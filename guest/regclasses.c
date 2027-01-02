@@ -156,11 +156,12 @@ static void both_sides(const char *label, const char *name) {
 static void cleared(void) {
     static const char *const names[] = {
         "sakeprobe.u\\onlyuser", "sakeprobe.u", "sakeprobe.m", "sakeprobe.b\\u", "sakeprobe.b\\m", "sakeprobe.b\\s", "sakeprobe.b",
-        "sakeprobe.new", "sakeprobe.m\\child", "sakeprobe.late",
+        "sakeprobe.new", "sakeprobe.m\\child",
+        "sakeprobe.o\\yy", "sakeprobe.o\\cc", "sakeprobe.o\\Bb\\deep", "sakeprobe.o\\Bb", "sakeprobe.o\\aa", "sakeprobe.o\\fresh", "sakeprobe.o",
     };
     char path[128];
     int k, i, n;
-    for (k = 0; k < 10; k++) {
+    for (k = 0; k < 16; k++) {
         RegDeleteKeyA(HKCR, names[k]);
         RegDeleteKeyA(HKCR, names[k]);
         n = 0;
@@ -174,6 +175,72 @@ static void cleared(void) {
         RegDeleteKeyA(HKCU, path);
         RegDeleteKeyA(HKLM, path);
     }
+}
+
+/* 列挙の順、重ねたキーの取っ手の下の開き方と作り方、片側を後から作る・消すときの取っ手を見る。 */
+static void more(void) {
+    HANDLE user, machine, merged = 0, sub = 0;
+    user = made(HKCU, CLASSES "sakeprobe.o");
+    machine = made(HKLM, CLASSES "sakeprobe.o");
+    stored(user, "zed", "u1");
+    stored(user, "Apple", "u2");
+    stored(machine, "mango", "m1");
+    stored(machine, "beta", "m2");
+    stored(machine, "apple", "m3");
+    RegCloseKey(made(user, "yy"));
+    RegCloseKey(made(machine, "Bb"));
+    RegCloseKey(made(user, "cc"));
+    RegCloseKey(made(machine, "YY"));
+    RegCloseKey(made(machine, "aa"));
+    answered("order.open", RegOpenKeyExA(HKCR, "SAKEPROBE.O", 0, KEY_ALL, &merged));
+    listed("order", merged);
+    value("order.apple", merged, "APPLE");
+
+    answered("under.open", RegOpenKeyExA(merged, "Bb", 0, KEY_ALL, &sub));
+    stored(sub, "who", "under");
+    RegCloseKey(sub);
+    both_sides("under.set", "sakeprobe.o\\Bb");
+    RegCloseKey(made(merged, "fresh"));
+    both_sides("under.made", "sakeprobe.o\\fresh");
+    sub = made(merged, "Bb\\deep");
+    stored(sub, "who", "deep");
+    RegCloseKey(sub);
+    both_sides("under.deep", "sakeprobe.o\\Bb\\deep");
+
+    RegDeleteKeyA(HKCU, CLASSES "sakeprobe.o\\yy");
+    RegDeleteKeyA(HKCU, CLASSES "sakeprobe.o\\cc");
+    RegDeleteKeyA(HKCU, CLASSES "sakeprobe.o");
+    value("user.gone.merged", merged, "beta");
+    listed("user.gone", merged);
+    RegCloseKey(merged);
+
+    merged = 0;
+    answered("later.open", RegOpenKeyExA(HKCR, "sakeprobe.o", 0, KEY_ALL, &merged));
+    RegCloseKey(user);
+    user = made(HKCU, CLASSES "sakeprobe.o");
+    stored(user, "beta", "u3");
+    value("later.beta", merged, "beta");
+    stored(merged, "added", "where");
+    value("later.user", user, "added");
+    value("later.machine", machine, "added");
+    RegDeleteKeyA(HKLM, CLASSES "sakeprobe.o\\Bb\\deep");
+    RegDeleteKeyA(HKLM, CLASSES "sakeprobe.o\\Bb");
+    RegDeleteKeyA(HKLM, CLASSES "sakeprobe.o\\YY");
+    RegDeleteKeyA(HKLM, CLASSES "sakeprobe.o\\aa");
+    RegDeleteKeyA(HKLM, CLASSES "sakeprobe.o\\fresh");
+    RegDeleteKeyA(HKLM, CLASSES "sakeprobe.o");
+    value("machine.gone", merged, "beta");
+    stored(merged, "after", "x");
+    value("machine.gone.user", user, "after");
+    RegDeleteKeyA(HKCU, CLASSES "sakeprobe.o");
+    value("all.gone", merged, "beta");
+    RegCloseKey(merged);
+    RegCloseKey(user);
+    RegCloseKey(machine);
+
+    merged = 0;
+    answered("new.under.root", RegOpenKeyExA(HKCR, 0, 0, KEY_READ, &merged));
+    answered("root.empty", RegOpenKeyExA(HKCR, "", 0, KEY_READ, &sub));
 }
 
 void entry(void) {
@@ -247,6 +314,7 @@ void entry(void) {
     RegCloseKey(merged);
     RegCloseKey(user);
     RegCloseKey(machine);
+    more();
     cleared();
     put("regclasses: end\r\n");
     ExitProcess(42);

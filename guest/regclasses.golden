@@ -1,0 +1,83 @@
+open.u open=0x00000000
+open.u answer=0x00000000 type=0x00000001 size=0x00000005 data=user
+open.m open=0x00000000
+open.m answer=0x00000000 type=0x00000001 size=0x00000008 data=machine
+open.b open=0x00000000
+open.b answer=0x00000000 type=0x00000001 size=0x00000005 data=user
+open.none open=0x00000002
+open.b.handle answer=0x00000000
+merged info=0x00000000 keys=0x00000003 longest=0x00000001 values=0x00000003 name=0x00000006 data=0x0000001a
+merged key=0x00000000 m
+merged key=0x00000000 s
+merged key=0x00000000 u
+merged key=0x00000103
+merged value=0x00000000 mine user-only
+merged value=0x00000000 theirs machine-only
+merged value=0x00000000 who user
+merged value=0x00000103
+merged.mine answer=0x00000000 type=0x00000001 size=0x0000000a data=user-only
+merged.theirs answer=0x00000000 type=0x00000001 size=0x0000000d data=machine-only
+create.new answer=0x00000000 disposition=0x00000001
+after.new
+ user open=0x00000002
+ machine open=0x00000000
+ machine answer=0x00000000 type=0x00000001 size=0x00000008 data=through
+ merged open=0x00000000
+ merged answer=0x00000000 type=0x00000001 size=0x00000008 data=through
+create.child answer=0x00000000 disposition=0x00000001
+after.child
+ user open=0x00000002
+ machine open=0x00000000
+ machine answer=0x00000000 type=0x00000001 size=0x00000008 data=through
+ merged open=0x00000000
+ merged answer=0x00000000 type=0x00000001 size=0x00000008 data=through
+create.again answer=0x00000000 disposition=0x00000002
+after.set
+ user open=0x00000000
+ user answer=0x00000000 type=0x00000001 size=0x0000000a data=rewritten
+ machine open=0x00000000
+ machine answer=0x00000000 type=0x00000001 size=0x00000008 data=machine
+ merged open=0x00000000
+ merged answer=0x00000000 type=0x00000001 size=0x0000000a data=rewritten
+user.fresh answer=0x00000000 type=0x00000001 size=0x0000000a data=new-value
+machine.fresh answer=0x00000002
+delete.value.theirs answer=0x00000000
+machine.theirs answer=0x00000002
+open.m.write answer=0x00000000
+after.set.m
+ user open=0x00000002
+ machine open=0x00000000
+ machine answer=0x00000000 type=0x00000001 size=0x00000008 data=changed
+ merged open=0x00000000
+ merged answer=0x00000000 type=0x00000001 size=0x00000008 data=changed
+held.m.before answer=0x00000000 type=0x00000001 size=0x00000008 data=changed
+after.shadow
+ user open=0x00000000
+ user answer=0x00000000 type=0x00000001 size=0x0000000e data=changed-again
+ machine open=0x00000000
+ machine answer=0x00000000 type=0x00000001 size=0x00000008 data=changed
+ merged open=0x00000000
+ merged answer=0x00000000 type=0x00000001 size=0x0000000e data=changed-again
+delete.b.busy answer=0x00000005
+delete.b.u answer=0x00000000
+delete.b.s answer=0x00000000
+after.delete.s
+ user open=0x00000002
+ machine open=0x00000000
+ machine answer=0x00000002
+ merged open=0x00000000
+ merged answer=0x00000002
+delete.b.m answer=0x00000000
+delete.b.s.again answer=0x00000000
+delete.b answer=0x00000000
+after.delete.b
+ user open=0x00000002
+ machine open=0x00000000
+ machine answer=0x00000000 type=0x00000001 size=0x00000008 data=machine
+ merged open=0x00000000
+ merged answer=0x00000000 type=0x00000001 size=0x00000008 data=machine
+merged.gone answer=0x000003fa
+merged.after info=0x000003fa keys=0x00000000 longest=0x00000000 values=0x00000000 name=0x00000000 data=0x00000000
+merged.after key=0x000003fa
+merged.after value=0x000003fa
+regclasses: end
