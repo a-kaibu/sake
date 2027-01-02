@@ -1,6 +1,6 @@
 /*
  * 付いた面のある面の DuplicateSurface: 深度の面を付けた面、その深度の面、Flip の連鎖の先頭と裏の面、ミップマップの上の段と下の段。
- * 写しの説明、付いた面、画素を共有するかを測る。
+ * 写しの説明と付いた面を測る。写しの Lock は Windows が落ちるので呼ばない。
  */
 #include "out.h"
 #include "ddraw.h"
@@ -58,21 +58,6 @@ static void attached(SURFACE *surface, const char *name, DWORD caps) {
     }
 }
 
-/* ロックした画素の番地 (ロックできなければ 0)。写しの番地は読むと Windows が落ちるので、番地だけを比べる。 */
-static void *pointer(SURFACE *surface) {
-    DDSURFACEDESC2 d;
-    HRESULT hr;
-    zero_bytes(&d, sizeof d);
-    d.size = sizeof d;
-    hr = surface->vtbl->lock(surface, NULL, &d, 1, NULL);
-    word("lock", (DWORD)hr);
-    if (hr != 0) {
-        return NULL;
-    }
-    surface->vtbl->unlock(surface, NULL);
-    return d.surface;
-}
-
 static void duplicated(DD *dd, const char *name, SURFACE *surface) {
     SURFACE *copy = NULL;
     HRESULT hr;
@@ -87,14 +72,6 @@ static void duplicated(DD *dd, const char *name, SURFACE *surface) {
     attached(copy, "copy back", 4);
     attached(copy, "copy z", 0x20000);
     attached(copy, "copy level", 0x400000);
-    put("shared");
-    {
-        void *from = pointer(surface);
-        void *to = pointer(copy);
-        word("same", from == to);
-        word("null", to == NULL);
-    }
-    put("\r\n");
     word("release", copy->vtbl->release(copy));
     shape("after", surface);
 }
