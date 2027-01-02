@@ -33,6 +33,9 @@ impl Keep<Addr64> for Content {
     type Form = Form64;
 
     /// 不正確の印が立っていると仮定した形は、立っていない実行で抜けるだけなので保存しない。
+    ///
+    /// # 契約
+    /// - 後: [`Form::Rounded`] の形は無い @test(forms_that_assume_the_inexact_flag_are_not_saved)
     fn form(&self) -> Option<Form64> {
         let exact = match self.form {
             Form::Any => false,
