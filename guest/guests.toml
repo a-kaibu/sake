@@ -2451,6 +2451,11 @@ about = "表示リストの名前・作り方・呼び方と、呼び出しを�
 golden = true
 
 [[guest]]
+name = "glfeedback"
+about = "OpenGL のフィードバックを確かめるゲスト (`guest/glfeedback.c`)。"
+golden = true
+
+[[guest]]
 name = "glselect"
 about = "選択の描き方と名前の積み場と当たりの記録を確かめるゲスト (`guest/glselect.c`)。"
 golden = true

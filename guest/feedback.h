@@ -1,0 +1,361 @@
+/*
+ * フィードバック (glRenderMode の GL_FEEDBACK、opengl32 の「GDI Generic」)。
+ *
+ * - state.*: バッファの問い合わせと誤り。
+ * - type.*: 五つの形式の点・線・三角形。
+ * - shape.*: つなぎ方、切り取り、面の向き、塗り方。
+ * - value.*: 色・光・テクスチャの座標・割る数。
+ * - pixel.*: 画素の呼び出しの記録。
+ * - full.*: バッファに入り切らない記録。
+ */
+#ifndef SAKE_GUEST_FEEDBACK_H
+#define SAKE_GUEST_FEEDBACK_H
+
+#include "glbits.h"
+#include "wgl.h"
+
+#define RENDER 0x1C00u
+#define FEEDBACK 0x1C01u
+#define SELECT 0x1C02u
+#define MODE_2D 0x600u
+#define MODE_3D 0x601u
+#define MODE_COLOR 0x602u
+#define MODE_TEXTURE 0x603u
+#define MODE_FULL 0x604u
+#define BUFFER_SIZE 0xDF1u
+#define BUFFER_TYPE 0xDF2u
+#define BUFFER_POINTER 0xDF0u
+#define CULL_FACE 0xB44u
+#define LIGHTING 0xB50u
+#define LIGHT0 0x4000u
+#define CLIP_PLANE0 0x3000u
+#define TEXTURE_2D 0xDE1u
+#define FLAT 0x1D00u
+#define SMOOTH 0x1D01u
+#define BACK 0x405u
+#define FRONT 0x404u
+#define FRONT_AND_BACK 0x408u
+#define POINT_MODE 0x1B00u
+#define LINE_MODE 0x1B01u
+#define FILL_MODE 0x1B02u
+#define WORDS 160
+
+static DWORD buffer[WORDS];
+
+static void word(DWORD value) {
+    put(" ");
+    put_hex(value);
+}
+
+static DWORD held(DWORD name) {
+    int value = -1;
+    glGetIntegerv(name, &value);
+    return *(volatile DWORD *)&value;
+}
+
+static void end_line(void) {
+    word(glGetError());
+    word(glGetError());
+    put("\r\n");
+}
+
+static void state(const char *name) {
+    const void *at = 0;
+    glGetPointerv(BUFFER_POINTER, &at);
+    put(name);
+    word(held(0xC40u));
+    word(held(BUFFER_SIZE));
+    word(held(BUFFER_TYPE));
+    word(at == buffer);
+    end_line();
+}
+
+static void single(const char *name, DWORD value) {
+    put(name);
+    word(value);
+    end_line();
+}
+
+static void start(int size, DWORD type) {
+    int i;
+    for (i = 0; i < WORDS; i++) {
+        ((volatile DWORD *)buffer)[i] = 0xCCCCCCCCu;
+    }
+    glFeedbackBuffer(size, type, (float *)buffer);
+    glRenderMode(FEEDBACK);
+}
+
+static void finish(const char *name) {
+    int count = glRenderMode(RENDER);
+    int last = WORDS;
+    int i;
+    put(name);
+    word((DWORD)count);
+    while (last > 0 && ((volatile DWORD *)buffer)[last - 1] == 0xCCCCCCCCu) {
+        last--;
+    }
+    for (i = 0; i < last; i++) {
+        word(((volatile DWORD *)buffer)[i]);
+    }
+    end_line();
+}
+
+static void shape(DWORD mode, int count) {
+    static const float at[6][2] = {{-0.7f, -0.6f}, {0.3f, -0.5f}, {0.55f, 0.4f}, {-0.2f, 0.65f}, {-0.6f, 0.1f}, {0.1f, 0.15f}};
+    int i;
+    glBegin(mode);
+    for (i = 0; i < count; i++) {
+        glVertex2f(at[i][0], at[i][1]);
+    }
+    glEnd();
+}
+
+static void states(void) {
+    state("state.initial");
+    single("state.nobuffer", (DWORD)glRenderMode(FEEDBACK));
+    glFeedbackBuffer(8, 0x605u, (float *)buffer);
+    state("state.badtype");
+    glFeedbackBuffer(-1, MODE_2D, (float *)buffer);
+    state("state.negative");
+    glFeedbackBuffer(-1, 0x605u, (float *)buffer);
+    state("state.both");
+    glPassThrough(1.0f);
+    state("state.render.pass");
+    glFeedbackBuffer(0, MODE_3D, (float *)buffer);
+    state("state.given");
+    single("state.empty", (DWORD)glRenderMode(FEEDBACK));
+    state("state.feeding");
+    glFeedbackBuffer(8, MODE_2D, (float *)buffer);
+    state("state.buffer.inside");
+    single("state.again", (DWORD)glRenderMode(FEEDBACK));
+    single("state.leave", (DWORD)glRenderMode(RENDER));
+    glBegin(4);
+    glPassThrough(2.0f);
+    glFeedbackBuffer(4, MODE_2D, (float *)buffer);
+    single("state.inside", (DWORD)glRenderMode(FEEDBACK));
+    glEnd();
+    state("state.inside.after");
+    start(WORDS, MODE_2D);
+    glPassThrough(3.5f);
+    glBegin(0);
+    glPassThrough(4.0f);
+    glEnd();
+    glInitNames();
+    glPushName(1);
+    glClear(0x4000u);
+    finish("state.pass");
+    glNewList(1, 0x1300u);
+    glPassThrough(5.0f);
+    glEndList();
+    start(WORDS, MODE_2D);
+    glCallList(1);
+    glCallList(1);
+    finish("state.list");
+    glSelectBuffer(WORDS, buffer);
+    glRenderMode(SELECT);
+    glPassThrough(6.0f);
+    single("state.select", (DWORD)glRenderMode(RENDER));
+}
+
+static void types(void) {
+    static const DWORD type[5] = {MODE_2D, MODE_3D, MODE_COLOR, MODE_TEXTURE, MODE_FULL};
+    int i;
+    glColor4f(0.2f, 0.4f, 0.6f, 0.8f);
+    glTexCoord4f(0.1f, 0.2f, 0.3f, 0.9f);
+    for (i = 0; i < 5; i++) {
+        start(WORDS, type[i]);
+        shape(0, 1);
+        shape(1, 2);
+        shape(4, 3);
+        finish("type");
+    }
+}
+
+static void shapes(void) {
+    static const int counts[10] = {2, 5, 4, 4, 6, 5, 5, 6, 6, 5};
+    int mode;
+    for (mode = 0; mode < 10; mode++) {
+        start(WORDS, MODE_2D);
+        shape((DWORD)mode, counts[mode]);
+        finish("shape.mode");
+    }
+    glPolygonMode(FRONT_AND_BACK, LINE_MODE);
+    start(WORDS, MODE_2D);
+    shape(7, 4);
+    finish("shape.lines.quad");
+    start(WORDS, MODE_2D);
+    shape(5, 4);
+    finish("shape.lines.strip");
+    start(WORDS, MODE_2D);
+    shape(9, 5);
+    finish("shape.lines.polygon");
+    glPolygonMode(FRONT_AND_BACK, POINT_MODE);
+    start(WORDS, MODE_2D);
+    shape(9, 5);
+    finish("shape.points.polygon");
+    glPolygonMode(FRONT_AND_BACK, FILL_MODE);
+    glEnable(CULL_FACE);
+    start(WORDS, MODE_2D);
+    shape(4, 3);
+    glCullFace(FRONT);
+    shape(4, 3);
+    finish("shape.cull");
+    glCullFace(BACK);
+    glDisable(CULL_FACE);
+    start(WORDS, MODE_3D);
+    glBegin(4);
+    glVertex3f(-1.7f, -0.3f, 0.2f);
+    glVertex3f(0.4f, -0.6f, -0.4f);
+    glVertex3f(0.3f, 1.9f, 0.7f);
+    glEnd();
+    finish("shape.clip.triangle");
+    start(WORDS, MODE_3D);
+    glBegin(1);
+    glVertex3f(-1.7f, -0.3f, 0.2f);
+    glVertex3f(0.4f, 1.6f, -0.4f);
+    glVertex3f(1.4f, 1.6f, 0.0f);
+    glVertex3f(1.9f, 1.8f, 0.0f);
+    glEnd();
+    finish("shape.clip.line");
+    start(WORDS, MODE_2D);
+    glBegin(3);
+    glVertex2f(-0.5f, -0.5f);
+    glVertex2f(1.5f, -0.5f);
+    glVertex2f(0.5f, 0.5f);
+    glVertex2f(-0.5f, 0.5f);
+    glEnd();
+    glVertex2f(0.0f, 0.0f);
+    glBegin(0);
+    glVertex2f(1.5f, 0.0f);
+    glVertex2f(1.0f, 1.0f);
+    glVertex2f(-1.0f, -1.0f);
+    glEnd();
+    finish("shape.clip.strip");
+    start(WORDS, MODE_2D);
+    glRectf(-0.5f, -0.25f, 0.25f, 0.5f);
+    finish("shape.rect");
+    glViewport(1, 2, 5, 3);
+    glDepthRange(0.25, 0.75);
+    start(WORDS, MODE_3D);
+    shape(4, 3);
+    finish("shape.viewport");
+    glViewport(0, 0, 8, 8);
+    glDepthRange(0.0, 1.0);
+}
+
+static void values(void) {
+    glShadeModel(FLAT);
+    start(WORDS, MODE_COLOR);
+    glBegin(4);
+    glColor4f(1, 0, 0, 1);
+    glVertex2f(-0.5f, -0.5f);
+    glColor4f(0, 1, 0, 0.5f);
+    glVertex2f(0.5f, -0.5f);
+    glColor4f(0, 0, 1, 0.25f);
+    glVertex2f(0.0f, 0.5f);
+    glEnd();
+    glBegin(1);
+    glColor4f(1, 0, 0, 1);
+    glVertex2f(-0.5f, -0.5f);
+    glColor4f(0, 1, 0, 1);
+    glVertex2f(0.5f, -0.5f);
+    glEnd();
+    finish("value.flat");
+    glShadeModel(SMOOTH);
+    start(WORDS, MODE_COLOR);
+    glColor4f(1.5f, -0.5f, 0.333f, 2.0f);
+    shape(0, 1);
+    glColor4ub(1, 127, 128, 254);
+    shape(0, 1);
+    finish("value.clamped");
+    start(WORDS, MODE_COLOR);
+    glBegin(1);
+    glColor4f(1, 0, 0, 1);
+    glVertex2f(-1.6f, 0.1f);
+    glColor4f(0, 1, 0.3f, 0);
+    glVertex2f(0.7f, 0.2f);
+    glEnd();
+    finish("value.clipped");
+    glEnable(LIGHTING);
+    glEnable(LIGHT0);
+    start(WORDS, MODE_COLOR);
+    glNormal3f(0.3f, 0.4f, 0.866f);
+    shape(0, 1);
+    finish("value.lit");
+    glDisable(LIGHTING);
+    glDisable(LIGHT0);
+    glColor4f(1, 1, 1, 1);
+    glMatrixMode(0x1702u);
+    glLoadIdentity();
+    glTranslatef(0.5f, 0.25f, 0.0f);
+    glScalef(2.0f, 3.0f, 1.0f);
+    glMatrixMode(0x1700u);
+    start(WORDS, MODE_TEXTURE);
+    glTexCoord2f(0.1f, 0.7f);
+    shape(0, 1);
+    finish("value.texture.matrix");
+    glMatrixMode(0x1702u);
+    glLoadIdentity();
+    glMatrixMode(0x1701u);
+    glLoadIdentity();
+    glFrustum(-1, 1, -1, 1, 1, 10);
+    glMatrixMode(0x1700u);
+    start(WORDS, MODE_FULL);
+    glBegin(4);
+    glVertex3f(0.0f, 0.0f, -1.5f);
+    glVertex3f(0.5f, 0.0f, -3.0f);
+    glVertex3f(0.0f, 0.5f, -7.0f);
+    glEnd();
+    finish("value.perspective");
+    start(WORDS, MODE_FULL);
+    glBegin(1);
+    glVertex3f(0.0f, 0.0f, -0.5f);
+    glVertex3f(0.1f, 0.0f, -2.3f);
+    glEnd();
+    finish("value.perspective.clipped");
+    glMatrixMode(0x1701u);
+    glLoadIdentity();
+    glMatrixMode(0x1700u);
+}
+
+static void pixels(void) {
+    static const BYTE white[4] = {0xFF, 0xFF, 0xFF, 0xFF};
+    glColor4f(0.2f, 0.4f, 0.6f, 0.8f);
+    glTexCoord2f(0.1f, 0.7f);
+    glRasterPos3f(-0.25f, 0.5f, 0.5f);
+    start(WORDS, MODE_FULL);
+    glDrawPixels(1, 1, 0x1908u, 0x1401u, white);
+    glBitmap(8, 1, 0, 0, 2.0f, 1.0f, white);
+    glCopyPixels(4, 4, 1, 1, 0x1800u);
+    glRasterPos2f(0.5f, 0.5f);
+    finish("pixel.valid");
+    start(WORDS, MODE_2D);
+    glBitmap(0, 0, 0, 0, 1.0f, 0, white);
+    glBitmap(8, 1, 0, 0, 1.0f, 0, white);
+    finish("pixel.moved");
+    glRasterPos2f(2.0f, 2.0f);
+    start(WORDS, MODE_2D);
+    glDrawPixels(1, 1, 0x1908u, 0x1401u, white);
+    glBitmap(8, 1, 0, 0, 2.0f, 0, white);
+    finish("pixel.invalid");
+}
+
+static void full(void) {
+    int size;
+    for (size = 0; size <= 7; size++) {
+        start(size, MODE_2D);
+        shape(1, 2);
+        finish("full");
+    }
+}
+
+static void scenes(void) {
+    states();
+    types();
+    shapes();
+    values();
+    pixels();
+    full();
+}
+
+#endif
