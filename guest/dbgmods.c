@@ -99,6 +99,19 @@ static BOOL WINAPI wide(const WCHAR *name, U64 base, DWORD size, void *context) 
     return seen(name, base, size, context, 1);
 }
 
+/* x64 の呼び出しの道を通す試験は、名前で直に呼ぶ所を数える。 */
+static BOOL WINAPI narrow_names(HANDLE process, void *callback, void *context) {
+    return EnumerateLoadedModules64(process, callback, context);
+}
+
+static BOOL WINAPI wide_names(HANDLE process, void *callback, void *context) {
+    return EnumerateLoadedModulesW64(process, callback, context);
+}
+
+static BOOL WINAPI extended_names(HANDLE process, void *callback, void *context) {
+    return EnumerateLoadedModulesEx(process, callback, context);
+}
+
 static void walk(const char *label, BOOL (WINAPI *enumerate)(HANDLE, void *, void *), HANDLE process, void *callback) {
     BOOL answer;
     calls = 0;
@@ -116,13 +129,13 @@ void entry(void) {
     out = GetStdHandle((DWORD)-11);
     exe = (SIZE_T)GetModuleHandleA(0);
     kernel = (SIZE_T)GetModuleHandleA("kernel32.dll");
-    walk("ansi", EnumerateLoadedModules64, GetCurrentProcess(), ansi);
-    walk("wide", EnumerateLoadedModulesW64, GetCurrentProcess(), wide);
-    walk("ex", EnumerateLoadedModulesEx, GetCurrentProcess(), ansi);
+    walk("ansi", narrow_names, GetCurrentProcess(), ansi);
+    walk("wide", wide_names, GetCurrentProcess(), wide);
+    walk("ex", extended_names, GetCurrentProcess(), ansi);
     stop_after = 1;
-    walk("stop.first", EnumerateLoadedModules64, GetCurrentProcess(), ansi);
+    walk("stop.first", narrow_names, GetCurrentProcess(), ansi);
     stop_after = 2;
-    walk("stop.second", EnumerateLoadedModulesW64, GetCurrentProcess(), wide);
+    walk("stop.second", wide_names, GetCurrentProcess(), wide);
     stop_after = 0;
     for (DWORD i = 0; i < WANTED; i++) {
         put("path ");
@@ -131,8 +144,8 @@ void entry(void) {
         put(paths[i]);
         put("\r\n");
     }
-    walk("null.process", EnumerateLoadedModules64, 0, ansi);
-    walk("null.callback", EnumerateLoadedModules64, GetCurrentProcess(), 0);
+    walk("null.process", narrow_names, 0, ansi);
+    walk("null.callback", narrow_names, GetCurrentProcess(), 0);
     put("dbgmods: end\r\n");
     ExitProcess(42);
 }
