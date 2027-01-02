@@ -81,6 +81,12 @@ proptest! {
         prop_assert_eq!(field("Active"), Some(20));
         prop_assert_eq!(field("Committed_AS"), Some(committed / 1024));
 
+        let paging = String::from_utf8(usage.vmstat()).unwrap();
+        let count = |name: &str| paging.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix(' ')?.parse::<u64>().ok());
+        prop_assert_eq!(count("nr_free_pages"), Some(total / 3 / 4096));
+        prop_assert_eq!(count("nr_anon_pages"), Some(2));
+        prop_assert_eq!(count("pswpout"), Some(0));
+
         let seconds = |word: &str| {
             let (whole, part) = word.split_once('.').unwrap();
             assert_eq!(part.len(), 2);
