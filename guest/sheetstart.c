@@ -91,6 +91,9 @@ static void run(const char *name, const void *start, int wide, const void *const
 void entry(void) {
     static const void *const names[] = {"Alpha", "Beta", "Gamma"};
     static const void *const mixed[] = {0, "Beta", "Beta"};
+    static const void *const last_template[] = {"Alpha", "Beta", 0};
+    static const void *const pair_first[] = {"Beta", "Beta", "Gamma"};
+    static const void *const wide_template[] = {L"Alpha", L"Beta", 0};
     static const void *const wide_names[] = {L"Alpha", L"Beta", L"Gamma"};
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("sheetstart: start\r\n");
@@ -106,6 +109,9 @@ void entry(void) {
     run("twice", "Beta", 0, mixed);
     run("wide third", L"Gamma", 1, wide_names);
     run("wide missing", L"Delta", 1, wide_names);
+    run("template title last", "Tit", 0, last_template);
+    run("first two", "Beta", 0, pair_first);
+    run("wide template title", L"Tit", 1, wide_template);
     put("sheetstart: end\r\n");
     put_held();
     ExitProcess(42);
