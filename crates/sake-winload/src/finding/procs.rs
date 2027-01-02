@@ -103,25 +103,25 @@ impl Request for GetProcAddress {
                 None => missing(&symbol),
             });
         }
-        let wide = loads.word() == Word::Wide;
+        let word = loads.word();
         let Some(loaded) = loads.placed_at(handle) else {
             let ledger = loads.ledger();
             let present = ledger.after(loads.deeds());
             let stem = ledger.named(handle).filter(|stem| present.has(stem) || present.companion(stem)).map(str::to_owned);
             return match stem {
-                Some(stem) => table(loads, &stem, symbol, wide),
+                Some(stem) => table(loads, &stem, symbol, word),
                 None => done(Answer::fail(WinError::MOD_NOT_FOUND, 0)),
             };
         };
         // x64 のプロセスでは、x64 の DLL (プログラムの DLL と msvcrt.dll) の export はそのまま引ける。32 ビットの版の DLL の番地は渡さない。
-        let (module, callable) = (loaded.name.clone(), loaded.wide == wide);
+        let (module, callable) = (loaded.name.clone(), loaded.word == word);
         if callable && let Some(at) = loads.placed_export(&module, &symbol)? {
             return done(Answer::new(at));
         }
         // ゲストの DLL が Windows の表の DLL (kernelbase.dll) なら、ゲストに無い関数は表の DLL として引く
         // (guest/loadexw.golden の kernelbase の FlsAlloc など)。
         let stem = module_stem(&module);
-        if loads.ledger().after(loads.deeds()).has(stem) { table(loads, stem, symbol, wide) } else { done(missing(&symbol)) }
+        if loads.ledger().after(loads.deeds()).has(stem) { table(loads, stem, symbol, word) } else { done(missing(&symbol)) }
     }
 }
 
@@ -141,8 +141,8 @@ const NO_NAME: Answer = Answer::fail(WinError::code::<127>(), 0);
 const NO_ORDINAL: Answer = Answer::fail(WinError::code::<182>(), 0);
 
 /// 表の DLL `stem` の `symbol`。
-fn table(loads: &mut dyn Loading, stem: &str, symbol: Symbol, wide: bool) -> Turn {
-    if wide {
+fn table(loads: &mut dyn Loading, stem: &str, symbol: Symbol, word: Word) -> Turn {
+    if word.is_wide() {
         return match symbol {
             Symbol::Name(name) => wide_name(loads, stem, &name),
             Symbol::Ordinal(ordinal) => wide_ordinal(loads, stem, ordinal),

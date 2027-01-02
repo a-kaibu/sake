@@ -174,27 +174,27 @@ pub fn open_process_token(mut tokens: Tokens<'_>, (process, access, out): (Handl
 ///
 /// 上の拒むもの。
 pub fn get_token_information(mut tokens: Tokens<'_>, (token, class, buffer, length, written): (Handle, InfoClass, Va, Capacity, Va)) -> Result<Answer, Halt> {
-    let wide = tokens.word == Word::Wide;
+    let word = tokens.word;
     let token = match tokens.queried(token)? {
         Ok(token) => token,
         Err(error) => {
-            if error == WinError::INVALID_HANDLE && class.0 == INTEGRITY_LEVEL && !wide {
+            if error == WinError::INVALID_HANDLE && class.0 == INTEGRITY_LEVEL && !word.is_wide() {
                 tokens.told(written, &[CLOSED_LABEL_LEN])?;
             }
             return Ok(failed(error));
         }
     };
-    let question = Question { class: class.0, length: length.0, elevated: tokens.elevated, wide };
+    let question = Question { class: class.0, length: length.0, elevated: tokens.elevated, word };
     let (len, answer) = match token.answer(question).ok_or_else(|| refused(Advapi32Case::UnmeasuredTokenInformation))? {
         super::Answer::Value(value) => {
             tokens.told(buffer, &[value])?;
             (DWORD_LEN, Answer::new(1))
         }
         super::Answer::Label(level) => {
-            for (at, words) in (Label { buffer: buffer.get(), level }).places(wide) {
+            for (at, words) in (Label { buffer: buffer.get(), level }).places(word) {
                 tokens.told(Va::new(at), &words)?;
             }
-            (Label::len(wide), Answer::new(1))
+            (Label::len(word), Answer::new(1))
         }
         super::Answer::Short(needed) => (needed, failed(WinError::INSUFFICIENT_BUFFER)),
         super::Answer::Denied => return Ok(failed(WinError::ACCESS_DENIED)),

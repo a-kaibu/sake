@@ -3,7 +3,6 @@
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
-use sake::win::word::Word;
 use sake_advapi32_core::access::calls::{Judging, access_check, are_all_accesses_granted, are_any_accesses_granted, map_generic_mask};
 use sake_advapi32_core::privilege::calls::{Adjusting, adjust_token_privileges, lookup_privilege_value_a, lookup_privilege_value_w};
 
@@ -23,7 +22,7 @@ pub static APIS: [Api; 7] = [
 
 /// 判定の関数が借りるもの。
 fn judging<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>) -> Judging<'a> {
-    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    let word = ctx.view().word();
     let process = ctx.process();
     let (_, _, core, env) = ctx.layers();
     Judging { guest: Guest::new(env, process), word, handles: &core.handles, elevated: core.start.elevated }

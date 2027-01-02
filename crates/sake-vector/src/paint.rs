@@ -1,8 +1,9 @@
 //! 画素を塗る順と、切り抜きの積み方。色の出し方は [`Source`] が持つ。
 
 use sake_num::{Absent, OrAbsent as _};
+use sake_geom::FillRule;
 use sake_geom::Point;
-use sake_raster::geom::Size;
+use sake_geom::Size;
 use sake_save::Save;
 use super::blend::{Blend, blended, laid, over, scaled, softened};
 use super::cover::{Cover, Edges, bounds, moved, raised, upright};
@@ -152,7 +153,7 @@ impl Canvas {
         {
             return self.place(rect);
         }
-        Ok(self.masked(&figure.polygons(self.matrix, self.smooth, self.pixels)?, figure.winding, self.sampling()))
+        Ok(self.masked(&figure.polygons(self.matrix, self.smooth, self.pixels)?, figure.rule, self.sampling()))
     }
 
     /// 塗る先の画素の座標にある、重なってよい長方形の並び `tiles` を合わせた形の置き方。
@@ -163,7 +164,7 @@ impl Canvas {
     pub fn stamped(&self, tiles: &[Edges]) -> Result<Option<Placed>, Refusal> {
         let identity = [Real::ONE, Real::ZERO, Real::ZERO, Real::ONE, Real::ZERO, Real::ZERO];
         let polygons = Figure::of(Outline::rectangles(tiles)).polygons(identity, false, self.pixels)?;
-        Ok(self.masked(&polygons, true, Sampling::Whole))
+        Ok(self.masked(&polygons, FillRule::Winding, Sampling::Whole))
     }
 
     /// 塗る先の画素の座標にある、線の縁の輪郭 `contours` の置き方。
@@ -171,8 +172,8 @@ impl Canvas {
     /// # 契約
     /// - 拒む: [`Figure::traced`] の断る遠い輪郭は `WideDrawing`
     /// - 後: 画素を覆う割合の表。塗る画素が無ければ `None` @test(sake::guests d2dstroke::the_default_host_matches_windows)
-    pub fn traced(&self, contours: Vec<Contour>, winding: bool) -> Result<Option<Placed>, Refusal> {
-        Ok(self.masked(&Figure::traced(contours, self.smooth, self.pixels)?, winding, self.sampling()))
+    pub fn traced(&self, contours: Vec<Contour>, rule: FillRule) -> Result<Option<Placed>, Refusal> {
+        Ok(self.masked(&Figure::traced(contours, self.smooth, self.pixels)?, rule, self.sampling()))
     }
 
     /// 長方形の並び `tiles` の角が、行列で移した後で [`GUARD`] の中にあるか。
@@ -192,7 +193,7 @@ impl Canvas {
     /// - 後: 塗る順の、画素のある三角形の置き方 @test(sake::guests d2dstroke::the_default_host_matches_windows)
     #[must_use]
     pub fn tiled(&self, tiles: &[Edges]) -> Vec<Placed> {
-        triangles(tiles, self.matrix, self.pixels).into_iter().filter_map(|triangle| self.masked(&[triangle], true, Sampling::Fine)).collect()
+        triangles(tiles, self.matrix, self.pixels).into_iter().filter_map(|triangle| self.masked(&[triangle], FillRule::Winding, Sampling::Fine)).collect()
     }
 
     /// 図形の点の取り方。
@@ -200,18 +201,18 @@ impl Canvas {
         if self.smooth { Sampling::Smooth } else { Sampling::Whole }
     }
 
-    /// 格子に置いた多角形 `polygons` の置き方。`winding` は塗り方、`sampling` は点の取り方。
+    /// 格子に置いた多角形 `polygons` の置き方。`rule` は塗り方、`sampling` は点の取り方。
     ///
     /// # 契約
     /// - 拒む: 塗る画素が無ければ `None`
     /// - 後: 画素を覆う割合の表 @test(sake::guests d2dshape::the_default_host_matches_windows)
-    fn masked(&self, polygons: &[Vec<Mark>], winding: bool, sampling: Sampling) -> Option<Placed> {
+    fn masked(&self, polygons: &[Vec<Mark>], rule: FillRule, sampling: Sampling) -> Option<Placed> {
         let area = super::scan::reach(polygons, sampling)?.intersect(self.area);
         let Size { width, height } = area.sides();
         if width == 0 || height == 0 {
             return None;
         }
-        let mask = Mask::new(polygons, winding, sampling, area);
+        let mask = Mask::new(polygons, rule, sampling, area);
         Some(Placed { form: Form::Shape(mask), origin: [area.left, area.top], end: [area.right, area.bottom], area })
     }
 }

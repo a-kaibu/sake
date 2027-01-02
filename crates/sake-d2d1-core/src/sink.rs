@@ -2,6 +2,7 @@
 //!
 //! 口の線の方法は、弧の半径と列挙の他は、点の値を確かめずに受ける (NaN と無限大の点も誤りにならない)。
 
+use sake_geom::FillRule;
 use sake_vector::figure::{Outline, Piece, Point};
 use sake_vector::marks::Flags;
 use sake_vector::path::{Counts, Fault, Path, Step};
@@ -131,7 +132,11 @@ pub fn get_figure_count(sinks: Sinks<'_>, call: (ComObject, Va)) -> Result<Answe
 /// - 拒む: 口でない
 /// - 後: 知らない塗り方なら口が誤りを覚える @test(sake_d2d1_core::sink::tests::faults_are_remembered) @test(sake::guests d2dfact::the_default_host_matches_windows)
 pub fn set_fill_mode(sinks: Sinks<'_>, (this, mode): (ComObject, EnumNumber)) -> Result<Answer, Halt> {
-    step(sinks, this, Step::Setting(known_fill(mode.0)), |outline| outline.winding = mode.0 != 0)
+    step(sinks, this, Step::Setting(known_fill(mode.0)), |outline| {
+        if let Some(rule) = FillRule::numbered(mode.0) {
+            outline.rule = rule;
+        }
+    })
 }
 
 /// ID2D1GeometrySink::SetSegmentFlags。

@@ -1,4 +1,6 @@
 // sake を Node (V8) で計測して動かす: node node/prof.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [-o <記録>] [--every N|--no-guest] [--reference] [--speakers none] [--codepage 932|1252] [--steps N] [--bench] [--args <モジュール!名前,…>] [--args-limit N]
+//        [--fonts <ディレクトリ>] [--stdin <ファイル|->] [--screen <大きさ>] [--compat <互換設定>] [--measured-font-list] [-- 引数…]
+// 同じディレクトリの DLL を添えて、ファイルの名前で動かす。
 //
 // 段 (翻訳・持ち上げ・生成・V8 の読み込みと初回呼び出し・実行)・Win32 API・kome の操作・ゲストの関数の枠の
 // 記録と、出来事 (画面・入力・音・資源の量・停止)・熱いブロック・翻訳の数・実装していない import の記録
@@ -7,10 +9,14 @@
 
 import fs from "node:fs";
 
+import { PROGRAM_FLAGS, PROGRAM_VALUED, chosen, given, refuse } from "./program.mjs";
 import { Sake } from "./sake.mjs";
 
 const usage = "使い方: node node/prof.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [-o <記録>] [--every N|--no-guest] [--reference] [--speakers none] [--codepage 932|1252] [--steps N] [--bench] [--args <モジュール!名前,…>] [--args-limit N]\n";
-const [wasm, exe, root, ...rest] = process.argv.slice(2);
+const [wasm, exe, root, ...words] = process.argv.slice(2);
+// ゲストの引数は -- の後。
+const dashes = words.indexOf("--");
+const [rest, guestWords] = dashes === -1 ? [words, []] : [words.slice(0, dashes), words.slice(dashes + 1)];
 if (wasm === undefined || exe === undefined || root === undefined) {
   process.stderr.write(usage);
   process.exit(2);
@@ -34,7 +40,10 @@ const out = value("-o") ?? "sake.sakeprof";
 const stepLimit = value("--steps") === undefined ? undefined : BigInt(value("--steps"));
 const sake = new Sake(root);
 await sake.load(wasm);
+const named = chosen(rest, PROGRAM_VALUED, PROGRAM_FLAGS);
+if (named.has("--compat") && rest.includes("--speakers")) refuse("--compat と --speakers は一緒に使えない (互換設定が音の装置を決める)");
 const result = sake.run(fs.readFileSync(exe), {
+  given: given(exe, named, guestWords),
   translate: !rest.includes("--reference"),
   speakers: value("--speakers") ?? "virtual",
   codepage: Number(value("--codepage") ?? 932),

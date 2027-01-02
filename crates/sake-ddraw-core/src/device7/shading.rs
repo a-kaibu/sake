@@ -23,7 +23,7 @@ const TRANSFORM_FLAGS: u32 = 24;
 /// 装置でないか、読めない入力なら扱わない使い方。
 pub fn set_material(mut state: Surfaces<'_>, (this, data): (ComObject, Va)) -> Result<Answer, Halt> {
     let bits = state.words(data)?;
-    state.table.device7_mut(this.0)?.material = bits;
+    state.table.measured7_mut(this.0)?.material = bits;
     Ok(Answer::new(DD_OK))
 }
 
@@ -44,10 +44,10 @@ pub fn get_material(state: Surfaces<'_>, (this, data): (ComObject, Va)) -> Resul
 pub fn set_light(mut state: Surfaces<'_>, (this, index, data): (ComObject, Index, Va)) -> Result<Answer, Halt> {
     let bits: [u32; 26] = state.words(data)?;
     if lamps::refused(&bits) {
-        state.table.device7(this.0)?;
+        state.table.measured7(this.0)?;
         return Ok(Answer::new(E_INVALIDARG));
     }
-    lamps::set(&mut state.table.device7_mut(this.0)?.lights, index.0, bits);
+    lamps::set(&mut state.table.measured7_mut(this.0)?.lights, index.0, bits);
     Ok(Answer::new(DD_OK))
 }
 
@@ -57,7 +57,7 @@ pub fn set_light(mut state: Surfaces<'_>, (this, index, data): (ComObject, Index
 ///
 /// 装置でないか、書けない出力先なら扱わない使い方。
 pub fn get_light(mut state: Surfaces<'_>, (this, index, data): (ComObject, Index, Va)) -> Result<Answer, Halt> {
-    let found = lamps::get(&state.table.device7(this.0)?.lights, index.0).absent(Absent::Unset, [0_u32; 26]);
+    let found = lamps::get(&state.table.measured7(this.0)?.lights, index.0).absent(Absent::Unset, [0_u32; 26]);
     state.put_words(data, &found)?;
     Ok(Answer::new(DD_OK))
 }
@@ -68,7 +68,7 @@ pub fn get_light(mut state: Surfaces<'_>, (this, index, data): (ComObject, Index
 ///
 /// 装置でなければ扱わない使い方。
 pub fn light_enable(state: Surfaces<'_>, (this, index, enable): (ComObject, Index, Bool32)) -> Result<Answer, Halt> {
-    lamps::enable(&mut state.table.device7_mut(this.0)?.lights, index.0, enable.0 != 0);
+    lamps::enable(&mut state.table.measured7_mut(this.0)?.lights, index.0, enable.0 != 0);
     Ok(Answer::new(DD_OK))
 }
 
@@ -78,7 +78,7 @@ pub fn light_enable(state: Surfaces<'_>, (this, index, enable): (ComObject, Inde
 ///
 /// 装置でないか、書けない出力先なら扱わない使い方。
 pub fn get_light_enable(mut state: Surfaces<'_>, (this, index, out): (ComObject, Index, Va)) -> Result<Answer, Halt> {
-    let lit = lamps::lit(&state.table.device7(this.0)?.lights, index.0);
+    let lit = lamps::lit(&state.table.measured7(this.0)?.lights, index.0);
     state.put_words(out, &[if lit { 0x80 } else { 0 }])?;
     Ok(Answer::new(DD_OK))
 }
@@ -89,7 +89,7 @@ pub fn get_light_enable(mut state: Surfaces<'_>, (this, index, out): (ComObject,
 ///
 /// 装置でないか、書けない出力先なら扱わない使い方。
 pub fn get_texture(mut state: Surfaces<'_>, (this, stage, out): (ComObject, Index, Va)) -> Result<Answer, Halt> {
-    let textures = &state.table.device7(this.0)?.textures;
+    let textures = &state.table.measured7(this.0)?.textures;
     let texture = textures.iter().find(|(at, _)| *at == stage.0).map(|(_, held)| *held);
     match texture {
         Some(texture) => state.lend(out, ComObject(texture))?,

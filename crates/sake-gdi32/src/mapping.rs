@@ -12,7 +12,6 @@ use sake_raster::gdi::map::Bits;
 use sake::end::End;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::step::Guest;
-use sake_kernel32_core::word::Word;
 use crate::cases::Gdi32Case;
 use sake::win::ctx::Ctx;
 use crate::surface::Area;
@@ -92,7 +91,7 @@ pub(crate) const fn bits(ctx: &Ctx<'_, '_, Gdi>) -> Bits {
 /// 写像の関数の借りる状態。
 fn maps<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Maps<'a> {
     let (process, (width, height)) = (ctx.core().process, ctx.dll().windows.screen().size());
-    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    let word = ctx.view().word();
     let (gdi, _, _, env) = ctx.layers();
     Maps { dcs: gdi, guest: Guest::new(env, process), screen: Size { width, height }, width: word }
 }

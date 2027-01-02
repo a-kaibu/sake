@@ -4,6 +4,7 @@
 mod buffers;
 mod chain;
 mod expect;
+mod guarding;
 mod enter;
 mod perform;
 mod pbuf;
@@ -12,6 +13,7 @@ mod sensing;
 mod running;
 mod selecting;
 mod mapping;
+mod naming;
 mod register;
 mod registered;
 mod state;

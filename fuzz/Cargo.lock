@@ -1430,14 +1430,17 @@ dependencies = [
  "flux-rs",
  "sake-core",
  "sake-host",
+ "sake-isa",
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-pe",
  "sake-save",
  "sake-text",
+ "sake-win64",
  "sake-winapi",
  "sake-winfiles",
+ "sake-x64",
 ]
 
 [[package]]
@@ -2153,7 +2156,6 @@ dependencies = [
  "sake-geom",
  "sake-mem",
  "sake-num",
- "sake-raster",
  "sake-save",
 ]
 

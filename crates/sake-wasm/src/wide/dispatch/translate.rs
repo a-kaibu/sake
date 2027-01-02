@@ -12,7 +12,7 @@ use crate::wide::head::Head;
 use crate::abi::Span;
 use crate::compiler::Passes;
 use crate::region::{Regions, Seen, Selection, loop_selection};
-use super::{Arch, Bounds, Content, Shape};
+use super::{Arch, Bounds, Content, Form, Shape};
 
 /// 番地 `start` から翻訳する。
 ///
@@ -43,7 +43,12 @@ pub(super) fn compile<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(bus: &mut B, s
     let open = meter.enter(Frame::Phase(Phase::Emit));
     let wasm = crate::wide::joined(head, &blocks, continuation.as_ref(), &guards, memory_path);
     meter.leave(open);
-    Some(Content { entry: start, span, wasm: wasm?, exact: rounding == Rounding::Exact && blocks.iter().any(I::rounds) })
+    let form = match (blocks.iter().any(I::rounds), rounding) {
+        (false, _) => Form::Any,
+        (true, Rounding::Exact) => Form::Exact,
+        (true, Rounding::Rounded | Rounding::Fused) => Form::Rounded,
+    };
+    Some(Content { entry: start, span, wasm: wasm?, form })
 }
 
 /// 参照実行器で走らせたブロックの終わりの分岐。

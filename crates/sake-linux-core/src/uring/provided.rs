@@ -79,7 +79,7 @@ impl Operation {
         match *self {
             Operation::Transfer { direction: Direction::Read, buffer: Buffer::Selected { group, length, vector: _ }, .. } => Some(Selecting { group, wanted: length, used: Use::Read }),
             Operation::Message { sending: Sending::Receive | Sending::ReceiveMessage | Sending::ReceiveFramed(_), choice: Choice::Group(group), length, manner, .. } => Some(Selecting { group, wanted: length, used: Use::Receive { dont_wait: manner.dont_wait } }),
-            Operation::Transfer { .. } | Operation::Message { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => None,
+            Operation::Transfer { .. } | Operation::Message { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => None,
         }
     }
 
@@ -100,7 +100,7 @@ impl Operation {
                 let address = if matches!(sending, Sending::Receive) { buffer.address } else { address };
                 Operation::Message { sending, descriptor, address, length: buffer.fitted(length), flags, manner, choice: held }
             }
-            Operation::Transfer { .. } | Operation::Message { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => self,
+            Operation::Transfer { .. } | Operation::Message { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => self,
         }
     }
 
@@ -113,7 +113,7 @@ impl Operation {
         match self {
             Operation::Transfer { direction, descriptor, offset, buffer: Buffer::Selected { group, length: _, vector }, flags } => Operation::Transfer { direction, descriptor, offset, buffer: Buffer::Selected { group, length: length.0, vector }, flags },
             Operation::Message { sending, descriptor, address, length: _, flags, manner, choice } => Operation::Message { sending, descriptor, address, length: length.0, flags, manner, choice },
-            Operation::Transfer { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => self,
+            Operation::Transfer { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => self,
         }
     }
 
@@ -125,7 +125,7 @@ impl Operation {
     pub const fn framed(self, framing: Framing) -> Operation {
         match self {
             Operation::Message { sending: Sending::ReceiveMessage, descriptor, address, length, flags, manner, choice } => Operation::Message { sending: Sending::ReceiveFramed(framing), descriptor, address, length, flags, manner, choice },
-            Operation::Transfer { .. } | Operation::Message { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => self,
+            Operation::Transfer { .. } | Operation::Message { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => self,
         }
     }
 
@@ -137,7 +137,7 @@ impl Operation {
     pub const fn held_flags(&self) -> u32 {
         match *self {
             Operation::Message { choice: Choice::Held { id, .. }, .. } => buffer_flags(id),
-            Operation::Transfer { .. } | Operation::Message { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => 0,
+            Operation::Transfer { .. } | Operation::Message { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => 0,
         }
     }
 }

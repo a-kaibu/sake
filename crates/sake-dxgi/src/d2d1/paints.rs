@@ -1,5 +1,6 @@
 //! 塗りと線の描き方が借りる状態。
 
+use sake_geom::FillRule;
 use sake_vector::blend;
 use sake_vector::image::Pixel;
 use sake::win::ctx::Ctx;
@@ -52,7 +53,7 @@ impl Painting for D2d1 {
     fn figure(&self, at: u32) -> Result<(u32, Option<Figure>), D2d1Case> {
         let factory = body(self, at)?.0;
         let mut waiting = vec![(at, Vec::new())];
-        let (mut parts, mut winding) = (Vec::new(), None);
+        let (mut parts, mut rule) = (Vec::new(), None);
         while let Some((geometry, stages)) = waiting.pop() {
             let outline = match body(self, geometry)?.1 {
                 Body::Rectangle(rect) => Outline::rectangle(*rect),
@@ -65,16 +66,16 @@ impl Painting for D2d1 {
                     continue;
                 }
                 Body::Group(group) => {
-                    winding = winding.or(Some(group.mode != 0));
+                    rule = rule.or(FillRule::numbered(group.mode));
                     waiting.extend(group.sources.iter().rev().map(|source| (*source, stages.clone())));
                     continue;
                 }
                 Body::Stroke(_) | Body::Block(..) => return Err(D2d1Case::NotObject),
             };
-            winding = winding.or(Some(outline.winding));
+            rule = rule.or(Some(outline.rule));
             parts.push((outline, stages));
         }
-        Ok((factory, Some(Figure { parts, winding: winding.absent(Absent::Empty, false) })))
+        Ok((factory, Some(Figure { parts, rule: rule.absent(Absent::Empty, FillRule::Alternate) })))
     }
 
     fn stroke(&self, at: u32) -> Result<(u32, Stroke), D2d1Case> {

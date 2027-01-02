@@ -49,8 +49,8 @@ proptest! {
 
 #[test]
 fn the_mounts_are_listed() {
-    assert_eq!(mounts(Room { blocks: 2, files: 3 }), b"tmpfs / tmpfs rw,relatime,size=8k,nr_inodes=3 0 0\nproc /proc proc rw,relatime 0 0\ndevtmpfs /dev devtmpfs rw,relatime,size=8k,nr_inodes=3 0 0\ntmpfs /dev/shm tmpfs rw,relatime,size=8k,nr_inodes=3 0 0\n");
-    let listed = b"nodev\ttmpfs\nnodev\tproc\nnodev\tdevtmpfs\n";
+    assert_eq!(mounts(Room { blocks: 2, files: 3 }), b"tmpfs / tmpfs rw,relatime,size=8k,nr_inodes=3 0 0\nsysfs /sys sysfs rw,relatime 0 0\nproc /proc proc rw,relatime 0 0\ndevtmpfs /dev devtmpfs rw,relatime,size=8k,nr_inodes=3 0 0\ntmpfs /dev/shm tmpfs rw,relatime,size=8k,nr_inodes=3 0 0\n");
+    let listed = b"nodev\tsysfs\nnodev\ttmpfs\nnodev\tproc\nnodev\tdevtmpfs\n";
     assert_eq!(filesystems(), listed);
     let text = mounts(Room { blocks: 2, files: 3 });
     for line in text.split(|byte| *byte == b'\n').filter(|line| !line.is_empty()) {
@@ -75,10 +75,10 @@ proptest! {
         let room = Room { blocks, files };
         let text = String::from_utf8(mount_info(room)).unwrap();
         let fields: Vec<Vec<&str>> = text.lines().map(|line| line.split(' ').collect()).collect();
-        let devices = [Mount::Root, Mount::Processes, Mount::Devices, Mount::Shared].map(|mount| format!("0:{}", mount.device()));
+        let devices = [Mount::Root, Mount::System, Mount::Processes, Mount::Devices, Mount::Shared].map(|mount| format!("0:{}", mount.device()));
         prop_assert_eq!(fields.iter().map(|line| line[2]).collect::<Vec<_>>(), devices.iter().map(String::as_str).collect::<Vec<_>>());
         // (`/proc` と `/dev` は根の下、`/dev/shm` は `/dev` の下)
-        prop_assert_eq!(fields.iter().skip(1).map(|line| line[1]).collect::<Vec<_>>(), vec![fields[0][0], fields[0][0], fields[2][0]]);
+        prop_assert_eq!(fields.iter().skip(1).map(|line| line[1]).collect::<Vec<_>>(), vec![fields[0][0], fields[0][0], fields[0][0], fields[3][0]]);
         // (同じ所と種類が `mounts` にも並ぶ)
         let short = String::from_utf8(mounts(room)).unwrap();
         for (line, listed) in fields.iter().zip(short.lines()) {

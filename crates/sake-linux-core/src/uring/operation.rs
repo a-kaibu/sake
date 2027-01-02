@@ -5,7 +5,8 @@ use super::transfer::{Buffer, Direction, Offset, TransferFlags, transfer};
 use super::network::{self, Choice, Manner, Sending};
 use super::provided::{self, Change};
 use super::poll::{self, Criteria, Repoll};
-use super::timeout::{self, TimeoutRequest, Update};
+use super::open;
+use super::timeout::{self, LinkRequest, TimeoutRequest, Update};
 use crate::errno::Errno;
 
 /// `IORING_OP_READV`。
@@ -55,8 +56,34 @@ pub enum Operation {
         /// 記述子。
         descriptor: i32,
     },
+    /// openat。名前は受け付けで読む。
+    Open {
+        /// 名前をたどり始める記述子。
+        directory: i32,
+        /// 名前の番地。
+        address: u64,
+        /// `O_*`。
+        flags: u32,
+        /// 作るときの権限。
+        mode: u32,
+    },
+    /// statx。名前は受け付けで読む。
+    Stat {
+        /// 名前をたどり始める記述子。
+        directory: i32,
+        /// 名前の番地。
+        address: u64,
+        /// `AT_*`。
+        flags: u32,
+        /// `STATX_*`。
+        mask: u32,
+        /// 状態を書く番地。
+        answer: u64,
+    },
     /// 時間切れ。
     Timeout(TimeoutRequest),
+    /// 連結の時間切れ。受け付けで直前の要求の見張りになり、単独では行わない。
+    LinkTimeout(LinkRequest),
     /// 時間切れの取り消しか付け直し。
     TimeoutRemove {
         /// 時間切れの要求の `user_data`。
@@ -145,8 +172,11 @@ impl Operation {
             Operation::Transfer { direction: Direction::Write, buffer: Buffer::Vector { .. } | Buffer::Selected { vector: true, .. } | Buffer::Listed { .. }, .. } => WRITE_VECTOR,
             Operation::Sync { .. } => SYNC,
             Operation::Close { .. } => CLOSE,
+            Operation::Open { .. } => open::OPEN,
+            Operation::Stat { .. } => open::STATUS,
             Operation::Timeout(_) => timeout::TIMEOUT,
             Operation::TimeoutRemove { .. } => timeout::REMOVE,
+            Operation::LinkTimeout(_) => timeout::LINK_TIMEOUT,
             Operation::Poll { .. } => poll::ADD,
             Operation::PollRemove { .. } => poll::REMOVE,
             Operation::Cancel(_) => poll::CANCEL,
@@ -167,7 +197,7 @@ impl Operation {
     pub(super) const fn takes_file(&self) -> bool {
         match self {
             Operation::Transfer { .. } | Operation::Sync { .. } | Operation::Poll { .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => true,
-            Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => false,
+            Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => false,
         }
     }
 }
@@ -222,6 +252,8 @@ pub(super) fn prepare(entry: &Entry, fixed: bool) -> Result<Operation, Unprepare
             Ok(Operation::Close { descriptor: entry.descriptor })
         }
         provided::PROVIDE => provided::provide(entry),
+        open::OPEN => open::open(entry, fixed),
+        open::STATUS => open::status(entry, fixed),
         provided::REMOVE => provided::removal(entry),
         poll::ADD => poll::add(entry),
         poll::REMOVE => poll::remove(entry),
@@ -235,6 +267,7 @@ pub(super) fn prepare(entry: &Entry, fixed: bool) -> Result<Operation, Unprepare
         network::CONNECT => network::connect(entry),
         network::SHUTDOWN => network::shutdown(entry),
         timeout::REMOVE => timeout::removal(entry, fixed),
+        timeout::LINK_TIMEOUT => timeout::linked(entry),
         _ => Err(Unprepared::Unheld),
     }
 }

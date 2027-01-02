@@ -1,3 +1,4 @@
+use sake_winapi::word::Word;
 use proptest::prelude::*;
 
 use super::{Entry, Explicit, Inheritance, Mode, ObjectsAndName, ObjectsAndSid, Old, Position, Trustee, merged};
@@ -66,27 +67,27 @@ proptest! {
     }
 
     #[test]
-    fn the_structures_give_their_fields(words in any::<[u32; 12]>(), list in any::<u32>(), index in 0u32..100, wide: bool) {
+    fn the_structures_give_their_fields(words in any::<[u32; 12]>(), list in any::<u32>(), index in 0u32..100, width in prop::sample::select(&Word::EACH)) {
         let mut bytes = [0; 48];
         for (chunk, word) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(words) {
             chunk.copy_from_slice(&word.to_le_bytes());
         }
-        let joined = |at: usize| u64::from(words[at]) | if wide { u64::from(words[at.saturating_add(1)]) << 32 } else { 0 };
-        let read = Explicit::read(&bytes, wide);
-        let (operation, form, name) = if wide { (6, 7, 10) } else { (4, 5, 7) };
+        let joined = |at: usize| u64::from(words[at]) | if width.is_wide() { u64::from(words[at.saturating_add(1)]) << 32 } else { 0 };
+        let read = Explicit::read(&bytes, width);
+        let (operation, form, name) = if width.is_wide() { (6, 7, 10) } else { (4, 5, 7) };
         prop_assert_eq!((read.mask, read.mode, read.inheritance, read.operation, read.form, read.name), (words[0], words[1], words[2], words[operation], words[form], joined(name)));
-        let size = Explicit::bytes(wide);
-        prop_assert_eq!(size, if wide { 48 } else { 32 });
-        prop_assert_eq!(Explicit::at(list, Position(index), wide), list.wrapping_add(index.wrapping_mul(size)));
+        let size = Explicit::bytes(width);
+        prop_assert_eq!(size, if width.is_wide() { 48 } else { 32 });
+        prop_assert_eq!(Explicit::at(list, Position(index), width), list.wrapping_add(index.wrapping_mul(size)));
         let guids: usize = [words[0] & 1, words[0] & 2].iter().filter(|&&bit| bit != 0).map(|_| 16).sum();
-        let typed = ObjectsAndSid::read(&bytes, wide);
+        let typed = ObjectsAndSid::read(&bytes, width);
         let (part, sid) = typed.split();
         prop_assert_eq!(part.len(), guids.saturating_add(4));
-        prop_assert_eq!(sid, joined(if wide { 10 } else { 9 }));
-        let named = ObjectsAndName::read(&bytes, wide);
-        prop_assert_eq!(named.split().1, joined(if wide { 6 } else { 4 }));
+        prop_assert_eq!(sid, joined(if width.is_wide() { 10 } else { 9 }));
+        let named = ObjectsAndName::read(&bytes, width);
+        prop_assert_eq!(named.split().1, joined(if width.is_wide() { 6 } else { 4 }));
         prop_assert_eq!(named.names_type(), words[0] & 3 != 0);
-        prop_assert_eq!(ObjectsAndSid::sid_field(list, wide), list.wrapping_add(if wide { 40 } else { 36 }));
+        prop_assert_eq!(ObjectsAndSid::sid_field(list, width), list.wrapping_add(if width.is_wide() { 40 } else { 36 }));
     }
 
     #[test]

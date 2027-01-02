@@ -1144,3 +1144,26 @@ NUL を書く。容量 2 以上では両方とも先頭から戻り値の長さ�
 - UTF-8 の印はただのバイトで、1 行目の `[節]` は節にならない。
 - FE FF で始まるファイルは UTF-16 として読まれない (節が無く、書くと後ろに ANSI で足される)。sake はこのファイルを
   扱わない使い方として止める。
+
+## 国と表示言語、パッケージ、DEP、AppPolicy (guest/region.golden、CI の Windows、2027-01-02)
+
+- GetUserGeoID: 国 (16) は 244、地域 (14) は 39070、種類 0 と 1 は -1。
+- GetGeoInfo: 番号 0 と 99999 は 87、種類 0 と 19 は ERROR_INVALID_FLAGS、足りない大きさは 122 (A 版は入る所まで書く)。
+  名前の文字列を最初に読み込んだ呼び出しは最後のエラーを 0 にする。
+- 表示言語の一覧: 利用者と機械は UI の言語一つ。スレッドは置いた言語 (5 つまで) の後に UI の言語と中立の言語。置いた
+  言語に UI の言語があれば中立の言語はその直後。0x10 は置いた言語のそれぞれに中立の言語を続け、0x40 は置いた言語だけ。
+- GetTempPath2 は SYSTEM でないプロセスでは GetTempPath と同じ名前で、最後のエラーを 0 にする。
+- パッケージに入っていないプロセスの GetCurrentPackageId・FullName は 15700 (長さの番地が NULL なら 87)。
+- NX_COMPAT の印のある 32 ビットのプロセスの DEP は旗 3 で恒久。SetProcessDEPPolicy は 0・1・3 が 5、2 と 0x80 が 87。
+- AppPolicy の窓の型は 2 (ClassicDesktop)、開発者の診断は 1 (ShowUI)。
+
+## プロセスと機械を調べる関数 (guest/procinfo.golden)
+
+- ワーキングセットの大きさは始め 0x32000 と 0x159000。置くときはそれぞれをページに切り下げて 20 ページ (0x14000) 以上にする。
+  最大の -1 はそのまま残り、両方 -1 は何も変えずに成功する。0 と、切り下げた最小が最大を超える組は ERROR_INVALID_PARAMETER。
+- 問うのは PROCESS_QUERY_INFORMATION か LIMITED、置くのは PROCESS_SET_QUOTA、道筋は問うのと同じ、デバッガの有無は
+  PROCESS_QUERY_INFORMATION が要る。無ければ ERROR_ACCESS_DENIED。
+- GetThreadUILanguage はスレッドに置いた一覧の最初の言語、無ければ UI の言語。SetThreadLocale では変わらない。
+- QueryFullProcessImageName は、大きさが道筋の長さ以下なら何も書かず ERROR_INSUFFICIENT_BUFFER。旗 1 は `\Device\` の形。
+- 版の比べの条件 0 は、major・minor・サービスパックの major では等しいかを比べ、ビルド番号とプラットフォームでは成り立たない。
+  A と W は同じ答えで、A は構造の大きさの欄を見ない。

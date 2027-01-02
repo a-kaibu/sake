@@ -1,5 +1,6 @@
 //! ファイルの状態: stat64・stat・statx の欄の並び。
 
+use sake_files::Links;
 use sake_linux_core::userns::{Global, View};
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
@@ -7,7 +8,7 @@ use sake_files::{Identity, Kind, Mounted, Path, Shown, Stat, Time, Times, Device
 use sake_guestmem::region::Region;
 
 use crate::abi::Abi;
-use crate::calls::{Address, Service};
+use crate::calls::{Address, Name, Service};
 use crate::calls::files::{AT_CURRENT, AT_EMPTY_PATH, failure, start};
 use crate::calls::{narrow, volume};
 use crate::end::state;
@@ -81,6 +82,11 @@ pub(super) const fn whole(abi: Abi) -> Layout {
 /// ファイルの層の時刻を、並びにする形に。
 const fn stamp(time: Time) -> Stamp {
     Stamp { seconds: time.seconds, nanos: time.nanos }
+}
+
+/// statx の欄と旗が使えるか。
+pub(super) const fn admit_statx(flags: u32, mask: u32) -> Result<(), Errno> {
+    if mask & RESERVED != 0 || flags & !STATX_FLAGS != 0 || flags & STATX_SYNC == STATX_SYNC { Err(Errno::Invalid) } else { Ok(()) }
 }
 
 /// 示すもの。
@@ -221,7 +227,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if name.is_empty() && flags & AT_EMPTY_PATH != 0 {
             return if from == AT_CURRENT { self.disk.files.stat_current().map_err(failure).and_then(Shape::of) } else { self.shape_open(from.cast_signed()) };
         }
-        let shown = self.disk.files.shown(Path { from: start(from), name }, flags & NO_FOLLOW == 0).map_err(failure)?;
+        let shown = self.disk.files.shown(Path { from: start(from), name }, if flags & NO_FOLLOW == 0 { Links::Follow } else { Links::Keep }).map_err(failure)?;
         self.shape_of(shown)
     }
 
@@ -280,12 +286,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 名前に触れられなければ EFAULT、使えない欄か旗なら EINVAL、無いか、たどれなければその理由
     /// - 後: `out` に 256 バイトの状態の並び @test(files_match_linux)
     /// - 失敗: 変えうる self.disk, self.memory — たどったリンクの読んだ時刻と、前の部分を書いた後で断る
-    #[flux_rs::spec(fn(&mut Self, u32, Address, u32, u32, Address) -> Result<u64, Failure>)]
-    pub(super) fn stat_extended(&mut self, from: u32, name: Address, flags: u32, mask: u32, out: Address) -> Result<u64, Failure> {
-        if mask & RESERVED != 0 || flags & !STATX_FLAGS != 0 || flags & STATX_SYNC == STATX_SYNC {
-            return Err(Errno::Invalid.into());
-        }
-        let name = self.name_or_empty(name, flags)?;
+    #[flux_rs::spec(fn(&mut Self, u32, Name, u32, u32, Address) -> Result<u64, Failure>)]
+    pub(super) fn stat_extended(&mut self, from: u32, name: Name, flags: u32, mask: u32, out: Address) -> Result<u64, Failure> {
+        admit_statx(flags, mask)?;
+        let name = self.fetched_name(name)?;
         let shape = self.shape_at(from, &name, flags)?;
         let bytes = shape.attributes(self.view()).extended(mask);
         if self.memory.copy_out(out, &bytes)? < bytes.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }

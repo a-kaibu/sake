@@ -1,5 +1,6 @@
 //! 資格情報の関数の性質。Windows との照合は guest/credstore.c・guest/credmarshal.c の縦断試験。
 
+use sake_winapi::word::Word;
 use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
@@ -19,7 +20,7 @@ use super::storing::{cred_delete_a, cred_delete_w, cred_read_a, cred_read_w, cre
 use super::{DONE, Vault};
 use crate::marshal;
 use crate::store::Store;
-use crate::store::image::{Credential, Sizes, image};
+use crate::store::image::{Credential, image};
 
 const OUT: Va = Va::new(0x40);
 const COUNT: Va = Va::new(0x44);
@@ -32,12 +33,12 @@ const NOW: u64 = 0x01DC_0000_1234_5678;
 struct Model {
     heap: SoleHeap,
     store: Store,
-    wide: bool,
+    word: Word,
 }
 
 impl Model {
-    fn new(wide: bool) -> Self {
-        Self { heap: SoleHeap::new(), store: Store::default(), wide }
+    fn new(word: Word) -> Self {
+        Self { heap: SoleHeap::new(), store: Store::default(), word }
     }
 
     fn out(&mut self) -> u32 {
@@ -52,7 +53,7 @@ impl Model {
     }
 
     fn write(&mut self, chars: Encoding, credential: &Credential) -> Result<Answer, Halt> {
-        let bytes = image(PLACE, core::slice::from_ref(credential), false, Sizes::of(self.wide)).unwrap();
+        let bytes = image(PLACE, core::slice::from_ref(credential), false, self.word).unwrap();
         self.heap.guest().write(Va::new(PLACE), &bytes).unwrap();
         let args = (CredentialAt::narrow(Va::new(PLACE)), Number(0));
         if chars == Encoding::Wide { cred_write_w(self, args) } else { cred_write_a(self, args) }
@@ -82,8 +83,8 @@ impl Vault for &mut Model {
         CodePage::Western
     }
 
-    fn is_wide(&self) -> bool {
-        self.wide
+    fn word(&self) -> Word {
+        self.word
     }
 
     fn now(&mut self) -> u64 {
@@ -118,14 +119,14 @@ fn generic(chars: Encoding, target: &str, comment: Option<&str>, blob: Vec<u8>) 
 proptest! {
     /// 書いた資格情報は、同じ形で読めば同じ構造体になり、消せば無い。
     #[test]
-    fn what_is_written_is_read_back(chars in chars(), wide: bool, target in "[a-z]{1,8}", comment in proptest::option::of("[ -~]{1,20}"), blob in prop::collection::vec(any::<u8>(), 0..40)) {
-        let mut model = Model::new(wide);
+    fn what_is_written_is_read_back(chars in chars(), word in prop::sample::select(&Word::EACH), target in "[a-z]{1,8}", comment in proptest::option::of("[ -~]{1,20}"), blob in prop::collection::vec(any::<u8>(), 0..40)) {
+        let mut model = Model::new(word);
         let credential = generic(chars, &target, comment.as_deref(), blob);
         prop_assert_eq!(model.write(chars, &credential), Ok(DONE));
         model.heap.guest().write(NAME, &chars.spelled(&target)).unwrap();
         prop_assert_eq!(model.read(chars, OUT), Ok(DONE));
         let at = model.out();
-        prop_assert_eq!(Some(model.block(at)), image(at, &[credential], false, Sizes::of(wide)));
+        prop_assert_eq!(Some(model.block(at)), image(at, &[credential], false, word));
         prop_assert_eq!(cred_free(&mut model.heap, (Va::new(at),)), Ok(Answer::new(0)));
         prop_assert_eq!(model.read(chars, FAR), failed(WinError::INVALID_PARAMETER));
         prop_assert!(model.heap.blocks.is_empty());
@@ -135,8 +136,8 @@ proptest! {
 
     /// 触れない引数は例外にならず、置き場も受け取り先も変えない。
     #[test]
-    fn untouchable_arguments_are_bad_parameters(chars in chars(), wide: bool) {
-        let mut model = Model::new(wide);
+    fn untouchable_arguments_are_bad_parameters(chars in chars(), word in prop::sample::select(&Word::EACH)) {
+        let mut model = Model::new(word);
         let bad = failed(WinError::INVALID_PARAMETER);
         for at in [Va::new(0), FAR] {
             let args = (CredentialAt::narrow(at), Number(0));
@@ -152,8 +153,8 @@ proptest! {
 
     /// 書いた資格情報は書いた数だけ並び、無ければ受け取り先は 0 のまま。
     #[test]
-    fn every_written_credential_is_listed(chars in chars(), wide: bool, targets in prop::collection::btree_set("[a-z]{1,6}", 0..5)) {
-        let mut model = Model::new(wide);
+    fn every_written_credential_is_listed(chars in chars(), word in prop::sample::select(&Word::EACH), targets in prop::collection::btree_set("[a-z]{1,6}", 0..5)) {
+        let mut model = Model::new(word);
         for target in &targets {
             prop_assert_eq!(model.write(chars, &generic(chars, target, None, vec![1])), Ok(DONE));
         }
@@ -168,7 +169,7 @@ proptest! {
             prop_assert_eq!(done, Ok(DONE));
             let bytes = model.block(at);
             let first = bytes.first_chunk::<4>().map(|four| u32::from_le_bytes(*four));
-            prop_assert_eq!(first, count.checked_mul(if wide { 8 } else { 4 }).and_then(|table| at.checked_add(table)));
+            prop_assert_eq!(first, count.checked_mul(if word.is_wide() { 8 } else { 4 }).and_then(|table| at.checked_add(table)));
         }
         // 汎用の資格情報は domain の問いに出ない。
         model.heap.guest().write(NAME, &chars.spelled("server")).unwrap();
@@ -180,15 +181,15 @@ proptest! {
 
     /// 証明書とバイトの並びは、名前に直して戻せば同じ構造体になる。
     #[test]
-    fn a_credential_goes_through_its_name(chars in chars(), wide: bool, hash: [u8; 20], blob in prop::collection::vec(any::<u8>(), 1..40), user in "[a-z]{1,8}", which in 0usize..3) {
-        let mut model = Model::new(wide);
+    fn a_credential_goes_through_its_name(chars in chars(), word in prop::sample::select(&Word::EACH), hash: [u8; 20], blob in prop::collection::vec(any::<u8>(), 1..40), user in "[a-z]{1,8}", which in 0usize..3) {
+        let mut model = Model::new(word);
         let units: Vec<u16> = user.encode_utf16().collect();
         let (kind, credential) = match which {
             0 => (1, marshal::Credential::Cert(hash)),
             1 => (2, marshal::Credential::UsernameTarget(units)),
             _ => (5, marshal::Credential::SystemBlob(blob)),
         };
-        model.heap.guest().write(Va::new(PLACE), &credential.stored(PLACE, wide).unwrap()).unwrap();
+        model.heap.guest().write(Va::new(PLACE), &credential.stored(PLACE, word).unwrap()).unwrap();
         let args = (Number(kind), Va::new(PLACE), WordOut::narrow(OUT));
         let done = if chars == Encoding::Wide { cred_marshal_credential_w(&mut model, args) } else { cred_marshal_credential_a(&mut model, args) };
         prop_assert_eq!(done, Ok(Answer::new(1)));
@@ -198,7 +199,7 @@ proptest! {
         prop_assert_eq!(done, Ok(Answer::new(1)));
         prop_assert_eq!(model.heap.guest().words(COUNT), Ok([kind]));
         let at = model.out();
-        prop_assert_eq!(Some(model.block(at)), credential.stored(at, wide));
+        prop_assert_eq!(Some(model.block(at)), credential.stored(at, word));
         prop_assert_eq!(cred_free(&mut model.heap, (Va::new(at),)), Ok(Answer::new(0)));
         prop_assert_eq!(cred_free(&mut model.heap, (name,)), Ok(Answer::new(0)));
         prop_assert!(model.heap.blocks.is_empty());
@@ -207,7 +208,7 @@ proptest! {
     /// 印の無い名前は資格情報にならず、触れない名前は A 版では名前が無いのと同じ、W 版では止まる。
     #[test]
     fn a_broken_name_has_no_credential(chars in chars(), text in "[a-z]{0,12}", far: bool) {
-        let mut model = Model::new(false);
+        let mut model = Model::new(Word::Narrow);
         model.heap.guest().write(NAME, &chars.spelled(&text)).unwrap();
         let name = if far { FAR } else { NAME };
         let args = (name, COUNT, WordOut::narrow(OUT));

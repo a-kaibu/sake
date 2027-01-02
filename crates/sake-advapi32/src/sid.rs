@@ -3,6 +3,7 @@
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::{Blocks, Guest};
+use sake_advapi32_core::sddl::calls::{convert_string_security_descriptor_a, convert_string_security_descriptor_w};
 use sake_advapi32_core::sid::convert::{Naming, convert_sid_to_string_sid_a, convert_sid_to_string_sid_w, convert_string_sid_to_sid_a, convert_string_sid_to_sid_w};
 use sake_advapi32_core::sid::known::{create_well_known_sid, is_well_known_sid};
 use sake_advapi32_core::sid::memory::{
@@ -14,11 +15,13 @@ use sake_advapi32_core::sid::token::{Membership, allocate_and_initialize_sid, ch
 use crate::Advapi32;
 
 /// SID の関数。
-pub static APIS: [Api; 18] = [
+pub static APIS: [Api; 20] = [
     api!(Advapi32, "AllocateAndInitializeSid", pure(blocks) allocate_and_initialize_sid),
     api!(Advapi32, "CheckTokenMembership", pure(membership) check_token_membership),
     api!(Advapi32, "ConvertSidToStringSidA", pure(naming) convert_sid_to_string_sid_a),
     api!(Advapi32, "ConvertSidToStringSidW", pure(naming) convert_sid_to_string_sid_w),
+    api!(Advapi32, "ConvertStringSecurityDescriptorToSecurityDescriptorA", pure(blocks) convert_string_security_descriptor_a),
+    api!(Advapi32, "ConvertStringSecurityDescriptorToSecurityDescriptorW", pure(blocks) convert_string_security_descriptor_w),
     api!(Advapi32, "ConvertStringSidToSidA", pure(naming) convert_string_sid_to_sid_a),
     api!(Advapi32, "ConvertStringSidToSidW", pure(naming) convert_string_sid_to_sid_w),
     api!(Advapi32, "CopySid", pure(guest) copy_sid),

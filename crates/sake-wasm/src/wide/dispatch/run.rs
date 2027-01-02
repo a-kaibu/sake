@@ -13,7 +13,7 @@ use crate::wide::head::Head;
 use crate::abi::Code;
 use crate::cache::{Heat, Limits};
 use crate::dispatch::{BATCH_MOST, Broken};
-use super::{Arch, Bounds, Engine, Ran, Shape, WideTranslator, compile, interpret, notice};
+use super::{Arch, Bounds, Engine, Form, Ran, Shape, WideTranslator, compile, interpret, notice};
 
 impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
     /// 置いているブロックを全て捨て、module を実行器へ返す。
@@ -45,7 +45,8 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
                 MultiplyAdd::Once => Rounding::Fused,
                 MultiplyAdd::Unproven => Rounding::Rounded,
             };
-            for start in self.shelf.blocks.starts(|content| content.exact) {
+            self.shelf.stored.discard(|content| content.form == Form::Exact);
+            for start in self.shelf.blocks.starts(|content| content.form == Form::Exact) {
                 self.shelf.discard(start);
             }
         }
@@ -124,7 +125,7 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
             let mut decoded = None;
             if I::traps_after_each(cpu) {
                 fallback = Some(Bounds { limit: BlockLimit::ONE, why: Fallback::Inside, ..bounds });
-            } else if !self.shelf.available(bus, at, gate, (), meter) {
+            } else if !self.shelf.available(bus, at, gate, (), meter) && !self.shelf.recall(bus, at, gate, (), meter).map_err(Broken::Engine)? {
                 let inst = match I::decode(bus, at) {
                     Ok(inst) => inst,
                     Err(exit) => break exit,

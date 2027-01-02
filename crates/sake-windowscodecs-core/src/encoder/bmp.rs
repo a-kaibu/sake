@@ -6,7 +6,7 @@
 //! - 索引の形式だけがパレットを並べ、565 は色の覆いを並べる。
 
 use sake_image::Size;
-use sake_image::bmp_write::{Info, Row, header as written, row_bytes};
+use sake_image::bmp_write::{Info, Row, header as written, row_bytes, Alpha, v5_header};
 
 use crate::refusal::Refusal;
 
@@ -43,18 +43,40 @@ pub struct Layout {
 ///
 /// # 契約
 /// - 後: pitch は row 以上の 4 の倍数で、前のバイトは `offset` バイト @test(a_layout_adds_up)
-pub fn headed(size: Size, pixel: Pixel, density: [u32; 2], colors: &[u32]) -> Result<(Layout, Vec<u8>), Refusal> {
+pub fn headed(size: Size, pixel: Pixel, (density, heading): ([u32; 2], Heading), colors: &[u32]) -> Result<(Layout, Vec<u8>), Refusal> {
     let bits = u32::from(pixel.bits());
     let row = u32::try_from(u64::from(size.width).saturating_mul(u64::from(bits)).div_ceil(8)).map_err(|_| Refusal::ValueOverflow)?;
     let pitch = row_bytes(Row { width: size.width, bits }).ok_or(Refusal::ValueOverflow)?;
     let pixels = pitch.checked_mul(size.height).ok_or(Refusal::ValueOverflow)?;
-    let (compression, masks): (u32, &[u32]) = if pixel == Pixel::Bgr565 { (BITFIELDS, &MASKS_565) } else { (0, &[]) };
+    let (compression, masks): (u32, &[u32]) = match (pixel, heading) {
+        (Pixel::Bgr565, _) => (BITFIELDS, &MASKS_565),
+        (Pixel::Bgra32, Heading::V5) => (BITFIELDS, &MASKS_8888),
+        _ => (0, &[]),
+    };
     let colors: Vec<[u8; 4]> = if pixel.indexed() { colors.iter().map(|color| color.to_le_bytes()).collect() } else { Vec::new() };
     let used = u32::try_from(colors.len()).map_err(|_| Refusal::ValueOverflow)?;
     let info = Info { width: size.width, height: size.height, bits: u16::from(pixel.bits()), compression, image_size: 0, per_meter: density, used, important: used, masks, colors: &colors };
-    let head = written(&info, pixels).ok_or(Refusal::ValueOverflow)?;
+    let head = match (pixel, heading) {
+        (Pixel::Bgra32, Heading::V5) => v5_header(&info, ALPHA, pixels),
+        _ => written(&info, pixels),
+    };
+    let head = head.ok_or(Refusal::ValueOverflow)?;
     let offset = u32::try_from(head.len()).map_err(|_| Refusal::ValueOverflow)?;
     Ok((Layout { row, pitch, offset, pixels }, head))
+}
+
+/// 32bppBGRA の赤・緑・青の覆い。
+const MASKS_8888: [u32; 3] = [0x00FF_0000, 0x0000_FF00, 0x0000_00FF];
+/// 32bppBGRA の不透明度の覆い。
+const ALPHA: Alpha = Alpha(0xFF00_0000);
+
+/// BMP の見出しの版。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Heading {
+    /// BITMAPINFOHEADER。
+    Info,
+    /// BITMAPV5HEADER (設定を真にした 32bppBGRA)。
+    V5,
 }
 
 /// SetResolution の 1 インチの画素数を、1 メートルの画素数にする。

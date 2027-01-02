@@ -51,7 +51,7 @@ pub use self::format::{Format, Rows};
 pub use self::layout::Layout;
 pub use self::light::{Light, Lighting, Source};
 pub use self::mip::Mips;
-pub use self::pixel::{AlphaTest, Compare, Depth, Depths, Fog, FogMode, Grain, Output, Stencil, StencilOp, Target};
+pub use self::pixel::{AlphaTest, Compare, Depth, Depths, Fog, FogMode, FogRange, Grain, Output, Stencil, StencilOp, Target};
 pub use self::process::{Process, Shaded};
 pub use self::program::{CONSTANTS, Fetch, Issue, Lookup, Modifier, Operand, Operation, Phase, PixelProgram, Register, SAMPLERS, Scale, Step, TEMPS, TexOrigin, TexSource};
 pub use self::space::{Haze, Space};

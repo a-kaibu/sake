@@ -69,6 +69,15 @@ impl Renderbuffer {
     /// 作ったばかりのもの。
     pub const START: Renderbuffer = Renderbuffer { internal: 0x1908, width: 0, height: 0, samples: 0, color: Vec::new(), depth: Vec::new(), stencil: Vec::new() };
 
+    /// 色の形式の画素を持つか。
+    ///
+    /// # 契約
+    /// - 後: 大きさを決めた色の形式だけ真 @test(sake-gl framebuffer::tests::storage_is_sized_by_its_format)
+    #[must_use]
+    pub const fn colored(&self) -> bool {
+        self.width > 0 && !self.color.is_empty()
+    }
+
     /// 一つの標本の持つ画素の数。
     #[must_use]
     pub const fn plane(&self) -> usize {

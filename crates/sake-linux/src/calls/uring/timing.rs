@@ -47,14 +47,14 @@ impl Instance {
         Ok(())
     }
 
-    /// 時刻の来た時間切れの答えを置く。
+    /// 時刻が来て `floor` 以上過ぎた時間切れの答えを置く。
     ///
     /// # 契約
     /// - 拒む: kome の失敗なら `Abort`
     /// - 後: 時刻の来た時間切れは待たない @test(uring::rings_time_out_like_linux)
-    pub(super) fn expire<R: Region>(&mut self, window: &mut Window<'_, '_, R>, now: Instants) -> Result<(), Abort> {
+    pub(super) fn expire_timers<R: Region>(&mut self, window: &mut Window<'_, '_, R>, now: Instants, floor: u64) -> Result<(), Abort> {
         let room = self.ring.room(window)?;
-        for completion in self.timers.expire(now, room) {
+        for completion in self.timers.expire_overdue(now, room, floor) {
             self.post(window, completion)?;
         }
         Ok(())
@@ -97,7 +97,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     /// 呼んだスレッドの見る時計 `clock` の時刻で頼まれた時刻を、ホストの読みにする。長さはそのまま。
-    fn ring_host(&self, schedule: Schedule, clock: Timebase) -> Schedule {
+    pub(super) fn ring_host(&self, schedule: Schedule, clock: Timebase) -> Schedule {
         let Schedule::At(at) = schedule else { return schedule };
         let shifted = match clock {
             Timebase::Monotonic => Some(timens::Clock::Monotonic),
@@ -118,8 +118,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let Verdict::Perform { operation, user_data, .. } = verdict else { return Ok((verdict, None)) };
         let asked = match operation {
             Operation::Timeout(request) => (request.address, request.absolute),
+            Operation::LinkTimeout(request) => (request.address, request.absolute),
             Operation::TimeoutRemove { update: Some(update), .. } => (update.address, update.absolute),
-            Operation::Transfer { .. } | Operation::TimeoutRemove { update: None, .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => return Ok((verdict, None)),
+            Operation::Transfer { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::TimeoutRemove { update: None, .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => return Ok((verdict, None)),
         };
         match self.ring_schedule(asked.0, asked.1) {
             Ok(schedule) => Ok((verdict, Some(schedule))),
@@ -151,15 +152,15 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let instance = self.rings.get_mut(number).ok_or(crate::end::state("輪が無い"))?;
         match update {
             None => Ok(instance.timers.cancel(Some(target)).map(Some).ok_or(Errno::NoEntry)),
-            // (連ねた時間切れは無いので、見つからない)
             Some((schedule, linked)) => {
                 // (新しい時刻は、付け直される時間切れの時計のもの)
-                let schedule = match instance.timers.clock(target) {
+                let clock = if linked { instance.watch_clock(target) } else { instance.timers.clock(target) };
+                let schedule = match clock {
                     Some(clock) => self.ring_host(schedule, clock),
                     None => schedule,
                 };
                 let instance = self.rings.get_mut(number).ok_or(crate::end::state("輪が無い"))?;
-                let moved = !linked && instance.timers.rearm(target, schedule, now);
+                let moved = if linked { instance.rearm_watch(target, schedule, now) } else { instance.timers.rearm(target, schedule, now) };
                 Ok(if moved { Ok(None) } else { Err(Errno::NoEntry) })
             }
         }

@@ -30,6 +30,8 @@ pub enum Mount {
     Anonymous,
     /// 名前空間の節 (nsfs)。
     Namespaces,
+    /// `/sys` (sysfs)。
+    System,
 }
 
 impl Mount {
@@ -42,6 +44,7 @@ impl Mount {
             Mount::Sockets => 0x534F_434B,
             Mount::Anonymous => 0x0904_1934,
             Mount::Namespaces => 0x6E73_6673,
+            Mount::System => 0x6265_6572,
         }
     }
 
@@ -57,13 +60,14 @@ impl Mount {
             Mount::Sockets => 9,
             Mount::Anonymous => 15,
             Mount::Namespaces => 4,
+            Mount::System => 22,
         }
     }
 
     /// `f_flags`。
     const fn flags(self) -> u64 {
         match self {
-            Mount::Root | Mount::Processes | Mount::Devices | Mount::Shared => VALID | RELATIME,
+            Mount::Root | Mount::Processes | Mount::Devices | Mount::Shared | Mount::System => VALID | RELATIME,
             Mount::Pipes | Mount::Sockets | Mount::Anonymous | Mount::Namespaces => VALID,
         }
     }
@@ -174,8 +178,9 @@ struct Listed {
 }
 
 /// 繋いである所の全て。始めが根。
-const LISTED: [Listed; 4] = [
+const LISTED: [Listed; 5] = [
     Listed { mount: Mount::Root, point: "/", kind: "tmpfs", source: "tmpfs", sized: true },
+    Listed { mount: Mount::System, point: "/sys", kind: "sysfs", source: "sysfs", sized: false },
     Listed { mount: Mount::Processes, point: "/proc", kind: "proc", source: "proc", sized: false },
     Listed { mount: Mount::Devices, point: "/dev", kind: "devtmpfs", source: "devtmpfs", sized: true },
     Listed { mount: Mount::Shared, point: "/dev/shm", kind: "tmpfs", source: "tmpfs", sized: true },
@@ -188,13 +193,14 @@ const FIRST_MOUNT: usize = 21;
 pub const fn mount_number(mount: Mount) -> usize {
     let after = match mount {
         Mount::Root => 0,
-        Mount::Processes => 1,
-        Mount::Devices => 2,
-        Mount::Shared => 3,
-        Mount::Pipes => 4,
-        Mount::Sockets => 5,
-        Mount::Anonymous => 6,
-        Mount::Namespaces => 7,
+        Mount::System => 1,
+        Mount::Processes => 2,
+        Mount::Devices => 3,
+        Mount::Shared => 4,
+        Mount::Pipes => 5,
+        Mount::Sockets => 6,
+        Mount::Anonymous => 7,
+        Mount::Namespaces => 8,
     };
     FIRST_MOUNT.saturating_add(after)
 }
@@ -227,8 +233,8 @@ pub fn mount_info(room: Room) -> Vec<u8> {
         // (`/dev/shm` は `/dev` の下、他は根の下)
         let parent = match mount {
             Mount::Root => 1,
-            Mount::Shared => FIRST_MOUNT.saturating_add(2),
-            Mount::Processes | Mount::Devices | Mount::Pipes | Mount::Sockets | Mount::Anonymous | Mount::Namespaces => FIRST_MOUNT,
+            Mount::Shared => FIRST_MOUNT.saturating_add(3),
+            Mount::System | Mount::Processes | Mount::Devices | Mount::Pipes | Mount::Sockets | Mount::Anonymous | Mount::Namespaces => FIRST_MOUNT,
         };
         format!("{number} {parent} 0:{} / {point} rw,relatime - {kind} {source} rw{}\n", mount.device(), settings(listed, room))
     };
@@ -241,7 +247,7 @@ pub fn mount_info(room: Room) -> Vec<u8> {
 /// - 後: [`mounts`] に出る三つのファイルシステムの種類。どれも装置が要らない @test(processes_behave_like_linux) @test(sake-linux-core volume::tests::the_mounts_are_listed)
 #[must_use]
 pub fn filesystems() -> Vec<u8> {
-    b"nodev\ttmpfs\nnodev\tproc\nnodev\tdevtmpfs\n".to_vec()
+    b"nodev\tsysfs\nnodev\ttmpfs\nnodev\tproc\nnodev\tdevtmpfs\n".to_vec()
 }
 
 #[cfg(test)]

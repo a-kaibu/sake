@@ -2,6 +2,7 @@
 //! 同じ命令の所へ入ったら戻す。
 
 use super::*;
+use super::stored;
 
 impl<E: Loader<A, Module = M>, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E, M, A, P, T> {
     /// 実行を始める。違うメモリなら置いているブロックを置き場の外へ移し、前の実行の終わりに封じた印が保たれていなければ
@@ -82,5 +83,60 @@ impl<E: Loader<A, Module = M>, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E
         let Some(kept) = self.parked.take(start, gate, assumed, |spans| pages.read_all(bus, spans)) else { return false };
         self.make_room(bus, 0, meter);
         self.insert(bus, kept.content, kept.module, kept.gate)
+    }
+
+    /// 置き場にも置き場の外にも無い `start` のブロックが保存したブロックにあれば、その組を読み込んで置き場の外へ移し、置く。
+    ///
+    /// # 契約
+    /// - 拒む: 実行器が読み込めなければその失敗
+    /// - 後: 境界と頁の内容が同じブロックを置けたら真 @test(saved_blocks_are_not_translated_again) @test(saved_blocks_of_other_code_are_not_run)
+    /// - 失敗: 変えうる bus, meter, self — 取り出した組は捨てる
+    pub(crate) fn recall<B: Backing<A, P>, R: Meter + ?Sized>(&mut self, bus: &mut B, start: A, gate: Option<Gate<A>>, assumed: T::Assumed, meter: &mut R) -> Result<bool, E::Error> {
+        let pages = &mut self.pages;
+        let Some(records) = self.stored.take(start, gate, |spans| pages.read_all(bus, spans)) else { return Ok(false) };
+        let wasm: Vec<&[u8]> = records.iter().map(|record| record.content.wasm()).collect();
+        let Some(modules) = self.instantiated(bus, &wasm, meter)? else { return Ok(false) };
+        let mut modules = modules.into_iter();
+        for record in records {
+            let Some(module) = modules.next() else { break };
+            let entry = record.content.entry();
+            if let Some(old) = self.parked.push(entry, stored::loaded(record, module)) {
+                self.engine.release(old);
+            }
+        }
+        for extra in modules {
+            self.engine.release(extra);
+        }
+        Ok(self.available(bus, start, gate, assumed, meter))
+    }
+
+    /// 置いているブロックを置き場の外へ移してから、持っている全てのブロックの中身と境界と頁の内容を `visit` に渡す
+    /// (置き場の外、まだ読み込んでいない保存したブロックの順)。
+    ///
+    /// # 契約
+    /// - 後: 持っているブロックを一度ずつ渡す @test(saved_blocks_are_not_translated_again)
+    pub(crate) fn each(&mut self, mut visit: impl FnMut(&T, Option<Gate<A>>, &Image)) {
+        self.park();
+        self.space = None;
+        for kept in self.parked.iter() {
+            visit(&kept.content, kept.gate, &kept.image);
+        }
+        for (content, gate, image) in self.stored.records() {
+            visit(content, gate, image);
+        }
+    }
+
+    /// ブロックの module の並び `wasm` を一つにまとめ、場所を空けてから読み込む。
+    ///
+    /// # 契約
+    /// - 拒む: まとめられなければ `None`。実行器が読み込めなければその失敗
+    /// - 後: `wasm` の順の module @test(every_run_matches_the_reference_from_cold_to_optimized) @test(saved_blocks_are_not_translated_again)
+    pub(super) fn instantiated<B: Backing<A, P>, R: Meter + ?Sized>(&mut self, bus: &mut B, wasm: &[&[u8]], meter: &mut R) -> Result<Option<Vec<M>>, E::Error> {
+        let Some(packed) = crate::batch::Batch::of(wasm) else { return Ok(None) };
+        self.make_room(bus, packed.bytes().len(), meter);
+        let open = meter.enter(Frame::Phase(Phase::Instantiate));
+        let modules = self.engine.instantiate(&packed);
+        meter.leave(open);
+        modules.map(Some)
     }
 }

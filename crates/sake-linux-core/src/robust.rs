@@ -1,6 +1,7 @@
 //! robust futex の並び: スレッドがメモリを手放すときに、持ったままの鍵を持ち主が終わったと印し、待ち手を起こす (`set_robust_list`)。
 
 use crate::errno::Errno;
+use crate::pidns::Shown;
 
 /// 語の、持ち主のスレッドの番号の欄 (FUTEX_TID_MASK)。
 const OWNER: u32 = 0x3FFF_FFFF;
@@ -11,9 +12,9 @@ const WAITERS: u32 = 0x8000_0000;
 /// たどる要素の数の上限 (ROBUST_LIST_LIMIT)。
 const LIMIT: u32 = 2048;
 
-/// 語に持ち主として書くスレッドの番号。
+/// 語に持ち主として書くスレッドの番号。ゲストが `gettid` で知る、そのスレッドの名前空間での番号。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Owner(pub u32);
+pub struct Owner(pub Shown);
 
 /// ゲストの `long` とポインタの幅。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,7 +83,7 @@ pub const fn death(value: u32, owner: Owner, held: Held) -> Death {
     if held.pending && !held.inherits && holder == 0 {
         return Death::Wake;
     }
-    if holder != owner.0 {
+    if holder != owner.0.number() {
         return Death::Leave;
     }
     Death::Mark { value: value & WAITERS | DIED, wakes: !held.inherits && value & WAITERS != 0 }

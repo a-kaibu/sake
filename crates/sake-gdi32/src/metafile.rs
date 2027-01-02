@@ -17,7 +17,6 @@ use sake_gdi32_core::metafile::bits;
 use sake_gdi32_core::metafile::calls as reads;
 use sake_gdi32_core::metafile::contents;
 use sake_gdi32_core::metafile::playing::onto;
-use sake_kernel32_core::word::Word;
 use sake_winapi::args::Hdc;
 use sake_gdi32_core::metafile::making::{Close, CreateEnhMetaFile, CreateMetaFile, Delete, Files, Got, Making, Wanted};
 use sake_geom::Size;
@@ -244,7 +243,7 @@ fn holding<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> bits::Holding<'a> {
 /// `PlayMetaFile` の借りる状態。描く DC は呼び出しの引数で決まる。
 fn replaying<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> onto::Onto<'a> {
     let pixels = crate::mapping::bits(ctx);
-    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    let word = ctx.view().word();
     let (width, height) = ctx.dll().windows.screen().size();
     let process = ctx.core().process;
     let (gdi, _, _, env) = ctx.layers();

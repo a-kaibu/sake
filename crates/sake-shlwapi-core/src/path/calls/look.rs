@@ -28,8 +28,8 @@ pub struct Probe {
     pub api: &'static str,
     /// 名前の番地。
     pub name: u32,
-    /// UTF-16 の名前。
-    pub wide: bool,
+    /// 名前の文字種。
+    pub text: Encoding,
 }
 
 impl Ask for Probe {
@@ -117,7 +117,7 @@ impl<L: Look> Operation for LookOp<L> {
             Encoding::Ansi => drop(guest.c_string(name, usize::MAX)?),
             Encoding::Wide => drop(guest.wide_string(name, usize::MAX)?),
         }
-        Ok(Step::Ask(Probe { api: L::API, name: name.get(), wide: L::FAMILY == Encoding::Wide }, Looking))
+        Ok(Step::Ask(Probe { api: L::API, name: name.get(), text: L::FAMILY }, Looking))
     }
 
     fn resume(_: Guest<'_>, Looking: Looking, seen: Result<u32, WinError>) -> Result<Step<Probe, Looking>, Halt> {

@@ -8,6 +8,7 @@
 //! ([`hashes`])・共通の鍵を作る ([`derive`]) と使う ([`cipher`]、AES の塊は `blocks`)・鍵の項目 ([`params`])・RSA の鍵の組
 //! ([`pairs`])・公開鍵 ([`public`])。
 
+use sake_winapi::word::Word;
 use sake_core::end::Broken;
 use sake_num::host_len;
 use sake_winapi::args::Hcrypt;
@@ -47,7 +48,7 @@ pub struct Crypto<'a> {
     /// 開いているもの。
     pub state: &'a mut Crypt,
     /// 64 ビットのプログラムか。
-    pub wide: bool,
+    pub word: Word,
 }
 
 /// 処理が TRUE の前に終わる理由。

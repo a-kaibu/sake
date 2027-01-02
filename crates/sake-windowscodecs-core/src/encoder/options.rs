@@ -5,6 +5,7 @@
 
 use sake_image::jpeg_write::{Quality, Sampling};
 use sake_image::Turn;
+use sake_image::png_write::{Filter, Filtering, Scan};
 use sake_save::Save;
 use sake_winapi::step::Halt;
 
@@ -41,6 +42,10 @@ pub struct Settings {
     pub turn: Option<Turn>,
     /// 32bppBGRA の BMP を V5 の見出しにするか。
     pub v5: bool,
+    /// PNG の行のフィルター。
+    pub filter: Filtering,
+    /// PNG の行を並べる順。
+    pub scan: Scan,
 }
 
 /// VARIANT_TRUE。
@@ -115,20 +120,27 @@ impl Bag {
         self.written.get(number).copied().flatten()
     }
 
+    /// 名前 `name` の真偽の値。書いていなければ偽、VARIANT_TRUE と VARIANT_FALSE のほかは `None`。
+    fn flag(&self, name: &str) -> Option<bool> {
+        match self.written_of(name) {
+            None | Some(0) => Some(false),
+            Some(TRUE) => Some(true),
+            Some(_) => None,
+        }
+    }
+
     /// 書いた値から、絵の設定を読み取る。
     ///
     /// # Errors
     ///
-    /// 範囲の外の画質・SuppressApp0・FilterOption は VALUEOUTOFRANGE、範囲の外の間引きは E_INVALIDARG。PNG の飛び越しと、
-    /// 既定でないフィルターは止まる。
+    /// 範囲の外の画質と FilterOption、VARIANT_TRUE でも偽でもない真偽の値は VALUEOUTOFRANGE、範囲の外の間引きは E_INVALIDARG。
     ///
     /// # 契約
     /// - 後: 書いていない性質は既定の設定 @test(settings_follow_the_written_values)
-    pub fn settings(&self) -> Result<Result<Settings, Refusal>, Halt> {
-        let unmeasured = || Halt::Refused(WindowscodecsCase::UnmeasuredOption.into());
+    pub fn settings(&self) -> Result<Settings, Refusal> {
         let mut settings = Settings::default();
         if let Some(bits) = self.written_of(table::IMAGE_QUALITY) {
-            let Some(quality) = Quality::from_fraction(f32::from_bits(bits)) else { return Ok(Err(Refusal::ValueOutOfRange)) };
+            let Some(quality) = Quality::from_fraction(f32::from_bits(bits)) else { return Err(Refusal::ValueOutOfRange) };
             settings.quality = quality;
         }
         settings.sampling = match self.written_of(table::SUBSAMPLING) {
@@ -136,22 +148,24 @@ impl Bag {
             Some(2) => Sampling::HalfWidth,
             Some(3) => Sampling::Full,
             Some(4) => Sampling::HalfHeight,
-            Some(_) => return Ok(Err(Refusal::InvalidArgument)),
+            Some(_) => return Err(Refusal::InvalidArgument),
         };
-        settings.bare = match self.written_of(table::SUPPRESS_APP0) {
-            None | Some(0) => false,
-            Some(TRUE) => true,
-            Some(_) => return Ok(Err(Refusal::ValueOutOfRange)),
+        let (Some(bare), Some(v5), Some(interlace)) = (self.flag(table::SUPPRESS_APP0), self.flag(table::V5_HEADER), self.flag(table::INTERLACE)) else {
+            return Err(Refusal::ValueOutOfRange);
         };
+        (settings.bare, settings.v5) = (bare, v5);
         settings.turn = self.written_of(table::TRANSFORM).map(Turn::of_options).filter(|turn| !turn.keeps());
-        settings.v5 = self.written_of(table::V5_HEADER).is_some_and(|flag| flag != 0);
-        if self.written_of(table::INTERLACE).is_some_and(|flag| flag != 0) {
-            return Err(unmeasured());
-        }
-        match self.written_of(table::FILTER) {
-            None | Some(0) => Ok(Ok(settings)),
-            Some(1..=6) => Err(unmeasured()),
-            Some(_) => Ok(Err(Refusal::ValueOutOfRange)),
-        }
+        settings.scan = if interlace { Scan::Adam7 } else { Scan::Progressive };
+        settings.filter = match self.written_of(table::FILTER) {
+            None | Some(0) => Filtering::Adaptive,
+            Some(1) => Filtering::Fixed(Filter::None),
+            Some(2) => Filtering::Fixed(Filter::Sub),
+            Some(3) => Filtering::Fixed(Filter::Up),
+            Some(4) => Filtering::Fixed(Filter::Average),
+            Some(5) => Filtering::Fixed(Filter::Paeth),
+            Some(6) => Filtering::Every,
+            Some(_) => return Err(Refusal::ValueOutOfRange),
+        };
+        Ok(settings)
     }
 }

@@ -5,9 +5,11 @@
 use kome::{ObjectId, SignalMode, SignalOp, SignalSpec};
 use sake::end::{End, or_limit};
 use sake::win::ctx::Ctx;
+use sake::win::step::ended;
 use sake::win::leaf::Bell;
 
 use crate::ws2_32::Ws2_32;
+use crate::ws2_32::notices::settle;
 
 /// 呼んだスレッドの鈴。無ければ作る。
 pub(super) fn bell(ctx: &mut Ctx<'_, '_, Ws2_32>) -> Result<ObjectId, End> {
@@ -31,6 +33,7 @@ pub(super) fn ring(ctx: &mut Ctx<'_, '_, Ws2_32>, bells: &[Bell]) -> Result<(), 
 
 /// 表が変わったので、止まっているスレッドを全て起こす。
 pub(super) fn changed(ctx: &mut Ctx<'_, '_, Ws2_32>) -> Result<(), End> {
-    let bells = ctx.beside().dll().bells();
+    settle(ctx).map_err(|halt| ended("ws2_32", halt))?;
+    let bells = ctx.beside().dll_mut().bells();
     ring(ctx, &bells)
 }

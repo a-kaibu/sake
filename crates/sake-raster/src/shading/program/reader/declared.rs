@@ -7,7 +7,7 @@ use crate::shading::program::Form;
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Declared {
     /// 資源の口と、その次元。
-    View(usize, Form),
+    View(usize, (Form, Class)),
     /// 定数のバッファの口と、読む数。
     Buffer(usize, usize),
     /// 取り方の口。
@@ -51,12 +51,15 @@ impl Declared {
     /// - 失敗: 変えうる words — 途中まで読む
     pub(super) fn read(stage: Stage, token: u32, words: &mut Tokens<'_>) -> Option<Self> {
         Some(match token & 0x7FF {
-            // 資源は 1D (次元 2) か 2D (次元 3) か 1D の枚の並び (次元 7) か 3D (次元 5) か立方体 (次元 6) か 2D の枚の並び (次元 8) で、四つの要素とも標本は小数。
+            // 資源は 1D (次元 2) か 2D (次元 3) か 1D の枚の並び (次元 7) か 3D (次元 5) か立方体 (次元 6) か 2D の枚の並び (次元 8) で、四つの要素の型は同じ。
             88 if matches!(bits(token, 11, 5), 2 | 3 | 5 | 6 | 7 | 8) && stage != Stage::Compute => {
                 let slot = Operand::read(words)?.slot()?;
-                if words.next()? != 0x5555 {
-                    return None;
-                }
+                let class = match words.next()? {
+                    0x5555 => Class::Float,
+                    0x4444 => Class::Uint,
+                    0x3333 => Class::Sint,
+                    _ => return None,
+                };
                 let form = match bits(token, 11, 5) {
                     2 => Form::Line,
                     7 => Form::Lines,
@@ -65,7 +68,7 @@ impl Declared {
                     8 => Form::Planes,
                     _ => Form::Plane,
                 };
-                Self::View(slot, form)
+                Self::View(slot, (form, class))
             }
             // 読むバッファは、型のあるもの (次元 1。計算の段は符号の無い整数) と、構造の並びと、生の並び。
             88 if bits(token, 11, 5) == 1 => {

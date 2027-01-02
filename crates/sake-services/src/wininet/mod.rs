@@ -4,7 +4,6 @@ use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
 use sake_save::Save;
-use sake_winapi::word::Word;
 use crate::sakenet::Web;
 use sake_wininet_core::crack::api::Scratch;
 use sake_wininet_core::cookie::calls::{self, Cookies};
@@ -89,7 +88,7 @@ fn wire<'a>(ctx: &'a mut Ctx<'_, '_, Wininet>) -> Wire<'a> {
 fn sending<'a>(ctx: &'a mut Ctx<'_, '_, Wininet>) -> Sending<'a> {
     let process = ctx.process();
     let now = ctx.now().nanos();
-    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    let word = ctx.view().word();
     let (wininet, net, env) = ctx.neighbours();
     let wall = env.host.wall().utc;
     let Web { machine: net, jar, vault, cache } = net.web();

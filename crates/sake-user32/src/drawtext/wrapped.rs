@@ -26,6 +26,8 @@ use sake::win::kernel32::codepage;
 
 /// DT_EXPANDTABS。
 const EXPAND_TABS: u32 = 0x40;
+/// DT_CENTER。
+const CENTER: u32 = 0x1;
 
 /// 折り返して描く旗の読み方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,20 +38,23 @@ pub(super) struct Style {
     marks: bool,
     /// タブの扱い。
     tabs: Tabs,
+    /// 行の寄せ方。
+    align: Align,
 }
 
 /// 旗 `flags` の読み方。
 ///
 /// # 契約
-/// - 拒む: DT_WORDBREAK が無いか、DT_EXPANDTABS・DT_NOCLIP・DT_NOPREFIX の他のビットのある旗は `None`
-/// - 後: DT_NOCLIP が無ければ切り、DT_NOPREFIX が無ければ印があり、DT_EXPANDTABS が無ければタブは幅の無い空白 @test(sake::guests wrapdraw::the_default_host_matches_windows)
+/// - 拒む: DT_WORDBREAK が無いか、DT_CENTER・DT_EXPANDTABS・DT_NOCLIP・DT_NOPREFIX の他のビットのある旗は `None`
+/// - 後: DT_NOCLIP が無ければ切り、DT_NOPREFIX が無ければ印があり、DT_EXPANDTABS が無ければタブは幅の無い空白。DT_CENTER があれば中央に寄せる @test(sake::guests wrapdraw::the_default_host_matches_windows) @test(sake::guests wrapalign::the_default_host_matches_windows)
 #[must_use]
 #[flux_rs::spec(fn(u32) -> Option<Style>)]
 pub(super) const fn style_of(flags: u32) -> Option<Style> {
-    if flags & !(NO_CLIP | NO_PREFIX | EXPAND_TABS) != WORD_BREAK {
+    if flags & !(NO_CLIP | NO_PREFIX | EXPAND_TABS | CENTER) != WORD_BREAK {
         return None;
     }
-    Some(Style { clipped: flags & NO_CLIP == 0, marks: flags & NO_PREFIX == 0, tabs: Tabs::of(flags) })
+    let align = if flags & CENTER != 0 { Align::Center } else { Align::Left };
+    Some(Style { clipped: flags & NO_CLIP == 0, marks: flags & NO_PREFIX == 0, tabs: Tabs::of(flags), align })
 }
 
 /// DC `dc` の書体で幅を測った、並び `text` の一つ分ずつ。
@@ -81,7 +86,7 @@ fn items(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], (marks, tabs): (bool, T
 /// - 拒む: TA_* のある DC、幅か高さの無い長方形、[`items`] と [`paragraph`] の拒むもの、文字集合に無い文字
 /// - 後: このファイルの頭の規則の答えと絵 @test(sake::guests wrapdraw::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Style, Hgdi, (&[u8], [i32; 4]), (i32, i32)) -> Result<Reply, End>)]
-pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, Style { clipped, marks, tabs }: Style, dc: Hgdi, (bytes, sides): (&[u8], [i32; 4]), (height, average): (i32, i32)) -> Result<Reply, End> {
+pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, Style { clipped, marks, tabs, align }: Style, dc: Hgdi, (bytes, sides): (&[u8], [i32; 4]), (height, average): (i32, i32)) -> Result<Reply, End> {
     let turned_down = |case: User32Case| unsupported(API, case);
     let [left, top, right, bottom] = sides.map(i64::from);
     let width = sake_user32_core::extents::width_between(Point { x: sides[0], y: sides[2] }).filter(|width| *width > 0 && bottom > top).ok_or(turned_down(User32Case::UnmeasuredDrawTextRoom))?;
@@ -92,15 +97,20 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, Style { clipped, marks, tabs }: 
     let items = items(ctx, dc.0, &units, (marks, tabs))?;
     let mut lines = paragraph(&items, width, step).map_err(|why| refused(API, why))?;
     let room = Area { left, top, right, bottom };
+    if align != Align::Left {
+        for line in &mut lines {
+            line.width = line.ink;
+        }
+    }
     lines.truncate(kept(lines.len(), room, Height { height: i64::from(height), clipped }));
     let (color, back) = needs::text_colors(ctx, dc).ok_or(turned_down(User32Case::UnmeasuredDrawTextDc))?;
     let ascent = needs::text_size(ctx, dc, &[])?.ascent;
     let mut ops: Vec<Op> = clipped.then_some(Op::Within(room)).into_iter().collect();
     if let Some(back) = back {
-        for area in backgrounds(&lines, room, i64::from(height)) {
+        for area in backgrounds(&lines, room, align, i64::from(height)) {
             ops.push(Op::Fill(area, back));
         }
     }
-    ops.extend(shapes(&lines, room, Align::Left, Metrics { height: i64::from(height), ascent }, color, code_page).ok_or_else(letterless)?);
+    ops.extend(shapes(&lines, room, align, Metrics { height: i64::from(height), ascent }, color, code_page).ok_or_else(letterless)?);
     painted(ctx, dc, &ops, (height, lines.len()))
 }

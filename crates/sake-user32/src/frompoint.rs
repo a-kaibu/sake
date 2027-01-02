@@ -16,13 +16,12 @@
 use sake_user32_core::template::Styles;
 use sake_user32_core::childframe::captioned_insets;
 use sake_user32_core::mapping::extent;
-use crate::api::procedure_args;
+use crate::api::sent;
 use core::fmt::Debug;
 
 use sake::end::End;
-use sake::win::Reply;
 use sake::win::api::Api;
-use sake::win::callback::{Arg, Callback};
+use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_geom::Size;
@@ -102,10 +101,10 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
 }
 
 impl Carry<User> for HitTest {
-    fn carry<N: Save + Clone + Debug + 'static>(self, _: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
         let pt = Point { x: self.x, y: self.y };
-        let args = procedure_args(self.hwnd, WM_NCHITTEST, Arg::Value(0), Arg::Value(point_lparam(pt)));
-        Ok(Carried::Later(Reply::Call(Callback { target: self.target, args, then: keep.then() })))
+        let letter = (self.hwnd, WM_NCHITTEST, Arg::Value(0), Arg::Value(point_lparam(pt)));
+        Ok(Carried::Later(sent(ctx, self.target, letter, keep.then())))
     }
 
     fn received(arrived: Arrived<'_>) -> Result<u32, End> {

@@ -23,6 +23,7 @@ pub mod date_texts;
 pub mod final_paths;
 pub mod formatting;
 pub mod images;
+pub mod inspected;
 pub mod owners;
 pub mod roster;
 pub mod slot_owner;
@@ -123,6 +124,12 @@ pub struct Kernel32 {
     pub settings: settings::Settings,
     /// ファイルの検索のハンドル。
     pub finds: find::Finds,
+    /// スレッドごとに置いた表示言語。
+    pub preferred: sake_kernel32_core::locale::preferred::Preferred,
+    /// ワーキングセットの大きさ (SetProcessWorkingSetSize)。
+    pub working_set: sake_kernel32_core::process::working::Limits,
+    /// 国の名前の文字列を読み込んだか (GetGeoInfo)。
+    pub geo_named: bool,
     /// クリティカルセクションの状態。
     pub critical: Critical,
     /// 錠・条件変数・一度だけの初期化で待つスレッドの列。
@@ -218,6 +225,9 @@ impl Default for Kernel32 {
             current_dir: crate::host::HostPath::new(Vec::new()),
             settings: settings::Settings::START,
             finds: find::Finds::default(),
+            preferred: sake_kernel32_core::locale::preferred::Preferred::default(),
+            working_set: sake_kernel32_core::process::working::Limits::default(),
+            geo_named: false,
             critical: Critical::default(),
             parking: park::Parking::default(),
             pipes: pipe::Pipes::default(),

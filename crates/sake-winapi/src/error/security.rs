@@ -72,6 +72,10 @@ impl WinError {
     pub const NO_IMPERSONATION_TOKEN: WinError = WinError(1309);
     /// ERROR_GENERIC_NOT_MAPPED
     pub const GENERIC_NOT_MAPPED: WinError = WinError(1360);
+    /// ERROR_NONE_MAPPED
+    pub const NONE_MAPPED: WinError = WinError(1332);
+    /// ERROR_INVALID_DATATYPE
+    pub const INVALID_DATATYPE: WinError = WinError(1804);
     /// ERROR_UNKNOWN_REVISION
     pub const UNKNOWN_REVISION: WinError = WinError(1305);
     /// ERROR_REVISION_MISMATCH

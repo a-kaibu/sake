@@ -2,6 +2,7 @@
 //! `SetProcessAffinityMask`)。
 
 pub mod ending;
+pub mod inquiry;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -29,6 +30,12 @@ const SET_INFORMATION: u32 = 0x200;
 /// PROCESS_QUERY_INFORMATION。
 const QUERY_INFORMATION: u32 = 0x400;
 
+/// PROCESS_SET_QUOTA。
+const SET_QUOTA: u32 = 0x100;
+
+/// PROCESS_QUERY_LIMITED_INFORMATION。
+const QUERY_LIMITED_INFORMATION: u32 = 0x1000;
+
 /// 関数がプロセスのハンドルに求める権利。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Right {
@@ -38,6 +45,12 @@ pub enum Right {
     Set,
     /// PROCESS_TERMINATE。
     Terminate,
+    /// PROCESS_QUERY_INFORMATION か PROCESS_QUERY_LIMITED_INFORMATION。
+    Limited,
+    /// PROCESS_SET_QUOTA。
+    Quota,
+    /// デバッガを聞く PROCESS_QUERY_INFORMATION。
+    Debug,
 }
 
 /// 相手のプロセス。
@@ -53,7 +66,7 @@ pub enum Target {
 ///
 /// # 契約
 /// - 拒む: PROCESS_QUERY_INFORMATION の無い自分のプロセスを問うことと、レジストリのキー・デスクトップ・ウィンドウ ステーションのハンドルは Windows で測っていない
-/// - 後: 子のプロセスと、`right` のある自分のプロセスはそのプロセス。書き換えか終了の権利の無いハンドルは ERROR_ACCESS_DENIED、プロセスでないハンドルと無いハンドルは ERROR_INVALID_HANDLE @kani(queried_processes) @kani(terminated_processes) @test(sake::guests termproc::the_default_host_matches_windows) @test(sake::guests kernmisc::the_default_host_matches_windows)
+/// - 後: 子のプロセスと、`right` のある自分のプロセスはそのプロセス。`Query` のほかの権利の無いハンドルは ERROR_ACCESS_DENIED (guest/procinfo.golden の 100 番台)、プロセスでないハンドルと無いハンドルは ERROR_INVALID_HANDLE @kani(queried_processes) @kani(terminated_processes) @test(sake::guests termproc::the_default_host_matches_windows) @test(sake::guests kernmisc::the_default_host_matches_windows)
 ///
 /// # Errors
 /// 上の拒むもの。
@@ -65,6 +78,9 @@ pub const fn target(object: Option<Object>, right: Right) -> Result<Result<Targe
                 Right::Query => (QUERY_INFORMATION, Err(Kernel32Case::WithoutQueryInformation)),
                 Right::Set => (SET_INFORMATION, Ok(Err(WinError::ACCESS_DENIED))),
                 Right::Terminate => (TERMINATE, Ok(Err(WinError::ACCESS_DENIED))),
+                Right::Limited => (QUERY_INFORMATION | QUERY_LIMITED_INFORMATION, Ok(Err(WinError::ACCESS_DENIED))),
+                Right::Quota => (SET_QUOTA, Ok(Err(WinError::ACCESS_DENIED))),
+                Right::Debug => (QUERY_INFORMATION, Ok(Err(WinError::ACCESS_DENIED))),
             };
             if access & needed != 0 { Ok(Ok(Target::Own)) } else { refused }
         }
