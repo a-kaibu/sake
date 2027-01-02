@@ -79,6 +79,8 @@ void entry(void) {
         }
     }
     show(self, 1, 16, 16, 0x1020);
+    show(self, 99, 0, 0, 0);
+    show(self, 99, 0, 0, 0x1020);
     put("loadmapped: end\r\n");
     ExitProcess(42);
 }
