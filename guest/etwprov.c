@@ -73,6 +73,7 @@ void entry(void) {
     REGHANDLE third = 5;
     unsigned long i;
 
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     CALL("null_guid", EventRegister(NULL, NULL, NULL, &third));
     handle_value("null_guid_handle", third);
     CALL("register", EventRegister(&probe, NULL, NULL, &first));
