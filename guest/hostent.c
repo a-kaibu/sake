@@ -24,10 +24,13 @@ static int own(const char *name) {
 static void address_line(const unsigned char *bytes, int length) {
     DWORD value = 0;
     int i;
-    for (i = 0; i < 4 && i < length; i++) {
+    for (i = 0; i < length; i++) {
         value = value << 8 | bytes[i];
+        if (i % 4 == 3) {
+            line("  address", value);
+            value = 0;
+        }
     }
-    line("  address", value);
 }
 
 /* `hidden` なら住所を書かない。 */
@@ -104,6 +107,13 @@ void entry(void) {
     by_name("7", 0);
     by_name("0x7f.0.0.1", 0);
     by_name("010.0.0.1", 0);
+    by_name("10.01.2.3", 0);
+    by_name("10.0.0.09", 0);
+    by_name("1.2.3.00", 0);
+    by_name("1.2.3.004", 0);
+    by_name("1.2.3.4.", 0);
+    by_name("1.2.3.4.5", 0);
+    by_name("1.2.3.-1", 0);
     by_name("255.255.255.255", 0);
     by_name("0.0.0.0", 0);
     by_name("256.1.1.1", 0);
@@ -139,6 +149,12 @@ void entry(void) {
     by_address("family", loopback, 4, 99);
     by_address("unspecified", loopback, 4, 0);
     by_address("null", 0, 4, 2);
+    by_address("none", loopback, 0, 2);
+    by_address("negative", loopback, -1, 2);
+    by_address("six long", six, 17, 23);
+    by_address("six any", any, 16, 23);
+    by_address("six null", 0, 16, 23);
+    by_address("length first", 0, 3, 23);
     first = gethostbyname("10.1.2.3");
     second = gethostbyaddr(loopback, 4, 2);
     line("shared block", first == second);
