@@ -6686,6 +6686,11 @@ about = "テクスチャを作る呼び出しの通す組を測る Direct3D 8 �
 golden = true
 
 [[guest]]
+name = "d3d8vsreads"
+about = "一部だけ書いた色を読まない頂点シェーダーの描画を測る Direct3D 8 のゲスト (`guest/d3d8vsreads.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
