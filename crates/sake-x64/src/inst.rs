@@ -4,8 +4,7 @@
 
 use sake_isa::Sign;
 use sake_cpu::alu::{Cond, Shift};
-use sake_cpu::inst::mmx::Mmx;
-use sake_cpu::inst::x87::X87;
+use sake_cpu::inst::{mmx::Mmx, x87::X87};
 pub use sake_cpu::inst::{Alu, Atomicity, BitOp, Count, FlagOp, LoopKind, MulDiv, Rep, Seg, StrOp, Unary};
 
 mod bmi;

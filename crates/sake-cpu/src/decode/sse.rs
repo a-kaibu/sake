@@ -6,8 +6,7 @@
 
 use sake_isa::{Alignment, Fraction};
 use crate::ieee::Size;
-use crate::inst::sse::{Binary, Bits, Convert, Count, Float, Half, Lane, Lanes, Mix, Predicate, Shift, Shuffle, Sse, Way, Xmm};
-use crate::inst::{MemRef, Op, Rep};
+use crate::inst::{MemRef, Op, Rep, sse::{Binary, Bits, Convert, Count, Float, Half, Lane, Lanes, Mix, Predicate, Shift, Shuffle, Sse, Way, Xmm}};
 use crate::state::{Reg, RegBits, RegRef, Width};
 
 use super::{Cursor, DecodeError, Prefixes, Rm, modrm};
