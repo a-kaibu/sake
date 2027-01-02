@@ -33,6 +33,7 @@ mod depth;
 mod offscreen;
 
 pub use bounds::{Bounds, Plane};
+pub use present::Strip;
 pub use depth::{indexed, planes, read_plane};
 pub(crate) use offscreen::{Images, OFFSCREEN};
 pub(crate) use depth::{cleared_depth, depth_value, fixed_depth, stored_depth};

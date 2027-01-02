@@ -8,7 +8,7 @@ use super::{Check, Contract, Expect, Verdict, nudge, value};
 use crate::synth::CALLS;
 
 /// 繰り返しの組 (一回と二回)。
-pub(super) const LOOPS: [(&str, &str); 21] = [
+pub(super) const LOOPS: [(&str, &str); 22] = [
     ("apiloop.1x.optimizing", "apiloop.2x.optimizing"),
     ("peekloop.1x.optimizing", "peekloop.2x.optimizing"),
     ("gateloop.1x.optimizing", "gateloop.2x.optimizing"),
@@ -30,10 +30,11 @@ pub(super) const LOOPS: [(&str, &str); 21] = [
     ("dibloop.1x.optimizing", "dibloop.2x.optimizing"),
     ("waveoutloop.1x.optimizing", "waveoutloop.2x.optimizing"),
     ("d3d11loop.1x.optimizing", "d3d11loop.2x.optimizing"),
+    ("glloop.1x.optimizing", "glloop.2x.optimizing"),
 ];
 
 /// [`LOOPS`] の同じ順の、繰り返し一回ごとの確保の回数。
-pub const PER_ITERATION: [u16; 21] = [
+pub const PER_ITERATION: [u16; 22] = [
     0,  // 状態を読むだけの API 二つ
     0,  // 空の列を覗く PeekMessageA 二つ
     0,  // 互換層を通る API
@@ -55,6 +56,7 @@ pub const PER_ITERATION: [u16; 21] = [
     0,  // StretchDIBits
     0,  // waveOut の用意・送信・位置・停止・後始末
     63, // Direct3D 11 の一画面 (消す・描く・見せる。描く命令の置き場と、描くたびに読み直す状態)
+    23, // OpenGL の一画面 (消す・描く・入れ替える。頂点と切り抜きの並び)
 ];
 
 /// 回数とともに増える確保のうち、回数によらないと見なす数 (表や列が伸びるときの取り直し)。一回ごとに一つ

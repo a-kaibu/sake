@@ -45,7 +45,7 @@ impl<S: Store> Files<S> {
     pub fn join_namespace(&mut self, process: Process, namespace: Namespace, system: Identity) -> Answer<()> {
         let (link, _) = LINKS.iter().find(|(_, space)| *space == namespace.space).ok_or(Failure::Broken("名前空間の種類が無い"))?;
         self.tree.found_namespace(namespace, system)?;
-        self.tree.move_namespace(&self.rules, process, link, namespace)
+        self.tree.move_namespace(&self.rules, process, link, Magic::Namespace(namespace))
     }
 
     /// `/proc/<番号>/ns/time_for_children` の指すものを、番号 `number` の時刻の名前空間 (`None` は始めのもの) にする。
@@ -58,6 +58,21 @@ impl<S: Store> Files<S> {
             None => Namespace::initial(Space::Time),
         };
         self.tree.found_namespace(namespace, system)?;
-        self.tree.move_namespace(&self.rules, process, b"time_for_children", namespace)
+        self.tree.move_namespace(&self.rules, process, b"time_for_children", Magic::Namespace(namespace))
+    }
+
+    /// `/proc/<番号>/ns/pid_for_children` の指すものを `born` にする。`None` は、番号 1 の生まれていない名前空間で、指すものが無い。
+    ///
+    /// # 契約
+    /// - 後: `ns/pid` は変わらない @test(namespaces_look_like_linux)
+    pub fn join_pid_for_children(&mut self, process: Process, born: Option<Namespace>, system: Identity) -> Answer<()> {
+        let target = match born {
+            Some(namespace) => {
+                self.tree.found_namespace(namespace, system)?;
+                Magic::Namespace(namespace)
+            }
+            None => Magic::Unborn,
+        };
+        self.tree.move_namespace(&self.rules, process, b"pid_for_children", target)
     }
 }

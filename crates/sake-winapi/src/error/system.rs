@@ -3,6 +3,16 @@
 use super::WinError;
 
 impl WinError {
+    /// ERROR_SERVICE_ALREADY_RUNNING (2 度目の StartServiceCtrlDispatcher、guest/services.golden)
+    pub const SERVICE_ALREADY_RUNNING: WinError = WinError(1056);
+    /// ERROR_SERVICE_DOES_NOT_EXIST
+    pub const SERVICE_DOES_NOT_EXIST: WinError = WinError(1060);
+    /// ERROR_FAILED_SERVICE_CONTROLLER_CONNECT
+    pub const FAILED_SERVICE_CONTROLLER_CONNECT: WinError = WinError(1063);
+    /// ERROR_DATABASE_DOES_NOT_EXIST
+    pub const DATABASE_DOES_NOT_EXIST: WinError = WinError(1065);
+    /// STATUS_ACCESS_VIOLATION を写した答え (サービスでないプロセスの RegisterServiceCtrlHandler、guest/services.golden)
+    pub const HANDLER_OUTSIDE_SERVICE: WinError = WinError(0xC000_0005);
     /// ERROR_SUCCESS
     pub const SUCCESS: WinError = WinError(0);
     /// ERROR_SXS_KEY_NOT_FOUND (user32.dll を完全な名前で初めて読み込む、guest/loadfull.golden)

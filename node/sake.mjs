@@ -187,15 +187,30 @@ export class Sake extends Execution {
     return length === 0 ? undefined : Buffer.from(this.bytes(this.exports.sake_output(), length));
   }
 
-  // 実行ファイル `exe` を参照実行器で実行して記録する。結果の `trace` は記録 (指定が使えなければ undefined)。
-  record(exe, given, { stepLimit = 1_000_000_000n, speakers = "virtual", codepage = 932, bench = false } = {}) {
-    const result = this.traced(exe, given, undefined, () => this.exports.sake_record(stepLimit, speakers === "none" ? 1 : 0, codepage, bench ? 1 : 0));
-    return { ...result, trace: this.takeTrace() };
+  // `meter` ({ every, args, argsLimit }。run の record と同じ) があれば、次の記録か再生を計測して `start` を呼び、記録を結果の `profile` に返す。
+  metered(meter, start) {
+    if (meter === undefined) return start();
+    const patterns = new TextEncoder().encode(meter.args);
+    this.bytes(this.exports.sake_capture(patterns.length, meter.argsLimit), patterns.length).set(patterns);
+    this.exports.sake_metered(meter.every);
+    const result = start();
+    this.exports.sake_profile();
+    return { ...result, profile: this.output() };
   }
 
-  // 記録 `recorded` を実行ファイル `exe` で再生する。
-  replay(exe, given, recorded) {
-    return this.traced(exe, given, recorded, () => this.exports.sake_replay());
+  // 実行ファイル `exe` を実行して記録する (`translate` は run と同じ。既定はネイティブの sake record と同じ参照実行器)。結果の
+  // `trace` は記録 (指定が使えなければ undefined)。
+  record(exe, given, { translate = false, stepLimit = 1_000_000_000n, speakers = "virtual", codepage = 932, bench = false, meter } = {}) {
+    const flags = [translate ? 1 : 0, stepLimit, speakers === "none" ? 1 : 0, codepage, bench ? 1 : 0];
+    return this.metered(meter, () => {
+      const result = this.traced(exe, given, undefined, () => this.exports.sake_record(...flags));
+      return { ...result, trace: this.takeTrace() };
+    });
+  }
+
+  // 記録 `recorded` を実行ファイル `exe` で再生する。`cross` なら記録と違う実行器の記録を再生する。
+  replay(exe, given, recorded, { translate = false, cross = false, meter } = {}) {
+    return this.metered(meter, () => this.traced(exe, given, recorded, () => this.exports.sake_replay(translate ? 1 : 0, cross ? 1 : 0)));
   }
 
   // 記録 `recorded` を縮める。結果の `trace` は縮めた記録 (縮められなければ undefined)。
