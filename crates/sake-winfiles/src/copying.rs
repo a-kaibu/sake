@@ -8,12 +8,14 @@ mod advancing;
 #[cfg(test)]
 mod tests;
 
+use core::marker::PhantomData;
+
 use sake_host::{FoldedPath, HostPath, Relocate, Relocation};
 use sake_kernel32_core::cases::Kernel32Case;
 use sake_kernel32_core::files::attributes::{self, Marks};
 use sake_save::Save;
 use sake_winapi::args::{Flags, Handle};
-use sake_winapi::encoding::Encoding;
+use sake_winapi::encoding::{Encoding, Letters};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::invoke::{Reporting, Returned};
@@ -181,18 +183,18 @@ fn begun(state: &mut dyn Copying, chars: Encoding, (from, to, routine, data, can
     }
 }
 
-/// `CopyFileExA` (`WIDE` が偽。名前は既定の ANSI コードページ) と `CopyFileExW` (名前は UTF-16)。
+/// `CopyFileExA` (名前は既定の ANSI コードページ) と `CopyFileExW` (名前は UTF-16)。
 #[derive(Clone, Copy, Debug)]
-pub struct CopyFileEx<const WIDE: bool>;
+pub struct CopyFileEx<L>(PhantomData<L>);
 
-impl<const WIDE: bool> Operation for CopyFileEx<WIDE> {
+impl<L: Letters> Operation for CopyFileEx<L> {
     type State<'a> = &'a mut dyn Copying;
     type Args = CopyArgs;
     type Ask = Reporting;
     type Next = Job;
 
     fn start(state: Self::State<'_>, args: Self::Args) -> Copied {
-        begun(state, if WIDE { Encoding::Wide } else { Encoding::Ansi }, args)
+        begun(state, L::ENCODING, args)
     }
 
     fn resume(state: Self::State<'_>, job: Job, reply: Returned) -> Copied {
