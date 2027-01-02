@@ -5,6 +5,7 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_files::{Arming, Due, Files, Moment, Remaining, Timeline};
 use sake_guestmem::region::Region;
+use sake_linux_core::timens;
 use sake_linux_core::timer::Setting;
 
 use crate::calls::time::{Shape, since_1970};
@@ -44,9 +45,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         // (CLOCK_REALTIME・MONOTONIC・BOOTTIME と、眠りから起こす REALTIME_ALARM・BOOTTIME_ALARM)
         let (timeline, wakes) = match clock {
             0 => (Timeline::Wall, false),
-            1 | 7 => (Timeline::Steady, false),
+            1 => (Timeline::Steady, false),
+            7 => (Timeline::Boot, false),
             8 => (Timeline::Wall, true),
-            9 => (Timeline::Steady, true),
+            9 => (Timeline::Boot, true),
             _ => return Err(Errno::Invalid.into()),
         };
         if wakes && !self.process.identity(self.thread).superuser() {
@@ -69,7 +71,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let due = match value {
             0 => Due::Never,
-            at if flags & ABSOLUTE != 0 => Due::At(at),
+            at if flags & ABSOLUTE != 0 => {
+                let clock = match self.disk.files.alarm_timeline(fd).map_err(failure)? {
+                    Timeline::Steady => Some(timens::Clock::Monotonic),
+                    Timeline::Boot => Some(timens::Clock::Boottime),
+                    Timeline::Wall => None,
+                };
+                Due::At(self.host_time(clock, at))
+            }
             length => Due::After(length),
         };
         let now = moment(self.host);

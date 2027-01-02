@@ -33,6 +33,8 @@ pub enum Told {
     LocalSockets,
     /// 利用者の名前空間の番号の対応 (`/proc/<番号>/uid_map` など)。先頭から読むときに作り、書くと対応が決まる。
     IdMap(Process, IdFile),
+    /// `/proc/<番号>/timens_offsets`。
+    TimeOffsets(Process),
     /// 動いている間は変わらないもの。
     Fixed(Fixed),
 }

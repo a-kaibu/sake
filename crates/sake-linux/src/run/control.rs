@@ -67,7 +67,7 @@ impl<M: Machine> Processes<M> {
     pub(super) fn system<S: Store>(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &mut Disk<S>, uptime: u64, at: u64) -> Result<u64, End> {
         let usage = self.usage(memories, task, disk)?;
         let system = System {
-            uptime,
+            uptime: super::told::boot_shift(disk, task.thread).seen(uptime),
             loads: self.load.levels(),
             total: usage.total,
             free: usage.free,

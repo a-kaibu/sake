@@ -7,8 +7,10 @@ use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_linux_core::time::{Moment, TICK, moment};
+use sake_linux_core::timens;
 
 mod adjust;
+mod namespace;
 
 use crate::abi::Abi;
 use crate::calls::Service;
@@ -91,9 +93,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             // CLOCK_REALTIME_COARSE。
             5 => since_1970(self.host.wall()).coarse(),
             // CLOCK_MONOTONIC と、その調整の無いもの、止まっている間も進むもの。
-            1 | 4 | 7 => moment(self.host.now().nanos()),
+            1 | 4 => moment(self.shifted_now(timens::Clock::Monotonic)),
+            7 => moment(self.shifted_now(timens::Clock::Boottime)),
             // CLOCK_MONOTONIC_COARSE。
-            6 => moment(self.host.now().nanos()).coarse(),
+            6 => moment(self.shifted_now(timens::Clock::Monotonic)).coarse(),
             // 使った CPU の時間と、最上位のビットの立つ、他のプロセスか記述子の時計。
             2 | 3 | 0x8000_0000.. => return Err(Failure::Unsupported(Case::OtherClock)),
             // 目覚ましの付く時計 (8・9) は、電池で動く時計のある機械だけにある。

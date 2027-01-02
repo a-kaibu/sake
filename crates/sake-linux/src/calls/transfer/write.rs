@@ -89,6 +89,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 match self.disk.files.told(fd) {
                     Some(Told::Name(process)) => Ok(Sink::Name(process)),
                     Some(Told::IdMap(process, file)) => Ok(Sink::IdMap(process, file)),
+                    Some(Told::TimeOffsets(process)) => Ok(Sink::TimeOffsets(process)),
                     // (他の OS の層が作るファイルは、特権の利用者だけが書ける向きで開ける。内容を書く使い方はまだ扱わない)
                     Some(Told::Arguments(_) | Told::Environment(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(..) | Told::Maps(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_)) | None => {
                         Ok(self.disk.files.device(fd).map_err(failure)?.map(Sink::Device).absent(Absent::NotFound, Sink::File))
@@ -142,6 +143,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         if let Sink::IdMap(process, file) = sink {
             return self.write_ids(process, file, pieces);
+        }
+        if let Sink::TimeOffsets(process) = sink {
+            return self.write_offsets(process, pieces);
         }
         if sink == Sink::File && self.disk.files.counts(descriptor.cast_signed()) {
             return self.write_counter(descriptor.cast_signed(), pieces);
@@ -260,7 +264,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let fd = descriptor.cast_signed();
         let written = match sink {
             // (`comm` へは、システムコールの write と writev だけが書ける)
-            Sink::Name(_) | Sink::IdMap(..) => return Err(Errno::Invalid.into()),
+            Sink::Name(_) | Sink::IdMap(..) | Sink::TimeOffsets(_) => return Err(Errno::Invalid.into()),
             Sink::Device(Device::Null | Device::Zero | Device::Random | Device::Urandom) => data.len(),
             Sink::Device(Device::Full) => return Err(Errno::NoSpace.into()),
             Sink::Device(Device::Ptmx | Device::Tty | Device::Terminal(_)) => self.terminal_send(fd, data)?,

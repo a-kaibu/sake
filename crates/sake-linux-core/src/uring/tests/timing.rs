@@ -37,7 +37,7 @@ proptest! {
             perform(Operation::Timeout(TimeoutRequest {
                 address: 64,
                 count: u32::try_from(offset % (1 << 32)).unwrap(),
-                clock: if flags & 0x08 != 0 { Timebase::Real } else { Timebase::Monotonic },
+                clock: if flags & 0x08 != 0 { Timebase::Real } else if flags & 0x04 != 0 { Timebase::Boot } else { Timebase::Monotonic },
                 absolute: flags & 1 != 0,
                 expiry_succeeds: flags & 0x20 != 0,
                 repeating: flags & 0x40 != 0,

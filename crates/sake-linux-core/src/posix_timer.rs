@@ -13,8 +13,10 @@ use crate::timer::{Setting, Timer};
 pub enum Measured {
     /// 壁時計 (`CLOCK_REALTIME`・`CLOCK_TAI`)。
     Wall,
-    /// 単調な時計 (`CLOCK_MONOTONIC`・`CLOCK_BOOTTIME`)。
+    /// 単調な時計 (`CLOCK_MONOTONIC`)。
     Steady,
+    /// 起動からの時計 (`CLOCK_BOOTTIME`)。読みは `Steady` と同じで、時刻の名前空間のずれが違う。
+    Boot,
 }
 
 /// 鳴ったときの知らせ方。
