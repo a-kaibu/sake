@@ -2,7 +2,7 @@
  * 重なる子のウィンドウの WS_CLIPSIBLINGS (user32)。
  *
  * Castle of the Winds の持ち物の窓は、地図や状態の欄の上に重なる子のウィンドウ。下の子を描き直すときに上の子の所に描かないかを、
- * 親の DC の画素で比べる。場面は、見せた後、下の子を消して描き直した後、下の子の DC を黒く塗った後、下の子の枠を描き直した後。
+ * 親の DC の画素で比べる。場面は、見せた後、下の子を消して描き直した後、下の子の DC を黒く塗った後、下の子を隠して見せ直した後。
  * 下の子に WS_CLIPSIBLINGS がある組と無い組を並べ、GetClipBox の答えも書く。
  */
 #include "winlog.h"
@@ -52,7 +52,6 @@ IMPORT HANDLE WINAPI GetCurrentObject(HANDLE dc, UINT kind);
 
 
 IMPORT BOOL WINAPI InvalidateRect(HWND hwnd, const RECT *rect, BOOL erase);
-IMPORT BOOL WINAPI RedrawWindow(HWND hwnd, const RECT *rect, HANDLE region, UINT flags);
 IMPORT int WINAPI FillRect(HANDLE dc, const RECT *rect, HBRUSH brush);
 IMPORT int WINAPI GetClipBox(HANDLE dc, RECT *rect);
 
@@ -154,9 +153,12 @@ static void scenes(HWND owner, HWND lower, HWND upper, const char *tag) {
     FillRect(dc, &whole, (HBRUSH)GetStockObject(4));
     ReleaseDC(lower, dc);
     draw(owner, "filled");
-    RedrawWindow(lower, NULL, NULL, 0x0400u | 0x0001u | 0x0100u);
+    ShowWindow(lower, 0);
     drain();
-    draw(owner, "framed");
+    draw(owner, "lower.hidden");
+    ShowWindow(lower, 5);
+    drain();
+    draw(owner, "reshown");
 }
 
 void entry(void) {
