@@ -120,6 +120,50 @@ impl TabStep {
     }
 }
 
+/// DrawText のタブの扱い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tabs {
+    /// DT_EXPANDTABS: 次のタブの位置まで進む。
+    Expanded,
+    /// DT_EXPANDTABS 無し: 幅の無い、折り返せる空白 (guest/wrapnoexp.golden)。
+    Bare,
+}
+
+impl Tabs {
+    /// 旗 `flags` のタブの扱い。
+    ///
+    /// # 契約
+    /// - 後: DT_EXPANDTABS があれば `Expanded` @test(a_bare_tab_has_no_width)
+    #[must_use]
+    pub const fn of(flags: u32) -> Tabs {
+        if flags & 0x40 == 0 { Tabs::Bare } else { Tabs::Expanded }
+    }
+
+    /// 折り返さずに測るときのタブ。
+    ///
+    /// # 契約
+    /// - 後: `Bare` は幅 0 の文字 @test(a_bare_tab_has_no_width)
+    #[must_use]
+    pub const fn advance(self) -> Advance {
+        match self {
+            Tabs::Expanded => Advance::Tab,
+            Tabs::Bare => Advance::Letter(0),
+        }
+    }
+
+    /// 折り返して測るときのタブ。
+    ///
+    /// # 契約
+    /// - 後: `Bare` は幅 0 の空白 @test(a_bare_tab_has_no_width)
+    #[must_use]
+    pub const fn glyph(self) -> wrap::Glyph {
+        match self {
+            Tabs::Expanded => wrap::Glyph::Tab,
+            Tabs::Bare => wrap::Glyph::Letter(0, wrap::Class::Blank),
+        }
+    }
+}
+
 /// 幅の決まった一つ分。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Advance {
