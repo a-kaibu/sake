@@ -68,6 +68,19 @@ pub(super) fn rest_of_stream(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, 
     flow::rest(&mut ctx.base(), api, stream)
 }
 
+/// 流れ `stream` の位置へ `bytes` を書き、位置を進める。
+///
+/// # 契約
+/// - 拒む: 流れの操作が拒むものなら `End`
+/// - 後: 流れの IStream::Write と同じ @test(sake::guests gdipsts::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 流れの操作に従う
+pub(super) fn write_stream(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, stream: u32, bytes: Vec<u8>) -> Result<(), End> {
+    if memory_stream(ctx, api, stream)?.is_some() {
+        return held::write(&mut ctx.beside(), api, ComObject(stream), bytes);
+    }
+    flow::write(&mut ctx.base(), api, stream, &bytes)
+}
+
 /// 流れ `stream` の参照を一つ増やすか、減らす。
 ///
 /// # 契約

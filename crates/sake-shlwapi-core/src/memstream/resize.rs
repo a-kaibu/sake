@@ -148,6 +148,18 @@ fn append(view: &mut Streams<'_>, to: u32, bytes: Vec<u8>, report: Report) -> Re
     if after.length == now.data.length { write_at(view, to, &bytes, report) } else { resize(view, now.id, after.length, After::Append { to, bytes, report }) }
 }
 
+/// 他の DLL が持つバイト `bytes` を、流れ `this` の今の位置に書く。長さが伸びるなら先に伸ばす。
+///
+/// # 契約
+/// - 後: [`Write`] と同じで、書いた数は知らせない @proptest(sake_shlwapi_core::memstream::tests::any_steps_match_the_model)
+///
+/// # Errors
+///
+/// 流れが無いか、ゲストのメモリに触れられなければ止まる訳。
+pub fn put(mut view: Streams<'_>, this: ComObject, bytes: Vec<u8>) -> Result<Step<Want, Growing>, Halt> {
+    append(&mut view, this.0, bytes, Report::Written(Va::new(0)))
+}
+
 /// 長さを変えうる方法の一つ。
 pub trait Resizing {
     /// 引数の組。
