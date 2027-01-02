@@ -24,9 +24,11 @@ static void fill(void) {
 static void dump(const char *title) {
     line(title, GetLastError());
     for (int i = 0; i < 16; i++) {
-        if (buffer[i] == (DWORD)(unsigned long long)name)
+        if (buffer[i] == (DWORD)(unsigned long long)name) {
             put(" name");
-        else {
+            /* x64 の番地は二語。上の語は読み込んだ場所で決まるので書かない。 */
+            i += sizeof(void *) / sizeof(DWORD) - 1;
+        } else {
             put(" ");
             put_hex(buffer[i]);
         }
