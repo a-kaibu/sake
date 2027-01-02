@@ -108,13 +108,12 @@ fn gdi_system_hinted() {
     assert_eq!(super::hinted(ppem, linear), u32::from(linear) > ppem);
 }
 
-/// 任意の太さで、550 までは面のまま、600 からは太字を合成し、間は断ること。
+/// 任意の面と頼んだ太さで、700 未満の面を 150 より重く頼んだときだけ太字を合成すること。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_system_bold() {
-    let weight: u32 = kani::any();
-    let want = if weight <= 550 { Some(false) } else if weight >= 600 { Some(true) } else { None };
-    assert_eq!(super::bold(weight), want);
+    let (face, asked): (u16, u32) = (kani::any(), kani::any());
+    assert_eq!(super::styles::emboldens(face, asked), face < 700 && u64::from(asked) > u64::from(face) + 150);
 }
 
 /// CP932 の文字を測ったのは、普通の太さの 11・12・16 と太字の 12・16 だけ。

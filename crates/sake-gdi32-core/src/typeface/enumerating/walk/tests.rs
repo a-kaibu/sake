@@ -81,7 +81,7 @@ fn every_listed_face_is_found_by_its_name() {
         for index in found {
             let name = names[usize::from(index)];
             let upright = name.strip_prefix(b"@").unwrap_or(name);
-            let found = find(&files, upright, Asked { charset: 0x80, pitch_and_family: 0 }, page);
+            let found = find(&files, upright, Asked { charset: 0x80, pitch_and_family: 0, weight: 0, italic: false }, page);
             assert_eq!(found.map(|face| face.choice), Some(Choice::Named), "{:?}", wide(name, page));
         }
     }
