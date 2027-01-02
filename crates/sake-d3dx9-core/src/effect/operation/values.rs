@@ -23,7 +23,6 @@ pub(super) use whole::texture;
 use super::addressed::Addressed;
 use super::queries::{Given, given};
 use super::{Begun, EffectCase, Screen, refused};
-use crate::effect::Effect;
 use crate::effect::lookup::Item;
 use crate::effect::values::{Kind, Shape, convert};
 use crate::effect::written::Patch;
@@ -52,6 +51,8 @@ pub(super) fn named(screen: &mut Screen<'_>, at: Addressed) -> Result<Option<u32
 /// 数の引数。
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Target {
+    /// 引数の持ち主。
+    pub on: ComObject,
     /// 形。
     pub shape: Shape,
     /// 値の語の始まり。
@@ -67,20 +68,20 @@ impl Target {
 }
 
 /// `handle` の数の引数の形と値の場所。
-pub(super) fn target(screen: &mut Screen<'_>, at: Addressed) -> Result<Option<Target>, Halt> {
-    let this = at.on();
+pub(super) fn target(screen: &mut Screen<'_>, this: ComObject, handle: u32) -> Result<Option<Target>, Halt> {
+    let at = screen.addressed(this, handle)?;
     let Some(index) = named(screen, at)? else { return Ok(None) };
-    let table = &screen.effect(this)?.table;
-    Ok(table.parameters.get(sake_num::host_len(index)).map(|found| Target { shape: Shape::of(found), at: found.at }))
+    let table = &screen.effect(at.on())?.table;
+    Ok(table.parameters.get(sake_num::host_len(index)).map(|found| Target { on: at.on(), shape: Shape::of(found), at: found.at }))
 }
 
 /// `target` の値の語。
-pub(super) fn stored<'a>(effect: &'a Effect, target: &Target) -> Result<&'a [u32], Halt> {
-    effect.values.get(target.words()).ok_or(refused(EffectCase::BrokenEffect))
+pub(super) fn stored<'a>(screen: &'a mut Screen<'_>, target: &Target) -> Result<&'a [u32], Halt> {
+    screen.effect(target.on)?.values.get(target.words()).ok_or(refused(EffectCase::BrokenEffect))
 }
 
 /// `target` の値の語のうち、(引数の中の場所, 語) のものを書く。引数の外の場所は書かない。
-pub(super) fn storing(effect: &mut Effect, target: &Target, words: impl IntoIterator<Item = (u32, u32)>) -> Result<(), Halt> {
+pub(super) fn storing(screen: &mut Screen<'_>, target: &Target, words: impl IntoIterator<Item = (u32, u32)>) -> Result<(), Halt> {
     let mut patches = Vec::new();
     for (index, word) in words {
         if index < target.shape.words {
@@ -88,7 +89,7 @@ pub(super) fn storing(effect: &mut Effect, target: &Target, words: impl IntoIter
             patches.push(Patch { word: at, bits: word, ..Patch::WHOLE });
         }
     }
-    effect.values.store(target.words(), patches).ok_or(refused(EffectCase::BrokenEffect))
+    screen.effect(target.on)?.values.store(target.words(), patches).ok_or(refused(EffectCase::BrokenEffect))
 }
 
 /// 呼び出し側の語の場所。NULL は測っていない。
@@ -124,8 +125,8 @@ pub(super) fn kind(target: &Target) -> Option<(Target, Kind)> {
 }
 
 /// 値の場所 `target` の語に、呼び出し側の (引数の中の場所, `from` の型の語) を引数の型にして置く。
-pub(super) fn assign(screen: &mut Screen<'_>, this: ComObject, (target, to): (&Target, Kind), given: Vec<(u32, u32)>, from: Kind) -> Result<Begun, Halt> {
+pub(super) fn assign(screen: &mut Screen<'_>, (target, to): (&Target, Kind), given: Vec<(u32, u32)>, from: Kind) -> Result<Begun, Halt> {
     let words = given.into_iter().map(|(index, word)| (index, convert(word, from, to)));
-    storing(screen.effect(this)?, target, words)?;
+    storing(screen, target, words)?;
     Ok(done())
 }

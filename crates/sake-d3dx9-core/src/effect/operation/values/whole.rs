@@ -6,7 +6,6 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
 use super::{done, invalid, named, pointed, read, write};
-use crate::effect::operation::addressed::Addressed;
 use crate::effect::operation::script::Item;
 use crate::effect::operation::{Begun, EffectCase, Function, Screen, block, refused};
 use crate::effect::written::{Patch, Texture};
@@ -14,16 +13,18 @@ use crate::effect::values::{Kind, Sort, convert};
 
 /// 引数の扱い方と値の場所。
 struct Value {
+    on: ComObject,
     sort: Sort,
     kinds: Vec<Kind>,
     at: usize,
     bytes: u32,
 }
 
-fn value(screen: &mut Screen<'_>, at: Addressed) -> Result<Option<Value>, Halt> {
-    let this = at.on();
+fn value(screen: &mut Screen<'_>, this: ComObject, handle: u32) -> Result<Option<Value>, Halt> {
+    let at = screen.addressed(this, handle)?;
+    let on = at.on();
     let Some(index) = named(screen, at)? else { return Ok(None) };
-    let table = &screen.effect(this)?.table;
+    let table = &screen.effect(on)?.table;
     let Some(parameter) = table.parameters.get(sake_num::host_len(index)) else { return Ok(None) };
     let sort = table.sort(index);
     if sort == Sort::Other {
@@ -31,7 +32,7 @@ fn value(screen: &mut Screen<'_>, at: Addressed) -> Result<Option<Value>, Halt> 
     }
     // テクスチャと文字列には語の型が無い。
     let kinds = table.kinds(index).absent(Absent::Omitted, Vec::new());
-    Ok(Some(Value { sort, kinds, at: sake_num::host_len(parameter.at), bytes: parameter.bytes }))
+    Ok(Some(Value { on, sort, kinds, at: sake_num::host_len(parameter.at), bytes: parameter.bytes }))
 }
 
 /// ID3DXEffect::SetValue。テクスチャは AddRef してから、持っていたものを Release する。
@@ -42,9 +43,7 @@ impl Function for SetValue {
     type Args = (ComObject, Handle, Va, DataLength);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), data, DataLength(bytes)): Self::Args) -> Result<Begun, Halt> {
-        let at = screen.addressed(this, handle)?;
-        let this = at.on();
-        let Some(found) = value(screen, at)? else { return Ok(invalid()) };
+        let Some(found) = value(screen, this, handle)? else { return Ok(invalid()) };
         if bytes < found.bytes {
             return Ok(invalid());
         }
@@ -52,7 +51,7 @@ impl Function for SetValue {
         match found.sort {
             Sort::Texture => {
                 let object = read(screen, data, 0)?;
-                texture(screen, this, found.at, object)
+                texture(screen, found.on, found.at, object)
             }
             Sort::Numbers => {
                 let mut given = Vec::new();
@@ -63,7 +62,7 @@ impl Function for SetValue {
                 let end = found.at.saturating_add(given.len());
                 let patches = (found.at..end).zip(given).map(|(at, word)| sake_num::len32(at).map(|at| Patch { word: at, bits: word, ..Patch::WHOLE })).collect::<Option<Vec<_>>>();
                 let patches = patches.ok_or(refused(EffectCase::BrokenEffect))?;
-                screen.effect(this)?.values.store(found.at..end, patches).ok_or(refused(EffectCase::BrokenEffect))?;
+                screen.effect(found.on)?.values.store(found.at..end, patches).ok_or(refused(EffectCase::BrokenEffect))?;
                 Ok(done())
             }
             Sort::Text | Sort::Other => Err(refused(EffectCase::UnmeasuredArgument)),
@@ -86,15 +85,13 @@ impl Function for GetValue {
     type Args = (ComObject, Handle, Va, DataLength);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), out, DataLength(bytes)): Self::Args) -> Result<Begun, Halt> {
-        let at = screen.addressed(this, handle)?;
-        let this = at.on();
-        let Some(found) = value(screen, at)? else { return Ok(invalid()) };
+        let Some(found) = value(screen, this, handle)? else { return Ok(invalid()) };
         if bytes < found.bytes {
             return Ok(invalid());
         }
         let out = pointed(out)?;
         let count = sake_num::host_len(found.bytes / 4);
-        let effect = screen.effect(this)?;
+        let effect = screen.effect(found.on)?;
         let end = found.at.checked_add(count).ok_or(refused(EffectCase::BrokenEffect))?;
         let words = effect.values.get(found.at..end).ok_or(refused(EffectCase::BrokenEffect))?.to_vec();
         for (index, word) in (0..).zip(&words) {
@@ -102,7 +99,7 @@ impl Function for GetValue {
         }
         let object = words.first().copied().filter(|object| found.sort == Sort::Texture && *object != 0);
         let Some(object) = object else { return Ok(done()) };
-        screen.effect(this)?.script.push(Item::Hold(object));
+        screen.effect(found.on)?.script.push(Item::Hold(object));
         Ok(Begun::Run { effect: this.0, answer: 0 })
     }
 }

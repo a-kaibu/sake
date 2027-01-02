@@ -1,11 +1,9 @@
 //! 装置とシェーダーに、作るときと忘れるときに呼ぶもの (guest/d3dxfx.golden の呼び出しの順)。
 
-use sake_save::Save;
 
 use super::saving::{Action, Role, Slot};
 use super::validate::{Check, Declared};
 use super::{Answered, Copied, EffectCase, Gone, Next, refused};
-use crate::effect::apply::calls::Call;
 use crate::effect::{Effect, Effects};
 use crate::sprite::operation::{Given, Method};
 use sake_winapi::step::Halt;
@@ -31,84 +29,8 @@ const CAPTURE: u32 = 4;
 /// IDirect3DStateBlock9 の Apply の欄。
 const APPLY: u32 = 5;
 
-/// 読み戻すシェーダー。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Read {
-    /// この効果が作ったもの。
-    Own(u32),
-    /// 複製の元の効果のもの。
-    Lent {
-        /// [`crate::effect::Table::shaders`] の中の番号。
-        index: u32,
-        /// シェーダー。
-        object: u32,
-    },
-}
-
-/// 呼ぶもの一つ。番号は [`crate::effect::Table::shaders`] の中の場所。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub enum Item {
-    /// 装置の AddRef。
-    AddRef,
-    /// 装置の Release。
-    Release,
-    /// シェーダーを作る。
-    Create(u32),
-    /// GetFunction で大きさを聞く。
-    FunctionSize(Read),
-    /// GetDevice。
-    Device(Read),
-    /// GetFunction で中身を読む。
-    Function(Read),
-    /// シェーダーの Release。
-    Drop(u32),
-    /// 番地のオブジェクトの AddRef。
-    Hold(u32),
-    /// 番地のオブジェクトの Release。
-    Unhold(u32),
-    /// 状態を装置に渡す (状態のブロックを作る時など)。
-    Apply(Call),
-    /// パスの状態を、状態マネージャーがあればそれに、無ければ装置に渡す。
-    Pass(Call),
-    /// BeginStateBlock。
-    BeginRecord,
-    /// 残りの組を記録している中の BeginStateBlock。失敗する装置では [`Item::Nested`] までを捨てる。
-    Nest,
-    /// [`Item::Nest`] の始めた呼び出しの終わり。
-    Nested,
-    /// 場所の覚えているブロックを、作り直す前の古いブロックにする。
-    Retire(Slot),
-    /// EndStateBlock。作ったブロックを場所に置く。
-    EndRecord(Slot),
-    /// 場所のブロックの方法。
-    Block(Slot, Action),
-    /// テクニックを確かめる時の呼び出しと手順。
-    Check(Check),
-    /// 文字列の写しを値の語に置く。
-    Keep {
-        /// 値の語の場所。
-        at: u32,
-        /// NUL を除く中身。
-        text: Vec<u8>,
-    },
-}
-
-/// 戻りで番地を受け取るもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Made {
-    /// シェーダー ([`crate::effect::Table::shaders`] の中の番号)。
-    Shader(u32),
-    /// 状態のブロック。
-    Block(Slot),
-    /// 頂点の宣言。
-    Declaration(Declared),
-    /// 失敗を見る呼び出し。
-    Checked,
-    /// 状態マネージャーの呼び出し。
-    Managed,
-    /// 記録の中の BeginStateBlock。
-    Nest,
-}
+mod item;
+pub use item::{Item, Made, Read};
 
 /// 作るときに呼ぶもの (次に呼ぶ順の逆)。装置の AddRef、シェーダーを `creation` の順に作り、番号の順に読み戻して、そのたびに装置を一つ Release する。
 ///

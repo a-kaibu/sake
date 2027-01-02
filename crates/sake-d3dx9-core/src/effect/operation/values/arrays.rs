@@ -19,14 +19,12 @@ impl<T: Typed> Function for SetArray<T> {
     type Args = (ComObject, Handle, Va, Number);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), data, Number(count)): Self::Args) -> Result<Begun, Halt> {
-        let at = screen.addressed(this, handle)?;
-        let this = at.on();
-        let Some((found, to)) = target(screen, at)?.as_ref().and_then(kind) else { return Ok(invalid()) };
+        let Some((found, to)) = target(screen, this, handle)?.as_ref().and_then(kind) else { return Ok(invalid()) };
         let mut given = Vec::new();
         for index in found.shape.visited(count) {
             given.push((index, read(screen, pointed(data)?, index)?));
         }
-        assign(screen, this, (&found, to), given, T::GIVEN)
+        assign(screen, (&found, to), given, T::GIVEN)
     }
 }
 
@@ -66,10 +64,8 @@ pub struct GetArray<T>(PhantomData<T>);
 
 impl<T: Typed> Elements for GetArray<T> {
     fn read(screen: &mut Screen<'_>, (this, Handle(handle), out, Number(count)): Reading) -> Result<Begun, Halt> {
-        let at = screen.addressed(this, handle)?;
-        let this = at.on();
-        let Some((found, from)) = target(screen, at)?.as_ref().and_then(kind) else { return Ok(invalid()) };
-        let values = stored(screen.effect(this)?, &found)?.to_vec();
+        let Some((found, from)) = target(screen, this, handle)?.as_ref().and_then(kind) else { return Ok(invalid()) };
+        let values = stored(screen, &found)?.to_vec();
         for index in found.shape.visited(count) {
             let Some(value) = values.get(sake_num::host_len(index)) else { continue };
             write(screen, pointed(out)?, index, convert(*value, from, T::WANTED))?;
@@ -92,9 +88,7 @@ impl Function for SetVectorArray {
     type Args = (ComObject, Handle, Va, Number);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), data, Number(count)): Self::Args) -> Result<Begun, Halt> {
-        let at = screen.addressed(this, handle)?;
-        let this = at.on();
-        let Some((found, to)) = vectors(target(screen, at)?, count) else { return Ok(invalid()) };
+        let Some((found, to)) = vectors(target(screen, this, handle)?, count) else { return Ok(invalid()) };
         let columns = found.shape.columns.min(4);
         let mut given = Vec::new();
         for element in 0..count {
@@ -104,7 +98,7 @@ impl Function for SetVectorArray {
                 given.push((to_index, read(screen, pointed(data)?, from)?));
             }
         }
-        assign(screen, this, (&found, to), given, Kind::Float)
+        assign(screen, (&found, to), given, Kind::Float)
     }
 }
 
@@ -114,11 +108,9 @@ pub struct GetVectorArray;
 
 impl Elements for GetVectorArray {
     fn read(screen: &mut Screen<'_>, (this, Handle(handle), out, Number(count)): Reading) -> Result<Begun, Halt> {
-        let at = screen.addressed(this, handle)?;
-        let this = at.on();
-        let Some((found, from)) = vectors(target(screen, at)?, count) else { return Ok(invalid()) };
+        let Some((found, from)) = vectors(target(screen, this, handle)?, count) else { return Ok(invalid()) };
         let columns = found.shape.columns.min(4);
-        let values = stored(screen.effect(this)?, &found)?.to_vec();
+        let values = stored(screen, &found)?.to_vec();
         for element in 0..count {
             for column in 0..4 {
                 let at = element.saturating_mul(columns).saturating_add(column);

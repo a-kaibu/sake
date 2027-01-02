@@ -4,7 +4,6 @@ use sake_winapi::args::{ComObject, Handle};
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
-use super::addressed::Addressed;
 use super::queries::{Given, given};
 use super::script::Item;
 use super::values::{done, invalid, named, pointed, texture, write};
@@ -13,19 +12,28 @@ use crate::effect::lookup;
 use crate::effect::values::Sort;
 
 /// `handle` の引数のうち、扱い方が `sort` のものの値の場所。
-fn slot(screen: &mut Screen<'_>, at: Addressed, sort: Sort) -> Result<Option<usize>, Halt> {
-    let this = at.on();
-    let Some(index) = named(screen, at)? else { return Ok(None) };
+/// 値の場所。
+#[derive(Clone, Copy)]
+struct Place {
+    /// 引数の持ち主。
+    on: ComObject,
+    at: usize,
+}
+
+fn slot(screen: &mut Screen<'_>, this: ComObject, handle: u32, sort: Sort) -> Result<Option<Place>, Halt> {
+    let addressed = screen.addressed(this, handle)?;
+    let this = addressed.on();
+    let Some(index) = named(screen, addressed)? else { return Ok(None) };
     screen.effect(this)?.untouched(index)?;
     let table = &screen.effect(this)?.table;
     if table.sort(index) != sort {
         return Ok(None);
     }
-    Ok(table.parameters.get(sake_num::host_len(index)).map(|found| sake_num::host_len(found.at)))
+    Ok(table.parameters.get(sake_num::host_len(index)).map(|found| Place { on: this, at: sake_num::host_len(found.at) }))
 }
 
-fn held(screen: &mut Screen<'_>, this: ComObject, at: usize) -> Result<u32, Halt> {
-    screen.effect(this)?.values.all().get(at).copied().ok_or(refused(EffectCase::BrokenEffect))
+fn held(screen: &mut Screen<'_>, place: Place) -> Result<u32, Halt> {
+    screen.effect(place.on)?.values.all().get(place.at).copied().ok_or(refused(EffectCase::BrokenEffect))
 }
 
 /// ID3DXEffect::SetString。中身の写しを持つ。
@@ -36,13 +44,11 @@ impl Function for SetString {
     type Args = (ComObject, Handle, Va);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), text): Self::Args) -> Result<Begun, Halt> {
-        let at = screen.addressed(this, handle)?;
-        let this = at.on();
-        let Some(at) = slot(screen, at, Sort::Text)? else { return Ok(invalid()) };
+        let Some(place) = slot(screen, this, handle, Sort::Text)? else { return Ok(invalid()) };
         let text = screen.guest.c_string(pointed(text)?, LONGEST)?.ok_or(refused(EffectCase::UnmeasuredArgument))?;
-        let at = sake_num::len32(at).ok_or(refused(EffectCase::BrokenEffect))?;
-        Ok(match screen.effect(this)?.values.text(at, text) {
-            Some(text) => Begun::Keep(Copied { effect: this.0, at, text }),
+        let at = sake_num::len32(place.at).ok_or(refused(EffectCase::BrokenEffect))?;
+        Ok(match screen.effect(place.on)?.values.text(at, text) {
+            Some(text) => Begun::Keep(Copied { effect: place.on.0, at, text }),
             None => done(),
         })
     }
@@ -56,10 +62,8 @@ impl Function for GetString {
     type Args = (ComObject, Handle, Va);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), out): Self::Args) -> Result<Begun, Halt> {
-        let at = screen.addressed(this, handle)?;
-        let this = at.on();
-        let Some(at) = slot(screen, at, Sort::Text)? else { return Ok(invalid()) };
-        let text = held(screen, this, at)?;
+        let Some(place) = slot(screen, this, handle, Sort::Text)? else { return Ok(invalid()) };
+        let text = held(screen, place)?;
         write(screen, pointed(out)?, 0, text)?;
         Ok(done())
     }
@@ -73,10 +77,8 @@ impl Function for SetTexture {
     type Args = (ComObject, Handle, ComObject);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), object): Self::Args) -> Result<Begun, Halt> {
-        let at = screen.addressed(this, handle)?;
-        let this = at.on();
-        let Some(at) = slot(screen, at, Sort::Texture)? else { return Ok(invalid()) };
-        texture(screen, this, at, object.0)
+        let Some(place) = slot(screen, this, handle, Sort::Texture)? else { return Ok(invalid()) };
+        texture(screen, place.on, place.at, object.0)
     }
 }
 
@@ -88,11 +90,9 @@ impl Function for GetTexture {
     type Args = (ComObject, Handle, Va);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), out): Self::Args) -> Result<Begun, Halt> {
-        let at = screen.addressed(this, handle)?;
-        let this = at.on();
-        let Some(at) = slot(screen, at, Sort::Texture)? else { return Ok(invalid()) };
-        let object = held(screen, this, at)?;
-        handed(screen, this, pointed(out)?, object)
+        let Some(place) = slot(screen, this, handle, Sort::Texture)? else { return Ok(invalid()) };
+        let object = held(screen, place)?;
+        handed(screen, place.on, pointed(out)?, object)
     }
 }
 
@@ -114,9 +114,8 @@ impl Function for SetTechnique {
     type Args = (ComObject, Handle);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle)): Self::Args) -> Result<Begun, Halt> {
-        let at = screen.addressed(this, handle)?;
-        let this = at.on();
-        let found = match given(screen, at)? {
+        let addressed = screen.addressed(this, handle)?;
+        let found = match given(screen, addressed)? {
             Given::Item(lookup::Item::Technique(index)) => Some(index),
             Given::Text(text) => screen.effect(this)?.table.technique_by_name(&text),
             Given::Null => None,

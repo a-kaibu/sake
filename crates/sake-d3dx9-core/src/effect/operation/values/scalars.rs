@@ -47,13 +47,11 @@ impl Typed for Real {
 
 /// 一つの数に `word` (`from` の型) を書く。
 fn set_single(screen: &mut Screen<'_>, this: ComObject, handle: u32, word: u32, from: Kind) -> Result<Begun, Halt> {
-    let at = screen.addressed(this, handle)?;
-    let this = at.on();
-    let Some((found, to)) = target(screen, at)?.as_ref().and_then(kind) else { return Ok(invalid()) };
+    let Some((found, to)) = target(screen, this, handle)?.as_ref().and_then(kind) else { return Ok(invalid()) };
     if !found.shape.single() {
         return Ok(invalid());
     }
-    storing(screen.effect(this)?, &found, [(0, convert(word, from, to))])?;
+    storing(screen, &found, [(0, convert(word, from, to))])?;
     Ok(done())
 }
 
@@ -89,11 +87,9 @@ impl Function for SetInt {
     type Args = (ComObject, Handle, Number);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), Number(value)): Self::Args) -> Result<Begun, Halt> {
-        let at = screen.addressed(this, handle)?;
-        let this = at.on();
-        let found = target(screen, at)?;
+        let found = target(screen, this, handle)?;
         let Some(color) = found.filter(|found| found.shape.color()) else { return set_single(screen, this, handle, value, Kind::Int) };
-        storing(screen.effect(this)?, &color, (0..).zip(unpacked(value)))?;
+        storing(screen, &color, (0..).zip(unpacked(value)))?;
         Ok(done())
     }
 }
@@ -106,15 +102,13 @@ impl<T: Typed> Function for GetScalar<T> {
     type Args = (ComObject, Handle, Va);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), out): Self::Args) -> Result<Begun, Halt> {
-        let at = screen.addressed(this, handle)?;
-        let this = at.on();
-        let Some((found, from)) = target(screen, at)?.as_ref().and_then(kind) else { return Ok(invalid()) };
+        let Some((found, from)) = target(screen, this, handle)?.as_ref().and_then(kind) else { return Ok(invalid()) };
         let color = T::WANTED == Kind::Int && found.shape.color();
         if !found.shape.single() && !color {
             return Ok(invalid());
         }
         let out = pointed(out)?;
-        let values = stored(screen.effect(this)?, &found)?;
+        let values = stored(screen, &found)?;
         let word = if color {
             let mut parts = [0; 4];
             for (part, value) in parts.iter_mut().zip(values.iter()) {
@@ -144,9 +138,7 @@ impl Function for SetVector {
     type Args = (ComObject, Handle, Va);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), data): Self::Args) -> Result<Begun, Halt> {
-        let at = screen.addressed(this, handle)?;
-        let this = at.on();
-        let Some((found, to)) = vector(target(screen, at)?) else { return Ok(invalid()) };
+        let Some((found, to)) = vector(target(screen, this, handle)?) else { return Ok(invalid()) };
         let data = pointed(data)?;
         let color = found.shape.packed_color();
         let mut given = [0; 4];
@@ -155,7 +147,7 @@ impl Function for SetVector {
             *part = read(screen, data, index)?;
         }
         let words = if color { vec![packed(given)] } else { given.iter().map(|part| convert(*part, Kind::Float, to)).collect() };
-        storing(screen.effect(this)?, &found, (0..).zip(words))?;
+        storing(screen, &found, (0..).zip(words))?;
         Ok(done())
     }
 }
@@ -168,11 +160,9 @@ impl Function for GetVector {
     type Args = (ComObject, Handle, Va);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), out): Self::Args) -> Result<Begun, Halt> {
-        let at = screen.addressed(this, handle)?;
-        let this = at.on();
-        let Some((found, from)) = vector(target(screen, at)?) else { return Ok(invalid()) };
+        let Some((found, from)) = vector(target(screen, this, handle)?) else { return Ok(invalid()) };
         let out = pointed(out)?;
-        let values = stored(screen.effect(this)?, &found)?;
+        let values = stored(screen, &found)?;
         let mut parts = [0; 4];
         if found.shape.packed_color() {
             parts = unpacked(values.first().copied().ok_or(refused(EffectCase::BrokenEffect))?);
