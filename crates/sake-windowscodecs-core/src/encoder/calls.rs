@@ -15,7 +15,7 @@ use crate::guestly::pointed;
 use crate::object::Object;
 use crate::refusal::Refusal;
 
-use super::Setup;
+use super::{Container, Setup};
 use super::asking::{Stepped, finished, mismatched, only_null, unmeasured};
 
 pub use super::asking::{Next, Notice, Noticed, State, Supplied, Wanted};
@@ -25,9 +25,10 @@ mod tests;
 
 /// GUID_ContainerFormatBmp。
 const BMP: [u8; 16] = guid(0x0AF1D87E_FCFE_4188_BDEB_A7906471CBE3);
-/// 書き手が在りうる、ほかの入れ物 (PNG・JPEG・GIF・TIFF・ICO・WMP・DDS・HEIF・WebP)。
-const OTHER_CONTAINERS: [[u8; 16]; 9] = [
-    guid(0x1B7CFAF4_713F_473C_BBCD_6137425FAEAF),
+/// GUID_ContainerFormatPng。
+const PNG: [u8; 16] = guid(0x1B7CFAF4_713F_473C_BBCD_6137425FAEAF);
+/// 書き手が在りうる、ほかの入れ物 (JPEG・GIF・TIFF・ICO・WMP・DDS・HEIF・WebP)。
+const OTHER_CONTAINERS: [[u8; 16]; 8] = [
     guid(0x19E4A5AA_5662_4FC5_A0C0_1758028E1057),
     guid(0x1F8A5601_7D4D_4CBD_9C82_1BC8D4EEB9A5),
     guid(0x163BCC30_E2E9_4F0B_961D_A3E9FDB788A3),
@@ -48,7 +49,7 @@ impl Operation for CreateEncoder {
     type Next = Next;
 
     /// # 契約
-    /// - 拒む: 工場でない物は `NotWicObject`、BMP のほかの書き手の在りうる入れ物は `UnmeasuredEncoder` で止まる
+    /// - 拒む: 工場でない物は `NotWicObject`、BMP と PNG のほかの書き手の在りうる入れ物は `UnmeasuredEncoder` で止まる
     /// - 後: 出力先と入れ物の NULL は E_INVALIDARG、知らない入れ物は COMPONENTNOTFOUND。作り手の指定は選ぶのに使わない @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::only_the_bitmap_container_gets_an_encoder)
     fn start(mut state: State<'_>, (this, container, _vendor, out): Self::Args) -> Stepped {
         if !matches!(state.objects.kind_ref(this.0), Some(Object::Factory)) {
@@ -61,10 +62,12 @@ impl Operation for CreateEncoder {
         if OTHER_CONTAINERS.contains(&container) {
             return Err(Halt::Refused(WindowscodecsCase::UnmeasuredEncoder.into()));
         }
-        if container != BMP {
-            return settled(Err(Stop::Refused(Refusal::ComponentNotFound))).map(Step::Done);
-        }
-        Ok(Step::Ask(Wanted::Notice(Notice::Encoder), Next::Making(out)))
+        let container = match container {
+            BMP => Container::Bmp,
+            PNG => Container::Png,
+            _ => return settled(Err(Stop::Refused(Refusal::ComponentNotFound))).map(Step::Done),
+        };
+        Ok(Step::Ask(Wanted::Notice(Notice::Encoder), Next::Making(container, out)))
     }
 
     /// # 契約
@@ -72,7 +75,7 @@ impl Operation for CreateEncoder {
     /// - 後: エンコーダーを作り、そのポインタを書いて S_OK @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::only_the_bitmap_container_gets_an_encoder)
     fn resume(mut state: State<'_>, next: Next, supplied: Supplied) -> Stepped {
         match (next, supplied) {
-            (Next::Making(out), Supplied::Done) => Ok(Step::Ask(Wanted::Encoder, Next::Made(out))),
+            (Next::Making(container, out), Supplied::Done) => Ok(Step::Ask(Wanted::Encoder(container), Next::Made(out))),
             (Next::Made(out), Supplied::Made(address)) => {
                 pointed(&mut state.guest, out, address)?;
                 Ok(finished())
@@ -151,23 +154,49 @@ impl Operation for CreateNewFrame {
 }
 
 /// IWICBitmapEncoder::Commit。
-///
-/// # 契約
-/// - 拒む: エンコーダーでない物は `NotWicObject` で止まる
-/// - 後: [`Encoding::commit`] の答え。何も書かない @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::plain_answers)
-pub fn commit(mut state: State<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> {
-    let committed = state.encoding(this.0)?.commit();
-    settled(committed.map_err(Stop::Refused))
+pub struct Commit;
+
+impl Operation for Commit {
+    type Args = (ComObject,);
+    type State<'a> = State<'a>;
+    type Ask = Wanted;
+    type Next = Next;
+
+    /// # 契約
+    /// - 拒む: エンコーダーでない物は `NotWicObject` で止まる
+    /// - 後: [`Encoding::commit`] の答え。PNG は残りのファイルを書くことを頼む @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake::guests wicencpng::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::plain_answers)
+    fn start(mut state: State<'_>, (this,): Self::Args) -> Stepped {
+        let encoding = state.encoding(this.0)?;
+        match encoding.commit() {
+            Ok(None) => Ok(finished()),
+            Ok(Some(bytes)) => {
+                let tap = encoding.sink().map_err(|_| mismatched())?;
+                Ok(Step::Ask(Wanted::Append { tap, bytes }, Next::Closed(this.0)))
+            }
+            Err(refusal) => settled(Err(Stop::Refused(refusal))).map(Step::Done),
+        }
+    }
+
+    /// # 契約
+    /// - 後: Commit 済みにして S_OK @test(sake::guests wicencpng::the_default_host_matches_windows)
+    fn resume(mut state: State<'_>, next: Next, supplied: Supplied) -> Stepped {
+        let (Next::Closed(this), Supplied::Done) = (next, supplied) else { return Err(mismatched()) };
+        state.encoding(this)?.closed();
+        Ok(finished())
+    }
 }
 
 /// IWICBitmapEncoder::GetContainerFormat。
 ///
 /// # 契約
 /// - 拒む: エンコーダーでない物は `NotWicObject` で止まる。書けなければ access violation
-/// - 後: 出力先の NULL は E_INVALIDARG、ほかは BMP の GUID を書いて S_OK @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::plain_answers)
+/// - 後: 出力先の NULL は E_INVALIDARG、ほかは入れ物の GUID を書いて S_OK @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::plain_answers)
 pub fn get_container_format(mut state: State<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
-    state.encoding(this.0)?;
-    settled(put(&mut state.guest, out, &BMP))
+    let guid = match state.encoding(this.0)?.container {
+        Container::Bmp => BMP,
+        Container::Png => PNG,
+    };
+    settled(put(&mut state.guest, out, &guid))
 }
 
 /// IWICBitmapEncoder::SetColorContexts。

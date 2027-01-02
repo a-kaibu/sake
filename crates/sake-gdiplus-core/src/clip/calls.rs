@@ -35,7 +35,7 @@ pub struct State<'a> {
 }
 
 /// 描く先 `graphics` の切り抜きを `change` で替える。
-fn reclip(graphics: &mut BTreeMap<u32, Graphics>, handle: u32, change: impl FnOnce(&Settings) -> Result<Area, Halt>) -> Result<Answer, Halt> {
+pub(super) fn reclip(graphics: &mut BTreeMap<u32, Graphics>, handle: u32, change: impl FnOnce(&Settings) -> Result<Area, Halt>) -> Result<Answer, Halt> {
     let settings = match held(graphics, handle)? {
         Ok(found) => found.settings(),
         Err(status) => return Ok(answer(status)),
@@ -48,6 +48,20 @@ fn reclip(graphics: &mut BTreeMap<u32, Graphics>, handle: u32, change: impl FnOn
         }
         Err(status) => Ok(answer(status)),
     }
+}
+
+/// 半画素ずらす設定でない描く先の設定。描く先でなければ失敗の Status。
+pub(super) fn unshifted(graphics: &BTreeMap<u32, Graphics>, handle: u32) -> Result<Result<Settings, Status>, Halt> {
+    match held(graphics, handle)? {
+        Ok(found) if found.settings().shifted() => Err(Halt::Refused(GdiplusCase::ShiftedPixels.into())),
+        Ok(found) => Ok(Ok(found.settings())),
+        Err(status) => Ok(Err(status)),
+    }
+}
+
+/// 組み合わせ方。描く先か元が NULL か、組み合わせ方が 6 以上なら `None`。
+pub(super) fn asked(graphics: GpGraphics, source: u32, mode: EnumNumber) -> Option<Combine> {
+    Combine::of(mode.0).filter(|_| graphics.0 != 0 && source != 0)
 }
 
 /// 切り抜きに使える変換。半画素ずらす設定は `ShiftedPixels`、回転か傾きがあれば `UnmeasuredClip`。
@@ -81,10 +95,7 @@ fn set_rect(state: State<'_>, graphics: GpGraphics, rect: [Real; 4], mode: EnumN
 /// - 拒む: 知らないポインタは `UnknownObject`、半画素ずらす設定は `ShiftedPixels`、回転か傾きのある変換の下と、長さの単位の画素数が 1 でない描く先と、画素にできない長方形は `UnmeasuredClip`
 /// - 後: 描く先か領域が NULL か組み合わせ方が 6 以上なら InvalidParameter、他は Ok @test(sake::guests gdipclr::the_default_host_matches_windows)
 pub fn set_clip_region(state: State<'_>, (graphics, region, mode): (GpGraphics, GpRegion, EnumNumber)) -> Result<Answer, Halt> {
-    let Some(how) = Combine::of(mode.0) else { return Ok(answer(Status::InvalidParameter)) };
-    if graphics.0 == 0 || region.0 == 0 {
-        return Ok(answer(Status::InvalidParameter));
-    }
+    let Some(how) = asked(graphics, region.0, mode) else { return Ok(answer(Status::InvalidParameter)) };
     let region = match held(state.regions, region.0)? {
         Ok(found) => found,
         Err(status) => return Ok(answer(status)),
@@ -114,10 +125,7 @@ pub fn set_clip_region(state: State<'_>, (graphics, region, mode): (GpGraphics, 
 /// - 拒む: 回転か傾きのある変換の下と、点が -4096 から 4096 の外か折れ線にできない道は `UnmeasuredClip`、半画素ずらす設定は `ShiftedPixels`
 /// - 後: 描く先か道が NULL か、組み合わせ方が 0 から 5 の外なら InvalidParameter、他は合わせて Ok @test(sake::guests gdipclp::the_default_host_matches_windows)
 pub fn set_clip_path(state: State<'_>, (graphics, path, mode): (GpGraphics, GpPath, EnumNumber)) -> Result<Answer, Halt> {
-    let Some(how) = Combine::of(mode.0) else { return Ok(answer(Status::InvalidParameter)) };
-    if graphics.0 == 0 || path.0 == 0 {
-        return Ok(answer(Status::InvalidParameter));
-    }
+    let Some(how) = asked(graphics, path.0, mode) else { return Ok(answer(Status::InvalidParameter)) };
     let found = match held(state.paths, path.0)? {
         Ok(found) => found,
         Err(status) => return Ok(answer(status)),
@@ -184,13 +192,10 @@ pub fn get_clip_bounds(mut state: State<'_>, (graphics, out): (GpGraphics, Va)) 
     if out.get() == 0 {
         return Ok(answer(Status::InvalidParameter));
     }
-    let settings = match held(state.graphics, graphics.0)? {
-        Ok(found) => found.settings(),
+    let settings = match unshifted(state.graphics, graphics.0)? {
+        Ok(settings) => settings,
         Err(status) => return Ok(answer(status)),
     };
-    if settings.shifted() {
-        return Err(Halt::Refused(GdiplusCase::ShiftedPixels.into()));
-    }
     let Some(bounds) = bounds_of(settings.clip.bounds(), &settings.placing(), settings.page.dots()) else { return Err(Halt::Refused(GdiplusCase::UnmeasuredClip.into())) };
     state.guest.write(out, bounds.map(|value| value.bits().to_le_bytes()).as_flattened())?;
     Ok(answer(Status::Ok))

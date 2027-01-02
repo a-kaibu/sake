@@ -21,10 +21,12 @@ use sake_winapi::args::{DataLength, LocaleNumber, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
+use sake_winapi::word::{FALSE, TRUE};
 
 use super::{Localed, broken, le_units, refused};
 use crate::cases::Kernel32Case;
 use crate::codepage::CodePage;
+use crate::locale::by_name::{ByName, by_name};
 use crate::locale::names::{self, DEFAULTS, Kind, NAMED};
 use crate::thread::frames::Clear;
 
@@ -190,6 +192,22 @@ pub fn get_locale_info_ex(mut state: Localed<'_>, (name, lctype, data, size): (V
     let text = if name.get() == 0 { None } else { Some(ascii_name(&mut state.guest, name)?) };
     let named = named_locale(text.as_deref(), state.code_page).ok_or(refused(Kernel32Case::UnmeasuredLocaleName))?;
     locale_answer(state.guest, named, (lctype, data, size))
+}
+
+/// `IsValidLocaleName(名前)`。
+///
+/// # 契約
+/// - 拒む: 260 文字を超える名前は扱わない。読めなければ [`Halt::Fault`]
+/// - 後: 空の名前と、表の名前か正しい形の名前は TRUE。NULL・`!x-sys-default-locale`・他は FALSE。最後のエラーは変えない (guest/locex.golden) @test(sake::guests locex::the_default_host_matches_windows)
+pub fn is_valid_locale_name(mut state: Localed<'_>, (name,): (Va,)) -> Result<Answer, Halt> {
+    if name.get() == 0 {
+        return Ok(Answer::new(FALSE));
+    }
+    let units = state.guest.wide_string(name, MAX_NAME.saturating_add(1))?.ok_or(refused(Kernel32Case::NameOver260Chars))?;
+    Ok(Answer::new(match by_name(&units) {
+        ByName::Default | ByName::Bad => FALSE,
+        ByName::Invariant | ByName::Unknown | ByName::Listed(_) => TRUE,
+    }))
 }
 
 /// UTF-16 の 0 で終わる地域の名前を ASCII の文字列として読む。

@@ -29,7 +29,7 @@ const fn receiver() -> Stop {
 fn found(messaging: &Messaging, at: u64) -> Option<Numeral> {
     match messaging.values.held.get(&at) {
         Some(Held::Number(number)) => Some(*number),
-        Some(Held::Array(_) | Held::Dictionary(_) | Held::Attributed { .. }) | None => None,
+        Some(Held::Array(_) | Held::Dictionary(_) | Held::Attributed { .. } | Held::Set(_)) | None => None,
     }
 }
 
@@ -94,6 +94,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                     Ordering::Greater => 1,
                 }
             }
+            Number::Hash => number()?.hash_value().ok_or_else(argument)?,
             Number::StringValue => {
                 let units = number()?.text().ok_or_else(argument)?.encode_utf16().collect();
                 self.made(messaging, units)?

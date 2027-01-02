@@ -43,6 +43,8 @@ pub(super) enum Service {
     Stream,
     /// 動画のスレッド ([`super::mcimovie::serve`])。入口は waveOut の通知のスレッドと同じで、スレッドの表が分ける。
     Movie,
+    /// 終端の音量の通知を届けるスレッド ([`super::wasapi::notifier::serve`])。プロセスに一つ。
+    Volume,
 }
 
 impl Service {
@@ -53,7 +55,7 @@ impl Service {
     /// - 後: 時計のスレッドは時計の入口、他は音の通知の入口 @test(sake::guests mmtimer::the_default_host_matches_windows)
     pub(super) fn gate(self, win: &mut Windows) -> Result<u32, End> {
         match self {
-            Service::Wave | Service::Movie | Service::Stream => Ok(Windows::wave_service_gate()),
+            Service::Wave | Service::Movie | Service::Stream | Service::Volume => Ok(Windows::wave_service_gate()),
             Service::Timer => win.timer_service_gate(),
         }
     }

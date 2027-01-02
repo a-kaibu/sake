@@ -52,7 +52,8 @@ pub(super) const MAPPING_NOTIFY: u8 = 34;
 /// 返事・誤り・出来事の一つ。
 pub(super) fn packet(mut read: impl FnMut(usize) -> Vec<u8>, order: Order) -> Vec<u8> {
     let mut packet = read(32);
-    if packet[0] == 1 {
+    // 返事と拡張の出来事 (GenericEvent) は 32 バイトより長いことがある。
+    if packet[0] == 1 || packet[0] & 0x7F == 35 {
         let words = order.u32(&packet[4..8]);
         packet.extend(read(usize::try_from(words).unwrap().saturating_mul(4)));
     }

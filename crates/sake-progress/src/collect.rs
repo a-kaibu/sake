@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use sake_pe::{Image, PeError, Symbol, Width};
+use sake_pe::{Feature, Image, PeError, Symbol, Width};
 use sake_progress_core::apps::{self, Names};
 use sake_progress_core::scan;
 
@@ -14,7 +14,8 @@ use crate::tree::files;
 fn imported<A: Width>(file: &[u8]) -> Result<Vec<(String, String)>, PeError> {
     let image: Image<A> = match sake_pe::parse(file) {
         Ok(image) => image,
-        Err(_) => sake_pe::parse_dll(file)?,
+        Err(PeError::Unsupported(Feature::Dll)) => sake_pe::parse_dll(file)?,
+        Err(error) => return Err(error),
     };
     Ok(image
         .imports
@@ -34,6 +35,7 @@ fn imported<A: Width>(file: &[u8]) -> Result<Vec<(String, String)>, PeError> {
 /// `directory` の下の PE を全て読み、Windows の DLL の関数を `out` に書く。アプリに同梱の DLL の関数は数えない。
 pub(crate) fn imports(root: &Path, directory: &Path, out: &Path) -> Result<(), String> {
     let exports = exported(root)?;
+    let documented = apps::names(&crate::read(&root.join("docs/documented-exports.tsv"))?)?;
     let mut programs = Vec::new();
     let mut shipped = BTreeSet::new();
     for path in files(directory)? {
@@ -44,7 +46,8 @@ pub(crate) fn imports(root: &Path, directory: &Path, out: &Path) -> Result<(), S
         if let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) {
             shipped.insert(stem.to_ascii_lowercase());
         }
-        match imported::<u32>(&bytes).or_else(|_| imported::<u64>(&bytes)) {
+        let read = |bytes: &[u8]| imported::<u32>(bytes).or_else(|first| imported::<u64>(bytes).map_err(|_| first));
+        match read(&bytes).or_else(|first| scan::without_exports(&bytes).map_or_else(|| Err(first), |copy| read(&copy))) {
             Ok(found) => programs.push((bytes, found)),
             // 16 ビットの部品やリソースだけのファイルは読めない形なので、数えずに名前を出す。
             Err(error) => println!("読まない: {} ({error:?})", path.display()),
@@ -52,7 +55,9 @@ pub(crate) fn imports(root: &Path, directory: &Path, out: &Path) -> Result<(), S
     }
     let mut found = Names::new();
     let mut add = |dll: &str, name: &str| {
-        if !shipped.contains(dll) {
+        // Windows の DLL (実機の記録か公開の一覧にあるもの) だけを数える。同梱の DLL、再頒布の実行時、ドライバは除く。
+        let windows = exports.contains_key(dll) || (documented.contains_key(dll) && !matches!(dll.rsplit_once('.'), Some((_, "exe" | "sys"))));
+        if windows && !shipped.contains(dll) {
             found.entry(dll.to_owned()).or_default().insert(name.to_owned());
         }
     };
@@ -64,8 +69,8 @@ pub(crate) fn imports(root: &Path, directory: &Path, out: &Path) -> Result<(), S
         if imports.iter().any(|(dll, _)| dll == "mscoree") {
             continue;
         }
-        let lowercase = bytes.to_ascii_lowercase();
-        let referenced: BTreeSet<&str> = exports.keys().map(String::as_str).filter(|dll| imports.iter().any(|(from, _)| from == dll) || scan::mentions(&lowercase, dll)).collect();
+        let words = scan::mentioned(bytes);
+        let referenced: BTreeSet<&str> = exports.keys().map(String::as_str).filter(|dll| imports.iter().any(|(from, _)| from == dll) || words.contains(*dll)).collect();
         let own: BTreeSet<&str> = imports.iter().map(|(_, name)| name.as_str()).collect();
         for name in scan::strings(bytes).iter().filter(|name| !own.contains(name.as_str())) {
             if let Some(dll) = scan::preferred(name, &exports, |dll| referenced.contains(dll)) {

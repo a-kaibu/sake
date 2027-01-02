@@ -1,10 +1,10 @@
 //! 全ての呼び出しの表。
 
-use super::{Function, Spawning, Unwind};
+use super::{Zone, Function, Spawning, Unwind};
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 158] = [
+    pub const ALL: [Function; 170] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -64,6 +64,7 @@ impl Function {
         Function::SigAddSet,
         Function::StrerrorR,
         Function::ToLower,
+        Function::ToUpper,
         Function::ExecutablePath,
         Function::ThreadAttrInit,
         Function::ThreadAttrDestroy,
@@ -97,6 +98,9 @@ impl Function {
         Function::Unwind(Unwind::GetLsda),
         Function::Unwind(Unwind::RelativeBase),
         Function::GetpwuidR,
+        Function::GetpwnamR,
+        Function::GetgrnamR,
+        Function::SecRandomCopyBytes,
         Function::Signal,
         Function::ThreadMask,
         Function::Sysconf,
@@ -142,6 +146,8 @@ impl Function {
         Function::Nexttoward,
         Function::Fdim,
         Function::Logb,
+        Function::Floor,
+        Function::Trunc,
         Function::UnidentifiedMath,
         Function::Setlocale,
         Function::Pathconf,
@@ -163,5 +169,11 @@ impl Function {
         Function::Spawning(Spawning::Wait),
         Function::Spawning(Spawning::Fork),
         Function::Spawning(Spawning::Execute),
+        Function::Zone(Zone::CopySystem),
+        Function::Zone(Zone::GetName),
+        Function::Zone(Zone::GetLength),
+        Function::Zone(Zone::GetCStringPointer),
+        Function::Zone(Zone::GetBytes),
+        Function::Zone(Zone::Release),
     ];
 }

@@ -87,3 +87,14 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    /// `mountinfo` に出る所の番号は、その行の初めの欄。出ない所の番号は、どれとも違う。
+    #[test]
+    fn mount_numbers_match_the_listing(mount in mount(), other in mount()) {
+        let text = String::from_utf8(mount_info(Room { blocks: 1, files: 1 })).unwrap();
+        let listed = text.lines().any(|line| line.split(' ').next() == Some(mount_number(mount).to_string().as_str()));
+        prop_assert_eq!(listed, matches!(mount, Mount::Root | Mount::Processes | Mount::Devices | Mount::Shared));
+        prop_assert_eq!(mount_number(mount) == mount_number(other), mount == other);
+    }
+}

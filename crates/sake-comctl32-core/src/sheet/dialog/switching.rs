@@ -5,7 +5,7 @@ use sake_winapi::step::Step;
 
 use super::messages::{DWLP_MSGRESULT, PSP_USECALLBACK, PSPCB_CREATE, SWP_NOMOVE, SWP_NOSIZE, TCM_SETCURSEL, WM_NCPAINT};
 use super::{
-    After, Asked, Closing, Export, Frame, Next, Procedure, Request, Returns, Sheet, Sheets, Slot, Switch, Target, Told, Turn, activation, apply, call, closing, done, guest_call, open_of, page_fields, pagelist, paging, placing, refused, value,
+    After, Asked, Closing, discard, Export, Frame, Next, Procedure, Request, Returns, Sheet, Sheets, Slot, Switch, Target, Told, Turn, activation, apply, call, closing, done, guest_call, open_of, page_fields, pagelist, paging, placing, refused, value,
 };
 use crate::cases::Comctl32Case;
 use crate::sheet::{layout, template};
@@ -43,11 +43,14 @@ fn slot(sheets: &Sheets<'_>, hwnd: u32, index: u32) -> Result<Option<Slot>, sake
 /// PSM_SETCURSEL(`index`): 今のページに PSN_KILLACTIVE を送る。
 ///
 /// # 契約
-/// - 拒む: 開いていないシートと、今のページと無いページの番号
+/// - 拒む: 開いていないシート、今のページの番号、ウィザードの無いページの番号
 /// - 後: PSN_KILLACTIVE の PSHNOTIFY を置き始める @test(sake::guests sheettabs::the_default_host_matches_windows)
 pub(super) fn switch(state: &Sheets<'_>, hwnd: u32, index: u32) -> Procedure {
-    let page = open_of(state.sheets, hwnd)?.page;
-    if slot(state, hwnd, index)?.is_none_or(|found| found.window == page) {
+    let open = open_of(state.sheets, hwnd)?;
+    let page = open.page;
+    let wizard = open.shown.is_none_or(|frame| frame.sheet.wizard());
+    let found = slot(state, hwnd, index)?;
+    if found.is_some_and(|found| found.window == page) || found.is_none() && wizard {
         return Err(refused(Comctl32Case::SheetMessage));
     }
     closing::begin(state, hwnd, closing::Intent::Switch(index))
@@ -79,7 +82,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             call(Export::Send, vec![result, TCM_SETCURSEL, turn.index, 0], Stage::Selecting { turn })
         }
         Stage::Selecting { turn } => {
-            let next = slot(state, turn.hwnd, turn.index)?.ok_or_else(pages)?;
+            let Some(next) = slot(state, turn.hwnd, turn.index)? else { return stayed(state, turn) };
             if next.window != 0 {
                 return front(state, turn, next.window, !next.placed);
             }
@@ -91,7 +94,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         }
         Stage::Permitted { turn } => {
             if result == 0 {
-                return Err(refused(Comctl32Case::SheetRefusedPage));
+                return discard::switched(state, turn);
             }
             let next = slot(state, turn.hwnd, turn.index)?.ok_or_else(pages)?;
             create_shown(state, turn, next)
@@ -130,6 +133,13 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。PSM_PRESSBUTTON の答えも 0 (guest/sheetone.golden の answered)。
         Stage::Framed => done(0),
     }
+}
+
+/// 無い番号を選んだ切り替え: タブの選び方は変わらず、今のページを見せ直す。
+fn stayed(state: &Sheets<'_>, turn: Turn) -> Procedure {
+    let After::Switching { closing, .. } = turn.after else { return Err(refused(Comctl32Case::SheetPages)) };
+    let turn = Turn { after: After::Switching { closing, answer: Asked::Missing }, ..turn };
+    front(state, turn, closing.page, false)
 }
 
 /// `free` のブロックを返してタブを探し、`turn` の番号のページを見せる先にする。
@@ -203,6 +213,6 @@ fn switched(closing: Closing, answer: Asked) -> Procedure {
     match answer {
         Asked::Selection => call(Export::SetLong, vec![closing.hwnd, DWLP_MSGRESULT, 1], apply::Stage::Answered),
         // 消したページは上で壊す。
-        Asked::Back | Asked::Next | Asked::Removal { .. } => done(0),
+        Asked::Missing | Asked::Back | Asked::Next | Asked::Removal { .. } => done(0),
     }
 }

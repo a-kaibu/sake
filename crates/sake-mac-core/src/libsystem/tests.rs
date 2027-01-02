@@ -1,4 +1,6 @@
+use crate::foundation::library::COREFOUNDATION;
 use super::{PAGE, STREAMS, WRAPPERS, library};
+use crate::bind::SECURITY;
 use crate::stdio::Function;
 
 const BASE: u64 = 0x7000_0000;
@@ -12,7 +14,7 @@ fn word(code: &[u8], at: usize) -> u32 {
 fn every_function_makes_its_call() {
     let library = library(BASE);
     assert!(library.code.len() <= PAGE);
-    assert_eq!(library.symbols.len(), WRAPPERS.len().saturating_add(7).saturating_add(36).saturating_add(23).saturating_add(23).saturating_add(20).saturating_add(21).saturating_add(39).saturating_add(20).saturating_add(4).saturating_add(5).saturating_add(1).saturating_add(15).saturating_add(6).saturating_add(7).saturating_add(1).saturating_add(10).saturating_add(4).saturating_add(13));
+    assert_eq!(library.symbols.len(), WRAPPERS.len().saturating_add(7).saturating_add(36).saturating_add(23).saturating_add(23).saturating_add(20).saturating_add(21).saturating_add(39).saturating_add(20).saturating_add(4).saturating_add(5).saturating_add(1).saturating_add(15).saturating_add(6).saturating_add(7).saturating_add(1).saturating_add(10).saturating_add(4).saturating_add(13).saturating_add(2).saturating_add(6).saturating_add(1).saturating_add(6));
     let data_names: [&[u8]; 6] = [b"__NSConcreteGlobalBlock", b"__NSConcreteStackBlock", b"_abort", b"___stack_chk_fail", b"___stack_chk_guard", b"dyld_stub_binder"];
     // (システムコールを呼ぶ関数は、文字列の関数より前にある)
     let wrappers = library.symbols.iter().position(|(name, _)| *name == b"_abort").unwrap();
@@ -68,6 +70,8 @@ fn every_function_makes_its_call() {
             b"_fstat$INODE64" => 339,
             b"_lseek" => 199,
             b"_access" => 33,
+            b"_faccessat" => 466,
+            b"_utimes" => 138,
             b"_readv" => 120,
             b"_writev" => 121,
             b"_chdir" => 12,
@@ -162,4 +166,17 @@ fn unidentified_math_stops() {
         assert_eq!(library.find(name), Some(at));
     }
     assert_eq!(library.code.get(at.saturating_add(1)..at.saturating_add(5)), Some(&Function::UnidentifiedMath.number().to_le_bytes()[..]));
+}
+
+proptest::proptest! {
+    /// フレームワークの名前で引けるのは、そのフレームワークの関数だけ。
+    #[test]
+    fn frameworks_give_only_their_own_functions(name in proptest::prop_oneof!["_(CF|SecRandom)[A-Za-z]{0,30}", "_[A-Za-z_]{0,20}", proptest::strategy::Just("_CFRelease".to_owned()), proptest::strategy::Just("_SecRandomCopyBytes".to_owned()), proptest::strategy::Just("_printf".to_owned())]) {
+        let library = library(0);
+        let name = name.as_bytes();
+        let found = library.find(name).is_some();
+        proptest::prop_assert_eq!(library.framework(COREFOUNDATION, name).is_some(), found && name.starts_with(b"_CF"));
+        proptest::prop_assert_eq!(library.framework(SECURITY, name).is_some(), name == b"_SecRandomCopyBytes");
+        proptest::prop_assert_eq!(library.framework(b"/usr/lib/libz.1.dylib", name), None);
+    }
 }

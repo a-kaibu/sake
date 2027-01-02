@@ -18,7 +18,6 @@ sake_core::cases! {
         LooseContour = "初めと終わりの点が共に制御点の輪郭",
         NotObject = "その方法を持つ DirectWrite のオブジェクトでないポインタ",
         Unmeasured = "測っていない行の中のオブジェクトか切り詰めの印の寸法",
-        RealFace = "家族に本物の太字か斜体がある書体の、太字か斜体を頼んだ DC の CreateFontFaceFromHdc (sake の GDI は模倣して描く)",
         RegisteredFont = "AddFontResource で登録した書体を選んだ DC の CreateFontFaceFromHdc",
         NullNameBuffer = "名前の写し先が NULL (Windows は __fastfail でプロセスを終える)",
         OpticalLayout = "字の余白を除いて揃える (SetOpticalAlignment) レイアウトの寸法",

@@ -27,7 +27,7 @@ impl Code {
     }
 
     /// `opcode` の後に、次の命令から番地 `to` までの距離を書く。
-    pub(super) fn relative(&mut self, opcode: u8, to: u64) {
+    pub(crate) fn relative(&mut self, opcode: u8, to: u64) {
         self.put(&[opcode]);
         let after = self.base.wrapping_add(sake_num::len64(self.bytes.len())).wrapping_add(4);
         let [a, b, c, d, ..] = to.wrapping_sub(after).to_le_bytes();

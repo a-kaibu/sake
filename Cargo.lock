@@ -1527,6 +1527,7 @@ dependencies = [
 name = "sake-atspi"
 version = "0.1.0"
 dependencies = [
+ "proptest",
  "sake-dbus",
  "sake-num",
  "sake-ordered",
@@ -1955,6 +1956,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-winapi",
+ "smallvec",
  "zerocopy",
 ]
 
@@ -2052,6 +2054,7 @@ dependencies = [
  "sake-ordered",
  "sake-save",
  "sake-winapi",
+ "smallvec",
 ]
 
 [[package]]
@@ -2285,6 +2288,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-pe",
+ "sake-raster",
  "sake-save",
  "sake-tablegen",
  "sake-testkit",
@@ -3321,6 +3325,7 @@ dependencies = [
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
+ "sake-pe",
  "sake-save",
  "sake-text",
  "sake-winapi",
@@ -3866,6 +3871,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
+ "libm",
  "proptest",
  "sake-core",
  "sake-host",

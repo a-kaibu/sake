@@ -11,22 +11,22 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::Kernel32Case;
 use crate::codepage::CodePage;
-use crate::counts::Word as Halves;
 use crate::sortkey::ready::Sorting;
 use crate::sortkey::{Rules, sort_key};
-use crate::thread::frames::{Clear, Select};
+use crate::thread::frames::Clear;
 
+mod locale;
 pub mod mapping;
+pub mod named;
 mod order;
 pub mod ordinal;
 #[cfg(test)]
 mod tests;
 
+use locale::Collator;
 use order::{order_of, wide_order};
 pub use order::{Unordered, linguistic_order, page};
 
-const LOCALE_USER_DEFAULT: u32 = 0x0400;
-const LOCALE_SYSTEM_DEFAULT: u32 = 0x0800;
 const LCMAP_SORTKEY: u32 = 0x400;
 
 /// 比べる関数の触る所。
@@ -113,8 +113,9 @@ fn units(mut guest: Guest<'_>, at: Va, len: u32) -> Result<Short<u16>, Halt> {
     }
 }
 
-const fn sorts_as_default(lcid: u32) -> bool {
-    Halves(lcid).high() == 0 && matches!((Select { flags: lcid, keep: 0x3FF, set: 0 }).apply(), 0x09 | 0x11 | 0x7F)
+/// 呼び出しの渡す地域の並べ方。
+fn collator(locale: LocaleNumber) -> Result<Collator, Halt> {
+    Collator::of(locale.0).ok_or(refused(Kernel32Case::OtherLocale))
 }
 
 /// `CompareStringA` と `CompareStringW` の引数。
@@ -125,12 +126,16 @@ type Compared = (LocaleNumber, Flags, Va, DataLength, Va, DataLength);
 /// # Errors
 /// 測っていない地域・旗・字は扱わない使い方。
 pub fn compare_string_a(state: &mut dyn Collation, (locale, flags, first, first_len, second, second_len): Compared) -> Result<Answer, Halt> {
-    if locale.0 != LOCALE_USER_DEFAULT {
-        return Err(refused(Kernel32Case::OtherLocale));
+    let collator = collator(locale)?;
+    let system = state.code_page();
+    let rules = Rules::of(flags.0, page(system)).ok_or(refused(Kernel32Case::OtherCompareFlags))?;
+    if collator == Collator::Invalid {
+        return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0));
     }
-    let rules = Rules::of(flags.0, page(state.code_page())).ok_or(refused(Kernel32Case::OtherCompareFlags))?;
     let first = bytes(state.guest(), first, first_len.0)?;
     let second = bytes(state.guest(), second, second_len.0)?;
+    let code_page = collator.narrow(&first, &second, system).ok_or(refused(Kernel32Case::OtherLocale))?;
+    let rules = Rules { code_page: page(code_page), ..rules };
     let order = order_of(&first, &second, rules).ok_or(refused(Kernel32Case::UnmeasuredSortBytes))?;
     Ok(answered(state, cstr(order)))
 }
@@ -143,22 +148,26 @@ pub fn compare_string_a(state: &mut dyn Collation, (locale, flags, first, first_
 /// # 契約
 /// - 後: [`linguistic_order`] の順の `CSTR_*`。NULL の列は 0 と `ERROR_INVALID_PARAMETER`、受け取らない旗は 0 と `ERROR_INVALID_FLAGS` @test(sake::guests x64text::the_default_host_matches_windows) @test(compare_string_w_follows_the_order)
 pub fn compare_string_w(state: &mut dyn Collation, (locale, flags, first, first_len, second, second_len): Compared) -> Result<Answer, Halt> {
-    if !(locale.0 == LOCALE_USER_DEFAULT || locale.0 == LOCALE_SYSTEM_DEFAULT || sorts_as_default(locale.0)) {
-        return Err(refused(Kernel32Case::OtherLocale));
-    }
-    let code_page = state.code_page();
+    let collator = collator(locale)?;
+    compare_wide(state, collator, (flags, first, first_len, second, second_len))
+}
+
+/// 地域の並べ方 `collator` で二つの UTF-16 の列を比べる。
+fn compare_wide(state: &mut dyn Collation, collator: Collator, (flags, first, first_len, second, second_len): (Flags, Va, DataLength, Va, DataLength)) -> Result<Answer, Halt> {
+    let system = state.code_page();
     let missing = first.get() == 0 || second.get() == 0;
-    if Rules::linguistic(flags.0, page(code_page)).is_none() {
-        if missing {
+    if Rules::linguistic(flags.0, page(system)).is_none() {
+        if missing || collator == Collator::Invalid {
             return Err(refused(Kernel32Case::UnmeasuredErrorPair));
         }
         return Ok(Answer::fail(WinError::INVALID_FLAGS, 0));
     }
-    if missing {
+    if missing || collator == Collator::Invalid {
         return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0));
     }
     let first = units(state.guest(), first, first_len.0)?;
     let second = units(state.guest(), second, second_len.0)?;
+    let code_page = collator.wide(&first, &second, system).ok_or(refused(Kernel32Case::OtherLocale))?;
     let order = linguistic_order(&first, &second, flags.0, code_page).map_err(|_| refused(Kernel32Case::UnmeasuredSortBytes))?;
     Ok(answered(state, cstr(order)))
 }
@@ -168,20 +177,23 @@ fn lstrcmp(state: &mut dyn Collation, text: Encoding, ignore_case: bool, (first,
         let order = (first.get() != 0).cmp(&(second.get() != 0));
         return Ok(Answer::fail(WinError::INVALID_PARAMETER, signed(order)));
     }
-    if state.thread_lcid().is_some_and(|lcid| !sorts_as_default(lcid)) {
-        return Err(refused(Kernel32Case::ThreadLocaleSort));
-    }
-    let rules = Rules { ignore_case, string_sort: false, numbers: false, ignore_symbols: false, code_page: page(state.code_page()) };
+    let unsorted = refused(Kernel32Case::ThreadLocaleSort);
+    let collator = match state.thread_lcid() {
+        None => Collator::Default,
+        Some(lcid) => Collator::of(lcid).filter(|found| *found != Collator::Invalid).ok_or(refused(Kernel32Case::ThreadLocaleSort))?,
+    };
+    let system = state.code_page();
+    let rules = |code_page| Rules { ignore_case, string_sort: false, numbers: false, ignore_symbols: false, code_page: page(code_page) };
     let ordered = match text {
         Encoding::Ansi => {
             let first = bytes(state.guest(), first, u32::MAX)?;
             let second = bytes(state.guest(), second, u32::MAX)?;
-            order_of(&first, &second, rules)
+            order_of(&first, &second, rules(collator.narrow(&first, &second, system).ok_or(unsorted)?))
         }
         Encoding::Wide => {
             let first = units(state.guest(), first, u32::MAX)?;
             let second = units(state.guest(), second, u32::MAX)?;
-            wide_order(&first, &second, rules)
+            wide_order(&first, &second, rules(collator.wide(&first, &second, system).ok_or(unsorted)?))
         }
     };
     let order = ordered.ok_or(refused(Kernel32Case::UnmeasuredSortBytes))?;
@@ -234,12 +246,15 @@ pub const fn asks_for_key(flags: u32) -> bool {
 /// # 契約
 /// - 後: 書くキーは [`sort_key`] の列で、長さは戻り値 @test(a_sort_key_is_written_whole)
 pub fn sort_key_of(state: &mut dyn Collation, (locale, flags, source, source_len, target, target_len): Compared) -> Result<Answer, Halt> {
-    if locale.0 != LOCALE_USER_DEFAULT {
-        return Err(refused(Kernel32Case::OtherLocale));
+    let collator = collator(locale)?;
+    if collator == Collator::Invalid {
+        return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0));
     }
-    let rules = Rules::of(Clear { flags: flags.0, mask: LCMAP_SORTKEY }.apply(), page(state.code_page())).ok_or(refused(Kernel32Case::OtherMapFlags))?;
+    let system = state.code_page();
+    let rules = Rules::of(Clear { flags: flags.0, mask: LCMAP_SORTKEY }.apply(), page(system)).ok_or(refused(Kernel32Case::OtherMapFlags))?;
     let text = bytes(state.guest(), source, source_len.0)?;
-    let key = sort_key(&text, rules).ok_or(refused(Kernel32Case::UnmeasuredSortBytes))?;
+    let code_page = collator.narrow(&text, &[], system).ok_or(refused(Kernel32Case::OtherLocale))?;
+    let key = sort_key(&text, Rules { code_page: page(code_page), ..rules }).ok_or(refused(Kernel32Case::UnmeasuredSortBytes))?;
     let length = u32::try_from(key.len()).map_err(|_| Halt::Broken(sake_core::end::Broken::State("キーの長さ")))?;
     if target_len.0.cast_signed() <= 0 || length > target_len.0 {
         return Err(refused(Kernel32Case::SortKeyTargetTooSmall));

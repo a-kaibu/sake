@@ -18,6 +18,8 @@ pub enum Ipc {
 pub enum Told {
     /// プロセスのメモリの対応の並び (`/proc/<番号>/maps`)。
     Maps(Process),
+    /// `/proc/<番号>/fdinfo/<記述子>`。
+    Descriptor(Process, i32),
     /// `/proc/sysvipc` の下の一覧。
     Listed(Ipc),
     /// `/proc/vmstat`。
@@ -50,6 +52,8 @@ pub enum Told {
     LocalSockets,
     /// 利用者の名前空間の番号の対応 (`/proc/<番号>/uid_map` など)。先頭から読むときに作り、書くと対応が決まる。
     IdMap(Process, IdFile),
+    /// `/proc/<番号>/timens_offsets`。
+    TimeOffsets(Process),
     /// 動いている間は変わらないもの。
     Fixed(Fixed),
 }

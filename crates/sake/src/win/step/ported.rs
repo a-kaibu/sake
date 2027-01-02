@@ -7,7 +7,8 @@ use core::fmt::Debug;
 
 use sake_save::Save;
 
-use super::{Arrived, Ask, At, Call, Carried, Env, Keep, Loans, Operation, PortableArgs, Reply, Resume, Windows, driven, read, state};
+use super::{Arrived, Ask, At, Call, Carried, Env, Keep, Loans, Operation, PortableArgs, Reply, Resume, Windows, read, state};
+use super::driving::driven;
 use crate::end::End;
 use crate::win::ctx::{Ctx, DllState, SetsLastError, Within, requesting};
 use crate::win::leaf::Requests;
@@ -43,7 +44,7 @@ pub fn begin_ported<D: SetsLastError + DllState<Lent = Within, Side = Within, Un
     requesting(
         |ctx: &mut Ctx<'_, '_, D>, mut requests: Requests<'_, '_>, args| {
             let step = O::start(view(ctx), args);
-            driven::<D, O>(ctx, &view, |ask, ctx, keep| P::carry(ask, ctx, &mut requests, keep), call.api, step)
+            driven::<D, O>(ctx, |ctx, next, reply| O::resume(view(ctx), next, reply), |ask, ctx, keep| P::carry(ask, ctx, &mut requests, keep), call.api, step)
         },
         (loans, process),
         call,
@@ -70,5 +71,5 @@ pub fn proceed_ported<D: SetsLastError + DllState<Lent = Within, Side = Within, 
     let mut ctx = Ctx::new(win, env, at);
     let mut requests = Requests::new(loans);
     let step = O::resume(view(&mut ctx), next, reply);
-    driven::<D, O>(&mut ctx, &view, |ask, ctx, keep| P::carry(ask, ctx, &mut requests, keep), api, step)
+    driven::<D, O>(&mut ctx, |ctx, next, reply| O::resume(view(ctx), next, reply), |ask, ctx, keep| P::carry(ask, ctx, &mut requests, keep), api, step)
 }

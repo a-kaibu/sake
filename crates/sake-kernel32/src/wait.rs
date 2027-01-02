@@ -26,14 +26,14 @@ pub static APIS: [Api; 7] = [
 ];
 
 /// 時間だけを待つ関数の借りる状態。
-const fn clock<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> Clock<'a> {
-    let now = ctx.now();
+fn clock<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> Clock<'a> {
+    let now = ctx.env().started();
     Clock { periods: &ctx.core().periods, now }
 }
 
 /// 待つ関数の借りる状態と、ゲストのメモリと kome の入口。
 fn split<'a, 'e>(ctx: &'a mut Ctx<'_, 'e, Kernel32>) -> (Waiter<'a>, &'a mut Env<'e>) {
-    let (now, process, thread) = (ctx.now(), ctx.process(), ctx.thread());
+    let (now, process, thread) = (ctx.env().started(), ctx.process(), ctx.thread());
     let (Kernel32 { mutexes, pipes, .. }, core, env) = ctx.parts();
     let core = &*core;
     (Waiter { lookup: Lookup { handles: &core.handles, outside: core, ends: pipes, process }, mutexes, clock: Clock { periods: &core.periods, now }, thread }, env)

@@ -32,6 +32,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         match sysconf::answer(i32::from_le_bytes([a, b, c, d])) {
             sysconf::Answer::Value(value) => Ok(value),
             sysconf::Answer::Unlimited => Ok(FAILED),
+            sysconf::Answer::OpenFiles => Ok(self.files.descriptor_limit().into()),
             sysconf::Answer::Unknown => self.set_errno(INVALID).map(|()| FAILED),
             sysconf::Answer::Unmeasured => Err(Stop::Unmeasured(Case::Command)),
         }
@@ -48,6 +49,28 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         self.input.random(piece).map_err(|error| Stop::End(End::Host(error)))?;
         if self.memory.copy_out(self.files, at, piece)? < piece.len() {
             return self.set_errno(BAD_ADDRESS).map(|()| FAILED);
+        }
+        Ok(0)
+    }
+
+    /// `SecRandomCopyBytes(random, count, bytes)`。`random` は既定の乱数 (0) だけを測った。
+    pub(super) fn secure_random(&mut self, random: u64, count: u64, at: u64) -> Result<u64, Stop> {
+        if random != 0 {
+            return Err(Stop::Unmeasured(Case::Flags));
+        }
+        let mut bytes = [0; 256];
+        let mut done = 0_u64;
+        while done < count {
+            let piece = match usize::try_from(count.saturating_sub(done)) {
+                Ok(rest) if rest < bytes.len() => rest,
+                Ok(_) | Err(_) => bytes.len(),
+            };
+            let Some(piece) = bytes.get_mut(..piece) else { return Err(Stop::Unmeasured(Case::Address)) };
+            self.input.random(piece).map_err(|error| Stop::End(End::Host(error)))?;
+            if self.memory.copy_out(self.files, at.wrapping_add(done), piece)? < piece.len() {
+                return Err(Stop::Unmeasured(Case::Address));
+            }
+            done = done.saturating_add(sake_mem::guest::len64(piece.len()));
         }
         Ok(0)
     }

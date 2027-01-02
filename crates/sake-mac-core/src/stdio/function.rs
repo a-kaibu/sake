@@ -133,6 +133,8 @@ pub enum Function {
     StrerrorR,
     /// `__tolower`
     ToLower,
+    /// `__toupper`
+    ToUpper,
     /// `_NSGetExecutablePath`
     ExecutablePath,
     /// `pthread_attr_init`
@@ -173,8 +175,16 @@ pub enum Function {
     Unwind(Unwind),
     /// プロセスを作る呼び出しの一つ。
     Spawning(Spawning),
+    /// CoreFoundation の時間帯の一つ。
+    Zone(Zone),
     /// `getpwuid_r`
     GetpwuidR,
+    /// `getpwnam_r`
+    GetpwnamR,
+    /// `getgrnam_r`
+    GetgrnamR,
+    /// `SecRandomCopyBytes`
+    SecRandomCopyBytes,
     /// `signal`
     Signal,
     /// `pthread_sigmask`
@@ -255,6 +265,10 @@ pub enum Function {
     Fdim,
     /// `logb`
     Logb,
+    /// `floor`
+    Floor,
+    /// `trunc`
+    Trunc,
     /// 実機の計算を特定できていない数学関数 (呼ぶと止まる)。
     UnidentifiedMath,
     /// `setlocale`
@@ -276,6 +290,8 @@ pub enum Function {
 mod all;
 mod spawning;
 mod unwind;
+mod zone;
 mod numbered;
 pub use spawning::Spawning;
 pub use unwind::Unwind;
+pub use zone::Zone;

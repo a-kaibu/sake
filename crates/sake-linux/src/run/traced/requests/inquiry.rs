@@ -72,7 +72,11 @@ impl<M: Machine> Processes<M> {
             Ok(vector) => vector,
             Err(refused) => return Ok(Err(refused)),
         };
-        let mut registers = self.image(asking.thread, vector.set)?;
+        // (ハードウェアの組は、渡された長さの分だけを順に置く)
+        let mut registers = match vector.set {
+            Regset::Breakpoints | Regset::Watchpoints => vec![0; vector.length],
+            Regset::General | Regset::Float | Regset::Extended | Regset::ThreadLocal | Regset::CallNumber | Regset::Unmeasured => self.image(asking.thread, vector.set)?,
+        };
         // (x86 の x87 と SSE の組は、全体を替える。Arm64 の組は先頭だけを替えられる)
         if self.cpu_of(asking.thread)?.layout() != Layout::Arm64 && vector.set != Regset::General && vector.length < registers.len() {
             return Ok(Err(Errno::Invalid.into()));

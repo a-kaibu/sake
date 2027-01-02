@@ -1,5 +1,7 @@
 use proptest::prelude::*;
 
+use sake_winapi::step::Halt;
+
 use super::{Environment, Text, expanded, expanded_units, substituted};
 use crate::cases::Kernel32Case;
 use crate::codepage::CodePage;
@@ -33,7 +35,8 @@ proptest! {
         environment.set(held("a"), Some(held("xy")), CodePage::Western).unwrap();
         let units: Vec<u16> = text.encode_utf16().collect();
         let bytes = expanded(&environment, text.as_bytes(), CodePage::Western).unwrap();
-        prop_assert_eq!(expanded_units(&environment, &units, CodePage::Western).unwrap(), bytes.clone().map(|bytes| bytes.into_iter().map(u16::from).collect::<Vec<_>>()));
+        let refused = |case: Kernel32Case| Halt::Refused(case.into());
+        prop_assert_eq!(expanded_units(&environment, &units, CodePage::Western), bytes.clone().map(|bytes| bytes.into_iter().map(u16::from).collect::<Vec<_>>()).map_err(refused));
         let replaced = substituted(text.as_bytes(), |name| Ok((name == b"a").then(|| b"xy".to_vec()))).unwrap();
         prop_assert_eq!(replaced.map(|found| found.text), bytes);
     }
