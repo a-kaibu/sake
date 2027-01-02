@@ -4,7 +4,9 @@ use proptest::prelude::*;
 use sake_gdi32_core::strip::Grain;
 use sake_gdi32_core::surface::Depth;
 use sake_winapi::step::{Halt, Step};
+use sake_winapi::word::Word;
 
+use super::indirect::{Sizes, request, sizes, unmeasured};
 use super::{Draw, DrawEx, Job, Spot, advance, begin, silhouette};
 use crate::imagelist::List;
 use crate::imagelist::ink::Survey;
@@ -59,6 +61,36 @@ proptest! {
         } else {
             prop_assert!(matches!(answer, Err(Halt::Refused(_))));
         }
+    }
+
+    /// IMAGELISTDRAWPARAMS の欄は、x86 では詰めて、x64 では番地の幅の欄を 8 バイトにして並ぶ。
+    #[test]
+    fn the_parameters_are_read_at_either_width(wide: bool, list: u32, index: u32, dc: u32, rest: [u32; 10]) {
+        let width = if wide { Word::Wide } else { Word::Narrow };
+        let mut words = vec![0];
+        if wide {
+            words.extend([0, list, 0, index, 0, dc, 0]);
+        } else {
+            words.extend([list, index, dc]);
+        }
+        words.extend(rest);
+        let [x, y, cx, cy, left, top, back, fore, style, _] = rest;
+        let job = Job { index, dc, at: (x.cast_signed(), y.cast_signed()), size: (cx, cy), from: (left.cast_signed(), top.cast_signed()), back, fore, style };
+        prop_assert_eq!(request(width, &words), Some((ImageList(list), job)));
+        let bytes = u32::try_from(words.len()).map(|count| count.saturating_mul(4));
+        prop_assert_eq!(bytes, Ok(sizes(width).short));
+        prop_assert_eq!(request(width, &words[..words.len().saturating_sub(1)]), None);
+        let Sizes { short, full } = sizes(width);
+        prop_assert!(short < full);
+    }
+
+    /// 切り出しも重ねも ILD_ROP も無い指定は、大きさが負でなければ断らない。
+    #[test]
+    fn a_whole_image_is_measured(side in (1..64_i32, 1..64_i32), size in (0..64_u32, 0..64_u32), style in 0..0x40_u32) {
+        let job = Job { size, style, ..Job::clear(0, Spot { dc: 1, at: (0, 0) }) };
+        prop_assert!(!unmeasured(&job, side));
+        let negative = Job { size: (u32::MAX, size.1), ..job };
+        prop_assert!(unmeasured(&negative, side));
     }
 
     /// 他の部品が描く頼みも、尋ねてから一度の手順で描く。

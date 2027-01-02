@@ -73,6 +73,8 @@ width_shaped! {
     GdiplusOutputAt,
     /// IMAGEINFO を指す引数。二つのビットマップのハンドルが番地の幅で、枠の位置は幅で決まる。
     ImageInfoAt,
+    /// IMAGELISTDRAWPARAMS を指す引数。並びと DC が番地の幅なので、後ろの欄の場所と大きさは幅で決まる。
+    DrawParamsAt,
     /// MMIOINFO を指す引数。pIOProc・htask・入れ物の番地と hmmio が番地の幅。
     MmioInfoAt,
     /// WAVEHDR を指す引数。lpData・dwUser・lpNext・reserved が番地の幅なので、欄の場所は幅で決まる。

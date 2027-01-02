@@ -62,7 +62,7 @@ fn veiled(script: &mut Script, picture: Picture, (mask, ground): (Hgdi, Option<&
 impl Plan<'_> {
     /// 画像のマスクの写しを、帯の中の横と縦の和が奇数の画素を白くして、終わりの画像の次の枠に作る手順。答えはその枠の左上。
     fn screened(&self, script: &mut Script, mask: Hgdi) -> (i32, i32) {
-        let (from, _) = frame(self.job.index, self.list.size);
+        let from = self.job.corner(self.list);
         let (to, _) = frame(self.list.count, self.list.size);
         let size = kept(self.survey.mask, from, self.size);
         let mask = Bitmap::Held(mask);
@@ -74,7 +74,7 @@ impl Plan<'_> {
     /// [`way_of`] の描き方で描く手順。
     pub(super) fn draw(&self) -> Result<Drawn, Halt> {
         let Self { list, job, survey, .. } = *self;
-        let (cell, _) = frame(job.index, list.size);
+        let cell = job.corner(list);
         let back = back_of(list, job);
         let fore = if job.fore == CLR_DEFAULT { survey.highlight } else { job.fore };
         let masked = list.mask.is_some();
@@ -140,7 +140,7 @@ impl Plan<'_> {
     /// 用意した画像を描く先へ出す手順。作業用のビットマップに大きさを入れるなら真。
     fn put(&self, script: &mut Script, way: Way, picture: Picture, sieved: bool, through: bool) -> bool {
         let Self { list, job, size, survey, .. } = *self;
-        let (cell, _) = frame(job.index, list.size);
+        let cell = job.corner(list);
         let onto = Target::Dc(job.dc);
         let source = Target::Bitmap(picture.bitmap);
         let drawn = Place { to: job.at, size, from: picture.at };
