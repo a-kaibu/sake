@@ -212,6 +212,35 @@ static void prepared(void) {
     }
 }
 
+#define SIX(size, count)                                                                          \
+    do {                                                                                            \
+        CALL("  wave.prepare", waveInPrepareHeader(handle, &header, size));                         \
+        CALL("  wave.unprepare", waveInUnprepareHeader(handle, &header, size));                     \
+        CALL("  wave.add", waveInAddBuffer(handle, &header, size));                                 \
+        CALL("  midi.prepare", midiInPrepareHeader(handle, &header, count));                        \
+        CALL("  midi.unprepare", midiInUnprepareHeader(handle, &header, count));                    \
+        CALL("  midi.add", midiInAddBuffer(handle, &header, count));                                \
+        line("  after", header.flags);                                                              \
+    } while (0)
+
+static void bits(void) {
+    static const DWORD sizes[] = {0, 8, 16, 17, 20, 31, 33, 63, 65, 120};
+    static const DWORD flags[] = {1, 4, 8, 0x10, 0x20, 0x11, 0x0E, 0x100, 0x80000000u};
+    HIN handle = (HIN)(DWORD_PTR)0x1234;
+    DWORD i;
+    for (i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
+        fill();
+        line("bits.size", sizes[i]);
+        SIX(sizes[i], sizes[i]);
+    }
+    for (i = 0; i < sizeof flags / sizeof flags[0]; i++) {
+        fill();
+        header.flags = flags[i];
+        line("bits.flags", flags[i]);
+        SIX(32, 64);
+    }
+}
+
 static void devcaps(void) {
     static const DWORD ids[] = {0, 0xFFFFFFFFu, 1};
     DWORD i;
@@ -298,5 +327,6 @@ void entry(void) {
     mapper();
     prepared();
     variants();
+    bits();
     ExitProcess(42);
 }
