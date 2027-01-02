@@ -94,6 +94,19 @@ proptest! {
     }
 
     #[test]
+    fn prop_only_a_manager_has_a_descriptor(revision in any::<u8>()) {
+        let mut world = World::<Services>::new();
+        let handle = manager(&mut world);
+        world.put(NAME, &[revision]);
+        let n = Number(4);
+        let query = call(&mut world, |state| query_service_object_security(state, (given(handle), n, given(NAME), n, Va::new(OUT))));
+        prop_assert_eq!(query.expect("止まらない"), Answer::fail(WinError::ACCESS_DENIED, 0));
+        let set = call(&mut world, |state| set_service_object_security(state, (given(handle), n, given(NAME))));
+        let error = if revision == 1 { WinError::ACCESS_DENIED } else { WinError::INVALID_PARAMETER };
+        prop_assert_eq!(set.expect("止まらない"), Answer::fail(error, 0));
+    }
+
+    #[test]
     fn prop_the_dispatcher_needs_a_table(first in any::<u32>()) {
         let mut world = World::<Services>::new();
         world.put(NAME, &first.to_le_bytes());

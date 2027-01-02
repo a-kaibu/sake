@@ -12,7 +12,7 @@ use sake_winapi::guest::{Guest, Ptr, Va};
 use sake_winapi::portable::PointerList;
 use sake_winapi::step::{Answer, Halt, refuse_fault};
 
-use super::{FIRST, LONGEST_NAME, Services, database_error, denial, open_error};
+use super::{FIRST, LONGEST_NAME, Services, database_error, denial, open_error, reads_descriptor};
 use crate::cases::ServiceCase;
 
 /// 名前を読む上限 (終わりの 0 を含む字数)。
@@ -76,6 +76,9 @@ fn open_manager(state: Controlling<'_>, (machine, database, access): (Va, Va, Nu
         (Some(error), None) | (None, Some(error)) => Ok(Answer::fail(error, 0)),
         (None, None) => {
             let (handle, _) = state.services.managers.add(FIRST).ok_or(case(ServiceCase::HandlesExhausted))?;
+            if reads_descriptor(access.0) {
+                state.services.readers.insert(handle);
+            }
             Ok(Answer::fail(WinError::SUCCESS, handle))
         }
     }
@@ -146,6 +149,7 @@ pub fn create_service<F: Form>(state: Controlling<'_>, args: Created) -> Result<
 /// # Errors
 /// なし。
 pub fn close_service_handle(state: Controlling<'_>, (handle,): (Handle,)) -> Result<Answer, Halt> {
+    state.services.readers.remove(&handle.0);
     Ok(state.services.managers.close(handle.0))
 }
 

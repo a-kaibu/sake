@@ -46,6 +46,11 @@ static void all(void *handle) {
     result("change2_w", ChangeServiceConfig2W(handle, 1, &description));
     result("query_security", QueryServiceObjectSecurity(handle, 4, buffer, sizeof(buffer), &needed));
     result("set_security", SetServiceObjectSecurity(handle, 4, buffer));
+    {
+        static unsigned char valid[28] = {1, 0, 4, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 2, 0, 8, 0, 0, 0, 0, 0};
+        SetLastError(MARK);
+        result("set_security.valid", SetServiceObjectSecurity(handle, 4, valid));
+    }
     line("needed", needed);
 }
 
