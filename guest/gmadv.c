@@ -118,7 +118,7 @@ static void one(const CANVAS *c, const char *name, int shape, int pen, int l, in
 
 void entry(void) {
     static const char *const NAMES[11] = {"rect", "round", "ellipse", "pie", "chord", "arc", "fill", "frame", "invert", "region", "focus"};
-    static const int BOXES[4][4] = {{2, 2, 18, 12}, {3, 2, 16, 15}, {2, 2, 9, 7}, {20, 14, 4, 3}};
+    static const int BOXES[7][4] = {{2, 2, 18, 12}, {3, 2, 16, 15}, {2, 2, 9, 7}, {20, 14, 4, 3}, {5, 2, 5, 9}, {2, 5, 9, 5}, {4, 4, 4, 4}};
     CANVAS c;
     int shape;
     int box;
@@ -126,8 +126,8 @@ void entry(void) {
     c = canvas(WIDTH, HEIGHT, 32);
     wide = CreatePen(0, 3, 0xFFFFFF);
     inside = CreatePen(6, 4, 0xFFFFFF);
-    for (box = 0; box < 4; box++) {
-        for (shape = 0; shape < 11; shape++) {
+    for (box = 0; box < 7; box++) {
+        for (shape = 0; shape < (box < 4 ? 11 : 10); shape++) {
             const int *at = BOXES[box];
             line("box", (DWORD)box);
             one(&c, NAMES[shape], shape, 0, at[0], at[1], at[2], at[3]);
