@@ -10,6 +10,7 @@ use sake_files::store::Store;
 use sake_linux_core::{netlink, limits, net, cmdline, cpuinfo, volume};
 use crate::calls::{self, ToldRead};
 use crate::disk::Disk;
+use super::init;
 use sake_linux_core::system::{self, Counted};
 use sake_linux_core::stat::{Activity, Life};
 use sake_linux_core::status::self;
@@ -151,7 +152,7 @@ impl<M: Machine> Processes<M> {
             };
         }
         match self.tasks.get(process) {
-            None => Ok(None),
+            None => Ok((process == init::INIT).then(init::line)),
             Some(Slot::Zombie(zombie)) => Ok(Some(report(disk, (&zombie.own, process), &zombie.process, &zombie.signals, Life::Ended(exit(&zombie.end)?), 1))),
             Some(Slot::Live(live)) if let Some(departed) = &live.state.departed => Ok(Some(ended(departed, &live.state, self.tasks.population(process)))),
             Some(Slot::Live(_) | Slot::Lent(_)) => {
@@ -179,7 +180,7 @@ impl<M: Machine> Processes<M> {
             };
         }
         match self.tasks.get(process) {
-            None => Ok(None),
+            None => Ok((process == init::INIT).then(init::described)),
             Some(Slot::Zombie(zombie)) => Ok(Some(describe((&zombie.own, process), &zombie.process, &zombie.signals, status::Life::Ended, (queued, 1), Seen::of(disk, task.process.number(), process)))),
             Some(Slot::Live(live)) if let Some(departed) = &live.state.departed => Ok(Some(ended(departed, &live.state, self.tasks.population(process)))),
             Some(Slot::Live(_) | Slot::Lent(_)) => {

@@ -1697,6 +1697,7 @@ static void posix_timers(void) {
 
 enum { CALL_READ_LINK = 85, CALL_STATX = 383 };
 #include "threaddirs.h"
+#include "processone.h"
 
 int start(word *stack) {
     drop_vdso(stack);
@@ -1736,6 +1737,7 @@ int start(word *stack) {
     else if (same(scene, "thread_directories")) thread_directories();
     else if (same(scene, "thread_directories_ended")) thread_directories_ended();
     else if (same(scene, "threads_listed")) threads_listed();
+    else if (same(scene, "process_one")) process_one();
     else if (same(scene, "numbered")) numbered();
     else if (same(scene, "counters")) counters();
     else if (same(scene, "selected")) selected();

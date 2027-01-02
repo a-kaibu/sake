@@ -3,7 +3,7 @@
 use crate::{Answer, Rules, Failure};
 use crate::name::{Part, parts, Step};
 use crate::processes::Process;
-use crate::tree::{NodeId, Tree};
+use crate::tree::{Body, Magic, NodeId, Tree};
 use sake_num::len64;
 
 impl Tree {
@@ -26,6 +26,11 @@ impl Tree {
     /// ディレクトリ `alias` は、もう中身を借りない。
     pub(crate) fn return_entries(&mut self, alias: NodeId) {
         self.aliases.remove(&alias);
+    }
+
+    /// `id` を、他の利用者が開けないものにする。
+    pub(crate) fn guard(&mut self, id: NodeId) {
+        self.guarded.push(id);
     }
 
     /// 今のスレッドを `thread` にする。`/proc/thread-self` はそのディレクトリを指す。
@@ -68,6 +73,13 @@ impl Tree {
             at = next;
         }
         Ok(Some(at))
+    }
+
+    /// 名前 `path` のリンクの指すものを `magic` にする。
+    pub(crate) fn set_magic(&mut self, rules: &Rules, path: &[u8], magic: Magic) -> Answer<()> {
+        let node = self.planted(rules, path)?.ok_or(Failure::Broken("指すものを変える名前が無い"))?;
+        self.node_mut(node)?.body = Body::Magic(magic);
+        Ok(())
     }
 
     /// `to` の中身を `from` のものにする。

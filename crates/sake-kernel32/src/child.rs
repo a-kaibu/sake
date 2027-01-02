@@ -1,4 +1,4 @@
-//! 子のプロセス (kernel32 の `CreateProcessA`・`GetExitCodeProcess`)。
+//! 子のプロセス (kernel32 の `CreateProcessA`)。
 //!
 //! Windows 実機 (808、guest/childproc.golden) で測った規則:
 //! - `CreateProcessA(NULL, コマンド行, NULL, NULL, FALSE, 0, NULL, NULL, &si{cb}, &pi)` は TRUE を返して最後のエラーを 0 にし、
@@ -18,8 +18,6 @@
 //! 現在のディレクトリから読み、探さず拡張子も足さない。測っていない引数 (セキュリティの属性、作成の旗、環境、ディレクトリ、
 //! STARTUPINFO の他の欄) と、パイプ・コンソール・NUL の他のハンドルの継承は `Unsupported`。
 
-#[cfg(kani)]
-mod proofs;
 mod dirs;
 mod shown;
 
@@ -30,15 +28,12 @@ pub use shown::{Shown, shell_launch};
 use core::fmt::Debug;
 
 use sake::end::End;
-use sake::guest::Va;
 use sake::host::HostPath;
 use sake::text::Wtf8;
 use sake::win::{Pending, Reply, Whole, state};
-use sake::win::api::{Api, CURRENT_PROCESS, FALSE, api, unsupported};
+use sake::win::api::{Api, api, unsupported};
 use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
-use sake::win::error::{STILL_ACTIVE, WinError};
-use sake::win::handles::{Handle, Object};
 use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::child::{Answer, Handover, Launch};
 use sake::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
@@ -46,17 +41,15 @@ use sake::win::kernel32::path::{PathError, resolve};
 use sake::win::leaf::Requests;
 use sake::win::step::{Arrived, Carried, Guest, Keep, Port};
 use sake_kernel32_core::launch::calls::{CreateProcessA, CreateProcessW, Spawn, Spawner, Spawns, WinExec};
-use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 use crate::names::name_page;
 
 /// 子のプロセスの関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 3] = [
     api!(Kernel32, "CreateProcessA", step(spawner, via Launcher) Spawns<CreateProcessA>),
     api!(Kernel32, "CreateProcessW", step(spawner, via Launcher) Spawns<CreateProcessW>),
     api!(Kernel32, "WinExec", step(spawner, via Launcher) Spawns<WinExec>),
-    api!(Kernel32, "GetExitCodeProcess", portable get_exit_code_process),
 ];
 
 /// 起こし方: 管理者に上げるか、子に渡すハンドル、子の現在のディレクトリ (`None` なら親のもの)、表示の指定。
@@ -181,47 +174,4 @@ fn searched(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &[u8], com
         }
     }
     Ok(None)
-}
-
-/// `GetExitCodeProcess(プロセスのハンドル, 終了コードの出力先)`。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
-fn get_exit_code_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (Handle, Va)) -> Result<Reply, End> {
-    const API: &str = "GetExitCodeProcess";
-    if handle.0 == CURRENT_PROCESS {
-        return Err(unsupported(API, Kernel32Case::OwnProcessExitCode));
-    }
-    let child = match ctx.core().handles.get(handle) {
-        Some(Object::ChildProcess(child)) => child,
-        Some(Object::Process(_)) => return Err(unsupported(API, Kernel32Case::OwnProcessExitCode)),
-        Some(Object::Key(..) | Object::Desktop | Object::Station) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
-        Some(
-            Object::Null
-            | Object::Pipe(_)
-            | Object::ConsoleOutput(_)
-            | Object::File(_)
-            | Object::Event(_)
-            | Object::Thread(_)
-            | Object::Mutex(_)
-            | Object::Change(_) | Object::Port(_) | Object::Shared(_)
-            | Object::Semaphore(_)
-            | Object::Timer(_)
-            | Object::ChildThread(_)
-            | Object::Token(..)
-            | Object::Socket(_)
-            | Object::Section(..)
-            | Object::Snapshot(_) | Object::Directory(_),
-        )
-        | None => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
-    };
-    let code = reported_exit_code(ctx.process_exit_code(child.process)?);
-    crate::thread::write_exit_code(ctx, code_out.get(), code)
-}
-
-/// GetExitCodeProcess・GetExitCodeThread が書く終了コード: 終えていればその終了コード、動いていれば STILL_ACTIVE (0x103。
-/// 終了コード 0x103 で終えたものと区別しない。guest/childproc.golden の running)。
-///
-/// # 契約
-/// - 後: `Some(code)` なら `code`、`None` なら STILL_ACTIVE @kani(child_reported_exit_code)
-pub(crate) fn reported_exit_code(code: Option<u32>) -> u32 {
-    code.absent(Absent::Unset, STILL_ACTIVE)
 }

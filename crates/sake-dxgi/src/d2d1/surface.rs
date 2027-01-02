@@ -150,6 +150,10 @@ impl Carry<D2d1> for Wanting {
                 snapshot(ctx, bitmap)?;
                 Replied::Word(0)
             }
+            Self::Store(bitmap) => {
+                store(ctx, bitmap)?;
+                Replied::Word(0)
+            }
             Self::Plain { maker, image, dots } => {
                 let device = thing(ctx.dll(), API, maker)?.0;
                 let bitmap = Bitmap { options: Some(0), ..Bitmap::plain(image, dots) };
@@ -176,6 +180,21 @@ impl Carry<D2d1> for Wanting {
 
     fn received(_: Arrived<'_>) -> Result<Replied, End> {
         Err(state("面の頼みは後から届かない"))
+    }
+}
+
+/// 面のビットマップ `at` の読んだ画素を面に書き戻して、読んだ画素を全て捨てる。
+///
+/// # 契約
+/// - 拒む: 面に書けなければ `End`
+/// - 後: 面の画素は、読んだ画素を書き換えたもの。写し先が面のビットマップでなければ何も書かない @test(sake::guests d2doffcopy::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, u32) -> Result<(), End>)]
+fn store(ctx: &mut Ctx<'_, '_, D2d1>, at: u32) -> Result<(), End> {
+    let loaded = core::mem::take(&mut ctx.dll_mut().snapshot);
+    let Some(held) = shared(ctx.dll(), at) else { return Ok(()) };
+    match loaded.iter().find(|(bitmap, _)| *bitmap == at) {
+        Some((_, bitmap)) => needs::store_pixels(ctx, held.surface, &bitmap.image),
+        None => Ok(()),
     }
 }
 

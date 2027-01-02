@@ -7905,6 +7905,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "childowner"
+about = "子のウィンドウを持ち主にして作るウィンドウ (`guest/childowner.c`、Castle of the Winds)。"
+exit = 42
+golden = true
+
+[[guest]]
 name = "childpan"
 about = "子の横のスクロールバーのつまみの位置のゲスト (`guest/childpan.c`、Castle of the Winds)。"
 golden = true
@@ -11104,6 +11110,12 @@ exit = 42
 [[guest]]
 name = "d2doffeffect"
 about = "Direct2D の TARGET のビットマップをエフェクトの入力にするゲスト (`guest/d2doffeffect.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2doffcopy"
+about = "Direct2D の TARGET のビットマップへの写しのゲスト (`guest/d2doffcopy.c`)。"
 golden = true
 exit = 42
 

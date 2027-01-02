@@ -92,6 +92,7 @@ proptest! {
         let root = chain.last().map_or(handle(i).0, |p| handle(*p).0);
         prop_assert_eq!(value(get_ancestor(tree(&windows, &fixed), (handle(i), Flags(1)))), Some(parent));
         prop_assert_eq!(value(get_ancestor(tree(&windows, &fixed), (handle(i), Flags(2)))), Some(root));
+        prop_assert_eq!(super::root(&windows, handle(i)).0, root);
         prop_assert_eq!(value(get_ancestor(tree(&windows, &fixed), (handle(i), Flags(3)))), Some(root));
         prop_assert_eq!(value(get_ancestor(tree(&windows, &fixed), (handle(i), Flags(4)))), Some(0));
     }

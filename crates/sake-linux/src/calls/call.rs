@@ -166,6 +166,8 @@ pub enum Call {
     CurrentProcessor,
     /// pidfd_open。
     ProcessDescriptor,
+    /// `setns`。
+    SetNamespace,
     /// pidfd_send_signal。
     SignalDescriptor,
     /// getpgid。

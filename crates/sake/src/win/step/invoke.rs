@@ -3,7 +3,7 @@
 use core::fmt::Debug;
 
 use sake_save::Save;
-use sake_winapi::invoke::{Argument, Floating, Invoke, Reporting, Returned};
+use sake_winapi::invoke::{Argument, Floating, Guarded, Invoke, Reporting, Returned};
 
 use super::{Arrived, Called, Carried, Carry, Keep};
 use crate::end::End;
@@ -43,6 +43,16 @@ pub fn served(invoke: Invoke) -> Reply {
 impl<D: DllState> Carry<D> for Floating {
     fn carry<N: Save + Clone + Debug + 'static>(self, _: &mut Ctx<'_, '_, D>, keep: Keep<N>) -> Result<Carried<Returned, N>, End> {
         Ok(Carried::Later(called(self.0, Then::StepSingle(Called::Asked(keep.resume())))))
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<Returned, End> {
+        <Invoke as Carry<D>>::received(arrived)
+    }
+}
+
+impl<D: DllState> Carry<D> for Guarded {
+    fn carry<N: Save + Clone + Debug + 'static>(self, _: &mut Ctx<'_, '_, D>, keep: Keep<N>) -> Result<Carried<Returned, N>, End> {
+        Ok(Carried::Later(called(self.0, Then::StepGuarded(Called::Asked(keep.resume())))))
     }
 
     fn received(arrived: Arrived<'_>) -> Result<Returned, End> {

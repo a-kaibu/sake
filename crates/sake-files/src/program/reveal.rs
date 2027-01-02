@@ -14,6 +14,24 @@ const FILES: [&[u8]; 13] = [b"exe", b"cwd", b"root", b"cmdline", b"stat", b"moun
 /// `net` の中の名前。
 const NETWORK_FILES: [&[u8]; 6] = [b"tcp", b"udp", b"raw", b"unix", b"route", b"dev"];
 
+/// `/proc/<番号>` の持ち主。
+#[derive(Clone, Copy)]
+struct Holder {
+    /// プロセスの利用者。
+    owner: Identity,
+    /// `/proc` そのものの持ち主。
+    system: Identity,
+    /// 呼んだプロセスと違う利用者のもので、リンク先とメモリの様子を読ませないか。
+    guarded: bool,
+}
+
+impl Holder {
+    /// 呼んだ利用者 `owner` 自身のプロセス。
+    const fn own(owner: Identity, system: Identity) -> Holder {
+        Holder { owner, system, guarded: false }
+    }
+}
+
 /// `/proc/<番号>/task/<番号>` の名前。
 fn task_path(process: Process, thread: u32) -> Vec<u8> {
     [b"/proc/", process.name().as_slice(), b"/task/", &Process(thread).name()].concat()
@@ -26,13 +44,27 @@ impl<S: Store> Files<S> {
     /// - 拒む: もう在れば `Refusal`
     /// - 後: `/proc/<番号>/exe` は、そのプロセスの動かしているプログラムを指し、`task` には長のスレッドがある @test(running_programs_match_linux) @test(processes_share_what_was_open) @test(thread_directories_match_linux)
     pub fn reveal(&mut self, process: Process, system: Identity) -> Answer<()> {
+        self.reveal_for(process, Holder::own(self.own.identity, system))
+    }
+
+    /// `/proc` で番号 1 の init を見せる。持ち主は `system` で、他の利用者はその中のリンク先もメモリの様子も読めない。
+    ///
+    /// # 契約
+    /// - 拒む: もう在れば `Refusal`
+    /// - 後: 他の利用者には `exe`・`cwd`・`root`・`ns` のリンクと `maps` が EACCES @test(process_one_matches_linux)
+    pub fn reveal_init(&mut self, system: Identity) -> Answer<()> {
+        self.reveal_for(Process(1), Holder { owner: system, system, guarded: true })
+    }
+
+    /// プロセス `process` を、`holder` の通りに見せる。
+    fn reveal_for(&mut self, process: Process, holder: Holder) -> Answer<()> {
         let inner = [b"/proc/", process.name().as_slice()].concat();
-        self.expose(&inner, NewBody::Directory, (self.own.identity, PROCESS_DIRECTORY), system)?;
-        self.populate(&inner, process, process.0, system)?;
+        self.expose(&inner, NewBody::Directory, (holder.owner, PROCESS_DIRECTORY), holder.system)?;
+        self.populate(&inner, process, process.0, holder)?;
         let tasks = [&inner, b"/task".as_slice()].concat();
-        let directory = self.tree.plant(&self.rules, &tasks, NewBody::Directory, system, self.own.identity, PROCESS_DIRECTORY)?;
+        let directory = self.tree.plant(&self.rules, &tasks, NewBody::Directory, holder.system, holder.owner, PROCESS_DIRECTORY)?;
         self.tree.belong_to_system(directory.node, Origin::Threads)?;
-        self.reveal_task(process, process.0, system)
+        self.reveal_task(process, process.0, holder)
     }
 
     /// プロセス `process` の長でないスレッド `thread` を `/proc` に見せる。今のプロセスが `process` のときに呼ぶ。
@@ -41,11 +73,12 @@ impl<S: Store> Files<S> {
     /// - 拒む: もう在れば `Refusal`
     /// - 後: `/proc/<プロセス>/task/<スレッド>` と `/proc/<スレッド>` があり、後のものは `/proc` に並ばない @test(thread_directories_match_linux)
     pub fn add_thread(&mut self, process: Process, thread: u32, system: Identity) -> Answer<()> {
-        self.reveal_task(process, thread, system)?;
+        let holder = Holder::own(self.own.identity, system);
+        self.reveal_task(process, thread, holder)?;
         // (`/proc/<スレッド>` は並ばないが、引ける。`task` はプロセスのものを借りる)
         let outer = [b"/proc/", Process(thread).name().as_slice()].concat();
         self.expose(&outer, NewBody::Directory, (self.own.identity, PROCESS_DIRECTORY), system)?;
-        self.populate(&outer, process, thread, system)?;
+        self.populate(&outer, process, thread, holder)?;
         let borrowed = [outer.as_slice(), b"/task"].concat();
         let alias = self.tree.plant(&self.rules, &borrowed, NewBody::Directory, system, self.own.identity, PROCESS_DIRECTORY)?;
         self.tree.belong_to_system(alias.node, Origin::Threads)?;
@@ -64,11 +97,11 @@ impl<S: Store> Files<S> {
     }
 
     /// `/proc/<プロセス>/task/<スレッド>` を置く。
-    fn reveal_task(&mut self, process: Process, thread: u32, system: Identity) -> Answer<()> {
+    fn reveal_task(&mut self, process: Process, thread: u32, holder: Holder) -> Answer<()> {
         let path = task_path(process, thread);
-        let directory = self.tree.plant(&self.rules, &path, NewBody::Directory, system, self.own.identity, PROCESS_DIRECTORY)?;
+        let directory = self.tree.plant(&self.rules, &path, NewBody::Directory, holder.system, holder.owner, PROCESS_DIRECTORY)?;
         self.tree.belong_to_system(directory.node, Origin::Thread)?;
-        self.populate(&path, process, thread, system)
+        self.populate(&path, process, thread, holder)
     }
 
     /// 終わった長でないスレッド `thread` を `/proc` から除く。見せていなければ何もしない。
@@ -97,14 +130,15 @@ impl<S: Store> Files<S> {
     }
 
     /// `inner` に、プロセス `process` の中身を置く。内容は番号 `thread` のスレッドのもの。
-    fn populate(&mut self, inner: &[u8], process: Process, thread: u32, system: Identity) -> Answer<()> {
-        let own = self.own.identity;
+    fn populate(&mut self, inner: &[u8], process: Process, thread: u32, holder: Holder) -> Answer<()> {
+        let Holder { owner: own, system, guarded } = holder;
         let told_of = Process(thread);
         // (並びは付けたのが新しい順なので、Linux の順と逆に置く)
         for (name, told) in [(&b"/mountinfo"[..], Told::Mounts(told_of, MountList::Info)), (b"/mounts", Told::Mounts(told_of, MountList::Table))] {
             self.expose(&[inner, name].concat(), NewBody::Told(told), (own, TOLD_RIGHTS), system)?;
         }
         for (name, magic) in [(&b"/exe"[..], Magic::Program(process)), (b"/root", Magic::Root(process)), (b"/cwd", Magic::Place(process))] {
+            let magic = if guarded { Magic::Guarded } else { magic };
             self.expose(&[inner, name].concat(), NewBody::Magic(magic), (own, RIGHTS), system)?;
         }
         for (name, told, rights) in [
@@ -120,13 +154,23 @@ impl<S: Store> Files<S> {
         ] {
             self.expose(&[inner, name].concat(), NewBody::Told(told), (own, rights), system)?;
         }
+        if guarded {
+            let maps = self.tree.planted(&self.rules, &[inner, b"/maps"].concat())?.ok_or(Failure::Broken("maps が無い"))?;
+            self.tree.guard(maps);
+        }
         let network = [inner, b"/net".as_slice()].concat();
         self.expose(&network, NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
         for (name, told) in [(&b"/route"[..], Told::Fixed(Fixed::Routes)), (b"/unix", Told::LocalSockets), (b"/udp", Told::Fixed(Fixed::Udp)), (b"/tcp", Told::Fixed(Fixed::Tcp)), (b"/raw", Told::Fixed(Fixed::Raw)), (b"/dev", Told::Fixed(Fixed::Devices))] {
             self.expose(&[&network, name].concat(), NewBody::Told(told), (system, TOLD_RIGHTS), system)?;
         }
-        self.expose_namespaces(&[inner, b"/ns".as_slice()].concat(), system)?;
-        self.expose_descriptors(&[inner, b"/fd".as_slice()].concat(), process, system)
+        self.expose_namespaces(&[inner, b"/ns".as_slice()].concat(), (system, own))?;
+        if guarded {
+            for (link, _) in LINKS {
+                let path = [inner, b"/ns/", link].concat();
+                self.tree.set_magic(&self.rules, &path, Magic::Guarded)?;
+            }
+        }
+        self.expose_descriptors(&[inner, b"/fd".as_slice()].concat(), process, (system, own))
     }
 }
 
