@@ -78,7 +78,7 @@ proptest! {
         if let Ok(Step::Ask(Screen::Face(Hwnd(7)), next)) = asked {
             let seen = Seen::Window { visible: true, size: [width, 8] };
             let founded = CreateSwapChain::resume(watching(&mut objects, &mut bytes), next, seen);
-            let placed = matches!(founded, Ok(Step::Ask(Screen::Found { .. }, Making::Founded(_))));
+            let placed = matches!(founded, Ok(Step::Ask(Screen::Found { .. }, Making::Founded(..))));
             prop_assert!(placed);
         }
         let none = CreateSwapChainForHwnd::start(watching(&mut objects, &mut bytes), (ComObject(THIS), ComObject(0), Hwnd(7), Va::new(DESC), Va::new(0), ComObject(0), Va::new(OUT)));
