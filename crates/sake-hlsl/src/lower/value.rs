@@ -76,7 +76,7 @@ impl Lower<'_> {
                 let (own, other) = (self.read(left)?, self.read(right)?);
                 let sort = if sort_of(&left.kind) == Sort::Bool { sort_of(&right.kind) } else { sort_of(&left.kind) };
                 self.divisor(*operator, sort, &own, &other, expr.place);
-                let scales = sort == Sort::Real && matches!(operator, Binary::Mul | Binary::Div);
+                let scales = sort == Sort::Real && matches!(operator, Binary::Multiply | Binary::Divide);
                 let (own, other) = if scales { (operands(own), operands(other)) } else { (own, other) };
                 Ok(self.binary(*operator, sort, &own, &other))
             }

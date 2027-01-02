@@ -22,3 +22,32 @@ pub(in crate::lower) fn folded_value(cells: Vec<Cell>) -> Vec<Cell> {
     }
     cells.into_iter().map(|cell| if cell.as_real().is_some_and(|value| value == 0.0 || value.is_subnormal()) { Cell::word(0) } else { cell }).collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lower::code::Base;
+    use proptest::prelude::*;
+
+    fn words(cells: &[Cell]) -> Vec<u32> {
+        cells.iter().filter_map(|cell| cell.as_word()).collect()
+    }
+
+    proptest! {
+        #[test]
+        fn flushing_keeps_normal_words(bits in proptest::collection::vec(any::<u32>(), 1..5)) {
+            let made = words(&operands(bits.iter().map(|&word| Cell::word(word)).collect()));
+            for (&before, &after) in bits.iter().zip(&made) {
+                let value = f32::from_bits(before);
+                prop_assert_eq!(after, if value.is_subnormal() { before & 0x8000_0000 } else { before });
+            }
+        }
+
+        #[test]
+        fn a_mixed_value_keeps_its_bits(bits in proptest::collection::vec(any::<u32>(), 1..4)) {
+            let mut cells: Vec<Cell> = bits.iter().map(|&word| Cell::word(word)).collect();
+            cells.push(Cell { base: Base::Lost, ..Cell::word(0) });
+            prop_assert_eq!(words(&folded_value(cells)), bits);
+        }
+    }
+}
