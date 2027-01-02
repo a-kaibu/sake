@@ -1,6 +1,7 @@
 //! プロセスを指す記述子 (Linux の pidfd)。相手が終わると読める。相手の生き死には OS の層が持ち、ここは終わったことだけを受ける。
 
 use sake_net_core::local::Ready;
+use sake_num::{Absent, OrAbsent as _};
 
 use crate::interest::Side;
 use crate::store::Store;
@@ -34,6 +35,15 @@ impl<S: Store> Files<S> {
             Target::Process(id) => Ok(self.table.watched_processes.get(&id).ok_or(Failure::Broken("指すプロセスが無い"))?.process),
             Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Listener(_) | Target::Terminal { .. } => Err(Refusal::BadDescriptor.into()),
         }
+    }
+
+    /// スレッド `thread` を持つプロセスの番号。長でないスレッドでなければ、番号そのもの。
+    ///
+    /// # 契約
+    /// - 後: 長でないスレッドは長のプロセス @test(thread_directories_match_linux)
+    #[must_use]
+    pub fn owner_of_thread(&self, thread: u32) -> u32 {
+        self.tree.holder_of(thread).map(|process| process.0).absent(Absent::NotFound, thread)
     }
 
     /// プロセス `process` が終わった。指す記述子が読めるようになり、見張る epoll を起こす。

@@ -24,6 +24,7 @@ impl<S: Store> Disk<S> {
         self.files.fork(Process(child))?;
         self.files.reveal(Process(child), SYSTEM)?;
         self.users.fork(Fork { parent, child });
+        self.cores.fork(Fork { parent, child });
         self.hosts.fork(Fork { parent: thread, child });
         match sharing {
             Sharing::Copy | Sharing::CopyAndWait => self.times.fork(Fork { parent: thread, child }),

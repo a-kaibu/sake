@@ -40,6 +40,7 @@ pub mod affinity;
 pub mod capability;
 pub mod clone;
 pub mod cmdline;
+pub mod coredump;
 pub mod cpuinfo;
 pub mod dirent;
 #[cfg(test)]

@@ -49,6 +49,11 @@ impl Tree {
     }
 
     /// `process` の長でないスレッドの番号。
+    pub(crate) fn holder_of(&self, thread: u32) -> Option<Process> {
+        self.threads.get(&thread).copied()
+    }
+
+    /// プロセス `process` の長でないスレッド。
     pub(crate) fn threads_of(&self, process: Process) -> Vec<u32> {
         let mut threads = Vec::new();
         for (thread, holder) in &self.threads {

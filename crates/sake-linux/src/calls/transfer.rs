@@ -2,6 +2,7 @@
 
 mod limits;
 mod map;
+mod corefilter;
 mod name;
 mod peers;
 mod positioned;
@@ -56,6 +57,8 @@ enum Sink {
     IdMap(Process, sake_files::IdFile),
     /// `/proc/<番号>/timens_offsets` へ。
     TimeOffsets(Process),
+    /// `/proc/<番号>/coredump_filter` へ。
+    CoreFilter(Process),
 }
 
 /// 集めたゲストの内容。

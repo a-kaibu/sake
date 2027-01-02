@@ -169,6 +169,67 @@ static void thirds(void) {
     for (word i = 0; i < 2; i++) call4(SYS_wait4, (word)children[i], 0, 0, 0);
 }
 
+static void number(const char *name, sword value) {
+    char line[64];
+    word used = 0;
+    while (name[used]) line[used] = name[used], used++;
+    line[used++] = ' ';
+    word left = value < 0 ? (word)-value : (word)value;
+    if (value < 0) line[used++] = '-';
+    char digits[24];
+    int count = 0;
+    do digits[count++] = (char)('0' + left % 10); while (left /= 10);
+    while (count) line[used++] = digits[--count];
+    line[used++] = '\n';
+    put(line, used);
+}
+
+
+// `path` の内容を書き出す。開けなければ誤りの番号を書く。
+static void told(const char *path) {
+    char got[64];
+    sword file = call3(CALL_OPENAT, (word)CURRENT, (word)path, 0);
+    sword length = file < 0 ? file : call3(SYS_read, (word)file, (word)got, sizeof got);
+    if (length > 0) put(got, (word)length);
+    else number("read", length);
+    call3(SYS_close, (word)file, 0, 0);
+}
+
+static void set(const char *text, word length) {
+    sword file = call3(CALL_OPENAT, (word)CURRENT, (word)"/proc/self/coredump_filter", 1);
+    number("write", call3(SYS_write, (word)file, (word)text, length));
+    call3(SYS_close, (word)file, 0, 0);
+    told("/proc/self/coredump_filter");
+}
+
+// コアに書く範囲の選び方: 読み方と、写した子への引き継ぎと、終わった子。
+static void filtered(void) {
+    told("/proc/self/coredump_filter");
+    static const char *texts[] = { "0x7f", "17", "017", "0xffffffff", "4294967296", "-1", "+5", " 5", "5 ", "5\n", "5\n\n", "0x", "08", "0X1F", "", "\n", "0000000000000000000000000000000000007" };
+    for (word i = 0; i < sizeof texts / sizeof *texts; i++) {
+        word length = 0;
+        while (texts[i][length]) length++;
+        set(texts[i], length);
+    }
+    set("3", 1);
+    int ready[2], done[2];
+    call3(CALL_PIPE2, (word)ready, 0, 0);
+    call3(CALL_PIPE2, (word)done, 0, 0);
+    char byte = 0;
+    sword child = call3(CALL_FORK, 0, 0, 0);
+    if (child == 0) {
+        told("/proc/self/coredump_filter");
+        set("9", 1);
+        call3(SYS_write, (word)ready[1], (word)&byte, 1);
+        call3(SYS_read, (word)done[0], (word)&byte, 1);
+        leave(0);
+    }
+    call3(SYS_read, (word)ready[0], (word)&byte, 1);
+    told("/proc/self/coredump_filter");
+    call3(SYS_write, (word)done[1], (word)&byte, 1);
+    call4(SYS_wait4, (word)child, 0, 0, 0);
+}
+
 static void files(void) {
     static char bytes[PAGE * 2];
     sword writing = call4(CALL_OPENAT, (word)CURRENT, (word)"smapsfile", CREATE, 0644);
@@ -187,6 +248,7 @@ int start(word *stack) {
     else if (scene[0] == 'a') advised();
     else if (scene[0] == 's') shared();
     else if (scene[0] == 't') thirds();
+    else if (scene[0] == 'c') filtered();
     else files();
     return 0;
 }

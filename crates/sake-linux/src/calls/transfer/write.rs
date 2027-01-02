@@ -101,6 +101,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     Some(Told::Name(process)) => Ok(Sink::Name(process)),
                     Some(Told::IdMap(process, file)) => Ok(Sink::IdMap(process, file)),
                     Some(Told::TimeOffsets(process)) => Ok(Sink::TimeOffsets(process)),
+                    Some(Told::CoreFilter(process)) => Ok(Sink::CoreFilter(process)),
                     // (ログインした利用者の番号を決めると、読む内容が替わる)
                     Some(Told::Fixed(Fixed::LoginUid)) => Err(Failure::Unsupported(Case::LoginUser)),
                     // (`mem` への書き込みは先に頼みにするので、ここに来るのは `sendfile` の写す先だけ)
@@ -134,6 +135,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         if let Sink::TimeOffsets(process) = sink {
             return self.write_offsets(process, pieces);
+        }
+        if let Sink::CoreFilter(process) = sink {
+            return self.write_core_filter(process, pieces);
         }
         if sink == Sink::File && self.disk.files.counts(descriptor.cast_signed()) {
             return self.write_counter(descriptor.cast_signed(), pieces);
@@ -225,7 +229,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let fd = descriptor.cast_signed();
         let written = match sink {
             // (`comm` へは、システムコールの write と writev だけが書ける)
-            Sink::Name(_) | Sink::IdMap(..) | Sink::TimeOffsets(_) => return Err(Errno::Invalid.into()),
+            Sink::Name(_) | Sink::IdMap(..) | Sink::TimeOffsets(_) | Sink::CoreFilter(_) => return Err(Errno::Invalid.into()),
             Sink::Device(Device::Null | Device::Zero | Device::Random | Device::Urandom) => data.len(),
             Sink::Device(Device::Full) => return Err(Errno::NoSpace.into()),
             Sink::Device(Device::KernelLog) => return Err(state("書くために開けない装置へ書いた").into()),
