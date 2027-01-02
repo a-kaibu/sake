@@ -20,7 +20,7 @@ mod tests {
         #[test]
         fn counts_from_2001(seconds in 0_u64..4_000_000_000) {
             // (整数の引き算は別の道)
-            let expected = i64::try_from(seconds).expect("small") - REFERENCE;
+            let expected = i64::try_from(seconds).expect("small").wrapping_sub(REFERENCE);
             let answer = absolute_time(Duration::from_secs(seconds));
             prop_assert_eq!(format!("{answer:.0}"), expected.to_string());
         }
