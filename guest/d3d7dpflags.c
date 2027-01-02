@@ -79,18 +79,28 @@ static BYTE *lock(SURFACE *made, DWORD flags) {
     return (BYTE *)desc.surface;
 }
 
-static DWORD drawn(void) {
+/* 描いた画素の数と、上の 9 行の画素の並び (左の画素が下の桁)。 */
+static void drawn(void) {
     BYTE *bits = lock(target, 0x11);
     DWORD x, y, count = 0;
+    DWORD rows[SIDE];
     for (y = 0; y < SIDE; y++) {
+        rows[y] = 0;
         for (x = 0; x < SIDE; x++) {
             if ((((DWORD *)(bits + y * (DWORD)desc.pitch))[x] & 0xffffff) != BEFORE) {
                 count++;
+                rows[y] |= 1u << x;
             }
         }
     }
     target->vtbl->unlock(target, NULL);
-    return count;
+    put(" pixels=");
+    put_hex(count);
+    put(" rows=");
+    for (y = 0; y < 9; y++) {
+        put_hex(rows[y]);
+        put(",");
+    }
 }
 
 static const VERTEX PLACED[3] = {
@@ -109,8 +119,7 @@ static void answer(const char *name, DWORD hr) {
     put(name);
     put(" hr=");
     put_hex(hr);
-    put(" pixels=");
-    put_hex(drawn());
+    drawn();
     put("\r\n");
 }
 
@@ -155,6 +164,8 @@ static void on(const char *name, const GUID *guid, DWORD caps, void *d3d) {
         one(FVF, (void *)PLACED, FLAGS[i]);
         one(0x42, (void *)SPACED, FLAGS[i]);
     }
+    /* 旗の無い描画を最後にもう一度: 画素の違いが旗によるのか、前の描画によるのかを分ける。 */
+    one(FVF, (void *)PLACED, 0);
     line("release", (DWORD)((PLAIN)SLOT(device, 2))(device));
 }
 
