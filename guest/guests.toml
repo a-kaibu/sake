@@ -16917,6 +16917,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetmodeless"
+about = "comctl32 の PSH_MODELESS のシートを問うゲスト (`guest/sheetmodeless.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listresicon"
 about = "comctl32 の、資源のアイコンを画像の並びへ足すのを問うゲスト (`guest/listresicon.c`)。"
 golden = true
