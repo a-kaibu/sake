@@ -174,3 +174,22 @@ fn pivot_root_swaps_the_root_of_the_namespace() {
     assert!(!there(&mut files, b"/old/new"));
     files.audit().expect("合っている");
 }
+
+proptest! {
+    /// 差し替えの後、繋いだ所にあったものは `/` の下に、今まで根にあったものは移した先の下に見える。
+    #[test]
+    fn pivot_root_moves_both_trees(outer in "[a-d]{1,3}", inner in "[a-d]{1,3}", kept in "[e-h]{1,3}", fresh in "[i-l]{1,3}") {
+        let mut files = files();
+        let point = format!("/new-{outer}");
+        put(&mut files, point.as_bytes())?;
+        put(&mut files, format!("/{kept}").as_bytes())?;
+        succeeded(files.mount_temporary(Path::here(point.as_bytes()), b"new", temporary()))?;
+        put(&mut files, format!("{point}/{fresh}").as_bytes())?;
+        put(&mut files, format!("{point}/old-{inner}").as_bytes())?;
+        succeeded(files.pivot_root(Path::here(point.as_bytes()), Path::here(format!("{point}/old-{inner}").as_bytes())))?;
+        prop_assert!(there(&mut files, format!("/{fresh}").as_bytes()));
+        prop_assert!(!there(&mut files, format!("/{kept}").as_bytes()));
+        prop_assert!(there(&mut files, format!("/old-{inner}/{kept}").as_bytes()));
+        succeeded(files.audit())?;
+    }
+}
