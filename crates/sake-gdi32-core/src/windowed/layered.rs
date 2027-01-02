@@ -107,7 +107,11 @@ pub fn overlap(first: &[Rect<i32>], second: &[Rect<i32>]) -> Vec<Rect<i32>> {
 
 /// 重ねるウィンドウごとの指定。指定の前は `None`。
 #[derive(Debug, Default, Save)]
-pub(super) struct Layers(BTreeMap<Hwnd, Option<Blend>>);
+pub(super) struct Layers(
+    BTreeMap<Hwnd, Option<Blend>>,
+    /// 画面に出さない (DWM が隠した) ウィンドウ。
+    BTreeMap<Hwnd, ()>,
+);
 
 /// 画面に出す形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -131,6 +135,12 @@ impl Layers {
 
     pub(super) fn close(&mut self, hwnd: Hwnd) {
         self.0.remove(&hwnd);
+        self.1.remove(&hwnd);
+    }
+
+    /// 隠したウィンドウなら 0、他は指定 `blend` の不透明さ。
+    pub(super) fn opacity(&self, hwnd: Hwnd, blend: Blend) -> u8 {
+        if self.1.contains_key(&hwnd) { 0 } else { blend.opacity() }
     }
 }
 
@@ -149,6 +159,23 @@ impl WindowSurfaces {
             self.layers.0.remove(&hwnd);
         }
         self.redraw_same(hwnd);
+    }
+
+    /// いちばん上のウィンドウ `hwnd` を画面から隠す (`veiled` が偽なら戻す)。変わったら描いてある画素をもう一度見せる印を付けて `true`。
+    ///
+    /// # 契約
+    /// - 後: 隠した面の画面は不透明さ 0。無いウィンドウと子は何も変えず `false` @test(a_veiled_window_is_shown_clear)
+    pub fn veil(&mut self, hwnd: Hwnd, veiled: bool) -> bool {
+        if self.windows.get(&hwnd).is_none_or(|surface| surface.parent.is_some()) || self.layers.1.contains_key(&hwnd) == veiled {
+            return false;
+        }
+        if veiled {
+            self.layers.1.insert(hwnd, ());
+        } else {
+            self.layers.1.remove(&hwnd);
+        }
+        self.redraw_same(hwnd);
+        true
     }
 
     /// ウィンドウ `hwnd` を画面に出す形。

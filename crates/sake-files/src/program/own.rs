@@ -7,7 +7,7 @@ use super::{MEMORY_RIGHTS, SECRET_RIGHTS, SETTING_RIGHTS, TOLD_RIGHTS};
 
 /// 内容がスレッド `told_of` のもので、リンクがプロセス `process` を指す、名前・中身・権限の一覧。
 /// (並びは付けたのが新しい順なので、Linux の順と逆に置く)
-pub(super) const fn own_files(told_of: Process, process: Process) -> [(&'static [u8], NewBody, u16); 22] {
+pub(super) const fn own_files(told_of: Process, process: Process) -> [(&'static [u8], NewBody, u16); 24] {
     [
         (b"mountinfo", NewBody::Told(Told::Mounts(told_of, MountList::Info)), TOLD_RIGHTS),
         (b"mounts", NewBody::Told(Told::Mounts(told_of, MountList::Table)), TOLD_RIGHTS),
@@ -27,6 +27,8 @@ pub(super) const fn own_files(told_of: Process, process: Process) -> [(&'static 
         (b"gid_map", NewBody::Told(Told::IdMap(told_of, IdFile::Groups)), SETTING_RIGHTS),
         (b"setgroups", NewBody::Told(Told::IdMap(told_of, IdFile::Setgroups)), SETTING_RIGHTS),
         (b"timens_offsets", NewBody::Told(Told::TimeOffsets(told_of)), SETTING_RIGHTS),
+        (b"sessionid", NewBody::Told(Told::Fixed(Fixed::LoginUid)), TOLD_RIGHTS),
+        (b"personality", NewBody::Told(Told::Personality(told_of)), SECRET_RIGHTS),
         (b"limits", NewBody::Told(Told::Limits(told_of)), TOLD_RIGHTS),
         (b"status", NewBody::Told(Told::Report(told_of)), TOLD_RIGHTS),
         (b"environ", NewBody::Told(Told::Environment(told_of)), SECRET_RIGHTS),

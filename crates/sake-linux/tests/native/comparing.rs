@@ -22,7 +22,8 @@ impl Placed {
 }
 
 /// 本物のカーネルが、場面の使う機能を持たずに組まれているか。比べる相手が無いので、その場面は照合しない。
-/// 名前を付ける `PR_SET_VMA` は `CONFIG_ANON_VMA_NAME` で組んだカーネルだけにある (CI の Ubuntu にはある)。
+/// 名前を付ける `PR_SET_VMA` は `CONFIG_ANON_VMA_NAME` で組んだカーネルだけにある (CI の Ubuntu にはある)。保護の鍵を配れる CPU
+/// (`PKU`) の機械は、鍵の無い sake と比べられない。
 pub(super) fn unbuilt(arguments: &[&str], real: &Seen) -> bool {
-    arguments == ["memory_names"] && real.out.starts_with("whole -22\n")
+    (arguments == ["memory_names"] && real.out.starts_with("whole -22\n")) || (arguments == ["protection_keys"] && !real.out.starts_with("alloc -28\n"))
 }

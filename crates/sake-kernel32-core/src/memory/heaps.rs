@@ -67,6 +67,9 @@ pub struct Reserved {
     pub end: u32,
 }
 
+/// 低断片化ヒープ (HeapCompatibilityInformation の値)。
+pub const LOW_FRAGMENTATION: u32 = 2;
+
 /// `HeapCreate` のヒープ。
 #[derive(Debug, Save)]
 pub struct Made {
@@ -82,6 +85,8 @@ pub struct Made {
     pub reserved: Reserved,
     /// `HEAP_NO_SERIALIZE`。
     pub unserialized: bool,
+    /// 低断片化ヒープにした (`HeapSetInformation`)。
+    pub low_fragmentation: bool,
 }
 
 /// プロセスの全てのヒープ。
@@ -127,6 +132,38 @@ impl Heaps {
             return Ok(Which::Made(handle));
         }
         Err(Halt::Refused(Kernel32Case::NotProcessOrCreatedHeap.into()))
+    }
+
+    /// 呼び出しの指すヒープを低断片化にする (プロセスのヒープは始めから低断片化)。できないヒープは偽。
+    ///
+    /// # 契約
+    /// - 拒む: [`Heaps::which`] の拒むもの
+    /// - 後: 大きくできて直列化するヒープは [`Heaps::compatibility`] が [`LOW_FRAGMENTATION`] になり真。固定の大きさか `HEAP_NO_SERIALIZE` のヒープは何も変えず偽 @test(each_kind_answers_as_measured)
+    ///
+    /// # Errors
+    /// 上の拒むもの。
+    pub fn fragment(&mut self, target: Target) -> Result<bool, Halt> {
+        let Which::Made(handle) = self.which(target)? else { return Ok(true) };
+        let made = self.made.get_mut(&handle).ok_or(broken("作ったヒープでない"))?;
+        let able = made.growable && !made.unserialized;
+        made.low_fragmentation |= able;
+        Ok(able)
+    }
+
+    /// HeapCompatibilityInformation の値。
+    ///
+    /// # 契約
+    /// - 拒む: [`Heaps::which`] の拒むもの
+    /// - 後: プロセスのヒープと低断片化にしたヒープは [`LOW_FRAGMENTATION`]、他は 0 @test(each_kind_answers_as_measured) @test(sake::guests miscq::the_default_host_matches_windows)
+    ///
+    /// # Errors
+    /// 上の拒むもの。
+    pub fn compatibility(&self, target: Target) -> Result<u32, Halt> {
+        let low = match self.which(target)? {
+            Which::Process => true,
+            Which::Made(handle) => self.made.get(&handle).ok_or(broken("作ったヒープでない"))?.low_fragmentation,
+        };
+        Ok(if low { LOW_FRAGMENTATION } else { 0 })
     }
 
     /// ヒープのブロックの覚え。

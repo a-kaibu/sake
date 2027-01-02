@@ -53,6 +53,8 @@ pub enum Errno {
     NotDirectory,
     /// EISDIR: ディレクトリである。
     IsDirectory,
+    /// ENFILE: 開いたものを置く所が足りない。
+    TooManyInSystem,
     /// EMFILE: 記述子が足りない。
     TooManyOpen,
     /// EFBIG: 大きすぎるファイル。
@@ -192,6 +194,7 @@ impl Errno {
             Errno::Again => 11,
             Errno::NotDirectory => 20,
             Errno::IsDirectory => 21,
+            Errno::TooManyInSystem => 23,
             Errno::TooManyOpen => 24,
             Errno::TooLarge => 27,
             Errno::NoSpace => 28,

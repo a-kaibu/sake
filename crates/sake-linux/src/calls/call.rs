@@ -12,6 +12,8 @@ pub use self::signal::SignalCall;
 pub use self::request::Request;
 mod identity;
 pub use self::identity::IdentityCall;
+mod keys;
+pub use self::keys::KeyCall;
 
 /// 実装しているシステムコール。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -178,6 +180,8 @@ pub enum Call {
     ThreadGroupKill,
     /// 利用者とグループの番号と、権限の呼び出し。
     Identity(IdentityCall),
+    /// 保護の鍵。
+    ProtectionKey(KeyCall),
     /// getrandom。
     Random,
     /// i386 の getrlimit (値の上限が符号つきの 32 ビットの、古いもの)。
