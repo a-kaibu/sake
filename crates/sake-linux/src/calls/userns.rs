@@ -12,6 +12,7 @@ use super::{Failure, Service};
 use crate::calls::values::transfer;
 use crate::calls::files::failure;
 use crate::calls::Piece;
+use crate::thread::file_owner;
 use crate::errno::Errno;
 use crate::input::Input;
 
@@ -71,13 +72,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     /// `setfsuid`・`setfsgid`。答えは替える前の番号で、番号は呼んだプロセスの名前空間のもの。
-    pub(super) fn set_file_owner(&mut self, side: Side, wanted: u32) -> Result<u32, Failure> {
+    pub(super) fn set_file_owner(&self, side: Side, wanted: u32) -> Result<u32, Failure> {
         let (ids, now) = match side {
             Side::User => (self.view().users, self.identity().user),
             Side::Group => (self.view().groups, self.identity().group),
         };
         let capable = self.disk.users.capable(self.process.number()) || self.identity().superuser();
-        self.thread.file_owner(now, ids.global(wanted), capable)?;
+        file_owner(now, ids.global(wanted), capable)?;
         Ok(ids.seen(now))
     }
 

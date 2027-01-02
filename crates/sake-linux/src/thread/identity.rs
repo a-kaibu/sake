@@ -21,33 +21,22 @@ const fn changed(now: Global, wanted: u32, ids: Ids, privileged: bool) -> Result
     }
 }
 
-/// setfsuid・setfsgid の頼みが、ファイルを扱う番号を今の番号のままにするか。
+/// setfsuid(2)・setfsgid(2) の頼みを確かめる。`now` は今の利用者かグループの番号。
 ///
 /// ファイルを扱う番号はいつも利用者 (グループ) の番号と同じなので、特権の無い呼び出しは、どの番号を頼んでも替えない
 /// (許されるのは今の番号だけで、他は黙って断る)。
 ///
 /// # 契約
 /// - 拒む: 特権があり、対応のある別の番号なら、ファイルを扱う番号だけが違う形になる
-/// - 後: 他は何も替えない @test(sake-linux thread::tests::only_the_superuser_changes_identity) @test(runtime_calls_match_linux)
-const fn kept(now: Global, wanted: Option<Global>, privileged: bool) -> Result<(), Case> {
+/// - 後: 何も替えない @test(sake-linux thread::tests::only_the_superuser_changes_identity) @test(runtime_calls_match_linux)
+pub(crate) const fn file_owner(now: Global, wanted: Option<Global>, privileged: bool) -> Result<(), Failure> {
     match wanted {
-        Some(wanted) if privileged && wanted.number() != now.number() => Err(Case::FileIdentity),
+        Some(wanted) if privileged && wanted.number() != now.number() => Err(Failure::Unsupported(Case::FileIdentity)),
         _ => Ok(()),
     }
 }
 
 impl Thread {
-    /// setfsuid(2)・setfsgid(2) の頼みを確かめる。`now` は今の利用者かグループの番号。
-    ///
-    /// # 契約
-    /// - 拒む: [`kept`] の通り
-    pub(crate) const fn file_owner(&self, now: Global, wanted: Option<Global>, privileged: bool) -> Result<(), Failure> {
-        match kept(now, wanted, privileged) {
-            Ok(()) => Ok(()),
-            Err(case) => Err(Failure::Unsupported(case)),
-        }
-    }
-
     /// setuid(2)。実・実効・保存のユーザーはいつも同じ。
     ///
     /// # 契約
