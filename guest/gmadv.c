@@ -17,6 +17,15 @@ IMPORT BOOL WINAPI Ellipse(HDC dc, int l, int t, int r, int b);
 IMPORT BOOL WINAPI RoundRect(HDC dc, int l, int t, int r, int b, int w, int h);
 IMPORT BOOL WINAPI Polygon(HDC dc, const POINT *points, int count);
 IMPORT BOOL WINAPI PatBlt(HDC dc, int x, int y, int w, int h, DWORD rop);
+IMPORT HGDIOBJ WINAPI CreatePen(int style, int width, COLORREF color);
+IMPORT BOOL WINAPI Arc(HDC dc, int l, int t, int r, int b, int x1, int y1, int x2, int y2);
+IMPORT BOOL WINAPI Pie(HDC dc, int l, int t, int r, int b, int x1, int y1, int x2, int y2);
+IMPORT BOOL WINAPI Chord(HDC dc, int l, int t, int r, int b, int x1, int y1, int x2, int y2);
+IMPORT int WINAPI FrameRect(HDC dc, const RECT *rect, HGDIOBJ brush);
+IMPORT BOOL WINAPI InvertRect(HDC dc, const RECT *rect);
+IMPORT BOOL WINAPI DrawFocusRect(HDC dc, const RECT *rect);
+IMPORT HRGN WINAPI CreateRectRgn(int l, int t, int r, int b);
+IMPORT BOOL WINAPI PaintRgn(HDC dc, HRGN rgn);
 IMPORT BOOL WINAPI Rectangle(HDC dc, int l, int t, int r, int b);
 
 IMPORT BOOL WINAPI LineTo(HDC dc, int x, int y);
@@ -62,27 +71,6 @@ static void shown(const CANVAS *c) {
     }
 }
 
-static void sim(const char *name, const CANVAS *c, int fl, int ft, int fr, int fb, int l, int t, int r, int b) {
-    XFORM x;
-    float fx = fl / 10.0f, fy = ft / 10.0f;
-    x.m11 = (r - l) / ((fr - fl) / 10.0f);
-    x.m22 = (b - t) / ((fb - ft) / 10.0f);
-    x.m12 = 0;
-    x.m21 = 0;
-    x.dx = l - fx * x.m11;
-    x.dy = t - fy * x.m22;
-    wash(c, 0);
-    SetGraphicsMode(c->dc, 2);
-    SetWorldTransform(c->dc, &x);
-    SelectObject(c->dc, GetStockObject(6));
-    SelectObject(c->dc, GetStockObject(5));
-    ANSWER(name, Rectangle(c->dc, 2, 2, 18, 12));
-    MoveToEx(c->dc, 2, 2, NULL);
-    LineTo(c->dc, 17, 11);
-    Ellipse(c->dc, 6, 4, 14, 10);
-    shown(c);
-}
-
 static void begin(const CANVAS *c, int pen, int brush) {
     XFORM x = {1, 0, 0, 1, 0, 0};
     wash(c, 0);
@@ -92,53 +80,65 @@ static void begin(const CANVAS *c, int pen, int brush) {
     SelectObject(c->dc, GetStockObject(brush));
 }
 
-static void plain(const CANVAS *c) {
-    static const POINT triangle[3] = {{2, 2}, {20, 5}, {8, 14}};
-    begin(c, 6, 5);
-    ANSWER("rect", Rectangle(c->dc, 2, 2, 18, 12));
-    shown(c);
-    begin(c, 8, 0);
-    ANSWER("rect.nopen", Rectangle(c->dc, 2, 2, 18, 12));
-    shown(c);
-    begin(c, 6, 5);
-    ANSWER("ellipse", Ellipse(c->dc, 2, 2, 18, 12));
-    shown(c);
-    begin(c, 8, 0);
-    ANSWER("ellipse.nopen", Ellipse(c->dc, 2, 2, 18, 12));
-    shown(c);
-    begin(c, 6, 5);
-    ANSWER("round", RoundRect(c->dc, 2, 2, 18, 12, 6, 6));
-    shown(c);
-    begin(c, 6, 5);
-    ANSWER("polygon", Polygon(c->dc, triangle, 3));
-    shown(c);
-    begin(c, 8, 0);
-    ANSWER("polygon.nopen", Polygon(c->dc, triangle, 3));
-    shown(c);
-    begin(c, 6, 5);
-    ANSWER("line", MoveToEx(c->dc, 2, 2, NULL) && LineTo(c->dc, 18, 12));
-    shown(c);
-    begin(c, 8, 0);
-    ANSWER("patblt", PatBlt(c->dc, 2, 2, 16, 10, 0x00F00021));
+static HGDIOBJ wide;
+static HGDIOBJ inside;
+
+/* 図形の番号 shape を、箱 (l, t, r, b) で描く。 */
+static int draw(HDC dc, int shape, int l, int t, int r, int b) {
+    RECT rect;
+    SetRect(&rect, l, t, r, b);
+    switch (shape) {
+    case 0: return Rectangle(dc, l, t, r, b);
+    case 1: return RoundRect(dc, l, t, r, b, 6, 6);
+    case 2: return Ellipse(dc, l, t, r, b);
+    case 3: return Pie(dc, l, t, r, b, 40, 0, 0, 0);
+    case 4: return Chord(dc, l, t, r, b, 40, 0, 0, 0);
+    case 5: return Arc(dc, l, t, r, b, 40, 0, 0, 0);
+    case 6: return FillRect(dc, &rect, (HBRUSH)GetStockObject(0));
+    case 7: return FrameRect(dc, &rect, GetStockObject(0));
+    case 8: return InvertRect(dc, &rect);
+    case 9: return PaintRgn(dc, CreateRectRgn(l, t, r, b));
+    default: return DrawFocusRect(dc, &rect);
+    }
+}
+
+/* pen: 0 は白の細いペン、1 は NULL、2 は太さ 3、3 は太さ 4 の PS_INSIDEFRAME。 */
+static void one(const CANVAS *c, const char *name, int shape, int pen, int l, int t, int r, int b) {
+    static const int STOCKS[2] = {6, 8};
+    begin(c, pen == 1 ? STOCKS[1] : STOCKS[0], pen == 1 ? 0 : 5);
+    if (pen == 2) {
+        SelectObject(c->dc, wide);
+    }
+    if (pen == 3) {
+        SelectObject(c->dc, inside);
+    }
+    ANSWER(name, draw(c->dc, shape, l, t, r, b));
     shown(c);
 }
 
 void entry(void) {
+    static const char *const NAMES[11] = {"rect", "round", "ellipse", "pie", "chord", "arc", "fill", "frame", "invert", "region", "focus"};
+    static const int BOXES[4][4] = {{2, 2, 18, 12}, {3, 2, 16, 15}, {2, 2, 9, 7}, {20, 14, 4, 3}};
     CANVAS c;
+    int shape;
+    int box;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     c = canvas(WIDTH, HEIGHT, 32);
-    sim("same", &c, 0,0,190,150, 0,0,20,16);
-    sim("inclusive", &c, 0,0,190,150, 0,0,19,15);
-    sim("moved", &c, 0,0,190,150, 7,9,26,24);
-    sim("double", &c, 0,0,190,150, 0,0,38,30);
-    sim("half", &c, 0,0,190,150, 3,5,13,13);
-    sim("wide", &c, 0,0,190,150, 0,0,29,15);
-    sim("odd", &c, 0,0,190,150, 1,1,34,24);
-    sim("flipped", &c, 0,0,190,150, 30,24,2,3);
-    sim("frame.offset", &c, 40,30,230,180, 0,0,20,16);
-    sim("frame.offset.double", &c, 40,30,230,180, 4,4,42,34);
-    sim("frame.fraction", &c, 5,5,188,148, 0,0,20,16);
-    sim("frame.fraction.triple", &c, 5,5,188,148, 0,0,47,35);
-    plain(&c);
+    wide = CreatePen(0, 3, 0xFFFFFF);
+    inside = CreatePen(6, 4, 0xFFFFFF);
+    for (box = 0; box < 4; box++) {
+        for (shape = 0; shape < 11; shape++) {
+            const int *at = BOXES[box];
+            line("box", (DWORD)box);
+            one(&c, NAMES[shape], shape, 0, at[0], at[1], at[2], at[3]);
+            if (shape < 6) {
+                one(&c, "null", shape, 1, at[0], at[1], at[2], at[3]);
+            }
+            if (shape < 6 && box < 2) {
+                one(&c, "wide", shape, 2, at[0], at[1], at[2], at[3]);
+                one(&c, "inside", shape, 3, at[0], at[1], at[2], at[3]);
+            }
+        }
+    }
     ExitProcess(42);
 }
