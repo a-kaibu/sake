@@ -6,7 +6,7 @@
 use sake_num::{Clamped, host_len, len64};
 use sake_save::Save;
 
-use super::deflate::Deflate;
+use super::deflate::{Deflate, Effort};
 use super::{Header, Sample, chunk, filter, palette, row_length};
 
 /// 一度に渡すファイルのバイト数。
@@ -16,6 +16,7 @@ const PIECE: usize = 0x1_0000;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Writer {
     sample: Sample,
+    effort: Effort,
     /// まだ受け取っていない行の数。
     left: u32,
     /// 直前の行。長さは行のバイト数。
@@ -56,8 +57,9 @@ impl Writer {
             chunk(&mut out, *b"pHYs", &density)?;
         }
         let filtered = row.checked_add(1)?.checked_mul(host_len(height))?;
-        let deflate = Deflate::new(filtered, header.sample.effort());
-        Some(Writer { sample: header.sample, left: height, above: vec![0; row], deflate, unsent: out, sent: 0 })
+        let effort = header.sample.effort(header.filtering);
+        let deflate = Deflate::new(filtered, effort);
+        Some(Writer { sample: header.sample, effort, left: height, above: vec![0; row], deflate, unsent: out, sent: 0 })
     }
 
     /// 次の行を足し、書き出せるようになったファイルの区切りを返す。行の途中で切れているか、高さを越えれば `None`。
@@ -70,7 +72,7 @@ impl Writer {
         }
         let count = u32::clamped(rows.len().checked_div(self.above.len())?);
         self.left = self.left.checked_sub(count)?;
-        let filtered = filter::rows(rows, &mut self.above, self.sample);
+        let filtered = filter::rows(rows, &mut self.above, (self.sample, self.effort));
         // 流れを閉じるのは finish。閉じて出るバイトは、そこまで書き出さない。
         self.deflate.feed(&filtered, false)?;
         self.packed()?;
