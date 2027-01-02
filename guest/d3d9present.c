@@ -71,6 +71,10 @@ static void device(DWORD swap, DWORD w, DWORD h) {
     static const RECT cut = {8, 8, 40, 24}, place = {4, 4, 36, 28}, small = {30, 10, 46, 22}, same = {8, 8, 24, 20};
     static const RECT over = {50, 40, 80, 60}, away = {40, 30, 90, 80}, under = {-8, -8, 24, 16}, empty = {10, 10, 10, 20};
     static const RECT turned = {20, 20, 10, 10}, outside = {100, 100, 120, 120};
+    /* 端の切り落としが割り切れない矩形と、両方が外へ出る矩形。 */
+    static const RECT left = {-7, -5, 24, 16}, wide = {-7, -5, 70, 55}, far = {-3, 0, 13, 48}, big = {-5, -7, 70, 60};
+    static const REGION none = {32, 1, 0, 0, {0, 0, 0, 0}, {{0, 0, 0, 0}, {0, 0, 0, 0}}};
+    static const REGION spill = {32, 1, 1, 16, {-10, -10, 200, 12}, {{-10, -10, 200, 12}, {0, 0, 0, 0}}};
     static const REGION one = {32, 1, 1, 16, {2, 2, 20, 20}, {{2, 2, 20, 20}, {0, 0, 0, 0}}};
     static const REGION two = {32, 1, 2, 32, {0, 0, 60, 44}, {{0, 0, 8, 8}, {50, 36, 60, 44}}};
     DWORD words[14];
@@ -107,6 +111,17 @@ static void device(DWORD swap, DWORD w, DWORD h) {
     present("dest outside", w, h, NULL, &outside, NULL);
     present("one region", w, h, NULL, NULL, &one);
     present("two regions", w, h, NULL, NULL, &two);
+    present("source left", w, h, &left, NULL, NULL);
+    present("dest left", w, h, NULL, &left, NULL);
+    present("source wide", w, h, &wide, NULL, NULL);
+    present("dest wide", w, h, NULL, &wide, NULL);
+    present("both out", w, h, &over, &away, NULL);
+    present("both under", w, h, &far, &big, NULL);
+    present("no region", w, h, NULL, NULL, &none);
+    present("spilled region", w, h, NULL, NULL, &spill);
+    present("region cut", w, h, &cut, NULL, &one);
+    present("region place", w, h, NULL, &place, &one);
+    present("region moved", w, h, &same, &small, &one);
     d3d_release("dev.release", dev);
     dev = NULL;
 }
