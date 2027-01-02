@@ -82,7 +82,7 @@ const fn look(kind: u64) -> Option<Look> {
 }
 
 /// アプリの状態。
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(super) struct App {
     page: AppKit,
     /// デリゲート (無ければ 0)。

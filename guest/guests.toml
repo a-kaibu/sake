@@ -1152,6 +1152,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipcba"
+about = "GdipCloneBitmapArea の長方形と形式と旗"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -15916,6 +15922,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "drawradio"
+about = "DrawFrameControl のラジオボタンを描くゲスト (`guest/drawradio.c`)。"
+golden = true
+exit = 42
+behaviors = "none"
+codepage = 1252
+
+[[guest]]
 name = "drawcheck"
 about = "DrawFrameControl のチェックボックスを描くゲスト (`guest/drawcheck.c`)。"
 golden = true
@@ -17031,6 +17045,18 @@ golden = true
 [[guest]]
 name = "x64crtbegin"
 about = "x64 の msvcrt の _beginthread と _endthread のゲスト (`guest/x64crtbegin.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "crtmbstr"
+about = "msvcrt の多バイトの文字列 (_mbs*) のゲスト (`guest/crtmbstr.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "x64crtmbstr"
+about = "x64 の msvcrt の多バイトの文字列のゲスト (`guest/x64crtmbstr.c`)。"
 golden = true
 machine = "x64"
 
