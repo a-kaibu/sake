@@ -12,8 +12,6 @@ const KNOWN: [(u64, u64); 74] = [
     (108, 1), (109, 1), (113, 1), (115, 1), (116, 600), (118, 200_112), (120, 32), (121, 4), (124, 1),
     (125, 1), (126, 4), (127, 30), (128, 8), (129, 8), (130, 32), (131, 128),
 ];
-/// 無い名前のうち、名前のある範囲にあるもの。
-const MISSING: [core::ops::RangeInclusive<u64>; 3] = [53..=55, 117..=117, 132..=199];
 /// 名前の番号の上限。これより大きい番号は、macOS にも無い。
 const NAMES: u64 = 200;
 /// `_SC_PHYS_PAGES`。機械の大きさで変わる。
@@ -39,13 +37,19 @@ pub enum Answer {
 #[must_use]
 pub fn answer(name: i32) -> Answer {
     let Ok(name) = u64::try_from(name) else { return Answer::Unknown };
-    if name == 0 || name > NAMES || MISSING.iter().any(|missing| missing.contains(&name)) {
+    // (53-55・117・132-199 は、名前のある範囲の中の無い名前)
+    if name == 0 || name > NAMES || matches!(name, 53..=55 | 117 | 132..=199) {
         return Answer::Unknown;
     }
     match KNOWN.iter().find(|(known, _)| *known == name) {
         Some((_, value)) => Answer::Value(*value),
-        None if name == PHYSICAL_PAGES => Answer::Unmeasured,
-        None => Answer::Unlimited,
+        None => {
+            if name == PHYSICAL_PAGES {
+                Answer::Unmeasured
+            } else {
+                Answer::Unlimited
+            }
+        }
     }
 }
 
