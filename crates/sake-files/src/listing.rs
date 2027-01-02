@@ -74,7 +74,7 @@ impl<S: Store> Files<S> {
         let id = match description.target {
             Target::Node(id) => id,
             Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => return Err(Refusal::NotSupported.into()),
-            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Terminal { .. } => return Err(Refusal::NotDirectory.into()),
+            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Listener(_) | Target::Terminal { .. } => return Err(Refusal::NotDirectory.into()),
             Target::Outside(_) => return Err(Failure::Unmeasured(Case::Outside)),
         };
         if self.tree.kind(id)? != Kind::Directory || size == 0 {
@@ -133,7 +133,7 @@ impl<S: Store> Files<S> {
         let description = self.table.description(fd)?;
         let id = match description.target {
             Target::Node(id) => id,
-            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Terminal { .. } => return Err(Refusal::NotDirectory.into()),
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Listener(_) | Target::Terminal { .. } => return Err(Refusal::NotDirectory.into()),
         };
         self.tree.directory(id)?;
         if !self.tree.numbered(id)? {

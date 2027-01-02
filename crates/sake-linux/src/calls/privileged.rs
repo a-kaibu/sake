@@ -22,18 +22,18 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 拒む: 引数の誤りはその errno、他は EPERM。特権のある利用者なら扱わない使い方
-    /// - 後: 成功するのは、名前空間を作らない `unshare` だけ @test(processes_behave_like_linux)
+    /// - 後: 成功するのは、`chroot` と `unshare` だけ @test(processes_behave_like_linux)
     pub(super) fn privileged(&mut self, wanted: Privileged, request: &super::Request) -> Result<u64, Failure> {
         let [first, second, third, _, fifth, _] = request.arguments;
         if self.identity().superuser() {
             return Err(Failure::Unsupported(Case::Administration));
         }
         match wanted {
-            // (名前空間の権限があれば根を替えられる。根の切り替えはまだ持たないので、扱わない使い方)
-            Privileged::ChangeRoot if self.capable() => return Err(Failure::Unsupported(Case::Administration)),
             Privileged::ChangeRoot => {
                 let name = self.name_at(first)?;
-                self.disk.files.searchable(Path::here(&name)).map_err(failure)?;
+                let allowed = self.owns_current();
+                self.disk.files.change_root(Path::here(&name), allowed).map_err(failure)?;
+                return Ok(0);
             }
             Privileged::Mount => {
                 // (型、元、設定の順に写してから、置く先をたどる)

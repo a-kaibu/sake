@@ -96,6 +96,12 @@ pub enum Export {
     SheetDialog,
     /// sakeuser32 の EraseAgain。
     EraseAgain,
+    /// IsDialogMessageA。
+    IsDialogMessage,
+    /// GetKeyState。
+    KeyState,
+    /// PostMessageA。
+    Post,
 }
 
 impl Export {
@@ -146,6 +152,9 @@ impl Export {
             Self::FinishDialog => "FinishDialog",
             Self::SheetDialog => "SheetDialog",
             Self::EraseAgain => "EraseAgain",
+            Self::IsDialogMessage => "IsDialogMessageA",
+            Self::KeyState => "GetKeyState",
+            Self::Post => "PostMessageA",
         }
     }
 
@@ -181,7 +190,10 @@ impl Export {
             | Self::ControlId
             | Self::Enable
             | Self::IsChild
-            | Self::SetLong => Library::User32,
+            | Self::SetLong
+            | Self::IsDialogMessage
+            | Self::KeyState
+            | Self::Post => Library::User32,
         }
     }
 }
