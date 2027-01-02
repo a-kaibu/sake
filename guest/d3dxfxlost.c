@@ -287,6 +287,13 @@ static void block_list(void) {
     lost("lost after another");
     said("DeleteParameterBlock 0", METHOD(effect, 76, BLOCK)(effect, made[0]));
     lost("lost after delete 0");
+    said("BeginParameterBlock", METHOD(effect, 73, EFFECT_PLAIN)(effect));
+    set("t", &pooled[3]);
+    lost("lost while recording with blocks");
+    said("DeleteParameterBlock 2", METHOD(effect, 76, BLOCK)(effect, made[2]));
+    lost("lost after delete while recording");
+    made[1] = METHOD(effect, 74, ENDED)(effect);
+    lost("lost after end");
     released();
 }
 
