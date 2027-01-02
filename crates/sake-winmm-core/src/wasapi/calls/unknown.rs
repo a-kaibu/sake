@@ -4,10 +4,11 @@ use sake_save::Save;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::Va;
 use sake_winapi::invoke::Slot;
+use sake_winapi::portable::{InterfaceAt, WordOut};
 use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
 
 use super::listeners::{counted, withdraw};
-use super::{AudioCase, E_NOINTERFACE, Endpoints, Gone, S_OK, Wanting, put, refused, thing};
+use super::{AudioCase, E_NOINTERFACE, Endpoints, Gone, S_OK, Wanting, give, refused, thing};
 use crate::wasapi::audio::Audio;
 use crate::wasapi::objects::{Face, Thing, Wanted};
 use crate::wasapi::stream::Stream;
@@ -18,7 +19,7 @@ pub struct Queried {
     /// 主なポインタ。
     main: u32,
     /// 出力先。
-    out: u32,
+    out: WordOut,
     /// 作る面。
     face: Face,
 }
@@ -26,7 +27,7 @@ pub struct Queried {
 /// 参照を一つ増やして `found` を書き、S_OK。
 fn hand(state: &mut Endpoints<'_>, Queried { main, out, .. }: Queried, found: u32) -> Result<Step<Wanting, Queried>, Halt> {
     state.audio.things.add(main)?;
-    put(&mut state.guest, Va::new(out), &found.to_le_bytes())?;
+    give(&mut state.guest, out, found)?;
     Ok(Step::Done(Answer::new(S_OK)))
 }
 
@@ -34,7 +35,7 @@ fn hand(state: &mut Endpoints<'_>, Queried { main, out, .. }: Queried, found: u3
 pub struct QueryInterface;
 
 impl Operation for QueryInterface {
-    type Args = (ComObject, Va, Va);
+    type Args = (ComObject, Va, WordOut);
     type State<'a> = Endpoints<'a>;
     type Ask = Wanting;
     type Next = Queried;
@@ -44,7 +45,7 @@ impl Operation for QueryInterface {
         let bytes = refuse_fault(state.guest.read::<16>(iid), AudioCase::UnreadableArgument)?;
         let wanted = Wanted::of(&bytes).ok_or(Halt::Refused(AudioCase::Interface.into()))?;
         let face = thing.face(wanted);
-        let queried = Queried { main, out: out.get(), face };
+        let queried = Queried { main, out, face };
         match face {
             Face::Main => hand(&mut state, queried, main),
             Face::Second | Face::Third => {
@@ -125,7 +126,7 @@ pub struct Released {
     /// 残りの数。
     refs: u32,
     /// Release する相手。
-    listeners: Vec<u32>,
+    listeners: Vec<InterfaceAt>,
 }
 
 /// IUnknown::Release — 0 になれば消し、持っていた参照も減らす。
