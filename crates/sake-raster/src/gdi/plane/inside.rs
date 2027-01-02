@@ -40,7 +40,7 @@ impl Frame {
 mod tests {
     use proptest::prelude::*;
 
-    use super::{Boxing, Diameter, Frame, Turn};
+    use super::{Diameter, Frame, Turn};
     use crate::gdi::arc::Reach;
     use crate::gdi::region::Area;
 

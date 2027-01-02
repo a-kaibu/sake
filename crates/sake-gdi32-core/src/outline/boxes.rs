@@ -91,7 +91,8 @@ fn draw_rectangle(lent: &mut Drawing<'_>, paper: &Paper, turn: Turn, corners: Co
     }
     let figure = if within {
         let Some(outer) = Frame::of_pixels(area, Reach::Framed, turn) else { return Ok(()) };
-        framed_within(inside_diameter(Some(&pen))?, Some(outer))?.map_or(figure, |frame| Figure::rectangle(&frame))
+        let Some(frame) = framed_within(inside_diameter(Some(&pen))?, Some(outer))? else { return Ok(()) };
+        Figure::rectangle(&frame)
     } else {
         figure
     };

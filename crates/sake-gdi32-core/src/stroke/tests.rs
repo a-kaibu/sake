@@ -6,7 +6,7 @@ use sake_num::Clamped as _;
 use sake_ordered::BTreeMap;
 use sake_raster::gdi::figure::{Figure, Spot};
 use sake_raster::gdi::map::{Mapping, Mode, Side, Tip};
-use sake_raster::gdi::wide::{Cap, Diameter, Join, Nib, Uncut};
+use sake_raster::gdi::wide::{Diameter, Uncut};
 use sake_winapi::guest::Guest;
 use sake_winapi::step::Halt;
 
@@ -189,13 +189,15 @@ proptest! {
 proptest! {
     /// 丸い図形を内へ寄せる直径は、太い PS_INSIDEFRAME のペンだけが持ち、測った直径 (縦横が同じ偶数) をそのまま返して他は断る。
     #[test]
-    fn only_a_wide_inside_frame_pen_has_an_inside_diameter(style in 0u32..7, width in 1u32..6, spread in proptest::option::of((1u32..12, 1u32..12))) {
+    fn only_a_wide_inside_frame_pen_has_an_inside_diameter(style in 0u32..7, width in 1u32..6, spread in proptest::option::of((1u32..48, 1u32..48))) {
         let spread = spread.map(|(across, down)| Diameter { across, down });
         let pen = PenDraw { style, width, spread, ..PenDraw::ABSENT };
+        prop_assert_eq!(pen.frames_inside(), width > 1 && style == 6);
         let found = inside_diameter(Some(&pen));
         match (width > 1 && style == 6, spread) {
-            (true, Some(diameter)) => prop_assert!(matches!(found, Ok(Some(given)) if given == diameter)),
-            (true, None) => prop_assert!(found.is_err()),
+            (true, Some(diameter)) if diameter.across >= 24 && diameter.down >= 24 => prop_assert!(matches!(found, Ok(Some(given)) if given == diameter)),
+            (true, Some(diameter)) if diameter.across < 24 && diameter.down < 24 => prop_assert!(matches!(found, Ok(None))),
+            (true, _) => prop_assert!(found.is_err()),
             (false, _) => prop_assert!(matches!(found, Ok(None))),
         }
         prop_assert!(matches!(inside_diameter(None), Ok(None)));
