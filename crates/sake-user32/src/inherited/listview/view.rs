@@ -206,7 +206,7 @@ pub(super) fn set_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Re
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(super) fn drawn(ctx: &mut Ctx<'_, '_, User>, window: Hwnd, list: Hwnd, draws: Vec<Draw<Hgdi>>) -> Result<(), End> {
     let font = font_of(ctx, list)?;
-    let clip = crate::seq::update_or_whole(ctx, window)?;
+    let clip = crate::seq::outgoing::update_or_whole(ctx, window)?;
     let dc = crate::needs::window_dc(ctx, window, Some(clip))?;
     crate::needs::select_font(ctx, dc, font.0);
     crate::needs::draw_look(ctx, dc, &crate::control::look::all(draws))?;

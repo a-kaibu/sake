@@ -212,6 +212,15 @@ pub(crate) fn update_or_whole(ctx: &Ctx<'_, '_, User>, window: Hwnd) -> Result<R
     Ok(if update.is_empty() { Region::rect(super::window_bounds(ctx, window)?) } else { update })
 }
 
+/// 消去を求められていれば (`erase`)、`hwnd` へ WM_ERASEBKGND を送る段。
+///
+/// # 契約
+/// - 後: 上の通り @test(sake::guests listrepaint::the_default_host_matches_windows)
+pub(crate) fn erasing(hwnd: Hwnd, erase: bool) -> Vec<super::Step> {
+    let send = Send { hwnd, message: crate::defproc::WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) };
+    if erase { vec![super::Step::Send(send)] } else { Vec::new() }
+}
+
 /// ILD_TRANSPARENT。
 const TRANSPARENT: u32 = 1;
 /// ILD_SELECTED。

@@ -17,13 +17,12 @@ mod answers;
 mod calc;
 mod effect;
 mod focus;
-mod outgoing;
+pub(crate) mod outgoing;
 mod param;
 mod place;
 pub(crate) mod step;
 
 pub use outgoing::Words;
-pub(crate) use outgoing::update_or_whole;
 
 pub(super) use self::coords::{needs_paint, window_bounds};
 pub(super) use self::focus::{focus_after_activation, refocus, release};

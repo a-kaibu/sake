@@ -52,7 +52,7 @@ pub(super) fn framing(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Ste
 /// - 失敗: 変えうる ctx — 問うたことを覚えた後で止まる
 pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let update = ctx.dll().paints.get(hwnd).ok_or(sake::win::state("描く一覧が無い"))?;
-    let painted = crate::derived::paint::erasing(hwnd, update.erase);
+    let painted = crate::seq::outgoing::erasing(hwnd, update.erase);
     let cells = super::cells::steps(ctx, hwnd)?;
     let list = state_of(ctx.dll_mut(), hwnd)?;
     // 見出しは一覧より先に描く (guest/listgrow.golden の WM_PAINT の中の見出し)。
