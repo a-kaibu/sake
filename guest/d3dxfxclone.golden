@@ -1,0 +1,681 @@
+d3dxfxclone: start
+  AddRef
+  CreatePixelShader p p
+made shader=0x00000001
+code bytes=0x0000002c
+  CreateVertexShader p p
+made shader=0x00000002
+code bytes=0x00000014
+  CreateVertexShader p p
+made shader=0x00000003
+code bytes=0x00000420
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+D3DXCreateEffect = 0x00000000
+null device=0x00000000
+null device: CloneEffect = 0x8876086c
+out untouched
+null out = 0x8876086c
+fresh  AddRef
+  vertex AddRef
+  pixel AddRef
+  vertex AddRef
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  vertex AddRef
+  vertex Release
+  pixel AddRef
+  pixel Release
+: CloneEffect = 0x00000000
+out=0x00000001
+same object=0x00000000
+fresh clone:
+GetValue = 0x00000000
+    one
+     0x40e00000
+GetValue = 0x00000000
+    v
+     0x3f800000 0x3f800000 0x3f800000 0x3f800000 0x40000000 0x40000000 0x40000000 0x40000000
+     0x40400000 0x40400000 0x40400000 0x40400000 0x40800000 0x40800000 0x40800000 0x40800000
+GetValue = 0x00000000
+    f
+     0x3f800000 0x40000000 0x40400000
+GetString = 0x00000000
+name=hello
+GetTexture = 0x00000000
+texture 0=0x00000000
+texture 1=0x00000000
+technique 0=0x00000001
+technique 1=0x00000000
+GetStateManager = 0x00000000
+manager=0x00000000
+fresh
+  vertex Release
+  pixel Release
+  vertex Release
+  Release
+Release=0x00000000
+SetFloat = 0x00000000
+SetValue = 0x00000000
+SetValue = 0x00000000
+SetString = 0x00000000
+  texture 0x00000002 AddRef
+SetTexture = 0x00000000
+SetTechnique = 0x8876086c
+  manager AddRef
+SetStateManager = 0x00000000
+BeginParameterBlock = 0x00000000
+SetFloat = 0x00000000
+block=0x00000001
+written  AddRef
+  vertex AddRef
+  pixel AddRef
+  vertex AddRef
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  texture 0x00000002 AddRef
+  vertex AddRef
+  vertex Release
+  pixel AddRef
+  pixel Release
+: CloneEffect = 0x00000000
+out=0x00000001
+source:
+GetValue = 0x00000000
+    one
+     0x42c80000
+GetValue = 0x00000000
+    v
+     0x43480000 0x43490000 0x434a0000 0x434b0000 0x434c0000 0x434d0000 0x434e0000 0x434f0000
+     0x43500000 0x43510000 0x43520000 0x43530000 0x43540000 0x43550000 0x43560000 0x43570000
+GetValue = 0x00000000
+    f
+     0x43960000 0x43968000 0x43970000
+GetString = 0x00000000
+name=cloned
+  texture 0x00000002 AddRef
+GetTexture = 0x00000000
+texture 0=0x00000000
+texture 1=0x00000001
+  texture 0x00000002 Release
+technique 0=0x00000001
+technique 1=0x00000000
+  manager AddRef
+GetStateManager = 0x00000000
+manager=0x00000001
+  manager Release
+clone:
+GetValue = 0x00000000
+    one
+     0x42c80000
+GetValue = 0x00000000
+    v
+     0x43480000 0x43490000 0x434a0000 0x434b0000 0x434c0000 0x434d0000 0x434e0000 0x434f0000
+     0x43500000 0x43510000 0x43520000 0x43530000 0x43540000 0x43550000 0x43560000 0x43570000
+GetValue = 0x00000000
+    f
+     0x43960000 0x40000000 0x40400000
+GetString = 0x00000000
+name=cloned
+  texture 0x00000002 AddRef
+GetTexture = 0x00000000
+texture 0=0x00000000
+texture 1=0x00000001
+  texture 0x00000002 Release
+technique 0=0x00000001
+technique 1=0x00000000
+GetStateManager = 0x00000000
+manager=0x00000000
+same handle=0x00000000
+GetFloat by source handle = 0x00000000
+got=0x42c80000
+source block on clone: ApplyParameterBlock = 0x8876086c
+SetFloat = 0x00000000
+GetValue = 0x00000000
+    one
+     0x42c80000
+SetFloat = 0x00000000
+GetValue = 0x00000000
+    one
+     0x43fa0000
+  manager Release
+SetStateManager null = 0x00000000
+source passes:
+Begin = 0x00000000
+  SetVertexShader p
+  SetVertexShaderConstantF 0x00000000 p 0x00000001
+    constants
+     0x4514e000 0x45158000 0x45162000 0x4516c000
+  SetPixelShader p
+BeginPass = 0x00000000
+EndPass = 0x00000000
+End = 0x00000000
+clone passes:
+Begin = 0x00000000
+  SetVertexShader p
+  SetVertexShaderConstantF 0x00000000 p 0x00000001
+    constants
+     0x45023000 0x4502d000 0x45037000 0x45041000
+  SetPixelShader p
+BeginPass = 0x00000000
+EndPass = 0x00000000
+End = 0x00000000
+clone passes again:
+Begin = 0x00000000
+  SetVertexShader p
+  SetVertexShaderConstantF 0x00000000 p 0x00000001
+    constants
+     0x45023000 0x4502d000 0x45037000 0x45041000
+  SetPixelShader p
+BeginPass = 0x00000000
+EndPass = 0x00000000
+End = 0x00000000
+source
+  vertex Release
+  pixel Release
+  vertex Release
+  texture 0x00000002 Release
+  Release
+Release=0x00000000
+clone after source:
+GetValue = 0x00000000
+    one
+     0x43fa0000
+GetValue = 0x00000000
+    v
+     0x43480000 0x43490000 0x434a0000 0x434b0000 0x434c0000 0x434d0000 0x434e0000 0x434f0000
+     0x43500000 0x43510000 0x43520000 0x43530000 0x43540000 0x43550000 0x43560000 0x43570000
+GetValue = 0x00000000
+    f
+     0x43960000 0x40000000 0x40400000
+GetString = 0x00000000
+name=cloned
+  texture 0x00000002 AddRef
+GetTexture = 0x00000000
+texture 0=0x00000000
+texture 1=0x00000001
+  texture 0x00000002 Release
+technique 0=0x00000001
+technique 1=0x00000000
+GetStateManager = 0x00000000
+manager=0x00000000
+clone of clone  AddRef
+  vertex AddRef
+  pixel AddRef
+  vertex AddRef
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  texture 0x00000002 AddRef
+  vertex AddRef
+  vertex Release
+  pixel AddRef
+  pixel Release
+: CloneEffect = 0x00000000
+out=0x00000001
+clone
+  vertex Release
+  pixel Release
+  vertex Release
+  texture 0x00000002 Release
+  Release
+Release=0x00000000
+second:
+GetValue = 0x00000000
+    one
+     0x43fa0000
+GetValue = 0x00000000
+    v
+     0x43480000 0x43490000 0x434a0000 0x434b0000 0x434c0000 0x434d0000 0x434e0000 0x434f0000
+     0x43500000 0x43510000 0x43520000 0x43530000 0x43540000 0x43550000 0x43560000 0x43570000
+GetValue = 0x00000000
+    f
+     0x43960000 0x40000000 0x40400000
+GetString = 0x00000000
+name=cloned
+  texture 0x00000002 AddRef
+GetTexture = 0x00000000
+texture 0=0x00000000
+texture 1=0x00000001
+  texture 0x00000002 Release
+technique 0=0x00000001
+technique 1=0x00000000
+GetStateManager = 0x00000000
+manager=0x00000000
+second
+  vertex Release
+  pixel Release
+  vertex Release
+  texture 0x00000002 Release
+  Release
+Release=0x00000000
+  AddRef
+  CreatePixelShader p p
+made shader=0x00000004
+code bytes=0x0000002c
+  CreateVertexShader p p
+made shader=0x00000005
+code bytes=0x00000014
+  CreateVertexShader p p
+made shader=0x00000006
+code bytes=0x00000420
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+D3DXCreateEffect = 0x00000000
+Begin = 0x00000000
+  SetVertexShader p
+  SetVertexShaderConstantF 0x00000000 p 0x00000001
+    constants
+     0x42040000 0x42040000 0x42040000 0x42040000
+  SetPixelShader p
+BeginPass = 0x00000000
+inside pass  AddRef
+  vertex AddRef
+  pixel AddRef
+  vertex AddRef
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  vertex AddRef
+  vertex Release
+  pixel AddRef
+  pixel Release
+: CloneEffect = 0x00000000
+out=0x00000001
+clone CommitChanges = 0x00000000
+clone EndPass = 0x8876086c
+End = 0x00000000
+inside pass clone
+  vertex Release
+  pixel Release
+  vertex Release
+  Release
+Release=0x00000000
+EndPass = 0x00000000
+End = 0x00000000
+BeginParameterBlock = 0x00000000
+SetFloat = 0x00000000
+recording  AddRef
+  vertex AddRef
+  pixel AddRef
+  vertex AddRef
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  vertex AddRef
+  vertex Release
+  pixel AddRef
+  pixel Release
+: CloneEffect = 0x00000000
+out=0x00000001
+GetValue = 0x00000000
+    one
+     0x40e00000
+SetFloat = 0x00000000
+GetValue = 0x00000000
+    one
+     0x44480000
+clone end=0x00000000
+recording clone
+  vertex Release
+  pixel Release
+  vertex Release
+  Release
+Release=0x00000000
+source end=0x00000001
+source: ApplyParameterBlock = 0x00000000
+other device  [other]
+  AddRef
+  [other]
+  CreatePixelShader p p
+made shader=0x00000007
+code bytes=0x0000002c
+  [other]
+  CreateVertexShader p p
+made shader=0x00000008
+code bytes=0x00000014
+  [other]
+  CreateVertexShader p p
+made shader=0x00000009
+code bytes=0x00000420
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  vertex Release
+  [other]
+  CreateVertexShader p p
+made shader=0x0000000a
+code bytes=0x00000014
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  pixel Release
+  [other]
+  CreatePixelShader p p
+made shader=0x0000000b
+code bytes=0x0000002c
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  vertex Release
+  [other]
+  CreateVertexShader p p
+made shader=0x0000000c
+code bytes=0x00000420
+  Release
+  vertex Release
+  [other]
+  CreateVertexShader p p
+made shader=0x0000000d
+code bytes=0x00000014
+  pixel Release
+  [other]
+  CreatePixelShader p p
+made shader=0x0000000e
+code bytes=0x0000002c
+: CloneEffect = 0x00000000
+out=0x00000001
+source
+  vertex Release
+  pixel Release
+  vertex Release
+  Release
+Release=0x00000000
+other passes:
+Begin = 0x00000000
+  [other]
+  SetVertexShader p
+  [other]
+  SetVertexShaderConstantF 0x00000000 p 0x00000001
+    constants
+     0x42040000 0x42040000 0x42040000 0x42040000
+  [other]
+  SetPixelShader p
+BeginPass = 0x00000000
+EndPass = 0x00000000
+End = 0x00000000
+other
+  vertex Release
+  pixel Release
+  vertex Release
+  [other]
+  Release
+Release=0x00000000
+flags=0x00000800
+  AddRef
+  CreatePixelShader p p
+made shader=0x0000000f
+code bytes=0x0000002c
+  CreateVertexShader p p
+made shader=0x00000010
+code bytes=0x00000014
+  CreateVertexShader p p
+made shader=0x00000011
+code bytes=0x00000420
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+D3DXCreateEffect = 0x00000000
+flagged: CloneEffect = 0x80004005
+out untouched
+flagged
+  vertex Release
+  pixel Release
+  vertex Release
+  Release
+Release=0x00000000
+flags=0x00000001
+  AddRef
+  CreatePixelShader p p
+made shader=0x00000012
+code bytes=0x0000002c
+  CreateVertexShader p p
+made shader=0x00000013
+code bytes=0x00000014
+  CreateVertexShader p p
+made shader=0x00000014
+code bytes=0x00000420
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+D3DXCreateEffect = 0x00000000
+flagged  AddRef
+  vertex AddRef
+  pixel AddRef
+  vertex AddRef
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  vertex AddRef
+  vertex Release
+  pixel AddRef
+  pixel Release
+: CloneEffect = 0x00000000
+out=0x00000001
+flagged clone:
+GetValue = 0x00000000
+    one
+     0x40e00000
+GetValue = 0x00000000
+    v
+     0x3f800000 0x3f800000 0x3f800000 0x3f800000 0x40000000 0x40000000 0x40000000 0x40000000
+     0x40400000 0x40400000 0x40400000 0x40400000 0x40800000 0x40800000 0x40800000 0x40800000
+GetValue = 0x00000000
+    f
+     0x3f800000 0x40000000 0x40400000
+GetString = 0x00000000
+name=hello
+GetTexture = 0x00000000
+texture 0=0x00000000
+texture 1=0x00000000
+technique 0=0x00000001
+technique 1=0x00000000
+GetStateManager = 0x00000000
+manager=0x00000000
+flagged passes:
+Begin = 0x00000000
+  SetVertexShader p
+  SetVertexShaderConstantF 0x00000000 p 0x00000001
+    constants
+     0x42040000 0x42040000 0x42040000 0x42040000
+  SetPixelShader p
+BeginPass = 0x00000000
+EndPass = 0x00000000
+End = 0x00000000
+flagged clone
+  vertex Release
+  pixel Release
+  vertex Release
+  Release
+Release=0x00000000
+flagged
+  vertex Release
+  pixel Release
+  vertex Release
+  Release
+Release=0x00000000
+flags=0x00000002
+  AddRef
+  CreatePixelShader p p
+made shader=0x00000015
+code bytes=0x0000002c
+  CreateVertexShader p p
+made shader=0x00000016
+code bytes=0x00000014
+  CreateVertexShader p p
+made shader=0x00000017
+code bytes=0x00000420
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+D3DXCreateEffect = 0x00000000
+flagged  AddRef
+  vertex AddRef
+  pixel AddRef
+  vertex AddRef
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  vertex AddRef
+  vertex Release
+  pixel AddRef
+  pixel Release
+: CloneEffect = 0x00000000
+out=0x00000001
+flagged clone:
+GetValue = 0x00000000
+    one
+     0x40e00000
+GetValue = 0x00000000
+    v
+     0x3f800000 0x3f800000 0x3f800000 0x3f800000 0x40000000 0x40000000 0x40000000 0x40000000
+     0x40400000 0x40400000 0x40400000 0x40400000 0x40800000 0x40800000 0x40800000 0x40800000
+GetValue = 0x00000000
+    f
+     0x3f800000 0x40000000 0x40400000
+GetString = 0x00000000
+name=hello
+GetTexture = 0x00000000
+texture 0=0x00000000
+texture 1=0x00000000
+technique 0=0x00000001
+technique 1=0x00000000
+GetStateManager = 0x00000000
+manager=0x00000000
+flagged passes:
+Begin = 0x00000000
+  SetVertexShader p
+  SetVertexShaderConstantF 0x00000000 p 0x00000001
+    constants
+     0x42040000 0x42040000 0x42040000 0x42040000
+  SetPixelShader p
+BeginPass = 0x00000000
+EndPass = 0x00000000
+End = 0x00000000
+flagged clone
+  vertex Release
+  pixel Release
+  vertex Release
+  Release
+Release=0x00000000
+flagged
+  vertex Release
+  pixel Release
+  vertex Release
+  Release
+Release=0x00000000
+d3dxfxclone: end
