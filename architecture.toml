@@ -1105,7 +1105,7 @@ process_globals = []
 
 [component.sake-raster]
 about = "画素と 3D の描画の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["smallvec", "flux-rs", "libm", "num-traits", "sake-cpu", "sake-geom", "sake-mem", "sake-num", "sake-save", "sake-ordered"]
+dependencies = ["smallvec", "flux-rs", "libm", "num-traits", "sake-cpu", "sake-geom", "sake-mem", "sake-num", "sake-save", "sake-ordered", "wide"]
 optional = ["proptest"]
 unsafe = false
 # GPU と比べる命令の並びは、試験が標準出力へ出して sake-ci gpu が受け取る。本体は I/O に触れない。
