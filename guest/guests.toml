@@ -11244,6 +11244,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dmap"
+about = "Direct2D の CPU で読むビットマップの Map のゲスト (`guest/d2dmap.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dmake1"
 about = "Direct2D の CreateBitmap1 のゲスト (`guest/d2dmake1.c`)。"
 golden = true
@@ -19557,6 +19563,14 @@ codepage = 1252
 [[guest]]
 name = "d3dxfxblock"
 about = "ID3DXEffect のパラメーターブロックのゲスト (`guest/d3dxfxblock.c`)。"
+golden = true
+behaviors = "none"
+safeseh = false
+codepage = 1252
+
+[[guest]]
+name = "d3dxfxlost"
+about = "ID3DXEffect の OnLostDevice のテクスチャのゲスト (`guest/d3dxfxlost.c`)。"
 golden = true
 behaviors = "none"
 safeseh = false

@@ -191,8 +191,8 @@ pub static ID2D1BITMAP: Interface = Interface {
         Slot::Missing("ID2D1Bitmap::GetColorContext"),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::GetOptions", narrow pure(held) held_calls::get_options)),
         Slot::Api(api!(D2d1, "ID2D1Bitmap::GetSurface", narrow step(surfacing) GetSurface)),
-        Slot::Missing("ID2D1Bitmap::Map"),
-        Slot::Missing("ID2D1Bitmap::Unmap"),
+        Slot::Api(api!(D2d1, "ID2D1Bitmap::Map", narrow step(bitmaps) bitmap_calls::mapping::Map)),
+        Slot::Api(api!(D2d1, "ID2D1Bitmap::Unmap", narrow step(bitmaps) bitmap_calls::mapping::Unmap)),
     ],
 };
 

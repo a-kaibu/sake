@@ -146,26 +146,37 @@ impl Saving<'_> {
         }
     }
 
+    /// 無いシェーダーとサンプラーの組を作る呼び出し (呼ぶ順)。Begin の中の BeginPass は、OnLostDevice が返した組を作り直し、
+    /// 残りの組は次の Begin まで作らない (guest/d3dxfxlost.golden)。
+    ///
+    /// @test(effect::operation::saving::tests::begin_captures_and_end_applies_in_the_measured_order)
+    #[must_use]
+    pub fn keep(&self, blocks: &BTreeMap<Slot, u32>) -> Vec<Item> {
+        let mut items = Vec::new();
+        self.keep_paired(blocks, &[Group::Vertex, Group::VertexSamplers, Group::Pixel, Group::PixelSamplers], &mut items);
+        items
+    }
+
     /// Begin の呼び出し (呼ぶ順) と、記録の中で組を広げるか。`wider` は全てのパスの書く所までの範囲と、広がる組。
     ///
     /// @test(effect::operation::saving::tests::begin_captures_and_end_applies_in_the_measured_order)
     #[must_use]
     pub fn begin(&self, blocks: &BTreeMap<Slot, u32>, wider: (&Coverage, &[Group])) -> (Vec<Item>, bool) {
-        let mut items = Vec::new();
-        self.keep_paired(blocks, &[Group::Vertex, Group::VertexSamplers, Group::Pixel, Group::PixelSamplers], &mut items);
+        let mut items = self.keep(blocks);
         self.each(&[Group::Vertex, Group::Pixel, Group::VertexSamplers, Group::PixelSamplers], Action::Capture, &mut items);
         let nested = self.keep_rest(blocks, wider, &mut items);
         self.each(&[Group::Rest], Action::Capture, &mut items);
         (items, nested)
     }
 
-    /// End の呼び出し (呼ぶ順)。
+    /// End の呼び出し (呼ぶ順)。OnLostDevice が返して無くなったブロックは戻さない。
     ///
     /// @test(effect::operation::saving::tests::begin_captures_and_end_applies_in_the_measured_order)
     #[must_use]
-    pub fn end(&self) -> Vec<Item> {
+    pub fn end(&self, blocks: &BTreeMap<Slot, u32>) -> Vec<Item> {
         let mut items = Vec::new();
         self.each(&[Group::Rest, Group::PixelSamplers, Group::VertexSamplers, Group::Pixel, Group::Vertex], Action::Apply, &mut items);
+        items.retain(|item| matches!(item, Item::Block(slot, _) if blocks.contains_key(slot)));
         items
     }
 
