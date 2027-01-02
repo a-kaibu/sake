@@ -91,6 +91,15 @@ proptest! {
     }
 
     #[test]
+    fn timers_overdue_less_than_the_floor_keep_waiting(deadline in 1_u64..1000, late in 0_u64..1000, floor in 0_u64..2000) {
+        let mut timers = Timers::default();
+        timers.arm(timer(1, deadline, None, (false, false)));
+        let answers = timers.expire_overdue(Instants { monotonic: deadline.saturating_add(late), real: 0 }, 8, floor);
+        prop_assert_eq!(answers, if late >= floor { vec![done(1, -62)] } else { Vec::new() });
+        prop_assert_eq!(timers.is_empty(), late >= floor);
+    }
+
+    #[test]
     fn repeating_timers_end_by_count_or_room(period in 1_u64..1000, times in 1_u32..5, room in 0_u32..3) {
         let now = |monotonic| Instants { monotonic, real: 0 };
         let repeating = |left| Timer { repeat: Some(Repeat { schedule: Schedule::After(period), left }), ..timer(1, period, None, (false, true)) };

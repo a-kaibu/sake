@@ -1,5 +1,6 @@
 //! 状態の知らせの順の性質。
 
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 use sake_winapi::args::Number;
 use sake_winapi::guest::Va;
@@ -17,7 +18,7 @@ const CALLBACK: u32 = 0x0040_1000;
 impl World {
     /// 要求のハンドルに、呼び出し側の値 `context` と知らせの手続きを置く。
     fn watched(&mut self, request: u32, context: u64) -> Option<()> {
-        self.handles.set_callback(request, Status { target: CALLBACK, wide: false })?;
+        self.handles.set_callback(request, Status { target: CALLBACK, text: Encoding::Ansi })?;
         self.handles.get_mut(request).map(|entry: &mut Entry| entry.context = context)
     }
 
@@ -80,7 +81,7 @@ proptest! {
 fn a_callback_is_copied_to_children_made_later() {
     let mut world = World::new().expect("world");
     let (session, connection) = world.open().expect("open");
-    let status = Status { target: CALLBACK, wide: false };
+    let status = Status { target: CALLBACK, text: Encoding::Ansi };
     assert_eq!(world.handles.set_callback(session, status), Some(0));
     let earlier = world.request(connection).expect("request");
     assert_eq!(world.handles.set_callback(earlier, status), Some(0));

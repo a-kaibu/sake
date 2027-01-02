@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use super::form::{Format, IGNORED};
 use sake_mem::guest::host_len;
-use sake_raster::geom::{Rect, Size};
+use sake_geom::{Rect, Size};
 
 #[cfg(kani)]
 mod proofs;

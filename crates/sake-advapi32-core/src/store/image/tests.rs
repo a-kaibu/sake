@@ -1,5 +1,6 @@
 //! 並べたブロックの性質。
 
+use sake_winapi::word::Word;
 use proptest::prelude::*;
 
 use super::{Attribute, Credential, Sizes, image};
@@ -48,21 +49,21 @@ fn credential() -> impl Strategy<Value = Credential> {
 proptest! {
     /// 全ての番地はブロックの中の、その中身を指す。
     #[test]
-    fn every_pointer_leads_to_its_content(list in proptest::collection::vec(credential(), 0..4), table in any::<bool>(), wide in any::<bool>(), base in 1_u32..0x1000_0000) {
+    fn every_pointer_leads_to_its_content(list in proptest::collection::vec(credential(), 0..4), table in any::<bool>(), word in prop::sample::select(&Word::EACH), base in 1_u32..0x1000_0000) {
         let base = base.saturating_mul(4);
-        let block = image(base, &list, table, Sizes::of(wide)).unwrap_or_default();
-        let sizes = Sizes::of(wide);
-        prop_assert_eq!((sizes.pointer, sizes.credential, sizes.attribute), if wide { (8, 80, 24) } else { (4, 52, 16) });
+        let block = image(base, &list, table, word).unwrap_or_default();
+        let sizes = Sizes::of(word);
+        prop_assert_eq!((sizes.credential, sizes.attribute), if word.is_wide() { (80, 24) } else { (52, 16) });
         let number = |len: usize| u32::try_from(len).unwrap_or(0);
         let part = |address: u32| usize::try_from(address.wrapping_sub(base)).ok().and_then(|start| block.get(start..));
         for (index, one) in list.iter().enumerate() {
-            let skip = if table { number(list.len()).saturating_mul(number(sizes.pointer)) } else { 0 };
+            let skip = if table { number(list.len()).saturating_mul(word.size()) } else { 0 };
             let start = base.saturating_add(skip).saturating_add(number(index).saturating_mul(number(sizes.credential)));
             if table {
-                let entry = base.saturating_add(number(index).saturating_mul(number(sizes.pointer)));
+                let entry = base.saturating_add(number(index).saturating_mul(word.size()));
                 prop_assert_eq!(dword(&block, base, entry), Some(start));
             }
-            let head = part(start).and_then(|bytes| Header::read(bytes, wide)).unwrap_or_default();
+            let head = part(start).and_then(|bytes| Header::read(bytes, word)).unwrap_or_default();
             prop_assert_eq!((head.flags, head.kind, head.persist), (one.flags, one.kind, one.persist));
             prop_assert_eq!((head.size, head.count), (number(one.blob.len()), number(one.attributes.len())));
             prop_assert!(leads(&block, base, Some(head.target), &one.target));
@@ -72,7 +73,7 @@ proptest! {
             prop_assert!(leads(&block, base, Some(head.user), one.user.as_deref().unwrap_or(&[])));
             let mut row = head.list;
             for attribute in &one.attributes {
-                let read = part(row).and_then(|bytes| Row::read(bytes, wide)).unwrap_or_default();
+                let read = part(row).and_then(|bytes| Row::read(bytes, word)).unwrap_or_default();
                 prop_assert_eq!((read.flags, read.size), (attribute.flags, number(attribute.value.len())));
                 prop_assert!(leads(&block, base, Some(read.keyword), &attribute.keyword));
                 prop_assert!(leads(&block, base, Some(read.value), &attribute.value));

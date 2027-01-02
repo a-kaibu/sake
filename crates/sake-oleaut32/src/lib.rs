@@ -11,7 +11,6 @@ use sake_variant::locale::Locale;
 use sake_oleaut32_core::errand::Calling;
 use sake_oleaut32_core::holding::{self, retype};
 use sake_oleaut32_core::safearray::{access, calls, copy, destroy, make, redim};
-use sake::win::word::Word;
 use sake_oleaut32_core::strings;
 use sake_oleaut32_core::arithmetic;
 use sake_oleaut32_core::variant::Speaking;
@@ -44,7 +43,7 @@ static MAKERS: [sake::win::api::Api; 6] = [
 
 /// 作る関数が借りる、メモリとヒープと番地の幅。
 fn heap<'a>(ctx: &'a mut Ctx<'_, '_, Oleaut32>) -> make::Heap<'a> {
-    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    let word = ctx.view().word();
     make::Heap { machine: ctx, word }
 }
 
@@ -109,7 +108,7 @@ static ACCESS: [sake::win::api::Api; 12] = [
 /// オブジェクトを呼びうる関数が借りる、メモリとヒープと日付と、ロケールと番地の幅。
 fn calling<'a>(ctx: &'a mut Ctx<'_, '_, Oleaut32>) -> Calling<'a> {
     let default = default_locale(ctx);
-    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    let word = ctx.view().word();
     Calling { machine: ctx, default, word }
 }
 

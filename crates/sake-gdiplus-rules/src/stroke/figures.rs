@@ -1,5 +1,6 @@
 //! 多角形と、直線とベジエの図形を塗る形。
 
+use sake_geom::FillRule;
 use super::{WIDE, spot};
 use crate::Point;
 use sake_vector::real::Real;
@@ -17,14 +18,14 @@ const BEZIER: u8 = 3;
 /// 図形を閉じる印 (`PathPointTypeCloseSubpath`)。
 const CLOSE: u8 = 0x80;
 
-/// 画素の座標の角 `corners` を順に結んで閉じた多角形を、塗り方 `alternate` (真なら交わりの偶奇) と縁の滑らかさ
+/// 画素の座標の角 `corners` を順に結んで閉じた多角形を、塗り方 `rule` と縁の滑らかさ
 /// `smoothing` で塗ると届く所。角が有限でないか大きすぎれば `None`。
 ///
 /// # 契約
 /// - 拒む: 角のどれかが NaN か大きさが [`WIDE`] を超えれば `None`
 /// - 後: 角が 3 つより少なければ `Outside`、他は角を結んだ形 @proptest(sake_gdiplus_rules::stroke::tests::a_polygon_of_fewer_than_three_corners_paints_nothing)
 #[must_use]
-pub fn polygon(corners: &[Point], alternate: bool, smoothing: u32) -> Option<Reach> {
+pub fn polygon(corners: &[Point], rule: FillRule, smoothing: u32) -> Option<Reach> {
     if !near(corners.iter()) {
         return None;
     }
@@ -33,10 +34,10 @@ pub fn polygon(corners: &[Point], alternate: bool, smoothing: u32) -> Option<Rea
     }
     let spots: Vec<Spot> = corners.iter().copied().map(spot).collect();
     let shape = Shape::of(&spots, smoothing);
-    Some(Reach::Touches(Some(Cover::Shape(if alternate { shape.alternating() } else { shape }))))
+    Some(Reach::Touches(Some(Cover::Shape(shape.ruled(rule)))))
 }
 
-/// 画素の座標の点と種類の並び `nodes` の図形を閉じて、塗り方 `alternate` と縁の滑らかさ `smoothing` で塗ると届く所。
+/// 画素の座標の点と種類の並び `nodes` の図形を閉じて、塗り方 `rule` と縁の滑らかさ `smoothing` で塗ると届く所。
 /// ベジエは GDI+ の細かさの折れ線にする。点が有限でないか大きすぎれば `None`。
 ///
 /// # 契約
@@ -44,13 +45,13 @@ pub fn polygon(corners: &[Point], alternate: bool, smoothing: u32) -> Option<Rea
 ///   三つそろわなければ `None`
 /// - 後: 1/16 画素の位置の図形を合わせた形 @proptest(sake_gdiplus_rules::stroke::tests::a_curve_far_from_the_picture_is_refused)
 #[must_use]
-pub fn figures(nodes: &[(Point, u8)], alternate: bool, smoothing: u32) -> Option<Reach> {
+pub fn figures(nodes: &[(Point, u8)], rule: FillRule, smoothing: u32) -> Option<Reach> {
     if !near(nodes.iter().map(|(at, _)| at)) {
         return None;
     }
     let contours = flattened(nodes)?.into_iter().map(|(contour, _)| contour).collect::<Vec<_>>();
     let shape = Shape::contours(&contours, smoothing);
-    Some(Reach::Touches(Some(Cover::Shape(if alternate { shape.alternating() } else { shape }))))
+    Some(Reach::Touches(Some(Cover::Shape(shape.ruled(rule)))))
 }
 
 /// 点の種類 `kind` がベジエの点か。

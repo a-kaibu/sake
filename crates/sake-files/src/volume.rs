@@ -1,5 +1,6 @@
 //! 繋がっている所ごとの大きさ (`statfs`)。
 
+use crate::Links;
 use crate::Case;
 use crate::store::{PAGE, Store};
 use crate::table::Target;
@@ -68,7 +69,7 @@ impl<S: Store> Files<S> {
     /// - 後: `/proc` は全て 0、他は置き場所の大きさと残り @test(files_match_linux)
     /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ
     pub fn volume(&mut self, path: Path<'_>) -> Answer<Counts> {
-        let id = self.existing(path, true)?;
+        let id = self.existing(path, Links::Follow)?;
         self.counted(id)
     }
 

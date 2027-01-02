@@ -214,3 +214,50 @@ proptest! {
         prop_assert_eq!(got, expected);
     }
 }
+
+/// 測ったプログラム (wiccmyk) の CMYK の画素。決まり 0 は成分ごとの定数、1 は位置の式、2 は線形合同法の乱数。
+fn inks(pattern: u32, [width, height]: [u32; 2]) -> Vec<u8> {
+    let stride = width.wrapping_mul(4);
+    let mut seed = 1_u32;
+    (0..stride.wrapping_mul(height))
+        .map(|i| {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
+            let (x, y) = (i.checked_rem(stride).unwrap_or(0), i.checked_div(stride).unwrap_or(0));
+            match pattern {
+                0 => i.wrapping_rem(4).wrapping_mul(60).wrapping_add(20).to_le_bytes()[0],
+                1 => x.wrapping_mul(2).wrapping_add(y.wrapping_mul(3)).to_le_bytes()[0],
+                _ => seed.to_le_bytes()[2],
+            }
+        })
+        .collect()
+}
+
+/// CMYK の大きさ・画素の決まり・画質と、Windows の書いたファイルの長さと CRC-32。
+const INKED: &[([u32; 2], u32, Option<f32>, usize, u32)] = &[
+    ([8, 8], 0, None, 641, 0xabda_b9e4),
+    ([16, 16], 0, None, 641, 0xb5fd_08ba),
+    ([1, 1], 0, None, 641, 0xd658_3aa7),
+    ([16, 16], 1, None, 706, 0xd361_49a1),
+    ([13, 9], 2, None, 931, 0x7072_ae67),
+    ([16, 16], 2, None, 1059, 0x7d04_b0e9),
+    ([16, 16], 2, Some(0.5), 845, 0x984c_622e),
+    ([16, 16], 2, Some(1.0), 1543, 0x71db_81f4),
+    ([1, 1], 2, None, 640, 0x4591_6e88),
+    ([17, 9], 2, None, 1009, 0x020d_cbb2),
+    ([33, 24], 2, None, 2123, 0xb976_c33a),
+    ([8, 40], 1, None, 739, 0xe489_e32f),
+    ([8, 8], 2, None, 764, 0xff2c_5bf1),
+];
+
+#[test]
+fn windows_cmyk_files_are_reproduced() {
+    for &([width, height], pattern, quality, length, check) in INKED {
+        let quality = quality.and_then(Quality::from_fraction).unwrap_or_default();
+        // CMYK は間引きの指定と JFIF の解像度を持たない。
+        for sampling in [Sampling::Quarter, Sampling::Full] {
+            let header = Header { width, height, pixels: Pixels::Cmyk, jfif: Some([120, 300]), quality, sampling };
+            let written = file(&header, &inks(pattern, [width, height])).unwrap();
+            assert_eq!((written.len(), zlib_rs::crc32::crc32(0, &written)), (length, check), "{width}x{height} pattern {pattern}");
+        }
+    }
+}

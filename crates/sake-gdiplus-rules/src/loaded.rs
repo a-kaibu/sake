@@ -4,6 +4,9 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_image::{Container, Depth, File, Format, Picture, Size, Unread};
+use sake_save::Save;
+
+use crate::pixel::palette::Palette;
 
 /// 画像の旗: 読むだけで、画素の大きさを持つ。
 const BASE: u32 = 0x0001_2000;
@@ -21,7 +24,7 @@ const PALETTE_ALPHA: u32 = 1;
 const PALETTE_GRAY: u32 = 2;
 
 /// 持ち直した画素の形式。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Shape {
     /// 1 ビットの索引。
     Index1,
@@ -61,14 +64,14 @@ pub enum Refusal {
 }
 
 /// 読んだ絵。
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Loaded {
     /// 画素の形式。
     pub shape: Shape,
     /// 幅と高さ。
-    pub size: (u32, u32),
-    /// パレットの旗と色。索引でない形式は持たない。
-    pub palette: (u32, Vec<u32>),
+    pub size: sake_geom::Size<u32>,
+    /// パレット。索引でない形式は持たない。
+    pub palette: Palette,
     /// `GdipGetImageFlags` の答え。
     pub flags: u32,
     /// 読んだ後、絵が流れに持ち続ける参照の数。
@@ -132,13 +135,13 @@ fn expanded(row: &[u8], depth: Depth, width: u32, colors: &[u32]) -> Vec<u8> {
 /// 形式と画素の行。
 struct Kept {
     shape: Shape,
-    palette: (u32, Vec<u32>),
+    palette: Palette,
     rows: Vec<Vec<u8>>,
 }
 
 impl Kept {
-    const fn direct(shape: Shape, rows: Vec<Vec<u8>>) -> Kept {
-        Kept { shape, palette: (0, Vec::new()), rows }
+    fn direct(shape: Shape, rows: Vec<Vec<u8>>) -> Kept {
+        Kept { shape, palette: Palette::default(), rows }
     }
 }
 
@@ -163,7 +166,7 @@ fn indexed(picture: &Picture, depth: Depth, argb: bool) -> Result<Kept, Refusal>
         Depth::Four => Shape::Index4,
         Depth::Eight | Depth::Two => Shape::Index8,
     };
-    Ok(Kept { shape, palette: (0, colors.to_vec()), rows: rows(picture, copy)? })
+    Ok(Kept { shape, palette: Palette { flags: 0, colors: colors.to_vec() }, rows: rows(picture, copy)? })
 }
 
 /// ファイル `data` を GDI+ の持ち方で読む。
@@ -187,7 +190,7 @@ pub fn load(data: &[u8]) -> Result<Loaded, Refusal> {
         return Err(Refusal::Invalid);
     }
     let mut animation = None;
-    let mut size = (picture.size.width, picture.size.height);
+    let mut size = sake_geom::Size { width: picture.size.width, height: picture.size.height };
     let Kept { shape, palette, rows } = match container {
         Container::Png => png(picture, data)?,
         Container::Bmp => bmp(picture)?,
@@ -211,7 +214,7 @@ pub fn load(data: &[u8]) -> Result<Loaded, Refusal> {
     let alpha = match shape {
         Shape::Argb32 if container == Container::Gif => palette_has_alpha(picture),
         Shape::Argb32 => true,
-        Shape::Index1 | Shape::Index4 | Shape::Index8 | Shape::Rgb24 | Shape::Rgb32 => palette.0 & PALETTE_ALPHA != 0,
+        Shape::Index1 | Shape::Index4 | Shape::Index8 | Shape::Rgb24 | Shape::Rgb32 => palette.flags & PALETTE_ALPHA != 0,
     };
     let gray_space = match container {
         // 透明度の無い灰色の PNG のうち 32 ビットで持つ物と、灰色の JPEG。

@@ -1,5 +1,6 @@
 //! プロセスごとの持ち分と、今の場所の名前。
 
+use sake_files::Links;
 use super::*;
 
 proptest! {
@@ -37,6 +38,6 @@ proptest! {
         let last = missing >= parts.len();
         let path = format!("/{}", asked.join("/"));
         prop_assert_eq!(files.reaches(Path::here(path.as_bytes())), if last { Ok(()) } else { Err(Refusal::NoEntry.into()) });
-        prop_assert_eq!(files.stat(Path::here(path.as_bytes()), true).map(|_| ()), Err(Refusal::NoEntry.into()));
+        prop_assert_eq!(files.stat(Path::here(path.as_bytes()), Links::Follow).map(|_| ()), Err(Refusal::NoEntry.into()));
     }
 }

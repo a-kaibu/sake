@@ -1,5 +1,6 @@
 //! 時刻を変えるシステムコール: utime・utimes・futimesat・utimensat。
 
+use sake_files::Links;
 use sake_num::{Absent, OrAbsent as _};
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
@@ -97,7 +98,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if name.is_empty() && flags & AT_EMPTY_PATH != 0 {
             return Err(Failure::Unsupported(Case::EmptyPath));
         }
-        let (path, follow) = (Path { from: start(from), name: &name }, flags & NO_FOLLOW == 0);
+        let (path, follow) = (Path { from: start(from), name: &name }, if flags & NO_FOLLOW == 0 { Links::Follow } else { Links::Keep });
         match touch {
             Ok(touch) => self.disk.files.touch(path, follow, touch).map(|()| 0).map_err(failure),
             // (ナノ秒は、名前をたどった後で確かめられる)

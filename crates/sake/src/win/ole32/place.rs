@@ -64,7 +64,7 @@ impl Windows {
         if self.core.leaves.interface(interface.module, interface.name) != Some(interface) {
             return Err(state("DLL の一覧 (INTERFACES) に無いインターフェイス"));
         }
-        let word = if self.is_wide() { Word::Wide } else { Word::Narrow };
+        let word = self.word();
         let mut words = Vec::new();
         for (at, slot) in interface.slots.iter().enumerate() {
             let module = || format!("{}.dll", interface.module.name());
@@ -104,7 +104,7 @@ impl Windows {
                 Err(resource) => return Ok(Err(resource)),
             },
         };
-        let word = if self.is_wide() { Word::Wide } else { Word::Narrow };
+        let word = self.word();
         let mut bytes = pointer_bytes(vtable, word);
         bytes.resize(16, 0);
         if abi::write_bytes(self.core.process, env, Va::new(addr), &bytes).or_fault()?.is_err() {

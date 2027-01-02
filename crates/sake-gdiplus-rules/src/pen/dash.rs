@@ -11,19 +11,25 @@ const CUSTOM: u32 = 5;
 const PRESETS: [&[f32]; 5] = [&[], &[3.0, 1.0], &[1.0, 1.0], &[3.0, 1.0, 1.0, 1.0], &[3.0, 1.0, 1.0, 1.0, 1.0, 1.0]];
 
 /// ペンの点線。
-#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Dash {
     /// `DashStyle`。
     style: u32,
     /// 引くところと空けるところの長さ (単精度のビット)。実線なら空。
     array: Vec<u32>,
-    /// 並びの始めの位置 (単精度のビット)。
-    offset: u32,
+    /// 並びの始めの位置。
+    offset: Real,
+}
+
+impl Default for Dash {
+    fn default() -> Self {
+        Self::SOLID
+    }
 }
 
 impl Dash {
     /// 作ったペンの実線。
-    pub const SOLID: Dash = Dash { style: 0, array: Vec::new(), offset: 0 };
+    pub const SOLID: Dash = Dash { style: 0, array: Vec::new(), offset: Real::ZERO };
 
     /// `DashStyle` の番号。
     #[must_use]
@@ -37,9 +43,9 @@ impl Dash {
         &self.array
     }
 
-    /// 始めの位置 (単精度のビット)。
+    /// 始めの位置。
     #[must_use]
-    pub const fn offset(&self) -> u32 {
+    pub const fn offset(&self) -> Real {
         self.offset
     }
 
@@ -62,7 +68,7 @@ impl Dash {
             return None;
         }
         let period = pieces.iter().fold(Real::ZERO, |sum, &piece| sum + piece);
-        let shift = Real::from_bits(self.offset) * width;
+        let shift = self.offset * width;
         if !(period.is_finite() && Real::ZERO.below(period) && shift.is_finite()) {
             return None;
         }
@@ -118,11 +124,11 @@ impl Dash {
         true
     }
 
-    /// 始めの位置を `offset` (単精度のビット) にする。
+    /// 始めの位置を `offset` にする。
     ///
     /// # 契約
     /// - 後: 始めの位置だけが変わる @proptest(sake_gdiplus_rules::pen::tests::only_positive_dashes_are_taken)
-    pub const fn set_offset(&mut self, offset: u32) {
+    pub const fn set_offset(&mut self, offset: Real) {
         self.offset = offset;
     }
 }

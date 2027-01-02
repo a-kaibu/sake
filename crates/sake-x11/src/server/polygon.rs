@@ -3,6 +3,7 @@
 //! 画素 (x, y) は、行 y を通る辺の交点の左の端以上、右の端未満なら中 (Xorg の `miFillPolygon`)。辺は上の端の行を含み、
 //! 下の端の行を含まない。
 
+use sake_geom::{Depth, FillRule};
 use sake_geom::{Point, Rect};
 
 use super::id::ContextId;
@@ -35,8 +36,8 @@ impl Edge {
     }
 }
 
-/// `points` を順に結んで閉じた多角形の中の画素を、行ごとの長方形にする。`winding` が偽なら、辺を奇数回越えた所が中。
-fn inside(points: &[Point<i32>], winding: bool) -> Vec<Rect<i32>> {
+/// `points` を順に結んで閉じた多角形の中の画素を、行ごとの長方形にする。中は塗り方 `rule` で決める。
+fn inside(points: &[Point<i32>], rule: FillRule) -> Vec<Rect<i32>> {
     let next = points.iter().skip(1).chain(points.first());
     let edges: Vec<Edge> = points.iter().zip(next).filter_map(|(&from, &to)| Edge::of(from, to)).collect();
     let (Some(first), Some(end)) = (edges.iter().map(|edge| edge.top).min(), edges.iter().map(|edge| edge.bottom).max()) else { return Vec::new() };
@@ -49,12 +50,12 @@ fn inside(points: &[Point<i32>], winding: bool) -> Vec<Rect<i32>> {
             }
         }
         crossings.sort_unstable();
-        let mut count = 0_i32;
+        let mut depth = Depth::OUTSIDE;
         let mut left = 0;
         let mut within = false;
         for (x, turn) in crossings {
-            count = count.saturating_add(turn);
-            let now = if winding { count != 0 } else { !within };
+            depth = rule.crossed(depth, turn);
+            let now = depth.is_inside();
             if now && !within {
                 left = x;
             } else if !now && within && left < x {
@@ -82,7 +83,7 @@ impl Server {
         }
         let points = super::point::points(mode, super::point::Sum::Wraps, fields)?;
         let (target, context) = self.drawing(drawable, id)?;
-        let areas = inside(&points, context.winding);
+        let areas = inside(&points, context.rule);
         self.paint(target, drawable, &context, &areas, FILL_POLY)
     }
 }

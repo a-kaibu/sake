@@ -1,5 +1,6 @@
 //! 一色と網かけの筆、絵の筆の性質。
 
+use sake_winapi::portable::HandleOut;
 use sake_gdiplus_rules::brush::{Image, Texture};
 
 use super::*;
@@ -15,9 +16,9 @@ proptest! {
     #[test]
     fn a_solid_or_hatch_brush_answers_what_it_was_given(color: u32, other: u32, style in 0_u32..60, fore: u32, back: u32) {
         let mut world = World::new();
-        prop_assert_eq!(create_solid_fill(world.state(false), (Color(color), Va::new(OUT))), Ok(status(Status::NotInitialized)));
-        prop_assert_eq!(create_hatch_brush(world.state(true), (EnumNumber(style), Color(fore), Color(back), Va::new(0))), Ok(status(Status::InvalidParameter)));
-        prop_assert_eq!(create_solid_fill(world.state(true), (Color(color), Va::new(OUT))), Ok(status(OK)));
+        prop_assert_eq!(create_solid_fill(world.state(false), (Color(color), HandleOut::narrow(Va::new(OUT)))), Ok(status(Status::NotInitialized)));
+        prop_assert_eq!(create_hatch_brush(world.state(true), (EnumNumber(style), Color(fore), Color(back), HandleOut::narrow(Va::new(0)))), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(create_solid_fill(world.state(true), (Color(color), HandleOut::narrow(Va::new(OUT)))), Ok(status(OK)));
         let solid = GpBrush(world.told(OUT));
         let asks: [(Ask, u32); 5] = [(get_brush_type, 0), (get_solid_fill_color, color), (get_hatch_style, 0), (get_hatch_foreground_color, 0xff00_0000), (get_hatch_background_color, 0xff00_0000)];
         for (ask, expected) in asks {
@@ -26,7 +27,7 @@ proptest! {
             prop_assert_eq!(ask(world.state(true), (GpBrush(0), Va::new(SECOND))), Ok(status(Status::InvalidParameter)));
             prop_assert_eq!(ask(world.state(true), (solid, Va::new(0))), Ok(status(Status::InvalidParameter)));
         }
-        let made = create_hatch_brush(world.state(true), (EnumNumber(style), Color(fore), Color(back), Va::new(OUT)));
+        let made = create_hatch_brush(world.state(true), (EnumNumber(style), Color(fore), Color(back), HandleOut::narrow(Va::new(OUT))));
         if style > 52 {
             prop_assert_eq!(made, Ok(status(Status::InvalidParameter)));
             return Ok(());

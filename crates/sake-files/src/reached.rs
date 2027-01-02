@@ -1,17 +1,18 @@
 //! 名前か記述子から、ものと引いた名前を得て、起きたことを知らせる。
 
+use crate::Links;
 use crate::name::Name;
 use crate::notice::{Change, Entry};
 use crate::path::Path;
 use crate::store::Store;
 use crate::table::Target;
-use crate::tree::{End, NodeId, Reached};
+use crate::tree::{NodeId, Reached};
 use crate::{Answer, Files};
 
 impl<S: Store> Files<S> {
     /// 名前の指す、在るものと、引いた名前。
-    pub(crate) fn reach(&mut self, path: Path<'_>, follow: bool) -> Answer<Reached> {
-        let found = self.find(path, if follow { End::Follow } else { End::Keep })?;
+    pub(crate) fn reach(&mut self, path: Path<'_>, follow: Links) -> Answer<Reached> {
+        let found = self.find(path, follow.end())?;
         self.tree.reached(&found)
     }
 

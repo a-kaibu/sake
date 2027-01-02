@@ -10,6 +10,7 @@ pub mod mapping;
 pub mod position;
 mod table;
 
+use sake_geom::FillRule;
 pub use lent::Lent;
 pub use table::Dcs;
 mod miter;
@@ -162,10 +163,13 @@ impl Attributes {
         self.text
     }
 
-    /// 多角形の塗りの形。
+    /// 多角形の塗り方。
     #[must_use]
-    pub const fn polyfill(&self) -> u32 {
-        self.polyfill
+    pub const fn fill_rule(&self) -> FillRule {
+        match self.polyfill {
+            2 => FillRule::Winding,
+            _ => FillRule::Alternate,
+        }
     }
 
     /// ペンの混ぜ方。

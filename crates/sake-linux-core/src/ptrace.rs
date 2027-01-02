@@ -18,7 +18,7 @@ mod rewritten;
 mod stop;
 pub use self::request::{Request, Options};
 pub use self::stop::{Stop, Origin, Onward};
-pub use self::follow::{Event, Events, Birth, Following};
+pub use self::follow::{Birth, Born, Event, Events, Following, Happening};
 pub use self::inquiry::{register_set, described, Regset, Called, Range, Place};
 pub use self::layout::Layout;
 pub use self::rewritten::Rewritten;

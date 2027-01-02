@@ -203,7 +203,7 @@ pub(super) fn png(picture: &Picture, data: &[u8]) -> Result<Kept, Refusal> {
     let width = picture.size.width;
     let gray = color == 0 && !transparent;
     match picture.format {
-        Format::BlackWhite => Ok(Kept { shape: Shape::Index1, palette: (0, vec![0xff00_0000, 0xffff_ffff]), rows: rows(picture, copy)? }),
+        Format::BlackWhite => Ok(Kept { shape: Shape::Index1, palette: Palette { flags: 0, colors: vec![0xff00_0000, 0xffff_ffff] }, rows: rows(picture, copy)? }),
         Format::Gray2 => Ok(Kept::direct(Shape::Argb32, rows(picture, |row| grays(row, Depth::Two, width))?)),
         Format::Gray4 => Ok(Kept::direct(Shape::Argb32, rows(picture, |row| grays(row, Depth::Four, width))?)),
         Format::Gray8 if gray => Ok(Kept::direct(Shape::Argb32, rows(picture, |row| grays(row, Depth::Eight, width))?)),
@@ -243,20 +243,21 @@ pub(super) fn jpeg(picture: &Picture) -> Result<Kept, Refusal> {
         Format::Bgr24 => Ok(Kept::direct(Shape::Rgb24, rows(picture, copy)?)),
         Format::Gray8 => {
             let colors = (0..=u8::MAX).map(|level| u32::from_le_bytes([level, level, level, 0xff])).collect();
-            Ok(Kept { shape: Shape::Index8, palette: (PALETTE_GRAY, colors), rows: rows(picture, copy)? })
+            Ok(Kept { shape: Shape::Index8, palette: Palette { flags: PALETTE_GRAY, colors }, rows: rows(picture, copy)? })
         }
         Format::BlackWhite | Format::Gray2 | Format::Gray4 | Format::Gray16 | Format::Bgr555 | Format::Bgr565 | Format::Rgb24 | Format::Bgr32 | Format::Bgra32 | Format::Pbgra32 | Format::Rgb32 | Format::Rgba32 | Format::Prgba32 | Format::Rgb48 | Format::Rgba64 | Format::Cmyk32 | Format::Alpha8 | Format::Index(_) => Err(Refusal::Unmeasured),
     }
 }
 
 /// GIF の絵を持ち直す。絵が一つなら 8 ビットの索引で、複数なら画面に順に重ねた 32 ビット。コマとプロパティも作る。
-pub(super) fn gif(file: &File, data: &[u8]) -> Result<(Kept, Animation, (u32, u32)), Refusal> {
+pub(super) fn gif(file: &File, data: &[u8]) -> Result<(Kept, Animation, Size<u32>), Refusal> {
     let picture = file.pictures.first().ok_or(Refusal::Invalid)?;
     let stage = gif_stage(data).ok_or(Refusal::Unmeasured)?;
     let Format::Index(depth) = picture.format else { return Err(Refusal::Unmeasured) };
     if stage.shown.len() != file.pictures.len() {
         return Err(Refusal::Unmeasured);
     }
+    let screen = Size { width: stage.screen.0, height: stage.screen.1 };
     let global = stage.global.as_deref().map(|colors| (colors, stage.background));
     let items = frames::items(Header { shown: &stage.shown, loops: stage.loops, global });
     let count = u32::try_from(file.pictures.len()).map_err(|_| Refusal::Unmeasured)?;
@@ -266,7 +267,7 @@ pub(super) fn gif(file: &File, data: &[u8]) -> Result<(Kept, Animation, (u32, u3
         let width = sake_num::host_len(stage.screen.0.checked_mul(4).ok_or(Refusal::Unmeasured)?);
         let rows = first.chunks(width.max(1)).map(<[u8]>::to_vec).collect();
         frames.shrink_to_fit();
-        return Ok((Kept::direct(Shape::Argb32, rows), Animation { count, frames, items }, stage.screen));
+        return Ok((Kept::direct(Shape::Argb32, rows), Animation { count, frames, items }, screen));
     }
     if (picture.size.width, picture.size.height) != stage.screen {
         return Err(Refusal::Unmeasured);
@@ -275,7 +276,7 @@ pub(super) fn gif(file: &File, data: &[u8]) -> Result<(Kept, Animation, (u32, u3
     let flags = if colors.iter().any(|color| color >> 24 != 0xff) { PALETTE_ALPHA } else { 0 };
     let width = picture.size.width;
     let rows = rows(picture, |row| indices(row, depth, width).collect())?;
-    Ok((Kept { shape: Shape::Index8, palette: (flags, colors.to_vec()), rows }, Animation { count, frames: Vec::new(), items }, stage.screen))
+    Ok((Kept { shape: Shape::Index8, palette: Palette { flags, colors: colors.to_vec() }, rows }, Animation { count, frames: Vec::new(), items }, screen))
 }
 
 /// 絵を順に画面に重ねたコマ。下地は、初めの絵に透明な番目があればその色の透明、無ければ全体の表の背景の色。
@@ -295,5 +296,5 @@ fn composed(file: &File, stage: &Stage) -> Result<Vec<Vec<u8>>, Refusal> {
         let rows = rows(picture, |row| indices(row, depth, width).collect())?;
         layers.push(Layer { shown, width, rows, colors });
     }
-    frames::compose(Canvas { size: stage.screen, ground, layers: &layers }).ok_or(Refusal::Unmeasured)
+    frames::compose(Canvas { size: Size { width: stage.screen.0, height: stage.screen.1 }, ground, layers: &layers }).ok_or(Refusal::Unmeasured)
 }

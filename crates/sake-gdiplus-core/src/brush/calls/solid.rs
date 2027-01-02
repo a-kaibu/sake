@@ -4,21 +4,22 @@ use sake_gdiplus_rules::brush::{Brush, HATCH_COLOR, Hatch};
 use sake_gdiplus_rules::status::Status;
 use sake_winapi::args::{Color, EnumNumber, GpBrush};
 use sake_winapi::guest::Va;
+use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Answer, Halt};
 
 use super::{State, of_kind, tell};
 use crate::cases::GdiplusCase;
-use crate::objects::{Shelf, answer, give, held_mut, refused};
+use crate::objects::{Shelf, answer, give_to, held_mut, refused};
 
 /// `GdipCreateSolidFill(色, 出力先)`。
 ///
 /// # 契約
 /// - 拒む: 番号が尽きれば `ObjectsRunOut`、書けなければ access violation
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter、他は色 (ARGB) をそのまま持つ一色の筆のポインタを書いて Ok @test(sake_gdiplus_core::brush::calls::tests::a_solid_or_hatch_brush_answers_what_it_was_given)
-pub fn create_solid_fill(mut state: State<'_>, (color, out): (Color, Va)) -> Result<Answer, Halt> {
-    match refused(state.running, &[out]) {
+pub fn create_solid_fill(mut state: State<'_>, (color, out): (Color, HandleOut)) -> Result<Answer, Halt> {
+    match refused(state.running, &[out.at()]) {
         Some(status) => Ok(answer(status)),
-        None => give(Shelf { made: state.made, table: state.brushes }, &mut state.guest, Brush::Solid { color: color.0 }, out),
+        None => give_to(Shelf { made: state.made, table: state.brushes }, &mut state.guest, Brush::Solid { color: color.0 }, out),
     }
 }
 
@@ -27,12 +28,12 @@ pub fn create_solid_fill(mut state: State<'_>, (color, out): (Color, Va)) -> Res
 /// # 契約
 /// - 拒む: 番号が尽きれば `ObjectsRunOut`、書けなければ access violation
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL か形の番号が 0 から 52 でなければ InvalidParameter で出力先に触れない。他は網かけの筆のポインタを書いて Ok @test(sake_gdiplus_core::brush::calls::tests::a_solid_or_hatch_brush_answers_what_it_was_given)
-pub fn create_hatch_brush(mut state: State<'_>, (style, fore, back, out): (EnumNumber, Color, Color, Va)) -> Result<Answer, Halt> {
-    if let Some(status) = refused(state.running, &[out]) {
+pub fn create_hatch_brush(mut state: State<'_>, (style, fore, back, out): (EnumNumber, Color, Color, HandleOut)) -> Result<Answer, Halt> {
+    if let Some(status) = refused(state.running, &[out.at()]) {
         return Ok(answer(status));
     }
     match (Hatch { style: style.0, fore: fore.0, back: back.0 }).checked() {
-        Some(hatch) => give(Shelf { made: state.made, table: state.brushes }, &mut state.guest, Brush::Hatch { color: HATCH_COLOR, hatch }, out),
+        Some(hatch) => give_to(Shelf { made: state.made, table: state.brushes }, &mut state.guest, Brush::Hatch { color: HATCH_COLOR, hatch }, out),
         None => Ok(answer(Status::InvalidParameter)),
     }
 }
