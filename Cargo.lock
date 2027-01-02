@@ -2054,6 +2054,7 @@ dependencies = [
  "sake-ordered",
  "sake-save",
  "sake-winapi",
+ "smallvec",
 ]
 
 [[package]]
