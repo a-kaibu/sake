@@ -8325,6 +8325,13 @@ codepage = 1252
 exit = 42
 
 [[guest]]
+name = "timesdraw"
+about = "Times New Roman の字を描くゲスト (`guest/timesdraw.c`、Castle of the Winds)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
 name = "showkids"
 about = "見える子のあるポップアップを ShowWindow で見せる (`guest/showkids.c`、Castle of the Winds)。"
 exit = 42
