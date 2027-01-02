@@ -80,22 +80,20 @@ impl Writer {
         }
         let count = u32::clamped(rows.len().checked_div(self.above.len())?);
         self.left = self.left.checked_sub(count)?;
-        let choice = (self.sample, self.effort, self.filtering);
-        let filtered = match &mut self.interlaced {
-            Some(passes) => {
-                passes.hold(rows);
-                if self.left != 0 {
-                    return Some(Vec::new());
-                }
-                passes.filtered(choice)?
-            }
-            None => filter::rows(rows, &mut self.above, choice),
-        };
+        let filtered = self.filtered(rows)?;
         // 流れを閉じるのは finish。閉じて出るバイトは、そこまで書き出さない。
         self.deflate.feed(&filtered, false)?;
         self.packed()?;
         let whole = self.unsent.len().checked_div(PIECE)?.checked_mul(PIECE)?;
         Some(self.send(whole))
+    }
+
+    /// 受け取った行 `rows` のうち、圧縮に渡すバイト。飛び越す絵は、全ての行がそろうまで何も渡さない。
+    fn filtered(&mut self, rows: &[u8]) -> Option<Vec<u8>> {
+        let choice = (self.sample, self.effort, self.filtering);
+        let Some(passes) = &mut self.interlaced else { return Some(filter::rows(rows, &mut self.above, choice)) };
+        passes.hold(rows);
+        if self.left == 0 { passes.filtered(choice) } else { Some(Vec::new()) }
     }
 
     /// 残りのバイトを返して終える。行が足りなければ `None`。
