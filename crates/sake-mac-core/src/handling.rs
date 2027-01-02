@@ -116,6 +116,21 @@ impl Actions {
         }
     }
 
+    /// 実行するファイルを替えたときの表: 捨てる番号は捨てたまま、ハンドラと `defaults` の番号は既定の動作に戻る。
+    ///
+    /// # 契約
+    /// - 後: `defaults` に無い捨てる番号だけが [`IGNORE`] で、他は既定 @test(executing_resets_caught_signals)
+    #[must_use]
+    pub fn executed(&self, defaults: u32) -> Actions {
+        let mut actions = Actions::default();
+        for number in (1..=31).filter_map(Number::new) {
+            if self.action(number).handler == IGNORE && defaults & number.bit() == 0 {
+                actions.put(number, Action { handler: IGNORE, mask: 0, flags: 0 });
+            }
+        }
+        actions
+    }
+
     /// `sigaction(number, new, old)`。`old` に返す動作を返す。
     ///
     /// # 契約

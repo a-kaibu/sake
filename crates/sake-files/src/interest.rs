@@ -62,6 +62,16 @@ struct Item {
     /// 登録した順。
     added: u64,
     queued: bool,
+    stirred: Stirring,
+}
+
+/// 前に調べた後の起こされ方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Stirring {
+    Not,
+    /// 一度だけ、この旗で。
+    Once(u32),
+    Again,
 }
 
 /// 一つの epoll の中身。
@@ -81,14 +91,14 @@ impl Interests {
     /// `key` を登録するか、頼みを替える。今 `now` が起きていれば列に入れる。
     pub(crate) fn set(&mut self, key: Key, source: Source, Interest { events, data }: Interest, now: u32) {
         let interest = Interest { events: events | ALWAYS, data };
-        let (added, queued) = if let Some(item) = self.items.get(&key) {
-            (item.added, item.queued)
+        let (added, queued, stirred) = if let Some(item) = self.items.get(&key) {
+            (item.added, item.queued, item.stirred)
         } else {
             self.added = self.added.wrapping_add(1);
-            (self.added, false)
+            (self.added, false, Stirring::Not)
         };
         let wakes = now & interest.events & !PRIVATE != 0 && !queued;
-        self.items.insert(key, Item { source, interest, added, queued: queued || wakes });
+        self.items.insert(key, Item { source, interest, added, queued: queued || wakes, stirred });
         if wakes {
             self.ready.push_back(key);
         }
@@ -128,8 +138,15 @@ impl Interests {
     /// `from` が `bits` で起こした。新しく登録した物から順に、列の後ろへ入れる (Linux の待ちの列は先頭へ足す)。
     pub(crate) fn wake(&mut self, from: Source, bits: u32) {
         let mut woken: Vec<(u64, Key)> = Vec::new();
-        for (key, item) in &self.items {
-            if !item.queued && item.source.object == from.object && item.source.side.meets(from.side) && item.interest.events & bits & !PRIVATE != 0 {
+        for (key, item) in &mut self.items {
+            if item.source.object != from.object || !item.source.side.meets(from.side) || item.interest.events & bits & !PRIVATE == 0 {
+                continue;
+            }
+            item.stirred = match item.stirred {
+                Stirring::Not => Stirring::Once(bits),
+                Stirring::Once(_) | Stirring::Again => Stirring::Again,
+            };
+            if !item.queued {
                 woken.push((item.added, *key));
             }
         }
@@ -140,6 +157,21 @@ impl Interests {
                 self.ready.push_back(key);
             }
         }
+    }
+
+    /// 起こされた物を全て列から取り出し、値と、一度だけ起こされたならその旗を返す。
+    pub(crate) fn stirred(&mut self) -> Vec<(u64, Option<u32>)> {
+        let mut told = Vec::new();
+        while let Some(key) = self.ready.pop_front() {
+            let Some(item) = self.items.get_mut(&key) else { continue };
+            item.queued = false;
+            let once = match std::mem::replace(&mut item.stirred, Stirring::Not) {
+                Stirring::Once(bits) => Some(bits),
+                Stirring::Not | Stirring::Again => None,
+            };
+            told.push((item.interest.data, once));
+        }
+        told
     }
 
     /// 列の中に、今 `now` が何か起きている物があるか (epoll の記述子が読めるか)。

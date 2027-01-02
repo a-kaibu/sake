@@ -1,6 +1,7 @@
 //! 利用者とカーネルが分け合う輪の記述子。
 
 use super::{Access, Opened, Status, Table, Target};
+use crate::interest::Interests;
 use crate::{Answer, Failure, Identity, Shown};
 
 impl Table {
@@ -10,6 +11,8 @@ impl Table {
         let id = self.fresh()?;
         self.open(fd, Target::Ring(id), Opened { access: Access::ReadWrite, status: Status::default(), written: false, kept: 0 }, true)?;
         self.rings.insert(id, owner);
+        // (輪の待つ要求が、開いたものの起こされたことを知るための見張り)
+        self.watchers.insert(id, Interests::default());
         Ok((fd, id))
     }
 

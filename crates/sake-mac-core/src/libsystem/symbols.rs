@@ -1,6 +1,6 @@
 //! libSystem が出す名前の表: システムコールをそのまま呼ぶ関数と、ホストを呼ぶ関数。
 
-use crate::stdio::{Function, Unwind};
+use crate::stdio::{Function, Spawning, Unwind};
 
 /// システムコールをそのまま呼ぶ関数の、C から見た名前と番号。
 ///
@@ -99,6 +99,23 @@ pub(super) const SORT: &[u8] = b"_qsort";
 
 /// 古い形の表の実行ファイルが取り込む、遅い束縛をする関数の名前。
 pub(super) const BINDER: &[u8] = b"dyld_stub_binder";
+
+/// プロセスを作るホストの関数。
+pub(super) const SPAWNING: [(&[u8], Function); 13] = [
+    (b"_posix_spawn_file_actions_init", Function::Spawning(Spawning::ActionsInit)),
+    (b"_posix_spawn_file_actions_destroy", Function::Spawning(Spawning::ActionsDestroy)),
+    (b"_posix_spawn_file_actions_adddup2", Function::Spawning(Spawning::ActionsDuplicate)),
+    (b"_posix_spawnattr_init", Function::Spawning(Spawning::AttributesInit)),
+    (b"_posix_spawnattr_destroy", Function::Spawning(Spawning::AttributesDestroy)),
+    (b"_posix_spawnattr_setflags", Function::Spawning(Spawning::SetFlags)),
+    (b"_posix_spawnattr_setpgroup", Function::Spawning(Spawning::SetGroup)),
+    (b"_posix_spawnattr_setsigdefault", Function::Spawning(Spawning::SetDefaults)),
+    (b"_posix_spawn", Function::Spawning(Spawning::Spawn)),
+    (b"_posix_spawnp", Function::Spawning(Spawning::SpawnPath)),
+    (b"_waitpid", Function::Spawning(Spawning::Wait)),
+    (b"_fork", Function::Spawning(Spawning::Fork)),
+    (b"_execvp", Function::Spawning(Spawning::Execute)),
+];
 
 /// ホストを呼ぶ関数の名前と、呼び出し。
 pub(super) const HOSTED: [(&[u8], Function); 135] = [

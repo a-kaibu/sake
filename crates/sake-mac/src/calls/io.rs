@@ -2,7 +2,7 @@
 
 use sake_core::host::{Clock, Console, Written};
 use sake_files::store::Store;
-use sake_files::{Refusal, Shown, Whence};
+use sake_files::{Refusal, Shown, Whence, Status};
 use sake_guestmem::region::Region;
 use sake_num::{Absent, OrAbsent as _};
 use sake_process::input::{Arrival, Input, Span};
@@ -70,7 +70,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let mut out = Vec::new();
         room(&mut out, length(count.min(ready.max(1)))?)?;
         let got = match offset {
-            None => self.files.read(fd, &mut out)?,
+            None => self.read_here(fd, &mut out)?,
             Some(offset) => self.files.read_at(fd, &mut out, offset)?,
         };
         out.truncate(got);
@@ -78,6 +78,14 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             return self.give(at, &out);
         }
         if self.memory.copy_out(self.files, at, &out)? < got { Err(Stop::Errno(BAD_ADDRESS)) } else { Ok((sake_mem::guest::len64(got), 0)) }
+    }
+
+    /// 記述子から読む。空のパイプは、待つ記述子なら、他が書くか閉じるまで待つ。
+    pub(super) fn read_here(&mut self, fd: i32, out: &mut [u8]) -> Result<usize, Stop> {
+        match self.files.read(fd, out) {
+            Err(sake_files::Failure::Refused(Refusal::WouldBlock)) if !self.files.opened(fd)?.status.has(Status::NONBLOCK) => Err(Stop::Blocked),
+            other => Ok(other?),
+        }
     }
 
     /// 標準入力を読む。パイプと同じく、届いている分だけを渡し、何も届いていなければ届くか終わるまで待つ。

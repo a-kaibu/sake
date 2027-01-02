@@ -168,3 +168,21 @@ proptest! {
         prop_assert_eq!(super::added(set, signo), if signo.cast_unsigned() > 32 { Err(INVALID) } else { Ok(set | bit) });
     }
 }
+
+proptest! {
+    #[test]
+    fn executing_resets_caught_signals(handlers in prop::collection::vec(0u64..3, 31), defaults: u32) {
+        let mut actions = Actions::default();
+        for (number, handler) in (1..=31).zip(&handlers) {
+            if Number::new(number).is_some_and(|number| !number.fixed()) {
+                actions.change(number, Some(Action { handler: *handler, mask: 3, flags: RESTART })).unwrap();
+            }
+        }
+        let after = actions.executed(defaults);
+        for number in (1..=31).filter_map(Number::new) {
+            let kept = actions.action(number).handler == IGNORE && defaults & number.bit() == 0;
+            let handler = if kept { IGNORE } else { DEFAULT };
+            prop_assert_eq!(after.action(number), Action { handler, mask: 0, flags: 0 });
+        }
+    }
+}

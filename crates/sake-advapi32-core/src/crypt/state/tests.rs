@@ -3,7 +3,8 @@ use sake_ordered::BTreeMap;
 use sake_winapi::args::{AlgorithmId, Flags, Hcrypt};
 use sake_winapi::error::WinError;
 
-use crate::crypt::cipher::{crypt_derive_key, crypt_destroy_key};
+use crate::crypt::cipher::crypt_destroy_key;
+use crate::crypt::derive::crypt_derive_key;
 use crate::crypt::hashes::{crypt_create_hash, crypt_destroy_hash};
 use crate::crypt::provider::crypt_release_context;
 use crate::crypt::testing::{DONE, MD5, Machine, NONE, PLAIN, UNTOUCHED, out, stopped, told};

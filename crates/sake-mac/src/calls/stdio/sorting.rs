@@ -18,7 +18,7 @@ const WIDEST: u64 = 1 << 16;
 const MOST: u64 = 1 << 24;
 
 /// 途中の整列。
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(super) struct Sorting {
     sort: Sort,
     base: u64,

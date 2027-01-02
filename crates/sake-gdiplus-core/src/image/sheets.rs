@@ -53,6 +53,8 @@ pub struct Sheet {
     pub resolution: Resolution,
     /// `GdipGetImageRawFormat` の答え。
     pub raw: RawFormat,
+    /// 画素かパレットを書いたか。読んだ絵の写しの印が変わる。
+    pub written: bool,
 }
 
 /// 番号ごとの [`Sheet`]。
@@ -73,7 +75,7 @@ impl Sheets {
     pub fn add(&mut self, plane: Plane, palette: Palette, owned: bool) -> Option<u32> {
         let key = self.made;
         self.made = key.checked_add(1)?;
-        self.held.insert(key, Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, block: owned.then_some(plane.scan0), flags: plane.format.image_flags(), source: None, resolution: Resolution::SCREEN, raw: RawFormat::Memory });
+        self.held.insert(key, Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, block: owned.then_some(plane.scan0), flags: plane.format.image_flags(), source: None, resolution: Resolution::SCREEN, raw: RawFormat::Memory, written: false });
         Some(key)
     }
 

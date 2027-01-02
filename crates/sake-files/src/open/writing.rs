@@ -65,7 +65,10 @@ impl<S: Store> Files<S> {
             Target::Socket(id) if self.table.mail().holds(id) => return self.send_message(fd, None, data),
             Target::Socket(id) if self.table.paired(fd).is_some() => {
                 self.table.pairs_mut().send(id, data)?;
-                self.table.stir_peer(id, READABLE_NOW);
+                // (何も送らなければ、相手は起きない)
+                if !data.is_empty() {
+                    self.table.stir_peer(id, READABLE_NOW);
+                }
             }
             Target::Socket(_) => return Err(self.outside(Refusal::NotConnected)),
             // (繋がっていない TCP への書き込みは、空でも EPIPE)

@@ -113,6 +113,20 @@ impl<S: Store> Files<S> {
         self.table.share(fd, to, false)
     }
 
+    /// `keep` の番号の他の、開いている記述子を全て閉じる。
+    ///
+    /// # 契約
+    /// - 後: 残るのは `keep` の番号だけ @test(keeping_only_closes_the_rest)
+    /// - 失敗: 変えうる self.store, self.table, self.tree — 置き場所の失敗か、内部の食い違いのときだけ
+    pub fn keep_only(&mut self, keep: impl Fn(i32) -> bool) -> Answer<()> {
+        for fd in self.table.numbers() {
+            if !keep(fd) {
+                self.close(fd)?;
+            }
+        }
+        Ok(())
+    }
+
     /// `exec` で閉じるか。
     ///
     /// # 契約
@@ -266,3 +280,6 @@ impl<S: Store> Files<S> {
         self.table.pipe(self.tree.now())
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -283,15 +283,4 @@ impl Table {
     pub(crate) const fn replace(&mut self, descriptors: Descriptors) -> Descriptors {
         std::mem::replace(&mut self.descriptors, descriptors)
     }
-
-    /// 実行するファイルを替えるときに閉じる記述子。
-    pub(crate) fn closing(&self) -> Vec<i32> {
-        let mut closing = Vec::new();
-        for (fd, descriptor) in &self.descriptors.0 {
-            if descriptor.close_on_exec {
-                closing.push(*fd);
-            }
-        }
-        closing
-    }
 }

@@ -236,3 +236,26 @@ const BAD: Failure = Failure::Refused(Refusal::BadDescriptor);
 
 impl Table {
 }
+
+impl Table {
+    /// 開いている記述子の番号。
+    pub(crate) fn numbers(&self) -> Vec<i32> {
+        self.matching(false)
+    }
+
+    /// 実行するファイルを替えるときに閉じる記述子。
+    pub(crate) fn closing(&self) -> Vec<i32> {
+        self.matching(true)
+    }
+
+    /// 開いている記述子の番号。`closing` なら、閉じる印のあるものだけ。
+    fn matching(&self, closing: bool) -> Vec<i32> {
+        let mut found = Vec::new();
+        for (fd, descriptor) in &self.descriptors.0 {
+            if descriptor.close_on_exec || !closing {
+                found.push(*fd);
+            }
+        }
+        found
+    }
+}
