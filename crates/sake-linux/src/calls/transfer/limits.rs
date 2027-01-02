@@ -36,7 +36,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
 
     fn refused_with(&mut self, signal: Signal, errno: Errno) -> Failure {
         let identity = self.identity();
-        match self.signals.send(&mut self.process.handlers, signal, Cause::Sent { process: identity.process, user: identity.user }, Queue::Thread) {
+        match self.signals.send(&mut self.process.handlers, signal, Cause::Sent { process: self.pids.view(self.number).shown(identity.process), user: identity.user }, Queue::Thread) {
             Sent::Ends => Failure::Killed(signal),
             Sent::Passed | Sent::Full => errno.into(),
         }

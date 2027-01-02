@@ -20,6 +20,7 @@ use crate::drawing::texts::Remembering;
 
 /// ビットマップの表と、模様のブラシ一つ。パレットは空。
 pub struct Fake {
+    scanned: crate::blt::Scanned,
     texts: BTreeMap<Hgdi, Vec<Written>>,
     bitmaps: BTreeMap<Hgdi, Bitmap>,
     tile: Option<(Hgdi, Tile)>,
@@ -32,7 +33,7 @@ pub struct Fake {
 
 impl Default for Fake {
     fn default() -> Self {
-        Self { texts: BTreeMap::new(), bitmaps: BTreeMap::new(), tile: None, surfaces: WindowSurfaces::new(Screen::default()), pen: None, brush: None, state: None, regions: BTreeMap::new() }
+        Self { texts: BTreeMap::new(), bitmaps: BTreeMap::new(), tile: None, surfaces: WindowSurfaces::new(Screen::default()), pen: None, brush: None, state: None, regions: BTreeMap::new(), scanned: crate::blt::Scanned::default() }
     }
 }
 
@@ -166,6 +167,10 @@ impl clipping::Table for Fake {
 }
 
 impl Remembering for Fake {
+    fn scanned(&mut self) -> &mut crate::blt::Scanned {
+        &mut self.scanned
+    }
+
     fn memory_texts(&self, bitmap: Hgdi) -> &[Written] {
         self.texts.get(&bitmap).map(Vec::as_slice).absent(Absent::NotFound, &[])
     }

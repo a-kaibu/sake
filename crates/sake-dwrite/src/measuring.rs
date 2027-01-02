@@ -42,7 +42,7 @@ impl Carry<Dwrite> for Want {
                     Ok(aimed) => aimed,
                     Err(reply) => return Ok(Carried::Later(reply)),
                 };
-                Ok(Carried::Later(Reply::Call(Callback { target, args, then: keep.then() })))
+                Ok(Carried::Later(Reply::Call(Callback { target, args: args.into(), then: keep.then() })))
             }
             Self::Shaping => {
                 works(ctx, Work::Shaping)?;

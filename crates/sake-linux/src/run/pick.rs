@@ -208,7 +208,7 @@ impl<M: Machine> Processes<M> {
         disk.hosts.renumber(threads);
         disk.times.renumber(threads);
         disk.cgroups.renumber(threads);
-        disk.pids.renumber(threads);
+        self.pids.renumber(threads);
         disk.settle_cgroup(number).map_err(broken)?;
         // (`execve` したスレッドは、子の時刻の名前空間に移る)
         disk.times.execute(number);
@@ -225,7 +225,7 @@ impl<M: Machine> Processes<M> {
         if !memories.of(task.placed.process)?.within_limits() {
             return Ok(Step::Over(End::Signaled(Signal::SEGMENTATION)));
         }
-        match Self::trace_executed(task, former)? {
+        match Self::trace_executed(task, (former, self.pids.view(task.thread).shown(task.thread)))? {
             Some(stop) => Self::trace_stop(task, stop),
             None => Ok(Step::Again),
         }
