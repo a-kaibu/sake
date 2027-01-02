@@ -23,3 +23,7 @@ SymGetSymFromAddr64@20
 UnDecorateSymbolName@16
 SymLoadModule64@28
 SymGetModuleInfo64@16
+SymAddrIncludeInlineTrace@12
+SymQueryInlineTrace@40
+SymFromInlineContextW@24
+SymGetLineFromInlineContextW@32
