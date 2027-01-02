@@ -282,7 +282,9 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rect: Rect, client
     // 見える子のある最大化したウィンドウの、長方形の変わらない枠の描き直しは、待ちの領域も子も変えない。待ちがあれば WM_NCPAINT には
     // 全体を渡す (guest/maxbar.golden の waiting。子の無いウィンドウは領域のまま、guest/formbare.golden の pending)。
     let zoomed = [window.window, window.client()] == [rect, client] && zoomed_over_children(ctx.dll(), window);
-    if !zoomed {
+    // 一覧の枠だけの変更は、中の見出しを動かさず、待ちの領域を残す (guest/listedge.golden の inserted)。
+    let rebarred = window.window == rect && matches!(ctx.dll().inherited.get(&hwnd), Some(crate::inherited::Inherited::List(_)));
+    if !zoomed && !rebarred {
         children_case(ctx.dll(), hwnd, &exposed.update).map_err(|case| unsupported("SetWindowPos", case))?;
     }
     let shown = if zoomed && !paint.update.is_empty() { Region::rect(area(rect)) } else { exposed.frame };

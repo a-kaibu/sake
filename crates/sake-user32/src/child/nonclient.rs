@@ -6,6 +6,8 @@ pub(crate) use sake_user32_core::childframe::captioned_child;
 use sake_user32_core::childframe::{self, Painter, insets};
 pub(crate) use sake_user32_core::childframe::frame_style;
 
+use sake_user32_core::bar::edged_fills;
+use sake_user32_core::control::style::WS_EX_CLIENTEDGE;
 use sake_user32_core::order::remeasure_flags;
 use crate::api::{WM_GETMINMAXINFO, WM_NCCALCSIZE};
 
@@ -125,6 +127,13 @@ fn paint_frame(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Re
     let ops: Vec<Op> = if edged_field(window, ctx.dll().roles.of(hwnd)) {
         let mut ops = Vec::new();
         crate::control::look::sunken(&mut ops, whole);
+        ops
+    } else if window.ex_style == WS_EX_CLIENTEDGE && barred_list(ctx.dll(), hwnd, window) {
+        let mut ops = Vec::new();
+        let inside = crate::control::look::sunken(&mut ops, whole);
+        let inks = Inks { frame: rgb(Color::WindowFrame), window: rgb(Color::Window) };
+        let fills = edged_fills(window.style, ctx.dll().scrolls.of(hwnd).memory, inside, inks).ok_or(unsupported(api, User32Case::UnmeasuredStyleFrame))?;
+        ops.extend(fills.into_iter().map(|(area, color)| Op::Fill(area, color)));
         ops
     } else {
         let inks = Inks { frame: rgb(Color::WindowFrame), window: rgb(Color::Window) };
