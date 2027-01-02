@@ -41,7 +41,7 @@ impl Bindings {
     /// # 契約
     /// - 後: その所の名前 @test(sake-gl buffer::tests::deleting_unbinds)
     #[must_use]
-    pub const fn get(&self, target: Target) -> u32 {
+    pub const fn get(self, target: Target) -> u32 {
         match target {
             Target::Array => self.array,
             Target::Element => self.element,

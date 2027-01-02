@@ -77,10 +77,10 @@ pub(super) fn perform<B: Bus>(machine: &Machine<'_, X86>, entry: &Cpu, bus: &mut
             Ok(0)
         }
         Effect::Float(Float::FromInt { size, dst, value }) => sse.from_int(size, dst, machine.value(value)?).map(|()| 0).map_err(simd),
-        Effect::Float(Float::ToInt { size, truncate, low, high }) => sse.to_int(size, truncate, quad(machine.value(low)?, machine.value(high)?)).map_err(simd),
+        Effect::Float(Float::ToInt { size, fraction, low, high }) => sse.to_int(size, fraction, quad(machine.value(low)?, machine.value(high)?)).map_err(simd),
         // 二つの欄を一度に変換してフラグを立てる (参照実行器の CVTPS2PI と同じ。上の二つの欄は 0 で例外を起こさない)。
-        Effect::Float(Float::ToIntPair { truncate, values: [low, high], upper }) => {
-            let ints = sse.to_int_pair(truncate, quad(machine.value(low)?, machine.value(high)?));
+        Effect::Float(Float::ToIntPair { fraction, values: [low, high], upper }) => {
+            let ints = sse.to_int_pair(fraction, quad(machine.value(low)?, machine.value(high)?));
             if ints.is_err() {
                 // #XM で止まっても、実機は MMX の状態に移った後 (参照実行器と同じ)。
                 let _ = x87.now.enter_mmx();

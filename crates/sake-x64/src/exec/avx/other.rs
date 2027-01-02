@@ -2,7 +2,7 @@
 
 use sake_cpu::ieee::Size;
 use sake_cpu::sse::lanes::{count, lane, move_mask, shift_bytes, width as scalar, with_lane};
-use sake_isa::{Addr64, Bus, Operands};
+use sake_isa::{Addr64, Alignment, Bus, Operands};
 
 use crate::inst::avx::{Float, Lane, Lanes, Length, Way};
 use crate::inst::sse::{Binary, Xmm};
@@ -18,7 +18,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
         let a = self.register(first, length);
         let b = match lanes {
             Lanes::Ps | Lanes::Pd => self.ymm(src, length, false)?,
-            Lanes::Ss | Lanes::Sd => Halves { low: self.xmm(src, Binary::Float(op, lanes).bytes(), false)?, high: 0 },
+            Lanes::Ss | Lanes::Sd => Halves { low: self.xmm(src, Binary::Float(op, lanes).bytes(), Alignment::Any)?, high: 0 },
         };
         let mxcsr = &mut self.vector.of(self.old).mxcsr;
         let value = match length {
@@ -69,7 +69,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
         let quad = |value: u128| Halves { low: u128::from(lane(value, Lane::Q, 0)), high: 0 };
         match (way, other) {
             (Way::Load, _) => {
-                let value = self.xmm(other, 8, false)?;
+                let value = self.xmm(other, 8, Alignment::Any)?;
                 Ok(self.set_ymm(reg, Length::Xmm, quad(value)))
             }
             (Way::Store, Xmm::Reg(dst)) => Ok(self.set_ymm(dst, Length::Xmm, quad(self.old.xmm(reg)))),
@@ -81,7 +81,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
         let (bytes, bits) = scalar(size);
         match way {
             Way::Load => {
-                let value = self.xmm(Xmm::Mem(mem), bytes, false)?;
+                let value = self.xmm(Xmm::Mem(mem), bytes, Alignment::Any)?;
                 Ok(self.set_ymm(reg, Length::Xmm, Halves { low: value, high: 0 }))
             }
             Way::Store => {

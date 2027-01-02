@@ -2,7 +2,7 @@
 
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
-use sake_d2d1_core::held::{Held, Owners, Painted};
+use sake_d2d1_core::held::{Backing, Held, Owners, Painted};
 
 use super::D2d1;
 use super::object::{Object, Thing};
@@ -31,11 +31,13 @@ impl Owners for D2d1 {
         }
     }
 
-    fn bitmap_options(&self, at: u32) -> Option<Option<u32>> {
+    fn bitmap_options(&self, at: u32) -> Option<Backing<u32>> {
         match self.objects.kind_ref(at) {
-            Some(Object::Owned(_, Thing::Bitmap(bitmap))) if bitmap.options.is_some() => Some(bitmap.options),
-            Some(Object::Owned(_, Thing::Shared(shared))) => Some(Some(shared.options)),
-            Some(Object::Owned(_, Thing::Bitmap(_))) => Some(None),
+            Some(Object::Owned(_, Thing::Bitmap(bitmap))) => Some(match bitmap.options {
+                Some(options) => Backing::Surface(options),
+                None => Backing::Own,
+            }),
+            Some(Object::Owned(_, Thing::Shared(shared))) => Some(Backing::Surface(shared.options)),
             _ => None,
         }
     }

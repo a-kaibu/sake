@@ -29,7 +29,8 @@ use children::{children_case, zoomed_over_children};
 
 use super::defproc::WM_ERASEBKGND;
 use super::grow::area;
-use super::place::{HWND_TOP, MOVE_FLAGS, Relocation, SWP_NOMOVE, SWP_NOSIZE, WM_NCCALCSIZE, WM_NCPAINT, placed, positioning, relocation};
+use sake_user32_core::setpos::{Relocation, Rewrite, relocation};
+use super::place::{HWND_TOP, MOVE_FLAGS, SWP_NOMOVE, SWP_NOSIZE, WM_NCCALCSIZE, WM_NCPAINT, placed, positioning};
 use super::input::WM_WINDOWPOSCHANGED;
 use super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::{Hwnd, Rect, User, Window};
@@ -156,7 +157,7 @@ pub(super) fn reshape(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, given: [i32; 4], f
     }
     ctx.dll_mut().placing.insert(handle, target);
     let mut steps = vec![positioning(handle, HWND_TOP, given, flags)];
-    match relocation(MOVE_FLAGS, (now.left, now.top) != (left, top), now.size() != target.size()) {
+    match relocation(Rewrite { base: MOVE_FLAGS, moved: (now.left, now.top) != (left, top), sized: now.size() != target.size() }) {
         Relocation::Same => {
             steps.push(Step::Effect(Effect::Unplace(handle)));
             return seq::run(ctx, thread, steps, Done::Value(TRUE));
@@ -282,7 +283,9 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rect: Rect, client
     // 見える子のある最大化したウィンドウの、長方形の変わらない枠の描き直しは、待ちの領域も子も変えない。待ちがあれば WM_NCPAINT には
     // 全体を渡す (guest/maxbar.golden の waiting。子の無いウィンドウは領域のまま、guest/formbare.golden の pending)。
     let zoomed = [window.window, window.client()] == [rect, client] && zoomed_over_children(ctx.dll(), window);
-    if !zoomed {
+    // 一覧の枠だけの変更は、中の見出しを動かさず、待ちの領域を残す (guest/listedge.golden の inserted)。
+    let rebarred = window.window == rect && matches!(ctx.dll().inherited.get(&hwnd), Some(crate::inherited::Inherited::List(_)));
+    if !zoomed && !rebarred {
         children_case(ctx.dll(), hwnd, &exposed.update).map_err(|case| unsupported("SetWindowPos", case))?;
     }
     let shown = if zoomed && !paint.update.is_empty() { Region::rect(area(rect)) } else { exposed.frame };

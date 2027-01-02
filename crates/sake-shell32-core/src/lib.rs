@@ -21,6 +21,7 @@ pub mod folders;
 pub mod item;
 pub mod itemlist;
 pub mod mkdir;
+pub mod notify;
 pub mod objects;
 pub mod prepare;
 pub mod shell;

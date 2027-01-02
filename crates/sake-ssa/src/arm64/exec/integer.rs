@@ -1,5 +1,6 @@
 //! 除算と 1 オペランドの整数の命令。
 
+use sake_isa::Sign;
 use sake_arm64::alu::crc32;
 use sake_arm64::inst::{CrcPoly, MemSize, Unary};
 use sake_arm64::{Gpr, Size};
@@ -30,8 +31,8 @@ const CASTAGNOLI_DOUBLE: [u32; 64] = crc_basis(CrcPoly::Castagnoli, MemSize::B8)
 
 impl ArmExec<'_> {
     /// 割り算。0 で割れば 0、符号つきの最小の値を -1 で割れば最小の値。商の無い入力の答えは、[`Wide`] の値に頼らずここで選ぶ。
-    pub(super) fn divide(&mut self, signed: bool, size: Size, rd: Gpr, rn: Gpr, rm: Gpr) {
-        let (divisor, value) = if signed {
+    pub(super) fn divide(&mut self, sign: Sign, size: Size, rd: Gpr, rn: Gpr, rm: Gpr) {
+        let (divisor, value) = if sign.is_signed() {
             let (x, y) = (self.reg(rn), self.reg(rm));
             let (x, y) = (self.signed(size, x), self.signed(size, y));
             let sign = self.b.bin_n(Bin::Sar, x, 63);

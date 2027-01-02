@@ -4,6 +4,7 @@
 //! 積む先が空きでない、信号を出す NaN、非正規化数、隠していない例外の全てが命令と同じになるよう、参照実行器の命令を
 //! 使う。
 
+use sake_isa::Fraction;
 use crate::state::Masked;
 use super::{Access, Bus, Cause, Exit, MemFault, step_inst};
 use crate::inst::x87::{Operand, Real, X87};
@@ -69,7 +70,7 @@ pub fn load_single(cpu: &mut Cpu, bits: u32) -> Result<(), Exit> {
 /// - 失敗: 何も変えない @test(a_stored_float_is_popped_like_fstp)
 #[flux_rs::spec(fn(&mut Cpu) -> Result<u32, Exit>)]
 pub fn store_single(cpu: &mut Cpu) -> Result<u32, Exit> {
-    let store = Op::X87(X87::Store { dst: Operand::Real(MemRef::absolute(0), Real::F32), pop: true, truncate: false });
+    let store = Op::X87(X87::Store { dst: Operand::Real(MemRef::absolute(0), Real::F32), pop: true, fraction: Fraction::Rounded });
     let mut after = *cpu;
     after.flags = after.flags.with(Masked { mask: Flags::TF, value: 0 });
     let mut word = Word([0; 4]);

@@ -204,6 +204,15 @@ pub enum Next {
     Reading(bag::Reading),
     /// 絵の設定を書くことを知らせた。
     Writing(bag::Writing),
+    /// WriteSource の前に、源の全体を読んだ。
+    Surveyed {
+        /// 絵の書き手。
+        this: u32,
+        /// 源。
+        source: u32,
+        /// 呼び出しの矩形。
+        rect: Va,
+    },
     /// WriteSource の見出しを書いた。
     Headed(Job),
     /// WriteSource の行を読んだ。

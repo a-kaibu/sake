@@ -39,7 +39,7 @@ fn memfont_longs(ttf: &Ttf, logical: &Font) -> Result<([i64; 11], u8), Halt> {
 /// - 後: 寸法 `m` を並べた LONG @test(the_machine_longs_keep_the_measures) @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests japan::fontfilew::the_japanese_host_matches_windows)
 #[must_use]
 pub fn system_longs(m: &system::Metrics) -> [i64; 11] {
-    [m.height, m.ascent, m.descent, m.internal, 0, m.average, m.maximum, m.weight, 0, 96, 96].map(i64::from)
+    [m.height, m.ascent, m.descent, m.internal, m.external, m.average, m.maximum, m.weight, 0, 96, 96].map(i64::from)
 }
 
 /// DC に選んだフォントの tmHeight と tmAveCharWidth。登録した TrueType の書体はその寸法、他は [`ruler::cell`]。
@@ -57,7 +57,7 @@ pub fn line_cell(fonts: &dyn Lettering, dc: u32) -> Result<(i32, i32), Halt> {
 /// GetTextMetricsA: TEXTMETRICA の 53 バイトを書いて TRUE。
 ///
 /// 11 個の LONG と 9 個の BYTE (機械のフォントは [`system::metrics`] の寸法、
-/// 行間・overhang・斜体・下線・打ち消し線は 0、縦横比は 96)。構造体の末尾の padding (3 バイト) は書かない。NULL の DC は
+/// overhang・斜体・下線・打ち消し線は 0、縦横比は 96)。構造体の末尾の padding (3 バイト) は書かない。NULL の DC は
 /// ERROR_INVALID_HANDLE で FALSE。最後のエラーは変えない。
 ///
 /// # Errors

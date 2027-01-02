@@ -6,6 +6,8 @@ use crate::errno::Errno;
 const BLOCK: u64 = 4096;
 /// 名前の長さの上限。
 const NAME_LIMIT: u64 = 255;
+/// 繋いだ tmpfs の装置の番号の始まり。
+const FIRST_TEMPORARY: u32 = 40;
 /// `f_flags`: 値が正しい印。
 const VALID: u64 = 0x20;
 /// `f_flags`: 読んだ時刻を必要なときだけ書き換える。
@@ -32,13 +34,15 @@ pub enum Mount {
     Namespaces,
     /// `/sys` (sysfs)。
     System,
+    /// `mount` で繋いだ tmpfs と、その番号。
+    Temporary(u32),
 }
 
 impl Mount {
     /// `f_type` (`include/uapi/linux/magic.h`)。
     const fn magic(self) -> u64 {
         match self {
-            Mount::Root | Mount::Devices | Mount::Shared => 0x0102_1994,
+            Mount::Root | Mount::Devices | Mount::Shared | Mount::Temporary(_) => 0x0102_1994,
             Mount::Processes => 0x9fa0,
             Mount::Pipes => 0x5049_5045,
             Mount::Sockets => 0x534F_434B,
@@ -61,13 +65,15 @@ impl Mount {
             Mount::Anonymous => 15,
             Mount::Namespaces => 4,
             Mount::System => 22,
+            // (名前の無い装置の番号は、始めからある所の後に続く)
+            Mount::Temporary(number) => FIRST_TEMPORARY.saturating_add(number),
         }
     }
 
     /// `f_flags`。
     const fn flags(self) -> u64 {
         match self {
-            Mount::Root | Mount::Processes | Mount::Devices | Mount::Shared | Mount::System => VALID | RELATIME,
+            Mount::Root | Mount::Processes | Mount::Devices | Mount::Shared | Mount::System | Mount::Temporary(_) => VALID | RELATIME,
             Mount::Pipes | Mount::Sockets | Mount::Anonymous | Mount::Namespaces => VALID,
         }
     }
@@ -165,6 +171,9 @@ pub struct Room {
     pub files: u64,
 }
 
+mod added;
+pub use added::{Added, Parent};
+
 /// 繋いである一つの所。
 struct Listed {
     mount: Mount,
@@ -186,11 +195,14 @@ const LISTED: [Listed; 5] = [
     Listed { mount: Mount::Shared, point: "/dev/shm", kind: "tmpfs", source: "tmpfs", sized: true },
 ];
 /// `mountinfo` の根の繋ぎの番号。続く所は一つずつ大きく、根の親は 1。
-const FIRST_MOUNT: usize = 21;
+const FIRST_MOUNT: u32 = 21;
+
+/// 後から繋いだ所の `mountinfo` の番号の始まり。
+const FIRST_ADDED: u32 = 40;
 
 /// `mount` の所の番号。`mountinfo` に出る四つの後に、出ないパイプ・ソケット・名前の無い節・名前空間の所が続く。
 #[must_use]
-pub const fn mount_number(mount: Mount) -> usize {
+pub const fn mount_number(mount: Mount) -> u32 {
     let after = match mount {
         Mount::Root => 0,
         Mount::System => 1,
@@ -201,6 +213,8 @@ pub const fn mount_number(mount: Mount) -> usize {
         Mount::Sockets => 6,
         Mount::Anonymous => 7,
         Mount::Namespaces => 8,
+        // (繋いだ所の番号は繋ぎごとで、[`Added::number`] が持つ)
+        Mount::Temporary(number) => return FIRST_ADDED.saturating_add(number),
     };
     FIRST_MOUNT.saturating_add(after)
 }
@@ -216,9 +230,13 @@ fn settings(listed: &Listed, Room { blocks, files }: Room) -> String {
 /// # 契約
 /// - 後: 根の木と `/proc` と `/dev` と `/dev/shm` の四行 @test(processes_behave_like_linux) @test(sake-linux-core volume::tests::the_mounts_are_listed)
 #[must_use]
-pub fn mounts(room: Room) -> Vec<u8> {
+pub fn mounts(room: Room, added: &[Added<'_>]) -> Vec<u8> {
     let line = |listed: &Listed| format!("{} {} {} rw,relatime{} 0 0\n", listed.source, listed.point, listed.kind, settings(listed, room));
-    LISTED.iter().map(line).collect::<String>().into_bytes()
+    let mut out = LISTED.iter().map(line).collect::<String>().into_bytes();
+    for one in added {
+        one.table_line(&mut out);
+    }
+    out
 }
 
 /// `/proc/<番号>/mountinfo` の内容。
@@ -226,19 +244,22 @@ pub fn mounts(room: Room) -> Vec<u8> {
 /// # 契約
 /// - 後: [`mounts`] と同じ四つの所で、装置の番号は [`Mount::device`] @test(processes_behave_like_linux) @test(sake-linux-core volume::tests::the_mount_information_names_the_devices)
 #[must_use]
-pub fn mount_info(room: Room) -> Vec<u8> {
-    let line = |(at, listed): (usize, &Listed)| {
+pub fn mount_info(room: Room, added: &[Added<'_>]) -> Vec<u8> {
+    let line = |(number, listed): (u32, &Listed)| {
         let Listed { mount, point, kind, source, .. } = listed;
-        let number = FIRST_MOUNT.saturating_add(at);
         // (`/dev/shm` は `/dev` の下、他は根の下)
         let parent = match mount {
             Mount::Root => 1,
             Mount::Shared => FIRST_MOUNT.saturating_add(3),
-            Mount::System | Mount::Processes | Mount::Devices | Mount::Pipes | Mount::Sockets | Mount::Anonymous | Mount::Namespaces => FIRST_MOUNT,
+            Mount::System | Mount::Processes | Mount::Devices | Mount::Pipes | Mount::Sockets | Mount::Anonymous | Mount::Namespaces | Mount::Temporary(_) => FIRST_MOUNT,
         };
         format!("{number} {parent} 0:{} / {point} rw,relatime - {kind} {source} rw{}\n", mount.device(), settings(listed, room))
     };
-    LISTED.iter().enumerate().map(line).collect::<String>().into_bytes()
+    let mut out = (FIRST_MOUNT..).zip(&LISTED).map(line).collect::<String>().into_bytes();
+    for one in added {
+        one.info_line(&mut out);
+    }
+    out
 }
 
 /// `/proc/filesystems` の内容。

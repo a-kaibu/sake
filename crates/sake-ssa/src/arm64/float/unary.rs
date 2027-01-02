@@ -9,7 +9,6 @@ use crate::exact::Floats;
 use crate::ir::vector::{Change, FloatUn, Half, Order, Packed, VectorUn};
 use crate::ir::{Node, V128};
 use crate::arm64::exec::ArmExec;
-use crate::arm64::vector::sign;
 use super::{Form};
 
 impl ArmExec<'_> {
@@ -60,27 +59,27 @@ impl ArmExec<'_> {
             FloatUnary::ToFixed(to, rounding) => {
                 let whole = self.fixed(form, n, to, rounding)?;
                 match size {
-                    Size::Single => self.each(VectorUn::Change(Change::ToInts(sign(to.signed), size)), whole),
+                    Size::Single => self.each(VectorUn::Change(Change::ToInts(to.sign, size)), whole),
                     Size::Double => self.by_word(form, whole, |exec, x| {
-                        let value = exec.b.intern(Node::Packed(Packed::ToWord(sign(to.signed), size, x)));
+                        let value = exec.b.intern(Node::Packed(Packed::ToWord(to.sign, size, x)));
                         exec.packed(Packed::Splat(sake_cpu::inst::sse::Lane::Q, value))
                     }),
                 }
             }
             FloatUnary::FromFixed(from) => {
                 self.steady();
-                let signed = sign(from.signed);
+                let sign = from.sign;
                 let n = self.source(form, n);
                 let value = match size {
                     Size::Single => {
-                        let value = self.each(VectorUn::Change(Change::FromInts(signed, size)), n);
-                        self.kept_ints(signed, extent, n, value);
+                        let value = self.each(VectorUn::Change(Change::FromInts(sign, size)), n);
+                        self.kept_ints(sign, extent, n, value);
                         value
                     }
                     Size::Double => self.by_word(form, n, |exec, x| {
                         let int = exec.half(x, Half::Low);
-                        let value = exec.packed(Packed::FromWord(signed, size, int));
-                        exec.kept_word(signed, size, int, value);
+                        let value = exec.packed(Packed::FromWord(sign, size, int));
+                        exec.kept_word(sign, size, int, value);
                         value
                     }),
                 };

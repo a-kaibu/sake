@@ -133,7 +133,8 @@ fn split(value: f64) -> (i64, u64) {
 /// - 後: 64 ビットに入らなければ 64 ビットの不定値 @test(sake::guests vardate::the_default_host_matches_windows)
 fn whole(value: f64) -> i64 {
     use sake_cpu::ieee::{IntWidth, Mode, Size, to_int};
-    to_int(Size::Double, value.to_bits(), Mode::NEAREST, true, IntWidth::Qword).0.cast_signed()
+    use sake_cpu::Fraction;
+    to_int(Size::Double, value.to_bits(), Mode::NEAREST, Fraction::Cut, IntWidth::Qword).0.cast_signed()
 }
 
 /// 0 時から `seconds` 秒の時刻の文字列。

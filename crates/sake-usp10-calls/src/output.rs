@@ -30,7 +30,7 @@ use crate::script::{E_INVALIDARG, S_OK};
 use crate::shape::{GlyphRoom, analysis_of};
 use crate::strings::{E_FAIL, Run, StringHandle, run_of};
 use sake_usp10_core::draw::lines_of;
-use sake_usp10_core::string::chosen;
+use sake_usp10_core::string::{Outside, chosen};
 
 sake_winapi::word_args! {
     i32, u32::cast_signed;
@@ -143,7 +143,7 @@ fn parts_drawn(view: &mut dyn Uniscribe, run: &Run, (x, y): (i32, i32), mut fram
 /// - 拒む: 残した文字の外の番号と、溢れる位置なら `TooWide`
 /// - 後: 横は [`chosen`] の範囲、縦は渡した矩形があればその縦、無ければ行の高さ。横は渡した矩形の内に収める。選んだ文字が無ければ `None` @test(sake::guests uspdraw::the_default_host_matches_windows) @test(sake::guests uspdrawp::the_default_host_matches_windows)
 fn chosen_area(run: &Run, (x, y): (i32, i32), (first, last): (i32, i32), given: Option<Area>) -> Result<Option<Area>, Halt> {
-    let columns = chosen(&run.spans(), &run.widths, first..last).ok_or(refused(Usp10Case::TooWide))?;
+    let columns = chosen(&run.spans(), &run.widths, first..last).map_err(|Outside| refused(Usp10Case::TooWide))?;
     let Some((start, end)) = columns else {
         return Ok(None);
     };

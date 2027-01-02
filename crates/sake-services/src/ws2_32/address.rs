@@ -35,7 +35,7 @@ fn naming<'a>(ctx: &'a mut Ctx<'_, '_, Ws2_32>) -> Naming<'a> {
 }
 
 
-/// 終わったスレッド `thread` の inet_ntoa の入れ物をプロセスのヒープへ返す。前にゲストが解放していれば、ヒープは変わらない。
+/// 終わったスレッド `thread` の inet_ntoa と名前の表の答えの入れ物をプロセスのヒープへ返す。前にゲストが解放していれば、ヒープは変わらない。
 ///
 /// # Errors
 ///
@@ -50,7 +50,7 @@ pub(super) fn thread_ended(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mu
     if let Some(bell) = ws2.bell_left(thread) {
         env.kernel.release_object(process, bell)?;
     }
-    if let Some(place) = ws2.texts.left(thread) {
+    for place in ws2.texts.left(thread).into_iter().chain(ws2.blocks.left(thread)) {
         win.free_process_block(place);
     }
     Ok(())

@@ -45,7 +45,7 @@ pub fn gen_textures(mut state: View<'_>, (GlInt(count), out): (GlInt, Va)) -> Re
     let Some(count) = state.counted(count).filter(|_| out != Va::new(0)) else { return Ok(Answer::new(0)) };
     let Some(first) = state.ask(|_, shared| Ok(shared.textures.free(count))) else { return Ok(Answer::new(0)) };
     for batch in (Batches { count, size: BATCH }).split() {
-        state.put_whole(Va::new(Places::words(out.get()).at(batch.start)), &name_bytes(first, &batch), 4)?;
+        state.put_whole(Va::new(Places::words(out.get()).at(batch.start)), &name_bytes(first, batch), 4)?;
     }
     state.ask(|_, shared| {
         shared.textures.hand_out(Batch { start: 0, count }.range(first));

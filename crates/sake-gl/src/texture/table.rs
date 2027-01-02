@@ -88,7 +88,7 @@ pub fn get_color_table(mut state: View<'_>, (GlEnum(target), GlEnum(format), GlE
         let (store, reading) = (context.pack, context.reading());
         let piece = image.piece(&store, 0, Span { start: 0, len: image.width });
         let mut bytes = vec![0; index(word(piece.len))];
-        colors.read(&reading, &image.format, element, store.swap, 0, &mut bytes);
+        colors.read(&reading, image.format, element, store.swap, 0, &mut bytes);
         Ok(Some((piece, bytes, image.unit(false))))
     });
     if let Some((piece, bytes, unit)) = made.absent(Absent::Unset, None) {

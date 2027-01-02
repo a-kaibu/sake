@@ -94,7 +94,7 @@ pub const fn numbered(id: u32) -> u32 {
 ///
 /// # Errors
 /// 上の拒むもの。
-pub fn get_process_id(state: &mut dyn Roster, (process,): (Handle,)) -> Result<Answer, Halt> {
+pub fn get_process_id(state: &dyn Roster, (process,): (Handle,)) -> Result<Answer, Halt> {
     let held = own_access(process, state.object(process)).map_err(refused)?;
     Ok(match held.and_then(|held| granted(held, PROCESS_QUERY_ANY)) {
         Ok(()) => Answer::new(state.pid()),
@@ -110,7 +110,7 @@ pub fn get_process_id(state: &mut dyn Roster, (process,): (Handle,)) -> Result<A
 ///
 /// # Errors
 /// 上の拒むもの。
-pub fn get_thread_id(state: &mut dyn Roster, (thread,): (Handle,)) -> Result<Answer, Halt> {
+pub fn get_thread_id(state: &dyn Roster, (thread,): (Handle,)) -> Result<Answer, Halt> {
     let asking = Asking { caller: state.caller()?, right: QUERY_ANY };
     Ok(match thread_id(thread, state.object(thread), asking).map_err(refused)? {
         Ok(id) => Answer::new(id),

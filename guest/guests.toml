@@ -1268,6 +1268,20 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdippca"
+about = "GDI+ のペンの線の分け方"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64gdippca"
+about = "gdippca.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -6511,6 +6525,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "listedge"
+about = "縁を持つ SysListView32 のスクロールバーを問うゲスト (`guest/listedge.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listscroll"
 about = "画面に出した SysListView32 の入りきらない項目のスクロールバーと描き直しを問うゲスト (`guest/listscroll.c`、7-Zip File Manager)。"
 golden = true
@@ -8441,6 +8461,13 @@ exit = 42
 [[guest]]
 name = "wrapalign"
 about = "幅で折り返して中央に寄せて字を描くゲスト (`guest/wrapalign.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
+name = "timesmetrics"
+about = "Times New Roman の字の寸法のゲスト (`guest/timesmetrics.c`、Castle of the Winds)。"
 golden = true
 codepage = 1252
 exit = 42
@@ -10908,6 +10935,28 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "hostent"
+about = "ws2_32 の gethostbyname・gethostbyaddr のゲスト (`guest/hostent.c`)。"
+golden = true
+
+[[guest]]
+name = "x64hostent"
+about = "x64 の ws2_32 の gethostbyname・gethostbyaddr のゲスト (`guest/x64hostent.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "netservices"
+about = "ws2_32 の getservby*・getprotoby* のゲスト (`guest/netservices.c`)。"
+golden = true
+
+[[guest]]
+name = "x64netservices"
+about = "x64 の ws2_32 の getservby*・getprotoby* のゲスト (`guest/x64netservices.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "wsaevent"
 about = "ws2_32 のイベントの作成・合図・待ちのゲスト (`guest/wsaevent.c`)。"
 golden = true
@@ -11764,6 +11813,12 @@ exit = 42
 [[guest]]
 name = "d2dshare"
 about = "CreateSharedBitmap の値と画素と断る引数のゲスト。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dgeombox"
+about = "ID2D1Geometry::GetBounds の値のゲスト。"
 golden = true
 exit = 42
 
@@ -14634,6 +14689,21 @@ codepage = 1252
 [[guest]]
 name = "x64stackframe"
 about = "stackframe の x64 版 (`guest/x64stackframe.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
+name = "stackex"
+about = "dbghelp の StackWalkEx のゲスト (`guest/stackex.c`、ripgrep・Emacs・Firefox)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64stackex"
+about = "stackex の x64 版 (`guest/x64stackex.c`)。"
 golden = true
 exit = 42
 codepage = 1252
@@ -20404,6 +20474,21 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "trayicon"
+about = "通知領域のアイコンの shell32 の関数のゲスト (`guest/trayicon.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64trayicon"
+about = "guest/trayicon.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true
@@ -21098,6 +21183,11 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "d3d9line"
+about = "Direct3D 9 の線の画素のゲスト (`guest/d3d9line.c`)。"
+golden = true
+
+[[guest]]
 name = "wicencidx"
 about = "WriteSource のパレットの形式の源"
 golden = true
@@ -21107,6 +21197,13 @@ codepage = 1252
 [[guest]]
 name = "wicencgray"
 about = "WriteSource の灰色の源"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencgraybmp"
+about = "WriteSource の灰色の源の索引の BMP"
 golden = true
 exit = 42
 codepage = 1252

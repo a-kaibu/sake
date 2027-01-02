@@ -1,6 +1,6 @@
 //! 浮動小数点の演算の証明: 検証器 (CBMC) が持つ IEEE 754 の演算と、全ての値で等しい。
 
-use sake_isa::Operands;
+use sake_isa::{Operands, Sign};
 use super::{Control, Env, Fixed, Precision, Rounding, Status, add, compare, convert, from_fixed, multiply, round_to_integral};
 use crate::state::Size;
 
@@ -91,9 +91,9 @@ fn float_rounding_to_integers_agrees_with_ieee() {
 fn floats_from_integers_agree_with_ieee() {
     let value: u64 = kani::any();
     let mut env = NEAREST;
-    let fixed = |signed| Fixed { size: Size::X, signed, fraction: 0 };
-    assert!(from_fixed(Precision::Double, value, fixed(true), &mut env) == (value.cast_signed() as f64).to_bits());
-    assert!(from_fixed(Precision::Single, value, fixed(false), &mut env) == u64::from((value as f32).to_bits()));
+    let fixed = |sign| Fixed { size: Size::X, sign, fraction: 0 };
+    assert!(from_fixed(Precision::Double, value, fixed(Sign::Signed), &mut env) == (value.cast_signed() as f64).to_bits());
+    assert!(from_fixed(Precision::Single, value, fixed(Sign::Unsigned), &mut env) == u64::from((value as f32).to_bits()));
 }
 
 /// 範囲: 全ての単精度の値の組。NaN と、0 と無限大の組を除く。最も近い偶数への丸め。

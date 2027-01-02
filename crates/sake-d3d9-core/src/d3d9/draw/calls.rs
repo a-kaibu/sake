@@ -13,7 +13,7 @@ use sake_winapi::args::{ComObject, DataLength, Index, ValueType};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
-use super::{Covering, Drawn, Plan, Primitive, Refusal, Scene};
+use super::{Covering, Drawn, Figure, Plan, Refusal, Scene};
 use crate::common::lives::Cleanup;
 use crate::common::reclaim::Reclaiming;
 use crate::common::table::Table;
@@ -51,9 +51,9 @@ fn refused_draw(refusal: Refusal) -> Halt {
     })
 }
 
-/// D3DPRIMITIVETYPE の語 `kind` の並び ([`Primitive::from_word`])。
-fn primitive(kind: u32) -> Result<Option<Primitive>, Halt> {
-    Primitive::from_word(kind).map_err(refused_draw)
+/// D3DPRIMITIVETYPE の語 `kind` の並び ([`Figure::from_word`])。
+fn figure(kind: u32) -> Result<Option<Figure>, Halt> {
+    Figure::from_word(kind).map_err(refused_draw)
 }
 
 /// バッファの中の読む範囲が無いときの止まり方。番地が収まらないのは在りえない状態で、`address` が何の番地か。
@@ -124,7 +124,7 @@ struct Vertices<'a> {
 }
 
 /// 装置 `this` の描く先に `kind` の図形を描く。`order` の同じ番号は分け持つ ([`Plan::indexed`])。
-fn draw(state: &mut Calling<'_>, this: u32, kind: Primitive, Vertices { bytes, stride, order }: Vertices<'_>) -> Result<(), Halt> {
+fn draw(state: &mut Calling<'_>, this: u32, kind: Figure, Vertices { bytes, stride, order }: Vertices<'_>) -> Result<(), Halt> {
     let found = device(state.objects, this)?;
     let (target, bound) = (found.target, found.state.bound(Key::Texture(0)));
     let shape = image(state.objects, target)?.shape;
@@ -177,7 +177,7 @@ pub fn draw_primitive(mut state: Calling<'_>, (this, kind, start, count): (ComOb
     if count.0 == 0 {
         return Ok(Answer::new(D3D_OK));
     }
-    let kind = primitive(kind.0)?;
+    let kind = figure(kind.0)?;
     if !admitted(state.objects, this.0)? {
         return Ok(Answer::new(INVALIDCALL));
     }
@@ -216,7 +216,7 @@ impl Reclaiming for DrawUp {
         if count.0 == 0 {
             return Ok((D3D_OK, set_stream(state.objects, this.0, [0; 3])?));
         }
-        let kind = primitive(kind.0)?;
+        let kind = figure(kind.0)?;
         if !admitted(state.objects, this.0)? {
             return Ok((INVALIDCALL, Cleanup::default()));
         }

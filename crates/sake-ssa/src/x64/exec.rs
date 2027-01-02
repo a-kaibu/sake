@@ -59,9 +59,9 @@ impl Exec<'_> {
                 let value = self.operand(width, src);
                 self.write(width, dst, value);
             }
-            Op::MovExtend { signed, width, from, dst, src } => {
+            Op::MovExtend { sign, width, from, dst, src } => {
                 let value = self.read(from, src);
-                let value = if signed { self.b.sign_extend(from, value) } else { value };
+                let value = if sign.is_signed() { self.b.sign_extend(from, value) } else { value };
                 self.set_part(width, RegRef::Low(dst), value);
             }
             Op::Lea { width, dst, mem } => {

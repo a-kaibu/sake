@@ -1,5 +1,6 @@
 //! 演算・代入・ビットの命令。
 
+use sake_isa::Sign;
 use sake_cpu::alu::Cond;
 use sake_cpu::inst::{Alu, MemRef, MulDiv, Place, Unary, Value};
 use sake_cpu::{Flags, RegRef, Width};
@@ -75,10 +76,10 @@ pub(super) fn mov(e: &mut Emit, eip: u32, width: Width, dst: Place, src: Value) 
 
 /// # 契約
 /// - 後: MOVZX・MOVSX の作用を書く: 幅 `from` の `src` を 0 か符号で広げて `dst` へ書く @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-#[flux_rs::spec(fn(&mut Emit, u32, bool, Width, RegRef, Place) -> ())]
-pub(super) fn mov_extend(e: &mut Emit, eip: u32, signed: bool, from: Width, dst: RegRef, src: Place) {
+#[flux_rs::spec(fn(&mut Emit, u32, Sign, Width, RegRef, Place) -> ())]
+pub(super) fn mov_extend(e: &mut Emit, eip: u32, sign: Sign, from: Width, dst: RegRef, src: Place) {
     let value = e.read(from, src, eip);
-    if signed {
+    if sign.is_signed() {
         e.get(value);
         match from {
             Width::W8 => e.op(Instruction::I32Extend8S),

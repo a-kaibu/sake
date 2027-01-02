@@ -4,6 +4,7 @@
 //! 例外を起こしたときは、その振る舞いへ直し、例外を待たせる ([`unmasked`])。隠していない例外が待って
 //! いる (ES) ところで待つ命令を始めると、命令の前の状態のまま [`Trap::FloatError`] (#MF) で止まる。
 
+use sake_isa::Fraction;
 use crate::state::Masked;
 
 pub(crate) mod env;
@@ -129,9 +130,9 @@ impl<B: Bus> Ctx<'_, B> {
                 self.push_value(Some(which.value(rounding)), raised);
                 Done::NOTHING
             }
-            X87::Store { dst, pop, truncate } => {
+            X87::Store { dst, pop, fraction } => {
                 let value = raised.st(&self.old.fpu, 0).absent(Absent::Empty, F80::INDEFINITE);
-                let store = self.store_value(dst, value, if truncate { Rounding::Zero } else { rounding }, raised);
+                let store = self.store_value(dst, value, if fraction == Fraction::Cut { Rounding::Zero } else { rounding }, raised);
                 if pop {
                     self.fpu().pop();
                 }

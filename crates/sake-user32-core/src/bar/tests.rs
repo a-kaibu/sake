@@ -6,7 +6,7 @@ use sake_raster::gdi::region::Area;
 
 use crate::scroll::{Memory, Range, Ranges, Side};
 use crate::styles::{WS_BORDER, WS_HSCROLL, WS_VSCROLL};
-use super::{child_fills, ARROW, Extent, SM_CXVSCROLL, TRACK, faded_fills, placed_fills, thumb, track_fills, Inks, bordered_fills, lying_fills, lying_placed};
+use super::{child_fills, ARROW,  Extent, SM_CXVSCROLL, TRACK, faded_fills, placed_fills, thumb, track_fills, Inks, bordered_fills, lying_fills, lying_placed};
 
 const WINDOW: Rgb = Rgb { red: 1, green: 2, blue: 3 };
 
@@ -157,5 +157,19 @@ proptest! {
                 prop_assert!(within(area, whole), "{area:?}");
             }
         }
+    }
+
+    /// 縁の内側の棒の塗りは内側に収まり、棒の無い様式は何も塗らない。
+    #[test]
+    fn edged_bars_stay_inside(across in any::<bool>(), down in any::<bool>(), width in 100i64..400, height in 100i64..400, max in 40u32..2000) {
+        let style = if across { WS_HSCROLL } else { 0 } | if down { WS_VSCROLL } else { 0 };
+        let range = Range { min: 0, max: i32::try_from(max).unwrap_or(40), page: 10, pos: 0 };
+        let memory = Memory::Held(Ranges::DEFAULT.with(Side::Horizontal, range).with(Side::Vertical, range));
+        let inside = Area { left: 2, top: 2, right: width, bottom: height };
+        let fills = super::edged_fills(style, memory, inside, Inks { frame: WINDOW, window: WINDOW });
+        prop_assert!(fills.is_some());
+        let Some(fills) = fills else { return Ok(()) };
+        prop_assert_eq!(fills.is_empty(), !across && !down);
+        prop_assert!(fills.iter().all(|&(area, _)| within(area, inside)), "{fills:?}");
     }
 }

@@ -1,7 +1,8 @@
 //! 要素ごとに書き下した、ベクトルの演算の正しい答え。
 
+use sake_isa::Sign;
 use sake_cpu::ieee::Size;
-use sake_ssa::ir::vector::{Change, FloatBin, FloatUn, Half, Order, Sign, Toward, VectorBin, VectorUn};
+use sake_ssa::ir::vector::{Change, FloatBin, FloatUn, Half, Order, Toward, VectorBin, VectorUn};
 use sake_ssa::ir::Value;
 
 pub(super) fn at(index: usize) -> Value {

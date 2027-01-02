@@ -17,11 +17,10 @@ use core::net::{Ipv4Addr, Ipv6Addr};
 
 use crate::address;
 
-mod services;
 #[cfg(test)]
 mod tests;
 
-use services::SERVICES;
+use crate::netdb::{SERVICES, Uses};
 
 mod encode;
 pub use encode::{Place, encoded};
@@ -51,14 +50,6 @@ const STREAM: u32 = 1;
 const DGRAM: u32 = 2;
 /// 受ける種類の最大 (SOCK_RAW)。
 const RAW: u32 = 3;
-
-/// services ファイルの口の運び方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Uses {
-    Tcp,
-    Udp,
-    Both,
-}
 
 /// `strtoul` のように読む口の番号。
 fn number(text: &[u8]) -> Option<u16> {
@@ -107,7 +98,7 @@ fn port(service: Option<&[u8]>, (flags, socktype): (u32, u32)) -> Result<(u16, u
         (Uses::Tcp, 0) => STREAM,
         (Uses::Udp, 0) => DGRAM,
         (Uses::Tcp, DGRAM) | (Uses::Udp, STREAM) => return Err(Failure::Service),
-        (Uses::Tcp | Uses::Udp | Uses::Both, asked) => asked,
+        (Uses::Tcp | Uses::Udp | Uses::Both | Uses::UdpFirst, asked) => asked,
     };
     Ok((port, answered))
 }
@@ -178,7 +169,7 @@ fn digits(text: &[u8]) -> bool {
 }
 
 /// 誰も答えないと分かる名前か: 名前にならない字の並びか、数の形。
-fn unanswered(node: &[u8]) -> bool {
+pub(crate) fn unanswered(node: &[u8]) -> bool {
     let mut numeric = matches!(node.first(), Some(b'0'..=b'9' | b' '));
     let mut nameless = false;
     for unit in node {

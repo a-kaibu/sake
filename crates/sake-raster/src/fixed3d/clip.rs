@@ -78,7 +78,7 @@ impl Side {
 ///
 /// # 契約
 /// - 後: 差に割合を掛けて足した単精度の値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-pub(super) fn along(a: f32, b: f32, t: f32) -> f32 {
+pub(crate) fn along(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
 

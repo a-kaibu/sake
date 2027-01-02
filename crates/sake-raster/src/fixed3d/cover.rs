@@ -27,7 +27,7 @@ pub(super) fn snap([x, y]: [f32; 2]) -> Point<i32> {
 /// # 契約
 /// - 前: 位置は 2^24 より小さい @caller
 /// - 後: 256 で割った値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-pub(super) fn places(at: Point<i32>) -> [f32; 2] {
+pub(crate) fn places(at: Point<i32>) -> [f32; 2] {
     [at.x, at.y].map(|at| crate::single::narrow(f64::from(at)) / 256.0)
 }
 

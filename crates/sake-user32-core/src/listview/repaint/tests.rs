@@ -94,11 +94,11 @@ proptest! {
         let rows = i64::from(from).saturating_sub(i64::from(view.top));
         match list.shifted(Size { width: 100, height }, from) {
             Some((part, by)) => {
-                prop_assert!(rows.unsigned_abs() < u64::from(view.page));
+                prop_assert!(rows.unsigned_abs().saturating_mul(u64::from(list.line)) < u64::from(height));
                 prop_assert_eq!(part.top, i64::from(list.rows_top()));
                 prop_assert_eq!(by, rows.saturating_mul(i64::from(list.line)));
             }
-            None => prop_assert!(rows.unsigned_abs() >= u64::from(view.page)),
+            None => prop_assert!(rows.unsigned_abs().saturating_mul(u64::from(list.line)) >= u64::from(height)),
         }
     }
 }

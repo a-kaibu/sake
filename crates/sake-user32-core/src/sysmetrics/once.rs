@@ -188,7 +188,7 @@ impl MetricsOnce {
     /// # 契約
     /// - 後: その状態 @test(sake::translated guest::spifirst::the_translated_run_matches_windows)
     #[must_use]
-    pub const fn called(&self) -> Once {
+    pub const fn called(self) -> Once {
         self.called.for_shared_api()
     }
 
@@ -197,7 +197,7 @@ impl MetricsOnce {
     /// # 契約
     /// - 後: その状態 @test(sake::translated guest::spifirst::the_translated_run_matches_windows)
     #[must_use]
-    pub const fn sized(&self) -> Once {
+    pub const fn sized(self) -> Once {
         self.sized.for_shared_api()
     }
 

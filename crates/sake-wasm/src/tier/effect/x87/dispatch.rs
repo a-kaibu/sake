@@ -68,12 +68,12 @@ impl Tier<'_> {
                 self.x87.singles.push(value);
                 put(&mut next, 0, value);
             }
-            X87::Store { dst, pop: _, truncate } => {
+            X87::Store { dst, pop: _, fraction } => {
                 let value = self.x87_st(&old, 0);
                 match dst {
                     Operand::St(i) => put(&mut next, i, value),
                     Operand::Real(..) | Operand::Int(..) | Operand::Bcd(_) => {
-                        let bytes = self.x87_stored(dst, truncate, value, &mut next, before, step);
+                        let bytes = self.x87_stored(dst, fraction, value, &mut next, before, step);
                         // 80 ビットの値はそのまま書く (丸めないので、状態語へ入れる答えが無い)。
                         let computed = self.x87.plan.form.extended() && !matches!(bytes, Bytes::Ten(_));
                         self.unit_store(x.addr, bytes, before, step, after, |tier| {

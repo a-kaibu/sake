@@ -86,7 +86,7 @@ pub fn make_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, grain: Grain, s
 /// - 拒む: ビットマップでないハンドルと既定のビットマップは `api` の `Unsupported`
 /// - 後: 属性が作ったときのままで、clip がビットマップの全体の描く先 @test(sake::guests imageops::the_default_host_matches_windows)
 fn on_bitmap(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> Result<Target, End> {
-    target_of(ctx, api, ctx.dll().new_dc(Surface::Bitmap(bitmap), None).state())
+    target_of(ctx, api, Gdi::new_dc(Surface::Bitmap(bitmap), None).state())
 }
 
 /// ビットマップの幅と高さ。

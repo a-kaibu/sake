@@ -51,21 +51,13 @@ impl Screen for NativeHost {
     /// # 契約
     /// - 後: ベンチの駆動があればクライアントの左上を、場面の台本の駆動があれば画面を伝え、他は捨てる (端末の実ホストには画面が無い) @test(the_command_records_replays_and_minimizes_a_native_run) @test(the_native_host_plays_a_program_until_it_ends)
     fn frame(&mut self, frame: Frame) {
-        match &mut self.device {
-            Device::Bench(driver) => driver.frame(&frame),
-            Device::Scenes(scenes) => scenes.frame(frame),
-            Device::Absent | Device::Script(_) => {}
-        }
+        self.device.frame(frame);
     }
 
-    // ベンチの駆動はクライアントの左上だけを要るので、枠を伝えるのは場面の台本の駆動だけ。
     /// # 契約
     /// - 後: 場面の台本の駆動があれば枠を伝え、他は捨てる @test(the_native_host_plays_a_program_until_it_ends)
     fn border(&mut self, border: Border) {
-        match &mut self.device {
-            Device::Scenes(scenes) => scenes.border(border),
-            Device::Bench(_) | Device::Absent | Device::Script(_) => {}
-        }
+        self.device.border(border);
     }
 }
 
@@ -75,24 +67,14 @@ impl Input for NativeHost {
     /// - 拒む: 入力の機器が無いか、時刻 `now` までに届く入力が無ければ `None` @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 後: 入力の機器の、時刻 `now` までに届く一番早い出来事 @test(the_bench_driver_clicks_through_a_wait_on_the_native_host) @test(a_script_delivers_its_inputs_at_their_times)
     fn input(&mut self, now: Instant) -> Option<InputEvent> {
-        match &mut self.device {
-            Device::Absent => None,
-            Device::Bench(driver) => driver.input(now),
-            Device::Script(script) => script.take(now),
-            Device::Scenes(scenes) => scenes.input(now),
-        }
+        self.device.input(now)
     }
 
     /// # 契約
     /// - 拒む: 入力の機器が無いか、これから届く入力が無ければ `None` @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 後: 入力の機器の次の出来事の時刻 @test(the_bench_driver_clicks_through_a_wait_on_the_native_host) @test(a_script_delivers_its_inputs_at_their_times)
     fn next_input(&mut self) -> Option<Instant> {
-        match &self.device {
-            Device::Absent => None,
-            Device::Bench(driver) => driver.next_input(),
-            Device::Script(script) => script.next_due(),
-            Device::Scenes(scenes) => scenes.next_input(),
-        }
+        self.device.next_input()
     }
 }
 
@@ -166,11 +148,7 @@ impl Control for NativeHost {
     /// # 契約
     /// - 後: ベンチの駆動が台本の終わり (`BENCH-END`) を読んだか、場面の台本が終わったら止める。他は止めない @test(each_open_gets_its_own_token_and_each_run_its_own_identity) @test(the_command_ends_a_bench_run_at_its_end_line)
     fn halted(&mut self) -> bool {
-        match &self.device {
-            Device::Bench(driver) => driver.ended(),
-            Device::Scenes(scenes) => scenes.ended(),
-            Device::Absent | Device::Script(_) => false,
-        }
+        self.device.ended()
     }
 }
 

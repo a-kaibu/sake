@@ -149,7 +149,7 @@ impl Hints {
     /// # 契約
     /// - 後: 最後に [`Hints::set`] した値 @kani(gl_command_hint)
     #[must_use]
-    pub const fn get(&self, target: HintTarget) -> HintMode {
+    pub const fn get(self, target: HintTarget) -> HintMode {
         match target {
             HintTarget::PerspectiveCorrection => self.perspective,
             HintTarget::PointSmooth => self.point,

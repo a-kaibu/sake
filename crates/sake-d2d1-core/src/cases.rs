@@ -24,6 +24,7 @@ sake_core::cases! {
         UnmeasuredSharing = "測っていないビットマップの分け合い (面のビットマップ、選択肢のあるビットマップ、別の装置、違う透けの扱い、96 点でない描画先の点の数の指定無し)",
         UnmeasuredList = "測っていない描画命令の記録の使い方 (塗りと Clear の他の描画、変えた点の数や混ぜ方、DrawImage の範囲と重ね方)",
         UnmeasuredImage = "測っていない画像の範囲 (単位が DIP で 96 点でない Crop、画素の境でない Crop、空の記録)",
+        UnmeasuredBounds = "測っていない図形の範囲 (端の点の外へ出る曲線と、有限でない点)",
         UnmeasuredEffect = "測っていないエフェクトとその使い方 (Flood と ColorMatrix の 0 番の値と入力、そのままの DrawImage の他)",
         UnmeasuredMask = "測っていない FillOpacityMask の使い方 (単色でないブラシ、A8 と BGRA の掛けた透けの他のマスク、描く先か CPU で読むマスク、傾ける変換)",
         UnmeasuredModes = "混ぜ方か長さの単位を変えた描画先に描く方法",

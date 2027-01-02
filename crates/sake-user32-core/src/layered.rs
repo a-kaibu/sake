@@ -8,7 +8,7 @@ mod tests;
 use kome::ThreadId;
 use sake_core::end::Case;
 use sake_gdi32_core::windowed::WindowSurfaces;
-use sake_gdi32_core::windowed::layered::{Blend, LWA_ALPHA, LWA_COLORKEY};
+use sake_gdi32_core::windowed::layered::{Blend, LWA_ALPHA, LWA_COLORKEY, Seen};
 use sake_host::screen::Viewer;
 use sake_winapi::args::{Hwnd, Number};
 use sake_winapi::error::WinError;
@@ -78,7 +78,11 @@ fn layered(table: Table<'_>, surfaces: &WindowSurfaces, hwnd: Hwnd) -> Result<Re
     if child_layer(window) {
         return Err(Halt::Refused(Case::from(LayeredCase::LayeredChild)));
     }
-    Ok(surfaces.layering(hwnd).ok_or(invalid))
+    Ok(match surfaces.layering(hwnd) {
+        Seen::Plain => Err(invalid),
+        Seen::Unset => Ok(None),
+        Seen::Blended(blend) => Ok(Some(blend)),
+    })
 }
 
 /// WS_EX_LAYERED のある子か。
@@ -94,7 +98,7 @@ const fn child_layer(window: &Window) -> bool {
 /// # 契約
 /// - 後: 面の表は [`WindowSurfaces::layer`]。変わったウィンドウは全く透けるウィンドウでない @test(a_restyled_window_forgets_its_attributes)
 pub fn relayer(windows: &mut Windows, surfaces: &mut WindowSurfaces, hwnd: Hwnd, layered: bool) -> bool {
-    if surfaces.layering(hwnd).is_some() == layered {
+    if (surfaces.layering(hwnd) != Seen::Plain) == layered {
         return false;
     }
     surfaces.layer(hwnd, layered);
@@ -119,7 +123,7 @@ pub fn set_attributes(mut view: Setting<'_>, (hwnd, key, alpha, flags): (Hwnd, N
     let [low, ..] = alpha.0.to_le_bytes();
     let asked = Blend { key: key.0, alpha: low, flags: flags.0 };
     view.surfaces.blend(hwnd, asked);
-    view.windows.set_clear(hwnd, view.surfaces.layering(hwnd).flatten().is_some_and(|blend| blend.opacity() == 0));
+    view.windows.set_clear(hwnd, matches!(view.surfaces.layering(hwnd), Seen::Blended(blend) if blend.opacity() == 0));
     view.surfaces.present(&mut view.viewer, hwnd);
     Ok(Answer::new(TRUE))
 }

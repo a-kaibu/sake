@@ -1,5 +1,7 @@
 //! 0x0F で始まる 2 バイトの命令の番号の続き。
 
+use sake_isa::Sign;
+
 use crate::alu::Cond;
 use crate::inst::{BitIndex, BitOp, Count, Op, Place, Rep, Trap};
 use crate::state::{Reg, RegRef, Width};
@@ -87,7 +89,7 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> R
             let from = if from == Width::W8 { Width::W8 } else { Width::W16 };
             let (reg, rm) = modrm(cur, prefixes)?;
             Op::MovExtend {
-                signed: opcode >= 0xBE,
+                sign: Sign::from_unsigned_bit(opcode < 0xBE),
                 width: wide,
                 from,
                 dst: RegRef::from_bits(wide, reg),

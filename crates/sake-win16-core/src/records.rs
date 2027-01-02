@@ -155,8 +155,8 @@ pub fn metrics(bytes: &[u8; METRICS]) -> Vec<u8> {
 /// # 契約
 /// - 後: 高さの下の語が上、幅の下の語が下 @test(an_extent_packs_into_a_long)
 #[must_use]
-pub const fn extent(size: &[u8; 8]) -> u32 {
-    let [a, b, _, _, c, d, _, _] = *size;
+pub const fn extent(size: [u8; 8]) -> u32 {
+    let [a, b, _, _, c, d, _, _] = size;
     u32::from_le_bytes([a, b, c, d])
 }
 

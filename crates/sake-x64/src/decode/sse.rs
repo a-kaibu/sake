@@ -1,5 +1,6 @@
 //! 0x0F で始まる SSE・SSE2 の命令。演算の番号の表は sake-cpu のものを使い、ここではオペランドの作り方だけを決める。
 
+use sake_isa::{Alignment, Fraction};
 use sake_cpu::decode::Cursor;
 use sake_cpu::decode::sse::{Mandatory, binary, ShiftGroup};
 use sake_cpu::ieee::Size;
@@ -52,12 +53,12 @@ pub(super) fn sse(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, 
         Mandatory::Op | Mandatory::Repne => (Size::Double, Lane::Q),
     };
     let packed = matches!(prefix, Mandatory::None | Mandatory::Op);
-    let load = |aligned| Sse::Move { aligned, way: Way::Load, xmm, other };
-    let store = |aligned, other| Sse::Move { aligned, way: Way::Store, xmm, other };
+    let load = |alignment| Sse::Move { alignment, way: Way::Load, xmm, other };
+    let store = |alignment, other| Sse::Move { alignment, way: Way::Store, xmm, other };
     Ok(match (opcode, prefix) {
-        (0x10, _) if packed => load(false),
+        (0x10, _) if packed => load(Alignment::Any),
         (0x10, _) => Sse::MoveScalar { size, way: Way::Load, xmm, other },
-        (0x11, _) if packed => store(false, other),
+        (0x11, _) if packed => store(Alignment::Any, other),
         (0x11, _) => Sse::MoveScalar { size, way: Way::Store, xmm, other },
         // 接頭辞の無いレジスタの形は MOVHLPS・MOVLHPS。
         (0x12, Mandatory::None) => Sse::MoveHalf { half: Half::LoadLow, xmm, other },
@@ -66,18 +67,18 @@ pub(super) fn sse(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, 
         (0x16, Mandatory::Op) => Sse::MoveHalf { half: Half::LoadHigh, xmm, other: Xmm::Mem(modrm.memory()?) },
         (0x13, _) if packed => Sse::MoveHalf { half: Half::StoreLow, xmm, other: Xmm::Mem(modrm.memory()?) },
         (0x17, _) if packed => Sse::MoveHalf { half: Half::StoreHigh, xmm, other: Xmm::Mem(modrm.memory()?) },
-        (0x28, _) if packed => load(true),
-        (0x29, _) if packed => store(true, other),
-        (0x2B, _) if packed => store(true, Xmm::Mem(modrm.memory()?)),
+        (0x28, _) if packed => load(Alignment::Sixteen),
+        (0x29, _) if packed => store(Alignment::Sixteen, other),
+        (0x2B, _) if packed => store(Alignment::Sixteen, Xmm::Mem(modrm.memory()?)),
         // LDDQU はメモリだけ。
-        (0xF0, Mandatory::Repne) => Sse::Move { aligned: false, way: Way::Load, xmm, other: Xmm::Mem(modrm.memory()?) },
+        (0xF0, Mandatory::Repne) => Sse::Move { alignment: Alignment::Any, way: Way::Load, xmm, other: Xmm::Mem(modrm.memory()?) },
         (0x2A, Mandatory::Rep | Mandatory::Repne) => Sse::ConvertFromInt { size, width: whole, dst: xmm, src: modrm.place(prefixes, whole) },
-        (0x2C | 0x2D, Mandatory::Rep | Mandatory::Repne) => Sse::ConvertToInt { size, truncate: opcode == 0x2C, width: whole, dst: modrm.full(), src: other },
+        (0x2C | 0x2D, Mandatory::Rep | Mandatory::Repne) => Sse::ConvertToInt { size, fraction: Fraction::rounded_if(opcode == 0x2D), width: whole, dst: modrm.full(), src: other },
         (0x2E | 0x2F, _) if packed => Sse::CompareFlags { size, signaling: opcode == 0x2F, a: xmm, b: other },
         (0x50, _) if packed => Sse::MoveMask { lane, dst: modrm.full(), src: modrm.xmm_register()? },
         (0x6E, Mandatory::Op) => Sse::FromInt { width: whole, xmm, src: modrm.place(prefixes, whole) },
-        (0x6F, Mandatory::Op) => load(true),
-        (0x6F, Mandatory::Rep) => load(false),
+        (0x6F, Mandatory::Op) => load(Alignment::Sixteen),
+        (0x6F, Mandatory::Rep) => load(Alignment::Any),
         (0x71..=0x73, Mandatory::Op) => {
             let dst = modrm.xmm_register()?;
             let count = cur.u8()?;
@@ -89,8 +90,8 @@ pub(super) fn sse(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, 
         }
         (0x7E, Mandatory::Op) => Sse::ToInt { width: whole, dst: modrm.place(prefixes, whole), xmm },
         (0x7E, Mandatory::Rep) => Sse::MoveQuad { way: Way::Load, xmm, other },
-        (0x7F, Mandatory::Op) => store(true, other),
-        (0x7F, Mandatory::Rep) => store(false, other),
+        (0x7F, Mandatory::Op) => store(Alignment::Sixteen, other),
+        (0x7F, Mandatory::Rep) => store(Alignment::Any, other),
         (0xAE, Mandatory::None) => match (modrm.field, modrm.rm) {
             (0, Rm::Mem(mem)) => Sse::SaveAll { mem, wide: prefixes.rex.w },
             (1, Rm::Mem(mem)) => Sse::RestoreAll { mem, wide: prefixes.rex.w },
@@ -109,7 +110,7 @@ pub(super) fn sse(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, 
         (0xC5, Mandatory::Op) => Sse::ExtractWord { dst: modrm.full(), src: modrm.xmm_register()?, index: cur.u8()? },
         (0xD6, Mandatory::Op) => Sse::MoveQuad { way: Way::Store, xmm, other },
         (0xD7, Mandatory::Op) => Sse::MoveMask { lane: Lane::B, dst: modrm.full(), src: modrm.xmm_register()? },
-        (0xE7, Mandatory::Op) => store(true, Xmm::Mem(modrm.memory()?)),
+        (0xE7, Mandatory::Op) => store(Alignment::Sixteen, Xmm::Mem(modrm.memory()?)),
         (0xF7, Mandatory::Op) => {
             let at = MemRef { seg: prefixes.seg, base: Base::Reg(Reg::Rdi), index: None, disp: 0, addr: prefixes.addr };
             Sse::MaskedStore { src: xmm, mask: modrm.xmm_register()?, at }

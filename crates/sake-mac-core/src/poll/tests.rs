@@ -1,3 +1,4 @@
+use super::BadTimeout;
 use proptest::prelude::*;
 
 use super::{INVALID, Idle, Next, SET_SIZE, State, members, milliseconds, next, returned, set, timeval, words};
@@ -29,9 +30,9 @@ proptest! {
         bytes[..8].copy_from_slice(&seconds.to_le_bytes());
         bytes[8..12].copy_from_slice(&micros.to_le_bytes());
         prop_assert_eq!(timeval(bytes), Some(seconds.wrapping_mul(1_000_000_000).wrapping_add(u64::from(micros).wrapping_mul(1000))));
-        prop_assert_eq!(milliseconds(millis), Some(Some(u64::try_from(millis).unwrap().wrapping_mul(1_000_000))));
-        prop_assert_eq!(milliseconds(-1), Some(None));
-        prop_assert_eq!(milliseconds(-2), None);
+        prop_assert_eq!(milliseconds(millis), Ok(Some(u64::try_from(millis).unwrap().wrapping_mul(1_000_000))));
+        prop_assert_eq!(milliseconds(-1), Ok(None));
+        prop_assert_eq!(milliseconds(-2), Err(BadTimeout));
         bytes[8..12].copy_from_slice(&1_000_000_u32.to_le_bytes());
         prop_assert_eq!(timeval(bytes), None);
     }

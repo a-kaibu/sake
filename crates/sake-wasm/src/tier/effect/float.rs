@@ -169,11 +169,11 @@ impl Tier<'_> {
             Float::Vector { op, dst, src } => self.vector(k, op, dst, src, before, step),
             Float::Shift { op, lane, dst, count } => self.shift_by(k, (op, lane), dst, count),
             Float::Packed { op, size, dst, src } => self.packed(k, (op, size, dst, src), before, step),
-            Float::ToInt { size, truncate, low, high } => self.float_as_int(k, (size, truncate), [low, high], before, step),
+            Float::ToInt { size, fraction, low, high } => self.float_as_int(k, (size, fraction), [low, high], before, step),
             // 欄ごとの変換と同じ (片方でも範囲の外なら、書く前のこの命令の中で抜ける)。
-            Float::ToIntPair { truncate, values: [low, high], upper } => {
+            Float::ToIntPair { fraction, values: [low, high], upper } => {
                 let value = if upper { high } else { low };
-                self.float_as_int(k, (Size::Single, truncate), [value, value], before, step);
+                self.float_as_int(k, (Size::Single, fraction), [value, value], before, step);
             }
         }
     }

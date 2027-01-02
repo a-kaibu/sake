@@ -31,7 +31,7 @@ proptest! {
         prop_assert_eq!(answer, expected);
         let written = Guest::sole(&mut memory).words::<1>(Va::new(OUT)).unwrap();
         prop_assert_eq!(written, [known.filter(|_| expected == 0).unwrap_or(0)]);
-        let reset = stream_reset(&mut handles, (AcmHandle(object), Flags(flags))).unwrap().value;
+        let reset = stream_reset(&handles, (AcmHandle(object), Flags(flags))).unwrap().value;
         prop_assert_eq!(reset, 5);
     }
 }
