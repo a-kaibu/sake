@@ -1,5 +1,6 @@
 use proptest::prelude::*;
 use sake_gdi32_core::dc::{Hgdi, Lent};
+use sake_raster::geom::Size;
 use sake_winapi::guest::Va;
 
 use super::window::Frame;
@@ -70,7 +71,7 @@ proptest! {
         let line = u64::from(width).saturating_mul(4);
         let pitch = line.div_ceil(8).saturating_mul(8);
         let whole = pitch.saturating_mul(u64::from(height));
-        let frame = Frame::of(width, height);
+        let frame = Frame::of(Size { width, height });
         prop_assert_eq!(frame.map(|frame| u64::from(frame.pitch)), u32::try_from(whole).ok().map(|_| pitch));
         prop_assert_eq!(frame.map(|frame| u64::from(frame.bytes())), u32::try_from(whole).ok().map(u64::from));
     }

@@ -2,6 +2,7 @@
 //! 写し、やめるときに窓から受け取る (guest/d3d9rtlock.golden)。
 
 use sake_raster::drawing::Drawing;
+use sake_raster::geom::Size;
 use sake_save::Save;
 use sake_winapi::guest::{Guest, Va};
 use sake_core::end::Broken;
@@ -37,13 +38,13 @@ const fn broken(why: &'static str) -> Halt {
 }
 
 impl Frame {
-    /// 幅 `width`、高さ `height` の面の窓。
+    /// 大きさ `size` の面の窓。
     ///
     /// # 契約
     /// - 拒む: 全体のバイト数が 32 ビットに収まらなければ `None`
-    /// - 後: 行の幅は 4 × `width` 以上の一番小さい 8 の倍数 @test(tests::a_window_keeps_every_row)
+    /// - 後: 行の幅は 4 × 幅以上の一番小さい 8 の倍数 @test(tests::a_window_keeps_every_row)
     #[must_use]
-    pub fn of(width: u32, height: u32) -> Option<Frame> {
+    pub fn of(Size { width, height }: Size<u32>) -> Option<Frame> {
         let line = width.checked_mul(4)?;
         let pitch = line.checked_next_multiple_of(8)?;
         pitch.checked_mul(height)?;

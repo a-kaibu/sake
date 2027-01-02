@@ -25,6 +25,7 @@ use sake_d3d9_core::d3d9::validator::calls::NewValidator;
 use crate::counts::clean;
 use sake_d3d9_core::common::reclaim::Reclaim;
 use super::object::{Buffer, Kind, Surface, interface, new_child, new_object};
+use sake_raster::geom::Size;
 use sake_d3d9_core::d3d9::image::window::{Frame, Opening};
 use sake_d3d9_core::d3d9::image::{Image, Pixels};
 use sake_d3d9_core::d3d9::setting::vertex::NewImplied;
@@ -47,7 +48,7 @@ impl Carry<D3d9> for NewChild {
                 Kind::Surface(Surface::Own { device, image: Image::new(shape, Pixels::Guest(base)) })
             }
             Wanted::Windowed(shape) => {
-                let frame = Frame::of(shape.width, shape.height).ok_or(state("面の窓の大きさ"))?;
+                let frame = Frame::of(Size { width: shape.width, height: shape.height }).ok_or(state("面の窓の大きさ"))?;
                 let mut image = Image::hosted(shape).ok_or(state("CPU が Lock できない面の大きさ"))?;
                 image.opening = Opening::Window(ctx.surface_memory(frame.bytes())?);
                 Kind::Surface(Surface::Own { device, image })

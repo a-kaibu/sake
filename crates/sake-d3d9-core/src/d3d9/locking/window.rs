@@ -23,7 +23,7 @@ const fn broken(why: &'static str) -> Halt {
 }
 
 fn frame(image: &Image) -> Result<Frame, Halt> {
-    Frame::of(image.shape.width, image.shape.height).ok_or_else(|| broken("面の窓の大きさ"))
+    Frame::of(Size { width: image.shape.width, height: image.shape.height }).ok_or_else(|| broken("面の窓の大きさ"))
 }
 
 /// 出力先に 0 の二語を書いて INVALIDCALL。

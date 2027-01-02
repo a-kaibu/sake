@@ -99,7 +99,7 @@ impl Operation for GetSurfaceDc {
             Opening::Depth => return Err(refused(D3d9Case::LockTarget)),
             Opening::Window(base) if image.idle() => {
                 let shape = image.shape;
-                let frame = Frame::of(shape.width, shape.height).ok_or_else(|| broken("面の窓の大きさ"))?;
+                let frame = Frame::of(Size { width: shape.width, height: shape.height }).ok_or_else(|| broken("面の窓の大きさ"))?;
                 let drawing = image.pixels.host_mut().ok_or_else(|| broken("窓のある面の画素がホストに無い"))?;
                 frame.show(&mut state.guest, drawing, base)?;
                 Some(window_dib(frame, shape, base)?)
@@ -157,7 +157,7 @@ impl Operation for ReleaseSurfaceDc {
     fn resume(mut state: Calling<'_>, this: u32, (): ()) -> Result<Step<TakeBack, u32>, Halt> {
         let image = Spot::Surface(this).image_mut(state.objects)?;
         if let Opening::Window(base) = image.opening {
-            let frame = Frame::of(image.shape.width, image.shape.height).ok_or_else(|| broken("面の窓の大きさ"))?;
+            let frame = Frame::of(Size { width: image.shape.width, height: image.shape.height }).ok_or_else(|| broken("面の窓の大きさ"))?;
             let drawing = image.pixels.host_mut().ok_or_else(|| broken("窓のある面の画素がホストに無い"))?;
             frame.take(&mut state.guest, drawing, base)?;
         }
