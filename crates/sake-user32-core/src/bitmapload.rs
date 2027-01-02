@@ -153,7 +153,7 @@ fn read(mut guest: Guest<'_>, start: u32, wish: Wish) -> Result<Step<BitmapAsk, 
     };
     let fits = |asked: u32, have: u32| asked == 0 || asked == have;
     if !fits(wish.width, layout.width) || !fits(wish.height, layout.height) {
-        return Err(refused(User32Case::ResizedBitmapResource));
+        return Err(refused(User32Case::ModuleImageWithResources));
     }
     let total = Span { start: layout.bits_at, len: layout.bits_len }.end().ok_or(refused(User32Case::UnreadableBitmapResource))?;
     let mut bytes = bytes_at(guest, start, total)?;

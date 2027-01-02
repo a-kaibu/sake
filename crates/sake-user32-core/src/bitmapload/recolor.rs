@@ -49,15 +49,19 @@ pub(super) fn recolor(bytes: &mut [u8], layout: &Layout, flags: u32) -> Result<(
     let depth = match layout.coding {
         Coding::Rgb24 => return Ok(()),
         Coding::Indexed(depth) if bytes.first() != Some(&CORE_HEADER) => depth,
-        Coding::Indexed(_) | Coding::Rle8 | Coding::Rle4 | Coding::Fields16(_) | Coding::Rgb32 | Coding::Fields32(_) => return Err(User32Case::RecolorOfOtherBitmap),
+        Coding::Indexed(_) | Coding::Rle8 | Coding::Rle4 | Coding::Fields16(_) | Coding::Rgb32 | Coding::Fields32(_) => return Err(User32Case::ModuleImageWithResources),
     };
     let first = bytes.get(sake_num::host_len(layout.bits_at)).copied().ok_or(User32Case::UnreadableBitmapResource)?;
     let table = sake_num::host_len(layout.bits_at.saturating_sub(layout.palette_bytes()))..sake_num::host_len(layout.bits_at);
     let table = bytes.get_mut(table).ok_or(User32Case::UnreadableBitmapResource)?;
     let (entries, _) = table.as_chunks_mut::<4>();
     if transparent {
-        let index = u32::from(first) & ((1u32 << depth.min(8)) - 1);
-        let found = entries.get_mut(sake_num::host_len(index)).ok_or(User32Case::BitmapIndexOutsideColors)?;
+        let index = match depth {
+            1 => first & 1,
+            4 => first & 0x0F,
+            _ => first,
+        };
+        let found = entries.get_mut(usize::from(index)).ok_or(User32Case::BitmapIndexOutsideColors)?;
         let target = if map { COLOR_3DFACE } else { COLOR_WINDOW };
         *found = entry(target).ok_or(User32Case::UnmeasuredIndex)?;
         return Ok(());

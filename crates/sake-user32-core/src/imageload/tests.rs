@@ -43,9 +43,8 @@ proptest! {
         let original = [(0, 0, 0), (128, 128, 128), (192, 192, 192), (223, 223, 223)];
         let expected = match (transparent, map, first) {
             (true, false, _) => system(5),
-            (true, true, _) => system(15),
+            (true, true, _) | (false, true, 2) => system(15),
             (false, true, 1) => system(16),
-            (false, true, 2) => system(15),
             (false, true, 3) => system(22),
             _ => original.get(usize::from(first)).copied().unwrap_or_default(),
         };

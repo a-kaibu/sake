@@ -88,7 +88,7 @@ impl<const WIDE: bool> Operation for LoadImage<WIDE> {
             return Ok(wrap(Load::<Images<WIDE>>::start(view, args)?, ImageAsk::Resource, Next::Resource));
         }
         if flags.0 & !(LR_LOADTRANSPARENT | LR_LOADMAP3DCOLORS) != 0 {
-            return Err(Halt::Refused(Case::from(User32Case::OtherBitmapLoadFlags)));
+            return Err(Halt::Refused(Case::from(User32Case::ModuleImageWithResources)));
         }
         let wish = Wish { flags: flags.0, width: cx.0.cast_unsigned(), height: cy.0.cast_unsigned() };
         Ok(Step::Ask(ImageAsk::Resource(ResourceAsk::Directory { module: module.0 }), Next::Directory { module: module.0, name: name.get(), wish }))
