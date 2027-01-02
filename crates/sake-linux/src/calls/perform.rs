@@ -22,6 +22,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if let Some(access) = self.remote_access(call, request.arguments)? {
             return Ok(Outcome::Remote(access));
         }
+        if let Some(owner) = self.owning(call, request.arguments)? {
+            return Ok(Outcome::Jobs(owner));
+        }
         if let Some(read) = self.positioned_told(call, request.arguments)? {
             return Ok(Outcome::Told(read));
         }

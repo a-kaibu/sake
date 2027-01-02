@@ -52,6 +52,8 @@ enum Layout {
     Child,
     /// 失敗した番地。
     Fault,
+    /// 用意のできた記述子と旗 (SIL_POLL)。
+    Poll,
 }
 
 /// `code` と番号 `number` の欄の使い方。
@@ -68,6 +70,8 @@ const fn layout(number: u8, code: i32) -> Layout {
         (17, _) => Layout::Child,
         // (SIGILL・SIGTRAP・SIGBUS・SIGFPE・SIGSEGV)
         (4 | 5 | 7 | 8 | 11, _) => Layout::Fault,
+        // (SIGCHLD と失敗のシグナルでなく、POLL_IN から POLL_HUP までの番号 1..=6 は知らせの欄。SIGSYS は seccomp)
+        (number, 1..=6) if number != 31 => Layout::Poll,
         _ => Layout::Kill,
     }
 }
@@ -97,6 +101,8 @@ pub fn record(number: u8, cause: Cause, users: Ids) -> [u8; RECORD_LEN] {
         Layout::Child => &[(12, 16), (16, 20), (40, 24), (56, 32), (60, 36), (64, 40), (68, 44)],
         // addr
         Layout::Fault => &[(72, 16), (76, 20)],
+        // band, fd
+        Layout::Poll => &[(28, 16), (20, 24)],
     };
     let mut out = [0; RECORD_LEN];
     let head = [(0, u32::from(number).to_le_bytes()), (4, word(&image, 4)), (8, code)];

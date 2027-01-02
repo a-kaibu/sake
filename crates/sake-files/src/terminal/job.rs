@@ -29,6 +29,26 @@ pub enum Raise {
     TtyInput,
     /// `SIGTTOU`。
     TtyOutput,
+    /// `O_ASYNC` の開いたものの用意ができた。
+    Ready {
+        /// `F_SETSIG` のシグナル。0 は既定。
+        number: u8,
+        /// できた用意。
+        ready: Waking,
+        /// `O_ASYNC` を付けた記述子。
+        fd: i32,
+        /// 持ち主を決めた利用者。
+        by: u32,
+    },
+}
+
+/// 知らせる用意。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Waking {
+    /// 読める。
+    Input,
+    /// 書ける。
+    Output,
 }
 
 /// シグナルを送る相手。
@@ -38,6 +58,21 @@ pub enum Aim {
     Group(u32),
     /// プロセス (セッションの長)。
     Process(u32),
+    /// スレッド。
+    Thread(u32),
+}
+
+impl Aim {
+    /// 相手の番号。
+    ///
+    /// # 契約
+    /// - 後: グループかプロセスかスレッドの番号 @test(asynchronous_signals_match_linux)
+    #[must_use]
+    pub const fn number(self) -> u32 {
+        match self {
+            Aim::Group(number) | Aim::Process(number) | Aim::Thread(number) => number,
+        }
+    }
 }
 
 /// 端末の起こした、まだ配っていないシグナル。

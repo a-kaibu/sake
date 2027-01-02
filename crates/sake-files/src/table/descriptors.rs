@@ -178,6 +178,7 @@ impl Table {
         }
         let (target, access) = (description.target, description.opened.access);
         self.descriptions.remove(&id);
+        self.notifications.remove(&id);
         self.kept.remove(&id);
         self.unlock(id, target);
         for interests in self.watchers.values_mut() {
@@ -274,26 +275,10 @@ impl Table {
             (pipe.read, pipe.write) = (read, write);
         }
         self.pipes.retain(|_, pipe| pipe.read || pipe.write);
+        self.parted(id, (read, write));
         // (閉じた側は、旗を問わずに両側を起こす)
         self.wake(id, Side::Both, u32::MAX);
         let pipes = &self.pipes;
         self.fifos.retain(|_, pipe| pipes.contains_key(pipe));
-    }
-
-    /// パイプ `id` を読む向きと書く向きに、開いたものがあるか。
-    pub(super) fn sides(&self, id: u64) -> (bool, bool) {
-        let mut sides = (false, false);
-        for description in self.descriptions.values() {
-            match description.target {
-                Target::PipeRead(pipe) if pipe == id => sides.0 = true,
-                Target::PipeWrite(pipe) if pipe == id => sides.1 = true,
-                Target::Fifo { pipe, .. } if pipe == id => {
-                    sides.0 |= description.opened.access.reads();
-                    sides.1 |= description.opened.access.writes();
-                }
-                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Listener(_) | Target::Terminal { .. } => {}
-            }
-        }
-        sides
     }
 }

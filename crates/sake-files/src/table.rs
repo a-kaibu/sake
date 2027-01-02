@@ -9,6 +9,7 @@ mod options;
 mod status;
 
 mod new;
+mod notify;
 mod internet;
 mod remote;
 mod local;
@@ -21,6 +22,7 @@ mod passing;
 mod rings;
 
 pub use self::status::{Access, Status};
+pub use self::notify::Signaling;
 pub use self::kinds::{Credentials, TcpOptions};
 pub(crate) use self::kinds::{Bound, Claim, Linked, Route, Socket};
 use sake_net_core::inet::Ports;
@@ -201,6 +203,8 @@ pub(crate) struct Table {
     pub(crate) unplugged: Vec<Program>,
     /// 端末の起こした、まだ配っていないシグナル。
     pub(crate) raised: Vec<Raised>,
+    /// 開いたものごとの、知らせの送り先。
+    notifications: BTreeMap<u64, Signaling>,
     /// epoll の見張る物。
     watchers: BTreeMap<u64, Interests>,
     networked: Option<[u8; 4]>,

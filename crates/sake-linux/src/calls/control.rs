@@ -118,11 +118,38 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 self.disk.files.set_status(fd, after).map_err(failure)?;
                 Ok(0)
             }
+            // FIOASYNC。知らせを送れないファイルは、印を替える頼みだけを断る。
+            0x5452 if !outside => self.asynchronous(fd, at),
             0x541B | 0x5421 | 0x5452 => Err(Failure::Unsupported(Case::PipeControl)),
             // 端末の命令の組 (TCGETS から)。
             0x5401..=0x545F => Err(Errno::NotTerminal.into()),
             _ => Err(Failure::Unsupported(Case::PipeControl)),
         }
+    }
+
+    /// `ioctl(FIOASYNC)`: `at` の値で `O_ASYNC` を付け外しする。
+    fn asynchronous(&mut self, fd: i32, at: u64) -> Result<u64, Failure> {
+        let mut on = [0; 4];
+        if self.memory.copy_in(at, &mut on)? < on.len() {
+            return Err(Errno::BadAddress.into());
+        }
+        let on = on != [0; 4];
+        let before = self.disk.files.opened(fd).map_err(failure)?.status;
+        let pipe = match self.disk.files.stat_open(fd).map_err(failure)? {
+            Shown::Node(stat) => stat.kind == Kind::Fifo,
+            Shown::Pipe { .. } => true,
+            Shown::Socket { .. } => return Err(Failure::Unsupported(Case::PipeControl)),
+            Shown::Outside(_) | Shown::Anonymous | Shown::Ring { .. } => false,
+        };
+        if on == before.has(Status::ASYNC) {
+            return Ok(0);
+        }
+        if !pipe {
+            return Err(Errno::NotTerminal.into());
+        }
+        let after = if on { before.with(Status::ASYNC) } else { before.without(Status::ASYNC) };
+        self.disk.files.set_status(fd, after).map_err(failure)?;
+        Ok(0)
     }
 
     /// fcntl(2)・fcntl64(2)。
@@ -151,22 +178,28 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             // F_SETFL。
             4 => {
                 let value = self.abi.open_flags(value);
-                let (pipe, foreign) = match self.disk.files.stat_open(fd).map_err(failure)? {
-                    Shown::Node(stat) => (false, stat.owner.user != self.identity().user.number()),
-                    Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. } => (true, false),
+                // (知らせを送れるのは、パイプと端末とソケット。他のファイルの `O_ASYNC` は Linux も黙って落とす)
+                let (pipe, signals, foreign) = match self.disk.files.stat_open(fd).map_err(failure)? {
+                    Shown::Node(stat) => (stat.kind == Kind::Fifo, false, stat.owner.user != self.identity().user.number()),
+                    Shown::Pipe { .. } => (true, false, false),
+                    Shown::Outside(_) | Shown::Socket { .. } => (false, true, false),
+                    Shown::Anonymous | Shown::Ring { .. } => (false, false, false),
                 };
+                let terminal = self.disk.files.terminal_of(fd).map_err(failure)?.is_some();
                 // (ホストへの出力は待たせないので、待たない印を付けても書き込みは変わらない。入力には、届いていないことがある)
                 let input = matches!(self.disk.port(fd.cast_unsigned()).map_err(failure)?, Some(Port::Input));
-                let strange = value & DIRECT != 0 || (pipe && value & ASYNC != 0) || (input && value & (NONBLOCK | NOATIME) != 0);
+                let strange = value & DIRECT != 0 || ((signals || terminal) && value & ASYNC != 0) || (input && value & (NONBLOCK | NOATIME) != 0);
                 if strange {
                     return Err(Failure::Unsupported(Case::OpenFlags));
                 }
+                // (ホストの口とソケットには、待たない印などを今まで通り扱わない)
+                let value = if pipe { value } else { value & !ASYNC };
                 // (読んだ時刻を残さない印は、持ち主だけが付けられる)
                 if foreign && value & NOATIME != 0 && !opened.status.has(Status::QUIET) {
                     return Err(Errno::NotPermitted.into());
                 }
-                let kept = opened.status.without(Status::APPEND).without(Status::NONBLOCK).without(Status::QUIET);
-                self.disk.files.set_status(fd, kept.with(status(value & (APPEND | NONBLOCK | NOATIME)))).map_err(failure)?;
+                let kept = opened.status.without(Status::APPEND).without(Status::NONBLOCK).without(Status::QUIET).without(Status::ASYNC);
+                self.disk.files.set_status(fd, kept.with(status(value & (APPEND | NONBLOCK | NOATIME | ASYNC)))).map_err(failure)?;
                 Ok(0)
             }
             // F_GETPIPE_SZ。

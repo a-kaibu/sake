@@ -169,7 +169,12 @@ impl<S: Store> Files<S> {
     /// - 失敗: 何も変えない @test(a_refused_call_changes_nothing)
     #[flux_rs::spec(fn(&mut Self, i32, Status) -> Result<(), Failure>)]
     pub fn set_status(&mut self, fd: i32, status: Status) -> Answer<()> {
-        self.table.description_mut(fd)?.opened.status = status;
+        let opened = &mut self.table.description_mut(fd)?.opened;
+        let starts = status.has(Status::ASYNC) && !opened.status.has(Status::ASYNC);
+        opened.status = status;
+        if starts {
+            self.signal_from(fd)?;
+        }
         Ok(())
     }
 
