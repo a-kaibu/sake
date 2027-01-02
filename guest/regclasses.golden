@@ -80,4 +80,49 @@ merged.gone answer=0x000003fa
 merged.after info=0x000003fa keys=0x00000000 longest=0x00000000 values=0x00000000 name=0x00000000 data=0x00000000
 merged.after key=0x000003fa
 merged.after value=0x000003fa
+order.open answer=0x00000000
+order info=0x00000000 keys=0x00000004 longest=0x00000002 values=0x00000004 name=0x00000005 data=0x00000006
+order key=0x00000000 aa
+order key=0x00000000 Bb
+order key=0x00000000 cc
+order key=0x00000000 yy
+order key=0x00000103
+order value=0x00000000 Apple u2
+order value=0x00000000 beta m2
+order value=0x00000000 mango m1
+order value=0x00000000 zed u1
+order value=0x00000103
+order.apple answer=0x00000000 type=0x00000001 size=0x00000003 data=u2
+under.open answer=0x00000000
+under.set
+ user open=0x00000002
+ machine open=0x00000000
+ machine answer=0x00000000 type=0x00000001 size=0x00000006 data=under
+ merged open=0x00000000
+ merged answer=0x00000000 type=0x00000001 size=0x00000006 data=under
+under.made
+ user open=0x00000002
+ machine open=0x00000000
+ machine answer=0x00000002
+ merged open=0x00000000
+ merged answer=0x00000002
+under.deep
+ user open=0x00000002
+ machine open=0x00000000
+ machine answer=0x00000000 type=0x00000001 size=0x00000005 data=deep
+ merged open=0x00000000
+ merged answer=0x00000000 type=0x00000001 size=0x00000005 data=deep
+user.gone.merged answer=0x000003fa
+user.gone info=0x000003fa keys=0x00000000 longest=0x00000000 values=0x00000000 name=0x00000000 data=0x00000000
+user.gone key=0x000003fa
+user.gone value=0x000003fa
+later.open answer=0x00000000
+later.beta answer=0x00000000 type=0x00000001 size=0x00000003 data=u3
+later.user answer=0x00000000 type=0x00000001 size=0x00000006 data=where
+later.machine answer=0x00000002
+machine.gone answer=0x000003fa
+machine.gone.user answer=0x00000002
+all.gone answer=0x000003fa
+new.under.root answer=0x00000000
+root.empty answer=0x00000000
 regclasses: end
