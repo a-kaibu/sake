@@ -4,20 +4,20 @@ use super::*;
 use super::super::{Answer, Form, Gather, Sample, Shift, SizeAsk, TexelLoad};
 
 impl Reader {
-    /// 色を読む命令 (ld と標本) の指す資源の口と次元。
+    /// 色を読む命令 (ld と標本と比べる標本) の指す資源の口と次元。
     ///
     /// # 契約
-    /// - 後: 口の番号と宣言の次元 @test(compared_and_gathered_views_are_not_lines)
+    /// - 後: 口の番号と宣言の次元 @test(gathered_views_are_not_lines)
     fn pictured(&self, resource: &Operand) -> Option<(usize, Form)> {
         let view = resource.slot()?;
         Some((view, self.code.form(u32::try_from(view).ok()?)))
     }
 
-    /// 比べる標本とまとめ読みの指す資源の口と次元。
+    /// まとめ読みの指す資源の口と次元。
     ///
     /// # 契約
-    /// - 拒む: 1D の口は読み方を確かめていないので `None`
-    /// - 後: 口の番号と宣言の次元 @test(compared_and_gathered_views_are_not_lines)
+    /// - 拒む: 1D の口はまとめ読みを持たないので `None`
+    /// - 後: 口の番号と宣言の次元 @test(gathered_views_are_not_lines)
     fn planar(&self, resource: &Operand) -> Option<(usize, Form)> {
         self.pictured(resource).filter(|(_, form)| !form.is_line())
     }
@@ -62,7 +62,7 @@ impl Reader {
                 let at = read(words)?;
                 let resource = Operand::read(words)?;
                 let sampler = Operand::read(words)?.slot()?;
-                let (view, form) = if matches!(opcode, 70 | 71) { self.planar(&resource)? } else { self.pictured(&resource)? };
+                let (view, form) = self.pictured(&resource)?;
                 let (lod, reference) = match opcode {
                     69 => (Lod::Slopes, None),
                     70 => (Lod::Slopes, Some(read(words)?)),
@@ -102,7 +102,7 @@ mod tests {
 
     proptest! {
         #[test]
-        fn compared_and_gathered_views_are_not_lines(slot in 0u32..128, form in prop_oneof![Just(Form::Line), Just(Form::Lines), Just(Form::Plane), Just(Form::Planes), Just(Form::Volume), Just(Form::Cube)]) {
+        fn gathered_views_are_not_lines(slot in 0u32..128, form in prop_oneof![Just(Form::Line), Just(Form::Lines), Just(Form::Plane), Just(Form::Planes), Just(Form::Volume), Just(Form::Cube)]) {
             let mut code = Recipe::nothing(Stage::Pixel);
             code.forms = vec![(slot, form)];
             let reader = Reader { code, open: Vec::new(), offsets: [0; 3] };

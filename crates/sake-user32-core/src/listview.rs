@@ -13,6 +13,7 @@ pub mod act;
 mod changes;
 pub mod column;
 pub mod column_query;
+pub mod cut;
 pub mod drag;
 pub mod edits;
 pub mod ex;
