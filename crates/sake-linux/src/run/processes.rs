@@ -103,6 +103,7 @@ impl<M: Machine> Processes<M> {
                 self.ipc.fork(Fork { parent: parent.thread, child: pid });
                 disk.hosts.fork(Fork { parent: parent.thread, child: pid });
                 disk.times.share(Fork { parent: parent.thread, child: pid });
+                disk.cgroups.fork(Fork { parent: parent.thread, child: pid });
                 let who = Who { process: parent.process.number(), thread: pid };
                 disk.add_thread(who.process, pid).map_err(broken)?;
                 self.enter_spawned(disk, who, &child, spawn.entering)?;
@@ -245,6 +246,7 @@ impl<M: Machine> Processes<M> {
         // (長の所属は、`/proc/<番号>/ns` を見せ続けるので、プロセスの終わりまで残す)
         if task.thread != pid {
             disk.times.forget(task.thread);
+            disk.cgroups.forget(task.thread);
         }
         self.release(memories, task.leaving())?;
         self.tasks.rejoin(task.process);

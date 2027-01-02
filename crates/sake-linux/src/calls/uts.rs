@@ -69,7 +69,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let (process, own) = (self.process.number(), self.effective());
         let who = Who { process, thread: self.number };
-        match self.disk.enter(who, own, Entering { user: wanted.user, uts: wanted.uts, ipc: wanted.ipc, time: wanted.time }, self.ipc) {
+        match self.disk.enter(who, own, Entering { user: wanted.user, uts: wanted.uts, ipc: wanted.ipc, time: wanted.time, cgroup: wanted.cgroup }, self.ipc) {
             Ok(()) => Ok(0),
             Err(Entry::Refused(errno)) => Err(errno.into()),
             Err(Entry::Files(broken)) => Err(failure(broken)),
