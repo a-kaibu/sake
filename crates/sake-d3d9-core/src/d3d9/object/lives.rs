@@ -29,7 +29,7 @@ impl Counting<Private> for Kind {
                     leave_chain(table, *back)?;
                 }
             }
-            Kind::Surface(Surface::Back { image, .. } | Surface::Own { image, .. }) => remains.memory = returned(image.memory(), Image::drawn_on(&image))?,
+            Kind::Surface(Surface::Back { image, .. } | Surface::Own { image, .. }) => remains.memory = returned(image.region(), Image::drawn_on(&image))?,
             Kind::Texture(texture) => {
                 remains.memory = returned(texture.memory, texture.drawn_on())?;
                 remains.parts = texture.surfaces();

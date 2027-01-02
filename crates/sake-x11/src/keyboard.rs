@@ -2,6 +2,7 @@
 
 mod stroke;
 mod table;
+pub(crate) mod xkb;
 
 pub use self::stroke::{Motion, Press, Stroke};
 pub(crate) use self::table::symbols;

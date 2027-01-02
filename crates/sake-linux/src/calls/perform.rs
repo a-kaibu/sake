@@ -1,5 +1,6 @@
 //! 呼び出し一つを、担当の処理へ振り分ける。
 
+use sake_linux_core::pidns::Named;
 use sake_linux_core::sched_attr::Reading;
 
 use super::*;
@@ -38,16 +39,16 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::Segment(call) => self.segments(call, request.arguments),
             Call::Notify(call) => self.inotify(call, request.arguments),
             Call::Ring(call) => self.ring(call, request.arguments),
-            Call::Priority => return Ok(Outcome::Schedule(SchedulerCall::Priority { which: first32, who: second32 })),
-            Call::SetPriority => return Ok(Outcome::Schedule(SchedulerCall::SetPriority { which: first32, who: second32, value: third32.cast_signed() })),
-            Call::IoPriority => return Ok(Outcome::Schedule(SchedulerCall::IoPriority { which: first32, who: second32 })),
-            Call::SetIoPriority => return Ok(Outcome::Schedule(SchedulerCall::SetIoPriority { which: first32, who: second32, value: third32 })),
-            Call::Affinity => return Ok(Outcome::Schedule(SchedulerCall::Affinity { process: first32, length: second32, at: third })),
-            Call::SetAffinity => return Ok(Outcome::Schedule(SchedulerCall::SetAffinity { process: first32, length: second32, at: third })),
-            Call::SchedulingAttributes => return Ok(Outcome::Schedule(SchedulerCall::Attributes(Reading { process: first32, at: second, length: third32, flags: fourth32 }))),
-            Call::SetSchedulingAttributes => return Ok(Outcome::Schedule(SchedulerCall::SetAttributes { process: first32, at: second, flags: third32 })),
-            Call::Scheduling(query) => return Ok(Outcome::Schedule(SchedulerCall::Policy { query, first: first32, second, third })),
-            Call::Yield => return Ok(Outcome::Schedule(SchedulerCall::Yield)),
+            Call::Priority => return Ok(Outcome::Schedule(self.aimed(SchedulerCall::Priority { which: first32, who: second32 }))),
+            Call::SetPriority => return Ok(Outcome::Schedule(self.aimed(SchedulerCall::SetPriority { which: first32, who: second32, value: third32.cast_signed() }))),
+            Call::IoPriority => return Ok(Outcome::Schedule(self.aimed(SchedulerCall::IoPriority { which: first32, who: second32 }))),
+            Call::SetIoPriority => return Ok(Outcome::Schedule(self.aimed(SchedulerCall::SetIoPriority { which: first32, who: second32, value: third32 }))),
+            Call::Affinity => return Ok(Outcome::Schedule(self.aimed(SchedulerCall::Affinity { process: first32, length: second32, at: third }))),
+            Call::SetAffinity => return Ok(Outcome::Schedule(self.aimed(SchedulerCall::SetAffinity { process: first32, length: second32, at: third }))),
+            Call::SchedulingAttributes => return Ok(Outcome::Schedule(self.aimed(SchedulerCall::Attributes(Reading { process: first32, at: second, length: third32, flags: fourth32 })))),
+            Call::SetSchedulingAttributes => return Ok(Outcome::Schedule(self.aimed(SchedulerCall::SetAttributes { process: first32, at: second, flags: third32 }))),
+            Call::Scheduling(query) => return Ok(Outcome::Schedule(self.aimed(SchedulerCall::Policy { query, first: first32, second, third }))),
+            Call::Yield => return Ok(Outcome::Schedule(self.aimed(SchedulerCall::Yield))),
             Call::Fork => return Ok(Outcome::Spawn(Spawn::forking(Sharing::Copy))),
             Call::VirtualFork => return Ok(Outcome::Spawn(Spawn::forking(Sharing::Borrow))),
             Call::Clone => {
@@ -61,11 +62,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 return Ok(Outcome::Spawn(spawned(cloning, second, third, child, local)));
             }
             Call::CloneWith => return self.clone_with(first, second).map(Outcome::Spawn),
-            Call::WaitPid => return await_child(first32, second, third32, 0).map(Outcome::Await),
-            Call::Wait => return await_child(first32, second, third32, fourth).map(Outcome::Await),
+            Call::WaitPid => return await_child(self.pids(), first32, second, third32, 0).map(Outcome::Await),
+            Call::Wait => return await_child(self.pids(), first32, second, third32, fourth).map(Outcome::Await),
             Call::WaitId => {
                 let (held, nonblocking) = self.waited_descriptor(first32, second32);
-                let wanted = waiting::wanting(waiting::Asked { kind: first32, id: second32, options: fourth32 }, held);
+                let wanted = waiting::wanting(waiting::Asked { kind: first32, id: second32, options: fourth32 }, held, self.pids());
                 return Ok(match wanted {
                     Ok(Wanting { child, at_once, exited, stops, continues, kept, cloned_only }) => {
                         let information = Some(Information { at: third, exited, kept });
@@ -163,21 +164,24 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::Usage => self.usage(first32, second),
             Call::Times => self.times(first),
             Call::Privileged(wanted) => self.privileged(wanted, request),
-            Call::Trace => return Ok(Outcome::Trace(Tracing { request: first32, thread: second32, address: third, data: fourth })),
+            Call::Trace => return Ok(Outcome::Trace(Tracing { request: first32, thread: self.target(second32), address: third, data: fourth })),
             Call::PeerRead => return self.peers(request, false),
             Call::PeerWrite => return self.peers(request, true),
-            Call::Kill => return Ok(kill(first32, second32)),
+            Call::Kill => return kill(self.pids(), first32, second32),
             Call::CurrentProcessor => self.current_processor(first, second),
-            Call::ProcessDescriptor => return process_descriptor(first32, second32),
+            Call::ProcessDescriptor => return process_descriptor(self.pids(), first32, second32),
             Call::SetNamespace => return Ok(Outcome::Join { fd: first32.cast_signed(), flags: second32 }),
             Call::SignalDescriptor => return self.signal_descriptor(first32, second32, third, fourth32),
-            Call::GroupOf => return Ok(Outcome::Jobs(JobCall::Group(first32))),
+            Call::GroupOf => return Ok(Outcome::Jobs(JobCall::Group(self.named(first32)?))),
             Call::OwnGroup => return Ok(Outcome::Jobs(JobCall::Group(0))),
-            Call::JoinGroup => return Ok(Outcome::Jobs(JobCall::Join { process: first32, group: second32 })),
-            Call::SessionOf => return Ok(Outcome::Jobs(JobCall::Session(first32))),
+            Call::JoinGroup => {
+                let group = self.pids().global_or_special(Named::new(second32));
+                return Ok(Outcome::Jobs(JobCall::Join { process: self.named(first32)?, group }));
+            }
+            Call::SessionOf => return Ok(Outcome::Jobs(JobCall::Session(self.named(first32)?))),
             Call::NewSession => return Ok(Outcome::Jobs(JobCall::Lead)),
-            Call::ThreadKill => return thread_kill(None, first32, second32),
-            Call::ThreadGroupKill => return thread_kill(Some(first32), second32, third32),
+            Call::ThreadKill => return thread_kill(self.pids(), None, first32, second32),
+            Call::ThreadGroupKill => return thread_kill(self.pids(), Some(first32), second32, third32),
             Call::SetUser16 => self.set_user_id(widen(first32)),
             Call::SetGroup16 => self.set_group_id(widen(first32)),
             Call::SetUser => self.set_user_id(first32),

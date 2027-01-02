@@ -23,7 +23,7 @@ impl Recipe {
             .filter_map(|step| match step {
                 Step::Sample(sample) => Some(Tap { view: sample.view, sampler: sample.sampler, compared: sample.reference.is_some() }),
                 Step::Gather(gather) => Some(Tap { view: gather.view, sampler: gather.sampler, compared: gather.reference.is_some() }),
-                Step::One(..) | Step::Two(..) | Step::Mad(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::SinCos(..) | Step::Choose(..) | Step::Dot(..) | Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Loop | Step::Leave(..) | Step::EndLoop(_) | Step::Return | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Texel(_) | Step::Size(_) | Step::Count(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..) | Step::Extract(..) => None,
+                Step::One(..) | Step::Two(..) | Step::Mad(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::SinCos(..) | Step::Choose(..) | Step::Dot(..) | Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Loop | Step::Leave(..) | Step::EndLoop(_) | Step::Return | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Texel(_) | Step::Size(_) | Step::Count(..) | Step::Length(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..) | Step::Extract(..) => None,
             })
             .collect()
     }
@@ -37,7 +37,7 @@ impl Recipe {
         self.steps.iter().all(|step| match step {
             Step::Sample(sample) => sample.moved == [0; 3] && !sample.form.is_line(),
             Step::One(..) | Step::Two(..) | Step::Mad(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::SinCos(..) | Step::Choose(..) | Step::Dot(..) | Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Loop | Step::Leave(..) | Step::EndLoop(_) | Step::Return => true,
-            Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Texel(_) | Step::Size(_) | Step::Gather(_) | Step::Count(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..) | Step::Extract(..) => false,
+            Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Texel(_) | Step::Size(_) | Step::Gather(_) | Step::Count(..) | Step::Length(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..) | Step::Extract(..) => false,
         })
     }
 }

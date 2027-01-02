@@ -55,11 +55,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         })
     }
 
-    /// 始めの名前空間の番号 `global` を、呼んだスレッドの名前空間の番号で戻す値。見えないものは 0。
-    pub(super) fn own_number(&self, global: u32) -> u64 {
-        self.disk.pids.view(self.number).shown(global).number().into()
-    }
-
     /// `of` の持ち主 (利用者の名前空間なら親) の利用者の名前空間と、呼んだプロセスとの関わり。
     fn relation(&self, of: Namespace) -> (Place, Relation) {
         let users = &self.disk.users;

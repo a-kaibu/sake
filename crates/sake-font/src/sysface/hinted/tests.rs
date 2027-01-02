@@ -6,7 +6,7 @@ use proptest::prelude::*;
 /// Segoe UI の全グリフの、hdmx に記録のある大きさでは、命令を実行した送り幅が記録と同じであること (記録は字の命令で作った値)。
 #[test]
 fn the_instructed_advances_agree_with_the_device_table() {
-    let file = FontFile::parse(&sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
+    let file = FontFile::parse(sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
     let face = &file.faces[0];
     for ppem in [11_u16, 16, 24, 50] {
         let size = Ppem { wide: u32::from(ppem), tall: u32::from(ppem) };
@@ -31,7 +31,7 @@ fn the_natural_advances_are_those_of_windows() {
     // (書体, (グリフ, ppem, Windows の幅の画素の数))。983 と 1535 は複合のグリフ、26 は送り幅の始まりを SHPIX で動かす字。
     let measured: [(&str, &[(u16, u32, u32)]); 2] = [("segoeui.ttf", &[(82, 11, 7), (983, 12, 12)]), ("micross.ttf", &[(76, 28, 7), (26, 12, 7), (26, 14, 8), (1535, 9, 5)])];
     for (name, glyphs) in measured {
-        let file = FontFile::parse(&sake_testkit::machine_font(name).unwrap()).unwrap();
+        let file = FontFile::parse(sake_testkit::machine_font(name).unwrap()).unwrap();
         for &(glyph, ppem, pixels) in glyphs {
             let size = Ppem { wide: ppem, tall: ppem };
             let fine = file.natural_instructed_advance(&file.faces[0], glyph, size).unwrap();
@@ -46,7 +46,7 @@ proptest! {
     /// 灰色の実行のどのグリフと大きさでも、送り幅は白黒の描画の送り幅であること。
     #[test]
     fn the_gray_outlines_keep_the_bilevel_advance(glyph in 0_u16..600, ppem in 9_u32..=72) {
-        let file = FontFile::parse(&sake_testkit::machine_font("verdana.ttf").unwrap()).unwrap();
+        let file = FontFile::parse(sake_testkit::machine_font("verdana.ttf").unwrap()).unwrap();
         let (face, size) = (&file.faces[0], Ppem { wide: ppem, tall: ppem });
         let hinted = file.gray_hinted(face, glyph, size).unwrap();
         prop_assert_eq!(Some(hinted.advance), file.instructed_advance(face, glyph, size).map(i32::from));
@@ -55,7 +55,7 @@ proptest! {
     /// Segoe UI のどのグリフと大きさでも命令を実行できて、画素に丸めた送り幅は比例の幅から 2 画素より離れない。
     #[test]
     fn the_natural_advances_stay_near_the_design_advances(glyph in 0_u16..5000, ppem in 1_u32..=128) {
-        let file = FontFile::parse(&sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
+        let file = FontFile::parse(sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
         let face = &file.faces[0];
         let units = face.advances.get(usize::from(glyph)).or_else(|| face.advances.last()).copied().unwrap();
         let upm = u32::from(face.upm);
@@ -69,7 +69,7 @@ proptest! {
 /// CI の Windows の測定: 複合のグリフの命令は、大きさを掛けたままの送り幅の端との距離を見る。
 #[test]
 fn a_composite_measures_from_the_unrounded_advance() {
-    let file = FontFile::parse(&sake_testkit::machine_font("micross.ttf").unwrap()).unwrap();
+    let file = FontFile::parse(sake_testkit::machine_font("micross.ttf").unwrap()).unwrap();
     let face = &file.faces[0];
     let width = |ch: char, ppem: u32| {
         let (_, glyph) = *face.cmap.iter().find(|(code, _)| *code == u32::from(ch)).unwrap();
@@ -85,7 +85,7 @@ proptest! {
     /// 字の幅を測る実行は、白黒と ClearType で輪郭の数と点の数が同じで、点は em の二倍の幅に収まる。
     #[test]
     fn a_measured_outline_has_the_same_shape_in_both_runs(code in 0x21u32..=0x7E, ppem in 8u32..=24) {
-        let file = FontFile::parse(&sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
+        let file = FontFile::parse(sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
         let face = &file.faces[0];
         let (_, glyph) = *face.cmap.iter().find(|(known, _)| *known == code).unwrap();
         let size = Ppem { wide: ppem, tall: ppem };

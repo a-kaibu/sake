@@ -37,6 +37,11 @@ impl Talk<'_> {
                     }
                     return packet;
                 }
+                // XKB の出来事: 時刻を 0 にする。
+                if packet[0] & 0x7F == 85 {
+                    packet[4..8].fill(0);
+                    return packet;
+                }
                 // (欄の位置, 使う長さ)
                 let (ids, used): (&[usize], usize) = match packet[0] {
                     0 | 14 => (&[4], 11),
@@ -62,15 +67,16 @@ impl Talk<'_> {
                     0x80.. => (&[4, 8, 12], 32),
                     other => panic!("知らない出来事 {other}: {packet:?}"),
                 };
-                for &at in ids {
+                let keymap = packet[0] == 1 && self.keymapped.contains(&self.order.u16(&packet[2..4]));
+                for &at in ids.iter().filter(|_| !keymap) {
                     rename(&mut packet, at);
                 }
                 // 値の欄に意味の無い誤り (Request・Match・Access・Name・Length) は、Xorg が前の値を残す。
                 if packet[0] == 0 && [1, 8, 10, 15, 16].contains(&packet[1]) {
                     packet[4..8].fill(0);
                 }
-                // `XIChangeCursor`・`XISelectEvents`・`XIGetProperty` の `BadDevice` は、Xorg が値の欄を書かない。
-                if packet[0] == 0 && packet[1] == 129 && packet[10] == 131 && [42, 46, 59].contains(&self.order.u16(&packet[8..10])) {
+                // `OpenDevice`・`CloseDevice`・`XIChangeCursor`・`XISelectEvents`・`XIGetProperty` の `BadDevice` は、Xorg が値の欄を書かない。
+                if packet[0] == 0 && packet[1] == 129 && packet[10] == 131 && [3, 4, 42, 46, 59].contains(&self.order.u16(&packet[8..10])) {
                     packet[4..8].fill(0);
                 }
                 // 出来事の 2 バイト目を使わないもの。

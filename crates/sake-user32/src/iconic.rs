@@ -55,7 +55,7 @@ const SW_MINIMIZE: u32 = 6;
 const SW_SHOWMINNOACTIVE: u32 = 7;
 const SW_RESTORE: u32 = 9;
 /// WM_QUERYOPEN。
-pub(crate) const WM_QUERYOPEN: u32 = 0x0013;
+pub(crate) use sake_user32_core::wm::WM_QUERYOPEN;
 /// 最小化したウィンドウの長方形 (160x28)。
 const PARKED: Rect = Rect { left: OUTSIDE, top: OUTSIDE, right: OUTSIDE + 160, bottom: OUTSIDE + 28 };
 /// SWP_FRAMECHANGED と SWP_NOCOPYBITS と、最小化と元に戻すことを知らせる名前の無い旗。

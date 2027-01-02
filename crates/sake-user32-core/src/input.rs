@@ -12,7 +12,7 @@ use crate::rawdata::Raw;
 /// WM_MOUSEMOVE。
 pub const WM_MOUSEMOVE: u32 = 0x0200;
 /// WM_KEYDOWN。
-pub const WM_KEYDOWN: u32 = 0x0100;
+pub use crate::wm::WM_KEYDOWN;
 /// WM_KEYUP。
 pub const WM_KEYUP: u32 = 0x0101;
 

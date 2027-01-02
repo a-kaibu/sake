@@ -51,3 +51,4 @@ fragment	crates/sake-linux/src/machine/x64.rs#X64<'_,X>::turn crates/sake-mac/sr
 fragment	crates/sake-linux/src/machine/i386.rs#I386<'_,X>::turn crates/sake-linux/src/machine/x64.rs#X64<'_,X>::turn	見張る実行と #DB の判断は machine/watching.rs に抽出済み。残るのはそれを呼んで結果を返す数行で、CPU・止まった理由・例外の記録の型が違う。意図した写し
 exact	crates/sake-winfiles/src/relocating/tests.rs#World::told_move crates/sake-winfiles/src/searching/sole/relocating.rs#SoleTree<M>::told_move	試験の模型の、知らせる相手のいない知らせ。片方は記憶域の失敗を決められる一つの名前の世界、片方は木。意図した写し
 table	crates/sake-image/src/jpeg_write/tables.rs#ZIGZAG crates/sake-mpeg1/src/block/matrices.rs#ZIGZAG	JPEG と MPEG-1 の規格が同じ順を決めている。絵を書き出す crate と動画を解読する crate は互いに依存しない (architecture.toml)。意図した写し
+exact	crates/sake-windowscodecs/src/encoder.rs#encoding crates/sake-windowscodecs/src/objects/unknown.rs#counting	表の行が借りる状態を組むだけの二行で、返す State の型が方法の組ごとに別。意図した写し

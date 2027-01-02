@@ -22,15 +22,22 @@ impl Machine<'_> {
         })
     }
 
-    /// 並びごとの、型のあるバッファの要素 (x は値、w は 1)。
+    /// 並びごとの、型のあるバッファの要素。
     ///
     /// # 契約
-    /// - 後: 範囲の外と結び付いていない口は全ての要素が 0 @test(a_compute_shader_is_read)
+    /// - 後: 範囲の外と結び付いていない口は全ての要素が 0 @test(a_compute_shader_is_read) @test(sake::guests d3d11bufread::the_default_host_matches_windows)
     pub(super) fn fetch(&self, source: &Source, element: &Read) -> Register {
-        let at = self.integer(element, 0).map(|element| element.saturating_mul(4));
-        let value = at.map(|at| self.bank.load(source, at));
-        let one = at.map(|at| u32::from(self.bank.holds(source, at)));
-        [value, NONE, NONE, one]
+        let found = self.integer(element, 0).map(|element| self.bank.element(source, element));
+        core::array::from_fn(|part| found.map(|made| made.get(part).copied().absent(Absent::PastEnd, 0)))
+    }
+
+    /// 口の要素の数を、全ての並びに書く。
+    ///
+    /// # 契約
+    /// - 後: 結び付いていない口は 0 @test(sake::guests d3d11bufread::the_default_host_matches_windows)
+    pub(super) fn length(&mut self, to: &Write, source: &Source, live: &Lane) {
+        let values = [self.bank.length(source); LANES];
+        self.parts(to, live, |_, _| values);
     }
 
     /// 生きた並びごとに、番地へ値の初めの `count` 語を書く。

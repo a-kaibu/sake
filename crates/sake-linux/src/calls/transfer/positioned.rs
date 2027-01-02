@@ -173,13 +173,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     // (`/proc` の OS の層が作るもののうち、様子の一行と引数の並びは写す元にできない)
                     match self.disk.files.told_read(source) {
                         Some((Told::Arguments(_) | Told::Environment(_) | Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Maps(_) | Told::Descriptor(..) | Told::Sizes(_) | Told::IdMap(..) | Told::TimeOffsets(_) | Told::AddressSpace(_), _)) => return Err(Errno::Invalid.into()),
-                        Some((Told::Mounts(..) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Listed(_) | Told::Paging | Told::LocalSockets | Told::Fixed(_), _)) => source_of = Source::Told(self.disk.files.kept(source).ok_or_else(|| Failure::End(state("写したはずの内容が無い")))?.to_vec()),
+                        Some((Told::Mounts(..) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Listed(_) | Told::Paging | Told::Locks | Told::LocalSockets | Told::Fixed(_), _)) => source_of = Source::Told(self.disk.files.kept(source).ok_or_else(|| Failure::End(state("写したはずの内容が無い")))?.to_vec()),
                         None => {}
                     }
                 }
                 // (`/dev/null` は写す元にできない)
                 // (端末も写す元にできない)
-                Kind::Device(Device::Null | Device::Ptmx | Device::Tty | Device::Terminal(_)) | Kind::Fifo | Kind::Socket => return Err(Errno::Invalid.into()),
+                Kind::Device(Device::Null | Device::Ptmx | Device::Tty | Device::Terminal(_) | Device::KernelLog) | Kind::Fifo | Kind::Socket => return Err(Errno::Invalid.into()),
                 Kind::Device(device @ (Device::Zero | Device::Full | Device::Random | Device::Urandom)) => source_of = Source::Device(device),
                 // (パイプの他へなら、断っても読んだことになり、長さが 0 なら断らない)
                 Kind::Directory | Kind::Link => {
@@ -214,6 +214,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     piece.len()
                 }
                 Source::Device(Device::Ptmx | Device::Tty | Device::Terminal(_)) => return Err(state("端末から写した").into()),
+                Source::Device(Device::KernelLog) => return Err(state("読むために開けない装置から写した").into()),
                 Source::Device(Device::Random | Device::Urandom) => {
                     self.input.random(piece).map_err(|error| Failure::End(End::Host(error)))?;
                     piece.len()

@@ -1,5 +1,6 @@
 //! 描画の入力の置き方と、シェーダーの組。
 
+use super::super::compute::Window;
 use super::*;
 
 /// 描く先の並びの中の、二次元の面。
@@ -148,6 +149,8 @@ pub struct Program {
     pub(super) code: Rc<Recipe>,
     /// 定数のバッファの口ごとの中身。
     pub(super) constants: Vec<Vec<[u32; PARTS]>>,
+    /// 描く段の読むバッファ。
+    pub(super) buffers: Vec<Window>,
 }
 
 impl Program {
@@ -157,7 +160,17 @@ impl Program {
     /// - 後: 組の無い口は 0 を読む @test(a_drawn_square_samples_an_unpainted_target)
     #[must_use]
     pub fn new(code: Rc<Recipe>, constants: Vec<(u32, Vec<[u32; PARTS]>)>) -> Self {
-        Program { code, constants: placed(constants) }
+        Program { code, constants: placed(constants), buffers: Vec::new() }
+    }
+
+    /// 描く段の読むバッファ `buffers` を持たせる。
+    ///
+    /// # 契約
+    /// - 後: 口ごとの中身を読む @test(sake::guests d3d11bufread::the_default_host_matches_windows)
+    #[must_use]
+    pub fn reading(mut self, buffers: Vec<Window>) -> Self {
+        self.buffers = buffers;
+        self
     }
 
     /// 命令と、口ごとの定数。

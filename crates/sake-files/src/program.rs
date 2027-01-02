@@ -35,6 +35,8 @@ const DESCRIPTOR_NAMES: [(&[u8], &[u8]); 4] = [(b"/dev/fd", b"/proc/self/fd"), (
 const DEVICE_DIRECTORY: u16 = 0o755;
 /// 装置の権限。
 const DEVICE_RIGHTS: u16 = 0o666;
+/// `/dev/kmsg` の権限。持ち主だけが書ける。
+const LOG_RIGHTS: u16 = 0o644;
 
 /// 実行するファイルと、それを引いた名前。名前を付け替えれば追い、外せば最後の名前を覚えている。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -135,7 +137,7 @@ impl<S: Store> Files<S> {
         self.reveal(self.tree.process(), system)?;
         self.expose(b"/proc/self", NewBody::Magic(Magic::Current), (system, RIGHTS), system)?;
         self.expose(b"/proc/thread-self", NewBody::Magic(Magic::CurrentThread), (system, RIGHTS), system)?;
-        for (name, told) in [(&b"/proc/meminfo"[..], Told::Memory), (b"/proc/uptime", Told::Uptime), (b"/proc/cpuinfo", Told::Processors), (b"/proc/loadavg", Told::Load), (b"/proc/stat", Told::Statistics), (b"/proc/vmstat", Told::Paging), (b"/proc/modules", Told::Fixed(Fixed::Modules)), (b"/proc/version", Told::Fixed(Fixed::Version)), (b"/proc/filesystems", Told::Fixed(Fixed::Filesystems)), (b"/proc/partitions", Told::Fixed(Fixed::Partitions))] {
+        for (name, told) in [(&b"/proc/meminfo"[..], Told::Memory), (b"/proc/uptime", Told::Uptime), (b"/proc/cpuinfo", Told::Processors), (b"/proc/loadavg", Told::Load), (b"/proc/stat", Told::Statistics), (b"/proc/vmstat", Told::Paging), (b"/proc/locks", Told::Locks), (b"/proc/modules", Told::Fixed(Fixed::Modules)), (b"/proc/version", Told::Fixed(Fixed::Version)), (b"/proc/filesystems", Told::Fixed(Fixed::Filesystems)), (b"/proc/partitions", Told::Fixed(Fixed::Partitions))] {
             self.expose(name, NewBody::Told(told), (system, TOLD_RIGHTS), system)?;
         }
         self.show_settings(system)?;
@@ -199,6 +201,7 @@ impl<S: Store> Files<S> {
         if self.rules.manner == Manner::Linux {
             self.show_terminals(system)?;
             self.expose(b"/dev/shm", NewBody::Directory, (system, SHARED_RIGHTS), system)?;
+            self.tree.plant(&self.rules, b"/dev/kmsg", NewBody::Device(Device::KernelLog), system, system, LOG_RIGHTS)?;
         }
         Ok(())
     }

@@ -114,7 +114,7 @@ pub fn dash_pattern(style: u32, user: &UserRuns) -> Vec<u64> {
 
 /// 位相 `start` から数えて `index` 番目の画素が灯くか ([`dash_lit`])。
 #[must_use]
-pub fn lit_after(pattern: &[u64], start: u32, index: usize) -> bool {
+pub fn lit_after(pattern: &[u64], start: u32, index: u64) -> bool {
     dash_lit(pattern, start.wrapping_add(u32::clamped(index)))
 }
 

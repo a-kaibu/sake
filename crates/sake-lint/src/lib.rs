@@ -12,6 +12,7 @@ mod fallbacks;
 mod filler;
 mod guest_handles;
 mod guest_overrun;
+mod guest_reads;
 mod license;
 mod listed;
 mod lints;
@@ -33,6 +34,7 @@ pub use filler::strip;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// すべての規則。
 pub const RULES: &[Rule] = &[
@@ -56,6 +58,7 @@ pub const RULES: &[Rule] = &[
     Rule { id: "no-titles", about: "製品のコードは作品で分岐しない (実行ファイルの名前を書かない)", check: titles::no_titles },
     Rule { id: "public-repository", about: "公開のリポジトリに、利用者のフォルダ・測った機械の番号・ログの伏せ字・実行ファイルと書庫を置かない", check: public::public_repository },
     Rule { id: "guest-overrun", about: "ゲストの記録に、源が WIC の場所を超えて書く呼び出しが無い", check: guest_overrun::guest_overrun },
+    Rule { id: "guest-pixel-scans", about: "ゲストは、絵の全体を一画素ずつの呼び出しで読まない", check: guest_reads::guest_pixel_scans },
     Rule { id: "guest-handle-bits", about: "ゲストは、起動ごとに変わるハンドルの値の上の位を出さない", check: guest_handles::guest_handle_bits },
     Rule { id: "orphan-sources", about: "src の下の .rs はどれかの mod から宣言する", check: orphans::orphan_sources },
     Rule { id: "listed-once", about: "x64 のゲストのソースの一覧は同じソースを二度並べない", check: listed::listed_once },
@@ -78,6 +81,13 @@ pub struct Rule {
 struct File {
     text: String,
     facts: OnceLock<Result<syntax::Facts, Unreadable>>,
+}
+
+impl File {
+    /// 初めに求めた時に一度だけ集める。
+    fn facts(&self) -> &Result<syntax::Facts, Unreadable> {
+        self.facts.get_or_init(|| syntax::Facts::read(&self.text))
+    }
 }
 
 /// 構文木に読めなかった所。
@@ -166,10 +176,30 @@ impl Repo {
         })
     }
 
+    /// 全ての Rust のファイルの事実を、並べて集める。規則は同じ順にファイルを見るので、先に集めないと互いを待つ。
+    fn read_all(&self) {
+        let files: Vec<&File> = self.files.iter().filter(|(path, _)| Path::new(path).extension().is_some_and(|extension| extension == "rs")).map(|(_, file)| file).collect();
+        let next = AtomicUsize::new(0);
+        std::thread::scope(|scope| {
+            for _ in 0..std::thread::available_parallelism().map_or(1, usize::from) {
+                scope.spawn(|| {
+                    while let Some(file) = files.get(next.fetch_add(1, Ordering::Relaxed)) {
+                        let _read = file.facts();
+                    }
+                });
+            }
+        });
+    }
+
+    /// Rust のファイル `path` の事実。無いか読めなければ `None` (読めないことは [`Repo::facts`] を使う規則が報告する)。
+    pub(crate) fn read(&self, path: &str) -> Option<&syntax::Facts> {
+        self.files.get(path)?.facts().as_ref().ok()
+    }
+
     /// Rust のファイル `path` の事実。読めなければ報告して `None`。
     pub(crate) fn facts(&self, path: &str, report: &mut Report) -> Option<&syntax::Facts> {
         let file = self.files.get(path)?;
-        match file.facts.get_or_init(|| syntax::Facts::read(&file.text)) {
+        match file.facts() {
             Ok(facts) => Some(facts),
             Err(error) => {
                 report.add(path, error.line, format!("構文木に読めない: {}", error.why));
@@ -218,6 +248,7 @@ impl Report {
 /// すべての規則を、規則ごとのスレッドで適用する。
 #[must_use]
 pub fn run(repo: &Repo) -> Vec<Finding> {
+    repo.read_all();
     std::thread::scope(|scope| {
         let checks: Vec<_> = RULES
             .iter()

@@ -94,7 +94,7 @@ fn each_style_has_its_measured_pattern() {
 proptest! {
     /// 位相の先の画素は、位相を足した位置の画素と同じ。
     #[test]
-    fn a_later_pixel_is_lit_as_the_advanced_phase(style in 0u32..9, start in 0u32..10_000, index in 0usize..10_000) {
+    fn a_later_pixel_is_lit_as_the_advanced_phase(style in 0u32..9, start in 0u32..10_000, index in 0u64..10_000) {
         let pattern = dash_pattern(style, &UserRuns::NONE);
         prop_assert_eq!(lit_after(&pattern, start, index), dash_lit(&pattern, start.saturating_add(u32::try_from(index).unwrap())));
     }

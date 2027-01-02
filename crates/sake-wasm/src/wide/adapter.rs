@@ -9,7 +9,8 @@
 //! - `sake.jit_wide_memory(load, addr, len, running) -> i32`: `load` が 0 でなければ `addr` から `len` バイトをホストの受け渡しの領域へ
 //!   読み、失敗なら 1、成功なら 0。0 なら領域の `len` バイトを、先頭が `running` のブロックの書き込みとして書き、
 //!   [`Stored`](crate::abi::Stored) の番号。約束に合わない呼び出しなら負 (受け口は trap する)。
-//! - `sake.jit_wide_compute(code, a, b, c) -> i64`: [`answer`](super::answer)。受け口を通さずそのまま `compute` として export する。
+//! - `sake.jit_wide_compute(code, a, b, c) -> i64`: [`answer`](super::answer)。`compute` は遅延したフラグの番号を
+//!   Wasm の中で作り ([`super::flags`])、他の番号だけをここへ渡す。
 //! - 記憶 `env.state` と `env.guest`: ブロックと同じ二つ。
 
 use wasm_encoder::{BlockType, CodeSection, EntityType, ExportKind, ExportSection, Function, FunctionSection, ImportSection, Instruction, MemArg, Module, TypeSection, ValType};
@@ -21,7 +22,9 @@ use crate::emit::{at, import_memories};
 pub const HOST_IMPORTS: [&str; 2] = ["jit_wide_memory", "jit_wide_compute"];
 /// `jit_wide_memory` と `jit_wide_compute` の関数の番号。
 const MEMORY: u32 = 0;
-const COMPUTE: u32 = 1;
+const _: () = assert!(super::flags::HOST == 1, "受け口の compute はホストの関数を番号 1 で呼ぶ");
+/// `compute` の本体 (build.rs が [`super::flags::function`] で作る)。
+const COMPUTE_BODY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/wide_flags.wasm"));
 /// 引数: 番地 (i64) と長さ (i32)。
 const ADDR: u32 = 0;
 const LEN: u32 = 1;
@@ -93,13 +96,15 @@ pub fn module(host_at: u32) -> Vec<u8> {
     let mut functions = FunctionSection::new();
     functions.function(2);
     functions.function(2);
+    functions.function(1);
     let mut exports = ExportSection::new();
     exports.export("load", ExportKind::Func, 2);
     exports.export("store", ExportKind::Func, 3);
-    exports.export("compute", ExportKind::Func, COMPUTE);
+    exports.export("compute", ExportKind::Func, 4);
     let mut code = CodeSection::new();
     code.function(&access(true, host_at));
     code.function(&access(false, host_at));
+    code.raw(COMPUTE_BODY);
     let mut module = Module::new();
     module.section(&types).section(&imports).section(&functions).section(&exports).section(&code);
     module.finish()

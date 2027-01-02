@@ -1,5 +1,7 @@
 //! 値のバイトの並び (「Marshaling」)。位置の境界は伝文の先頭から数え、詰め物は 0。
 
+use sake_num::Endian;
+
 use crate::names::ObjectPath;
 use crate::signature::{self, Basic, Type};
 use crate::value::{Array, Atom, Value};
@@ -32,15 +34,6 @@ pub enum Invalid {
     Header,
 }
 
-/// 伝文の数のバイトの順。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Endian {
-    /// 下位が先。
-    Little,
-    /// 上位が先。
-    Big,
-}
-
 pub(crate) struct Writer {
     pub(crate) bytes: Vec<u8>,
     endian: Endian,
@@ -57,12 +50,9 @@ impl Writer {
     }
 
     /// 下位が先の `little` を、境界を合わせて伝文の順で置く。
-    fn number<const N: usize>(&mut self, mut little: [u8; N]) {
+    fn number<const N: usize>(&mut self, little: [u8; N]) {
         self.align(N);
-        if self.endian == Endian::Big {
-            little.reverse();
-        }
-        self.bytes.extend_from_slice(&little);
+        self.bytes.extend_from_slice(&self.endian.arranged(little));
     }
 
     pub(crate) fn u32(&mut self, value: u32) {
@@ -126,12 +116,9 @@ impl Writer {
                 if length > ARRAY {
                     return Err(Invalid::Length);
                 }
-                let mut little = u32::try_from(length).map_err(|_| Invalid::Length)?.to_le_bytes();
-                if self.endian == Endian::Big {
-                    little.reverse();
-                }
+                let little = u32::try_from(length).map_err(|_| Invalid::Length)?.to_le_bytes();
                 if let Some(field) = self.bytes.get_mut(at..).and_then(<[u8]>::first_chunk_mut::<4>) {
-                    *field = little;
+                    *field = self.endian.arranged(little);
                 }
             }
             Value::Struct(fields) => {
@@ -190,11 +177,8 @@ impl<'a> Reader<'a> {
     /// 境界を合わせて読み、下位が先の並びにする。
     fn number<const N: usize>(&mut self) -> Result<[u8; N], Invalid> {
         self.align(N)?;
-        let mut bytes: [u8; N] = self.take(N)?.try_into().map_err(|_| Invalid::Length)?;
-        if self.endian == Endian::Big {
-            bytes.reverse();
-        }
-        Ok(bytes)
+        let bytes: [u8; N] = self.take(N)?.try_into().map_err(|_| Invalid::Length)?;
+        Ok(self.endian.arranged(bytes))
     }
 
     pub(crate) fn u8(&mut self) -> Result<u8, Invalid> {

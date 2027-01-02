@@ -1,5 +1,6 @@
 //! システムコールの答えと、実行の側へ渡す頼み。
 
+use sake_linux_core::groups::Recipient;
 use sake_linux_core::uring::Direction;
 
 use super::*;
@@ -144,8 +145,8 @@ pub enum JobCall {
     Join {
         /// 入れるプロセス。
         process: u32,
-        /// 入れる先のグループ。
-        group: u32,
+        /// 入れる先のグループ。`None` は呼んだ側の名前空間に無い番号。
+        group: Option<u32>,
     },
     /// 新しいセッションを作る。
     Lead,
@@ -161,8 +162,8 @@ pub enum JobCall {
 /// シグナルを送る頼み。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sending {
-    /// `kill` の番号 (tkill・tgkill はスレッドの番号)。
-    pub target: u32,
+    /// 宛先 (始めの名前空間の番号。tkill・tgkill はスレッドの番号)。
+    pub to: Recipient,
     /// 宛先のスレッドの属するはずのプロセス (tgkill)。
     pub group: Option<u32>,
     /// シグナルの番号 (まだ確かめていない)。0 は、宛先があるかだけを調べる。

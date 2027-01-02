@@ -6,6 +6,7 @@
 //! WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送り、
 //! WM_RBUTTONUP は WM_CONTEXTMENU を送り、WM_PAINT は描き直しを済ませる。
 
+pub(super) use sake_user32_core::dispatching::WM_DWMNCRENDERINGCHANGED;
 use crate::seq::Words;
 use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
@@ -44,46 +45,46 @@ use sake::win::{Reply, state};
 pub(super) use sake_user32_core::control::paint::{WM_CTLCOLORBTN, WM_CTLCOLOREDIT, WM_CTLCOLORSTATIC};
 
 /// 開いたメニューの追跡の知らせ。既定の処理は何もせず 0 (guest/menupopup.golden。WM_MENUCHAR の 0 は MNC_IGNORE)。
-const WM_SYSKEYDOWN: u32 = 0x0104;
-const WM_SYSKEYUP: u32 = 0x0105;
+use sake_user32_core::wm::WM_SYSKEYDOWN;
+use sake_user32_core::wm::WM_SYSKEYUP;
 const VK_MENU: u32 = 0x12;
-const WM_MENUSELECT: u32 = 0x011F;
+use sake_user32_core::wm::WM_MENUSELECT;
 /// WM_MENUSELECT と同じ。
-const WM_MENUCHAR: u32 = 0x0120;
+use sake_user32_core::wm::WM_MENUCHAR;
 /// WM_MENUSELECT と同じ。
-const WM_ENTERMENULOOP: u32 = 0x0211;
+use sake_user32_core::wm::WM_ENTERMENULOOP;
 /// WM_MENUSELECT と同じ。
-const WM_EXITMENULOOP: u32 = 0x0212;
+use sake_user32_core::wm::WM_EXITMENULOOP;
 /// WM_CTLCOLORMSGBOX。
-const WM_CTLCOLORMSGBOX: u32 = 0x0132;
+use sake_user32_core::wm::WM_CTLCOLORMSGBOX;
 /// WM_CTLCOLORLISTBOX。
-const WM_CTLCOLORLISTBOX: u32 = 0x0134;
+use sake_user32_core::wm::WM_CTLCOLORLISTBOX;
 /// WM_ERASEBKGND。
-pub(super) const WM_ERASEBKGND: u32 = 0x0014;
+pub(super) use sake_user32_core::wm::WM_ERASEBKGND;
 /// WM_NOTIFY。
-pub(super) const WM_NOTIFY: u32 = 0x004E;
+pub(super) use sake_user32_core::wm::WM_NOTIFY;
 /// WM_PRINTCLIENT。
-pub(super) const WM_PRINTCLIENT: u32 = 0x0318;
+pub(super) use sake_user32_core::wm::WM_PRINTCLIENT;
 /// PRF_CLIENT。
 pub(super) const PRF_CLIENT: u32 = 4;
 /// WM_GETICON・WM_SETICON。
-pub(super) const WM_GETICON: u32 = 0x007F;
-const WM_SETICON: u32 = 0x0080;
+pub(super) use sake_user32_core::wm::WM_GETICON;
+use sake_user32_core::wm::WM_SETICON;
 /// WM_SETFONT・WM_GETFONT (既定の処理は字体を持たず、何もせず 0。Windows 実機 guest/flatsb.golden)。
-const WM_SETFONT: u32 = 0x0030;
-const WM_GETFONT: u32 = 0x0031;
+use sake_user32_core::wm::WM_SETFONT;
+use sake_user32_core::wm::WM_GETFONT;
 /// WM_SHOWWINDOW。
-pub(super) const WM_SHOWWINDOW: u32 = 0x0018;
+pub(super) use sake_user32_core::wm::WM_SHOWWINDOW;
 /// WM_NCPAINT。
-pub(super) const WM_NCPAINT: u32 = 0x0085;
+pub(super) use sake_user32_core::wm::WM_NCPAINT;
 /// WM_SETTEXT。
-pub(super) const WM_SETTEXT: u32 = 0x000C;
+pub(super) use sake_user32_core::wm::WM_SETTEXT;
 /// WM_CAPTURECHANGED (マウスの捕まえを失ったウィンドウへ送る)。
-const WM_CAPTURECHANGED: u32 = 0x0215;
+use sake_user32_core::wm::WM_CAPTURECHANGED;
 /// WM_MOUSELEAVE (TrackMouseEvent の追跡が積む)。
-const WM_MOUSELEAVE: u32 = 0x02A3;
+use sake_user32_core::wm::WM_MOUSELEAVE;
 /// WM_NCUAHDRAWCAPTION (見えるウィンドウの題名を替えた DefWindowProcA が送る)。
-pub(super) const WM_NCUAHDRAWCAPTION: u32 = 0x00AE;
+pub(super) use sake_user32_core::wm::WM_NCUAHDRAWCAPTION;
 /// DrawCaption の旗 DC_ACTIVE。
 const DC_ACTIVE: u32 = 0x0001;
 /// DrawCaption の旗 DC_TEXT。
@@ -92,7 +93,7 @@ const DC_TEXT: u32 = 0x0008;
 /// Windows 実機 guest/iconvis.golden)。
 pub(super) const ICON_CAPTION: u32 = 0x200C;
 /// WM_CONTEXTMENU。
-const WM_CONTEXTMENU: u32 = 0x007B;
+use sake_user32_core::wm::WM_CONTEXTMENU;
 /// IMN_CLOSESTATUSWINDOW・IMN_OPENSTATUSWINDOW。
 const IMN_CLOSESTATUSWINDOW: u32 = 0x0001;
 const IMN_OPENSTATUSWINDOW: u32 = 0x0002;
@@ -101,9 +102,9 @@ const KEYS: [u32; 3] = [0x0100, 0x0101, 0x0102];
 /// WM_MOUSEMOVE から WM_MBUTTONDBLCLK まで。
 const MOUSE: core::ops::RangeInclusive<u32> = 0x0200..=0x0209;
 /// WM_RBUTTONUP。
-const WM_RBUTTONUP: u32 = 0x0205;
+use sake_user32_core::wm::WM_RBUTTONUP;
 /// WM_MOUSEWHEEL。
-const WM_MOUSEWHEEL: u32 = 0x020A;
+use sake_user32_core::wm::WM_MOUSEWHEEL;
 /// 動画の再生の終わりか中断の知らせ (winmm の MCI_NOTIFY、guest/mcistop.golden)。
 const MM_MCINOTIFY: u32 = 0x03B9;
 /// MM_WOM_OPEN から MM_WOM_DONE (CALLBACK_WINDOW の音の通知。既定の処理は何もしない)。
@@ -113,11 +114,11 @@ const HTNOWHERE: u32 = 0;
 /// HTMENU。
 const HTMENU: u32 = 5;
 /// WM_NCMOUSEMOVE。
-const WM_NCMOUSEMOVE: u32 = 0x00A0;
+use sake_user32_core::wm::WM_NCMOUSEMOVE;
 /// WM_NCLBUTTONDOWN。
-const WM_NCLBUTTONDOWN: u32 = 0x00A1;
+use sake_user32_core::wm::WM_NCLBUTTONDOWN;
 /// WM_NCLBUTTONDBLCLK (二度押しの間の二度目の押し)。
-const WM_NCLBUTTONDBLCLK: u32 = 0x00A3;
+use sake_user32_core::wm::WM_NCLBUTTONDBLCLK;
 /// SIZE_RESTORED。
 pub(super) const SIZE_RESTORED: u32 = 0;
 /// SIZE_MAXIMIZED。
@@ -125,14 +126,12 @@ const SIZE_MAXIMIZED: u32 = 2;
 /// SIZE_MINIMIZED。
 const SIZE_MINIMIZED: u32 = 1;
 /// WM_STYLECHANGING・WM_STYLECHANGED。
-pub(super) const WM_STYLECHANGING: u32 = 0x007C;
+pub(super) use sake_user32_core::wm::WM_STYLECHANGING;
 /// WM_NOTIFYFORMAT と、問う lParam NF_QUERY、答え NFR_ANSI。
-pub(super) const WM_NOTIFYFORMAT: u32 = 0x0055;
+pub(super) use sake_user32_core::wm::WM_NOTIFYFORMAT;
 pub(super) const NF_QUERY: u32 = 3;
 pub(super) const NFR_ANSI: u32 = 1;
-pub(super) const WM_STYLECHANGED: u32 = 0x007D;
-/// WM_DWMNCRENDERINGCHANGED (枠つきのウィンドウを見せた後に届く)。
-pub(super) const WM_DWMNCRENDERINGCHANGED: u32 = 0x031F;
+pub(super) use sake_user32_core::wm::WM_STYLECHANGED;
 /// WINDOWPOS の flags の位置 (7 番目の語)。
 const WINDOWPOS_WORDS: usize = 7;
 

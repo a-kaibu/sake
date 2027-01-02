@@ -19,6 +19,12 @@ arithmetic-side-effects-allowed = [
     "win::real::double::Double",
     "fine::Fine",
     "real::Real",
+    "real::Lowered",
+    "sake_vector::real::Lowered",
+    "real::single::Lowered",
+    "sake_vector::real::single::Lowered",
+    # 丸めの向きで型を分けた行列の式の型の引数 (`sake_vector::real::Single`)。単精度の四則はあふれて止まらない。
+    "SingleNumber",
     "real::double::Double",
     "sake_vector::fine::Fine",
     "sake_float::Single",

@@ -5,7 +5,9 @@ use sake_num::{Absent, OrAbsent as _};
 use super::id::WindowId;
 use super::window::{EventMask, mask};
 use super::{Client, Code, Fail, Phase, Server, owner};
-use crate::wire::{Fields, Order};
+use sake_num::Endian;
+
+use crate::wire::Fields;
 
 /// 届ける先に、ポインタの下のウィンドウを指す番号。
 const POINTER_WINDOW: u32 = 0;
@@ -117,7 +119,7 @@ impl Server {
 
     /// `window` で `mask` を選ぶ接続に `event` (`order` の並び) を送る。`mask` が空なら、ウィンドウを作った接続に送る。
     /// 受ける接続が無く `propagate` なら、伝えるのを止められていない出来事を親へ渡す。
-    fn pass_on(&mut self, (window, mut mask, propagate): (WindowId, EventMask, bool), (event, order): ([u8; 32], Order)) {
+    fn pass_on(&mut self, (window, mut mask, propagate): (WindowId, EventMask, bool), (event, order): ([u8; 32], Endian)) {
         for id in self.windows.lineage(window) {
             let takers: Vec<Client> = if mask == EventMask::default() {
                 owner(id.0).into_iter().filter(|client| self.clients.contains_key(client)).collect()
@@ -138,7 +140,7 @@ impl Server {
         }
     }
 
-    fn forward(&mut self, client: Client, mut event: [u8; 32], order: Order) {
+    fn forward(&mut self, client: Client, mut event: [u8; 32], order: Endian) {
         let Some(connection) = self.clients.get_mut(&client) else { return };
         let Phase::Open(theirs) = connection.phase else { return };
         if theirs != order {
@@ -148,7 +150,7 @@ impl Server {
         if code & !SENT != KEYMAP_NOTIFY
             && let Some(field) = event.get_mut(2..).and_then(<[u8]>::first_chunk_mut::<2>)
         {
-            *field = theirs.u16_bytes(connection.sequence);
+            *field = theirs.arranged(connection.sequence.to_le_bytes());
         }
         connection.core_message(event);
     }

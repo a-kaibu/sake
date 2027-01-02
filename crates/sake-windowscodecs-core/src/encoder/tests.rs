@@ -4,7 +4,7 @@ use std::num::NonZeroU32;
 
 use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
-use sake_image::Size;
+use sake_image::{Size, jpeg_write, png_write};
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{ComObject, EnumNumber};
 use sake_winapi::guest::Guest;
@@ -39,7 +39,7 @@ pub(super) fn writing(frame: Option<Stage>) -> Encoding {
 /// 試験のプロセスから見た `memory` と物の表を貸す状態。
 pub(super) fn lent<'a>(objects: &'a mut Objects, memory: &'a mut BTreeMap<u32, u8>) -> calls::State<'a> {
     let guest = Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)));
-    calls::State { objects, guest }
+    calls::State { objects, guest, word: sake_winapi::word::Word::Narrow }
 }
 
 /// `at` からの `len` バイトを 0xcc で埋めたメモリ。
@@ -74,8 +74,8 @@ proptest! {
         let stage = kept(encoding.stage())?;
         prop_assert_eq!(stage.draft().map(|_| ()), Err(Refusal::NotInitialized));
         prop_assert_eq!(stage.commit(), Err(Refusal::WrongState));
-        prop_assert_eq!(stage.open(), Ok(()));
-        prop_assert_eq!(stage.open(), Err(Refusal::WrongState));
+        prop_assert_eq!(stage.open(options::Settings::default()), Ok(()));
+        prop_assert_eq!(stage.open(options::Settings::default()), Err(Refusal::WrongState));
         kept(stage.draft())?.size = Some(Size { width, height });
         kept(stage.draft())?.written = height;
         prop_assert_eq!(stage.commit(), Ok(()));
@@ -118,4 +118,51 @@ proptest! {
 /// 拒みを試験の失敗にする。
 pub(super) fn kept<T>(result: Result<T, Refusal>) -> Result<T, TestCaseError> {
     result.map_err(|refusal| TestCaseError::fail(format!("{refusal:?}")))
+}
+
+proptest::proptest! {
+    /// 辺の上限いっぱいの絵を、その入れ物の書き手が受け取る。
+    #[test]
+    fn the_largest_side_is_taken_by_the_writer(short in 1_u32..4) {
+        let png = png_write::Header { width: Container::Png.largest_side(), height: short, sample: png_write::Sample::Gray8, per_metre: None, colors: &[], filtering: png_write::Filtering::Adaptive };
+        proptest::prop_assert!(png_write::Writer::new(&png).is_some());
+        let jpeg = jpeg_write::Header { width: Container::Jpeg.largest_side(), height: short, pixels: jpeg_write::Pixels::Gray, jfif: None, quality: jpeg_write::Quality::default(), sampling: jpeg_write::Sampling::default() };
+        proptest::prop_assert!(jpeg_write::Writer::new(&jpeg).is_some());
+    }
+
+    /// 行を渡し終えた書き手を閉じると、一度に作るファイルと同じになる。
+    #[test]
+    fn a_finished_coder_completes_the_file(width in 1_u32..20, height in 1_u32..20, level: u8) {
+        let header = jpeg_write::Header { width, height, pixels: jpeg_write::Pixels::Gray, jfif: Some([1, 2]), quality: jpeg_write::Quality::default(), sampling: jpeg_write::Sampling::default() };
+        let rows = vec![level; sake_num::host_len(width.saturating_mul(height))];
+        let mut writer = jpeg_write::Writer::new(&header).ok_or_else(|| proptest::test_runner::TestCaseError::fail("header"))?;
+        let mut file = writer.rows(&rows).ok_or_else(|| proptest::test_runner::TestCaseError::fail("rows"))?;
+        file.extend(Coder::Jpeg(Box::new(writer)).finish().ok_or_else(|| proptest::test_runner::TestCaseError::fail("finish"))?);
+        proptest::prop_assert_eq!(Some(file), jpeg_write::file(&header, &rows));
+    }
+}
+
+proptest::proptest! {
+    /// 書き手の無い PNG の絵だけが、書き始めを知らせる。
+    #[test]
+    fn only_a_new_png_announces_its_rows(asked: [u8; 16]) {
+        for container in [Container::Bmp, Container::Png, Container::Jpeg] {
+            let draft = Draft { pixel: Some(Chosen::negotiated(container, asked)), ..Draft::default() };
+            proptest::prop_assert_eq!(draft.announces(), container == Container::Png);
+        }
+        proptest::prop_assert!(!Draft::default().announces());
+    }
+}
+
+proptest::proptest! {
+    /// V5 の見出しを頼んだ 32bppBGRA の BMP だけが、見出しを広げる。
+    #[test]
+    fn only_a_bgra_bitmap_widens_its_header(asked: [u8; 16], v5: bool) {
+        let settings = options::Settings { v5, ..options::Settings::default() };
+        for container in [Container::Bmp, Container::Png, Container::Jpeg] {
+            let pixel = Chosen::negotiated(container, asked);
+            let draft = Draft { settings, pixel: Some(pixel), ..Draft::default() };
+            proptest::prop_assert_eq!(draft.widened(), v5 && pixel == Chosen::Bmp(Pixel::Bgra32));
+        }
+    }
 }

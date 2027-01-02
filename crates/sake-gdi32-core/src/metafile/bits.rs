@@ -11,7 +11,7 @@ use super::{Format, Metafile};
 use crate::cases::Gdi32Case;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 /// 見出しの大きさ (バイト)。
 const HEADER: usize = 18;

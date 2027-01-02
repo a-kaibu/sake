@@ -1,18 +1,23 @@
 //! JPEG (baseline の JFIF) の書き出し。Windows の WIC の JPEG のエンコーダーと同じバイトにする
 //! (docs/measured/windowscodecs.md 「JPEG の書き出し」)。
 //!
-//! 画質 0.9 (IJG の 90)、色は YCbCr で色差を縦横半分、ハフマン表は JPEG の附属書 K のもの、DCT は整数の正確な方。
+//! 色は YCbCr、ハフマン表は JPEG の附属書 K のもの、DCT は整数の正確な方。画質と色差の間引きは選べる (既定は IJG の 90 と縦横半分)。
 
 mod dct;
 mod entropy;
+mod options;
 mod plane;
 mod tables;
 #[cfg(test)]
 mod tests;
 mod writer;
 
+use sake_num::Clamped as _;
 use sake_save::Save;
 
+use crate::linear::whole;
+
+pub use self::options::{Quality, Sampling};
 pub use self::writer::Writer;
 
 use self::plane::Component;
@@ -47,8 +52,35 @@ pub struct Header {
     pub height: u32,
     /// 画素の並び。
     pub pixels: Pixels,
-    /// JFIF の 1 インチの画素数 (横と縦)。決めていなければ 0。
-    pub density: [u16; 2],
+    /// JFIF の 1 インチの画素数 (横と縦)。決めていなければ 0。`None` は JFIF の区切りを書かない。
+    pub jfif: Option<[u16; 2]>,
+    /// 画質。
+    pub quality: Quality,
+    /// 色差の間引き。灰色の絵は持たない。
+    pub sampling: Sampling,
+}
+
+impl Header {
+    /// MCU の中の明るさのブロックの数 (横と縦)。
+    const fn mcu(&self) -> [u32; 2] {
+        match self.pixels {
+            Pixels::Gray => [1, 1],
+            Pixels::Bgr => self.sampling.factors(),
+        }
+    }
+}
+
+/// 1 インチの画素数 `per_inch` を JFIF の解像度にする。四捨五入して 65535 までにする。単精度にして `f32::EPSILON` に足りない
+/// 値と非数は `None`。
+///
+/// # 契約
+/// - 後: `f32::EPSILON` 以上の値は、足して 0.5 の切り捨てと 65535 の小さいほう @test(sake_image::jpeg_write::tests::density_rounds_half_up)
+#[must_use]
+pub fn density(per_inch: f64) -> Option<u16> {
+    // PNG の書き手と同じ下限。
+    crate::png_write::per_metre(per_inch)?;
+    let rounded = (per_inch + 0.5).min(f64::from(u16::MAX));
+    Some(u16::clamped(whole(rounded)))
 }
 
 /// 区切り `marker` の後に長さと `data` を足す。長さが 16 ビットに収まらなければ `None`。
@@ -63,14 +95,15 @@ fn segment(out: &mut Vec<u8>, marker: u8, data: &[u8]) -> Option<()> {
 fn prelude(header: &Header, parts: &[Component]) -> Option<Vec<u8>> {
     let mut out = vec![0xff, 0xd8];
     // 版 1.01、単位はインチ、解像度、縮小画像は無し。
-    let [x, y] = header.density;
-    let [[x_high, x_low], [y_high, y_low]] = [x.to_be_bytes(), y.to_be_bytes()];
-    segment(&mut out, 0xe0, &[b'J', b'F', b'I', b'F', 0, 1, 1, 1, x_high, x_low, y_high, y_low, 0, 0])?;
+    if let Some([x, y]) = header.jfif {
+        let [[x_high, x_low], [y_high, y_low]] = [x.to_be_bytes(), y.to_be_bytes()];
+        segment(&mut out, 0xe0, &[b'J', b'F', b'I', b'F', 0, 1, 1, 1, x_high, x_low, y_high, y_low, 0, 0])?;
+    }
     let color = parts.len() > 1;
     let quantizers: &[Quantizer] = if color { &[Quantizer::Luma, Quantizer::Chroma] } else { &[Quantizer::Luma] };
     for (id, quantizer) in (0_u8..).zip(quantizers) {
         let mut data = vec![id];
-        data.extend(quantizer.zigzag());
+        data.extend(quantizer.zigzag(header.quality));
         segment(&mut out, 0xdb, &data)?;
     }
     let mut frame = vec![8];
@@ -79,7 +112,7 @@ fn prelude(header: &Header, parts: &[Component]) -> Option<Vec<u8>> {
     }
     frame.push(u8::try_from(parts.len()).ok()?);
     for (id, part) in (1_u8..).zip(parts) {
-        frame.extend([id, part.sampling(color), part.quantizer.id()]);
+        frame.extend([id, part.sampling(), part.quantizer.id()]);
     }
     segment(&mut out, 0xc0, &frame)?;
     let tables: &[(u8, &Huffman)] = if color { &[(0x00, &LUMA_DC), (0x10, &LUMA_AC), (0x01, &CHROMA_DC), (0x11, &CHROMA_AC)] } else { &[(0x00, &LUMA_DC), (0x10, &LUMA_AC)] };

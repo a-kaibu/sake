@@ -7,6 +7,9 @@
 //! - マウスの動きは、装置から届いた後の初めの取り出しで列へ移り、そのときまた印が立つ。だから二度目の取り出しで降りる (raw・asked)。
 //! - タイマは期限が来たときに印が立つ。取り出すか覗くまでは、次の周期が来ても立ち直さない (unread)。
 
+use crate::dispatching::WM_PAINT;
+use crate::dispatching::WM_SYSTIMER;
+use crate::dispatching::WM_TIMER;
 use sake_save::Save;
 use kome::Instant;
 
@@ -39,15 +42,9 @@ const FRAME_BUTTONS: (u32, u32) = (0x00A1, 0x00A9);
 /// クライアントのボタンとホイールのメッセージの番号。
 const BUTTONS: (u32, u32) = (0x0201, 0x020E);
 /// WM_NCMOUSEMOVE。
-const WM_NCMOUSEMOVE: u32 = 0x00A0;
+use crate::wm::WM_NCMOUSEMOVE;
 /// WM_MOUSEMOVE。
 const WM_MOUSEMOVE: u32 = 0x0200;
-/// WM_TIMER。
-const WM_TIMER: u32 = 0x0113;
-/// WM_SYSTIMER。
-const WM_SYSTIMER: u32 = 0x0118;
-/// WM_PAINT。
-const WM_PAINT: u32 = 0x000F;
 /// WM_QUEUESYNC だけの範囲は、キーとマウスの印も降ろす。
 const WM_QUEUESYNC: u32 = 0x0023;
 

@@ -77,6 +77,8 @@ pub struct Loaded {
     pub header_only: Option<u64>,
     /// 上の行から順の、詰めた画素。
     pub rows: Vec<Vec<u8>>,
+    /// GIF のコマとプロパティ。
+    pub animation: Option<crate::frames::Animation>,
     /// 大きさを指定せずに描くときの解像度。
     pub resolution: Resolution,
     /// 読んだファイルの形式。
@@ -184,11 +186,18 @@ pub fn load(data: &[u8]) -> Result<Loaded, Refusal> {
     if matches!(container, Container::Bmp | Container::Jpeg) && picture.pixels.is_err() {
         return Err(Refusal::Invalid);
     }
+    let mut animation = None;
+    let mut size = (picture.size.width, picture.size.height);
     let Kept { shape, palette, rows } = match container {
         Container::Png => png(picture, data)?,
         Container::Bmp => bmp(picture)?,
         Container::Jpeg => jpeg(picture)?,
-        Container::Gif => gif(&file, data)?,
+        Container::Gif => {
+            let (kept, frames, screen) = gif(&file, data)?;
+            animation = Some(frames);
+            size = screen;
+            kept
+        }
         // GDI+ のアイコンと TIFF の読み方は別の決まりで、測っていない。
         Container::Ico | Container::Tiff => return Err(Refusal::Unmeasured),
     };
@@ -216,7 +225,7 @@ pub fn load(data: &[u8]) -> Result<Loaded, Refusal> {
     let dpi = if stated { REAL_DPI } else { 0 };
     let header_only = if container == Container::Bmp { file.rest } else { None };
     let holds = if container == Container::Png { 2 } else { 3 };
-    Ok(Loaded { shape, size: (picture.size.width, picture.size.height), palette, flags: BASE | space | alpha_flag | dpi, holds, header_only, rows, resolution, raw })
+    Ok(Loaded { shape, size, palette, flags: BASE | space | alpha_flag | dpi, holds, header_only, rows, resolution, raw, animation })
 }
 
 /// 絵のパレットに透明な色があるか。

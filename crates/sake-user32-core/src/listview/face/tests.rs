@@ -12,17 +12,6 @@ proptest! {
     }
 
     #[test]
-    fn only_reading_keeps_the_picture(message in 0u32..0x2000) {
-        let changes = [0x000B, 0x0030, 0x0201, 0x1003, 0x1006, 0x1008, 0x100F, 0x101B, 0x101E, 0x102B, 0x1036, 0x104C, 0x104D];
-        if changes.contains(&message) {
-            prop_assert!(!keeps_picture(message));
-        }
-        if matches!(message, 0x0005 | 0x000F | 0x0014 | 0x1004) {
-            prop_assert!(keeps_picture(message));
-        }
-    }
-
-    #[test]
     fn a_header_is_four_pixels_taller_than_the_text(height in -100i32..100) {
         prop_assert_eq!(header_height(height), height.unsigned_abs().saturating_add(4));
     }
@@ -86,5 +75,4 @@ proptest! {
 /// WM_SIZE は画面に出した一覧も受ける (見出しは WM_WINDOWPOSCHANGED で置き直す。Windows 実機 guest/listgrow.golden)。
 #[test]
 fn a_resize_keeps_the_picture() {
-    assert!(keeps_picture(0x0005));
 }

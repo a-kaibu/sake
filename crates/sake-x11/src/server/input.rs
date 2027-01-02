@@ -108,6 +108,7 @@ impl Server {
         self.xi_switch(events::KEYBOARD);
         for Press { motion, code, state } in stroke.presses() {
             self.key(motion, code, state);
+            self.xkb_key(motion, code);
         }
     }
 

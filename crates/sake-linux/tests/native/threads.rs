@@ -31,3 +31,18 @@ fn sysv_listings_match_linux() {
 fn descriptor_details_match_linux() {
     place(linux::CAUGHT).unwrap().compare(&["descriptor_info"], &[]).unwrap();
 }
+
+#[test]
+fn lock_listing_matches_linux() {
+    place(linux::CAUGHT).unwrap().compare(&["lock_listing"], &[]).unwrap();
+}
+
+#[test]
+fn arch_prctl_matches_linux() {
+    place(linux::CAUGHT).unwrap().compare(&["arch_prctl"], &[]).unwrap();
+}
+
+#[test]
+fn kernel_log_matches_linux() {
+    place(linux::CAUGHT).unwrap().compare(&["kernel_log"], &[]).unwrap();
+}

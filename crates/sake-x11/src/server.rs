@@ -33,6 +33,7 @@ mod serve;
 mod setup;
 mod window;
 mod xinput;
+mod xkb;
 
 use sake_geom::Size;
 use sake_ordered::BTreeMap as Map;
@@ -42,7 +43,9 @@ use self::id::WindowId;
 use self::resource::Resources;
 use self::window::{Window, Windows};
 use crate::atom::Atoms;
-use crate::wire::{Order, Writer, pad};
+use sake_num::Endian;
+
+use crate::wire::{Writer, pad};
 
 /// 一番上のウィンドウの番号。
 const ROOT: WindowId = WindowId(0x0000_0100);
@@ -82,7 +85,7 @@ enum Phase {
     /// 接続の始めを待つ。
     Greeting,
     /// 要求を受ける。
-    Open(Order),
+    Open(Endian),
 }
 
 #[derive(Debug)]
@@ -104,6 +107,8 @@ struct Connection {
     discarding: usize,
     /// XInput が接続ごとに覚えること。
     input: xinput::Peer,
+    /// XKB が接続ごとに覚えること。
+    xkb: xkb::Peer,
 }
 
 /// X サーバー。
@@ -119,6 +124,8 @@ pub struct Server {
     pointer: input::Pointer,
     /// 中核の装置に入力が来たか。
     switched: xinput::Switched,
+    /// 押している修飾とボタン。
+    held: xkb::state::Held,
     focus: focus::InputFocus,
     /// ポインタとキーボードの掴み。
     grabs: grab::Grabs,
@@ -135,13 +142,13 @@ impl Server {
     /// 画面の大きさ `screen` のサーバー。
     #[must_use]
     pub fn new(screen: Size<u16>) -> Server {
-        Server { screen, pixels: screen::blank(screen), atoms: Atoms::new(), clients: Map::new(), windows: Windows::new(screen), resources: Resources::default(), pointer: input::Pointer::centre(screen), switched: xinput::Switched::default(), focus: focus::InputFocus::default(), selections: selection::Selections::default(), grab: None, controls: controls::Controls::default(), colormaps: colormap::Colormaps::default(), grabs: grab::Grabs::default(), time: 0 }
+        Server { screen, pixels: screen::blank(screen), atoms: Atoms::new(), clients: Map::new(), windows: Windows::new(screen), resources: Resources::default(), pointer: input::Pointer::centre(screen), switched: xinput::Switched::default(), held: xkb::state::Held::default(), focus: focus::InputFocus::default(), selections: selection::Selections::default(), grab: None, controls: controls::Controls::default(), colormaps: colormap::Colormaps::default(), grabs: grab::Grabs::default(), time: 0 }
     }
 
     /// 新しい接続。接続の数が上限なら `None`。
     pub fn connect(&mut self) -> Option<Client> {
         let number = (1..=CLIENTS).find(|number| !self.clients.contains_key(&Client(*number)))?;
-        self.clients.insert(Client(number), Connection { phase: Phase::Greeting, pending: Vec::new(), outgoing: Vec::new(), sequence: 0, held: false, leaving: false, long_requests: false, discarding: 0, input: xinput::Peer::default() });
+        self.clients.insert(Client(number), Connection { phase: Phase::Greeting, pending: Vec::new(), outgoing: Vec::new(), sequence: 0, held: false, leaving: false, long_requests: false, discarding: 0, input: xinput::Peer::default(), xkb: xkb::Peer::default() });
         Some(Client(number))
     }
 

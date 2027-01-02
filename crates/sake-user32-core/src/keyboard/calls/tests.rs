@@ -8,10 +8,10 @@ use sake_winapi::args::{DataLength, Flags, Hkl, Number, ScanCode, ThreadNumber, 
 use sake_winapi::guest::{Guest, Va};
 
 use super::{
-    keyboard_state, keyboard_type, layout, layout_name, load_layout, map_key, map_key_ex, read_state, to_ascii, to_ascii_ex, to_unicode, to_unicode_ex, us_layout,
+    keyboard_state, keyboard_type, layout, layout_name, layout_name_w, load_layout, map_key, map_key_ex, read_state, to_ascii, to_ascii_ex, to_unicode, to_unicode_ex, us_layout,
 };
 use crate::keyboard::testing::{KEYS, OUT, keyboard, memory, taken};
-use crate::keyboard::{HKL_US, NAME_US, queueless};
+use crate::keyboard::{HKL_US, NAME_US, NAME_US_WIDE, queueless};
 
 proptest! {
     #[test]
@@ -94,4 +94,11 @@ fn the_layout_name_is_written() {
     let mut memory = memory(&[0; 256]);
     assert!(layout_name(keyboard(&mut memory), (Va::new(OUT),)).is_ok());
     assert_eq!(taken(&memory, NAME_US.len()), NAME_US);
+}
+
+#[test]
+fn the_wide_layout_name_is_written() {
+    let mut memory = memory(&[0; 256]);
+    assert!(layout_name_w(keyboard(&mut memory), (Va::new(OUT),)).is_ok());
+    assert_eq!(taken(&memory, NAME_US_WIDE.len()), NAME_US_WIDE);
 }

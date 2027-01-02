@@ -47,6 +47,8 @@ pub(super) struct Instance {
     pub(super) unlimited: bool,
     /// 受け取り用のバッファの組。
     pub(super) groups: Groups,
+    /// 輪の組の固定したページ。鍵は組。
+    pub(super) mapped: BTreeMap<u16, Pinned>,
     /// 待っている要求の後ろに残る鎖。
     pub(super) chains: BTreeMap<u64, Chain>,
     /// 鎖の次にすること。古い順に行う。
@@ -209,8 +211,11 @@ impl Rings {
                     files.unhold(poll.description).map_err(crate::run::broken)?;
                 }
             }
-            for fixed in instance.buffers.into_iter().flatten().flatten().chain(instance.retired) {
-                spaces.unpin(fixed.pinned).map_err(End::from)?;
+            let fixed = instance.buffers.into_iter().flatten().flatten().chain(instance.retired).map(|fixed| fixed.pinned);
+            let grouped = instance.mapped.keys().copied().collect::<Vec<u16>>();
+            let mut mapped_pages = instance.mapped;
+            for pinned in fixed.chain(grouped.iter().filter_map(|group| mapped_pages.remove(group))) {
+                spaces.unpin(pinned).map_err(End::from)?;
             }
             let registered = instance.files.map(|table| table.held()).absent(Absent::Omitted, Vec::new());
             for held in instance.eventfd.into_iter().chain(registered) {

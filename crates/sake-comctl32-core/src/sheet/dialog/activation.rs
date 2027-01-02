@@ -4,7 +4,7 @@ use sake_winapi::error::WinError;
 use sake_save::Save;
 use sake_winapi::step::Step;
 
-use super::super::redirect::{Direction, Skipping};
+use super::super::redirect::{Skipping, Way};
 use super::super::wizard::{BACK_ID, NEXT_ID};
 use super::messages::{DLGC_DEFPUSHBUTTON, DLGC_UNDEFPUSHBUTTON, DM_SETDEFID, IDHELP, IDOK, PSN_QUERYINITIALFOCUS, PSP_HASHELP, PSN_SETACTIVE, SW_SHOW, WM_GETDLGCODE, WM_NOTIFY};
 use super::premature;
@@ -158,17 +158,17 @@ fn redirected(state: &mut Sheets<'_>, frame: Frame, answer: u32) -> Result<Optio
     let lost = || refused(Comctl32Case::SheetPages);
     let pages = open_of(state.sheets, frame.hwnd)?.pages.clone();
     let position = |window: u32| pages.iter().position(|page| page.window == window).ok_or_else(lost);
-    let (fallback, direction) = match frame.after {
-        After::Opening => (0, Direction::Forward),
+    let (fallback, way) = match frame.after {
+        After::Opening => (0, Way::Forward),
         After::Switching { closing, answer } => (position(closing.page)?, match answer {
-            Asked::Back => Direction::Back,
-            Asked::Next | Asked::Selection | Asked::Missing | Asked::Removal { .. } => Direction::Forward,
+            Asked::Back => Way::Back,
+            Asked::Next | Asked::Selection | Asked::Missing | Asked::Removal { .. } => Way::Forward,
         }),
-        After::Applying { .. } => (position(frame.page)?, Direction::Forward),
+        After::Applying { .. } => (position(frame.page)?, Way::Forward),
     };
     let templates = templates_of(&mut state.guest, &pages)?;
     let asked = position(frame.page)?;
-    let Some(found) = (Skipping { answer, asked, fallback, direction, templates: &templates }).target() else { return Ok(None) };
+    let Some(found) = (Skipping { answer, asked, fallback, way, templates: &templates }).target() else { return Ok(None) };
     // 自身を指す答えは Windows で測っていない。
     if found == asked {
         return Err(refused(Comctl32Case::SheetNotify));

@@ -62,6 +62,7 @@ mod limits;
 mod locks;
 mod namespaces;
 mod netlink;
+mod numbering;
 mod opening;
 pub mod numbers;
 mod poll;

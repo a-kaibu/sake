@@ -4,11 +4,14 @@
 ///
 /// (`_exit` は C の `exit`、`__exit` は C の `_exit`。C の `exit` は `atexit` の関数を後に足した順に呼び、stdio の溜めた分を
 /// 書いてから終わる)
-pub const WRAPPERS: [(&[u8], u16); 49] = [
+pub const WRAPPERS: [(&[u8], u16); 52] = [
     (b"_exit", 1),
     (b"__exit", 1),
     (b"_read", 3),
     (b"_write", 4),
+    (b"_getrusage", 117),
+    (b"_getpgid", 151),
+    (b"_getsid", 310),
     (b"_readv", 120),
     (b"_writev", 121),
     (b"_open", 5),

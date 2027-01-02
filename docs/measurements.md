@@ -1062,3 +1062,24 @@ Debian の Arm64 の python3 の `hashlib` (libcrypto を使う) で、0 を 100
 ### 測り直し方
 
 計測のプログラムと手順は sake の `crates/sake-bench/speed/` (README.md)。sqlite は amalgamation 3.55.0 を同じ指定で静的に作った。
+
+## Chrome と Node で測った速さ (2027-01-02)
+
+クラウドの 4 コアの Linux で、headless Chrome 159 の Worker (`crates/sake-bench/speed/chrome.mjs`) と Node 22 (`node/run.mjs`) が
+同じ sake_node.wasm (6ce65a2d) と静的リンクの kernels (gcc -O2) を動かした。値は同じ機械で直接実行した時間の何倍か (5 回の中央値)。
+
+| 処理 | 32bit Chrome | 32bit Node | 64bit Chrome | 64bit Node |
+|---|---|---|---|---|
+| 整数の計算 | 4.0 | 4.5 | 3.7 | 3.4 |
+| 並べ替え | 9.2 | 8.6 | 18 | 19 |
+| 関数の呼び出し | 15 | 14 | 22 | 20 |
+| メモリのコピー | 1.5 | 1.4 | 10 | 8.7 |
+| 文字列 | 8.6 | 9.5 | 37 | 36 |
+| 書式 (snprintf) | 18 | 21 | 54 | 61 |
+| 小数 | 266 | 290 | 14 | 13 |
+| ばらばらなメモリの読み | 1.1 | 1.1 | 2.1 | 1.2 |
+| メモリの確保 | 17 | 18 | 18 | 20 |
+| システムコール | 43 | 30 | 59 | 41 |
+| ファイル | 0.9 | 0.7 | 0.9 | 0.8 |
+
+多くの処理は Chrome と Node の差が 1 割前後で、システムコールは Chrome が 4 割ほど遅い。Android の実機では測っていない。

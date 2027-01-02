@@ -103,6 +103,8 @@ impl<S: Store> Files<S> {
     /// - 拒む: `next` が今のプロセスか、居なければ内部の食い違い、閉じたファイルの内容を捨てられなければ `Refusal::Io`
     /// - 後: 終わったプロセスの記述子は全て閉じていて、今のプロセスは `next` @test(processes_share_what_was_open)
     pub fn exit(&mut self, next: Process) -> Answer<()> {
+        let ending = self.process().0;
+        self.table.noted.unblock_process(ending);
         if !self.others.contains_key(&next) {
             return Err(ABSENT);
         }

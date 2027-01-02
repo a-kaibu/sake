@@ -1,6 +1,7 @@
 //! プロセスを作る操作の帳簿: `posix_spawn` の属性と記述子の操作、子の終わりと `waitpid`。答えは macOS の記録
 //! (kikizake の `mac/objc/golden/spawn`) による。
 
+use crate::usage::Usage;
 use sake_num::{Absent, OrAbsent as _};
 
 /// `posix_spawnattr_setflags` の旗。
@@ -123,6 +124,8 @@ pub enum Waited {
         child: u32,
         /// 終わり方。
         status: Status,
+        /// 子の使った量。
+        usage: Usage,
     },
     /// 待つ子がまだ動いている。
     Running,
@@ -132,7 +135,7 @@ pub enum Waited {
 
 /// 受け取っていない子。終わった子は終わり方を持つ。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Children(Vec<(u32, Option<Status>)>);
+pub struct Children(Vec<(u32, Option<(Status, Usage)>)>);
 
 impl Children {
     /// 子が増えた。
@@ -143,16 +146,22 @@ impl Children {
         self.0.push((child, None));
     }
 
-    /// 子が `status` で終わった。
+    /// 子が `usage` を使って `status` で終わった。
     ///
     /// # 契約
     /// - 後: 次の `reap` が受け取れる @test(children_are_reaped_once)
-    pub fn end(&mut self, child: u32, status: Status) {
+    pub fn end(&mut self, child: u32, status: Status, usage: Usage) {
         for (known, ended) in &mut self.0 {
             if *known == child {
-                *ended = Some(status);
+                *ended = Some((status, usage));
             }
         }
+    }
+
+    /// まだ受け取っていない子か。
+    #[must_use]
+    pub fn holds(&self, child: u32) -> bool {
+        self.0.iter().any(|(known, _)| *known == child)
     }
 
     /// `child` の番号の子 (`None` はどの子でも) を一つ受け取る。
@@ -161,10 +170,10 @@ impl Children {
     /// - 後: 終わった子は一度だけ受け取れる。当たる子が居なければ [`Waited::NoChild`] @test(children_are_reaped_once)
     pub fn reap(&mut self, child: Option<u32>) -> Waited {
         let matches = |known: u32| child.is_none_or(|asked| asked == known);
-        let ended = self.0.iter().enumerate().find_map(|(at, (known, status))| status.filter(|_| matches(*known)).map(|status| (at, *known, status)));
-        if let Some((at, known, status)) = ended {
+        let ended = self.0.iter().enumerate().find_map(|(at, (known, status))| status.filter(|_| matches(*known)).map(|ended| (at, *known, ended)));
+        if let Some((at, known, (status, usage))) = ended {
             self.0.remove(at);
-            return Waited::Reaped { child: known, status };
+            return Waited::Reaped { child: known, status, usage };
         }
         let running = self.0.iter().any(|(known, _)| matches(*known));
         running.then_some(Waited::Running).absent(Absent::NotFound, Waited::NoChild)

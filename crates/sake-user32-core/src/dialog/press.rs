@@ -7,6 +7,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::dispatching::WM_TIMER;
 use kome::ThreadId;
 use sake_winapi::encoding::Encoding;
 use sake_save::Save;
@@ -27,8 +28,6 @@ use crate::wintext::converts;
 use sake_winapi::args::MessageNumber;
 use sake_winapi::portable::MessageWparam;
 
-/// WM_TIMER。
-const WM_TIMER: u32 = 0x0113;
 
 /// IsDialogMessage の借りる状態。
 pub struct Pressing<'a> {

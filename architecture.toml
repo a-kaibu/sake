@@ -1282,7 +1282,8 @@ host_io = ["build.rs", "src/bin/sake-guest.rs", "src/fonts.rs", "src/outside.rs"
 io_paths = []
 real_time = []
 thread_locals = []
-process_globals = []
+# 読んだフォントをプロセスで一度だけ確かめて分け合う。
+process_globals = ["src/fonts.rs"]
 executable = true
 test_only = true
 

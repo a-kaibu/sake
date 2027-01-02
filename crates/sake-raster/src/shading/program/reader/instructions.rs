@@ -39,7 +39,7 @@ impl Reader {
         };
         let stride = match layout {
             Layout::Structured(stride) => stride,
-            Layout::Typed | Layout::Raw => 4,
+            Layout::Typed(_) | Layout::Raw => 4,
         };
         fits(layout).then_some(Source { space, slot, stride })
     }
@@ -186,7 +186,7 @@ impl Reader {
                 45 => {
                     let to = write(words, saturate)?;
                     let element = integer(words)?;
-                    let (source, parts) = self.source(words, |layout| layout == Layout::Typed)?;
+                    let (source, parts) = self.source(words, |layout| matches!(layout, Layout::Typed(_)))?;
                     Step::Fetch(to, source, element, parts)
                 }
                 165 => {
@@ -214,11 +214,20 @@ impl Reader {
                 178 | 179 => {
                     let to = write(words, saturate)?;
                     let operand = Operand::read(words)?;
-                    let source = self.declared(&operand, |layout| layout != Layout::Typed)?;
+                    let source = self.declared(&operand, |layout| !matches!(layout, Layout::Typed(_)))?;
                     if source.space != Space::Written {
                         return None;
                     }
                     Step::Count(to, source.slot, opcode == 179)
+                }
+                // bufinfo: 口の要素の数 (生の並びはバイト数) は x だけに在る。
+                121 => {
+                    let to = write(words, saturate)?;
+                    let (source, parts) = self.source(words, |_| true)?;
+                    if to.mask.iter().zip(parts).any(|(masked, part)| *masked && part != 0) {
+                        return None;
+                    }
+                    Step::Length(to, source)
                 }
                 58 => return Some(()),
                 // sync: 組の糸を待たせる印が無い記憶の区切りは、糸を順に進めるここでは何もしない。

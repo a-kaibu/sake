@@ -1,6 +1,6 @@
 //! IWICBitmapEncoder と IWICBitmapFrameEncode の状態と、呼び出しの順の決まり。
 //!
-//! 全て Windows 実機 (guest/wicencbmp.golden・wicencpng.golden) で測った。書き出せる形式は BMP と PNG。
+//! 全て Windows 実機 (guest/wicencbmp.golden・wicencpng.golden・wicencjpg.golden) で測った。書き出せる形式は BMP・PNG・JPEG。
 //! - エンコーダーは、流れを受け取る前・断られた後・書き先を持つ三つの形。キャッシュの作り方が 2 (NoCache) でない初期化を
 //!   断られたエンコーダーは、その後の初期化を全て E_INVALIDARG にする。
 //! - 絵は一つだけで、大きさ・形式・パレット・解像度は、一行でも書くと変えられない。
@@ -13,10 +13,13 @@ use crate::decoder::state::Tap;
 use crate::refusal::Refusal;
 
 mod asking;
+pub mod bag;
 pub mod bmp;
 pub mod calls;
 mod chosen;
 pub mod frame;
+pub mod jpeg;
+pub mod options;
 pub mod pixel;
 pub mod png;
 pub mod sourcing;
@@ -27,7 +30,7 @@ pub mod writing;
 
 pub use chosen::Chosen;
 pub use pixel::Pixel;
-pub use stage::{Draft, Stage};
+pub use stage::{Coder, Draft, Stage};
 
 /// WICBitmapEncoderNoCache。
 const NO_CACHE: u32 = 2;
@@ -40,6 +43,23 @@ pub enum Container {
     Bmp,
     /// PNG。
     Png,
+    /// JPEG。
+    Jpeg,
+}
+
+impl Container {
+    /// 絵の辺の上限。
+    ///
+    /// # 契約
+    /// - 後: PNG は 65535、JPEG は 65500、BMP は 32 ビットの全て @test(sake::guests wicencjpg::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn largest_side(self) -> u32 {
+        match self {
+            Container::Bmp => u32::MAX,
+            Container::Png => 0xffff,
+            Container::Jpeg => jpeg::LARGEST_SIDE,
+        }
+    }
 }
 
 /// 書き先。
@@ -67,6 +87,8 @@ pub struct Encoding {
     pub container: Container,
     /// Commit の書き出しに失敗したか。
     pub failed: bool,
+    /// JPEG の区切りを流れが受け取らなかったか。
+    pub lost: bool,
 }
 
 impl Encoding {
@@ -127,8 +149,8 @@ impl Encoding {
     ///
     /// # Errors
     ///
-    /// 二度目と Commit していない絵があれば WRONGSTATE、流れを受け取る前は NOTINITIALIZED、絵が無ければ FRAMEMISSING、前の
-    /// 書き出しに失敗していれば STREAMWRITE。
+    /// 二度目と Commit していない絵があれば WRONGSTATE、流れを受け取る前は NOTINITIALIZED、絵が無ければ FRAMEMISSING、PNG の前の
+    /// 書き出しに失敗していれば STREAMWRITE。JPEG の区切りを失っていれば INTERNALERROR。
     ///
     /// # 契約
     /// - 後: BMP は Commit 済みになり、PNG は残りのファイルを返す @test(calls_are_refused_out_of_order) @test(sake::guests wicencpng::the_default_host_matches_windows)
@@ -137,6 +159,9 @@ impl Encoding {
             return Err(Refusal::WrongState);
         }
         self.sink()?;
+        if self.lost {
+            return Err(Refusal::Internal);
+        }
         let writer = match &mut self.frame {
             None => return Err(Refusal::FrameMissing),
             Some(Stage::Blank | Stage::Open(_)) => return Err(Refusal::WrongState),
@@ -147,11 +172,16 @@ impl Encoding {
                 self.committed = true;
                 Ok(None)
             }
-            Container::Png if self.failed => Err(Refusal::StreamWrite),
-            Container::Png => {
+            Container::Png | Container::Jpeg if self.failed => Err(Refusal::StreamWrite),
+            Container::Png | Container::Jpeg => {
                 let rest = match writer.take() {
                     Some(writer) => writer.finish().ok_or(Refusal::UnexpectedSize)?,
-                    None => END_ONLY.to_vec(),
+                    None if self.container == Container::Png => END_ONLY.to_vec(),
+                    // 大きさを決めていない絵の JPEG は、何も書かない。
+                    None => {
+                        self.committed = true;
+                        return Ok(None);
+                    }
                 };
                 // 書けたと知らされるまでは、失敗したことにしておく。
                 self.failed = true;

@@ -63,19 +63,35 @@ impl VirtualTime {
 
 #[cfg(test)]
 mod tests {
-    use super::super::Drawn;
+    use super::super::Uncounted;
     use super::*;
 
     #[test]
     fn drawn_pixels_are_reported_once() {
-        let mut drawn = Drawn::default();
-        drawn.add(640 * 480);
-        drawn.add(8);
+        let mut drawn = Uncounted::default();
+        drawn.drew(640 * 480);
+        drawn.drew(8);
         assert_eq!(drawn.with(7), Work { steps: 7, pixels: 640 * 480 + 8 });
         assert_eq!(drawn.with(9), Work::steps(9));
-        drawn.add(u64::MAX);
-        drawn.add(1);
+        drawn.drew(u64::MAX);
+        drawn.drew(1);
         assert_eq!(drawn.with(0).pixels, u64::MAX);
+    }
+
+    proptest::proptest! {
+        /// 素朴な和と比べる。
+        #[test]
+        fn time_is_due_by_the_sum_of_all_work(pixels in 0u64..100_000, calls in 0u64..300, ran in 0u64..100_000) {
+            let mut work = Uncounted::default();
+            work.drew(pixels);
+            for _ in 0..calls {
+                work.called();
+            }
+            proptest::prop_assert_eq!(work.is_due(ran), u128::from(calls).strict_mul(384).strict_add(u128::from(ran)).strict_add(u128::from(pixels)) >= 65_536);
+            work.timed();
+            proptest::prop_assert_eq!(work.is_due(ran), ran >= 65_536);
+            proptest::prop_assert_eq!(work.with(1).pixels, pixels);
+        }
     }
 
     #[test]
