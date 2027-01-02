@@ -5540,6 +5540,7 @@ static void path_opens(void) {
 #include "timens.h"
 #include "cgroupns.h"
 #include "pidns.h"
+#include "reuseport.h"
 
 int start(word *stack) {
     word count = stack[0];
@@ -5654,6 +5655,7 @@ int start(word *stack) {
     else if (same(scene, "internet_talk")) internet_talk();
     else if (same(scene, "internet_waiting")) internet_waiting();
     else if (same(scene, "internet_reuse")) internet_reuse();
+    else if (same(scene, "internet_balance")) internet_balance();
     else if (same(scene, "internet_udp")) internet_udp();
     else if (same(scene, "internet_table")) internet_table();
     else if (same(scene, "internet_names")) internet_names();

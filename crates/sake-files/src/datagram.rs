@@ -109,7 +109,13 @@ impl<S: Store> Files<S> {
         let mine = self.table.ports().endpoint(id);
         let from = if mine.address == ANY { Endpoint { address: LOOPBACK, ..mine } } else { mine };
         let holders = self.table.ports().datagram_holders(to.port);
-        match self.table.datagrams().receiver(&holders, to.address, from) {
+        let found = self.table.datagrams().receiver(&holders, to.address, from);
+        // (相手を決めた受け口が先。決めていなければ、組で分け合う)
+        let found = found.map(|first| match self.table.datagrams().peer(first) {
+            Some(_) => first,
+            None => self.table.ports().spread(first, from, |member| self.table.datagrams().peer(member).is_none()),
+        });
+        match found {
             Some(receiver) => {
                 self.table.datagrams_mut().deliver(receiver, Datagram { from, data: data.to_vec() });
                 self.table.stir(receiver, READABLE_NOW);
