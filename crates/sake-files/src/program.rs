@@ -5,6 +5,7 @@ mod namespaces;
 mod memory;
 pub use self::memory::AddressSpace;
 mod reveal;
+mod system;
 
 use crate::store::ContentId;
 #[cfg(flux)]
@@ -153,12 +154,14 @@ impl<S: Store> Files<S> {
             self.expose(name, NewBody::Told(told), (system, TOLD_RIGHTS), system)?;
         }
         self.show_settings(system)?;
+        self.expose(b"/proc/bus", NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
         self.expose(b"/proc/sysvipc", NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
         for (name, list) in [(&b"/proc/sysvipc/msg"[..], Ipc::Messages), (b"/proc/sysvipc/sem", Ipc::Semaphores), (b"/proc/sysvipc/shm", Ipc::Segments)] {
             self.expose(name, NewBody::Told(Told::Listed(list)), (system, TOLD_RIGHTS), system)?;
         }
         self.expose(b"/proc/net", NewBody::Link(b"self/net".as_slice().into()), (system, RIGHTS), system)?;
-        self.expose(b"/proc/mounts", NewBody::Link(b"self/mounts".as_slice().into()), (system, RIGHTS), system)
+        self.expose(b"/proc/mounts", NewBody::Link(b"self/mounts".as_slice().into()), (system, RIGHTS), system)?;
+        self.show_system(system)
     }
 
     /// 値を持つ設定を `/proc/sys` に置く。並びは付けたのが新しい順なので、Linux の名前の順と逆に置く。
@@ -242,7 +245,9 @@ impl<S: Store> Files<S> {
     /// `/proc` の下に一つ置く。
     pub(super) fn expose(&mut self, path: &[u8], body: NewBody, own: (Identity, u16), system: Identity) -> Answer<()> {
         let planted = self.tree.plant(&self.rules, path, body, system, own.0, own.1)?;
-        let origin = if path == b"/dev/shm" {
+        let origin = if path.starts_with(b"/sys") {
+            Origin::System
+        } else if path == b"/dev/shm" {
             Origin::Shared
         } else if path.starts_with(b"/proc/sys") {
             Origin::Settings

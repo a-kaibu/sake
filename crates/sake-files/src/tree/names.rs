@@ -138,7 +138,7 @@ impl Tree {
     pub(crate) fn on_proc(&self, id: NodeId) -> Answer<bool> {
         Ok(match self.node(id)?.origin {
             Origin::Processes | Origin::Settings | Origin::Descriptors(_) | Origin::Details(_) | Origin::NamespaceLinks | Origin::Namespaces | Origin::Threads | Origin::Thread => true,
-            Origin::User | Origin::Shared | Origin::Devices => false,
+            Origin::User | Origin::Shared | Origin::Devices | Origin::System => false,
         })
     }
 }

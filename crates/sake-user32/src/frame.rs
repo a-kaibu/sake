@@ -35,7 +35,7 @@ pub(super) use sake_user32_core::styles::{WS_CLIPCHILDREN, WS_CLIPSIBLINGS};
 pub(super) use sake_user32_core::styles::WS_MAXIMIZE;
 pub use sake_user32_core::winframe::WS_EX_WINDOWEDGE;
 pub(super) use sake_user32_core::winframe::WS_EX_TOPMOST;
-use sake_user32_core::winframe::{FRAME_NEUTRAL_EX, Frames, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, window_frame};
+use sake_user32_core::winframe::{FRAME_NEUTRAL_EX, Frames, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_TOOLWINDOW, window_frame};
 use sake_user32_core::sysmetrics::{self, SM_CXBORDER, SM_CXEDGE, SM_CXMAXTRACK, SM_CXMINTRACK, SM_CYCAPTION, SM_CYMAXTRACK, SM_CYMENU, SM_CYMINTRACK};
 pub use sake_user32_core::spi::Once;
 pub use sake_user32_core::sysmetrics::{FirstUse, FrameEra, MetricsOnce};
@@ -216,7 +216,7 @@ pub fn placement(api: &'static str, styles: Styles, Given { x, y, cx, cy }: Give
     let Styles { style, ex_style } = styles;
     let overlapped = style & WS_POPUP == 0;
     // 重なるウィンドウの枠に関わらない拡張の様式だけを測った (guest/exbits.golden)。ポップアップのものは [`popup_frame`] が見る。WS_EX_WINDOWEDGE は渡さなくても足される (guest/otherwin.golden)。
-    if ex_style & !(FRAME_NEUTRAL_EX | WS_EX_WINDOWEDGE | WS_EX_TOOLWINDOW) != 0 && overlapped && !tool_window(Styles { style, ex_style }) && !modal_window(Styles { style, ex_style }) {
+    if ex_style & !(FRAME_NEUTRAL_EX | WS_EX_WINDOWEDGE | WS_EX_TOOLWINDOW | WS_EX_LAYERED) != 0 && overlapped && !tool_window(Styles { style, ex_style }) && !modal_window(Styles { style, ex_style }) {
         return Err(unsupported(api, User32Case::ExtendedStyle));
     }
     let (style, ex_style, (left, top), (cx, cy), cascade) = if overlapped {
