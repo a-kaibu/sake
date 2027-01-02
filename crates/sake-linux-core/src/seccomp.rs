@@ -4,12 +4,14 @@
 
 mod confinement;
 mod data;
+mod notify;
 mod program;
 mod run;
 mod verdict;
 
 pub use self::confinement::{Confinement, Filters, Refused};
 pub use self::data::Data;
+pub use self::notify::{Queue, Received, Reply, NOTICE_BYTES, REPLY_BYTES};
 pub use self::program::{Instruction, Program, MOST_INSTRUCTIONS};
 pub use self::verdict::{Action, Verdict};
 
