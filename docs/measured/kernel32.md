@@ -1194,3 +1194,13 @@ NUL を書く。容量 2 以上では両方とも先頭から戻り値の長さ�
 - `FreeConsole` はいつも TRUE で、外したときだけ最後のエラーが ERROR_INVALID_HANDLE。
 - `AttachConsole` は付いていれば ERROR_ACCESS_DENIED、コンソールの無いプロセスは ERROR_INVALID_HANDLE、無いプロセスは ERROR_INVALID_PARAMETER。
 - 付け外しでパイプの標準ハンドルは変わらない。
+
+## WOW64・ヒープの問い・再起動の登録などの小さな問い合わせ (guest/miscq.c)
+
+- `Wow64DisableWow64FsRedirection` はスレッドごとに止めたかを覚え、前の状態を書く。NULL の出力先は ERROR_NOACCESS。成功は最後のエラーを変えない。
+- `HeapQueryInformation` の HeapCompatibilityInformation は、プロセスのヒープが 2、作ったヒープが 0。短い入れ物は要る長さ 4 を書いて ERROR_INSUFFICIENT_BUFFER。
+- `HeapSetInformation` の低断片化は、固定の大きさのヒープと `HEAP_NO_SERIALIZE` のヒープが ERROR_INVALID_PARAMETER。
+- 再起動の登録が無いと `GetApplicationRestartSettings` は E_NOT_FOUND (0x80070490)。入れ物が NULL なら大きさと旗だけを書き、足りなければ先頭に 0 を書いて 0x8007007A。登録の成功は最後のエラーを 0 にする。
+- `GetComputerNameExA` の DnsDomain と PhysicalDnsDomain は空の名前。Physical でない形の成功は最後のエラーが ERROR_ENVVAR_NOT_FOUND。
+- パッケージでないプロセスの `GetCurrentPackageFamilyName` は APPMODEL_ERROR_NO_PACKAGE。
+- `RaiseFailFastException` の終了コードは記録の例外コードで、記録が NULL なら 0xC0000602。

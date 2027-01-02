@@ -7,11 +7,13 @@
 //! - 書けたら Ok。
 //! - BMP の符号化器を使った呼び出しの最後のエラーは、プロセスで初めてなら ERROR_ENVVAR_NOT_FOUND、他は 0。
 
+mod jpeg;
 pub mod stream;
 
 use sake_core::end::Broken;
 use sake_gdiplus_rules::loaded::RawFormat;
 use sake_gdiplus_rules::pixel::bmp::{self, Heading, Row, Rows, Saving};
+use sake_gdiplus_rules::pixel::jpeg::Quality;
 use sake_gdiplus_rules::pixel::palette::Palette;
 use sake_gdiplus_rules::pixel::plane::Plane;
 use sake_gdiplus_rules::pixel::png;
@@ -35,8 +37,10 @@ use crate::objects::{answer, refused};
 pub(super) const BMP: [u8; 16] = encoder(0);
 /// PNG の符号化器の CLSID。
 pub(super) const PNG: [u8; 16] = encoder(6);
-/// BMP と PNG の他の、GDI+ が持つ符号化器 (JPEG・GIF・TIFF) の CLSID。
-const OTHERS: [[u8; 16]; 3] = [encoder(1), encoder(2), encoder(5)];
+/// JPEG の符号化器の CLSID。
+pub(super) const JPEG: [u8; 16] = encoder(1);
+/// BMP と PNG と JPEG の他の、GDI+ が持つ符号化器 (GIF・TIFF) の CLSID。
+const OTHERS: [[u8; 16]; 2] = [encoder(2), encoder(5)];
 
 /// 番号 `number` の符号化器の CLSID {557cf40x-1a04-11d3-9a73-0000f81ef32e}。
 const fn encoder(number: u8) -> [u8; 16] {
@@ -94,6 +98,8 @@ pub enum Then {
     Write(u32),
     /// 絵を PNG で書く。
     WritePng(u32),
+    /// 絵を画質を決めて JPEG で書く。
+    WriteJpeg(u32, Quality),
     /// 何も書かずに状態 `0` を返す。
     Give(Status),
 }
@@ -103,7 +109,7 @@ pub enum Then {
 pub enum Pending {
     /// ファイルを作るのを待つ。
     Creating(Then),
-    /// 書くのを待つ。値は PNG を書くか。
+    /// 書くのを待つ。値は BMP でない符号化器か。
     Writing(bool),
     /// 閉じるのを待つ。
     Discarding(Status),
@@ -181,7 +187,7 @@ pub(super) fn png_of(state: &mut State<'_>, image: u32) -> Result<Vec<u8>, Halt>
     png::file(&png::Heading { size: (plane.width, plane.height), sample, dpi, colors }, &rows).ok_or_else(unmeasured)
 }
 
-/// ファイルと流れへの保存に共通の確かめ。起きていなければ GdiplusNotInitialized、NULL があれば InvalidParameter。BMP の他の GDI+ の
+/// ファイルと流れへの保存に共通の確かめ。起きていなければ GdiplusNotInitialized、NULL があれば InvalidParameter。GIF と TIFF の
 /// 符号化器は `UnmeasuredSave`。
 pub(super) fn source(state: &mut State<'_>, image: GpImage, place: Va, id: Va) -> Result<Result<Source, Answer>, Halt> {
     if let Some(status) = refused(state.running, &[Va::new(image.0), place, id]) {
@@ -205,7 +211,12 @@ fn start(state: &mut State<'_>, (image, name, id, params): (GpImage, Va, Va, Va)
         Err(told) => return Ok(Step::Done(told)),
     };
     let count = if params.get() == 0 { None } else { Some(state.guest.words::<1>(params)?) };
-    let then = if chosen == PNG {
+    let then = if chosen == JPEG {
+        match jpeg::asked(state, image.0, params)? {
+            Some(quality) => Then::WriteJpeg(image.0, quality),
+            None => Then::Give(Status::InvalidParameter),
+        }
+    } else if chosen == PNG {
         if !png_writes(state, image.0, params)? {
             return Err(Halt::Refused(GdiplusCase::UnmeasuredSave.into()));
         }
@@ -233,7 +244,8 @@ fn resume(mut state: State<'_>, next: Pending, reply: Saved) -> Result<Step<Save
         (Pending::Creating(Then::Give(status)), Saved::Opened(file)) => Step::Ask(SaveAsk::Discard { file, encoder: status != Status::FileNotFound }, Pending::Discarding(status)),
         (Pending::Creating(Then::Write(image)), Saved::Opened(file)) => Step::Ask(SaveAsk::Write { file, bytes: file_of(&mut state, image)? }, Pending::Writing(false)),
         (Pending::Creating(Then::WritePng(image)), Saved::Opened(file)) => Step::Ask(SaveAsk::Write { file, bytes: png_of(&mut state, image)? }, Pending::Writing(true)),
-        (Pending::Writing(png), Saved::Written { first }) => Step::Done(encoded(Status::Ok, first && !png)),
+        (Pending::Creating(Then::WriteJpeg(image, quality)), Saved::Opened(file)) => Step::Ask(SaveAsk::Write { file, bytes: jpeg::file_of(&mut state, image, quality)? }, Pending::Writing(true)),
+        (Pending::Writing(other), Saved::Written { first }) => Step::Done(encoded(Status::Ok, first && !other)),
         (Pending::Discarding(status), Saved::Discarded { first }) => Step::Done(given(status, first)),
         (Pending::Creating(_) | Pending::Writing(_) | Pending::Discarding(_), Saved::Opened(_) | Saved::Failed | Saved::Written { .. } | Saved::Discarded { .. }) => {
             return Err(Halt::Broken(Broken::State("ファイルの保存の頼みと違う答え")));
@@ -244,7 +256,7 @@ fn resume(mut state: State<'_>, next: Pending, reply: Saved) -> Result<Step<Save
 /// `GdipSaveImageToFile(絵, 名前, 符号化器, 引数)`。
 ///
 /// # 契約
-/// - 拒む: 知らないポインタは `UnknownObject`。BMP の他の符号化器、個数が 0 でない引数、測っていない色の並びは `UnmeasuredSave`。名前がディスクのファイルでなければ `SaveDevice`。読めなければ access violation
+/// - 拒む: 知らないポインタは `UnknownObject`。GIF と TIFF の符号化器、JPEG の他の個数が 0 でない引数、測っていない色の並びは `UnmeasuredSave`。名前がディスクのファイルでなければ `SaveDevice`。読めなければ access violation
 /// - 後: 起きていなければ GdiplusNotInitialized、NULL があれば InvalidParameter。ファイルを作れなければ Win32Error。他はモジュールの通り @test(sake::guests gdipsave::the_default_host_matches_windows)
 pub struct SaveImageFile;
 

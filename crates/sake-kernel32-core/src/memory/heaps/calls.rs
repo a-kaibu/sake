@@ -185,7 +185,7 @@ impl Arena<'_> {
             heap.release(Span { start: base.saturating_add(HEADER), len: commit.saturating_sub(HEADER) });
         }
         let reserved = Reserved { committed: Region { base, len: commit }.clamped_end(), end: Region { base, len }.clamped_end() };
-        let made = Made { heap, regions: vec![base], growable, raises: options & HEAP_GENERATE_EXCEPTIONS != 0, reserved, unserialized: options & HEAP_NO_SERIALIZE != 0 };
+        let made = Made { heap, regions: vec![base], growable, raises: options & HEAP_GENERATE_EXCEPTIONS != 0, reserved, unserialized: options & HEAP_NO_SERIALIZE != 0, low_fragmentation: false };
         self.heaps.made.insert(base, made);
         Ok(Answer::new(base))
     }

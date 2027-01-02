@@ -1,5 +1,6 @@
 //! ファイルを開く要求と状態を読む要求の欄の性質。
 
+use crate::uring::{Destination, admits_destination};
 use proptest::prelude::*;
 
 use crate::uring::{Completion, Entry, Operation, Verdict, judge};
@@ -26,7 +27,7 @@ proptest! {
         let perform = |operation| Verdict::Perform { operation, user_data: 3, quiet: false, fixed: false };
         // 手本: 6.8 の `__io_openat_prep` と `io_statx_prep`。
         let expected = if opens {
-            if buffer_index != 0 { refused(-22) } else if fixed { refused(-9) } else if file_index != 0 { Verdict::Unheld(18) } else { perform(Operation::Open { directory: descriptor, address, flags: operation_flags, mode: length }) }
+            if buffer_index != 0 { refused(-22) } else if fixed { refused(-9) } else { perform(Operation::Open { directory: descriptor, address, flags: operation_flags, mode: length, into: slot_named(file_index) }) }
         } else if buffer_index != 0 || file_index != 0 {
             refused(-22)
         } else if fixed {
@@ -35,5 +36,18 @@ proptest! {
             perform(Operation::Stat { directory: descriptor, address, flags: operation_flags, mask: length, answer: offset })
         };
         prop_assert_eq!(judge(&entry), expected);
+    }
+}
+
+/// `file_index` の指す枠。
+fn slot_named(file_index: u32) -> Option<Destination> {
+    (file_index != 0).then(|| if file_index == u32::MAX { Destination::Free } else { Destination::Slot(file_index.wrapping_sub(1)) })
+}
+
+proptest! {
+    #[test]
+    fn slots_refuse_close_on_exec(file_index in prop_oneof![Just(0_u32), any::<u32>()], flags in any::<u32>()) {
+        let answer = admits_destination(slot_named(file_index), flags);
+        prop_assert_eq!(answer.is_err(), file_index != 0 && flags & 0x8_0000 != 0);
     }
 }

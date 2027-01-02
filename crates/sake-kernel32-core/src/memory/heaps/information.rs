@@ -13,9 +13,16 @@ use sake_winapi::portable::ByteSize;
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::{FALSE, TRUE};
 
-use super::Target;
+use super::{LOW_FRAGMENTATION, Target};
 use super::entry::{ArenaOp, HeapSeat};
 use crate::cases::Kernel32Case;
+
+sake_core::cases! {
+    /// `HeapQueryInformation` の扱わない使い方。
+    QueryCase {
+        Class = "HeapCompatibilityInformation の他の種類の HeapQueryInformation",
+    }
+}
 
 /// HeapSetInformation の情報の種類 (HEAP_INFORMATION_CLASS)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,9 +49,6 @@ impl FromArg for HeapClass {
 }
 
 sake_winapi::portable_low!(HeapClass);
-
-/// 低断片化ヒープ (HeapCompatibilityInformation の値で受け付ける唯一のもの)。
-const LOW_FRAGMENTATION: u32 = 2;
 
 /// 情報の関数の触る所。
 pub trait Informing: HeapSeat {
@@ -75,5 +79,32 @@ pub fn heap_set_information(seat: &mut dyn Informing, (heap, kind, info, length)
         return Ok(Answer::fail(WinError::INSUFFICIENT_BUFFER, FALSE));
     }
     let value = u32::from_le_bytes(seat.guest().read(info)?);
-    Ok(if value == LOW_FRAGMENTATION { Answer::new(TRUE) } else { Answer::fail(WinError::GEN_FAILURE, FALSE) })
+    if value != LOW_FRAGMENTATION {
+        return Ok(Answer::fail(WinError::GEN_FAILURE, FALSE));
+    }
+    let able = seat.arena(Target { heap: heap.0, flags: 0 }, ArenaOp::Fragment)?.value;
+    Ok(if able == FALSE { Answer::fail(WinError::INVALID_PARAMETER, FALSE) } else { Answer::new(TRUE) })
+}
+
+/// `HeapQueryInformation(ヒープ, 種類, 値の置き場, 長さ, 要る長さの置き場)`。
+///
+/// # 契約
+/// - 拒む: HeapCompatibilityInformation の他の種類は扱わない使い方。読み書きできない番地はアクセス違反
+/// - 後: 要る長さの置き場が NULL でなければ 4 を書く。長さが 4 未満なら値は書かず FALSE と ERROR_INSUFFICIENT_BUFFER、他はヒープの値を書いて TRUE @test(a_query_tells_the_fragmentation) @test(sake::guests miscq::the_default_host_matches_windows)
+///
+/// # Errors
+/// 上の拒むもの。
+pub fn heap_query_information(seat: &mut dyn Informing, (heap, kind, info, length, needed): (HeapHandle, HeapClass, Va, ByteSize, Va)) -> Result<Answer, Halt> {
+    if kind != HeapClass::Compatibility {
+        return Err(Halt::Refused(QueryCase::Class.into()));
+    }
+    let value = seat.arena(Target { heap: heap.0, flags: 0 }, ArenaOp::Compatibility)?.value;
+    if needed.get() != 0 {
+        seat.guest().write(needed, &4_u32.to_le_bytes())?;
+    }
+    if length.0 < 4 {
+        return Ok(Answer::fail(WinError::INSUFFICIENT_BUFFER, FALSE));
+    }
+    seat.guest().write(info, &value.to_le_bytes())?;
+    Ok(Answer::new(TRUE))
 }

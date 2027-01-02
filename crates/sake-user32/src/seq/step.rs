@@ -188,6 +188,8 @@ pub enum Done {
     Modal(Hwnd),
     /// 取り出した WM_DWMNCRENDERINGCHANGED (0) の枠を変え終えて、手続きへ送る。
     RenderingLost {
+        /// メッセージの wParam。
+        wparam: u32,
         /// 宛先。
         hwnd: Hwnd,
         /// 送り手。

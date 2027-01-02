@@ -15,7 +15,8 @@ use sake_save::Save;
 use sake_winapi::word::Word;
 use sake_windowscodecs_core::encoder::calls::{self, Notice, State, Supplied, Wanted};
 use sake_windowscodecs_core::encoder::options::Bag;
-use sake_windowscodecs_core::encoder::{Encoding, Stage, bag, frame, sourcing, writing};
+use sake_windowscodecs_core::seek::Origin;
+use sake_windowscodecs_core::encoder::{Encoding, FrameId, bag, frame, sourcing, writing};
 use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::object::releasing;
 
@@ -64,7 +65,7 @@ pub static IWICBITMAPFRAMEENCODE: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapFrameEncode::SetThumbnail", pure(encoding) frame::set_thumbnail)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapFrameEncode::WritePixels", step(encoding) writing::WritePixels)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapFrameEncode::WriteSource", step(encoding) sourcing::WriteSource)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameEncode::Commit", pure(encoding) frame::commit)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameEncode::Commit", step(encoding) frame::Commit)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapFrameEncode::GetMetadataQueryWriter", pure(encoding) frame::get_metadata_query_writer)),
     ],
 };
@@ -118,6 +119,16 @@ fn emit(ctx: &mut Ctx<'_, '_, Windowscodecs>, tap: Tap, header: &[u8], at: u64, 
     Ok(puts)
 }
 
+/// 位置 `at` へ `bytes` を書き、位置を戻す。
+fn patched(ctx: &mut Ctx<'_, '_, Windowscodecs>, tap: Tap, at: u64, bytes: &[u8]) -> Result<Vec<Put>, Halt> {
+    const API: &str = "IWICBitmapEncoder::Commit";
+    let before = flow::go(ctx, API, tap, Origin::Here, 0)?;
+    flow::placed_at(ctx, API, tap, at)?;
+    let put = flow::write_all(ctx, API, tap, bytes)?;
+    flow::placed_at(ctx, API, tap, before)?;
+    Ok(put.into_iter().collect())
+}
+
 /// PNG と JPEG の書き手の書き出し。流れの失敗は、どれも STREAMWRITE になる。
 fn appended(ctx: &mut Ctx<'_, '_, Windowscodecs>, tap: Tap, bytes: &[u8]) -> Result<Vec<Put>, Halt> {
     match flow::write_all(ctx, "IWICBitmapFrameEncode::WritePixels", tap, bytes) {
@@ -158,10 +169,11 @@ fn supplied(ctx: &mut Ctx<'_, '_, Windowscodecs>, wanted: Wanted) -> Result<Supp
         Wanted::Encoder(container) => Supplied::Made(made(ctx, Object::Encoder(Box::new(Encoding { container, ..Encoding::default() })))?),
         Wanted::Frame { encoder, bag } => {
             super::objects::retain(ctx, "IWICBitmapEncoder::CreateNewFrame", encoder)?;
-            let frame = made(ctx, Object::EncodeFrame(encoder))?;
-            if let Some(Object::Encoder(held)) = ctx.dll_mut().objects.kind_mut(encoder) {
-                held.frame = Some(Stage::Blank);
-            }
+            let number = match ctx.dll_mut().objects.kind_mut(encoder) {
+                Some(Object::Encoder(held)) => held.adopt(),
+                _ => return Err(state("絵を作るエンコーダーが無い").into()),
+            };
+            let frame = made(ctx, Object::EncodeFrame(FrameId { encoder, number }))?;
             let bag = match ctx.dll().objects.kind_ref(encoder) {
                 Some(Object::Encoder(held)) if bag => {
                     let options = Bag::new(held.container);
@@ -176,7 +188,7 @@ fn supplied(ctx: &mut Ctx<'_, '_, Windowscodecs>, wanted: Wanted) -> Result<Supp
         Wanted::Row { source, rect } => Supplied::Row(crate::source::rows(ctx, "IWICBitmapFrameEncode::WriteSource", source, rect)?.bytes),
         Wanted::Attach { stream } => Supplied::Attached(attached(ctx, stream)?),
         // 書き出す中身は [`emitted`] が運ぶ。
-        Wanted::Emit { .. } | Wanted::Append { .. } | Wanted::Offer { .. } => return Err(state("書き出しは別に運ぶ").into()),
+        Wanted::Emit { .. } | Wanted::Append { .. } | Wanted::Patch { .. } | Wanted::Offer { .. } => return Err(state("書き出しは別に運ぶ").into()),
     })
 }
 
@@ -198,6 +210,10 @@ impl Carry<Windowscodecs> for Wanted {
             }
             Wanted::Append { tap, bytes } => {
                 let written = appended(ctx, tap, &bytes);
+                return emitted(ctx, written, keep);
+            }
+            Wanted::Patch { tap, at, bytes } => {
+                let written = patched(ctx, tap, at, &bytes);
                 return emitted(ctx, written, keep);
             }
             Wanted::Offer { tap, bytes } => {

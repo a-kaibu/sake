@@ -19,3 +19,5 @@ StackWalkEx@40
 EnumerateLoadedModules64@12
 EnumerateLoadedModulesW64@12
 EnumerateLoadedModulesEx@12
+SymGetSymFromAddr64@20
+UnDecorateSymbolName@16

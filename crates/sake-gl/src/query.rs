@@ -61,6 +61,23 @@ impl Context {
         })])
     }
 
+    /// 選択の値。
+    ///
+    /// # 契約
+    /// - 拒む: 選択の名前でなく、決まらない名前の数なら `None`
+    /// - 後: 描き方、名前の数、バッファの語の数 @test(sake::guests glselect::the_default_host_matches_windows)
+    fn of_selection(&self, name: u32) -> Option<Vec<Value>> {
+        Some(vec![match name {
+            // GL_RENDER_MODE
+            0xc40 => word(self.selection.mode()),
+            // GL_NAME_STACK_DEPTH
+            0xd70 => count(self.selection.depth()?),
+            // GL_SELECTION_BUFFER_SIZE
+            0xdf4 => count(self.selection.buffer().size),
+            _ => return None,
+        }])
+    }
+
     /// 頂点の配列の値。
     ///
     /// # 契約
@@ -122,6 +139,7 @@ impl Context {
         limit(name)
             .or_else(|| of_format(self.format, look.bits, name))
             .or_else(|| at_start(name))
+            .or_else(|| self.of_selection(name))
             .or_else(|| of_store(&self.unpack, name.checked_sub(0xcf0)?))
             .or_else(|| of_store(&self.pack, name.checked_sub(0xd00)?))
             .or_else(|| self.of_names(name))

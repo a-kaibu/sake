@@ -20,6 +20,7 @@ mod tests;
 
 mod ace;
 mod layout;
+pub mod build;
 use self::ace::{Ace, Family, family};
 pub use self::layout::{Explicit, Position, ObjectsAndSid, ObjectsAndName};
 

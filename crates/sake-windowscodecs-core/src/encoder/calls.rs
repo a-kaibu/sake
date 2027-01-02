@@ -15,7 +15,7 @@ use crate::guestly::pointed;
 use crate::object::Object;
 use crate::refusal::Refusal;
 
-use super::{Container, Setup};
+use super::{Container, Setup, gif};
 use super::asking::{Stepped, finished, mismatched, only_null, unmeasured};
 
 pub use super::asking::{Next, Notice, Noticed, State, Supplied, Wanted};
@@ -29,9 +29,10 @@ const BMP: [u8; 16] = guid(0x0AF1D87E_FCFE_4188_BDEB_A7906471CBE3);
 const PNG: [u8; 16] = guid(0x1B7CFAF4_713F_473C_BBCD_6137425FAEAF);
 /// GUID_ContainerFormatJpeg。
 const JPEG: [u8; 16] = guid(0x19E4A5AA_5662_4FC5_A0C0_1758028E1057);
-/// 書き手が在りうる、ほかの入れ物 (GIF・TIFF・ICO・WMP・DDS・HEIF・WebP)。
-const OTHER_CONTAINERS: [[u8; 16]; 7] = [
-    guid(0x1F8A5601_7D4D_4CBD_9C82_1BC8D4EEB9A5),
+/// GUID_ContainerFormatGif。
+const GIF: [u8; 16] = guid(0x1F8A5601_7D4D_4CBD_9C82_1BC8D4EEB9A5);
+/// 書き手が在りうる、ほかの入れ物 (TIFF・ICO・WMP・DDS・HEIF・WebP)。
+const OTHER_CONTAINERS: [[u8; 16]; 6] = [
     guid(0x163BCC30_E2E9_4F0B_961D_A3E9FDB788A3),
     guid(0xA3A860C4_338F_4C17_919A_FBA4B5628F21),
     guid(0x57A37CAA_367A_4540_916B_F183C5093A4B),
@@ -50,7 +51,7 @@ impl Operation for CreateEncoder {
     type Next = Next;
 
     /// # 契約
-    /// - 拒む: 工場でない物は `NotWicObject`、BMP・PNG・JPEG のほかの書き手の在りうる入れ物は `UnmeasuredEncoder` で止まる
+    /// - 拒む: 工場でない物は `NotWicObject`、BMP・PNG・JPEG・GIF のほかの書き手の在りうる入れ物は `UnmeasuredEncoder` で止まる
     /// - 後: 出力先と入れ物の NULL は E_INVALIDARG、知らない入れ物は COMPONENTNOTFOUND。作り手の指定は選ぶのに使わない @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::only_the_bitmap_container_gets_an_encoder)
     fn start(mut state: State<'_>, (this, container, _vendor, out): Self::Args) -> Stepped {
         if !matches!(state.objects.kind_ref(this.0), Some(Object::Factory)) {
@@ -67,6 +68,7 @@ impl Operation for CreateEncoder {
             BMP => Container::Bmp,
             PNG => Container::Png,
             JPEG => Container::Jpeg,
+            GIF => Container::Gif,
             _ => return settled(Err(Stop::Refused(Refusal::ComponentNotFound))).map(Step::Done),
         };
         Ok(Step::Ask(Wanted::Notice(Notice::Encoder), Next::Making(container, out)))
@@ -175,7 +177,7 @@ impl Operation for Commit {
                 let tap = encoding.sink().map_err(|_| mismatched())?;
                 let wanted = match encoding.container {
                     Container::Jpeg => Wanted::Offer { tap, bytes },
-                    Container::Bmp | Container::Png => Wanted::Append { tap, bytes },
+                    Container::Bmp | Container::Png | Container::Gif => Wanted::Append { tap, bytes },
                 };
                 Ok(Step::Ask(wanted, Next::Closed(this.0)))
             }
@@ -184,10 +186,23 @@ impl Operation for Commit {
     }
 
     /// # 契約
-    /// - 後: Commit 済みにして S_OK @test(sake::guests wicencpng::the_default_host_matches_windows)
+    /// - 後: Commit 済みにして S_OK。GIF はその前に画面の大きさを書き直すことを頼む @test(sake::guests wicencpng::the_default_host_matches_windows) @test(sake::guests wicencgifc::the_default_host_matches_windows)
     fn resume(mut state: State<'_>, next: Next, supplied: Supplied) -> Stepped {
         // JPEG は、最後の書き込みを流れが受け取らなくても S_OK。
-        let (Next::Closed(this), Supplied::Done | Supplied::Lost) = (next, supplied) else { return Err(mismatched()) };
+        let this = match (next, supplied) {
+            (Next::Closed(this), Supplied::Done | Supplied::Lost) => {
+                let encoding = state.encoding(this)?;
+                if encoding.container == Container::Gif
+                    && let Some(screen) = encoding.gif.screen()
+                {
+                    let tap = encoding.sink().map_err(|_| mismatched())?;
+                    return Ok(Step::Ask(Wanted::Patch { tap, at: gif::SCREEN_AT, bytes: screen.to_vec() }, Next::Patched(this)));
+                }
+                this
+            }
+            (Next::Patched(this), Supplied::Done) => this,
+            _ => return Err(mismatched()),
+        };
         state.encoding(this)?.closed();
         Ok(finished())
     }
@@ -203,6 +218,7 @@ pub fn get_container_format(mut state: State<'_>, (this, out): (ComObject, Va)) 
         Container::Bmp => BMP,
         Container::Png => PNG,
         Container::Jpeg => JPEG,
+        Container::Gif => GIF,
     };
     settled(put(&mut state.guest, out, &guid))
 }
@@ -220,14 +236,27 @@ pub fn set_color_contexts(mut state: State<'_>, (this, count, contexts): (ComObj
     only_null(contexts.get())
 }
 
-/// IWICBitmapEncoder::SetPalette。BMP のパレットは絵が持つ。
+/// IWICBitmapEncoder::SetPalette。GIF のほかのパレットは絵が持つ。
 ///
 /// # 契約
-/// - 拒む: エンコーダーでない物は `NotWicObject` で止まる
-/// - 後: NULL は E_INVALIDARG、ほかは UNSUPPORTEDOPERATION @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::plain_answers)
+/// - 拒む: エンコーダーでない物と、GIF のパレットでないポインタは `NotWicObject` で止まる
+/// - 後: GIF は流れを受け取る前なら NOTINITIALIZED、NULL は E_INVALIDARG、色の無いパレットは NOTINITIALIZED、ほかは色を覚える。
+///   ほかの形式は NULL が E_INVALIDARG、ほかは UNSUPPORTEDOPERATION @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake::guests wicencgif::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::plain_answers)
 pub fn set_palette(mut state: State<'_>, (this, palette): (ComObject, ComObject)) -> Result<Answer, Halt> {
-    state.encoding(this.0)?;
-    settled(given(palette.0).and(Err(Refusal::UnsupportedOperation)).map_err(Stop::Refused))
+    let encoding = state.encoding(this.0)?;
+    if encoding.container != Container::Gif {
+        return settled(given(palette.0).and(Err(Refusal::UnsupportedOperation)).map_err(Stop::Refused));
+    }
+    if let Err(refusal) = encoding.sink().and_then(|_| given(palette.0)) {
+        return settled(Err(Stop::Refused(refusal)));
+    }
+    let Some(Object::Palette(held)) = state.objects.kind_ref(palette.0) else { return Err(foreign()) };
+    let colors = held.colors().to_vec();
+    if colors.is_empty() {
+        return settled(Err(Stop::Refused(Refusal::NotInitialized)));
+    }
+    state.encoding(this.0)?.gif.palette(colors);
+    settled(Ok(()))
 }
 
 /// IWICBitmapEncoder::SetThumbnail と SetPreview。
@@ -243,9 +272,11 @@ pub fn set_picture(mut state: State<'_>, (this, source): (ComObject, ComObject))
 /// IWICBitmapEncoder::GetMetadataQueryWriter。
 ///
 /// # 契約
-/// - 拒む: エンコーダーでない物は `NotWicObject` で止まる
+/// - 拒む: エンコーダーでない物は `NotWicObject`、GIF は書き手を返すので `UnmeasuredEncoder` で止まる
 /// - 後: UNSUPPORTEDOPERATION。出力先は変えない @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::plain_answers)
 pub fn get_metadata_query_writer(mut state: State<'_>, (this, _out): (ComObject, Va)) -> Result<Answer, Halt> {
-    state.encoding(this.0)?;
+    if state.encoding(this.0)?.container == Container::Gif {
+        return Err(Halt::Refused(WindowscodecsCase::UnmeasuredEncoder.into()));
+    }
     settled(Err(Stop::Refused(Refusal::UnsupportedOperation)))
 }

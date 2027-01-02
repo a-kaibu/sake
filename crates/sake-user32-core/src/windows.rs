@@ -94,6 +94,7 @@ impl Windows {
         surfaces.open(hwnd, parent, window.client(), if window.visible() { Reach::Shown } else { Reach::Hidden });
         surfaces.layer(hwnd, window.ex_style & WS_EX_LAYERED != 0);
         self.0.insert(hwnd, window);
+        surfaces.veil(hwnd, self.veiled(hwnd));
         self.see_family(surfaces, hwnd);
     }
 

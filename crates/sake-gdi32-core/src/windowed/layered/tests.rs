@@ -82,4 +82,27 @@ proptest! {
         prop_assert!(matches!(viewer.outputs.pop(), Some(Output::Frame(frame)) if frame.alpha == 255 && frame.shape.is_none()));
         prop_assert_eq!(surfaces.layering(window), Seen::Plain);
     }
+
+    /// 隠した面は不透明さ 0 で見せ直し、戻すと元のまま出る。無いウィンドウは隠せない。
+    #[test]
+    fn a_veiled_window_is_shown_clear(fill: u8) {
+        let mut surfaces = WindowSurfaces::new(Screen::Xga);
+        let window = Hwnd(2);
+        surfaces.open(window, None, Rect { left: 0, top: 0, right: 2, bottom: 1 }, Reach::Shown);
+        let drawn = surfaces.draw(window, |pixels| { pixels.fill(fill); Ok::<(), ()>(()) });
+        prop_assert!(drawn.is_some());
+        let mut outputs = Vec::new();
+        let mut viewer = Viewer { now: kome::Instant::ZERO, outputs: &mut outputs };
+        prop_assert!(!surfaces.veil(Hwnd(4), true));
+        for (veiled, want) in [(true, 0), (false, 255)] {
+            prop_assert!(surfaces.veil(window, veiled));
+            prop_assert!(!surfaces.veil(window, veiled));
+            surfaces.present(&mut viewer, window);
+            let shown = match viewer.outputs.pop() {
+                Some(Output::Frame(frame)) => Some(frame.alpha),
+                _ => None,
+            };
+            prop_assert_eq!(shown, Some(want));
+        }
+    }
 }

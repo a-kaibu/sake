@@ -3,6 +3,7 @@
 #[cfg(test)]
 pub(crate) mod tests;
 
+use crate::analysis::numbers::rules::Digits;
 use core::marker::PhantomData;
 
 use sake_save::Save;
@@ -49,7 +50,7 @@ pub enum Wanted {
     /// この仕事の準備をして、新しい描画の設定を作る。
     Params(Work, Params),
     /// 新しい数字の置き換えを作る。
-    Substitution,
+    Substitution(Digits),
     /// 新しい文字の分析を作る。
     Analyzer,
     /// 代わりの書体を渡す準備をして、工場の参照を一つ持つ新しい代わりの書体の決まりを作る。

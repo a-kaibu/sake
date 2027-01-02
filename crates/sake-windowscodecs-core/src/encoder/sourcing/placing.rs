@@ -18,6 +18,7 @@ pub(super) fn density(container: Container, [x_low, x_high, y_low, y_high]: [u32
         Container::Bmp => Some([x, y].map(|per_inch| bmp::per_metre(per_inch).absent(Absent::Omitted, 0))),
         Container::Png => Some([png_write::per_metre(x)?, png_write::per_metre(y)?]),
         Container::Jpeg => Some([jpeg_write::density(x)?.into(), jpeg_write::density(y)?.into()]),
+        Container::Gif => None,
     }
 }
 

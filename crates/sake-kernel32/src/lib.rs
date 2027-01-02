@@ -66,6 +66,7 @@ pub mod whom;
 pub mod atoms;
 mod badptr;
 mod cancelio;
+mod choices;
 pub mod compare;
 mod conio;
 mod console;
@@ -126,6 +127,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &badptr::APIS,
     &cancelio::APIS,
     &child::APIS,
+    &choices::APIS,
     &class::APIS,
     &clock::APIS,
     &close::APIS,
