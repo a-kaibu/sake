@@ -2,8 +2,7 @@
 const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/dcex.c"),
     include_str!("../../../../guest/windowrgn.c"),
-    include_str!("../../../../guest/x64dcex.c"),
-    include_str!("../../../../guest/shbrowse.c"),
+    include_str!("../../../../guest/x64dcex.c"), include_str!("../../../../guest/shbrowse.c"),
     include_str!("../../../../guest/drawframe.c"),
     include_str!("../../../../guest/x64drawframe.c"),
     include_str!("../../../../guest/dispcfg.c"),
