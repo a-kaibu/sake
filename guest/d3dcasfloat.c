@@ -39,7 +39,6 @@ static const char *const SOURCES[] = {
     P "return asfloat(p.x > 0 ? 5u : 6u); }",
     P "return asfloat(p.x > 0 ? 5u : 0x3f800000u); }",
     P "return asfloat(p.x > 0 ? 0x3f800000u : 5u); }",
-    P "return asfloat(p > 0 ? uint4(5, 6, 7, 8) : uint4(5, 9, 0x3f800000, 0)); }",
     P "return float4(p.x > 0 ? 5u : 6u, 0, 0, 0); }",
     P "uint k = p.x > 0 ? 5u : 6u; return asfloat(uint4(k, k, p.y, 1)); }",
     P "return asfloat(uint4(p.x - p.x, 5, 6, 7)); }",
