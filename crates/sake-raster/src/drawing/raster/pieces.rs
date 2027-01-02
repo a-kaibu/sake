@@ -11,6 +11,7 @@
 use std::num::NonZeroU16;
 
 use sake_num::{Absent, OrAbsent as _};
+use smallvec::SmallVec;
 
 use super::mesh::Triangle;
 use super::{Channels, Corner, GRID, shares};
@@ -19,6 +20,15 @@ use crate::single::{narrow, nearest_f32, trunc_i32};
 
 /// 頂点の持つ値 (青・緑・赤・アルファ、テクスチャの横と縦の座標) の数。
 const CARRIED: usize = 6;
+
+/// 三角形を 4 つの端で切ってできる多角形の頂点の数の上限 (端ごとに一つ増える)。
+const CORNERS: usize = 7;
+
+/// 切る多角形の頂点の並び。切ってできる分まで置き場を確保しない。
+type Polygon = SmallVec<[Point; CORNERS]>;
+
+/// 一つの三角形を分けた、塗る三角形の並び。確保しない。
+pub(super) type Pieces = SmallVec<[Piece; CORNERS - 2]>;
 
 /// 丸めた位置に置いた、塗る三角形の頂点。
 #[derive(Clone, Copy, Debug)]
@@ -58,8 +68,8 @@ impl Piece {
     ///
     /// # 契約
     /// - 後: 三角形の平面の元は多角形の初めの点 @test(cut_pieces_stay_inside_and_cover_the_same_pixels)
-    fn fan(spots: &[Spot]) -> Vec<Self> {
-        let Some((base, rest)) = spots.split_first() else { return Vec::new() };
+    fn fan(spots: &[Spot]) -> Pieces {
+        let Some((base, rest)) = spots.split_first() else { return Pieces::new() };
         rest.windows(2).filter_map(|pair| if let [here, next] = pair { Piece::new(*base, *here, *next) } else { None }).collect()
     }
 }
@@ -184,8 +194,8 @@ impl Point {
 ///
 /// # 契約
 /// - 後: 回る向きの同じ多角形。内の点はそのまま残り、端を跨ぐ辺ごとに [`Point::cut`] の点が入る @test(cut_pieces_stay_inside_and_cover_the_same_pixels) @test(sake::guests d3d9turn::the_default_host_matches_windows)
-fn within(points: &[Point], side: Side) -> Vec<Point> {
-    let mut kept = Vec::with_capacity(points.len().saturating_add(1));
+fn within(points: &[Point], side: Side) -> Polygon {
+    let mut kept = Polygon::new();
     for (here, next) in points.iter().zip(points.iter().cycle().skip(1)) {
         let inside = side.of(&here.depths) >= 0.0;
         if inside {
@@ -204,7 +214,7 @@ fn within(points: &[Point], side: Side) -> Vec<Point> {
 ///
 /// # 契約
 /// - 後: 範囲の中で元の三角形と同じ所を一度ずつ覆う三角形 @test(cut_pieces_stay_inside_and_cover_the_same_pixels) @test(sake::guests d3d9turn::the_default_host_matches_windows)
-pub(super) fn pieces(triangle: &Triangle) -> Vec<Piece> {
+pub(super) fn pieces(triangle: &Triangle) -> Pieces {
     let (corners, axes) = (triangle.corners(), triangle.axes());
     let [across, down] = axes;
     let mut points = corners.map(|Corner { x, y, place: [left, top], color, uv: [u, v], .. }| {
@@ -216,13 +226,13 @@ pub(super) fn pieces(triangle: &Triangle) -> Vec<Piece> {
             depths: [1.0 + x_at, 1.0 - x_at, 1.0 + y_at, 1.0 - y_at],
             carried: [blue, green, red, alpha, u, v],
         }
-    }).to_vec();
+    }).into_iter().collect::<Polygon>();
     for side in Side::ALL {
         if corners.iter().any(|corner| side.passed(corner, axes)) {
             points = within(&points, side);
         }
     }
-    let spots: Vec<Spot> = points.iter().map(|Point { given, at: [x, y], carried: [blue, green, red, alpha, u, v], .. }| {
+    let spots: SmallVec<[Spot; CORNERS]> = points.iter().map(|Point { given, at: [x, y], carried: [blue, green, red, alpha, u, v], .. }| {
         let at = given.absent_with(Absent::Omitted, || [across.outward(*x), down.outward(*y)]);
         Spot { at: at.map(|at| i64::from(trunc_i32(at)).saturating_sub(GRID / 2)), place: at.map(|at| at / 256.0), color: [*blue, *green, *red, *alpha], uv: [*u, *v] }
     }).collect();
