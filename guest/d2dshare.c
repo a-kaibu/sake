@@ -64,7 +64,28 @@ static void bitmaps(void *device) {
     zero = share("nothing", context, iid_bitmap, source, nothing);
     values("nothing", zero);
     dropped("other.release", share("other", context, iid_bitmap, source, other));
-    dropped("opaque.release", share("opaque", context, iid_bitmap, source, opaque));
+    {
+        void *ignored = share("opaque", context, iid_bitmap, source, opaque);
+        values("opaque", ignored);
+        if (ignored) {
+            drawn("opaque.drawn", ignored);
+        }
+        dropped("opaque.release", ignored);
+    }
+    {
+        void *fine = NULL, *kept, *zeroed, *narrow;
+        line("fine", SLOT(CALL6, context, TARGET_CREATE_BITMAP)(context, 4, 2, (DWORD)first, 16, (DWORD)dense, (DWORD)&fine));
+        kept = share("fine.null", context, iid_bitmap, fine, NULL);
+        values("fine.null", kept);
+        zeroed = share("fine.nothing", context, iid_bitmap, fine, nothing);
+        values("fine.nothing", zeroed);
+        narrow = share("fine.plain", context, iid_bitmap, fine, plain);
+        values("fine.plain", narrow);
+        dropped("fine.plain.release", narrow);
+        dropped("fine.nothing.release", zeroed);
+        dropped("fine.null.release", kept);
+        dropped("fine.release", fine);
+    }
     dropped("straight.release", share("straight", context, iid_bitmap, source, straight));
     dropped("dots.release", share("dots", context, iid_bitmap, source, dots));
     again = same ? share("again", context, iid_bitmap, same, NULL) : NULL;
@@ -112,7 +133,16 @@ static void surfaces(void) {
         line("  surface refs", references(surface));
         dropped("surface.release", made);
     }
-    dropped("surface.plain", share("surface.plain", context, iid_dxgi_surface, surface, plain));
+    {
+        void *wrapped = share("surface.plain", context, iid_dxgi_surface, surface, plain);
+        if (wrapped) {
+            bitmap_state("surface.plain", wrapped);
+            line("  surface refs", references(surface));
+            drawn("surface.drawn", wrapped);
+        }
+        dropped("surface.plain", wrapped);
+        line("surface.after", references(surface));
+    }
     dropped("surface.nothing", share("surface.nothing", context, iid_dxgi_surface, surface, nothing));
     share("surface.as.bitmap", context, iid_bitmap, surface, NULL);
     SLOT(CALL0, surface, D3D9_RELEASE)(surface);
