@@ -6,3 +6,4 @@
 # everyone who runs the test benefits from these saved cases.
 cc 770e7476f0d227b6e9c4611f7be9c90a39b29220bdb1e07b32938b3eb221531e # shrinks to wanted = 16
 cc bc70b725047c093b83c612d35bb03e2f4f7f0d992fdfbbc6343b251174842a47 # shrinks to opcode = 18, flags = 9, priority = 0, personality = 0, user_data = 0
+cc 3d51c78d014c7bc5590abb4a92fb176ef3e99815ccb1cd0b090d35816e665ce2 # shrinks to opcode = 13, flags = 68, priority = 1, personality = 0, user_data = 0
