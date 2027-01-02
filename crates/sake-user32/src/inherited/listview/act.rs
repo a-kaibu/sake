@@ -99,7 +99,6 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
 /// # 契約
 /// - 拒む: 一覧が無ければ `End`
 /// - 後: 見えない一覧とクライアントに見えない所は変えず、他はその長方形を更新の領域に足す @test(sake::guests listshow::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 pub(super) fn stale(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Stale) -> Result<(), End> {
     let (width, height) = ctx.dll().window(hwnd.0).ok_or(sake::win::state("一覧のウィンドウが無い"))?.client().size();
     let list = state_of(ctx.dll_mut(), hwnd)?;
