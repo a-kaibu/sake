@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 9e030b8541b39b3a4b2217db2a61a9cd6aac31d7081e7d3ca2718cc406cda16e # shrinks to things = [Missing, Mutex { owner: None, depth: 0, abandoned: false }]

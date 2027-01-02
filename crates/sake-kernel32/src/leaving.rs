@@ -4,6 +4,7 @@ use core::fmt::Debug;
 
 use kome::ExitCode;
 use sake::end::End;
+use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::fls::called;
 use sake::win::kernel32::{Kernel32, needs};
@@ -38,6 +39,7 @@ impl Port<Kernel32, Departure> for Leavings {
             }
             Departure::Fiber(record) => Reply::Fiber(record),
             Departure::Deliver(request) => Reply::Seh(request),
+            Departure::Stop { api, case } => return Err(unsupported(api, case)),
         }))
     }
 

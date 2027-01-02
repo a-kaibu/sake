@@ -107,3 +107,12 @@ fn shininess_has_a_range() {
     assert_eq!([0.0, 9.5, 128.0].map(|value| Shininess::new(value).unwrap().get()), [0.0, 9.5, 128.0]);
     assert_eq!([-0.5, 128.5, f32::NAN].map(Shininess::new), [Err(GlError::InvalidValue); 3]);
 }
+
+proptest::proptest! {
+    #[test]
+    fn pack_spot_directions_ignore_the_translation(direction in [-8.0f32..8.0, -8.0f32..8.0, -8.0f32..8.0], shift in -8.0f32..8.0) {
+        let mut light = Light::start(true);
+        light.aim_by_pack(direction, &crate::matrix::Matrix::translation(shift, shift, shift));
+        proptest::prop_assert_eq!(light.direction, direction);
+    }
+}

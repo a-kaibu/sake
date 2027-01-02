@@ -6,6 +6,7 @@ mod proofs;
 mod tests;
 
 use sake_geom::Point;
+use sake_save::Save;
 
 /// DCX_WINDOW。
 const WINDOW: u32 = 0x1;
@@ -29,7 +30,7 @@ const IGNORED: u32 = 0x400 | 0x0020_0000 | 0x0001_0000;
 const KNOWN: u32 = WINDOW | CACHE | NO_RESET | CHILDREN | SIBLINGS | PARENT | EXCLUDE | INTERSECT | IGNORED;
 
 /// 渡した領域の使い方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Cut {
     /// 領域の中だけに描く。
     Intersect,
@@ -38,7 +39,7 @@ pub enum Cut {
 }
 
 /// 旗の求める DC。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Wanted {
     /// 枠を含むウィンドウの全体。
     pub window: bool,
