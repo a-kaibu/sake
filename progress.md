@@ -1,12 +1,12 @@
 # sake の進み具合
 
-ソースから `sake-progress` が数えた。手で直さない。版: 2026-12-31T18:08 (UTC) の 48cc6cdb。
+ソースから `sake-progress` が数えた。手で直さない。版: 2027-01-02T01:21 (UTC) の d90bed2b。
 
 | 全体 | 数 | 分母 | 割合 | |
 |---|---:|---:|---:|---|
-| Windows の関数 (32 ビット) | 3197 | 14783 | 21% | `████░░░░░░░░░░░░░░░░` |
-| 同じく x64 から呼べる | 1619 | 14783 | 10% | `██░░░░░░░░░░░░░░░░░░` |
-| COM の方法 | 3727 | 4394 | 84% | `████████████████░░░░` |
+| Windows の関数 (32 ビット) | 3279 | 14783 | 22% | `████░░░░░░░░░░░░░░░░` |
+| 同じく x64 から呼べる | 1658 | 14783 | 11% | `██░░░░░░░░░░░░░░░░░░` |
+| COM の方法 | 3851 | 4481 | 85% | `█████████████████░░░` |
 
 ## Windows の関数
 
@@ -15,16 +15,16 @@
 | DLL | 実装 | 公開 | 割合 | | x64 からも呼べる |
 |---|---:|---:|---:|---|---:|
 | ntdll | 5 | 2540 | 0% | `░░░░░░░░░░░░░░░░░░░░` | 5 |
-| kernel32 | 608 | 1664 | 36% | `███████░░░░░░░░░░░░░` | 258 |
-| user32 | 486 | 1034 | 47% | `█████████░░░░░░░░░░░` | 354 |
-| gdi32 | 279 | 993 | 28% | `█████░░░░░░░░░░░░░░░` | 128 |
-| advapi32 | 174 | 851 | 20% | `████░░░░░░░░░░░░░░░░` | 174 |
-| gdiplus | 376 | 630 | 59% | `███████████░░░░░░░░░` | 0 |
+| kernel32 | 608 | 1664 | 36% | `███████░░░░░░░░░░░░░` | 259 |
+| user32 | 490 | 1034 | 47% | `█████████░░░░░░░░░░░` | 363 |
+| gdi32 | 295 | 993 | 29% | `█████░░░░░░░░░░░░░░░` | 129 |
+| advapi32 | 175 | 851 | 20% | `████░░░░░░░░░░░░░░░░` | 175 |
+| gdiplus | 434 | 630 | 68% | `█████████████░░░░░░░` | 0 |
 | rpcrt4 | 11 | 570 | 1% | `░░░░░░░░░░░░░░░░░░░░` | 11 |
 | ole32 | 37 | 479 | 7% | `█░░░░░░░░░░░░░░░░░░░` | 36 |
-| shell32 | 39 | 479 | 8% | `█░░░░░░░░░░░░░░░░░░░` | 33 |
+| shell32 | 39 | 479 | 8% | `█░░░░░░░░░░░░░░░░░░░` | 37 |
 | combase | 2 | 410 | 0% | `░░░░░░░░░░░░░░░░░░░░` | 2 |
-| oleaut32 | 54 | 409 | 13% | `██░░░░░░░░░░░░░░░░░░` | 53 |
+| oleaut32 | 54 | 409 | 13% | `██░░░░░░░░░░░░░░░░░░` | 54 |
 | shlwapi | 84 | 380 | 22% | `████░░░░░░░░░░░░░░░░` | 84 |
 | opengl32 | 326 | 368 | 88% | `█████████████████░░░` | 0 |
 | dnsapi | 14 | 351 | 3% | `░░░░░░░░░░░░░░░░░░░░` | 14 |
@@ -40,7 +40,7 @@
 | imm32 | 9 | 137 | 6% | `█░░░░░░░░░░░░░░░░░░░` | 9 |
 | comctl32 | 36 | 118 | 30% | `██████░░░░░░░░░░░░░░` | 25 |
 | windowscodecs | 107 | 117 | 91% | `██████████████████░░` | 107 |
-| shcore | 1 | 97 | 1% | `░░░░░░░░░░░░░░░░░░░░` | 1 |
+| shcore | 4 | 97 | 4% | `░░░░░░░░░░░░░░░░░░░░` | 4 |
 | winhttp | 1 | 91 | 1% | `░░░░░░░░░░░░░░░░░░░░` | 1 |
 | mpr | 2 | 85 | 2% | `░░░░░░░░░░░░░░░░░░░░` | 2 |
 | uxtheme | 17 | 85 | 20% | `████░░░░░░░░░░░░░░░░` | 17 |
@@ -53,7 +53,7 @@
 | dwmapi | 2 | 44 | 4% | `░░░░░░░░░░░░░░░░░░░░` | 2 |
 | msacm32 | 21 | 44 | 47% | `█████████░░░░░░░░░░░` | 21 |
 | usp10 | 22 | 44 | 50% | `██████████░░░░░░░░░░` | 22 |
-| d3dcompiler_47 | 16 | 29 | 55% | `███████████░░░░░░░░░` | 0 |
+| d3dcompiler_47 | 16 | 29 | 55% | `███████████░░░░░░░░░` | 16 |
 | comdlg32 | 2 | 28 | 7% | `█░░░░░░░░░░░░░░░░░░░` | 2 |
 | psapi | 2 | 27 | 7% | `█░░░░░░░░░░░░░░░░░░░` | 2 |
 | cabinet | 4 | 26 | 15% | `███░░░░░░░░░░░░░░░░░` | 4 |
@@ -71,16 +71,16 @@
 | xaudio2_9 | 5 | 10 | 50% | `██████████░░░░░░░░░░` | 0 |
 | xinput1_3 | 7 | 8 | 87% | `█████████████████░░░` | 7 |
 | xinput1_4 | 7 | 8 | 87% | `█████████████████░░░` | 7 |
-| dinput | 2 | 7 | 28% | `█████░░░░░░░░░░░░░░░` | 0 |
+| dinput | 2 | 7 | 28% | `█████░░░░░░░░░░░░░░░` | 2 |
 | sfc | 1 | 7 | 14% | `██░░░░░░░░░░░░░░░░░░` | 1 |
-| dinput8 | 1 | 6 | 16% | `███░░░░░░░░░░░░░░░░░` | 0 |
+| dinput8 | 1 | 6 | 16% | `███░░░░░░░░░░░░░░░░░` | 1 |
 | d3d8 | 1 | 5 | 20% | `████░░░░░░░░░░░░░░░░` | 0 |
 | msimg32 | 3 | 5 | 60% | `████████████░░░░░░░░` | 3 |
 | xinput9_1_0 | 4 | 5 | 80% | `████████████████░░░░` | 4 |
 | x3daudio1_7 | 2 | 2 | 100% | `████████████████████` | 0 |
 | dwrite | 1 | 1 | 100% | `████████████████████` | 1 |
 
-公開する名前をまだ測っていない DLL (実装の数だけ): d3d10 2、d3d10_1 2、msvcrt 327、userenv 1
+公開する名前をまだ測っていない DLL (実装の数だけ): d3d10 2、d3d10_1 2、msvcrt 395、userenv 1
 
 ## COM のインターフェイス
 
@@ -94,20 +94,20 @@
 | d3d8 | 10 | 225 | 0 | 100% | `████████████████████` |
 | d3d9 | 16 | 288 | 15 | 95% | `███████████████████░` |
 | d3dcompiler_47 | 5 | 45 | 0 | 100% | `████████████████████` |
-| d3dx9_35 | 5 | 137 | 19 | 87% | `█████████████████░░░` |
+| d3dx9_35 | 5 | 155 | 1 | 99% | `███████████████████░` |
 | ddraw | 29 | 602 | 0 | 100% | `████████████████████` |
 | dinput | 6 | 76 | 8 | 90% | `██████████████████░░` |
 | dinput8 | 6 | 74 | 18 | 80% | `████████████████░░░░` |
 | dsound | 8 | 105 | 3 | 97% | `███████████████████░` |
-| dwrite | 23 | 270 | 129 | 67% | `█████████████░░░░░░░` |
+| dwrite | 24 | 303 | 108 | 73% | `██████████████░░░░░░` |
 | dxgi | 8 | 118 | 34 | 77% | `███████████████░░░░░` |
 | ole32 | 7 | 44 | 66 | 40% | `████████░░░░░░░░░░░░` |
 | oleaut32 | 1 | 6 | 11 | 35% | `███████░░░░░░░░░░░░░` |
 | quartz | 5 | 28 | 36 | 43% | `████████░░░░░░░░░░░░` |
 | shell32 | 4 | 22 | 0 | 100% | `████████████████████` |
 | shlwapi | 1 | 14 | 0 | 100% | `████████████████████` |
-| windowscodecs | 17 | 186 | 28 | 86% | `█████████████████░░░` |
-| winmm | 8 | 49 | 6 | 89% | `█████████████████░░░` |
+| windowscodecs | 21 | 228 | 30 | 88% | `█████████████████░░░` |
+| winmm | 12 | 80 | 6 | 93% | `██████████████████░░` |
 | xaudio2_7 | 5 | 86 | 0 | 100% | `████████████████████` |
 | xaudio2_9 | 7 | 102 | 0 | 100% | `████████████████████` |
 
@@ -161,7 +161,7 @@
 | IDirect3DSwapChain9 (d3d9) | 9 | GetFrontBufferData |
 | IDirect3DStateBlock9 (d3d9) | 5 | QueryInterface |
 | IDirect3DShaderValidator9 (d3d9) | 5 | QueryInterface |
-| ID3DXEffect (d3dx9_35) | 60 | QueryInterface, GetFunctionDesc, GetFunction, GetFunctionByName, GetPixelShader, GetVertexShader, SetArrayRange, GetPool, ValidateTechnique, FindNextValidTechnique, IsParameterUsed, SetStateManager, GetStateManager, BeginParameterBlock, EndParameterBlock, ApplyParameterBlock, DeleteParameterBlock, CloneEffect, SetRawValue |
+| ID3DXEffect (d3dx9_35) | 78 | CloneEffect |
 | IDirectInputA (dinput) | 9 | RunControlPanel |
 | IDirectInputW (dinput) | 9 | RunControlPanel |
 | IDirectInputDeviceA (dinput) | 26 | RunControlPanel, EnumEffectsInFile, WriteEffectToFile |
@@ -171,14 +171,15 @@
 | IDirectInputDevice8A (dinput8) | 26 | RunControlPanel, EnumEffectsInFile, WriteEffectToFile, BuildActionMap, SetActionMap, GetImageInfo |
 | IDirectInputDevice8W (dinput8) | 26 | RunControlPanel, EnumEffectsInFile, WriteEffectToFile, BuildActionMap, SetActionMap, GetImageInfo |
 | IDirectSoundBuffer8 (dsound) | 21 | SetFX, AcquireResources, GetObjectInPath |
-| IDWriteFactory7 (dwrite) | 21 | CreateCustomFontCollection, RegisterFontCollectionLoader, UnregisterFontCollectionLoader, CreateFontFileReference, CreateCustomFontFileReference, CreateFontFace, RegisterFontFileLoader, UnregisterFontFileLoader, CreateTypography, GetGdiInterop, CreateTextAnalyzer, CreateGlyphRunAnalysis, GetEudcFontCollection, CreateFontFallbackBuilder, CreateGlyphRunAnalysis, CreateGlyphRunAnalysis, CreateFontFaceReferenceFromFile, CreateFontFaceReference, GetSystemFontSet, CreateFontSetBuilder, CreateFontCollectionFromFontSet, GetFontDownloadQueue, ComputeGlyphOriginsWithoutTransform, ComputeGlyphOrigins, CreateFontSetBuilder, CreateInMemoryFontFileLoader, CreateHttpFontFileLoader, AnalyzeContainerType, UnpackFontFile, CreateFontFaceReference, CreateFontResource, GetSystemFontSet, CreateFontCollectionFromFontSet, CreateFontSetBuilder, CreateTextFormat, GetSystemFontSet |
+| IDWriteFactory7 (dwrite) | 23 | CreateCustomFontCollection, RegisterFontCollectionLoader, UnregisterFontCollectionLoader, CreateFontFileReference, CreateCustomFontFileReference, RegisterFontFileLoader, UnregisterFontFileLoader, CreateTypography, CreateTextAnalyzer, CreateGlyphRunAnalysis, GetEudcFontCollection, CreateFontFallbackBuilder, CreateGlyphRunAnalysis, CreateGlyphRunAnalysis, CreateFontFaceReferenceFromFile, CreateFontFaceReference, GetSystemFontSet, CreateFontSetBuilder, CreateFontCollectionFromFontSet, GetFontDownloadQueue, ComputeGlyphOriginsWithoutTransform, ComputeGlyphOrigins, CreateFontSetBuilder, CreateInMemoryFontFileLoader, CreateHttpFontFileLoader, AnalyzeContainerType, UnpackFontFile, CreateFontFaceReference, CreateFontResource, GetSystemFontSet, CreateFontCollectionFromFontSet, CreateFontSetBuilder, CreateTextFormat, GetSystemFontSet |
 | IDWriteTextFormat3 (dwrite) | 41 | SetFontAxisValues, GetFontAxisValues |
+| IDWriteGdiInterop1 (dwrite) | 10 | CreateBitmapRenderTarget, GetMatchingFontsByLOGFONT |
 | IDWriteTextLayout4 (dwrite) | 84 | SetPairKerning, GetPairKerning, InvalidateLayout, SetFontAxisValues, GetFontAxisValues |
-| IDWriteFontCollection3 (dwrite) | 8 | GetFontSet, GetFontFamily, GetFontFamily, GetMatchingFonts, GetFontSet, GetExpirationEvent |
-| IDWriteFontFamily2 (dwrite) | 9 | GetFontLocality, GetFont, GetFontFaceReference, GetMatchingFonts, GetFontSet |
-| IDWriteFontList2 (dwrite) | 6 | GetFontLocality, GetFont, GetFontFaceReference, GetFontSet |
-| IDWriteFont3 (dwrite) | 14 | GetMetrics, GetPanose, GetUnicodeRanges, IsMonospacedFont, IsColorFont, CreateFontFace, Equals, GetFontFaceReference, HasCharacter, GetLocality |
-| IDWriteFontFace7 (dwrite) | 17 | GetGdiCompatibleGlyphMetrics, GetMetrics, GetGdiCompatibleMetrics, GetCaretMetrics, GetUnicodeRanges, IsMonospacedFont, GetDesignGlyphAdvances, GetGdiCompatibleGlyphAdvances, GetKerningPairAdjustments, HasKerningPairs, GetRecommendedRenderingMode, GetVerticalGlyphVariants, HasVerticalGlyphVariants, IsColorFont, GetColorPaletteCount, GetPaletteEntryCount, GetPaletteEntries, GetRecommendedRenderingMode, GetFontFaceReference, GetPanose, GetWeight, GetStretch, GetStyle, GetFamilyNames, GetFaceNames, GetInformationalStrings, HasCharacter, GetRecommendedRenderingMode, IsCharacterLocal, IsGlyphLocal, AreCharactersLocal, AreGlyphsLocal, GetGlyphImageFormats, GetGlyphImageFormats2, GetGlyphImageData, ReleaseGlyphImageData, GetFontAxisValueCount, GetFontAxisValues, HasVariations, GetFontResource, Equals, GetFamilyNames, GetFaceNames, GetPaintFeatureLevel, CreatePaintReader |
+| IDWriteFontCollection3 (dwrite) | 10 | GetFontSet, GetMatchingFonts, GetFontSet, GetExpirationEvent |
+| IDWriteFontFamily2 (dwrite) | 10 | GetFontLocality, GetFontFaceReference, GetMatchingFonts, GetFontSet |
+| IDWriteFontList2 (dwrite) | 7 | GetFontLocality, GetFontFaceReference, GetFontSet |
+| IDWriteFont3 (dwrite) | 19 | GetUnicodeRanges, IsColorFont, Equals, GetFontFaceReference, GetLocality |
+| IDWriteFontFace7 (dwrite) | 29 | GetGdiCompatibleGlyphMetrics, GetGdiCompatibleMetrics, GetCaretMetrics, GetUnicodeRanges, GetGdiCompatibleGlyphAdvances, GetRecommendedRenderingMode, GetVerticalGlyphVariants, HasVerticalGlyphVariants, IsColorFont, GetColorPaletteCount, GetPaletteEntryCount, GetPaletteEntries, GetRecommendedRenderingMode, GetFontFaceReference, GetPanose, GetRecommendedRenderingMode, IsCharacterLocal, IsGlyphLocal, AreCharactersLocal, AreGlyphsLocal, GetGlyphImageFormats, GetGlyphImageFormats2, GetGlyphImageData, ReleaseGlyphImageData, GetFontAxisValueCount, GetFontAxisValues, HasVariations, GetFontResource, Equals, GetFamilyNames, GetFaceNames, GetPaintFeatureLevel, CreatePaintReader |
 | IDWriteFontFaceReference (dwrite) | 3 | CreateFontFace, CreateFontFaceWithSimulations, Equals, GetFontFaceIndex, GetSimulations, GetFontFile, GetLocalFileSize, GetFileSize, GetFileTime, GetLocality, EnqueueFontDownloadRequest, EnqueueCharacterDownloadRequest, EnqueueGlyphDownloadRequest, EnqueueFileFragmentDownloadRequest |
 | IDWriteLocalFontFileLoader (dwrite) | 6 | CreateStreamFromKey |
 | IDWriteFontFallback1 (dwrite) | 4 | MapCharacters |
@@ -192,8 +193,10 @@
 | IMediaEvent (quartz) | 7 | GetTypeInfoCount, GetTypeInfo, GetIDsOfNames, Invoke, GetEventHandle, CancelDefaultHandling, RestoreDefaultHandling, FreeEventParams, GetNotifyFlags |
 | IBasicAudio (quartz) | 7 | GetTypeInfoCount, GetTypeInfo, GetIDsOfNames, Invoke |
 | IWICBitmapDecoder (windowscodecs) | 11 | QueryCapability, Initialize, GetDecoderInfo |
-| IWICImagingFactory (windowscodecs) | 16 | CreateDecoderFromFileHandle, CreateDecoder, CreateEncoder, CreateColorContext, CreateColorTransformer, CreateBitmapFromHBITMAP, CreateBitmapFromHICON, CreateComponentEnumerator, CreateFastMetadataEncoderFromDecoder, CreateFastMetadataEncoderFromFrameDecode, CreateQueryWriter, CreateQueryWriterFromReader |
-| IWICImagingFactory2 (windowscodecs) | 16 | CreateDecoderFromFileHandle, CreateDecoder, CreateEncoder, CreateColorContext, CreateColorTransformer, CreateBitmapFromHBITMAP, CreateBitmapFromHICON, CreateComponentEnumerator, CreateFastMetadataEncoderFromDecoder, CreateFastMetadataEncoderFromFrameDecode, CreateQueryWriter, CreateQueryWriterFromReader, CreateImageEncoder |
+| IWICImagingFactory (windowscodecs) | 18 | CreateDecoderFromFileHandle, CreateDecoder, CreateColorTransformer, CreateBitmapFromHBITMAP, CreateBitmapFromHICON, CreateComponentEnumerator, CreateFastMetadataEncoderFromDecoder, CreateFastMetadataEncoderFromFrameDecode, CreateQueryWriter, CreateQueryWriterFromReader |
+| IWICImagingFactory2 (windowscodecs) | 18 | CreateDecoderFromFileHandle, CreateDecoder, CreateColorTransformer, CreateBitmapFromHBITMAP, CreateBitmapFromHICON, CreateComponentEnumerator, CreateFastMetadataEncoderFromDecoder, CreateFastMetadataEncoderFromFrameDecode, CreateQueryWriter, CreateQueryWriterFromReader, CreateImageEncoder |
+| IWICBitmapEncoder (windowscodecs) | 12 | GetEncoderInfo |
+| IPropertyBag2 (windowscodecs) | 3 | Read, Write, CountProperties, GetPropertyInfo, LoadObject |
 
 </details>
 
@@ -203,9 +206,9 @@
 
 | 項目 | 数 | 分母 | 割合 |
 |---|---:|---:|---:|
-| i386 のシステムコール | 266 | 451 | 58% |
-| Arm64 のシステムコール | 193 | - | - |
-| 実機と比べている C のプログラム | 21 | - | - |
+| i386 のシステムコール | 294 | 451 | 65% |
+| Arm64 のシステムコール | 218 | - | - |
+| 実機と比べている C のプログラム | 24 | - | - |
 
 ## Mac
 
@@ -213,11 +216,11 @@ libSystem と AppKit などは本物の名前の一覧をまだ持たないの�
 
 | 項目 | 数 | 分母 | 割合 |
 |---|---:|---:|---:|
-| libSystem の名前 | 236 | - | - |
-| libobjc の名前 | 21 | - | - |
-| Foundation・CoreFoundation の名前 | 10 | - | - |
-| AppKit の名前 | 80 | - | - |
-| 実機と比べている Objective-C のプログラム | 46 | - | - |
+| libSystem の名前 | 300 | - | - |
+| libobjc の名前 | 23 | - | - |
+| Foundation・CoreFoundation の名前 | 20 | - | - |
+| AppKit の名前 | 87 | - | - |
+| 実機と比べている Objective-C のプログラム | 52 | - | - |
 
 ## 体験版
 
@@ -239,111 +242,111 @@ libSystem と AppKit などは本物の名前の一覧をまだ持たないの�
 | 試験も証明も無い pub fn | 1138 | 0 |
 | 取り違えやすい引数の pub fn | 398 | 0 |
 | Flux の検査を外した所 | 0 | 15 |
-| 300 行を超えるファイル | 929 | 87 |
-| 扱わない使い方の種類 | 2337 | 2728 |
-| 断る所 | 4112 | 1458 |
-| 純粋な側の割合 (%) | 48 | 82 |
+| 300 行を超えるファイル | 929 | 67 |
+| 扱わない使い方の種類 | 2337 | 2759 |
+| 断る所 | 4112 | 1216 |
+| 純粋な側の割合 (%) | 48 | 84 |
 
-製品のコードは 621028 行 (空行・コメント・試験・証明・開発の道具を除く)。
+製品のコードは 661271 行 (空行・コメント・試験・証明・開発の道具を除く)。
 
 ```mermaid
 pie showData
   title 製品のコードの置き場 (行)
-  "純粋 (状態を引数で受ける)" : 513730
-  "ゲストの状態に触る" : 102964
-  "ホストに触る" : 4334
+  "純粋 (状態を引数で受ける)" : 560048
+  "ゲストの状態に触る" : 96864
+  "ホストに触る" : 4359
 ```
 
 ```mermaid
 xychart-beta
   title "純粋な側の割合 (%)"
-  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18"]
+  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18", "01-02 01"]
   y-axis "数"
-  line [48, 50, 50, 50, 51, 52, 53, 55, 55, 61, 61, 61, 61, 76, 82]
+  line [48, 50, 50, 50, 51, 52, 53, 55, 55, 61, 61, 61, 61, 76, 82, 84]
 ```
 
 ```mermaid
 xychart-beta
   title "状態に触る側に残る計算"
-  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18"]
+  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18", "01-02 01"]
   y-axis "数"
-  line [4172, 3372, 3212, 3202, 2645, 1961, 1381, 636, 586, 372, 372, 372, 372, 120, 0]
+  line [4172, 3372, 3212, 3202, 2645, 1961, 1381, 636, 586, 372, 372, 372, 372, 120, 0, 0]
 ```
 
 ```mermaid
 xychart-beta
   title "失敗を隠しうる所"
-  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18"]
+  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18", "01-02 01"]
   y-axis "数"
-  line [261, 261, 261, 261, 237, 64, 43, 35, 35, 34, 34, 34, 34, 0, 0]
+  line [261, 261, 261, 261, 237, 64, 43, 35, 35, 34, 34, 34, 34, 0, 0, 0]
 ```
 
 ```mermaid
 xychart-beta
   title "300 行を超えるファイル"
-  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18"]
+  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18", "01-02 01"]
   y-axis "数"
-  line [929, 956, 958, 958, 994, 915, 916, 935, 926, 291, 291, 291, 289, 110, 87]
+  line [929, 956, 958, 958, 994, 915, 916, 935, 926, 291, 291, 291, 289, 110, 87, 67]
 ```
 
 <details><summary>crate ごとの扱わない使い方</summary>
 
 | crate | 理由の種類 | 断る所 |
 |---|---:|---:|
-| sake-user32 | 4 | 829 |
-| sake-kernel32 | 79 | 180 |
-| sake-winmm | 50 | 75 |
-| sake-services | 0 | 69 |
-| sake | 0 | 60 |
-| sake-dxgi | 16 | 56 |
+| sake-user32 | 0 | 815 |
+| sake-kernel32 | 79 | 70 |
+| sake-dxgi | 16 | 57 |
+| sake-services | 0 | 48 |
 | sake-gdi32 | 0 | 42 |
-| sake-windowscodecs | 0 | 37 |
-| sake-media | 15 | 19 |
+| sake-windowscodecs | 0 | 42 |
+| sake | 0 | 31 |
+| sake-windowscodecs-core | 30 | 15 |
 | sake-msacm32 | 0 | 13 |
-| sake-windowscodecs-core | 27 | 13 |
-| sake-comctl32 | 0 | 11 |
+| sake-winmm | 28 | 12 |
+| sake-comctl32 | 0 | 10 |
 | sake-dsound | 0 | 10 |
+| sake-gdiplus | 0 | 10 |
 | sake-dwrite | 0 | 8 |
 | sake-wow | 0 | 8 |
 | sake-d3d9 | 0 | 7 |
-| sake-gdiplus | 0 | 7 |
 | sake-ddraw | 0 | 5 |
+| sake-media | 5 | 4 |
 | sake-d3d12 | 0 | 3 |
 | sake-ole32 | 0 | 3 |
 | sake-quartz | 0 | 3 |
-| sake-advapi32-core | 101 | 0 |
+| sake-advapi32-core | 103 | 0 |
 | sake-cabinet-core | 4 | 0 |
-| sake-comctl32-core | 63 | 0 |
+| sake-comctl32-core | 61 | 0 |
 | sake-comdlg32-core | 5 | 0 |
 | sake-crypt32-core | 23 | 0 |
-| sake-d2d1-core | 31 | 0 |
-| sake-d3d11-core | 83 | 0 |
+| sake-d2d1-core | 29 | 0 |
+| sake-d3d11-core | 81 | 0 |
 | sake-d3d12-core | 37 | 0 |
 | sake-d3d9-core | 97 | 0 |
-| sake-d3dx9-core | 55 | 0 |
+| sake-d3dx9-core | 56 | 0 |
 | sake-ddraw-core | 69 | 0 |
-| sake-dinput-core | 14 | 0 |
+| sake-dinput-core | 13 | 0 |
 | sake-dnsapi-core | 11 | 0 |
-| sake-dsound-core | 25 | 0 |
-| sake-dwrite-core | 25 | 0 |
-| sake-gdi32-core | 212 | 0 |
-| sake-gdiplus-core | 74 | 0 |
-| sake-gl | 20 | 0 |
+| sake-dsound-core | 24 | 0 |
+| sake-dwrite-core | 28 | 0 |
+| sake-gdi32-core | 219 | 0 |
+| sake-gdiplus-core | 88 | 0 |
+| sake-gl | 21 | 0 |
 | sake-imagehlp-core | 16 | 0 |
 | sake-imm32-core | 7 | 0 |
-| sake-kernel32-core | 391 | 0 |
-| sake-media-core | 15 | 0 |
+| sake-kernel32-core | 392 | 0 |
+| sake-media-core | 12 | 0 |
 | sake-mpr-core | 1 | 0 |
 | sake-msacm32-core | 16 | 0 |
 | sake-net-core | 25 | 0 |
 | sake-ole32-core | 54 | 0 |
 | sake-oleaut32-core | 63 | 0 |
 | sake-quartz-core | 18 | 0 |
-| sake-registry-core | 24 | 0 |
+| sake-registry-core | 18 | 0 |
 | sake-rpcrt4-core | 3 | 0 |
 | sake-shell32-core | 62 | 0 |
 | sake-shlwapi-core | 23 | 0 |
-| sake-user32-core | 678 | 0 |
+| sake-user32-core | 694 | 0 |
 | sake-usp10-calls | 26 | 0 |
 | sake-uxtheme-core | 10 | 0 |
 | sake-version-core | 20 | 0 |
@@ -351,8 +354,8 @@ xychart-beta
 | sake-winapi | 5 | 0 |
 | sake-winfiles | 3 | 0 |
 | sake-wininet-core | 19 | 0 |
-| sake-winmm-core | 82 | 0 |
+| sake-winmm-core | 108 | 0 |
 | sake-wtsapi32-core | 8 | 0 |
-| sake-xaudio2-core | 11 | 0 |
+| sake-xaudio2-core | 21 | 0 |
 
 </details>
