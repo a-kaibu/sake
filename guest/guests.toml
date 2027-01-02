@@ -1268,6 +1268,20 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdippca"
+about = "GDI+ のペンの線の分け方"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64gdippca"
+about = "gdippca.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
