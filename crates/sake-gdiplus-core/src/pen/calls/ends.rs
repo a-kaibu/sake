@@ -60,6 +60,11 @@ setter!(
     set_pen_miter_limit(limit: Real) = |ends: &mut sake_gdiplus_rules::pen::ends::Ends, limit: Real| ends.set_miter(limit)
 );
 
+setter!(
+    /// `GdipSetPenMode(ペン, 置き方)`。
+    set_pen_mode(mode: EnumNumber) = |ends: &mut sake_gdiplus_rules::pen::ends::Ends, mode: EnumNumber| ends.mode = mode.0
+);
+
 getter!(
     /// `GdipGetPenStartCap(ペン, 出力先)`。
     get_pen_start_cap = |pen| pen.ends.start
@@ -79,6 +84,10 @@ getter!(
 getter!(
     /// `GdipGetPenMiterLimit(ペン, 出力先)`。
     get_pen_miter_limit = |pen| pen.ends.miter.bits()
+);
+getter!(
+    /// `GdipGetPenMode(ペン, 出力先)`。
+    get_pen_mode = |pen| pen.ends.mode
 );
 
 /// `GdipSetPenLineCap197819(ペン, 始め, 終わり, 破線)`。

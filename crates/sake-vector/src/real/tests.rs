@@ -5,7 +5,7 @@ use proptest::prelude::*;
 use sake_cpu::f80::F80;
 use sake_cpu::ieee::{self, Mode, Size};
 
-use super::{Double, FAR_TURNS, Real, bearing, bell, displayed, heading, light, shown};
+use super::{Double, FAR_TURNS, Lowered, Real, Single as _, bearing, bell, displayed, heading, light, shown};
 
 /// 数のビット列。0・無限大・NaN・非正規化数・境の数がよく出る。
 fn bits() -> impl Strategy<Value = u32> {
@@ -120,5 +120,52 @@ proptest! {
         let (sin, cos) = Double::exact(radians).sin_cos();
         let back = bearing(cos, sin);
         prop_assert!((f64::from(f32::from_bits(back.bits())) - radians).abs() < 1e-6);
+    }
+}
+
+/// `answer` が `exact` (誤差の無い和 `high + low`) 以下の最大の単精度の数か。
+fn largest_not_above(answer: f32, high: f64, low: f64) -> bool {
+    let not_above = |value: f32| {
+        let difference = high - f64::from(value);
+        difference >= -low
+    };
+    not_above(answer) && !not_above(answer.next_up())
+}
+
+/// 有限の単精度の数。
+fn finite() -> impl Strategy<Value = f32> {
+    bits().prop_map(f32::from_bits).prop_filter("finite", |value| value.is_finite())
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(4096))]
+
+    /// 和は二つに分けた誤差の無い和、積は倍精度で誤差の無い積と比べる。
+    #[test]
+    fn lowered_arithmetic_is_the_largest_number_not_above_the_exact_answer(a in finite(), b in finite(), whole in any::<i32>()) {
+        let [x, y] = [a, b].map(|value| Lowered::of(Real::of(value)));
+        let sum = |p: f64, q: f64| {
+            let high = p + q;
+            let second = high - p;
+            (high, (p - (high - second)) + (q - second))
+        };
+        let value = |lowered: Lowered| f32::from_bits(lowered.real().bits());
+        for (answer, (high, low)) in [
+            (value(x + y), sum(f64::from(a), f64::from(b))),
+            (value(x - y), sum(f64::from(a), -f64::from(b))),
+            (value(x * y), (f64::from(a) * f64::from(b), 0.0)),
+            (value(Lowered::whole(whole)), (f64::from(whole), 0.0)),
+        ] {
+            prop_assert!(largest_not_above(answer, high, low), "{answer} {high} {low}");
+        }
+        if b != 0.0 {
+            // 商 q が a / b 以下の最大 ⇔ q b が b の向きに a を超えず、次の数は超える (倍精度の積は誤差が無い)。
+            let within = |q: f32| {
+                let product = f64::from(q) * f64::from(b);
+                if b > 0.0 { product <= f64::from(a) } else { product >= f64::from(a) }
+            };
+            let quotient = value(x / y);
+            prop_assert!(within(quotient) && !within(quotient.next_up()), "{a} / {b} = {quotient}");
+        }
     }
 }

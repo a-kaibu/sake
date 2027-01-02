@@ -153,6 +153,7 @@ const fn numbered(device: Device) -> u32 {
         Device::Full => 7,
         Device::Random => 8,
         Device::Urandom => 9,
+        Device::KernelLog => 11,
     };
     0x100 | minor
 }

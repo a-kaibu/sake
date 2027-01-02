@@ -14,6 +14,7 @@ mod system;
 mod three_byte;
 mod two_byte;
 mod vex;
+mod avx;
 
 use self::one_byte::one_byte;
 use self::system::emulated;

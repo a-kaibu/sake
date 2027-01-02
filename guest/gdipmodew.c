@@ -37,6 +37,8 @@ IMPORT void *WINAPI SelectObject(void *dc, void *object);
 static void number(const char *name, DWORD value) { say(name); say_hex(value); }
 
 IMPORT DWORD WINAPI GdipSetClipRectI(GPOBJ g, int x, int y, int w, int h, int combine);
+static DWORD pixels[100 * 48];
+
 static void draw(DWORD size, const U16 *word, int wide, int mode) {
     GPOBJ family = 0, font = 0, format = 0, image = new_bitmap(wide, 48, ARGB), g = 0, brush = 0;
     REAL rect[4] = {0, 0, 0, 0};
@@ -52,8 +54,9 @@ static void draw(DWORD size, const U16 *word, int wide, int mode) {
     GdipSetCompositingMode(g, mode);
     status = GdipDrawString(g, word, -1, font, rect, format, brush);
     number("t ", size); number(" ", (DWORD)wide); number(" ", (DWORD)mode); number(" ", status); end_line();
+    read_pixels(image, wide, 48, pixels);
     for (x = 0; x < wide * 48; x++) {
-        GdipBitmapGetPixel(image, x % wide, x / wide, &color);
+        color = pixels[x];
         say(color == 0xc00000ff ? "." : "#");
         if (x % wide == wide - 1) end_line();
     }

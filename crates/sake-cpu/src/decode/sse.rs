@@ -14,7 +14,7 @@ use super::{Cursor, DecodeError, Prefixes, Rm, modrm};
 mod lanewise;
 mod sse3;
 use self::sse3::{sse3, unaligned_load};
-pub(super) use self::lanewise::{Lanewise};
+pub use self::lanewise::{Lanewise};
 
 /// 欠かせない接頭辞。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -97,12 +97,7 @@ pub fn binary(cur: &mut Cursor<'_>, prefix: Mandatory, opcode: u8) -> Result<Opt
     if prefix == Mandatory::Op
         && let Some(kind) = Lanewise::of(opcode)
     {
-        return Ok(Some(match kind {
-            Lanewise::Int(op, lane) => Binary::Int(op, lane),
-            Lanewise::Mix(op) => Binary::Mix(op),
-            Lanewise::Bits(op) => Binary::Bits(op),
-            Lanewise::Shift(op, lane) => Binary::Shift(op, lane),
-        }));
+        return Ok(Some(Binary::from(kind)));
     }
     Ok(Some(match (opcode, prefix) {
         (0x14 | 0x15, _) if packed => {

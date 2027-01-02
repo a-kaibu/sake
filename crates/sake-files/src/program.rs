@@ -35,6 +35,8 @@ const DESCRIPTOR_NAMES: [(&[u8], &[u8]); 4] = [(b"/dev/fd", b"/proc/self/fd"), (
 const DEVICE_DIRECTORY: u16 = 0o755;
 /// 装置の権限。
 const DEVICE_RIGHTS: u16 = 0o666;
+/// `/dev/kmsg` の権限。持ち主だけが書ける。
+const LOG_RIGHTS: u16 = 0o644;
 
 /// 実行するファイルと、それを引いた名前。名前を付け替えれば追い、外せば最後の名前を覚えている。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -199,6 +201,7 @@ impl<S: Store> Files<S> {
         if self.rules.manner == Manner::Linux {
             self.show_terminals(system)?;
             self.expose(b"/dev/shm", NewBody::Directory, (system, SHARED_RIGHTS), system)?;
+            self.tree.plant(&self.rules, b"/dev/kmsg", NewBody::Device(Device::KernelLog), system, system, LOG_RIGHTS)?;
         }
         Ok(())
     }
