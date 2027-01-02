@@ -5,6 +5,7 @@
 
 mod steps;
 
+use sake_files::Links;
 use std::collections::VecDeque;
 
 use sake_core::host::{Clock, Console};
@@ -130,7 +131,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     /// 束の中の nib のバイト列。無ければ `None`。
     fn nib_bytes(&mut self, messaging: &Messaging, name: &str) -> Result<Option<Vec<u8>>, Stop> {
         for mut path in nib::places(Program(&messaging.shared.path), name) {
-            let Ok(found) = self.files.stat(Path::here(&path), true) else { continue };
+            let Ok(found) = self.files.stat(Path::here(&path), Links::Follow) else { continue };
             if matches!(found.kind, Kind::Directory) {
                 path.extend_from_slice(b"/keyedobjects.nib");
             }
@@ -141,7 +142,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     /// 道のファイルの中身。無ければ `None`。
     fn file_bytes(&mut self, path: Vec<u8>) -> Result<Option<Vec<u8>>, Stop> {
-        if self.files.stat(Path::here(&path), true).is_err() {
+        if self.files.stat(Path::here(&path), Links::Follow).is_err() {
             return Ok(None);
         }
         let how = flags::opening(0, 0).map_err(|_| argument())?;

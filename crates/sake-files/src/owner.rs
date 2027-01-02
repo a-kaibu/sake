@@ -1,5 +1,6 @@
 //! 持ち主とグループを変える (`chown`)。
 
+use crate::Links;
 use sake_num::{Absent, OrAbsent as _};
 use crate::store::Store;
 use crate::table::Target;
@@ -63,13 +64,13 @@ pub fn owned(owner: Identity, caller: Identity, mode: u16, directory: bool, want
 }
 
 impl<S: Store> Files<S> {
-    /// 名前のものの持ち主とグループを変える。`follow` なら最後のリンクをたどる。
+    /// 名前のものの持ち主とグループを変える。`follow` は最後のリンクの扱い。
     ///
     /// # 契約
     /// - 拒む: 無いか、[`owned`] が断れば `Refusal`、確かめていない使い方なら `Failure::Unmeasured`
     /// - 後: 持ち主とグループと権限は [`owned`] の通りで、状態を変えた時刻が新しい @test(sake-linux processes_behave_like_linux)
     /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ
-    pub fn set_owner(&mut self, path: Path<'_>, follow: bool, wanted: Ownership) -> Answer<()> {
+    pub fn set_owner(&mut self, path: Path<'_>, follow: Links, wanted: Ownership) -> Answer<()> {
         let reached = self.reach(path, follow)?;
         self.change_owner(&reached, wanted)
     }

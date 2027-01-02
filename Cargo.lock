@@ -2925,6 +2925,7 @@ dependencies = [
  "sake-ordered",
  "sake-ssa",
  "sake-testkit",
+ "sake-trace",
  "sake-wasm",
  "sake-windows",
 ]

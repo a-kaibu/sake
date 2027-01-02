@@ -1,5 +1,6 @@
 //! `GdipFillPolygon`・`GdipFillPolygonI`・`GdipFillPolygon2`・`GdipFillPolygon2I`。
 
+use sake_geom::FillRule;
 use sake_gdiplus_rules::Point;
 use sake_gdiplus_rules::status::Status;
 use sake_gdiplus_rules::stroke::polygon;
@@ -21,8 +22,8 @@ pub struct Polygon {
     brush: u32,
     /// 点の x と y。
     points: Vec<[Real; 2]>,
-    /// 交わりの偶奇で内を決めるか。
-    alternate: bool,
+    /// 塗り方。
+    rule: FillRule,
 }
 
 /// 呼び出しの、点の並びと塗り方。
@@ -44,12 +45,10 @@ struct Given {
 ///   (NULL なら読み取りの違反) @test(sake::guests gdippolye::the_default_host_matches_windows)
 fn parse(state: &mut State<'_>, given: Given) -> Result<Result<Order, Status>, Halt> {
     let Given { graphics, brush, at, count, mode, real } = given;
-    if graphics == 0 || brush == 0 || count == 0 || mode > 1 {
-        return Ok(Err(Status::InvalidParameter));
-    }
+    let Some(rule) = FillRule::numbered(mode).filter(|_| graphics != 0 && brush != 0 && count != 0) else { return Ok(Err(Status::InvalidParameter)) };
     let Ok(count) = usize::try_from(count) else { return Ok(Err(Status::OutOfMemory)) };
     let points = rows(&mut state.image.guest, at, count)?.into_iter().map(|[x, y]| [real(x), real(y)]).collect();
-    Ok(Ok(Order::Polygon(Polygon { graphics, brush, points, alternate: mode == 0 })))
+    Ok(Ok(Order::Polygon(Polygon { graphics, brush, points, rule })))
 }
 
 impl Polygon {
@@ -57,7 +56,7 @@ impl Polygon {
     pub(super) fn run(&self, state: &mut State<'_>) -> Result<Drawn, Halt> {
         shaped(state, (self.graphics, self.brush), |world, dots, smoothing| {
             let corners: Vec<Point> = self.points.iter().map(|&[x, y]| device(world, dots, Point { x, y })).collect();
-            polygon(&corners, self.alternate, smoothing)
+            polygon(&corners, self.rule, smoothing)
         })
     }
 }

@@ -24,7 +24,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Operation::Sync { .. } => Expect::Sync,
             Operation::Timeout(request) => Expect::Timeout { expiry_succeeds: request.expiry_succeeds },
             // (`Listed` は受け付けるときに `Selected` になる)
-            Operation::Transfer { buffer: Buffer::Listed { .. }, .. } | Operation::Message { .. } | Operation::Close { .. } | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => Expect::Success,
+            Operation::Transfer { buffer: Buffer::Listed { .. }, .. } | Operation::Message { .. } | Operation::Close { .. } | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => Expect::Success,
         })
     }
 

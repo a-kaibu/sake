@@ -158,6 +158,16 @@ export class Sake extends Execution {
   // 時計で動かし、台本の報告を結果の `report` に返す。`libraries` と `fonts` は、同じディレクトリの DLL と機械のフォントの [名前, 中身] の並び。
   // 台本か指定が使えなければ、その理由を投げる。画面の絵は返さない。
   runScenes(exe, { name, codepage, screen, program, libraries, fonts, stepLimit = (1n << 63n) - 1n }) {
+    this.place(exe, libraries, fonts, [name, String(codepage), screen, program]);
+    this.resetRunMetrics();
+    const status = this.exports.sake_run_scenes(stepLimit) >>> 0;
+    const report = this.output();
+    if (status !== 0) throw new Error(report);
+    return { report };
+  }
+
+  // 実行ファイル `exe`、添える DLL と機械のフォント (どちらも [名前, 中身] の並び)、指定の語を Wasm の領域に置く。
+  place(exe, libraries, fonts, words) {
     for (const [font, files] of [[0, libraries], [1, fonts]]) {
       for (const [file, contents] of files) {
         const label = Buffer.from(file);
@@ -166,13 +176,42 @@ export class Sake extends Execution {
         this.bytes(at + label.length, contents.length).set(contents);
       }
     }
-    const words = Buffer.from([name, String(codepage), screen, program].join("\0"));
-    this.bytes(this.exports.sake_arguments(words.length), words.length).set(words);
+    const text = Buffer.from(words.join("\0"));
+    this.bytes(this.exports.sake_arguments(text.length), text.length).set(text);
     this.bytes(this.exports.sake_input(exe.length), exe.length).set(exe);
+  }
+
+  // 記録・再生・縮小の実行するもの `given` ({ name, libraries, fonts, stdin, words }) と、読む記録 `recorded` を置いて `start` を呼び、
+  // 終了コード `code` と標準エラーに書く文 `message` を返す。
+  traced(exe, { name, libraries, fonts, stdin = new Uint8Array(0), words }, recorded, start) {
+    this.place(exe, libraries, fonts, [name, ...words]);
+    this.bytes(this.exports.sake_standard_input(stdin.length), stdin.length).set(stdin);
+    if (recorded !== undefined) this.bytes(this.exports.sake_recorded(recorded.length), recorded.length).set(recorded);
     this.resetRunMetrics();
-    const status = this.exports.sake_run_scenes(stepLimit) >>> 0;
-    const report = this.output();
-    if (status !== 0) throw new Error(report);
-    return { report };
+    const code = start() >>> 0;
+    return { code, message: this.output() };
+  }
+
+  // 書かれた記録 (Buffer)。書かれていなければ undefined。
+  takeTrace() {
+    const length = this.exports.sake_trace() >>> 0;
+    return length === 0 ? undefined : Buffer.from(this.bytes(this.exports.sake_output(), length));
+  }
+
+  // 実行ファイル `exe` を参照実行器で実行して記録する。結果の `trace` は記録 (指定が使えなければ undefined)。
+  record(exe, given, { stepLimit = 1_000_000_000n, speakers = "virtual", codepage = 932, bench = false } = {}) {
+    const result = this.traced(exe, given, undefined, () => this.exports.sake_record(stepLimit, speakers === "none" ? 1 : 0, codepage, bench ? 1 : 0));
+    return { ...result, trace: this.takeTrace() };
+  }
+
+  // 記録 `recorded` を実行ファイル `exe` で再生する。
+  replay(exe, given, recorded) {
+    return this.traced(exe, given, recorded, () => this.exports.sake_replay());
+  }
+
+  // 記録 `recorded` を縮める。結果の `trace` は縮めた記録 (縮められなければ undefined)。
+  minimize(exe, given, recorded) {
+    const result = this.traced(exe, given, recorded, () => this.exports.sake_minimize());
+    return { ...result, trace: this.takeTrace() };
   }
 }

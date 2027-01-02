@@ -10,6 +10,7 @@
 //!   NULL のハンドルの SHLockShared は NULL、SHFreeShared は 1。
 //! - 他は最後のエラーを変えない。
 
+use sake_winapi::word::Word;
 use sake_winapi::encoding::Encoding;
 use core::marker::PhantomData;
 
@@ -136,8 +137,8 @@ impl Copied for Wide {
 pub struct Writing {
     /// 番地を書く出力先。
     pub out: u32,
-    /// 出力先が 8 バイトの番地を持つか。
-    pub wide: bool,
+    /// 出力先の番地の幅。
+    pub width: Word,
     /// 終わりの 0 を含まない単位の列。
     pub units: Vec<u16>,
 }
@@ -169,16 +170,14 @@ impl<F: Copied> Operation for StrDup<F> {
             Encoding::Wide => refuse_fault(state.guest.wide_string(text, usize::MAX), ShlwapiCase::UnreadableText)?.ok_or_else(unreadable)?,
         };
         let size = Encoding::Wide.terminated(units.len()).ok_or_else(too_large)?;
-        Ok(Step::Ask(Heap::Block(size), Writing { out: out.at().get(), wide: !out.is_narrow(), units }))
+        Ok(Step::Ask(Heap::Block(size), Writing { out: out.at().get(), width: out.width(), units }))
     }
 
-    fn resume(mut state: Texts<'_>, Writing { out, wide, units }: Writing, block: Option<u32>) -> Result<Step<Heap, Writing>, Halt> {
+    fn resume(mut state: Texts<'_>, Writing { out, width, units }: Writing, block: Option<u32>) -> Result<Step<Heap, Writing>, Halt> {
         let block = block.ok_or_else(too_large)?;
         let bytes: Vec<u8> = units.iter().chain(core::iter::once(&0)).flat_map(|unit| unit.to_le_bytes()).collect();
         refuse_fault(state.guest.write(Va::new(block), &bytes), ShlwapiCase::OutOfHeap)?;
-        let pointer = u64::from(block).to_le_bytes();
-        let (low, _) = pointer.split_at(if wide { 8 } else { 4 });
-        state.guest.write(Va::new(out), low)?;
+        state.guest.write(Va::new(out), &width.address(block))?;
         Ok(Step::Done(Answer::new(S_OK)))
     }
 }

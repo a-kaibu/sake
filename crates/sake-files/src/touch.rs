@@ -1,5 +1,6 @@
 //! 時刻を頼まれた値にする操作 (`utimensat` の系統)。
 
+use crate::Links;
 use crate::store::Store;
 use crate::table::Target;
 use crate::times::{Times, Touch};
@@ -13,7 +14,7 @@ impl<S: Store> Files<S> {
     /// - 拒む: 無いか、値を頼んで持ち主でないか、今の時刻だけを頼んで持ち主でも書けるものでもなければ `Refusal`。macOS は `Failure::Unmeasured`
     /// - 後: 時刻は `touch` の通りで、状態を変えた時刻は今 @test(touching_matches_linux)
     /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ @test(touching_matches_linux)
-    pub fn touch(&mut self, path: Path<'_>, follow: bool, touch: Touch) -> Answer<()> {
+    pub fn touch(&mut self, path: Path<'_>, follow: Links, touch: Touch) -> Answer<()> {
         let reached = self.reach(path, follow)?;
         self.touch_node(&reached, touch)
     }

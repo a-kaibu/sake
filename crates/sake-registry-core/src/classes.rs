@@ -92,7 +92,7 @@ impl Keys<'_> {
 
     /// マシンの側の根 (64 ビットのプログラムは 64 ビットの見え方)。
     const fn machine_side(&self) -> Root {
-        if self.wide { Root::Machine64 } else { Root::Machine }
+        if self.word.is_wide() { Root::Machine64 } else { Root::Machine }
     }
 
     /// Classes からの名前の並び `path` の、両方の側のキー。

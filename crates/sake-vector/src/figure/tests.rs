@@ -1,5 +1,6 @@
 //! 決まった形の輪郭の性質。
 
+use sake_geom::FillRule;
 use proptest::prelude::*;
 
 use super::{Outline, Piece};
@@ -20,7 +21,7 @@ proptest! {
     #[test]
     fn rectangles_make_one_contour_each(rects in prop::collection::vec(edges(), 0..5)) {
         let outline = Outline::rectangles(&rects);
-        prop_assert!(outline.winding);
+        prop_assert_eq!(outline.rule, FillRule::Winding);
         prop_assert_eq!(outline.contours.len(), rects.len());
         prop_assert!(outline.contours.iter().all(|contour| contour.closed && contour.pieces.len() == 3));
     }

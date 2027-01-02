@@ -13,7 +13,8 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
-use super::{Axis, Presented, placed, takes_rects};
+use super::{placed, takes_rects};
+use crate::common::stretching::{Covered, Part, Presented, rectangle};
 use crate::common::table::Table;
 use crate::common::{D3D_OK, INVALIDCALL};
 use crate::d3d8::address::turn;
@@ -50,16 +51,8 @@ pub enum Paint {
     Part {
         /// 窓。
         window: Hwnd,
-        /// 裏の面の画素。
-        pixels: Vec<u8>,
-        /// 裏の面の大きさ。
-        surface: Size<u32>,
-        /// 横の写し方。
-        across: Axis,
-        /// 縦の写し方。
-        down: Axis,
-        /// クライアント領域の幅。
-        width: u32,
+        /// 写す仕事。
+        part: Part,
     },
 }
 
@@ -87,15 +80,6 @@ fn refused(case: D3d8Case) -> Halt {
 fn chain_of<K: Chained>(objects: &Table<K>, this: u32) -> Result<(Chain, bool), Halt> {
     let found = objects.get(&this).and_then(|object| object.kind.device_chain().or_else(|| Some((object.kind.swap_chain()?, false))));
     found.map(|(chain, lost)| (chain.clone(), lost)).ok_or_else(|| refused(D3d8Case::NotDirect3dObject))
-}
-
-/// 番地 `at` の矩形 (左・上・右・下)。0 なら `None`。
-fn rect(guest: &mut Guest<'_>, at: Va) -> Result<Option<[i32; 4]>, Halt> {
-    if at.get() == 0 {
-        return Ok(None);
-    }
-    let words: [u32; 4] = read_words(guest, at)?;
-    Ok(Some(words.map(u32::cast_signed)))
 }
 
 /// 面 `surface` の画素と大きさ。
@@ -130,8 +114,8 @@ fn show<K: Chained>(state: Presenter<'_, K>, (this, source, target, over, region
     if region.get() != 0 || (rects && !takes_rects(chain.swap, chain.backs.len())) {
         return Ok(Step::Done(Answer::new(INVALIDCALL)));
     }
-    let source = rect(&mut guest, source)?;
-    let target = rect(&mut guest, target)?;
+    let source = rectangle(source, |at| read_words(&mut guest, at))?;
+    let target = rectangle(target, |at| read_words(&mut guest, at))?;
     let window = if over.0 == 0 { Hwnd(chain.window) } else { over };
     let first = *chain.backs.first().ok_or_else(|| refused(D3d8Case::NotDirect3dObject))?;
     let at = spot(objects, ComObject(first))?;
@@ -156,7 +140,7 @@ fn show<K: Chained>(state: Presenter<'_, K>, (this, source, target, over, region
         }
         Paint::Whole { window, pixels }
     } else {
-        Paint::Part { window, pixels, surface, across, down, width }
+        Paint::Part { window, part: Part { pixels, surface, across, down, width, covered: Covered::All } }
     };
     Ok(Step::Ask(paint, Shown { this: this.0, full: covered }))
 }

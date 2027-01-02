@@ -45,7 +45,7 @@ fn low(value: u64) -> Result<u32, Halt> {
 struct Reader<'a> {
     guest: Guest<'a>,
     chars: Encoding,
-    wide: bool,
+    word: Word,
 }
 
 impl Reader<'_> {
@@ -68,14 +68,14 @@ impl Reader<'_> {
             0 => Ok(self.sid(at)?.map(Trustee::plain)),
             1 => self.named(at),
             3 => {
-                self.guest.words::<1>(Va::new(ObjectsAndSid::sid_field(at, self.wide)))?;
-                let bytes = self.guest.read_vec(Va::new(at), if self.wide { 48 } else { 40 })?;
-                let (part, address) = ObjectsAndSid::read(&bytes, self.wide).split();
+                self.guest.words::<1>(Va::new(ObjectsAndSid::sid_field(at, self.word)))?;
+                let bytes = self.guest.read_vec(Va::new(at), if self.word.is_wide() { 48 } else { 40 })?;
+                let (part, address) = ObjectsAndSid::read(&bytes, self.word).split();
                 Ok(self.sid(low(address)?)?.map(|sid| Trustee { object: Some(part), sid }))
             }
             4 => {
-                let bytes = self.guest.read_vec(Va::new(at), if self.wide { 32 } else { 20 })?;
-                let words = ObjectsAndName::read(&bytes, self.wide);
+                let bytes = self.guest.read_vec(Va::new(at), if self.word.is_wide() { 32 } else { 20 })?;
+                let words = ObjectsAndName::read(&bytes, self.word);
                 if words.names_type() {
                     return Ok(Err(WinError::INVALID_PARAMETER));
                 }
@@ -90,9 +90,9 @@ impl Reader<'_> {
     fn entries(&mut self, count: Capacity, list: Va) -> Read<Vec<Entry>> {
         let mut read = Vec::new();
         for index in 0..count.0 {
-            let at = Va::new(Explicit::at(list.get(), Position(index), self.wide));
-            let bytes = self.guest.read_vec(at, sake_num::host_len(Explicit::bytes(self.wide)))?;
-            let explicit = Explicit::read(&bytes, self.wide);
+            let at = Va::new(Explicit::at(list.get(), Position(index), self.word));
+            let bytes = self.guest.read_vec(at, sake_num::host_len(Explicit::bytes(self.word)))?;
+            let explicit = Explicit::read(&bytes, self.word);
             let shape = if explicit.operation == 0 { Mode::of(explicit.mode).zip(Inheritance::of(explicit.inheritance)) } else { None };
             let Some((mode, inheritance)) = shape else { return Ok(Err(WinError::INVALID_PARAMETER)) };
             match self.trustee(explicit)? {
@@ -123,7 +123,7 @@ fn set_entries(machine: &mut dyn Blocks, chars: Encoding, (count, list, old, out
     };
     // 失敗の返しでは、受け取り先は NULL。
     memory(machine).write(out.at(), &out.encoded(0))?;
-    let entries = match (Reader { guest: memory(machine), chars, wide: list.width() == Word::Wide }).entries(count, list.at())? {
+    let entries = match (Reader { guest: memory(machine), chars, word: list.width() }).entries(count, list.at())? {
         Ok(entries) => entries,
         Err(error) => return Ok(error),
     };
