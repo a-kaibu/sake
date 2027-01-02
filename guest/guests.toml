@@ -21509,3 +21509,31 @@ codepage = 1252
 name = "ddupattach"
 about = "付いた面のある面の DuplicateSurface のゲスト (`guest/ddupattach.c`)。"
 golden = true
+
+[[guest]]
+name = "wicencgif"
+about = "WIC の GIF のエンコーダーの書くバイト"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencgifc"
+about = "WIC の GIF のエンコーダーの呼び出しの順と色の表"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencgifs"
+about = "WIC の GIF のエンコーダーの絵をまたぐ色の表と透過色と画面の大きさ"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencgift"
+about = "WIC の GIF のエンコーダーの色の表と透過色と上限"
+golden = true
+exit = 42
+codepage = 1252
