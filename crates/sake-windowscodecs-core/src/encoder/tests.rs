@@ -142,11 +142,14 @@ proptest::proptest! {
     }
 }
 
-#[test]
-fn only_a_new_png_announces_its_rows() {
-    let draft = |pixel| Draft { pixel, ..Draft::default() };
-    assert!(draft(Some(Chosen::negotiated(Container::Png, [0; 16]))).announces());
-    assert!(!draft(Some(Chosen::negotiated(Container::Jpeg, [0; 16]))).announces());
-    assert!(!draft(Some(Chosen::negotiated(Container::Bmp, [0; 16]))).announces());
-    assert!(!draft(None).announces());
+proptest::proptest! {
+    /// 書き手の無い PNG の絵だけが、書き始めを知らせる。
+    #[test]
+    fn only_a_new_png_announces_its_rows(asked: [u8; 16]) {
+        for container in [Container::Bmp, Container::Png, Container::Jpeg] {
+            let draft = Draft { pixel: Some(Chosen::negotiated(container, asked)), ..Draft::default() };
+            proptest::prop_assert_eq!(draft.announces(), container == Container::Png);
+        }
+        proptest::prop_assert!(!Draft::default().announces());
+    }
 }
