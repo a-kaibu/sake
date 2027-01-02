@@ -1,5 +1,6 @@
 //! 図形の並び (D3DPRIMITIVETYPE) と、並びが選ぶ頂点の番号。
 
+use sake_raster::drawing::Corner;
 use smallvec::SmallVec;
 
 use super::Refusal;
@@ -144,6 +145,25 @@ pub(super) enum Shapes {
 }
 
 impl Shapes {
+    /// 同次座標の逆数 `depths` の違う三角形が、画面の上で同じように補間して描けるものだけか確かめる。
+    ///
+    /// # 契約
+    /// - 拒む: 逆数が違い、テクスチャを据えているか、色か二つ目の色が違う三角形があれば [`Refusal::Vertex`]
+    /// - 後: 同じ図形 @test(sake::guests d3d9fvf::the_default_host_matches_windows) @test(uneven_depths_are_drawn_only_when_nothing_is_interpolated)
+    pub(super) fn flat(self, corners: &[Corner], depths: &[f32], textured: bool) -> Result<Self, Refusal> {
+        if let Shapes::Triangles(triangles) = &self {
+            for numbers in triangles {
+                let [Some(a), Some(b), Some(c)] = numbers.map(|at| corners.get(at).zip(depths.get(at))) else { return Err(Refusal::Vertex) };
+                let even = a.1 == b.1 && a.1 == c.1;
+                let plain = !textured && [b, c].iter().all(|(corner, _)| corner.color == a.0.color && corner.glow == a.0.glow);
+                if !even && !plain {
+                    return Err(Refusal::Vertex);
+                }
+            }
+        }
+        Ok(self)
+    }
+
     /// 長さ `count` の頂点の番号の並びを `kind` の並びで分けた図形。並びの `index` 番の頂点の番号は `number(index)`。
     ///
     /// # 契約

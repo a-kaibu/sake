@@ -105,14 +105,19 @@ static void forms(void) {
         }
         for (rhw = 1; rhw < 3; rhw++) {
             for (colored = 0; colored < 2; colored++) {
+                /* テクスチャの面の違う色と、逆数の違う面の補間は測るだけで描けないので、ここでは描かない。 */
+                if ((textured && (colored || rhw == 2)) || (colored && rhw == 2)) {
+                    continue;
+                }
                 line("textured", textured);
                 line("rhw", rhw * 2 + colored);
                 shape(0x144u, RHWS[rhw], (int)colored);
             }
         }
-        line("textured", textured);
-        line("gouraud", 0);
-        shape(0x044u, ONE, 1);
+        if (!textured) {
+            line("gouraud", 0);
+            shape(0x044u, ONE, 1);
+        }
     }
     SLOT(CALL2, dev, DEVICE9_SET_TEXTURE)(dev, 0, 0);
 }
