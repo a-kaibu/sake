@@ -1,5 +1,6 @@
 //! EXPLICIT_ACCESS・TRUSTEE・OBJECTS_AND_SID・OBJECTS_AND_NAME の欄の読み方。番地の欄は呼んだ側の番地の幅 (4 か 8 バイト)。
 
+use sake_winapi::word::Word;
 use sake_num::{Absent, OrAbsent as _};
 
 /// EXPLICIT_ACCESS の 1 つ。
@@ -22,27 +23,27 @@ pub struct Explicit {
 impl Explicit {
     /// 構造体のバイト数 (32 ビットは 32、x64 は 48)。
     #[must_use]
-    pub const fn bytes(wide: bool) -> u32 {
-        if wide { 48 } else { 32 }
+    pub const fn bytes(width: Word) -> u32 {
+        if width.is_wide() { 48 } else { 32 }
     }
 
     /// 並びの先頭 `list` の、番号 `index` の構造体の番地。
     #[must_use]
-    pub const fn at(list: u32, Position(index): Position, wide: bool) -> u32 {
-        list.wrapping_add(index.wrapping_mul(Self::bytes(wide)))
+    pub const fn at(list: u32, Position(index): Position, width: Word) -> u32 {
+        list.wrapping_add(index.wrapping_mul(Self::bytes(width)))
     }
 
     /// 32 ビットの 32 バイトか、x64 の 48 バイトから。
     #[must_use]
-    pub fn read(bytes: &[u8], wide: bool) -> Self {
-        let [operation, form, name] = if wide { [24, 28, 40] } else { [16, 20, 28] };
+    pub fn read(bytes: &[u8], width: Word) -> Self {
+        let [operation, form, name] = if width.is_wide() { [24, 28, 40] } else { [16, 20, 28] };
         Self {
             mask: word(bytes, 0),
             mode: word(bytes, 4),
             inheritance: word(bytes, 8),
             operation: word(bytes, operation),
             form: word(bytes, form),
-            name: pointer(bytes, name, wide),
+            name: pointer(bytes, name, width),
         }
     }
 }
@@ -53,8 +54,8 @@ fn word(bytes: &[u8], at: usize) -> u32 {
 }
 
 /// `bytes` の `at` バイト目の番地の欄。
-fn pointer(bytes: &[u8], at: usize, wide: bool) -> u64 {
-    let high = if wide { word(bytes, at.saturating_add(4)) } else { 0 };
+fn pointer(bytes: &[u8], at: usize, width: Word) -> u64 {
+    let high = if width.is_wide() { word(bytes, at.saturating_add(4)) } else { 0 };
     u64::from(word(bytes, at)) | (u64::from(high) << 32)
 }
 
@@ -88,15 +89,15 @@ pub struct ObjectsAndSid {
 impl ObjectsAndSid {
     /// 32 ビットの 40 バイトか、x64 の 48 バイトから。
     #[must_use]
-    pub fn read(bytes: &[u8], wide: bool) -> Self {
+    pub fn read(bytes: &[u8], width: Word) -> Self {
         let guid = |start: usize| [0, 4, 8, 12].map(|offset| word(bytes, start.saturating_add(offset)));
-        Self { present: word(bytes, 0), guids: [guid(4), guid(20)], sid: pointer(bytes, if wide { 40 } else { 36 }, wide) }
+        Self { present: word(bytes, 0), guids: [guid(4), guid(20)], sid: pointer(bytes, if width.is_wide() { 40 } else { 36 }, width) }
     }
 
     /// 構造体 `at` の SID の番地の欄。Windows はここを先に読む。
     #[must_use]
-    pub const fn sid_field(at: u32, wide: bool) -> u32 {
-        at.wrapping_add(if wide { 40 } else { 36 })
+    pub const fn sid_field(at: u32, width: Word) -> u32 {
+        at.wrapping_add(if width.is_wide() { 40 } else { 36 })
     }
 
     /// 型付きの項目の、権利と SID の間のバイトと、SID の番地。
@@ -118,8 +119,8 @@ pub struct ObjectsAndName {
 impl ObjectsAndName {
     /// 32 ビットの 20 バイトか、x64 の 32 バイトから。
     #[must_use]
-    pub fn read(bytes: &[u8], wide: bool) -> Self {
-        Self { present: word(bytes, 0), name: pointer(bytes, if wide { 24 } else { 16 }, wide) }
+    pub fn read(bytes: &[u8], width: Word) -> Self {
+        Self { present: word(bytes, 0), name: pointer(bytes, if width.is_wide() { 24 } else { 16 }, width) }
     }
 
     /// 型の名前を引くか (ObjectsPresent のビット 1・2)。ディレクトリのサービスが無いので、引くなら SetEntriesInAcl は断る

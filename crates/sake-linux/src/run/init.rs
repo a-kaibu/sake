@@ -27,5 +27,5 @@ pub(super) fn line() -> Vec<u8> {
 /// `/proc/1/status` の内容。
 pub(super) fn described() -> Vec<u8> {
     let life = status::Life::Alive { activity: status::Activity::Sleeping, umask: MASK, descriptors: DESCRIPTORS, sizes: Sizes::default(), text: 0 };
-    status::status(&Report { name: NAME, life, process: INIT, thread: INIT, parent: 0, tracer: 0, group: INIT, session: INIT, user: 0, user_group: 0, capable: true, named: false, queued: 0, no_new_privileges: false, seccomp: (0, 0), queue_limit: calls::SIGNAL_QUEUE, signals: [0; 5], switches: [0, 0], threads: 1 })
+    status::status(&Report { name: NAME, life, process: INIT, thread: INIT, parent: 0, tracer: 0, group: INIT, session: INIT, user: 0, user_group: 0, capable: true, named: false, queued: 0, no_new_privileges: false, huge_pages: status::HugePages::Allowed, seccomp: (0, 0), queue_limit: calls::SIGNAL_QUEUE, signals: [0; 5], switches: [0, 0], threads: 1 })
 }

@@ -1,5 +1,6 @@
 //! 動く GIF のコマの重ね方、プロパティ、コマの次元の答え (guest/gdipfrm.golden、gdipfrn、gdipfro)。
 
+use sake_geom::Size;
 use sake_image::Shown;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
@@ -52,8 +53,8 @@ impl Item {
 /// 画面と絵の並び。
 #[derive(Debug)]
 pub struct Canvas<'a> {
-    /// 幅と高さ。
-    pub size: (u32, u32),
+    /// 画面の大きさ。
+    pub size: Size<u32>,
     /// 何も描いていない所の色 (ARGB)。
     pub ground: u32,
     /// 重ねる絵。
@@ -80,7 +81,7 @@ pub struct Layer {
 /// - 後: 透明な番目は下の絵のまま。始末の番号 2 はその絵の長方形を下地の色にし、3 は描く前に戻す @test(sake::guests gdipfrm::the_default_host_matches_windows) @test(sake::guests gdipfrn::the_default_host_matches_windows)
 #[must_use]
 pub fn compose(canvas: Canvas<'_>) -> Option<Vec<Vec<u8>>> {
-    let (width, height) = canvas.size;
+    let Size { width, height } = canvas.size;
     let pixels = sake_num::host_len(width.checked_mul(height)?);
     let mut screen = vec![canvas.ground; pixels];
     let mut frames = Vec::with_capacity(canvas.layers.len());

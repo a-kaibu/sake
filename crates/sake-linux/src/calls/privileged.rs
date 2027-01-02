@@ -1,5 +1,6 @@
 //! 特権の要る呼び出し。特権の無い利用者は、Linux が確かめる順に引数を確かめてから断る。
 
+use sake_files::Links;
 use sake_core::host::{Clock, Console, Control};
 use sake_files::Path;
 use sake_files::store::Store;
@@ -49,14 +50,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     }
                 }
                 let name = self.name_at(second)?;
-                self.disk.files.stat(Path::here(&name), true).map_err(failure)?;
+                self.disk.files.stat(Path::here(&name), Links::Follow).map_err(failure)?;
             }
             Privileged::Unmount => {
                 let name = self.name_at(first)?;
-                self.disk.files.stat(Path::here(&name), true).map_err(failure)?;
+                self.disk.files.stat(Path::here(&name), Links::Follow).map_err(failure)?;
             }
             Privileged::UnmountWith => {
-                let follow = unmount_follows(low32(second))?;
+                let follow = if unmount_follows(low32(second))? { Links::Follow } else { Links::Keep };
                 let name = self.name_at(first)?;
                 self.disk.files.stat(Path::here(&name), follow).map_err(failure)?;
             }

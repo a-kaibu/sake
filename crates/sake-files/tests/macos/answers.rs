@@ -1,5 +1,6 @@
 //! 操作の一行を呼び、答えを文字にする。
 
+use sake_files::Links;
 use super::*;
 
 pub(super) fn errno(refusal: Refusal) -> u8 {
@@ -152,7 +153,7 @@ pub(super) fn list<S: Store>(files: &mut Files<S>, fd: i32, size: usize) -> Answ
             Kind::Socket => 12,
         };
         let name = String::from_utf8(entry.name.into()).unwrap();
-        let same = match files.stat(Path { from: From::Open(fd), name: name.as_bytes() }, false) {
+        let same = match files.stat(Path { from: From::Open(fd), name: name.as_bytes() }, Links::Keep) {
             Ok(stat) if stat.number == entry.number => "same",
             Ok(_) => "other",
             Err(_) => "gone",
@@ -205,7 +206,7 @@ pub(super) fn call<S: Store>(files: &mut Files<S>, words: &[&str], clock: i64) -
         ["pwrite", fd, data, at] => files.write_at(small(fd), name(data), number(at)).map(|()| name(data).len().to_string()),
         ["open", path, flags, mode] => open(files, path, small(flags), small(mode)).map(|fd| fd.to_string()),
         ["close", fd] => done(files.close(small(fd))),
-        ["link", from, to] => done(files.link(here(from), true, here(to))),
+        ["link", from, to] => done(files.link(here(from), Links::Follow, here(to))),
         ["unlink", path] => done(files.unlink(here(path))),
         ["chdir", path] => done(files.enter(here(path))),
         ["chmod", path, mode] => done(files.set_mode(here(path), small(mode))),
@@ -230,8 +231,8 @@ pub(super) fn call<S: Store>(files: &mut Files<S>, words: &[&str], clock: i64) -
         }
         ["truncate", path, size] => done(files.resize(here(path), number(size))),
         ["ftruncate", fd, size] => done(files.resize_open(small(fd), number(size))),
-        ["stat", path] => files.stat(here(path), true).map(stat),
-        ["lstat", path] => files.stat(here(path), false).map(stat),
+        ["stat", path] => files.stat(here(path), Links::Follow).map(stat),
+        ["lstat", path] => files.stat(here(path), Links::Keep).map(stat),
         ["fstat", fd] => match files.stat_open(small(fd))? {
             Shown::Node(shown) => Ok(stat(shown)),
             Shown::Pipe { waiting, .. } => Ok(format!("0 mode 010660 links 0 size {waiting}")),
@@ -239,12 +240,12 @@ pub(super) fn call<S: Store>(files: &mut Files<S>, words: &[&str], clock: i64) -
             // (macOS の側は、ソケットを作らない)
             Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. } => Err(Failure::Unmeasured(sake_files::Case::Outside)),
         },
-        ["times", path] => files.stat(here(path), false).map(|stat| shown_times(stat.times, clock)),
-        ["space", path] => files.stat(here(path), false).map(|stat| format!("0 size {} blocks {} of 4096 flags 0", stat.size, stat.held / 512)),
+        ["times", path] => files.stat(here(path), Links::Keep).map(|stat| shown_times(stat.times, clock)),
+        ["space", path] => files.stat(here(path), Links::Keep).map(|stat| format!("0 size {} blocks {} of 4096 flags 0", stat.size, stat.held / 512)),
         ["ftimes", fd] => files.times_open(small(fd)).map(|times| shown_times(times, clock)),
-        ["utimes", path, a, au, m, mu] => done(files.touch(here(path), true, touched([a, au, m, mu]))),
+        ["utimes", path, a, au, m, mu] => done(files.touch(here(path), Links::Follow, touched([a, au, m, mu]))),
         ["futimes", fd, a, au, m, mu] => done(files.touch_open(small(fd), touched([a, au, m, mu]))),
-        ["touch", path] => done(files.touch(here(path), true, Touch::NOW)),
+        ["touch", path] => done(files.touch(here(path), Links::Follow, Touch::NOW)),
         ["fsync", fd] => match files.stat_open(small(fd))? {
             Shown::Node(_) => Ok("0".to_owned()),
             Shown::Pipe { .. } => Err(Refusal::Invalid.into()),

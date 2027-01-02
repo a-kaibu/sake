@@ -2,6 +2,7 @@
 //!
 //! 一つの表に持つので、番号が使われているかの確認と、接続を閉じた時の後始末は、種類を足しても漏れない。
 
+use sake_geom::FillRule;
 use sake_geom::{Point, Size};
 use sake_ordered::BTreeMap as Map;
 
@@ -53,7 +54,7 @@ pub(super) struct Context {
     pub(super) line: Line,
     pub(super) dashes: Dashes,
     /// fill-rule が Winding。偽なら EvenOdd。
-    pub(super) winding: bool,
+    pub(super) rule: FillRule,
     /// arc-mode が `PieSlice`。偽なら `Chord`。
     pub(super) pie: bool,
 }
@@ -76,7 +77,7 @@ impl Context {
             20 => self.dashes.offset = from.dashes.offset,
             21 => self.dashes.take_lengths(&from.dashes),
             8 => self.paint.solid = from.paint.solid,
-            9 => self.winding = from.winding,
+            9 => self.rule = from.rule,
             14 => self.font = from.font,
             16 => self.paint.exposures = from.paint.exposures,
             17 => self.clip_origin.x = from.clip_origin.x,

@@ -4,6 +4,8 @@
 //! これらの型はここだけで定義する。二つの数を並べて渡すと、順を取り違えてもコンパイルが通る。呼ぶ側は
 //! `Size { width, height }` のように、どの数が何かを名前で書く。
 
+mod fill;
+pub use fill::{Depth, FillRule};
 mod point;
 pub use point::{Point, Size, Component};
 mod wide;
@@ -14,6 +16,7 @@ pub use wide::edge;
 extern crate flux_core;
 
 pub mod bands;
+pub mod division;
 
 #[cfg(kani)]
 mod proofs;

@@ -1,5 +1,6 @@
 //! 拡張属性の出し入れ。
 
+use sake_files::Links;
 use super::*;
 
 pub(super) const NAMES: [&[u8]; 3] = [b"user.a", b"user.bb", b"user.c"];
@@ -25,7 +26,7 @@ pub(super) fn with_file() -> Result<(Files<InMemory>, i32), Failure> {
 
 /// 置いてある属性の全て。
 pub(super) fn held(files: &mut Files<InMemory>) -> Result<BTreeMap<Vec<u8>, Vec<u8>>, Failure> {
-    let of = files.carrier(Path::here(b"/file"), true)?;
+    let of = files.carrier(Path::here(b"/file"), Links::Follow)?;
     let names = files.attribute_names(&of)?;
     names.split(|byte| *byte == 0).filter(|name| !name.is_empty()).map(|name| Ok((name.to_vec(), files.attribute(&of, name)?.to_vec()))).collect()
 }
@@ -34,7 +35,7 @@ proptest! {
     #[test]
     fn user_attributes_come_back(changes in prop::collection::vec(change(), 0..24)) {
         let (mut files, fd) = with_file().unwrap();
-        let of = files.carrier(Path::here(b"/file"), true).unwrap();
+        let of = files.carrier(Path::here(b"/file"), Links::Follow).unwrap();
         let opened = files.carrier_open(fd).unwrap();
         let mut model: BTreeMap<Vec<u8>, Vec<u8>> = BTreeMap::new();
         for change in changes {
@@ -66,7 +67,7 @@ proptest! {
     #[test]
     fn a_refused_change_keeps_the_value(name in prop_oneof![Just(&b"user."[..]), Just(&b"trusted.a"[..]), Just(&b"security.a"[..]), Just(&b"system.other"[..]), Just(&b"other.a"[..])]) {
         let (mut files, _) = with_file().unwrap();
-        let of = files.carrier(Path::here(b"/file"), true).unwrap();
+        let of = files.carrier(Path::here(b"/file"), Links::Follow).unwrap();
         files.set_attribute(&of, b"user.a", b"kept", Placing { create: false, replace: false }).unwrap();
         let before = held(&mut files).unwrap();
         let placed = files.set_attribute(&of, name, b"x", Placing { create: false, replace: false });

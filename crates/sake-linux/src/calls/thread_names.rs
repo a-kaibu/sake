@@ -1,5 +1,6 @@
 //! `/proc/<番号>/comm` に書いて、スレッドの名前を変える。
 
+use sake_files::Links;
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
@@ -32,6 +33,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
 
     /// 名前 `path` があるか。
     fn stands(&mut self, path: &[u8]) -> bool {
-        self.disk.files.stat(sake_files::Path::here(path), false).is_ok()
+        self.disk.files.stat(sake_files::Path::here(path), Links::Keep).is_ok()
     }
 }

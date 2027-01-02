@@ -9,6 +9,7 @@ mod draw;
 mod kinds;
 mod metrics;
 mod order;
+pub mod outline;
 mod ranges;
 #[cfg(test)]
 mod tests;

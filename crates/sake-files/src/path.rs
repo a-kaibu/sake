@@ -2,7 +2,9 @@
 
 mod linked;
 mod chroot;
+mod follow;
 mod links;
+pub use follow::Links;
 
 use crate::{Answer, Case, Failure, Files, Manner, Refusal};
 use crate::descriptors::Unnamed;
@@ -89,8 +91,8 @@ impl<S: Store> Files<S> {
     }
 
     /// 名前の指す、在るもの。
-    pub(crate) fn existing(&mut self, path: Path<'_>, follow: bool) -> Answer<NodeId> {
-        self.find(path, if follow { End::Follow } else { End::Keep })?.node.ok_or(Failure::Refused(Refusal::NoEntry))
+    pub(crate) fn existing(&mut self, path: Path<'_>, follow: Links) -> Answer<NodeId> {
+        self.find(path, follow.end())?.node.ok_or(Failure::Refused(Refusal::NoEntry))
     }
 
     /// 新しいものを置ける、何も無い所。
@@ -111,9 +113,9 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 拒む: 無いか、たどれなければ `Failure`
-    /// - 後: 種類・権限・リンク数・持ち主・大きさ。`follow` でなければ、最後のシンボリックリンクそのもの @test(every_case_answers_as_macos_did)
+    /// - 後: 種類・権限・リンク数・持ち主・大きさ。`follow` が `Keep` なら、最後のシンボリックリンクそのもの @test(every_case_answers_as_macos_did)
     /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
-    pub fn stat(&mut self, path: Path<'_>, follow: bool) -> Answer<Stat> {
+    pub fn stat(&mut self, path: Path<'_>, follow: Links) -> Answer<Stat> {
         let id = self.existing(path, follow)?;
         self.tree.look(id)?;
         self.show(id)
@@ -135,7 +137,7 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
     #[flux_rs::spec(fn(&mut Self, Path, u16) -> Result<(), Failure>)]
     pub fn may(&mut self, path: Path<'_>, want: u16) -> Answer<()> {
-        match self.existing(path, true) {
+        match self.existing(path, Links::Follow) {
             Ok(id) => self.tree.permit(id, self.own, want),
             Err(Failure::Unnamed(what)) => self.permit_unnamed(what, want),
             Err(other) => Err(other),
@@ -147,7 +149,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 無いか、たどれなければ `Failure`
     /// - 後: 名前のものの状態 @test(processes_behave_like_linux)
-    pub fn shown(&mut self, path: Path<'_>, follow: bool) -> Answer<Shown> {
+    pub fn shown(&mut self, path: Path<'_>, follow: Links) -> Answer<Shown> {
         match self.stat(path, follow) {
             Ok(stat) => Ok(Shown::Node(stat)),
             Err(Failure::Unnamed(Unnamed::Pipe(id))) => self.table.pipe_state(id),
@@ -166,7 +168,7 @@ impl<S: Store> Files<S> {
     /// - 後: 今のディレクトリは名前の指すもの @test(every_case_answers_as_macos_did)
     /// - 失敗: 変えうる self.tree.places, self.store, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
     pub fn enter(&mut self, path: Path<'_>) -> Answer<()> {
-        let id = self.existing(path, true)?;
+        let id = self.existing(path, Links::Follow)?;
         self.tree.directory(id)?;
         self.tree.permit(id, self.own, SEARCH)?;
         let freed = self.tree.stand(self.tree.process(), Some(id))?;
@@ -181,7 +183,7 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
     #[flux_rs::spec(fn(&mut Self, Path, u16) -> Result<(), Failure>)]
     pub fn set_mode(&mut self, path: Path<'_>, mode: u16) -> Answer<()> {
-        let reached = self.reach(path, true)?;
+        let reached = self.reach(path, Links::Follow)?;
         self.change_mode(&reached, mode)
     }
 

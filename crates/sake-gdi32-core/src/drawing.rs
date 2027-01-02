@@ -14,6 +14,7 @@ pub(crate) mod testing;
 #[cfg(test)]
 mod tests;
 
+use sake_geom::FillRule;
 use sake_geom::{Point, Size};
 use sake_raster::gdi::map::Bits;
 use sake_raster::gdi::plane::Patch;
@@ -89,7 +90,7 @@ pub const fn rop_code(rop: u32) -> u8 {
 pub fn patch(target: &Target, bits: Bits, at: Point<i32>, size: Size<i32>) -> Region {
     match Patch::of(target.dc.place().map(), bits, at, size) {
         Patch::Upright(area) => target.clip.intersect(area),
-        Patch::Slanted(corners) => target.clip.intersect_region(&Region::of_rows(&scan::polygon_rows(&[corners], false, 0..i64::from(target.pixels.layout().height())))),
+        Patch::Slanted(corners) => target.clip.intersect_region(&Region::of_rows(&scan::polygon_rows(&[corners], FillRule::Alternate, 0..i64::from(target.pixels.layout().height())))),
     }
 }
 

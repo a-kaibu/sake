@@ -202,7 +202,7 @@ pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, posted: Message, caller: Dis
         Delivery::Paint => UserThen::Painted { hwnd: Hwnd(hwnd), sender: PaintSender::Dispatch(caller) }.then(),
         Delivery::Plain => caller.then(),
     };
-    send(ctx, Hwnd(hwnd), message, carried, Arg::Value(lparam), then)
+    super::api::deliver(ctx, Hwnd(hwnd), message, carried, Arg::Value(lparam), then)
 }
 
 /// 配れない訳の、止める形。

@@ -42,7 +42,7 @@ impl Windows {
             return Ok(entry);
         }
         // 読み込んだ x64 の DLL (msvcrt.dll と実行ファイルと同じ所の DLL) に在る名前はその関数。無い名前は、呼ばれたら止まる入口。
-        if self.core.modules.iter().any(|loaded| loaded.wide && loaded.name == file_name(&module)) {
+        if self.core.modules.iter().any(|loaded| loaded.word.is_wide() && loaded.name == file_name(&module)) {
             return match self.find_export(&module, &import.symbol)? {
                 Some(address) => Ok(address),
                 None => self.wide_gate(module, symbol),

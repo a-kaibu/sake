@@ -7,8 +7,8 @@ use crate::end::{End, Signal};
 pub(crate) struct Answering {
     /// 戻す値。vfork では子の番号。
     pub(crate) value: u64,
-    /// vfork の子がメモリを手放すのを、まだ待っている。
-    pub(crate) vfork: bool,
+    /// vfork の子がメモリを手放すのを、まだ待っているなら、その子の始めの名前空間の番号。
+    pub(crate) vfork: Option<u32>,
     /// 呼び出しの空間は、まだ止まっている。
     pub(crate) suspended: bool,
 }

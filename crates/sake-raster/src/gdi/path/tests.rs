@@ -1,3 +1,4 @@
+use sake_geom::FillRule;
 use proptest::prelude::*;
 
 use crate::geom::Point;
@@ -88,9 +89,9 @@ fn curves_fill_between_pixels() {
     assert!(matches!(curve.loops(), Some(Loops::Fixed(_))));
     for path in [line, curve] {
         let loops = path.loops().unwrap();
-        let rows = loops.rows(false, 0..20);
+        let rows = loops.rows(FillRule::Alternate, 0..20);
         assert!(!rows.is_empty());
-        assert_eq!(loops.region(false).points(), &crate::gdi::region::Region::of_rows(&rows));
+        assert_eq!(loops.region(FillRule::Alternate).points(), &crate::gdi::region::Region::of_rows(&rows));
     }
 }
 
@@ -161,7 +162,7 @@ fn distance((x, y): Spot, spots: &[Spot]) -> f64 {
 }
 
 /// 点 `at` を塗るか: 左へ延びる半直線が切る辺を数える (辺の上の点は、右の縁では塗らない)。
-fn covered((x, y): Spot, loops: &[Vec<Spot>], winding: bool) -> bool {
+fn covered((x, y): Spot, loops: &[Vec<Spot>], rule: FillRule) -> bool {
     let mut turns = 0i64;
     for corners in loops {
         for (at, from) in corners.iter().enumerate() {
@@ -170,11 +171,11 @@ fn covered((x, y): Spot, loops: &[Vec<Spot>], winding: bool) -> bool {
             // 切る所の横の位置が x 以下 (分母を払って比べる)。
             let cut = low.0.wrapping_mul(high.1.wrapping_sub(low.1)).wrapping_add(high.0.wrapping_sub(low.0).wrapping_mul(y.wrapping_sub(low.1)));
             if low.1 <= y && y < high.1 && cut <= x.wrapping_mul(high.1.wrapping_sub(low.1)) {
-                turns = turns.wrapping_add(if winding { sign } else { 1 });
+                turns = turns.wrapping_add(if rule == FillRule::Winding { sign } else { 1 });
             }
         }
     }
-    if winding { turns != 0 } else { turns & 1 != 0 }
+    if rule == FillRule::Winding { turns != 0 } else { turns & 1 != 0 }
 }
 
 /// 行の並びが塗る画素か。
@@ -254,7 +255,7 @@ proptest! {
 
     /// 輪は輪郭の角で、画素に揃っていれば画素の番地になる。塗る画素は、辺を数えて決めた画素と同じ。
     #[test]
-    fn loops_fill_what_counting_edges_fills(figures in prop::collection::vec(prop::collection::vec((0..192i64, 0..192i64), 1..6), 0..4), aligned: bool, winding: bool) {
+    fn loops_fill_what_counting_edges_fills(figures in prop::collection::vec(prop::collection::vec((0..192i64, 0..192i64), 1..6), 0..4), aligned: bool, rule in prop::sample::select(&FillRule::EACH)) {
         let figures: Vec<Vec<Spot>> = figures.into_iter().map(|spots| spots.into_iter().map(|(x, y)| if aligned { (x & !15, y & !15) } else { (x, y) }).collect()).collect();
         let path = Path { figures: figures.iter().filter_map(|spots| Figure::polyline(spots, true)).collect() };
         let Some(loops) = path.loops() else {
@@ -263,10 +264,10 @@ proptest! {
         };
         let whole = figures.iter().flatten().all(|(x, y)| (x | y).trailing_zeros() >= 4);
         prop_assert_eq!(&loops, &if whole { Loops::Pixels(figures.iter().map(|spots| spots.iter().map(|(x, y)| (x >> 4, y >> 4)).collect()).collect()) } else { Loops::Fixed(figures.clone()) });
-        let rows = scan::polygon_rows(&figures, winding, -2..14);
-        prop_assert_eq!(&loops.rows(winding, -2..14), &rows);
+        let rows = scan::polygon_rows(&figures, rule, -2..14);
+        prop_assert_eq!(&loops.rows(rule, -2..14), &rows);
         for (y, x) in (-2..14i64).flat_map(|y| (-2..14i64).map(move |x| (y, x))) {
-            prop_assert_eq!(lit(&rows, (x, y)), covered((x << 4, y << 4), &figures, winding), "({}, {})", x, y);
+            prop_assert_eq!(lit(&rows, (x, y)), covered((x << 4, y << 4), &figures, rule), "({}, {})", x, y);
         }
     }
 
@@ -280,7 +281,7 @@ proptest! {
         let mut path = Path { figures: vec![figure.clone()] };
         path.widen(&nib).unwrap();
         prop_assert_eq!(path.figures().iter().map(Figure::corners).collect::<Vec<_>>(), nib.trace(&figure).unwrap());
-        let rows = path.loops().unwrap().rows(true, -8..32);
+        let rows = path.loops().unwrap().rows(FillRule::Winding, -8..32);
         let half = f64::from(width) * 8.0;
         for (y, x) in (-8..32i64).flat_map(|y| (-8..32i64).map(move |x| (y, x))) {
             let far = distance((x << 4, y << 4), &line);

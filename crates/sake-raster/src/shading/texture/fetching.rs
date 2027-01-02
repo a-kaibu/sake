@@ -34,7 +34,13 @@ impl Texture {
             };
             (across < u32::from(surface.width) && down < u32::from(surface.height)).then_some((*surface, across, down))
         })();
-        let Some((surface, across, down)) = found else { return wide::filled(self.texels.present(), [0.0; PARTS]) };
+        let Some((surface, across, down)) = found else {
+            return match self.texels {
+                // 整数の語は単精度のビットのまま運ぶ。
+                Texels::Whole(element) => element.read(&[]).map(f32::from_bits),
+                Texels::Wide(_) | Texels::Octets(_) | Texels::Packed(_) => wide::filled(self.texels.present(), [0.0; PARTS]),
+            };
+        };
         let sheet = sheet::Sheet { bytes, surface };
         self.channels(&sheet, across, down)
     }
@@ -48,6 +54,7 @@ impl Texture {
             Texels::Wide(kind) => sheet.wide(kind, column, row),
             Texels::Octets(kind) => sheet.octets(kind, column, row).map(|part| f32::from(part) / 255.0),
             Texels::Packed(kind) => sheet.packed(kind, column, row).map(|part| f32::from(part) / 255.0),
+            Texels::Whole(element) => sheet.whole(element, column, row).map(f32::from_bits),
         }
     }
 }

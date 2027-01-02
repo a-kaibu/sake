@@ -97,6 +97,8 @@ pub(crate) enum Origin {
     NamespaceLinks,
     /// 名前空間そのものを置く所 (nsfs)。
     Namespaces,
+    /// カーネルが機械の様子を見せるために作ったもの (`/sys` の下)。
+    System,
 }
 
 /// 木の中の一つのもの。

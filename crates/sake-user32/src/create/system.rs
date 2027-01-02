@@ -54,6 +54,6 @@ pub(super) fn wide_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result
 /// - 失敗: 変えうる ctx — [`super::create_top`] の失敗
 fn wide_popup(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
     let [_, _, _, _, _, _, _, _, parent, _, _, _] = args;
-    let owner = super::owner_of(ctx.dll(), ctx.at().thread, parent).map_err(|case| unsupported(Encoding::Wide.create_window(), case))?;
+    let owner = sake_user32_core::creating::owner_of(&ctx.dll().windows, ctx.at().thread, sake_winapi::args::Hwnd(parent)).map_err(|case| unsupported(Encoding::Wide.create_window(), case))?;
     super::create_top(ctx, Encoding::Wide, args, crate::Family::Owned { owner })
 }

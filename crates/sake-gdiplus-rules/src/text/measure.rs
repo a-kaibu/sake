@@ -9,7 +9,7 @@ mod placing;
 
 
 /// 活字の並べ方の他で、字の間を広げる倍率 (1.03)。
-const TRACKING: Real = Real::from_bits(0x3f83_d70a);
+pub(super) const TRACKING: Real = Real::from_bits(0x3f83_d70a);
 /// 太字を作るときに広げる幅の、em に対する割合 (0.02)。
 const EMBOLDENED: Real = Real::from_bits(0x3ca3_d70a);
 /// 行に割り付ける測り方の、em の細かさ (2048)。

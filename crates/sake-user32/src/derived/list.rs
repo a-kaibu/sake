@@ -53,7 +53,7 @@ const EMPTY_HEIGHT: u32 = 16;
 /// LB_ERR。
 const LB_ERR: u32 = u32::MAX;
 /// EM_SETSEL (VCL がフォーカスを得たどのコントロールにも送る。一覧は知らない)。
-const EM_SETSEL: u32 = 0x00B1;
+use sake_user32_core::control::messages::EM_SETSEL;
 /// LB_ADDSTRING。
 const LB_ADDSTRING: u32 = 0x0180;
 /// LB_RESETCONTENT。

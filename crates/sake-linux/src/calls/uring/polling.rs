@@ -5,7 +5,7 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_files::{Holding, RingWatched};
 use sake_guestmem::region::Region;
-use sake_linux_core::uring::{Criteria, Instants, Poll, Repeating, Repoll};
+use sake_linux_core::uring::{Completion, Criteria, Instants, Poll, Repeating, Repoll};
 
 use super::chain::Tag;
 use super::perform::{Performed, negative};
@@ -43,6 +43,12 @@ fn watch<S: Store>(disk: &mut Disk<S>, instance: &mut Instance, number: u64, pol
         instance.unchecked.insert(serial);
     }
     Ok(())
+}
+
+/// 取り消した `poll` の見張りを解き、その答えと、放す開いたものを返す。
+pub(super) fn dropped<S: Store>(disk: &mut Disk<S>, number: u64, poll: &Poll) -> (Completion, Option<u64>) {
+    unwatch(disk, number, poll);
+    (poll.canceled(), poll.held.then_some(poll.description))
 }
 
 /// `poll` の答える旗。`IORING_OP_POLL_ADD` は、相手が書くのをやめたことも頼まなくても知らせる。
@@ -170,9 +176,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             let poll = instance.polls.take(|poll| criteria.opcode.is_none_or(|opcode| poll.opcode() == opcode) && criteria.user_data.is_none_or(|wanted| poll.user_data == wanted) && description.is_none_or(|wanted| poll.description == wanted));
             let canceled = match poll {
                 Some(poll) => {
-                    unwatch(self.disk, number, &poll);
-                    released.extend(poll.held.then_some(poll.description));
-                    Some(poll.canceled())
+                    let (answer, held) = dropped(self.disk, number, &poll);
+                    released.extend(held);
+                    Some(answer)
                 }
                 None if timers => instance.timers.cancel(criteria.user_data),
                 None => None,

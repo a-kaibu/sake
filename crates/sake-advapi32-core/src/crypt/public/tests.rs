@@ -1,3 +1,4 @@
+use sake_winapi::word::Word;
 use proptest::prelude::*;
 use sake_num::host_len;
 use sake_winapi::args::{AlgorithmId, Capacity, Flags, Hcrypt, InfoClass};
@@ -20,9 +21,9 @@ fn blob(exchange: bool, modulus: &[u8]) -> Vec<u8> {
 proptest! {
     /// 読み込んだ並びは、入る受け取り先へそのまま書き出される。足りなければ大きさを答え、x64 だけが並びの頭の 8 バイトを残す。
     #[test]
-    fn an_exported_key_imports_again(exchange: bool, modulus in prop::collection::vec(any::<u8>(), 64..=64), tail in 0usize..5, room in 0u32..100, wide: bool) {
+    fn an_exported_key_imports_again(exchange: bool, modulus in prop::collection::vec(any::<u8>(), 64..=64), tail in 0usize..5, room in 0u32..100, word in prop::sample::select(&Word::EACH)) {
         let mut machine = Machine::new();
-        machine.wide = wide;
+        machine.word = word;
         let provider = machine.provider();
         let blob = blob(exchange, &modulus);
         let size = machine.put(DATA, &[blob.clone(), vec![9; tail]].concat());
@@ -32,11 +33,11 @@ proptest! {
         let done = crypt_export_key(machine.crypto(), (key, NONE, InfoClass(6), PLAIN, OTHER, SIZE));
         if room >= 84 {
             prop_assert_eq!((done, machine.word(SIZE), machine.bytes(OTHER, 84)), (DONE, 84, blob));
-        } else if wide && room < 8 {
+        } else if word.is_wide() && room < 8 {
             prop_assert!(stopped(&done));
         } else {
             prop_assert_eq!((done, machine.word(SIZE)), (told(WinError::MORE_DATA), 84));
-            let left = if wide { blob.get(..8).map(<[u8]>::to_vec) } else { Some(vec![0xCC; 8]) };
+            let left = if word.is_wide() { blob.get(..8).map(<[u8]>::to_vec) } else { Some(vec![0xCC; 8]) };
             prop_assert_eq!(Some(machine.bytes(OTHER, 8)), left);
         }
         prop_assert_eq!(crypt_export_key(machine.crypto(), (key, NONE, InfoClass(6), PLAIN, NULL, SIZE)), DONE);
@@ -46,9 +47,9 @@ proptest! {
 
 #[test]
 fn a_refused_export_leaves_a_header() {
-    for (wide, left) in [(false, UNTOUCHED), (true, 0x0207)] {
+    for (word, left) in [(Word::Narrow, UNTOUCHED), (Word::Wide, 0x0207)] {
         let mut machine = Machine::new();
-        machine.wide = wide;
+        machine.word = word;
         let provider = machine.provider();
         let size = machine.put(DATA, &blob(false, &[0xA5; 64]));
         assert!(crypt_import_key(machine.crypto(), (provider, DATA, size, NONE, PLAIN, out())).is_ok());
