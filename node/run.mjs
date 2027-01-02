@@ -34,8 +34,6 @@ if (wasm === undefined || exe === undefined || root === undefined) {
   process.stderr.write("使い方: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--baseline] [--speakers none] [--codepage 932|1252] [--repeat N] [--steps N] [--bench] [--first <実行ファイル> <命令の数>]\n");
   process.exit(2);
 }
-// 古い V8 は、つなぎの表を import する Instance が増えるほど読み込みが重くなる (docs/measurements.md)。
-if (Number(process.versions.node.split(".")[0]) < 24) process.stderr.write(`警告: Node ${process.versions.node} では翻訳したブロックの読み込みがとても遅くなる。Node 24 以上を使う。\n`);
 const translate = !rest.includes("--reference");
 // --baseline は全てのブロックを baseline で訳す (演算の import と受け口の jit_high を通る)。
 const baseline = rest.includes("--baseline");
