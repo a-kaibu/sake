@@ -21062,3 +21062,10 @@ about = "WriteSource の灰色の源"
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "wicencgraybmp"
+about = "WriteSource の灰色の源の索引の BMP"
+golden = true
+exit = 42
+codepage = 1252
