@@ -11,7 +11,7 @@ use crate::pipe::naming::open::{PipeOpen, open};
 use crate::pipe::naming::tests::{NAME, WIDE, asked, created, desk};
 
 impl Awaiting<u8> for Desk {
-    fn until(&self, millis: Millis) -> Deadline {
+    fn until(&mut self, millis: Millis) -> Deadline {
         Deadline::At(Instant::from_nanos(u64::from(millis.0)))
     }
 }

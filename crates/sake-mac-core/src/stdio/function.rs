@@ -181,6 +181,8 @@ pub enum Function {
     GetpwnamR,
     /// `getgrnam_r`
     GetgrnamR,
+    /// `SecRandomCopyBytes`
+    SecRandomCopyBytes,
     /// `signal`
     Signal,
     /// `pthread_sigmask`

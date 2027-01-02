@@ -1527,6 +1527,7 @@ dependencies = [
 name = "sake-atspi"
 version = "0.1.0"
 dependencies = [
+ "proptest",
  "sake-dbus",
  "sake-num",
  "sake-ordered",

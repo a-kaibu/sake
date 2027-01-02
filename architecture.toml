@@ -662,8 +662,8 @@ process_globals = []
 
 [component.sake-imagehlp-core]
 about = "imagehlp の計算と処理の関数。実行の文脈は知らない"
-dependencies = ["flux-rs", "sake-core", "sake-host", "sake-kernel32-core", "sake-num", "sake-pe", "sake-save", "sake-text", "sake-winapi", "sake-winfiles"]
-optional = ["proptest", "sake-ordered"]
+dependencies = ["flux-rs", "sake-core", "sake-host", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-pe", "sake-save", "sake-text", "sake-winapi", "sake-winfiles"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []

@@ -1,10 +1,20 @@
-//! 拡張。持つのは、長い要求を送れるようにする BIG-REQUESTS だけ。
+//! 拡張の有無を答える。持つのは BIG-REQUESTS・Generic Event Extension・XInputExtension。
 
 use super::{Client, Code, Fail, Server};
+use crate::server::xinput::XINPUT;
 use crate::wire::Fields;
+
+/// Generic Event Extension の要求の番号。
+pub(super) const GENERIC_EVENT: u8 = 128;
 
 /// BIG-REQUESTS の要求の番号。
 pub(super) const BIG_REQUESTS: u8 = 133;
+/// 持つ拡張と、`QueryExtension` の答える欄 (有るか・要求の番号・始めの出来事と誤りの番号)。
+const EXTENSIONS: [(&[u8], [u8; 4]); 3] = [
+    (b"BIG-REQUESTS", [1, BIG_REQUESTS, 0, 0]),
+    (b"Generic Event Extension", [1, GENERIC_EVENT, 0, 0]),
+    (b"XInputExtension", [1, XINPUT, 66, 129]),
+];
 /// 長い要求の大きさの上限 (4 バイト単位、Xorg の `maxBigRequestSize`)。
 pub(super) const LONGEST: u32 = 4_194_303;
 
@@ -15,8 +25,7 @@ impl Server {
         let start = fields.clone().bytes(length)?.to_vec();
         fields.skip(length)?;
         fields.end()?;
-        // 有るか・要求の番号・始めの出来事と誤りの番号。
-        let found: [u8; 4] = if start == b"BIG-REQUESTS" { [1, BIG_REQUESTS, 0, 0] } else { [0; 4] };
+        let found = EXTENSIONS.iter().find(|(name, _)| *name == start).map_or([0; 4], |&(_, found)| found);
         self.reply(client, 0, |out| out.raw(&found));
         Ok(())
     }
@@ -24,7 +33,21 @@ impl Server {
     pub(super) fn list_extensions(&mut self, client: Client, fields: &Fields<'_>) -> Result<(), Fail> {
         fields.done()?;
         // 名前は長さの 1 バイトに続けて並ぶ。
-        self.reply(client, 1, |out| out.zeros(24).u8(12).raw(b"BIG-REQUESTS").zeros(3));
+        let names: Vec<u8> = EXTENSIONS.iter().flat_map(|(name, _)| std::iter::once(sake_num::Clamped::clamped(name.len())).chain(name.iter().copied())).collect();
+        let count = sake_num::Clamped::clamped(EXTENSIONS.len());
+        self.reply(client, count, |out| out.zeros(24).padded(&names));
+        Ok(())
+    }
+
+    /// Generic Event Extension の要求。0 番 (`QueryVersion`) は 1.0。
+    pub(super) fn generic_event(&mut self, client: Client, minor: u8, fields: &mut Fields<'_>) -> Result<(), Fail> {
+        if minor != 0 {
+            return Err(Fail::Error(Code::Request, 0));
+        }
+        fields.u16()?;
+        fields.u16()?;
+        fields.done()?;
+        self.reply(client, 0, |out| out.u16(1).u16(0));
         Ok(())
     }
 

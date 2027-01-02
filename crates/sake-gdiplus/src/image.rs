@@ -31,11 +31,12 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
 }
 
 /// 絵の関数。
-pub static APIS: [Api; 20] = [
+pub static APIS: [Api; 21] = [
     api!(Gdiplus, "GdipBitmapSetResolution", narrow pure(view) calls::set_resolution),
     api!(Gdiplus, "GdipCloneBitmapArea", narrow step(view) area::CloneArea),
     api!(Gdiplus, "GdipCloneBitmapAreaI", narrow step(view) area::CloneAreaI),
     api!(Gdiplus, "GdipCloneImage", narrow pure(view) calls::clone_image),
+    api!(Gdiplus, "GdipCreateBitmapFromGdiDib", narrow pure(view) create::create_from_gdi_dib),
     api!(Gdiplus, "GdipCreateBitmapFromScan0", narrow step(view) create::Create),
     api!(Gdiplus, "GdipDisposeImage", narrow step(view) create::Dispose),
     api!(Gdiplus, "GdipGetImageBounds", narrow pure(view) raw::get_image_bounds),

@@ -64,8 +64,8 @@ pub fn naming<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn PathNaming 
 }
 
 impl Awaiting<FoldedPath> for Ctx<'_, '_, Kernel32> {
-    fn until(&self, millis: Millis) -> Deadline {
-        self.core().deadline(self.now(), millis.0)
+    fn until(&mut self, millis: Millis) -> Deadline {
+        self.wait_deadline(millis.0)
     }
 }
 
