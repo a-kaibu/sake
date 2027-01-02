@@ -3,6 +3,7 @@
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
+use sake_linux_core::capability;
 use sake_linux_core::seccomp::{Instruction, Program, Verdict, MOST_INSTRUCTIONS};
 use sake_linux_core::status::HugePages;
 use sake_linux_core::userns::places::Asker;
@@ -16,8 +17,6 @@ use crate::thread::NAME;
 
 /// prctl の PR_SET_PTRACER の番号。
 const PTRACER: u32 = 0x5961_6d61;
-/// 一番大きい権限の番号 (CAP_CHECKPOINT_RESTORE)。
-const LAST_CAPABILITY: u64 = 40;
 
 /// seccomp(2) の命令。
 const STRICT: u32 = 0;
@@ -108,7 +107,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             },
             // PR_CAPBSET_READ。普通のプロセスの境界の集まりには全ての権限があり、無い番号は EINVAL (libcap が始めに調べる)。
             23 => {
-                if at > LAST_CAPABILITY {
+                if at > capability::LAST {
                     return Err(Errno::Invalid.into());
                 }
                 1

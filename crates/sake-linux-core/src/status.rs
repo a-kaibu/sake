@@ -5,11 +5,11 @@
 mod descriptor;
 pub use self::descriptor::{Opening, fdinfo};
 
+use crate::capability;
 use std::ops::Range;
 use sake_num::{Absent, OrAbsent};
 
 /// 能力の番号の最後 (Linux 6.8 の `CAP_LAST_CAP`) までの全部。
-const EVERY_CAPABILITY: u64 = (1 << 41) - 1;
 /// ページの大きさ。
 const PAGE: u64 = 4096;
 /// 一つのページ表が受け持つ範囲の大きさ: 一番下の段、その上、その上。最も上の段は数えない。
@@ -278,8 +278,8 @@ pub fn status(report: &Report<'_>) -> Vec<u8> {
     for (label, set) in ["SigPnd", "ShdPnd", "SigBlk", "SigIgn", "SigCgt"].into_iter().zip(report.signals) {
         out.extend_from_slice(format!("{label}:\t{set:016x}\n").as_bytes());
     }
-    let held = if report.capable || user == 0 && !report.named { EVERY_CAPABILITY } else { 0 };
-    for (label, set) in [("CapInh", 0), ("CapPrm", held), ("CapEff", held), ("CapBnd", EVERY_CAPABILITY), ("CapAmb", 0)] {
+    let held = capability::holding(report.capable, user, report.named).sets();
+    for (label, set) in [("CapInh", held.inheritable), ("CapPrm", held.permitted), ("CapEff", held.effective), ("CapBnd", capability::EVERY), ("CapAmb", 0)] {
         out.extend_from_slice(format!("{label}:\t{set:016x}\n").as_bytes());
     }
     let (mode, filters) = report.seccomp;

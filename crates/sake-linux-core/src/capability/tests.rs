@@ -1,0 +1,40 @@
+use proptest::prelude::*;
+
+use super::*;
+
+#[test]
+fn only_the_privileged_hold_anything() {
+    assert_eq!(holding(true, 5, true), Holding::Every);
+    assert_eq!(holding(false, 0, false), Holding::Every);
+    assert_eq!(holding(false, 0, true), Holding::Nothing);
+    assert_eq!(holding(false, 5, false), Holding::Nothing);
+    assert_eq!(Holding::Every.sets().effective.count_ones(), 41);
+}
+
+#[test]
+fn nothing_can_only_be_kept() {
+    assert_eq!(change(Holding::Nothing, Holding::Nothing.sets()), Change::Same);
+    assert_eq!(change(Holding::Every, Holding::Every.sets()), Change::Same);
+    assert_eq!(change(Holding::Every, Holding::Nothing.sets()), Change::Partial);
+    assert_eq!(change(Holding::Nothing, Holding::Every.sets()), Change::Forbidden);
+    assert_eq!(change(Holding::Every, Sets { effective: 1, permitted: 0, inheritable: 0 }), Change::Forbidden);
+}
+
+proptest! {
+    #[test]
+    fn the_written_sets_read_back(effective in any::<u64>(), permitted in any::<u64>(), inheritable in any::<u64>()) {
+        let sets = Sets { effective: effective & EVERY, permitted: permitted & EVERY, inheritable: inheritable & EVERY };
+        prop_assert_eq!(requested(&reported(sets, Version::Two)), sets);
+        let low = |set: u64| set & 0xFFFF_FFFF;
+        let first = Sets { effective: low(sets.effective), permitted: low(sets.permitted), inheritable: low(sets.inheritable) };
+        prop_assert_eq!(requested(&reported(sets, Version::One)), first);
+        prop_assert_eq!(reported(sets, Version::One).len(), Version::One.length());
+    }
+
+    #[test]
+    fn a_thread_without_capabilities_can_only_ask_for_none(effective in any::<u32>(), permitted in any::<u32>(), inheritable in any::<u32>()) {
+        let wanted = Sets { effective: u64::from(effective), permitted: u64::from(permitted), inheritable: u64::from(inheritable) };
+        let expected = if wanted == Sets::default() { Change::Same } else { Change::Forbidden };
+        prop_assert_eq!(change(Holding::Nothing, wanted), expected);
+    }
+}
