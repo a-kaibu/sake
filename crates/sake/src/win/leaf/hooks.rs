@@ -95,8 +95,6 @@ pub struct Kernel32Steps {
     pub overlapped: fn(&mut Ctx<'_, '_, Kernel32>, IoId, IoOutcome, &[u8]) -> Result<(), End>,
     /// 積まれた手続きが戻った。
     pub delivered: fn(&mut Ctx<'_, '_, Kernel32>, Delivered) -> Result<Reply, End>,
-    /// CopyFileEx の進み具合の手続きが戻った。
-    pub copied: fn(&mut Ctx<'_, '_, Kernel32>, Job, u32) -> Result<Reply, End>,
 }
 
 /// 本体の出来事を受ける、葉の DLL の関数。受けないものは `None`。
