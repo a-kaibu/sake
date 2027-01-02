@@ -2,7 +2,8 @@
 //!
 //! 全て Windows 実機 (guest/wicthumb.golden) で測った。縮小の絵は、初めの `Exif` の APP1 の、二つ目の IFD の指す JPEG。
 
-use super::tiff::{LONG, SHORT, Tiff};
+use super::tiff::{LONG, SHORT, entry};
+use crate::Tiff;
 use super::{Picture, Shrink, read};
 use crate::Size;
 use crate::scale::signed;
@@ -28,7 +29,7 @@ const DATA_LEN: u16 = 0x0202;
 
 /// 項目の分数の値。分子か分母が 0 なら `None`。分子が 1 の分数は分母の値になる。
 fn fraction(tiff: Tiff<'_>, ifd: usize, tag: u16) -> Option<f32> {
-    let at = tiff.size(tiff.entry(ifd, tag, RATIONAL)?.saturating_add(8))?;
+    let at = tiff.size(entry(tiff, ifd, tag, RATIONAL)?.saturating_add(8))?;
     let (top, bottom) = (tiff.long(at)?.cast_signed(), tiff.long(at.saturating_add(4))?.cast_signed());
     if top == 0 || bottom == 0 {
         return None;
@@ -65,20 +66,20 @@ fn exif(data: &[u8]) -> Option<(usize, usize)> {
 fn found(data: &[u8]) -> Option<(&[u8], Option<[f64; 2]>)> {
     let (start, length) = exif(data)?;
     let block = data.get(start..start.saturating_add(length))?;
-    let tiff = Tiff::ordered(block)?;
+    let tiff = Tiff::opened(block)?;
     let first = tiff.size(4)?;
     let count = usize::from(tiff.short(first)?);
     let ifd = tiff.size(first.saturating_add(2).saturating_add(count.saturating_mul(12)))?;
     if ifd == 0 {
         return None;
     }
-    if let Some(entry) = tiff.entry(ifd, COMPRESSION, SHORT)
+    if let Some(entry) = entry(tiff, ifd, COMPRESSION, SHORT)
         && tiff.short(entry.saturating_add(8))? != 6
     {
         return None;
     }
-    let at = tiff.size(tiff.entry(ifd, DATA_AT, LONG)?.saturating_add(8))?;
-    let len = tiff.size(tiff.entry(ifd, DATA_LEN, LONG)?.saturating_add(8))?;
+    let at = tiff.size(entry(tiff, ifd, DATA_AT, LONG)?.saturating_add(8))?;
+    let len = tiff.size(entry(tiff, ifd, DATA_LEN, LONG)?.saturating_add(8))?;
     if at >= length || len > length {
         return None;
     }
@@ -90,7 +91,7 @@ fn found(data: &[u8]) -> Option<(&[u8], Option<[f64; 2]>)> {
 
 /// Exif の解像度。単位がインチかセンチで、横と縦の両方があるときだけ。
 fn resolution(tiff: Tiff<'_>, ifd: usize) -> Option<[f64; 2]> {
-    let unit = tiff.short(tiff.entry(ifd, UNIT, SHORT)?.saturating_add(8))?;
+    let unit = tiff.short(entry(tiff, ifd, UNIT, SHORT)?.saturating_add(8))?;
     let scale: f32 = match unit {
         2 => 1.0,
         3 => 2.54,

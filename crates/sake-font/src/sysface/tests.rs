@@ -13,7 +13,7 @@ mod plain;
 /// msgothic.ttc を読む (`sake-ci fonts` が target/fonts に置く)。
 #[must_use]
 pub(crate) fn gothic() -> FontFile {
-    FontFile::parse(&sake_testkit::machine_font("msgothic.ttc").unwrap()).unwrap()
+    FontFile::parse(sake_testkit::machine_font("msgothic.ttc").unwrap()).unwrap()
 }
 
 /// UTF-16 の綴り。
@@ -149,7 +149,7 @@ fn the_scan_control_comes_from_the_prep_program() {
 fn the_gothic_faces_do_not_reshape() {
     let file = gothic();
     assert_eq!(file.faces.iter().map(|face| file.reshapes(face)).collect::<Vec<_>>(), [false; 3]);
-    let other = FontFile::parse(&sake_testkit::machine_font("meiryo.ttc").unwrap()).unwrap();
+    let other = FontFile::parse(sake_testkit::machine_font("meiryo.ttc").unwrap()).unwrap();
     assert!(other.faces.iter().all(|face| other.reshapes(face)));
 }
 
@@ -209,7 +209,7 @@ fn a_font_of_the_guest_is_saved_with_its_contents() {
 /// Windows 実機の MessageBox の書体 (Segoe UI) の 11 画素の印字できる ASCII の幅 (空白から `~`) と hdmx が同じ。
 #[test]
 fn the_device_widths_are_those_of_windows() {
-    let file = FontFile::parse(&sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
+    let file = FontFile::parse(sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
     let face = &file.faces[0];
     let widths: Vec<u8> = "a@W ".chars().map(|ch| file.device_advance(face, glyph(&file, 0, ch), 11).unwrap()).collect();
     assert_eq!(widths, [6, 11, 11, 3]);
@@ -218,7 +218,7 @@ fn the_device_widths_are_those_of_windows() {
 
 #[test]
 fn the_device_rows_are_those_of_windows() {
-    let file = FontFile::parse(&sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
+    let file = FontFile::parse(sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
     let face = &file.faces[0];
     // ppem 11 の tmAscent と tmDescent は 11 と 2 (guest/msgbox.golden)。usWin の値からは 12 と 3。
     assert_eq!(file.device_rows(face, 11), Some((11, 2)));

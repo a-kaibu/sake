@@ -45,7 +45,7 @@ fn records(golden: &str) -> Option<Vec<Record>> {
 /// 記録の書体のファイルと、面の番号。
 fn loaded(name: &str) -> Option<(FontFile, usize)> {
     let (_, file) = FILES.iter().find(|(face, _)| *face == name)?;
-    let file = FontFile::parse(&sake_testkit::machine_font(file).ok()?)?;
+    let file = FontFile::parse(sake_testkit::machine_font(file).ok()?)?;
     let english: Vec<u16> = name.encode_utf16().collect();
     let at = file.faces.iter().position(|face: &Face| face.english == english)?;
     Some((file, at))
