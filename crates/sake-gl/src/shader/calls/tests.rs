@@ -160,3 +160,22 @@ proptest! {
         prop_assert_eq!(host.context.ask_error(), Some(GlError::InvalidValue));
     }
 }
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(48))]
+    /// ARB の組み立て言語のプログラムはどの名前にも無い。長さは知っている対象で 0、知らない対象は GL_INVALID_ENUM、ほかの問い合わせは断る。
+    #[test]
+    fn there_are_no_assembly_programs(name in any::<u32>(), target in prop_oneof![Just(0x8620_u32), Just(0x8804), any::<u32>()], pname in prop_oneof![Just(0x8627_u32), any::<u32>()]) {
+        let mut host = Host::new();
+        let program = create_program(host.glsl(), ()).unwrap().value;
+        for asked in [name, program] {
+            prop_assert_eq!(is_assembly_program(host.glsl(), (GlEnum(asked),)).unwrap().value, 0);
+        }
+        host.memory.extend((0x100..0x104).map(|at| (at, 0xff)));
+        let answered = get_assembly_program(host.glsl(), (GlEnum(target), GlEnum(pname), Va::new(0x100)));
+        let known = matches!(target, 0x8620 | 0x8804);
+        prop_assert_eq!(answered.is_err(), known && pname != 0x8627);
+        prop_assert_eq!(host.word(0x100), if known && pname == 0x8627 { 0 } else { u32::MAX });
+        prop_assert_eq!(host.context.ask_error().is_some(), !known);
+    }
+}

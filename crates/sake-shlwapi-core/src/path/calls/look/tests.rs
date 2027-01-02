@@ -1,5 +1,6 @@
 //! 道筋の先を調べる処理の性質。
 
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::{ProptestConfig, any, prop_assert_eq, proptest};
 use sake_ordered::BTreeMap;
 use sake_winapi::error::WinError;
@@ -17,7 +18,7 @@ proptest! {
         let mut memory = BTreeMap::new();
         place(&mut memory, Va::new(0x1000), &[0x61, 0, 0, 0]);
         let asked = LookOp::<PathIsDirectoryW>::start(Guest::new(&mut memory, process()), (Va::new(0x1000),));
-        prop_assert_eq!(asked, Ok(Step::Ask(Probe { api: "PathIsDirectoryW", name: 0x1000, wide: true }, Looking)));
+        prop_assert_eq!(asked, Ok(Step::Ask(Probe { api: "PathIsDirectoryW", name: 0x1000, text: Encoding::Wide }, Looking)));
         let directory = LookOp::<PathIsDirectoryW>::resume(Guest::new(&mut memory, process()), Looking, Ok(bits));
         prop_assert_eq!(directory, Ok(Step::Done(Reply::new(bits & 0x10))));
         let exists = LookOp::<PathFileExistsW>::resume(Guest::new(&mut memory, process()), Looking, Ok(bits));

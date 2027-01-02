@@ -1,5 +1,6 @@
 //! 楕円と丸い角の矩形の、枠の無い塗りと領域 (guest/roundrgn.golden)。
 
+use sake_geom::FillRule;
 use super::arc::{self, ArcBox, Reach, Turn};
 use super::bezier;
 use super::region::{Area, Held, Region};
@@ -9,7 +10,7 @@ use crate::geom::Size;
 /// 閉じた折れ線 `line` (28.4) の塗る画素の領域。囲む矩形は点を囲む最も小さい矩形で、多角形の領域と違って下の空の行まで
 /// 延びない (guest/roundrgn.golden の幅 3 高さ 700 の楕円は、下端が図形の下端 699 でなく画素のある 619)。
 fn region(line: &[(i64, i64)]) -> Held {
-    Region::of_rows(&scan::polygon_rows(&[line], false, i64::MIN..i64::MAX)).into()
+    Region::of_rows(&scan::polygon_rows(&[line], FillRule::Alternate, i64::MIN..i64::MAX)).into()
 }
 
 /// 塗るだけの図形の箱。

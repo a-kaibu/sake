@@ -104,3 +104,14 @@ proptest! {
         prop_assert_eq!(plain, extended);
     }
 }
+
+proptest! {
+    /// 枠の無いポップアップの拡張の様式は、重ねる旗を除いて三通り。
+    #[test]
+    fn a_bare_popup_takes_one_measured_style(ex_style in any::<u32>(), base in prop::sample::select(vec![0u32, 0x8, 0x80, 0x88])) {
+        let layered = 0x0008_0000;
+        prop_assert_eq!(super::bare_popup(base), base != 0x88);
+        prop_assert_eq!(super::bare_popup(base | layered), super::bare_popup(base));
+        prop_assert!(!super::bare_popup(ex_style) || [0, 0x8, 0x80].contains(&(ex_style & !layered)));
+    }
+}

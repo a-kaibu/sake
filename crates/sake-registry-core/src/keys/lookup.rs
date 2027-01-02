@@ -77,7 +77,7 @@ impl Keys<'_> {
             PREDEFINED_FIRST => return Ok(Some(Pointed { at: Some(self.classes()?), rights: KeyRights::ALL })),
             HKEY_CURRENT_USER => Root::User,
             // 64 ビットのプロセスの既定の見え方は 64 ビットの方 (guest/x64guid.golden)。
-            HKEY_LOCAL_MACHINE if self.wide => Root::Machine64,
+            HKEY_LOCAL_MACHINE if self.word.is_wide() => Root::Machine64,
             HKEY_LOCAL_MACHINE => Root::Machine,
             OTHER_PREDEFINED.. => return Err(refused(RegistryCase::OtherPredefinedKey)),
             _ => {

@@ -7,6 +7,7 @@
 //! | [`clock`] | 保存した時刻から続ける時計 |
 //! | [`stdin`] | 初めに全て届いている標準入力 |
 //! | [`counts`] | 翻訳の数と、残りの命令の数 |
+//! | [`given`] | 記録・再生・縮小で実行するものに添える指定 |
 
 // Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (読む crate と読まない
 // crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。
@@ -16,5 +17,6 @@ extern crate flux_core;
 pub mod batches;
 pub mod clock;
 pub mod counts;
+pub mod given;
 pub mod stdin;
 pub mod wire;

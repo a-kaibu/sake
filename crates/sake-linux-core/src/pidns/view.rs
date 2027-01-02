@@ -36,6 +36,11 @@ impl Shown {
 #[derive(Clone, Copy, Debug)]
 pub struct View<'a>(pub(super) Option<&'a Made>);
 
+impl View<'static> {
+    /// 始めの名前空間。
+    pub const INITIAL: View<'static> = View(None);
+}
+
 impl View<'_> {
     /// 始めの名前空間の番号 `global` の、この名前空間での番号。
     ///

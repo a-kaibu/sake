@@ -121,24 +121,24 @@ proptest! {
 
     /// 答えは入る大きさのときだけ置き場に書き、要る大きさはいつも書く。
     #[test]
-    fn a_question_is_answered_as_far_as_it_fits(kind in kind(), access: u32, class in prop::sample::select(vec![8u32, 9, 18, 20, 25]), length in 0u32..40, elevated: bool, wide: bool) {
+    fn a_question_is_answered_as_far_as_it_fits(kind in kind(), access: u32, class in prop::sample::select(vec![8u32, 9, 18, 20, 25]), length in 0u32..40, elevated: bool, word in prop::sample::select(&Word::EACH)) {
         let mut model = Model::new();
-        (model.elevated, model.word) = (elevated, if wide { Word::Wide } else { Word::Narrow });
+        (model.elevated, model.word) = (elevated, word);
         let token = Token { rights: Rights::granted(access), kind };
         let handle = model.desk.handles.insert(Object::Token(token.rights, token.kind)).unwrap();
         model.heap.guest().write_words(PLACE, &[77]).unwrap();
         let done = get_token_information(model.tokens(), (handle, InfoClass(class), BUFFER, Capacity(length), PLACE));
         let mut expected = SoleHeap::new();
-        let (told, size) = match token.answer(Question { class, length, elevated, wide }).unwrap() {
+        let (told, size) = match token.answer(Question { class, length, elevated, word }).unwrap() {
             token::Answer::Value(value) => {
                 expected.guest().write_words(BUFFER, &[value]).unwrap();
                 (Ok(Answer::new(1)), 4)
             }
             token::Answer::Label(level) => {
-                for (at, words) in (Label { buffer: BUFFER.get(), level }).places(wide) {
+                for (at, words) in (Label { buffer: BUFFER.get(), level }).places(word) {
                     expected.guest().write_words(Va::new(at), &words).unwrap();
                 }
-                (Ok(Answer::new(1)), Label::len(wide))
+                (Ok(Answer::new(1)), Label::len(word))
             }
             token::Answer::Short(needed) => (failed(WinError::INSUFFICIENT_BUFFER), needed),
             token::Answer::Denied => (failed(WinError::ACCESS_DENIED), 77),
@@ -151,12 +151,12 @@ proptest! {
 
     /// 閉じたハンドルは 32 ビットの水準の問いでだけ大きさに触れ、疑似ハンドルはなりすましで指すものが変わる。
     #[test]
-    fn closed_and_pseudo_handles_are_told_apart(mine in worn(), class in prop::sample::select(vec![8u32, 25]), wide: bool) {
+    fn closed_and_pseudo_handles_are_told_apart(mine in worn(), class in prop::sample::select(vec![8u32, 25]), word in prop::sample::select(&Word::EACH)) {
         let mut model = Model::new();
-        (model.desk.mine, model.word) = (mine, if wide { Word::Wide } else { Word::Narrow });
+        (model.desk.mine, model.word) = (mine, word);
         model.heap.guest().write_words(PLACE, &[77]).unwrap();
         let mut ask = |token, class| (get_token_information(model.tokens(), (token, InfoClass(class), BUFFER, Capacity(28), PLACE)), model.heap.guest().words(PLACE).unwrap(), model.heap.guest().words(BUFFER).unwrap());
-        let closed = if class == 25 && !wide { 0xFFFF_FFF8 } else { 77 };
+        let closed = if class == 25 && !word.is_wide() { 0xFFFF_FFF8 } else { 77 };
         prop_assert_eq!(ask(Handle(0x7000), class), (failed(WinError::INVALID_HANDLE), [closed], [0xCCCC_CCCC]));
         if mine.is_none() {
             prop_assert_eq!(ask(THREAD_TOKEN, class), (failed(WinError::NO_TOKEN), [closed], [0xCCCC_CCCC]));

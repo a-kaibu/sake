@@ -4,7 +4,7 @@ use sake_files::store::Store;
 use sake_files::{Failure, Refusal};
 use sake_linux_core::seccomp::{Action, Confinement, Data, Program, Refused};
 use sake_linux_core::signals::Cause;
-use sake_linux_core::ptrace::{Event, Phase, Stop};
+use sake_linux_core::ptrace::{Event, Happening, Phase, Stop};
 
 use super::options::{Memories, Step};
 use super::{Processes, failure};
@@ -86,7 +86,7 @@ impl<M: Machine> Processes<M> {
                 Some(tracee) if tracee.options().events.wants(Event::Seccomp) => {
                     tracee.advance(Phase::Filtered);
                     Self::debuggee(&mut task.placed.cpu)?.enter_call();
-                    return Self::trace_stop(task, Stop::Happened(Event::Seccomp, data.into())).map(Some);
+                    return Self::trace_stop(task, Stop::Happened(Happening::Seccomp(data.into()))).map(Some);
                 }
                 // (知らせを頼んだ追う側が居ない)
                 Some(_) | None => failure(Errno::NoCall),

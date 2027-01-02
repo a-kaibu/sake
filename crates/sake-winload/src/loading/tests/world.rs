@@ -177,7 +177,7 @@ impl World {
                 Some(_) | None => return Err(state("読んでいない DLL を置く")),
             };
             let base = base(at);
-            self.modules.add(Placed { name: name(at), path, base, entry: library.entry.then_some(entry(base)), needs: library.needs.iter().map(|need| name(*need)).collect(), wide: false }, ());
+            self.modules.add(Placed { name: name(at), path, base, entry: library.entry.then_some(entry(base)), needs: library.needs.iter().map(|need| name(*need)).collect(), word: Word::Narrow }, ());
         }
         Ok(self.modules.brought(first, root, &[], |_| false))
     }

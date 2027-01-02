@@ -130,7 +130,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             Command::Stat | Command::ByPlace | Command::AnyByPlace => {
                 let view = self.view();
-                let (answer, record) = self.ipc.of(self.number).segments.described(segment, command, layout, caller, view)?;
+                let (answer, record) = self.ipc.of(self.number).segments.described(segment, command, layout, caller, view, self.pids.view(self.number))?;
                 self.write_all(at, &record)?;
                 Ok(answer.into())
             }

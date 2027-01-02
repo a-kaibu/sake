@@ -1,5 +1,6 @@
 //! 頂点の補間する値の並び。
 
+use crate::fixed3d::Generation;
 use super::*;
 
 /// 補間する値の数: 奥行、同次の座標の逆数、色、反射の色、段ごとの座標の横・縦・割る値、段ごとの座標の三つ目と四つ目の成分、霧の割合。
@@ -60,13 +61,13 @@ impl Values {
         self
     }
 
-    /// 色と反射の色を 8 ビットへ丸めた一揃い。
+    /// 色と反射の色を、世代 `generation` の 8 ビットの値にした一揃い。
     ///
     /// # 契約
     /// - 後: 他の値は変わらない @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    pub(in crate::fixed3d) fn rounded(mut self) -> Self {
+    pub(in crate::fixed3d) fn rounded(mut self, generation: Generation) -> Self {
         for value in self.0.iter_mut().skip(NEAR).take(SETS.saturating_sub(NEAR)) {
-            *value = share(byte(*value));
+            *value = share(generation.stored(*value));
         }
         self
     }

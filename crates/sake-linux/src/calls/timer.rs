@@ -133,7 +133,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             SIGEV_NONE => return Ok(Notify::Quiet),
             SIGEV_SIGNAL | SIGEV_THREAD => None,
             SIGEV_THREAD_ID => {
-                let target = field(word.saturating_add(8))?;
+                let target = self.target(field(word.saturating_add(8))?);
                 if target != self.number && target != self.process.number() {
                     return Err(Failure::Unsupported(Case::TimerThread));
                 }

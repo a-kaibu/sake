@@ -1,3 +1,4 @@
+use sake_geom::FillRule;
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_vector::figure::Kind;
@@ -33,7 +34,7 @@ struct World {
 fn world() -> World {
     let mut path = Path::default();
     path.open().unwrap();
-    let outline = Outline { winding: false, kind: Kind::Path, mark: Flags::of(0), contours: Vec::new() };
+    let outline = Outline { rule: FillRule::Alternate, kind: Kind::Path, mark: Flags::of(0), contours: Vec::new() };
     World { one: One { path, outline }, memory: (0x100..0x200).map(|at| (at, 0)).collect() }
 }
 

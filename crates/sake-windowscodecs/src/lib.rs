@@ -165,7 +165,7 @@ impl sake::win::ctx::SetsLastError for Windowscodecs {}
 
 /// WIC の状態と、呼んだプログラムのメモリと、番地の幅。
 pub(crate) fn reached<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> (&'a mut Windowscodecs, Guest<'a>, Word) {
-    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    let word = ctx.view().word();
     let process = ctx.process();
     let (windowscodecs, _, _, env) = ctx.layers();
     (windowscodecs, Guest::new(env, process), word)
