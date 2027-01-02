@@ -200,7 +200,6 @@ void entry(void) {
     for (i = 0; SLOT(ENUM, factory, FACTORY2_ENUM_ADAPTERS1)(factory, i, &adapter) == 0; i++) {
         line("adapter", i);
         on_adapter(adapter);
-        flush();
         SLOT(COUNT, adapter, RELEASE)(adapter);
     }
     ExitProcess(42);
