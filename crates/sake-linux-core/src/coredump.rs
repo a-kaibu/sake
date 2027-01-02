@@ -37,10 +37,14 @@ impl CoreFilter {
         let text = read.split(|&byte| byte == 0).next().absent(Absent::Empty, read);
         let text = text.strip_suffix(b"\n").absent(Absent::Omitted, text);
         let text = text.strip_prefix(b"+").absent(Absent::Omitted, text);
-        let (radix, digits) = match text {
-            [b'0', b'x' | b'X', rest @ ..] if rest.first().is_some_and(u8::is_ascii_hexdigit) => (16, rest),
-            [b'0', ..] => (8, text),
-            _ => (10, text),
+        let prefixed = text.strip_prefix(b"0x").or_else(|| text.strip_prefix(b"0X"));
+        let hexadecimal = prefixed.filter(|rest| rest.first().is_some_and(u8::is_ascii_hexdigit));
+        let (radix, digits) = if let Some(rest) = hexadecimal {
+            (16, rest)
+        } else if text.starts_with(b"0") {
+            (8, text)
+        } else {
+            (10, text)
         };
         if digits.is_empty() {
             return Err(Errno::Invalid);
