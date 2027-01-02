@@ -134,10 +134,19 @@ proptest::proptest! {
     #[test]
     fn a_finished_coder_completes_the_file(width in 1_u32..20, height in 1_u32..20, level: u8) {
         let header = jpeg_write::Header { width, height, pixels: jpeg_write::Pixels::Gray, density: [1, 2] };
-        let rows = vec![level; sake_num::host_len(width * height)];
+        let rows = vec![level; sake_num::host_len(width.saturating_mul(height))];
         let mut writer = jpeg_write::Writer::new(&header).ok_or_else(|| proptest::test_runner::TestCaseError::fail("header"))?;
         let mut file = writer.rows(&rows).ok_or_else(|| proptest::test_runner::TestCaseError::fail("rows"))?;
         file.extend(Coder::Jpeg(Box::new(writer)).finish().ok_or_else(|| proptest::test_runner::TestCaseError::fail("finish"))?);
         proptest::prop_assert_eq!(Some(file), jpeg_write::file(&header, &rows));
     }
+}
+
+#[test]
+fn only_a_new_png_announces_its_rows() {
+    let draft = |pixel| Draft { pixel, ..Draft::default() };
+    assert!(draft(Some(Chosen::negotiated(Container::Png, [0; 16]))).announces());
+    assert!(!draft(Some(Chosen::negotiated(Container::Jpeg, [0; 16]))).announces());
+    assert!(!draft(Some(Chosen::negotiated(Container::Bmp, [0; 16]))).announces());
+    assert!(!draft(None).announces());
 }

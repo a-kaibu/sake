@@ -144,7 +144,7 @@ fn streamed_start(state: &mut State<'_>, encoder: u32, lines: Lines, pixels: Va)
         return settled(Err(Stop::Refused(refusal))).map(Step::Done);
     }
     let draft = state.encoding(encoder)?.stage().and_then(|stage| stage.draft()).map_err(|_| mismatched())?;
-    if draft.writer.is_none() && matches!(draft.pixel, Some(Chosen::Png(_))) {
+    if draft.announces() {
         let next = Next::Starting { encoder, count: lines.count, stride: lines.stride, size: lines.size, pixels };
         return Ok(Step::Ask(Wanted::Notice(Notice::Rows), next));
     }

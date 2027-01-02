@@ -114,6 +114,15 @@ impl Stage {
 }
 
 impl Draft {
+    /// 次の行が、PNG の書き始めか。書き始めは最後のエラーを変える。
+    ///
+    /// # 契約
+    /// - 後: 書き手の無い PNG だけ真 @test(only_a_new_png_announces_its_rows)
+    #[must_use]
+    pub const fn announces(&self) -> bool {
+        matches!((self.pixel, &self.writer), (Some(Chosen::Png(_)), None))
+    }
+
     /// 一行も書いていない絵。
     ///
     /// # Errors
