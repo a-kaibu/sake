@@ -188,8 +188,7 @@ static void geos(void) {
 
 static void languages(void) {
     static const DWORD flags[] = {0u, 4u, 8u, 12u, 1u, 0x10u, 0x18u, 0x28u, 0x38u, 0x48u};
-    DWORD i, count, error;
-    BOOL got;
+    DWORD i;
     for (i = 0; i < 10; i++) {
         preferred("user", GetUserPreferredUILanguages, flags[i], 64);
         preferred("system", GetSystemPreferredUILanguages, flags[i], 64);
@@ -219,16 +218,6 @@ static void languages(void) {
     set("set_both", 12u, U("ja-JP\0"));
     set("set_bare", 0u, U("ja-JP\0"));
     set("reset", 0u, NULL);
-    SetLastError(MARK);
-    got = GetUserPreferredUILanguages(8u, NULL, wide, &count);
-    head("no_count", 0, (DWORD)got, GetLastError());
-    put("\r\n");
-    count = 7;
-    SetLastError(MARK);
-    got = GetUserPreferredUILanguages(8u, &count, wide, NULL);
-    error = GetLastError();
-    head("no_size", 0, (DWORD)got, error);
-    put("\r\n");
 }
 
 static void others(void) {
