@@ -61,6 +61,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if let Told::IdMap(process, file) = told {
             return Some(if offset == 0 { self.write_ids(process, file, &[piece]) } else { Err(Errno::Invalid.into()) });
         }
+        // (`coredump_filter` は位置を見ない)
+        if let Told::CoreFilter(process) = told {
+            return Some(self.write_core_filter(process, &[piece]));
+        }
         if let Told::TimeOffsets(process) = told {
             return Some(if offset == 0 { self.write_offsets(process, &[piece]) } else { Err(Errno::Invalid.into()) });
         }

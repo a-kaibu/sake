@@ -1,5 +1,6 @@
 //! プロセスから見えるファイル。意味は [`sake_files`] が持ち、ここは Linux の規則と標準の入出力を決める。
 
+use sake_linux_core::coredump::CoreFilters;
 use sake_linux_core::userns::table::Users;
 use sake_linux_core::uts::Hosts;
 use sake_linux_core::timens;
@@ -69,6 +70,8 @@ pub struct Disk<S> {
     pub(crate) hosts: Hosts,
     /// 時刻の名前空間。
     pub(crate) times: timens::Spaces,
+    /// `coredump_filter`。
+    pub(crate) cores: CoreFilters,
     /// cgroup の名前空間。
     pub(crate) cgroups: Cgroups,
     pub(crate) mounts: MountOwners,
@@ -258,7 +261,7 @@ impl<S: Store> Disk<S> {
         files.attach(0, INPUT, Access::Read)?;
         files.attach(1, OUTPUT, Access::Write)?;
         files.attach(2, ERROR, Access::Write)?;
-        Ok(Disk { files, started: now, fed: Fed::default(), users: Users::default(), hosts: Hosts::default(), times: timens::Spaces::default(), cgroups: Cgroups::default(), mounts: MountOwners::default(), boot_id: None })
+        Ok(Disk { files, started: now, fed: Fed::default(), users: Users::default(), hosts: Hosts::default(), times: timens::Spaces::default(), cores: CoreFilters::default(), cgroups: Cgroups::default(), mounts: MountOwners::default(), boot_id: None })
     }
 
     /// 名前解決の設定 (`/etc/resolv.conf`) を置く。外への口を引き受ける呼ぶ側が、その内容を持つ。

@@ -29,6 +29,8 @@ pub enum Told {
     Maps(Process),
     /// 対応ごとの量と旗 (`/proc/<番号>/smaps`)。
     Smaps(Process),
+    /// コアに書く範囲の選び方 (`/proc/<番号>/coredump_filter`)。読むと今の値、書くと値が決まる。
+    CoreFilter(Process),
     /// `/proc/locks`。
     Locks,
     /// `/proc/sys/kernel/random` の `boot_id` と `uuid`。

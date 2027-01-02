@@ -28,6 +28,7 @@ proptest! {
         }
         for thread in 3..9 {
             let alive = living.contains(&thread);
+            prop_assert_eq!(files.owner_of_thread(thread), if alive { 2 } else { thread });
             prop_assert_eq!(stands(&mut files, &format!("/proc/self/task/{thread}/stat")), alive);
             prop_assert_eq!(stands(&mut files, &format!("/proc/{thread}/stat")), alive);
             prop_assert_eq!(stands(&mut files, &format!("/proc/{thread}/task/2/stat")), alive);
