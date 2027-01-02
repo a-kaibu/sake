@@ -19,6 +19,8 @@ ImageList_Draw@24
 ImageList_DrawEx@40
 ImageList_GetBkColor@4
 ImageList_GetIconSize@12
+ImageList_GetIcon@12
+ImageList_Replace@16
 ImageList_GetImageCount@4
 ImageList_GetImageInfo@12
 ImageList_Read@4
