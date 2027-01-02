@@ -37,8 +37,14 @@ impl Drawn {
 
     /// 引く順に並んだ全ての画素 `spots` のうち、窓 `window` に入るもの。
     fn within(window: Area, spots: &[(i64, i64)]) -> Option<Drawn> {
-        let seen = (0u64..).zip(spots).filter(|&(_, &spot)| holds(window, spot)).map(|(index, &spot)| (index, spot)).collect();
-        Some(Drawn { count: u64::try_from(spots.len()).ok()?, seen })
+        let mut drawn = Drawn::default();
+        for &spot in spots {
+            if holds(window, spot) {
+                drawn.seen.push((drawn.count, spot));
+            }
+            drawn.count = drawn.count.checked_add(1)?;
+        }
+        Some(drawn)
     }
 }
 
@@ -58,40 +64,50 @@ pub fn spots(Segment { from: a, to: b }: Segment, window: Area) -> Option<Drawn>
     const ENDS: i64 = 4;
     let (dx, dy) = (i128::from(b.0).saturating_sub(i128::from(a.0)), i128::from(b.1).saturating_sub(i128::from(a.1)));
     let wide = dx.abs() >= dy.abs();
-    let (start, end) = if wide { (a.0, b.0) } else { (a.1, b.1) };
+    let start = if wide { a.0 } else { a.1 };
+    let end = if wide { b.0 } else { b.1 };
     let low = i64::try_from(floor_div(i128::from(start.min(end)), 16)).ok()?.checked_sub(1)?;
     let high = i64::try_from(floor_div(i128::from(start.max(end)), 16)).ok()?.checked_add(2)?;
-    // 主な向きの段 `from..=to` の画素を、引く順に。
-    let steps = |from: i64, to: i64, minor: Option<(i64, i64)>| -> Option<Vec<(i64, i64)>> {
-        let mut found = crossed(a, b, Bounds::of(a, b, (from, to), wide, minor)?)?;
-        found.sort_by_key(|&(x, y)| i128::from(x).saturating_mul(dx).saturating_add(i128::from(y).saturating_mul(dy)));
-        Some(found)
-    };
     if high.checked_sub(low)? < ENDS.checked_mul(2)? {
-        return Drawn::within(window, &steps(low, high, None)?);
+        return Drawn::within(window, &steps(a, b, (low, high), None)?);
     }
     let (inner_low, inner_high) = (low.checked_add(ENDS)?, high.checked_sub(ENDS)?);
-    let below = Drawn::within(window, &steps(low, inner_low.checked_sub(1)?, None)?)?;
-    let above = Drawn::within(window, &steps(inner_high.checked_add(1)?, high, None)?)?;
-    let (major, minor) = if wide {
-        ((window.left, window.right), (window.top, window.bottom))
-    } else {
-        ((window.top, window.bottom), (window.left, window.right))
-    };
-    let (from, to) = (inner_low.max(major.0), inner_high.min(major.1.saturating_sub(1)));
+    let below = Drawn::within(window, &steps(a, b, (low, inner_low.checked_sub(1)?), None)?)?;
+    let above = Drawn::within(window, &steps(a, b, (inner_high.checked_add(1)?, high), None)?)?;
     let forward = start < end;
-    let mut inner = Drawn { count: u64::try_from(inner_high.checked_sub(inner_low)?).ok()?.checked_add(1)?, seen: Vec::new() };
-    if from <= to && minor.0 < minor.1 {
-        for spot in steps(from, to, Some((minor.0, minor.1.saturating_sub(1))))? {
+    let inner = interior(a, b, window, (inner_low, inner_high))?;
+    if forward { below.then(inner)?.then(above) } else { above.then(inner)?.then(below) }
+}
+
+/// 両端から離れた段 `inner` の画素。一段に一つずつ灯るので、数は段の数で、番号は端からの段の番号。
+fn interior(a: (i64, i64), b: (i64, i64), window: Area, inner: (i64, i64)) -> Option<Drawn> {
+    let (dx, dy) = (i128::from(b.0).saturating_sub(i128::from(a.0)), i128::from(b.1).saturating_sub(i128::from(a.1)));
+    let wide = dx.abs() >= dy.abs();
+    let forward = if wide { a.0 < b.0 } else { a.1 < b.1 };
+    let from = inner.0.max(if wide { window.left } else { window.top });
+    let to = inner.1.min(if wide { window.right } else { window.bottom }.saturating_sub(1));
+    let minor_from = if wide { window.top } else { window.left };
+    let minor_to = if wide { window.bottom } else { window.right }.saturating_sub(1);
+    let count = u64::try_from(inner.1.checked_sub(inner.0)?).ok()?.checked_add(1)?;
+    let mut seen = Vec::new();
+    if from <= to && minor_from <= minor_to {
+        for spot in steps(a, b, (from, to), Some((minor_from, minor_to)))? {
             let step = if wide { spot.0 } else { spot.1 };
-            let index = if forward { step.checked_sub(inner_low)? } else { inner_high.checked_sub(step)? };
+            let index = if forward { step.checked_sub(inner.0)? } else { inner.1.checked_sub(step)? };
             if holds(window, spot) {
-                inner.seen.push((u64::try_from(index).ok()?, spot));
+                seen.push((u64::try_from(index).ok()?, spot));
             }
         }
     }
-    let (first, last) = if forward { (below, above) } else { (above, below) };
-    first.then(inner)?.then(last)
+    Some(Drawn { count, seen })
+}
+
+/// 線 `a`・`b` の主な向き (x の幅が y の幅以上なら x) の段 `major` の画素を、引く順に。
+fn steps(a: (i64, i64), b: (i64, i64), major: (i64, i64), minor: Option<(i64, i64)>) -> Option<Vec<(i64, i64)>> {
+    let (dx, dy) = (i128::from(b.0).saturating_sub(i128::from(a.0)), i128::from(b.1).saturating_sub(i128::from(a.1)));
+    let mut found = crossed(a, b, Bounds::of(a, b, major, dx.abs() >= dy.abs(), minor)?)?;
+    found.sort_by_key(|&(x, y)| i128::from(x).saturating_mul(dx).saturating_add(i128::from(y).saturating_mul(dy)));
+    Some(found)
 }
 
 /// 整数の画素の端点を結ぶ線の画素の並び (終点は含まない。実機で測った規則: 主な方向に 1 ずつ進め、従う方向は絶対の座標で
