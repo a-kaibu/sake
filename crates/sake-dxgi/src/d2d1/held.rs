@@ -33,7 +33,10 @@ impl Owners for D2d1 {
 
     fn bitmap_options(&self, at: u32) -> Option<Backing<u32>> {
         match self.objects.kind_ref(at) {
-            Some(Object::Owned(_, Thing::Bitmap(bitmap))) => Some(bitmap.options.map_or(Backing::Own, Backing::Surface)),
+            Some(Object::Owned(_, Thing::Bitmap(bitmap))) => Some(match bitmap.options {
+                Some(options) => Backing::Surface(options),
+                None => Backing::Own,
+            }),
             Some(Object::Owned(_, Thing::Shared(shared))) => Some(Backing::Surface(shared.options)),
             _ => None,
         }
