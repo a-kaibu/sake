@@ -6516,6 +6516,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "combomake"
+about = "ダイアログの外で作る ComboBox を問うゲスト (`guest/combomake.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "comboex"
 about = "コモンコントロール版 5.82 の ComboBoxEx32 と ReBar の帯のゲスト (`guest/comboex.c`、7-Zip File Manager)。"
 golden = true
