@@ -4,7 +4,7 @@ use super::{Zone, Function, Spawning, Unwind};
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 167] = [
+    pub const ALL: [Function; 170] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -64,6 +64,7 @@ impl Function {
         Function::SigAddSet,
         Function::StrerrorR,
         Function::ToLower,
+        Function::ToUpper,
         Function::ExecutablePath,
         Function::ThreadAttrInit,
         Function::ThreadAttrDestroy,
@@ -145,6 +146,8 @@ impl Function {
         Function::Nexttoward,
         Function::Fdim,
         Function::Logb,
+        Function::Floor,
+        Function::Trunc,
         Function::UnidentifiedMath,
         Function::Setlocale,
         Function::Pathconf,

@@ -59,6 +59,10 @@ macro_rules! width_shaped {
 width_shaped! {
     /// COM のインターフェイスを指す引数。指す先の物の仮想関数の表と、表の中の番地が番地の幅。
     InterfaceAt,
+    /// TOUCHINPUT の列を指す引数。hSource と dwExtraInfo が番地の幅なので、一つの大きさは幅で決まる。
+    TouchInputsAt,
+    /// GESTUREINFO を指す引数。hwndTarget が番地の幅なので、大きさと後ろの欄の場所は幅で決まる。
+    GestureInfoAt,
     /// SHELLEXECUTEINFO を指す引数。文字列とハンドルの欄が番地の幅で、後の欄の場所もずれる。
     ShellExecuteAt,
     /// BROWSEINFO を指す引数。番地とハンドルと lParam が番地の幅で、後ろの欄の場所もずれる。
