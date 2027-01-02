@@ -19,7 +19,7 @@ enum {
     SYS_sigaltstack = 132, SYS_rt_sigaction = 134, SYS_rt_sigprocmask = 135, SYS_setgid32 = 144, SYS_setuid32 = 146, SYS_getresuid32 = 148, SYS_getresgid32 = 150,
     SYS_uname = 160, SYS_ugetrlimit = 163, SYS_prctl = 167, SYS_gettimeofday = 169, SYS_getpid = 172, SYS_getppid = 173,
     SYS_getuid32 = 174, SYS_geteuid32 = 175, SYS_getgid32 = 176, SYS_getegid32 = 177, SYS_gettid = 178, SYS_brk = 214,
-    SYS_munmap = 215, SYS_mmap = 222, SYS_mprotect = 226, SYS_prlimit64 = 261, SYS_getrandom = 278, SYS_rseq = 293,
+    SYS_munmap = 215, SYS_mmap = 222, SYS_mprotect = 226, SYS_prlimit64 = 261, SYS_getrandom = 278, SYS_rseq = 293, SYS_clone = 220, SYS_wait4 = 260, SYS_setfsuid32 = 151, SYS_setfsgid32 = 152,
 };
 
 static inline sword call6(word n, word a, word b, word c, word d, word e, word f) {
@@ -47,7 +47,7 @@ enum {
     SYS_gettid = 186, SYS_set_thread_area = 205, SYS_get_thread_area = 211, SYS_exit_group = 231, SYS_ioctl = 16, SYS_poll = 7, SYS_rt_sigaction = 13,
     SYS_rt_sigprocmask = 14, SYS_sigaltstack = 131, SYS_mkdir = 83, SYS_umask = 95, SYS_dup2 = 33, SYS_fchdir = 81, SYS_nanosleep = 35, SYS_time = 201,
     SYS_setuid = 105, SYS_setgid = 106, SYS_getrlimit = 97, SYS_gettimeofday = 96, SYS_prctl = 157, SYS_sendfile = 40, SYS_ugetrlimit = 97,
-    SYS_setuid32 = 105, SYS_setgid32 = 106, SYS_sendfile64 = 40, SYS_clock_gettime = 228, SYS_clock_getres = 229, SYS_prlimit64 = 302,
+    SYS_setuid32 = 105, SYS_setgid32 = 106, SYS_sendfile64 = 40, SYS_clock_gettime = 228, SYS_clock_getres = 229, SYS_prlimit64 = 302, SYS_clone = 56, SYS_wait4 = 61, SYS_setfsuid32 = 122, SYS_setfsgid32 = 123,
     SYS_getrandom = 318, SYS_rseq = 334, SYS_execve = 59, SYS_fcntl = 72, SYS_readlink = 89, SYS_lseek = 8, SYS_pread64 = 17, SYS_pwrite64 = 18,
     SYS_openat = 257, SYS_unlinkat = 263, SYS_execveat = 322, SYS_close_range = 436, SYS_set_tid_address = 218, SYS_set_robust_list = 273,
     SYS_mmap = 9, SYS_arch_prctl = 158, SYS_fstat = 5, SYS_newfstatat = 262,
@@ -77,7 +77,7 @@ enum {
     SYS_poll = 168, SYS_rt_sigaction = 174, SYS_rt_sigprocmask = 175, SYS_sigaltstack = 186,
     SYS_mkdir = 39, SYS_umask = 60, SYS_dup2 = 63, SYS_fchdir = 133, SYS_nanosleep = 162,
     SYS_time = 13, SYS_setuid = 23, SYS_setgid = 46, SYS_getrlimit = 76, SYS_gettimeofday = 78, SYS_prctl = 172,
-    SYS_sendfile = 187, SYS_ugetrlimit = 191, SYS_setuid32 = 213, SYS_setgid32 = 214, SYS_sendfile64 = 239,
+    SYS_sendfile = 187, SYS_ugetrlimit = 191, SYS_setuid32 = 213, SYS_setgid32 = 214, SYS_sendfile64 = 239, SYS_clone = 120, SYS_wait4 = 114, SYS_setfsuid32 = 215, SYS_setfsgid32 = 216,
     SYS_clock_gettime = 265, SYS_clock_getres = 266, SYS_clock_getres_time64 = 406, SYS_prlimit64 = 340, SYS_getrandom = 355, SYS_rseq = 386, SYS_clock_gettime64 = 403,
     SYS_execve = 11, SYS_fcntl = 55, SYS_readlink = 85, SYS_lseek = 19, SYS_pread64 = 180, SYS_pwrite64 = 181, SYS_openat = 295, SYS_unlinkat = 301, SYS_execveat = 358,
     SYS_close_range = 436, SYS_set_tid_address = 258, SYS_set_robust_list = 311,
