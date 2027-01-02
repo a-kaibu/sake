@@ -151,7 +151,7 @@ impl Copy {
         for batch in self.batches(y, f64::from(zoom_y), rows) {
             let read = from.absent(Absent::Unset, Read { frame, color: Some(read_plane(groups.read)) });
             let taken: Vec<_> = batch.iter().map(|row| (*row, self.taken(read, groups, maps, *row, columns))).collect();
-            let mut brush = Brush::new(frame, groups, cloths.to_vec());
+            let mut brush = Brush::new(frame, groups, cloths.iter().cloned().collect());
             for (row, paints) in taken {
                 let at = rows.image.saturating_add(row.saturating_sub(rows.window));
                 brush.row(&stamp, columns.image, &paints, stamp.up.cells(at));

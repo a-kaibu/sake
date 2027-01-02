@@ -1336,6 +1336,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-winapi",
+ "smallvec",
 ]
 
 [[package]]
