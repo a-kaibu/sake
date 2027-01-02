@@ -12,7 +12,11 @@ use core::cmp::Ordering;
 use crate::error::GlError;
 use crate::number::narrow;
 
+mod kind;
 mod normal;
+mod pack;
+
+pub(crate) use kind::{Made, Shape};
 
 /// 列優先の 4x4 の行列 (列ごとの 4 つの値)。
 #[derive(Clone, Copy, Debug, PartialEq, Save)]

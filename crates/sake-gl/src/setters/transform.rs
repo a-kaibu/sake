@@ -35,14 +35,12 @@ fn planes(parts: (DoubleBits, DoubleBits, DoubleBits, DoubleBits, DoubleBits, Do
 
 /// 度 `degrees` と軸の回転を掛ける呼び出し。
 fn rotation<T: Component>([degrees, x, y, z]: [T; 4]) -> Command {
-    let [degrees, x, y, z] = [degrees, x, y, z].map(Component::number);
-    Command::MultMatrix(Matrix::rotation(degrees, x, y, z))
+    Command::Rotate([degrees, x, y, z].map(Component::number))
 }
 
 /// 平行移動を掛ける呼び出し。
 fn translation<T: Component>(shift: [T; 3]) -> Command {
-    let [x, y, z] = shift.map(Component::number);
-    Command::MultMatrix(Matrix::translation(x, y, z))
+    Command::Translate(shift.map(Component::number))
 }
 
 /// `glBegin(mode)`。
