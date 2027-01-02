@@ -1,5 +1,6 @@
 //! 決まった入力と性質で確かめる。
 
+use proptest::prelude::*;
 use crate::frame::scene;
 use sake_geom::Size;
 use super::{Buffers, COLOR, Span};
@@ -97,4 +98,24 @@ fn dithered_clears_vary_by_pixel() {
     groups.color.clear = [0.3; 4];
     frame.clear(&groups, Buffers::new(COLOR).unwrap());
     assert_eq!(frame.alpha, [0x4c; 8]);
+}
+
+proptest! {
+    /// 32 ビットの面を全ての成分を書いて消すと、はさみの内側の全ての画素が、255 倍して半分を足し切り捨てた色になる。
+    #[test]
+    fn whole_clears_fill_one_colour(color in prop::array::uniform3(0.0f32..=1.0), x in 0i32..4, width in 0u32..5) {
+        let (mut frame, mut groups) = start(5);
+        groups.color.clear = [color[0], color[1], color[2], 1.0];
+        groups.enables.switch(Cap::ScissorTest, true);
+        groups.scissor = Area { x, y: 0, width, height: 2 };
+        frame.front.fill(7);
+        frame.clear(&groups, Buffers::new(COLOR).unwrap());
+        let [red, green, blue] = color.map(|value| (0u16..=255).filter(|&level| f32::from(level) <= value * 255.0 + 0.5).map(u32::from).max().unwrap());
+        let expected = red << 16 | green << 8 | blue;
+        for y in 0..2 {
+            for (held, column) in frame.line(Plane::Front, y).iter().zip(0..) {
+                prop_assert_eq!(*held, if column >= x && column < x + i32::try_from(width).unwrap() { expected } else { 7 });
+            }
+        }
+    }
 }
