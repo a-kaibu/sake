@@ -34,7 +34,7 @@ static const void *build(const char *entry, DWORD *size) {
 
 void entry(void) {
     /* 符号の無い形と、同じ並びの符号のある形。 */
-    static const DWORD FORMATS[][2] = {{3, 4}, {12, 14}, {17, 18}, {25, 25}, {30, 32}, {36, 38}, {42, 43}, {50, 52}, {57, 59}, {62, 64}, {7, 8}};
+    static const DWORD FORMATS[][2] = {{3, 4}, {12, 14}, {17, 18}, {25, 32}, {30, 32}, {36, 38}, {42, 43}, {50, 52}, {57, 59}, {62, 64}, {7, 8}};
     static DWORD texels[3 * 512];
     TARGET into;
     void *shaders[6];
