@@ -64,6 +64,17 @@ static void number(const char *name, DWORD value) {
     put_hex(value);
 }
 
+/*
+ * 大きさはコードの長さで変わるので、次のシンボルまでの長さとの差を書く (どれも 0)。
+ * marker_two の次は別の節のシンボルなので、0 でないこと (1) を書く。
+ */
+static DWORD measured(unsigned long long symbol, DWORD length) {
+    if (symbol == (SIZE_T)marker_two) return length != 0;
+    if (symbol == (SIZE_T)marker_one) return length - (DWORD)((SIZE_T)marker_two - (SIZE_T)marker_one);
+    if (symbol == (SIZE_T)zz_first) return length - (DWORD)((SIZE_T)marker_one - (SIZE_T)zz_first);
+    return length;
+}
+
 static union {
     SYMBOL symbol;
     char room[sizeof(SYMBOL) + 64];
@@ -92,7 +103,7 @@ static void named(const char *label, HANDLE process, unsigned long long address,
         number("index", at.symbol.index);
         number("reserved0", (DWORD)at.symbol.reserved[0]);
         number("reserved1", (DWORD)at.symbol.reserved[1]);
-        number("length", at.symbol.length);
+        number("length", measured(address - displacement, at.symbol.length));
         number("flags", at.symbol.flags);
         number("value", (DWORD)at.symbol.value);
         number("register", at.symbol.reg);
