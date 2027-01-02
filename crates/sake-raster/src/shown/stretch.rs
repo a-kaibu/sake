@@ -3,6 +3,8 @@
 //! 実機 (CI の Windows、guest/d3d11stretch.golden): 写す出し方は画素の中心が当たる一番近い画素。順に入れ替える出し方は
 //! 線形の補間で、読む座標は 1/256 に丸め、先に縦の二組を混ぜて 8 ビットに丸めてから、横に混ぜて丸める。
 
+use core::num::TryFromIntError;
+
 use sake_num::{Absent, OrAbsent, host_len};
 use sake_save::Save;
 
@@ -46,7 +48,11 @@ fn tap(filter: Filter, at: u32, [from, to]: [u32; 2]) -> Tap {
     // 先の画素の中心 (at + 1/2) が当たる元の位置を、256 分の 1 画素で。
     let centre = at.saturating_mul(2).saturating_add(1).saturating_mul(from);
     let doubled = to.saturating_mul(2);
-    let clamped = |index: i64| usize::try_from(index.clamp(0, from.saturating_sub(1))).ok().absent(Absent::OutOfRange, 0);
+    // 0 から `from - 1` に収めた番号は usize で表せる。
+    let clamped = |index: i64| match usize::try_from(index.clamp(0, from.saturating_sub(1))) {
+        Ok(index) => index,
+        Err(TryFromIntError { .. }) => 0,
+    };
     match filter {
         Filter::Nearest => {
             let index = clamped(centre.checked_div(doubled).absent(Absent::DividedByZero, 0));
@@ -57,7 +63,11 @@ fn tap(filter: Filter, at: u32, [from, to]: [u32; 2]) -> Tap {
             let scaled = centre.saturating_mul(256).saturating_add(to).saturating_sub(to.saturating_mul(256));
             let position = scaled.checked_div_euclid(doubled).absent(Absent::DividedByZero, 0);
             let index = position.div_euclid(256);
-            Tap { near: clamped(index), far: clamped(index.saturating_add(1)), weight: u32::try_from(position.rem_euclid(256)).ok().absent(Absent::OutOfRange, 0) }
+            let weight = match u32::try_from(position.rem_euclid(256)) {
+                Ok(weight) => weight,
+                Err(TryFromIntError { .. }) => 0,
+            };
+            Tap { near: clamped(index), far: clamped(index.saturating_add(1)), weight }
         }
     }
 }
