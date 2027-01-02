@@ -121,7 +121,7 @@ pub(super) fn saving(effect: &mut Effect, moment: Moment) -> Result<Vec<Item>, H
             effect.run.growing = nested.then_some((technique, wider));
             items
         }
-        Moment::End => saving.end(),
+        Moment::End => saving.end(&effect.blocks),
     };
     effect.coverage.insert(technique, coverage);
     Ok(items)

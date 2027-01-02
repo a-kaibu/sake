@@ -159,13 +159,14 @@ impl Saving<'_> {
         (items, nested)
     }
 
-    /// End の呼び出し (呼ぶ順)。
+    /// End の呼び出し (呼ぶ順)。OnLostDevice が返して無くなったブロックは戻さない。
     ///
     /// @test(effect::operation::saving::tests::begin_captures_and_end_applies_in_the_measured_order)
     #[must_use]
-    pub fn end(&self) -> Vec<Item> {
+    pub fn end(&self, blocks: &BTreeMap<Slot, u32>) -> Vec<Item> {
         let mut items = Vec::new();
         self.each(&[Group::Rest, Group::PixelSamplers, Group::VertexSamplers, Group::Pixel, Group::Vertex], Action::Apply, &mut items);
+        items.retain(|item| matches!(item, Item::Block(slot, _) if blocks.contains_key(slot)));
         items
     }
 
