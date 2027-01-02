@@ -43,7 +43,7 @@ fn wic_refusals_are_failures() {
         Refusal::TypeMismatch,
         Refusal::TypeOverflow,
         Refusal::UnexpectedSize,
-        Refusal::TooManyLines,
+        Refusal::TooManyLines, Refusal::SourceRectMismatch,
     ];
     let (a, b): (usize, usize) = (kani::any(), kani::any());
     kani::assume(a < all.len() && b < all.len());

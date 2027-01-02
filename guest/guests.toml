@@ -19365,3 +19365,10 @@ about = "DirectWrite: IDWriteFontFace1 の送り幅と字詰めと、設計の�
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "wicencsrc"
+about = "IWICBitmapFrameEncode::WriteSource のゲスト (`guest/wicencsrc.c`)。"
+golden = true
+exit = 42
+codepage = 1252
