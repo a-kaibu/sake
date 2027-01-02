@@ -1,0 +1,510 @@
+d3dxfxblock: start
+  AddRef
+  CreatePixelShader p p
+made shader=0x00000001
+code bytes=0x0000002c
+  CreateVertexShader p p
+made shader=0x00000002
+code bytes=0x00000014
+  CreateVertexShader p p
+made shader=0x00000003
+code bytes=0x00000420
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+D3DXCreateEffect = 0x00000000
+end without begin=0x00000000
+null: ApplyParameterBlock = 0x8876086c
+null: DeleteParameterBlock = 0x8876086c
+by name: ApplyParameterBlock = 0x8876086c
+parameter: ApplyParameterBlock = 0x8876086c
+BeginParameterBlock = 0x00000000
+BeginParameterBlock = 0x8876086c
+SetFloat = 0x00000000
+SetValue = 0x00000000
+SetValue = 0x00000000
+GetValue = 0x00000000
+    one
+     0x40e00000
+GetValue = 0x00000000
+    v
+     0x3f800000 0x3f800000 0x3f800000 0x3f800000 0x40000000 0x40000000 0x40000000 0x40000000
+     0x40400000 0x40400000 0x40400000 0x40400000 0x40800000 0x40800000 0x40800000 0x40800000
+GetValue = 0x00000000
+    f
+     0x3f800000 0x40000000 0x40400000
+first=0x00000001
+GetValue = 0x00000000
+    one
+     0x40e00000
+BeginParameterBlock = 0x00000000
+SetFloat = 0x00000000
+SetString = 0x00000000
+  texture 0x00000001 AddRef
+SetTexture = 0x00000000
+SetRawValue = 0x00000000
+SetTechnique = 0x00000000
+GetString = 0x00000000
+name=hello
+GetValue = 0x00000000
+    v
+     0x3f800000 0x3f800000 0x3f800000 0x3f800000 0x40000000 0x40000000 0x40000000 0x40000000
+     0x40400000 0x40400000 0x40400000 0x40400000 0x40800000 0x40800000 0x40800000 0x40800000
+second=0x00000001
+GetString = 0x00000000
+name=hello
+BeginParameterBlock = 0x00000000
+empty=0x00000001
+first: ApplyParameterBlock = 0x00000000
+GetValue = 0x00000000
+    one
+     0x42c80000
+GetValue = 0x00000000
+    v
+     0x43480000 0x43490000 0x434a0000 0x434b0000 0x434c0000 0x434d0000 0x434e0000 0x434f0000
+     0x43500000 0x43510000 0x43520000 0x43530000 0x43540000 0x43550000 0x43560000 0x43570000
+GetValue = 0x00000000
+    f
+     0x43960000 0x43968000 0x43970000
+second  texture 0x00000001 AddRef
+: ApplyParameterBlock = 0x00000000
+GetValue = 0x00000000
+    one
+     0x43c80000
+GetValue = 0x00000000
+    v
+     0x43480000 0x43490000 0x434a0000 0x434b0000 0x44164000 0x44168000 0x4416c000 0x44170000
+     0x43500000 0x43510000 0x43520000 0x43530000 0x43540000 0x43550000 0x43560000 0x43570000
+GetString = 0x00000000
+name=blocked
+SetFloat = 0x00000000
+first again: ApplyParameterBlock = 0x00000000
+GetValue = 0x00000000
+    one
+     0x42c80000
+empty: ApplyParameterBlock = 0x8876086c
+BeginParameterBlock = 0x00000000
+inside: ApplyParameterBlock = 0x00000000
+SetFloat = 0x00000000
+BeginParameterBlock inside = 0x8876086c
+third=0x00000001
+GetValue = 0x00000000
+    one
+     0x42c80000
+third: ApplyParameterBlock = 0x00000000
+GetValue = 0x00000000
+    one
+     0x43fa0000
+Begin = 0x00000000
+  SetVertexShader p
+  SetVertexShaderConstantF 0x00000000 p 0x00000001
+    constants
+     0x4514e000 0x45158000 0x45162000 0x4516c000
+  SetPixelShader p
+BeginPass = 0x00000000
+SetValue = 0x00000000
+  SetVertexShaderConstantF 0x00000000 p 0x00000001
+    constants
+     0x45e6b000 0x45e70000 0x45e75000 0x45e7a000
+CommitChanges = 0x00000000
+BeginParameterBlock = 0x8876086c
+SetValue = 0x00000000
+  SetVertexShaderConstantF 0x00000000 p 0x00000001
+    constants
+     0x4602f800 0x46032000 0x46034800 0x46037000
+CommitChanges = 0x00000000
+fourth=0x00000000
+CommitChanges = 0x00000000
+fourth: ApplyParameterBlock = 0x8876086c
+CommitChanges = 0x00000000
+EndPass = 0x00000000
+End = 0x00000000
+first: DeleteParameterBlock = 0x8876086c
+first again: DeleteParameterBlock = 0x8876086c
+deleted: ApplyParameterBlock = 0x8876086c
+empty: DeleteParameterBlock = 0x00000000
+BeginParameterBlock = 0x00000000
+SetFloat = 0x00000000
+  texture 0x00000001 Release
+  vertex Release
+  pixel Release
+  vertex Release
+  texture 0x00000001 Release
+  Release
+Release=0x00000000
+  AddRef
+  CreatePixelShader p p
+made shader=0x00000004
+code bytes=0x0000002c
+  CreateVertexShader p p
+made shader=0x00000005
+code bytes=0x00000014
+  CreateVertexShader p p
+made shader=0x00000006
+code bytes=0x00000420
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+D3DXCreateEffect = 0x00000000
+SetFloat = 0x00000000
+BeginParameterBlock = 0x00000000
+SetFloat = 0x00000000
+SetValue = 0x00000000
+SetValue v1 = 0x00000000
+SetFloat = 0x00000000
+a=0x00000001
+a: ApplyParameterBlock = 0x00000000
+GetValue = 0x00000000
+    one
+     0x42ca0000
+GetValue = 0x00000000
+    v
+     0x43480000 0x43490000 0x434a0000 0x434b0000 0x41200000 0x41300000 0x41400000 0x41500000
+     0x43500000 0x43510000 0x43520000 0x43530000 0x43540000 0x43550000 0x43560000 0x43570000
+SetFloat = 0x00000000
+BeginParameterBlock = 0x00000000
+inside: ApplyParameterBlock = 0x00000000
+GetValue = 0x00000000
+    one
+     0x41200000
+b=0x00000001
+GetValue = 0x00000000
+    one
+     0x41200000
+b: ApplyParameterBlock = 0x00000000
+GetValue = 0x00000000
+    one
+     0x42ca0000
+b: DeleteParameterBlock = 0x00000000
+b deleted: ApplyParameterBlock = 0x8876086c
+GetValue = 0x00000000
+    one
+     0x42ca0000
+a: DeleteParameterBlock = 0x00000000
+a again: DeleteParameterBlock = 0x8876086c
+a deleted: ApplyParameterBlock = 0x8876086c
+BeginParameterBlock = 0x00000000
+empty=0x00000001
+empty: ApplyParameterBlock = 0x8876086c
+empty: DeleteParameterBlock = 0x00000000
+empty again: DeleteParameterBlock = 0x8876086c
+  texture 0x00000002 AddRef
+SetTexture = 0x00000000
+BeginParameterBlock = 0x00000000
+  texture 0x00000001 AddRef
+SetTexture = 0x00000000
+  texture 0x00000001 AddRef
+SetTexture = 0x00000000
+SetTexture null = 0x00000000
+  texture 0x00000001 AddRef
+SetTexture = 0x00000000
+texture=0x00000001
+texture  texture 0x00000001 AddRef
+  texture 0x00000002 Release
+  texture 0x00000001 Release
+  texture 0x00000001 AddRef
+: ApplyParameterBlock = 0x00000000
+texture again  texture 0x00000001 Release
+  texture 0x00000001 AddRef
+: ApplyParameterBlock = 0x00000000
+texture  texture 0x00000001 Release
+  texture 0x00000001 Release
+  texture 0x00000001 Release
+: DeleteParameterBlock = 0x00000000
+BeginParameterBlock = 0x00000000
+SetFloat null = 0x8876086c
+SetValue short = 0x8876086c
+failed=0x00000001
+failed: ApplyParameterBlock = 0x8876086c
+failed: DeleteParameterBlock = 0x00000000
+Begin = 0x00000000
+BeginParameterBlock = 0x8876086c
+inside begin=0x00000000
+End = 0x00000000
+BeginParameterBlock = 0x00000000
+SetFloat = 0x00000000
+Begin = 0x00000000
+  SetVertexShader p
+  SetVertexShaderConstantF 0x00000000 p 0x00000001
+    constants
+     0x44d3e000 0x44d52000 0x44d66000 0x44d7a000
+  SetPixelShader p
+BeginPass = 0x00000000
+CommitChanges = 0x00000000
+EndPass = 0x00000000
+End = 0x00000000
+around begin=0x00000000
+GetValue = 0x00000000
+    one
+     0x42ca0000
+GetValue = 0x00000000
+    v
+     0x43480000 0x43490000 0x434a0000 0x434b0000 0x41200000 0x41300000 0x41400000 0x41500000
+     0x43500000 0x43510000 0x43520000 0x43530000 0x43540000 0x43550000 0x43560000 0x43570000
+GetValue = 0x00000000
+    f
+     0x3f800000 0x40000000 0x40400000
+Begin = 0x00000000
+  SetVertexShader p
+  SetVertexShaderConstantF 0x00000000 p 0x00000001
+    constants
+     0x44d3e000 0x44d52000 0x44d66000 0x44d7a000
+  SetPixelShader p
+BeginPass = 0x00000000
+in pass: ApplyParameterBlock = 0x8876086c
+CommitChanges = 0x00000000
+EndPass = 0x00000000
+End = 0x00000000
+GetValue = 0x00000000
+    one
+     0x42ca0000
+BeginParameterBlock = 0x00000000
+SetValue = 0x00000000
+v block=0x00000001
+v: ApplyParameterBlock = 0x00000000
+Begin = 0x00000000
+  SetVertexShader p
+  SetVertexShaderConstantF 0x00000000 p 0x00000001
+    constants
+     0x460dec00 0x460e1400 0x460e3c00 0x460e6400
+  SetPixelShader p
+BeginPass = 0x00000000
+v in pass: ApplyParameterBlock = 0x00000000
+  SetVertexShaderConstantF 0x00000000 p 0x00000001
+    constants
+     0x460dec00 0x460e1400 0x460e3c00 0x460e6400
+CommitChanges = 0x00000000
+CommitChanges = 0x00000000
+EndPass = 0x00000000
+End = 0x00000000
+  vertex Release
+  pixel Release
+  vertex Release
+  texture 0x00000001 Release
+  Release
+Release=0x00000000
+  AddRef
+  CreatePixelShader p p
+made shader=0x00000007
+code bytes=0x0000002c
+  CreateVertexShader p p
+made shader=0x00000008
+code bytes=0x00000014
+  CreateVertexShader p p
+made shader=0x00000009
+code bytes=0x00000420
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+D3DXCreateEffect = 0x00000000
+BeginParameterBlock = 0x00000000
+SetFloat = 0x00000000
+a=0x00000001
+BeginParameterBlock = 0x00000000
+SetFloat = 0x00000000
+b=0x00000001
+BeginParameterBlock = 0x00000000
+SetFloat = 0x00000000
+c=0x00000001
+b: DeleteParameterBlock = 0x00000000
+SetFloat = 0x00000000
+a: ApplyParameterBlock = 0x00000000
+GetValue = 0x00000000
+    one
+     0x3f800000
+SetFloat = 0x00000000
+c: ApplyParameterBlock = 0x00000000
+GetValue = 0x00000000
+    one
+     0x40400000
+BeginParameterBlock = 0x00000000
+SetFloat = 0x00000000
+d=0x00000001
+SetFloat = 0x00000000
+a: ApplyParameterBlock = 0x00000000
+GetValue = 0x00000000
+    one
+     0x3f800000
+SetFloat = 0x00000000
+c: ApplyParameterBlock = 0x00000000
+GetValue = 0x00000000
+    one
+     0x40400000
+SetFloat = 0x00000000
+d: ApplyParameterBlock = 0x00000000
+GetValue = 0x00000000
+    one
+     0x40800000
+a: DeleteParameterBlock = 0x00000000
+SetFloat = 0x00000000
+c: ApplyParameterBlock = 0x00000000
+GetValue = 0x00000000
+    one
+     0x40400000
+SetFloat = 0x00000000
+d: ApplyParameterBlock = 0x00000000
+GetValue = 0x00000000
+    one
+     0x40800000
+d: DeleteParameterBlock = 0x00000000
+SetFloat = 0x00000000
+c: ApplyParameterBlock = 0x00000000
+GetValue = 0x00000000
+    one
+     0x40400000
+c: DeleteParameterBlock = 0x00000000
+SetFloat = 0x00000000
+c: ApplyParameterBlock = 0x8876086c
+GetValue = 0x00000000
+    one
+     0x00000000
+SetValue = 0x00000000
+SetRawValue 8 32 = 0x00000000
+direct
+GetValue = 0x00000000
+    v
+     0x42c80000 0x42ca0000 0x442f4000 0x442f8000 0x442fc000 0x44300000 0x44304000 0x44308000
+     0x4430c000 0x44310000 0x42dc0000 0x42de0000 0x42e00000 0x42e20000 0x42e40000 0x42e60000
+SetValue = 0x00000000
+BeginParameterBlock = 0x00000000
+SetRawValue 8 32 = 0x00000000
+SetRawValue 0 16 = 0x00000000
+raw=0x00000001
+raw: ApplyParameterBlock = 0x00000000
+raw applied
+GetValue = 0x00000000
+    v
+     0x42c80000 0x42ca0000 0x42cc0000 0x42ce0000 0x42d00000 0x42d20000 0x42d40000 0x42d60000
+     0x442f4000 0x442f8000 0x42dc0000 0x42de0000 0x42e00000 0x42e20000 0x42e40000 0x42e60000
+SetValue = 0x00000000
+BeginParameterBlock = 0x00000000
+SetFloatArray = 0x00000000
+two=0x00000001
+SetValue = 0x00000000
+two: ApplyParameterBlock = 0x00000000
+two applied
+GetValue = 0x00000000
+    v
+     0x44484000 0x44488000 0x434a0000 0x434b0000 0x434c0000 0x434d0000 0x434e0000 0x434f0000
+     0x43500000 0x43510000 0x43520000 0x43530000 0x43540000 0x43550000 0x43560000 0x43570000
+SetValue = 0x00000000
+BeginParameterBlock = 0x00000000
+SetValue = 0x00000000
+whole=0x00000001
+whole: ApplyParameterBlock = 0x00000000
+whole applied
+GetValue = 0x00000000
+    v
+     0x44614000 0x44618000 0x4461c000 0x44620000 0x44624000 0x44628000 0x4462c000 0x44630000
+     0x44634000 0x44638000 0x4463c000 0x44640000 0x44644000 0x44648000 0x4464c000 0x44650000
+BeginParameterBlock = 0x00000000
+  texture 0x00000001 AddRef
+SetTexture = 0x00000000
+Begin = 0x00000000
+End = 0x00000000
+  texture 0x00000001 Release
+BeginParameterBlock = 0x00000000
+SetString = 0x00000000
+SetString = 0x00000000
+string=0x00000001
+GetString = 0x00000000
+name=hello
+string: ApplyParameterBlock = 0x00000000
+GetString = 0x00000000
+name=second
+SetString = 0x00000000
+string: ApplyParameterBlock = 0x00000000
+GetString = 0x00000000
+name=second
+string: DeleteParameterBlock = 0x00000000
+GetString = 0x00000000
+name=second
+SetFloat = 0x00000000
+BeginParameterBlock = 0x00000000
+SetFloat = 0x00000000
+Begin = 0x00000000
+SetFloat = 0x00000000
+GetValue = 0x00000000
+    one
+     0x40c00000
+End = 0x00000000
+SetFloat = 0x00000000
+GetValue = 0x00000000
+    one
+     0x40e00000
+BeginParameterBlock = 0x00000000
+SetFloat = 0x00000000
+after begin=0x00000001
+GetValue = 0x00000000
+    one
+     0x40e00000
+after begin: ApplyParameterBlock = 0x00000000
+GetValue = 0x00000000
+    one
+     0x41000000
+BeginParameterBlock = 0x00000000
+SetFloat = 0x00000000
+Begin = 0x00000000
+ended inside=0x00000000
+GetValue = 0x00000000
+    one
+     0x41000000
+End = 0x00000000
+ended inside: ApplyParameterBlock = 0x8876086c
+GetValue = 0x00000000
+    one
+     0x41000000
+  vertex Release
+  pixel Release
+  vertex Release
+  Release
+Release=0x00000000
+  AddRef
+  CreatePixelShader p p
+made shader=0x0000000a
+code bytes=0x00000014
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+D3DXCreateEffect = 0x00000000
+current=0x00000001
+BeginParameterBlock = 0x00000000
+SetTechnique = 0x00000000
+inside=0x00000002
+technique=0x00000001
+after end=0x00000002
+SetTechnique = 0x00000000
+technique: ApplyParameterBlock = 0x8876086c
+after apply=0x00000001
+  pixel Release
+  Release
+Release=0x00000000
+d3dxfxblock: end

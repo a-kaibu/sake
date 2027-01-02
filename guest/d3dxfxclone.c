@@ -63,9 +63,9 @@ static D3DXHANDLE named(const char *name) {
 }
 
 static void values_of(const char *name, DWORD count) {
-    DWORD got[40];
+    DWORD got[64];
     DWORD i;
-    for (i = 0; i < 40; i++) {
+    for (i = 0; i < 64; i++) {
         got[i] = 0x22222222;
     }
     said("GetValue", METHOD(effect, 21, VALUE_OF)(effect, named(name), got, count * 4));
@@ -77,9 +77,9 @@ static void set_float(const char *name, float value) {
 }
 
 static void set_value(const char *name, float first, DWORD count) {
-    float data[40];
+    float data[64];
     DWORD i;
-    for (i = 0; i < 40; i++) {
+    for (i = 0; i < 64; i++) {
         data[i] = first + (float)i;
     }
     said("SetValue", METHOD(effect, 20, VALUE_OF)(effect, named(name), data, count * 4));
@@ -403,6 +403,47 @@ static void typed(const char *what, const DWORD *data, DWORD length, const Typed
     effect = NULL;
 }
 
+
+IMPORT HRESULT WINAPI D3DXCreateEffectCompiler(const char *text, UINT length, const void *defines, void *include, DWORD flags, void **compiler, void **errors);
+typedef HRESULT(WINAPI *COMPILE)(void *, DWORD, void **, void **);
+typedef void *(WINAPI *BUFFER_AT)(void *);
+
+static const char SHAPES_SOURCE[] =
+    "float a[5]; float2 c[3]; float3 d[3]; float4 e[2]; float2x2 g[2]; float4x4 h[2];\n"
+    "float2x3 i2[2]; float3x2 j[2]; float2x2 k; float3x3 l; float4x3 m3; float3x4 n3;\n"
+    "struct P { float x; float y; }; P p; struct Q { float a; float4 b; float c; }; Q q; Q qs[2];\n"
+    "int4 iv[2]; bool bs[3]; row_major float3x3 rm[2]; column_major float3x3 cm[2];\n"
+    "struct R { P inner[2]; float3 z; }; R r[2]; float3 v3; float2 v2[1]; float4x4 big; float tail[3];\n"
+    "struct T { float3 u; }; T ts[3]; struct U { float4x4 w; float f; }; U us[2];\n"
+    "technique t { pass p {} }\n";
+
+static void shapes(void) {
+    static const Typed LIST[] = {{"a", 5}, {"c", 6}, {"d", 9}, {"e", 8}, {"g", 8}, {"h", 32}, {"i2", 12}, {"j", 12}, {"k", 4}, {"l", 9},
+                                 {"m3", 12}, {"n3", 12}, {"p", 2}, {"q", 6}, {"qs", 12}, {"iv", 8}, {"bs", 3}, {"rm", 18}, {"cm", 18}, {"r", 14},
+                                 {"v3", 3}, {"v2", 2}, {"big", 16}, {"tail", 3}, {"ts", 9}, {"us", 34}};
+    void *compiler = NULL, *errors = NULL, *code = NULL;
+    const DWORD *data;
+    DWORD size, i;
+    said("D3DXCreateEffectCompiler", D3DXCreateEffectCompiler(SHAPES_SOURCE, sizeof SHAPES_SOURCE - 1, NULL, NULL, 0, &compiler, &errors));
+    if (compiler == NULL) {
+        return;
+    }
+    said("CompileEffect", METHOD(compiler, 59, COMPILE)(compiler, 0, &code, &errors));
+    if (code == NULL) {
+        if (errors != NULL) {
+            text("errors", METHOD(errors, 3, BUFFER_AT)(errors));
+        }
+        return;
+    }
+    data = METHOD(code, 3, BUFFER_AT)(code);
+    size = METHOD(code, 4, COUNTED)(code);
+    line("size", size);
+    for (i = 0; i < size / 4; i += 8) {
+        words("data", data + i, size / 4 - i < 8 ? size / 4 - i : 8);
+    }
+    typed("shapes", data, size, LIST, sizeof LIST / sizeof LIST[0], 0);
+}
+
 void entry(void) {
     (void)plain_font;
     (void)queried;
@@ -412,6 +453,7 @@ void entry(void) {
     {
         static const Typed MORE[] = {{"one", 1}, {"v", 16}, {"f", 3}, {"n", 2}, {"b", 1}, {"m", 18}, {"s", 12}};
         static const Typed USAGE[] = {{"world", 16}, {"color", 4}, {"unused", 4}, {"mode", 1}, {"arr", 16}, {"st", 8}, {"flag", 1}, {"power", 1}};
+        shapes();
         typed("more", MORE_EFFECT, sizeof MORE_EFFECT, MORE, 7, 0);
         typed("usage", USAGE_EFFECT, sizeof USAGE_EFFECT, USAGE, 8, 1);
     }
