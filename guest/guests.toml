@@ -21094,6 +21094,27 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "dwbdi"
+about = "DirectWrite の文字の分析の、双方向の階層 (IDWriteTextAnalyzer::AnalyzeBidi)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwbdc"
+about = "DirectWrite の AnalyzeBidi の、文字ごとの双方向の分類"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwbde"
+about = "DirectWrite の AnalyzeBidi の、文字ごとの双方向の分類の後ろの方"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dwscr"
 about = "DirectWrite の文字の分析の、用字系の区切り (IDWriteTextAnalyzer::AnalyzeScript)"
 golden = true
