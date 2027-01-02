@@ -44,7 +44,6 @@ use child::{hidden_child_range, quiet_range, shown_child_range};
 use target::{Seen, placing};
 use memory::{remember, shown_unchanged};
 pub(super) use memory::hold;
-
 pub use sake_user32_core::scroll::Scroll;
 pub(super) use sake_user32_core::scroll::{Range, Ranges};
 use sake_user32_core::scroll::{How, LastError, Memory, Refusal, SIF_ALL, SIZE, Settled, Side};
