@@ -106,7 +106,13 @@ pub enum Wanting {
         image: Image,
         /// 横と縦の一インチの点の数。
         dots: [Real; 2],
+        /// D2D1_BITMAP_OPTIONS。
+        options: u32,
     },
+    /// 呼んだプログラムに見せる画素の区画を、このバイト数で取る。0 は取れない。
+    Allocate(u32),
+    /// 画素の区画を返す。
+    Free(u32),
     /// 物 `maker` と同じ装置の、面のビットマップを作る。`retain` なら先に面の参照を持つ。
     Make {
         /// 物。

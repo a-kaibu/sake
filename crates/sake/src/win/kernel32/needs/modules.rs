@@ -4,7 +4,6 @@ use sake_winapi::args::Hinstance;
 use sake_winload::loading::Placing;
 
 use super::*;
-use crate::win::step::ended;
 
 /// 実行ファイルのファイルの名前 (パスの最後の部分)。
 #[must_use]
@@ -35,18 +34,6 @@ pub fn remove_plug(ctx: &mut Ctx<'_, '_, Kernel32>, name: &str) -> Result<(), En
 #[must_use]
 pub fn module_path<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, module: u32) -> Option<&'a [u8]> {
     ctx.view().module_path(module)
-}
-
-/// プロセスに読み込まれているモジュールの基底の一覧 ([`Windows::module_bases`])。
-pub fn module_bases(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<Vec<u32>, End> {
-    let (win, env) = ctx.whole();
-    win.module_bases(env).map_err(|halt| ended(api, halt))
-}
-
-/// 基底 `base` のモジュールのパスと参照の数 ([`Windows::module_entry`])。
-#[must_use]
-pub fn module_entry<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, base: u32) -> Option<(&'a [u8], u32)> {
-    ctx.view().module_entry(base)
 }
 
 /// ハンドル `module` の読み込んだ表の DLL の、Windows が覚えているパス ([`sake_kernel32_core::ledger::present::Present::path`])。

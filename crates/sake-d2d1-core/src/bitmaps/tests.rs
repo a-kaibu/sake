@@ -4,6 +4,9 @@ use sake_vector::form::Format;
 
 use super::copying::{CopyFromBitmap, CopyFromMemory};
 use super::*;
+use super::mapping::{Map, Unmap};
+use sake_winapi::args::EnumNumber;
+use crate::bitmaps::mapping::Mapping;
 use crate::surfaces::{Replied, Wanting};
 use sake_winapi::step::{Operation, Step};
 use crate::cases::D2d1Case;
@@ -33,6 +36,12 @@ impl Bitmaps for Two {
     }
 
     fn forget(&mut self) {}
+
+    fn mapping(&self, _: u32) -> Result<Mapping, Halt> {
+        Ok(Mapping::Unmappable)
+    }
+
+    fn set_mapped(&mut self, _: u32, _: Option<u32>) {}
 }
 
 struct World {
@@ -123,4 +132,55 @@ proptest! {
         prop_assert!(get_size(world.held(), (other, out)).is_err());
         prop_assert!(copy_from_memory(world.held(), (other, Va::new(0), out, DataLength(8))).is_err());
     }
+}
+
+/// 番地 1 の一つだけの、CPU で読むビットマップ。
+struct Readable {
+    image: Image,
+    mapped: Option<u32>,
+}
+
+impl Bitmaps for Readable {
+    fn shape(&self, _: u32) -> Result<Shape, Halt> {
+        Ok(Shape { pixels: self.image.pixels(), format: self.image.format(), scale: [Real::ONE; 2], dots: [Real::ONE; 2] })
+    }
+
+    fn image(&mut self, _: u32) -> Result<&mut Image, Halt> {
+        Ok(&mut self.image)
+    }
+
+    fn surfaced(&self, _: u32) -> Result<bool, Halt> {
+        Ok(false)
+    }
+
+    fn forget(&mut self) {}
+
+    fn mapping(&self, _: u32) -> Result<Mapping, Halt> {
+        Ok(self.mapped.map_or(Mapping::Readable, Mapping::Mapped))
+    }
+
+    fn set_mapped(&mut self, _: u32, block: Option<u32>) {
+        self.mapped = block;
+    }
+}
+
+#[test]
+fn a_readable_bitmap_is_mapped_once() {
+    let mut bitmaps = Readable { image: Image::new([2, 2], Format { code: 87, alpha: 1 }).unwrap(), mapped: None };
+    let mut memory: BTreeMap<u32, u8> = (0x100..0x180).map(|at| (at, 0xEE)).collect();
+    macro_rules! held {
+        () => {
+            Held { bitmaps: &mut bitmaps, guest: Guest::sole(&mut memory) }
+        };
+    }
+    let call = (ComObject(1), EnumNumber(1), Va::new(0x100));
+    let Ok(Step::Ask(Wanting::Allocate(16), next)) = Map::start(held!(), call) else { panic!("区画を取る") };
+    assert!(matches!(Map::resume(held!(), next, Replied::Word(0x140)), Ok(Step::Done(answer)) if answer == Answer::new(0)));
+    assert_eq!(words(&mut memory, 0x100, 2), vec![8, 0x140]);
+    assert!(matches!(Map::start(held!(), call), Ok(Step::Done(answer)) if answer == Answer::new(0x8899_0001)));
+    let written = (ComObject(1), EnumNumber(2), Va::new(0x100));
+    assert!(matches!(Map::start(held!(), written), Ok(Step::Done(answer)) if answer == Answer::new(E_INVALIDARG)));
+    let Ok(Step::Ask(Wanting::Free(0x140), next)) = Unmap::start(held!(), (ComObject(1),)) else { panic!("区画を返す") };
+    assert!(matches!(Unmap::resume(held!(), next, Replied::Word(0)), Ok(Step::Done(answer)) if answer == Answer::new(0)));
+    assert!(matches!(Unmap::start(held!(), (ComObject(1),)), Ok(Step::Done(answer)) if answer == Answer::new(0x8899_0001)));
 }

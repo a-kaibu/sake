@@ -26,8 +26,12 @@ pub(crate) struct Table {
     next: u32,
     held: BTreeSet<SectionKey>,
     closed: Vec<SectionKey>,
-    filled: Vec<(u64, Vec<u8>)>,
+    pub(crate) filled: Vec<(u64, Vec<u8>)>,
+    /// 読む間に書かれた中身。
+    pub(crate) later: Vec<(u64, Vec<u8>)>,
     placed: Vec<(View, u32)>,
+    /// 像にした中身。
+    pub(crate) images: Vec<Vec<u8>>,
 }
 
 impl Sections for World {
@@ -53,6 +57,22 @@ impl Sections for World {
         self.mappings.next = self.mappings.next.saturating_add(1);
         self.mappings.sections.insert(key, Facts { protect, len, backed: false });
         Ok(key)
+    }
+
+    fn overwritten(&mut self) -> Result<Vec<(u64, Vec<u8>)>, Halt> {
+        Ok(core::mem::take(&mut self.mappings.later))
+    }
+
+    fn settled(&mut self, made: Option<SectionKey>) -> Result<(), Halt> {
+        if let Some(facts) = made.and_then(|key| self.mappings.sections.get_mut(&key)) {
+            facts.backed = true;
+        }
+        Ok(())
+    }
+
+    fn imaged(&mut self, file: &[u8]) -> Result<Answer, Halt> {
+        self.mappings.images.push(file.to_vec());
+        Ok(Answer::fail(WinError::BAD_EXE_FORMAT, 0))
     }
 
     fn hold(&mut self, key: SectionKey) -> Result<(), Halt> {

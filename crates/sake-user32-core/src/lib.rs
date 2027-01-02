@@ -45,6 +45,7 @@ pub mod color;
 mod corners;
 pub mod desktop_window;
 pub mod dcex;
+pub mod getdcex;
 pub mod dialog;
 pub mod dde;
 pub mod derived;
