@@ -21,6 +21,16 @@ static unsigned int mb_upper(unsigned int c) {
     return _getmbcp() == 932 && c >= 0x8281 && c <= 0x829A ? c - 0x21 : c;
 }
 
+/* 一バイトだけのコードページでの戻り値は、実機の版で違う。32 ビット版の _mbsncmp と _mbsnbcmp は strncmp の差、x64 版の
+ * 大文字小文字を無視する比べは小文字にした字の差。ほかは -1・0・1。 */
+#ifdef _WIN64
+#define COUNTED_IS_STRNCMP 0
+#define FOLDED_IS_DIFFERENCE 1
+#else
+#define COUNTED_IS_STRNCMP 1
+#define FOLDED_IS_DIFFERENCE 0
+#endif
+
 /* 文字を順に比べる。比べる長さは chars 文字と bytes バイトのどちらか先に尽きる方まで。 */
 static int compare(const mbchar *a, const mbchar *b, size_t chars, size_t bytes, int fold) {
     size_t a_width;
@@ -46,6 +56,9 @@ static int compare(const mbchar *a, const mbchar *b, size_t chars, size_t bytes,
             y = mb_lower(y);
         }
         if (x != y) {
+            if (FOLDED_IS_DIFFERENCE && fold && _getmbcp() == 0) {
+                return (int)x - (int)y;
+            }
             return x < y ? -1 : 1;
         }
         if (x == 0) {
@@ -67,9 +80,9 @@ int _mbsicmp(const mbchar *a, const mbchar *b) {
     return compare(a, b, (size_t)-1, (size_t)-1, 1);
 }
 
-/* 一バイトだけのコードページでは、文字の数もバイトの数も strncmp。 */
+/* 大文字小文字を分ける、数を限った比べ。 */
 static int counted(const mbchar *a, const mbchar *b, size_t chars, size_t bytes) {
-    if (_getmbcp() == 0 && a != NULL && b != NULL) {
+    if (COUNTED_IS_STRNCMP && _getmbcp() == 0 && a != NULL && b != NULL) {
         return strncmp((const char *)a, (const char *)b, chars < bytes ? chars : bytes);
     }
     return compare(a, b, chars, bytes, 0);

@@ -460,14 +460,14 @@ nbcat 71 61 82 a0 41 82 00 ee ee ee ee ee ee ee
  chr=7 rchr=7 chr=0 rchr=6 chr=ffffffff rchr=ffffffff chr=ffffffff rchr=ffffffff chr=2 rchr=2 chr=ffffffff
  rchr=ffffffff chr=1 rchr=4 chr=2 rchr=2 str=0 spn=0 cspn=7 pbrk=ffffffff spnp=0 str=0 spn=1 cspn=0 pbrk=0
  spnp=1 str=1 spn=0 cspn=1 pbrk=1 spnp=0 str=ffffffff spn=0 cspn=1 pbrk=1 spnp=0 str=ffffffff spn=5 cspn=0
- pbrk=0 spnp=5 cmp=1 icmp=1 ncmp=61 nicmp=1 nbcmp=61 nbicmp=1 ncmp=61 nicmp=1 nbcmp=61 nbicmp=1 cmp=1
- icmp=1 ncmp=0 nicmp=0 nbcmp=0 nbicmp=0 ncmp=20 nicmp=1 nbcmp=20 nbicmp=1 cmp=0 icmp=0 ncmp=0 nicmp=0
- nbcmp=0 nbicmp=0 ncmp=0 nicmp=0 nbcmp=0 nbicmp=0 cmp=ffffffff icmp=ffffffff ncmp=ffffffdf nicmp=ffffffff
- nbcmp=ffffffdf nbicmp=ffffffff ncmp=ffffffdf nicmp=ffffffff nbcmp=ffffffdf nbicmp=ffffffff cmp=1 icmp=1
- ncmp=0 nicmp=0 nbcmp=0 nbicmp=0 ncmp=20 nicmp=1 nbcmp=20 nbicmp=1 cmp=ffffffff icmp=ffffffff ncmp=ffffffde
- nicmp=ffffffff nbcmp=ffffffde nbicmp=ffffffff ncmp=ffffffde nicmp=ffffffff nbcmp=ffffffde nbicmp=ffffffff
- cmp=ffffffff icmp=ffffffff ncmp=ffffffdf nicmp=ffffffff nbcmp=ffffffdf nbicmp=ffffffff ncmp=ffffffdf
- nicmp=ffffffff nbcmp=ffffffdf nbicmp=ffffffff
+ pbrk=0 spnp=5 cmp=1 icmp=61 ncmp=1 nicmp=61 nbcmp=1 nbicmp=61 ncmp=1 nicmp=61 nbcmp=1 nbicmp=61 cmp=1
+ icmp=20 ncmp=0 nicmp=0 nbcmp=0 nbicmp=0 ncmp=1 nicmp=20 nbcmp=1 nbicmp=20 cmp=0 icmp=0 ncmp=0 nicmp=0
+ nbcmp=0 nbicmp=0 ncmp=0 nicmp=0 nbcmp=0 nbicmp=0 cmp=ffffffff icmp=ffffffdf ncmp=ffffffff nicmp=ffffffdf
+ nbcmp=ffffffff nbicmp=ffffffdf ncmp=ffffffff nicmp=ffffffdf nbcmp=ffffffff nbicmp=ffffffdf cmp=1 icmp=20
+ ncmp=0 nicmp=0 nbcmp=0 nbicmp=0 ncmp=1 nicmp=20 nbcmp=1 nbicmp=20 cmp=ffffffff icmp=ffffffde ncmp=ffffffff
+ nicmp=ffffffde nbcmp=ffffffff nbicmp=ffffffde ncmp=ffffffff nicmp=ffffffde nbcmp=ffffffff nbicmp=ffffffde
+ cmp=ffffffff icmp=ffffffdf ncmp=ffffffff nicmp=ffffffdf nbcmp=ffffffff nbicmp=ffffffdf ncmp=ffffffff
+ nicmp=ffffffdf nbcmp=ffffffff nbicmp=ffffffdf
 upr 41 82 a0 41 82 a2 41 00 ee ee ee ee ee ee
 lwr 61 82 a0 61 82 a2 61 00 ee ee ee ee ee ee
 rev 61 a2 82 41 a0 82 61 00 ee ee ee ee ee ee
@@ -524,13 +524,13 @@ nbcat 71 82 60 82 81 7a 00 ee ee ee ee ee ee ee
  chr=5 rchr=5 chr=ffffffff rchr=ffffffff chr=ffffffff rchr=ffffffff chr=ffffffff rchr=ffffffff chr=ffffffff
  rchr=ffffffff chr=ffffffff rchr=ffffffff chr=0 rchr=2 chr=ffffffff rchr=ffffffff str=0 spn=0 cspn=5 pbrk=ffffffff
  spnp=0 str=ffffffff spn=0 cspn=5 pbrk=ffffffff spnp=0 str=ffffffff spn=1 cspn=0 pbrk=0 spnp=1 str=ffffffff
- spn=1 cspn=0 pbrk=0 spnp=1 str=ffffffff spn=1 cspn=0 pbrk=0 spnp=1 cmp=1 icmp=1 ncmp=82 nicmp=1 nbcmp=82
- nbicmp=1 ncmp=82 nicmp=1 nbcmp=82 nbicmp=1 cmp=1 icmp=1 ncmp=21 nicmp=1 nbcmp=21 nbicmp=1 ncmp=21 nicmp=1
- nbcmp=21 nbicmp=1 cmp=1 icmp=1 ncmp=21 nicmp=1 nbcmp=21 nbicmp=1 ncmp=21 nicmp=1 nbcmp=21 nbicmp=1 cmp=0
- icmp=0 ncmp=0 nicmp=0 nbcmp=0 nbicmp=0 ncmp=0 nicmp=0 nbcmp=0 nbicmp=0 cmp=1 icmp=1 ncmp=21 nicmp=1 nbcmp=21
- nbicmp=1 ncmp=21 nicmp=1 nbcmp=21 nbicmp=1 cmp=ffffffff icmp=ffffffff ncmp=ffffffff nicmp=ffffffff nbcmp=ffffffff
- nbicmp=ffffffff ncmp=ffffffff nicmp=ffffffff nbcmp=ffffffff nbicmp=ffffffff cmp=ffffffff icmp=ffffffff
- ncmp=0 nicmp=0 nbcmp=0 nbicmp=0 ncmp=ffffffc0 nicmp=ffffffff nbcmp=ffffffc0 nbicmp=ffffffff
+ spn=1 cspn=0 pbrk=0 spnp=1 str=ffffffff spn=1 cspn=0 pbrk=0 spnp=1 cmp=1 icmp=82 ncmp=1 nicmp=82 nbcmp=1
+ nbicmp=82 ncmp=1 nicmp=82 nbcmp=1 nbicmp=82 cmp=1 icmp=21 ncmp=1 nicmp=21 nbcmp=1 nbicmp=21 ncmp=1 nicmp=21
+ nbcmp=1 nbicmp=21 cmp=1 icmp=21 ncmp=1 nicmp=21 nbcmp=1 nbicmp=21 ncmp=1 nicmp=21 nbcmp=1 nbicmp=21 cmp=0
+ icmp=0 ncmp=0 nicmp=0 nbcmp=0 nbicmp=0 ncmp=0 nicmp=0 nbcmp=0 nbicmp=0 cmp=1 icmp=21 ncmp=1 nicmp=21
+ nbcmp=1 nbicmp=21 ncmp=1 nicmp=21 nbcmp=1 nbicmp=21 cmp=ffffffff icmp=ffffffff ncmp=ffffffff nicmp=ffffffff
+ nbcmp=ffffffff nbicmp=ffffffff ncmp=ffffffff nicmp=ffffffff nbcmp=ffffffff nbicmp=ffffffff cmp=ffffffff
+ icmp=ffffffc0 ncmp=0 nicmp=0 nbcmp=0 nbicmp=0 ncmp=ffffffff nicmp=ffffffc0 nbcmp=ffffffff nbicmp=ffffffc0
 upr 82 60 82 81 5a 00 ee ee ee ee ee ee ee ee
 lwr 82 60 82 81 7a 00 ee ee ee ee ee ee ee ee
 rev 7a 81 82 60 82 00 ee ee ee ee ee ee ee ee
