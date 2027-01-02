@@ -3,7 +3,7 @@
 //! 命令は V レジスタの値を丸ごと計算し、最後に形の外を 0 にする ([`ArmExec::cut_to`])。途中の値の形の外には何が入っていてもよい。
 //! 飽和した要素があれば、FPSR の印の値に足す。印は状態の値なので、ブロックは飽和しても抜けない。
 
-use sake_isa::Sign;
+use sake_isa::{Sign, Fraction};
 use sake_arm64::Vreg;
 use sake_arm64::bits::ones;
 use sake_arm64::fp::Status;
@@ -188,9 +188,9 @@ impl ArmExec<'_> {
         self.packed(Packed::Shift(op, width(lane), value, by))
     }
 
-    /// 要素の、`amount` (要素のビット数まで) の右シフト。`round` なら最後に落ちるビットを足す。
-    #[flux_rs::spec(fn(&mut Self, Sign, Lane, V128, u32, bool) -> V128)]
-    pub(super) fn right(&mut self, sign: Sign, lane: Lane, value: V128, amount: u32, round: bool) -> V128 {
+    /// 要素の、`amount` (要素のビット数まで) の右シフト。`fraction` が `Rounded` なら最後に落ちるビットを足す。
+    #[flux_rs::spec(fn(&mut Self, Sign, Lane, V128, u32, Fraction) -> V128)]
+    pub(super) fn right(&mut self, sign: Sign, lane: Lane, value: V128, amount: u32, fraction: Fraction) -> V128 {
         let Some(above) = amount.checked_sub(1) else { return value };
         let whole = amount >= lane.bits();
         let down = match (sign, whole) {
@@ -198,7 +198,7 @@ impl ArmExec<'_> {
             (Sign::Unsigned, true) => self.constant(0),
             (Sign::Unsigned, false) => self.moved(Shift::Right, lane, value, amount),
         };
-        if !round {
+        if fraction == Fraction::Cut {
             return down;
         }
         let last = self.moved(Shift::Right, lane, value, above);
@@ -258,7 +258,7 @@ impl ArmExec<'_> {
 
     /// 符号つきの要素 `value` が溢れる向きの端の値。
     pub(super) fn end_of(&mut self, lane: Lane, value: V128) -> V128 {
-        let negative = self.right(Sign::Signed, lane, value, lane.bits(), false);
+        let negative = self.right(Sign::Signed, lane, value, lane.bits(), Fraction::Cut);
         let most = self.all(lane, ones(lane.bits().wrapping_sub(1)));
         self.both(VectorBin::Xor, negative, most)
     }
@@ -277,7 +277,7 @@ impl ArmExec<'_> {
                 // 溢れるのは、足す二つ (引き算なら a と −b) の符号が同じで、答えの符号が違うとき。
                 let (from_a, from_b) = (self.both(VectorBin::Xor, a, plain), self.both(VectorBin::Xor, b, if add { plain } else { a }));
                 let over = self.both(VectorBin::And, from_a, from_b);
-                let over = self.right(Sign::Signed, lane, over, lane.bits(), false);
+                let over = self.right(Sign::Signed, lane, over, lane.bits(), Fraction::Cut);
                 let end = self.end_of(lane, a);
                 (self.packed(Packed::Pick(over, [end, plain])), over)
             }

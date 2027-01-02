@@ -1,6 +1,6 @@
 //! 要素ごとの整数の命令の解読。
 
-use sake_isa::Sign;
+use sake_isa::{Sign, Fraction};
 use super::{Fields, float};
 use crate::bits::{field, flag};
 use crate::inst::{AddSub, Arrange, Inst, Lane, LaneOp, LaneUnary, LongOp, Saturate, Second, Shape, Vector, VectorLogic, ZeroTest};
@@ -17,17 +17,17 @@ pub(super) const fn three_same(word: u32, fields: Fields) -> Option<Inst> {
     }
     // 飽和する演算は一つの形でも全ての幅を持ち、他の一つの形は D だけである。
     let (op, single, wide) = match (code, unsigned) {
-        (0b00000, _) => (LaneOp::HalvingAdd { round: false }, false, false),
+        (0b00000, _) => (LaneOp::HalvingAdd { fraction: Fraction::Cut }, false, false),
         (0b00001, _) => (LaneOp::SaturatingAdd, true, true),
-        (0b00010, _) => (LaneOp::HalvingAdd { round: true }, false, false),
+        (0b00010, _) => (LaneOp::HalvingAdd { fraction: Fraction::Rounded }, false, false),
         (0b00100, _) => (LaneOp::HalvingSub, false, false),
         (0b00101, _) => (LaneOp::SaturatingSub, true, true),
         (0b00110, _) => (LaneOp::Greater, d, true),
         (0b00111, _) => (LaneOp::GreaterEqual, d, true),
-        (0b01000, _) => (LaneOp::Shift { round: false, saturate: false }, d, true),
-        (0b01001, _) => (LaneOp::Shift { round: false, saturate: true }, true, true),
-        (0b01010, _) => (LaneOp::Shift { round: true, saturate: false }, d, true),
-        (0b01011, _) => (LaneOp::Shift { round: true, saturate: true }, true, true),
+        (0b01000, _) => (LaneOp::Shift { fraction: Fraction::Cut, saturate: false }, d, true),
+        (0b01001, _) => (LaneOp::Shift { fraction: Fraction::Cut, saturate: true }, true, true),
+        (0b01010, _) => (LaneOp::Shift { fraction: Fraction::Rounded, saturate: false }, d, true),
+        (0b01011, _) => (LaneOp::Shift { fraction: Fraction::Rounded, saturate: true }, true, true),
         (0b01100 | 0b10100, _) => (LaneOp::Max, false, false),
         (0b01101 | 0b10101, _) => (LaneOp::Min, false, false),
         (0b01110, _) => (LaneOp::Difference, false, false),
@@ -40,7 +40,7 @@ pub(super) const fn three_same(word: u32, fields: Fields) -> Option<Inst> {
         (0b10010, true) => (LaneOp::MulSub, false, false),
         (0b10011, false) => (LaneOp::Mul, false, false),
         (0b10011, true) if matches!(lane, Lane::B) => (LaneOp::PolyMul, false, false),
-        (0b10110, _) if matches!(lane, Lane::H | Lane::S) => (LaneOp::DoubleMulHigh { round: unsigned }, true, false),
+        (0b10110, _) if matches!(lane, Lane::H | Lane::S) => (LaneOp::DoubleMulHigh { fraction: Fraction::rounded_if(unsigned) }, true, false),
         (0b10111, false) => (LaneOp::Add, false, true),
         _ => return None,
     };
@@ -91,7 +91,7 @@ pub(super) const fn three_different(word: u32, fields: Fields) -> Option<Inst> {
             return Some(Inst::Vector(Vector::Wide { op: add_or_sub, sign: Sign::from_unsigned_bit(unsigned), shape, high, rd, rn, rm }));
         }
         0b0100 | 0b0110 => {
-            return Some(Inst::Vector(Vector::NarrowHigh { op: add_or_sub, round: unsigned, shape, high, rd, rn, rm }));
+            return Some(Inst::Vector(Vector::NarrowHigh { op: add_or_sub, fraction: Fraction::rounded_if(unsigned), shape, high, rd, rn, rm }));
         }
         0b0000 | 0b0010 => LongOp::AddSub(add_or_sub),
         0b0101 => LongOp::DifferenceAdd,
@@ -182,7 +182,7 @@ const fn narrow_misc(word: u32, fields: Fields) -> Option<Inst> {
         }
         _ => return None,
     };
-    Some(Inst::Vector(Vector::Narrow { saturate, round: false, amount: 0, shape, high, rd, rn }))
+    Some(Inst::Vector(Vector::Narrow { saturate, fraction: Fraction::Cut, amount: 0, shape, high, rd, rn }))
 }
 
 /// 全ての要素を一つにまとめる命令と、二つの要素を一つにする形。

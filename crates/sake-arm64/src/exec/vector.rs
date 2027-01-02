@@ -117,16 +117,16 @@ pub(super) fn execute(cpu: &mut Cpu, inst: Vector) {
             let value = build(shape, |index| shift(op, amount, shape.lane, Changed { old: of(d, index), n: of(n, index) }, &mut status));
             cpu.set_vector(rd, value);
         }
-        Vector::Narrow { saturate, round, amount, shape, high, rd, rn } => {
+        Vector::Narrow { saturate, fraction, amount, shape, high, rd, rn } => {
             let n = cpu.vector(rn);
             let of = |index| get(n, shape.lane.doubled(), index);
-            let value = build(shape, |index| narrow(saturate, round, amount, shape.lane, of(index), &mut status));
+            let value = build(shape, |index| narrow(saturate, fraction, amount, shape.lane, of(index), &mut status));
             set_narrow(cpu, rd, high, value);
         }
-        Vector::NarrowHigh { op, round, shape, high, rd, rn, rm } => {
+        Vector::NarrowHigh { op, fraction, shape, high, rd, rn, rm } => {
             let (n, m) = (cpu.vector(rn), cpu.vector(rm));
             let of = |value, index| get(value, shape.lane.doubled(), index);
-            let value = build(shape, |index| high_half(op, round, shape.lane, Operands { a: of(n, index), b: of(m, index) }));
+            let value = build(shape, |index| high_half(op, fraction, shape.lane, Operands { a: of(n, index), b: of(m, index) }));
             set_narrow(cpu, rd, high, value);
         }
         Vector::Widen { sign, amount, shape, high, rd, rn } => {

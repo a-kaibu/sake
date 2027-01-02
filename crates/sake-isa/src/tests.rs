@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Access, Addr64, Address, Cause, Gate, MemFault, Sign};
+use super::{Access, Addr64, Address, Alignment, Cause, Fraction, Gate, MemFault, Sign};
 
 /// 端と小さな数の混ざる 64 ビットの数。
 fn edgy() -> impl Strategy<Value = u64> {
@@ -16,6 +16,18 @@ fn wrapped(value: u128, bits: u32) -> u64 {
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// 16 バイトを読む元だけが揃いを求める。
+    #[test]
+    fn only_whole_operands_need_alignment(bytes in prop_oneof![any::<u8>(), Just(16)]) {
+        prop_assert_eq!(Alignment::of_operand(bytes) == Alignment::Sixteen, bytes == 16);
+    }
+
+    /// 丸めるかを表す欄が立っているときだけ丸める。
+    #[test]
+    fn a_rounding_bit_names_the_fraction(set: bool) {
+        prop_assert_eq!(Fraction::rounded_if(set) == Fraction::Rounded, set);
+    }
 
     /// 符号なしを表す欄が立っていなければ符号つきで、逆の見方は欄を裏返すのと同じ。
     #[test]

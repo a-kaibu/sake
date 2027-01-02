@@ -1,6 +1,6 @@
 //! 即値だけずらす命令と、固定小数点の変換の解読。
 
-use sake_isa::Sign;
+use sake_isa::{Sign, Fraction};
 use super::Fields;
 use crate::bits::field;
 use crate::fp::{Fixed, Precision, Rounding};
@@ -38,7 +38,7 @@ pub(super) const fn decode(word: u32, fields: Fields) -> Option<Inst> {
     }
     let (op, amount, single) = match (code, second) {
         (0b00000 | 0b00010 | 0b00100 | 0b00110, _) => {
-            (ShiftOp::Right { sign: Sign::from_unsigned_bit(second), round: code & 0b00100 != 0, accumulate: code & 0b00010 != 0 }, right, wide)
+            (ShiftOp::Right { sign: Sign::from_unsigned_bit(second), fraction: Fraction::rounded_if(code & 0b00100 != 0), accumulate: code & 0b00010 != 0 }, right, wide)
         }
         (0b01000, true) => (ShiftOp::RightInsert, right, wide),
         (0b01010, false) => (ShiftOp::Left, left, wide),
@@ -66,5 +66,5 @@ const fn resize(code: u32, fields: Fields, lane: Lane, amounts: (u32, u32)) -> O
         }
         _ => return None,
     };
-    Some(Inst::Vector(Vector::Narrow { saturate, round: code & 1 == 1, amount: amounts.1, shape, high, rd, rn }))
+    Some(Inst::Vector(Vector::Narrow { saturate, fraction: Fraction::rounded_if(code & 1 == 1), amount: amounts.1, shape, high, rd, rn }))
 }

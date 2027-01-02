@@ -1,6 +1,6 @@
 //! 要素ごとの整数の命令の持ち上げ。意味は参照実行器 (sake-arm64 の `exec/vector.rs` と `simd`) と同じ。
 
-use sake_isa::Sign;
+use sake_isa::{Sign, Fraction};
 use sake_arm64::Vreg;
 use sake_arm64::inst::{AddSub, Lane, LaneOp, Second, Shape, Vector};
 use sake_cpu::inst::sse::Shift;
@@ -84,14 +84,14 @@ impl ArmExec<'_> {
                 let value = self.lane_shift(op, amount, shape, old, n);
                 self.finish(shape, rd, value);
             }
-            Vector::Narrow { saturate, round, amount, shape, high, rd, rn } => {
+            Vector::Narrow { saturate, fraction, amount, shape, high, rd, rn } => {
                 let n = self.v(rn);
                 let from = doubled(shape);
                 let sign = match saturate {
                     Some(kind) => kind.from,
                     None => Sign::Unsigned,
                 };
-                let value = self.right(sign, from.lane, n, amount, round);
+                let value = self.right(sign, from.lane, n, amount, fraction);
                 let value = match saturate {
                     Some(kind) => self.within(kind, shape, value),
                     None => value,
@@ -99,11 +99,11 @@ impl ArmExec<'_> {
                 let value = self.arranged(shape.lane, [value; 2], |at| at.wrapping_mul(2));
                 self.set_narrow(shape, high, rd, value);
             }
-            Vector::NarrowHigh { op, round, shape, high, rd, rn, rm } => {
+            Vector::NarrowHigh { op, fraction, shape, high, rd, rn, rm } => {
                 let (n, m) = (self.v(rn), self.v(rm));
                 let lane = shape.lane.doubled();
                 let mut value = self.both(add_or_sub(op, lane), n, m);
-                if round {
+                if fraction == Fraction::Rounded {
                     let half = self.all(lane, 1u64.wrapping_shl(shape.lane.bits().wrapping_sub(1)));
                     value = self.both(VectorBin::Add(width(lane)), value, half);
                 }

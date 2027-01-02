@@ -2,7 +2,7 @@
 //!
 //! 欄のビットから直に求める。答えが印を立てずに正規化数になる入力でなければ、命令の前で抜ける。
 
-use sake_isa::Sign;
+use sake_isa::{Sign, Fraction};
 use sake_arm64::bits::ones;
 use sake_cpu::ieee::Size;
 use sake_cpu::inst::sse::Shift;
@@ -25,7 +25,7 @@ pub(super) const fn layout(size: Size) -> (u32, u64) {
 impl ArmExec<'_> {
     /// 欄の中の指数の欄の値 (符号のビットも上に残る)。
     fn upper(&mut self, form: Form, n: V128) -> V128 {
-        self.right(Sign::Unsigned, form.shape.lane, n, layout(form.size).0, false)
+        self.right(Sign::Unsigned, form.shape.lane, n, layout(form.size).0, Fraction::Cut)
     }
 
     /// 欄の値が `from` から `to` まで (符号なし) でなければ抜ける。
@@ -43,7 +43,7 @@ impl ArmExec<'_> {
     /// 仮数の欄の上位 `bits` ビット。
     fn leading(&mut self, form: Form, n: V128, bits: u32) -> V128 {
         let lane = form.shape.lane;
-        let shifted = self.right(Sign::Unsigned, lane, n, layout(form.size).0.wrapping_sub(bits), false);
+        let shifted = self.right(Sign::Unsigned, lane, n, layout(form.size).0.wrapping_sub(bits), Fraction::Cut);
         let kept = self.all(lane, ones(bits));
         self.both(VectorBin::And, shifted, kept)
     }
@@ -102,7 +102,7 @@ impl ArmExec<'_> {
         let digits = self.root_digits(scaled);
         let base = self.all(lane, bias.wrapping_mul(3).wrapping_sub(1));
         let answered = self.both(VectorBin::Sub(width(lane)), base, exponent);
-        let answered = self.right(Sign::Unsigned, lane, answered, 1, false);
+        let answered = self.right(Sign::Unsigned, lane, answered, 1, Fraction::Cut);
         self.assembled(form, answered, digits)
     }
 

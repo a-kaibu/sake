@@ -5,7 +5,7 @@
 mod one;
 pub use self::one::{narrow, shift, unary, widen};
 
-use sake_isa::{Operands, Sign};
+use sake_isa::{Operands, Sign, Fraction};
 use crate::bits::{low32, low64, ones, sign_extend, signed128, wide, wide128};
 use crate::fp::{Status, integer_reciprocal, integer_root};
 use crate::inst::{AddSub, Lane, LaneOp, LaneUnary, LongOp, Saturate, ShiftOp, ZeroTest};
@@ -83,13 +83,13 @@ const fn saturate(sign: Sign, lane: Lane, value: i128, status: &mut Status) -> u
     cut(lane, near)
 }
 
-/// 右へずらす。`round` なら、落ちるビットの最上位を足す。
+/// 右へずらす。丸めるなら、落ちるビットの最上位を足す。
 ///
 /// # 契約
 /// - 後: 負の無限大へ丸めた商か、中央を上へ丸めた商 @test(integer_lanes_match_wide_arithmetic)
-const fn right(value: i128, amount: u32, round: bool) -> i128 {
+const fn right(value: i128, amount: u32, fraction: Fraction) -> i128 {
     let half = match amount.checked_sub(1) {
-        Some(top) if round => 1i128.wrapping_shl(top),
+        Some(top) if matches!(fraction, Fraction::Rounded) => 1i128.wrapping_shl(top),
         _ => 0,
     };
     value.wrapping_add(half).wrapping_shr(amount)
@@ -123,11 +123,11 @@ const fn carryless(a: u64, b: u64) -> u64 {
 ///
 /// # 契約
 /// - 後: 幅 `lane` の結果。`saturates` で入らなければ端の値で、QC が積もる @test(integer_lanes_match_wide_arithmetic)
-#[flux_rs::spec(fn((bool, bool), Sign, Lane, i128, i128, &mut Status) -> u64)]
-const fn shift_by((round, saturates): (bool, bool), sign: Sign, lane: Lane, value: i128, amount: i128, status: &mut Status) -> u64 {
+#[flux_rs::spec(fn((Fraction, bool), Sign, Lane, i128, i128, &mut Status) -> u64)]
+const fn shift_by((fraction, saturates): (Fraction, bool), sign: Sign, lane: Lane, value: i128, amount: i128, status: &mut Status) -> u64 {
     let distance = if amount.unsigned_abs() > 100 { 100 } else { low32(low64(amount.unsigned_abs())) };
     if amount < 0 {
-        return cut(lane, right(value, distance, round));
+        return cut(lane, right(value, distance, fraction));
     }
     if distance < lane.bits() {
         let moved = value.wrapping_shl(distance);
@@ -174,7 +174,7 @@ pub const fn binary(op: LaneOp, sign: Sign, lane: Lane, Sources { old, n, m }: S
         LaneOp::MulAdd => base.wrapping_add(a.wrapping_mul(b)),
         LaneOp::MulSub => base.wrapping_sub(a.wrapping_mul(b)),
         LaneOp::PolyMul => wide128(carryless(n, m)).cast_signed(),
-        LaneOp::HalvingAdd { round } => a.wrapping_add(b).wrapping_add(if round { 1 } else { 0 }).wrapping_shr(1),
+        LaneOp::HalvingAdd { fraction } => a.wrapping_add(b).wrapping_add(if matches!(fraction, Fraction::Rounded) { 1 } else { 0 }).wrapping_shr(1),
         LaneOp::HalvingSub => a.wrapping_sub(b).wrapping_shr(1),
         LaneOp::SaturatingAdd => return saturate(sign, lane, a.wrapping_add(b), status),
         LaneOp::SaturatingSub => return saturate(sign, lane, a.wrapping_sub(b), status),
@@ -182,15 +182,15 @@ pub const fn binary(op: LaneOp, sign: Sign, lane: Lane, Sources { old, n, m }: S
         LaneOp::GreaterEqual => return mask(a >= b),
         LaneOp::Equal => return mask(a == b),
         LaneOp::Test => return mask(a & b != 0),
-        LaneOp::Shift { round, saturate } => {
-            return shift_by((round, saturate), sign, lane, a, integer(Sign::Signed, Lane::B, m), status);
+        LaneOp::Shift { fraction, saturate } => {
+            return shift_by((fraction, saturate), sign, lane, a, integer(Sign::Signed, Lane::B, m), status);
         }
         LaneOp::Max => if a > b { a } else { b },
         LaneOp::Min => if a > b { b } else { a },
         LaneOp::Difference => a.wrapping_sub(b).wrapping_abs(),
         LaneOp::DifferenceAdd => base.wrapping_add(a.wrapping_sub(b).wrapping_abs()),
-        LaneOp::DoubleMulHigh { round } => {
-            return saturate(sign, lane, right(a.wrapping_mul(b).wrapping_mul(2), lane.bits(), round), status);
+        LaneOp::DoubleMulHigh { fraction } => {
+            return saturate(sign, lane, right(a.wrapping_mul(b).wrapping_mul(2), lane.bits(), fraction), status);
         }
     };
     cut(lane, value)
@@ -243,11 +243,11 @@ pub const fn widened(op: AddSub, sign: Sign, lane: Lane, Operands { a: n, b: m }
 /// 二倍の幅の和か差の、上半分。
 ///
 /// # 契約
-/// - 後: 幅 `lane` の結果 (`round` なら、落ちるビットの最上位を足してから取る) @test(integer_lanes_match_wide_arithmetic)
+/// - 後: 幅 `lane` の結果 (`fraction` が `Rounded` なら、落ちるビットの最上位を足してから取る) @test(integer_lanes_match_wide_arithmetic)
 #[must_use]
-pub const fn high_half(op: AddSub, round: bool, lane: Lane, Operands { a: n, b: m }: Operands<u64>) -> u64 {
+pub const fn high_half(op: AddSub, fraction: Fraction, lane: Lane, Operands { a: n, b: m }: Operands<u64>) -> u64 {
     let source = lane.doubled();
-    cut(lane, right(add_or_sub(op, integer(Sign::Unsigned, source, n), integer(Sign::Unsigned, source, m)), lane.bits(), round))
+    cut(lane, right(add_or_sub(op, integer(Sign::Unsigned, source, n), integer(Sign::Unsigned, source, m)), lane.bits(), fraction))
 }
 
 #[cfg(test)]

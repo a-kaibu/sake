@@ -7,7 +7,7 @@ use sake_cpu::inst::mmx::Mmx;
 use sake_cpu::inst::sse::{Lane, Xmm};
 use sake_cpu::sse::Mxcsr;
 use sake_cpu::sse::lanes::lane;
-use sake_isa::{Access, Addr64, Bus};
+use sake_isa::{Access, Addr64, Bus, Alignment};
 
 use crate::inst::{MemRef, Other};
 use crate::state::{RegRef, Width};
@@ -54,7 +54,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             && !(op.waits() && old.fpu.pending())
         {
             if let Mmx::ToInts { size: Size::Double, src: Xmm::Mem(_), .. } = op {
-                self.simd_address(mem, 16, true)?;
+                self.simd_address(mem, 16, Alignment::Sixteen)?;
             }
             // MASKMOVQ は、印によらず 8 バイト全てに書けることを調べる。
             if let Mmx::MaskedStore { .. } = op

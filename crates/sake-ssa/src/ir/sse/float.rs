@@ -1,5 +1,6 @@
 //! 浮動小数の演算。
 
+use sake_isa::Fraction;
 use sake_cpu::ieee::Size;
 use sake_cpu::RegBits;
 use sake_cpu::inst::sse::{Lane, Shift};
@@ -58,24 +59,24 @@ pub enum Float {
         /// 変換する整数 (下位の欄から)。
         values: [Value; 2],
     },
-    /// CVTSS2SI・CVTSD2SI (`truncate` なら CVTT の形): 浮動小数点の値を符号つきの 32 ビットの整数にした値を作る
+    /// CVTSS2SI・CVTSD2SI (`fraction` が `Cut` なら CVTT の形): 浮動小数点の値を符号つきの 32 ビットの整数にした値を作る
     /// (結果は作用の値)。
     ToInt {
         /// 単精度か倍精度か。
         size: Size,
         /// 0 への切り捨てか (でなければ MXCSR の丸め)。
-        truncate: bool,
+        fraction: Fraction,
         /// 変換する値の下位 32 ビット。
         low: Value,
         /// 変換する値の上位 32 ビット (単精度では使わない)。
         high: Value,
     },
-    /// CVTPS2PI・CVTTPS2PI (`truncate`) の一方の欄: 二つの単精度の値 `values` (下位から) をまとめて符号つきの 32 ビットの
+    /// CVTPS2PI・CVTTPS2PI (`fraction` が `Cut`) の一方の欄: 二つの単精度の値 `values` (下位から) をまとめて符号つきの 32 ビットの
     /// 整数にし (例外のフラグは両方の分を一度に立てる。#XM で止まるときも x87 は MMX の状態に移る)、`upper` の方を作る (結果は作用の値)。命令はこの作用を欄ごとに
     /// 一つずつ、二つ持つ。
     ToIntPair {
         /// 0 への切り捨てか (でなければ MXCSR の丸め)。
-        truncate: bool,
+        fraction: Fraction,
         /// 変換する二つの値 (下位の欄から)。
         values: [Value; 2],
         /// 上位の欄の結果を作るか。

@@ -4,6 +4,7 @@
 //! (x86-oracle の reserved_x87_encodings_raise_invalid_opcode が実機で確かめる。0x66 つきも同じ)。広く知られた別名 (DC D0+i = FCOM、DF D0+i = FSTP など) は
 //! 本来の命令として読む。
 
+use sake_isa::Fraction;
 use crate::f80::{Function, Integer, Math};
 use crate::inst::Op;
 use crate::inst::x87::{Arith, Constant, Layout, MoveIf, Operand, Real, StatusTo, Unary, X87};
@@ -39,40 +40,40 @@ const fn arith_or_compare(reg: RegBits, src: Operand) -> X87 {
 pub fn memory(opcode: u8, reg: RegBits, mem: crate::inst::MemRef, layout: Layout) -> Result<X87, DecodeError> {
     let real = |real| Operand::Real(mem, real);
     let int = |integer| Operand::Int(mem, integer);
-    let store = |dst, pop, truncate| X87::Store { dst, pop, truncate };
+    let store = |dst, pop, fraction| X87::Store { dst, pop, fraction };
     Ok(match (opcode, reg) {
         (0xD8, _) => arith_or_compare(reg, real(Real::F32)),
         (0xDA, _) => arith_or_compare(reg, int(Integer::I32)),
         (0xDC, _) => arith_or_compare(reg, real(Real::F64)),
         (0xDE, _) => arith_or_compare(reg, int(Integer::I16)),
         (0xD9, 0) => X87::Load(real(Real::F32)),
-        (0xD9, 2) => store(real(Real::F32), false, false),
-        (0xD9, 3) => store(real(Real::F32), true, false),
+        (0xD9, 2) => store(real(Real::F32), false, Fraction::Rounded),
+        (0xD9, 3) => store(real(Real::F32), true, Fraction::Rounded),
         (0xD9, 4) => X87::LoadEnv(mem, layout),
         (0xD9, 5) => X87::LoadControl(mem),
         (0xD9, 6) => X87::StoreEnv(mem, layout),
         (0xD9, 7) => X87::StoreControl(mem),
         (0xDB, 0) => X87::Load(int(Integer::I32)),
-        (0xDB, 1) => store(int(Integer::I32), true, true),
-        (0xDB, 2) => store(int(Integer::I32), false, false),
-        (0xDB, 3) => store(int(Integer::I32), true, false),
+        (0xDB, 1) => store(int(Integer::I32), true, Fraction::Cut),
+        (0xDB, 2) => store(int(Integer::I32), false, Fraction::Rounded),
+        (0xDB, 3) => store(int(Integer::I32), true, Fraction::Rounded),
         (0xDB, 5) => X87::Load(real(Real::F80)),
-        (0xDB, 7) => store(real(Real::F80), true, false),
+        (0xDB, 7) => store(real(Real::F80), true, Fraction::Rounded),
         (0xDD, 0) => X87::Load(real(Real::F64)),
-        (0xDD, 1) => store(int(Integer::I64), true, true),
-        (0xDD, 2) => store(real(Real::F64), false, false),
-        (0xDD, 3) => store(real(Real::F64), true, false),
+        (0xDD, 1) => store(int(Integer::I64), true, Fraction::Cut),
+        (0xDD, 2) => store(real(Real::F64), false, Fraction::Rounded),
+        (0xDD, 3) => store(real(Real::F64), true, Fraction::Rounded),
         (0xDD, 4) => X87::Restore(mem, layout),
         (0xDD, 6) => X87::Save(mem, layout),
         (0xDD, 7) => X87::StoreStatus(StatusTo::Mem(mem)),
         (0xDF, 0) => X87::Load(int(Integer::I16)),
-        (0xDF, 1) => store(int(Integer::I16), true, true),
-        (0xDF, 2) => store(int(Integer::I16), false, false),
-        (0xDF, 3) => store(int(Integer::I16), true, false),
+        (0xDF, 1) => store(int(Integer::I16), true, Fraction::Cut),
+        (0xDF, 2) => store(int(Integer::I16), false, Fraction::Rounded),
+        (0xDF, 3) => store(int(Integer::I16), true, Fraction::Rounded),
         (0xDF, 4) => X87::Load(Operand::Bcd(mem)),
         (0xDF, 5) => X87::Load(int(Integer::I64)),
-        (0xDF, 6) => store(Operand::Bcd(mem), true, false),
-        (0xDF, 7) => store(int(Integer::I64), true, false),
+        (0xDF, 6) => store(Operand::Bcd(mem), true, Fraction::Rounded),
+        (0xDF, 7) => store(int(Integer::I64), true, Fraction::Rounded),
         // 予約 (D9 /1、DB /4・/6、DD /5)。
         _ => return Err(DecodeError::Invalid),
     })
@@ -86,7 +87,7 @@ pub fn memory(opcode: u8, reg: RegBits, mem: crate::inst::MemRef, layout: Layout
 pub fn register(opcode: u8, reg: RegBits, i: RegBits) -> Result<X87, DecodeError> {
     let st = Operand::St(i);
     let compare = |pops, unordered| X87::Compare { src: st, pops, unordered };
-    let store = |pop| X87::Store { dst: st, pop, truncate: false };
+    let store = |pop| X87::Store { dst: st, pop, fraction: Fraction::Rounded };
     let move_if = |cond| X87::MoveIf { cond, src: i };
     Ok(match (opcode, reg) {
         (0xD8 | 0xDC, 2) => compare(0, false),

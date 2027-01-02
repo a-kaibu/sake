@@ -1,5 +1,6 @@
 //! XMM のレーンとメモリのオペランドの読み書き。
 
+use sake_isa::Alignment;
 use sake_cpu::ieee::Size;
 use sake_cpu::inst::sse::Xmm;
 use sake_cpu::inst::{MemRef, Place, Trap};
@@ -9,13 +10,13 @@ use crate::lift::Exec;
 use crate::ir::{Bin, Chunk, Effect, Span, Value};
 
 impl Exec<'_> {
-    /// 二つ目のオペランドの四つの 32 ビットの欄: メモリなら大きさ `span` (`aligned` なら番地が 16 の倍数でなければ #GP)。
+    /// 二つ目のオペランドの四つの 32 ビットの欄: メモリなら大きさ `span` (`alignment` が `Sixteen` なら番地が 16 の倍数でなければ #GP)。
     ///
     /// # 契約
     /// - 後: 四つの欄 (8 バイトの読み出しの上の二つは 0) を読む作用を足し、その値を返す @test(sse_blocks_match_the_reference)
-    #[flux_rs::spec(fn(&mut Self, Xmm, Span, bool) -> [Value; 4])]
-    pub(super) fn whole_operand(&mut self, src: Xmm, span: Span, aligned: bool) -> [Value; 4] {
-        let source = self.sse_source(src, span, aligned);
+    #[flux_rs::spec(fn(&mut Self, Xmm, Span, Alignment) -> [Value; 4])]
+    pub(super) fn whole_operand(&mut self, src: Xmm, span: Span, alignment: Alignment) -> [Value; 4] {
+        let source = self.sse_source(src, span, alignment);
         [0, 1, 2, 3].map(|lane| self.source_lane(source, lane))
     }
 
@@ -39,27 +40,27 @@ impl Exec<'_> {
         }
     }
 
-    /// 大きさ `span` のメモリのオペランドの 32 ビットの欄。`aligned` なら番地が 16 の倍数でなければ #GP。
-    pub(super) fn mem_lanes(&mut self, mem: MemRef, span: Span, aligned: bool) -> alloc::vec::Vec<Value> {
+    /// 大きさ `span` のメモリのオペランドの 32 ビットの欄。`alignment` が `Sixteen` なら番地が 16 の倍数でなければ #GP。
+    pub(super) fn mem_lanes(&mut self, mem: MemRef, span: Span, alignment: Alignment) -> alloc::vec::Vec<Value> {
         let addr = self.address(self.old, mem);
-        self.misaligned(addr, aligned);
+        self.misaligned(addr, alignment);
         let at = self.b.effect(Effect::LoadWide { addr, span });
         (0..span.lanes()).map(|lane| self.b.yielding(Effect::LoadLane { of: at, lane })).collect()
     }
 
-    /// `aligned` なら、番地 `addr` が 16 の倍数でなければ #GP の作用を足す。
-    pub(super) fn misaligned(&mut self, addr: Value, aligned: bool) {
-        if aligned {
+    /// `alignment` が `Sixteen` なら、番地 `addr` が 16 の倍数でなければ #GP の作用を足す。
+    pub(super) fn misaligned(&mut self, addr: Value, alignment: Alignment) {
+        if alignment == Alignment::Sixteen {
             let low = self.b.bin_c(Bin::And, addr, 15);
             self.b.trap(low, Trap::Protection);
         }
     }
 
     /// XMM かメモリの、大きさ `span` のオペランドの欄 (レジスタなら全ての欄の値を読み、`span` の欄の数だけ返す)。
-    pub(super) fn xmm_lanes(&mut self, src: Xmm, span: Span, aligned: bool) -> alloc::vec::Vec<Value> {
+    pub(super) fn xmm_lanes(&mut self, src: Xmm, span: Span, alignment: Alignment) -> alloc::vec::Vec<Value> {
         match src {
             Xmm::Reg(reg) => (0..span.lanes()).map(|lane| self.xmm_load(reg, lane)).collect(),
-            Xmm::Mem(mem) => self.mem_lanes(mem, span, aligned),
+            Xmm::Mem(mem) => self.mem_lanes(mem, span, alignment),
         }
     }
 
@@ -71,7 +72,7 @@ impl Exec<'_> {
             (Size::Single, Xmm::Mem(mem)) => [self.read(Width::W32, Place::Mem(mem)), self.b.c(0)],
             (Size::Double, Xmm::Reg(reg)) => [self.xmm_load(reg, 0), self.xmm_load(reg, 1)],
             (Size::Double, Xmm::Mem(mem)) => {
-                let lanes = self.mem_lanes(mem, Span::Eight, false);
+                let lanes = self.mem_lanes(mem, Span::Eight, Alignment::Any);
                 let zero = self.b.c(0);
                 [lanes.first().copied().absent(Absent::Empty, zero), lanes.get(1).copied().absent(Absent::PastEnd, zero)]
             }
@@ -79,20 +80,20 @@ impl Exec<'_> {
     }
 
     /// XMM かメモリへ書く: レジスタなら `lanes` の欄 (4 つ)、メモリなら `lanes` の欄の数 (2 か 4) の広い書き込み。
-    #[flux_rs::spec(fn(&mut Self, Xmm, &[Value], bool))]
-    pub(super) fn put(&mut self, dst: Xmm, lanes: &[Value], aligned: bool) {
+    #[flux_rs::spec(fn(&mut Self, Xmm, &[Value], Alignment))]
+    pub(super) fn put(&mut self, dst: Xmm, lanes: &[Value], alignment: Alignment) {
         match dst {
             Xmm::Reg(reg) => self.xmm_write(reg, lanes),
-            Xmm::Mem(mem) => self.put_mem(mem, lanes, aligned),
+            Xmm::Mem(mem) => self.put_mem(mem, lanes, alignment),
         }
     }
 
-    /// メモリへ `lanes` を書く: 一つなら 32 ビットの書き込み、二つか四つなら広い書き込み。`aligned` なら番地が
+    /// メモリへ `lanes` を書く: 一つなら 32 ビットの書き込み、二つか四つなら広い書き込み。`alignment` が `Sixteen` なら番地が
     /// 16 の倍数でなければ #GP。
-    #[flux_rs::spec(fn(&mut Self, MemRef, &[Value], bool))]
-    pub(super) fn put_mem(&mut self, mem: MemRef, lanes: &[Value], aligned: bool) {
+    #[flux_rs::spec(fn(&mut Self, MemRef, &[Value], Alignment))]
+    pub(super) fn put_mem(&mut self, mem: MemRef, lanes: &[Value], alignment: Alignment) {
         let addr = self.address(self.old, mem);
-        self.misaligned(addr, aligned);
+        self.misaligned(addr, alignment);
         self.store = Some(match *lanes {
             [a, b] => Effect::StoreWide { addr, chunk: Chunk::Eight([a, b]) },
             [a, b, c, d] => Effect::StoreWide { addr, chunk: Chunk::Sixteen([a, b, c, d]) },

@@ -43,10 +43,10 @@ fn wrap(lane: Lane, value: i128) -> u64 {
     u64::try_from(value.rem_euclid(1i128 << lane.bits())).unwrap()
 }
 
-/// 2^`amount` で割り、`round` なら最も近い整数 (中央は上) へ、でなければ下へ丸める。
-fn quotient(value: i128, amount: u32, round: bool) -> i128 {
+/// 2^`amount` で割り、`fraction` が `Rounded` なら最も近い整数 (中央は上) へ、でなければ下へ丸める。
+fn quotient(value: i128, amount: u32, fraction: Fraction) -> i128 {
     let divisor = 1i128 << amount;
-    value.wrapping_add(if round { divisor >> 1 } else { 0 }).div_euclid(divisor)
+    value.wrapping_add(if fraction == Fraction::Rounded { divisor >> 1 } else { 0 }).div_euclid(divisor)
 }
 
 fn polynomial(a: u64, b: u64) -> u64 {
@@ -77,7 +77,7 @@ proptest! {
 
     #[test]
     fn integer_lanes_match_wide_arithmetic(
-        lane in lanes(), sign in any::<bool>().prop_map(Sign::from_unsigned_bit), old in element(), n in element(), m in element(), amount in 1u32..=64, round in any::<bool>()
+        lane in lanes(), sign in any::<bool>().prop_map(Sign::from_unsigned_bit), old in element(), n in element(), m in element(), amount in 1u32..=64, fraction in any::<bool>().prop_map(Fraction::rounded_if)
     ) {
         let [o, a, b] = [old, n, m].map(|bits| read(sign, lane, bits));
         let (sum, difference) = (a.wrapping_add(b), a.wrapping_sub(b));
@@ -90,8 +90,8 @@ proptest! {
         let holds = |yes: bool| (if yes { ones(lane.bits()) } else { 0 }, false);
         prop_assert_eq!(run(LaneOp::Add), exact(sum));
         prop_assert_eq!(run(LaneOp::Sub), exact(difference));
-        prop_assert_eq!(run(LaneOp::HalvingAdd { round }), exact(quotient(sum, 1, round)));
-        prop_assert_eq!(run(LaneOp::HalvingSub), exact(quotient(difference, 1, false)));
+        prop_assert_eq!(run(LaneOp::HalvingAdd { fraction }), exact(quotient(sum, 1, fraction)));
+        prop_assert_eq!(run(LaneOp::HalvingSub), exact(quotient(difference, 1, Fraction::Cut)));
         prop_assert_eq!(run(LaneOp::SaturatingAdd), clamp(sign, lane, sum));
         prop_assert_eq!(run(LaneOp::SaturatingSub), clamp(sign, lane, difference));
         prop_assert_eq!(run(LaneOp::Greater), holds(a > b));
@@ -107,7 +107,7 @@ proptest! {
         let by = u32::from(m.to_le_bytes()[0].cast_signed().unsigned_abs());
         for saturate in [false, true] {
             let expected = if m.to_le_bytes()[0].cast_signed() < 0 {
-                exact(if by > 65 { if round || a >= 0 { 0 } else { -1 } } else { quotient(a, by, round) })
+                exact(if by > 65 { if fraction == Fraction::Rounded || a >= 0 { 0 } else { -1 } } else { quotient(a, by, fraction) })
             } else if by >= lane.bits() {
                 let end = a.signum().wrapping_mul(1i128 << 100);
                 if saturate { clamp(sign, lane, end) } else { (0, false) }
@@ -116,7 +116,7 @@ proptest! {
             } else {
                 exact(a << by)
             };
-            prop_assert_eq!(run(LaneOp::Shift { round, saturate }), expected);
+            prop_assert_eq!(run(LaneOp::Shift { fraction, saturate }), expected);
         }
 
         if lane != Lane::D {
@@ -126,7 +126,7 @@ proptest! {
             prop_assert_eq!(run(LaneOp::MulAdd), exact(o.wrapping_add(product)));
             prop_assert_eq!(run(LaneOp::MulSub), exact(o.wrapping_sub(product)));
             if sign.is_signed() {
-                prop_assert_eq!(run(LaneOp::DoubleMulHigh { round }), clamp(Sign::Signed, lane, quotient(product.wrapping_mul(2), lane.bits(), round)));
+                prop_assert_eq!(run(LaneOp::DoubleMulHigh { fraction }), clamp(Sign::Signed, lane, quotient(product.wrapping_mul(2), lane.bits(), fraction)));
             }
             let run = |op| {
                 let mut status = Status::CLEAR;
@@ -149,17 +149,17 @@ proptest! {
             }
             prop_assert_eq!(widened(AddSub::Sub, sign, lane, Operands { a: old, b: m }), wrap(double, base.wrapping_sub(b)));
             let halves = read(Sign::Unsigned, double, old).wrapping_add(read(Sign::Unsigned, double, n));
-            prop_assert_eq!(high_half(AddSub::Add, round, lane, Operands { a: old, b: n }), wrap(lane, quotient(halves, lane.bits(), round)));
+            prop_assert_eq!(high_half(AddSub::Add, fraction, lane, Operands { a: old, b: n }), wrap(lane, quotient(halves, lane.bits(), fraction)));
             // 幅を変えるずらし。
             let less = amount & lane.bits().wrapping_sub(1);
             prop_assert_eq!(widen(sign, less, lane, n), wrap(double, a << less));
             let amount = less.wrapping_add(1);
             let mut status = Status::CLEAR;
-            prop_assert_eq!(narrow(None, round, amount, lane, old, &mut status), wrap(lane, quotient(base, amount, round)));
-            let to = if round { sign } else { Sign::Unsigned };
+            prop_assert_eq!(narrow(None, fraction, amount, lane, old, &mut status), wrap(lane, quotient(base, amount, fraction)));
+            let to = if fraction == Fraction::Rounded { sign } else { Sign::Unsigned };
             let kind = Some(Saturate { from: sign, to });
-            let found = narrow(kind, round, amount, lane, old, &mut status);
-            prop_assert_eq!((found, status == Status::SATURATED), clamp(to, lane, quotient(base, amount, round)));
+            let found = narrow(kind, fraction, amount, lane, old, &mut status);
+            prop_assert_eq!((found, status == Status::SATURATED), clamp(to, lane, quotient(base, amount, fraction)));
         }
         if lane == Lane::B {
             prop_assert_eq!(run(LaneOp::PolyMul), (polynomial(n, m) & 0xFF, false));
@@ -172,9 +172,9 @@ proptest! {
             (shift(op, amount, lane, Changed { old, n }, &mut status), status == Status::SATURATED)
         };
         let less = amount & lane.bits().wrapping_sub(1);
-        let moved = quotient(a, less.wrapping_add(1), round);
-        prop_assert_eq!(run(ShiftOp::Right { sign, round, accumulate: false }, less.wrapping_add(1)), exact(moved));
-        prop_assert_eq!(run(ShiftOp::Right { sign, round, accumulate: true }, less.wrapping_add(1)), exact(o.wrapping_add(moved)));
+        let moved = quotient(a, less.wrapping_add(1), fraction);
+        prop_assert_eq!(run(ShiftOp::Right { sign, fraction, accumulate: false }, less.wrapping_add(1)), exact(moved));
+        prop_assert_eq!(run(ShiftOp::Right { sign, fraction, accumulate: true }, less.wrapping_add(1)), exact(o.wrapping_add(moved)));
         prop_assert_eq!(run(ShiftOp::Left, less), exact(a << less));
         for bit in 0..lane.bits() {
             let from = |value: u64, at: u32| value >> at & 1;

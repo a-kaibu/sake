@@ -4,6 +4,7 @@
 //! MMX のレジスタを読み書きする形 (接頭辞の無い 0x60 から 0x7F、0xD0 から 0xFE など) は [`super::mmx`] が解読する。
 //! SSE3 以降の命令は扱わない。
 
+use sake_isa::{Alignment, Fraction};
 use crate::ieee::Size;
 use crate::inst::sse::{Binary, Bits, Convert, Count, Float, Half, Lane, Lanes, Mix, Predicate, Shift, Shuffle, Sse, Way, Xmm};
 use crate::inst::{MemRef, Op, Rep};
@@ -118,8 +119,8 @@ pub fn binary(cur: &mut Cursor<'_>, prefix: Mandatory, opcode: u8) -> Result<Opt
         (0x5A, Mandatory::Rep) => Binary::Resize(Size::Single),
         (0x5A, Mandatory::Repne) => Binary::Resize(Size::Double),
         (0x5B, Mandatory::None) => Binary::Convert(Convert::IntsToSingles),
-        (0x5B, Mandatory::Op) => Binary::Convert(Convert::SinglesToInts(false)),
-        (0x5B, Mandatory::Rep) => Binary::Convert(Convert::SinglesToInts(true)),
+        (0x5B, Mandatory::Op) => Binary::Convert(Convert::SinglesToInts(Fraction::Rounded)),
+        (0x5B, Mandatory::Rep) => Binary::Convert(Convert::SinglesToInts(Fraction::Cut)),
         (0x5C, _) => Binary::Float(Float::Sub, lanes),
         (0x5D, _) => Binary::Float(Float::Min, lanes),
         (0x5E, _) => Binary::Float(Float::Div, lanes),
@@ -130,9 +131,9 @@ pub fn binary(cur: &mut Cursor<'_>, prefix: Mandatory, opcode: u8) -> Result<Opt
         (0xC2, _) => Binary::Float(Float::Compare(Predicate::from_imm(cur.u8()?)), lanes),
         (0xC6, Mandatory::None) => Binary::Shuffle(Shuffle::Singles, cur.u8()?),
         (0xC6, Mandatory::Op) => Binary::Shuffle(Shuffle::Doubles, cur.u8()?),
-        (0xE6, Mandatory::Op) => Binary::Convert(Convert::DoublesToInts(true)),
+        (0xE6, Mandatory::Op) => Binary::Convert(Convert::DoublesToInts(Fraction::Cut)),
         (0xE6, Mandatory::Rep) => Binary::Convert(Convert::IntsToDoubles),
-        (0xE6, Mandatory::Repne) => Binary::Convert(Convert::DoublesToInts(false)),
+        (0xE6, Mandatory::Repne) => Binary::Convert(Convert::DoublesToInts(Fraction::Rounded)),
         _ => return Ok(None),
     }))
 }
@@ -230,9 +231,9 @@ fn float_op(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opcode
         Mandatory::Rep | Mandatory::None | Mandatory::Op => Size::Single,
     };
     Ok(match opcode {
-        0x10 if packed => Sse::Move { aligned: false, way: Way::Load, xmm: reg, other: rm.xmm() },
+        0x10 if packed => Sse::Move { alignment: Alignment::Any, way: Way::Load, xmm: reg, other: rm.xmm() },
         0x10 => Sse::MoveScalar { size: scalar_size, way: Way::Load, xmm: reg, other: rm.xmm() },
-        0x11 if packed => Sse::Move { aligned: false, way: Way::Store, xmm: reg, other: rm.xmm() },
+        0x11 if packed => Sse::Move { alignment: Alignment::Any, way: Way::Store, xmm: reg, other: rm.xmm() },
         0x11 => Sse::MoveScalar { size: scalar_size, way: Way::Store, xmm: reg, other: rm.xmm() },
         0x12 | 0x16 if packed => {
             let half = if opcode == 0x12 { Half::LoadLow } else { Half::LoadHigh };
@@ -243,11 +244,11 @@ fn float_op(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opcode
             Sse::MoveHalf { half, xmm: reg, other: rm.xmm() }
         }
         0x13 | 0x17 if packed => Sse::MoveHalf { half: if opcode == 0x13 { Half::StoreLow } else { Half::StoreHigh }, xmm: reg, other: Xmm::Mem(rm.mem()?) },
-        0x28 if packed => Sse::Move { aligned: true, way: Way::Load, xmm: reg, other: rm.xmm() },
-        0x29 if packed => Sse::Move { aligned: true, way: Way::Store, xmm: reg, other: rm.xmm() },
-        0x2B if packed => Sse::Move { aligned: true, way: Way::Store, xmm: reg, other: Xmm::Mem(rm.mem()?) },
+        0x28 if packed => Sse::Move { alignment: Alignment::Sixteen, way: Way::Load, xmm: reg, other: rm.xmm() },
+        0x29 if packed => Sse::Move { alignment: Alignment::Sixteen, way: Way::Store, xmm: reg, other: rm.xmm() },
+        0x2B if packed => Sse::Move { alignment: Alignment::Sixteen, way: Way::Store, xmm: reg, other: Xmm::Mem(rm.mem()?) },
         0x2A if !packed => Sse::ConvertFromInt { size: scalar_size, dst: reg, src: rm.place(Width::W32) },
-        0x2C | 0x2D if !packed => Sse::ConvertToInt { size: scalar_size, truncate: opcode == 0x2C, dst: RegRef::full(Reg::from_bits(reg)), src: rm.xmm() },
+        0x2C | 0x2D if !packed => Sse::ConvertToInt { size: scalar_size, fraction: Fraction::rounded_if(opcode == 0x2D), dst: RegRef::full(Reg::from_bits(reg)), src: rm.xmm() },
         0x2E | 0x2F if packed => Sse::CompareFlags { size: lanes.size(), signaling: opcode == 0x2F, a: reg, b: rm.xmm() },
         0x50 if packed => Sse::MoveMask { lane: if prefix == Mandatory::Op { Lane::Q } else { Lane::D }, dst: RegRef::full(Reg::from_bits(reg)), src: rm.reg()? },
         _ => return Err(DecodeError::Unsupported),
@@ -265,8 +266,8 @@ fn integer_op(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opco
     }
     Ok(match (prefix, opcode) {
         (Mandatory::Op, 0x6E) => Sse::MoveToXmm { xmm: reg, src: rm.place(Width::W32) },
-        (Mandatory::Op, 0x6F) => Sse::Move { aligned: true, way: Way::Load, xmm: reg, other: src },
-        (Mandatory::Rep, 0x6F) => Sse::Move { aligned: false, way: Way::Load, xmm: reg, other: src },
+        (Mandatory::Op, 0x6F) => Sse::Move { alignment: Alignment::Sixteen, way: Way::Load, xmm: reg, other: src },
+        (Mandatory::Rep, 0x6F) => Sse::Move { alignment: Alignment::Any, way: Way::Load, xmm: reg, other: src },
         (Mandatory::Op, 0x71..=0x73) => {
             let target = rm.reg()?;
             let count = cur.u8()?;
@@ -278,13 +279,13 @@ fn integer_op(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opco
         }
         (Mandatory::Op, 0x7E) => Sse::MoveFromXmm { dst: rm.place(Width::W32), xmm: reg },
         (Mandatory::Rep, 0x7E) => Sse::MoveQuad { way: Way::Load, xmm: reg, other: src },
-        (Mandatory::Op, 0x7F) => Sse::Move { aligned: true, way: Way::Store, xmm: reg, other: src },
-        (Mandatory::Rep, 0x7F) => Sse::Move { aligned: false, way: Way::Store, xmm: reg, other: src },
+        (Mandatory::Op, 0x7F) => Sse::Move { alignment: Alignment::Sixteen, way: Way::Store, xmm: reg, other: src },
+        (Mandatory::Rep, 0x7F) => Sse::Move { alignment: Alignment::Any, way: Way::Store, xmm: reg, other: src },
         (Mandatory::Op, 0xC4) => Sse::InsertWord { dst: reg, src: rm.place(Width::W16), index: cur.u8()? },
         (Mandatory::Op, 0xC5) => Sse::ExtractWord { dst: RegRef::full(Reg::from_bits(reg)), src: rm.reg()?, index: cur.u8()? },
         (Mandatory::Op, 0xD6) => Sse::MoveQuad { way: Way::Store, xmm: reg, other: src },
         (Mandatory::Op, 0xD7) => Sse::MoveMask { lane: Lane::B, dst: RegRef::full(Reg::from_bits(reg)), src: rm.reg()? },
-        (Mandatory::Op, 0xE7) => Sse::Move { aligned: true, way: Way::Store, xmm: reg, other: Xmm::Mem(rm.mem()?) },
+        (Mandatory::Op, 0xE7) => Sse::Move { alignment: Alignment::Sixteen, way: Way::Store, xmm: reg, other: Xmm::Mem(rm.mem()?) },
         (Mandatory::Op, 0xF7) => {
             let mask = rm.reg()?;
             let at = MemRef { seg: prefixes.seg, base: Some(Reg::Edi), index: None, disp: 0, addr: prefixes.addr };

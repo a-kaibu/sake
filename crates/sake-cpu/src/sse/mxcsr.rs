@@ -1,5 +1,6 @@
 //! 制御と状態のレジスタ MXCSR。
 
+use sake_isa::Fraction;
 use crate::f80::{Exceptions, Rounding};
 use crate::ieee::{self, Ieee, IntWidth, Mode, Size};
 use super::{MXCSR_INIT, lane_mask};
@@ -162,9 +163,9 @@ impl Mxcsr {
     /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後)
     /// - 後: 起きた例外をフラグへ足し、変換した値 (範囲の外と NaN は符号のビットだけが 1。幅の上は 0) を返す @test(sse_instructions_match_the_cpu) @test(random_instructions_match_the_cpu)
     /// - 失敗: 変えうる self — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
-    #[flux_rs::spec(fn(&mut Self, Size, bool, u64, IntWidth) -> Result<u64, Exceptions>)]
-    pub fn to_int(&mut self, size: Size, truncate: bool, bits: u64, width: IntWidth) -> Result<u64, Exceptions> {
-        let (result, raised) = ieee::to_int(size, bits & lane_mask(size), self.mode(), truncate, width);
+    #[flux_rs::spec(fn(&mut Self, Size, Fraction, u64, IntWidth) -> Result<u64, Exceptions>)]
+    pub fn to_int(&mut self, size: Size, fraction: Fraction, bits: u64, width: IntWidth) -> Result<u64, Exceptions> {
+        let (result, raised) = ieee::to_int(size, bits & lane_mask(size), self.mode(), fraction, width);
         self.settle(&[Ieee::exact(0, raised)])?;
         Ok(result)
     }

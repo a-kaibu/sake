@@ -3,7 +3,7 @@
 //! 欄のビットから直に求める。広げる向きは、信号を出す NaN でなければ正確で印に関わらない。狭める向きは、答えが半精度の正規化数になる
 //! 入力は最も近い値へ丸め、非正規化数・0・無限大は正確なときに求める。他は命令の前で抜ける。
 
-use sake_isa::Sign;
+use sake_isa::{Sign, Fraction};
 use sake_arm64::Vreg;
 use sake_arm64::bits::ones;
 use sake_arm64::inst::{Lane, Shape};
@@ -133,14 +133,14 @@ impl ArmExec<'_> {
         let rebiased = self.both(VectorBin::Sub(width(lane)), magnitude, rebias);
         let below = self.all(lane, ones(dropped.wrapping_sub(1)));
         let raised = self.both(VectorBin::Add(width(lane)), rebiased, below);
-        let last = self.right(Sign::Unsigned, lane, magnitude, dropped, false);
+        let last = self.right(Sign::Unsigned, lane, magnitude, dropped, Fraction::Cut);
         let last = self.both(VectorBin::And, last, one);
         let raised = self.both(VectorBin::Add(width(lane)), raised, last);
-        let rounded = self.right(Sign::Unsigned, lane, raised, dropped, false);
+        let rounded = self.right(Sign::Unsigned, lane, raised, dropped, Fraction::Cut);
         let rounded = self.packed(Packed::Pick(tiny, [denormal, rounded]));
         let largest = self.all(lane, 0x7C00);
         let rounded = self.packed(Packed::Pick(infinite, [largest, rounded]));
-        let signs = self.right(Sign::Unsigned, lane, n, lane.bits().wrapping_sub(16), false);
+        let signs = self.right(Sign::Unsigned, lane, n, lane.bits().wrapping_sub(16), Fraction::Cut);
         let kept = self.all(lane, 0x8000);
         let signs = self.both(VectorBin::And, signs, kept);
         let half = self.both(VectorBin::Or, rounded, signs);

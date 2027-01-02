@@ -1,6 +1,6 @@
 //! ビットの並びを要素ごとに調べる演算: 先頭のビットの数え上げと、繰り上がりのない積。
 
-use sake_isa::Sign;
+use sake_isa::{Sign, Fraction};
 use sake_arm64::inst::Lane;
 use sake_cpu::inst::sse::Shift;
 use crate::ir::V128;
@@ -14,7 +14,7 @@ impl ArmExec<'_> {
     pub(super) fn leading_zeros(&mut self, lane: Lane, mut value: V128) -> V128 {
         let mut by = 1;
         while by < lane.bits() {
-            let lower = self.right(Sign::Unsigned, lane, value, by, false);
+            let lower = self.right(Sign::Unsigned, lane, value, by, Fraction::Cut);
             value = self.both(VectorBin::Or, value, lower);
             by = by.wrapping_shl(1);
         }
@@ -31,7 +31,7 @@ impl ArmExec<'_> {
     /// 要素ごとの、符号のビットに続く同じビットの数。
     pub(super) fn leading_signs(&mut self, lane: Lane, value: V128) -> V128 {
         // 隣のビットとの違いは、符号のビットが必ず 0 で、続く同じビットの数だけ 0 が後に並ぶ。
-        let shifted = self.right(Sign::Signed, lane, value, 1, false);
+        let shifted = self.right(Sign::Signed, lane, value, 1, Fraction::Cut);
         let changes = self.both(VectorBin::Xor, value, shifted);
         let zeros = self.leading_zeros(lane, changes);
         let one = self.all(lane, 1);
@@ -42,7 +42,7 @@ impl ArmExec<'_> {
     pub(super) fn bit_mask(&mut self, lane: Lane, value: V128, at: u32) -> V128 {
         let top = lane.bits().wrapping_sub(1);
         let raised = self.moved(Shift::Left, lane, value, top.wrapping_sub(at));
-        self.right(Sign::Signed, lane, raised, top, false)
+        self.right(Sign::Signed, lane, raised, top, Fraction::Cut)
     }
 
     /// 要素ごとの繰り上がりのない積の、要素の幅の下位。

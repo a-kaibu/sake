@@ -1,6 +1,6 @@
 //! 要素ごとの 2 オペランドの演算。
 
-use sake_isa::Sign;
+use sake_isa::{Sign, Fraction};
 use sake_arm64::Vreg;
 use sake_arm64::inst::{Lane, LaneOp, Shape, VectorLogic};
 use sake_cpu::inst::sse::Shift;
@@ -47,19 +47,19 @@ impl ArmExec<'_> {
                 self.both(VectorBin::Sub(width(lane)), d, product)
             }
             // a + b = 2 (a & b) + (a ^ b) = 2 (a | b) − (a ^ b)。
-            LaneOp::HalvingAdd { round } => match tiny(lane) {
-                Some(tiny) if round && !sign.is_signed() => self.both(VectorBin::Average(tiny), n, m),
+            LaneOp::HalvingAdd { fraction } => match tiny(lane) {
+                Some(tiny) if fraction == Fraction::Rounded && !sign.is_signed() => self.both(VectorBin::Average(tiny), n, m),
                 Some(_) | None => {
                     let apart = self.both(VectorBin::Xor, n, m);
-                    let apart = self.right(sign, lane, apart, 1, false);
-                    let shared = self.both(if round { VectorBin::Or } else { VectorBin::And }, n, m);
-                    self.both(if round { VectorBin::Sub(width(lane)) } else { add }, shared, apart)
+                    let apart = self.right(sign, lane, apart, 1, Fraction::Cut);
+                    let shared = self.both(if fraction == Fraction::Rounded { VectorBin::Or } else { VectorBin::And }, n, m);
+                    self.both(if fraction == Fraction::Rounded { VectorBin::Sub(width(lane)) } else { add }, shared, apart)
                 }
             },
             // a − b = (a ^ b) − 2 (!a & b)。
             LaneOp::HalvingSub => {
                 let apart = self.both(VectorBin::Xor, n, m);
-                let apart = self.right(sign, lane, apart, 1, false);
+                let apart = self.right(sign, lane, apart, 1, Fraction::Cut);
                 let borrowed = self.both(VectorBin::AndNot, m, n);
                 self.both(VectorBin::Sub(width(lane)), apart, borrowed)
             }
@@ -82,9 +82,9 @@ impl ArmExec<'_> {
                 let distance = self.distance(sign, lane, n, m);
                 self.both(add, d, distance)
             }
-            LaneOp::DoubleMulHigh { round } => self.double_high(round, shape, n, m)?,
+            LaneOp::DoubleMulHigh { fraction } => self.double_high(fraction, shape, n, m)?,
             LaneOp::PolyMul => self.carryless_product(lane, lane, n, m),
-            LaneOp::Shift { round, saturate } => self.variable_shift(sign, shape, (round, saturate), n, m),
+            LaneOp::Shift { fraction, saturate } => self.variable_shift(sign, shape, (fraction, saturate), n, m),
         })
     }
 
@@ -108,13 +108,13 @@ impl ArmExec<'_> {
     }
 
     /// 二倍の積の上位の半分 (SQDMULH・SQRDMULH)。溢れるのは最小の値の二乗だけで、そのとき答えが最小の値になる。
-    pub(super) fn double_high(&mut self, round: bool, shape: Shape, a: V128, b: V128) -> Option<V128> {
+    pub(super) fn double_high(&mut self, fraction: Fraction, shape: Shape, a: V128, b: V128) -> Option<V128> {
         let (narrow, lane) = (short(shape.lane)?, shape.lane.doubled());
         let add = VectorBin::Add(width(lane));
         let halves = [Half::Low, Half::High].map(|half| {
             let product = self.both(VectorBin::MulLong(Sign::Signed, half, narrow), a, b);
             let twice = self.both(add, product, product);
-            if !round {
+            if fraction == Fraction::Cut {
                 return twice;
             }
             let bias = self.all(lane, 1u64.wrapping_shl(shape.lane.bits().wrapping_sub(1)));
@@ -142,7 +142,7 @@ impl ArmExec<'_> {
         }
         let (to, bits) = (lane.doubled(), lane.bits());
         let raised = self.moved(Shift::Left, to, n, bits);
-        let (firsts, seconds) = (self.right(sign, to, raised, bits, false), self.right(sign, to, n, bits, false));
+        let (firsts, seconds) = (self.right(sign, to, raised, bits, Fraction::Cut), self.right(sign, to, n, bits, Fraction::Cut));
         self.both(VectorBin::Add(width(to)), firsts, seconds)
     }
 }

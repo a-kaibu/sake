@@ -1,6 +1,6 @@
 //! 要素の幅が変わる演算、単項の演算、シフト。
 
-use sake_isa::Sign;
+use sake_isa::{Sign, Fraction};
 use sake_arm64::bits::ones;
 use sake_arm64::inst::{AddSub, Lane, LaneUnary, LongOp, Saturate, Shape, ShiftOp, ZeroTest};
 use sake_cpu::inst::sse::Shift;
@@ -101,13 +101,13 @@ impl ArmExec<'_> {
     pub(super) fn lane_shift(&mut self, op: ShiftOp, amount: u32, shape: Shape, old: V128, n: V128) -> V128 {
         let lane = shape.lane;
         match op {
-            ShiftOp::Right { sign, round, accumulate } => {
-                let value = self.right(sign, lane, n, amount, round);
+            ShiftOp::Right { sign, fraction, accumulate } => {
+                let value = self.right(sign, lane, n, amount, fraction);
                 if accumulate { self.both(VectorBin::Add(width(lane)), old, value) } else { value }
             }
             ShiftOp::RightInsert | ShiftOp::LeftInsert => {
                 let (value, written) = if op == ShiftOp::RightInsert {
-                    (self.right(Sign::Unsigned, lane, n, amount, false), ones(lane.bits().wrapping_sub(amount)))
+                    (self.right(Sign::Unsigned, lane, n, amount, Fraction::Cut), ones(lane.bits().wrapping_sub(amount)))
                 } else {
                     (self.moved(Shift::Left, lane, n, amount), !ones(amount))
                 };
@@ -118,7 +118,7 @@ impl ArmExec<'_> {
             ShiftOp::LeftSaturate(Saturate { from, to }) => {
                 let value = self.moved(Shift::Left, lane, n, amount);
                 // 戻して元の値にならなければ溢れた。符号なしへの飽和では、負の値も溢れる。
-                let back = self.right(to, lane, value, amount, false);
+                let back = self.right(to, lane, value, amount, Fraction::Cut);
                 let over = self.differs(lane, back, n);
                 if to.is_signed() {
                     self.raise(shape, over);
@@ -130,7 +130,7 @@ impl ArmExec<'_> {
                     self.raise(shape, over);
                     return full;
                 }
-                let negative = self.right(Sign::Signed, lane, n, lane.bits(), false);
+                let negative = self.right(Sign::Signed, lane, n, lane.bits(), Fraction::Cut);
                 let over = self.both(VectorBin::Or, over, negative);
                 self.raise(shape, over);
                 self.both(VectorBin::AndNot, full, negative)

@@ -1,6 +1,6 @@
 //! 要素ごとの整数の命令。
 
-use sake_isa::Sign;
+use sake_isa::{Sign, Fraction};
 use super::AddSub;
 use crate::fp::Precision;
 use crate::state::Vreg;
@@ -196,7 +196,7 @@ pub enum Vector {
         /// 飽和の仕方。無ければ下位を取る。
         saturate: Option<Saturate>,
         /// 丸めるか。
-        round: bool,
+        fraction: Fraction,
         /// ずらす量。
         amount: u32,
         /// 結果の形。
@@ -213,7 +213,7 @@ pub enum Vector {
         /// 演算。
         op: AddSub,
         /// 丸めるか。
-        round: bool,
+        fraction: Fraction,
         /// 結果の形。
         shape: Shape,
         /// 書き込み先の上半分に書き、下半分を残すか。

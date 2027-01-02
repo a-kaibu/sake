@@ -134,7 +134,7 @@ impl Exec<'_> {
         self.set_reg(reg, swapped);
     }
 
-    /// 累算器を割る (DIV・IDIV、`signed` なら IDIV)。0 で割るか商が収まらなければ #DE の作用で、命令の前の
+    /// 累算器を割る (DIV・IDIV、`sign` が `Signed` なら IDIV)。0 で割るか商が収まらなければ #DE の作用で、命令の前の
     /// 状態で抜ける。
     ///
     /// # 契約
@@ -154,7 +154,7 @@ impl Exec<'_> {
         self.set_part(high, divided.remainder);
     }
 
-    /// 累算器 (AL・AX・EAX) と `src` を掛け (`signed` なら符号つき)、積の下位を累算器へ、上位を AH・DX・EDX へ置く。
+    /// 累算器 (AL・AX・EAX) と `src` を掛け (`sign` が `Signed` なら符号つき)、積の下位を累算器へ、上位を AH・DX・EDX へ置く。
     ///
     /// # 契約
     /// - 後: 参照実行器の MUL・IMUL (オペランド一つ) と同じ: 累算器に積の下位、AH・DX・EDX に上位、CF・OF は積が下位に収まらなければ立ち、他の状態フラグは 0 @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference)

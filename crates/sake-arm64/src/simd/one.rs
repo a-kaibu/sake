@@ -1,18 +1,19 @@
 //! 要素を一つだけ読む演算: 幅を変える・ずらす・符号や数を調べる。
 
+use sake_isa::Fraction;
 use super::*;
 
 /// 二倍の幅の `n` を右へずらして、幅 `lane` にする。
 ///
 /// # 契約
 /// - 後: 下位を取るか、飽和した結果。飽和したら QC が積もる @test(integer_lanes_match_wide_arithmetic)
-#[flux_rs::spec(fn(Option<Saturate>, bool, u32, Lane, u64, &mut Status) -> u64)]
-pub const fn narrow(kind: Option<Saturate>, round: bool, amount: u32, lane: Lane, n: u64, status: &mut Status) -> u64 {
+#[flux_rs::spec(fn(Option<Saturate>, Fraction, u32, Lane, u64, &mut Status) -> u64)]
+pub const fn narrow(kind: Option<Saturate>, fraction: Fraction, amount: u32, lane: Lane, n: u64, status: &mut Status) -> u64 {
     let source = lane.doubled();
     match kind {
-        None => cut(lane, right(integer(Sign::Unsigned, source, n), amount, round)),
+        None => cut(lane, right(integer(Sign::Unsigned, source, n), amount, fraction)),
         Some(Saturate { from, to }) => {
-            saturate(to, lane, right(integer(from, source, n), amount, round), status)
+            saturate(to, lane, right(integer(from, source, n), amount, fraction), status)
         }
     }
 }
@@ -34,13 +35,13 @@ pub const fn widen(sign: Sign, amount: u32, lane: Lane, n: u64) -> u64 {
 pub const fn shift(op: ShiftOp, amount: u32, lane: Lane, Changed { old, n }: Changed, status: &mut Status) -> u64 {
     let plain = integer(Sign::Unsigned, lane, n);
     match op {
-        ShiftOp::Right { sign, round, accumulate } => {
-            let moved = right(integer(sign, lane, n), amount, round);
+        ShiftOp::Right { sign, fraction, accumulate } => {
+            let moved = right(integer(sign, lane, n), amount, fraction);
             cut(lane, if accumulate { moved.wrapping_add(integer(Sign::Unsigned, lane, old)) } else { moved })
         }
         ShiftOp::RightInsert => {
             let written = ones(lane.bits().wrapping_sub(amount));
-            cut(lane, right(plain, amount, false)) | (old & !written)
+            cut(lane, right(plain, amount, Fraction::Cut)) | (old & !written)
         }
         ShiftOp::Left => cut(lane, plain.wrapping_shl(amount)),
         ShiftOp::LeftInsert => cut(lane, plain.wrapping_shl(amount)) | (old & ones(amount)),

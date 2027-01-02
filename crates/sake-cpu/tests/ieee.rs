@@ -1,7 +1,7 @@
 //! IEEE の単精度・倍精度の算術 (`sake_cpu::ieee`)。全ての丸め方と例外のフラグは checks/x86-oracle が実 CPU と
 //! 比べる。ここは最も近い値への丸めの値をホストの浮動小数点と、例外のフラグを手で確かめた値と比べる。
 
-use sake_isa::Operands;
+use sake_isa::{Operands, Fraction};
 use proptest::prelude::*;
 use sake_cpu::f80::{Exceptions, Rounding};
 use sake_cpu::ieee::{self, IntWidth, Mode, Size};
@@ -113,14 +113,14 @@ fn ieee_arithmetic_matches_the_reference_cases() {
     assert_eq!(ieee::min_max(Size::Double, Operands { a: quiet, b: one }, false, N).bits, one);
     assert_eq!(ieee::min_max(Size::Double, Operands { a: 1 << 63, b: 0 }, false, N).bits, 0);
     // 整数への変換: 範囲の外は不定値、0 の方向への切り捨て。
-    assert_eq!(ieee::to_int(Size::Double, 2_147_483_648.0_f64.to_bits(), N, false, IntWidth::Dword), (0x8000_0000, Exceptions::INVALID));
-    assert_eq!(ieee::to_int(Size::Double, (-2_147_483_648.0_f64).to_bits(), N, false, IntWidth::Dword), (0x8000_0000, NONE));
-    assert_eq!(ieee::to_int(Size::Double, 2.5f64.to_bits(), N, false, IntWidth::Dword), (2, PE));
-    assert_eq!(ieee::to_int(Size::Double, 2_147_483_648.0_f64.to_bits(), N, false, IntWidth::Qword), (0x8000_0000, NONE));
-    assert_eq!(ieee::to_int(Size::Double, 9_223_372_036_854_775_808.0_f64.to_bits(), N, false, IntWidth::Qword), (1 << 63, Exceptions::INVALID));
-    assert_eq!(ieee::to_int(Size::Double, (-9_223_372_036_854_775_808.0_f64).to_bits(), N, false, IntWidth::Qword), (1 << 63, NONE));
-    assert_eq!(ieee::to_int(Size::Double, (-2.7f64).to_bits(), N, true, IntWidth::Qword), (u64::MAX - 1, PE));
-    assert_eq!(ieee::to_int(Size::Double, (-2.7f64).to_bits(), N, true, IntWidth::Dword), (0xFFFF_FFFE, PE));
+    assert_eq!(ieee::to_int(Size::Double, 2_147_483_648.0_f64.to_bits(), N, Fraction::Rounded, IntWidth::Dword), (0x8000_0000, Exceptions::INVALID));
+    assert_eq!(ieee::to_int(Size::Double, (-2_147_483_648.0_f64).to_bits(), N, Fraction::Rounded, IntWidth::Dword), (0x8000_0000, NONE));
+    assert_eq!(ieee::to_int(Size::Double, 2.5f64.to_bits(), N, Fraction::Rounded, IntWidth::Dword), (2, PE));
+    assert_eq!(ieee::to_int(Size::Double, 2_147_483_648.0_f64.to_bits(), N, Fraction::Rounded, IntWidth::Qword), (0x8000_0000, NONE));
+    assert_eq!(ieee::to_int(Size::Double, 9_223_372_036_854_775_808.0_f64.to_bits(), N, Fraction::Rounded, IntWidth::Qword), (1 << 63, Exceptions::INVALID));
+    assert_eq!(ieee::to_int(Size::Double, (-9_223_372_036_854_775_808.0_f64).to_bits(), N, Fraction::Rounded, IntWidth::Qword), (1 << 63, NONE));
+    assert_eq!(ieee::to_int(Size::Double, (-2.7f64).to_bits(), N, Fraction::Cut, IntWidth::Qword), (u64::MAX - 1, PE));
+    assert_eq!(ieee::to_int(Size::Double, (-2.7f64).to_bits(), N, Fraction::Cut, IntWidth::Dword), (0xFFFF_FFFE, PE));
     assert_eq!(ieee::from_int(Size::Single, 16_777_217, N), ieee::Ieee { bits: u64::from(16_777_216.0f32.to_bits()), raised: PE, tiny: false, rounded: true });
 }
 

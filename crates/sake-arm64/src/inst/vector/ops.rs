@@ -1,6 +1,6 @@
 //! 要素ごとの演算の種類。
 
-use sake_isa::Sign;
+use sake_isa::{Sign, Fraction};
 use super::AddSub;
 
 /// 三つのレジスタのビットごとの演算。
@@ -39,10 +39,10 @@ pub enum LaneOp {
     MulSub,
     /// 桁上がりの無い積の下位。
     PolyMul,
-    /// 和の半分 (`round` なら 1 を足してから)。
+    /// 和の半分 (`fraction` が `Rounded` なら 1 を足してから)。
     HalvingAdd {
         /// 丸めるか。
-        round: bool,
+        fraction: Fraction,
     },
     /// 差の半分。
     HalvingSub,
@@ -61,7 +61,7 @@ pub enum LaneOp {
     /// 相手の下位 8 ビット (符号つき) だけ左へずらす。
     Shift {
         /// 右へずらすとき丸めるか。
-        round: bool,
+        fraction: Fraction,
         /// 飽和するか。
         saturate: bool,
     },
@@ -76,7 +76,7 @@ pub enum LaneOp {
     /// 積の二倍の上位。飽和する。
     DoubleMulHigh {
         /// 丸めるか。
-        round: bool,
+        fraction: Fraction,
     },
 }
 
@@ -139,7 +139,7 @@ pub enum LaneUnary {
         /// 飽和するか。
         saturate: bool,
     },
-    /// 元の値に、符号の扱いが逆の値を足して飽和する (SUQADD・USQADD)。`signed` は元の値と結果が符号つきか。
+    /// 元の値に、符号の扱いが逆の値を足して飽和する (SUQADD・USQADD)。`sign` は元の値と結果が符号つきか。
     AddMixed {
         /// 元の値と結果が符号つきか。
         sign: Sign,
@@ -160,7 +160,7 @@ pub enum ShiftOp {
         /// 符号つきか。
         sign: Sign,
         /// 丸めるか。
-        round: bool,
+        fraction: Fraction,
         /// 元の値に足すか。
         accumulate: bool,
     },

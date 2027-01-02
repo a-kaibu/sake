@@ -88,6 +88,46 @@ impl Sign {
     }
 }
 
+/// 整数に収まらない下の部分 (小数部や、右へずらして出るビット) の扱い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Fraction {
+    /// 捨てる。
+    Cut,
+    /// 命令か制御レジスタの決めた向きに丸める。
+    Rounded,
+}
+
+impl Fraction {
+    /// 命令の、丸めるかを表す欄の読み方。
+    ///
+    /// # 契約
+    /// - 後: 立っていれば丸める @test(a_rounding_bit_names_the_fraction)
+    #[must_use]
+    pub const fn rounded_if(set: bool) -> Self {
+        if set { Self::Rounded } else { Self::Cut }
+    }
+}
+
+/// 16 バイトのメモリの番地に求める揃い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Alignment {
+    /// 16 の倍数。違えば例外。
+    Sixteen,
+    /// どの番地でもよい。
+    Any,
+}
+
+impl Alignment {
+    /// 二項演算のメモリの元に求める揃い。読む大きさが 16 バイトのときだけ揃いが要る。
+    ///
+    /// # 契約
+    /// - 後: 16 バイトは 16 の倍数、他はどの番地でもよい @test(only_whole_operands_need_alignment)
+    #[must_use]
+    pub const fn of_operand(bytes: u8) -> Self {
+        if bytes == 16 { Self::Sixteen } else { Self::Any }
+    }
+}
+
 /// メモリへのアクセスの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Access {
