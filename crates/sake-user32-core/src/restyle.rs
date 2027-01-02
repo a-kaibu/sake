@@ -5,6 +5,7 @@ mod tests;
 
 use crate::styles::{WS_CAPTION, WS_VISIBLE};
 use crate::template::Styles;
+use crate::winframe::WS_EX_LAYERED;
 
 /// WS_CHILD。
 pub const WS_CHILD: u32 = 0x4000_0000;
@@ -175,14 +176,14 @@ pub const fn child_rewrite(Change { old, new }: Change, style: u32) -> Option<Ex
 /// exstyle)。WS_EX_WINDOWEDGE は外しても残り、知らせるのは外した値 (guest/oncecapstyle.golden の second の前の様式)。
 ///
 /// # 契約
-/// - 拒む: 今と同じ拡張様式 (guest/ownedform.golden の exstyle) か、WS_EX_ACCEPTFILES を替えるか WS_EX_WINDOWEDGE を外す形か、最前面でないウィンドウの今の拡張様式に WS_EX_TOPMOST を足す形の他 (測っていない) は `None` @test(extended_styles_change_only_accepted_bits) @kani(user_ex_style_rewrite)
+/// - 拒む: 今と同じ拡張様式 (guest/ownedform.golden の exstyle) か、WS_EX_ACCEPTFILES か WS_EX_LAYERED を替えるか WS_EX_WINDOWEDGE を外す形か、最前面でないウィンドウの今の拡張様式に WS_EX_TOPMOST を足す形の他 (測っていない) は `None` @test(extended_styles_change_only_accepted_bits) @kani(user_ex_style_rewrite)
 /// - 後: 上の二つの拡張様式 @test(sake::guests oncecapstyle::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows)
 #[must_use]
 pub const fn ex_style_rewrite(Change { old, new }: Change) -> Option<ExStyles> {
     let edge = old & WS_EX_WINDOWEDGE;
     if old & WS_EX_TOPMOST == 0 && new == old | WS_EX_TOPMOST {
         Some(ExStyles { told: old, stored: old })
-    } else if (old ^ (new | edge)) & !WS_EX_ACCEPTFILES == 0 {
+    } else if (old ^ (new | edge)) & !(WS_EX_ACCEPTFILES | WS_EX_LAYERED) == 0 {
         Some(ExStyles { told: new, stored: new | edge })
     } else {
         None

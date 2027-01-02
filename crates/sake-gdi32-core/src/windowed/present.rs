@@ -1,5 +1,6 @@
 //! 描いた面をホストへ見せる。
 
+use sake_geom::Size;
 use sake_host::screen::Viewer;
 use sake_host::{Border, Frame, Output, Shown};
 use sake_num::host_len;
@@ -8,6 +9,7 @@ use sake_winapi::args::Hwnd;
 use super::WindowSurfaces;
 use super::area::layout_of;
 use super::frame::FrameLayer;
+use super::layered::{Blend, Seen, overlap, unkeyed};
 
 impl WindowSurfaces {
     /// ウィンドウ `hwnd` の面に描いた画素があれば、場所か大きさが変わったので同じ画素をもう一度見せる印を付ける。
@@ -50,10 +52,24 @@ impl WindowSurfaces {
         if self.style_hidden(root) {
             return;
         }
+        let blend = match self.layers.seen(root) {
+            Seen::Plain => Blend::default(),
+            Seen::Unset => return,
+            Seen::Blended(blend) => blend,
+        };
         let Some(client) = self.windows.get(&root).map(|window| window.client) else { return };
         if let Some(layout) = layout_of(client) {
             let shown = shown.sized(host_len(layout.bytes()));
-            viewer.outputs.push(Output::Frame(Frame { window: root.0, left: client.left, top: client.top, width: layout.width(), height: layout.height(), at: viewer.now, shown, shape: self.outline(root) }));
+            let size = Size { width: layout.width(), height: layout.height() };
+            let mut shape = self.outline(root);
+            if let Some(key) = blend.keyed() {
+                let seen = unkeyed(size, &shown.pixels(), key);
+                shape = Some(match shape {
+                    Some(within) => overlap(&within, &seen).into(),
+                    None => seen.into(),
+                });
+            }
+            viewer.outputs.push(Output::Frame(Frame { window: root.0, left: client.left, top: client.top, width: size.width, height: size.height, at: viewer.now, shown, shape, alpha: blend.opacity() }));
         }
         if let Some(layer) = self.frames.get_mut(&root) {
             let (rect, shown) = (layer.rect, layer.take_unshown());

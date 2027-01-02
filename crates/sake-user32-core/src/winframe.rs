@@ -29,6 +29,17 @@ pub const WS_EX_CONTROLPARENT: u32 = 0x0001_0000;
 pub const WS_EX_APPWINDOW: u32 = 0x0004_0000;
 /// WS_EX_LAYERED。重ね方の様式で、枠には関わらない。
 pub const WS_EX_LAYERED: u32 = 0x0008_0000;
+
+/// 枠の無いポップアップを作れると測った拡張の様式か。
+///
+/// # 契約
+/// - 後: WS_EX_LAYERED の他が、無いか WS_EX_TOPMOST だけか WS_EX_TOOLWINDOW だけなら真 @test(a_bare_popup_takes_one_measured_style) @test(sake::guests layered::the_default_host_matches_windows)
+#[must_use]
+#[flux_rs::spec(fn(u32) -> bool)]
+pub const fn bare_popup(ex_style: u32) -> bool {
+    let rest = ex_style & !WS_EX_LAYERED;
+    rest == 0 || rest == WS_EX_TOPMOST || rest == WS_EX_TOOLWINDOW
+}
 /// 様式の下の語。意味はウィンドウのクラスが決め (TTS_* など)、枠には関わらない (guest/tooltip.golden)。
 pub const CLASS_STYLES: u32 = 0xFFFF;
 /// 枠の幅を決める様式と、枠に関わらない様式 (これら以外の様式の枠は測っていない)。

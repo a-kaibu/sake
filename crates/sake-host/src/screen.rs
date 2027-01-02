@@ -33,6 +33,8 @@ pub struct Frame {
     pub shown: Shown,
     /// 画面に在る所 (クライアントの座標の長方形の並び。SetWindowRgn)。`None` は全体。外の画素は画面に出さず、後ろが見える。
     pub shape: Option<Box<[Rect<i32>]>>,
+    /// 画面の不透明さ (SetLayeredWindowAttributes の LWA_ALPHA)。255 は不透明で、0 は後ろだけが見える。
+    pub alpha: u8,
 }
 
 /// 互換層が見せた枠: GetWindowDC の DC でウィンドウの枠 (クライアントの外) に描いた画素。
@@ -81,7 +83,7 @@ impl Border {
                 None => [blue, green, red, 0],
             });
         }
-        Frame { window: self.window, left: self.left, top: self.top, width: self.width, height: self.height, at: self.at.max(frame.at), shown: Shown::Pixels(whole), shape: frame.shape.clone() }
+        Frame { window: self.window, left: self.left, top: self.top, width: self.width, height: self.height, at: self.at.max(frame.at), shown: Shown::Pixels(whole), shape: frame.shape.clone(), alpha: frame.alpha }
     }
 }
 

@@ -230,6 +230,20 @@ fn a_child_is_inside_every_region_above_it() {
     assert_eq!(windows.shape(named(1)), None);
 }
 
+proptest! {
+    /// 全く透けるウィンドウはどの点も当たらず、戻すと長方形の中が当たる。
+    #[test]
+    fn a_clear_window_covers_nothing(x in 0..200i32, y in 0..200i32) {
+        let (mut windows, mut surfaces) = (Windows::default(), WindowSurfaces::new(Screen::default()));
+        windows.open(&mut surfaces, named(0), window(rect(100, 100, 50, 40), true, Family::Top, Vec::new()));
+        let at = Point { x, y };
+        windows.set_clear(named(0), true);
+        prop_assert!(!windows.covers(named(0), at));
+        windows.set_clear(named(0), false);
+        prop_assert_eq!(windows.covers(named(0), at), (100..150).contains(&x) && (100..140).contains(&y));
+    }
+}
+
 /// 点 `at` が `area` の中か。
 fn holds(area: Rect<i32>, at: Point<i32>) -> bool {
     at.x >= area.left && at.x < area.right && at.y >= area.top && at.y < area.bottom
