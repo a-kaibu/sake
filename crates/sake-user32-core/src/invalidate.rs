@@ -15,7 +15,7 @@ mod tests;
 use sake_core::end::{Broken, Case};
 use sake_geom::{Point, Rect, Size};
 use sake_raster::gdi::region::{Area, Mode, combine_scanline};
-use sake_winapi::args::{Bool32, Flags, Hrgn, Hwnd};
+use sake_winapi::args::{Bool32, Hwnd};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::{FALSE, TRUE};
@@ -78,13 +78,25 @@ pub fn client_area(windows: &Windows, hwnd: Hwnd) -> Result<Area, Broken> {
 /// # 契約
 /// - 後: 見えないウィンドウは変えない。見えるウィンドウと、その下に描く見える子孫の、クライアントの中の `areas` を足すか減らす。足した子孫は枠と背景も描き直す。空になれば消去の印を降ろす @test(a_rectangle_is_clipped_to_the_client) @test(sake::guests validate::the_default_host_matches_windows) @test(sake::guests validatemore::the_default_host_matches_windows) @test(sake::guests clipchild::the_default_host_matches_windows)
 pub fn change(windows: &Windows, paints: &mut Paints, hwnd: Hwnd, areas: &[Area], change: Change) -> Result<(), Broken> {
+    change_reaching(windows, paints, hwnd, areas, change, &windows.overdrawn(hwnd))
+}
+
+/// [`change`] の、子孫の選び方を渡すもの: 変えるのは `hwnd` と `reached` (親が先の、見える子孫)。
+///
+/// # Errors
+///
+/// ウィンドウが無い (内部の不変条件の違反)。
+///
+/// # 契約
+/// - 後: 見えない `hwnd` は変えない。他は [`change`] と同じで、子孫は `reached` だけ @test(only_the_reached_descendants_change)
+pub fn change_reaching(windows: &Windows, paints: &mut Paints, hwnd: Hwnd, areas: &[Area], change: Change, reached: &[Hwnd]) -> Result<(), Broken> {
     if !windows.shown(hwnd) {
         return Ok(());
     }
     let bounds = client_area(windows, hwnd)?;
     let client = windows.get(&hwnd).ok_or(broken("ウィンドウが無い"))?.client();
     let mut children = Vec::new();
-    for child in windows.overdrawn(hwnd) {
+    for &child in reached {
         let (Some(room), Some(entry)) = (windows.child_area(child), windows.get(&child)) else { return Err(broken("子のウィンドウが無い")) };
         let shift = wide_difference(Point { x: client.left, y: client.top }, Point { x: entry.client().left, y: entry.client().top });
         children.push((child, shift, room));
@@ -141,7 +153,7 @@ pub fn update_sides(bounds: Option<Area>) -> Option<[i32; 4]> {
 }
 
 /// ウィンドウの表の外の状態。
-pub trait Screens {
+pub trait Screens: crate::updatewindow::GuestClasses {
     /// `hwnd` が動画を映すウィンドウか。
     fn is_screen(&self, hwnd: Hwnd) -> bool;
 }
@@ -168,46 +180,17 @@ fn refused(case: User32Case) -> Halt {
 
 impl View<'_> {
     /// 呼んだスレッドのウィンドウ `hwnd` か確かめる。
-    fn own(&self, hwnd: Hwnd) -> Result<(), Halt> {
+    pub(crate) fn own(&self, hwnd: Hwnd) -> Result<(), Halt> {
         self.windows.owned_by_thread(hwnd, self.thread).map_err(refused)
     }
 
     /// NULL でない矩形の番地の矩形。
-    fn rectangle(&mut self, at: Va) -> Result<Option<Area>, Halt> {
+    pub(crate) fn rectangle(&mut self, at: Va) -> Result<Option<Area>, Halt> {
         if at.get() == 0 {
             return Ok(None);
         }
         Ok(Some(upright(Rect::from_bytes(self.guest.read::<16>(at)?))))
     }
-}
-
-/// 測った、隠れたウィンドウの全体への RedrawWindow の旗: RDW_INVALIDATE | RDW_ERASE (Windows 実機 guest/qlieconf.golden の redraw) と、
-/// それに RDW_ALLCHILDREN | RDW_FRAME を足したものと、さらに RDW_UPDATENOW を足したもの (guest/flatsb.golden の redraw)。
-const REDRAW_FLAGS: [u32; 3] = [0x0005, 0x0485, 0x0585];
-
-/// RedrawWindow が何もしないと測った形か: 隠れた (`visible` が偽) ウィンドウの全体 (`whole`) への [`REDRAW_FLAGS`]。
-///
-/// # 契約
-/// - 後: 測った形なら真 @test(sake::guests flatsb::the_default_host_matches_windows) @test(only_a_hidden_whole_window_redraws_nothing) @kani(user_redraw_hidden)
-const fn redraws_nothing(visible: bool, whole: bool, flags: u32) -> bool {
-    let [client, plain, now] = REDRAW_FLAGS;
-    !visible && whole && (flags == client || flags == plain || flags == now)
-}
-
-/// `RedrawWindow`。
-///
-/// # Errors
-///
-/// 呼んだスレッドのでないウィンドウ、[`redraws_nothing`] でない形。
-///
-/// # 契約
-/// - 後: 何も変えずに TRUE @test(only_a_hidden_whole_window_redraws_nothing) @test(sake::guests flatsb::the_default_host_matches_windows)
-pub fn redraw_window(view: View<'_>, (hwnd, rect, region, flags): (Hwnd, Va, Hrgn, Flags)) -> Result<Answer, Halt> {
-    view.own(hwnd)?;
-    if !redraws_nothing(view.windows.shown(hwnd), rect.get() == 0 && region.0 == 0, flags.0) {
-        return Err(refused(User32Case::RedrawForm));
-    }
-    Ok(Answer::new(TRUE))
 }
 
 /// `InvalidateRect`。

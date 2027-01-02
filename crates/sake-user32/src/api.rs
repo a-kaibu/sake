@@ -94,7 +94,7 @@ pub static APIS: [Api; 61] = [
     row!(User32, "BeginPaint", step(super::paint::beginning) sake_user32_core::beginpaint::BeginPaint),
     row!(User32, "EndPaint", step(super::paint::ending) sake_user32_core::endpaint::EndPaint),
     row!(User32, "InvalidateRect", pure(super::paint::update_view) sake_user32_core::invalidate::invalidate_rect, crate::frame::FirstUse::SIZED),
-    row!(User32, "RedrawWindow", pure(super::paint::update_view) sake_user32_core::invalidate::redraw_window),
+    row!(User32, "RedrawWindow", step(super::paint::update_view) sake_user32_core::redrawwindow::RedrawWindow),
     row!(User32, "GetUpdateRect", pure(super::paint::update_view) sake_user32_core::invalidate::get_update_rect, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "UpdateWindow", step(super::paint::updating) sake_user32_core::updatewindow::UpdateWindow),
     row!(User32, "RegisterClassExW", step(registering) sake_user32_core::classes::register::RegisterEx<Wide>, crate::frame::FirstUse::BOTH),

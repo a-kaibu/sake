@@ -6577,6 +6577,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "redrawnow"
+about = "見えているウィンドウへの RedrawWindow のメッセージの順 (`guest/redrawnow.c`)。"
+golden = true
+
+[[guest]]
 name = "combomake"
 about = "ダイアログの外で作る ComboBox を問うゲスト (`guest/combomake.c`)。"
 golden = true
