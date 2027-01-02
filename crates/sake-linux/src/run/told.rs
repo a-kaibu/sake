@@ -61,6 +61,7 @@ impl<M: Machine> Processes<M> {
                 let Some((area, arguments)) = self.arguments(memories, task, self.process_behind(task, process.0))? else { return Ok(failure(Errno::NoProcess)) };
                 cmdline::piece(&area, arguments, asked).to_vec()
             }
+            Told::AddressSpace(_) => return Err(state("mem の読み書きは内容を作らない")),
             Told::Environment(process) => {
                 let Some((area, arguments)) = self.arguments(memories, task, self.process_behind(task, process.0))? else { return Ok(failure(Errno::NoProcess)) };
                 cmdline::environment(&area, arguments, asked).to_vec()
@@ -86,7 +87,7 @@ impl<M: Machine> Processes<M> {
     /// 読むときに内容の全体を作るファイルの内容。居ないプロセスのものは `None`。
     pub(super) fn text<S: Store>(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &mut Disk<S>, told: Told, clocks: Clocks) -> Result<Option<Vec<u8>>, End> {
         Ok(match told {
-            Told::Arguments(_) | Told::Environment(_) => return Err(state("引数と環境の並びは全体を作らない")),
+            Told::Arguments(_) | Told::Environment(_) | Told::AddressSpace(_) => return Err(state("引数と環境の並びと mem は全体を作らない")),
             Told::Name(process) => self.name(task, process.0),
             Told::Status(process) => self.line(memories, task, disk, process.0)?,
             Told::Report(process) => self.report_on(memories, task, disk, process.0)?,

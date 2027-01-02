@@ -146,6 +146,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 let other = value != 0 && (messaging.strings.contains_key(&value) || self.pointer(value)? == classes.constant[0]);
                 u64::from(other && self.units(messaging, receiver)? == self.units(messaging, value)?)
             }
+            Text::Hash => string::hash(&self.units(messaging, receiver)?),
             Text::StringWithUtf8String => {
                 if value == 0 {
                     return Err(argument());

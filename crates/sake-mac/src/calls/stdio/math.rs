@@ -26,6 +26,8 @@ pub(super) enum Libm {
     Nexttoward,
     Fdim,
     Logb,
+    Floor,
+    Trunc,
 }
 
 /// `at` 番目の小数の引数。
@@ -59,6 +61,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             }
             Libm::Fdim => Call::Fdim { x: double(cpu, 0)?, y: double(cpu, 1)? },
             Libm::Logb => Call::Logb { x: double(cpu, 0)? },
+            Libm::Floor => Call::Floor { x: double(cpu, 0)? },
+            Libm::Trunc => Call::Trunc { x: double(cpu, 0)? },
         };
         let value = match math::evaluate(call) {
             Answer::Value(value) => value,

@@ -28,6 +28,7 @@ CloseThreadpoolWait@4
 CloseThreadpoolWork@4
 CompareFileTime@8
 CompareStringA@24
+CompareStringEx@36
 CompareStringOrdinal@20
 CompareStringW@24
 ConnectNamedPipe@8
@@ -106,6 +107,7 @@ EnterCriticalSection@4
 EnumCalendarInfoA@16
 EnumSystemLocalesA@8
 EnumSystemLocalesEx@16
+EnumSystemLocalesW@8
 ExitProcess@4
 ExitThread@4
 ExpandEnvironmentStringsA@12
@@ -171,6 +173,7 @@ GetCurrentThread@0
 GetCurrentThreadId@0
 GetCurrentThreadStackLimits@8
 GetDateFormatA@24
+GetDateFormatEx@28
 GetDateFormatW@24
 GetDiskFreeSpaceA@20
 GetDiskFreeSpaceExA@16
@@ -282,6 +285,7 @@ GetThreadTimes@20
 GetTickCount@0
 GetTickCount64@0
 GetTimeFormatA@24
+GetTimeFormatEx@24
 GetTimeFormatW@24
 GetTimeZoneInformation@4
 GetTimeZoneInformationForYear@12
@@ -304,6 +308,7 @@ GlobalDeleteAtom@4
 GlobalFindAtomA@4
 GlobalFindAtomW@4
 GlobalFlags@4
+IsValidLocaleName@4
 ProcessIdToSessionId@8
 WTSGetActiveConsoleSessionId@0
 VerLanguageNameA@12

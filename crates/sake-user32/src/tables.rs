@@ -83,6 +83,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &notices::APIS,
     &rawinput::APIS,
     &touch::APIS,
+    &touch::gesture::APIS,
     &validate::APIS,
     &validate::winrgn::APIS,
 ];

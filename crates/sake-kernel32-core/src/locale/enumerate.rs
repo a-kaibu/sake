@@ -50,13 +50,53 @@ impl List for EnumSystemLocalesA {
         if proc.get() == 0 {
             return Err(refused(Kernel32Case::NullLocaleCallback));
         }
-        let lcids: Vec<u32> = match listing(flags.0) {
-            Listing::Installed => INSTALLED.iter().map(|entry| entry.lcid).collect(),
-            Listing::AlternateSorts => ALTERNATE_SORTS.to_vec(),
-            Listing::Refused => return Ok(Err(Answer::fail(WinError::INVALID_FLAGS, FALSE))),
-            Listing::Unmeasured => return Err(refused(Kernel32Case::UnmeasuredLocaleFlags)),
+        let lcids = match lcids(flags.0)? {
+            Ok(lcids) => lcids,
+            Err(answer) => return Ok(Err(answer)),
         };
         let calls = lcids.iter().map(|lcid| vec![Argument::Block(format!("{lcid:08x}\0").into_bytes())]).collect();
+        Ok(Ok(Callbacks::new(proc, calls)))
+    }
+}
+
+/// `EnumSystemLocalesA`・`W` の旗の選ぶ地域の番号か、呼び戻さない答え。
+fn lcids(flags: u32) -> Result<Result<Vec<u32>, Answer>, Halt> {
+    match listing(flags) {
+        Listing::Installed => Ok(Ok(INSTALLED.iter().map(|entry| entry.lcid).collect())),
+        Listing::AlternateSorts => Ok(Ok(ALTERNATE_SORTS.to_vec())),
+        Listing::Refused => Ok(Err(Answer::fail(WinError::INVALID_FLAGS, FALSE))),
+        Listing::Unmeasured => Err(refused(Kernel32Case::UnmeasuredLocaleFlags)),
+    }
+}
+
+/// `EnumSystemLocalesW` で ERROR_INVALID_FLAGS と測った旗。
+const BAD_WIDE_FLAGS: u32 = 0x100;
+
+/// `EnumSystemLocalesW(呼び戻し, 旗)`。
+///
+/// # 契約
+/// - 拒む: 測っていない旗は `Refused`
+/// - 後: [`EnumSystemLocalesA`] と同じ地域の番号の文字列を UTF-16 で呼び戻す。NULL の呼び戻しは 0 と ERROR_INVALID_PARAMETER @test(sake::guests locex::the_default_host_matches_windows) @test(every_locale_is_spelled_in_eight_digits)
+pub struct EnumSystemLocalesW;
+
+impl List for EnumSystemLocalesW {
+    type Args = (Va, Flags);
+    type State<'a> = ();
+    type Ask = Invoke;
+    const ENDINGS: Endings = ENDINGS;
+
+    fn list((): (), (proc, flags): Self::Args) -> Result<Result<Callbacks, Answer>, Halt> {
+        if flags.0 == BAD_WIDE_FLAGS {
+            return Ok(Err(Answer::fail(WinError::INVALID_FLAGS, FALSE)));
+        }
+        if proc.get() == 0 {
+            return Ok(Err(Answer::fail(WinError::INVALID_PARAMETER, FALSE)));
+        }
+        let lcids = match lcids(flags.0)? {
+            Ok(lcids) => lcids,
+            Err(answer) => return Ok(Err(answer)),
+        };
+        let calls = lcids.iter().map(|lcid| vec![Argument::Block(wide_bytes(&format!("{lcid:08x}")))]).collect();
         Ok(Ok(Callbacks::new(proc, calls)))
     }
 }

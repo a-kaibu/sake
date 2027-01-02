@@ -6,11 +6,18 @@ description: sake-ci と native-guest を、残したものから戻すか、作
 runs:
   using: composite
   steps:
+    # 道具の作りを変える、源でないもの: 依存の版と workspace の設定。workspace の crate を足すだけの変更 (一日に 19 回) では変わらないように、
+    # Cargo.lock は外の依存の版だけを、Cargo.toml は道筋の依存の外の行だけを見る。鍵が変わるたびに、Windows の照合は道具を 70〜100 秒かけて作り直す。
+    - id: outside
+      shell: bash
+      run: |
+        sum=$({ awk '/^name = /{n=$3} /^version = /{v=$3} /^source = /{print n, v}' Cargo.lock; grep -v 'path = "crates/\|^#' Cargo.toml; } | sha256sum)
+        echo "sum=${sum%% *}" >> "$GITHUB_OUTPUT"
     - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       id: kept
       with:
         path: ${{ runner.temp }}/tools
-        key: tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('crates/sake-ci/**', 'crates/sake-guestbuild/**', 'crates/sake-lint/**', 'rust-toolchain.toml', 'Cargo.toml', 'Cargo.lock', '.cargo/config.toml', '.github/actions/tools/action.yml') }}
+        key: tools-${{ runner.os }}-${{ runner.arch }}-${{ steps.outside.outputs.sum }}-${{ hashFiles('crates/sake-ci/src/**', 'crates/sake-ci/Cargo.toml', 'crates/sake-guestbuild/src/**', 'crates/sake-guestbuild/Cargo.toml', 'crates/sake-lint/src/**', 'crates/sake-lint/Cargo.toml', 'crates/sake-cpu/src/alu/shifts.rs', 'rust-toolchain.toml', '.cargo/config.toml', '.github/actions/tools/action.yml') }}
     - if: steps.kept.outputs.cache-hit != 'true'
       shell: bash
       env:
