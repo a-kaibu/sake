@@ -143,20 +143,31 @@ impl Traits {
     /// - 後: 3 バイト未満は `TooShort`、長さの欄が違えば `Corrupt`、名前の後に何も無ければ `Named` @test(traits_follow_the_measured_shapes)
     #[must_use]
     pub fn of(bytes: &[u8]) -> Traits {
-        let [low, high, rest @ ..] = bytes else {
+        let (Some(low), Some(high)) = (bytes.first(), bytes.get(1)) else {
             return Traits::TooShort;
         };
         let declared = usize::from(u16::from_le_bytes([*low, *high]));
-        if rest.is_empty() {
+        if bytes.len() == 2 {
             return if declared == bytes.len() { Traits::TooShort } else { Traits::Unmeasured };
         }
         if declared != bytes.len() {
             return Traits::Corrupt;
         }
-        match rest.iter().position(|byte| *byte == 0).and_then(|end| rest.get(end..)) {
-            Some([_]) => Traits::Named,
-            Some([_, 0]) | None => Traits::Corrupt,
-            Some(_) => Traits::Unmeasured,
+        let mut name_end = None;
+        for (at, byte) in bytes.iter().enumerate() {
+            if at >= 2 && *byte == 0 {
+                name_end = Some(at);
+                break;
+            }
+        }
+        let Some(end) = name_end else {
+            return Traits::Corrupt;
+        };
+        // 名前の終わりの 0 の後のバイト数。
+        match bytes.len().checked_sub(end) {
+            Some(1) => Traits::Named,
+            Some(2) if bytes.last() == Some(&0) => Traits::Corrupt,
+            _ => Traits::Unmeasured,
         }
     }
 }
