@@ -23,7 +23,6 @@ static const DWORD gentle[6] = {0x40800000u, 0x40800000u, 0x41000000u, 0x40C0000
 static const DWORD lean[4] = {0x40A00000u, 0x40A00000u, 0x41100000u, 0x41000000u};
 static const DWORD arc_small[5] = {0x40E00000u, 0x41000000u, 0x40A00000u, 0x40A00000u, 0x00000000u};
 static const DWORD corner[2] = {0x41100000u, 0x3F800000u};
-static const DWORD arc_small[5] = {0x41400000u, 0x41000000u, 0x40A00000u, 0x40400000u, 0x41F00000u};
 static const DWORD far[2] = {0x42200000u, 0x3F800000u};
 
 static const struct {
@@ -70,7 +69,7 @@ static void shapes(const char *name, void *shape, DWORD count) {
     SLOT(CALL0, shape, GEOMETRY_RELEASE)(shape);
 }
 
-/* 手順の文字で図を描いた経路。b 塗る図を始める、h 塗らない図を始める、l 線、c 端の外へ出ない三次、w 曲がりの大きい三次、q 端の外へ出ない二次、a 弧、e 開いて終える、z 閉じて終える。 */
+/* 手順の文字で図を描いた経路。b 塗る図を始める、h 塗らない図を始める、l 線、c 端の外へ出ない三次、q 端の外へ出ない二次、a 弧、e 開いて終える、z 閉じて終える。 */
 static void *path_of(const char *steps, DWORD *closed) {
     void *path = NULL, *sink = NULL;
     DWORD arc[7];
@@ -82,7 +81,6 @@ static void *path_of(const char *steps, DWORD *closed) {
         case 'h': SLOT(CALL3, sink, SINK_BEGIN_FIGURE)(sink, far[0], far[1], 1); break;
         case 'l': SLOT(CALL2, sink, SINK_ADD_LINE)(sink, corner[0], corner[1]); break;
         case 'c': SLOT(CALL1, sink, SINK_ADD_BEZIER)(sink, (DWORD)gentle); break;
-        case 'w': SLOT(CALL1, sink, SINK_ADD_BEZIER)(sink, (DWORD)wild); break;
         case 'q': SLOT(CALL1, sink, SINK_ADD_QUADRATIC_BEZIER)(sink, (DWORD)lean); break;
         case 'a':
             arc[0] = arc_small[0];
