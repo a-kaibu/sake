@@ -16,9 +16,23 @@ mod tests;
 /// 拡張の名前の最も長いもの (29 文字) より長ければ、どの名前でもない。
 const LONGEST: usize = 64;
 
-/// 名前の関数の番地を殻に尋ねる頼み。拡張の関数でもなく、ドライバーのある機械の 2.x の関数でもなければ `None`。
+/// 番地を引く表。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Table {
+    /// 今の文脈の実装 (wglGetProcAddress)。ドライバーのある機械では、ドライバーの表。
+    Current,
+    /// opengl32 の持つ実装 (wglGetDefaultProcAddress)。
+    Generic,
+}
+
+/// 名前の関数の番地を殻に尋ねる頼み。表に無ければ `None`。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ProcAddress(pub Vec<u8>);
+pub struct ProcAddress {
+    /// 尋ねる名前。
+    pub name: Vec<u8>,
+    /// 引く表。
+    pub table: Table,
+}
 
 impl Ask for ProcAddress {
     type Reply = Option<u32>;
@@ -76,9 +90,9 @@ impl Operation for GetStringi {
 }
 
 /// 名前を引いて、見つからなければ ERROR_PROC_NOT_FOUND。
-fn named(mut state: Wgl<'_>, name: Va) -> Result<Step<ProcAddress, ()>, Halt> {
+fn named(mut state: Wgl<'_>, name: Va, table: Table) -> Result<Step<ProcAddress, ()>, Halt> {
     Ok(match state.guest.c_string(name, LONGEST)? {
-        Some(name) => Step::Ask(ProcAddress(name), ()),
+        Some(name) => Step::Ask(ProcAddress { name, table }, ()),
         None => Step::Done(not_found()),
     })
 }
@@ -109,7 +123,7 @@ impl<const CURRENT: bool> Operation for GetProcAddress<CURRENT> {
         if CURRENT && !state.driver.is_current(state.thread) {
             return Ok(Step::Done(Answer::fail(WinError::INVALID_HANDLE, 0)));
         }
-        named(state, name)
+        named(state, name, if CURRENT { Table::Current } else { Table::Generic })
     }
 
     fn resume(_state: Wgl<'_>, (): (), address: Option<u32>) -> Result<Step<ProcAddress, ()>, Halt> {

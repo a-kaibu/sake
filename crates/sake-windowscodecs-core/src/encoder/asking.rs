@@ -32,7 +32,7 @@ pub enum Notice {
     Format,
     /// PNG の行を書き始めた。
     Rows,
-    /// 絵の設定を読んだ。
+    /// 絵の設定を読み書きした。
     Option,
 }
 
@@ -50,7 +50,7 @@ impl Noticed {
     /// `notice` を初めて使うときに最後のエラーにする値。`listed` は部品の表を全て読んだか。
     ///
     /// # 契約
-    /// - 後: 二度目からは `None`。エンコーダーと形式は、全てを読んだ後なら初めてでも `None`。絵は 0xCB。PNG の行と絵の設定の読み取りは、全てを読んだ後でも初めてなら 0
+    /// - 後: 二度目からは `None`。エンコーダーと形式は、全てを読んだ後なら初めてでも `None`。絵は 0xCB。PNG の行と絵の設定の読み書きは、全てを読んだ後でも初めてなら 0
     ///   @test(sake::guests wicencpng::the_default_host_matches_windows) @test(sake::guests wicencbag::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::only_the_first_use_changes_the_error)
     pub fn first(&mut self, notice: Notice, listed: bool) -> Option<WinError> {
         let (seen, value) = match notice {
@@ -191,6 +191,8 @@ pub enum Next {
     Filling(bag::Filling),
     /// 絵の設定を読むことを知らせた。
     Reading(bag::Reading),
+    /// 絵の設定を書くことを知らせた。
+    Writing(bag::Writing),
     /// WriteSource の見出しを書いた。
     Headed(Job),
     /// WriteSource の行を読んだ。

@@ -153,6 +153,10 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
             if let Some(window) = user.windows.get_mut(hwnd) {
                 window.ex_style = value;
             }
+            let layered = value & sake_user32_core::winframe::WS_EX_LAYERED != 0;
+            if sake_user32_core::layered::relayer(&mut user.windows, surfaces, hwnd, layered) {
+                surfaces.present(&mut env.viewer(), hwnd);
+            }
         }
         Effect::Present(hwnd) => surfaces.present(&mut env.viewer(), hwnd),
         Effect::Default { hwnd, default } => control::button::set_default(user, hwnd, default)?,
