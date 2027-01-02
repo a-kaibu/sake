@@ -143,13 +143,11 @@ impl Operation for MidiInOpen {
         if flags & MIDI_UNACCEPTED != 0 {
             return Ok(done(INVALFLAG));
         }
-        match window_of(flags, callback) {
-            Some(hwnd) => Ok(Step::Ask(Asked::Window(hwnd), Waiting::Midi(out))),
-            None => {
-                clear(&mut guest, out)?;
-                Ok(done(BADDEVICEID))
-            }
+        if let Some(hwnd) = window_of(flags, callback) {
+            return Ok(Step::Ask(Asked::Window(hwnd), Waiting::Midi(out)));
         }
+        clear(&mut guest, out)?;
+        Ok(done(BADDEVICEID))
     }
 
     fn resume(mut guest: Guest<'_>, next: Waiting, exists: bool) -> Result<Step<Asked, Waiting>, Halt> {
