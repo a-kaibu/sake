@@ -25,7 +25,7 @@ static void pump(void) {
 
 /* 重なった所の点で当たるのは、上のウィンドウ (1) か下のウィンドウ (2) か他 (0) か。 */
 static void hit(const char *name) {
-    POINT point = {150, 150};
+    POINT point = {450, 150};
     HWND found;
     pump();
     found = WindowFromPoint(point);
@@ -39,7 +39,7 @@ static void cloak(DWORD value) {
 }
 
 static HWND make(const char *title) {
-    HWND hwnd = CreateWindowExA(0, "cloak", title, 0x00CF0000u, 100, 100, 200, 150, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    HWND hwnd = CreateWindowExA(0, "cloak", title, 0x00CF0000u, 400, 100, 200, 150, NULL, NULL, GetModuleHandleA(NULL), NULL);
     ShowWindow(hwnd, 5);
     pump();
     return hwnd;
