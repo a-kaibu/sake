@@ -4,7 +4,7 @@ use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
 use sake_gdiplus_core::pen::calls;
-use sake_gdiplus_core::pen::calls::{dash, ends};
+use sake_gdiplus_core::pen::calls::{compound, dash, ends};
 
 use crate::Gdiplus;
 
@@ -20,7 +20,7 @@ fn pens<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
 }
 
 /// ペンの関数。
-pub static APIS: [Api; 31] = [
+pub static APIS: [Api; 34] = [
     api!(Gdiplus, "GdipCreatePen1", pure(pens) calls::create_pen),
     api!(Gdiplus, "GdipCreatePen2", pure(pens) calls::create_pen_from_brush),
     api!(Gdiplus, "GdipDeletePen", pure(pens) calls::delete_pen),
@@ -39,6 +39,9 @@ pub static APIS: [Api; 31] = [
     api!(Gdiplus, "GdipSetPenLineJoin", pure(pens) ends::set_pen_line_join),
     api!(Gdiplus, "GdipSetPenMiterLimit", pure(pens) ends::set_pen_miter_limit),
     api!(Gdiplus, "GdipSetPenMode", pure(pens) ends::set_pen_mode),
+    api!(Gdiplus, "GdipSetPenCompoundArray", pure(pens) compound::set_compound_array),
+    api!(Gdiplus, "GdipGetPenCompoundCount", pure(pens) compound::get_compound_count),
+    api!(Gdiplus, "GdipGetPenCompoundArray", pure(pens) compound::get_compound_array),
     api!(Gdiplus, "GdipGetPenMode", pure(pens) ends::get_pen_mode),
     api!(Gdiplus, "GdipGetPenStartCap", pure(pens) ends::get_pen_start_cap),
     api!(Gdiplus, "GdipGetPenEndCap", pure(pens) ends::get_pen_end_cap),
