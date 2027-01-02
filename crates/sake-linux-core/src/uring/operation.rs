@@ -139,10 +139,10 @@ impl Operation {
         match self {
             Operation::Transfer { direction: Direction::Read, buffer: Buffer::Fixed { .. } | Buffer::Pinned { .. }, .. } => READ_FIXED,
             Operation::Transfer { direction: Direction::Write, buffer: Buffer::Fixed { .. } | Buffer::Pinned { .. }, .. } => WRITE_FIXED,
-            Operation::Transfer { direction: Direction::Read, buffer: Buffer::One { .. } | Buffer::Selected { .. }, .. } => READ,
-            Operation::Transfer { direction: Direction::Write, buffer: Buffer::One { .. } | Buffer::Selected { .. }, .. } => WRITE,
-            Operation::Transfer { direction: Direction::Read, buffer: Buffer::Vector { .. }, .. } => READ_VECTOR,
-            Operation::Transfer { direction: Direction::Write, buffer: Buffer::Vector { .. }, .. } => WRITE_VECTOR,
+            Operation::Transfer { direction: Direction::Read, buffer: Buffer::One { .. } | Buffer::Selected { vector: false, .. }, .. } => READ,
+            Operation::Transfer { direction: Direction::Write, buffer: Buffer::One { .. } | Buffer::Selected { vector: false, .. }, .. } => WRITE,
+            Operation::Transfer { direction: Direction::Read, buffer: Buffer::Vector { .. } | Buffer::Selected { vector: true, .. } | Buffer::Listed { .. }, .. } => READ_VECTOR,
+            Operation::Transfer { direction: Direction::Write, buffer: Buffer::Vector { .. } | Buffer::Selected { vector: true, .. } | Buffer::Listed { .. }, .. } => WRITE_VECTOR,
             Operation::Sync { .. } => SYNC,
             Operation::Close { .. } => CLOSE,
             Operation::Timeout(_) => timeout::TIMEOUT,
@@ -194,9 +194,12 @@ pub(super) fn prepare(entry: &Entry, fixed: bool) -> Result<Operation, Unprepare
     match entry.opcode {
         READ_FIXED => transfer(entry, Direction::Read, Buffer::Fixed { address: entry.address, length: entry.length, index: entry.buffer_index }),
         WRITE_FIXED => transfer(entry, Direction::Write, Buffer::Fixed { address: entry.address, length: entry.length, index: entry.buffer_index }),
-        READ if entry.flags & SELECT != 0 => transfer(entry, Direction::Read, Buffer::Selected { group: entry.buffer_index, length: entry.length }),
+        READ if entry.flags & SELECT != 0 => transfer(entry, Direction::Read, Buffer::Selected { group: entry.buffer_index, length: entry.length, vector: false }),
         READ => transfer(entry, Direction::Read, one),
         WRITE => transfer(entry, Direction::Write, one),
+        // (組から選ぶ readv の並びは一つだけ)
+        READ_VECTOR if entry.flags & SELECT != 0 && entry.length != 1 => Err(Unprepared::Invalid),
+        READ_VECTOR if entry.flags & SELECT != 0 => transfer(entry, Direction::Read, Buffer::Listed { group: entry.buffer_index, address: entry.address }),
         READ_VECTOR => transfer(entry, Direction::Read, vector),
         WRITE_VECTOR => transfer(entry, Direction::Write, vector),
         SYNC => {
