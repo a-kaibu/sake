@@ -19476,6 +19476,14 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "x64regclasses"
+about = "regclasses を x64 で (`guest/x64regclasses.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "scalepen"
 about = "伸縮する写像の下の太いペンの形を書くゲスト (`guest/scalepen.c`)。"
 golden = true

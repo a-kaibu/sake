@@ -125,4 +125,70 @@ machine.gone.user answer=0x00000002
 all.gone answer=0x000003fa
 new.under.root answer=0x00000000
 root.empty answer=0x00000000
+uo.open answer=0x00000000
+uo info=0x00000000 keys=0x00000002 longest=0x00000002 values=0x00000004 name=0x00000005 data=0x00000004
+uo key=0x00000000 aa
+uo key=0x00000000 yy
+uo key=0x00000103
+uo value=0x00000000 zed 1
+uo value=0x00000000 Apple 2
+uo value=0x00000000  3
+uo value=0x00000000 mango 4
+uo value=0x00000103
+uo.made.deep
+ user open=0x00000002
+ machine open=0x00000000
+ machine answer=0x00000002
+ merged open=0x00000000
+ merged answer=0x00000002
+uo.made
+ user open=0x00000002
+ machine open=0x00000000
+ machine answer=0x00000002
+ merged open=0x00000000
+ merged answer=0x00000002
+uo.set.user answer=0x00000000 type=0x00000001 size=0x00000002 data=x
+mo.open answer=0x00000000
+mo info=0x00000000 keys=0x00000002 longest=0x00000002 values=0x00000004 name=0x00000005 data=0x00000004
+mo key=0x00000000 aa
+mo key=0x00000000 yy
+mo key=0x00000103
+mo value=0x00000000 zed 1
+mo value=0x00000000 Apple 2
+mo value=0x00000000  3
+mo value=0x00000000 mango 4
+mo value=0x00000103
+mo.both info=0x00000000 keys=0x00000002 longest=0x00000002 values=0x00000005 name=0x00000005 data=0x00000004
+mo.both key=0x00000000 aa
+mo.both key=0x00000000 yy
+mo.both key=0x00000103
+mo.both value=0x00000000  3
+mo.both value=0x00000000 Apple 2
+mo.both value=0x00000000 beta 5
+mo.both value=0x00000000 mango 4
+mo.both value=0x00000000 zed 6
+mo.both value=0x00000103
+mo.delete.zed answer=0x00000000
+mo.zed answer=0x00000000 type=0x00000001 size=0x00000002 data=1
+mo.zed.user answer=0x00000002
+mo.zed.machine answer=0x00000000 type=0x00000001 size=0x00000002 data=1
+mo.delete.missing answer=0x00000002
+mo.user.gone answer=0x00000000 type=0x00000001 size=0x00000002 data=2
+mo.user.gone info=0x00000000 keys=0x00000002 longest=0x00000002 values=0x00000004 name=0x00000005 data=0x00000004
+mo.user.gone key=0x00000000 aa
+mo.user.gone key=0x00000000 yy
+mo.user.gone key=0x00000103
+mo.user.gone value=0x00000000 zed 1
+mo.user.gone value=0x00000000 Apple 2
+mo.user.gone value=0x00000000  3
+mo.user.gone value=0x00000000 mango 4
+mo.user.gone value=0x00000103
+two.open answer=0x00000000
+two.machine.gone answer=0x00000000 type=0x00000001 size=0x00000002 data=7
+two.machine.value answer=0x00000002
+two.machine.gone info=0x00000000 keys=0x00000000 longest=0x00000000 values=0x00000001 name=0x00000004 data=0x00000004
+two.machine.gone key=0x00000103
+two.machine.gone value=0x00000000 beta 7
+two.machine.gone value=0x00000103
+two.after.user answer=0x00000000 type=0x00000001 size=0x00000002 data=y
 regclasses: end

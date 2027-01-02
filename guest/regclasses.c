@@ -15,9 +15,9 @@ IMPORT LONG WINAPI RegEnumValueA(HANDLE key, DWORD index, char *name, DWORD *siz
 IMPORT LONG WINAPI RegQueryInfoKeyA(HANDLE key, char *class_name, DWORD *class_size, DWORD *reserved, DWORD *keys, DWORD *max_key, DWORD *max_class, DWORD *values, DWORD *max_value, DWORD *max_data, DWORD *security, LPVOID time);
 IMPORT LONG WINAPI RegCloseKey(HANDLE key);
 
-#define HKCR ((HANDLE)0x80000000u)
-#define HKCU ((HANDLE)0x80000001u)
-#define HKLM ((HANDLE)0x80000002u)
+#define HKCR ((HANDLE)(__INTPTR_TYPE__)(int)0x80000000u)
+#define HKCU ((HANDLE)(__INTPTR_TYPE__)(int)0x80000001u)
+#define HKLM ((HANDLE)(__INTPTR_TYPE__)(int)0x80000002u)
 #define KEY_ALL 0xF003Fu
 #define KEY_READ 0x20019u
 #define REG_SZ 1u
@@ -153,46 +153,6 @@ static void both_sides(const char *label, const char *name) {
     read(" merged", HKCR, name);
 }
 
-/* 上の名前を両方の側に一度作って消し、どちらの側にも無いことが分かる形から始める。 */
-static void forgotten(void) {
-    static const char *const roots[] = { "sakeprobe.u", "sakeprobe.m", "sakeprobe.b", "sakeprobe.new", "sakeprobe.o", "sakeprobe.uo", "sakeprobe.mo" };
-    char path[64];
-    int k, i, n;
-    for (k = 0; k < 7; k++) {
-        n = 0;
-        for (i = 0; CLASSES[i] != 0; i++) {
-            path[n++] = CLASSES[i];
-        }
-        for (i = 0; roots[k][i] != 0; i++) {
-            path[n++] = roots[k][i];
-        }
-        path[n] = 0;
-        RegCloseKey(made(HKCU, path));
-        RegDeleteKeyA(HKCU, path);
-        RegCloseKey(made(HKLM, path));
-        RegDeleteKeyA(HKLM, path);
-    }
-}
-
-/* 一時の計測: 二つの側の Software\\Classes の子の名前の全て。 */
-static void names_of(const char *label, HANDLE root) {
-    HANDLE key = 0;
-    char name[256];
-    DWORD i;
-    answered(label, RegOpenKeyExA(root, "Software\\Classes", 0, KEY_READ, &key));
-    for (i = 0; i < 20000; i++) {
-        DWORD size = sizeof(name);
-        if (RegEnumKeyExA(key, i, name, &size, 0, 0, 0, 0) != 0) {
-            break;
-        }
-        put(label);
-        put(" ");
-        put(name);
-        put("\r\n");
-    }
-    RegCloseKey(key);
-}
-
 static void cleared(void) {
     static const char *const names[] = {
         "sakeprobe.u\\onlyuser", "sakeprobe.u", "sakeprobe.m", "sakeprobe.b\\u", "sakeprobe.b\\m", "sakeprobe.b\\s", "sakeprobe.b",
@@ -217,7 +177,6 @@ static void cleared(void) {
         RegDeleteKeyA(HKCU, path);
         RegDeleteKeyA(HKLM, path);
     }
-    forgotten();
 }
 
 /* 列挙の順、重ねたキーの取っ手の下の開き方と作り方、片側を後から作る・消すときの取っ手を見る。 */
@@ -425,8 +384,6 @@ void entry(void) {
     more();
     sides();
     cleared();
-    names_of("classes.user", HKCU);
-    names_of("classes.machine", HKLM);
     put("regclasses: end\r\n");
     ExitProcess(42);
 }

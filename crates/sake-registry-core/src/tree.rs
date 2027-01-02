@@ -1,6 +1,7 @@
 //! キーの木: キーと値の持ち方。初めの形は [`crate::machine`]。
 
 mod held;
+mod overlay;
 #[cfg(test)]
 mod tests;
 
@@ -32,9 +33,20 @@ pub(crate) enum Known {
     Names,
     /// 並べた子があることだけ。他の子・持つ値の他の値・並びは知らない (根と会社のキー)。
     Partial,
+    /// 子のキーの名前は全て知っていて、中身は知らない (Software\Classes)。表にある子は中身を測っていないので止め、表に無い名前は無い。
+    Listed(Listed),
     /// 入れたアプリの鍵の親 (Uninstall)。在るかも中身も入れたアプリで変わるので、このキー自身と他の子は知らない。Inno Setup の鍵
     /// (名前が `_is1` で終わる) は、ゲストが作った (並べた) 子の他は無い (guest/unins.golden)。
     Installed,
+}
+
+/// 子の名前の表を持つキー。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub(crate) enum Listed {
+    /// HKEY_CURRENT_USER\Software\Classes
+    UserClasses,
+    /// HKEY_LOCAL_MACHINE\Software\Classes
+    MachineClasses,
 }
 
 /// 文字列の値の種類。
@@ -143,6 +155,8 @@ pub(crate) enum Root {
 pub struct Registry {
     nodes: BTreeMap<KeyId, Node>,
     next: u64,
+    /// HKEY_CLASSES_ROOT の下で開いた重ねたキー (番号から引くのと、名前から引くの)。
+    pub(crate) merged: crate::classes::Opened,
 }
 
 impl Registry {
@@ -205,6 +219,20 @@ impl Registry {
         }
     }
 
+    /// `parent` の子 `name` を、子の名前の表 `list` を持つキーにする (無ければ足す)。
+    pub(crate) fn list(&mut self, parent: KeyId, name: &[u16], list: Listed) {
+        match self.child(parent, name) {
+            Some(id) => {
+                if let Some(node) = self.nodes.get_mut(&id) {
+                    node.known = Known::Listed(list);
+                }
+            }
+            None => {
+                self.add(parent, name, Known::Listed(list));
+            }
+        }
+    }
+
     /// 番号のキー。
     pub(crate) fn node(&self, id: KeyId) -> Option<&Node> {
         self.nodes.get(&id)
@@ -223,13 +251,18 @@ impl Registry {
     /// `lasting` とクラスを選んで子のキーを足す。揮発のキーの子は `lasting` に関わらず揮発。
     pub(crate) fn add_lasting(&mut self, parent: KeyId, name: &[u16], (known, lasting, class): (Known, Lasting, Class)) -> KeyId {
         let volatile = lasting == Lasting::Volatile || self.is_volatile(parent);
-        self.next = self.next.saturating_add(1);
-        let id = KeyId(self.next);
+        let id = self.fresh();
         if let Some(node) = self.nodes.get_mut(&parent) {
             node.children.insert(name, id, &class);
         }
         self.nodes.insert(id, Node { class, volatile, ..Node::new(name.to_owned(), Some(parent), known) });
         id
+    }
+
+    /// 一度も使っていない番号。
+    pub(crate) const fn fresh(&mut self) -> KeyId {
+        self.next = self.next.saturating_add(1);
+        KeyId(self.next)
     }
 
     /// 揮発のキーか。
@@ -273,7 +306,7 @@ impl Node {
     pub(crate) fn known_absent(&self, name: &[u16]) -> bool {
         match self.known {
             Known::All | Known::Values => true,
-            Known::Names | Known::Partial | Known::Installed => {
+            Known::Names | Known::Partial | Known::Listed(_) | Known::Installed => {
                 let wanted = folded(name);
                 self.absent.iter().any(|absent| folded(&units(absent)) == wanted)
             }
