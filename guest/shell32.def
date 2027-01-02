@@ -39,3 +39,4 @@ ILCreateFromPathW@4
 SHParseDisplayName@20
     SHBrowseForFolderA@4
     SHBrowseForFolderW@4
+Shell_NotifyIconA@8

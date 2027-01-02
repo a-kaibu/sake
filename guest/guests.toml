@@ -20335,6 +20335,21 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "trayicon"
+about = "通知領域のアイコンの shell32 の関数のゲスト (`guest/trayicon.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64trayicon"
+about = "guest/trayicon.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true
