@@ -9,12 +9,12 @@ use crate::ws2_32::Ws2_32;
 
 /// 名前と番地、port とプロトコルを引く関数。
 pub static APIS: [Api; 6] = [
-    api!(Ws2_32, "gethostbyaddr", step(databases) GetHostByAddr, loads Unmeasured),
-    api!(Ws2_32, "gethostbyname", step(databases) GetHostByName, loads Unmeasured),
-    api!(Ws2_32, "getprotobyname", step(databases) GetProtoByName, loads Unmeasured),
-    api!(Ws2_32, "getprotobynumber", step(databases) GetProtoByNumber, loads Unmeasured),
-    api!(Ws2_32, "getservbyname", step(databases) GetServByName, loads Unmeasured),
-    api!(Ws2_32, "getservbyport", step(databases) GetServByPort, loads Unmeasured),
+    api!(Ws2_32, "gethostbyaddr", address_answer step(databases) GetHostByAddr, loads Unmeasured),
+    api!(Ws2_32, "gethostbyname", address_answer step(databases) GetHostByName, loads Unmeasured),
+    api!(Ws2_32, "getprotobyname", address_answer step(databases) GetProtoByName, loads Unmeasured),
+    api!(Ws2_32, "getprotobynumber", address_answer step(databases) GetProtoByNumber, loads Unmeasured),
+    api!(Ws2_32, "getservbyname", address_answer step(databases) GetServByName, loads Unmeasured),
+    api!(Ws2_32, "getservbyport", address_answer step(databases) GetServByPort, loads Unmeasured),
 ];
 
 /// 名前の表の関数が借りる状態。

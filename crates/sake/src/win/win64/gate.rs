@@ -5,7 +5,7 @@ use sake_save::Save;
 use kome::{ProcessId, ThreadId};
 use sake_isa::{Addr64, MemFault};
 use sake_win64::call;
-use sake_win64::types::{Value, function};
+use sake_win64::types::function;
 use sake_x64::exec::Exit;
 use sake_x64::inst::Trap;
 use sake_x64::{Cpu, Reg};

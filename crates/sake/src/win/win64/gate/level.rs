@@ -49,11 +49,10 @@ pub(in crate::win::win64) enum After {
 }
 
 /// 両方の幅の引数を受ける関数の行 `spec` が `returned` で戻ったときの RAX。32 ビットのプログラムも呼ぶ行は、型情報の表の答えの種類の通りに
-/// 広げる (ハンドルと符号つきの整数は符号を広げる)。番地の幅の値を返す行、x64 だけの行と型情報の表に無い関数、構造体への番地を返す関数
-/// (gethostbyname など。並べた構造体は処理の関数が番地の幅で書く) は、処理の関数が 64 ビットで答えた EDX:EAX。
+/// 広げる (ハンドルと符号つきの整数は符号を広げる)。番地の幅の値を返す行、x64 だけの行と型情報の表に無い関数は、処理の関数が 64 ビットで答えた EDX:EAX。
 ///
 /// # 契約
-/// - 拒む: 答えが小数なら `None`
+/// - 拒む: 答えが小数か形の変わる値を指す番地なら `None`
 /// - 後: 上の通り @test(sake::win64 every_listed_function_is_called)
 pub(super) fn portable_answer(spec: &Api, returned: call::Returned) -> Option<u64> {
     let listed = match spec.widths {
@@ -61,8 +60,8 @@ pub(super) fn portable_answer(spec: &Api, returned: call::Returned) -> Option<u6
         Widths::BothAddressAnswer | Widths::Narrow | Widths::Wide => None,
     };
     match listed {
-        Some(Value::Pointed(_)) | None => Some(call::joined(returned)),
         Some(value) => call::answer(Some(value), returned),
+        None => Some(call::joined(returned)),
     }
 }
 

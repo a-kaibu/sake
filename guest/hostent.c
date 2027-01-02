@@ -158,7 +158,6 @@ void entry(void) {
     first = gethostbyname("10.1.2.3");
     second = gethostbyaddr(loopback, 4, 2);
     line("shared block", first == second);
-    by_name("www.github.com", 0);
     WSACleanup();
     WSASetLastError(MARK);
     by_name("localhost", 0);

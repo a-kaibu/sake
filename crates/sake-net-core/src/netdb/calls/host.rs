@@ -59,11 +59,25 @@ pub fn naming(name: &[u8], host: &[u8]) -> Naming {
         Some((b'.', spelled)) => spelled,
         Some(_) | None => name,
     };
-    let label = |part: &[u8]| !part.is_empty() && part.iter().all(|unit| unit.is_ascii_alphanumeric() || matches!(unit, b'-' | b'_'));
-    if unanswered(name) || spelled.len() > 255 || !spelled.split(|unit| *unit == b'.').all(label) {
+    if unanswered(name) || spelled.len() > 255 || !labelled(spelled) {
         return Naming::Nobody;
     }
     Naming::Elsewhere
+}
+
+/// 点で区切った部分がどれも、空でない英数字と `-` と `_` か。
+fn labelled(name: &[u8]) -> bool {
+    let mut length = 0usize;
+    for unit in name {
+        match unit {
+            b'.' if length == 0 => return false,
+            b'.' => length = 0,
+            b'-' | b'_' => length = length.saturating_add(1),
+            _ if unit.is_ascii_alphanumeric() => length = length.saturating_add(1),
+            _ => return false,
+        }
+    }
+    length != 0
 }
 
 /// この機械の番地 `address` の HOSTENT。
@@ -108,6 +122,7 @@ impl Databases<'_> {
             }
             None => name.clone(),
         };
+        // 正式な名前が問うた名前と違えば、問うた名前は別名 (実機の www.github.com)。
         let aliases = if canonical.eq_ignore_ascii_case(&name) { Vec::new() } else { vec![name] };
         let [low, high, ..] = INET.to_le_bytes();
         let mut addresses: Vec<Vec<u8>> = Vec::new();
