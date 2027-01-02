@@ -772,6 +772,10 @@ jobs:
       - run: rustup target add wasm32-unknown-unknown
       - name: sake-node の wasm32 の検査と clippy (ワークスペースの clippy はこの機械の部分だけを見る)
         run: CARGO_INCREMENTAL=1 CARGO_PROFILE_DEV_DEBUG=0 cargo clippy -p sake-node --target wasm32-unknown-unknown --locked -- -D warnings
+      # kikizake の照合は profile collate (opt-level 1) で作る。release で通る SIMD の計算が、この設定では LLVM の命令を選べずに
+      # 落ちる (PR 4123)。SIMD を使う crate をこの設定でも作る。
+      - name: SIMD の crate の profile collate
+        run: cargo build -p sake-raster --target wasm32-unknown-unknown --profile collate --locked
       - name: sake-node の wasm32 の release
         if: github.event_name != 'pull_request' || needs.scope.outputs.shipped == 'true'
         run: cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
