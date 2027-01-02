@@ -90,12 +90,11 @@ export class Jit {
       sake: Object.fromEntries(Object.entries(this.exports).filter(([name]) => name.startsWith("sake_jit_")).map(([name, f]) => [name.slice("sake_".length), f])),
       env: { state, guest },
     });
-    // つなぎの表を import するのはつなぎの module (crates/sake-wasm/src/chain.rs) だけ。ブロックはその
-    // chain を import する (表を import する Instance が多いと、V8 の Instance と Table.set が重くなる)。
+    // つなぎの表はつなぎの module (crates/sake-wasm/src/chain.rs) が埋め、ブロックが直に引く。
     const chain = new WebAssembly.Instance(chainModule, { env: { state, guest, links, blocks: this.blockTable } });
     // 速い経路 (crates/sake-wasm/src/fast.rs): ブロックは sake_node.wasm の記憶を env.guest として import し、
     // その中の表と領域を直に読み書きする。
-    const imports = { env: { state, guest, chain: chain.exports.chain, flags: chain.exports.flags, ...adapter.exports } };
+    const imports = { env: { state, guest, links, flags: chain.exports.flags, ...adapter.exports } };
     return { imports, links, miss: chain.exports.miss, linked: new Set(), call: chain.exports.call, warm: chain.exports.warm, tagWords, tags: new Int32Array(state.buffer, LINK_TAGS, LINK_SLOTS * tagWords) };
   }
 

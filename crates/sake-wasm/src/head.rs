@@ -5,8 +5,8 @@
 //! (docs/measurements.md「module の頭を一度だけ作る」)。
 //!
 //! import は演算とメモリの関数 ([`Imports`])、状態の記憶 `env.state` (記憶 0)、速い経路の表とゲストの
-//! メモリの領域のある記憶 `env.guest` (記憶 1、[`crate::fast`])、つなぎの関数 `env.chain`
-//! ([`crate::chain`]、関数の番号は演算とメモリの関数の後)。export は `run` (`env.chain` の後)。
+//! メモリの領域のある記憶 `env.guest` (記憶 1、[`crate::fast`])、つなぎの表 `env.links`。module の中の関数は
+//! `chain` (次のブロックへ移る、[`crate::chain`]) と `run` の二つで、export は `run` だけ。
 
 use sake_num::{Absent, OrAbsent as _};
 use wasm_encoder::{EntityType, ExportKind, ExportSection, FunctionSection, ImportSection, Module, TypeSection, ValType};
@@ -53,9 +53,11 @@ impl Imports {
 #[derive(Debug, Clone)]
 pub struct Head {
     bytes: Vec<u8>,
-    /// `env.chain` の関数の番号 (演算とメモリの関数の後)。
+    /// module の関数 `chain` の code section の一つ分。
+    follow: Vec<u8>,
+    /// `chain` の関数の番号 (import した関数の後)。
     chain: u32,
-    /// `env.flags` の関数の番号 (`env.chain` の後)。
+    /// `env.flags` の関数の番号 (演算とメモリの関数の後)。
     flags: u32,
     /// `env.float` の関数の番号 (`env.flags` の後。[`Imports::Float`] だけ)。
     float: Option<u32>,
@@ -65,40 +67,41 @@ impl Head {
     /// `imports` の関数を import する頭を作る。
     ///
     /// # 契約
-    /// - 後: 状態の記憶とゲストの記憶、`imports` の関数、`env.chain`、`env.flags` を、Float なら `env.float` も import し、`run(i64) -> i32` を export する module の、code section の前までのバイト列 @test(a_block_module_is_the_head_and_a_code_section_like_wasm_encoder)
+    /// - 後: 状態の記憶とゲストの記憶、`imports` の関数、表 `env.links`、`env.flags` を、Float なら `env.float` も import し、関数 `chain` と `run(i64) -> i32` を持ち `run` を export する module の、code section の前までのバイト列 @test(a_block_module_is_the_head_and_a_code_section_like_wasm_encoder)
     #[must_use]
     pub fn new(imports: Imports) -> Head {
         let mut types = TypeSection::new();
         let mut module_imports = ImportSection::new();
         crate::emit::import_memories(&mut module_imports);
-        let mut chain = 0u32;
+        let mut flags = 0u32;
         for (index, import) in (0u32..).zip(imports.functions().iter().copied()) {
             crate::emit::import_type(&mut types, import);
             module_imports.import("env", import.name(), EntityType::Function(index));
-            chain = index.saturating_add(1);
+            flags = index.saturating_add(1);
         }
-        let flags = chain.saturating_add(1);
         let float = match imports {
             Imports::Float => Some(flags.saturating_add(1)),
             Imports::All | Imports::Memory => None,
         };
-        let run = float.absent(Absent::Omitted, flags).saturating_add(1);
-        types.ty().function(crate::chain::PARAMS, crate::chain::RESULTS);
-        module_imports.import("env", crate::chain::EXPORT, EntityType::Function(chain));
+        // 型は関数の番号の順に足すので、`chain` と `run` の型の番号は関数の番号と同じ。
+        let chain = float.absent(Absent::Omitted, flags).saturating_add(1);
+        let run = chain.saturating_add(1);
+        module_imports.import("env", "links", EntityType::Table(crate::chain::table_type()));
         types.ty().function(crate::chain::FLAGS_PARAMS, crate::chain::FLAGS_RESULTS);
         module_imports.import("env", crate::chain::FLAGS_EXPORT, EntityType::Function(flags));
         if let Some(float) = float {
             types.ty().function(crate::float::PARAMS, crate::float::RESULTS);
             module_imports.import("env", crate::float::EXPORT, EntityType::Function(float));
         }
+        types.ty().function(crate::chain::PARAMS, crate::chain::RESULTS);
         types.ty().function([ValType::I64], [ValType::I32]);
         let mut functions = FunctionSection::new();
-        functions.function(run);
+        functions.function(chain).function(run);
         let mut exports = ExportSection::new();
         exports.export("run", ExportKind::Func, run);
         let mut module = Module::new();
         module.section(&types).section(&module_imports).section(&functions).section(&exports);
-        Head { bytes: module.finish(), chain, flags, float }
+        Head { bytes: module.finish(), follow: crate::chain::chain_entry(crate::chain::Key::Narrow, run), chain, flags, float }
     }
 
     /// バイト列。
@@ -110,10 +113,19 @@ impl Head {
         &self.bytes
     }
 
-    /// `env.chain` の関数の番号。
+    /// code section の、`run` の前に置く関数 `chain` の一つ分。
     ///
     /// # 契約
-    /// - 後: `env.chain` の関数の番号 (import した演算とメモリの関数の後) @test(chained_calls_returns_and_jumps_match_at_every_budget)
+    /// - 後: 関数 `chain` の大きさと本体 @test(a_block_module_is_the_head_and_a_code_section_like_wasm_encoder)
+    #[must_use]
+    pub fn follow(&self) -> &[u8] {
+        &self.follow
+    }
+
+    /// `chain` の関数の番号。
+    ///
+    /// # 契約
+    /// - 後: module の関数 `chain` の番号 (import した関数の後) @test(chained_calls_returns_and_jumps_match_at_every_budget)
     #[must_use]
     pub const fn chain(&self) -> u32 {
         self.chain
@@ -132,7 +144,7 @@ impl Head {
     /// `env.flags` の関数の番号。
     ///
     /// # 契約
-    /// - 後: `env.flags` の関数の番号 (`env.chain` の後) @test(the_flags_function_matches_lazy_apply_for_every_op)
+    /// - 後: `env.flags` の関数の番号 (演算とメモリの関数の後) @test(the_flags_function_matches_lazy_apply_for_every_op)
     #[must_use]
     pub const fn flags(&self) -> u32 {
         self.flags

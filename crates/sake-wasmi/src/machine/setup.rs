@@ -11,7 +11,7 @@ pub(crate) struct Setup {
     pub(crate) region_at: u32,
     /// つなぎの module を作る ([`sake_wasm::chain`])。
     pub(crate) chain: fn() -> Option<Vec<u8>>,
-    /// ブロックが import する、つなぎの module の関数の名前。
+    /// ブロックが import する、つなぎの module の関数の名前。無ければ空。
     pub(crate) exports: &'static [&'static str],
     /// ブロックの module が import する関数 (記憶とつなぎの関数の他) を linker に定義する。
     pub(crate) define: fn(&mut Linker<()>) -> Result<(), Failure>,
@@ -40,7 +40,8 @@ pub(super) fn build(guest_bytes: &[u8], setup: Setup) -> Result<Parts, Failure> 
     linker.define("env", "state", memory)?;
     linker.define("env", "guest", guest)?;
     let links = Table::new(&mut store, TableType::new(RefType::Func, LINK_SLOTS, Some(LINK_SLOTS)), Ref::Func(Nullable::Null))?;
-    // 表を import するのはつなぎの module だけ。ブロックはその `chain` を import する。
+    // つなぎの表はつなぎの module が埋め、ブロックの `chain` が引く。
+    linker.define("env", "links", links)?;
     let mut chaining = Linker::new(&engine);
     chaining.define("env", "state", memory)?;
     chaining.define("env", "guest", guest)?;

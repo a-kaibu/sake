@@ -100,6 +100,23 @@ fn each_like_the_reference(engine: &mut Wasmi, compiler: Compiler, bytes: &[u8],
     exits
 }
 
+/// ブロックが移る先を記録するつなぎの表: どの欄も、渡された残りの実行量と状態の記憶の EIP を覚えて Next を返す関数で、
+/// このファイルと round の試験が移る先の番地の欄には、その番地の印を置く。
+fn recording_links(store: &mut wasmi::Store<(u32, Option<(i64, i32)>)>, state: wasmi::Memory) -> wasmi::Table {
+    let record = wasmi::Func::wrap(&mut *store, move |mut cx: wasmi::Caller<'_, (u32, Option<(i64, i32)>)>, budget: i64| -> i32 {
+        let at = usize::try_from(sake_wasm::abi::EIP).unwrap();
+        let eip = i32::from_le_bytes(state.data(&cx)[at..][..4].try_into().unwrap());
+        assert!(cx.data_mut().1.replace((budget, eip)).is_none());
+        Code::Next.number()
+    });
+    for target in (CODE..CODE.strict_add(32)).chain([0, 1, u32::MAX]) {
+        let at = usize::try_from(sake_wasm::abi::LINK_TAGS.strict_add(sake_wasm::abi::link_slot(target).strict_mul(4))).unwrap();
+        state.data_mut(&mut *store)[at..][..4].copy_from_slice(&target.to_le_bytes());
+    }
+    let slots = sake_wasm::abi::LINK_SLOTS;
+    wasmi::Table::new(store, wasmi::TableType::new(wasmi::RefType::Func, slots, Some(slots)), wasmi::Ref::Func(wasmi::Nullable::Val(record))).unwrap()
+}
+
 /// 生の状態の記憶を使う。連結先と遅い読み書きを記録して、誤った出口を参照実行が隠さないようにする。
 struct Raw {
     store: wasmi::Store<(u32, Option<(i64, i32)>)>,
@@ -124,10 +141,7 @@ impl Raw {
             1i32
         }).unwrap();
         linker.func_wrap("env", "store", |_: i32, _: i32| 1i32).unwrap();
-        linker.func_wrap("env", "chain", |mut cx: wasmi::Caller<'_, (u32, Option<(i64, i32)>)>, budget: i64, eip: i32| {
-            assert!(cx.data_mut().1.replace((budget, eip)).is_none());
-            Code::Next.number()
-        }).unwrap();
+        linker.define("env", "links", recording_links(&mut store, state)).unwrap();
         linker.func_wrap("env", "flags", |op: i32, a: i32, b: i32, prior: i32| {
             sake_ssa::ir::LazyOp::from_code(op.cast_unsigned()).unwrap().apply(Operands { a: a.cast_unsigned(), b: b.cast_unsigned() }, prior.cast_unsigned()).cast_signed()
         }).unwrap();
