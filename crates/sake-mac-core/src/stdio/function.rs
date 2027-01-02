@@ -133,6 +133,8 @@ pub enum Function {
     StrerrorR,
     /// `__tolower`
     ToLower,
+    /// `__toupper`
+    ToUpper,
     /// `_NSGetExecutablePath`
     ExecutablePath,
     /// `pthread_attr_init`
@@ -263,6 +265,10 @@ pub enum Function {
     Fdim,
     /// `logb`
     Logb,
+    /// `floor`
+    Floor,
+    /// `trunc`
+    Trunc,
     /// 実機の計算を特定できていない数学関数 (呼ぶと止まる)。
     UnidentifiedMath,
     /// `setlocale`
