@@ -3,6 +3,7 @@
 mod blocking;
 mod name;
 mod small;
+mod wsa;
 
 use proptest::prelude::*;
 use sake_kernel32_core::handles::{Handle, Handles, NetOwner, Object};
