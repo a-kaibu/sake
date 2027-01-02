@@ -284,7 +284,8 @@ fn dxgi_chain_descriptions() {
     let expected: u32 = kani::any();
     if check(desc, expected).is_ok() {
         assert!((height != 0 || width == 0) && matches!(samples, 1 | 4) && (1..=16).contains(&buffers) && order(format).is_ok());
-        assert!(stereo == 0 && quality == 0 && usage & !0x4B0 == 0 && scaling == 0 && matches!(effect, 0 | 1 | 3 | 4) && alpha == expected && matches!(flags, 0 | 2));
+        assert!(stereo == 0 && quality == 0 && usage & !0x4B0 == 0 && scaling == 0 && matches!(effect, 0 | 1 | 3 | 4) && alpha == expected && matches!(flags, 0 | 2 | 0x800 | 0x802));
         assert!(!matches!(effect, 3 | 4) || buffers >= 2 && samples == 1);
+        assert!(flags & 0x800 == 0 || matches!(effect, 3 | 4));
     }
 }
