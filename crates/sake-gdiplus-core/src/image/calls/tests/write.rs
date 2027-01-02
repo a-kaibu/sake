@@ -15,7 +15,7 @@ pub(super) fn world(users: u32, busy: Status, lent: bool) -> Option<World> {
     let format = PixelFormat::of(0x0026_200a)?;
     let plane = Plane { format, width: 3, height: 3, stride: 12, scan0: PIXELS };
     let loan = lent.then_some(Loan { x: 0, y: 0, height: 1 });
-    let held = Sheet { plane, palette: Palette::default(), loan, busy, users, block: None, flags: plane.format.image_flags(), source: None, resolution: Resolution::of_meters([2835, 2835]) };
+    let held = Sheet { plane, palette: Palette::default(), loan, busy, users, block: None, flags: plane.format.image_flags(), source: None, raw: RawFormat::Memory, written: false, resolution: Resolution::of_meters([2835, 2835]) };
     let mut sheets = Sheets::default();
     sheets.held.insert(0, held);
     sheets.made = 1;

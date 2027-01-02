@@ -1,4 +1,4 @@
-//! DrawFrameControl の押しボタン (DFC_BUTTON の DFCS_BUTTONPUSH)、チェックボックス ([`check`])、スクロールの矢印 (DFC_SCROLL の上下左右) と大きさを変える
+//! DrawFrameControl の押しボタン (DFC_BUTTON の DFCS_BUTTONPUSH)、チェックボックス ([`check`])、ラジオボタン ([`radio`])、スクロールの矢印 (DFC_SCROLL の上下左右) と大きさを変える
 //! つまみ ([`grip`]) が塗るもの
 //! (Windows 実機 guest/drawframe.golden)。色はシステムの色の番号。
 //!
@@ -13,6 +13,9 @@
 mod check;
 mod draw;
 mod grip;
+mod radio;
+mod radios;
+mod square;
 pub use self::draw::{DrawFrameControl, Picture};
 pub use self::grip::grip;
 
@@ -23,6 +26,8 @@ mod tests;
 
 use sake_geom::Rect;
 
+use self::square::{Square, square};
+
 use crate::edge::{BOTTOM, FLAT, LEFT, MIDDLE, MONO, RIGHT, SOFT, TOP, edge};
 use crate::scrollctl::glyph::{self, Toward};
 
@@ -32,6 +37,8 @@ const DFC_SCROLL: u32 = 3;
 const DFC_BUTTON: u32 = 4;
 /// DFCS_BUTTONCHECK。
 const BUTTON_CHECK: u32 = 0x00;
+/// DFCS_BUTTONRADIO。
+const BUTTON_RADIO: u32 = 0x04;
 /// DFCS_BUTTON3STATE。
 const BUTTON_3STATE: u32 = 0x08;
 /// DFCS_BUTTONPUSH。
@@ -50,6 +57,8 @@ pub const ADJUSTRECT: u32 = 0x2000;
 pub const FLAT_STATE: u32 = 0x4000;
 /// DFCS_MONO。
 pub const MONO_STATE: u32 = 0x8000;
+/// チェックボックスとラジオボタンの、測った一辺の一番大きいもの。
+const MOST_MARK_SIDE: i32 = 19;
 /// 形の番号の下の 8 ビット。
 const SHAPE: u32 = 0x00FF;
 
@@ -86,6 +95,8 @@ pub enum Kind {
     },
     /// スクロールの矢印。
     Arrow(Toward),
+    /// ラジオボタン。
+    Radio,
     /// 大きさを変えるつまみ。`left` は左下の角へ向くもの。
     Grip {
         /// 左向き。
@@ -118,10 +129,10 @@ impl Control {
         self.flags & ADJUSTRECT != 0
     }
 
-    /// 描けたときに LastError を 0 にする (DFC_SCROLL とチェックボックス)。
+    /// 描けたときに LastError を 0 にする (DFC_SCROLL とチェックボックスとラジオボタン)。
     #[must_use]
     pub const fn clears_error(self) -> bool {
-        matches!(self.kind, Kind::Arrow(_) | Kind::Grip { .. } | Kind::Check { .. })
+        matches!(self.kind, Kind::Arrow(_) | Kind::Grip { .. } | Kind::Check { .. } | Kind::Radio)
     }
 }
 
@@ -133,6 +144,7 @@ pub fn read(asked: Asked) -> Option<Control> {
     let common = INACTIVE | PUSHED | HOT | ADJUSTRECT | FLAT_STATE | MONO_STATE;
     let (kind, known) = match (asked.kind, shape) {
         (DFC_BUTTON, BUTTON_CHECK) if CHECK_STATES.contains(&flags) => (Kind::Check { third: false }, flags),
+        (DFC_BUTTON, BUTTON_RADIO) if CHECK_STATES.contains(&flags) => (Kind::Radio, flags),
         (DFC_BUTTON, BUTTON_3STATE) if THIRD_STATES.contains(&flags) => (Kind::Check { third: true }, flags),
         (DFC_BUTTON, BUTTON_PUSH) => (Kind::Push, common | CHECKED),
         (DFC_SCROLL, 0) => (Kind::Arrow(Toward::Up), common),
@@ -164,6 +176,13 @@ pub struct Frame {
     pub done: bool,
 }
 
+impl Frame {
+    /// 矩形 `rect` が空で、何も塗らず FALSE。
+    const fn nothing(rect: [i32; 4]) -> Self {
+        Self { fills: Vec::new(), checker: None, glyphs: Vec::new(), rect, done: false }
+    }
+}
+
 /// `rect` (左・上・右・下) に描く `control`。矢印かつまみの短い辺が測った大きさでなければ `None`。
 #[must_use]
 pub fn frame(control: Control, rect: [i32; 4]) -> Option<Frame> {
@@ -172,7 +191,10 @@ pub fn frame(control: Control, rect: [i32; 4]) -> Option<Frame> {
         return grip(left, rect);
     }
     if let Kind::Check { third } = kind {
-        return check::frame(flags, third, rect);
+        return mark(Some(third), flags, rect);
+    }
+    if kind == Kind::Radio {
+        return mark(None, flags, rect);
     }
     let style = if flags & MONO_STATE != 0 {
         MONO
@@ -195,10 +217,21 @@ pub fn frame(control: Control, rect: [i32; 4]) -> Option<Frame> {
         checker = checked.then_some(middle.0);
     }
     let glyphs = match kind {
-        Kind::Push | Kind::Grip { .. } | Kind::Check { .. } => Vec::new(),
+        Kind::Push | Kind::Grip { .. } | Kind::Check { .. } | Kind::Radio => Vec::new(),
         Kind::Arrow(toward) => arrow(toward, flags, rect)?,
     };
     Some(Frame { fills: face.fills, checker, glyphs, rect: face.rect, done })
+}
+
+/// チェックボックス (`third` は三状態か) かラジオボタン (`None`) を、矩形の中の正方形に描く。
+fn mark(third: Option<bool>, flags: u32, rect: [i32; 4]) -> Option<Frame> {
+    let Square::At { x, y, side } = square(rect, MOST_MARK_SIDE)? else { return Some(Frame::nothing(rect)) };
+    let place = Square::At { x, y, side };
+    let drawn = match third {
+        Some(third) => check::frame(flags, third, place),
+        None => radio::frame(flags, place),
+    };
+    drawn.map(|drawn| Frame { rect, ..drawn })
 }
 
 /// 矢印の三角の塗り。

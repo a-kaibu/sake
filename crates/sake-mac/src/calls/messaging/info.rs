@@ -16,7 +16,7 @@ use crate::calls::{Service, Stop};
 use crate::end;
 
 /// プロセスの名前と、一つだけのオブジェクト。
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct Shared {
     /// 実行ファイルの名前 (道の最後)。
     pub(super) program: Vec<u8>,

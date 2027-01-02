@@ -18,7 +18,7 @@ const ANY_IMAGE: u64 = (-2_i64).cast_unsigned();
 const NAME: usize = 1024;
 
 /// 読み込んだ像と、名前で引ける関数。
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Loaded {
     /// 実行ファイルの Mach-O の見出しの番地。
     pub header: u64,

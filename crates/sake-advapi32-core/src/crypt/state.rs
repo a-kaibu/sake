@@ -9,11 +9,21 @@ use sake_winapi::step::{Answer, Halt};
 use super::digest::Hashing;
 use super::provider::Suite;
 use super::{Stop, TRUE, unmeasured};
+use crate::aes_key::AesKey;
 use crate::cases::Advapi32Case;
 use crate::handle::crypt_handle;
 use crate::key::Rc4Key;
 use crate::private_key::{RsaPrivate, Spec};
 use crate::public_key::RsaPublic;
+
+/// 共通の鍵。
+#[derive(Clone, Debug, Save)]
+pub(super) enum Symmetric {
+    /// RC4 の鍵と暗号の列。
+    Rc4(Box<Rc4Key>),
+    /// AES の鍵と連鎖。
+    Aes(AesKey),
+}
 
 /// ハンドルの指すもの。
 #[derive(Clone, Debug, Save)]
@@ -27,12 +37,12 @@ pub(super) enum Held {
         /// 取っているハッシュ。
         hashing: Hashing,
     },
-    /// 提供者 `provider` の RC4 の鍵。
+    /// 提供者 `provider` の共通の鍵。
     Key {
         /// 作った提供者のハンドル。
         provider: u32,
-        /// 鍵と暗号の列。
-        key: Box<Rc4Key>,
+        /// 鍵とその状態。
+        key: Box<Symmetric>,
     },
     /// 提供者 `provider` の RSA の公開鍵。
     PublicKey {
@@ -80,8 +90,8 @@ pub(super) enum Class {
 
 /// 鍵のハンドルの指すもの。
 pub(super) enum AnyKey<'a> {
-    /// RC4 の鍵。
-    Rc4(&'a Rc4Key),
+    /// 共通の鍵。
+    Symmetric(&'a Symmetric),
     /// RSA の公開鍵。
     Public(&'a RsaPublic),
     /// RSA の鍵の組。
@@ -199,18 +209,52 @@ impl Crypt {
         }
     }
 
-    /// 開いている RC4 の鍵 `key`。
-    pub(super) fn rc4(&mut self, key: Hcrypt) -> Result<&mut Rc4Key, Stop> {
+    /// 鍵を作れる提供者 `handle` の種類。AES を足した提供者は共通の鍵でだけ測った。
+    pub(super) fn symmetric_provider(&self, handle: Hcrypt) -> Result<Suite, Stop> {
+        match self.provider(handle)? {
+            suite @ (Suite::Strong | Suite::Aes) => Ok(suite),
+            Suite::Base | Suite::Enhanced => Err(unmeasured(Advapi32Case::ProviderKey)),
+        }
+    }
+
+    /// 開いているハッシュ `hash` を、種類 `suite` の提供者の共通の鍵で使えるハッシュとして借りる。RSA_FULL の提供者のハッシュを
+    /// RSA_AES の提供者で使うのは NTE_BAD_UID。
+    pub(super) fn hash_for(&mut self, suite: Suite, hash: Hcrypt) -> Result<&mut Hashing, Stop> {
+        let owner = self.hash(hash)?.0;
+        match (suite, self.symmetric_provider(owner)?) {
+            (Suite::Strong, Suite::Strong) | (Suite::Aes, Suite::Aes) => Ok(self.hash(hash)?.1),
+            (Suite::Aes, Suite::Strong) => Err(Stop::Told(WinError::BAD_UID)),
+            (Suite::Strong | Suite::Base | Suite::Enhanced, _) | (Suite::Aes, Suite::Base | Suite::Enhanced) => {
+                Err(unmeasured(Advapi32Case::ProviderKey))
+            }
+        }
+    }
+
+    /// 開いている共通の鍵 `key` と、それを作った提供者の種類。
+    pub(super) fn symmetric(&mut self, key: Hcrypt) -> Result<(Suite, &mut Symmetric), Stop> {
+        let owner = match self.held.get(&key.0) {
+            Some(Held::Key { provider, .. }) => Hcrypt(*provider),
+            Some(Held::Provider(_) | Held::Hash { .. } | Held::PublicKey { .. } | Held::PrivateKey { .. }) | None => return Err(missing(key)),
+        };
+        let suite = self.provider(owner)?;
         match self.held.get_mut(&key.0) {
-            Some(Held::Key { key, .. }) => Ok(key),
+            Some(Held::Key { key, .. }) => Ok((suite, key)),
             Some(Held::Provider(_) | Held::Hash { .. } | Held::PublicKey { .. } | Held::PrivateKey { .. }) | None => Err(missing(key)),
+        }
+    }
+
+    /// 開いている RC4 の鍵 `key`。
+    pub(super) fn rc4_of(&mut self, key: Hcrypt) -> Result<&mut Rc4Key, Stop> {
+        match self.symmetric(key)?.1 {
+            Symmetric::Rc4(rc4) => Ok(rc4),
+            Symmetric::Aes(_) => Err(unmeasured(Advapi32Case::OtherKeyAlgorithm)),
         }
     }
 
     /// 開いている鍵 `key` (種類を問わない)。
     pub(super) fn key(&self, key: Hcrypt) -> Result<AnyKey<'_>, Stop> {
         match self.held.get(&key.0) {
-            Some(Held::Key { key, .. }) => Ok(AnyKey::Rc4(key)),
+            Some(Held::Key { key, .. }) => Ok(AnyKey::Symmetric(key)),
             Some(Held::PublicKey { key, .. }) => Ok(AnyKey::Public(key)),
             Some(Held::PrivateKey { key, .. }) => Ok(AnyKey::Private(key)),
             Some(Held::Provider(_) | Held::Hash { .. }) | None => Err(missing(key)),

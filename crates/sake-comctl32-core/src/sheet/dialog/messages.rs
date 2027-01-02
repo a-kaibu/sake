@@ -42,6 +42,8 @@ pub(super) const PSP_HASHELP: u32 = 0x0020;
 pub(super) const PSN_HELP: u32 = 0xFFFF_FF33;
 /// IDHELP。
 pub(super) const IDHELP: u32 = 9;
+/// PSH_USEPSTARTPAGE。
+pub(super) const PSH_USEPSTARTPAGE: u32 = 0x0040;
 /// PSH_PROPSHEETPAGE。
 pub(super) const PSH_PROPSHEETPAGE: u32 = 0x0008;
 /// PSH_NOAPPLYNOW。

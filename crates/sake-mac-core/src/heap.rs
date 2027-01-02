@@ -14,7 +14,7 @@ pub const ALIGNMENT: u64 = 16;
 pub struct Alignment(pub u64);
 
 /// 確保の帳簿。
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Heap {
     /// 空いた範囲の始まりと長さ。隣り合うものは一つにする。
     free: BTreeMap<u64, u64>,
