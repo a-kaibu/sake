@@ -55,8 +55,6 @@ pub(super) enum Boxing {
     Mapped,
     /// 画素の箱 (GM_COMPATIBLE) の矩形と取り方と向き。
     Pixels(Area, Reach, Turn),
-    /// 太い PS_INSIDEFRAME のペンの中心線が通る、28.4 の `[左, 上, 右, 下]` と向き。
-    Inside([i32; 4], Turn),
 }
 
 /// 時計回りなら上下を入れ替えた矩形。
@@ -96,7 +94,7 @@ impl Frame {
     pub(super) const fn inverted(&self) -> bool {
         match self.boxing {
             Boxing::Pixels(area, Reach::Filled, _) => area.right.saturating_sub(area.left) == 1 || area.bottom.saturating_sub(area.top) == 1,
-            Boxing::Pixels(_, Reach::Framed, _) | Boxing::Inside(..) | Boxing::Mapped => false,
+            Boxing::Pixels(_, Reach::Framed, _) | Boxing::Mapped => false,
         }
     }
 }

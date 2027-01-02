@@ -67,25 +67,44 @@ impl PenDraw {
 /// 無い DC、[`brushing::ink`] の拒む色、色表の無い DIB。
 pub fn pen_draw(canvas: &mut dyn Canvas, dc: Hgdi, target: &Target) -> Result<PenDraw, Halt> {
     canvas.state_mut(dc).ok_or(broken("DC が無い"))?.pen.apply();
-    let Some(pen) = canvas.pen_on(&target.dc) else {
-        return Ok(PenDraw { color: 0, style: 0, width: 0, ext: false, user: UserRuns::NONE, magnified: false, tip: None, spread: None });
-    };
+    let Some(pen) = canvas.pen_on(&target.dc) else { return Ok(PenDraw::ABSENT) };
     let color = raw(canvas, target, pen.color)?;
-    let map = target.dc.place().map();
-    let tip = line_tip(map, Pen { style: pen.style, width: pen.width, ext: pen.ext });
-    // 装置の太さが 1 画素になる CreatePen の実線のペンは、太らせた形でなく画素の線を引く (guest/scaledraw.golden)。
-    if !pen.ext && tip == Some(Tip::Width(1)) && matches!(style_kind(pen.style), 0 | 6) {
-        return Ok(PenDraw { color, style: pen.style, width: 1, ext: false, user: pen.user, magnified: false, tip: None, spread: Some(round(1)) });
+    let shape = PenDraw::shaped(target.dc.place().map(), Pen { style: pen.style, width: pen.width, ext: pen.ext }, pen.user);
+    Ok(PenDraw { color, ..shape })
+}
+
+impl PenDraw {
+    /// ペンの無い DC の、色 0 の実線。
+    pub const ABSENT: PenDraw = PenDraw { color: 0, style: 0, width: 0, ext: false, user: UserRuns::NONE, magnified: false, tip: None, spread: None };
+
+    /// 写像 `map` の下でペン `pen` を引くときの形。色は 0。
+    ///
+    /// # 契約
+    /// - 後: 平行移動だけの写像では論理の太さがそのまま装置の太さ @test(an_unstretched_pen_keeps_its_width)
+    #[must_use]
+    pub fn shaped(map: &Mapping, pen: Pen, user: UserRuns) -> PenDraw {
+        let tip = line_tip(map, pen);
+        // 装置の太さが 1 画素になる CreatePen の実線のペンは、太らせた形でなく画素の線を引く (guest/scaledraw.golden)。
+        if !pen.ext && tip == Some(Tip::Width(1)) && matches!(style_kind(pen.style), 0 | 6) {
+            return PenDraw { color: 0, style: pen.style, width: 1, ext: false, user, magnified: false, tip: None, spread: Some(round(1)) };
+        }
+        let width = match tip {
+            Some(Tip::Width(pixels)) => pixels,
+            Some(Tip::Oval(_)) | None => pen.width,
+        };
+        // 先の形を測っていない太さでも、伸縮した直径は写像で決まる (guest/insidepath.golden の 103/16 画素)。
+        let spread = match map.shift() {
+            None => map.pen_diameter(pen.width),
+            Some(_) => Some(round(pen.width)),
+        };
+        PenDraw { color: 0, style: pen.style, width, ext: pen.ext, user, magnified: tip.is_some() && map.magnification().is_some(), tip, spread }
     }
-    let width = match tip {
-        Some(Tip::Width(pixels)) => pixels,
-        Some(Tip::Oval(_)) | None => pen.width,
-    };
-    let spread = match tip {
-        Some(_) => map.pen_diameter(pen.width),
-        None => Some(round(pen.width)),
-    };
-    Ok(PenDraw { color, style: pen.style, width, ext: pen.ext, user: pen.user, magnified: tip.is_some() && map.magnification().is_some(), tip, spread })
+
+    /// 図形の箱を内へ寄せて引く太い PS_INSIDEFRAME のペンか。
+    #[must_use]
+    pub const fn frames_inside(&self) -> bool {
+        !self.cosmetic() && style_kind(self.style) == 6
+    }
 }
 
 /// 太さ `pixels` の丸いペンの直径 (1/16 画素)。

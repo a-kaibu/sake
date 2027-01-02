@@ -17,7 +17,8 @@ mod tests;
 
 use sake_raster::gdi::figure::{Spot, whole};
 use sake_raster::gdi::map::{Bits, Mapping};
-use sake_raster::gdi::plane::Plane;
+use sake_raster::gdi::plane::{Frame, Plane};
+use sake_raster::gdi::wide::Diameter;
 use sake_raster::geom::Point;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Halt;
@@ -46,6 +47,13 @@ fn refused(case: Gdi32Case) -> Halt {
 /// 内部の不変条件の違反。
 const fn broken(what: &'static str) -> Halt {
     Halt::Broken(sake_core::end::Broken::State(what))
+}
+
+/// 直径 `pen` の PS_INSIDEFRAME のペンで引く図形の箱。ペンが無ければ `boxed_in` のまま。
+fn framed_within(pen: Option<Diameter>, boxed_in: Option<Frame>) -> Result<Option<Frame>, Halt> {
+    let Some(pen) = pen else { return Ok(boxed_in) };
+    let Some(boxed_in) = boxed_in else { return Ok(None) };
+    boxed_in.inside(pen).map(Some).ok_or(refused(Gdi32Case::InsideFrameShape))
 }
 
 /// 面 `paper` の表とメモリを借りて `draw` を呼ぶ。

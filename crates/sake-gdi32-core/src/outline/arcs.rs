@@ -1,5 +1,6 @@
 //! 弧: `Arc`・`ArcTo`・`AngleArc`・`Chord`・`Pie` (28.4 の固定小数点の走査、guest/gdiarc.golden)。
 
+use sake_raster::gdi::wide::Diameter;
 use sake_raster::gdi::arc::Reach;
 use sake_raster::gdi::figure::{Between, Figure, Segment, Slice, Sweep};
 use sake_raster::geom::Point;
@@ -43,6 +44,12 @@ struct Arced {
     figure: Figure,
 }
 
+/// 直径 `pen` の PS_INSIDEFRAME のペンで引く、`sink` の上の弧の輪郭。
+fn arced_within(table: &dyn Table, sink: &Sink, pen: Diameter, [left, top, right, bottom, ..]: [Coord; 8], between: Between, slice: Slice) -> Result<Figure, Halt> {
+    let exact = sink.inside_plane()?.frame(opposite(left, top, right, bottom), reach(table, sink), sink.turn());
+    exact.and_then(|exact| exact.inside(pen)).and_then(|inner| Figure::arc(&inner, between, slice)).ok_or(refused(Gdi32Case::InsideFrameShape))
+}
+
 /// `Arc`・`Chord`・`Pie` の共通部。描いて TRUE。記録の途中ならパスへ足して TRUE。
 fn draw_arc_shape(mut lent: Drawing<'_>, dc: Hdc, corners: [Coord; 8], slice: Slice) -> Result<Answer, Halt> {
     let (sink, Arced { between, figure }) = match arc_figure(&lent, dc, corners, slice)? {
@@ -50,14 +57,17 @@ fn draw_arc_shape(mut lent: Drawing<'_>, dc: Hdc, corners: [Coord; 8], slice: Sl
         Err(answer) => return Ok(answer),
     };
     match &sink {
-        Sink::Path(tape) => tape.record(lent.table, |path| path.add(Some(figure)))?,
+        Sink::Path(tape) => {
+            let figure = match tape.inside_pen(lent.table)? {
+                Some(pen) => arced_within(lent.table, &sink, pen, corners, between, slice)?,
+                None => figure,
+            };
+            tape.record(lent.table, |path| path.add(Some(figure)))?;
+        }
         Sink::Paper(paper) => {
             let frame = pen_frame(lent.table, paper.dc(), paper.target())?;
-            let figure = match inside_diameter(frame.as_ref())? {
-                Some(pen) => {
-                    let exact = sink.inside_plane()?.frame(opposite(corners[0], corners[1], corners[2], corners[3]), reach(lent.table, &sink), sink.turn());
-                    exact.and_then(|exact| exact.inside(pen)).and_then(|inner| Figure::arc(&inner, between, slice)).ok_or(refused(Gdi32Case::InsideFrameShape))?
-                }
+            let figure = match inside_diameter(frame.as_ref().map(|frame| &frame.pen))? {
+                Some(pen) => arced_within(lent.table, &sink, pen, corners, between, slice)?,
                 None => figure,
             };
             if figure.closed {
