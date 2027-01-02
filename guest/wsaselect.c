@@ -1,0 +1,287 @@
+/*
+ * ws2_32 の WSAEventSelect と WSAEnumNetworkEvents。自分の機械の中の TCP と UDP で、記録される network event とエラー番号、
+ * 記録し直される条件、イベントの合図、待たないソケットになることを書く。選ばれる port は毎回違うので書かない。
+ */
+#include "out.h"
+
+typedef __UINTPTR_TYPE__ SOCKET;
+
+typedef struct {
+    unsigned short version;
+    unsigned char rest[400];
+} WSADATA;
+
+typedef struct {
+    unsigned short family;
+    unsigned short port;
+    unsigned char address[4];
+    unsigned char zero[8];
+} Internet;
+
+typedef struct {
+    long events;
+    int error[10];
+} Network;
+
+IMPORT int WINAPI WSAStartup(unsigned short version, WSADATA *data);
+IMPORT int WINAPI WSACleanup(void);
+IMPORT void WINAPI WSASetLastError(int error);
+IMPORT int WINAPI WSAGetLastError(void);
+IMPORT SOCKET WINAPI socket(int family, int kind, int protocol);
+IMPORT int WINAPI closesocket(SOCKET s);
+IMPORT int WINAPI bind(SOCKET s, const void *name, int length);
+IMPORT int WINAPI listen(SOCKET s, int backlog);
+IMPORT SOCKET WINAPI accept(SOCKET s, void *name, int *length);
+IMPORT int WINAPI connect(SOCKET s, const void *name, int length);
+IMPORT int WINAPI getsockname(SOCKET s, void *name, int *length);
+IMPORT int WINAPI send(SOCKET s, const char *data, int length, int flags);
+IMPORT int WINAPI recv(SOCKET s, char *data, int length, int flags);
+IMPORT int WINAPI sendto(SOCKET s, const char *data, int length, int flags, const void *to, int tolength);
+IMPORT int WINAPI recvfrom(SOCKET s, char *data, int length, int flags, void *from, int *fromlength);
+IMPORT int WINAPI shutdown(SOCKET s, int how);
+IMPORT int WINAPI ioctlsocket(SOCKET s, long command, DWORD *argument);
+IMPORT HANDLE WINAPI WSACreateEvent(void);
+IMPORT int WINAPI WSACloseEvent(HANDLE event);
+IMPORT DWORD WINAPI WSAWaitForMultipleEvents(DWORD count, const HANDLE *events, int all, DWORD millis, int alertable);
+IMPORT int WINAPI WSAEventSelect(SOCKET s, HANDLE event, long events);
+IMPORT int WINAPI WSAEnumNetworkEvents(SOCKET s, HANDLE event, Network *out);
+IMPORT void WINAPI Sleep(DWORD millis);
+IMPORT HANDLE WINAPI CreateMutexW(void *security, int owned, const void *name);
+
+#define MARK 1234
+#define FIONBIO ((long)0x8004667E)
+#define FD_READ 1
+#define FD_WRITE 2
+#define FD_OOB 4
+#define FD_ACCEPT 8
+#define FD_CONNECT 16
+#define FD_CLOSE 32
+#define ALL (FD_READ | FD_WRITE | FD_OOB | FD_ACCEPT | FD_CONNECT | FD_CLOSE)
+#define NOTHING ((SOCKET)~(SOCKET)0)
+
+static char buffer[65536];
+
+static void asked(const char *label, DWORD answer) {
+    line(label, answer);
+    line("  error", (DWORD)WSAGetLastError());
+    WSASetLastError(MARK);
+}
+
+/* イベントが立つまで (長くても `millis`) 待った答え。 */
+static void waited(const char *label, HANDLE event, DWORD millis) {
+    asked(label, WSAWaitForMultipleEvents(1, &event, 0, millis, 0));
+}
+
+/* 記録を取り出して書く。立っていた種類のエラー番号も書く。 */
+static void enumerated(const char *label, SOCKET s, HANDLE event) {
+    Network out_events;
+    int i;
+    out_events.events = 0x5a5a;
+    for (i = 0; i < 10; i++) {
+        out_events.error[i] = 0x5a5a;
+    }
+    asked(label, (DWORD)WSAEnumNetworkEvents(s, event, &out_events));
+    line("  events", (DWORD)out_events.events);
+    for (i = 0; i < 6; i++) {
+        if (out_events.events & (1 << i)) {
+            line("  bit", (DWORD)i);
+            line("  code", (DWORD)out_events.error[i]);
+        }
+    }
+}
+
+static Internet here(unsigned short port) {
+    Internet made = {2, port, {127, 0, 0, 1}, {0}};
+    return made;
+}
+
+static SOCKET tcp(void) {
+    return socket(2, 1, 0);
+}
+
+static SOCKET udp(void) {
+    return socket(2, 2, 0);
+}
+
+/* `s` を 127.0.0.1 の空いた port に結び、その番地を返す。 */
+static Internet bound(SOCKET s) {
+    Internet name = here(0);
+    int length = sizeof name;
+    bind(s, &name, sizeof name);
+    getsockname(s, &name, &length);
+    return name;
+}
+
+static void refusals(void) {
+    SOCKET s = tcp();
+    HANDLE event = WSACreateEvent();
+    HANDLE closed = WSACreateEvent();
+    HANDLE mutex = CreateMutexW(0, 0, 0);
+    Network found;
+    WSACloseEvent(closed);
+    WSASetLastError(MARK);
+    asked("bad socket", (DWORD)WSAEventSelect((SOCKET)0x12345678, event, FD_READ));
+    asked("null event", (DWORD)WSAEventSelect(s, 0, FD_READ));
+    asked("closed event", (DWORD)WSAEventSelect(s, closed, FD_READ));
+    asked("mutex event", (DWORD)WSAEventSelect(s, mutex, FD_READ));
+    asked("cancel null", (DWORD)WSAEventSelect(s, 0, 0));
+    asked("cancel event", (DWORD)WSAEventSelect(s, event, 0));
+    asked("unknown bits", (DWORD)WSAEventSelect(s, event, 0x7fff0000));
+    asked("enum bad", (DWORD)WSAEnumNetworkEvents((SOCKET)0x12345678, 0, &found));
+    asked("enum bad event", (DWORD)WSAEnumNetworkEvents(s, closed, &found));
+    asked("enum null out", (DWORD)WSAEnumNetworkEvents(s, 0, 0));
+    enumerated("enum unselected", s, 0);
+    closesocket(s);
+    WSACloseEvent(event);
+}
+
+static void streams(void) {
+    SOCKET listener = tcp();
+    SOCKET client = tcp();
+    SOCKET other = tcp();
+    SOCKET served;
+    SOCKET second;
+    HANDLE accepting = WSACreateEvent();
+    HANDLE talking = WSACreateEvent();
+    HANDLE serving = WSACreateEvent();
+    Internet name = bound(listener);
+    DWORD off = 0;
+    listen(listener, 5);
+    WSASetLastError(MARK);
+    asked("select listener", (DWORD)WSAEventSelect(listener, accepting, FD_ACCEPT));
+    asked("accept early", accept(listener, 0, 0) != NOTHING);
+    enumerated("listener none", listener, 0);
+    asked("select client", (DWORD)WSAEventSelect(client, talking, ALL));
+    enumerated("client none", client, 0);
+    asked("connect", (DWORD)connect(client, &name, sizeof name));
+    asked("blocking", (DWORD)ioctlsocket(client, FIONBIO, &off));
+    waited("accept waits", accepting, 5000);
+    waited("connect waits", talking, 5000);
+    Sleep(100);
+    enumerated("listener", listener, accepting);
+    waited("accept reset", accepting, 0);
+    enumerated("listener again", listener, 0);
+    connect(other, &name, sizeof name);
+    WSASetLastError(MARK);
+    waited("second pending", accepting, 100);
+    enumerated("no second record", listener, 0);
+    served = accept(listener, 0, 0);
+    asked("accept", served != NOTHING);
+    waited("rearmed", accepting, 5000);
+    enumerated("listener rearmed", listener, accepting);
+    second = accept(listener, 0, 0);
+    asked("accept second", second != NOTHING);
+    enumerated("listener drained", listener, accepting);
+    enumerated("client", client, 0);
+    waited("client kept", talking, 0);
+    enumerated("client taken", client, talking);
+    waited("client lowered", talking, 0);
+    enumerated("inherited", served, 0);
+    asked("select served", (DWORD)WSAEventSelect(served, serving, FD_READ | FD_CLOSE));
+    enumerated("served selected", served, 0);
+    asked("recv early", (DWORD)recv(client, buffer, 16, 0));
+    asked("server send", (DWORD)send(served, "hello", 5, 0));
+    waited("data", talking, 5000);
+    enumerated("read", client, talking);
+    asked("more", (DWORD)send(served, "again", 5, 0));
+    waited("not again", talking, 100);
+    enumerated("no new read", client, 0);
+    asked("part", (DWORD)recv(client, buffer, 1, 0));
+    waited("left over", talking, 5000);
+    enumerated("read left", client, talking);
+    asked("rest", (DWORD)recv(client, buffer, 64, 0));
+    enumerated("read empty", client, talking);
+    asked("peek send", (DWORD)send(served, "x", 1, 0));
+    waited("peek data", talking, 5000);
+    enumerated("peek read", client, talking);
+    asked("peek", (DWORD)recv(client, buffer, 16, 2));
+    Sleep(100);
+    enumerated("after peek", client, talking);
+    asked("consume", (DWORD)recv(client, buffer, 16, 0));
+    asked("reselect", (DWORD)WSAEventSelect(client, talking, ALL));
+    Sleep(100);
+    enumerated("reselected", client, talking);
+    asked("last", (DWORD)send(served, "bye", 3, 0));
+    asked("close served", (DWORD)closesocket(served));
+    Sleep(100);
+    enumerated("peer closed", client, talking);
+    asked("drain", (DWORD)recv(client, buffer, 64, 0));
+    Sleep(100);
+    enumerated("after drain", client, talking);
+    asked("end", (DWORD)recv(client, buffer, 64, 0));
+    enumerated("after end", client, talking);
+    asked("select other", (DWORD)WSAEventSelect(second, serving, FD_READ | FD_CLOSE));
+    asked("half close", (DWORD)shutdown(other, 1));
+    waited("fin", serving, 5000);
+    enumerated("fin", second, serving);
+    asked("cancel", (DWORD)WSAEventSelect(second, 0, 0));
+    asked("blocking again", (DWORD)ioctlsocket(second, FIONBIO, &off));
+    closesocket(second);
+    closesocket(other);
+    closesocket(client);
+    closesocket(listener);
+    WSACloseEvent(accepting);
+    WSACloseEvent(talking);
+    WSACloseEvent(serving);
+}
+
+static void refused(void) {
+    SOCKET holder = tcp();
+    SOCKET client = tcp();
+    HANDLE event = WSACreateEvent();
+    Internet name = bound(holder);
+    WSASetLastError(MARK);
+    asked("select refused", (DWORD)WSAEventSelect(client, event, ALL));
+    asked("connect refused", (DWORD)connect(client, &name, sizeof name));
+    enumerated("refused early", client, 0);
+    waited("refusal", event, 10000);
+    enumerated("refused", client, event);
+    enumerated("refused once", client, event);
+    closesocket(client);
+    closesocket(holder);
+    WSACloseEvent(event);
+}
+
+static void datagrams(void) {
+    SOCKET s = udp();
+    HANDLE event = WSACreateEvent();
+    Internet name = bound(s);
+    WSASetLastError(MARK);
+    asked("select udp", (DWORD)WSAEventSelect(s, event, ALL));
+    waited("udp writable", event, 5000);
+    enumerated("udp first", s, event);
+    asked("udp send", (DWORD)sendto(s, "one", 3, 0, &name, sizeof name));
+    waited("udp data", event, 5000);
+    enumerated("udp read", s, event);
+    asked("udp send more", (DWORD)sendto(s, "two", 3, 0, &name, sizeof name));
+    Sleep(100);
+    enumerated("udp no new", s, event);
+    asked("udp take", (DWORD)recvfrom(s, buffer, 64, 0, 0, 0));
+    waited("udp left", event, 5000);
+    enumerated("udp read left", s, event);
+    asked("udp take rest", (DWORD)recvfrom(s, buffer, 64, 0, 0, 0));
+    enumerated("udp empty", s, event);
+    asked("udp take none", (DWORD)recvfrom(s, buffer, 64, 0, 0, 0));
+    WSACloseEvent(event);
+    asked("udp send unheard", (DWORD)sendto(s, "three", 5, 0, &name, sizeof name));
+    Sleep(100);
+    enumerated("udp closed event", s, 0);
+    closesocket(s);
+}
+
+void entry(void) {
+    static WSADATA data;
+    Network found;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    WSASetLastError(MARK);
+    asked("before select", (DWORD)WSAEventSelect(1, 0, 0));
+    asked("before enum", (DWORD)WSAEnumNetworkEvents(1, 0, &found));
+    WSAStartup(0x202, &data);
+    WSASetLastError(MARK);
+    refusals();
+    streams();
+    refused();
+    datagrams();
+    WSACleanup();
+    ExitProcess(42);
+}

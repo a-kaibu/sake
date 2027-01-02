@@ -5,6 +5,8 @@ WSAGetLastError@0
 WSASetLastError@4
 WSACloseEvent@4
 WSACreateEvent@0
+WSAEnumNetworkEvents@12
+WSAEventSelect@12
 WSAResetEvent@4
 WSASetEvent@4
 WSAWaitForMultipleEvents@20

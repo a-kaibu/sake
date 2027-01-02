@@ -10702,6 +10702,17 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "wsaselect"
+about = "ws2_32 の WSAEventSelect・WSAEnumNetworkEvents のゲスト (`guest/wsaselect.c`)。"
+golden = true
+
+[[guest]]
+name = "x64wsaselect"
+about = "x64 の ws2_32 の WSAEventSelect のゲスト (`guest/x64wsaselect.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "guidtext"
 about = "ole32 の GUID の文字列 (StringFromGUID2・StringFromCLSID・StringFromIID・IIDFromString)・IsEqualGUID・CoTaskMemRealloc を問うゲスト (`guest/guidtext.c`)。"
 golden = true
