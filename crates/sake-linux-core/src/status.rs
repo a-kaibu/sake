@@ -9,6 +9,8 @@ use crate::capability::{self, Bearer};
 use std::ops::Range;
 use sake_num::{Absent, OrAbsent};
 
+use crate::stat::Activity;
+
 /// 能力の番号の最後 (Linux 6.8 の `CAP_LAST_CAP`) までの全部。
 /// ページの大きさ。
 const PAGE: u64 = 4096;
@@ -111,21 +113,6 @@ pub enum Life {
     },
     /// 終わって、親が受け取るのを待っている。
     Ended,
-}
-
-/// 進み具合。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Activity {
-    /// 順番が来れば進む。
-    Running,
-    /// シグナルで中断できる待ち。
-    Sleeping,
-    /// 中断できない待ち。
-    Uninterruptible,
-    /// ジョブ制御で止まっている。
-    Stopped,
-    /// 追う側を待って止まっている。
-    Traced,
 }
 
 /// 内容にするプロセスの様子。

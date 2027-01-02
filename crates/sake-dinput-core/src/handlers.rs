@@ -4,7 +4,7 @@ use kome::ObjectId;
 use sake_input_core::dinput::custom::{self, Custom};
 use sake_input_core::dinput::edition::Api as Abi;
 use sake_input_core::dinput::layout::Layout;
-use sake_input_core::dinput::queue::{Buffer, Feed, Read, Shape, Taking};
+use sake_input_core::dinput::queue::{Buffer, Feed, Listener, Read, Shape, Taking};
 use sake_user32_core::pointer::Travel;
 use sake_winapi::args::{Handle, Hwnd};
 use sake_winapi::error::WinError;
@@ -71,17 +71,6 @@ pub struct Listening {
     pub event: Option<ObjectId>,
     /// 排他の取得か (その装置の入力を普通のメッセージにしない)。
     pub exclusive: bool,
-}
-
-/// 出来事の行き先が受ける装置。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Listener {
-    /// キーボード。
-    Keyboard,
-    /// dinput.dll のマウス。
-    ClassicMouse,
-    /// dinput8.dll のマウス。
-    Mouse,
 }
 
 /// user32 の入力の状態。

@@ -1,11 +1,12 @@
 //! 協調の水準と、装置を獲得して手放すことと、緩衝の行き先。
 
+use sake_input_core::dinput::queue::Listener;
 use sake_input_core::dinput::queue::{Buffer, Feed};
 use sake_num::{Absent, OrAbsent};
 use sake_winapi::args::{ComObject, Flags, Hwnd};
 use sake_winapi::step::{Answer, Halt};
 
-use super::{Desk, Listener, Listening, View, answer, device, front, gear, shape};
+use super::{Desk, Listening, View, answer, device, front, gear, shape};
 use crate::cases::Dinput8Case;
 use crate::device::{Before, DI_OK, DIERR_ACQUIRED, E_HANDLE, LevelAnswer, Standing, error_after_acquire, error_after_unacquire, level};
 use crate::object::{Edition, Gear, Kind, mark_at, read_to};

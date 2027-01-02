@@ -8,7 +8,7 @@ use core::ops::Range;
 use sake_geom::{Point, Rect, Size};
 
 use super::style::{SS_CENTER, SS_RIGHT, SS_TYPEMASK};
-use crate::look::Align;
+use crate::drawtext::Align;
 
 /// 値の下位の語。
 ///

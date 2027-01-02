@@ -85,14 +85,3 @@ pub(super) fn describe((own, number): (&Thread, u32), state: &ProcessState, sign
         threads,
     })
 }
-
-/// `status` に出す進み具合。
-pub(super) const fn told_activity(activity: Activity) -> status::Activity {
-    match activity {
-        Activity::Running => status::Activity::Running,
-        Activity::Sleeping => status::Activity::Sleeping,
-        Activity::Uninterruptible => status::Activity::Uninterruptible,
-        Activity::Stopped => status::Activity::Stopped,
-        Activity::Traced => status::Activity::Traced,
-    }
-}
