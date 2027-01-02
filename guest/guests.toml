@@ -11072,6 +11072,17 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "wsaioctl"
+about = "ws2_32 の WSAIoctl のゲスト (`guest/wsaioctl.c`)。"
+golden = true
+
+[[guest]]
+name = "x64wsaioctl"
+about = "x64 の ws2_32 の WSAIoctl のゲスト (`guest/x64wsaioctl.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "wsaevent"
 about = "ws2_32 のイベントの作成・合図・待ちのゲスト (`guest/wsaevent.c`)。"
 golden = true

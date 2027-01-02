@@ -8,6 +8,9 @@ use crate::cases::D3d11CoreCase;
 use crate::copy::{Count, Region, Strides, region, rows, starts};
 use crate::unit::Unit;
 
+/// 読む前に取る入れ物のバイト数の上限。
+const READ_AHEAD: usize = 1 << 20;
+
 /// ゲストのメモリに行で並んだ画素。
 #[derive(Clone, Copy, Debug)]
 pub struct Rows {
@@ -32,9 +35,13 @@ pub fn gather(guest: &mut Guest<'_>, unit: Unit, size: [u32; 3], memory: Rows) -
     let bad = || Halt::Refused(D3d11CoreCase::BadPointer.into());
     let (len, high, deep) = rows(unit, size).ok_or_else(bad)?;
     let len = usize::try_from(len).map_err(|_| bad())?;
-    let mut all = Vec::new();
-    for place in starts(memory.at.get(), Strides { row: memory.row.0, slice: memory.slice.0 }, Count { high, deep }).ok_or_else(bad)? {
-        all.extend_from_slice(&guest.read_vec(Va::new(place), len)?);
+    let places = starts(memory.at.get(), Strides { row: memory.row.0, slice: memory.slice.0 }, Count { high, deep }).ok_or_else(bad)?;
+    // 行ごとの入れ物を作らず、詰めた並びの末尾へ直に読む。読めない番地で止まる前に大きくは取らない。
+    let mut all = Vec::with_capacity(len.saturating_mul(places.len()).min(READ_AHEAD));
+    for place in places {
+        let read = all.len();
+        all.resize(read.checked_add(len).ok_or_else(bad)?, 0);
+        guest.read_into(Va::new(place), all.get_mut(read..).ok_or_else(bad)?)?;
     }
     Ok(all)
 }

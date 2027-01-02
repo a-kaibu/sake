@@ -7,7 +7,7 @@ use sake_mac_core::foundation::indexes::{Indexes, Run};
 use sake_mac_core::foundation::library::Added;
 use sake_mac_core::foundation::lock::{Lock, Request};
 use sake_num::{Absent, OrAbsent as _};
-use sake_ordered::BTreeMap;
+use sake_ordered::{BTreeMap, BTreeSet};
 use sake_process::input::Input;
 use sake_x64::{Cpu, Reg};
 
@@ -25,6 +25,10 @@ pub(super) struct Held {
     /// `NSData` の中身の番地と長さ。
     pub(super) data: BTreeMap<u64, Buffer>,
     pub(super) errors: BTreeMap<u64, Fault>,
+    /// `NSCreateZone` で作って、まだ返していないゾーン。
+    pub(super) zones: BTreeSet<u64>,
+    /// `NSDefaultMallocZone` のゾーン。
+    pub(super) default_zone: Option<u64>,
 }
 
 impl Held {

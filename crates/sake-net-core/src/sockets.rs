@@ -11,6 +11,7 @@ pub mod datagram;
 pub mod events;
 pub mod free;
 pub mod halting;
+pub mod ioctl;
 pub mod listed;
 pub mod make;
 pub mod name;
