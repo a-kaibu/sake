@@ -36,9 +36,10 @@ proptest! {
 
     #[test]
     fn letters_are_spread_unless_typographic(width in any::<u16>(), em in 1u16..=16384) {
-        let plain = advance(width, em, true);
+        let plain = Spread { em, typographic: true }.advance(width);
         prop_assert!(plain.equals(Real::from_int(i32::from(width))));
-        prop_assert!(plain.at_most(advance(width, em, false) + Real::from_int(8)));
+        let spread = Spread { em, typographic: false }.advance(width) + Real::from_int(8);
+        prop_assert!(plain.at_most(spread));
     }
 
     #[test]

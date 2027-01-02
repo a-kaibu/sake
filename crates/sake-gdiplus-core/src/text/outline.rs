@@ -5,7 +5,7 @@ use sake_gdiplus_rules::Point;
 use sake_gdiplus_rules::format::{Format, Generic};
 use sake_gdiplus_rules::path::{Node, Path};
 use sake_gdiplus_rules::status::Status;
-use sake_gdiplus_rules::text::outline::{Corner, Stand, advance, glyph, kerns, padding, plain};
+use sake_gdiplus_rules::text::outline::{Corner, Spread, Stand, glyph, kerns, padding, plain};
 use sake_ordered::BTreeMap;
 use sake_vector::real::Real;
 use sake_winapi::args::{DataLength, EnumNumber, GpFamily, GpFormat, GpPath};
@@ -18,6 +18,9 @@ use crate::cases::GdiplusCase;
 use crate::font::family::Family;
 use crate::font::tables::use_cells;
 use crate::objects::{answer, held, held_mut};
+
+#[cfg(test)]
+mod tests;
 
 /// OS/2 の fsSelection の、斜体と太字のビット。
 const SLANTED_OR_BOLD: u16 = 0x21;
@@ -126,7 +129,7 @@ fn laid(kind: &Type<'_>, units: &[u16], [x, y, width, height]: [Real; 4], size: 
         for (index, across) in kind.glyphs(line)? {
             let stand = Stand { origin: Point { x, y }, pen: Point { x: pen, y: base }, scale };
             nodes.extend(glyph(&kind.contours(index)?, stand).ok_or(refused(GdiplusCase::UnmeasuredPathText))?);
-            pen = pen + advance(across, kind.em, typographic);
+            pen = pen + Spread { em: kind.em, typographic }.advance(across);
         }
         base = base + Real::from_int(i32::from(kind.line));
         bottom = bottom + Real::from_int(i32::from(kind.line));

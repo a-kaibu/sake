@@ -44,15 +44,26 @@ pub const fn plain(unit: u16) -> bool {
     matches!(unit, 0x20..=0x7e | 0xa0..=0x2ff | 0x3000..=0x3098 | 0x309b..=0x30ff | 0x4e00..=0x9fff | 0xff01..=0xff9d)
 }
 
-/// em が `em` 単位の書体の送り幅 `width` の字の次の字までの、書体の単位の数。活字の並べ方の他は、em を 2048 とする単位で 1.03 倍して丸める。
-#[must_use]
-pub fn advance(width: u16, em: u16, typographic: bool) -> Real {
-    let width = Real::from_int(i32::from(width));
-    if typographic {
-        return width;
+/// 字の送り幅の広げ方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Spread {
+    /// 書体の em の単位の数。
+    pub em: u16,
+    /// 活字の並べ方か (字の間を広げない)。
+    pub typographic: bool,
+}
+
+impl Spread {
+    /// 送り幅 `width` の字の次の字までの、書体の単位の数。活字の並べ方の他は、em を 2048 とする単位で 1.03 倍して丸める。
+    #[must_use]
+    pub fn advance(self, width: u16) -> Real {
+        let width = Real::from_int(i32::from(width));
+        if self.typographic {
+            return width;
+        }
+        let em = Real::from_int(i32::from(self.em));
+        Real::from_int(whole(width * PADDING_EM / em * TRACKING)) * em / PADDING_EM
     }
-    let em = Real::from_int(i32::from(em));
-    Real::from_int(whole(width * PADDING_EM / em * TRACKING)) * em / PADDING_EM
 }
 
 /// GPOS の表 `gpos` に字の組の詰め (`kern` の機能) があるか。読めない表はあるとする。
