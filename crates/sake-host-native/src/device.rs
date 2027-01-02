@@ -1,36 +1,10 @@
 //! 入力の相手。
 
 use sake::host::Pending;
+use sake_drive::device::Device;
 use sake_drive::scenes::Scenes;
 
 use crate::NativeHost;
-
-/// 入力の機器。
-#[derive(Debug)]
-pub(crate) enum Device {
-    /// 無い。
-    Absent,
-    /// ベンチの台本の駆動 (`sake run --bench`)。
-    Bench(sake_drive::bench::Driver),
-    /// 時刻を決めた入力の台本 (`sake prof run --input`)。
-    Script(Pending),
-    /// 体験版の場面の台本の駆動 (`sake prof run --scenes`)。
-    Scenes(Box<Scenes>),
-}
-
-impl Device {
-    /// ベンチの台本の駆動。
-    ///
-    /// # 契約
-    /// - 拒む: ベンチの駆動でなければ `None`
-    /// - 後: ベンチの駆動 @test(the_bench_driver_clicks_through_a_wait_on_the_native_host)
-    pub(crate) const fn bench(&mut self) -> Option<&mut sake_drive::bench::Driver> {
-        match self {
-            Device::Bench(driver) => Some(driver),
-            Device::Absent | Device::Script(_) | Device::Scenes(_) => None,
-        }
-    }
-}
 
 impl NativeHost {
     /// ベンチの台本の駆動 ([`sake_drive::bench::Driver`]) を入力の機器にする。
@@ -70,9 +44,6 @@ impl NativeHost {
     /// - 後: 場面の台本の駆動 @test(the_native_host_plays_a_program_until_it_ends)
     #[must_use]
     pub const fn scenes(&self) -> Option<&Scenes> {
-        match &self.device {
-            Device::Scenes(scenes) => Some(scenes),
-            Device::Absent | Device::Bench(_) | Device::Script(_) => None,
-        }
+        self.device.scenes()
     }
 }

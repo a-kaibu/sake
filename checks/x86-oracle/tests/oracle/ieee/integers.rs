@@ -76,7 +76,7 @@ fn integer_conversions_match_the_cpu() {
     let mut failures = Vec::new();
     for mode in modes() {
         for _ in 0..CASES {
-            for (size, truncate) in [(Size::Single, false), (Size::Single, true), (Size::Double, false), (Size::Double, true)] {
+            for (size, fraction) in [(Size::Single, Fraction::Rounded), (Size::Single, Fraction::Cut), (Size::Double, Fraction::Rounded), (Size::Double, Fraction::Cut)] {
                 let a = if rng.below(4) == 0 {
                     // 整数の境界の辺り
                     let v = [2_147_483_647.0_f64, 2_147_483_648.0, -2_147_483_648.0, -2_147_483_649.0, 0.5, -0.5, 1.5, 2.5, -1.5][rng.below(9) as usize] + (rng.below(5) as f64 - 2.0) * 0.25;
@@ -84,15 +84,15 @@ fn integer_conversions_match_the_cpu() {
                 } else {
                     operand(&mut rng, size)
                 };
-                let cpu = match (size, truncate) {
-                    (Size::Single, false) => cvtss2si(a as u32, mxcsr(mode)),
-                    (Size::Single, true) => cvttss2si(a as u32, mxcsr(mode)),
-                    (Size::Double, false) => cvtsd2si(a, mxcsr(mode)),
-                    (Size::Double, true) => cvttsd2si(a, mxcsr(mode)),
+                let cpu = match (size, fraction) {
+                    (Size::Single, Fraction::Rounded) => cvtss2si(a as u32, mxcsr(mode)),
+                    (Size::Single, Fraction::Cut) => cvttss2si(a as u32, mxcsr(mode)),
+                    (Size::Double, Fraction::Rounded) => cvtsd2si(a, mxcsr(mode)),
+                    (Size::Double, Fraction::Cut) => cvttsd2si(a, mxcsr(mode)),
                 };
-                let ours = ieee::to_int(size, a, mode, truncate, IntWidth::Dword);
+                let ours = ieee::to_int(size, a, mode, fraction, IntWidth::Dword);
                 if (u64::from(cpu.0), flags(cpu.1)) != ours {
-                    failures.push(format!("to_int {size:?} truncate={truncate} {mode:?} a={a:#x}: CPU {:#x} {:?}、ieee {:#x} {:?}", cpu.0, flags(cpu.1), ours.0, ours.1));
+                    failures.push(format!("to_int {size:?} {fraction:?} {mode:?} a={a:#x}: CPU {:#x} {:?}、ieee {:#x} {:?}", cpu.0, flags(cpu.1), ours.0, ours.1));
                 }
             }
             let v = rng.word();

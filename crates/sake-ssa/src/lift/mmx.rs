@@ -2,6 +2,7 @@
 //! [`Effect::X87`] ([`crate::ir::Unit::Mmx`]。参照実行器の MMX の命令と同じ意味)。待つ命令がメモリを読むなら、x87 の命令と同じく
 //! 読む前に [`Effect::X87Wait`] で待っている例外を確かめる。
 
+use sake_isa::{Fraction, Alignment};
 use sake_cpu::ieee::Size;
 use sake_cpu::inst::mmx::{Mm, MmCount, Mmx};
 use sake_cpu::inst::sse::{Convert, Mix, Way, Xmm};
@@ -60,7 +61,7 @@ enum Conversion {
     /// CVTPI2PS・CVTPI2PD xmm, m64 (MMX の状態に触れない)。
     FromInts { size: Size, dst: RegBits, mem: MemRef },
     /// CVTPS2PI・CVTTPS2PI mm, xmm/m64。
-    ToInts { truncate: bool, dst: RegBits, src: Xmm },
+    ToInts { fraction: Fraction, dst: RegBits, src: Xmm },
 }
 
 /// 命令 `op` が持ち上げる変換なら、その形。
@@ -71,7 +72,7 @@ enum Conversion {
 const fn conversion(op: Mmx) -> Option<Conversion> {
     match op {
         Mmx::FromInts { size, dst, src: Mm::Mem(mem) } => Some(Conversion::FromInts { size, dst, mem }),
-        Mmx::ToInts { size: Size::Single, truncate, dst, src } => Some(Conversion::ToInts { truncate, dst, src }),
+        Mmx::ToInts { size: Size::Single, fraction, dst, src } => Some(Conversion::ToInts { fraction, dst, src }),
         Mmx::FromInts { src: Mm::Reg(_), .. }
         | Mmx::ToInts { size: Size::Double, .. }
         | Mmx::MoveToMm { .. }
@@ -202,14 +203,14 @@ impl Exec<'_> {
             // CVTDQ2PS と同じ変換の上の 2 つの欄は 0 の変換 (正確) なので、その欄を元の値に戻せば CVTPI2PS になる。
             Conversion::FromInts { size: Size::Single, dst, mem } => {
                 let high = [self.xmm_load(dst, 2), self.xmm_load(dst, 3)];
-                self.vector(Vector::Convert(Convert::IntsToSingles), dst, Xmm::Mem(mem), Span::Eight, false);
+                self.vector(Vector::Convert(Convert::IntsToSingles), dst, Xmm::Mem(mem), Span::Eight, Alignment::Any);
                 self.xmm_write_from(dst, 2, &high);
             }
-            Conversion::ToInts { truncate, dst, src } => {
+            Conversion::ToInts { fraction, dst, src } => {
                 self.b.effect(Effect::X87Wait);
-                let source = self.sse_source(src, Span::Eight, false);
+                let source = self.sse_source(src, Span::Eight, Alignment::Any);
                 let values = [self.source_lane(source, 0), self.source_lane(source, 1)];
-                let [low, high] = [false, true].map(|upper| self.b.yielding(Effect::Float(Float::ToIntPair { truncate, values, upper })));
+                let [low, high] = [false, true].map(|upper| self.b.yielding(Effect::Float(Float::ToIntPair { fraction, values, upper })));
                 let zero = self.b.c(0);
                 self.b.effect(Effect::X87(X87Step { op: Unit::Mmx(LiftedMmx::load(dst)), at, len, src: [low, high, zero], offset: zero, addr: zero, flags: zero }));
             }

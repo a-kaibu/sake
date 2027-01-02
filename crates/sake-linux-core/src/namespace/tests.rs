@@ -31,7 +31,7 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     #[test]
-    fn each_kind_answers_as_linux_did(kind in proptest::sample::select(KINDS.to_vec()), visible: bool, owner_user: u32, parent_pids in proptest::option::of(proptest::option::of(any::<u32>()))) {
+    fn each_kind_answers_as_linux_did(kind in proptest::sample::select(KINDS.to_vec()), visible: bool, owner_user: u32, parent_pids in proptest::option::of(prop_oneof![Just(PidSpace::Initial), any::<u32>().prop_map(PidSpace::Made)])) {
         let related = Relation { visible, owner_user, parent_pids };
         let wanted = measured(kind, related);
         let queries = [Query::Kind, Query::Owner, Query::Parent, Query::OwnerUser];

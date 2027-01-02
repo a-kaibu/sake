@@ -225,7 +225,7 @@ pub fn check_remote_debugger_present(state: &mut dyn Inspected, (handle, out): (
 ///
 /// # Errors
 /// 上の拒むもの。
-pub fn get_process_id_of_thread(state: &mut dyn Inspected, (thread,): (Handle,)) -> Result<Answer, Halt> {
+pub fn get_process_id_of_thread(state: &dyn Inspected, (thread,): (Handle,)) -> Result<Answer, Halt> {
     if thread == CURRENT_THREAD {
         return Ok(Answer::new(state.pid()));
     }

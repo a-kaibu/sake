@@ -45,25 +45,25 @@ proptest! {
     /// GetObjectType は種類の番号を答え、UnrealizeObject はブラシとペンだけを受ける。
     #[test]
     fn answers_follow_the_kind(kind in kind()) {
-        let mut table = One(Some(kind), None);
+        let table = One(Some(kind), None);
         let typed = Ok(Answer::new(kind.object_type()));
-        prop_assert_eq!(get_object_type(&mut table, (Hgdi(1),)), typed);
+        prop_assert_eq!(get_object_type(&table, (Hgdi(1),)), typed);
         let unrealized = match kind {
             Kind::Brush => Ok(Answer::new(TRUE)),
             Kind::Pen => Ok(Answer::new(FALSE)),
             Kind::MemoryDc | Kind::ShownDc | Kind::Bitmap | Kind::Palette | Kind::Font(_) | Kind::ColorSpace(_) | Kind::Region | Kind::MetaDc(_) | Kind::Metafile(_) => Err(Halt::Refused(Gdi32Case::NotBrushOrPen.into())),
         };
-        prop_assert_eq!(unrealize_object(&mut table, (Hgdi(1),)), unrealized);
+        prop_assert_eq!(unrealize_object(&table, (Hgdi(1),)), unrealized);
     }
 
     /// NULL と消えたハンドルの答え。
     #[test]
     fn missing_handles(handle in 2_u32..) {
         let invalid = Ok(Answer::fail(WinError::INVALID_HANDLE, 0));
-        prop_assert_eq!(get_object_type(&mut One(None, None), (Hgdi(0),)), invalid);
-        prop_assert_eq!(get_object_type(&mut One(None, Some(Gone::Metafile)), (Hgdi(handle),)), invalid);
-        prop_assert_eq!(get_object_type(&mut One(None, Some(Gone::Pen)), (Hgdi(handle),)), Ok(Answer::new(1)));
-        prop_assert_eq!(unrealize_object(&mut One(None, None), (Hgdi(0),)), Ok(Answer::new(FALSE)));
+        prop_assert_eq!(get_object_type(&One(None, None), (Hgdi(0),)), invalid);
+        prop_assert_eq!(get_object_type(&One(None, Some(Gone::Metafile)), (Hgdi(handle),)), invalid);
+        prop_assert_eq!(get_object_type(&One(None, Some(Gone::Pen)), (Hgdi(handle),)), Ok(Answer::new(1)));
+        prop_assert_eq!(unrealize_object(&One(None, None), (Hgdi(0),)), Ok(Answer::new(FALSE)));
     }
 
     /// 標準のオブジェクトは消えず、選んでいないペン・ブラシ・ビットマップ・領域は表から消える。

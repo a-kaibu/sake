@@ -153,6 +153,6 @@ pub fn get_console_output_cp(state: &mut dyn Attached, (): ()) -> Result<Answer,
 ///
 /// # Errors
 /// 止まらない。
-pub fn get_oem_cp(state: &mut dyn Attached, (): ()) -> Result<Answer, Halt> {
+pub fn get_oem_cp(state: &dyn Attached, (): ()) -> Result<Answer, Halt> {
     Ok(Answer::new(state.oem()))
 }

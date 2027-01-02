@@ -29,7 +29,7 @@ mod tests {
         let table = exception_table(&header(0x5000, (0x3000, 36))).unwrap();
         assert_eq!((table.count(), table.entry(0), table.entry(2), table.entry(3)), (3, Some(0x3000), Some(0x3018), None));
         for (directory, count) in [((0, 0), Some(0)), ((0x3000, 0), Some(0)), ((0x4FF8, 12), None)] {
-            assert_eq!(exception_table(&header(0x5000, directory)).map(|table| table.count()), count, "{directory:?}");
+            assert_eq!(exception_table(&header(0x5000, directory)).map(sake_pe::Functions::count), count, "{directory:?}");
         }
         let mut narrow = header(0x5000, (0x3000, 36));
         narrow[0x98..0x9A].copy_from_slice(&0x10Bu16.to_le_bytes());

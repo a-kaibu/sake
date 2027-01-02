@@ -118,7 +118,7 @@ pub(super) fn differs_by_cpu(op: Op, bytes: &[u8], peer: Peer) -> bool {
         // - 0x66 のついた MOVSXD が読むのは、Intel では 2 バイト、AMD では 4 バイト。
         // - AMD は、途中で止まった REP の比べる命令のフラグを最後の一回のものにする。
         // - 近い分岐の 0x66 と、正準でない分岐先の例外の場所。DPPS・DPPD の和を足す順 (NaN が二つあるとき残る方)。
-        Op::MovExtend { signed: true, from: Width::W16, width: Width::W16, .. }
+        Op::MovExtend { sign: sake_isa::Sign::Signed, from: Width::W16, width: Width::W16, .. }
         | Op::Str { op: StrOp::Cmps | StrOp::Scas, rep: Rep::Rep | Rep::Repne, .. }
         | Op::Branch(Branch::Call { .. }
         | Branch::Jmp { .. }

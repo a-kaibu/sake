@@ -26,6 +26,10 @@ pub fn documented_by_root(selector: &[u8]) -> bool {
     ROOT.contains(&selector)
 }
 
+/// 登録していないクラスかメタクラスの番地だった。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Unregistered;
+
 /// クラスの構造体の大きさ (メタクラスのオブジェクトの大きさ)。
 const STRUCT: u64 = 40;
 
@@ -77,16 +81,15 @@ impl Runtime {
     /// `class_getSuperclass`: メタクラスの上は上のクラスのメタクラスで、根のメタクラスの上は根のクラス。根のクラスの上は無い (0)。
     ///
     /// # 契約
-    /// - 拒む: 登録していない番地は `None`
-    /// - 後: 上のクラスかメタクラス @test(sake-mac-core objc::tests::reflection_matches_the_model)
-    #[must_use]
-    pub fn superclass(&self, isa: u64) -> Option<Option<u64>> {
-        let Declared { class, side } = self.side(isa)?;
-        let above = self.classes.get(&class)?.superclass;
+    /// - 拒む: 登録していない番地は [`Unregistered`]
+    /// - 後: 上のクラスかメタクラス (根のクラスには無いので `None`) @test(sake-mac-core objc::tests::reflection_matches_the_model)
+    pub fn superclass(&self, isa: u64) -> Result<Option<u64>, Unregistered> {
+        let Declared { class, side } = self.side(isa).ok_or(Unregistered)?;
+        let above = self.classes.get(&class).ok_or(Unregistered)?.superclass;
         match (side, above) {
-            (Side::Instance, above) => Some(above),
-            (Side::Class, Some(above)) => self.meta(above).map(Some),
-            (Side::Class, None) => Some(Some(class)),
+            (Side::Instance, above) => Ok(above),
+            (Side::Class, Some(above)) => self.meta(above).map(Some).ok_or(Unregistered),
+            (Side::Class, None) => Ok(Some(class)),
         }
     }
 
@@ -154,18 +157,18 @@ impl Runtime {
         table.get(selector).copied()
     }
 
-    /// `class_replaceMethod` と `method_setImplementation`: `place` の表の `selector` を `imp` にして、前の実装を返す。
+    /// `class_replaceMethod` と `method_setImplementation`: `place` の表の `selector` を `imp` にして、前の実装 (その表に無かったなら `None`) を返す。
     ///
     /// # 契約
-    /// - 拒む: 登録していないクラスは `None`
+    /// - 拒む: 登録していないクラスは [`Unregistered`]
     /// - 後: その表の `selector` は `imp` @test(sake-mac-core objc::tests::reflection_matches_the_model)
-    pub fn replace(&mut self, place: Declared, selector: &[u8], imp: u64) -> Option<Option<u64>> {
-        let class = self.classes.get_mut(&place.class)?;
+    pub fn replace(&mut self, place: Declared, selector: &[u8], imp: u64) -> Result<Option<u64>, Unregistered> {
+        let class = self.classes.get_mut(&place.class).ok_or(Unregistered)?;
         let table = match place.side {
             Side::Instance => &mut class.methods,
             Side::Class => &mut class.class_methods,
         };
-        Some(table.insert(selector.to_vec(), imp))
+        Ok(table.insert(selector.to_vec(), imp))
     }
 
     /// `isa` の指すクラス自身の表 (`class_addMethod` の足す先)。

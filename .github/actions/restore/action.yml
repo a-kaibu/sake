@@ -16,10 +16,14 @@ inputs:
   shipped:
     description: true なら、配る設定のまま作る (増分ビルドの設定を渡さない)
     default: "false"
+  node:
+    description: true なら、Node の試験用の wasm の途中結果 (target-node/) も、戻した途中結果と同じ run の残したものを戻す
+    default: "false"
 runs:
   using: composite
   steps:
-    - if: inputs.base != ''
+    - id: kept
+      if: inputs.base != ''
       uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: |
@@ -29,5 +33,17 @@ runs:
           ${{ inputs.cargo }}/git/db
         key: target-${{ inputs.name }}-${{ github.run_id }}
         restore-keys: target-${{ inputs.name }}-
+    # ソースの時刻の表は途中結果の中にあるので、同じ run の残した組だけが合う: 別の run のものは、古い中身を新しいと見ることがある。
+    - id: node
+      if: inputs.node == 'true' && steps.kept.outputs.cache-matched-key != ''
+      shell: bash
+      env:
+        MATCHED: ${{ steps.kept.outputs.cache-matched-key }}
+      run: echo "key=target-node-${MATCHED##*-}" >> "$GITHUB_OUTPUT"
+    - if: steps.node.outputs.key != ''
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: target-node
+        key: ${{ steps.node.outputs.key }}
     - shell: bash
       run: sake-ci fresh ${{ inputs.shipped == 'true' && 'shipped' || '' }}

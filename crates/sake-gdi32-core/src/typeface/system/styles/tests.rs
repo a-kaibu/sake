@@ -19,7 +19,7 @@ fn verdana() -> Vec<FontFile> {
 #[test]
 fn the_measured_families_are_found_by_name() {
     let of = |name: &str| Family::of(&name.encode_utf16().collect::<Vec<u16>>());
-    assert_eq!([of("Segoe UI"), of("Verdana"), of("Yu Gothic"), of("Yu Gothic UI"), of("Meiryo")], [Family::Latin, Family::Latin, Family::Gothic, Family::Paired, Family::Paired]);
+    assert_eq!([of("Segoe UI"), of("Verdana"), of("Yu Gothic"), of("Yu Gothic UI"), of("Meiryo"), of("Times New Roman")], [Family::Latin, Family::Latin, Family::Gothic, Family::Paired, Family::Paired, Family::Times]);
     assert_eq!(of("Segoe UI Light"), Family::Single);
 }
 
@@ -36,7 +36,9 @@ proptest! {
                 prop_assert_eq!(cut(family, weight), Some(Cut::Regular));
             }
         }
-        prop_assert_eq!(cut(Family::Paired, weight).is_none(), (501..700).contains(&weight));
+        for family in [Family::Paired, Family::Times] {
+            prop_assert_eq!(cut(family, weight).is_none(), (501..700).contains(&weight));
+        }
     }
 
     #[test]

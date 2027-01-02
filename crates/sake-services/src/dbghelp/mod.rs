@@ -13,7 +13,7 @@ use sake_imagehlp_core::nt_header::image_nt_header;
 use sake_imagehlp_core::pdb::{candidates, directory};
 use sake_imagehlp_core::search::{sym_cleanup, sym_get_search_path, sym_get_search_path_w, sym_initialize, sym_initialize_w, sym_set_search_path, sym_set_search_path_w};
 use sake_kernel32_core::files::names::NamePage;
-use sake_imagehlp_core::stackwalk::{Host, Images, StackWalk64, Walking};
+use sake_imagehlp_core::stackwalk::{Host, Images, StackWalk64, StackWalkEx, Walking};
 use sake_imagehlp_core::symbols::{Debugging, Sessions, sym_get_module_base, sym_get_options, sym_set_options};
 use sake_num::{Absent, OrAbsent};
 use sake_winapi::alloc::Blocks;
@@ -33,8 +33,9 @@ impl sake::win::ctx::SetsLastError for Dbghelp {}
 static TABLES: &[&[Api]] = &[&APIS];
 
 /// この DLL の関数。処理は sake-imagehlp-core。
-static APIS: [Api; 15] = [
+static APIS: [Api; 16] = [
     api!(Dbghelp, "StackWalk64", step(walking) StackWalk64<Modules>),
+    api!(Dbghelp, "StackWalkEx", step(walking) StackWalkEx<Modules>),
     api!(Dbghelp, "ImageNtHeader", pure(guest) image_nt_header),
     api!(Dbghelp, "SymSetOptions", pure(view) sym_set_options::<View>),
     api!(Dbghelp, "SymGetOptions", pure(view) sym_get_options::<View>),

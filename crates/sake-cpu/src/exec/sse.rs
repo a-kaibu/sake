@@ -9,7 +9,7 @@ mod arith;
 mod mmx;
 mod moves;
 
-use sake_isa::Operands;
+use sake_isa::{Operands, Alignment};
 use sake_num::{Absent, Clamped, OrAbsent as _};
 use crate::ieee::Ieee;
 use crate::inst::sse::{Binary, Count, Lane, Sse as Op, Xmm};
@@ -32,22 +32,22 @@ impl<B: Bus> Ctx<'_, B> {
         self.sse.get_or_insert(old.sse)
     }
 
-    /// メモリのオペランドの番地。`aligned` なら 16 の倍数を求める。
-    fn simd_address(&self, mem: MemRef, aligned: bool) -> Result<u32, Exit> {
+    /// メモリのオペランドの番地。`alignment` が `Sixteen` なら 16 の倍数を求める。
+    fn simd_address(&self, mem: MemRef, alignment: Alignment) -> Result<u32, Exit> {
         let addr = address_of(self.old, mem);
-        if aligned && addr & 15 != 0 {
+        if alignment == Alignment::Sixteen && addr & 15 != 0 {
             return Err(Exit::Trap(Trap::Protection));
         }
         Ok(addr)
     }
 
     /// オペランドを読む: レジスタなら 128 ビット全て、メモリなら `bytes` バイト (上は 0)。
-    #[flux_rs::spec(fn(&mut Self, Xmm, bytes: u8{bytes <= 16}, bool) -> Result<u128, Exit>)]
-    fn xmm(&mut self, src: Xmm, bytes: u8, aligned: bool) -> Result<u128, Exit> {
+    #[flux_rs::spec(fn(&mut Self, Xmm, bytes: u8{bytes <= 16}, Alignment) -> Result<u128, Exit>)]
+    fn xmm(&mut self, src: Xmm, bytes: u8, alignment: Alignment) -> Result<u128, Exit> {
         match src {
             Xmm::Reg(reg) => Ok(self.old.sse.reg(reg)),
             Xmm::Mem(mem) => {
-                let addr = self.simd_address(mem, aligned)?;
+                let addr = self.simd_address(mem, alignment)?;
                 let mut data = [0u8; 16];
                 self.bus.load(addr, data.get_mut(..usize::from(bytes)).absent(Absent::PastEnd, &mut [])).map_err(Exit::Fault)?;
                 Ok(u128::from_le_bytes(data))
@@ -56,9 +56,9 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// メモリへ `value` の下位 `bytes` バイトを書く書き込み。
-    #[flux_rs::spec(fn(&Self, MemRef, u128, bytes: u8{bytes <= 16}, bool) -> Result<Store, Exit>)]
-    fn simd_store(&self, mem: MemRef, value: u128, bytes: u8, aligned: bool) -> Result<Store, Exit> {
-        let addr = self.simd_address(mem, aligned)?;
+    #[flux_rs::spec(fn(&Self, MemRef, u128, bytes: u8{bytes <= 16}, Alignment) -> Result<Store, Exit>)]
+    fn simd_store(&self, mem: MemRef, value: u128, bytes: u8, alignment: Alignment) -> Result<Store, Exit> {
+        let addr = self.simd_address(mem, alignment)?;
         let data = value.to_le_bytes();
         Ok(Store::bytes(addr, data.get(..usize::from(bytes)).absent(Absent::PastEnd, &data)))
     }
@@ -72,7 +72,7 @@ impl<B: Bus> Ctx<'_, B> {
 
     /// 二つのオペランドの演算 `op` の値を `dst` へ書く。
     fn binary(&mut self, op: Binary, dst: RegBits, src: Xmm) -> Result<Done, Exit> {
-        let b = self.xmm(src, op.bytes(), op.bytes() == 16)?;
+        let b = self.xmm(src, op.bytes(), Alignment::of_operand(op.bytes()))?;
         self.binary_with(op, dst, b)
     }
 
@@ -105,10 +105,10 @@ impl<B: Bus> Ctx<'_, B> {
     #[inline(never)]
     pub(super) fn sse(&mut self, op: Op) -> Result<Done, Exit> {
         match op {
-            Op::Move { aligned, way, xmm, other } => {
+            Op::Move { alignment, way, xmm, other } => {
                 let (dst, src) = way.ends(xmm, other);
-                let value = self.xmm(src, 16, aligned)?;
-                self.put_xmm(dst, value, 16, aligned)
+                let value = self.xmm(src, 16, alignment)?;
+                self.put_xmm(dst, value, 16, alignment)
             }
             Op::MoveScalar { size, way, xmm, other } => {
                 let (dst, src) = way.ends(xmm, other);
@@ -125,8 +125,8 @@ impl<B: Bus> Ctx<'_, B> {
             }
             Op::MoveQuad { way, xmm, other } => {
                 let (dst, src) = way.ends(xmm, other);
-                let value = u128::from(lane(self.xmm(src, 8, false)?, Lane::Q, 0));
-                self.put_xmm(dst, value, 8, false)
+                let value = u128::from(lane(self.xmm(src, 8, Alignment::Any)?, Lane::Q, 0));
+                self.put_xmm(dst, value, 8, Alignment::Any)
             }
             Op::StoreInt { dst, src } => {
                 let value = self.old.part(src);
@@ -138,7 +138,7 @@ impl<B: Bus> Ctx<'_, B> {
             Op::Resize { from, dst, src } => self.binary(Binary::Resize(from), dst, src),
             Op::Convert { kind, dst, src } => self.binary(Binary::Convert(kind), dst, src),
             Op::ConvertFromInt { size, dst, src } => self.convert_from_int(size, dst, src),
-            Op::ConvertToInt { size, truncate, dst, src } => self.convert_to_int(size, truncate, dst, src),
+            Op::ConvertToInt { size, fraction, dst, src } => self.convert_to_int(size, fraction, dst, src),
             Op::Int { op, lane, dst, src } => self.binary(Binary::Int(op, lane), dst, src),
             Op::Mix { op, dst, src } => self.binary(Binary::Mix(op), dst, src),
             Op::Shift { op, lane, dst, count: Count::Imm(count) } => self.binary_with(Binary::Shift(op, lane), dst, u128::from(count)),
@@ -174,7 +174,7 @@ impl<B: Bus> Ctx<'_, B> {
                 Ok(Done::store(self.write(Width::W32, Place::Mem(mem), value)))
             }
             Op::SaveAll(mem) => {
-                let addr = self.simd_address(mem, true)?;
+                let addr = self.simd_address(mem, Alignment::Sixteen)?;
                 Ok(Done::saved(Saved::Fx { addr }))
             }
             Op::RestoreAll(mem) => self.restore_all(mem),
@@ -187,14 +187,14 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// XMM レジスタかメモリへ書く (メモリへは `bytes` バイト、レジスタへは 128 ビットの `value`)。
-    #[flux_rs::spec(fn(&mut Self, Xmm, u128, bytes: u8{bytes <= 16}, bool) -> Result<Done, Exit>)]
-    fn put_xmm(&mut self, dst: Xmm, value: u128, bytes: u8, aligned: bool) -> Result<Done, Exit> {
+    #[flux_rs::spec(fn(&mut Self, Xmm, u128, bytes: u8{bytes <= 16}, Alignment) -> Result<Done, Exit>)]
+    fn put_xmm(&mut self, dst: Xmm, value: u128, bytes: u8, alignment: Alignment) -> Result<Done, Exit> {
         match dst {
             Xmm::Reg(reg) => {
                 self.simd().set_xmm(reg, value);
                 Ok(Done::NOTHING)
             }
-            Xmm::Mem(mem) => Ok(Done::store(Some(self.simd_store(mem, value, bytes, aligned)?))),
+            Xmm::Mem(mem) => Ok(Done::store(Some(self.simd_store(mem, value, bytes, alignment)?))),
         }
     }
 }

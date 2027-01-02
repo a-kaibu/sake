@@ -3,6 +3,7 @@
 //! 揃っていない番地は [`Effect::Leave`] で命令の前に戻し、参照実行器が例外にする。浮動小数点の計算・比較・変換は
 //! [`super::float`] にある。近似の計算と、像を読み書きする命令は持ち上げない ([`lifted`])。
 
+use sake_isa::Alignment;
 use sake_num::{Absent, OrAbsent as _};
 use sake_x64::inst::sse::{Binary, Sse, Way, Xmm};
 use sake_cpu::inst::sse::Extended;
@@ -87,16 +88,16 @@ impl Exec<'_> {
     /// - 後: 持ち上げる命令 ([`lifted`]) を参照実行器 (sake-x64 の exec::sse) と同じ意味で写して `true`。他は `false` (呼び出し側が作ったものを戻す) @test(x64_blocks_and_their_rewrites_match_the_reference)
     pub(super) fn sse(&mut self, op: Sse) -> bool {
         match op {
-            Sse::Move { aligned, way: Way::Load, xmm, other } => {
-                let value = self.whole(other, aligned);
+            Sse::Move { alignment, way: Way::Load, xmm, other } => {
+                let value = self.whole(other, alignment);
                 self.set_xmm(xmm, value);
             }
-            Sse::Move { aligned, way: Way::Store, xmm, other } => {
+            Sse::Move { alignment, way: Way::Store, xmm, other } => {
                 let value = self.xmm(xmm);
                 match other {
                     Xmm::Reg(dst) => self.set_xmm(dst, value),
                     Xmm::Mem(mem) => {
-                        let addr = self.wide_address(mem, aligned);
+                        let addr = self.wide_address(mem, alignment);
                         self.store = Some(Effect::StoreVector { addr, value });
                     }
                 }
@@ -146,9 +147,9 @@ impl Exec<'_> {
                 let value = self.float_from_int(size, width, dst, src);
                 self.set_xmm(dst, value);
             }
-            Sse::ConvertToInt { size, truncate, width, dst, src } => self.float_to_int(size, truncate, width, dst, src),
+            Sse::ConvertToInt { size, fraction, width, dst, src } => self.float_to_int(size, fraction, width, dst, src),
             Sse::Binary { op, dst, src } => {
-                let b = self.whole(src, true);
+                let b = self.whole(src, Alignment::Sixteen);
                 let a = self.xmm(dst);
                 let Some(value) = self.binary(op, a, b) else { return false };
                 self.set_xmm(dst, value);

@@ -1,5 +1,6 @@
 //! 命令の行う演算の種類。
 
+use sake_isa::Sign;
 use crate::state::RegRef;
 use super::{AddrSize, Place};
 
@@ -73,6 +74,20 @@ pub enum MulDiv {
     Div,
     /// 符号つきの割り算。
     Idiv,
+}
+
+impl MulDiv {
+    /// 値を符号つきと見るか。
+    ///
+    /// # 契約
+    /// - 後: IMUL と IDIV だけが符号つき
+    #[must_use]
+    pub const fn sign(self) -> Sign {
+        match self {
+            MulDiv::Mul | MulDiv::Div => Sign::Unsigned,
+            MulDiv::Imul | MulDiv::Idiv => Sign::Signed,
+        }
+    }
 }
 
 /// シフトの回数の出どころ。

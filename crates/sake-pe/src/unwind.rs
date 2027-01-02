@@ -23,7 +23,7 @@ impl Functions {
     /// # 契約
     /// - 後: 表の項目の数 @test(sake::pe_object pe_object::every_x64_function_is_found_by_each_of_its_addresses)
     #[must_use]
-    pub const fn count(&self) -> u32 {
+    pub const fn count(self) -> u32 {
         self.count
     }
 
@@ -33,7 +33,7 @@ impl Functions {
     /// - 拒む: 表かイメージの外なら `None`
     /// - 後: `index` 番目の項目 @test(sake::pe_object pe_object::every_x64_function_is_found_by_each_of_its_addresses)
     #[must_use]
-    pub fn get(&self, contents: &[u8], index: u32) -> Option<Function> {
+    pub fn get(self, contents: &[u8], index: u32) -> Option<Function> {
         contents.get(host_len(self.entry(index)?)..)?.first_chunk().copied().map(Function::from_bytes)
     }
 
@@ -43,7 +43,7 @@ impl Functions {
     /// - 拒む: `rva` を含む関数が無ければ `None` (葉の関数は表に載らない)。始まりの順に並ばない表では、あっても見つからないことがある
     /// - 後: 始まりから終わりの手前までに `rva` を含む項目 @test(sake::pe_object pe_object::every_x64_function_is_found_by_each_of_its_addresses)
     #[must_use]
-    pub fn find(&self, contents: &[u8], rva: u32) -> Option<Function> {
+    pub fn find(self, contents: &[u8], rva: u32) -> Option<Function> {
         let Ok(found) = self.search(rva, |index| Ok::<_, core::convert::Infallible>(self.get(contents, index)));
         found.map(|(_, function)| function)
     }
@@ -54,7 +54,7 @@ impl Functions {
     /// - 拒む: 表の外なら `None`
     /// - 後: 表の始まりから 12 バイトずつの位置 @test(sake-pe::unwind_search searched_like_the_table_in_memory)
     #[must_use]
-    pub fn entry(&self, index: u32) -> Option<u32> {
+    pub fn entry(self, index: u32) -> Option<u32> {
         if index >= self.count {
             return None;
         }
@@ -66,7 +66,7 @@ impl Functions {
     /// # 契約
     /// - 拒む: `read` が断れば、その理由
     /// - 後: `rva` を含む項目とその番号。無いか、項目が読めなければ (`read` の `None`) `None` @test(sake-pe::unwind_search searched_like_the_table_in_memory)
-    pub fn search<E>(&self, rva: u32, mut read: impl FnMut(u32) -> Result<Option<Function>, E>) -> Result<Option<(u32, Function)>, E> {
+    pub fn search<E>(self, rva: u32, mut read: impl FnMut(u32) -> Result<Option<Function>, E>) -> Result<Option<(u32, Function)>, E> {
         let (mut low, mut high) = (0u32, self.count);
         while low < high {
             let middle = low.midpoint(high);

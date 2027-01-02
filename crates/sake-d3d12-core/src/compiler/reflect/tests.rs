@@ -110,16 +110,16 @@ proptest! {
             prop_assert_eq!(buffers::variable_get_desc(state!(), (ComObject(variable), Va::new(OUT))).unwrap().value, S_OK);
             prop_assert_eq!(word(&mut Guest::sole(&mut held), OUT.wrapping_add(4)), start);
             prop_assert_eq!(word(&mut Guest::sole(&mut held), OUT.wrapping_add(8)), 16);
-            prop_assert_eq!(buffers::variable_get_interface_slot(&mut reflections, (ComObject(variable), Index(0))).unwrap().value, u32::MAX);
+            prop_assert_eq!(buffers::variable_get_interface_slot(&reflections, (ComObject(variable), Index(0))).unwrap().value, u32::MAX);
         }
         for &kind in &owned.types {
             let kind = ComObject(kind);
             prop_assert_eq!(types::get_desc(state!(), (kind, Va::new(OUT))).unwrap().value, S_OK);
             prop_assert_eq!(word(&mut Guest::sole(&mut held), OUT.wrapping_add(12)), 4);
             prop_assert_eq!(types::is_equal(state!(), (kind, Va::new(OUT))).map(|answer| answer.value).ok(), None);
-            prop_assert_eq!(types::get_sub_type(&mut reflections, (kind,)).unwrap().value, 0);
-            prop_assert_eq!(types::get_base_class(&mut reflections, (kind,)).unwrap().value, 0);
-            prop_assert_eq!(types::get_num_interfaces(&mut reflections, (kind,)).unwrap().value, 0);
+            prop_assert_eq!(types::get_sub_type(&reflections, (kind,)).unwrap().value, 0);
+            prop_assert_eq!(types::get_base_class(&reflections, (kind,)).unwrap().value, 0);
+            prop_assert_eq!(types::get_num_interfaces(&reflections, (kind,)).unwrap().value, 0);
         }
         // 無いものの番号は、無いもののオブジェクトを一度だけ作って返す
         let past = (this, Index(9));

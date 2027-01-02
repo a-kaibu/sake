@@ -119,7 +119,7 @@ impl Lookup for VariableBuffer {
 ///
 /// # Errors
 /// 変数のオブジェクトでないポインタ。
-pub fn variable_get_interface_slot(reflections: &mut Reflections, (this, index): (ComObject, Index)) -> Result<Answer, Halt> {
+pub fn variable_get_interface_slot(reflections: &Reflections, (this, index): (ComObject, Index)) -> Result<Answer, Halt> {
     let found = reflections.variable(this.0)?;
     Ok(Answer::new(found.map(|(_, _, found)| interface_slot(Slots { first: found.slot, size: found.size }, index.0)).absent(Absent::Omitted, u32::MAX)))
 }

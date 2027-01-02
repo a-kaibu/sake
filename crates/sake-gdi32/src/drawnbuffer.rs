@@ -27,7 +27,7 @@ impl Gdi {
         let Size { width, height } = size;
         let pixels = vec![BLACK; pixel_count(size)];
         let bitmap = self.insert(Object::Bitmap(Bitmap::Device(Device { width, height, format: Format::Screen, pixels, spare: Spare::Zero }), None))?;
-        let dc = self.new_dc(Surface::Bitmap(self.default_bitmap()), None);
+        let dc = Gdi::new_dc(Surface::Bitmap(Gdi::default_bitmap()), None);
         let dc = self.insert(Object::Dc(dc))?;
         self.select_bitmap(dc, bitmap)?;
         Some(dc)

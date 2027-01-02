@@ -1,4 +1,5 @@
 //! i386 の番号の表。
+use crate::calls::SignalCall;
 use sake_linux_core::adjtime::Layout;
 use sake_linux_core::{sched_policy::Query, select::Timeout};
 use crate::calls::{Call, IdentityCall, MessageCall, NotifyCall, RingCall, SegmentCall, SemaphoreCall};
@@ -44,6 +45,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         36 => Call::Sync,
         103 => Call::Log,
         240 => Call::Futex(Shape::Long),
+        421 => Call::Signal(SignalCall::Wait(Shape::Wide)),
         422 => Call::Futex(Shape::Wide),
         45 => Call::Break,
         46 => Call::Identity(IdentityCall::SetId(Side::Group, IdWidth::Short)),
@@ -65,10 +67,10 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         309 => Call::PollFor(Shape::Long),
         414 => Call::PollFor(Shape::Wide),
         172 => Call::ProcessControl,
-        174 => Call::SignalAction,
-        175 => Call::SignalMask,
-        186 => Call::SignalStack,
-        29 => Call::Pause,
+        174 => Call::Signal(SignalCall::Action),
+        175 => Call::Signal(SignalCall::Mask),
+        186 => Call::Signal(SignalCall::Stack),
+        29 => Call::Signal(SignalCall::Pause),
         37 => Call::Kill,
         57 => Call::JoinGroup,
         65 => Call::OwnGroup,
@@ -149,9 +151,10 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         310 => Call::Privileged(Privileged::Unshare),
         346 => Call::SetNamespace,
         77 => Call::Usage,
-        72 => Call::OldSignalSuspend,
-        176 => Call::SignalPending,
-        179 => Call::SignalSuspend,
+        72 => Call::Signal(SignalCall::OldSuspend),
+        176 => Call::Signal(SignalCall::Pending),
+        177 => Call::Signal(SignalCall::Wait(Shape::Long)),
+        179 => Call::Signal(SignalCall::Suspend),
         187 => Call::SendFile,
         191 => Call::Limit,
         192 => Call::Map,

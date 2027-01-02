@@ -5,6 +5,7 @@
 //! 読み出しは全て書き込みより先に置き、書くのは値が変わりうる欄だけにする: 64 ビットの半分を丸ごと移す形
 //! (UNPCKLPD・MOVLPD・SHUFPD など) は、最適化の段が半分の局所変数の写し一つにする。
 
+use sake_isa::Alignment;
 use alloc::vec::Vec;
 
 use sake_cpu::RegBits;
@@ -24,14 +25,14 @@ pub(in crate::lift) enum Source {
 }
 
 impl Exec<'_> {
-    /// 欄を選んで読む相手 `src` を用意する。メモリなら大きさ `span` を一度に読む (`aligned` なら番地が 16 の倍数でなければ #GP)。
-    pub(in crate::lift) fn sse_source(&mut self, src: Xmm, span: Span, aligned: bool) -> Source {
+    /// 欄を選んで読む相手 `src` を用意する。メモリなら大きさ `span` を一度に読む (`alignment` が `Sixteen` なら番地が 16 の倍数でなければ #GP)。
+    pub(in crate::lift) fn sse_source(&mut self, src: Xmm, span: Span, alignment: Alignment) -> Source {
         match src {
             Xmm::Reg(reg) => Source::Xmm(reg),
             Xmm::Mem(mem) => {
                 let zero = self.b.c(0);
                 let mut lanes = [zero; 4];
-                for (slot, value) in lanes.iter_mut().zip(self.mem_lanes(mem, span, aligned)) {
+                for (slot, value) in lanes.iter_mut().zip(self.mem_lanes(mem, span, alignment)) {
                     *slot = value;
                 }
                 Source::Read(lanes)
@@ -63,7 +64,7 @@ impl Exec<'_> {
                 let low = half == Half::LoadLow;
                 // メモリの 8 バイトは下位の欄にあり、レジスタからは MOVHLPS が上位、MOVLHPS が下位を読む。
                 let first = if low && matches!(other, Xmm::Reg(_)) { 2 } else { 0 };
-                let source = self.sse_source(other, Span::Eight, false);
+                let source = self.sse_source(other, Span::Eight, Alignment::Any);
                 let lanes = [self.source_lane(source, first), self.source_lane(source, first | 1)];
                 self.xmm_write_from(xmm, if low { 0 } else { 2 }, &lanes);
             }
@@ -71,7 +72,7 @@ impl Exec<'_> {
                 let Xmm::Mem(mem) = other else { return false };
                 let first = if half == Half::StoreHigh { 2 } else { 0 };
                 let lanes = [self.xmm_load(xmm, first), self.xmm_load(xmm, first | 1)];
-                self.put_mem(mem, &lanes, false);
+                self.put_mem(mem, &lanes, Alignment::Any);
             }
         }
         true
@@ -85,7 +86,7 @@ impl Exec<'_> {
     /// - 後: `dst` を交互に並べた値にする (64 ビットの下半分では、変わらない `dst` の下位の半分を書かない) @test(sse_blocks_match_the_reference)
     #[flux_rs::spec(fn(&mut Self, bool, u8, RegBits, Xmm))]
     pub(super) fn unpack(&mut self, quads: bool, first: u8, dst: RegBits, src: Xmm) {
-        let source = self.sse_source(src, Span::Sixteen, true);
+        let source = self.sse_source(src, Span::Sixteen, Alignment::Sixteen);
         if quads && first == 0 {
             let lanes = [self.source_lane(source, 0), self.source_lane(source, 1)];
             self.xmm_write_from(dst, 2, &lanes);
@@ -104,7 +105,7 @@ impl Exec<'_> {
     /// - 後: `dst` を sake-cpu の `shuffle` と同じ欄の並びにする (PSHUFLW・PSHUFHW の変えない半分は `src` のまま写す) @test(sse_blocks_match_the_reference)
     #[flux_rs::spec(fn(&mut Self, Shuffle, u8, RegBits, Xmm))]
     pub(super) fn shuffle(&mut self, kind: Shuffle, order: u8, dst: RegBits, src: Xmm) {
-        let source = self.sse_source(src, Span::Sixteen, true);
+        let source = self.sse_source(src, Span::Sixteen, Alignment::Sixteen);
         let old = Source::Xmm(dst);
         let picks = [order & 3, (order >> 2) & 3, (order >> 4) & 3, order >> 6];
         let [p0, p1, p2, p3] = picks;

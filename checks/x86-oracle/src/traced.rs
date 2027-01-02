@@ -75,6 +75,8 @@ pub struct Traced {
     pages: [NonNull<u8>; MAPS.len()],
     /// [`MAPS`] の外で、子が自分のために持つメモリの範囲。
     own: Vec<Range<u64>>,
+    /// 子が最後に止まった様子 (waitpid の答え)。子を動かすたびに変わる。
+    status: libc::c_int,
 }
 
 /// 子に [`MAPS`] の他の頁を残さない番地の範囲の終わり (4 GiB)。
@@ -121,9 +123,8 @@ impl Traced {
         assert!(pages.iter().all(|page| page.as_ptr() as usize >= LOW) && Traced::new as fn() -> Traced as usize >= LOW, "子が外す範囲に、子の使う頁がある");
         // SAFETY: 子は stand_by だけを呼び、確保もロックもせずに終わる。
         let child = unsafe { crate::start_child(|| stand_by(&pages)) };
-        let mut traced = Traced { child, pages, own: Vec::new() };
-        let status = crate::changed(traced.child);
-        assert!(libc::WIFSTOPPED(status) && libc::WSTOPSIG(status) == libc::SIGSTOP, "子を ptrace で止められない: {status:#x}");
+        let mut traced = Traced { child, pages, own: Vec::new(), status: crate::changed(child) };
+        assert!(libc::WIFSTOPPED(traced.status) && libc::WSTOPSIG(traced.status) == libc::SIGSTOP, "子を ptrace で止められない: {:#x}", traced.status);
         let maps = std::fs::read_to_string(format!("/proc/{}/maps", traced.child)).unwrap();
         traced.own = own_ranges(&maps);
         traced
@@ -195,8 +196,8 @@ impl Traced {
         regs.orig_rax = u64::MAX;
         self.request(libc::PTRACE_SETREGS, (&raw mut regs).cast());
         self.request(libc::PTRACE_SINGLESTEP, std::ptr::null_mut());
-        let status = crate::changed(self.child);
-        assert!(libc::WIFSTOPPED(status), "子が終わった: {status:#x}");
+        self.status = crate::changed(self.child);
+        assert!(libc::WIFSTOPPED(self.status), "子が終わった: {:#x}", self.status);
         // SAFETY: 整数と番地だけの構造体で、全て 0 は正しい値。
         let mut info: libc::siginfo_t = unsafe { std::mem::zeroed() };
         self.request(libc::PTRACE_GETSIGINFO, (&raw mut info).cast());

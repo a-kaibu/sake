@@ -38,7 +38,7 @@ mod errors;
 mod sinks;
 mod program;
 
-use self::device::Device;
+use sake_drive::device::Device;
 use self::errors::storage_error;
 pub use self::pipe::Pipe;
 pub use self::program::ProgramFiles;

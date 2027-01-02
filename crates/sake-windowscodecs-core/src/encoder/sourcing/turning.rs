@@ -70,7 +70,7 @@ pub(super) fn rows(job: Job, from: Format, convert: Convert, (width, row): (u32,
     let stride = pixels.len().checked_div(sake_num::host_len(job.lines)).ok_or_else(mismatched)?;
     let mut out = vec![0; row.saturating_mul(sake_num::host_len(job.lines))];
     for (out, line) in out.chunks_exact_mut(row.max(1)).zip(pixels.chunks_exact(stride.max(1))) {
-        convert.row(width, line, out);
+        convert.row(width, line, out)?;
     }
     Ok(out)
 }
