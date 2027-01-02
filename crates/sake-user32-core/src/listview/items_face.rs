@@ -11,6 +11,7 @@
 
 use sake_gdi32_core::look::Smoothing;
 use sake_geom::{Point, Size};
+use sake_save::Save;
 use sake_raster::gdi::region::Area;
 use sake_num::{Absent, Clamped, OrAbsent};
 
@@ -36,7 +37,7 @@ const LEFT: u32 = 0;
 const RIGHT: u32 = 1;
 
 /// 描く枡。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Cell {
     /// 項目。
     pub item: u32,

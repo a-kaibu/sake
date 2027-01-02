@@ -2,7 +2,7 @@ use proptest::prelude::*;
 use sake_geom::Size;
 use sake_raster::gdi::region::Area;
 
-use super::{Cell, ListView, Painting, Stale, changed, repaints};
+use super::{Cell, ListView, Painting, Resumed, Stale, Waiting, changed, deferred, repaints, resumed};
 use crate::listview::face::keeps_picture;
 use crate::listview::rows::{Column, Row};
 
@@ -18,6 +18,31 @@ proptest! {
     fn a_repainted_message_is_not_one_that_keeps_the_picture(message in 0_u32..0x2000) {
         let both = repaints(message) && keeps_picture(message);
         prop_assert!(!both);
+    }
+
+    #[test]
+    fn a_deferred_message_is_not_taken_otherwise(message in 0_u32..0x2000) {
+        let both = deferred(message) && (repaints(message) || keeps_picture(message));
+        prop_assert!(!both);
+    }
+
+    #[test]
+    fn resuming_paints_only_changed_rows(rows in prop::collection::vec(0_u32..5, 0..4), from in any::<bool>()) {
+        let mut stale: Vec<Stale> = rows.iter().map(|&row| Stale::Row(row)).collect();
+        if from {
+            stale.push(Stale::All);
+        }
+        let nothing = Resumed { stale: Vec::new(), paint: false };
+        prop_assert_eq!(resumed(stale.clone(), Waiting::Whole), Ok(nothing.clone()));
+        let idle = resumed(stale.clone(), Waiting::Nothing);
+        if stale.is_empty() {
+            prop_assert_eq!(idle, Ok(nothing));
+        } else if from {
+            prop_assert!(idle.is_err());
+        } else {
+            prop_assert_eq!(idle, Ok(Resumed { stale: stale.clone(), paint: true }));
+        }
+        prop_assert_eq!(resumed(stale.clone(), Waiting::Part).is_err(), !stale.is_empty());
     }
 
     #[test]

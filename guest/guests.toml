@@ -6281,6 +6281,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "listredraw"
+about = "画面に出した SysListView32 の WM_SETREDRAW で描き直しを止めて戻す動きを問うゲスト (`guest/listredraw.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listrepaint"
 about = "画面に出した SysListView32 の、キーと項目の書き換えの後の描き直しと親への知らせを問うゲスト (`guest/listrepaint.c`)。"
 golden = true

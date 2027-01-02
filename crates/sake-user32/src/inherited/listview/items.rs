@@ -121,7 +121,7 @@ pub(super) fn insert(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (lparam, encoding)
     list.rows.insert(at, Row { cells: vec![cell], state: 0, param, image });
     list.mark = model::mark_inserted(list.mark, item);
     header::relaid(ctx, hwnd)?;
-    super::act::stale(ctx, hwnd, Stale::From(item))?;
+    super::redraw::stale(ctx, hwnd, Stale::From(item))?;
     let list = state_of(ctx.dll_mut(), hwnd)?;
     let mut steps = Vec::new();
     let initial = requests::initial_state(mask, Wanted { mask: state_mask, bits }).map_err(|case| unsupported(API, case))?;
