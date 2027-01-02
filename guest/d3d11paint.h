@@ -125,7 +125,7 @@ static inline void drop(TARGET *gone) {
 }
 
 static DWORD pixel_size(DWORD format) {
-    if (format == FLOATS) {
+    if (format == FLOATS || format == 3 || format == 4) {
         return 16;
     }
     if (format == DEEP || format == FOUR_HALVES || format == 11 || format == 16) {
