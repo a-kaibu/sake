@@ -123,19 +123,22 @@ static void modes(const char *name) {
 static void blocks(void) {
     static const DWORD first[14] = {1, 2, 3, 4, 5, 6, ONE, ZERO, ZERO, ONE, ONE, ONE, 1, 1};
     static const DWORD odd[14] = {7, 8, 9, 10, 11, 12, ONE, ZERO, ZERO, ONE, ZERO, ZERO, 9, 5};
+    static const DWORD blended[14] = {0, 0, 0, 0, 0, 0, ONE, ZERO, ZERO, ONE, ZERO, ZERO, 9, 0};
+    static const DWORD united[14] = {0, 0, 0, 0, 0, 0, ONE, ZERO, ZERO, ONE, ZERO, ZERO, 0, 5};
     static const DWORD second[14] = {0, 1, 13, 14, 15, 16, ONE, ZERO, ZERO, ONE, ZERO, ZERO, 2, 0};
     static const DWORD old[12] = {1, 0, 17, 18, 19, 20, ONE, ZERO, ZERO, ONE, ZERO, ZERO};
-    void *made = NULL, *plain = NULL, *earlier = NULL;
+    void *made = NULL, *plain = NULL, *earlier = NULL, *bad = NULL;
     line("block1", SLOT(CALL3, factory, FACTORY1_CREATE_DRAWING_STATE_BLOCK1)(factory, (DWORD)first, 0, (DWORD)&made));
     described("made", made);
-    line("set.old", SLOT(CALL1, made, BLOCK_SET_DESCRIPTION)(made, (DWORD)old));
+    SLOT(CALL1, made, BLOCK_SET_DESCRIPTION)(made, (DWORD)old);
     described("after.old", made);
-    line("set.new", SLOT(CALL1, made, BLOCK_SET_DESCRIPTION1)(made, (DWORD)second));
+    SLOT(CALL1, made, BLOCK_SET_DESCRIPTION1)(made, (DWORD)second);
     described("after.new", made);
     line("block.plain", SLOT(CALL3, factory, FACTORY1_CREATE_DRAWING_STATE_BLOCK1)(factory, 0, 0, (DWORD)&plain));
     described("plain", plain);
-    line("block.odd", SLOT(CALL3, factory, FACTORY1_CREATE_DRAWING_STATE_BLOCK1)(factory, (DWORD)odd, 0, (DWORD)&plain));
-    described("odd", plain);
+    line("block.odd", SLOT(CALL3, factory, FACTORY1_CREATE_DRAWING_STATE_BLOCK1)(factory, (DWORD)odd, 0, (DWORD)&bad));
+    line("block.bad.blend", SLOT(CALL3, factory, FACTORY1_CREATE_DRAWING_STATE_BLOCK1)(factory, (DWORD)blended, 0, (DWORD)&bad));
+    line("block.bad.unit", SLOT(CALL3, factory, FACTORY1_CREATE_DRAWING_STATE_BLOCK1)(factory, (DWORD)united, 0, (DWORD)&bad));
     line("block.earlier", SLOT(CALL3, factory, FACTORY_CREATE_DRAWING_STATE_BLOCK)(factory, (DWORD)old, 0, (DWORD)&earlier));
     described("earlier", earlier);
 
@@ -154,7 +157,7 @@ static void blocks(void) {
     SLOT(CALL1, context, CONTEXT_SET_PRIMITIVE_BLEND)(context, 2);
     SLOT(CALL1, context, CONTEXT_SET_UNIT_MODE)(context, 0);
     SLOT(CALL1, context, TARGET_RESTORE_DRAWING_STATE)(context, (DWORD)plain);
-    modes("restored.odd");
+    modes("restored.plain");
     release_line("earlier.release", earlier);
     release_line("block.release", made);
 }
