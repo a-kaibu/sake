@@ -49,8 +49,12 @@ fn found<W: Opening>(state: &Identity<'_, W>, kind: u32, object: u32) -> Found {
         0x0 | 0x8 if object == 0 || mixer => Ok(0),
         // WAVEOUT と MIDIOUT の装置の番号。
         0x1 | 0x3 if object == 0 => Ok(0),
-        0x1 if object == MAPPER && state.waves.values().any(|wave| wave.route().is_some()) => Err((NODRIVER, Some(WinError::SXS_KEY_NOT_FOUND))),
-        0x1..=0x3 if object == MAPPER => nodriver,
+        // WAVEOUT の番号 -1 は最後のエラーも変える。waveOut を開いていれば ERROR_SXS_KEY_NOT_FOUND、いなければ 0。
+        0x1 if object == MAPPER => {
+            let open = state.waves.values().any(|wave| wave.route().is_some());
+            Err((NODRIVER, Some(if open { WinError::SXS_KEY_NOT_FOUND } else { WinError::SUCCESS })))
+        }
+        0x2 | 0x3 if object == MAPPER => nodriver,
         0x0..=0x3 | 0x5 => bad,
         // HWAVEOUT と HMIDIOUT。WAVE_MAPPER で開いた waveOut は装置 0 のミキサー、MIDI_MAPPER で開いた midiOut にはミキサーが無い。
         0x9 => wave.map(|route| if route.id() == MAPPER { 0 } else { route.id() }).ok_or((MMSYSERR_INVALHANDLE, None)),
