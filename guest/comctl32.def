@@ -38,6 +38,7 @@ ImageList_LoadImageW@28
 ImageList_GetImageCount@4
 ImageList_GetImageInfo@12
 ImageList_Read@4
+ImageList_Write@8
 ImageList_Remove@8
 ImageList_ReplaceIcon@12
 ImageList_ReplaceIcon@12
