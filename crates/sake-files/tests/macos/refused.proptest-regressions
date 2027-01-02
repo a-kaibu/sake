@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 2e72fd854df87ce3bc2df270e9d8fa4f6c5ac906cfe62196c7a168b7227d6dc9 # shrinks to left = 2, turns = [(["unlink", "a"], None, Some((0, 5))), (["unlink", "a"], None, Some((2, 5))), (["unlink", "a"], None, Some((3, 2)))]

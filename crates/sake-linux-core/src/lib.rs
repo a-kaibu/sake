@@ -82,6 +82,7 @@ pub mod select;
 pub mod setns;
 pub mod signal;
 pub mod signals;
+pub mod smaps;
 pub mod socket;
 pub mod stat;
 pub mod status;
