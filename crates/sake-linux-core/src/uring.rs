@@ -20,6 +20,7 @@ mod guards;
 mod open;
 mod naming;
 mod registered;
+mod slots;
 mod buffers;
 mod provided;
 mod groups;
@@ -31,6 +32,7 @@ mod setup;
 #[cfg(test)]
 mod tests;
 
+pub use self::open::admits_destination;
 pub use self::completion::{Completion, MORE};
 pub use self::entry::{Entry, Verdict, judge, probe, supported};
 pub use self::layout::{Layout, Part, Region, region};
@@ -46,6 +48,7 @@ pub use self::schedule::Schedule;
 pub use self::draining::{Admission, Backlog, Barrier, Drains, Draining, Finished, Position};
 pub use self::timers::{Repeat, Instants, Timebase, Timer, Timers, Timespec, nanoseconds};
 pub use self::registered::{Asking, Registered, Span, admits};
+pub use self::slots::{Closing, Destination, Installed};
 pub use self::chain::{Expect, Linkage, broken};
 pub use self::buffers::{Registration, Vector, Wanted, admits_buffers};
 pub use self::provided::{BufferLength, Change, Fate, Provision, Selecting, Use, Word, fate, listed_length};

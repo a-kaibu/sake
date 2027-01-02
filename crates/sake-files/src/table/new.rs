@@ -16,6 +16,7 @@ use crate::shown::SocketKind;
 
 use sake_net_core::local::{Ready, Trouble};
 
+use super::held::DIVERTED;
 use super::{BAD, Description, Descriptors, Opened, READABLE_NOW, Table, Target, WRITTEN_OUT};
 use super::kinds::Socket;
 use super::status::{Access, Status};
@@ -23,7 +24,7 @@ use super::status::{Access, Status};
 impl Table {
     /// 開いたものの無い表。
     pub(crate) const fn new(limit: i32) -> Table {
-        Table { raised: Vec::new(), notifications: BTreeMap::new(), starved: BTreeSet::new(), mappings: mapped::Mappings::empty(), descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0, 0, limit), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), datagrams: Datagrams::new(), owners: BTreeMap::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), routes: BTreeMap::new(), counters: BTreeMap::new(), pending_signals: 0, notifiers: BTreeMap::new(), held: Vec::new(), rings: BTreeMap::new(), watched_processes: BTreeMap::new(), listening: BTreeMap::new(), terminals: BTreeMap::new(), unplugged: Vec::new(), watchers: BTreeMap::new(), networked: None, remote: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), orphaned: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, changes: 0, locks: crate::lock::Locks::new(), records: crate::lock::Records::new(), noted: crate::lock::Noted::new() }
+        Table { raised: Vec::new(), notifications: BTreeMap::new(), starved: BTreeSet::new(), mappings: mapped::Mappings::empty(), descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0, 0, limit), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), datagrams: Datagrams::new(), owners: BTreeMap::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), routes: BTreeMap::new(), counters: BTreeMap::new(), pending_signals: 0, notifiers: BTreeMap::new(), held: Vec::new(), rings: BTreeMap::new(), watched_processes: BTreeMap::new(), listening: BTreeMap::new(), terminals: BTreeMap::new(), unplugged: Vec::new(), watchers: BTreeMap::new(), networked: None, remote: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), orphaned: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, changes: 0, diverted: false, locks: crate::lock::Locks::new(), records: crate::lock::Records::new(), noted: crate::lock::Noted::new() }
     }
 
     /// 記述子の番号の上限か (その番号は使えない)。
@@ -33,6 +34,9 @@ impl Table {
 
     /// `from` 以上の、空いている最も小さい番号。
     pub(crate) fn lowest(&self, from: i32) -> Answer<i32> {
+        if self.diverted && !self.descriptors.0.contains_key(&DIVERTED) {
+            return Ok(DIVERTED);
+        }
         (from.max(0)..self.descriptors.3).find(|fd| !self.descriptors.0.contains_key(fd)).ok_or(Failure::Refused(Refusal::TooManyOpen))
     }
 
