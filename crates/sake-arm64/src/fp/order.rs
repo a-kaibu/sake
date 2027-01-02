@@ -10,7 +10,7 @@ use super::{Env, Kind, Operand, Precision, Status, nans, unpack};
 /// # 契約
 /// - 拒む: どちらかが NaN なら `None`。信号を出す NaN か、`quiet` が例外を起こす扱いなら IOC が積もる
 /// - 後: 大小 (0 の符号は区別しない) @test(comparisons_match_the_host)
-#[flux_rs::spec(fn(Precision, Operands<u64>, bool, &mut Env) -> Option<Ordering>)]
+#[flux_rs::spec(fn(Precision, Operands<u64>, QuietNan, &mut Env) -> Option<Ordering>)]
 pub fn compare(precision: Precision, Operands { a, b }: Operands<u64>, quiet: QuietNan, env: &mut Env) -> Option<Ordering> {
     let (x, y) = (unpack(precision, a, env), unpack(precision, b, env));
     if x.is_nan() || y.is_nan() {

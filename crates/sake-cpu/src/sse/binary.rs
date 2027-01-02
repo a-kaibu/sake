@@ -108,7 +108,7 @@ impl Mxcsr {
     /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後)
     /// - 後: 起きた例外を MXCSR のフラグへ足し、順序が無ければ ZF・PF・CF、小さければ CF、等しければ ZF だけを立てる (OF・SF・AF は 0) 更新を返す @test(sse_instructions_match_the_cpu) @test(random_instructions_match_the_cpu)
     /// - 失敗: 変えうる self — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
-    #[flux_rs::spec(fn(&mut Self, Size, bool, Operands<u128>) -> Result<Update, Exceptions>)]
+    #[flux_rs::spec(fn(&mut Self, Size, QuietNan, Operands<u128>) -> Result<Update, Exceptions>)]
     pub fn compare_flags(&mut self, size: Size, quiet: QuietNan, Operands { a, b }: Operands<u128>) -> Result<Update, Exceptions> {
         let bits = width(size).1;
         let (order, raised) = ieee::compare(size, Operands { a: lane(a, bits, 0), b: lane(b, bits, 0) }, quiet, self.mode());

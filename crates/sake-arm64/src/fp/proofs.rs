@@ -1,6 +1,6 @@
 //! 浮動小数点の演算の証明: 検証器 (CBMC) が持つ IEEE 754 の演算と、全ての値で等しい。
 
-use sake_isa::{Operands, Sign};
+use sake_isa::{Operands, QuietNan, Sign};
 use super::{Control, Env, Fixed, Precision, Rounding, Status, add, compare, convert, from_fixed, multiply, round_to_integral};
 use crate::state::Size;
 

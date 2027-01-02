@@ -163,7 +163,7 @@ impl Sse {
     /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後)
     /// - 後: 起きた例外を MXCSR のフラグへ足し、[`Mxcsr::compare_flags`] の更新を返す @test(sse_instructions_match_the_cpu)
     /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
-    #[flux_rs::spec(fn(&mut Self, Size, bool, a: RegBits, u128) -> Result<Update, Exceptions>)]
+    #[flux_rs::spec(fn(&mut Self, Size, QuietNan, a: RegBits, u128) -> Result<Update, Exceptions>)]
     pub fn compare_flags(&mut self, size: Size, quiet: QuietNan, a: RegBits, b: u128) -> Result<Update, Exceptions> {
         self.mxcsr.compare_flags(size, quiet, Operands { a: self.reg(a), b })
     }
