@@ -170,4 +170,8 @@ pub enum Fixed {
     Devices,
     /// IPv4 の経路の並び (`/proc/<番号>/net/route`)。
     Routes,
+    /// ログインした利用者の番号 (`/proc/<番号>/loginuid`)。ログインを通していないので、決まっていない番号。
+    LoginUid,
+    /// 端末の装置の並び (`/proc/tty/drivers`)。
+    TtyDrivers,
 }

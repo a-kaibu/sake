@@ -1,4 +1,5 @@
 /target
+/target-node
 /checks/*/target
 /fuzz/target
 /fuzz/corpus

@@ -150,6 +150,14 @@ static void names(void) {
         hex("file-after", (word)call3(number, (word)-1, 0, 0) == own);
     }
     capabilities();
+    // ログインの番号と端末の装置の並び: 開ける向き。
+    static const char *const told[] = {"/proc/self/loginuid", "/proc/tty/drivers"};
+    for (u32 i = 0; i < 2; i++)
+        for (u32 mode = 0; mode < 2; mode++) {
+            sword fd = call3(SYS_openat, (word)-100, (word)told[i], mode);
+            hex("told-open", fd < 0 ? (word)fd : 1);
+            if (fd >= 0) call3(SYS_close, (word)fd, 0, 0);
+        }
 }
 
 static void restartable(void) {

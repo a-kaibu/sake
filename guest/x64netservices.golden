@@ -1,0 +1,622 @@
+service http over=tcp
+  null=0x00000001
+  error=0x0000276d
+port 20480 over=tcp
+  null=0x00000001
+  error=0x0000276d
+protocol before
+  null=0x00000001
+  error=0x0000276d
+  null=0x00000001
+  error=0x0000276d
+service http over=tcp
+80/tcp http www www-http
+  success error=0x00000000
+service HTTP over=TCP
+80/tcp http www www-http
+service www over=tcp
+80/tcp http www www-http
+service www-http over=tcp
+80/tcp http www www-http
+service http over=udp
+  null=0x00000001
+  error=0x00002afc
+service http over=(null)
+80/tcp http www www-http
+service http over=
+80/tcp http www www-http
+service http over=sctp
+  null=0x00000001
+  error=0x00002afc
+service  over=tcp
+  null=0x00000001
+  error=0x00002afc
+service nosuchservice over=tcp
+  null=0x00000001
+  error=0x00002afc
+service domain over=(null)
+53/tcp domain
+service who over=(null)
+513/udp who whod
+service aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa over=tcp
+  null=0x00000001
+  error=0x00002afc
+port 13568 over=(null)
+53/tcp domain
+port 2 over=(null)
+512/tcp exec
+port 2 over=udp
+512/udp biff comsat
+port 80 over=tcp
+  null=0x00000001
+  error=0x00002afc
+port 86016 over=tcp
+80/tcp http www www-http
+port 20480 over=
+80/tcp http www www-http
+port 20480 over=TCP
+80/tcp http www www-http
+port 256 over=tcp
+  null=0x00000001
+  error=0x00002afc
+table=tcp
+7/tcp echo
+9/tcp discard sink null
+11/tcp systat users
+13/tcp daytime
+17/tcp qotd quote
+19/tcp chargen ttytst source
+20/tcp ftp-data
+21/tcp ftp
+22/tcp ssh
+23/tcp telnet
+25/tcp smtp mail
+37/tcp time timserver
+42/tcp nameserver name
+43/tcp nicname whois
+53/tcp domain
+70/tcp gopher
+79/tcp finger
+80/tcp http www www-http
+81/tcp hosts2-ns
+88/tcp kerberos krb5 kerberos-sec
+101/tcp hostname hostnames
+102/tcp iso-tsap
+107/tcp rtelnet
+109/tcp pop2 postoffice
+110/tcp pop3
+111/tcp sunrpc rpcbind portmap
+113/tcp auth ident tap
+117/tcp uucp-path
+118/tcp sqlserv
+119/tcp nntp usenet
+135/tcp epmap loc-srv
+137/tcp netbios-ns nbname
+139/tcp netbios-ssn nbsession
+143/tcp imap imap4
+150/tcp sql-net
+156/tcp sqlsrv
+158/tcp pcmail-srv
+170/tcp print-srv
+179/tcp bgp
+194/tcp irc
+322/tcp rtsps
+349/tcp mftp
+389/tcp ldap
+443/tcp https MCom
+445/tcp microsoft-ds
+464/tcp kpasswd
+507/tcp crs
+512/tcp exec
+513/tcp login
+514/tcp cmd shell
+515/tcp printer spooler
+520/tcp efs
+522/tcp ulp
+526/tcp tempo newdate
+529/tcp irc-serv
+530/tcp courier rpc
+531/tcp conference chat
+532/tcp netnews readnews
+540/tcp uucp uucpd
+543/tcp klogin
+544/tcp kshell krcmd
+546/tcp dhcpv6-client
+547/tcp dhcpv6-server
+548/tcp afpovertcp
+554/tcp rtsp
+556/tcp remotefs rfs rfs_server
+563/tcp nntps snntp
+565/tcp whoami
+568/tcp ms-shuttle
+569/tcp ms-rome
+593/tcp http-rpc-epmap
+612/tcp hmmp-ind
+613/tcp hmmp-op
+636/tcp ldaps sldap
+666/tcp doom
+691/tcp msexch-routing
+749/tcp kerberos-adm
+800/tcp mdbs_daemon
+989/tcp ftps-data
+990/tcp ftps
+992/tcp telnets
+993/tcp imaps
+994/tcp ircs
+995/tcp pop3s spop3
+1034/tcp activesync
+1109/tcp kpop
+1110/tcp nfsd-status
+1155/tcp nfa
+1270/tcp opsmgr
+1433/tcp ms-sql-s
+1434/tcp ms-sql-m
+1433/tcp ms-sql-s
+1434/tcp ms-sql-m
+1477/tcp ms-sna-server
+1478/tcp ms-sna-base
+1477/tcp ms-sna-server
+1478/tcp ms-sna-base
+1512/tcp wins
+1524/tcp ingreslock ingres
+1607/tcp stt
+1711/tcp pptconference
+1723/tcp pptp
+1731/tcp msiccp
+1745/tcp remote-winsock
+1755/tcp ms-streaming
+1801/tcp msmq
+1863/tcp msnp
+1900/tcp ssdp
+1944/tcp close-combat
+2053/tcp knetd
+2106/tcp mzap
+2177/tcp qwave
+2234/tcp directplay
+2382/tcp ms-olap3
+2383/tcp ms-olap4
+2382/tcp ms-olap3
+2383/tcp ms-olap4
+2393/tcp ms-olap1
+2394/tcp ms-olap2
+2393/tcp ms-olap1
+2394/tcp ms-olap2
+2460/tcp ms-theater
+2504/tcp wlbs
+2525/tcp ms-v-worlds
+2701/tcp sms-rcinfo
+2702/tcp sms-xfer
+2701/tcp sms-rcinfo
+2702/tcp sms-xfer
+2703/tcp sms-chat
+2702/tcp sms-xfer
+2703/tcp sms-chat
+2704/tcp sms-remctrl
+2703/tcp sms-chat
+2704/tcp sms-remctrl
+2725/tcp msolap-ptp2
+2869/tcp icslap
+3020/tcp cifs
+3074/tcp xbox
+3126/tcp ms-dotnetster
+3132/tcp ms-rule-engine
+3268/tcp msft-gc
+3269/tcp msft-gc-ssl
+3268/tcp msft-gc
+3269/tcp msft-gc-ssl
+3343/tcp ms-cluster-net
+3389/tcp ms-wbt-server
+3535/tcp ms-la
+3540/tcp pnrp-port
+3544/tcp teredo
+3587/tcp p2pgroup
+3702/tcp ws-discovery
+3776/tcp dvcprov-port
+3847/tcp msfw-control
+3882/tcp msdts1
+3935/tcp sdp-portmapper
+4350/tcp net-device
+4500/tcp ipsec-msft
+5355/tcp llmnr
+5357/tcp wsd
+5358/tcp wsd
+5357/tcp wsd
+5358/tcp wsd
+5678/tcp rrac
+5679/tcp dccm
+5678/tcp rrac
+5679/tcp dccm
+5720/tcp ms-licensing
+6073/tcp directplay8
+7680/tcp ms-do
+9535/tcp man
+9753/tcp rasadv
+11320/tcp imip-channels
+47624/tcp directplaysrvr
+table=udp
+7/udp echo
+9/udp discard sink null
+11/udp systat users
+13/udp daytime
+17/udp qotd quote
+19/udp chargen ttytst source
+37/udp time timserver
+39/udp rlp resource
+42/udp nameserver name
+53/udp domain
+67/udp bootps dhcps
+68/udp bootpc dhcpc
+69/udp tftp
+81/udp hosts2-ns
+88/udp kerberos krb5 kerberos-sec
+111/udp sunrpc rpcbind portmap
+123/udp ntp
+135/udp epmap loc-srv
+137/udp netbios-ns nbname
+138/udp netbios-dgm nbdatagram
+161/udp snmp
+162/udp snmptrap snmp-trap
+213/udp ipx
+322/udp rtsps
+349/udp mftp
+443/udp https MCom
+445/udp microsoft-ds
+464/udp kpasswd
+500/udp isakmp ike
+507/udp crs
+512/udp biff comsat
+513/udp who whod
+514/udp syslog
+517/udp talk
+518/udp ntalk
+520/udp router route routed
+522/udp ulp
+525/udp timed timeserver
+529/udp irc-serv
+533/udp netwall
+546/udp dhcpv6-client
+547/udp dhcpv6-server
+548/udp afpovertcp
+550/udp new-rwho new-who
+554/udp rtsp
+560/udp rmonitor rmonitord
+561/udp monitor
+563/udp nntps snntp
+565/udp whoami
+568/udp ms-shuttle
+569/udp ms-rome
+593/udp http-rpc-epmap
+612/udp hmmp-ind
+613/udp hmmp-op
+666/udp doom
+691/udp msexch-routing
+749/udp kerberos-adm
+750/udp kerberos-iv
+800/udp mdbs_daemon
+995/udp pop3s spop3
+1110/udp nfsd-keepalive
+1155/udp nfa
+1167/udp phone
+1270/udp opsmgr
+1433/udp ms-sql-s
+1434/udp ms-sql-m
+1433/udp ms-sql-s
+1434/udp ms-sql-m
+1477/udp ms-sna-server
+1478/udp ms-sna-base
+1477/udp ms-sna-server
+1478/udp ms-sna-base
+1512/udp wins
+1607/udp stt
+1701/udp l2tp
+1711/udp pptconference
+1731/udp msiccp
+1745/udp remote-winsock
+1755/udp ms-streaming
+1801/udp msmq
+1812/udp radius
+1813/udp radacct
+1812/udp radius
+1813/udp radacct
+1863/udp msnp
+1900/udp ssdp
+1944/udp close-combat
+2049/udp nfsd nfs
+2106/udp mzap
+2177/udp qwave
+2234/udp directplay
+2382/udp ms-olap3
+2383/udp ms-olap4
+2382/udp ms-olap3
+2383/udp ms-olap4
+2393/udp ms-olap1
+2394/udp ms-olap2
+2393/udp ms-olap1
+2394/udp ms-olap2
+2460/udp ms-theater
+2504/udp wlbs
+2525/udp ms-v-worlds
+2701/udp sms-rcinfo
+2702/udp sms-xfer
+2701/udp sms-rcinfo
+2702/udp sms-xfer
+2703/udp sms-chat
+2702/udp sms-xfer
+2703/udp sms-chat
+2704/udp sms-remctrl
+2703/udp sms-chat
+2704/udp sms-remctrl
+2725/udp msolap-ptp2
+2869/udp icslap
+3020/udp cifs
+3074/udp xbox
+3126/udp ms-dotnetster
+3132/udp ms-rule-engine
+3268/udp msft-gc
+3269/udp msft-gc-ssl
+3268/udp msft-gc
+3269/udp msft-gc-ssl
+3343/udp ms-cluster-net
+3389/udp ms-wbt-server
+3535/udp ms-la
+3540/udp pnrp-port
+3544/udp teredo
+3587/udp p2pgroup
+3702/udp ws-discovery
+3776/udp dvcprov-port
+3935/udp sdp-portmapper
+4350/udp net-device
+4500/udp ipsec-msft
+5355/udp llmnr
+5678/udp rrac
+5679/udp dccm
+5678/udp rrac
+5679/udp dccm
+5720/udp ms-licensing
+6073/udp directplay8
+7680/udp ms-do
+9753/udp rasadv
+11320/udp imip-channels
+47624/udp directplaysrvr
+table=any
+7/tcp echo
+9/tcp discard sink null
+11/tcp systat users
+13/tcp daytime
+17/tcp qotd quote
+19/tcp chargen ttytst source
+20/tcp ftp-data
+21/tcp ftp
+22/tcp ssh
+23/tcp telnet
+25/tcp smtp mail
+37/tcp time timserver
+39/udp rlp resource
+42/tcp nameserver name
+43/tcp nicname whois
+53/tcp domain
+67/udp bootps dhcps
+68/udp bootpc dhcpc
+69/udp tftp
+70/tcp gopher
+79/tcp finger
+80/tcp http www www-http
+81/tcp hosts2-ns
+88/tcp kerberos krb5 kerberos-sec
+101/tcp hostname hostnames
+102/tcp iso-tsap
+107/tcp rtelnet
+109/tcp pop2 postoffice
+110/tcp pop3
+111/tcp sunrpc rpcbind portmap
+113/tcp auth ident tap
+117/tcp uucp-path
+118/tcp sqlserv
+119/tcp nntp usenet
+123/udp ntp
+135/tcp epmap loc-srv
+137/tcp netbios-ns nbname
+138/udp netbios-dgm nbdatagram
+139/tcp netbios-ssn nbsession
+143/tcp imap imap4
+150/tcp sql-net
+156/tcp sqlsrv
+158/tcp pcmail-srv
+161/udp snmp
+162/udp snmptrap snmp-trap
+170/tcp print-srv
+179/tcp bgp
+194/tcp irc
+213/udp ipx
+322/tcp rtsps
+349/tcp mftp
+389/tcp ldap
+443/tcp https MCom
+445/tcp microsoft-ds
+464/tcp kpasswd
+500/udp isakmp ike
+507/tcp crs
+512/tcp exec
+513/tcp login
+514/tcp cmd shell
+515/tcp printer spooler
+517/udp talk
+518/udp ntalk
+520/tcp efs
+522/tcp ulp
+525/udp timed timeserver
+526/tcp tempo newdate
+529/tcp irc-serv
+530/tcp courier rpc
+531/tcp conference chat
+532/tcp netnews readnews
+533/udp netwall
+540/tcp uucp uucpd
+543/tcp klogin
+544/tcp kshell krcmd
+546/tcp dhcpv6-client
+547/tcp dhcpv6-server
+548/tcp afpovertcp
+550/udp new-rwho new-who
+554/tcp rtsp
+556/tcp remotefs rfs rfs_server
+560/udp rmonitor rmonitord
+561/udp monitor
+563/tcp nntps snntp
+565/tcp whoami
+568/tcp ms-shuttle
+569/tcp ms-rome
+593/tcp http-rpc-epmap
+612/tcp hmmp-ind
+613/tcp hmmp-op
+636/tcp ldaps sldap
+666/tcp doom
+691/tcp msexch-routing
+749/tcp kerberos-adm
+750/udp kerberos-iv
+800/tcp mdbs_daemon
+989/tcp ftps-data
+990/tcp ftps
+992/tcp telnets
+993/tcp imaps
+994/tcp ircs
+995/tcp pop3s spop3
+1034/tcp activesync
+1109/tcp kpop
+1110/tcp nfsd-status
+1155/tcp nfa
+1167/udp phone
+1270/tcp opsmgr
+1433/tcp ms-sql-s
+1434/tcp ms-sql-m
+1433/tcp ms-sql-s
+1434/tcp ms-sql-m
+1477/tcp ms-sna-server
+1478/tcp ms-sna-base
+1477/tcp ms-sna-server
+1478/tcp ms-sna-base
+1512/tcp wins
+1524/tcp ingreslock ingres
+1607/tcp stt
+1701/udp l2tp
+1711/tcp pptconference
+1723/tcp pptp
+1731/tcp msiccp
+1745/tcp remote-winsock
+1755/tcp ms-streaming
+1801/tcp msmq
+1812/udp radius
+1813/udp radacct
+1812/udp radius
+1813/udp radacct
+1863/tcp msnp
+1900/tcp ssdp
+1944/tcp close-combat
+2049/udp nfsd nfs
+2053/tcp knetd
+2106/tcp mzap
+2177/tcp qwave
+2234/tcp directplay
+2382/tcp ms-olap3
+2383/tcp ms-olap4
+2382/tcp ms-olap3
+2383/tcp ms-olap4
+2393/tcp ms-olap1
+2394/tcp ms-olap2
+2393/tcp ms-olap1
+2394/tcp ms-olap2
+2460/tcp ms-theater
+2504/tcp wlbs
+2525/tcp ms-v-worlds
+2701/tcp sms-rcinfo
+2702/tcp sms-xfer
+2701/tcp sms-rcinfo
+2702/tcp sms-xfer
+2703/tcp sms-chat
+2702/tcp sms-xfer
+2703/tcp sms-chat
+2704/tcp sms-remctrl
+2703/tcp sms-chat
+2704/tcp sms-remctrl
+2725/tcp msolap-ptp2
+2869/tcp icslap
+3020/tcp cifs
+3074/tcp xbox
+3126/tcp ms-dotnetster
+3132/tcp ms-rule-engine
+3268/tcp msft-gc
+3269/tcp msft-gc-ssl
+3268/tcp msft-gc
+3269/tcp msft-gc-ssl
+3343/tcp ms-cluster-net
+3389/tcp ms-wbt-server
+3535/tcp ms-la
+3540/tcp pnrp-port
+3544/tcp teredo
+3587/tcp p2pgroup
+3702/udp ws-discovery
+3776/tcp dvcprov-port
+3847/tcp msfw-control
+3882/tcp msdts1
+3935/tcp sdp-portmapper
+4350/tcp net-device
+4500/tcp ipsec-msft
+5355/tcp llmnr
+5357/tcp wsd
+5358/tcp wsd
+5357/tcp wsd
+5358/tcp wsd
+5678/tcp rrac
+5679/tcp dccm
+5678/tcp rrac
+5679/tcp dccm
+5720/tcp ms-licensing
+6073/tcp directplay8
+7680/tcp ms-do
+9535/tcp man
+9753/tcp rasadv
+11320/tcp imip-channels
+47624/tcp directplaysrvr
+0 ip IP
+1 icmp ICMP
+3 ggp GGP
+6 tcp TCP
+8 egp EGP
+12 pup PUP
+17 udp UDP
+20 hmp HMP
+22 xns-idp XNS-IDP
+27 rdp RDP
+41 ipv6 IPv6
+43 ipv6-route IPv6-Route
+44 ipv6-frag IPv6-Frag
+50 esp ESP
+51 ah AH
+58 ipv6-icmp IPv6-ICMP
+59 ipv6-nonxt IPv6-NoNxt
+60 ipv6-opts IPv6-Opts
+66 rvd RVD
+protocols
+6 tcp TCP
+6 tcp TCP
+  null=0x00000001
+  error=0x00002afc
+  null=0x00000001
+  error=0x00002afc
+  null=0x00000001
+  error=0x00002afc
+  null=0x00000001
+  error=0x00002afc
+58 ipv6-icmp IPv6-ICMP
+  null=0x00000001
+  error=0x00002afc
+service block kept=0x00000001
+protocol block kept=0x00000001
+service is protocol=0x00000000
+service is host=0x00000000
+protocol is host=0x00000000
+service http over=tcp
+  null=0x00000001
+  error=0x0000276d
+  null=0x00000001
+  error=0x0000276d
