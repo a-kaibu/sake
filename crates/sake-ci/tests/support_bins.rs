@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use sake_ci::change::{Change, File, Hunk};
 use sake_ci::map::{Map, Test};
 use sake_ci::pick::Choice;
+use sake_ci::reach::Reach;
 use sake_ci::repo::Repo;
 use sake_ci::suite::{Picked, select};
 
@@ -18,7 +19,7 @@ fn selected(path: &str, table: &Map) -> Result<Picked, String> {
     for name in [TOOL, LIB, "crates/sake-testkit/Cargo.toml", "crates/sake/Cargo.toml", "crates/sake/tests/guests.rs"] {
         repo.files.insert(name.to_owned(), Some(String::new()));
     }
-    let Choice::Some(picked) = select(&Change { files: vec![file] }, Some(table), &repo)? else { return Err("全てを選んだ".to_owned()) };
+    let Choice::Some(picked) = select(&Change { files: vec![file] }, Some(table), &repo, Reach::Main)? else { return Err("全てを選んだ".to_owned()) };
     Ok(picked)
 }
 
