@@ -9,7 +9,7 @@ mod tests;
 
 use sake_kernel32_core::cases::Kernel32Case;
 use sake_kernel32_core::codepage::CodePage;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::files::dosname::{SPACE, short_name};
 use sake_winapi::args::DataLength;
 use sake_winapi::error::WinError;
@@ -35,13 +35,13 @@ fn refused(case: Kernel32Case) -> Halt {
 }
 
 /// NULL でない名前 `at` の単位の並び (ANSI は実行のコードページで読む)。
-fn units_at(state: &mut dyn Directories, chars: Chars, at: Va) -> Result<Vec<u16>, Halt> {
+fn units_at(state: &mut dyn Directories, chars: Encoding, at: Va) -> Result<Vec<u16>, Halt> {
     // SetFileApisToOEM に関わらず ANSI で読む。
     let page = NamePage::ansi(state.code_page());
     let limit = MAX_TEXT.saturating_add(1);
     match chars {
-        Chars::Wide => state.guest().wide_string(at, limit)?.ok_or(refused(Kernel32Case::TextTooLong)),
-        Chars::Ansi => {
+        Encoding::Wide => state.guest().wide_string(at, limit)?.ok_or(refused(Kernel32Case::TextTooLong)),
+        Encoding::Ansi => {
             let bytes = state.guest().c_string(at, limit)?.ok_or(refused(Kernel32Case::TextTooLong))?;
             decode(&bytes, page).map_err(|error| match error {
                 PathError::Guest(_) => refused(Kernel32Case::InvalidName),
@@ -64,7 +64,7 @@ fn oem_name(name: &[u16], code_page: CodePage) -> Result<Option<Vec<u8>>, Kernel
 }
 
 /// 二つの関数の手順。
-fn check_name(state: &mut dyn Directories, chars: Chars, (name, oem, size, spaces, legal): Asked) -> Result<Answer, Halt> {
+fn check_name(state: &mut dyn Directories, chars: Encoding, (name, oem, size, spaces, legal): Asked) -> Result<Answer, Halt> {
     if name.get() == 0 || legal.get() == 0 || (oem.get() == 0 && size.0 != 0) {
         return Ok(Answer::fail(WinError::INVALID_PARAMETER, FALSE));
     }
@@ -97,7 +97,7 @@ fn check_name(state: &mut dyn Directories, chars: Chars, (name, oem, size, space
 /// # Errors
 /// 上の拒むもの。
 pub fn check_name_legal_a(state: &mut dyn Directories, asked: Asked) -> Result<Answer, Halt> {
-    check_name(state, Chars::Ansi, asked)
+    check_name(state, Encoding::Ansi, asked)
 }
 
 /// `CheckNameLegalDOS8Dot3W(名前, OEM の入れ物, 大きさ, 空白を含むか, 使えるか)`。
@@ -108,5 +108,5 @@ pub fn check_name_legal_a(state: &mut dyn Directories, asked: Asked) -> Result<A
 /// # Errors
 /// [`check_name_legal_a`] と同じ。
 pub fn check_name_legal_w(state: &mut dyn Directories, asked: Asked) -> Result<Answer, Halt> {
-    check_name(state, Chars::Wide, asked)
+    check_name(state, Encoding::Wide, asked)
 }

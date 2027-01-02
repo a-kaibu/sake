@@ -1,5 +1,6 @@
 //! 空きを探して確保する・解放する。
 
+use super::Gap;
 use kome::{Prot, Resource};
 use sake_winapi::step::Halt;
 
@@ -34,7 +35,7 @@ impl Vm<'_> {
     /// # Errors
     /// kome の失敗。
     pub fn find_user(&mut self, len: u32) -> Result<Option<u32>, Halt> {
-        self.mapper.find_free(len, GRANULE, USER)
+        self.mapper.find_free(Gap { len, align: GRANULE, within: USER })
     }
 
     /// 利用者の範囲の上からの、`len` バイトの空き (`MEM_TOP_DOWN`)。
@@ -137,7 +138,7 @@ impl Vm<'_> {
     /// # Errors
     /// kome の失敗。
     pub fn system_block(&mut self, len: u32) -> Result<Taken, Halt> {
-        let Some(base) = self.mapper.find_free(len, PAGE, SYSTEM)? else { return Ok(Err(Resource::Mappings)) };
+        let Some(base) = self.mapper.find_free(Gap { len, align: PAGE, within: SYSTEM })? else { return Ok(Err(Resource::Mappings)) };
         Ok(self.mapper.commit(Region { base, len }, Prot::READ_WRITE)?.map(|()| base))
     }
 

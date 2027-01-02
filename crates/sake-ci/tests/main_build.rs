@@ -35,15 +35,22 @@ fn the_tip_of_main_is_checked_and_reported() {
     assert!(report.contains("sha=\"$(git rev-parse HEAD)\"") && !report.contains("$GITHUB_SHA"));
 }
 
-/// PR の clippy が戻す途中結果は、合流のたびの main build だけが残す。毎時の run も残すと、古いコミットのものが新しい名前で勝つ。
+/// `made` の後で main build が途中結果 `name` を残し、ci.yml の同じ名前のジョブは残さない。毎時の run も残すと、古いコミットのものが新しい名前で勝つ。
+fn only_the_merge_leaves(name: &str, made: &str, next_job: &str) -> Option<bool> {
+    let (before, after) = WORKFLOW.split_once(made)?;
+    let cache = format!("name: {name}\n");
+    let ci = include_str!("../../../.github/workflows/ci.yml");
+    let job = ci.split_once(&format!("\n  {name}:\n"))?.1.split_once(next_job)?.0;
+    Some([(before, "uses: ./.github/actions/restore"), (before, cache.as_str()), (after, "uses: ./.github/actions/keep"), (after, cache.as_str()), (job, cache.as_str())]
+        .iter()
+        .all(|(text, part)| text.contains(part))
+        && !job.contains("actions/keep"))
+}
+
 #[test]
 fn every_merge_leaves_the_results_pull_requests_restore() {
-    let (before, after) = WORKFLOW.split_once("run: cargo clippy --workspace --all-targets --locked -- -D warnings").unwrap();
-    assert!(before.contains("uses: ./.github/actions/restore") && before.contains("name: clippy\n"));
-    assert!(after.contains("uses: ./.github/actions/keep") && after.contains("name: clippy\n"));
-    let ci = include_str!("../../../.github/workflows/ci.yml");
-    let job = ci.split_once("\n  clippy:\n").unwrap().1.split_once("\n  test-wasm:\n").unwrap().0;
-    assert!(job.contains("name: clippy\n") && !job.contains("actions/keep"));
+    assert_eq!(only_the_merge_leaves("clippy", "run: cargo clippy --workspace --all-targets --locked -- -D warnings", "\n  test-wasm:\n"), Some(true));
+    assert_eq!(only_the_merge_leaves("test", "run: sake-ci test-build", "\n  bench:\n"), Some(true));
     let cleanup = include_str!("../../../.github/workflows/caches.yml");
     assert!(cleanup.contains("workflows: [CI, main build]"));
 }

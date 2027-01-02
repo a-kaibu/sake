@@ -1,0 +1,347 @@
+# シナリオ	数の名前	増え幅	理由
+# 起点 a28f1c66 との比較で 6e4fde6b6 の後に残った増加。前後の全場面を測って割り当てた。
+allocloop.1x.optimizing	alloc_bytes	17414	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+allocloop.1x.optimizing	alloc_bytes [段] 実行	880	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+allocloop.1x.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+allocloop.1x.optimizing	alloc_bytes [段] 生成(最適化の段)	32	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+allocloop.1x.optimizing	alloc_bytes [段] 起動	1466	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+allocloop.1x.optimizing	allocs [段] 実行	6	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+allocloop.1x.optimizing	allocs [段] 生成(最適化の段)	1	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+allocloop.1x.optimizing	instructions	100000	#3168 (翻訳の簡約と遅延フラグ) で翻訳の仕事が増えた分と、#3701・#3724 (呼び出し先の写しを挟む) と API の追加で翻訳と起動の命令が増えた分
+allocloop.2x.optimizing	alloc_bytes	17414	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+allocloop.2x.optimizing	alloc_bytes [段] 実行	880	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+allocloop.2x.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+allocloop.2x.optimizing	alloc_bytes [段] 生成(最適化の段)	32	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+allocloop.2x.optimizing	alloc_bytes [段] 起動	1466	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+allocloop.2x.optimizing	allocs [段] 実行	6	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+allocloop.2x.optimizing	allocs [段] 生成(最適化の段)	1	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+allocloop.2x.optimizing	instructions	150000	#3168 (翻訳の簡約と遅延フラグ) で翻訳の仕事が増えた分と、#3701・#3724 (呼び出し先の写しを挟む) と API の追加で翻訳と起動の命令が増えた分
+apiloop.1x.optimizing	alloc_bytes	18318	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+apiloop.1x.optimizing	alloc_bytes [段] 実行	1808	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+apiloop.1x.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+apiloop.1x.optimizing	alloc_bytes [段] 生成(最適化の段)	32	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+apiloop.1x.optimizing	alloc_bytes [段] 起動	1442	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+apiloop.1x.optimizing	allocs [段] 実行	12	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+apiloop.1x.optimizing	allocs [段] 生成(最適化の段)	1	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+apiloop.1x.optimizing	instructions	100000	#3168 (翻訳の簡約と遅延フラグ) で翻訳の仕事が増えた分と、#3701・#3724 (呼び出し先の写しを挟む) と API の追加で翻訳と起動の命令が増えた分
+apiloop.2x.optimizing	alloc_bytes	18318	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+apiloop.2x.optimizing	alloc_bytes [段] 実行	1808	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+apiloop.2x.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+apiloop.2x.optimizing	alloc_bytes [段] 生成(最適化の段)	32	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+apiloop.2x.optimizing	alloc_bytes [段] 起動	1442	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+apiloop.2x.optimizing	allocs [段] 実行	12	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+apiloop.2x.optimizing	allocs [段] 生成(最適化の段)	1	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+apiloop.2x.optimizing	instructions	100000	#3168 (翻訳の簡約と遅延フラグ) で翻訳の仕事が増えた分と、#3701・#3724 (呼び出し先の写しを挟む) と API の追加で翻訳と起動の命令が増えた分
+audio.optimizing	alloc_bytes	43026	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+audio.optimizing	alloc_bytes [段] 実行	20528	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+audio.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+audio.optimizing	alloc_bytes [段] 読み込み(instantiate)	5120	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+audio.optimizing	alloc_bytes [段] 起動	1654	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+audio.optimizing	allocs [段] 実行	137	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+audio.optimizing	allocs [段] 生成(最適化の段)	13	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+audio.optimizing	allocs [段] 読み込み(instantiate)	1	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+compute.baseline	alloc_bytes	42844	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+compute.baseline	alloc_bytes [API]	8	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+compute.baseline	alloc_bytes [段] 実行	26338	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+compute.baseline	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+compute.baseline	alloc_bytes [段] 翻訳(baseline)	2	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+compute.baseline	alloc_bytes [段] 読み込み(instantiate)	2	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+compute.baseline	alloc_bytes [段] 起動	1466	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+compute.baseline	allocs [API]	1	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+compute.baseline	allocs [段] 実行	3	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+compute.optimizing	alloc_bytes	49464	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+compute.optimizing	alloc_bytes [API]	8	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+compute.optimizing	alloc_bytes [段] 実行	15943	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+compute.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+compute.optimizing	alloc_bytes [段] 起動	1466	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+compute.optimizing	allocs [API]	1	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+compute.optimizing	allocs [段] 実行	83	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+compute.optimizing	allocs [段] 生成(最適化の段)	20	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+compute.reference	alloc_bytes	1666	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+compute.reference	alloc_bytes [API]	8	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+compute.reference	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+compute.reference	alloc_bytes [段] 起動	1466	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+compute.reference	allocs [API]	1	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+crt.optimizing	alloc_bytes [API]	3409600	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	alloc_bytes [入口] DLLの初期化	32	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	alloc_bytes [入口] スレッドの復帰	32	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	alloc_bytes [入口] 呼び出しの復帰	64	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	alloc_bytes [段] 初回呼び出し	70968	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	alloc_bytes [段] 実行	196982	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	alloc_bytes [段] 後始末	96	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	alloc_bytes [段] 翻訳(baseline)	4	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	alloc_bytes [段] 読み込み(instantiate)	48372	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	allocs [API]	6	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	allocs [入口] DLLの初期化	2	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	allocs [入口] スレッドの復帰	2	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	allocs [入口] 呼び出しの復帰	4	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	allocs [段] 実行	665	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	allocs [段] 生成(最適化の段)	885	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	allocs [段] 読み込み(instantiate)	545	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	calls [API]	1	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	calls [kome] grant	1	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	calls [kome] poll_effect	1	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	calls [kome] relinquish	1	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	calls [参照実行] 冷たい入口	160	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	calls [段] Effectの処理	1	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	calls [段] I/Oの終端	1	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	calls [段] つなぎ	6	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	calls [段] サービス	1	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	calls [段] 入力	1	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	calls [段] 出力	2	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	calls [段] 初回呼び出し	5	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	calls [段] 実行	1	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	calls [段] 持ち上げ(SSA)	45	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	calls [段] 生成(最適化の段)	5	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	calls [段] 簡約	45	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	calls [段] 読み込み(instantiate)	4	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	calls [段] 重複ロードの削減	45	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	experience.peak.guest_bytes	16384	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	fallback.cold	160	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	host.halted	1	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	host.input	1	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	host.poll	1	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	host.ran	1	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	host.wall	1	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	jit.calls	5	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	jit.compiled	19311	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	jit.interpreted	409	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	jit.links	6	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	jit.optimized	5	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	jit.optimized_steps	19311	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	jit.translated	5	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	jit.wasm_bytes	14359	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	peak_guest_bytes	16384	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+crt.optimizing	steps	19720	msvcrt の関数を足してゲスト crt が通る呼び出しと命令が増えた分 (#3523・#3576・#3656・#3695・#3742)
+ddraw.optimizing	alloc_bytes [API]	8	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+ddraw.optimizing	alloc_bytes [段] 初回呼び出し	10872	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+ddraw.optimizing	alloc_bytes [段] 実行	39784	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+ddraw.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+ddraw.optimizing	alloc_bytes [段] 読み込み(instantiate)	52	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+ddraw.optimizing	alloc_bytes [段] 起動	1566	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+ddraw.optimizing	allocs [段] 実行	256	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+ddraw.optimizing	allocs [段] 生成(最適化の段)	27	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+empty.baseline	alloc_bytes	16846	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+empty.baseline	alloc_bytes [段] 実行	368	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+empty.baseline	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+empty.baseline	alloc_bytes [段] 起動	1442	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+empty.baseline	instructions	100000	#3168 (翻訳の簡約と遅延フラグ) で翻訳の仕事が増えた分と、#3701・#3724 (呼び出し先の写しを挟む) と API の追加で翻訳と起動の命令が増えた分
+empty.optimizing	alloc_bytes	20662	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+empty.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+empty.optimizing	alloc_bytes [段] 起動	1442	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+floatloop.1x.optimizing	alloc_bytes	16934	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+floatloop.1x.optimizing	alloc_bytes [段] 実行	456	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+floatloop.1x.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+floatloop.1x.optimizing	alloc_bytes [段] 起動	1442	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+floatloop.1x.optimizing	allocs [段] 実行	3	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+floatloop.2x.optimizing	alloc_bytes	16934	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+floatloop.2x.optimizing	alloc_bytes [段] 実行	456	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+floatloop.2x.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+floatloop.2x.optimizing	alloc_bytes [段] 起動	1442	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+floatloop.2x.optimizing	allocs [段] 実行	3	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+floatpacked.1x.optimizing	alloc_bytes	16934	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+floatpacked.1x.optimizing	alloc_bytes [段] 実行	456	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+floatpacked.1x.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+floatpacked.1x.optimizing	alloc_bytes [段] 起動	1442	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+floatpacked.1x.optimizing	allocs [段] 実行	3	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+floatpacked.2x.optimizing	alloc_bytes	16934	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+floatpacked.2x.optimizing	alloc_bytes [段] 実行	456	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+floatpacked.2x.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+floatpacked.2x.optimizing	alloc_bytes [段] 起動	1442	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+floatpacked.2x.optimizing	allocs [段] 実行	3	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+floatsse.1x.optimizing	alloc_bytes	16934	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+floatsse.1x.optimizing	alloc_bytes [段] 実行	456	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+floatsse.1x.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+floatsse.1x.optimizing	alloc_bytes [段] 起動	1442	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+floatsse.1x.optimizing	allocs [段] 実行	3	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+floatsse.2x.optimizing	alloc_bytes	16934	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+floatsse.2x.optimizing	alloc_bytes [段] 実行	456	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+floatsse.2x.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+floatsse.2x.optimizing	alloc_bytes [段] 起動	1442	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+floatsse.2x.optimizing	allocs [段] 実行	3	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+frame.optimizing	alloc_bytes [API]	8	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+frame.optimizing	alloc_bytes [段] 実行	40000	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+frame.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+frame.optimizing	alloc_bytes [段] 起動	1598	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+frame.optimizing	allocs [API]	1	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+frame.optimizing	allocs [段] 実行	248	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+frame.optimizing	allocs [段] 生成(最適化の段)	22	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+gateloop.1x.optimizing	alloc_bytes	17414	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+gateloop.1x.optimizing	alloc_bytes [段] 実行	880	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+gateloop.1x.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+gateloop.1x.optimizing	alloc_bytes [段] 生成(最適化の段)	32	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+gateloop.1x.optimizing	alloc_bytes [段] 起動	1466	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+gateloop.1x.optimizing	allocs [段] 実行	6	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+gateloop.1x.optimizing	allocs [段] 生成(最適化の段)	1	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+gateloop.1x.optimizing	instructions	100000	#3168 (翻訳の簡約と遅延フラグ) で翻訳の仕事が増えた分と、#3701・#3724 (呼び出し先の写しを挟む) と API の追加で翻訳と起動の命令が増えた分
+gateloop.2x.optimizing	alloc_bytes	17414	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+gateloop.2x.optimizing	alloc_bytes [段] 実行	880	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+gateloop.2x.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+gateloop.2x.optimizing	alloc_bytes [段] 生成(最適化の段)	32	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+gateloop.2x.optimizing	alloc_bytes [段] 起動	1466	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+gateloop.2x.optimizing	allocs [段] 実行	6	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+gateloop.2x.optimizing	allocs [段] 生成(最適化の段)	1	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+gateloop.2x.optimizing	instructions	100000	#3168 (翻訳の簡約と遅延フラグ) で翻訳の仕事が増えた分と、#3701・#3724 (呼び出し先の写しを挟む) と API の追加で翻訳と起動の命令が増えた分
+gdi.optimizing	alloc_bytes	46755	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+gdi.optimizing	alloc_bytes [段] 実行	18686	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+gdi.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+gdi.optimizing	alloc_bytes [段] 起動	1647	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+gdi.optimizing	allocs [段] 実行	131	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+gdi.optimizing	allocs [段] 生成(最適化の段)	9	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+gui.optimizing	alloc_bytes	59594	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+gui.optimizing	alloc_bytes [段] 実行	41210	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+gui.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+gui.optimizing	alloc_bytes [段] 読み込み(instantiate)	9974	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+gui.optimizing	alloc_bytes [段] 起動	1839	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+gui.optimizing	allocs [段] 実行	230	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+gui.optimizing	allocs [段] 生成(最適化の段)	45	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+gui.optimizing	allocs [段] 読み込み(instantiate)	1	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+headless.baseline	alloc_bytes	41585	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+headless.baseline	alloc_bytes [API]	16	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+headless.baseline	alloc_bytes [段] 実行	20849	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+headless.baseline	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+headless.baseline	alloc_bytes [段] 翻訳(baseline)	4097	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+headless.baseline	alloc_bytes [段] 読み込み(instantiate)	1	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+headless.baseline	alloc_bytes [段] 起動	1586	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+headless.baseline	allocs [段] 翻訳(baseline)	1	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+headless.optimizing	alloc_bytes	23950	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+headless.optimizing	alloc_bytes [API]	16	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+headless.optimizing	alloc_bytes [段] 実行	7184	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+headless.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+headless.optimizing	alloc_bytes [段] 起動	1586	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+headless.optimizing	allocs [段] 実行	43	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+headless.optimizing	allocs [段] 生成(最適化の段)	4	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+headless.optimizing.chunk16	alloc_bytes	23950	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+headless.optimizing.chunk16	alloc_bytes [API]	16	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+headless.optimizing.chunk16	alloc_bytes [段] 実行	7184	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+headless.optimizing.chunk16	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+headless.optimizing.chunk16	alloc_bytes [段] 起動	1586	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+headless.optimizing.chunk16	allocs [段] 実行	43	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+headless.optimizing.chunk16	allocs [段] 生成(最適化の段)	4	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+headless.reference	alloc_bytes	1802	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+headless.reference	alloc_bytes [API]	16	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+headless.reference	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+headless.reference	alloc_bytes [段] 起動	1586	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+heap.optimizing	alloc_bytes	73355	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+heap.optimizing	alloc_bytes [API]	8	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+heap.optimizing	alloc_bytes [段] 実行	24949	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+heap.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+heap.optimizing	alloc_bytes [段] 起動	1526	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+heap.optimizing	allocs [API]	1	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+heap.optimizing	allocs [段] 実行	74	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+heap.optimizing	allocs [段] 生成(最適化の段)	52	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+input.optimizing	alloc_bytes	32604	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+input.optimizing	alloc_bytes [API]	16	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+input.optimizing	alloc_bytes [段] 実行	29750	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+input.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+input.optimizing	alloc_bytes [段] 起動	1728	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+input.optimizing	allocs [段] 実行	256	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+input.optimizing	allocs [段] 生成(最適化の段)	49	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+peekloop.1x.optimizing	alloc_bytes	17582	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+peekloop.1x.optimizing	alloc_bytes [API]	8	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+peekloop.1x.optimizing	alloc_bytes [段] 実行	1024	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+peekloop.1x.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+peekloop.1x.optimizing	alloc_bytes [段] 起動	1442	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+peekloop.1x.optimizing	allocs [API]	1	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+peekloop.1x.optimizing	allocs [段] 実行	6	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+peekloop.1x.optimizing	allocs [段] 生成(最適化の段)	2	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+peekloop.1x.optimizing	instructions	100000	#3168 (翻訳の簡約と遅延フラグ) で翻訳の仕事が増えた分と、#3701・#3724 (呼び出し先の写しを挟む) と API の追加で翻訳と起動の命令が増えた分
+peekloop.2x.optimizing	alloc_bytes	17582	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+peekloop.2x.optimizing	alloc_bytes [API]	8	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+peekloop.2x.optimizing	alloc_bytes [段] 実行	1024	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+peekloop.2x.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+peekloop.2x.optimizing	alloc_bytes [段] 起動	1442	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+peekloop.2x.optimizing	allocs [API]	1	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+peekloop.2x.optimizing	allocs [段] 実行	6	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+peekloop.2x.optimizing	allocs [段] 生成(最適化の段)	2	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+ramloop.1x.baseline	alloc_bytes	17134	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+ramloop.1x.baseline	alloc_bytes [段] 実行	656	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+ramloop.1x.baseline	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+ramloop.1x.baseline	alloc_bytes [段] 起動	1442	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+ramloop.1x.optimizing	alloc_bytes	16934	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+ramloop.1x.optimizing	alloc_bytes [段] 実行	456	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+ramloop.1x.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+ramloop.1x.optimizing	alloc_bytes [段] 起動	1442	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+ramloop.1x.optimizing	allocs [段] 実行	3	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+ramloop.2x.baseline	alloc_bytes	17134	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+ramloop.2x.baseline	alloc_bytes [段] 実行	656	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+ramloop.2x.baseline	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+ramloop.2x.baseline	alloc_bytes [段] 起動	1442	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+ramloop.2x.optimizing	alloc_bytes	16934	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+ramloop.2x.optimizing	alloc_bytes [段] 実行	456	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+ramloop.2x.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+ramloop.2x.optimizing	alloc_bytes [段] 起動	1442	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+ramloop.2x.optimizing	allocs [段] 実行	3	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+rewriteloop.1x.optimizing	alloc_bytes	17206	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+rewriteloop.1x.optimizing	alloc_bytes [API]	8	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+rewriteloop.1x.optimizing	alloc_bytes [段] 実行	672	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+rewriteloop.1x.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+rewriteloop.1x.optimizing	alloc_bytes [段] 生成(最適化の段)	32	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+rewriteloop.1x.optimizing	alloc_bytes [段] 起動	1466	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+rewriteloop.1x.optimizing	allocs [段] 実行	3	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+rewriteloop.1x.optimizing	allocs [段] 生成(最適化の段)	1	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+rewriteloop.1x.optimizing	instructions	100000	#3168 (翻訳の簡約と遅延フラグ) で翻訳の仕事が増えた分と、#3701・#3724 (呼び出し先の写しを挟む) と API の追加で翻訳と起動の命令が増えた分
+rewriteloop.2x.optimizing	alloc_bytes	17206	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+rewriteloop.2x.optimizing	alloc_bytes [API]	8	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+rewriteloop.2x.optimizing	alloc_bytes [段] 実行	672	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+rewriteloop.2x.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+rewriteloop.2x.optimizing	alloc_bytes [段] 生成(最適化の段)	32	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+rewriteloop.2x.optimizing	alloc_bytes [段] 起動	1466	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+rewriteloop.2x.optimizing	allocs [段] 実行	3	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+rewriteloop.2x.optimizing	allocs [段] 生成(最適化の段)	1	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+rewriteloop.2x.optimizing	instructions	150000	#3168 (翻訳の簡約と遅延フラグ) で翻訳の仕事が増えた分と、#3701・#3724 (呼び出し先の写しを挟む) と API の追加で翻訳と起動の命令が増えた分
+sectionloop.1x.optimizing	alloc_bytes	18394	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+sectionloop.1x.optimizing	alloc_bytes [API]	8	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+sectionloop.1x.optimizing	alloc_bytes [段] 実行	1632	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+sectionloop.1x.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+sectionloop.1x.optimizing	alloc_bytes [段] 生成(最適化の段)	272	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+sectionloop.1x.optimizing	alloc_bytes [段] 起動	1454	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+sectionloop.1x.optimizing	allocs [API]	1	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+sectionloop.1x.optimizing	allocs [段] 実行	6	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+sectionloop.1x.optimizing	allocs [段] 生成(最適化の段)	3	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+sectionloop.2x.optimizing	alloc_bytes	18394	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+sectionloop.2x.optimizing	alloc_bytes [API]	8	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+sectionloop.2x.optimizing	alloc_bytes [段] 実行	1632	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+sectionloop.2x.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+sectionloop.2x.optimizing	alloc_bytes [段] 生成(最適化の段)	272	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+sectionloop.2x.optimizing	alloc_bytes [段] 起動	1454	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+sectionloop.2x.optimizing	allocs [API]	1	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+sectionloop.2x.optimizing	allocs [段] 実行	6	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+sectionloop.2x.optimizing	allocs [段] 生成(最適化の段)	3	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+window.optimizing	alloc_bytes [API]	8	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+window.optimizing	alloc_bytes [段] 実行	35052	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+window.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+window.optimizing	alloc_bytes [段] 起動	1652	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+window.optimizing	allocs [段] 実行	213	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+window.optimizing	allocs [段] 生成(最適化の段)	25	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+write.full.chunk4k	alloc_bytes	20710	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+write.full.chunk4k	alloc_bytes [API]	8	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+write.full.chunk4k	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+write.full.chunk4k	alloc_bytes [段] 起動	1490	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+write.full.whole	alloc_bytes	20710	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+write.full.whole	alloc_bytes [API]	8	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+write.full.whole	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+write.full.whole	alloc_bytes [段] 起動	1490	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+write.quarter.chunk4k	alloc_bytes	20710	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+write.quarter.chunk4k	alloc_bytes [API]	8	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+write.quarter.chunk4k	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+write.quarter.chunk4k	alloc_bytes [段] 起動	1490	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+write.quarter.whole	alloc_bytes	20710	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+write.quarter.whole	alloc_bytes [API]	8	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+write.quarter.whole	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+write.quarter.whole	alloc_bytes [段] 起動	1490	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+write.quarter.whole	instructions	100000	#3168 (翻訳の簡約と遅延フラグ) で翻訳の仕事が増えた分と、#3701・#3724 (呼び出し先の写しを挟む) と API の追加で翻訳と起動の命令が増えた分
+writeloop.1x.optimizing	alloc_bytes	17634	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+writeloop.1x.optimizing	alloc_bytes [段] 実行	1088	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+writeloop.1x.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+writeloop.1x.optimizing	alloc_bytes [段] 生成(最適化の段)	32	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+writeloop.1x.optimizing	alloc_bytes [段] 起動	1478	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+writeloop.1x.optimizing	allocs [段] 実行	9	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+writeloop.1x.optimizing	allocs [段] 生成(最適化の段)	1	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+writeloop.2x.optimizing	alloc_bytes	17634	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+writeloop.2x.optimizing	alloc_bytes [段] 実行	1088	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+writeloop.2x.optimizing	alloc_bytes [段] 後始末	96	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+writeloop.2x.optimizing	alloc_bytes [段] 生成(最適化の段)	32	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+writeloop.2x.optimizing	alloc_bytes [段] 起動	1478	6e4fde6b6 の後に API の表と入口が増え、起動と後始末で確保する分 (回数に比例しない)
+writeloop.2x.optimizing	allocs [段] 実行	9	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分
+writeloop.2x.optimizing	allocs [段] 生成(最適化の段)	1	#3701 (翻訳した範囲の見張りを複数の範囲にする) で訳した量と置き場の欄が変わった分と、6e4fde6b6 の後の変更で訳すコードと入口が増えた分

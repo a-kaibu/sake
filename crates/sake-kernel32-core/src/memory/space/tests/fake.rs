@@ -1,5 +1,7 @@
 //! 偽の kome。マッピングの置く・外す・分けるを覚え、資源が尽きる所を差し込める。
 
+use core::ops::Range;
+use crate::memory::space::Gap;
 use kome::{BackingId, ProcessId, Prot, Resource};
 use sake_ordered::BTreeMap;
 use sake_winapi::guest::sole_process;
@@ -93,7 +95,7 @@ impl Fake {
 }
 
 impl Mapper for Fake {
-    fn find_free(&mut self, len: u32, align: u32, within: Region) -> Result<Option<u32>, Halt> {
+    fn find_free(&mut self, Gap { len, align, within }: Gap) -> Result<Option<u32>, Halt> {
         let end = last_of(within);
         let mut at = within.base;
         loop {
@@ -172,7 +174,7 @@ impl Mapper for Fake {
         Ok(self.face(sole_process(), page).filter(|_| mapping.backed).map(|source| source.backing))
     }
 
-    fn unwritten(&mut self, _at: u32, end: u32) -> (bool, u32) {
+    fn unwritten(&mut self, Range { end, .. }: Range<u32>) -> (bool, u32) {
         (false, end)
     }
 }

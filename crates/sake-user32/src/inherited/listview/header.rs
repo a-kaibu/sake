@@ -20,7 +20,9 @@ use super::{API, notify_from_header, state::state_of, then};
 use super::Inherited;
 use sake::win::kernel32::codepage;
 use sake_gdi32::Hgdi;
+use sake_user32_core::listview::cut;
 use sake_user32_core::listview::face;
+use sake_user32_core::listview::rows::Column;
 use crate::seq::{Effect, Param, Send, Step};
 use sake_user32_core::listview::layout;
 use crate::User;
@@ -172,6 +174,25 @@ fn paint(ctx: &mut Ctx<'_, '_, User>, header: Hwnd) -> Result<Reply, End> {
     seq::run(ctx, thread, steps, seq::Done::Value(0))
 }
 
+/// 列 `column` の見出しに描くバイトとその幅と、列に入らずに省いたか。
+fn fitted(ctx: &mut Ctx<'_, '_, User>, list: Hwnd, column: &Column) -> Result<(Vec<u8>, u32, bool), End> {
+    let (bytes, extent) = headed(ctx, list, &column.text)?;
+    let room = face::heading_room(column.width);
+    if i64::from(extent) <= room {
+        return Ok((bytes, extent, false));
+    }
+    let units = cut::cut(&column.text, room, |start| Ok::<i64, End>(i64::from(headed(ctx, list, start)?.1)))?;
+    let (bytes, extent) = headed(ctx, list, &units)?;
+    Ok((bytes, extent, true))
+}
+
+/// `units` の ANSI のバイトと、一覧のフォントでの幅。
+fn headed(ctx: &mut Ctx<'_, '_, User>, list: Hwnd, units: &[u16]) -> Result<(Vec<u8>, u32), End> {
+    let bytes = codepage::ansi(units, ctx.core().code_page).ok_or(unsupported("HeaderProc", User32Case::UnmeasuredControlFace))?;
+    let (width, _) = measure(ctx, list, &bytes)?;
+    Ok((bytes, width.unsigned_abs()))
+}
+
 /// 列ごとの面と文字を描き、更新の領域を空にする。
 ///
 /// # 契約
@@ -182,16 +203,13 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, header: Hwnd) -> Result<Vec<Step
     let refused = || unsupported("HeaderProc", User32Case::UnmeasuredControlFace);
     let list = ctx.dll().parent_of(header).ok_or(sake::win::state("見出しの一覧が無い"))?;
     let columns = state_of(ctx.dll_mut(), list)?.columns.clone();
-    let code_page = ctx.core().code_page;
     let mut texts = Vec::new();
     for column in &columns {
-        let text = codepage::ansi(&column.text, code_page).ok_or_else(refused)?;
-        let (extent, _) = measure(ctx, list, &text)?;
-        texts.push((text, extent.unsigned_abs()));
+        texts.push(fitted(ctx, list, column)?);
     }
     let mut headings = Vec::new();
-    for (column, (text, extent)) in columns.iter().zip(&texts) {
-        headings.push(face::Heading { width: column.width, format: column.format, text, extent: *extent });
+    for (column, (text, extent, cut)) in columns.iter().zip(&texts) {
+        headings.push(face::Heading { width: column.width, format: column.format, text, extent: *extent, cut: *cut });
     }
     let (_, text_height) = measure(ctx, list, &[])?;
     let size = ctx.dll().window(header.0).ok_or(sake::win::state("見出しのウィンドウが無い"))?.client().size();

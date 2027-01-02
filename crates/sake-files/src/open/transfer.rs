@@ -1,5 +1,6 @@
 //! 読み書き。
 
+use crate::store::ContentId;
 use crate::{Answer, Case, Failure, Files, Manner, Reading, Refusal};
 use crate::bound::Reception;
 use crate::counter::COUNT_LEN;
@@ -12,9 +13,9 @@ use super::{after, place, stored};
 
 impl<S: Store> Files<S> {
     /// 開いたファイルの、内容の番号。
-    pub(super) fn content(&self, id: NodeId) -> Answer<u64> {
+    pub(super) fn content(&self, id: NodeId) -> Answer<ContentId> {
         match self.tree.node(id)?.body {
-            Body::File => Ok(id.get()),
+            Body::File => Ok(id.content()),
             Body::Directory(_) => Err(Refusal::IsDirectory.into()),
             Body::Link(_) | Body::Magic(_) => Err(Refusal::NotPermitted.into()),
             // (装置の読み書きは、OS の層が `device` で見分けて行う。長さは変えられない)

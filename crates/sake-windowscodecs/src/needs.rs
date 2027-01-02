@@ -16,7 +16,8 @@ use sake::win::companions::Deed;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage::{ansi, western_fit};
 use sake::win::kernel32::file::{self, Started, Unstarted, Writers};
-use sake_kernel32::folders::{Chars, Named, read_path_in};
+use sake_winapi::encoding::Encoding;
+use sake_kernel32::folders::{Named, read_path_in};
 use sake::win::ole32::flow::Spot;
 use sake_ole32::flow;
 use sake::win::state;
@@ -167,7 +168,7 @@ pub(super) fn open_file(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str,
     let at = ctx.at();
     let named = {
         let (win, env) = ctx.whole();
-        read_path_in(&mut Ctx::new(win, env, at), api, name.get(), Chars::Wide)?
+        read_path_in(&mut Ctx::new(win, env, at), api, name.get(), Encoding::Wide)?
     };
     match named {
         Named::Path(path) => file::read_whole(ctx, &path, Writers::Refused).map(Ok),
@@ -201,7 +202,7 @@ pub(super) fn file_bytes(ctx: &mut Ctx<'_, '_, Windowscodecs>, file: FileKey, ou
 /// - 後: CreateFileW (CREATE_ALWAYS、読み手と書き手を許す) の通り @test(sake::guests wicfilew::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — CreateFileW と同じ
 pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, name: Va) -> Result<Created, End> {
-    output::create_shared_output(ctx, api, Chars::Wide, name)
+    output::create_shared_output(ctx, api, Encoding::Wide, name)
 }
 
 /// 書くために開いていたファイル `file` を閉じる。

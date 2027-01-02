@@ -7,7 +7,8 @@ use sake::end::End;
 use sake::svc::files::FileKey;
 use sake::win::TlsReason;
 use sake::win::ctx::Ctx;
-use sake_kernel32::folders::{Chars, Named, read_path_in};
+use sake_winapi::encoding::Encoding;
+use sake_kernel32::folders::{Named, read_path_in};
 use sake_ole32::flow;
 use sake_shlwapi::held;
 
@@ -105,7 +106,7 @@ pub(super) fn count_stream(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, st
 /// - 失敗: 変えうる ctx — 名前を読む途中の kome の失敗
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32) -> Result<Named, End>)]
 pub(super) fn named_path(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, name: u32) -> Result<Named, End> {
-    read_path_in(&mut ctx.base(), api, name, Chars::Wide)
+    read_path_in(&mut ctx.base(), api, name, Encoding::Wide)
 }
 
 /// 全体を読んだ要求を終え、ファイル `file` は開いておく。

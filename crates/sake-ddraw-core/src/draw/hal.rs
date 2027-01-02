@@ -48,7 +48,7 @@ fn whole_band(state: &mut Surfaces<'_>, id: u32) -> Result<Band, Halt> {
 ///
 /// 覆った画素が描かれ、深度の比べと書き込みをする設定なら深度の面も変わる。シーンの外でも描く。旗は使わない。
 pub(super) fn draw(state: &mut Surfaces<'_>, args: Meshed, shown: &mut Shown) -> Result<u32, Halt> {
-    let Meshed { this, kind, fvf, vertices, count, flags: _, indices } = args;
+    let Meshed { this, kind, fvf, vertices, count, indices } = args;
     let dev = state.table.any_device7(this)?;
     let shape = Shape::of(kind).ok_or_else(refused)?;
     let drawn = indices.map(|indices| indices.count).absent(Absent::Omitted, count);

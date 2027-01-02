@@ -1,8 +1,8 @@
 //! waveOut の装置の番号・説明の大きさ・メッセージの性質。Windows 実機との照合は guest/waveinfo.c の縦断試験。
 
-use super::Named;
 use sake_winapi::encoding::Encoding;
 
+use super::Named;
 use super::capabilities::Wish;
 use super::messages::{Told, told};
 use crate::wave::open::Route;

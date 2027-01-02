@@ -52,9 +52,6 @@ pub(super) fn ready(table: &mut Table, core: u32, (fvf, flags): (u32, u32)) -> R
 
 /// ビューポート `current` で描く [`ready`]。IDirect3DDevice::Execute は描くビューポートを引数で受ける。
 pub(super) fn ready_with(table: &mut Table, (core, current): (u32, u32), (fvf, flags): (u32, u32)) -> Result<Option<u32>, Halt> {
-    if flags & !FLAGS != 0 {
-        return Err(refused(DdrawCase::NonzeroFlag));
-    }
     let device = table.any_device7(core)?;
     let early = table.early_of(core)?;
     let [_, handle, ambient, ..] = early.light_states;
@@ -132,7 +129,7 @@ impl Painting for DrawPrimitiveEarly {
     type Args = Listed;
 
     fn paint(state: &mut Surfaces<'_>, (this, kind, form, vertices, count, flags): Listed, shown: &mut Shown) -> Result<u32, Halt> {
-        prepared(state, (this.0, form.0, flags.0, count.0), |state, core, fvf| meshed(state, Meshed { this: core, kind: kind.0, fvf, vertices: vertices.get(), count: count.0, flags: 0, indices: None }, shown))
+        prepared(state, (this.0, form.0, flags.0, count.0), |state, core, fvf| meshed(state, Meshed { this: core, kind: kind.0, fvf, vertices: vertices.get(), count: count.0, indices: None }, shown))
     }
 }
 
@@ -144,7 +141,7 @@ impl Painting for DrawIndexedPrimitiveEarly {
 
     fn paint(state: &mut Surfaces<'_>, (this, kind, form, vertices, count, indices, index_count, flags): Picked, shown: &mut Shown) -> Result<u32, Halt> {
         let indices = Some(Indices { at: indices.get(), count: index_count.0 });
-        prepared(state, (this.0, form.0, flags.0, count.0), |state, core, fvf| meshed(state, Meshed { this: core, kind: kind.0, fvf, vertices: vertices.get(), count: count.0, flags: 0, indices }, shown))
+        prepared(state, (this.0, form.0, flags.0, count.0), |state, core, fvf| meshed(state, Meshed { this: core, kind: kind.0, fvf, vertices: vertices.get(), count: count.0, indices }, shown))
     }
 }
 
@@ -155,7 +152,7 @@ impl Painting for DrawPrimitiveStridedEarly {
     type Args = Listed;
 
     fn paint(state: &mut Surfaces<'_>, (this, kind, form, data, count, flags): Listed, shown: &mut Shown) -> Result<u32, Halt> {
-        prepared(state, (this.0, form.0, flags.0, count.0), |state, core, fvf| meshed::strided(state, Meshed { this: core, kind: kind.0, fvf, vertices: data.get(), count: count.0, flags: 0, indices: None }, shown))
+        prepared(state, (this.0, form.0, flags.0, count.0), |state, core, fvf| meshed::strided(state, Meshed { this: core, kind: kind.0, fvf, vertices: data.get(), count: count.0, indices: None }, shown))
     }
 }
 
@@ -167,18 +164,18 @@ impl Painting for DrawIndexedPrimitiveStridedEarly {
 
     fn paint(state: &mut Surfaces<'_>, (this, kind, form, data, count, indices, index_count, flags): Picked, shown: &mut Shown) -> Result<u32, Halt> {
         let indices = Some(Indices { at: indices.get(), count: index_count.0 });
-        prepared(state, (this.0, form.0, flags.0, count.0), |state, core, fvf| meshed::strided(state, Meshed { this: core, kind: kind.0, fvf, vertices: data.get(), count: count.0, flags: 0, indices }, shown))
+        prepared(state, (this.0, form.0, flags.0, count.0), |state, core, fvf| meshed::strided(state, Meshed { this: core, kind: kind.0, fvf, vertices: data.get(), count: count.0, indices }, shown))
     }
 }
 
 /// Direct3D 6 の装置で頂点バッファを描く前の支度をして、描けたら頂点の数を足す。
-fn buffered(state: &mut Surfaces<'_>, args: Buffered, take: Take, (count, shown): (u32, &mut Shown)) -> Result<u32, Halt> {
+fn buffered(state: &mut Surfaces<'_>, (args, flags): (Buffered, u32), take: Take, (count, shown): (u32, &mut Shown)) -> Result<u32, Halt> {
     let core = state.table.core_of(args.this);
     let fvf = state.table.vertex_buffer(args.buffer)?.fvf;
-    if let Some(answer) = ready(state.table, core, (fvf, args.flags))? {
+    if let Some(answer) = ready(state.table, core, (fvf, flags))? {
         return Ok(answer);
     }
-    let drawn = draw_buffer(state, Buffered { this: core, flags: 0, ..args }, take, shown)?;
+    let drawn = draw_buffer(state, Buffered { this: core, ..args }, take, shown)?;
     counted(state.table, core, count, drawn)
 }
 
@@ -189,8 +186,8 @@ impl Painting for DrawPrimitiveVbEarly {
     type Args = (ComObject, ValueType, ComObject, Index, DataLength, Flags);
 
     fn paint(state: &mut Surfaces<'_>, (this, kind, buffer, start, count, flags): Self::Args, shown: &mut Shown) -> Result<u32, Halt> {
-        let args = Buffered { this: this.0, buffer: buffer.0, kind: kind.0, flags: flags.0 };
-        buffered(state, args, Take::Run { start: start.0, count: count.0 }, (count.0, shown))
+        let args = Buffered { this: this.0, buffer: buffer.0, kind: kind.0 };
+        buffered(state, (args, flags.0), Take::Run { start: start.0, count: count.0 }, (count.0, shown))
     }
 }
 
@@ -201,7 +198,7 @@ impl Painting for DrawIndexedPrimitiveVbEarly {
     type Args = (ComObject, ValueType, ComObject, Va, DataLength, Flags);
 
     fn paint(state: &mut Surfaces<'_>, (this, kind, buffer, indices, index_count, flags): Self::Args, shown: &mut Shown) -> Result<u32, Halt> {
-        let args = Buffered { this: this.0, buffer: buffer.0, kind: kind.0, flags: flags.0 };
-        buffered(state, args, Take::Indexed(Indices { at: indices.get(), count: index_count.0 }), (index_count.0, shown))
+        let args = Buffered { this: this.0, buffer: buffer.0, kind: kind.0 };
+        buffered(state, (args, flags.0), Take::Indexed(Indices { at: indices.get(), count: index_count.0 }), (index_count.0, shown))
     }
 }

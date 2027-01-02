@@ -1,6 +1,7 @@
 //! WM_INITDIALOG: 木を作り、書体と画像の一覧を付け、根を入れて開き、選んで、呼び返しに知らせる。
 
 use sake_save::Save;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::step::Step;
 
 use super::{Boxes, Export, Next, Node, Open, Request, Told, Turn, allocate, call, call_after, choosing, filling, info_at, open_at, open_mut, path, value, words};
@@ -67,11 +68,11 @@ pub enum Stage {
 
 /// 箱 `hwnd` の WM_INITDIALOG。`cookie` は呼び出しの欄のブロック。
 pub(super) fn start(state: &mut Boxes<'_>, hwnd: u32, cookie: u32) -> Turn {
-    let [address, wide] = words::<2>(&mut state.guest, cookie)?;
+    let [address, unicode] = words::<2>(&mut state.guest, cookie)?;
     let (info, _) = info_at(&mut state.guest, address, state.word)?;
     let parts = path::parts_in(&mut state.guest, info.root)?;
     let root = Node { parts, handle: 0, filled: false };
-    let open = Open { info: address, wide: wide != 0, tree: 0, nodes: vec![root], selected: 0, quiet: true, changed: false };
+    let open = Open { info: address, encoding: if unicode == 0 { Encoding::Ansi } else { Encoding::Wide }, tree: 0, nodes: vec![root], selected: 0, quiet: true, changed: false };
     state.open.insert(hwnd, open);
     allocate(Vec::new(), NAMES.to_vec(), Stage::Named { hwnd })
 }

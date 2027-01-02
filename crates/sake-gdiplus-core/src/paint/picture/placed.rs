@@ -103,7 +103,7 @@ impl Placed {
         });
         let Some(index) = found else { return Ok(Vec::new()) };
         let mut bytes = vec![0; self.plane.span(self.plane.width)];
-        let (at, _) = self.plane.place(0, index);
+        let (at, _) = self.plane.place(Point { x: 0, y: index });
         memory.read_into(at, &mut bytes)?;
         Ok(bytes)
     }

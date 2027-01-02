@@ -206,7 +206,7 @@ impl LazyFlags for LazyOp<Width> {
         LazyOp::defines(self)
     }
 
-    fn flags(self, a: u64, b: u64, prior: u32) -> u32 {
+    fn flags(self, sake_isa::Operands { a, b }: sake_isa::Operands<u64>, prior: u32) -> u32 {
         self.apply(sake_isa::Operands { a, b }, prior)
     }
 

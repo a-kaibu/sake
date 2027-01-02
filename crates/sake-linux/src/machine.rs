@@ -99,6 +99,15 @@ fn page_error(present: bool, access: kome::Access) -> u8 {
     4 | write | fetch | u8::from(present)
 }
 
+/// 実行ファイルの始まり方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Beginning {
+    /// 入口の番地。
+    pub entry: u64,
+    /// スタックポインタ。
+    pub pointer: u64,
+}
+
 /// 一つのスレッドの CPU と、その命令を実行するもの。
 pub trait Machine {
     /// 実行ファイルの種類。
@@ -125,13 +134,13 @@ pub trait Machine {
     /// - 後: [`Machine::features`] と同じ機能を持つ CPU @test(processes_behave_like_linux)
     fn processor(&self) -> Processor;
 
-    /// 実行ファイルを始める CPU の状態。`pointer` はスタックポインタ。
+    /// 実行ファイルを始める CPU の状態。
     ///
     /// # 契約
     /// - 拒む: CPU の番地の幅に収まらなければ内部の状態の誤り
-    /// - 後: `entry` から始まり、他のレジスタは 0 @test(the_first_stack_is_the_one_linux_makes) @test(running_programs_match_linux)
-    #[flux_rs::spec(fn(u64, u64) -> Result<Self::Cpu, End>)]
-    fn start(entry: u64, pointer: u64) -> Result<Self::Cpu, End>;
+    /// - 後: 入口から始まり、他のレジスタは 0 @test(the_first_stack_is_the_one_linux_makes) @test(running_programs_match_linux)
+    #[flux_rs::spec(fn(Beginning) -> Result<Self::Cpu, End>)]
+    fn start(first: Beginning) -> Result<Self::Cpu, End>;
 
     /// スタックポインタを `pointer` にする (clone の子)。
     ///

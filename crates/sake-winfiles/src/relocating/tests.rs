@@ -1,8 +1,9 @@
 //! 移す・写す処理の性質。Windows との照合は guest/movecopy.c・guest/movecopyw.c の縦断試験。
 
+use crate::relocating::Move;
 use proptest::prelude::*;
 use sake_host::{FileIdentity, FoldedPath, HostPath, Relocation, StorageError};
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::Flags;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -48,7 +49,7 @@ impl Relocating for World {
 
     fn moved_mapping(&mut self, _: &FoldedPath, _: &FoldedPath) {}
 
-    fn told_move(&mut self, _: (&FoldedPath, &FoldedPath), _: Kind, _: bool, _: bool) -> Result<(), Halt> {
+    fn told_move(&mut self, _: (&FoldedPath, &FoldedPath), _: Kind, _: Move) -> Result<(), Halt> {
         Ok(())
     }
 
@@ -113,7 +114,7 @@ proptest! {
 
     #[test]
     fn two_names_are_read_in_order(wide in any::<bool>()) {
-        let chars = if wide { Chars::Wide } else { Chars::Ansi };
+        let chars = if wide { Encoding::Wide } else { Encoding::Ansi };
         let pair = read_pair(&mut world(), chars, Va::new(NAME), Va::new(NAME)).map(|read| read.map(|pair| pair.from == pair.to));
         prop_assert_eq!(pair, Ok(Ok(true)));
     }
@@ -123,7 +124,7 @@ proptest! {
         let names = (Va::new(NAME), Va::new(NAME));
         let moved = if wide { move_file_w } else { move_file_a };
         prop_assert_eq!(moved(&mut world(), names), Ok(Answer::new(1)));
-        let chars = if wide { Chars::Wide } else { Chars::Ansi };
+        let chars = if wide { Encoding::Wide } else { Encoding::Ansi };
         prop_assert_eq!(move_file_ex(&mut world(), chars, (names.0, names.1, Flags(flags))), Ok(Answer::new(1)));
         let copied = if wide { copy_file_w } else { copy_file_a };
         let same = Answer::fail(WinError::SHARING_VIOLATION, 0);

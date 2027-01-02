@@ -9,7 +9,7 @@ use sake::pe::Key;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_kernel32::findres::lookup_neutral;
-use sake_kernel32::folders::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_kernel32::resname::readable_key;
 
 use super::D3dx9;
@@ -30,7 +30,7 @@ const KINDS: [Key; 2] = [Key::Id(2), Key::Id(10)];
 /// # 契約
 /// - 拒む: 読めない名前と、[`lookup_neutral`] の拒むモジュールと言語なら `End`
 /// - 後: RT_BITMAP か、無ければ RT_RCDATA の資源の中身。引けなかった種類ごとに最後のエラーを置く @test(sake::guests d3dxtexres::the_default_host_matches_windows)
-pub(super) fn find(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, (chars, named): (Chars, ResourceName)) -> Result<Result<(Va, u32), WinError>, End> {
+pub(super) fn find(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, (chars, named): (Encoding, ResourceName)) -> Result<Result<(Va, u32), WinError>, End> {
     let name = readable_key(ctx.process(), ctx.env(), api, (chars, named.name.get()))?;
     let mut missed = None;
     for kind in &KINDS {

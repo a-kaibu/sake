@@ -1,3 +1,4 @@
+use crate::memory::regions::Region;
 use kome::BackingId;
 use proptest::prelude::*;
 use sake_num::Clamped as _;
@@ -85,7 +86,7 @@ impl Sections for World {
         Ok(())
     }
 
-    fn place(&mut self, view: View, len: u32, base: u32) -> Result<Result<u32, WinError>, Halt> {
+    fn place(&mut self, view: View, Region { base, len }: Region) -> Result<Result<u32, WinError>, Halt> {
         self.mappings.placed.push((view, len));
         Ok(Ok(if base == 0 { 0x40_0000 } else { base }))
     }
@@ -94,8 +95,8 @@ impl Sections for World {
         Ok(if addr == 0x40_0000 { Ok(()) } else { Err(WinError::INVALID_ADDRESS) })
     }
 
-    fn flushes(&mut self, addr: u32, _: u32) -> bool {
-        addr == 0x40_0000
+    fn flushes(&mut self, Region { base, .. }: Region) -> bool {
+        base == 0x40_0000
     }
 }
 
