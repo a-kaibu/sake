@@ -9,7 +9,7 @@ use sake_testkit::{HEADLESS_EXIT, HEADLESS_GOLDEN};
 use sake_trace::{Trace, text};
 
 use crate::common::{repository, wasm};
-use crate::tools::guests;
+use crate::tools::{benchclick, guests, scripted};
 
 fn node(words: &[&str], paths: &[&Path], rest: &[&str]) -> Output {
     let mut command = Command::new("node");
@@ -171,10 +171,8 @@ fn a_scripted_run_on_the_virtual_clock_is_recorded_on_node_as_on_the_native_host
     // 記録の実行は記憶域にフォルダーを残すので、作り直してからネイティブで録る。
     let dir = guests("trace-script");
     let bytes = std::fs::read(&exe).unwrap();
-    let host = NativeHost::new(dir.clone()).with_virtual_clock().with_script(text::inputs(SCRIPT).unwrap()).with_output_to(std::rc::Rc::default());
-    let program = Program::exe(&bytes).named(sake::run::ExeName::new("benchclick.exe").unwrap());
-    let options = Options { code_page: sake::run::CodePage::Western, step_limit: LIMIT, ..Options::default() };
-    let (_, native, _) = sake_windows::trace::record(host, &mut Reference, program, options);
+    let (program, options) = benchclick(&bytes, LIMIT);
+    let (_, native, _) = sake_windows::trace::record(scripted(&dir, SCRIPT), &mut Reference, program, options);
     assert_eq!(recorded.events, native.events);
     assert_eq!(recorded.end, native.end);
     assert!(native.events.iter().any(|event| matches!(event, sake_trace::Event::Input { .. })));
