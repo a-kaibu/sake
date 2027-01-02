@@ -49,6 +49,29 @@ pub const fn account(lookup: Lookup) -> Option<Account> {
     }
 }
 
+/// 実行している利用者の番号。
+#[derive(Clone, Copy, Debug)]
+pub struct Runner {
+    /// 利用者の番号。
+    pub user: u32,
+    /// そのグループの番号。
+    pub group: u32,
+}
+
+/// 名前の利用者。居なければ `None`。
+///
+/// # 契約
+/// - 後: `root` と、実行している利用者の `sake` @test(names_find_the_same_users)
+#[must_use]
+pub const fn named(name: &[u8], runner: Runner) -> Option<Account> {
+    let asked = match name {
+        b"root" => 0,
+        b"sake" => runner.user,
+        _ => return None,
+    };
+    account(Lookup { asked, user: runner.user, group: runner.group })
+}
+
 /// 呼んだ側の文字列の入れ物。
 #[derive(Clone, Copy, Debug)]
 pub struct Room {
@@ -101,6 +124,14 @@ mod tests {
         fn only_two_users_exist(asked: u32, user: u32, group: u32) {
             let found = account(Lookup { asked, user, group });
             prop_assert_eq!(found.is_some(), asked == 0 || asked == user);
+        }
+
+        #[test]
+        fn names_find_the_same_users(user in 1u32..1000, group: u32) {
+            let runner = Runner { user, group };
+            prop_assert_eq!(named(b"root", runner), account(Lookup { asked: 0, user, group }));
+            prop_assert_eq!(named(b"sake", runner), account(Lookup { asked: user, user, group }));
+            prop_assert_eq!(named(b"sake-nobody-here", runner), None);
         }
 
         #[test]

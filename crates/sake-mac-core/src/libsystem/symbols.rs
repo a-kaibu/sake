@@ -6,7 +6,7 @@ use crate::stdio::{Function, Spawning, Unwind};
 ///
 /// (`_exit` は C の `exit`、`__exit` は C の `_exit`。C の `exit` は `atexit` の関数を後に足した順に呼び、stdio の溜めた分を
 /// 書いてから終わる)
-pub const WRAPPERS: [(&[u8], u16); 47] = [
+pub const WRAPPERS: [(&[u8], u16); 49] = [
     (b"_exit", 1),
     (b"__exit", 1),
     (b"_read", 3),
@@ -44,6 +44,8 @@ pub const WRAPPERS: [(&[u8], u16); 47] = [
     (b"_link", 9),
     (b"_rename", 128),
     (b"_access", 33),
+    (b"_faccessat", 466),
+    (b"_utimes", 138),
     (b"_fsync", 95),
     (b"_readlink", 58),
     (b"_close$NOCANCEL", 399),
@@ -120,7 +122,7 @@ pub(super) const SPAWNING: [(&[u8], Function); 13] = [
 ];
 
 /// ホストを呼ぶ関数の名前と、呼び出し。
-pub(super) const HOSTED: [(&[u8], Function); 135] = [
+pub(super) const HOSTED: [(&[u8], Function); 137] = [
     (b"_dispatch_semaphore_create", Function::SemaphoreCreate),
     (b"_dispatch_semaphore_signal", Function::SemaphoreSignal),
     (b"_dispatch_semaphore_wait", Function::SemaphoreWait),
@@ -165,6 +167,8 @@ pub(super) const HOSTED: [(&[u8], Function); 135] = [
     (b"__Unwind_GetTextRelBase", Function::Unwind(Unwind::RelativeBase)),
     (b"__Unwind_GetDataRelBase", Function::Unwind(Unwind::RelativeBase)),
     (b"_getpwuid_r", Function::GetpwuidR),
+    (b"_getpwnam_r", Function::GetpwnamR),
+    (b"_getgrnam_r", Function::GetgrnamR),
     (b"_signal", Function::Signal),
     (b"_pthread_sigmask", Function::ThreadMask),
     (b"_printf", Function::Printf),
