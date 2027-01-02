@@ -3,8 +3,8 @@
 use proptest::prelude::*;
 use sake_raster::gdi::region::Area;
 
-use super::{Advance, Align, Laid, Line, Lines, Measuring, Metrics, Piece, Refusal, Shape, TabStep, Underline, pieces, placed};
-use super::wrap::{Glyph, class_of, rows, rows_within, wrapped};
+use super::{Advance, Align, Laid, Line, Lines, Measuring, Metrics, Piece, Refusal, Shape, TabStep, Underline, Tabs, pieces, placed};
+use super::wrap::{Class, Glyph, class_of, rows, rows_within, wrapped};
 use super::wrap::paragraph::{Height, Item, backgrounds, kept, paragraph};
 
 /// 区切りと印の多い文字の並び。
@@ -215,5 +215,17 @@ proptest! {
             prop_assert_eq!(area.bottom, area.top.saturating_add(height));
             prop_assert_eq!(area.left, 3);
         }
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_bare_tab_has_no_width(flags: u32) {
+        let tabs = Tabs::of(flags);
+        prop_assert_eq!(tabs == Tabs::Expanded, flags & 0x40 != 0);
+        prop_assert_eq!(Tabs::Bare.advance(), Advance::Letter(0));
+        prop_assert_eq!(Tabs::Bare.glyph(), Glyph::Letter(0, Class::Blank));
+        prop_assert_eq!(Tabs::Expanded.advance(), Advance::Tab);
+        prop_assert_eq!(Tabs::Expanded.glyph(), Glyph::Tab);
     }
 }
