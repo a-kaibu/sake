@@ -59,7 +59,7 @@ static void closed(HCRYPT hash, HCRYPT key) {
     shown(" key.destroy.again", CryptDestroyKey(key));
 }
 
-static void leaked(const char *name, DWORD type) {
+static void leaked(const char *name, DWORD type, DWORD flags) {
     HCRYPT prov = 0, hash = 0, spare = 0, key = 0, other = 0;
     put(name);
     put("\r\n");
@@ -68,7 +68,7 @@ static void leaked(const char *name, DWORD type) {
     CryptCreateHash(prov, CALG_SHA1, 0, 0, &spare);
     CryptDeriveKey(prov, CALG_RC4, spare, 0, &key);
     SetLastError(MARK);
-    shown(" release", CryptReleaseContext(prov, 0));
+    shown(" release", CryptReleaseContext(prov, flags));
     SetLastError(MARK);
     shown(" release.again", CryptReleaseContext(prov, 0));
     SetLastError(MARK);
@@ -81,8 +81,9 @@ static void leaked(const char *name, DWORD type) {
 
 void entry(void) {
     out = GetStdHandle((DWORD)-11);
-    leaked("full", PROV_RSA_FULL);
-    leaked("aes", PROV_RSA_AES);
+    leaked("full", PROV_RSA_FULL, 0);
+    leaked("aes", PROV_RSA_AES, 0);
+    leaked("flagged", PROV_RSA_FULL, 1);
     put("cryptleak: end\r\n");
     ExitProcess(42);
 }

@@ -210,8 +210,8 @@ pub fn crypt_acquire_context_w(mut crypto: Crypto<'_>, (out, container, provider
 /// `CryptReleaseContext(提供者, 旗)`。
 ///
 /// # 契約
-/// - 拒む: 0 と 1 でない旗、開いていない提供者、ハッシュか鍵を閉じていない提供者
-/// - 後: 提供者を閉じて TRUE (最後のエラーは変えない)。旗 1 は閉じた上で NTE_BAD_FLAGS で FALSE。NULL は ERROR_INVALID_PARAMETER で FALSE @test(a_provider_closes_once_and_last) @test(sake::guests cryptmd5::the_default_host_matches_windows)
+/// - 拒む: 0 と 1 でない旗、開いていない提供者
+/// - 後: 提供者と、閉じていないハッシュと鍵を閉じて TRUE (最後のエラーは変えない)。旗 1 は閉じた上で NTE_BAD_FLAGS で FALSE。NULL は ERROR_INVALID_PARAMETER で FALSE @test(a_provider_closes_with_what_it_made) @test(sake::guests cryptleak::the_default_host_matches_windows)
 ///
 /// # Errors
 ///
@@ -226,11 +226,7 @@ fn release(crypto: Crypto<'_>, provider: Hcrypt, flags: Flags) -> Result<Answer,
         return Err(unmeasured(Advapi32Case::CryptFlags));
     }
     crypto.state.provider(provider)?;
-    if crypto.state.owns(provider) {
-        return Err(unmeasured(Advapi32Case::ReleaseWithOpenObject));
-    }
-    crypto.state.held.remove(&provider.0);
-    crypto.state.containers.remove(&provider.0);
+    crypto.state.release(provider);
     if flags.0 == RELEASE_FLAG { Err(Stop::Told(WinError::BAD_FLAGS)) } else { Ok(Answer::new(TRUE)) }
 }
 
