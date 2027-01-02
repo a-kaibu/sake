@@ -125,6 +125,11 @@ fn read_over<R: Region, S: Store>(space: &mut Space<R>, files: &mut Files<S>, fi
 }
 
 impl Shares {
+    /// 共有する対応づけが無いか。
+    pub(crate) const fn is_empty(&self) -> bool {
+        self.views.is_empty()
+    }
+
     /// `file` の対応づけを足す。
     ///
     /// # 契約

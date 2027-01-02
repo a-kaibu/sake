@@ -30,7 +30,7 @@ const BLOCK: usize = 1 << 16;
 const MOST: usize = 1 << 24;
 
 /// 次にすること。
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 enum Step {
     /// 自分のクラスの物を `+alloc` する。
     Alloc { class: u64 },
@@ -55,7 +55,7 @@ struct Asked {
 }
 
 /// 読んでいる nib。
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(super) struct Loading {
     interface: Interface,
     placed: Placed,

@@ -46,6 +46,8 @@ pub enum Case {
     Sort,
     /// 確かめていない形の巻き戻し。
     Unwind,
+    /// プロセスを作る呼び出しの、確かめていない形。
+    Spawn,
     /// macOS の答えを作る計算を特定できていない数学関数。
     Math,
     /// 覚えていない semaphore か、壁時計の `dispatch_time_t`。
