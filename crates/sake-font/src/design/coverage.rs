@@ -69,17 +69,16 @@ impl FontFile {
     pub fn unicode_ranges(&self, face: usize) -> Option<Vec<(u32, u32)>> {
         let (face, tables) = self.face_tables(face)?;
         let full = tables.get(*b"cmap").and_then(full_repertoire).filter(|table| table.u16(0) == Some(12));
-        let runs = match full {
-            Some(table) => groups(table)?,
-            None => {
-                let mut points = Vec::with_capacity(face.cmap.len());
-                for &(point, glyph) in &face.cmap {
-                    if glyph != 0 {
-                        points.push((point, point));
-                    }
+        let runs = if let Some(table) = full {
+            groups(table)?
+        } else {
+            let mut points = Vec::with_capacity(face.cmap.len());
+            for &(point, glyph) in &face.cmap {
+                if glyph != 0 {
+                    points.push((point, point));
                 }
-                points
             }
+            points
         };
         Some(merged(runs))
     }
