@@ -26,6 +26,7 @@ IMPORT BOOL WINAPI InvertRect(HDC dc, const RECT *rect);
 IMPORT BOOL WINAPI DrawFocusRect(HDC dc, const RECT *rect);
 IMPORT HRGN WINAPI CreateRectRgn(int l, int t, int r, int b);
 IMPORT BOOL WINAPI PaintRgn(HDC dc, HRGN rgn);
+IMPORT BOOL WINAPI FillRgn(HDC dc, HRGN rgn, HGDIOBJ brush);
 IMPORT BOOL WINAPI Rectangle(HDC dc, int l, int t, int r, int b);
 
 IMPORT BOOL WINAPI LineTo(HDC dc, int x, int y);
@@ -127,7 +128,7 @@ void entry(void) {
     wide = CreatePen(0, 3, 0xFFFFFF);
     inside = CreatePen(6, 4, 0xFFFFFF);
     for (box = 0; box < 7; box++) {
-        for (shape = 0; shape < (box < 4 ? 11 : 10); shape++) {
+        for (shape = 0; shape < (box < 3 ? 11 : 10); shape++) {
             const int *at = BOXES[box];
             line("box", (DWORD)box);
             one(&c, NAMES[shape], shape, 0, at[0], at[1], at[2], at[3]);
@@ -139,6 +140,18 @@ void entry(void) {
                 one(&c, "inside", shape, 3, at[0], at[1], at[2], at[3]);
             }
         }
+    }
+    for (box = 1; box <= 2; box++) {
+        HRGN area = CreateRectRgn(2, 2, 18, 12);
+        begin(&c, 6, 5);
+        SetGraphicsMode(c.dc, box);
+        line("mode", (DWORD)box);
+        ANSWER("paint.hollow", PaintRgn(c.dc, area));
+        ANSWER("fillrgn.hollow", FillRgn(c.dc, area, GetStockObject(5)));
+        ANSWER("fillrgn.white", FillRgn(c.dc, area, GetStockObject(0)));
+        SelectObject(c.dc, GetStockObject(0));
+        ANSWER("paint.white", PaintRgn(c.dc, area));
+        shown(&c);
     }
     ExitProcess(42);
 }
