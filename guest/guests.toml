@@ -2415,6 +2415,12 @@ about = "選択の描き方と名前の積み場と当たりの記録を確か�
 golden = true
 
 [[guest]]
+name = "gl2select"
+about = "OpenGL 2.x の選択の描き方を確かめるゲスト (`guest/gl2select.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gltexel"
 about = "テクスチャの画像の形式・要素の型・画素の変え方の組を確かめるゲスト (`guest/gltexel.c`)。"
 golden = true
