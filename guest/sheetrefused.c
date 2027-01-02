@@ -3,6 +3,7 @@
  * ダイアログを作れないひな形のページを、始めのページと後から選ぶページにする。
  */
 #define SHEET_VARIANTS
+#define DUMP_SELECTION
 #include "sheet.h"
 
 /* 無いクラスの部品を持つひな形 */
@@ -24,6 +25,19 @@ void entry(void) {
     run("before start refused", 0, 3, 1, opened);
     refusing = 2;
     run("last refused", 0, 3, 0, opened);
+    refusing = 2;
+    run("start last refused", 0, 3, 2, opened);
+    refusing = 1;
+    {
+        static const int back[] = {101, 195, 101, 195, CANCEL, -1};
+        static const int forward[] = {101, 195, 102, 195, CANCEL, -1};
+        run("from last refused", 0, 3, 2, back);
+        run("forward refused", 0, 3, 0, forward);
+        refusing = 3;
+        run("later of four", 0, 4, 2, forward);
+    }
+    refusing = -2;
+    run("all refused", 0, 3, 0, opened);
     refusing = -1;
     other = broken;
     run("later broken", 0, 3, 0, switched);
