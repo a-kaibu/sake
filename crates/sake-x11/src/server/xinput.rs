@@ -84,6 +84,7 @@ impl Server {
         match minor {
             1 => self.extension_version(client, fields),
             40 => self.xi_query_pointer(client, fields),
+            42 => self.xi_change_cursor(fields),
             45 => self.client_pointer(client, fields),
             46 => self.xi_select_events(client, fields),
             47 => self.xi_query_version(client, fields),
@@ -115,6 +116,25 @@ impl Server {
             connection.input.version = Some(kept);
         }
         self.reply(client, 47, |out| out.u16(answer.major).u16(answer.minor));
+        Ok(())
+    }
+
+    /// カーソルの形は画面の木に出ないので、誤りを確かめるだけ。中核のポインタにだけ付けられる。
+    fn xi_change_cursor(&self, fields: &mut Fields<'_>) -> Result<(), Fail> {
+        let window = fields.u32()?;
+        let cursor = fields.u32()?;
+        let device = fields.u16()?;
+        fields.skip(2)?;
+        fields.done()?;
+        if device != devices::POINTER {
+            return Err(Fail::Error(Code::Device, u32::from(device)));
+        }
+        if window != 0 {
+            self.window(WindowId(window))?;
+        }
+        if cursor != 0 && !self.resources.cursor(cursor) {
+            return Err(Fail::Error(Code::Cursor, cursor));
+        }
         Ok(())
     }
 
