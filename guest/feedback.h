@@ -349,6 +349,141 @@ static void full(void) {
     }
 }
 
+static void colour(const char *name, DWORD pname) {
+    float value[4] = {-1, -1, -1, -1};
+    int i;
+    glGetFloatv(pname, value);
+    put(name);
+    for (i = 0; i < 4; i++) {
+        word(*(volatile DWORD *)&value[i]);
+    }
+    end_line();
+}
+
+static void fresh(void) {
+    glColor4f(0.2f, 0.7f, 0.3f, 0.9f);
+}
+
+/* 今の色が、描き方の切り替えでどう変わるか。 */
+static void drift(void) {
+    float mix[3] = {0.5f, 0.5f, 0.5f};
+    int i;
+    fresh();
+    colour("drift.set", 0xB00u);
+    glFeedbackBuffer(WORDS, MODE_COLOR, (float *)buffer);
+    colour("drift.buffer", 0xB00u);
+    glRenderMode(FEEDBACK);
+    colour("drift.entered", 0xB00u);
+    glRenderMode(RENDER);
+    colour("drift.left", 0xB00u);
+    for (i = 0; i < 3; i++) {
+        glRenderMode(FEEDBACK);
+        glRenderMode(RENDER);
+        colour("drift.again", 0xB00u);
+    }
+    fresh();
+    start(WORDS, MODE_COLOR);
+    shape(0, 1);
+    colour("drift.drawn", 0xB00u);
+    finish("drift.point");
+    colour("drift.after", 0xB00u);
+    fresh();
+    shape(4, 3);
+    colour("drift.render", 0xB00u);
+    glClear(0x4000u);
+    colour("drift.clear", 0xB00u);
+    fresh();
+    glSelectBuffer(WORDS, buffer);
+    glRenderMode(SELECT);
+    glRenderMode(RENDER);
+    colour("drift.select", 0xB00u);
+    fresh();
+    glRasterPos2f(0.0f, 0.0f);
+    colour("drift.raster", 0xB04u);
+    start(WORDS, MODE_COLOR);
+    glBegin(0);
+    glColor4f(0.2f, 0.7f, 0.3f, 0.9f);
+    glVertex2f(0.0f, 0.0f);
+    glColor3f(mix[0], mix[1], mix[2]);
+    glVertex2f(0.5f, 0.0f);
+    glColor4f(0.1f, 0.35f, 0.65f, 0.55f);
+    glVertex2f(0.0f, 0.5f);
+    glEnd();
+    finish("drift.vertices");
+    colour("drift.kept", 0xB00u);
+}
+
+/* 切った頂点のテクスチャの座標、裏の面、霧、辺の印、奥行きのずらし。 */
+static void extras(void) {
+    static const BYTE texel[4] = {0xFF, 0x80, 0x40, 0xFF};
+    static const float green[4] = {0.0f, 1.0f, 0.0f, 1.0f};
+    glColor4f(1, 1, 1, 1);
+    glTexImage2D(TEXTURE_2D, 0, 0x1908, 1, 1, 0, 0x1908u, 0x1401u, texel);
+    glEnable(TEXTURE_2D);
+    start(WORDS, MODE_TEXTURE);
+    glBegin(1);
+    glTexCoord4f(0.0f, 0.5f, 0.25f, 1.0f);
+    glVertex2f(-2.0f, 0.0f);
+    glTexCoord4f(1.0f, 1.0f, 0.75f, 2.0f);
+    glVertex2f(0.5f, 0.5f);
+    glEnd();
+    glBegin(4);
+    glTexCoord2f(0.0f, 0.0f);
+    glVertex2f(-2.0f, -0.5f);
+    glTexCoord2f(1.0f, 0.0f);
+    glVertex2f(0.5f, -0.5f);
+    glTexCoord2f(0.5f, 1.0f);
+    glVertex2f(0.0f, 0.5f);
+    glEnd();
+    finish("extra.texture.clipped");
+    glDisable(TEXTURE_2D);
+    glEnable(LIGHTING);
+    glEnable(LIGHT0);
+    glMaterialfv(BACK, 0x1602u, green);
+    glLightModeli(0xB52u, 1);
+    start(WORDS, MODE_COLOR);
+    glBegin(4);
+    glNormal3f(0.0f, 0.0f, -1.0f);
+    glVertex2f(-0.5f, -0.5f);
+    glVertex2f(0.0f, 0.5f);
+    glVertex2f(0.5f, -0.5f);
+    glEnd();
+    finish("extra.back.lit");
+    glLightModeli(0xB52u, 0);
+    glDisable(LIGHTING);
+    glDisable(LIGHT0);
+    glColor4f(1, 0, 0, 1);
+    glEnable(0xB60u);
+    glFogi(0xB65u, 0x2601);
+    glFogf(0xB63u, 0.0f);
+    glFogf(0xB64u, 2.0f);
+    glFogfv(0xB66u, green);
+    start(WORDS, MODE_COLOR);
+    glBegin(0);
+    glVertex3f(0.0f, 0.0f, 0.9f);
+    glEnd();
+    finish("extra.fog");
+    glDisable(0xB60u);
+    glPolygonMode(FRONT_AND_BACK, LINE_MODE);
+    start(WORDS, MODE_2D);
+    glBegin(9);
+    glVertex2f(-1.5f, -0.5f);
+    glEdgeFlag(0);
+    glVertex2f(0.5f, -0.5f);
+    glEdgeFlag(1);
+    glVertex2f(0.5f, 0.5f);
+    glVertex2f(-0.5f, 0.5f);
+    glEnd();
+    finish("extra.lines.clipped");
+    glPolygonMode(FRONT_AND_BACK, FILL_MODE);
+    glPolygonOffset(1.0f, 100.0f);
+    glEnable(0x8037u);
+    start(WORDS, MODE_3D);
+    shape(4, 3);
+    finish("extra.offset");
+    glDisable(0x8037u);
+}
+
 static void scenes(void) {
     states();
     types();
@@ -356,6 +491,8 @@ static void scenes(void) {
     values();
     pixels();
     full();
+    drift();
+    extras();
 }
 
 #endif
