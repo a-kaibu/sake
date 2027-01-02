@@ -42,6 +42,24 @@ pub(super) const PSP_HASHELP: u32 = 0x0020;
 pub(super) const PSN_HELP: u32 = 0xFFFF_FF33;
 /// IDHELP。
 pub(super) const IDHELP: u32 = 9;
+/// PSH_MODELESS。
+pub(super) const PSH_MODELESS: u32 = 0x0400;
+/// PSM_ISDIALOGMESSAGE。
+pub(super) const PSM_ISDIALOGMESSAGE: u32 = 0x0475;
+/// VK_TAB。
+pub(super) const VK_TAB: u32 = 0x09;
+/// VK_CONTROL。
+pub(super) const VK_CONTROL: u32 = 0x11;
+/// VK_PRIOR。
+pub(super) const VK_PRIOR: u32 = 0x21;
+/// VK_NEXT。
+pub(super) const VK_NEXT: u32 = 0x22;
+/// WM_KEYDOWN。
+pub(super) const WM_KEYDOWN: u32 = 0x0100;
+/// WM_CLOSE。
+pub(super) const WM_CLOSE: u32 = 0x0010;
+/// WM_NCDESTROY。
+pub(super) const WM_NCDESTROY: u32 = 0x0082;
 /// PSH_USEPSTARTPAGE。
 pub(super) const PSH_USEPSTARTPAGE: u32 = 0x0040;
 /// PSH_PROPSHEETPAGE。

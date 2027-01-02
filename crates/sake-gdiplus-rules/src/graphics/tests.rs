@@ -1,10 +1,12 @@
 //! 設定の受け付ける番号と、保存と入れ物の往復の性質。値の根拠は guest/gdipgfx.golden と guest/gdipstate.golden。
 
 use crate::loaded::Resolution;
+use crate::Point;
 use crate::matrix::Order;
 use proptest::prelude::*;
 
 use super::*;
+use super::Space;
 
 fn target() -> impl Strategy<Value = Target> {
     (0_u32..3, any::<u32>()).prop_map(|(kind, id)| match kind {
@@ -109,5 +111,19 @@ proptest! {
         let mut graphics = Graphics::on(Target::Image(1));
         graphics.dpi = if skewed { Resolution::of_dots([Real::of(192.0); 2]) } else { Resolution::SCREEN };
         prop_assert_eq!(graphics.converts(unit), !skewed || !(3..=6).contains(&unit));
+    }
+}
+
+proptest! {
+    #[test]
+    fn points_moved_between_spaces(x in -100_i32..100, y in -100_i32..100, number in 0_u32..4) {
+        let mut graphics = Graphics::on(Target::Image(1));
+        graphics.world = Matrix::of([1, 0, 0, 1, x, y].map(Real::from_int));
+        let at = Point { x: Real::from_int(y), y: Real::from_int(x) };
+        let moved = |from, to| graphics.space_transform(from, to).map(|matrix| matrix.point(at));
+        let shifted = Point { x: at.x + Real::from_int(x), y: at.y + Real::from_int(y) };
+        prop_assert_eq!(moved(Space::World, Space::Device).map(|point| (point.x.bits(), point.y.bits())), Some((shifted.x.bits(), shifted.y.bits())));
+        prop_assert_eq!(moved(Space::Page, Space::Device).map(|point| (point.x.bits(), point.y.bits())), Some((at.x.bits(), at.y.bits())));
+        prop_assert_eq!(Space::of(number).is_some(), number < 3);
     }
 }

@@ -11,12 +11,20 @@ const MOST_PER_PATH: usize = 32768;
 /// 濾過一つごとに足して数える数。
 const PENALTY: usize = 4;
 
+/// 重ねた濾過一つ。
+#[derive(Debug, PartialEq, Eq)]
+struct Layer {
+    program: Program,
+    /// この濾過と一緒に作った通知の記述子の番号 (`SECCOMP_FILTER_FLAG_NEW_LISTENER`)。
+    listener: Option<u64>,
+}
+
 /// 重ねた濾過。空にならない。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Filters {
-    first: Rc<Program>,
+    first: Rc<Layer>,
     /// 後から重ねた順。
-    later: Vec<Rc<Program>>,
+    later: Vec<Rc<Layer>>,
 }
 
 /// 縛りを替えられない理由。
@@ -42,7 +50,7 @@ pub enum Confinement {
 
 impl Filters {
     /// 新しい順の濾過。
-    fn newest_first(&self) -> impl Iterator<Item = &Rc<Program>> {
+    fn newest_first(&self) -> impl Iterator<Item = &Rc<Layer>> {
         self.later.iter().rev().chain(std::iter::once(&self.first))
     }
 
@@ -52,13 +60,33 @@ impl Filters {
         self.later.len().saturating_add(1)
     }
 
-    /// `data` のシステムコールへの、重ねた全ての濾過の答え。
+    /// `data` のシステムコールへの、重ねた全ての濾過の答えと、その答えを返した濾過の通知の記述子の番号。
     ///
     /// # 契約
-    /// - 後: [`Verdict::strictest`] @test(sake-linux-core seccomp::tests::the_strictest_answer_wins) @test(seccomp_behaves_like_linux)
+    /// - 後: [`Verdict::strictest`]。番号は、その答えを返した一番新しい濾過のもの @test(sake-linux-core seccomp::tests::the_strictest_answer_wins) @test(seccomp_behaves_like_linux)
     #[must_use]
-    pub fn answer(&self, data: &Data) -> Verdict {
-        Verdict::strictest(self.newest_first().map(|program| program.answer(data)))
+    pub fn answer(&self, data: &Data) -> (Verdict, Option<u64>) {
+        let verdict = Verdict::strictest(self.newest_first().map(|layer| layer.program.answer(data)));
+        let listener = self.newest_first().find(|layer| layer.program.answer(data) == verdict).and_then(|layer| layer.listener);
+        (verdict, listener)
+    }
+
+    /// 通知の記述子を持つ濾過があるか (重ねて持つと EBUSY)。
+    ///
+    /// # 契約
+    /// - 後: 一つでもあれば真 @test(sake-linux-core seccomp::tests::listeners_are_found_in_the_layers)
+    #[must_use]
+    pub fn listens(&self) -> bool {
+        self.newest_first().any(|layer| layer.listener.is_some())
+    }
+
+    /// 番号 `listener` の通知の記述子の濾過を持つか。
+    ///
+    /// # 契約
+    /// - 後: その番号の濾過があれば真 @test(sake-linux-core seccomp::tests::listeners_are_found_in_the_layers)
+    #[must_use]
+    pub fn holds(&self, listener: u64) -> bool {
+        self.newest_first().any(|layer| layer.listener == Some(listener))
     }
 
     /// `other` の濾過が、この濾過の下の段 (同じか祖先) か。
@@ -107,18 +135,19 @@ impl Confinement {
     /// # 契約
     /// - 拒む: 厳しい縛りなら [`Refused::Mode`]、重ねた命令と段ごとの 4 の和が上限を超えれば [`Refused::TooLong`]
     /// - 後: 今の濾過の上に `program` を重ねた縛り @test(sake-linux-core seccomp::tests::modes_do_not_change_once_set) @test(sake-linux-core seccomp::tests::stacked_programs_are_bounded)
-    pub fn attach(&mut self, program: Program) -> Result<(), Refused> {
+    pub fn attach(&mut self, program: Program, listener: Option<u64>) -> Result<(), Refused> {
         let held = match self {
             Confinement::Open => 0,
             Confinement::Strict => return Err(Refused::Mode),
-            Confinement::Filtered(filters) => filters.newest_first().fold(0usize, |sum, held| sum.saturating_add(held.length()).saturating_add(PENALTY)),
+            Confinement::Filtered(filters) => filters.newest_first().fold(0usize, |sum, held| sum.saturating_add(held.program.length()).saturating_add(PENALTY)),
         };
         if held.saturating_add(program.length()) > MOST_PER_PATH {
             return Err(Refused::TooLong);
         }
+        let layer = Rc::new(Layer { program, listener });
         match self {
-            Confinement::Filtered(filters) => filters.later.push(Rc::new(program)),
-            Confinement::Open | Confinement::Strict => *self = Confinement::Filtered(Filters { first: Rc::new(program), later: Vec::new() }),
+            Confinement::Filtered(filters) => filters.later.push(layer),
+            Confinement::Open | Confinement::Strict => *self = Confinement::Filtered(Filters { first: layer, later: Vec::new() }),
         }
         Ok(())
     }

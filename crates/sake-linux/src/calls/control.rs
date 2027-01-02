@@ -37,6 +37,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn device_control(&mut self, descriptor: u32, command: u32, at: u64) -> Result<Outcome, Failure> {
         let fd = descriptor.cast_signed();
         self.disk.files.opened(fd).map_err(failure)?;
+        // (FIONCLEX・FIOCLEX・FIONBIO・FIOASYNC はどの記述子でも同じ)
+        if !matches!(command, 0x5421 | 0x5450..=0x5452)
+            && let Ok(listener) = self.disk.files.listener_of(fd)
+        {
+            return self.listener_control(listener, command, at);
+        }
         if let Some((number, end)) = self.disk.files.terminal_of(fd).map_err(failure)?
             && !matches!(command, 0x5421 | 0x5450..=0x5452)
         {
