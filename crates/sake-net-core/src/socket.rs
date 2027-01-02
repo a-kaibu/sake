@@ -12,21 +12,29 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 
 mod choose;
-pub use choose::{Refusal, Kind, Family, Choice, Asked, choose, SocketOption, Named, option_of, Got, got};
+pub use choose::{Refusal, Kind, Family, Choice, Asked, choose, Inheritance, flagged, OVERLAPPED, SocketOption, Named, option_of, Got, got};
 
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
+mod flag_tests;
+#[cfg(test)]
 mod tests;
 
+/// AF_UNSPEC。
+const AF_UNSPEC: u32 = 0;
 /// AF_INET。
 const AF_INET: u32 = 2;
 /// AF_INET6。
 const AF_INET6: u32 = 23;
+/// 種類を手順で決める指定。
+const SOCK_ANY: u32 = 0;
 /// SOCK_STREAM。
 const SOCK_STREAM: u32 = 1;
 /// SOCK_DGRAM。
 const SOCK_DGRAM: u32 = 2;
+/// SOCK_RAW。
+const SOCK_RAW: u32 = 3;
 /// IPPROTO_TCP (TCP の設定の段でもある)。
 const IPPROTO_TCP: u32 = 6;
 /// IPPROTO_UDP。
@@ -51,6 +59,14 @@ pub struct Socket<H> {
     pub nonblocking: bool,
     /// 番地の家族。
     pub family: Family,
+}
+
+impl<H: Copy> Socket<H> {
+    /// このソケットのハンドル。
+    #[must_use]
+    pub const fn handle(&self) -> H {
+        self.handle
+    }
 }
 
 /// ある番号のハンドルがいま指している物。

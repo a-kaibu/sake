@@ -1,7 +1,7 @@
 //! socket() の引数の選び分けと、オプションの読み方。
 
 use sake_save::Save;
-use super::{AF_INET, AF_INET6, IPPROTO_TCP, IPPROTO_UDP, SOCK_DGRAM, SOCK_STREAM, SOL_SOCKET, SO_ERROR, SO_TYPE, TCP_NODELAY};
+use super::{AF_INET, AF_INET6, AF_UNSPEC, IPPROTO_TCP, IPPROTO_UDP, SOCK_ANY, SOCK_DGRAM, SOCK_RAW, SOCK_STREAM, SOL_SOCKET, SO_ERROR, SO_TYPE, TCP_NODELAY};
 
 /// ソケットの関数が拒む理由。番号への訳は ws2_32 が行う。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,26 +70,68 @@ pub struct Asked {
     pub protocol: u32,
 }
 
-/// `asked` のソケット。
+/// `asked` のソケット。確かめる順は、家族も手順も指定しないこと、種類、家族、手順 (guest/wsasocket.golden)。
 ///
 /// # 契約
-/// - 後: AF_INET と AF_INET6 の、SOCK_STREAM と手順 0・TCP、SOCK_DGRAM と手順 0・UDP は作る。測った誤り (guest/sockopen.golden の bad.*・unspecified*) はその理由、他は測っていない @kani(socket_choices) @test(sake::guests sockopen::the_default_host_matches_windows)
+/// - 後: 作るのは AF_INET・AF_INET6・手順を指定した AF_UNSPEC の TCP と UDP だけ。測った誤りはその理由、生のソケットと AF_UNIX と
+///   他の組合せは測っていない @kani(socket_choices) @test(sake::guests wsasocket::the_default_host_matches_windows)
 #[must_use]
 pub const fn choose(asked: Asked) -> Choice {
     let Asked { family, kind, protocol } = asked;
+    if family == AF_UNSPEC && protocol == 0 {
+        return if kind <= SOCK_STREAM { Choice::Refuse(Refusal::Invalid) } else { Choice::Unmeasured };
+    }
+    if kind > SOCK_RAW {
+        return Choice::Refuse(Refusal::KindNotSupported);
+    }
     match family {
-        AF_INET | AF_INET6 => {}
-        0 if protocol == 0 && kind <= SOCK_STREAM => return Choice::Refuse(Refusal::Invalid),
-        77 if kind == SOCK_STREAM && protocol == 0 => return Choice::Refuse(Refusal::FamilyNotSupported),
+        AF_UNSPEC | AF_INET | AF_INET6 => {}
+        77 | 99 | u32::MAX => return Choice::Refuse(Refusal::FamilyNotSupported),
         _ => return Choice::Unmeasured,
     }
     match (kind, protocol) {
-        (SOCK_STREAM, 0 | IPPROTO_TCP) => Choice::Make(Kind::Stream { nodelay: false }),
-        (SOCK_DGRAM, 0 | IPPROTO_UDP) => Choice::Make(Kind::Datagram),
-        (SOCK_STREAM, IPPROTO_UDP) => Choice::Refuse(Refusal::ProtocolNotSupported),
-        (77, 0) => Choice::Refuse(Refusal::KindNotSupported),
+        (SOCK_ANY | SOCK_STREAM, 0 | IPPROTO_TCP) => Choice::Make(Kind::Stream { nodelay: false }),
+        (SOCK_ANY, IPPROTO_UDP) | (SOCK_DGRAM, 0 | IPPROTO_UDP) => Choice::Make(Kind::Datagram),
+        (SOCK_STREAM, IPPROTO_UDP | 99 | u32::MAX) | (SOCK_DGRAM, IPPROTO_TCP | 99) => Choice::Refuse(Refusal::ProtocolNotSupported),
         _ => Choice::Unmeasured,
     }
+}
+
+/// 作るソケットのハンドルを子のプロセスが継ぐか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Inheritance {
+    /// 継ぐ (`socket` の作るもの)。
+    Inherited,
+    /// 継がない。
+    Kept,
+}
+
+/// WSA_FLAG_OVERLAPPED。
+pub const OVERLAPPED: u32 = 0x01;
+/// WSA_FLAG_MULTIPOINT_C_LEAF。
+const C_LEAF: u32 = 0x04;
+/// WSA_FLAG_MULTIPOINT_D_LEAF。
+const D_LEAF: u32 = 0x10;
+/// WSA_FLAG_NO_HANDLE_INHERIT。
+const NO_INHERIT: u32 = 0x80;
+/// WSA_FLAG_REGISTERED_IO (作ったハンドルは継がない)。
+const REGISTERED_IO: u32 = 0x100;
+
+/// `WSASocket` の旗 `flags` で `kind` のソケットを作るときの継ぎ方。多点通信の葉の旗は UDP だけが受ける。
+///
+/// # 契約
+/// - 拒む: 受けない旗があれば `None`
+/// - 後: 継がない旗か登録 I/O の旗があれば継がない @test(sake-net-core socket::flag_tests::flags_are_taken_bit_by_bit)
+#[must_use]
+pub const fn flagged(flags: u32, kind: Kind) -> Option<Inheritance> {
+    let leaves = match kind {
+        Kind::Datagram => C_LEAF | D_LEAF,
+        Kind::Stream { .. } => 0,
+    };
+    if flags & !(OVERLAPPED | NO_INHERIT | REGISTERED_IO | leaves) != 0 {
+        return None;
+    }
+    Some(if flags & (NO_INHERIT | REGISTERED_IO) != 0 { Inheritance::Kept } else { Inheritance::Inherited })
 }
 
 /// 扱う設定。

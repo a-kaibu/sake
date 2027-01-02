@@ -1,6 +1,7 @@
 /*
  * ws2_32 の WSASocketA・WSASocketW。家族・種類・手順の組と旗・群・WSAPROTOCOL_INFO ごとに、作れたかとエラー、作れたものの種類と
- * ハンドルの継承の旗を書く。
+ * ハンドルの継承の旗を書く。受け付けたソケットの継承の旗も書く。生のソケットになる組合せは管理者の権利で答えが変わるので、
+ * AF_UNIX はホストの機能なので呼ばない。
  */
 #include "out.h"
 #include "sock.h"
@@ -16,6 +17,12 @@ IMPORT SOCKET WINAPI WSASocketA(int family, int kind, int protocol, const void *
 IMPORT SOCKET WINAPI WSASocketW(int family, int kind, int protocol, const void *info, unsigned group, DWORD flags);
 IMPORT int WINAPI closesocket(SOCKET socket);
 IMPORT int WINAPI GetHandleInformation(HANDLE handle, DWORD *flags);
+IMPORT int WINAPI SetHandleInformation(HANDLE handle, DWORD mask, DWORD flags);
+IMPORT int WINAPI bind(SOCKET socket, const void *name, int length);
+IMPORT int WINAPI listen(SOCKET socket, int backlog);
+IMPORT int WINAPI getsockname(SOCKET socket, void *name, int *length);
+IMPORT int WINAPI connect(SOCKET socket, const void *name, int length);
+IMPORT SOCKET WINAPI accept(SOCKET socket, void *name, int *length);
 
 static void made(SOCKET socket) {
     int error = WSAGetLastError();
@@ -32,6 +39,36 @@ static void made(SOCKET socket) {
         line("  handle", flags);
         closesocket(socket);
     }
+    WSASetLastError(MARK);
+}
+
+/* 待ち受けの旗 `flags` ごとの、受け付けたソケットのハンドルの継承の旗。`clear` は受け付ける前に継承の旗を消す。 */
+static void accepted(DWORD flags, int clear) {
+    /* AF_INET、port 0、127.0.0.1。 */
+    unsigned char name[16] = {2, 0, 0, 0, 127, 0, 0, 1};
+    int length = sizeof name;
+    SOCKET listener = WSASocketW(2, 1, 6, 0, 0, flags);
+    SOCKET client = WSASocketW(2, 1, 6, 0, 0, 0x81);
+    SOCKET made_socket;
+    DWORD handle = 0xffffffffu;
+    put("accept");
+    put(" flags ");
+    put_hex(flags);
+    put(" clear ");
+    put_hex((DWORD)clear);
+    put("\r\n");
+    if (clear) {
+        SetHandleInformation((HANDLE)listener, 1, 0);
+    }
+    line("  bound", bind(listener, name, sizeof name) == 0 && listen(listener, 1) == 0);
+    line("  named", getsockname(listener, name, &length) == 0);
+    line("  connected", connect(client, name, sizeof name) == 0);
+    made_socket = accept(listener, 0, 0);
+    GetHandleInformation((HANDLE)made_socket, &handle);
+    line("  handle", handle);
+    closesocket(made_socket);
+    closesocket(client);
+    closesocket(listener);
     WSASetLastError(MARK);
 }
 
@@ -58,9 +95,8 @@ void entry(void) {
     static int info[157];
     static const int shapes[][3] = {
         {2, 1, 0},  {2, 1, 6},   {2, 2, 0},  {2, 2, 17}, {23, 1, 6},  {23, 2, 17}, {0, 0, 0},  {0, 1, 0},  {0, 1, 6},  {0, 2, 17},
-        {0, 0, 6},  {0, 0, 17},  {2, 0, 0},  {2, 0, 6},  {2, 0, 17},  {2, 0, 99},  {2, 1, 17}, {2, 2, 6},  {2, 1, 99}, {2, 2, 99},
-        {2, 3, 0},  {2, 3, 1},   {2, 4, 0},  {2, 5, 0},  {2, 99, 0},  {2, -1, 0},  {-1, 1, 6}, {1, 1, 0},  {99, 1, 0}, {99, 99, 99},
-        {2, 1, -1}, {-1, -1, -1}};
+        {0, 0, 6},  {0, 0, 17},  {2, 0, 0},  {2, 0, 6},  {2, 0, 17},  {2, 1, 17},  {2, 2, 6},  {2, 1, 99}, {2, 2, 99}, {2, 4, 0},
+        {2, 5, 0},  {2, 99, 0},  {2, -1, 0}, {-1, 1, 6}, {99, 1, 0},  {99, 99, 99}, {2, 1, -1}, {-1, -1, -1}};
     static const DWORD flags[] = {0, 1, 2, 4, 8, 0x10, 0x20, 0x40, 0x80, 0x81, 0x100, 0x101, 0x200, 0x80000000u, 0xffffffffu};
     unsigned i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -92,6 +128,9 @@ void entry(void) {
     made(WSASocketA(2, 1, 6, 0, 0, 1));
     made(WSASocketA(2, 2, 0, 0, 0, 0));
     made(WSASocketA(99, 1, 0, 0, 0, 0));
+    accepted(1, 0);
+    accepted(0x81, 0);
+    accepted(1, 1);
     WSACleanup();
     wide(2, 1, 6, 0, 0, 0);
     ExitProcess(42);

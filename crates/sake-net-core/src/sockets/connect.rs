@@ -109,10 +109,13 @@ pub(super) fn accepting(state: &mut Blocking<'_>, key: SocketKey, (name, length)
         return Ok(Tried::done(failed(WinError::WSA_FAULT)));
     }
     let listening = state.winsock.entry(key)?;
-    let (kind, nonblocking) = (listening.kind, listening.nonblocking);
+    let (kind, nonblocking, listened) = (listening.kind, listening.nonblocking, listening.handle());
     let serial = state.winsock.table.serial().ok_or(Halt::Refused(Ws2_32Case::SocketsExhausted.into()))?;
     let made = SocketKey(serial);
     let handle = state.winsock.handles.insert(Object::Socket(made)).ok_or(Halt::Exhausted(kome::Resource::Objects))?;
+    // 受け付けたソケットは、待ち受けの継ぎ方を引き継ぐ。
+    let inherited = state.winsock.handles.inherited(listened) == Some(true);
+    state.winsock.handles.set_inherited(handle, inherited);
     state.winsock.table.add(made, handle, (kind, family));
     state.winsock.entry(made)?.nonblocking = nonblocking;
     let owned = state.winsock.owner(made);
