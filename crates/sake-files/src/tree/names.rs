@@ -91,7 +91,9 @@ impl Tree {
     /// 根からディレクトリ `id` までの名前。`lost` なら、消されたディレクトリは消したときの名前で示す。
     pub(super) fn way(&self, id: NodeId, lost: bool) -> Answer<Vec<u8>> {
         let (mut at, mut names) = (id, Vec::new());
-        while at != Tree::ROOT {
+        // (根の下なら根からの名前、外なら本当の根からの名前)
+        let root = self.root();
+        while at != root && at != Tree::ROOT {
             let parent = self.parent(at)?;
             let name = self.directory(parent)?.name_of(at).or(self.directory(at)?.lost.as_ref().filter(|_| lost));
             names.push(name.ok_or(Failure::Refused(Refusal::NoEntry))?);

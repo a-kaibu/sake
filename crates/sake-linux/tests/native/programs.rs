@@ -165,7 +165,7 @@ fn namespaces_look_like_linux() {
     let process = place(linux::PROCESS).unwrap();
     // 特権の利用者がファイルを開くことは、sake が本物の答えを確かめていない使い方として止まる。
     if std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").unwrap()) != 0 {
-        for scene in ["namespaces", "userns", "uts", "ipcns"] {
+        for scene in ["namespaces", "userns", "uts", "ipcns", "chroot"] {
             process.compare(&[scene], &[]).unwrap();
         }
     }
