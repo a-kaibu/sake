@@ -168,7 +168,7 @@ pub(super) fn instruction(e: &mut Emit, eip: u32, next: u32, op: Op) {
         Op::Alu { op, width, dst, src } => arith::alu(e, eip, op, width, dst, src),
         Op::Test { width, a, b } => arith::test(e, eip, width, a, b),
         Op::Mov { width, dst, src } => arith::mov(e, eip, width, dst, src),
-        Op::MovExtend { signed, width: _, from, dst, src } => arith::mov_extend(e, eip, signed, from, dst, src),
+        Op::MovExtend { sign, width: _, from, dst, src } => arith::mov_extend(e, eip, sign, from, dst, src),
         Op::Lea { dst, mem } => arith::lea(e, dst, mem),
         Op::Xchg { width, a, b } => arith::xchg(e, eip, width, a, b),
         Op::Unary { op, width, dst } => arith::unary(e, eip, op, width, dst),

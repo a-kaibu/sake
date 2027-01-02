@@ -59,7 +59,7 @@ pub const fn plain(standing: bool, flags: u32) -> u32 {
 /// # Errors
 ///
 /// 止まらない。
-pub fn stream_reset(handles: &mut Handles, (handle, flags): (AcmHandle, Flags)) -> Result<Answer, Halt> {
+pub fn stream_reset(handles: &Handles, (handle, flags): (AcmHandle, Flags)) -> Result<Answer, Halt> {
     Ok(Answer::new(plain(handles.streaming(handle.0), flags.0)))
 }
 

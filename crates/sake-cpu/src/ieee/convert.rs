@@ -1,6 +1,6 @@
 //! 比較、最小と最大、幅と整数の間の変換。
 
-use sake_isa::Operands;
+use sake_isa::{Operands, Fraction};
 use core::cmp::Ordering;
 use sake_num::Clamped;
 use crate::f80::{Exceptions, Rounding, shift_round};
@@ -149,12 +149,12 @@ pub enum IntWidth {
     Qword,
 }
 
-/// 幅 `width` の符号つきの整数へ (CVTSS2SI・CVTSD2SI、`truncate` なら CVTTSS2SI・CVTTSD2SI)。
+/// 幅 `width` の符号つきの整数へ (CVTSS2SI・CVTSD2SI、`fraction` が `Cut` なら CVTTSS2SI・CVTTSD2SI)。
 ///
 /// # 契約
-/// - 後: 値を方向 (`truncate` なら 0 の方向) で整数へ丸めたビットと例外 (不正確なら PE)。NaN・∞・範囲の外は整数の不定値 (符号のビットだけが 1) と無効な演算。幅の上のビットは 0 @test(ieee_arithmetic_matches_the_reference_cases)
+/// - 後: 値を方向 (`fraction` が `Cut` なら 0 の方向) で整数へ丸めたビットと例外 (不正確なら PE)。NaN・∞・範囲の外は整数の不定値 (符号のビットだけが 1) と無効な演算。幅の上のビットは 0 @test(ieee_arithmetic_matches_the_reference_cases)
 #[must_use]
-pub fn to_int(size: Size, bits: u64, mode: Mode, truncate: bool, width: IntWidth) -> (u64, Exceptions) {
+pub fn to_int(size: Size, bits: u64, mode: Mode, fraction: Fraction, width: IntWidth) -> (u64, Exceptions) {
     // (値の最上位のビットの位置の上限、符号のビット、幅の全てのビット)
     let (top, sign, mask): (i32, u64, u64) = match width {
         IntWidth::Dword => (31, 0x8000_0000, 0xFFFF_FFFF),
@@ -163,7 +163,7 @@ pub fn to_int(size: Size, bits: u64, mode: Mode, truncate: bool, width: IntWidth
     let indefinite = (sign, Exceptions::INVALID);
     let format = size.format();
     let x = unpack(format, bits, mode.daz);
-    let rounding = if truncate { Rounding::Zero } else { mode.rounding };
+    let rounding = if fraction == Fraction::Cut { Rounding::Zero } else { mode.rounding };
     match x.operand {
         Operand::Nan(_) | Operand::Infinity => indefinite,
         Operand::Zero => (0, Exceptions::NONE),

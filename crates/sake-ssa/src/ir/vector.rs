@@ -16,7 +16,7 @@ mod float;
 mod fused;
 mod ops;
 pub use self::float::{Change, FloatBin, FloatUn, NAN32, NAN64, Order, Toward, from_word, lane_of, to_word};
-pub use self::ops::{Half, Middle, Short, Sign, Tiny, VectorBin, VectorUn};
+pub use self::ops::{Half, Middle, Short, Tiny, VectorBin, VectorUn};
 
 mod packed;
 pub use self::packed::{Packed};

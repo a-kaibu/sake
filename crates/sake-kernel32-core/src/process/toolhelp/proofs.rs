@@ -1,7 +1,7 @@
 //! 写しの旗・位置の進め方・名前の欄の証明。
 
 use super::calls::{Checked, checked};
-use super::{SnapshotKey, contents, step};
+use super::{Walk, SnapshotKey, contents, step};
 use sake_winapi::error::WinError;
 
 /// 写しを作れる旗は TH32CS_SNAPPROCESS と TH32CS_SNAPMODULE の一つか両方に、TH32CS_INHERIT を足してもよいもの。任意の旗。
@@ -24,14 +24,14 @@ fn toolhelp_positions() {
     let count: usize = kani::any();
     let next: usize = kani::any();
     let first: bool = kani::any();
-    let stepped = step(count, next, first);
+    let stepped = step(count, next, if first { Walk::First } else { Walk::Next });
     let at = if first { 0 } else { next };
     match stepped.shown {
         Some(shown) => assert!(shown == at && shown < count && stepped.next == shown + 1),
         None => assert!(at >= count && stepped.next == at),
     }
     if first {
-        assert_eq!(stepped, step(count, kani::any(), true));
+        assert_eq!(stepped, step(count, kani::any(), Walk::First));
     }
 }
 

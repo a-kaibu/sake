@@ -1,7 +1,7 @@
 //! 重ねるウィンドウの指定の関数の性質。
 
 use proptest::prelude::*;
-use sake_gdi32_core::windowed::layered::Blend;
+use sake_gdi32_core::windowed::layered::{Blend, Seen};
 use sake_gdi32_core::windowed::{Reach, WindowSurfaces};
 use sake_geom::Rect;
 use sake_host::screen::{Screen, Viewer};
@@ -74,6 +74,6 @@ proptest! {
         surfaces.blend(WINDOW, Blend { key: 0, alpha, flags: 2 });
         let held = surfaces.layering(WINDOW);
         prop_assert_eq!(relayer(&mut windows, &mut surfaces, WINDOW, asked), layered != asked);
-        prop_assert_eq!(surfaces.layering(WINDOW), if layered == asked { held } else { asked.then_some(None) });
+        prop_assert_eq!(surfaces.layering(WINDOW), if layered == asked { held } else if asked { Seen::Unset } else { Seen::Plain });
     }
 }

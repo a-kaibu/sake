@@ -24,6 +24,10 @@ use crate::word::FALSE;
 #[cfg(test)]
 mod tests;
 
+/// ハンドルは実行ファイルとゲストの DLL のどちらの基底でも、データファイルのハンドルでもない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotModule;
+
 /// 読み込まれたイメージの資源。
 pub trait Images {
     /// 実行ファイルの基底。
@@ -32,8 +36,11 @@ pub trait Images {
     /// 既定の ANSI コードページ。
     fn code_page(&self) -> CodePage;
 
-    /// ハンドル `module` のイメージの資源 (無いイメージは `None`、資源のディレクトリが無ければ中が `None`)。
-    fn resources_of(&self, module: u32) -> Option<Option<&Resources>>;
+    /// ハンドル `module` のイメージの資源 (資源のディレクトリが無ければ `None`)。
+    ///
+    /// # Errors
+    /// イメージのハンドルでなければ [`NotModule`]。
+    fn resources_of(&self, module: u32) -> Result<Option<&Resources>, NotModule>;
 }
 
 /// 資源の関数の触る所。
@@ -111,9 +118,9 @@ pub fn lookup(images: &dyn Images, module: u32, (kind, name): (&Key, &Key), want
     let module = based(images, module);
     let screen = Screen(u16::clamped(Word(locale_of(images.code_page())).low()));
     let resources = match images.resources_of(module) {
-        Some(Some(resources)) => resources,
-        Some(None) => return Ok(Err(WinError::RESOURCE_DATA_NOT_FOUND)),
-        None => return Err(refused(Kernel32Case::NotImageHandle)),
+        Ok(Some(resources)) => resources,
+        Ok(None) => return Ok(Err(WinError::RESOURCE_DATA_NOT_FOUND)),
+        Err(NotModule) => return Err(refused(Kernel32Case::NotImageHandle)),
     };
     if !resources.has_kind(kind) {
         return Ok(Err(WinError::RESOURCE_TYPE_NOT_FOUND));
@@ -140,7 +147,7 @@ pub fn lookup(images: &dyn Images, module: u32, (kind, name): (&Key, &Key), want
 /// - 後: その資源の在りか @test(sake::guests findres::the_default_host_matches_windows)
 fn located(images: &dyn Images, module: u32, info: u32) -> Option<Data> {
     let module = based(images, module);
-    let resources = images.resources_of(module).flatten()?;
+    let resources = images.resources_of(module).ok().flatten()?;
     let start = origin(module);
     let entry = (info >= start).then(|| Offset { base: info, offset: start }.back())?;
     resources.all().flat_map(|(_, languages)| languages).find(|data| data.entry == entry).copied()
@@ -200,7 +207,7 @@ pub fn find_resource_ex_w(state: &mut dyn Modules, (module, kind, name, language
 ///
 /// # Errors
 /// 扱わない使い方。
-pub fn load_resource(state: &mut dyn Modules, (module, info): (Hinstance, Hrsrc)) -> Result<Answer, Halt> {
+pub fn load_resource(state: &dyn Modules, (module, info): (Hinstance, Hrsrc)) -> Result<Answer, Halt> {
     // NULL の HRSRC は ERROR_INVALID_PARAMETER で NULL (guest/findres.golden の load.null)。
     if info.0 == 0 {
         return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0));
@@ -215,7 +222,7 @@ pub fn load_resource(state: &mut dyn Modules, (module, info): (Hinstance, Hrsrc)
 ///
 /// # Errors
 /// 扱わない使い方。
-pub fn sizeof_resource(state: &mut dyn Modules, (module, info): (Hinstance, Hrsrc)) -> Result<Answer, Halt> {
+pub fn sizeof_resource(state: &dyn Modules, (module, info): (Hinstance, Hrsrc)) -> Result<Answer, Halt> {
     let data = located(state, module.0, info.0).ok_or(refused(Kernel32Case::NotResourceLeaf))?;
     Ok(Answer::new(data.size))
 }

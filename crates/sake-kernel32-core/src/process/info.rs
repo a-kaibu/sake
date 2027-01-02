@@ -97,7 +97,7 @@ pub struct CommandLines {
 ///
 /// # Errors
 /// 無し。
-pub fn get_command_line_a(state: &mut dyn ProcessFacts, (): ()) -> Result<Answer, Halt> {
+pub fn get_command_line_a(state: &dyn ProcessFacts, (): ()) -> Result<Answer, Halt> {
     Ok(Answer::new(state.command_lines().narrow))
 }
 
@@ -105,7 +105,7 @@ pub fn get_command_line_a(state: &mut dyn ProcessFacts, (): ()) -> Result<Answer
 ///
 /// # Errors
 /// 無し。
-pub fn get_command_line_w(state: &mut dyn ProcessFacts, (): ()) -> Result<Answer, Halt> {
+pub fn get_command_line_w(state: &dyn ProcessFacts, (): ()) -> Result<Answer, Halt> {
     Ok(Answer::new(state.command_lines().wide))
 }
 

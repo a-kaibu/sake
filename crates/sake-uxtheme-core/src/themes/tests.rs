@@ -40,7 +40,7 @@ proptest! {
             } else {
                 prop_assert_eq!(answer, Err(Halt::Refused(UxthemeCase::UnmeasuredAppMode.into())));
             }
-            prop_assert_eq!(should_apps_use_dark_mode(&mut themes, ()), Ok(Answer::new(u32::from(held == 2))));
+            prop_assert_eq!(should_apps_use_dark_mode(&themes, ()), Ok(Answer::new(u32::from(held == 2))));
         }
     }
 

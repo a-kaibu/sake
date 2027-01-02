@@ -1,5 +1,6 @@
 //! SSE3 の、二つの 128 ビットの値から一つを作る命令の番号。
 
+use sake_isa::Alignment;
 use crate::ieee::Size;
 use crate::inst::sse::{Sse, Sse3, Way, Xmm};
 
@@ -32,5 +33,5 @@ pub(super) const fn sse3(prefix: Mandatory, opcode: u8) -> Option<Sse3> {
     ensures cur: Cursor[len, #out], at <= out, ok => at < out)]
 pub(super) fn unaligned_load(cur: &mut Cursor<'_>, prefixes: &Prefixes) -> Result<Sse, DecodeError> {
     let (reg, rm) = modrm(cur, prefixes)?;
-    Ok(Sse::Move { aligned: false, way: Way::Load, xmm: reg, other: Xmm::Mem(rm.mem()?) })
+    Ok(Sse::Move { alignment: Alignment::Any, way: Way::Load, xmm: reg, other: Xmm::Mem(rm.mem()?) })
 }

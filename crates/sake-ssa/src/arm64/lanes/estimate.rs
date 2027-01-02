@@ -1,5 +1,6 @@
 //! 整数の逆数の見積もり (URECPE・URSQRTE) と、符号を混ぜた飽和の足し算 (SUQADD・USQADD)。
 
+use sake_isa::{Sign, Fraction};
 use sake_arm64::bits::ones;
 use sake_arm64::inst::{Lane, Shape};
 use sake_cpu::inst::sse::Shift;
@@ -20,7 +21,7 @@ impl ArmExec<'_> {
             let bit = self.all(Lane::S, 1u64.wrapping_shl(at));
             let tried = self.both(VectorBin::Or, best, bit);
             let spent = cost(self, tried);
-            let over = self.over(false, Lane::S, spent, limit);
+            let over = self.over(Sign::Unsigned, Lane::S, spent, limit);
             best = self.packed(Packed::Pick(over, [best, tried]));
         }
         best
@@ -30,14 +31,14 @@ impl ArmExec<'_> {
     fn rounded(&mut self, quotient: V128) -> V128 {
         let one = self.all(Lane::S, 1);
         let value = self.both(VectorBin::Add(width(Lane::S)), quotient, one);
-        self.right(false, Lane::S, value, 1, false)
+        self.right(Sign::Unsigned, Lane::S, value, 1, Fraction::Cut)
     }
 
     /// 仮数の見積もりを上位へ置き、引数 `scaled` が `least` より小さい要素は全て 1 にする。
     fn fixed_point(&mut self, estimate: V128, scaled: V128, least: u64) -> V128 {
         let value = self.moved(Shift::Left, Lane::S, estimate, 23);
         let least = self.all(Lane::S, least);
-        let small = self.over(false, Lane::S, least, scaled);
+        let small = self.over(Sign::Unsigned, Lane::S, least, scaled);
         self.both(VectorBin::Or, value, small)
     }
 
@@ -57,7 +58,7 @@ impl ArmExec<'_> {
         let even = self.both(VectorBin::Sub(width(Lane::S)), odd, one);
         let even = self.both(VectorBin::Or, even, two);
         let limit = self.all(Lane::S, 255);
-        let high = self.over(false, Lane::S, scaled, limit);
+        let high = self.over(Sign::Unsigned, Lane::S, scaled, limit);
         let middle = self.packed(Packed::Pick(high, [even, odd]));
         let root = self.largest(0x0FFF_FFFF, |exec, b| {
             let square = exec.product(Lane::S, b, b);
@@ -75,36 +76,36 @@ impl ArmExec<'_> {
 
     /// URECPE: 0.5 より小さい要素は全て 1。
     pub(super) fn integer_reciprocal(&mut self, n: V128) -> V128 {
-        let scaled = self.right(false, Lane::S, n, 23, false);
+        let scaled = self.right(Sign::Unsigned, Lane::S, n, 23, Fraction::Cut);
         let estimate = self.reciprocal_digits(scaled);
         self.fixed_point(estimate, scaled, 256)
     }
 
     /// URSQRTE: 0.25 より小さい要素は全て 1。
     pub(super) fn integer_root(&mut self, n: V128) -> V128 {
-        let scaled = self.right(false, Lane::S, n, 23, false);
+        let scaled = self.right(Sign::Unsigned, Lane::S, n, 23, Fraction::Cut);
         let estimate = self.root_digits(scaled);
         self.fixed_point(estimate, scaled, 128)
     }
 
-    /// 符号つきの `old` に符号なしの `n` を足す (`signed`) か、符号なしの `old` に符号つきの `n` を足して飽和する。
-    pub(super) fn add_mixed(&mut self, signed: bool, shape: Shape, old: V128, n: V128) -> V128 {
+    /// 符号つきの `old` に符号なしの `n` を足す (`sign` が `Signed`) か、符号なしの `old` に符号つきの `n` を足して飽和する。
+    pub(super) fn add_mixed(&mut self, sign: Sign, shape: Shape, old: V128, n: V128) -> V128 {
         let lane = shape.lane;
         let sum = self.both(VectorBin::Add(width(lane)), old, n);
-        if signed {
+        if sign.is_signed() {
             // 符号なしの値を足すので、溢れるのは上だけ。最大の値までの残り (符号なしで表せる) より多ければ溢れる。
             let most = self.all(lane, ones(lane.bits().wrapping_sub(1)));
             let room = self.both(VectorBin::Sub(width(lane)), most, old);
-            let over = self.over(false, lane, n, room);
+            let over = self.over(Sign::Unsigned, lane, n, room);
             self.raise(shape, over);
             return self.packed(Packed::Pick(over, [most, sum]));
         }
         // 正の値を足せば桁上がりで溢れ、負の値を足せばその大きさが old より大きいと 0 を下回る。
-        let negative = self.right(true, lane, n, lane.bits().wrapping_sub(1), false);
-        let carried = self.over(false, lane, old, sum);
+        let negative = self.right(Sign::Signed, lane, n, lane.bits().wrapping_sub(1), Fraction::Cut);
+        let carried = self.over(Sign::Unsigned, lane, old, sum);
         let over = self.both(VectorBin::AndNot, carried, negative);
         let taken = self.each(VectorUn::Neg(width(lane)), n);
-        let below = self.over(false, lane, taken, old);
+        let below = self.over(Sign::Unsigned, lane, taken, old);
         let under = self.both(VectorBin::And, below, negative);
         let clamped = self.both(VectorBin::Or, over, under);
         self.raise(shape, clamped);

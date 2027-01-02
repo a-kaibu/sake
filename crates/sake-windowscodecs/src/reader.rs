@@ -16,6 +16,7 @@ use sake_image::{Container, Entry, Kind, Place};
 use super::Windowscodecs;
 pub(super) use sake_windowscodecs_core::metadata::state::{Asked, MetaReader, Source};
 use sake::win::step::Guest;
+use sake_windowscodecs_core::incoming::sniffing::Sniffing;
 use sake_windowscodecs_core::metadata::calls;
 use sake_windowscodecs_core::metadata::query;
 pub(super) use sake_windowscodecs_core::metadata::listing::Stir;
@@ -88,7 +89,7 @@ pub(super) fn stirred(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, s
     let read = stir.reached.is_some_and(|reached| reached != 0) && !(container == Container::Gif && stir.listing);
     // 塊の読み手を作ると、次にゲームの流れから作るデコーダーの名乗りの大きさが変わる。
     if stir.named || read {
-        let sniffing = ctx.dll().sniffing.read();
+        let sniffing = Sniffing::read();
         ctx.dll_mut().sniffing = sniffing;
     }
     if (stir.named || read) && !ctx.dll().stirred {

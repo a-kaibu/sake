@@ -254,7 +254,7 @@ fn blit_fast(state: &mut Surfaces<'_>, (this, source): (u32, u32), at: Point<u32
     }
     let (width, height) = from.size();
     let Some(to) = Rect::at(at, Size { width, height }).filter(|to| target.plane.contains(*to)) else { return Ok(Outcome::of(DDERR_INVALIDRECT)) };
-    let Some(key) = fast_key(flags, origin.key) else { return Ok(Outcome::of(DDERR_INVALIDPARAMS)) };
+    let Ok(key) = fast_key(flags, origin.key) else { return Ok(Outcome::of(DDERR_INVALIDPARAMS)) };
     if target.clipper.is_some() {
         return Ok(Outcome::of(DDERR_BLTFASTCANTCLIP));
     }

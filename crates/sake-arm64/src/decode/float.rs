@@ -1,5 +1,6 @@
 //! 一つの値の浮動小数点の命令の解読。
 
+use sake_isa::Sign;
 use super::{cond, reg, size};
 use crate::bits::{field, field5, flag, ones, wide, wide128};
 use crate::fp::{Extreme, Fixed, Precision, Rounding};
@@ -135,7 +136,7 @@ const fn fixed(word: u32, precision: Precision) -> Option<Inst> {
     if fraction > size.bits() {
         return None;
     }
-    let form = Fixed { size, signed: !flag(word, 16), fraction };
+    let form = Fixed { size, sign: Sign::from_unsigned_bit(flag(word, 16)), fraction };
     Some(Inst::Float(match (field(word, 19, 2), field(word, 17, 2)) {
         (0, 1) => Float::FromGpr { precision, from: form, rd: vreg(word, 0), rn: reg(word, 5) },
         (3, 0) => Float::ToGpr { precision, to: form, rounding: Rounding::Zero, rd: reg(word, 0), rn: vreg(word, 5) },
@@ -146,7 +147,7 @@ const fn fixed(word: u32, precision: Precision) -> Option<Inst> {
 /// 汎用レジスタの整数との変換と、ビットのままの写し。
 const fn integer(word: u32, precision: Precision) -> Option<Inst> {
     let size = size(word);
-    let form = Fixed { size, signed: !flag(word, 16), fraction: 0 };
+    let form = Fixed { size, sign: Sign::from_unsigned_bit(flag(word, 16)), fraction: 0 };
     let lane = match (size, precision) {
         (Size::W, Precision::Single) => Some(Lane::S),
         (Size::X, Precision::Double) => Some(Lane::D),

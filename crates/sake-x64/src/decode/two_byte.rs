@@ -1,5 +1,6 @@
 //! 0x0F で始まる 2 バイトの命令の番号の続き。
 
+use sake_isa::Sign;
 use sake_cpu::alu::Cond;
 use sake_cpu::decode::Cursor;
 use sake_cpu::decode::mmx::touches_mm;
@@ -105,7 +106,7 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, rip: u64) -> R
         0xB6 | 0xB7 | 0xBE | 0xBF => {
             let from = if opcode & 1 == 0 { Width::W8 } else { Width::W16 };
             let modrm = modrm(cur, prefixes)?;
-            Op::MovExtend { signed: opcode >= 0xBE, width: wide, from, dst: modrm.full(), src: modrm.place(prefixes, from) }
+            Op::MovExtend { sign: Sign::from_unsigned_bit(opcode < 0xBE), width: wide, from, dst: modrm.full(), src: modrm.place(prefixes, from) }
         }
         0xB8 if prefixes.rep == Rep::Rep => {
             let modrm = modrm(cur, prefixes)?;

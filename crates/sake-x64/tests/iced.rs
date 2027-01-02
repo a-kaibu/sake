@@ -46,8 +46,8 @@ fn rejected(bytes: &[u8], rip: u64) -> bool {
 }
 
 /// sake の CPUID が名乗らない拡張の命令 (iced-x86 の機能の名前)。その拡張の無い CPU と同じく #UD にする。
-const ABSENT: [&str; 40] = [
-    "CET_SS", "CLZERO", "D3NOW", "FRED", "HLE_or_RTM", "INVLPGB", "LKGS", "MCOMMIT", "MONITOR", "MONITORX", "MSRLIST", "OSS", "PADLOCK_ACE",
+const ABSENT: [&str; 41] = [
+    "CET_SS", "CLZERO", "D3NOW", "D3NOWEXT", "FRED", "HLE_or_RTM", "INVLPGB", "LKGS", "MCOMMIT", "MONITOR", "MONITORX", "MSRLIST", "OSS", "PADLOCK_ACE",
     "PADLOCK_GMI", "PADLOCK_PHE", "PADLOCK_RNG", "PADLOCK_UNDOC", "PCONFIG", "PKU", "RDPRU", "RDTSCP", "RMPQUERY", "RTM", "SERIALIZE", "SEV_ES",
     "SEV_SNP", "SGX1", "SKINIT_or_SVM", "SMAP", "SMM", "SMX", "SSE4A", "SVM", "TDX", "TSE", "TSXLDTRK", "UINTR", "VMX", "WRMSRNS", "XSAVE",
 ];
@@ -96,6 +96,13 @@ fn every_prefixed_two_byte_opcode_agrees_with_iced_at_every_length() {
             }
         }
     }
+    assert_agrees(&found);
+}
+
+/// 演算を最後のバイトで選ぶ 3DNow! (0F 0F) の、全ての演算。
+#[test]
+fn every_3dnow_operation_agrees_with_iced() {
+    let found: Vec<String> = (0..=u8::MAX).filter_map(|operation| mismatch(&[0x0F, 0x0F, 0xC1, operation], 0x1_4000_1000)).collect();
     assert_agrees(&found);
 }
 

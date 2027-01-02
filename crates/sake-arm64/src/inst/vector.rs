@@ -1,5 +1,6 @@
 //! 要素ごとの整数の命令。
 
+use sake_isa::{Sign, Fraction};
 use super::AddSub;
 use crate::fp::Precision;
 use crate::state::Vreg;
@@ -104,7 +105,7 @@ pub enum Vector {
         /// 演算。
         op: LaneOp,
         /// 要素を符号つきで読むか。
-        signed: bool,
+        sign: Sign,
         /// 結果の形。
         shape: Shape,
         /// 書き込み先。
@@ -119,7 +120,7 @@ pub enum Vector {
         /// 演算。
         op: LaneOp,
         /// 要素を符号つきで読むか。
-        signed: bool,
+        sign: Sign,
         /// 結果の形。
         shape: Shape,
         /// 書き込み先。
@@ -134,7 +135,7 @@ pub enum Vector {
         /// 演算。
         op: LaneOp,
         /// 要素を符号つきで読むか。
-        signed: bool,
+        sign: Sign,
         /// 元の形。
         shape: Shape,
         /// 書き込み先。
@@ -145,7 +146,7 @@ pub enum Vector {
     /// 全ての要素の、二倍の幅での和 (SADDLV・UADDLV)。
     AcrossLong {
         /// 要素を符号つきで読むか。
-        signed: bool,
+        sign: Sign,
         /// 元の形。
         shape: Shape,
         /// 書き込み先。
@@ -156,7 +157,7 @@ pub enum Vector {
     /// 隣どうしの、二倍の幅での和 (SADDLP・SADALP など)。
     PairsLong {
         /// 要素を符号つきで読むか。
-        signed: bool,
+        sign: Sign,
         /// 元の値に足すか。
         accumulate: bool,
         /// 元の形。
@@ -195,7 +196,7 @@ pub enum Vector {
         /// 飽和の仕方。無ければ下位を取る。
         saturate: Option<Saturate>,
         /// 丸めるか。
-        round: bool,
+        fraction: Fraction,
         /// ずらす量。
         amount: u32,
         /// 結果の形。
@@ -212,7 +213,7 @@ pub enum Vector {
         /// 演算。
         op: AddSub,
         /// 丸めるか。
-        round: bool,
+        fraction: Fraction,
         /// 結果の形。
         shape: Shape,
         /// 書き込み先の上半分に書き、下半分を残すか。
@@ -227,7 +228,7 @@ pub enum Vector {
     /// 広げて左へずらす (SSHLL・USHLL・SHLL)。
     Widen {
         /// 符号で広げるか。
-        signed: bool,
+        sign: Sign,
         /// ずらす量。
         amount: u32,
         /// 元の形。
@@ -244,7 +245,7 @@ pub enum Vector {
         /// 演算。
         op: LongOp,
         /// 要素を符号つきで読むか。
-        signed: bool,
+        sign: Sign,
         /// 元の形。
         shape: Shape,
         /// 元の上半分を使うか (二つ目が一つの要素なら、その要素は変わらない)。
@@ -261,7 +262,7 @@ pub enum Vector {
         /// 演算。
         op: AddSub,
         /// 符号で広げるか。
-        signed: bool,
+        sign: Sign,
         /// 二つ目の形。
         shape: Shape,
         /// 二つ目の上半分を使うか。

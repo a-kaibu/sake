@@ -1,5 +1,7 @@
 //! 一覧の写しと、その項目のバイトの性質。
 
+use crate::process::toolhelp::Walk;
+use crate::process::toolhelp::Closed;
 use proptest::prelude::*;
 
 use super::{Loaded, NAME_LEN, Running, SnapshotKey, Snapshots, entry_bytes, file_name, numbers, terminated, wide_entry_bytes};
@@ -35,18 +37,18 @@ proptest! {
             let which = usize::from(second);
             let list = if second { &other } else { &one };
             let here = if first { 0 } else { at[which] };
-            prop_assert_eq!(snapshots.process(keys[which], first), Some(list.get(here).cloned()));
+            prop_assert_eq!(snapshots.process(keys[which], if first { Walk::First } else { Walk::Next }), Ok(list.get(here).cloned()));
             at[which] = here.saturating_add(usize::from(here < list.len()));
         }
         for (at, module) in modules.iter().enumerate() {
-            prop_assert_eq!(snapshots.module(keys[0], at == 0), Some(Some(module.clone())));
+            prop_assert_eq!(snapshots.module(keys[0], if at == 0 { Walk::First } else { Walk::Next }), Ok(Some(module.clone())));
         }
-        prop_assert_eq!(snapshots.module(keys[0], modules.is_empty()), Some(None));
-        prop_assert_eq!(snapshots.module(keys[1], true), Some(None));
+        prop_assert_eq!(snapshots.module(keys[0], if modules.is_empty() { Walk::First } else { Walk::Next }), Ok(None));
+        prop_assert_eq!(snapshots.module(keys[1], Walk::First), Ok(None));
         snapshots.close(keys[0]);
-        prop_assert_eq!(snapshots.process(keys[0], true), None);
-        prop_assert_eq!(snapshots.module(keys[0], true), None);
-        prop_assert_eq!(snapshots.process(keys[1], true), Some(other.first().cloned()));
+        prop_assert_eq!(snapshots.process(keys[0], Walk::First), Err(Closed));
+        prop_assert_eq!(snapshots.module(keys[0], Walk::First), Err(Closed));
+        prop_assert_eq!(snapshots.process(keys[1], Walk::First), Ok(other.first().cloned()));
     }
 
     /// 項目のバイトは決まった位置に欄を持ち、名前は欄に収まる所までと終わりの 0。

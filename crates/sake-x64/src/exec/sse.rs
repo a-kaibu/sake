@@ -1,6 +1,6 @@
 //! SSE・SSE2 の命令の作用。値の計算は sake-cpu の [`Mxcsr`](sake_cpu::sse::Mxcsr) と欄の関数が行い、ここではオペランドを読み書きする。
 
-use sake_isa::Operands;
+use sake_isa::{Operands, Alignment};
 use sake_num::{Absent, OrAbsent as _};
 use sake_cpu::f80::Exceptions;
 use sake_cpu::ieee::{IntWidth, Size};
@@ -31,21 +31,21 @@ fn low(value: u128) -> u64 {
 
 impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// XMM のメモリのオペランドの番地。
-    pub(super) fn simd_address(&self, mem: MemRef, bytes: u8, aligned: bool) -> Result<Addr64, Exit> {
+    pub(super) fn simd_address(&self, mem: MemRef, bytes: u8, alignment: Alignment) -> Result<Addr64, Exit> {
         // 揃っていない番地の例外は、正準でない番地の例外 (スタックなら #SS) より先。揃った番地の 16 バイトは正準の範囲の境を跨がない。
-        if aligned && !linear(self.old, self.next.rip, mem).is_multiple_of(16) {
+        if alignment == Alignment::Sixteen && !linear(self.old, self.next.rip, mem).is_multiple_of(16) {
             return Err(Exit::Trap(Trap::Protection));
         }
         address_of(self.old, self.next.rip, mem, bytes)
     }
 
     /// オペランドを読む: レジスタなら 128 ビット全て、メモリなら `bytes` バイト (上は 0)。
-    #[flux_rs::spec(fn(&mut Self, Xmm, bytes: u8{bytes <= 16}, bool) -> Result<u128, Exit>)]
-    pub(super) fn xmm(&mut self, src: Xmm, bytes: u8, aligned: bool) -> Result<u128, Exit> {
+    #[flux_rs::spec(fn(&mut Self, Xmm, bytes: u8{bytes <= 16}, Alignment) -> Result<u128, Exit>)]
+    pub(super) fn xmm(&mut self, src: Xmm, bytes: u8, alignment: Alignment) -> Result<u128, Exit> {
         match src {
             Xmm::Reg(reg) => Ok(self.old.xmm(reg)),
             Xmm::Mem(mem) => {
-                let addr = self.simd_address(mem, bytes, aligned)?;
+                let addr = self.simd_address(mem, bytes, alignment)?;
                 let mut data = [0; 16];
                 self.load_bytes(addr, data.get_mut(..usize::from(bytes)).absent(Absent::PastEnd, &mut []))?;
                 Ok(u128::from_le_bytes(data))
@@ -54,12 +54,12 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     }
 
     /// レジスタなら 128 ビットの `value` を、メモリなら下の `bytes` バイトを書く。
-    #[flux_rs::spec(fn(&mut Self, Xmm, u128, u8, bool) -> Result<Done, Exit>)]
-    fn put_xmm(&mut self, dst: Xmm, value: u128, bytes: u8, aligned: bool) -> Result<Done, Exit> {
+    #[flux_rs::spec(fn(&mut Self, Xmm, u128, u8, Alignment) -> Result<Done, Exit>)]
+    fn put_xmm(&mut self, dst: Xmm, value: u128, bytes: u8, alignment: Alignment) -> Result<Done, Exit> {
         match dst {
             Xmm::Reg(reg) => Ok(self.set_xmm(reg, value)),
             Xmm::Mem(mem) => {
-                let addr = self.simd_address(mem, bytes, aligned)?;
+                let addr = self.simd_address(mem, bytes, alignment)?;
                 Ok(Done::store(Some(Store::wide(addr, value, bytes))))
             }
         }
@@ -92,21 +92,21 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// - 失敗: 変えうる self — 写しの上の途中の変更と Bus の失敗の理由。step は誤りのとき写しを捨てる (#XM では MXCSR だけを書く)
     pub(super) fn sse(&mut self, op: Sse) -> Result<Done, Exit> {
         match op {
-            Sse::Move { aligned, way, xmm, other } => match way {
+            Sse::Move { alignment, way, xmm, other } => match way {
                 Way::Load => {
-                    let value = self.xmm(other, 16, aligned)?;
+                    let value = self.xmm(other, 16, alignment)?;
                     Ok(self.set_xmm(xmm, value))
                 }
-                Way::Store => self.put_xmm(other, self.old.xmm(xmm), 16, aligned),
+                Way::Store => self.put_xmm(other, self.old.xmm(xmm), 16, alignment),
             },
             Sse::MoveScalar { size, way, xmm, other } => self.move_scalar(size, way, xmm, other),
             Sse::MoveHalf { half, xmm, other } => self.move_half(half, xmm, other),
             Sse::MoveQuad { way, xmm, other } => match way {
                 Way::Load => {
-                    let value = low(self.xmm(other, 8, false)?);
+                    let value = low(self.xmm(other, 8, Alignment::Any)?);
                     Ok(self.set_xmm(xmm, u128::from(value)))
                 }
-                Way::Store => self.put_xmm(other, u128::from(low(self.old.xmm(xmm))), 8, false),
+                Way::Store => self.put_xmm(other, u128::from(low(self.old.xmm(xmm))), 8, Alignment::Any),
             },
             Sse::FromInt { width, xmm, src } => {
                 let value = self.read(width, src)?;
@@ -114,7 +114,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             }
             Sse::ToInt { width, dst, xmm } => self.put(width, dst, low(self.old.xmm(xmm))),
             Sse::Binary { op, dst, src } => {
-                let b = self.xmm(src, op.bytes(), op.bytes() == 16)?;
+                let b = self.xmm(src, op.bytes(), Alignment::of_operand(op.bytes()))?;
                 self.binary(op, dst, b)
             }
             Sse::Extended { op, dst, src } => self.extended(op, dst, src),
@@ -131,10 +131,10 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
                 let bits = self.vector.of(self.old).mxcsr.from_int(size, i64::from_ne_bytes(value.to_ne_bytes())).map_err(simd_error)?;
                 Ok(self.set_xmm(dst, with_lane(self.old.xmm(dst), scalar(size).1, 0, bits)))
             }
-            Sse::ConvertToInt { size, truncate, width, dst, src } => {
-                let bits = low(self.xmm(src, scalar(size).0, false)?);
+            Sse::ConvertToInt { size, fraction, width, dst, src } => {
+                let bits = low(self.xmm(src, scalar(size).0, Alignment::Any)?);
                 let to = if width == Width::W64 { IntWidth::Qword } else { IntWidth::Dword };
-                let value = self.vector.of(self.old).mxcsr.to_int(size, truncate, bits, to).map_err(simd_error)?;
+                let value = self.vector.of(self.old).mxcsr.to_int(size, fraction, bits, to).map_err(simd_error)?;
                 Ok(self.set_whole(dst, value))
             }
             Sse::MoveMask { lane, dst, src } => Ok(self.set_whole(dst, u64::from(move_mask(lane, self.old.xmm(src))))),
@@ -241,10 +241,10 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             (Way::Load, Xmm::Reg(src)) => Ok(self.set_xmm(xmm, merged(self.old.xmm(xmm), self.old.xmm(src)))),
             (Way::Store, Xmm::Reg(dst)) => Ok(self.set_xmm(dst, merged(self.old.xmm(dst), self.old.xmm(xmm)))),
             (Way::Load, Xmm::Mem(_)) => {
-                let value = self.xmm(other, bytes, false)?;
+                let value = self.xmm(other, bytes, Alignment::Any)?;
                 Ok(self.set_xmm(xmm, value))
             }
-            (Way::Store, Xmm::Mem(_)) => self.put_xmm(other, self.old.xmm(xmm), bytes, false),
+            (Way::Store, Xmm::Mem(_)) => self.put_xmm(other, self.old.xmm(xmm), bytes, Alignment::Any),
         }
     }
 
@@ -257,16 +257,16 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
                     Xmm::Mem(_) => 0,
                     Xmm::Reg(_) => u32::from(half == Half::LoadLow),
                 };
-                let value = lane(self.xmm(other, 8, false)?, Lane::Q, from);
+                let value = lane(self.xmm(other, 8, Alignment::Any)?, Lane::Q, from);
                 Ok(self.set_xmm(xmm, with_lane(old, Lane::Q, u32::from(half == Half::LoadHigh), value)))
             }
-            Half::StoreLow | Half::StoreHigh => self.put_xmm(other, u128::from(lane(old, Lane::Q, u32::from(half == Half::StoreHigh))), 8, false),
+            Half::StoreLow | Half::StoreHigh => self.put_xmm(other, u128::from(lane(old, Lane::Q, u32::from(half == Half::StoreHigh))), 8, Alignment::Any),
         }
     }
 
     /// COMISS・UCOMISS・COMISD・UCOMISD。
     fn compare_flags(&mut self, size: Size, signaling: bool, a: XmmReg, b: Xmm) -> Result<Done, Exit> {
-        let b = self.xmm(b, scalar(size).0, false)?;
+        let b = self.xmm(b, scalar(size).0, Alignment::Any)?;
         let update = self.vector.of(self.old).mxcsr.compare_flags(size, signaling, Operands { a: self.old.xmm(a), b }).map_err(simd_error)?;
         self.flags(update);
         Ok(Done::NOTHING)

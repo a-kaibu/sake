@@ -1,9 +1,10 @@
 //! 整数の語と浮動小数の要素の間の変換。
 
+use sake_isa::Sign;
 use sake_cpu::ieee::{self, IntWidth, Mode, Size};
 use sake_cpu::inst::sse::Lane;
 use sake_cpu::sse::lanes::{lane, signed};
-use crate::ir::vector::ops::{Sign, build};
+use crate::ir::vector::ops::build;
 use super::{Change, Layout, SIZES, exponent_of, is_nan, lane_of, layout, settled, sign_of};
 
 /// 64 ビットの整数 `value` を大きさ `size` へ丸めた値。

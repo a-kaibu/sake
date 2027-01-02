@@ -1,5 +1,6 @@
 //! 整数の演算、並べ替え、移動の形。
 
+use sake_isa::Fraction;
 use super::Sse3;
 use crate::ieee::Size;
 use crate::state::RegBits;
@@ -25,12 +26,12 @@ pub enum Convert {
     Packed(Size),
     /// CVTDQ2PS: 整数 4 つから単精度 4 つ。
     IntsToSingles,
-    /// CVTPS2DQ・CVTTPS2DQ: 単精度 4 つから整数 4 つ (`truncate` なら 0 の方向)。
-    SinglesToInts(bool),
+    /// CVTPS2DQ・CVTTPS2DQ: 単精度 4 つから整数 4 つ (小数部を捨てるか丸めるか)。
+    SinglesToInts(Fraction),
     /// CVTDQ2PD: 下位の整数 2 つから倍精度 2 つ。
     IntsToDoubles,
-    /// CVTPD2DQ・CVTTPD2DQ: 倍精度 2 つから下位の整数 2 つ (上は 0、`truncate` なら 0 の方向)。
-    DoublesToInts(bool),
+    /// CVTPD2DQ・CVTTPD2DQ: 倍精度 2 つから下位の整数 2 つ (上は 0、小数部を捨てるか丸めるか)。
+    DoublesToInts(Fraction),
 }
 
 /// 整数の欄の幅。

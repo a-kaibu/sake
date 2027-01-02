@@ -69,6 +69,15 @@ pub const fn query(command: u32) -> Option<Query> {
     }
 }
 
+/// PID の名前空間の一つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PidSpace {
+    /// 始めのもの。
+    Initial,
+    /// この番号の、後から作ったもの。
+    Made(u32),
+}
+
 /// 問いの答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reply {
@@ -76,8 +85,8 @@ pub enum Reply {
     Value(u32),
     /// 持ち主の利用者の名前空間を開いた記述子を返す。
     OpenOwner,
-    /// この番号の PID の名前空間 (`None` は始めのもの) を開いた記述子を返す。
-    OpenPids(Option<u32>),
+    /// この PID の名前空間を開いた記述子を返す。
+    OpenPids(PidSpace),
     /// この利用者の番号を、引数の番地へ書く。
     WriteUser(u32),
 }
@@ -89,8 +98,8 @@ pub struct Relation {
     pub visible: bool,
     /// 利用者の名前空間を作った利用者の、呼んだプロセスから見た番号。
     pub owner_user: u32,
-    /// PID の名前空間の親が、呼んだプロセスの名前空間かその中か。
-    pub parent_pids: Option<Option<u32>>,
+    /// PID の名前空間の親。呼んだプロセスの名前空間でもその中でもなければ `None`。
+    pub parent_pids: Option<PidSpace>,
 }
 
 /// `kind` の名前空間への問い `query` の答え。
