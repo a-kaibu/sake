@@ -47,6 +47,28 @@ static void take_last_input(void) {
     SendInput(2, keys, sizeof keys[0]);
 }
 
+/* WM_MOUSEACTIVATE の wparam (一番上の窓) は名前で書き、WM_CTLCOLORBTN の DC とハンドル (実行のたびに変わる) は書かない。 */
+static LRESULT CALLBACK push_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    LRESULT result;
+    name_first(hwnd);
+    if (msg == 0x0135u) {
+        return DefWindowProcA(hwnd, msg, wparam, lparam);
+    }
+    if (msg != 0x0021u || !logging) {
+        return log_proc(hwnd, msg, wparam, lparam);
+    }
+    indent();
+    put_window("proc", hwnd);
+    put_value(" msg", msg);
+    put_window(" window", (HWND)wparam);
+    put_value(" lparam", (DWORD)lparam);
+    put("\r\n");
+    depth++;
+    result = DefWindowProcA(hwnd, msg, wparam, lparam);
+    leave(hwnd, msg, lparam, result);
+    return result;
+}
+
 static void button(DWORD flags) {
     static MOUSE_INPUT input;
     input.flags = flags;
@@ -72,7 +94,7 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     on_screen = 1;
     put("nestpush: start\r\n");
-    wc.proc = naming_proc;
+    wc.proc = push_proc;
     wc.instance = module;
     wc.cursor = LoadCursorA(NULL, (LPCSTR)32512);
     wc.background = (HBRUSH)6;
