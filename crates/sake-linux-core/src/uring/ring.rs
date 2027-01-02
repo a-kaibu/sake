@@ -134,6 +134,17 @@ impl Ring {
         Ok(self.tail.wrapping_sub(load(memory, CQ_HEAD)?))
     }
 
+    /// 取っておかずに置ける答えの数。
+    ///
+    /// # 契約
+    /// - 後: 取っておいた答えがあれば 0 @test(sake-linux-core uring::tests::the_ring_keeps_its_protocol)
+    pub fn room<M: Shared>(&self, memory: &mut M) -> Result<u32, M::Failure> {
+        if !self.overflow.is_empty() {
+            return Ok(0);
+        }
+        Ok(self.layout.completions().saturating_sub(self.ready(memory)?))
+    }
+
     /// 前に調べてから答えが置かれ、ゲストが eventfd への知らせを止めていなければ `true`。
     ///
     /// # 契約

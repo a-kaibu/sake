@@ -8147,6 +8147,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wrapnoexp"
+about = "DT_EXPANDTABS の無い DrawTextA の大きさの測り方 (`guest/wrapnoexp.c`、Castle of the Winds)。"
+exit = 42
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wrapa"
 about = "長方形の幅で折り返す字の並びの大きさ (DrawTextA の DT_CALCRECT と DT_WORDBREAK、`guest/wrapa.c`、Castle of the Winds)。"
 exit = 42

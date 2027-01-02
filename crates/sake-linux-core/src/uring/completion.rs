@@ -1,5 +1,8 @@
 //! 答え (`struct io_uring_cqe`)。
 
+/// `IORING_CQE_F_MORE`: 同じ要求の答えが続く。
+pub const MORE: u32 = 1 << 1;
+
 /// 答え一つ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Completion {
