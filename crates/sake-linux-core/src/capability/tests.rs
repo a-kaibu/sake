@@ -29,8 +29,14 @@ proptest! {
         prop_assert_eq!(requested(&reported(sets, Version::One)), first);
         for version in [Version::One, Version::Two] {
             prop_assert_eq!(reported(sets, version).len(), version.length());
-            prop_assert_eq!(version.length(), version.structures() * 12);
+            prop_assert_eq!(Some(version.length()), version.structures().checked_mul(12));
         }
+    }
+
+    #[test]
+    fn a_capability_comes_from_the_namespace_or_from_being_root(capable in any::<bool>(), user in 0u32..3, named in any::<bool>()) {
+        let expected = if capable || (user == 0 && !named) { Holding::Every } else { Holding::Nothing };
+        prop_assert_eq!(holding(Bearer { capable, user, named }), expected);
     }
 
     #[test]
