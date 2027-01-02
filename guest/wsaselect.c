@@ -42,6 +42,7 @@ IMPORT int WINAPI shutdown(SOCKET s, int how);
 IMPORT int WINAPI ioctlsocket(SOCKET s, long command, DWORD *argument);
 IMPORT HANDLE WINAPI WSACreateEvent(void);
 IMPORT int WINAPI WSACloseEvent(HANDLE event);
+IMPORT int WINAPI WSAResetEvent(HANDLE event);
 IMPORT DWORD WINAPI WSAWaitForMultipleEvents(DWORD count, const HANDLE *events, int all, DWORD millis, int alertable);
 IMPORT int WINAPI WSAEventSelect(SOCKET s, HANDLE event, long events);
 IMPORT int WINAPI WSAEnumNetworkEvents(SOCKET s, HANDLE event, Network *out);
@@ -299,6 +300,40 @@ static void joined(void) {
     WSACloseEvent(second);
 }
 
+/* 取り出す前の選び直しと、手で下ろしたイベントに次の出来事が合図するか。 */
+static void again(void) {
+    SOCKET listener = tcp();
+    SOCKET client = tcp();
+    SOCKET served;
+    HANDLE event = WSACreateEvent();
+    Internet name = bound(listener);
+    listen(listener, 5);
+    connect(client, &name, sizeof name);
+    served = accept(listener, 0, 0);
+    Sleep(100);
+    WSASetLastError(MARK);
+    asked("select fresh", (DWORD)WSAEventSelect(client, event, ALL));
+    asked("select before enum", (DWORD)WSAEventSelect(client, event, ALL));
+    waited("event kept", event, 100);
+    enumerated("kept records", client, event);
+    asked("select write only", (DWORD)WSAEventSelect(client, event, FD_READ));
+    asked("one", (DWORD)send(served, "1", 1, 0));
+    waited("one arrives", event, 5000);
+    asked("lower", (DWORD)WSAResetEvent(event));
+    asked("two", (DWORD)send(served, "2", 1, 0));
+    waited("two arrives", event, 200);
+    asked("take all", (DWORD)recv(client, buffer, 64, 0));
+    enumerated("taken records", client, event);
+    asked("three", (DWORD)send(served, "3", 1, 0));
+    Sleep(100);
+    asked("select close only", (DWORD)WSAEventSelect(client, event, FD_CLOSE));
+    enumerated("masked out", client, event);
+    closesocket(served);
+    closesocket(client);
+    closesocket(listener);
+    WSACloseEvent(event);
+}
+
 static void refused(void) {
     SOCKET holder = tcp();
     SOCKET client = tcp();
@@ -357,6 +392,7 @@ void entry(void) {
     refused();
     datagrams();
     joined();
+    again();
     WSACleanup();
     ExitProcess(42);
 }
