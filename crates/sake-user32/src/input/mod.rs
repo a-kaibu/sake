@@ -9,6 +9,7 @@
 
 pub mod activation;
 pub(crate) mod api;
+pub(crate) mod posting;
 mod apply;
 pub(crate) mod front;
 pub(crate) mod quiet;

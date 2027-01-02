@@ -71,7 +71,7 @@ pub static APIS: [Api; 61] = [
     row!(User32, "DrawFocusRect", portable draw_focus_rect),
     row!(User32, "ShowOwnedPopups", step(crate::family::owned::popups) crate::family::owned::ShowOwnedPopups),
     row!(User32, "ShowWindow", portable show_window),
-    row!(User32, "ShowWindowAsync", step(super::input::api::posting) sake_user32_core::showasync::ShowWindowAsync),
+    row!(User32, "ShowWindowAsync", step(super::input::posting::posting) sake_user32_core::showasync::ShowWindowAsync),
     row!(User32, "SetForegroundWindow", portable set_foreground_window),
     row!(User32, "GetForegroundWindow", pure(inputask::foreground) ask::get_foreground_window),
     row!(User32, "SetActiveWindow", set_active_window),
