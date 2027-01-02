@@ -100,7 +100,7 @@ proptest::proptest! {
         let wait = step.wait(Duration::from_nanos(at)).map(kome::Duration::nanos);
         proptest::prop_assert_eq!(wait, next.map(|next| next.saturating_sub(at)));
         let wake = step.wake(Duration::from_nanos(at), kome::Instant::from_nanos(now)).map(|wake| wake.map(kome::Instant::nanos));
-        proptest::prop_assert_eq!(wake, wait.map(|wait| now.checked_add(wait)));
+        proptest::prop_assert_eq!(wake, wait.map_or(Ok(None), |wait| now.checked_add(wait).map(Some).ok_or(super::ClockEnd)));
     }
 }
 

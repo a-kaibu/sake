@@ -1,5 +1,6 @@
 //! SSSE3 の、バイトを並べ直す命令 (PSHUFB・PALIGNR)。16 バイトのメモリのオペランドは 16 の倍数の番地。
 
+use sake_isa::Alignment;
 use sake_x64::inst::sse::Xmm;
 use sake_x64::XmmReg;
 
@@ -18,7 +19,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: バイト i は、`src` のバイト i の最上位のビットが立てば 0、でなければ下位の 4 ビットの番号の `dst` のバイト @test(x64_blocks_and_their_rewrites_match_the_reference)
     pub(super) fn shuffle_bytes(&mut self, dst: XmmReg, src: Xmm) {
-        let selectors = self.whole(src, true);
+        let selectors = self.whole(src, Alignment::Sixteen);
         let bytes = self.xmm(dst);
         // Swizzle は 16 以上の番号を 0 にするので、覆った後の 0x80 以上の番号は 0 になる。
         let mask = self.vector(Packed::Const([SELECTOR, SELECTOR]));
@@ -32,7 +33,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: `count` が 32 以上なら 0。メモリのオペランドは `count` によらず読む @test(x64_blocks_and_their_rewrites_match_the_reference)
     pub(super) fn align_right(&mut self, count: u8, dst: XmmReg, src: Xmm) {
-        let low = self.whole(src, true);
+        let low = self.whole(src, Alignment::Sixteen);
         let high = self.xmm(dst);
         let value = match count {
             0..=16 => self.vector(Packed::Shuffle([low, high], order(|at| at.saturating_add(count)))),

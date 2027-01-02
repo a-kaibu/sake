@@ -151,7 +151,7 @@ impl Batches {
 /// # 契約
 /// - 後: 名前を 4 バイトずつ、小さい端から @test(sake-gl memory::tests::batches_cover_every_item)
 #[must_use]
-pub fn name_bytes(first: u32, batch: &Batch) -> Vec<u8> {
+pub fn name_bytes(first: u32, batch: Batch) -> Vec<u8> {
     batch.range(first).flat_map(u32::to_le_bytes).collect()
 }
 

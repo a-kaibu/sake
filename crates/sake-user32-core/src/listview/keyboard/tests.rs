@@ -79,6 +79,6 @@ proptest! {
             None => prop_assert!(false),
         }
         let none = matched(&list, Cursor { rank: 0, focus: 0 }, &[]);
-        prop_assert!(none.is_some());
+        prop_assert!(none.is_ok());
     }
 }

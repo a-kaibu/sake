@@ -40,6 +40,10 @@ fn picture_count(data: &[u8]) -> u32 {
     u32::clamped(count)
 }
 
+/// 次に進める時刻が時計を越えた。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ClockEnd;
+
 /// 進めた結果。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Step {
@@ -55,11 +59,13 @@ impl Step {
     /// 時刻 `now` に動画の時刻 `at` まで進めた後、次に進める時刻。
     ///
     /// # 契約
-    /// - 拒む: 次に進める時刻が時計を越えれば `Some(None)`、次の時刻の無い動画は `None`
-    /// - 後: `now` に待つ時間を足した時刻 @test(a_step_waits_until_the_next_one)
-    #[must_use]
-    pub fn wake(&self, at: Duration, now: Instant) -> Option<Option<Instant>> {
-        self.wait(at).map(|wait| now.checked_add(wait))
+    /// - 拒む: 次に進める時刻が時計を越えれば `ClockEnd`
+    /// - 後: `now` に待つ時間を足した時刻。次の時刻の無い動画は `None` @test(a_step_waits_until_the_next_one)
+    ///
+    /// # Errors
+    /// 時計を越える時刻。
+    pub fn wake(&self, at: Duration, now: Instant) -> Result<Option<Instant>, ClockEnd> {
+        self.wait(at).map(|wait| now.checked_add(wait).ok_or(ClockEnd)).transpose()
     }
 
     /// 時刻 `at` まで進めた後、次に進めるまで待つ時間。

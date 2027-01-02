@@ -4,6 +4,7 @@
 //! 倍精度の積や商は解けない)。簡約は浮動小数点の演算の中身を使わないので、これで足りる。関数の中身 (IEEE 754 の理論で書いた定義) は
 //! [`interpreted`] が与え、試験が評価の値と照合する。
 
+use sake_isa::Sign;
 use alloc::vec::Vec;
 use alloc::vec;
 use alloc::format;
@@ -11,7 +12,7 @@ use alloc::string::String;
 
 use sake_cpu::ieee::Size;
 
-use crate::ir::vector::{Change, FloatBin, FloatUn, Order, Sign, Toward};
+use crate::ir::vector::{Change, FloatBin, FloatUn, Order, Toward};
 
 /// 関数の名前の始まり (他の名前とは重ならない)。
 const PREFIX: &str = "f_";

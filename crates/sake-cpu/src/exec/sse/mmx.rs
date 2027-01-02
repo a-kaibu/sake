@@ -4,7 +4,7 @@
 //! 結果の下の 64 ビットを取る。MMX の状態に移る命令は、命令を始める前に待っている隠していない x87 の例外が
 //! あれば #MF で止まり (状態は変えない)、完了したときだけ TOP を 0、全てのレジスタを空きでなくする。
 
-use sake_isa::Operands;
+use sake_isa::{Operands, Alignment};
 use crate::alu::Turns;
 use crate::ieee::Size;
 use crate::inst::mmx::{Mm, MmCount, Mmx};
@@ -50,7 +50,7 @@ impl<B: Bus> Ctx<'_, B> {
     fn mm(&mut self, src: Mm) -> Result<u64, Exit> {
         match src {
             Mm::Reg(reg) => Ok(self.old.fpu.mm(reg)),
-            Mm::Mem(mem) => Ok(low(self.xmm(Xmm::Mem(mem), 8, false)?)),
+            Mm::Mem(mem) => Ok(low(self.xmm(Xmm::Mem(mem), 8, Alignment::Any)?)),
         }
     }
 
@@ -88,7 +88,7 @@ impl<B: Bus> Ctx<'_, B> {
                 let value = self.old.fpu.mm(mm);
                 match other {
                     Mm::Reg(reg) => Ok(self.write_mm(reg, value)),
-                    Mm::Mem(mem) => Ok(stored(Some(self.simd_store(mem, u128::from(value), 8, false)?), StoreFault::Top)),
+                    Mm::Mem(mem) => Ok(stored(Some(self.simd_store(mem, u128::from(value), 8, Alignment::Any)?), StoreFault::Top)),
                 }
             }
             Mmx::Int { op, lane: width, dst, src } => {
@@ -102,7 +102,7 @@ impl<B: Bus> Ctx<'_, B> {
             Mmx::Mix { op, dst, src } => {
                 let (a, b) = match (op, src) {
                     // PUNPCKL の下の半分だけを使う形は、メモリから 4 バイトしか読まない (XMM の形と違う)。
-                    (Mix::UnpackLow(_), Mm::Mem(mem)) => (u128::from(self.old.fpu.mm(dst)), self.xmm(Xmm::Mem(mem), 4, false)?),
+                    (Mix::UnpackLow(_), Mm::Mem(mem)) => (u128::from(self.old.fpu.mm(dst)), self.xmm(Xmm::Mem(mem), 4, Alignment::Any)?),
                     _ => self.mm_pair(dst, src)?,
                 };
                 Ok(self.write_mm(dst, low(mix(op, Span::Mm, a, b))))
@@ -157,15 +157,15 @@ impl<B: Bus> Ctx<'_, B> {
                 let kept = old & !narrow_to(span, u128::MAX);
                 self.settle_into(dst, narrow_to(span, value) | kept, first(&results, count))
             }
-            Mmx::ToInts { size, truncate, dst, src } => {
+            Mmx::ToInts { size, fraction, dst, src } => {
                 let kind = match size {
-                    Size::Single => Convert::SinglesToInts(truncate),
-                    Size::Double => Convert::DoublesToInts(truncate),
+                    Size::Single => Convert::SinglesToInts(fraction),
+                    Size::Double => Convert::DoublesToInts(fraction),
                 };
                 // CVTPS2PI はメモリから 8 バイトを読み、XMM からも下の 2 つの欄だけを変換する (上の欄は 0 にして変換に混ぜない)。
                 let value = match size {
-                    Size::Single => narrow_to(Span::Mm, self.xmm(src, 8, false)?),
-                    Size::Double => self.xmm(src, 16, true)?,
+                    Size::Single => narrow_to(Span::Mm, self.xmm(src, 8, Alignment::Any)?),
+                    Size::Double => self.xmm(src, 16, Alignment::Sixteen)?,
                 };
                 let (ints, results, count) = converted(kind, value, self.old.sse.mxcsr.mode());
                 self.settle(first(&results, count))?;

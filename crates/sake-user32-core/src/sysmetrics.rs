@@ -28,11 +28,11 @@ pub struct Metric {
 
 impl Preparation for MetricsOnce {
     fn called(&self) -> Once {
-        MetricsOnce::called(self)
+        MetricsOnce::called(*self)
     }
 
     fn sized(&self) -> Once {
-        MetricsOnce::sized(self)
+        MetricsOnce::sized(*self)
     }
 
     fn done(&mut self, sized: bool) {

@@ -9,7 +9,7 @@ use sake_winapi::args::{ComObject, D3dFormat, DataLength, Index, ValueType};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
-use super::{Vertices, admitted, bytes_at, draw, first_stream, missed, primitive, set_stream};
+use super::{Vertices, admitted, bytes_at, draw, first_stream, missed, figure, set_stream};
 use crate::common::indices;
 use crate::common::lives::Cleanup;
 use crate::common::reclaim::Reclaiming;
@@ -17,7 +17,7 @@ use crate::common::{D3D_OK, INVALIDCALL};
 use crate::d3d9::buffers::{index_of, vertex_of};
 use crate::d3d9::calling::{Calling, device, refused};
 use crate::d3d9::cases::D3d9Case;
-use crate::d3d9::draw::Primitive;
+use crate::d3d9::draw::Figure;
 use crate::d3d9::indices::{Chosen, Source};
 use crate::d3d9::setting::set_value;
 use crate::d3d9::state::Key;
@@ -38,7 +38,7 @@ struct Indices {
 }
 
 /// インデックス `indices` の選ぶ頂点 `vertices` で、`kind` の図形を `count` 個描く。
-fn draw_chosen(state: &mut Calling<'_>, this: u32, (kind, count): (Primitive, u32), indices: Indices, vertices: Source) -> Result<(), Halt> {
+fn draw_chosen(state: &mut Calling<'_>, this: u32, (kind, count): (Figure, u32), indices: Indices, vertices: Source) -> Result<(), Halt> {
     let outside = || refused(D3d9Case::DrawVertex);
     let corners = kind.vertices(count).ok_or_else(outside)?;
     let length = Run { offset: 0, start: 0, count: corners, stride: indices.width.bytes() }.bytes().ok_or_else(outside)?;
@@ -60,7 +60,7 @@ type Args = (ComObject, ValueType, Index, Index, DataLength, Index, DataLength);
 /// IDirect3DDevice9::DrawIndexedPrimitive。
 ///
 /// # 契約
-/// - 拒む: 装置でない、点か線の図形、流れの無い、バッファの外のインデックスか頂点、拒む描き方なら止まる
+/// - 拒む: 装置でない、点の図形、流れの無い、バッファの外のインデックスか頂点、拒む描き方なら止まる
 /// - 後: インデックスのバッファが無いか描けなければ INVALIDCALL、個数 0 と使われない図形は何も描かず D3D_OK、他は `start` 番からのインデックスに `base` を足した番号の頂点で描いた D3D_OK @test(super::tests::nothing_is_drawn_without_work) @test(sake::guests d3d9copy::the_default_host_matches_windows)
 /// - 失敗: 変えうる objects — 描いたことを覚えた後で止まる
 pub fn draw_indexed_primitive(mut state: Calling<'_>, (this, kind, base, _least, _count, start, count): Args) -> Result<Answer, Halt> {
@@ -74,7 +74,7 @@ pub fn draw_indexed_primitive(mut state: Calling<'_>, (this, kind, base, _least,
     if count.0 == 0 {
         return Ok(Answer::new(D3D_OK));
     }
-    let Some(kind) = primitive(kind.0)? else {
+    let Some(kind) = figure(kind.0)? else {
         return Ok(Answer::new(D3D_OK));
     };
     let outside = || refused(D3d9Case::DrawVertex);
@@ -101,7 +101,7 @@ impl Reclaiming for DrawIndexedUp {
     type State<'a> = Calling<'a>;
 
     /// # 契約
-    /// - 拒む: 装置でない、点か線の図形、読めないインデックスか頂点、拒む描き方なら止まる
+    /// - 拒む: 装置でない、点の図形、読めないインデックスか頂点、拒む描き方なら止まる
     /// - 後: 頂点一つが 0 バイトなら INVALIDCALL、次にインデックスでない形式なら E_FAIL で、どちらも何も変わらない。他は頂点の流れの 0 番とインデックスのバッファが無くなり、描けなければ何も描かず INVALIDCALL、描ければインデックスの選ぶ頂点で描いた (個数 0 と使われない図形は何も描かない) D3D_OK @test(super::tests::drawing_from_memory_unbinds_the_stream) @test(sake::guests d3d9copy::the_default_host_matches_windows)
     /// - 順序: 描いてからバッファを外す
     fn run(mut state: Calling<'_>, (this, kind, _least, _vertices, count, indices, format, vertices, stride): Self::Args) -> Result<(u32, Cleanup<Va>), Halt> {
@@ -113,7 +113,7 @@ impl Reclaiming for DrawIndexedUp {
             return Ok((FAIL, Cleanup::default()));
         };
         let admitted = admitted(state.objects, this.0)?;
-        if admitted && count.0 != 0 && let Some(kind) = primitive(kind.0)? {
+        if admitted && count.0 != 0 && let Some(kind) = figure(kind.0)? {
             draw_chosen(&mut state, this.0, (kind, count.0), Indices { from: indices, width, base: 0 }, Source { from: vertices.get(), stride: stride.0, room: None })?;
         }
         let mut cleanup = set_stream(state.objects, this.0, [0; 3])?;

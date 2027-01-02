@@ -8,7 +8,7 @@
 
 mod spec;
 
-use sake_isa::Operands;
+use sake_isa::{Operands, Sign};
 use crate::alu::{Turned, add_with_carry, divide, holds, logical_immediate, shift, unary};
 use crate::decode::decode;
 use crate::exec::data::execute;
@@ -264,7 +264,7 @@ fn leading_bits_match_their_definition() {
 #[kani::unwind(1)]
 fn divisions_never_panic_and_stay_in_size() {
     let (size, a, b): (Size, u64, u64) = (any_size(), kani::any(), kani::any());
-    let quotient = divide(size, kani::any(), Operands { a, b });
+    let quotient = divide(size, Sign::from_unsigned_bit(kani::any()), Operands { a, b });
     assert!(size.cut(quotient) == quotient);
     assert!(size.cut(b) != 0 || quotient == 0);
 }

@@ -197,7 +197,7 @@ fn get_text_extent(ctx: &mut Ctx<'_, '_, Win16>, call: &Call16) -> Result<Reply1
 #[flux_rs::spec(fn(&mut Ctx<Win16>, &Returned) -> Result<u32, End>)]
 pub(crate) fn extent_back(ctx: &mut Ctx<'_, '_, Win16>, returned: &Returned) -> Result<u32, End> {
     let size: [u8; 8] = scratch(ctx, returned)?;
-    Ok(if returned.value == 0 { 0 } else { records::extent(&size) })
+    Ok(if returned.value == 0 { 0 } else { records::extent(size) })
 }
 
 /// 16 ビットの TEXTMETRIC を書いて 1。失敗なら 0。

@@ -3,11 +3,12 @@
 //! 和の誤差は Knuth、積の誤差は Dekker の方法で、同じ大きさの和・差・積だけから正確に求まる。商と平方根は、答えから元の値を作り直した
 //! 積に誤差が無く元の値と等しいときに正確。途中で上に溢れれば誤差が NaN になり、誤差が無いとは決して答えない。
 
+use sake_isa::Sign;
 use sake_cpu::ieee::Size;
 use sake_cpu::inst::sse::Lane;
 
 use crate::ir::{V128, Value};
-use crate::ir::vector::{Change, FloatBin, FloatUn, Order, Packed, Sign, VectorBin, VectorUn, lane_of};
+use crate::ir::vector::{Change, FloatBin, FloatUn, Order, Packed, VectorBin, VectorUn, lane_of};
 
 use super::{Extent, Floats, Rounding};
 

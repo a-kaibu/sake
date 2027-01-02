@@ -108,6 +108,12 @@ fn rings_change_names_like_linux() {
     both("ring_name_changes").unwrap();
 }
 
+/// 輪の記述子を poll と epoll で待つ。
+#[test]
+fn rings_are_waited_on_like_linux() {
+    both("ring_descriptor_waits").unwrap();
+}
+
 /// 何度も答える要求 (時間切れと受け付け)。
 #[test]
 fn rings_answer_repeatedly_like_linux() {

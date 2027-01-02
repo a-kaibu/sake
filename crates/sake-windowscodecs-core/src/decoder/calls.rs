@@ -30,12 +30,19 @@ pub enum Contexts {
     },
 }
 
+/// 番地の物はデコーダーでない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotDecoder;
+
 /// デコーダーと絵の物を番地で引く。
 pub trait Decoders {
     /// 番地 `at` のデコーダーが読んだ入れ物の形式の GUID。デコーダーでなければ `None`。
     fn container(&self, at: u32) -> Option<[u8; 16]>;
-    /// 番地 `at` のデコーダーの全体のパレット (無い形式と無いファイルは中が `None`)。デコーダーでなければ `None`。
-    fn palette(&self, at: u32) -> Option<Option<Palette>>;
+    /// 番地 `at` のデコーダーの全体のパレット (無い形式と無いファイルは `None`)。
+    ///
+    /// # Errors
+    /// デコーダーでなければ [`NotDecoder`]。
+    fn palette(&self, at: u32) -> Result<Option<Palette>, NotDecoder>;
     /// 番地 `at` のパレットの中身を入れ替える。パレットでなければ偽。
     fn fill(&mut self, at: u32, palette: Palette) -> bool;
     /// 番地 `at` の絵の色のコンテキスト。絵でなければ `None`。
@@ -117,7 +124,7 @@ pub fn get_thumbnail(state: State<'_>, (this, _out): (ComObject, Va)) -> Result<
 /// - 拒む: デコーダーでない物と、写し先がパレットでなければ `NotWicObject` で止まる
 /// - 後: 全体のパレットが無ければ写し先を見ず WINCODEC_ERR_PALETTEUNAVAILABLE。写し先の NULL は E_INVALIDARG。他は写して S_OK @test(sake::guests wicdecoder::the_default_host_matches_windows) @test(sake_windowscodecs_core::decoder::calls::tests::only_a_palette_receives_the_whole_palette)
 pub fn copy_palette(mut state: State<'_>, (this, out): (ComObject, ComObject)) -> Result<Answer, Halt> {
-    match state.decoders.palette(this.0).ok_or_else(foreign)? {
+    match state.decoders.palette(this.0).map_err(|NotDecoder| foreign())? {
         None => settled(Err(Stop::Refused(Refusal::PaletteUnavailable))),
         Some(palette) => settled(state.copied(palette, out)),
     }

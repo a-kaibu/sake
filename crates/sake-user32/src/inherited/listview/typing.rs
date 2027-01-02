@@ -10,7 +10,7 @@ use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage::{self, cp932::Invalid};
 use sake_user32_core::listview as model;
-use sake_user32_core::listview::keyboard::{self, Cursor, Found, Replied, Scan};
+use sake_user32_core::listview::keyboard::{self, Cursor, Found, Replied, Scan, TooMany};
 use sake_user32_core::listview::search::{Outcome, Typed};
 
 use sake_user32_core::listview::act::{Act, Typing};
@@ -128,7 +128,7 @@ pub(super) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: Typing, answer:
                 return Err(unsupported(API, User32Case::UnreadableWritableMemory));
             };
             let list = state_of(ctx.dll_mut(), hwnd)?;
-            match keyboard::matched(list, Cursor { rank, focus }, &held).ok_or_else(overflowed)? {
+            match keyboard::matched(list, Cursor { rank, focus }, &held).map_err(|TooMany| overflowed())? {
                 Some(item) => {
                     give_back(ctx, buffer)?;
                     chosen(ctx, hwnd, item, height)

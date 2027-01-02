@@ -113,7 +113,7 @@ pub trait Table {
 /// # Errors
 ///
 /// NULL 以外の GDI のオブジェクトでない値。
-pub fn get_object_type(table: &mut dyn Table, (object,): (Hgdi,)) -> Result<Answer, Halt> {
+pub fn get_object_type(table: &dyn Table, (object,): (Hgdi,)) -> Result<Answer, Halt> {
     let invalid = Answer::fail(WinError::INVALID_HANDLE, 0);
     if table.display(object) {
         return Ok(Answer::new(OBJ_DC));
@@ -135,7 +135,7 @@ pub fn get_object_type(table: &mut dyn Table, (object,): (Hgdi,)) -> Result<Answ
 /// # Errors
 ///
 /// NULL でもブラシでもペンでもないハンドル。
-pub fn unrealize_object(table: &mut dyn Table, (object,): (Hgdi,)) -> Result<Answer, Halt> {
+pub fn unrealize_object(table: &dyn Table, (object,): (Hgdi,)) -> Result<Answer, Halt> {
     if object.0 == 0 {
         return Ok(Answer::new(FALSE));
     }

@@ -2,7 +2,7 @@
 //!
 //! 値は幅 ([`Size`]) に切り詰めて返す。引数は幅の外のビットを読まない。
 
-use sake_isa::Operands;
+use sake_isa::{Operands, Sign};
 use crate::bits::{low32, low64, ones, sign_extend, signed128, wide, wide128};
 use crate::inst::{Cond, CrcPoly, Extend, MemSize, Shift, Unary};
 use crate::state::{Nzcv, Size};
@@ -180,10 +180,10 @@ pub const fn extract(size: Size, Joined { high, low }: Joined, lsb: u32) -> u64 
 /// # 契約
 /// - 後: 幅 `size` の商 (除数が 0 なら 0、桁あふれは 2 の冪を法とする) @test(division_never_traps)
 #[must_use]
-pub const fn divide(size: Size, signed: bool, Operands { a, b }: Operands<u64>) -> u64 {
+pub const fn divide(size: Size, sign: Sign, Operands { a, b }: Operands<u64>) -> u64 {
     let (a, b) = (size.cut(a), size.cut(b));
     let Some(quotient) = a.checked_div(b) else { return 0 };
-    if !signed {
+    if !sign.is_signed() {
         return quotient;
     }
     let (a, b) = (sign_extend(a, size.bits()).cast_signed(), sign_extend(b, size.bits()).cast_signed());
@@ -199,8 +199,8 @@ pub const fn divide(size: Size, signed: bool, Operands { a, b }: Operands<u64>) 
 /// # 契約
 /// - 後: 128 ビットの積 (符号つきか符号なし) の上位 64 ビット @test(high_products_match_wide_multiplication)
 #[must_use]
-pub const fn multiply_high(signed: bool, Operands { a, b }: Operands<u64>) -> u64 {
-    let (a, b) = if signed { (signed128(a), signed128(b)) } else { (wide128(a), wide128(b)) };
+pub const fn multiply_high(sign: Sign, Operands { a, b }: Operands<u64>) -> u64 {
+    let (a, b) = if sign.is_signed() { (signed128(a), signed128(b)) } else { (wide128(a), wide128(b)) };
     low64(a.wrapping_mul(b).wrapping_shr(64))
 }
 

@@ -45,7 +45,7 @@ proptest! {
         let missing = Answer::fail(WinError::INVALID_HANDLE, 0);
         let page = if subsystem == 3 { Answer::new(437) } else { missing };
         prop_assert_eq!(get_console_cp(&mut process, ()), Ok(page));
-        prop_assert_eq!(get_oem_cp(&mut process, ()), Ok(Answer::new(437)));
+        prop_assert_eq!(get_oem_cp(&process, ()), Ok(Answer::new(437)));
         let set = set_console_output_cp(&mut process, (CodePageNumber(932),));
         prop_assert_eq!(set, Ok(if subsystem == 3 { Answer::fail(WinError::SEM_NOT_FOUND, 1) } else { missing }));
         prop_assert_eq!(get_console_output_cp(&mut process, ()), Ok(if subsystem == 3 { Answer::new(932) } else { missing }));

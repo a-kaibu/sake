@@ -1,4 +1,5 @@
 //! 口の結び付けを手本と並べて進める機械。
+use crate::pipeline::Changed;
 use super::*;
 
 /// 実機の動きの模型: 口に入れるたびと空にするたびに、資源ごとの書く口の数を足し引きする。
@@ -99,7 +100,7 @@ pub(super) fn settle(pipeline: &mut Pipeline<u32>, counts: &mut BTreeMap<u32, u3
 }
 
 /// 口の替え方を順に行い、内の参照を数える。
-pub(super) fn perform(pipeline: &mut Pipeline<u32>, counts: &mut BTreeMap<u32, u32>, changes: Vec<Change<u32>>) {
+pub(super) fn perform(pipeline: &mut Pipeline<u32>, counts: &mut BTreeMap<u32, u32>, changes: Changed<u32>) {
     for (slot, new) in changes {
         let Exchange { held, released } = pipeline.exchange(slot, new);
         assert!(held.is_none() || held != released);
@@ -179,7 +180,7 @@ pub(super) fn follow(calls: Vec<Call>) -> Result<(), TestCaseError> {
                 let expected = given.filter(|(_, view)| !(machine.checked(view) && meets(view)));
                 machine.put(&world, Slot::Resource(stage, slot), expected.map(|(id, _)| id));
                 let new = given.filter(|(_, view)| pipeline.readable(seen, view).expect("書く口は見え方"));
-                perform(&mut pipeline, &mut counts, vec![(Slot::Resource(stage, slot), new.map(|(id, _)| id))]);
+                perform(&mut pipeline, &mut counts, smallvec::smallvec![(Slot::Resource(stage, slot), new.map(|(id, _)| id))]);
             }
             Call::Clear => {
                 machine.slots.keys().copied().collect::<Vec<_>>().into_iter().for_each(|slot| machine.put(&world, slot, None));
@@ -195,19 +196,19 @@ pub(super) fn follow(calls: Vec<Call>) -> Result<(), TestCaseError> {
             Call::Vertex(slot, buffer) => {
                 pipeline.vertices.insert(slot, [16, 4]);
                 let new = buffer.filter(|id| !pipeline.streamed(*id));
-                perform(&mut pipeline, &mut counts, vec![(Slot::Vertex(slot), new)]);
+                perform(&mut pipeline, &mut counts, smallvec::smallvec![(Slot::Vertex(slot), new)]);
             }
             Call::Index(buffer) => {
                 pipeline.index = [42, 4];
                 let new = buffer.filter(|id| !pipeline.streamed(*id));
-                perform(&mut pipeline, &mut counts, vec![(Slot::Index, new)]);
+                perform(&mut pipeline, &mut counts, smallvec::smallvec![(Slot::Index, new)]);
             }
             Call::Stream(mut list) => {
                 // 同じバッファを二度渡す呼び出しは、結び付ける前に無視される。
                 let mut known = BTreeSet::new();
                 list.retain(|id| id.is_none_or(|id| known.insert(id)));
                 let changes = pipeline.stream(&list);
-                perform(&mut pipeline, &mut counts, changes);
+                perform(&mut pipeline, &mut counts, changes.into_iter().collect());
                 for (at, given) in (0..STREAMS).zip(list.iter().copied().chain(core::iter::repeat(None))) {
                     prop_assert_eq!(pipeline.at(Slot::Stream(at)), given);
                 }

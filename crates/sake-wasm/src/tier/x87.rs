@@ -14,6 +14,7 @@
 //! - 周を繰り返すのは、周の終わりのスタックの形が入口と同じときだけ ([`Plan::loopable`])。周をまたぐ値は欄ごとの
 //!   局所変数 (home) に写す。
 
+use sake_isa::Fraction;
 mod flush;
 mod locals;
 
@@ -165,8 +166,8 @@ pub(super) const fn fresh(op: X87) -> (u32, u32) {
         | X87::ClearExceptions
         | X87::Legacy => (0, 0),
         X87::Trig(Function::SinCos | Function::Tan) | X87::Extract => (2, 0),
-        X87::Trig(Function::Sin | Function::Cos) | X87::Math(_) | X87::Scale | X87::Remainder { .. } | X87::Load(_) | X87::Constant(_) | X87::ArithTo { .. } | X87::MoveIf { .. } | X87::Unary(Unary::Negate | Unary::Abs | Unary::Sqrt) | X87::Store { dst: Operand::Int(..), truncate: true, .. } => (1, 0),
-        X87::Unary(Unary::Round) | X87::Store { dst: Operand::Int(..), truncate: false, .. } => (1, 1),
+        X87::Trig(Function::Sin | Function::Cos) | X87::Math(_) | X87::Scale | X87::Remainder { .. } | X87::Load(_) | X87::Constant(_) | X87::ArithTo { .. } | X87::MoveIf { .. } | X87::Unary(Unary::Negate | Unary::Abs | Unary::Sqrt) | X87::Store { dst: Operand::Int(..), fraction: Fraction::Cut, .. } => (1, 0),
+        X87::Unary(Unary::Round) | X87::Store { dst: Operand::Int(..), fraction: Fraction::Rounded, .. } => (1, 1),
         X87::Arith { op: _, src } => (memory(src).saturating_add(1), 0),
         X87::Compare { src, .. } => (memory(src), 0),
         X87::Store { .. } => (0, 0),

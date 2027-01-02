@@ -1,5 +1,6 @@
 //! 面のビットマップの作り方と、文脈の描く先の入れ替え。面の資源を調べる・作る・参照を持つのはホストへ頼む。
 
+use crate::held::Backing;
 use sake_d3d11_core::lives::Id;
 use sake_save::Save;
 use sake_vector::form::Format;
@@ -32,14 +33,21 @@ pub use sharing::{CreateSharedBitmap, Described, Original, Wish, wished};
 pub use straight::{CreateContextAlone, CreateSurfaceTarget};
 
 
+/// 番地の物は装置でない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotDevice;
+
 /// 描画先と、装置の物。
 pub trait Surfaces: Targets + Factories + Lists + References {
     /// 物 `at` の装置。
     fn maker(&self, at: u32) -> Option<u32>;
-    /// 装置 `device` の元の Direct3D 11 の装置。装置でなければ `None`。
-    fn source(&mut self, device: u32) -> Option<Option<Id>>;
-    /// ビットマップ `at`。面のビットマップでなければ中が `None`。
-    fn bitmap_at(&self, at: u32) -> Option<Option<Shared>>;
+    /// 装置 `device` の元の Direct3D 11 の装置。Direct3D 10 の装置から作っていれば `None`。
+    ///
+    /// # Errors
+    /// 装置でなければ [`NotDevice`]。
+    fn source(&mut self, device: u32) -> Result<Option<Id>, NotDevice>;
+    /// ビットマップ `at`。ビットマップでなければ `None`。
+    fn bitmap_at(&self, at: u32) -> Option<Backing<Shared>>;
     /// 面を持たないビットマップ `at` の値。
     fn original(&self, at: u32) -> Option<Original>;
 }

@@ -4,6 +4,7 @@
 //! (0x78 から 0x7D は MMX の番号でない)。他に、接頭辞の無いか 0x66 の 0x2A・0x2C・0x2D (CVTPI2PS・CVTPI2PD・
 //! CVTTPS2PI・CVTTPD2PI・CVTPS2PI・CVTPD2PI) と、F3・F2 の 0xD6 (MOVQ2DQ・MOVDQ2Q) が MM レジスタに触れる。
 
+use sake_isa::Fraction;
 use crate::ieee::Size;
 use crate::inst::mmx::{Mm, MmCount, Mmx};
 use crate::inst::sse::Way;
@@ -78,7 +79,7 @@ pub fn operands(cur: &mut Cursor<'_>, prefix: Mandatory, opcode: u8, reg: RegBit
     let size = if prefix == Mandatory::Op { Size::Double } else { Size::Single };
     match (prefix, opcode) {
         (_, 0x2A) => return Ok(Mmx::FromInts { size, dst: reg, src: rm.mm() }),
-        (_, 0x2C | 0x2D) => return Ok(Mmx::ToInts { size, truncate: opcode == 0x2C, dst: reg, src: rm.xmm() }),
+        (_, 0x2C | 0x2D) => return Ok(Mmx::ToInts { size, fraction: Fraction::rounded_if(opcode == 0x2D), dst: reg, src: rm.xmm() }),
         (Mandatory::Rep, _) => return Ok(Mmx::ToXmm { xmm: reg, mm: rm.reg()? }),
         (Mandatory::Repne, _) => return Ok(Mmx::FromXmm { mm: reg, xmm: rm.reg()? }),
         (Mandatory::None | Mandatory::Op, _) => {}

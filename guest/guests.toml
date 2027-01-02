@@ -11830,6 +11830,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dgeombox"
+about = "ID2D1Geometry::GetBounds の値のゲスト。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dmake1"
 about = "Direct2D の CreateBitmap1 のゲスト (`guest/d2dmake1.c`)。"
 golden = true
@@ -21188,6 +21194,11 @@ about = "GetICMProfileA・W のゲスト (`guest/icmprof.c`)。"
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "d3d9line"
+about = "Direct3D 9 の線の画素のゲスト (`guest/d3d9line.c`)。"
+golden = true
 
 [[guest]]
 name = "wicencidx"

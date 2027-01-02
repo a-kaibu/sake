@@ -4,7 +4,7 @@ use sake_winapi::encoding::Encoding;
 use kome::ProcessId;
 use sake_cpu::exec::MemFault;
 use sake_kernel32_core::codepage::CodePage;
-pub use sake_kernel32_core::resources::calls::{Found, Images, Modules};
+pub use sake_kernel32_core::resources::calls::{Found, Images, Modules, NotModule};
 pub use sake_kernel32_core::resources::names::Hash;
 use sake_kernel32_core::resources::names::key_at;
 use sake_winapi::error::WinError;
@@ -32,8 +32,8 @@ impl Images for Core {
         self.code_page
     }
 
-    fn resources_of(&self, module: u32) -> Option<Option<&Resources>> {
-        Core::resources_of(self, module).ok()
+    fn resources_of(&self, module: u32) -> Result<Option<&Resources>, NotModule> {
+        Core::resources_of(self, module)
     }
 }
 
@@ -46,7 +46,7 @@ impl Images for Ctx<'_, '_, Kernel32> {
         self.core().code_page
     }
 
-    fn resources_of(&self, module: u32) -> Option<Option<&Resources>> {
+    fn resources_of(&self, module: u32) -> Result<Option<&Resources>, NotModule> {
         Images::resources_of(self.core(), module)
     }
 }
