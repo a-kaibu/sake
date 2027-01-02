@@ -6,18 +6,13 @@ use sake_geom::{Point, Rect};
 use sake_host::screen::{Screen, Viewer};
 use sake_winapi::args::Hwnd;
 
-use crate::testing::thread_of;
+use crate::testing::{rect, thread_of};
 use crate::window::{Family, Life, NewWindow};
 use crate::windows::Windows;
 
 /// ハンドル `at` 番目。
 const fn named(at: u32) -> Hwnd {
     Hwnd(at.saturating_mul(2).saturating_add(2))
-}
-
-/// 長方形 (左, 上, 幅, 高さ)。
-const fn rect(left: i32, top: i32, width: i32, height: i32) -> Rect<i32> {
-    Rect { left: 0, top: 0, right: width, bottom: height }.wrapped(Point { x: left, y: top })
 }
 
 /// 長方形 `at` の、枠の無い見えるウィンドウ。
