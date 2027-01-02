@@ -21439,6 +21439,11 @@ about = "Direct3D 9 の線の画素のゲスト (`guest/d3d9line.c`)。"
 golden = true
 
 [[guest]]
+name = "d3d9xyz"
+about = "Direct3D 9 の固定機能で変換する頂点のゲスト (`guest/d3d9xyz.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d9fvf"
 about = "Direct3D 9 の変換した頂点の形のゲスト (`guest/d3d9fvf.c`)。"
 golden = true
