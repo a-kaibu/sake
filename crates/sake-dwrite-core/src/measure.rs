@@ -122,6 +122,44 @@ pub enum Unsnapped {
     Table,
 }
 
+/// 画素の大きさへの合わせ方: 一つの画素の em の単位の数。
+#[derive(Clone, Copy)]
+struct Snap {
+    /// 一つの画素の em の単位の数。
+    scale: f32,
+}
+
+impl Snap {
+    /// em の単位 `unit` の書体の `pixels` 画素の大きさ。0 に近い大きさ ([`SMALLEST`]) と無限大は合わせないので `None`。
+    fn new(unit: u16, pixels: f32) -> Option<Snap> {
+        let scale = f32::from(unit) / pixels;
+        (pixels >= SMALLEST && scale != 0.0).then_some(Snap { scale })
+    }
+
+    /// 画素の数 `count` の em の単位の数。32 ビットの整数に収まらない値と NaN は 0。
+    fn units(self, count: f32) -> u16 {
+        let made = rounded(count * self.scale);
+        let [low, high, ..] = if made.abs() < BEYOND { trunc_i32(made) } else { i32::MIN }.to_le_bytes();
+        u16::from_le_bytes([low, high])
+    }
+
+    /// em の単位の数 `value` を画素の整数へ丸めて、em の単位へ戻した数。
+    fn value(self, value: f32) -> u16 {
+        self.units(rounded(value / self.scale))
+    }
+}
+
+/// [`gdi_metrics`] と同じ大きさで、符号のある em の単位の値 `places` を画素の整数に合わせる。
+///
+/// # 契約
+/// - 後: 合わせる大きさなら、各々を画素の整数へ丸めて em の単位へ戻した値。合わせない大きさはそのまま @test(tests::places_snap_to_whole_pixels) @test(sake::guests dwgca::the_default_host_matches_windows)
+#[must_use]
+pub fn gdi_places<const N: usize>(places: [u16; N], unit: u16, sizing: Sizing, stretch: f32) -> [u16; N] {
+    let pixels = f32::from_bits(sizing.em) * f32::from_bits(sizing.ratio) * stretch;
+    let Some(snap) = Snap::new(unit, pixels) else { return places };
+    places.map(|value| snap.value(f32::from(value.cast_signed())))
+}
+
 /// 大きさと画素の比 `sizing`、縦の倍率 `stretch` の GDI に合わせた寸法 (DWRITE_FONT_METRICS の並び)。
 ///
 /// # 契約
@@ -134,21 +172,12 @@ pub fn gdi_metrics(metrics: [u16; 10], sizing: Sizing, stretch: f32, vdmx: Optio
     }
     let [unit, ascent, descent, gap, capital, small, under, under_thick, strike, strike_thick] = metrics;
     let pixels = f32::from_bits(em) * f32::from_bits(ratio) * stretch;
-    let scale = f32::from(unit) / pixels;
-    if pixels < SMALLEST || scale == 0.0 {
-        return Ok(metrics);
-    }
+    let Some(snap) = Snap::new(unit, pixels) else { return Ok(metrics) };
     let listed = listed_line(vdmx, pixels).map_err(|BrokenTable| Unsnapped::Table)?;
-    let returned = |count: f32| {
-        let made = rounded(count * scale);
-        let [low, high, ..] = if made.abs() < BEYOND { trunc_i32(made) } else { i32::MIN }.to_le_bytes();
-        u16::from_le_bytes([low, high])
-    };
-    let snapped = |value: f32| returned(rounded(value / scale));
-    let size = |value: u16| snapped(f32::from(value));
-    let place = |value: u16| snapped(f32::from(value.cast_signed()));
+    let size = |value: u16| snap.value(f32::from(value));
+    let place = |value: u16| snap.value(f32::from(value.cast_signed()));
     let (above, below) = match listed {
-        Some((above, below)) => (returned(f32::from(above)), returned(f32::from(below))),
+        Some((above, below)) => (snap.units(f32::from(above)), snap.units(f32::from(below))),
         None => (size(ascent), size(descent)),
     };
     Ok([unit, above, below, place(gap), size(capital), size(small), place(under), size(under_thick), place(strike), size(strike_thick)])
