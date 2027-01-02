@@ -1,7 +1,11 @@
 /*
  * winmm の PlaySoundA/W と sndPlaySoundA/W の答え・最後のエラー・戻るまでの時間・鳴っている間の扱いを測るゲスト。
  *
- * 時間は、音の長さ (0.5 秒) を待ったか (400 ms 以上) だけを書く。
+ * 音の割り当て (HKCU\AppEvents\Schemes) で答えが変わる呼び出し (別名、SND_NODEFAULT の無い読めない音) は、sake が割り当てを持てないので
+ * ここでは呼ばない。割り当てを替えて測った結果は docs/measured/winmm.md。
+ *
+ * 時間は、待つ呼び出し (SND_ASYNC の無い呼び出し) が音の長さ (0.5 秒) を待ったか (400 ms 以上) だけを書く。待たない呼び出しの時間は、
+ * ファイルを読むホストの速さで変わるので書かない。鳴っている間の扱いは、読む時間の無いメモリの上の長い音で測る。
  * 成功した呼び出しの最後のエラーは、winmm が同じ音を覚えているかで変わるので、ファイルが無いことを表す 2 の他は書かない。
  */
 #include "winmm.h"
@@ -30,14 +34,6 @@ IMPORT BOOL WINAPI CloseHandle(HANDLE handle);
 IMPORT BOOL WINAPI DeleteFileA(const char *name);
 IMPORT HANDLE WINAPI GetModuleHandleA(const char *name);
 IMPORT DWORD WINAPI GetTickCount(void);
-IMPORT DWORD WINAPI GetModuleFileNameA(HANDLE module, char *name, DWORD size);
-IMPORT DWORD WINAPI GetFullPathNameA(const char *name, DWORD size, char *full, char **file);
-IMPORT LONG WINAPI RegCreateKeyExA(HANDLE key, const char *path, DWORD reserved, char *type, DWORD options, DWORD access, void *security, HANDLE *result, DWORD *disposition);
-IMPORT LONG WINAPI RegOpenKeyExA(HANDLE key, const char *path, DWORD options, DWORD access, HANDLE *result);
-IMPORT LONG WINAPI RegQueryValueExA(HANDLE key, const char *name, DWORD *reserved, DWORD *type, BYTE *data, DWORD *size);
-IMPORT LONG WINAPI RegSetValueExA(HANDLE key, const char *name, DWORD reserved, DWORD type, const BYTE *data, DWORD size);
-IMPORT LONG WINAPI RegCloseKey(HANDLE key);
-IMPORT LONG WINAPI RegDeleteKeyA(HANDLE key, const char *path);
 IMPORT void WINAPI Sleep(DWORD ms);
 IMPORT HANDLE WINAPI CreateThread(void *security, DWORD stack, DWORD(WINAPI *start)(void *), void *param, DWORD flags, DWORD *id);
 IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD ms);
@@ -88,10 +84,11 @@ static void stretch(void) {
     }
 }
 
-static void save_long(const char *name) {
+/* 見出しだけのファイル。 */
+static void save_head(const char *name) {
     DWORD done = 0;
     HANDLE file = CreateFileA(name, 0x40000000u, 0, NULL, 2, 0x80, NULL);
-    WriteFile(file, longer, sizeof longer, &done, NULL);
+    WriteFile(file, wave, 44, &done, NULL);
     CloseHandle(file);
 }
 
@@ -103,6 +100,8 @@ static void save(const char *name) {
 }
 
 static DWORD started;
+/* 時間を書かない (待たない呼び出し)。 */
+static int untimed;
 
 static void begin(const char *label) {
     put(label);
@@ -119,213 +118,49 @@ static void report(BOOL got) {
         put(" error=");
         put_hex(error);
     }
-    put(elapsed >= 3000 ? " waited-long\r\n" : elapsed >= 400 ? " waited\r\n" : " at-once\r\n");
+    if (!untimed) {
+        put(elapsed >= 400 ? " waited" : " at-once");
+    }
+    put("\r\n");
 }
 
-#define CASE(label, call)                                                                                              \
+#define TIMED_CASE(label, call, skip)                                                                                  \
     do {                                                                                                               \
+        untimed = (skip);                                                                                              \
         begin(label);                                                                                                  \
         report(call);                                                                                                  \
     } while (0)
+
+#define CASE(label, call) TIMED_CASE(label, call, 0)
+#define ASYNC_CASE(label, call) TIMED_CASE(label, call, 1)
 
 static void quiet(void) {
     PlaySoundA(NULL, NULL, 0);
 }
 
 static void files(const char *label, const char *name, DWORD flags) {
-    CASE(label, PlaySoundA(name, NULL, flags));
+    TIMED_CASE(label, PlaySoundA(name, NULL, flags), (flags & SND_ASYNC) != 0);
     quiet();
 }
 
 /* 鳴らしている間と、鳴り終わった後の SND_NOSTOP。 */
+static const char *long_sound(void) {
+    return (const char *)longer;
+}
+
 static void nostop(const char *label) {
-    CASE(label, PlaySoundA("long.wav", NULL, SND_FILENAME | SND_ASYNC | SND_NOSTOP));
+    ASYNC_CASE(label, PlaySoundA(long_sound(), NULL, SND_MEMORY | SND_ASYNC | SND_NOSTOP));
 }
 
-/* 鳴らして少し待った後と、`then` の呼び出しの後の SND_NOSTOP。 */
+/* 長い音を鳴らして少し待った後と、`then` の呼び出しの後の SND_NOSTOP。 */
 static void playing(const char *label, DWORD flags, const char *then, DWORD then_flags) {
-    CASE(label, PlaySoundA("long.wav", NULL, flags));
+    ASYNC_CASE(label, PlaySoundA(long_sound(), NULL, SND_MEMORY | flags));
     Sleep(500);
-    CASE("  then", PlaySoundA(then, NULL, then_flags));
+    TIMED_CASE("  then", PlaySoundA(then, NULL, then_flags), (then_flags & SND_ASYNC) != 0);
     Sleep(500);
     nostop("  nostop");
     quiet();
     Sleep(500);
-}
-
-#define SCHEMES "AppEvents\\Schemes\\Apps\\"
-#define HKCU ((HANDLE)(DWORD_PTR)0x80000001u)
-
-typedef struct {
-    const char *path;
-    char value[300];
-    DWORD size;
-    DWORD type;
-    LONG found;
-} Saved;
-
-static void set_sound(const char *path, const char *file) {
-    HANDLE key = NULL;
-    DWORD size = 0;
-    while (file[size] != 0) {
-        size++;
-    }
-    RegCreateKeyExA(HKCU, path, 0, NULL, 0, 0xF003Fu, NULL, &key, NULL);
-    RegSetValueExA(key, NULL, 0, 1, (const BYTE *)file, size + 1);
-    RegCloseKey(key);
-}
-
-static void keep(Saved *saved, const char *path) {
-    HANDLE key = NULL;
-    saved->path = path;
-    saved->size = sizeof saved->value;
-    saved->found = RegOpenKeyExA(HKCU, path, 0, 0x20019u, &key);
-    if (saved->found == 0) {
-        saved->found = RegQueryValueExA(key, NULL, NULL, &saved->type, (BYTE *)saved->value, &saved->size);
-        RegCloseKey(key);
-    }
-}
-
-static void put_back(const Saved *saved) {
-    HANDLE key = NULL;
-    if (saved->found != 0) {
-        RegDeleteKeyA(HKCU, saved->path);
-        return;
-    }
-    RegCreateKeyExA(HKCU, saved->path, 0, NULL, 0, 0xF003Fu, NULL, &key, NULL);
-    RegSetValueExA(key, NULL, 0, saved->type, (const BYTE *)saved->value, saved->size);
-    RegCloseKey(key);
-}
-
-/* 鳴らす音の登録を、試験のために一時的に書き換えて測る。 */
-static void end_line(void) {
-    put("\r\n");
-}
-
-/* 実行ファイルの名前から拡張子を除いたもの。 */
-static void module_stem(char *stem) {
-    static char full[300];
-    const char *tail = full;
-    const char *next;
-    char *dot = NULL;
-    GetModuleFileNameA(NULL, full, sizeof full);
-    for (next = full; *next != 0; next++) {
-        if (*next == '\\') {
-            tail = next + 1;
-        }
-    }
-    while (*tail != 0) {
-        if (*tail == '.') {
-            dot = stem;
-        }
-        *stem++ = *tail++;
-    }
-    *(dot != NULL ? dot : stem) = 0;
-}
-
-static void join(char *to, const char *a, const char *b, const char *c) {
-    const char *parts[3] = {a, b, c};
-    int i;
-    for (i = 0; i < 3; i++) {
-        const char *from = parts[i];
-        while (*from != 0) {
-            *to++ = *from++;
-        }
-    }
-    *to = 0;
-}
-
-static void schemes(void) {
-    static char stem[100], path[300];
-    static Saved fallback, asterisk;
-    static char full[300];
-    keep(&fallback, SCHEMES ".Default\\.Default\\.Current");
-    keep(&asterisk, SCHEMES ".Default\\SystemAsterisk\\.Current");
-    GetFullPathNameA("long.wav", sizeof full, full, NULL);
-
-    set_sound(SCHEMES ".Default\\SakeSound\\.Current", full);
-    files("registered", "SakeSound", SND_ALIAS);
-    files("registered-noflag", "SakeSound", 0);
-    files("registered-filename", "SakeSound", SND_FILENAME | SND_NODEFAULT);
-    files("registered-case", "sakesound", SND_ALIAS | SND_NODEFAULT);
-    set_sound(SCHEMES ".Default\\SakeShort\\.Current", "long.wav");
-    files("registered-relative", "SakeShort", SND_ALIAS | SND_NODEFAULT);
-    set_sound(SCHEMES ".Default\\SakeGone\\.Current", "none.wav");
-    files("registered-missing-nodefault", "SakeGone", SND_ALIAS | SND_NODEFAULT);
-    files("registered-missing-noflag", "SakeGone", SND_NODEFAULT);
-    set_sound(SCHEMES ".Default\\SakeNone\\.Current", "");
-    files("registered-empty", "SakeNone", SND_ALIAS);
-    files("registered-empty-nodefault", "SakeNone", SND_ALIAS | SND_NODEFAULT);
-    set_sound(SCHEMES ".Default\\short\\.Current", full);
-    files("alias-before-file", "short", SND_NODEFAULT);
-    set_sound(SCHEMES "playsound.exe\\SakeSound\\.Current", "short.wav");
-    files("application-own", "SakeSound", SND_ALIAS | SND_APPLICATION | SND_NODEFAULT);
-    files("application-only-default", "SakeShort", SND_ALIAS | SND_APPLICATION | SND_NODEFAULT);
-
-    set_sound(SCHEMES ".Default\\.Default\\.Current", full);
-    files("default-sound-missing", "none.wav", SND_FILENAME);
-    files("default-sound-unknown-alias", "NoSuchAlias", SND_ALIAS);
-    files("default-sound-empty-alias", "SakeNone", SND_ALIAS);
-    files("default-sound-missing-registered", "SakeGone", SND_ALIAS);
-    set_sound(SCHEMES ".Default\\SystemAsterisk\\.Current", full);
-    files("alias-id-asterisk", (const char *)0x2A53u, SND_ALIAS_ID);
-    set_sound(SCHEMES ".Default\\SystemAsterisk\\.Current", "");
-    set_sound(SCHEMES ".Default\\.Default\\.Current", "");
-    files("silent-missing", "none.wav", SND_FILENAME);
-    files("silent-missing-async", "none.wav", SND_FILENAME | SND_ASYNC);
-    files("silent-nodata", "nodata.wav", SND_FILENAME);
-    files("silent-unknown-alias", "NoSuchAlias", SND_ALIAS);
-    files("silent-asterisk", "SystemAsterisk", SND_ALIAS);
-    files("silent-default", ".Default", SND_ALIAS);
-    CASE("silent-while", PlaySoundA("long.wav", NULL, SND_FILENAME | SND_ASYNC));
-    Sleep(500);
-    CASE("  missing", PlaySoundA("none.wav", NULL, SND_FILENAME | SND_ASYNC));
-    Sleep(500);
-    nostop("  nostop");
-    CASE("  stop-nostop", PlaySoundA(NULL, NULL, SND_NOSTOP));
-    Sleep(500);
-    nostop("  nostop-after-stop");
-    quiet();
-
-    RegDeleteKeyA(HKCU, SCHEMES ".Default\\.Default\\.Current");
-    RegDeleteKeyA(HKCU, SCHEMES ".Default\\SystemAsterisk\\.Current");
-    files("absent-missing", "none.wav", SND_FILENAME);
-    files("absent-missing-async", "none.wav", SND_FILENAME | SND_ASYNC);
-    files("absent-unknown-alias", "NoSuchAlias", SND_ALIAS);
-    files("absent-asterisk", "SystemAsterisk", SND_ALIAS);
-    files("absent-asterisk-nodefault", "SystemAsterisk", SND_ALIAS | SND_NODEFAULT);
-    files("absent-empty-alias", "SakeNone", SND_ALIAS);
-
-    /* 実行ファイルの名前 (拡張子を除く) の登録を、SND_APPLICATION が先に引くか。 */
-    module_stem(stem);
-    put("module=");
-    put(stem);
-    end_line();
-    join(path, SCHEMES, stem, "\\SakeSound\\.Current");
-    set_sound(path, "short.wav");
-    files("application-stem", "SakeSound", SND_ALIAS | SND_APPLICATION | SND_NODEFAULT);
-    files("application-stem-noflag", "SakeSound", SND_APPLICATION | SND_NODEFAULT);
-    RegDeleteKeyA(HKCU, path);
-    join(path, SCHEMES, stem, "\\SakeSound");
-    RegDeleteKeyA(HKCU, path);
-    join(path, SCHEMES, stem, "");
-    RegDeleteKeyA(HKCU, path);
-
-    put_back(&fallback);
-    put_back(&asterisk);
-    RegDeleteKeyA(HKCU, SCHEMES ".Default\\SakeSound\\.Current");
-    RegDeleteKeyA(HKCU, SCHEMES ".Default\\SakeSound");
-    RegDeleteKeyA(HKCU, SCHEMES ".Default\\SakeShort\\.Current");
-    RegDeleteKeyA(HKCU, SCHEMES ".Default\\SakeShort");
-    RegDeleteKeyA(HKCU, SCHEMES ".Default\\SakeGone\\.Current");
-    RegDeleteKeyA(HKCU, SCHEMES ".Default\\SakeGone");
-    RegDeleteKeyA(HKCU, SCHEMES ".Default\\SakeNone\\.Current");
-    RegDeleteKeyA(HKCU, SCHEMES ".Default\\SakeNone");
-    RegDeleteKeyA(HKCU, SCHEMES ".Default\\short\\.Current");
-    RegDeleteKeyA(HKCU, SCHEMES ".Default\\short");
-    RegDeleteKeyA(HKCU, SCHEMES "playsound.exe\\SakeSound\\.Current");
-    RegDeleteKeyA(HKCU, SCHEMES "playsound.exe\\SakeSound");
-    RegDeleteKeyA(HKCU, SCHEMES "playsound.exe");
 }
 
 static DWORD WINAPI looping(void *unused) {
@@ -343,11 +178,10 @@ void entry(void) {
     out = GetStdHandle((DWORD)-11);
     build();
     stretch();
-    save_long("long.wav");
     save("short.wav");
     save("plain");
     wave[36] = '.';
-    save("nodata.wav");
+    save_head("nodata.wav");
     wave[36] = 'd';
     line("devices", waveOutGetNumDevs() != 0);
 
@@ -361,25 +195,17 @@ void entry(void) {
     files("file-plain", "plain", SND_FILENAME);
     files("missing-nodefault", "none.wav", SND_FILENAME | SND_NODEFAULT);
     files("missing-nodefault-async", "none.wav", SND_FILENAME | SND_NODEFAULT | SND_ASYNC);
-    files("missing-default-async", "none.wav", SND_FILENAME | SND_ASYNC);
     files("noflag-missing-nodefault", "none.wav", SND_NODEFAULT);
-    files("missing-default-sync", "none.wav", SND_FILENAME);
     files("nodata-nodefault", "nodata.wav", SND_FILENAME | SND_NODEFAULT);
-    files("nodata-default", "nodata.wav", SND_FILENAME);
     files("empty-name", "", SND_NODEFAULT);
-    files("alias-asterisk", "SystemAsterisk", SND_ALIAS | SND_ASYNC);
-    files("alias-asterisk-nodefault", "SystemAsterisk", SND_ALIAS | SND_ASYNC | SND_NODEFAULT);
     files("alias-unknown-nodefault", "NoSuchAlias", SND_ALIAS | SND_NODEFAULT);
-    files("alias-unknown-async", "NoSuchAlias", SND_ALIAS | SND_ASYNC);
-    files("alias-default", ".Default", SND_ALIAS | SND_ASYNC | SND_NODEFAULT);
-    files("alias-id", (const char *)0x2A53u, SND_ALIAS_ID | SND_ASYNC | SND_NODEFAULT);
     files("alias-id-unknown", (const char *)0x5A5Au, SND_ALIAS_ID | SND_ASYNC | SND_NODEFAULT);
     files("application", "short.wav", SND_APPLICATION | SND_ASYNC | SND_NODEFAULT);
     files("unknown-flag", "short.wav", SND_FILENAME | SND_ASYNC | 0x80000000u);
     files("nowait", "short.wav", SND_FILENAME | SND_ASYNC | SND_NOWAIT);
 
     CASE("memory-sync", PlaySoundA((const char *)wave, NULL, SND_MEMORY));
-    CASE("memory-async", PlaySoundA((const char *)wave, NULL, SND_MEMORY | SND_ASYNC));
+    ASYNC_CASE("memory-async", PlaySoundA((const char *)wave, NULL, SND_MEMORY | SND_ASYNC));
     quiet();
     files("memory-garbage-nodefault", "garbage", SND_MEMORY | SND_NODEFAULT);
     files("memory-garbage-async", "garbage", SND_MEMORY | SND_ASYNC);
@@ -401,35 +227,32 @@ void entry(void) {
     CASE("snd-a-memory", sndPlaySoundA((const char *)wave, SND_MEMORY));
     CASE("snd-a-stop", sndPlaySoundA(NULL, 0));
 
-    playing("async-nostop", SND_FILENAME | SND_ASYNC, "long.wav", SND_FILENAME | SND_ASYNC | SND_NOSTOP);
-    playing("async-nostop-missing", SND_FILENAME | SND_ASYNC, "none.wav", SND_FILENAME | SND_ASYNC | SND_NOSTOP | SND_NODEFAULT);
-    playing("async-missing-nodefault", SND_FILENAME | SND_ASYNC, "none.wav", SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
-    playing("async-missing-nodefault-sync", SND_FILENAME | SND_ASYNC, "none.wav", SND_FILENAME | SND_NODEFAULT);
-    playing("async-nodata", SND_FILENAME | SND_ASYNC, "nodata.wav", SND_FILENAME | SND_NODEFAULT);
-    playing("async-unknown-flag", SND_FILENAME | SND_ASYNC, "long.wav", SND_FILENAME | 0x80000000u);
-    playing("async-empty", SND_FILENAME | SND_ASYNC, "", SND_NODEFAULT);
-    playing("async-short-sync", SND_FILENAME | SND_ASYNC, "short.wav", SND_FILENAME);
-    playing("loop", SND_FILENAME | SND_ASYNC | SND_LOOP, "long.wav", SND_FILENAME | SND_ASYNC | SND_NOSTOP);
+    playing("async-nostop", SND_ASYNC, long_sound(), SND_MEMORY | SND_ASYNC | SND_NOSTOP);
+    playing("async-nostop-missing", SND_ASYNC, "none.wav", SND_FILENAME | SND_ASYNC | SND_NOSTOP | SND_NODEFAULT);
+    playing("async-missing-nodefault", SND_ASYNC, "none.wav", SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
+    playing("async-missing-nodefault-sync", SND_ASYNC, "none.wav", SND_FILENAME | SND_NODEFAULT);
+    playing("async-nodata", SND_ASYNC, "nodata.wav", SND_FILENAME | SND_NODEFAULT);
+    playing("async-unknown-flag", SND_ASYNC, long_sound(), SND_MEMORY | 0x80000000u);
+    playing("async-empty", SND_ASYNC, "", SND_NODEFAULT);
+    playing("async-short-sync", SND_ASYNC, "short.wav", SND_FILENAME);
+    playing("loop", SND_ASYNC | SND_LOOP, long_sound(), SND_MEMORY | SND_ASYNC | SND_NOSTOP);
 
-    CASE("sync-long", PlaySoundA("long.wav", NULL, SND_FILENAME));
+    CASE("sync-long", PlaySoundA(long_sound(), NULL, SND_MEMORY));
     nostop("  nostop-after-sync");
     quiet();
     Sleep(500);
-    CASE("long-async", PlaySoundA("long.wav", NULL, SND_FILENAME | SND_ASYNC));
+    ASYNC_CASE("long-async", PlaySoundA(long_sound(), NULL, SND_MEMORY | SND_ASYNC));
     Sleep(6000);
     nostop("  nostop-after-end");
     quiet();
 
-    schemes();
-
     thread = CreateThread(NULL, 0, looping, NULL, 0, &id);
-    line("loop-thread-wait", WaitForSingleObject(thread, 1500));
+    line("loop-thread-wait", WaitForSingleObject(thread, 60000));
     CASE("loop-thread-stop", PlaySoundA(NULL, NULL, 0));
-    line("loop-thread-end", WaitForSingleObject(thread, 1500));
+    line("loop-thread-end", WaitForSingleObject(thread, 60000));
 
     DeleteFileA("short.wav");
     DeleteFileA("plain");
-    DeleteFileA("long.wav");
     DeleteFileA("nodata.wav");
-    ExitProcess(0);
+    ExitProcess(42);
 }

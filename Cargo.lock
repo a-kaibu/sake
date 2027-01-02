@@ -3856,10 +3856,12 @@ dependencies = [
  "sake-mpeg1",
  "sake-num",
  "sake-ordered",
+ "sake-pe",
  "sake-save",
  "sake-testkit",
  "sake-user32",
  "sake-winapi",
+ "sake-winfiles",
  "sake-winmm-core",
 ]
 

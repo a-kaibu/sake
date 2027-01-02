@@ -1,1 +1,70 @@
-placeholder
+devices=0x00000001
+stop-idle result=0x00000001 at-once
+purge-idle result=0x00000001 at-once
+file-sync result=0x00000001 waited
+file-async result=0x00000001
+noflag-sync result=0x00000001 waited
+noflag-noextension result=0x00000001 waited
+file-noextension result=0x00000001 waited
+file-plain result=0x00000001 waited
+missing-nodefault result=0x00000000 error=0x00000002 at-once
+missing-nodefault-async result=0x00000001 error=0x00000002
+noflag-missing-nodefault result=0x00000000 error=0x00000002 at-once
+nodata-nodefault result=0x00000000 error=0x00000000 at-once
+empty-name result=0x00000001 at-once
+alias-unknown-nodefault result=0x00000000 error=0x00000002 at-once
+alias-id-unknown result=0x00000000 error=0x00000716
+application result=0x00000001
+unknown-flag result=0x00000000 error=0x000004d2
+nowait result=0x00000001
+memory-sync result=0x00000001 waited
+memory-async result=0x00000001
+memory-garbage-nodefault result=0x00000000 error=0x000004d2 at-once
+memory-garbage-async result=0x00000000 error=0x000004d2
+memory-nodata result=0x00000000 error=0x000004d2 at-once
+resource-name result=0x00000001 waited
+resource-number result=0x00000001 waited
+resource-w result=0x00000001 waited
+resource-missing result=0x00000000 error=0x00000716 at-once
+resource-missing-nodefault result=0x00000000 error=0x00000716 at-once
+wide-sync result=0x00000001 waited
+snd-a result=0x00000001 waited
+snd-w result=0x00000001 waited
+snd-a-missing-nodefault result=0x00000000 error=0x00000002 at-once
+snd-a-memory result=0x00000001 waited
+snd-a-stop result=0x00000001 at-once
+async-nostop result=0x00000001
+  then result=0x00000000 error=0x000004d2
+  nostop result=0x00000000 error=0x000004d2
+async-nostop-missing result=0x00000001
+  then result=0x00000000 error=0x000004d2
+  nostop result=0x00000000 error=0x000004d2
+async-missing-nodefault result=0x00000001
+  then result=0x00000001 error=0x00000002
+  nostop result=0x00000000 error=0x000004d2
+async-missing-nodefault-sync result=0x00000001
+  then result=0x00000000 error=0x00000002 at-once
+  nostop result=0x00000000 error=0x000004d2
+async-nodata result=0x00000001
+  then result=0x00000000 error=0x00000000 at-once
+  nostop result=0x00000000 error=0x000004d2
+async-unknown-flag result=0x00000001
+  then result=0x00000000 error=0x000004d2 at-once
+  nostop result=0x00000000 error=0x000004d2
+async-empty result=0x00000001
+  then result=0x00000001 at-once
+  nostop result=0x00000000 error=0x000004d2
+async-short-sync result=0x00000001
+  then result=0x00000001 waited
+  nostop result=0x00000001
+loop result=0x00000001
+  then result=0x00000000 error=0x000004d2
+  nostop result=0x00000000 error=0x000004d2
+sync-long result=0x00000001 waited
+  nostop-after-sync result=0x00000001
+long-async result=0x00000001
+  nostop-after-end result=0x00000001
+loop-without-async result=0x00000001 waited
+loop-thread-wait=0x00000000
+loop-thread-stop result=0x00000001 at-once
+loop-thread-end=0x00000000
