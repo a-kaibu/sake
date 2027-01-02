@@ -49,8 +49,9 @@ void entry(void) {
         for (shown = 0; shown < 2; shown++) {
             window = CreateWindowExA(0, "vsync", "vsync", 0x00CA0000u, 0, 0, 206, 109, NULL, NULL, GetModuleHandleA(NULL), NULL);
             ShowWindow(window, shown ? 5 : 0);
-            words[0] = 64;
-            words[1] = 64;
+            /* 裏の面は窓の中の寸法。 */
+            words[0] = 0;
+            words[1] = 0;
             words[4] = 28;
             words[7] = 1;
             words[9] = 0x20;

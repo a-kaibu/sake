@@ -6,6 +6,9 @@
 //! その画面自体を待ち、間隔 0 は写す出し方では待たない。写す出し方の間隔 2 以上は実機では一回ごとの長さが揃わず、
 //! ここでは間隔のとおりに並べる。
 
+use core::num::NonZeroU64;
+
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
 #[cfg(test)]
@@ -26,27 +29,25 @@ pub struct Frame {
     /// 今の時刻 (起点からのナノ秒)。
     pub now: u64,
     /// 帰線の周期 (ナノ秒)。帰線は起点から周期ごと。
-    pub period: u64,
+    pub period: NonZeroU64,
 }
 
 impl Queue {
     /// `frame` を並べる。
     ///
     /// # 契約
-    /// - 後: 並べた画面が見える時刻は、間隔が 0 なら前の画面の時刻と今の遅い方、他は前の画面の `interval` 回後の帰線と
-    ///   次の帰線の遅い方 @test(sake_d3d11_core::object::chain::pacing::tests::frames_are_shown_in_order)
+    /// - 後: 並べた画面が見える時刻は、間隔が 0 なら前の画面の時刻と今の遅い方、他は前の画面の帰線 (時刻以前の最後) の `interval` 回後と次の帰線の遅い方 @test(sake_d3d11_core::object::chain::pacing::tests::frames_are_shown_in_order)
     pub fn push(&mut self, Frame { interval, now, period }: Frame) {
-        let last = self.0.first().copied().unwrap_or_default();
+        let [last, ..] = self.0;
         let shown = if interval == 0 {
             last.max(now)
         } else {
-            let next = now.checked_div(period).unwrap_or_default().saturating_add(1).saturating_mul(period);
-            last.saturating_add(u64::from(interval).saturating_mul(period)).max(next)
+            let next = (now / period).saturating_add(1);
+            (last / period).saturating_add(u64::from(interval)).max(next).saturating_mul(period.get())
         };
         self.0.rotate_right(1);
-        if let Some(first) = self.0.first_mut() {
-            *first = shown;
-        }
+        let [first, ..] = &mut self.0;
+        *first = shown;
     }
 
     /// `back` 枚前の画面 (0 は一番新しい画面) が見える時刻。そこまで並んでいなければ 0。
@@ -55,6 +56,6 @@ impl Queue {
     /// - 後: 覚える数を超える `back` は 0 @test(sake_d3d11_core::object::chain::pacing::tests::frames_are_shown_in_order)
     #[must_use]
     pub fn shown(&self, back: usize) -> u64 {
-        self.0.get(back).copied().unwrap_or_default()
+        self.0.get(back).copied().absent(Absent::PastEnd, 0)
     }
 }

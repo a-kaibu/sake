@@ -1,5 +1,7 @@
 //! IDXGISwapChain::Present と ResizeTarget。
 
+use core::num::NonZeroU64;
+
 use kome::{Deadline, Instant, WaitMode};
 use sake_raster::shown::Shaded;
 use sake_save::Save;
@@ -79,7 +81,7 @@ fn awaited(objects: &Objects<Kind>, id: Id, (interval, visible): (u32, bool)) ->
 fn presented(state: Presenter<'_>, id: Id, shown: (u32, bool)) -> Presented {
     let Presenter { watching, now, refresh } = state;
     let depth = awaited(watching.objects, id, shown)?;
-    let period = 1_000_000_000u64.checked_div(u64::from(refresh)).ok_or_else(|| missing("画面の更新の速さ"))?;
+    let period = 1_000_000_000u64.checked_div(u64::from(refresh)).and_then(NonZeroU64::new).ok_or_else(|| missing("画面の更新の速さ"))?;
     let chain = chain_mut(watching.objects, id)?;
     chain.presents = chain.presents.wrapping_add(1);
     chain.queued.push(Frame { interval: shown.0, now: now.nanos(), period });
