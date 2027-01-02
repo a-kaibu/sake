@@ -484,6 +484,47 @@ static void extras(void) {
     glDisable(0x8037u);
 }
 
+static void twice(const char *name, int between) {
+    const char white[4] = {-1, -1, -1, -1};
+    int i;
+    fresh();
+    shape(4, 3);
+    for (i = 0; i < 4; i++) {
+        switch (between) {
+        case 1: glRenderMode(RENDER); break;
+        case 2: glFeedbackBuffer(WORDS, MODE_COLOR, (float *)buffer); glRenderMode(FEEDBACK); glRenderMode(RENDER); break;
+        case 3: glEnable(CULL_FACE); glDisable(CULL_FACE); break;
+        case 4: glShadeModel(FLAT); glShadeModel(SMOOTH); break;
+        case 5: glClear(0x4000u); glFlush(); glFinish(); break;
+        case 6: glViewport(0, 0, 8, 8); glMatrixMode(0x1701u); glMatrixMode(0x1700u); break;
+        case 7: glEnable(LIGHTING); glDisable(LIGHTING); break;
+        case 8: glRasterPos2f(0.0f, 0.0f); break;
+        case 9: glDrawPixels(1, 1, 0x1908u, 0x1401u, white); break;
+        case 10: glRectf(-0.5f, -0.5f, 0.5f, 0.5f); break;
+        default: break;
+        }
+        shape(4, 3);
+    }
+    colour(name, 0xB00u);
+}
+
+static void twice_all(void) {
+    static const char *const names[11] = {"twice.none", "twice.mode", "twice.feedback", "twice.cull", "twice.shade", "twice.clear", "twice.matrix", "twice.light", "twice.raster", "twice.pixels", "twice.rect"};
+    int between;
+    for (between = 0; between <= 10; between++) {
+        twice(names[between], between);
+    }
+    fresh();
+    shape(4, 3);
+    glColor4f(0.2f, 0.7f, 0.3f, 0.9f);
+    colour("twice.reset", 0xB00u);
+    start(WORDS, MODE_COLOR);
+    shape(0, 1);
+    shape(0, 1);
+    finish("twice.inside");
+    colour("twice.left", 0xB00u);
+}
+
 static void scenes(void) {
     states();
     types();
@@ -493,6 +534,7 @@ static void scenes(void) {
     full();
     drift();
     extras();
+    twice_all();
 }
 
 #endif
