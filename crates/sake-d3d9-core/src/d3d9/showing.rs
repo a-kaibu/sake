@@ -3,28 +3,34 @@
 //! 実機 (guest/d3d9state.golden): COPY の裏の面は写した後も変わらない。裏の面が二つ以上の DISCARD は、Present の後、どの裏の面も
 //! 一つ後の裏の面の画素を持ち、最後の裏の面は、今まで表に出ていた面の画素を持つ (初めの表の面は 0。guest/d3d9flip.golden)。面の
 //! オブジェクトは変わらない。
+//!
+//! 実機 (guest/d3d9present.golden): 矩形と領域を渡した Present と、大きさの違う窓への Present は、窓の指した所だけを書く ([`placing`])。空や面の外の矩形は
+//! D3D_OK で何も出さない。矩形の無い領域は、最後のエラーも変えない。
 
 use core::marker::PhantomData;
 
 use sake_core::end::Broken;
 use sake_raster::drawing::Drawing;
+use sake_raster::geom::Size;
 use sake_user32_core::windows::Windows;
 use sake_winapi::args::{ComObject, Flags, Hwnd};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::Va;
+use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::PortableArgs;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
-use super::calling::{device, kind_mut, refused};
+use super::calling::{device, kind_mut, read_words, refused};
 use super::cases::D3d9Case;
 use super::image::{Image, Pixels};
 use super::inquiry::chain;
 use super::lookup::image;
 use super::object::{Kind, Private, Surface};
 use super::present::FLIP;
+use crate::common::stretching::{Covered, Part, Presented, rectangle};
 use crate::common::table::Table;
 use crate::common::{D3D_OK, INVALIDCALL};
 
+mod placing;
 #[cfg(test)]
 mod tests;
 
@@ -37,14 +43,24 @@ pub struct Presenting<'a> {
     pub objects: &'a mut Table<Kind, Private>,
     /// ウィンドウの表。
     pub windows: &'a Windows,
+    /// ゲストのメモリ。
+    pub guest: Guest<'a>,
 }
 
-/// 窓のクライアント領域を、面の色にしてホストへ見せる頼み。
+/// 窓のクライアント領域へ面の色を書いて、ホストへ見せる頼み。
 pub struct Face {
     /// 窓。
     pub window: Hwnd,
-    /// クライアント領域の大きさの面の色。
-    pub drawing: Drawing,
+    /// 書くもの。
+    pub picture: Picture,
+}
+
+/// 窓へ書くもの。
+pub enum Picture {
+    /// クライアント領域の全体を、同じ大きさの面の色にする。
+    Whole(Drawing),
+    /// 指した所だけを写し、他は窓の今の画素を残す。
+    Part(Part),
 }
 
 impl Ask for Face {
@@ -156,37 +172,75 @@ fn finish(objects: &mut Table<Kind, Private>, this: u32) -> Result<Step<Face, u3
     Ok(Step::Done(Answer::fail(WinError::SUCCESS, D3D_OK)))
 }
 
-/// 窓が見えていれば出す面の色。`client` はクライアント領域の大きさ。
+/// 番地 `at` の RGNDATA の矩形。0 なら全体。
 ///
 /// # 契約
-/// - 拒む: 大きさの違うクライアント領域か、ホストに無い画素なら止まる
-/// - 後: 裏の面の色 @test(tests::only_a_fitting_back_buffer_is_shown)
-fn shown(image: &Image, client: (u32, u32)) -> Result<Drawing, Halt> {
-    if client != (image.shape.width, image.shape.height) {
-        return Err(refused(D3d9Case::PresentStretch));
+/// - 拒む: 読めないか、見出しの大きさが 32 でないか、種類が RDH_RECTANGLES でなければ止まる
+/// - 後: 矩形の並び @test(tests::regions_are_read_whole) @test(sake::guests d3d9present::the_default_host_matches_windows)
+fn region(guest: &mut Guest<'_>, at: Va) -> Result<Covered, Halt> {
+    if at.get() == 0 {
+        return Ok(Covered::All);
     }
+    let [size, kind, count, _, _, _, _, _] = read_words(guest, at)?;
+    if (size, kind) != (32, 1) {
+        return Err(refused(D3d9Case::PresentRegion));
+    }
+    let mut rects = Vec::new();
+    let mut next = at.get().wrapping_add(32);
+    for _ in 0..count {
+        let words: [u32; 4] = read_words(guest, Va::new(next))?;
+        rects.push(words.map(u32::cast_signed));
+        next = next.wrapping_add(16);
+    }
+    Ok(Covered::Within(rects))
+}
+
+/// 裏の面 `image` を、クライアント領域の大きさ `client` の窓へ書くもの。書く所が無ければ `None`。
+///
+/// # 契約
+/// - 拒む: ホストに無い画素なら止まる
+/// - 後: 全体を同じ大きさへ出すなら裏の面の色、他は [`placing::placed`] の所だけ @test(tests::only_a_plain_fitting_present_replaces_the_window)
+fn picture(image: &Image, presented: Presented, covered: Covered) -> Result<Option<Picture>, Halt> {
     let Pixels::Host(drawing) = &image.pixels else {
         return Err(Halt::Broken(Broken::State("裏の面の画素がホストに無い")));
     };
-    Ok(drawing.shown())
+    let Presented { source, target, surface, client } = presented;
+    if source.is_none() && target.is_none() && covered == Covered::All && client == surface {
+        return Ok(Some(Picture::Whole(drawing.shown())));
+    }
+    Ok(placing::placed(presented).map(|(across, down)| Picture::Part(Part { pixels: drawing.shown().into_pixels(), surface, across, down, width: client.width, covered })))
 }
 
 /// スワップチェーン `this` の 0 番の裏の面を、窓のクライアント領域へ写す。
-fn show(state: Presenting<'_>, this: u32, Request { source, target, over, region }: Request) -> Result<Step<Face, u32>, Halt> {
-    let Presenting { objects, windows } = state;
+fn show(state: Presenting<'_>, this: u32, Request { source, target, over, region: changed }: Request) -> Result<Step<Face, u32>, Halt> {
+    let Presenting { objects, windows, mut guest } = state;
     let found = chain(objects, this)?;
-    if (source.get(), target.get(), region.get()) != (0, 0, 0) || found.settled.swap == FLIP {
+    let parts = (source.get(), target.get(), changed.get()) != (0, 0, 0);
+    // 裏の面を回す順を測っていない FLIP と、裏の面が二つ以上の矩形・領域は、止まる。
+    if found.settled.swap == FLIP || (parts && found.backs.flip.is_some()) {
         return Err(refused(D3d9Case::PresentPart));
     }
     let back = found.backs.first;
     // 渡した窓は装置の窓に優先する。
     let window = if over.0 == 0 { Hwnd(found.settled.window) } else { over };
+    let source = rectangle(source, |at| read_words(&mut guest, at))?;
+    let target = rectangle(target, |at| read_words(&mut guest, at))?;
+    let covered = region(&mut guest, changed)?;
+    // 矩形の無い領域は何もせず、最後のエラーも変えない。
+    if matches!(&covered, Covered::Within(rects) if rects.is_empty()) {
+        return Ok(Step::Done(Answer::new(D3D_OK)));
+    }
     let at = windows.get(&window).ok_or_else(|| refused(D3d9Case::WindowMissing))?;
     if !at.visible() {
         return finish(objects, this);
     }
-    let drawing = shown(image(objects, back)?, at.client().size())?;
-    Ok(Step::Ask(Face { window, drawing }, this))
+    let (width, height) = at.client().size();
+    let image = image(objects, back)?;
+    let surface = Size { width: image.shape.width, height: image.shape.height };
+    match picture(image, Presented { source, target, surface, client: Size { width, height } }, covered)? {
+        Some(picture) => Ok(Step::Ask(Face { window, picture }, this)),
+        None => finish(objects, this),
+    }
 }
 
 /// Present の表の行。
@@ -201,8 +255,8 @@ impl<S: Source> Operation for Present<S> {
     /// Present。
     ///
     /// # 契約
-    /// - 拒む: 出し元の種類でない、NULL でない矩形・領域、無い窓、見えている窓の裏の面と大きさの違うクライアント領域、裏の面を回す順を測っていない FLIP なら止まる
-    /// - 後: D3D_OK で最後のエラーは 0、見えている窓のクライアント領域は 0 番の裏の面の色。裏の面が二つ以上なら画素を回す @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9flip::the_default_host_matches_windows) @test(sake::guests d3d9chain::the_default_host_matches_windows)
+    /// - 拒む: 出し元の種類でない、無い窓、裏の面を回す順を測っていない FLIP、裏の面が二つ以上の矩形・領域、矩形の並びでない領域なら止まる
+    /// - 後: D3D_OK で最後のエラーは 0、見えている窓の指した所は 0 番の裏の面の色 (大きさが違えば引き伸ばす)。裏の面が二つ以上なら画素を回す @test(sake::guests d3d9present::the_default_host_matches_windows) @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9flip::the_default_host_matches_windows) @test(sake::guests d3d9chain::the_default_host_matches_windows)
     /// - 順序: 窓へ写してから画素を回し、最後のエラーを 0 にする
     fn start(state: Presenting<'_>, args: S::Args) -> Result<Step<Face, u32>, Halt> {
         match S::chosen(state.objects, args)? {

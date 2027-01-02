@@ -61,6 +61,14 @@ static void stripes(const DWORD *pixels) {
     d3d_words("column", 0, column, 48);
 }
 
+static int is_named(const char *name, const char *wanted) {
+    while (*name != 0 && *name == *wanted) {
+        name++;
+        wanted++;
+    }
+    return *name == *wanted;
+}
+
 static void window_pixels(const char *name, DWORD w) {
     static DWORD pixels[64 * 48];
     static const int AT[5][2] = {{0, 0}, {5, 5}, {33, 11}, {45, 35}, {63, 47}};
@@ -80,11 +88,11 @@ static void window_pixels(const char *name, DWORD w) {
     }
     ReleaseDC(window, dc);
     covered(pixels);
-    if ((name[0] == 's' && name[7] == 'w') || name[0] == 'b') {
+    if (is_named(name, "source wide") || is_named(name, "both out") || is_named(name, "both under")) {
         stripes(pixels);
     }
     /* 100×30 の裏の面の、両方の軸が縮んで切り落とす矩形は全ての行を書く。 */
-    if (w == 100 && name[0] == 's' && name[7] == 'w') {
+    if (w == 100 && is_named(name, "source wide")) {
         int row;
         for (row = 0; row < 48; row++) {
             d3d_words("line", 0, pixels + row * 64, 64);
