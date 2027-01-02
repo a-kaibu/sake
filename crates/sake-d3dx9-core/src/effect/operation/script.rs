@@ -133,8 +133,12 @@ pub fn copy(effects: &mut Effects, address: u32) -> Option<Copied> {
     if !matches!(effect.script.last(), Some(Item::Keep { .. })) {
         return None;
     }
-    let Item::Keep { at, text } = effect.script.pop()? else { return None };
-    Some(Copied { effect: address, at, text })
+    let Item::Keep { on, at, text } = effect.script.pop()? else { return None };
+    let effect = match on {
+        Some(on) => on,
+        None => address,
+    };
+    Some(Copied { effect, at, text })
 }
 
 /// 次が装置の呼び出しでない組の付け替えと区切りなら、済ませて取り除く。

@@ -3,6 +3,7 @@
 mod held;
 pub use held::Kept;
 mod addressed;
+pub use addressed::Borrowed;
 mod create;
 pub use create::Create;
 pub mod block;
@@ -206,7 +207,9 @@ impl<F: Function> Operation for Scripted<F> {
     type Next = Next;
 
     fn start(mut screen: Screen<'_>, args: F::Args) -> Stepped {
-        match F::begin(&mut screen, args)? {
+        let begun = F::begin(&mut screen, args)?;
+        screen.repay()?;
+        match begun {
             Begun::Answer(value) => Ok(Step::Done(Answer::new(value))),
             Begun::Run { effect, answer } => advance(&mut screen, Next { effect, publish: 0, answer, made: None }),
             Begun::Keep(copied) => {

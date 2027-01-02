@@ -7,7 +7,7 @@
 mod tests;
 
 use super::values::{CLASS_MATRICES, Sort};
-use super::{Effect, Table};
+use super::{Effect, Shader, Table};
 use crate::effect::image::Inherited;
 
 /// ベクトル一つの語。
@@ -39,6 +39,21 @@ impl Table {
             next = next.saturating_add(if matrix { REGISTER * REGISTER } else { REGISTER });
         }
         Some(found)
+    }
+
+    /// 複製が元のシェーダーを分け合う時に AddRef する順の、[`Self::shaders`] の中の番号。パスが指すもの (テクニック、
+    /// パス、頂点、ピクセルの順) の後に、残り。
+    ///
+    /// @test(effect::inherit::tests::every_shader_is_referenced_once)
+    #[must_use]
+    pub fn referenced(&self) -> Vec<u32> {
+        let passes = self.techniques.iter().flat_map(|technique| &technique.passes);
+        let pointed = passes.flat_map(|pass| [&pass.vertex, &pass.pixel]).filter_map(|shader| match *shader {
+            Shader::Code(number) => Some(number),
+            Shader::Null | Shader::Computed => None,
+        });
+        let mut taken = sake_ordered::BTreeSet::new();
+        pointed.chain((0..).zip(&self.shaders).map(|(number, _)| number)).filter(|number| taken.insert(*number)).collect()
     }
 
     /// 複製が `held` (元の値の語) から引き継ぐ語。残りは効果の初めの値になる。

@@ -211,6 +211,8 @@ pub struct Effects {
     pub newest: u32,
     /// 作ったパラメーターブロックの数 (ハンドルを使い回さない)。
     pub blocks_made: u32,
+    /// 別の効果の引数を書いている間の借り (一つの呼び出しの中だけ)。
+    pub borrowed: Vec<operation::Borrowed>,
 }
 
 impl Effects {

@@ -1,6 +1,6 @@
 //! ID3DXEffect::CloneEffect (guest/d3dxfxclone.golden)。
 //!
-//! 複製は今の値、テクスチャ、文字列、テクニックを持ち、状態マネージャー、パラメーターブロック、Begin と記録の状態は持たない。
+//! 複製は今の値、テクスチャ、文字列を持ち、テクニックの選び、状態マネージャー、パラメーターブロック、Begin と記録の状態は持たない。
 //! 同じ装置ではシェーダーを分け合い、別の装置では読み戻した中身から作り直す。
 
 use sake_save::Save;
@@ -72,13 +72,12 @@ fn copy(screen: &mut Screen<'_>, this: ComObject, device: u32) -> Result<Created
     };
     let inherited = source.bequeathed();
     let copies: Vec<(u32, u32)> = source.copies.iter().map(|(&at, &address)| (at, address)).collect();
-    let technique = source.technique;
-    let effect = Effect { table, image: offsets, device, references: 1, created, technique, script, values: written::Values::default(), ..Effect::default() };
+    let effect = Effect { table, image: offsets, device, references: 1, created, script, values: written::Values::default(), ..Effect::default() };
     let mut made = Created { effect, block, handles, inherited };
     for (at, address) in copies {
         let text = screen.guest.c_string(Va::new(address), LONGEST)?.ok_or(refused(EffectCase::BrokenEffect))?;
         // 呼ぶものは逆の順に並ぶので、初めに置いた写しは装置の呼び出しの後になる。
-        made.effect.script.insert(0, Item::Keep { at, text });
+        made.effect.script.insert(0, Item::Keep { on: None, at, text });
     }
     Ok(made)
 }
@@ -100,7 +99,11 @@ fn script(source: &Effect, shaders: Shaders) -> Option<Vec<Item>> {
     let count = sake_num::len32(source.created.len())?;
     let mut items = vec![Item::AddRef];
     match shaders {
-        Shaders::Shared => items.extend(source.created.iter().copied().map(Item::Hold)),
+        Shaders::Shared => {
+            for index in source.table.referenced() {
+                items.push(Item::Hold(lent(index)?));
+            }
+        }
         Shaders::Recreated => items.extend(source.table.creation.iter().copied().map(Item::Create)),
     }
     for index in 0..count {

@@ -391,6 +391,7 @@ static void typed(const char *what, const DWORD *data, DWORD length, const Typed
     put("clone:\r\n");
     each_value(list, count);
     line("current", METHOD(effect, 59, CURRENT_OF)(effect) == METHOD(effect, 12, TECHNIQUE_AT)(effect, technique));
+    line("current 0", METHOD(effect, 59, CURRENT_OF)(effect) == METHOD(effect, 12, TECHNIQUE_AT)(effect, 0));
     /* 元のハンドルは、複製のどちらの値を読み書きするか。 */
     said("SetValue by source handle", METHOD(effect, 20, VALUE_OF)(effect, handle, &one, 4));
     got[0] = 0x22222222;

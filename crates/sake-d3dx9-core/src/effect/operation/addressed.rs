@@ -8,6 +8,15 @@ use sake_winapi::step::Halt;
 
 use super::{EffectCase, Screen, refused};
 use crate::effect::lookup::Item;
+use crate::effect::written::{Loan, Record};
+
+/// 別の効果の引数を書いている間の借り。
+#[derive(Debug, sake_save::Save)]
+pub struct Borrowed {
+    caller: u32,
+    owner: u32,
+    loan: Loan,
+}
 
 /// 持ち主を決めたハンドル。
 #[derive(Clone, Copy, Debug)]
@@ -42,6 +51,38 @@ impl Screen<'_> {
             Some((owner, Item::Technique(_))) if owner != this => return Err(refused(EffectCase::UnmeasuredHandle)),
             Some((_, Item::Technique(_))) | None => this,
         };
+        if on != this {
+            self.borrow(this, on)?;
+        }
         Ok(Addressed { on, handle })
+    }
+
+    /// `caller` が `owner` の引数を書く間、記録するかを `caller` に合わせる。
+    pub(super) fn borrow(&mut self, caller: ComObject, owner: ComObject) -> Result<(), Halt> {
+        let recording = self.effect(caller)?.values.recording();
+        let loan = self.effect(owner)?.values.lend(recording);
+        self.effects.borrowed.push(Borrowed { caller: caller.0, owner: owner.0, loan });
+        Ok(())
+    }
+
+    /// 最後の借りを返し、その間の記録を呼んだ効果に移す。
+    pub(super) fn repay(&mut self) -> Result<(), Halt> {
+        let Some(Borrowed { caller, owner, loan }) = self.effects.borrowed.pop() else { return Ok(()) };
+        let records = self.effect(ComObject(owner))?.values.give_back(loan);
+        let caller = self.effect(ComObject(caller))?;
+        for record in records {
+            // 記録中だった時だけ呼び出しが残る。
+            let kept = caller.values.call(Record::Foreign { on: owner, record: Box::new(record) });
+            debug_assert!(kept.is_none());
+        }
+        Ok(())
+    }
+
+    /// `handle` が `this` でない効果のテクニックなら、その番号。
+    pub(super) fn technique_elsewhere(&self, this: ComObject, handle: u32) -> Option<u32> {
+        self.effects.each.iter().filter(|&(&address, effect)| address != this.0 && effect.references != 0 && handle != 0).find_map(|(_, effect)| match effect.table.item(handle.checked_sub(effect.handles)?)? {
+            Item::Technique(index) => Some(index),
+            Item::Parameter(_) | Item::Pass(_) => None,
+        })
     }
 }

@@ -114,6 +114,15 @@ impl Function for SetTechnique {
     type Args = (ComObject, Handle);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle)): Self::Args) -> Result<Begun, Halt> {
+        // 別の効果のテクニックのハンドルは、同じ番号のテクニックを選ぶ。
+        if let Some(index) = screen.technique_elsewhere(this, handle) {
+            let effect = screen.effect(this)?;
+            if sake_num::host_len(index) >= effect.table.techniques.len() {
+                return Err(refused(EffectCase::UnmeasuredHandle));
+            }
+            effect.technique = index;
+            return Ok(done());
+        }
         let addressed = screen.addressed(this, handle)?;
         let found = match given(screen, addressed)? {
             Given::Item(lookup::Item::Technique(index)) => Some(index),

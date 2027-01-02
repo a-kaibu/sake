@@ -61,6 +61,8 @@ pub enum Item {
     Check(Check),
     /// 文字列の写しを値の語に置く。
     Keep {
+        /// 写しを持つ効果 (`None` は呼ぶものを並べた効果)。
+        on: Option<u32>,
         /// 値の語の場所。
         at: u32,
         /// NUL を除く中身。

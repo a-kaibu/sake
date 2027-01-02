@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use crate::effect::{Parameter, Table};
+use crate::effect::{Compiled, Parameter, Pass, Shader, Table, Technique};
 
 /// 一つの葉の形。
 #[derive(Clone, Copy, Debug)]
@@ -73,6 +73,27 @@ fn measured_shapes_keep_the_measured_words() {
 }
 
 proptest! {
+    #[test]
+    fn every_shader_is_referenced_once(passes in proptest::collection::vec((0u32..4, 0u32..4), 0..5)) {
+        let passes: Vec<Pass> = passes.iter().map(|&(vertex, pixel)| Pass { vertex: Shader::Code(vertex), pixel: Shader::Code(pixel), ..Pass::default() }).collect();
+        let mut expected = Vec::new();
+        for pass in &passes {
+            for shader in [&pass.vertex, &pass.pixel] {
+                if let Shader::Code(number) = *shader && !expected.contains(&number) {
+                    expected.push(number);
+                }
+            }
+        }
+        for number in 0..4 {
+            if !expected.contains(&number) {
+                expected.push(number);
+            }
+        }
+        let shaders = vec![Compiled::default(); 4];
+        let table = Table { shaders, techniques: vec![Technique { passes, ..Technique::default() }], ..Table::default() };
+        prop_assert_eq!(table.referenced(), expected);
+    }
+
     #[test]
     fn the_copy_is_the_front_of_the_register_image(leaves in proptest::collection::vec(leaf(), 1..8)) {
         let total = usize::try_from(structure(&leaves).parameters[0].bytes / 4).unwrap();
