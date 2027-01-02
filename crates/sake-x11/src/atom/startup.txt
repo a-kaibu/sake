@@ -1,0 +1,159 @@
+non-desktop
+KEYBOARD
+MOUSE
+TABLET
+TOUCHSCREEN
+TOUCHPAD
+BARCODE
+BUTTONBOX
+KNOB_BOX
+ONE_KNOB
+NINE_KNOB
+TRACKBALL
+QUADRATURE
+ID_MODULE
+SPACEBALL
+DATAGLOVE
+XVideo
+FONTNAME_REGISTRY
+
+FOUNDRY
+Misc
+Fixed
+WEIGHT_NAME
+Medium
+SLANT
+R
+SETWIDTH_NAME
+SemiCondensed
+ADD_STYLE_NAME
+PIXEL_SIZE
+RESOLUTION_X
+RESOLUTION_Y
+SPACING
+C
+AVERAGE_WIDTH
+CHARSET_REGISTRY
+ISO8859
+CHARSET_ENCODING
+1
+Public domain font.  Share and enjoy.
+-Misc-Fixed-Medium-R-SemiCondensed--13-120-75-75-C-60-ISO8859-1
+These "glyphs" are unencumbered
+cursor
+Device Enabled
+FLOAT
+Coordinate Transformation Matrix
+Button Left
+Button Middle
+Button Right
+Button Wheel Up
+Button Wheel Down
+Button Horiz Wheel Left
+Button Horiz Wheel Right
+Rel X
+Rel Y
+NumLock
+Alt
+LevelThree
+LevelFive
+Meta
+Super
+Hyper
+ScrollLock
+evdev+aliases(qwerty)
+complete
+ONE_LEVEL
+Any
+TWO_LEVEL
+Base
+Shift
+ALPHABETIC
+Caps
+KEYPAD
+Number
+PC_ALT_LEVEL2
+PC_SUPER_LEVEL2
+PC_CONTROL_LEVEL2
+Control
+CTRL+ALT
+AltGr
+Shift AltGr
+Ctrl+Alt
+THREE_LEVEL
+Level3
+FOUR_LEVEL
+FOUR_LEVEL_ALPHABETIC
+FOUR_LEVEL_SEMIALPHABETIC
+FOUR_LEVEL_KEYPAD
+Shift/Numlock
+Shift/Numlock AltGr
+FOUR_LEVEL_MIXED_KEYPAD
+FOUR_LEVEL_X
+SEPARATE_CAPS_AND_SHIFT_ALPHABETIC
+Caps / Shift AltGr
+FOUR_LEVEL_PLUS_LOCK
+Lock
+EIGHT_LEVEL
+X
+X Shift
+X AltGr
+X Shift AltGr
+EIGHT_LEVEL_ALPHABETIC
+EIGHT_LEVEL_SEMIALPHABETIC
+EIGHT_LEVEL_WITH_LEVEL5_LOCK
+EIGHT_LEVEL_ALPHABETIC_WITH_LEVEL5_LOCK
+EIGHT_LEVEL_BY_CTRL
+Shift Level3
+Ctrl
+Shift Ctrl
+Level3 Ctrl
+Shift Level3 Ctrl
+SHIFT+ALT
+Shift+Alt
+pc+us+inet(evdev)
+English (US)
+Caps Lock
+Num Lock
+Scroll Lock
+Compose
+Kana
+Sleep
+Suspend
+Mute
+Mail
+Charging
+Shift Lock
+Group 2
+Mouse Keys
+pc(pc105)
+NORM
+BKSP
+TABK
+BKSL
+RTRN
+CAPS
+LFSH
+RTSH
+MODK
+SMOD
+SPCE
+KP0
+KPAD
+LEDS
+LED
+Function
+Alpha
+Editing
+Keypad
+LedPanel
+NumLockLabel
+CapsLockLabel
+ScrollLockLabel
+unknown
+_XKB_RULES_NAMES
+XTEST Device
+Device Accel Profile
+Device Accel Constant Deceleration
+Device Accel Adaptive Deceleration
+Device Accel Velocity Scaling

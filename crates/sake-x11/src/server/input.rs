@@ -28,12 +28,15 @@ pub(super) struct Pointer {
     pub(super) at: Point<i32>,
     /// 画面に送った最後の時刻からの、接続の中の位置。
     pub(super) within: WindowId,
+    /// 入力の装置が最後に指した位置。`WarpPointer` では動かない (XInput の XTEST の装置の軸の値)。
+    pub(super) touched: Point<i32>,
 }
 
 impl Pointer {
     /// Xorg は画面の中央から始める。
     pub(super) fn centre(screen: Size<u16>) -> Pointer {
-        Pointer { at: Point { x: i32::from(screen.width / 2), y: i32::from(screen.height / 2) }, within: ROOT }
+        let centre = Point { x: i32::from(screen.width / 2), y: i32::from(screen.height / 2) };
+        Pointer { at: centre, within: ROOT, touched: centre }
     }
 }
 
@@ -70,6 +73,7 @@ impl Server {
         let target = self.windows.at(at);
         self.hinted(target)?;
         self.time = time;
+        self.pointer.touched = at;
         if at != self.pointer.at {
             self.move_pointer(at)?;
         }

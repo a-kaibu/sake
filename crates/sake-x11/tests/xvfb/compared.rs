@@ -7,6 +7,7 @@ mod colormaps;
 mod configure;
 mod dashes;
 mod wide;
+mod xinput;
 mod controls;
 mod measure;
 mod movement;
