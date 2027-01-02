@@ -7,12 +7,17 @@ use sake_ordered::BTreeMap;
 use kome::Instant;
 use sake_save::Save;
 
+mod live;
+
+use self::live::Live;
 use sake_host::{Output, Page, PagePlace, PageView, Sound, SoundFormat, SoundSpeed, SoundStream};
 
 /// 開いている音の流れと HTML の部品、音の大きさ。画面は互換層のウィンドウの面が持つ。
 #[derive(Debug, Default, PartialEq, Eq, Save)]
 pub struct Standing {
     streams: BTreeMap<SoundStream, Stream>,
+    /// 流れごとの左右の音の大きさ (変えていなければ無い)。
+    gains: BTreeMap<SoundStream, (u16, u16)>,
     /// 左右の音の大きさ (変えていなければ `None`)。
     volume: Option<(u16, u16)>,
     /// 終端の音量の左右の倍率 (変えていなければ無い)。
@@ -27,6 +32,8 @@ enum Stream {
     Samples(SoundFormat, SoundSpeed),
     /// 鳴っている MIDI の音楽: 鳴らし始めた時刻、鳴らし始めた所、中身。
     Music(Instant, kome::Duration, Vec<u8>),
+    /// MIDI の装置から送るメッセージの流れ。
+    Midi(Live),
 }
 
 /// 開いている HTML の部品。
@@ -48,6 +55,17 @@ impl Standing {
             Output::Sound(Sound::Music { stream, at, from, file }) => {
                 self.streams.insert(*stream, Stream::Music(*at, *from, file.clone()));
             }
+            Output::Sound(Sound::Midi { stream, bytes, .. }) => {
+                if !self.streams.contains_key(stream) {
+                    self.streams.insert(*stream, Stream::Midi(Live::default()));
+                }
+                if let Some(Stream::Midi(live)) = self.streams.get_mut(stream) {
+                    live.note(bytes);
+                }
+            }
+            Output::Sound(Sound::Gain { stream, left, right }) => {
+                self.gains.insert(*stream, (*left, *right));
+            }
             Output::Sound(Sound::Speed { stream, speed }) => {
                 if let Some(Stream::Samples(_, now)) = self.streams.get_mut(stream) {
                     *now = *speed;
@@ -55,6 +73,7 @@ impl Standing {
             }
             Output::Sound(Sound::Close { stream }) => {
                 self.streams.remove(stream);
+                self.gains.remove(stream);
             }
             Output::Sound(Sound::Volume { left, right }) => self.volume = Some((*left, *right)),
             Output::Sound(Sound::Loudness { left, right }) => self.loudness = Some((*left, *right)),
@@ -89,6 +108,9 @@ impl Standing {
         }
         for (&stream, playing) in &self.streams {
             match playing {
+                Stream::Midi(live) => {
+                    outputs.extend(live.messages().map(|bytes| Output::Sound(Sound::Midi { stream, at: now, bytes: bytes.clone() })));
+                }
                 Stream::Samples(format, speed) => {
                     outputs.push(Output::Sound(Sound::Open { stream, format: *format }));
                     if *speed != SoundSpeed::NORMAL {
@@ -101,6 +123,9 @@ impl Standing {
                     outputs.push(Output::Sound(Sound::Music { stream, at: now, from, file: file.clone() }));
                 }
             }
+        }
+        for (&stream, &(left, right)) in &self.gains {
+            outputs.push(Output::Sound(Sound::Gain { stream, left, right }));
         }
         for (&view, page) in &self.pages {
             outputs.push(Output::Page(Page::Open { view, place: page.place }));
