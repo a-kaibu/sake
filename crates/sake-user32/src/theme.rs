@@ -42,6 +42,15 @@ impl Carry<User> for Changed {
     }
 }
 
+/// `message` の引数を [`widened`] が直すことがあるか。
+///
+/// # 契約
+/// - 後: 偽のメッセージの引数は [`widened`] を通しても変わらない @test(only_the_listed_messages_are_rewritten)
+#[must_use]
+pub const fn rewritten(message: u32) -> bool {
+    matches!(message, WM_STYLECHANGING | WM_STYLECHANGED | WM_THEMECHANGED)
+}
+
 /// ウィンドウの手続きの引数 `args` (ウィンドウ、`message`、WPARAM、LPARAM) を、x64 の手続きへ user32 と同じに広げる形にする。
 ///
 /// # 契約
@@ -68,3 +77,6 @@ pub fn widened(message: u32, mut args: Vec<Arg>) -> Vec<Arg> {
     }
     args
 }
+
+#[cfg(test)]
+mod tests;

@@ -10,7 +10,7 @@
 mod arg;
 mod steps;
 
-pub use arg::Arg;
+pub use arg::{Arg, Args};
 
 use sake_kernel32_core::exception::trap;
 use sake_kernel32_core::exception::guard::guard_at;
@@ -44,7 +44,7 @@ pub struct Callback {
     /// 呼ぶ関数 (stdcall)。
     pub target: u32,
     /// 引数 (左から)。
-    pub args: Vec<Arg>,
+    pub args: Args,
     /// 戻った後の続き。
     pub then: Then,
 }

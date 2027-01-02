@@ -27,6 +27,7 @@ use sake_user32_core::callproc::{CallWindowProcA, CallWindowProcW};
 use super::msg::{sending, dispatch_message_a};
 use super::{Hwnd, Window};
 use sake::end::End;
+use sake::win::callback::Args;
 use sake::guest::Va;
 use sake::win::api::{Api, At, TRUE, unsupported};
 use sake_user32_core::unregister::unregister_class;
@@ -189,12 +190,15 @@ pub(super) fn deliver(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam:
 
 /// ウィンドウの手続きの引数。LPARAM は符号つきの番地の幅の値なので、語で渡すなら [`Arg::Signed`] にする。送る呼び出し ([`sent`]) の他は、
 /// 投函したメッセージの配達、CallWindowProc、ダイアログの手続きの直接の呼び出しが使う。
-pub(super) fn procedure_args(hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg) -> Vec<Arg> {
+pub(super) fn procedure_args(hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg) -> Args {
     let lparam = match lparam {
         Arg::Value(value) => Arg::Signed(value),
         other @ (Arg::Pointer(_) | Arg::Double(_) | Arg::Block(_) | Arg::Record(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Signed(_) | Arg::Exact(_) | Arg::Shaped { .. }) => other,
     };
-    super::theme::widened(message, vec![Arg::Value(hwnd.0), Arg::Value(message), wparam, lparam])
+    match (&wparam, &lparam) {
+        (&Arg::Value(wparam), &Arg::Signed(lparam)) if !super::theme::rewritten(message) => Args::Window([hwnd.0, message, wparam, lparam]),
+        _ => Args::Listed(super::theme::widened(message, vec![Arg::Value(hwnd.0), Arg::Value(message), wparam, lparam])),
+    }
 }
 
 /// モジュール `instance` に登録した名前 `key` (大文字にした名前) のゲストのクラスのアトム。

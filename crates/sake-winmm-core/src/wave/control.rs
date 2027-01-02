@@ -8,10 +8,10 @@ use sake_winapi::args::{Handle, WaveOut};
 use sake_winapi::guest::Guest;
 use sake_winapi::step::{Answer, Halt, Step};
 
-use super::effects::{Asked, Effect, Notice, WOM_CLOSE, advance, callback, deliver, notify_done};
+use super::effects::{Asked, Effect, Effects, Notice, WOM_CLOSE, advance, callback, deliver, notify_done};
 use super::open::Notify;
 use super::opened::Wave;
-use super::queue::{Device, Settled};
+use super::queue::{Device, Headers, Settled};
 use crate::volume::Loudness;
 
 /// MMSYSERR_NOERROR。
@@ -53,7 +53,7 @@ pub(super) fn opened(waves: &mut BTreeMap<u32, Wave>, handle: WaveOut) -> Option
 }
 
 /// `value` を返す一手。起こすことがあれば、先に頼む。
-pub(super) fn answer(effects: Vec<Effect>, value: u32) -> Step<Asked, Waiting> {
+pub(super) fn answer(effects: Effects, value: u32) -> Step<Asked, Waiting> {
     if effects.is_empty() { Step::Done(Answer::new(value)) } else { Step::Ask(Asked::Effects(effects), Waiting::Answer(value)) }
 }
 
@@ -72,7 +72,7 @@ pub(super) fn resumed(next: Waiting) -> Step<Asked, Waiting> {
 }
 
 /// 一時停止・再開・リセット・繰り返しを抜ける関数の共通の形。
-fn control(state: Playing<'_>, handle: WaveOut, change: fn(&mut Device, Settled) -> Vec<u32>) -> Result<Step<Asked, Waiting>, Halt> {
+fn control(state: Playing<'_>, handle: WaveOut, change: fn(&mut Device, Settled) -> Headers) -> Result<Step<Asked, Waiting>, Halt> {
     let Playing { mut guest, waves, now, .. } = state;
     let Some(wave) = opened(waves, handle) else { return Ok(Step::Done(Answer::new(INVALHANDLE))) };
     let (settled, mut effects) = advance(wave, &mut guest, Handle(handle.0), now)?;
@@ -121,7 +121,7 @@ playing!(
     (WaveOut,),
     |state, (handle,): (WaveOut,)| control(state, handle, |device, settled| {
         device.pause(settled);
-        Vec::new()
+        Headers::new()
     })
 );
 
@@ -135,7 +135,7 @@ playing!(
     (WaveOut,),
     |state, (handle,): (WaveOut,)| control(state, handle, |device, settled| {
         device.restart(settled.at());
-        Vec::new()
+        Headers::new()
     })
 );
 
@@ -160,7 +160,7 @@ playing!(
     (WaveOut,),
     |state, (handle,): (WaveOut,)| control(state, handle, |device, settled| {
         device.break_loop(settled);
-        Vec::new()
+        Headers::new()
     })
 );
 

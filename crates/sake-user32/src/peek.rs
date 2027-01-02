@@ -31,6 +31,16 @@ pub(crate) const TEB_PEEK_WINDOW: u32 = 0xB0;
 pub struct Quiet(BTreeMap<ThreadId, Option<Instant>>);
 
 impl Quiet {
+    /// 印を覚えたスレッドを一つ取り出す。表の置き場は次の印に残す。
+    ///
+    /// # 契約
+    /// - 後: 返すスレッドの印を覚えていない。覚えたスレッドが無ければ `None` @test(sake::peekquiet a_peek_loop_sees_every_way_a_message_arrives)
+    fn pop(&mut self) -> Option<ThreadId> {
+        let thread = self.0.keys().next().copied()?;
+        self.0.remove(&thread);
+        Some(thread)
+    }
+
     /// 終わったスレッド `thread` の印を忘れる (スレッド環境も列も一緒に無くなる)。
     ///
     /// # 契約
@@ -84,8 +94,7 @@ pub(super) fn quiet_ended(user: &mut User, win: &Windows, env: &mut Env<'_>) -> 
     if user.quiet.0.is_empty() {
         return Ok(());
     }
-    let threads = std::mem::take(&mut user.quiet.0);
-    for thread in threads.into_keys() {
+    while let Some(thread) = user.quiet.pop() {
         skimmed(user, env, thread)?;
         clear_quiet(win, env, thread)?;
     }

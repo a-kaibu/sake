@@ -111,7 +111,7 @@ pub(super) fn serve(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
         let deadline: Deadline = match turn {
             Ok(Turn::Call { callback, id, user }) => {
                 let args = vec![Arg::Value(id), Arg::Value(0), Arg::Pointer(user), Arg::Pointer(0), Arg::Pointer(0)];
-                return Ok(Reply::Call(Callback { target: callback, args, then: Then::Service }));
+                return Ok(Reply::Call(Callback { target: callback, args: args.into(), then: Then::Service }));
             }
             Ok(Turn::Sleep(deadline)) => deadline,
             Err(halt) => return step::halted("timeSetEvent", at, halt),

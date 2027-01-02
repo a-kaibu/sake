@@ -42,7 +42,7 @@ fn hooking<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Hooking<'a> {
 impl Carry<User> for CallHook {
     fn carry<N: Save + Clone + Debug + 'static>(self, _: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
         let args = vec![Arg::Value(self.code), Arg::Exact(self.wparam), Arg::Exact(self.lparam)];
-        Ok(Carried::Later(Reply::Call(Callback { target: self.function, args, then: keep.then() })))
+        Ok(Carried::Later(Reply::Call(Callback { target: self.function, args: args.into(), then: keep.then() })))
     }
 
     fn received(arrived: Arrived<'_>) -> Result<u32, End> {
@@ -71,7 +71,7 @@ pub(crate) fn fetched(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, taken: Take
         Some(found @ (_, hook)) => {
             ctx.dll_mut().local.hooks.enter(thread, found);
             let args = vec![Arg::Value(0), Arg::Value(u32::from(taken.removed)), Arg::Value(taken.msg.at().get())];
-            Ok(Reply::Call(Callback { target: hook.function, args, then: UserThen::Hook(taken).then() }))
+            Ok(Reply::Call(Callback { target: hook.function, args: args.into(), then: UserThen::Hook(taken).then() }))
         }
         None => crate::retrieve::taken(ctx, message.message, taken.get, taken.removed),
     }

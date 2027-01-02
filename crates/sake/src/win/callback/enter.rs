@@ -7,9 +7,13 @@ use sake_kernel32_core::memory::regions::At as Displaced;
 use sake_num::{Absent, Clamped, OrAbsent as _};
 use sake_save::Save;
 use sake_win64::types::Kind;
+use smallvec::SmallVec;
 
 use super::*;
 use crate::win::win64::{Placed, WideFrame};
+
+/// 引数の語 (左から)。ウィンドウの手続きを呼ぶ数なら置き場を確保しない。
+type Words = SmallVec<[u32; 8]>;
 
 /// 32 ビットの関数を呼ぶ、引数の中身を置き終えた枠。
 #[derive(Clone, Debug, Save)]
@@ -17,7 +21,7 @@ pub(super) struct NarrowFrame {
     /// 入った時の ESP (戻り先の番地)。
     entry: u32,
     /// 引数の語 (左から)。
-    values: Vec<u32>,
+    values: Words,
     /// 移すときに書くもの (中身の後に書く 0 と例外の登録)。
     writes: Vec<(Va, Vec<u8>)>,
     /// 積む例外の登録の番地。
@@ -50,7 +54,7 @@ struct NarrowLaid {
     /// 手続きの戻りで読み戻す中身の場所と長さ (引数の順)。
     blocks: Vec<(Va, usize)>,
     /// 引数の語 (左から)。
-    values: Vec<u32>,
+    values: Words,
     /// 中身の下の番地。
     top: u32,
 }
@@ -59,7 +63,7 @@ struct NarrowLaid {
 fn lay_narrow(args: &[Arg], start: u32) -> Result<NarrowLaid, End> {
     let mut top = Va::new(start);
     let mut blocks = Vec::new();
-    let mut values = Vec::new();
+    let mut values = Words::new();
     for arg in args {
         match arg {
             Arg::Value(value) | Arg::Signed(value) => values.push(*value),
@@ -112,7 +116,7 @@ fn observed_narrow(contents: &[(Va, Vec<u8>)], values: &[u32], below_of: u32) ->
     let words = crate::guest::le_bytes(&[lparam, wparam, message, hwnd]);
     let at = below(Below { top, bytes: padded(words.len()).ok_or(state("見張りの構造体の長さ"))? });
     writes.push((Va::new(at), words));
-    Ok((NarrowFrame { entry: entry_below(Entry { top: at, words: 3 }), values: vec![0, 0, at], writes: Vec::new(), guard: None }, writes))
+    Ok((NarrowFrame { entry: entry_below(Entry { top: at, words: 3 }), values: SmallVec::from_slice(&[0, 0, at]), writes: Vec::new(), guard: None }, writes))
 }
 
 /// ゲストの関数を呼ぶ枠をスタックへ書く: 引数の中身を置き、`entry` に戻り先、その上に値を順に書く。
@@ -137,23 +141,25 @@ impl Windows {
         let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         let esp = cpu.reg(Reg::Esp);
         let Callback { target, args, then } = callback;
+        let mut room = [const { Arg::Value(0) }; 4];
+        let args = args.listed(&mut room);
         let (then, observer) = match then {
             Then::Observed(observed) => (observed.then, Some((observed.observer, observed.leave))),
             then @ (Then::Result | Then::Value(_) | Then::Methods(_) | Then::Leaf(_) | Then::Step(_) | Then::StepSingle(_) | Then::StepGuarded(_) | Then::LeafSingle(_) | Then::Service | Then::Apcs(_) | Then::Notify { .. } | Then::Fls { .. }) => (then, None),
         };
         let (held, narrow) = if self.wide_code(target) {
-            let (laid, Placed { blocks, shapes }) = match self.lay_wide(env, thread, &args)? {
+            let (laid, Placed { blocks, shapes }) = match self.lay_wide(env, thread, args)? {
                 Ok(laid) => laid,
                 Err(fault) => return self.raise(env, thread, access_violation(cpu.eip, fault)),
             };
             (Held { target, then, frame: Frames::Wide(laid), blocks, shapes }, None)
         } else {
             let guard = then.guards().then(|| guard_at(esp));
-            let NarrowLaid { contents, blocks, values, top } = lay_narrow(&args, guard.absent(Absent::Omitted, esp))?;
+            let NarrowLaid { contents, blocks, values, top } = lay_narrow(args, guard.absent(Absent::Omitted, esp))?;
             let count = u32::try_from(values.len()).map_err(|_| state("引数の数"))?;
             let entry = entry_below(Entry { top, words: count });
             let mut writes = Vec::new();
-            for arg in &args {
+            for arg in args {
                 if let Arg::Cleared { far, near } = arg {
                     let len = usize::try_from(Since { from: u64::from(*near), to: u64::from(*far) }.passed()).map_err(|_| state("消す所の長さ"))?;
                     writes.push((Va::new(below(Below { top: entry, bytes: *far })), vec![0; len]));
@@ -173,7 +179,7 @@ impl Windows {
         let Some((observer, leave)) = observer else { return self.enter_held(env, thread, (frame, esp), held) };
         // 見張りの幅は手続きの幅と違うことがある (x64 のプログラムのフックと、sake の持つコントロールの手続き)。
         let seen = if self.wide_code(observer) {
-            let (laid, Placed { blocks, .. }) = match self.lay_wide(env, thread, &args)? {
+            let (laid, Placed { blocks, .. }) = match self.lay_wide(env, thread, args)? {
                 Ok(laid) => laid,
                 Err(fault) => return self.raise(env, thread, access_violation(cpu.eip, fault)),
             };

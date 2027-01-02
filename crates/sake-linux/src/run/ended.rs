@@ -1,5 +1,6 @@
 //! 終わったプロセスとスレッドを、親と追う側に知らせて受け取らせる。
 
+use sake_linux_core::pidns::Shown;
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_linux_core::groups::Waiter;
@@ -63,23 +64,23 @@ impl<M: Machine> Processes<M> {
 
     /// 終わったプロセス `pid` を、親でない追う側 `tracer` が受け取るまで残し、SIGCHLD で知らせる。
     pub(super) fn await_tracer(&mut self, pid: u32, tracer: u32, zombie: Zombie) -> Result<(), End> {
-        let cause = Self::child_cause(pid, &zombie)?;
+        let cause = Self::child_cause(self.pids.view(tracer).shown(pid), &zombie)?;
         self.tasks.insert(pid, Slot::Zombie(Box::new(zombie)));
         self.tell_tracer(tracer, cause);
         Ok(())
     }
 
     /// 終わったプロセス `zombie` (番号 `pid`) の SIGCHLD の原因。
-    fn child_cause(pid: u32, zombie: &Zombie) -> Result<Cause, End> {
+    fn child_cause(process: Shown, zombie: &Zombie) -> Result<Cause, End> {
         let (code, status) = exit(&zombie.end)?.child();
         let ticks = low32(zombie.process.account.own.ticks());
-        Ok(Cause::Child { code, process: pid, user: zombie.process.identity(&zombie.own).user, status, ticks })
+        Ok(Cause::Child { code, process, user: zombie.process.identity(&zombie.own).user, status, ticks })
     }
 
     /// 終わったプロセス `zombie` (番号 `pid`) を親に知らせる。親が待つなら終わり方を残す。
     pub(super) fn report_ended<S: Store>(&mut self, disk: &mut Disk<S>, pid: u32, zombie: Zombie) -> Result<(), End> {
-        let cause = Self::child_cause(pid, &zombie)?;
         let parent = zombie.process.identity(&zombie.own).parent;
+        let cause = Self::child_cause(self.pids.view(parent).shown(pid), &zombie)?;
         let kept = match self.tasks.leader(parent) {
             Some(leader) => {
                 let Held { state: held, entry } = self.tasks.thread_mut(leader).ok_or(state("スレッドの無いプロセス"))?;
