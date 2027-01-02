@@ -10,7 +10,7 @@ use sake::win::ole32::com::Slot;
 use sake_linux::abi::Abi;
 use sake_mac_core::{appkit, foundation, libsystem, objc};
 use sake_progress_core::api::{self, Functions, Methods};
-use sake_progress_core::apps::{self, Names, Used};
+use sake_progress_core::apps::{self, Groups, Names, Used};
 use sake_progress_core::page::Count;
 use sake_windows::SHELF;
 
@@ -101,18 +101,26 @@ fn named(functions: Names) -> Names {
         .collect()
 }
 
-/// docs/app-imports のアプリが使う関数を、sake の持つ関数と公開の一覧に照らす。
-pub(crate) fn apps(root: &Path) -> Result<Used, String> {
-    let ours = ours(root)?;
-    let mut listed = Vec::new();
-    for path in files(&root.join("docs/app-imports"))? {
+/// docs/app-imports/`group` のアプリの一覧。
+fn listed(root: &Path, group: &str) -> Result<Vec<(String, Names)>, String> {
+    let mut found = Vec::new();
+    for path in files(&root.join("docs/app-imports").join(group))? {
         let name = path.file_stem().and_then(|name| name.to_str()).ok_or_else(|| format!("{}: 名前が読めない", path.display()))?.to_owned();
-        listed.push((name, named(apps::names(&read(&path)?)?)));
+        found.push((name, named(apps::names(&read(&path)?)?)));
     }
+    Ok(found)
+}
+
+/// アプリが使う関数を、sake の持つ関数と公開の一覧に照らす。直してきたアプリ (fixed) と、一覧に足した時に手を入れていなかった
+/// アプリ (unseen) は分けても数える。
+pub(crate) fn apps(root: &Path) -> Result<(Used, Groups), String> {
+    let ours = ours(root)?;
+    let (fixed, unseen) = (listed(root, "fixed")?, listed(root, "unseen")?);
+    let groups = Groups { fixed: apps::share_of(&fixed, &ours), unseen: apps::share_of(&unseen, &ours) };
     let documented = apps::names(&read(&root.join("docs/documented-exports.tsv"))?)?;
-    let mut used = apps::used(&listed, &ours);
+    let mut used = apps::used(&[fixed, unseen].concat(), &ours);
     (used.documented_have, used.documented_of) = apps::covered(exported(root)?.keys(), &documented, &ours);
-    Ok(used)
+    Ok((used, groups))
 }
 
 /// Linux の i386 のシステムコールの番号の数 (Linux 6.8 の arch/x86/entry/syscalls/syscall_32.tbl から作る asm/unistd_32.h の `__NR_` の数)。

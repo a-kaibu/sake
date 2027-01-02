@@ -3,7 +3,7 @@
 //! 表の行は二つの形で書く。`ビュー` は、文脈 ([`Ctx`]) から関数の要る状態だけを借りる関数。
 //!
 //! - `api!(Dll, "名前", pure(ビュー) 関数)`: 一度で済む `fn(状態, 引数) -> Result<Answer, Halt>`。
-//! - `api!(Dll, "名前", step(ビュー) 型)`: 途中で止まる [`Operation`]。
+//! - `api!(Dll, "名前", step(ビュー) 型)`: 途中で止まる [`Operation`]。ビューの作った値を書き換えながら貸すなら `step(mut ビュー)`。
 //!
 //! 頼み ([`Ask`]) の運び方は [`Carry`] に一度だけ書く。止まった関数の続きは、表の行と一緒に [`Resume`] にして、手続きの戻り ([`Then::Step`]) か
 //! スレッドの待ち ([`wait`]) に積む。その場で済んだ頼みは、続きを積まずに次の一手へ進む。
@@ -15,6 +15,8 @@ mod called;
 mod columns;
 mod invoke;
 mod deed;
+mod driving;
+pub use self::driving::{begin, begin_lent, proceed, proceed_lent};
 pub use self::invoke::{served, told};
 mod keep;
 mod memory;
@@ -192,26 +194,6 @@ impl Resume {
     }
 }
 
-/// 頼みの運び手 `carry` で、関数が答えるか、頼みがその場で済まなくなるまで進める。
-fn driven<D: SetsLastError, O: Operation>(
-    ctx: &mut Ctx<'_, '_, D>,
-    view: impl for<'a> Fn(&'a mut Ctx<'_, '_, D>) -> O::State<'a>,
-    mut carry: impl FnMut(O::Ask, &mut Ctx<'_, '_, D>, Keep<O::Next>) -> Result<Carried<<O::Ask as Ask>::Reply, O::Next>, End>,
-    api: &'static Api,
-    mut step: Result<Step<O::Ask, O::Next>, Halt>,
-) -> Result<Reply, End> {
-    loop {
-        match step {
-            Ok(Step::Done(answer)) => return answered(ctx, answer),
-            Ok(Step::Ask(ask, next)) => match carry(ask, ctx, Keep { api, next })? {
-                Carried::Now(reply, Keep { next, .. }) => step = O::resume(view(ctx), next, reply),
-                Carried::Later(reply) => return Ok(reply),
-            },
-            Err(halt) => return halted(api.name, ctx.at(), halt),
-        }
-    }
-}
-
 /// 呼んだプログラムのメモリだけを借りる関数のビュー。
 pub fn guest<'a, D: DllState>(ctx: &'a mut Ctx<'_, '_, D>) -> Guest<'a> {
     let process = ctx.process();
@@ -251,47 +233,4 @@ pub fn plain<D: SetsLastError, A: PortableArgs>(
         read::<A>(call),
         A::any_drawing_dc,
     )
-}
-
-/// 途中で止まる関数 `O` を始める。
-///
-/// # Errors
-///
-/// [`plain`] のものと、頼みを始められない。
-pub fn begin<D: SetsLastError, O: Operation<Ask: Carry<D>>>(
-    view: impl for<'a> Fn(&'a mut Ctx<'_, '_, D>) -> O::State<'a>,
-    loans: &mut Loans<'_>,
-    process: (&mut Windows, &mut Env<'_>),
-    call: &Call<'_>,
-) -> Result<Reply, End> {
-    alone(
-        |ctx: &mut Ctx<'_, '_, D>, args| {
-            let step = O::start(view(ctx), args);
-            driven::<D, O>(ctx, &view, Carry::carry, call.api, step)
-        },
-        (loans, process),
-        call,
-        read::<O::Args>(call),
-        O::Args::any_drawing_dc,
-    )
-}
-
-/// 途中で止まる関数 `O` を、済んだ頼みの答えで続ける。
-///
-/// # Errors
-///
-/// 別の関数の続きか、DLL の状態を借りられないか、関数が答えずに止まった。
-pub fn proceed<D: SetsLastError, O: Operation<Ask: Carry<D>>>(
-    view: impl for<'a> Fn(&'a mut Ctx<'_, '_, D>) -> O::State<'a>,
-    loans: &mut Loans<'_>,
-    process: (&mut Windows, &mut Env<'_>),
-    at: At,
-    Resume { api, next }: Resume,
-    arrived: Arrived<'_>,
-) -> Result<Reply, End> {
-    let next = next.take::<O::Next>().ok_or_else(|| state("別の関数の続き"))?;
-    let reply = <O::Ask as Carry<D>>::received(arrived)?;
-    let mut ctx = super::leaf::enter::<D>(loans, process, at)?;
-    let step = O::resume(view(&mut ctx), next, reply);
-    driven::<D, O>(&mut ctx, &view, Carry::carry, api, step)
 }
