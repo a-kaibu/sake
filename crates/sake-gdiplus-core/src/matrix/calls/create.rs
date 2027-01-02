@@ -28,16 +28,16 @@ pub fn create_matrix2(mut state: State<'_>, (m11, m12, m21, m22, dx, dy, out): (
 }
 
 /// 長方形 `rect` の左上・右上・左下を三点 `places` へ移す行列を作り、ポインタを `out` へ書く。数は `real` で読む。
-fn give_onto(mut state: State<'_>, (rect, places, out): (Va, Va, HandleOut), real: fn(u32) -> Real) -> Result<Answer, Halt> {
-    if let Some(status) = refused(state.running, &[out.at(), rect, places]) {
+fn give_onto(mut state: State<'_>, (rect, places, out): (Va, Va, Va), real: fn(u32) -> Real) -> Result<Answer, Halt> {
+    if let Some(status) = refused(state.running, &[out, rect, places]) {
         return Ok(answer(status));
     }
     let rect = words::<4>(&mut state.guest, rect)?.map(real);
     let [a, b, c, d, e, f] = words::<6>(&mut state.guest, places)?.map(real);
     if let Some(matrix) = Matrix::onto(rect, [Point { x: a, y: b }, Point { x: c, y: d }, Point { x: e, y: f }]) {
-        state.give(matrix, out)
+        state.give(matrix, HandleOut::narrow(out))
     } else {
-        state.guest.write(out.at(), &out.encoded(0))?;
+        state.guest.write(out, &[0; 4])?;
         Ok(answer(Status::OutOfMemory))
     }
 }
@@ -47,7 +47,7 @@ fn give_onto(mut state: State<'_>, (rect, places, out): (Va, Va, HandleOut), rea
 /// # 契約
 /// - 拒む: 番号が尽きれば `ObjectsRunOut`
 /// - 後: 起きていなければ GdiplusNotInitialized、どれかが NULL なら InvalidParameter で出力先に触れない。潰れた長方形なら NULL を書いて OutOfMemory、他はポインタを書いて Ok。読み書きできなければ access violation @test(sake::guests gdipmat::the_default_host_matches_windows)
-pub fn create_matrix3(state: State<'_>, args: (Va, Va, HandleOut)) -> Result<Answer, Halt> {
+pub fn create_matrix3(state: State<'_>, args: (Va, Va, Va)) -> Result<Answer, Halt> {
     give_onto(state, args, Real::from_bits)
 }
 
@@ -56,7 +56,7 @@ pub fn create_matrix3(state: State<'_>, args: (Va, Va, HandleOut)) -> Result<Ans
 /// # 契約
 /// - 拒む: 番号が尽きれば `ObjectsRunOut`
 /// - 後: [`create_matrix3`] の答え。整数は最も近い REAL に直してから計算する @test(sake::guests gdipmat::the_default_host_matches_windows)
-pub fn create_matrix3i(state: State<'_>, args: (Va, Va, HandleOut)) -> Result<Answer, Halt> {
+pub fn create_matrix3i(state: State<'_>, args: (Va, Va, Va)) -> Result<Answer, Halt> {
     give_onto(state, args, whole)
 }
 

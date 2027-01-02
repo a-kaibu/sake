@@ -1,7 +1,7 @@
 // [`X64_SOURCES`] の続き: 音・COM の値・DirectX・画像の DLL のゲスト。
 const X64_MEDIA_SOURCES: &[&str] = &[
     include_str!("../../../../../guest/dsoundwidth.c"),
-    include_str!("../../../../../guest/gdipmat.c"),
+    include_str!("../../../../../guest/x64gdipmat.c"),
     include_str!("../../../../../guest/gdiplus.h"),
     include_str!("../../../../../guest/errinfo.c"),
     include_str!("../../../../../guest/errgive.c"),

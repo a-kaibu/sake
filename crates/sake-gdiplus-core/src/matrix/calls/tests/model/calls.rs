@@ -92,8 +92,8 @@ impl Call {
                 let [a, b, c, d, e, f] = reals(m);
                 create_matrix2(state, (a, b, c, d, e, f, HandleOut::narrow(out.va())))
             }
-            Call::Create3(a, b, c) => create_matrix3(state, (a.va(), b.va(), HandleOut::narrow(c.va()))),
-            Call::Create3I(a, b, c) => create_matrix3i(state, (a.va(), b.va(), HandleOut::narrow(c.va()))),
+            Call::Create3(a, b, c) => create_matrix3(state, (a.va(), b.va(), c.va())),
+            Call::Create3I(a, b, c) => create_matrix3i(state, (a.va(), b.va(), c.va())),
             Call::Clone(m, out) => clone_matrix(state, (handle(m), HandleOut::narrow(out.va()))),
             Call::Delete(m) => delete_matrix(state, (handle(m),)),
             Call::Set(m, v) => {
