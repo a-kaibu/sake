@@ -179,7 +179,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/x64dlgadopt.c"),
     include_str!("../../../../guest/x64dlgafter.c"),
     include_str!("../../../../guest/x64dlgmade.c"),
-    include_str!("../../../../guest/x64hookchain.c"), include_str!("../../../../guest/x64callsend.c"), include_str!("../../../../guest/callsend.c"),
+    include_str!("../../../../guest/x64hookchain.c"), include_str!("../../../../guest/x64callsend.c"), include_str!("../../../../guest/callsend.c"), include_str!("../../../../guest/x64hookstatus.c"), include_str!("../../../../guest/hookstatus.c"),
     include_str!("../../../../guest/datafile.c"), include_str!("../../../../guest/x64datafile.c"), include_str!("../../../../guest/loadsearch.c"), include_str!("../../../../guest/x64loadsearch.c"),
     include_str!("../../../../guest/imageview.c"), include_str!("../../../../guest/x64imageview.c"),
     include_str!("../../../../guest/tabbottom.c"),

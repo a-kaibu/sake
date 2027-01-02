@@ -179,6 +179,11 @@ impl Windows {
         let Some((observer, leave)) = observer else { return self.enter_held(env, thread, (frame, esp), held) };
         // 見張りの幅は手続きの幅と違うことがある (x64 のプログラムのフックと、sake の持つコントロールの手続き)。
         let seen = if self.wide_code(observer) {
+            // 32 ビットの手続きの引数の中身は置いてあるので、見張りが動く間は ESP をその下に下げる (見張りの中の API の
+            // 呼び出しが中身を壊さないように)。
+            if let Some(laid) = &narrow {
+                self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu.set_reg(Reg::Esp, laid.top);
+            }
             let (laid, Placed { blocks, .. }) = match self.lay_wide(env, thread, args)? {
                 Ok(laid) => laid,
                 Err(fault) => return self.raise(env, thread, access_violation(cpu.eip, fault)),
