@@ -102,7 +102,7 @@ const fn made(name: &'static str, exe: fn() -> Vec<u8>, engine: Engine, chunk: O
 }
 
 /// 全てのシナリオ。名前は重ならない。
-pub const SCENARIOS: [Scenario; 72] = [
+pub const SCENARIOS: [Scenario; 74] = [
     Scenario { name: "headless.reference", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Reference, chunk: None },
     Scenario { name: "headless.baseline", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Baseline, chunk: None },
     Scenario { name: "headless.optimizing", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Optimizing, chunk: None },
@@ -162,7 +162,9 @@ pub const SCENARIOS: [Scenario; 72] = [
     made("moduleloop.2x.optimizing", synth::module_loop::<{ synth::CALLS * 2 }>, Engine::Optimizing, None),
     Scenario { name: "findloop.1x.optimizing", exe: Exe::Made(synth::find_loop::<{ synth::CALLS }>), files: HEADLESS_FILES, engine: Engine::Optimizing, chunk: None },
     Scenario { name: "findloop.2x.optimizing", exe: Exe::Made(synth::find_loop::<{ synth::CALLS * 2 }>), files: HEADLESS_FILES, engine: Engine::Optimizing, chunk: None },
+    Scenario { name: "glloop.1x.optimizing", exe: Exe::Built(sake_testkit::GLLOOP), files: FRAMES_ONCE, engine: Engine::Optimizing, chunk: None },
     Scenario { name: "d3d9loop.1x.optimizing", exe: Exe::Built(sake_testkit::D3D9LOOP), files: FRAMES_ONCE, engine: Engine::Optimizing, chunk: None },
+    Scenario { name: "glloop.2x.optimizing", exe: Exe::Built(sake_testkit::GLLOOP), files: FRAMES_TWICE, engine: Engine::Optimizing, chunk: None },
     Scenario { name: "d3d9loop.2x.optimizing", exe: Exe::Built(sake_testkit::D3D9LOOP), files: FRAMES_TWICE, engine: Engine::Optimizing, chunk: None },
     Scenario { name: "ddrawloop.1x.optimizing", exe: Exe::Built(sake_testkit::DDRAWLOOP), files: FRAMES_ONCE, engine: Engine::Optimizing, chunk: None },
     Scenario { name: "ddrawloop.2x.optimizing", exe: Exe::Built(sake_testkit::DDRAWLOOP), files: FRAMES_TWICE, engine: Engine::Optimizing, chunk: None },

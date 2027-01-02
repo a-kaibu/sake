@@ -7,6 +7,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::step::Ask;
 
 use crate::format::Format;
+use crate::frame::Strip;
 use crate::frame::cells::Cells;
 use crate::surface::Aim;
 
@@ -33,7 +34,7 @@ pub enum Surfacing {
         /// 下から数えた初めの行。
         first: u32,
         /// 行の順の、左からの画素の値。
-        rows: Vec<Vec<u32>>,
+        rows: Strip,
     },
     /// 形式 `format` の面の画素を、DC の描く先に置くときの値。
     Cells {
@@ -55,8 +56,8 @@ pub enum Surfaced {
     Rows(Vec<Vec<u32>>),
     /// 画素の置き方。
     Cells(Cells),
-    /// 書いた、または最後のエラーにした。
-    Written,
+    /// 書いた、または最後のエラーにした。書いた画素の置き場を返す。
+    Written(Vec<u32>),
 }
 
 impl Ask for Surfacing {
