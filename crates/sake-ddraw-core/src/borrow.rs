@@ -7,7 +7,6 @@ use sake_raster::surface::plane::Rect;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Halt, refuse_fault};
 
-use crate::device7::broken;
 use crate::cases::DdrawCase;
 use crate::devices::Edition;
 use crate::faces::SurfaceVersion;

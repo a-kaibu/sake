@@ -10,6 +10,9 @@ use self::work::Work;
 
 mod transfer;
 
+#[cfg(test)]
+mod tests;
+
 pub use self::transfer::{Within, within, Transfer, Means, Source};
 
 use sake_num::{Absent, OrAbsent as _};
@@ -39,6 +42,7 @@ pub fn fill(bytes: &mut [u8], plane: Plane, rect: Rect, raw: u32) -> Option<()> 
 }
 
 /// 面の中の矩形 `rect` の行ごとの始まりの位置 (位置を求められない行は `None`) と、行のバイト数。矩形が空か面の外にはみ出すなら `None`。
+#[must_use]
 pub fn rows_of(plane: Plane, rect: Rect) -> Option<(impl Iterator<Item = Option<usize>>, usize)> {
     if !plane.contains(rect) {
         return None;
