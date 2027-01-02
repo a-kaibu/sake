@@ -84,11 +84,14 @@ impl Windows {
             if self.1.cloaked.contains_key(&at) {
                 return true;
             }
-            next = self.0.get(&at).and_then(|window| match window.family {
-                Family::Child { parent, .. } => Some(parent),
-                Family::Owned { owner, .. } => Some(owner),
-                Family::Top => None,
-            });
+            next = None;
+            if let Some(window) = self.0.get(&at) {
+                next = match window.family {
+                    Family::Child { parent, .. } => Some(parent),
+                    Family::Owned { owner, .. } => Some(owner),
+                    Family::Top => None,
+                };
+            }
         }
         false
     }
@@ -98,7 +101,13 @@ impl Windows {
     /// # 契約
     /// - 後: 子でないウィンドウの面の隠し方は [`Windows::veiled`] @test(sake::guests cloak::the_default_host_matches_windows)
     pub fn show_veils(&self, surfaces: &mut WindowSurfaces, viewer: &mut Viewer<'_>) {
-        let tops: Vec<Hwnd> = self.0.iter().filter(|(_, window)| !matches!(window.family, Family::Child { .. })).map(|(&hwnd, _)| hwnd).collect();
+        let mut tops = Vec::new();
+        for (&hwnd, window) in &self.0 {
+            match window.family {
+                Family::Child { .. } => {}
+                Family::Owned { .. } | Family::Top => tops.push(hwnd),
+            }
+        }
         for hwnd in tops {
             if surfaces.veil(hwnd, self.veiled(hwnd)) {
                 surfaces.present(viewer, hwnd);
