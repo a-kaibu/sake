@@ -20653,6 +20653,21 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "trustee"
+about = "TRUSTEE と EXPLICIT_ACCESS を組み立てる advapi32 の関数のゲスト (`guest/trustee.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64trustee"
+about = "guest/trustee.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true

@@ -111,6 +111,8 @@ width_shaped! {
     TargetInformationAt,
     /// EXPLICIT_ACCESS の並びを指す引数。番地の欄の幅が違う。
     ExplicitAccessAt,
+    /// TRUSTEE を指す引数。番地の欄の幅が違う。
+    TrusteeAt,
     /// HANDLE の並びを指す引数。要素の大きさは番地の幅で違う。
     HandlesIn,
     /// SYSTEM_INFO の書き戻し先。番地とマスクの欄は幅で違う。
