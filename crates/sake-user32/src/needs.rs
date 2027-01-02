@@ -67,8 +67,8 @@ pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Option<
 /// 子 `hwnd` の非クライアントへ描く、親のウィンドウの DC。`whole` は親のクライアントの座標のウィンドウの長方形。
 ///
 /// # 契約
-/// - 拒む: 子でないか、他の見える兄弟と重なる (重なり方を測っていない) ウィンドウ、DC を作れなければ `End`
-/// - 後: `whole` のうち、クライアントの外で親の見える所だけに描く DC @test(sake::guests japan::wizrich::the_japanese_host_matches_windows)
+/// - 拒む: 子でないウィンドウ、DC を作れなければ `End`
+/// - 後: `whole` のうち、クライアントの外で親の見える所、覆う兄弟の外だけに描く DC @test(sake::guests japan::wizrich::the_japanese_host_matches_windows)
 pub(super) fn frame_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, whole: Area) -> Result<Hgdi, End> {
     let user = ctx.dll();
     let window = user.window(hwnd.0).ok_or(sake::win::state("枠を描く子が無い"))?;
@@ -78,13 +78,9 @@ pub(super) fn frame_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, whole: Area) -> 
         let (at, size) = sake_user32_core::shapes::relative(Point { x: outer.client().left, y: outer.client().top }, rect);
         Area::at(at, size)
     };
-    for child in outer.children.iter().filter(|child| **child != hwnd) {
-        if user.window(child.0).is_some_and(|child| child.visible() && !placed(child.window).intersect(whole).is_empty()) {
-            return Err(sake::win::api::unsupported("WM_NCPAINT", crate::cases::User32Case::UnmeasuredControlFace));
-        }
-    }
     let seen = user.windows.child_area(parent).absent_with(Absent::Unset, || placed(outer.client()));
-    let system = Region::rect(whole.intersect(seen)).without(placed(window.client()));
+    let origin = Point { x: outer.client().left, y: outer.client().top };
+    let system = user.windows.exposed(hwnd, Region::rect(whole.intersect(seen)).without(placed(window.client())), origin);
     ctx.under_mut().window_dc(parent, Some(system)).ok_or(End::Limit(kome::Resource::Objects))
 }
 
