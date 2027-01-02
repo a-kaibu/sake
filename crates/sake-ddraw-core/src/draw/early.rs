@@ -21,7 +21,6 @@ use crate::view::{LIGHT2_WORDS, lamp, material_words};
 
 const D3DDP_DONOTCLIP: u32 = 4;
 const D3DDP_DONOTUPDATEEXTENTS: u32 = 8;
-pub(super) const FLAGS: u32 = D3DDP_DONOTCLIP | D3DDP_DONOTUPDATEEXTENTS;
 /// Direct3D 7 からある番号の状態の始まり。
 const LATER: usize = 136;
 
