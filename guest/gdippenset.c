@@ -3,12 +3,11 @@
  */
 #define OUT_HELD 32768
 #include "gdiplus.h"
-IMPORT DWORD WINAPI GdipCreatePen1(DWORD color, REAL width, int unit, GPOBJ *made);
+#include "gdippen-imports.h"
 IMPORT DWORD WINAPI GdipDeletePen(GPOBJ pen);
 IMPORT DWORD WINAPI GdipClonePen(GPOBJ pen, GPOBJ *made);
 IMPORT DWORD WINAPI GdipSetPenColor(GPOBJ pen, DWORD color);
 IMPORT DWORD WINAPI GdipGetPenColor(GPOBJ pen, DWORD *color);
-IMPORT DWORD WINAPI GdipSetPenWidth(GPOBJ pen, REAL width);
 IMPORT DWORD WINAPI GdipGetPenWidth(GPOBJ pen, REAL *width);
 IMPORT DWORD WINAPI GdipSetPenUnit(GPOBJ pen, int unit);
 IMPORT DWORD WINAPI GdipGetPenUnit(GPOBJ pen, int *unit);

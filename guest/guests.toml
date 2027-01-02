@@ -1248,6 +1248,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64gdippmd"
+about = "gdippmd.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdipaps"
 about = "GDI+ の GdipAddPathString の点"
 golden = true
@@ -1269,6 +1277,14 @@ codepage = 1252
 name = "gdipdash"
 about = "GDI+ のペンの点線の形・長さの並び・始めの位置の設定と読み出しを測るゲスト (`guest/gdipdash.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64gdipdash"
+about = "gdipdash.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]
@@ -7772,6 +7788,14 @@ codepage = 1252
 name = "gdipbrush"
 about = "GDI+ の一色の筆と網かけの筆 (GpBrush) の 10 個の関数を、色と形の番号の格子に通すゲスト (`guest/gdipbrush.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64gdipbrush"
+about = "gdipbrush.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]
@@ -20178,6 +20202,14 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "x64gdippenset"
+about = "gdippenset.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdipbezs"
 about = "GDI+ の続きのベジエの枠線"
 golden = true
@@ -20327,6 +20359,14 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "x64gdippn2"
+about = "gdippn2.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdippcd"
 about = "GDI+ の一画素の線の端と継ぎ目"
 golden = true
@@ -20339,6 +20379,14 @@ about = "GDI+ のペンの端と継ぎ目と尖りの限りの値"
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "x64gdippcp"
+about = "gdippcp.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
 
 [[guest]]
 name = "gdippz"
