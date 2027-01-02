@@ -19850,6 +19850,11 @@ about = "整数の形の描く先への描画 (符号の有無、形より広い
 golden = true
 
 [[guest]]
+name = "d3d11intload"
+about = "整数の形のテクスチャを番地で読む (ld) と大きさの問い"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
