@@ -13,6 +13,10 @@ use super::wide_run::blocks;
 const BUILD: Build = Build([7; 32]);
 /// MXCSR の不正確の印 (PE)。
 const INEXACT: u16 = 1 << 5;
+/// 照合する種の数。
+const CASES: u32 = 200;
+/// 不正確の印が立って見送る種の数の上限。見送るのは 10 個に 8 個ほどで、proptest の既定の 1024 では 200 個が揃う前に尽きることがある。
+const REJECTS: u32 = CASES * 16;
 
 /// 種 `seed` のプログラムと入口の状態を、統括 `jit` で二回走らせ、参照実行器と照合する。
 fn run(jit: Jit<X64>, seed: u64) -> Pair<X64> {
@@ -31,7 +35,7 @@ fn saved(seed: u64) -> Vec<u8> {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(200))]
+    #![proptest_config(ProptestConfig { max_global_rejects: REJECTS, ..ProptestConfig::with_cases(CASES) })]
 
     #[test]
     fn saved_blocks_are_not_translated_again(seed in any::<u64>()) {
@@ -60,6 +64,14 @@ proptest! {
         prop_assert_eq!(jit::<X64>(1, Limits::DEFAULT).recall(BUILD, &stored), Err(Refused::OtherTranslator));
         prop_assert!(jit::<X64>(0, Limits::DEFAULT).recall(BUILD, &bytes).is_err());
     }
+}
+
+/// 保存を照合できる種 (終わりに不正確の印が立たない種) が 8 個に 1 個より少なくなると、上の試験は見送りの上限に近づく。
+/// 生成する命令列が変わってそうなったら、種しだいではなくここで必ず落とす。
+#[test]
+fn enough_seeds_end_without_the_inexact_flag() {
+    let kept = (0..200).filter(|&seed| run(jit(0, Limits::DEFAULT), seed).cpu.mxcsr.bits() & INEXACT == 0).count();
+    assert!(kept >= 25, "{kept}/200");
 }
 
 /// 同じ番地の一命令を変えたプログラムは、保存した翻訳を使わない。
