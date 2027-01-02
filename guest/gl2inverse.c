@@ -165,7 +165,8 @@ void entry(void) {
     line("current", (DWORD)wglMakeCurrent(dc, wglCreateContext(dc)));
     if (find() && found()) {
         int at_column, at_row;
-        glViewport(0, 0, 64, 64);
+        /* 色は一様なので、小さい区画に描く。 */
+        glViewport(0, 0, 4, 4);
         program = built();
         use_program(program);
         at_column = location_of(program, "column");
@@ -189,7 +190,7 @@ void entry(void) {
                         glVertex2f(1.0f, 1.0f);
                         glVertex2f(-1.0f, 1.0f);
                         glEnd();
-                        glReadPixels(32, 32, 1, 1, 0x1908, 0x1401, &seen);
+                        glReadPixels(1, 1, 1, 1, 0x1908, 0x1401, &seen);
                         value("n", seen);
                     }
                 }
