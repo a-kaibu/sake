@@ -10,6 +10,7 @@ mod properties {
     use sake_isa::Operands;
     use sake_x64::decode::{DecodeError, decode};
     use sake_x64::exec::{Exit, completed, cpuid, fetch_decode, run, step, step_inst};
+    use sake_x64::exec::cpuid::Subleaf;
     use sake_x64::inst::{AddrSize, Trap};
     use sake_x64::{Bank, ByteHigh, Cpu, Reg, RegRef, Width, canonical};
 
@@ -209,14 +210,13 @@ mod properties {
             prop_assert_eq!(cpu.reg(Reg::Rax), u64::from_le_bytes(sum));
         }
 
-        /// CPUID の知らない番号は、基本の最大の番号 (1) の表を返す。
+        /// CPUID の知らない番号は、基本の最大の番号 (7) の表を返す。
         #[test]
-        fn an_unknown_leaf_is_the_last_basic_one(eax in prop_oneof![0u32..0x40, 0x7FFF_FFF0u32..0x8000_0020, any::<u32>()]) {
-            let [most, ..] = cpuid::leaf(0);
-            let [extended, ..] = cpuid::leaf(0x8000_0000);
+        fn an_unknown_leaf_is_the_last_basic_one(eax in prop_oneof![0u32..0x40, 0x7FFF_FFF0u32..0x8000_0020, any::<u32>()], ecx in prop_oneof![0u32..4, any::<u32>()]) {
+            let [most, ..] = cpuid::leaf(0, Subleaf(0));
+            let [extended, ..] = cpuid::leaf(0x8000_0000, Subleaf(0));
             let known = eax <= most || (0x8000_0000..=extended).contains(&eax);
-            prop_assert!(known || cpuid::leaf(eax) == cpuid::leaf(most));
-            prop_assert_eq!(cpuid::leaf(eax) == cpuid::leaf(1), !known || eax == 1);
+            prop_assert!(known || cpuid::leaf(eax, Subleaf(ecx)) == cpuid::leaf(most, Subleaf(ecx)));
         }
 
         /// 命令は、メモリの終わりまでに収まれば読めて、収まらなければ終わりの番地の実行の失敗になる。
