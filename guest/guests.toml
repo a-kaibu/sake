@@ -19182,6 +19182,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "x64glselect"
+about = "x64 の guest/glselect.c (`guest/x64glselect.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64glset"
 about = "x64 の guest/glset.c (`guest/x64glset.c`)。"
 golden = true
