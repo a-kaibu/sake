@@ -175,7 +175,7 @@ proptest! {
         let held = program.held(&given);
         for (index, value) in held.0.iter().enumerate() {
             let source = defined.iter().rev().find(|(at, _)| *at == index).map_or(given[index], |(_, value)| *value);
-            prop_assert_eq!(value.map(f32::to_bits), source.map(|part| if part < -1.0 { -1.0 } else if part > 1.0 { 1.0 } else { part }).map(f32::to_bits));
+            prop_assert_eq!(value.map(f32::to_bits), source.map(|part| if part.abs() > 1.0 { part.signum() } else { part }).map(f32::to_bits));
         }
     }
 }
