@@ -3,6 +3,8 @@
 // `O_DIRECTORY` は CPU で値が違う。
 #ifdef __aarch64__
 #define RING_DIRECTORY 040000
+#elif defined(__x86_64__)
+#define RING_DIRECTORY 0200000
 #else
 #define RING_DIRECTORY 0200000
 #endif
