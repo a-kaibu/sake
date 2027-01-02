@@ -162,6 +162,8 @@ typedef struct {
     char *token;
     WCHAR *wide_token;
     unsigned char *mb_token;
+    /* _ecvt と _fcvt の返す数字の列。 */
+    char cvt[350];
     /* _XcptFilter が関数を呼ぶ間の EXCEPTION_POINTERS (無ければ NULL)。 */
     void *pointers;
     /* 動いている catch の本体 (内側から) と、`throw;` が投げ直す例外の記録 (cxx.c)。 */

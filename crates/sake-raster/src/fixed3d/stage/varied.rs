@@ -47,6 +47,20 @@ pub(in crate::fixed3d) trait Varied {
     /// - 後: 画素の中心の値 @test(sake::guests d3d8psdep::the_default_host_matches_windows)
     fn third(&self, stage: usize) -> f32;
 
+    /// 段 `stage` の座標を割る値。割らない段は 1。
+    ///
+    /// # 契約
+    /// - 後: 画素の中心の値 @test(sake::guests d3d8solidproj::the_default_host_matches_windows)
+    fn divisor(&self, stage: usize) -> f32;
+
+    /// 立方体の向きと体積の奥の読む、割る値で割った三つ目の成分。
+    ///
+    /// # 契約
+    /// - 後: [`Varied::third`] を [`Varied::divisor`] で割った値 (D3D8.TEX.PROJECTED) @test(sake::guests d3d8solidproj::the_default_host_matches_windows)
+    fn depthwise(&self, stage: usize) -> f32 {
+        self.third(stage) / self.divisor(stage)
+    }
+
     /// 段 `stage` の座標の四つ目の成分。
     ///
     /// # 契約

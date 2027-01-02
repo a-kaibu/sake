@@ -16,8 +16,8 @@ pub enum Call {
     Exit,
     /// exit_group。
     ExitGroup,
-    /// mbind・get_mempolicy・set_mempolicy。NUMA を持たない作りのカーネルには無く、ENOSYS。
-    MemoryPolicy,
+    /// カーネルの作りに無いと ENOSYS になる呼び出し: NUMA の mbind・get_mempolicy・set_mempolicy と、Landlock の三つ。
+    Unbuilt,
     /// gettid。
     ThreadNumber,
     /// read。
