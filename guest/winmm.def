@@ -1,5 +1,8 @@
 LIBRARY winmm.dll
 EXPORTS
+CloseDriver@12
+DefDriverProc@20
+GetDriverModuleHandle@4
 joyGetDevCapsA@12
 joyGetNumDevs@0
 joyGetPosEx@8
