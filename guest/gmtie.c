@@ -1,5 +1,5 @@
 /*
- * 端点が画素のちょうど間に来る GM_ADVANCED の化粧線: LineTo とパスの StrokePath。
+ * 平行移動に端数のある GM_ADVANCED の化粧線: LineTo とパスの StrokePath。
  */
 #include "gdi.h"
 #include "answer.h"
@@ -83,16 +83,17 @@ static void begin(const CANVAS *c, const XFORM *x, int pen, int brush) {
 void entry(void) {
     static const int LINES[10][4] = {{2, 2, 17, 11}, {17, 11, 2, 2}, {2, 11, 17, 2}, {17, 2, 2, 11}, {2, 2, 11, 17},
                                      {11, 17, 2, 2}, {2, 2, 12, 12}, {2, 12, 12, 2}, {2, 5, 20, 5}, {5, 2, 5, 20}};
-    static const int HALVES[3][2] = {{1, 1}, {1, 0}, {0, 1}};
+    static const float OFFSETS[8][2] = {{0.5f, 0.5f},   {0.5f, 0.0f},  {0.0f, 0.5f},   {0.25f, 0.25f},
+                                       {0.75f, 0.75f}, {0.3125f, 0.6875f}, {-0.5f, -0.5f}, {-0.25f, -0.75f}};
     CANVAS c;
     int half;
     int n;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     c = canvas(WIDTH, HEIGHT, 32);
-    for (half = 0; half < 3; half++) {
+    for (half = 0; half < 8; half++) {
         XFORM x = {1, 0, 0, 1, 0, 0};
-        x.dx = HALVES[half][0] ? 0.5f : 0.0f;
-        x.dy = HALVES[half][1] ? 0.5f : 0.0f;
+        x.dx = OFFSETS[half][0];
+        x.dy = OFFSETS[half][1];
         line("world", (DWORD)half);
         for (n = 0; n < 10; n++) {
             const int *at = LINES[n];
