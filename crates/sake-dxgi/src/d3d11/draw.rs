@@ -24,7 +24,7 @@ use sake::win::ctx::Ctx;
 use crate::dxgi::Dxgi;
 use crate::dxgi::object::Kind;
 use sake_d3d11_core::lives::Id;
-use sake_d3d11_core::draw::{MOST_VERTICES, Span, bounds, unfit_volume, unfit_reach, depths, faces, field, listed, rebased, sampler, surface, test, texels, triangles, unfit, Unfit, viewport, width};
+use sake_d3d11_core::draw::{MOST_VERTICES, Span, bounds, unfit_volume, unfit_reach, depths, faces, field, listed, rebased, sampler, surface, test, texels, assembled, Assembly, shape, unfit, Unfit, viewport, width};
 use sake_raster::shading::contents::Contents;
 use sake_raster::shading::output::Depths;
 use sake_raster::shading::program::Form;
@@ -70,11 +70,11 @@ fn words<'a>(dxgi: &'a Dxgi, pipeline: &Pipeline<Id>, slot: Slot, class: Class) 
 /// 描く頂点の、番号 (足す値を足した後の、列の始まりから) と、列の始まりの番号。
 ///
 /// # 契約
-/// - 拒む: 三角形の並びでないつなぎ方・測っていない番号の形か幅なら `End`
-/// - 後: 三つずつ三角形になる番号。帯の奇数番目の三角形は後の二つを入れ替える @test(sake::guests d3d11draw::the_default_host_matches_windows)
+/// - 拒む: 点・線・三角形の並びと帯でないつなぎ方・測っていない番号の形か幅なら `End`
+/// - 後: 図形ごとに並べた番号と、図形の種類 @test(sake::guests d3d11draw::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, u32, Order) -> Result<(Vec<u32>, u32), End>)]
-fn indices(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, count: u32, order: Order) -> Result<(Vec<u32>, u32), End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, u32, Order) -> Result<((Vec<u32>, u32), Assembly), End>)]
+fn indices(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, count: u32, order: Order) -> Result<((Vec<u32>, u32), Assembly), End> {
     let refused = || unsupported(api, D3d11Case::DrawVertices);
     if count > MOST_VERTICES {
         return Err(refused());
@@ -91,7 +91,8 @@ fn indices(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, count: u
             (listed(width, &bytes, usize::try_from(count).map_err(|_| refused())?, more), true)
         }
     };
-    triangles(topology, indexed, listed).and_then(rebased).ok_or_else(refused)
+    let (listed, assembly) = assembled(topology, indexed, listed).ok_or_else(refused)?;
+    Ok((rebased(listed).ok_or_else(refused)?, assembly))
 }
 
 /// 頂点シェーダの読む頂点の要素と、番号の使う頂点のバイト。
@@ -203,7 +204,8 @@ fn render_instance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, 
     // 描画が覆えるのは一つの面だけの資源。
     let alone = colored.planes.iter().map(|id| whole(dxgi, *id)).collect::<Result<Vec<_>, _>>()?;
     let targets = ids.iter().map(|id| held(dxgi, api, *id)).collect::<Result<Vec<_>, _>>()?;
-    let indices = indices(ctx, api, context, count, order)?;
+    let (indices, assembly) = indices(ctx, api, context, count, order)?;
+    let shape = shape(assembly, &faces).ok_or_else(|| unsupported(api, D3d11Case::DrawState))?;
     if indices.0.is_empty() || bounds.iter().any(Range::is_empty) {
         return Ok(());
     }
@@ -220,7 +222,7 @@ fn render_instance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, 
         vertex: program(ctx, context, Stage::Vertex, vertex)?,
         pixel: program(ctx, context, Stage::Pixel, pixel)?,
         textures, samplers, vertex_textures, vertex_samplers, elements, streams, indices, view, bounds, numbering,
-        cull: faces.cull, counter: faces.counter, clips: faces.clips, bias: faces.bias, fill: faces.fill,
+        cull: faces.cull, counter: faces.counter, clips: faces.clips, bias: faces.bias, shape,
         colors: colored.colors,
         alpha_coverage: colored.alpha_coverage,
         deep: deep.map(|(_, surface, _)| (surface, test)),

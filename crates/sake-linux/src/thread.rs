@@ -75,6 +75,8 @@ pub(crate) struct Thread {
     pub(crate) stepped: bool,
     /// 入りで止まっている間に追うのをやめられ、これから行うシステムコールがあるか。
     pub(crate) entered: bool,
+    /// seccomp の知らせの後の呼び出し。濾過がもう一度 TRACE を返しても知らせずに行う。
+    pub(crate) rechecking: bool,
     /// 中断した時間の待ちを `restart_syscall` で続けるときの、元の呼び出し。
     pub(crate) resumable: Option<(Request, Waits)>,
     /// 追う側への知らせで止まる呼び出しの、戻す前の答え。
@@ -106,7 +108,7 @@ impl Thread {
     /// - 後: 名前は `path` の最後の `/` の後ろ @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
     pub(crate) fn new(path: &CStr, identity: Identity) -> Thread {
         let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, &[]);
-        Thread { user: Global::new(identity.user), group: Global::new(identity.group), dumpable: true, name: field(last), restartable: None, cleared_at: 0, robust: 0, crowding: Crowding::default(), niceness: Niceness::default(), io: IoPriority::default(), persona: Persona::default(), used: Usage::default(), trace: None, onward: None, interrupted: false, stepped: false, entered: false, resumable: None, answering: None, parting: None, no_new_privileges: false, confinement: Confinement::Open }
+        Thread { user: Global::new(identity.user), group: Global::new(identity.group), dumpable: true, name: field(last), restartable: None, cleared_at: 0, robust: 0, crowding: Crowding::default(), niceness: Niceness::default(), io: IoPriority::default(), persona: Persona::default(), used: Usage::default(), trace: None, onward: None, interrupted: false, stepped: false, entered: false, rechecking: false, resumable: None, answering: None, parting: None, no_new_privileges: false, confinement: Confinement::Open }
     }
 
     /// 実行ファイル `path` に入れ替わる。
@@ -146,6 +148,7 @@ impl Thread {
         thread.robust = 0;
         thread.used = Usage::default();
         // (子は追われない)
+        thread.rechecking = false;
         (thread.trace, thread.onward, thread.interrupted, thread.stepped, thread.entered, thread.resumable, thread.answering, thread.parting) = (None, None, false, false, false, None, None, None);
         thread
     }

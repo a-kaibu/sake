@@ -465,6 +465,48 @@ static void painted(const unsigned short *parent_class, HINSTANCE instance) {
     DestroyWindow(window);
 }
 
+IMPORT int WINAPI GetObjectW(void *object, int size, void *out);
+
+static void font_of(const char *name, HWND window) {
+    struct {
+        LONG height, width, escapement, orientation, weight;
+        unsigned char flags[8];
+        unsigned short face[32];
+    } font;
+    void *handle = (void *)SendMessageW(window, 0x31u, 0, 0);
+    int got;
+    put(name);
+    put_value(" font", handle != 0);
+    font.face[0] = 0;
+    font.height = font.weight = 0;
+    got = handle ? GetObjectW(handle, sizeof font, &font) : 0;
+    put_value(" got", (DWORD)got);
+    put_value(" height", (DWORD)font.height);
+    put_value(" weight", (DWORD)font.weight);
+    put_wide(" face", font.face);
+    put("\r\n");
+}
+
+/* 作ったばかりの ComboBoxEx32 と中のコンボボックスと Edit の書体と、Edit の余白。 */
+static void fonted(HINSTANCE instance, const char *name, DWORD style) {
+    HWND window = CreateWindowExW(0, PARENT_CLASS, 0, 0x00CF0000u, 40, 40, 400, 200, 0, 0, instance, 0);
+    HWND ex = CreateWindowExW(0, EX_CLASS, 0, style, 0, 0, 200, 200, window, (HMENU)12, instance, 0);
+    HWND combo = (HWND)SendMessageW(ex, CBEM_GETCOMBOCONTROL_, 0, 0);
+    HWND edit = (HWND)SendMessageW(ex, CBEM_GETEDITCONTROL_, 0, 0);
+
+    put("== fonts ");
+    put(name);
+    put("\r\n");
+    font_of("ex", ex);
+    font_of("combo", combo);
+    font_of("edit", edit);
+    if (edit != 0) {
+        put_value("margins", (DWORD)SendMessageW(edit, 0xD4u, 0, 0));
+        put("\r\n");
+    }
+    DestroyWindow(window);
+}
+
 static void run(void) {
     static const DWORD controls[2] = {8, 0x604};
     static struct {
@@ -493,4 +535,5 @@ static void run(void) {
     panel(host);
     DestroyWindow(owner);
     painted(PARENT_CLASS, window_class.instance);
+    fonted(window_class.instance, "dropdown", 0x50800042u);
 }

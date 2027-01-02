@@ -129,6 +129,15 @@ pub enum Called {
         /// 戻り値 (符号を広げたもの)。
         value: i64,
     },
+    /// seccomp の知らせ。
+    Seccomp {
+        /// 呼び出しの番号。
+        number: u64,
+        /// 引数。
+        arguments: [u64; 6],
+        /// 濾過の返した値 (SECCOMP_RET_DATA)。
+        data: u32,
+    },
 }
 
 /// 失敗の戻り値の下限 (-MAX_ERRNO)。
@@ -137,7 +146,7 @@ const LOWEST_ERROR: i64 = -4095;
 /// `struct ptrace_syscall_info`。長さは様子の欄の終わりまで。
 ///
 /// # 契約
-/// - 後: 様子の番号 (無し 0、入り 1、出 2)、`place` の欄、様子の欄 @test(sake-linux-core ptrace::tests::calls_are_described)
+/// - 後: 様子の番号 (無し 0、入り 1、出 2、seccomp 3)、`place` の欄、様子の欄 @test(sake-linux-core ptrace::tests::calls_are_described)
 #[must_use]
 pub fn described(place: Place, called: Called) -> Vec<u8> {
     let Place { architecture, instruction, stack } = place;
@@ -145,6 +154,7 @@ pub fn described(place: Place, called: Called) -> Vec<u8> {
         Called::None => 0,
         Called::Entry { .. } => 1,
         Called::Exit { .. } => 2,
+        Called::Seccomp { .. } => 3,
     };
     let mut bytes = vec![operation, 0, 0, 0];
     bytes.extend(architecture.to_le_bytes());
@@ -157,6 +167,13 @@ pub fn described(place: Place, called: Called) -> Vec<u8> {
             for argument in arguments {
                 bytes.extend(argument.to_le_bytes());
             }
+        }
+        Called::Seccomp { number, arguments, data } => {
+            bytes.extend(number.to_le_bytes());
+            for argument in arguments {
+                bytes.extend(argument.to_le_bytes());
+            }
+            bytes.extend(data.to_le_bytes());
         }
         Called::Exit { value } => {
             bytes.extend(value.to_le_bytes());

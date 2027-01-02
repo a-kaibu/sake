@@ -58,6 +58,24 @@ pub fn get_page_unit(mut state: State<'_>, (graphics, out): (GpGraphics, Va)) ->
     state.tell(graphics, out, |held| held.page.unit.number())
 }
 
+/// `GdipGetDpiX(描く先, 出力先)`。
+///
+/// # 契約
+/// - 拒む: [`get_compositing_mode`] の拒むもの
+/// - 後: 描く先か出力先が NULL なら InvalidParameter、他は描く先の横の dpi を書いて Ok @test(sake::guests gdipraw::the_default_host_matches_windows)
+pub fn get_dpi_x(mut state: State<'_>, (graphics, out): (GpGraphics, Va)) -> Result<Answer, Halt> {
+    state.tell(graphics, out, |held| held.dpi.dots()[0].bits())
+}
+
+/// `GdipGetDpiY(描く先, 出力先)`。
+///
+/// # 契約
+/// - 拒む: [`get_compositing_mode`] の拒むもの
+/// - 後: 描く先か出力先が NULL なら InvalidParameter、他は描く先の縦の dpi を書いて Ok @test(sake::guests gdipraw::the_default_host_matches_windows)
+pub fn get_dpi_y(mut state: State<'_>, (graphics, out): (GpGraphics, Va)) -> Result<Answer, Halt> {
+    state.tell(graphics, out, |held| held.dpi.dots()[1].bits())
+}
+
 /// `GdipGetRenderingOrigin(描く先, x の出力先, y の出力先)`。
 ///
 /// # 契約

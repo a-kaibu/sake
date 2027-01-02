@@ -65,7 +65,7 @@ fn ends(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, units: &[u16]) -> Result<Vec<i6
 
 /// 文字 `units` が Edit `edit` の幅に収まるかを確かめる (はみ出す文字の横送りは測っていない)。
 fn fits(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, units: &[u16]) -> Result<(), End> {
-    let (left, right) = super::paint::margins(ctx, edit)?;
+    let (left, right) = super::edit::margins(ctx, edit)?;
     let window = super::paint::control(ctx.dll(), edit)?.0;
     let room = super::kind::frame(window.ex_style).room(window.client().size().0, sake_user32_core::edit_frame::Margins { left, right });
     if ends(ctx, edit, units)?.iter().any(|end| *end > room) {
@@ -220,6 +220,24 @@ fn held_modifiers(ctx: &Ctx<'_, '_, User>) -> Result<(), End> {
     if held { Err(unsupported(API, User32Case::UnmeasuredControlMessage)) } else { Ok(()) }
 }
 
+/// Edit `edit` の EM_SETMARGINS: 左右の余白を `word` の下位の語と上位の語にする。
+///
+/// # 契約
+/// - 拒む: 左右の両方 (`flags` が 3) の他、フォントから決める値 (0xFFFF)、画面に出した Edit なら `End`
+/// - 後: 置いた余白を覚えて 0 @test(sake::guests comboex::the_default_host_matches_windows)
+pub(super) fn set_margins(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, (flags, word): (u32, u32)) -> Result<Reply, End> {
+    const BOTH: u32 = 3;
+    let [a, b, c, d] = word.to_le_bytes();
+    if flags != BOTH || [a, b] == [0xFF; 2] || [c, d] == [0xFF; 2] {
+        return Err(unsupported(API, User32Case::UnmeasuredControlMessage));
+    }
+    if ctx.dll().windows.shown(edit) {
+        return Err(unsupported(API, User32Case::VisibleControlRepaint));
+    }
+    ctx.dll_mut().control_mut(edit).ok_or(state("余白を置く Edit が無い"))?.margins = Some(word);
+    Ok(Reply::Return(0))
+}
+
 /// Edit `edit` の EM_GETMARGINS: 左の余白を下位の語、右の余白を上位の語にした値。
 ///
 /// # 契約
@@ -227,7 +245,7 @@ fn held_modifiers(ctx: &Ctx<'_, '_, User>) -> Result<(), End> {
 /// - 後: 上の値 @test(sake::guests editline::the_default_host_matches_windows)
 pub(super) fn get_margins(ctx: &Ctx<'_, '_, User>, edit: Hwnd) -> Result<Reply, End> {
     contents(ctx.dll(), edit)?;
-    let (left, right) = super::paint::margins(ctx, edit)?;
+    let (left, right) = super::edit::margins(ctx, edit)?;
     Ok(Reply::Return(point_word(Point { x: left, y: right }).ok_or_else(|| unsupported(API, User32Case::UnmeasuredControlMessage))?))
 }
 
@@ -254,6 +272,6 @@ pub(super) fn position_of(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, index: u32) -
 
 /// Edit `edit` の一文字目の左端。
 fn origin(ctx: &Ctx<'_, '_, User>, edit: Hwnd) -> Result<i64, End> {
-    let margin = super::paint::margins(ctx, edit)?.0;
+    let margin = super::edit::margins(ctx, edit)?.0;
     Ok(super::kind::frame(super::paint::control(ctx.dll(), edit)?.0.ex_style).origin(margin).x)
 }

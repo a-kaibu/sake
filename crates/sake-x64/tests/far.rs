@@ -60,6 +60,18 @@ proptest! {
         }
     }
 
+    /// 表を持たない統括は、null のセレクタへの移動だけを #GP に決め、他は遠い命令のまま残す。
+    #[test]
+    fn only_a_null_selector_is_decided_without_a_table(selector in 0_u16..0x80) {
+        let (mut cpu, mut ram, request) = stopped(&[0x48, 0xCB], &[BASE, u64::from(selector)]);
+        let before = cpu;
+        let settled = cpu.settle_untabled_far(&mut ram, Exit::Far(request));
+        let want = if selector < 4 { Exit::Trap(Trap::Protection) } else { Exit::Far(request) };
+        prop_assert_eq!(settled, want);
+        prop_assert!(cpu == before);
+        prop_assert_eq!(cpu.settle_untabled_far(&mut ram, Exit::Syscall), Exit::Syscall);
+    }
+
     /// 呼び出しは CS と次の番地を積む。正準でない分岐先では、積んだ語を残して #GP になり、RSP は進まない。
     #[test]
     fn far_calls_push_before_checking_the_target(target in proptest::prelude::any::<u64>()) {

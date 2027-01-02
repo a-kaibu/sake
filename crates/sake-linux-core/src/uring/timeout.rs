@@ -36,6 +36,8 @@ pub struct TimeoutRequest {
     pub absolute: bool,
     /// 時刻が来たことを成功にする。
     pub expiry_succeeds: bool,
+    /// 時刻が来るたびに答えを置いて待ち続ける (`IORING_TIMEOUT_MULTISHOT`)。`count` はその回数で、0 なら限りなし。
+    pub repeating: bool,
 }
 
 /// 時刻の付け直し。
@@ -58,8 +60,9 @@ pub(super) const fn timeout(entry: &Entry) -> Result<Operation, Unprepared> {
     if flags & !(ABSOLUTE | BOOT_TIME | REAL_TIME | EXPIRY_SUCCEEDS | MULTISHOT) != 0 || flags & (BOOT_TIME | REAL_TIME) == BOOT_TIME | REAL_TIME {
         return Err(Unprepared::Invalid);
     }
-    if flags & MULTISHOT != 0 {
-        return Err(Unprepared::Unheld);
+    // (繰り返しは、長さで待つものだけ)
+    if flags & MULTISHOT != 0 && flags & ABSOLUTE != 0 {
+        return Err(Unprepared::Invalid);
     }
     let [a, b, c, d, ..] = entry.offset.to_le_bytes();
     Ok(Operation::Timeout(TimeoutRequest {
@@ -68,6 +71,7 @@ pub(super) const fn timeout(entry: &Entry) -> Result<Operation, Unprepared> {
         clock: if flags & REAL_TIME != 0 { Timebase::Real } else { Timebase::Monotonic },
         absolute: flags & ABSOLUTE != 0,
         expiry_succeeds: flags & EXPIRY_SUCCEEDS != 0,
+        repeating: flags & MULTISHOT != 0,
     }))
 }
 

@@ -1,6 +1,7 @@
 //! エンコーダーと絵の方法の、殻への頼み、続き、借りる状態。
 
 use sake_core::end::Broken;
+use sake_image::Rect;
 use sake_save::Save;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Guest;
@@ -15,6 +16,7 @@ use crate::refusal::Refusal;
 use crate::source::Objects;
 
 use super::Encoding;
+use super::sourcing::Job;
 
 /// 初めて使うときにだけ最後のエラーを変えるもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,6 +66,13 @@ pub enum Wanted {
         /// 設定の入れ物も作るか。
         bag: bool,
     },
+    /// WIC の源 `source` の矩形の画素を、詰めた行で読む。
+    Row {
+        /// 源。
+        source: u32,
+        /// 読む矩形。
+        rect: Rect,
+    },
     /// 番地の流れを書き先にして、参照を一つ持つ。
     Attach {
         /// 流れ。
@@ -83,7 +92,7 @@ pub enum Wanted {
 }
 
 /// [`Wanted`] の済み方。失敗は殻がそのまま答える。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Supplied {
     /// 済んだ。
     Done,
@@ -98,6 +107,8 @@ pub enum Supplied {
     },
     /// 持った流れ。
     Attached(Tap),
+    /// 読んだ行。
+    Row(Vec<u8>),
 }
 
 impl Ask for Wanted {
@@ -131,6 +142,12 @@ pub enum Next {
     },
     /// 最後のエラーを変えた。
     Noticed,
+    /// WriteSource の見出しを書いた。
+    Headed(Job),
+    /// WriteSource の行を読んだ。
+    Read(Job),
+    /// WriteSource の行を書いた。
+    Sourced(Job),
     /// 行を書いた。
     Wrote {
         /// エンコーダー。

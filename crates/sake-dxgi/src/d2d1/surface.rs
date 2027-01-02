@@ -73,12 +73,13 @@ fn make(ctx: &mut Ctx<'_, '_, D2d1>, maker: u32, held: Shared, retain: bool) -> 
     create(ctx, API, Object::Owned(device, Thing::Shared(held)))
 }
 
-/// 描画先 `this` が `bitmap` の面の画素を読んで描くか。
+/// 描画先 `this` が、ビットマップかブラシ `used` を使うのに面の画素を読むか。
 ///
 /// # 契約
 /// - 拒む: CANNOT_DRAW の面のビットマップと、描く先と同じ面のビットマップは `SurfacePixels`
 /// - 後: 面のビットマップなら `true` @test(sake::guests d2doff::the_default_host_matches_windows)
-pub(super) fn readable(dll: &D2d1, this: u32, bitmap: u32) -> Result<bool, D2d1Case> {
+pub(super) fn readable(dll: &D2d1, this: u32, used: u32) -> Result<bool, D2d1Case> {
+    let bitmap = sampled(dll, used);
     let Some(held) = shared(dll, bitmap) else { return Ok(false) };
     let bound = match owned(dll, this)?.1 {
         Thing::Target(target) => target.place.bitmap(),
@@ -95,6 +96,14 @@ pub(super) fn readable(dll: &D2d1, this: u32, bitmap: u32) -> Result<bool, D2d1C
     Ok(true)
 }
 
+/// `used` がビットマップのブラシならそのビットマップ、他は `used` のまま。
+fn sampled(dll: &D2d1, used: u32) -> u32 {
+    match owned(dll, used) {
+        Ok((_, Thing::BitmapBrush(brush))) => brush.bitmap,
+        _ => used,
+    }
+}
+
 /// 番地 `at` の面のビットマップ。
 fn shared(dll: &D2d1, at: u32) -> Option<Shared> {
     match owned(dll, at) {
@@ -103,13 +112,14 @@ fn shared(dll: &D2d1, at: u32) -> Option<Shared> {
     }
 }
 
-/// 面のビットマップ `bitmap` の今の画素を、描く源として持つ。
+/// `used` の面のビットマップの今の画素を、描く源として持つ。
 ///
 /// # 契約
 /// - 拒む: 画素を持てない大きさか、面を読めなければ `End`
 /// - 後: [`super::bitmap::drawn_from`] が面の画素を返す @test(sake::guests d2doff::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, u32) -> Result<(), End>)]
-fn snapshot(ctx: &mut Ctx<'_, '_, D2d1>, bitmap: u32) -> Result<(), End> {
+fn snapshot(ctx: &mut Ctx<'_, '_, D2d1>, used: u32) -> Result<(), End> {
+    let bitmap = sampled(ctx.dll(), used);
     let held = shared(ctx.dll(), bitmap).ok_or_else(|| stranger(API))?;
     let mut image = Image::new(held.pixels, held.format).ok_or(unsupported(API, D2d1Case::HugeImage))?;
     needs::load_pixels(ctx, held.surface, &mut image)?;
