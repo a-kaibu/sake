@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 9c987968a3b8b472438882a9870495f289ccd5bf7fd50fcfce0e91e3ed83f47f # shrinks to width = 1, windowed = 1
+cc 706993fd2c5e850abdfd931587a9cf48b95ca0b8b64537d896862faa04538f3e # shrinks to width = 1, windowed = 0
