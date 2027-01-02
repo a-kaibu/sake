@@ -6,7 +6,7 @@ mod heir;
 mod turn;
 
 pub use self::turn::Destruction;
-pub(super) use self::turn::{SWP_HIDE, hiding_steps};
+pub(super) use self::turn::hiding_steps;
 use sake::win::step::MessageAnswer;
 use self::turn::{Next, Turn};
 use super::api::{send, window_or_fail};
@@ -28,8 +28,7 @@ fn finished(done: MessageAnswer) -> Reply {
     let answer = done.answer();
     match answer.long() {
         Some(long) => Reply::Return64(long),
-        None => Reply::Return(answer.value),
-    }
+        None => Reply::Return(answer.value)}
 }
 
 /// ウィンドウを壊し始める (WM_DESTROY を送る)。壊し終えたら `done` を返す。
@@ -46,16 +45,14 @@ pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: Messag
     const API: &str = "DestroyWindow";
     let window = match window_or_fail(ctx, hwnd, FALSE)? {
         Ok(window) => window,
-        Err(reply) => return Ok(reply),
-    };
+        Err(reply) => return Ok(reply)};
     if window.thread != at.thread {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
     match window.life {
         // 壊しかけのウィンドウも、初めから壊し直す (Windows 実機 guest/destroynest.golden の `t/td/destroy t`)。
         Life::Alive | Life::Destroying | Life::Freeing => {}
-        Life::Unborn | Life::Creating => return Err(unsupported(API, User32Case::DestroyDyingWindow)),
-    }
+        Life::Unborn | Life::Creating => return Err(unsupported(API, User32Case::DestroyDyingWindow))}
     // 見えないダイアログの中の、知らせない子のコントロール (Windows 実機 guest/richedit.golden の destroy.edit)。
     if let Some(control) = super::control::own_control(ctx.dll(), Hwnd(hwnd))
         && super::control::remove::removable(ctx.dll(), control)
@@ -126,6 +123,5 @@ fn perform(ctx: &mut Ctx<'_, '_, User>, turn: Turn) -> Result<Reply, End> {
             super::seq::run(ctx, thread, steps, Done::Destroy(then))
         }
         Next::Announce { notice, then } => super::clipboard::announce(ctx, notice, then),
-        Next::Finished(done) => Ok(finished(done)),
-    }
+        Next::Finished(done) => Ok(finished(done))}
 }

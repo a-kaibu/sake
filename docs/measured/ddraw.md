@@ -611,3 +611,9 @@
 
 - IDirect3DDevice7::Clear と IDirect3DViewport3::Clear2 は、TARGET (1)・ZBUFFER (2)・STENCIL (4) のどれも無ければ E_INVALIDARG で、ほかの桁は無視する。深度の面が無いのに 2 か 4 があれば D3DERR_ZBUFFER_NOTPRESENT、ステンシルの無い面に 4 があれば D3DERR_STENCILBUFFER_NOTPRESENT で、描画先も塗らない。
 - IDirect3DViewport の Clear は 1 と 2 だけを見る。どちらも無ければ E_INVALIDARG。深度の面が無い時、2 だけなら DD_OK で何も塗らず、2 と知らない桁 (4 を含む) の組は E_INVALIDARG。
+
+## 付いた面のある面の DuplicateSurface (guest/ddupattach.golden、CI の Windows Server 2025)
+
+- 深度の面を付けた面、付けられた深度の面、Flip の連鎖の先頭、ミップマップの上の段は写せる (DD_OK)。写しに付いた面は無い。連鎖の先頭の写しは能力の語はそのままで、DDSD_BACKBUFFERCOUNT と裏の面の数が無くなる。
+- Flip の裏の面とミップマップの下の段は DDERR_CANTDUPLICATE。
+- CI の Windows は写しの Lock で落ちる (深度の面を付けた面の写しで確かめた)。sake は同じ画素を見せる。

@@ -177,8 +177,6 @@ pub use added::{Added, Builtin, Contents};
 /// 繋いである一つの所。
 struct Listed {
     mount: Mount,
-    /// 繋いだ先の名前。
-    point: &'static str,
     /// ファイルシステムの種類と、繋いだものの名前。
     kind: &'static str,
     source: &'static str,
@@ -188,11 +186,11 @@ struct Listed {
 
 /// 起動のときからある所の全て。始めが根。
 const LISTED: [Listed; 5] = [
-    Listed { mount: Mount::Root, point: "/", kind: "tmpfs", source: "tmpfs", sized: true },
-    Listed { mount: Mount::System, point: "/sys", kind: "sysfs", source: "sysfs", sized: false },
-    Listed { mount: Mount::Processes, point: "/proc", kind: "proc", source: "proc", sized: false },
-    Listed { mount: Mount::Devices, point: "/dev", kind: "devtmpfs", source: "devtmpfs", sized: true },
-    Listed { mount: Mount::Shared, point: "/dev/shm", kind: "tmpfs", source: "tmpfs", sized: true },
+    Listed { mount: Mount::Root, kind: "tmpfs", source: "tmpfs", sized: true },
+    Listed { mount: Mount::System, kind: "sysfs", source: "sysfs", sized: false },
+    Listed { mount: Mount::Processes, kind: "proc", source: "proc", sized: false },
+    Listed { mount: Mount::Devices, kind: "devtmpfs", source: "devtmpfs", sized: true },
+    Listed { mount: Mount::Shared, kind: "tmpfs", source: "tmpfs", sized: true },
 ];
 /// `mountinfo` の根の繋ぎの番号。続く所は一つずつ大きく、根の親は 1。
 const FIRST_MOUNT: u32 = 21;
@@ -239,15 +237,14 @@ fn settings(listed: &Listed, Room { blocks, files }: Room) -> String {
     if listed.sized { format!(",size={kibibytes}k,nr_inodes={files}") } else { String::new() }
 }
 
-/// `/proc/<番号>/mounts` の内容。根の木の行の後に、繋いだ順の行が続く。
+/// `/proc/<番号>/mounts` の内容。繋ぎの表の順の行。
 ///
 /// # 契約
-/// - 後: 根の木の一行と、`added` の一行ずつ @test(processes_behave_like_linux) @test(sake-linux-core volume::tests::the_mounts_are_listed)
+/// - 後: `attached` の一行ずつ @test(processes_behave_like_linux) @test(sake-linux-core volume::tests::the_mounts_are_listed)
 #[must_use]
-pub fn mounts(room: Room, added: &[Added<'_>]) -> Vec<u8> {
-    let [root, ..] = &LISTED;
-    let mut out = format!("{} {} {} rw,relatime{} 0 0\n", root.source, root.point, root.kind, settings(root, room)).into_bytes();
-    for one in added {
+pub fn mounts(room: Room, attached: &[Added<'_>]) -> Vec<u8> {
+    let mut out = Vec::new();
+    for one in attached {
         one.table_line(room, &mut out);
     }
     out
@@ -258,11 +255,9 @@ pub fn mounts(room: Room, added: &[Added<'_>]) -> Vec<u8> {
 /// # 契約
 /// - 後: [`mounts`] と同じ所で、装置の番号は [`Mount::device`] @test(processes_behave_like_linux) @test(sake-linux-core volume::tests::the_mount_information_names_the_devices)
 #[must_use]
-pub fn mount_info(room: Room, added: &[Added<'_>]) -> Vec<u8> {
-    let [root, ..] = &LISTED;
-    // (根の親は、見えない番号 1 の繋ぎ)
-    let mut out = format!("{} 1 0:{} / {} rw,relatime - {} {} rw{}\n", listed_number(0), root.mount.device(), root.point, root.kind, root.source, settings(root, room)).into_bytes();
-    for one in added {
+pub fn mount_info(room: Room, attached: &[Added<'_>]) -> Vec<u8> {
+    let mut out = Vec::new();
+    for one in attached {
         one.info_line(room, &mut out);
     }
     out

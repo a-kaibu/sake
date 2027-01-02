@@ -8,6 +8,8 @@ mod mounting;
 pub use mounting::Temporary;
 mod binding;
 pub(crate) mod volumes;
+pub(crate) mod spot;
+mod pivot;
 pub use binding::Recursion;
 use self::mounts::Spot;
 
@@ -44,7 +46,7 @@ mod stamps;
 mod threads;
 
 pub(crate) use descriptors::Listing;
-pub use told::{Fixed, IdFile, Ipc, IpcLimit, MountList, Told};
+pub use told::{Fixed, IdFile, Identifier, Ipc, IpcLimit, MountList, Told};
 
 /// 読む権限。
 pub(crate) const READ: u16 = 4;
@@ -139,8 +141,8 @@ impl Tree {
     /// 空の根のディレクトリだけの木。
     pub(crate) fn new(owner: Identity, mode: u16, now: Time, process: Process) -> Tree {
         let body = Body::Directory(Box::new(Directory::new(Tree::ROOT)));
-        let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, adoptable: false, origin: Origin::User, unnoted: false, attributes: BTreeMap::new() };
-        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Spot::ROOT)]), roots: BTreeMap::new(), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), threads: BTreeMap::new(), aliases: BTreeMap::new(), thread: process.0, guarded: Vec::new(), openings: BTreeMap::new(), settled: None, notices: None, cookie: 0, namespaces: BTreeMap::new(), mounts: mounts::Mounts::default(), volumes: Vec::new() }
+        let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 1, adoptable: false, origin: Origin::User, unnoted: false, attributes: BTreeMap::new() };
+        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Spot::ROOT)]), roots: BTreeMap::new(), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), threads: BTreeMap::new(), aliases: BTreeMap::new(), thread: process.0, guarded: Vec::new(), openings: BTreeMap::new(), settled: None, notices: None, cookie: 0, namespaces: BTreeMap::new(), mounts: mounts::Mounts::new(mounts::Attached { id: mounts::MountId::BUILT, point: mounts::Point::Top, root: Tree::ROOT, source: Box::default(), flags: mounts::MountFlags::default(), locked: false }), volumes: Vec::new() }
     }
 
     /// 番号のもの。

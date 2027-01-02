@@ -12,8 +12,6 @@ const NOP: u8 = 0;
 const OPERATIONS: u8 = 55;
 /// `IOSQE_FIXED_FILE`。
 const FIXED: u8 = 1;
-/// `IOSQE_IO_DRAIN`。
-const DRAIN: u8 = 1 << 1;
 /// `IOSQE_BUFFER_SELECT`。
 pub(super) const SELECT: u8 = 1 << 5;
 /// `IOSQE_CQE_SKIP_SUCCESS`。
@@ -132,9 +130,6 @@ pub fn judge(entry: &Entry) -> Verdict {
     // (緩衝の組から選べるのは読みと受け取りだけ)
     if entry.flags & SELECT != 0 && !matches!(entry.opcode, operation::READ | operation::READ_VECTOR | network::RECEIVE | network::RECEIVE_MESSAGE) {
         return refused(Errno::NotSupported);
-    }
-    if entry.flags & DRAIN != 0 {
-        return Verdict::Unheld(entry.opcode);
     }
     // (優先度の欄を旗に使う操作は、それぞれの確かめで見る)
     let flagged = moves || matches!(entry.opcode, network::SEND | network::RECEIVE | network::SEND_MESSAGE | network::RECEIVE_MESSAGE | network::ACCEPT);

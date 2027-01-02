@@ -160,6 +160,11 @@ impl Table {
     pub(crate) fn drained(&mut self, id: u64, taken: usize) {
         if taken > 0 {
             self.stir_peer(id, WRITTEN_OUT);
+            if let Some(peer) = self.pairs.peer(id)
+                && self.pairs.ready(peer).is_ok_and(|ready| ready.write)
+            {
+                self.supplied(peer);
+            }
         }
     }
 

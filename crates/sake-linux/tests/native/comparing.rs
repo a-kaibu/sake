@@ -12,8 +12,17 @@ impl Placed {
     pub(super) fn compare_shaped(&self, arguments: &[&str], input: &[u8], shape: impl Fn(Seen) -> Seen) -> Tried<Seen> {
         let (wanted, identity) = self.native(arguments, input)?;
         let wanted = shape(wanted);
+        if unbuilt(arguments, &wanted) {
+            return Ok(wanted);
+        }
         assert_eq!(shape(self.sake(Reference, identity, arguments, input)?), wanted, "参照実行器 {arguments:?}");
         assert_eq!(shape(self.sake(jit()?, identity, arguments, input)?), wanted, "翻訳した実行器 {arguments:?}");
         Ok(wanted)
     }
+}
+
+/// 本物のカーネルが、場面の使う機能を持たずに組まれているか。比べる相手が無いので、その場面は照合しない。
+/// 名前を付ける `PR_SET_VMA` は `CONFIG_ANON_VMA_NAME` で組んだカーネルだけにある (CI の Ubuntu にはある)。
+pub(super) fn unbuilt(arguments: &[&str], real: &Seen) -> bool {
+    arguments == ["memory_names"] && real.out.starts_with("whole -22\n")
 }

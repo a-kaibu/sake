@@ -50,7 +50,7 @@ use super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::input::api::OTHER_APP_WINDOW;
 use super::menu::set::{Reframe, SWP_FRAME};
 use super::moving::move_window;
-use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
+use super::seq::{self, Check, Done, Param, Send, Step, WindowPos};
 use super::stacking::{Lift, Standing};
 use super::{Hwnd, Rect};
 use self::framed::{PLACE_FRAMED, place_framed};
@@ -60,13 +60,19 @@ use sake::win::error::WinError;
 use sake::win::Reply;
 pub(super) use self::asked::{asking, requested};
 
+mod behind;
+mod dialogs;
 mod offscreen;
 pub(crate) mod reveal;
+mod shown;
+mod unshown;
 #[cfg(kani)]
 mod proofs;
 
+pub(crate) use sake_user32_core::setpos::{HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST};
+use sake_user32_core::setpos::{Activation, Asked, Framing, Raising, Route, SWP_ORDER_ONLY, Seen, Shown, Surface, route};
 pub(super) use sake_user32_core::setpos::{MOVE_FLAGS, MOVED_HIDDEN, SHOW_QUIET, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSIZE, SWP_NOZORDER};
-use sake_user32_core::setpos::{HiddenPlace, Popup, Quiet, SHOW_KEEP_SIZE, SWP_NOCOPYBITS, SWP_SHOWWINDOW, ShownMove, hidden_shape, quiet_show_case, shown_move_case};
+use sake_user32_core::setpos::{HiddenPlace, Popup, Quiet, SHOW_KEEP_SIZE, SWP_NOCOPYBITS, SWP_SHOWWINDOW, ShownMove, quiet_show_case, shown_move_case};
 pub(crate) use sake_user32_core::setpos::Presence;
 
 /// ウィンドウを置く関数。
@@ -82,14 +88,6 @@ pub static APIS: [Api; 7] = [
 
 /// WS_EX_TOPMOST。
 pub(crate) const WS_EX_TOPMOST: u32 = 0x0000_0008;
-/// HWND_TOPMOST。
-pub(crate) const HWND_TOPMOST: u32 = (-1i32).cast_unsigned();
-/// 位置も大きさも活性も変えない旗 (SWP_NOSIZE・SWP_NOMOVE・SWP_NOACTIVATE)。
-const SWP_ORDER_ONLY: u32 = 0x0013;
-/// HWND_NOTOPMOST。
-pub(super) const HWND_NOTOPMOST: u32 = (-2i32).cast_unsigned();
-/// HWND_TOP。
-pub(super) const HWND_TOP: u32 = 0;
 /// HWND_BOTTOM。
 const HWND_BOTTOM: u32 = 1;
 /// 枠を変える SetWindowPos の旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_FRAMECHANGED)。
@@ -125,8 +123,7 @@ pub(crate) const fn frame_request(after: u32, flags: u32, standing: Standing) ->
         (HWND_TOP, REFRAME_KEEP_OWNER) => (standing.front, false),
         (HWND_TOP, REFRAME) => (standing.front && !standing.grouped, standing.grouped),
         (HWND_TOP | HWND_BOTTOM | HWND_TOPMOST | HWND_NOTOPMOST, SWP_FRAME) => return Some(Reframe::unordered(after)),
-        _ => return None,
-    };
+        _ => return None};
     let placed = flags | SWP_NOREDRAW | if kept { SWP_NOZORDER } else { 0 };
     Some(Reframe { requested: flags, after: OTHER_APP_WINDOW, calc: placed | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE, placed, cleared })
 }
@@ -143,8 +140,7 @@ const fn front_call(after: u32, flags: u32, given: [i32; 4]) -> Option<Call> {
         (reorder::ORDER, HWND_TOP) => Some(Call::Order { to: To::Top, given }),
         (reorder::ORDER, HWND_BOTTOM) => Some(Call::Order { to: To::Bottom, given }),
         (reorder::ORDER, above) => Some(Call::Order { to: To::Under(Hwnd(above)), given }),
-        _ => None,
-    }
+        _ => None}
 }
 
 /// # 契約
@@ -158,8 +154,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     let words = [after.0, x.0.cast_unsigned(), y.0.cast_unsigned(), cx.0.cast_unsigned(), cy.0.cast_unsigned(), flags.0];
     let window = match super::api::window_or_fail(ctx, hwnd.0, FALSE)? {
         Ok(window) => window,
-        Err(reply) => return Ok(reply),
-    };
+        Err(reply) => return Ok(reply)};
     let (thread, life) = (window.thread, window.life);
     if matches!(life, super::Life::Destroying | super::Life::Freeing) {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
@@ -212,75 +207,41 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
         return place_framed(ctx, hwnd, [x.0, y.0, cx.0, cy.0]);
     }
     let given = [x.0, y.0, cx.0, cy.0];
-    if (flags.0 == SWP_NOZORDER | SWP_NOSIZE || after.0 == HWND_TOP && flags.0 == SWP_NOSIZE) && matches!(ctx.dll().roles.of(hwnd), super::Role::Dialog(_)) {
-        return move_dialog(ctx, hwnd, given, flags.0);
-    }
-    // 題名の欄とメニューの行のあるポップアップ (体験版 4025) と、重なるウィンドウ (DXUT) は、送る列が違う。
-    let popup = flags.0 == 0 && ctx.dll().window(hwnd.0).is_some_and(|window| window.style & super::frame::WS_POPUP != 0);
-    if let Some(order) = hidden::Order::of(after.0).filter(|_| popup) {
-        return hidden::replace(ctx, hwnd, order, given);
-    }
-    match flags.0 {
-        SWP_NOZORDER => return move_shown(ctx, hwnd, given),
-        MOVE_FLAGS | super::reshape::SPOT_FLAGS | super::reshape::SIZE_FLAGS | super::reshape::STAY_FLAGS if ctx.dll().window(hwnd.0).is_some_and(super::Window::visible) => return super::reshape::reshape(ctx, hwnd.0, given, flags.0, true),
-        MOVE_FLAGS => return super::moving::move_hidden(ctx, API, hwnd, given, MOVE_FLAGS, None),
-        super::moving::SLIDE_FLAGS if ctx.dll().window(hwnd.0).is_some_and(|window| !window.visible()) => return super::moving::move_hidden(ctx, API, hwnd, given, super::moving::SLIDE_FLAGS, None),
-        SHOW_QUIET => return show_quiet(ctx, hwnd, given),
-        _ => {}
-    }
-    // 前面の組のもう一番前の活性のフォームは、組の全てではなく持ち主だけへ知らせる ([`super::form::raise`])。
-    if after.0 == HWND_TOP && ctx.dll().desktop.activation.behind() && (flags.0 == SWP_NOSIZE | SWP_NOMOVE || flags.0 == SWP_ORDER_ONLY) {
-        return super::group::bring_to_top(ctx, hwnd, flags.0 == SWP_ORDER_ONLY);
-    }
-    if after.0 == HWND_TOPMOST && flags.0 == SWP_ORDER_ONLY {
-        return make_topmost(ctx, hwnd);
-    }
-    if flags.0 == super::destroy::SWP_HIDE {
-        return hide::hide(ctx, hwnd);
-    }
     let window = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    if let super::Family::Owned { owner } = window.family
-        && window.visible()
-        && (after.0, flags.0) == (HWND_TOP, super::form::FRONT)
-    {
-        return super::form::raise(ctx, hwnd, owner, given);
-    }
-    if after.0 != HWND_NOTOPMOST {
-        return Err(unsupported(API, User32Case::OtherZOrder));
-    }
-    if flags.0 == reveal::REVEAL_FLAGS {
-        return reveal::reveal(ctx, hwnd, given);
-    }
-    if let Some(shape) = hidden_shape(flags.0) {
-        return place_hidden(ctx, hwnd, given, shape);
-    }
-    if flags.0 != SWP_NOMOVE | SWP_NOCOPYBITS | SWP_SHOWWINDOW {
-        return Err(unsupported(API, User32Case::OtherSetWindowPosFlags));
-    }
-    if window.visible() || window.window == window.client() {
-        return Err(unsupported(API, User32Case::VisibleOrFrameless));
-    }
-    if !ctx.dll().desktop.activation.other_app_front() {
-        return Err(unsupported(API, User32Case::ForegroundOrActiveElsewhere));
-    }
-    let handle = hwnd;
-    let origin = window.window;
-    let target = insets::placed(sake_geom::Point { x: origin.left, y: origin.top }, sake_geom::Size { width: cx.0, height: cy.0 });
-    ctx.dll_mut().placing.insert(handle, target);
-    let send = |message, wparam, lparam, check| sending(handle, message, wparam, lparam, check);
-    let mut steps = vec![
-        changing(handle, given, flags.0),
-        send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_CALC }, Check::CalcSize(handle)),
-        Step::Effect(Effect::Show(handle)),
-    ];
-    steps.extend(super::input::activated_steps(handle, super::input::Place::Behind, super::input::Focused::Settled));
-    steps.extend([
-        send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
-        send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
-        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_PLACED }, Check::Nothing),
-        Step::Effect(Effect::Arranged),
-    ]);
-    seq::run(ctx, at.thread, steps, Done::Value(TRUE))
+    let seen = seen(ctx.dll(), hwnd, window);
+    match route(Asked { after: after.0, flags: flags.0 }, seen).map_err(|case| unsupported(API, case))? {
+        Route::PlaceFramed => place_framed(ctx, hwnd, given),
+        Route::MoveDialog => dialogs::move_dialog(ctx, hwnd, given, flags.0),
+        Route::ReplacePopup(order) => hidden::replace(ctx, hwnd, order, given),
+        Route::MoveShown => shown::move_shown(ctx, hwnd, given),
+        Route::Reshape => super::reshape::reshape(ctx, hwnd.0, given, flags.0, true),
+        Route::MoveHidden { flags } => super::moving::move_hidden(ctx, API, hwnd, given, flags, None),
+        Route::ShowQuiet => shown::show_quiet(ctx, hwnd, given),
+        Route::BringToTop(raising) => super::group::bring_to_top(ctx, hwnd, raising == Raising::Quiet),
+        Route::MakeTopmost => dialogs::make_topmost(ctx, hwnd),
+        Route::Hide => hide::hide(ctx, hwnd),
+        Route::RaiseForm { owner } => super::form::raise(ctx, hwnd, owner, given),
+        Route::Reveal => reveal::reveal(ctx, hwnd, given),
+        Route::PlaceHidden(shape) => unshown::place_hidden(ctx, hwnd, given, shape),
+        Route::ShowBehind => behind::show_behind(ctx, hwnd, given, sake_geom::Size { width: cx.0, height: cy.0 })}
+}
+
+/// 行き先を決める `window` の様子。
+fn seen(user: &User, hwnd: Hwnd, window: &super::Window) -> Seen {
+    let activation = &user.desktop.activation;
+    Seen {
+        shown: if window.visible() { Shown::Visible } else { Shown::Hidden },
+        surface: if matches!(user.roles.of(hwnd), super::Role::Dialog(_)) { Surface::Dialog } else { Surface::Window },
+        style: window.style,
+        owner: if let super::Family::Owned { owner } = window.family { Some(owner) } else { None },
+        framing: if window.window == window.client() { Framing::Frameless } else { Framing::Framed },
+        activation: if activation.behind() {
+            Activation::Behind
+        } else if activation.other_app_front() {
+            Activation::OtherAppFront
+        } else {
+            Activation::Own
+        }}
 }
 
 /// # 契約
@@ -290,72 +251,6 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn bring_window_to_top(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     set_window_pos(ctx, (hwnd, Hwnd(0), Coord(0), Coord(0), Extent(0), Extent(0), Flags(reorder::RAISE)))
-}
-
-/// 見えるダイアログ `handle` を、活性も位置も替えずに常に手前 (WS_EX_TOPMOST) にする (SetWindowPos の HWND_TOPMOST と
-/// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE)。
-///
-/// Windows 実機 (guest/dxclick.golden の topmost): WM_WINDOWPOSCHANGING と WM_WINDOWPOSCHANGED だけを送る。
-///
-/// # 契約
-/// - 拒む: 見えるダイアログでないか、もう WS_EX_TOPMOST なら `End`
-/// - 後: 一番前へ出し、WS_EX_TOPMOST を立てて TRUE。最後のエラーは 0 @test(sake::guests dxclick::the_default_host_matches_windows)
-fn make_topmost(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End> {
-    const API: &str = "SetWindowPos";
-    let thread = ctx.at().thread;
-    let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    if !window.visible() || !matches!(ctx.dll().roles.of(handle), super::Role::Dialog(_)) || window.ex_style & WS_EX_TOPMOST != 0 {
-        return Err(unsupported(API, User32Case::OtherZOrder));
-    }
-    let value = window.ex_style | WS_EX_TOPMOST;
-    ctx.set_last_error(WinError::SUCCESS)?;
-    let send = |message, lparam| Step::Send(Send { hwnd: handle, message, wparam: Param::Value(0), lparam, check: Check::Nothing });
-    let steps = vec![
-        send(WM_WINDOWPOSCHANGING, Param::Pos(WindowPos { hwnd: handle, after: HWND_TOPMOST, rect: [0; 4], flags: SWP_ORDER_ONLY })),
-        Step::Effect(Effect::ExStyle { hwnd: handle, value }),
-        Step::Effect(Effect::Raise(handle)),
-        send(WM_WINDOWPOSCHANGED, Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_ORDER_ONLY | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE }),
-        Step::Effect(Effect::Arranged),
-    ];
-    seq::run(ctx, thread, steps, Done::Value(TRUE))
-}
-
-/// 隠れたダイアログ `handle` を `rect` の左上へ動かして活性にする (SetWindowPos の旗 `flags`: SWP_NOSIZE | SWP_NOZORDER か、HWND_TOP と SWP_NOSIZE。WM_INITDIALOG の中)。
-///
-/// Windows 実機 (guest/dxmenu.golden と guest/dxmenuja.golden の move): WM_WINDOWPOSCHANGING (渡した値) と、Z 順の WM_WINDOWPOSCHANGING、
-/// SWP_NOZORDER なら Z 順の WM_WINDOWPOSCHANGED (もう動いた後の位置。Z 順も変える HWND_TOP では送らず、代わりに初めと終わりの
-/// 後ろの窓が NULL ではなく他のアプリのウィンドウ)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス) の後、
-/// WM_WINDOWPOSCHANGED (既定の処理が WM_MOVE を送る) を送る。最後のエラーは 0 になる。
-///
-/// # 契約
-/// - 拒む: 見えるダイアログ、同じ位置、他のアプリが前面か活性のウィンドウがあるときなら `End`
-/// - 後: 上の列を始めて TRUE @test(sake::guests dxmenu::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [i32; 4], u32) -> Result<Reply, End>)]
-fn move_dialog(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4], flags: u32) -> Result<Reply, End> {
-    const API: &str = "SetWindowPos";
-    let at = ctx.at();
-    let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    let [left, top, _, _] = rect;
-    let current = window.window;
-    if window.visible() || (current.left, current.top) == (left, top) {
-        return Err(unsupported(API, User32Case::VisibleOrFrameless));
-    }
-    if !ctx.dll().desktop.activation.focused() || ctx.dll().desktop.activation.active().is_some() {
-        return Err(unsupported(API, User32Case::ForegroundOrActiveElsewhere));
-    }
-    let [_, _, width, height] = seq::position(current);
-    ctx.set_last_error(WinError::SUCCESS)?;
-    ctx.dll_mut().placing.insert(handle, spanned([left, top, width, height]));
-    let send = |message, wparam, lparam| Step::Send(Send { hwnd: handle, message, wparam, lparam, check: Check::Nothing });
-    let keeps_order = flags & SWP_NOZORDER != 0;
-    let after = if keeps_order { HWND_TOP } else { OTHER_APP_WINDOW };
-    let ordered = keeps_order.then(|| send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_ZORDER_HIDDEN }));
-    let mut steps = vec![send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after, rect, flags }))];
-    steps.extend(super::input::activated_steps(handle, super::input::Place::Behind, super::input::Focused::Settled));
-    // 活性にした直後 (初めの WM_WINDOWPOSCHANGING・Z 順の WM_WINDOWPOSCHANGING・活性化の段の後) に動く。
-    steps.splice(3..3, std::iter::once(Step::Effect(Effect::Slide(handle))).chain(ordered));
-    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after, flags: flags | SWP_NOREDRAW | seq::SWP_NOCLIENTSIZE }));
-    seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }
 
 /// ウィンドウ `hwnd` へ送る段。
@@ -382,71 +277,6 @@ pub(super) const fn spanned([left, top, cx, cy]: [i32; 4]) -> Rect {
     insets::wrapped(sake_geom::Point { x: left, y: top }, sake_geom::Size { width: cx, height: cy })
 }
 
-/// 隠れた重なるウィンドウを、今と同じ左上 (旗 0 なら同じ大きさ) へ置いて活性にするか、活性のウィンドウを見せる。
-///
-/// Windows 実機 (guest/dxutwin.golden): 初めに最後のエラーを 0 にする。旗 0 は WM_WINDOWPOSCHANGING (渡した値、既定の処理が
-/// WM_GETMINMAXINFO を送る) の後、Z 順の WM_WINDOWPOSCHANGING と、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・
-/// WM_ACTIVATE・フォーカス) だけを送り、WM_WINDOWPOSCHANGED は送らない。SWP_NOSIZE | SWP_SHOWWINDOW は WM_WINDOWPOSCHANGING・
-/// WM_NCPAINT・WM_ERASEBKGND・WM_WINDOWPOSCHANGED を送る。
-///
-/// # 契約
-/// - 拒む: 見えるか題名の欄の無いか重なるウィンドウでない、左上か (旗 0 で) 大きさが変わる、旗 0 で他のアプリが前面か活性のウィンドウがある、見せるのに活性でないなら `Unsupported`
-/// - 後: 上の列を始めて TRUE @test(sake::guests dxutwin::the_default_host_matches_windows)
-/// - 順序: 移す先を覚えてから列を始める
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [i32; 4], HiddenPlace) -> Result<Reply, End>)]
-fn place_hidden(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4], shape: HiddenPlace) -> Result<Reply, End> {
-    const API: &str = "SetWindowPos";
-    let at = ctx.at();
-    let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    if window.visible() || window.style & super::frame::WS_CAPTION != super::frame::WS_CAPTION || window.style & (super::frame::WS_POPUP | WS_CHILD) != 0 {
-        return Err(unsupported(API, User32Case::VisibleOrFrameless));
-    }
-    let [left, top, _, _] = rect;
-    let current = window.window;
-    let target = match shape {
-        HiddenPlace::Activated => spanned(rect),
-        HiddenPlace::Shown => Rect { left, top, ..current },
-    };
-    let grows = target != current;
-    if (left, top) != (current.left, current.top) || grows && shape == HiddenPlace::Shown {
-        return Err(unsupported(API, User32Case::HiddenPlaceMoves));
-    }
-    let desktop = &ctx.dll().desktop;
-    let ready = match shape {
-        HiddenPlace::Activated => desktop.activation.focused() && desktop.activation.active().is_none(),
-        HiddenPlace::Shown => desktop.activation.active() == Some(handle),
-    };
-    if !ready {
-        return Err(unsupported(API, User32Case::ForegroundOrActiveElsewhere));
-    }
-    ctx.set_last_error(WinError::SUCCESS)?;
-    ctx.dll_mut().placing.insert(handle, target);
-    let send = |message, wparam, lparam, check| sending(handle, message, wparam, lparam, check);
-    let mut steps = vec![changing(handle, rect, if shape == HiddenPlace::Shown { SHOW_KEEP_SIZE } else { 0 })];
-    if !grows {
-        steps.push(Step::Effect(Effect::Unplace(handle)));
-    }
-    match shape {
-        HiddenPlace::Activated => {
-            if grows {
-                steps.push(send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: OTHER_APP_WINDOW, flags: 0 }, Check::CalcSize(handle)));
-            }
-            steps.extend(super::input::activated_steps(handle, super::input::Place::Behind, super::input::Focused::Settled));
-            if grows {
-                steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_NOMOVE | SWP_NOREDRAW | seq::SWP_NOCLIENTMOVE }, Check::Nothing));
-            }
-        }
-        HiddenPlace::Shown => steps.extend([
-            Step::Effect(Effect::Show(handle)),
-            send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
-            send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
-            send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SHOWN_IN_PLACE }, Check::Nothing),
-            Step::Effect(Effect::Arranged),
-        ]),
-    }
-    seq::run(ctx, at.thread, steps, Done::Value(TRUE))
-}
-
 /// 後ろの窓を他のアプリのウィンドウにした WM_WINDOWPOSCHANGING (`rect` は左、上、幅、高さ) の段。
 ///
 /// # 契約
@@ -463,69 +293,3 @@ pub(super) const fn placed(hwnd: Hwnd, flags: u32) -> Step {
     Step::Send(Send { hwnd, message: WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam: Param::Placed { hwnd, after: HWND_TOP, flags }, check: Check::Nothing })
 }
 
-/// SetWindowPos(ウィンドウ, 後ろの窓は見ない, x, y, cx, cy, SWP_NOZORDER) で見えるポップアップを `rect` (左、上、幅、高さ) に置く。
-///
-/// Windows 実機 (guest/swpmove.golden): WM_WINDOWPOSCHANGING (渡した値、旗 SWP_NOZORDER、後ろの窓 NULL)、WM_NCCALCSIZE
-/// (wParam 1、最初の長方形は新しい長方形)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (同じ値。既定の処理が WM_MOVE と
-/// WM_SIZE を送る) の順に送り、クライアントの全体が更新の領域に残って (WM_PAINT が来る) TRUE、最後のエラーは送り終えてから 0。
-/// 今の長方形と同じ長方形なら WM_WINDOWPOSCHANGING (同じ値) だけを送って TRUE、最後のエラーは変えない (pos2・pos3)。
-///
-/// # 契約
-/// - 拒む: [`shown_move_case`] の拒む形、ポップアップでも長方形を変える WM_GETMINMAXINFO の範囲の形なら `End`
-/// - 後: 移す先を覚えて上の列を始め、TRUE。同じ長方形なら WM_WINDOWPOSCHANGING の後に移す先を忘れる @test(sake::guests swpmove::the_default_host_matches_windows)
-/// - 順序: 移す先を覚えてから列を始める
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [i32; 4]) -> Result<Reply, End>)]
-fn move_shown(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4]) -> Result<Reply, End> {
-    const API: &str = "SetWindowPos";
-    let at = ctx.at();
-    let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    let presence = match (window.visible(), ctx.dll().desktop.activation.active() == Some(handle)) {
-        (false, _) => Presence::Hidden,
-        (true, false) => Presence::Inactive,
-        (true, true) => Presence::Active,
-    };
-    let target = spanned(rect);
-    let popup = Popup { presence, style: window.style, menu: ctx.dll().bars.has(handle), client_empty: window.client().is_empty(), unchanged: target == window.window };
-    let shape = shown_move_case(popup).map_err(|case| unsupported(API, case))?;
-    ctx.dll_mut().placing.insert(handle, target);
-    let send = |message, wparam, lparam, check| sending(handle, message, wparam, lparam, check);
-    let changing = positioning(handle, HWND_TOP, rect, SWP_NOZORDER);
-    if matches!(shape, ShownMove::Same) {
-        return seq::run(ctx, at.thread, vec![changing, Step::Effect(Effect::Unplace(handle))], Done::Value(TRUE));
-    }
-    let steps = vec![
-        changing,
-        send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: HWND_TOP, flags: SWP_NOZORDER }, Check::CalcSize(handle)),
-        Step::Effect(Effect::Invalidate(handle)),
-        send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
-        send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
-        placed(handle, SWP_NOZORDER),
-        Step::Succeed,
-    ];
-    seq::run(ctx, at.thread, steps, Done::Value(TRUE))
-}
-
-/// [`SHOW_QUIET`] で見せた WM_WINDOWPOSCHANGED の旗 (SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE と、見えるようになった印。Windows 実機)。
-const SHOWN_QUIET: u32 = SHOW_QUIET | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE | 0x1000_0000;
-
-/// SetWindowPos([`SHOW_QUIET`]) でウィンドウを活性にせずに見せる。
-///
-/// # 契約
-/// - 拒む: 無いウィンドウ、[`quiet_show_case`] の拒む形なら `End`
-/// - 後: WM_WINDOWPOSCHANGING (渡した位置と大きさ `given`) を送り、見えていればそれで終えて最後のエラーを変えない。隠れていれば見せて WM_WINDOWPOSCHANGED を送り、まだならアイコンを尋ねる。どちらも TRUE @test(sake::guests toolpopup::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [i32; 4]) -> Result<Reply, End>)]
-fn show_quiet(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, given: [i32; 4]) -> Result<Reply, End> {
-    const API: &str = "SetWindowPos";
-    let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    let alone = ctx.dll().windows.keys().all(|other| *other == handle || !ctx.dll().windows.shown(*other));
-    quiet_show_case(Quiet { style: window.style, menu: ctx.dll().bars.has(handle), empty: window.window.size() == sake_geom::Size { width: 0, height: 0 }, alone }).map_err(|case| unsupported(API, case))?;
-    let visible = window.visible();
-    let mut steps = vec![positioning(handle, HWND_TOP, given, SHOW_QUIET)];
-    if !visible {
-        steps.push(Step::Effect(Effect::ShowInPlace(handle)));
-        steps.push(placed(handle, SHOWN_QUIET));
-        steps.push(Step::AskIcons(handle));
-    }
-    let thread = ctx.at().thread;
-    seq::run(ctx, thread, steps, Done::Value(TRUE))
-}

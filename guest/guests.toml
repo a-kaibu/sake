@@ -1302,6 +1302,21 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "gdipfx"
+about = "GDI+ の画像の効果 (ぼかし)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64gdipfx"
+about = "gdipfx.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -4456,6 +4471,19 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "loadmapped"
+about = "資源のビットマップを旗つきで読むゲスト (`guest/loadmapped.c`、資源は `guest/loadmapped.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64loadmapped"
+about = "資源のビットマップを旗つきで読む x64 のゲスト (`guest/x64loadmapped.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "loadbitmap"
 about = "資源のビットマップを読むゲスト (`guest/loadbitmap.c`、資源は `guest/loadbitmap.rc` と `guest/loadbitmap/`)。"
 golden = true
@@ -6522,6 +6550,12 @@ codepage = 1252
 [[guest]]
 name = "statusbar6"
 about = "コモンコントロール版 6 の状態の帯のゲスト (`guest/statusbar6.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "comboshow"
+about = "画面に出した ComboBox の色の知らせと画素 (`guest/comboshow.c`)。"
 golden = true
 codepage = 1252
 
@@ -11044,6 +11078,17 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "wsaioctl"
+about = "ws2_32 の WSAIoctl のゲスト (`guest/wsaioctl.c`)。"
+golden = true
+
+[[guest]]
+name = "x64wsaioctl"
+about = "x64 の ws2_32 の WSAIoctl のゲスト (`guest/x64wsaioctl.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "wsaevent"
 about = "ws2_32 のイベントの作成・合図・待ちのゲスト (`guest/wsaevent.c`)。"
 golden = true
@@ -11912,6 +11957,12 @@ exit = 42
 [[guest]]
 name = "d2dcontains"
 about = "ID2D1Geometry::FillContainsPoint の答えのゲスト。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dmeasure"
+about = "ID2D1Geometry::ComputeArea と ComputeLength の値のゲスト。"
 golden = true
 exit = 42
 
@@ -21411,3 +21462,8 @@ about = "GM_ADVANCED の図形のゲスト (`guest/gmadv.c`)。"
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "ddupattach"
+about = "付いた面のある面の DuplicateSurface のゲスト (`guest/ddupattach.c`)。"
+golden = true

@@ -1,0 +1,10 @@
+// guest/x64gdipfx.c の資源: GDI+ 1.1 (効果の関数) を選ぶ manifest (番号 1、RT_MANIFEST 24)。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+1 24
+BEGIN
+    "<assembly xmlns=""urn:schemas-microsoft-com:asm.v1"" manifestVersion=""1.0"">\r\n"
+    "<dependency><dependentAssembly><assemblyIdentity type=""win32"" name=""Microsoft.Windows.GdiPlus"" version=""1.1.0.0"" processorArchitecture=""*"" publicKeyToken=""6595b64144ccf1df"" language=""*""/></dependentAssembly></dependency>\r\n"
+    "</assembly>\r\n"
+END

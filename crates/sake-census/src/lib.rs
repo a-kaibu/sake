@@ -101,14 +101,15 @@ fn op_text(op: &Operator<'_>) -> String {
     }
 }
 
-/// module `module` の (一つの) 関数の中身を数える。
+/// ブロックの module `module` の、export した関数 `run` の中身を数える (次のブロックへ移る関数は、どのブロックも同じなので数えない)。
 ///
 /// # 契約
-/// - 拒む: 読めない module か、関数がちょうど一つでなければ、その理由
-/// - 後: 関数の命令の種類ごとの数 (全てと筋)、本体のバイト数、一覧 @test(the_census_sorts_each_operator_into_its_kind)
+/// - 拒む: 読めない module か、関数 `run` を export していなければ、その理由
+/// - 後: 関数 `run` の命令の種類ごとの数 (全てと筋)、本体のバイト数、一覧 @test(the_census_sorts_each_operator_into_its_kind)
 pub fn census(module: &[u8]) -> Result<Census, String> {
     let mut imports: Vec<&str> = Vec::new();
     let mut bodies = Vec::new();
+    let mut run = None;
     for payload in Parser::new(0).parse_all(module) {
         let payload = payload.map_err(|error| format!("module を読めない: {error}"))?;
         // 型・関数・記憶・export などの section は数えない。
@@ -119,11 +120,18 @@ pub fn census(module: &[u8]) -> Result<Census, String> {
                     imports.push(import.name);
                 }
             }
+        } else if let Payload::ExportSection(reader) = payload {
+            for export in reader {
+                let export = export.map_err(|error| format!("export: {error}"))?;
+                if export.name == "run" {
+                    run = usize::try_from(export.index).ok();
+                }
+            }
         } else if let Payload::CodeSectionEntry(body) = payload {
             bodies.push(body);
         }
     }
-    let [body] = bodies.as_slice() else { return Err(format!("関数が {} 個ある (一つのはず)", bodies.len())) };
+    let Some(body) = run.and_then(|run| run.checked_sub(imports.len())).and_then(|at| bodies.get(at)) else { return Err("関数 run を export していない".to_owned()) };
     let mut ops = Vec::new();
     let mut reader = body.get_operators_reader().map_err(|error| format!("本体: {error}"))?;
     while !reader.eof() {

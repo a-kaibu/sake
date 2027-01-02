@@ -28,6 +28,7 @@ mod tests;
 mod force;
 mod observe;
 mod change;
+mod naming;
 mod limited;
 mod map;
 mod listed;
