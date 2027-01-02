@@ -5,6 +5,7 @@ use crate::calls::time::Shape;
 use crate::calls::timer::TimerCall;
 use sake_linux_core::adjtime::Layout;
 use sake_linux_core::privileged::Privileged;
+use sake_linux_core::userns::table::Side;
 use sake_linux_core::{sched_policy::Query, select::Timeout};
 use super::FileCall;
 
@@ -79,6 +80,8 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         118 => Call::UserTriple,
         120 => Call::GroupTriple,
         121 => Call::GroupOf,
+        122 => Call::FileOwner(Side::User),
+        123 => Call::FileOwner(Side::Group),
         124 => Call::SessionOf,
         127 => Call::SignalPending,
         130 => Call::SignalSuspend,
