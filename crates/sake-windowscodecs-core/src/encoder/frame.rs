@@ -17,6 +17,7 @@ use crate::object::Object;
 use crate::refusal::Refusal;
 
 use super::bmp;
+use super::options::Settings;
 use super::asking::{Next, Notice, State, Stepped, Supplied, Wanted, finished, mismatched, only_null, unmeasured};
 use super::{Chosen, Container, Draft, Encoding, Stage};
 
@@ -46,13 +47,28 @@ impl State<'_> {
     }
 }
 
-/// IWICBitmapFrameEncode::Initialize。設定の入れ物は、受け取るだけで読まない。
+/// IWICBitmapFrameEncode::Initialize。設定の入れ物の値は、ここで読み取る。
 ///
 /// # 契約
-/// - 拒む: 絵でない物は `NotWicObject` で止まる
-/// - 後: [`Stage::open`] の答え @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::a_frame_takes_its_size_and_palette)
-pub fn initialize(mut state: State<'_>, (this, _options): (ComObject, ComObject)) -> Result<Answer, Halt> {
-    state.staged(this.0, |stage| Ok(stage.open()?))
+/// - 拒む: 絵でない物と、設定の入れ物でないポインタは `NotWicObject` で止まる
+/// - 後: 二度目は WRONGSTATE、違う形式のエンコーダーの入れ物は E_INVALIDARG、ほかは [`Bag::settings`] の答え。NULL は既定の
+///   設定 @test(sake::guests wicencbag::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::a_frame_takes_its_size_and_palette)
+pub fn initialize(mut state: State<'_>, (this, options): (ComObject, ComObject)) -> Result<Answer, Halt> {
+    let (_, encoding) = state.owner(this.0)?;
+    let container = encoding.container;
+    if let Err(refusal) = encoding.stage().and_then(|stage| stage.blank()) {
+        return settled(Err(Stop::Refused(refusal)));
+    }
+    let settings = if options.0 == 0 {
+        Ok(Settings::default())
+    } else {
+        let Some(Object::Options(bag)) = state.objects.kind_ref(options.0) else { return Err(foreign()) };
+        if bag.container == container { bag.settings()? } else { Err(Refusal::InvalidArgument) }
+    };
+    match settings {
+        Ok(settings) => state.staged(this.0, |stage| Ok(stage.open(settings)?)),
+        Err(refusal) => settled(Err(Stop::Refused(refusal))),
+    }
 }
 
 /// IWICBitmapFrameEncode::SetSize。

@@ -1,0 +1,158 @@
+//! 絵の設定の IPropertyBag2 が持つ性質と、書いた値、Initialize で読み取る設定。
+//!
+//! 全て Windows 実機 (guest/wicencbag.golden) で測った。並ぶ性質は入れ物ごとに決まり、書いた値は範囲を調べずに覚える。
+//! 範囲は絵の Initialize で調べる。
+
+use sake_image::jpeg_write::{Quality, Sampling};
+use sake_save::Save;
+use sake_winapi::step::Halt;
+
+use crate::cases::WindowscodecsCase;
+use crate::refusal::Refusal;
+
+use super::Container;
+
+mod table;
+#[cfg(test)]
+mod tests;
+
+pub use table::{Holds, Property};
+
+/// 絵の設定の入れ物の中身。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub struct Bag {
+    /// 作ったエンコーダーの入れ物の形式。
+    pub container: Container,
+    /// 書いた値 (性質の並びの順)。
+    written: Vec<Option<u32>>,
+}
+
+/// Initialize で読み取る設定。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub struct Settings {
+    /// JPEG の画質。
+    pub quality: Quality,
+    /// JPEG の色差の間引き。
+    pub sampling: Sampling,
+    /// JPEG の JFIF の区切りを書かないか。
+    pub bare: bool,
+    /// WriteSource で絵を回すか裏返すか。
+    pub turned: bool,
+    /// 32bppBGRA の BMP を V5 の見出しにするか。
+    pub v5: bool,
+}
+
+/// VARIANT_TRUE。
+const TRUE: u32 = 0xFFFF;
+/// WICBitmapTransformOptions の、向きを変える旗 (回転の 2 ビットと左右・上下の反転)。
+const TURNING: u32 = 0x1B;
+
+impl Bag {
+    /// 形式 `container` のエンコーダーの、何も書いていない入れ物。
+    ///
+    /// # 契約
+    /// - 後: 性質の数だけの書いていない値 @test(a_written_value_is_read_back)
+    #[must_use]
+    pub fn new(container: Container) -> Self {
+        Bag { container, written: table::properties(container).iter().map(|_| None).collect() }
+    }
+
+    /// 並ぶ性質。
+    ///
+    /// # 契約
+    /// - 後: 入れ物の形式の性質 @test(a_written_value_is_read_back)
+    #[must_use]
+    pub const fn properties(&self) -> &'static [Property] {
+        table::properties(self.container)
+    }
+
+    /// 名前 `name` の性質の番号。大文字と小文字は区別する。
+    fn found(&self, name: &[u16]) -> Result<(usize, &'static Property), Refusal> {
+        self.properties().iter().enumerate().find(|(_, property)| property.name.encode_utf16().eq(name.iter().copied())).ok_or(Refusal::Failed)
+    }
+
+    /// 名前 `name` の性質の VARIANT の種類と値。書いていない性質は、既定の値を持つものだけが種類を持つ。
+    ///
+    /// # Errors
+    ///
+    /// 知らない名前は E_FAIL。
+    ///
+    /// # 契約
+    /// - 後: 書いた値か既定の値 @test(a_written_value_is_read_back)
+    pub fn read(&self, name: &[u16]) -> Result<(u16, u32), Refusal> {
+        let (number, property) = self.found(name)?;
+        Ok(match self.written.get(number) {
+            Some(&Some(value)) => (property.holds.kind(), value),
+            _ => (property.holds.unset_kind(), 0),
+        })
+    }
+
+    /// 名前 `name` の性質に、種類 `kind` の VARIANT の値 `value` を書く。
+    ///
+    /// # Errors
+    ///
+    /// 知らない名前は E_FAIL、違う種類は PROPERTYUNEXPECTEDTYPE で、何も変えない。配列の性質の値は止まる。
+    ///
+    /// # 契約
+    /// - 後: 種類の幅の値を覚える @test(a_written_value_is_read_back)
+    pub fn write(&mut self, name: &[u16], kind: u16, value: u32) -> Result<Result<(), Refusal>, Halt> {
+        let (number, property) = match self.found(name) {
+            Ok(found) => found,
+            Err(refusal) => return Ok(Err(refusal)),
+        };
+        if kind != property.holds.kind() {
+            return Ok(Err(Refusal::PropertyType));
+        }
+        let Some(kept) = property.holds.kept(value) else { return Err(Halt::Refused(WindowscodecsCase::UnmeasuredOption.into())) };
+        if let Some(slot) = self.written.get_mut(number) {
+            *slot = Some(kept);
+        }
+        Ok(Ok(()))
+    }
+
+    /// 名前 `name` に書いた値。
+    fn written_of(&self, name: &str) -> Option<u32> {
+        let number = self.properties().iter().position(|property| property.name == name)?;
+        self.written.get(number).copied().flatten()
+    }
+
+    /// 書いた値から、絵の設定を読み取る。
+    ///
+    /// # Errors
+    ///
+    /// 範囲の外の画質・SuppressApp0・FilterOption は VALUEOUTOFRANGE、範囲の外の間引きは E_INVALIDARG。PNG の飛び越しと、
+    /// 既定でないフィルターは止まる。
+    ///
+    /// # 契約
+    /// - 後: 書いていない性質は既定の設定 @test(settings_follow_the_written_values)
+    pub fn settings(&self) -> Result<Result<Settings, Refusal>, Halt> {
+        let unmeasured = || Halt::Refused(WindowscodecsCase::UnmeasuredOption.into());
+        let mut settings = Settings::default();
+        if let Some(bits) = self.written_of(table::IMAGE_QUALITY) {
+            let Some(quality) = Quality::from_fraction(f32::from_bits(bits)) else { return Ok(Err(Refusal::ValueOutOfRange)) };
+            settings.quality = quality;
+        }
+        settings.sampling = match self.written_of(table::SUBSAMPLING) {
+            None | Some(0 | 1) => Sampling::Quarter,
+            Some(2) => Sampling::HalfWidth,
+            Some(3) => Sampling::Full,
+            Some(4) => Sampling::HalfHeight,
+            Some(_) => return Ok(Err(Refusal::InvalidArgument)),
+        };
+        settings.bare = match self.written_of(table::SUPPRESS_APP0) {
+            None | Some(0) => false,
+            Some(TRUE) => true,
+            Some(_) => return Ok(Err(Refusal::ValueOutOfRange)),
+        };
+        settings.turned = self.written_of(table::TRANSFORM).is_some_and(|transform| transform & TURNING != 0);
+        settings.v5 = self.written_of(table::V5_HEADER).is_some_and(|flag| flag != 0);
+        if self.written_of(table::INTERLACE).is_some_and(|flag| flag != 0) {
+            return Err(unmeasured());
+        }
+        match self.written_of(table::FILTER) {
+            None | Some(0) => Ok(Ok(settings)),
+            Some(1..=6) => Err(unmeasured()),
+            Some(_) => Ok(Err(Refusal::ValueOutOfRange)),
+        }
+    }
+}

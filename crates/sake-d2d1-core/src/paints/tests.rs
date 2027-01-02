@@ -16,6 +16,7 @@ use crate::canvases::{Place, Target};
 use crate::tests::put;
 
 mod effects;
+mod masks;
 mod painting;
 
 pub(crate) const TARGET: ComObject = ComObject(1);
