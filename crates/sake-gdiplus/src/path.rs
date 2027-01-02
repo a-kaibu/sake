@@ -5,7 +5,7 @@
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
-use sake_gdiplus_core::path::calls;
+use sake_gdiplus_core::path::{bounds, calls};
 
 use crate::Gdiplus;
 
@@ -20,8 +20,17 @@ fn paths<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
     calls::State { running, made, paths, guest: Guest::new(env, process) }
 }
 
+/// 道の範囲の関数が借りる状態。
+fn bounded<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> bounds::State<'a> {
+    let process = ctx.process();
+    let (gdiplus, _, _, env) = ctx.layers();
+    let (paths, matrices) = gdiplus.objects.bounds_shelf();
+    bounds::State { paths, matrices, guest: Guest::new(env, process) }
+}
+
 /// 道の関数。
-pub static APIS: [Api; 42] = [
+pub static APIS: [Api; 43] = [
+    api!(Gdiplus, "GdipGetPathWorldBounds", narrow pure(bounded) bounds::get_path_world_bounds),
     api!(Gdiplus, "GdipAddPathEllipse", narrow pure(paths) calls::add_path_ellipse),
     api!(Gdiplus, "GdipAddPathEllipseI", narrow pure(paths) calls::add_path_ellipse_i),
     api!(Gdiplus, "GdipAddPathPolygon", narrow pure(paths) calls::add_path_polygon),

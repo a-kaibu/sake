@@ -44,7 +44,7 @@ impl Target {
             Target::Node(node) | Target::Fifo { node, .. } | Target::Terminal { node, .. } => Locked::Node(node),
             Target::PipeRead(id) | Target::PipeWrite(id) => Locked::Pipe(id),
             Target::Socket(id) | Target::Inet(id) | Target::Route(id) => Locked::Socket(id),
-            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Process(_) => Locked::Anonymous,
+            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Process(_) | Target::Listener(_) => Locked::Anonymous,
             Target::Ring(id) => Locked::Ring(id),
             Target::Outside(port) => Locked::Port(port),
         }

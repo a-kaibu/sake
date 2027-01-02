@@ -3,7 +3,7 @@
 use sake_guestmem::region::Region;
 use sake_files::Files;
 use sake_files::store::Store;
-use sake_linux_core::uring::{Buffer, Operation, Part, Polls, Registered, Ring, Shared, Timers};
+use sake_linux_core::uring::{Buffer, Groups, Operation, Part, Polls, Registered, Ring, Shared, Timers};
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::{BTreeMap, BTreeSet};
 use std::collections::VecDeque;
@@ -45,6 +45,8 @@ pub(super) struct Instance {
     pub(super) retired: Vec<Fixed>,
     /// 作ったときに固定の量の上限を越えられた (`CAP_IPC_LOCK`)。
     pub(super) unlimited: bool,
+    /// 受け取り用のバッファの組。
+    pub(super) groups: Groups,
     /// 待っている要求の後ろに残る鎖。
     pub(super) chains: BTreeMap<u64, Chain>,
     /// 鎖の次にすること。古い順に行う。
