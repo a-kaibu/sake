@@ -1,7 +1,7 @@
 use core::cmp::Ordering;
 
 use proptest::prelude::*;
-use sake_winapi::args::{DataLength, Flags, LocaleNumber};
+use sake_winapi::args::{DataLength, Flags, LocaleNumber, Param};
 use sake_winapi::guest::{Guest, Va};
 
 use super::locale::Collator;
@@ -157,5 +157,19 @@ proptest! {
         let mut made = vec![0; text.len()];
         Collation::guest(&mut world).read_into(Va::new(TARGET), &mut made).unwrap();
         prop_assert_eq!(made, text.to_ascii_uppercase().into_bytes());
+    }
+}
+
+proptest! {
+    /// 名前が NULL の `CompareStringEx` は既定の地域の `CompareStringW` と同じ順で、ハンドルは受け取らない。
+    #[test]
+    fn a_null_name_compares_as_the_default_locale(first in words(), second in words()) {
+        let mut world = World::default();
+        world.put_wide(FIRST, &first);
+        world.put_wide(SECOND, &second);
+        let wide = compare_string_w(&mut world, (LocaleNumber(0x400), Flags(0), Va::new(FIRST), DataLength(u32::MAX), Va::new(SECOND), DataLength(u32::MAX))).unwrap();
+        let ex = |handle| (Va::new(0), Flags(0), Va::new(FIRST), DataLength(u32::MAX), Va::new(SECOND), DataLength(u32::MAX), Va::new(0), Va::new(0), Param(handle));
+        prop_assert_eq!(named::compare_string_ex(&mut world, ex(0)).unwrap().value, wide.value);
+        prop_assert_eq!(named::compare_string_ex(&mut world, ex(1)).unwrap(), Answer::fail(WinError::INVALID_PARAMETER, 0));
     }
 }
