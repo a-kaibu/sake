@@ -49,6 +49,7 @@ impl Op {
             | Op::Far(_)
             | Op::Nop
             | Op::Sse(_)
+            | Op::Avx(_)
             | Op::X87 { .. }
             | Op::Mmx { .. }
             | Op::Trap(_)

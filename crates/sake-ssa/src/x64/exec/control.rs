@@ -80,6 +80,7 @@ impl Exec<'_> {
             | Op::Nop
             | Op::X87 { .. }
             | Op::Mmx { .. }
+            | Op::Avx(_)
             | Op::Sse(_)
             | Op::Trap(_)
             | Op::Syscall

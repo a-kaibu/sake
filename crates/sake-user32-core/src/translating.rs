@@ -29,11 +29,11 @@ sake_core::cases! {
     }
 }
 
-const WM_KEYDOWN: u32 = 0x0100;
-const WM_KEYUP: u32 = 0x0101;
-const WM_CHAR: u32 = 0x0102;
-const WM_SYSKEYDOWN: u32 = 0x0104;
-const WM_SYSKEYUP: u32 = 0x0105;
+use crate::wm::WM_KEYDOWN;
+use crate::wm::WM_KEYUP;
+use crate::wm::WM_CHAR;
+use crate::wm::WM_SYSKEYDOWN;
+use crate::wm::WM_SYSKEYUP;
 
 /// メッセージが文字になりうるか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

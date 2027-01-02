@@ -8,15 +8,16 @@ use sake_gdiplus_rules::pixel::plane::Plane;
 use sake_gdiplus_rules::pixel::rotate::{Column, Turn, copy_pixel};
 use sake_gdiplus_rules::status::Status;
 use sake_save::Save;
+use sake_winapi::error::WinError;
 use sake_winapi::alloc::Allocate;
 use sake_winapi::args::{EnumNumber, GpImage};
-use sake_winapi::step::{Halt, Operation, Step};
+use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use crate::cases::GdiplusCase;
 use crate::image::calls::{State, keyed};
 use crate::image::create::{MOST_SIDE, owned_size};
 use crate::image::leave::{Discard, lost};
-use crate::image::sole::{adopt, place, take};
+use crate::image::sole::{Animated, adopt, place, take};
 use crate::objects::answer;
 
 /// 確保を待つ回した画素。
@@ -45,7 +46,7 @@ pub enum Turned {
     /// 確保を待つ。
     Pixels(Turning),
     /// 後始末を待つ。
-    Discarded,
+    Discarded(bool),
 }
 
 impl sake_winapi::step::Ask for Need {
@@ -94,9 +95,18 @@ impl Operation for RotateFlip {
     fn resume(state: State<'_>, next: Turned, reply: Option<Vec<u32>>) -> Result<Step<Need, Turned>, Halt> {
         match next {
             Turned::Pixels(turning) => turned(state, turning, reply),
-            Turned::Discarded => Ok(Step::Done(answer(Status::Ok))),
+            Turned::Discarded(cleared) => Ok(Step::Done(done(cleared))),
         }
     }
+}
+
+/// 回した後の答え。`cleared` なら最後のエラーを 0 にする。
+const fn done(cleared: bool) -> Answer {
+    let mut answered = answer(Status::Ok);
+    if cleared {
+        answered.error = Some(WinError::SUCCESS);
+    }
+    answered
 }
 
 /// 確保した画素へ回した画素を書き、絵をそこへ移す。
@@ -105,6 +115,11 @@ fn turned(mut state: State<'_>, next: Turning, reply: Option<Vec<u32>>) -> Resul
         Ok(taken) => taken,
         Err(answered) => return Ok(Step::Done(answered)),
     };
+    // 回した絵はメモリの絵になり、GIF のプロパティは持ち続ける (guest/gdipfrr.golden)。
+    let mut taken = taken;
+    // GIF のプロパティをまだ読んでいなければ読み、最後のエラーが 0 になる。
+    let cleared = taken.animated.as_ref().is_some_and(Animated::unread);
+    taken.animated = taken.animated.map(Animated::turned);
     let Some(turn) = Turn::of(next.kind) else { return Err(Halt::Broken(lost())) };
     let resolution = if turn.swaps() { taken.resolution.swapped() } else { taken.resolution };
     let plane = Plane { scan0: taken.block, ..next.plane };
@@ -121,8 +136,8 @@ fn turned(mut state: State<'_>, next: Turning, reply: Option<Vec<u32>>) -> Resul
         image.set = image.set.map(Resolution::swapped);
     }
     Ok(match left {
-        Some(discard) => Step::Ask(Need::Discard(discard), Turned::Discarded),
-        None => Step::Done(answer(Status::Ok)),
+        Some(discard) => Step::Ask(Need::Discard(discard), Turned::Discarded(cleared)),
+        None => Step::Done(done(cleared)),
     })
 }
 

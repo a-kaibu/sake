@@ -109,6 +109,8 @@ pub(super) fn differs_by_cpu(op: Op, bytes: &[u8], peer: Peer) -> bool {
     match op {
         // 仕様書の模型は BMI1・BMI2・LZCNT を持たない (F3 の付いた BSF・BSR として実行し、VEX は #UD)。
         Op::Bits(op, ..) => peer.model() && op != Bmi::Popcnt,
+        // 仕様書の模型は AVX を持たない。
+        Op::Avx(_) => peer.model(),
         // F3 と REX.B のついた 90 は、Intel では PAUSE、AMD では R8 との交換。
         Op::Nop | Op::Xchg { .. } => rep && !intel,
         // 作り手で違うもの (FS・GS の番地は `Peer::accepts` を見る):

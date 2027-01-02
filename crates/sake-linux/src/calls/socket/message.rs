@@ -8,7 +8,7 @@ use sake_linux_core::errno::Errno;
 use sake_linux_core::socket::{self, Message};
 use crate::calls::files::failure;
 use sake_cpu::alu::low32;
-use super::{total, datagram_message, local_address, internet_message, room, HEADER_FIELDS, CONTROL_LENGTH_FIELD, FLAGS_FIELD, TRUNCATED, CONTROL_TRUNCATED, MOST_PIECES, STORAGE_LENGTH, DONT_WAIT};
+use super::{Arrived, total, datagram_message, local_address, internet_message, room, HEADER_FIELDS, CONTROL_LENGTH_FIELD, FLAGS_FIELD, TRUNCATED, CONTROL_TRUNCATED, MOST_PIECES, STORAGE_LENGTH, DONT_WAIT};
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// 流れのソケットの送り受けの旗を読む。伝文のソケットと扱わない旗は扱わない使い方。
@@ -204,6 +204,29 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Some(piece) => self.chosen_header(at, piece)?,
             None => self.header(fd, at)?,
         };
+        let Arrived { got, from, truncated, carried, returned } = self.receive_parts((fd, kind), &header, flags)?;
+        let word = len64(self.abi.word());
+        if header.name != 0 {
+            let size = at.wrapping_add(word);
+            if from.is_empty() {
+                self.write_length(size, 0)?;
+            } else {
+                self.write_address(&from, header.name, size)?;
+            }
+        }
+        let (control_length, cut) = self.hand_over(&header, carried, returned != 0)?;
+        let written: Vec<u8> = control_length.to_le_bytes().into_iter().take(self.abi.word()).collect();
+        let told = if truncated { TRUNCATED } else { 0 } | if cut { CONTROL_TRUNCATED } else { 0 } | returned;
+        for (field, bytes) in [(CONTROL_LENGTH_FIELD, written.as_slice()), (FLAGS_FIELD, told.to_le_bytes().as_slice())] {
+            if self.memory.copy_out(at.wrapping_add(word.saturating_mul(field)), bytes)? < bytes.len() {
+                return Err(Errno::BadAddress.into());
+            }
+        }
+        Ok(got)
+    }
+
+    /// `header` の並びへ一度受ける。名前と補助の内容はまだ書かない。
+    pub(super) fn receive_parts(&mut self, (fd, kind): (i32, SocketKind), header: &Header, flags: u32) -> Result<Arrived, Failure> {
         let internet = self.internet_stream(fd);
         let socket::Receiving { flags, returned } = socket::receiving(flags);
         let mut carried = Carried::default();
@@ -224,24 +247,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 (got, from, false)
             }
         };
-        let word = len64(self.abi.word());
-        if header.name != 0 {
-            let size = at.wrapping_add(word);
-            if from.is_empty() {
-                self.write_length(size, 0)?;
-            } else {
-                self.write_address(&from, header.name, size)?;
-            }
-        }
-        let (control_length, cut) = self.hand_over(&header, carried, returned != 0)?;
-        let written: Vec<u8> = control_length.to_le_bytes().into_iter().take(self.abi.word()).collect();
-        let told = if truncated { TRUNCATED } else { 0 } | if cut { CONTROL_TRUNCATED } else { 0 } | returned;
-        for (field, bytes) in [(CONTROL_LENGTH_FIELD, written.as_slice()), (FLAGS_FIELD, told.to_le_bytes().as_slice())] {
-            if self.memory.copy_out(at.wrapping_add(word.saturating_mul(field)), bytes)? < bytes.len() {
-                return Err(Errno::BadAddress.into());
-            }
-        }
-        Ok(got)
+        Ok(Arrived { got, from, truncated, carried, returned })
     }
 
     /// 番地の長さの欄を読んで確かめ、`length` を書く。

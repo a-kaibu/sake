@@ -2,7 +2,7 @@
 
 use sake_vector::figure::Figure;
 use sake_vector::image::{Image, Pixel};
-use sake_vector::paint::{Canvas, Placed};
+use sake_vector::paint::{Canvas, Placed, Tint};
 use sake_vector::queue::Step;
 use sake_vector::real::Real;
 use sake_vector::scene::WRONG_STATE;
@@ -21,6 +21,7 @@ use crate::drawing::{given, refused, words};
 
 mod fills;
 mod layers;
+mod masks;
 mod lines;
 mod effects;
 mod pictures;
@@ -31,11 +32,12 @@ pub(crate) mod tests;
 
 pub use fills::{clear, fill_ellipse, fill_geometry, fill_rectangle, fill_rounded_rectangle};
 pub use layers::push_layer;
+pub use masks::{fill_context_opacity_mask, fill_opacity_mask};
 pub use lines::{draw_ellipse, draw_geometry, draw_line, draw_rectangle, draw_rounded_rectangle};
 pub use rules::{Renderer, draw_strikethrough, draw_underline};
 pub use pictures::{draw_bitmap, draw_image, draw_interpolated_bitmap, pop_layer, spread};
 pub use showing::{
-    DrawBitmap, DrawEllipse, DrawGeometry, DrawImage, DrawInterpolatedBitmap, DrawLine, DrawRectangle, DrawRoundedRectangle, FillEllipse, FillGeometry, FillRectangle, FillRoundedRectangle, Showing,
+    DrawBitmap, DrawEllipse, DrawGeometry, DrawImage, DrawInterpolatedBitmap, DrawLine, DrawRectangle, DrawRoundedRectangle, FillContextOpacityMask, FillEllipse, FillGeometry, FillOpacityMask, FillRectangle, FillRoundedRectangle, Showing,
 };
 
 /// D2DERR_INCOMPATIBLE_BRUSH_TYPES。
@@ -59,6 +61,12 @@ pub trait Painting: Targets + References + Lists {
     ///
     /// 単色でないブラシは記録できない。
     fn colored(&self, brush: u32) -> Result<Pixel, D2d1Case>;
+    /// 単色のブラシ `brush` の色と濃さ。
+    ///
+    /// # Errors
+    ///
+    /// 単色でないブラシは測っていない。
+    fn tint(&self, brush: u32) -> Result<Tint, D2d1Case>;
     /// 番地 `at` の図形を作った工場と形。閉じていない道を含めば形は `None`。
     ///
     /// # Errors

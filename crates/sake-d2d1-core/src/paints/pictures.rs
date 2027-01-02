@@ -35,7 +35,7 @@ const LAST_SAMPLING: u32 = 1;
 const CUBIC: u32 = 2;
 
 /// NULL でなければ番地 `from` の `WORDS` 個の数。
-fn optional<const WORDS: usize>(guest: &mut Guest<'_>, from: Va) -> Result<Option<[Real; WORDS]>, Halt> {
+pub(super) fn optional<const WORDS: usize>(guest: &mut Guest<'_>, from: Va) -> Result<Option<[Real; WORDS]>, Halt> {
     if from.get() == 0 {
         return Ok(None);
     }

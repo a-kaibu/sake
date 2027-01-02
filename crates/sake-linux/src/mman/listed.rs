@@ -109,8 +109,7 @@ fn shared_line(shared: SharedObject, range: Range<u64>, rights: Rights) -> Vec<u
 }
 
 /// 輪の部分を置いた範囲の一行。位置は `IORING_OFF_*` から数える。
-fn queue_line(Queued { number, part, base }: Queued, range: Range<u64>, rights: Rights) -> Vec<u8> {
-    let start = u64::from(part).saturating_mul(0x1000_0000);
+fn queue_line(Queued { number, part: _, offset: start, base }: Queued, range: Range<u64>, rights: Rights) -> Vec<u8> {
     let offset = start.saturating_add(range.start.wrapping_sub(base));
     Line { range, rights, offset, device: ANONYMOUS_DEVICE, inode: sake_files::pipe_number(number), name: b"anon_inode:[io_uring]" }.text()
 }

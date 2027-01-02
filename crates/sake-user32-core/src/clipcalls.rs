@@ -31,17 +31,17 @@ mod dst;
 /// ERROR_CLIPBOARD_NOT_OPEN
 const NOT_OPEN: WinError = WinError::code::<1418>();
 /// WM_RENDERFORMAT。
-pub const WM_RENDERFORMAT: u32 = 0x0305;
+pub use crate::wm::WM_RENDERFORMAT;
 /// WM_RENDERALLFORMATS。
-pub const WM_RENDERALLFORMATS: u32 = 0x0306;
+pub use crate::wm::WM_RENDERALLFORMATS;
 /// WM_DESTROYCLIPBOARD。
-pub const WM_DESTROYCLIPBOARD: u32 = 0x0307;
+pub use crate::wm::WM_DESTROYCLIPBOARD;
 /// WM_DRAWCLIPBOARD。
-pub const WM_DRAWCLIPBOARD: u32 = 0x0308;
+pub use crate::wm::WM_DRAWCLIPBOARD;
 /// WM_CHANGECBCHAIN。
-pub const WM_CHANGECBCHAIN: u32 = 0x030D;
+pub use crate::wm::WM_CHANGECBCHAIN;
 /// WM_CLIPBOARDUPDATE。
-pub const WM_CLIPBOARDUPDATE: u32 = 0x031D;
+pub use crate::wm::WM_CLIPBOARDUPDATE;
 
 /// クリップボードの操作の借りる状態。
 pub struct Clip<'a> {

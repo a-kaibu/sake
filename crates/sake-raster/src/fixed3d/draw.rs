@@ -118,7 +118,7 @@ pub(super) struct Brush<'a> {
     /// 状態。
     pub(super) pipeline: &'a Pipeline<'a>,
     /// 段の手順。
-    chain: Chain<'a>,
+    pub(super) chain: Chain<'a>,
     /// 左右と上下より先に切る面。
     pub(super) bounds: Vec<Side>,
     /// 頂点の位置の元の画素。変換した頂点ならビューポートの左上、変換する頂点なら描く先の左上。

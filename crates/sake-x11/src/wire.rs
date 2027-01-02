@@ -1,41 +1,12 @@
 //! 要求の欄を読み、返事・出来事・誤りを書く。数の並びの順は、接続の始めにクライアントが選ぶ。
 
-use sake_geom::{Point, Size};
+use sake_num::Endian;
 
-/// 数のバイトの順。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Order {
-    Little,
-    Big,
-}
+use sake_geom::{Point, Size};
 
 /// 4 の倍数への詰め物の長さ。
 pub(crate) const fn pad(length: usize) -> usize {
     length.wrapping_neg() & 3
-}
-
-impl Order {
-    pub(crate) const fn u16(self, bytes: [u8; 2]) -> u16 {
-        match self {
-            Order::Little => u16::from_le_bytes(bytes),
-            Order::Big => u16::from_be_bytes(bytes),
-        }
-    }
-
-    /// この順で並べた 2 バイト。
-    pub(crate) const fn u16_bytes(self, value: u16) -> [u8; 2] {
-        match self {
-            Order::Little => value.to_le_bytes(),
-            Order::Big => value.to_be_bytes(),
-        }
-    }
-
-    pub(crate) const fn u32(self, bytes: [u8; 4]) -> u32 {
-        match self {
-            Order::Little => u32::from_le_bytes(bytes),
-            Order::Big => u32::from_be_bytes(bytes),
-        }
-    }
 }
 
 /// 要求の長さと欄の数が合わない (BadLength)。
@@ -45,16 +16,16 @@ pub(crate) struct Short;
 /// 要求の残りの欄。
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Fields<'a> {
-    order: Order,
+    order: Endian,
     rest: &'a [u8],
 }
 
 impl<'a> Fields<'a> {
-    pub(crate) const fn new(order: Order, rest: &'a [u8]) -> Fields<'a> {
+    pub(crate) const fn new(order: Endian, rest: &'a [u8]) -> Fields<'a> {
         Fields { order, rest }
     }
 
-    pub(crate) const fn order(&self) -> Order {
+    pub(crate) const fn order(&self) -> Endian {
         self.order
     }
 
@@ -120,12 +91,12 @@ impl<'a> Fields<'a> {
 /// 書いていくバイト列。
 #[derive(Debug)]
 pub(crate) struct Writer {
-    order: Order,
+    order: Endian,
     bytes: Vec<u8>,
 }
 
 impl Writer {
-    pub(crate) const fn new(order: Order) -> Writer {
+    pub(crate) const fn new(order: Endian) -> Writer {
         Writer { order, bytes: Vec::new() }
     }
 
@@ -135,18 +106,12 @@ impl Writer {
     }
 
     pub(crate) fn u16(mut self, value: u16) -> Writer {
-        self.bytes.extend_from_slice(&match self.order {
-            Order::Little => value.to_le_bytes(),
-            Order::Big => value.to_be_bytes(),
-        });
+        self.bytes.extend_from_slice(&self.order.arranged(value.to_le_bytes()));
         self
     }
 
     pub(crate) fn u32(mut self, value: u32) -> Writer {
-        self.bytes.extend_from_slice(&match self.order {
-            Order::Little => value.to_le_bytes(),
-            Order::Big => value.to_be_bytes(),
-        });
+        self.bytes.extend_from_slice(&self.order.arranged(value.to_le_bytes()));
         self
     }
 

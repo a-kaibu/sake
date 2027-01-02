@@ -2,11 +2,15 @@
 
 use sake_ordered::{BTreeMap, BTreeSet};
 
-use super::{Matrix, Order};
+use super::{Arithmetic, Carried, Change, Matrix, Mover, Order};
 use crate::Point;
-use sake_vector::real::Real;
+use sake_vector::real::{Lowered, Real, Single as _};
 
-const GOLDEN: &str = include_str!("../../../../guest/gdipmat.golden");
+/// x86 の格子と、回転の行の無い x64 の格子。
+const GRIDS: [(&str, Arithmetic); 2] = [
+    (include_str!("../../../../guest/gdipmat.golden"), Arithmetic::Nearest),
+    (include_str!("../../../../guest/x64gdipmath.golden"), Arithmetic::Lowered),
+];
 
 /// ゲストの REAL_POINTS。
 const REAL_POINTS: [u32; 16] = [
@@ -22,8 +26,6 @@ const ANGLES: [u32; 5] = [0x41f0_0000, 0x42b4_0000, 0xc234_0000, 0, 0x42f6_e979]
 /// 状態の番号 (GDI+ の Ok と InvalidParameter)。
 const OK: u32 = 0;
 const INVALID_PARAMETER: u32 = 2;
-
-type Move = fn(&Matrix, Point) -> Point;
 
 fn hex(text: &str) -> u32 {
     u32::from_str_radix(text, 16).unwrap()
@@ -52,32 +54,33 @@ fn points_of(values: [Real; 6]) -> [Point; 3] {
     [Point { x: a, y: b }, Point { x: c, y: d }, Point { x: e, y: f }]
 }
 
-fn moved(matrix: &Matrix, transform: Move) -> String {
+fn moved(matrix: &Matrix, transform: Mover) -> String {
     row(OK, REAL_POINTS.as_chunks::<2>().0.iter().flat_map(|[x, y]| {
         let Point { x, y } = transform(matrix, Point { x: Real::from_bits(*x), y: Real::from_bits(*y) });
         [x.bits(), y.bits()]
     }))
 }
 
-fn moved_whole(matrix: &Matrix, transform: Move) -> String {
+fn moved_whole(matrix: &Matrix, arithmetic: Arithmetic, carried: Carried) -> String {
     row(OK, INT_POINTS.as_chunks::<2>().0.iter().flat_map(|[x, y]| {
-        let Point { x, y } = transform(matrix, Point { x: Real::from_int(*x), y: Real::from_int(*y) });
-        [x.to_int(), y.to_int()]
+        let Point { x, y } = arithmetic.mover(carried)(matrix, Point { x: arithmetic.whole(*x), y: arithmetic.whole(*y) });
+        [arithmetic.to_int(x), arithmetic.to_int(y)]
     }))
 }
 
 /// `m<番号> <名前>=<組か相手> ...` の行の、順の番号・組の番号から決まる行列。
-fn turned(matrix: &Matrix, name: &str, order: Order, at: usize) -> Matrix {
+fn turned(matrix: &Matrix, arithmetic: Arithmetic, name: &str, order: Order, at: usize) -> Matrix {
     if name == "rotate" {
         return matrix.rotated(Real::from_bits(ANGLES[at]), order);
     }
     let [x, y] = PAIRS[at].map(Real::from_bits);
-    match name {
-        "translate" => matrix.translated(x, y, order),
-        "scale" => matrix.scaled(x, y, order),
-        "shear" => matrix.sheared(x, y, order),
+    let change = match name {
+        "translate" => Change::Translate(x, y, order),
+        "scale" => Change::Scale(x, y, order),
+        "shear" => Change::Shear(x, y, order),
         _ => panic!("知らない関数 {name}"),
-    }
+    };
+    arithmetic.changed(matrix, change).unwrap()
 }
 
 /// 恒等から要素 `element` を 2^-shift だけずらした行列 (ゲストの near_identity と同じ)。
@@ -95,28 +98,29 @@ fn near(element: usize, negative: bool, shift: u32) -> Matrix {
 }
 
 /// 行の名前と規則の答え。規則が決めない行 (引数の確かめと番号) は `None`。
-fn answer(matrices: &BTreeMap<usize, Matrix>, key: &str, value: &str) -> Option<(String, String)> {
+fn answer(matrices: &BTreeMap<usize, Matrix>, arithmetic: Arithmetic, key: &str, value: &str) -> Option<(String, String)> {
     let (name, rest) = key.split_once(' ')?;
     if let Some(index) = name.strip_prefix('m').and_then(|index| index.parse::<usize>().ok()) {
         let matrix = matrices.get(&index).copied().unwrap();
         let head = value.split(' ').next().unwrap();
         let text = match rest {
             "elements" => row(OK, elements(&matrix))[1..].to_owned(),
-            "invertible" => row(OK, [u32::from(matrix.inverted().is_some())]),
-            "identity" => row(OK, [u32::from(matrix.is_identity())]),
-            "invert" => matrix.inverted().map_or_else(|| row(INVALID_PARAMETER, elements(&matrix)), |inverse| row(OK, elements(&inverse))),
-            "points" => moved(&matrix, Matrix::point),
-            "vectors" => moved(&matrix, Matrix::vector),
-            "points_i" => moved_whole(&matrix, Matrix::point),
-            "vectors_i" => moved_whole(&matrix, Matrix::vector),
+            "invertible" => row(OK, [u32::from(arithmetic.changed(&matrix, Change::Invert).is_some())]),
+            "identity" => row(OK, [u32::from(arithmetic.is_identity(&matrix))]),
+            "invert" => arithmetic.changed(&matrix, Change::Invert).map_or_else(|| row(INVALID_PARAMETER, elements(&matrix)), |inverse| row(OK, elements(&inverse))),
+            "points" => moved(&matrix, arithmetic.mover(Carried::Points)),
+            "vectors" => moved(&matrix, arithmetic.mover(Carried::Vectors)),
+            "points_i" => moved_whole(&matrix, arithmetic, Carried::Points),
+            "vectors_i" => moved_whole(&matrix, arithmetic, Carried::Vectors),
             "equal" => matrices.iter().map(|(other, by)| if *other == index || matrix.equals(by) { '1' } else { '0' }).collect(),
             "prepend" | "append" => {
                 let order = if rest == "prepend" { Order::Prepend } else { Order::Append };
-                format!("{head} {}", row(OK, elements(&matrix.multiplied(matrices.get(&head.parse().unwrap()).unwrap(), order))))
+                let by = *matrices.get(&head.parse().unwrap()).unwrap();
+                format!("{head} {}", row(OK, elements(&arithmetic.changed(&matrix, Change::Multiply(by, order)).unwrap())))
             }
             _ => {
                 let (order, at) = head.split_once('.').unwrap();
-                format!("{head} {}", row(OK, elements(&turned(&matrix, rest, Order::of(order.parse().unwrap()).unwrap(), at.parse().unwrap()))))
+                format!("{head} {}", row(OK, elements(&turned(&matrix, arithmetic, rest, Order::of(order.parse().unwrap()).unwrap(), at.parse().unwrap()))))
             }
         };
         return Some((rest.to_owned(), text));
@@ -126,7 +130,7 @@ fn answer(matrices: &BTreeMap<usize, Matrix>, key: &str, value: &str) -> Option<
         "near" => (8..30)
             .map(|shift| {
                 let matrix = near(rest[..1].parse().unwrap(), rest.ends_with('-'), shift);
-                match (matrix.is_identity(), matrix.equals(&Matrix::IDENTITY)) {
+                match (arithmetic.is_identity(&matrix), matrix.equals(&Matrix::IDENTITY)) {
                     (true, true) => '3',
                     (true, false) => '1',
                     (false, true) => '2',
@@ -136,18 +140,18 @@ fn answer(matrices: &BTreeMap<usize, Matrix>, key: &str, value: &str) -> Option<
             .collect(),
         "round" => {
             let by = Real::from_bits(hex(rest));
-            let matrix = Matrix::IDENTITY.translated(by, by, Order::Append);
+            let matrix = arithmetic.changed(&Matrix::IDENTITY, Change::Translate(by, by, Order::Append)).unwrap();
             // ゲストの rounding は、始めの 49 行 (|by| ≤ 3) で (0, 1)、残りで (1, 1) を動かす。
             let left = i32::from(!by.abs().below(Real::from_int(4)));
-            let Point { x, y } = matrix.point(Point { x: Real::from_int(left), y: Real::from_int(1) });
-            row(OK, [x.to_int(), y.to_int()])
+            let Point { x, y } = arithmetic.mover(Carried::Points)(&matrix, Point { x: Real::from_int(left), y: Real::from_int(1) });
+            row(OK, [arithmetic.to_int(x), arithmetic.to_int(y)])
         }
         "rect" | "small" | "rect_i" => {
             let words: Vec<u32> = rest.replace(" to", "").split(' ').map(hex).collect();
-            let real = |word: u32| if name == "rect_i" { Real::from_int(word.cast_signed()) } else { Real::from_bits(word) };
+            let real = |word: u32| if name == "rect_i" { arithmetic.whole(word.cast_signed()) } else { Real::from_bits(word) };
             let (rect, places) = words.split_at(4);
             let (rect, places): ([u32; 4], [u32; 6]) = (rect.try_into().unwrap(), places.try_into().unwrap());
-            made(Matrix::onto(rect.map(real), points_of(places.map(real))))
+            made(arithmetic.onto(rect.map(real), points_of(places.map(real))))
         }
         _ => return None,
     };
@@ -156,29 +160,32 @@ fn answer(matrices: &BTreeMap<usize, Matrix>, key: &str, value: &str) -> Option<
 
 #[test]
 fn the_rules_match_the_windows_grid() {
-    let rows: Vec<(&str, &str)> = GOLDEN.split("\r\n").filter_map(|line| line.split_once('=')).collect();
-    let mut matrices = BTreeMap::new();
-    for (key, value) in &rows {
-        if let Some(index) = key.strip_suffix(" elements") {
-            let words: Vec<Real> = value.split_whitespace().map(|word| Real::from_bits(hex(word))).collect();
-            matrices.insert(index[1..].parse::<usize>().unwrap(), Matrix::of(words.try_into().unwrap()));
-        }
-    }
-    assert_eq!(matrices.len(), 36);
-    let mut seen = BTreeSet::new();
-    let mut bad = Vec::new();
-    for (key, value) in rows {
-        let Some((name, want)) = answer(&matrices, key, value) else { continue };
-        seen.insert(name);
-        if want != value {
-            bad.push(format!("{key}: Windows {value} 規則 {want}"));
-        }
-    }
-    assert!(bad.is_empty(), "{} 行が違う\n{}", bad.len(), bad.iter().take(20).cloned().collect::<Vec<_>>().join("\n"));
     let all = [
         "angle", "append", "elements", "equal", "identity", "invert", "invertible", "near", "points", "points_i", "prepend", "rect", "rect_i", "rotate", "round", "scale", "shear", "small", "translate", "vectors", "vectors_i",
     ];
-    assert_eq!(seen, all.map(str::to_owned).into(), "格子の行の種類");
+    for (golden, arithmetic) in GRIDS {
+        let rows: Vec<(&str, &str)> = golden.split("\r\n").filter_map(|line| line.split_once('=')).collect();
+        let mut matrices = BTreeMap::new();
+        for (key, value) in &rows {
+            if let Some(index) = key.strip_suffix(" elements") {
+                let words: Vec<Real> = value.split_whitespace().map(|word| Real::from_bits(hex(word))).collect();
+                matrices.insert(index[1..].parse::<usize>().unwrap(), Matrix::of(words.try_into().unwrap()));
+            }
+        }
+        assert_eq!(matrices.len(), 36);
+        let mut seen = BTreeSet::new();
+        let mut bad = Vec::new();
+        for (key, value) in rows {
+            let Some((name, want)) = answer(&matrices, arithmetic, key, value) else { continue };
+            seen.insert(name);
+            if want != value {
+                bad.push(format!("{key}: Windows {value} 規則 {want}"));
+            }
+        }
+        assert!(bad.is_empty(), "{arithmetic:?}: {} 行が違う\n{}", bad.len(), bad.iter().take(20).cloned().collect::<Vec<_>>().join("\n"));
+        let turns = |name: &str| arithmetic == Arithmetic::Nearest || !["angle", "rotate"].contains(&name);
+        assert_eq!(seen, all.into_iter().filter(|name| turns(name)).map(str::to_owned).collect(), "格子の行の種類");
+    }
 }
 
 #[test]
@@ -196,6 +203,36 @@ fn a_mirrored_rectangle_keeps_its_size_positive() {
 }
 
 proptest::proptest! {
+    // 丸めの向きを替えた計算は、式の一手ごとに負の無限大の方向へ丸める数 (四則は sake-vector が確かめる) で書いた式と同じ
+    #[test]
+    fn a_lowered_matrix_rounds_down_at_every_step(words in proptest::array::uniform8(-4096_i32..4096)) {
+        let [a, b, c, d, e, f, x, y] = words.map(|word| Real::from_int(word) / Real::from_int(7));
+        let matrix = Matrix::of([a, b, c, d, e, f]);
+        let lowered = matrix.computed_in::<Lowered>();
+        proptest::prop_assert_eq!(lowered.computed_in::<Real>(), matrix);
+        let [a, b, c, d, e, f, x, y] = [a, b, c, d, e, f, x, y].map(Lowered::of);
+        let pair = |point: Point| (point.x.bits(), point.y.bits());
+        let real = |values: [Lowered; 6]| Matrix::of(values.map(Lowered::real));
+        let point = Point { x: x.real(), y: y.real() };
+        let squared = lowered.multiplied(&lowered, Order::Append).computed_in::<Real>();
+        proptest::prop_assert_eq!(squared, real([a * a + b * c, a * b + b * d, c * a + d * c, c * b + d * d, e * a + f * c + e, e * b + f * d + f]));
+        let sheared = lowered.sheared(x.real(), y.real(), Order::Prepend).computed_in::<Real>();
+        proptest::prop_assert_eq!(sheared, real([a + y * c, b + y * d, c + x * a, d + x * b, e, f]));
+        // 傾きが 1 以上なら、係数の大きさ (585 まで) に対する許容の幅より大きいので、傾きのある変換の式になる
+        if !matrix.m12.abs().below(Real::ONE) {
+            let moved = Arithmetic::Lowered.mover(Carried::Points)(&matrix, point);
+            proptest::prop_assert_eq!(pair(moved), pair(Point { x: (x * a + y * c + e).real(), y: (x * b + y * d + f).real() }));
+            let turned = lowered.vector(point);
+            proptest::prop_assert_eq!(pair(turned), pair(Point { x: (x * a + y * c).real(), y: (x * b + y * d).real() }));
+        }
+        let determinant = a * d - b * c;
+        if !lowered.is_identity() && !determinant.real().is_zero() {
+            let ratio = Lowered::of(Real::ONE) / determinant;
+            let inverse = lowered.inverted().map(|inverse| inverse.computed_in::<Real>());
+            proptest::prop_assert_eq!(inverse, Some(real([d * ratio, -b * ratio, -c * ratio, a * ratio, (c * f - d * e) * ratio, (b * e - a * f) * ratio])));
+        }
+    }
+
     // 整数の移動と 2 の冪の倍率なら丸めが無いので、画素の座標で正しく合成できる
     #[test]
     fn opening_twice_composes_in_pixels(outer in (-64_i32..64, -64_i32..64, 0_u32..3, 0_u32..3), inner in (-64_i32..64, -64_i32..64, 0_u32..3, 0_u32..3), at in (-64_i32..64, -64_i32..64), shift in 0_u32..3) {

@@ -43,7 +43,9 @@ use self::id::WindowId;
 use self::resource::Resources;
 use self::window::{Window, Windows};
 use crate::atom::Atoms;
-use crate::wire::{Order, Writer, pad};
+use sake_num::Endian;
+
+use crate::wire::{Writer, pad};
 
 /// 一番上のウィンドウの番号。
 const ROOT: WindowId = WindowId(0x0000_0100);
@@ -83,7 +85,7 @@ enum Phase {
     /// 接続の始めを待つ。
     Greeting,
     /// 要求を受ける。
-    Open(Order),
+    Open(Endian),
 }
 
 #[derive(Debug)]

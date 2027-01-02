@@ -19,7 +19,7 @@ impl Reader {
         let address = match self.layout(&source)? {
             Layout::Structured(_) => [component(at, 0), component(at, 1)],
             Layout::Raw => [ZERO, component(at, 0)],
-            Layout::Typed => [component(at, 0), ZERO],
+            Layout::Typed(_) => [component(at, 0), ZERO],
         };
         let compare = if op.compares() { Some(integer(words)?) } else { None };
         Some(Step::Atomic(op, to, source, address, compare, integer(words)?))

@@ -10,6 +10,7 @@ use sake_winapi::step::{Answer, Halt};
 use super::State;
 use crate::cases::GdiplusCase;
 use crate::objects::{answer, held};
+use sake_vector::real::Real;
 use crate::points::{read_wholes, reals, write_wholes};
 
 type Args = (GpGraphics, EnumNumber, EnumNumber, Va, DataLength);
@@ -58,7 +59,7 @@ pub fn transform_points_i(mut state: State<'_>, args: Args) -> Result<Answer, Ha
         Ok(found) => found,
         Err(told) => return Ok(told),
     };
-    let copy = read_wholes(&mut state.guest, args.3, usize::try_from(count).map_err(|_| Halt::Refused(GdiplusCase::ManyPoints.into()))?)?;
-    write_wholes(&mut state.guest, args.3, &copy, |point| matrix.point(point))?;
+    let copy = read_wholes(&mut state.guest, args.3, usize::try_from(count).map_err(|_| Halt::Refused(GdiplusCase::ManyPoints.into()))?, Real::from_int)?;
+    write_wholes(&mut state.guest, args.3, &copy, |point| matrix.point(point), Real::to_int)?;
     Ok(answer(Status::Ok))
 }

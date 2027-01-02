@@ -276,6 +276,7 @@ impl Real {
 }
 
 mod double;
+mod single;
 
 #[cfg(kani)]
 mod proofs;
@@ -283,4 +284,5 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+pub use self::single::{Lowered, Single};
 pub use self::double::{Double, bearing, bell, displayed, heading, light, shown};

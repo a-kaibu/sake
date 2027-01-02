@@ -5,6 +5,7 @@
 pub mod bias;
 pub mod compute;
 pub mod contents;
+pub mod element;
 pub mod indices;
 pub mod math;
 pub mod mesh;

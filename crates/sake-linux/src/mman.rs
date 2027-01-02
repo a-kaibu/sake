@@ -13,7 +13,7 @@ use sake_guestmem::region::Region;
 use sake_process::areas::{Area, Areas, Kind, SharedObject};
 use sake_linux_core::ipc::shm::{Backing, Change};
 mod attach;
-pub(crate) use attach::{Placement, Segment as SharedSegment};
+pub(crate) use attach::{Placement, QueueView, Segment as SharedSegment};
 use sake_process::space::{PAGE_BYTES, Space, Allowed, granting};
 
 use crate::abi::Abi;

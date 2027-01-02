@@ -42,9 +42,9 @@ const FRAME_BUTTONS: (u32, u32) = (0x00A1, 0x00A9);
 /// クライアントのボタンとホイールのメッセージの番号。
 const BUTTONS: (u32, u32) = (0x0201, 0x020E);
 /// WM_NCMOUSEMOVE。
-const WM_NCMOUSEMOVE: u32 = 0x00A0;
+use crate::wm::WM_NCMOUSEMOVE;
 /// WM_MOUSEMOVE。
-const WM_MOUSEMOVE: u32 = 0x0200;
+use crate::wm::WM_MOUSEMOVE;
 /// WM_QUEUESYNC だけの範囲は、キーとマウスの印も降ろす。
 const WM_QUEUESYNC: u32 = 0x0023;
 
