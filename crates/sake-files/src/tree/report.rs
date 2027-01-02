@@ -36,7 +36,7 @@ impl Tree {
                         Origin::Settings => 1,
                         // (並ばないスレッドのディレクトリは数えない)
                         Origin::Processes if directory.parent == Tree::ROOT => directory.directories.saturating_add(2).saturating_sub(self.thread_count()),
-                        Origin::Descriptors(_) | Origin::NamespaceLinks => 2,
+                        Origin::Descriptors(_) | Origin::Details(_) | Origin::NamespaceLinks => 2,
                         Origin::Threads => self.directory(id)?.directories.saturating_add(2),
                         Origin::Thread => THREAD_LINKS,
                         Origin::User | Origin::Shared | Origin::Devices | Origin::Processes | Origin::Namespaces => PROCESS_LINKS,

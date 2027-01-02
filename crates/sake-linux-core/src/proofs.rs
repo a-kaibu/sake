@@ -146,10 +146,10 @@ fn unsharing() {
     match unshared(flags) {
         Unshared::Done => assert_eq!(flags & !(0xF00 | 0x5_0000), 0),
         Unshared::New(new) => {
-            assert!(flags & !known == 0 && flags & 0x1C00_0000 != 0);
-            assert!(new.user == (flags & 0x1000_0000 != 0) && new.uts == (flags & 0x0400_0000 != 0) && new.ipc == (flags & 0x0800_0000 != 0) && new.alone == (flags & 0x6202_0080 == 0));
+            assert!(flags & !known == 0 && flags & 0x1C00_0080 != 0);
+            assert!(new.user == (flags & 0x1000_0000 != 0) && new.uts == (flags & 0x0400_0000 != 0) && new.ipc == (flags & 0x0800_0000 != 0) && new.time == (flags & 0x80 != 0) && new.alone == (flags & 0x6202_0000 == 0));
         }
-        Unshared::Refused(Errno::NotPermitted) => assert!(flags & !known == 0 && flags & 0x1C00_0000 == 0 && flags & 0x6E02_0080 != 0),
+        Unshared::Refused(Errno::NotPermitted) => assert!(flags & !known == 0 && flags & 0x1C00_0080 == 0 && flags & 0x6E02_0000 != 0),
         Unshared::Refused(error) => assert!(error == Errno::Invalid && flags & !known != 0),
     }
 }

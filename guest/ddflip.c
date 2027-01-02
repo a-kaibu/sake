@@ -93,6 +93,18 @@ static void paint(const char *name, SURFACE *surface, DWORD color) {
     line("paint.unlock", (DWORD)surface->vtbl->unlock(surface, NULL));
 }
 
+/* Flip の旗を一つずつ渡し、答えと、回った後の先頭の面の画素を書く。 */
+static void flip_flags(SURFACE *front) {
+    static const DWORD FLAGS[] = {0x02u, 0x04u, 0x08u, 0x10u, 0x20u, 0x21u, 0x28u, 0x40u, 0x80u, 0x100u, 0x01000000u, 0x02000000u, 0x03000000u, 0x04000000u, 0x05000000u, 0x06000000u, 0x07000000u, 0x08000000u, 0x80000000u};
+    DWORD i;
+    for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
+        put("flags=");
+        put_hex(FLAGS[i]);
+        line(" flip", (DWORD)front->vtbl->flip(front, NULL, FLAGS[i]));
+        hash("flags.front", front);
+    }
+}
+
 /* 面の記述: フラグと caps と裏の面の数。 */
 static void desc(const char *name, SURFACE *surface) {
     DDSURFACEDESC2 d;
@@ -142,6 +154,39 @@ static SURFACE *next(const char *name, SURFACE *surface) {
     put_hex(attached != NULL);
     put("\r\n");
     return attached;
+}
+
+/* 裏の面が 3 つの連鎖で、目標を指定した Flip が全ての面の画素をどう動かすかを書く。 */
+static void flip_targets(DD *dd) {
+    SURFACE *ring[4];
+    DWORD i;
+    DWORD at;
+    ring[0] = chain("chain3", dd, 3, DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY, 8, 4);
+    if (ring[0] == NULL) {
+        return;
+    }
+    for (i = 1; i < 4; i++) {
+        ring[i] = next("next3", ring[i - 1]);
+        if (ring[i] == NULL) {
+            return;
+        }
+    }
+    for (at = 1; at < 4; at++) {
+        for (i = 0; i < 4; i++) {
+            paint("paint3", ring[i], i + 1);
+        }
+        put("target3=");
+        put_hex(at);
+        line(" flip", (DWORD)ring[0]->vtbl->flip(ring[0], ring[at], 0));
+        for (i = 0; i < 4; i++) {
+            hash("target3", ring[i]);
+        }
+    }
+    for (i = 4; i > 1; i--) {
+        line("release3.back", (DWORD)ring[i - 1]->vtbl->release(ring[i - 1]));
+        line("release3.backb", (DWORD)ring[i - 1]->vtbl->release(ring[i - 1]));
+    }
+    line("release3.front", (DWORD)ring[0]->vtbl->release(ring[0]));
 }
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
@@ -218,6 +263,15 @@ void entry(void) {
         /* 裏の面での Flip は失敗する。 */
         if (back1 != NULL) {
             line("flip.back", (DWORD)back1->vtbl->flip(back1, NULL, 0));
+            {
+                /* 裏の面は知っている旗なら DDERR_NOTFLIPPABLE を返すので、画素を回さずに全ての桁を調べられる。 */
+                DWORD bit;
+                for (bit = 0; bit < 32; bit++) {
+                    put("back.bit=");
+                    put_hex(bit);
+                    line(" flip", (DWORD)back1->vtbl->flip(back1, NULL, 1u << bit));
+                }
+            }
             line("release.back", (DWORD)back1->vtbl->release(back1));
             /* 列挙で増えた参照をもう一度解放する。 */
             line("release.back2", (DWORD)back1->vtbl->release(back1));
@@ -252,6 +306,7 @@ void entry(void) {
             /* 目標に先頭自身は指定できない。 */
             line("flip.self", (DWORD)front->vtbl->flip(front, front, 0));
         }
+        flip_flags(front);
         if (back2 != NULL) {
             line("release2.back2", (DWORD)back2->vtbl->release(back2));
             line("release2.back2b", (DWORD)back2->vtbl->release(back2));
@@ -262,6 +317,8 @@ void entry(void) {
         }
         line("release2.front", (DWORD)front->vtbl->release(front));
     }
+
+    flip_targets(dd);
 
     /* 連鎖でない面の Flip は失敗する。 */
     zero(&d, sizeof d);
@@ -279,6 +336,7 @@ void entry(void) {
     line("plain.create", (DWORD)dd->vtbl->create_surface(dd, &d, &plain, NULL));
     if (plain != NULL) {
         line("plain.flip", (DWORD)plain->vtbl->flip(plain, NULL, 0));
+        line("plain.flip.unknown", (DWORD)plain->vtbl->flip(plain, NULL, 0x40u));
         line("plain.release", (DWORD)plain->vtbl->release(plain));
     }
 
@@ -307,6 +365,15 @@ void entry(void) {
         locktest("pexcl.front", primary_chain);
         line("flip.primary", (DWORD)primary_chain->vtbl->flip(primary_chain, NULL, 0));
         locktest("pexcl.flipped", primary_chain);
+        {
+            static const DWORD FLAGS[] = {0x10u, 0x20u, 0x40u, 0x03000000u, 0x04000000u};
+            DWORD i;
+            for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
+                put("primary.flags=");
+                put_hex(FLAGS[i]);
+                line(" flip", (DWORD)primary_chain->vtbl->flip(primary_chain, NULL, FLAGS[i]));
+            }
+        }
         if (pback != NULL) {
             locktest("pexcl.back", pback);
             line("release.pback", (DWORD)pback->vtbl->release(pback));

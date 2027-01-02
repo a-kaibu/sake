@@ -77,7 +77,7 @@ struct Waiting {
 /// 全ての列と、それを待つ呼び出し。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Queues {
-    pub(super) table: Table<Queue>,
+    pub(in crate::ipc) table: Table<Queue>,
     /// 伝文を待つ受け手 (待ち始めた順)。
     receivers: Vec<Receiver>,
     /// 空きを待つ送り手 (待ち始めた順)。

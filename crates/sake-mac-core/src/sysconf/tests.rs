@@ -23,6 +23,8 @@ fn answers_as_recorded() {
         }
         let expected = match recorded(name) {
             Some((_, 22)) => Answer::Unknown,
+            // (記録の値は、記録した機械の記述子の上限)
+            Some((_, 0)) if name == 5 || name == 26 => Answer::OpenFiles,
             Some((value, 0)) => Answer::Value(value.cast_unsigned()),
             Some(other) => panic!("sysconf {name}: {other:?}"),
             None => Answer::Unlimited,

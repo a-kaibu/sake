@@ -18,6 +18,8 @@ pub enum Item {
     Tab,
     /// 幅の無い下線の印。
     Mark,
+    /// DT_EXPANDTABS の無いタブ。折り返せる幅の無い空白 (guest/wrapdraw.golden の bare)。
+    Gap,
     /// 文字と幅と種類。
     Letter {
         /// 文字。
@@ -38,6 +40,7 @@ const fn sides(item: Item) -> (Option<Glyph>, Laid) {
         Item::Break => (Some(Glyph::Break), Laid::Break),
         Item::Tab => (Some(Glyph::Tab), Laid::Tab),
         Item::Mark => (None, Laid::Mark),
+        Item::Gap => (Some(Glyph::Letter(0, Class::Blank)), Laid::Gap),
         Item::Letter { letter, width, kern, class } => (Some(Glyph::Letter(width.saturating_add(kern), class)), Laid::Letter { letter, width, kern }),
     }
 }

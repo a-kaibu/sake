@@ -1,17 +1,22 @@
 //! DrawFrameControl が塗るもの (Windows 実機 guest/drawframe.golden)。
 //!
 //! 扱うのは押しボタン (DFC_BUTTON の DFCS_BUTTONPUSH)、チェックボックス ([`check`])、ラジオボタン ([`radio`])、
-//! スクロールの矢印 (DFC_SCROLL の上下左右) と大きさを変えるつまみ ([`grip`])、メニューの印 (DFC_MENU、[`menu`])。
+//! スクロールの矢印 (DFC_SCROLL の上下左右) と大きさを変えるつまみ ([`grip`])、メニューの印 (DFC_MENU、[`menu`])、
+//! キャプションのボタン (DFC_CAPTION、[`caption`])。
 //! 色は、メニューの印の黒と白のほかはシステムの色の番号。
 //!
 //! - 面は DrawEdge の EDGE_RAISED で、押し (DFCS_PUSHED・押しボタンの DFCS_CHECKED) は EDGE_SUNKEN。押しボタンは BF_SOFT も立てる。
 //!   DFCS_FLAT は BF_FLAT、DFCS_MONO は BF_MONO の縁。中はどの塗り方でも COLOR_3DFACE で塗る。
 //! - DFCS_CHECKED の押しボタンの中は、DC の座標の x + y が奇数の画素が COLOR_3DHILIGHT の市松になる。
-//! - 矢印の三角はスクロールバーと同じ形 ([`glyph::runs`])。押すと右下へ 1 画素ずれる。DFCS_INACTIVE は押していてもずれず、
+//! - 矢印の三角はスクロールバーと同じ形 ([`crate::scrollctl::glyph::runs`])。押すと右下へ 1 画素ずれる。DFCS_INACTIVE は押していてもずれず、
 //!   COLOR_3DHILIGHT を 1 画素右下に、COLOR_3DSHADOW を元の位置に塗る。DFCS_HOT の矢印は COLOR_HOTLIGHT。押しボタンは
 //!   DFCS_INACTIVE と DFCS_HOT で変わらない。
 //! - 縁の内側が空なら、塗ったうえで FALSE を返す。DFCS_ADJUSTRECT は内側の矩形を返す。
 
+mod arrow;
+mod art;
+mod caption;
+mod captions;
 mod check;
 mod draw;
 mod grip;
@@ -20,6 +25,7 @@ mod menus;
 mod radio;
 mod radios;
 mod square;
+pub use self::caption::Button;
 pub use self::draw::{DrawFrameControl, Picture};
 pub use self::grip::grip;
 pub use self::menu::Mark;
@@ -29,13 +35,15 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
-use sake_geom::Rect;
 
+use self::arrow::{arrow, inked};
 use self::square::{Square, square};
 
 use crate::edge::{BOTTOM, FLAT, LEFT, MIDDLE, MONO, RIGHT, SOFT, TOP, edge};
-use crate::scrollctl::glyph::{self, Toward};
+use crate::scrollctl::glyph::Toward;
 
+/// DFC_CAPTION。
+const DFC_CAPTION: u32 = 1;
 /// DFC_MENU。
 const DFC_MENU: u32 = 2;
 /// DFC_SCROLL。
@@ -106,6 +114,8 @@ pub enum Kind {
     Radio,
     /// メニューの印。
     Menu(Mark),
+    /// キャプションのボタン。
+    Caption(Button),
     /// 大きさを変えるつまみ。`left` は左下の角へ向くもの。
     Grip {
         /// 左向き。
@@ -138,10 +148,17 @@ impl Control {
         self.flags & ADJUSTRECT != 0
     }
 
-    /// 描けたときに LastError を 0 にする (DFC_SCROLL とチェックボックスとラジオボタンとメニューの印)。
+    /// 描けたときに LastError を 0 にする (DFC_SCROLL とチェックボックスとラジオボタンとメニューの印とキャプションのボタン)。
     #[must_use]
     pub const fn clears_error(self) -> bool {
-        matches!(self.kind, Kind::Arrow(_) | Kind::Grip { .. } | Kind::Check { .. } | Kind::Radio | Kind::Menu(_))
+        matches!(self.kind, Kind::Arrow(_) | Kind::Grip { .. } | Kind::Check { .. } | Kind::Radio | Kind::Menu(_) | Kind::Caption(_))
+    }
+
+    /// 描けなくても LastError を 0 にするか (1x1 の閉じるボタン)。
+    #[must_use]
+    pub fn clears_anyway(self, rect: [i32; 4]) -> bool {
+        let [left, top, right, bottom] = rect;
+        self.kind == Kind::Caption(Button::Close) && right.saturating_sub(left) == 1 && bottom.saturating_sub(top) == 1
     }
 }
 
@@ -154,6 +171,11 @@ pub fn read(asked: Asked) -> Option<Control> {
     // メニューの印は旗を見ない。測ったのは旗が無いか一つのもの。
     let one = (flags.count_ones() <= 1).then_some(flags);
     let (kind, known) = match (asked.kind, shape) {
+        (DFC_CAPTION, 0) => (Kind::Caption(Button::Close), common | CHECKED),
+        (DFC_CAPTION, 1) => (Kind::Caption(Button::Minimize), common | CHECKED),
+        (DFC_CAPTION, 2) => (Kind::Caption(Button::Maximize), common | CHECKED),
+        (DFC_CAPTION, 3) => (Kind::Caption(Button::Restore), common | CHECKED),
+        (DFC_CAPTION, 4) => (Kind::Caption(Button::Help), common | CHECKED),
         (DFC_MENU, 0) => (Kind::Menu(Mark::Arrow), one?),
         (DFC_MENU, 1) => (Kind::Menu(Mark::Check), one?),
         (DFC_MENU, 2) => (Kind::Menu(Mark::Bullet), one?),
@@ -229,7 +251,7 @@ pub fn frame(control: Control, rect: [i32; 4]) -> Option<Frame> {
         MONO
     } else if flags & FLAT_STATE != 0 {
         FLAT
-    } else if kind == Kind::Push {
+    } else if matches!(kind, Kind::Push | Kind::Caption(_)) {
         SOFT
     } else {
         0
@@ -248,6 +270,7 @@ pub fn frame(control: Control, rect: [i32; 4]) -> Option<Frame> {
     let glyphs = match kind {
         Kind::Push | Kind::Grip { .. } | Kind::Check { .. } | Kind::Radio | Kind::Menu(_) => Vec::new(),
         Kind::Arrow(toward) => arrow(toward, flags, rect)?,
+        Kind::Caption(button) => inked(&caption::symbol(button, rect)?, flags),
     };
     Some(Frame { fills: face.fills, checker, glyphs, rect: face.rect, done, stamp: None })
 }
@@ -261,31 +284,4 @@ fn mark(third: Option<bool>, flags: u32, rect: [i32; 4]) -> Option<Frame> {
         None => radio::frame(flags, place),
     };
     drawn.map(|drawn| Frame { rect, ..drawn })
-}
-
-/// 矢印の三角の塗り。
-fn arrow(toward: Toward, flags: u32, rect: [i32; 4]) -> Option<Vec<([i32; 4], u8)>> {
-    let [left, top, right, bottom] = rect;
-    let side = right.saturating_sub(left).min(bottom.saturating_sub(top));
-    if side > glyph::MOST_SIDE {
-        return None;
-    }
-    let inactive = flags & INACTIVE != 0;
-    let passes: &[(i32, u8)] = if inactive {
-        &[(1, HILIGHT), (0, SHADOW)]
-    } else if flags & HOT != 0 {
-        &[(0, HOTLIGHT)]
-    } else if flags & PUSHED != 0 {
-        &[(1, TEXT)]
-    } else {
-        &[(0, TEXT)]
-    };
-    let runs = glyph::runs(toward, Rect { left, top, right, bottom });
-    let mut fills = Vec::with_capacity(runs.len().saturating_mul(passes.len()));
-    for &(by, color) in passes {
-        for run in &runs {
-            fills.push(([run.left.saturating_add(by), run.top.saturating_add(by), run.right.saturating_add(by), run.bottom.saturating_add(by)], color));
-        }
-    }
-    Some(fills)
 }

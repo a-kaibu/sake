@@ -50,6 +50,10 @@ impl Painting for World {
         Ok(placed.into_iter().map(|placed| Step::Fill(placed, Box::new(Source::Solid(blend::solid([Real::ONE; 4], Real::ONE))))).collect())
     }
 
+    fn undrawable(&self, _: u32) -> bool {
+        false
+    }
+
     fn pictured(&self, bitmap: u32) -> Result<(&Image, [Real; 2]), D2d1Case> {
         if bitmap != BRUSH.0 {
             return Err(D2d1Case::NotObject);

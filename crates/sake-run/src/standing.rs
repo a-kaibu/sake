@@ -15,6 +15,8 @@ pub struct Standing {
     streams: BTreeMap<SoundStream, Stream>,
     /// 左右の音の大きさ (変えていなければ `None`)。
     volume: Option<(u16, u16)>,
+    /// 終端の音量の左右の倍率 (変えていなければ無い)。
+    loudness: Option<(u32, u32)>,
     pages: BTreeMap<PageView, Opened>,
 }
 
@@ -55,6 +57,7 @@ impl Standing {
                 self.streams.remove(stream);
             }
             Output::Sound(Sound::Volume { left, right }) => self.volume = Some((*left, *right)),
+            Output::Sound(Sound::Loudness { left, right }) => self.loudness = Some((*left, *right)),
             Output::Page(Page::Open { view, place }) => {
                 self.pages.insert(*view, Opened { place: *place, loaded: None });
             }
@@ -80,6 +83,9 @@ impl Standing {
         let mut outputs = Vec::new();
         if let Some((left, right)) = self.volume {
             outputs.push(Output::Sound(Sound::Volume { left, right }));
+        }
+        if let Some((left, right)) = self.loudness {
+            outputs.push(Output::Sound(Sound::Loudness { left, right }));
         }
         for (&stream, playing) in &self.streams {
             match playing {
@@ -139,6 +145,7 @@ mod tests {
             Output::Sound(Sound::Close { stream: closed }),
             Output::Sound(song),
             Output::Sound(Sound::Volume { left: 10, right: 20 }),
+            Output::Sound(Sound::Loudness { left: 30, right: 40 }),
             Output::Page(Page::Open { view: page, place: PLACE }),
             Output::Page(Page::Open { view: gone, place: PLACE }),
             Output::Page(Page::Load { view: page, at: at(2), html: vec![8] }),
@@ -153,6 +160,7 @@ mod tests {
             again,
             [
                 Output::Sound(Sound::Volume { left: 10, right: 20 }),
+                Output::Sound(Sound::Loudness { left: 30, right: 40 }),
                 Output::Sound(Sound::Open { stream: samples, format }),
                 Output::Sound(Sound::Speed { stream: samples, speed }),
                 Output::Sound(Sound::Music { stream: music, at: at(4), from: Duration::from_nanos(1_000_000_005), file: vec![7] }),
@@ -184,6 +192,7 @@ mod tests {
             (stream(), speed).prop_map(|(stream, speed)| Sound::Speed { stream, speed }),
             stream().prop_map(|stream| Sound::Close { stream }),
             (any::<u16>(), any::<u16>()).prop_map(|(left, right)| Sound::Volume { left, right }),
+            (any::<u32>(), any::<u32>()).prop_map(|(left, right)| Sound::Loudness { left, right }),
         ];
         let page = prop_oneof![
             (view(), place()).prop_map(|(view, place)| Page::Open { view, place }),

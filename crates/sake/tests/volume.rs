@@ -30,7 +30,7 @@ mod volume {
             .iter()
             .filter_map(|sound| match sound {
                 Sound::Volume { left, right } => Some(u32::from(*left) | u32::from(*right) << 16),
-                Sound::Open { .. } | Sound::Play { .. } | Sound::Music { .. } | Sound::Speed { .. } | Sound::Close { .. } => None,
+                Sound::Open { .. } | Sound::Play { .. } | Sound::Music { .. } | Sound::Speed { .. } | Sound::Close { .. } | Sound::Loudness { .. } => None,
             })
             .collect();
         assert!(heard.len() > 20);

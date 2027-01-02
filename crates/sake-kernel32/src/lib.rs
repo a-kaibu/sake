@@ -98,7 +98,6 @@ mod pointer;
 mod processor;
 pub mod resname;
 mod semaphore;
-pub mod shellfile;
 pub mod sakecrt;
 mod steps;
 pub mod sortkey;

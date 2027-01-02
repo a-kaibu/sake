@@ -2,13 +2,13 @@ use proptest::prelude::*;
 use sake_geom::Size;
 use sake_raster::gdi::region::Area;
 
-use super::{Cell, ListView, Painting, Resumed, Stale, Waiting, changed, deferred, repaints, resumed};
+use super::{Cell, Ensuring, Redraw, ListView, Painting, Resumed, Stale, Waiting, changed, deferred, repaints, resumed};
 use crate::listview::face::keeps_picture;
 use crate::listview::rows::{Column, Row};
 
 /// 高さ 17 の行の一覧。
 fn list(items: u32) -> ListView {
-    let column = Column { text: Vec::new(), width: 100, format: 0 };
+    let column = Column { text: Vec::new(), width: 100, format: 0, subitem: 0 };
     let rows = (0..items).map(|_| Row { cells: Vec::new(), state: 0, param: 0, image: 0 }).collect();
     ListView { columns: vec![column.clone(), column], rows, header: 17, line: 17, top: Some(0), ..ListView::default() }
 }
@@ -81,6 +81,28 @@ proptest! {
         for cell in cells {
             let row = i64::from(list.view(200).row_top(cell.item));
             prop_assert_eq!(kept.contains(&cell), top < row.saturating_add(17) && top.saturating_add(height) > row);
+        }
+    }
+
+    #[test]
+    fn a_shown_list_never_scrolls(top in 0_u32..8, item in 0_u32..12, height in 20_u32..200, visible: bool, drawing: bool) {
+        let mut list = list(10);
+        list.top = Some(top);
+        if !drawing {
+            list.redraw = Redraw::Off(Vec::new());
+        }
+        let view = list.view(height);
+        let got = list.ensure(Ensuring { item, height, visible });
+        let moves = view.shown(item) != view.top;
+        if item >= 10 {
+            prop_assert_eq!(got, Ok(false));
+            prop_assert_eq!(list.top, Some(top));
+        } else if visible && drawing && moves {
+            prop_assert!(got.is_err());
+            prop_assert_eq!(list.top, Some(top));
+        } else {
+            prop_assert_eq!(got, Ok(true));
+            prop_assert_eq!(list.top, Some(view.shown(item)));
         }
     }
 }

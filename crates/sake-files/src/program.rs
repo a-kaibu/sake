@@ -12,7 +12,8 @@ use crate::open::stored;
 use crate::processes::Process;
 use crate::shown::{Device, Kind, Shown};
 use crate::store::Store;
-use crate::tree::{Fixed, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, RIGHTS, Told};
+use crate::tree::Listing;
+use crate::tree::{Fixed, Ipc, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, RIGHTS, Told};
 
 /// `/proc/<番号>` の `cmdline` と `stat` の権限 (誰でも読める)。
 const TOLD_RIGHTS: u16 = 0o444;
@@ -130,10 +131,14 @@ impl<S: Store> Files<S> {
         self.reveal(self.tree.process(), system)?;
         self.expose(b"/proc/self", NewBody::Magic(Magic::Current), (system, RIGHTS), system)?;
         self.expose(b"/proc/thread-self", NewBody::Magic(Magic::CurrentThread), (system, RIGHTS), system)?;
-        for (name, told) in [(&b"/proc/meminfo"[..], Told::Memory), (b"/proc/uptime", Told::Uptime), (b"/proc/cpuinfo", Told::Processors), (b"/proc/loadavg", Told::Load), (b"/proc/stat", Told::Statistics), (b"/proc/modules", Told::Fixed(Fixed::Modules)), (b"/proc/version", Told::Fixed(Fixed::Version)), (b"/proc/filesystems", Told::Fixed(Fixed::Filesystems)), (b"/proc/partitions", Told::Fixed(Fixed::Partitions))] {
+        for (name, told) in [(&b"/proc/meminfo"[..], Told::Memory), (b"/proc/uptime", Told::Uptime), (b"/proc/cpuinfo", Told::Processors), (b"/proc/loadavg", Told::Load), (b"/proc/stat", Told::Statistics), (b"/proc/vmstat", Told::Paging), (b"/proc/modules", Told::Fixed(Fixed::Modules)), (b"/proc/version", Told::Fixed(Fixed::Version)), (b"/proc/filesystems", Told::Fixed(Fixed::Filesystems)), (b"/proc/partitions", Told::Fixed(Fixed::Partitions))] {
             self.expose(name, NewBody::Told(told), (system, TOLD_RIGHTS), system)?;
         }
         self.show_settings(system)?;
+        self.expose(b"/proc/sysvipc", NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
+        for (name, list) in [(&b"/proc/sysvipc/msg"[..], Ipc::Messages), (b"/proc/sysvipc/sem", Ipc::Semaphores), (b"/proc/sysvipc/shm", Ipc::Segments)] {
+            self.expose(name, NewBody::Told(Told::Listed(list)), (system, TOLD_RIGHTS), system)?;
+        }
         self.expose(b"/proc/net", NewBody::Link(b"self/net".as_slice().into()), (system, RIGHTS), system)?;
         self.expose(b"/proc/mounts", NewBody::Link(b"self/mounts".as_slice().into()), (system, RIGHTS), system)
     }
@@ -209,9 +214,10 @@ impl<S: Store> Files<S> {
         }
     }
 
-    /// `/proc` の下に、プロセス `process` の `fd` のディレクトリを置く。
-    pub(super) fn expose_descriptors(&mut self, path: &[u8], process: Process, (system, owner): (Identity, Identity)) -> Answer<()> {
-        self.tree.plant_descriptors(&self.rules, path, process, system, owner)
+    /// `/proc` の下の `inner` に、プロセス `process` の `fd` と `fdinfo` のディレクトリを置く。`fdinfo` の節を返す。
+    pub(super) fn expose_descriptors(&mut self, inner: &[u8], process: Process, (system, owner): (Identity, Identity)) -> Answer<NodeId> {
+        self.tree.plant_descriptors(&self.rules, &[inner, b"/fd".as_slice()].concat(), (process, Listing::Links), system, owner)?;
+        self.tree.plant_descriptors(&self.rules, &[inner, b"/fdinfo".as_slice()].concat(), (process, Listing::Details), system, owner)
     }
 
     /// `/proc` の下に一つ置く。

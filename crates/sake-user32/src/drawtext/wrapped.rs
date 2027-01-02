@@ -1,5 +1,5 @@
-//! 長方形の幅で折り返して字を描く DrawTextA (Castle of the Winds の知らせの文。旗は DT_WORDBREAK | DT_EXPANDTABS と、DT_NOCLIP・
-//! DT_NOPREFIX)。
+//! 長方形の幅で折り返して字を描く DrawTextA (Castle of the Winds の知らせの文。旗は DT_WORDBREAK と、DT_EXPANDTABS・
+//! DT_NOCLIP・DT_NOPREFIX)。
 //!
 //! CI の Windows (コードページ 1252、guest/wrapdraw.golden) で測った規則:
 //! - 答えは描いた行の数 × tmHeight。長方形は変えず、描けば最後のエラーは 0。長さ 0 は 0、長さ -1 の空の文字列は 1 を返して何も変えない。
@@ -9,7 +9,7 @@
 
 use sake_geom::Point;
 use sake_user32_core::drawtext::wrap::{self, paragraph::{Height, Item, backgrounds, kept, paragraph}};
-use sake_user32_core::drawtext::{Align, Metrics, Piece, TabStep, pieces};
+use sake_user32_core::drawtext::{Align, Metrics, Piece, TabStep, Tabs, pieces};
 use super::super::User;
 use super::super::needs::{self, text_letter};
 use super::caption::{API, painted, shapes};
@@ -34,20 +34,22 @@ pub(super) struct Style {
     clipped: bool,
     /// `&` を印と読むか。
     marks: bool,
+    /// タブの扱い。
+    tabs: Tabs,
 }
 
 /// 旗 `flags` の読み方。
 ///
 /// # 契約
-/// - 拒む: DT_WORDBREAK | DT_EXPANDTABS が揃わないか、DT_NOCLIP と DT_NOPREFIX の他のビットのある旗は `None`
-/// - 後: DT_NOCLIP が無ければ切り、DT_NOPREFIX が無ければ印がある @test(sake::guests wrapdraw::the_default_host_matches_windows)
+/// - 拒む: DT_WORDBREAK が無いか、DT_EXPANDTABS・DT_NOCLIP・DT_NOPREFIX の他のビットのある旗は `None`
+/// - 後: DT_NOCLIP が無ければ切り、DT_NOPREFIX が無ければ印があり、DT_EXPANDTABS が無ければタブは幅の無い空白 @test(sake::guests wrapdraw::the_default_host_matches_windows)
 #[must_use]
 #[flux_rs::spec(fn(u32) -> Option<Style>)]
 pub(super) const fn style_of(flags: u32) -> Option<Style> {
-    if flags & !(NO_CLIP | NO_PREFIX) != WORD_BREAK | EXPAND_TABS {
+    if flags & !(NO_CLIP | NO_PREFIX | EXPAND_TABS) != WORD_BREAK {
         return None;
     }
-    Some(Style { clipped: flags & NO_CLIP == 0, marks: flags & NO_PREFIX == 0 })
+    Some(Style { clipped: flags & NO_CLIP == 0, marks: flags & NO_PREFIX == 0, tabs: Tabs::of(flags) })
 }
 
 /// DC `dc` の書体で幅を測った、並び `text` の一つ分ずつ。
@@ -55,14 +57,17 @@ pub(super) const fn style_of(flags: u32) -> Option<Style> {
 /// # 契約
 /// - 拒む: 測っていない文字
 /// - 後: 上から順の一つ分 @test(sake::guests wrapdraw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Ctx<User>, u32, &[u16], bool) -> Result<Vec<Item>, End>)]
-fn items(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool) -> Result<Vec<Item>, End> {
+#[flux_rs::spec(fn(&Ctx<User>, u32, &[u16], (bool, Tabs)) -> Result<Vec<Item>, End>)]
+fn items(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], (marks, tabs): (bool, Tabs)) -> Result<Vec<Item>, End> {
     let mut items = Vec::with_capacity(text.len());
     let mut kerns = super::kerns(ctx, API, dc, text, marks)?;
     for next in pieces(text, marks) {
         items.push(match next {
             Piece::Break => Item::Break,
-            Piece::Tab => Item::Tab,
+            Piece::Tab => match tabs {
+                Tabs::Expanded => Item::Tab,
+                Tabs::Bare => Item::Gap,
+            },
             Piece::Mark => Item::Mark,
             Piece::Letter(letter) => Item::Letter { letter, width: text_letter(ctx, API, dc, letter)?, kern: kerns.take(), class: wrap::class_of(letter).map_err(|why| refused(API, why))? },
         });
@@ -76,7 +81,7 @@ fn items(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool) -> Result<
 /// - 拒む: TA_* のある DC、幅か高さの無い長方形、[`items`] と [`paragraph`] の拒むもの、文字集合に無い文字
 /// - 後: このファイルの頭の規則の答えと絵 @test(sake::guests wrapdraw::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Style, Hgdi, (&[u8], [i32; 4]), (i32, i32)) -> Result<Reply, End>)]
-pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, Style { clipped, marks }: Style, dc: Hgdi, (bytes, sides): (&[u8], [i32; 4]), (height, average): (i32, i32)) -> Result<Reply, End> {
+pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, Style { clipped, marks, tabs }: Style, dc: Hgdi, (bytes, sides): (&[u8], [i32; 4]), (height, average): (i32, i32)) -> Result<Reply, End> {
     let turned_down = |case: User32Case| unsupported(API, case);
     let [left, top, right, bottom] = sides.map(i64::from);
     let width = sake_user32_core::extents::width_between(Point { x: sides[0], y: sides[2] }).filter(|width| *width > 0 && bottom > top).ok_or(turned_down(User32Case::UnmeasuredDrawTextRoom))?;
@@ -84,7 +89,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, Style { clipped, marks }: Style,
     let letterless = || turned_down(User32Case::UnreadableDrawText);
     let units = codepage::wide(bytes, code_page).ok_or_else(letterless)?;
     let step = TabStep::of(average).ok_or_else(|| turned_down(User32Case::DrawTextTooLong))?;
-    let items = items(ctx, dc.0, &units, marks)?;
+    let items = items(ctx, dc.0, &units, (marks, tabs))?;
     let mut lines = paragraph(&items, width, step).map_err(|why| refused(API, why))?;
     let room = Area { left, top, right, bottom };
     lines.truncate(kept(lines.len(), room, Height { height: i64::from(height), clipped }));
