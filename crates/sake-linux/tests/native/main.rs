@@ -23,11 +23,12 @@ mod resources;
 mod memory;
 mod programs;
 mod ptrace;
+mod seccomp;
 mod segments;
 mod signals;
+mod timers;
 mod uring;
 mod x86_64;
-
 use self::on_sake::{Seen, Start, jit, on, reading, sliced};
 use self::program::fixed;
 use self::real::{Finish, Tried};
@@ -161,11 +162,6 @@ fn event_counters_match_linux() {
 }
 
 #[test]
-fn timers_ring_like_linux() {
-    place(linux::CAUGHT).unwrap().compare(&["timers"], &[]).unwrap();
-}
-
-#[test]
 fn usage_is_counted_like_linux() {
     place(linux::CAUGHT).unwrap().compare(&["counted"], &[]).unwrap();
 }
@@ -192,6 +188,8 @@ fn processes_do_not_depend_on_where_the_turns_change() {
     let mut scenes: Vec<(&[&str], &[u8])> = plain.into_iter().map(|scene| (scene, &[][..])).collect();
     scenes.push((&["fed"], b"abcde"));
     scenes.push((&["shared_files"], b""));
+    scenes.push((&["descriptor_timers"], b""));
+    scenes.push((&["signal_descriptors"], b""));
     for (arguments, input) in scenes {
         agrees_across_turns(&process, arguments, input).unwrap();
     }

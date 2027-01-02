@@ -12,7 +12,7 @@ use crate::pe::{Export, Image, Import, Symbol};
 use crate::win::flat::First;
 use crate::win::exports::{Exported, by_ordinal};
 use crate::win::kernel32::library::{module_file, module_stem};
-use crate::win::modules::file_name;
+use sake_kernel32_core::ledger::names::file_name;
 use crate::win::{Env, GateTarget, Windows, peb, state, userland};
 
 /// 置いた x64 の kernelbase.dll の、".dll" を外した名前。
@@ -52,7 +52,7 @@ impl Windows {
             return Err(End::Unsupported(Unsupported::Import { module, symbol }));
         }
         // import した DLL は読み込まれている (32 ビットの [`Windows::bind`] と同じ)。
-        self.imported_table(crate::win::kernel32::dynamic::apiset_host(&module).absent(Absent::NotFound, &module));
+        self.imported_table(sake_kernel32_core::ledger::routes::apiset_host(&module).absent(Absent::NotFound, &module));
         self.wide_gate(module, symbol)
     }
 

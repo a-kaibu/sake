@@ -40,7 +40,7 @@ const EXPAND: u32 = 2;
 
 /// 知らせの送り主。
 pub(super) const fn header(hwnd: u32, facts: Facts, code: u32) -> Header {
-    Header { from: hwnd, id: facts.id, code }
+    Header { from: hwnd, id: facts.id, code, word: facts.word }
 }
 
 /// 親へ `block` を知らせる。

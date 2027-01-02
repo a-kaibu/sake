@@ -39,6 +39,8 @@ pub struct Held {
     pub combo: u32,
     /// 中の Edit。
     pub edit: u32,
+    /// 作るときに中の窓に持たせたフォント (WM_GETFONT の答え)。
+    pub font: u32,
     /// CBEM_SETIMAGELIST の画像の並び (0 は無い)。
     pub images: u32,
     /// CBEM_SETEXTENDEDSTYLE の旗。
@@ -84,6 +86,10 @@ pub enum Request {
     Unframe(Hwnd),
     /// 中のコンボボックスと Edit を作る。
     Inner(Hwnd),
+    /// 中の窓のフォント (Segoe UI -12) を作る。
+    Font,
+    /// [`Request::Font`] のフォントを消す。
+    DeleteFont(u32),
     /// クライアントの幅。
     Width(Hwnd),
     /// 中のコンボボックスと Edit を置く。
@@ -185,6 +191,16 @@ pub enum Next {
     Versioned(Hwnd, Hwnd),
     /// 中を作った。値はウィンドウ、親、版 6 か。
     Inned(Hwnd, Hwnd, bool),
+    /// フォントを作った。値はウィンドウと親。
+    Fonted(Hwnd, Hwnd),
+    /// コンボボックスに WM_SETFONT が戻った。値はウィンドウと親。
+    ComboFonted(Hwnd, Hwnd),
+    /// Edit に WM_SETFONT が戻った。値はウィンドウと親。
+    EditFonted(Hwnd, Hwnd),
+    /// Edit の余白を置いた。値はウィンドウと親。
+    EditSpaced(Hwnd, Hwnd),
+    /// フォントを消した。値は WM_DESTROY のウィンドウ、wParam、lParam。
+    Unfonted(Hwnd, u32, u32),
     /// 親の WM_NOTIFYFORMAT が戻った。
     Notified(Hwnd),
     /// WM_COMMAND の相手を尋ねた。値はウィンドウと wParam。

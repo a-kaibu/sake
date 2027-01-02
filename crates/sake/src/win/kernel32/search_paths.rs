@@ -4,7 +4,6 @@ use sake_winapi::step::Halt;
 pub use sake_winfiles::searchpath::{SearchPaths, find, need_current_directory_for_exe_path_a, need_current_directory_for_exe_path_w, search_path_a, search_path_w, standard_dirs, system_dirs};
 
 use crate::host::HostPath;
-use crate::win::Windows;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::look::kind_of;
@@ -13,7 +12,7 @@ use crate::win::kernel32::path::Ending;
 /// 一覧の DLL のうち、システムのディレクトリでなく `C:\Windows` にあるもの (TWAIN のデータソースの管理者)。
 const IN_WINDOWS: &str = "twain_32.dll";
 
-/// 道筋 `path` が、Windows 実機のシステムのディレクトリに在る DLL ([`Windows::present_dll`]) か。
+/// 道筋 `path` が、Windows 実機のシステムのディレクトリに在る DLL ([`sake_winload::known::present`]) か。
 ///
 /// # 契約
 /// - 後: `C:\Windows\System32` か `C:\Windows\SysWOW64` のすぐ下の、[`IN_WINDOWS`] でない一覧の名前か、`C:\Windows` のすぐ下の [`IN_WINDOWS`] なら真 (どれも大文字と小文字を区別しない) @test(sake::guests searchpath::the_default_host_matches_windows) @test(system_dlls_live_in_their_directories)
@@ -21,7 +20,7 @@ fn is_system_dll(path: &HostPath) -> bool {
     let Some(parts) = path.parts().iter().map(|part| part.as_str().map(str::to_ascii_lowercase)).collect::<Option<Vec<String>>>() else { return false };
     match parts.iter().map(String::as_str).collect::<Vec<&str>>().as_slice() {
         ["windows", file] => *file == IN_WINDOWS,
-        ["windows", "system32" | "syswow64", file] => *file != IN_WINDOWS && Windows::present_dll(file),
+        ["windows", "system32" | "syswow64", file] => *file != IN_WINDOWS && sake_winload::known::present(file),
         _ => false,
     }
 }

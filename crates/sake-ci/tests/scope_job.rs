@@ -19,3 +19,20 @@ fn a_selection_that_runs_too_long_fails_the_run() {
     assert!(step + 3 <= job, "段の制限 {step} 分は、準備の分を残してジョブの制限 {job} 分より短くする");
     assert_eq!(limits(&WORKFLOW.replace("        timeout-minutes: 12\n", "")), None);
 }
+
+/// 道具を最適化せずに作ると、制限の内に選び終わらない。
+#[test]
+fn the_selecting_tool_is_built_optimized() {
+    let tools = include_str!("../../../.github/actions/tools/action.yml");
+    assert!(tools.contains("cargo build --release ") && tools.contains("/tools-build/release/"));
+    assert!(tools.contains("'.github/actions/tools/action.yml') }}"), "作り方を変えたら、前に作ったものを使わない");
+}
+
+/// cache は公開のリポジトリでは誰の PR からも読めるので、Microsoft のファイルを入れない。
+#[test]
+fn nothing_kept_for_the_next_run_holds_microsoft_fonts() {
+    assert!(sake_guestbuild::fonts::FOLDER.starts_with("target/"), "cache に残すのは target/ の全て");
+    let keep = include_str!("../../../.github/actions/keep/action.yml");
+    let (before, _) = keep.split_once("actions/cache/save").unwrap();
+    assert!(before.contains(&format!("run: rm -rf {}\n", sake_guestbuild::fonts::FOLDER)), "残す前に消す");
+}

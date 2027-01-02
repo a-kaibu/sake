@@ -94,6 +94,8 @@ pub enum Wanting {
         /// DXGI_FORMAT。
         format: u32,
     },
+    /// 面のビットマップの今の画素を、描く源として読む。
+    Snapshot(u32),
     /// 物 `maker` と同じ装置の、面を持たないビットマップを作る。
     Plain {
         /// 物。

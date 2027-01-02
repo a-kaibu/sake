@@ -58,12 +58,13 @@ pub(super) const fn style_of(flags: u32) -> Option<Style> {
 #[flux_rs::spec(fn(&Ctx<User>, u32, &[u16], bool) -> Result<Vec<Item>, End>)]
 fn items(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool) -> Result<Vec<Item>, End> {
     let mut items = Vec::with_capacity(text.len());
+    let mut kerns = super::kerns(ctx, API, dc, text, marks)?;
     for next in pieces(text, marks) {
         items.push(match next {
             Piece::Break => Item::Break,
             Piece::Tab => Item::Tab,
             Piece::Mark => Item::Mark,
-            Piece::Letter(letter) => Item::Letter { letter, width: text_letter(ctx, API, dc, letter)?, class: wrap::class_of(letter).map_err(|why| refused(API, why))? },
+            Piece::Letter(letter) => Item::Letter { letter, width: text_letter(ctx, API, dc, letter)?, kern: kerns.take(), class: wrap::class_of(letter).map_err(|why| refused(API, why))? },
         });
     }
     Ok(items)

@@ -2,6 +2,7 @@
 
 use proptest::prelude::*;
 
+use super::dash::*;
 use super::ends::*;
 use super::*;
 use sake_winapi::args::GpBrush;
@@ -66,6 +67,34 @@ proptest! {
     }
 
     #[test]
+    fn the_dashes_are_read_and_changed(style in 0_u32..8, lengths in proptest::collection::vec(0.5_f32..4.0, 1..5), offset: u32, wanted in 0_u32..6) {
+        let mut world = World { made: 0, pens: BTreeMap::new(), brushes: BTreeMap::new(), memory: Mapped::new(&[0; PLACES]) };
+        let Some(pen) = Pen::of(Spec { color: 1, width: Real::ONE, unit: 2 }) else { return Ok(()) };
+        world.pens.insert(1, pen);
+        let (pen, out) = (GpPen(1), Va::new(BASE));
+        let ok = || Ok(status(Status::Ok));
+        prop_assert_eq!(set_dash_style(world.state(true), (pen, EnumNumber(style))), ok());
+        prop_assert_eq!(set_dash_offset(world.state(true), (pen, EnumNumber(offset))), ok());
+        let mut dash = sake_gdiplus_rules::pen::dash::Dash::SOLID;
+        dash.set_style(style);
+        dash.set_offset(offset);
+        prop_assert_eq!(world.pens.get(&1).map(|found| found.dash.clone()), Some(dash));
+        for (index, length) in lengths.iter().enumerate() {
+            let at = u32::try_from(index).map_or(0, |index| BASE.saturating_add(index.saturating_mul(4)));
+            prop_assert!(world.memory.put_words(at, &[length.to_bits()]).is_some());
+        }
+        let count: u32 = sake_num::Clamped::clamped(lengths.len());
+        prop_assert_eq!(set_dash_array(world.state(true), (pen, out, EnumNumber(count))), ok());
+        prop_assert_eq!(set_dash_array(world.state(true), (pen, out, EnumNumber(0))), Ok(status(Status::InvalidParameter)));
+        for get in [get_dash_style, get_dash_count, get_dash_offset] {
+            prop_assert_eq!(get(world.state(true), (pen, out)), ok());
+            prop_assert_eq!(get(world.state(true), (pen, Va::new(0))), Ok(status(Status::InvalidParameter)));
+        }
+        let told = get_dash_array(world.state(true), (pen, out, EnumNumber(wanted)));
+        prop_assert_eq!(told, Ok(status(if wanted <= count { Status::Ok } else { Status::InvalidParameter })));
+    }
+
+    #[test]
     fn a_pen_is_made_and_deleted(color: u32, width: u32, unit in 0_u32..8) {
         let width = Real::from_bits(width);
         let arguments = |out: u32| (Color(color), width, EnumNumber(unit), Va::new(out));
@@ -74,7 +103,7 @@ proptest! {
         prop_assert_eq!(create_pen(world.state(true), arguments(0)), Ok(status(Status::InvalidParameter)));
         let expected = Pen::of(Spec { color, width, unit });
         let unwritable = create_pen(world.state(true), arguments(1));
-        prop_assert_eq!(unwritable, expected.map_or(Ok(status(Status::InvalidParameter)), |_| Err(fault())));
+        prop_assert_eq!(unwritable, expected.as_ref().map_or(Ok(status(Status::InvalidParameter)), |_| Err(fault())));
         prop_assert!(world.pens.is_empty() && world.made == 0);
         let made = create_pen(world.state(true), arguments(BASE));
         if let Some(pen) = expected {

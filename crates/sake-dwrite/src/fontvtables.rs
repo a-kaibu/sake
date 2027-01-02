@@ -15,6 +15,7 @@ use sake_dwrite_core::giving::calls::{AllMatches, CollectionOfList, FamilyOfColl
 use sake_dwrite_core::fonts::calls::{GetInformationalStrings, has_character};
 use sake_dwrite_core::collections::{find_family_name, get_font_family_count, get_font_family_model, get_metrics, get_simulations, get_stretch, get_style, get_weight, is_symbol_font};
 use sake_dwrite_core::outline::calls::GetGlyphRunOutline;
+use sake_dwrite_core::newer::glyphs::{get_design_glyph_advances, get_kerning_pair_adjustments, has_kerning_pairs};
 use sake_dwrite_core::newer::calls::{get_metrics1, get_panose, has_character_now, is_monospaced};
 use sake::win::api::{Dll, api};
 use sake::win::ole32::com::{Interface, Slot};
@@ -144,10 +145,10 @@ pub static IDWRITEFONTFACE7: Interface = Interface {
         Slot::Missing("IDWriteFontFace1::GetCaretMetrics"),
         Slot::Missing("IDWriteFontFace1::GetUnicodeRanges"),
         Slot::Api(api!(Dwrite, "IDWriteFontFace1::IsMonospacedFont", pure(glyphs) is_monospaced)),
-        Slot::Missing("IDWriteFontFace1::GetDesignGlyphAdvances"),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace1::GetDesignGlyphAdvances", pure(glyphs) get_design_glyph_advances)),
         Slot::Missing("IDWriteFontFace1::GetGdiCompatibleGlyphAdvances"),
-        Slot::Missing("IDWriteFontFace1::GetKerningPairAdjustments"),
-        Slot::Missing("IDWriteFontFace1::HasKerningPairs"),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace1::GetKerningPairAdjustments", pure(glyphs) get_kerning_pair_adjustments)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace1::HasKerningPairs", pure(glyphs) has_kerning_pairs)),
         Slot::Missing("IDWriteFontFace1::GetRecommendedRenderingMode"),
         Slot::Missing("IDWriteFontFace1::GetVerticalGlyphVariants"),
         Slot::Missing("IDWriteFontFace1::HasVerticalGlyphVariants"),

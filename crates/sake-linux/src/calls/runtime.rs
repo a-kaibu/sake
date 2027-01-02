@@ -1,6 +1,5 @@
 //! C のランタイム (glibc) が始めに使うシステムコール: 乱数、資源の上限、名前、やり直せる区間。
 
-use sake_num::{Absent, OrAbsent as _};
 use sake_mem::guest::len64;
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
@@ -11,7 +10,6 @@ use crate::end::{Case, End, Signal, state};
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::Failure;
-use crate::thread::NAME;
 
 mod waiting;
 
@@ -19,10 +17,6 @@ pub use self::waiting::Futexes;
 pub(crate) use self::waiting::shared_key;
 
 /// 一度に作る乱数の長さ。
-/// 一番大きい権限の番号 (CAP_CHECKPOINT_RESTORE)。
-/// prctl の PR_SET_PTRACER の番号。
-const PTRACER: u32 = 0x5961_6d61;
-const LAST_CAPABILITY: u64 = 40;
 const RANDOM_PIECE: usize = 4096;
 /// getrandom の旗 (GRND_RANDOM・GRND_INSECURE) と、知っている旗の全て。
 const RANDOM: u32 = 2;
@@ -84,48 +78,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
         }
         Ok(0)
-    }
-
-    /// prctl(2)。
-    ///
-    /// # 契約
-    /// - 拒む: 触れられない番地なら EFAULT、無い権限の番号なら EINVAL、他の命令は扱わない使い方
-    /// - 後: 命令 15 は `at` の文字列を名前にし、命令 16 は名前の 16 バイトを `at` へ書く。命令 23 は、ある権限なら 1 @test(runtime_calls_match_linux)
-    /// - 失敗: 変えうる self.memory — スタックを伸ばすか前の部分を書いた後で断る
-    #[flux_rs::spec(fn(&mut Self, u32, u64) -> Result<u64, Failure>)]
-    pub(super) fn process_control(&mut self, command: u32, at: u64) -> Result<u64, Failure> {
-        match command {
-            // PR_SET_NAME。
-            15 => {
-                let mut text = [0; NAME - 1];
-                let copied = self.memory.copy_in(at, &mut text)?;
-                let read = text.get(..copied).ok_or_else(|| state("読めた名前の長さ"))?;
-                let name = read.split(|byte| *byte == 0).next().absent(Absent::Empty, &[]);
-                // 終わりの 0 か 15 バイト目より先に、触れられない番地に当たった。
-                if name.len() == copied && copied < text.len() {
-                    return Err(Errno::BadAddress.into());
-                }
-                self.thread.rename(name);
-                Ok(0)
-            }
-            // PR_GET_DUMPABLE。
-            3 => Ok(u64::from(self.thread.credentials().dumpable)),
-            // PR_SET_DUMPABLE。0 と 1 だけを受ける。
-            4 => match at {
-                0 | 1 => {
-                    self.thread.dump(at == 1);
-                    Ok(0)
-                }
-                _ => Err(Errno::Invalid.into()),
-            },
-            // PR_GET_NAME。
-            16 => if self.memory.copy_out(at, &self.thread.name())? < NAME { Err(Errno::BadAddress.into()) } else { Ok(0) },
-            // PR_SET_PTRACER は Yama のある Linux の命令で、sake には Yama が無い。
-            PTRACER => Err(Errno::Invalid.into()),
-            // PR_CAPBSET_READ。普通のプロセスの境界の集まりには全ての権限があり、無い番号は EINVAL (libcap が始めに調べる)。
-            23 => if at <= LAST_CAPABILITY { Ok(1) } else { Err(Errno::Invalid.into()) },
-            _ => Err(Failure::Unsupported(Case::ProcessControl)),
-        }
     }
 
     /// rseq(2)。CPU は一つで、区間の途中で他へ移ることは無い。

@@ -19,6 +19,7 @@
 //! - RoInitialize の種類は RO_INIT_SINGLETHREADED (0) と RO_INIT_MULTITHREADED (1) で、他は初期化していないスレッドで
 //!   E_INVALIDARG (最後のエラーは 0)。
 
+use sake_kernel32_core::ledger::deeds::{Deed, Deeds};
 use kome::ThreadId;
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::Flags;
@@ -51,6 +52,19 @@ pub trait Companions {
 
     /// どの DLL が読み込まれるか測っていないことをした。
     fn unmeasured(&mut self);
+}
+
+impl Companions for Deeds {
+    fn entered(&mut self, apartment: Apartment) {
+        self.mark(match apartment {
+            Apartment::Single => Deed::SingleApartment,
+            Apartment::Multi => Deed::MultiApartment,
+        });
+    }
+
+    fn unmeasured(&mut self) {
+        self.mark(Deed::Unmeasured);
+    }
 }
 
 /// 初期化の関数が借りる状態。

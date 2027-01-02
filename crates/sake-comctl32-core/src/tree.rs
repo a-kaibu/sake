@@ -67,7 +67,7 @@ pub struct Content {
     /// 子の申告。
     pub children: Declared,
     /// アプリの値 (lParam)。
-    pub param: u32,
+    pub param: u64,
     /// 名前の欄の幅 (書体で測った文字の幅と余白)。名前を問う項目は 0。
     pub width: i32,
 }

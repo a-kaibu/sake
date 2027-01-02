@@ -1,343 +1,85 @@
-//! ファイバー (kernel32 の `ConvertThreadToFiber`・`CreateFiber`・`SwitchToFiber` など): 一つのスレッドの上で、スタックと
-//! レジスタの組を切り替えて動かす。
-//!
-//! 切り替えで替わるのは、レジスタ、スタックの範囲と例外の登録 (スレッド環境の欄)、FLS の欄と、互換層がゲストの関数を呼んで
-//! いる途中の続き。最後のエラーと TLS はスレッドに残る。測った決まりは docs/measured/kernel32.md のファイバーの章。
-
-use sake_kernel32_core::memory::regions::At;
-use sake_kernel32_core::thread::fls::Turn;
-use sake_save::Save;
-use sake_ordered::BTreeMap;
+//! ファイバーを Windows の実行につなぐ。中身は [`sake_kernel32_core::thread::fiber`]。
 
 use kome::ThreadId;
-use sake_cpu::{Cpu, Reg, exec::MemFault};
+use sake_kernel32_core::exception::thread::Back;
+use sake_kernel32_core::thread::fiber::switch::{Switched, switch};
+use sake_kernel32_core::thread::fiber::{self, Fibered, Running};
+use sake_kernel32_core::thread::fls::Fls;
+use sake_winapi::step::Halt;
 
-use crate::end::{End, Touch, Violation};
-use crate::guest::Va;
-use crate::win::api::unsupported;
+use crate::end::{Broken, End};
+use crate::guest::{PageLen, Va};
+use crate::pe::StackSizes;
+use crate::win::api::At;
 use crate::win::callback::Saved;
-use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
-use crate::win::env::abi::{self};
-use crate::win::fault::violation;
-use crate::win::kernel32::{Kernel32, heap, needs};
-use crate::win::{Env, Frame, GATE_FIRST, NO_HANDLER, Reply, TEB_EXCEPTION_LIST, TEB_STACK_BASE, TEB_STACK_LIMIT, Windows, state};
+use crate::win::kernel32::vm::Origin;
+use crate::win::kernel32::{Kernel32, needs};
+use crate::win::step::{ended, stopped};
+use crate::win::{Env, Frame, Windows};
 
-/// スレッド環境の、今のファイバー (NT_TIB の FiberData) の場所。
-pub const TEB_FIBER: u32 = 0x10;
-/// ファイバーでないスレッドのその欄の値 (NT_TIB の Version)。
-pub(in crate::win) const NOT_A_FIBER: u32 = 0x1E00;
+/// プロセスのファイバー。眠る間、互換層がゲストの手続きを呼んでいる途中の続きを預かる。
+pub type Fibers = fiber::Fibers<Saved>;
 
-/// 切り替えが今のファイバーの記録に最初に書く欄の位置。ファイバーでないスレッドは、スレッド環境の欄の値にこれを足した番地への書き込みで違反する。
-const SAVED_FIRST: u32 = 0xB8;
+/// スレッドの状態が無い障害。
+const GONE: Halt = Halt::Broken(Broken::State("スレッドの状態が無い"));
 
-/// スレッド環境の、ファイバーごとに替わる欄の値。
-#[derive(Clone, Copy, Debug)]
-struct StackWords {
-    /// 例外の登録の連なりの先頭。
-    chain: u32,
-    top: u32,
-    limit: u32,
-    /// 今のファイバーの欄。
-    fiber: u32,
+/// 呼び出しの文脈を、ファイバーの関数の触る所にする。
+pub const fn fibered<'a, 'w, 'e>(ctx: &'a mut Ctx<'w, 'e, Kernel32>) -> &'a mut Ctx<'w, 'e, Kernel32> {
+    ctx
 }
 
-/// ファイバーのスタック。
-#[derive(Clone, Copy, Debug, Save)]
-pub struct Stack {
-    /// 確保の先頭 (放すときに使う)。
-    pub allocation: Va,
-    /// スレッド環境の StackBase (上の端)。
-    pub top: u32,
-    /// スレッド環境の StackLimit (下の端)。
-    pub limit: u32,
-}
+impl Fibered for Ctx<'_, '_, Kernel32> {
+    type Saved = Saved;
 
-/// x87 の制御の語と MXCSR。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Floats {
-    /// x87 の制御語。
-    pub x87: u16,
-    /// MXCSR。
-    pub sse: u16,
-}
-
-/// 眠っているファイバーの、続けるのに要るもの。
-#[derive(Debug, Save)]
-pub struct Asleep {
-    /// SwitchToFiber から戻った所の CPU の状態 (x87 と SSE の部分は使わない)。
-    cpu: Cpu,
-    /// 例外の登録の連なりの先頭。
-    chain: u32,
-    stack: Stack,
-    /// 呼び出し中のゲストの手続き。
-    callbacks: Vec<Saved>,
-}
-
-/// ファイバーがどこにいるか。
-#[derive(Debug, Save)]
-pub enum Place {
-    /// このスレッドの上で動いている。
-    Running(ThreadId),
-    /// 作ってから一度も動いていない。始める関数とその引数、スタック。
-    Fresh {
-        /// 始める関数の番地。
-        start: u32,
-        /// 関数に渡す値。
-        parameter: u32,
-        /// 確保したスタック。
-        stack: Stack,
-    },
-    /// 切り替えて離れた。
-    Asleep(Box<Asleep>),
-    /// 動いていたスレッドが終わった (スタックは無い)。
-    Ended,
-}
-
-/// 渡された番地のファイバーが、呼んだスレッドから見てどうあるか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Standing {
-    /// 呼んだスレッドの今のファイバー。
-    Current,
-    /// 眠っているか、まだ動いていない。
-    Ready,
-    /// 他のスレッドの上で動いている。
-    Elsewhere,
-    /// 動いていたスレッドが終わった。
-    Ended,
-}
-
-/// ファイバーを渡された関数のすること。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Act {
-    /// 続けるか、消す。
-    Go,
-    /// 今のファイバー自身 (切り替えは何もせず、消せばスレッドが終わる)。
-    Myself,
-    /// Windows で測っていないので止める。
-    Refuse,
-}
-
-impl Place {
-    /// スレッド `thread` から見たファイバーの様子。
-    ///
-    /// # 契約
-    /// - 後: 動いているなら `thread` の上か他のスレッドの上か、動いていないなら続けられるか終わったか @test(sake::guests fiber::the_default_host_matches_windows)
-    #[must_use]
-    pub fn standing(&self, thread: ThreadId) -> Standing {
-        match self {
-            Place::Running(runner) if *runner == thread => Standing::Current,
-            Place::Running(_) => Standing::Elsewhere,
-            Place::Fresh { .. } | Place::Asleep(_) => Standing::Ready,
-            Place::Ended => Standing::Ended,
-        }
-    }
-}
-
-/// `SwitchToFiber` のすること。
-///
-/// # 契約
-/// - 後: 続けられるファイバーだけ `Go`、今のファイバーは `Myself` @kani(fiber_acts)
-#[must_use]
-pub const fn switching(standing: Standing) -> Act {
-    match standing {
-        Standing::Current => Act::Myself,
-        Standing::Ready => Act::Go,
-        Standing::Elsewhere | Standing::Ended => Act::Refuse,
-    }
-}
-
-/// 一つのファイバー。
-#[derive(Debug, Save)]
-pub struct Fiber {
-    /// 制御の値を持つファイバーなら、眠る間の (まだ動いていなければ始めの) 値。
-    pub floats: Option<Floats>,
-    /// ファイバーの今の状態。
-    pub place: Place,
-}
-
-/// プロセスのファイバー。
-#[derive(Debug, Default, Save)]
-pub struct Fibers {
-    /// 記録の番地から。
-    pub known: BTreeMap<u32, Fiber>,
-    /// スレッドの上で今動いているファイバー。
-    pub current: BTreeMap<ThreadId, u32>,
-}
-
-impl Fibers {
-    /// `thread` の上で動いているファイバーの記録の番地。
-    ///
-    /// # 契約
-    /// - 拒む: ファイバーでなければ `None`
-    /// - 後: ファイバーにしたスレッドなら今のファイバー、他は `None` @test(sake::guests fiber::the_default_host_matches_windows)
-    #[must_use]
-    pub fn current(&self, thread: ThreadId) -> Option<u32> {
-        self.current.get(&thread).copied()
+    fn thread(&self) -> ThreadId {
+        Ctx::thread(self)
     }
 
-    /// 終わったスレッドの上で動いていたファイバーを、スタックの無いものにする (スタックはスレッドと一緒に放す)。
-    ///
-    /// # 契約
-    /// - 後: スレッドは今のファイバーを持たず、そのファイバーは `Ended` @test(sake::guests fiber::the_default_host_matches_windows)
-    pub(in crate::win) fn thread_exited(&mut self, thread: ThreadId) {
-        if let Some(record) = self.current.remove(&thread)
-            && let Some(fiber) = self.known.get_mut(&record)
-        {
-            fiber.place = Place::Ended;
-        }
+    fn environment(&self) -> Result<Va, Halt> {
+        self.core().threads.get(&Ctx::thread(self)).map(|entry| entry.teb).ok_or(GONE)
     }
-}
 
-/// FLS の後始末を終えた眠っているファイバーの、スタックと記録を放す。
-///
-/// # 契約
-/// - 拒む: 後始末の間にファイバーが動き始めたか消えたか、放せなければ `End`
-/// - 後: ファイバーは無く、スタックと記録は放してある @test(sake::guests fiber::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Reply, End>)]
-pub fn release(ctx: &mut Ctx<'_, '_, Kernel32>, record: u32) -> Result<Reply, End> {
-    const API: &str = "DeleteFiber";
-    let fiber = ctx.dll_mut().fibers.known.remove(&record).ok_or(unsupported(API, Kernel32Case::FiberUnknown))?;
-    match fiber.place {
-        Place::Running(_) => return Err(unsupported(API, Kernel32Case::FiberElsewhere)),
-        Place::Fresh { stack, .. } => needs::release(ctx, stack.allocation)?,
-        Place::Asleep(asleep) => needs::release(ctx, asleep.stack.allocation)?,
-        Place::Ended => {}
+    fn running(&mut self) -> Result<Running<'_, Saved>, Halt> {
+        let thread = Ctx::thread(self);
+        let entry = self.whole().0.core.threads.get_mut(&thread).ok_or(GONE)?;
+        Ok(Running { cpu: &mut entry.cpu, stack: &mut entry.stack, callbacks: &mut entry.callbacks })
     }
-    heap::return_bytes(ctx, record, "ファイバーの記録のブロックが無い")?;
-    Ok(Reply::Return(0))
-}
 
-/// 制御の値 `now` のスレッドを離れるファイバーの、眠る間に持つ値。`kept` は前に持っていた値。
-///
-/// # 契約
-/// - 後: 制御の値を持つファイバーなら `now`、他は `None` @kani(fiber_floats)
-const fn left_floats(kept: Option<Floats>, now: Floats) -> Option<Floats> {
-    match kept {
-        Some(_) => Some(now),
-        None => None,
+    fn fibers(&mut self) -> &mut Fibers {
+        &mut self.dll_mut().fibers
     }
-}
 
-/// 今の制御の値。
-const fn floats_of(cpu: &Cpu) -> Floats {
-    Floats { x87: cpu.fpu.control(), sse: cpu.sse.mxcsr_bits() }
+    fn fls(&mut self) -> &mut Fls<ThreadId> {
+        &mut self.dll_mut().fls
+    }
+
+    fn stack_sizes(&self) -> StackSizes {
+        self.core().stack
+    }
+
+    fn bottom(&self) -> u32 {
+        Windows::exception_gates().bottom
+    }
+
+    fn reserve(&mut self, len: PageLen) -> Result<Option<Va>, Halt> {
+        needs::allocate(self, len, Origin::Stack).map(Result::ok).map_err(stopped)
+    }
+
+    fn unmap(&mut self, allocation: Va) -> Result<(), Halt> {
+        needs::release(self, allocation).map_err(stopped)
+    }
 }
 
 impl Windows {
     /// スレッド `thread` を、今のファイバーから記録 `target` のファイバーへ切り替える。`frame` は SwitchToFiber から戻る枠。
-    ///
-    /// # 契約
-    /// - 前: `thread` は SwitchToFiber を呼んだスレッド @caller
-    /// - 拒む: 知らない番地・他のスレッドの上で動いているか終わったファイバーは `End`。スレッド環境かスタックに触れられなければ内部の不変条件の違反
-    /// - 後: 今のファイバーを `frame` で戻る所で眠らせ、`target` を眠った所か始める関数から続ける。今のファイバー自身ならそのまま戻る。ファイバーでないスレッドならアクセス違反を上げる @test(sake::guests fiber::the_default_host_matches_windows)
-    /// - 失敗: 変えうる env, self — スレッド環境に書いた後で止まる
-    /// - 順序: 今のファイバーを眠らせてから、次のファイバーを取り出す
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Frame, u32) -> Result<(), End>)]
-    pub(in crate::win) fn switch_fiber(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, target: u32) -> Result<(), End> {
-        const API: &str = "SwitchToFiber";
-        let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
-        let words = self.stack_words(env, teb)?;
-        let Some(from) = self.own.kernel32.fibers.current(thread) else {
-            return self.raise(env, thread, violation(frame.ret, Violation { addr: words.fiber.wrapping_add(SAVED_FIRST), access: Touch::Write }));
-        };
-        let place = &self.own.kernel32.fibers.known.get(&target).ok_or(unsupported(API, Kernel32Case::FiberUnknown))?.place;
-        match switching(place.standing(thread)) {
-            Act::Myself => return self.resume(env, thread, frame, 0),
-            Act::Refuse => return Err(unsupported(API, Kernel32Case::FiberElsewhere)),
-            Act::Go => {}
+    pub(in crate::win) fn switch_fiber(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, target: Va) -> Result<(), End> {
+        let Frame { ret, esp } = frame;
+        let mut ctx = Ctx::<Kernel32>::new(self, env, At { thread, eip: ret });
+        match switch(&mut ctx, Back { ret, esp }, target).map_err(|halt| ended("SwitchToFiber", halt))? {
+            Switched::Run => Ok(env.kernel.continue_thread(thread)?),
+            Switched::Stay => self.resume(env, thread, frame, 0),
+            Switched::Raise(exception) => self.raise(env, thread, exception),
         }
-        let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
-        let mut cpu = entry.cpu;
-        cpu.eip = frame.ret;
-        cpu.set_reg(Reg::Esp, frame.esp);
-        let stack = Stack { allocation: entry.stack, top: words.top, limit: words.limit };
-        let asleep = Asleep { cpu, chain: words.chain, stack, callbacks: std::mem::take(&mut entry.callbacks) };
-        let floats = floats_of(&entry.cpu);
-        let fibers = &mut self.own.kernel32.fibers;
-        let left = fibers.known.get_mut(&from).ok_or(state("今のファイバーが無い"))?;
-        left.place = Place::Asleep(Box::new(asleep));
-        left.floats = left_floats(left.floats, floats);
-        fibers.current.insert(thread, target);
-        let next = fibers.known.get_mut(&target).ok_or(state("次のファイバーが無い"))?;
-        let kept = next.floats;
-        let next = match std::mem::replace(&mut next.place, Place::Running(thread)) {
-            Place::Fresh { start, parameter, stack } => self.first_run(env, start, parameter, stack)?,
-            Place::Asleep(asleep) => *asleep,
-            Place::Running(_) | Place::Ended => return Err(state("次のファイバーが眠っていない")),
-        };
-        self.own.kernel32.fls.switch(thread, Turn { from, to: target });
-        self.show_stack(env, teb, target, &next)?;
-        let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
-        let (fs_base, gs_base) = (entry.cpu.fs_base, entry.cpu.gs_base);
-        entry.cpu.regs = next.cpu.regs;
-        entry.cpu.fs_base = fs_base;
-        entry.cpu.gs_base = gs_base;
-        if let Some(Floats { x87, sse }) = kept {
-            entry.cpu.fpu.set_control(x87);
-            entry.cpu.sse.set_mxcsr_bits(sse);
-        }
-        entry.stack = next.stack.allocation;
-        entry.callbacks = next.callbacks;
-        env.kernel.continue_thread(thread)?;
-        Ok(())
-    }
-
-    /// スレッド環境 `teb` の、例外の登録の先頭とスタックの範囲と今のファイバーの欄。
-    ///
-    /// # 契約
-    /// - 拒む: スレッド環境を読めなければ内部の不変条件の違反
-    /// - 後: 四つの欄の値 @test(sake::guests fiber::the_default_host_matches_windows)
-    /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
-    fn stack_words(&self, env: &mut Env<'_>, teb: Va) -> Result<StackWords, End> {
-        let read = abi::batch(self.core.process, env, |memory| {
-            let chain = memory.read_u32(teb.wrapping_add(TEB_EXCEPTION_LIST))?;
-            let top = memory.read_u32(teb.wrapping_add(TEB_STACK_BASE))?;
-            let limit = memory.read_u32(teb.wrapping_add(TEB_STACK_LIMIT))?;
-            let fiber = memory.read_u32(teb.wrapping_add(TEB_FIBER))?;
-            Ok(StackWords { chain, top, limit, fiber })
-        })?;
-        read.map_err(|_: MemFault| state("スレッド環境を読めない"))
-    }
-
-    /// スレッド環境 `teb` に、次に動くファイバー `record` の欄を書く。
-    ///
-    /// # 契約
-    /// - 拒む: スレッド環境に書けなければ内部の不変条件の違反
-    /// - 後: 例外の登録の先頭・スタックの範囲・今のファイバーの欄は次のファイバーのもの @test(sake::guests fiber::the_default_host_matches_windows)
-    /// - 失敗: 変えうる env — 前の欄を書いた後で止まる
-    #[flux_rs::spec(fn(&Self, &mut Env, Va, u32, &Asleep) -> Result<(), End>)]
-    fn show_stack(&self, env: &mut Env<'_>, teb: Va, record: u32, next: &Asleep) -> Result<(), End> {
-        let written = abi::batch(self.core.process, env, |memory| {
-            memory.write_u32(teb.wrapping_add(TEB_EXCEPTION_LIST), next.chain)?;
-            memory.write_u32(teb.wrapping_add(TEB_STACK_BASE), next.stack.top)?;
-            memory.write_u32(teb.wrapping_add(TEB_STACK_LIMIT), next.stack.limit)?;
-            memory.write_u32(teb.wrapping_add(TEB_FIBER), record)
-        })?;
-        written.map_err(|_| state("スレッド環境へ書けない"))
-    }
-
-    /// 一度も動いていないファイバーのスタック `stack` に始めの形を置き、引数 `parameter` の関数 `start` から始まる状態を作る。
-    ///
-    /// # 契約
-    /// - 拒む: スタックに書けなければ `End`
-    /// - 後: 戻り先 (スレッドの終わりの入口)・引数・例外の登録の底を積み、`start` から始まる状態 @test(sake::guests fiber::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, &mut Env, u32, u32, Stack) -> Result<Asleep, End>)]
-    fn first_run(&self, env: &mut Env<'_>, start: u32, parameter: u32, stack: Stack) -> Result<Asleep, End> {
-        let esp = Va::new(At { base: stack.top, offset: 16 }.back());
-        let bottom = esp.wrapping_add(8);
-        let written = abi::batch(self.core.process, env, |memory| {
-            memory.write_u32(esp, GATE_FIRST)?;
-            memory.write_u32(esp.wrapping_add(4), parameter)?;
-            memory.write_u32(bottom, NO_HANDLER)?;
-            memory.write_u32(bottom.wrapping_add(4), Self::exception_gates().bottom)
-        })?;
-        written.map_err(|_| state("ファイバーのスタックへ書けない"))?;
-        let mut cpu = Cpu::new(start);
-        cpu.set_reg(Reg::Esp, esp.get());
-        Ok(Asleep { cpu, chain: bottom.get(), stack, callbacks: Vec::new() })
     }
 }
-
-#[cfg(kani)]
-mod proofs;

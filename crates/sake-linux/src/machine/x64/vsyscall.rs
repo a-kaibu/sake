@@ -58,6 +58,7 @@ pub(super) fn enter<R: Region>(cpu: &mut Cpu, memory: &mut ProcessMemory<'_, R>,
             return Ok(refused(exception));
         }
     }
+    let entry = cpu.rip;
     let mut back = [0; 8];
     let stack = cpu.reg(Reg::Rsp);
     if memory.copy_in(stack, &mut back)? < back.len() {
@@ -65,7 +66,7 @@ pub(super) fn enter<R: Region>(cpu: &mut Cpu, memory: &mut ProcessMemory<'_, R>,
     }
     cpu.rip = u64::from_le_bytes(back);
     cpu.set_reg(Reg::Rsp, stack.wrapping_add(8));
-    Ok(Stop::Call(Request { number, arguments: [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9].map(|reg| cpu.reg(reg)), pointer: cpu.reg(Reg::Rsp) }))
+    Ok(Stop::Call(Request { number, arguments: [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9].map(|reg| cpu.reg(reg)), pointer: cpu.reg(Reg::Rsp), counter: entry }))
 }
 
 /// カーネルが送る SIGSEGV (番号と番地の記録は前の例外のまま)。

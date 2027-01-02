@@ -137,7 +137,7 @@ impl Windows {
         let words = [
             (teb.wrapping_add(TEB64_STACK_BASE), top.get()),
             (teb.wrapping_add(TEB64_STACK_LIMIT), stack.get()),
-            (teb.wrapping_add(TEB64_FIBER), crate::win::kernel32::fiber::NOT_A_FIBER),
+            (teb.wrapping_add(TEB64_FIBER), sake_kernel32_core::thread::fiber::NOT_A_FIBER),
             (teb.wrapping_add(TEB64_SELF), teb.get()),
             (teb.wrapping_add(TEB64_PROCESS_ID), self.core.pid),
             (teb.wrapping_add(TEB64_THREAD_ID), id),
