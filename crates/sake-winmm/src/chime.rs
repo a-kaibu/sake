@@ -13,7 +13,6 @@ use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
-use sake_kernel32::folders::Chars;
 use sake_kernel32::resname::{ascii_key, readable_key};
 use sake_pe::Key;
 use sake_save::Save;
@@ -184,6 +183,6 @@ impl Carry<Winmm> for Wanting {
 }
 
 /// A 版か W 版の文字の形。
-const fn chars(wide: bool) -> Chars {
-    if wide { Chars::Wide } else { Chars::Ansi }
+const fn chars(wide: bool) -> Encoding {
+    if wide { Encoding::Wide } else { Encoding::Ansi }
 }
