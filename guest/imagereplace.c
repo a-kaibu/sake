@@ -68,6 +68,61 @@ static void icon_of(const char *name, HANDLE list, int index, UINT style) {
     answer(" destroy", (DWORD)DestroyIcon(icon));
 }
 
+static HBITMAP inverted(int width, int height) {
+    static BYTE bits[2 * 64];
+    int x;
+    int y;
+    int row = (width + 15) / 16 * 2;
+    for (y = 0; y < height; y++) {
+        for (x = 0; x < width; x++) {
+            if (x < width / 2) {
+                bits[y * row + x / 8] |= (BYTE)(0x80 >> x % 8);
+            }
+        }
+    }
+    return CreateBitmap(width, height, 1, 1, bits);
+}
+
+static void strips_of(HANDLE list) {
+    IMAGEINFO info;
+    GdiFlush();
+    if (ImageList_GetImageInfo(list, 0, &info)) {
+        show_strip("  image", info.image, TRUE);
+        show_strip("  mask", info.mask, TRUE);
+    }
+}
+
+/* 別のマスクで置き換えた所を、マスク無しで置き換える。 */
+static void kept(UINT flags, int cx) {
+    HANDLE list = made(flags, CX, 0);
+    HBITMAP image = colors(cx, CY, 7, 0);
+    HBITMAP mask = inverted(CX, CY);
+    put("kept");
+    value("flags", flags);
+    value("width", (DWORD)cx);
+    newline();
+    SetLastError(MARK);
+    answer(" first", (DWORD)ImageList_Replace(list, 1, image, mask));
+    strips_of(list);
+    SetLastError(MARK);
+    answer(" second", (DWORD)ImageList_Replace(list, 1, image, NULL));
+    strips_of(list);
+    DeleteObject(image);
+    DeleteObject(mask);
+    ImageList_Destroy(list);
+}
+
+static void backed(UINT flags) {
+    HANDLE list = made(flags, CX, 0);
+    put("backed");
+    value("flags", flags);
+    newline();
+    ImageList_SetBkColor(list, CLR_BACK);
+    strips_of(list);
+    icon_of("backed_get", list, 1, 0);
+    ImageList_Destroy(list);
+}
+
 void entry(void) {
     static const UINT FLAGS[4] = {0x21u, 0x01u, 0x20u, 0x19u};
     HANDLE list;
@@ -75,6 +130,9 @@ void entry(void) {
     int k;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("imagereplace: start\r\n");
+    list = made(0x01u, CX, 0);
+    icon_of("first", list, 0, 0);
+    ImageList_Destroy(list);
     for (i = 0; i < 4; i++) {
         replaced("replaced", FLAGS[i], 1, CX, (FLAGS[i] & ILC_MASK) != 0, 0);
     }
@@ -102,6 +160,12 @@ void entry(void) {
     list = made(0x20u, CX, 2);
     icon_of("alpha", list, 1, 0);
     ImageList_Destroy(list);
+    kept(0x21u, CX);
+    kept(0x01u, CX);
+    kept(0x21u, CX / 2);
+    kept(0x20u, CX);
+    backed(0x21u);
+    backed(0x01u);
     SetLastError(MARK);
     answer("null_icon", ImageList_GetIcon(NULL, 0, 0) != NULL);
     put("imagereplace: end\r\n");
