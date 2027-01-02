@@ -54,7 +54,7 @@ pub const PER_ITERATION: [u16; 21] = [
     0,  // SendMessageA・PostMessageA・TranslateMessage・DispatchMessageA とウィンドウ手続き
     0,  // StretchDIBits
     0,  // waveOut の用意・送信・位置・停止・後始末
-    63, // Direct3D 11 の一画面 (消す・描く・見せる。描く命令の置き場と、描くたびに読み直す状態)
+    46, // Direct3D 11 の一画面 (消す・描く・見せる。描く命令の置き場と、描くたびに読み直す状態)
 ];
 
 /// 回数とともに増える確保のうち、回数によらないと見なす数 (表や列が伸びるときの取り直し)。一回ごとに一つ

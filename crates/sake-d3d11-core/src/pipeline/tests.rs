@@ -1,7 +1,7 @@
 //! 口の結び付けの性質。乱数の呼び出しの列を当てて、一回ごとに、数を足し引きして動く模型と同じ口になること、数え落としが無ければ
 //! 書く口と他の口が同じ番を見ないこと、参照の数が合うことを確かめる。
 
-use super::{Change, Exchange, Fit, Pipeline, Placed, STREAMS, Seen, Slot, TARGETS, Targets, Unseen, VIEWS, WHOLE, fit, fits};
+use super::{Exchange, Fit, Pipeline, Placed, STREAMS, Seen, Slot, TARGETS, Targets, Unseen, VIEWS, WHOLE, fit, fits};
 use crate::describe::{buffer, linear, plane};
 use crate::dxbc::Stage;
 use crate::resource::Resource;
@@ -171,7 +171,7 @@ fn a_refused_call_hides_the_slots() {
     let twice = || vec![(0, view(0)), (1, view(0))];
     assert_eq!(empty.compute(seen, twice()), Ok(Placed::Refused(Vec::new())));
     let mut nearer = Pipeline { lost: BTreeMap::from([(RESOURCES, 1)]), ..Pipeline::default() };
-    assert_eq!(nearer.compute(seen, twice()), Ok(Placed::Changes(vec![(Slot::ComputeView(0), id(0)), (Slot::ComputeView(1), id(0))])));
+    assert_eq!(nearer.compute(seen, twice()), Ok(Placed::Changes(smallvec::smallvec![(Slot::ComputeView(0), id(0)), (Slot::ComputeView(1), id(0))])));
     nearer.lose(vec![RESOURCES]);
     assert_eq!(nearer.lost, pipeline.lost);
     // 5 番は調べずに二つの口に残る。3 番は、0 番と重なるので、入った 5 番の後で調べて外す。
@@ -213,7 +213,7 @@ fn a_written_slot_needs_a_view() {
     let world = World::new();
     let view = world.pick(Role::Unordered, Some(0));
     let mut pipeline = Pipeline::default();
-    perform(&mut pipeline, &mut BTreeMap::new(), vec![(Slot::Depth, Some(1))]);
+    perform(&mut pipeline, &mut BTreeMap::new(), smallvec::smallvec![(Slot::Depth, Some(1))]);
     assert_eq!(pipeline.output(|_| None, None, Some(vec![(1, view)])), Err(Unseen));
     assert_eq!(pipeline.compute(|_| None, vec![(1, view)]), Err(Unseen));
     assert_eq!(pipeline.readable(|_| None, &view.expect("ある").1), Err(Unseen));

@@ -1808,6 +1808,7 @@ dependencies = [
  "sake-save",
  "sake-shader",
  "sake-winapi",
+ "smallvec",
 ]
 
 [[package]]
@@ -2165,6 +2166,7 @@ dependencies = [
  "sake-user32",
  "sake-vector",
  "sake-winapi",
+ "smallvec",
 ]
 
 [[package]]
