@@ -21371,3 +21371,10 @@ about = "伸縮のある世界の変換の下の GM_ADVANCED の線と図形の�
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "gmtie"
+about = "端点が画素の間に来る GM_ADVANCED の化粧線のゲスト (`guest/gmtie.c`)。"
+golden = true
+exit = 42
+codepage = 1252
