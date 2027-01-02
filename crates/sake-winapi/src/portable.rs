@@ -29,7 +29,6 @@
 //! 二語になるので、呼び出し規約が引数ごとの形を知る必要がある。
 
 mod outs;
-mod pointers;
 mod shapes;
 mod sizes;
 mod tuples;
@@ -44,10 +43,9 @@ pub use sake_win64::types::Lost;
 use crate::args::*;
 use crate::word::Word;
 
-pub use pointers::PointersIn;
-pub use outs::{Encoded, HandleOut, WordOut};
+pub use outs::{Encoded, HandleOut, PointerList, WordOut};
 pub use shapes::{InterfaceAt, BrowseInfoAt, TouchInputsAt, GestureInfoAt, GdiplusInputAt, GdiplusOutputAt, BufferListAt, PaddingAt, PropertyAt, CredentialAt, MemoryCountersOut, ExplicitAccessAt, TargetInformationAt, CodeAt, FlashInfoIn, HandlesIn, IconInfoIn, IconInfoOut, IoStatusAt, MediaTypeAt, IeProxyOut, AddrInfoAt, FileInfoAt, FileOpAt, WaveHeaderAt, StreamHeaderAt, PropVariantAt, AuthServicesAt, SafeArrayAt, DsBufferDescAt, DsNotifiesAt, StatStgAt, SuggestedAt, DriverDetailsAt, MixerLineAt, MixerControlsAt, MixerDetailsAt, MciParamsAt, MmioInfoAt, ImageInfoAt, ShellExecuteAt, FdSetAt, FdsaAt, PaintParamsAt, WsaDataOut, UrlComponentsAt, TabDefAt, StringListAt, DnsRecordAt, MsgAt, OverlappedAt, PaintStructAt, ProcessorInfoAt, SectionAt, SecurityIn, ProcessInformationOut, StartupInfoIn, StartupInfoOut, SystemInfoOut, VariantAt, WndClassIn};
-pub use sizes::{AffinityMask, ByteSize, LargeInteger, LongPtr, PointerId, SizeT, TraceHandle};
+pub use sizes::{AffinityMask, ArrayIndex, ByteSize, LargeInteger, LongPtr, PointerId, PtrDiff, SizeT, TraceHandle};
 pub use tuples::PortableArgs;
 pub use words::{MessageLparam, MessageWparam, ProcedureLparam};
 

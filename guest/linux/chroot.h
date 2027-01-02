@@ -2,6 +2,8 @@
 
 #ifdef __aarch64__
 enum { CALL_GETCWD = 17 };
+#elif defined(__x86_64__)
+enum { CALL_GETCWD = 79 };
 #else
 enum { CALL_GETCWD = 183 };
 #endif

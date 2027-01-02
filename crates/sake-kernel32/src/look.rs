@@ -15,7 +15,7 @@ use sake::win::kernel32::look::Kind;
 use sake_winfiles::looking::{self as looked, get_file_attributes_a, get_file_attributes_w};
 pub use sake_winfiles::looking::Seen;
 
-use crate::folders::Chars;
+use sake_winapi::encoding::Encoding;
 
 /// 名前を調べる関数。
 pub static APIS: [Api; 2] = [
@@ -37,7 +37,7 @@ pub enum Looked {
 ///
 /// # Errors
 /// [`looked::look`] の拒むもの。
-pub fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Looked, End> {
+pub fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Encoding) -> Result<Looked, End> {
     match looked::look(looking(ctx), Va::new(name), chars) {
         Ok(Ok(seen)) => Ok(Looked::There(seen)),
         Ok(Err(error)) => Ok(Looked::Fail(error)),

@@ -5,7 +5,7 @@ pub use sake_winapi::args::{Ansi, Wide};
 use sake_winapi::encoding::{Encoding, Form};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
-use sake_winapi::portable::PointersIn;
+use sake_winapi::portable::PointerList;
 use sake_winapi::step::{Answer, Halt, refuse_fault};
 
 use super::{Report, Sources, Texts};
@@ -73,19 +73,19 @@ pub fn register_event_source<F: Form>(state: Logging<'_>, args: (Va, Va)) -> Res
 }
 
 /// `ReportEvent` の引数: ハンドル、種類、分類、番号、SID、文字列の数、データの大きさ、文字列、データ。
-pub type Reported = (Handle, Number, Number, Number, Handle, Number, Number, PointersIn, Va);
+pub type Reported = (Handle, Number, Number, Number, Handle, Number, Number, PointerList, Va);
 
 /// 文字列の配列 `strings` の `count` 個の大きさ。配列か要素が NULL なら `None`。
-fn measure(guest: &mut Guest<'_>, strings: PointersIn, count: u32, encoding: Encoding) -> Result<Option<Texts>, Halt> {
+fn measure(guest: &mut Guest<'_>, strings: PointerList, count: u32, encoding: Encoding) -> Result<Option<Texts>, Halt> {
     let mut texts = Texts::default();
     if count == 0 {
         return Ok(Some(texts));
     }
-    if strings.is_null() {
+    if strings.at.get() == 0 {
         return Ok(None);
     }
     for index in 0..count {
-        let at = strings.element(guest, index)?;
+        let at = Va::new(u32::from_le_bytes(guest.read::<4>(strings.slot(index))?));
         if at.get() == 0 {
             return Ok(None);
         }

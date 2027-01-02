@@ -96,13 +96,13 @@ pub enum Drawn {
 
 /// ゲストのメモリの画素の番地。
 pub trait Placed {
-    /// 行 `y` の、横 `x` 番目の画素を含むバイトの番地と、そのバイトの中で前にある画素の数。
-    fn place(&self, x: u32, y: u32) -> (Va, u32);
+    /// 画素 `at` を含むバイトの番地と、そのバイトの中で前にある画素の数。
+    fn place(&self, at: Point<u32>) -> (Va, u32);
 }
 
 impl Placed for Plane {
-    fn place(&self, x: u32, y: u32) -> (Va, u32) {
-        let (at, before) = self.byte_of(Point { x, y });
+    fn place(&self, at: Point<u32>) -> (Va, u32) {
+        let (at, before) = self.byte_of(at);
         (Va::new(at), before)
     }
 }
@@ -167,7 +167,7 @@ impl Fill<'_> {
                 continue;
             }
             let colors = self.colors(memory, &strip, y, full)?;
-            let (at, _) = self.plane.place(touched.start, y);
+            let (at, _) = self.plane.place(Point { x: touched.start, y });
             let span = Touched(touched.clone());
             let count = span.count();
             let mut row = vec![0; self.plane.span(count)];
@@ -206,7 +206,7 @@ fn remix(memory: &mut Guest<'_>, (plane, store): (&Plane, &mut Store), mixer: &m
         return Ok(());
     }
     for y in 0..plane.height {
-        let (at, _) = plane.place(0, y);
+        let (at, _) = plane.place(Point { x: 0, y });
         let count = Touched(0..plane.width).count();
         let mut row = vec![0; plane.span(count)];
         store.read(memory, at, &mut row)?;

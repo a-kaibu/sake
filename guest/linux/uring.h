@@ -24,7 +24,7 @@ static sword ring_with(word entries, u32 flags, u32 cq) {
 }
 
 static word ring_mapped(sword fd, word len, word prot, word offset) {
-#ifdef __aarch64__
+#ifndef __i386__
     return (word)call6(SYS_mmap, 0, len, prot, 1, (word)fd, offset);
 #else
     word result;

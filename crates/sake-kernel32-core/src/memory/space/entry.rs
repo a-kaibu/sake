@@ -28,7 +28,7 @@ pub trait VirtualMemory {
     ///
     /// # Errors
     /// 扱わない使い方と内部の障害。
-    fn free(&mut self, addr: Va, size: u32, kind: u32) -> Result<Result<(), WinError>, Halt>;
+    fn free(&mut self, addr: Va, size: ByteSize, kind: Number) -> Result<Result<(), WinError>, Halt>;
 
     /// `addr` のページから、状態と権限が同じページの並びを答える。
     ///
@@ -40,7 +40,7 @@ pub trait VirtualMemory {
     ///
     /// # Errors
     /// 扱わない使い方と内部の障害。
-    fn protect(&mut self, addr: Va, size: u32, protect: u32) -> Result<Result<u32, Unprotected>, Halt>;
+    fn protect(&mut self, addr: Va, size: ByteSize, protect: Protection) -> Result<Result<u32, Unprotected>, Halt>;
 
     /// 呼んだプロセスのメモリ。
     fn guest(&mut self) -> Guest<'_>;
@@ -89,7 +89,7 @@ pub fn virtual_alloc(state: &mut dyn VirtualMemory, (addr, size, kind, protect):
 /// # Errors
 /// 上の拒むもの。
 pub fn virtual_free(state: &mut dyn VirtualMemory, (addr, size, kind): (Va, ByteSize, Number)) -> Result<Answer, Halt> {
-    Ok(match state.free(addr, size.0, kind.0)? {
+    Ok(match state.free(addr, size, kind)? {
         Ok(()) => Answer::new(TRUE),
         Err(error) => Answer::fail(error, FALSE),
     })
@@ -133,7 +133,7 @@ pub fn virtual_protect(state: &mut dyn VirtualMemory, (addr, size, protect, old)
         return Ok(Answer::fail(WinError::of_buffer(fault, Side::Out), FALSE));
     }
     // 実機は失敗でも受け取り先へ書く (書く値は vm が決める)。
-    let (answer, before) = match state.protect(addr, size.0, protect.0)? {
+    let (answer, before) = match state.protect(addr, size, protect)? {
         Ok(before) => (Answer::new(TRUE), before),
         Err((error, reported)) => (Answer::fail(error, FALSE), reported),
     };

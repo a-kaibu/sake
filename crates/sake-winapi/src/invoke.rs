@@ -49,7 +49,7 @@ impl Invoke {
 }
 
 /// `at` に置かれた `word` 幅の番地。
-pub(crate) fn pointer(guest: &mut Guest<'_>, at: u32, word: Word) -> Result<u32, Halt> {
+fn pointer(guest: &mut Guest<'_>, at: u32, word: Word) -> Result<u32, Halt> {
     match word {
         Word::Narrow => Ok(u32::from_le_bytes(guest.read::<4>(Va::new(at))?)),
         Word::Wide => u32::try_from(u64::from_le_bytes(guest.read::<8>(Va::new(at))?)).map_err(|_| Halt::Broken(Broken::State("4 GB 以上の番地のオブジェクト"))),

@@ -33,11 +33,10 @@ proptest! {
     fn cancelling_answers_by_the_object(file in any::<bool>(), pending in 0_usize..3, overlapped in any::<u32>()) {
         let object = file.then_some(Object::Null);
         let mut state = One { object, pending };
-        let failed = |halt: Halt| TestCaseError::fail(format!("{halt:?}"));
-        let own = cancel_io(&mut state, (Handle(4),)).map_err(failed)?;
+        let own = cancel_io(&mut state, (Handle(4),))?;
         prop_assert_eq!(own.value == 1, file);
         prop_assert_eq!(own.error, (!file).then_some(WinError::INVALID_HANDLE));
-        let some = cancel_io_ex(&mut state, (Handle(4), Va::new(overlapped))).map_err(failed)?;
+        let some = cancel_io_ex(&mut state, (Handle(4), Va::new(overlapped)))?;
         let expected = match (pending, file) {
             (0, true) => Some(WinError::NOT_FOUND),
             (0, false) => Some(WinError::INVALID_HANDLE),

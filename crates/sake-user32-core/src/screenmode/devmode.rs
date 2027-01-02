@@ -1,5 +1,6 @@
 //! 番号ごとの設定と、DEVMODE の並び。
 
+use sake_geom::Size;
 use sake_winapi::encoding::Encoding;
 use super::{written, BARE, CURRENT, DEPTHS, REGISTRY, SIZES, Screens};
 
@@ -35,7 +36,7 @@ pub struct Setting {
     /// dmBitsPerPel。
     pub bits: u32,
     /// dmPelsWidth と dmPelsHeight。
-    pub size: (u32, u32),
+    pub size: Size<u32>,
 }
 
 /// 番号の順の設定のビット数と大きさ。
@@ -43,12 +44,12 @@ pub struct Setting {
 /// # 契約
 /// - 拒む: 並びより後の番号なら `None`
 /// - 後: 番号を大きさの数で割った商のビット数と、余りの大きさ。x64 のプログラムは 32 ビットだけ @test(listed_modes_by_program_width)
-fn mode(index: u32, wide_program: bool) -> Option<(u32, (u32, u32))> {
+fn mode(index: u32, wide_program: bool) -> Option<(u32, Size<u32>)> {
     let depths: &[u32] = if wide_program { &[32] } else { &DEPTHS };
     let count = u32::try_from(SIZES.len()).ok()?;
     let depth = depths.get(usize::try_from(index.checked_div(count)?).ok()?)?;
-    let size = SIZES.get(usize::try_from(index.checked_rem(count)?).ok()?)?;
-    Some((*depth, *size))
+    let (width, height) = *SIZES.get(usize::try_from(index.checked_rem(count)?).ok()?)?;
+    Some((*depth, Size { width, height }))
 }
 
 /// `index` 番の設定。
@@ -87,7 +88,7 @@ pub fn pieces(setting: Setting, text: Encoding, len: u32) -> Vec<(u32, Vec<u8>)>
         Kind::Listed => (VERSIONS, MODE_FIELDS, &b"cdd"[..], 0),
     };
     let head = words(&[versions, len, fields]);
-    let tail = words(&[setting.bits, setting.size.0, setting.size.1, 0, FREQUENCY]);
+    let tail = words(&[setting.bits, setting.size.width, setting.size.height, 0, FREQUENCY]);
     let mut all = match text {
         Encoding::Ansi => {
             let mut head = head;

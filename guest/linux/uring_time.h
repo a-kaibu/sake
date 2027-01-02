@@ -5,6 +5,8 @@ enum { TIME_ABSOLUTE = 1, TIME_UPDATE = 2, TIME_BOOT = 4, TIME_REAL = 8, TIME_SU
 enum { RING_EXTENDED = 8, CALL_CLOCK = 
 #ifdef __aarch64__
     113, CALL_SETITIMER = 103
+#elif defined(__x86_64__)
+    228, CALL_SETITIMER = 38
 #else
     265, CALL_SETITIMER = 104
 #endif
@@ -21,7 +23,7 @@ static const struct ring_time ring_negative = {-1, 0}, ring_before = {0, -5};
 static word ring_wait_size __asm__("ring_wait_size") __attribute__((used)) = 24;
 
 static sword ring_enter_with(sword fd, word submit, word wait, word flags, const void *argument) {
-#ifdef __aarch64__
+#ifndef __i386__
     return call6(CALL_RING_ENTER, (word)fd, submit, wait, flags, (word)argument, ring_wait_size);
 #else
     sword result;

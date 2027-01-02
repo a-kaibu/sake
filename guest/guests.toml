@@ -10570,6 +10570,19 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "inetpton"
+about = "ws2_32 の住所の文字列 (inet_pton・InetPtonW・inet_ntop・InetNtopW) のゲスト (`guest/inetpton.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64inetpton"
+about = "x64 の ws2_32 の住所の文字列のゲスト (`guest/x64inetpton.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "guidtext"
 about = "ole32 の GUID の文字列 (StringFromGUID2・StringFromCLSID・StringFromIID・IIDFromString)・IsEqualGUID・CoTaskMemRealloc を問うゲスト (`guest/guidtext.c`)。"
 golden = true
@@ -14193,6 +14206,23 @@ name = "crtnull"
 about = "msvcrt.dll の文字列と数の関数の、NULL と範囲の外の引数を確かめるゲスト (`guest/crtnull.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "dbgaddr"
+about = "dbghelp の番地からの問いのゲスト (`guest/dbgaddr.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+exports = ["/export:marker_one", "/export:marker_two", "/export:zz_first", "/export:data_word,DATA", "/export:alias_one=marker_one", "/export:forwarded=KERNEL32.GetLastError"]
+
+[[guest]]
+name = "x64dbgaddr"
+about = "dbgaddr の x64 版 (`guest/x64dbgaddr.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+exports = ["/export:marker_one", "/export:marker_two", "/export:zz_first", "/export:data_word,DATA", "/export:alias_one=marker_one", "/export:forwarded=KERNEL32.GetLastError"]
 
 [[guest]]
 name = "dbgsym"
@@ -18452,6 +18482,84 @@ name = "gl2plane"
 about = "切り取る面を行列の作り方ごとに読むゲスト (`guest/gl2plane.c`)。"
 golden = true
 compat = true
+
+[[guest]]
+name = "x64glset"
+about = "x64 の guest/glset.c (`guest/x64glset.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64gltexenv"
+about = "x64 の guest/gltexenv.c (`guest/x64gltexenv.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64gllist"
+about = "x64 の guest/gllist.c (`guest/x64gllist.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64glarray"
+about = "x64 の guest/glarray.c (`guest/x64glarray.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64wglctx"
+about = "x64 の guest/wglctx.c (`guest/x64wglctx.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64gldraw"
+about = "x64 の guest/gldraw.c (`guest/x64gldraw.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64gltexlev"
+about = "x64 の guest/gltexlev.c (`guest/x64gltexlev.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64glshare"
+about = "x64 の guest/glshare.c (`guest/x64glshare.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64gltexname"
+about = "x64 の guest/gltexname.c (`guest/x64gltexname.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64gltexdraw"
+about = "x64 の guest/gltexdraw.c (`guest/x64gltexdraw.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64glstate"
+about = "x64 の guest/glstate.c (`guest/x64glstate.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64pixopen"
+about = "x64 の guest/pixopen.c (`guest/x64pixopen.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64glverts"
+about = "glRasterPos と glVertex の型ごとの値の受け渡しを x64 で確かめるゲスト (`guest/x64glverts.c`)。"
+golden = true
+machine = "x64"
 
 [[guest]]
 name = "gl2ends"

@@ -3,6 +3,8 @@
 
 #ifdef __aarch64__
 enum { CALL_CLONE = 220, CALL_PERSONALITY = 92, CALL_YIELD = 124, CALL_FADVISE = 223, CALL_COPY_RANGE = 285, CALL_EPOLL_CREATE1 = 20, CALL_EPOLL_CTL = 21, CALL_EPOLL_PWAIT = 22, CALL_EVENTFD = 19, CALL_IOCTL = 29, CALL_MMAP = 222, CALL_MPROTECT = 226, CALL_MSYNC = 227, CALL_MADVISE = 233, CALL_MREMAP = 216, CALL_SYMLINKAT = 36, CALL_LINKAT = 37, CALL_SETXATTR = 5, CALL_LSETXATTR = 6, CALL_FSETXATTR = 7, CALL_GETXATTR = 8, CALL_LGETXATTR = 9, CALL_FGETXATTR = 10, CALL_LISTXATTR = 11, CALL_LLISTXATTR = 12, CALL_FLISTXATTR = 13, CALL_REMOVEXATTR = 14, CALL_LREMOVEXATTR = 15, CALL_FREMOVEXATTR = 16, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_WRITE = 64, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_UNAME = 160, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_ADJTIMEX = 171, CALL_CLOCK_ADJTIME = 266, CALL_IOPRIO_SET = 30, CALL_IOPRIO_GET = 31, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETATTR = 274, CALL_GETATTR = 275, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167, CALL_SIGPROCMASK = 135, CALL_MUNMAP = 215, CALL_DUP3 = 24, CALL_FCHMODAT = 53, PATH_ONLY = 010000000 };
+#elif defined(__x86_64__)
+enum { CALL_CLONE = 56, CALL_PERSONALITY = 135, CALL_YIELD = 24, CALL_FADVISE = 221, CALL_COPY_RANGE = 326, CALL_EPOLL_CREATE1 = 291, CALL_EPOLL_CTL = 233, CALL_EPOLL_PWAIT = 281, CALL_EVENTFD = 284, CALL_IOCTL = 16, CALL_MMAP = 9, CALL_MPROTECT = 10, CALL_MSYNC = 26, CALL_MADVISE = 28, CALL_MREMAP = 25, CALL_SYMLINKAT = 266, CALL_LINKAT = 265, CALL_SETXATTR = 188, CALL_LSETXATTR = 189, CALL_FSETXATTR = 190, CALL_GETXATTR = 191, CALL_LGETXATTR = 192, CALL_FGETXATTR = 193, CALL_LISTXATTR = 194, CALL_LLISTXATTR = 195, CALL_FLISTXATTR = 196, CALL_REMOVEXATTR = 197, CALL_LREMOVEXATTR = 198, CALL_FREMOVEXATTR = 199, CALL_WAIT4 = 61, CALL_EXECVE = 59, CALL_GETPID = 39, CALL_GETPPID = 110, CALL_PIPE = 22, CALL_FCNTL = 72, CALL_CLOSE = 3, CALL_BRK = 12, CALL_UMASK = 95, CALL_TID_ADDRESS = 218, CALL_PPOLL = 271, CALL_NANOSLEEP = 35, CALL_OPENAT = 257, CALL_LSEEK = 8, CALL_PREAD = 17, CALL_PWRITE = 18, CALL_FTRUNCATE = 77, CALL_SENDFILE = 40, CALL_FSTAT = 5, CALL_READ = 0, CALL_WRITE = 1, CALL_STATX = 332, CALL_GETDENTS = 217, CALL_GETUID = 102, CALL_STATFS = 137, CALL_FSTATFS = 138, CALL_SYSINFO = 99, CALL_UNAME = 63, CALL_CLONE3 = 435, CALL_SIGACTION = 13, CALL_WAITID = 247, CALL_ADJTIMEX = 159, CALL_CLOCK_ADJTIME = 305, CALL_IOPRIO_SET = 251, CALL_IOPRIO_GET = 252, CALL_SETAFFINITY = 203, CALL_GETAFFINITY = 204, CALL_SETATTR = 314, CALL_GETATTR = 315, CALL_SETPRIORITY = 141, CALL_GETPRIORITY = 140, CALL_SETPGID = 109, CALL_FSYNC = 74, CALL_FDATASYNC = 75, CALL_SYNCFS = 306, CALL_FALLOCATE = 285, CALL_FUTEX = 202, CALL_SYSLOG = 103, CALL_MKNODAT = 259, CALL_UNLINKAT = 263, CALL_KILL = 62, CALL_CHDIR = 80, CALL_MKDIRAT = 258, CALL_READLINKAT = 267, CALL_WRITEV = 20, CALL_PRCTL = 157, CALL_SIGPROCMASK = 14, CALL_MUNMAP = 11, CALL_DUP3 = 292, CALL_FCHMODAT = 268, PATH_ONLY = 010000000, CALL_EPOLL_CREATE = 213, CALL_EPOLL_WAIT = 232, CALL_VFORK = 58 };
 #else
 enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_WRITE = 4, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_UNAME = 122, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_ADJTIMEX = 124, CALL_CLOCK_ADJTIME = 343, CALL_CLOCK_ADJTIME64 = 405, CALL_IOPRIO_SET = 289, CALL_IOPRIO_GET = 290, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETATTR = 351, CALL_GETATTR = 352, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172, CALL_SIGPROCMASK = 175, CALL_MUNMAP = 91, CALL_DUP3 = 330, CALL_PERSONALITY = 136, CALL_YIELD = 158, CALL_FADVISE = 250, CALL_FADVISE_WIDE = 272, CALL_COPY_RANGE = 377, CALL_EPOLL_CREATE1 = 329, CALL_EPOLL_CTL = 255, CALL_EPOLL_PWAIT = 319, CALL_EPOLL_CREATE = 254, CALL_EPOLL_WAIT = 256, CALL_EVENTFD = 328, CALL_IOCTL = 54, CALL_MMAP = 192, CALL_MPROTECT = 125, CALL_MSYNC = 144, CALL_MADVISE = 219, CALL_MREMAP = 163, CALL_SYMLINKAT = 304, CALL_LINKAT = 303, CALL_SETXATTR = 226, CALL_LSETXATTR = 227, CALL_FSETXATTR = 228, CALL_GETXATTR = 229, CALL_LGETXATTR = 230, CALL_FGETXATTR = 231, CALL_LISTXATTR = 232, CALL_LLISTXATTR = 233, CALL_FLISTXATTR = 234, CALL_REMOVEXATTR = 235, CALL_LREMOVEXATTR = 236, CALL_FREMOVEXATTR = 237, CALL_FCHMODAT = 306, PATH_ONLY = 010000000 };
 #endif
@@ -12,6 +14,8 @@ enum { SIGCHLD = 17, CHILD_CLEARTID = 0x200000, CHILD_SETTID = 0x1000000, PARENT
 // ディレクトリだけを開く旗と、最後のリンクをたどらない旗は、CPU によって値が違う。
 #ifdef __aarch64__
 enum { PATH_DIRECTORY = 040000, PATH_NOFOLLOW = 0100000 };
+#elif defined(__x86_64__)
+enum { PATH_DIRECTORY = 0200000, PATH_NOFOLLOW = 0400000 };
 #else
 enum { PATH_DIRECTORY = 0200000, PATH_NOFOLLOW = 0400000 };
 #endif
@@ -176,7 +180,7 @@ static void ids(void) {
     number("parent copy", seen_by_child);
 }
 
-#ifndef __aarch64__
+#ifdef __i386__
 static void old(void) {
     sword pid = call3(CALL_FORK, 0, 0, 0);
     if (pid == 0) leave(3);
@@ -258,6 +262,15 @@ static sword borrow(word flags, u8 *top) {
     register word x4 __asm__("x4") = (word)&tid;
     __asm__ volatile("svc #0\n cbnz x0, 1f\n bl borrowed_body\n1:" : "+r"(x0) : "r"(x8), "r"(x1), "r"(x2), "r"(x3), "r"(x4) : "memory", "cc", "x30");
     return (sword)x0;
+#elif defined(__x86_64__)
+    register word r10 __asm__("r10") = (word)&tid;
+    register word r8 __asm__("r8") = 0;
+    sword result;
+    __asm__ volatile("syscall\n test %%rax, %%rax\n jnz 1f\n call borrowed_body\n1:"
+                     : "=a"(result)
+                     : "0"(CALL_CLONE), "D"(flags), "S"(top), "d"(0), "r"(r10), "r"(r8)
+                     : "memory", "cc", "rcx", "r11");
+    return result;
 #else
     sword result;
     __asm__ volatile("int $0x80\n test %%eax, %%eax\n jnz 1f\n call borrowed_body\n1:"
@@ -410,7 +423,7 @@ static sword readable(int fd, long milliseconds) {
         int fd;
         short events, returned;
     } watched = {fd, 1, 0};
-#ifdef __aarch64__
+#ifndef __i386__
     long time[2] = {milliseconds / 1000, milliseconds % 1000 * 1000000};
     return call5(CALL_PPOLL, (word)&watched, 1, (word)time, 0, 8);
 #else
@@ -514,6 +527,11 @@ static void device(const char *path, int flags) {
     number("mode", half[4]);
     number("links", half[5]);
     number("number", (sword)status.words[4]);
+    number("size", (sword)status.words[6]);
+#elif defined(__x86_64__)
+    number("mode", half[6]);
+    number("links", half[4]);
+    number("number", (sword)status.words[5]);
     number("size", (sword)status.words[6]);
 #else
     number("mode", half[4]);
@@ -891,6 +909,8 @@ static void owners(void) {
 // Arm64 が `PER_LINUX32` を受け付けるかは CPU が 32 ビットのプログラムを動かせるかで決まるので、Arm64 では置かない。
 #ifdef __aarch64__
 enum { OTHER_PERSONA = 0, CHILD_PERSONA = 0 };
+#elif defined(__x86_64__)
+enum { OTHER_PERSONA = 0x40008, CHILD_PERSONA = 8 };
 #else
 enum { OTHER_PERSONA = 0x40008, CHILD_PERSONA = 8 };
 #endif
@@ -1217,7 +1237,7 @@ static sword events(int fd) {
         int fd;
         short events, returned;
     } watched = {fd, 5, 0};
-#ifdef __aarch64__
+#ifndef __i386__
     long time[2] = {0, 0};
     call5(CALL_PPOLL, (word)&watched, 1, (word)time, 0, 8);
 #else
@@ -1624,6 +1644,8 @@ static void descriptors_listed(void) {
 
 #ifdef __aarch64__
 enum { CALL_SOCKET = 198, CALL_BIND = 200, CALL_GETSOCKNAME = 204, CALL_GETPEERNAME = 205, CALL_LISTEN = 201, CALL_SENDTO = 206, CALL_SENDMSG = 211, CALL_SENDMMSG = 269, CALL_RECVMSG = 212, CALL_RECVFROM = 207, CALL_SHUTDOWN = 210, CALL_ACCEPT = 242, CALL_GETSOCKOPT = 209, CALL_SETSOCKOPT = 208, CALL_SOCKETPAIR = 199, CALL_CONNECT = 203, CALL_DUP = 23, CALL_FCHMOD = 52, CALL_FCHOWN = 55, CALL_UTIMENS = 88 };
+#elif defined(__x86_64__)
+enum { CALL_SOCKET = 41, CALL_BIND = 49, CALL_GETSOCKNAME = 51, CALL_GETPEERNAME = 52, CALL_LISTEN = 50, CALL_SENDTO = 44, CALL_SENDMSG = 46, CALL_SENDMMSG = 307, CALL_RECVMSG = 47, CALL_RECVFROM = 45, CALL_SHUTDOWN = 48, CALL_ACCEPT = 288, CALL_GETSOCKOPT = 55, CALL_SETSOCKOPT = 54, CALL_SOCKETPAIR = 53, CALL_CONNECT = 42, CALL_DUP = 32, CALL_FCHMOD = 91, CALL_FCHOWN = 93, CALL_UTIMENS = 280 };
 #else
 enum { CALL_SOCKET = 359, CALL_BIND = 361, CALL_GETSOCKNAME = 367, CALL_GETPEERNAME = 368, CALL_LISTEN = 363, CALL_SENDTO = 369, CALL_SENDMSG = 370, CALL_SENDMMSG = 345, CALL_RECVMSG = 372, CALL_RECVFROM = 371, CALL_SHUTDOWN = 373, CALL_ACCEPT = 364, CALL_GETSOCKOPT = 365, CALL_SETSOCKOPT = 366, CALL_SOCKETPAIR = 360, CALL_CONNECT = 362, CALL_SOCKETS = 102, CALL_DUP = 41, CALL_FCHMOD = 94, CALL_FCHOWN = 207, CALL_UTIMENS = 320 };
 #endif
@@ -1637,7 +1659,7 @@ struct local_name {
 // 待たずに分かることの旗。
 static sword polled(sword fd) {
     struct { int fd; short events, returned; } one = {(int)fd, -1, 0};
-#ifdef __aarch64__
+#ifndef __i386__
     static word none[2];
     sword got = call5(CALL_PPOLL, (word)&one, 1, (word)none, 0, 8);
 #else
@@ -1902,7 +1924,7 @@ static void pairs(void) {
     }
     reap(child);
     call3(CALL_CLOSE, (word)ends[0], 0, 0);
-#ifndef __aarch64__
+#ifdef __i386__
     static word arguments[4] = {1, 1, 0, 0};
     arguments[3] = (word)ends;
     number("through socketcall", call3(CALL_SOCKETS, 8, (word)arguments, 0));
@@ -2018,7 +2040,7 @@ static void naming(void) {
     asked("peer named", CALL_GETPEERNAME, ends[0], 110);
     call3(CALL_CLOSE, (word)ends[1], 0, 0);
     asked("peer gone", CALL_GETPEERNAME, ends[0], 110);
-#ifndef __aarch64__
+#ifdef __i386__
     static word arguments[3];
     sword fourth = call3(CALL_SOCKET, 1, 1, 0);
     arguments[0] = (word)fourth, arguments[1] = (word) "\1\0", arguments[2] = 2;
@@ -2132,7 +2154,7 @@ static void listening(void) {
     number("echoed", call3(CALL_READ, (word)two, (word)buffer, sizeof buffer));
     number("ended", call3(CALL_READ, (word)two, (word)buffer, sizeof buffer));
     reap(child);
-#ifndef __aarch64__
+#ifdef __i386__
     static word arguments[4];
     arguments[0] = (word)server, arguments[1] = 5;
     number("listen through socketcall", call3(CALL_SOCKETS, 4, (word)arguments, 0));
@@ -2251,7 +2273,7 @@ static void messages(void) {
     number("polled", polled(alone));
     received("unconnected receive", alone, 1, 0);
     call3(CALL_CLOSE, (word)alone, 0, 0);
-#ifndef __aarch64__
+#ifdef __i386__
     static word arguments[6];
     call4(CALL_SOCKETPAIR, 1, 1, 0, (word)ends);
     arguments[0] = (word)ends[0], arguments[1] = (word) "via", arguments[2] = 3, arguments[3] = 0;
@@ -2446,6 +2468,13 @@ static void message_in(const char *name, sword fd, struct message_header *header
     number("flags", (int)header->flags);
 }
 
+// 本物の Linux で i386 と x86-64 の場面を続けて比べるので、port は CPU ごとにずらす (前の場面の TIME_WAIT の port は、取り直せない)。
+#ifdef __x86_64__
+#define PORT(number) ((number) + 100)
+#else
+#define PORT(number) (number)
+#endif
+
 // `sockaddr_in`。番地と port は通信の順。
 struct internet_name { unsigned short family, port; unsigned char address[4], rest[8]; };
 
@@ -2471,7 +2500,7 @@ static void internet_asked(const char *name, int call, sword fd, int room) {
     number("rest", at.rest[0]);
     word port = swapped(at.port);
     number("chosen", port >= 32768 && port <= 60999);
-    number("fixed", port == 27911 ? 1 : port == 0 ? 0 : 2);
+    number("fixed", port == PORT(27911) ? 1 : port == 0 ? 0 : 2);
 }
 
 // `AF_INET` の流れのソケットの、番地と port。
@@ -2499,29 +2528,29 @@ static void internet(void) {
     }
     internet_asked("unbound", CALL_GETSOCKNAME, fd, 16);
     internet_asked("peer", CALL_GETPEERNAME, fd, 16);
-    internet_bound("short", fd, 2, 0x7F000001, 27911, 15);
-    internet_bound("too long", fd, 2, 0x7F000001, 27911, 129);
-    internet_bound("unix", fd, 1, 0x7F000001, 27911, 16);
-    internet_bound("unspecified", fd, 0, 0x7F000001, 27911, 16);
+    internet_bound("short", fd, 2, 0x7F000001, PORT(27911), 15);
+    internet_bound("too long", fd, 2, 0x7F000001, PORT(27911), 129);
+    internet_bound("unix", fd, 1, 0x7F000001, PORT(27911), 16);
+    internet_bound("unspecified", fd, 0, 0x7F000001, PORT(27911), 16);
     internet_bound("foreign", fd, 2, 0x0A636363, 0, 16);
     internet_bound("privileged", fd, 2, 0x7F000001, 80, 16);
-    internet_bound("bound", fd, 2, 0x7F000001, 27911, 16);
-    internet_bound("again", fd, 2, 0x7F000001, 27911, 16);
+    internet_bound("bound", fd, 2, 0x7F000001, PORT(27911), 16);
+    internet_bound("again", fd, 2, 0x7F000001, PORT(27911), 16);
     internet_bound("privileged again", fd, 2, 0x7F000001, 80, 16);
     internet_asked("named", CALL_GETSOCKNAME, fd, 16);
     internet_asked("cut", CALL_GETSOCKNAME, fd, 8);
-    internet_bound("same", other, 2, 0x7F000001, 27911, 16);
-    internet_bound("any", other, 2, 0, 27911, 16);
-    internet_bound("other address", other, 2, 0x7F000002, 27911, 20);
+    internet_bound("same", other, 2, 0x7F000001, PORT(27911), 16);
+    internet_bound("any", other, 2, 0, PORT(27911), 16);
+    internet_bound("other address", other, 2, 0x7F000002, PORT(27911), 20);
     sword third = call3(CALL_SOCKET, 2, 1, 0);
     internet_bound("chosen", third, 0, 0, 0, 16);
     internet_asked("named", CALL_GETSOCKNAME, third, 16);
     sword copy = call3(CALL_DUP, (word)fd, 0, 0);
     call3(CALL_CLOSE, (word)fd, 0, 0);
     sword fourth = call3(CALL_SOCKET, 2, 1, 0);
-    internet_bound("held", fourth, 2, 0x7F000001, 27911, 16);
+    internet_bound("held", fourth, 2, 0x7F000001, PORT(27911), 16);
     call3(CALL_CLOSE, (word)copy, 0, 0);
-    internet_bound("released", fourth, 2, 0x7F000001, 27911, 16);
+    internet_bound("released", fourth, 2, 0x7F000001, PORT(27911), 16);
 }
 
 static sword six(word number, word a, word b, word c, word d, word e, word f);
@@ -2556,7 +2585,7 @@ static void heard(const char *name, sword fd, word length, int flags) {
 // つながった組を一つ作る。
 static void couple(sword server, int *client, int *end) {
     *client = (int)call3(CALL_SOCKET, 2, 1, 0);
-    number("connect", dialled(*client, 0x7F000001, 27912));
+    number("connect", dialled(*client, 0x7F000001, PORT(27912)));
     *end = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
     number("accepted", *end > 0);
 }
@@ -2565,7 +2594,7 @@ static void couple(sword server, int *client, int *end) {
 static void internet_talk(void) {
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
     int server = (int)call3(CALL_SOCKET, 2, 1 | 04000, 0);
-    internet_bound("bound", server, 2, 0x7F000001, 27912, 16);
+    internet_bound("bound", server, 2, 0x7F000001, PORT(27912), 16);
     number("accept early", call4(CALL_ACCEPT, (word)server, 0, 0, 0));
     number("listen", call3(CALL_LISTEN, (word)server, 8, 0));
     number("listen again", call3(CALL_LISTEN, (word)server, 8, 0));
@@ -2573,10 +2602,10 @@ static void internet_talk(void) {
     number("accept nothing", call4(CALL_ACCEPT, (word)server, 0, 0, 0));
     internet_asked("listening peer", CALL_GETPEERNAME, server, 16);
     int client = (int)call3(CALL_SOCKET, 2, 1, 0);
-    number("connect", dialled(client, 0, 27912));
+    number("connect", dialled(client, 0, PORT(27912)));
     state("pending server", server);
     state("pending client", client);
-    number("connect again", dialled(client, 0x7F000001, 27912));
+    number("connect again", dialled(client, 0x7F000001, PORT(27912)));
     number("listen connected", call3(CALL_LISTEN, (word)client, 8, 0));
     static struct internet_name from, mine;
     static int length, own;
@@ -2662,11 +2691,11 @@ static void internet_talk(void) {
     // 列が一杯の間の接続は、受け付けで空くまで待つ。
     number("narrow", call3(CALL_LISTEN, (word)server, 0, 0));
     int first = (int)call3(CALL_SOCKET, 2, 1, 0);
-    number("first", dialled(first, 0x7F000001, 27912));
+    number("first", dialled(first, 0x7F000001, PORT(27912)));
     child = fork_process();
     if (child == 0) {
         int second = (int)call3(CALL_SOCKET, 2, 1, 0);
-        leave(dialled(second, 0x7F000001, 27912) == 0 && said(second, "late", 4) == 4 ? 0 : 1);
+        leave(dialled(second, 0x7F000001, PORT(27912)) == 0 && said(second, "late", 4) == 4 ? 0 : 1);
     }
     pause_for(100);
     end = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
@@ -2674,7 +2703,7 @@ static void internet_talk(void) {
     number("blocking", call3(CALL_FCNTL, (word)server, 4, 0));
     int second = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
     number("accepted second", second > 0);
-    number("connect listening", dialled(server, 0x7F000001, 27912));
+    number("connect listening", dialled(server, 0x7F000001, PORT(27912)));
     heard("late", second, 9, 0);
     wait_for(child, &status, 0);
     number("child", status);
@@ -2698,7 +2727,7 @@ static void internet_talk(void) {
 
     number("listen", call3(CALL_LISTEN, (word)server, 8, 0));
     client = (int)call3(CALL_SOCKET, 2, 1, 0);
-    number("connect", dialled(client, 0x7F000001, 27912));
+    number("connect", dialled(client, 0x7F000001, PORT(27912)));
     call3(CALL_CLOSE, (word)server, 0, 0);
     state("abandoned", client);
     heard("abandoned read", client, 9, 0);
@@ -2706,7 +2735,7 @@ static void internet_talk(void) {
     call3(CALL_CLOSE, (word)client, 0, 0);
 
     client = (int)call3(CALL_SOCKET, 2, 1, 0);
-    number("refused", dialled(client, 0x7F000001, 27913));
+    number("refused", dialled(client, 0x7F000001, PORT(27913)));
     internet_asked("refused name", CALL_GETSOCKNAME, client, 16);
     internet_asked("refused peer", CALL_GETPEERNAME, client, 16);
     number("refused send", said(client, "a", 1));
@@ -2733,12 +2762,12 @@ static void internet_waiting(void) {
     setting("domain", server, 39);
     setting("protocol", server, 38);
     setting("not listening", server, 30);
-    internet_bound("bound", server, 2, 0x7F000001, 27914, 16);
+    internet_bound("bound", server, 2, 0x7F000001, PORT(27914), 16);
     number("listen", call3(CALL_LISTEN, (word)server, 8, 0));
     setting("listening", server, 30);
     setting("error", server, 4);
     for (int refused = 0; refused < 2; refused++) {
-        unsigned short port = refused ? 27915 : 27914;
+        unsigned short port = refused ? PORT(27915) : PORT(27914);
         int client = (int)call3(CALL_SOCKET, 2, 1 | 04000, 0);
         number("first", dialled(client, 0x7F000001, port));
         state("asked", client);
@@ -2781,15 +2810,15 @@ static void internet_waiting(void) {
 
     // 列が一杯の間は途中のままで、受け付けると届く。
     server = (int)call3(CALL_SOCKET, 2, 1, 0);
-    internet_bound("bound", server, 2, 0x7F000001, 27916, 16);
+    internet_bound("bound", server, 2, 0x7F000001, PORT(27916), 16);
     number("listen", call3(CALL_LISTEN, (word)server, 0, 0));
     int first = (int)call3(CALL_SOCKET, 2, 1, 0);
-    number("first", dialled(first, 0x7F000001, 27916));
+    number("first", dialled(first, 0x7F000001, PORT(27916)));
     int second = (int)call3(CALL_SOCKET, 2, 1 | 04000, 0);
-    number("second", dialled(second, 0x7F000001, 27916));
+    number("second", dialled(second, 0x7F000001, PORT(27916)));
     pause_for(50);
     state("waiting", second);
-    number("already", dialled(second, 0x7F000001, 27916));
+    number("already", dialled(second, 0x7F000001, PORT(27916)));
     setting("error", second, 4);
     number("send", said(second, "a", 1));
     heard("recv", second, 9, 0);
@@ -2798,15 +2827,15 @@ static void internet_waiting(void) {
     number("accepted", end > 0);
     pause_for(3000);
     state("arrived", second);
-    number("done", dialled(second, 0x7F000001, 27916));
-    number("again", dialled(second, 0x7F000001, 27916));
+    number("done", dialled(second, 0x7F000001, PORT(27916)));
+    number("again", dialled(second, 0x7F000001, PORT(27916)));
     int third = (int)call3(CALL_SOCKET, 2, 1 | 04000, 0);
-    number("third", dialled(third, 0x7F000001, 27916));
+    number("third", dialled(third, 0x7F000001, PORT(27916)));
     call3(CALL_CLOSE, (word)server, 0, 0);
     pause_for(3000);
     state("closed", third);
     setting("error", third, 4);
-    number("aborted", dialled(third, 0x7F000001, 27916));
+    number("aborted", dialled(third, 0x7F000001, PORT(27916)));
     call3(CALL_CLOSE, (word)first, 0, 0);
     call3(CALL_CLOSE, (word)end, 0, 0);
     call3(CALL_CLOSE, (word)second, 0, 0);
@@ -2814,11 +2843,11 @@ static void internet_waiting(void) {
 
     // 相手が閉じた後の失敗は、`SO_ERROR` で一度だけ聞ける。
     server = (int)call3(CALL_SOCKET, 2, 1, 0);
-    internet_bound("bound", server, 2, 0x7F000001, 27917, 16);
+    internet_bound("bound", server, 2, 0x7F000001, PORT(27917), 16);
     number("listen", call3(CALL_LISTEN, (word)server, 8, 0));
     for (int unread = 0; unread < 2; unread++) {
         int client = (int)call3(CALL_SOCKET, 2, 1, 0);
-        number("connect", dialled(client, 0x7F000001, 27917));
+        number("connect", dialled(client, 0x7F000001, PORT(27917)));
         end = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
         number("send", said(client, "x", unread));
         call3(CALL_CLOSE, (word)end, 0, 0);
@@ -2984,7 +3013,7 @@ static void attributes(void) {
 
 // 番地の使い回しと、先に閉じた側に残る port。
 static sword advised(int fd, sword length, word advice) {
-#ifdef __aarch64__
+#ifndef __i386__
     return call4(CALL_FADVISE, (word)fd, 0, (word)length, advice);
 #else
     return call5(CALL_FADVISE, (word)fd, 0, 0, (word)length, advice);
@@ -3015,7 +3044,7 @@ static void advices(void) {
     number("unknown advice", advised(from, 0, 6));
     number("advise pipe", advised(ends[0], 0, 0));
     number("advise closed", advised(1000, 0, 0));
-#ifndef __aarch64__
+#ifdef __i386__
     number("advise wide", six(CALL_FADVISE_WIDE, (word)from, 0, 0, 8, 0, 3));
     number("advise wide negative", six(CALL_FADVISE_WIDE, (word)from, 0, 0, 0, 0xFFFFFFFF, 0));
 #endif
@@ -3137,10 +3166,10 @@ static void memories(void) {
     number("unmapped", remapped(target, 4096, 8192, 1, 0));
 }
 
-#ifdef __aarch64__
-struct epoll_record { unsigned events; unsigned long long data; };
-#else
+#if defined(__i386__) || defined(__x86_64__)
 struct epoll_record { unsigned events; unsigned long long data; } __attribute__((packed));
+#else
+struct epoll_record { unsigned events; unsigned long long data; };
 #endif
 
 enum { POLL_IN = 1, POLL_OUT = 4, POLL_ERR = 8, POLL_HUP = 16, ONE_SHOT = 1 << 30, EDGE = 1u << 31 };
@@ -3463,18 +3492,18 @@ static void internet_reuse(void) {
     asking("keep zero", first, 9, 0, 4);
     setting("keep cleared", first, 9);
     asking("set", first, 2, 1, 4);
-    internet_bound("bound", first, 2, 0x7F000001, 27920, 16);
-    internet_bound("without", second, 2, 0x7F000001, 27920, 16);
+    internet_bound("bound", first, 2, 0x7F000001, PORT(27920), 16);
+    internet_bound("without", second, 2, 0x7F000001, PORT(27920), 16);
     asking("set", second, 2, 1, 4);
-    internet_bound("shared", second, 2, 0x7F000001, 27920, 16);
+    internet_bound("shared", second, 2, 0x7F000001, PORT(27920), 16);
     number("listen", call3(CALL_LISTEN, (word)first, 8, 0));
     number("second listen", call3(CALL_LISTEN, (word)second, 8, 0));
-    rebound("while listening", 27920, 1);
+    rebound("while listening", PORT(27920), 1);
     call3(CALL_CLOSE, (word)first, 0, 0);
     call3(CALL_CLOSE, (word)second, 0, 0);
     // (閉じる順番と読み残しで、番地と port が残るかが決まる)
     for (int how = 0; how < 8; how++) {
-        unsigned short port = (unsigned short)(27921 + how);
+        unsigned short port = (unsigned short)(PORT(27921) + how);
         int reuse = how == 2 || how == 3;
         int server = (int)call3(CALL_SOCKET, 2, 1, 0);
         if (reuse) asking("reuse", server, 2, 1, 4);
@@ -3483,7 +3512,7 @@ static void internet_reuse(void) {
         number("listen", call3(CALL_LISTEN, (word)server, 1, 0));
         int client = (int)call3(CALL_SOCKET, 2, 1, 0);
         // client の port も決める。kernel の選ぶ port は、他の接続の TIME_WAIT と重なり、後で取り直せないことがある。
-        internet_bound("client bound", client, 2, 0x7F000001, (unsigned short)(27940 + how), 16);
+        internet_bound("client bound", client, 2, 0x7F000001, (unsigned short)(PORT(27940) + how), 16);
         number("connect", dialled(client, 0x7F000001, port));
         int end = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
         setting("inherited", end, 2);
@@ -3615,59 +3644,59 @@ static void internet_table(void) {
     const char *udp = "/proc/net/udp", *tcp = "/proc/net/tcp";
     int a = (int)call3(CALL_SOCKET, 2, 2, 0), b = (int)call3(CALL_SOCKET, 2, 2, 0);
     tabled("unbound", udp, inode_of(a), 0, 0);
-    internet_bound("bound", a, 2, 0x7F000001, 47950, 16);
-    tabled("waiting", udp, inode_of(a), 47950, 0);
-    number("hello", posted(b, "hello", 5, 0x7F000001, 47950));
-    number("empty", posted(b, "", 0, 0x7F000001, 47950));
-    tabled("queued", udp, inode_of(a), 47950, 0);
+    internet_bound("bound", a, 2, 0x7F000001, PORT(47950), 16);
+    tabled("waiting", udp, inode_of(a), PORT(47950), 0);
+    number("hello", posted(b, "hello", 5, 0x7F000001, PORT(47950)));
+    number("empty", posted(b, "", 0, 0x7F000001, PORT(47950)));
+    tabled("queued", udp, inode_of(a), PORT(47950), 0);
     tabled("sender", udp, inode_of(b), port_of(b), 0);
-    number("connect", dialled(b, 0x7F000001, 47950));
-    tabled("connected", udp, inode_of(b), port_of(b), 47950);
+    number("connect", dialled(b, 0x7F000001, PORT(47950)));
+    tabled("connected", udp, inode_of(b), port_of(b), PORT(47950));
 
     int server = (int)call3(CALL_SOCKET, 2, 1, 0), client = (int)call3(CALL_SOCKET, 2, 1, 0);
     tabled("new", tcp, inode_of(server), 0, 0);
-    internet_bound("bound", server, 2, 0x7F000001, 47951, 16);
-    tabled("only bound", tcp, inode_of(server), 47951, 0);
+    internet_bound("bound", server, 2, 0x7F000001, PORT(47951), 16);
+    tabled("only bound", tcp, inode_of(server), PORT(47951), 0);
     number("listen", call3(CALL_LISTEN, (word)server, 3, 0));
-    tabled("listening", tcp, inode_of(server), 47951, 0);
-    number("connect", dialled(client, 0x7F000001, 47951));
+    tabled("listening", tcp, inode_of(server), PORT(47951), 0);
+    number("connect", dialled(client, 0x7F000001, PORT(47951)));
     word from = port_of(client);
-    tabled("one queued", tcp, inode_of(server), 47951, 0);
-    tabled("client", tcp, inode_of(client), from, 47951);
-    tabled("not accepted", tcp, 0, 47951, from);
+    tabled("one queued", tcp, inode_of(server), PORT(47951), 0);
+    tabled("client", tcp, inode_of(client), from, PORT(47951));
+    tabled("not accepted", tcp, 0, PORT(47951), from);
     int held = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
-    tabled("accepted", tcp, inode_of(held), 47951, from);
+    tabled("accepted", tcp, inode_of(held), PORT(47951), from);
     number("sent", said(client, "abc", 3));
     pause_for(20);
-    tabled("arrived", tcp, inode_of(held), 47951, from);
+    tabled("arrived", tcp, inode_of(held), PORT(47951), from);
     number("shut", call3(CALL_SHUTDOWN, (word)client, 1, 0));
     // (終わりの確認は遅れて返る)
     pause_for(300);
-    tabled("half closed", tcp, inode_of(client), from, 47951);
-    tabled("told", tcp, inode_of(held), 47951, from);
+    tabled("half closed", tcp, inode_of(client), from, PORT(47951));
+    tabled("told", tcp, inode_of(held), PORT(47951), from);
     heard("data", held, 9, 0);
     heard("end", held, 9, 0);
-    tabled("read", tcp, inode_of(held), 47951, from);
+    tabled("read", tcp, inode_of(held), PORT(47951), from);
     call3(CALL_CLOSE, (word)held, 0, 0);
     pause_for(20);
-    tabled("both closed", tcp, inode_of(client), from, 47951);
-    tabled("over", tcp, 0, from, 47951);
-    tabled("passive", tcp, 0, 47951, from);
+    tabled("both closed", tcp, inode_of(client), from, PORT(47951));
+    tabled("over", tcp, 0, from, PORT(47951));
+    tabled("passive", tcp, 0, PORT(47951), from);
     call3(CALL_CLOSE, (word)client, 0, 0);
-    tabled("after", tcp, 0, from, 47951);
+    tabled("after", tcp, 0, from, PORT(47951));
 
     int again = (int)call3(CALL_SOCKET, 2, 1, 0);
-    number("connect", dialled(again, 0x7F000001, 47951));
+    number("connect", dialled(again, 0x7F000001, PORT(47951)));
     from = port_of(again);
     held = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
     call3(CALL_CLOSE, (word)again, 0, 0);
     pause_for(20);
-    tabled("gone", tcp, 0, from, 47951);
-    tabled("left", tcp, inode_of(held), 47951, from);
+    tabled("gone", tcp, 0, from, PORT(47951));
+    tabled("left", tcp, inode_of(held), PORT(47951), from);
     call3(CALL_CLOSE, (word)held, 0, 0);
     pause_for(20);
-    tabled("finished", tcp, 0, from, 47951);
-    tabled("last", tcp, 0, 47951, from);
+    tabled("finished", tcp, 0, from, PORT(47951));
+    tabled("last", tcp, 0, PORT(47951), from);
 }
 
 // 名前を引くのに使うもの: 届かなかった知らせの受け方、伝文をまとめた送り、番地の一覧の問い合わせ。
@@ -3751,6 +3780,8 @@ static void device_commands(void) {
 // 特権の要る呼び出し。arm64 の番号、続きは i386 の番号。
 #ifdef __aarch64__
 enum { CALL_CHROOT = 51, CALL_MOUNT = 40, CALL_UMOUNT2 = 39, CALL_PIVOT_ROOT = 41, CALL_SWAPON = 224, CALL_SWAPOFF = 225, CALL_REBOOT = 142, CALL_SETHOSTNAME = 161, CALL_SETDOMAINNAME = 162, CALL_UNSHARE = 97, CALL_SIGNAL = 129, CALL_SIGNAL_THREAD = 131 };
+#elif defined(__x86_64__)
+enum { CALL_CHROOT = 161, CALL_MOUNT = 165, CALL_UMOUNT2 = 166, CALL_PIVOT_ROOT = 155, CALL_SWAPON = 167, CALL_SWAPOFF = 168, CALL_REBOOT = 169, CALL_SETHOSTNAME = 170, CALL_SETDOMAINNAME = 171, CALL_UNSHARE = 272, CALL_SIGNAL = 62, CALL_SIGNAL_THREAD = 234 };
 #else
 enum { CALL_CHROOT = 61, CALL_MOUNT = 21, CALL_UMOUNT2 = 52, CALL_PIVOT_ROOT = 217, CALL_SWAPON = 87, CALL_SWAPOFF = 115, CALL_REBOOT = 88, CALL_SETHOSTNAME = 74, CALL_SETDOMAINNAME = 121, CALL_UNSHARE = 310, CALL_SIGNAL = 37, CALL_SIGNAL_THREAD = 270 };
 #endif
@@ -3929,7 +3960,7 @@ static void internet_names(void) {
     number("empty set", call5(CALL_SETSOCKOPT, (word)a, 0, 11, (word)&one, 0));
     reports_of("cleared", a, 4);
     number("set", call5(CALL_SETSOCKOPT, (word)a, 0, 11, (word)&one, 4));
-    number("unheard", posted(a, "x", 1, 0x7F000001, 47959));
+    number("unheard", posted(a, "x", 1, 0x7F000001, PORT(47959)));
     from_of("told", a, 9, 0x40);
     from_of("told once", a, 9, 0x40);
     int local = (int)call3(CALL_SOCKET, 1, 2, 0);
@@ -3939,8 +3970,8 @@ static void internet_names(void) {
     static struct { const void *base; word length; } parts[2] = {{"abc", 3}, {"defg", 4}};
     static struct { struct message_header header; unsigned int sent; } messages[2];
     int b = (int)call3(CALL_SOCKET, 2, 2, 0), c = (int)call3(CALL_SOCKET, 2, 2, 0);
-    internet_bound("bound", b, 2, 0x7F000001, 47952, 16);
-    number("connect", dialled(c, 0x7F000001, 47952));
+    internet_bound("bound", b, 2, 0x7F000001, PORT(47952), 16);
+    number("connect", dialled(c, 0x7F000001, PORT(47952)));
     messages[0].header = (struct message_header){0, 0, &parts[0], 1, 0, 0, 0};
     messages[1].header = (struct message_header){0, 0, &parts[0], 2, 0, 0, 0};
     number("many", call4(CALL_SENDMMSG, (word)c, (word)messages, 2, 0));
@@ -3950,7 +3981,7 @@ static void internet_names(void) {
     from_of("second", b, 9, 0x40);
     number("none", call4(CALL_SENDMMSG, (word)c, (word)messages, 0, 0));
     number("not a socket", call4(CALL_SENDMMSG, 1, (word)messages, 1, 0));
-#ifndef __aarch64__
+#ifdef __i386__
     static word arguments[4];
     arguments[0] = (word)c, arguments[1] = (word)messages, arguments[2] = 1, arguments[3] = 0;
     number("many through socketcall", call3(CALL_SOCKETS, 20, (word)arguments, 0));
@@ -4003,15 +4034,15 @@ static void internet_udp(void) {
     number("accept", call4(CALL_ACCEPT, (word)a, 0, 0, 0));
     setting("kind", a, 3);
     setting("protocol", a, 38);
-    internet_bound("bound", b, 2, 0x7F000001, 47940, 16);
-    number("sendto", posted(a, "hello", 5, 0x7F000001, 47940));
+    internet_bound("bound", b, 2, 0x7F000001, PORT(47940), 16);
+    number("sendto", posted(a, "hello", 5, 0x7F000001, PORT(47940)));
     internet_asked("sender", CALL_GETSOCKNAME, a, 16);
     state("arrived", b);
     from_of("cut", b, 2, 0);
     state("taken", b);
-    number("one", posted(a, "one", 3, 0, 47940));
-    number("empty", posted(a, "", 0, 0x7F000001, 47940));
-    number("three", posted(a, "three", 5, 0x7F000001, 47940));
+    number("one", posted(a, "one", 3, 0, PORT(47940)));
+    number("empty", posted(a, "", 0, 0x7F000001, PORT(47940)));
+    number("three", posted(a, "three", 5, 0x7F000001, PORT(47940)));
     state("queued", b);
     from_of("peek", b, 9, 2);
     from_of("first", b, 9, 0);
@@ -4020,16 +4051,16 @@ static void internet_udp(void) {
     from_of("whole", b, 2, 0x20);
     from_of("drained", b, 9, 0x40);
     number("port zero", posted(a, "x", 1, 0x7F000001, 0));
-    number("longest", posted(a, big, 65507, 0x7F000001, 47940));
-    number("too long", posted(a, big, 65508, 0x7F000001, 47940));
+    number("longest", posted(a, big, 65507, 0x7F000001, PORT(47940)));
+    number("too long", posted(a, big, 65508, 0x7F000001, PORT(47940)));
     state("long", b);
     number("received", call3(CALL_READ, (word)b, (word)big, sizeof big));
-    number("broadcast", posted(a, "x", 1, 0xFFFFFFFF, 47940));
-    number("unheard", posted(a, "x", 1, 0x7F000001, 47949));
+    number("broadcast", posted(a, "x", 1, 0xFFFFFFFF, PORT(47940)));
+    number("unheard", posted(a, "x", 1, 0x7F000001, PORT(47949)));
     setting("unheard error", a, 4);
 
     int c = (int)call3(CALL_SOCKET, 2, 2, 0);
-    number("connect", dialled(c, 0x7F000001, 47949));
+    number("connect", dialled(c, 0x7F000001, PORT(47949)));
     internet_asked("connected name", CALL_GETSOCKNAME, c, 16);
     internet_asked("connected peer", CALL_GETPEERNAME, c, 16);
     state("connected", c);
@@ -4043,7 +4074,7 @@ static void internet_udp(void) {
     from_of("recv refused", c, 9, 0x40);
     from_of("recv after", c, 9, 0x40);
 
-    number("reconnect", dialled(c, 0x7F000001, 47940));
+    number("reconnect", dialled(c, 0x7F000001, PORT(47940)));
     number("send", call3(SYS_write, (word)c, (word) "from c", 6));
     from_of("got", b, 9, 0);
     static struct internet_name name;
@@ -4054,7 +4085,7 @@ static void internet_udp(void) {
     number("reply", posted(b, "reply", 5, 0x7F000001, swapped(name.port)));
     from_of("filtered", c, 9, 0x40);
     from_of("only", c, 9, 0x40);
-    number("elsewhere", posted(c, "z", 1, 0x7F000001, 47940));
+    number("elsewhere", posted(c, "z", 1, 0x7F000001, PORT(47940)));
     from_of("got", b, 9, 0);
     number("unspecified", call3(CALL_CONNECT, (word)c, (word)big + 69000, 16));
     internet_asked("left name", CALL_GETSOCKNAME, c, 16);
@@ -4065,9 +4096,9 @@ static void internet_udp(void) {
     state("shut", d);
     from_of("recv", d, 9, 0x40);
     from_of("recv waiting", d, 9, 0);
-    number("send", posted(d, "x", 1, 0x7F000001, 47940));
+    number("send", posted(d, "x", 1, 0x7F000001, PORT(47940)));
     int e = (int)call3(CALL_SOCKET, 2, 2, 0);
-    number("connect", dialled(e, 0x7F000001, 47940));
+    number("connect", dialled(e, 0x7F000001, PORT(47940)));
     number("shut read", call3(CALL_SHUTDOWN, (word)e, 0, 0));
     state("read shut", e);
     from_of("recv", e, 9, 0x40);
@@ -4082,14 +4113,14 @@ static void internet_udp(void) {
     asking("reuse", x, 2, 1, 4);
     asking("reuse", y, 2, 1, 4);
     asking("reuse", z, 2, 1, 4);
-    internet_bound("x", x, 2, 0x7F000001, 47941, 16);
-    internet_bound("y", y, 2, 0x7F000001, 47941, 16);
-    internet_bound("z", z, 2, 0, 47941, 16);
-    number("to", posted(a, "who", 3, 0x7F000001, 47941));
+    internet_bound("x", x, 2, 0x7F000001, PORT(47941), 16);
+    internet_bound("y", y, 2, 0x7F000001, PORT(47941), 16);
+    internet_bound("z", z, 2, 0, PORT(47941), 16);
+    number("to", posted(a, "who", 3, 0x7F000001, PORT(47941)));
     state("x", x);
     state("y", y);
     state("z", z);
-    number("to other", posted(a, "who", 3, 0x7F000002, 47941));
+    number("to other", posted(a, "who", 3, 0x7F000002, PORT(47941)));
     state("z", z);
 
     // `sendmsg` と `recvmsg` は、TCP では番地を見ず、UDP では番地を読み書きする。
@@ -4097,16 +4128,16 @@ static void internet_udp(void) {
     static struct message_header sent, got;
     static struct internet_name to, from;
     int server = (int)call3(CALL_SOCKET, 2, 1, 0);
-    internet_bound("server", server, 2, 0x7F000001, 47943, 16);
+    internet_bound("server", server, 2, 0x7F000001, PORT(47943), 16);
     number("listen", call3(CALL_LISTEN, (word)server, 1, 0));
     int client = (int)call3(CALL_SOCKET, 2, 1, 0);
-    number("connect", dialled(client, 0x7F000001, 47943));
+    number("connect", dialled(client, 0x7F000001, PORT(47943)));
     int end = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
     sent = (struct message_header){0, 0, out, 2, 0, 0, 0};
     number("send", call3(CALL_SENDMSG, (word)client, (word)&sent, 0));
     got = (struct message_header){&from, sizeof from, 0, 0, 0, 0, 0};
     message_in("stream", end, &got, 0);
-    to = loopback(0x7F000001, 47940);
+    to = loopback(0x7F000001, PORT(47940));
     sent = (struct message_header){&to, sizeof to, out, 2, 0, 0, 0};
     number("send", call3(CALL_SENDMSG, (word)a, (word)&sent, 0));
     got = (struct message_header){&from, sizeof from, 0, 0, 0, 0, 0};
@@ -4118,7 +4149,7 @@ static void internet_udp(void) {
     sword child = fork_process();
     if (child == 0) {
         pause_for(20);
-        leave(posted(a, "late", 4, 0x7F000001, 47940) == 4 ? 0 : 1);
+        leave(posted(a, "late", 4, 0x7F000001, PORT(47940)) == 4 ? 0 : 1);
     }
     from_of("waited", b, 9, 0);
     int status = 0;
@@ -4222,7 +4253,7 @@ static void envelopes(void) {
     got = (struct message_header){&from, sizeof from, 0, 0, 0, 0, 0};
     message_in("from a name", s, &got, 0);
     put(from.path + 1, 1), text("\n");
-#ifndef __aarch64__
+#ifdef __i386__
     static word arguments[3];
     arguments[0] = (word)c, arguments[1] = (word)&sent, arguments[2] = 0;
     number("sendmsg through socketcall", call3(CALL_SOCKETS, 16, (word)arguments, 0));
@@ -4237,6 +4268,8 @@ static void envelopes(void) {
 
 // 疑似端末。
 #ifdef __aarch64__
+enum { CALL_PTY_POLL = CALL_PPOLL };
+#elif defined(__x86_64__)
 enum { CALL_PTY_POLL = CALL_PPOLL };
 #else
 enum { CALL_PTY_POLL = CALL_POLL };
@@ -4460,6 +4493,8 @@ static void terminals(void) {
 // 制御端末とジョブ制御。
 #ifdef __aarch64__
 enum { CALL_SIGNALS_PENDING = 136, CALL_SETSID = 157, CALL_GETPGID = 155 };
+#elif defined(__x86_64__)
+enum { CALL_SIGNALS_PENDING = 127, CALL_SETSID = 112, CALL_GETPGID = 121 };
 #else
 enum { CALL_SIGNALS_PENDING = 176, CALL_SETSID = 66, CALL_GETPGID = 132 };
 #endif
@@ -4756,7 +4791,7 @@ static void sockets(void) {
     joined("nothing open", 90, 1, "/tmp/sake_none", 110);
     joined("not a socket", 1, 1, "/tmp/sake_none", 110);
     number("not a socket, too long", call3(CALL_CONNECT, 1, (word) "", 129));
-#ifndef __aarch64__
+#ifdef __i386__
     static word arguments[3] = {1, 1, 0};
     sword old = call3(CALL_SOCKETS, 1, (word)arguments, 0);
     number("through socketcall", old >= 0);
@@ -5289,7 +5324,7 @@ static void settings(void) {
 
 // 6 個の引数のシステムコール。
 static sword six(word number, word a, word b, word c, word d, word e, word f) {
-#ifdef __aarch64__
+#ifndef __i386__
     return call6(number, a, b, c, d, e, f);
 #else
     // (6 番目は ebp で渡す)
@@ -5314,7 +5349,7 @@ static void allocation(const char *name, sword fd, sword result) {
 }
 
 static sword allocate(sword fd, word mode, long long offset, long long length) {
-#ifdef __aarch64__
+#ifndef __i386__
     return call4(CALL_FALLOCATE, (word)fd, mode, (word)offset, (word)length);
 #else
     // (32 ビットでは、位置と長さは二つの引数)
@@ -5325,7 +5360,7 @@ static sword allocate(sword fd, word mode, long long offset, long long length) {
 static void allocations(void) {
     // 塊の取り方はファイルシステムで違う。sake の根は tmpfs なので、実機でも tmpfs で比べる。
     static word volume[32];
-#ifdef __aarch64__
+#ifndef __i386__
     call3(CALL_STATFS, (word) ".", (word)volume, 0);
 #else
     call3(CALL_STATFS, (word) ".", 84, (word)volume);
@@ -5417,6 +5452,8 @@ static void processes(void) {
 // 名前の指す所だけを開いた記述子 (`O_PATH`)。
 #ifdef __aarch64__
 enum { CALL_FCHDIR = 50, CALL_FCHOWNAT = 54 };
+#elif defined(__x86_64__)
+enum { CALL_FCHDIR = 81, CALL_FCHOWNAT = 260 };
 #else
 enum { CALL_FCHDIR = 133, CALL_FCHOWNAT = 298 };
 #endif
@@ -5638,8 +5675,10 @@ int start(word *stack) {
     else if (same(scene, "ring_provided")) ring_provided();
     else if (same(scene, "ring_orphans")) ring_orphans();
     else if (same(scene, "ring_chain_orphans")) ring_chain_orphans();
-#ifndef __aarch64__
+#ifdef __i386__
     else if (same(scene, "old")) old();
+#endif
+#ifndef __aarch64__
     else if (same(scene, "vfork")) virtual_fork();
     else if (same(scene, "left_behind")) left_behind();
 #endif

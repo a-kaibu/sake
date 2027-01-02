@@ -23,7 +23,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/crackurl.h"),
     include_str!("../../../../guest/x64canonurl.c"),
     include_str!("../../../../guest/x64undname.c"), include_str!("../../../../guest/x64shcoredpi.c"),
-    include_str!("../../../../guest/x64crtbegin.c"), include_str!("../../../../guest/x64crtstrf.c"), include_str!("../../../../guest/x64crtmktime.c"), include_str!("../../../../guest/x64crtfind.c"), include_str!("../../../../guest/x64crtrecase.c"), include_str!("../../../../guest/x64crtcvt.c"), include_str!("../../../../guest/x64crtmbstr.c"), include_str!("../../../../guest/x64crtmbchar.c"),
+    include_str!("../../../../guest/x64crtbegin.c"), include_str!("../../../../guest/x64crtstrf.c"), include_str!("../../../../guest/x64crtmktime.c"), include_str!("../../../../guest/x64crtfind.c"), include_str!("../../../../guest/x64crtrecase.c"), include_str!("../../../../guest/x64inetpton.c"), include_str!("../../../../guest/inetpton.c"), include_str!("../../../../guest/x64crtcvt.c"), include_str!("../../../../guest/x64crtmbstr.c"), include_str!("../../../../guest/x64crtmbchar.c"),
     include_str!("../../../../guest/x64windowrgn.c"),
     include_str!("../../../../guest/x64wininet.c"),
     include_str!("../../../../guest/x64dns.c"),
@@ -293,7 +293,6 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/hookw.c"),
     include_str!("../../../../guest/rawinfo.c"),
     include_str!("../../../../guest/rawbuffer.c"),
-    include_str!("../../../../guest/shellwin.c"),
-    include_str!("../../../../guest/eventsrc.c"),
+    include_str!("../../../../guest/shellwin.c"), include_str!("../../../../guest/x64glset.c"), include_str!("../../../../guest/glset.c"), include_str!("../../../../guest/x64gltexenv.c"), include_str!("../../../../guest/gltexenv.c"), include_str!("../../../../guest/x64gllist.c"), include_str!("../../../../guest/gllist.c"), include_str!("../../../../guest/x64glarray.c"), include_str!("../../../../guest/glarray.c"), include_str!("../../../../guest/x64wglctx.c"), include_str!("../../../../guest/wglctx.c"), include_str!("../../../../guest/x64gldraw.c"), include_str!("../../../../guest/gldraw.c"), include_str!("../../../../guest/x64gltexlev.c"), include_str!("../../../../guest/gltexlev.c"), include_str!("../../../../guest/x64glshare.c"), include_str!("../../../../guest/glshare.c"), include_str!("../../../../guest/x64gltexname.c"), include_str!("../../../../guest/gltexname.c"), include_str!("../../../../guest/x64gltexdraw.c"), include_str!("../../../../guest/gltexdraw.c"), include_str!("../../../../guest/x64glstate.c"), include_str!("../../../../guest/glstate.c"), include_str!("../../../../guest/x64pixopen.c"), include_str!("../../../../guest/pixopen.c"), include_str!("../../../../guest/x64glverts.c"),
 ];
 include!("x64sources/media.rs");

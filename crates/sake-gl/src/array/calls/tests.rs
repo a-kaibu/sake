@@ -12,7 +12,7 @@ const AT: Va = Va::new(0x100);
 
 /// 名前 `name` の番地。
 fn place(host: &mut Host, name: u32) -> u32 {
-    get_pointerv(host.view(), (GlEnum(name), AT)).unwrap();
+    get_pointerv(host.view(), (GlEnum(name), WordOut::narrow(AT))).unwrap();
     host.word(AT)
 }
 

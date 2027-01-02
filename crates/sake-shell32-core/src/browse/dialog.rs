@@ -7,6 +7,7 @@
 use sake_core::end::Broken;
 use sake_ordered::BTreeMap;
 use sake_save::Save;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Step, refuse_fault};
 use sake_winapi::word::Word;
@@ -113,8 +114,8 @@ pub struct Node {
 pub struct Open {
     /// BROWSEINFO の番地。
     pub info: u32,
-    /// W の呼び出しか。
-    pub wide: bool,
+    /// 呼んだ関数の文字種。
+    pub encoding: Encoding,
     /// 木のウィンドウ。
     pub tree: u32,
     /// 項目 (番号は lParam)。根は 0。

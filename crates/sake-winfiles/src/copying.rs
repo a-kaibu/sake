@@ -11,9 +11,9 @@ mod tests;
 use sake_host::{FoldedPath, HostPath, Relocate, Relocation};
 use sake_kernel32_core::cases::Kernel32Case;
 use sake_kernel32_core::files::attributes::{self, Marks};
-use sake_kernel32_core::files::chars::Chars;
 use sake_save::Save;
 use sake_winapi::args::{Flags, Handle};
+use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::invoke::{Reporting, Returned};
@@ -124,7 +124,7 @@ fn openings(state: &mut dyn Copying, from: &FoldedPath, to: &FoldedPath) -> Resu
 }
 
 /// 写しを始める: 旗と名前を確かめ、写し先を作り、進みの手続きがあれば最初の呼び出しをする。
-fn begun(state: &mut dyn Copying, chars: Chars, (from, to, routine, data, cancel, flags): CopyArgs) -> Copied {
+fn begun(state: &mut dyn Copying, chars: Encoding, (from, to, routine, data, cancel, flags): CopyArgs) -> Copied {
     if flags.0 & REFUSED != 0 {
         return failed(WinError::INVALID_PARAMETER);
     }
@@ -192,7 +192,7 @@ impl<const WIDE: bool> Operation for CopyFileEx<WIDE> {
     type Next = Job;
 
     fn start(state: Self::State<'_>, args: Self::Args) -> Copied {
-        begun(state, if WIDE { Chars::Wide } else { Chars::Ansi }, args)
+        begun(state, if WIDE { Encoding::Wide } else { Encoding::Ansi }, args)
     }
 
     fn resume(state: Self::State<'_>, job: Job, reply: Returned) -> Copied {

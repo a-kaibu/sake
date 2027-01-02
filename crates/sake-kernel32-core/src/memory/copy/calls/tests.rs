@@ -1,5 +1,6 @@
 //! 他のプロセスのメモリの関数の性質: 権利を確かめ、写せた分だけを写し、始めのページの権限に従う。
 
+use sake_geom::Span;
 use proptest::prelude::*;
 use sake_winapi::args::{DataLength, Handle, Number, ProcessNumber, Protection};
 use sake_winapi::error::WinError;
@@ -53,7 +54,7 @@ impl OtherMemory for One {
         Ok(Look::Page { protect: self.old, end: at.wrapping_add(0x1000) })
     }
 
-    fn readable(&mut self, at: u32, len: u32) -> Result<bool, Halt> {
+    fn readable(&mut self, Span { start: at, len }: Span<u32>) -> Result<bool, Halt> {
         Ok((at..at.wrapping_add(len)).all(|byte| self.memory.contains_key(&byte)))
     }
 
@@ -61,7 +62,7 @@ impl OtherMemory for One {
         self.guest().read_vec(at, usize::try_from(len).unwrap_or_default()).map(|_| ())
     }
 
-    fn hold_pages(&mut self, _: u32, _: u32, hold: bool) -> bool {
+    fn hold_pages(&mut self, _: Span<u32>, hold: bool) -> bool {
         let changed = hold || self.held;
         self.held = hold;
         changed

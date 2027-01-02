@@ -2,6 +2,8 @@
 
 #ifdef __aarch64__
 enum { CALL_SETNS = 268 };
+#elif defined(__x86_64__)
+enum { CALL_SETNS = 308 };
 #else
 enum { CALL_SETNS = 346 };
 #endif

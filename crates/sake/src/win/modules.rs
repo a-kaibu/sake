@@ -103,6 +103,12 @@ impl crate::win::Core {
         let dlls = self.modules.iter().map(|module| (module.base, module.image.size, &module.image.handlers));
         containing_image(at, exe.chain(dlls))
     }
+
+    /// 基底が `base` の読み込んだ DLL のパス。
+    #[must_use]
+    pub fn guest_dll_path(&self, base: u32) -> Option<&[u8]> {
+        self.modules.iter().find(|module| module.base == base).map(|module| module.path.as_bytes())
+    }
 }
 
 #[cfg(test)]

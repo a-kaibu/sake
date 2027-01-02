@@ -66,15 +66,15 @@ proptest! {
         let whole = Mask::of(PROCESSORS).ok_or_else(|| TestCaseError::fail("全ての CPU"))?;
         let memory = (PROCESS_OUT..SYSTEM_OUT.wrapping_add(4)).map(|at| (at, 0)).collect();
         let mut state = One { process, mask: whole, memory };
-        let set = set_process_affinity_mask(&mut state, (CURRENT_PROCESS, AffinityMask(value))).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+        let set = set_process_affinity_mask(&mut state, (CURRENT_PROCESS, AffinityMask(value)))?;
         let fits = value != 0 && value <= u64::from(PROCESSORS);
         prop_assert_eq!(set.value, u32::from(fits));
-        let asked = get_process_affinity_mask(&mut state, (CURRENT_PROCESS, out(PROCESS_OUT)?, out(SYSTEM_OUT)?)).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+        let asked = get_process_affinity_mask(&mut state, (CURRENT_PROCESS, out(PROCESS_OUT)?, out(SYSTEM_OUT)?))?;
         prop_assert_eq!(asked.value, 1);
         let expected = if fits { u64::from(read(&state.memory, PROCESS_OUT)) == value } else { read(&state.memory, PROCESS_OUT) == PROCESSORS };
         prop_assert!(expected);
         prop_assert_eq!(read(&state.memory, SYSTEM_OUT), PROCESSORS);
-        let lost = get_process_affinity_mask(&mut state, (Handle(0x40), out(Va::new(0).get())?, out(SYSTEM_OUT)?)).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+        let lost = get_process_affinity_mask(&mut state, (Handle(0x40), out(Va::new(0).get())?, out(SYSTEM_OUT)?))?;
         prop_assert_eq!(lost.value, 0);
     }
 }
