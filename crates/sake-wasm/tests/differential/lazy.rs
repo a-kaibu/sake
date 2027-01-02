@@ -40,7 +40,7 @@ fn the_flags_function_matches_lazy_apply_for_every_op() {
         for (a, b, prior) in EDGES.iter().flat_map(|&a| EDGES.iter().flat_map(move |&b| PRIORS.map(|prior| (a, b, prior)))) {
             // シフトは回数が 1 から 31 で引数が幅に収まるのが契約 (0 ならフラグを変えないので遅延の形にならない)。
             let shift = matches!(op.kind, sake_ssa::ir::LazyKind::Shl | sake_ssa::ir::LazyKind::Shr | sake_ssa::ir::LazyKind::Sar);
-            let b = if shift { b % 31 + 1 } else { b };
+            let b = if shift { b.strict_rem(31).strict_add(1) } else { b };
             let a = if shift { a & op.width.mask() } else { a };
             let got = flags.call(&mut store, (op.code().cast_signed(), a.cast_signed(), b.cast_signed(), prior.cast_signed())).unwrap();
             assert_eq!(got.cast_unsigned(), op.apply(Operands { a, b }, prior), "{op:?} {a:#x} {b:#x} {prior:#x}");
@@ -75,7 +75,7 @@ proptest! {
         let op = LazyOp::ALL[index];
         // シフトは回数が 1 から 31 で引数が幅に収まるのが契約 (0 ならフラグを変えないので遅延の形にならない)。
         let shift = matches!(op.kind, sake_ssa::ir::LazyKind::Shl | sake_ssa::ir::LazyKind::Shr | sake_ssa::ir::LazyKind::Sar);
-        let b = if shift { b % 31 + 1 } else { b };
+        let b = if shift { b.strict_rem(31).strict_add(1) } else { b };
         let a = if shift { a & op.width.mask() } else { a };
         let got = flags.call(&mut store, (op.code().cast_signed(), a.cast_signed(), b.cast_signed(), prior.cast_signed())).unwrap();
         prop_assert_eq!(got.cast_unsigned(), op.apply(Operands { a, b }, prior));

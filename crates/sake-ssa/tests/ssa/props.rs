@@ -264,7 +264,7 @@ proptest! {
         let mut cpu = sake_cpu::Cpu::new(0);
         // シフトの回数は 0 でない契約 (0 ならフラグを変えないので遅延の形にならない)。1 から 31 に写し、引数は幅に収める。
         let shift = matches!(op.kind, LazyKind::Shl | LazyKind::Shr | LazyKind::Sar);
-        let b = if op.kind == LazyKind::Logic { 0 } else if shift { b % 31 + 1 } else { b };
+        let b = if op.kind == LazyKind::Logic { 0 } else if shift { b.strict_rem(31).strict_add(1) } else { b };
         let a = if shift { a & op.width.mask() } else { a };
         cpu.set_reg(sake_ssa::lazy::A, a);
         cpu.set_reg(sake_ssa::lazy::B, b);
