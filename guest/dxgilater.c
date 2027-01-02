@@ -15,7 +15,10 @@ typedef DWORD(WINAPI *VIDEO_MEMORY)(void *adapter, DWORD node, DWORD segment, vo
 typedef DWORD(WINAPI *RESERVE)(void *adapter, DWORD node, DWORD segment, unsigned __int64 reservation);
 
 enum { FACTORY3_CREATION_FLAGS = 25, FACTORY4_BY_LUID, FACTORY4_WARP, FACTORY5_FEATURE, FACTORY6_BY_PREFERENCE };
-enum { ADAPTER3_QUERY_MEMORY = 14, ADAPTER3_SET_RESERVATION = 15 };
+enum { ADAPTER3_PROTECT_EVENT = 12, ADAPTER3_PROTECT_STOP, ADAPTER3_QUERY_MEMORY, ADAPTER3_SET_RESERVATION, ADAPTER3_BUDGET_EVENT, ADAPTER3_BUDGET_STOP, ADAPTER4_GET_DESC3 };
+
+typedef DWORD(WINAPI *REGISTER)(void *adapter, HANDLE event, DWORD *cookie);
+typedef void(WINAPI *UNREGISTER)(void *adapter, DWORD cookie);
 
 static const IID IID_FACTORY3 = {0x25483823, 0xCD46, 0x4C7D, {0x86, 0xCA, 0x47, 0xAA, 0x95, 0xB8, 0x37, 0xBD}};
 static const IID IID_FACTORY4 = {0x1BC6EA02, 0xEF36, 0x464F, {0xBF, 0x0C, 0x21, 0xCA, 0x39, 0xE5, 0x16, 0x8A}};
@@ -25,6 +28,17 @@ static const IID IID_ADAPTER3 = {0x645967A4, 0x1392, 0x4310, {0xA7, 0x98, 0x80, 
 static const IID IID_ADAPTER4 = {0x3C8D99D1, 0x4FBF, 0x4181, {0xA8, 0x2C, 0xAF, 0x66, 0xBF, 0x7B, 0xD2, 0x4E}};
 static const IID IID_ADAPTER1 = {0x29038F61, 0x3839, 0x4626, {0x91, 0xFD, 0x08, 0x68, 0x79, 0x01, 0x1A, 0x05}};
 static const IID IID_UNKNOWN_ = {0, 0, 0, {0xC0, 0, 0, 0, 0, 0, 0, 0x46}};
+
+static int compare(const void *left, const void *right, DWORD size) {
+    const unsigned char *a = left, *b = right;
+    DWORD i;
+    for (i = 0; i < size; i++) {
+        if (a[i] != b[i]) {
+            return 1;
+        }
+    }
+    return 0;
+}
 
 static void release(void *object) {
     if (object != NULL) {
@@ -68,6 +82,48 @@ static void adapter_of(const char *name, DWORD answer, void *adapter) {
     }
     done();
     release(answer == 0 ? adapter : NULL);
+}
+
+static void events(void *adapter) {
+    static const DWORD slots[2] = {ADAPTER3_PROTECT_EVENT, ADAPTER3_BUDGET_EVENT};
+    DWORD kind, cookie, answer;
+    HANDLE event = CreateEventA(NULL, TRUE, FALSE, NULL);
+    for (kind = 0; kind < 2; kind++) {
+        cookie = 0;
+        answer = SLOT(REGISTER, adapter, slots[kind])(adapter, event, &cookie);
+        put("register");
+        put_value("kind", kind);
+        put_value("hr", answer);
+        put_value("cookie", cookie != 0);
+        put_value("signaled", WaitForSingleObject(event, 0) == 0);
+        done();
+        ResetEvent(event);
+        SLOT(UNREGISTER, adapter, slots[kind] + 1)(adapter, cookie);
+        SLOT(UNREGISTER, adapter, slots[kind] + 1)(adapter, cookie);
+        cookie = 0x77;
+        answer = SLOT(REGISTER, adapter, slots[kind])(adapter, NULL, &cookie);
+        put("register.null");
+        put_value("hr", answer);
+        put_value("cookie", cookie);
+        done();
+    }
+    CloseHandle(event);
+}
+
+static void third(void *adapter) {
+    static DWORD second[80], third_desc[80];
+    DWORD answer;
+    fill(second, sizeof second, 0xCC);
+    fill(third_desc, sizeof third_desc, 0xCC);
+    SLOT(GET, adapter, ADAPTER2_GET_DESC2)(adapter, second);
+    answer = SLOT(GET, adapter, ADAPTER4_GET_DESC3)(adapter, third_desc);
+    put("desc3");
+    put_value("hr", answer);
+    put_value("flags2", second[73]);
+    put_value("flags3", third_desc[73]);
+    put_value("same", compare(second, third_desc, 73 * 4) == 0);
+    put_words(third_desc + 74, 2);
+    done();
 }
 
 static void memory(void *adapter, DWORD segment) {
@@ -131,8 +187,15 @@ void entry(void) {
         memory(adapter, 0);
         memory(adapter, 1);
         memory(adapter, 2);
-        answer = SLOT(RESERVE, adapter, ADAPTER3_SET_RESERVATION)(adapter, 0, 0, 0);
-        line("reserve", answer);
+        for (value = 0; value < 2; value++) {
+            answer = SLOT(RESERVE, adapter, ADAPTER3_SET_RESERVATION)(adapter, 0, value, 0x1000);
+            line("reserve", answer);
+            memory(adapter, value);
+        }
+        answer = SLOT(RESERVE, adapter, ADAPTER3_SET_RESERVATION)(adapter, 1, 0, 0x1000);
+        line("reserve.node1", answer);
+        events(adapter);
+        third(adapter);
         release(adapter);
     }
     found = (void *)0x11;
