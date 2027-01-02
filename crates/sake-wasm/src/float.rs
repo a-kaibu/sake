@@ -7,7 +7,7 @@
 //! 計算の結果は値と [`Answer::meta`] の二つ。起きた例外が不正確 (PE) だけなら結果をそのまま使い、他の例外が起きるなら
 //! [`REFUSED`] を立てる (ブロックは命令の前の状態で参照実行器へ抜け、隠し方と待たせ方は参照実行器が決める)。
 
-use sake_isa::Operands;
+use sake_isa::{Operands, QuietNan};
 use sake_cpu::Width;
 use sake_cpu::alu::low32;
 use sake_cpu::f80::{Exceptions, F80, Function, Precision, Rounded, Rounding, Trig};
@@ -116,8 +116,8 @@ pub fn compute(op: Op, control: u16, a: F80, b: F80) -> Answer {
         Op::Div => Answer::rounded(a.div(b, precision, rounding), control),
         Op::Sqrt => Answer::rounded(a.sqrt(precision, rounding), control),
         Op::Round => Answer::rounded(a.round_int(rounding), control),
-        Op::Compare => compare(true),
-        Op::CompareQuiet => compare(false),
+        Op::Compare => compare(QuietNan::Raises),
+        Op::CompareQuiet => compare(QuietNan::Passes),
         Op::FromSingle => Answer::rounded(F80::from_f32_bits(low32(a.significand)), control),
         Op::FromDouble => Answer::rounded(F80::from_f64_bits(a.significand), control),
         Op::FromShort => whole(i64::from(Width::W16.sign_extend(low32(a.significand)).cast_signed())),

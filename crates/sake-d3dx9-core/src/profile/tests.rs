@@ -1,8 +1,9 @@
 //! プロファイルの名前の性質。
 
+use sake_shader::validate::Stage;
 use proptest::prelude::*;
 
-use super::{CAPS_WORDS, Kind, Profile, Versions, profile, sdk_matches};
+use super::{CAPS_WORDS, Profile, Versions, profile, sdk_matches};
 use crate::samples::config;
 
 /// 名前を決める語の番号: 版 2 つと 2.0 の能力。
@@ -33,7 +34,7 @@ proptest! {
         for at in DECIDING {
             mixed[at] = caps[at];
         }
-        for (kind, start) in [(Kind::Vertex, "vs_"), (Kind::Pixel, "ps_")] {
+        for (kind, start) in [(Stage::Vertex, "vs_"), (Stage::Pixel, "ps_")] {
             prop_assert_eq!(profile(&mixed, kind), profile(&caps, kind));
             prop_assert!(profile(&caps, kind).is_none_or(|name| name.text().starts_with(start)));
         }
@@ -45,7 +46,7 @@ proptest! {
         let mut tagged = caps;
         tagged[49] = (tagged[49] & 0xFFFF) | (high & 0xFFFF_0000);
         tagged[51] = (tagged[51] & 0xFFFF) | (high & 0xFFFF_0000);
-        for kind in [Kind::Vertex, Kind::Pixel] {
+        for kind in [Stage::Vertex, Stage::Pixel] {
             prop_assert_eq!(profile(&tagged, kind), profile(&caps, kind));
         }
     }
@@ -63,7 +64,7 @@ proptest! {
             Some(Profile::Ps2b) => 1,
             _ => 0,
         };
-        for kind in [Kind::Vertex, Kind::Pixel] {
+        for kind in [Stage::Vertex, Stage::Pixel] {
             prop_assert!(rank(profile(&more, kind)) >= rank(profile(&caps, kind)));
         }
     }

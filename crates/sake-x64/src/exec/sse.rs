@@ -1,6 +1,6 @@
 //! SSE・SSE2 の命令の作用。値の計算は sake-cpu の [`Mxcsr`](sake_cpu::sse::Mxcsr) と欄の関数が行い、ここではオペランドを読み書きする。
 
-use sake_isa::{Operands, Alignment};
+use sake_isa::{Alignment, Operands, QuietNan};
 use sake_num::{Absent, OrAbsent as _};
 use sake_cpu::f80::Exceptions;
 use sake_cpu::ieee::{IntWidth, Size};
@@ -125,7 +125,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             Sse::DotProduct { size, control, dst, src } => self.dot_product(size, control, dst, src),
             Sse::Shift { op, lane, dst, count } => self.binary(Binary::Shift(op, lane), dst, u128::from(count)),
             Sse::ShiftBytes { left, dst, count } => Ok(self.set_xmm(dst, shift_bytes(left, self.old.xmm(dst), count))),
-            Sse::CompareFlags { size, signaling, a, b } => self.compare_flags(size, signaling, a, b),
+            Sse::CompareFlags { size, quiet, a, b } => self.compare_flags(size, quiet, a, b),
             Sse::ConvertFromInt { size, width, dst, src } => {
                 let value = width.sign_extend(self.read(width, src)?);
                 let bits = self.vector.of(self.old).mxcsr.from_int(size, i64::from_ne_bytes(value.to_ne_bytes())).map_err(simd_error)?;
@@ -265,9 +265,9 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     }
 
     /// COMISS・UCOMISS・COMISD・UCOMISD。
-    fn compare_flags(&mut self, size: Size, signaling: bool, a: XmmReg, b: Xmm) -> Result<Done, Exit> {
+    fn compare_flags(&mut self, size: Size, quiet: QuietNan, a: XmmReg, b: Xmm) -> Result<Done, Exit> {
         let b = self.xmm(b, scalar(size).0, Alignment::Any)?;
-        let update = self.vector.of(self.old).mxcsr.compare_flags(size, signaling, Operands { a: self.old.xmm(a), b }).map_err(simd_error)?;
+        let update = self.vector.of(self.old).mxcsr.compare_flags(size, quiet, Operands { a: self.old.xmm(a), b }).map_err(simd_error)?;
         self.flags(update);
         Ok(Done::NOTHING)
     }

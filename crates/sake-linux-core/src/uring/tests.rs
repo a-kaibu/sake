@@ -19,6 +19,7 @@ mod guarding;
 mod opening;
 mod naming;
 mod timing;
+mod draining;
 
 /// 列の中の位置。
 fn index(at: impl TryInto<usize>) -> usize {

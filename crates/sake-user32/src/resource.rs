@@ -1,12 +1,13 @@
-//! 資源 (user32 の `LoadImageA`・`LoadStringA/W`)。LoadImage の処理は [`sake_user32_core::iconload`]。
+//! 資源 (user32 の `LoadImageA`・`LoadStringA/W`)。LoadImage の処理は [`sake_user32_core::imageload`]。
 
+use sake_winapi::args::{Ansi, Wide};
 use sake_user32_core::bits::string_block;
 use sake_user32_core::loadstring::{self, LoadString, Text};
 use sake_save::Save;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest as Caller, Keep};
 use core::fmt::Debug;
-use sake_user32_core::iconload::{Images, Load};
+use sake_user32_core::imageload::{ImageAsk, ImageReply, Imaging, LoadImage};
 use crate::cases::User32Case;
 use sake_winapi::encoding::Encoding;
 use sake::win::ctx::Ctx;
@@ -21,10 +22,10 @@ use sake::pe::Key;
 
 /// 資源の関数。
 pub static APIS: [Api; 4] = [
-    row!(User32, "LoadImageA", narrow step(crate::icons::loading) Load<Images<false>>, crate::frame::FirstUse::UNMEASURED, loads Unmeasured),
-    row!(User32, "LoadImageW", narrow step(crate::icons::loading) Load<Images<true>>, crate::frame::FirstUse::UNMEASURED, loads Unmeasured),
-    row!(User32, "LoadStringA", step(strings) LoadString<false>, crate::frame::FirstUse::BOTH),
-    row!(User32, "LoadStringW", step(strings) LoadString<true>, crate::frame::FirstUse::WideString),
+    row!(User32, "LoadImageA", step(imaging) LoadImage<Ansi>, crate::frame::FirstUse::UNMEASURED, loads Unmeasured),
+    row!(User32, "LoadImageW", step(imaging) LoadImage<Wide>, crate::frame::FirstUse::UNMEASURED, loads Unmeasured),
+    row!(User32, "LoadStringA", step(strings) LoadString<Ansi>, crate::frame::FirstUse::BOTH),
+    row!(User32, "LoadStringW", step(strings) LoadString<Wide>, crate::frame::FirstUse::WideString),
 ];
 
 /// 文字列の表の資源の種類 (RT_STRING)。
@@ -33,6 +34,12 @@ const RT_STRING: u16 = 6;
 const BLOCK: u32 = 16;
 /// 文字列の表の塊として読む大きさの上限 (16 個の、長さ 65535 の文字列)。
 const BLOCK_LIMIT: u32 = 16 * (2 + 2 * 0xFFFF);
+
+/// LoadImage の借りる状態。
+fn imaging<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Imaging<'a> {
+    let long_mode = ctx.view().is_wide();
+    Imaging { loading: crate::icons::loading(ctx), long_mode }
+}
 
 /// 文字列の資源の関数の借りる状態。
 fn strings<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> loadstring::View<'a> {
@@ -44,13 +51,26 @@ fn strings<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> loadstring::View<'a> {
 
 impl Carry<User> for Text {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Option<Vec<u16>>, N>, End> {
-        let api = if self.wide { Encoding::Wide } else { Encoding::Ansi };
+        let api = self.encoding;
         let text = string_resource(api, ctx, self.instance, self.id)?;
         Ok(Carried::Now(text, keep))
     }
 
     fn received(_: Arrived<'_>) -> Result<Option<Vec<u16>>, End> {
         Err(state("その場で済む文字列の資源の尋ねに、済んだ知らせが届いた"))
+    }
+}
+
+impl Carry<User> for ImageAsk {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<ImageReply, N>, End> {
+        Ok(match self {
+            ImageAsk::Resource(ask) => ask.carry(ctx, keep)?.map(ImageReply::Resource),
+            ImageAsk::Bitmap(ask) => ask.carry(ctx, keep)?.map(ImageReply::Bitmap),
+        })
+    }
+
+    fn received(_: Arrived<'_>) -> Result<ImageReply, End> {
+        Err(state("その場で済む画像の読み込みの頼みに、済んだ知らせが届いた"))
     }
 }
 

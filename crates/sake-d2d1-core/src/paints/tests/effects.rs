@@ -6,7 +6,8 @@ use sake_vector::effect::noise::Turbulence;
 use sake_vector::effect::neighborhood::{Convolve, Neighborhood};
 use sake_vector::effect::blends::Blend;
 use sake_vector::effect::shapes::{Warp, Scaling};
-use sake_vector::effect::spread::{Edge, Spread};
+use sake_vector::effect::spread::Spread;
+use sake_vector::picture::Extend;
 use sake_vector::effect::tones::Tone;
 use sake_vector::effect::transfer::{Line, Transfer};
 
@@ -33,7 +34,7 @@ proptest! {
             13 => Effect::Blend { mode: Blend::MULTIPLY, inputs: [BRUSH.0, 0] },
             14 => Effect::Transfer { transfer: Transfer::Linear([Line::IDENTITY; 4]), input: BRUSH.0 },
             15 => Effect::Transfer { transfer: Transfer::Linear([Line::IDENTITY; 4]), input: 0 },
-            16 => Effect::Spread { spread: Spread::Border([Edge::Mirror; 2]), input: BRUSH.0 },
+            16 => Effect::Spread { spread: Spread::Border([Extend::Mirror; 2]), input: BRUSH.0 },
             17 => Effect::Spread { spread: Spread::Tile([0, 0, 2, 2]), input: 0 },
             18 => Effect::Neighbor { neighborhood: Neighborhood::Convolve(Convolve::IDENTITY), input: BRUSH.0 },
             19 => Effect::Neighbor { neighborhood: Neighborhood::Convolve(Convolve::IDENTITY), input: 0 },

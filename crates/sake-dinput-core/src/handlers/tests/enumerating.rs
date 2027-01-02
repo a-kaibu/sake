@@ -1,5 +1,6 @@
 //! 列挙と装置の情報。
 
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 use sake_user32_core::pointer::Travel;
 use sake_winapi::args::{ComObject, Flags, Param, ValueType};
@@ -61,7 +62,7 @@ proptest! {
         let mut world = World::new(Gear::Keyboard);
         world.put(OUT, size);
         let answer = value(get_device_info(world.view(), (THIS, Va::new(OUT))));
-        prop_assert_eq!(answer == DI_OK, sake_input_core::dinput::objects::instance_size(size, false));
+        prop_assert_eq!(answer == DI_OK, sake_input_core::dinput::objects::instance_size(size, Encoding::Ansi));
     }
 
     #[test]

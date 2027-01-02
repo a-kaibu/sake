@@ -3,7 +3,8 @@
 use std::ops::Range;
 
 use sake_files::Mapped;
-use sake_linux_core::maps::{Backing, Line, Rights};
+use sake_linux_core::maps::{AnonName, Backing, Line, Rights};
+use sake_num::{Absent, OrAbsent as _};
 use sake_process::areas::{Attachment, Area, Kind, Queued, SharedObject};
 
 use super::Layout;
@@ -25,6 +26,7 @@ pub(super) struct Entry {
     pub(super) end: u64,
     pub(super) rights: Rights,
     pub(super) backing: Option<Backing>,
+    pub(super) name: Option<AnonName>,
 }
 
 impl Entry {
@@ -45,7 +47,7 @@ impl Layout {
             for piece in self.backings.split(&(area.start..area.end)) {
                 let shared = matches!(area.kind, Kind::Shared(_) | Kind::Shown(_));
                 let rights = Rights { read: area.prot.allows(Access::Read), write: area.prot.allows(Access::Write), execute: area.prot.allows(Access::Execute), shared };
-                let entry = Entry { area: *area, start: piece.range.start, end: piece.range.end, rights, backing: piece.backing };
+                let entry = Entry { area: *area, start: piece.range.start, end: piece.range.end, rights, backing: piece.backing, name: piece.name };
                 match entries.last_mut() {
                     Some(last) if last.continued_by(&entry) => last.end = entry.end,
                     Some(_) | None => entries.push(entry),
@@ -73,26 +75,29 @@ impl Layout {
 
     /// 範囲 `entry` の一行。
     pub(super) fn line(&self, entry: &Entry, file: &mut impl FnMut(u32) -> Result<Mapped, End>) -> Result<Vec<u8>, End> {
-        let &Entry { area, start, end, rights, backing } = entry;
+        let &Entry { area, start, end, rights, backing, ref name } = entry;
         let range = start..end.max(start);
         Ok(match backing {
             Some(backing) => {
                 let found = file(backing.file)?;
                 Line { range, rights, offset: backing.offset, device: DEVICE, inode: inode_of(found.inode), name: &found.name }.text()
             }
-            None => self.anonymous(&area, range, rights),
+            None => self.anonymous(&area, range, rights, name.as_ref()),
         })
     }
 
     /// ファイルの無い範囲 `range` (`area` の中) の一行。
-    fn anonymous(&self, area: &Area, range: Range<u64>, rights: Rights) -> Vec<u8> {
+    fn anonymous(&self, area: &Area, range: Range<u64>, rights: Rights, label: Option<&AnonName>) -> Vec<u8> {
         let heap = range.start < self.break_now && range.end > self.break_start;
         match area.kind {
             Kind::Stack => unbacked(range, rights, b"[stack]"),
             Kind::Kernel(page) => unbacked(range, rights, page.listed_name()),
-            Kind::Shared(shared) => shared_line(shared, range, rights),
+            Kind::Shared(shared) => shared_line(shared, range, rights, label),
             Kind::Private | Kind::Unreserved if heap => unbacked(range, rights, b"[heap]"),
-            Kind::Private | Kind::Unreserved | Kind::Object(_) | Kind::Absent(_) | Kind::Shown(_) => unbacked(range, rights, b""),
+            Kind::Private | Kind::Unreserved | Kind::Object(_) | Kind::Absent(_) | Kind::Shown(_) => match label {
+                Some(label) => unbacked(range, rights, &bracketed(b"[anon:", label)),
+                None => unbacked(range, rights, b""),
+            },
         }
     }
 }
@@ -102,15 +107,23 @@ pub(super) fn vsyscall_line() -> Vec<u8> {
     Line { range: vsyscall::PAGE..vsyscall::PAGE.saturating_add(vsyscall::LEN), rights: Rights { read: false, write: false, execute: true, shared: false }, offset: 0, device: 0, inode: 0, name: b"[vsyscall]" }.text()
 }
 
+/// 付けた名前の、行の末の形。
+fn bracketed(kind: &[u8], label: &AnonName) -> Vec<u8> {
+    [kind, label.bytes(), b"]"].concat()
+}
+
 /// ファイルも inode も無い範囲の一行。
 fn unbacked(range: Range<u64>, rights: Rights, name: &[u8]) -> Vec<u8> {
     Line { range, rights, offset: 0, device: 0, inode: 0, name }.text()
 }
 
 /// 分け合う無名の所の一行。
-fn shared_line(shared: SharedObject, range: Range<u64>, rights: Rights) -> Vec<u8> {
+fn shared_line(shared: SharedObject, range: Range<u64>, rights: Rights, label: Option<&AnonName>) -> Vec<u8> {
     match shared {
-        SharedObject::Anonymous { number, .. } => Line { range, rights, offset: 0, device: SHARED_DEVICE, inode: u64::from(number).saturating_add(1), name: b"/dev/zero (deleted)" }.text(),
+        SharedObject::Anonymous { number, .. } => {
+            let name = label.map(|label| bracketed(b"[anon_shmem:", label));
+            Line { range, rights, offset: 0, device: SHARED_DEVICE, inode: u64::from(number).saturating_add(1), name: name.as_deref().absent(Absent::Omitted, b"/dev/zero (deleted)") }.text()
+        }
         SharedObject::Segment(attached) => segment_line(attached, range, rights),
         SharedObject::Queue(mapped) => queue_line(mapped, range, rights),
         // (ファイルを映す所は、いつもファイルを覚えているので、ここには来ない)

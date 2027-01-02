@@ -1,6 +1,7 @@
 //! 雛形からメニューを作る関数の表の行と借りる状態、資源の表を引く頼み、クラスのメニュー (CreateWindowExA)。雛形の読み方は
 //! [`sake_user32_core::menu::template`]、関数の処理は [`sake_user32_core::menu::load`]。
 
+use sake_winapi::args::{Ansi, Wide};
 use sake::end::End;
 use sake::pe::Key;
 use sake::win::api::{Api, unsupported};
@@ -17,8 +18,8 @@ use crate::rescursor::table_bytes;
 
 /// 雛形からメニューを作る関数。
 pub static APIS: [Api; 4] = [
-    row!(User32, "LoadMenuA", narrow step(loading) LoadMenu<false>, FirstUse::CALLED),
-    row!(User32, "LoadMenuW", step(loading) LoadMenu<true>, FirstUse::CALLED),
+    row!(User32, "LoadMenuA", narrow step(loading) LoadMenu<Ansi>, FirstUse::CALLED),
+    row!(User32, "LoadMenuW", step(loading) LoadMenu<Wide>, FirstUse::CALLED),
     row!(User32, "LoadMenuIndirectA", narrow pure(loading) load::load_menu_indirect, FirstUse::CALLED),
     row!(User32, "LoadMenuIndirectW", narrow pure(loading) load::load_menu_indirect, FirstUse::CALLED),
 ];

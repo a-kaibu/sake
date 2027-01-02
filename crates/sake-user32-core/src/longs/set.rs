@@ -9,7 +9,7 @@ mod tests;
 use core::marker::PhantomData;
 
 use sake_core::end::{Broken, Case};
-use sake_winapi::encoding::Encoding;
+use sake_winapi::encoding::{Encoding, Letters};
 use sake_num::Halves;
 use sake_save::Save;
 use sake_winapi::args::{Hwnd, Index, WindowWord};
@@ -118,26 +118,21 @@ impl View<'_> {
     }
 }
 
-/// 文字種 `WIDE` の SetWindowLong。
+/// 文字種 `L` の SetWindowLong。
 ///
 /// # 契約
 /// - 拒む: ウィンドウと文字種の違う関数の GWL_WNDPROC、4 GiB より上の手続き、モジュール・親・コントロールの子の番号、コントロールの追加のバイトは止まる
 /// - 後: 手続き・利用者の値・ゲストのクラスの子の番号 (guest/ownedtool.golden の id)・追加のバイトの値を替え、前の値を返す。様式と拡張の様式は列を頼んで前の値を返す。無いウィンドウか範囲の外なら最後のエラーを付けて 0 @test(a_user_value_is_exchanged) @test(sake::guests ovlstatic::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
-pub struct SetLong<const WIDE: bool>(PhantomData<()>);
+pub struct SetLong<L>(PhantomData<L>);
 
-/// 文字種 `WIDE` の SetWindowLongPtr。
+/// 文字種 `L` の SetWindowLongPtr。
 ///
 /// # 契約
 /// - 拒む: [`SetLong`] の拒むもの
 /// - 後: [`SetLong`] の LONG_PTR の版 @test(sake::guests x64longs::the_default_host_matches_windows)
-pub struct SetLongPtr<const WIDE: bool>(PhantomData<()>);
+pub struct SetLongPtr<L>(PhantomData<L>);
 
-/// 文字種。
-const fn encoding(wide: bool) -> Encoding {
-    if wide { Encoding::Wide } else { Encoding::Ansi }
-}
-
-impl<const WIDE: bool> Operation for SetLong<WIDE> {
+impl<L: Letters> Operation for SetLong<L> {
     type Args = (Hwnd, Index, WindowWord);
     type State<'a> = View<'a>;
     type Ask = LongAsk;
@@ -148,11 +143,11 @@ impl<const WIDE: bool> Operation for SetLong<WIDE> {
     }
 
     fn resume(mut state: View<'_>, next: Write, described: Described) -> Result<Step<LongAsk, Write>, Halt> {
-        state.written((encoding(WIDE), Reach::Long), next, described)
+        state.written((L::ENCODING, Reach::Long), next, described)
     }
 }
 
-impl<const WIDE: bool> Operation for SetLongPtr<WIDE> {
+impl<L: Letters> Operation for SetLongPtr<L> {
     type Args = (Hwnd, Index, LongPtr);
     type State<'a> = View<'a>;
     type Ask = LongAsk;
@@ -163,6 +158,6 @@ impl<const WIDE: bool> Operation for SetLongPtr<WIDE> {
     }
 
     fn resume(mut state: View<'_>, next: Write, described: Described) -> Result<Step<LongAsk, Write>, Halt> {
-        state.written((encoding(WIDE), Reach::LongPtr), next, described)
+        state.written((L::ENCODING, Reach::LongPtr), next, described)
     }
 }

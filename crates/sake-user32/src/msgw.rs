@@ -4,6 +4,7 @@
 //! 互換層の列に入る文字のメッセージは ASCII の WM_CHAR だけで、その値も A 版と W 版で同じ。文字列を運ぶメッセージを文字種の違う
 //! ウィンドウへ送ることは [`super::wintext::same_encoding`] が止める。
 
+use sake_winapi::args::Wide;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::Api;
@@ -17,8 +18,8 @@ use super::{Encoding, User};
 /// W 版のメッセージの関数。
 pub static APIS: [Api; 6] = [
     row!(User32, "SendMessageW", step(sending) sake_user32_core::sending::calls::SendMessageW, crate::frame::FirstUse::SIZED),
-    row!(User32, "PostMessageW", step(crate::msg::queued::postal) PostMessage<true, crate::seq::Step>),
-    row!(User32, "PostThreadMessageW", narrow step(crate::msg::queued::postal) PostThreadMessage<true, crate::seq::Step>, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "PostMessageW", step(crate::msg::queued::postal) PostMessage<Wide, crate::seq::Step>),
+    row!(User32, "PostThreadMessageW", narrow step(crate::msg::queued::postal) PostThreadMessage<Wide, crate::seq::Step>, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "PeekMessageW", step(super::msg::looking) sake_user32_core::retrieving::PeekMessage),
     row!(User32, "GetMessageW", step(super::msg::looking) sake_user32_core::retrieving::GetMessage),
     row!(User32, "DispatchMessageW", portable dispatch_message_w),

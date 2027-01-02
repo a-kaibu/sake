@@ -7,8 +7,11 @@ use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
 use sake::win::Core;
 use sake::win::word::Word;
-use sake_imagehlp_core::addresses::{sym_from_addr, sym_function_table_access, sym_get_line_from_addr};
+use sake_imagehlp_core::addresses::{sym_from_addr, sym_function_table_access, sym_get_line_from_addr, sym_get_sym_from_addr64};
+use sake_imagehlp_core::undname::api::undecorate_symbol_name;
 use sake_imagehlp_core::cases::ImagehlpCase;
+use sake_imagehlp_core::modules::{Ansi, EnumerateLoadedModules, Listed, Listing, Wide};
+use sake_kernel32_core::codepage::CodePage;
 use sake_imagehlp_core::nt_header::image_nt_header;
 use sake_imagehlp_core::pdb::{candidates, directory};
 use sake_imagehlp_core::search::{sym_cleanup, sym_get_search_path, sym_get_search_path_w, sym_initialize, sym_initialize_w, sym_set_search_path, sym_set_search_path_w};
@@ -33,9 +36,12 @@ impl sake::win::ctx::SetsLastError for Dbghelp {}
 static TABLES: &[&[Api]] = &[&APIS];
 
 /// この DLL の関数。処理は sake-imagehlp-core。
-static APIS: [Api; 16] = [
+static APIS: [Api; 21] = [
     api!(Dbghelp, "StackWalk64", step(walking) StackWalk64<Modules>),
     api!(Dbghelp, "StackWalkEx", step(walking) StackWalkEx<Modules>),
+    api!(Dbghelp, "EnumerateLoadedModules64", step(listing) EnumerateLoadedModules<Listings, Ansi>),
+    api!(Dbghelp, "EnumerateLoadedModulesW64", step(listing) EnumerateLoadedModules<Listings, Wide>),
+    api!(Dbghelp, "EnumerateLoadedModulesEx", step(listing) EnumerateLoadedModules<Listings, Ansi>),
     api!(Dbghelp, "ImageNtHeader", pure(guest) image_nt_header),
     api!(Dbghelp, "SymSetOptions", pure(view) sym_set_options::<View>),
     api!(Dbghelp, "SymGetOptions", pure(view) sym_get_options::<View>),
@@ -48,6 +54,8 @@ static APIS: [Api; 16] = [
     api!(Dbghelp, "SymSetSearchPathW", pure(view) sym_set_search_path_w::<View>),
     api!(Dbghelp, "SymGetModuleBase64", pure(view) sym_get_module_base::<View>),
     api!(Dbghelp, "SymFromAddr", pure(view) sym_from_addr::<View>),
+    api!(Dbghelp, "SymGetSymFromAddr64", pure(view) sym_get_sym_from_addr64::<View>),
+    api!(Dbghelp, "UnDecorateSymbolName", pure(guest) undecorate_symbol_name),
     api!(Dbghelp, "SymGetLineFromAddr64", pure(view) sym_get_line_from_addr::<View>),
     api!(Dbghelp, "SymFunctionTableAccess64", pure(view) sym_function_table_access::<View>),
 ];
@@ -115,6 +123,64 @@ impl Debugging for View<'_, '_, '_> {
     fn environment(&mut self, name: &[u8]) -> Result<Option<Vec<u8>>, Halt> {
         self.0.environment_value(name)
     }
+}
+
+/// モジュールの列挙の借り方。
+struct Listings;
+
+impl sake_imagehlp_core::modules::Host for Listings {
+    type Listing<'a> = Enumerating<'a>;
+}
+
+/// 列挙が借りる呼び出しの文脈。文脈の寿命の組を隠す。
+struct Enumerating<'a>(&'a mut (dyn Running + 'a));
+
+/// 列挙が文脈に頼むもの。
+trait Running {
+    fn modules(&mut self) -> Result<Vec<Listed>, Halt>;
+    fn guest(&mut self) -> Guest<'_>;
+    fn word(&mut self) -> Word;
+    fn code_page(&mut self) -> CodePage;
+}
+
+impl Running for Ctx<'_, '_, Dbghelp> {
+    fn modules(&mut self) -> Result<Vec<Listed>, Halt> {
+        Ok(self.module_paths()?.into_iter().map(|(base, path)| Listed { base, path }).collect())
+    }
+
+    fn guest(&mut self) -> Guest<'_> {
+        guest(self)
+    }
+
+    fn word(&mut self) -> Word {
+        self.view().word()
+    }
+
+    fn code_page(&mut self) -> CodePage {
+        self.core().code_page
+    }
+}
+
+impl Listing for Enumerating<'_> {
+    fn modules(&mut self) -> Result<Vec<Listed>, Halt> {
+        self.0.modules()
+    }
+
+    fn guest(&mut self) -> Guest<'_> {
+        self.0.guest()
+    }
+
+    fn word(&mut self) -> Word {
+        self.0.word()
+    }
+
+    fn code_page(&mut self) -> CodePage {
+        self.0.code_page()
+    }
+}
+
+fn listing<'a>(ctx: &'a mut Ctx<'_, '_, Dbghelp>) -> Enumerating<'a> {
+    Enumerating(ctx)
 }
 
 /// シンボルの関数が借りる状態。

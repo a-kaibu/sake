@@ -75,7 +75,7 @@ proptest! {
         let words = [width, 8, 0, 1, 0x1C, 0, 0, 1, 0, 0x20, 1, 7, windowed, 0, 0];
         bytes.extend((DESC..).zip(words.iter().flat_map(|word| word.to_le_bytes())));
         let asked = CreateSwapChain::start(watching(&mut objects, &mut bytes), (ComObject(THIS), ComObject(DEVICE), Va::new(DESC), Va::new(OUT)));
-        prop_assert_eq!(asked.is_ok(), windowed == 1);
+        prop_assert!(asked.is_ok());
         if let Ok(Step::Ask(Screen::Face(Hwnd(7)), next)) = asked {
             let seen = Seen::Window { visible: true, size: [width, 8] };
             let founded = CreateSwapChain::resume(watching(&mut objects, &mut bytes), next, seen);

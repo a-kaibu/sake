@@ -227,7 +227,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, header: Hwnd) -> Result<Vec<Step
 /// - 失敗: 変えうる ctx — 知らせを送り始めた後で止まる
 pub(super) fn set_width(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, column: u32, lparam: u32) -> Result<Reply, End> {
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    let asked = column::widening(Widening { count: list.columns.len(), column, unicode: list.unicode, lparam }).map_err(|case| unsupported(API, case))?;
+    let asked = column::widening(Widening { count: list.columns.len(), column, encoding: list.encoding, lparam }).map_err(|case| unsupported(API, case))?;
     let width = match asked {
         None => return Ok(Reply::Return(0)),
         Some(WidthAsk::Fixed(width)) => width,

@@ -10,7 +10,7 @@ use crate::word::Word;
 mod tests;
 
 /// 二語の 64 ビットの整数を、下の語 `low` と上の語 `high` からつなぐ。
-const fn joined(low: u64, high: u64) -> u64 {
+pub(super) const fn joined(low: u64, high: u64) -> u64 {
     (low & 0xFFFF_FFFF) | (high << 32)
 }
 
@@ -51,16 +51,10 @@ impl PortableArgs for () {
     const CLASSES: &'static [Class] = &[];
 }
 
-/// `rest` の先頭から、引数 `P` 一つの値を取る。32 ビットの呼び出しで二語の引数は、下の語が先。
-fn take<P: Portable>(rest: &mut &[u64], width: Word) -> Option<u64> {
-    let (&low, tail) = rest.split_first()?;
-    if width == Word::Narrow && P::WORDS == 2 {
-        let (&high, tail) = tail.split_first()?;
-        *rest = tail;
-        return Some(joined(low, high));
-    }
-    *rest = tail;
-    Some(low)
+/// `rest` を、先頭の引数 `P` 一つの語と残りに分ける。
+fn take<P: Portable>(rest: &[u64], width: Word) -> Option<(&[u64], &[u64])> {
+    let count = if width == Word::Narrow { P::WORDS } else { 1 };
+    rest.split_at_checked(count)
 }
 
 /// 長さ `$count` の組の [`PortableArgs`]。
@@ -72,12 +66,12 @@ macro_rules! tuples {
             const WIDE_ARGS: u8 = arg_byte($count);
 
             fn from_slots(slots: &[u64], width: Word) -> Option<Result<Self, Lost>> {
-                let mut rest = slots;
-                $(let $slot = take::<$name>(&mut rest, width)?;)+
+                let rest = slots;
+                $(let ($slot, rest) = take::<$name>(rest, width)?;)+
                 if !rest.is_empty() {
                     return None;
                 }
-                Some((|| Ok(($($name::from_slot($slot, width)?,)+)))())
+                Some((|| Ok(($($name::from_words($slot, width)?,)+)))())
             }
 
             fn any_drawing_dc(&self, recording: &BTreeSet<u32>) -> bool {

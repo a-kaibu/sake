@@ -4,14 +4,16 @@
 pub use kome::ProcessId;
 pub use sake_isa::{Access, Cause, MemFault};
 pub use sake_mem::guest::{Ptr, Va};
-use sake_ordered::BTreeMap;
 
 use crate::step::{Answer, Halt};
 
+mod cells;
+mod table;
 mod forward;
 mod painting;
 mod readable;
 mod strings;
+pub use cells::Cells;
 pub use forward::sole_process;
 pub use painting::Painting;
 pub use strings::Short;
@@ -204,39 +206,4 @@ impl<T> OrFault<T> for Result<T, Halt> {
             Err(halt @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Storage(_) | Halt::Broken(_))) => Err(halt),
         }
     }
-}
-
-/// 番地からバイトへの表。無い番地は触れられない。
-impl Memory for BTreeMap<u32, u8> {
-    fn load(&mut self, _: ProcessId, at: Va, into: &mut [u8]) -> Result<(), Halt> {
-        for (byte, addr) in into.iter_mut().zip(at.get()..) {
-            *byte = *self.get(&addr).ok_or(missing(addr, Access::Read))?;
-        }
-        Ok(())
-    }
-
-    fn store(&mut self, _: ProcessId, at: Va, bytes: &[u8]) -> Result<(), Halt> {
-        present(self, at, bytes.len())?;
-        for (byte, addr) in bytes.iter().zip(at.get()..) {
-            *self.get_mut(&addr).ok_or(missing(addr, Access::Write))? = *byte;
-        }
-        Ok(())
-    }
-
-    fn writable(&mut self, _: ProcessId, at: Va, len: usize) -> Result<(), Halt> {
-        present(self, at, len)
-    }
-}
-
-/// `at` からの `len` バイトが全てあるか。無ければ最初の無い番地の書く失敗。
-fn present(memory: &BTreeMap<u32, u8>, at: Va, len: usize) -> Result<(), Halt> {
-    match (at.get()..).take(len).find(|addr| !memory.contains_key(addr)) {
-        Some(addr) => Err(missing(addr, Access::Write)),
-        None => Ok(()),
-    }
-}
-
-/// ページの無い番地 `addr` に触れた。
-const fn missing(addr: u32, access: Access) -> Halt {
-    Halt::Fault(MemFault { addr, access, cause: Cause::NotPresent })
 }

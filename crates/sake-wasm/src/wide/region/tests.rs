@@ -27,14 +27,12 @@ fn shared_slots_match_the_direct_state_scan() {
     cases::<sake_ssa::arm64::Arm64>();
 }
 
-fn original_probe<M: Target>(block: &Block<M>, full: bool) -> Option<bool> {
-    Sketch::new(block, None, full, None).map(|sketch| sketch.reads(M::Input::FLAGS))
+fn original_probe<M: Target>(block: &Block<M>) -> Option<bool> {
+    Sketch::new(block, None, None).map(|sketch| sketch.reads(M::Input::FLAGS))
 }
 
 fn compare_probe<M: Target>(block: &Block<M>) {
-    for full in [false, true] {
-        assert_eq!(flags::probe(block, full), original_probe(block, full), "{full} {block:#?}");
-    }
+    assert_eq!(flags::probe(block), original_probe(block), "{block:#?}");
 }
 
 /// 同じ領域を従来の見通しによる調査と、根だけの調査で作る。バイト列も拒否も一致する。
@@ -43,7 +41,7 @@ fn compare_regions<M: Arch>(head: &super::super::head::Head, blocks: &[Block<M>]
         compare_probe(block);
     }
     let Some(ways) = blocks.iter().map(Way::of).collect::<Option<Vec<_>>>() else { return false };
-    let old_need = |block: &Block<M>, full| original_probe(block, full).map_or(1, u32::from);
+    let old_need = |block: &Block<M>| original_probe(block) != Some(false);
     let mut made = false;
     for path in [super::super::MemoryPath::Guarded, super::super::MemoryPath::ImportOnly] {
         let old = module_with_need(head, blocks, &ways, continuation, &[], path, old_need);
@@ -99,9 +97,8 @@ fn flag_demand_probes_keep_joined_branches_faults_and_continuations() {
     let head = super::super::head::Head::new();
     // cmp rax,rcx; jmp +0; mov rbx,[rsi]; jne +2; jmp 0; jmp +0
     let x64 = lifted_region::<X64>(&[0x48, 0x39, 0xC8, 0xEB, 0, 0x48, 0x8B, 0x1E, 0x75, 2, 0xEB, 0xF4, 0xEB, 0], &[0, 5, 10, 12]);
-    assert_eq!(flags::probe(&x64[0], false), Some(false));
-    assert_eq!(flags::probe(&x64[0], true), Some(true));
-    assert_eq!(flags::probe(&x64[1], false), Some(true));
+    assert_eq!(flags::probe(&x64[0]), Some(false));
+    assert_eq!(flags::probe(&x64[1]), Some(true));
     assert!(compare_regions(&head, &x64, None));
     // cmp x1,x3; b +4; ldr x4,[x0]; b.ne +8; b -16; b +4
     let words = [0xEB03_003Fu32, 0x1400_0001, 0xF940_0004, 0x5400_0041, 0x17FF_FFFC, 0x1400_0001];

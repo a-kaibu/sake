@@ -153,7 +153,8 @@ pub(super) fn segment(ends: [&Corner<'_>; 2], view: &Viewport, clips: bool, cloc
     if points.iter().flat_map(|point| point.depths).any(f32::is_nan) {
         return None;
     }
-    let ends = clipped(points, sides(clips))?.map(|point| Spot::of(&point, view));
+    let [from, to] = clipped(points, sides(clips))?;
+    let ends = [Spot::of(&from, view), Spot::of(&to, view)];
     let [from, to] = &ends;
     stroke([from, to], clockwise)
 }
@@ -197,7 +198,7 @@ pub(super) fn edges(corners: &[Corner<'_>; 3], view: &Viewport, cull: Cull, clip
     let cut: SmallVec<[[Spot; 2]; 3]> = [[a.clone(), b.clone()], [b, c.clone()], [c, a]]
         .into_iter()
         .filter_map(|ends| clipped(ends, sides.clone()))
-        .map(|ends| ends.map(|point| Spot::of(&point, view)))
+        .map(|[from, to]| [Spot::of(&from, view), Spot::of(&to, view)])
         .collect();
     // 向きは、塗る三角形の向き。面積が無く塗る三角形の無いものは裏。
     let solid = mesh::faces(corners, view, Facing { cull: Cull::None, clips, bias: &Bias::default(), fill: FillMode::Solid });

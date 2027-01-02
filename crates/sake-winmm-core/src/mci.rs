@@ -104,7 +104,7 @@ pub fn is_wave_name(name: &str) -> bool {
 /// MCI の文字の引数の読み方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Reading {
-    /// A 版か W 版か。
+    /// 関数の文字種。
     pub encoding: Encoding,
     /// A 版の文字を読むコードページ。
     pub code_page: CodePage,

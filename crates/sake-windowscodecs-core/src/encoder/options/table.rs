@@ -111,5 +111,6 @@ pub(super) const fn properties(container: Container) -> &'static [Property] {
         Container::Jpeg => &JPEG,
         Container::Png => &PNG,
         Container::Bmp => &BMP,
+        Container::Gif => &[],
     }
 }

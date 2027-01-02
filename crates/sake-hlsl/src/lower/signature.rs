@@ -3,21 +3,13 @@
 use crate::numbers::{short, small};
 use sake_num::{Absent, OrAbsent as _, host_len};
 use sake_shader::preprocess::Place;
+use sake_shader::validate::Stage;
 use crate::kinds::{Kind, Scalar, Semantic, Shape, Type};
 use crate::usage::{Usage, Word};
 use crate::lower::convert::{Sort, sort};
 use crate::lower::layout;
 use crate::lower::semantic::Role;
 mod packing;
-
-/// シェーダーの種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Stage {
-    /// 画素。
-    Pixel,
-    /// 頂点。
-    Vertex,
-}
 
 /// 対象。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

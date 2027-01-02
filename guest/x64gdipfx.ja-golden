@@ -1,0 +1,31 @@
+create-null 2
+create-unknown 7
+create 0
+size-null-effect 2
+size-null-out 2
+size 0
+8
+get-null-effect 2
+get-null-size 2
+get-null-out 2
+set-null-effect 2
+set-null 2
+fresh 0 8 41200000 0
+get-short 2 4 41100000 9
+get-long 0 12 41200000 0
+set-short 2
+set-long 2
+set-neg 2
+set-255 0
+after 0 8 437f0000 0
+set-256 0
+after 0 8 43800000 0
+set-over 2
+after 0 8 43800000 0
+set-nan 2
+after 0 8 43800000 0
+set-expand7 0
+after 0 8 40000000 7
+apply-null-image 2
+del 0
+del-null 2

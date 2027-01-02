@@ -11,6 +11,11 @@ use crate::engine::Change;
 /// IXAudio2Voice::EnableEffect と DisableEffect — 番号の効果が無ければ断る。`ON` が真なら掛ける。
 pub struct Switch<const ON: bool>;
 
+/// IXAudio2Voice::EnableEffect。
+pub type EnableEffect = Switch<true>;
+/// IXAudio2Voice::DisableEffect。
+pub type DisableEffect = Switch<false>;
+
 impl<const ON: bool> Request for Switch<ON> {
     type Args = (VoiceRef, EffectIndex, OperationArg);
 

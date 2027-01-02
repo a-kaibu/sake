@@ -3,7 +3,7 @@
 use crate::exec::{Access, Bus, Cause, MemFault};
 use crate::inst::Trap;
 use crate::exec;
-use crate::segmented::{Exception, Reach, SegReg, Segment, Touch, World};
+use crate::segmented::{Exception, Reach, SegReg, Segment, World};
 use super::{Stop};
 
 /// セグメントの位置を番地とする [`Bus`]。平らな実行器の命令を、一つのセグメントの中の位置で動かす。
@@ -21,13 +21,12 @@ impl<W: World> Window<'_, W> {
     /// 位置 `offset` から `len` バイトの線形番地。
     #[flux_rs::spec(fn(&mut Self, offset: u32, len: usize, access: Access) -> Result<u32, MemFault>)]
     pub(super) fn linear(&mut self, offset: u32, len: usize, access: Access) -> Result<u32, MemFault> {
-        let (segment, touch) = match access {
-            Access::Read => (&self.data, Touch::Read),
-            Access::Write => (&self.data, Touch::Write),
-            Access::Execute => (&self.code, Touch::Execute),
+        let segment = match access {
+            Access::Read | Access::Write => &self.data,
+            Access::Execute => &self.code,
         };
         let linear = match u32::try_from(len) {
-            Ok(len) => segment.linear(Reach { offset, len }, touch),
+            Ok(len) => segment.linear(Reach { offset, len }, access),
             Err(_) => None,
         };
         self.refused = linear.is_none();

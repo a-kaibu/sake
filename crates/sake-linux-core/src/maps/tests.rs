@@ -62,3 +62,14 @@ proptest! {
         prop_assert_eq!(fields.next(), (!name.is_empty()).then_some(name.as_str()));
     }
 }
+
+proptest! {
+    #[test]
+    fn a_range_has_one_name_or_none(edge in 1u64..15, start in 0u64..15, length in 1u64..8) {
+        let mut backings = Backings::default();
+        let name = AnonName::new(b"x");
+        backings.name(&(0..edge), name.clone());
+        let expected = if start.saturating_add(length) <= edge { Naming::Uniform(name) } else if start >= edge { Naming::Uniform(None) } else { Naming::Mixed };
+        prop_assert_eq!(backings.naming(&(start..start.saturating_add(length))), expected);
+    }
+}

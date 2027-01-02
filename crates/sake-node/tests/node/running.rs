@@ -68,3 +68,14 @@ fn a_script_on_the_virtual_clock_runs_on_node_as_on_the_native_host() {
     let printed = String::from_utf8_lossy(&output.stdout);
     assert!(printed.contains("benchclick: done"), "{printed}");
 }
+
+/// sake_node.wasm を読み込んだ後の入口は process.exit を呼ばない: Node 24 は process.exit で裏の Sparkplug の翻訳を
+/// isolate を片付けずに待ち、その翻訳が GC を待っていると終わらない。数千回に一度しか起きないので、形で確かめる。
+#[test]
+fn entries_end_without_process_exit_after_loading_wasm() {
+    for entry in ["node/run.mjs", "node/trace.mjs"] {
+        let source = std::fs::read_to_string(repository().join(entry)).unwrap();
+        let (_, loaded) = source.split_once("await sake.load(").unwrap();
+        assert!(!loaded.contains("process.exit("), "{entry}: process.exitCode に置いて module の終わりまで進む");
+    }
+}

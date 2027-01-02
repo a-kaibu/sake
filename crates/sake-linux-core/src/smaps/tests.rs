@@ -50,6 +50,15 @@ proptest! {
     }
 }
 
+/// 本物の Linux (6.18) は端数をページごとに切り捨てる: 三つが分け合う三ページの `Pss` は 4 KiB でなく 3 KiB。
+#[test]
+fn a_share_is_cut_off_page_by_page() {
+    let mine = ranges(&[true; 3]);
+    let all = [mine.clone(), mine.clone(), mine.clone()].concat();
+    let share = shared_among(&mine, &all);
+    assert_eq!(share, Share { shared: 3 * 4096, own: 0, proportional: 4095 });
+}
+
 /// 本物の Linux の `/proc/self/smaps` の一つの範囲と同じ欄と幅。
 #[test]
 fn a_block_is_written_like_linux() {

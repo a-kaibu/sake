@@ -44,8 +44,8 @@ use crate::args::*;
 use crate::word::Word;
 
 pub use outs::{Encoded, HandleOut, PointerList, WordOut};
-pub use shapes::{InterfaceAt, BrowseInfoAt, TouchInputsAt, GestureInfoAt, GdiplusInputAt, GdiplusOutputAt, BufferListAt, PaddingAt, PropertyAt, CredentialAt, MemoryCountersOut, ExplicitAccessAt, TargetInformationAt, CodeAt, FlashInfoIn, HandlesIn, IconInfoIn, IconInfoOut, IoStatusAt, MediaTypeAt, IeProxyOut, AddrInfoAt, FileInfoAt, FileOpAt, WaveHeaderAt, StreamHeaderAt, PropVariantAt, AuthServicesAt, SafeArrayAt, DsBufferDescAt, DsNotifiesAt, StatStgAt, SuggestedAt, DriverDetailsAt, MixerLineAt, MixerControlsAt, MixerDetailsAt, MciParamsAt, MmioInfoAt, ImageInfoAt, ShellExecuteAt, FdSetAt, FdsaAt, PaintParamsAt, WsaDataOut, UrlComponentsAt, TabDefAt, StringListAt, DnsRecordAt, MsgAt, OverlappedAt, PaintStructAt, ProcessorInfoAt, SectionAt, SecurityIn, ProcessInformationOut, StartupInfoIn, StartupInfoOut, SystemInfoOut, VariantAt, WndClassIn};
-pub use sizes::{AffinityMask, ArrayIndex, ByteSize, LargeInteger, LongPtr, PointerId, PtrDiff, SizeT, TraceHandle};
+pub use shapes::{InterfaceAt, BrowseInfoAt, TouchInputsAt, GestureInfoAt, GdiplusInputAt, GdiplusOutputAt, BufferListAt, PaddingAt, PropertyAt, CredentialAt, MemoryCountersOut, ExplicitAccessAt, TrusteeAt, TargetInformationAt, CodeAt, FlashInfoIn, HandlesIn, IconInfoIn, IconInfoOut, IoStatusAt, MediaTypeAt, IeProxyOut, AddrInfoAt, FileInfoAt, FileOpAt, WaveHeaderAt, StreamHeaderAt, PropVariantAt, AuthServicesAt, SafeArrayAt, DsBufferDescAt, DsNotifiesAt, StatStgAt, SuggestedAt, DriverDetailsAt, MixerLineAt, MixerControlsAt, MixerDetailsAt, MciParamsAt, MmioInfoAt, ImageInfoAt, ShellExecuteAt, FdSetAt, FdsaAt, PaintParamsAt, WsaDataOut, UrlComponentsAt, TabDefAt, StringListAt, DnsRecordAt, MsgAt, OverlappedAt, PaintStructAt, ProcessorInfoAt, SectionAt, SecurityIn, ProcessInformationOut, StartupInfoIn, StartupInfoOut, SystemInfoOut, VariantAt, WndClassIn};
+pub use sizes::{AffinityMask, ArrayIndex, ByteSize, GuidValue, LargeInteger, LongPtr, PointerId, PtrDiff, SizeT, TraceHandle};
 pub use tuples::PortableArgs;
 pub use words::{MessageLparam, MessageWparam, ProcedureLparam};
 
@@ -98,6 +98,20 @@ pub trait Portable: Sized {
     ///
     /// 番地が 32 ビットに収まらない。
     fn from_slot(slot: u64, width: Word) -> Result<Self, Lost>;
+
+    /// 呼び出しのスタックの語 (32 ビットの呼び出しでは [`Portable::WORDS`] 個、x64 では一つ) を型にする。二語は下の語が先の 64 ビット。
+    ///
+    /// # Errors
+    ///
+    /// [`Portable::from_slot`] と同じ。
+    fn from_words(words: &[u64], width: Word) -> Result<Self, Lost> {
+        let slot = match *words {
+            [low, high, ..] => tuples::joined(low, high),
+            [slot] => slot,
+            [] => 0,
+        };
+        Self::from_slot(slot, width)
+    }
 
     /// 描く先の DC のハンドルなら、その値 ([`FromArg::drawing_dc`])。
     fn drawing_dc(&self) -> Option<u32> {
@@ -208,7 +222,7 @@ macro_rules! object_pointers {
         }
     )+};
 }
-object_pointers!(GpAttributes, GpBrush, GpCap, GpCollection, GpFamily, GpFont, GpFormat, GpGraphics, GpImage, GpMatrix, GpPath, GpPen, GpRegion);
+object_pointers!(GpAttributes, GpBrush, GpCap, GpCollection, GpEffect, GpFamily, GpFont, GpFormat, GpGraphics, GpImage, GpMatrix, GpPath, GpPen, GpRegion);
 
 // オブジェクトの関数の表は呼ぶ側 (ole32 の object) が呼んだプログラムの幅で読む。
 crate::portable_address!(ComObject, Param, WordInOut, Va);
