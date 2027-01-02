@@ -90,6 +90,12 @@ fn data_locks_and_indexes_answer_as_recorded() {
     answers_as_recorded("appkit-data");
 }
 
+/// `program` が何も書かずに、引数を扱えないと言って止まる。
+fn stops_on_argument(program: &str) {
+    let (end, out) = runs::execute(&build(program, false), b"/private/tmp/a", &[b"a"], &[]);
+    assert_eq!((end, out), (End::Unsupported(Unsupported::Messaging(Messaging::Argument)), Vec::new()));
+}
+
 /// CoreFoundation の定数とゾーンと時計の関数 (kikizake の `mac/objc/appkit-cfconstants.m` と同じ源)。
 #[test]
 fn core_foundation_functions_answer_as_recorded() {
@@ -99,15 +105,13 @@ fn core_foundation_functions_answer_as_recorded() {
 /// 作っていないゾーンは返せない。
 #[test]
 fn recycling_an_unmade_zone_stops() {
-    let (end, out) = runs::execute(&build("zone-unmade", false), b"/private/tmp/a", &[b"a"], &[]);
-    assert_eq!((end, out), (End::Unsupported(Unsupported::Messaging(Messaging::Argument)), Vec::new()));
+    stops_on_argument("zone-unmade");
 }
 
 /// 一つのスレッドが持っているロックを待つと終わらないので、名前を付けて止まる。
 #[test]
 fn waiting_for_a_held_lock_stops() {
-    let (end, out) = runs::execute(&build("lock-waiting", false), b"/private/tmp/a", &[b"a"], &[]);
-    assert_eq!((end, out), (End::Unsupported(Unsupported::Messaging(Messaging::Argument)), Vec::new()));
+    stops_on_argument("lock-waiting");
 }
 
 /// メソッドの無いクラスも取り込めて、知らないメッセージは名前を付けて止まる。
