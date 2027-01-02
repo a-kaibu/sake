@@ -10,6 +10,7 @@ pub mod ace;
 pub mod calls;
 #[cfg(test)]
 mod tests;
+mod value;
 
 use sake_winapi::error::WinError;
 
@@ -66,7 +67,11 @@ impl<'a> Cursor<'a> {
                 self.rest = rest;
                 taken
             }
-            None => core::mem::take(&mut self.rest),
+            None => {
+                let all = self.rest;
+                self.rest = &[];
+                all
+            }
         }
     }
 
