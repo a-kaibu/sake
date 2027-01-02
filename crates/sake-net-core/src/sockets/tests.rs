@@ -3,6 +3,7 @@
 mod blocking;
 mod name;
 mod small;
+mod wsa;
 
 use proptest::prelude::*;
 use sake_kernel32_core::handles::{Handle, Handles, NetOwner, Object};
@@ -57,7 +58,8 @@ impl World {
     fn socket(&mut self, started: u32, kind: u32) -> Result<Answer, Halt> {
         let World { table, handles, machine, made } = self;
         let winsock = Winsock { started, table, handles, machine, process: process() };
-        socket(Making { winsock, marks: Count(made) }, (AddressFamily(2), SocketKind(kind), Protocol(0)))
+        let mut memory = memory(0, 0);
+        socket(Making { winsock, marks: Count(made), guest: Guest::new(&mut memory, process()) }, (AddressFamily(2), SocketKind(kind), Protocol(0)))
     }
 }
 
