@@ -8,7 +8,7 @@ use sake_host_fake::{Behavior, FakeHost};
 use sake_linux::disk::{Executable, home};
 use sake_process::abort::Abort;
 use sake_linux::end::{Case, End, Signal, Unsupported};
-use sake_linux::input::{Input, Whole};
+use sake_linux::input::{Arrival, Input, Span, Whole};
 use sake_linux::machine::I386;
 use sake_linux::machine::Machine as _;
 use sake_linux::run::{Options, Outcome, Processes, Progress, run, run_between, spaces};
@@ -18,8 +18,9 @@ use sake_testkit::linux;
 
 #[path = "run/pieces.rs"]
 mod pieces;
+#[path = "run/random.rs"]
+mod random;
 use self::pieces::Pieces;
-
 #[path = "run/clock.rs"]
 mod clock;
 #[path = "run/stops.rs"]

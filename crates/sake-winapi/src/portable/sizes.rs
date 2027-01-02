@@ -3,6 +3,7 @@
 use super::{Class, Lost, Portable};
 use crate::args::{FromArg, Hcrypt};
 use crate::word::Word;
+use sake_mem::guest::Va;
 use sake_save::Save;
 use sake_win64::types::{Kind, narrow_word};
 
@@ -166,5 +167,31 @@ impl Portable for ArrayIndex {
 
     fn from_slot(slot: u64, width: Word) -> Result<Self, Lost> {
         Class::Low.word(slot).map(|word| Self { value: word.cast_signed(), width })
+    }
+}
+
+/// 値で渡す GUID (16 バイトの構造体)。32 ビットの呼び出しでは四語、x64 では写しを指す番地。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuidValue {
+    /// スタックに積まれた四語。
+    Words([u32; 4]),
+    /// 写しの番地。
+    At(Va),
+}
+
+impl Portable for GuidValue {
+    const CLASS: Class = Class::Full;
+    const WORDS: usize = 4;
+
+    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
+        Class::Address.word(slot).map(|address| GuidValue::At(Va::new(address)))
+    }
+
+    fn from_words(words: &[u64], width: Word) -> Result<Self, Lost> {
+        match *words {
+            [slot] => Self::from_slot(slot, width),
+            [a, b, c, d] => Ok(GuidValue::Words([Class::Single.word(a)?, Class::Single.word(b)?, Class::Single.word(c)?, Class::Single.word(d)?])),
+            _ => Err(Lost::Nested("GUID")),
+        }
     }
 }

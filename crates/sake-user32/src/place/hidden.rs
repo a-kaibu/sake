@@ -18,36 +18,13 @@ use super::super::input::api::OTHER_APP_WINDOW;
 use super::super::input::WM_WINDOWPOSCHANGED;
 use super::super::seq::{self, Check, Done, Effect, Param, SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, Send, Step};
 use super::super::{Hwnd, Rect, User};
-use super::{HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSIZE, SWP_NOZORDER, WM_NCCALCSIZE};
+use super::{SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSIZE, SWP_NOZORDER, WM_NCCALCSIZE};
 use sake::end::End;
+pub(crate) use sake_user32_core::setpos::Order;
 use sake::win::Reply;
 use sake::win::api::{TRUE, unsupported};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
-
-/// 旗 0 の SetWindowPos の後ろの窓。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Order {
-    /// HWND_NOTOPMOST。
-    NoTopmost,
-    /// HWND_TOPMOST。
-    Topmost,
-}
-
-impl Order {
-    /// 後ろの窓 `after` の並べ方。
-    ///
-    /// # 契約
-    /// - 拒む: HWND_NOTOPMOST と HWND_TOPMOST の他は `None`
-    /// - 後: HWND_NOTOPMOST と HWND_TOPMOST はその並べ方 @kani(user_hidden_order)
-    pub(crate) const fn of(after: u32) -> Option<Self> {
-        match after {
-            HWND_NOTOPMOST => Some(Self::NoTopmost),
-            HWND_TOPMOST => Some(Self::Topmost),
-            _ => None,
-        }
-    }
-}
 
 /// 動かすウィンドウの活性。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,13 +32,11 @@ pub(crate) enum Standing {
     /// もう活性。
     Active {
         /// 活性にしてから初めて Z 順を渡す (IME のウィンドウを自分のすぐ前へ並べ直す。[`crate::Local::unsorted`])。
-        unsorted: bool,
-    },
+        unsorted: bool},
     /// どのウィンドウも活性でなく、アプリはフォーカスを取れる。
     Unclaimed,
     /// 他のウィンドウが活性か、ホストのウィンドウがフォーカスを持たない。
-    Elsewhere,
-}
+    Elsewhere}
 
 /// 隠れたウィンドウの Z 順の変わり方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,8 +48,7 @@ pub(crate) enum Stacking {
     /// 活性にする。
     Activated,
     /// 最前面にする。
-    Topmost,
-}
+    Topmost}
 
 /// 隠れたウィンドウの動かし方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,9 +62,7 @@ pub(crate) enum HiddenMove {
         /// 大きさが変わる。
         sized: bool,
         /// Z 順の変わり方。
-        stacking: Stacking,
-    },
-}
+        stacking: Stacking}}
 
 impl HiddenMove {
     /// WM_WINDOWPOSCHANGED の旗: 変わらないものの印に、隠れているので SWP_NOREDRAW、Z 順が変わらなければ SWP_NOZORDER。
@@ -106,8 +78,7 @@ impl HiddenMove {
                 let kept = if sized { 0 } else { SWP_NOSIZE | SWP_NOCLIENTSIZE };
                 let order = match stacking {
                     Stacking::Activated | Stacking::Sorted | Stacking::Topmost => 0,
-                    Stacking::Kept => SWP_NOZORDER,
-                };
+                    Stacking::Kept => SWP_NOZORDER};
                 Some(SWP_NOREDRAW | still | kept | order)
             }
         }
@@ -148,8 +119,7 @@ pub(crate) const fn hidden_move(visible: bool, style: u32, menu: bool, standing:
         (Standing::Active { .. }, false, false) => Ok(HiddenMove::Same),
         (Standing::Active { unsorted }, _, _) => Ok(HiddenMove::Placed { moved, sized, stacking: if unsorted { Stacking::Sorted } else { Stacking::Kept } }),
         (Standing::Unclaimed, true, true) => Ok(HiddenMove::Placed { moved, sized, stacking: Stacking::Activated }),
-        (Standing::Unclaimed, _, _) => Err(User32Case::ActivateHiddenInPlace),
-    }
+        (Standing::Unclaimed, _, _) => Err(User32Case::ActivateHiddenInPlace)}
 }
 
 /// SetWindowPos(`handle`, `order` の後ろの窓, `rect` (左、上、幅、高さ), 0)。
@@ -168,8 +138,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, order: Order, r
     let standing = match (desktop.activation.focused(), desktop.activation.active()) {
         (true, None) => Standing::Unclaimed,
         (true, Some(active)) if active == handle => Standing::Active { unsorted: ctx.dll().local.unsorted == Some(handle) },
-        (true, Some(_)) | (false, _) => Standing::Elsewhere,
-    };
+        (true, Some(_)) | (false, _) => Standing::Elsewhere};
     let [left, top, cx, cy] = rect;
     let target = super::spanned([left, top, cx, cy]);
     let form = hidden_move(window.visible(), window.style, ctx.dll().bars.has(handle), standing, order, window.window, target).map_err(|case| unsupported(API, case))?;
@@ -191,8 +160,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, order: Order, r
     match stacking {
         Stacking::Kept | Stacking::Sorted => {}
         Stacking::Activated => steps.extend(super::super::input::activated_steps(handle, super::super::input::Place::Behind, super::super::input::Focused::Settled)),
-        Stacking::Topmost => steps.push(Step::Effect(Effect::ExStyle { hwnd: handle, value: ex_style })),
-    }
+        Stacking::Topmost => steps.push(Step::Effect(Effect::ExStyle { hwnd: handle, value: ex_style }))}
     steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags }, Check::Nothing));
     if stacking != Stacking::Topmost {
         steps.push(super::super::menu::init::init_step(handle));

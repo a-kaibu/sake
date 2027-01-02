@@ -46,7 +46,7 @@ mod stamps;
 mod threads;
 
 pub(crate) use descriptors::Listing;
-pub use told::{Fixed, IdFile, Ipc, IpcLimit, MountList, Told};
+pub use told::{Fixed, IdFile, Identifier, Ipc, IpcLimit, MountList, Told};
 
 /// 読む権限。
 pub(crate) const READ: u16 = 4;

@@ -17,7 +17,6 @@ sake_core::cases! {
         DrawVertexBufferOtherFvf = "D3DFVF_TLVERTEX でも XYZ 系でもない頂点バッファの描画",
         EnumFlagsOrFilter = "旗か、幅と高さの他の欄で絞り込む記述か、測っていない版の絞り込みのある列挙",
         ExclusiveEvaluate = "排他での評価",
-        DuplicateWithAttachments = "深度の面の付いた面と、Flip の連鎖の裏の面と、ミップマップの下の段の DuplicateSurface",
         ExclusiveNullWindow = "排他レベルの NULL の hWnd",
         ExclusiveTestMode = "排他でのモードの試験",
         IndexBeyondVertices = "頂点の数を超える索引",

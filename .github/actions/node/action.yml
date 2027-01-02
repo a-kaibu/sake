@@ -1,0 +1,17 @@
+# sake_node.wasm を動かす Node の版をここで決める (24 以上、docs/measurements.md「ブロックがつなぎの表を直に引く」)。
+#
+# 機械の初めの node が古ければ、GitHub の実行機が持っている Node 24 を PATH の先頭に置く。取りに行かないので秒数は増えない。
+name: node
+description: Node 24 以上を PATH に置く
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        major() { node -p 'process.versions.node.split(".")[0]'; }
+        if command -v node > /dev/null && [ "$(major)" -ge 24 ]; then echo "node $(node --version)"; exit 0; fi
+        cache="$RUNNER_TOOL_CACHE"
+        if [ "$RUNNER_OS" = Windows ]; then cache=$(cygpath -u "$cache"); fi
+        dir=$(ls -d "$cache"/node/24.*/* | grep -v '\.complete$' | sort -V | tail -1)
+        if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$dir" >> "$GITHUB_PATH"; else dir="$dir/bin"; echo "$dir" >> "$GITHUB_PATH"; fi
+        echo "node $("$dir/node" --version)"

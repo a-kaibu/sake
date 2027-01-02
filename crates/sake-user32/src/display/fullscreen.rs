@@ -30,10 +30,11 @@ use crate::seq::{self, Check, Done, Effect, Param, Send, Step};
 use crate::{Hwnd, User, caption, create};
 
 use super::BITS;
+use super::occupy::{occupy, vacate};
 use super::switch::WM_DISPLAYCHANGE;
 
 /// 全画面の装置の入口。
-pub static ENTRIES: [Api; 7] = [
+pub static ENTRIES: [Api; 9] = [
     row!(User32, "sake::Spread", spread_window),
     row!(User32, "sake::Topmost", topmost),
     row!(User32, "sake::ScreenMode", screen_mode),
@@ -41,6 +42,8 @@ pub static ENTRIES: [Api; 7] = [
     row!(User32, "sake::ScreenAnnounce", screen_announce),
     row!(User32, "sake::Cover", cover),
     row!(User32, "sake::Uncover", uncover),
+    row!(User32, "sake::Occupy", occupy),
+    row!(User32, "sake::Vacate", vacate),
 ];
 
 /// 全画面の装置の窓の枠を作り直すときの SetWindowPos の旗 (Windows 実機の値)。
@@ -145,7 +148,7 @@ fn topmost(ctx: &mut Ctx<'_, '_, User>, (handle, after): (Window32, Span)) -> Re
 }
 
 /// 親の無いウィンドウ。全てが呼んだスレッドのもののときだけ扱う。
-fn tops(ctx: &Ctx<'_, '_, User>, api: &'static str) -> Result<Vec<Hwnd>, End> {
+pub(super) fn tops(ctx: &Ctx<'_, '_, User>, api: &'static str) -> Result<Vec<Hwnd>, End> {
     let thread = ctx.thread();
     let mut tops = Vec::new();
     for (hwnd, window) in &ctx.dll().windows {
@@ -160,7 +163,7 @@ fn tops(ctx: &Ctx<'_, '_, User>, api: &'static str) -> Result<Vec<Hwnd>, End> {
 }
 
 /// 様式を書き換える知らせと書き換え。
-fn styled(hwnd: Hwnd, index: u32, [old, new]: [u32; 2], change: Effect) -> [Step; 3] {
+pub(super) fn styled(hwnd: Hwnd, index: u32, [old, new]: [u32; 2], change: Effect) -> [Step; 3] {
     let send = |message| Step::Send(Send { hwnd, message, wparam: Param::Value(index), lparam: Param::Style([old, new]), check: Check::Nothing });
     [send(WM_STYLECHANGING), Step::Effect(change), send(WM_STYLECHANGED)]
 }
@@ -194,17 +197,27 @@ fn cover(ctx: &mut Ctx<'_, '_, User>, (handle,): (Window32,)) -> Result<Reply, E
         return Err(unsupported(API, User32Case::FullScreenWindow));
     }
     spread(ctx, hwnd)?;
-    let new = Bit { mask: REMOVED, on: false }.applied(old);
-    let kept = sake_user32_core::restyle::edge_kept(sake_user32_core::template::Styles { style: new, ex_style });
-    if frame::captioned(old) {
-        create::post_rendering(ctx, thread, hwnd, false)?;
-    }
+    let (new, kept) = stripped(ctx, hwnd, old, ex_style)?;
     let steps = styled(hwnd, caption::GWL_STYLE, [old, new], Effect::Style { hwnd, value: new })
         .into_iter()
         .chain(styled(hwnd, caption::GWL_EXSTYLE, [kept, kept], Effect::ExStyle { hwnd, value: kept | WS_EX_TOPMOST }))
         .chain([Step::Effect(Effect::Raise(hwnd))])
         .collect();
     seq::run(ctx, thread, steps, Done::Value(old))
+}
+
+/// 題名の欄と枠を除いた様式と、その拡張の様式。題名の欄があれば DWM の枠を描かない知らせを投函する。
+///
+/// # 契約
+/// - 拒む: 投函できなければ `End`
+/// - 後: 除いた様式と拡張の様式 @test(sake::guests d3d8full::the_default_host_matches_windows) @test(sake::guests dxgiscreen::the_default_host_matches_windows)
+pub(super) fn stripped(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, old: u32, ex_style: u32) -> Result<(u32, u32), End> {
+    let new = Bit { mask: REMOVED, on: false }.applied(old);
+    let kept = sake_user32_core::restyle::edge_kept(sake_user32_core::template::Styles { style: new, ex_style });
+    if frame::captioned(old) {
+        create::post_rendering(ctx, ctx.thread(), hwnd, false)?;
+    }
+    Ok((new, kept))
 }
 
 /// 全画面の装置の窓 `hwnd` の様式を `style`、拡張の様式を `ex_style` (最前面は残す) に戻す。

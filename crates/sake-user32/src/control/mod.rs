@@ -183,6 +183,8 @@ pub(super) mod bar;
 pub(super) mod look;
 pub(super) mod messages;
 pub(super) mod paint;
+mod label;
+pub(crate) mod tinted;
 pub(super) mod order;
 mod own;
 pub use self::own::OwnControl;
