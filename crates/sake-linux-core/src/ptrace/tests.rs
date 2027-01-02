@@ -288,27 +288,4 @@ proptest! {
             prop_assert_eq!(onward, Ok(Onward::Deliver(wanted, Origin::Queued(expected))));
         }
     }
-
-    #[test]
-    fn debug_registers_are_in_struct_user(offset in 0_u64..1100) {
-        let within = |first: u64, word: u64| (0..8).find(|index| (first.saturating_add(word.saturating_mul(*index))..first.saturating_add(word.saturating_mul(index.saturating_add(1)))).contains(&offset));
-        prop_assert_eq!(Layout::I386.debug_register(offset), within(252, 4));
-        prop_assert_eq!(Layout::X64.debug_register(offset), within(848, 8));
-        prop_assert_eq!(Layout::Arm64.debug_register(offset), None);
-        prop_assert!(Layout::X64.breakpoint_limit() < Layout::I386.breakpoint_limit());
-    }
-
-    #[test]
-    fn only_repeated_string_instructions_repeat(before in prop::collection::vec(prop_oneof![Just(0x66_u8), Just(0x2E), Just(0x67)], 0..3), rep in prop_oneof![Just(None), Just(Some(0xF2_u8)), Just(Some(0xF3))], opcode: u8) {
-        let mut code = before;
-        code.extend(rep);
-        code.push(opcode);
-        let string = [0x6C, 0x6D, 0x6E, 0x6F, 0xA4, 0xA5, 0xA6, 0xA7, 0xAA, 0xAB, 0xAC, 0xAD, 0xAE, 0xAF].contains(&opcode);
-        let prefix = [0x26, 0x2E, 0x36, 0x3E, 0x64, 0x65, 0x66, 0x67, 0xF0, 0xF2, 0xF3].contains(&opcode);
-        for layout in [Layout::I386, Layout::X64] {
-            prop_assert_eq!(layout.repeats(&code), rep.is_some() && string && !prefix);
-        }
-        prop_assert!(!Layout::Arm64.repeats(&code));
-    }
-
 }

@@ -155,25 +155,19 @@ impl<X: Executor> Machine for I386<'_, X> {
         *original = debugger::NO_CALL;
         let mut hits = Hits::default();
         let ran = memory.space.turn(thread, left, X::blocks, |memory, budget| {
-            let ran = if hardware.armed() {
-                let watched = watching::run(cpu, memory, hardware, budget);
-                hits = watched.hits;
-                sake_cpu::exec::Ran { exit: watched.exit, steps: watched.steps }
-            } else {
-                executor.run(cpu, memory, None, budget).map_err(Broken::Executor)?
-            };
-            // (当たりの停止は、処理を待つ)
+            let ran = watching::advance(cpu, memory, hardware, budget, |cpu, memory, budget| executor.run(cpu, memory, None, budget).map(|ran| (ran.exit, ran.steps)).map_err(Broken::Executor))?;
+            hits = ran.hits;
             let why = match ran.exit {
-                _ if !hits.is_empty() => Why::Trap,
                 Exit::Budget => Why::Budget,
                 Exit::Fault(_) => Why::Fault,
                 Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => Why::Trap,
             };
+            let why = ran.why(why);
             Ok(Ran { exit: ran.exit, why, steps: ran.steps })
         })?;
         host.ran(Work::steps(ran.steps));
-        if let Some(stop) = debugger::trapped(cpu, hardware, exception, (&ran.exit, hits)) {
-            return Ok((stop, ran.steps));
+        if let Some(code) = watching::debugged::<Cpu>(hardware, &ran.exit, hits) {
+            return Ok((debugger::trapped(cpu, exception, code), ran.steps));
         }
         let stop = match ran.exit {
             Exit::Budget => Stop::Budget,

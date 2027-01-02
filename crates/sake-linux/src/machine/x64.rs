@@ -147,27 +147,23 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
         let mut far = None;
         let mut hits = Hits::default();
         let ran = memory.space.turn(thread, left, X::base, |memory, budget| {
-            let (exit, steps) = if hardware.armed() {
-                let watched = watching::run(cpu, memory, hardware, budget);
-                hits = watched.hits;
-                (watched.exit, watched.steps)
-            } else {
-                executor.advance(cpu, memory, budget).map_err(Broken::Executor)?
-            };
+            let watched = watching::advance(cpu, memory, hardware, budget, |cpu, memory, budget| executor.advance(cpu, memory, budget).map_err(Broken::Executor))?;
+            hits = watched.hits;
+            let (exit, steps) = (watched.exit, watched.steps);
             let (exit, outcome) = far::settle(cpu, memory, exit);
             far = outcome;
-            // (当たりの停止は、処理を待つ)
             let why = match exit {
-                _ if !hits.is_empty() => Why::Trap,
                 Exit::Budget => Why::Budget,
                 Exit::Fault(_) => Why::Fault,
                 Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) | Exit::System(_) | Exit::Far(_) => Why::Trap,
             };
+            // (当たりの停止は、処理を待つ)
+            let why = if hits.is_empty() { why } else { Why::Trap };
             Ok(Ran { exit, why, steps })
         })?;
         host.ran(Work::steps(ran.steps));
-        if let Some(stop) = debugger::trapped(cpu, hardware, exception, (&ran.exit, hits)) {
-            return Ok((stop, ran.steps));
+        if let Some(code) = watching::debugged::<Cpu>(hardware, &ran.exit, hits) {
+            return Ok((debugger::trapped(cpu, exception, code), ran.steps));
         }
         let stop = match ran.exit {
             Exit::Budget => Stop::Budget,

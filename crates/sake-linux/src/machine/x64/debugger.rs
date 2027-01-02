@@ -5,9 +5,7 @@ use sake_cpu::{Flags, Masked};
 use sake_cpu::alu::low32;
 use sake_cpu::segmented::SegReg;
 use sake_linux_core::ptrace::{Layout, Regset, Stop};
-use sake_linux_core::ptrace::hardware::{Hardware, Hits, Stepped};
-use sake_x64::exec::Exit;
-use sake_x64::inst::Trap;
+use sake_linux_core::ptrace::hardware::Hardware;
 use sake_x64::Cpu;
 use sake_x64::context::{self, FX_BYTES};
 use sake_x64::Reg;
@@ -21,7 +19,7 @@ use crate::signals::Cause;
 use super::{State, TASK_END};
 use super::exception::Exception;
 use crate::end::Signal;
-use crate::machine::{Stop as Halted, TRAPPED_HARDWARE, TRAPPED_STEP};
+use crate::machine::Stop as Halted;
 
 /// `si_code`: 一命令ごとの停止が、システムコールの後 (TRAP_BRKPT)。
 const AFTER_CALL: u32 = 1;
@@ -142,21 +140,10 @@ impl State {
     }
 }
 
-/// 進めた理由 `exit` と当たり `hits` の #DB の停止。当たりも一命令ごとの例外も無ければ `None`。
-pub(super) fn trapped(cpu: &Cpu, hardware: &mut Hardware, exception: &mut Exception, (exit, hits): (&Exit, Hits)) -> Option<Halted> {
-    let stepped = matches!(exit, Exit::Trap(Trap::SingleStep));
-    // (失敗した命令は終わっていないので、データの当たりは無い)
-    let hits = if stepped || matches!(exit, Exit::Budget) { hits } else { Hits::default() };
-    if hits.is_empty() {
-        if stepped {
-            hardware.trapped(hits, Stepped::Single);
-        }
-        return None;
-    }
-    hardware.trapped(hits, if stepped { Stepped::Single } else { Stepped::Not });
-    let code = if stepped { TRAPPED_STEP } else { TRAPPED_HARDWARE };
+/// #DB の例外を `code` の原因で記録して、その停止を返す。
+pub(super) const fn trapped(cpu: &Cpu, exception: &mut Exception, code: u32) -> Halted {
     *exception = Exception { trap: 1, error: 0, code, at: cpu.rip, faulting: cpu.flags.any(Flags::RF), ..*exception };
-    Some(Halted::Failed(Signal::TRAP))
+    Halted::Failed(Signal::TRAP)
 }
 
 impl Debuggee for State {

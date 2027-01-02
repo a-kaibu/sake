@@ -104,20 +104,38 @@ const fn shape(control: u64, index: u32) -> Result<Slot, Errno> {
     Ok(Slot { watches, length })
 }
 
+/// スロットの、Linux が覚えている長さ。番地を書くか有効にしたことのあるスロット (ブレークポイントを作ったもの) は、無効でも
+/// 欄の形と番地の揃いを確かめる。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Held {
+    /// 一度も使っていない。番地を書くと 1 バイトになる。
+    Unused,
+    /// 使ったことがある。
+    Length(u64),
+}
+
+impl Held {
+    /// 番地の揃いを確かめる長さ。
+    const fn length(self) -> u64 {
+        match self {
+            Held::Unused => 1,
+            Held::Length(length) => length,
+        }
+    }
+}
+
 /// x86 のデバッグレジスタ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Hardware {
     addresses: [u64; 4],
-    /// 番地を書くか有効にしたことのあるスロット (Linux がブレークポイントを作ったもの) の、今の長さ。そのスロットは、無効でも
-    /// 欄の形と番地の揃いを確かめる。
-    lengths: [Option<u64>; 4],
+    held: [Held; 4],
     status: u64,
     control: u64,
 }
 
 impl Default for Hardware {
     fn default() -> Hardware {
-        Hardware { addresses: [0; 4], lengths: [None; 4], status: STATUS_RESERVED, control: 0 }
+        Hardware { addresses: [0; 4], held: [Held::Unused; 4], status: STATUS_RESERVED, control: 0 }
     }
 }
 
@@ -127,9 +145,13 @@ impl Hardware {
     /// # 契約
     /// - 後: 書いた値。DR6 は始めは 0xFFFF0FF0、DR4・DR5・範囲の外は 0 @test(sake-linux-core ptrace::hardware::tests::written_registers_read_back)
     #[must_use]
-    pub fn read(&self, index: u64) -> u64 {
+    pub const fn read(&self, index: u64) -> u64 {
+        let [zero, one, two, three] = self.addresses;
         match index {
-            0..SLOTS => usize::try_from(index).ok().and_then(|at| self.addresses.get(at)).copied().unwrap_or(0),
+            0 => zero,
+            1 => one,
+            2 => two,
+            3 => three,
             6 => self.status,
             7 => self.control,
             _ => 0,
@@ -156,26 +178,26 @@ impl Hardware {
     /// DR0 から DR3 の番地を置く。
     fn set_address(&mut self, poke: Poke, limit: u64) -> Result<(), Errno> {
         let at = usize::try_from(poke.index).map_err(|_| Errno::Invalid)?;
-        let (Some(address), Some(length)) = (self.addresses.get_mut(at), self.lengths.get_mut(at)) else { return Err(Errno::Invalid) };
-        let held = length.unwrap_or(1);
-        if poke.value >= limit || !poke.value.is_multiple_of(held) {
+        let (Some(address), Some(held)) = (self.addresses.get_mut(at), self.held.get_mut(at)) else { return Err(Errno::Invalid) };
+        let length = held.length();
+        if poke.value >= limit || !poke.value.is_multiple_of(length) {
             return Err(Errno::Invalid);
         }
-        (*address, *length) = (poke.value, Some(held));
+        (*address, *held) = (poke.value, Held::Length(length));
         Ok(())
     }
 
     /// DR7 を置く。
     fn set_control(&mut self, control: u64) -> Result<(), Errno> {
-        for (index, (address, length)) in (0_u32..).zip(self.addresses.iter().zip(&mut self.lengths)) {
-            if !enabled(control, index) && length.is_none() {
+        for (index, (address, held)) in (0_u32..).zip(self.addresses.iter().zip(&mut self.held)) {
+            if !enabled(control, index) && *held == Held::Unused {
                 continue;
             }
             let slot = shape(control, index)?;
             if !address.is_multiple_of(slot.length) {
                 return Err(Errno::Invalid);
             }
-            *length = Some(slot.length);
+            *held = Held::Length(slot.length);
         }
         self.control = control;
         Ok(())

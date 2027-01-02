@@ -1,11 +1,15 @@
 //! ハードウェアのブレークポイントと監視点のあるスレッドの実行。翻訳の実行器は使わず、参照の実行器で一命令ずつ進め、メモリの
 //! 読み書きを見張る。当たりの判断は [`sake_linux_core::ptrace::hardware`]。
 
+use sake_core::end::Broken;
 use sake_cpu::{Flags, Masked};
+use sake_process::space::Why;
 use sake_cpu::exec::MemFault;
 use sake_isa::{Address, Bus, Interpreted as _};
 use sake_linux_core::ptrace::Layout;
-use sake_linux_core::ptrace::hardware::{Hardware, Hits, Span, Touch};
+use sake_linux_core::ptrace::hardware::{Hardware, Hits, Span, Stepped, Touch};
+
+use super::{TRAPPED_HARDWARE, TRAPPED_STEP};
 use sake_mem::guest::len64;
 
 /// 一命令ずつ進められる CPU。
@@ -25,8 +29,19 @@ pub(super) trait Watchable {
     fn one<B: Bus<Self::Address>>(&mut self, bus: &mut B) -> (Self::Exit, u64);
     /// 命令の数を使い切ったときの理由。
     fn spent() -> Self::Exit;
-    /// `exit` が命令の数を使い切ったものか。
-    fn continues(exit: &Self::Exit) -> bool;
+    /// `exit` で終わった命令の様子。
+    fn ended(exit: &Self::Exit) -> Ended;
+}
+
+/// 命令の終わり方。
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Ended {
+    /// 終えて、次へ進める。
+    Completed,
+    /// 終えて、一命令ごとの例外になった。
+    Stepped,
+    /// 失敗したか、他の理由で出た。
+    Left,
 }
 
 impl Watchable for sake_x64::Cpu {
@@ -51,8 +66,12 @@ impl Watchable for sake_x64::Cpu {
         sake_x64::exec::Exit::Budget
     }
 
-    fn continues(exit: &sake_x64::exec::Exit) -> bool {
-        matches!(exit, sake_x64::exec::Exit::Budget)
+    fn ended(exit: &sake_x64::exec::Exit) -> Ended {
+        match exit {
+            sake_x64::exec::Exit::Budget => Ended::Completed,
+            sake_x64::exec::Exit::Trap(sake_x64::inst::Trap::SingleStep) => Ended::Stepped,
+            sake_x64::exec::Exit::Gate(_) | sake_x64::exec::Exit::Fault(_) | sake_x64::exec::Exit::Trap(_) | sake_x64::exec::Exit::Syscall | sake_x64::exec::Exit::Unsupported(_) | sake_x64::exec::Exit::TimeStamp | sake_x64::exec::Exit::LoadSegment(_) | sake_x64::exec::Exit::System(_) | sake_x64::exec::Exit::Far(_) => Ended::Left,
+        }
     }
 }
 
@@ -78,8 +97,12 @@ impl Watchable for sake_cpu::Cpu {
         sake_cpu::exec::Exit::Budget
     }
 
-    fn continues(exit: &sake_cpu::exec::Exit) -> bool {
-        matches!(exit, sake_cpu::exec::Exit::Budget)
+    fn ended(exit: &sake_cpu::exec::Exit) -> Ended {
+        match exit {
+            sake_cpu::exec::Exit::Budget => Ended::Completed,
+            sake_cpu::exec::Exit::Trap(sake_cpu::inst::Trap::SingleStep) => Ended::Stepped,
+            sake_cpu::exec::Exit::Gate(_) | sake_cpu::exec::Exit::Fault(_) | sake_cpu::exec::Exit::Trap(_) | sake_cpu::exec::Exit::Unsupported(_) | sake_cpu::exec::Exit::TimeStamp | sake_cpu::exec::Exit::LoadSegment(_) => Ended::Left,
+        }
     }
 }
 
@@ -164,7 +187,7 @@ pub(super) fn run<C: Watchable, B: Bus<C::Address>>(cpu: &mut C, bus: &mut B, ha
         } else if !hits.is_empty() {
             raise(cpu.flags(), Flags::RF);
         }
-        if !C::continues(&exit) || !hits.is_empty() {
+        if C::ended(&exit) != Ended::Completed || !hits.is_empty() {
             return Watched { exit, steps, hits };
         }
     }
@@ -177,4 +200,45 @@ const fn raise(flags: &mut Flags, bit: u32) {
 
 const fn lower(flags: &mut Flags, bit: u32) {
     *flags = flags.with(Masked { mask: bit, value: 0 });
+}
+
+/// 監視点があれば `run` で、無ければ実行器の `plain` で進める。
+///
+/// # 契約
+/// - 後: 監視点の無いスレッドは `plain` の結果で、当たりは無い @test(ptrace_behaves_like_linux)
+pub(super) fn advance<C: Watchable, B: Bus<C::Address>>(cpu: &mut C, bus: &mut B, hardware: &Hardware, budget: u64, plain: impl FnOnce(&mut C, &mut B, u64) -> Result<(C::Exit, u64), Broken>) -> Result<Watched<C::Exit>, Broken> {
+    if hardware.armed() {
+        return Ok(run(cpu, bus, hardware, budget));
+    }
+    let (exit, steps) = plain(cpu, bus, budget)?;
+    Ok(Watched { exit, steps, hits: Hits::default() })
+}
+
+impl<E> Watched<E> {
+    /// kome へ返す理由。当たりの停止は処理を待ち、他は `otherwise`。
+    ///
+    /// # 契約
+    /// - 後: 当たりがあれば `Why::Trap` @test(ptrace_behaves_like_linux)
+    pub(super) const fn why(&self, otherwise: Why) -> Why {
+        if self.hits.is_empty() { otherwise } else { Why::Trap }
+    }
+}
+
+/// `exit` と当たり `hits` の #DB の si_code。DR6 を置き直す。当たりも一命令ごとの例外も無ければ `None`。
+///
+/// # 契約
+/// - 後: 一命令ごとの例外は TRAP_TRACE、当たりだけなら TRAP_HWBKPT。失敗した命令のデータの当たりは数えない @test(ptrace_behaves_like_linux)
+pub(super) fn debugged<C: Watchable>(hardware: &mut Hardware, exit: &C::Exit, hits: Hits) -> Option<u32> {
+    let ended = C::ended(exit);
+    let hits = if ended == Ended::Left { Hits::default() } else { hits };
+    if ended == Ended::Stepped {
+        hardware.trapped(hits, Stepped::Single);
+        // (当たりの無い一命令ごとの例外は、CPU の例外として記録する)
+        return (!hits.is_empty()).then_some(TRAPPED_STEP);
+    }
+    if hits.is_empty() {
+        return None;
+    }
+    hardware.trapped(hits, Stepped::Not);
+    Some(TRAPPED_HARDWARE)
 }
