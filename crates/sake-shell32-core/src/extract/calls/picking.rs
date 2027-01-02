@@ -1,7 +1,7 @@
 //! 資源の表とアイコンのファイルから、番号の指すアイコンを選ぶ (guest/iconnumbers.golden)。
 
-use sake::pe::{Data, Key, Resources};
-use sake_shell32_core::extract::icons::{Picked, Planes, group_image, mono_icon, pick};
+use sake_pe::{Data, Key, Resources};
+use super::super::icons::{Picked, Planes, group_image, mono_icon, pick};
 
 /// アイコンの像の種類 (RT_ICON)。
 const RT_ICON: Key = Key::Id(3);
@@ -9,7 +9,7 @@ const RT_ICON: Key = Key::Id(3);
 const RT_GROUP_ICON: Key = Key::Id(14);
 
 /// 番号の指すアイコン。
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Found {
     /// 資源はあるがアイコンの組が無い。
     NoGroups,
@@ -69,10 +69,10 @@ pub(super) fn from_picture(planes: Option<[Vec<u8>; 2]>, index: u32) -> Found {
 /// - 拒む: 読めない PE は `None`
 /// - 後: 32 ビットか 64 ビットの実行ファイルか DLL の内容と資源の表 (無ければ `None`) @test(sake::guests iconnumbers::the_default_host_matches_windows)
 pub(super) fn image_of(file: &[u8]) -> Option<(Vec<u8>, Option<Resources>)> {
-    if let Ok(image) = sake::pe::parse::<u32>(file).or_else(|_| sake::pe::parse_dll::<u32>(file)) {
+    if let Ok(image) = sake_pe::parse::<u32>(file).or_else(|_| sake_pe::parse_dll::<u32>(file)) {
         return Some((image.contents, image.resources));
     }
-    match sake::pe::parse::<u64>(file).or_else(|_| sake::pe::parse_dll::<u64>(file)) {
+    match sake_pe::parse::<u64>(file).or_else(|_| sake_pe::parse_dll::<u64>(file)) {
         Ok(image) => Some((image.contents, image.resources)),
         Err(_) => None,
     }
