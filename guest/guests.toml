@@ -20925,3 +20925,8 @@ about = "GetICMProfileA・W のゲスト (`guest/icmprof.c`)。"
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "d3d9line"
+about = "Direct3D 9 の点と線の画素のゲスト (`guest/d3d9line.c`)。"
+golden = true
