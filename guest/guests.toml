@@ -21357,3 +21357,10 @@ about = "WriteSource の不透明度や深い色の形式の源"
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "gmadv"
+about = "GM_ADVANCED の図形のゲスト (`guest/gmadv.c`)。"
+golden = true
+exit = 42
+codepage = 1252
