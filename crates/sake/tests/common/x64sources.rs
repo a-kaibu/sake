@@ -23,7 +23,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/crackurl.h"),
     include_str!("../../../../guest/x64canonurl.c"),
     include_str!("../../../../guest/x64undname.c"), include_str!("../../../../guest/x64shcoredpi.c"),
-    include_str!("../../../../guest/x64crtbegin.c"), include_str!("../../../../guest/x64crtstrf.c"), include_str!("../../../../guest/x64crtmktime.c"), include_str!("../../../../guest/x64crtfind.c"), include_str!("../../../../guest/x64crtrecase.c"), include_str!("../../../../guest/x64inetpton.c"), include_str!("../../../../guest/inetpton.c"), include_str!("../../../../guest/x64crtcvt.c"), include_str!("../../../../guest/x64crtmbstr.c"), include_str!("../../../../guest/x64crtmbchar.c"),
+    include_str!("../../../../guest/x64crtbegin.c"), include_str!("../../../../guest/x64crtstrf.c"), include_str!("../../../../guest/x64crtmktime.c"), include_str!("../../../../guest/x64crtfind.c"), include_str!("../../../../guest/x64crtrecase.c"), include_str!("../../../../guest/x64inetpton.c"), include_str!("../../../../guest/x64hostname.c"), include_str!("../../../../guest/hostname.c"), include_str!("../../../../guest/inetpton.c"), include_str!("../../../../guest/x64crtcvt.c"), include_str!("../../../../guest/x64crtmbstr.c"), include_str!("../../../../guest/x64crtmbchar.c"),
     include_str!("../../../../guest/x64windowrgn.c"),
     include_str!("../../../../guest/x64wininet.c"),
     include_str!("../../../../guest/x64dns.c"),
