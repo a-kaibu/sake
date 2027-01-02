@@ -22,6 +22,7 @@ enum { ADAPTER3_PROTECT_EVENT = 12, ADAPTER3_PROTECT_STOP, ADAPTER3_QUERY_MEMORY
 typedef DWORD(WINAPI *REGISTER)(void *adapter, HANDLE event, DWORD *cookie);
 typedef void(WINAPI *UNREGISTER)(void *adapter, DWORD cookie);
 
+static const IID IID_FACTORY0 = {0x7B7166EC, 0x21C7, 0x44AE, {0xB2, 0x1A, 0xC9, 0xAE, 0x32, 0x1A, 0xE3, 0x69}};
 static const IID IID_FACTORY3 = {0x25483823, 0xCD46, 0x4C7D, {0x86, 0xCA, 0x47, 0xAA, 0x95, 0xB8, 0x37, 0xBD}};
 static const IID IID_FACTORY4 = {0x1BC6EA02, 0xEF36, 0x464F, {0xBF, 0x0C, 0x21, 0xCA, 0x39, 0xE5, 0x16, 0x8A}};
 static const IID IID_FACTORY5 = {0x7632E1F5, 0xEE65, 0x4DCA, {0x87, 0xFD, 0x84, 0xCD, 0x75, 0xF8, 0x83, 0x8D}};
@@ -276,6 +277,52 @@ void entry(void) {
         tearing_chain(factory, window, 3, 0x800);
         tearing_chain(factory, window, 0, 0x800);
         tearing_chain(factory, window, 4, 0);
+    }
+    {
+        void *old = NULL;
+        CreateDXGIFactory(&IID_FACTORY0, &old);
+        asked("old.factory3", old, &IID_FACTORY3);
+        asked("old.factory4", old, &IID_FACTORY4);
+        asked("old.factory5", old, &IID_FACTORY5);
+        asked("old.factory6", old, &IID_FACTORY6);
+        line("old.feature.null", SLOT(FEATURE, old, FACTORY5_FEATURE)(old, 0, NULL, 4));
+        line("old.warp.null", SLOT(WARP, old, FACTORY4_WARP)(old, &IID_ADAPTER1, NULL));
+        line("old.luid.null", SLOT(BY_LUID, old, FACTORY4_BY_LUID)(old, 0, 0, &IID_ADAPTER1, NULL));
+        line("old.preference.null", SLOT(BY_PREFERENCE, old, FACTORY6_BY_PREFERENCE)(old, 0, 0, &IID_ADAPTER1, NULL));
+        found = (void *)0x11;
+        line("old.warp.iid", SLOT(WARP, old, FACTORY4_WARP)(old, &IID_FACTORY3, &found));
+        put_value("  null", found == NULL);
+        done();
+        release(old);
+    }
+    for (i = 0; SLOT(ENUM, factory, FACTORY2_ENUM_ADAPTERS1)(factory, i, &adapter) == 0; i++) {
+        unsigned __int64 info[4];
+        DWORD shared;
+        void *texture = NULL;
+        struct { DWORD width, height, mips, array, format, samples, quality, usage, bind, cpu, misc; } big = {4096, 4096, 1, 4, 0x1C, 1, 0, 0, 8, 0, 0};
+        fill(desc, sizeof desc, 0);
+        SLOT(GET, adapter, ADAPTER2_GET_DESC1)(adapter, desc);
+        shared = desc[70];
+        fill(info, sizeof info, 0);
+        SLOT(VIDEO_MEMORY, adapter, ADAPTER3_QUERY_MEMORY)(adapter, 0, 0, info);
+        put("sizes");
+        put_value("sharedMiB", shared >> 20);
+        put_value("budgetMiB", (DWORD)(info[0] >> 20));
+        put_value("usage", (DWORD)info[1]);
+        put_value("forMiB", (DWORD)(info[2] >> 20));
+        done();
+        if (i == 0) {
+            typedef DWORD(WINAPI *TEXTURE)(void *, const void *, const void *, void **);
+            line("texture", SLOT(TEXTURE, device, 5)(device, &big, NULL, &texture));
+            SLOT(VIDEO_MEMORY, adapter, ADAPTER3_QUERY_MEMORY)(adapter, 0, 0, info);
+            put("after");
+            put_value("budgetMiB", (DWORD)(info[0] >> 20));
+            put_value("usage", (DWORD)info[1]);
+            put_value("forMiB", (DWORD)(info[2] >> 20));
+            done();
+            release(texture);
+        }
+        release(adapter);
     }
     release(factory);
     ExitProcess(42);
