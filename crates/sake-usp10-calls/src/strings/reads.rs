@@ -143,7 +143,7 @@ fn inside(view: &dyn Uniscribe, string: u32, at: u32) -> Result<Answer, Halt> {
 /// # 契約
 /// - 拒む: [`inside`] の拒むもの
 /// - 後: 全体の幅と行の高さの番地 @test(sake::guests uspstr::the_default_host_matches_windows)
-pub fn script_string_size(view: &mut dyn Uniscribe, (StringHandle(string),): (StringHandle,)) -> Result<Answer, Halt> {
+pub fn script_string_size(view: &dyn Uniscribe, (StringHandle(string),): (StringHandle,)) -> Result<Answer, Halt> {
     inside(view, string, 0)
 }
 
@@ -152,7 +152,7 @@ pub fn script_string_size(view: &mut dyn Uniscribe, (StringHandle(string),): (St
 /// # 契約
 /// - 拒む: [`inside`] の拒むもの
 /// - 後: SSA_CLIP か SSA_FULLMEASURE なら幅に収まる文字の数、他は全ての文字の数の番地 @test(sake::guests uspstr::the_default_host_matches_windows)
-pub fn script_string_out_chars(view: &mut dyn Uniscribe, (StringHandle(string),): (StringHandle,)) -> Result<Answer, Halt> {
+pub fn script_string_out_chars(view: &dyn Uniscribe, (StringHandle(string),): (StringHandle,)) -> Result<Answer, Halt> {
     inside(view, string, CHARS_AT)
 }
 
@@ -161,6 +161,6 @@ pub fn script_string_out_chars(view: &mut dyn Uniscribe, (StringHandle(string),)
 /// # 契約
 /// - 拒む: [`inside`] の拒むもの
 /// - 後: 文字ごとの SCRIPT_LOGATTR の番地。SSA_BREAK で求めていなければ 0 @test(sake::guests uspstr::the_default_host_matches_windows)
-pub fn script_string_log_attr(view: &mut dyn Uniscribe, (StringHandle(string),): (StringHandle,)) -> Result<Answer, Halt> {
+pub fn script_string_log_attr(view: &dyn Uniscribe, (StringHandle(string),): (StringHandle,)) -> Result<Answer, Halt> {
     inside(view, string, BREAKS_AT)
 }

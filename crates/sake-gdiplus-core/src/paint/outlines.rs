@@ -3,11 +3,9 @@
 
 use sake_gdiplus_rules::Point;
 use sake_gdiplus_rules::clip::Block;
-use sake_gdiplus_rules::matrix::Matrix;
 use sake_gdiplus_rules::paint::area::Reach;
-use sake_gdiplus_rules::pen::dash::Dash;
 use sake_gdiplus_rules::status::Status;
-use sake_gdiplus_rules::stroke::{Nib, cosmetic, moved_ends, outlined, reached, stroke, under};
+use sake_gdiplus_rules::stroke::{banded, moved_ends, outlined, reached, stroke, under};
 use sake_save::Save;
 use sake_vector::real::Real;
 use sake_winapi::args::{Coord, DataLength, Extent, GpGraphics, GpPen};
@@ -15,49 +13,12 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
 use crate::cases::GdiplusCase;
-use crate::objects::{held, rows};
+use crate::objects::rows;
 use crate::paint::calls::{Order, drawing};
-use crate::paint::dashes::{dashed, dashing};
-use crate::paint::{Canvas, Drawn, State, canvas_of, cover_with};
+use crate::paint::dashes::dashed;
+use crate::paint::stroking::{Stroking, stroking};
+use crate::paint::{Canvas, Drawn, State, cover_with};
 use sake_gdiplus_rules::brush::Brush;
-
-/// 枠線を引く描く先とペン。
-pub(super) struct Stroking {
-    pub(super) smoothing: u32,
-    pub(super) color: u32,
-    pub(super) nib: Nib,
-    pub(super) world: Matrix,
-    pub(super) dots: Real,
-    pub(super) canvas: Canvas,
-    /// 点線と太さ (点線のペンだけ)。
-    pub(super) dashes: Option<(Dash, Real)>,
-}
-
-/// 描く先とペンのハンドルを引き、描く絵を用意する。角のある枠線 (`cornered`) は一画素のペンだけを受け取る。
-pub(super) fn stroking(state: &State<'_>, (graphics, pen): (u32, u32), cornered: bool) -> Result<Result<Stroking, Status>, Halt> {
-    let graphics = match held(state.image.graphics, graphics)? {
-        Ok(found) => found.clone(),
-        Err(status) => return Ok(Err(status)),
-    };
-    let pen = match held(state.pens, pen)? {
-        Ok(found) => found.clone(),
-        Err(status) => return Ok(Err(status)),
-    };
-    let (world, dots) = (graphics.drawing(), graphics.page.dots());
-    let nib = pen.nib(dots);
-    if cornered && !cosmetic(nib, &world) {
-        return Err(Halt::Refused(GdiplusCase::WidePath.into()));
-    }
-    if !pen.ends.drawable(cosmetic(nib, &world)) {
-        return Err(Halt::Refused(GdiplusCase::PenEnds.into()));
-    }
-    let canvas = match canvas_of(state, &graphics)? {
-        Ok(canvas) => canvas,
-        Err(status) => return Ok(Err(status)),
-    };
-    let dashes = dashing(&pen, (nib, &world, dots), graphics.smoothing)?;
-    Ok(Ok(Stroking { smoothing: graphics.smoothing, color: pen.color(), nib, world, dots, canvas, dashes }))
-}
 
 /// 一つの図形の線分の届く所 `places` を、重なる画素を一度だけ塗って引く。
 pub(super) fn lay(state: &mut State<'_>, canvas: &Canvas, color: u32, places: Vec<(Reach, Block)>) -> Result<Drawn, Halt> {
@@ -88,7 +49,7 @@ pub struct Lines {
 impl Lines {
     /// 線分を順に引く。
     pub(super) fn run(&self, state: &mut State<'_>) -> Result<Drawn, Halt> {
-        let Stroking { smoothing, color, nib, world, dots, canvas, dashes } = match stroking(state, (self.graphics, self.pen), self.figures.iter().flatten().count() > 1)? {
+        let Stroking { smoothing, color, nib, world, dots, canvas, dashes, bands } = match stroking(state, (self.graphics, self.pen), self.figures.iter().flatten().count() > 1)? {
             Ok(found) => found,
             Err(status) => return Ok(Drawn::Done(status)),
         };
@@ -101,6 +62,9 @@ impl Lines {
             };
             let places = segments.iter().map(|&[x1, y1, x2, y2]| {
                 let ends = [Point { x: x1, y: y1 }, Point { x: x2, y: y2 }];
+                if let Some(bands) = &bands {
+                    return (banded(ends, nib, (bands, smoothing), canvas.size), reached(ends, nib, dots));
+                }
                 // 縦横が同じ拡大の下の線は、端を移して太さを拡大したペンの線と同じ画素になる (guest/gdipzoom.golden)
                 match world.uniform() {
                     Some((scale, shift)) => {

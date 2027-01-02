@@ -1,5 +1,6 @@
 //! x87 の値をメモリへ書く。
 
+use sake_isa::Fraction;
 use sake_cpu::Width;
 use sake_cpu::f80::Integer;
 use sake_cpu::fpu::LazyC1;
@@ -77,14 +78,14 @@ impl Tier<'_> {
     ///
     /// # 契約
     /// - 後: 80 ビットの形の m80 は値の組のまま。倍精度の形の m64 は値のビット (C1 = 0)。m32 は single_ok を確かめ、単精度へ丸めた値が最小の正規化数より大きい正規化数か 0 からの 0 でなければ抜け、C1 は単精度への丸め。整数は pe を確かめて RC (FISTTP は 0 への切り捨て) で丸め、範囲の外なら抜け、C1 は整数への変換。書く値を返す @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-    #[flux_rs::spec(fn(&mut Self, Operand, bool, u32, &mut Track, Option<Step>, u32) -> Bytes)]
-    pub(super) fn x87_stored(&mut self, dst: Operand, truncate: bool, value: u32, next: &mut Track, before: Option<Step>, step: u32) -> Bytes {
+    #[flux_rs::spec(fn(&mut Self, Operand, Fraction, u32, &mut Track, Option<Step>, u32) -> Bytes)]
+    pub(super) fn x87_stored(&mut self, dst: Operand, fraction: Fraction, value: u32, next: &mut Track, before: Option<Step>, step: u32) -> Bytes {
         if self.x87.plan.form.extended() {
             if matches!(dst, Operand::Real(_, Real::F80)) {
                 return Bytes::Ten(value);
             }
             Self::x87_known_c1(next);
-            return self.x87_extended_stored(dst, truncate, value, before, step);
+            return self.x87_extended_stored(dst, fraction, value, before, step);
         }
         let l = self.x87.locals;
         let (word, wide) = (l.tmp[1], l.wide[0]);
@@ -109,7 +110,7 @@ impl Tier<'_> {
             Operand::Int(_, integer) => {
                 // 0 への切り捨て (FISTTP) も正確でなければ PE を立てるので、どちらも pe を確かめる。
                 self.x87_mode(Mode::Precise, before, step);
-                let rc = if truncate { Second::Fixed(3) } else { Second::Rc(self.x87_rc()) };
+                let rc = if fraction == Fraction::Cut { Second::Fixed(3) } else { Second::Rc(self.x87_rc()) };
                 let real = self.x87_fresh();
                 self.x87_rounded(value, rc, real);
                 let (low, high) = match integer {

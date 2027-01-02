@@ -55,5 +55,10 @@ sake_core::cases! {
         UnmeasuredItemForm = "測っていない SIGDN か、その形を測っていない項目の表示名",
         UnmeasuredItemOrder = "違う項目の表示と正規の順の比較、道筋の無い項目の比較、測っていない SICHINTF (Windows で測っていない)",
         UnmeasuredPropertyValue = "鍵の型 (文字列か VARIANT_BOOL の 0・0xFFFF) でも VT_EMPTY でもない値の SetValue (Windows の型の変換は測っていない)",
+        UnmeasuredIconVersion = "版が 1 か 2 の Shell_NotifyIcon の NIM_SETVERSION",
+        ShortIconGuid = "GUID まで届かない大きさの NIF_GUID の Shell_NotifyIcon",
+        IconPosition = "登録した通知領域のアイコンの Shell_NotifyIconGetRect",
+        UnreadableIcon = "読めない通知領域のアイコンのデータ",
+        IdentifierSize = "大きさが 0 でも構造体の大きさでもない NOTIFYICONIDENTIFIER",
     }
 }

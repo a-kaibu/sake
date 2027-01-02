@@ -1,5 +1,6 @@
 //! 要素を動かす命令と即値の命令の持ち上げ。
 
+use sake_isa::Sign;
 use sake_arm64::Vreg;
 use sake_arm64::inst::{Arrange, Lane, Permute};
 use sake_arm64::Size;
@@ -132,7 +133,7 @@ impl ArmExec<'_> {
         }
         let Some(old) = keep else { return found };
         let last = self.all(Lane::B, u64::from(registers.wrapping_mul(16).wrapping_sub(1)));
-        let outside = self.over(false, Lane::B, wanted, last);
+        let outside = self.over(Sign::Unsigned, Lane::B, wanted, last);
         let old = self.v(old);
         self.packed(Packed::Pick(outside, [old, found]))
     }

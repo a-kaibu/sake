@@ -67,7 +67,7 @@ impl Table for Gdi {
     }
 
     fn default_bitmap(&self) -> Hgdi {
-        Gdi::default_bitmap(self)
+        Gdi::default_bitmap()
     }
 
     fn default_palette(&self) -> Hgdi {

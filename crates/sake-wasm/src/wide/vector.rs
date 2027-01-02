@@ -1,6 +1,7 @@
 //! 128 ビットの値の演算 ([`Packed`]) の Wasm の SIMD の命令。
 
-use sake_ssa::ir::vector::{Half, Order, Packed, Sign};
+use sake_isa::Sign;
+use sake_ssa::ir::vector::{Half, Order, Packed};
 use sake_ssa::ir::{Value, V128};
 use wasm_encoder::Instruction;
 

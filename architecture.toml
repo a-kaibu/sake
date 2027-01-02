@@ -558,7 +558,7 @@ process_globals = []
 
 [component.sake-gl]
 about = "Windows の OpenGL 1.1 のソフトウェアの実装 (GDI Generic) と同じ値を出す純粋な計算"
-dependencies = ["flux-rs", "libm", "sake-save", "sake-ordered", "sake-num", "sake-geom", "sake-glsl", "sake-mem", "sake-raster", "sake-winapi", "sake-core", "sake-gdi32-core", "sake-cpu", "kome"]
+dependencies = ["flux-rs", "libm", "sake-save", "sake-ordered", "sake-num", "sake-geom", "sake-glsl", "sake-mem", "sake-raster", "sake-winapi", "sake-core", "sake-gdi32-core", "sake-cpu", "kome", "smallvec"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

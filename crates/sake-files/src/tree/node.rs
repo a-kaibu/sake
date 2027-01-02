@@ -101,6 +101,8 @@ pub(crate) enum Origin {
     Namespaces,
     /// カーネルが機械の様子を見せるために作ったもの (`/sys` の下)。
     System,
+    /// `mount` で繋いだ tmpfs と、その番号。
+    Temporary(u32),
 }
 
 /// 木の中の一つのもの。

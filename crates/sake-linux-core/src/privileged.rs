@@ -62,6 +62,8 @@ pub const fn swap_flags(flags: u32) -> Result<(), Errno> {
 
 /// CLONE_NEWUSER。
 const NEW_USER: u32 = 0x1000_0000;
+/// `CLONE_NEWNS`。
+const NEW_MOUNT: u32 = 0x0002_0000;
 /// CLONE_NEWUTS。
 const NEW_UTS: u32 = 0x0400_0000;
 /// CLONE_NEWIPC。
@@ -84,6 +86,8 @@ const SHARED: u32 = 0x100 | 0x200 | 0x400 | 0x800 | 0x1_0000 | 0x4_0000;
 pub struct Unsharing {
     /// 利用者の名前空間。
     pub user: bool,
+    /// 繋いだ所の名前空間。
+    pub mount: bool,
     /// 機械の名前の名前空間。
     pub uts: bool,
     /// IPC の名前空間。
@@ -118,13 +122,13 @@ pub const fn drops_undo(flags: u32) -> bool {
 /// `unshare` の旗の頼むもの。権限は呼ぶ側が確かめる。
 ///
 /// # 契約
-/// - 後: 知らない旗は EINVAL、利用者と機械の名前と IPC と時刻と cgroup と PID の他の名前空間の旗は利用者の名前空間を作らなければ EPERM、名前空間を作らなければ成功 @test(processes_behave_like_linux)
+/// - 後: 知らない旗は EINVAL、利用者と繋いだ所と機械の名前と IPC と時刻と cgroup と PID の他の名前空間の旗は利用者の名前空間を作らなければ EPERM、名前空間を作らなければ成功 @test(processes_behave_like_linux)
 #[must_use]
 pub const fn unshared(flags: u32) -> Unshared {
     if flags & !(NEW_USER | NAMESPACES | SHARED) != 0 {
         Unshared::Refused(Errno::Invalid)
-    } else if flags & (NEW_USER | NEW_UTS | NEW_IPC | NEW_TIME | NEW_CGROUP | NEW_PID) != 0 {
-        Unshared::New(Unsharing { user: flags & NEW_USER != 0, uts: flags & NEW_UTS != 0, ipc: flags & NEW_IPC != 0, time: flags & NEW_TIME != 0, cgroup: flags & NEW_CGROUP != 0, pid: flags & NEW_PID != 0, alone: flags & NAMESPACES & !(NEW_UTS | NEW_IPC | NEW_TIME | NEW_CGROUP | NEW_PID) == 0 })
+    } else if flags & (NEW_USER | NEW_MOUNT | NEW_UTS | NEW_IPC | NEW_TIME | NEW_CGROUP | NEW_PID) != 0 {
+        Unshared::New(Unsharing { user: flags & NEW_USER != 0, mount: flags & NEW_MOUNT != 0, uts: flags & NEW_UTS != 0, ipc: flags & NEW_IPC != 0, time: flags & NEW_TIME != 0, cgroup: flags & NEW_CGROUP != 0, pid: flags & NEW_PID != 0, alone: flags & NAMESPACES & !(NEW_MOUNT | NEW_UTS | NEW_IPC | NEW_TIME | NEW_CGROUP | NEW_PID) == 0 })
     } else if flags & NAMESPACES != 0 {
         Unshared::Refused(Errno::NotPermitted)
     } else {

@@ -308,6 +308,11 @@ items_after_statements = "allow"
 # 名前は仕様や測った式の記号に合わせる (x0・y0、ABC 幅の a・b・c、caps2 など Win32 の欄の名前)。
 similar_names = "allow"
 many_single_char_names = "allow"
+enum_variant_names = "allow"
+# 写す先と元を名前に書く (`Mapping::to_device`・`Element::from_index`)。型の変換の決まり (from は self を取らない) とは別の言葉。
+wrong_self_convention = "allow"
+# 処理の関数は、小さい状態でも、表 (`pure(状態)`) から参照で受け取る。
+trivially_copy_pass_by_ref = "allow"
 struct_field_names = "allow"
 # 浮動小数は Windows 実機とビットまで同じに計算する。幅をもたせた比較にすると答えが変わる。
 float_cmp = "allow"

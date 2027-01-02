@@ -4,6 +4,7 @@
 //! 入口が C1 の遅延していないこと ([`crate::abi::X87_C1`] が 0) と PM を隠していることを確かめるので、C1 はいつも状態語の
 //! ビットにあり ([`C1::Entry`] の番号は 0)、PE はいつでも立ててよい。
 
+use sake_isa::Fraction;
 use sake_cpu::Width;
 use sake_cpu::f80::{F80, Integer, Rounding};
 use sake_cpu::fpu::Calc;
@@ -229,11 +230,11 @@ impl Tier<'_> {
     }
 
     /// FST・FIST のメモリの相手 `dst` へ書く値を `value` から作る。
-    #[flux_rs::spec(fn(&mut Self, Operand, bool, u32, Option<Step>, u32) -> Bytes)]
-    pub(super) fn x87_extended_stored(&mut self, dst: Operand, truncate: bool, value: u32, before: Option<Step>, step: u32) -> Bytes {
+    #[flux_rs::spec(fn(&mut Self, Operand, Fraction, u32, Option<Step>, u32) -> Bytes)]
+    pub(super) fn x87_extended_stored(&mut self, dst: Operand, fraction: Fraction, value: u32, before: Option<Step>, step: u32) -> Bytes {
         let l = self.x87.locals;
         let (word, wide) = (l.tmp[1], l.wide[0]);
-        let integer = if truncate { Op::Truncate } else { Op::ToInteger };
+        let integer = if fraction == Fraction::Cut { Op::Truncate } else { Op::ToInteger };
         let (op, width) = match dst {
             Operand::Real(_, Real::F64) => (Op::ToDouble, None),
             Operand::Real(_, Real::F32) => (Op::ToSingle, Some(Width::W32)),

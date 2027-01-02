@@ -89,15 +89,19 @@ pub fn set(numbers: &[u32], length: usize) -> Vec<u32> {
 /// 一秒のナノ秒。
 const SECOND: u64 = 1_000_000_000;
 
-/// `poll` の時間 (ミリ秒) をナノ秒にする。-1 は限りなし (`Some(None)`)。それより小さい値は `None`。
+/// -1 より小さい `poll` の時間。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BadTimeout;
+
+/// `poll` の時間 (ミリ秒) をナノ秒にする。-1 は限りなし (`None`)。それより小さい値は `BadTimeout`。
 ///
 /// # 契約
 /// - 後: 0 以上はミリ秒の百万倍 @test(times_become_nanoseconds)
-#[must_use]
-pub fn milliseconds(timeout: i32) -> Option<Option<u64>> {
+pub fn milliseconds(timeout: i32) -> Result<Option<u64>, BadTimeout> {
     match u64::try_from(timeout) {
-        Ok(millis) => Some(Some(millis.saturating_mul(1_000_000))),
-        Err(_) => (timeout == -1).then_some(None),
+        Ok(millis) => Ok(Some(millis.saturating_mul(1_000_000))),
+        Err(_) if timeout == -1 => Ok(None),
+        Err(_) => Err(BadTimeout),
     }
 }
 

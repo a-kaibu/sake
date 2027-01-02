@@ -1,3 +1,5 @@
+# このリポジトリの crate は外へ公開しないので、`pub` の関数と型も他と同じに確かめる (初めの値では、公開の形を変える指摘が黙って抜ける)。
+avoid-breaking-exported-api = false
 # テストは unwrap してよい。テストされる側のコードはしない。
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true

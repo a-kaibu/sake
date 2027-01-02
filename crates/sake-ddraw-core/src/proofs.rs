@@ -195,9 +195,9 @@ fn ddraw_fast_key() {
     let flags = kani::any::<u32>() & 0x13;
     let key: Option<u32> = kani::any();
     let expected = match (flags & 3, key) {
-        (0 | 3, _) => Some(None),
-        (1, Some(value)) => Some(Some(value)),
-        _ => None,
+        (0 | 3, _) => Ok(None),
+        (1, Some(value)) => Ok(Some(value)),
+        _ => Err(crate::blt::NoKey),
     };
     assert_eq!(crate::blt::fast_key(flags, key), expected);
 }

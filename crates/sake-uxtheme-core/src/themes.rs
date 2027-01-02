@@ -142,7 +142,7 @@ pub fn set_preferred_app_mode(themes: &mut Themes, (value,): (ValueType,)) -> Re
 ///
 /// # 契約
 /// - 後: 暗くする指定のときだけ TRUE (システムの設定は明るい色) @test(sake-uxtheme-core::themes tests::setting_a_mode_returns_the_previous_one) @test(sake::guests uxdark::the_default_host_matches_windows)
-pub fn should_apps_use_dark_mode(themes: &mut Themes, (): ()) -> Result<Answer, Halt> {
+pub fn should_apps_use_dark_mode(themes: &Themes, (): ()) -> Result<Answer, Halt> {
     Ok(Answer::new(u32::from(themes.preferred == PreferredAppMode::ForceDark)))
 }
 

@@ -1,6 +1,7 @@
 //! 読み終えた見出しからデコーダーを作る。
 
 
+use crate::incoming::sniffing::Sniffing;
 use sake_core::end::Broken;
 use sake_image::{File, Unread};
 use sake_save::Save;
@@ -100,7 +101,7 @@ pub(super) fn photographed(state: &mut State<'_>, mut making: Making, found: Jpe
 pub(super) fn marked(state: &mut State<'_>, mut making: Making, mut markers: Markers, answer: &Answer) -> Stepped {
     let next = markers.step(answer);
     if markers.made_readers() {
-        *state.sniffing = state.sniffing.read();
+        *state.sniffing = Sniffing::read();
     }
     match next {
         Marked::Ask(ask) => {

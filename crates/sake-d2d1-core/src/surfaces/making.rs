@@ -1,5 +1,6 @@
 //! CreateBitmapFromDxgiSurface、CreateBitmap1、GetSurface。
 
+use crate::held::Backing;
 use sake_vector::form::{self, BGRA, DPI, LARGEST, PREMULTIPLIED, Requested};
 use sake_vector::image::{Area, Image};
 use sake_vector::real::Real;
@@ -23,7 +24,7 @@ pub(super) fn written(surfacing: &mut Surfacing<'_>, out: u32, word: u32) -> Ste
 /// 描画先の装置の、元の Direct3D 11 の装置。
 pub(super) fn source_of(surfacing: &mut Surfacing<'_>, this: u32) -> Result<Option<Id>, Halt> {
     let device = surfacing.objects.maker(this).ok_or_else(|| refused(D2d1Case::NotObject))?;
-    surfacing.objects.source(device).ok_or_else(|| refused(D2d1Case::NotObject))
+    surfacing.objects.source(device).map_err(|NotDevice| refused(D2d1Case::NotObject))
 }
 
 /// ID2D1DeviceContext::CreateBitmapFromDxgiSurface。
@@ -197,8 +198,8 @@ impl Operation for GetSurface {
     fn start(surfacing: Surfacing<'_>, (this, out): Self::Args) -> Stepped {
         given(&[out])?;
         let held = match surfacing.objects.bitmap_at(this.0) {
-            Some(Some(held)) => held,
-            Some(None) => return Err(refused(D2d1Case::PlainBitmapSurface)),
+            Some(Backing::Surface(held)) => held,
+            Some(Backing::Own) => return Err(refused(D2d1Case::PlainBitmapSurface)),
             None => return Err(refused(D2d1Case::NotObject)),
         };
         Ok(Step::Ask(Wanting::Hand(held.surface), Surfaced::Writing { out: out.get() }))

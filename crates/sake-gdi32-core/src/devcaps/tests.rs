@@ -41,17 +41,17 @@ proptest! {
 
     #[test]
     fn indices_outside_the_measured_range_are_refused(index in 128_u32..1000) {
-        let mut fake = Fake { object: Some(true), values: [0; 128] };
-        prop_assert!(get_device_caps(&mut fake, (Hdc(1), Index(index))).is_err());
+        let fake = Fake { object: Some(true), values: [0; 128] };
+        prop_assert!(get_device_caps(&fake, (Hdc(1), Index(index))).is_err());
     }
 }
 
 #[test]
 fn only_dcs_have_capabilities() {
     let mut fake = Fake { object: None, values: [7; 128] };
-    assert!(get_device_caps(&mut fake, (Hdc(0), Index(12))).is_ok_and(|answer| answer.value == 0));
+    assert!(get_device_caps(&fake, (Hdc(0), Index(12))).is_ok_and(|answer| answer.value == 0));
     fake.object = Some(false);
-    assert!(get_device_caps(&mut fake, (Hdc(1), Index(12))).is_err());
+    assert!(get_device_caps(&fake, (Hdc(1), Index(12))).is_err());
     fake.object = Some(true);
-    assert!(get_device_caps(&mut fake, (Hdc(1), Index(12))).is_ok_and(|answer| answer.value == 7));
+    assert!(get_device_caps(&fake, (Hdc(1), Index(12))).is_ok_and(|answer| answer.value == 7));
 }

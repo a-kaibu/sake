@@ -43,6 +43,25 @@ fn inner_bars(mut inside: Area, across: Option<(Extent, u32)>, (range, pos): (Ex
     Some(fills)
 }
 
+/// WS_EX_CLIENTEDGE の縁の内側 `inside` の、様式 `style` と棒の覚え `memory` の棒の塗り (Windows 実機 guest/listedge.golden)。
+///
+/// # 契約
+/// - 拒む: 棒の範囲を置いていないか、棒の位置が負のもの、最大が負のもの、[`lying_placed`] と [`inner_bars`] の拒むものは `None`
+/// - 後: 横の棒だけなら下、縦の棒があれば [`inner_bars`] の順 @test(edged_bars_stay_inside) @test(sake::guests listedge::the_default_host_matches_windows)
+#[must_use]
+pub fn edged_fills(style: u32, memory: Memory, inside: Area, inks: Inks) -> Option<Vec<Fill>> {
+    let Memory::Held(ranges) = memory else { return None };
+    let bar = |range: Range| Some((Extent { max: u32::try_from(range.max).ok()?, page: range.page }, u32::try_from(range.pos).ok()?));
+    let across = if style & WS_HSCROLL != 0 { Some(bar(ranges.horizontal)?) } else { None };
+    if style & WS_VSCROLL != 0 {
+        return inner_bars(inside, across, bar(ranges.vertical)?, inks);
+    }
+    match across {
+        Some((extent, pos)) => lying_placed(inside, extent, pos, inks.window),
+        None => Some(Vec::new()),
+    }
+}
+
 /// 子の様式 `style` と棒の覚え `memory` の、ウィンドウの矩形 `whole` の非クライアントの塗り: 縁だけ、縁と横の棒、縦の棒だけ、両方の棒と、縁のある縦の棒の形。
 ///
 /// # 契約

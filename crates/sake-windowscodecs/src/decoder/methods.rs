@@ -2,7 +2,7 @@
 
 use super::*;
 use sake::win::step::Guest;
-use sake_windowscodecs_core::decoder::calls;
+use sake_windowscodecs_core::decoder::calls::{self, NotDecoder};
 
 /// 表の行が借りる状態。
 pub(crate) fn decoders<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::State<'a> {
@@ -19,10 +19,10 @@ impl calls::Decoders for Windowscodecs {
         }
     }
 
-    fn palette(&self, at: u32) -> Option<Option<sake_image::Palette>> {
+    fn palette(&self, at: u32) -> Result<Option<sake_image::Palette>, NotDecoder> {
         match (self.objects.face_at(at), self.objects.kind_ref(at)) {
-            (Some(Face::Decoder), Some(Object::Decoder(decoding))) => Some(decoding.file.palette.clone()),
-            _ => None,
+            (Some(Face::Decoder), Some(Object::Decoder(decoding))) => Ok(decoding.file.palette.clone()),
+            _ => Err(NotDecoder),
         }
     }
 

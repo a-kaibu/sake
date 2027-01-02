@@ -42,7 +42,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         if entering.user {
             self.disk.users.may_create(self.process.number(), self.effective())?;
-        } else if (entering.uts || entering.ipc || entering.time || entering.cgroup || entering.pid) && !self.owns_current() {
+        } else if (entering.mount || entering.uts || entering.ipc || entering.time || entering.cgroup || entering.pid) && !self.owns_current() {
             return Err(Errno::NotPermitted.into());
         }
         if entering.pid {
@@ -64,6 +64,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if !self.sole && wanted.user {
             return Err(Errno::Invalid.into());
         }
+        // (スレッドごとの居る所を持たないので、一つのスレッドだけを移せない)
+        if !self.sole && wanted.mount {
+            return Err(Failure::Unsupported(Case::Administration));
+        }
         if wanted.user && self.disk.files.rooted() {
             return Err(Errno::NotPermitted.into());
         }
@@ -76,7 +80,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let (process, own) = (self.process.number(), self.effective());
         let who = Who { process, thread: self.number };
-        match self.disk.enter(who, own, Entering { user: wanted.user, uts: wanted.uts, ipc: wanted.ipc, time: wanted.time, cgroup: wanted.cgroup, pid: wanted.pid }, self.ipc) {
+        match self.disk.enter(who, own, Entering { user: wanted.user, mount: wanted.mount, uts: wanted.uts, ipc: wanted.ipc, time: wanted.time, cgroup: wanted.cgroup, pid: wanted.pid }, self.ipc) {
             Ok(()) => {}
             Err(Entry::Refused(errno)) => return Err(errno.into()),
             Err(Entry::Files(broken)) => return Err(failure(broken)),

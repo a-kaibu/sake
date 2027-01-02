@@ -1,5 +1,6 @@
 //! 0x0F 0x38 と 0x0F 0x3A で始まる SSSE3・SSE4.1 の命令 (0x66 の XMM の形)。
 
+use sake_isa::Alignment;
 use sake_cpu::decode::Cursor;
 use sake_cpu::decode::sse::Mandatory;
 use sake_cpu::ieee::Size;
@@ -127,7 +128,7 @@ fn plain(modrm: &ModRm, number: u8) -> Result<Sse, DecodeError> {
         0x15 => by_sign(Choice::Doubles),
         0x17 => Sse::Test { a: xmm, b: other },
         // MOVNTDQA はメモリから 16 の倍数の番地を読むだけ。
-        0x2A => Sse::Move { aligned: true, way: Way::Load, xmm, other: Xmm::Mem(modrm.memory()?) },
+        0x2A => Sse::Move { alignment: Alignment::Sixteen, way: Way::Load, xmm, other: Xmm::Mem(modrm.memory()?) },
         _ => modrm.arithmetic(without_immediate(number).ok_or(DecodeError::Unsupported)?),
     })
 }

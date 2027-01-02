@@ -6,7 +6,7 @@
 
 use std::arch::asm;
 
-use sake_cpu::{Operands, f80::{Exceptions, Rounding}};
+use sake_cpu::{Fraction, Operands, f80::{Exceptions, Rounding}};
 use sake_cpu::ieee::{self, Ieee, IntWidth, Mode, Size};
 
 mod integers;

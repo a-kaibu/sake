@@ -1,6 +1,7 @@
 //! DECIMAL (96 ビットまでの整数を 10 の何乗かで割った数) と、十進の丸め。
 
 use sake_cpu::alu::low32;
+use sake_cpu::Fraction;
 use sake_cpu::ieee::{self, IntWidth, Mode, Size};
 use sake_num::{Absent, AtLeastOne as _, OrAbsent as _};
 
@@ -235,7 +236,7 @@ impl Decimal {
             digits *= 10.0;
             power = power.saturating_add(1);
         }
-        let (whole, _) = ieee::to_int(Size::Double, digits.to_bits(), Mode::NEAREST, false, IntWidth::Qword);
+        let (whole, _) = ieee::to_int(Size::Double, digits.to_bits(), Mode::NEAREST, Fraction::Rounded, IntWidth::Qword);
         if whole == 0 {
             return Some(ZERO);
         }

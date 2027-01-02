@@ -56,6 +56,13 @@ struct Shown {
     since: u64,
 }
 
+/// まだ見せていない参照の絵。
+#[derive(Clone, Copy)]
+struct Reference {
+    /// 書かれた時刻。
+    time: Option<Ticks>,
+}
+
 /// 組 `payloads` の中の絵のうち、最後に見せる絵の時刻。絵の速さは `rate`。
 ///
 /// 組に時刻の無い絵は、一つ前に見せる絵の一枚分の後に見せる。
@@ -80,7 +87,7 @@ pub fn last_shown(payloads: &[Payload], rate: Rate) -> Option<Ticks> {
         };
     };
     // まだ見せていない参照の絵。
-    let mut waiting: Option<Option<Ticks>> = None;
+    let mut waiting: Option<Reference> = None;
     let mut at = 0;
     while let Some((start, after)) = next_start(&data, at) {
         at = after;
@@ -91,12 +98,12 @@ pub fn last_shown(payloads: &[Payload], rate: Rate) -> Option<Ticks> {
         // 絵の種類は、開始符号の後の 10 ビットの番号の次の 3 ビット。
         if data.get(after.saturating_add(1)).is_some_and(|byte| byte >> 3 & 7 == 3) {
             show(time);
-        } else if let Some(before) = waiting.replace(time) {
-            show(before);
+        } else if let Some(before) = waiting.replace(Reference { time }) {
+            show(before.time);
         }
     }
     if let Some(last) = waiting {
-        show(last);
+        show(last.time);
     }
     let Shown { from, since } = shown?;
     let after = since.checked_mul(90_000)?.checked_mul(u64::from(rate.seconds))?.checked_div(u64::from(rate.frames))?;

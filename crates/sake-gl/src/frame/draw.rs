@@ -16,6 +16,7 @@ use crate::pixel::Store;
 use crate::raster::Raster;
 use crate::state::Groups;
 use crate::texture::cloth::{Cloth, Coords, Worn};
+use crate::texture::Cloths;
 use crate::transfer::Change;
 
 /// 画像の一つの向き (横か縦) の、画素から窓の列や行への当て方。
@@ -220,7 +221,7 @@ impl<'a> Brush<'a> {
     /// # 契約
     /// - 後: 今のラスタの位置で描く @test(paints_land_on_their_cells)
     #[must_use]
-    pub fn new(frame: &'a mut crate::frame::Frame, groups: &'a Groups, cloths: Vec<Cloth<'a>>) -> Brush<'a> {
+    pub fn new(frame: &'a mut crate::frame::Frame, groups: &'a Groups, cloths: Cloths<'a>) -> Brush<'a> {
         let indexed = indexed(frame.format());
         let raster = groups.current.raster;
         let mut cloths = cloths.into_iter();
