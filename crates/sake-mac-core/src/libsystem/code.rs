@@ -1,7 +1,7 @@
 //! libSystem の関数の機械語を組み立てる。
 
 use crate::ctype;
-use crate::stdio::{Function, Spawning, Unwind};
+use crate::stdio::{Function, Spawning, Unwind, Hashing};
 use sake_mac_unwind::CONTEXT;
 
 use super::{BSD, PAGE, RUNES};
@@ -158,6 +158,19 @@ pub(super) fn sort(code: &mut Vec<u8>) {
     host(code, Function::Sorted);
     // jmp 繰り返し ; pop rbx ; ret
     code.extend_from_slice(&[0xEB, 0xEE, 0x5B, 0xC3]);
+}
+
+/// `hash_search(table, key, datum, replace)`: ホストが表を探し、置き換えの関数を呼ぶなら呼んでから、ホストが書き込む。
+#[flux_rs::spec(fn(&mut Vec<u8>))]
+pub(super) fn hash_search(code: &mut Vec<u8>) {
+    // sub rsp, 8 (呼び出しの時の RSP は 16 の倍数) ; mov r10, rcx
+    code.extend_from_slice(&[0x48, 0x83, 0xEC, 0x08, 0x49, 0x89, 0xCA]);
+    host(code, Function::Hashing(Hashing::Find));
+    // test rax, rax ; jz 呼ばない ; call rax
+    code.extend_from_slice(&[0x48, 0x85, 0xC0, 0x74, 0x02, 0xFF, 0xD0]);
+    host(code, Function::Hashing(Hashing::Store));
+    // add rsp, 8 ; ret
+    code.extend_from_slice(&[0x48, 0x83, 0xC4, 0x08, 0xC3]);
 }
 
 /// ゲストの関数を呼びながら巻き戻す `_Unwind_*`: rsp に枠の控えの場所を取り、ホストの返す関数を呼んで答えを返すのを

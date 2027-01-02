@@ -264,7 +264,7 @@ mod tests {
         assert_eq!(names(found.near("crates/a/src/new/more.rs")), "xy");
         let sources = crate::repo::repo(&[(split, "fn draw() {\n    b();\n}\n"), ("crates/a/Cargo.toml", ""), ("crates/a/src/lib.rs", "")]);
         let file = crate::change::edit(split, Some("fn draw() {\n    a();\n}\n"), Some("fn draw() {\n    b();\n}\n"));
-        let chosen = crate::suite::select(&crate::change::Change { files: vec![file] }, Some(&found), &sources);
+        let chosen = crate::suite::select(&crate::change::Change { files: vec![file] }, Some(&found), &sources, crate::reach::Reach::Main);
         let Ok(crate::pick::Choice::Some(picked)) = chosen else { panic!("{chosen:?}") };
         assert_eq!(names(picked.known), "x");
     }
@@ -284,7 +284,7 @@ mod tests {
     fn an_unseen_guest_runs_only_on_the_default_host() {
         let sources = crate::repo::repo(&[("guest/guests.toml", "[[guest]]\nname = \"new\"\ngolden = true\n"), ("crates/sake/Cargo.toml", ""), ("crates/sake/tests/guests.rs", ""), ("crates/sake/src/lib.rs", "")]);
         let file = crate::change::edit("crates/sake/src/lib.rs", Some("fn f() {}\n"), Some("fn f() { g() }\n"));
-        let chosen = crate::suite::select(&crate::change::Change { files: vec![file] }, Some(&map(&[])), &sources);
+        let chosen = crate::suite::select(&crate::change::Change { files: vec![file] }, Some(&map(&[])), &sources, crate::reach::Reach::Main);
         let Ok(crate::pick::Choice::Some(picked)) = chosen else { panic!("{chosen:?}") };
         assert_eq!(picked.known.iter().map(|test| test.name.as_str()).collect::<Vec<_>>(), ["new::the_default_host_matches_windows"]);
         assert!(picked.fresh.is_empty(), "{:?}", picked.fresh);

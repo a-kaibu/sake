@@ -3,7 +3,6 @@
 //!
 //! 溜め方と確保の失敗と戻り値と errno は macOS の答え (kikizake の組 `dynamic`)。確かめていない形は対応範囲の外で止まる。
 
-
 use sake_core::host::{Clock, Console, Written};
 use sake_files::store::Store;
 use sake_files::Refusal;
@@ -27,6 +26,7 @@ mod dispatch;
 mod heap;
 mod math;
 mod sorting;
+mod strhash;
 mod threads;
 mod unwinding;
 pub use threads::{Local, Spawned};

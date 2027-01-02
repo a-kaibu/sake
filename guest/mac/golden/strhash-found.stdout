@@ -1,0 +1,18 @@
+replacing x holding x
+y 1 -> null holding y head 1 next 0
+null 0 -> y holding y head 1 next 0
+x 0 -> y holding y head 1 next 0
+null 0 -> y holding y head 1 next 0
+replacing y holding y
+z 1 -> null holding z head 1 next 0
+replacing z holding z
+z 1 -> null holding z head 1 next 0
+replacing z holding z
+null 1 -> null holding null head 1 next 0
+null 0 -> null holding null head 1 next 0
+replacing null holding null
+null 1 -> null holding null head 1 next 0
+x 0 -> null holding null head 1 next 0
+replacing null holding null
+x 1 -> null holding x head 1 next 0
+x 0 -> x holding x head 1 next 0
