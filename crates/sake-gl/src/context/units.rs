@@ -16,6 +16,7 @@ use crate::value::Value;
 /// GL_TEXTURE_ENV_COLOR。
 const ENV_COLOR: u32 = 0x2201;
 use crate::texture::cloth::Cloth;
+use crate::texture::Cloths;
 
 impl Context {
     /// 今の単位が固定機能の状態を持つか。持たない単位 (9 個目から) では、テクスチャの入り切りと合わせ方は黙って変わらず、
@@ -89,7 +90,7 @@ impl Context {
     /// - 拒む: [`Cloth::new`] の拒む状態の単位は飛ばす
     /// - 後: 単位ごとの今の名前のテクスチャ @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
     #[must_use]
-    pub fn cloths<'a>(&'a self, shared: &'a Shared) -> Vec<Cloth<'a>> {
+    pub fn cloths<'a>(&'a self, shared: &'a Shared) -> Cloths<'a> {
         Context::woven(self.format, &self.groups, &self.textures, shared, self.framebuffers.current(Way::Draw).is_some())
     }
 
@@ -97,7 +98,7 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 単位ごとの今の名前のテクスチャ @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
-    pub(crate) fn woven<'a>(format: Format, groups: &Groups, textures: &'a Textures, shared: &'a Shared, offscreen: bool) -> Vec<Cloth<'a>> {
+    pub(crate) fn woven<'a>(format: Format, groups: &Groups, textures: &'a Textures, shared: &'a Shared, offscreen: bool) -> Cloths<'a> {
         (0..UNITS)
             .filter_map(|unit| {
                 let own = groups.unit(unit)?;

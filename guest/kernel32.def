@@ -249,6 +249,8 @@ GetOverlappedResultEx@20
 GetPriorityClass@4
 GetPrivateProfileIntA@16
 GetPrivateProfileIntW@16
+GetPrivateProfileSectionNamesA@12
+GetPrivateProfileSectionNamesW@12
 GetPrivateProfileStringA@24
 GetPrivateProfileStringW@24
 GetProcAddress@8

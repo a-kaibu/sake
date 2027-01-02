@@ -196,8 +196,9 @@ pub fn answer(data: Option<&[u8]>, ask: &Ask, code_page: CodePage) -> Result<Rep
         }
     };
     match ask {
-        Ask::Text { section: None, key: _, default: _, size, chars } => {
-            let Some(all) = &sections else { return Err(Kernel32Case::ProfileSectionsOfMissingFile) };
+        Ask::Text { section: None, key: _, default, size, chars } => {
+            // 無いファイルの節の一覧は、既定の値を答える。
+            let Some(all) = &sections else { return text_reply(default, (*size, *chars), code_page, WinError::FILE_NOT_FOUND, WinError::FILE_NOT_FOUND) };
             let names: Vec<&[u16]> = all.iter().map(|section| section.name.as_slice()).collect();
             list_reply(&names, (*size, *chars), code_page)
         }
