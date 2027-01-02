@@ -4,7 +4,6 @@
 //! HRESULT はそのまま答える。範囲の文章を分けて答える渡し手は、尋ね直す順が分かっていないので止める。
 
 use sake_save::Save;
-use sake_winapi::args::{ComObject, DataLength, Index};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
