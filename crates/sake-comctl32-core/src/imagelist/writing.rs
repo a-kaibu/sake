@@ -9,6 +9,7 @@
 
 use sake_gdi32_core::dc::Hgdi;
 use sake_gdi32_core::strip::Grain;
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake_winapi::args::ImageList;
 use sake_winapi::guest::{Guest, Va};
@@ -107,6 +108,11 @@ fn depth_of(grain: Grain) -> u32 {
         Grain::Screen => 32,
         Grain::Mono => 1,
     }
+}
+
+/// 資源から作った並びが覚える ILC_* の印: 帯の画素のビット数 (DIB セクションのままの形 `section` が無ければ 4) と、マスクがあれば ILC_MASK。
+pub(super) fn loaded_flags(section: Option<Grain>, masked: bool) -> u32 {
+    section.map(depth_of).absent(Absent::Unset, 4) | u32::from(masked)
 }
 
 /// 次の部分を書く頼み。部分が残っていなければ TRUE。
