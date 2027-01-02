@@ -4,6 +4,7 @@
  * 画面の大きさは機械で変わるので、CI の Windows (windows-2025) だけで測る。
  */
 #include "user.h"
+#include "input.h"
 #include "d3d11.h"
 
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
@@ -65,7 +66,7 @@ static void pump(void) {
     MSG msg;
     put(" posted");
     while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
-        if (msg.message < 0xC000u && msg.hwnd == window && !of_mouse(msg.message)) {
+        if (msg.message < 0xC000u && msg.hwnd == window && msg.message != 0x0100u && msg.message != 0x0101u && !of_mouse(msg.message)) {
             put_value("msg", msg.message);
         }
         DispatchMessageA(&msg);
@@ -132,6 +133,12 @@ static void drive(void *chain) {
     call("present", SLOT(PRESENT, chain, SWAP_CHAIN3_PRESENT)(chain, 0, 0));
 }
 
+/* 全画面の切り替えの答えは前面かどうかで変わる (前面でないと DXGI_ERROR_NOT_CURRENTLY_AVAILABLE) ので、前面にする。 */
+static void front(void) {
+    take_last_input();
+    SetForegroundWindow(window);
+}
+
 static void on_adapter(void *adapter) {
     static const DWORD levels[] = {0xB100, 0xB000, 0xA100, 0xA000};
     static const CHAIN desc = {0, 0, 0x1C, 0, 1, 0, 0x20, 2, 0, 0, 0, 0};
@@ -145,6 +152,7 @@ static void on_adapter(void *adapter) {
     }
     window = CreateWindowExA(0, "full", "full", 0x00CF0000u, 10, 10, 206, 109, NULL, NULL, GetModuleHandleA(NULL), NULL);
     ShowWindow(window, 5);
+    front();
     listening = 0;
     pump();
     listening = 1;
@@ -158,6 +166,7 @@ static void on_adapter(void *adapter) {
     DestroyWindow(window);
     window = CreateWindowExA(0, "full", "full", 0x00CF0000u, 10, 10, 206, 109, NULL, NULL, GetModuleHandleA(NULL), NULL);
     ShowWindow(window, 5);
+    front();
     pump();
     listening = 1;
     fill(&legacy, sizeof legacy, 0);
@@ -186,6 +195,7 @@ static void on_adapter(void *adapter) {
     DestroyWindow(window);
     window = CreateWindowExA(0, "full", "full", 0x00CF0000u, 10, 10, 206, 109, NULL, NULL, GetModuleHandleA(NULL), NULL);
     ShowWindow(window, 5);
+    front();
     pump();
     listening = 1;
     {
@@ -244,5 +254,6 @@ void entry(void) {
         }
         SLOT(COUNT, adapter, RELEASE)(adapter);
     }
+    leave_keyboard_last();
     ExitProcess(42);
 }
