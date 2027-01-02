@@ -13,11 +13,37 @@ use crate::calls::{Call, Confining, Request, Unsynchronized};
 use crate::disk::Disk;
 use crate::end::{End, Signal, state};
 use crate::errno::Errno;
+use crate::mman::Waits;
 use crate::machine::{Machine, Return};
 use crate::run::table::Task;
 use crate::thread::Departure;
 
+/// 呼び出しを始められるか。
+pub(super) enum Admitted {
+    /// 行う。中身は、待っていた呼び出しを続けるときの待った理由。
+    Goes(Option<Waits>),
+    /// 行わずに、次の一歩を進める。
+    Stops(Step),
+}
+
 impl<M: Machine> Processes<M> {
+    /// seccomp の縛りは、呼び出しを始めるときに一度だけ調べる (番号は restart_syscall に置き替える前のもの)。通知の答えを待っていれば、
+    /// その続きで、そのまま行えと答えられたら、始めて行う呼び出し。
+    pub(super) fn admitted<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, (request, resumed): (Request, Option<Waits>)) -> Result<Admitted, End> {
+        if let Some(awaiting) = task.own.awaiting {
+            return Ok(match self.awaited(memories, task, disk, awaiting, request)? {
+                Some(step) => Admitted::Stops(step),
+                None => Admitted::Goes(None),
+            });
+        }
+        if resumed.is_none()
+            && let Some(step) = self.confined(memories, task, disk, &request)?
+        {
+            return Ok(Admitted::Stops(step));
+        }
+        Ok(Admitted::Goes(resumed))
+    }
+
     /// 厳しい縛りで行える呼び出し (read・write・exit と、関数から戻る呼び出し)。i386 の戻る呼び出しは sigreturn の方。
     fn strictly_allowed(number: u32) -> bool {
         let plain = match M::ABI {

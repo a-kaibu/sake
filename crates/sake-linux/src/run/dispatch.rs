@@ -21,6 +21,7 @@ use crate::input::Input;
 use crate::machine::Machine;
 use crate::mman::Waits;
 use crate::errno::Errno;
+use super::confined::Admitted;
 use super::options::{Options, clocks, Memories, Step};
 use crate::run::table::{Pending, Task};
 use super::scheduling::{Asked, Setting};
@@ -34,18 +35,9 @@ impl<M: Machine> Processes<M> {
     /// - 後: 呼び出しの結果に従う、次の一歩 @test(processes_behave_like_linux)
     /// - 失敗: 変えうる self, task, host, input, disk — 途中まで処理して止まる (実行は終わる)
     pub(super) fn call<H: Clock + Console + Control, I: Input, S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, host: &mut H, input: &mut I, disk: &mut Disk<S>, (options, request, resumed): (Options, Request, Option<Waits>)) -> Result<Step, End> {
-        // (seccomp の縛りは、呼び出しを始めるときに一度だけ調べる。番号は restart_syscall に置き替える前のもの。通知の答えを
-        // 待っていれば、その続き。続けて行うなら、始めて行う呼び出し)
-        let resumed = if let Some(awaiting) = task.own.awaiting {
-            if let Some(step) = self.awaited(memories, task, disk, awaiting, request)? {
-                return Ok(step);
-            }
-            None
-        } else {
-            if resumed.is_none() && let Some(step) = self.confined(memories, task, disk, &request)? {
-                return Ok(step);
-            }
-            resumed
+        let resumed = match self.admitted(memories, task, disk, (request, resumed))? {
+            Admitted::Goes(resumed) => resumed,
+            Admitted::Stops(step) => return Ok(step),
         };
         // (追われて中断した時間の待ちは、restart_syscall で元の呼び出しを続ける)
         let (request, resumed) = match (request.number, task.own.resumable) {
