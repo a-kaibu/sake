@@ -7,6 +7,7 @@ mod attributes;
 mod block;
 mod brush;
 mod cap;
+mod effect;
 pub use sake_gdiplus_core::cases;
 mod font;
 mod format;
@@ -111,6 +112,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &brush::path_gradient::APIS,
     &brush::texture::APIS,
     &cap::APIS,
+    &effect::APIS,
     &font::APIS,
     &font::add::APIS,
     &font::collection::APIS,

@@ -2,6 +2,7 @@
 //! *.get・group.*・transformed.*・block.* の行)。
 
 use sake_core::end::Broken;
+use sake_vector::matrix::{IDENTITY, Matrix};
 use sake_vector::real::Real;
 use sake_vector::stroke::Stroke;
 use sake_winapi::args::{ComObject, DataLength};
@@ -14,11 +15,13 @@ use crate::cases::D2d1Case;
 use crate::drawing::{given, put, refused, words};
 use crate::places::Table;
 
+mod contains;
 mod extent;
 mod stroke;
 #[cfg(test)]
 mod tests;
 
+pub use contains::fill_contains_point;
 pub use extent::get_bounds;
 pub use stroke::{get_dash_cap, get_dash_offset, get_dash_style, get_dashes, get_dashes_count, get_end_cap, get_line_join, get_miter_limit, get_start_cap, get_transform_type};
 
@@ -61,6 +64,13 @@ pub struct Figures<'a> {
 fn answered(mut figures: Figures<'_>, out: Va, values: &[u32]) -> Result<Answer, Halt> {
     put(&mut figures.guest, out, values)?;
     Ok(Answer::new(0))
+}
+
+/// 番地 `this` の図形の輪郭と、番地 `world` の行列 (NULL なら何もしない行列)。閉じていない道は無し。
+fn placed(figures: &mut Figures<'_>, this: ComObject, world: Va) -> Result<Option<(sake_vector::figure::Figure, Matrix)>, Halt> {
+    let Some(shape) = figures.objects.shape(this.0).map_err(refused)? else { return Ok(None) };
+    let matrix = if world.get() == 0 { IDENTITY } else { words::<6>(&mut figures.guest, world)?.map(Real::from_bits) };
+    Ok(Some((shape, matrix)))
 }
 
 /// 図形 `source` の参照を一つ増やして、番地 `out` に書く。

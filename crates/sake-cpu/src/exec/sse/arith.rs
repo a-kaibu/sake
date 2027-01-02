@@ -1,6 +1,6 @@
 //! SSE・SSE2 のうち、浮動小数点の値を汎用レジスタ・フラグと行き来させるもの。
 
-use sake_isa::{Operands, Fraction, Alignment};
+use sake_isa::{Alignment, Fraction, Operands, QuietNan};
 use crate::ieee::Size;
 use crate::inst::sse::Xmm;
 use crate::inst::Place;
@@ -11,11 +11,11 @@ use crate::exec::{Bus, Ctx, Done, Exit};
 
 impl<B: Bus> Ctx<'_, B> {
     /// COMISS・UCOMISS・COMISD・UCOMISD: 比べた順を ZF・PF・CF にする (OF・SF・AF は 0)。
-    pub(super) fn simd_compare_flags(&mut self, size: Size, quiet_nan_raises: bool, a: RegBits, b: Xmm) -> Result<Done, Exit> {
+    pub(super) fn simd_compare_flags(&mut self, size: Size, quiet: QuietNan, a: RegBits, b: Xmm) -> Result<Done, Exit> {
         let b = self.xmm(b, width(size).0, Alignment::Any)?;
         let a = self.old.sse.reg(a);
         let sse = self.simd();
-        let update = sse.mxcsr.compare_flags(size, quiet_nan_raises, Operands { a, b }).map_err(super::simd_error)?;
+        let update = sse.mxcsr.compare_flags(size, quiet, Operands { a, b }).map_err(super::simd_error)?;
         self.flags(update);
         Ok(Done::NOTHING)
     }

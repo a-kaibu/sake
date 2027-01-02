@@ -139,15 +139,15 @@ fn class_made(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, item: &Item<'_>) -> Result<Op
     Ok(guest.then(|| (units.clone(), styles)))
 }
 
-/// 文字列 `units` を、`wide` なら UTF-16、そうでなければ ANSI の終わりの 0 付きでプロセスのヒープに置く。
+/// 文字列 `units` を、`encoding` の文字と終わりの 0 にして、プロセスのヒープに置く。
 ///
 /// # 契約
 /// - 拒む: ANSI にできない文字か、取れないヒープなら `End`
 /// - 後: 置いたブロックの番地 @test(sake::guests dlgownclass::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ブロックを取った後で止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, &[u16], bool) -> Result<u32, End>)]
-fn placed_text(ctx: &mut Ctx<'_, '_, User>, units: &[u16], wide: bool) -> Result<u32, End> {
-    let bytes = guestchild::terminated(units, wide, ctx.core().code_page).map_err(|case| unsupported(API, case))?;
+#[flux_rs::spec(fn(&mut Ctx<User>, &[u16], Encoding) -> Result<u32, End>)]
+fn placed_text(ctx: &mut Ctx<'_, '_, User>, units: &[u16], encoding: Encoding) -> Result<u32, End> {
+    let bytes = guestchild::terminated(units, encoding, ctx.core().code_page).map_err(|case| unsupported(API, case))?;
     let size = u32::try_from(bytes.len()).map_err(|_| state("項目の文字列が長すぎる"))?;
     let block = ctx.heap_alloc(size)?.ok_or(state("項目の文字列を置くヒープが取れない"))?;
     if ctx.write_or_raise(Va::new(block), &bytes)?.is_err() {
@@ -167,12 +167,11 @@ fn guest_child(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: &Item<'_>, (class,
     let dialog = ctx.dll().window(hwnd.0).ok_or(state("ダイアログが無い"))?;
     let (instance, before) = (dialog.instance, dialog.children.len());
     let modal = modal(ctx.dll(), hwnd).ok_or(state("ダイアログの状態が無い"))?;
-    let (units, wide) = (modal.units, modal.wide);
+    let (units, encoding) = (modal.units, modal.encoding);
     let [x, y, cx, cy] = item.pixels(units);
-    let blocks = (placed_text(ctx, &class, wide)?, placed_text(ctx, &text, wide)?);
+    let blocks = (placed_text(ctx, &class, encoding)?, placed_text(ctx, &text, encoding)?);
     let Styles { style, ex_style } = guestchild::made(Styles { style: item.style, ex_style: item.ex_style });
     let args = [ex_style, blocks.0, blocks.1, style, x.cast_unsigned(), y.cast_unsigned(), cx.cast_unsigned(), cy.cast_unsigned(), hwnd.0, item.id, instance, 0];
-    let encoding = if wide { Encoding::Wide } else { Encoding::Ansi };
     // SysListView32 と SysTabControl32 は CreateWindowEx と同じ作り方 (知らせの形式の問いを含む)。
     let key = ansi(&class, ctx.core().code_page).map(class_key);
     let reply = if key.as_deref() == Some(LIST_VIEW) {

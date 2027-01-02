@@ -108,6 +108,17 @@ pub enum Arrival {
     Changed,
 }
 
+/// 行き先の装置の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Listener {
+    /// キーボード。
+    Keyboard,
+    /// dinput.dll のマウス。SendInput の絶対の位置の移動も画素の動きで受ける。
+    ClassicMouse,
+    /// dinput8.dll のマウス。SendInput の絶対の位置の移動は位置の差で受ける。
+    Mouse,
+}
+
 /// 取得している装置が受ける出来事の行き先。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Feed {

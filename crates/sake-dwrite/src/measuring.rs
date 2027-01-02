@@ -14,8 +14,6 @@ use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
-use sake::run::CodePage;
-use sake_dwrite_core::justify::Page;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_dwrite_core::measuring::{Got, Measurer, Passed, Want};
 use sake_save::Save;
@@ -27,7 +25,7 @@ const API: &str = "IDWriteTextLayout::Draw";
 pub(super) fn measurer<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>) -> Measurer<'a> {
     let (process, page) = (ctx.process(), ctx.core().code_page);
     let (dwrite, under, _, env) = ctx.layers();
-    Measurer { table: dwrite, fallbacks: fallbacks(page), user: user_tongue(page), machine: machine(page), files: &under.system, page: page_of(page), guest: Guest::new(env, process) }
+    Measurer { table: dwrite, fallbacks: fallbacks(page), user: user_tongue(page), machine: machine(page), files: &under.system, page, guest: Guest::new(env, process) }
 }
 
 impl Carry<Dwrite> for Want {
@@ -66,13 +64,3 @@ impl Carry<Dwrite> for Want {
     }
 }
 
-/// ANSI コードページ `page` の機械の、両端揃えの地域。
-///
-/// # 契約
-/// - 後: 同じ地域 @test(sake::guests dwjustcl::the_default_host_matches_windows)
-const fn page_of(page: CodePage) -> Page {
-    match page {
-        CodePage::Western => Page::Western,
-        CodePage::Japanese => Page::Japanese,
-    }
-}

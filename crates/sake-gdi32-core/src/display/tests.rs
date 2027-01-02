@@ -1,5 +1,6 @@
 //! 表示の装置の DC を作る関数の性質の試験。
 
+use sake_winapi::encoding::Encoding;
 use std::num::NonZeroU32;
 
 use kome::{InstanceId, ProcessId};
@@ -25,10 +26,10 @@ impl Devices for Made {
     }
 }
 
-/// 番地 `at` に終わりの 0 を付けた名前を置く (`wide` なら UTF-16)。
-fn put(memory: &mut BTreeMap<u32, u8>, at: u32, name: &str, wide: bool) {
+/// 番地 `at` に終わりの 0 を付けた名前を置く (`encoding` が W なら UTF-16)。
+fn put(memory: &mut BTreeMap<u32, u8>, at: u32, name: &str, encoding: Encoding) {
     let text = name.bytes().chain([0]);
-    let bytes: Vec<u8> = if wide { text.flat_map(|byte| [byte, 0]).collect() } else { text.collect() };
+    let bytes: Vec<u8> = if encoding == Encoding::Wide { text.flat_map(|byte| [byte, 0]).collect() } else { text.collect() };
     memory.extend((at..).zip(bytes));
 }
 
@@ -39,16 +40,16 @@ proptest! {
     /// NULL のドライバーに "DISPLAY" の装置は ERROR_INVALID_PRINTER_NAME。
     #[test]
     fn only_the_display_driver_opens(driver in prop_oneof![Just("DISPLAY"), Just("display"), Just("SAKEDRV")], which in 0usize..4, null_driver in any::<bool>()) {
-        let calls: [(Call, bool, Display); 4] = [
-            (create_dc_a, false, Display::Live),
-            (create_dc_w, true, Display::Live),
-            (create_ic_a, false, Display::Information),
-            (create_ic_w, true, Display::Information),
+        let calls: [(Call, Encoding, Display); 4] = [
+            (create_dc_a, Encoding::Ansi, Display::Live),
+            (create_dc_w, Encoding::Wide, Display::Live),
+            (create_ic_a, Encoding::Ansi, Display::Information),
+            (create_ic_w, Encoding::Wide, Display::Information),
         ];
-        let (call, wide, stage) = calls[which];
+        let (call, encoding, stage) = calls[which];
         let (mut devices, mut memory) = (Made::default(), BTreeMap::new());
-        put(&mut memory, DRIVER, driver, wide);
-        put(&mut memory, DEVICE, "DISPLAY", wide);
+        put(&mut memory, DRIVER, driver, encoding);
+        put(&mut memory, DEVICE, "DISPLAY", encoding);
         let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
         let first = Va::new(if null_driver { 0 } else { DRIVER });
         let device = Va::new(if null_driver { DEVICE } else { 0 });

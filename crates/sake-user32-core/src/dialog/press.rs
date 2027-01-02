@@ -97,7 +97,7 @@ fn handle(state: Pressing<'_>, encoding: Encoding, (hwnd, msg): (Hwnd, MsgAt)) -
 }
 
 macro_rules! pressing {
-    ($($(#[$doc:meta])* $name:ident = $encoding:ident;)+) => {$(
+    ($($(#[$doc:meta])* $name:ident = $wide:ident;)+) => {$(
         $(#[$doc])*
         pub struct $name;
 
@@ -108,7 +108,7 @@ macro_rules! pressing {
             type Next = Pressed;
 
             fn start(state: Pressing<'_>, args: (Hwnd, MsgAt)) -> Turn {
-                handle(state, Encoding::$encoding, args)
+                handle(state, Encoding::$wide, args)
             }
 
             fn resume(_: Pressing<'_>, Pressed(value): Pressed, (): ()) -> Turn {

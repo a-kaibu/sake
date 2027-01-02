@@ -9,7 +9,7 @@ use super::paint::{paint_picture, paint_upper};
 use super::types::{Ask, Job, Made, Step, Surface};
 use super::{ADD_REF, FACES, GET_LEVEL_COUNT, GET_TYPE, NOSYSLOCK, Next, POOL_DEFAULT, READONLY, RELEASE, UPDATE_TEXTURE};
 use crate::bitmap::{MipFilter, Place};
-use crate::calls::texture::Shape;
+use crate::texture::Kind;
 use crate::calls::{Math, done, refused};
 use crate::cases::D3dx9Case;
 use crate::image::FileFormat;
@@ -31,7 +31,7 @@ pub(super) fn after_picture(state: &mut Math<'_>, job: Job) -> Next {
     }
     // 立方体は、六つの面を画像から書き終えてから下の段を作る。
     let face = job.face.saturating_add(1);
-    if job.ask.shape == Shape::Cube && face < FACES {
+    if job.ask.shape == Kind::Cube && face < FACES {
         return surface_level(state, Job { face, level: 0, ..job }, job.made.written(), 0, Step::Surface);
     }
     if level >= count {
@@ -110,7 +110,7 @@ pub(super) fn returned(state: &mut Math<'_>, job: Job, reply: &Returned) -> Next
             let object = word(contents, 0, 0)?;
             let job = Job { surface: Surface { object, ..Surface::default() }, ..job };
             // 立体の段は GetDesc を、上の段、下の段の順に一度ずつ呼ぶ (guest/d3dxtexcube.golden)。
-            if job.ask.shape == Shape::Volume {
+            if job.ask.shape == Kind::Volume {
                 return describe(state, job, upper, Step::UpperAgain);
             }
             describe(state, job, object, Step::LowerDescribed)
@@ -153,7 +153,7 @@ pub(super) fn returned(state: &mut Math<'_>, job: Job, reply: &Returned) -> Next
         }
         Step::LastDropped => {
             let face = job.face.saturating_add(1);
-            if job.ask.shape == Shape::Cube && face < FACES {
+            if job.ask.shape == Kind::Cube && face < FACES {
                 return surface_level(state, Job { face, level: job.loaded, ..job }, job.made.written(), job.loaded, Step::Base);
             }
             complete(state, job)

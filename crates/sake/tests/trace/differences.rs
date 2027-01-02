@@ -75,11 +75,7 @@ fn a_changed_frame_or_sound_is_found() {
             let mut changed = trace.clone();
             match changed.events.get_mut(at) {
                 Some(Event::Frame(frame)) => frame.pixels[0] ^= 1,
-                Some(Event::Sound(SoundKey::Play { pcm, .. })) => pcm[0] ^= 1,
-                Some(Event::Sound(SoundKey::Music { file, .. })) => file[0] ^= 1,
-                Some(Event::Sound(SoundKey::Open { format, .. })) => format.rate ^= 1,
-                Some(Event::Sound(SoundKey::Close { stream } | SoundKey::Speed { stream, .. })) => stream.0 ^= 1,
-                Some(Event::Sound(SoundKey::Volume { left, .. })) => *left ^= 1,
+                Some(Event::Sound(sound)) => alter(sound),
                 other => panic!("出力でない {other:?}"),
             }
             match sake_windows::trace::replay(&changed, &mut Reference, exe, Options::default()) {
@@ -88,9 +84,11 @@ fn a_changed_frame_or_sound_is_found() {
             }
             let mut moved = trace.clone();
             match moved.events.get_mut(at) {
-                Some(Event::Frame(frame)) => frame.at = kome::Instant::from_nanos(frame.at.nanos().wrapping_add(1)),
-                Some(Event::Sound(SoundKey::Play { at: played, .. } | SoundKey::Music { at: played, .. })) => *played = kome::Instant::from_nanos(played.nanos().wrapping_add(1)),
-                Some(Event::Sound(SoundKey::Open { .. } | SoundKey::Speed { .. } | SoundKey::Close { .. } | SoundKey::Volume { .. })) => continue,
+                Some(Event::Frame(frame)) => frame.at = later(frame.at),
+                Some(Event::Sound(sound)) => {
+                    let Some(at) = played_at(sound) else { continue };
+                    *at = later(*at);
+                }
                 other => panic!("出力でない {other:?}"),
             }
             assert!(matches!(sake_windows::trace::replay(&moved, &mut Reference, exe, Options::default()), Err(ReplayError::Diverged(divergence)) if divergence.index == at));
@@ -188,4 +186,30 @@ fn the_text_format_is_refused_line_by_line() {
         assert!(matches!(text::event(refused, 1), Err(ReplayError::Format { .. })), "{refused}");
     }
     assert!(matches!(text::event("list . err not-found", 1), Ok(Event::List { result: Err(StorageError::NotFound), .. })));
+}
+
+/// 音の鍵の中身を一つ変える。
+fn alter(sound: &mut SoundKey) {
+    match sound {
+        SoundKey::Play { pcm, .. } => pcm[0] ^= 1,
+        SoundKey::Music { file, .. } => file[0] ^= 1,
+        SoundKey::Open { format, .. } => format.rate ^= 1,
+        SoundKey::Close { stream } | SoundKey::Speed { stream, .. } => stream.0 ^= 1,
+        SoundKey::Volume { left, .. } => *left ^= 1,
+        other @ (SoundKey::Midi { .. } | SoundKey::Gain { .. } | SoundKey::Loudness { .. }) => panic!("出力でない {other:?}"),
+    }
+}
+
+/// 鳴らした音の時刻 (時刻を持たない音の出来事なら `None`)。
+fn played_at(sound: &mut SoundKey) -> Option<&mut kome::Instant> {
+    match sound {
+        SoundKey::Play { at, .. } | SoundKey::Music { at, .. } => Some(at),
+        SoundKey::Open { .. } | SoundKey::Speed { .. } | SoundKey::Close { .. } | SoundKey::Volume { .. } => None,
+        other @ (SoundKey::Midi { .. } | SoundKey::Gain { .. } | SoundKey::Loudness { .. }) => panic!("出力でない {other:?}"),
+    }
+}
+
+/// `at` の 1 ナノ秒後。
+fn later(at: kome::Instant) -> kome::Instant {
+    kome::Instant::from_nanos(at.nanos().wrapping_add(1))
 }

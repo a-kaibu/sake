@@ -32,12 +32,10 @@ use sake::win::args::{Bool32, Coord, Extent};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::{Reply, state};
-use super::place::{MOVE_FLAGS, SWP_NOREDRAW, SWP_NOSIZE, asking, spanned};
+use super::place::{MOVE_FLAGS, SWP_NOREDRAW, asking, spanned};
 use super::seq::{self, Done, Step, WindowPos};
 use super::{Family, Hwnd, Rect, User, Window};
 
-/// 描き直さずに位置だけを変える SetWindowPos の旗 ([`MOVE_FLAGS`] に SWP_NOSIZE と SWP_NOREDRAW)。
-pub(super) const SLIDE_FLAGS: u32 = MOVE_FLAGS | SWP_NOSIZE | SWP_NOREDRAW;
 /// CS_VREDRAW | CS_HREDRAW。
 const CS_REDRAW: u32 = 0x0003;
 
@@ -51,8 +49,7 @@ pub(super) const fn move_window_case(family: Family, control: bool, style: u32) 
     let framed = if style & super::frame::WS_POPUP == 0 { super::frame::captioned(style) } else { style & super::frame::WS_THICKFRAME == 0 };
     let measured = match family {
         Family::Child { .. } => !control,
-        Family::Top | Family::Owned { .. } => framed,
-    };
+        Family::Top | Family::Owned { .. } => framed};
     if measured { Ok(()) } else { Err(User32Case::MoveOtherStyle) }
 }
 
@@ -142,8 +139,7 @@ fn target(user: &User, api: &'static str, (handle, window): (Hwnd, &Window), giv
     move_window_case(window.family, !user.roles.of(handle).guest_class() && !moved_button && !unseen, window.style).map_err(|case| unsupported(api, case))?;
     match window.family {
         Family::Child { .. } => super::child::placed(origin(user, window.family)?, given.map(i32::cast_unsigned)).map_err(|case| unsupported(api, case)),
-        Family::Top | Family::Owned { .. } => Ok(spanned(given)),
-    }
+        Family::Top | Family::Owned { .. } => Ok(spanned(given))}
 }
 
 /// # 契約
@@ -183,8 +179,7 @@ const fn stay_case(menu: bool, active: bool) -> Result<(), User32Case> {
     match (menu, active) {
         (true, _) => Err(User32Case::MoveVisibleOtherWindow),
         (false, false) => Err(User32Case::MoveVisibleInactive),
-        (false, true) => Ok(()),
-    }
+        (false, true) => Ok(())}
 }
 
 /// 見えない親の中のものも含めて画面に出ていないウィンドウか、[`stay_case`] の通す見えるウィンドウ `handle` を `given` (左、上、幅、高さ) に置く (MoveWindow と、[`MOVE_FLAGS`] か

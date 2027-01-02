@@ -1,5 +1,6 @@
 //! ページ一つのひな形、タブの見出し、ダイアログの作成。
 
+use sake_winapi::encoding::Encoding;
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
@@ -66,17 +67,17 @@ pub(super) fn page_at(state: &mut Sheets<'_>, all: &[u32], index: u32) -> Result
     Ok((copy, page_fields(&mut state.guest, copy)?))
 }
 
-/// 写しが `copy` でひな形が `template` のページの題名の番地と、それが UTF-16 か。題名は PSP_USETITLE の pszTitle か、ひな形の題名 (UTF-16)。
+/// 写しが `copy` でひな形が `template` のページの題名の番地と、その文字種。題名は PSP_USETITLE の pszTitle か、ひな形の題名 (UTF-16)。
 ///
 /// # 契約
 /// - 拒む: 読めないページ
 /// - 後: 題名の番地 @test(sake::guests sheettabs::the_default_host_matches_windows) @test(sake::guests sheetres::the_default_host_matches_windows) @test(sake::guests sheetwizard::the_default_host_matches_windows)
-pub(super) fn title_of(state: &mut Sheets<'_>, wide: bool, copy: u32, template: u32) -> Result<(u32, bool), Halt> {
+pub(super) fn title_of(state: &mut Sheets<'_>, encoding: Encoding, copy: u32, template: u32) -> Result<(u32, Encoding), Halt> {
     let [_, flags, _, _, _, title, ..] = page_fields(&mut state.guest, copy)?;
     if flags & PSP_USETITLE != 0 {
-        return Ok((title, wide));
+        return Ok((title, encoding));
     }
-    Ok((caption(state, template)?, true))
+    Ok((caption(state, template)?, Encoding::Wide))
 }
 
 /// 開く時の `index` 番目のタブの見出しの TCITEM を置く。
@@ -88,9 +89,9 @@ pub(super) fn insert_tab(state: &mut Sheets<'_>, free: Returns, sheet: Sheet, hw
     let all = handles(&mut state.guest, sheet.list, sheet.pages)?;
     let (copy, _) = page_at(state, &all, index)?;
     let [address, _] = found(state, sheet.templates, index)?;
-    let (title, wide) = title_of(state, sheet.wide, copy, address)?;
+    let (title, encoding) = title_of(state, sheet.encoding, copy, address)?;
     let [_, flags, _, _, icon, ..] = page_fields(&mut state.guest, copy)?;
-    let pending = tabicon::Pending { sheet, hwnd, index, wide, title };
+    let pending = tabicon::Pending { sheet, hwnd, index, encoding, title };
     tabicon::begin(free, pending, flags, icon)
 }
 
@@ -103,10 +104,10 @@ pub(super) fn item(title: u32, image: Option<u32>) -> Vec<u8> {
 }
 
 /// TCITEM `item` をタブに足す。
-pub(super) fn insert_item(sheet: Sheet, hwnd: u32, item: u32, index: u32, wide: bool) -> Procedure {
-    let message = if wide { TCM_INSERTITEMW } else { TCM_INSERTITEMA };
+pub(super) fn insert_item(sheet: Sheet, hwnd: u32, item: u32, index: u32, encoding: Encoding) -> Procedure {
+    let message = encoding.pick(TCM_INSERTITEMA, TCM_INSERTITEMW);
     let args = vec![hwnd, template::TAB_ID, message, index, item];
-    call(Export::SendItem { wide }, args, opening::Stage::Inserted { sheet, hwnd, item, index })
+    call(Export::SendItem { encoding }, args, opening::Stage::Inserted { sheet, hwnd, item, index })
 }
 
 /// ひな形 `address` の様式を書き換えて、写し `sheet.page` のページのダイアログを作る。資源のひな形はすでに写し。
@@ -122,7 +123,7 @@ pub(super) fn create_page(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32, addre
     let [given] = words::<1>(&mut state.guest, at)?;
     state.guest.write(Va::new(at), &template::page_style(given).to_le_bytes()).map_err(|_| shape())?;
     let [_, _, instance, _, _, _, proc, ..] = page_fields(&mut state.guest, sheet.page)?;
-    call(Export::CreateDialog { wide: sheet.wide }, vec![instance, address, hwnd, proc, sheet.page], next)
+    call(Export::CreateDialog { encoding: sheet.encoding }, vec![instance, address, hwnd, proc, sheet.page], next)
 }
 
 /// シート `sheet` の全てのページ (まだウィンドウは無い)。作れず除いた始めのページは含まず、そのハンドルは解いてあるので引かない。

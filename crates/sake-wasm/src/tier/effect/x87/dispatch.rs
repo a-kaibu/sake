@@ -3,6 +3,7 @@
 use sake_cpu::f80::{Function, Math};
 use sake_cpu::fpu::{C1 as C1_BIT, C2, CONDITIONS, EXCEPTIONS, STACK_FAULT};
 use sake_cpu::inst::x87::{Constant, Operand, StatusTo, X87};
+use sake_isa::QuietNan;
 use sake_ssa::ir::{Lifted, Step, X87Step};
 use wasm_encoder::Instruction;
 use crate::tier::x87::{C1, Needs, Track};
@@ -101,18 +102,18 @@ impl Tier<'_> {
                 let value = self.x87_arith(op, a, b, &mut next, before, step);
                 put(&mut next, 0, value);
             }
-            X87::Compare { src, pops: _, unordered } => {
+            X87::Compare { src, pops: _, quiet } => {
                 let a = self.x87_st(&old, 0);
                 let b = Some(self.x87_operand(&old, src, x.src, before, step));
-                self.x87_condition(a, b, unordered, before, step);
+                self.x87_condition(a, b, quiet, before, step);
             }
             X87::Test => {
                 let a = self.x87_st(&old, 0);
-                self.x87_condition(a, None, false, before, step);
+                self.x87_condition(a, None, QuietNan::Raises, before, step);
             }
-            X87::CompareFlags { src, pop: _, unordered } if self.x87.plan.form.extended() => {
+            X87::CompareFlags { src, pop: _, quiet } if self.x87.plan.form.extended() => {
                 let (a, b) = (self.x87_st(&old, 0), self.x87_st(&old, src));
-                self.x87_extended_compare(a, Some(b), unordered, before, step);
+                self.x87_extended_compare(a, Some(b), quiet, before, step);
                 // C0・C2・C3 は、状態語を 8 ビット下げると CF・PF・ZF の位置に来る。
                 self.op(Instruction::LocalGet(self.x87.locals.tmp[0]));
                 self.konst(STATUS_SHIFT.saturating_add(8));
@@ -121,7 +122,7 @@ impl Tier<'_> {
                 self.op(Instruction::I32And);
                 self.yielded(k);
             }
-            X87::CompareFlags { src, pop: _, unordered: _ } => {
+            X87::CompareFlags { src, pop: _, quiet: _ } => {
                 let (a, b) = (self.x87_st(&old, 0), self.x87_st(&old, src));
                 // CF (小さい)、ZF (等しい)、大きいなら 0。
                 self.konst(sake_cpu::Flags::CF);

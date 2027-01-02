@@ -1,7 +1,16 @@
 //! 組の内容の送り受け。
 
-use super::{charge, Chunk, Pairs, BUDGET, CHUNK};
+use super::{truesize, Chunk, Pairs, BUDGET, CHUNK};
 use crate::local::{Answer, Trouble};
+
+/// 送った結果。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Sent {
+    /// 相手の列に入った長さ。
+    pub length: usize,
+    /// 何も入らず、送れなかった開いたものの番号。
+    pub unsent: Vec<u64>,
+}
 
 /// 読んだ結果。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -13,13 +22,14 @@ pub struct Taken {
 }
 
 impl Pairs {
-    /// `from` から相手へ送る。
+    /// `from` から相手へ送り、入った長さを返す。
     ///
     /// # 契約
-    /// - 拒む: 送る向きが閉じているか、相手が受けないか閉じていれば `Trouble::NoReader`、持てる量に届きうるなら `Trouble::Unmeasured`
-    /// - 後: 相手の列の後ろに、塊に分けて入る @test(sake-net-core local::pair::tests::what_is_sent_arrives_in_order)
-    pub fn send(&mut self, from: u64, data: &[u8]) -> Answer<()> {
-        self.send_carrying(from, data, Vec::new()).map(|_| ())
+    /// - 拒む: 送る向きが閉じているか、相手が受けないか閉じていれば `Trouble::NoReader`、内容があって一つも入らなければ
+    ///   `Trouble::WouldBlock`
+    /// - 後: 前から、入るだけが相手の列の後ろに塊に分けて入る @test(sake-net-core local::pair::tests::writes_stop_where_linux_stops)
+    pub fn send(&mut self, from: u64, data: &[u8]) -> Answer<usize> {
+        self.send_carrying(from, data, Vec::new()).map(|sent| sent.length)
     }
 
     /// `carried` を始めの塊に添えて送る。内容が空なら何も入らず、`carried` を返す。
@@ -27,17 +37,24 @@ impl Pairs {
     /// # 契約
     /// - 拒む: [`Pairs::send`] と同じ
     /// - 後: 添えた番号は、受け手が始めの塊を読むときに渡る @test(sake-net-core local::pair::tests::what_is_carried_arrives_once)
-    pub fn send_carrying(&mut self, from: u64, data: &[u8], mut carried: Vec<u64>) -> Answer<Vec<u64>> {
+    ///   読み終えていない塊の実の大きさが上限に届くまで、次の塊を入れる @test(sake-net-core local::pair::tests::writes_stop_where_linux_stops)
+    pub fn send_carrying(&mut self, from: u64, data: &[u8], mut carried: Vec<u64>) -> Answer<Sent> {
         let peer = self.open_peer(from)?;
         let other = self.end_mut(peer)?;
-        let added = data.chunks(CHUNK).fold(0usize, |sum, chunk| sum.saturating_add(charge(chunk.len())));
-        if !other.hosted && other.charged().saturating_add(added) > BUDGET {
-            return Err(Trouble::Unmeasured);
-        }
+        let mut charged = other.charged();
+        let mut length = 0usize;
         for chunk in data.chunks(CHUNK) {
+            if !other.hosted && charged >= BUDGET {
+                break;
+            }
+            charged = charged.saturating_add(truesize(chunk.len()));
+            length = length.saturating_add(chunk.len());
             other.inbox.push_back(Chunk { data: chunk.to_vec(), read: 0, carried: std::mem::take(&mut carried) });
         }
-        Ok(carried)
+        if length == 0 && !data.is_empty() {
+            return Err(Trouble::WouldBlock);
+        }
+        Ok(Sent { length, unsent: carried })
     }
 
     /// `from` から相手へ、持てる量に数えずに送る (ホストの相手)。

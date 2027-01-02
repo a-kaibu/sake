@@ -1,5 +1,6 @@
 //! DefDlgProcA・W の借りる状態と頼みの運び方。処理は [`sake_user32_core::dialog::proc`]。
 
+use sake_winapi::encoding::Encoding;
 use core::fmt::Debug;
 
 use kome::ThreadId;
@@ -89,13 +90,16 @@ fn carried<N: Save + Clone + Debug + 'static>(ask: DefAsk, ctx: &mut Ctx<'_, '_,
                 None => Carried::Now(None, keep),
             })
         }
-        DefAsk::Window { wide, letter: Letter { hwnd, message, wparam, lparam }, font } => {
+        DefAsk::Window { encoding, letter: Letter { hwnd, message, wparam, lparam }, font } => {
             if let Some(font) = font {
                 crate::needs::delete_font(ctx, sake_gdi32::Hgdi(font));
             }
             // x64 の WINDOWPOS のような幅で形の変わる構造体は、DefWindowProc の行と同じく写しを読む (guest/x64dlgadopt.golden)。
             let args = (hwnd, MessageNumber(message), MessageWparam(wparam), lparam);
-            let reply = if wide { crate::defproc::def_window_proc_row_w(ctx, args) } else { crate::defproc::def_window_proc_row_a(ctx, args) };
+            let reply = match encoding {
+                Encoding::Wide => crate::defproc::def_window_proc_row_w(ctx, args),
+                Encoding::Ansi => crate::defproc::def_window_proc_row_a(ctx, args),
+            };
             reply.map(Carried::Later)
         }
         DefAsk::Run(sequence) => {

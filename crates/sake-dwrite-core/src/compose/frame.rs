@@ -6,7 +6,7 @@ use sake_winapi::step::Halt;
 use super::{Composed, Placed, refused, stretched, tallest, trim_of, units};
 use crate::cases::DwriteCase;
 use crate::format::Trimming;
-use crate::justify::Page;
+use sake_kernel32_core::codepage::CodePage;
 use crate::layout::state::Layout;
 use crate::place::{Across, Depth, Pitch, Rise, Room, bounds, left_of, parts, rows, spaced};
 use crate::trim::{Kept, cut, inked};
@@ -64,7 +64,7 @@ pub(super) struct Frame {
     /// 読む向きが右からか。
     pub(super) backward: bool,
     /// 機械の地域。
-    pub(super) page: Page,
+    pub(super) page: CodePage,
 }
 
 impl Composed {

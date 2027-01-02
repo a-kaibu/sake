@@ -4,6 +4,7 @@
 //! 頼みを運ぶ。規則は Windows 実機 guest/mmiomem.golden・guest/mmiofirst.golden・guest/mmiowrite.golden・guest/mmiofile.golden・
 //! guest/mmioproc.golden・guest/mmiostep.golden・guest/mmiofail.golden・guest/mmioname.golden・guest/mmiowide.golden。
 
+use sake_winapi::args::{Ansi, Wide};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
@@ -26,8 +27,8 @@ use super::needs::{self, Entry};
 
 /// 実装している mmio の関数。
 pub static APIS: [Api; 19] = [
-    api!(Winmm, "mmioOpenA", step(handling) Open<false>, loads Unmeasured),
-    api!(Winmm, "mmioOpenW", step(handling) Open<true>, loads Unmeasured),
+    api!(Winmm, "mmioOpenA", step(handling) Open<Ansi>, loads Unmeasured),
+    api!(Winmm, "mmioOpenW", step(handling) Open<Wide>, loads Unmeasured),
     api!(Winmm, "mmioClose", step(handling) Running<Close>),
     api!(Winmm, "mmioRead", step(handling) Running<Read>),
     api!(Winmm, "mmioWrite", step(handling) Running<Write>),
@@ -43,8 +44,8 @@ pub static APIS: [Api; 19] = [
     api!(Winmm, "mmioDescend", step(handling) Running<Descend>),
     api!(Winmm, "mmioAscend", step(handling) Running<Ascend>),
     api!(Winmm, "mmioCreateChunk", step(handling) Running<CreateChunk>),
-    api!(Winmm, "mmioStringToFOURCCA", step(handling) StringToFourcc<false>),
-    api!(Winmm, "mmioStringToFOURCCW", step(handling) StringToFourcc<true>),
+    api!(Winmm, "mmioStringToFOURCCA", step(handling) StringToFourcc<Ansi>),
+    api!(Winmm, "mmioStringToFOURCCW", step(handling) StringToFourcc<Wide>),
 ];
 
 /// mmio の関数の借りる状態。

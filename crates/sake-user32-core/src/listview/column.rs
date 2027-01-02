@@ -3,6 +3,7 @@
 //! Windows 実機 (guest/dlglist.golden): LVCF_FMT の無い列は左寄せで、書式の欄は読まない。LVCF_SUBITEM で足す位置と同じ
 //! 副項目を指すと、LVCF_SUBITEM の無いときと同じに足し、副項目の文字はその列のもの。
 
+use sake_winapi::encoding::Encoding;
 use crate::cases::User32Case;
 
 /// LVCF_WIDTH・LVCF_TEXT。
@@ -103,7 +104,7 @@ pub struct Widening {
     /// 列の番号。
     pub column: u32,
     /// 親が UTF-16 の知らせを受けるか。
-    pub unicode: bool,
+    pub encoding: Encoding,
     /// LVM_SETCOLUMNWIDTH の lParam。
     pub lparam: u32,
 }
@@ -112,11 +113,11 @@ pub struct Widening {
 ///
 /// # 契約
 /// - 拒む: ANSI の知らせを受ける親と、測っていない指定は `ListItemForm` @test(only_an_existing_column_of_a_unicode_parent_is_asked)
-pub fn widening(Widening { count, column, unicode, lparam }: Widening) -> Result<Option<WidthAsk>, User32Case> {
+pub fn widening(Widening { count, column, encoding, lparam }: Widening) -> Result<Option<WidthAsk>, User32Case> {
     if !usize::try_from(column).is_ok_and(|at| at < count) {
         return Ok(None);
     }
-    if !unicode {
+    if encoding == Encoding::Ansi {
         return Err(User32Case::ListItemForm);
     }
     width_asked(lparam).map(Some).ok_or(User32Case::ListItemForm)
@@ -192,6 +193,7 @@ pub const fn without_options(rest: u32) -> u32 {
 mod tests {
     use super::{Asked, BASIC, Content, FORMAT, Fitting, SUBITEM, WidthAsk, auto_width, header_width, inserted_format, kept_subitem, rest_width, width_asked, without_options};
     use super::{Sizing, Widening, last_rest, widening};
+    use sake_winapi::encoding::Encoding;
     use crate::cases::User32Case;
     use proptest::prelude::*;
 
@@ -244,13 +246,13 @@ mod tests {
 
     proptest! {
         #[test]
-        fn only_an_existing_column_of_a_unicode_parent_is_asked(count in 0usize..4, column in 0u32..6, unicode: bool, width in 0u32..100) {
-            let got = widening(Widening { count, column, unicode, lparam: width });
+        fn only_an_existing_column_of_a_unicode_parent_is_asked(count in 0usize..4, column in 0u32..6, encoding in prop_oneof![Just(Encoding::Ansi), Just(Encoding::Wide)], width in 0u32..100) {
+            let got = widening(Widening { count, column, encoding, lparam: width });
             let present = usize::try_from(column).is_ok_and(|at| at < count);
-            let expected = match (present, unicode) {
+            let expected = match (present, encoding) {
                 (false, _) => Ok(None),
-                (true, false) => Err(User32Case::ListItemForm),
-                (true, true) => Ok(Some(WidthAsk::Fixed(width))),
+                (true, Encoding::Ansi) => Err(User32Case::ListItemForm),
+                (true, Encoding::Wide) => Ok(Some(WidthAsk::Fixed(width))),
             };
             prop_assert_eq!(got, expected);
         }

@@ -104,7 +104,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let Some(piece) = connected else { return Err(Errno::NotConnected.into()) };
         let gathered = self.gather(pieces)?;
-        self.send_pieces(fd, gathered, piece, message.quiet)
+        self.send_pieces(fd, gathered, piece, message)
     }
 
     /// `pieces` の内容を一つの伝文にして送る。`to` は番地。

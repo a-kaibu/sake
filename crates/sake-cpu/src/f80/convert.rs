@@ -1,6 +1,7 @@
 //! 80 ビットの値と、整数・IEEE の単精度と倍精度の間の変換、整数への丸め、比較。
 
 use core::cmp::Ordering;
+use sake_isa::QuietNan;
 use sake_num::Clamped;
 
 use super::{BIAS, Class, Exceptions, F80, INTEGER, Integer, Rounded, Rounding, denormal_operands, shift_round};
@@ -37,19 +38,19 @@ impl F80 {
     }
 
     /// 比べる。順序の無いとき (NaN か受け付けない形) は `None`。0 の符号は区別しない。起きた例外も
-    /// 返す: 受け付けない形と SNaN は無効な演算、`quiet_invalid` なら静かな NaN も無効な演算
+    /// 返す: 受け付けない形と SNaN は無効な演算、静かな NaN は `quiet` の扱い
     /// (FCOM。FUCOM は静かな NaN を許す)、非正規化数は DE。
     ///
     /// # 契約
-    /// - 後: 順序 (NaN か受け付けない形があれば `None`、0 の符号は区別しない) と起きた例外: 受け付けない形と SNaN は無効な演算、`quiet_invalid` なら静かな NaN も無効な演算、非正規化数は DE @test(compares)
+    /// - 後: 順序 (NaN か受け付けない形があれば `None`、0 の符号は区別しない) と起きた例外: 受け付けない形と SNaN は無効な演算、静かな NaN は `quiet` の扱い、非正規化数は DE @test(compares)
     #[must_use]
-    pub fn compare(self, other: F80, quiet_invalid: bool) -> (Option<Ordering>, Exceptions) {
+    pub fn compare(self, other: F80, quiet: QuietNan) -> (Option<Ordering>, Exceptions) {
         let (a, b) = (self.class(), other.class());
         let unordered = |class: Class| matches!(class, Class::Quiet | Class::Signaling | Class::Unsupported);
         if unordered(a) || unordered(b) {
             let invalid = [a, b].iter().any(|class| match class {
                 Class::Unsupported | Class::Signaling => true,
-                Class::Quiet => quiet_invalid,
+                Class::Quiet => quiet.raises(),
                 Class::Zero | Class::Denormal | Class::Normal | Class::Infinity => false,
             });
             return (None, if invalid { Exceptions::INVALID } else { Exceptions::NONE });
