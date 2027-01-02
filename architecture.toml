@@ -329,7 +329,7 @@ process_globals = []
 
 [component.sake-ddraw-core]
 about = "DirectDraw と Direct3D 1〜7 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "kome", "sake-core", "libm", "sake-kernel32-core", "sake-gdi32-core", "sake-num", "sake-ordered", "sake-raster", "sake-save", "sake-winapi", "zerocopy"]
+dependencies = ["smallvec", "flux-rs", "kome", "sake-core", "libm", "sake-kernel32-core", "sake-gdi32-core", "sake-num", "sake-ordered", "sake-raster", "sake-save", "sake-winapi", "zerocopy"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

@@ -3632,6 +3632,10 @@ name = "d3d9loop"
 about = "性能の契約の Direct3D 9 のゲスト (`guest/d3d9loop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
 
 [[guest]]
+name = "ddrawloop"
+about = "性能の契約の DirectDraw のゲスト (`guest/ddrawloop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
+
+[[guest]]
 name = "deadlines"
 about = "期限の処理の順序のゲスト (`guest/deadlines.c`。Windows 実機の golden は持たない)。"
 
@@ -19164,6 +19168,11 @@ golden = true
 [[guest]]
 name = "d3d11vsync"
 about = "Direct3D 11 の Present が垂直の帰線を待つこと"
+golden = true
+
+[[guest]]
+name = "d3d11stretch"
+about = "Direct3D 11 の伸ばして出す Present"
 golden = true
 
 [[guest]]

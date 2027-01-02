@@ -16,7 +16,7 @@ mod symbols;
 mod threads;
 
 use code::{CHKSTK, abort, address, begin, checked, exit, host, isatty, jump, map, maskrune, pipe, raise, sort, trampoline, to_errno, unwinding, wrapper};
-use symbols::{ABORTS, BINDER, ERROR, HOSTED, LSEEK, SOCKETS, SORT, SPAWNING, UNADDRESSED, UNIDENTIFIED, UNWINDING};
+use symbols::{ABORTS, BINDER, ERROR, HOSTED, LSEEK, SOCKETS, SORT, SPAWNING, TIME_ZONE, UNADDRESSED, UNIDENTIFIED, UNWINDING};
 pub use symbols::WRAPPERS;
 
 /// コードを置く場所の大きさ。データの頁は、コードの始まりからこれだけ後ろ。
@@ -74,6 +74,15 @@ impl Library {
     #[must_use]
     pub fn find(&self, name: &[u8]) -> Option<usize> {
         self.symbols.iter().find(|(known, _)| *known == name).map(|(_, at)| *at)
+    }
+
+    /// CoreFoundation の名前のうち、ここに置いた関数の位置。
+    ///
+    /// # 契約
+    /// - 後: 時間帯の名前を引く関数だけを引ける @test(only_the_time_zone_is_core_foundation)
+    #[must_use]
+    pub fn core_foundation(&self, name: &[u8]) -> Option<usize> {
+        TIME_ZONE.iter().any(|(known, _)| *known == name).then(|| self.find(name)).flatten()
     }
 }
 
@@ -139,7 +148,7 @@ pub fn library(base: u64) -> Library {
     }
     symbols.push((b"___maskrune", begin(&mut code)));
     maskrune(&mut code);
-    for (name, function) in HOSTED.into_iter().chain(SPAWNING) {
+    for (name, function) in HOSTED.into_iter().chain(SPAWNING).chain(TIME_ZONE) {
         symbols.push((name, begin(&mut code)));
         // mov r10, rcx (四つめの引数。syscall は RCX を壊す) ; 呼び出し ; ret
         code.extend_from_slice(&[0x49, 0x89, 0xCA]);
