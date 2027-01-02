@@ -61,17 +61,14 @@ impl<'a> Cursor<'a> {
     }
 
     /// `count` 単位進み、その単位を返す。足りなければ残りの全て。
-    pub(crate) fn advance(&mut self, count: usize) -> &'a [u16] {
-        match self.rest.split_at_checked(count) {
-            Some((taken, rest)) => {
-                self.rest = rest;
-                taken
-            }
-            None => {
-                let all = self.rest;
-                self.rest = &[];
-                all
-            }
+    pub(crate) const fn advance(&mut self, count: usize) -> &'a [u16] {
+        if let Some((taken, rest)) = self.rest.split_at_checked(count) {
+            self.rest = rest;
+            taken
+        } else {
+            let all = self.rest;
+            self.rest = &[];
+            all
         }
     }
 
