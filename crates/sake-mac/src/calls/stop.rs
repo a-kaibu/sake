@@ -54,6 +54,7 @@ pub(super) const fn errno(refusal: Refusal) -> u8 {
         Refusal::WouldBlock => 35,
         Refusal::TooManyLinks => 62,
         Refusal::TooLong => 63,
+        Refusal::IllegalSequence => 92,
         Refusal::NotEmpty => 66,
         Refusal::NotSupported => 45,
         // (macOS の、無い属性は ENOATTR)

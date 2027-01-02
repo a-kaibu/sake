@@ -1,0 +1,2039 @@
+sharp-s 0 17 1 1 [c39f]
+capital-sharp-s 0 17 1 1 [c39f]
+ligature-fi 0 17 1 1 [efac81]
+dotted-i 0 17 1 1 [c4b0]
+sigma 0 17 1 1 [cf83]
+sigma-capital 0 17 1 1 [cf82]
+kelvin 0 17 1 1 [6b]
+reorder 0 17 1 1 [61cca3cc82]
+reorder-composed 0 17 1 1 [e1baad]
+case-composed 0 17 1 1 [c3a9]
+hangul 0 17 1 1 [eab080]
+kana 0 17 1 1 [e3818c]
+ignorable 0 0 1 2 [6162] [61e2808d62]
+fullwidth 0 17 1 1 [efbca1]
+deseret 0 17 1 1 [f0909080]
+iota 0 17 1 1 [e1beb3]
+length 0061 255 63
+length 00e9 255 63
+length 3042 255 63
+length 1f600 127 63
+invalid 0 92 -2
+invalid 1 92 -2
+invalid 2 92 -2
+invalid 3 92 -2
+invalid 4 92 -2
+invalid 5 92 -2
+invalid 6 92 -2
+invalid 7 92 -2
+invalid 8 92 -2
+invalid 9 92 -2
+composed same 1493
+same 0061 41
+same 0062 42
+same 0063 43
+same 0064 44
+same 0065 45
+same 0066 46
+same 0067 47
+same 0068 48
+same 0069 49
+same 006a 4a
+same 006b 4b
+same 006c 4c
+same 006d 4d
+same 006e 4e
+same 006f 4f
+same 0070 50
+same 0071 51
+same 0072 52
+same 0073 53
+same 0074 54
+same 0075 55
+same 0076 56
+same 0077 57
+same 0078 58
+same 0079 59
+same 007a 5a
+same 00e0 c0
+same 00e1 c1
+same 00e2 c2
+same 00e3 c3
+same 00e4 c4
+same 00e5 c5
+same 00e6 c6
+same 00e7 c7
+same 00e8 c8
+same 00e9 c9
+same 00ea ca
+same 00eb cb
+same 00ec cc
+same 00ed cd
+same 00ee ce
+same 00ef cf
+same 00f0 d0
+same 00f1 d1
+same 00f2 d2
+same 00f3 d3
+same 00f4 d4
+same 00f5 d5
+same 00f6 d6
+same 00f8 d8
+same 00f9 d9
+same 00fa da
+same 00fb db
+same 00fc dc
+same 00fd dd
+same 00fe de
+same 0101 100
+same 0103 102
+same 0105 104
+same 0107 106
+same 0109 108
+same 010b 10a
+same 010d 10c
+same 010f 10e
+same 0111 110
+same 0113 112
+same 0115 114
+same 0117 116
+same 0119 118
+same 011b 11a
+same 011d 11c
+same 011f 11e
+same 0121 120
+same 0123 122
+same 0125 124
+same 0127 126
+same 0129 128
+same 012b 12a
+same 012d 12c
+same 012f 12e
+same 0133 132
+same 0135 134
+same 0137 136
+same 013a 139
+same 013c 13b
+same 013e 13d
+same 0140 13f
+same 0142 141
+same 0144 143
+same 0146 145
+same 0148 147
+same 014b 14a
+same 014d 14c
+same 014f 14e
+same 0151 150
+same 0153 152
+same 0155 154
+same 0157 156
+same 0159 158
+same 015b 15a
+same 015d 15c
+same 015f 15e
+same 0161 160
+same 0163 162
+same 0165 164
+same 0167 166
+same 0169 168
+same 016b 16a
+same 016d 16c
+same 016f 16e
+same 0171 170
+same 0173 172
+same 0175 174
+same 0177 176
+same 0178 ff
+same 017a 179
+same 017c 17b
+same 017e 17d
+same 017f 53
+same 0183 182
+same 0185 184
+same 0188 187
+same 018c 18b
+same 0192 191
+same 0199 198
+same 01a1 1a0
+same 01a3 1a2
+same 01a5 1a4
+same 01a8 1a7
+same 01ad 1ac
+same 01b0 1af
+same 01b4 1b3
+same 01b6 1b5
+same 01b9 1b8
+same 01bd 1bc
+same 01c5 1c4
+same 01c6 1c4
+same 01c8 1c7
+same 01c9 1c7
+same 01cb 1ca
+same 01cc 1ca
+same 01ce 1cd
+same 01d0 1cf
+same 01d2 1d1
+same 01d4 1d3
+same 01d6 1d5
+same 01d8 1d7
+same 01da 1d9
+same 01dc 1db
+same 01dd 18e
+same 01df 1de
+same 01e1 1e0
+same 01e3 1e2
+same 01e5 1e4
+same 01e7 1e6
+same 01e9 1e8
+same 01eb 1ea
+same 01ed 1ec
+same 01ef 1ee
+same 01f2 1f1
+same 01f3 1f1
+same 01f5 1f4
+same 01f6 195
+same 01f7 1bf
+same 01f9 1f8
+same 01fb 1fa
+same 01fd 1fc
+same 01ff 1fe
+same 0201 200
+same 0203 202
+same 0205 204
+same 0207 206
+same 0209 208
+same 020b 20a
+same 020d 20c
+same 020f 20e
+same 0211 210
+same 0213 212
+same 0215 214
+same 0217 216
+same 0219 218
+same 021b 21a
+same 021d 21c
+same 021f 21e
+same 0220 19e
+same 0223 222
+same 0225 224
+same 0227 226
+same 0229 228
+same 022b 22a
+same 022d 22c
+same 022f 22e
+same 0231 230
+same 0233 232
+same 023c 23b
+same 023d 19a
+same 0242 241
+same 0243 180
+same 0247 246
+same 0249 248
+same 024b 24a
+same 024d 24c
+same 024f 24e
+same 0253 181
+same 0254 186
+same 0256 189
+same 0257 18a
+same 0259 18f
+same 025b 190
+same 0260 193
+same 0263 194
+same 0268 197
+same 0269 196
+same 026f 19c
+same 0272 19d
+same 0275 19f
+same 0280 1a6
+same 0283 1a9
+same 0288 1ae
+same 0289 244
+same 028a 1b1
+same 028b 1b2
+same 028c 245
+same 0292 1b7
+same 0340 300
+same 0341 301
+same 0343 313
+same 0371 370
+same 0373 372
+same 0374 2b9
+same 0377 376
+same 037e 3b
+refused 0378 0379 92
+same 0387 b7
+refused 0380 0383 92
+refused 038b 038b 92
+same 0399 345
+same 039c b5
+refused 038d 038d 92
+same 03ac 386
+same 03ad 388
+same 03ae 389
+same 03af 38a
+same 03b1 391
+same 03b2 392
+same 03b3 393
+same 03b4 394
+same 03b5 395
+same 03b6 396
+same 03b7 397
+same 03b8 398
+same 03b9 345
+same 03ba 39a
+same 03bb 39b
+same 03bc b5
+same 03bd 39d
+same 03be 39e
+same 03bf 39f
+same 03c0 3a0
+same 03c1 3a1
+same 03c2 3a3
+same 03c3 3a3
+same 03c4 3a4
+same 03c5 3a5
+same 03c6 3a6
+same 03c7 3a7
+same 03c8 3a8
+same 03c9 3a9
+same 03ca 3aa
+same 03cb 3ab
+same 03cc 38c
+same 03cd 38e
+same 03ce 38f
+same 03d0 392
+same 03d1 398
+same 03d5 3a6
+same 03d6 3a0
+same 03d7 3cf
+same 03d9 3d8
+same 03db 3da
+same 03dd 3dc
+same 03df 3de
+same 03e1 3e0
+same 03e3 3e2
+same 03e5 3e4
+same 03e7 3e6
+same 03e9 3e8
+same 03eb 3ea
+same 03ed 3ec
+same 03ef 3ee
+same 03f0 39a
+same 03f1 3a1
+same 03f3 37f
+same 03f4 398
+same 03f5 395
+same 03f8 3f7
+same 03f9 3f2
+same 03fb 3fa
+same 03fd 37b
+same 03fe 37c
+same 03ff 37d
+same 0430 410
+same 0431 411
+same 0432 412
+same 0433 413
+same 0434 414
+same 0435 415
+same 0436 416
+same 0437 417
+same 0438 418
+same 0439 419
+same 043a 41a
+same 043b 41b
+same 043c 41c
+same 043d 41d
+same 043e 41e
+same 043f 41f
+same 0440 420
+same 0441 421
+same 0442 422
+same 0443 423
+same 0444 424
+same 0445 425
+same 0446 426
+same 0447 427
+same 0448 428
+same 0449 429
+same 044a 42a
+same 044b 42b
+same 044c 42c
+same 044d 42d
+same 044e 42e
+same 044f 42f
+same 0450 400
+same 0451 401
+same 0452 402
+same 0453 403
+same 0454 404
+same 0455 405
+same 0456 406
+same 0457 407
+same 0458 408
+same 0459 409
+same 045a 40a
+same 045b 40b
+same 045c 40c
+same 045d 40d
+same 045e 40e
+same 045f 40f
+same 0461 460
+same 0463 462
+same 0465 464
+same 0467 466
+same 0469 468
+same 046b 46a
+same 046d 46c
+same 046f 46e
+same 0471 470
+same 0473 472
+same 0475 474
+same 0477 476
+same 0479 478
+same 047b 47a
+same 047d 47c
+same 047f 47e
+same 0481 480
+same 048b 48a
+same 048d 48c
+same 048f 48e
+same 0491 490
+same 0493 492
+same 0495 494
+same 0497 496
+same 0499 498
+same 049b 49a
+same 049d 49c
+same 049f 49e
+same 04a1 4a0
+same 04a3 4a2
+same 04a5 4a4
+same 04a7 4a6
+same 04a9 4a8
+same 04ab 4aa
+same 04ad 4ac
+same 04af 4ae
+same 04b1 4b0
+same 04b3 4b2
+same 04b5 4b4
+same 04b7 4b6
+same 04b9 4b8
+same 04bb 4ba
+same 04bd 4bc
+same 04bf 4be
+same 04c2 4c1
+same 04c4 4c3
+same 04c6 4c5
+same 04c8 4c7
+same 04ca 4c9
+same 04cc 4cb
+same 04ce 4cd
+same 04cf 4c0
+same 04d1 4d0
+same 04d3 4d2
+same 04d5 4d4
+same 04d7 4d6
+same 04d9 4d8
+same 04db 4da
+same 04dd 4dc
+same 04df 4de
+same 04e1 4e0
+same 04e3 4e2
+same 04e5 4e4
+same 04e7 4e6
+same 04e9 4e8
+same 04eb 4ea
+same 04ed 4ec
+same 04ef 4ee
+same 04f1 4f0
+same 04f3 4f2
+same 04f5 4f4
+same 04f7 4f6
+same 04f9 4f8
+same 04fb 4fa
+same 04fd 4fc
+same 04ff 4fe
+same 0501 500
+same 0503 502
+same 0505 504
+same 0507 506
+same 0509 508
+same 050b 50a
+same 050d 50c
+same 050f 50e
+same 0511 510
+same 0513 512
+same 0515 514
+same 0517 516
+same 0519 518
+same 051b 51a
+same 051d 51c
+same 051f 51e
+same 0521 520
+same 0523 522
+same 0525 524
+same 0527 526
+same 0529 528
+same 052b 52a
+same 052d 52c
+same 052f 52e
+refused 03a2 03a2 92
+refused 0530 0530 92
+same 0561 531
+same 0562 532
+same 0563 533
+same 0564 534
+same 0565 535
+same 0566 536
+same 0567 537
+same 0568 538
+same 0569 539
+same 056a 53a
+same 056b 53b
+same 056c 53c
+same 056d 53d
+same 056e 53e
+same 056f 53f
+same 0570 540
+same 0571 541
+same 0572 542
+same 0573 543
+same 0574 544
+same 0575 545
+same 0576 546
+same 0577 547
+same 0578 548
+same 0579 549
+same 057a 54a
+same 057b 54b
+same 057c 54c
+same 057d 54d
+same 057e 54e
+same 057f 54f
+same 0580 550
+same 0581 551
+same 0582 552
+same 0583 553
+same 0584 554
+same 0585 555
+same 0586 556
+refused 0557 0558 92
+refused 058b 058c 92
+refused 0590 0590 92
+refused 05c8 05cf 92
+refused 05eb 05ee 92
+refused 05f5 05ff 92
+refused 070e 070e 92
+refused 074b 074c 92
+refused 07b2 07bf 92
+refused 07fb 07fc 92
+refused 082e 082f 92
+refused 083f 083f 92
+refused 085c 085d 92
+refused 085f 085f 92
+refused 086b 086f 92
+refused 0892 0896 92
+refused 0984 0984 92
+refused 098d 098e 92
+refused 0991 0992 92
+refused 09a9 09a9 92
+refused 09b1 09b1 92
+refused 09b3 09b5 92
+refused 09ba 09bb 92
+refused 09c5 09c6 92
+refused 09c9 09ca 92
+refused 09cf 09d6 92
+refused 09d8 09db 92
+refused 09de 09de 92
+refused 09e4 09e5 92
+refused 09ff 0a00 92
+refused 0a04 0a04 92
+refused 0a0b 0a0e 92
+refused 0a11 0a12 92
+refused 0a29 0a29 92
+refused 0a31 0a31 92
+refused 0a34 0a34 92
+refused 0a37 0a37 92
+refused 0a3a 0a3b 92
+refused 0a3d 0a3d 92
+refused 0a43 0a46 92
+refused 0a49 0a4a 92
+refused 0a4e 0a50 92
+refused 0a52 0a58 92
+refused 0a5d 0a5d 92
+refused 0a5f 0a65 92
+refused 0a77 0a80 92
+refused 0a84 0a84 92
+refused 0a8e 0a8e 92
+refused 0a92 0a92 92
+refused 0aa9 0aa9 92
+refused 0ab1 0ab1 92
+refused 0ab4 0ab4 92
+refused 0aba 0abb 92
+refused 0ac6 0ac6 92
+refused 0aca 0aca 92
+refused 0ace 0acf 92
+refused 0ad1 0adf 92
+refused 0ae4 0ae5 92
+refused 0af2 0af8 92
+refused 0b00 0b00 92
+refused 0b04 0b04 92
+refused 0b0d 0b0e 92
+refused 0b11 0b12 92
+refused 0b29 0b29 92
+refused 0b31 0b31 92
+refused 0b34 0b34 92
+refused 0b3a 0b3b 92
+refused 0b45 0b46 92
+refused 0b49 0b4a 92
+refused 0b4e 0b54 92
+refused 0b58 0b5b 92
+refused 0b5e 0b5e 92
+refused 0b64 0b65 92
+refused 0b78 0b81 92
+refused 0b84 0b84 92
+refused 0b8b 0b8d 92
+refused 0b91 0b91 92
+refused 0b96 0b98 92
+refused 0b9b 0b9b 92
+refused 0b9d 0b9d 92
+refused 0ba0 0ba2 92
+refused 0ba5 0ba7 92
+refused 0bab 0bad 92
+refused 0bba 0bbd 92
+refused 0bc3 0bc5 92
+refused 0bc9 0bc9 92
+refused 0bce 0bcf 92
+refused 0bd1 0bd6 92
+refused 0bd8 0be5 92
+refused 0bfb 0bff 92
+refused 0c0d 0c0d 92
+refused 0c11 0c11 92
+refused 0c29 0c29 92
+refused 0c3a 0c3b 92
+refused 0c45 0c45 92
+refused 0c49 0c49 92
+refused 0c4e 0c54 92
+refused 0c57 0c57 92
+refused 0c5b 0c5b 92
+refused 0c5e 0c5f 92
+refused 0c64 0c65 92
+refused 0c70 0c76 92
+refused 0c8d 0c8d 92
+refused 0c91 0c91 92
+refused 0ca9 0ca9 92
+refused 0cb4 0cb4 92
+refused 0cba 0cbb 92
+refused 0cc5 0cc5 92
+refused 0cc9 0cc9 92
+refused 0cce 0cd4 92
+refused 0cd7 0cdb 92
+refused 0cdf 0cdf 92
+refused 0ce4 0ce5 92
+refused 0cf0 0cf0 92
+refused 0cf4 0cff 92
+refused 0d0d 0d0d 92
+refused 0d11 0d11 92
+refused 0d45 0d45 92
+refused 0d49 0d49 92
+refused 0d50 0d53 92
+refused 0d64 0d65 92
+refused 0d80 0d80 92
+refused 0d84 0d84 92
+refused 0d97 0d99 92
+refused 0db2 0db2 92
+refused 0dbc 0dbc 92
+refused 0dbe 0dbf 92
+refused 0dc7 0dc9 92
+refused 0dcb 0dce 92
+refused 0dd5 0dd5 92
+refused 0dd7 0dd7 92
+refused 0de0 0de5 92
+refused 0df0 0df1 92
+refused 0df5 0e00 92
+refused 0e3b 0e3e 92
+refused 0e5c 0e80 92
+refused 0e83 0e83 92
+refused 0e85 0e85 92
+refused 0e8b 0e8b 92
+refused 0ea4 0ea4 92
+refused 0ea6 0ea6 92
+refused 0ebe 0ebf 92
+refused 0ec5 0ec5 92
+refused 0ec7 0ec7 92
+refused 0ecf 0ecf 92
+refused 0eda 0edb 92
+refused 0ee0 0eff 92
+refused 0f48 0f48 92
+refused 0f6d 0f70 92
+refused 0f98 0f98 92
+refused 0fbd 0fbd 92
+refused 0fcd 0fcd 92
+refused 0fdb 0fff 92
+refused 10c6 10c6 92
+refused 10c8 10cc 92
+refused 10ce 10cf 92
+refused 1249 1249 92
+refused 124e 124f 92
+refused 1257 1257 92
+refused 1259 1259 92
+refused 125e 125f 92
+refused 1289 1289 92
+refused 128e 128f 92
+refused 12b1 12b1 92
+refused 12b6 12b7 92
+refused 12bf 12bf 92
+refused 12c1 12c1 92
+refused 12c6 12c7 92
+refused 12d7 12d7 92
+refused 1311 1311 92
+refused 1316 1317 92
+refused 135b 135c 92
+refused 137d 137f 92
+refused 139a 139f 92
+same 13f8 13f0
+same 13f9 13f1
+same 13fa 13f2
+same 13fb 13f3
+same 13fc 13f4
+same 13fd 13f5
+refused 13f6 13f7 92
+refused 13fe 13ff 92
+refused 169d 169f 92
+refused 16f9 16ff 92
+refused 1716 171e 92
+refused 1737 173f 92
+refused 1754 175f 92
+refused 176d 176d 92
+refused 1771 1771 92
+refused 1774 177f 92
+refused 17de 17df 92
+refused 17ea 17ef 92
+refused 17fa 17ff 92
+refused 181a 181f 92
+refused 1879 187f 92
+refused 18ab 18af 92
+refused 18f6 18ff 92
+refused 191f 191f 92
+refused 192c 192f 92
+refused 193c 193f 92
+refused 1941 1943 92
+refused 196e 196f 92
+refused 1975 197f 92
+refused 19ac 19af 92
+refused 19ca 19cf 92
+refused 19db 19dd 92
+refused 1a1c 1a1d 92
+refused 1a5f 1a5f 92
+refused 1a7d 1a7e 92
+refused 1a8a 1a8f 92
+refused 1a9a 1a9f 92
+refused 1aae 1aaf 92
+refused 1ade 1adf 92
+refused 1aec 1aff 92
+refused 1b4d 1b4d 92
+refused 1bf4 1bfb 92
+refused 1c38 1c3a 92
+same 1c80 412
+same 1c81 414
+same 1c82 41e
+same 1c83 421
+same 1c84 422
+same 1c85 422
+same 1c86 42a
+same 1c87 462
+same 1c8a 1c89
+refused 1c4a 1c4c 92
+same 1c90 10d0
+same 1c91 10d1
+same 1c92 10d2
+same 1c93 10d3
+same 1c94 10d4
+same 1c95 10d5
+same 1c96 10d6
+same 1c97 10d7
+same 1c98 10d8
+same 1c99 10d9
+same 1c9a 10da
+same 1c9b 10db
+same 1c9c 10dc
+same 1c9d 10dd
+same 1c9e 10de
+same 1c9f 10df
+same 1ca0 10e0
+same 1ca1 10e1
+same 1ca2 10e2
+same 1ca3 10e3
+same 1ca4 10e4
+same 1ca5 10e5
+same 1ca6 10e6
+same 1ca7 10e7
+same 1ca8 10e8
+same 1ca9 10e9
+same 1caa 10ea
+same 1cab 10eb
+same 1cac 10ec
+same 1cad 10ed
+same 1cae 10ee
+same 1caf 10ef
+same 1cb0 10f0
+same 1cb1 10f1
+same 1cb2 10f2
+same 1cb3 10f3
+same 1cb4 10f4
+same 1cb5 10f5
+same 1cb6 10f6
+same 1cb7 10f7
+same 1cb8 10f8
+same 1cb9 10f9
+same 1cba 10fa
+refused 1c8b 1c8f 92
+same 1cbd 10fd
+same 1cbe 10fe
+same 1cbf 10ff
+refused 1cbb 1cbc 92
+refused 1cc8 1ccf 92
+same 1e01 1e00
+same 1e03 1e02
+same 1e05 1e04
+same 1e07 1e06
+same 1e09 1e08
+same 1e0b 1e0a
+same 1e0d 1e0c
+same 1e0f 1e0e
+same 1e11 1e10
+same 1e13 1e12
+same 1e15 1e14
+same 1e17 1e16
+same 1e19 1e18
+same 1e1b 1e1a
+same 1e1d 1e1c
+same 1e1f 1e1e
+same 1e21 1e20
+same 1e23 1e22
+same 1e25 1e24
+same 1e27 1e26
+same 1e29 1e28
+same 1e2b 1e2a
+same 1e2d 1e2c
+same 1e2f 1e2e
+same 1e31 1e30
+same 1e33 1e32
+same 1e35 1e34
+same 1e37 1e36
+same 1e39 1e38
+same 1e3b 1e3a
+same 1e3d 1e3c
+same 1e3f 1e3e
+same 1e41 1e40
+same 1e43 1e42
+same 1e45 1e44
+same 1e47 1e46
+same 1e49 1e48
+same 1e4b 1e4a
+same 1e4d 1e4c
+same 1e4f 1e4e
+same 1e51 1e50
+same 1e53 1e52
+same 1e55 1e54
+same 1e57 1e56
+same 1e59 1e58
+same 1e5b 1e5a
+same 1e5d 1e5c
+same 1e5f 1e5e
+same 1e61 1e60
+same 1e63 1e62
+same 1e65 1e64
+same 1e67 1e66
+same 1e69 1e68
+same 1e6b 1e6a
+same 1e6d 1e6c
+same 1e6f 1e6e
+same 1e71 1e70
+same 1e73 1e72
+same 1e75 1e74
+same 1e77 1e76
+same 1e79 1e78
+same 1e7b 1e7a
+same 1e7d 1e7c
+same 1e7f 1e7e
+same 1e81 1e80
+same 1e83 1e82
+same 1e85 1e84
+same 1e87 1e86
+same 1e89 1e88
+same 1e8b 1e8a
+same 1e8d 1e8c
+same 1e8f 1e8e
+same 1e91 1e90
+same 1e93 1e92
+same 1e95 1e94
+same 1e9b 1e60
+same 1e9e df
+same 1ea1 1ea0
+same 1ea3 1ea2
+same 1ea5 1ea4
+same 1ea7 1ea6
+same 1ea9 1ea8
+same 1eab 1eaa
+same 1ead 1eac
+same 1eaf 1eae
+same 1eb1 1eb0
+same 1eb3 1eb2
+same 1eb5 1eb4
+same 1eb7 1eb6
+same 1eb9 1eb8
+same 1ebb 1eba
+same 1ebd 1ebc
+same 1ebf 1ebe
+same 1ec1 1ec0
+same 1ec3 1ec2
+same 1ec5 1ec4
+same 1ec7 1ec6
+same 1ec9 1ec8
+same 1ecb 1eca
+same 1ecd 1ecc
+same 1ecf 1ece
+same 1ed1 1ed0
+same 1ed3 1ed2
+same 1ed5 1ed4
+same 1ed7 1ed6
+same 1ed9 1ed8
+same 1edb 1eda
+same 1edd 1edc
+same 1edf 1ede
+same 1ee1 1ee0
+same 1ee3 1ee2
+same 1ee5 1ee4
+same 1ee7 1ee6
+same 1ee9 1ee8
+same 1eeb 1eea
+same 1eed 1eec
+same 1eef 1eee
+same 1ef1 1ef0
+same 1ef3 1ef2
+same 1ef5 1ef4
+same 1ef7 1ef6
+same 1ef9 1ef8
+same 1efb 1efa
+same 1efd 1efc
+same 1eff 1efe
+same 1f08 1f00
+same 1f09 1f01
+same 1f0a 1f02
+same 1f0b 1f03
+same 1f0c 1f04
+same 1f0d 1f05
+same 1f0e 1f06
+same 1f0f 1f07
+refused 1cfb 1cff 92
+same 1f18 1f10
+same 1f19 1f11
+same 1f1a 1f12
+same 1f1b 1f13
+same 1f1c 1f14
+same 1f1d 1f15
+refused 1f16 1f17 92
+same 1f28 1f20
+same 1f29 1f21
+same 1f2a 1f22
+same 1f2b 1f23
+same 1f2c 1f24
+same 1f2d 1f25
+same 1f2e 1f26
+same 1f2f 1f27
+same 1f38 1f30
+same 1f39 1f31
+same 1f3a 1f32
+same 1f3b 1f33
+same 1f3c 1f34
+same 1f3d 1f35
+same 1f3e 1f36
+same 1f3f 1f37
+refused 1f1e 1f1f 92
+same 1f48 1f40
+same 1f49 1f41
+same 1f4a 1f42
+same 1f4b 1f43
+same 1f4c 1f44
+same 1f4d 1f45
+refused 1f46 1f47 92
+refused 1f4e 1f4f 92
+same 1f59 1f51
+refused 1f58 1f58 92
+same 1f5b 1f53
+refused 1f5a 1f5a 92
+same 1f5d 1f55
+refused 1f5c 1f5c 92
+same 1f5f 1f57
+same 1f68 1f60
+same 1f69 1f61
+same 1f6a 1f62
+same 1f6b 1f63
+same 1f6c 1f64
+same 1f6d 1f65
+same 1f6e 1f66
+same 1f6f 1f67
+same 1f71 386
+same 1f73 388
+same 1f75 389
+same 1f77 38a
+same 1f79 38c
+same 1f7b 38e
+same 1f7d 38f
+refused 1f5e 1f5e 92
+same 1f88 1f80
+same 1f89 1f81
+same 1f8a 1f82
+same 1f8b 1f83
+same 1f8c 1f84
+same 1f8d 1f85
+same 1f8e 1f86
+same 1f8f 1f87
+same 1f98 1f90
+same 1f99 1f91
+same 1f9a 1f92
+same 1f9b 1f93
+same 1f9c 1f94
+same 1f9d 1f95
+same 1f9e 1f96
+same 1f9f 1f97
+same 1fa8 1fa0
+same 1fa9 1fa1
+same 1faa 1fa2
+same 1fab 1fa3
+same 1fac 1fa4
+same 1fad 1fa5
+same 1fae 1fa6
+same 1faf 1fa7
+refused 1f7e 1f7f 92
+same 1fb8 1fb0
+same 1fb9 1fb1
+same 1fba 1f70
+same 1fbb 386
+same 1fbc 1fb3
+same 1fbe 345
+refused 1fb5 1fb5 92
+same 1fc8 1f72
+same 1fc9 388
+same 1fca 1f74
+same 1fcb 389
+same 1fcc 1fc3
+same 1fd3 390
+refused 1fc5 1fc5 92
+same 1fd8 1fd0
+same 1fd9 1fd1
+same 1fda 1f76
+same 1fdb 38a
+refused 1fd4 1fd5 92
+same 1fe3 3b0
+same 1fe8 1fe0
+same 1fe9 1fe1
+same 1fea 1f7a
+same 1feb 38e
+same 1fec 1fe5
+same 1fee 385
+same 1fef 60
+refused 1fdc 1fdc 92
+refused 1ff0 1ff1 92
+same 1ff8 1f78
+same 1ff9 38c
+same 1ffa 1f7c
+same 1ffb 38f
+same 1ffc 1ff3
+same 1ffd b4
+refused 1ff5 1ff5 92
+same 2002 2000
+same 2003 2001
+refused 1fff 1fff 92
+refused 2065 2065 92
+refused 2072 2073 92
+refused 208f 208f 92
+refused 209d 209f 92
+refused 20c2 20cf 92
+same 2126 3a9
+same 212a 4b
+same 212b c5
+same 214e 2132
+same 2170 2160
+same 2171 2161
+same 2172 2162
+same 2173 2163
+same 2174 2164
+same 2175 2165
+same 2176 2166
+same 2177 2167
+same 2178 2168
+same 2179 2169
+same 217a 216a
+same 217b 216b
+same 217c 216c
+same 217d 216d
+same 217e 216e
+same 217f 216f
+same 2184 2183
+refused 20f1 20ff 92
+refused 218c 218f 92
+refused 242a 243f 92
+same 24d0 24b6
+same 24d1 24b7
+same 24d2 24b8
+same 24d3 24b9
+same 24d4 24ba
+same 24d5 24bb
+same 24d6 24bc
+same 24d7 24bd
+same 24d8 24be
+same 24d9 24bf
+same 24da 24c0
+same 24db 24c1
+same 24dc 24c2
+same 24dd 24c3
+same 24de 24c4
+same 24df 24c5
+same 24e0 24c6
+same 24e1 24c7
+same 24e2 24c8
+same 24e3 24c9
+same 24e4 24ca
+same 24e5 24cb
+same 24e6 24cc
+same 24e7 24cd
+same 24e8 24ce
+same 24e9 24cf
+refused 244b 245f 92
+same 2c30 2c00
+same 2c31 2c01
+same 2c32 2c02
+same 2c33 2c03
+same 2c34 2c04
+same 2c35 2c05
+same 2c36 2c06
+same 2c37 2c07
+same 2c38 2c08
+same 2c39 2c09
+same 2c3a 2c0a
+same 2c3b 2c0b
+same 2c3c 2c0c
+same 2c3d 2c0d
+same 2c3e 2c0e
+same 2c3f 2c0f
+same 2c40 2c10
+same 2c41 2c11
+same 2c42 2c12
+same 2c43 2c13
+same 2c44 2c14
+same 2c45 2c15
+same 2c46 2c16
+same 2c47 2c17
+same 2c48 2c18
+same 2c49 2c19
+same 2c4a 2c1a
+same 2c4b 2c1b
+same 2c4c 2c1c
+same 2c4d 2c1d
+same 2c4e 2c1e
+same 2c4f 2c1f
+same 2c50 2c20
+same 2c51 2c21
+same 2c52 2c22
+same 2c53 2c23
+same 2c54 2c24
+same 2c55 2c25
+same 2c56 2c26
+same 2c57 2c27
+same 2c58 2c28
+same 2c59 2c29
+same 2c5a 2c2a
+same 2c5b 2c2b
+same 2c5c 2c2c
+same 2c5d 2c2d
+same 2c5e 2c2e
+same 2c5f 2c2f
+same 2c61 2c60
+same 2c62 26b
+same 2c63 1d7d
+same 2c64 27d
+same 2c65 23a
+same 2c66 23e
+same 2c68 2c67
+same 2c6a 2c69
+same 2c6c 2c6b
+same 2c6d 251
+same 2c6e 271
+same 2c6f 250
+same 2c70 252
+same 2c73 2c72
+same 2c76 2c75
+same 2c7e 23f
+same 2c7f 240
+same 2c81 2c80
+same 2c83 2c82
+same 2c85 2c84
+same 2c87 2c86
+same 2c89 2c88
+same 2c8b 2c8a
+same 2c8d 2c8c
+same 2c8f 2c8e
+same 2c91 2c90
+same 2c93 2c92
+same 2c95 2c94
+same 2c97 2c96
+same 2c99 2c98
+same 2c9b 2c9a
+same 2c9d 2c9c
+same 2c9f 2c9e
+same 2ca1 2ca0
+same 2ca3 2ca2
+same 2ca5 2ca4
+same 2ca7 2ca6
+same 2ca9 2ca8
+same 2cab 2caa
+same 2cad 2cac
+same 2caf 2cae
+same 2cb1 2cb0
+same 2cb3 2cb2
+same 2cb5 2cb4
+same 2cb7 2cb6
+same 2cb9 2cb8
+same 2cbb 2cba
+same 2cbd 2cbc
+same 2cbf 2cbe
+same 2cc1 2cc0
+same 2cc3 2cc2
+same 2cc5 2cc4
+same 2cc7 2cc6
+same 2cc9 2cc8
+same 2ccb 2cca
+same 2ccd 2ccc
+same 2ccf 2cce
+same 2cd1 2cd0
+same 2cd3 2cd2
+same 2cd5 2cd4
+same 2cd7 2cd6
+same 2cd9 2cd8
+same 2cdb 2cda
+same 2cdd 2cdc
+same 2cdf 2cde
+same 2ce1 2ce0
+same 2ce3 2ce2
+same 2cec 2ceb
+same 2cee 2ced
+same 2cf3 2cf2
+refused 2b74 2b75 92
+same 2d00 10a0
+same 2d01 10a1
+same 2d02 10a2
+same 2d03 10a3
+same 2d04 10a4
+same 2d05 10a5
+same 2d06 10a6
+same 2d07 10a7
+same 2d08 10a8
+same 2d09 10a9
+same 2d0a 10aa
+same 2d0b 10ab
+same 2d0c 10ac
+same 2d0d 10ad
+same 2d0e 10ae
+same 2d0f 10af
+same 2d10 10b0
+same 2d11 10b1
+same 2d12 10b2
+same 2d13 10b3
+same 2d14 10b4
+same 2d15 10b5
+same 2d16 10b6
+same 2d17 10b7
+same 2d18 10b8
+same 2d19 10b9
+same 2d1a 10ba
+same 2d1b 10bb
+same 2d1c 10bc
+same 2d1d 10bd
+same 2d1e 10be
+same 2d1f 10bf
+same 2d20 10c0
+same 2d21 10c1
+same 2d22 10c2
+same 2d23 10c3
+same 2d24 10c4
+same 2d25 10c5
+refused 2cf4 2cf8 92
+same 2d27 10c7
+refused 2d26 2d26 92
+same 2d2d 10cd
+refused 2d28 2d2c 92
+refused 2d2e 2d2f 92
+refused 2d68 2d6e 92
+refused 2d71 2d7e 92
+refused 2d97 2d9f 92
+refused 2da7 2da7 92
+refused 2daf 2daf 92
+refused 2db7 2db7 92
+refused 2dbf 2dbf 92
+refused 2dc7 2dc7 92
+refused 2dcf 2dcf 92
+refused 2dd7 2dd7 92
+refused 2ddf 2ddf 92
+refused 2e5e 2e7f 92
+refused 2e9a 2e9a 92
+refused 2ef4 2eff 92
+same 3008 2329
+same 3009 232a
+refused 2fd6 2fef 92
+refused 3040 3040 92
+refused 3097 3098 92
+refused 3100 3104 92
+refused 3130 3130 92
+refused 318f 318f 92
+refused 31e6 31ee 92
+refused 321f 321f 92
+refused a48d a48f 92
+refused a4c7 a4cf 92
+same a641 a640
+same a643 a642
+same a645 a644
+same a647 a646
+same a649 a648
+same a64a 1c88
+same a64b 1c88
+same a64d a64c
+same a64f a64e
+same a651 a650
+same a653 a652
+same a655 a654
+same a657 a656
+same a659 a658
+same a65b a65a
+same a65d a65c
+same a65f a65e
+same a661 a660
+same a663 a662
+same a665 a664
+same a667 a666
+same a669 a668
+same a66b a66a
+same a66d a66c
+same a681 a680
+same a683 a682
+same a685 a684
+same a687 a686
+same a689 a688
+same a68b a68a
+same a68d a68c
+same a68f a68e
+same a691 a690
+same a693 a692
+same a695 a694
+same a697 a696
+same a699 a698
+same a69b a69a
+refused a62c a63f 92
+same a723 a722
+same a725 a724
+same a727 a726
+same a729 a728
+same a72b a72a
+same a72d a72c
+same a72f a72e
+same a733 a732
+same a735 a734
+same a737 a736
+same a739 a738
+same a73b a73a
+same a73d a73c
+same a73f a73e
+same a741 a740
+same a743 a742
+same a745 a744
+same a747 a746
+same a749 a748
+same a74b a74a
+same a74d a74c
+same a74f a74e
+same a751 a750
+same a753 a752
+same a755 a754
+same a757 a756
+same a759 a758
+same a75b a75a
+same a75d a75c
+same a75f a75e
+same a761 a760
+same a763 a762
+same a765 a764
+same a767 a766
+same a769 a768
+same a76b a76a
+same a76d a76c
+same a76f a76e
+same a77a a779
+same a77c a77b
+same a77d 1d79
+same a77f a77e
+same a781 a780
+same a783 a782
+same a785 a784
+same a787 a786
+same a78c a78b
+same a78d 265
+same a791 a790
+same a793 a792
+same a797 a796
+same a799 a798
+same a79b a79a
+same a79d a79c
+same a79f a79e
+same a7a1 a7a0
+same a7a3 a7a2
+same a7a5 a7a4
+same a7a7 a7a6
+same a7a9 a7a8
+same a7aa 266
+same a7ab 25c
+same a7ac 261
+same a7ad 26c
+same a7ae 26a
+same a7b0 29e
+same a7b1 287
+same a7b2 29d
+same a7b5 a7b4
+same a7b7 a7b6
+same a7b9 a7b8
+same a7bb a7ba
+same a7bd a7bc
+same a7bf a7be
+same a7c1 a7c0
+same a7c3 a7c2
+same a7c4 a794
+same a7c5 282
+same a7c6 1d8e
+same a7c8 a7c7
+same a7ca a7c9
+same a7cb 264
+same a7cd a7cc
+same a7cf a7ce
+same a7d1 a7d0
+same a7d3 a7d2
+same a7d5 a7d4
+same a7d7 a7d6
+same a7d9 a7d8
+same a7db a7da
+same a7dc 19b
+refused a6f8 a6ff 92
+same a7f6 a7f5
+refused a7dd a7f0 92
+refused a82d a82f 92
+refused a83a a83f 92
+refused a878 a87f 92
+refused a8c6 a8cd 92
+refused a8da a8df 92
+refused a954 a95e 92
+refused a97d a97f 92
+refused a9ce a9ce 92
+refused a9da a9dd 92
+refused a9ff a9ff 92
+refused aa37 aa3f 92
+refused aa4e aa4f 92
+refused aa5a aa5b 92
+refused aac3 aada 92
+refused aaf7 ab00 92
+refused ab07 ab08 92
+refused ab0f ab10 92
+refused ab17 ab1f 92
+refused ab27 ab27 92
+same ab53 a7b3
+refused ab2f ab2f 92
+same ab70 13a0
+same ab71 13a1
+same ab72 13a2
+same ab73 13a3
+same ab74 13a4
+same ab75 13a5
+same ab76 13a6
+same ab77 13a7
+same ab78 13a8
+same ab79 13a9
+same ab7a 13aa
+same ab7b 13ab
+same ab7c 13ac
+same ab7d 13ad
+same ab7e 13ae
+same ab7f 13af
+same ab80 13b0
+same ab81 13b1
+same ab82 13b2
+same ab83 13b3
+same ab84 13b4
+same ab85 13b5
+same ab86 13b6
+same ab87 13b7
+same ab88 13b8
+same ab89 13b9
+same ab8a 13ba
+same ab8b 13bb
+same ab8c 13bc
+same ab8d 13bd
+same ab8e 13be
+same ab8f 13bf
+same ab90 13c0
+same ab91 13c1
+same ab92 13c2
+same ab93 13c3
+same ab94 13c4
+same ab95 13c5
+same ab96 13c6
+same ab97 13c7
+same ab98 13c8
+same ab99 13c9
+same ab9a 13ca
+same ab9b 13cb
+same ab9c 13cc
+same ab9d 13cd
+same ab9e 13ce
+same ab9f 13cf
+same aba0 13d0
+same aba1 13d1
+same aba2 13d2
+same aba3 13d3
+same aba4 13d4
+same aba5 13d5
+same aba6 13d6
+same aba7 13d7
+same aba8 13d8
+same aba9 13d9
+same abaa 13da
+same abab 13db
+same abac 13dc
+same abad 13dd
+same abae 13de
+same abaf 13df
+same abb0 13e0
+same abb1 13e1
+same abb2 13e2
+same abb3 13e3
+same abb4 13e4
+same abb5 13e5
+same abb6 13e6
+same abb7 13e7
+same abb8 13e8
+same abb9 13e9
+same abba 13ea
+same abbb 13eb
+same abbc 13ec
+same abbd 13ed
+same abbe 13ee
+same abbf 13ef
+refused ab6c ab6f 92
+refused abee abef 92
+refused abfa abff 92
+refused d7a4 d7af 92
+refused d7c7 d7ca 92
+same f900 8c48
+same f901 66f4
+same f902 8eca
+same f903 8cc8
+same f904 6ed1
+same f905 4e32
+same f906 53e5
+same f907 9f9c
+same f908 9f9c
+same f909 5951
+same f90a 91d1
+same f90b 5587
+same f90c 5948
+same f90d 61f6
+same f90e 7669
+same f90f 7f85
+same f910 863f
+same f911 87ba
+same f912 88f8
+same f913 908f
+same f914 6a02
+same f915 6d1b
+same f916 70d9
+same f917 73de
+same f918 843d
+same f919 916a
+same f91a 99f1
+same f91b 4e82
+same f91c 5375
+same f91d 6b04
+same f91e 721b
+same f91f 862d
+same f920 9e1e
+same f921 5d50
+same f922 6feb
+same f923 85cd
+same f924 8964
+same f925 62c9
+same f926 81d8
+same f927 881f
+same f928 5eca
+same f929 6717
+same f92a 6d6a
+same f92b 72fc
+same f92c 90ce
+same f92d 4f86
+same f92e 51b7
+same f92f 52de
+same f930 64c4
+same f931 6ad3
+same f932 7210
+same f933 76e7
+same f934 8001
+same f935 8606
+same f936 865c
+same f937 8def
+same f938 9732
+same f939 9b6f
+same f93a 9dfa
+same f93b 788c
+same f93c 797f
+same f93d 7da0
+same f93e 83c9
+same f93f 9304
+same f940 9e7f
+same f941 8ad6
+same f942 58df
+same f943 5f04
+same f944 7c60
+same f945 807e
+same f946 7262
+same f947 78ca
+same f948 8cc2
+same f949 96f7
+same f94a 58d8
+same f94b 5c62
+same f94c 6a13
+same f94d 6dda
+same f94e 6f0f
+same f94f 7d2f
+same f950 7e37
+same f951 964b
+same f952 52d2
+same f953 808b
+same f954 51dc
+same f955 51cc
+same f956 7a1c
+same f957 7dbe
+same f958 83f1
+same f959 9675
+same f95a 8b80
+same f95b 62cf
+same f95c 6a02
+same f95d 8afe
+same f95e 4e39
+same f95f 5be7
+same f960 6012
+same f961 7387
+same f962 7570
+same f963 5317
+same f964 78fb
+same f965 4fbf
+same f966 5fa9
+same f967 4e0d
+same f968 6ccc
+same f969 6578
+same f96a 7d22
+same f96b 53c3
+same f96c 585e
+same f96d 7701
+same f96e 8449
+same f96f 8aaa
+same f970 6bba
+same f971 8fb0
+same f972 6c88
+same f973 62fe
+same f974 82e5
+same f975 63a0
+same f976 7565
+same f977 4eae
+same f978 5169
+same f979 51c9
+same f97a 6881
+same f97b 7ce7
+same f97c 826f
+same f97d 8ad2
+same f97e 91cf
+same f97f 52f5
+same f980 5442
+same f981 5973
+same f982 5eec
+same f983 65c5
+same f984 6ffe
+same f985 792a
+same f986 95ad
+same f987 9a6a
+same f988 9e97
+same f989 9ece
+same f98a 529b
+same f98b 66c6
+same f98c 6b77
+same f98d 8f62
+same f98e 5e74
+same f98f 6190
+same f990 6200
+same f991 649a
+same f992 6f23
+same f993 7149
+same f994 7489
+same f995 79ca
+same f996 7df4
+same f997 806f
+same f998 8f26
+same f999 84ee
+same f99a 9023
+same f99b 934a
+same f99c 5217
+same f99d 52a3
+same f99e 54bd
+same f99f 70c8
+same f9a0 88c2
+same f9a1 8aaa
+same f9a2 5ec9
+same f9a3 5ff5
+same f9a4 637b
+same f9a5 6bae
+same f9a6 7c3e
+same f9a7 7375
+same f9a8 4ee4
+same f9a9 56f9
+same f9aa 5be7
+same f9ab 5dba
+same f9ac 601c
+same f9ad 73b2
+same f9ae 7469
+same f9af 7f9a
+same f9b0 8046
+same f9b1 9234
+same f9b2 96f6
+same f9b3 9748
+same f9b4 9818
+same f9b5 4f8b
+same f9b6 79ae
+same f9b7 91b4
+same f9b8 96b8
+same f9b9 60e1
+same f9ba 4e86
+same f9bb 50da
+same f9bc 5bee
+same f9bd 5c3f
+same f9be 6599
+same f9bf 6a02
+same f9c0 71ce
+same f9c1 7642
+same f9c2 84fc
+same f9c3 907c
+same f9c4 9f8d
+same f9c5 6688
+same f9c6 962e
+same f9c7 5289
+same f9c8 677b
+same f9c9 67f3
+same f9ca 6d41
+same f9cb 6e9c
+same f9cc 7409
+same f9cd 7559
+same f9ce 786b
+same f9cf 7d10
+same f9d0 985e
+same f9d1 516d
+same f9d2 622e
+same f9d3 9678
+same f9d4 502b
+same f9d5 5d19
+same f9d6 6dea
+same f9d7 8f2a
+same f9d8 5f8b
+same f9d9 6144
+same f9da 6817
+same f9db 7387
+same f9dc 9686
+same f9dd 5229
+same f9de 540f
+same f9df 5c65
+same f9e0 6613
+same f9e1 674e
+same f9e2 68a8
+same f9e3 6ce5
+same f9e4 7406
+same f9e5 75e2
+same f9e6 7f79
+same f9e7 88cf
+same f9e8 88e1
+same f9e9 91cc
+same f9ea 96e2
+same f9eb 533f
+same f9ec 6eba
+same f9ed 541d
+same f9ee 71d0
+same f9ef 7498
+same f9f0 85fa
+same f9f1 96a3
+same f9f2 9c57
+same f9f3 9e9f
+same f9f4 6797
+same f9f5 6dcb
+same f9f6 81e8
+same f9f7 7acb
+same f9f8 7b20
+same f9f9 7c92
+same f9fa 72c0
+same f9fb 7099
+same f9fc 8b58
+same f9fd 4ec0
+same f9fe 8336
+same f9ff 523a
+same fa00 5207
+same fa01 5ea6
+same fa02 62d3
+same fa03 7cd6
+same fa04 5b85
+same fa05 6d1e
+same fa06 66b4
+same fa07 8f3b
+same fa08 884c
+same fa09 964d
+same fa0a 898b
+same fa0b 5ed3
+same fa0c 5140
+same fa0d 55c0
+same fa10 585a
+same fa12 6674
+same fa15 51de
+same fa16 732a
+same fa17 76ca
+same fa18 793c
+same fa19 795e
+same fa1a 7965
+same fa1b 798f
+same fa1c 9756
+same fa1d 7cbe
+same fa1e 7fbd
+same fa20 8612
+same fa22 8af8
+same fa25 9038
+same fa26 90fd
+same fa2a 98ef
+same fa2b 98fc
+same fa2c 9928
+same fa2d 9db4
+same fa2e 90de
+same fa2f 96b7
+same fa30 4fae
+same fa31 50e7
+same fa32 514d
+same fa33 52c9
+same fa34 52e4
+same fa35 5351
+same fa36 559d
+same fa37 5606
+same fa38 5668
+same fa39 5840
+same fa3a 58a8
+same fa3b 5c64
+same fa3c 5c6e
+same fa3d 6094
+same fa3e 6168
+same fa3f 618e
+same fa40 61f2
+same fa41 654f
+same fa42 65e2
+same fa43 6691
+same fa44 6885
+same fa45 6d77
+same fa46 6e1a
+same fa47 6f22
+same fa48 716e
+same fa49 722b
+same fa4a 7422
+same fa4b 7891
+same fa4c 793e
+same fa4d 7949
+same fa4e 7948
+same fa4f 7950
+same fa50 7956
+same fa51 795d
+same fa52 798d
+same fa53 798e
+same fa54 7a40
+same fa55 7a81
+same fa56 7bc0
+same fa57 7df4
+same fa58 7e09
+same fa59 7e41
+same fa5a 7f72
+same fa5b 8005
+same fa5c 81ed
+same fa5d 8279
+same fa5e 8279
+same fa5f 8457
+same fa60 8910
+same fa61 8996
+same fa62 8b01
+same fa63 8b39
+same fa64 8cd3
+same fa65 8d08
+same fa66 8fb6
+same fa67 9038
+same fa68 96e3
+same fa69 97ff
+same fa6a 983b
+same fa6b 6075
+same fa6d 8218
+refused d7fc d7ff 92
+same fa70 4e26
+same fa71 51b5
+same fa72 5168
+same fa73 4f80
+same fa74 5145
+same fa75 5180
+same fa76 52c7
+same fa77 52fa
+same fa78 559d
+same fa79 5555
+same fa7a 5599
+same fa7b 55e2
+same fa7c 585a
+same fa7d 58b3
+same fa7e 5944
+same fa7f 5954
+same fa80 5a62
+same fa81 5b28
+same fa82 5ed2
+same fa83 5ed9
+same fa84 5f69
+same fa85 5fad
+same fa86 60d8
+same fa87 614e
+same fa88 6108
+same fa89 618e
+same fa8a 6160
+same fa8b 61f2
+same fa8c 6234
+same fa8d 63c4
+same fa8e 641c
+same fa8f 6452
+same fa90 6556
+same fa91 6674
+same fa92 6717
+same fa93 671b
+same fa94 6756
+same fa95 6b79
+same fa96 6bba
+same fa97 6d41
+same fa98 6edb
+same fa99 6ecb
+same fa9a 6f22
+same fa9b 701e
+same fa9c 716e
+same fa9d 77a7
+same fa9e 7235
+same fa9f 72af
+same faa0 732a
+same faa1 7471
+same faa2 7506
+same faa3 753b
+same faa4 761d
+same faa5 761f
+same faa6 76ca
+same faa7 76db
+same faa8 76f4
+same faa9 774a
+same faaa 7740
+same faab 78cc
+same faac 7ab1
+same faad 7bc0
+same faae 7c7b
+same faaf 7d5b
+same fab0 7df4
+same fab1 7f3e
+same fab2 8005
+same fab3 8352
+same fab4 83ef
+same fab5 8779
+same fab6 8941
+same fab7 8986
+same fab8 8996
+same fab9 8abf
+same faba 8af8
+same fabb 8acb
+same fabc 8b01
+same fabd 8afe
+same fabe 8aed
+same fabf 8b39
+same fac0 8b8a
+same fac1 8d08
+same fac2 8f38
+same fac3 9072
+same fac4 9199
+same fac5 9276
+same fac6 967c
+same fac7 96e3
+same fac8 9756
+same fac9 97db
+same faca 97ff
+same facb 980b
+same facc 983b
+same facd 9b12
+same face 9f9c
+same fad2 3b9d
+same fad3 4018
+same fad4 4039
+same fad8 9f43
+same fad9 9f8e
+refused fa6e fa6f 92
+same fb06 fb05
+refused fada faff 92
+refused fb07 fb12 92
+refused fb18 fb1c 92
+refused fb37 fb37 92
+refused fb3d fb3d 92
+refused fb3f fb3f 92
+refused fb42 fb42 92
+refused fb45 fb45 92
+refused fdd0 fdef 92
+refused fe1a fe1f 92
+refused fe53 fe53 92
+refused fe67 fe67 92
+refused fe6c fe6f 92
+refused fe75 fe75 92
+refused fefd fefe 92
+same ff41 ff21
+same ff42 ff22
+same ff43 ff23
+same ff44 ff24
+same ff45 ff25
+same ff46 ff26
+same ff47 ff27
+same ff48 ff28
+same ff49 ff29
+same ff4a ff2a
+same ff4b ff2b
+same ff4c ff2c
+same ff4d ff2d
+same ff4e ff2e
+same ff4f ff2f
+same ff50 ff30
+same ff51 ff31
+same ff52 ff32
+same ff53 ff33
+same ff54 ff34
+same ff55 ff35
+same ff56 ff36
+same ff57 ff37
+same ff58 ff38
+same ff59 ff39
+same ff5a ff3a
+refused ff00 ff00 92
+refused ffbf ffc1 92
+refused ffc8 ffc9 92
+refused ffd0 ffd1 92
+refused ffd8 ffd9 92
+refused ffdd ffdf 92
+refused ffe7 ffe7 92
+refused ffef fff8 92
+refused fffe ffff 92
