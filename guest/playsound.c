@@ -30,6 +30,13 @@ IMPORT BOOL WINAPI CloseHandle(HANDLE handle);
 IMPORT BOOL WINAPI DeleteFileA(const char *name);
 IMPORT HANDLE WINAPI GetModuleHandleA(const char *name);
 IMPORT DWORD WINAPI GetTickCount(void);
+IMPORT DWORD WINAPI GetFullPathNameA(const char *name, DWORD size, char *full, char **file);
+IMPORT LONG WINAPI RegCreateKeyExA(HANDLE key, const char *path, DWORD reserved, char *type, DWORD options, DWORD access, void *security, HANDLE *result, DWORD *disposition);
+IMPORT LONG WINAPI RegOpenKeyExA(HANDLE key, const char *path, DWORD options, DWORD access, HANDLE *result);
+IMPORT LONG WINAPI RegQueryValueExA(HANDLE key, const char *name, DWORD *reserved, DWORD *type, BYTE *data, DWORD *size);
+IMPORT LONG WINAPI RegSetValueExA(HANDLE key, const char *name, DWORD reserved, DWORD type, const BYTE *data, DWORD size);
+IMPORT LONG WINAPI RegCloseKey(HANDLE key);
+IMPORT LONG WINAPI RegDeleteKeyA(HANDLE key, const char *path);
 IMPORT void WINAPI Sleep(DWORD ms);
 IMPORT HANDLE WINAPI CreateThread(void *security, DWORD stack, DWORD(WINAPI *start)(void *), void *param, DWORD flags, DWORD *id);
 IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD ms);
@@ -111,7 +118,7 @@ static void report(BOOL got) {
         put(" error=");
         put_hex(error);
     }
-    put(elapsed >= 400 ? " waited\r\n" : " at-once\r\n");
+    put(elapsed >= 3000 ? " waited-long\r\n" : elapsed >= 400 ? " waited\r\n" : " at-once\r\n");
 }
 
 #define CASE(label, call)                                                                                              \
@@ -143,6 +150,119 @@ static void playing(const char *label, DWORD flags, const char *then, DWORD then
     nostop("  nostop");
     quiet();
     Sleep(500);
+}
+
+#define SCHEMES "AppEvents\\Schemes\\Apps\\"
+#define HKCU ((HANDLE)(DWORD_PTR)0x80000001u)
+
+typedef struct {
+    const char *path;
+    char value[300];
+    DWORD size;
+    DWORD type;
+    LONG found;
+} Saved;
+
+static void set_sound(const char *path, const char *file) {
+    HANDLE key = NULL;
+    DWORD size = 0;
+    while (file[size] != 0) {
+        size++;
+    }
+    RegCreateKeyExA(HKCU, path, 0, NULL, 0, 0xF003Fu, NULL, &key, NULL);
+    RegSetValueExA(key, NULL, 0, 1, (const BYTE *)file, size + 1);
+    RegCloseKey(key);
+}
+
+static void keep(Saved *saved, const char *path) {
+    HANDLE key = NULL;
+    saved->path = path;
+    saved->size = sizeof saved->value;
+    saved->found = RegOpenKeyExA(HKCU, path, 0, 0x20019u, &key);
+    if (saved->found == 0) {
+        saved->found = RegQueryValueExA(key, NULL, NULL, &saved->type, (BYTE *)saved->value, &saved->size);
+        RegCloseKey(key);
+    }
+}
+
+static void put_back(const Saved *saved) {
+    HANDLE key = NULL;
+    if (saved->found != 0) {
+        RegDeleteKeyA(HKCU, saved->path);
+        return;
+    }
+    RegCreateKeyExA(HKCU, saved->path, 0, NULL, 0, 0xF003Fu, NULL, &key, NULL);
+    RegSetValueExA(key, NULL, 0, saved->type, (const BYTE *)saved->value, saved->size);
+    RegCloseKey(key);
+}
+
+/* 鳴らす音の登録を、試験のために一時的に書き換えて測る。 */
+static void schemes(void) {
+    static Saved fallback, asterisk;
+    static char full[300];
+    keep(&fallback, SCHEMES ".Default\\.Default\\.Current");
+    keep(&asterisk, SCHEMES ".Default\\SystemAsterisk\\.Current");
+    GetFullPathNameA("long.wav", sizeof full, full, NULL);
+
+    set_sound(SCHEMES ".Default\\SakeSound\\.Current", full);
+    files("registered", "SakeSound", SND_ALIAS);
+    files("registered-noflag", "SakeSound", 0);
+    files("registered-filename", "SakeSound", SND_FILENAME | SND_NODEFAULT);
+    files("registered-case", "sakesound", SND_ALIAS | SND_NODEFAULT);
+    set_sound(SCHEMES ".Default\\SakeShort\\.Current", "long.wav");
+    files("registered-relative", "SakeShort", SND_ALIAS | SND_NODEFAULT);
+    set_sound(SCHEMES ".Default\\SakeGone\\.Current", "none.wav");
+    files("registered-missing-nodefault", "SakeGone", SND_ALIAS | SND_NODEFAULT);
+    files("registered-missing-noflag", "SakeGone", SND_NODEFAULT);
+    set_sound(SCHEMES ".Default\\SakeNone\\.Current", "");
+    files("registered-empty", "SakeNone", SND_ALIAS);
+    files("registered-empty-nodefault", "SakeNone", SND_ALIAS | SND_NODEFAULT);
+    set_sound(SCHEMES ".Default\\short\\.Current", full);
+    files("alias-before-file", "short", SND_NODEFAULT);
+    set_sound(SCHEMES "playsound.exe\\SakeSound\\.Current", "short.wav");
+    files("application-own", "SakeSound", SND_ALIAS | SND_APPLICATION | SND_NODEFAULT);
+    files("application-only-default", "SakeShort", SND_ALIAS | SND_APPLICATION | SND_NODEFAULT);
+
+    set_sound(SCHEMES ".Default\\.Default\\.Current", full);
+    files("default-sound-missing", "none.wav", SND_FILENAME);
+    files("default-sound-unknown-alias", "NoSuchAlias", SND_ALIAS);
+    files("default-sound-empty-alias", "SakeNone", SND_ALIAS);
+    files("default-sound-missing-registered", "SakeGone", SND_ALIAS);
+    set_sound(SCHEMES ".Default\\SystemAsterisk\\.Current", full);
+    files("alias-id-asterisk", (const char *)0x2A53u, SND_ALIAS_ID);
+    set_sound(SCHEMES ".Default\\SystemAsterisk\\.Current", "");
+    set_sound(SCHEMES ".Default\\.Default\\.Current", "");
+    files("silent-missing", "none.wav", SND_FILENAME);
+    files("silent-missing-async", "none.wav", SND_FILENAME | SND_ASYNC);
+    files("silent-nodata", "nodata.wav", SND_FILENAME);
+    files("silent-unknown-alias", "NoSuchAlias", SND_ALIAS);
+    files("silent-asterisk", "SystemAsterisk", SND_ALIAS);
+    files("silent-default", ".Default", SND_ALIAS);
+    CASE("silent-while", PlaySoundA("long.wav", NULL, SND_FILENAME | SND_ASYNC));
+    Sleep(500);
+    CASE("  missing", PlaySoundA("none.wav", NULL, SND_FILENAME | SND_ASYNC));
+    Sleep(500);
+    nostop("  nostop");
+    CASE("  stop-nostop", PlaySoundA(NULL, NULL, SND_NOSTOP));
+    Sleep(500);
+    nostop("  nostop-after-stop");
+    quiet();
+
+    put_back(&fallback);
+    put_back(&asterisk);
+    RegDeleteKeyA(HKCU, SCHEMES ".Default\\SakeSound\\.Current");
+    RegDeleteKeyA(HKCU, SCHEMES ".Default\\SakeSound");
+    RegDeleteKeyA(HKCU, SCHEMES ".Default\\SakeShort\\.Current");
+    RegDeleteKeyA(HKCU, SCHEMES ".Default\\SakeShort");
+    RegDeleteKeyA(HKCU, SCHEMES ".Default\\SakeGone\\.Current");
+    RegDeleteKeyA(HKCU, SCHEMES ".Default\\SakeGone");
+    RegDeleteKeyA(HKCU, SCHEMES ".Default\\SakeNone\\.Current");
+    RegDeleteKeyA(HKCU, SCHEMES ".Default\\SakeNone");
+    RegDeleteKeyA(HKCU, SCHEMES ".Default\\short\\.Current");
+    RegDeleteKeyA(HKCU, SCHEMES ".Default\\short");
+    RegDeleteKeyA(HKCU, SCHEMES "playsound.exe\\SakeSound\\.Current");
+    RegDeleteKeyA(HKCU, SCHEMES "playsound.exe\\SakeSound");
+    RegDeleteKeyA(HKCU, SCHEMES "playsound.exe");
 }
 
 static DWORD WINAPI looping(void *unused) {
@@ -236,6 +356,8 @@ void entry(void) {
     Sleep(6000);
     nostop("  nostop-after-end");
     quiet();
+
+    schemes();
 
     thread = CreateThread(NULL, 0, looping, NULL, 0, &id);
     line("loop-thread-wait", WaitForSingleObject(thread, 1500));
