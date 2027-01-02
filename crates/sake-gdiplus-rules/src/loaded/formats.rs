@@ -133,6 +133,8 @@ pub enum RawFormat {
     Png,
     /// GIF のファイル。
     Gif,
+    /// ICO のファイル。
+    Icon,
 }
 
 impl RawFormat {
@@ -148,6 +150,7 @@ impl RawFormat {
             RawFormat::Jpeg => 0xae,
             RawFormat::Png => 0xaf,
             RawFormat::Gif => 0xb0,
+            RawFormat::Icon => 0xb5,
         };
         [low, 0x3c, 0x6b, 0xb9, 0x28, 0x07, 0xd3, 0x11, 0x9d, 0x7b, 0x00, 0x00, 0xf8, 0x1e, 0xf3, 0x2e]
     }
@@ -192,7 +195,8 @@ pub(super) fn density(container: Container, data: &[u8]) -> Result<Density, Refu
             _ => unstated,
         },
         Container::Jpeg => exif::density(data)?,
-        Container::Ico | Container::Tiff => return Err(Refusal::Unmeasured),
+        Container::Ico => unstated,
+        Container::Tiff => return Err(Refusal::Unmeasured),
     })
 }
 
