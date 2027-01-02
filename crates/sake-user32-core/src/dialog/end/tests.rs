@@ -1,5 +1,6 @@
 //! EndDialog の性質の試験。
 
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 use proptest::prelude::TestCaseError;
 use sake_gdi32_core::windowed::WindowSurfaces;
@@ -83,7 +84,7 @@ proptest! {
         let mut surfaces = WindowSurfaces::new(Screen::Xga);
         let style = if visible { 0x1000_0000 } else { 0 };
         windows.open(&mut surfaces, dialog, NewWindow { atom: 0xC001, thread: thread_of(1), proc_addr: 0, style, ex_style: 0, instance: 0, window: at, client: at, visible, text: Wide::default(), life: Life::Alive, family: Family::Top, children: Vec::new() });
-        let modal = Modal { font: 0, units: (8, 16), def_id: 0, def_chosen: false, focus: None, ended: None, owner: Some(owner), mode: Mode::Modal, wide: false, idle_told: false };
+        let modal = Modal { font: 0, units: (8, 16), def_id: 0, def_chosen: false, focus: None, ended: None, owner: Some(owner), mode: Mode::Modal, encoding: Encoding::Ansi, idle_told: false };
         let mut session = One { windows, modal, active: Some(dialog) };
         let mut enables = Vec::new();
         for value in [first, second] {
@@ -109,7 +110,7 @@ proptest! {
         let style = if visible { 0x1000_0000 } else { 0 };
         windows.open(&mut surfaces, dialog, NewWindow { atom: 0xC001, thread: thread_of(1), proc_addr: 0, style, ex_style: 0, instance: 0, window: at, client: at, visible, text: Wide::default(), life: Life::Alive, family: Family::Top, children: Vec::new() });
         let mode = if sheet { Mode::Sheet } else { Mode::Modal };
-        let modal = Modal { font: 0, units: (8, 16), def_id: 0, def_chosen: false, focus: None, ended: None, owner: Some(owner), mode, wide: false, idle_told: false };
+        let modal = Modal { font: 0, units: (8, 16), def_id: 0, def_chosen: false, focus: None, ended: None, owner: Some(owner), mode, encoding: Encoding::Ansi, idle_told: false };
         let mut session = One { windows, modal, active: active.then_some(dialog) };
         let first = release_owner(&mut session, dialog);
         prop_assert_eq!(first.is_some(), sheet);

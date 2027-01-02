@@ -6,6 +6,7 @@
 //! でも消した表でも) 0。ここまで最後のエラーは変えない。次に、壊したウィンドウは ERROR_INVALID_WINDOW_HANDLE、表でない値は
 //! ERROR_INVALID_ACCEL_HANDLE で 0。
 
+use sake_winapi::args::{Ansi, Wide};
 pub use sake_user32_core::accel::Accels;
 pub(crate) use sake_user32_core::accel::route::{Route, Stage, WM_COMMAND};
 use crate::User;
@@ -80,8 +81,8 @@ impl Carry<User> for AccelAsk {
 pub static APIS: [Api; 9] = [
     row!(User32, "CreateAcceleratorTableA", pure(accelerating) calls::create_accelerator_table_a, FirstUse::CALLED),
     row!(User32, "CreateAcceleratorTableW", pure(accelerating) calls::create_accelerator_table_w, FirstUse::CALLED),
-    row!(User32, "LoadAcceleratorsA", narrow step(loading) LoadAccelerators<false>, FirstUse::CALLED),
-    row!(User32, "LoadAcceleratorsW", narrow step(loading) LoadAccelerators<true>, FirstUse::CALLED),
+    row!(User32, "LoadAcceleratorsA", narrow step(loading) LoadAccelerators<Ansi>, FirstUse::CALLED),
+    row!(User32, "LoadAcceleratorsW", narrow step(loading) LoadAccelerators<Wide>, FirstUse::CALLED),
     row!(User32, "CopyAcceleratorTableA", pure(accelerating) calls::copy_accelerator_table_a, FirstUse::CALLED),
     row!(User32, "CopyAcceleratorTableW", pure(accelerating) calls::copy_accelerator_table_w, FirstUse::CALLED),
     row!(User32, "DestroyAcceleratorTable", pure(accelerating) calls::destroy_accelerator_table, FirstUse::CALLED),

@@ -19,7 +19,7 @@ const ROWS: [Row; 8] = [Row::BoxA, Row::BoxW, Row::BoxIndirectA, Row::BoxIndirec
 fn the_name_decides_the_opening() {
     for row in ROWS {
         let name = row.name();
-        assert_eq!(row.wide(), name.ends_with('W'), "{name}");
+        assert_eq!(row.encoding() == Encoding::Wide, name.ends_with('W'), "{name}");
         assert_eq!(row.mode() == Mode::Modal, name.starts_with("DialogBox"), "{name}");
         assert_eq!(row.missing(), if name.starts_with("DialogBox") { u32::MAX } else { 0 }, "{name}");
     }
@@ -46,7 +46,7 @@ proptest! {
         let opening = open(row, 0x80C0_0000, owner)?;
         prop_assert_eq!(opening.owner, owner);
         prop_assert_eq!(opening.mode, row.mode());
-        prop_assert_eq!(opening.wide, row.wide());
+        prop_assert_eq!(opening.encoding, row.encoding());
         prop_assert_eq!((opening.instance, opening.dlgproc, opening.param), (0x40_0000, 0x40_1000, 7));
     }
 

@@ -4,6 +4,7 @@ use core::cmp::Ordering;
 use core::ops::{Add, Mul, Sub};
 
 use sake_cpu::f80::{Function, Trig};
+use sake_cpu::QuietNan;
 
 use super::{Raised, Wide};
 
@@ -58,7 +59,7 @@ impl Wide {
     /// - 後: 大小と、二つの値の旗に比較の旗を足したもの @test(sake::guests x3dplace::the_default_host_matches_windows)
     #[must_use]
     pub fn order(self, other: Wide) -> (Option<Ordering>, Raised) {
-        let (order, raised) = self.value.compare(other.value, true);
+        let (order, raised) = self.value.compare(other.value, QuietNan::Raises);
         (order, self.raised.with(other.raised).with(Raised::x87(raised)))
     }
 }

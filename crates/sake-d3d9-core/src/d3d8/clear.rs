@@ -18,7 +18,7 @@ use super::image::{D16_LOCKABLE, Shape, packing};
 use super::lock::Latching;
 use super::lock::spot::{latch, spot};
 use super::pipeline::D24S8;
-use super::pixels::{load, put_depths, store, take_depths};
+use super::pixels::{change, put_depths, take_depths};
 use super::resource::Resourcing;
 use super::state::{Key, State};
 use super::update::Written;
@@ -113,10 +113,12 @@ pub fn paint(into: Written<'_>, part: Rect<u32>, pixel: &[u8]) -> Option<()> {
     if part.is_empty() {
         return Some(());
     }
-    let row = pixel.repeat(usize::try_from(part.right.checked_sub(part.left)?).ok()?);
+    let row = usize::try_from(part.right.checked_sub(part.left)?.checked_mul(bytes)?).ok()?;
     for y in part.top..part.bottom {
         let start = usize::try_from(y.checked_mul(pitch)?.checked_add(part.left.checked_mul(bytes)?)?).ok()?;
-        pixels.get_mut(start..start.checked_add(row.len())?)?.copy_from_slice(&row);
+        for place in pixels.get_mut(start..start.checked_add(row)?)?.chunks_mut(pixel.len()) {
+            place.copy_from_slice(pixel.get(..place.len())?);
+        }
     }
     Some(())
 }
@@ -239,11 +241,12 @@ pub fn clear<K: Latching + Deviced>(state: Resourcing<'_, K>, (this, count, rect
     if flags.0 & TARGET != 0 {
         let pixel = Format::of(shape.format).ok_or_else(unmeasured)?.cleared(color.0);
         let at = spot(objects, ComObject(target))?;
-        let mut pixels = load(objects, &mut guest, at)?;
-        for part in &parts {
-            paint(Written { pixels: &mut pixels, shape }, *part, &pixel).ok_or(Halt::Broken(Broken::State("塗る矩形")))?;
-        }
-        store(objects, &mut guest, at, pixels)?;
+        change(objects, &mut guest, at, |pixels| {
+            for part in &parts {
+                paint(Written { pixels, shape }, *part, &pixel).ok_or(Halt::Broken(Broken::State("塗る矩形")))?;
+            }
+            Ok(())
+        })?;
     }
     if let (Some(depth), Some(form), true) = (under, form, flags.0 & (ZBUFFER | STENCIL) != 0) {
         let deep = grain(form.format).ok_or_else(unmeasured)?.depth(f32::from_bits(z.0));

@@ -63,6 +63,8 @@ pub enum Refusal {
     NotEmpty,
     /// 名前が長すぎる (`ENAMETOOLONG`)。
     TooLong,
+    /// 名前に使えないバイトの並び (`EILSEQ`)。
+    IllegalSequence,
     /// 使われている (`EBUSY`)。
     Busy,
     /// 位置か大きさが表せない (`EOVERFLOW`)。

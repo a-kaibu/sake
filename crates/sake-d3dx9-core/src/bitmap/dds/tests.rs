@@ -1,12 +1,13 @@
 //! DDS の段の試験。
 
+use crate::texture::Kind;
 use super::{MipFilter, Place, below, level, place};
 use crate::bitmap::Unread;
-use crate::image::{FileFormat, Info, Resource};
+use crate::image::{FileFormat, Info};
 use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
 
 fn dds(width: u32, height: u32, mips: u32) -> Info {
-    Info { width, height, depth: 1, mips, format: 21, resource: Resource::Texture, file: FileFormat::Dds }
+    Info { width, height, depth: 1, mips, format: 21, resource: Kind::Flat, file: FileFormat::Dds }
 }
 
 proptest! {
@@ -55,7 +56,7 @@ proptest! {
 proptest! {
     #[test]
     fn faces_follow_each_other(edge in 1u32..6, mips in 1u32..4) {
-        let info = Info { resource: Resource::Cube, ..dds(edge, edge, mips) };
+        let info = Info { resource: Kind::Cube, ..dds(edge, edge, mips) };
         let sizes: Vec<usize> = (0..mips).map(|at| below(info, at).map_or(0, |found| usize::try_from(found.width.saturating_mul(found.height)).unwrap_or(0).saturating_mul(4))).collect();
         let chain: usize = sizes.iter().sum();
         let data: Vec<u8> = (0u8..=250).cycle().take(chain.saturating_mul(6).saturating_add(128)).collect();

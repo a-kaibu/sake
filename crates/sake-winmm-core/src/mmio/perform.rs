@@ -1,5 +1,6 @@
 //! 進み方の頼み一つを、ゲストのメモリで行うか、シェルへの頼みにする。
 
+use sake_winapi::encoding::Encoding;
 use sake_num::host_len;
 use sake_winapi::guest::Va;
 use sake_winapi::invoke::{Argument, Invoke};
@@ -76,7 +77,7 @@ pub(super) fn perform(state: &mut Handling<'_>, job: &Job, file: &File, want: Wa
                 First::Zero => (Argument::Block(vec![0]), lparam(second, true, word)),
                 // UTF-16 の名前は、ANSI にした入れ物を渡す (guest/mmiowide.golden)。
                 First::Name => {
-                    let name = match job.asked.filter(|asked| !asked.wide) {
+                    let name = match job.asked.filter(|asked| asked.encoding == Encoding::Ansi) {
                         Some(narrow) => Argument::Value(narrow.name),
                         None => Argument::Block(placed(&job.name, NAME_ROOM)),
                     };

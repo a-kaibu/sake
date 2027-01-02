@@ -16,7 +16,7 @@ use crate::factory::makers::tests::{OUT, memory};
 use crate::fallback::{Tongue, WESTERN_FALLBACK};
 use crate::fonts::Look;
 use crate::format::Choice;
-use crate::justify::Page;
+use sake_kernel32_core::codepage::CodePage;
 use crate::layout;
 use crate::layout::tests::{One, one};
 use crate::mapping;
@@ -74,7 +74,7 @@ impl layout::calls::Table for Held {
 
 fn measurer<'a>(table: &'a mut Held, memory: &'a mut BTreeMap<u32, u8>) -> Measurer<'a> {
     let guest = Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)));
-    Measurer { table, fallbacks: &WESTERN_FALLBACK, user: Tongue::Other, machine: &crate::fonts::WESTERN, files: &[], page: Page::Western, guest }
+    Measurer { table, fallbacks: &WESTERN_FALLBACK, user: Tongue::Other, machine: &crate::fonts::WESTERN, files: &[], page: CodePage::Western, guest }
 }
 
 proptest! {

@@ -43,6 +43,7 @@ mod handle;
 pub use handle::{Typed, Handle, Requesting, dispatch};
 pub(super) use handle::{alone, requesting};
 mod memory;
+mod modules;
 mod process;
 
 /// 処理の関数の答えを受けて、DLL の後始末をする関数。

@@ -19,6 +19,7 @@ use crate::tree::mounts::Spot;
 use crate::shown::{Device, Kind, Shown};
 use crate::store::Store;
 use crate::tree::Listing;
+use crate::tree::volumes::Founding;
 use crate::tree::{Fixed, Identifier, Ipc, IpcLimit, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, RIGHTS, Told};
 
 /// `/proc/<番号>` の `cmdline` と `stat` の権限 (誰でも読める)。
@@ -148,7 +149,9 @@ impl<S: Store> Files<S> {
     /// - 後: `/proc/self` は、いつも今のプロセスの `/proc/<番号>` を指す @test(running_programs_match_linux) @test(processes_share_what_was_open)
     /// - 失敗: 変えうる self.tree — 前の名前を置いた後で断る @test(a_failed_program_leaves_the_tables_whole)
     pub fn show_processes(&mut self, system: Identity) -> Answer<()> {
-        self.expose(b"/proc", NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
+        // (`mounts` の並びは繋いだ順で、Linux は `/sys` が `/proc` より先)
+        self.show_system(system)?;
+        self.found_volume(b"/proc", (system, PROCESS_DIRECTORY), Origin::Processes)?;
         self.reveal(self.tree.process(), system)?;
         self.expose(b"/proc/self", NewBody::Magic(Magic::Current), (system, RIGHTS), system)?;
         self.expose(b"/proc/thread-self", NewBody::Magic(Magic::CurrentThread), (system, RIGHTS), system)?;
@@ -166,8 +169,7 @@ impl<S: Store> Files<S> {
             self.expose(name, NewBody::Told(Told::Listed(list)), (system, TOLD_RIGHTS), system)?;
         }
         self.expose(b"/proc/net", NewBody::Link(b"self/net".as_slice().into()), (system, RIGHTS), system)?;
-        self.expose(b"/proc/mounts", NewBody::Link(b"self/mounts".as_slice().into()), (system, RIGHTS), system)?;
-        self.show_system(system)
+        self.expose(b"/proc/mounts", NewBody::Link(b"self/mounts".as_slice().into()), (system, RIGHTS), system)
     }
 
     /// 値を持つ設定を `/proc/sys` に置く。並びは付けたのが新しい順なので、Linux の名前の順と逆に置く。
@@ -234,7 +236,7 @@ impl<S: Store> Files<S> {
     /// - 後: `/dev/fd`・`stdin`・`stdout`・`stderr` は、`/proc/self/fd` の下へのリンク @test(processes_share_what_was_open)
     /// - 失敗: 変えうる self.tree — 前の名前を置いた後で断る @test(a_failed_program_leaves_the_tables_whole)
     pub fn show_devices(&mut self, system: Identity) -> Answer<()> {
-        self.expose(b"/dev", NewBody::Directory, (system, DEVICE_DIRECTORY), system)?;
+        self.found_volume(b"/dev", (system, DEVICE_DIRECTORY), Origin::Devices)?;
         for (name, device) in [(&b"null"[..], Device::Null), (b"zero", Device::Zero), (b"full", Device::Full), (b"random", Device::Random), (b"urandom", Device::Urandom)] {
             self.tree.plant(&self.rules, &[b"/dev/", name].concat(), NewBody::Device(device), system, system, DEVICE_RIGHTS)?;
         }
@@ -244,7 +246,7 @@ impl<S: Store> Files<S> {
         // (疑似端末と `/dev/shm` は Linux だけに置く)
         if self.rules.manner == Manner::Linux {
             self.show_terminals(system)?;
-            self.expose(b"/dev/shm", NewBody::Directory, (system, SHARED_RIGHTS), system)?;
+            self.found_volume(b"/dev/shm", (system, SHARED_RIGHTS), Origin::Shared)?;
             self.tree.plant(&self.rules, b"/dev/kmsg", NewBody::Device(Device::KernelLog), system, system, LOG_RIGHTS)?;
         }
         Ok(())
@@ -271,13 +273,16 @@ impl<S: Store> Files<S> {
         self.tree.plant_descriptors(&self.rules, &[inner, b"/fdinfo".as_slice()].concat(), (process, Listing::Details), system, owner)
     }
 
+    /// `path` に別の置き場所を繋ぐ。
+    pub(super) fn found_volume(&mut self, path: &'static [u8], (owner, mode): (Identity, u16), origin: Origin) -> Answer<()> {
+        self.tree.found_volume(&self.rules, path, Founding { owner, mode, origin })
+    }
+
     /// `/proc` の下に一つ置く。
     pub(super) fn expose(&mut self, path: &[u8], body: NewBody, own: (Identity, u16), system: Identity) -> Answer<()> {
         let planted = self.tree.plant(&self.rules, path, body, system, own.0, own.1)?;
         let origin = if path.starts_with(b"/sys") {
             Origin::System
-        } else if path == b"/dev/shm" {
-            Origin::Shared
         } else if path.starts_with(b"/proc/sys") {
             Origin::Settings
         } else if path.starts_with(b"/proc") {

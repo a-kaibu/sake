@@ -1,5 +1,6 @@
 //! ダイアログを作る 8 つの関数の、テンプレートを読んで開き方と持ち主を決めるところ。窓を作る手順はホストの側 ([`OpenAsk::Create`])。
 
+use sake_winapi::encoding::Encoding;
 use sake_save::Save;
 use sake_winapi::args::{Hinstance, Hwnd};
 use sake_winapi::guest::Va;
@@ -35,7 +36,7 @@ pub struct Opening {
     /// 開き方。
     pub mode: Mode,
     /// W 版の関数で開いた。
-    pub wide: bool,
+    pub encoding: Encoding,
 }
 
 /// 呼んだ側の引数。
@@ -151,7 +152,7 @@ fn owned(given: Given, template: Template, owner: Option<Hwnd>) -> Turn {
     if template.style & WS_CHILD == 0 && !super::window::measured(Styles { style: template.style, ex_style: template.ex_style }) {
         return Err(refused(User32Case::UnmeasuredDialogStyle));
     }
-    let opening = Opening { instance: given.instance, template, owner, dlgproc: given.dlgproc, param: given.param, width: given.width, mode, wide: given.row.wide() };
+    let opening = Opening { instance: given.instance, template, owner, dlgproc: given.dlgproc, param: given.param, width: given.width, mode, encoding: given.row.encoding() };
     Ok(Step::Ask(OpenAsk::Create(Box::new(opening)), Opened::Creating))
 }
 

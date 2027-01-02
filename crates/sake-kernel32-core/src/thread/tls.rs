@@ -54,7 +54,9 @@ impl Slots {
     /// - 拒む: [`INDEXES`] の番号が全て使われていれば `None`
     /// - 後: 使っていなかった最も小さい番号 @test(calls_match_the_flag_table)
     pub fn take(&mut self) -> Option<u32> {
-        let index = (0..INDEXES).find(|index| !self.used.contains(index))?;
+        // 小さい順に並ぶので、数とずれる所が初めの空き。
+        let index = (0..INDEXES).zip(&self.used).find(|(index, used)| index != *used);
+        let index = index.map(|(index, _)| index).or_else(|| u32::try_from(self.used.len()).ok().filter(|next| *next < INDEXES))?;
         self.used.insert(index);
         Some(index)
     }

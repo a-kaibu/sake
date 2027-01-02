@@ -25,7 +25,7 @@ const MOST: Real = Real::of(f32::MAX);
 pub fn extent(figure: &Figure, world: Matrix) -> Option<Edges> {
     let (mut found, mut pulls): (Option<Edges>, Vec<Point>) = (None, Vec::new());
     for (outline, stages) in &figure.parts {
-        let composed = stages.iter().rev().fold(world, |outer, inner| product(*inner, outer));
+        let composed = composed(stages, world);
         let place = |point: Point| moved(composed, point);
         for contour in outline.contours.iter().filter(|contour| contour.filled) {
             found = Some(widened(found, finite(place(contour.start))?));
@@ -43,6 +43,11 @@ pub fn extent(figure: &Figure, world: Matrix) -> Option<Edges> {
     }
     let edges = found.absent(Absent::Empty, NOTHING);
     pulls.into_iter().all(|pull| within(edges, pull)).then_some(edges)
+}
+
+/// 内側の変換から順の `stages` と `world` を掛け合わせた行列。外側から先に掛け合わせる (guest/d2dgeombox.golden)。
+pub(super) fn composed(stages: &[Matrix], world: Matrix) -> Matrix {
+    stages.iter().rev().fold(world, |outer, inner| product(*inner, outer))
 }
 
 fn finite(point: Point) -> Option<Point> {

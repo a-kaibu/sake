@@ -95,6 +95,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
     match act {
         Act::Nothing => Ok(Reply::Return(0)),
         Act::Agree => Ok(Reply::Return(TRUE)),
+        Act::ComboGone => ctx.fail(sake::win::error::WinError::SUCCESS, 0),
         Act::Foreign => foreign::message(ctx, handle, &kind, (message.0, wparam.0, lparam.0)),
         Act::ListBox => {
             // 16 ビットのプログラムの番地は far の番地。
@@ -105,6 +106,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         Act::SetText => text::set(ctx, handle, seen, (text_owner, encoding), (wparam.0, lparam.0)),
         Act::GetText => super::wintext::default_get_text(ctx, encoding, text_owner, wparam.0, lparam.0),
         Act::TextLength => super::wintext::default_text_length(ctx, encoding, text_owner).map(Reply::Return),
+        Act::SetFont if matches!(kind, Kind::ComboBox { .. }) && !extended => fit::font(ctx, handle, text_owner, (wparam.0, lparam.0)),
         Act::SetFont => self::owned::font_message(ctx, (handle, text_owner), &kind, (wparam.0, lparam.0)),
         Act::GetFont => Ok(Reply::Return(if kind.takes_font() { font } else { 0 })),
         Act::DialogCode(code) => Ok(Reply::Return(code)),
@@ -121,6 +123,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         Act::OwnerErase => owner::erased(ctx, handle, wparam.0),
         Act::Button => button::message(ctx, handle, message.0, (wparam.0, lparam.0)),
         Act::ComboList => combo::message(ctx, handle, message.0, wparam.0, lparam.0),
+        Act::ComboShape => fit::query(ctx, handle, message.0, wparam.0, lparam.0),
         Act::ColorFromParent => {
             let parent = ctx.dll().parent_of(handle).ok_or(state("コンボボックスの親が無い"))?;
             super::api::send(ctx, parent, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0), Then::Result)
@@ -170,6 +173,7 @@ pub(super) mod button;
 pub(super) mod edit;
 pub(super) mod child;
 pub(super) mod combo;
+mod fit;
 pub(super) mod typed;
 pub(super) mod enable;
 mod statics;

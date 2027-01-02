@@ -1,5 +1,6 @@
 //! DefDlgProc の見るもの、外への頼み、続き。
 
+use sake_winapi::encoding::Encoding;
 use kome::ThreadId;
 use sake_save::Save;
 use sake_winapi::args::Hwnd;
@@ -53,10 +54,10 @@ pub enum DefAsk {
     },
     /// MessageBox の箱の手続き。
     MessageBox(Letter),
-    /// DefWindowProc (`wide` なら W 版)。
+    /// DefWindowProc (文字種 `encoding`)。
     Window {
-        /// W 版か。
-        wide: bool,
+        /// 関数の文字種。
+        encoding: Encoding,
         /// 渡すもの。
         letter: Letter,
         /// 先に消すフォント (WM_NCDESTROY のテンプレートのフォント)。
@@ -97,15 +98,15 @@ pub struct Proceeding<'a> {
 pub enum After {
     /// ダイアログの手続きが戻った。
     Called {
-        /// W 版か。
-        wide: bool,
+        /// 関数の文字種。
+        encoding: Encoding,
         /// 渡したもの。
         letter: Letter,
     },
     /// MessageBox の箱が扱わなかった。
     Boxed {
-        /// W 版か。
-        wide: bool,
+        /// 関数の文字種。
+        encoding: Encoding,
         /// 渡したもの。
         letter: Letter,
     },

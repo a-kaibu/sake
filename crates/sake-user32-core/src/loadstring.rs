@@ -7,6 +7,8 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use std::marker::PhantomData;
+use sake_winapi::encoding::{Encoding, Letters};
 use core::num::NonZeroU32;
 
 use sake_core::end::Case;
@@ -32,7 +34,7 @@ pub struct View<'a> {
 #[derive(Clone, Copy, Debug)]
 pub struct Text {
     /// `LoadStringW` の探し方か (塊の 16 個すべての境界を確かめる)。
-    pub wide: bool,
+    pub encoding: Encoding,
     /// モジュール (NULL は実行ファイル)。
     pub instance: u32,
     /// 文字列の番号。
@@ -77,14 +79,14 @@ pub fn wide_bytes(units: &[u16], room: NonZeroU32) -> (Vec<u8>, u32) {
     (bytes, count)
 }
 
-/// `LoadStringA` と `LoadStringW` (`WIDE`)。
+/// `LoadStringA` と `LoadStringW` (`L`)。
 ///
 /// # 契約
 /// - 拒む: 負の長さ、W の長さ 0、A の長さ 0 で無いか空の文字列、ANSI にできない文字、932 で ASCII でない文字列の切り詰め、書けない受け取り先は止まる
 /// - 後: 長さ - 1 までと 0 を書き、書いた個数 (0 を除く) を返す。A の長さ 0 は何も書かずに -1。塊が無ければ 0 を書いて 0 と ERROR_RESOURCE_NAME_NOT_FOUND @test(a_string_is_copied_to_the_room) @test(a_wide_string_is_cut_to_the_room) @test(sake::guests loadstr::the_default_host_matches_windows) @test(sake::loadstrw loadstrw::buffered_results_match_pinned_kikizake_observations)
-pub struct LoadString<const WIDE: bool>;
+pub struct LoadString<L>(PhantomData<L>);
 
-impl<const WIDE: bool> Operation for LoadString<WIDE> {
+impl<L: Letters> Operation for LoadString<L> {
     type Args = (Hinstance, Number, Va, DataLength);
     type State<'a> = View<'a>;
     type Ask = Text;
@@ -92,10 +94,10 @@ impl<const WIDE: bool> Operation for LoadString<WIDE> {
 
     fn start(_: View<'_>, (instance, id, buffer, size): (Hinstance, Number, Va, DataLength)) -> Result<Step<Text, Receiver>, Halt> {
         let room = u32::try_from(size.0.cast_signed()).map_err(|_| refused(User32Case::NegativeLength))?;
-        if WIDE && room == 0 {
+        if L::ENCODING == Encoding::Wide && room == 0 {
             return Err(refused(User32Case::ZeroLengthPointerReturn));
         }
-        Ok(Step::Ask(Text { wide: WIDE, instance: instance.0, id: id.0 }, Receiver { buffer, room }))
+        Ok(Step::Ask(Text { encoding: L::ENCODING, instance: instance.0, id: id.0 }, Receiver { buffer, room }))
     }
 
     fn resume(mut state: View<'_>, Receiver { buffer, room }: Receiver, text: Option<Vec<u16>>) -> Result<Step<Text, Receiver>, Halt> {
@@ -106,7 +108,7 @@ impl<const WIDE: bool> Operation for LoadString<WIDE> {
             };
         };
         let units = text.as_deref().absent_default(Absent::Unset);
-        let (bytes, count) = if WIDE {
+        let (bytes, count) = if L::ENCODING == Encoding::Wide {
             wide_bytes(units, room)
         } else {
             let bytes = ansi(units, state.code_page).ok_or(refused(User32Case::CharNotAnsi))?;

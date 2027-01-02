@@ -169,7 +169,7 @@ pub(super) fn color_space(lent: &mut Describing<'_>, form: Encoding, space: &Col
     if size < room {
         return Ok(Answer::fail(WinError::INSUFFICIENT_BUFFER, 0));
     }
-    put(&mut lent.guest, out, &colorspace::log_bytes(space, form == Encoding::Wide))?;
+    put(&mut lent.guest, out, &colorspace::log_bytes(space, form))?;
     let value = if form == Encoding::Wide { size } else { 0 };
     if space.profiled() && lent.table.first_profile_name() {
         return Ok(Answer::fail(WinError::FILE_NOT_FOUND, value));

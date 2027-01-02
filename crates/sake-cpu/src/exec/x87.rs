@@ -4,7 +4,7 @@
 //! 例外を起こしたときは、その振る舞いへ直し、例外を待たせる ([`unmasked`])。隠していない例外が待って
 //! いる (ES) ところで待つ命令を始めると、命令の前の状態のまま [`Trap::FloatError`] (#MF) で止まる。
 
-use sake_isa::Fraction;
+use sake_isa::{Fraction, QuietNan};
 use crate::state::Masked;
 
 pub(crate) mod env;
@@ -159,11 +159,11 @@ impl<B: Bus> Ctx<'_, B> {
                 }
                 Done::NOTHING
             }
-            X87::Compare { src, pops, unordered } => self.compare_st(src, pops, unordered, raised)?,
-            X87::CompareFlags { src, pop, unordered } => self.compare_flags(src, pop, unordered, raised),
+            X87::Compare { src, pops, quiet } => self.compare_st(src, pops, quiet, raised)?,
+            X87::CompareFlags { src, pop, quiet } => self.compare_flags(src, pop, quiet, raised),
             X87::Test => {
                 let a = raised.st(&self.old.fpu, 0);
-                let order = Self::compare(a, Some(F80::ZERO), true, raised);
+                let order = Self::compare(a, Some(F80::ZERO), QuietNan::Raises, raised);
                 raised.c1 = Some(false);
                 self.fpu().set_status_bits(Masked { mask: C3 | C2 | C0, value: condition(order) });
                 Done::NOTHING

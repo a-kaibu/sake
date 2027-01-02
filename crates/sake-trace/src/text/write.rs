@@ -119,15 +119,7 @@ pub fn line(event: &Event) -> String {
         },
         Event::List { path: p, result } => listing::line(&path(p), result),
         Event::Close { file } => format!("close {}", file.0),
-        Event::Submit { ticket, transfer: Transfer::Read { file, offset, len }, now } => {
-            format!("submit {} {} {} read {} {offset} {len}", io(ticket.io), ticket.part, now.nanos(), file.0)
-        }
-        Event::Submit { ticket, transfer: Transfer::Write { file, offset, data }, now } => {
-            format!("submit {} {} {} write {} {offset} {}", io(ticket.io), ticket.part, now.nanos(), file.0, hex(data.bytes()))
-        }
-        Event::Submit { ticket, transfer: Transfer::Resize { file, len }, now } => {
-            format!("submit {} {} {} resize {} {len}", io(ticket.io), ticket.part, now.nanos(), file.0)
-        }
+        Event::Submit { ticket, transfer, now } => submit(*ticket, transfer, *now),
         Event::Cancel { io: key, now } => format!("cancel {} {}", io(*key), now.nanos()),
         Event::Poll { now, finished: None } => format!("poll {} none", now.nanos()),
         Event::Poll { now, finished: Some(polled) } => format!(
@@ -166,5 +158,15 @@ pub fn line(event: &Event) -> String {
         Event::Border(key) => outputs::border(key),
         Event::Sound(key) => outputs::sound(key),
         Event::Page(key) => outputs::page(key),
+    }
+}
+
+/// 転送の出し `submit` の行。
+fn submit(ticket: TicketKey, transfer: &Transfer, now: Instant) -> String {
+    let head = format!("submit {} {} {}", io(ticket.io), ticket.part, now.nanos());
+    match transfer {
+        Transfer::Read { file, offset, len } => format!("{head} read {} {offset} {len}", file.0),
+        Transfer::Write { file, offset, data } => format!("{head} write {} {offset} {}", file.0, hex(data.bytes())),
+        Transfer::Resize { file, len } => format!("{head} resize {} {len}", file.0),
     }
 }

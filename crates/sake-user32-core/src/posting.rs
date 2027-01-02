@@ -13,7 +13,7 @@ use kome::{Instant, ThreadId};
 use sake_core::end::{Broken, Case};
 use sake_geom::Point;
 use sake_kernel32_core::codepage::CodePage;
-use sake_winapi::encoding::Encoding;
+use sake_winapi::encoding::{Encoding, Letters};
 use sake_kernel32_core::handles::ThreadIds;
 use sake_save::Save;
 use sake_winapi::args::{Hwnd, MessageNumber, ThreadNumber};
@@ -144,21 +144,21 @@ impl<S> Postal<'_, S> {
 /// HWND_BROADCAST。
 const HWND_BROADCAST: u32 = 0xFFFF;
 
-/// `PostMessageA` と `PostMessageW` (`WIDE` なら W)。
+/// `PostMessageA` と `PostMessageW` (`L` なら W)。
 ///
 /// # 契約
 /// - 拒む: `HWND_BROADCAST`、または [`posting`] の拒むメッセージ
 /// - 後: [`LAST_MESSAGE`] を超える番号は `INVALID_PARAMETER` で FALSE。無効なウィンドウは `INVALID_WINDOW_HANDLE` で FALSE。投函できないメッセージはその最後のエラーで FALSE。他は持ち主のスレッド (0 なら呼んだスレッド) の列へ積んで起こし TRUE @test(a_posted_message_reaches_the_owners_queue) @test(sake::guests postsys::the_default_host_matches_windows) @test(sake::guests msgwide::the_default_host_matches_windows)
-pub struct PostMessage<const WIDE: bool, S>(PhantomData<S>);
+pub struct PostMessage<L, S>(PhantomData<(L, S)>);
 
-impl<const WIDE: bool, S: 'static> Operation for PostMessage<WIDE, S> {
+impl<L: Letters, S: 'static> Operation for PostMessage<L, S> {
     type Args = (Hwnd, MessageNumber, MessageWparam, MessageLparam);
     type State<'a> = Postal<'a, S>;
     type Ask = QueueAsk;
     type Next = Sending;
 
     fn start(state: Postal<'_, S>, args: Self::Args) -> Turn {
-        state.post(if WIDE { Encoding::Wide } else { Encoding::Ansi }, args)
+        state.post(L::ENCODING, args)
     }
 
     fn resume(mut state: Postal<'_, S>, next: Sending, (): ()) -> Turn {
@@ -166,21 +166,21 @@ impl<const WIDE: bool, S: 'static> Operation for PostMessage<WIDE, S> {
     }
 }
 
-/// `PostThreadMessageA` と `PostThreadMessageW` (`WIDE` なら W)。
+/// `PostThreadMessageA` と `PostThreadMessageW` (`L` なら W)。
 ///
 /// # 契約
 /// - 拒む: 投函を測っていない番号
 /// - 後: 番号の範囲を外れれば `ERROR_INVALID_PARAMETER`。捨てる番号は、スレッドが無くても `ERROR_INVALID_WINDOW_HANDLE` で TRUE。番号 `id` のスレッドが無いか、メッセージの列をまだ持たなければ `ERROR_INVALID_THREAD_ID` で FALSE。他は `PostMessage` の NULL 宛てと同じ規則で投函する @test(a_thread_without_a_queue_is_not_posted_to) @test(sake::guests queuestat::the_default_host_matches_windows) @test(sake::guests msgstate::the_default_host_matches_windows)
-pub struct PostThreadMessage<const WIDE: bool, S>(PhantomData<S>);
+pub struct PostThreadMessage<L, S>(PhantomData<(L, S)>);
 
-impl<const WIDE: bool, S: 'static> Operation for PostThreadMessage<WIDE, S> {
+impl<L: Letters, S: 'static> Operation for PostThreadMessage<L, S> {
     type Args = (ThreadNumber, MessageNumber, MessageWparam, MessageLparam);
     type State<'a> = Postal<'a, S>;
     type Ask = QueueAsk;
     type Next = Sending;
 
     fn start(state: Postal<'_, S>, args: Self::Args) -> Turn {
-        state.post_to_thread(if WIDE { Encoding::Wide } else { Encoding::Ansi }, args)
+        state.post_to_thread(L::ENCODING, args)
     }
 
     fn resume(mut state: Postal<'_, S>, next: Sending, (): ()) -> Turn {

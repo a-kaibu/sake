@@ -3,11 +3,11 @@
 use proptest::prelude::*;
 use sake_geom::Point;
 
-use super::{Edge, Spread, Window};
+use super::{Extend, Spread, Window};
 use crate::form::{BGRA, Format, PREMULTIPLIED};
 use crate::image::{Area, Image};
 
-const EDGES: [Edge; 3] = [Edge::Clamp, Edge::Wrap, Edge::Mirror];
+const EDGES: [Extend; 3] = [Extend::Clamp, Extend::Wrap, Extend::Mirror];
 
 proptest! {
     #[test]
@@ -26,7 +26,7 @@ proptest! {
         let Some(mut image) = Image::new([1, 1], format) else { return Err(TestCaseError::fail("too large")) };
         image.paint(Point { x: 0, y: 0 }, pixel);
         let window = Window { origin: [left, 0], area: Area { left: 0, top: 0, right: 3, bottom: 1 } };
-        let made = Spread::Border([Edge::Clamp; 2]).laid(&image, window);
+        let made = Spread::Border([Extend::Clamp; 2]).laid(&image, window);
         let far = Point { x: 2, y: 0 };
         let read = made.and_then(|made| made.color(far));
         prop_assert_eq!(read, Some(pixel));

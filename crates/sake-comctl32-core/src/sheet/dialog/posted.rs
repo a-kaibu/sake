@@ -1,9 +1,10 @@
 //! シートへの頼み (PSM_UNCHANGED・PSM_CANCELTOCLOSE・PSM_SETTITLE・PSM_APPLY・PSM_QUERYSIBLINGS などのメッセージ)。
 
+use sake_winapi::encoding::Encoding;
 use sake_save::Save;
 
 use super::messages::{APPLY_ID, DWLP_MSGRESULT, IDCANCEL, IDOK, PSH_PROPTITLE, PSM_QUERYSIBLINGS};
-use super::{Export, Procedure, Sheets, Target, Told, allocate, call, call_after, closing, created_from, done, give_back, open_of, opening, refused, switching, templates_of, value};
+use super::{Export, Procedure, Sheets, Target, Told, allocate, call, call_after, caption, closing, created_from, done, give_back, open_of, refused, switching, templates_of, value};
 use crate::cases::Comctl32Case;
 use crate::sheet::template;
 
@@ -24,7 +25,7 @@ pub enum Stage {
     /// Cancel のボタンの GetDlgItem が戻った。
     Disabling,
     /// 題名の文字のブロックを取った。
-    Titling { hwnd: u32, wide: bool },
+    Titling { hwnd: u32, encoding: Encoding },
     /// 題名を置いた。
     Titled { block: u32 },
     /// ボタンやブロックの後片付けが済んだ。
@@ -53,9 +54,9 @@ pub(super) fn resumed(state: &Sheets<'_>, stage: Stage, reply: Told) -> Procedur
     match stage {
         Stage::Unchanging | Stage::Disabling => call(Export::Enable, vec![result, 0], Stage::Finished),
         Stage::Named { hwnd } => call(Export::Item, vec![hwnd, IDOK], Stage::Captioning { hwnd, block: result }),
-        Stage::Captioning { hwnd, block } => call(Export::SetWindowText { wide: false }, vec![result, block], Stage::Captioned { hwnd, block }),
+        Stage::Captioning { hwnd, block } => call(Export::SetWindowText { encoding: Encoding::Ansi }, vec![result, block], Stage::Captioned { hwnd, block }),
         Stage::Captioned { hwnd, block } => call_after(vec![(block, "シートの閉じるの文字のブロック")], Target::Export(Export::Item), vec![hwnd, IDCANCEL], Stage::Disabling.into()),
-        Stage::Titling { hwnd, wide } => call(Export::SetWindowText { wide }, vec![hwnd, result], Stage::Titled { block: result }),
+        Stage::Titling { hwnd, encoding } => call(Export::SetWindowText { encoding }, vec![hwnd, result], Stage::Titled { block: result }),
         Stage::Tabbed { hwnd } => call(Export::SetLong, vec![hwnd, DWLP_MSGRESULT, result], Stage::Answered),
         Stage::Queried { hwnd, index, wparam, lparam } => {
             if result != 0 {
@@ -108,16 +109,16 @@ fn tabbed(state: &Sheets<'_>, hwnd: u32) -> Result<super::Sheet, sake_winapi::st
 /// # 契約
 /// - 拒む: ウィザード、番号の題名と、他の様式
 /// - 後: SetWindowText @test(sake::guests sheetmsg::the_default_host_matches_windows)
-pub(super) fn title(state: &mut Sheets<'_>, hwnd: u32, (style, text): (u32, u32), wide: bool) -> Procedure {
+pub(super) fn title(state: &mut Sheets<'_>, hwnd: u32, (style, text): (u32, u32), encoding: Encoding) -> Procedure {
     tabbed(state, hwnd)?;
     if text >> 16 == 0 || style & !PSH_PROPTITLE != 0 {
         return Err(refused(Comctl32Case::SheetMessage));
     }
     if style & PSH_PROPTITLE == 0 {
-        return call(Export::SetWindowText { wide }, vec![hwnd, text], Stage::Finished);
+        return call(Export::SetWindowText { encoding }, vec![hwnd, text], Stage::Finished);
     }
-    let bytes = opening::composed(state, text, wide)?;
-    allocate(Vec::new(), bytes, Stage::Titling { hwnd, wide })
+    let bytes = caption::composed(state, text, encoding)?;
+    allocate(Vec::new(), bytes, Stage::Titling { hwnd, encoding })
 }
 
 /// PSM_APPLY: 適用のボタンと同じく適用し、適用の後の知らせを送らず TRUE を答える (guest/sheetmsg.golden の apply)。

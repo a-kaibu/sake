@@ -10,7 +10,7 @@ use sake_linux_core::ipc::listing;
 use sake_process::space::Object;
 use sake_linux_core::userns::table::{Side, Touching};
 use sake_files::store::Store;
-use sake_linux_core::{net, cmdline, cpuinfo, volume};
+use sake_linux_core::{net, cmdline, cpuinfo};
 use crate::calls::{self, ToldRead};
 use crate::disk::Disk;
 use crate::input::Input;
@@ -30,7 +30,7 @@ use crate::thread::{ProcessState, Thread};
 use sake_linux_core::timens::{self, Shift};
 
 use super::options::{Clocks, Memories};
-use super::report::{report, describe, told_activity, Seen};
+use super::report::{report, describe, Seen};
 use crate::run::table::{Placed, Run, Slot, Task, View};
 use super::{Processes, exit, failure, broken};
 
@@ -184,11 +184,11 @@ impl<M: Machine> Processes<M> {
         queued = queued.saturating_add(self.tasks.queued_by(user));
         let ended = |departed: &Thread, held: &ProcessState, threads: u64| describe((departed, held.number()), held, &Signals::default(), status::Life::Ended, (queued, threads), Seen::of(disk, task.process.number(), held.number()));
         if let Some((view, activity)) = self.lesser(task, process) {
-            return Self::reported(memories, (&view, process), disk, told_activity(activity), (queued, task.process.number())).map(Some);
+            return Self::reported(memories, (&view, process), disk, activity, (queued, task.process.number())).map(Some);
         }
         if process == task.process.number() {
             return match self.leading(task) {
-                Some((view, activity)) => Self::reported(memories, (&view, process), disk, told_activity(activity), (queued, task.process.number())).map(Some),
+                Some((view, activity)) => Self::reported(memories, (&view, process), disk, activity, (queued, task.process.number())).map(Some),
                 None => Ok(task.process.departed.as_ref().map(|departed| ended(departed, &task.process, self.tasks.population(process).saturating_add(2)))),
             };
         }
@@ -199,17 +199,17 @@ impl<M: Machine> Processes<M> {
             Some(Slot::Live(_) | Slot::Lent(_)) => {
                 let leader = self.tasks.leader(process).ok_or(state("スレッドの無いプロセス"))?;
                 let (held, entry) = self.tasks.thread(leader).ok_or(state("スレッドの無いプロセス"))?;
-                Self::reported(memories, (&entry.view(held, self.tasks.population(process)), process), disk, told_activity(entry.activity()), (queued, task.process.number())).map(Some)
+                Self::reported(memories, (&entry.view(held, self.tasks.population(process)), process), disk, entry.activity(), (queued, task.process.number())).map(Some)
             }
         }
     }
 
     /// 終わっていないプロセス `task` の `status` の内容。
-    pub(super) fn reported<S: Store>(memories: &mut Memories<'_, M::Region>, (task, number): (&View<'_, M::Cpu>, u32), disk: &Disk<S>, activity: status::Activity, (queued, reader): (u64, u32)) -> Result<Vec<u8>, End> {
+    pub(super) fn reported<S: Store>(memories: &mut Memories<'_, M::Region>, (task, number): (&View<'_, M::Cpu>, u32), disk: &Disk<S>, activity: Activity, (queued, reader): (u64, u32)) -> Result<Vec<u8>, End> {
         let process = task.process.number();
         let Some((umask, descriptors)) = disk.files.holdings(sake_files::Process(process)) else { return Err(state("生きているプロセスの記述子の表が無い")) };
         let (sizes, text) = memories.of(task.placed.process)?.sizes()?;
-        let activity = if task.process.job.halted().is_some() { status::Activity::Stopped } else { activity };
+        let activity = if task.process.job.halted().is_some() { Activity::Stopped } else { activity };
         let life = status::Life::Alive { activity, umask, descriptors, sizes, text };
         Ok(describe((task.own, number), task.process, task.signals, life, (queued, task.threads), Seen::of(disk, reader, process)))
     }
@@ -248,7 +248,7 @@ impl<M: Machine> Processes<M> {
         let inode = shown_inode(&details.shown);
         let close = if details.close_on_exec { CLOSE_ON_EXEC } else { 0 };
         let flags = calls::status_word(M::ABI, details.opened) | close;
-        let mount = volume::mount_number(calls::volume::mount(details.mounted));
+        let mount = calls::volume::mount_number(details.holder);
         Ok(Some(status::fdinfo(status::Opening { position: details.offset, flags, mount, inode })))
     }
 
