@@ -153,6 +153,45 @@ static void both_sides(const char *label, const char *name) {
     read(" merged", HKCR, name);
 }
 
+/* 上の名前を両方の側に一度作って消し、どちらの側にも無いことが分かる形から始める。 */
+static void forgotten(void) {
+    static const char *const roots[] = { "sakeprobe.u", "sakeprobe.m", "sakeprobe.b", "sakeprobe.new", "sakeprobe.o", "sakeprobe.uo", "sakeprobe.mo" };
+    char path[64];
+    int k, i, n;
+    for (k = 0; k < 7; k++) {
+        n = 0;
+        for (i = 0; CLASSES[i] != 0; i++) {
+            path[n++] = CLASSES[i];
+        }
+        for (i = 0; roots[k][i] != 0; i++) {
+            path[n++] = roots[k][i];
+        }
+        path[n] = 0;
+        RegCloseKey(made(HKCU, path));
+        RegDeleteKeyA(HKCU, path);
+        RegCloseKey(made(HKLM, path));
+        RegDeleteKeyA(HKLM, path);
+    }
+}
+
+/* 一時の計測: 新しい利用者の HKCU\Software\Classes の子の名前。 */
+static void vendors(void) {
+    HANDLE key = 0;
+    char name[128];
+    DWORD i;
+    answered("classes.user.open", RegOpenKeyExA(HKCU, "Software\\Classes", 0, KEY_READ, &key));
+    for (i = 0; i < 64; i++) {
+        DWORD size = sizeof(name);
+        if (RegEnumKeyExA(key, i, name, &size, 0, 0, 0, 0) != 0) {
+            break;
+        }
+        put("classes.user ");
+        put(name);
+        put("\r\n");
+    }
+    RegCloseKey(key);
+}
+
 static void cleared(void) {
     static const char *const names[] = {
         "sakeprobe.u\\onlyuser", "sakeprobe.u", "sakeprobe.m", "sakeprobe.b\\u", "sakeprobe.b\\m", "sakeprobe.b\\s", "sakeprobe.b",
@@ -177,6 +216,7 @@ static void cleared(void) {
         RegDeleteKeyA(HKCU, path);
         RegDeleteKeyA(HKLM, path);
     }
+    forgotten();
 }
 
 /* 列挙の順、重ねたキーの取っ手の下の開き方と作り方、片側を後から作る・消すときの取っ手を見る。 */
@@ -384,6 +424,7 @@ void entry(void) {
     more();
     sides();
     cleared();
+    vendors();
     put("regclasses: end\r\n");
     ExitProcess(42);
 }
