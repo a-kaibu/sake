@@ -10,6 +10,10 @@
 IMPORT HGDIOBJ WINAPI CreateCompatibleBitmap(HDC dc, int width, int height);
 IMPORT BOOL WINAPI DrawFrameControl(HDC dc, RECT *rect, UINT type, UINT state);
 IMPORT HDC WINAPI GetDC(HWND hwnd);
+IMPORT DWORD WINAPI GetTextColor(HDC dc);
+IMPORT DWORD WINAPI GetBkColor(HDC dc);
+IMPORT DWORD WINAPI SetTextColor(HDC dc, DWORD color);
+IMPORT DWORD WINAPI SetBkColor(HDC dc, DWORD color);
 
 #define SIDE 24
 
@@ -17,6 +21,33 @@ IMPORT HDC WINAPI GetDC(HWND hwnd);
 /* 印は黒と白だけで描かれる (システムの色を 9 色とも替えても変わらない、2027-01-02 に CI の実機で確かめた)。 */
 static char letter(DWORD color) {
     return color == 0x00FF00FFu ? '.' : color == 0 ? 'B' : color == 0x00FFFFFFu ? 'W' : '?';
+}
+
+/* DC の文字の色と背景の色を替えたときの画素の色。`T` は文字の色、`G` は背景の色。 */
+static void colored(HDC dc, HBRUSH ground, UINT state) {
+    RECT all = {0, 0, SIDE, SIDE};
+    RECT rect = {1, 1, 14, 14};
+    char line[15 * 15 + 1];
+    int x, y;
+    FillRect(dc, &all, ground);
+    SetTextColor(dc, 0x000000C0u);
+    SetBkColor(dc, 0x0000C000u);
+    DrawFrameControl(dc, &rect, 2, state);
+    for (y = 0; y < 15; y++) {
+        for (x = 0; x < 15; x++) {
+            DWORD color = GetPixel(dc, x, y);
+            line[y * 15 + x] = color == 0x000000C0u ? 'T' : color == 0x0000C000u ? 'G' : letter(color);
+        }
+    }
+    line[15 * 15] = 0;
+    put_value("colored s", state);
+    put(" ");
+    put(line);
+    put_value(" text", GetTextColor(dc));
+    put_value(" bk", GetBkColor(dc));
+    put("\r\n");
+    SetTextColor(dc, 0);
+    SetBkColor(dc, 0x00FFFFFFu);
 }
 
 static void one(HDC dc, HBRUSH ground, UINT type, UINT state, int left, int width, int height) {
@@ -111,6 +142,9 @@ void entry(void) {
     }
     for (i = 0; i < 8; i++) {
         one(dc, ground, 2, MORE[i], 1, 13, 13);
+    }
+    for (i = 0; i < 4; i++) {
+        colored(dc, ground, STATES[i]);
     }
     ExitProcess(42);
 }
