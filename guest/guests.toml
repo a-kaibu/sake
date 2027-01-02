@@ -19519,6 +19519,8 @@ name = "faceweight"
 about = "太さの境目で選ぶ書体を書くゲスト (`guest/faceweight.c`)。"
 golden = true
 behaviors = "none"
+exit = 42
+codepage = 1252
 
 [[guest]]
 name = "dwfiles"
