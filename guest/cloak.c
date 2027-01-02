@@ -14,7 +14,7 @@ IMPORT long WINAPI DwmSetWindowAttribute(HWND hwnd, DWORD attribute, const void 
 IMPORT long WINAPI DwmGetWindowAttribute(HWND hwnd, DWORD attribute, void *value, DWORD size);
 IMPORT HWND WINAPI WindowFromPoint(POINT point);
 
-static HWND over, owned, child;
+static HWND over, owned, child, late, late_child;
 
 static void pump(void) {
     MSG msg;
@@ -49,6 +49,10 @@ static void look(const char *name) {
     state(" over", over);
     state(" owned", owned);
     state(" child.state", child);
+    if (late != NULL) {
+        state(" late", late);
+        state(" late.child", late_child);
+    }
 }
 
 static void cloak(DWORD value) {
@@ -72,6 +76,9 @@ void entry(void) {
     look("shown");
     cloak(1);
     look("cloaked");
+    late = CreateWindowExA(0, "cloak", "late", 0x80000000u, 460, 260, 40, 30, over, NULL, wc.instance, NULL);
+    late_child = CreateWindowExA(0, "cloak", "late.child", 0x50000000u, 10, 10, 30, 30, over, NULL, wc.instance, NULL);
+    look("late");
     cloak(1);
     look("cloaked.twice");
     cloak(0);
