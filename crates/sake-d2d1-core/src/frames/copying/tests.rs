@@ -22,6 +22,12 @@ impl Targets for World {
 }
 
 impl Bitmaps for World {
+    fn surfaced(&self, _: u32) -> Result<bool, Halt> {
+        Ok(false)
+    }
+
+    fn forget(&mut self) {}
+
     fn shape(&self, _at: u32) -> Result<Shape, Halt> {
         Err(refused(D2d1Case::NotObject))
     }

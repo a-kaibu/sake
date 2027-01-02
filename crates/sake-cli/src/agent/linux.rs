@@ -94,9 +94,7 @@ fn program_name(words: &[CString]) -> Result<&CStr, String> {
 pub(crate) fn disk(wall: WallClock, words: &[CString], exe: &[u8], mounts: &[Mount]) -> Result<Disk<InMemory>, String> {
     let name = program_name(words)?;
     let mut disk = home(IDENTITY, wall, Executable { name, contents: exe }).map_err(|failure| format!("ファイルの木を作れない: {failure:?}"))?;
-    for mount in mounts {
-        mount.put(|path, what| disk.host_put(path, what))?;
-    }
+    Mount::put_all(mounts, |path, what| disk.host_put(path, what))?;
     Ok(disk)
 }
 

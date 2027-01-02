@@ -57,6 +57,9 @@ pub fn line(files: &[FontFile], face: SystemFace, logical: &Font, letters: &[Let
     if letters.is_empty() {
         return Ok(Line { ascent: metrics.ascent, height: metrics.height, steps: Vec::new(), letters: Letters::Images(Vec::new()) });
     }
+    if styles::unpainted(found.face) {
+        return Err(SystemError::Unmeasured);
+    }
     if paletted && !found.face.has_strike(ppem) {
         return bilevel::line(files, face, logical, letters);
     }

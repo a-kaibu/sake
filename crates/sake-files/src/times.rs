@@ -1,5 +1,7 @@
 //! ファイルとディレクトリとパイプの時刻。今の時刻は OS の層が [`crate::Files::set_now`] で渡す。
 
+use core::time::Duration;
+
 use crate::Reading;
 
 /// 1970 年 1 月 1 日 0 時 (UTC) からの時刻。
@@ -10,6 +12,33 @@ pub struct Time {
     /// 秒の中のナノ秒 (10 億より小さい)。
     pub nanos: u32,
 }
+
+impl Time {
+    /// 1970 年 1 月 1 日 0 時から `distance` 後の時刻。
+    ///
+    /// # 契約
+    /// - 後: 1970 年からの差が `distance` の時刻。秒が収まらなければ端の値 @test(a_time_keeps_its_distance_from_the_epoch)
+    #[must_use]
+    pub fn after_epoch(distance: Duration) -> Time {
+        Time { seconds: sake_num::Clamped::clamped(distance.as_secs()), nanos: distance.subsec_nanos() }
+    }
+
+    /// 1970 年 1 月 1 日 0 時から `distance` 前の時刻。負の秒で、ナノ秒は 0 以上のまま。
+    ///
+    /// # 契約
+    /// - 後: 1970 年からの差が `distance` の時刻。秒が収まらなければ端の値 @test(a_time_keeps_its_distance_from_the_epoch)
+    #[must_use]
+    pub fn before_epoch(distance: Duration) -> Time {
+        let whole: i64 = sake_num::Clamped::clamped(distance.as_secs());
+        match distance.subsec_nanos() {
+            0 => Time { seconds: whole.saturating_neg(), nanos: 0 },
+            nanos => Time { seconds: whole.saturating_neg().saturating_sub(1), nanos: NANOS.saturating_sub(nanos) },
+        }
+    }
+}
+
+/// 一秒のナノ秒。
+const NANOS: u32 = 1_000_000_000;
 
 /// 時刻の一つへの頼み。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -114,6 +143,18 @@ impl Times {
 mod tests {
     use super::{DAY, Time, Times};
     use crate::Reading;
+
+    proptest::proptest! {
+        #[test]
+        fn a_time_keeps_its_distance_from_the_epoch(seconds in 0_u64..10_000_000_000, nanos in 0_u32..1_000_000_000) {
+            let distance = core::time::Duration::new(seconds, nanos);
+            let wanted = i128::try_from(distance.as_nanos()).unwrap();
+            for (time, wanted) in [(Time::after_epoch(distance), wanted), (Time::before_epoch(distance), wanted.wrapping_neg())] {
+                proptest::prop_assert_eq!(i128::from(time.seconds).wrapping_mul(1_000_000_000).wrapping_add(i128::from(time.nanos)), wanted);
+                proptest::prop_assert!(time.nanos < 1_000_000_000);
+            }
+        }
+    }
 
     /// 続けて読むと、relatime は一日たつまで初めの時刻のまま、strictatime は毎回新しくなる。
     #[test]

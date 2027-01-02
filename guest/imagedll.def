@@ -1,0 +1,3 @@
+LIBRARY imagedll.dll
+EXPORTS
+read_target

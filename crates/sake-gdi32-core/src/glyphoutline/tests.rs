@@ -40,7 +40,7 @@ proptest! {
     fn a_face_is_grayed_only_at_measured_sizes(height in -40i32..-7) {
         let files = msgothic();
         let font = logical(height);
-        let face = system::find(&files, b"MS Gothic", Asked { charset: 0, pitch_and_family: 0 }, CodePage::Japanese).unwrap();
+        let face = system::find(&files, b"MS Gothic", Asked { charset: 0, pitch_and_family: 0, weight: 0, italic: false }, CodePage::Japanese).unwrap();
         let metrics = system::metrics(&files, face, &font).unwrap();
         let found = system::sized(&files, face, &font).unwrap();
         let glyph = found.placed(u32::from(b'A')).unwrap().0;

@@ -37,6 +37,13 @@ pub enum Outcome {
     Await(Await),
     /// プロセスへシグナルを送る。
     Send(Sending),
+    /// `setns`: 記述子 `fd` の名前空間か、pidfd の指すプロセスの `flags` の名前空間に入る。
+    Join {
+        /// 名前空間の記述子か pidfd。
+        fd: i32,
+        /// 種類の旗。
+        flags: u32,
+    },
     /// 番号 `process` のプロセスを指す記述子を開く。
     OpenProcess {
         /// プロセスの番号 (正)。

@@ -2,11 +2,16 @@
 
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
+use sake_winapi::alloc::{Blocks, SoleHeap};
+use sake_winapi::args::{Capacity, Flags};
+use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_num::{Absent, OrAbsent as _};
 
-use super::api::{Call, crack_url, scratch_size};
+use super::api::{Call, Cracking, Scratch, crack_url, internet_crack_url_a, internet_crack_url_w, scratch_size};
+use sake_winapi::portable::{Portable as _, UrlComponentsAt};
+use sake_winapi::step::Answer;
 use sake_winapi::word::Word;
 use super::{Mode, Parsed, crack, file_name, in_place, lenient, strict};
 
@@ -144,15 +149,15 @@ proptest! {
         flags in prop_oneof![Just(0_u32), Just(0x1000_0000), Just(0x8000_0000)],
     ) {
         let mut memory = guest_with(&url, rooms);
-        let call = Call { url: Va::new(URL), length: 0, flags, parts: Va::new(PARTS), width: Word::Narrow };
-        let needed = scratch_size(&mut Guest::sole(&mut memory), call, false);
+        let call = Call { url: Va::new(URL), length: 0, flags, parts: Va::new(PARTS), width: Word::Narrow, kind: Encoding::Ansi };
+        let needed = scratch_size(&mut Guest::sole(&mut memory), call);
         let pointed = rooms.contains(&1) && rooms.iter().any(|&room| room >= 2) && flags != 0;
         let size = u32::try_from(url.len()).map_err(|error| TestCaseError::fail(error.to_string()))?;
         prop_assert_eq!(needed, Ok(pointed.then(|| size.saturating_add(1))));
         let scratch = pointed.then(|| Va::new(0x5000));
         memory.extend((0x5000..0x5100).map(|at| (at, 0)));
         let before: Vec<u32> = memory.keys().copied().collect();
-        let answer = crack_url(Guest::sole(&mut memory), call, false, scratch);
+        let answer = crack_url(Guest::sole(&mut memory), call, scratch);
         prop_assert!(answer.is_ok());
         prop_assert_eq!(memory.keys().copied().collect::<Vec<_>>(), before);
         for (index, room) in (0..6).zip(rooms) {
@@ -163,11 +168,56 @@ proptest! {
 
     /// NULL と W の呼び出しは、呼んだ側の URL の外の入れ物を求めない。NULL は ERROR_INVALID_PARAMETER。
     #[test]
-    fn null_and_wide_calls_need_no_scratch(flags in any::<u32>(), wide in any::<bool>()) {
+    fn null_and_wide_calls_need_no_scratch(flags in any::<u32>(), kind in prop_oneof![Just(Encoding::Ansi), Just(Encoding::Wide)]) {
         let mut memory = guest_with("http://h/", [1, 9, 9, 9, 9, 9]);
-        let call = Call { url: Va::new(0), length: 0, flags, parts: Va::new(PARTS), width: Word::Narrow };
-        prop_assert_eq!(scratch_size(&mut Guest::sole(&mut memory), call, wide), Ok(None));
-        let answer = crack_url(Guest::sole(&mut memory), call, wide, None);
+        let call = Call { url: Va::new(0), length: 0, flags, parts: Va::new(PARTS), width: Word::Narrow, kind };
+        prop_assert_eq!(scratch_size(&mut Guest::sole(&mut memory), call), Ok(None));
+        let answer = crack_url(Guest::sole(&mut memory), call, None);
         prop_assert_eq!(answer.map(|answer| answer.error), Ok(Some(WinError::INVALID_PARAMETER)));
+    }
+}
+
+/// 呼んだプロセスと、取ってある入れ物。
+#[derive(Default)]
+struct Program {
+    heap: SoleHeap,
+    scratch: Option<Scratch>,
+}
+
+impl Cracking for Program {
+    fn heap(&mut self) -> &mut dyn Blocks {
+        &mut self.heap
+    }
+
+    fn scratch(&mut self) -> &mut Option<Scratch> {
+        &mut self.scratch
+    }
+}
+
+proptest! {
+    /// 何度呼んでも入れ物は一つで、求めたホストのポインタはその中の写しを指す。W の呼び出しは入れ物を取らず、同じ場所の字を指す。
+    #[test]
+    fn pointers_stay_in_one_scratch(hosts in prop::collection::vec("[a-z]{1,40}", 1..6)) {
+        let mut program = Program::default();
+        let parts = UrlComponentsAt::from_slot(u64::from(PARTS), Word::Narrow).map_err(|lost| TestCaseError::fail(format!("{lost:?}")))?;
+        for host in hosts {
+            let url = format!("http://{host}/");
+            let wide: Vec<u8> = url.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
+            let rooms = guest_with(&url, [0, 1, 0, 0, 5, 0]);
+            let asked = (Va::new(URL), Capacity(0), Flags(0x1000_0000), parts);
+            program.heap.memory.extend(rooms.clone());
+            prop_assert_eq!(internet_crack_url_a(&mut program, asked)?, Answer::fail(WinError::SUCCESS, 1));
+            let [at, length] = program.heap.guest().words(Va::new(PARTS + 16))?;
+            prop_assert_eq!(program.heap.read(Va::new(at), length), host.as_bytes());
+            let held: Vec<(u32, u32)> = program.heap.blocks.iter().map(|(start, size)| (*start, *size)).collect();
+            prop_assert_eq!(held.len(), 1);
+            prop_assert!(held.iter().all(|(start, size)| at.checked_sub(*start) == Some(7) && *size > length));
+            program.heap.memory.extend(rooms);
+            program.heap.guest().write(Va::new(URL), &wide)?;
+            prop_assert_eq!(internet_crack_url_w(&mut program, asked)?, Answer::fail(WinError::SUCCESS, 1));
+            let pointed: [u32; 2] = program.heap.guest().words(Va::new(PARTS + 16))?;
+            prop_assert_eq!(pointed, [URL + 14, length]);
+            prop_assert_eq!(program.heap.blocks.len(), 1);
+        }
     }
 }

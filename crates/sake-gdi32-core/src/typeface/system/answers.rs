@@ -62,6 +62,7 @@ pub fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> Result<M
             weight: i32::from(if sized.bold { BOLD_WEIGHT } else { found.weight }),
             pitch_and_family: ShellFont::PITCH,
             charset,
+            italic: 0,
             chars: Chars::Measured(ShellFont::CHARS),
         });
     }
@@ -77,6 +78,7 @@ pub fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> Result<M
         weight: i32::from(if sized.bold { BOLD_WEIGHT } else { found.weight }),
         pitch_and_family: pitch_and_family(found.panose, found.fixed_pitch, face.code_page).ok_or(SystemError::Unmeasured)?,
         charset,
+        italic: if styles::italic(found) { 0xFF } else { 0 },
         chars: Chars::Range(found.char_range),
     })
 }

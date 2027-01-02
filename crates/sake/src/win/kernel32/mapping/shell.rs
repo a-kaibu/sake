@@ -69,7 +69,10 @@ impl Sections for Ctx<'_, '_, Kernel32> {
 
     fn handles_closed(&mut self, key: SectionKey) -> Result<(), Halt> {
         match self.dll_mut().mappings.handles_closed(key).map_err(broken)? {
-            Some(unused) => release(self.env(), unused).map_err(stopped),
+            Some(unused) => {
+                let (_, core, env) = self.parts();
+                release(env, &mut core.files, unused).map_err(stopped)
+            }
             None => Ok(()),
         }
     }
@@ -94,6 +97,9 @@ impl Sections for Ctx<'_, '_, Kernel32> {
 /// # 契約
 /// - 後: `from` を裏にする写像の裏の道筋は `to`。前に `to` を裏にしていた写像 (`from` と違うとき) は中身を保ってファイルから離れる (guest/filemapro.golden の move・replace・delete の still) @test(sake::guests filemapro::the_default_host_matches_windows)
 pub fn follow_move(ctx: &mut Ctx<'_, '_, Kernel32>, from: &FoldedPath, to: Option<&FoldedPath>) {
+    if let Some(to) = to {
+        ctx.parts().1.files.image_moved(from, to);
+    }
     let dll = ctx.dll_mut();
     for section in dll.mappings.sections.values_mut() {
         relink(&mut section.file, from, to);

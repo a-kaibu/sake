@@ -9,8 +9,6 @@ pub enum Then {
     Result,
     /// 手続きの結果に関わらず、この値を関数の結果にする。
     Value(u32),
-    /// UnhandledExceptionFilter の呼んだ未処理の例外の関数の答え ([`crate::win::kernel32::exception`])。
-    Unhandled,
     /// 同じ手続きへの決まった呼び出しの列の続き ([`crate::win::series`])。
     Calls(Box<crate::win::series::Calls>),
     /// ゲストのオブジェクトの方法の決まった呼び出しの列の続き ([`crate::win::series`])。
@@ -41,9 +39,9 @@ pub enum Then {
     /// FLS の後始末の関数を順に呼ぶ ([`crate::win::kernel32::fls`])。
     Fls {
         /// 残りの関数と値。
-        pending: Vec<FlsCleanup>,
+        pending: sake_kernel32_core::thread::fls::freeing::Pending,
         /// 呼び終えた後。
-        done: FlsDone,
+        ending: Ending,
     },
 }
 
@@ -58,7 +56,6 @@ impl Then {
             Then::Calls(calls) => calls.guarded(),
             Then::Result
             | Then::Value(_)
-            | Then::Unhandled
             | Then::Methods(_)
             | Then::Leaf(_)
             | Then::Step(_)

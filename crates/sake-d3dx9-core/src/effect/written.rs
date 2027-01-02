@@ -71,6 +71,13 @@ pub enum Record {
     },
     /// オブジェクトの引数への SetRawValue。
     Overwritten(u32),
+    /// 別の効果の引数への呼び出し。記録は呼んだ効果が持ち、適用は持ち主を書く。
+    Foreign {
+        /// 持ち主の効果。
+        on: u32,
+        /// 持ち主への呼び出し。
+        record: Box<Record>,
+    },
 }
 
 impl Record {
@@ -78,8 +85,9 @@ impl Record {
     ///
     /// @test(effect::written::tests::nothing_changes_while_recording)
     #[must_use]
-    pub const fn held(&self) -> Option<u32> {
+    pub fn held(&self) -> Option<u32> {
         match *self {
+            Self::Foreign { ref record, .. } => record.held(),
             Self::Texture(Texture { object, .. }) if object != 0 => Some(object),
             Self::Texture(_) | Self::Words { .. } | Self::Text { .. } | Self::Raw { .. } | Self::Overwritten(_) => None,
         }
@@ -95,6 +103,13 @@ pub enum Placed {
     Same,
     /// 入れ替えて、前のもの (0 は NULL) を返した。
     Swapped(u32),
+}
+
+/// 別の効果から書く間、しまっておく記録の状態。
+#[derive(Debug, Save)]
+pub struct Loan {
+    recording: bool,
+    records: Vec<Record>,
 }
 
 /// 値の語。
@@ -195,6 +210,22 @@ impl Values {
         }
         self.records.push(call);
         None
+    }
+
+    /// 別の効果から書く間、記録するかを呼んだ効果の `recording` にする。
+    ///
+    /// @test(effect::written::tests::a_loan_keeps_what_the_caller_would_record)
+    #[must_use]
+    pub fn lend(&mut self, recording: bool) -> Loan {
+        Loan { recording: core::mem::replace(&mut self.recording, recording), records: core::mem::take(&mut self.records) }
+    }
+
+    /// [`Self::lend`] の前に戻し、その間に記録した呼び出しを返す。
+    ///
+    /// @test(effect::written::tests::a_loan_keeps_what_the_caller_would_record)
+    pub fn give_back(&mut self, Loan { recording, records }: Loan) -> Vec<Record> {
+        self.recording = recording;
+        core::mem::replace(&mut self.records, records)
     }
 
     /// 記録中か。

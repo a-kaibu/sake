@@ -12,6 +12,7 @@ pub mod cert;
 pub mod checksum;
 pub mod digest;
 mod header;
+pub mod nt_header;
 mod opened;
 pub mod tree;
 pub mod undname;

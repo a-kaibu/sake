@@ -249,6 +249,11 @@ static DWORD called_device(void *self, DWORD slot, const char *name, const char 
 #ifdef D3DXFXVALID
     quiet = fx_hidden(slot);
 #endif
+#ifdef D3DXFXCLONE
+    if (self != (void *)&device && !quiet) {
+        put("  [other]\r\n");
+    }
+#endif
 #ifdef D3DXFXMANAGER
     kinds = recorded_kinds(slot, kinds);
 #endif

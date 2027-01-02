@@ -157,6 +157,8 @@ dlls! {
         Ddraw = "ddraw";
         /// DirectInput の 7 までの版。
         Dinput = "dinput";
+        /// 像とシンボルを調べる補助の関数。
+        Dbghelp = "dbghelp";
         /// DirectInput 8。
         Dinput8 = "dinput8";
         /// DNS の名前。

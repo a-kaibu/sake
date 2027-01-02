@@ -205,3 +205,29 @@ pub const fn multiply(width: Width, operands: Operands<u64>) -> (u64, u64) {
     let product = split(join(a & width.mask(), 0).wrapping_mul(join(b & width.mask(), 0)));
     if matches!(width, Width::W64) { (product.high, product.low) } else { (product.low >> 32, product.low & 0xFFFF_FFFF) }
 }
+
+/// CRC-32C (Castagnoli、生成多項式 0x11EDC6F41) のビットを反転した形。
+const CASTAGNOLI: u32 = 0x82F6_3B78;
+
+/// CRC32: `seed` に、幅の値の下のバイトから順に足した CRC。前後の反転はしない。
+///
+/// # 契約
+/// - 後: 値のバイトを GF(2) の多項式の割り算で畳んだ余り @test(bit_manipulation_matches_the_definitions)
+#[must_use]
+pub const fn crc32c(width: Width, seed: u32, value: u64) -> u32 {
+    let mut crc = seed;
+    let mut rest = value;
+    let mut left = width.bytes();
+    while left > 0 {
+        let [byte, ..] = rest.to_le_bytes();
+        crc ^= u32::from_le_bytes([byte, 0, 0, 0]);
+        let mut bit = 0_u8;
+        while bit < 8 {
+            crc = (crc >> 1) ^ if crc & 1 != 0 { CASTAGNOLI } else { 0 };
+            bit = bit.wrapping_add(1);
+        }
+        rest >>= 8;
+        left = left.wrapping_sub(1);
+    }
+    crc
+}

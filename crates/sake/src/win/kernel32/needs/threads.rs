@@ -42,8 +42,8 @@ pub fn running_processes<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> Vec<super::super
 
 /// ExitProcess: Windows と同じく、他のスレッドを終わらせてから、DLL の初期化の関数と TLS の関数を
 /// DLL_PROCESS_DETACH で呼び、`code` で終わる。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, u32) -> Result<Reply, End>)]
-pub fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, code: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &mut Requests, u32) -> Result<Reply, End>)]
+pub fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, requests: &mut Requests<'_, '_>, code: u32) -> Result<Reply, End> {
     let thread = ctx.thread();
     requests.exit_process(ctx.whole(), thread, code)
 }

@@ -20,7 +20,7 @@ proptest! {
     /// 行間と overhang は 0、縦横比は 96。
     #[test]
     fn the_machine_longs_keep_the_measures(height: i16, average: i16) {
-        let metrics = Metrics { height: height.into(), ascent: 0, descent: 0, internal: 0, average: average.into(), maximum: 0, weight: 400, chars: Chars::Measured([0; 4]), pitch_and_family: 0, charset: 0 };
+        let metrics = Metrics { height: height.into(), ascent: 0, descent: 0, internal: 0, average: average.into(), maximum: 0, weight: 400, chars: Chars::Measured([0; 4]), pitch_and_family: 0, italic: 0, charset: 0 };
         let longs = system_longs(&metrics);
         prop_assert_eq!([longs[0], longs[4], longs[5], longs[7]], [i64::from(height), 0, i64::from(average), 400]);
         prop_assert_eq!([longs[8], longs[9], longs[10]], [0, 96, 96]);
