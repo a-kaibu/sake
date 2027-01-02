@@ -18,11 +18,10 @@ int _ismbblead(unsigned int c) {
     return (c >= 0x81 && c <= 0x9F) || (c >= 0xE0 && c <= 0xFC);
 }
 
-int _ismbbtrail(unsigned int c) {
-    c &= 0xFFu;
-    return c >= 0x40 && c <= 0xFC && c != 0x7F;
+void invalid_parameter(void) {
 }
 
+#include "../msvcrt/mbchar.c"
 #include "../msvcrt/mbwide.c"
 #include "../msvcrt/mbwidth.c"
 
