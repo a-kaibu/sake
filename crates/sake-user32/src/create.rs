@@ -94,7 +94,7 @@ fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (ex_style, 
             return super::inherited::listview::create_window(ctx, encoding, args);
         }
         return match system.as_deref().and_then(super::control::child::class_of) {
-            Some(class) => super::control::child::create_child(ctx, args, &class),
+            Some(class) => super::control::child::create_child(ctx, encoding, args, &class),
             None => super::child::create(ctx, encoding, args),
         };
     }
