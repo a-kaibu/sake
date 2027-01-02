@@ -33,7 +33,7 @@ impl Inset {
             x: i64::from(client.left).saturating_sub(i64::from(window.left)),
             y: i64::from(client.top).saturating_sub(i64::from(window.top)),
         };
-        let ((width, _), (inner_width, inner_height)) = (window.size(), client.size());
+        let (Size { width, height: _ }, Size { width: inner_width, height: inner_height }) = (window.size(), client.size());
         Inset { width, offset, size: Size { width: inner_width, height: inner_height } }
     }
 

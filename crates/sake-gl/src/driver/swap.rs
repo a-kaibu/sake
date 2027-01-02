@@ -228,7 +228,7 @@ fn aimed<T: Swapper>(state: &mut Wgl<'_>, turn: Turn, aim: Aim) -> Stepped {
     let seen = state.driver.seen(aim);
     let answer = T::answer(seen, turn.planes).ok_or(Halt::Refused(GlCase::EndedDc.into()))?;
     let turn = Turn { value: answer.value, error: answer.error.map(win_error), ..turn };
-    let (Some(target), Seen::Live { chosen: Some(number), .. }, Aim::Live { size: (width, height), .. }) = (seen.turned(turn.planes), seen, aim) else {
+    let (Some(target), Seen::Live { chosen: Some(number), .. }, Aim::Live { size: Size { width, height }, .. }) = (seen.turned(turn.planes), seen, aim) else {
         return settled::<T>(state, turn);
     };
     state.driver.fit(target, number, Size { width, height });

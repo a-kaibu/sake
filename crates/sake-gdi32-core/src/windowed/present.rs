@@ -73,7 +73,7 @@ impl WindowSurfaces {
         }
         if let Some(layer) = self.frames.get_mut(&root) {
             let (rect, shown) = (layer.rect, layer.take_unshown());
-            if let (Some(pixels), (width, height)) = (shown, rect.size()) {
+            if let (Some(pixels), sake_geom::Size { width, height }) = (shown, rect.size()) {
                 viewer.outputs.push(Output::Border(Box::new(Border { window: root.0, left: rect.left, top: rect.top, width, height, at: viewer.now, shown: Shown::Pixels(pixels) })));
             }
         }

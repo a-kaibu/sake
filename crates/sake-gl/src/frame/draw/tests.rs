@@ -38,7 +38,7 @@ fn plain_images_start_at_the_nearest_pixel() {
 #[test]
 fn only_the_pixels_near_the_limits_are_read() {
     for (origin, zoom) in [(-20.3, 0.7), (40.0, -1.3), (3.0, 1.0), (0.5, 0.01), (2.0, 9.0), (1.0, 0.0)] {
-        let axis = Axis { origin, zoom, upper: true, limits: (2, 9) };
+        let axis = Axis { origin, zoom, upper: true, limits: Size { width: 2, height: 9 } };
         let reach = axis.reach(3000);
         assert!((0..3000).all(|at| reach.contains(&at) || axis.cells(at).is_empty()), "{origin} {zoom}");
         assert!(reach.end <= 3000);

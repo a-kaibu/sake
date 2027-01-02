@@ -93,13 +93,13 @@ fn proceed(movies: &mut Movies, World { now, audible }: World, effects: &mut Eff
 /// # Errors
 ///
 /// 扱わない使い方。
-pub fn aimable(movies: &mut Movies, client: Option<(u32, u32)>) -> Result<(), Halt> {
+pub fn aimable(movies: &mut Movies, client: Option<sake_geom::Size<u32>>) -> Result<(), Halt> {
     let player = player(movies)?;
     if player.stage.is_some() {
         return Err(refused(MciCase::SecondMovieWindow));
     }
     let size = player.movie.size();
-    if client != Some((u32::from(size.width()), u32::from(size.height()))) {
+    if client != Some(sake_geom::Size { width: u32::from(size.width()), height: u32::from(size.height()) }) {
         return Err(refused(MciCase::ScaledMovie));
     }
     Ok(())

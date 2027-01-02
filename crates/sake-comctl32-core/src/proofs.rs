@@ -119,7 +119,7 @@ fn imagelist_handles() {
 fn imagelist_places() {
     let (index, width, height): (u8, u8, u8) = (kani::any(), kani::any(), kani::any());
     let size = [u32::from(width), u32::from(height)];
-    let ((left, top), (wide, high)) = frame(u32::from(index), size);
+    let (Point { x: left, y: top }, Size { width: wide, height: high }) = frame(u32::from(index), size);
     let [x, y, _, _] = cell(u32::from(index), size.into());
     assert!(i64::from(left) == i64::from(x) && i64::from(top) == i64::from(y));
     assert!(wide == i32::from(width) && high == i32::from(height));

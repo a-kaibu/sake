@@ -160,6 +160,6 @@ fn locks<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> locked::State<'a> {
 impl locked::Holds for Windowscodecs {
     fn held(&self, at: u32) -> Option<locked::Held> {
         let Some(Object::Lock(lock)) = self.objects.kind_ref(at) else { return None };
-        Some(locked::Held { size: (lock.size.width, lock.size.height), stride: lock.stride, bytes: lock.bytes, at: lock.at, format: guid_of(lock.format) })
+        Some(locked::Held { size: lock.size, stride: lock.stride, bytes: lock.bytes, at: lock.at, format: guid_of(lock.format) })
     }
 }

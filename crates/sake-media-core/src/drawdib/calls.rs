@@ -126,13 +126,13 @@ pub struct Paint {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Blit {
     /// 写し先の左上。
-    pub to: (i32, i32),
+    pub to: sake_geom::Point<i32>,
     /// 写し先の大きさ。
-    pub size: (i32, i32),
+    pub size: Size<i32>,
     /// 元の左上 (下の行から数える)。
-    pub from: (i32, i32),
+    pub from: sake_geom::Point<i32>,
     /// 元の大きさ。
-    pub source: (i32, i32),
+    pub source: Size<i32>,
     /// 画素の番地。
     pub bits: u32,
     /// BITMAPINFOHEADER の番地。
@@ -174,14 +174,14 @@ impl Operation for DrawDibDraw {
             return Err(other_form());
         }
         let draws = draws(flags.0).ok_or(Halt::Refused(Msvfw32Case::OtherDrawFlags.into()))?;
-        let asked = Place { to: (x.0, y.0), size: (width.0, height.0), from: (xs.0, ys.0), source: (swidth.0, sheight.0) };
+        let asked = Place { to: sake_geom::Point { x: x.0, y: y.0 }, size: Size { width: width.0, height: height.0 }, from: sake_geom::Point { x: xs.0, y: ys.0 }, source: Size { width: swidth.0, height: sheight.0 } };
         let place = placed(asked, image).ok_or_else(other_form)?;
         let set_mode = flags.0 & DDF_SAME_HDC == 0;
-        let empty = place.size.0 == 0 || place.size.1 == 0 || place.source.0 == 0 || place.source.1 == 0;
+        let empty = place.size.width == 0 || place.size.height == 0 || place.source.width == 0 || place.source.height == 0;
         let answer = Answer::new(if image.height < 0 { FALSE } else { TRUE });
         let copy = (image.height >= 0 && draws && !empty).then(|| {
             let bits = if bits.get() == 0 { header.wrapping_add(HEADER) } else { bits };
-            Blit { to: place.to, size: place.size, from: (place.from.0, place.below(image)), source: place.source, bits: bits.get(), header: header.get() }
+            Blit { to: place.to, size: place.size, from: sake_geom::Point { x: place.from.x, y: place.below(image) }, source: place.source, bits: bits.get(), header: header.get() }
         });
         if !set_mode && copy.is_none() {
             return Ok(Step::Done(answer));

@@ -9,6 +9,7 @@ description = "winmm の MCI の計算と時計の処理。ホストも持たな
 
 [dependencies]
 smallvec.workspace = true
+sake-geom.workspace = true
 flux-rs.workspace = true
 kome.workspace = true
 sake-mpeg1.workspace = true

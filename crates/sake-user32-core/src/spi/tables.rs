@@ -1,11 +1,12 @@
 //! guest/spi.golden・spiw.golden から build.rs が作る表と、そこから引く構造と作業の領域。
 
+use sake_geom::Size;
 use sake_host::screen::Screen;
 use sake_winapi::encoding::Encoding;
 use sake_raster::geom::Rect;
 use sake_winapi::error::WinError;
 
-use crate::cascade::{Area, Extent};
+use crate::cascade::Area;
 use crate::mapping::extent;
 
 /// 単純な操作の測った結果。
@@ -64,8 +65,8 @@ pub fn work_area(screen: Screen) -> Option<Rect<i32>> {
 #[must_use]
 pub fn area(screen: Screen) -> Option<Area> {
     let work = work_area(screen)?;
-    let (width, height) = screen.size();
-    Some(Area { screen: Extent { width, height }, work: Extent { width: extent(work).width, height: extent(work).height } })
+    let Size { width, height } = screen.size();
+    Some(Area { screen: Size { width, height }, work: Size { width: extent(work).width, height: extent(work).height } })
 }
 
 /// NONCLIENTMETRICS と、A 版と W 版で違う大きさの構造。

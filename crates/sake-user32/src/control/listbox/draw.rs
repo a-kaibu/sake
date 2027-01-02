@@ -25,7 +25,7 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, brush: Hgd
     let focused = ctx.dll().queues.get(&window.thread).is_some_and(|queue| queue.focus.hwnd() == Some(hwnd));
     let found = standard(ctx.dll(), hwnd)?;
     let marked = focused && found.caret() && !ctx.dll().marks.cues(hwnd).focus;
-    let scene = Scene { list: &found.list, height: found.height, size: sake_geom::Size { width: size.0, height: size.1 }, marked };
+    let scene = Scene { list: &found.list, height: found.height, size, marked };
     let ops: Vec<Op> = strokes(&scene).into_iter().map(|stroke| match stroke {
         Stroke::Back(area) => Op::Brush(area, brush),
         Stroke::Band(area) => Op::Fill(area, rgb(Color::Highlight)),

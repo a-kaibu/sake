@@ -1,10 +1,11 @@
 //! 状態の番号と、面の形と Lock の範囲の証明: 初めの値の語の数、塊の種類の覚える状態、画素の並び、旗、収まる範囲、面の記述。Windows 実機との照合は guest/d3d8state.c と d3d8lock.c の縦断試験。
 
+use sake_raster::geom::Size;
 use super::create::buffers::{Asked, placeable};
 use super::cursor::scaled;
 use super::texture::Form;
 use super::update::Layout;
-use super::device::{Behavior, Extent, behavior, settled_view};
+use super::device::{Behavior, behavior, settled_view};
 use super::image::{Area, LockFlags, Held, Shape, Span, packing, takes_flags};
 use super::shading::{code_tail, declaration_tail};
 use super::state::Key;
@@ -189,7 +190,7 @@ fn d3d8_behaviors() {
 fn d3d8_views() {
     let words: [u32; 6] = kani::any();
     let size: (u32, u32) = (kani::any(), kani::any());
-    let target = Extent { width: size.0, height: size.1 };
+    let target = Size { width: size.0, height: size.1 };
     let [x, y, width, height, near, far] = words;
     let inside = u64::from(x) + u64::from(width) <= u64::from(size.0) && u64::from(y) + u64::from(height) <= u64::from(size.1);
     let settled = settled_view(words, target);

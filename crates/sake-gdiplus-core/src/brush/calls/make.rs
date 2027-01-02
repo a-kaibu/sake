@@ -40,7 +40,7 @@ pub struct Cutting {
     /// 元の画素の番号。
     from: u32,
     /// 長方形の左上。
-    corner: (u32, u32),
+    corner: sake_geom::Point<u32>,
     /// 長方形の幅と高さを持つ、確保できたら `scan0` を入れる写しの並び。
     plane: Plane,
     /// 塗り方。
@@ -112,7 +112,7 @@ fn cut(mut state: State<'_>, Order { image, area, wrap, attributes, out }: Order
     };
     readable(&mut state, &from, (loan.x, loan.y), (width, loan.height))?;
     let plane = Plane { format, width, height: loan.height, stride, scan0: 0 };
-    Ok(Step::Ask(Allocate(vec![bytes]), Cutting { from: key, corner: (loan.x, loan.y), plane, wrap, recolor, flags, clears: loaded && !converted, out: out.get() }))
+    Ok(Step::Ask(Allocate(vec![bytes]), Cutting { from: key, corner: sake_geom::Point { x: loan.x, y: loan.y }, plane, wrap, recolor, flags, clears: loaded && !converted, out: out.get() }))
 }
 
 /// 写す画素の行が全て読めることを、確保を頼む前に確かめる。
@@ -146,13 +146,13 @@ fn finish(mut state: State<'_>, next: Cutting, reply: Option<Vec<u32>>) -> Resul
 }
 
 /// 画素の番号 `from` の `corner` からの長方形を、新しい画素 `plane` へ写した絵。
-fn copy(guest: &mut sake_winapi::guest::Guest<'_>, sheets: &mut Sheets, (from, corner, plane): (u32, (u32, u32), Plane), recolor: Option<Adjust>) -> Result<Image, Halt> {
+fn copy(guest: &mut sake_winapi::guest::Guest<'_>, sheets: &mut Sheets, (from, corner, plane): (u32, sake_geom::Point<u32>, Plane), recolor: Option<Adjust>) -> Result<Image, Halt> {
     let Some(sheet) = sheets.held.get(&from) else { return Err(Halt::Broken(lost())) };
     let source = Side { plane: sheet.plane, corner, palette: sheet.palette.clone() };
     // 番号の絵は番号のまま写し、色はパレットで直す。
     let palette = if plane.format.indexed() { recolored(&source.palette, recolor) } else { Palette::default() };
     let Some(key) = sheets.add(plane, palette.clone(), true) else { return Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())) };
-    let target = Side { plane, corner: (0, 0), palette };
+    let target = Side { plane, corner: sake_geom::Point { x: 0, y: 0 }, palette };
     turn_area(guest, Way::Read, (&source, &target), sake_geom::Size { width: plane.width, height: plane.height })?;
     if let Some(recolor) = recolor.filter(|_| !plane.format.indexed()) {
         for line in 0..plane.height {

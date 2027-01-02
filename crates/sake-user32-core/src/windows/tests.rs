@@ -92,9 +92,9 @@ proptest! {
             for hwnd in (0..4).map(named) {
                 let window = windows.get(&hwnd);
                 prop_assert_eq!(surfaces.origin(Pane::Client(hwnd)), window.map(|window| (window.client().left, window.client().top)));
-                let size = window.filter(|_| windows.shown(hwnd)).map(|window| window.client().size()).filter(|(width, height)| *width > 0 && *height > 0);
+                let size = window.filter(|_| windows.shown(hwnd)).map(|window| window.client().size()).filter(|Size { width, height }| *width > 0 && *height > 0);
                 let layout = surfaces.layout(Pane::Client(hwnd));
-                prop_assert_eq!((layout.width(), layout.height()), size.unwrap_or((0, 0)));
+                prop_assert_eq!(Size { width: layout.width(), height: layout.height() }, size.unwrap_or(Size { width: 0, height: 0 }));
                 let area = windows.child_area(hwnd);
                 prop_assert_eq!(area.is_some(), windows.parent_of(hwnd).is_some());
                 prop_assert!(area.is_none_or(|area| windows.shown(hwnd) || area.is_empty()));

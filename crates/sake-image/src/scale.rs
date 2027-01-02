@@ -195,7 +195,7 @@ impl Scaler {
     /// - 後: 読む源の行の順と、作り方 @test(parts_are_parts_of_the_whole) @test(rows_are_read_in_the_order_of_windows)
     #[must_use]
     pub fn part(&self, shown: Rect, held: &Held) -> Option<Part<'_>> {
-        if shown.size.width == 0 || shown.size.height == 0 || !self.target.holds(shown) {
+        if shown.size.width == 0 || shown.size.height == 0 || !shown.fits(self.target) {
             return None;
         }
         let across = Side { from: self.source.width, to: self.target.width, start: shown.x, count: shown.size.width };

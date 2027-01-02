@@ -31,7 +31,7 @@ use sake_user32_core::redraw::{Resize, redraws_whole};
 /// - 後: `region` とクライアントの重なりが更新の領域にあり、重なりがあれば消去を求める。更新の領域があったかに依らず、重なりがあれば真 @test(sake::guests childseen::the_default_host_matches_windows)
 fn renew(user: &mut User, hwnd: Hwnd, region: &Region) -> Result<bool, End> {
     let window = user.window(hwnd.0).ok_or(state("描き直すウィンドウが無い"))?;
-    let (width, height) = window.client().size();
+    let Size { width, height } = window.client().size();
     let seen = region.offset(sake_user32_core::shapes::backwards(Point { x: window.client().left, y: window.client().top })).intersect(Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) }));
     let paint = user.paints.get_mut(hwnd).ok_or(state("描き直すウィンドウが無い"))?;
     for area in seen.areas() {
@@ -197,8 +197,8 @@ pub(super) struct Before {
 fn redrawn(user: &User, hwnd: Hwnd, before: Size<u32>) -> Result<bool, End> {
     let window = user.window(hwnd.0).ok_or(state("描き直す子が無い"))?;
     let class = user.local.classes.get(&window.atom).ok_or(state("子のクラスが無い"))?.style;
-    let (width, height) = window.client().size();
-    Ok(redraws_whole(Resize { class, before, after: Size { width, height } }))
+    let size = window.client().size();
+    Ok(redraws_whole(Resize { class, before, after: size }))
 }
 
 /// 左上か大きさを `old` から変えた子 `hwnd` の、変わった所を描き直しの要るものにする。画素は左上をそろえて運ぶので、子に新しく要るのは

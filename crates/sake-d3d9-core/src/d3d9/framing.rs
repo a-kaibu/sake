@@ -57,7 +57,7 @@ impl Ask for Request {
 /// - 後: 出す窓 (設定の窓が 0 なら `fallback`) と、その窓のクライアント領域と今の表示モードで決めた設定。設定の窓は渡した語のまま @test(tests::the_window_fills_the_empty_fields)
 fn settle(windows: &Windows, tables: &Tables, asked: Present, fallback: u32) -> Result<(u32, Present), Halt> {
     let window = if asked.window == 0 { fallback } else { asked.window };
-    let (width, height) = windows.get(&Hwnd(window)).ok_or_else(|| refused(D3d9Case::WindowMissing))?.client().size();
+    let sake_raster::geom::Size { width, height } = windows.get(&Hwnd(window)).ok_or_else(|| refused(D3d9Case::WindowMissing))?.client().size();
     let [_, _, _, format] = tables.display_mode;
     Ok((window, asked.settled(Defaults { width, height, format })))
 }

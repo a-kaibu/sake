@@ -17,7 +17,7 @@ fn reading<'a>(cursors: &'a Cursors, made: &'a CaptionIcons) -> Reading<'a> {
 }
 
 fn icon(and: Vec<u8>, xor: Xor) -> Cursor {
-    Cursor { hot: (0, 0), size: (8, 1), and, xor, odd: false }
+    Cursor { hot: sake_geom::Point { x: 0, y: 0 }, size: sake_geom::Size { width: 8, height: 1 }, and, xor, odd: false }
 }
 
 #[test]

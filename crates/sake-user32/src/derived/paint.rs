@@ -338,8 +338,8 @@ pub(crate) fn colored(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, brush: 
             if back != fill {
                 return Err(unsupported(API, User32Case::ControlColorChanged));
             }
-            let (width, height) = window.client().size();
-            write(ctx, hwnd, dc, (Hgdi(brush), text), (width, height))
+            let Size { width, height } = window.client().size();
+            write(ctx, hwnd, dc, (Hgdi(brush), text), Size { width, height })
         }
         // 複数行の欄は、VCL の読むだけの欄の COLOR_BTNFACE も測った (guest/wizmemo.ja-golden の face)。
         Derived::Edit(field) => super::ink::colored(if field.many() { back } else { rgb(Color::Window) }, fill, text),
@@ -352,8 +352,8 @@ pub(crate) fn colored(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, brush: 
 /// # 契約
 /// - 拒む: 変換できない文字、[`super::super::drawtext::wrapped_rows`] と [`needs::draw_look`] の拒むもの
 /// - 後: 塗りと行を描いた @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hgdi, (Hgdi, Rgb), (u32, u32)) -> Result<(), End>)]
-fn write(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, (brush, text): (Hgdi, Rgb), (width, height): (u32, u32)) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hgdi, (Hgdi, Rgb), Size<u32>) -> Result<(), End>)]
+fn write(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, (brush, text): (Hgdi, Rgb), Size { width, height }: Size<u32>) -> Result<(), End> {
     let refuse = || unsupported(API, User32Case::UnmeasuredControlFace);
     let code_page = ctx.core().code_page;
     let window = ctx.dll().window(hwnd.0).ok_or(state("描く文字が無い"))?;
@@ -376,7 +376,7 @@ fn write(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, (brush, text): (Hgdi
 /// - 後: & を解いた文字を黒で、幅と高さの真ん中に書いた @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows) @test(sake::guests japan::wiznext::the_japanese_host_matches_windows)
 fn caption(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<(), End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("描くボタンが無い"))?;
-    let (width, height) = window.client().size();
+    let Size { width, height } = window.client().size();
     let (width, height) = (i64::from(width), i64::from(height));
     let focused = ctx.dll().queues.get(&window.thread).is_some_and(|queue| queue.focus.hwnd() == Some(hwnd));
     let words = super::super::wintext::ansi(ctx, API, &window.text)?;

@@ -96,7 +96,7 @@ impl Operation for CreateBitmapHandle {
         let dib = Dib { bits: mapping.base, mapped: mapping.len, layout, palette: Vec::new() };
         let handle = table.insert_dib(dib).ok_or(Halt::Exhausted(Resource::Objects))?;
         let copy = Plane::upended(Size { width: plane.width, height: plane.height }, mapping.base.get());
-        let sides = (&Side { plane, corner: (0, 0), palette }, &Side { plane: copy, corner: (0, 0), palette: Palette::default() });
+        let sides = (&Side { plane, corner: Point { x: 0, y: 0 }, palette }, &Side { plane: copy, corner: Point { x: 0, y: 0 }, palette: Palette::default() });
         turn_area(&mut state.guest, Way::Read, sides, Size { width: plane.width, height: plane.height })?;
         lay_over(&mut state.guest, &copy, background)?;
         state.guest.write(out, &handle.0.to_le_bytes())?;

@@ -18,11 +18,6 @@ fn painted(pixels: &[u8], range: core::ops::Range<usize>) -> Vec<u8> {
     pixels.get(range).map(<[u8]>::to_vec).absent_with(Absent::Unset, || vec![0; length])
 }
 
-/// 幅と高さの組の大きさ。
-pub(super) const fn sized((width, height): (u32, u32)) -> Size<u32> {
-    Size { width, height }
-}
-
 impl WindowSurfaces {
     /// ウィンドウ `hwnd` のクライアントの画素のうち、バイトの範囲 `range` の写し (子の写しの全体を作らない)。
     ///
@@ -91,7 +86,7 @@ impl WindowSurfaces {
         let window = self.windows.get_mut(&root)?;
         let size = window.client.size();
         let drawn = window.canvas.lend(|canvas| {
-            canvas.resize(Shared::len(sized(size)), 0);
+            canvas.resize(Shared::len(size), 0);
             let Some(shared) = shared else { return draw(canvas) };
             let mut pixels = shared.lift(canvas, 0..Shared::len(shared.size()));
             let drawn = draw(&mut pixels);
@@ -122,7 +117,7 @@ impl WindowSurfaces {
                 let window = self.windows.get_mut(&hwnd)?;
                 let (client, layer) = (window.client, self.frames.get_mut(&hwnd)?);
                 window.canvas.lend(|canvas| {
-                    canvas.resize(Shared::len(sized(client.size())), 0);
+                    canvas.resize(Shared::len(client.size()), 0);
                     layer.write(client, canvas, start, bytes)
                 })?;
                 window.drawn = true;
@@ -142,7 +137,7 @@ impl WindowSurfaces {
     pub fn cover<F: FnMut(usize, usize, &mut [u8])>(&mut self, hwnd: Hwnd, draw: F) -> Option<()> {
         let (root, shared) = self.shared(hwnd)?;
         let window = self.windows.get_mut(&root)?;
-        let shared = shared.absent_with(Absent::Declined, || Shared::whole(sized(window.client.size())));
+        let shared = shared.absent_with(Absent::Declined, || Shared::whole(window.client.size()));
         window.canvas.lend(|canvas| shared.rows(canvas, draw));
         window.drawn = true;
         Some(())

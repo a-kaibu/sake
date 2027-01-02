@@ -17,13 +17,13 @@ pub struct Side {
     /// 画素の並び方。
     pub plane: Plane,
     /// 左上の画素。
-    pub corner: (u32, u32),
+    pub corner: Point<u32>,
     /// 番号の色を決めるパレット。
     pub palette: Palette,
 }
 
 /// 左上 (x, y) の長方形の角。
-const fn corner((x, y): (u32, u32)) -> Corner {
+const fn corner(Point { x, y }: Point<u32>) -> Corner {
     Corner(Point { x, y })
 }
 

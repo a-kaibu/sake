@@ -141,7 +141,7 @@ impl Windows {
         if !clipped && self.child_area(hwnd).is_none() && self.client_shape(hwnd).is_none() && !self.covered(hwnd) {
             return None;
         }
-        let (width, height) = window.client().size();
+        let Size { width, height } = window.client().size();
         Some(self.uncovered(hwnd, Region::rect(Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) }))))
     }
 }

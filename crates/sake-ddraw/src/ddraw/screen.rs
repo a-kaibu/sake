@@ -4,7 +4,6 @@
 //! は、そのまま画面に出る。8 と 16 ビットの表示モードでは、主面の参照の答えが一つ多い。
 
 use sake_ddraw_core::display;
-use sake_raster::geom::Size;
 use sake_raster::surface::plane::{Format, Plane};
 use sake::end::End;
 use sake::guest::host_len;
@@ -38,8 +37,7 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<(), End
         None => sake_ddraw_core::palette::dc::DC_COLORS.iter().map(|color| { let [blue, green, red, _] = color.to_le_bytes(); [red, green, blue, 0] }).collect(),
     };
     let band = read_surface_band(ctx, API_MODE, this, plane.bounds())?;
-    let (width, height) = client.size();
-    let face = Plane::packed(Size { width, height }, Format::Rgb32).ok_or(state("ウィンドウの面の大きさ"))?;
+    let face = Plane::packed(client.size(), Format::Rgb32).ok_or(state("ウィンドウの面の大きさ"))?;
     super::needs::draw_on_window(ctx, hwnd, |window| {
         window.resize(host_len(face.bytes()), 0);
         display::show(window, client, (band.plane, &band.bytes), display::Output { colors: &colours, ramp: ramp.as_deref() }).ok_or(state("主面の画素を画面へ写せない"))

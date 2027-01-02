@@ -6,7 +6,7 @@ use sake_core::end::Broken;
 use sake_gdi32_core::dc::Hgdi;
 use sake_gdi32_core::strip::Grain;
 use sake_gdi32_core::surface::Depth;
-use sake_geom::{Point, Size};
+use sake_geom::Size;
 use sake_save::Save;
 use sake_winapi::args::DataLength;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
@@ -49,8 +49,8 @@ impl Operation for SystemList {
         let made = strips(&mut script, Grain::Section(Depth::Rgb32), true, size, count()?);
         for (index, art) in (0..count()?).zip(ALL) {
             let (corner, extent) = frame(index, size);
-            let cel = Cel { corner: Point { x: corner.0, y: corner.1 }, side: Size { width: extent.0.unsigned_abs(), height: extent.1.unsigned_abs() } };
-            let area = [corner.0, corner.1, extent.0, extent.1];
+            let cel = Cel { corner, side: Size { width: extent.width.unsigned_abs(), height: extent.height.unsigned_abs() } };
+            let area = [corner.x, corner.y, extent.width, extent.height];
             script.push(Cmd::Edit { bitmap: made.image, area, edit: Edit::Art(art, cel) });
             if let Some(mask) = made.mask {
                 script.push(Cmd::Edit { bitmap: mask, area, edit: Edit::ArtMask(art, cel) });

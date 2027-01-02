@@ -111,7 +111,7 @@ const fn default_of(flags: u32) -> Option<Default> {
 /// - 後: (0,0)-(SM_CXSCREEN,SM_CYSCREEN) (guest/desktopwin.golden の window・client) @test(sake::guests desktopwin::the_default_host_matches_windows)
 #[must_use]
 pub const fn screen_rect(screen: Screen) -> Rect<i32> {
-    let (right, bottom) = screen.size();
+    let sake_geom::Size { width: right, height: bottom } = screen.size();
     Rect { left: 0, top: 0, right, bottom }
 }
 

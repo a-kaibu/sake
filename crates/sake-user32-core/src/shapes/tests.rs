@@ -45,7 +45,7 @@ proptest! {
     fn a_rect_is_seen_from_an_origin(rect in rects(), x in -1000..1000_i32, y in -1000..1000_i32) {
         let (at, size) = relative(Point { x, y }, rect);
         prop_assert_eq!((at.x, at.y), (i64::from(rect.left).saturating_sub(i64::from(x)), i64::from(rect.top).saturating_sub(i64::from(y))));
-        prop_assert_eq!((size.width, size.height), (i64::from(rect.size().0), i64::from(rect.size().1)));
+        prop_assert_eq!((size.width, size.height), (i64::from(rect.size().width), i64::from(rect.size().height)));
         prop_assert_eq!((backwards(Point { x, y }).x, backwards(Point { x, y }).y), (i64::from(x).saturating_neg(), i64::from(y).saturating_neg()));
     }
 

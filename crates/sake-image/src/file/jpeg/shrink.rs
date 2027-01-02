@@ -44,17 +44,27 @@ impl Shrink {
         Size { width: size.width.div_ceil(by), height: size.height.div_ceil(by) }
     }
 
+    /// この割合で読んだ `whole` の絵が、幅も高さも `wanted` 以上か。
+    ///
+    /// # 契約
+    /// - 後: `wanted` の絵が収まれば真 @kani(jpegs_shrink_by_halves)
+    #[must_use]
+    pub const fn covers(self, whole: Size, wanted: Size) -> bool {
+        let read = self.size(whole);
+        read.width >= wanted.width && read.height >= wanted.height
+    }
+
     /// `whole` の絵を `wanted` に縮めるとき、Windows の大きさの変換が JPEG を読む割合。
     ///
     /// # 契約
     /// - 後: 縮めた絵が幅も高さも `wanted` 以上の、一番小さい割合。無ければ元の大きさ @kani(jpegs_shrink_by_halves) @test(shrunk_jpegs_match_windows)
     #[must_use]
     pub const fn closest(whole: Size, wanted: Size) -> Shrink {
-        if Shrink::Eighth.size(whole).covers(wanted) {
+        if Shrink::Eighth.covers(whole, wanted) {
             Shrink::Eighth
-        } else if Shrink::Quarter.size(whole).covers(wanted) {
+        } else if Shrink::Quarter.covers(whole, wanted) {
             Shrink::Quarter
-        } else if Shrink::Half.size(whole).covers(wanted) {
+        } else if Shrink::Half.covers(whole, wanted) {
             Shrink::Half
         } else {
             Shrink::Whole

@@ -107,7 +107,7 @@ proptest! {
     fn lengths_are_the_wide_differences(rect in wide()) {
         let [left, top, right, bottom] = sides(rect);
         let (width, height) = (u32::try_from(right.saturating_sub(left).max(0)).unwrap(), u32::try_from(bottom.saturating_sub(top).max(0)).unwrap());
-        prop_assert_eq!(rect.size(), (width, height));
+        prop_assert_eq!(rect.size(), Size { width, height });
         prop_assert_eq!(rect.width(), Some(width).filter(|width| *width != 0));
         prop_assert_eq!(rect.height(), Some(height).filter(|height| *height != 0));
     }
@@ -230,7 +230,8 @@ proptest! {
         let found = rect.relative_to(Point { x, y });
         let expected = (left >= x && top >= y).then(|| (left.abs_diff(x), top.abs_diff(y)));
         prop_assert_eq!(found.map(|part| (part.left, part.top)), expected);
-        prop_assert!(found.is_none_or(|part| (part.right.abs_diff(part.left), part.bottom.abs_diff(part.top)) == rect.size()));
+        let sides = found.map(|part| Size { width: part.right.abs_diff(part.left), height: part.bottom.abs_diff(part.top) });
+        prop_assert!(sides.is_none_or(|sides| sides == rect.size()));
     }
 }
 

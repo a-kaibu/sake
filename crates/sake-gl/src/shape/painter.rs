@@ -59,7 +59,7 @@ impl<'a> Painter<'a> {
     /// - 後: 窓は今の glViewport のもの @test(sake-gl shape::tests::shapes_join_their_vertices)
     #[must_use]
     pub fn new(frame: &'a mut Frame, format: Format, groups: &'a Groups, cloths: Cloths<'a>, slopes: &'a mut Slopes) -> Painter<'a> {
-        let (wide, high) = frame.size();
+        let sake_geom::Size { width: wide, height: high } = frame.size();
         let visible = frame.bounds().within(groups.viewport.area);
         // GL_MULTISAMPLE を切ると、全ての標本が画素の中心で決まる。
         let sample = frame.sample().filter(|_| groups.enables.has(Cap::Multisample));

@@ -1,6 +1,6 @@
 //! 主面への転送: クリッパのウィンドウの面を描き換える。
 
-use sake_raster::geom::{Point, Size};
+use sake_raster::geom::Point;
 use sake_raster::surface::blit::{self, Source, Transfer};
 use sake_raster::surface::plane::{Format, Plane, Rect};
 use sake_winapi::step::Halt;
@@ -41,8 +41,7 @@ pub(super) fn shown(table: &Table, this: u32, to: Rect, seen: Option<Seen>) -> R
     }
     let client = window.client;
     let Some(part) = to.overlap(client) else { return Ok(None) };
-    let (width, height) = client.size();
-    let face = Plane::packed(Size { width, height }, Format::Rgb32).ok_or(broken("ウィンドウの面の大きさ"))?;
+    let face = Plane::packed(client.size(), Format::Rgb32).ok_or(broken("ウィンドウの面の大きさ"))?;
     let corner = Point { x: client.left, y: client.top };
     let part = part.moved_back(corner).ok_or(broken("クライアントの中の矩形"))?;
     Ok(Some(Shown { hwnd: hwnd.0, face, corner, part }))

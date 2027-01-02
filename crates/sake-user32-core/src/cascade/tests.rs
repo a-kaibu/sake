@@ -1,14 +1,15 @@
+use sake_geom::Size;
 use proptest::prelude::{Just, ProptestConfig, Strategy, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
-use super::{Area, Asked, Cascade, Corner, DEFAULT, Extent};
+use super::{Area, Asked, Cascade, Corner, DEFAULT};
 
 /// 1024x768 の画面。作業の領域は下の 48 を除く (guest/cwdefault.golden の screen・work)。
-const XGA: Area = Area { screen: Extent { width: 1024, height: 768 }, work: Extent { width: 1024, height: 720 } };
+const XGA: Area = Area { screen: Size { width: 1024, height: 768 }, work: Size { width: 1024, height: 720 } };
 
-const ALL: Asked = Asked { corner: Corner { left: DEFAULT, top: DEFAULT }, size: Extent { width: DEFAULT, height: DEFAULT } };
+const ALL: Asked = Asked { corner: Corner { left: DEFAULT, top: DEFAULT }, size: Size { width: DEFAULT, height: DEFAULT } };
 
 fn area() -> impl Strategy<Value = Area> {
-    (320..4000i32, 240..3000i32).prop_map(|(width, height)| Area { screen: Extent { width, height }, work: Extent { width, height: height.saturating_sub(40) } })
+    (320..4000i32, 240..3000i32).prop_map(|(width, height)| Area { screen: Size { width, height }, work: Size { width, height: height.saturating_sub(40) } })
 }
 
 fn length() -> impl Strategy<Value = i32> {
@@ -16,7 +17,7 @@ fn length() -> impl Strategy<Value = i32> {
 }
 
 fn asked() -> impl Strategy<Value = Asked> {
-    (length(), length(), length(), length()).prop_map(|(left, top, width, height)| Asked { corner: Corner { left, top }, size: Extent { width, height } })
+    (length(), length(), length(), length()).prop_map(|(left, top, width, height)| Asked { corner: Corner { left, top }, size: Size { width, height } })
 }
 
 /// 既定のウィンドウを `count` 個作ったときの位置の並び。
@@ -34,7 +35,7 @@ fn walk(area: Area, count: usize) -> Vec<i32> {
 #[test]
 fn the_positions_repeat_after_the_last_one_that_fits() {
     assert_eq!(walk(XGA, 9), [26, 26, 52, 78, 104, 130, 156, 26, 26]);
-    assert_eq!(XGA.default_size(), Extent { width: 768, height: 519 });
+    assert_eq!(XGA.default_size(), Size { width: 768, height: 519 });
 }
 
 proptest! {

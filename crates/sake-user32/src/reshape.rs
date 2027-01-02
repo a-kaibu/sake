@@ -49,7 +49,7 @@ pub(super) struct Exposed {
 /// # 契約
 /// - 後: 左上が原点の、幅と高さの同じ矩形 @test(sake::guests formmove::the_default_host_matches_windows)
 fn extent(rect: Rect) -> Area {
-    let (width, height) = rect.size();
+    let Size { width, height } = rect.size();
     Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) })
 }
 

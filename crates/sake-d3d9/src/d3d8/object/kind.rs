@@ -1,5 +1,6 @@
 //! オブジェクトの種類が、core の表と方法に教えること。
 
+use sake_raster::geom::Size;
 use sake_d3d9_core::d3d8::chain::{Chain, Chained};
 use sake::guest::Va;
 use sake_d3d9_core::common::{Dirty, Guid};
@@ -12,7 +13,6 @@ use sake_d3d9_core::d3d8::bound::{Bindable, Binding};
 use sake_d3d9_core::d3d8::buffer::{Buffer, Buffered, INDEX_BUFFER, VERTEX_BUFFER};
 use sake_d3d9_core::d3d8::query::{Pictured, Shaped, Textured};
 use sake_d3d9_core::d3d8::image::{Area, Shape};
-use sake_d3d9_core::d3d8::device::Extent;
 use sake_d3d9_core::d3d8::fixed::{Deviced, Parts};
 use sake_d3d9_core::d3d8::resource::{Container, Described, Resource};
 
@@ -109,9 +109,9 @@ impl Deviced for Kind {
         Some(Parts { state: &mut device.state, clip_status: &mut device.clip_status, palettes: &mut device.palettes, vertex_shaders: &mut device.vertex_shaders, pixel_shaders: &mut device.pixel_shaders, gamma: &mut device.gamma, target: &mut device.target, depth: &mut device.depth, factory: device.factory, creation: device.creation, drawing: &mut device.drawing, blocks: &mut device.blocks, lost: device.lost, cursor: &mut device.cursor })
     }
 
-    fn extent(objects: &Table<Kind>, at: u32) -> Option<Extent> {
+    fn extent(objects: &Table<Kind>, at: u32) -> Option<Size<u32>> {
         let shape = image(objects, at)?.shape;
-        Some(Extent { width: shape.width, height: shape.height })
+        Some(Size { width: shape.width, height: shape.height })
     }
 }
 

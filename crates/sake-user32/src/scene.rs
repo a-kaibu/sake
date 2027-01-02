@@ -139,7 +139,7 @@ fn bar(user: &User, hwnd: Hwnd, window: &Window, stopped: bool) -> Vec<BarEntry>
 fn popup_menu(user: &User, window: &Window, popup: &Popup) -> Element {
     let window_of = popup.hwnd;
     let items = user.menus.get(popup.menu.0).map(|menu| &menu.items[..]).absent(Absent::NotFound, &[]);
-    let (width, height) = user.desktop.screen().size();
+    let sake_geom::Size { width, height } = user.desktop.screen().size();
     let mut children = Vec::new();
     let selected = user.popup_selected(window_of);
     for (position, (item, row)) in (0u32..).zip(items.iter().zip(&popup.rows)) {
@@ -247,7 +247,7 @@ fn reach(user: &User, hwnd: Hwnd, rect: crate::Rect, takes: bool, stopped: bool)
     }
     let middle = |low: i32, high: i32| low.midpoint(high);
     let point = Point { x: middle(rect.left, rect.right), y: middle(rect.top, rect.bottom) };
-    let (width, height) = user.desktop.screen().size();
+    let sake_geom::Size { width, height } = user.desktop.screen().size();
     if point.x < 0 || point.y < 0 || point.x >= width || point.y >= height {
         return Reach::OffScreen;
     }

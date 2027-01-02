@@ -398,7 +398,7 @@ pub(crate) fn progress_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
 pub(crate) fn outline(user: &User, hwnd: Hwnd) -> Result<Area, End> {
     let window = user.window(hwnd.0).ok_or(state("枠を描くコントロールが無い"))?;
     let at = super::family::relative(user, window.family, window.window).ok_or(state("枠を描くコントロールの親が無い"))?;
-    let (width, height) = window.window.size();
+    let Size { width, height } = window.window.size();
     Ok(Area::at(Point { x: i64::from(at.x), y: i64::from(at.y) }, Size { width: i64::from(width), height: i64::from(height) }))
 }
 
@@ -410,7 +410,7 @@ pub(crate) fn outline(user: &User, hwnd: Hwnd) -> Result<Area, End> {
 /// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, &[u16]) -> Result<(i32, Vec<i32>), End>)]
 fn widths(ctx: &mut Ctx<'_, '_, User>, api: &'static str, font: u32, letters: &[u16]) -> Result<(i32, Vec<i32>), End> {
-    let dc = needs::buffer(ctx, (1, 1))?;
+    let dc = needs::buffer(ctx, Size { width: 1, height: 1 })?;
     needs::select_font(ctx, dc, font);
     let (cell, _) = needs::text_cell(ctx, api, dc.0)?;
     let mut widths = Vec::with_capacity(letters.len());

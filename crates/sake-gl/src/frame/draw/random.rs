@@ -10,7 +10,7 @@ use crate::context::Context;
 use crate::pixel::Store;
 
 fn axes() -> impl Strategy<Value = Axis> {
-    (-40.0f64..40.0, prop_oneof![Just(0.0), -4.0f64..4.0], any::<bool>(), 0u32..16, 0u32..16).prop_map(|(origin, zoom, upper, low, more)| Axis { origin, zoom, upper, limits: (low, low.saturating_add(more)) })
+    (-40.0f64..40.0, prop_oneof![Just(0.0), -4.0f64..4.0], any::<bool>(), 0u32..16, 0u32..16).prop_map(|(origin, zoom, upper, low, more)| Axis { origin, zoom, upper, limits: Size { width: low, height: low.saturating_add(more) } })
 }
 
 fn image(format: PixelFormat, width: usize) -> Image {
@@ -20,7 +20,7 @@ fn image(format: PixelFormat, width: usize) -> Image {
 proptest! {
     #[test]
     fn pixels_stay_in_the_limits_and_the_reach(axis in axes(), size in 0u32..48) {
-        let (low, high) = axis.limits;
+        let Size { width: low, height: high } = axis.limits;
         let reach = axis.reach(size);
         for at in 0..size {
             let cells = axis.cells(at);

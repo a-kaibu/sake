@@ -44,7 +44,7 @@ proptest! {
     #[test]
     fn the_paint_draws_the_planes(and in any::<bool>(), xor in any::<bool>(), old in color(), stretch in any::<bool>()) {
         let plane = |bit: bool| vec![if bit { 0xFF_u8 } else { 0 }; 4 * 32];
-        let mono = Mono { size: (32, 32), planes: [plane(and), plane(xor)] };
+        let mono = Mono { size: Size { width: 32, height: 32 }, planes: [plane(and), plane(xor)] };
         let method = if stretch { Method::Stretched { width: 32, height: 32 } } else { Method::Exact { part: Part::Normal } };
         let paint = Paint { dc: 1, x: 0, y: 0, size: Size { width: 32, height: 32 }, art: Art::Kept(Picture::Mono(mono)), method };
         prop_assert_eq!(paint.pixel(Point { x: 3, y: 4 }, old), Some(mono_pixel(Part::Normal, Bits { and, xor }, old)));

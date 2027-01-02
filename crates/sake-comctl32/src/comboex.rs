@@ -48,7 +48,7 @@ impl Carry<Comctl32> for Request {
                 sake_user32::controls::delete(&mut ctx.on::<User>(), sake_gdi32::Hgdi(font));
                 Told::Done
             }
-            Self::Width(hwnd) => Told::Width(sake_user32::screen::client_size(&ctx.under().user, sake::win::args::Hwnd(hwnd.0)).map(|size| size.0)),
+            Self::Width(hwnd) => Told::Width(sake_user32::screen::client_size(&ctx.under().user, sake::win::args::Hwnd(hwnd.0)).map(|size| size.width)),
             Self::Seat { combo, edit } => {
                 let user = &mut ctx.on::<User>();
                 sake_user32::controls::seat(user, sake::win::args::Hwnd(combo.0), combo.1)?;

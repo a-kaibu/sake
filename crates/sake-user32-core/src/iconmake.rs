@@ -120,7 +120,7 @@ fn make(cursors: &mut Cursors, asked: Asked, mask: &Plane, color: Option<Plane>)
     let odd = color.is_none() && crate::masks::is_odd(mask.height);
     let hot = hot_spot(asked.icon, Point { x: asked.x, y: asked.y }, size);
     let xor = color.map(|color| Xor::Solid(color.pixels)).absent(Absent::Unset, Xor::Mono(under));
-    let made = Cursor { hot: (hot.x, hot.y), size: (size.width, size.height), and, xor, odd };
+    let made = Cursor { hot, size, and, xor, odd };
     let handle = if asked.icon { cursors.create_icon(Picture::Indirect(made)) } else { cursors.insert(made) };
     Ok(Step::Done(Answer::new(handle.ok_or(refused(User32Case::CursorHandlesExhausted))?.0)))
 }
@@ -142,7 +142,7 @@ pub fn listed_icon(cursors: &mut Cursors, Faces { mask, color }: Faces) -> Optio
     let size = Size { width: color.width, height: color.height };
     let and = packed_plane(&mask.pixels, size);
     let hot = hot_spot(true, Point { x: 0, y: 0 }, size);
-    let made = Cursor { hot: (hot.x, hot.y), size: (size.width, size.height), and, xor: Xor::Solid(color.pixels), odd: false };
+    let made = Cursor { hot, size, and, xor: Xor::Solid(color.pixels), odd: false };
     cursors.create_icon(Picture::Indirect(made)).map(|handle| handle.0)
 }
 

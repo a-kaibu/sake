@@ -122,8 +122,7 @@ fn show<K: Chained>(state: Presenter<'_, K>, (this, source, target, over, region
     let shape = latch(objects, at)?.0.shape;
     let surface = Size { width: shape.width, height: shape.height };
     let found = windows.get(&window).ok_or_else(|| refused(D3d8Case::WindowMissing))?;
-    let (width, height) = found.client().size();
-    let client = Size { width, height };
+    let client = found.client().size();
     let Some((across, down)) = placed(Presented { source, target, surface, client }) else { return Ok(Step::Done(Answer::new(INVALIDCALL))) };
     let mut covered = false;
     for covering in full.values_mut().filter(|covering| covering.window == chain.window) {
@@ -140,7 +139,7 @@ fn show<K: Chained>(state: Presenter<'_, K>, (this, source, target, over, region
         }
         Paint::Whole { window, pixels }
     } else {
-        Paint::Part { window, part: Part { pixels, surface, across, down, width, covered: Covered::All } }
+        Paint::Part { window, part: Part { pixels, surface, across, down, width: client.width, covered: Covered::All } }
     };
     Ok(Step::Ask(paint, Shown { this: this.0, full: covered }))
 }

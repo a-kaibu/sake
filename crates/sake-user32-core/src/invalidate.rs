@@ -65,7 +65,7 @@ const fn broken(text: &'static str) -> Broken {
 /// # 契約
 /// - 後: クライアントの全体 @test(a_rectangle_is_clipped_to_the_client)
 pub fn client_area(windows: &Windows, hwnd: Hwnd) -> Result<Area, Broken> {
-    let (width, height) = windows.get(&hwnd).ok_or(broken("ウィンドウが無い"))?.client().size();
+    let Size { width, height } = windows.get(&hwnd).ok_or(broken("ウィンドウが無い"))?.client().size();
     Ok(Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) }))
 }
 
@@ -275,8 +275,7 @@ pub fn get_update_rect(mut view: View<'_>, (hwnd, rect, erase): (Hwnd, Va, Bool3
     let (mut bounds, pending) = (paint.update.bounds(), paint.border == Border::Unpainted);
     let window = view.windows.get(&hwnd).ok_or(Halt::Broken(broken("ウィンドウが無い")))?;
     if pending && childframe::barred_window(window) {
-        let (width, height) = window.client().size();
-        let size = Size { width, height };
+        let size = window.client().size();
         bounds = bounds.map(|bounds| childframe::with_bars(bounds, window.style, size));
     }
     if rect.get() != 0 {

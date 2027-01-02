@@ -15,7 +15,7 @@ const LINE: u32 = 0x0de0;
 
 /// 文脈を今のものにしたドライバーと、番地 0x1000 からの画像のあるメモリ。
 fn ready(image: &[u8]) -> (Driver, BTreeMap<u32, u8>) {
-    let (driver, _) = single((4, 4));
+    let (driver, _) = single(sake_geom::Size { width: 4, height: 4 });
     let mut memory: BTreeMap<u32, u8> = (0x1000_u32..).zip(image.iter().copied()).collect();
     memory.extend((0x2000..0x2100).map(|at| (at, 0)));
     (driver, memory)

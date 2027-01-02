@@ -69,7 +69,7 @@ pub(super) fn resume(state: &mut Wgl<'_>, active: Active, replied: Surfaced) -> 
     match (active.wait, replied) {
         (Wait::Aim, Surfaced::Aim(aim)) => {
             // ウィンドウの全体の DC は文脈に付けられない (wglMakeCurrent が止める) ので、大きさを合わせる先にならない。
-            if let Some(Aim::Live { size: (width, height), .. }) = aim {
+            if let Some(Aim::Live { size: Size { width, height }, .. }) = aim {
                 state.driver.fit(target, number, Size { width, height });
             }
             Ok(Some((Surfacing::Cells { dc: Hgdi(active.dc), format: number.format() }, Active { wait: Wait::Cells, ..active })))

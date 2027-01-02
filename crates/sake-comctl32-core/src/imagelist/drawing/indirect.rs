@@ -7,6 +7,7 @@
 //! - dwRop は ILD_ROP と ILD_IMAGE か、ILD_ROP と ILD_MASK (背景の色なし) のときだけ効く。fState は効かない。
 
 use sake_gdi32_core::strip::Stamp;
+use sake_geom::{Point, Size};
 use sake_winapi::args::ImageList;
 use sake_winapi::portable::DrawParamsAt;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
@@ -77,9 +78,9 @@ pub(super) fn request(width: Word, words: &[u32]) -> Option<Asked> {
     };
     // 負の幅は、左上からその幅だけ左の矩形。
     let (wide, across) = (cx.cast_signed().min(0), cx.cast_signed().unsigned_abs());
-    let at = (x.cast_signed().saturating_add(wide), y.cast_signed());
-    let from = (left.cast_signed().saturating_add(wide), top.cast_signed());
-    let job = Job { index, dc, at, size: (across, cy), from, back, fore, style, rop };
+    let at = Point { x: x.cast_signed().saturating_add(wide), y: y.cast_signed() };
+    let from = Point { x: left.cast_signed().saturating_add(wide), y: top.cast_signed() };
+    let job = Job { index, dc, at, size: Size { width: across, height: cy }, from, back, fore, style, rop };
     Some(Asked { list: ImageList(list), job, cx: cx.cast_signed() })
 }
 
@@ -87,8 +88,8 @@ pub(super) fn request(width: Word, words: &[u32]) -> Option<Asked> {
 pub(super) fn unmeasured(job: &Job, cx: i32, list: &List) -> bool {
     let [wide, high] = list.size.map(u32::cast_signed);
     let rest = |asked: u32, from: i32, own: i32| asked == 0 && !(0..own).contains(&from);
-    let negative = (cx < 0 && job.style & (BLEND | OVERLAY) != 0) || job.size.1.cast_signed() < 0;
-    let outside = rest(job.size.0, job.from.0, wide) || rest(job.size.1, job.from.1, high);
+    let negative = (cx < 0 && job.style & (BLEND | OVERLAY) != 0) || job.size.height.cast_signed() < 0;
+    let outside = rest(job.size.width, job.from.x, wide) || rest(job.size.height, job.from.y, high);
     negative || outside || (job.style & ROP != 0 && ropped(job, list))
 }
 

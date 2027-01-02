@@ -15,8 +15,8 @@ use crate::Rect;
 ///
 /// # 契約
 /// - 後: 今の大きさ `now` の中の、前の大きさの外の点。前の更新の領域 `update` も (今の大きさの中だけ) 残る @test(sake::guests fullwin::the_default_host_matches_windows)
-fn exposed(update: &Region, before: (u32, u32), now: (u32, u32)) -> Region {
-    let area = |(width, height): (u32, u32)| [Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) })];
+fn exposed(update: &Region, before: Size<u32>, now: Size<u32>) -> Region {
+    let area = |Size { width, height }: Size<u32>| [Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) })];
     let fresh = combine_scanline(&area(now), &area(before), Mode::Diff);
     let all = combine_scanline(fresh.areas(), update.areas(), Mode::Or);
     combine_scanline(all.areas(), &area(now), Mode::And)
@@ -26,8 +26,8 @@ fn exposed(update: &Region, before: (u32, u32), now: (u32, u32)) -> Region {
 ///
 /// # 契約
 /// - 後: 広がった所を更新の領域に足して消去を求める @test(sake::guests fullwin::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Paint, Rect, (u32, u32)))]
-pub(crate) fn grown(paint: &mut Paint, client: Rect, before: (u32, u32)) {
+#[flux_rs::spec(fn(&mut Paint, Rect, Size<u32>))]
+pub(crate) fn grown(paint: &mut Paint, client: Rect, before: Size<u32>) {
     let now = client.size();
     paint.update.replace(exposed(&paint.update, before, now));
     paint.erase = true;

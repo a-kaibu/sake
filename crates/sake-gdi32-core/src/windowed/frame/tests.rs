@@ -10,7 +10,7 @@ proptest! {
         let window = Rect { left: 10, top: 20, right: 18, bottom: 27 };
         let (left, top) = (left.saturating_add(10), top.saturating_add(20));
         let client = Rect { left, top, right: left.saturating_add(width).min(window.right), bottom: top.saturating_add(height).min(window.bottom) };
-        let (across, down) = client.size();
+        let sake_geom::Size { width: across, height: down } = client.size();
         let mut canvas = vec![0; sake_num::host_len(across.saturating_mul(down).saturating_mul(4))];
         let mut layer = FrameLayer::new(window);
         let all = 0..8 * 7 * 4;

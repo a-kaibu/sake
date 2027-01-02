@@ -31,12 +31,12 @@ proptest! {
         let bits = [1u16, 4, 8, 24, 32][at];
         let header = Header { side, bits };
         let dib: Vec<u8> = (0..header.needed()).map(|i| u8::try_from(i % 251).map_or(0, |byte| byte.wrapping_mul(seed))).collect();
-        let size = (if width == 0 { 32 } else { width }, if height == 0 { 32 } else { height });
+        let size = Size { width: if width == 0 { 32 } else { width }, height: if height == 0 { 32 } else { height } };
         let made = made(&dib, header, Desired(Size { width, height }), false);
         let made = made?;
         prop_assert_eq!(made.size, size);
-        prop_assert_eq!(made.and.len(), plane_len(Size { width: size.0, height: size.1 }));
-        let pixels = usize::try_from(size.0.saturating_mul(size.1))?;
+        prop_assert_eq!(made.and.len(), plane_len(size));
+        let pixels = usize::try_from(size.width.saturating_mul(size.height))?;
         match made.xor {
             Plane::Mono(plane) => prop_assert_eq!((bits, plane.len()), (1, made.and.len())),
             Plane::Color(colors) => prop_assert_eq!(colors.len(), pixels),

@@ -1,5 +1,6 @@
 //! 画像の数を置き、重ねの画像を置く。
 
+use sake_geom::{Point, Size};
 use sake_winapi::args::{ImageList, Index};
 use sake_winapi::step::{Answer, Halt, Step};
 
@@ -56,7 +57,7 @@ impl Begin for SetOverlayImage {
         if image.0 >= list.count || !(1..=OVERLAYS).contains(&number.0) {
             return Ok(Step::Done(Answer::new(FALSE)));
         }
-        let ((x, y), (width, height)) = frame(image.0, list.size);
+        let (Point { x, y }, Size { width, height }) = frame(image.0, list.size);
         let ask = Request::Pixels { api: "ImageList_SetOverlayImage", bitmap: mask, area: [x, y, width, height] };
         Ok(Step::Ask(ask, Next::Overlaid { handle: handle.0, image: image.0, number: number.0 }))
     }

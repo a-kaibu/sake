@@ -136,7 +136,7 @@ impl Driver {
     pub fn fit(&mut self, target: Target, number: Number, size: Size<u32>) {
         let format = number.format();
         match self.surfaces.get_mut(&target).filter(|frame| frame.format() == format) {
-            Some(frame) if frame.size() != (size.width, size.height) => frame.resize(size),
+            Some(frame) if frame.size() != size => frame.resize(size),
             Some(_) => {}
             None => {
                 self.surfaces.insert(target, Frame::new(format, size));

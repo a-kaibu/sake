@@ -69,7 +69,7 @@ pub(crate) fn move_pixels(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: 
     if client.left < screen.left || client.top < screen.top || client.right > screen.right || client.bottom > screen.bottom {
         return Err(unsupported(api, User32Case::ScrollWindowOffScreen));
     }
-    let (width, _) = client.size();
+    let sake_geom::Size { width, height: _ } = client.size();
     let visible = seen(user, api, hwnd)?;
     let done = scrolled(&visible, part, clip, sake_geom::Point { x: by.0, y: by.1 }, &user.paints.get(hwnd).ok_or(state("ずらすウィンドウが無い"))?.update);
     if !done.copy.is_empty() {

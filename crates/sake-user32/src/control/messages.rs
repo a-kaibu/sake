@@ -93,7 +93,7 @@ pub(super) fn static_image(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32
     if ctx.dll().windows.shown(hwnd) {
         return Err(unsupported(API, User32Case::VisibleControlRepaint));
     }
-    let Some((cx, cy)) = super::super::needs::bitmap_size(ctx, sake_gdi32::Hgdi(lparam)) else {
+    let Some(Size { width: cx, height: cy }) = super::super::needs::bitmap_size(ctx, sake_gdi32::Hgdi(lparam)) else {
         return Err(unsupported(API, User32Case::UnmeasuredStaticImage));
     };
     let at = Point { x: window.window.left, y: window.window.top };

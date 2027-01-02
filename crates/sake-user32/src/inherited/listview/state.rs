@@ -22,8 +22,8 @@ pub(super) fn state_of(user: &mut User, hwnd: Hwnd) -> Result<&mut ListView, End
 
 /// 一覧のクライアントの大きさと状態。
 pub(super) fn sized_list<'a>(ctx: &'a mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Size<u32>, &'a mut ListView), End> {
-    let (width, height) = ctx.dll().window(hwnd.0).ok_or(sake::win::state("一覧のウィンドウが無い"))?.client().size();
-    Ok((Size { width, height }, state_of(ctx.dll_mut(), hwnd)?))
+    let size = ctx.dll().window(hwnd.0).ok_or(sake::win::state("一覧のウィンドウが無い"))?.client().size();
+    Ok((size, state_of(ctx.dll_mut(), hwnd)?))
 }
 
 /// 一覧の項目の数。

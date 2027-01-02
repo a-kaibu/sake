@@ -62,7 +62,7 @@ proptest! {
     /// glClear は前の面の全ての行を書き、呼んだリストの中でも同じ。文脈の無いスレッドは何も尋ねない。
     #[test]
     fn a_clear_writes_every_row(width in 1..6_u32, height in 1..6_u32, listed in any::<bool>()) {
-        let (mut driver, aim) = single((width, height));
+        let (mut driver, aim) = single(sake_geom::Size { width, height });
         let mut memory = BTreeMap::new();
         let clear = set(Command::ClearColor([1.0, 1.0, 1.0, 1.0]));
         drop(submit(wgl(&mut driver, &mut memory), clear));
@@ -86,7 +86,7 @@ proptest! {
     /// glDrawPixels は画素を書き、glReadPixels は描く先の行を読んでゲストへ書く。glBitmap はラスタの位置を進める。
     #[test]
     fn images_go_both_ways(width in 1..5_i32, height in 1..5_i32, step in 0..3_i16) {
-        let (mut driver, aim) = single((8, 8));
+        let (mut driver, aim) = single(sake_geom::Size { width: 8, height: 8 });
         let mut memory: BTreeMap<u32, u8> = (0x1000..0x1100).map(|at| (at, 0xff)).collect();
         let args = (Extent(width), Extent(height), GlEnum(RGBA), GlEnum(BYTES), Va::new(0x1000));
         let stepped = Images::<DrawPixels>::start(wgl(&mut driver, &mut memory), args).map_err(drop);
@@ -118,7 +118,7 @@ proptest! {
         let orders = vec![set(color), Order::Clear(COLOR)];
         let mut written = [Vec::new(), Vec::new()];
         for (together, written) in [true, false].into_iter().zip(&mut written) {
-            let ((mut driver, aim), mut memory) = (single((width, height)), BTreeMap::new());
+            let ((mut driver, aim), mut memory) = (single(sake_geom::Size { width, height }), BTreeMap::new());
             if together {
                 let stepped = named(super::run(wgl(&mut driver, &mut memory), orders.clone()));
                 written.extend(drive(&mut driver, &mut memory, aim, stepped));

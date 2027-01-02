@@ -60,14 +60,14 @@ impl Edit {
     /// 位置 `at` の画素 `old` の新しい値。
     #[must_use]
     pub fn pixel(self, at: Cell, old: u32) -> u32 {
-        let point = Point { x: at.x, y: at.y };
+        let point = at;
         match self {
             Self::Zero => 0,
             Self::Cleared => cleared(old),
             Self::Screen => screen(at, old),
-            Self::Art(art, cel) => art.pixel_in(cel.side, cel.corner, point).absent(Absent::Empty, 0),
+            Self::Art(art, cel) => art.pixel_in(cel.side, cel.corner, Point { x: point.x, y: point.y }).absent(Absent::Empty, 0),
             Self::ArtMask(art, cel) => {
-                if art.pixel_in(cel.side, cel.corner, point).is_some() {
+                if art.pixel_in(cel.side, cel.corner, Point { x: point.x, y: point.y }).is_some() {
                     0
                 } else {
                     WHITE
@@ -85,19 +85,19 @@ pub enum Cmd {
         /// 画素の形。
         grain: Grain,
         /// 幅と高さ。
-        size: (u32, u32),
+        size: Size<u32>,
     },
     /// 画素の並びから、32 ビットの装置のビットマップを作る。
     Color {
         /// 幅と高さ。
-        size: (u32, u32),
+        size: Size<u32>,
         /// 画素。
         pixels: Pixels,
     },
     /// 画素の並びから、白黒の装置のビットマップを作る。
     Monochrome {
         /// 幅と高さ。
-        size: (u32, u32),
+        size: Size<u32>,
         /// 画素。
         colors: Vec<Rgb>,
     },
@@ -148,7 +148,7 @@ pub enum Cmd {
         /// 透かす色。
         key: Key,
         /// 幅と高さ。
-        size: (u32, u32),
+        size: Size<u32>,
     },
     /// 色を混ぜる。
     Mix {
@@ -216,7 +216,7 @@ impl Script {
 
     /// ビットマップを作る手順を足し、そのビットマップを返す。
     pub fn make(&mut self, grain: Grain, Size { width, height }: Size<u32>) -> Bitmap {
-        self.made_by(Cmd::Make { grain, size: (width, height) })
+        self.made_by(Cmd::Make { grain, size: Size { width, height } })
     }
 
     /// ビットマップを一つ作る手順 `command` を足し、そのビットマップを返す。
@@ -236,7 +236,7 @@ impl Script {
     /// 手順の後で、大きさ `size` の色の面 `color` とマスク `mask` からアイコンを作る頼みにする。
     #[must_use]
     pub fn faces(self, api: &'static str, size: Size<u32>, color: Bitmap, mask: Bitmap) -> Request {
-        Request::Faces { api, commands: self.commands, size: (size.width, size.height), color, mask }
+        Request::Faces { api, commands: self.commands, size, color, mask }
     }
 
     /// 頼みにする。

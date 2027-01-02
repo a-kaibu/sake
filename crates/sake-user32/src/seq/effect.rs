@@ -126,7 +126,7 @@ pub enum Effect {
         /// ウィンドウ。
         hwnd: Hwnd,
         /// 前のクライアントの幅と高さ。
-        before: (u32, u32),
+        before: sake_geom::Size<u32>,
     },
     /// 様式を替える (WM_STYLECHANGING と WM_STYLECHANGED の間。SetWindowLongA と、システムのクラスの手続きが自分で棒を外す [`crate::derived`])。
     Style {

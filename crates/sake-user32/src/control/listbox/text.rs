@@ -107,7 +107,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (message, wparam,
         LB_GETITEMRECT => {
             let found = standard(ctx.dll(), hwnd)?;
             let (top, height, count) = (found.list.top(), found.height, found.list.items().len());
-            let width = ctx.dll().window(hwnd.0).ok_or(state("一覧のウィンドウが無い"))?.client().size().0;
+            let width = ctx.dll().window(hwnd.0).ok_or(state("一覧のウィンドウが無い"))?.client().size().width;
             let rect = sake_user32_core::listbox::item_rect(Row { index, top }, sake_geom::Size { width, height }).filter(|_| index == 0 || index < count);
             let Some(rect) = rect else { return missing(ctx) };
             let bytes = if ctx.view().sixteen_bit() { sake_user32_core::wow::narrow_rect(rect).to_vec() } else { rect.bytes().to_vec() };

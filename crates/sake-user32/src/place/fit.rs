@@ -39,13 +39,13 @@ pub(crate) enum Fit {
 /// # 契約
 /// - 拒む: 大きさが変わるときに、CS_VREDRAW と CS_HREDRAW の片方だけのクラスなら [`User32Case::FitOtherStyle`]、どちらも無いクラスでどちらかの辺が伸びれば [`User32Case::FitGrown`] (測っていない) @kani(user_fit_size)
 /// - 後: 同じなら `Same`、CS_VREDRAW と CS_HREDRAW のクラスなら `Whole`、他は `Shrunk` @kani(user_fit_size)
-pub(crate) const fn fit(class: u32, old: (u32, u32), new: (u32, u32)) -> Result<Fit, User32Case> {
-    if new.0 == old.0 && new.1 == old.1 {
+pub(crate) const fn fit(class: u32, old: sake_geom::Size<u32>, new: sake_geom::Size<u32>) -> Result<Fit, User32Case> {
+    if new.width == old.width && new.height == old.height {
         return Ok(Fit::Same);
     }
     match sake_user32_core::masks::Mask(CS_REDRAW).kept(class) {
         CS_REDRAW => Ok(Fit::Whole),
-        0 if new.0 > old.0 || new.1 > old.1 => Err(User32Case::FitGrown),
+        0 if new.width > old.width || new.height > old.height => Err(User32Case::FitGrown),
         0 => Ok(Fit::Shrunk),
         _ => Err(User32Case::FitOtherStyle),
     }
@@ -73,7 +73,7 @@ pub fn fit_client(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, si
     let [width, height] = size.map(u32::cast_signed);
     let insets = window_insets(api, super::super::frame::era(api, ctx.core())?, window, ctx.dll().roles.of(hwnd))?;
     let asked = insets.window(Rect { left: 0, top: 0, right: width, bottom: height });
-    let (cx, cy) = asked.size();
+    let sake_geom::Size { width: cx, height: cy } = asked.size();
     let (cx, cy) = (cx.cast_signed(), cy.cast_signed());
     let old = window.window;
     let target = resized(old, sake_geom::Size { width: cx, height: cy });

@@ -126,7 +126,7 @@ impl Carry<Dxgi> for Screen {
             },
             Screen::Enter(window, entry) => return needs::screen_entry(ctx, "sake::Occupy", vec![window.0, u32::from(entry == Entry::Opened)], keep).map(Carried::Later),
             Screen::Display => {
-                let (width, height) = needs::screen(ctx).size();
+                let sake_geom::Size { width, height } = needs::screen(ctx).size();
                 Seen::Window { visible: true, size: [width, height] }
             }
             Screen::Leave { window, restore } => {

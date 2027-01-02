@@ -18,13 +18,7 @@ pub use paste::{Columns, copy_row, last_mask, paste_row};
 use paste::{mirrored_line, pack, spread};
 
 /// 絵の大きさ (画素)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Size {
-    /// 幅。
-    pub width: u32,
-    /// 高さ。
-    pub height: u32,
-}
+pub type Size = sake_geom::Size<u32>;
 
 /// 絵の中の矩形 (画素)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -46,6 +40,25 @@ pub struct Turn {
 }
 
 impl Rect {
+    /// 大きさ `size` の絵に収まるか。
+    ///
+    /// # 契約
+    /// - 後: 矩形の右端と下端が絵の中なら真 @kani(inner_rectangles_stay_inside)
+    #[must_use]
+    pub const fn fits(self, size: Size) -> bool {
+        // 右端 = x + 幅 が桁あふれしないよう、残りの幅と比べる。
+        self.x <= size.width && self.size.width <= size.width.wrapping_sub(self.x) && self.y <= size.height && self.size.height <= size.height.wrapping_sub(self.y)
+    }
+
+    /// 絵全体の矩形。
+    ///
+    /// # 契約
+    /// - 後: 左上が 0 の、絵の大きさの矩形 @test(turns_match_the_measured_pictures)
+    #[must_use]
+    pub const fn whole(size: Size) -> Rect {
+        Rect { x: 0, y: 0, size }
+    }
+
     /// この矩形の中の矩形 `inner` (この矩形の左上からの位置) を、この矩形と同じ絵の位置にする。
     ///
     /// # 契約
@@ -53,40 +66,10 @@ impl Rect {
     /// - 後: この矩形に収まる矩形 @kani(inner_rectangles_stay_inside)
     #[must_use]
     pub fn part(self, inner: Rect) -> Option<Rect> {
-        if !self.size.holds(inner) {
+        if !inner.fits(self.size) {
             return None;
         }
         Some(Rect { x: self.x.checked_add(inner.x)?, y: self.y.checked_add(inner.y)?, size: inner.size })
-    }
-}
-
-impl Size {
-    /// 絵が矩形を収めるか。
-    ///
-    /// # 契約
-    /// - 後: 矩形の右端と下端が絵の中なら真 @kani(inner_rectangles_stay_inside)
-    #[must_use]
-    pub const fn holds(self, rect: Rect) -> bool {
-        // 右端 = x + 幅 が桁あふれしないよう、残りの幅と比べる。
-        rect.x <= self.width && rect.size.width <= self.width.wrapping_sub(rect.x) && rect.y <= self.height && rect.size.height <= self.height.wrapping_sub(rect.y)
-    }
-
-    /// 絵全体の矩形。
-    ///
-    /// # 契約
-    /// - 後: 左上が 0 の、この大きさの矩形 @test(turns_match_the_measured_pictures)
-    #[must_use]
-    pub const fn full(self) -> Rect {
-        Rect { x: 0, y: 0, size: self }
-    }
-
-    /// 幅も高さも `other` 以上か。
-    ///
-    /// # 契約
-    /// - 後: `other` の絵が収まれば真 @kani(jpegs_shrink_by_halves)
-    #[must_use]
-    pub const fn covers(self, other: Size) -> bool {
-        self.width >= other.width && self.height >= other.height
     }
 }
 

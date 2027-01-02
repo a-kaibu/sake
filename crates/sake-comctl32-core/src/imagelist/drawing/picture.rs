@@ -22,7 +22,7 @@ pub(super) struct Picture {
     /// ビットマップ。
     pub bitmap: Bitmap,
     /// 左上。
-    pub at: (i32, i32),
+    pub at: Point<i32>,
     /// どう用意したか。
     pub made: Made,
 }
@@ -55,13 +55,12 @@ pub const fn blend_kept(blend: Option<Blend>, fore: u32, share: Share) -> Option
 }
 
 /// 帯の大きさ `strip` の、位置 `from` から始まる大きさ `size` の矩形の、帯に入る部分の大きさ。
-pub(super) fn kept(strip: (u32, u32), from: (i32, i32), size: (i32, i32)) -> (i32, i32) {
-    let Size { width, height } = inside(Point { x: from.0, y: from.1 }, Size { width: size.0, height: size.1 }, Size { width: strip.0, height: strip.1 });
-    (width, height)
+pub(super) fn kept(strip: Size<u32>, from: Point<i32>, size: Size<i32>) -> Size<i32> {
+    inside(from, size, strip)
 }
 
 /// 負でない大きさ。
-pub(super) fn positive((width, height): (i32, i32)) -> Size<u32> {
+pub(super) fn positive(Size { width, height }: Size<i32>) -> Size<u32> {
     Size { width: width.max(0).cast_unsigned(), height: height.max(0).cast_unsigned() }
 }
 
@@ -74,10 +73,10 @@ fn spared(script: &mut Script, plan: &Plan<'_>, fore: u32) -> Picture {
     let Plan { list, job, size, survey, fresh } = *plan;
     let from = job.corner(list);
     let (to, _) = frame(list.count, list.size);
-    let fits = [from, to].into_iter().all(|(x, y)| holds(Point { x, y }, Size { width: size.0, height: size.1 }, Size { width: survey.image.0, height: survey.image.1 }));
+    let fits = [from, to].into_iter().all(|at| holds(at, size, survey.image));
     let image = Bitmap::Held(list.image);
     if !fits && fore == CLR_NONE && fresh {
-        script.push(Cmd::Edit { bitmap: image, area: [to.0, to.1, size.0, size.1], edit: Edit::Zero });
+        script.push(Cmd::Edit { bitmap: image, area: [to.x, to.y, size.width, size.height], edit: Edit::Zero });
     }
     if fore == CLR_NONE && let Some(mask) = list.mask {
         script.push(Cmd::Tint { bitmap: image, mask: Bitmap::Held(mask), place: Place { to, size, from }, color: under(CLR_NONE) });
@@ -97,12 +96,12 @@ fn tabled(script: &mut Script, plan: &Plan<'_>, blend: Option<Blend>) -> Picture
     let from = job.corner(list);
     let bitmap = script.make(Grain::Screen, positive(size));
     if let Some(Blend { fore, share }) = blend {
-        let part = Place { to: (0, 0), size: kept(survey.image, from, size), from };
+        let part = Place { to: Point { x: 0, y: 0 }, size: kept(survey.image, from, size), from };
         let color = if fore == CLR_NONE { WHITE } else { under(fore) };
         stamp(script, bitmap, Bitmap::Held(list.image), part, Stamp::Copy);
-        script.push(Cmd::Mix { bitmap, place: Place { from: (0, 0), ..part }, other: Some(color), share });
+        script.push(Cmd::Mix { bitmap, place: Place { from: Point { x: 0, y: 0 }, ..part }, other: Some(color), share });
     }
-    Picture { bitmap, at: (0, 0), made: Made::Mixed }
+    Picture { bitmap, at: Point { x: 0, y: 0 }, made: Made::Mixed }
 }
 
 /// 画像を前の色 `fore` (CLR_NONE なら無し) と混ぜた画像を作る。覚える色表があれば、それも返す。
@@ -120,7 +119,7 @@ pub(super) fn blended(script: &mut Script, plan: &Plan<'_>, fore: u32) -> Result
     // 前の色が無ければ、並びの背景の色 (無ければ黒) を置く。
     let color = under(if fore == CLR_NONE { list.background } else { fore });
     let into = script.make(list.grain, positive(size));
-    let area = [from.0, from.1, size.0, size.1];
+    let area = [from.x, from.y, size.width, size.height];
     script.push(Cmd::Speckle { into, image: Bitmap::Held(list.image), mask: list.mask.map(Bitmap::Held), area, color });
-    Ok((Picture { bitmap: into, at: (0, 0), made: Made::Speckled }, None))
+    Ok((Picture { bitmap: into, at: Point { x: 0, y: 0 }, made: Made::Speckled }, None))
 }

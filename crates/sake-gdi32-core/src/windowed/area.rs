@@ -14,7 +14,7 @@ use crate::window::screen_from;
 /// - 拒む: 大きさが 0 か大きすぎれば `None`
 /// - 後: `client` の大きさの、上から下への行の 32 ビットの面の並び @test(the_gui_scenario_matches_windows)
 pub(super) fn layout_of(client: Rect<i32>) -> Option<Layout> {
-    let (width, height) = client.size();
+    let Size { width, height } = client.size();
     let width = i32::try_from(width).ok()?;
     let height = i32::try_from(height).ok()?;
     Layout::new(Size { width, height: height.checked_neg()? }, Depth::Rgb32)
@@ -88,8 +88,8 @@ impl WindowSurfaces {
     #[must_use]
     fn screen_area(&self, pane: Pane) -> Option<Area> {
         let (left, top) = self.origin(pane)?;
-        let (width, height) = self.screen.size();
-        Some(screen_from(Point { x: left, y: top }, Size { width, height }))
+        let size = self.screen.size();
+        Some(screen_from(Point { x: left, y: top }, size))
     }
 
     /// 領域 `region` (ウィンドウ `hwnd` のクライアントの座標) の、画面に入る所。ウィンドウの DC も BeginPaint の更新の矩形も画面から

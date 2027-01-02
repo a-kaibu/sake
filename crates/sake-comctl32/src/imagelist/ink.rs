@@ -47,22 +47,22 @@ impl Made {
 fn step(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, made: &mut Made, command: Cmd) -> Result<(), End> {
     match command {
         Cmd::Make { grain, size } => made.0.push(needs::make_strip(ctx, api, grain, size)?),
-        Cmd::Color { size, pixels } => made.0.push(needs::color_bitmap(ctx, size.0, size.1, pixels)?),
-        Cmd::Monochrome { size, colors } => made.0.push(needs::mask_bitmap(ctx, size.0, size.1, sake_gdi32::packed::Pixels { colors, spare: None })?),
+        Cmd::Color { size, pixels } => made.0.push(needs::color_bitmap(ctx, size.width, size.height, pixels)?),
+        Cmd::Monochrome { size, colors } => made.0.push(needs::mask_bitmap(ctx, size.width, size.height, sake_gdi32::packed::Pixels { colors, spare: None })?),
         Cmd::Stamp { onto, source, place, stamp } => needs::stamp_strip(ctx, api, made.side(onto)?, made.side(source)?, place, stamp)?,
         Cmd::CopyAll { onto, source } => {
             let (onto, source) = (made.of(onto)?, made.of(source)?);
-            let (width, height) = needs::strip_size(ctx, api, source)?;
-            let ((..), size) = frame(0, [width, height]);
-            needs::stamp_strip(ctx, api, Side::Bitmap(onto), Side::Bitmap(source), Place { to: (0, 0), size, from: (0, 0) }, Stamp::Copy)?;
+            let sake_geom::Size { width, height } = needs::strip_size(ctx, api, source)?;
+            let (_, size) = frame(0, [width, height]);
+            needs::stamp_strip(ctx, api, Side::Bitmap(onto), Side::Bitmap(source), Place { to: sake_geom::Point { x: 0, y: 0 }, size, from: sake_geom::Point { x: 0, y: 0 } }, Stamp::Copy)?;
         }
         Cmd::Tint { bitmap, mask, place, color } => needs::tint_strip(ctx, api, made.of(bitmap)?, made.of(mask)?, place, color)?,
         Cmd::Edit { bitmap, area, edit } => needs::edit_strip(ctx, api, made.of(bitmap)?, area, |x, y, old| edit.pixel(Cell { x, y }, old))?,
         Cmd::Key { image, mask, key, size } => {
             let (image, mask) = (made.of(image)?, made.of(mask)?);
-            let area = [0, 0, size.0.cast_signed(), size.1.cast_signed()];
+            let area = [0, 0, size.width.cast_signed(), size.height.cast_signed()];
             let pixels = needs::strip_pixels(ctx, api, image, area)?;
-            let hidden = Hidden::new(size.0, &pixels, key).ok_or_else(|| state("左上の画素"))?;
+            let hidden = Hidden::new(size.width, &pixels, key).ok_or_else(|| state("左上の画素"))?;
             needs::edit_strip(ctx, api, mask, area, |x, y, old| if hidden.at(Cell { x, y }) { sake_comctl32_core::imagelist::ink::WHITE } else { old })?;
             needs::edit_strip(ctx, api, image, area, |x, y, old| if hidden.at(Cell { x, y }) { 0 } else { old })?;
         }
@@ -112,10 +112,10 @@ pub(super) fn perform(ctx: &mut Ctx<'_, '_, Comctl32>, request: Request) -> Resu
             for command in commands {
                 step(ctx, api, &mut made, command)?;
             }
-            let area = [0, 0, size.0.cast_signed(), size.1.cast_signed()];
+            let area = [0, 0, size.width.cast_signed(), size.height.cast_signed()];
             let plane = |ctx: &mut Ctx<'_, '_, Comctl32>, bitmap| -> Result<Plane, End> {
                 let pixels = needs::strip_pixels(ctx, api, made.of(bitmap)?, area)?;
-                Ok(Plane { width: size.0, height: size.1, pixels: pixels.into_iter().map(|pixel| pixel.ok_or_else(|| state("面の画素"))).collect::<Result<_, End>>()? })
+                Ok(Plane { width: size.width, height: size.height, pixels: pixels.into_iter().map(|pixel| pixel.ok_or_else(|| state("面の画素"))).collect::<Result<_, End>>()? })
             };
             let faces = Faces { mask: plane(ctx, mask)?, color: plane(ctx, color)? };
             let icon = needs::icon_of_faces(ctx, faces).ok_or(End::Limit(kome::Resource::Objects))?;

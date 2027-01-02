@@ -117,7 +117,7 @@ impl Plan {
         let from = Rect { x: flipped(turn.across(), under.width, x, width), y: flipped(turn.down(), under.height, y, height), size: Size { width, height } };
         let way = if !turn.swaps() {
             Way::InPlace
-        } else if from != under.full() {
+        } else if from != Rect::whole(under) {
             Way::Whole
         } else if matches!(format.bits(), 8 | 16 | 32) && under.width >= BAND {
             Way::Banded

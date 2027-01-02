@@ -84,7 +84,7 @@ pub enum Aim {
         /// 色のビット数。
         depth: u32,
         /// 描く先の幅と高さ。
-        size: (u32, u32),
+        size: sake_geom::Size<u32>,
     },
     /// DeleteDC で消した DC か、破棄したウィンドウの DC。
     Ended,
@@ -209,7 +209,7 @@ pub enum Usage {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Link {
     /// 描く先につなぐ (描く先と、その幅と高さ)。
-    To(Target, (u32, u32)),
+    To(Target, sake_geom::Size<u32>),
     /// つながずに答える。
     Refused(Answer),
     /// 測っていない組 (ウィンドウの文脈とメモリ DC、またはその逆)。

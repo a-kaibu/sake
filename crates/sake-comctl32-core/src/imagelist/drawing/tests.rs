@@ -36,7 +36,7 @@ proptest! {
     #[test]
     fn drawing_leaves_no_bitmap(
         grain in grain(), mask: bool, count in 1..6_u32, index in 0..8_u32, style in 0..0x40_u32, back in colour(), fore in colour(),
-        size in (0..40_u32, 0..40_u32), holds: bool, strip in (16..80_u32, 16..80_u32), dc in 0..3_u32,
+        size in (0..40_u32, 0..40_u32), holds: bool, strip in [16..80_u32, 16..80_u32].prop_map(sake_geom::Size::from), dc in 0..3_u32,
     ) {
         let mut world = World::default();
         world.survey = Survey { image: strip, mask: strip, holds, highlight: 0x00C0_0000 };
@@ -80,8 +80,8 @@ proptest! {
         let job = asked.map(|Asked { job, .. }| job);
         prop_assert_eq!(job.map(|job| (job.index, job.dc, job.back, job.fore, job.style, job.rop)), Some((index, dc, back, fore, style, rop)));
         let shift = cx.cast_signed().min(0);
-        prop_assert_eq!(job.map(|job| job.size), Some((cx.cast_signed().unsigned_abs(), cy)));
-        prop_assert_eq!(job.map(|job| (job.at, job.from)), Some(((x.cast_signed().saturating_add(shift), y.cast_signed()), (left.cast_signed().saturating_add(shift), top.cast_signed()))));
+        prop_assert_eq!(job.map(|job| job.size), Some(sake_geom::Size { width: cx.cast_signed().unsigned_abs(), height: cy }));
+        prop_assert_eq!(job.map(|job| (job.at, job.from)), Some((sake_geom::Point { x: x.cast_signed().saturating_add(shift), y: y.cast_signed() }, sake_geom::Point { x: left.cast_signed().saturating_add(shift), y: top.cast_signed() })));
         let bytes = u32::try_from(words.len()).map(|count| count.saturating_mul(4));
         prop_assert_eq!(bytes, Ok(sizes(width).short));
         prop_assert_eq!(request(width, &words[..words.len().saturating_sub(1)]), None);
@@ -93,9 +93,9 @@ proptest! {
     #[test]
     fn cuts_without_a_rop_are_measured(side in (1..64_u32, 1..64_u32), size in (1..64_u32, 1..64_u32), from in (-8..8_i32, -8..8_i32), style in 0..0x40_u32) {
         let list = List { size: side.into(), ..listed(1, Grain::Screen, true) };
-        let job = Job { size, from, style: style & !0x40, ..Job::clear(0, Spot { dc: 1, at: (0, 0) }) };
+        let job = Job { size: sake_geom::Size { width: size.0, height: size.1 }, from: sake_geom::Point { x: from.0, y: from.1 }, style: style & !0x40, ..Job::clear(0, Spot { dc: 1, at: sake_geom::Point { x: 0, y: 0 } }) };
         prop_assert!(!unmeasured(&job, 1, &list));
-        let negative = Job { size: (size.0, u32::MAX), ..job };
+        let negative = Job { size: sake_geom::Size { width: size.0, height: u32::MAX }, ..job };
         prop_assert!(unmeasured(&negative, 1, &list));
     }
 
@@ -105,7 +105,7 @@ proptest! {
         prop_assume!(transfer_of(rop).is_none());
         let list = listed(1, Grain::Screen, true);
         let style = if image { 0x60 } else { 0x40 };
-        let job = Job { style, rop, ..Job::clear(0, Spot { dc: 1, at: (0, 0) }) };
+        let job = Job { style, rop, ..Job::clear(0, Spot { dc: 1, at: sake_geom::Point { x: 0, y: 0 } }) };
         prop_assert_eq!(unmeasured(&job, 0, &list), image);
     }
 
@@ -114,7 +114,7 @@ proptest! {
     fn clear_drawing(index in 0..3_u32) {
         let mut world = World::default();
         world.lists.insert(HANDLE, List { background: 0x0012_3456, ..listed(2, Grain::Section(Depth::Rgb32), true) });
-        let step = begin(&world.view(), "ImageList_Draw", ImageList(HANDLE), Job::clear(index, Spot { dc: 3, at: (0, 0) }));
+        let step = begin(&world.view(), "ImageList_Draw", ImageList(HANDLE), Job::clear(index, Spot { dc: 3, at: sake_geom::Point { x: 0, y: 0 } }));
         if index < 2 {
             prop_assert!(matches!(step, Ok(Step::Ask(..))));
             if let Ok(Step::Ask(_, next)) = step {

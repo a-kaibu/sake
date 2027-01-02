@@ -28,7 +28,7 @@ pub fn within(format: Format, from: Rect, to: Rect, plain: bool) -> Within {
     if from.size() != to.size() {
         return Within { extra: 0, floor: true };
     }
-    let aligned = from.right.trailing_zeros() >= 2 && from.size().0 >= 4;
+    let aligned = from.right.trailing_zeros() >= 2 && from.size().width >= 4;
     let across = distance(from.left, to.left).absent(Absent::OutOfRange, 0);
     if format != Format::Indexed8 || !plain || !aligned || to.top > from.top {
         return NONE;

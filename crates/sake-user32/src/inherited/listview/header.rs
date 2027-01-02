@@ -127,7 +127,7 @@ pub(super) fn recolumned(ctx: &mut Ctx<'_, '_, User>, list: Hwnd) -> Result<(), 
     if head.0 == 0 {
         return Ok(());
     }
-    let (width, height) = ctx.dll().window(head.0).ok_or(sake::win::state("見出しのウィンドウが無い"))?.client().size();
+    let sake_geom::Size { width, height } = ctx.dll().window(head.0).ok_or(sake::win::state("見出しのウィンドウが無い"))?.client().size();
     let whole = Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) };
     crate::validate::change(ctx, head, &[whole], Change::Add { erase: true })
 }
@@ -213,7 +213,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, header: Hwnd) -> Result<Vec<Step
     }
     let (_, text_height) = measure(ctx, list, &[])?;
     let size = ctx.dll().window(header.0).ok_or(sake::win::state("見出しのウィンドウが無い"))?.client().size();
-    let draws = face::heading_ops::<Hgdi>(sake_geom::Size { width: size.0, height: size.1 }, &headings, text_height.unsigned_abs()).ok_or_else(refused)?;
+    let draws = face::heading_ops::<Hgdi>(size, &headings, text_height.unsigned_abs()).ok_or_else(refused)?;
     super::view::drawn(ctx, header, list, draws)?;
     Ok(vec![Step::Effect(Effect::Validate(header))])
 }
@@ -260,7 +260,7 @@ fn header_width(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, column: u32) -> Result<
     let refused = || unsupported(API, User32Case::ListItemForm);
     let at = sake::guest::host_len(column);
     let content = content_width(ctx, hwnd, column)?;
-    let client = ctx.dll().window(hwnd.0).ok_or(state("一覧のウィンドウが無い"))?.client().size().0;
+    let client = ctx.dll().window(hwnd.0).ok_or(state("一覧のウィンドウが無い"))?.client().size().width;
     let list = state_of(ctx.dll_mut(), hwnd)?;
     let heading = list.columns.get(at).map(|one| one.text.clone()).ok_or_else(refused)?;
     let mut widths = Vec::new();

@@ -29,8 +29,8 @@ fn user_rect_geometry() {
     let rect = Rect { left, top, right, bottom };
     let width = i64::from(left.abs_diff(left.max(right)));
     let height = i64::from(top.abs_diff(top.max(bottom)));
-    let (w, h) = rect.size();
-    assert_eq!((i64::from(w), i64::from(h)), (width, height));
+    let size = rect.size();
+    assert_eq!((i64::from(size.width), i64::from(size.height)), (width, height));
     let dx = i64::from(x) - i64::from(left);
     let dy = i64::from(y) - i64::from(top);
     assert_eq!(rect.contains(Point { x, y }), (0..width).contains(&dx) && (0..height).contains(&dy));

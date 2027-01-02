@@ -92,7 +92,7 @@ fn a_stage_lists_each_picture() {
     let control = b"!\xf9\x04\x09\x0a\x00\x01\0".as_slice();
     let second = b",\x01\0\0\0\x01\0\x01\0\0\x02\x02D\x01\0;".as_slice();
     let stage = super::stage(&[head, repeat, first, control, second].concat()).unwrap();
-    assert_eq!((stage.screen, stage.background, stage.loops, stage.global.map(|colors| colors.len())), ((2, 1), 1, Some(5), Some(2)));
+    assert_eq!((stage.screen, stage.background, stage.loops, stage.global.map(|colors| colors.len())), (crate::Size { width: 2, height: 1 }, 1, Some(5), Some(2)));
     let shown: Vec<_> = stage.shown.iter().map(|shot| (shot.left, shot.top, shot.delay, shot.disposal, shot.clear)).collect();
     assert_eq!(shown, [(0, 0, 0, 0, None), (1, 0, 10, 2, Some(1))]);
 }

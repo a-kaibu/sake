@@ -15,7 +15,7 @@ fn target() -> impl Strategy<Value = Target> {
 fn aim() -> impl Strategy<Value = Aim> {
     let depth = prop_oneof![Just(1u32), Just(4), Just(8), Just(16), Just(24), Just(32)];
     prop_oneof![
-        6 => (target(), depth).prop_map(|(target, depth)| Aim::Live { target, depth, size: (4, 4) }),
+        6 => (target(), depth).prop_map(|(target, depth)| Aim::Live { target, depth, size: sake_geom::Size { width: 4, height: 4 } }),
         1 => Just(Aim::Ended),
         1 => Just(Aim::NotDc),
     ]
@@ -48,7 +48,7 @@ fn call() -> impl Strategy<Value = Call> {
 /// 形式 `number` を描く先 `target` に選べるか。実機の記録の並び (PIXELFORMATDESCRIPTOR) の旗と色のビット数で読む。
 fn accepts(number: u32, target: Target, depth: u32) -> bool {
     let mut listed = true;
-    let aim: Aim = Aim::Live { target: Target::Screen, depth: 32, size: (1, 1) };
+    let aim: Aim = Aim::Live { target: Target::Screen, depth: 32, size: sake_geom::Size { width: 1, height: 1 } };
     let Some(bytes) = describe(&mut listed, &aim, Described { index: number, size: 40, list: crate::format::List::Generic }, true).1 else { return false };
     let flags = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
     match target {

@@ -11,7 +11,7 @@ fn roles() -> impl Strategy<Value = Role> {
 
 /// 二つの面の種類と、同じか違う大きさ。
 fn shapes() -> impl Strategy<Value = Shape> {
-    (any::<bool>(), any::<bool>(), select(vec![(1u32, 1u32), (2, 1), (1, 2)])).prop_map(|(texture, depth, size)| Shape { texture, depth, size })
+    (any::<bool>(), any::<bool>(), select(vec![(1u32, 1u32), (2, 1), (1, 2)])).prop_map(|(texture, depth, (width, height))| Shape { texture, depth, size: sake_raster::geom::Size { width, height } })
 }
 
 proptest! {

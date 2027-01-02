@@ -43,7 +43,7 @@ pub(super) fn window_pos_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lpar
 /// - 拒む: ウィンドウか子の親が無ければ内部の不変条件の違反
 /// - 後: クライアントが動けば WM_MOVE、大きさが変われば WM_SIZE @test(sake::guests listgrow::the_default_host_matches_windows)
 pub(crate) fn position_steps(user: &User, handle: Hwnd, flags: u32, client_rect: Rect) -> Result<Vec<Step>, End> {
-    let (width, height) = client_rect.size();
+    let sake_geom::Size { width, height } = client_rect.size();
     let zoomed = user.window(handle.0).is_some_and(|window| window.style & crate::frame::WS_MAXIMIZE != 0);
     let kind = if user.iconics.minimized(handle) {
         SIZE_MINIMIZED

@@ -4,6 +4,7 @@
 //! 置ける。覚えるのは画像の番号と、置いたときのマスクの透けない画素を囲む矩形。矩形が全て透けなければ画像の画素をそのまま写し、透ける
 //! 画素があればマスクで抜いて描く。
 
+use sake_geom::{Point, Size};
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
@@ -23,9 +24,9 @@ pub struct Overlay {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Bounds {
     /// 左上。
-    pub at: [u32; 2],
+    pub at: Point<u32>,
     /// 幅と高さ。
-    pub size: [u32; 2],
+    pub size: Size<u32>,
     /// 中の画素が全て透けないか。
     pub solid: bool,
 }
@@ -44,9 +45,9 @@ pub fn bounds(mask: &[Option<u32>], width: u32) -> Option<Bounds> {
             count = count.saturating_add(1);
         }
     }
-    let (at, [right, bottom]) = found?;
-    let size = [right.saturating_sub(at[0]).saturating_add(1), bottom.saturating_sub(at[1]).saturating_add(1)];
-    Some(Bounds { at, size, solid: size[0].saturating_mul(size[1]) == count })
+    let ([left, top], [right, bottom]) = found?;
+    let size = Size { width: right.saturating_sub(left).saturating_add(1), height: bottom.saturating_sub(top).saturating_add(1) };
+    Some(Bounds { at: Point { x: left, y: top }, size, solid: size.width.saturating_mul(size.height) == count })
 }
 
 #[cfg(test)]
@@ -66,9 +67,9 @@ mod tests {
                 prop_assert_eq!(got, None);
                 return Ok(());
             };
-            let size = [right.saturating_sub(left).saturating_add(1), bottom.saturating_sub(top).saturating_add(1)];
+            let size = Size { width: right.saturating_sub(left).saturating_add(1), height: bottom.saturating_sub(top).saturating_add(1) };
             let solid = (top..=bottom).all(|y| (left..=right).all(|x| held.contains(&(x, y))));
-            prop_assert_eq!(got, Some(Bounds { at: [left, top], size, solid }));
+            prop_assert_eq!(got, Some(Bounds { at: Point { x: left, y: top }, size, solid }));
         }
     }
 }

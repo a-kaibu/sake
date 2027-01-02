@@ -181,7 +181,7 @@ proptest! {
         context.framebuffers = frames;
         context.framebuffers.attach_renderbuffer(&shared, to(COLOR, 2)).unwrap();
         let size = [width, height].map(|side| u32::try_from(side).unwrap());
-        prop_assert_eq!(blank(&context, &shared).map(|frame| frame.size()), Some((size[0], size[1])));
+        prop_assert_eq!(blank(&context, &shared).map(|frame| frame.size()), Some(Size { width: size[0], height: size[1] }));
         let [red, green, blue] = color;
         let done = render(&mut context, &mut shared, Way::Draw, |_, _, frame| {
             let raw = frame.channels().pack([red, green, blue]);

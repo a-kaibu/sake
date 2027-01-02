@@ -132,7 +132,7 @@ pub(crate) fn is_memory_dc(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> bool {
 /// # 契約
 /// - 拒む: ビットマップでなければ `None`
 /// - 後: ビットマップの幅と高さ (画素) @test(sake::guests dialog::the_default_host_matches_windows)
-pub(crate) fn bitmap_size(ctx: &Ctx<'_, '_, User>, bitmap: Hgdi) -> Option<(u32, u32)> {
+pub(crate) fn bitmap_size(ctx: &Ctx<'_, '_, User>, bitmap: Hgdi) -> Option<sake_geom::Size<u32>> {
     ctx.under().bitmap(bitmap).map(sake_gdi32::Bitmap::size)
 }
 
@@ -187,9 +187,9 @@ pub(crate) fn aim_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, hwnd: Hwnd, system: 
 /// - 拒む: 番号が尽きれば `Limit(Objects)`
 /// - 後: 新しいメモリ DC @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — ビットマップを登録した後で番号が尽きる
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Hgdi, End>)]
-pub(crate) fn buffer(ctx: &mut Ctx<'_, '_, User>, (width, height): (u32, u32)) -> Result<Hgdi, End> {
-    ctx.under_mut().buffer(sake_geom::Size { width, height }).ok_or(End::Limit(kome::Resource::Objects))
+#[flux_rs::spec(fn(&mut Ctx<User>, sake_geom::Size<u32>) -> Result<Hgdi, End>)]
+pub(crate) fn buffer(ctx: &mut Ctx<'_, '_, User>, size: sake_geom::Size<u32>) -> Result<Hgdi, End> {
+    ctx.under_mut().buffer(size).ok_or(End::Limit(kome::Resource::Objects))
 }
 
 /// [`buffer`] の DC の原点を `at` にする。
@@ -205,9 +205,9 @@ pub(crate) fn move_origin(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, at: Point<i32>)
 ///
 /// # 契約
 /// - 後: DC の切り取りが、全体から `hole` を抜いた領域 @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, (u32, u32), Area))]
-pub(crate) fn hollow(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, size: (u32, u32), hole: Area) {
-    ctx.under_mut().hollow(dc, sake_geom::Size { width: size.0, height: size.1 }, hole);
+#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, sake_geom::Size<u32>, Area))]
+pub(crate) fn hollow(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, size: sake_geom::Size<u32>, hole: Area) {
+    ctx.under_mut().hollow(dc, size, hole);
 }
 
 /// [`buffer`] の DC の画素が全て `color` か。
@@ -224,9 +224,9 @@ pub(crate) fn plain(ctx: &Ctx<'_, '_, User>, dc: Hgdi, color: sake_gdi32::surfac
 /// # 契約
 /// - 拒む: [`sake_gdi32::drawnbuffer::show_buffer`] の拒むもの
 /// - 後: `to` の切り抜きの中が `from` の画素 @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, Hgdi, (u32, u32)) -> Result<(), End>)]
-pub(crate) fn show_buffer(ctx: &mut Ctx<'_, '_, User>, to: Hgdi, from: Hgdi, size: (u32, u32)) -> Result<(), End> {
-    sake_gdi32::drawnbuffer::show_buffer(&mut ctx.on::<Gdi>(), to, from, sake_geom::Size { width: size.0, height: size.1 })
+#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, Hgdi, sake_geom::Size<u32>) -> Result<(), End>)]
+pub(crate) fn show_buffer(ctx: &mut Ctx<'_, '_, User>, to: Hgdi, from: Hgdi, size: sake_geom::Size<u32>) -> Result<(), End> {
+    sake_gdi32::drawnbuffer::show_buffer(&mut ctx.on::<Gdi>(), to, from, size)
 }
 
 /// [`buffer`] の DC とそのビットマップを消す。

@@ -117,7 +117,7 @@ pub(crate) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> 
     match kind {
         Kind::Progress { low, high, pos } => {
             let dc = control_dc(ctx, hwnd, false)?;
-            needs::draw_look(ctx, dc, &super::bar::classic(Size { width: size.0, height: size.1 }, Reach { low, high, pos }))?;
+            needs::draw_look(ctx, dc, &super::bar::classic(size, Reach { low, high, pos }))?;
             needs::discard_dc(ctx, dc);
         }
         Kind::RichEdit { .. } => {
@@ -239,7 +239,7 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
     let (kind, pressed, font, words, style, ex_style) = (control.kind.clone(), control.pressed, control.font, window.text.clone(), window.style, window.ex_style);
     let units = words.units().len();
     let words = sake::win::kernel32::codepage::ansi(words.units(), ctx.core().code_page).ok_or(unsupported(API, User32Case::ControlTextMarks))?;
-    let (width, height) = window.client().size();
+    let Size { width, height } = window.client().size();
     let focused = ctx.dll().queues.get(&window.thread).is_some_and(|queue| queue.focus.hwnd() == Some(hwnd));
     let refuse = |case| unsupported(API, case);
     let message = color_ask(&kind, Styles { style, ex_style }).map_err(refuse)?.message;

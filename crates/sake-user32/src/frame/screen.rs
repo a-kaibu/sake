@@ -7,7 +7,7 @@ use sake::run::Screen;
 
 /// 画面の大きさ。
 pub(super) const fn size(screen: Screen) -> Size<i32> {
-    let (width, height) = screen.size();
+    let Size { width, height } = screen.size();
     Size { width, height }
 }
 

@@ -1,9 +1,9 @@
 //! DirectDraw の本体と、装置と頂点バッファが持つ状態。
 
+use sake_raster::geom::Size;
 use sake_save::Save;
 use sake_winapi::args::Hwnd;
 
-use crate::cover::Extent;
 use crate::devices::{DeviceFace, Edition, Rasterizer};
 use crate::faces::{Direct3dVersion, DrawVersion, Faces, Known, Maker};
 use crate::planes::Owner;
@@ -166,7 +166,7 @@ pub struct Display {
     /// 8 と 16 ビットの表示モードで、表示の層が参照し続ける主面。
     pub held: Option<u32>,
     /// 表示モードを初めて替える前の画面の大きさ。戻すときと本体を放すときに戻す。
-    pub before: Option<Extent>,
+    pub before: Option<Size<u32>>,
 }
 
 impl Display {

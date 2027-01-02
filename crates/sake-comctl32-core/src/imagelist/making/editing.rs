@@ -48,7 +48,7 @@ impl Begin for Remove {
                     let (from, _) = frame(at.saturating_add(1), list.size);
                     stamp(&mut script, bitmap, bitmap, Place { to, size, from }, Stamp::Copy);
                 }
-                let ((x, y), (width, height)) = frame(list.count, list.size);
+                let (sake_geom::Point { x, y }, sake_geom::Size { width, height }) = frame(list.count, list.size);
                 script.push(Cmd::Edit { bitmap, area: [x, y, width, height], edit: Edit::Zero });
             }
         } else {

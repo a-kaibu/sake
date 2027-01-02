@@ -50,7 +50,7 @@ fn facts(ctx: &Ctx<'_, '_, Comctl32>, hwnd: sake::win::args::Hwnd) -> Option<Fac
     };
     let size = crate::status::extent(window.client());
     let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
-    Some(Facts { word, parent, id, style: window.style, client: (size.width, size.height), focused: input.focused, control: input.control, time: input.time })
+    Some(Facts { word, parent, id, style: window.style, client: size, focused: input.focused, control: input.control, time: input.time })
 }
 
 /// user32 の関数 `name` を `args` で呼び、戻ったら `then`。

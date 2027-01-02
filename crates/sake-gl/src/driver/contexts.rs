@@ -58,14 +58,14 @@ impl Driver {
             Aim::Ended | Aim::NotDc => None,
         };
         let held = self.contexts.get_mut(&context);
-        let (target, (width, height)) = match link(aim, held.as_ref().map(|held| (held.format(), held.memory())), chosen, busy) {
+        let (target, Size { width, height }) = match link(aim, held.as_ref().map(|held| (held.format(), held.memory())), chosen, busy) {
             Link::To(target, size) => (target, size),
             Link::Refused(answer) => return Ok(answer),
             Link::OtherSurface => return Err(Halt::Refused(GlCase::ContextOfOtherSurface.into())),
         };
         if let Some(held) = held {
             // 初めの窓も、ラスタの位置の戻る所も、面が前に使われたときの大きさで決まる。
-            let (across, before) = self.surfaces.get(&target).map(Frame::size).absent(Absent::NotFound, (width, height));
+            let Size { width: across, height: before } = self.surfaces.get(&target).map(Frame::size).absent(Absent::NotFound, Size { width, height });
             held.make_current(Size { width: across, height: before });
             if let Some((state, _)) = held.state() {
                 state.made_current();

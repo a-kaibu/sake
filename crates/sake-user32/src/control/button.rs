@@ -119,8 +119,8 @@ fn restyle(user: &mut User, hwnd: Hwnd, style: u32, redraw: bool) -> Result<Vec<
 fn input_steps(user: &User, hwnd: Hwnd, message: u32, (wparam, lparam): (u32, u32)) -> Result<Vec<Step>, End> {
     let (kind, pressed, hold) = button(user, hwnd)?;
     let window = user.window(hwnd.0).ok_or(state("ボタンのコントロールが無い"))?;
-    let (width, height) = window.client().size();
-    let inside = point_inside(lparam, sake_geom::Size { width, height });
+    let size = window.client().size();
+    let inside = point_inside(lparam, size);
     let space = wparam == VK_SPACE;
     let moved = match message {
         WM_MOUSEMOVE => Gesture::Move { inside },

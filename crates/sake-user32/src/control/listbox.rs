@@ -67,7 +67,7 @@ fn change<T, F: FnOnce(&mut Standard) -> T>(user: &mut User, hwnd: Hwnd, change:
 /// - 拒む: 一覧でないウィンドウは内部の不変条件の違反
 /// - 後: 行の数 @test(sake::guests listplain::the_default_host_matches_windows)
 fn rows(user: &User, hwnd: Hwnd) -> Result<usize, End> {
-    let height = user.window(hwnd.0).ok_or(state("一覧のウィンドウが無い"))?.client().size().1;
+    let height = user.window(hwnd.0).ok_or(state("一覧のウィンドウが無い"))?.client().size().height;
     Ok(standard(user, hwnd)?.rows(height))
 }
 

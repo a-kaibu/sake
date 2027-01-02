@@ -45,7 +45,7 @@ fn resolution_in(returned: &Returned) -> Result<[u32; 4], Halt> {
 /// 大きさ `under` の源から写す矩形。全体の作り方は源の全体、矩形の作り方は [`cut`]。終わりが大きすぎる矩形は `None`、
 /// 源の外か空の矩形は `InvalidArgument`。
 fn chosen(part: Part, under: Size) -> Result<Option<Rect>, Refusal> {
-    let Part::Cut { x, y, width, height } = part else { return Ok(Some(under.full())) };
+    let Part::Cut { x, y, width, height } = part else { return Ok(Some(Rect::whole(under))) };
     match (cut(Wish { start: x, count: width }, under.width), cut(Wish { start: y, count: height }, under.height)) {
         (Err(Refusal::InvalidArgument), _) | (_, Err(Refusal::InvalidArgument)) => Err(Refusal::InvalidArgument),
         (Ok((x, width)), Ok((y, height))) => Ok(Some(Rect { x, y, size: Size { width, height } })),

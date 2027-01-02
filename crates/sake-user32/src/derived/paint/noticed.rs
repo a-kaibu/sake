@@ -25,7 +25,7 @@ const CUES: u32 = 0x200;
 pub(crate) fn custom_draw(user: &User, hwnd: Hwnd, dc: Hgdi, stage: u32) -> Result<Vec<u8>, End> {
     let window = user.window(hwnd.0).ok_or(state("描くボタンが無い"))?;
     let Family::Child { id, .. } = window.family else { return Err(state("子でないボタン")) };
-    let (width, height) = window.client().size();
+    let sake_geom::Size { width, height } = window.client().size();
     let focused = user.queues.get(&window.thread).is_some_and(|queue| queue.focus.hwnd() == Some(hwnd));
     Ok(sake::guest::le_bytes(&[hwnd.0, id, NM_CUSTOMDRAW, stage, dc.0, 0, 0, width, height, 0, item_state(focused, hidden(user, hwnd, "DefWindowProcA")?), 0]))
 }

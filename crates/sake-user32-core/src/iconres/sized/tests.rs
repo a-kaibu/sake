@@ -41,10 +41,10 @@ fn the_smallest_image_not_smaller_is_taken() {
 #[test]
 fn an_exact_size_is_taken_as_it_is() {
     let made = sized(&dib(16), Group { id: 1, side: 16 }, Wanted { size: square(16), wide: false }).unwrap();
-    assert_eq!((made.size, made.hot), ((16, 16), (8, 8)));
+    assert_eq!((made.size, made.hot), (Size { width: 16, height: 16 }, sake_geom::Point { x: 8, y: 8 }));
     assert!(sized(&dib(16), Group { id: 1, side: 16 }, Wanted { size: square(11), wide: false }).is_err());
     assert!(sized(&dib(16), Group { id: 1, side: 16 }, Wanted { size: square(24), wide: true }).is_err());
-    assert_eq!(sized(&dib(16), Group { id: 1, side: 16 }, Wanted { size: square(11), wide: true }).unwrap().size, (11, 11));
+    assert_eq!(sized(&dib(16), Group { id: 1, side: 16 }, Wanted { size: square(11), wide: true }).unwrap().size, Size { width: 11, height: 11 });
 }
 
 /// 一辺 16 の、8 ビットの灰色の DIB は像の大きさのままだけ作る。
@@ -54,7 +54,7 @@ fn an_eight_bit_image_is_not_resized() {
     image.extend_from_slice(&[1, 0, 8, 0]);
     image.resize(40 + 256 * 4 + 16 * 16 + 16 * 4, 0);
     let at = |side| sized(&image, Group { id: 1, side: 16 }, Wanted { size: square(side), wide: true });
-    assert_eq!(at(16).unwrap().size, (16, 16));
+    assert_eq!(at(16).unwrap().size, Size { width: 16, height: 16 });
     assert!(at(11).is_err());
 }
 
@@ -62,7 +62,7 @@ proptest! {
     #[test]
     fn any_bytes_are_answered_or_refused(group in prop::collection::vec(any::<u8>(), 0..64), image in prop::collection::vec(any::<u8>(), 0..96), side in 0u32..40, wide in any::<bool>()) {
         if let Ok(chosen) = choose(&group, square(side)) {
-            let answered = sized(&image, chosen, Wanted { size: square(side), wide }).map(|made| made.size.0);
+            let answered = sized(&image, chosen, Wanted { size: square(side), wide }).map(|made| made.size.width);
             prop_assert!(answered.is_err() || side == 0 || answered == Ok(side));
         }
     }

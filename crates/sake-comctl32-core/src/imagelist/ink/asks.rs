@@ -12,7 +12,7 @@ use crate::imagelist::List;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Shape {
     /// 幅と高さ。
-    pub size: (u32, u32),
+    pub size: sake_geom::Size<u32>,
     /// 画素の深さ。
     pub depth: Depth,
 }
@@ -32,7 +32,7 @@ pub enum Colors {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Glyph {
     /// 幅と高さ。
-    pub size: (u32, u32),
+    pub size: sake_geom::Size<u32>,
     /// マスクの画素 (色の面が無ければ、下の半分は XOR の面)。
     pub mask: Vec<Rgb>,
     /// 色の面。
@@ -43,9 +43,9 @@ pub struct Glyph {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Survey {
     /// 色の帯の幅と高さ。
-    pub image: (u32, u32),
+    pub image: sake_geom::Size<u32>,
     /// マスクの帯の幅と高さ (無ければ色の帯と同じ)。
-    pub mask: (u32, u32),
+    pub mask: sake_geom::Size<u32>,
     /// 尋ねた色が色の帯の形式でそのまま入るか。
     pub holds: bool,
     /// 選んだ項目の背景の色 (COLOR_HIGHLIGHT)。
@@ -87,7 +87,7 @@ pub enum Request {
         /// 手順。
         commands: Vec<Cmd>,
         /// 面の幅と高さ。
-        size: (u32, u32),
+        size: sake_geom::Size<u32>,
         /// 色の面のビットマップ。
         color: super::Bitmap,
         /// マスクの面のビットマップ。

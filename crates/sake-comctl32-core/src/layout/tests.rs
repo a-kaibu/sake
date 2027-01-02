@@ -56,7 +56,7 @@ proptest! {
         }
         prop_assert_eq!(cell(index, Size { width, height }), [left, top, left.saturating_add(width), top.saturating_add(height)]);
         let near = |value: u32| i32::try_from(value).unwrap();
-        prop_assert_eq!(frame(index, [width, height]), ((near(left), near(top)), (near(width), near(height))));
+        prop_assert_eq!(frame(index, [width, height]), (Point { x: near(left), y: near(top) }, Size { width: near(width), height: near(height) }));
     }
 
     #[test]

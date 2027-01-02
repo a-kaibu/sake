@@ -48,7 +48,7 @@ fn calling<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> calls::View<'a> {
 
 impl Carry<User> for BitmapSize {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Option<Size<u32>>, N>, End> {
-        let size = super::needs::bitmap_size(ctx, Hgdi(self.0)).map(|(width, height)| Size { width, height });
+        let size = super::needs::bitmap_size(ctx, Hgdi(self.0));
         Ok(Carried::Now(size, keep))
     }
 

@@ -39,7 +39,7 @@ proptest! {
         prop_assert!(memory.put_words(PIXELS, &colors).is_some());
         let argb = Plane { format: PixelFormat::Argb32, width: 3, height: 3, stride: 12, scan0: PIXELS };
         let rgb = Plane { format: PixelFormat::Rgb24, width: 3, height: 3, stride: 12, scan0: COPY };
-        let side = |plane| Side { plane, corner: (0, 0), palette: Palette::default() };
+        let side = |plane| Side { plane, corner: sake_geom::Point { x: 0, y: 0 }, palette: Palette::default() };
         prop_assert!(reads_as(PixelFormat::Rgb24, (PixelFormat::Argb32, &Palette::default())));
         prop_assert!(!reads_as(PixelFormat::Cmyk32, (PixelFormat::Argb32, &Palette::default())));
         let turned = turn_area(&mut memory.guest(), Way::Read, (&side(argb), &side(rgb)), sake_geom::Size { width: 3, height: 3 });
@@ -52,7 +52,7 @@ proptest! {
         prop_assert!(memory == before);
         prop_assert!(memory.put_words(COPY, &[0x5a5a_5a5a]).is_some());
         let narrow = Plane { format: PixelFormat::Index4, stride: 4, ..rgb };
-        let target = Side { plane: narrow, corner: (1, 0), palette: Palette::of(PixelFormat::Index4) };
+        let target = Side { plane: narrow, corner: sake_geom::Point { x: 1, y: 0 }, palette: Palette::of(PixelFormat::Index4) };
         let written = turn_area(&mut memory.guest(), Way::Write, (&side(argb), &target), sake_geom::Size { width: 1, height: 1 });
         prop_assert_eq!(written, Ok(true));
         prop_assert_eq!(memory.read(COPY).map(|word| word & 0xfff0), Some(0x5a50));

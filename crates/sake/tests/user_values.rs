@@ -25,7 +25,7 @@ mod user_values {
         fn rectangles_round_trip_and_never_have_a_negative_size(left in any::<i32>(), top in any::<i32>(), right in any::<i32>(), bottom in any::<i32>()) {
             let rect = Rect { left, top, right, bottom };
             prop_assert_eq!(Rect::from_bytes(rect.bytes()), rect);
-            let (width, height) = rect.size();
+            let sake_geom::Size { width, height } = rect.size();
             prop_assert_eq!(i64::from(width), i64::from(right).wrapping_sub(i64::from(left)).max(0).min(i64::from(u32::MAX)));
             prop_assert_eq!(i64::from(height), i64::from(bottom).wrapping_sub(i64::from(top)).max(0).min(i64::from(u32::MAX)));
             prop_assert_eq!(rect.is_empty(), width == 0 || height == 0);

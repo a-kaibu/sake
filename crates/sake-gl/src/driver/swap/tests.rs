@@ -22,7 +22,7 @@ fn wgl<'a>(driver: &'a mut Driver, memory: &'a mut BTreeMap<u32, u8>, loaded: bo
 }
 
 /// 二枚の面の形式で今の文脈を持つウィンドウ。
-fn double(size: (u32, u32)) -> (Driver, Aim) {
+fn double(size: sake_geom::Size<u32>) -> (Driver, Aim) {
     let number = (1..64).find(|index| Number::new(*index).is_some_and(|number| {
         let format = number.format();
         format.draws_to_window() && matches!(format.buffers, format::Buffers::Double)
@@ -66,7 +66,7 @@ proptest! {
     /// 裏の面のあるウィンドウは全面を書き、知らせがあればその行だけを書く。DC でないハンドルは何も書かず失敗する。
     #[test]
     fn a_swap_writes_the_back_plane(width in 1..6_u32, height in 1..6_u32, hinted in any::<bool>()) {
-        let (mut driver, aim) = double((width, height));
+        let (mut driver, aim) = double(sake_geom::Size { width, height });
         let mut memory = BTreeMap::new();
         if hinted {
             driver.hint(thread(1), HintRect { x: 0, y: 0, width: 1, height: 1 });
@@ -81,7 +81,7 @@ proptest! {
     /// gdi32 の SwapBuffers は、opengl32 が載っていなければ終えた後に状態を捨てる。
     #[test]
     fn a_borrowed_swap_unloads(loaded in any::<bool>()) {
-        let (mut driver, aim) = double((2, 2));
+        let (mut driver, aim) = double(sake_geom::Size { width: 2, height: 2 });
         let mut memory = BTreeMap::new();
         let (value, ..) = drive::<Swap<Borrowed>>(&mut driver, &mut memory, aim, loaded, (Hgdi(5),));
         prop_assert_eq!(value, 1);
@@ -91,7 +91,7 @@ proptest! {
     /// wglSwapMultipleBuffers は成功した番目のビットを返し、16 を超える数は読まずに失敗する。
     #[test]
     fn many_swaps_answer_in_bits(valid in prop::collection::vec(any::<bool>(), 0..16), over in 17..64_u32) {
-        let (mut driver, aim) = double((2, 2));
+        let (mut driver, aim) = double(sake_geom::Size { width: 2, height: 2 });
         let mut memory = BTreeMap::new();
         for (index, valid) in (0_u32..).zip(&valid) {
             let pair = [u32::from(*valid).wrapping_mul(5).to_le_bytes(), 1_u32.to_le_bytes()].concat();

@@ -25,9 +25,9 @@ pub struct Shared {
     /// 親のクライアントの左上から子のクライアントの左上まで (横、縦)。
     offset: (i64, i64),
     /// 子のクライアントの大きさ (幅、高さ)。
-    size: (u32, u32),
+    size: Size<u32>,
     /// 親のクライアントの大きさ (幅、高さ)。
-    root_size: (u32, u32),
+    root_size: Size<u32>,
 }
 
 /// 子の写しと親の面の、同じ画素の並ぶ行の一切れ (画素の番号)。
@@ -80,8 +80,8 @@ impl Shared {
     /// # 契約
     /// - 後: 面と同じ大きさで、ずれの無い場所 @test(a_child_draws_on_the_surface_the_host_sees)
     #[must_use]
-    pub const fn whole(Size { width, height }: Size<u32>) -> Shared {
-        Shared { offset: (0, 0), size: (width, height), root_size: (width, height) }
+    pub const fn whole(size: Size<u32>) -> Shared {
+        Shared { offset: (0, 0), size, root_size: size }
     }
 
     /// いちばん上の親の面の中の、子の場所。
@@ -109,14 +109,14 @@ impl Shared {
     /// - 拒む: 親の面の中に画素が無ければ `None`
     /// - 後: 両方の中の全ての画素の並び @test(a_child_row_maps_pixel_by_pixel)
     fn row(&self, y: u32) -> Option<Run> {
-        let wide = |(width, height): (u32, u32)| (i64::from(width), i64::from(height));
+        let wide = |Size { width, height }: Size<u32>| (i64::from(width), i64::from(height));
         run(wide(self.size), self.offset, wide(self.root_size), i64::from(y))
     }
 
     /// 子のクライアントの大きさ。
     #[must_use]
     pub const fn size(&self) -> Size<u32> {
-        let (width, height) = self.size;
+        let Size { width, height } = self.size;
         Size { width, height }
     }
 
@@ -127,9 +127,9 @@ impl Shared {
     #[must_use]
     pub fn lift(&self, surface: &[u8], range: core::ops::Range<usize>) -> Vec<u8> {
         let mut pixels = vec![0; range.len()];
-        let stride = host_len(self.size.0).saturating_mul(PIXEL);
+        let stride = host_len(self.size.width).saturating_mul(PIXEL);
         let row_of = |at: usize| at.checked_div(stride).and_then(|row| u32::try_from(row).ok()).absent(Absent::OutOfRange, u32::MAX);
-        let bottom = row_of(range.end.saturating_sub(1)).saturating_add(1).min(self.size.1);
+        let bottom = row_of(range.end.saturating_sub(1)).saturating_add(1).min(self.size.height);
         for y in row_of(range.start)..bottom {
             let Some(run) = self.row(y) else { continue };
             let (Some(to), Some(from)) = (bytes_of(run.child, run.len), bytes_of(run.root, run.len)) else { continue };
@@ -149,7 +149,7 @@ impl Shared {
     /// - 後: 親の面の、子のクライアントの中の画素は写しの対応する画素、他は前のまま (足した所は 0) @test(a_child_row_maps_pixel_by_pixel)
     #[flux_rs::spec(fn(&Self, &mut Vec<u8>, &[u8]))]
     pub fn lower(&self, surface: &mut Vec<u8>, pixels: &[u8]) {
-        let width = i64::from(self.size.0);
+        let width = i64::from(self.size.width);
         self.rows(surface, |y, left, to| {
             let start = i64::try_from(y).ok().and_then(|y| y.checked_mul(width)).zip(i64::try_from(left).ok()).and_then(|(row, left)| row.checked_add(left));
             let from = start.and_then(|start| bytes_of(start, 0)).and_then(|from| pixels.get(from.start..)).and_then(|from| from.get(..to.len()));
@@ -165,11 +165,10 @@ impl Shared {
     /// - 後: 親の面の中に画素のある子の行ごとに、上から順に、子の中の行・初めの列と、親の面のその画素の並びで `draw` を呼ぶ。子の外は前のまま (足した所は 0) @test(a_child_row_maps_pixel_by_pixel)
     #[flux_rs::spec(fn<F>(&Self, &mut Vec<u8>, F))]
     pub fn rows<F: FnMut(usize, usize, &mut [u8])>(&self, surface: &mut Vec<u8>, mut draw: F) {
-        let (width, height) = self.root_size;
-        surface.resize(Self::len(Size { width, height }), 0);
-        for y in 0..self.size.1 {
+        surface.resize(Self::len(self.root_size), 0);
+        for y in 0..self.size.height {
             let Some(run) = self.row(y) else { continue };
-            let left = run.child.saturating_sub(i64::from(y).saturating_mul(i64::from(self.size.0)));
+            let left = run.child.saturating_sub(i64::from(y).saturating_mul(i64::from(self.size.width)));
             let (Ok(left), Some(to)) = (usize::try_from(left), bytes_of(run.root, run.len).and_then(|to| surface.get_mut(to))) else { continue };
             draw(host_len(y), left, to);
         }

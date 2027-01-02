@@ -28,7 +28,7 @@ pub static APIS: [Api; 2] = [row!(User32, "DrawIconEx", step(view) Draw<Sizing>)
 /// 32x32 の白黒の面 (AND と XOR、行は 4 バイト) の絵。
 #[must_use]
 pub fn mono32([and, xor]: [Vec<u8>; 2]) -> Mono {
-    Mono { size: (32, 32), planes: [and, xor] }
+    Mono { size: sake_geom::Size { width: 32, height: 32 }, planes: [and, xor] }
 }
 
 /// 共有でない新しいアイコンを作る (shell32 の ExtractIconA)。

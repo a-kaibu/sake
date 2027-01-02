@@ -30,7 +30,7 @@ pub enum Shown {
 
 /// AND の面と色の面を重ねた画素。
 fn colored(icon: &Cursor, texels: &[u32]) -> Shown {
-    let size = sake_geom::Size { width: icon.size.0, height: icon.size.1 };
+    let size = icon.size;
     let mut argb = Vec::new();
     for (mask, texel) in expanded(&icon.and, size).iter().zip(texels) {
         argb.push(if mask.red == 0 { *texel | 0xff00_0000 } else { 0 });
@@ -73,8 +73,8 @@ pub fn made_of(size: sake_geom::Size<u32>, pargb: Vec<u32>) -> Made {
             }
         }
     }
-    let hot = ((size.width / 2).cast_signed(), (size.height / 2).cast_signed());
-    Made { hot, size: (size.width, size.height), and, xor: Plane::Alpha(pargb) }
+    let hot = sake_geom::Point { x: (size.width / 2).cast_signed(), y: (size.height / 2).cast_signed() };
+    Made { hot, size, and, xor: Plane::Alpha(pargb) }
 }
 
 /// ハンドル `handle` の指すもの。

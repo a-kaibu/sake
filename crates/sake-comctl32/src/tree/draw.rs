@@ -79,7 +79,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, Comctl32>, canvas: &Canvas) -> Result<(
                 ops
             }
             Draw::Picture { list, index, at } => {
-                crate::imagelist::shaping::draw_present(ctx, API, (list, index), (dc, (at.x, at.y)))?;
+                crate::imagelist::shaping::draw_present(ctx, API, (list, index), (dc, at))?;
                 continue;
             }
             Draw::Label { item, at, ink } => {

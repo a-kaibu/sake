@@ -94,8 +94,7 @@ pub(crate) enum Activity {
 
 /// 長方形の大きさ。
 fn size(rect: Rect) -> Size<u32> {
-    let (width, height) = rect.size();
-    Size { width, height }
+    rect.size()
 }
 
 /// 呼んだ時のウィンドウ。
@@ -137,7 +136,7 @@ pub(crate) const fn measured(shape: Shape, stage: Stage) -> Result<(), User32Cas
 /// # 契約
 /// - 後: 上の答え @test(sake::guests bgiwin::the_default_host_matches_windows)
 fn is_sized_popup(window: &Window, menu: bool) -> bool {
-    let (width, height) = window.client().size();
+    let Size { width, height } = window.client().size();
     window.style & frame::WS_CAPTION == frame::WS_CAPTION
         && window.style & (frame::WS_POPUP | WS_CHILD) == frame::WS_POPUP
         && !menu

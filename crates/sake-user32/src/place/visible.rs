@@ -60,7 +60,7 @@ pub(crate) const fn visible_move_case(style: u32, menu: bool, repaint: bool, pre
 /// # 契約
 /// - 後: 左上が違い、幅と高さがどちらも前以上で、大きさが違えば真 @kani(user_client_grows)
 pub(crate) fn client_grows(old: Rect, new: Rect) -> bool {
-    let ((width, height), (wide, tall)) = (old.size(), new.size());
+    let (sake_geom::Size { width, height }, sake_geom::Size { width: wide, height: tall }) = (old.size(), new.size());
     (old.left, old.top) != (new.left, new.top) && wide >= width && tall >= height && (wide, tall) != (width, height)
 }
 

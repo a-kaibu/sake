@@ -52,7 +52,7 @@ proptest! {
         let zero = Coord::from_arg(0);
         let args = (DrawDib::from_arg(handle), Hdc::from_arg(5), zero, zero, whole, whole, Va::new(0x100), Va::new(0), zero, zero, whole, whole, flags);
         let step = DrawDibDraw::start(setup.view(), args).unwrap();
-        let blit = Blit { to: (0, 0), size: (width, height), from: (0, 0), source: (width, height), bits: 0x128, header: 0x100 };
+        let blit = Blit { to: sake_geom::Point { x: 0, y: 0 }, size: sake_geom::Size { width, height }, from: sake_geom::Point { x: 0, y: 0 }, source: sake_geom::Size { width, height }, bits: 0x128, header: 0x100 };
         prop_assert_eq!(step, Step::Ask(Paint { dc: 5, set_mode: !same_dc, copy: Some(blit) }, Answer::new(1)));
     }
 }

@@ -5,7 +5,7 @@ use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use kome::ThreadId;
-use sake_geom::{Point, Size, Rect};
+use sake_geom::{Point, Rect};
 use sake_user32_core::insets::placed;
 use sake_user32_core::popup::{self, Across, Anchor, Down, Layout};
 use sake_user32_core::track::MenuId;
@@ -25,10 +25,7 @@ const EDGE: i32 = 3;
 /// メニュー `menu` のポップアップのウィンドウを作る。初めは指した点に、サブメニューは親の項目の横に置く。
 pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, menu: MenuId) -> Result<(), End> {
     let pages = ctx.core().code_page;
-    let screen = {
-        let (width, height) = ctx.dll().desktop.screen().size();
-        Size { width, height }
-    };
+    let screen = ctx.dll().desktop.screen().size();
     let layout = popup_layout(ctx.dll(), pages, menu)?;
     let entry = tracking(ctx.dll(), thread)?;
     let avoided = entry.popups.is_empty().then_some(entry.exclude).flatten().map(|area| (area, popup::vertical(entry.flags)));

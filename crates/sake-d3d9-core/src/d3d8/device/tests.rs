@@ -1,4 +1,5 @@
-use super::{Behavior, Extent, HARDWARE, MIXED, PUREDEVICE, SOFTWARE, behavior, mode_at, settled_view, single_precision};
+use sake_raster::geom::Size;
+use super::{Behavior, HARDWARE, MIXED, PUREDEVICE, SOFTWARE, behavior, mode_at, settled_view, single_precision};
 use proptest::collection::vec;
 use proptest::prelude::{ProptestConfig, any, prop_assert, prop_assert_eq, proptest};
 
@@ -17,7 +18,7 @@ proptest! {
     #[test]
     fn an_accepted_viewport_stays_in_the_target(x in 0u32..40, y in 0u32..40, width in 0u32..40, height in 0u32..40, near in 0.0f32..1.0, far in 0.0f32..1.0) {
         let words = [x, y, width, height, near.to_bits(), far.to_bits()];
-        let made = settled_view(words, Extent { width: 32, height: 24 });
+        let made = settled_view(words, Size { width: 32, height: 24 });
         prop_assert_eq!(made.is_some(), x.saturating_add(width) <= 32 && y.saturating_add(height) <= 24);
         if let Some(made) = made {
             prop_assert_eq!(&made[..5], &words[..5]);

@@ -71,7 +71,7 @@ proptest! {
     fn the_controls_stay_inside(files: bool, status: bool) {
         let found = controls(Classic { files, status });
         for rect in [found.title, found.status, found.tree, found.ok, found.cancel] {
-            prop_assert!(rect.x >= 0 && rect.y >= 0 && rect.x.saturating_add(rect.width) <= found.client.0 && rect.y.saturating_add(rect.height) <= found.client.1);
+            prop_assert!(rect.x >= 0 && rect.y >= 0 && rect.x.saturating_add(rect.width) <= found.client.width && rect.y.saturating_add(rect.height) <= found.client.height);
         }
         prop_assert!(found.tree.y >= found.title.y.saturating_add(found.title.height));
         prop_assert!(found.tree.y.saturating_add(found.tree.height) <= found.ok.y);

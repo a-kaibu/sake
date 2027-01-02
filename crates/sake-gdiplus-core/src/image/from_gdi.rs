@@ -45,14 +45,14 @@ pub struct Reading {
 
 /// 絵の色の並びと色表。画素を持たないビットマップなら断る。
 fn shape(bitmap: &Bitmap) -> Result<(PixelFormat, Size<u32>, Palette), Halt> {
-    let (width, height) = bitmap.size();
+    let size = bitmap.size();
     let (format, palette) = match bitmap {
         Bitmap::Dib(dib) => dib_shape(dib),
         Bitmap::Device(Device { format: Format::Screen, .. }) => (PixelFormat::Rgb32, Palette::default()),
         Bitmap::Device(Device { format: Format::Mono, .. }) => (PixelFormat::Index1, Palette { flags: 0, colors: vec![0xff00_0000, 0xffff_ffff] }),
         Bitmap::Default | Bitmap::Artwork(_) => return Err(Halt::Refused(GdiplusCase::UnmeasuredBitmap.into())),
     };
-    Ok((format, Size { width, height }, palette))
+    Ok((format, size, palette))
 }
 
 /// DIB の深さに当たる絵の色の並びと色表。

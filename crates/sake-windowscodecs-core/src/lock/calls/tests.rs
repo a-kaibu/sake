@@ -13,7 +13,7 @@ use crate::cases::WindowscodecsCase;
 const THIS: ComObject = ComObject(0x1000);
 const OUT: u32 = 0x4000;
 
-const HELD: Held = Held { size: (3, 2), stride: 12, bytes: 24, at: 0x8000, format: [9; 16] };
+const HELD: Held = Held { size: sake_geom::Size { width: 3, height: 2 }, stride: 12, bytes: 24, at: 0x8000, format: [9; 16] };
 
 struct One;
 

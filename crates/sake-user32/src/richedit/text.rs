@@ -210,7 +210,7 @@ fn logfont(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<[u8; LOGFONT_LEN], End
 /// - 後: 上の余白から行の高さごとに並べた行と、置き方 @test(sake::guests japan::sfxrich::the_japanese_host_matches_windows)
 fn page(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<Page, End> {
     let text = tail(ctx, hwnd)?;
-    let (width, height) = ctx.dll().window(hwnd.0).ok_or(state("RICHEDIT が無い"))?.client().size();
+    let Size { width, height } = ctx.dll().window(hwnd.0).ok_or(state("RICHEDIT が無い"))?.client().size();
     let charset = *logfont(ctx, hwnd)?.get(CHARSET_AT).ok_or(state("LOGFONTA の文字の組"))?;
     let flows = || unsupported(API, User32Case::RichEditTextFlows);
     let mut page = Page::new(Rows::of(charset, needs::text_size(ctx, dc, b"")?.height));

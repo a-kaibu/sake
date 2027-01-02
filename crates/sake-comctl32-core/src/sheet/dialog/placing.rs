@@ -1,5 +1,7 @@
 //! ページのダイアログを作った後、シートとボタンとタブとページを置き直す。
 
+use sake_geom::Rect;
+use sake_geom::Size;
 use sake_save::Save;
 use sake_winapi::guest::Va;
 
@@ -29,16 +31,16 @@ pub enum Stage {
 }
 
 /// `address` の RECT。
-fn edges(state: &mut Sheets<'_>, address: u32) -> Result<layout::Edges, sake_winapi::step::Halt> {
+fn edges(state: &mut Sheets<'_>, address: u32) -> Result<Rect<i32>, sake_winapi::step::Halt> {
     let [left, top, right, bottom] = words::<4>(&mut state.guest, address)?.map(u32::cast_signed);
-    Ok(layout::Edges { left, top, right, bottom })
+    Ok(Rect { left, top, right, bottom })
 }
 
 /// ページの大きさ `template` のシートのクライアントの大きさ。
 ///
 /// # 契約
 /// - 後: シートの形の置き場の大きさ @test(sake::guests sheetpage::the_default_host_matches_windows) @test(sake::guests sheetwizard::the_default_host_matches_windows)
-fn client(frame: Frame) -> layout::Extent {
+fn client(frame: Frame) -> Size<i32> {
     if frame.sheet.wizard() { wizard::layout(frame.template, frame.sheet.help).client } else { plan(frame).client }
 }
 

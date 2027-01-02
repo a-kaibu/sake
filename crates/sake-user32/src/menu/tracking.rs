@@ -160,7 +160,7 @@ fn origin(user: &User, hwnd: Hwnd) -> Result<Point<i32>, End> {
 fn bar_items(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<(Slot, crate::Rect)>, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("メニューの行のウィンドウが無い"))?.window;
     let at = Point { x: window.left, y: window.top };
-    let width = sake_num::Clamped::clamped(window.size().0);
+    let width = sake_num::Clamped::clamped(window.size().width);
     let (_, rows, _) = super::rect::bar_layout(ctx, hwnd, width)?;
     let mut items = Vec::with_capacity(rows.len());
     for (position, row) in (0u32..).zip(rows) {

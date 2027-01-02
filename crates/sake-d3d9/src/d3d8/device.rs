@@ -29,7 +29,7 @@ use crate::counts::clean;
 /// # 契約
 /// - 後: ホストの画面の大きさ @test(sake::guests d3d8full::the_default_host_matches_windows)
 const fn screen_size(ctx: &Ctx<'_, '_, D3d8>) -> [u32; 2] {
-    let (width, height) = ctx.under().user.desktop.screen().size();
+    let sake_raster::geom::Size { width, height } = ctx.under().user.desktop.screen().size();
     [width.cast_unsigned(), height.cast_unsigned()]
 }
 

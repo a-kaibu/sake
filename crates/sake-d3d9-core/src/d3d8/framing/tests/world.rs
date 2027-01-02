@@ -1,5 +1,6 @@
 //! 窓一つの世界。作る方法の頼みに、本体の代わりに答える。
 
+use sake_raster::geom::Size;
 use core::num::NonZeroU32;
 
 use kome::{InstanceId, ProcessId, ThreadId};
@@ -19,7 +20,6 @@ use crate::d3d8::adapter::tests::TABLES;
 use crate::d3d8::chain::Chained;
 use crate::d3d8::equipment::Device;
 use crate::d3d8::fixed::{Deviced, Parts};
-use crate::d3d8::device::Extent;
 use crate::d3d8::image::Area;
 use crate::d3d8::lock::{Latch, Latching};
 use crate::d3d8::query::{Pictured, Shaped, Textured};
@@ -108,7 +108,7 @@ impl Deviced for Kind {
         None
     }
 
-    fn extent(_: &Table<Self>, _: u32) -> Option<Extent> {
+    fn extent(_: &Table<Self>, _: u32) -> Option<Size<u32>> {
         None
     }
 }

@@ -87,8 +87,7 @@ pub(super) fn told_cap(screen: Screen, index: i32) -> i32 {
 
 /// 画面の大きさ。
 const fn screen_size(screen: Screen) -> Size<i32> {
-    let (width, height) = screen.size();
-    Size { width, height }
+    screen.size()
 }
 
 /// 能力の関数の借りる表。

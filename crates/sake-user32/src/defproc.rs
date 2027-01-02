@@ -211,8 +211,8 @@ fn paint(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 塗れないブラシか DC なら `End`
 /// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, u16, u32, (u32, u32)) -> Result<Reply, End>)]
-fn erase_client(ctx: &mut Ctx<'_, '_, User>, atom: u16, dc: u32, (width, height): (u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, u16, u32, sake_geom::Size<u32>) -> Result<Reply, End>)]
+fn erase_client(ctx: &mut Ctx<'_, '_, User>, atom: u16, dc: u32, sake_geom::Size { width, height }: sake_geom::Size<u32>) -> Result<Reply, End> {
     let background = ctx.dll().local.classes.get(&atom).map(|class| class.background).absent(Absent::NotFound, 0);
     if background == 0 {
         return Ok(Reply::Return(0));

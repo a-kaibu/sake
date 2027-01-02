@@ -2,6 +2,8 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
+use crate::Size;
+
 use super::{Extension, Layout, Section, loops};
 
 /// 絵の置き場所と扱い。扱いは次の扱いまで後の絵にも続く (GDI+ の読み方)。
@@ -22,8 +24,8 @@ pub struct Shown {
 /// ファイルの画面と絵の並び。
 #[derive(Debug, PartialEq, Eq)]
 pub struct Stage {
-    /// 画面の幅と高さ。
-    pub screen: (u32, u32),
+    /// 画面の大きさ。
+    pub screen: Size,
     /// 全体の色の表。
     pub global: Option<Vec<u32>>,
     /// 背景の番目。
@@ -68,6 +70,6 @@ pub fn stage(data: &[u8]) -> Option<Stage> {
             }
         }
     }
-    let screen = (u32::from(u16::from_le_bytes([w0, w1])), u32::from(u16::from_le_bytes([h0, h1])));
+    let screen = Size { width: u32::from(u16::from_le_bytes([w0, w1])), height: u32::from(u16::from_le_bytes([h0, h1])) };
     Some(Stage { screen, global: layout.colors, background, loops: times, shown })
 }

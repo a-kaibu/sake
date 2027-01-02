@@ -59,7 +59,6 @@ pub fn get_system_metrics_for_dpi(view: View<'_>, args: (Index, Number)) -> Resu
     let (index, dpi) = args;
     let mut error = prepare(view.once)?;
     let screen = view.screen.size();
-    let screen = sake_geom::Size { width: screen.0, height: screen.1 };
     if shares_plain(dpi.0) && sizes::known_index(index.0) {
         let plain = sysmetrics::get_system_metrics(sysmetrics::View { once: view.once, screen, era: view.era }, (index,))?;
         error = plain.error.or(error);

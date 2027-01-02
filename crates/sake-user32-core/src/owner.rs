@@ -34,7 +34,7 @@ pub struct Item {
     /// 描く DC のハンドル。
     pub dc: u32,
     /// クライアントの大きさ (幅, 高さ)。
-    pub size: (u32, u32),
+    pub size: sake_geom::Size<u32>,
 }
 
 /// 形 `face` の ODS_*。
@@ -55,7 +55,7 @@ pub const fn item_state(face: Face) -> u32 {
 /// - 後: 種類は ODT_BUTTON、itemID と itemData は 0、長方形は原点からクライアントの大きさ @test(owner::tests::words)
 #[must_use]
 pub const fn item_words(item: Item) -> [u32; 12] {
-    let Item { id, action, face, window, dc, size: (width, height) } = item;
+    let Item { id, action, face, window, dc, size: sake_geom::Size { width, height } } = item;
     [ODT_BUTTON, id, 0, action, item_state(face), window, dc, 0, 0, width, height, 0]
 }
 
@@ -77,7 +77,7 @@ mod tests {
         #[test]
         fn words(id: u32, action: u32, window: u32, dc: u32, width: u32, height: u32, pressed: bool) {
             let face = Face { pressed, disabled: false, focused: false };
-            let words = item_words(Item { id, action, face, window, dc, size: (width, height) });
+            let words = item_words(Item { id, action, face, window, dc, size: sake_geom::Size { width, height } });
             prop_assert_eq!(words, [ODT_BUTTON, id, 0, action, item_state(face), window, dc, 0, 0, width, height, 0]);
         }
     }

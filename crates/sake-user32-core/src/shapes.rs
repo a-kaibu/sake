@@ -72,7 +72,7 @@ pub const fn nudged(from: Point<i32>, by: Size<i32>) -> Point<i32> {
 /// - 後: 左上は `origin` との差、大きさは負なら 0 @test(a_rect_is_seen_from_an_origin)
 #[must_use]
 pub fn relative(origin: Point<i32>, rect: Rect<i32>) -> (Point<i64>, Size<i64>) {
-    let (width, height) = rect.size();
+    let Size { width, height } = rect.size();
     let back = backwards(origin);
     let at = Point { x: back.x.saturating_add(i64::from(rect.left)), y: back.y.saturating_add(i64::from(rect.top)) };
     (at, Size { width: i64::from(width), height: i64::from(height) })

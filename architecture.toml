@@ -663,7 +663,7 @@ process_globals = []
 
 [component.sake-image]
 about = "絵の画素: 形式・形式の間の変換・パレット・切り抜きと向きの変換。Windows の WIC と同じ画素を出す純粋な計算"
-dependencies = ["sake-num", "flux-rs", "weezl", "zlib-rs", "zune-jpeg", "sake-save", "sake-ordered", "roxmltree"]
+dependencies = ["sake-geom", "sake-num", "flux-rs", "weezl", "zlib-rs", "zune-jpeg", "sake-save", "sake-ordered", "roxmltree"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1234,7 +1234,7 @@ process_globals = []
 
 [component.sake-shell32-core]
 about = "shell32 の計算と処理の関数。実行の文脈は知らない"
-dependencies = ["flux-rs", "sake-comctl32-core", "sake-core", "sake-host", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-pe", "sake-save", "sake-text", "sake-winapi", "sake-winfiles"]
+dependencies = ["sake-geom", "flux-rs", "sake-comctl32-core", "sake-core", "sake-host", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-pe", "sake-save", "sake-text", "sake-winapi", "sake-winfiles"]
 optional = ["proptest", "kome"]
 unsafe = false
 host_io = []
@@ -1542,7 +1542,7 @@ process_globals = []
 
 [component.sake-windowscodecs-core]
 about = "windowscodecs (WIC) の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "sake-core", "sake-image", "sake-num", "sake-ole32-core", "sake-ordered", "sake-save", "sake-winapi"]
+dependencies = ["sake-geom", "flux-rs", "sake-core", "sake-image", "sake-num", "sake-ole32-core", "sake-ordered", "sake-save", "sake-winapi"]
 optional = ["proptest", "kome"]
 unsafe = false
 host_io = []
@@ -1586,7 +1586,7 @@ process_globals = []
 
 [component.sake-winmm]
 about = "葉の DLL の winmm (音・時計・ジョイスティック・MCI) と音の終端 (WASAPI)"
-dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-mpeg1", "sake-num", "sake-pe", "sake-save", "sake-user32", "sake-winapi", "sake-winfiles", "sake-winmm-core", "sake-ordered"]
+dependencies = ["sake-geom", "sake-kernel32", "flux-rs", "kome", "sake", "sake-mpeg1", "sake-num", "sake-pe", "sake-save", "sake-user32", "sake-winapi", "sake-winfiles", "sake-winmm-core", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1596,7 +1596,7 @@ process_globals = []
 
 [component.sake-winmm-core]
 about = "winmm の MCI の計算と時計の処理。ホストも持たない"
-dependencies = ["smallvec", "flux-rs", "kome", "libm", "sake-core", "sake-kernel32-core", "sake-mpeg1", "sake-num", "sake-ordered", "sake-save", "sake-tablegen", "sake-winapi", "sake-text", "sake-host", "sake-winfiles"]
+dependencies = ["sake-geom", "smallvec", "flux-rs", "kome", "libm", "sake-core", "sake-kernel32-core", "sake-mpeg1", "sake-num", "sake-ordered", "sake-save", "sake-tablegen", "sake-winapi", "sake-text", "sake-host", "sake-winfiles"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

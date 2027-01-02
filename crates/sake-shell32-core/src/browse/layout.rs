@@ -23,7 +23,7 @@ const fn rect(x: i32, y: i32, width: i32, height: i32) -> Rect {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Controls {
     /// クライアントの大きさ。
-    pub client: (i32, i32),
+    pub client: sake_geom::Size<i32>,
     /// 説明の Static。
     pub title: Rect,
     /// 状態の Static (指定が無ければ隠す)。
@@ -43,5 +43,5 @@ pub struct Controls {
 #[must_use]
 pub const fn controls(box_: Classic) -> Controls {
     let tree = if box_.status { rect(11, 68, 296, 182) } else { rect(13, 44, 292, 204) };
-    Controls { client: (318, 306), title: rect(11, 11, 296, 33), status: rect(11, 44, 296, 20), tree, ok: rect(150, 270, 75, 23), cancel: rect(231, 270, 75, 23) }
+    Controls { client: sake_geom::Size { width: 318, height: 306 }, title: rect(11, 11, 296, 33), status: rect(11, 44, 296, 20), tree, ok: rect(150, 270, 75, 23), cancel: rect(231, 270, 75, 23) }
 }

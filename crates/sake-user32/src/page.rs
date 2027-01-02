@@ -73,7 +73,7 @@ impl<T> Pages<T> {
 /// # 契約
 /// - 後: 長方形の左上と大きさ (逆転した軸は 0) @kani(user_page_place)
 fn place_of(client: Rect, shown: bool) -> PagePlace {
-    let (width, height) = client.size();
+    let sake_geom::Size { width, height } = client.size();
     PagePlace { left: client.left, top: client.top, width, height, shown }
 }
 

@@ -39,11 +39,11 @@ impl Bitmap {
     /// # 契約
     /// - 後: 既定のビットマップは 1×1、DIB セクションは並びの幅と高さ、装置のビットマップは作った幅と高さ @test(sake::guests dialog::the_default_host_matches_windows)
     #[must_use]
-    pub const fn size(&self) -> (u32, u32) {
+    pub const fn size(&self) -> sake_geom::Size<u32> {
         match self {
-            Self::Default => (1, 1),
-            Self::Dib(dib) => (dib.layout.width(), dib.layout.height()),
-            Self::Device(Device { width, height, .. }) | Self::Artwork(Artwork { width, height }) => (*width, *height),
+            Self::Default => sake_geom::Size { width: 1, height: 1 },
+            Self::Dib(dib) => sake_geom::Size { width: dib.layout.width(), height: dib.layout.height() },
+            Self::Device(Device { width, height, .. }) | Self::Artwork(Artwork { width, height }) => sake_geom::Size { width: *width, height: *height },
         }
     }
 }

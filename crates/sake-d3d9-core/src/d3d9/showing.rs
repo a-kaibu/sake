@@ -234,10 +234,9 @@ fn show(state: Presenting<'_>, this: u32, Request { source, target, over, region
     if !at.visible() {
         return finish(objects, this);
     }
-    let (width, height) = at.client().size();
     let image = image(objects, back)?;
     let surface = Size { width: image.shape.width, height: image.shape.height };
-    match picture(image, Presented { source, target, surface, client: Size { width, height } }, covered)? {
+    match picture(image, Presented { source, target, surface, client: at.client().size() }, covered)? {
         Some(picture) => Ok(Step::Ask(Face { window, picture }, this)),
         None => finish(objects, this),
     }

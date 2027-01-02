@@ -9,7 +9,7 @@ impl<'a> Pen<'a> {
     /// - 後: 面の行の数 @test(sake::guests gl2deriv::the_default_host_matches_windows)
     #[must_use]
     pub(crate) const fn height(&self) -> u32 {
-        self.frame.size().1
+        self.frame.size().height
     }
 
     /// この後の画素を、プログラムの画素の段に通して書く。

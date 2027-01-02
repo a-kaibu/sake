@@ -92,7 +92,7 @@ fn png(image: &[u8], side: u32) -> Result<Made, User32Case> {
         pixels.extend(line.as_chunks::<4>().0.iter().map(|pixel| u32::from_le_bytes(*pixel)));
     }
     let and = packed_plane(&vec![0; pixels.len()], Size { width: side, height: side });
-    Ok(Made { hot: (0, 0), size: (side, side), and, xor: Plane::Alpha(pixels) })
+    Ok(Made { hot: sake_geom::Point { x: 0, y: 0 }, size: Size { width: side, height: side }, and, xor: Plane::Alpha(pixels) })
 }
 
 /// 色に透明度を掛けて (四捨五入) 持つ画素。
@@ -162,7 +162,7 @@ pub fn sized(image: &[u8], chosen: Group, wanted: Wanted) -> Result<Made, User32
             made(image, head, Desired(Size { width: chosen.side, height: chosen.side }), false)?
         }
     };
-    if icon.size.0 != side {
+    if icon.size.width != side {
         let Plane::Alpha(pixels) = &icon.xor else { return Err(form) };
         if side > chosen.side || !wanted.wide {
             return Err(form);
@@ -171,9 +171,9 @@ pub fn sized(image: &[u8], chosen: Group, wanted: Wanted) -> Result<Made, User32
         let (from, to) = (shrink(chosen.side)?, shrink(side)?);
         let and = masked(&bits(&icon.and, chosen.side), Size { width: from, height: from }, Size { width: to, height: to });
         let and = packed_plane(&and.iter().map(|bit| u32::from(*bit)).collect::<Vec<_>>(), Size { width: side, height: side });
-        icon = Made { hot: (0, 0), size: (side, side), and, xor: Plane::Alpha(shrunk(pixels, chosen.side, side)?) };
+        icon = Made { hot: sake_geom::Point { x: 0, y: 0 }, size: Size { width: side, height: side }, and, xor: Plane::Alpha(shrunk(pixels, chosen.side, side)?) };
     }
-    icon.hot = ((side / 2).cast_signed(), (side / 2).cast_signed());
+    icon.hot = sake_geom::Point { x: (side / 2).cast_signed(), y: (side / 2).cast_signed() };
     Ok(icon)
 }
 

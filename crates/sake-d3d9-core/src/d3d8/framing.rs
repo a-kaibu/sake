@@ -12,7 +12,6 @@ pub(crate) mod tests;
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
-use sake_raster::geom::Size;
 use sake_save::Save;
 use sake_user32_core::windows::Windows;
 use sake_winapi::args::Hwnd;
@@ -225,8 +224,7 @@ fn refuse(guest: &mut Guest<'_>, count: Option<u32>, present: Va, out: Va) -> Re
 fn surfaces(windows: &Windows, focus: u32, frame: Frame) -> Result<(Layout, u32), Halt> {
     let window = if frame.window == 0 { focus } else { frame.window };
     let found = windows.get(&Hwnd(window)).ok_or_else(|| refused(D3d8Case::WindowMissing))?;
-    let (width, height) = found.client().size();
-    let made = layout(frame, Size { width, height }).ok_or_else(|| refused(D3d8Case::WindowMissing))?;
+    let made = layout(frame, found.client().size()).ok_or_else(|| refused(D3d8Case::WindowMissing))?;
     Ok((made, window))
 }
 

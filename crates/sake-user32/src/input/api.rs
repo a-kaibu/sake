@@ -187,7 +187,7 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     if command == super::maximize::SW_MAXIMIZE && let crate::Family::Owned { owner } = window.family {
         return super::maximize::popup(ctx, handle, owner);
     }
-    let (width, height) = window.window.size();
+    let sake_geom::Size { width, height } = window.window.size();
     let shape = framed_show(Framed { menu: ctx.dll().bars.has(handle), size_pending: ctx.dll().marks.size_pending(handle), empty: width == 0 && height == 0 });
     if window.visible() && command == SW_SHOWNORMAL && ctx.dll().desktop.activation.focused() && ctx.dll().desktop.activation.active() == Some(handle) {
         return Ok(Reply::Return(WAS_VISIBLE));

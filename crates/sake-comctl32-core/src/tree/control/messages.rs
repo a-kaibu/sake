@@ -90,7 +90,7 @@ fn scrollbar(control: &Control, hwnd: sake_winapi::args::Hwnd, facts: Facts) -> 
         let Some(node) = control.tree.node(*row) else {
             return refused(Comctl32Case::TreeMissing);
         };
-        if control.tree.text_left(*row).saturating_add(node.content.width) > facts.client.0 {
+        if control.tree.text_left(*row).saturating_add(node.content.width) > facts.client.width {
             return refused(Comctl32Case::TreeWidth);
         }
     }

@@ -37,7 +37,7 @@ const DEFAULT_IME: u32 = 0x0001_0003;
 /// - 拒む: ウィンドウが無ければ `None`
 /// - 後: クライアントの幅と高さ @test(sake::guests mcivideo::the_default_host_matches_windows)
 #[must_use]
-pub fn client_size(user: &User, target: Hwnd) -> Option<(u32, u32)> {
+pub fn client_size(user: &User, target: Hwnd) -> Option<sake_geom::Size<u32>> {
     user.window(target.0).map(|window| window.client().size())
 }
 

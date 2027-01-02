@@ -90,7 +90,7 @@ pub(crate) const fn bits(ctx: &Ctx<'_, '_, Gdi>) -> Bits {
 
 /// 写像の関数の借りる状態。
 fn maps<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Maps<'a> {
-    let (process, (width, height)) = (ctx.core().process, ctx.dll().windows.screen().size());
+    let (process, Size { width, height }) = (ctx.core().process, ctx.dll().windows.screen().size());
     let word = ctx.view().word();
     let (gdi, _, _, env) = ctx.layers();
     Maps { dcs: gdi, guest: Guest::new(env, process), screen: Size { width, height }, width: word }

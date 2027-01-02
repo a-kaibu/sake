@@ -55,9 +55,9 @@ const fn code(stamp: Stamp) -> u8 {
 /// - 拒む: 並びを作れない大きさなら `api` の `Unsupported`。場所やオブジェクトが尽きれば `Limit`
 /// - 後: 形 `grain` のビットマップのハンドル (4 ビットの色表は VGA の 16 色、8 ビットは中間調のパレットの 256 色) @test(sake::guests imageops::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 画素のメモリを確保した後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Grain, sake_geom::Size<u32>) -> Result<Hgdi, End>)]
-pub fn make_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, grain: Grain, size: sake_geom::Size<u32>) -> Result<Hgdi, End> {
-    let sake_geom::Size { width, height } = size;
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Grain, Size<u32>) -> Result<Hgdi, End>)]
+pub fn make_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, grain: Grain, size: Size<u32>) -> Result<Hgdi, End> {
+    let Size { width, height } = size;
     let bad = unsupported(api, Gdi32Case::DibBadSize);
     let layout = |depth: Depth| Layout::new(Size { width: i32::try_from(width).ok()?, height: i32::try_from(height).ok()? }, depth);
     let bitmap = match grain {
@@ -97,9 +97,9 @@ fn on_bitmap(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> Result<
 /// # 契約
 /// - 拒む: ビットマップでないハンドルと既定のビットマップは `api` の `Unsupported`
 /// - 後: 幅と高さ @test(sake::guests imageops::the_default_host_matches_windows)
-pub fn strip_size(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> Result<(u32, u32), End> {
+pub fn strip_size(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> Result<Size<u32>, End> {
     let layout = on_bitmap(ctx, api, bitmap)?.pixels.layout();
-    Ok((layout.width(), layout.height()))
+    Ok(Size { width: layout.width(), height: layout.height() })
 }
 
 /// ビットマップの画素の深さ。
@@ -115,7 +115,7 @@ pub fn strip_depth(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> R
 #[derive(Debug, PartialEq, Eq)]
 pub struct Copied {
     /// 幅と高さ。
-    pub size: (u32, u32),
+    pub size: Size<u32>,
     /// 上の行からの画素。
     pub pixels: Vec<u32>,
 }
@@ -131,10 +131,10 @@ pub fn copied_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, source: Hgdi
     let Some(object) = ctx.dll().objects.get(&source) else { return Ok(None) };
     let held = matches!(object, Object::Bitmap(_, Some(_)));
     let size = strip_size(ctx, api, source)?;
-    let (width, height) = (size.0.cast_signed(), size.1.cast_signed());
-    let copy = make_strip(ctx, api, grain, sake_geom::Size { width: size.0, height: size.1 })?;
+    let (width, height) = (size.width.cast_signed(), size.height.cast_signed());
+    let copy = make_strip(ctx, api, grain, size)?;
     if !held || grain != Grain::Mono {
-        stamp_strip(ctx, api, Side::Bitmap(copy), Side::Bitmap(source), Place { to: (0, 0), size: (width, height), from: (0, 0) }, Stamp::Copy)?;
+        stamp_strip(ctx, api, Side::Bitmap(copy), Side::Bitmap(source), Place { to: Point { x: 0, y: 0 }, size: Size { width, height }, from: Point { x: 0, y: 0 } }, Stamp::Copy)?;
     }
     let pixels = strip_pixels(ctx, api, copy, [0, 0, width, height])?.into_iter().flatten().collect();
     super::super::api::delete_object(ctx, copy)?;
@@ -148,7 +148,7 @@ pub fn copied_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, source: Hgdi
 /// - 後: 幅か高さが負なら何もしない。他は、転送元の外と clip の外を除いて `stamp` で写す (白黒から色へは、黒が 0、白が 0xFFFFFF) @test(sake::guests imageops::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Side, Side, Place, Stamp) -> Result<(), End>)]
 pub fn stamp_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, onto: Side, source: Side, place: Place, stamp: Stamp) -> Result<(), End> {
-    let Place { to: (x, y), size: (width, height), from: (sx, sy) } = place;
+    let Place { to: Point { x, y }, size: Size { width, height }, from: Point { x: sx, y: sy } } = place;
     if width < 0 || height < 0 {
         return Ok(());
     }
@@ -170,7 +170,7 @@ pub fn stamp_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, onto: Side, so
 
 /// 左上と大きさの並びで頼まれた矩形。
 fn boxed([left, top, width, height]: [i32; 4]) -> Area {
-    asked(Point { x: left, y: top }, sake_geom::Size { width, height })
+    asked(Point { x: left, y: top }, Size { width, height })
 }
 
 /// ビットマップの矩形の画素を `pixel(x, y, 今の値)` の値にする (値はビットマップの形式の生の値、32 ビットは 0xAARRGGBB)。
@@ -250,7 +250,7 @@ pub fn mix_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, pl
     let other = other.and_then(|color| to_raw(color, layout.depth(), &[]));
     let (columns, lines) = (layout.width().min(i32::MAX.cast_unsigned()).cast_signed(), layout.height().min(i32::MAX.cast_unsigned()).cast_signed());
     let mut pixels = strip_pixels(ctx, api, bitmap, [0, 0, columns, lines])?;
-    Veil { size: sake_geom::Size { width: columns, height: lines }, place, other, channel, share }.apply(&mut pixels);
+    Veil { size: Size { width: columns, height: lines }, place, other, channel, share }.apply(&mut pixels);
     let mut next = pixels.into_iter();
     edit_strip(ctx, api, bitmap, [0, 0, columns, lines], |_, _, old| next.next().flatten().absent(Absent::PastEnd, old))
 }

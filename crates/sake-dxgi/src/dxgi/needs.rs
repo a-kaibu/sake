@@ -70,7 +70,7 @@ pub(crate) enum WindowFace {
 /// - 後: 見えるかと、クライアントの幅と高さ @test(sake::guests d3d11swap::the_default_host_matches_windows)
 pub(crate) fn window_face(ctx: &Ctx<'_, '_, Dxgi>, hwnd: Hwnd) -> Option<WindowFace> {
     let window = ctx.under().user.window(hwnd.0)?;
-    let (width, height) = window.client().size();
+    let sake_geom::Size { width, height } = window.client().size();
     Some(if window.visible() { WindowFace::Shown([width, height]) } else { WindowFace::Hidden([width, height]) })
 }
 
@@ -81,7 +81,7 @@ pub(crate) fn window_face(ctx: &Ctx<'_, '_, Dxgi>, hwnd: Hwnd) -> Option<WindowF
 pub(crate) fn window_shape(ctx: &Ctx<'_, '_, Dxgi>, hwnd: Hwnd) -> Option<Restore> {
     let window = ctx.under().user.window(hwnd.0)?;
     let rect = window.window;
-    let (width, height) = rect.size();
+    let sake_geom::Size { width, height } = rect.size();
     Some(Restore { style: window.style, ex_style: window.ex_style, rect: [rect.left, rect.top, width.cast_signed(), height.cast_signed()] })
 }
 

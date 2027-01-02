@@ -16,7 +16,7 @@ fn wgl(driver: &mut Driver) -> Wgl<'_> {
 
 fn created(driver: &mut Driver) -> u32 {
     let Ok(Step::Ask(AimOf(dc), ())) = Aimed::<CreateContext>::start(wgl(driver), (Hgdi(7),)) else { return 0 };
-    let Ok(Step::Done(answer)) = Aimed::<CreateContext>::resume(wgl(driver), (), Some(window((4, 4)))) else { return 0 };
+    let Ok(Step::Done(answer)) = Aimed::<CreateContext>::resume(wgl(driver), (), Some(window(sake_geom::Size { width: 4, height: 4 }))) else { return 0 };
     assert_eq!(dc, Hgdi(7));
     answer.value
 }
@@ -27,10 +27,10 @@ proptest! {
     #[test]
     fn the_current_context_is_read_back(dc in 1_u32..100, x in any::<i32>()) {
         let mut driver = Driver::default();
-        driver.set(window((4, 4)), 1).unwrap();
+        driver.set(window(sake_geom::Size { width: 4, height: 4 }), 1).unwrap();
         let context = created(&mut driver);
         let Ok(Step::Ask(_, next)) = Aimed::<MakeCurrent>::start(wgl(&mut driver), (Hgdi(dc), Hglrc(context))) else { panic!("DC を尋ねる") };
-        let Ok(Step::Done(made)) = Aimed::<MakeCurrent>::resume(wgl(&mut driver), next, Some(window((4, 4)))) else { panic!("つなぐ") };
+        let Ok(Step::Done(made)) = Aimed::<MakeCurrent>::resume(wgl(&mut driver), next, Some(window(sake_geom::Size { width: 4, height: 4 }))) else { panic!("つなぐ") };
         prop_assert_eq!(made.value, 1);
         prop_assert_eq!(get_current_context(wgl(&mut driver), ()).unwrap().value, context);
         prop_assert_eq!(get_current_dc(wgl(&mut driver), ()).unwrap().value, dc);

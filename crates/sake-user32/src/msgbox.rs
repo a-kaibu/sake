@@ -96,7 +96,7 @@ fn glyphs(ctx: &Ctx<'_, '_, User>, dc: Hgdi, bytes: &[u8]) -> Result<Vec<Glyph>,
 /// - 後: `measure` の答え。DC は残さない @test(sake::guests msgbox::the_default_host_matches_windows) @test(sake::guests tabpaint::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — `measure` の失敗
 pub(super) fn measured<T>(ctx: &mut Ctx<'_, '_, User>, font: Hgdi, measure: impl FnOnce(&mut Ctx<'_, '_, User>, Hgdi) -> Result<T, End>) -> Result<T, End> {
-    let dc = needs::buffer(ctx, (1, 1))?;
+    let dc = needs::buffer(ctx, Size { width: 1, height: 1 })?;
     needs::select_font(ctx, dc, font.0);
     let found = measure(ctx, dc);
     needs::discard_dc(ctx, dc);
@@ -362,7 +362,7 @@ pub(crate) fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, kind: Kind, messa
             None => Ok(Some(Reply::Return(0))),
         },
         crate::defproc::WM_ERASEBKGND => {
-            let (width, height) = ctx.dll().window(hwnd.0).ok_or(state("箱が無い"))?.client().size();
+            let Size { width, height } = ctx.dll().window(hwnd.0).ok_or(state("箱が無い"))?.client().size();
             let (width, height) = (i64::from(width), i64::from(height));
             let split = core::split(height);
             let ops = [
@@ -402,7 +402,7 @@ use sake_user32_core::wm::WM_CTLCOLORSTATIC;
 /// - 後: 全体を `brush` で塗り、箱と同じ折り方の行を上から 13 画素ずつ描く @test(sake::guests msgbox::the_default_host_matches_windows)
 pub(crate) fn paint_text(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, text: &[u8], brush: u32) -> Result<(), End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("本文の Static が無い"))?;
-    let (width, height) = window.client().size();
+    let Size { width, height } = window.client().size();
     let (_, lines, tab) = folded(ctx, dc, text)?;
     // [`glyphs`] は CR LF の CR を捨てるので、描く字の並びからも捨てる。
     let letters = without_returns(text);

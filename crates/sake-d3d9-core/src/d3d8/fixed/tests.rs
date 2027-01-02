@@ -2,6 +2,7 @@
 
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
+use sake_raster::geom::Size;
 use sake_winapi::args::{Bool32, ComObject, Index};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
@@ -25,7 +26,7 @@ pub(crate) const AT: u32 = 0x1000;
 const LENGTH: usize = 0x800;
 
 /// 描く先の大きさ。
-const EXTENT: Extent = Extent { width: 32, height: 24 };
+const EXTENT: Size<u32> = Size { width: 32, height: 24 };
 
 /// 装置の持ち物。
 #[derive(Default)]
@@ -81,7 +82,7 @@ impl Deviced for Thing {
         }
     }
 
-    fn extent(_: &Table<Self>, at: u32) -> Option<Extent> {
+    fn extent(_: &Table<Self>, at: u32) -> Option<Size<u32>> {
         (at == TARGET).then_some(EXTENT)
     }
 }

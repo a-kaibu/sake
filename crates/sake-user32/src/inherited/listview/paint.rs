@@ -26,7 +26,7 @@ use crate::syscolor::{Color, rgb};
 /// - 後: 上の通り @test(sake::guests listshow::the_default_host_matches_windows)
 pub(super) fn erase(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: u32) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(sake::win::state("一覧のウィンドウが無い"))?;
-    let (width, height) = window.client().size();
+    let sake_geom::Size { width, height } = window.client().size();
     let area = needs::logical_area(ctx, API, dc, [0, 0, width.cast_signed(), height.cast_signed()])?;
     needs::draw_look(ctx, Hgdi(dc), &[Op::Fill(area, rgb(Color::Window))])?;
     Ok(Reply::Return(TRUE))
@@ -84,7 +84,7 @@ pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, En
 /// - 後: [`face::prepaint_bytes`] か [`face::header_prepaint`] @test(sake::guests listshow::the_default_host_matches_windows) @test(sake::guests listgrow::the_default_host_matches_windows)
 pub(crate) fn prepaint_bytes(user: &User, hwnd: Hwnd, dc: Hgdi) -> Result<Vec<u8>, End> {
     let window = user.window(hwnd.0).ok_or(unsupported(API, User32Case::DerivedControlState))?;
-    let (width, height) = window.client().size();
+    let sake_geom::Size { width, height } = window.client().size();
     let Some(Inherited::List(list)) = user.inherited.get(&hwnd) else {
         let heads = |list| matches!(user.inherited.get(&list), Some(Inherited::List(state)) if state.head == hwnd.0);
         if !user.parent_of(hwnd).is_some_and(heads) {

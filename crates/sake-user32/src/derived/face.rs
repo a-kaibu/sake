@@ -74,8 +74,8 @@ pub(super) const fn color(value: u32) -> Rgb {
 /// # 契約
 /// - 後: 測った大きさなら真 @kani(user_themed_button_face)
 #[must_use]
-#[flux_rs::spec(fn((u32, u32)) -> bool)]
-pub(super) const fn measured((width, height): (u32, u32)) -> bool {
+#[flux_rs::spec(fn(Size<u32>) -> bool)]
+pub(super) const fn measured(Size { width, height }: Size<u32>) -> bool {
     (width == WIDTHS[0] || width == WIDTHS[1]) && height == HEIGHT
 }
 
@@ -103,8 +103,8 @@ pub(super) const fn sides((width, height): (i64, i64)) -> [Area; 5] {
 /// # 契約
 /// - 後: 中・辺・四隅の画素の順の並び @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows)
 #[must_use]
-#[flux_rs::spec(fn(bool, (u32, u32)) -> Vec<Op>)]
-pub(super) fn ops(default: bool, (width, height): (u32, u32)) -> Vec<Op> {
+#[flux_rs::spec(fn(bool, Size<u32>) -> Vec<Op>)]
+pub(super) fn ops(default: bool, Size { width, height }: Size<u32>) -> Vec<Op> {
     let face = if default { &DEFAULT } else { &NORMAL };
     let (width, height) = (i64::from(width), i64::from(height));
     let [inside, top, bottom, left, right] = sides((width, height));
@@ -133,7 +133,7 @@ mod proofs;
 pub(super) struct Button {
     pub parent: Hwnd,
     pub id: u32,
-    pub size: (u32, u32),
+    pub size: Size<u32>,
     pub text: Wide,
 }
 

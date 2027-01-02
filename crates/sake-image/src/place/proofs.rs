@@ -22,7 +22,7 @@ fn inside(size: Size, rect: Rect) -> bool {
 #[kani::unwind(1)]
 fn inner_rectangles_stay_inside() {
     let (picture, outer, inner) = (any_size(), any_rect(), any_rect());
-    assert!(picture.holds(outer) == inside(picture, outer));
+    assert!(outer.fits(picture) == inside(picture, outer));
     kani::assume(inside(picture, outer));
     match outer.part(inner) {
         Some(part) => {

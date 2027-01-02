@@ -205,7 +205,7 @@ fn divider(hwnd: Hwnd, seen: Option<Seen>) -> Procedure {
     if !divided(seen.style) {
         return done(0);
     }
-    let width = i32::try_from(seen.window.size().0).map_err(|_| lacking())?;
+    let width = i32::try_from(seen.window.size().width).map_err(|_| lacking())?;
     ask(Request::Divider(hwnd, notify::divider(width)), Next::Answered(0))
 }
 
@@ -219,7 +219,7 @@ fn backed(dc: u32, seen: Option<Seen>) -> Procedure {
     if flat(seen.style) {
         return done(1);
     }
-    let (width, height) = seen.window.size();
+    let sake_geom::Size { width, height } = seen.window.size();
     let edge = |length| i32::try_from(length).map_err(|_| lacking());
     ask(Request::Face { dc, rect: [0, 0, edge(width)?, edge(height)?] }, Next::Answered(1))
 }

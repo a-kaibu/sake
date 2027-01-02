@@ -92,9 +92,9 @@ pub struct Planes {
     /// アイコンか (カーソルなら偽)。
     icon: bool,
     /// ホットスポット。
-    hot: (i32, i32),
+    hot: sake_geom::Point<i32>,
     /// カーソルの幅と高さ。
-    pub size: (u32, u32),
+    pub size: Size<u32>,
     /// hbmMask の高さ (白黒は AND と XOR の面を合わせたもの)。
     tall: u32,
     /// hbmMask の画素。
@@ -108,7 +108,7 @@ pub struct Planes {
 /// # 契約
 /// - 後: 白黒は AND の画素の後に XOR の画素、色のカーソルは AND の画素と色。アルファを持つカーソルの色は上の 8 ビットも持つ @test(sake::guests d3d8cursor::the_default_host_matches_windows) @test(sake::guests iconinfo::the_default_host_matches_windows) @test(a_mono_cursor_stacks_its_planes)
 fn planes_of(cursor: &Cursor) -> Planes {
-    let (width, height) = cursor.size;
+    let Size { width, height } = cursor.size;
     let mut tall = height;
     let mut mask = expanded(&cursor.and, Size { width, height });
     let colors = match &cursor.xor {
@@ -131,7 +131,7 @@ fn planes_of(cursor: &Cursor) -> Planes {
 fn arrow() -> Planes {
     let mut plane = ARROW_MASK.concat();
     plane.resize(plane_len(ARROW_SIZE), 0xFF);
-    Planes { icon: false, hot: (0, 0), size: (ARROW_SIDE, ARROW_SIDE), tall: ARROW_SIDE, mask: expanded(&plane, ARROW_SIZE), colors: Colors::Artwork }
+    Planes { icon: false, hot: sake_geom::Point { x: 0, y: 0 }, size: Size { width: ARROW_SIDE, height: ARROW_SIDE }, tall: ARROW_SIDE, mask: expanded(&plane, ARROW_SIZE), colors: Colors::Artwork }
 }
 
 /// ハンドル `handle` のカーソルの写し。
@@ -166,7 +166,7 @@ pub fn copied(view: &Reading<'_>, handle: Hcursor) -> Result<Option<Planes>, Use
 pub fn listed(view: &Reading<'_>, handle: Hcursor) -> Result<Option<Planes>, User32Case> {
     if !view.cursors.doomed.contains(&handle) && let Some(Picture::Mono(mono)) = view.cursors.picture(handle) {
         let [and, xor] = mono.planes.clone();
-        let stacked = planes_of(&Cursor { hot: (0, 0), size: mono.size, and, xor: Xor::Mono(xor), odd: false });
+        let stacked = planes_of(&Cursor { hot: sake_geom::Point { x: 0, y: 0 }, size: mono.size, and, xor: Xor::Mono(xor), odd: false });
         return Ok(Some(Planes { icon: true, ..stacked }));
     }
     copied(view, handle)
@@ -183,8 +183,7 @@ pub fn resource(image: &[u8], side: u32) -> Result<Planes, User32Case> {
     let head: [u8; 40] = image.get(..40).and_then(|head| head.try_into().ok()).ok_or(form)?;
     let header = header(&head)?.ok_or(form)?;
     let made = made(image, header, Desired(Size { width: side, height: side }), false)?;
-    let middle = (made.size.0 / 2, made.size.1 / 2);
-    let hot = (middle.0.cast_signed(), middle.1.cast_signed());
+    let hot = sake_geom::Point { x: (made.size.width / 2).cast_signed(), y: (made.size.height / 2).cast_signed() };
     let cursor = Cursor::from(Made { hot, ..made });
     Ok(Planes { icon: true, ..planes_of(&cursor) })
 }
@@ -213,7 +212,7 @@ impl Ask for MakeBitmaps {
 pub struct Writing {
     info: IconInfoOut,
     icon: bool,
-    hot: (i32, i32),
+    hot: sake_geom::Point<i32>,
 }
 
 /// `GetIconInfo`。ICONINFO にアイコンなら 1、カーソルなら 0 の印、熱点、新しい hbmMask と hbmColor (白黒のカーソルは NULL) を
@@ -228,14 +227,14 @@ impl Operation for GetIconInfo {
 
     fn start(view: View<'_>, (icon, info): (Hicon, IconInfoOut)) -> Result<Step<MakeBitmaps, Writing>, Halt> {
         let found = copied(&view.reading, Hcursor(icon.0)).map_err(|case| Halt::Refused(Case::from(case)))?;
-        let Some(Planes { icon, hot, size: (width, height), tall, mask, colors }) = found else {
+        let Some(Planes { icon, hot, size: Size { width, height }, tall, mask, colors }) = found else {
             return Ok(Step::Done(Answer::fail(WinError::INVALID_CURSOR_HANDLE, FALSE)));
         };
         Ok(Step::Ask(MakeBitmaps { width, height, tall, mask, colors }, Writing { info, icon, hot }))
     }
 
     fn resume(mut view: View<'_>, Writing { info, icon, hot }: Writing, [mask, color]: [u32; 2]) -> Result<Step<MakeBitmaps, Writing>, Halt> {
-        let words = [u32::from(icon), hot.0.cast_unsigned(), hot.1.cast_unsigned(), mask, color];
+        let words = [u32::from(icon), hot.x.cast_unsigned(), hot.y.cast_unsigned(), mask, color];
         let narrow: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
         let bytes = info.encoded(&narrow).map_err(|_| Halt::Broken(Broken::State("ICONINFO の幅を変えられない")))?;
         refuse_fault(view.guest.write(info.at(), &bytes), User32Case::UnwritableOut)?;

@@ -1,8 +1,9 @@
 //! CreateIcon の大きさと DestroyIcon の答えの Kani の検証。
 
+use sake_geom::Size;
 use sake_winapi::error::WinError;
 
-use super::{Extents, Sized, destroyed, sized};
+use super::{Sized, destroyed, sized};
 use crate::cursors::Usage;
 
 /// CreateIcon の大きさ: 負の高さは拒み、0 は ERROR_INVALID_PARAMETER、負の幅は最後のエラーを変えずに失敗、他はその大きさ。任意の幅と高さ。
@@ -10,7 +11,7 @@ use crate::cursors::Usage;
 #[kani::unwind(1)]
 fn user_icon_sized() {
     let (width, height): (i32, i32) = (kani::any(), kani::any());
-    match sized(Extents { width, height }) {
+    match sized(Size { width, height }) {
         None => assert!(height < 0),
         Some(Sized::Fail(Some(error))) => assert!(error == WinError::INVALID_PARAMETER && height >= 0 && (width == 0 || height == 0)),
         Some(Sized::Fail(None)) => assert!(width < 0 && height > 0),

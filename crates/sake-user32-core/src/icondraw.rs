@@ -132,7 +132,7 @@ fn drawn(picture: &Picture, part: Part, at: Point<u32>, old: Rgb) -> Option<Rgb>
     match picture {
         Picture::Mono(mono) | Picture::Resource(_, _, Some(mono)) | Picture::Extracted(Some(mono)) => {
             let [and, xor] = &mono.planes;
-            let bit = |plane: &[u8]| mono_bit(plane, mono.size.0, at);
+            let bit = |plane: &[u8]| mono_bit(plane, mono.size.width, at);
             Some(mono_pixel(part, Bits { and: bit(and)?, xor: bit(xor)? }, old))
         }
         Picture::Folder => Some(folder_pixel(at).absent(Absent::Declined, old)),
@@ -146,7 +146,7 @@ fn stretched(picture: &Picture, cells: Cells, old: Rgb) -> Option<Rgb> {
         return drawn(picture, Part::Normal, Point { x: cells.columns.start, y: cells.lines.start }, old);
     };
     let [and, xor] = &mono.planes;
-    let plane = |plane: &[u8]| folded(cells.clone(), |x, y| mono_bit(plane, mono.size.0, Point { x, y }));
+    let plane = |plane: &[u8]| folded(cells.clone(), |x, y| mono_bit(plane, mono.size.width, Point { x, y }));
     Some(mono_pixel(Part::Normal, Bits { and: plane(and)?, xor: plane(xor)? }, old))
 }
 
@@ -225,7 +225,7 @@ impl Form for Plain {
         let Some(picture) = picture_of(view, handle)? else {
             return no_icon();
         };
-        let (width, height) = picture.size().ok_or(refused(User32Case::UnmeasuredIconPicture))?;
+        let Size { width, height } = picture.size().ok_or(refused(User32Case::UnmeasuredIconPicture))?;
         paint(Art::Kept(picture), Method::Stretched { width, height })
     }
 }
@@ -243,10 +243,10 @@ impl Form for Sizing {
         let part = part_of(flags.0).ok_or(refused(User32Case::UnmeasuredDrawIcon))?;
         let size = picture.size().ok_or(refused(User32Case::UnmeasuredIconPicture))?;
         let sized = |asked: Extent, own: u32| asked.0 == 0 || asked.0.cast_unsigned() == own;
-        if step.0 != 0 || brush.0 != 0 || !sized(width, size.0) || !sized(height, size.1) || (picture == Picture::Folder && part != Part::Normal) {
+        if step.0 != 0 || brush.0 != 0 || !sized(width, size.width) || !sized(height, size.height) || (picture == Picture::Folder && part != Part::Normal) {
             return Err(refused(User32Case::UnmeasuredDrawIcon));
         }
-        Ok(Step::Ask(Paint { dc: dc.0, x: x.0, y: y.0, size: Size { width: size.0, height: size.1 }, art: Art::Kept(picture), method: Method::Exact { part } }, ()))
+        Ok(Step::Ask(Paint { dc: dc.0, x: x.0, y: y.0, size, art: Art::Kept(picture), method: Method::Exact { part } }, ()))
     }
 }
 

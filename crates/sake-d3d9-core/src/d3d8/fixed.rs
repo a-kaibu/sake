@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d8state.golden): 変換の番号は D3DTS_VIEW・D3DTS_PROJECTION・D3DTS_TEXTURE0 から 7・D3DTS_WORLDMATRIX(0 から 255)。
 //! MultiplyTransform は渡した行列を今の行列の左から掛ける。点けただけの光は既定の平行光で、点いている印は 0x80。
 
+use sake_raster::geom::Size;
 use sake_ordered::BTreeMap;
 use sake_raster::fixed3d::mat_mul;
 use sake_winapi::args::{ComObject, Index};
@@ -11,7 +12,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use super::cases::D3d8Case;
 use super::words::{read_words, write_words};
-use super::device::{Extent, settled_view};
+use super::device::settled_view;
 use super::block::Block;
 use super::shader::VertexShader;
 use super::state::{Fixed, Key, State};
@@ -68,7 +69,7 @@ pub trait Deviced: Sized {
     fn device(&mut self) -> Option<Parts<'_>>;
 
     /// 表 `objects` の面 `at` の大きさ。
-    fn extent(objects: &Table<Self>, at: u32) -> Option<Extent>;
+    fn extent(objects: &Table<Self>, at: u32) -> Option<Size<u32>>;
 }
 
 /// この方法の借りる状態。

@@ -56,7 +56,7 @@ pub(super) fn loaded(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, th
 pub(crate) fn load(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<(), Halt> {
     let bitmap = bitmap_at(ctx, api, this)?;
     let Pixels::Pending(under) = bitmap.pixels else { return Ok(()) };
-    let whole = bitmap.size.full();
+    let whole = Rect::whole(bitmap.size);
     let copy = copied(ctx, api, under, whole)?;
     *bitmap_mut(ctx, api, this)? = copy;
     drop_reference(ctx, api, under)?;

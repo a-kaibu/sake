@@ -128,7 +128,7 @@ fn input_event(words: [u32; 7], screen: Screen) -> Result<Sent, End> {
                 return Err(unsupported(API, InputCase::TimedInput));
             }
             if flags == MOUSEEVENTF_MOVE_TO {
-                let (width, height) = screen.size();
+                let sake_geom::Size { width, height } = screen.size();
                 return match (absolute_pixel(dx, ScreenLength(width)), absolute_pixel(dy, ScreenLength(height))) {
                     (Some(x), Some(y)) => Ok(Sent::MoveTo { to: Point { x, y }, at: [dx, dy] }),
                     (_, _) => Err(unsupported(API, InputCase::OtherMouseEvent)),
