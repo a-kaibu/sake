@@ -211,6 +211,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/cmdargv.c"),
     include_str!("../../../../guest/cryptrsa.c"),
     include_str!("../../../../guest/cryptrc4.c"),
+    include_str!("../../../../guest/cryptaes.c"),
     include_str!("../../../../guest/cryptgen.c"),
     include_str!("../../../../guest/crypta.c"),
     include_str!("../../../../guest/x64sec.c"),

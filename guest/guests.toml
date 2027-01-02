@@ -12904,6 +12904,14 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "x64cryptaes"
+about = "guest/cryptaes.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "x64cryptrsa"
 about = "guest/cryptrsa.c の x64 版。"
 golden = true
