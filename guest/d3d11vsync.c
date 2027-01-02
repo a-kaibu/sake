@@ -3,6 +3,7 @@
 #include "d3d11.h"
 
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
+IMPORT void WINAPI Sleep(DWORD milliseconds);
 IMPORT BOOL WINAPI QueryPerformanceCounter(long long *count);
 IMPORT BOOL WINAPI QueryPerformanceFrequency(long long *count);
 IMPORT DWORD WINAPI D3D11CreateDeviceAndSwapChain(void *adapter, DWORD type, HANDLE software, DWORD flags, const DWORD *levels, DWORD count, DWORD sdk, const DWORD *desc, void **chain, void **device, DWORD *level, void **context);
@@ -51,9 +52,9 @@ void entry(void) {
     frequency = (DWORD)count;
     put_value("frequency", frequency);
     done();
-    wc.lpfnWndProc = DefWindowProcA;
-    wc.hInstance = GetModuleHandleA(NULL);
-    wc.lpszClassName = "vsync";
+    wc.proc = DefWindowProcA;
+    wc.instance = GetModuleHandleA(NULL);
+    wc.class_name = "vsync";
     RegisterClassA(&wc);
     for (effect = 0; effect < 4; effect += 3) {
         for (shown = 0; shown < 2; shown++) {
