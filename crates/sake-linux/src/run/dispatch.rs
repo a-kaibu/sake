@@ -101,10 +101,12 @@ impl<M: Machine> Processes<M> {
                         return Self::answer(memories, task, value);
                     }
                 };
+                // (呼んだスレッドの見る子の番号)
+                let seen = disk.pids.view(task.thread).shown(child).number();
                 if task.own.trace.is_some() {
-                    return Self::follow(task, spawn, child);
+                    return Self::follow(task, spawn, (child, seen));
                 }
-                M::answer(&mut task.placed.cpu, child.into());
+                M::answer(&mut task.placed.cpu, seen.into());
                 M::returned(&mut task.placed.cpu);
                 return match spawn.kind {
                     Kind::Thread | Kind::Process { sharing: Sharing::Copy, .. } => Self::resume(memories, task),

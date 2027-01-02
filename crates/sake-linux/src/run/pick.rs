@@ -207,6 +207,7 @@ impl<M: Machine> Processes<M> {
         disk.hosts.renumber(threads);
         disk.times.renumber(threads);
         disk.cgroups.renumber(threads);
+        disk.pids.renumber(threads);
         disk.settle_cgroup(number).map_err(broken)?;
         // (`execve` したスレッドは、子の時刻の名前空間に移る)
         disk.times.execute(number);
