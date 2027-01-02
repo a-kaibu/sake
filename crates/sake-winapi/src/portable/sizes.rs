@@ -17,6 +17,36 @@ impl Portable for SizeT {
     }
 }
 
+/// ptrdiff_t (GLintptr・GLsizeiptr)。ポインタの幅の、符号のある数。32 ビットの呼び出しの一語は符号を広げて読む。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PtrDiff(pub i64);
+
+impl Portable for PtrDiff {
+    const CLASS: Class = Class::Full;
+
+    fn from_slot(slot: u64, width: Word) -> Result<Self, Lost> {
+        Ok(match width {
+            Word::Narrow => Self(i64::from(Class::Address.word(slot)?.cast_signed())),
+            Word::Wide => Self(slot.cast_signed()),
+        })
+    }
+}
+
+impl PtrDiff {
+    /// 32 ビットの数。収まらない値は、同じ符号の端の値 (どの中身の大きさも超えるので、確かめの答えは同じ)。
+    ///
+    /// # 契約
+    /// - 後: 収まる値はそのまま @test(a_difference_keeps_its_sign)
+    #[must_use]
+    pub fn clamped(self) -> i32 {
+        match i32::try_from(self.0) {
+            Ok(value) => value,
+            Err(core::num::TryFromIntError { .. }) if self.0 < 0 => i32::MIN,
+            Err(core::num::TryFromIntError { .. }) => i32::MAX,
+        }
+    }
+}
+
 /// SIZE_T の大きさのうち、ゲストの 4 GiB の番地の空間で数えられるもの。x64 の呼び出しがそれより大きい値を渡せば、
 /// 関数を呼ばずに理由を言って止まる。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

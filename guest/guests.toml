@@ -18183,6 +18183,84 @@ golden = true
 compat = true
 
 [[guest]]
+name = "x64glset"
+about = "x64 の guest/glset.c (`guest/x64glset.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64gltexenv"
+about = "x64 の guest/gltexenv.c (`guest/x64gltexenv.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64gllist"
+about = "x64 の guest/gllist.c (`guest/x64gllist.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64glarray"
+about = "x64 の guest/glarray.c (`guest/x64glarray.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64wglctx"
+about = "x64 の guest/wglctx.c (`guest/x64wglctx.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64gldraw"
+about = "x64 の guest/gldraw.c (`guest/x64gldraw.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64gltexlev"
+about = "x64 の guest/gltexlev.c (`guest/x64gltexlev.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64glshare"
+about = "x64 の guest/glshare.c (`guest/x64glshare.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64gltexname"
+about = "x64 の guest/gltexname.c (`guest/x64gltexname.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64gltexdraw"
+about = "x64 の guest/gltexdraw.c (`guest/x64gltexdraw.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64glstate"
+about = "x64 の guest/glstate.c (`guest/x64glstate.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64pixopen"
+about = "x64 の guest/pixopen.c (`guest/x64pixopen.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64glverts"
+about = "glRasterPos と glVertex の型ごとの値の受け渡しを x64 で確かめるゲスト (`guest/x64glverts.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "gl2ends"
 about = "縦と横の線の端が画素の角や辺の上にあるときの画素を確かめるゲスト (`guest/gl2ends.c`)。"
 golden = true
