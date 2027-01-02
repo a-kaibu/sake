@@ -159,9 +159,12 @@ fn red(id: u64) -> Result<BTreeSet<String>, String> {
 
 /// main の最新の完走した run で増えた赤を、ラベル `main-full` の Issue にする。赤が無くなれば閉じる。何度走らせても、一つの run は一度だけ言う。
 pub fn said_reds() -> Result<bool, String> {
-    let done = api("actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=100", r#"[.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure")] | .[0:2][] | "\(.id)\t\(.head_sha)""#)?;
-    let runs: Vec<(u64, &str)> = done.lines().filter_map(|line| line.split_once('\t')).filter_map(|(id, sha)| Some((id.parse().ok()?, sha))).collect();
-    let [(now, sha), (before, from_sha)] = runs[..] else { return Ok(true) };
+    let mut done = String::new();
+    for query in reds::FINISHED {
+        done += &api(query, r#".workflow_runs[] | "\(.id)\t\(.head_sha)""#)?;
+        done.push('\n');
+    }
+    let Some([(now, sha), (before, from_sha)]) = reds::newest_two(&done) else { return Ok(true) };
     let open = api("issues?labels=main-full&state=open&per_page=1", ".[0].number // empty")?;
     let repo = format!("{}/{}", from("GITHUB_SERVER_URL"), from("GITHUB_REPOSITORY"));
     let (at, issues) = (format!("{repo}/actions/runs/{now}"), format!("repos/{}/issues", from("GITHUB_REPOSITORY")));
