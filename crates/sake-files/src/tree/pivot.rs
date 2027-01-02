@@ -52,8 +52,17 @@ impl Tree {
 
     /// 根か居る所が `from` のプロセスを `to` に移す (Linux の `chroot_fs_refs`)。放して捨てる内容を返す。
     fn follow_root(&mut self, from: Spot, to: Spot) -> Answer<Vec<NodeId>> {
-        let standing: Vec<Process> = self.places.iter().filter(|&(_, &place)| place == from).map(|(&process, _)| process).collect();
-        let rooted: Vec<Process> = self.roots.iter().filter(|&(_, &root)| root == from).map(|(&process, _)| process).collect();
+        let (mut standing, mut rooted): (Vec<Process>, Vec<Process>) = (Vec::new(), Vec::new());
+        for (&process, &place) in &self.places {
+            if place == from {
+                standing.push(process);
+            }
+        }
+        for (&process, &root) in &self.roots {
+            if root == from {
+                rooted.push(process);
+            }
+        }
         let mut freed = Vec::new();
         for process in standing {
             freed.extend(self.stand(process, Some(to))?);
