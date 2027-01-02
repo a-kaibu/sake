@@ -1,5 +1,8 @@
 //! CreateSoundBuffer が DSBUFFERDESC の旗をどう扱うか — Windows 実機 guest/dsoundrest.golden・guest/dsdesc.golden。
 
+#[cfg(kani)]
+mod proofs;
+
 use super::desc::{DescShape, PRIMARYBUFFER};
 use crate::object::Version;
 use crate::result::{DSERR_BUFFERTOOSMALL, DSERR_DS8_REQUIRED, E_INVALIDARG, E_NOTIMPL};
