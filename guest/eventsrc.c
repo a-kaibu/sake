@@ -19,6 +19,7 @@ static char longer[40000];
 static const char *one[2];
 static const WCHAR *wide_one[2];
 static unsigned char blob[70000];
+static const char *many[300];
 
 static void told(const char *label, DWORD ok) {
     DWORD error = GetLastError();
@@ -95,6 +96,36 @@ void entry(void) {
     SetLastError(MARK);
     told("report_w", (DWORD)ReportEventW(wide, 4, 0, 0x100, NULL, 1, 0, wide_one, NULL));
     report("null_log", NULL, 4, 1, 0, one, NULL);
+    for (i = 0; i < 40; i++) {
+        SetLastError(MARK);
+        put("type.");
+        put_hex(i);
+        told("", (DWORD)ReportEventA(log, (WORD)i, 0, 0x100, NULL, 0, 0, NULL, NULL));
+    }
+    report("type_ffff", log, 0xFFFF, 0, 0, NULL, NULL);
+    report("type_104", log, 0x104, 0, 0, NULL, NULL);
+    report("null_log_type3", NULL, 3, 0, 0, NULL, NULL);
+    report("null_log_raw_null", NULL, 4, 0, 16, NULL, NULL);
+    report("null_log_strings", NULL, 4, 1, 0, NULL, NULL);
+    report("type3_raw_null", log, 3, 0, 16, NULL, NULL);
+    report("type3_strings", log, 3, 1, 0, NULL, NULL);
+    report("strings_raw_null", log, 4, 1, 16, NULL, NULL);
+    report("strings_raw_big", log, 4, 1, 61441, NULL, blob);
+    report("raw_null_big", log, 4, 0, 61441, NULL, NULL);
+    report("count0_strings", log, 4, 0, 0, one, NULL);
+    for (i = 0; i < 300; i++) {
+        many[i] = "x";
+    }
+    report("count256", log, 4, 256, 0, many, NULL);
+    report("count257", log, 4, 257, 0, many, NULL);
+    report("count300", log, 4, 300, 0, many, NULL);
+    for (i = 0; i < 39999; i++) {
+        longer[i] = 'x';
+    }
+    longer[39999] = 0;
+    one[0] = longer;
+    report("chars_39999", log, 4, 1, 0, one, NULL);
+    one[0] = "sake probe";
     SetLastError(MARK);
     told("close", (DWORD)DeregisterEventSource(log));
     SetLastError(MARK);
@@ -103,6 +134,9 @@ void entry(void) {
     told("close_w", (DWORD)DeregisterEventSource(wide));
     SetLastError(MARK);
     told("close_null", (DWORD)DeregisterEventSource(NULL));
+    put("closed_again:\r\n");
+    SetLastError(MARK);
+    told("close_twice", (DWORD)DeregisterEventSource(log));
     put("eventsrc: exit\r\n");
     ExitProcess(42);
 }
