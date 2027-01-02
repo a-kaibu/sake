@@ -21,7 +21,7 @@ impl Mask {
     const fn of(events: &[u32]) -> Mask {
         let mut bits = 0_u64;
         let mut rest = events;
-        while let [first, after @ ..] = rest {
+        while let Some((first, after)) = rest.split_first() {
             bits |= 1_u64.wrapping_shl(*first);
             rest = after;
         }
