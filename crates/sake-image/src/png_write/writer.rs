@@ -7,7 +7,8 @@ use sake_num::{Clamped, host_len, len64};
 use sake_save::Save;
 
 use super::deflate::{Deflate, Effort};
-use super::{Header, Sample, chunk, filter, palette, row_length};
+use super::adam7::Interlaced;
+use super::{Filtering, Header, Sample, Scan, chunk, filter, palette, row_length};
 
 /// 一度に渡すファイルのバイト数。
 const PIECE: usize = 0x1_0000;
@@ -17,6 +18,9 @@ const PIECE: usize = 0x1_0000;
 pub struct Writer {
     sample: Sample,
     effort: Effort,
+    filtering: Filtering,
+    /// 飛び越す絵の、受け取った行。
+    interlaced: Option<Interlaced>,
     /// まだ受け取っていない行の数。
     left: u32,
     /// 直前の行。長さは行のバイト数。
@@ -45,7 +49,7 @@ impl Writer {
         let mut first = Vec::new();
         first.extend(header.width.to_be_bytes());
         first.extend(height.to_be_bytes());
-        first.extend([depth, color, 0, 0, 0]);
+        first.extend([depth, color, 0, 0, u8::from(header.scan == Scan::Adam7)]);
         chunk(&mut out, *b"IHDR", &first)?;
         chunk(&mut out, *b"sRGB", &[0])?;
         chunk(&mut out, *b"gAMA", &45455_u32.to_be_bytes())?;
@@ -56,10 +60,14 @@ impl Writer {
             density.push(1);
             chunk(&mut out, *b"pHYs", &density)?;
         }
-        let filtered = row.checked_add(1)?.checked_mul(host_len(height))?;
+        let interlaced = (header.scan == Scan::Adam7).then(|| Interlaced::new(header.width, height, header.sample));
+        let filtered = match &interlaced {
+            Some(passes) => passes.window_length()?,
+            None => row.checked_add(1)?.checked_mul(host_len(height))?,
+        };
         let effort = header.sample.effort(header.filtering);
         let deflate = Deflate::new(filtered, effort);
-        Some(Writer { sample: header.sample, effort, left: height, above: vec![0; row], deflate, unsent: out, sent: 0 })
+        Some(Writer { sample: header.sample, effort, filtering: header.filtering, interlaced, left: height, above: vec![0; row], deflate, unsent: out, sent: 0 })
     }
 
     /// 次の行を足し、書き出せるようになったファイルの区切りを返す。行の途中で切れているか、高さを越えれば `None`。
@@ -72,7 +80,17 @@ impl Writer {
         }
         let count = u32::clamped(rows.len().checked_div(self.above.len())?);
         self.left = self.left.checked_sub(count)?;
-        let filtered = filter::rows(rows, &mut self.above, (self.sample, self.effort));
+        let choice = (self.sample, self.effort, self.filtering);
+        let filtered = match &mut self.interlaced {
+            Some(passes) => {
+                passes.hold(rows);
+                if self.left != 0 {
+                    return Some(Vec::new());
+                }
+                passes.filtered(choice)?
+            }
+            None => filter::rows(rows, &mut self.above, choice),
+        };
         // 流れを閉じるのは finish。閉じて出るバイトは、そこまで書き出さない。
         self.deflate.feed(&filtered, false)?;
         self.packed()?;

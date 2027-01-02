@@ -20428,3 +20428,24 @@ about = "BitmapTransform を書いた JPEG の絵への WriteSource のゲスト
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "wicencpopt"
+about = "PNG と BMP の絵の設定で書き出すゲスト (`guest/wicencpopt.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencadam"
+about = "PNG の飛び越しのゲスト (`guest/wicencadam.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencpint"
+about = "PNG の飛び越しと BMP の V5 の見出しのゲスト (`guest/wicencpint.c`)。"
+golden = true
+exit = 42
+codepage = 1252

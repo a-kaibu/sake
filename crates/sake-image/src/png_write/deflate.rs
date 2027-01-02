@@ -18,6 +18,8 @@ pub(super) enum Effort {
     Palette,
     /// 8 ビット未満の灰色とパレット。
     Packed,
+    /// フィルターを掛けた 8 ビット未満の絵。
+    PackedFiltered,
 }
 
 /// `data` を収める窓のビット数 (libpng の縮め方)。
@@ -62,7 +64,7 @@ impl Deflate {
         // FLEVEL は圧縮の段で、段 4 は 1、段 7 は 3。
         let level: u32 = match effort {
             Effort::Filtered | Effort::Palette => 1,
-            Effort::Packed => 3,
+            Effort::Packed | Effort::PackedFiltered => 3,
         };
         let flags = level << 6;
         let check = 31_u32.saturating_sub((method.wrapping_shl(8) | flags) % 31);
