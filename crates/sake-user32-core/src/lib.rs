@@ -183,6 +183,7 @@ pub mod icondraw;
 pub mod iconinfo;
 pub mod iconload;
 pub mod iconmake;
+pub mod imageload;
 pub mod iconres;
 pub mod iconshown;
 pub mod le;

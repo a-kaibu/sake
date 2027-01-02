@@ -38,3 +38,5 @@ runs:
         key: ${{ steps.kept.outputs.cache-primary-key }}
     - shell: bash
       run: echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+    # sake-ci が動かす node の版をそろえる。道具を使うジョブはどれも同じ版になる。
+    - uses: ./.github/actions/node

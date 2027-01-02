@@ -51,6 +51,7 @@ cargo +1.100.0-x86_64-pc-windows-gnullvm check -p sake
 - 既定 (MSVC ターゲット) は link.exe が無く失敗する (Git Bash の `/usr/bin/link` は coreutils の別物)
 - gnullvm を Strawberry Perl の mingw gcc でリンクすると起動時に access violation で落ちる (CRT 不整合)。
   llvm-mingw の clang を使うこと
+- `node/` を動かすのは Node 24 以上 (翻訳したブロックがつなぎの表を import する。Node 22 は数千ブロックで読み込みが 1 個 3 ms になり、速さの測定にならない)
 - ゲスト (i686 PE) のビルドには sake-testkit が要る: `cargo run -q --locked -p sake-testkit --bin sake-guest -- target/guest`
   (SAKE_LLVM_BIN 環境変数で LLVM を指定。clang は `C:\Users\kota\llvm-xz\clang+llvm-20.1.8-x86_64-pc-windows-msvc\bin` にもある)
 - sake-ssa の smt の試験は外部の z3 が要る (`z3 -in` を対話で使う)。`~/z3/bin/z3.exe` (5.5.0) に置いてあり、

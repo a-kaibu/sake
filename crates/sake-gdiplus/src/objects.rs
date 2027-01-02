@@ -9,6 +9,7 @@ use sake_ordered::BTreeMap;
 use crate::attributes::Attributes;
 use crate::brush::Brush;
 use crate::cap::Cap;
+use sake_gdiplus_rules::effect::Blur;
 use crate::font::Font;
 use crate::font::family::{Collection, Family};
 use sake::run::CodePage;
@@ -55,6 +56,8 @@ pub(super) struct Objects {
     brushes: BTreeMap<u32, Brush>,
     /// 線の端。
     caps: BTreeMap<u32, Cap>,
+    /// 画像の効果 (ぼかしの引数)。
+    effects: BTreeMap<u32, Blur>,
     /// 線を引くペン。
     pens: BTreeMap<u32, Pen>,
     /// 領域。
@@ -109,6 +112,16 @@ impl Objects {
     /// 描く先の関数が使う表: 描く先の表、行列の表、配った保存と入れ物の番号の数。
     pub(super) const fn graphics_shelf(&mut self) -> (&mut BTreeMap<u32, Graphics>, &mut BTreeMap<u32, Matrix>, &mut u32) {
         (&mut self.graphics, &mut self.matrices, &mut self.states)
+    }
+
+    /// 効果を渡す先: これまでに渡した物の数と、効果の表。
+    pub(super) const fn effect_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Blur>) {
+        (&mut self.made, &mut self.effects)
+    }
+
+    /// 効果を掛ける関数が使う表: 絵の関数が使う表と、効果の表。
+    pub(super) const fn applying_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Image>, &BTreeMap<u32, Graphics>, &BTreeMap<u32, Blur>) {
+        (&mut self.made, &mut self.images, &self.graphics, &self.effects)
     }
 
     /// 道を渡す先: これまでに渡した物の数と、道の表。

@@ -8,9 +8,9 @@
 //! wasmi が検証する。
 //! 速い経路の表は、呼び出しの初めと、表に載せた後ごとに `env.guest` の先頭へ写す (表を変えるのは
 //! ホストだけなので、写しはいつも同じ内容)。ゲストのメモリの領域は `env.guest` の [`REGION_AT`] から。
-//! つなぎの表は Store の中の funcref の表で、それを import するのはつなぎの module
-//! ([`sake_wasm::chain`]) だけである。ブロックはその `env.chain` を末尾呼び出しし、`chain` が
-//! 末尾呼び出し (`return_call_indirect`、wasmi では既定で使える) で表の中のブロックへ移る。
+//! つなぎの表は Store の中の funcref の表で、つなぎの module ([`sake_wasm::chain`]) とブロックの module が
+//! import する。ブロックは自分の module の中の `chain` を末尾呼び出しし、`chain` が末尾呼び出し
+//! (`return_call_indirect`、wasmi では既定で使える) で表の中のブロックへ移る。
 
 // Flux の標準ライブラリの篩型 (TryFrom・Range・checked_add など)。全ての製品の crate が読む (読む crate と読まない
 // crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。
@@ -122,7 +122,7 @@ impl Wasmi {
     /// - 後: 何も読み込んでいない、つないでいない実行器 @test(baseline_blocks_with_the_fast_path_run_the_same)
     /// - 失敗: 何も変えない @test(baseline_blocks_with_the_fast_path_run_the_same)
     pub fn new() -> Result<Wasmi, Failure> {
-        Ok(Wasmi { machine: Machine::new(Setup { never: &NEVER, region_at: REGION_AT, chain: || Some(sake_wasm::chain::module()), exports: &[sake_wasm::chain::EXPORT, sake_wasm::chain::FLAGS_EXPORT], define: define_all })? })
+        Ok(Wasmi { machine: Machine::new(Setup { never: &NEVER, region_at: REGION_AT, chain: || Some(sake_wasm::chain::module()), exports: &[sake_wasm::chain::FLAGS_EXPORT], define: define_all })? })
     }
 
     /// 状態の記憶の SIMD の部分へ `cpu` の MXCSR と XMM を書く (SSE を使わない呼び出しの経路を小さく保つため、別の関数にする)。

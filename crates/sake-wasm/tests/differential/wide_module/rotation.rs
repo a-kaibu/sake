@@ -8,7 +8,7 @@ use sake_ssa::x64::X64;
 use sake_wasm::abi::Code;
 use sake_wasm::wide::{dispatch::Arch, head::Head, module};
 use sake_x64::Reg;
-use wasmparser::{Operator, Parser, Payload};
+use wasmparser::Operator;
 use wasmi::Engine;
 
 use super::{Loaded, Table, compare, lifted};
@@ -21,8 +21,7 @@ pub(super) fn counted_operators<I: Arch<Word = u64>>(head: &Head, block: &Block<
     let wasm = module::<I>(head, core::slice::from_ref(block)).unwrap();
     wasmparser::Validator::new().validate_all(&wasm).unwrap();
     let mut tally = [wasm.len(), 0, 0];
-    for payload in Parser::new(0).parse_all(&wasm) {
-        let Payload::CodeSectionEntry(body) = payload.unwrap() else { continue };
+    for body in crate::harness::run_bodies(&wasm) {
         let mut reader = body.get_operators_reader().unwrap();
         while !reader.eof() {
             let start = reader.original_position();
