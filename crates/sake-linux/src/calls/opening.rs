@@ -38,7 +38,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 旗と名前と権限が許さなければその理由、大きなファイルの印が無いのに大きすぎれば EOVERFLOW。向き 3・`O_DIRECT` は扱わない使い方
     /// - 後: 空いていた最も小さい記述子 @test(files_match_linux)
     /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばした後で断るか、置き場所の失敗のとき
-    #[flux_rs::spec(fn(&mut Self, u32, Address, u32, u32) -> Result<u64, Failure>)]
+    #[flux_rs::spec(fn(&mut Self, u32, Name, u32, u32) -> Result<u64, Failure>)]
     pub(super) fn open(&mut self, from: u32, name: Name, flags: u32, permissions: u32) -> Result<u64, Failure> {
         // (名前つきパイプの相手を待っている呼び出しは、記述子を開き終えている)
         if let Some(fd) = self.resumed.and_then(|waits| waits.opened) {
