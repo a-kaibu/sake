@@ -140,8 +140,8 @@ fn selected(state: &mut Sheets<'_>, frame: Frame, header: u32, result: u32) -> P
     if frame.sheet.wizard() {
         let index = open_of(state.sheets, frame.hwnd)?.pages.iter().position(|page| page.window == frame.page).and_then(|found| u32::try_from(found).ok()).ok_or_else(|| refused(Comctl32Case::SheetPages))?;
         let shown = open_of(state.sheets, frame.hwnd)?.pages.get(sake_num::host_len(index)).copied().ok_or_else(|| refused(Comctl32Case::SheetPages))?;
-        let (title, wide) = paging::title_of(state, frame.sheet.wide, shown.copy, shown.template)?;
-        return call_after(free, Target::Export(Export::SetWindowText { wide }), vec![frame.hwnd, title], Stage::Retitled { frame }.into());
+        let (title, encoding) = paging::title_of(state, frame.sheet.encoding, shown.copy, shown.template)?;
+        return call_after(free, Target::Export(Export::SetWindowText { encoding }), vec![frame.hwnd, title], Stage::Retitled { frame }.into());
     }
     shown(free, frame)
 }

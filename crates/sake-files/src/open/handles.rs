@@ -178,18 +178,6 @@ impl<S: Store> Files<S> {
         Ok(())
     }
 
-    /// OS の層が開いたものに添えた旗 ([`crate::table::Opened::kept`]) を変える。
-    ///
-    /// # 契約
-    /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
-    /// - 後: 添えた旗は `kept`。分け合う全ての記述子から見える @test(files_match_linux)
-    /// - 失敗: 何も変えない @test(a_refused_call_changes_nothing)
-    #[flux_rs::spec(fn(&mut Self, i32, u32) -> Result<(), Failure>)]
-    pub fn set_kept(&mut self, fd: i32, kept: u32) -> Answer<()> {
-        self.table.description_mut(fd)?.opened.kept = kept;
-        Ok(())
-    }
-
     /// 全てのプロセスの開いているソケットの様子。
     ///
     /// # 契約

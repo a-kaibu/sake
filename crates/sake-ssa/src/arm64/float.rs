@@ -205,7 +205,7 @@ impl ArmExec<'_> {
                     }
                 }
             }
-            Float::Compare { precision, rn, rm, signal: _ } => {
+            Float::Compare { precision, rn, rm, quiet: _ } => {
                 let form = Form::new(precision, 1)?;
                 let m = match rm {
                     Some(rm) => self.v(rm),
@@ -213,7 +213,7 @@ impl ArmExec<'_> {
                 };
                 self.float_flags(form, [self.v(rn), m]);
             }
-            Float::ConditionalCompare { precision, cond, rn, rm, otherwise, signal: _ } => {
+            Float::ConditionalCompare { precision, cond, rn, rm, otherwise, quiet: _ } => {
                 let form = Form::new(precision, 1)?;
                 let holds = self.now.flags.holds(self.b, cond);
                 self.float_flags(form, [self.v(rn), self.v(rm)]);

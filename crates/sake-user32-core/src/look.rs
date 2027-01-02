@@ -25,6 +25,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use crate::drawtext::Align;
 use core::num::{NonZeroU64, TryFromIntError};
 
 use sake_gdi32_core::look::{Smoothing, TextSize, edges};
@@ -36,17 +37,6 @@ use crate::bar::SM_CXVSCROLL;
 use crate::color::Color;
 
 pub use draw::Draw;
-
-/// Static の文字の揃え方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Align {
-    /// 左 (SS_LEFT)。
-    Left,
-    /// 真ん中 (SS_CENTER)。
-    Center,
-    /// 右 (SS_RIGHT)。
-    Right,
-}
 
 /// ボタンの状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

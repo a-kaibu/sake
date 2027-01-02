@@ -16,6 +16,7 @@ use crate::cases::Comctl32Case;
 mod activation;
 mod apply;
 mod asks;
+mod caption;
 mod closing;
 mod discard;
 mod entry;

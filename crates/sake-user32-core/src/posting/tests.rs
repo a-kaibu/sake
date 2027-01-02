@@ -5,7 +5,7 @@ use proptest::prelude::*;
 use sake_geom::Point;
 use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::handles::ThreadIds;
-use sake_winapi::args::{Hwnd, MessageNumber, ThreadNumber};
+use sake_winapi::args::{Hwnd, MessageNumber, ThreadNumber, Ansi};
 use sake_winapi::error::WinError;
 use sake_winapi::portable::{MessageLparam, MessageWparam};
 use sake_winapi::step::{Answer, Operation, Step};
@@ -40,15 +40,15 @@ proptest! {
         let windows = visible_window(WINDOW, Point { x: 10, y: 10 });
         let mut queues = Queues::default();
         let args = (WINDOW, MessageNumber(message), MessageWparam(wparam), MessageLparam(lparam));
-        let asked = PostMessage::<false, ()>::start(postal(&mut queues, &windows), args);
+        let asked = PostMessage::<Ansi, ()>::start(postal(&mut queues, &windows), args);
         let Ok(Step::Ask(QueueAsk::Open(owner), next)) = asked else { return Err(TestCaseError::fail("列を開く頼みでない")) };
         prop_assert!(owner == thread_of(1));
         let wake = ObjectId::saved(1, core::num::NonZeroU32::MIN, InstanceId::new(1));
         queues.insert(owner, Queue::new(wake, Instant::from_nanos(0)));
-        let woken = PostMessage::<false, ()>::resume(postal(&mut queues, &windows), next, ());
+        let woken = PostMessage::<Ansi, ()>::resume(postal(&mut queues, &windows), next, ());
         let told = matches!(woken, Ok(Step::Ask(QueueAsk::Wake(thread, signal), Sending::Woken)) if thread == owner && signal == wake);
         prop_assert!(told);
-        let done = PostMessage::<false, ()>::resume(postal(&mut queues, &windows), Sending::Woken, ());
+        let done = PostMessage::<Ansi, ()>::resume(postal(&mut queues, &windows), Sending::Woken, ());
         prop_assert!(matches!(done, Ok(Step::Done(answer)) if answer == Answer::new(TRUE)));
         prop_assert!(queues.get(&owner).is_some_and(|queue| queue.changes().pending(crate::changes::QS_POSTMESSAGE) != 0));
     }
@@ -59,7 +59,7 @@ proptest! {
         let windows = visible_window(WINDOW, Point { x: 10, y: 10 });
         let mut queues = Queues::default();
         let args = (ThreadNumber(id), MessageNumber(message), MessageWparam(0), MessageLparam(0));
-        let done = PostThreadMessage::<false, ()>::start(postal(&mut queues, &windows), args);
+        let done = PostThreadMessage::<Ansi, ()>::start(postal(&mut queues, &windows), args);
         prop_assert!(matches!(done, Ok(Step::Done(answer)) if answer == Answer::fail(WinError::INVALID_THREAD_ID, FALSE)));
         prop_assert!(!queues.contains(&thread_of(2)));
     }

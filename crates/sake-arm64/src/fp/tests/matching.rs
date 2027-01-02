@@ -1,6 +1,6 @@
 //! 任意の値で、実 CPU の答えか定義と比べる。
 
-use sake_isa::Sign;
+use sake_isa::{QuietNan, Sign};
 use super::*;
 
 proptest! {
@@ -96,12 +96,12 @@ proptest! {
     fn comparisons_match_the_host(a in single(), b in single(), x in double(), y in double()) {
         let mut now = NEAREST;
         let (h1, h2) = (f32::from_bits(a), f32::from_bits(b));
-        prop_assert_eq!(compare(Precision::Single, Operands { a: u64::from(a), b: u64::from(b) }, false, &mut now), h1.partial_cmp(&h2));
-        prop_assert_eq!(compare(Precision::Single, Operands { a: u64::from(a), b: u64::from(a) }, false, &mut now), (!h1.is_nan()).then_some(Ordering::Equal));
+        prop_assert_eq!(compare(Precision::Single, Operands { a: u64::from(a), b: u64::from(b) }, QuietNan::Passes, &mut now), h1.partial_cmp(&h2));
+        prop_assert_eq!(compare(Precision::Single, Operands { a: u64::from(a), b: u64::from(a) }, QuietNan::Passes, &mut now), (!h1.is_nan()).then_some(Ordering::Equal));
         let (d1, d2) = (f64::from_bits(x), f64::from_bits(y));
-        prop_assert_eq!(compare(Precision::Double, Operands { a: x, b: y }, false, &mut now), d1.partial_cmp(&d2));
+        prop_assert_eq!(compare(Precision::Double, Operands { a: x, b: y }, QuietNan::Passes, &mut now), d1.partial_cmp(&d2));
         let mut now = NEAREST;
-        prop_assert_eq!(compare(Precision::Double, Operands { a: x, b: y }, true, &mut now).is_none(), now.status == Status::INVALID);
+        prop_assert_eq!(compare(Precision::Double, Operands { a: x, b: y }, QuietNan::Raises, &mut now).is_none(), now.status == Status::INVALID);
         if d1.is_nan() || d2.is_nan() {
             return Ok(());
         }

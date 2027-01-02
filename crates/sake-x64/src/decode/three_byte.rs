@@ -4,7 +4,7 @@ use sake_isa::Alignment;
 use sake_cpu::decode::Cursor;
 use sake_cpu::decode::sse::Mandatory;
 use sake_cpu::ieee::Size;
-use sake_cpu::inst::sse::Int;
+use sake_cpu::inst::sse::{AesRound, Int};
 use sake_cpu::sse::strings::Control;
 
 use crate::inst::{Bmi, Op, Place};
@@ -66,10 +66,10 @@ const fn without_immediate(number: u8) -> Option<Arithmetic> {
         0x40 => Lanes(Int::MulLow, Lane::D),
         0x41 => New(Extended::MinPosition),
         0xDB => New(Extended::AesInverseMix),
-        0xDC => New(Extended::AesRound { decrypting: false, last: false }),
-        0xDD => New(Extended::AesRound { decrypting: false, last: true }),
-        0xDE => New(Extended::AesRound { decrypting: true, last: false }),
-        0xDF => New(Extended::AesRound { decrypting: true, last: true }),
+        0xDC => New(Extended::AesRound(AesRound::Encrypt)),
+        0xDD => New(Extended::AesRound(AesRound::EncryptLast)),
+        0xDE => New(Extended::AesRound(AesRound::Decrypt)),
+        0xDF => New(Extended::AesRound(AesRound::DecryptLast)),
         _ => return None,
     })
 }

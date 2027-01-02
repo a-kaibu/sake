@@ -5,6 +5,7 @@ mod stages;
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::encoding::Encoding;
 use sake_save::Save;
 
 use plans::{moves, starts, states, unfocused};
@@ -77,8 +78,8 @@ pub enum Act {
         text: u32,
         /// 利用者の値。
         param: u32,
-        /// `text` が UTF-16 か。
-        wide: bool,
+        /// `text`  の文字種。
+        encoding: Encoding,
         /// 像の番号。
         image: u32,
     },
@@ -91,7 +92,7 @@ pub enum Act {
         /// 呼び出し側の受け取り方。
         wanted: Wanted,
         /// 呼び出し側が UTF-16 で受けるか。
-        wide: bool,
+        encoding: Encoding,
         /// 親に貸した入れ物 (無ければ 0)。
         lent: u32,
     },
@@ -176,7 +177,7 @@ pub struct Table<'a> {
     /// 列。
     pub columns: &'a mut Vec<Column>,
     /// 親に W の知らせを送るか。
-    pub unicode: &'a mut bool,
+    pub encoding: &'a mut Encoding,
     /// 一つしか選べないか。
     pub single: bool,
     /// 見出しのウィンドウ。
@@ -199,7 +200,7 @@ pub enum Stuck {
 /// - 後: 上の説明の順の段 @test(deleting_everything_drops_the_last_item_first) @test(sake::guests listview::the_default_host_matches_windows)
 #[must_use]
 pub fn advance(table: Table<'_>, act: Act, answer: u32) -> Option<Result<Vec<Todo>, Stuck>> {
-    let Table { rows, mark, top, columns, unicode, single, head } = table;
+    let Table { rows, mark, top, columns, encoding, single, head } = table;
     Some(Ok(match act {
         Act::Start { plan, counts } => moves(protocol::start(rows, plan, counts)),
         Act::Asked { plan, counts } => moves(protocol::asked(plan, counts, answer)),
@@ -237,9 +238,9 @@ pub fn advance(table: Table<'_>, act: Act, answer: u32) -> Option<Result<Vec<Tod
             one.width = width;
             vec![Todo::Notify { note: Note::Heading { header: head, code: HDN_ITEMCHANGED, item: column, width }, answer: false }]
         }
-        Act::Format => match edits::wants_wide(answer) {
-            Ok(wide) => {
-                *unicode = wide;
+        Act::Format => match edits::notice_encoding(answer) {
+            Ok(chosen) => {
+                *encoding = chosen;
                 Vec::new()
             }
             Err(case) => return Some(Err(Stuck::Case(case))),

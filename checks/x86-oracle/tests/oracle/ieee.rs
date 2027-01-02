@@ -6,7 +6,7 @@
 
 use std::arch::asm;
 
-use sake_cpu::{Fraction, Operands, f80::{Exceptions, Rounding}};
+use sake_cpu::{Fraction, Operands, QuietNan, f80::{Exceptions, Rounding}};
 use sake_cpu::ieee::{self, Ieee, IntWidth, Mode, Size};
 
 mod integers;
@@ -240,14 +240,14 @@ fn compare_flags(order: Option<std::cmp::Ordering>) -> u64 {
     }
 }
 
-fn compares(what: &str, size: Size, seed: u64, signaling: bool, native: impl Fn(u64, u64, u32) -> (u64, u32)) {
+fn compares(what: &str, size: Size, seed: u64, quiet: QuietNan, native: impl Fn(u64, u64, u32) -> (u64, u32)) {
     let mut rng = sake_harness::Rng::new(seed);
     let mut failures = Vec::new();
     for mode in modes() {
         for _ in 0..CASES {
             let (a, b) = (operand(&mut rng, size), operand(&mut rng, size));
             let (flags_cpu, csr) = native(a, b, mxcsr(mode));
-            let (order, raised) = ieee::compare(size, Operands { a, b }, signaling, mode);
+            let (order, raised) = ieee::compare(size, Operands { a, b }, quiet, mode);
             if flags_cpu != compare_flags(order) || self::flags(csr) != raised {
                 failures.push(format!("{what} {mode:?} a={a:#x} b={b:#x}: CPU {flags_cpu:#x} {:?}、ieee {order:?} {raised:?}", self::flags(csr)));
             }
@@ -258,8 +258,8 @@ fn compares(what: &str, size: Size, seed: u64, signaling: bool, native: impl Fn(
 
 #[test]
 fn comparisons_match_the_cpu() {
-    compares("comiss", Size::Single, 31, true, |a, b, c| comiss(a as u32, b as u32, c));
-    compares("ucomiss", Size::Single, 32, false, |a, b, c| ucomiss(a as u32, b as u32, c));
-    compares("comisd", Size::Double, 33, true, comisd);
-    compares("ucomisd", Size::Double, 34, false, ucomisd);
+    compares("comiss", Size::Single, 31, QuietNan::Raises, |a, b, c| comiss(a as u32, b as u32, c));
+    compares("ucomiss", Size::Single, 32, QuietNan::Passes, |a, b, c| ucomiss(a as u32, b as u32, c));
+    compares("comisd", Size::Double, 33, QuietNan::Raises, comisd);
+    compares("ucomisd", Size::Double, 34, QuietNan::Passes, ucomisd);
 }

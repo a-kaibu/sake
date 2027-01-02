@@ -8,7 +8,8 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::User32Case;
 use crate::dialog::calls::Items;
-use crate::tabbing::{self, Found, Start, Way};
+use crate::dialog::walk::Way;
+use crate::tabbing::{self, Found, Start};
 use crate::template::Styles;
 use crate::windows::Windows;
 

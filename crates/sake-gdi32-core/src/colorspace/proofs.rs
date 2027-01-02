@@ -1,5 +1,6 @@
 //! 論理的な色空間の証明。
 
+use sake_winapi::encoding::Encoding;
 use super::{ColorSpace, ICM_NOT_ENABLED, LENGTH_A, LENGTH_W, Transform, checked, told_words, selected_error};
 use sake_winapi::error::WinError;
 
@@ -57,11 +58,12 @@ fn gdi_color_transform() {
 #[kani::unwind(18)]
 fn gdi_color_space_told() {
     let head: [u32; 17] = kani::any();
-    let (made, wide): (bool, bool) = kani::any();
-    let length = |wide: bool| if wide { LENGTH_W } else { LENGTH_A };
+    let made = if kani::any() { Encoding::Wide } else { Encoding::Ansi };
+    let encoding = if kani::any() { Encoding::Wide } else { Encoding::Ansi };
+    let length = |encoding: Encoding| encoding.pick(LENGTH_A, LENGTH_W);
     let Some(space) = checked(head, length(made)) else { return };
-    let told = told_words(&space, wide);
+    let told = told_words(&space, encoding);
     let at: usize = kani::any();
     kani::assume(at < 17);
-    assert_eq!(told[at], if at == 2 { length(wide) } else { head[at] });
+    assert_eq!(told[at], if at == 2 { length(encoding) } else { head[at] });
 }

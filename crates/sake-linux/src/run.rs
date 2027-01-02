@@ -27,7 +27,7 @@ use sake_linux_core::limits::{Limits as Resources, StackLimit};
 use sake_linux_core::robust;
 use sake_linux_core::futex::{Key, Order, Wake};
 use sake_linux_core::system::Load;
-use sake_linux_core::stat::{self, Activity, Life, Status};
+use sake_linux_core::stat::{self, Life, Status};
 use sake_linux_core::status::{self, Report};
 use sake_linux_core::schedule;
 use sake_linux_core::priority::Holder;

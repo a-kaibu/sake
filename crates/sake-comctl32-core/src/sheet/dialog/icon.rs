@@ -25,7 +25,7 @@ pub(super) fn set(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32) -> Procedure 
     }
     if sheet.options & PSH_USEICONID != 0 {
         let args = vec![sheet.instance, sheet.icon, IMAGE_ICON, SMALL_ICON, SMALL_ICON, LR_SHARED];
-        return call(Export::LoadImage { wide: sheet.wide }, args, Stage::Loaded { sheet, hwnd });
+        return call(Export::LoadImage { encoding: sheet.encoding }, args, Stage::Loaded { sheet, hwnd });
     }
     place(sheet, hwnd, sheet.icon)
 }

@@ -10,6 +10,7 @@
 //! - アイコンは [`icon`] の組として決まる ([`icon::replace`])。
 //! - デスクトップは読めて、書けば ERROR_ACCESS_DENIED で 0。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。
 
+use sake_winapi::args::{Ansi, Wide};
 use super::class::icon;
 use sake_user32_core::classlong;
 use sake_user32_core::classlong::set::{IconChange, SetClassLong};
@@ -28,8 +29,8 @@ use core::fmt::Debug;
 pub static APIS: [Api; 6] = [
     row!(User32, "GetClassLongA", narrow pure(view) classlong::get_class_long_a, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "GetClassLongW", narrow pure(view) classlong::get_class_long_w, crate::frame::FirstUse::UNMEASURED),
-    row!(User32, "SetClassLongA", narrow step(view) SetClassLong<false>, crate::frame::FirstUse::UNMEASURED),
-    row!(User32, "SetClassLongW", narrow step(view) SetClassLong<true>, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "SetClassLongA", narrow step(view) SetClassLong<Ansi>, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "SetClassLongW", narrow step(view) SetClassLong<Wide>, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "GetClassWord", narrow pure(view) classlong::get_class_word, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "SetClassWord", narrow pure(view) classlong::set_class_word, crate::frame::FirstUse::UNMEASURED),
 ];

@@ -1,7 +1,8 @@
+use crate::texture::Kind;
 use proptest::prelude::*;
 
 use super::{Bitmap, Place, decode, decode_level, decode_place, loaded_info, power_of_two};
-use crate::image::{FileFormat, Info, Resource, info};
+use crate::image::{FileFormat, Info, info};
 use crate::load::Format;
 
 /// `bits` の 2x2 の BMP。画素は下の行の左から 1, 2, 3, ...
@@ -127,7 +128,7 @@ proptest::proptest! {
     #[test]
     fn a_tga_without_alpha_bits_is_shown_as_x1r5g5b5(tga in proptest::prelude::any::<bool>(), bare in proptest::prelude::any::<bool>()) {
         let file = if tga { FileFormat::Tga } else { FileFormat::Bmp };
-        let found = Info { width: 1, height: 1, depth: 1, mips: 1, format: Format::A1R5G5B5.code(), resource: Resource::Texture, file };
+        let found = Info { width: 1, height: 1, depth: 1, mips: 1, format: Format::A1R5G5B5.code(), resource: Kind::Flat, file };
         let format = if bare { Format::X1R5G5B5 } else { Format::A1R5G5B5 };
         let picture = Bitmap { format, bytes: vec![0, 0], indexed: None, blocks: None };
         let shown = loaded_info(found, &picture);

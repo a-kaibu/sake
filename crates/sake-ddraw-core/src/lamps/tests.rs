@@ -1,6 +1,6 @@
 use super::{Lamp, enable, get, lit, refused, set, sources};
 use proptest::prelude::*;
-use sake_raster::soft3d::light::Source;
+use sake_raster::fixed3d::Source;
 use sake_ordered::BTreeMap;
 
 /// 光の呼び出し。

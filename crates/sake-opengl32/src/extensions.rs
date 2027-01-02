@@ -9,7 +9,7 @@ use sake::win::api::{Api, Dll, api};
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
-use sake_gl::driver::address::{ExtensionAddress, GetProcAddress, ProcAddress, Table, TextAddress};
+use sake_gl::driver::address::{ExtensionAddress, GetCurrentProcAddress, GetDefaultProcAddress, ProcAddress, Table, TextAddress};
 use sake_gl::extension::Extension;
 use sake_save::Save;
 
@@ -18,7 +18,7 @@ use super::entries::{ENTRIES, MODERN};
 use super::{Opengl32, needs};
 
 /// 名前を引く関数。
-pub static APIS: [Api; 2] = [api!(Opengl32, "wglGetDefaultProcAddress", step(wgl) GetProcAddress<false>), api!(Opengl32, "wglGetProcAddress", step(wgl) GetProcAddress<true>)];
+pub static APIS: [Api; 2] = [api!(Opengl32, "wglGetDefaultProcAddress", step(wgl) GetDefaultProcAddress), api!(Opengl32, "wglGetProcAddress", step(wgl) GetCurrentProcAddress)];
 
 /// 2.x の関数のうち、名前が `name` のもの。
 ///

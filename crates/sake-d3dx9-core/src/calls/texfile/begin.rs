@@ -9,10 +9,11 @@ use super::types::{Ask, Data, Job, Made, Step, Surface};
 use super::{CREATE_TEXTURE, DEFAULT, E_FAIL, FROM_FILE, NONPOW2, Next, POOL_DEFAULT, POOL_SYSTEMMEM, Texturing};
 use crate::bitmap::{self, Bitmap, MipFilter, Place, Unread};
 use crate::calls::outside::{INVALIDCALL, INVALIDDATA, found, opened};
-use crate::calls::texture::{Shape, make_for_file};
+use crate::calls::texture::make_for_file;
+use crate::texture::Kind;
 use crate::calls::{Math, Need, broken, done, refused};
 use crate::cases::D3dx9Case;
-use crate::image::{self, FileFormat, Info, Resource};
+use crate::image::{self, FileFormat, Info};
 use crate::load::Format;
 use crate::texture::Extent;
 
@@ -68,7 +69,7 @@ pub(super) fn picture(state: &mut Math<'_>, ask: &Ask, Place { face, level }: Pl
     let at = MipFilter::read(info, ask.mip_filter).level(level);
     // DDS でない画像はどの段も同じ一枚なので、情報も変わらない。
     let shown = if info.file == FileFormat::Dds { bitmap::below(info, at).ok_or(refused(D3dx9Case::UnmeasuredImage))? } else { info };
-    let decoded = if ask.shape == Shape::Flat { bitmap::decode_level(bytes, info, at) } else { bitmap::decode_place(bytes, info, Place { face, level: at }) };
+    let decoded = if ask.shape == Kind::Flat { bitmap::decode_level(bytes, info, at) } else { bitmap::decode_place(bytes, info, Place { face, level: at }) };
     match decoded {
         Ok(picture) => Ok(Ok((bitmap::loaded_info(shown, &picture), picture))),
         Err(Unread::Broken) => Ok(Err(INVALIDDATA)),
@@ -121,7 +122,7 @@ pub(super) fn start(state: &mut Math<'_>, ask: Ask) -> Next {
         Err(answer) => return done(answer),
     };
     let (width, height) = (side(ask.width, found.width)?, side(ask.height, found.height)?);
-    let depth = if ask.shape == Shape::Volume { side(ask.depth, found.depth)? } else { 1 };
+    let depth = if ask.shape == Kind::Volume { side(ask.depth, found.depth)? } else { 1 };
     let mips = match ask.mips {
         DEFAULT => 0,
         FROM_FILE => found.mips,
@@ -137,7 +138,7 @@ pub(super) fn start(state: &mut Math<'_>, ask: Ask) -> Next {
         state.guest.write_words(ask.info, &found.words())?;
     }
     // 立方体でない画像の立方体は、情報を書いてから失敗する (guest/d3dxtexcube.golden)。
-    if ask.shape == Shape::Cube && found.resource != Resource::Cube {
+    if ask.shape == Kind::Cube && found.resource != Kind::Cube {
         return done(E_FAIL);
     }
     // パレットの無い画像は、パレットを白で埋める。
@@ -158,7 +159,7 @@ pub(in crate::calls) fn created(state: &mut Math<'_>, ask: Ask, made: Made) -> N
     let (pool, shape, usage, device) = (ask.pool, ask.shape, ask.usage, ask.device);
     let job = Job { ask, made, surface: Surface::default(), upper: Surface::default(), level: 0, levels: 1, answer: 0, step: Step::Surface, face: 0, loaded: 0 };
     if pool == POOL_DEFAULT {
-        if shape != Shape::Flat {
+        if shape != Kind::Flat {
             return Err(refused(D3dx9Case::UnmeasuredStaging));
         }
         let args = [made.width, made.height, made.mips, usage, made.format, POOL_SYSTEMMEM].map(Argument::Value);

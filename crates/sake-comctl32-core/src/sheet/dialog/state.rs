@@ -1,5 +1,6 @@
 //! 開いているシートの保存する状態と、ページへの知らせの種類。
 
+use sake_winapi::encoding::Encoding;
 use sake_save::Save;
 
 use super::messages::{PSN_APPLIED, PSN_HELP, PSN_APPLY, PSN_KILLACTIVE, PSN_QUERYCANCEL, PSN_RESET, PSN_WIZBACK, PSN_WIZFINISH, PSN_WIZNEXT, PSH_WIZARD};
@@ -26,7 +27,7 @@ pub struct Sheet {
     /// 全てのページのひな形の大きい方の cx と cy (ダイアログの単位の 4 バイト)。始めのページと同じなら 0。
     pub larger: u32,
     /// PropertySheetW で開いたか。
-    pub wide: bool,
+    pub encoding: Encoding,
     /// 適用のボタンを出すか (PSH_NOAPPLYNOW が無い)。
     pub apply: bool,
     /// PSH_PROPSHEETPAGE のページから作ったハンドルの配列のブロック。閉じる時に返す。無ければ 0。

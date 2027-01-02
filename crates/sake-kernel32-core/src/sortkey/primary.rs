@@ -165,7 +165,7 @@ pub fn order(Cut { known: first, cut: first_cut }: Cut<'_>, Cut { known: second,
 mod tests {
     use super::super::Rules;
     use super::{Cut, PAIR_ORDERS_932, order, primaries};
-    use super::super::Page;
+    use super::super::CodePage;
 
     /// guest/sortkey932.c の組 (同じ順)。主の重みで決まる組は 808 の lstrcmpiA の答えと同じ順、決まらない組 (全角と半角の
     /// 違いだけ) は `None`。
@@ -180,7 +180,7 @@ mod tests {
 
     #[test]
     fn the_measured_pairs_order_like_windows() {
-        let rules = Rules { ignore_case: true, string_sort: false, numbers: false, ignore_symbols: false, code_page: Page::Japanese };
+        let rules = Rules { ignore_case: true, string_sort: false, numbers: false, ignore_symbols: false, code_page: CodePage::Japanese };
         let mut decided = 0;
         for ((first, second), measured) in PAIRS.iter().zip(PAIR_ORDERS_932) {
             let (Some(a), Some(b)) = (primaries(first, rules), primaries(second, rules)) else { panic!("測った組の列が読めない") };
