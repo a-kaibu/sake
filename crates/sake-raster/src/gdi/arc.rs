@@ -115,6 +115,11 @@ const fn ellipse_axis_fixed(lo: i64, hi: i64) -> Option<(i32, i32)> {
 pub(super) fn ellipse_frame(Rect { left, top, right, bottom }: Rect<i64>, turn: Turn) -> Option<[(i64, i64); 13]> {
     let (fl, fr) = ellipse_axis_fixed(left, right)?;
     let (ft, fb) = ellipse_axis_fixed(top, bottom)?;
+    Some(ellipse_ends([fl, ft, fr, fb], turn))
+}
+
+/// 28.4 の `[左, 上, 右, 下]` の両端に入る楕円の 4 つの 3 次ベジェをつないだ 13 の点。右端の中ほどから `turn` の向き。
+pub(super) fn ellipse_ends([fl, ft, fr, fb]: [i32; 4], turn: Turn) -> [(i64, i64); 13] {
     let vx = fr.wrapping_sub(fl);
     let vy = fb.wrapping_sub(ft);
     let cx = fl.wrapping_add(vx / 2);
@@ -126,13 +131,13 @@ pub(super) fn ellipse_frame(Rect { left, top, right, bottom }: Rect<i64>, turn: 
     let ym = ft.wrapping_add(dy);
     let yp = fb.wrapping_sub(dy);
     let points = [(fr, cy), (fr, ym), (xp, ft), (cx, ft), (xm, ft), (fl, ym), (fl, cy), (fl, yp), (xm, fb), (cx, fb), (xp, fb), (fr, yp), (fr, cy)];
-    Some(points.map(|(x, y)| {
+    points.map(|(x, y)| {
         let y = match turn {
             Turn::Counterclockwise => y,
             Turn::Clockwise => ft.wrapping_add(fb).wrapping_sub(y),
         };
         (i64::from(x), i64::from(y))
-    }))
+    })
 }
 
 /// 箱に入る楕円の 4 つの 3 次ベジェをつないだ 13 の点 (28.4)。右端の中ほどから箱の向き。
