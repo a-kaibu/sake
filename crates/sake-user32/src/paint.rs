@@ -7,6 +7,7 @@ use sake_user32_core::invalidate;
 use sake_user32_core::stray::Strays;
 use sake_num::{Absent, OrAbsent};
 use sake_user32_core::dcwindow::{DcAim, Lookup};
+use sake_user32_core::updatewindow::{Flush, Updating};
 use sake_save::Save;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use core::fmt::Debug;
@@ -490,37 +491,6 @@ pub(super) fn end_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, paint): (Hwnd, Paint
     Ok(Reply::Return(TRUE))
 }
 
-/// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでないか、親の更新の領域が子の下の他にもあるゲストのクラスの子なら `End`
-/// - 後: ウィンドウが見えていて更新の領域のあるゲストのクラスの子なら、親の更新の領域から子の下を除く ([`sake_user32_core::paints::Paint::release`])。ウィンドウと子孫のうち、見えていて更新の領域があるものへ親から順に WM_PAINT を直に送り、それぞれの [`painted`] の後で TRUE @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests paintkids::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — WM_PAINT を送る列を積んだ後で止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
-pub(super) fn update_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    const API: &str = "UpdateWindow";
-    own(ctx, API, hwnd.0)?;
-    // 更新の領域があれば WM_PAINT を直に送り、続けて子孫へも送って TRUE を返す (Windows 実機 guest/bootdlg.golden)。
-    let children = ctx.dll().windows.descendants(hwnd);
-    let own = seq::needs_paint(ctx.dll(), hwnd);
-    if !own && !children.iter().any(|child| seq::needs_paint(ctx.dll(), *child)) {
-        return Ok(Reply::Return(TRUE));
-    }
-    let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-    let rect = window.window;
-    if own && let super::Family::Child { parent, .. } = window.family && ctx.dll().roles.of(hwnd).guest_class() {
-        let client = ctx.dll().window(parent.0).ok_or(state("子の親が無い"))?.client();
-        if !ctx.dll_mut().paints.get_mut(parent).ok_or(state("子の親が無い"))?.release(client, rect) {
-            return Err(unsupported(API, User32Case::UpdateChildOverParent));
-        }
-    }
-    if !children.is_empty() {
-        let steps = core::iter::once(hwnd).chain(children).map(Step::Paint).collect();
-        return seq::run(ctx, ctx.at().thread, steps, Done::Value(TRUE));
-    }
-    // 更新の領域があれば WM_PAINT を直に送り、TRUE を返す (Windows 実機)。
-    let then = UserThen::Painted { hwnd, sender: PaintSender::Update }.then();
-    super::api::send(ctx, hwnd, WM_PAINT, Arg::Value(0), Arg::Value(0), then)
-}
-
 /// WM_PAINT を送った者。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum PaintSender {
@@ -564,6 +534,33 @@ pub(super) fn painted(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sender: PaintSend
 pub(super) fn erase_step(user: &User, hwnd: Hwnd) -> Option<Step> {
     let left = user.paints.get(hwnd).is_some_and(|paint| erase_left(user.windows.shown(hwnd), paint.erase, paint.update.is_empty()));
     left.then_some(Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) }))
+}
+
+/// UpdateWindow の借りる状態。
+pub(crate) fn updating<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Updating<'a> {
+    let thread = ctx.thread();
+    let User { windows, paints, roles, .. } = ctx.dll_mut();
+    Updating { windows, paints, classes: roles, thread }
+}
+
+impl sake_user32_core::updatewindow::GuestClasses for crate::roles::Roles {
+    fn guest_class(&self, hwnd: Hwnd) -> bool {
+        self.of(hwnd).guest_class()
+    }
+}
+
+impl Carry<User> for Flush {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, _: Keep<N>) -> Result<Carried<(), N>, End> {
+        let reply = match self {
+            Flush::Tree(windows) => seq::run(ctx, ctx.at().thread, windows.into_iter().map(Step::Paint).collect(), Done::Value(TRUE))?,
+            Flush::One(hwnd) => super::api::send(ctx, hwnd, WM_PAINT, Arg::Value(0), Arg::Value(0), UserThen::Painted { hwnd, sender: PaintSender::Update }.then())?,
+        };
+        Ok(Carried::Later(reply))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("WM_PAINT の知らせは、UpdateWindow に戻らない"))
+    }
 }
 
 /// 更新の領域の関数の借りる状態。

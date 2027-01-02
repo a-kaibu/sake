@@ -3,6 +3,8 @@
 use sake_save::Save;
 use sake_vector::real::Real;
 
+/// 一つの線を分ける区間 (引くところと空けるところ) の数の最大。
+const MOST_SPANS: usize = 0x2000;
 /// DashStyleCustom。
 const CUSTOM: u32 = 5;
 /// Dash・Dot・DashDot・DashDotDot の並び (線の太さが単位)。
@@ -45,6 +47,47 @@ impl Dash {
     #[must_use]
     pub const fn dashed(&self) -> bool {
         self.style != 0
+    }
+
+    /// 太さ `width` のペンで長さ `length` の線を引くところの区間 (始めからの長さ) の並び。長さの数が奇数か、
+    /// 区間が [`MOST_SPANS`] を超えるか、数が有限でなければ `None`。
+    ///
+    /// # 契約
+    /// - 拒む: 上の通り
+    /// - 後: 区間は順に並び、`0..=length` に収まり、重ならない @proptest(sake_gdiplus_rules::pen::tests::the_spans_stay_inside_the_line)
+    #[must_use]
+    pub fn spans(&self, width: Real, length: Real) -> Option<Vec<[Real; 2]>> {
+        let pieces: Vec<Real> = self.array.iter().map(|&piece| Real::from_bits(piece) * width).collect();
+        if pieces.is_empty() || !pieces.len().is_multiple_of(2) || !length.is_finite() {
+            return None;
+        }
+        let period = pieces.iter().fold(Real::ZERO, |sum, &piece| sum + piece);
+        let shift = Real::from_bits(self.offset) * width;
+        if !(period.is_finite() && Real::ZERO.below(period) && shift.is_finite()) {
+            return None;
+        }
+        let mut at = shift.remainder(period);
+        if at.below(Real::ZERO) {
+            at = at + period;
+        }
+        let mut at = -at;
+        let mut spans = Vec::new();
+        for (index, &piece) in pieces.iter().enumerate().cycle().take(MOST_SPANS) {
+            if !at.below(length) {
+                // 引くところが一つも線にかからなければ、Windows は線の全体を引く (guest/gdipdsd.golden の短い線)
+                if spans.is_empty() && Real::ZERO.below(length) {
+                    spans.push([Real::ZERO, length]);
+                }
+                return Some(spans);
+            }
+            let next = at + piece;
+            let (start, end) = (at.larger(Real::ZERO), next.smaller(length));
+            if index.is_multiple_of(2) && start.below(end) {
+                spans.push([start, end]);
+            }
+            at = next;
+        }
+        None
     }
 
     /// 形を `style` にする。

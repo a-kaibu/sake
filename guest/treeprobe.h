@@ -51,7 +51,7 @@ typedef struct {
 
 typedef struct {
     HWND from;
-    UINT id;
+    UINT_PTR id;
     UINT code;
 } Notify;
 
@@ -69,7 +69,7 @@ static inline void field(const char *name, DWORD value) {
 static inline HANDLE insert(HANDLE parent, char *text, int param, int children) {
     Insert insert = {0, 0, {0x0005u, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
     insert.parent = parent;
-    insert.after = (HANDLE)0xFFFF0002u;
+    insert.after = (HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0002u;
     insert.item.text = text;
     insert.item.param = param;
     if (children != 0) {
@@ -81,7 +81,7 @@ static inline HANDLE insert(HANDLE parent, char *text, int param, int children) 
 }
 
 static inline void fill(void) {
-    HANDLE root = (HANDLE)0xFFFF0000u;
+    HANDLE root = (HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0000u;
     HANDLE cherry = insert(root, "cherry", 1, 0);
     HANDLE elder;
     insert(root, "apple", 2, 0);
