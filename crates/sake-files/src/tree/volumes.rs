@@ -6,7 +6,7 @@ use crate::directory::Directory;
 use crate::times::Times;
 use crate::{Answer, Identity, Rules};
 
-use super::mounts::{Attached, MountFlags, Spot, first};
+use super::mounts::{Attached, MountFlags, Point, Spot, first};
 use super::node::{Body, Node, Origin};
 use super::{NewBody, NodeId, Tree};
 
@@ -36,7 +36,7 @@ impl Tree {
         let node = Node { body, mode, owner, names: 1, times: Times::new(self.now), holds: 0, adoptable: false, origin, unnoted: false, attributes: BTreeMap::new() };
         self.nodes.insert(root, node);
         let id = self.mounts.mount_id();
-        self.attach(first(), Attached { id, point, root, source: Box::default(), flags: MountFlags::default(), locked: false });
+        self.attach(first(), Attached { id, point: Point::On(point), root, source: Box::default(), flags: MountFlags::default(), locked: false });
         self.volumes.push(Volume { path, top: Spot { mount: id, node: root } });
         Ok(())
     }

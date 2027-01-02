@@ -157,7 +157,7 @@ impl Tree {
 
     /// 名前空間 `space` で、`parent` の下の `id` が、繋いだ所のある名前か。引いた先が別の繋ぎか、別の繋ぎから繋いだ所がある。
     pub(crate) fn is_mount_point_in(&self, space: u32, parent: Spot, id: Spot) -> Answer<bool> {
-        let covered = self.mounts.table(space).iter().any(|attached| attached.point.node == id.node);
+        let covered = self.mounts.table(space).iter().any(|attached| attached.point.on().is_some_and(|point| point.node == id.node));
         Ok(id.mount != parent.mount || covered)
     }
 

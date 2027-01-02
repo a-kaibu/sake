@@ -1,6 +1,5 @@
 //! プロセスの根を替える (`chroot`)。
 
-use crate::tree::mounts::Spot;
 use crate::store::Store;
 use crate::tree::SEARCH;
 use crate::{Answer, Files, Links, Path, Refusal};
@@ -26,7 +25,7 @@ impl<S: Store> Files<S> {
     /// 今のプロセスが `chroot` しているか。
     #[must_use]
     pub fn rooted(&self) -> bool {
-        self.tree.root() != Spot::ROOT
+        self.tree.root() != self.tree.mounts.top(self.tree.mounts.space_of(self.tree.process()))
     }
 }
 
