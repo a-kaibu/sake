@@ -21,15 +21,18 @@ pub const fn box_interior(area: Area, framed: bool) -> Area {
     Area { left: area.left.saturating_add(inset), top: area.top.saturating_add(inset), right: area.right.saturating_sub(1), bottom: area.bottom.saturating_sub(1) }
 }
 
-/// 論理の矩形の枠 (FrameRect) の 4 つの 1 画素の帯: 上、下、左、右。端の一つ内側が 64 ビットを越えれば `None`。
+/// 論理の矩形の枠 (FrameRect) の 4 つの 1 画素の帯: 上、下、左、右。端の一つ内側が 64 ビットを越えれば `None`。高さが 2 に
+/// 満たない矩形の左右の帯は、上の一つ下と下の一つ上の間を小さい側から塗る (高さ 0 なら 2 行。CI の Windows の guest/gmadv.golden の
+/// frame.thin)。
 #[must_use]
 pub fn frame_strips(Area { left, top, right, bottom }: Area) -> Option<[Area; 4]> {
     let (below, above) = (top.checked_add(1)?, bottom.checked_sub(1)?);
+    let (from, to) = (below.min(above), below.max(above));
     Some([
         Area { left, top, right, bottom: below },
         Area { left, top: above, right, bottom },
-        Area { left, top: below, right: left.checked_add(1)?, bottom: above },
-        Area { left: right.checked_sub(1)?, top: below, right, bottom: above },
+        Area { left, top: from, right: left.checked_add(1)?, bottom: to },
+        Area { left: right.checked_sub(1)?, top: from, right, bottom: to },
     ])
 }
 

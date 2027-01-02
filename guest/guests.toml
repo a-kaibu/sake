@@ -11027,6 +11027,17 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "wsasocket"
+about = "ws2_32 の WSASocketA・WSASocketW のゲスト (`guest/wsasocket.c`)。"
+golden = true
+
+[[guest]]
+name = "x64wsasocket"
+about = "x64 の ws2_32 の WSASocketA・WSASocketW のゲスト (`guest/x64wsasocket.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "wsaevent"
 about = "ws2_32 のイベントの作成・合図・待ちのゲスト (`guest/wsaevent.c`)。"
 golden = true
@@ -11889,6 +11900,12 @@ exit = 42
 [[guest]]
 name = "d2dgeombox"
 about = "ID2D1Geometry::GetBounds の値のゲスト。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dcontains"
+about = "ID2D1Geometry::FillContainsPoint の答えのゲスト。"
 golden = true
 exit = 42
 
@@ -21205,6 +21222,27 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "dwbdi"
+about = "DirectWrite の文字の分析の、双方向の階層 (IDWriteTextAnalyzer::AnalyzeBidi)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwbdc"
+about = "DirectWrite の AnalyzeBidi の、文字ごとの双方向の分類"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwbde"
+about = "DirectWrite の AnalyzeBidi の、文字ごとの双方向の分類の後ろの方"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dwscr"
 about = "DirectWrite の文字の分析の、用字系の区切り (IDWriteTextAnalyzer::AnalyzeScript)"
 golden = true
@@ -21322,6 +21360,13 @@ codepage = 1252
 [[guest]]
 name = "wicencdeep"
 about = "WriteSource の不透明度や深い色の形式の源"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "gmadv"
+about = "GM_ADVANCED の図形のゲスト (`guest/gmadv.c`)。"
 golden = true
 exit = 42
 codepage = 1252

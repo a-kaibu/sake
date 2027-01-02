@@ -1694,6 +1694,7 @@ static sword polled(sword fd) {
 #include "uring_names.h"
 #include "uring_ready.h"
 #include "uring_provided.h"
+#include "uring_quiet.h"
 #include "tmpfile.h"
 #include "sharedfile.h"
 
@@ -5705,6 +5706,7 @@ int start(word *stack) {
     else if (same(scene, "ring_epoll_control")) ring_epoll_control();
     else if (same(scene, "ring_name_changes")) ring_name_changes();
     else if (same(scene, "ring_descriptor_waits")) ring_descriptor_waits();
+    else if (same(scene, "ring_quiet_repeats")) ring_quiet_repeats();
     else if (same(scene, "ring_multi")) ring_multishots();
     else if (same(scene, "ring_watch")) ring_watches();
     else if (same(scene, "ring_provided")) ring_provided();

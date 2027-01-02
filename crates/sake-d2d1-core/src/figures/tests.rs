@@ -169,3 +169,19 @@ proptest! {
         prop_assert!(get_bounds(world.figures(), (ComObject(1), Va::new(0), Va::new(0))).is_err());
     }
 }
+
+proptest! {
+    #[test]
+    fn points_are_judged(x in -100i16..100, y in -100i16..100) {
+        let bits = [0.0f32, 0.0, 10.0, 10.0].map(f32::to_bits);
+        let mut world = world([bits[0], bits[1], bits[2], bits[3], 0, 0], Vec::new());
+        let (out, none) = (Va::new(0x100), Va::new(0));
+        let point = |value: i16| Real::of(f32::from(value));
+        let zero = Real::ZERO;
+        let inside = (0..=10).contains(&x) && (0..=10).contains(&y);
+        prop_assert_eq!(fill_contains_point(world.figures(), (ComObject(1), point(x), point(y), none, zero, out)), Ok(Answer::new(0)));
+        prop_assert_eq!(words(&mut world.memory, 0x100, 1), vec![u32::from(inside)]);
+        prop_assert_eq!(fill_contains_point(world.figures(), (ComObject(2), point(x), point(y), none, zero, out)), Ok(Answer::new(0x8899_0001)));
+        prop_assert!(fill_contains_point(world.figures(), (ComObject(1), point(x), point(y), none, zero, none)).is_err());
+    }
+}

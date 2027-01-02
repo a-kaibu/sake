@@ -30,6 +30,25 @@ proptest! {
         prop_assert!(!past);
     }
 
+    /// 幅か高さが 2 に満たない矩形の枠は、実機の画素 (guest/gmadv.golden の frame.thin) を灯す。
+    #[test]
+    fn thin_frames_light_the_measured_pixels(x in -8i64..16, y in -8i64..16) {
+        // (矩形, 灯る画素の箱)
+        let measured = [
+            (area(4, 4, 4, 4), area(3, 3, 5, 5)),
+            (area(4, 4, 4, 8), area(3, 5, 5, 7)),
+            (area(4, 4, 8, 4), area(4, 3, 8, 5)),
+            (area(4, 4, 5, 5), area(4, 4, 5, 5)),
+            (area(4, 4, 5, 8), area(4, 4, 5, 8)),
+            (area(4, 4, 6, 6), area(4, 4, 6, 6)),
+        ];
+        let at = At { x, y };
+        for (rect, lit) in measured {
+            let strips = frame_strips(rect).expect("小さい矩形");
+            prop_assert_eq!(strips.iter().any(|strip| strip.contains(at)), lit.contains(at), "{:?}", rect);
+        }
+    }
+
     #[test]
     fn a_clip_box_is_the_bounds_from_the_origin(rect in rectangle(), x in -4i64..4, y in -4i64..4) {
         let bytes = clip_box_bytes(Some(rect), Point { x, y });
