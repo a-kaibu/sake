@@ -12,6 +12,8 @@ pub struct Column {
     pub width: u32,
     /// LVCFMT_*。
     pub format: u32,
+    /// 足したときの iSubItem (LVCF_SUBITEM が無ければ 0)。
+    pub subitem: u32,
 }
 
 /// I_IMAGECALLBACK。
@@ -47,6 +49,14 @@ impl Row {
     #[must_use]
     pub fn cell(&self, subitem: u32) -> Option<&Vec<u16>> {
         self.cells.get(usize::try_from(subitem).ok()?).and_then(Option::as_ref)
+    }
+
+    /// 副項目 `subitem` の文字を除き、後の副項目を詰める。
+    pub fn remove_cell(&mut self, subitem: u32) {
+        let Ok(at) = usize::try_from(subitem) else { return };
+        if at < self.cells.len() {
+            self.cells.remove(at);
+        }
     }
 
     /// 副項目 `subitem` の文字を置き換える。間の副項目は持たないまま。番号が番地の幅を超えれば何もしない。

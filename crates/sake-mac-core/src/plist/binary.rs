@@ -1,4 +1,6 @@
 //! バイナリのプロパティリスト (`bplist00`)。末尾の 32 バイトが、番地の表の位置と大きさを持つ。
+//!
+//! 並びは、頭の 8 バイト、物、番地の表、末尾の 32 バイトの順で、隙間なく表が末尾に続く。物は表より前にだけある。
 
 use sake_ordered::BTreeMap;
 
@@ -6,11 +8,13 @@ use super::{Broken, Budget, DEPTH, VALUES, Value};
 
 /// 表の形。
 struct Table<'a> {
-    bytes: &'a [u8],
+    /// 頭と物。番地の表より前。
+    objects: &'a [u8],
+    /// 番地の表。
+    entries: &'a [u8],
     offset_size: usize,
     reference_size: usize,
     count: usize,
-    offsets: usize,
 }
 
 /// 大きい順に並んだ整数。8 バイトより長ければ、上は 0 のみ。
@@ -29,7 +33,7 @@ fn length(bytes: &[u8]) -> Result<usize, Broken> {
 impl<'a> Table<'a> {
     fn piece(&self, at: usize, size: usize) -> Result<&'a [u8], Broken> {
         let end = at.checked_add(size).ok_or(Broken::Short)?;
-        self.bytes.get(at..end).ok_or(Broken::Short)
+        self.objects.get(at..end).ok_or(Broken::Short)
     }
 
     /// `index` 番の物の番地。
@@ -37,8 +41,13 @@ impl<'a> Table<'a> {
         if index >= self.count {
             return Err(Broken::Shape);
         }
-        let at = index.checked_mul(self.offset_size).and_then(|past| self.offsets.checked_add(past)).ok_or(Broken::Short)?;
-        length(self.piece(at, self.offset_size)?)
+        let entry = self.entries.chunks(self.offset_size).nth(index).ok_or(Broken::Short)?;
+        let at = length(entry)?;
+        // (頭の 8 バイトは物でない)
+        if at < 8 {
+            return Err(Broken::Shape);
+        }
+        Ok(at)
     }
 
     /// `at` の物の印の後ろの数と、中身の始まり。下の 4 ビットが 15 なら、整数の物が続く。
@@ -163,9 +172,18 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Value, Broken> {
     let (reference_size, numbers) = rest.split_first().ok_or(Broken::Short)?;
     let (count, rest) = numbers.split_at_checked(8).ok_or(Broken::Short)?;
     let (top, offsets) = rest.split_at_checked(8).ok_or(Broken::Short)?;
-    let table = Table { bytes, offset_size: usize::from(*offset_size), reference_size: usize::from(*reference_size), count: length(count)?, offsets: length(offsets)? };
-    if table.offset_size == 0 || table.reference_size == 0 {
+    let (offset_size, reference_size) = (usize::from(*offset_size), usize::from(*reference_size));
+    let (count, offsets) = (length(count)?, length(offsets)?);
+    if offset_size == 0 || reference_size == 0 || offsets < 8 {
         return Err(Broken::Shape);
     }
+    let before = bytes.len().checked_sub(32).ok_or(Broken::Short)?;
+    let size = count.checked_mul(offset_size).ok_or(Broken::Large)?;
+    if offsets.checked_add(size) != Some(before) {
+        return Err(Broken::Shape);
+    }
+    let (objects, rest) = bytes.split_at_checked(offsets).ok_or(Broken::Short)?;
+    let entries = rest.get(..size).ok_or(Broken::Short)?;
+    let table = Table { objects, entries, offset_size, reference_size, count };
     table.value(length(top)?, &mut Vec::new(), &mut Budget(VALUES))
 }

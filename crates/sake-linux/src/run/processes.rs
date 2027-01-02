@@ -1,7 +1,5 @@
 //! 答えを返し、プロセスを作り、手放す。
 
-use sake_linux_core::ptrace::hardware::Hardware;
-use crate::machine::Debuggee;
 use sake_linux_core::userns::table::Credentials;
 use crate::disk::{Entry, Who};
 use sake_linux_core::clone::Entering;
@@ -50,8 +48,8 @@ impl<M: Machine> Processes<M> {
         M::answer(&mut cpu, 0);
         M::returned(&mut cpu);
         // (子はハードウェアのブレークポイントと監視点を持たない)
-        if let Some(hardware) = M::debuggee(&mut cpu).and_then(Debuggee::hardware) {
-            *hardware = Hardware::default();
+        if let Some(debuggee) = M::debuggee(&mut cpu) {
+            debuggee.forget_hardware();
         }
         if spawn.stack != 0 {
             M::set_pointer(&mut cpu, spawn.stack)?;

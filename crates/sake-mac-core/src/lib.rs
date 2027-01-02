@@ -16,6 +16,7 @@ pub mod calendar;
 pub mod math;
 pub mod ctype;
 pub mod foundation;
+pub mod groups;
 pub mod handling;
 pub mod format;
 pub mod heap;

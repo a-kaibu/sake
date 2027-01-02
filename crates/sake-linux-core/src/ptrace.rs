@@ -8,6 +8,7 @@ use crate::errno::Errno;
 use crate::signal::Signal;
 use crate::signals::Cause;
 
+pub mod arm_hardware;
 mod follow;
 pub mod hardware;
 mod inquiry;
