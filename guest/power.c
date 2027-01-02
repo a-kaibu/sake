@@ -38,11 +38,17 @@ IMPORT void WINAPI Sleep(DWORD milliseconds);
 static HANDLE last;
 
 static const DWORD guids[][4] = {
-    {0x5d3e9a59u, 0x4b00e9d5u, 0x34ffbda6u, 0x48655166u}, /* ACDC_POWER_SOURCE */
-    {0xa7ad8041u, 0x4caeb45au, 0xeeeca387u, 0xe1a968b4u}, /* BATTERY_PERCENTAGE_REMAINING */
+    {0x5d3e9a59u, 0x4b00e9d5u, 0x34ffbda6u, 0x486551ffu}, /* ACDC_POWER_SOURCE */
+    {0xa7ad8041u, 0x4caeb45au, 0xcbeea387u, 0xe1a968b4u}, /* BATTERY_PERCENTAGE_REMAINING */
     {0x02731015u, 0x45264510u, 0xa1e5e699u, 0xea1abd7eu}, /* MONITOR_POWER_ON */
-    {0x6fe69556u, 0x47a0704au, 0xd9248a8fu, 0x47da6f93u}, /* CONSOLE_DISPLAY_STATE */
-    {0x245d8541u, 0x44223943u, 0xa7842513u, 0xb779f684u}, /* POWERSCHEME_PERSONALITY */
+    {0x6fe69556u, 0x47a0704au, 0x8dc2248fu, 0x47da6f93u}, /* CONSOLE_DISPLAY_STATE */
+    {0x245d8541u, 0x44223943u, 0xa71325b0u, 0xb779f684u}, /* POWERSCHEME_PERSONALITY */
+    {0x2b84c20eu, 0x4ddfad23u, 0xff05db93u, 0xa5fc7ebdu}, /* SESSION_DISPLAY_STATUS */
+    {0x3c0f4548u, 0x4c4dc03fu, 0x7e23f2b9u, 0x766368deu}, /* SESSION_USER_PRESENCE */
+    {0xba3e0f4du, 0x4094b817u, 0x63d5d1a2u, 0xf3a0e679u}, /* LIDSWITCH_STATE_CHANGE */
+    {0x98a7f580u, 0x48aa01f7u, 0x35440f9cu, 0xc0e5292cu}, /* SYSTEM_AWAYMODE */
+    {0xe00958c0u, 0x4acec213u, 0xccfe77acu, 0xa5ee2eedu}, /* POWER_SAVING_STATUS */
+    {0x786e8a1du, 0x4344b427u, 0xe7090792u, 0xa9bedc0bu}, /* GLOBAL_USER_PRESENCE */
     {0x11111111u, 0x22222222u, 0x33333333u, 0x44444444u},
 };
 
@@ -71,7 +77,7 @@ static void pump(void) {
 void entry(void) {
     WNDCLASSA wc = {0};
     HWND window;
-    HANDLE made[6];
+    HANDLE made[12];
     DWORD index;
     GetSystemMetrics(0);
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -81,7 +87,7 @@ void entry(void) {
     wc.class_name = "power";
     RegisterClassA(&wc);
     window = CreateWindowExA(0, "power", "p", 0x00CF0000u, 10, 10, 100, 80, NULL, NULL, wc.instance, NULL);
-    for (index = 0; index < 6; index++) {
+    for (index = 0; index < 12; index++) {
         line("register", index);
         MADE(" made", RegisterPowerSettingNotification((HANDLE)window, guids[index], 0));
         made[index] = last;
@@ -101,7 +107,7 @@ void entry(void) {
     MADE("register.stray", RegisterPowerSettingNotification((HANDLE)0x1234, guids[0], 0));
     MADE("register.flags", RegisterPowerSettingNotification((HANDLE)window, guids[0], 4));
     pump();
-    for (index = 0; index < 6; index++) {
+    for (index = 0; index < 12; index++) {
         if (made[index]) {
             ASK("unregister", UnregisterPowerSettingNotification(made[index]));
         }
