@@ -101,7 +101,7 @@ static HANDLE finished(void) {
 
 /* 四角、その対角の線、楕円を白で描く。 */
 static void shapes(void) {
-    stock(7);
+    stock(6);
     stock(5);
     record4(43, 2, 2, 18, 12);
     record2(27, 2, 2);
