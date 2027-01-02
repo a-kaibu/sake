@@ -1,11 +1,16 @@
 //! `mount` と `umount2` の引数の判断。順は Linux の `fs/namespace.c` の `path_mount` と同じ。
 
 use crate::errno::Errno;
+use crate::volume::Settings;
 
 /// `MS_NOSUID`。
 const NOSUID: u32 = 2;
 /// `MS_NODEV`。
 const NODEV: u32 = 4;
+/// `MS_RDONLY`。
+const RDONLY: u32 = 1;
+/// `MS_NOEXEC`。
+const NOEXEC: u32 = 8;
 /// `MS_REMOUNT`。
 const REMOUNT: u32 = 32;
 /// `MS_BIND`。
@@ -55,12 +60,16 @@ pub enum Wanted {
         /// `MS_REC`。
         recursive: bool,
     },
+    /// 在る繋ぎの旗を付け直す (`MS_REMOUNT|MS_BIND`)。
+    Remount(Settings),
     /// 新しいファイルシステムを繋ぐ。
     New {
         /// `MS_NOSUID`。
         nosuid: bool,
         /// `MS_NODEV`。
         nodev: bool,
+        /// `MS_NOEXEC`。
+        noexec: bool,
     },
 }
 
@@ -76,7 +85,11 @@ pub enum Wanted {
 pub const fn wanted(flags: u32) -> Result<Wanted, Declined> {
     let flags = if flags & MAGIC_MASK == MAGIC { flags & !MAGIC_MASK } else { flags };
     if flags & REMOUNT != 0 {
-        return Err(Declined::Unsupported);
+        // (`MS_BIND` の無い付け直しは置き場所のもので、扱わない)
+        if flags & BIND == 0 || flags & !(REMOUNT | BIND | RDONLY | NOSUID | NODEV | NOEXEC | SILENT | RELATIME | REC) != 0 {
+            return Err(Declined::Unsupported);
+        }
+        return Ok(Wanted::Remount(Settings { read_only: flags & RDONLY != 0, nosuid: flags & NOSUID != 0, nodev: flags & NODEV != 0, noexec: flags & NOEXEC != 0 }));
     }
     if flags & BIND != 0 {
         return Ok(Wanted::Bind { recursive: flags & REC != 0 });
@@ -88,10 +101,10 @@ pub const fn wanted(flags: u32) -> Result<Wanted, Declined> {
         }
         return if propagation == PRIVATE || propagation == SLAVE { Ok(Wanted::Isolate) } else { Err(Declined::Unsupported) };
     }
-    if flags & MOVE != 0 || flags & !(NOSUID | NODEV | SILENT | RELATIME | REC) != 0 {
+    if flags & MOVE != 0 || flags & !(NOSUID | NODEV | NOEXEC | SILENT | RELATIME | REC) != 0 {
         return Err(Declined::Unsupported);
     }
-    Ok(Wanted::New { nosuid: flags & NOSUID != 0, nodev: flags & NODEV != 0 })
+    Ok(Wanted::New { nosuid: flags & NOSUID != 0, nodev: flags & NODEV != 0, noexec: flags & NOEXEC != 0 })
 }
 
 /// 繋ぐファイルシステムの種類 `kind` を確かめる。

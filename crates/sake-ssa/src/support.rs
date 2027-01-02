@@ -2,6 +2,7 @@
 //! 実行器 (参照実行器か baseline の Wasm) が実行する。持ち上げない命令は種類 ([`Unlifted`]) を持ち、
 //! 試験 (tests/ssa/support.rs) が全ての種類について、ブロックがその前で正しく終わることを確かめる。
 
+use sake_cpu::Width;
 use sake_cpu::alu::Shift;
 use sake_cpu::inst::{Op, Rep, SelectorMove, StackOp};
 
@@ -89,8 +90,9 @@ pub const fn support(op: Op) -> Support {
         | Op::Xadd { .. }
         | Op::Cmpxchg { .. }
         | Op::Cmpxchg8b { .. }
+        | Op::DoubleShift { width: Width::W32, .. }
         | Op::Nop | Op::MulDiv { .. } | Op::Str { rep: Rep::None, .. } => Support::Body,
-        Op::DoubleShift { .. } => Support::Stops(Unlifted::DoubleShift),
+        Op::DoubleShift { width: Width::W8 | Width::W16, .. } => Support::Stops(Unlifted::DoubleShift),
         Op::Bit { .. } => Support::Stops(Unlifted::Bit),
         Op::Stack(StackOp::Pushad { .. } | StackOp::Popad { .. }) => Support::Stops(Unlifted::PushPopAll),
         Op::Stack(StackOp::Pushf { .. } | StackOp::Popf { .. }) => Support::Stops(Unlifted::PushPopFlags),

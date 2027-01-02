@@ -249,6 +249,7 @@ impl Exec<'_> {
                 self.set_reg(Reg::Ebp, ebp);
             }
             Op::Str { op, width, rep, seg, addr } => return self.string(op, width, rep, seg, addr),
+            Op::DoubleShift { left, width: Width::W32, dst, src, count } => self.double_shift(left, dst, src, count),
             Op::Lahf
             | Op::Sahf
             | Op::Flag(_)
