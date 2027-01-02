@@ -179,6 +179,8 @@ void entry(void) {
     result("handler", RegisterServiceCtrlHandlerA("sake_none", (void *)main_entry) != 0);
     SetLastError(MARK);
     result("handler.other", RegisterServiceCtrlHandlerA("EventLog", (void *)main_entry) != 0);
+    SetLastError(MARK);
+    result("handler.wide_first", RegisterServiceCtrlHandlerW(absent, (void *)main_entry) != 0);
     table[0].name = own;
     table[0].entry = main_entry;
     table[1].name = 0;
@@ -188,5 +190,6 @@ void entry(void) {
     result("dispatcher.again", (DWORD)StartServiceCtrlDispatcherA(table));
     result("dispatcher.wide", (DWORD)StartServiceCtrlDispatcherW(table));
     result("handler.wide", RegisterServiceCtrlHandlerW(absent, (void *)main_entry) != 0);
+    result("handler.after", RegisterServiceCtrlHandlerA("sake_none", (void *)main_entry) != 0);
     ExitProcess(42);
 }
