@@ -6,7 +6,6 @@
 #include "user.h"
 #include "d3d11.h"
 
-typedef DWORD(WINAPI *QUERY)(void *object, const void *iid, void **out);
 typedef DWORD(WINAPI *CREATION_FLAGS)(void *factory);
 typedef DWORD(WINAPI *BY_LUID)(void *factory, DWORD low, LONG high, const void *iid, void **out);
 typedef DWORD(WINAPI *WARP)(void *factory, const void *iid, void **out);
@@ -33,7 +32,7 @@ static void release(void *object) {
     }
 }
 
-static DWORD count(void *object) {
+static DWORD refs_of(void *object) {
     SLOT(COUNT, object, ADD_REF)(object);
     return SLOT(COUNT, object, RELEASE)(object);
 }
@@ -48,7 +47,7 @@ static void asked(const char *name, void *object, const IID *iid) {
         SLOT(QUERY, found, QUERY_INTERFACE)(found, &IID_UNKNOWN_, &unknown);
         put_value("identity", unknown == object);
         release(unknown);
-        put_value("refs", count(object));
+        put_value("refs", refs_of(object));
         release(found);
     } else {
         put_value("null", found == NULL);
@@ -65,7 +64,7 @@ static void adapter_of(const char *name, DWORD answer, void *adapter) {
         fill(desc, sizeof desc, 0);
         SLOT(GET, adapter, ADAPTER2_GET_DESC1)(adapter, desc);
         put_value("flags", desc[73]);
-        put_value("refs", count(adapter));
+        put_value("refs", refs_of(adapter));
     }
     done();
     release(answer == 0 ? adapter : NULL);
