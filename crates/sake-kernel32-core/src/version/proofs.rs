@@ -30,11 +30,11 @@ fn version_verify_answer() {
     let values: [u32; 6] = kani::any();
     let requested = Requested(values);
     assert!(verdict(0, mask, requested) == Some(Verdict::BadArguments));
-    assert!(verdict(MAJOR, mask & !(7 << 3), requested) == Some(if major == 6 { Verdict::Holds } else { Verdict::Older }));
     let ge = u64::from(GREATER_EQUAL);
     let all = BUILT | ge | (ge << 3) | (ge << 12) | (ge << 15);
     let [major, minor, _, _, sp_major, sp_minor] = values;
     let answer = |holds: bool| Some(if holds { Verdict::Holds } else { Verdict::Older });
+    assert!(verdict(MAJOR, mask & !(7 << 3), requested) == answer(major == 6));
     assert!(verdict(MAJOR | MINOR | SP_MAJOR | SP_MINOR, all, requested) == answer((major, minor, sp_major, sp_minor) <= (6, 2, 0, 0)));
     assert!(verdict(MAJOR | MINOR | SP_MAJOR, all, requested) == answer((major, minor, sp_major) <= (6, 2, 0)));
     assert!(verdict(MAJOR | MINOR, all, requested) == answer((major, minor) <= (6, 2)));
