@@ -295,35 +295,6 @@ void entry(void) {
         done();
         release(old);
     }
-    for (i = 0; SLOT(ENUM, factory, FACTORY2_ENUM_ADAPTERS1)(factory, i, &adapter) == 0; i++) {
-        unsigned __int64 info[4];
-        DWORD shared;
-        void *texture = NULL;
-        struct { DWORD width, height, mips, array, format, samples, quality, usage, bind, cpu, misc; } big = {4096, 4096, 1, 4, 0x1C, 1, 0, 0, 8, 0, 0};
-        fill(desc, sizeof desc, 0);
-        SLOT(GET, adapter, ADAPTER2_GET_DESC1)(adapter, desc);
-        shared = desc[70];
-        fill(info, sizeof info, 0);
-        SLOT(VIDEO_MEMORY, adapter, ADAPTER3_QUERY_MEMORY)(adapter, 0, 0, info);
-        put("sizes");
-        put_value("sharedMiB", shared >> 20);
-        put_value("budgetMiB", (DWORD)(info[0] >> 20));
-        put_value("usage", (DWORD)info[1]);
-        put_value("forMiB", (DWORD)(info[2] >> 20));
-        done();
-        if (i == 0) {
-            typedef DWORD(WINAPI *TEXTURE)(void *, const void *, const void *, void **);
-            line("texture", SLOT(TEXTURE, device, 5)(device, &big, NULL, &texture));
-            SLOT(VIDEO_MEMORY, adapter, ADAPTER3_QUERY_MEMORY)(adapter, 0, 0, info);
-            put("after");
-            put_value("budgetMiB", (DWORD)(info[0] >> 20));
-            put_value("usage", (DWORD)info[1]);
-            put_value("forMiB", (DWORD)(info[2] >> 20));
-            done();
-            release(texture);
-        }
-        release(adapter);
-    }
     release(factory);
     ExitProcess(42);
 }
