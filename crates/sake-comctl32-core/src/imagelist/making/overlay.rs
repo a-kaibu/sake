@@ -20,7 +20,7 @@ const MOST: u32 = 0xFFFF;
 
 /// `ImageList_SetImageCount(並び, 数)`。
 ///
-/// 並びが NULL なら FALSE。他は画像の数を置いて TRUE。減らしても帯の画素は残り、増やして帯が足りなければ画素が 0 の帯へ写し替える。
+/// 並びが NULL なら FALSE。他は、画像の数だけ持てる帯へ写し替えて画像の数を置き、TRUE。新しい帯に入る画素は残り、残りは 0。
 /// 最後のエラーは変えない。65535 を超える数は扱わない。
 pub struct SetImageCount;
 
@@ -32,13 +32,10 @@ impl Begin for SetImageCount {
         if count.0 > MOST {
             return Err(Halt::Refused(Comctl32Case::ImageCountSize.into()));
         }
+        solid_width(&list)?;
         let mut script = Script::default();
-        let mut slot = None;
-        if count.0 > list.capacity {
-            solid_width(&list)?;
-            slot = Some(u32::try_from(script.made()).map_err(|_| broken("帯の番号"))?);
-            regrow(&mut script, &mut list, count.0);
-        }
+        let slot = Some(u32::try_from(script.made()).map_err(|_| broken("帯の番号"))?);
+        regrow(&mut script, &mut list, count.0);
         list.count = count.0;
         Ok(Step::Ask(script.run("ImageList_SetImageCount"), Next::Store(handle.0, Stored { list: Box::new(list), slot, value: TRUE, noted: None })))
     }

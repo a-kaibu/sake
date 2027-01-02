@@ -11,6 +11,7 @@ use sake_num::{Absent, OrAbsent};
 use sake_user32_core::scroll::{How, LastError, Memory, Range, Ranges, Settled, Side};
 use sake_user32_core::scrollread;
 
+use super::child::{Placed, settle_child};
 use super::target::{self, Seen, placing};
 use super::{Done, Hwnd, SB_CTL, put, read, refused, sides};
 use crate::User;
@@ -158,6 +159,5 @@ pub fn set_pos(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar, pos, 
     }
     let old = scroll.memory.shown().absent(Absent::Unset, Ranges::DEFAULT).get(side);
     let range = (Range { pos: pos.0.cast_signed(), ..old }).fitted().ok_or(sake::win::state("覚えた範囲が収まらない"))?;
-    let settled = scroll.settle(How::Position, side, range, style).map_err(|case| unsupported(api, refused(case)))?;
-    target::put_child(ctx, api, hwnd, (settled, style, How::Position), redraw.0 != 0, Done::Value(old.pos.cast_unsigned()))
+    settle_child(ctx, api, hwnd, Placed { scroll, style, how: How::Position, side, range }, (redraw.0 != 0, old.pos.cast_unsigned()))
 }

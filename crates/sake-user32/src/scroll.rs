@@ -165,6 +165,8 @@ fn put(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, settled: &S
     let window = ctx.dll().window(handle.0).ok_or(sake::win::state("範囲を置くウィンドウが無い"))?;
     let (row, style) = (super::menu::init::has_row(ctx.dll(), handle), window.style);
     remember(ctx, handle, settled.scroll, settled.style)?;
+    // バーが一度現れた後の ShowScrollBar は、プロセスで初めて出すときの最後のエラーを置かない (guest/flatinfo6.golden)。
+    ctx.dll_mut().scroll_shown |= settled.shows_new_bar(style);
     let mut steps = if settled.style == style { Vec::new() } else {
         let mut steps = target::reframed(ctx, handle)?;
         steps.extend((settled.style & WS_CHILD == 0).then_some(Step::AskIcons(handle)));

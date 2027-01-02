@@ -7,7 +7,7 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::{Flats, Request, ScrollInfo, Told, mismatched};
 use crate::cases::Comctl32Case;
-use crate::flat::{Window, prop_answer};
+use crate::flat::{Setting, Window, prop_answer};
 
 /// `FlatSB_SetScrollProp` の続き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -38,7 +38,7 @@ impl Operation for SetScrollProp {
         let answer = prop_answer(window, index).ok_or(Halt::Refused(Comctl32Case::FlatOtherProperty.into()))?;
         state.adjust(hwnd);
         if let Some(flat) = state.windows.get_mut(&hwnd).filter(|flat| flat.active && !version6) {
-            flat.props = flat.props.with(index, value);
+            flat.props = flat.props.with(Setting { index, value });
         }
         Ok(Step::Done(Answer::new(answer)))
     }

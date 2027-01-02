@@ -64,8 +64,32 @@ pub(super) fn shown_child_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, 
     }
     let Some((scroll, style)) = placing(ctx, api, hwnd, Seen::Child)? else { return crate::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0)) };
     let range = given.fitted().ok_or(unsupported(api, User32Case::ScrollReversedRange))?;
-    let settled = scroll.settle(How::Child, side, range, style).map_err(|case| unsupported(api, refused(case)))?;
-    put_child(ctx, api, hwnd, (settled, style, How::Child), redraw, Done::Value(range.pos.cast_unsigned()))
+    settle_child(ctx, api, hwnd, Placed { scroll, style, how: How::Child, side, range }, (redraw, range.pos.cast_unsigned()))
+}
+
+/// 子のウィンドウに置く範囲。
+pub(super) struct Placed {
+    /// 置く前の覚え。
+    pub scroll: super::Scroll,
+    /// 置く前の様式。
+    pub style: u32,
+    /// 置き方。
+    pub how: How,
+    /// 置くバー。
+    pub side: Side,
+    /// 置く範囲。
+    pub range: Range,
+}
+
+/// `change` を覚えに置き、子のウィンドウに出して、`answer` を返す。
+///
+/// # 契約
+/// - 拒む: [`Scroll::settle`] と [`target::put_child`] の拒むもの
+/// - 後: 覚えと様式を替えた答え `answer` @test(sake::guests childinfo::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, Placed, (bool, u32)) -> Result<Reply, End>)]
+pub(super) fn settle_child(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, Placed { scroll, style, how, side, range }: Placed, (redraw, answer): (bool, u32)) -> Result<Reply, End> {
+    let settled = scroll.settle(how, side, range, style).map_err(|case| unsupported(api, refused(case)))?;
+    put_child(ctx, api, hwnd, (settled, style, how), redraw, Done::Value(answer))
 }
 
 /// 二つのバーの様式。

@@ -85,7 +85,7 @@ impl World {
                 Told::Handle(HANDLE)
             }
             Request::Icon { .. } => Told::Icon(self.glyph.take()),
-            Request::Pixels { area, .. } => Told::Pixels(vec![Some(0); usize::try_from(area[2].saturating_mul(area[3])).unwrap_or(0)]),
+            Request::Pixels { area, .. } => Told::Pixels((0..area[2].saturating_mul(area[3])).map(|_| Some(0)).collect()),
         }
     }
 

@@ -126,12 +126,15 @@ proptest! {
         }
     }
 
-    /// 版 6 は何も差し替えず、位置は user32 に任せる。版 5.82 は位置 0 を返す。
+    /// 差し替えていないウィンドウの位置は user32 に任せる。版 5.82 の差し替えたウィンドウは 0 を返す。
     #[test]
-    fn only_the_old_version_answers_the_position(version6 in any::<bool>(), bar in 0..2_u32) {
-        let mut world = World { version6, procedure: OLD, ..World::default() };
+    fn only_an_installed_window_answers_the_position_itself(installed in any::<bool>(), bar in 0..2_u32) {
+        let mut world = World { procedure: OLD, ..World::default() };
+        if installed {
+            world.flats.insert(HWND, Flat { old: OLD, adjusted: false, active: true, props: Props::INITIAL });
+        }
         let answer = world.run::<GetScrollPos>((HWND, ScrollBar(bar)));
-        prop_assert_eq!(answer, Ok((!version6).then_some(0)));
+        prop_assert_eq!(answer, Ok(installed.then_some(0)));
     }
 
     /// 手続きは元の手続きを呼んでその答えを返し、置いた後の wParam 1 の `WM_NCCALCSIZE` は二度呼んで長方形を書く。

@@ -4,6 +4,7 @@
 //! 置ける。覚えるのは画像の番号と、置いたときのマスクの透けない画素を囲む矩形。矩形が全て透けなければ画像の画素をそのまま写し、透ける
 //! 画素があればマスクで抜いて描く。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
 /// 重ねの番号の数 (1 から)。
@@ -38,7 +39,7 @@ pub fn bounds(mask: &[Option<u32>], width: u32) -> Option<Bounds> {
     let mut count = 0u32;
     for (y, line) in (0u32..).zip(mask.chunks(row)) {
         for (x, _) in (0u32..).zip(line).filter(|(_, pixel)| opaque(pixel)) {
-            let ([left, top], [right, bottom]) = found.unwrap_or(([x, y], [x, y]));
+            let ([left, top], [right, bottom]) = found.absent(Absent::Unset, ([x, y], [x, y]));
             found = Some(([left.min(x), top.min(y)], [right.max(x), bottom.max(y)]));
             count = count.saturating_add(1);
         }
@@ -58,19 +59,16 @@ mod tests {
         #[test]
         fn the_bounds_are_the_smallest_rectangle(width in 1u32..6, bits in proptest::collection::vec(any::<bool>(), 1..30)) {
             let mask: Vec<Option<u32>> = bits.iter().map(|solid| Some(if *solid { 0 } else { 0x00FF_FFFF })).collect();
-            let held: Vec<(u32, u32)> = (0u32..).zip(&bits).filter(|(_, solid)| **solid).map(|(at, _)| (at % width, at / width)).collect();
+            let row = sake_num::host_len(width);
+            let held: Vec<(u32, u32)> = (0u32..).zip(mask.chunks(row)).flat_map(|(y, line)| (0u32..).zip(line).filter(|(_, pixel)| **pixel == Some(0)).map(move |(x, _)| (x, y))).collect();
             let got = bounds(&mask, width);
-            if held.is_empty() {
+            let (Some(left), Some(top), Some(right), Some(bottom)) = (held.iter().map(|p| p.0).min(), held.iter().map(|p| p.1).min(), held.iter().map(|p| p.0).max(), held.iter().map(|p| p.1).max()) else {
                 prop_assert_eq!(got, None);
-            } else {
-                let left = held.iter().map(|p| p.0).min().unwrap_or(0);
-                let top = held.iter().map(|p| p.1).min().unwrap_or(0);
-                let right = held.iter().map(|p| p.0).max().unwrap_or(0);
-                let bottom = held.iter().map(|p| p.1).max().unwrap_or(0);
-                let size = [right - left + 1, bottom - top + 1];
-                let all = (top..=bottom).all(|y| (left..=right).all(|x| held.contains(&(x, y))));
-                prop_assert_eq!(got, Some(Bounds { at: [left, top], size, solid: all }));
-            }
+                return Ok(());
+            };
+            let size = [right.saturating_sub(left).saturating_add(1), bottom.saturating_sub(top).saturating_add(1)];
+            let solid = (top..=bottom).all(|y| (left..=right).all(|x| held.contains(&(x, y))));
+            prop_assert_eq!(got, Some(Bounds { at: [left, top], size, solid }));
         }
     }
 }

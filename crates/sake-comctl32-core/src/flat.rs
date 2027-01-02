@@ -34,12 +34,12 @@ impl Props {
     /// InitializeFlatSB の直後の性質: 背景は白、様式は FSB_FLAT_MODE。
     pub const INITIAL: Props = Props { vertical_background: 0x00FF_FFFF, horizontal_background: 0x00FF_FFFF, vertical_style: 2, horizontal_style: 2 };
 
-    /// 番号 `index` の性質を `value` にしたもの。置けない番号は変えない。
+    /// `setting` の性質を置いたもの。置けない番号は変えない。
     ///
     /// # 契約
-    /// - 後: 置ける四つの番号は、その性質だけが `value` @test(sake::guests flatinfo::the_default_host_matches_windows) @kani(comctl_flat_props)
+    /// - 後: 置ける四つの番号は、その性質だけが `value` @test(sake::guests flatinfo::the_default_host_matches_windows)
     #[must_use]
-    pub const fn with(self, index: u32, value: u32) -> Props {
+    pub const fn with(self, Setting { index, value }: Setting) -> Props {
         match index {
             0x40 => Props { vertical_background: value, ..self },
             0x80 => Props { horizontal_background: value, ..self },
@@ -48,6 +48,15 @@ impl Props {
             _ => self,
         }
     }
+}
+
+/// FlatSB_SetScrollProp の置く性質。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Setting {
+    /// 性質の番号。
+    pub index: u32,
+    /// 値。
+    pub value: u32,
 }
 
 /// FlatSB_GetScrollProp が尋ねる性質。
@@ -71,8 +80,8 @@ pub struct PropRead {
 /// 版 5.82 の FlatSB_GetScrollProp の書く値と答え (Windows 実機 guest/flatinfo.golden)。
 ///
 /// # 契約
-/// - 拒む: 測っていない番号は `None` @kani(comctl_flat_reads)
-/// - 後: 差し替えていないウィンドウは 0 を書いて 0、差し替えたウィンドウは矢印とつまみの大きさは 17、置いた背景と様式、WSB_PROP_PALETTE は 0、0x1000 は 8 を書いて TRUE、0x2000 は 0 を書いて 0 @test(sake::guests flatinfo::the_default_host_matches_windows) @kani(comctl_flat_reads)
+/// - 拒む: 測っていない番号は `None` @test(sake::guests flatinfo::the_default_host_matches_windows)
+/// - 後: 差し替えていないウィンドウは 0 を書いて 0、差し替えたウィンドウは矢印とつまみの大きさは 17、置いた背景と様式、WSB_PROP_PALETTE は 0、0x1000 は 8 を書いて TRUE、0x2000 は 0 を書いて 0 @test(sake::guests flatinfo::the_default_host_matches_windows)
 #[must_use]
 pub fn prop_read(PropAsk { index, set }: PropAsk) -> Option<PropRead> {
     const SIZED: u32 = 0x3F;

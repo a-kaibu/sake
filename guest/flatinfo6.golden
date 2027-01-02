@@ -1,1 +1,323 @@
 flatinfo6: start
+plain=0x00000001
+bar =0x00000000
+  info answer=0x00000000 error=0x000005a7
+    =0x0000001c =0x00000017 =0xeeeeeeee =0xeeeeeeee =0xeeeeeeee =0xeeeeeeee =0xeeeeeeee
+  range answer=0x00000001 error=0x000005a7
+    min=0x00000000 max=0x00000000
+  user.info answer=0x00000000 error=0x000005a7
+    min=0xeeeeeeee max=0xeeeeeeee page=0xeeeeeeee pos=0xeeeeeeee sizings=0x00000001
+  flat.pos answer=0x00000000 error=0x000005a7
+  pos.empty answer=0x00000000 error=0x000005a7
+  style =0x04cf0000
+  range.set answer=0x00000001 error=0x00000000
+  style =0x04df0000
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x0000000a sizings=0x00000001
+  flat.pos answer=0x0000000a
+  range answer=0x00000001
+    min=0x0000000a max=0x00000064
+  pos.set answer=0x0000000a
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000032 sizings=0x00000000
+  flat.pos answer=0x00000032
+  pos.past answer=0x00000032
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000064 sizings=0x00000000
+  flat.pos answer=0x00000064
+  info answer=0x00000001
+    =0x0000001c =0x00000017 =0x0000000a =0x00000064 =0x00000000 =0x00000064 =0x00000064
+  info answer=0x00000001
+    =0x0000001c =0x00000004 =0xeeeeeeee =0xeeeeeeee =0xeeeeeeee =0x00000064 =0xeeeeeeee
+  hide answer=0x00000001
+  style =0x04cf0000
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000064 sizings=0x00000001
+  flat.pos answer=0x00000064
+  show answer=0x00000001
+  style =0x04df0000
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000064 sizings=0x00000001
+  flat.pos answer=0x00000064
+  disable answer=0x00000001
+  disable.again answer=0x00000000
+  enable answer=0x00000001
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000064 sizings=0x00000000
+  flat.pos answer=0x00000064
+  user.set answer=0x00000064
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000014 sizings=0x00000000
+  flat.pos answer=0x00000014
+  info answer=0x00000001
+    =0x0000001c =0x00000017 =0x0000000a =0x00000064 =0x00000000 =0x00000014 =0x00000014
+bar =0x00000001
+  info answer=0x00000000 error=0x000005a7
+    =0x0000001c =0x00000017 =0xeeeeeeee =0xeeeeeeee =0xeeeeeeee =0xeeeeeeee =0xeeeeeeee
+  range answer=0x00000001 error=0x000005a7
+    min=0x00000000 max=0x00000000
+  user.info answer=0x00000000 error=0x000005a7
+    min=0xeeeeeeee max=0xeeeeeeee page=0xeeeeeeee pos=0xeeeeeeee sizings=0x00000001
+  flat.pos answer=0x00000000 error=0x000005a7
+  pos.empty answer=0x00000000 error=0x000005a7
+  style =0x04cf0000
+  range.set answer=0x00000001 error=0x00000000
+  style =0x04ef0000
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x0000000a sizings=0x00000001
+  flat.pos answer=0x0000000a
+  range answer=0x00000001
+    min=0x0000000a max=0x00000064
+  pos.set answer=0x0000000a
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000032 sizings=0x00000000
+  flat.pos answer=0x00000032
+  pos.past answer=0x00000032
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000064 sizings=0x00000000
+  flat.pos answer=0x00000064
+  info answer=0x00000001
+    =0x0000001c =0x00000017 =0x0000000a =0x00000064 =0x00000000 =0x00000064 =0x00000064
+  info answer=0x00000001
+    =0x0000001c =0x00000004 =0xeeeeeeee =0xeeeeeeee =0xeeeeeeee =0x00000064 =0xeeeeeeee
+  hide answer=0x00000001
+  style =0x04cf0000
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000064 sizings=0x00000001
+  flat.pos answer=0x00000064
+  show answer=0x00000001
+  style =0x04ef0000
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000064 sizings=0x00000001
+  flat.pos answer=0x00000064
+  disable answer=0x00000001
+  disable.again answer=0x00000000
+  enable answer=0x00000001
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000064 sizings=0x00000000
+  flat.pos answer=0x00000064
+  user.set answer=0x00000064
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000014 sizings=0x00000000
+  flat.pos answer=0x00000014
+  info answer=0x00000001
+    =0x0000001c =0x00000017 =0x0000000a =0x00000064 =0x00000000 =0x00000014 =0x00000014
+prop =0x00000001
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00000002
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00000004
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00000008
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00000010
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00000020
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00000040
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00000080
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00000100
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00000200
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00000800
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00001000
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00002000
+  get answer=0x00000000
+    value=0x33333333
+set.prop =0x00000040
+  set answer=0x00000000
+  get answer=0x00000000
+    value=0x33333333 sizings=0x00000000
+set.prop =0x00000080
+  set answer=0x00000000
+  get answer=0x00000000
+    value=0x33333333 sizings=0x00000000
+set.prop =0x00000100
+  set answer=0x00000000
+  get answer=0x00000000
+    value=0x33333333 sizings=0x00000000
+set.prop =0x00000200
+  set answer=0x00000000
+  get answer=0x00000000
+    value=0x33333333 sizings=0x00000000
+flat=0x00000001
+init answer=0x00000001
+bar =0x00000000
+  info answer=0x00000000 error=0x000005a7
+    =0x0000001c =0x00000017 =0xeeeeeeee =0xeeeeeeee =0xeeeeeeee =0xeeeeeeee =0xeeeeeeee
+  range answer=0x00000001 error=0x000005a7
+    min=0x00000000 max=0x00000000
+  user.info answer=0x00000000 error=0x000005a7
+    min=0xeeeeeeee max=0xeeeeeeee page=0xeeeeeeee pos=0xeeeeeeee sizings=0x00000001
+  flat.pos answer=0x00000000 error=0x000005a7
+  pos.empty answer=0x00000000 error=0x000005a7
+  style =0x04cf0000
+  range.set answer=0x00000001 error=0x00000000
+  style =0x04df0000
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x0000000a sizings=0x00000001
+  flat.pos answer=0x0000000a
+  range answer=0x00000001
+    min=0x0000000a max=0x00000064
+  pos.set answer=0x0000000a
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000032 sizings=0x00000000
+  flat.pos answer=0x00000032
+  pos.past answer=0x00000032
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000064 sizings=0x00000000
+  flat.pos answer=0x00000064
+  info answer=0x00000001
+    =0x0000001c =0x00000017 =0x0000000a =0x00000064 =0x00000000 =0x00000064 =0x00000064
+  info answer=0x00000001
+    =0x0000001c =0x00000004 =0xeeeeeeee =0xeeeeeeee =0xeeeeeeee =0x00000064 =0xeeeeeeee
+  hide answer=0x00000001
+  style =0x04cf0000
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000064 sizings=0x00000001
+  flat.pos answer=0x00000064
+  show answer=0x00000001
+  style =0x04df0000
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000064 sizings=0x00000001
+  flat.pos answer=0x00000064
+  disable answer=0x00000001
+  disable.again answer=0x00000000
+  enable answer=0x00000001
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000064 sizings=0x00000000
+  flat.pos answer=0x00000064
+  user.set answer=0x00000064
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000014 sizings=0x00000000
+  flat.pos answer=0x00000014
+  info answer=0x00000001
+    =0x0000001c =0x00000017 =0x0000000a =0x00000064 =0x00000000 =0x00000014 =0x00000014
+init answer=0x00000001 error=0x00000000
+bar =0x00000001
+  info answer=0x00000000 error=0x000005a7
+    =0x0000001c =0x00000017 =0xeeeeeeee =0xeeeeeeee =0xeeeeeeee =0xeeeeeeee =0xeeeeeeee
+  range answer=0x00000001 error=0x000005a7
+    min=0x00000000 max=0x00000000
+  user.info answer=0x00000000 error=0x000005a7
+    min=0xeeeeeeee max=0xeeeeeeee page=0xeeeeeeee pos=0xeeeeeeee sizings=0x00000001
+  flat.pos answer=0x00000000 error=0x000005a7
+  pos.empty answer=0x00000000 error=0x000005a7
+  style =0x04cf0000
+  range.set answer=0x00000001 error=0x00000000
+  style =0x04ef0000
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x0000000a sizings=0x00000001
+  flat.pos answer=0x0000000a
+  range answer=0x00000001
+    min=0x0000000a max=0x00000064
+  pos.set answer=0x0000000a
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000032 sizings=0x00000000
+  flat.pos answer=0x00000032
+  pos.past answer=0x00000032
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000064 sizings=0x00000000
+  flat.pos answer=0x00000064
+  info answer=0x00000001
+    =0x0000001c =0x00000017 =0x0000000a =0x00000064 =0x00000000 =0x00000064 =0x00000064
+  info answer=0x00000001
+    =0x0000001c =0x00000004 =0xeeeeeeee =0xeeeeeeee =0xeeeeeeee =0x00000064 =0xeeeeeeee
+  hide answer=0x00000001
+  style =0x04cf0000
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000064 sizings=0x00000001
+  flat.pos answer=0x00000064
+  show answer=0x00000001
+  style =0x04ef0000
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000064 sizings=0x00000001
+  flat.pos answer=0x00000064
+  disable answer=0x00000001
+  disable.again answer=0x00000000
+  enable answer=0x00000001
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000064 sizings=0x00000000
+  flat.pos answer=0x00000064
+  user.set answer=0x00000064
+  user.info answer=0x00000001
+    min=0x0000000a max=0x00000064 page=0x00000000 pos=0x00000014 sizings=0x00000000
+  flat.pos answer=0x00000014
+  info answer=0x00000001
+    =0x0000001c =0x00000017 =0x0000000a =0x00000064 =0x00000000 =0x00000014 =0x00000014
+prop =0x00000001
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00000002
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00000004
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00000008
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00000010
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00000020
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00000040
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00000080
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00000100
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00000200
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00000800
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00001000
+  get answer=0x00000000
+    value=0x33333333
+prop =0x00002000
+  get answer=0x00000000
+    value=0x33333333
+set.prop =0x00000040
+  set answer=0x00000000
+  get answer=0x00000000
+    value=0x33333333 sizings=0x00000000
+set.prop =0x00000080
+  set answer=0x00000000
+  get answer=0x00000000
+    value=0x33333333 sizings=0x00000000
+set.prop =0x00000100
+  set answer=0x00000000
+  get answer=0x00000000
+    value=0x33333333 sizings=0x00000000
+set.prop =0x00000200
+  set answer=0x00000000
+  get answer=0x00000000
+    value=0x33333333 sizings=0x00000000
+null.pos answer=0x00000000 error=0x00000578
+  info answer=0x00000000 error=0x00000578
+    =0x0000001c =0x00000017 =0xeeeeeeee =0xeeeeeeee =0xeeeeeeee =0xeeeeeeee =0xeeeeeeee
+flatinfo6: end
