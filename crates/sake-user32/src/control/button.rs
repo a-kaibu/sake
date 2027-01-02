@@ -45,7 +45,7 @@ pub(crate) const BM_SETDONTCLICK: u32 = 0x00F8;
 /// WM_LBUTTONDBLCLK。
 pub(crate) const WM_LBUTTONDBLCLK: u32 = 0x0203;
 /// WM_CAPTURECHANGED。
-pub(super) const WM_CAPTURECHANGED: u32 = 0x0215;
+pub(super) use sake_user32_core::wm::WM_CAPTURECHANGED;
 /// VK_SPACE。
 pub(crate) const VK_SPACE: u32 = 0x20;
 /// BST_CHECKED。
