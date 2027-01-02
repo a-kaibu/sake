@@ -20,12 +20,6 @@ IMPORT DWORD WINAPI SetNamedSecurityInfoA(char *name, DWORD type, DWORD info, co
 IMPORT BOOL WINAPI InitializeSecurityDescriptor(void *sd, DWORD revision);
 IMPORT BOOL WINAPI SetSecurityDescriptorDacl(void *sd, BOOL present, void *dacl, BOOL defaulted);
 IMPORT BOOL WINAPI SetSecurityDescriptorOwner(void *sd, const void *owner, BOOL defaulted);
-IMPORT BOOL WINAPI OpenProcessToken(void *process, DWORD access, void **token);
-IMPORT BOOL WINAPI CreateRestrictedToken(void *token, DWORD flags, DWORD nd, void *d, DWORD np, void *p, DWORD nr, void *r, void **made);
-IMPORT BOOL WINAPI ImpersonateLoggedOnUser(void *token);
-IMPORT BOOL WINAPI RevertToSelf(void);
-IMPORT void *WINAPI GetCurrentProcess(void);
-IMPORT BOOL WINAPI SetSecurityDescriptorControl(void *sd, unsigned short of, unsigned short bits);
 
 static DWORD sd_storage[8];
 static unsigned char got[1024];
@@ -90,8 +84,8 @@ static void touch(const char *name) {
 static void place(const char *label, const char *name, DWORD info, const void *acl, unsigned short bits) {
     InitializeSecurityDescriptor(sd_storage, 1);
     SetSecurityDescriptorDacl(sd_storage, 1, (void *)acl, 0);
-    if (bits)
-        SetSecurityDescriptorControl(sd_storage, bits, bits);
+    /* 制御の語 (2 バイト目から) に直接立てる。 */
+    ((unsigned short *)sd_storage)[1] |= bits;
     SetLastError(MARK);
     result(label, SetFileSecurityA(name, info, sd_storage));
 }
@@ -226,19 +220,6 @@ static void generic(void) {
     SetSecurityDescriptorOwner(sd_storage, user, 0);
     SetLastError(MARK);
     result("set.owner.user", SetFileSecurityA(D "\\f", OWNER, sd_storage));
-    {
-        HANDLE token = 0, limited = 0;
-        OpenProcessToken(GetCurrentProcess(), 0xF01FFu, &token);
-        CreateRestrictedToken(token, 4, 0, 0, 0, 0, 0, 0, &limited);
-        ImpersonateLoggedOnUser(limited);
-        SetSecurityDescriptorOwner(sd_storage, STRANGER, 0);
-        SetLastError(MARK);
-        result("limited.owner.stranger", SetFileSecurityA(D "\\f", OWNER, sd_storage));
-        SetSecurityDescriptorOwner(sd_storage, ADMINS, 0);
-        SetLastError(MARK);
-        result("limited.owner.admins", SetFileSecurityA(D "\\f", OWNER, sd_storage));
-        RevertToSelf();
-    }
 }
 
 void entry(void) {

@@ -3,7 +3,8 @@
 use proptest::prelude::*;
 use sake_advapi32_core::account::{Account, USER_NAME};
 use sake_advapi32_core::inherit::{Node, Parts, Record};
-use sake_host::{FileToken, FoldedPath};
+use sake_host::{FileToken, FoldedPath, HostPath, Listed, ListedKind, StorageError};
+use sake_winapi::word::Word;
 use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::handles::{Handles, Object};
 use sake_winapi::alloc::{Blocks, SoleHeap};
@@ -14,7 +15,7 @@ use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt};
 
 use super::setting::{INVALID_ACL, INVALID_OWNER, NO_TOKEN};
-use super::{DACL, OWNER, PROTECTED, Securing, get_named_security_info_a, get_named_security_info_w, get_security_info, set_named_security_info_a, set_named_security_info_w, set_security_info};
+use super::{DACL, OWNER, PROTECTED, Securing, get_named_security_info_a, get_named_security_info_w, get_security_info, set_named_security_info_a, set_named_security_info_w, set_security_info, get_file_security_a, get_file_security_w, set_file_security_a, set_file_security_w};
 use crate::files::{Access, Files, Opening, SecurityRights, Share};
 use crate::looking::Seen;
 use crate::testing::path;
@@ -75,6 +76,14 @@ impl Securing for &mut Model {
 
     fn object(&self, handle: Handle) -> Option<Object> {
         self.handles.get(handle)
+    }
+
+    fn list(&mut self, _: &HostPath) -> Result<Vec<Listed>, StorageError> {
+        Ok(vec![Listed { name: "child".into(), kind: ListedKind::File { len: 0 } }])
+    }
+
+    fn width(&self) -> Word {
+        Word::Narrow
     }
 
     fn elevated(&self) -> bool {
@@ -181,5 +190,48 @@ proptest! {
         let allowed = if listing { write_dac && read_control } else { write_owner };
         let done = if listing { Answer::fail(NO_TOKEN, 0) } else { Answer::new(0) };
         prop_assert_eq!(set, Ok(if allowed { done } else { denied }));
+    }
+
+    /// 丸ごと置いた記述子は、同じバイトで引ける。下の在るものの記述子は変わらない。
+    #[test]
+    fn what_is_placed_is_queried(mask in 1u32..0x20_0000, count in 1u16..4, protected: bool, wide: bool, short in 0u32..20, kind in kinds()) {
+        let mut model = Model::new(kind);
+        let acl = list(mask, count);
+        let control: u16 = if protected { 0x9004 } else { 0x8004 };
+        let mut bytes = [&[1, 0][..], &control.to_le_bytes()].concat();
+        bytes.extend([0, 0, 0, 20u32].into_iter().flat_map(u32::to_le_bytes));
+        bytes.extend(&acl);
+        let (input, output, needed) = (Va::new(0x1000), Va::new(0x2000), WordOut::narrow(OUTS));
+        model.heap.guest().write(input, &bytes).unwrap();
+        let below = path(&["d", "f", "child"]).folded();
+        let before = model.files.security(&below, Node::File);
+        let args = (NAME, Flags(DACL), Handle(input.get()));
+        let done = if wide { set_file_security_w(&mut model, args) } else { set_file_security_a(&mut model, args) };
+        prop_assert_eq!(done, Ok(Answer::new(1)));
+        if kind == Kind::Directory {
+            prop_assert_eq!(model.files.security(&below, Node::File), before);
+        }
+        let length = u32::try_from(bytes.len()).unwrap();
+        let query = |model: &mut Model, size: u32| {
+            let args = (NAME, Flags(DACL), Handle(output.get()), Number(size), needed);
+            if wide { get_file_security_w(model, args) } else { get_file_security_a(model, args) }
+        };
+        prop_assert_eq!(query(&mut model, short), Ok(Answer::fail(WinError::INSUFFICIENT_BUFFER, 0)));
+        prop_assert_eq!(query(&mut model, length), Ok(Answer::new(1)));
+        prop_assert_eq!(model.heap.guest().words(OUTS), Ok([length]));
+        prop_assert_eq!(model.heap.read(output, length), bytes);
+    }
+
+    /// 下の在るものを渡して置くと、その記述子は置く前のまま残る。
+    #[test]
+    fn place_security_keeps_what_exists(folder: bool) {
+        let mut model = Model::new(Kind::Directory);
+        let node = if folder { Node::Folder } else { Node::File };
+        let below = path(&["d", "f", "child"]).folded();
+        let before = model.files.security(&below, node).unwrap();
+        let next = Record { dacl: Some(Vec::new()), ..model.record() };
+        prop_assert!(model.files.place_security(&place(), next.clone(), &[(below.clone(), node)]));
+        prop_assert_eq!(model.record(), next);
+        prop_assert_eq!(model.files.security(&below, node), Some(before));
     }
 }

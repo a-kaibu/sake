@@ -28,7 +28,7 @@ impl Described<'_> {
     /// # 契約
     /// - 拒む: 触れなければ `Fault`。4 GiB より先を指す番地
     /// - 後: 欄の値 @test(a_set_principal_is_got_back) @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests x64secdesc::the_default_host_matches_windows)
-    pub(super) fn head(&mut self, at: Va) -> Result<Head, Halt> {
+    pub fn head(&mut self, at: Va) -> Result<Head, Halt> {
         let head = Head::read(self.guest.read(at)?);
         if self.word == Word::Narrow || head.relative() {
             return Ok(head);

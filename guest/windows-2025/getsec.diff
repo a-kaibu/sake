@@ -1,0 +1,7 @@
+--- guest/getsec.golden
++++ windows-2025/getsec
+@@ -131,2 +131,2 @@
+-set.owner.stranger done=0x00000000 error=0x0000051b
+-f error=0x000004d2 control=0x00008004 needed=0x0000004c owner.at=0x00000014 group.at=0x00000030 dacl.at=0x00000000 owner=user group=none dacl=null
++set.owner.stranger done=0x00000001 error=0x000004d2
++f error=0x000004d2 control=0x00008004 needed=0x00000040 owner.at=0x00000014 group.at=0x00000024 dacl.at=0x00000000 owner=stranger group=none dacl=null

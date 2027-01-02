@@ -230,5 +230,3 @@ GetFileSecurityA@20
 GetFileSecurityW@20
 SetFileSecurityA@12
 SetFileSecurityW@12
-SetSecurityDescriptorControl@12
-CreateRestrictedToken@36

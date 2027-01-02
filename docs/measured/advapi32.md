@@ -295,3 +295,10 @@ guest/services・x64services (32bit と x64 で同じ)。昇格していない�
 設定と記述子の関数 (guest/svcconfig・x64svcconfig): `QueryServiceConfigA`・`W`、`QueryServiceConfig2W`、`ChangeServiceConfigA`・`W`、`ChangeServiceConfig2A`・`W`、`QueryServiceObjectSecurity`、`SetServiceObjectSecurity` は、NULL のハンドルでは 0 と 6 で、何も書かない。マネージャーを渡すと、`QueryServiceObjectSecurity` は読み取り制御の無いハンドルで 5、`SetServiceObjectSecurity` は版が 1 でない記述子で 87、昇格していない利用者の正しい記述子で 5、他の関数は 6。
 
 `BuildTrusteeWith{Sid,Name}` は TRUSTEE の 5 欄を書き (MultipleTrustee と操作と種類は 0、形は SID が 0、名前が 1)、x64 の詰め物には触れない。`BuildExplicitAccessWithName` は権利・仕方・継承の 3 語の後に名前の形の TRUSTEE を書く。どれも最後のエラーを変えない (`guest/trustee.c`)。
+
+## GetFileSecurity・SetFileSecurity (`guest/getsec.c`)
+
+- `SetFileSecurity` は総称の権利を写した DACL をそのまま置く。親から項目を足さず、既に在る下のものは変えない。情報の引数の PROTECTED・UNPROTECTED は見ず、守りは記述子の制御の語の 0x1000、継承の印は 0x100 と 0x400 の両方があるときだけ付く。DACL の無い記述子は NULL の DACL を置く。
+- 印の無いフォルダーの下に作ったものは、項目にも制御の語にも継承の印が無い。後で親に名前で DACL を付けると、印の項目があれば他の項目を残し、無くて前の親から受け継いだとおりの一覧なら入れ替える。どちらも印が付く。
+- 確かめる順は、空の名前 (123)、部分が無い (5)、名前の誤り、SACL (1314)。版の違う記述子は 1305、置く所有者か組が無ければ 1338、正しくない一覧は 1336。昇格していなければ所有者は利用者だけで、他は 1307。
+- `GetFileSecurity` は足りなければ要る大きさを書いて 122。LABEL だけなら頭だけの 20 バイト。成功しても最後のエラーは変えない。

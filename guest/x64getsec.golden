@@ -1,1 +1,133 @@
-getsec
+getsec: start
+get.name.null done=0x00000000 error=0x0000007b needed=0xcdcdcdcd
+get.name.empty done=0x00000000 error=0x0000007b needed=0xcdcdcdcd
+get.missing done=0x00000000 error=0x00000002 needed=0xcdcdcdcd
+get.size.zero done=0x00000000 error=0x0000007a needed=0x00000040
+get.size.short done=0x00000000 error=0x0000007a needed=0x00000040
+get.info.none done=0x00000000 error=0x00000005 needed=0xcdcdcdcd
+get.info.sacl done=0x00000000 error=0x00000522 needed=0xcdcdcdcd
+get.info.label done=0x00000001 error=0x000004d2 needed=0x00000014
+get.wide done=0x00000001 error=0x000004d2
+set.name.null done=0x00000000 error=0x0000007b
+set.name.empty done=0x00000000 error=0x0000007b
+set.missing done=0x00000000 error=0x00000002
+set.info.none done=0x00000000 error=0x00000005
+set.no.dacl done=0x00000001 error=0x000004d2
+d error=0x000004d2 control=0x00008004 needed=0x0000004c owner.at=0x00000014 group.at=0x00000030 dacl.at=0x00000000 owner=user group=none dacl=null
+set.no.owner done=0x00000000 error=0x0000053a
+set.no.group done=0x00000000 error=0x0000053a
+set.missing.info.none done=0x00000000 error=0x00000005
+set.missing.sacl done=0x00000000 error=0x00000002
+set.revision done=0x00000000 error=0x00000519
+set.wide done=0x00000000 error=0x00000005
+set.parent done=0x00000001 error=0x000004d2
+parent
+d error=0x000004d2 control=0x00009004 needed=0x0000008c owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x00000040 aces=0x00000002
+  ace type=0x00000000 flags=0x00000003 mask=0x001f01ff everyone
+  ace type=0x00000000 flags=0x00000003 mask=0x001f01ff user
+f error=0x000004d2 control=0x00008404 needed=0x00000078 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x0000002c aces=0x00000001
+  ace type=0x00000000 flags=0x00000010 mask=0x001f01ff user
+sub error=0x000004d2 control=0x00008404 needed=0x00000078 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x0000002c aces=0x00000001
+  ace type=0x00000000 flags=0x00000013 mask=0x001f01ff user
+named.f got=0x00000000 control=0x00008404 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x0000002c aces=0x00000001
+  ace type=0x00000000 flags=0x00000010 mask=0x001f01ff user
+new error=0x000004d2 control=0x00008004 needed=0x0000008c owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x00000040 aces=0x00000002
+  ace type=0x00000000 flags=0x00000000 mask=0x001f01ff everyone
+  ace type=0x00000000 flags=0x00000000 mask=0x001f01ff user
+newdir error=0x000004d2 control=0x00008004 needed=0x0000008c owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x00000040 aces=0x00000002
+  ace type=0x00000000 flags=0x00000003 mask=0x001f01ff everyone
+  ace type=0x00000000 flags=0x00000003 mask=0x001f01ff user
+set.child done=0x00000001 error=0x000004d2
+child plain
+d error=0x000004d2 control=0x00009004 needed=0x0000008c owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x00000040 aces=0x00000002
+  ace type=0x00000000 flags=0x00000003 mask=0x001f01ff everyone
+  ace type=0x00000000 flags=0x00000003 mask=0x001f01ff user
+f error=0x000004d2 control=0x00008004 needed=0x00000080 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x00000034 aces=0x00000002
+  ace type=0x00000000 flags=0x00000000 mask=0x001f01ff everyone
+  ace type=0x00000000 flags=0x00000010 mask=0x00000001 stranger
+sub error=0x000004d2 control=0x00008404 needed=0x00000078 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x0000002c aces=0x00000001
+  ace type=0x00000000 flags=0x00000013 mask=0x001f01ff user
+named.f got=0x00000000 control=0x00008004 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x00000034 aces=0x00000002
+  ace type=0x00000000 flags=0x00000000 mask=0x001f01ff everyone
+  ace type=0x00000000 flags=0x00000010 mask=0x00000001 stranger
+set.child.protected done=0x00000001 error=0x000004d2
+child protected
+d error=0x000004d2 control=0x00009004 needed=0x0000008c owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x00000040 aces=0x00000002
+  ace type=0x00000000 flags=0x00000003 mask=0x001f01ff everyone
+  ace type=0x00000000 flags=0x00000003 mask=0x001f01ff user
+f error=0x000004d2 control=0x00009004 needed=0x00000080 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x00000034 aces=0x00000002
+  ace type=0x00000000 flags=0x00000000 mask=0x001f01ff everyone
+  ace type=0x00000000 flags=0x00000010 mask=0x00000001 stranger
+sub error=0x000004d2 control=0x00008404 needed=0x00000078 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x0000002c aces=0x00000001
+  ace type=0x00000000 flags=0x00000013 mask=0x001f01ff user
+named.f got=0x00000000 control=0x00009004 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x00000034 aces=0x00000002
+  ace type=0x00000000 flags=0x00000000 mask=0x001f01ff everyone
+  ace type=0x00000000 flags=0x00000010 mask=0x00000001 stranger
+set.child.auto done=0x00000001 error=0x000004d2
+child auto
+d error=0x000004d2 control=0x00009004 needed=0x0000008c owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x00000040 aces=0x00000002
+  ace type=0x00000000 flags=0x00000003 mask=0x001f01ff everyone
+  ace type=0x00000000 flags=0x00000003 mask=0x001f01ff user
+f error=0x000004d2 control=0x00008404 needed=0x00000068 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x0000001c aces=0x00000001
+  ace type=0x00000000 flags=0x00000000 mask=0x001f01ff everyone
+sub error=0x000004d2 control=0x00008404 needed=0x00000078 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x0000002c aces=0x00000001
+  ace type=0x00000000 flags=0x00000013 mask=0x001f01ff user
+named.f got=0x00000000 control=0x00008404 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x0000001c aces=0x00000001
+  ace type=0x00000000 flags=0x00000000 mask=0x001f01ff everyone
+set.child.inherited.only done=0x00000001 error=0x000004d2
+f error=0x000004d2 control=0x00008004 needed=0x00000068 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x0000001c aces=0x00000001
+  ace type=0x00000000 flags=0x00000000 mask=0x001f01ff everyone
+set.child.req.only done=0x00000001 error=0x000004d2
+f error=0x000004d2 control=0x00008004 needed=0x00000068 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x0000001c aces=0x00000001
+  ace type=0x00000000 flags=0x00000000 mask=0x001f01ff everyone
+set.child.info.protected done=0x00000001 error=0x000004d2
+f error=0x000004d2 control=0x00008004 needed=0x00000068 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x0000001c aces=0x00000001
+  ace type=0x00000000 flags=0x00000000 mask=0x001f01ff everyone
+set.child.info.unprotected done=0x00000001 error=0x000004d2
+f error=0x000004d2 control=0x00009004 needed=0x00000068 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x0000001c aces=0x00000001
+  ace type=0x00000000 flags=0x00000000 mask=0x001f01ff everyone
+get.to.set done=0x00000001 error=0x000004d2
+set.relative done=0x00000001 error=0x000004d2
+f error=0x000004d2 control=0x00009004 needed=0x0000008c owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x00000040 aces=0x00000002
+  ace type=0x00000000 flags=0x00000003 mask=0x001f01ff everyone
+  ace type=0x00000000 flags=0x00000003 mask=0x001f01ff user
+get.label.words 0x80000001 0x00000000 0x00000000 0x00000000 0x00000000 needed=0x00000014
+get.owner.words 0x80000001 0x00000014 0x00000000 0x00000000 0x00000000 needed=0x00000030
+get.group.words 0x80000001 0x00000000 0x00000014 0x00000000 0x00000000 needed=0x00000030
+get.dacl.words 0x90040001 0x00000000 0x00000000 0x00000000 0x00000014 needed=0x00000054
+set.acl.revision done=0x00000000 error=0x00000538
+set.sacl done=0x00000000 error=0x00000522
+set.child.plain.again done=0x00000001 error=0x000004d2
+named.parent=0x00000000
+named after
+d error=0x000004d2 control=0x00009404 needed=0x00000080 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x00000034 aces=0x00000002
+  ace type=0x00000000 flags=0x00000003 mask=0x00000002 stranger
+  ace type=0x00000000 flags=0x00000003 mask=0x001f01ff everyone
+f error=0x000004d2 control=0x00008404 needed=0x00000094 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x00000048 aces=0x00000003
+  ace type=0x00000000 flags=0x00000000 mask=0x001f01ff everyone
+  ace type=0x00000000 flags=0x00000010 mask=0x00000002 stranger
+  ace type=0x00000000 flags=0x00000010 mask=0x001f01ff everyone
+sub error=0x000004d2 control=0x00008404 needed=0x00000080 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x00000034 aces=0x00000002
+  ace type=0x00000000 flags=0x00000013 mask=0x00000002 stranger
+  ace type=0x00000000 flags=0x00000013 mask=0x001f01ff everyone
+named.f got=0x00000000 control=0x00008404 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x00000048 aces=0x00000003
+  ace type=0x00000000 flags=0x00000000 mask=0x001f01ff everyone
+  ace type=0x00000000 flags=0x00000010 mask=0x00000002 stranger
+  ace type=0x00000000 flags=0x00000010 mask=0x001f01ff everyone
+new error=0x000004d2 control=0x00008404 needed=0x00000080 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x00000034 aces=0x00000002
+  ace type=0x00000000 flags=0x00000010 mask=0x00000002 stranger
+  ace type=0x00000000 flags=0x00000010 mask=0x001f01ff everyone
+newdir error=0x000004d2 control=0x00008404 needed=0x00000080 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x00000034 aces=0x00000002
+  ace type=0x00000000 flags=0x00000013 mask=0x00000002 stranger
+  ace type=0x00000000 flags=0x00000013 mask=0x001f01ff everyone
+set.generic done=0x00000001 error=0x000004d2
+sub error=0x000004d2 control=0x00008004 needed=0x0000007c owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x00000030 aces=0x00000002
+  ace type=0x00000000 flags=0x00000003 mask=0x001f01ff creatorowner
+  ace type=0x00000000 flags=0x00000000 mask=0x00120089 everyone
+set.empty done=0x00000001 error=0x000004d2
+f error=0x000004d2 control=0x00008004 needed=0x00000054 owner.at=0x00000014 group.at=0x00000030 dacl.at=0x0000004c owner=user group=none revision=0x00000002 size=0x00000008 aces=0x00000000
+set.null done=0x00000001 error=0x000004d2
+f error=0x000004d2 control=0x00008004 needed=0x0000004c owner.at=0x00000014 group.at=0x00000030 dacl.at=0x00000000 owner=user group=none dacl=null
+set.owner.stranger done=0x00000000 error=0x0000051b
+f error=0x000004d2 control=0x00008004 needed=0x0000004c owner.at=0x00000014 group.at=0x00000030 dacl.at=0x00000000 owner=user group=none dacl=null
+set.owner.user done=0x00000001 error=0x000004d2
