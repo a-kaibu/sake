@@ -41,3 +41,8 @@ fn lock_listing_matches_linux() {
 fn arch_prctl_matches_linux() {
     place(linux::CAUGHT).unwrap().compare(&["arch_prctl"], &[]).unwrap();
 }
+
+#[test]
+fn kernel_log_matches_linux() {
+    place(linux::CAUGHT).unwrap().compare(&["kernel_log"], &[]).unwrap();
+}
