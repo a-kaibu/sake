@@ -14824,6 +14824,23 @@ machine = "x64"
 exports = ["/export:marker_one", "/export:marker_two", "/export:zz_first", "/export:data_word,DATA", "/export:alias_one=marker_one", "/export:forwarded=KERNEL32.GetLastError"]
 
 [[guest]]
+name = "dbgsymaddr"
+about = "dbghelp の SymGetSymFromAddr64 と UnDecorateSymbolName のゲスト (`guest/dbgsymaddr.c`、Node.js)。"
+golden = true
+exit = 42
+codepage = 1252
+exports = ["/export:marker_one", "/export:marker_two", "/export:zz_first", "/export:data_word,DATA"]
+
+[[guest]]
+name = "x64dbgsymaddr"
+about = "dbgsymaddr の x64 版 (`guest/x64dbgsymaddr.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+exports = ["/export:marker_one", "/export:marker_two", "/export:zz_first", "/export:data_word,DATA"]
+machine = "x64"
+
+[[guest]]
 name = "stackframe"
 about = "StackWalk64 の作ったフレームの鎖のゲスト (`guest/stackframe.c`)。"
 golden = true
