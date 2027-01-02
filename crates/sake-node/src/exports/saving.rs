@@ -2,6 +2,7 @@
 
 use sake_node_core::counts::Steps;
 
+use super::program::{applied, placed, refused};
 use super::*;
 
 /// `session` を、命令の数が `at` に達する (その後の、最初の実行権の切れ目) まで進める。画面と音は [`JsHost`] が捨てるものなので、取り出して捨てる。
@@ -26,20 +27,29 @@ fn advanced<X: Executor>(mut session: Session<JsHost, X>, at: u64) -> Advanced<J
 /// - 後: 保存を出力の領域へ書いて 0 を返す。保存する前に終わるか、保存できないか、番号が使えなければ、理由を書いて u32::MAX を返す。入力の領域は空になる @test(a_run_saved_on_node_goes_on_in_another_process) @test(a_run_that_ends_before_the_save_is_refused_on_node)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_save(translate: u32, step_limit: u64, speakers: u32, code_page: u32, at: u64) -> u32 {
-    let exe = INPUT.with(taken);
-    let saved = options(step_limit, speakers, code_page).and_then(|options| match target(translate)? {
-        Some(profile) => saved_at(&mut translator(profile)?, &exe, options, at),
-        None => saved_at(Reference, &exe, options, at),
+    let saved = options(step_limit, speakers, code_page).and_then(|options| {
+        let translator = target(translate)?.map(translator).transpose()?;
+        placed(|program, given| {
+            let options = match given {
+                Some(given) => applied(given, program.exe, options)?,
+                None => options,
+            };
+            Ok(match translator {
+                Some(mut translator) => saved_at(&mut translator, program, options, at),
+                None => saved_at(Reference, program, options, at),
+            })
+        })
+        .map_err(refused)?
     });
     let Some(saved) = settled(saved) else { return u32::MAX };
     set_output_bytes(&saved);
     0
 }
 
-/// `exe` を `executor` で始め、`at` 個の命令を実行した所の保存。
-fn saved_at<X: Executor>(executor: X, exe: &[u8], options: Options, at: u64) -> Result<Vec<u8>, String> {
+/// `program` を `executor` で始め、`at` 個の命令を実行した所の保存。
+fn saved_at<X: Executor>(executor: X, program: Program<'_>, options: Options, at: u64) -> Result<Vec<u8>, String> {
     let ended = |ended: Ended<JsHost>| format!("error ended {:?}\n", ended.outcome.end);
-    let session = match Session::start(JsHost::default(), executor, exe, options, Flow::default()) {
+    let session = match Session::start(JsHost::default(), executor, program, options, Flow::default()) {
         Started::Running(session) => session,
         Started::Ended(early) => return Err(ended(early)),
     };
