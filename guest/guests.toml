@@ -21580,6 +21580,13 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "mixerw"
+about = "ミキサーの W 版と mixerGetID を測るゲスト (`guest/mixerw.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "wicencgifc"
 about = "WIC の GIF のエンコーダーの呼び出しの順と色の表"
 golden = true
@@ -21612,4 +21619,12 @@ name = "gmtie"
 about = "端点が画素の間に来る GM_ADVANCED の化粧線のゲスト (`guest/gmtie.c`)。"
 golden = true
 exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64mixerw"
+about = "x64 の mixerw (`guest/x64mixerw.c`)。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252

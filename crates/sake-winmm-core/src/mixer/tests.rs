@@ -3,11 +3,12 @@ use proptest::prelude::*;
 use sake_winapi::args::{DataLength, DeviceNumber, Flags, Mixer};
 use sake_winapi::portable::{HandleOut, MixerControlsAt, MixerDetailsAt, MixerLineAt, SizeT};
 use sake_winapi::word::Word;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 
 use super::table::{CONTROL_ID_AT, CONTROL_TYPE_AT, LINE_ID_AT, MIXER_LINES, caps_bytes};
-use super::{CONTROL_VOLUME, Mixers, Mixing, mixer_close, mixer_get_control_details_a, mixer_get_dev_caps_a, mixer_get_line_controls_a, mixer_get_line_info_a, mixer_get_num_devs, mixer_open, mixer_set_control_details};
+use super::{CONTROL_VOLUME, Identity, Mixers, Mixing, mixer_close, mixer_get_id, mixer_get_control_details_a, mixer_get_dev_caps_a, mixer_get_line_controls_a, mixer_get_line_info_a, mixer_get_line_info_w, mixer_get_num_devs, mixer_open, mixer_set_control_details};
 use super::layout::sizes;
 use crate::testing::Window;
 
@@ -110,8 +111,9 @@ proptest! {
     #[test]
     fn prop_a_wide_line_shifts_past_the_user_value(line in prop::sample::select((0..MIXER_LINES.len()).collect::<Vec<_>>())) {
         let line = &MIXER_LINES[line];
-        let narrow = line.parts(Word::Narrow);
-        let wide = line.parts(Word::Wide);
+        for chars in [Encoding::Ansi, Encoding::Wide] {
+        let narrow = line.parts(Word::Narrow, chars);
+        let wide = line.parts(Word::Wide, chars);
         prop_assert_eq!(sizes(Word::Wide).line, sizes(Word::Narrow).line.saturating_add(4));
         for ((at, data), (wide_at, wide_data)) in narrow.iter().zip(&wide).skip(1) {
             prop_assert_eq!((at.saturating_add(4), data), (*wide_at, wide_data));
@@ -121,6 +123,9 @@ proptest! {
         prop_assert_eq!(&short[4..24], &long[4..24]);
         prop_assert_eq!(&long[24..28], &[0; 4][..]);
         prop_assert_eq!(&short[24..], &long[28..]);
+        }
+        prop_assert_eq!(sizes(Word::Wide).line_of(Encoding::Wide), 284);
+        prop_assert_eq!(sizes(Word::Narrow).line_of(Encoding::Wide), 280);
     }
 
     #[test]
@@ -140,6 +145,46 @@ proptest! {
         prop_assert_eq!(answer.map(|answer| answer.value), Ok(0));
         for (index, control) in (0_u32..).zip(line.controls) {
             prop_assert_eq!(Guest::sole(&mut memory).words::<5>(Va::new(array.saturating_add(index.saturating_mul(148)))), Ok(control.words));
+        }
+    }
+}
+
+proptest! {
+    #[test]
+    fn prop_a_wide_line_is_found_by_its_number(id: u32) {
+        let (mut memory, mut mixers) = (Window::default(), Mixers::default());
+        let handle = open(&mut memory, &mut mixers, 0);
+        let bytes: Vec<u8> = [280, 0, 0, id].iter().flat_map(|word: &u32| word.to_le_bytes()).collect();
+        Guest::sole(&mut memory).write(Va::new(OUT), &bytes).unwrap();
+        let answer = mixer_get_line_info_w(view(&mut memory, &mut mixers, 0), (Mixer(handle), MixerLineAt::narrow(Va::new(OUT)), Flags(2)));
+        let known = MIXER_LINES.iter().any(|line| line.words[LINE_ID_AT] == id);
+        prop_assert_eq!(answer.map(|answer| answer.value), Ok(if known { 0 } else { 0x400 }));
+    }
+}
+
+/// 何も開いていない waveOut の表。
+struct NoWave;
+
+impl crate::waveinfo::Opening for NoWave {
+    fn route(&self) -> Option<crate::wave::open::Route> {
+        None
+    }
+}
+
+proptest! {
+    #[test]
+    fn prop_an_object_names_the_mixer(kind in 0_u32..16, object in prop_oneof![0_u32..3, Just(0xFFFF_FFFF_u32)], low in prop_oneof![Just(0_u32), 1_u32..0x100]) {
+        let (mut memory, mixers) = (Window::default(), Mixers::default());
+        let (waves, midi) = (sake_ordered::BTreeMap::<u32, NoWave>::new(), crate::midi::Ports::default());
+        let state = Identity { guest: Guest::sole(&mut memory), mixers: &mixers, waves: &waves, midi: &midi, speakers: true };
+        let answer = mixer_get_id(state, (Mixer(object), Va::new(OUT), Flags((kind << 28) | low))).unwrap();
+        if low != 0 {
+            prop_assert_eq!(answer.value, 10);
+        } else {
+            let mut guest = Guest::sole(&mut memory);
+            let [id] = guest.words::<1>(Va::new(OUT)).unwrap();
+            prop_assert_eq!(id, if answer.value == 0 { 0 } else { u32::MAX });
+            prop_assert!(matches!(answer.value, 0 | 2 | 5 | 6 | 11));
         }
     }
 }

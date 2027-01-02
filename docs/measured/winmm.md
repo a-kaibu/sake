@@ -247,3 +247,10 @@
 - waveInGetID と midiInGetID は、出力先が NULL なら MMSYSERR_INVALPARAM、他は MMSYSERR_INVALHANDLE。
 - ヘッダの関数は、NULL か小さい大きさ (waveIn は 32、midiIn は 28 未満) と、受けない dwFlags (waveIn は 0x1F の外、midiIn は 0x2F の外) を、ハンドルより先に MMSYSERR_INVALPARAM にする。準備していないヘッダの PrepareHeader は、失敗しても dwFlags を 0 にする。列にある印は waveIn が 0x10、midiIn が 0x04。
 - 閉じる・始める・止める・戻す関数は MMSYSERR_INVALHANDLE、waveInMessage と midiInMessage は MMSYSERR_BADDEVICEID。
+
+## ミキサーの W 版と mixerGetID (guest/mixerw.golden)
+
+- W 版の行と操作子の名前は 0 で埋める。行の構造体は A 版より 112 バイト大きい。行き先の行を引けないとき、A 版は最後のエラーを ERROR_INVALID_PARAMETER にし、W 版は変えない。
+- mixerGetID は、旗の種類の欄 (上の 4 ビット) の外が立っていれば MMSYSERR_INVALFLAG、次に NULL の出力先を MMSYSERR_INVALPARAM にする。失敗は番号に -1 を書く。
+- 知らない種類 (録音の MIDI・0x6・0x7・0xC 以上) は MMSYSERR_INVALPARAM。
+- WAVE_MAPPER で開いた waveOut は装置 0 のミキサー、MIDI_MAPPER で開いた midiOut と装置の番号 -1 は MMSYSERR_NODRIVER。
