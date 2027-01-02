@@ -56,7 +56,7 @@ static void *seen(void *resource, DWORD format, DWORD dimension, DWORD first, DW
 
 void entry(void) {
     /* 型のある読みの形 (小数・符号の無い整数・符号のある整数) と、見せる最初と数。 */
-    static const DWORD FORMATS[][3] = {{2, 3, 4}, {28, 42, 59}, {10, 30, 14}, {41, 62, 43}, {24, 57, 38}, {26, 7, 64}, {87, 36, 32}, {34, 12, 18}, {65, 25, 52}, {6, 17, 8}};
+    static const DWORD FORMATS[][3] = {{2, 3, 4}, {28, 42, 59}, {10, 30, 14}, {41, 62, 43}, {24, 57, 38}, {26, 7, 64}, {87, 36, 32}, {34, 12, 18}, {61, 25, 52}, {6, 17, 8}};
     static const DWORD SHOWN[][2] = {{0, 64}, {5, 20}};
     static DWORD words[1024];
     TARGET into[3];
@@ -85,7 +85,7 @@ void entry(void) {
                 views[0] = seen(data, FORMATS[format][0], 1, first, many, 0);
                 views[1] = seen(data, FORMATS[format][1], 1, first, many, 0);
                 views[2] = seen(pairs, 0, 1, first / 2, many / 2, 0);
-                views[3] = seen(bytes, 39, 11, first * 2, many - 4, 1);
+                views[3] = seen(bytes, 39, 11, first ? 8 : 0, many - 4, 1);
                 views[4] = seen(data, FORMATS[format][2], 1, first, many, 0);
                 CTX(SLOTS_CALL, CONTEXT2_PS_SET_SHADER_RESOURCES)(context, 0, 5, views);
             } else {
