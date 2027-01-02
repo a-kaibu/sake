@@ -1,0 +1,9 @@
+// guest/imageresload.c のビットマップの資源 (guest/loadbitmap/ の .bmp)。
+LANGUAGE 0, 0
+1 BITMAP "loadbitmap/mono.bmp"
+2 BITMAP "loadbitmap/four.bmp"
+3 BITMAP "loadbitmap/eight.bmp"
+5 BITMAP "loadbitmap/rgb555.bmp"
+7 BITMAP "loadbitmap/rgb24.bmp"
+8 BITMAP "loadbitmap/rgb32.bmp"
+10 BITMAP "loadbitmap/topdown.bmp"

@@ -1994,6 +1994,13 @@ codepage = 1252
 translated = "Western"
 
 [[guest]]
+name = "rtlcapture"
+about = "x86 の RtlCaptureContext が CONTEXT のどの欄を何で書くかのゲスト (`guest/rtlcapture.c`、ripgrep・Go・Firefox)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "calendar"
 about = "暦 (msvcrt の gmtime・localtime) のゲスト (`guest/calendar.c`)。"
 golden = true
@@ -8340,6 +8347,13 @@ codepage = 1252
 exit = 42
 
 [[guest]]
+name = "wrapalign"
+about = "幅で折り返して中央に寄せて字を描くゲスト (`guest/wrapalign.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
 name = "showkids"
 about = "見える子のあるポップアップを ShowWindow で見せる (`guest/showkids.c`、Castle of the Winds)。"
 exit = 42
@@ -10809,6 +10823,17 @@ golden = true
 [[guest]]
 name = "x64wsaevent"
 about = "x64 の ws2_32 のイベントの関数のゲスト (`guest/x64wsaevent.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "wsaselect"
+about = "ws2_32 の WSAEventSelect・WSAEnumNetworkEvents のゲスト (`guest/wsaselect.c`)。"
+golden = true
+
+[[guest]]
+name = "x64wsaselect"
+about = "x64 の ws2_32 の WSAEventSelect のゲスト (`guest/x64wsaselect.c`)。"
 golden = true
 machine = "x64"
 
@@ -17733,6 +17758,12 @@ codepage = 1252
 [[guest]]
 name = "imagereplace"
 about = "ImageList_Replace と ImageList_GetIcon を確かめるゲスト (`guest/imagereplace.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "imageresload"
+about = "ImageList_LoadImageA と ImageList_LoadImageW を確かめるゲスト (`guest/imageresload.c`)。"
 golden = true
 codepage = 1252
 
