@@ -194,7 +194,8 @@ void entry(void) {
     SetLastError(MARK);
     result("set_status.null", (DWORD)SetServiceStatus(0, &status));
     result("handler", RegisterServiceCtrlHandlerA("sake_none", (void *)main_entry) != 0);
-    result("handler.null", RegisterServiceCtrlHandlerA(0, 0) != 0);
+    SetLastError(MARK);
+    result("handler.other", RegisterServiceCtrlHandlerA("EventLog", (void *)main_entry) != 0);
     table[0].name = own;
     table[0].entry = main_entry;
     table[1].name = 0;
