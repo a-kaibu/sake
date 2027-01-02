@@ -23,6 +23,7 @@ mod arith;
 mod eval;
 mod exec;
 mod float;
+pub mod lazy;
 pub mod lift;
 mod sse;
 

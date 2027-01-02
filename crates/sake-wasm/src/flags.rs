@@ -4,8 +4,8 @@
 //! 簡約する仕事はどのエンジンでも同じなので、build.rs が `#[path]` でこのファイルを使い、ビルドのときに本体の
 //! バイト列を作る。実行の中では作らない (試験が、組み込んだバイト列とこのファイルの作る本体が同じことを確かめる)。
 
-use sake_num::{Absent, Clamped, OrAbsent as _};
-use sake_ssa::ir::{Block, Node, Value};
+use sake_num::Clamped;
+use sake_ssa::ir::{Block, Value};
 use wasm_encoder::{BlockType, Function, Instruction, ValType};
 
 /// `flags` の引数の局所変数: 演算の番号・a・b・前の EFLAGS。値はその後に置く。
@@ -42,43 +42,9 @@ pub struct Formula {
 #[must_use]
 pub fn formula(op: sake_ssa::ir::LazyOp) -> Option<Formula> {
     let block = sake_ssa::lazy::materialize(op);
-    let (result, slots) = placement(&block)?;
-    Some(Formula { block, slots, result })
-}
-
-/// 式のブロック `block` の最後の statepoint の EFLAGS の値と、そこから辿れる値の置き方。
-///
-/// # 契約
-/// - 拒む: statepoint が無いか、値の番号がブロックの外を指せば None
-/// - 後: EFLAGS の値と、そこから辿れて二度以上使う、定数でも入口の値でもない値に 0 から順に番号を振った置き方 @test(every_lazy_formula_fits_the_flags_locals)
-fn placement(block: &Block) -> Option<(Value, Vec<Option<u32>>)> {
     let result = block.steps.last()?.after().flags;
-    let mut uses = vec![0u32; block.nodes.len()];
-    let mut reached = vec![false; block.nodes.len()];
-    let mut stack = vec![result];
-    *uses.get_mut(result.index())? = 1;
-    while let Some(value) = stack.pop() {
-        let seen = reached.get_mut(value.index())?;
-        if *seen {
-            continue;
-        }
-        *seen = true;
-        for operand in crate::ops::operands(block.node(value)?).into_iter().flatten() {
-            let count = uses.get_mut(operand.index())?;
-            *count = count.saturating_add(1);
-            stack.push(operand);
-        }
-    }
-    let mut next = 0u32;
-    let mut slots = vec![None; block.nodes.len()];
-    for (at, node) in block.nodes.iter().enumerate() {
-        let computed = matches!(node, Node::Bin(..) | Node::Un(..) | Node::Select(..));
-        if computed && reached.get(at).copied().absent(Absent::PastEnd, false) && uses.get(at).copied().absent(Absent::PastEnd, 0) > 1 {
-            *slots.get_mut(at)? = Some(next);
-            next = next.saturating_add(1);
-        }
-    }
-    Some((result, slots))
+    let slots = crate::ops::placement(&block.nodes, result)?;
+    Some(Formula { block, slots, result })
 }
 
 /// `flags(op, a, b, prior)`: 演算の番号 `op` ごとに [`formula`] の式を計算する。0 と知らない番号は `prior` を
