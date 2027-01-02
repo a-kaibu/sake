@@ -40,9 +40,9 @@ pub(super) fn placing(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, se
 ///
 /// # 契約
 /// - 後: 子は描き直し無し、題名の欄のある子は最後のエラーも 0 @test(sake::guests childframe::the_default_host_matches_windows) @test(sake::guests childscroll::the_default_host_matches_windows)
-pub(super) fn for_child(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, settled: Settled) -> Settled {
+pub(super) fn for_child(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, (settled, how): (Settled, How)) -> Settled {
     let barred = crate::child::nonclient::barred(ctx.dll(), hwnd);
-    aimed::for_handle(&ctx.dll().windows, hwnd, settled, barred)
+    aimed::for_handle(&ctx.dll().windows, hwnd, settled, barred, how)
 }
 
 /// 子の置いた結果 `settled` を [`put`] で覚える。見える棒のある子は様式を変えず、`redraw` なら棒を描き直す (guest/paneshown.golden)。
@@ -51,9 +51,9 @@ pub(super) fn for_child(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, settled: Settled) -
 /// - 拒む: 見える棒のある子の様式を変えるものと、[`put`] と棒の描画の拒むものなら `End`
 /// - 後: 置いて `done` で終える @test(sake::guests paneshown::the_default_host_matches_windows) @test(sake::guests childscroll::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, (Settled, u32), bool, Done) -> Result<Reply, End>)]
-pub(super) fn put_child(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, (settled, style): (Settled, u32), redraw: bool, done: Done) -> Result<Reply, End> {
+pub(super) fn put_child(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, (settled, style, how): (Settled, u32, How), redraw: bool, done: Done) -> Result<Reply, End> {
     let barred = crate::child::nonclient::barred(ctx.dll(), hwnd);
-    let settled = for_child(ctx, hwnd, settled);
+    let settled = for_child(ctx, hwnd, (settled, how));
     let reply = put(ctx, api, hwnd, &settled, false, done)?;
     if barred && redraw && settled.style == style {
         crate::child::nonclient::paint(ctx, api, hwnd, 0)?;
