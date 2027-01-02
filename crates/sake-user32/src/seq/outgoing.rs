@@ -75,6 +75,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                     }
                 }
             }
+            Param::PowerSetting(setting) => Arg::Block(setting.message().ok_or(state("値の無い電源の設定の知らせ"))?),
             Param::Inactive(hwnd) => {
                 Arg::Value(inactive_wparam(ctx.dll().iconics.minimized(hwnd)))
             }
