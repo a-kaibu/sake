@@ -606,44 +606,44 @@ err ""
 
 case watchpoint ["registers"]
 identity 1001 118 3000 2999
-end pending
-out ""
+end exit 0
+out "waited 1\nstatus 4991\nget 0\nlength 264\ninformation 0000000000000804\npad 0000000000000000\naddress 0000000000000000\ncontrol 0000000000000000\nslot pad 0000000000000000\naddress 0000000000000000\ncontrol 0000000000000000\nslot pad 0000000000000000\nlast control 0000000000000000\nget 0\nlength 264\ninformation 0000000000000806\npad 0000000000000000\naddress 0000000000000000\ncontrol 0000000000000000\nslot pad 0000000000000000\naddress 0000000000000000\ncontrol 0000000000000000\nslot pad 0000000000000000\nlast control 0000000000000000\nasked 0\nget 0\nlength 0\nasked 4\nget 0\nlength 4\nasked 8\nget 0\nlength 8\nasked 12\nget 0\nlength 12\nasked 16\nget 0\nlength 16\nasked 20\nget 0\nlength 20\nasked 24\nget 0\nlength 24\nasked 28\nget 0\nlength 28\nasked 32\nget 0\nlength 32\nlong get 0\nlength 264\nwaited 1\nstatus 9\n"
 err ""
 
 case watchpoint ["watches"]
 identity 1001 118 3000 2999
-end pending
-out ""
+end exit 0
+out "waited 1\nstatus 4991\ntry 0000000000001ff5\nset 0\naddress 0000000000000000\ncontrol 0000000000001ff5\ntry 00000000000001ed\nset 0\naddress 0000000000000000\ncontrol 00000000000001ed\ntry 00000000000001f5\nset 0\naddress 0000000000000000\ncontrol 0000000000001e15\ntry 0000000000001e15\nset 0\naddress 0000000000000000\ncontrol 0000000000001e15\ntry 0000000000001fe5\nset -22\naddress 0000000000000000\ncontrol 00000000000001f4\ntry 0000000000000015\nset -22\naddress 0000000000000000\ncontrol 00000000000001f4\ntry 00000000000000b5\nset -22\naddress 0000000000000000\ncontrol 00000000000001f4\ntry 0000000000001ff1\nset 0\naddress 0000000000000000\ncontrol 0000000000001ff5\ntry 0000000000001ff3\nset 0\naddress 0000000000000000\ncontrol 0000000000001ff5\ntry 0000000000001ff7\nset 0\naddress 0000000000000000\ncontrol 0000000000001ff5\ntry 0000000000000035\nset -22\naddress 0000000000000000\ncontrol 0000000000001ff4\ntry 0000000000000075\nset -22\naddress 0000000000000000\ncontrol 0000000000001ff4\ntry 0000000000001ff5\nset -22\naddress 0000000000000000\ncontrol 0000000000001ff4\ntry 0000000000001fe4\nset 0\naddress 0000000000000000\ncontrol 0000000000001ff4\ntry 0000000000000014\nset 0\naddress 0000000000000000\ncontrol 0000000000001ff4\ntry 0000000000000000\nset -22\naddress 0000000000000000\ncontrol 0000000000001ff4\ntry 0000000003001ff5\nset 0\naddress 0000000000000000\ncontrol 0000000000001ff5\ntry 0000000000003ff5\nset 0\naddress 0000000000000000\ncontrol 0000000000001ff5\ntry 0000000080001ff5\nset 0\naddress 0000000000000000\ncontrol 0000000000001ff5\ntry 0000000000001ff5\nset -22\naddress 0000000000000000\ncontrol 0000000000001ff4\ntry 0000000000000000\nset -22\naddress 0000000000000000\ncontrol 0000000000001ff4\nwaited 1\nstatus 9\n"
 err ""
 
 case watchpoint ["breaks"]
 identity 1001 118 3000 2999
-end pending
-out ""
+end exit 0
+out "waited 1\nstatus 4991\ntry 00000000000001e5\nset 0\naddress 0000000000000000\ncontrol 00000000000001e5\ntry 00000000000001e5\nset 0\naddress 0000000000000004\ncontrol 00000000000001e5\ntry 00000000000001e5\nset 0\naddress 0000000000000000\ncontrol 0000000000000785\ntry 0000000000000185\nset 0\naddress 0000000000000004\ncontrol 00000000000001e5\ntry 00000000000001e5\nset 0\naddress 0000000000000000\ncontrol 00000000000003c5\ntry 0000000000000065\nset 0\naddress 0000000000000000\ncontrol 00000000000001e5\ntry 0000000000001fe5\nset 0\naddress 0000000000000000\ncontrol 00000000000001e5\ntry 00000000000001f5\nset -22\naddress 0000000000000000\ncontrol 00000000000001e4\ntry 00000000000001e1\nset 0\naddress 0000000000000000\ncontrol 00000000000001e5\ntry 00000000000001e4\nset 0\naddress 0000000000000000\ncontrol 00000000000001e4\ntry 0000000000000000\nset 0\naddress 0000000000000000\ncontrol 00000000000003c4\nmany 0\nmany 0\nmany 0\nmany 0\nmany 0\nmany 0\nmany -28\nmany -28\nmany -28\nmany -28\nmany -28\nmany -28\nmany -28\nmany -28\nmany -28\nmany -28\naddress only 0\nno slot 0\nheader part 0\nodd -22\nwaited 1\nstatus 9\n"
 err ""
 
 case watchpoint ["watching"]
 identity 1001 118 3000 2999
-end pending
-out ""
+end exit 0
+out "waited 1\nstatus 4991\nset 0\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 8\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 2\nerror 0\naddress 12\nat 12\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 8\nat 16\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 2\nerror 0\naddress 20\nat 20\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 16\nat 24\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 2\nerror 0\naddress 28\nat 28\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 32\nat 28\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 2\nerror 0\naddress 32\nat 32\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 32\nat 32\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 2\nerror 0\naddress 36\nat 36\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 44\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 2\nerror 0\naddress 48\nat 48\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 3\nat 48\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 2\nerror 0\naddress 52\nat 52\nresume 0\nwaited 1\nstatus 0\n"
 err ""
 
 case watchpoint ["stepping"]
 identity 1001 118 3000 2999
-end pending
-out ""
+end exit 0
+out "waited 1\nstatus 4991\nset 0\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 8\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 8\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 8\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 8\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 8\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 8\nwaited 1\nstatus 9\n"
 err ""
 
 case watchpoint ["breaking"]
 identity 1001 118 3000 2999
-end pending
-out ""
+end exit 0
+out "waited 1\nstatus 4991\nset 0\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 0\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 0\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 0\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 0\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 2\nerror 0\naddress 4\nat 4\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 4\nat 4\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 2\nerror 0\naddress 8\nat 8\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 0\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 2\nerror 0\naddress 4\nat 4\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 4\nat 4\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 2\nerror 0\naddress 8\nat 8\nresume 0\nwaited 1\nstatus 0\n"
 err ""
 
 case watchpoint ["leaving"]
 identity 1001 118 3000 2999
-end pending
-out ""
+end exit 0
+out "waited 1\nstatus 4991\nset 0\nresume 0\nwaited 1\nstatus 4479\nsiginfo 0\nsignal 17\ncode 1\nerror 0\nresume 0\ngrandchild 0\nwaited 1\nstatus 0\nwaited 1\nstatus 4991\nset 0\ndetach 0\nwaited 1\nstatus 5\n"
 err ""
 
 case memory 0

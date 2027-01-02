@@ -195,7 +195,8 @@ static int report(sword pid, int status, word base) {
     word got = 0;
     get(pid, PRSTATUS, &regs, sizeof regs, &got);
     if (told.signo == SIGTRAP && told.code > 0) number("address", (sword)(told.address - (told.address - base < 4096 ? base : (word)space)));
-    number("at", (sword)(regs.pc - base));
+    // 他のシグナルの停止は、届く番地が順番の替わり方で変わる。
+    if (told.signo == SIGTRAP) number("at", (sword)(regs.pc - base));
     return 1;
 }
 
