@@ -6,6 +6,7 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use kome::ProcessId;
 use sake_num::{Absent, OrAbsent as _};
+use sake_linux_core::limits::Limits;
 use sake_linux_core::stat::Activity;
 use sake_linux_core::status::{self, Sizes};
 
@@ -149,6 +150,23 @@ impl<M: Machine> Processes<M> {
             Holding::Space(space) => sizes_of(memories, space)?,
         };
         Ok(Some(status::statm(&sizes)))
+    }
+
+    /// プロセス `process` の `/proc/<番号>/limits` の内容。居なければ `None`。
+    pub(super) fn resource_limits(&self, task: &Task<M::Cpu>, process: u32) -> Result<Option<Vec<u8>>, End> {
+        if process == task.process.number() {
+            return Ok(Some(task.process.limits.listed()));
+        }
+        Ok(match self.tasks.get(process) {
+            None => (process == init::INIT).then(|| Limits::default().listed()),
+            Some(Slot::Zombie(zombie)) => Some(zombie.process.limits.listed()),
+            Some(Slot::Live(live)) => Some(live.state.limits.listed()),
+            Some(Slot::Lent(_)) => {
+                let leader = self.tasks.leader(process).ok_or(state("スレッドの無いプロセス"))?;
+                let (held, _) = self.tasks.thread(leader).ok_or(state("スレッドの無いプロセス"))?;
+                Some(held.limits.listed())
+            }
+        })
     }
 
     /// プロセス `process` の `/proc/<番号>/comm` の内容。居なければ `None`。

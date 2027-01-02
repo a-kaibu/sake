@@ -5,6 +5,7 @@
 //! ([`Pipeline::lost`])。
 //! 物は番号 `I` で持ち、番号の見え方は呼ぶ側の閉包が答える。
 
+use smallvec::SmallVec;
 use super::resource::Subresource;
 use sake_num::{Absent, OrAbsent as _};
 use super::dxbc::Stage;
@@ -108,12 +109,15 @@ pub struct Targets<I> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unseen;
 
+/// 口の替え方の列。描く先の口と順番の無い見え方の口を一度に替える数まで、置き場を確保しない。
+pub type Changed<I> = SmallVec<[Change<I>; 16]>;
+
 /// 書く口の並びを結び付けた答え。
 #[must_use = "口を替えるか、断ったことを数えないと、後の重なりの調べ方が実機と違う"]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Placed<I> {
     /// この順に口を替える。
-    Changes(Vec<Change<I>>),
+    Changes(Changed<I>),
     /// 渡した中に同じ番を見る二つがあり、口は替えない。資源の数え落としを [`Pipeline::lose`] へ渡す。
     Refused(Vec<I>),
 }

@@ -3,6 +3,7 @@
 mod run;
 mod namespaces;
 mod memory;
+mod own;
 pub use self::memory::AddressSpace;
 mod reveal;
 mod system;
