@@ -36,7 +36,12 @@ impl Weak {
     /// # 契約
     /// - 後: `object` を指していた番地だけ @test(sake-mac-core objc::weak::tests::clearing_matches_the_model)
     pub fn cleared(&mut self, object: u64) -> Vec<u64> {
-        let places: Vec<u64> = self.places.iter().filter(|(_, held)| **held == object).map(|(place, _)| *place).collect();
+        let mut places = Vec::new();
+        for (place, held) in &self.places {
+            if *held == object {
+                places.push(*place);
+            }
+        }
         for place in &places {
             self.places.remove(place);
         }

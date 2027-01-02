@@ -33,24 +33,31 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     /// - 後: macOS と同じ答え @test(sake-mac::messaging the_runtime_answers_as_on_macos)
     pub(super) fn reflect_call(&mut self, messaging: &mut Messaging, cpu: &mut Cpu, function: Reflect) -> Result<(), Stop> {
         let (first, second, third) = (cpu.reg(Reg::Rdi), cpu.reg(Reg::Rsi), cpu.reg(Reg::Rdx));
+        // (nil を聞いたら、何もせずに nil や 0 を答える関数)
+        let asked_nil = match function {
+            Reflect::Responds | Reflect::InstanceMethod | Reflect::InstanceVariable => first == 0 || second == 0,
+            Reflect::ObjectClass | Reflect::SelectorString | Reflect::SetImplementation => first == 0,
+            Reflect::ClassName | Reflect::Superclass | Reflect::IsMeta | Reflect::InstanceSize | Reflect::AddMethod | Reflect::ReplaceMethod | Reflect::IvarName | Reflect::IvarOffset | Reflect::GetIvar | Reflect::SetIvar | Reflect::FindClass | Reflect::RequiredClass | Reflect::MetaClass | Reflect::Selector | Reflect::SelectorName | Reflect::StoreWeak | Reflect::LoadWeak | Reflect::DestroyWeak => false,
+        };
+        if asked_nil {
+            cpu.set_reg(Reg::Rax, 0);
+            return Ok(());
+        }
         let answer = match function {
             Reflect::ClassName | Reflect::Superclass | Reflect::IsMeta | Reflect::InstanceSize => self.class_question(messaging, function, first)?,
-            Reflect::Responds | Reflect::InstanceMethod | Reflect::InstanceVariable if first == 0 || second == 0 => 0,
             Reflect::Responds => u64::from(self.answering(messaging, first, second)?.is_some()),
             Reflect::InstanceMethod => match self.answering(messaging, first, second)? {
                 Some(method) => self.handle(messaging, method)?,
                 None => 0,
             },
             Reflect::AddMethod | Reflect::ReplaceMethod => self.install(messaging, function, (first, second), third)?,
-            Reflect::SetImplementation => match messaging.handles.method.get(&first) {
-                Some((place, selector)) => messaging.runtime.replace(*place, selector, second).flatten().absent(Absent::NotFound, 0),
-                None if first == 0 => 0,
-                None => return Err(unhandled(end::Messaging::Argument)),
-            },
+            Reflect::SetImplementation => {
+                let (place, selector) = messaging.handles.method.get(&first).ok_or_else(|| unhandled(end::Messaging::Argument))?;
+                messaging.runtime.replace(*place, selector, second).flatten().absent(Absent::NotFound, 0)
+            }
             Reflect::InstanceVariable => self.variable_named(messaging, first, second)?,
             Reflect::IvarName | Reflect::IvarOffset => self.variable_question(messaging, function, first)?,
             Reflect::GetIvar | Reflect::SetIvar => self.instance_variable(messaging, function, (first, second), third)?,
-            Reflect::ObjectClass | Reflect::SelectorString if first == 0 => 0,
             Reflect::ObjectClass => match messaging.runtime.isa(first) {
                 Some(meta) => meta,
                 None => self.pointer(first)?,
@@ -61,8 +68,12 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 self.selector_named(messaging, &name)?
             }
             // (セレクタは名前の文字列の番地)
-            Reflect::SelectorName if first != 0 => first,
-            Reflect::SelectorName => return Err(unhandled(end::Messaging::Argument)),
+            Reflect::SelectorName => {
+                if first == 0 {
+                    return Err(unhandled(end::Messaging::Argument));
+                }
+                first
+            }
             Reflect::SelectorString => {
                 let name = self.name_at(first)?;
                 let text = std::str::from_utf8(&name).map_err(|_| unhandled(end::Messaging::Argument))?;
@@ -131,7 +142,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if at == 0 {
             return Err(Stop::Errno(crate::calls::NO_MEMORY));
         }
-        messaging.handles.at.insert(method.clone(), at);
+        messaging.handles.at.insert((method.0, method.1.to_vec()), at);
         messaging.handles.method.insert(at, method);
         Ok(at)
     }
