@@ -66,7 +66,7 @@ fn skipped(rest: &[u8], blank: fn(u8) -> bool) -> Option<&[u8]> {
 }
 
 /// 符号を除く。
-fn signed(rest: &[u8]) -> (bool, &[u8]) {
+const fn signed(rest: &[u8]) -> (bool, &[u8]) {
     match rest {
         [b'-', rest @ ..] => (true, rest),
         [b'+', rest @ ..] => (false, rest),
@@ -109,6 +109,14 @@ fn digits(rest: &[u8]) -> usize {
     rest.iter().position(|byte| !byte.is_ascii_digit()).absent(Absent::PastEnd, rest.len())
 }
 
+/// `rest` の先頭の指数 (`e`、符号、一つ以上の数字) の長さ。指数でなければ `None`。
+fn exponent(rest: &[u8]) -> Option<usize> {
+    let after = rest.strip_prefix(b"e").or_else(|| rest.strip_prefix(b"E"))?;
+    let (_, unsigned) = signed(after);
+    let count = digits(unsigned);
+    (count > 0).then(|| after.len().saturating_sub(unsigned.len()).saturating_add(count).saturating_add(1))
+}
+
 /// `floatForKey:` と `doubleForKey:` の文字列の、読む部分: 空白とタブの後の、十進の数の一番長い先頭。数でなければ `0`。
 ///
 /// # 契約
@@ -121,17 +129,17 @@ pub fn real(units: &[u16]) -> Option<String> {
     let sign = usize::from(negative || rest.len() < text.len());
     let whole = digits(rest);
     let after = rest.get(whole..)?;
-    let fraction = after.strip_prefix(b".").map_or(0, |after| digits(after).saturating_add(1));
+    // (小数点とその後の数字の長さ)
+    let fraction = match after.strip_prefix(b".") {
+        Some(after) => digits(after).saturating_add(1),
+        None => 0,
+    };
     // (`.` だけは数でない)
     if whole == 0 && fraction < 2 {
         return Some(String::from("0"));
     }
     let mantissa = whole.saturating_add(fraction);
-    let exponent = rest.get(mantissa..).and_then(|after| after.strip_prefix(b"e").or_else(|| after.strip_prefix(b"E"))).map_or(0, |after| {
-        let (_, unsigned) = signed(after);
-        let count = digits(unsigned);
-        if count == 0 { 0 } else { after.len().saturating_sub(unsigned.len()).saturating_add(count).saturating_add(1) }
-    });
+    let exponent = rest.get(mantissa..).and_then(exponent).absent(Absent::NotFound, 0);
     let length = sign.saturating_add(mantissa).saturating_add(exponent);
     String::from_utf8(text.get(..length)?.to_vec()).ok()
 }
