@@ -1,5 +1,7 @@
 //! プロセスのタイマー (`alarm`・`setitimer`・`timer_create`) のシステムコール。
 
+mod descriptor;
+pub(crate) use descriptor::{moment, ringing};
 mod number;
 
 pub use self::number::TimerCall;
@@ -54,6 +56,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let id = low32(first);
         match call {
             TimerCall::Alarm => Ok(self.alarm(id)),
+            TimerCall::DescriptorCreate => self.create_descriptor_timer(id, low32(second)),
+            TimerCall::DescriptorSet(shape) => self.arm_descriptor_timer(id.cast_signed(), low32(second), (third, fourth), shape),
+            TimerCall::DescriptorGet(shape) => self.read_descriptor_timer(id.cast_signed(), second, shape),
             TimerCall::GetInterval => self.get_timer(id, second),
             TimerCall::SetInterval => self.set_timer(id, second, third),
             TimerCall::Create => self.create_timer(id, second, third),
@@ -135,11 +140,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 新しい値が無いか正しくないか、無いタイマーなら EINVAL、読み書きできない番地なら EFAULT
     /// - 後: タイマーは頼みの通りで、`old` には前の残り @test(processes_behave_like_linux)
     fn arm_timer(&mut self, id: u32, flags: u32, (new, old): (u64, u64), shape: Shape) -> Result<u64, Failure> {
-        let size = shape.size(self.abi);
-        let Some(bytes) = self.given(new, size.saturating_add(size))? else { return Err(Errno::Invalid.into()) };
-        let (every, value) = bytes.split_at_checked(size).ok_or(Errno::BadAddress)?;
-        let every = span(shape.pair(self.abi, every))?;
-        let value = span(shape.pair(self.abi, value))?;
+        let Some(Setting { value, every }) = self.given_spec(new, shape)? else { return Err(Errno::Invalid.into()) };
         let measured = self.process.timer.posix.measured(id).ok_or(Errno::Invalid)?;
         let now = self.host.now().nanos();
         // (時刻で頼まれた鳴る時は、今からの長さにする。過ぎていれば、呼び出しから戻る前に鳴る)
@@ -163,6 +164,16 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Measured::Steady => now,
             Measured::Wall => since_1970(self.host.wall()).total_nanos(),
         }
+    }
+
+    /// `struct itimerspec` (間隔、次まで) を `at` から読む。番地が 0 なら `None`。
+    fn given_spec(&mut self, at: u64, shape: Shape) -> Result<Option<Setting>, Failure> {
+        let size = shape.size(self.abi);
+        let Some(bytes) = self.given(at, size.saturating_add(size))? else { return Ok(None) };
+        let (every, value) = bytes.split_at_checked(size).ok_or(Errno::BadAddress)?;
+        let every = span(shape.pair(self.abi, every))?;
+        let value = span(shape.pair(self.abi, value))?;
+        Ok(Some(Setting { value, every }))
     }
 
     /// `struct itimerspec` (間隔、次まで) を `at` に書く。

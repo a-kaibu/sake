@@ -1,5 +1,4 @@
 //! i386 の番号の表。
-
 use sake_linux_core::adjtime::Layout;
 use sake_linux_core::{sched_policy::Query, select::Timeout};
 use crate::calls::{Call, MessageCall, NotifyCall, RingCall, SegmentCall, SemaphoreCall};
@@ -7,114 +6,6 @@ use crate::calls::time::Shape;
 use crate::calls::timer::TimerCall;
 use sake_linux_core::privileged::Privileged;
 use super::FileCall;
-
-impl FileCall {
-    /// i386 の番号 `number` のシステムコール。
-    ///
-    /// # 契約
-    /// - 拒む: ファイルのシステムコールの番号でなければ `None`
-    /// - 後: i386 の番号 `number` のシステムコール @test(files_match_linux)
-    pub(super) const fn i386(number: u32) -> Option<FileCall> {
-        Some(match number {
-            5 => FileCall::Open,
-            6 => FileCall::Close,
-            8 => FileCall::Create,
-            9 => FileCall::Link,
-            10 => FileCall::Unlink,
-            12 => FileCall::Enter,
-            14 => FileCall::MakeNode,
-            102 => FileCall::SocketCall,
-            359 => FileCall::Socket,
-            360 => FileCall::SocketPair,
-            361 => FileCall::Bind,
-            363 => FileCall::Listen,
-            364 => FileCall::Accept,
-            362 => FileCall::Connect,
-            367 => FileCall::SocketName,
-            368 => FileCall::PeerName,
-            365 => FileCall::ReadSetting,
-            366 => FileCall::WriteSetting,
-            369 => FileCall::SendTo,
-            370 => FileCall::SendMessage,
-            345 => FileCall::SendMessages,
-            372 => FileCall::ReceiveMessage,
-            371 => FileCall::ReceiveFrom,
-            373 => FileCall::Shutdown,
-            15 => FileCall::Mode,
-            19 => FileCall::Seek,
-            30 => FileCall::Touch,
-            33 => FileCall::Access,
-            38 => FileCall::Rename,
-            39 => FileCall::MakeDirectory,
-            40 => FileCall::RemoveDirectory,
-            41 => FileCall::Duplicate,
-            42 => FileCall::Pipe,
-            323 => FileCall::CounterPlain,
-            328 => FileCall::Counter,
-            55 | 221 => FileCall::DescriptorControl,
-            60 => FileCall::Mask,
-            63 => FileCall::DuplicateTo,
-            83 => FileCall::MakeLink,
-            85 => FileCall::ReadLink,
-            89 => FileCall::ListOne,
-            92 => FileCall::Resize,
-            93 => FileCall::ResizeOpen,
-            324 => FileCall::Allocate,
-            94 => FileCall::ModeOpen,
-            118 | 148 => FileCall::Flush,
-            143 => FileCall::Lock,
-            344 => FileCall::FlushVolume,
-            212 => FileCall::Owner,
-            198 => FileCall::OwnerLink,
-            207 => FileCall::OwnerOpen,
-            182 => FileCall::OwnerShort,
-            16 => FileCall::OwnerLinkShort,
-            95 => FileCall::OwnerOpenShort,
-            298 => FileCall::OwnerAt,
-            99 => FileCall::Volume,
-            100 => FileCall::VolumeOpen,
-            268 => FileCall::VolumeSized,
-            269 => FileCall::VolumeOpenSized,
-            106 => FileCall::Stat,
-            107 => FileCall::StatLink,
-            108 => FileCall::StatOpen,
-            133 => FileCall::EnterOpen,
-            140 => FileCall::SeekWide,
-            141 => FileCall::List,
-            180 => FileCall::ReadAt,
-            181 => FileCall::WriteAt,
-            183 => FileCall::Current,
-            193 => FileCall::ResizeWide,
-            194 => FileCall::ResizeOpenWide,
-            195 => FileCall::StatWide,
-            196 => FileCall::StatLinkWide,
-            197 => FileCall::StatOpenWide,
-            220 => FileCall::ListWide,
-            271 => FileCall::TouchMicros,
-            295 => FileCall::OpenAt,
-            296 => FileCall::MakeDirectoryAt,
-            297 => FileCall::MakeNodeAt,
-            299 => FileCall::TouchMicrosAt,
-            300 => FileCall::StatAt,
-            301 => FileCall::UnlinkAt,
-            302 => FileCall::RenameAt,
-            303 => FileCall::LinkAt,
-            304 => FileCall::MakeLinkAt,
-            305 => FileCall::ReadLinkAt,
-            306 => FileCall::ModeAt,
-            307 => FileCall::AccessAt,
-            320 => FileCall::TouchAt,
-            330 => FileCall::DuplicateWith,
-            331 => FileCall::PipeWith,
-            353 => FileCall::RenameWith,
-            383 => FileCall::StatExtended,
-            412 => FileCall::TouchAtWide,
-            436 => FileCall::CloseRange,
-            439 => FileCall::AccessWith,
-            _ => return None,
-        })
-    }
-}
 
 /// i386 の表 (arch/x86/entry/syscalls/syscall_32.tbl)。スレッドの記述子の番号は [`crate::machine::I386`] が持つ。
 ///
@@ -285,6 +176,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         267 => Call::SleepClock,
         311 => Call::RobustList,
         340 => Call::Limits,
+        354 => Call::Seccomp,
         355 => Call::Random,
         358 => Call::ExecuteAt,
         386 => Call::Restartable,

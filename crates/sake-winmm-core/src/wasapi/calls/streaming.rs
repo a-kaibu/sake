@@ -6,9 +6,10 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
+use super::services::serve;
 use super::enumeration::done;
 use super::pending::{operation, Pending, resumed};
-use super::control::{begin, halt, serve};
+use super::control::{begin, halt};
 use super::formats::client;
 use super::prepare::{Request, prepare};
 use super::render::{give_back, lend};
@@ -16,7 +17,7 @@ use super::{E_POINTER, Endpoints, S_OK, Wanting, put};
 use crate::wasapi::stream::Stream;
 
 /// AUDCLNT_E_NOT_INITIALIZED。
-pub const NOT_INITIALIZED: u32 = 0x8889_0001;
+pub(super) const NOT_INITIALIZED: u32 = 0x8889_0001;
 /// AUDCLNT_E_DEVICE_INVALIDATED (二度目の Initialize を断った後の GetStreamLatency)。
 const DEVICE_INVALIDATED: u32 = 0x8889_0004;
 /// AUDCLNT_E_NOT_STOPPED。

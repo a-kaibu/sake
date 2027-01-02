@@ -3,7 +3,11 @@
 use self::bitmap16::select_small_bitmap;
 use self::dialog16::returns_seven;
 use self::win16::{kept, passes};
-use sake_testkit::ne::{Program, Word};
+use sake::end::End;
+use sake::run::{Options, Program};
+use sake_host_fake::{Behavior, FakeHost};
+use sake_testkit::ne::{self, Word};
+use sake_windows::Run;
 
 #[path = "common/bitmap16.rs"]
 mod bitmap16;
@@ -66,7 +70,7 @@ fn template() -> Vec<u8> {
 }
 
 /// 項目 `item` にメッセージ `message` を wParam が位置 `word` の語 (無ければ 0) で送る。
-fn send(program: &mut Program, item: u16, message: u16, word: Option<u16>) {
+fn send(program: &mut ne::Program, item: u16, message: u16, word: Option<u16>) {
     program.push_argument(HWND);
     program.push(item);
     program.push(message);
@@ -79,7 +83,7 @@ fn send(program: &mut Program, item: u16, message: u16, word: Option<u16>) {
 }
 
 /// ハンドルを答えるメッセージ (WM_GETFONT、WM_SETICON、WM_GETICON) の答えが、渡した 16 ビットの番号のまま返ることを確かめる。
-fn handles_come_back_narrow(program: &mut Program, icon: u16) {
+fn handles_come_back_narrow(program: &mut ne::Program, icon: u16) {
     let font = program.room(2);
     // SYSTEM_FONT
     program.push(13);
@@ -107,8 +111,8 @@ fn handles_come_back_narrow(program: &mut Program, icon: u16) {
 }
 
 /// 番号 3 のアイコンの組の資源を持つプログラム。
-fn program_with_icon() -> Program {
-    let mut program = Program::task();
+fn program_with_icon() -> ne::Program {
+    let mut program = ne::Program::task();
     let picture = image();
     program.resource(3, Ok(1), &picture);
     program.resource(14, Ok(3), &group(1, u32::try_from(picture.len()).unwrap_or_default()));
@@ -116,7 +120,7 @@ fn program_with_icon() -> Program {
 }
 
 /// 資源の番号 3 のアイコンを LoadIcon で読み、番号を `at` に残す。
-fn load_icon(program: &mut Program, at: u16) {
+fn load_icon(program: &mut ne::Program, at: u16) {
     // PUSH DS (実体)
     program.raw(&[0x1E]);
     program.push_long(3);
@@ -186,4 +190,39 @@ fn a_sixteen_bit_program_draws_an_icon() {
     program.expect(Word::Ax, 0);
     program.expect(Word::Dx, 0);
     passes(program);
+}
+
+/// 表のない TabbedTextOut と、16 ビットのタブ位置 (50、90) の TabbedTextOut の答え。
+#[test]
+fn a_sixteen_bit_program_writes_tabbed_text() {
+    let mut program = ne::Program::task();
+    let [dc, bitmap] = program.rooms([2, 2]);
+    let text = program.data(b"a\tb");
+    let stops = program.data(&[50, 0, 90, 0]);
+    program.push(0);
+    kept(&mut program, "GDI", "CREATECOMPATIBLEDC", dc);
+    select_small_bitmap(&mut program, dc, bitmap);
+    for (number, table, width) in [(0, None, 69_u16), (2, Some(stops), 55)] {
+        program.push_at(dc);
+        program.push(3);
+        program.push(0);
+        program.push_far(text);
+        program.push(3);
+        program.push(number);
+        match table {
+            Some(at) => program.push_far(at),
+            None => program.push_long(0),
+        }
+        program.push(0);
+        program.call("USER", "TABBEDTEXTOUT");
+        program.expect(Word::Ax, width);
+        program.expect(Word::Dx, 18);
+    }
+    program.exit(0);
+    let bytes = program.build().unwrap_or_default();
+    let end = machine_fonts::with_machine_fonts(|fonts| {
+        let mut host = FakeHost::new(Behavior::default());
+        Ok(host.run(Program::exe(&bytes).with_fonts(fonts), Options::default()).end)
+    });
+    assert_eq!(end, Ok(End::Exited { code: 0, exception: None }));
 }

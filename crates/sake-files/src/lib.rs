@@ -90,7 +90,7 @@ pub use sake_net_core::inet::Transport;
 pub use internet::{Facts, Family};
 pub use route::RouteKind;
 pub use crate::contents::FileId;
-pub use crate::counter::Counting;
+pub use crate::counter::{Arming, Counting, Due, Moment, Remaining, Timeline};
 pub use crate::listing::{Dirent, Dirents, Listed};
 pub use crate::lock::{Extent, Found, Lock, RecordOwner, Taken, Wanted};
 pub use crate::name::Names;

@@ -6,8 +6,8 @@ use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::Kernel32;
-use sake::win::modules::AbsentDll;
-use sake::win::{Reply, Windows};
+use sake_winload::known::AbsentDll;
+use sake::win::Reply;
 
 /// 互換層が作らない DLL の読み込み: Windows 実機のシステムのディレクトリにも無ければ NULL と ERROR_MOD_NOT_FOUND。
 ///
@@ -16,7 +16,7 @@ use sake::win::{Reply, Windows};
 /// - 後: 無い名前は NULL と ERROR_MOD_NOT_FOUND @test(sake::guests dynamic::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &str) -> Result<Reply, End>)]
 pub(super) fn unserved_or_missing(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: &str) -> Result<Reply, End> {
-    let Some(absent) = Windows::absent_dll(wanted) else {
+    let Some(absent) = sake_winload::known::absent(wanted) else {
         return Err(unsupported(api, Kernel32Case::UnservedSystemDll));
     };
     missing(ctx, absent)

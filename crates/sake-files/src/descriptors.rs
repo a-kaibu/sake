@@ -18,6 +18,10 @@ pub enum Unnamed {
     Socket(u64),
     /// 数を数える口。
     Counter,
+    /// 時刻の口。
+    Alarm,
+    /// シグナルの口。
+    Signals,
     /// epoll。
     Watcher,
     /// ファイルの見張り。
@@ -94,7 +98,7 @@ impl<S: Store> Files<S> {
             Unnamed::Socket(_) | Unnamed::Ring(_) => return Err(Refusal::NothingThere.into()),
             // (Linux の数を数える口の節は root の持ち物で、他の利用者は開く権限が無い)
             // (どちらも Linux の anon_inode)
-            Unnamed::Counter | Unnamed::Watcher | Unnamed::Notifier | Unnamed::Process => {
+            Unnamed::Counter | Unnamed::Alarm | Unnamed::Signals | Unnamed::Watcher | Unnamed::Notifier | Unnamed::Process => {
                 self.permit_unnamed(what, OWNER_READ)?;
                 return Err(Refusal::Denied.into());
             }
@@ -121,7 +125,7 @@ impl<S: Store> Files<S> {
             Unnamed::Pipe(id) => self.table.pipe_mode(id)?,
             Unnamed::Outside { .. } | Unnamed::Ring(_) => OWNER_READ | OWNER_WRITE,
             Unnamed::Socket(_) => EVERY_RIGHT,
-            Unnamed::Counter | Unnamed::Watcher | Unnamed::Notifier | Unnamed::Process => 0,
+            Unnamed::Counter | Unnamed::Alarm | Unnamed::Signals | Unnamed::Watcher | Unnamed::Notifier | Unnamed::Process => 0,
         };
         if mode & want == want { Ok(()) } else { Err(Refusal::Denied.into()) }
     }

@@ -148,7 +148,7 @@ pub struct Kernel32 {
     /// プロセスの一覧の写し (CreateToolhelp32Snapshot)。
     pub snapshots: sake_kernel32_core::process::toolhelp::Snapshots,
     /// 互換層が関数の表で作る DLL の、読み込みの状態。
-    pub table_modules: dynamic::TableModules,
+    pub ledger: sake_kernel32_core::ledger::Ledger,
     /// 途中の、実行中のゲストの DLL の読み込みと解放。
     pub loader: dynamic::Loader,
     /// `TlsAlloc` の番号。
@@ -234,7 +234,7 @@ impl Default for Kernel32 {
             overlaps: BTreeMap::new(),
             mappings: mapping::Mappings::default(),
             snapshots: sake_kernel32_core::process::toolhelp::Snapshots::default(),
-            table_modules: dynamic::resident_modules(),
+            ledger: sake_kernel32_core::ledger::Ledger::default(),
             loader: dynamic::Loader::default(),
             slots: sake_kernel32_core::thread::tls::Slots::default(),
             fls: fls::Fls::default(),

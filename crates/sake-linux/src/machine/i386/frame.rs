@@ -184,10 +184,12 @@ pub(super) fn info(number: u8, cause: Cause, users: Ids) -> Vec<u8> {
         Cause::Child { code, process, user, status, ticks } => (code, [process, users.seen(user), status, ticks, 0]),
         Cause::Fault { code, address } => (code, [low32(address), 0, 0, 0, 0]),
         Cause::Rewritten { info, .. } => return info.image().to_vec(),
+        // (SYS_SECCOMP は 1。32 ビットの並びは、番地・番号・命令の組の順)
+        Cause::Syscall { address, number: call, architecture, .. } => (1, [low32(address), call, architecture, 0, 0]),
         // (SI_TIMER は -2)
         Cause::Timer { stamp, value, overrun } => (2_u32.wrapping_neg(), [stamp.id, overrun, low32(value), 0, 0]),
     };
-    let mut out = bytes(&[number.into(), 0, code]);
+    let mut out = bytes(&[number.into(), cause.errno().into(), code]);
     out.extend(bytes(&fields));
     out.resize(INFO, 0);
     out

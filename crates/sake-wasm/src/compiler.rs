@@ -13,6 +13,7 @@
 use sake_cpu::f80::Precision;
 use sake_cpu::ieee::Size;
 use sake_meter::{Frame, Meter, Off, Phase};
+use sake_num::{Absent, OrAbsent as _};
 use sake_ssa::lift::lift_bytes;
 
 use crate::head::{Head, Imports};
@@ -165,20 +166,20 @@ impl Compiler {
     pub fn compile(&self, start: u32, bytes: &[u8], gate: Option<Gate>) -> Result<Compiled, Error> {
         let lifted = lift_bytes(start, bytes, gate, self.limit);
         let prepared = tier::optimize(lifted, self.passes, &mut Off);
-        let block = self.emit(core::slice::from_ref(&prepared.block), None, self.native, &mut Off)?;
+        let block = self.emit(core::slice::from_ref(&prepared.block), None, None, self.native, &mut Off)?;
         Ok(Compiled::of(block, &prepared))
     }
 
     /// 最適化の段の module (x87 の値を f64 で持つ頭なら、精度 `native` で計算する) とその範囲・命令の数・XMM/MXCSR を使うか。生成だけを Emit の枠に入れる。
-    #[flux_rs::spec(fn<R>(&Self, &[sake_ssa::ir::Block], Option<&crate::region::Continuation>, Size, &mut R) -> Result<Block, Error>)]
-    pub(crate) fn emit<R: Meter + ?Sized>(&self, blocks: &[sake_ssa::ir::Block], continuation: Option<&crate::region::Continuation>, native: Size, meter: &mut R) -> Result<Block, Error> {
+    #[flux_rs::spec(fn<R>(&Self, &[sake_ssa::ir::Block], Option<&crate::region::Continuation>, Option<&crate::region::Inlined>, Size, &mut R) -> Result<Block, Error>)]
+    pub(crate) fn emit<R: Meter + ?Sized>(&self, blocks: &[sake_ssa::ir::Block], continuation: Option<&crate::region::Continuation>, inlined: Option<&crate::region::Inlined>, native: Size, meter: &mut R) -> Result<Block, Error> {
         if let Some(stop) = blocks.first().and_then(nothing) {
             return Err(Error::Empty(stop));
         }
         let open = meter.enter(Frame::Phase(Phase::Emit));
-        let wasm = tier::module_of(&self.head, blocks, continuation, self.compact_exits, native);
+        let wasm = tier::module_of(&self.head, blocks, continuation, inlined, self.compact_exits, native);
         meter.leave(open);
-        wasm.and_then(|wasm| whole(blocks, wasm)).ok_or(Error::Unemitted)
+        wasm.and_then(|wasm| whole(blocks, inlined, wasm)).ok_or(Error::Unemitted)
     }
 }
 
@@ -194,15 +195,38 @@ fn nothing(block: &sake_ssa::ir::Block) -> Option<Stop> {
 /// 持ち上げたブロック `blocks` (最初が入口) から作った module `wasm` と、その範囲。
 ///
 /// # 契約
-/// - 前: 入口の先頭が一番低い @caller
+/// - 前: 呼び出し先の写しの他は、入口の先頭が一番低い @caller
 /// - 拒む: `blocks` が空なら `None`
-/// - 後: 入口から一番遠い終わりまでの範囲・命令の数の和・使う状態の合併と、入口でないブロックの先頭 @test(a_loop_of_many_blocks_is_one_region) @test(the_compiler_and_both_runtime_paths_emit_the_same_block)
-fn whole(blocks: &[sake_ssa::ir::Block], wasm: Vec<u8>) -> Option<Block> {
+/// - 後: 入口から一番遠い終わりまでの範囲 (呼び出し先の写しは `inlined` の印で分けて、写しごとの範囲)・命令の数の和・使う状態の合併と、入口でないブロックの先頭 @test(a_loop_of_many_blocks_is_one_region) @test(the_compiler_and_both_runtime_paths_emit_the_same_block)
+fn whole(blocks: &[sake_ssa::ir::Block], inlined: Option<&crate::region::Inlined>, wasm: Vec<u8>) -> Option<Block> {
     let start = blocks.first()?.start();
     // 番地は 32 ビットで回るので、終わりは入口からの長さで比べる。
-    let bytes = blocks.iter().map(|block| block.end().wrapping_sub(start)).max()?;
+    let copied = |at: usize| inlined.and_then(|inlined| inlined.callee.get(at).copied()).absent(Absent::PastEnd, false);
+    let mut bytes = 0;
+    for (at, block) in blocks.iter().enumerate() {
+        if !copied(at) {
+            bytes = bytes.max(block.end().wrapping_sub(start));
+        }
+    }
+    // 続いて並ぶ写しが一つの呼び出し先。先頭が一番低い。
+    let mut callees: Vec<crate::abi::Span> = Vec::new();
+    let mut inside = false;
+    for (at, block) in blocks.iter().enumerate() {
+        if !copied(at) {
+            inside = false;
+            continue;
+        }
+        let end = block.end();
+        match callees.last_mut().filter(|_| inside) {
+            Some(last) => last.bytes = last.bytes.max(end.wrapping_sub(last.start)),
+            None => callees.push(crate::abi::Span { start: block.start(), bytes: end.wrapping_sub(block.start()) }),
+        }
+        inside = true;
+    }
+    callees.sort_unstable_by_key(|span| (span.start, span.bytes));
+    callees.dedup();
     let sync = blocks.iter().fold(crate::abi::Sync::INTEGER, |sync, block| sync.with(crate::abi::Sync::of(&block.effects)));
     let insts = blocks.iter().map(|block| block.steps.len()).sum();
     let joined = blocks.iter().skip(1).map(sake_ssa::ir::Block::start).collect();
-    Some(Block { start, end: start.wrapping_add(bytes), insts, bytes, wasm, joined, sync })
+    Some(Block { start, end: start.wrapping_add(bytes), insts, bytes, callees, wasm, joined, sync })
 }

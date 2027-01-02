@@ -71,7 +71,7 @@ const SWP_RETURNING: u32 = SWP_ZORDER;
 /// - 拒む: 改行 (LF と CR LF) と水平タブの他の制御文字、幅を引けない字なら `End`
 /// - 後: 1 字ごとの [`Glyph`] @test(sake::guests msgbox::the_default_host_matches_windows)
 fn glyphs(ctx: &Ctx<'_, '_, User>, dc: Hgdi, bytes: &[u8]) -> Result<Vec<Glyph>, End> {
-    let mut found = Vec::with_capacity(bytes.len());
+    let (mut found, mut kerns) = (Vec::with_capacity(bytes.len()), crate::drawtext::kerns_of(ctx, API, dc.0, bytes)?);
     let mut rest = bytes.iter().peekable();
     while let Some(&byte) = rest.next() {
         let glyph = match byte {
@@ -80,7 +80,7 @@ fn glyphs(ctx: &Ctx<'_, '_, User>, dc: Hgdi, bytes: &[u8]) -> Result<Vec<Glyph>,
             b'\t' => Glyph::Tab,
             byte if byte.is_ascii_control() => return Err(unsupported(API, User32Case::ControlTextMarks)),
             byte => {
-                let width = needs::text_letter(ctx, API, dc.0, u16::from(byte))?;
+                let width = kerns.widened(needs::text_letter(ctx, API, dc.0, u16::from(byte))?);
                 if byte == b' ' { Glyph::Blank(width) } else { Glyph::Letter(width) }
             }
         };

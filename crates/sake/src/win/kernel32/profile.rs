@@ -5,7 +5,6 @@ use sake_kernel32_core::memory::regions::{At, Region};
 use sake_meter::{Frame, Gate, Meter};
 
 use sake_num::{Absent, OrAbsent as _};
-use crate::win::modules::Module;
 use crate::win::{GateTarget, Windows};
 use crate::pe::{Export, Exports};
 
@@ -109,7 +108,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 置いた DLL の数に実行ファイルの一つを足した数 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
-    pub(crate) const fn image_count(&self) -> usize {
+    pub(crate) fn image_count(&self) -> usize {
         self.core.modules.len().saturating_add(1)
     }
 
@@ -119,7 +118,7 @@ impl Windows {
     /// - 後: 実行ファイルと、置いた DLL の、基底と大きさ (バイト) @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     pub(crate) fn image_ranges(&self) -> Vec<(u32, u32)> {
         let mut ranges = vec![(self.core.image_base, self.core.image_size)];
-        ranges.extend(self.core.modules.iter().map(|module| (module.base, module.size)));
+        ranges.extend(self.core.modules.iter().map(|module| (module.base, module.image.size)));
         ranges
     }
 
@@ -130,10 +129,9 @@ impl Windows {
     pub(crate) fn name_images(&self, meter: &mut dyn Meter) {
         meter.module(self.exe_file_name(), self.core.image_base..Region { base: self.core.image_base, len: self.core.image_size }.clamped_end());
         name_exports(meter, self.core.image_base, &self.core.image_exports);
-        for module in &self.core.modules {
-            let Module { name, base, size, .. } = module;
-            meter.module(name, *base..Region { base: *base, len: *size }.clamped_end());
-            name_exports(meter, *base, module.exports());
+        for module in self.core.modules.iter() {
+            meter.module(&module.name, module.base..Region { base: module.base, len: module.image.size }.clamped_end());
+            name_exports(meter, module.base, &module.image.exports);
         }
     }
 }

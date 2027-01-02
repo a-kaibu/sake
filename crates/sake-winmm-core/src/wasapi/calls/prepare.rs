@@ -55,6 +55,8 @@ pub struct Plan {
     pub frames: u32,
     /// 知らせのイベントを使うか。
     pub evented: bool,
+    /// セッションの GUID。
+    pub session: [u8; 16],
 }
 
 operation!(
@@ -89,9 +91,10 @@ pub(super) fn prepare(mut state: Endpoints<'_>, client: u32, request: Request) -
     if let Some(code) = request::unplayable(chosen) {
         return Ok(done(code));
     }
-    if request.session != 0 {
-        refuse_fault(state.guest.read::<16>(Va::new(request.session)), AudioCase::UnreadableArgument)?;
-    }
+    let session = match request.session {
+        0 => [0; 16],
+        at => refuse_fault(state.guest.read::<16>(Va::new(at)), AudioCase::UnreadableArgument)?,
+    };
     let shape = read_format(&mut state.guest, Va::new(request.format))?;
     let (layout, pace) = if let Some(quality) = converting {
         match shape.converted() {
@@ -118,7 +121,7 @@ pub(super) fn prepare(mut state: Endpoints<'_>, client: u32, request: Request) -
     let Some((frames, bytes)) = u32::try_from(frames).ok().and_then(|frames| Some((frames, layout.bytes(frames)?))) else {
         return Ok(done(ARITHMETIC_OVERFLOW));
     };
-    Ok(Step::Ask(Wanting::Pages(bytes), Pending::Paged { client, plan: Plan { layout, pace, rate, frames, evented } }))
+    Ok(Step::Ask(Wanting::Pages(bytes), Pending::Paged { client, plan: Plan { layout, pace, rate, frames, evented, session } }))
 }
 
 /// 区画 `base` (取れなければ 0) を持つ流れを作り、ホストに開くことを頼む。
@@ -129,6 +132,9 @@ pub(super) fn paged(state: Endpoints<'_>, client: u32, plan: Plan, base: u32) ->
     let mut stream = Stream::new(plan.layout, Area { frames: plan.frames, base });
     stream.evented = plan.evented;
     stream.pace = plan.pace;
+    stream.retime(plan.rate);
+    stream.session = plan.session;
+    stream.master = state.audio.sessions.get(&plan.session).copied().absent_default(Absent::Unset);
     state.audio.streams.insert(client, stream);
     let first = !core::mem::replace(&mut state.audio.prepared, true);
     Step::Ask(Wanting::Open { client, rate: plan.rate, channels: plan.layout.channels }, Pending::Opened { first })

@@ -32,7 +32,7 @@ pub(super) use sake_windowscodecs_core::decoder::state::Tap;
 pub(super) use sake_windowscodecs_core::stream::Flow;
 mod readers;
 
-pub(super) use io::{go, placed_at, pull, push};
+pub(super) use io::{go, placed_at, pull, push, write_all};
 use io::placed;
 pub(super) use readers::{cast_off, outer_position, resets_error, spot, stream_number};
 

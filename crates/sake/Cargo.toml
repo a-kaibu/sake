@@ -11,6 +11,7 @@ description = "既存のアプリケーションバイナリを別の OS・CPU �
 [dependencies]
 smallvec.workspace = true
 sake-winfiles.workspace = true
+sake-winload.workspace = true
 sake-host.workspace = true
 sake-scene.workspace = true
 sake-ordered.workspace = true

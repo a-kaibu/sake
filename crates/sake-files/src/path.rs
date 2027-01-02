@@ -152,7 +152,7 @@ impl<S: Store> Files<S> {
             Err(Failure::Unnamed(Unnamed::Pipe(id))) => self.table.pipe_state(id),
             Err(Failure::Unnamed(Unnamed::Outside { number, .. })) => Ok(Shown::Outside(number)),
             Err(Failure::Unnamed(Unnamed::Socket(id))) => self.table.socket_shown(id),
-            Err(Failure::Unnamed(Unnamed::Counter | Unnamed::Watcher | Unnamed::Notifier | Unnamed::Process)) => Ok(Shown::Anonymous),
+            Err(Failure::Unnamed(Unnamed::Counter | Unnamed::Alarm | Unnamed::Signals | Unnamed::Watcher | Unnamed::Notifier | Unnamed::Process)) => Ok(Shown::Anonymous),
             Err(Failure::Unnamed(Unnamed::Ring(id))) => self.table.ring_shown(id),
             Err(other) => Err(other),
         }
