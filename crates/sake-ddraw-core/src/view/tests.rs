@@ -1,6 +1,6 @@
 use sake_raster::geom::{Rect, Size};
 use super::{LIGHT_WORDS, LIGHT2_WORDS, Window, Walk, fits, lamp, light_accepted, material_fill, material_words, walked};
-use super::{IID_IUNKNOWN, clearable, LIGHT, Part, VIEWPORTS, edges};
+use super::{IID_IUNKNOWN, viewport_cleared, LIGHT, Part, VIEWPORTS, edges};
 use proptest::prelude::*;
 
 fn bits(values: [f32; 6]) -> [u32; 6] {
@@ -239,8 +239,10 @@ proptest! {
 
 proptest! {
     #[test]
-    fn depth_needs_a_depth_surface(flags in 0..4u32) {
-        prop_assert_eq!(clearable(flags, true), flags);
-        prop_assert_eq!(clearable(flags, false), flags % 2);
+    fn depth_needs_a_depth_surface(flags: u32) {
+        let (target, depth) = (flags % 2 == 1, flags / 2 % 2 == 1);
+        prop_assert_eq!(viewport_cleared(flags, true), (target || depth).then_some(flags % 4));
+        let without = if target { Some(1) } else { (flags == 2).then_some(0) };
+        prop_assert_eq!(viewport_cleared(flags, false), without);
     }
 }

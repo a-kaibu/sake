@@ -9,6 +9,7 @@ use crate::lower::code::{Cell, Op};
 use crate::lower::convert::{Sort, sort_of, word};
 use crate::lower::layout;
 use crate::lower::storage::{member, picked};
+use crate::lower::flush::{folded_value, operands};
 use crate::lower::{Lower, Note, Stuck};
 mod arithmetic;
 
@@ -32,7 +33,9 @@ impl Lower<'_> {
         let recast = matches!(expr.node, Node::Intrinsic("asint" | "asuint" | "asfloat", ..));
         let counts = !recast && matches!(expr.node, Node::Unary(..) | Node::Binary(..) | Node::Intrinsic(..));
         if !counts && !recast && !matches!(expr.node, Node::Step { .. } | Node::Assign(..) | Node::Modify(..) | Node::Choose(..) | Node::Call(..) | Node::Send(..) | Node::Method(..)) {
-            return self.valued(expr);
+            let made = self.valued(expr)?;
+            let gathered = matches!(expr.node, Node::Build(_) | Node::Pick(..) | Node::Convert(_));
+            return Ok(if gathered && sort_of(&expr.kind) == Sort::Real { folded_value(made) } else { made });
         }
         let outer = core::mem::replace(&mut self.current, expr.place);
         let made = self.valued(expr)?;
@@ -51,7 +54,8 @@ impl Lower<'_> {
         match &expr.node {
             Node::Literal(value) | Node::Loose(value) => {
                 let own = word(super::super::fold::cast(*value, expr.kind.as_number().ok_or(Stuck::Wrong)?.scalar));
-                Ok(vec![own; layout::count(&expr.kind)])
+                let own = vec![own; layout::count(&expr.kind)];
+                Ok(if sort_of(&expr.kind) == Sort::Real { operands(own) } else { own })
             }
             Node::Text | Node::Null => Ok(Vec::new()),
             Node::Variable(_) => self.spotted(expr),
@@ -72,6 +76,8 @@ impl Lower<'_> {
                 let (own, other) = (self.read(left)?, self.read(right)?);
                 let sort = if sort_of(&left.kind) == Sort::Bool { sort_of(&right.kind) } else { sort_of(&left.kind) };
                 self.divisor(*operator, sort, &own, &other, expr.place);
+                let scales = sort == Sort::Real && matches!(operator, Binary::Multiply | Binary::Divide);
+                let (own, other) = if scales { (operands(own), operands(other)) } else { (own, other) };
                 Ok(self.binary(*operator, sort, &own, &other))
             }
             Node::Assign(left, right) => {

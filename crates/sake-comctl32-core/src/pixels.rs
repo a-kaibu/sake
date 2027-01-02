@@ -112,11 +112,12 @@ impl Key {
     /// 左上の画素が `first` のビットマップで、画素 `pixel` を透かすか。
     ///
     /// # 契約
-    /// - 後: 比べる値と `pixel` が全ての 32 ビットで等しければ真 @test(sake-comctl32-core::pixels tests::a_colour_key_matches_only_its_colour) @test(sake::guests imagemasked::the_default_host_matches_windows)
+    /// - 後: 比べる値 (左上の画素なら上の 8 ビットを落とした値) と `pixel` が全ての 32 ビットで等しければ真 @test(sake-comctl32-core::pixels tests::a_colour_key_matches_only_its_colour) @test(sake::guests imagemasked::the_default_host_matches_windows)
     #[must_use]
     pub const fn hides(self, Corner(first): Corner, pixel: u32) -> bool {
         match self {
-            Self::TopLeft => pixel == first,
+            // 左上の色は GetPixel の値 (上の 8 ビットが 0) なので、上の 8 ビットのある画素は一つも当たらない。
+            Self::TopLeft => pixel == first & !TOP,
             Self::Raw(key) => pixel == key,
             Self::Never => false,
         }

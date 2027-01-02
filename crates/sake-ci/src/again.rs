@@ -51,6 +51,11 @@ fn failed_test(line: &str) -> Option<Test> {
     Some(Test { binary: binary.to_owned(), name: name.to_owned() })
 }
 
+/// 記録 `log` の言う、落ちた試験。
+pub(crate) fn failed_tests(log: &str) -> impl Iterator<Item = Test> {
+    log.lines().filter_map(|line| failed_test(&plain(line)))
+}
+
 impl Again {
     /// 落ちたジョブ `job` の記録 `log` から足す。そのジョブで落ちたものを全て読めたら真。
     pub fn read(&mut self, job: &str, log: &str) -> bool {

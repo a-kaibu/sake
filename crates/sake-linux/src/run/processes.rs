@@ -44,6 +44,9 @@ impl<M: Machine> Processes<M> {
         if !self.admits(parent) {
             return Ok(Err(crate::mman::Failure::Errno(crate::errno::Errno::Again)));
         }
+        if let Err(refused) = self.room_for(parent.thread, spawn.kind) {
+            return Ok(Err(crate::mman::Failure::Errno(refused)));
+        }
         let mut cpu = parent.placed.cpu.clone();
         M::answer(&mut cpu, 0);
         M::returned(&mut cpu);
@@ -121,6 +124,10 @@ impl<M: Machine> Processes<M> {
                 }
                 let mut state = parent.process.forked(pid);
                 state.started = now;
+                // (新しい PID の名前空間の番号 1 は、中からの既定の動作のシグナルを受けない)
+                if self.pids.leads(pid).is_some() {
+                    state.handlers.protect();
+                }
                 if resets_handlers {
                     state.handlers.reset();
                 }

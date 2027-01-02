@@ -1,5 +1,6 @@
 //! 実行と計測の窓口。
 
+use super::program::{applied, placed, refused};
 use super::*;
 
 /// 入力の領域の実行ファイルを、`translate` が 0 でなければ翻訳したブロックを V8 で動かして、
@@ -48,18 +49,18 @@ enum Record {
 }
 
 /// `executor` で実行し、`record` が取るなら記録を [`PROFILE`] へ置く。
-#[flux_rs::spec(fn<X>(&mut JsHost, X, &[u8], Options, Record) -> Outcome)]
-fn measured<X: Executor>(host: &mut JsHost, executor: X, exe: &[u8], options: Options, record: Record) -> Outcome {
+#[flux_rs::spec(fn<X>(&mut JsHost, X, Program, Options, Record) -> Outcome)]
+fn measured<X: Executor>(host: &mut JsHost, executor: X, program: Program<'_>, options: Options, record: Record) -> Outcome {
     match record {
         Record::Off => {
             let mut executor = executor;
-            run_with(host, &mut executor, exe, options)
+            run_program(host, &mut executor, program, options)
         }
         Record::On(every) => {
             let (patterns, limit) = CAPTURE.with(|capture| core::mem::take(&mut *capture.borrow_mut()));
             let capture = if patterns.is_empty() { Capture::none() } else { Capture::new(&String::from_utf8_lossy(&patterns), limit) };
             let mut metered = Metered { inner: executor, meter: Recorder::new(JsClock, NoAllocs, every).with_capture(capture) };
-            let outcome = run_with(host, &mut metered, exe, options);
+            let outcome = run_program(host, &mut metered, program, options);
             let text = metered.meter.finish().write();
             PROFILE.with(|profile| *profile.borrow_mut() = text);
             outcome
@@ -69,19 +70,23 @@ fn measured<X: Executor>(host: &mut JsHost, executor: X, exe: &[u8], options: Op
 
 /// [`sake_run`] と [`sake_run_profiled`] の中身。
 fn execute(translate: u32, step_limit: u64, speakers: u32, bench: u32, code_page: u32, record: Record) -> u32 {
-    let exe = INPUT.with(taken);
     MEMORY_CALLS.with(|calls| calls.set(0));
     HELPER_CALLS.with(|calls| calls.set(0));
     let mut host = if bench != 0 { JsHost::with_bench() } else { JsHost::default() };
     let chosen = options(step_limit, speakers, code_page).and_then(|options| Ok((options, target(translate)?)));
     let Some((options, profile)) = settled(chosen) else { return u32::MAX };
-    let (outcome, stats) = if let Some(profile) = profile {
-        let Some(mut translator) = settled(translator(profile)) else { return u32::MAX };
-        let outcome = measured(&mut host, &mut translator, &exe, options, record);
-        (outcome, Some(counted(&translator)))
-    } else {
-        (measured(&mut host, Reference, &exe, options, record), None)
-    };
+    let translator = profile.map(translator).transpose();
+    let Some(translator) = settled(translator) else { return u32::MAX };
+    let ran = placed(|program, given| {
+        let options = match given {
+            Some(given) => applied(given, program.exe, options)?,
+            None => options,
+        };
+        let Some(mut translator) = translator else { return Ok((measured(&mut host, Reference, program, options, record), None)) };
+        let outcome = measured(&mut host, &mut translator, program, options, record);
+        Ok((outcome, Some(counted(&translator))))
+    });
+    let Some((outcome, stats)) = settled(ran.map_err(refused)) else { return u32::MAX };
     // ベンチは台本の終わり (`BENCH-END`) でホストが止める。それは成功。
     if bench != 0 && matches!(outcome.end, End::Halted) {
         set_output(&report(&outcome, stats));

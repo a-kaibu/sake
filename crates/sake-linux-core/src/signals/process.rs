@@ -53,7 +53,7 @@ impl ProcessSignals {
     /// - 後: 動作は同じで、残っているシグナルは無い @test(processes_behave_like_linux)
     #[must_use]
     pub const fn forked(&self) -> ProcessSignals {
-        ProcessSignals { actions: self.actions, pending: Vec::new() }
+        ProcessSignals { actions: self.actions, pending: Vec::new(), unkillable: false }
     }
 
     /// プロセスの列に残るシグナルの並び。
@@ -93,6 +93,36 @@ impl ProcessSignals {
         self.disposition(signal).handler == DEFAULT
     }
 
+    /// このプロセスは PID の名前空間の番号 1。
+    ///
+    /// # 契約
+    /// - 後: 命令の失敗が動作を戻すまで、[`ProcessSignals::shields`] と [`ProcessSignals::refuses`] が効く @test(sake-linux-core signals::process::tests::the_first_process_of_a_namespace_is_shielded)
+    pub const fn protect(&mut self) {
+        self.unkillable = true;
+    }
+
+    /// 残っていたシグナル `signal` を、番号 1 なので捨てるか。SIGKILL と SIGSTOP は、残っていれば外から送られたもの。
+    ///
+    /// # 契約
+    /// - 後: 番号 1 で動作が既定の、SIGKILL と SIGSTOP でないもの @test(sake-linux-core signals::process::tests::the_first_process_of_a_namespace_is_shielded)
+    #[must_use]
+    pub fn shields(&self, signal: Signal) -> bool {
+        self.unkillable && self.defaults(signal) && KERNEL_ONLY & signal.bit() == 0
+    }
+
+    /// 送られた `cause` のシグナル `signal` を、番号 1 なので受け付けないか。
+    ///
+    /// # 契約
+    /// - 後: 番号 1 で動作が既定のもの。ただし、名前空間の外 (送った番号が 0) かカーネルからの SIGKILL と SIGSTOP は受ける @test(sake-linux-core signals::process::tests::the_first_process_of_a_namespace_is_shielded)
+    #[must_use]
+    pub fn refuses(&self, signal: Signal, cause: Cause) -> bool {
+        let inside = match cause {
+            Cause::Sent { process, .. } | Cause::Directed { process, .. } => process.number() != 0,
+            Cause::Kernel | Cause::Trapped { .. } | Cause::Child { .. } | Cause::Fault { .. } | Cause::Syscall { .. } | Cause::Rewritten { .. } | Cause::Timer { .. } | Cause::Ready { .. } => false,
+        };
+        self.unkillable && self.defaults(signal) && (KERNEL_ONLY & signal.bit() == 0 || inside)
+    }
+
     /// 子が止まるか続くことを SIGCHLD で知らせてほしいか。
     #[must_use]
     pub fn hears_stops(&self) -> bool {
@@ -118,5 +148,10 @@ impl ProcessSignals {
         if let Some(action) = self.actions.get_mut(usize::from(signal.number().wrapping_sub(1))) {
             action.handler = DEFAULT;
         }
+        // (カーネルが必ず届けるシグナルは、番号 1 も終わらせる)
+        self.unkillable = false;
     }
 }
+
+#[cfg(test)]
+mod tests;

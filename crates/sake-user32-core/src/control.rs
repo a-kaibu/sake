@@ -5,6 +5,8 @@
 pub mod button;
 pub mod calc;
 pub mod class;
+pub mod messages;
+pub mod route;
 pub mod kind;
 pub mod list;
 pub mod paint;

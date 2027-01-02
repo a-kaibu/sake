@@ -78,3 +78,14 @@ proptest! {
         prop_assert_eq!(seen.contains(Point { x, y }), held(client) && held(parent));
     }
 }
+
+proptest! {
+    #[test]
+    fn a_part_moves_with_its_client(left in -100i32..100, top in -100i32..100, x in 0i64..100, y in 0i64..100) {
+        let client = Rect { left, top, right: left.saturating_add(200), bottom: top.saturating_add(200) };
+        let got = super::part_on_screen(client, Area { left: x, top: y, right: x.saturating_add(5), bottom: y.saturating_add(7) });
+        prop_assert_eq!(i64::from(got.left), i64::from(left).saturating_add(x));
+        prop_assert_eq!(i64::from(got.top), i64::from(top).saturating_add(y));
+        prop_assert_eq!((got.right.saturating_sub(got.left), got.bottom.saturating_sub(got.top)), (5, 7));
+    }
+}

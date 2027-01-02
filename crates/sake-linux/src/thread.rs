@@ -20,7 +20,7 @@ use crate::stack::Identity;
 
 mod answering;
 mod identity;
-pub(crate) use identity::Crowding;
+pub(crate) use identity::{Crowding, file_owner};
 mod process;
 
 pub(crate) use self::process::{Living, ProcessState};
@@ -241,6 +241,8 @@ impl Thread {
 
 #[cfg(test)]
 mod tests {
+    use crate::end::Case;
+    use crate::mman::Failure;
     use sake_linux_core::userns::Ids;
     use super::*;
 
@@ -277,5 +279,9 @@ mod tests {
         let mut thread = Thread::new(c"x", someone(0));
         assert_eq!([group(&mut thread, 9), user(&mut thread, 8), user(&mut thread, 0), group(&mut thread, 7)], [Ok(0), Ok(0), Err(Errno::NotPermitted), Err(Errno::NotPermitted)]);
         assert_eq!(numbers(ProcessState::new(someone(0)).identity(&thread)), (8, 9));
+        // ファイルを扱う番号: 特権の無い頼みは黙って断り、特権のある別の番号への頼みは扱えない。
+        let [own, other] = [Global::new(5), Global::new(6)];
+        assert!([(None, true), (Some(own), true), (Some(other), false)].into_iter().all(|(wanted, privileged)| file_owner(own, wanted, privileged).is_ok()));
+        assert!(matches!(file_owner(own, Some(other), true), Err(Failure::Unsupported(Case::FileIdentity))));
     }
 }

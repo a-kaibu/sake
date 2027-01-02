@@ -18,7 +18,8 @@ proptest! {
         let hidden = Key::Raw(raw).hides(Corner(first), pixel);
         prop_assert_eq!(hidden, pixel == raw);
         let as_corner = Key::TopLeft.hides(Corner(first), pixel);
-        prop_assert_eq!(as_corner, pixel == first);
+        prop_assert_eq!(as_corner, pixel == first & 0x00FF_FFFF);
+        prop_assert!(Key::TopLeft.hides(Corner(first), first & 0x00FF_FFFF));
         prop_assert!(!Key::Never.hides(Corner(first), pixel));
     }
 

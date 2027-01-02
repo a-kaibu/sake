@@ -5,6 +5,7 @@ use crate::calls::{Call, MessageCall, NotifyCall, RingCall, SegmentCall, Semapho
 use crate::calls::time::Shape;
 use crate::calls::timer::TimerCall;
 use sake_linux_core::privileged::Privileged;
+use sake_linux_core::userns::table::Side;
 use super::FileCall;
 
 /// i386 の表 (arch/x86/entry/syscalls/syscall_32.tbl)。スレッドの記述子の番号は [`crate::machine::I386`] が持つ。
@@ -168,8 +169,12 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         200 | 202 => Call::Group,
         209 => Call::UserTriple,
         211 => Call::GroupTriple,
+        138 => Call::FileOwner16(Side::User),
+        139 => Call::FileOwner16(Side::Group),
         213 => Call::SetUser,
         214 => Call::SetGroup,
+        215 => Call::FileOwner(Side::User),
+        216 => Call::FileOwner(Side::Group),
         239 => Call::SendFile64,
         258 => Call::ThreadAddress,
         265 => Call::Clock,

@@ -26,6 +26,18 @@ function wtf8Units(bytes) {
   return units;
 }
 
+// UTC から地方時を引いた分を返す関数。getTimezoneOffset は遅く、システムコールのたびに呼ばれるので、同じ 15 分の間は
+// 前の値を返す (時刻帯のずれと夏時間の切り替えは、UTC の 15 分の区切りでだけ変わる)。
+function timezoneBias() {
+  let quarter;
+  let bias;
+  return () => {
+    const now = Math.floor(Date.now() / 900000);
+    if (now !== quarter) [quarter, bias] = [now, new Date().getTimezoneOffset()];
+    return bias;
+  };
+}
+
 export class Execution extends Jit {
   constructor(now, profile = false) {
     super(now, profile);
@@ -40,7 +52,7 @@ export class Execution extends Jit {
       host_now: () => this.now() - this.start,
       // 壁時計: 1601 年 1 月 1 日 0 時 (UTC) からの 100 ナノ秒と、UTC から地方時を引いた分。
       host_wall_utc: () => BigInt(Date.now()) * 10000n + 116444736000000000n,
-      host_wall_bias: () => new Date().getTimezoneOffset(),
+      host_wall_bias: timezoneBias(),
       // 貸したファイル `key` を `offset` から読む。読んだバイト数、読めなければ -1。
       host_lent_read: (key, offset, out, len) => {
         try {
@@ -109,7 +121,8 @@ export class Execution extends Jit {
   // `record` なら、プロファイラーの記録 ("sake-prof 2" の形の文字列) を結果の `record` に返す。`every` は
   // ゲストの呼び出しの連なりの標本の間隔 (命令の数。0n なら取らない)。`args` (`モジュール!名前` を `,` で
   // 区切った型) に合う API は、一つにつき `argsLimit` 回まで引数と戻り値も記録する。
-  run(exe, { translate = true, baseline = false, stepLimit = 1_000_000_000n, speakers = "virtual", codepage = 932, bench = false, record = false, every = 10_000n, args = "", argsLimit = 16 } = {}) {
+  run(exe, { translate = true, baseline = false, stepLimit = 1_000_000_000n, speakers = "virtual", codepage = 932, bench = false, record = false, every = 10_000n, args = "", argsLimit = 16, given } = {}) {
+    if (given !== undefined) this.give(given);
     if (record) {
       const patterns = new TextEncoder().encode(args);
       this.bytes(this.exports.sake_capture(patterns.length, argsLimit), patterns.length).set(patterns);
@@ -121,6 +134,29 @@ export class Execution extends Jit {
       result.record = this.output();
     }
     return result;
+  }
+
+  // Windows の実行ファイルに添えるもの `given` ({ name, libraries, fonts, stdin, words }) を Wasm の領域に置く (次の run・保存・記録・
+  // 再生・縮小が使う)。libraries と fonts は同じディレクトリの DLL と機械のフォントの [名前, 中身] の並び、stdin は標準入力の中身
+  // (渡さなければ undefined)、words は指定の語 (crates/sake-node-core/src/given.rs の Given の、名前より後の順)。
+  give({ name, libraries, fonts, stdin = new Uint8Array(0), words }) {
+    this.beside(libraries, fonts);
+    const text = new TextEncoder().encode([name, ...words].join("\0"));
+    this.bytes(this.exports.sake_arguments(text.length), text.length).set(text);
+    this.bytes(this.exports.sake_standard_input(stdin.length), stdin.length).set(stdin);
+  }
+
+  // 次の実行に添える DLL と機械のフォント (どちらも [名前, 中身] の並び) を置く。
+  beside(libraries, fonts) {
+    const encoder = new TextEncoder();
+    for (const [font, files] of [[0, libraries], [1, fonts]]) {
+      for (const [file, contents] of files) {
+        const label = encoder.encode(file);
+        const at = this.exports.sake_beside(font, label.length, contents.length);
+        this.bytes(at, label.length).set(label);
+        this.bytes(at + label.length, contents.length).set(contents);
+      }
+    }
   }
 
   // Mac の実行ファイル `exe` (静的リンクの x86-64) を、`args` (実行ファイルの道から始まる引数の文字列) で実行する。

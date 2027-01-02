@@ -6,7 +6,9 @@ mod tests;
 use sake_winapi::args::Hwnd;
 
 use super::{WS_BARS, WS_EX_CLIENTEDGE, insets};
-use crate::styles::{WS_BORDER, WS_VISIBLE};
+use crate::styles::{WS_BORDER, WS_HSCROLL, WS_VISIBLE, WS_VSCROLL};
+use sake_geom::Size;
+use sake_raster::gdi::region::Area;
 use crate::template::Styles;
 use crate::window::{Family, Window};
 use crate::windows::Windows;
@@ -41,6 +43,33 @@ pub fn frame_style(windows: &Windows, window: &Window) -> u32 {
 #[must_use]
 pub const fn framed_itself(window: &Window, painter: Painter) -> bool {
     matches!(window.family, Family::Child { .. }) && matches!(painter, Painter::Guest) && window.visible() && window.style & (WS_BORDER | WS_BARS) != 0
+}
+
+/// 見える、スクロールバーの様式を持つ子か。
+///
+/// # 契約
+/// - 後: 上の形なら真 @test(only_visible_children_with_bar_styles_are_barred_windows)
+#[must_use]
+pub const fn barred_window(window: &Window) -> bool {
+    matches!(window.family, Family::Child { .. }) && window.visible() && window.style & WS_BARS != 0
+}
+
+/// 描いていないスクロールバーのある大きさ `client` の子の、更新の領域を囲む長方形: バーの帯と合わせた長方形をクライアントで切る
+/// (Windows 実機 guest/listscroll.golden の nine)。
+///
+/// # 契約
+/// - 後: 縦のバーがあれば上端から下端まで右端まで、横のバーがあれば左端から右端まで下端まで広げる @test(bar_strips_widen_the_update_bounds)
+#[must_use]
+pub fn with_bars(bounds: Area, style: u32, client: Size<u32>) -> Area {
+    let (right, bottom) = (i64::from(client.width), i64::from(client.height));
+    let mut area = bounds;
+    if style & WS_VSCROLL != 0 {
+        area = Area { top: 0, right, bottom, ..area };
+    }
+    if style & WS_HSCROLL != 0 {
+        area = Area { left: 0, right, bottom, ..area };
+    }
+    area
 }
 
 /// 見える、縁 (WS_EX_CLIENTEDGE) のある一行の入力欄か。

@@ -3,9 +3,10 @@
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::uring::{Asking, Operation, Registered, Schedule, Span, admits};
+use sake_linux_core::uring::{Asking, Operation, Registered, Span, admits};
 
 use super::chain::Tag;
+use super::naming::Fetched;
 use super::perform::{Performed, negative};
 use crate::calls::files::failure;
 use crate::calls::{Failure, Service};
@@ -141,7 +142,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: [`Service::ring_perform`] と同じ
     /// - 後: 貸し出した記述子は片付けた @test(uring::rings_use_registered_files_like_linux)
-    pub(super) fn ring_fixed(&mut self, number: u64, operation: Operation, asked: (Tag, Option<Schedule>)) -> Result<Performed, Failure> {
+    pub(super) fn ring_fixed(&mut self, number: u64, operation: Operation, asked: (Tag, &Fetched)) -> Result<Performed, Failure> {
         let table = self.rings.get(number).ok_or(state("輪が無い"))?.files.as_ref();
         let Some(held) = operation.descriptor().and_then(|index| table.and_then(|table| table.get(index))) else { return Ok(Performed::answered(negative(Errno::BadDescriptor))) };
         let lent = self.disk.files.lend(held).map_err(failure)?;

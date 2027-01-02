@@ -112,9 +112,10 @@ pub(super) fn copy_pair(block: &Block, paired: &[bool], k: usize) -> Option<usiz
     between
         .iter()
         .all(|effect| match *effect {
-            Effect::XmmLoad { .. } => true,
+            // メモリの読み書きは XMM を変えない (写しの値は読み出し時と同じまま)。
+            Effect::XmmLoad { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Mxcsr => true,
             Effect::XmmStore { xmm, lane, value: _ } => half(xmm, lane) != source,
-            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) | Effect::Float(_) => false,
+            Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) | Effect::Float(_) => false,
         })
         .then_some(source)
 }

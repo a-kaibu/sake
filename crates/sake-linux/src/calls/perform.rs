@@ -22,6 +22,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if let Some(access) = self.remote_access(call, request.arguments)? {
             return Ok(Outcome::Remote(access));
         }
+        if let Some(owner) = self.owning(call, request.arguments)? {
+            return Ok(Outcome::Jobs(owner));
+        }
         if let Some(read) = self.positioned_told(call, request.arguments)? {
             return Ok(Outcome::Told(read));
         }
@@ -188,6 +191,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::SetUser16 => self.set_user_id(widen(first32)),
             Call::SetGroup16 => self.set_group_id(widen(first32)),
             Call::SetUser => self.set_user_id(first32),
+            Call::FileOwner16(side) => self.set_file_owner(side, widen(first32)).map(|old| narrow(old).into()),
+            Call::FileOwner(side) => self.set_file_owner(side, first32).map(u64::from),
             Call::SetGroup => self.set_group_id(first32),
             Call::Random => self.random(first, second, third32),
             Call::OldLimit => self.limit(first32, second, i32::MAX.cast_unsigned().into()),
