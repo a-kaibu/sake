@@ -2908,6 +2908,7 @@ dependencies = [
  "sake",
  "sake-cpu",
  "sake-drive",
+ "sake-files",
  "sake-guestmem",
  "sake-host-native",
  "sake-isa",

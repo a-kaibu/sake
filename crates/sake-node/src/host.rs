@@ -86,6 +86,16 @@ impl input::Input for JsInput {
 /// JavaScript の単調な時計 (ナノ秒)。プロファイラーの記録器が枠の時間を計る。
 pub struct JsClock;
 
+/// 中身を JavaScript が持つファイルの持ち主 ([`sake_files::store::Outside`] のホスト。番号は JavaScript の貸した
+/// ファイルの並びの位置)。
+pub struct JsOrigin;
+
+impl sake_files::store::Origin for JsOrigin {
+    fn read(&mut self, key: sake_files::store::Key, at: u64, out: &mut [u8]) -> Result<usize, sake_files::store::StoreError> {
+        imports::lent_read(key, at, out).ok_or(sake_files::store::StoreError::Failed)
+    }
+}
+
 impl sake_meter::recorder::Clock for JsClock {
     #[flux_rs::spec(fn(&mut Self) -> u64)]
     fn now_ns(&mut self) -> u64 {
