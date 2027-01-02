@@ -68,6 +68,8 @@ pub enum Operation {
         descriptor: i32,
         /// 待つこと (`POLL*`)。
         events: u16,
+        /// 起こされるたびに答える (`IORING_POLL_ADD_MULTI`)。
+        repeating: bool,
     },
     /// 待つのを取り消すか付け直す。
     PollRemove {

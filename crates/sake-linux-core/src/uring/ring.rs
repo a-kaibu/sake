@@ -134,6 +134,15 @@ impl Ring {
         Ok(self.tail.wrapping_sub(load(memory, CQ_HEAD)?))
     }
 
+    /// これまでに置いた答えの数 (2^32 で回る)。
+    ///
+    /// # 契約
+    /// - 後: 答えを置くたびに増える @test(sake-linux-core uring::tests::the_ring_keeps_its_protocol)
+    #[must_use]
+    pub const fn placed(&self) -> u32 {
+        self.tail
+    }
+
     /// 取っておかずに置ける答えの数。
     ///
     /// # 契約
