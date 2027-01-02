@@ -190,7 +190,20 @@ proptest! {
                 Item::Break | Item::Tab | Item::Mark | Item::Gap => None,
             }));
             prop_assert_eq!(found, given);
+            prop_assert!(lines.iter().all(|line| line.ink >= 0 && line.ink <= line.width));
         }
+    }
+
+    /// インクの幅は、終わりの空白を除いた文字の幅の和。
+    #[test]
+    fn trailing_spaces_are_not_ink(letters in proptest::collection::vec(prop_oneof![Just(0x41u16), Just(0x20)], 0..12), width in 1i32..20) {
+        let mut lines = Lines::new(TabStep::of(5).unwrap());
+        for &letter in &letters {
+            lines.put(Laid::Letter { letter, width, kern: 0 }).unwrap();
+        }
+        let inked = letters.iter().rposition(|&letter| letter != 0x20).map_or(0, |last| last.saturating_add(1));
+        let done = lines.finish().unwrap();
+        prop_assert_eq!(done.first().map(|line| i64::from(line.ink)), Some(i64::from(width).saturating_mul(i64::try_from(inked).unwrap())));
     }
 
     /// 切る描き方は下より下から始まる行を数えず、切らなければ全て数える。
@@ -205,15 +218,19 @@ proptest! {
 
     /// 背景は幅のある行ごとで、行の高さずつ下へ並ぶ。
     #[test]
-    fn the_backgrounds_follow_the_lines(widths in proptest::collection::vec(0i32..50, 0..10), height in 1i64..40) {
+    fn the_backgrounds_follow_the_lines(widths in proptest::collection::vec(0i32..50, 0..10), height in 1i64..40, flags in 0x44u32..0x47) {
+        let align = Align::of(flags).unwrap();
+        let room = Area { left: 3, top: 5, right: 99, bottom: 7 };
         let lines: Vec<Line> = widths.iter().map(|&width| Line { width, ..Line::default() }).collect();
-        let found = backgrounds(&lines, Area { left: 3, top: 5, right: 9, bottom: 7 }, height);
+        let found = backgrounds(&lines, room, align, height);
         prop_assert_eq!(found.len(), widths.iter().filter(|&&width| width > 0).count());
         for area in &found {
             let row = area.top.saturating_sub(5);
             prop_assert_eq!(row.checked_rem(height), Some(0));
             prop_assert_eq!(area.bottom, area.top.saturating_add(height));
-            prop_assert_eq!(area.left, 3);
+        }
+        for (area, &width) in found.iter().zip(widths.iter().filter(|&&width| width > 0)) {
+            prop_assert_eq!((area.left, area.right.saturating_sub(area.left)), (align.start(room, i64::from(width)), i64::from(width)));
         }
     }
 }
