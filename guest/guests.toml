@@ -6430,6 +6430,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wasapivolume"
+about = "IAudioEndpointVolume のゲスト (`guest/wasapivolume.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wasapinotify"
+about = "IAudioEndpointVolume の変化の通知のゲスト (`guest/wasapinotify.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wasapiclient3"
 about = "IAudioClient2 と IAudioClient3 の照会・性質・共有の周期のゲスト (`guest/wasapiclient3.c`)。"
 golden = true

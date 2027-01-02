@@ -8,7 +8,8 @@ use sake::host::{Output, Sound, SoundFormat, SoundSample, SoundStream};
 use sake::win::ctx::Ctx;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_save::Save;
-use sake_winmm_core::wasapi::audio::Pacer;
+use sake_winapi::invoke::Invoke;
+use sake_winmm_core::wasapi::audio::{Notifier, Pacer};
 use sake_winmm_core::wasapi::beat::Beat;
 use sake_winmm_core::wasapi::calls::events::Listening;
 use sake_winmm_core::wasapi::calls::{Block, Endpoints, Gone, Wanting};
@@ -95,6 +96,21 @@ impl Carry<Winmm> for Wanting {
                 ctx.env().outputs.push(Output::Sound(Sound::Play { stream: SoundStream(client), at, bytes }));
                 0
             }
+            Wanting::Call(invoke) => {
+                return Ok(match <Invoke as Carry<Winmm>>::carry(invoke, ctx, keep)? {
+                    Carried::Now(_, keep) => Carried::Now(0, keep),
+                    Carried::Later(reply) => Carried::Later(reply),
+                });
+            }
+            Wanting::Notifier => {
+                let (thread, wake) = needs::spawn_service(ctx, Service::Volume, 0)?;
+                ctx.dll_mut().audio.speaker.notifier = Some(Notifier { thread, wake });
+                0
+            }
+            Wanting::Loudness([left, right]) => {
+                ctx.env().outputs.push(Output::Sound(Sound::Loudness { left, right }));
+                0
+            }
             Wanting::Dispose(gone) => {
                 for one in gone {
                     dispose(ctx, one)?;
@@ -105,7 +121,8 @@ impl Carry<Winmm> for Wanting {
         Ok(Carried::Now(address, keep))
     }
 
-    fn received(_: Arrived<'_>) -> Result<u32, End> {
-        Err(sake::win::state("音の終端の頼みは待たない"))
+    fn received(arrived: Arrived<'_>) -> Result<u32, End> {
+        // 待つのは通知の相手の AddRef と Release の呼び出しだけ。
+        arrived.long().map(|_| 0)
     }
 }
