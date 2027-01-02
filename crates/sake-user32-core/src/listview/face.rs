@@ -45,32 +45,6 @@ pub const EMPTY_POINTER: usize = 32;
 /// LVN_GETEMPTYTEXT の入れ物の文字数。
 const EMPTY_ROOM: u32 = 80;
 
-/// 一覧の描画で変わらないメッセージ: 画面に出した一覧も受ける、状態の絵を変えないもの。
-///
-/// # 契約
-/// - 後: 枠と位置と入力の問い、描画、項目と列を読むだけのメッセージは真 @test(only_reading_keeps_the_picture)
-#[must_use]
-pub const fn keeps_picture(message: u32) -> bool {
-    matches!(
-        message,
-        // WM_CREATE, WM_DESTROY, WM_MOVE, WM_SIZE (見出しは WM_WINDOWPOSCHANGED で置き直し済み), WM_SETFOCUS, WM_KILLFOCUS, WM_PAINT,
-        // WM_ERASEBKGND
-        0x0001..=0x0003 | 0x0005 | 0x0007 | 0x0008 | 0x000F | 0x0014
-            // WM_SHOWWINDOW, WM_SETCURSOR, WM_GETFONT, WM_WINDOWPOSCHANGING, WM_WINDOWPOSCHANGED, WM_CONTEXTMENU,
-            // WM_STYLECHANGING, WM_STYLECHANGED, WM_NOTIFY (見出しの描く前の知らせ)
-            | 0x0018 | 0x0020 | 0x0031 | 0x0046 | 0x0047 | 0x004E | 0x007B..=0x007D
-            // WM_NCCREATE..WM_NCPAINT, WM_GETDLGCODE, WM_UAHDESTROYWINDOW, WM_MOUSEMOVE, WM_PARENTNOTIFY
-            | 0x0081..=0x0085 | 0x0087 | 0x0090 | 0x0200 | 0x0210
-            // WM_CAPTURECHANGED, WM_IME_SETCONTEXT, WM_IME_NOTIFY
-            | 0x0215 | 0x0281 | 0x0282
-            // LVM_GETIMAGELIST, LVM_GETITEMCOUNT, LVM_GETITEMA, LVM_GETNEXTITEM, LVM_GETITEMRECT, LVM_GETSTRINGWIDTHA, LVM_GETHEADER
-            | 0x1002 | 0x1004 | 0x1005 | 0x100C | 0x100E | 0x1011 | 0x101F
-            // LVM_GETCOLUMNA, LVM_GETITEMSTATE, LVM_GETITEMTEXTA, LVM_GETSELECTEDCOUNT, LVM_GETEXTENDEDLISTVIEWSTYLE,
-            // LVM_GETCOLUMNORDERARRAY, LVM_GETSELECTIONMARK, LVM_GETITEMW, LVM_GETSTRINGWIDTHW, LVM_GETITEMTEXTW
-            | 0x1019 | 0x102C | 0x102D | 0x1032 | 0x105F | 0x1037 | 0x103B | 0x1042 | 0x104B | 0x1057 | 0x1073
-    )
-}
-
 /// 文字の高さ `text_height` のフォントの見出しの高さ。
 ///
 /// # 契約
