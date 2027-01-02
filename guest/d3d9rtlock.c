@@ -179,6 +179,63 @@ static void contexts(void) {
     d3d_release("surface.release", surface);
 }
 
+/* 持っている間の CPU の書き込みと、装置の塗りと描画の順。 */
+static void mix(void) {
+    static const RECT box = {0, 0, 4, 2};
+    static const RECT later = {40, 0, 44, 2};
+    void *surface = made(64, 48, D3DFMT_X8R8G8B8, 0);
+    DWORD dc = 0;
+    DWORD locked[2] = {0, 0};
+    HBRUSH brush;
+    if (surface == NULL) {
+        return;
+    }
+    copy = copies[0];
+    set_target(surface);
+    clear_target(0xFF102030u);
+    /* 描く前の書き込みと、描いた後の書き込みを、描く矩形の内と外に置く。 */
+    line("lock", lock(surface, locked, 0, 0));
+    put_words(locked, 8, 8, 2, 2, 0x00200000u);
+    put_words(locked, 40, 8, 2, 2, 0x00210000u);
+    line("draw while locked", scene(0xFF708090u));
+    put_words(locked, 12, 8, 2, 2, 0x00220000u);
+    put_words(locked, 44, 8, 2, 2, 0x00230000u);
+    line("seen", *(DWORD *)(locked[1] + 10 * locked[0] + 40) & 0xFFFFFFu);
+    line("unlock", unlock(surface));
+    look("draw mixed", surface);
+    line("lock", lock(surface, locked, 0, READONLY));
+    for (dc = 8; dc < 48; dc += 4) {
+        line("word", *(DWORD *)(locked[1] + 8 * locked[0] + 4 * dc) & 0xFFFFFFu);
+    }
+    unlock(surface);
+    /* 読むだけの Lock の間の塗り。 */
+    line("lock", lock(surface, locked, 0, READONLY));
+    clear_target(0xFF556677u);
+    line("seen", *(DWORD *)locked[1] & 0xFFFFFFu);
+    line("unlock", unlock(surface));
+    look("readonly cleared", surface);
+    /* Lock している面を読み戻し、読み戻した後の中身を見る。 */
+    line("lock", lock(surface, locked, 0, 0));
+    *(DWORD *)locked[1] = 0x00ABCDEFu;
+    line("read while locked", SLOT(CALL2, dev, DEVICE9_GET_RENDER_TARGET_DATA)(dev, (DWORD)surface, (DWORD)copy));
+    line("unlock", unlock(surface));
+    look("after read", surface);
+    /* DC を持つ間の塗り。 */
+    clear_target(0xFF102030u);
+    brush = CreateSolidBrush(0x00332211u);
+    line("get dc", SLOT(CALL1, surface, SURFACE9_GET_DC)(surface, (DWORD)&dc));
+    FillRect((HDC)dc, &box, brush);
+    line("clear with dc", SLOT(CALL6, dev, DEVICE9_CLEAR)(dev, 0, 0, 1, 0xFF445566u, 0x3F800000u, 0));
+    FillRect((HDC)dc, &later, brush);
+    line("pixel", GetPixel((HDC)dc, 1, 1));
+    line("pixel", GetPixel((HDC)dc, 10, 10));
+    line("release dc", SLOT(CALL1, surface, SURFACE9_RELEASE_DC)(surface, dc));
+    DeleteObject(brush);
+    look("dc mixed", surface);
+    SLOT(CALL2, dev, DEVICE9_SET_RENDER_TARGET)(dev, 0, (DWORD)target);
+    d3d_release("surface.release", surface);
+}
+
 static void pitches(void) {
     static const DWORD widths[] = {1, 2, 3, 5, 6, 9, 17, 33};
     static const DWORD formats[] = {D3DFMT_X8R8G8B8, 23u /* R5G6B5 */};
@@ -236,6 +293,7 @@ void entry(void) {
     contexts();
     shapes();
     pitches();
+    mix();
     d3d_release("copy.release", copies[0]);
     d3d_release("copy.release", copies[1]);
     close_device();
