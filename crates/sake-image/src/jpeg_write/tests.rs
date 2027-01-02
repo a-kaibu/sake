@@ -1,6 +1,8 @@
 use proptest::prelude::*;
 
 use super::dct::transform;
+use super::plane::{At, components};
+use super::tables::Quantizer;
 use super::*;
 
 /// 測ったプログラム (wicjpga) の画素: 0 は 0x80、1 は位置の式、2 は線形合同法の乱数。
@@ -83,5 +85,26 @@ proptest! {
         let mut decoder = zune_jpeg::JpegDecoder::new(zune_jpeg::zune_core::bytestream::ZCursor::new(&made));
         let decoded = decoder.decode().expect("読める");
         prop_assert!(decoded.iter().all(|&value| value.abs_diff(base) <= 2));
+    }
+}
+
+proptest! {
+    /// 一色の面のブロックは直流だけを持ち、絵の掛からないブロックは隣のブロックと同じ直流になる。
+    #[test]
+    fn a_flat_picture_has_only_dc(width in 1_u32..40, height in 1_u32..40, level: u8) {
+        let header = Header { width, height, pixels: Pixels::Gray };
+        let rows = vec![level; usize::try_from(width.saturating_mul(height)).expect("長さ")];
+        let parts = components(&header, &rows);
+        let part = parts.first().expect("面");
+        prop_assert_eq!((parts.len(), part.sampling(false), part.quantizer.id()), (1, 0x11, 0));
+        let [dc, ac @ ..] = part.coefficients(At { x: 0, y: 0 });
+        prop_assert!(ac.iter().all(|&value| value == 0));
+        let beyond = part.coefficients(At { x: width.div_ceil(8), y: height.div_ceil(8) });
+        prop_assert_eq!(beyond.first().copied(), Some(dc));
+        let steps: Vec<u8> = Quantizer::Luma.zigzag().collect();
+        let (mut sorted, mut all) = (steps.clone(), Quantizer::Luma.steps().to_vec());
+        sorted.sort_unstable();
+        all.sort_unstable();
+        prop_assert_eq!(sorted, all);
     }
 }

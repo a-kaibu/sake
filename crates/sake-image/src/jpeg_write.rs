@@ -13,7 +13,7 @@ mod tests;
 use sake_num::host_len;
 
 use self::entropy::Entropy;
-use self::plane::{Component, components};
+use self::plane::{At, Component, components};
 use self::tables::{CHROMA_AC, CHROMA_DC, Huffman, LUMA_AC, LUMA_DC, Quantizer};
 
 /// 渡す画素の並び。
@@ -117,7 +117,7 @@ pub fn file(header: &Header, rows: &[u8]) -> Option<Vec<u8>> {
                 let across = if parts.len() > 1 && part.quantizer == Quantizer::Luma { 2_u32 } else { 1 };
                 for down in 0..across {
                     for right in 0..across {
-                        let block = [x.saturating_mul(across).saturating_add(right), y.saturating_mul(across).saturating_add(down)];
+                        let block = At { x: x.saturating_mul(across).saturating_add(right), y: y.saturating_mul(across).saturating_add(down) };
                         entropy.block(&mut out, index, part.quantizer, part.coefficients(block));
                     }
                 }

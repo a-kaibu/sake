@@ -6,6 +6,15 @@ use super::dct::{Block, forward};
 use super::tables::Quantizer;
 use super::{Header, Pixels};
 
+/// ブロックの位置。
+#[derive(Clone, Copy, Debug)]
+pub(super) struct At {
+    /// 左から何番目か。
+    pub x: u32,
+    /// 上から何番目か。
+    pub y: u32,
+}
+
 /// 一つの成分の面。
 pub(super) struct Component {
     /// 横のバイト数 (8 の倍数)。
@@ -26,7 +35,7 @@ impl Component {
 
     /// 横 `x`・縦 `y` 番目のブロックの量子化した係数。絵の掛からないブロックは、MCU の中で直前に書いたブロックの直流だけを持つ:
     /// 右にはみ出せば左のブロック、下にはみ出せば上の段の右端のブロック。
-    pub fn coefficients(&self, [x, y]: [u32; 2]) -> Block {
+    pub fn coefficients(&self, At { x, y }: At) -> Block {
         let [across, down] = self.blocks;
         // はみ出すのは、MCU が横 2 ブロックの明るさだけ。
         let from = if y < down { x } else { x | 1 };

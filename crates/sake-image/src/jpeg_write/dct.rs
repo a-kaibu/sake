@@ -17,14 +17,15 @@ const fn descale(value: i32, bits: u32) -> i32 {
     value.wrapping_add(1 << bits.wrapping_sub(1)) >> bits
 }
 
+/// 和と差。
+const fn butterfly((a, b): (i32, i32)) -> (i32, i32) {
+    (a.wrapping_add(b), a.wrapping_sub(b))
+}
+
 /// 一次元の 8 点の DCT。`scale` は偶数番の 0 と 4 の値の扱い、`bits` はその他の落とすビット数。
 fn pass([a0, a1, a2, a3, a4, a5, a6, a7]: [i32; 8], even: impl Fn(i32) -> i32, bits: u32) -> [i32; 8] {
-    let (s0, d0) = (a0.wrapping_add(a7), a0.wrapping_sub(a7));
-    let (s1, d1) = (a1.wrapping_add(a6), a1.wrapping_sub(a6));
-    let (s2, d2) = (a2.wrapping_add(a5), a2.wrapping_sub(a5));
-    let (s3, d3) = (a3.wrapping_add(a4), a3.wrapping_sub(a4));
-    let (t10, t13) = (s0.wrapping_add(s3), s0.wrapping_sub(s3));
-    let (t11, t12) = (s1.wrapping_add(s2), s1.wrapping_sub(s2));
+    let [(s0, d0), (s1, d1), (s2, d2), (s3, d3)] = [(a0, a7), (a1, a6), (a2, a5), (a3, a4)].map(butterfly);
+    let [(t10, t13), (t11, t12)] = [(s0, s3), (s1, s2)].map(butterfly);
     let z1 = times(t12.wrapping_add(t13), 4433);
     let o2 = descale(z1.wrapping_add(times(t13, 6270)), bits);
     let o6 = descale(z1.wrapping_add(times(t12, -15137)), bits);
