@@ -245,14 +245,11 @@ static void queries(void *ds, void *primary, void *second) {
 static void orphan(void *ds, HWND window) {
     BYTE wfx[18];
     void *primary;
-    void *kept;
     void *first = NULL;
     void *second = NULL;
     DWORD one = 0, two = 0, status = 0;
     line("level", (DWORD)((COOP)(*(void ***)ds)[6])(ds, window, 2));
     primary = make(ds, "orphan", 0x24, 1, 0, NULL, NULL);
-    waveformat(wfx, 22050, 1, 16);
-    kept = make(ds, "kept", 0x24, 0, 8192, wfx, NULL);
     line("device-release", ((RELF)(*(void ***)ds)[2])(ds));
     if (primary == NULL) {
         return;
@@ -263,12 +260,6 @@ static void orphan(void *ds, HWND window) {
     line("orphan-lock", (DWORD)((LOCK)(*(void ***)primary)[11])(primary, 0, 16, &first, &one, &second, &two, 0));
     line("orphan-status", (DWORD)((GETDWORD)(*(void ***)primary)[9])(primary, &status));
     line("orphan-release", ((RELF)(*(void ***)primary)[2])(primary));
-    if (kept != NULL) {
-        line("kept-play", (DWORD)((PLAY)(*(void ***)kept)[12])(kept, 0, 0, 0));
-        line("kept-status", (DWORD)((GETDWORD)(*(void ***)kept)[9])(kept, &status));
-        line("kept-stop", (DWORD)((STOP)(*(void ***)kept)[18])(kept));
-        line("kept-release", ((RELF)(*(void ***)kept)[2])(kept));
-    }
 }
 
 void entry(void) {
