@@ -112,7 +112,7 @@ impl Reader {
 mod tests {
     use proptest::prelude::*;
 
-    use super::{Form, Operand, Reader, Recipe, Stage, Tokens};
+    use super::{Class, Form, Operand, Reader, Recipe, Stage, Tokens};
 
     proptest! {
         #[test]

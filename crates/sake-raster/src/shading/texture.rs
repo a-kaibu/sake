@@ -20,9 +20,12 @@ pub(in crate::shading) use self::mixing::Mixed;
 use self::mixing::across_from_step;
 
 mod kinds;
+mod taking;
 
-pub use self::kinds::{Octets, Reduction, Surfaces, Texels, Texture, Reach, Sampler, Wide};
-pub(in crate::shading) use self::kinds::{Blend, Stack};
+pub use self::kinds::{Octets, Surfaces, Texels, Texture, Wide};
+pub use self::taking::{Reduction, Reach, Sampler};
+pub(in crate::shading) use self::kinds::Stack;
+pub(in crate::shading) use self::taking::Blend;
 
 mod volume;
 
