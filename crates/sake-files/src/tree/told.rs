@@ -22,6 +22,8 @@ pub enum Told {
     Locks,
     /// `/proc/<番号>/fdinfo/<記述子>`。
     Descriptor(Process, i32),
+    /// 始めのスタックに置いた補助ベクトル (`/proc/<番号>/auxv`)。
+    AuxiliaryVector(Process),
     /// プロセスのアドレス空間 (`/proc/<番号>/mem`)。読み書きの位置は番地で、内容は持たず、OS の層が空間を読み書きする。
     AddressSpace(Process),
     /// `/proc/sysvipc` の下の一覧。

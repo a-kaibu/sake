@@ -8,7 +8,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
 use kome::{Kernel, Limits, ProcessId};
-use sake_core::host::{Clock, Console, Control, StorageError};
+use sake_core::host::{Clock, Console, Control};
 use sake_mem::guest::len64;
 use sake_files::store::Store;
 use sake_process::abort::Abort;
@@ -29,14 +29,13 @@ use sake_linux_core::futex::{Key, Order, Wake};
 use sake_linux_core::system::Load;
 use sake_linux_core::stat::{self, Activity, Life, Status};
 use sake_linux_core::status::{self, Report};
-use sake_linux_core::schedule::{self, Exit};
+use sake_linux_core::schedule;
 use sake_linux_core::priority::Holder;
 use crate::end::{Case, End, Signal, Unsupported, state};
 use crate::input::Input;
 use crate::machine::{Beginning, Machine};
 use crate::mman::{Layout, ProcessMemory};
-use crate::errno::Errno;
-use crate::signals::{Cause, ProcessSignals, Queue, Sent, Signals};
+use crate::signals::Signals;
 use crate::stack::{self, Contents, Room};
 use crate::thread::{ProcessState, Thread};
 use crate::usage::TICK_NANOS;
@@ -70,6 +69,9 @@ mod dying;
 mod options;
 mod report;
 mod init;
+mod answers;
+use self::answers::{exit, hear};
+pub(crate) use self::answers::{broken, failure};
 pub use self::options::{Options, Progress, Outcome};
 pub(crate) use self::options::Memories;
 use crate::run::table::{Lease, Pending, Placed, Strand, Table};
@@ -97,6 +99,8 @@ pub struct Processes<M: Machine> {
     futexes: Futexes,
     /// System V IPC の列と組。
     ipc: Ipc,
+    /// PID の名前空間。
+    pids: sake_linux_core::pidns::Spaces,
     /// ファイルを映す `MAP_SHARED` の内容。
     pages: crate::pagecache::PageCache,
     notify: calls::Notifiers,
@@ -217,7 +221,7 @@ impl<M: Machine> Processes<M> {
         process.started = host.now().nanos();
         let load = Load::new(process.started);
         let tasks = Table::of(first, process, Strand { placed, own, signals: Signals::default(), lease: Lease::Own });
-        Ok(Processes { machine, tasks, layouts, futexes: Futexes::new(options.order), ipc: Ipc::default(), pages: crate::pagecache::PageCache::default(), notify: calls::Notifiers::default(), rings: calls::Rings::default(), listeners: sake_linux_core::seccomp::Listeners::default(), turns: options.turns, serials: 1, seconds: 0, running: first, used: 0, first, outer: outer(contents.identity), outsiders: outsiders(contents.identity), mourned: Vec::new(), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
+        Ok(Processes { machine, tasks, layouts, futexes: Futexes::new(options.order), ipc: Ipc::default(), pids: sake_linux_core::pidns::Spaces::default(), pages: crate::pagecache::PageCache::default(), notify: calls::Notifiers::default(), rings: calls::Rings::default(), listeners: sake_linux_core::seccomp::Listeners::default(), turns: options.turns, serials: 1, seconds: 0, running: first, used: 0, first, outer: outer(contents.identity), outsiders: outsiders(contents.identity), mourned: Vec::new(), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
     }
 
     /// 次の番地の使い方の通し番号。
@@ -256,45 +260,4 @@ fn place<I: Input, M: Machine>(memories: &mut Memories<'_, M::Region>, input: &m
     let thread = memory.space.thread()?;
     let cpu = M::start(Beginning { entry: start.first, pointer: stack.pointer })?;
     Ok(Placed { cpu, process, thread })
-}
-
-/// 子が止まったか続いたことの SIGCHLD を、`signals` が望めば残す。
-fn hear(handlers: &mut ProcessSignals, signals: &mut Signals, cause: Cause) {
-    if handlers.hears_stops() {
-        // (SIGCHLD の既定は無視なので、送って終わることは無い)
-        match signals.send(handlers, Signal::CHILD, cause, Queue::Process) {
-            Sent::Ends | Sent::Passed | Sent::Full => {}
-        }
-    }
-}
-
-/// 親に伝わる終わり方。
-///
-/// # 契約
-/// - 拒む: プロセスの終わりでなければ内部の状態の誤り
-/// - 後: 終了コードかシグナル @test(processes_behave_like_linux)
-const fn exit(end: &End) -> Result<Exit, End> {
-    match end {
-        End::Exited(code) => Ok(Exit::Code(*code)),
-        End::Signaled(signal) => Ok(Exit::Signal(*signal)),
-        End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::Aborted(_) | End::Host(_) => Err(state("プロセスの終わりでない終わり方")),
-    }
-}
-
-/// レジスタへ戻す、失敗の答え。
-pub(crate) fn failure(errno: Errno) -> u64 {
-    u64::from(errno.number()).wrapping_neg()
-}
-
-/// ゲストへ返す答えの無い所 (プログラムを置く、作った内容を置く、プロセスを写し終える) で、ファイルの操作が失敗した理由。
-///
-/// # 契約
-/// - 後: 置き場所の失敗 (空きの不足と入出力) はホストの失敗。他は内部の状態の誤り @test(sake-linux::dst cat)
-pub(crate) const fn broken(failure: sake_files::Failure) -> End {
-    use sake_files::{Failure, Refusal};
-    match failure {
-        Failure::Refused(Refusal::Io | Refusal::NoSpace) => End::Host(StorageError::Failed),
-        Failure::Broken(what) => state(what),
-        Failure::Refused(_) | Failure::Unmeasured(_) | Failure::Unnamed(_) => state("プロセスのファイル"),
-    }
 }

@@ -10,21 +10,21 @@ const PAGE: u64 = 4096;
 /// 登録を頼まれた輪 (`struct io_uring_buf_reg`)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Asking {
-    /// 輪の番地。
-    pub address: u64,
+    /// 輪のメモリ。
+    pub backing: Backing,
     /// 要素の数。
     pub entries: u16,
     /// 組。
     pub group: u16,
 }
 
-/// 受け付けない理由。
+/// 輪のメモリを持つ側。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Rejection {
-    /// この誤りで返る。
-    Errno(Errno),
-    /// Linux は受け付けるが、sake の持たない指定 (`IOU_PBUF_RING_MMAP`)。
-    Unheld,
+pub enum Backing {
+    /// プログラムが番地で渡した。
+    Given(u64),
+    /// カーネルが取り、`mmap` で見せる (`IOU_PBUF_RING_MMAP`)。
+    Kernel,
 }
 
 /// `struct io_uring_buf_reg` の欄。
@@ -45,44 +45,42 @@ fn fields(bytes: &[u8; 40]) -> Fields {
 /// 登録の引数を確かめる。
 ///
 /// # 契約
-/// - 拒む: 予約の欄・知らない旗・揃わない番地・2 の冪でないか 65536 以上の数は EINVAL、番地が 0 なら EFAULT、
-///   `IOU_PBUF_RING_MMAP` は持たない
-/// - 後: 頼まれた番地と数と組 @test(sake-linux-core uring::tests::providing::ring_registrations_are_checked_as_linux_does)
+/// - 拒む: 予約の欄・知らない旗・揃わない番地・2 の冪でないか 65536 以上の数は EINVAL、番地を渡すなら 0 は EFAULT、
+///   `IOU_PBUF_RING_MMAP` で番地を渡せば EINVAL
+/// - 後: 頼まれたメモリと数と組 @test(sake-linux-core uring::tests::rings::ring_registrations_are_checked_as_linux_does)
 ///
 /// # Errors
 ///
 /// 上の条件。
-pub fn admits_ring(bytes: &[u8; 40]) -> Result<Asking, Rejection> {
+pub fn admits_ring(bytes: &[u8; 40]) -> Result<Asking, Errno> {
     let Fields { address, entries, group, flags, reserved } = fields(bytes);
-    let invalid = Rejection::Errno(Errno::Invalid);
     if reserved || flags & !MMAP != 0 {
-        return Err(invalid);
+        return Err(Errno::Invalid);
     }
-    if flags & MMAP == 0 {
+    let backing = if flags & MMAP == 0 {
         if address == 0 {
-            return Err(Rejection::Errno(Errno::BadAddress));
+            return Err(Errno::BadAddress);
         }
         if !address.is_multiple_of(PAGE) {
-            return Err(invalid);
+            return Err(Errno::Invalid);
         }
-    } else if address != 0 {
-        return Err(invalid);
-    }
-    let entries = match u16::try_from(entries) {
-        Ok(entries) if entries.is_power_of_two() => entries,
-        Ok(_) | Err(_) => return Err(invalid),
+        Backing::Given(address)
+    } else if address == 0 {
+        Backing::Kernel
+    } else {
+        return Err(Errno::Invalid);
     };
-    if flags & MMAP != 0 {
-        return Err(Rejection::Unheld);
+    match u16::try_from(entries) {
+        Ok(entries) if entries.is_power_of_two() => Ok(Asking { backing, entries, group }),
+        Ok(_) | Err(_) => Err(Errno::Invalid),
     }
-    Ok(Asking { address, entries, group })
 }
 
 /// 登録を解く引数の組。
 ///
 /// # 契約
 /// - 拒む: 予約の欄か旗があれば EINVAL
-/// - 後: 頼まれた組 @test(sake-linux-core uring::tests::providing::ring_registrations_are_checked_as_linux_does)
+/// - 後: 頼まれた組 @test(sake-linux-core uring::tests::rings::ring_registrations_are_checked_as_linux_does)
 ///
 /// # Errors
 ///
@@ -96,7 +94,7 @@ pub fn asked_group(bytes: &[u8; 40]) -> Result<u16, Errno> {
 ///
 /// # 契約
 /// - 拒む: 予約の欄があれば EINVAL、16 ビットを超える組は ENOENT
-/// - 後: 頼まれた組 @test(sake-linux-core uring::tests::providing::ring_registrations_are_checked_as_linux_does)
+/// - 後: 頼まれた組 @test(sake-linux-core uring::tests::rings::ring_registrations_are_checked_as_linux_does)
 ///
 /// # Errors
 ///

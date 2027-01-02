@@ -42,6 +42,11 @@ const _: () = assert!(PAGE == 4096, "表の一項目は 4 KiB の頁");
 pub(crate) const IN_PAGE: u32 = PAGE - 1;
 /// 項目の番号のビット (頁の番号の下位)。
 const SLOT_MASK: u32 = sake_guestmem::tlb::TLB_SLOTS - 1;
+/// 番地を左へずらして項目の番号より上のビットを落とす量。
+const SLOT_UP: u32 = 32 - sake_guestmem::PAGE_BITS - SLOT_MASK.count_ones();
+/// そのあと右へずらして、項目の番号だけを残す量。
+const SLOT_DOWN: u32 = 32 - SLOT_MASK.count_ones();
+const _: () = assert!(sake_guestmem::tlb::TLB_SLOTS.is_power_of_two(), "項目の番号は頁の番号の下位のビット");
 
 /// `env.guest` (記憶 1) の読み書きの即値。
 pub(crate) fn guest(offset: u32, align: u32) -> MemArg {

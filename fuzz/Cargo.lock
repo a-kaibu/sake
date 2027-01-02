@@ -2391,6 +2391,7 @@ dependencies = [
  "sake-text",
  "sake-winapi",
  "sake-winfiles",
+ "smallvec",
 ]
 
 [[package]]

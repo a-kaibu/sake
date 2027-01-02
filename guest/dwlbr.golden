@@ -1,0 +1,1502 @@
+dwlbr: start
+factory=0x00000000
+collection=0x00000000
+analyzer=0x00000000
+factory-refs=0x00000000
+again=0x00000000
+same=0x00000000
+analyzer-refs=0x00000002
+query 0 00000000 same=0
+query 1 00000000 same=1
+query 2 00000000 same=1
+query 3 00000000 same=1
+second-release=0x00000000
+plain 0 1 chunk=1
+  source text 0
+  source text 1
+ hr=00000000 sets=1 02
+plain 0 2 chunk=1
+  source text 0
+  source text 0
+  source text 1
+  source text 1
+  source text 1
+  source text 2
+ hr=00000000 sets=1 0a 02
+plain 0 3 chunk=1
+  source text 0
+  source text 0
+  source text 1
+  source text 1
+  source text 2
+  source text 2
+  source text 2
+  source text 3
+ hr=00000000 sets=1 0a 0a 02
+plain 0 4 chunk=1
+  source text 0
+  source text 0
+  source text 1
+  source text 1
+  source text 2
+  source text 2
+  source text 3
+  source text 3
+  source text 3
+  source text 4
+ hr=00000000 sets=1 0a 0a 0a 02
+plain 0 5 chunk=1
+  source text 0
+  source text 0
+  source text 1
+  source text 1
+  source text 2
+  source text 2
+  source text 3
+  source text 3
+  source text 4
+  source text 4
+  source text 4
+  source text 5
+ hr=00000000 sets=1 0a 0a 0a 0a 02
+plain 0 6 chunk=1
+  source text 0
+  source text 0
+  source text 1
+  source text 1
+  source text 2
+  source text 2
+  source text 3
+  source text 3
+  source text 4
+  source text 4
+  source text 5
+  source text 5
+  source text 5
+  source text 6
+ hr=00000000 sets=1 0a 0a 0a 0a 0a 02
+plain 0 7 chunk=1
+  source text 0
+  source text 0
+  source text 1
+  source text 1
+  source text 2
+  source text 2
+  source text 3
+  source text 3
+  source text 4
+  source text 4
+  source text 5
+  source text 5
+  source text 6
+  source text 6
+  source text 6
+  source text 7
+ hr=00000000 sets=1 0a 0a 0a 0a 0a 0a 06
+plain 0 1 chunk=2
+  source text 0
+  source text 1
+ hr=00000000 sets=1 02
+plain 0 2 chunk=2
+  source text 0
+  source text 2
+ hr=00000000 sets=1 0a 02
+plain 0 3 chunk=2
+  source text 0
+  source text 0
+  source text 1
+  source text 2
+  source text 3
+ hr=00000000 sets=1 0a 0a 02
+plain 0 4 chunk=2
+  source text 0
+  source text 0
+  source text 1
+  source text 2
+  source text 3
+  source text 4
+ hr=00000000 sets=1 0a 0a 0a 02
+plain 0 5 chunk=2
+  source text 0
+  source text 0
+  source text 1
+  source text 2
+  source text 3
+  source text 4
+  source text 5
+ hr=00000000 sets=1 0a 0a 0a 0a 02
+plain 0 6 chunk=2
+  source text 0
+  source text 0
+  source text 1
+  source text 2
+  source text 3
+  source text 4
+  source text 5
+  source text 6
+ hr=00000000 sets=1 0a 0a 0a 0a 0a 02
+plain 0 7 chunk=2
+  source text 0
+  source text 0
+  source text 1
+  source text 2
+  source text 3
+  source text 4
+  source text 5
+  source text 6
+  source text 6
+  source text 7
+ hr=00000000 sets=1 0a 0a 0a 0a 0a 0a 06
+plain 0 1 chunk=3
+  source text 0
+  source text 1
+ hr=00000000 sets=1 02
+plain 0 2 chunk=3
+  source text 0
+  source text 2
+ hr=00000000 sets=1 0a 02
+plain 0 3 chunk=3
+  source text 0
+  source text 3
+ hr=00000000 sets=1 0a 0a 02
+plain 0 4 chunk=3
+  source text 0
+  source text 0
+  source text 2
+  source text 4
+ hr=00000000 sets=1 0a 0a 0a 02
+plain 0 5 chunk=3
+  source text 0
+  source text 0
+  source text 2
+  source text 4
+  source text 5
+ hr=00000000 sets=1 0a 0a 0a 0a 02
+plain 0 6 chunk=3
+  source text 0
+  source text 0
+  source text 2
+  source text 4
+  source text 6
+ hr=00000000 sets=1 0a 0a 0a 0a 0a 02
+plain 0 7 chunk=3
+  source text 0
+  source text 0
+  source text 2
+  source text 4
+  source text 6
+  source text 6
+  source text 7
+ hr=00000000 sets=1 0a 0a 0a 0a 0a 0a 06
+plain 0 1 chunk=4
+  source text 0
+  source text 1
+ hr=00000000 sets=1 02
+plain 0 2 chunk=4
+  source text 0
+  source text 2
+ hr=00000000 sets=1 0a 02
+plain 0 3 chunk=4
+  source text 0
+  source text 3
+ hr=00000000 sets=1 0a 0a 02
+plain 0 4 chunk=4
+  source text 0
+  source text 4
+ hr=00000000 sets=1 0a 0a 0a 02
+plain 0 5 chunk=4
+  source text 0
+  source text 0
+  source text 3
+  source text 5
+ hr=00000000 sets=1 0a 0a 0a 0a 02
+plain 0 6 chunk=4
+  source text 0
+  source text 0
+  source text 3
+  source text 6
+ hr=00000000 sets=1 0a 0a 0a 0a 0a 02
+plain 0 7 chunk=4
+  source text 0
+  source text 0
+  source text 3
+  source text 6
+  source text 6
+  source text 7
+ hr=00000000 sets=1 0a 0a 0a 0a 0a 0a 06
+plain 0 1 chunk=5
+  source text 0
+  source text 1
+ hr=00000000 sets=1 02
+plain 0 2 chunk=5
+  source text 0
+  source text 2
+ hr=00000000 sets=1 0a 02
+plain 0 3 chunk=5
+  source text 0
+  source text 3
+ hr=00000000 sets=1 0a 0a 02
+plain 0 4 chunk=5
+  source text 0
+  source text 4
+ hr=00000000 sets=1 0a 0a 0a 02
+plain 0 5 chunk=5
+  source text 0
+  source text 5
+ hr=00000000 sets=1 0a 0a 0a 0a 02
+plain 0 6 chunk=5
+  source text 0
+  source text 0
+  source text 4
+  source text 6
+ hr=00000000 sets=1 0a 0a 0a 0a 0a 02
+plain 0 7 chunk=5
+  source text 0
+  source text 0
+  source text 4
+  source text 6
+  source text 6
+  source text 7
+ hr=00000000 sets=1 0a 0a 0a 0a 0a 0a 06
+pairend 0 1 chunk=1
+  source text 0
+  source text 1
+ hr=00000000 sets=1 02
+pairend 0 2 chunk=1
+  source text 0
+  source text 0
+  source text 1
+  source text 1
+  source text 1
+  source text 2
+ hr=00000000 sets=1 0a 02
+pairend 0 3 chunk=1
+  source text 0
+  source text 0
+  source text 1
+  source text 1
+  source text 2
+  source text 2
+  source text 2
+  source text 3
+ hr=00000000 sets=1 0a 0a 02
+pairend 0 4 chunk=1
+  source text 0
+  source text 0
+  source text 1
+  source text 1
+  source text 2
+  source text 2
+  source text 3
+  source text 3
+  source text 3
+  source text 4
+ hr=00000000 sets=1 0a 0a 0a 02
+pairend 0 5 chunk=1
+  source text 0
+  source text 0
+  source text 1
+  source text 1
+  source text 2
+  source text 2
+  source text 3
+  source text 3
+  source text 4
+  source text 4
+  source text 5
+ hr=00000000 sets=1 0a 0a 06 09 06
+pairend 0 1 chunk=2
+  source text 0
+  source text 1
+ hr=00000000 sets=1 02
+pairend 0 2 chunk=2
+  source text 0
+  source text 2
+ hr=00000000 sets=1 0a 02
+pairend 0 3 chunk=2
+  source text 0
+  source text 0
+  source text 1
+  source text 2
+  source text 3
+ hr=00000000 sets=1 0a 0a 02
+pairend 0 4 chunk=2
+  source text 0
+  source text 0
+  source text 1
+  source text 2
+  source text 3
+  source text 4
+ hr=00000000 sets=1 0a 0a 0a 02
+pairend 0 5 chunk=2
+  source text 0
+  source text 0
+  source text 1
+  source text 2
+  source text 3
+  source text 4
+  source text 5
+ hr=00000000 sets=1 0a 0a 06 09 06
+pairend 0 1 chunk=3
+  source text 0
+  source text 1
+ hr=00000000 sets=1 02
+pairend 0 2 chunk=3
+  source text 0
+  source text 2
+ hr=00000000 sets=1 0a 02
+pairend 0 3 chunk=3
+  source text 0
+  source text 3
+ hr=00000000 sets=1 0a 0a 02
+pairend 0 4 chunk=3
+  source text 0
+  source text 0
+  source text 2
+  source text 4
+ hr=00000000 sets=1 0a 0a 0a 02
+pairend 0 5 chunk=3
+  source text 0
+  source text 0
+  source text 2
+  source text 4
+  source text 5
+ hr=00000000 sets=1 0a 0a 06 09 06
+pairend 0 1 chunk=4
+  source text 0
+  source text 1
+ hr=00000000 sets=1 02
+pairend 0 2 chunk=4
+  source text 0
+  source text 2
+ hr=00000000 sets=1 0a 02
+pairend 0 3 chunk=4
+  source text 0
+  source text 3
+ hr=00000000 sets=1 0a 0a 02
+pairend 0 4 chunk=4
+  source text 0
+  source text 4
+ hr=00000000 sets=1 0a 0a 0a 02
+pairend 0 5 chunk=4
+  source text 0
+  source text 0
+  source text 3
+  source text 4
+  source text 5
+ hr=00000000 sets=1 0a 0a 06 09 06
+pairend 0 1 chunk=5
+  source text 0
+  source text 1
+ hr=00000000 sets=1 02
+pairend 0 2 chunk=5
+  source text 0
+  source text 2
+ hr=00000000 sets=1 0a 02
+pairend 0 3 chunk=5
+  source text 0
+  source text 3
+ hr=00000000 sets=1 0a 0a 02
+pairend 0 4 chunk=5
+  source text 0
+  source text 4
+ hr=00000000 sets=1 0a 0a 0a 02
+pairend 0 5 chunk=5
+  source text 0
+  source text 5
+ hr=00000000 sets=1 0a 0a 06 09 06
+pairmid 0 1 chunk=1
+  source text 0
+  source text 1
+ hr=00000000 sets=1 02
+pairmid 0 2 chunk=1
+  source text 0
+  source text 0
+  source text 1
+  source text 1
+  source text 1
+  source text 2
+ hr=00000000 sets=1 0a 02
+pairmid 0 3 chunk=1
+  source text 0
+  source text 0
+  source text 1
+  source text 1
+  source text 2
+  source text 2
+  source text 3
+ hr=00000000 sets=1 06 09 02
+pairmid 0 4 chunk=1
+  source text 0
+  source text 0
+  source text 1
+  source text 1
+  source text 2
+  source text 2
+  source text 3
+  source text 3
+  source text 3
+  source text 4
+ hr=00000000 sets=1 06 09 06 01
+pairmid 0 5 chunk=1
+  source text 0
+  source text 0
+  source text 1
+  source text 1
+  source text 2
+  source text 2
+  source text 3
+  source text 3
+  source text 4
+  source text 4
+  source text 4
+  source text 5
+ hr=00000000 sets=1 06 09 06 09 02
+pairmid 0 6 chunk=1
+  source text 0
+  source text 0
+  source text 1
+  source text 1
+  source text 2
+  source text 2
+  source text 3
+  source text 3
+  source text 4
+  source text 4
+  source text 5
+  source text 5
+  source text 5
+  source text 6
+ hr=00000000 sets=1 06 09 06 09 0a 06
+pairmid 0 1 chunk=2
+  source text 0
+  source text 1
+ hr=00000000 sets=1 02
+pairmid 0 2 chunk=2
+  source text 0
+  source text 2
+ hr=00000000 sets=1 0a 02
+pairmid 0 3 chunk=2
+  source text 0
+  source text 0
+  source text 1
+  source text 2
+  source text 3
+ hr=00000000 sets=1 06 09 02
+pairmid 0 4 chunk=2
+  source text 0
+  source text 0
+  source text 1
+  source text 2
+  source text 3
+  source text 4
+ hr=00000000 sets=1 06 09 06 01
+pairmid 0 5 chunk=2
+  source text 0
+  source text 0
+  source text 1
+  source text 2
+  source text 3
+  source text 4
+  source text 5
+ hr=00000000 sets=1 06 09 06 09 02
+pairmid 0 6 chunk=2
+  source text 0
+  source text 0
+  source text 1
+  source text 2
+  source text 3
+  source text 4
+  source text 5
+  source text 5
+  source text 6
+ hr=00000000 sets=1 06 09 06 09 0a 06
+pairmid 0 1 chunk=3
+  source text 0
+  source text 1
+ hr=00000000 sets=1 02
+pairmid 0 2 chunk=3
+  source text 0
+  source text 2
+ hr=00000000 sets=1 0a 02
+pairmid 0 3 chunk=3
+  source text 0
+  source text 3
+ hr=00000000 sets=1 06 09 02
+pairmid 0 4 chunk=3
+  source text 0
+  source text 0
+  source text 2
+  source text 4
+ hr=00000000 sets=1 06 09 06 01
+pairmid 0 5 chunk=3
+  source text 0
+  source text 0
+  source text 2
+  source text 4
+  source text 5
+ hr=00000000 sets=1 06 09 06 09 02
+pairmid 0 6 chunk=3
+  source text 0
+  source text 0
+  source text 2
+  source text 4
+  source text 5
+  source text 5
+  source text 6
+ hr=00000000 sets=1 06 09 06 09 0a 06
+pairmid 0 1 chunk=4
+  source text 0
+  source text 1
+ hr=00000000 sets=1 02
+pairmid 0 2 chunk=4
+  source text 0
+  source text 2
+ hr=00000000 sets=1 0a 02
+pairmid 0 3 chunk=4
+  source text 0
+  source text 3
+ hr=00000000 sets=1 06 09 02
+pairmid 0 4 chunk=4
+  source text 0
+  source text 4
+ hr=00000000 sets=1 06 09 06 01
+pairmid 0 5 chunk=4
+  source text 0
+  source text 0
+  source text 3
+  source text 5
+ hr=00000000 sets=1 06 09 06 09 02
+pairmid 0 6 chunk=4
+  source text 0
+  source text 0
+  source text 3
+  source text 5
+  source text 5
+  source text 6
+ hr=00000000 sets=1 06 09 06 09 0a 06
+pairmid 0 1 chunk=5
+  source text 0
+  source text 1
+ hr=00000000 sets=1 02
+pairmid 0 2 chunk=5
+  source text 0
+  source text 2
+ hr=00000000 sets=1 0a 02
+pairmid 0 3 chunk=5
+  source text 0
+  source text 3
+ hr=00000000 sets=1 06 09 02
+pairmid 0 4 chunk=5
+  source text 0
+  source text 4
+ hr=00000000 sets=1 06 09 06 01
+pairmid 0 5 chunk=5
+  source text 0
+  source text 5
+ hr=00000000 sets=1 06 09 06 09 02
+pairmid 0 6 chunk=5
+  source text 0
+  source text 0
+  source text 4
+  source text 5
+  source text 5
+  source text 6
+ hr=00000000 sets=1 06 09 06 09 0a 06
+lonehigh 0 1 chunk=1
+  source text 0
+  source text 1
+ hr=00000000 sets=1 02
+lonehigh 0 2 chunk=1
+  source text 0
+  source text 0
+  source text 1
+  source text 1
+  source text 1
+  source text 2
+ hr=00000000 sets=1 0a 02
+lonehigh 0 3 chunk=1
+  source text 0
+  source text 0
+  source text 1
+  source text 1
+  source text 2
+  source text 2
+  source text 2
+  source text 3
+ hr=00000000 sets=1 0a 0a 02
+lonehigh 0 4 chunk=1
+  source text 0
+  source text 0
+  source text 1
+  source text 1
+  source text 2
+  source text 2
+  source text 3
+  source text 3
+  source text 3
+  source text 4
+ hr=00000000 sets=1 0a 0a 0a 06
+lonehigh 0 1 chunk=2
+  source text 0
+  source text 1
+ hr=00000000 sets=1 02
+lonehigh 0 2 chunk=2
+  source text 0
+  source text 2
+ hr=00000000 sets=1 0a 02
+lonehigh 0 3 chunk=2
+  source text 0
+  source text 0
+  source text 1
+  source text 2
+  source text 3
+ hr=00000000 sets=1 0a 0a 02
+lonehigh 0 4 chunk=2
+  source text 0
+  source text 0
+  source text 1
+  source text 2
+  source text 3
+  source text 3
+  source text 4
+ hr=00000000 sets=1 0a 0a 0a 06
+lonehigh 0 1 chunk=3
+  source text 0
+  source text 1
+ hr=00000000 sets=1 02
+lonehigh 0 2 chunk=3
+  source text 0
+  source text 2
+ hr=00000000 sets=1 0a 02
+lonehigh 0 3 chunk=3
+  source text 0
+  source text 3
+ hr=00000000 sets=1 0a 0a 02
+lonehigh 0 4 chunk=3
+  source text 0
+  source text 0
+  source text 2
+  source text 3
+  source text 3
+  source text 4
+ hr=00000000 sets=1 0a 0a 0a 06
+lonehigh 0 1 chunk=4
+  source text 0
+  source text 1
+ hr=00000000 sets=1 02
+lonehigh 0 2 chunk=4
+  source text 0
+  source text 2
+ hr=00000000 sets=1 0a 02
+lonehigh 0 3 chunk=4
+  source text 0
+  source text 3
+ hr=00000000 sets=1 0a 0a 02
+lonehigh 0 4 chunk=4
+  source text 0
+  source text 4
+ hr=00000000 sets=1 0a 0a 0a 06
+lonehigh 0 1 chunk=5
+  source text 0
+  source text 1
+ hr=00000000 sets=1 02
+lonehigh 0 2 chunk=5
+  source text 0
+  source text 2
+ hr=00000000 sets=1 0a 02
+lonehigh 0 3 chunk=5
+  source text 0
+  source text 3
+ hr=00000000 sets=1 0a 0a 02
+lonehigh 0 4 chunk=5
+  source text 0
+  source text 4
+ hr=00000000 sets=1 0a 0a 0a 06
+pairmid 1 5 chunk=1
+  source before 1
+  source text 1
+  source text 1
+  source text 2
+  source text 2
+  source text 3
+  source text 3
+  source text 4
+  source text 4
+  source text 5
+  source text 5
+  source text 5
+  source text 6
+ hr=00000000 sets=1 08 06 09 0a 06
+pairmid 2 4 chunk=1
+  source before 2
+  source text 2
+  source text 2
+  source text 3
+  source text 3
+  source text 4
+  source text 4
+  source text 5
+  source text 5
+  source text 5
+  source text 6
+ hr=00000000 sets=1 08 0a 0a 06
+pairmid 3 3 chunk=1
+  source before 3
+  source text 3
+  source text 3
+  source text 4
+  source text 4
+  source text 5
+  source text 5
+  source text 5
+  source text 6
+ hr=00000000 sets=1 08 0a 06
+pairmid 4 2 chunk=1
+  source before 4
+  source text 4
+  source text 4
+  source text 5
+  source text 5
+  source text 5
+  source text 6
+ hr=00000000 sets=1 08 06
+pairmid 5 1 chunk=1
+  source before 5
+  source text 5
+  source text 6
+ hr=00000000 sets=1 04
+pairmid 1 5 chunk=2
+  source before 1
+  source text 1
+  source text 1
+  source text 2
+  source text 3
+  source text 4
+  source text 5
+  source text 5
+  source text 6
+ hr=00000000 sets=1 08 06 09 0a 06
+pairmid 2 4 chunk=2
+  source before 2
+  source text 2
+  source text 2
+  source text 3
+  source text 4
+  source text 5
+  source text 5
+  source text 6
+ hr=00000000 sets=1 08 0a 0a 06
+pairmid 3 3 chunk=2
+  source before 3
+  source text 3
+  source text 3
+  source text 4
+  source text 5
+  source text 5
+  source text 6
+ hr=00000000 sets=1 08 0a 06
+pairmid 4 2 chunk=2
+  source before 4
+  source text 4
+  source text 6
+ hr=00000000 sets=1 08 06
+pairmid 5 1 chunk=2
+  source before 5
+  source text 5
+  source text 6
+ hr=00000000 sets=1 04
+pairmid 1 5 chunk=3
+  source before 1
+  source text 1
+  source text 1
+  source text 3
+  source text 5
+  source text 5
+  source text 6
+ hr=00000000 sets=1 08 06 09 0a 06
+pairmid 2 4 chunk=3
+  source before 2
+  source text 2
+  source text 2
+  source text 4
+  source text 5
+  source text 5
+  source text 6
+ hr=00000000 sets=1 08 0a 0a 06
+pairmid 3 3 chunk=3
+  source before 3
+  source text 3
+  source text 6
+ hr=00000000 sets=1 08 0a 06
+pairmid 4 2 chunk=3
+  source before 4
+  source text 4
+  source text 6
+ hr=00000000 sets=1 08 06
+pairmid 5 1 chunk=3
+  source before 5
+  source text 5
+  source text 6
+ hr=00000000 sets=1 04
+open 0 1 chunk=0
+ hr=00000000 sets=1 02
+open 0 2 chunk=0
+ hr=00000000 sets=1 0a 12
+open 0 3 chunk=0
+ hr=00000000 sets=1 0a 1a 02
+open 0 4 chunk=0
+ hr=00000000 sets=1 0a 1a 0a 02
+open 0 5 chunk=0
+ hr=00000000 sets=1 0a 1a 0a 0a 12
+open 0 6 chunk=0
+ hr=00000000 sets=1 0a 1a 0a 0a 16 05
+open 1 1 chunk=0
+ hr=00000000 sets=1 10
+open 1 2 chunk=0
+ hr=00000000 sets=1 14 01
+open 1 3 chunk=0
+ hr=00000000 sets=1 14 09 02
+open 1 4 chunk=0
+ hr=00000000 sets=1 14 09 0a 12
+open 1 5 chunk=0
+ hr=00000000 sets=1 14 09 0a 16 05
+open 2 1 chunk=0
+ hr=00000000 sets=1 00
+open 2 2 chunk=0
+ hr=00000000 sets=1 08 02
+open 2 3 chunk=0
+ hr=00000000 sets=1 08 0a 12
+open 2 4 chunk=0
+ hr=00000000 sets=1 08 0a 16 05
+open 3 1 chunk=0
+ hr=00000000 sets=1 00
+open 3 2 chunk=0
+ hr=00000000 sets=1 08 12
+open 3 3 chunk=0
+ hr=00000000 sets=1 08 16 05
+open 4 1 chunk=0
+ hr=00000000 sets=1 10
+open 4 2 chunk=0
+ hr=00000000 sets=1 14 05
+open 5 1 chunk=0
+ hr=00000000 sets=1 04
+crlf 0 1 chunk=0
+ hr=00000000 sets=1 02
+crlf 0 2 chunk=0
+ hr=00000000 sets=1 0a 1e
+crlf 0 3 chunk=0
+ hr=00000000 sets=1 0a 1a 1e
+crlf 0 4 chunk=0
+ hr=00000000 sets=1 0a 1a 1e 03
+crlf 0 5 chunk=0
+ hr=00000000 sets=1 0a 1a 1e 0b 1e
+crlf 0 6 chunk=0
+ hr=00000000 sets=1 0a 1a 1e 0b 1e 07
+crlf 1 1 chunk=0
+ hr=00000000 sets=1 1c
+crlf 1 2 chunk=0
+ hr=00000000 sets=1 18 1e
+crlf 1 3 chunk=0
+ hr=00000000 sets=1 18 1e 03
+crlf 1 4 chunk=0
+ hr=00000000 sets=1 18 1e 0b 1e
+crlf 1 5 chunk=0
+ hr=00000000 sets=1 18 1e 0b 1e 07
+crlf 2 1 chunk=0
+ hr=00000000 sets=1 1c
+crlf 2 2 chunk=0
+ hr=00000000 sets=1 1c 03
+crlf 2 3 chunk=0
+ hr=00000000 sets=1 1c 0b 1e
+crlf 2 4 chunk=0
+ hr=00000000 sets=1 1c 0b 1e 07
+crlf 3 1 chunk=0
+ hr=00000000 sets=1 03
+crlf 3 2 chunk=0
+ hr=00000000 sets=1 0b 1e
+crlf 3 3 chunk=0
+ hr=00000000 sets=1 0b 1e 07
+crlf 4 1 chunk=0
+ hr=00000000 sets=1 1c
+crlf 4 2 chunk=0
+ hr=00000000 sets=1 1c 07
+crlf 5 1 chunk=0
+ hr=00000000 sets=1 07
+mark 0 1 chunk=0
+ hr=00000000 sets=1 02
+mark 0 2 chunk=0
+ hr=00000000 sets=1 0a 02
+mark 0 3 chunk=0
+ hr=00000000 sets=1 0a 0a 12
+mark 0 4 chunk=0
+ hr=00000000 sets=1 0a 0a 16 01
+mark 0 5 chunk=0
+ hr=00000000 sets=1 0a 0a 16 09 06
+mark 1 1 chunk=0
+ hr=00000000 sets=1 00
+mark 1 2 chunk=0
+ hr=00000000 sets=1 08 12
+mark 1 3 chunk=0
+ hr=00000000 sets=1 08 16 01
+mark 1 4 chunk=0
+ hr=00000000 sets=1 08 16 09 06
+mark 2 1 chunk=0
+ hr=00000000 sets=1 10
+mark 2 2 chunk=0
+ hr=00000000 sets=1 14 01
+mark 2 3 chunk=0
+ hr=00000000 sets=1 14 09 06
+mark 3 1 chunk=0
+ hr=00000000 sets=1 00
+mark 3 2 chunk=0
+ hr=00000000 sets=1 08 06
+mark 4 1 chunk=0
+ hr=00000000 sets=1 04
+flags 0 1 chunk=0
+ hr=00000000 sets=1 02
+flags 0 2 chunk=0
+ hr=00000000 sets=1 0a 02
+flags 0 3 chunk=0
+ hr=00000000 sets=1 0a 06 01
+flags 0 4 chunk=0
+ hr=00000000 sets=1 0a 0a 0a 02
+flags 0 5 chunk=0
+ hr=00000000 sets=1 0a 0a 0a 06 01
+flags 0 6 chunk=0
+ hr=00000000 sets=1 0a 0a 0a 0a 0a 02
+flags 0 7 chunk=0
+ hr=00000000 sets=1 0a 0a 0a 0a 0a 06 01
+flags 0 8 chunk=0
+ hr=00000000 sets=1 0a 0a 0a 0a 0a 0a 0a 06
+flags 1 1 chunk=0
+ hr=00000000 sets=1 00
+flags 1 2 chunk=0
+ hr=00000000 sets=1 08 02
+flags 1 3 chunk=0
+ hr=00000000 sets=1 04 09 02
+flags 1 4 chunk=0
+ hr=00000000 sets=1 04 09 06 01
+flags 1 5 chunk=0
+ hr=00000000 sets=1 04 09 0a 0a 02
+flags 1 6 chunk=0
+ hr=00000000 sets=1 04 09 0a 0a 06 01
+flags 1 7 chunk=0
+ hr=00000000 sets=1 04 09 0a 0a 0a 0a 06
+flags 2 1 chunk=0
+ hr=00000000 sets=1 00
+flags 2 2 chunk=0
+ hr=00000000 sets=1 08 02
+flags 2 3 chunk=0
+ hr=00000000 sets=1 08 06 01
+flags 2 4 chunk=0
+ hr=00000000 sets=1 08 0a 0a 02
+flags 2 5 chunk=0
+ hr=00000000 sets=1 08 0a 0a 06 01
+flags 2 6 chunk=0
+ hr=00000000 sets=1 08 0a 0a 0a 0a 06
+flags 3 1 chunk=0
+ hr=00000000 sets=1 00
+flags 3 2 chunk=0
+ hr=00000000 sets=1 08 02
+flags 3 3 chunk=0
+ hr=00000000 sets=1 04 09 02
+flags 3 4 chunk=0
+ hr=00000000 sets=1 04 09 06 01
+flags 3 5 chunk=0
+ hr=00000000 sets=1 04 09 0a 0a 06
+flags 4 1 chunk=0
+ hr=00000000 sets=1 00
+flags 4 2 chunk=0
+ hr=00000000 sets=1 08 02
+flags 4 3 chunk=0
+ hr=00000000 sets=1 08 06 01
+flags 4 4 chunk=0
+ hr=00000000 sets=1 08 0a 0a 06
+flags 5 1 chunk=0
+ hr=00000000 sets=1 00
+flags 5 2 chunk=0
+ hr=00000000 sets=1 08 02
+flags 5 3 chunk=0
+ hr=00000000 sets=1 04 09 06
+flags 6 1 chunk=0
+ hr=00000000 sets=1 00
+flags 6 2 chunk=0
+ hr=00000000 sets=1 08 06
+flags 7 1 chunk=0
+ hr=00000000 sets=1 04
+hyphen 0 1 chunk=0
+ hr=00000000 sets=1 02
+hyphen 0 2 chunk=0
+ hr=00000000 sets=1 0a 02
+hyphen 0 3 chunk=0
+ hr=00000000 sets=1 0a 06 01
+hyphen 0 4 chunk=0
+ hr=00000000 sets=1 0a 06 09 12
+hyphen 0 5 chunk=0
+ hr=00000000 sets=1 0a 06 09 16 01
+hyphen 0 6 chunk=0
+ hr=00000000 sets=1 0a 06 09 16 09 02
+hyphen 0 7 chunk=0
+ hr=00000000 sets=1 0a 06 09 16 09 0a 12
+hyphen 0 8 chunk=0
+ hr=00000000 sets=1 0a 06 09 16 09 0a 16 05
+hyphen 1 1 chunk=0
+ hr=00000000 sets=1 00
+hyphen 1 2 chunk=0
+ hr=00000000 sets=1 04 01
+hyphen 1 3 chunk=0
+ hr=00000000 sets=1 04 09 12
+hyphen 1 4 chunk=0
+ hr=00000000 sets=1 04 09 16 01
+hyphen 1 5 chunk=0
+ hr=00000000 sets=1 04 09 16 09 02
+hyphen 1 6 chunk=0
+ hr=00000000 sets=1 04 09 16 09 0a 12
+hyphen 1 7 chunk=0
+ hr=00000000 sets=1 04 09 16 09 0a 16 05
+hyphen 2 1 chunk=0
+ hr=00000000 sets=1 00
+hyphen 2 2 chunk=0
+ hr=00000000 sets=1 08 12
+hyphen 2 3 chunk=0
+ hr=00000000 sets=1 08 16 01
+hyphen 2 4 chunk=0
+ hr=00000000 sets=1 08 16 09 02
+hyphen 2 5 chunk=0
+ hr=00000000 sets=1 08 16 09 0a 12
+hyphen 2 6 chunk=0
+ hr=00000000 sets=1 08 16 09 0a 16 05
+hyphen 3 1 chunk=0
+ hr=00000000 sets=1 10
+hyphen 3 2 chunk=0
+ hr=00000000 sets=1 14 01
+hyphen 3 3 chunk=0
+ hr=00000000 sets=1 14 09 02
+hyphen 3 4 chunk=0
+ hr=00000000 sets=1 14 09 0a 12
+hyphen 3 5 chunk=0
+ hr=00000000 sets=1 14 09 0a 16 05
+hyphen 4 1 chunk=0
+ hr=00000000 sets=1 00
+hyphen 4 2 chunk=0
+ hr=00000000 sets=1 08 02
+hyphen 4 3 chunk=0
+ hr=00000000 sets=1 08 0a 12
+hyphen 4 4 chunk=0
+ hr=00000000 sets=1 08 0a 16 05
+hyphen 5 1 chunk=0
+ hr=00000000 sets=1 00
+hyphen 5 2 chunk=0
+ hr=00000000 sets=1 08 12
+hyphen 5 3 chunk=0
+ hr=00000000 sets=1 08 16 05
+hyphen 6 1 chunk=0
+ hr=00000000 sets=1 10
+hyphen 6 2 chunk=0
+ hr=00000000 sets=1 14 05
+hyphen 7 1 chunk=0
+ hr=00000000 sets=1 04
+dash 0 1 chunk=0
+ hr=00000000 sets=1 02
+dash 0 2 chunk=0
+ hr=00000000 sets=1 06 01
+dash 0 3 chunk=0
+ hr=00000000 sets=1 06 09 12
+dash 0 4 chunk=0
+ hr=00000000 sets=1 06 09 1a 02
+dash 0 5 chunk=0
+ hr=00000000 sets=1 06 09 1a 06 05
+dash 1 1 chunk=0
+ hr=00000000 sets=1 00
+dash 1 2 chunk=0
+ hr=00000000 sets=1 08 12
+dash 1 3 chunk=0
+ hr=00000000 sets=1 08 1a 02
+dash 1 4 chunk=0
+ hr=00000000 sets=1 08 1a 06 05
+dash 2 1 chunk=0
+ hr=00000000 sets=1 10
+dash 2 2 chunk=0
+ hr=00000000 sets=1 14 01
+dash 2 3 chunk=0
+ hr=00000000 sets=1 14 05 05
+dash 3 1 chunk=0
+ hr=00000000 sets=1 00
+dash 3 2 chunk=0
+ hr=00000000 sets=1 04 05
+dash 4 1 chunk=0
+ hr=00000000 sets=1 04
+quote 0 1 chunk=0
+ hr=00000000 sets=1 02
+quote 0 2 chunk=0
+ hr=00000000 sets=1 0a 12
+quote 0 3 chunk=0
+ hr=00000000 sets=1 0a 1a 02
+quote 0 4 chunk=0
+ hr=00000000 sets=1 0a 1a 0a 02
+quote 0 5 chunk=0
+ hr=00000000 sets=1 0a 1a 0a 0a 02
+quote 0 6 chunk=0
+ hr=00000000 sets=1 0a 1a 0a 0a 0a 12
+quote 0 7 chunk=0
+ hr=00000000 sets=1 0a 1a 0a 0a 0a 1a 06
+quote 1 1 chunk=0
+ hr=00000000 sets=1 10
+quote 1 2 chunk=0
+ hr=00000000 sets=1 14 01
+quote 1 3 chunk=0
+ hr=00000000 sets=1 14 09 02
+quote 1 4 chunk=0
+ hr=00000000 sets=1 14 09 0a 02
+quote 1 5 chunk=0
+ hr=00000000 sets=1 14 09 0a 0a 12
+quote 1 6 chunk=0
+ hr=00000000 sets=1 14 09 0a 0a 1a 06
+quote 2 1 chunk=0
+ hr=00000000 sets=1 00
+quote 2 2 chunk=0
+ hr=00000000 sets=1 08 02
+quote 2 3 chunk=0
+ hr=00000000 sets=1 08 0a 02
+quote 2 4 chunk=0
+ hr=00000000 sets=1 08 0a 0a 12
+quote 2 5 chunk=0
+ hr=00000000 sets=1 08 0a 0a 1a 06
+quote 3 1 chunk=0
+ hr=00000000 sets=1 00
+quote 3 2 chunk=0
+ hr=00000000 sets=1 08 02
+quote 3 3 chunk=0
+ hr=00000000 sets=1 08 0a 12
+quote 3 4 chunk=0
+ hr=00000000 sets=1 08 0a 1a 06
+quote 4 1 chunk=0
+ hr=00000000 sets=1 00
+quote 4 2 chunk=0
+ hr=00000000 sets=1 08 12
+quote 4 3 chunk=0
+ hr=00000000 sets=1 08 1a 06
+quote 5 1 chunk=0
+ hr=00000000 sets=1 10
+quote 5 2 chunk=0
+ hr=00000000 sets=1 18 06
+quote 6 1 chunk=0
+ hr=00000000 sets=1 04
+number 0 1 chunk=0
+ hr=00000000 sets=1 02
+number 0 2 chunk=0
+ hr=00000000 sets=1 0a 12
+number 0 3 chunk=0
+ hr=00000000 sets=1 0a 16 01
+number 0 4 chunk=0
+ hr=00000000 sets=1 0a 16 09 02
+number 0 5 chunk=0
+ hr=00000000 sets=1 0a 16 09 0a 02
+number 0 6 chunk=0
+ hr=00000000 sets=1 0a 16 09 0a 0a 02
+number 0 7 chunk=0
+ hr=00000000 sets=1 0a 16 09 0a 0a 0a 02
+number 0 8 chunk=0
+ hr=00000000 sets=1 0a 16 09 0a 0a 0a 0a 12
+number 0 9 chunk=0
+ hr=00000000 sets=1 0a 16 09 0a 0a 0a 0a 16 05
+number 1 1 chunk=0
+ hr=00000000 sets=1 10
+number 1 2 chunk=0
+ hr=00000000 sets=1 14 01
+number 1 3 chunk=0
+ hr=00000000 sets=1 14 09 02
+number 1 4 chunk=0
+ hr=00000000 sets=1 14 09 0a 02
+number 1 5 chunk=0
+ hr=00000000 sets=1 14 09 0a 0a 02
+number 1 6 chunk=0
+ hr=00000000 sets=1 14 09 0a 0a 0a 02
+number 1 7 chunk=0
+ hr=00000000 sets=1 14 09 0a 0a 0a 0a 12
+number 1 8 chunk=0
+ hr=00000000 sets=1 14 09 0a 0a 0a 0a 16 05
+number 2 1 chunk=0
+ hr=00000000 sets=1 00
+number 2 2 chunk=0
+ hr=00000000 sets=1 08 02
+number 2 3 chunk=0
+ hr=00000000 sets=1 08 0a 02
+number 2 4 chunk=0
+ hr=00000000 sets=1 08 0a 0a 02
+number 2 5 chunk=0
+ hr=00000000 sets=1 08 0a 0a 0a 02
+number 2 6 chunk=0
+ hr=00000000 sets=1 08 0a 0a 0a 0a 12
+number 2 7 chunk=0
+ hr=00000000 sets=1 08 0a 0a 0a 0a 16 05
+number 3 1 chunk=0
+ hr=00000000 sets=1 00
+number 3 2 chunk=0
+ hr=00000000 sets=1 08 02
+number 3 3 chunk=0
+ hr=00000000 sets=1 08 0a 02
+number 3 4 chunk=0
+ hr=00000000 sets=1 08 0a 0a 02
+number 3 5 chunk=0
+ hr=00000000 sets=1 08 0a 0a 0a 12
+number 3 6 chunk=0
+ hr=00000000 sets=1 08 0a 0a 0a 16 05
+number 4 1 chunk=0
+ hr=00000000 sets=1 00
+number 4 2 chunk=0
+ hr=00000000 sets=1 08 02
+number 4 3 chunk=0
+ hr=00000000 sets=1 08 0a 02
+number 4 4 chunk=0
+ hr=00000000 sets=1 08 0a 0a 12
+number 4 5 chunk=0
+ hr=00000000 sets=1 08 0a 0a 16 05
+number 5 1 chunk=0
+ hr=00000000 sets=1 00
+number 5 2 chunk=0
+ hr=00000000 sets=1 08 02
+number 5 3 chunk=0
+ hr=00000000 sets=1 08 0a 12
+number 5 4 chunk=0
+ hr=00000000 sets=1 08 0a 16 05
+number 6 1 chunk=0
+ hr=00000000 sets=1 00
+number 6 2 chunk=0
+ hr=00000000 sets=1 08 12
+number 6 3 chunk=0
+ hr=00000000 sets=1 08 16 05
+number 7 1 chunk=0
+ hr=00000000 sets=1 10
+number 7 2 chunk=0
+ hr=00000000 sets=1 14 05
+number 8 1 chunk=0
+ hr=00000000 sets=1 04
+zwsp 0 1 chunk=0
+ hr=00000000 sets=1 02
+zwsp 0 2 chunk=0
+ hr=00000000 sets=1 0a 02
+zwsp 0 3 chunk=0
+ hr=00000000 sets=1 0a 0a 12
+zwsp 0 4 chunk=0
+ hr=00000000 sets=1 0a 0a 1a 12
+zwsp 0 5 chunk=0
+ hr=00000000 sets=1 0a 0a 1a 16 05
+zwsp 1 1 chunk=0
+ hr=00000000 sets=1 00
+zwsp 1 2 chunk=0
+ hr=00000000 sets=1 08 12
+zwsp 1 3 chunk=0
+ hr=00000000 sets=1 08 1a 12
+zwsp 1 4 chunk=0
+ hr=00000000 sets=1 08 1a 16 05
+zwsp 2 1 chunk=0
+ hr=00000000 sets=1 10
+zwsp 2 2 chunk=0
+ hr=00000000 sets=1 18 12
+zwsp 2 3 chunk=0
+ hr=00000000 sets=1 18 16 05
+zwsp 3 1 chunk=0
+ hr=00000000 sets=1 10
+zwsp 3 2 chunk=0
+ hr=00000000 sets=1 14 05
+zwsp 4 1 chunk=0
+ hr=00000000 sets=1 04
+jamo 0 1 chunk=0
+ hr=00000000 sets=1 02
+jamo 0 2 chunk=0
+ hr=00000000 sets=1 0a 02
+jamo 0 3 chunk=0
+ hr=00000000 sets=1 0a 0a 02
+jamo 0 4 chunk=0
+ hr=00000000 sets=1 0a 0a 06 05
+jamo 1 1 chunk=0
+ hr=00000000 sets=1 00
+jamo 1 2 chunk=0
+ hr=00000000 sets=1 08 02
+jamo 1 3 chunk=0
+ hr=00000000 sets=1 08 06 05
+jamo 2 1 chunk=0
+ hr=00000000 sets=1 00
+jamo 2 2 chunk=0
+ hr=00000000 sets=1 04 05
+jamo 3 1 chunk=0
+ hr=00000000 sets=1 04
+before-fails 2 3 chunk=0
+  source before 2
+ hr=80001236 sets=0 ee ee ee
+after-fails 0 5 chunk=0
+  source text 0
+  source text 5
+ hr=80001237 sets=0 ee ee ee ee ee
+huge-position 7 0 chunk=0
+ hr=00000000 sets=0
+sink-fails 0 7 chunk=0
+  source text 0
+  source text 7
+  sink set 0 7
+ hr=80004321 sets=1 0a 0a 0a 0a 0a 0a 06
+sink-false 0 7 chunk=0
+  source text 0
+  source text 7
+  sink set 0 7
+ hr=00000000 sets=1 0a 0a 0a 0a 0a 0a 06
+locale-fails 0 7 chunk=0
+  source text 0
+  source text 7
+  sink set 0 7
+ hr=00000000 sets=1 0a 0a 0a 0a 0a 0a 06
+mixed 0 31 chunk=0
+ hr=00000000 sets=1 0a 0a 0a 16 09 0a 0a 06 09 0a 0a 0a 0a 16 09 0a 0a 16 09 0a 0a 0a 0a 16 09 0a 0a 0a 0a 0a 06
+mixed 0 14 chunk=0
+ hr=00000000 sets=1 0a 1a 16 09 16 09 1a 0a 16 09 16 09 06 05
+mixed 0 20 chunk=0
+ hr=00000000 sets=1 0a 1a 1e 0b 1e 0b 1e 0b 1e 0b 1e 0b 1e 0b 1e 0b 1e 0b 1e 1f
+mixed 0 9 chunk=0
+ hr=00000000 sets=1 0a 0a 26 09 0a 2a 16 09 26
+mixed 0 9 chunk=0
+ hr=00000000 sets=1 06 09 06 05 09 0a 0a 0a 06
+mixed 0 15 chunk=0
+ hr=00000000 sets=1 06 09 06 05 09 06 09 0a 16 09 0a 0a 0a 0a 06
+mixed 0 6 chunk=0
+ hr=00000000 sets=1 0a 0a 0a 0a 0a 06
+mixed 0 34 chunk=0
+ hr=00000000 sets=1 0a 0a 0a 0a 0a 0a 0a 0a 16 09 0a 0a 16 09 0a 0a 0a 0a 0a 0a 0a 0a 06 09 06 09 0a 0a 0a 16 05 09 06 05
+mixed 0 13 chunk=0
+ hr=00000000 sets=1 0a 0a 16 09 0a 0a 0a 0a 0a 1a 0a 16 05
+0000-0000=0a0a0a 0001-0008=0b0a0a 0009-0009=0b1609 000a-000d=0b1e0b 000e-001f=0b0a0a 0020-0020=0b1609 0021-0021=0b0609 0022-0023=0b0a0a 0024-0025=07090a 0026-002a=0b0a0a 002b-002b=07090a 002c-002c=0b0a0a 
+002d-002d=0b0609 002e-002e=0b0a0a 002f-002f=0b0609 0030-003e=0b0a0a 003f-003f=0b0609 0040-005b=0b0a0a 005c-005c=07090a 005d-007b=0b0a0a 007c-007d=0b0609 007e-0084=0b0a0a 0085-0085=0b1e0b 0086-009f=0b0a0a 
+00a0-00a0=0b1a0a 00a1-00a1=0b0a0a 00a2-00a5=07090a 00a6-00ac=0b0a0a 00ad-00ad=0b2609 00ae-00af=0b0a0a 00b0-00b1=07090a 00b2-00b3=0b0a0a 00b4-00b4=07090a 00b5-00ff=0b0a0a 0100-0100=0a0a0a 0101-01ff=0b0a0a 
+0200-0200=0a0a0a 0201-02c7=0b0a0a 02c8-02c8=07090a 02c9-02cb=0b0a0a 02cc-02cc=07090a 02cd-02de=0b0a0a 02df-02df=07090a 02e0-02ff=0b0a0a 0300-0300=0a0a0a 0301-03ff=0b0a0a 0400-0400=0a0a0a 0401-04ff=0b0a0a 
+0500-0500=0a0a0a 0501-0589=0b0a0a 058a-058a=0b0609 058b-058e=0b0a0a 058f-058f=07090a 0590-05bd=0b0a0a 05be-05be=0b0609 05bf-05c5=0b0a0a 05c6-05c6=0b0609 05c7-05ff=0b0a0a 0600-0600=0a0a0a 0601-0608=0b0a0a 
+0609-060b=07090a 060c-061a=0b0a0a 061b-061b=0b0609 061c-061c=0b0a0a 061d-061f=0b0609 0620-0669=0b0a0a 066a-066a=07090a 066b-06d3=0b0a0a 06d4-06d4=0b0609 06d5-06ff=0b0a0a 0700-0700=0a0a0a 0701-07f8=0b0a0a 
+07f9-07f9=0b0609 07fa-07fd=0b0a0a 07fe-07ff=07090a 0800-0800=0a0a0a 0801-08ff=0b0a0a 0900-0900=0a0a0a 0901-0963=0b0a0a 0964-0965=0b0609 0966-09f1=0b0a0a 09f2-09f3=07090a 09f4-09f8=0b0a0a 09f9-09f9=07090a 
+09fa-09fa=0b0a0a 09fb-09fb=07090a 09fc-09ff=0b0a0a 0a00-0a00=0a0a0a 0a01-0af0=0b0a0a 0af1-0af1=07090a 0af2-0aff=0b0a0a 0b00-0b00=0a0a0a 0b01-0bf8=0b0a0a 0bf9-0bf9=07090a 0bfa-0bff=0b0a0a 0c00-0c00=0a0a0a 
+0c01-0c76=0b0a0a 0c77-0c77=07090a 0c78-0c83=0b0a0a 0c84-0c84=07090a 0c85-0cff=0b0a0a 0d00-0d00=0a0a0a 0d01-0d78=0b0a0a 0d79-0d79=07090a 0d7a-0dff=0b0a0a 0e00-0e00=0a0a0a 0e01-0e3e=0b0a0a 0e3f-0e3f=07090a 
+0e40-0e59=0b0a0a 0e5a-0e5b=0b0609 0e5c-0eff=0b0a0a 0f00-0f00=0a0a0a 0f01-0f04=07090a 0f05-0f05=0b0a0a 0f06-0f07=07090a 0f08-0f08=0b0a0a 0f09-0f0a=07090a 0f0b-0f0b=0b0609 0f0c-0f0c=0b0a0a 0f0d-0f11=0b0609 
+0f12-0f13=0b0a0a 0f14-0f14=0b0609 0f15-0f33=0b0a0a 0f34-0f34=0b0609 0f35-0f3a=0b0a0a 0f3b-0f3b=0b0609 0f3c-0f3c=0b0a0a 0f3d-0f3d=0b0609 0f3e-0f7e=0b0a0a 0f7f-0f7f=0b0609 0f80-0f84=0b0a0a 0f85-0f85=0b0609 
+0f86-0fbd=0b0a0a 0fbe-0fbf=0b0609 0fc0-0fcf=0b0a0a 0fd0-0fd1=07090a 0fd2-0fd2=0b0609 0fd3-0fd3=07090a 0fd4-0fff=0b0a0a 1000-1000=0a0a0a 1001-1049=0b0a0a 104a-104b=0b0609 104c-10ff=0b0a0a 1100-1100=060509 
+1101-11ff=070509 1200-1200=0a0a0a 1201-12ff=0b0a0a 1300-1300=0a0a0a 1301-1360=0b0a0a 1361-1361=0b0609 1362-13ff=0b0a0a 1400-1400=0a0609 1401-14ff=0b0a0a 1500-1500=0a0a0a 1501-15ff=0b0a0a 1600-1600=0a0a0a 
+1601-167f=0b0a0a 1680-1680=0b1609 1681-169b=0b0a0a 169c-169c=0b0609 169d-16ea=0b0a0a 16eb-16ed=0b0609 16ee-16ff=0b0a0a 1700-1700=0a0a0a 1701-1734=0b0a0a 1735-1736=0b0609 1737-17d3=0b0a0a 17d4-17d6=0b0609 
+17d7-17d7=0b0a0a 17d8-17d8=0b0609 17d9-17d9=0b0a0a 17da-17da=0b0609 17db-17db=07090a 17dc-17ff=0b0a0a 1800-1800=0a0a0a 1801-1801=0b0a0a 1802-1805=0b0609 1806-1806=07090a 1807-1807=0b0a0a 1808-1809=0b0609 
+180a-18ff=0b0a0a 1900-1900=0a0a0a 1901-1943=0b0a0a 1944-1945=0b0609 1946-19ff=0b0a0a 1a00-1a00=0a0a0a 1a01-1aff=0b0a0a 1b00-1b00=0a0a0a 1b01-1b4d=0b0a0a 1b4e-1b4f=0b0609 1b50-1b59=0b0a0a 1b5a-1b5b=0b0609 
+1b5c-1b5c=070509 1b5d-1b60=0b0609 1b61-1b6a=070509 1b6b-1b73=0b0a0a 1b74-1b7c=070509 1b7d-1b7f=0b0609 1b80-1bff=0b0a0a 1c00-1c00=0a0a0a 1c01-1c3a=0b0a0a 1c3b-1c3f=0b0609 1c40-1c7d=0b0a0a 1c7e-1c7f=0b0609 
+1c80-1cff=0b0a0a 1d00-1d00=0a0a0a 1d01-1dff=0b0a0a 1e00-1e00=0a0a0a 1e01-1eff=0b0a0a 1f00-1f00=0a0a0a 1f01-1ffc=0b0a0a 1ffd-1ffd=07090a 1ffe-1fff=0b0a0a 2000-2000=0a1609 2001-2006=0b1609 2007-2007=0b1a0a 
+2008-200a=0b1609 200b-200b=0b0609 200c-200f=0b0a0a 2010-2010=0b0609 2011-2011=0b0a0a 2012-2013=0b0609 2014-2014=070509 2015-2023=0b0a0a 2024-2027=0b0609 2028-2029=0b1e0b 202a-202e=0b0a0a 202f-202f=0b1a0a 
+2030-2037=07090a 2038-203b=0b0a0a 203c-203d=0b0609 203e-2045=0b0a0a 2046-2049=0b0609 204a-2055=0b0a0a 2056-2056=0b0609 2057-2057=07090a 2058-205b=0b0609 205c-205c=0b0a0a 205d-205e=0b0609 205f-205f=0b1609 
+2060-207d=0b0a0a 207e-207e=0b0609 207f-208d=0b0a0a 208e-208e=0b0609 208f-209f=0b0a0a 20a0-20cf=07090a 20d0-20ff=0b0a0a 2100-2100=0a0a0a 2101-2102=0b0a0a 2103-2103=07090a 2104-2108=0b0a0a 2109-2109=07090a 
+210a-2115=0b0a0a 2116-2116=07090a 2117-21ff=0b0a0a 2200-2200=0a0a0a 2201-2211=0b0a0a 2212-2213=07090a 2214-22ee=0b0a0a 22ef-22ef=0b0609 22f0-22ff=0b0a0a 2300-2300=0a0a0a 2301-2308=0b0a0a 2309-2309=0b0609 
+230a-230a=0b0a0a 230b-230b=0b0609 230c-2319=0b0a0a 231a-231b=070509 231c-2329=0b0a0a 232a-232a=0b0609 232b-23ef=0b0a0a 23f0-23f3=070509 23f4-23ff=0b0a0a 2400-2400=0a0a0a 2401-24ff=0b0a0a 2500-2500=0a0a0a 
+2501-25ff=0b0a0a 2600-2600=060509 2601-2603=070509 2604-2613=0b0a0a 2614-2615=070509 2616-2617=0b0a0a 2618-2618=070509 2619-2619=0b0a0a 261a-261f=070509 2620-2638=0b0a0a 2639-263b=070509 263c-2667=0b0a0a 
+2668-2668=070509 2669-267e=0b0a0a 267f-267f=070509 2680-26bc=0b0a0a 26bd-26c8=070509 26c9-26cc=0b0a0a 26cd-26cd=070509 26ce-26ce=0b0a0a 26cf-26d1=070509 26d2-26d2=0b0a0a 26d3-26d4=070509 26d5-26d7=0b0a0a 
+26d8-26d9=070509 26da-26db=0b0a0a 26dc-26dc=070509 26dd-26de=0b0a0a 26df-26e1=070509 26e2-26e9=0b0a0a 26ea-26ea=070509 26eb-26f0=0b0a0a 26f1-26f5=070509 26f6-26f6=0b0a0a 26f7-26fa=070509 26fb-26fc=0b0a0a 
+26fd-26ff=070509 2700-2700=060509 2701-2704=070509 2705-2707=0b0a0a 2708-270d=070509 270e-2761=0b0a0a 2762-2763=0b0609 2764-2764=070509 2765-2768=0b0a0a 2769-2769=0b0609 276a-276a=0b0a0a 276b-276b=0b0609 
+276c-276c=0b0a0a 276d-276d=0b0609 276e-276e=0b0a0a 276f-276f=0b0609 2770-2770=0b0a0a 2771-2771=0b0609 2772-2772=0b0a0a 2773-2773=0b0609 2774-2774=0b0a0a 2775-2775=0b0609 2776-27c5=0b0a0a 27c6-27c6=0b0609 
+27c7-27e6=0b0a0a 27e7-27e7=0b0609 27e8-27e8=0b0a0a 27e9-27e9=0b0609 27ea-27ea=0b0a0a 27eb-27eb=0b0609 27ec-27ec=0b0a0a 27ed-27ed=0b0609 27ee-27ee=0b0a0a 27ef-27ef=0b0609 27f0-27ff=0b0a0a 2800-2800=0a0a0a 
+2801-28ff=0b0a0a 2900-2900=0a0a0a 2901-2983=0b0a0a 2984-2984=0b0609 2985-2985=0b0a0a 2986-2986=0b0609 2987-2987=0b0a0a 2988-2988=0b0609 2989-2989=0b0a0a 298a-298a=0b0609 298b-298b=0b0a0a 298c-298c=0b0609 
+298d-298d=0b0a0a 298e-298e=0b0609 298f-298f=0b0a0a 2990-2990=0b0609 2991-2991=0b0a0a 2992-2992=0b0609 2993-2993=0b0a0a 2994-2994=0b0609 2995-2995=0b0a0a 2996-2996=0b0609 2997-2997=0b0a0a 2998-2998=0b0609 
+2999-29d8=0b0a0a 29d9-29d9=0b0609 29da-29da=0b0a0a 29db-29db=0b0609 29dc-29fc=0b0a0a 29fd-29fd=0b0609 29fe-29ff=0b0a0a 2a00-2a00=0a0a0a 2a01-2aff=0b0a0a 2b00-2b00=0a0a0a 2b01-2bff=0b0a0a 2c00-2c00=0a0a0a 
+2c01-2cf8=0b0a0a 2cf9-2cfc=0b0609 2cfd-2cfd=0b0a0a 2cfe-2cff=0b0609 2d00-2d00=0a0a0a 2d01-2d6f=0b0a0a 2d70-2d70=0b0609 2d71-2dff=0b0a0a 2e00-2e00=0a0a0a 2e01-2e0d=0b0a0a 2e0e-2e15=0b0609 2e16-2e16=0b0a0a 
+2e17-2e17=0b0609 2e18-2e18=0b0a0a 2e19-2e19=0b0609 2e1a-2e22=0b0a0a 2e23-2e23=0b0609 2e24-2e24=0b0a0a 2e25-2e25=0b0609 2e26-2e26=0b0a0a 2e27-2e27=0b0609 2e28-2e28=0b0a0a 2e29-2e2e=0b0609 2e2f-2e2f=0b0a0a 
+2e30-2e31=0b0609 2e32-2e32=0b0a0a 2e33-2e34=0b0609 2e35-2e39=0b0a0a 2e3a-2e3b=070509 2e3c-2e3e=0b0609 2e3f-2e3f=0b0a0a 2e40-2e41=0b0609 2e42-2e42=0b0a0a 2e43-2e4a=0b0609 2e4b-2e4b=0b0a0a 2e4c-2e4c=0b0609 
+2e4d-2e4d=0b0a0a 2e4e-2e4f=0b0609 2e50-2e52=0b0a0a 2e53-2e54=0b0609 2e55-2e5c=0b0a0a 2e5d-2e5d=0b0609 2e5e-2e7f=0b0a0a 2e80-2e99=070509 2e9a-2e9a=0b0a0a 2e9b-2ef3=070509 2ef4-2eff=0b0a0a 2f00-2f00=060509 
+2f01-2fd5=070509 2fd6-2fef=0b0a0a 2ff0-2fff=070509 3000-3000=0a1609 3001-3002=0b0609 3003-3004=070509 3005-3005=0b0609 3006-3007=070509 3008-3008=0b0a0a 3009-3009=0b0609 300a-300a=0b0a0a 300b-300b=0b0609 
+300c-300c=0b0a0a 300d-300d=0b0609 300e-300e=0b0a0a 300f-300f=0b0609 3010-3010=0b0a0a 3011-3011=0b0609 3012-3013=070509 3014-3014=0b0a0a 3015-3015=0b0609 3016-3016=0b0a0a 3017-3017=0b0609 3018-3018=0b0a0a 
+3019-3019=0b0609 301a-301a=0b0a0a 301b-301c=0b0609 301d-301d=0b0a0a 301e-301f=0b0609 3020-3029=070509 302a-302f=0b0a0a 3030-3034=070509 3035-3035=0b0a0a 3036-303a=070509 303b-303c=0b0609 303d-303f=070509 
+3040-3040=0b0a0a 3041-3041=0b0609 3042-3042=070509 3043-3043=0b0609 3044-3044=070509 3045-3045=0b0609 3046-3046=070509 3047-3047=0b0609 3048-3048=070509 3049-3049=0b0609 304a-3062=070509 3063-3063=0b0609 
+3064-3082=070509 3083-3083=0b0609 3084-3084=070509 3085-3085=0b0609 3086-3086=070509 3087-3087=0b0609 3088-308d=070509 308e-308e=0b0609 308f-3094=070509 3095-3096=0b0609 3097-309a=0b0a0a 309b-309e=0b0609 
+309f-309f=070509 30a0-30a1=0b0609 30a2-30a2=070509 30a3-30a3=0b0609 30a4-30a4=070509 30a5-30a5=0b0609 30a6-30a6=070509 30a7-30a7=0b0609 30a8-30a8=070509 30a9-30a9=0b0609 30aa-30c2=070509 30c3-30c3=0b0609 
+30c4-30e2=070509 30e3-30e3=0b0609 30e4-30e4=070509 30e5-30e5=0b0609 30e6-30e6=070509 30e7-30e7=0b0609 30e8-30ed=070509 30ee-30ee=0b0609 30ef-30f4=070509 30f5-30f6=0b0609 30f7-30fa=070509 30fb-30fe=0b0609 
+30ff-30ff=070509 3100-3100=0a0a0a 3101-3104=0b0a0a 3105-312f=070509 3130-3130=0b0a0a 3131-318e=070509 318f-318f=0b0a0a 3190-31e5=070509 31e6-31ee=0b0a0a 31ef-31ef=070509 31f0-31ff=0b0609 3200-3200=060509 
+3201-321e=070509 321f-321f=0b0a0a 3220-3247=070509 3248-324f=0b0a0a 3250-32ff=070509 3300-3300=060509 3301-33ff=070509 3400-3400=060509 3401-34ff=070509 3500-3500=060509 3501-35ff=070509 3600-3600=060509 
+3601-36ff=070509 3700-3700=060509 3701-37ff=070509 3800-3800=060509 3801-38ff=070509 3900-3900=060509 3901-39ff=070509 3a00-3a00=060509 3a01-3aff=070509 3b00-3b00=060509 3b01-3bff=070509 3c00-3c00=060509 
+3c01-3cff=070509 3d00-3d00=060509 3d01-3dff=070509 3e00-3e00=060509 3e01-3eff=070509 3f00-3f00=060509 3f01-3fff=070509 4000-4000=060509 4001-40ff=070509 4100-4100=060509 4101-41ff=070509 4200-4200=060509 
+4201-42ff=070509 4300-4300=060509 4301-43ff=070509 4400-4400=060509 4401-44ff=070509 4500-4500=060509 4501-45ff=070509 4600-4600=060509 4601-46ff=070509 4700-4700=060509 4701-47ff=070509 4800-4800=060509 
+4801-48ff=070509 4900-4900=060509 4901-49ff=070509 4a00-4a00=060509 4a01-4aff=070509 4b00-4b00=060509 4b01-4bff=070509 4c00-4c00=060509 4c01-4cff=070509 4d00-4d00=060509 4d01-4dbf=070509 4dc0-4dff=0b0a0a 
+4e00-4e00=060509 4e01-4eff=070509 4f00-4f00=060509 4f01-4fff=070509 5000-5000=060509 5001-50ff=070509 5100-5100=060509 5101-51ff=070509 5200-5200=060509 5201-52ff=070509 5300-5300=060509 5301-53ff=070509 
+5400-5400=060509 5401-54ff=070509 5500-5500=060509 5501-55ff=070509 5600-5600=060509 5601-56ff=070509 5700-5700=060509 5701-57ff=070509 5800-5800=060509 5801-58ff=070509 5900-5900=060509 5901-59ff=070509 
+5a00-5a00=060509 5a01-5aff=070509 5b00-5b00=060509 5b01-5bff=070509 5c00-5c00=060509 5c01-5cff=070509 5d00-5d00=060509 5d01-5dff=070509 5e00-5e00=060509 5e01-5eff=070509 5f00-5f00=060509 5f01-5fff=070509 
+6000-6000=060509 6001-60ff=070509 6100-6100=060509 6101-61ff=070509 6200-6200=060509 6201-62ff=070509 6300-6300=060509 6301-63ff=070509 6400-6400=060509 6401-64ff=070509 6500-6500=060509 6501-65ff=070509 
+6600-6600=060509 6601-66ff=070509 6700-6700=060509 6701-67ff=070509 6800-6800=060509 6801-68ff=070509 6900-6900=060509 6901-69ff=070509 6a00-6a00=060509 6a01-6aff=070509 6b00-6b00=060509 6b01-6bff=070509 
+6c00-6c00=060509 6c01-6cff=070509 6d00-6d00=060509 6d01-6dff=070509 6e00-6e00=060509 6e01-6eff=070509 6f00-6f00=060509 6f01-6fff=070509 7000-7000=060509 7001-70ff=070509 7100-7100=060509 7101-71ff=070509 
+7200-7200=060509 7201-72ff=070509 7300-7300=060509 7301-73ff=070509 7400-7400=060509 7401-74ff=070509 7500-7500=060509 7501-75ff=070509 7600-7600=060509 7601-76ff=070509 7700-7700=060509 7701-77ff=070509 
+7800-7800=060509 7801-78ff=070509 7900-7900=060509 7901-79ff=070509 7a00-7a00=060509 7a01-7aff=070509 7b00-7b00=060509 7b01-7bff=070509 7c00-7c00=060509 7c01-7cff=070509 7d00-7d00=060509 7d01-7dff=070509 
+7e00-7e00=060509 7e01-7eff=070509 7f00-7f00=060509 7f01-7fff=070509 8000-8000=060509 8001-80ff=070509 8100-8100=060509 8101-81ff=070509 8200-8200=060509 8201-82ff=070509 8300-8300=060509 8301-83ff=070509 
+8400-8400=060509 8401-84ff=070509 8500-8500=060509 8501-85ff=070509 8600-8600=060509 8601-86ff=070509 8700-8700=060509 8701-87ff=070509 8800-8800=060509 8801-88ff=070509 8900-8900=060509 8901-89ff=070509 
+8a00-8a00=060509 8a01-8aff=070509 8b00-8b00=060509 8b01-8bff=070509 8c00-8c00=060509 8c01-8cff=070509 8d00-8d00=060509 8d01-8dff=070509 8e00-8e00=060509 8e01-8eff=070509 8f00-8f00=060509 8f01-8fff=070509 
+9000-9000=060509 9001-90ff=070509 9100-9100=060509 9101-91ff=070509 9200-9200=060509 9201-92ff=070509 9300-9300=060509 9301-93ff=070509 9400-9400=060509 9401-94ff=070509 9500-9500=060509 9501-95ff=070509 
+9600-9600=060509 9601-96ff=070509 9700-9700=060509 9701-97ff=070509 9800-9800=060509 9801-98ff=070509 9900-9900=060509 9901-99ff=070509 9a00-9a00=060509 9a01-9aff=070509 9b00-9b00=060509 9b01-9bff=070509 
+9c00-9c00=060509 9c01-9cff=070509 9d00-9d00=060509 9d01-9dff=070509 9e00-9e00=060509 9e01-9eff=070509 9f00-9f00=060509 9f01-9fff=070509 a000-a000=060509 a001-a014=070509 a015-a015=0b0609 a016-a0ff=070509 
+a100-a100=060509 a101-a1ff=070509 a200-a200=060509 a201-a2ff=070509 a300-a300=060509 a301-a3ff=070509 a400-a400=060509 a401-a48c=070509 a48d-a48f=0b0a0a a490-a4c6=070509 a4c7-a4fd=0b0a0a a4fe-a4ff=0b0609 
+a500-a500=0a0a0a a501-a5ff=0b0a0a a600-a600=0a0a0a a601-a60c=0b0a0a a60d-a60f=0b0609 a610-a6f2=0b0a0a a6f3-a6f7=0b0609 a6f8-a6ff=0b0a0a a700-a700=0a0a0a a701-a7ff=0b0a0a a800-a800=0a0a0a a801-a837=0b0a0a 
+a838-a838=07090a a839-a873=0b0a0a a874-a875=07090a a876-a877=0b0609 a878-a8cd=0b0a0a a8ce-a8cf=0b0609 a8d0-a8fb=0b0a0a a8fc-a8fc=07090a a8fd-a8ff=0b0a0a a900-a900=0a0a0a a901-a92d=0b0a0a a92e-a92f=0b0609 
+a930-a95f=0b0a0a a960-a97c=070509 a97d-a9c0=0b0a0a a9c1-a9c6=070509 a9c7-a9c9=0b0609 a9ca-a9cd=070509 a9ce-a9ce=0b0a0a a9cf-a9cf=0b0609 a9d0-a9dd=0b0a0a a9de-a9df=070509 a9e0-a9ff=0b0a0a aa00-aa00=0a0a0a 
+aa01-aa3f=0b0a0a aa40-aa42=0b0609 aa43-aa43=0b0a0a aa44-aa4b=0b0609 aa4c-aa5b=0b0a0a aa5c-aa5c=070509 aa5d-aa5f=0b0609 aa60-aaef=0b0a0a aaf0-aaf1=0b0609 aaf2-aaff=0b0a0a ab00-ab00=0a0a0a ab01-abea=0b0a0a 
+abeb-abeb=0b0609 abec-abff=0b0a0a ac00-ac00=060509 ac01-acff=070509 ad00-ad00=060509 ad01-adff=070509 ae00-ae00=060509 ae01-aeff=070509 af00-af00=060509 af01-afff=070509 b000-b000=060509 b001-b0ff=070509 
+b100-b100=060509 b101-b1ff=070509 b200-b200=060509 b201-b2ff=070509 b300-b300=060509 b301-b3ff=070509 b400-b400=060509 b401-b4ff=070509 b500-b500=060509 b501-b5ff=070509 b600-b600=060509 b601-b6ff=070509 
+b700-b700=060509 b701-b7ff=070509 b800-b800=060509 b801-b8ff=070509 b900-b900=060509 b901-b9ff=070509 ba00-ba00=060509 ba01-baff=070509 bb00-bb00=060509 bb01-bbff=070509 bc00-bc00=060509 bc01-bcff=070509 
+bd00-bd00=060509 bd01-bdff=070509 be00-be00=060509 be01-beff=070509 bf00-bf00=060509 bf01-bfff=070509 c000-c000=060509 c001-c0ff=070509 c100-c100=060509 c101-c1ff=070509 c200-c200=060509 c201-c2ff=070509 
+c300-c300=060509 c301-c3ff=070509 c400-c400=060509 c401-c4ff=070509 c500-c500=060509 c501-c5ff=070509 c600-c600=060509 c601-c6ff=070509 c700-c700=060509 c701-c7ff=070509 c800-c800=060509 c801-c8ff=070509 
+c900-c900=060509 c901-c9ff=070509 ca00-ca00=060509 ca01-caff=070509 cb00-cb00=060509 cb01-cbff=070509 cc00-cc00=060509 cc01-ccff=070509 cd00-cd00=060509 cd01-cdff=070509 ce00-ce00=060509 ce01-ceff=070509 
+cf00-cf00=060509 cf01-cfff=070509 d000-d000=060509 d001-d0ff=070509 d100-d100=060509 d101-d1ff=070509 d200-d200=060509 d201-d2ff=070509 d300-d300=060509 d301-d3ff=070509 d400-d400=060509 d401-d4ff=070509 
+d500-d500=060509 d501-d5ff=070509 d600-d600=060509 d601-d6ff=070509 d700-d700=060509 d701-d7a3=070509 d7a4-d7af=0b0a0a d7b0-d7c6=070509 d7c7-d7ca=0b0a0a d7cb-d7fb=070509 d7fc-d7ff=0b0a0a d800-d800=0a0a0a 
+d801-d8ff=0b0a0a d900-d900=0a0a0a d901-d9ff=0b0a0a da00-da00=0a0a0a da01-daff=0b0a0a db00-db00=0a0a0a db01-dbff=0b0a0a dc00-dc00=0a0a0a dc01-dcff=0b0a0a dd00-dd00=0a0a0a dd01-ddff=0b0a0a de00-de00=0a0a0a 
+de01-deff=0b0a0a df00-df00=0a0a0a df01-dfff=0b0a0a e000-e000=0a0a0a e001-e0ff=0b0a0a e100-e100=0a0a0a e101-e1ff=0b0a0a e200-e200=0a0a0a e201-e2ff=0b0a0a e300-e300=0a0a0a e301-e3ff=0b0a0a e400-e400=0a0a0a 
+e401-e4ff=0b0a0a e500-e500=0a0a0a e501-e5ff=0b0a0a e600-e600=0a0a0a e601-e6ff=0b0a0a e700-e700=0a0a0a e701-e7ff=0b0a0a e800-e800=0a0a0a e801-e8ff=0b0a0a e900-e900=0a0a0a e901-e9ff=0b0a0a ea00-ea00=0a0a0a 
+ea01-eaff=0b0a0a eb00-eb00=0a0a0a eb01-ebff=0b0a0a ec00-ec00=0a0a0a ec01-ecff=0b0a0a ed00-ed00=0a0a0a ed01-edff=0b0a0a ee00-ee00=0a0a0a ee01-eeff=0b0a0a ef00-ef00=0a0a0a ef01-efff=0b0a0a f000-f000=0a0a0a 
+f001-f0ff=0b0a0a f100-f100=0a0a0a f101-f1ff=0b0a0a f200-f200=0a0a0a f201-f2ff=0b0a0a f300-f300=0a0a0a f301-f3ff=0b0a0a f400-f400=0a0a0a f401-f4ff=0b0a0a f500-f500=0a0a0a f501-f5ff=0b0a0a f600-f600=0a0a0a 
+f601-f6ff=0b0a0a f700-f700=0a0a0a f701-f7ff=0b0a0a f800-f800=0a0a0a f801-f8ff=0b0a0a f900-f900=060509 f901-f9ff=070509 fa00-fa00=060509 fa01-faff=070509 fb00-fb00=0a0a0a fb01-fbff=0b0a0a fc00-fc00=0a0a0a 
+fc01-fcff=0b0a0a fd00-fd00=0a0a0a fd01-fd3d=0b0a0a fd3e-fd3e=0b0609 fd3f-fdfb=0b0a0a fdfc-fdfc=07090a fdfd-fdff=0b0a0a fe00-fe00=0a0a0a fe01-fe0f=0b0a0a fe10-fe16=0b0609 fe17-fe17=0b0a0a fe18-fe19=0b0609 
+fe1a-fe2f=0b0a0a fe30-fe34=070509 fe35-fe35=0b0a0a fe36-fe36=0b0609 fe37-fe37=0b0a0a fe38-fe38=0b0609 fe39-fe39=0b0a0a fe3a-fe3a=0b0609 fe3b-fe3b=0b0a0a fe3c-fe3c=0b0609 fe3d-fe3d=0b0a0a fe3e-fe3e=0b0609 
+fe3f-fe3f=0b0a0a fe40-fe40=0b0609 fe41-fe41=0b0a0a fe42-fe42=0b0609 fe43-fe43=0b0a0a fe44-fe44=0b0609 fe45-fe46=070509 fe47-fe47=0b0a0a fe48-fe48=0b0609 fe49-fe4f=070509 fe50-fe50=0b0609 fe51-fe51=070509 
+fe52-fe52=0b0609 fe53-fe53=0b0a0a fe54-fe57=0b0609 fe58-fe58=070509 fe59-fe59=0b0a0a fe5a-fe5a=0b0609 fe5b-fe5b=0b0a0a fe5c-fe5c=0b0609 fe5d-fe5d=0b0a0a fe5e-fe5e=0b0609 fe5f-fe66=070509 fe67-fe67=0b0a0a 
+fe68-fe68=070509 fe69-fe6a=07090a fe6b-fe6b=070509 fe6c-feff=0b0a0a ff00-ff00=0a0a0a ff01-ff01=0b0609 ff02-ff03=070509 ff04-ff05=07090a ff06-ff07=070509 ff08-ff08=0b0a0a ff09-ff09=0b0609 ff0a-ff0b=070509 
+ff0c-ff0c=0b0609 ff0d-ff0d=070509 ff0e-ff0e=0b0609 ff0f-ff19=070509 ff1a-ff1b=0b0609 ff1c-ff1e=070509 ff1f-ff1f=0b0609 ff20-ff3a=070509 ff3b-ff3b=0b0a0a ff3c-ff3c=070509 ff3d-ff3d=0b0609 ff3e-ff5a=070509 
+ff5b-ff5b=0b0a0a ff5c-ff5c=070509 ff5d-ff5d=0b0609 ff5e-ff5e=070509 ff5f-ff5f=0b0a0a ff60-ff61=0b0609 ff62-ff62=0b0a0a ff63-ff65=0b0609 ff66-ff66=070509 ff67-ff70=0b0609 ff71-ff9d=070509 ff9e-ff9f=0b0609 
+ffa0-ffbe=070509 ffbf-ffc1=0b0a0a ffc2-ffc7=070509 ffc8-ffc9=0b0a0a ffca-ffcf=070509 ffd0-ffd1=0b0a0a ffd2-ffd7=070509 ffd8-ffd9=0b0a0a ffda-ffdc=070509 ffdd-ffdf=0b0a0a ffe0-ffe1=07090a ffe2-ffe4=070509 
+ffe5-ffe6=07090a ffe7-fffb=0b0a0a fffc-fffc=070509 fffd-ffff=0b0a0a
+before-empty 3 2 chunk=0
+  source before 3
+  source text 3
+ hr=00000000 sets=1 0a 1e
+ends-crlf 0 5 chunk=0
+  source text 0
+  sink set 0 5
+ hr=00000000 sets=1 0a 1a 1e 0b 1e
+ends-lf 1 2 chunk=0
+  source before 1
+  source text 1
+  sink set 1 2
+ hr=00000000 sets=1 18 1e
+ends-cr 0 2 chunk=0
+  source text 0
+  source text 2
+  sink set 0 2
+ hr=00000000 sets=1 0a 1e
+ends-chunk-lf 0 3 chunk=0
+  source text 0
+  sink set 0 3
+ hr=00000000 sets=1 0a 1a 1e
+ends-chunk-lf 0 3 chunk=2
+  source text 0
+  source text 0
+  source text 1
+  source text 2
+  sink set 0 3
+ hr=00000000 sets=1 0a 1a 1e
+ends-chunk-lf 0 5 chunk=2
+  source text 0
+  source text 0
+  source text 1
+  source text 2
+  source text 3
+  source text 4
+  sink set 0 5
+ hr=00000000 sets=1 0a 1a 1e 0b 1e
+null-source-empty=0x80070057
+null-sink-empty=0x80070057
+null-source=0x80070057
+null-sink=0x80070057
+analyzer-release=0x00000000
+dwlbr: done

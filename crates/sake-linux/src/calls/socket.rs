@@ -5,12 +5,15 @@ mod transfer;
 mod all;
 mod message;
 mod listing;
+mod framed;
+pub(super) use listing::Listed;
+pub(super) use framed::{Framed, Shot};
 mod passing;
 mod tcp;
 mod serve;
 
 use crate::end::state;
-use sake_files::{Family, SocketKind};
+use sake_files::{Carried, Family, SocketKind};
 use sake_linux_core::errno::Errno;
 use sake_linux_core::socket::{self, Kind, Message};
 
@@ -36,6 +39,20 @@ struct Header {
     pieces: Vec<Piece>,
     control: Address,
     control_length: u64,
+}
+
+/// 一度受けたもの。
+struct Arrived {
+    /// 受けた長さ。
+    got: u64,
+    /// 送り手の番地。
+    from: Vec<u8>,
+    /// 伝文を切り詰めたか。
+    truncated: bool,
+    /// 届いた記述子などの補助の内容。
+    carried: Carried,
+    /// `msg_flags` にそのまま返す旗。
+    returned: u32,
 }
 
 /// 並びの長さの合計。

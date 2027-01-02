@@ -143,6 +143,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         self.layout.areas.insert(Area { start, end, prot, kind: Kind::Stack, locked: false });
         self.layout.strings = Strings { at: stack.strings, arguments: stack.arguments, environment: stack.environment };
         self.layout.stack = stack.pointer;
+        self.layout.auxiliary.clone_from(&stack.auxiliary);
         if self.copy_out(stack.pointer, &stack.bytes)? == stack.bytes.len() { Ok(()) } else { Err(state("置いたばかりのスタックへ書けない")) }
     }
 }

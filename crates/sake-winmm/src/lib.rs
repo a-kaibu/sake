@@ -166,7 +166,7 @@ fn serve(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), thread
 /// # 契約
 /// - 後: 開いている音の流れを一度だけ閉じる知らせを出す @test(a_step_limit_anywhere_returns_every_host_file)
 fn release_host(loans: &mut Loans<'_>, process: ProcessId, env: &mut Env<'_>) {
-    let Some((winmm, _, _)) = Winmm::lend(loans, process) else { return };
+    let Some(winmm) = loans.kept::<Winmm>(process, sake::win::api::Dll::Winmm) else { return };
     let mut effects = Effects::default();
     winmm.movies.release(&mut effects);
     mciwave::release_sounds(env, effects);

@@ -1,6 +1,7 @@
 //! 一つの輪の、バッファの組の全て。並べて渡す組 (`PROVIDE_BUFFERS`) と、ゲストのメモリの輪から選ぶ組
 //! (`REGISTER_PBUF_RING`)。扱いは Linux 6.8 の `io_uring/kbuf.c` による。
 
+use sake_num::{Absent, OrAbsent as _};
 use std::collections::VecDeque;
 
 use sake_ordered::BTreeMap;
@@ -33,7 +34,7 @@ impl Offered {
     /// 輪の要素 (`struct io_uring_buf`) の示すバッファ。
     ///
     /// # 契約
-    /// - 後: 番地・長さ・番号の欄 @test(sake-linux-core uring::tests::providing::ring_groups_follow_the_head)
+    /// - 後: 番地・長さ・番号の欄 @test(sake-linux-core uring::tests::rings::ring_groups_follow_the_head)
     #[must_use]
     pub const fn read(element: &[u8; 16]) -> Offered {
         let [a, b, c, d, e, f, g, h, i, j, k, l, low, high, _, _] = *element;
@@ -77,7 +78,7 @@ impl Mapping {
     /// 末尾が `tail` の輪の、次に選ぶ要素の位置 (バイト)。空なら `None`。
     ///
     /// # 契約
-    /// - 後: 先頭の要素の位置 @test(sake-linux-core uring::tests::providing::ring_groups_follow_the_head)
+    /// - 後: 先頭の要素の位置 @test(sake-linux-core uring::tests::rings::ring_groups_follow_the_head)
     #[must_use]
     pub fn next(self, tail: u16) -> Option<u32> {
         (tail != self.head).then(|| u32::from(self.head & self.mask).wrapping_mul(ELEMENT_BYTES))
@@ -99,6 +100,8 @@ pub struct Groups {
     held: BTreeMap<u16, Group>,
     /// `ARRAY` より小さい番号の組が全て在る。
     array: bool,
+    /// 解いた輪の組の、次の要素の番号。`ARRAY` より小さい組は作り直しても続きから選ぶ (6.8 の組の並びは消えない)。
+    heads: BTreeMap<u16, u16>,
 }
 
 impl Groups {
@@ -177,7 +180,7 @@ impl Groups {
     /// 選んだバッファ `buffer` を、行ってみた後の扱い `fate` のとおりにする。
     ///
     /// # 契約
-    /// - 後: 戻すなら次に選ぶのは同じもの。他は次のもの @test(sake-linux-core uring::tests::providing::ring_groups_follow_the_head)
+    /// - 後: 戻すなら次に選ぶのは同じもの。他は次のもの @test(sake-linux-core uring::tests::rings::ring_groups_follow_the_head)
     pub fn settle(&mut self, group: u16, buffer: Offered, fate: Fate) {
         match self.held.get_mut(&group) {
             Some(Group::Mapped(mapping)) => {
@@ -194,7 +197,7 @@ impl Groups {
     ///
     /// # 契約
     /// - 拒む: 輪の組か、空でない組は EEXIST
-    /// - 後: 他は登録できる @test(sake-linux-core uring::tests::providing::ring_groups_follow_the_head)
+    /// - 後: 他は登録できる @test(sake-linux-core uring::tests::rings::ring_groups_follow_the_head)
     ///
     /// # Errors
     ///
@@ -209,21 +212,25 @@ impl Groups {
     }
 
     /// 頼まれた組を輪の組にする。[`Groups::registrable`] の後で呼ぶ。
-    pub fn map(&mut self, Asking { group, entries, address: _ }: Asking) {
-        self.held.insert(group, Group::Mapped(Mapping { head: 0, mask: entries.wrapping_sub(1) }));
+    pub fn map(&mut self, Asking { group, entries, backing: _ }: Asking) {
+        let head = self.heads.get(&group).copied().absent(Absent::NotFound, 0);
+        self.held.insert(group, Group::Mapped(Mapping { head, mask: entries.wrapping_sub(1) }));
     }
 
     /// 輪の組の登録を解く。番号の小さい組は、空の並びの組として残る。
     ///
     /// # 契約
     /// - 拒む: 無い組は ENOENT、並びの組は EINVAL
-    /// - 後: 輪の組は無い @test(sake-linux-core uring::tests::providing::ring_groups_follow_the_head)
+    /// - 後: 輪の組は無い @test(sake-linux-core uring::tests::rings::ring_groups_follow_the_head)
     ///
     /// # Errors
     ///
     /// 上の条件。
     pub fn unmap(&mut self, group: u16) -> Result<(), Errno> {
-        self.head(group)?;
+        let head = self.head(group)?;
+        if group < ARRAY {
+            self.heads.insert(group, head);
+        }
         self.held.remove(&group);
         Ok(())
     }
@@ -232,7 +239,7 @@ impl Groups {
     ///
     /// # 契約
     /// - 拒む: 無い組は ENOENT、並びの組は EINVAL
-    /// - 後: 使い終えた数 @test(sake-linux-core uring::tests::providing::ring_groups_follow_the_head)
+    /// - 後: 使い終えた数 @test(sake-linux-core uring::tests::rings::ring_groups_follow_the_head)
     ///
     /// # Errors
     ///

@@ -141,6 +141,26 @@ fn extended_blocks_stay_in_the_module_at_every_precision_and_rounding() {
     }
 }
 
+/// メモリの 32・64 ビットの浮動小数点数は、どの区分の値を読んでも参照実行器と同じになる (正規化数は module の中で広げる)。
+#[test]
+fn extended_loads_of_every_class_match_the_reference() {
+    // fld qword [esp-16]; fld dword [esp-8]; fstp tbyte [esp-32]; fstp tbyte [esp-48]
+    let body = [0xDD, 0x44, 0x24, 0xF0, 0xD9, 0x44, 0x24, 0xF8, 0xDB, 0x7C, 0x24, 0xE0, 0xDB, 0x7C, 0x24, 0xD0];
+    // 0、正規化数の両端、非正規化数の両端、無限大、静かな NaN と信号の NaN、の正と負。
+    let doubles: [u64; 9] = [0, 1 << 52, 0x7FEF_FFFF_FFFF_FFFF, 1, (1 << 52) - 1, 0x7FF0_0000_0000_0000, 0x7FF8_0000_0000_0001, 0x7FF0_0000_0000_0001, 0x3FF1_9999_9999_999A];
+    let singles: [u32; 9] = [0, 1 << 23, 0x7F7F_FFFF, 1, (1 << 23) - 1, 0x7F80_0000, 0x7FC0_0001, 0x7F80_0001, 0x3F8C_CCCD];
+    for (double, single) in doubles.into_iter().zip(singles) {
+        for negative in [false, true] {
+            let (double, single) = (double | u64::from(negative) << 63, single | u32::from(negative) << 31);
+            let (ram, cpu) = entry(&body, &[(16, &double.to_le_bytes()), (8, &single.to_le_bytes())], &[], 0x037F, 0);
+            let mut translator = direct();
+            for _ in 0..2 {
+                same_for(&mut translator, &ram, cpu, None, 100);
+            }
+        }
+    }
+}
+
 /// x87 のブロックは、入口の精度の形で作る。抜けても (非正規化数の読み込み) 精度が合っていればその形のまま。初めて他の精度で抜けたら
 /// その精度の形に、もう一度抜けたら 80 ビットの形に作り直し、その後はどの精度でもその形のままで、どの場合も参照実行器と等しい。
 #[test]

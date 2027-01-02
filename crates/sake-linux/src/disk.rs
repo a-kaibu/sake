@@ -2,7 +2,6 @@
 
 use sake_linux_core::userns::table::Users;
 use sake_linux_core::uts::Hosts;
-use sake_linux_core::pidns;
 use sake_linux_core::timens;
 use sake_linux_core::owned::Cgroups;
 use sake_files::{HostListener, HostSocket, SocketName, Wire};
@@ -72,8 +71,6 @@ pub struct Disk<S> {
     pub(crate) times: timens::Spaces,
     /// cgroup の名前空間。
     pub(crate) cgroups: Cgroups,
-    /// PID の名前空間。
-    pub(crate) pids: pidns::Spaces,
 }
 
 /// メモリの中のファイルの内容の大きさの上限 (バイト)。
@@ -238,7 +235,7 @@ impl<S: Store> Disk<S> {
         files.attach(0, INPUT, Access::Read)?;
         files.attach(1, OUTPUT, Access::Write)?;
         files.attach(2, ERROR, Access::Write)?;
-        Ok(Disk { files, started: now, fed: Fed::default(), users: Users::default(), hosts: Hosts::default(), times: timens::Spaces::default(), cgroups: Cgroups::default(), pids: pidns::Spaces::default() })
+        Ok(Disk { files, started: now, fed: Fed::default(), users: Users::default(), hosts: Hosts::default(), times: timens::Spaces::default(), cgroups: Cgroups::default() })
     }
 
     /// 名前解決の設定 (`/etc/resolv.conf`) を置く。外への口を引き受ける呼ぶ側が、その内容を持つ。

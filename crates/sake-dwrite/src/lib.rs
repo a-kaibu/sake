@@ -10,6 +10,7 @@ extern crate flux_core;
 
 pub mod api;
 pub use sake_dwrite_core::cases;
+mod analyzer;
 mod collection;
 mod face;
 mod factory;
