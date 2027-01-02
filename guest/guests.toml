@@ -11245,6 +11245,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2doffrender"
+about = "Direct2D の TARGET のビットマップからの CopyFromRenderTarget のゲスト (`guest/d2doffrender.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dmake1"
 about = "Direct2D の CreateBitmap1 のゲスト (`guest/d2dmake1.c`)。"
 golden = true
@@ -19234,6 +19240,11 @@ golden = true
 [[guest]]
 name = "d3d11stretch"
 about = "Direct3D 11 の伸ばして出す Present"
+golden = true
+
+[[guest]]
+name = "d3d11depthbits"
+about = "Direct3D 11 の画素の段の SV_Position の z と w のビット"
 golden = true
 
 [[guest]]
