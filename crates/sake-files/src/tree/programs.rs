@@ -27,6 +27,9 @@ const MODULES_PLACE: i64 = 10;
 const VERSION_PLACE: i64 = 11;
 const PARTITIONS_PLACE: i64 = 12;
 const FILESYSTEMS_PLACE: i64 = 13;
+/// `vmstat` と `sysvipc` の位置。
+const PAGING_PLACE: i64 = 14;
+const LISTINGS_PLACE: i64 = 15;
 /// `/proc` の列挙の中の、`self` の位置 (Linux の FIRST_PROCESS_ENTRY)。
 const SELF_PLACE: i64 = 256;
 /// `thread-self` の位置。
@@ -63,6 +66,8 @@ fn place_in_processes(text: &[u8]) -> Answer<i64> {
         b"version" => return Ok(VERSION_PLACE),
         b"partitions" => return Ok(PARTITIONS_PLACE),
         b"filesystems" => return Ok(FILESYSTEMS_PLACE),
+        b"vmstat" => return Ok(PAGING_PLACE),
+        b"sysvipc" => return Ok(LISTINGS_PLACE),
         _ => {}
     }
     let unknown = Failure::Broken("/proc の知らない名前");
