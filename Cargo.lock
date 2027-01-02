@@ -2923,6 +2923,7 @@ dependencies = [
  "sake-node-core",
  "sake-num",
  "sake-ordered",
+ "sake-save",
  "sake-ssa",
  "sake-testkit",
  "sake-trace",

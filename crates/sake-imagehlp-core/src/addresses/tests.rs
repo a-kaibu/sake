@@ -1,9 +1,12 @@
 use proptest::prelude::*;
+use sake_kernel32_core::codepage::CodePage;
+use sake_kernel32_core::files::names::{NameKind, NamePage};
 use sake_winapi::alloc::{Blocks, SoleHeap};
 use sake_winapi::args::Flags;
 
 use super::*;
-use crate::symbols::{Sessions, sym_initialize};
+use crate::search::sym_initialize;
+use crate::symbols::Sessions;
 
 /// 像の大きさ。
 const SIZE: u32 = 0x1000;
@@ -65,6 +68,15 @@ impl Debugging for &mut Fake {
     fn symbol_file(&mut self, _base: u32, _pdb: &[u8], _search: &[u8]) -> Result<bool, Halt> {
         Ok(false)
     }
+
+    fn names(&mut self) -> NamePage {
+        NamePage { region: CodePage::Western, kind: NameKind::default() }
+    }
+
+    fn environment(&mut self, _name: &[u8]) -> Result<Option<Vec<u8>>, Halt> {
+        Ok(None)
+    }
+
 }
 
 const ME: Handle = Handle(0xFFFF_FFFF);
