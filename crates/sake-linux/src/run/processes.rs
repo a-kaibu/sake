@@ -1,8 +1,6 @@
 //! 答えを返し、プロセスを作り、手放す。
 
-use sake_linux_core::userns::table::Credentials;
-use crate::disk::{Entry, Who};
-use sake_linux_core::clone::Entering;
+use crate::disk::Who;
 use sake_linux_core::userns::table::Fork;
 use sake_linux_core::ipc::shm::Visit;
 use crate::mman::Layout;
@@ -71,10 +69,7 @@ impl<M: Machine> Processes<M> {
         self.spawned = self.spawned.saturating_add(1);
         // (番号は、書き込むメモリを写す前に振る)
         let born = Fork { parent: parent.thread, child: pid };
-        match spawn.kind {
-            Kind::Thread => self.pids.spawn_thread(born),
-            Kind::Process { .. } => self.pids.fork(born),
-        }
+        self.number_born(born, (spawn.kind, spawn.entering.pid), disk.users.place(parent.process.number()))?;
         let number = self.pids.view(parent.thread).shown(pid).number().to_le_bytes();
         let waiter = parent.thread;
         let mut memory = memories.of(parent.placed.process)?;
@@ -115,7 +110,7 @@ impl<M: Machine> Processes<M> {
                 disk.cgroups.fork(Fork { parent: parent.thread, child: pid });
                 let who = Who { process: parent.process.number(), thread: pid };
                 disk.add_thread(who.process, pid).map_err(broken)?;
-                self.enter_spawned(disk, who, &child, spawn.entering)?;
+                self.enter_spawned(disk, (who.process, who), &child, spawn.entering)?;
                 self.tasks.join(parent.process.number(), pid, child);
             }
             Kind::Process { sharing, resets_handlers } => {
@@ -135,7 +130,7 @@ impl<M: Machine> Processes<M> {
                 Self::adopt(&parent.own, spawn, &mut child, &mut state.handlers);
                 disk.fork(Who { process: parent.process.number(), thread: parent.thread }, pid, sharing).map_err(broken)?;
                 self.ipc.fork(Fork { parent: parent.thread, child: pid });
-                self.enter_spawned(disk, Who { process: pid, thread: pid }, &child, spawn.entering)?;
+                self.enter_spawned(disk, (parent.process.number(), Who { process: pid, thread: pid }), &child, spawn.entering)?;
                 disk.settle_ipc(pid, &self.ipc).map_err(broken)?;
                 // (`clone3` で頼んだ新しい時刻の名前空間には、メモリを借りない子はすぐに入る)
                 if spawn.entering.time && sharing != Sharing::Borrow {
@@ -146,14 +141,6 @@ impl<M: Machine> Processes<M> {
             }
         }
         Ok(Ok(pid))
-    }
-
-    /// 作ったスレッド `child` を、旗の頼む新しい名前空間に入れる。
-    fn enter_spawned<S: Store>(&mut self, disk: &mut Disk<S>, who: Who, child: &Strand<M::Cpu>, entering: Entering) -> Result<(), End> {
-        let ids = child.own.credentials();
-        let own = Credentials { user: ids.user, group: ids.group };
-        // (呼び出しの側で確かめた後なので、断られるのは内部の食い違い)
-        disk.enter(who, own, entering, &mut self.ipc).map_err(unentered)
     }
 
     /// 番号 `number` の指すプロセス。`task` は表から外れている呼んだスレッド。
@@ -286,13 +273,5 @@ impl<M: Machine> Processes<M> {
             memories.spaces.of(space).close_sparse(sake_process::space::Object::Segment(backing.0))?;
         }
         Ok(())
-    }
-}
-
-/// 作った子が名前空間に入れないことは、呼び出しの側で確かめた後なので内部の食い違い。
-const fn unentered(entry: Entry) -> End {
-    match entry {
-        Entry::Refused(_) => state("名前空間に入れない"),
-        Entry::Files(refused) => broken(refused),
     }
 }

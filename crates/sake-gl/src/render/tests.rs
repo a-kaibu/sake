@@ -38,10 +38,10 @@ fn drive(driver: &mut Driver, memory: &mut BTreeMap<u32, u8>, aim: Aim, mut step
             Surfacing::Cells { format, .. } => Surfaced::Cells(Cells::new(format, false, &[])),
             Surfacing::Read { rows, .. } => Surfaced::Rows(rows.map(|y| vec![y; 8]).collect()),
             Surfacing::Write { first, rows, .. } => {
-                written.push((first, rows));
-                Surfaced::Written
+                written.push((first, rows.rows().map(<[u32]>::to_vec).collect()));
+                Surfaced::Written(rows.pixels)
             }
-            Surfacing::Fail(_) => Surfaced::Written,
+            Surfacing::Fail(_) => Surfaced::Written(Vec::new()),
         };
         stepped = named(resume(wgl(driver, memory), next, replied));
     }

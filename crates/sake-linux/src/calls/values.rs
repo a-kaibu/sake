@@ -41,7 +41,7 @@ pub(super) const fn narrow(id: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 下の 16 ビット。それが -1 なら 32 ビットの -1 @test(sake-linux calls::tests::wide_identities_overflow_in_the_old_calls)
-pub(super) const fn widen(id: u32) -> u32 {
+pub(crate) const fn widen(id: u32) -> u32 {
     let low = id & 0xFFFF;
     if low == 0xFFFF { u32::MAX } else { low }
 }

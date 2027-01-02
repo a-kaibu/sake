@@ -9,10 +9,13 @@ use sake_linux_core::userns::table::{Credentials, Side, Touching};
 use sake_mem::guest::len64;
 
 use super::{Failure, Service};
-use crate::calls::values::transfer;
+use crate::calls::values::{narrow, transfer};
+use sake_cpu::alu::low32;
+use crate::calls::{IdentityCall, Outcome};
+use sake_linux_core::capability::Access;
 use crate::calls::files::failure;
 use crate::calls::Piece;
-use crate::thread::file_owner;
+use crate::thread::{IdWidth, file_owner};
 use crate::errno::Errno;
 use crate::input::Input;
 
@@ -64,6 +67,19 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         (matches!(told, Told::Name(_)) && offset >= 0).then(|| Err(Errno::NotSeekable.into()))
     }
 
+    /// 識別の呼び出し。番号は呼んだプロセスの名前空間のもの。
+    pub(super) fn identity_call(&mut self, call: IdentityCall, first: u64, second: u64) -> Result<Outcome, Failure> {
+        let wanted = low32(first);
+        let value = match call {
+            IdentityCall::SetId(Side::User, width) => self.set_user_id(width.wanted(wanted)),
+            IdentityCall::SetId(Side::Group, width) => self.set_group_id(width.wanted(wanted)),
+            IdentityCall::FileOwner(side, width) => self.set_file_owner(side, width, wanted),
+            IdentityCall::Capabilities(Access::Get) => return self.capget(first, second),
+            IdentityCall::Capabilities(Access::Set) => self.capset(first, second),
+        };
+        value.map(Outcome::Answer)
+    }
+
     /// `setuid`。番号は呼んだプロセスの名前空間のもの。
     pub(super) fn set_user_id(&mut self, wanted: u32) -> Result<u64, Failure> {
         let ids = self.view().users;
@@ -72,14 +88,19 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     /// `setfsuid`・`setfsgid`。答えは替える前の番号で、番号は呼んだプロセスの名前空間のもの。
-    pub(super) fn set_file_owner(&self, side: Side, wanted: u32) -> Result<u32, Failure> {
+    pub(super) fn set_file_owner(&self, side: Side, width: IdWidth, wanted: u32) -> Result<u64, Failure> {
+        let wanted = width.wanted(wanted);
         let (ids, now) = match side {
             Side::User => (self.view().users, self.identity().user),
             Side::Group => (self.view().groups, self.identity().group),
         };
         let capable = self.disk.users.capable(self.process.number()) || self.identity().superuser();
         file_owner(now, ids.global(wanted), capable)?;
-        Ok(ids.seen(now))
+        let old = ids.seen(now);
+        Ok(match width {
+            IdWidth::Short => narrow(old).into(),
+            IdWidth::Full => old.into(),
+        })
     }
 
     /// `setgid`。番号は呼んだプロセスの名前空間のもの。

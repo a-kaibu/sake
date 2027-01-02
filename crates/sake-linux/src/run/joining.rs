@@ -110,12 +110,14 @@ impl<M: Machine> Processes<M> {
                         Kind::Ipc => made(namespace).and_then(|number| self.ipc.owner_numbered(number)),
                         Kind::Time => made(namespace).and_then(|number| disk.times.owner_numbered(number)),
                         Kind::Cgroup => made(namespace).and_then(|number| disk.cgroups.owner_numbered(number)),
-                        Kind::User | Kind::Mount | Kind::Network | Kind::Pid => None,
+                        Kind::Pid => made(namespace).and_then(|number| self.pids.owner_numbered(number)),
+                        Kind::User | Kind::Mount | Kind::Network => None,
                     };
                     // (作っていない名前空間は、始めの利用者の名前空間のもの)
                     let owner = held.absent(Absent::NotFound, Place::INITIAL);
                     let entry = Entry { over_target: users.capable_in(asker, owner), over_own: users.capable_in(asker, users.place(pid)) };
-                    setns::owned(kind, alone, entry)
+                    // (PID の名前空間は、居る名前空間かその子孫にだけ入れる)
+                    setns::owned(kind, alone, entry).and_then(|()| if kind == Kind::Pid { self.pids.may_join(task.thread, made(namespace)) } else { Ok(()) })
                 }
             };
             if let Err(errno) = checked {
@@ -152,7 +154,8 @@ impl<M: Machine> Processes<M> {
             Space::Ipc => self.ipc.number(process),
             Space::Time => disk.times.number(process),
             Space::Cgroup => disk.cgroups.number(process),
-            Space::Mount | Space::Network | Space::Pid => None,
+            Space::Pid => self.pids.number(process),
+            Space::Mount | Space::Network => None,
         };
         match number {
             Some(number) => Namespace { space, number },
@@ -196,8 +199,14 @@ impl<M: Machine> Processes<M> {
                         disk.settle_cgroup(pid).map_err(broken)?;
                     }
                 }
+                Kind::Pid => {
+                    self.pids.join(thread, made(namespace)).map_err(|_| state("PID の名前空間に入れない"))?;
+                    if thread == pid {
+                        disk.settle_pid(pid, &self.pids).map_err(broken)?;
+                    }
+                }
                 // (始めの名前空間だけがあり、入っても何も変わらない)
-                Kind::Mount | Kind::Network | Kind::Pid => {}
+                Kind::Mount | Kind::Network => {}
             }
         }
         Ok(())

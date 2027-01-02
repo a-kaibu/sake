@@ -92,10 +92,9 @@ impl<M: Machine> Processes<M> {
     /// 終わったプロセス `task` (番号 `pid`) の使っていたものを放し、子と親へ知らせる。
     ///
     /// # 契約
-    /// - 後: PID の名前空間の番号 1 なら、先に中のプロセスを終わらせる。子は名前空間の番号 1 の子になり、親に SIGCHLD を送る。親が待つなら終わり方が残る @test(processes_behave_like_linux)
+    /// - 後: PID の名前空間の番号 1 なら、親に知らせる前に中のプロセスを終わらせる。子は名前空間の番号 1 の子になり、親に SIGCHLD を送る。親が待つなら終わり方が残る @test(processes_behave_like_linux)
     /// - 失敗: 変えうる self, disk — 途中まで放して止まる (実行は終わる)
     pub(super) fn over<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, disk: &mut Disk<S>, pid: u32, mut task: Task<M::Cpu>, (end, now): (End, u64)) -> Result<(), End> {
-        self.close_namespace(memories, disk, pid, now)?;
         self.mourn_siblings(&task, &end)?;
         let leader = self.dismiss(memories, &mut task)?;
         disk.files.end_threads(sake_files::Process(pid)).map_err(broken)?;
@@ -123,6 +122,8 @@ impl<M: Machine> Processes<M> {
         self.orphan(disk, pid)?;
         self.hang_up(&attached);
         self.deliver_raised(None, disk);
+        // (番号 1 の親に知らせる前に、中のプロセスを終わらせる)
+        self.close_namespace(memories, disk, pid, now)?;
         if pid == self.first {
             self.ended = Some(end);
             return Ok(());

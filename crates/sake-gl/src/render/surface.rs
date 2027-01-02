@@ -88,7 +88,10 @@ pub(super) fn resume(state: &mut Wgl<'_>, active: Active, replied: Surfaced) -> 
             }
             draw(state, active, low..high)
         }
-        (Wait::Write, Surfaced::Written) => after(state, active, false),
+        (Wait::Write, Surfaced::Written(spare)) => {
+            state.driver.keep(spare);
+            after(state, active, false)
+        }
         (Wait::Aim | Wait::Cells | Wait::Read { .. } | Wait::Write, _) => Err(refusal(active.job.api(), Halt::Broken(Broken::State("頼みと違う答えが返った")))),
     }
 }
@@ -181,14 +184,9 @@ fn draw(state: &mut Wgl<'_>, mut active: Active, written: Range<u32>) -> Result<
     let Some(stage) = state.driver.stage(state.thread) else { return Ok(None) };
     let made = pixels::draw(&active, stage);
     pixels::finish(state, &mut active, made).map_err(|halt| refusal(api, halt))?;
-    let lines = match state.driver.aimed(state.thread).and_then(|(_, target, _)| state.driver.surface(target)) {
-        Some(frame) => frame.lines(Plane::Front, written.clone()),
-        None => Vec::new(),
-    };
-    if lines.is_empty() {
-        return after(state, active, snapshot);
-    }
-    Ok(Some((Surfacing::Write { api, dc: Hgdi(active.dc), first: written.start, rows: lines }, Active { wait: Wait::Write, ..active })))
+    let front = state.driver.aimed(state.thread).map(|(_, target, _)| (target, Plane::Front));
+    let Some(strip) = front.and_then(|front| state.driver.strip(front, written.clone())) else { return after(state, active, snapshot) };
+    Ok(Some((Surfacing::Write { api, dc: Hgdi(active.dc), first: written.start, rows: strip }, Active { wait: Wait::Write, ..active })))
 }
 
 /// 面に触れ終えた。写しを取ったなら本体へ進み、そうでなければ終える。
