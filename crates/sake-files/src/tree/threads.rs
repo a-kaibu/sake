@@ -61,13 +61,14 @@ impl Tree {
 
     /// 根からの名前 `path` のものの番号。途中のリンクはたどらない。無ければ `None`。
     pub(crate) fn planted(&self, rules: &Rules, path: &[u8]) -> Answer<Option<NodeId>> {
-        let mut rest = parts(rules, path)?;
-        let mut at = Tree::ROOT;
+        let (top, path) = self.entrance(path);
+        let mut rest = if path.is_empty() { Vec::new() } else { parts(rules, path)? };
+        let mut at = top.node;
         while let Some(Step { part, .. }) = rest.pop() {
             let name = match part {
                 Part::Named(name) => name,
                 Part::Here => continue,
-                Part::Up | Part::Long => return Err(Failure::Broken("木の中の名前でない")),
+                Part::Up | Part::Long | Part::Unusable => return Err(Failure::Broken("木の中の名前でない")),
             };
             let Some(next) = self.directory(at)?.entry(&name) else { return Ok(None) };
             at = next;

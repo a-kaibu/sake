@@ -12,6 +12,7 @@ use sake_process::areas::{Area, Kind};
 use sake_process::space::{page_down, page_up};
 use crate::end::Case;
 use crate::errno::Errno;
+use super::smaps::marking;
 use super::limited::{EVERYWHERE, held, is_data};
 use super::{MACHINE_MEMORY, PROT_READ, PROT_WRITE, PROT_EXEC, PROT_SEM, PROT_GROWSDOWN, PROT_GROWSUP, ProcessMemory, no_memory};
 
@@ -139,7 +140,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         match advice {
             Advice::Privileged => return Err(Errno::NotPermitted.into()),
             Advice::Unheld => return Err(Failure::Unsupported(Case::MemoryAdvice)),
-            Advice::Hint | Advice::Discard | Advice::Lazy => {}
+            Advice::Hint | Advice::Mark(_) | Advice::Discard | Advice::Lazy => {}
         }
         let (mut reached, mut hole) = (range.start, false);
         while let Some(area) = self.layout.areas.at_or_above(reached).filter(|area| area.start < range.end && reached < range.end) {
@@ -154,7 +155,10 @@ impl<R: Region> ProcessMemory<'_, R> {
                 (Advice::Discard, Kind::Object(_)) => return Err(Failure::Unsupported(Case::MemoryAdvice)),
                 (Advice::Lazy, Kind::Object(_) | Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_) | Kind::Kernel(_)) => return Err(Errno::Invalid.into()),
                 // (分け合う所とファイルの所は、捨てても同じ内容がまた読める)
-                (Advice::Discard, Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_) | Kind::Kernel(_)) | (Advice::Lazy, Kind::Private | Kind::Unreserved | Kind::Stack) | (Advice::Hint | Advice::Privileged | Advice::Unheld, _) => {}
+                (Advice::Discard, Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_) | Kind::Kernel(_)) | (Advice::Lazy, Kind::Private | Kind::Unreserved | Kind::Stack) | (Advice::Hint | Advice::Mark(_) | Advice::Privileged | Advice::Unheld, _) => {}
+            }
+            if let Advice::Mark(hinted) = advice {
+                self.layout.areas.mark(&part, marking(hinted));
             }
             reached = part.end;
         }
@@ -233,7 +237,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         }
         let start = match place {
             Place::Here | Place::Anywhere if end == area.end && grown <= limit && self.is_clear(end, grown) => {
-                self.layout.areas.insert(Area { start: end, end: grown, prot: area.prot, kind: area.kind, locked: area.locked });
+                self.layout.areas.insert(Area { start: end, end: grown, prot: area.prot, kind: area.kind, locked: area.locked, marks: area.marks });
                 return Ok(old.at);
             }
             Place::Here => return Err(Errno::NoMemory.into()),
@@ -246,7 +250,7 @@ impl<R: Region> ProcessMemory<'_, R> {
             Place::Beside => return Err(Failure::Unsupported(Case::Remapping)),
         };
         self.move_pages(old.at..old.at.saturating_add(old.length.min(length)), start, area.prot)?;
-        self.layout.areas.insert(Area { start, end: start.saturating_add(length), prot: area.prot, kind: area.kind, locked: area.locked });
+        self.layout.areas.insert(Area { start, end: start.saturating_add(length), prot: area.prot, kind: area.kind, locked: area.locked, marks: area.marks });
         self.remove(old.at, end)?;
         // (カーネルは、vDSO を動かすと戻り先の番地も移す)
         if old.at == self.layout.trampoline {

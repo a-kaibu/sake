@@ -5,7 +5,7 @@ use sake_num::{Absent, OrAbsent as _};
 use crate::Refusal;
 use crate::kinds::Scalar;
 use crate::tree::{Attribute, Expr, Node, Unary, Value};
-use crate::lower::signature::Stage;
+use sake_shader::validate::Stage;
 use crate::lower::{Lower, Stuck};
 
 /// 指定を付ける所。

@@ -1,6 +1,6 @@
 // 繋いだ所の名前空間の場面。process.c が pidns.h の後に取り込む。番号は機械で替わるので、比べた結果だけを書く。
 
-enum { MOUNT_NOSUID = 2, MOUNT_NODEV = 4, MOUNT_REC = 16384, MOUNT_PRIVATE = 1 << 18, LAZY = 2 };
+enum { MOUNT_NOSUID = 2, MOUNT_NODEV = 4, MOUNT_BIND = 4096, MOUNT_REC = 16384, MOUNT_PRIVATE = 1 << 18, LAZY = 2 };
 
 #define MOUNTS_DIRECTORY "/tmp/mounts-test"
 
@@ -35,7 +35,7 @@ static sword mounts_tmpfs(const char *source, const char *target, word flags, co
 
 static sword mounts_unmount(const char *target, word flags) { return call3(CALL_UMOUNT2, (word)target, flags, 0); }
 
-// `mountinfo` のうち、`point` の行の、先の名前・設定・種類・元。番号と装置は機械で替わる。
+// `mountinfo` のうち、`point` の行の、置き場所の中の名前・先の名前・設定・種類・元。番号と装置は機械で替わる。
 static void mounts_listed(const char *point) {
     static char room[16384];
     sword fd = userns_open("/proc/self/mountinfo", 0);
@@ -57,7 +57,7 @@ static void mounts_listed(const char *point) {
         int here = fields > 9 && ends[4] - field[4] == size;
         for (word index = 0; here && index < size; index++) here = room[field[4] + index] == point[index];
         if (here) {
-            put(room + field[4], ends[5] - field[4]);
+            put(room + field[3], ends[5] - field[3]);
             put(" ", 1);
             put(room + field[6], ends[8] - field[6]);
             put("\n", 1);
@@ -139,6 +139,85 @@ static void mounts_apart(void) {
     number("unmount", mounts_unmount(at, 0));
 }
 
+static sword mounts_bind(const char *source, const char *target, word flags) { return call5(CALL_MOUNT, (word)source, (word)target, 0, MOUNT_BIND | flags, 0); }
+
+static void mounts_directory(const char *path) { call3(CALL_MKDIRAT, (word)-100, (word)path, 0755); }
+
+#define BOUND MOUNTS_DIRECTORY "/to/under"
+
+static void mounts_bound(void) {
+    const char *at = MOUNTS_DIRECTORY;
+    number("mount", mounts_tmpfs("base", at, 0, 0));
+    mounts_directory(MOUNTS_DIRECTORY "/from");
+    mounts_directory(MOUNTS_DIRECTORY "/from/inner");
+    mounts_directory(MOUNTS_DIRECTORY "/to");
+    mounts_directory(BOUND);
+    mounts_make(MOUNTS_DIRECTORY "/file");
+    mounts_make(MOUNTS_DIRECTORY "/other");
+    number("inner", mounts_tmpfs("inner", MOUNTS_DIRECTORY "/from/inner", 0, 0));
+    mounts_make(MOUNTS_DIRECTORY "/from/inner/deep");
+    number("no source", mounts_bind("", BOUND, 0));
+    number("missing source", mounts_bind(MOUNTS_DIRECTORY "/none", BOUND, 0));
+    number("file on directory", mounts_bind(MOUNTS_DIRECTORY "/file", BOUND, 0));
+    number("directory on file", mounts_bind(MOUNTS_DIRECTORY "/from", MOUNTS_DIRECTORY "/file", 0));
+    number("bind", mounts_bind(MOUNTS_DIRECTORY "/from", BOUND, 0));
+    mounts_listed(BOUND);
+    mounts_make(BOUND "/made");
+    mounts_there("seen at source", MOUNTS_DIRECTORY "/from/made");
+    mounts_there("inner not copied", BOUND "/inner/deep");
+    number("enter", call3(CALL_CHDIR, (word)(BOUND "/inner"), 0, 0));
+    chroot_cwd();
+    call3(CALL_CHDIR, (word)"..", 0, 0);
+    chroot_cwd();
+    call3(CALL_CHDIR, (word)"..", 0, 0);
+    chroot_cwd();
+    number("rename out", call5(CALL_RENAMEAT2, (word)-100, (word)"under/made", (word)-100, (word)"moved", 0));
+    number("remove point", call3(CALL_UNLINKAT, (word)-100, (word)"under", 0x200));
+    call3(CALL_CHDIR, (word) "/", 0, 0);
+    number("unbind", mounts_unmount(BOUND, 0));
+    mounts_there("source keeps", MOUNTS_DIRECTORY "/from/made");
+    number("recursive", mounts_bind(MOUNTS_DIRECTORY "/from", BOUND, MOUNT_REC));
+    mounts_there("inner copied", BOUND "/inner/deep");
+    mounts_listed(BOUND);
+    mounts_listed(BOUND "/inner");
+    number("busy with inner", mounts_unmount(BOUND, 0));
+    number("detach", mounts_unmount(BOUND, LAZY));
+    mounts_there("gone", BOUND "/made");
+    mounts_there("inner stays", MOUNTS_DIRECTORY "/from/inner/deep");
+    sword fd = userns_open(MOUNTS_DIRECTORY "/from", 010000000);
+    static char magic[] = "/proc/self/fd/0";
+    magic[sizeof magic - 2] = (char)('0' + fd);
+    number("through descriptor", mounts_bind(magic, BOUND, 0));
+    mounts_there("made through descriptor", BOUND "/made");
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+    number("off", mounts_unmount(BOUND, 0));
+    number("bind file", mounts_bind(MOUNTS_DIRECTORY "/file", MOUNTS_DIRECTORY "/other", 0));
+    mounts_listed(MOUNTS_DIRECTORY "/other");
+    number("remove file point", call3(CALL_UNLINKAT, (word)-100, (word)(MOUNTS_DIRECTORY "/other"), 0));
+    number("unmount file", mounts_unmount(MOUNTS_DIRECTORY "/other", 0));
+    number("unmount all", mounts_unmount(at, LAZY));
+}
+
+/* 起動のときからある /proc・/dev・/sys を写す。*/
+static void mounts_volumes(void) {
+    static const char at[] = MOUNTS_DIRECTORY;
+    number("volumes", mounts_tmpfs("volumes", at, 0, 0));
+    mounts_directory(BOUND);
+    number("bind proc", mounts_bind("/proc", BOUND, MOUNT_REC));
+    mounts_there("version through bind", BOUND "/version");
+    number("off proc", mounts_unmount(BOUND, LAZY));
+    number("bind dev alone", mounts_bind("/dev", BOUND, 0));
+    number("bind dev", mounts_bind("/dev", BOUND, MOUNT_REC));
+    mounts_there("null through bind", BOUND "/null");
+    mounts_there("shm through bind", BOUND "/shm");
+    number("off dev", mounts_unmount(BOUND, LAZY));
+    number("bind sys", mounts_bind("/sys", BOUND, MOUNT_REC));
+    mounts_there("cpu through bind", BOUND "/devices/system/cpu/possible");
+    number("off sys", mounts_unmount(BOUND, LAZY));
+    mounts_there("proc stays", "/proc/version");
+    number("unmount volumes", mounts_unmount(at, LAZY));
+}
+
 static void mounts_inside(void) {
     sword uid = call3(CALL_GETUID, 0, 0, 0);
     sword gid = call3(CALL_GETEGID, 0, 0, 0);
@@ -158,6 +237,8 @@ static void mounts_inside(void) {
     mounts_basic();
     mounts_stacked();
     mounts_apart();
+    mounts_bound();
+    mounts_volumes();
 }
 
 static void mounts_scene(void) {

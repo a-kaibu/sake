@@ -60,7 +60,7 @@ impl Tree {
             Listing::Links => (DIRECTORY, Origin::Descriptors(process)),
             Listing::Details => (DETAILS_DIRECTORY, Origin::Details(process)),
         };
-        let directory = self.plant(rules, path, NewBody::Directory, system, owner, mode)?.node;
+        let directory = self.plant(rules, path, NewBody::Directory, system, owner, mode)?.node.node;
         self.node_mut(directory)?.origin = origin;
         self.descriptor_directories.insert(directory, process);
         self.settled = None;
@@ -149,10 +149,10 @@ impl Tree {
 
     /// 開いたもの `description` を、名前 `reference` で引いた。
     pub(crate) fn opened(&mut self, description: u64, reference: Program) {
-        self.hold(reference.node);
-        self.hold(reference.parent);
+        self.hold(reference.node.node);
+        self.hold(reference.parent.node);
+        self.mounts.opened(description, reference.node.mount);
         self.openings.insert(description, reference);
-        self.mounts.opened(description, self.mounts.space_of(self.process));
     }
 
     /// 開いたもの `description` を引いた名前。
@@ -165,8 +165,8 @@ impl Tree {
         let mut freed = Vec::new();
         self.mounts.closed(description);
         if let Some(reference) = self.openings.remove(&description) {
-            freed.extend(self.release(reference.parent)?);
-            freed.extend(self.release(reference.node)?);
+            freed.extend(self.release(reference.parent.node)?);
+            freed.extend(self.release(reference.node.node)?);
         }
         Ok(freed)
     }

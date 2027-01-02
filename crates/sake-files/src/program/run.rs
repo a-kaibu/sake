@@ -20,7 +20,8 @@ impl<S: Store> Files<S> {
             LastLink::Follow => End::Follow,
             LastLink::Refuse | LastLink::Open => End::Keep,
         })?;
-        let node = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
+        let spot = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
+        let node = spot.node;
         match self.tree.node(node)?.body {
             Body::File => {}
             Body::Directory(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) | Body::Namespace(_) => return Err(Refusal::Denied.into()),
@@ -31,9 +32,9 @@ impl<S: Store> Files<S> {
             return Err(Refusal::Running.into());
         }
         match found.last {
-            Last::Named(name) => Ok(Program { node, parent: found.parent, name, gone: false }),
+            Last::Named(name) => Ok(Program { node: spot, parent: found.parent, name, gone: false }),
             Last::Program(program) | Last::Opened(program) => Ok(program),
-            Last::Here | Last::Up | Last::Root | Last::Long(_) => Err(Failure::Broken("名前の無い所にファイルがある")),
+            Last::Here | Last::Up | Last::Root | Last::Long(_) | Last::Unusable => Err(Failure::Broken("名前の無い所にファイルがある")),
         }
     }
 
@@ -55,12 +56,12 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self.store — 読む途中で失敗する @test(a_failed_program_leaves_the_tables_whole)
     #[flux_rs::spec(fn(&mut Self, &Program) -> Result<Vec<u8>, Failure>)]
     pub fn code(&mut self, program: &Program) -> Answer<Vec<u8>> {
-        let content = program.node.content();
+        let content = program.node.node.content();
         let size = self.store.size(content).map_err(stored)?;
         let mut code = vec![0; usize::try_from(size).map_err(|_| Refusal::Overflow)?];
         let read = self.store.read(content, 0, &mut code).map_err(stored)?;
         code.truncate(read);
-        self.tree.accessed(program.node, self.rules.reading)?;
+        self.tree.accessed(program.node.node, self.rules.reading)?;
         Ok(code)
     }
 

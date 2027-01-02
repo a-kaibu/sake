@@ -24,7 +24,8 @@ use sake_gdi32::surface::{Area, Rgb};
 use sake_geom::{Point, Size};
 use sake_user32_core::look::{self as drawing, Draw, Ink};
 
-pub use sake_user32_core::look::{Align, Along, Label, Mnemonic, Reach, Shown, Slack, arrow_of, caret_area, check_text, middle, mnemonic, nested, progress_length};
+pub use sake_user32_core::drawtext::Align;
+pub use sake_user32_core::look::{Along, Label, Mnemonic, Reach, Shown, Slack, arrow_of, caret_area, check_text, middle, mnemonic, nested, progress_length};
 pub(crate) use sake_user32_core::look::{BOX, FOCUS_INSET, GROUP_TEXT};
 
 use crate::syscolor::rgb;

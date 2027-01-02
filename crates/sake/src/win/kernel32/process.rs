@@ -10,6 +10,7 @@
 //! "WinSta0\Default"、題は実行ファイルのパス、標準のハンドルは `GetStdHandle` と同じ、他は 0
 //! (guest/modules.golden)。
 
+use sake_kernel32_core::console::Console;
 use sake_kernel32_core::process::toolhelp::taking::Member;
 use sake_kernel32_core::memory::regions::Region;
 use sake_num::{Absent, OrAbsent as _};
@@ -132,6 +133,22 @@ impl Windows {
         }
         members.sort_unstable_by_key(|member| member.pid);
         members
+    }
+
+    /// 番号 `pid` の終わっていないプロセスの、子に継がせるコンソールの状態。
+    ///
+    /// # 契約
+    /// - 後: 動いているプロセスか終わっていない休んでいるプロセスがあれば、その状態の [`Console::inherited`] @test(sake::guests concalls::the_default_host_matches_windows)
+    pub(super) fn console_of_pid(&self, pid: u32) -> Option<Console> {
+        if self.core.pid == pid {
+            return Some(self.own.kernel32.console.inherited());
+        }
+        for parked in self.procs.parked.values() {
+            if parked.core.exit.is_none() && parked.core.pid == pid {
+                return Some(parked.own.kernel32.console.inherited());
+            }
+        }
+        None
     }
 
     /// 実行ファイルのパスの UTF-16 の単位 (終わりの 0 を含めない)。

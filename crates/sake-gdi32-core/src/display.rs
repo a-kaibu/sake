@@ -12,6 +12,7 @@
 //!   0 と ERROR_DC_NOT_FOUND で、その後の DeleteDC は TRUE。
 //! - 消した後の DeleteDC は FALSE で、最後のエラーは変えない (guest/createdc.golden の lower・createic.golden の display)。
 
+use sake_winapi::encoding::Encoding;
 use kome::Resource;
 use sake_save::Save;
 use sake_winapi::error::WinError;
@@ -147,16 +148,16 @@ const fn opened(driver: Named, device: Named) -> Opened {
     }
 }
 
-/// 装置の名前の引数 `name` を読む (`wide` なら UTF-16)。
+/// 装置の名前の引数 `name` を読む (`encoding` が W なら UTF-16)。
 ///
 /// # Errors
 ///
 /// 読めない名前 (Windows で測っていない)。
-fn read_name(guest: &mut Guest<'_>, name: Va, wide: bool) -> Result<Named, Halt> {
+fn read_name(guest: &mut Guest<'_>, name: Va, encoding: Encoding) -> Result<Named, Halt> {
     if name.get() == 0 {
         return Ok(Named::Null);
     }
-    let found = if wide {
+    let found = if encoding == Encoding::Wide {
         let text = refuse_fault(guest.wide_string(name, DRIVER_LIMIT), Gdi32Case::UnreadableDriverName)?;
         // ASCII でない単位は、名前に無いバイトにする。
         text.map(|units| {
@@ -179,13 +180,13 @@ type Names = (Va, Va, Va, Va);
 
 /// [`opened`] のとおりに、画面へ描く新しい DC を段階 `made` で作ってハンドルを返すか、NULL を返す。最後のエラーは
 /// NULL のドライバーに "DISPLAY" の装置のときだけ ERROR_INVALID_PRINTER_NAME にする。
-fn open_device(opening: Opening<'_>, (driver, device, port, devmode): Names, wide: bool, made: Display) -> Result<Answer, Halt> {
+fn open_device(opening: Opening<'_>, (driver, device, port, devmode): Names, encoding: Encoding, made: Display) -> Result<Answer, Halt> {
     let Opening { devices, mut guest } = opening;
     if port.get() != 0 || devmode.get() != 0 {
         return Err(Halt::Refused(Gdi32Case::PortOrDevmode.into()));
     }
-    let driver = read_name(&mut guest, driver, wide)?;
-    let device = read_name(&mut guest, device, wide)?;
+    let driver = read_name(&mut guest, driver, encoding)?;
+    let device = read_name(&mut guest, device, encoding)?;
     match opened(driver, device) {
         Opened::Display => {
             let handle = devices.create_display_dc(made).ok_or(Halt::Exhausted(Resource::Objects))?;
@@ -203,7 +204,7 @@ fn open_device(opening: Opening<'_>, (driver, device, port, devmode): Names, wid
 ///
 /// ポート・DEVMODE の指定、読めない名前、測っていない名前の組、ハンドルが尽きたとき。
 pub fn create_dc_a(opening: Opening<'_>, args: (Va, Va, Va, Va)) -> Result<Answer, Halt> {
-    open_device(opening, args, false, Display::Live)
+    open_device(opening, args, Encoding::Ansi, Display::Live)
 }
 
 /// `CreateDCW`
@@ -212,7 +213,7 @@ pub fn create_dc_a(opening: Opening<'_>, args: (Va, Va, Va, Va)) -> Result<Answe
 ///
 /// ポート・DEVMODE の指定、読めない名前、測っていない名前の組、ハンドルが尽きたとき。
 pub fn create_dc_w(opening: Opening<'_>, args: (Va, Va, Va, Va)) -> Result<Answer, Halt> {
-    open_device(opening, args, true, Display::Live)
+    open_device(opening, args, Encoding::Wide, Display::Live)
 }
 
 /// `CreateICA`
@@ -221,7 +222,7 @@ pub fn create_dc_w(opening: Opening<'_>, args: (Va, Va, Va, Va)) -> Result<Answe
 ///
 /// ポート・DEVMODE の指定、読めない名前、測っていない名前の組、ハンドルが尽きたとき。
 pub fn create_ic_a(opening: Opening<'_>, args: (Va, Va, Va, Va)) -> Result<Answer, Halt> {
-    open_device(opening, args, false, Display::Information)
+    open_device(opening, args, Encoding::Ansi, Display::Information)
 }
 
 /// `CreateICW`
@@ -230,5 +231,5 @@ pub fn create_ic_a(opening: Opening<'_>, args: (Va, Va, Va, Va)) -> Result<Answe
 ///
 /// ポート・DEVMODE の指定、読めない名前、測っていない名前の組、ハンドルが尽きたとき。
 pub fn create_ic_w(opening: Opening<'_>, args: (Va, Va, Va, Va)) -> Result<Answer, Halt> {
-    open_device(opening, args, true, Display::Information)
+    open_device(opening, args, Encoding::Wide, Display::Information)
 }

@@ -48,7 +48,7 @@ impl<M: Machine> Processes<M> {
         }
         // (呼んでいるプロセスは、表から外れている。残っているシグナルがあれば、ホストでは待たずに中断を調べる)
         // (タイマーが掛かっていれば、待つ呼び出しは SIGALRM で中断できるように外で待つ)
-        let others = self.tasks.alive().is_some() || task.signals.any_pending(&task.process.handlers) || task.process.timer.deadline().is_some() || ringing(host, &disk.files).is_some() || options.yields;
+        let others = self.tasks.alive().is_some() || task.signals.any_pending(&task.process.handlers) || task.process.timer.deadline().is_some() || ringing(host, &disk.files).is_some() || self.rings.alarm(calls::instants(host.now().nanos(), host.wall())).is_some() || options.yields;
         // (呼び出しの中でホストの時刻を待つのは、他に進むプロセスの無いときだけ。その前までは、呼んだプロセスも動いていた)
         let (now, active) = (host.now().nanos(), self.active().saturating_add(1));
         self.seconds = calls::since_1970(host.wall()).seconds;

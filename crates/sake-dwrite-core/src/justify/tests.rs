@@ -1,6 +1,7 @@
 //! 両端揃えの分け方の試験。期待する値は Windows 実機 (guest/dwjustcl.golden・dwjustset.golden) の出力から写した。
 
-use super::{Edges, Page, Seat, Stretch, justified, stretch_of};
+use sake_kernel32_core::codepage::CodePage;
+use super::{Edges, Seat, Stretch, justified, stretch_of};
 use crate::shaping::Spread;
 use proptest::prelude::*;
 
@@ -26,11 +27,11 @@ fn leftovers_are_split_by_the_measured_rules() {
 /// guest/dwjustset.golden の、組の初めと終わりの文字の広がり方。
 #[test]
 fn every_character_has_its_measured_stretch() {
-    let shown = [0x20, 0xA0, 0x3042, 0x4E00, 0x21, 0x7E, 0x3000, 0x7F, 0x305, 0x9, 0xA, 0x301, 0x205F, 0x10_FFFF].map(|point| stretch_of(Page::Western, point));
+    let shown = [0x20, 0xA0, 0x3042, 0x4E00, 0x21, 0x7E, 0x3000, 0x7F, 0x305, 0x9, 0xA, 0x301, 0x205F, 0x10_FFFF].map(|point| stretch_of(CodePage::Western, point));
     let [space, block, other, wide, fixed] = [Stretch::Space, Stretch::Block, Stretch::Discrete, Stretch::Wide, Stretch::Fixed].map(Some);
     assert_eq!(shown, [space, space, block, block, other, other, wide, fixed, fixed, None, None, None, None, None]);
-    assert_eq!(stretch_of(Page::Western, u32::MAX), None);
-    assert_eq!([Page::Western, Page::Japanese].map(|page| stretch_of(page, 0x17D3)), [None, block]);
+    assert_eq!(stretch_of(CodePage::Western, u32::MAX), None);
+    assert_eq!([CodePage::Western, CodePage::Japanese].map(|page| stretch_of(page, 0x17D3)), [None, block]);
 }
 
 fn seat() -> impl Strategy<Value = Seat> {
@@ -56,7 +57,7 @@ proptest! {
 
     #[test]
     fn the_printable_ascii_stretches_the_same_on_both_machines(point in 0x20_u32..0x7F) {
-        let [western, japanese] = [Page::Western, Page::Japanese].map(|page| stretch_of(page, point));
+        let [western, japanese] = [CodePage::Western, CodePage::Japanese].map(|page| stretch_of(page, point));
         prop_assert!(western.is_some());
         prop_assert_eq!(western, japanese);
     }

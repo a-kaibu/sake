@@ -1,5 +1,6 @@
 //! 開く前にページのハンドルを揃える: PSH_PROPSHEETPAGE の構造体の並びからはページを作り、シートの大きさを決める。
 
+use sake_winapi::encoding::Encoding;
 use sake_save::Save;
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
@@ -27,7 +28,7 @@ pub struct Given {
     /// 適用のボタンを出すか。
     pub apply: bool,
     /// PropertySheetW か。
-    pub wide: bool,
+    pub encoding: Encoding,
     /// hwndParent。持ち主が無ければ 0。
     pub parent: u32,
     /// dwFlags。
@@ -139,13 +140,13 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
 ///
 /// # 契約
 /// - 後: FindResource @test(sake::guests sheetres::the_default_host_matches_windows)
-pub(super) fn load(wide: bool, instance: u32, pointer: u32, wanted: Wanted) -> Procedure {
-    call(Export::FindResource { wide }, vec![instance, pointer, RT_DIALOG], Stage::Found { wanted, instance })
+pub(super) fn load(encoding: Encoding, instance: u32, pointer: u32, wanted: Wanted) -> Procedure {
+    call(Export::FindResource { encoding }, vec![instance, pointer, RT_DIALOG], Stage::Found { wanted, instance })
 }
 
 /// `at` の PROPSHEETPAGE のページを作る。
 fn make(given: Given, block: u32, index: u32, at: u32) -> Procedure {
-    call(Export::CreatePage { wide: given.wide }, vec![at], Stage::Made { given, block, index, at })
+    call(Export::CreatePage { encoding: given.encoding }, vec![at], Stage::Made { given, block, index, at })
 }
 
 /// ハンドルの並びの揃ったシートのページを確かめて、ひな形の番地と大きさを並べるブロックを取る。`owned` は閉じる時に返す並びのブロック。
@@ -155,8 +156,8 @@ fn make(given: Given, block: u32, index: u32, at: u32) -> Procedure {
 /// - 後: ページの数の 8 バイトずつのブロックを取る @test(sake::guests sheetres::the_default_host_matches_windows)
 pub(super) fn framed(state: &mut Sheets<'_>, given: Given, owned: u32) -> Procedure {
     for handle in handles(&mut state.guest, given.list, given.pages)? {
-        let wide = state.pages.get(&handle).ok_or_else(|| refused(Comctl32Case::UnknownPage))?.kept.is_none();
-        if wide != given.wide {
+        let encoding = state.pages.get(&handle).ok_or_else(|| refused(Comctl32Case::UnknownPage))?.encoding();
+        if encoding != given.encoding {
             return Err(refused(Comctl32Case::MixedPages));
         }
     }
@@ -181,7 +182,7 @@ fn locate(state: &mut Sheets<'_>, place: Place, index: u32) -> Procedure {
         place.helped |= flags & PSP_HASHELP != 0;
         if flags & PSP_DLGINDIRECT == 0 {
             place.resources = true;
-            return load(place.given.wide, instance, pointer, Wanted::Opening { place, index });
+            return load(place.given.encoding, instance, pointer, Wanted::Opening { place, index });
         }
         record(state, place.block, index, pointer, false)?;
         index = index.saturating_add(1);
@@ -201,7 +202,7 @@ fn record(state: &mut Sheets<'_>, block: u32, index: u32, address: u32, copied: 
 /// - 拒む: 読めないひな形
 /// - 後: 枠のひな形のブロックを取る @test(sake::guests sheetpages::the_default_host_matches_windows)
 fn sized(state: &mut Sheets<'_>, Place { given, owned, block, resources, helped }: Place) -> Procedure {
-    let Given { instance, caption, callback, list, pages, start: _, apply, wide, parent, options, icon } = given;
+    let Given { instance, caption, callback, list, pages, start: _, apply, encoding, parent, options, icon } = given;
     let help = helped || options & PSH_HASHELP != 0;
     let start = super::starting::index(state, given, block)?;
     // シートの大きさは全てのページの大きい方の幅と高さで決まる (guest/sheetpages.golden の wider second)。
@@ -213,7 +214,7 @@ fn sized(state: &mut Sheets<'_>, Place { given, owned, block, resources, helped 
     let larger = if largest == size { 0 } else { largest };
     let all = handles(&mut state.guest, list, pages)?;
     let (page, _) = paging::page_at(state, &all, start)?;
-    let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide, apply, owned, templates: block, resources, parent, options, help, icon, images: 0, dropped: None };
+    let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, encoding, apply, owned, templates: block, resources, parent, options, help, icon, images: 0, dropped: None };
     let frame = if sheet.wizard() { template::wizard() } else { template::frame(options & PSH_NOCONTEXTHELP == 0) };
     allocate(Vec::new(), frame, opening::Stage::Framed { sheet })
 }

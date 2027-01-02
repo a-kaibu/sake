@@ -37,6 +37,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn device_control(&mut self, descriptor: u32, command: u32, at: u64) -> Result<Outcome, Failure> {
         let fd = descriptor.cast_signed();
         self.disk.files.opened(fd).map_err(failure)?;
+        // (FS_IOC_FIEMAP はどの記述子でも、置き場所の分かるファイルシステムだけが答える。sake の置き場所はどれも答えない)
+        if command == 0xC020_660B {
+            return Err(Errno::NotSupported.into());
+        }
         // (FIONCLEX・FIOCLEX・FIONBIO・FIOASYNC はどの記述子でも同じ)
         if !matches!(command, 0x5421 | 0x5450..=0x5452)
             && let Ok(listener) = self.disk.files.listener_of(fd)

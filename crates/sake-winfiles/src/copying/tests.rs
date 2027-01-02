@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 use sake_host::HostPath;
-use sake_winapi::args::{Flags, Handle};
+use sake_winapi::args::{Ansi, Flags, Handle, Wide};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::invoke::Returned;
@@ -42,7 +42,7 @@ proptest! {
         let names = (Va::new(NAME), Va::new(NAME));
         let args = |flags| (names.0, names.1, Va::new(0), Va::new(0), Va::new(0), Flags(flags));
         let mut world = World::new("name", Ok(Kind::File));
-        let start = if wide { CopyFileEx::<true>::start } else { CopyFileEx::<false>::start };
+        let start = if wide { CopyFileEx::<Wide>::start } else { CopyFileEx::<Ansi>::start };
         let error = if fail { WinError::FILE_EXISTS } else { WinError::SHARING_VIOLATION };
         prop_assert_eq!(start(&mut world, args(u32::from(fail))), Ok(Step::Done(Answer::fail(error, 0))));
         let refused = Answer::fail(WinError::INVALID_PARAMETER, 0);
@@ -66,7 +66,7 @@ proptest! {
             source: None,
             target: None,
         };
-        let resume = if wide { CopyFileEx::<true>::resume } else { CopyFileEx::<false>::resume };
+        let resume = if wide { CopyFileEx::<Wide>::resume } else { CopyFileEx::<Ansi>::resume };
         let aborted = Answer::fail(WinError::REQUEST_ABORTED, 0);
         prop_assert_eq!(resume(&mut world, job, Returned { value: 1, blocks: Vec::new() }), Ok(Step::Done(aborted)));
     }

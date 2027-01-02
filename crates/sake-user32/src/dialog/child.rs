@@ -4,6 +4,7 @@
 //! 子を作り、WM_INITDIALOG (wParam 0)、WS_VISIBLE なら WM_SHOWWINDOW (1)。フォーカスも活性も WM_CHANGEUISTATE も送らない。
 //! 様式は DS_3DLOOK を足し、拡張の様式は WS_EX_CONTROLPARENT、位置は親のクライアントの左上からの基準の単位で、枠は無い。
 
+use sake_winapi::encoding::Encoding;
 use kome::ThreadId;
 use sake::end::End;
 use sake::text::Wide;
@@ -56,7 +57,7 @@ pub(super) fn parent_of(ctx: &Ctx<'_, '_, User>, api: &'static str, mode: Mode, 
 /// - 失敗: 変えうる ctx — フォントを作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, &Opening) -> Result<Reply, End>)]
 pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> {
-    let Opening { instance, template, owner, dlgproc, param, width, mode, wide } = opening;
+    let Opening { instance, template, owner, dlgproc, param, width, mode, encoding } = opening;
     let parent = owner.ok_or(state("子のダイアログの親が無い"))?;
     let (font, units) = template_font(ctx, template)?;
     let origin = ctx.dll().window(parent.0).map(|window| (window.client().left, window.client().top)).ok_or(state("子のダイアログの親が無い"))?;
@@ -65,7 +66,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<R
         base(units),
     );
     let window = child_box(Point { x: origin.0, y: origin.1 }, pixels);
-    let modal = Modal { font, units, def_id: 0, def_chosen: false, focus: None, ended: None, owner: None, mode: *mode, wide: *wide, idle_told: false };
+    let modal = Modal { font, units, def_id: 0, def_chosen: false, focus: None, ended: None, owner: None, mode: *mode, encoding: *encoding, idle_told: false };
     let shape = Shape {
         class: SystemClass::Dialog,
         style: child_style(TemplateStyle(Styles { style: template.style, ex_style: template.ex_style })),
@@ -79,7 +80,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<R
     let hwnd = insert(ctx, *instance, shape)?;
     super::put_word(ctx.dll_mut().words.extra_mut(hwnd), sake_user32_core::dialog::state::dlgproc_offset(*width), *dlgproc);
     ctx.dll_mut().dialogs.insert(hwnd, (template.clone(), None, *param));
-    if *wide {
+    if *encoding == Encoding::Wide {
         super::adopt_wide_proc(ctx, hwnd)?;
     }
     crate::api::send(ctx, parent, WM_PARENTNOTIFY, Arg::Value(notify(WM_CREATE, 0)), Arg::Value(hwnd.0), UserThen::Dialog { hwnd, step: DialogStep::Notified }.then())

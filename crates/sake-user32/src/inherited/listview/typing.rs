@@ -40,8 +40,8 @@ pub(super) fn typed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, character: u32) -> 
     if model::next(&list.states(), None, model::FOCUSED).is_none() {
         return Ok(Reply::Return(0));
     }
-    let wide = list.wide_window;
-    let unit = unit_of(ctx, character, wide)?;
+    let encoding = list.made;
+    let unit = unit_of(ctx, character, encoding)?;
     let thread = ctx.at().thread;
     let time = ctx.dll().queues.get(&thread).map(|queue| queue.last.time).ok_or(sake::win::state("スレッドの列が無い"))?;
     let control = held(ctx).control;
@@ -56,7 +56,7 @@ pub(super) fn typed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, character: u32) -> 
         }
         Outcome::Search(query) => {
             let height = super::view::height_of(ctx.dll(), hwnd)?;
-            let encoding = if state_of(ctx.dll_mut(), hwnd)?.unicode { Encoding::Wide } else { Encoding::Ansi };
+            let encoding = state_of(ctx.dll_mut(), hwnd)?.encoding;
             let typed = lent_text(ctx, &query.typed, encoding)?;
             let list = state_of(ctx.dll_mut(), hwnd)?;
             let steps = vec![notify(list, hwnd, Note::Searching(typed), Check::ListText(0, true)), then(hwnd, Act::Typing(Typing::Replied { typed, height }))];
@@ -66,8 +66,8 @@ pub(super) fn typed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, character: u32) -> 
 }
 
 /// WM_CHAR の wParam の字。A で作った一覧は既定の ANSI コードページのバイト。
-fn unit_of(ctx: &Ctx<'_, '_, User>, character: u32, wide: bool) -> Result<u16, End> {
-    if wide {
+fn unit_of(ctx: &Ctx<'_, '_, User>, character: u32, encoding: Encoding) -> Result<u16, End> {
+    if encoding == Encoding::Wide {
         return u16::try_from(character).map_err(|_| unsupported(API, User32Case::ListItemForm));
     }
     let byte = u8::try_from(character).map_err(|_| unsupported(API, User32Case::ListItemForm))?;
@@ -123,7 +123,7 @@ pub(super) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: Typing, answer:
         Typing::Look { rank, focus, height, buffer } => look(ctx, hwnd, (Cursor { rank, focus }, height), buffer),
         Typing::Answered { rank, focus, height, buffer } => {
             let list = state_of(ctx.dll_mut(), hwnd)?;
-            let encoding = if list.unicode { Encoding::Wide } else { Encoding::Ansi };
+            let encoding = list.encoding;
             let Ok(held) = text::read(ctx, answer, encoding)? else {
                 return Err(unsupported(API, User32Case::UnreadableWritableMemory));
             };
@@ -142,7 +142,7 @@ pub(super) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: Typing, answer:
 /// 探す順の `at` から、持つ文字を比べ、持たない項目は親に問う。
 fn look(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (at, height): (Cursor, u32), buffer: u32) -> Result<Vec<Step>, End> {
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    let (parent, id, unicode) = (Hwnd(list.parent), list.id, list.unicode);
+    let (parent, id, encoding) = (Hwnd(list.parent), list.id, list.encoding);
     match keyboard::scan(list, at).ok_or_else(overflowed)? {
         Scan::Found(item) => {
             give_back(ctx, buffer)?;
@@ -150,7 +150,7 @@ fn look(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (at, height): (Cursor, u32), bu
         }
         Scan::Ask { rank, item } => {
             let buffer = if buffer == 0 {
-                let size = if unicode { wide_bytes(ROOM).ok_or(unsupported(API, User32Case::ListItemForm))? } else { ROOM };
+                let size = if encoding == Encoding::Wide { wide_bytes(ROOM).ok_or(unsupported(API, User32Case::ListItemForm))? } else { ROOM };
                 ctx.heap_alloc_zeroed(size)?.ok_or(unsupported(API, User32Case::ListItemForm))?
             } else {
                 buffer

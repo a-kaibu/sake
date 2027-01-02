@@ -56,7 +56,7 @@ impl Fake {
         for id in 0..count {
             windows.open(&mut surfaces, child(id), window(Family::Child { parent: DIALOG, id }, Vec::new()));
         }
-        let modal = Modal { font: 0, units: (8, 16), def_id: 0, def_chosen: false, focus: None, ended: None, owner: None, mode: Mode::Modal, wide: false, idle_told: false };
+        let modal = Modal { font: 0, units: (8, 16), def_id: 0, def_chosen: false, focus: None, ended: None, owner: None, mode: Mode::Modal, encoding: Encoding::Ansi, idle_told: false };
         Self { windows, modal, focus: None, buttons: BTreeMap::default() }
     }
 

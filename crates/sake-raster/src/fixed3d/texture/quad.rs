@@ -9,9 +9,7 @@ impl Texture<'_> {
     /// - 拒む: 画素が 4 バイトの 8 ビットの色の形式でないか、縁の色を読む番号か、画素のバイトが足りなければ `None`
     /// - 後: [`Self::whole`] の四つの値 @test(the_four_texels_read_together_are_the_ones_read_alone)
     pub(super) fn quad(&self, level: &Level<'_>, [columns, rows]: [[i32; 2]; 2]) -> Option<[Rgba<u8>; 4]> {
-        if !self.format.is_color_word() {
-            return None;
-        }
+        self.format.opaque_word()?;
         let [across, down] = self.address;
         let (width, height) = (i32::from(level.width), i32::from(level.height));
         let column = |at: i32| Some(host_len(across.index(at, width)?.unsigned_abs()).wrapping_mul(4));

@@ -9,5 +9,5 @@ __attribute__((objc_root_class))
 @end
 
 int main(void) {
-    return objc_getClass("NSFileManager") != 0;
+    return objc_getClass("NSTask") != 0;
 }

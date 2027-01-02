@@ -11,7 +11,7 @@ use sake_save::Save;
 use sake_user32_core::dialog::open::{OpenAsk, OpenReply, Opening, Source};
 use sake_user32_core::dialog::state::Mode;
 
-use crate::{Encoding, User};
+use crate::User;
 
 /// 借りる状態の無い処理。
 pub(super) const fn none(_: &mut Ctx<'_, '_, User>) {}
@@ -20,7 +20,7 @@ pub(super) const fn none(_: &mut Ctx<'_, '_, User>) {}
 fn read(ctx: &mut Ctx<'_, '_, User>, source: Source) -> Result<Result<Vec<u8>, Reply>, End> {
     match source {
         Source::Resource { row, instance, name } => {
-            let encoding = if row.wide() { Encoding::Wide } else { Encoding::Ansi };
+            let encoding = row.encoding();
             super::template_resource(ctx, row.name(), encoding, instance, name, row.missing())
         }
         Source::Memory(at) => Ok(Ok(crate::menu::resource::readable(ctx, at.get())?)),

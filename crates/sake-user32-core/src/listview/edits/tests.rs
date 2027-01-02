@@ -1,6 +1,7 @@
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 
-use super::{Cell, Edit, apply, remove, wants_wide};
+use super::{Cell, Edit, apply, remove, notice_encoding};
 use crate::cases::User32Case;
 use crate::listview::rows::Row;
 
@@ -28,8 +29,8 @@ proptest! {
 
     #[test]
     fn only_the_two_formats_are_taken(answer in 3u32..) {
-        prop_assert_eq!(wants_wide(1), Ok(false));
-        prop_assert_eq!(wants_wide(2), Ok(true));
-        prop_assert_eq!(wants_wide(answer), Err(User32Case::NonDefaultAnswer));
+        prop_assert_eq!(notice_encoding(1), Ok(Encoding::Ansi));
+        prop_assert_eq!(notice_encoding(2), Ok(Encoding::Wide));
+        prop_assert_eq!(notice_encoding(answer), Err(User32Case::NonDefaultAnswer));
     }
 }

@@ -17,7 +17,7 @@ use crate::fonts::{Collections, FamilyRow, Look, family_named};
 use crate::format::Choice;
 use crate::grains::{Grain, grains};
 use crate::ink::is_bare;
-use crate::justify::Page;
+use sake_kernel32_core::codepage::CodePage;
 use crate::layout::measured::Measured;
 use crate::layout::state::{Compatible, Layout, Style};
 use crate::mapping::Table;
@@ -41,7 +41,7 @@ pub struct Setting<'a> {
     /// 機械の書体のファイル。
     pub files: &'a [FontFile],
     /// 両端揃えの広げ方を決める機械の地域。
-    pub page: Page,
+    pub page: CodePage,
 }
 
 fn refused(case: DwriteCase) -> Halt {

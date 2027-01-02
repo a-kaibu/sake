@@ -1,4 +1,4 @@
-use super::{Page, RUN, Rules, number, sort_key, sort_key_general};
+use super::{CodePage, RUN, Rules, number, sort_key, sort_key_general};
 use core::cmp::Ordering;
 
 use proptest::prelude::*;
@@ -10,7 +10,7 @@ use crate::codepage::is_lead;
 /// 一バイトのキーは一般の手順と同じ。932 の 0x80 以上の一バイトは一般の手順の扱わない、測ったキー ([`super::single_byte_key`])。
 #[test]
 fn single_byte_keys_match_the_general_encoder() {
-    for (code_page, last) in [(Page::Western, u8::MAX), (Page::Japanese, 0x7F)] {
+    for (code_page, last) in [(CodePage::Western, u8::MAX), (CodePage::Japanese, 0x7F)] {
         for (ignore_case, string_sort) in [(false, false), (false, true), (true, false), (true, true)] {
             let rules = Rules { ignore_case, string_sort, numbers: false, ignore_symbols: false, code_page };
             for byte in 0..=last {
@@ -25,9 +25,9 @@ fn single_byte_keys_match_the_general_encoder() {
 #[test]
 fn the_japanese_yen_sorts_where_measured() {
     let key = |text: &[u8], code_page| sort_key(text, Rules { ignore_case: false, string_sort: false, numbers: false, ignore_symbols: false, code_page });
-    assert_eq!(key(b"\\", Page::Western), Some(vec![0x07, 0x41, 1, 1, 1, 1, 0]));
-    assert_eq!(key(b"\\", Page::Japanese), Some(vec![0x07, 0x9A, 1, 1, 1, 1, 0]));
-    assert_eq!(key(b"aB-", Page::Japanese), key(b"aB-", Page::Western));
+    assert_eq!(key(b"\\", CodePage::Western), Some(vec![0x07, 0x41, 1, 1, 1, 1, 0]));
+    assert_eq!(key(b"\\", CodePage::Japanese), Some(vec![0x07, 0x9A, 1, 1, 1, 1, 0]));
+    assert_eq!(key(b"aB-", CodePage::Japanese), key(b"aB-", CodePage::Western));
 }
 
 proptest! {
@@ -45,12 +45,12 @@ proptest! {
 }
 
 /// 一つの地域の、大文字と小文字だけを選ぶ決まり。
-fn rules(page: Page, ignore_case: bool) -> Rules {
+fn rules(page: CodePage, ignore_case: bool) -> Rules {
     Rules { ignore_case, string_sort: false, numbers: false, ignore_symbols: false, code_page: page }
 }
 
-fn pages() -> impl Strategy<Value = Page> {
-    prop::sample::select(vec![Page::Japanese, Page::Western])
+fn pages() -> impl Strategy<Value = CodePage> {
+    prop::sample::select(vec![CodePage::Japanese, CodePage::Western])
 }
 
 proptest! {
@@ -78,7 +78,7 @@ proptest! {
 
     #[test]
     fn letters_have_whole_primary_weights(text in "[A-Za-z]{0,12}") {
-        let found = primaries(text.as_bytes(), rules(Page::Japanese, true));
+        let found = primaries(text.as_bytes(), rules(CodePage::Japanese, true));
         prop_assert!(found.is_some_and(|found| !found.cut && found.known.len() == text.len().saturating_mul(2)));
     }
 }

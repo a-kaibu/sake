@@ -25,7 +25,7 @@ use sake_comctl32_core::imagelist::drawing::{Draw, DrawEx};
 use sake_comctl32_core::imagelist::extract::GetIcon;
 use sake_comctl32_core::imagelist::icons::ReplaceIcon;
 use sake_comctl32_core::imagelist::loading::LoadImage;
-use sake_comctl32_core::imagelist::making::{Add, AddMasked, Create, Making, Remove, Replace, SetBkColor, SetIconSize};
+use sake_comctl32_core::imagelist::making::{Add, AddMasked, Create, Making, Remove, Replace, SetBkColor, SetIconSize, SetImageCount, SetOverlayImage};
 use sake_comctl32_core::imagelist::reading::ImageListRead;
 use sake_comctl32_core::imagelist::system::SystemList;
 
@@ -38,7 +38,7 @@ use crate::cases::Comctl32Case;
 use crate::{Comctl32, needs};
 
 /// 画像の並びの関数。
-pub static APIS: [Api; 19] = [
+pub static APIS: [Api; 21] = [
     api!(Comctl32, "ImageList_Add", step(lists) Making<Add>),
     api!(Comctl32, "ImageList_AddMasked", step(lists) Making<AddMasked>),
     api!(Comctl32, "ImageList_Create", step(lists) Making<Create>),
@@ -58,6 +58,8 @@ pub static APIS: [Api; 19] = [
     api!(Comctl32, "ImageList_ReplaceIcon", step(lists) ReplaceIcon),
     api!(Comctl32, "ImageList_SetBkColor", step(lists) Making<SetBkColor>),
     api!(Comctl32, "ImageList_SetIconSize", step(lists) Making<SetIconSize>),
+    api!(Comctl32, "ImageList_SetImageCount", step(lists) Making<SetImageCount>),
+    api!(Comctl32, "ImageList_SetOverlayImage", step(lists) Making<SetOverlayImage>),
 ];
 
 /// shell32 が呼ぶ、export しない入口。引数は一覧の絵の一辺の画素の数。

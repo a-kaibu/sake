@@ -1692,7 +1692,9 @@ static sword polled(sword fd) {
 #include "uring_open.h"
 #include "uring_epoll.h"
 #include "uring_names.h"
+#include "uring_ready.h"
 #include "uring_provided.h"
+#include "uring_quiet.h"
 #include "tmpfile.h"
 #include "sharedfile.h"
 
@@ -5268,10 +5270,25 @@ static void mapped_files(void) {
     call3(CALL_UNLINKAT, (word)-100, (word) "mapped-view-other", 0);
 
     static char limit[32];
-    int fd = (int)call4(CALL_OPENAT, (word)-100, (word) "/proc/sys/kernel/ngroups_max", 0, 0);
-    sword length = call3(CALL_READ, (word)fd, (word)limit, sizeof limit);
-    put(limit, length > 0 ? (word)length : 0);
-    call3(CALL_CLOSE, (word)fd, 0, 0);
+    static const char *const numbers[] = {"/proc/sys/kernel/ngroups_max", "/proc/sys/kernel/cap_last_cap"};
+    for (word i = 0; i < 2; i++) {
+        int fd = (int)call4(CALL_OPENAT, (word)-100, (word)numbers[i], 0, 0);
+        sword length = call3(CALL_READ, (word)fd, (word)limit, sizeof limit);
+        put(limit, length > 0 ? (word)length : 0);
+        call3(CALL_CLOSE, (word)fd, 0, 0);
+    }
+    // PR_GET_KEEPCAPS (7)・PR_SET_KEEPCAPS (8)・PR_GET_SECUREBITS (27)・PR_CAP_AMBIENT (47)。
+    static const int asked[][3] = { {27, 0, 0}, {7, 0, 0}, {8, 2, 0}, {8, 1, 0}, {7, 0, 0}, {8, 0, 0}, {7, 0, 0},
+        {47, 1, 0}, {47, 1, 40}, {47, 1, 41}, {47, 2, 0}, {47, 3, 0}, {47, 3, 99}, {47, 4, 0}, {47, 4, 1}, {47, 5, 0}, {47, 0, 0} };
+    for (word i = 0; i < sizeof asked / sizeof *asked; i++) {
+        number("prctl", call5(CALL_PRCTL, (word)asked[i][0], (word)asked[i][1], (word)asked[i][2], 0, 0));
+    }
+    // FS_IOC_FIEMAP は、置き場所を答えないファイルシステムでは EOPNOTSUPP。
+    static char extents[64];
+    int null_device = (int)call4(CALL_OPENAT, (word)-100, (word) "/dev/null", 0, 0);
+    number("fiemap", call3(CALL_IOCTL, (word)null_device, 0xC020660B, (word)extents));
+    number("fiemap address", call3(CALL_IOCTL, (word)null_device, 0xC020660B, 0));
+    call3(CALL_CLOSE, (word)null_device, 0, 0);
 }
 
 static void system_files(void) {
@@ -5537,9 +5554,11 @@ static void path_opens(void) {
 #include "timerfd.h"
 #include "signalfd.h"
 #include "sigwait.h"
+#include "proclimits.h"
 #include "timens.h"
 #include "cgroupns.h"
 #include "pidns.h"
+#include "reuseport.h"
 #include "mounts.h"
 
 int start(word *stack) {
@@ -5607,6 +5626,7 @@ int start(word *stack) {
     else if (same(scene, "descriptor_timers")) descriptor_timers();
     else if (same(scene, "signal_descriptors")) signal_descriptors();
     else if (same(scene, "signal_waits")) signal_waits();
+    else if (same(scene, "process_limits")) process_limits();
     else if (same(scene, "process_counts")) process_counts();
     else if (same(scene, "process_counts_as_root")) process_counts_as_root();
     else if (same(scene, "placed")) placed();
@@ -5656,6 +5676,7 @@ int start(word *stack) {
     else if (same(scene, "internet_talk")) internet_talk();
     else if (same(scene, "internet_waiting")) internet_waiting();
     else if (same(scene, "internet_reuse")) internet_reuse();
+    else if (same(scene, "internet_balance")) internet_balance();
     else if (same(scene, "internet_udp")) internet_udp();
     else if (same(scene, "internet_table")) internet_table();
     else if (same(scene, "internet_names")) internet_names();
@@ -5684,6 +5705,8 @@ int start(word *stack) {
     else if (same(scene, "ring_openings")) ring_openings();
     else if (same(scene, "ring_epoll_control")) ring_epoll_control();
     else if (same(scene, "ring_name_changes")) ring_name_changes();
+    else if (same(scene, "ring_descriptor_waits")) ring_descriptor_waits();
+    else if (same(scene, "ring_quiet_repeats")) ring_quiet_repeats();
     else if (same(scene, "ring_multi")) ring_multishots();
     else if (same(scene, "ring_watch")) ring_watches();
     else if (same(scene, "ring_provided")) ring_provided();

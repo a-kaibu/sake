@@ -6,6 +6,7 @@ sake_core::cases! {
         OtherProcessSymbols = "現在のプロセスの疑似ハンドルでないハンドルのシンボルの処理",
         BuiltinImage = "互換層の DLL の番地の SymGetModuleBase64",
         CoffSymbols = "COFF のシンボルの表を持つ像のシンボルの問い",
+        UnconvertedModulePath = "コードページで UTF-16 にできないモジュールのパス",
         SymbolFile = "PDB のある像のシンボルの問い",
         UnmappedDebugData = "像に写されていないデバッグの記録",
         UnnamedExports = "名前の無い export を持つ像のシンボルの問い",

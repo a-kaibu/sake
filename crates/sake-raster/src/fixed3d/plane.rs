@@ -4,6 +4,7 @@
 //! 先に作る)、D3D9.DRAW.RHW (遠近の値は同次の座標の逆数を掛けて補間し、画素で割る)、D3D9.STAGE.PROJFOOT (足跡は 2 × 2 画素の左上からの差)、
 //! D3D9.SHADE.FLAT。
 
+mod quad;
 mod varied;
 
 pub(super) use self::varied::{Even, Run};

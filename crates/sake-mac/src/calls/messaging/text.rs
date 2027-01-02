@@ -58,7 +58,7 @@ impl Classes {
     }
 
     pub(super) const fn new(framework: &Framework) -> Classes {
-        let [string, constant, _, _, _, dictionary, _, array, _, _, number, _, _, _, mutable] = &framework.classes;
+        let [string, constant, _, _, _, dictionary, _, array, _, _, number, _, _, _, mutable, _, _, _, _, _] = &framework.classes;
         Classes { string: [string.at, string.meta], constant: [constant.at, constant.meta], array: array.at, dictionary: dictionary.at, number: number.at, mutable: mutable.at }
     }
 }

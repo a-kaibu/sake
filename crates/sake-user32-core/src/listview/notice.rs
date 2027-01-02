@@ -1,5 +1,6 @@
 //! 一覧が親へ送る知らせの中身 (Windows 実機 guest/listview.golden・listkeys.golden・listmouse.golden・listtype.golden)。
 
+use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
@@ -167,7 +168,7 @@ pub struct Sender<'a> {
     /// id (idFrom)。
     pub id: u32,
     /// 親に W の知らせを送るか。
-    pub unicode: bool,
+    pub encoding: Encoding,
     /// 項目。
     pub rows: &'a [Row],
 }
@@ -206,7 +207,7 @@ pub fn bytes(list: &Sender<'_>, note: Note) -> Option<Vec<u8>> {
         }
         // iStart は 0、lParam は -1 で、親が書き換えなければ一覧が探す。
         Note::Searching(text) => {
-            let code = if list.unicode { LVN_INCREMENTALSEARCHW } else { LVN_INCREMENTALSEARCHA };
+            let code = list.encoding.pick(LVN_INCREMENTALSEARCHA, LVN_INCREMENTALSEARCHW);
             words(&[hwnd, id, code, 0, FIND_FLAGS, text, NONE, 0, 0, 0])
         }
         // hwndFrom は見出し、idFrom は 0。pitem は [`HEADING_ITEM`] の HDITEMW を指す (mask は HDI_WIDTH、他の欄は 0)。
@@ -258,7 +259,7 @@ pub fn ask_bytes(list: &Sender<'_>, ask: Ask) -> Option<Vec<u8>> {
     let param = list.row(ask.item)?.param;
     let text = if ask.text { LVIF_TEXT } else { 0 };
     let asked = if ask.image == 0 { text } else { text | LVIF_IMAGE };
-    let code = if list.unicode { LVN_GETDISPINFOW } else { LVN_GETDISPINFOA };
+    let code = list.encoding.pick(LVN_GETDISPINFOA, LVN_GETDISPINFOW);
     let mut head = vec![list.hwnd, list.id, code, asked, ask.item, ask.subitem, 0, 0, ask.buffer, ask.room, ask.number, param];
     head.extend_from_slice(&[0; ITEM_REST]);
     Some(words(&head))

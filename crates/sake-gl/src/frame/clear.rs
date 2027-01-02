@@ -107,6 +107,11 @@ impl Frame {
             let channels = self.channels();
             let Some(pixels) = self.pixels_mut(*plane).get_mut(row.clone()) else { continue };
             let [red, green, blue, _] = state.mask.map(|mask| if mask != 0 { u8::MAX } else { 0 });
+            // ディザが無く全ての成分を書くなら、どの画素も同じ値になる。
+            if !clearing.dithered && [red, green, blue] == [u8::MAX; 3] {
+                pixels.fill(channels.pack(clearing.colors(None, down)));
+                continue;
+            }
             for (held, x) in pixels.iter_mut().zip(span.left..) {
                 let ([old_red, old_green, old_blue], [new_red, new_green, new_blue]) = (channels.unpack(*held), clearing.colors(span.column(x), down));
                 *held = channels.pack([old_red & !red | new_red & red, old_green & !green | new_green & green, old_blue & !blue | new_blue & blue]);

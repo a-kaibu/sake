@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
-use sake_winapi::args::Hinstance;
+use sake_winapi::args::{Hinstance, Ansi};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Operation, Step};
@@ -32,16 +32,16 @@ proptest! {
         let mut menus = Menus::default();
         let args = (Hinstance(0), Va::new(u32::from(NAME)));
         let view = Loading { menus: &mut menus, guest: guest_of(&mut memory) };
-        let asked = LoadMenu::<false>::start(view, args);
+        let asked = LoadMenu::<Ansi>::start(view, args);
         let named = matches!(asked, Ok(Step::Ask(TableResource { kind: RT_MENU, module: 0, key: sake_pe::Key::Id(NAME) }, ())));
         prop_assert!(named);
         let view = Loading { menus: &mut menus, guest: guest_of(&mut memory) };
-        let missing = LoadMenu::<false>::resume(view, (), None);
+        let missing = LoadMenu::<Ansi>::resume(view, (), None);
         let missed = matches!(missing, Ok(Step::Done(answer)) if answer.value == 0 && answer.error == Some(WinError::RESOURCE_NAME_NOT_FOUND));
         prop_assert!(missed);
         let bytes: Vec<u8> = [0_u16, 0, 0x80, id, 0].iter().flat_map(|word| word.to_le_bytes()).collect();
         let view = Loading { menus: &mut menus, guest: guest_of(&mut memory) };
-        let Ok(Step::Done(answer)) = LoadMenu::<false>::resume(view, (), Some((0, bytes))) else { return Err(TestCaseError::fail("作らない")) };
+        let Ok(Step::Done(answer)) = LoadMenu::<Ansi>::resume(view, (), Some((0, bytes))) else { return Err(TestCaseError::fail("作らない")) };
         prop_assert_eq!(menus.item(answer.value, 0).map(|item| item.id), Some(u32::from(id)));
     }
 }

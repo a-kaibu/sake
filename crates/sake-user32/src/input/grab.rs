@@ -2,13 +2,14 @@
 //! ウィンドウの中央へ置き、やめると表示の数と位置を戻す。取得は、プロセスのその装置の生の入力の登録を置き換え、やめると登録は
 //! 無くなる。取得の後にアプリが登録するか取り消すと、取り直すまで入力は DirectInput でなくアプリへ届き、装置の状態は 0 (Windows 実機 guest/dinputexcl.golden)。
 
+use sake_input_core::dinput::queue::Listener;
 use kome::ProcessId;
 use sake_geom::Point;
 use sake_ordered::BTreeMap;
 use sake_user32_core::rawreg::{PAGE_GENERIC, Registrations, USAGE_KEYBOARD, USAGE_MOUSE};
 
 use super::Hwnd;
-use super::feeds::{Alarm, Grab, Listener};
+use super::feeds::{Alarm, Grab};
 use crate::User;
 
 /// 排他のマウス一つにつき、表示の数を減らす回数。

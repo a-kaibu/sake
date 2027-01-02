@@ -25,7 +25,7 @@ static void listings(void) {
     static const char *const process[] = {".", "..", "fd", "ns", "net", "environ", "status", "comm", "cmdline", "stat", "maps", "cwd", "root", "exe", "mounts", "mountinfo", 0};
     static const char *const network[] = {"dev", "raw", "tcp", "udp", "unix", "route", 0};
     static const char *const settings[] = {"fs", "kernel", "vm", 0};
-    static const char *const kernel[] = {"dmesg_restrict", "domainname", "hostname", "ngroups_max", "osrelease", "ostype", "tainted", "version", 0};
+    static const char *const kernel[] = {"cap_last_cap", "dmesg_restrict", "domainname", "hostname", "ngroups_max", "osrelease", "ostype", "tainted", "version", 0};
     static const char *const files[] = {"inotify", 0};
     static const char *const notices[] = {"max_queued_events", "max_user_instances", "max_user_watches", 0};
     static const char *const memory[] = {"overcommit_memory", 0};

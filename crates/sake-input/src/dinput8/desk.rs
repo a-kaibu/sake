@@ -7,10 +7,10 @@ use sake::win::handles::{Handle, Object};
 use sake::win::args::Hwnd;
 use sake::win::step::Guest;
 use sake_dinput_core::device::Front;
-use sake_dinput_core::handlers::{Desk, Desks, Listener as Heard, Listening, View};
+use sake_dinput_core::handlers::{Desk, Desks, Listening, View};
 use sake_dinput_core::object::{Edition, Gear};
 use sake_input_core::dinput::queue::{Buffer, Read, Taking};
-use sake_user32::input::feeds::{Alarm, Listener, Watch};
+use sake_user32::input::feeds::{Alarm, Watch};
 use sake_user32::{Travel, User};
 
 use super::{Dinput8, needs};
@@ -169,11 +169,6 @@ impl Desk for UserDesk<'_> {
     }
 
     fn open(&mut self, Listening { feed, listener, window, event, exclusive }: Listening) -> u32 {
-        let listener = match listener {
-            Heard::Keyboard => Listener::Keyboard,
-            Heard::ClassicMouse => Listener::ClassicMouse,
-            Heard::Mouse => Listener::Mouse,
-        };
         let process = self.process;
         let alarm = event.map(|event| Alarm { process, event });
         let number = self.user.desktop.feeds.open(Watch::new(feed, listener, window, alarm));

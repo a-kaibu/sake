@@ -1,6 +1,7 @@
 //! mmio の関数を進める: [`Machine`] の頼むことのうち、ゲストのメモリで済むものはここで行い、呼び手の手続き・kernel32 の関数・
 //! プロセスのヒープ・最後のエラーは [`Reach`] でシェルに頼む。
 
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::codepage::{self, CodePage};
 use sake_save::Save;
 use sake_winapi::error::WinError;
@@ -44,7 +45,7 @@ pub struct Asked {
     /// 名前の番地 (NULL は 0)。
     pub name: u32,
     /// UTF-16 の名前か。
-    pub wide: bool,
+    pub encoding: Encoding,
 }
 
 /// 進めている関数の前に済ませること。
@@ -241,8 +242,8 @@ fn opened(state: &mut Handling<'_>, job: &Job, asked: Asked, file: File, value: 
         state.mmio.keep(Hmmio(job.handle), Opened { file, device: job.device });
         return Ok(Step::Done(Done::new(job.handle)));
     }
-    if job.start.flags & PARSE != 0 && (asked.wide || job.device == Device::Disk) {
-        let bytes = if asked.wide { wide_name(&job.name, state.code_page)? } else { placed(&job.name, 0) };
+    if job.start.flags & PARSE != 0 && (asked.encoding == Encoding::Wide || job.device == Device::Disk) {
+        let bytes = if asked.encoding == Encoding::Wide { wide_name(&job.name, state.code_page)? } else { placed(&job.name, 0) };
         refuse_fault(state.guest.write(Va::new(asked.name), &bytes), MmioCase::UnwritableBuffer)?;
     }
     Ok(Step::Done(Done::new(ASKED)))

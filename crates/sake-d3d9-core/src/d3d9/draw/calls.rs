@@ -136,7 +136,7 @@ fn draw(state: &mut Calling<'_>, this: u32, kind: Figure, Vertices { bytes, stri
     let counted = !found.counting.is_empty();
     let plan = Plan::new(Scene { state: &found.state, target: shape, depth, counted }, kind, bytes, host_len(stride)).map_err(refused_draw)?;
     let plan = match order {
-        Some(order) => plan.indexed(kind, order),
+        Some(order) => plan.indexed(kind, order).map_err(refused_draw)?,
         None => plan,
     };
     let sheet = match bound {

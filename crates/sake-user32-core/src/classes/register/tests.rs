@@ -1,5 +1,6 @@
 //! クラスの登録の性質。
 
+use sake_winapi::args::Ansi;
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::guest::Va;
@@ -29,9 +30,9 @@ impl Tables {
 
     fn register(&mut self) -> Option<Answer> {
         let args = (WndClassIn::narrow(Va::new(WC)),);
-        match RegisterClass::<false, false>::start(self.view(), args) {
+        match RegisterClass::<Ansi, false>::start(self.view(), args) {
             Ok(Step::Done(answer)) => Some(answer),
-            Ok(Step::Ask(_, next)) => match RegisterClass::<false, false>::resume(self.view(), next, true) {
+            Ok(Step::Ask(_, next)) => match RegisterClass::<Ansi, false>::resume(self.view(), next, true) {
                 Ok(Step::Done(answer)) => Some(answer),
                 Ok(Step::Ask(..)) | Err(_) => None,
             },

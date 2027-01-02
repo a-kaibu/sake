@@ -4,13 +4,14 @@
 //! ソケットが持てるかは、OS の決まり ([`Stack`]) で違う。両方が使い回し (`SO_REUSEADDR`) を頼み、どちらも待ち受けていなければ
 //! 重ねられる。
 
-use sake_ordered::BTreeMap;
+use sake_ordered::{BTreeMap, BTreeSet};
 use sake_save::Save;
 
 mod types;
-pub use types::{Endpoint, Stack, Transport, Right, Claim, Taken, Lingering, InternetState, InternetRow};
+pub use types::{Endpoint, Stack, Transport, Right, Claim, Group, Taken, Lingering, InternetState, InternetRow};
 
 pub mod attempts;
+pub mod group;
 pub mod outbound;
 pub mod datagrams;
 pub mod streams;
@@ -106,24 +107,39 @@ impl Ports {
 
     fn free(&self, claim: Claim) -> bool {
         let apart = |other: &Claim| other.transport != claim.transport || !self.stack.clashes(other.wanted, claim.wanted);
-        let shared = |other: &Claim| claim.reuse && other.reuse;
-        self.held.values().all(|other| apart(&other.claim) || (shared(&other.claim) && !other.listening))
-            && self.remnants.values().all(|other| other.until <= self.now || apart(&other.claim) || shared(&other.claim))
+        let reused = |other: &Claim| claim.reuse && other.reuse;
+        let grouped = |other: &Claim| claim.group.shares(other.group);
+        self.held.values().all(|other| apart(&other.claim) || grouped(&other.claim) || (reused(&other.claim) && !other.listening))
+            && self.remnants.values().all(|other| other.until <= self.now || apart(&other.claim) || reused(&other.claim) || grouped(&other.claim))
+    }
+
+    /// `claim` の番地で、他が使っている port。選ぶ port は、使い回しを頼んでいても他と重ねない。
+    fn used(&self, claim: Claim) -> BTreeSet<u16> {
+        let mut used = BTreeSet::new();
+        let mut add = |other: Claim| {
+            let same = Endpoint { port: other.wanted.port, ..claim.wanted };
+            if other.transport == claim.transport && self.stack.clashes(other.wanted, same) {
+                used.insert(same.port);
+            }
+        };
+        for other in self.held.values() {
+            add(other.claim);
+        }
+        for other in self.remnants.values() {
+            if other.until > self.now {
+                add(other.claim);
+            }
+        }
+        used
     }
 
     /// port の選び方は、前に選んだ次から順に、空いているもの。
     fn chosen(&mut self, claim: Claim) -> Option<u16> {
         let (first, last) = self.stack.chosen();
-        for _ in first..=last {
-            let port = self.next;
-            self.next = if port >= last { first } else { port.saturating_add(1) };
-            let wanted = Endpoint { port, ..claim.wanted };
-            // 選ぶ port は、使い回しを頼んでいても他と重ねない。
-            if self.free(Claim { wanted, reuse: false, ..claim }) {
-                return Some(port);
-            }
-        }
-        None
+        let used = self.used(claim);
+        let port = (self.next..=last).chain(first..self.next).find(|port| !used.contains(port))?;
+        self.next = if port >= last { first } else { port.saturating_add(1) };
+        Some(port)
     }
 
     /// ソケット `id` に番地と port を持たせる (`bind`)。
@@ -132,7 +148,7 @@ impl Ports {
     /// - 拒む: この機械の番地でなければ `Taken::NotHere`、権利なく 1024 未満なら `Taken::Denied`、持っていれば
     ///   `Taken::Bound`、重なるか選べる port が無ければ `Taken::InUse`
     /// - 後: port が 0 なら 32768 から 60999 の空いた port @test(sake-net-core inet::tests::no_two_sockets_share_an_address)
-    /// - 失敗: 変えうる self — 次に試す port が進む @test(sake-net-core inet::tests::ports_run_out)
+    /// - 後: 選べる port が全て使われるまでは選べる @test(sake-net-core inet::tests::ports_run_out)
     pub fn bind(&mut self, id: u64, claim: Claim, right: Right) -> Result<(), Taken> {
         if !self.stack.holds(claim.wanted.address) {
             return Err(Taken::NotHere);
@@ -159,12 +175,12 @@ impl Ports {
     /// 待ち受けを始める。後から同じ port は使い回せない。
     ///
     /// # 契約
-    /// - 拒む: 使い回しで重ねた相手が待ち受けていれば `Taken::InUse`
+    /// - 拒む: 使い回しで重ねた、組が違う相手が待ち受けていれば `Taken::InUse`
     /// - 後: 持っていなければ何も変えない @test(sake-net-core inet::tests::only_one_of_the_shared_ports_listens)
     pub fn listening(&mut self, id: u64) -> Result<(), Taken> {
         let Some(mine) = self.held.get(&id).map(|held| held.claim) else { return Ok(()) };
         let rival = self.held.iter().any(|(other, held)| {
-            *other != id && held.listening && held.claim.transport == mine.transport && self.stack.clashes(held.claim.wanted, mine.wanted)
+            *other != id && held.listening && held.claim.transport == mine.transport && self.stack.clashes(held.claim.wanted, mine.wanted) && !mine.group.shares(held.claim.group)
         });
         if rival {
             return Err(Taken::InUse);
@@ -235,7 +251,7 @@ impl Ports {
         self.remnants.remove(&id);
     }
 
-    /// `to` へ届く接続を受けるソケット。番地が重なる二つは待ち受けられないので、一つだけ。
+    /// `to` へ届く接続を受けるソケット。組の中の振り分けは [`Ports::spread`]。
     ///
     /// # 契約
     /// - 後: 待ち受けていなければ `None` @test(sake-net-core inet::tests::a_connection_finds_its_listener)

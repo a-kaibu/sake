@@ -124,8 +124,7 @@ export class Execution extends Jit {
   // 区切った型) に合う API は、一つにつき `argsLimit` 回まで引数と戻り値も記録する。
   run(exe, { translate = true, baseline = false, stepLimit = 1_000_000_000n, speakers = "virtual", codepage = 932, bench = false, record = false, every = 10_000n, args = "", argsLimit = 16, given, script, virtualClock = false, translations } = {}) {
     if (given !== undefined) this.give(given);
-    if (script !== undefined) this.bytes(this.exports.sake_script(script.length), script.length).set(script);
-    if (virtualClock) this.exports.sake_virtual_clock();
+    this.drive(script, virtualClock);
     if (record) {
       const patterns = new TextEncoder().encode(args);
       this.bytes(this.exports.sake_capture(patterns.length, argsLimit), patterns.length).set(patterns);
@@ -137,6 +136,12 @@ export class Execution extends Jit {
       result.record = this.output();
     }
     return result;
+  }
+
+  // 次の実行か記録の入力の台本 (`script`。無ければ渡さない) と、時計を仮想の時刻にするか。
+  drive(script, virtualClock) {
+    if (script !== undefined) this.bytes(this.exports.sake_script(script.length), script.length).set(script);
+    if (virtualClock) this.exports.sake_virtual_clock();
   }
 
   // Windows の実行ファイルに添えるもの `given` ({ name, libraries, fonts, stdin, words }) を Wasm の領域に置く (次の run・保存・記録・
