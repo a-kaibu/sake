@@ -6,7 +6,7 @@ use super::page::{CONSTANT_STRINGS, CONSTANTS};
 const CONSTANT_FLAGS: u64 = 0x07C8;
 
 /// 変数の名前と中身。始めの二つは実行ループのモード。
-pub(super) const TAKEN: [(&[u8], &[u8]); 9] = [
+pub(super) const TAKEN: [(&[u8], &[u8]); 44] = [
     (b"_NSDefaultRunLoopMode", b"kCFRunLoopDefaultMode"),
     (b"_NSRunLoopCommonModes", b"kCFRunLoopCommonModes"),
     (b"_NSWindowDidEnterFullScreenNotification", b"NSWindowDidEnterFullScreenNotification"),
@@ -16,6 +16,41 @@ pub(super) const TAKEN: [(&[u8], &[u8]); 9] = [
     (b"_NSWindowDidMiniaturizeNotification", b"NSWindowDidMiniaturizeNotification"),
     (b"_NSWindowDidDeminiaturizeNotification", b"NSWindowDidDeminiaturizeNotification"),
     (b"_NSForegroundColorAttributeName", b"NSColor"),
+    (b"_NSApplicationDidUpdateNotification", b"NSApplicationDidUpdateNotification"),
+    (b"_NSControlTextDidBeginEditingNotification", b"NSControlTextDidBeginEditingNotification"),
+    (b"_NSControlTextDidEndEditingNotification", b"NSControlTextDidEndEditingNotification"),
+    (b"_NSDeviceRGBColorSpace", b"NSDeviceRGBColorSpace"),
+    (b"_NSEventTrackingRunLoopMode", b"NSEventTrackingRunLoopMode"),
+    (b"_NSFileSystemFileNumber", b"NSFileSystemFileNumber"),
+    (b"_NSFilenamesPboardType", b"NSFilenamesPboardType"),
+    (b"_NSFontAttributeName", b"NSFont"),
+    (b"_NSLocalizedDescriptionKey", b"NSLocalizedDescription"),
+    (b"_NSModalPanelRunLoopMode", b"NSModalPanelRunLoopMode"),
+    (b"_NSStringPboardType", b"NSStringPboardType"),
+    (b"_NSTextDidBeginEditingNotification", b"NSTextDidBeginEditingNotification"),
+    (b"_NSTextDidEndEditingNotification", b"NSTextDidEndEditingNotification"),
+    (b"_NSToolbarFlexibleSpaceItemIdentifier", b"NSToolbarFlexibleSpaceItem"),
+    (b"_NSToolbarSeparatorItemIdentifier", b"NSToolbarSeparatorItem"),
+    (b"_NSToolbarSpaceItemIdentifier", b"NSToolbarSpaceItem"),
+    (b"_NSURLContentAccessDateKey", b"NSURLContentAccessDateKey"),
+    (b"_NSURLContentModificationDateKey", b"NSURLContentModificationDateKey"),
+    (b"_NSURLCreationDateKey", b"NSURLCreationDateKey"),
+    (b"_NSURLIsDirectoryKey", b"NSURLIsDirectoryKey"),
+    (b"_NSURLIsPackageKey", b"NSURLIsPackageKey"),
+    (b"_NSURLLinkCountKey", b"NSURLLinkCountKey"),
+    (b"_NSURLNameKey", b"NSURLNameKey"),
+    (b"_NSURLParentDirectoryURLKey", b"NSURLParentDirectoryURLKey"),
+    (b"_NSURLTotalFileAllocatedSizeKey", b"NSURLTotalFileAllocatedSizeKey"),
+    (b"_NSURLTotalFileSizeKey", b"NSURLTotalFileSizeKey"),
+    (b"_NSURLVolumeAvailableCapacityKey", b"NSURLVolumeAvailableCapacityKey"),
+    (b"_NSURLVolumeTotalCapacityKey", b"NSURLVolumeTotalCapacityKey"),
+    (b"_NSURLVolumeURLKey", b"NSURLVolumeURLKey"),
+    (b"_NSWindowDidBecomeKeyNotification", b"NSWindowDidBecomeKeyNotification"),
+    (b"_NSWindowDidBecomeMainNotification", b"NSWindowDidBecomeMainNotification"),
+    (b"_NSWindowDidResignKeyNotification", b"NSWindowDidResignKeyNotification"),
+    (b"_NSWindowDidResignMainNotification", b"NSWindowDidResignMainNotification"),
+    (b"_NSWindowWillCloseNotification", b"NSWindowWillCloseNotification"),
+    (b"_NSWorkspaceRecycleOperation", b"recycle"),
 ];
 
 /// データの頁の番地と、定数の文字列のクラス。

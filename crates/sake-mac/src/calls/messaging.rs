@@ -22,6 +22,7 @@ mod agent;
 mod app;
 mod collections;
 mod editing;
+mod geometry;
 mod info;
 mod numbers;
 mod preferences;
@@ -280,6 +281,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Call::Set(method) => self.set_call(messaging, cpu, method)?,
             Call::Preference(method) => self.preference_call(messaging, cpu, method)?,
             Call::Editing(method) => self.editing_call(messaging, cpu, method)?,
+            Call::Geometry(function) => self.geometry_call(cpu, function)?,
             Call::App(method) => self.app_call(messaging, cpu, method)?,
             Call::Free => {
                 messaging.strings.remove(&first);
