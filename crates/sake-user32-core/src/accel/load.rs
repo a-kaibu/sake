@@ -3,6 +3,8 @@
 //! モジュールが NULL なら実行ファイル。在る表は (モジュール, 名前) ごとの共有のハンドルを返して最後のエラーを変えず、無い表は NULL と
 //! ERROR_RESOURCE_NAME_NOT_FOUND。
 
+use std::marker::PhantomData;
+use sake_winapi::encoding::Letters;
 use sake_core::end::Case;
 use sake_pe::Key;
 use sake_winapi::args::Hinstance;
@@ -37,9 +39,9 @@ fn refused(case: User32Case) -> Halt {
 }
 
 /// `LoadAcceleratorsA`・`LoadAcceleratorsW`。
-pub struct LoadAccelerators<const WIDE: bool>;
+pub struct LoadAccelerators<L>(PhantomData<L>);
 
-impl<const WIDE: bool> Operation for LoadAccelerators<WIDE> {
+impl<L: Letters> Operation for LoadAccelerators<L> {
     type Args = (Hinstance, Va);
     type State<'a> = Loading<'a>;
     type Ask = TableResource;
@@ -47,7 +49,7 @@ impl<const WIDE: bool> Operation for LoadAccelerators<WIDE> {
 
     fn start(mut view: Loading<'_>, (module, name): (Hinstance, Va)) -> Result<Step<TableResource, Self::Next>, Halt> {
         let module = if module.0 == 0 { view.image_base } else { module.0 };
-        let key = name_at::<WIDE>(view.guest.reborrow(), name)?;
+        let key = name_at::<L>(view.guest.reborrow(), name)?;
         if let Some(handle) = view.accels.reload(&(module, key.clone())) {
             return Ok(Step::Done(Answer::new(handle)));
         }

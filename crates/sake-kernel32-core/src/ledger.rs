@@ -114,10 +114,10 @@ impl Ledger {
     ///
     /// # 契約
     /// - 後: `stem` と、それを読み込むと残る DLL ([`KEPT`]・[`brings_user32`]・[`together::keep_stays`]・[`forwarding::keep`]) は放さない読み込んだものになる @test(the_ledger_follows_the_model)
-    pub fn import(&mut self, stem: &str) {
+    pub fn import(&mut self, stem: &str, spelled: &str) {
         self.bring(stem);
         forwarding::keep(self, stem);
-        self.pin(stem, None);
+        self.pin(stem, paths::imported(spelled));
         if let Some(row) = self.rows.get_mut(stem) {
             row.resolved = true;
         }

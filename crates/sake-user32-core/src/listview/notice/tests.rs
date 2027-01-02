@@ -1,3 +1,4 @@
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 
 use super::{Ask, Note, Sender, answered, image_answered, ask_bytes, bytes};
@@ -11,7 +12,7 @@ proptest! {
     #[test]
     fn a_notice_starts_with_its_sender(hwnd: u32, id: u32, header: u32, item in 0u32..4, count in 0usize..4) {
         let rows = Row::blank(count);
-        let list = Sender { hwnd, id, unicode: true, rows: &rows };
+        let list = Sender { hwnd, id, encoding: Encoding::Wide, rows: &rows };
         let heading = bytes(&list, Note::Heading { header, code: 1, item, width: 2 });
         prop_assert_eq!(heading.as_deref().and_then(|block| word(block, 0)), Some(header));
         let deleting = bytes(&list, Note::Deleting(item));
@@ -22,9 +23,9 @@ proptest! {
     }
 
     #[test]
-    fn a_text_question_names_the_item_and_the_buffer(item in 0u32..4, buffer: u32, room: u32, unicode: bool, text: bool, image: u32) {
+    fn a_text_question_names_the_item_and_the_buffer(item in 0u32..4, buffer: u32, room: u32, encoding in prop_oneof![Just(Encoding::Ansi), Just(Encoding::Wide)], text: bool, image: u32) {
         let rows = Row::blank(2);
-        let list = Sender { hwnd: 1, id: 2, unicode, rows: &rows };
+        let list = Sender { hwnd: 1, id: 2, encoding, rows: &rows };
         let block = ask_bytes(&list, Ask { item, subitem: 0, buffer, room, text, image, number: 0 });
         prop_assert_eq!(block.is_some(), item < 2);
         if let Some(block) = block {

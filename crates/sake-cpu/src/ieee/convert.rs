@@ -1,6 +1,6 @@
 //! 比較、最小と最大、幅と整数の間の変換。
 
-use sake_isa::{Operands, Fraction};
+use sake_isa::{Fraction, Operands, QuietNan};
 use core::cmp::Ordering;
 use sake_num::Clamped;
 use crate::f80::{Exceptions, Rounding, shift_round};
@@ -19,7 +19,7 @@ pub(super) const fn zeroed(format: &Format, bits: u64, daz: bool) -> u64 {
 /// # 契約
 /// - 後: 順序 (どちらかが NaN なら `None`、+0 と -0 は等しい) と例外 (信号を出す NaN か、`signaling` で NaN があれば無効な演算。NaN が無く非正規化数を読めば DE) @test(ieee_arithmetic_matches_the_reference_cases)
 #[must_use]
-pub fn compare(size: Size, Operands { a, b }: Operands<u64>, signaling: bool, Mode { daz, .. }: Mode) -> (Option<Ordering>, Exceptions) {
+pub fn compare(size: Size, Operands { a, b }: Operands<u64>, quiet: QuietNan, Mode { daz, .. }: Mode) -> (Option<Ordering>, Exceptions) {
     let format = size.format();
     let x = unpack(format, a, daz);
     let y = unpack(format, b, daz);
@@ -30,7 +30,7 @@ pub fn compare(size: Size, Operands { a, b }: Operands<u64>, signaling: bool, Mo
     match (nan(x.operand), nan(y.operand)) {
         (None, None) => {}
         (first, second) => {
-            let invalid = signaling || first == Some(true) || second == Some(true);
+            let invalid = quiet.raises() || first == Some(true) || second == Some(true);
             return (None, if invalid { Exceptions::INVALID } else { Exceptions::NONE });
         }
     }
@@ -61,7 +61,7 @@ pub fn compare(size: Size, Operands { a, b }: Operands<u64>, signaling: bool, Mo
 #[must_use]
 pub fn min_max(size: Size, Operands { a, b }: Operands<u64>, max: bool, mode: Mode) -> Ieee {
     let format = size.format();
-    let (order, raised) = compare(size, Operands { a, b }, true, mode);
+    let (order, raised) = compare(size, Operands { a, b }, QuietNan::Raises, mode);
     let (a, b) = (zeroed(format, a, mode.daz), zeroed(format, b, mode.daz));
     let first = match order {
         Some(Ordering::Less) => !max,

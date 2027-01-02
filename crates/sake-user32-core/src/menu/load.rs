@@ -3,6 +3,8 @@
 //! 資源の名前は版の文字で読み、モジュールの資源を引くことだけを呼び出し元に尋ねる。在るメニューは新しいメニュー (サブメニューも新しく作る) の
 //! ハンドルを返して最後のエラーを変えず、無いメニューは NULL と ERROR_RESOURCE_NAME_NOT_FOUND。
 
+use std::marker::PhantomData;
+use sake_winapi::encoding::Letters;
 use sake_core::end::Case;
 use sake_num::{Absent, OrAbsent};
 use sake_winapi::args::Hinstance;
@@ -75,16 +77,16 @@ pub fn load_menu_indirect(mut view: Loading<'_>, (template,): (Va,)) -> Result<A
 }
 
 /// `LoadMenuA`・`LoadMenuW`: 資源のメニューを読む。
-pub struct LoadMenu<const WIDE: bool>;
+pub struct LoadMenu<L>(PhantomData<L>);
 
-impl<const WIDE: bool> Operation for LoadMenu<WIDE> {
+impl<L: Letters> Operation for LoadMenu<L> {
     type Args = (Hinstance, Va);
     type State<'a> = Loading<'a>;
     type Ask = TableResource;
     type Next = ();
 
     fn start(mut view: Loading<'_>, (module, name): (Hinstance, Va)) -> Result<Step<TableResource, ()>, Halt> {
-        let key = name_at::<WIDE>(view.guest.reborrow(), name)?;
+        let key = name_at::<L>(view.guest.reborrow(), name)?;
         Ok(Step::Ask(TableResource { kind: RT_MENU, module: module.0, key }, ()))
     }
 

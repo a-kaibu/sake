@@ -29,7 +29,7 @@ use sake_mem::guest::host_len;
 use crate::geom::{Rect, Size};
 
 pub use self::pipeline::{Pipeline, DrawWords};
-pub use self::raster::{Blend, Channels, Corner, Dye, Mesh, Shade, Trace, Triangle};
+pub use self::raster::{Blend, Channels, Corner, Dot, Dye, Mesh, Shade, Trace, Triangle};
 pub(crate) use self::raster::Outline;
 pub use self::sample::{Address, Filter, Mixing, Sheet};
 pub(crate) use self::plane::Plane;

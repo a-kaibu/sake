@@ -87,7 +87,7 @@ proptest! {
     fn a_long_answer_is_padded_with_zeroes(length in 0_u32..0x2800) {
         let mut world = asking(Asked::Timestamp);
         prop_assert_eq!(issued(&mut world, 1), answer(D3D_OK));
-        world.env.values_mut().for_each(|byte| *byte = 0xAA);
+        world.env.extend((AT..).take(0x2800).map(|at| (at, 0xAA)));
         prop_assert_eq!(data(&mut world, length), answer(D3D_OK));
         for offset in 0..0x2800_u32 {
             let expected = if offset >= length { 0xAA } else { CLOCK.now.to_le_bytes().get(sake_num::host_len(offset)).copied().unwrap_or(0) };

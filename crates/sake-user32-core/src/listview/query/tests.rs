@@ -1,3 +1,4 @@
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 
 use super::{Query, Table, answer};
@@ -9,8 +10,8 @@ fn rows(states: &[u32]) -> Vec<Row> {
 }
 
 fn ask(columns: &[Column], rows: &[Row], mark: &mut Option<u32>, message: u32, wparam: u32, lparam: u32) -> Option<Result<u32, User32Case>> {
-    let mut unicode = false;
-    answer(Table { columns, rows, mark, unicode: &mut unicode }, Query { message, wparam, lparam })
+    let mut encoding = Encoding::Ansi;
+    answer(Table { columns, rows, mark, encoding: &mut encoding }, Query { message, wparam, lparam })
 }
 
 proptest! {

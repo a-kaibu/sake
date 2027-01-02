@@ -22,8 +22,8 @@ pub enum Detaching {
 pub struct Attachment {
     /// 繋ぎの番号。
     pub id: u32,
-    /// 繋いだ先のある所。
-    pub under: MountedUnder,
+    /// 繋いだ先のある繋ぎの番号。根の木は 0。
+    pub under: u32,
     /// 繋いだ先の、プロセスの根からの名前。
     pub point: Vec<u8>,
     /// 繋いだもの。
@@ -67,15 +67,6 @@ pub enum BuiltPart {
     Shared,
 }
 
-/// 繋いだ先のある所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MountedUnder {
-    /// 後から繋いだ所と、その繋ぎの番号。
-    Attached(u32),
-    /// 起動のときからある所。
-    Built(Mounted),
-}
-
 /// 繋いだ所の根が、起動のときからある所のどれにあるか。名前の無いものの所は、繋げない。
 const fn built_part(mounted: Mounted) -> Answer<BuiltPart> {
     match mounted {
@@ -117,7 +108,7 @@ impl<S: Store> Files<S> {
     /// - 後: 木の根、起動のときからある所の根、後から繋いだ所の根 @test(namespaces_look_like_linux)
     pub fn is_mount_root(&mut self, path: Path<'_>) -> Answer<bool> {
         let found = self.existing(path, Links::Follow)?;
-        self.tree.is_mount_root(found)
+        Ok(self.tree.is_mount_root(found))
     }
 
     /// 名前の指す繋いだ所を外す (`umount2`)。呼ぶ側が権限を確かめる。
@@ -188,11 +179,6 @@ impl<S: Store> Files<S> {
             if !way.inside {
                 continue;
             }
-            let under = if table.iter().any(|other| other.id == attached.point.mount) {
-                MountedUnder::Attached(attached.point.mount.number())
-            } else {
-                MountedUnder::Built(Mounted::holding(self.tree.node(attached.point.node)?))
-            };
             let volume = match self.tree.instance(attached.root)? {
                 Some(instance) => {
                     let node = self.tree.temporary_root(instance)?;
@@ -200,7 +186,7 @@ impl<S: Store> Files<S> {
                 }
                 None => AttachedVolume::Built(built_part(Mounted::holding(self.tree.node(attached.root)?))?),
             };
-            listed.push(Attachment { id: attached.id.number(), under, point: way.path, volume, root: self.tree.path_in_volume(attached.root)?, flags: attached.flags });
+            listed.push(Attachment { id: attached.id.number(), under: attached.point.mount.number(), point: way.path, volume, root: self.tree.path_in_volume(attached.root)?, flags: attached.flags });
         }
         Ok(listed)
     }

@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_winapi::encoding::Encoding;
 use sake_ordered::BTreeMap;
-use sake_winapi::args::Hinstance;
+use sake_winapi::args::{Hinstance, Ansi};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::Answer;
@@ -41,7 +41,7 @@ proptest! {
         let view = View { classes: &mut classes, extras: &mut extras, dcs: &Shared(shared), guest: guest_of(&mut memory) };
         let asked = if by_atom { Va::new(if known { 7 } else { 8 }) } else { Va::new(AT) };
         let instance = Hinstance(if known || by_atom { OWNER } else { 1 });
-        let found = unregister_class::<false>(view, (asked, instance));
+        let found = unregister_class::<Ansi>(view, (asked, instance));
         let missing = if by_atom { WinError::INVALID_HANDLE } else { WinError::CLASS_DOES_NOT_EXIST };
         let expected = match (known, alive, shared) {
             (false, _, _) => Some(Answer::fail(missing, 0)),

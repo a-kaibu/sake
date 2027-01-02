@@ -5,6 +5,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::encoding::Encoding;
 use sake_save::Save;
 use sake_winapi::step::{Halves, MessageAnswer};
 use sake_winapi::word::Word;
@@ -50,7 +51,7 @@ pub struct Modal {
     /// 開き方。
     pub mode: Mode,
     /// DialogBoxParamW・CreateDialogParamW で作った (ダイアログとテンプレートの子が Unicode の窓)。
-    pub wide: bool,
+    pub encoding: Encoding,
     /// 輪がメッセージを取り出してから、持ち主へ WM_ENTERIDLE を送った。
     pub idle_told: bool,
 }

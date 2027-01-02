@@ -6,7 +6,8 @@ use sake_winapi::invoke::Returned;
 use sake_winapi::step::Operation;
 
 use super::answers::{ask_direct3d, asked, finish, query_extended};
-use super::types::{Goal, Job, Request, Shape, Step};
+use crate::texture::Kind;
+use super::types::{Goal, Job, Request, Step};
 use super::{INVALIDCALL, MANAGED};
 use crate::calls::texfile::{Ask, Next, Texturing, resumed};
 use crate::calls::{Math, Need, done};
@@ -44,21 +45,21 @@ operation!(
     /// D3DXCheckTextureRequirements。
     CheckTextureRequirements,
     (ComObject, Va, Va, Va, Flags, Va, ValueType),
-    |state, (device, width, height, mips, usage, format, pool)| check(state, (device, Shape::Flat), [width, height, Va::new(0), mips, format], (usage.0, pool.0))
+    |state, (device, width, height, mips, usage, format, pool)| check(state, (device, Kind::Flat), [width, height, Va::new(0), mips, format], (usage.0, pool.0))
 );
 
 operation!(
     /// D3DXCheckCubeTextureRequirements。
     CheckCubeTextureRequirements,
     (ComObject, Va, Va, Flags, Va, ValueType),
-    |state, (device, size, mips, usage, format, pool)| check(state, (device, Shape::Cube), [size, Va::new(0), Va::new(0), mips, format], (usage.0, pool.0))
+    |state, (device, size, mips, usage, format, pool)| check(state, (device, Kind::Cube), [size, Va::new(0), Va::new(0), mips, format], (usage.0, pool.0))
 );
 
 operation!(
     /// D3DXCheckVolumeTextureRequirements。
     CheckVolumeTextureRequirements,
     (ComObject, Va, Va, Va, Va, Flags, Va, ValueType),
-    |state, (device, width, height, depth, mips, usage, format, pool)| check(state, (device, Shape::Volume), [width, height, depth, mips, format], (usage.0, pool.0))
+    |state, (device, width, height, depth, mips, usage, format, pool)| check(state, (device, Kind::Volume), [width, height, depth, mips, format], (usage.0, pool.0))
 );
 
 operation!(
@@ -67,7 +68,7 @@ operation!(
     (ComObject, Side, Side, Side, Flags, D3dFormat, ValueType, Va),
     |state, (device, width, height, mips, usage, format, pool, texture)| {
         let request = Request { width: width.0.cast_unsigned(), height: height.0.cast_unsigned(), mips: mips.0.cast_unsigned(), usage: usage.0, format: format.0, pool: pool.0, depth: 1 };
-        make(state, (device, Shape::Flat), request, texture)
+        make(state, (device, Kind::Flat), request, texture)
     }
 );
 
@@ -77,7 +78,7 @@ operation!(
     (ComObject, Side, Side, Flags, D3dFormat, ValueType, Va),
     |state, (device, size, mips, usage, format, pool, texture)| {
         let request = Request { width: size.0.cast_unsigned(), height: rules::DEFAULT, mips: mips.0.cast_unsigned(), usage: usage.0, format: format.0, pool: pool.0, depth: 1 };
-        make(state, (device, Shape::Cube), request, texture)
+        make(state, (device, Kind::Cube), request, texture)
     }
 );
 
@@ -87,7 +88,7 @@ operation!(
     (ComObject, Side, Side, Side, Side, Flags, D3dFormat, ValueType, Va),
     |state, (device, width, height, depth, mips, usage, format, pool, texture)| {
         let request = Request { width: width.0.cast_unsigned(), height: height.0.cast_unsigned(), mips: mips.0.cast_unsigned(), usage: usage.0, format: format.0, pool: pool.0, depth: depth.0.cast_unsigned() };
-        make(state, (device, Shape::Volume), request, texture)
+        make(state, (device, Kind::Volume), request, texture)
     }
 );
 
@@ -96,7 +97,7 @@ operation!(
 /// # 契約
 /// - 拒む: 読めない・書けない番地は access violation
 /// - 後: 装置が NULL か、テクスチャに使えない使い方と置き場は D3DERR_INVALIDCALL。他は装置に聞いて直した値を書く @test(sake::guests d3dxtexture::the_default_host_matches_windows) @test(sake::guests d3dxcube::the_default_host_matches_windows)
-pub(super) fn check(state: &mut Math<'_>, (device, shape): (ComObject, Shape), places: [Va; 5], (usage, pool): (u32, u32)) -> Next {
+pub(super) fn check(state: &mut Math<'_>, (device, shape): (ComObject, Kind), places: [Va; 5], (usage, pool): (u32, u32)) -> Next {
     if device.0 == 0 || rules::refused(rules::Storage { usage, pool }) {
         return done(INVALIDCALL);
     }
@@ -138,12 +139,12 @@ pub(in crate::calls) fn make_for_file(state: &mut Math<'_>, ask: Ask, asked: Ext
 /// - 拒む: 方法の番地を読めなければ access violation
 /// - 後: 装置か出力先が NULL、テクスチャに使えない使い方と置き場は D3DERR_INVALIDCALL。他は直した値で装置の作る方法を呼び、その答え @test(sake::guests d3dxtexture::the_default_host_matches_windows) @test(sake::guests d3dxcube::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 読むために借りる
-pub(super) fn make(state: &mut Math<'_>, (device, shape): (ComObject, Shape), request: Request, texture: Va) -> Next {
+pub(super) fn make(state: &mut Math<'_>, (device, shape): (ComObject, Kind), request: Request, texture: Va) -> Next {
     if device.0 == 0 || texture.get() == 0 || rules::refused(rules::Storage { usage: request.usage, pool: request.pool }) {
         return done(INVALIDCALL);
     }
     let job = Job { goal: Goal::Create { texture }, device: device.0, request, step: Step::Extended, shape };
-    if request.pool == MANAGED && shape != Shape::Flat {
+    if request.pool == MANAGED && shape != Kind::Flat {
         return query_extended(state, Job { step: Step::ExtendedFirst, ..job });
     }
     begin(state, job)
@@ -160,7 +161,7 @@ pub(super) fn begin(state: &mut Math<'_>, job: Job) -> Next {
     match request.pool {
         rules::SCRATCH => {
             let format = rules::scratch_format(request.format);
-            let size = rules::adjusted(job.shape.kind(), asked(request), rules::Traits { usage: request.usage, format }, Fit::Scratch);
+            let size = rules::adjusted(job.shape, asked(request), rules::Traits { usage: request.usage, format }, Fit::Scratch);
             finish(job, size, format)
         }
         MANAGED => query_extended(state, Job { step: Step::Extended, ..job }),

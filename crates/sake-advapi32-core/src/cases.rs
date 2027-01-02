@@ -127,6 +127,7 @@ sake_core::cases! {
         UnmeasuredHandler = "名前か関数が NULL の RegisterServiceCtrlHandler",
         UnmeasuredTable = "表が NULL か空の StartServiceCtrlDispatcher",
         StatusHandle = "サービスでないプロセスの、0 でないハンドルの SetServiceStatus",
+        ManagerDescriptor = "記述子を読めるマネージャーの QueryServiceObjectSecurity か、読めない記述子の SetServiceObjectSecurity",
         HandlesExhausted = "渡すハンドルが尽きた",
     }
 }

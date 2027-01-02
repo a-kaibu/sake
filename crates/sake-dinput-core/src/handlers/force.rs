@@ -1,19 +1,18 @@
 //! 力の返りの方法と、装置と一覧の Initialize・GetDeviceStatus・FindDevice。値の規則は [`sake_input_core::dinput::force`]。
 
 use sake_input_core::dinput::edition::{self, Records};
-use sake_winapi::encoding::Encoding;
 use sake_input_core::dinput::force::{self, Callback, DIERR_DEVICENOTREG};
 use sake_input_core::dinput::property::DIERR_UNSUPPORTED;
 use sake_winapi::args::{ComObject, DataLength, Flags, Hinstance, Revision};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
-use super::{Desk, E_POINTER, View, api, device, front, gear, same_face};
+use super::{Desk, E_POINTER, View, api, device, front, gear, encoding_of};
 use crate::cases::Dinput8Case;
 use crate::create::version_failure;
 use crate::device::{DI_OK, DIERR_ACQUIRED, DIERR_INPUTLOST, DIERR_INVALIDPARAM, DIERR_NOTACQUIRED, Standing};
 use crate::ids::{DeviceGuid, device_of};
-use crate::object::{Edition, Face, Kind};
+use crate::object::{Edition, Kind};
 
 /// Initialize に渡したモジュールと版を確かめる (悪ければ失敗の値)。イメージでないモジュール (NULL を含む) は E_INVALIDARG、
 /// イメージの中の基底でない番地は拒む。
@@ -179,12 +178,8 @@ pub fn get_effect_info<D: Desk>(mut view: View<'_, D>, (this, info, effect): (Co
     if effect.get() == 0 {
         return Err(Halt::Refused(Dinput8Case::NullInterfaceOut.into()));
     }
-    let text = match same_face(view.objects, this.0) {
-        Face::Wide => Encoding::Wide,
-        Face::Ansi | Face::Unknown => Encoding::Ansi,
-    };
-    let size = u32::from_le_bytes(view.guest.read::<4>(info)?);
-    Ok(Answer::new(force::effect_info(text, size)))
+        let size = u32::from_le_bytes(view.guest.read::<4>(info)?);
+    Ok(Answer::new(force::effect_info(encoding_of(view.objects, this.0), size)))
 }
 
 /// 出力先に `zero` を書いて E_NOTIMPL を返す。出力先が NULL なら E_POINTER。

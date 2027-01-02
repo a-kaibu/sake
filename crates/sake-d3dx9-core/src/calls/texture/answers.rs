@@ -4,7 +4,8 @@ use sake_winapi::invoke::{Argument, Returned};
 use sake_winapi::step::Halt;
 
 use super::require::begin;
-use super::types::{Goal, Job, Request, Shape, Step, Unit};
+use crate::texture::Kind;
+use super::types::{Goal, Job, Request, Step, Unit};
 use super::{CAPS_BYTES, CHECK_DEVICE_FORMAT, CREATE_CUBE_TEXTURE, CREATE_TEXTURE, CREATE_VOLUME_TEXTURE, DEVICE9EX, GET_DEVICE_CAPS, GET_DIRECT3D, GET_DISPLAY_MODE, INVALIDCALL, MANAGED, MODE_BYTES, NOTAVAILABLE, QUERY_INTERFACE, RELEASE};
 use crate::calls::texfile::{self, Made, Texturing};
 use crate::calls::texfile::Next;
@@ -59,7 +60,7 @@ pub(super) fn ask_caps(state: &mut Math<'_>, job: Job) -> Next {
 /// - 失敗: 変えうる ctx — 読むために借りる
 pub(super) fn ask_format(state: &mut Math<'_>, job: Job, unit: Unit, number: u32, supported: u64) -> Next {
     let format = usize::try_from(number).ok().and_then(|at| FORMATS.get(at)).copied().ok_or(broken("聞く形式の番号"))?;
-    let args = [unit.adapter, unit.kind, unit.display, job.request.usage, job.shape.kind().resource(), format].map(Argument::Value).to_vec();
+    let args = [unit.adapter, unit.kind, unit.display, job.request.usage, job.shape.resource(), format].map(Argument::Value).to_vec();
     invoke(state, unit.direct3d, CHECK_DEVICE_FORMAT, args, Job { step: Step::Format { unit, number, supported }, ..job })
 }
 
@@ -117,7 +118,7 @@ pub(in crate::calls) fn returned(state: &mut Math<'_>, job: Job, reply: &Returne
         },
         Step::Limits { format } => {
             let limits = Limits { texture: word(contents, 15)?, max_width: word(contents, 22)?, max_height: word(contents, 23)?, max_volume: word(contents, 24)?, max_aspect: word(contents, 26)? };
-            let size = rules::adjusted(job.shape.kind(), asked(job.request), rules::Traits { usage: job.request.usage, format }, Fit::Device(limits));
+            let size = rules::adjusted(job.shape, asked(job.request), rules::Traits { usage: job.request.usage, format }, Fit::Device(limits));
             finish(job, size, format)
         }
         Step::ExtendedAgain { width, height, mips, format } => create(state, job, Extent { width, height, depth: 1, mips }, format),
@@ -161,7 +162,7 @@ fn noted(state: &mut Math<'_>, job: Job, size: Extent, format: u32) -> Next {
             }
             done(0)
         }
-        Goal::Create { .. } if job.request.pool == MANAGED && job.shape == Shape::Flat => {
+        Goal::Create { .. } if job.request.pool == MANAGED && job.shape == Kind::Flat => {
             query_extended(state, Job { step: Step::ExtendedAgain { width: size.width, height: size.height, mips: size.mips, format }, ..job })
         }
         Goal::Create { .. } | Goal::File { .. } => create(state, job, size, format),
@@ -182,9 +183,9 @@ pub(super) fn create(state: &mut Math<'_>, job: Job, size: Extent, format: u32) 
     };
     let request = job.request;
     let (slot, sizes) = match job.shape {
-        Shape::Flat => (CREATE_TEXTURE, vec![size.width, size.height]),
-        Shape::Cube => (CREATE_CUBE_TEXTURE, vec![size.width]),
-        Shape::Volume => (CREATE_VOLUME_TEXTURE, vec![size.width, size.height, size.depth]),
+        Kind::Flat => (CREATE_TEXTURE, vec![size.width, size.height]),
+        Kind::Cube => (CREATE_CUBE_TEXTURE, vec![size.width]),
+        Kind::Volume => (CREATE_VOLUME_TEXTURE, vec![size.width, size.height, size.depth]),
     };
     let rest = [size.mips, request.usage, format, request.pool].map(Argument::Value);
     let args = sizes.into_iter().map(Argument::Value).chain(rest).chain([out, Argument::Value(0)]).collect();

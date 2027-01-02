@@ -146,16 +146,13 @@ impl<'a, M: Target> Sketch<'a, M> {
     /// # 契約
     /// - 拒む: 約束の成り立たないブロックか、命令が無いか、数が 32 ビットに収まらなければ `None`
     /// - 後: 作用と最後の状態と `more` に要る値を時の順に本筋で計算する見通し @test(x64_modules_run_the_same_as_the_reference)
-    fn new(block: &'a Block<M>, more: Option<Value>, full: bool, cache: Option<&'a mut Option<Changes<M>>>) -> Option<Sketch<'a, M>> {
+    fn new(block: &'a Block<M>, more: Option<Value>, cache: Option<&'a mut Option<Changes<M>>>) -> Option<Sketch<'a, M>> {
         let times = block.checked_times()?;
         let last = block.steps.last()?;
         let count = u32::try_from(block.steps.len()).ok()?;
         // Build rows only after the exact original checked_times and count gates.
         let changes = cache.map(|slot| &*slot.insert(Changes::new(block)));
         let mut roots = cached_uses(block, last, changes, count);
-        if full {
-            roots.extend(sake_ssa::demand::materialized_uses(block, last).into_iter().flatten().map(|(value, _)| value));
-        }
         roots.extend(more);
         let operands = || block.effects.iter().flat_map(|effect| sake_ssa::isa::Action::operands(*effect));
         let mut main = alloc_flags(block.nodes.len());

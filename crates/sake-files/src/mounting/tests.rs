@@ -2,7 +2,7 @@ use proptest::prelude::*;
 
 use crate::placed::tests::{OWNER, files, succeeded};
 use crate::store::Store;
-use crate::{Detaching, Failure, Files, Hosted, Identity, Links, Locking, MountFlags, Path, Process, Recursion, Refusal, Replace, Stamp, Temporary};
+use crate::{Detaching, Files, Hosted, Identity, Links, Locking, MountFlags, Path, Process, Recursion, Refusal, Replace, Stamp, Temporary};
 
 fn temporary() -> Temporary {
     Temporary { owner: Identity { user: 0, group: 0 }, mode: 0o1777, flags: MountFlags::default() }
@@ -129,12 +129,21 @@ fn a_bound_directory_shows_the_same_files() {
     }
 }
 
-/// 起動のときからある別の置き場所を中に含む所は、まだ写せない。
+/// `/` を写すと、中に繋いだ `/sys` と `/proc` は、まとめて写すときだけ付いてくる。
 #[test]
-fn a_tree_holding_built_volumes_is_not_bound() {
-    let mut files = files();
-    files.show_processes(Identity { user: 0, group: 0 }).expect("置ける");
-    files.make_directory(Path::here(b"/to"), 0o755).expect("作れる");
-    let refused = files.bind_mount(Path::here(b"/"), Path::here(b"/to"), Recursion::Recursive);
-    assert!(matches!(refused, Err(Failure::Unmeasured(_))), "{refused:?}");
+fn the_volumes_under_a_tree_follow_a_recursive_bind() {
+    for recursion in [Recursion::Single, Recursion::Recursive] {
+        let mut files = files();
+        files.show_processes(Identity { user: 0, group: 0 }).expect("置ける");
+        files.make_directory(Path::here(b"/to"), 0o755).expect("作れる");
+        files.bind_mount(Path::here(b"/"), Path::here(b"/to"), recursion).expect("写せる");
+        let followed = recursion == Recursion::Recursive;
+        assert!(there(&mut files, b"/to/proc") && there(&mut files, b"/to/sys"));
+        assert_eq!(there(&mut files, b"/to/proc/version"), followed);
+        assert_eq!(there(&mut files, b"/to/sys/devices"), followed);
+        let listed: Vec<Vec<u8>> = files.attachments(files.current_process()).expect("並ぶ").into_iter().map(|attached| attached.point).collect();
+        let expected: &[&[u8]] = if followed { &[b"/sys", b"/proc", b"/to", b"/to/sys", b"/to/proc"] } else { &[b"/sys", b"/proc", b"/to"] };
+        assert_eq!(listed, expected);
+        files.audit().expect("合っている");
+    }
 }

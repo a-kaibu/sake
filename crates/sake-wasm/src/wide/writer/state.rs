@@ -4,7 +4,7 @@ use sake_ssa::demand::{FlagsWrite, flags_write, writes_prior};
 use sake_ssa::ir::{Kind, Step, Value};
 use sake_ssa::isa::{Entry, LazyFlags, Statepoint};
 use wasm_encoder::{BlockType, Instruction};
-use crate::wide::places::{LAZY_OP, REGION, STATUS, TLB};
+use crate::wide::places::{LAZY_OP, REGION, STATUS, TLB, lazy};
 use crate::wide::{FLAGS, Target, abi, state_changes};
 use crate::emit::at;
 use super::{COMPUTE, Writer};
@@ -87,6 +87,29 @@ impl<M: Target> Writer<'_, M> {
             self.store_entry_local(M::Input::FLAGS);
             self.store_lazy_op(0);
         }
+        self.op(Instruction::End);
+    }
+
+    /// 領域の局所変数のフラグが遅延していれば、入口のフラグの局所変数に値そのものを作り、[`LAZY_OP`] を 0 にする。
+    ///
+    /// # 契約
+    /// - 前: 入口のフラグ・遅延した形の局所変数は今の状態 @caller
+    /// - 後: 入口のフラグの局所変数が今のフラグの値になる命令を足す @test(x64_runs_match_the_reference_at_every_budget)
+    pub(in crate::wide) fn materialize_carried(&mut self) {
+        let flags = self.entry_local(M::Input::FLAGS);
+        self.op(Instruction::LocalGet(LAZY_OP));
+        self.op(Instruction::If(BlockType::Empty));
+        self.op(Instruction::LocalGet(LAZY_OP));
+        self.op(Instruction::I32Const(FLAGS.cast_signed()));
+        self.op(Instruction::I32Add);
+        for local in lazy::<M>() {
+            self.op(Instruction::LocalGet(local));
+        }
+        self.op(Instruction::LocalGet(flags));
+        self.op(Instruction::Call(COMPUTE));
+        self.op(Instruction::LocalSet(flags));
+        self.op(Instruction::I32Const(0));
+        self.op(Instruction::LocalSet(LAZY_OP));
         self.op(Instruction::End);
     }
 

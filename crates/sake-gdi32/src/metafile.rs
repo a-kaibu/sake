@@ -17,8 +17,8 @@ use sake_gdi32_core::metafile::bits;
 use sake_gdi32_core::metafile::calls as reads;
 use sake_gdi32_core::metafile::contents;
 use sake_gdi32_core::metafile::playing::onto;
-use sake_winapi::args::Hdc;
-use sake_gdi32_core::metafile::making::{Close, CreateEnhMetaFile, CreateMetaFile, Delete, Files, Got, Making, Wanted};
+use sake_winapi::args::{Hdc, Ansi, Wide};
+use sake_gdi32_core::metafile::making::{Close, CreateEnhMetaFile, CreateMetaFile, Delete, Files, Got, Making, Wanted, Enhanced, Windows};
 use sake_geom::Size;
 use sake_winapi::encoding::Encoding;
 use sake_kernel32::output::{self, Created};
@@ -31,12 +31,12 @@ use crate::{Gdi, Hgdi, Object, Surface};
 pub(crate) static APIS: [Api; 20] = [
     api!(Gdi32, "PlayMetaFile", narrow pure(replaying) onto::play_meta_file),
     api!(Gdi32, "SetMetaFileBitsEx", narrow pure(holding) bits::set_meta_file_bits_ex),
-    api!(Gdi32, "CloseEnhMetaFile", narrow step(making) Close<true>),
-    api!(Gdi32, "CloseMetaFile", narrow step(making) Close<false>),
-    api!(Gdi32, "CreateEnhMetaFileA", narrow step(making) CreateEnhMetaFile<false>),
-    api!(Gdi32, "CreateEnhMetaFileW", narrow step(making) CreateEnhMetaFile<true>),
-    api!(Gdi32, "CreateMetaFileA", narrow step(making) CreateMetaFile<false>),
-    api!(Gdi32, "CreateMetaFileW", narrow step(making) CreateMetaFile<true>),
+    api!(Gdi32, "CloseEnhMetaFile", narrow step(making) Close<Enhanced>),
+    api!(Gdi32, "CloseMetaFile", narrow step(making) Close<Windows>),
+    api!(Gdi32, "CreateEnhMetaFileA", narrow step(making) CreateEnhMetaFile<Ansi>),
+    api!(Gdi32, "CreateEnhMetaFileW", narrow step(making) CreateEnhMetaFile<Wide>),
+    api!(Gdi32, "CreateMetaFileA", narrow step(making) CreateMetaFile<Ansi>),
+    api!(Gdi32, "CreateMetaFileW", narrow step(making) CreateMetaFile<Wide>),
     api!(Gdi32, "CopyEnhMetaFileA", narrow pure(copying) contents::copy_enh_meta_file),
     api!(Gdi32, "CopyEnhMetaFileW", narrow pure(copying) contents::copy_enh_meta_file),
     api!(Gdi32, "CopyMetaFileW", narrow pure(copying) contents::copy_meta_file),
@@ -44,8 +44,8 @@ pub(crate) static APIS: [Api; 20] = [
     api!(Gdi32, "GetEnhMetaFileDescriptionW", narrow pure(telling) contents::get_enh_meta_file_description_w),
     api!(Gdi32, "GetEnhMetaFilePaletteEntries", narrow pure(reading) contents::get_enh_meta_file_palette_entries),
     api!(Gdi32, "SetEnhMetaFileBits", narrow pure(holding) contents::set_enh_meta_file_bits),
-    api!(Gdi32, "DeleteEnhMetaFile", narrow step(making) Delete<true>),
-    api!(Gdi32, "DeleteMetaFile", narrow step(making) Delete<false>),
+    api!(Gdi32, "DeleteEnhMetaFile", narrow step(making) Delete<Enhanced>),
+    api!(Gdi32, "DeleteMetaFile", narrow step(making) Delete<Windows>),
     api!(Gdi32, "GetEnhMetaFileBits", narrow pure(reading) reads::get_enh_meta_file_bits),
     api!(Gdi32, "GetEnhMetaFileHeader", narrow pure(reading) reads::get_enh_meta_file_header),
     api!(Gdi32, "GetMetaFileBitsEx", narrow pure(reading) reads::get_meta_file_bits_ex),
@@ -132,13 +132,12 @@ pub(crate) struct Writing {
 }
 
 /// 名前の引数のファイルを作り直して開く。
-fn open(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, name: Va, (wide, format): (bool, Format)) -> Result<Result<Got, Reply>, End> {
-    let chars = if wide { Encoding::Wide } else { Encoding::Ansi };
+fn open(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, name: Va, (encoding, format): (Encoding, Format)) -> Result<Result<Got, Reply>, End> {
     // WMF は、他が読む共有で開いているファイルを共有なしでなく作り直すが、そのときの GDI の共有は測っていない。
-    if format == Format::Windows && output::held_by_reader(ctx, api, chars, name)? {
+    if format == Format::Windows && output::held_by_reader(ctx, api, encoding, name)? {
         return Err(unsupported(api, Gdi32Case::MetafileHeldElsewhere));
     }
-    Ok(match output::create_output(ctx, api, chars, name)? {
+    Ok(match output::create_output(ctx, api, encoding, name)? {
         Created::File(file) => Ok(Got::Opened(file)),
         Created::Failed => Ok(Got::Failed),
         Created::Raised(reply) => Err(reply),
@@ -150,7 +149,7 @@ impl Carry<Gdi> for Wanted {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Gdi>, keep: Keep<N>) -> Result<Carried<Got, N>, End> {
         let api = keep.api();
         let got = match self {
-            Wanted::Open { name, wide, format } => match open(ctx, api, Va::new(name.get()), (wide, format))? {
+            Wanted::Open { name, encoding, format } => match open(ctx, api, Va::new(name.get()), (encoding, format))? {
                 Ok(got) => got,
                 Err(reply) => return Ok(Carried::Later(reply)),
             },

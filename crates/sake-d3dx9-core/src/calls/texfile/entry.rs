@@ -11,7 +11,8 @@ use super::faces::invoke;
 use super::types::{Ask, Data, Job, Made, Step, Surface};
 use super::{Next, QUERY_INTERFACE, Texturing, begin, resumed};
 use crate::calls::outside::{INVALIDCALL, Letters};
-use crate::calls::texture::{DEVICE9EX, Shape};
+use crate::calls::texture::DEVICE9EX;
+use crate::texture::Kind;
 use crate::calls::{Math, Need, done};
 
 /// Ex の版の、大きさの後から出力先の前までの引数。
@@ -33,8 +34,8 @@ fn wished(ask: Ask, dims: Dims, (mips, usage, format, pool, filter, mip_filter, 
     let ask = Ask { mips: mips.0.cast_unsigned(), usage: usage.0, format: format.0, pool: pool.0, filter: filter.0, mip_filter: mip_filter.0, key: key.0, info, palette, ..ask };
     match dims {
         Dims::Flat(width, height) => Ask { width: width.0.cast_unsigned(), height: height.0.cast_unsigned(), ..ask },
-        Dims::Cube(edge) => Ask { width: edge.0.cast_unsigned(), height: edge.0.cast_unsigned(), shape: Shape::Cube, ..ask },
-        Dims::Volume(width, height, depth) => Ask { width: width.0.cast_unsigned(), height: height.0.cast_unsigned(), depth: depth.0.cast_unsigned(), shape: Shape::Volume, ..ask },
+        Dims::Cube(edge) => Ask { width: edge.0.cast_unsigned(), height: edge.0.cast_unsigned(), shape: Kind::Cube, ..ask },
+        Dims::Volume(width, height, depth) => Ask { width: width.0.cast_unsigned(), height: height.0.cast_unsigned(), depth: depth.0.cast_unsigned(), shape: Kind::Volume, ..ask },
     }
 }
 
@@ -114,7 +115,7 @@ operation!(impl<L> TextureFromResourceEx<L>, (ComObject, Hinstance, Va, Side, Si
 /// D3DXCreateCubeTextureFromFileInMemory。
 pub struct CubeTextureFromFileInMemory;
 
-operation!(impl<> CubeTextureFromFileInMemory, (ComObject, Va, Side, Va), |state, (device, data, size, out)| asking(state, Ask { shape: Shape::Cube, ..Ask::plain(device.0, Data::Guest { at: data, size: size.0.cast_unsigned() }, out) }));
+operation!(impl<> CubeTextureFromFileInMemory, (ComObject, Va, Side, Va), |state, (device, data, size, out)| asking(state, Ask { shape: Kind::Cube, ..Ask::plain(device.0, Data::Guest { at: data, size: size.0.cast_unsigned() }, out) }));
 
 /// D3DXCreateCubeTextureFromFileInMemoryEx。
 pub struct CubeTextureFromFileInMemoryEx;
@@ -124,7 +125,7 @@ operation!(impl<> CubeTextureFromFileInMemoryEx, (ComObject, Va, Side, Side, Sid
 /// D3DXCreateCubeTextureFromFile{A,W}。
 pub struct CubeTextureFromFile<L>(PhantomData<L>);
 
-operation!(impl<L> CubeTextureFromFile<L>, (ComObject, Va, Va), |state, (device, path, out)| asking(state, Ask { shape: Shape::Cube, ..Ask::plain(device.0, Data::Named(L::text(path)), out) }));
+operation!(impl<L> CubeTextureFromFile<L>, (ComObject, Va, Va), |state, (device, path, out)| asking(state, Ask { shape: Kind::Cube, ..Ask::plain(device.0, Data::Named(L::text(path)), out) }));
 
 /// D3DXCreateCubeTextureFromFileEx{A,W}。
 pub struct CubeTextureFromFileEx<L>(PhantomData<L>);
@@ -134,7 +135,7 @@ operation!(impl<L> CubeTextureFromFileEx<L>, (ComObject, Va, Side, Side, Flags, 
 /// D3DXCreateCubeTextureFromResource{A,W}。
 pub struct CubeTextureFromResource<L>(PhantomData<L>);
 
-operation!(impl<L> CubeTextureFromResource<L>, (ComObject, Hinstance, Va, Va), |state, (device, module, name, out)| asking(state, Ask { shape: Shape::Cube, ..Ask::plain(device.0, Data::Resource { module: module.0, name: L::text(name) }, out) }));
+operation!(impl<L> CubeTextureFromResource<L>, (ComObject, Hinstance, Va, Va), |state, (device, module, name, out)| asking(state, Ask { shape: Kind::Cube, ..Ask::plain(device.0, Data::Resource { module: module.0, name: L::text(name) }, out) }));
 
 /// D3DXCreateCubeTextureFromResourceEx{A,W}。
 pub struct CubeTextureFromResourceEx<L>(PhantomData<L>);
@@ -144,7 +145,7 @@ operation!(impl<L> CubeTextureFromResourceEx<L>, (ComObject, Hinstance, Va, Side
 /// D3DXCreateVolumeTextureFromFileInMemory。
 pub struct VolumeTextureFromFileInMemory;
 
-operation!(impl<> VolumeTextureFromFileInMemory, (ComObject, Va, Side, Va), |state, (device, data, size, out)| asking(state, Ask { shape: Shape::Volume, ..Ask::plain(device.0, Data::Guest { at: data, size: size.0.cast_unsigned() }, out) }));
+operation!(impl<> VolumeTextureFromFileInMemory, (ComObject, Va, Side, Va), |state, (device, data, size, out)| asking(state, Ask { shape: Kind::Volume, ..Ask::plain(device.0, Data::Guest { at: data, size: size.0.cast_unsigned() }, out) }));
 
 /// D3DXCreateVolumeTextureFromFileInMemoryEx。
 pub struct VolumeTextureFromFileInMemoryEx;
@@ -154,7 +155,7 @@ operation!(impl<> VolumeTextureFromFileInMemoryEx, (ComObject, Va, Side, Side, S
 /// D3DXCreateVolumeTextureFromFile{A,W}。
 pub struct VolumeTextureFromFile<L>(PhantomData<L>);
 
-operation!(impl<L> VolumeTextureFromFile<L>, (ComObject, Va, Va), |state, (device, path, out)| asking(state, Ask { shape: Shape::Volume, ..Ask::plain(device.0, Data::Named(L::text(path)), out) }));
+operation!(impl<L> VolumeTextureFromFile<L>, (ComObject, Va, Va), |state, (device, path, out)| asking(state, Ask { shape: Kind::Volume, ..Ask::plain(device.0, Data::Named(L::text(path)), out) }));
 
 /// D3DXCreateVolumeTextureFromFileEx{A,W}。
 pub struct VolumeTextureFromFileEx<L>(PhantomData<L>);
@@ -164,7 +165,7 @@ operation!(impl<L> VolumeTextureFromFileEx<L>, (ComObject, Va, Side, Side, Side,
 /// D3DXCreateVolumeTextureFromResource{A,W}。
 pub struct VolumeTextureFromResource<L>(PhantomData<L>);
 
-operation!(impl<L> VolumeTextureFromResource<L>, (ComObject, Hinstance, Va, Va), |state, (device, module, name, out)| asking(state, Ask { shape: Shape::Volume, ..Ask::plain(device.0, Data::Resource { module: module.0, name: L::text(name) }, out) }));
+operation!(impl<L> VolumeTextureFromResource<L>, (ComObject, Hinstance, Va, Va), |state, (device, module, name, out)| asking(state, Ask { shape: Kind::Volume, ..Ask::plain(device.0, Data::Resource { module: module.0, name: L::text(name) }, out) }));
 
 /// D3DXCreateVolumeTextureFromResourceEx{A,W}。
 pub struct VolumeTextureFromResourceEx<L>(PhantomData<L>);

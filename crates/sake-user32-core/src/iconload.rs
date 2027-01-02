@@ -18,7 +18,7 @@ use sake_core::end::{Broken, Case};
 use sake_kernel32_core::resources::names::{Hash, key_at};
 use sake_pe::Key;
 use sake_save::Save;
-use sake_winapi::encoding::Encoding;
+use sake_winapi::encoding::{Encoding, Letters};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Guest;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
@@ -157,14 +157,13 @@ fn system(tables: Tables, kind: Kind, id: u32) -> Walk {
 }
 
 /// 資源のディレクトリのあるモジュールの名前を読んで引く。覚えたハンドルは最後のエラーを 0 にして返す。
-fn lookup(cursors: &Cursors, guest: Guest<'_>, wide: bool, module: u32, name: u32, wanted: Wanted) -> Walk {
-    let width = if wide { Encoding::Wide } else { Encoding::Ansi };
+fn lookup(cursors: &Cursors, guest: Guest<'_>, encoding: Encoding, module: u32, name: u32, wanted: Wanted) -> Walk {
     let kind_and_size = match wanted {
         Wanted::Cursor => None,
         Wanted::Icon { size } => Some(size),
         Wanted::Unmeasured => return Err(refused(User32Case::ModuleImageWithResources)),
     };
-    let key = key_at(guest, (width, name), Hash::Refuse)?;
+    let key = key_at(guest, (encoding, name), Hash::Refuse)?;
     let known = match kind_and_size {
         None => cursors.loaded.get(&(module, key.clone())).copied(),
         Some(size) => cursors.shared_icon(module, &key, size),
@@ -199,7 +198,7 @@ impl<R: Request> Operation for Load<R> {
     fn resume(mut view: Loading<'_>, next: Next, reply: ResourceReply) -> Walk {
         match (next, reply) {
             (Next::Directory { .. }, ResourceReply::Present(false)) => Ok(Step::Done(Answer::fail(WinError::RESOURCE_DATA_NOT_FOUND, 0))),
-            (Next::Directory { module, name, wanted }, ResourceReply::Present(true)) => lookup(view.cursors, view.guest.reborrow(), R::WIDE, module, name, wanted),
+            (Next::Directory { module, name, wanted }, ResourceReply::Present(true)) => lookup(view.cursors, view.guest.reborrow(), <R::Letters as Letters>::ENCODING, module, name, wanted),
             (Next::Icon { .. }, ResourceReply::Present(false)) | (Next::Group { .. }, ResourceReply::Bytes(None)) => missing(),
             (Next::Icon { module, key, size }, ResourceReply::Present(true)) => {
                 let handle = view.cursors.insert_icon(module, key, size).ok_or(refused(User32Case::IconHandlesExhausted))?;

@@ -1,5 +1,6 @@
 //! プロパティシートの本体の頼みの運び方。手続きの扱いは [`sake_comctl32_core::sheet::dialog`] が持つ。
 
+use sake_winapi::args::{Ansi, Wide};
 use core::fmt::Debug;
 
 use sake::end::End;
@@ -16,9 +17,9 @@ use crate::{Comctl32, needs};
 const API: &str = "PropertySheetA";
 
 pub static APIS: [Api; 3] = [
-    api!(Comctl32, "PropertySheet", narrow step(sheets) PropertySheet::<false>),
-    api!(Comctl32, "PropertySheetA", narrow step(sheets) PropertySheet::<false>),
-    api!(Comctl32, "PropertySheetW", narrow step(sheets) PropertySheet::<true>),
+    api!(Comctl32, "PropertySheet", narrow step(sheets) PropertySheet::<Ansi>),
+    api!(Comctl32, "PropertySheetA", narrow step(sheets) PropertySheet::<Ansi>),
+    api!(Comctl32, "PropertySheetW", narrow step(sheets) PropertySheet::<Wide>),
 ];
 
 /// 手続きの借りるもの。

@@ -12,7 +12,7 @@ use super::{A8P8, BOX, DEFAULT, P8};
 use crate::address::{Rows, Slices, Stride};
 use crate::bitmap::{Bitmap, MipFilter, Place};
 use crate::calls::outside::INVALIDCALL;
-use crate::calls::texture::Shape;
+use crate::texture::Kind;
 use crate::calls::{Locked, Math, blocks_made, broken, refused, write_rows};
 use crate::cases::D3dx9Case;
 use crate::dxt::{self, Codec};
@@ -41,9 +41,9 @@ pub(super) fn paint_solid(state: &mut Math<'_>, surface: Surface, made: &[u8], l
 /// 画像を `filter` で段に書く。
 pub(super) fn paint_picture(state: &mut Math<'_>, job: &Job) -> Result<u32, Halt> {
     let Some(asked) = filter_of(job.ask.filter)? else { return Ok(INVALIDCALL) };
-    let filter = if job.ask.shape == Shape::Cube { asked.on_cube_face() } else { asked };
+    let filter = if job.ask.shape == Kind::Cube { asked.on_cube_face() } else { asked };
     let Ok((found, picture)) = picture(state, &job.ask, Place { face: job.face, level: job.level })? else { return Err(refused(D3dx9Case::UnreadableImage)) };
-    let solid = job.surface.depth > 1 || found.depth > 1 && job.ask.shape == Shape::Volume;
+    let solid = job.surface.depth > 1 || found.depth > 1 && job.ask.shape == Kind::Volume;
     if solid && (matches!(job.surface.format, P8 | A8P8) || Codec::from_code(job.surface.format).is_some() || picture.blocks.is_some()) {
         return Err(refused(D3dx9Case::UnmeasuredBlockLoad));
     }
@@ -66,7 +66,7 @@ pub(super) fn paint_picture(state: &mut Math<'_>, job: &Job) -> Result<u32, Halt
         return Ok(0);
     }
     let size = Size { width: found.width, height: found.height };
-    if job.ask.shape == Shape::Cube && filter.unpinned_on_face(size, Size { width: job.surface.width, height: job.surface.height }) {
+    if job.ask.shape == Kind::Cube && filter.unpinned_on_face(size, Size { width: job.surface.width, height: job.surface.height }) {
         return Err(refused(D3dx9Case::UnmeasuredFilter));
     }
     if let Some(codec) = Codec::from_code(job.surface.format) {
@@ -126,7 +126,7 @@ pub(super) fn paint_upper(state: &mut Math<'_>, job: &Job) -> Result<u32, Halt> 
     let length = Slices { rows, pitch: upper.slice, depth: upper.depth }.length().ok_or(refused(D3dx9Case::UnmeasuredRect))?;
     let bytes = state.guest.read_vec(Va::new(upper.bits), host_len(length))?;
     let image = Image { format, width: upper.width, height: upper.height, pitch: upper.pitch, bytes: &bytes };
-    if job.ask.shape == Shape::Volume {
+    if job.ask.shape == Kind::Volume {
         let source = Solid { slice: image, depth: upper.depth, slice_pitch: upper.slice };
         let cells = Cells { size: Size { width: job.surface.width, height: job.surface.height }, depth: job.surface.depth };
         if filter.unpinned(Cells { size: Size { width: upper.width, height: upper.height }, depth: upper.depth }, cells) {
