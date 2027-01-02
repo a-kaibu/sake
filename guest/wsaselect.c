@@ -334,6 +334,31 @@ static void again(void) {
     WSACloseEvent(event);
 }
 
+/* 読み残しのある相手が閉じた (接続が壊れる) 側の記録と、その後の呼び出し。 */
+static void aborted(void) {
+    SOCKET listener = tcp();
+    SOCKET client = tcp();
+    SOCKET served;
+    HANDLE event = WSACreateEvent();
+    Internet name = bound(listener);
+    listen(listener, 5);
+    connect(client, &name, sizeof name);
+    served = accept(listener, 0, 0);
+    Sleep(100);
+    WSASetLastError(MARK);
+    asked("select", (DWORD)WSAEventSelect(client, event, FD_READ | FD_CLOSE));
+    asked("unread", (DWORD)send(client, "left", 4, 0));
+    Sleep(100);
+    asked("abort", (DWORD)closesocket(served));
+    waited("reset arrives", event, 5000);
+    enumerated("reset", client, event);
+    asked("recv reset", (DWORD)recv(client, buffer, 16, 0));
+    enumerated("after reset", client, event);
+    closesocket(client);
+    closesocket(listener);
+    WSACloseEvent(event);
+}
+
 static void refused(void) {
     SOCKET holder = tcp();
     SOCKET client = tcp();
@@ -393,6 +418,7 @@ void entry(void) {
     datagrams();
     joined();
     again();
+    aborted();
     WSACleanup();
     ExitProcess(42);
 }
