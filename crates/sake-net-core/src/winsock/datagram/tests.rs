@@ -4,6 +4,7 @@ use super::{EMPTIES, FAILURES, Front, LARGEST, ROOM};
 use crate::inet::{Endpoint, Transport};
 use crate::winsock::stream::How;
 use crate::winsock::{Denied, Machine};
+use super::Unreachables;
 
 const LOOPBACK: [u8; 4] = [127, 0, 0, 1];
 /// 誰も持たない port。
@@ -124,4 +125,18 @@ fn an_address_outside_is_refused() {
     let mut machine = Machine::<u8>::default();
     assert_eq!(machine.datagram_send(1, Some(NOWHERE), &vec![0; LARGEST + 1]), Err(Denied::MessageTooLong));
     assert_eq!(machine.datagram_send(1, None, &[0]), Err(Denied::NotConnected));
+}
+
+proptest! {
+    /// 知らせを受けない間、誰もいない宛先へ何度送っても受け口には何も並ばない。
+    #[test]
+    fn ignored_reports_never_queue(sends in 0..8_usize) {
+        let mut machine = Machine::<u8>::default();
+        machine.datagram_unreachables(1, Unreachables::Ignored);
+        for _ in 0..sends {
+            let sent = machine.datagram_send(1, Some(Endpoint { address: [127, 0, 0, 1], port: 9 }), b"x");
+            prop_assert_eq!(sent, Ok(1));
+        }
+        prop_assert_eq!(machine.datagram_available(1), 0);
+    }
 }
