@@ -117,6 +117,13 @@ pub enum SoundKey {
         /// 右の大きさ。
         right: u16,
     },
+    /// 終端の音量の倍率を変えた。
+    Loudness {
+        /// 左の倍率 (f32 のビット)。
+        left: u32,
+        /// 右の倍率 (f32 のビット)。
+        right: u32,
+    },
 }
 
 impl SoundKey {
@@ -133,6 +140,7 @@ impl SoundKey {
             Sound::Speed { stream, speed } => SoundKey::Speed { stream: *stream, speed: *speed },
             Sound::Close { stream } => SoundKey::Close { stream: *stream },
             Sound::Volume { left, right } => SoundKey::Volume { left: *left, right: *right },
+            Sound::Loudness { left, right } => SoundKey::Loudness { left: *left, right: *right },
         }
     }
 }

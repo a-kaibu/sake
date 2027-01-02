@@ -11,6 +11,7 @@
 mod objects;
 use self::objects::make;
 mod outside;
+pub(crate) mod notifier;
 pub(crate) mod pacer;
 pub mod vtables;
 
@@ -41,6 +42,7 @@ const fn interface_of(thing: Thing) -> &'static Interface {
         Thing::Clock(_) => &vtables::IAUDIOCLOCK,
         Thing::Simple(_) => &vtables::ISIMPLEAUDIOVOLUME,
         Thing::Levels(_) => &vtables::IAUDIOSTREAMVOLUME,
+        Thing::Volume => &vtables::IAUDIOENDPOINTVOLUME,
     }
 }
 

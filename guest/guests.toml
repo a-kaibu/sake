@@ -1200,6 +1200,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipthm"
+about = "GdipGetImageThumbnail"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -6302,6 +6308,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "listensure"
+about = "画面に出した SysListView32 の動かさなくて済む LVM_ENSUREVISIBLE が何を描き直すかを問うゲスト (`guest/listensure.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listredraw"
 about = "画面に出した SysListView32 の WM_SETREDRAW で描き直しを止めて戻す動きを問うゲスト (`guest/listredraw.c`、7-Zip File Manager)。"
 golden = true
@@ -6447,6 +6459,18 @@ golden = true
 [[guest]]
 name = "wasapiservice"
 about = "IAudioClient::GetService の時計と音量のゲスト (`guest/wasapiservice.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wasapivolume"
+about = "IAudioEndpointVolume のゲスト (`guest/wasapivolume.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wasapinotify"
+about = "IAudioEndpointVolume の変化の通知のゲスト (`guest/wasapinotify.c`)。"
 golden = true
 codepage = 1252
 
@@ -7135,6 +7159,11 @@ safeseh = false
 [[guest]]
 name = "d3d9stretch"
 about = "Direct3D 9 の StretchRect の大きさと形式を変える写しのゲスト (`guest/d3d9stretch.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9held"
+about = "Lock か GetDC をしている面の写しと塗りの Direct3D 9 のゲスト (`guest/d3d9held.c`)。"
 golden = true
 
 [[guest]]
@@ -7979,6 +8008,12 @@ codepage = 1252
 [[guest]]
 name = "childowner"
 about = "子のウィンドウを持ち主にして作るウィンドウ (`guest/childowner.c`、Castle of the Winds)。"
+exit = 42
+golden = true
+
+[[guest]]
+name = "maxowner"
+about = "最大化した本体の子を持ち主にした窓を壊す (`guest/maxowner.c`、Castle of the Winds)。"
 exit = 42
 golden = true
 
@@ -14021,6 +14056,21 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dbgsym"
+about = "dbghelp の始めと終わり・番地のモジュール (`guest/dbgsym.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dbgsym"
+about = "dbgsym を x64 で (`guest/x64dbgsym.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "dbgstra"
 about = "デバッガの付いていないプロセスの OutputDebugStringAを確かめるゲスト (`guest/dbgstra.c`)。"
 golden = true
@@ -19177,6 +19227,11 @@ about = "Direct3D 11 の Present が垂直の帰線を待つこと"
 golden = true
 
 [[guest]]
+name = "d3d11stretch"
+about = "Direct3D 11 の伸ばして出す Present"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -19407,6 +19462,21 @@ codepage = 1252
 [[guest]]
 name = "x64verlangpick"
 about = "guest/verlangpick.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
+name = "verroom"
+about = "資源の大きさと違う入れ物を渡した GetFileVersionInfoA・W のゲスト (`guest/verroom.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64verroom"
+about = "guest/verroom.c の x64 版。"
 golden = true
 exit = 42
 codepage = 1252
@@ -19870,6 +19940,27 @@ codepage = 1252
 [[guest]]
 name = "dwhdcb"
 about = "DirectWrite: 太さと斜体を変えて DC に選んだ書体の CreateFontFaceFromHdc (`guest/dwhdcb.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencpng"
+about = "IWICBitmapEncoder の PNG のゲスト (`guest/wicencpng.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencpngsrc"
+about = "IWICBitmapFrameEncode::WriteSource の PNG のゲスト (`guest/wicencpngsrc.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencpngbig"
+about = "IWICBitmapEncoder の PNG の大きい絵のゲスト (`guest/wicencpngbig.c`)。"
 golden = true
 exit = 42
 codepage = 1252

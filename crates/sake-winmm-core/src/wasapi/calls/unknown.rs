@@ -3,8 +3,10 @@
 use sake_save::Save;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::Va;
+use sake_winapi::invoke::Slot;
 use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
 
+use super::listeners::{counted, withdraw};
 use super::{AudioCase, E_NOINTERFACE, Endpoints, Gone, S_OK, Wanting, put, refused, thing};
 use crate::wasapi::audio::Audio;
 use crate::wasapi::objects::{Face, Thing, Wanted};
@@ -104,7 +106,7 @@ fn forget(state: &mut Endpoints<'_>, main: u32, thing: Thing) -> Result<Gone, Ha
         Thing::Clock(client) => served(audio, client)?.clock = None,
         Thing::Simple(client) => served(audio, client)?.simple = None,
         Thing::Levels(client) => served(audio, client)?.levels = None,
-        Thing::Collection(_) | Thing::Device(_) | Thing::Store => {}
+        Thing::Collection(_) | Thing::Device(_) | Thing::Store | Thing::Volume => {}
     }
     for (other, (held, _)) in &audio.seconds {
         if *held == main {
@@ -117,11 +119,13 @@ fn forget(state: &mut Endpoints<'_>, main: u32, thing: Thing) -> Result<Gone, Ha
     Ok(gone)
 }
 
-/// Release の残りの数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+/// Release の残りの数と、消えた音量の物の通知の相手のうち、まだ Release していないもの。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Released {
     /// 残りの数。
     refs: u32,
+    /// Release する相手。
+    listeners: Vec<u32>,
 }
 
 /// IUnknown::Release — 0 になれば消し、持っていた参照も減らす。
@@ -138,7 +142,11 @@ impl Operation for Release {
         let (refs, removed) = state.audio.things.release(main)?;
         let mut left: Vec<(u32, Thing)> = removed.map(|thing| (main, thing)).into_iter().collect();
         let mut gone = Vec::new();
+        let mut listeners = Vec::new();
         while let Some((address, thing)) = left.pop() {
+            if thing == Thing::Volume {
+                listeners.extend(withdraw(state.audio, |held| held.object == address));
+            }
             gone.push(forget(&mut state, address, thing)?);
             for held in thing.holds().into_iter().flatten() {
                 left.extend(state.audio.things.release(held)?.1.map(|thing| (held, thing)));
@@ -147,10 +155,12 @@ impl Operation for Release {
         if gone.is_empty() {
             return Ok(Step::Done(Answer::new(refs)));
         }
-        Ok(Step::Ask(Wanting::Dispose(gone), Released { refs }))
+        Ok(Step::Ask(Wanting::Dispose(gone), Released { refs, listeners }))
     }
 
-    fn resume(_: Endpoints<'_>, Released { refs }: Released, _: u32) -> Result<Step<Wanting, Released>, Halt> {
-        Ok(Step::Done(Answer::new(refs)))
+    fn resume(mut state: Endpoints<'_>, Released { refs, mut listeners }: Released, _: u32) -> Result<Step<Wanting, Released>, Halt> {
+        let Some(listener) = listeners.pop() else { return Ok(Step::Done(Answer::new(refs))) };
+        let call = counted(&mut state.guest, listener, Slot::RELEASE)?;
+        Ok(Step::Ask(call, Released { refs, listeners }))
     }
 }

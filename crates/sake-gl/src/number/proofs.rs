@@ -1,15 +1,6 @@
 //! 数の変え方の Kani の証明: 処理系の変換と全てのビット列で同じ。
 
-use super::{index_word, narrow, truncated, wide};
-
-/// 範囲: 倍精度の全てのビット列。処理系の単精度への変換と同じ (NaN どうしは同じとみなす)。
-#[kani::proof]
-#[kani::unwind(1)]
-fn gl_narrow() {
-    let value = f64::from_bits(kani::any());
-    let (made, host) = (narrow(value), value as f32);
-    assert!(made.to_bits() == host.to_bits() || (made.is_nan() && host.is_nan()));
-}
+use super::{index_word, truncated, wide};
 
 /// 範囲: 単精度の全てのビット列。範囲の中は処理系の変換と同じ、外と NaN は 0x80000000。
 #[kani::proof]

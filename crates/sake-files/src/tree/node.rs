@@ -87,6 +87,8 @@ pub(crate) enum Origin {
     Shared,
     /// プロセスの記述子のディレクトリ (`/proc/<番号>/fd`)。在る記述子の番号だけがある。
     Descriptors(Process),
+    /// `/proc/<番号>/fdinfo`。
+    Details(Process),
     /// プロセスのスレッドのディレクトリ (`/proc/<番号>/task`)。在るスレッドの番号だけがある。
     Threads,
     /// 一つのスレッドのディレクトリ (`/proc/<番号>/task/<番号>`)。

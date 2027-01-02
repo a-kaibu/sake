@@ -55,7 +55,7 @@ const SEMAPHORE: u32 = 1;
 pub(super) const DIRECTORY: u32 = 0o200_000;
 pub(super) const REFUSE_LINK: u32 = 0o400_000;
 pub(super) const NOATIME: u32 = 0o1_000_000;
-pub(super) const CLOSE_ON_EXEC: u32 = 0o2_000_000;
+pub(crate) const CLOSE_ON_EXEC: u32 = 0o2_000_000;
 /// 内容だけでなく状態も届ける旗。O_SYNC は、これと O_DSYNC の組。
 const FULL_SYNC: u32 = 0o4_000_000;
 pub(super) const ONLY_PATH: u32 = 0o10_000_000;
