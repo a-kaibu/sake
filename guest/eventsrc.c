@@ -15,6 +15,7 @@ IMPORT BOOL WINAPI DeregisterEventSource(HANDLE log);
 
 #define MARK 1234u
 
+__declspec(dllimport) int __stdcall GetComputerNameA(char *name, DWORD *size);
 static char longer[70000];
 static const char *one[2];
 static const WCHAR *wide_one[2];
@@ -66,13 +67,30 @@ static DWORD report_long(HANDLE log, int wide, DWORD length, DWORD size) {
     return ok;
 }
 
-/* 成る一番長い文字列の字数。 */
-static DWORD longest(HANDLE log, int wide) {
-    DWORD low = 31840;
+static char fixed[1001];
+static char name[201];
+
+/* 一つ目の文字列の字数だけを変えて、成る一番長い字数を探す。二つ目からは `fixed`。 */
+static DWORD longest(HANDLE log, int wide, WORD count, DWORD size) {
+    DWORD low = 0;
     DWORD high = 32766;
     while (high - low > 1) {
         DWORD middle = (low + high) / 2;
-        if (report_long(log, wide, middle, 0)) {
+        DWORD ok;
+        DWORD i;
+        longer[middle] = 0;
+        wider[middle] = 0;
+        one[0] = longer;
+        wide_one[0] = wider;
+        many[0] = longer;
+        for (i = 1; i < count; i++) {
+            many[i] = fixed;
+        }
+        ok = wide ? (DWORD)ReportEventW(log, 4, 0, 0x100, NULL, 1, size, wide_one, blob)
+                  : (DWORD)ReportEventA(log, 4, 0, 0x100, NULL, count, size, many, blob);
+        longer[middle] = 'x';
+        wider[middle] = 'x';
+        if (ok) {
             low = middle;
         } else {
             high = middle;
@@ -81,18 +99,60 @@ static DWORD longest(HANDLE log, int wide) {
     return low;
 }
 
+static void tell_longest(const char *label, HANDLE log, int wide, WORD count, DWORD size) {
+    DWORD found = longest(log, wide, count, size);
+    put(label);
+    put("=");
+    put_hex(found);
+    put("\r\n");
+}
+
 static void lengths(HANDLE log) {
-    static const DWORD tried[] = {31840, 32000, 32765, 32768, 32769, 39999, 65534, 65535, 65536, 65537, 69999};
+    static const DWORD named[] = {1, 2, 3, 4, 10, 100, 200};
+    static const DWORD sizes[] = {1, 2, 3, 4, 7, 8, 9, 1000, 61440};
+    static const DWORD tried[] = {32766, 32767, 32768};
     DWORD i;
-    int wide;
+    DWORD j;
+    char computer[64];
+    DWORD computer_length = sizeof(computer);
     for (i = 0; i < 69999; i++) {
         longer[i] = 'x';
         wider[i] = 'x';
     }
-    for (wide = 0; wide < 2; wide++) {
-        tell_length(wide ? "longest_w=" : "longest_a=", longest(log, wide));
-        put("\r\n");
-        for (i = 0; i < sizeof(tried) / sizeof(tried[0]); i++) {
+    GetComputerNameA(computer, &computer_length);
+    put("computer_length=");
+    put_hex(computer_length);
+    put("\r\n");
+    for (i = 0; i < sizeof(named) / sizeof(named[0]); i++) {
+        HANDLE other;
+        for (j = 0; j < named[i]; j++) {
+            name[j] = 's';
+        }
+        name[named[i]] = 0;
+        other = RegisterEventSourceA(NULL, name);
+        put("source.");
+        put_hex(named[i]);
+        tell_longest("", other, 0, 1, 0);
+        DeregisterEventSource(other);
+    }
+    tell_longest("longest_a", log, 0, 1, 0);
+    tell_longest("longest_w", log, 1, 1, 0);
+    for (i = 0; i < 1000; i++) {
+        fixed[i] = 'y';
+    }
+    fixed[0] = 0;
+    tell_longest("two_empty", log, 0, 2, 0);
+    tell_longest("three_empty", log, 0, 3, 0);
+    fixed[0] = 'y';
+    tell_longest("two_1000", log, 0, 2, 0);
+    for (i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
+        put("data.");
+        put_hex(sizes[i]);
+        tell_longest("", log, 0, 1, sizes[i]);
+    }
+    for (i = 0; i < sizeof(tried) / sizeof(tried[0]); i++) {
+        int wide;
+        for (wide = 0; wide < 2; wide++) {
             DWORD ok;
             tell_length(wide ? "w." : "a.", tried[i]);
             ok = report_long(log, wide, tried[i], 0);
@@ -102,16 +162,13 @@ static void lengths(HANDLE log) {
             told("", ok);
         }
     }
-    for (i = 0; i < 4; i++) {
-        many[i] = longer;
-    }
-    longer[31000] = 0;
+    longer[32766] = 0;
+    one[0] = longer;
     SetLastError(MARK);
-    told("two_long", (DWORD)ReportEventA(log, 4, 0, 0x100, NULL, 2, 0, many, NULL));
+    told("long_type3", (DWORD)ReportEventA(log, 3, 0, 0x100, NULL, 1, 0, one, NULL));
     SetLastError(MARK);
-    told("four_long", (DWORD)ReportEventA(log, 4, 0, 0x100, NULL, 4, 0, many, NULL));
-    longer[31000] = 'x';
-    told("long_and_data", report_long(log, 0, 31000, 61440));
+    told("long_raw_null", (DWORD)ReportEventA(log, 4, 0, 0x100, NULL, 1, 16, one, NULL));
+    longer[32766] = 'x';
 }
 
 void entry(void) {
