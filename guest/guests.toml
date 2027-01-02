@@ -17090,6 +17090,21 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "ulw"
+about = "UpdateLayeredWindow の答えと当たりを読むゲスト (`guest/ulw.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64ulw"
+about = "ulw を x64 で動かすゲスト (`guest/x64ulw.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "appask"
 about = "実際のアプリが使う user32 の小さな関数の答えを読むゲスト (`guest/appask.c`)。"
 golden = true
