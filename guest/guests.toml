@@ -19178,6 +19178,7 @@ golden = true
 [[guest]]
 name = "d3d11depthbits"
 about = "Direct3D 11 の画素の段の SV_Position の z と w のビット"
+golden = true
 
 [[guest]]
 name = "d3d11cube"
