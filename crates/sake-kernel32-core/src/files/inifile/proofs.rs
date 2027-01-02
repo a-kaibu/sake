@@ -14,26 +14,23 @@ fn profile_names_match_ascii_case() {
     assert_eq!(same_name(&wide(a), &wide(a)[..1]), Ok(false));
 }
 
-/// 一つの文字列は入れば全体と 0、入らなければ `大きさ - 1` バイトと 0。一覧は入れば全体と 0、入らなければ
-/// `大きさ - 2` バイトと 0 を二つ (guest/profile.golden の short・short1・keys_short・sections_short)。
+/// 一つの文字列は `大きさ - 1` まで書いて 0 で終え、長さが `大きさ - 1` より短いときだけ余裕がある。一覧は並べた長さが
+/// `大きさ - 2` 以下なら全体と 0、超えれば `大きさ - 2` バイトと 0 を二つ (guest/profilew.golden の edges)。
 #[kani::proof]
 #[kani::unwind(8)]
 fn profile_fit_rules() {
     let text: [u8; 3] = kani::any();
     kani::assume(text.iter().all(|byte| (1..0x80).contains(byte)));
     let size: u32 = kani::any();
-    kani::assume(size <= 6);
+    kani::assume(size <= 7);
     match fit_text(&text, size) {
         Err(case) => assert!(size == 0 && case == Refusal::ZeroSize),
         Ok(answer) => {
-            assert_eq!(answer.bytes.len() as u32, answer.len + 1);
-            assert_eq!(answer.bytes.last(), Some(&0));
-            if size >= 4 {
-                assert!(answer.len == 3 && answer.whole);
-            } else {
-                assert!(answer.len == size - 1 && !answer.whole);
-            }
-            assert_eq!(&answer.bytes[..answer.len as usize], &text[..answer.len as usize]);
+            assert_eq!(answer.units.len() as u32, answer.len + 1);
+            assert_eq!(answer.units.last(), Some(&0));
+            assert_eq!(answer.len, (size - 1).min(3));
+            assert_eq!(answer.whole, size >= 5);
+            assert_eq!(&answer.units[..answer.len as usize], &text[..answer.len as usize]);
         }
     }
     let names = [text[..1].to_vec(), text[1..].to_vec()];
@@ -41,13 +38,13 @@ fn profile_fit_rules() {
         Err(case) => assert!(size < 2 && case == Refusal::ListBufferUnder2),
         Ok(answer) => {
             // 並べた列は 名前 0 名前 名前 0 の 5 バイト。
-            if size >= 6 {
+            if size >= 7 {
                 assert!(answer.len == 5 && answer.whole);
-                assert_eq!(answer.bytes.len(), 6);
+                assert_eq!(answer.units.len(), 6);
             } else {
                 assert!(answer.len == size - 2 && !answer.whole);
-                assert_eq!(answer.bytes.len() as u32, size);
-                assert_eq!(&answer.bytes[answer.bytes.len() - 2..], &[0, 0]);
+                assert_eq!(answer.units.len() as u32, size);
+                assert_eq!(&answer.units[answer.units.len() - 2..], &[0, 0]);
             }
         }
     }
