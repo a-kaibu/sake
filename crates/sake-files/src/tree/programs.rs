@@ -131,7 +131,7 @@ impl Tree {
         }
         // (`task/<番号>` の中に `task` は無い)
         if self.node(id)?.origin == Origin::Thread {
-            return Ok(text == b"task");
+            return Ok(matches!(text, b"task" | b"ctty"));
         }
         if self.node(id)?.origin == Origin::Devices {
             return Ok(text == b"log");
@@ -140,7 +140,7 @@ impl Tree {
         if self.node(id)?.origin == Origin::Settings {
             return Ok(text == b"crypto");
         }
-        if self.node(id)?.origin == Origin::Processes && matches!(text, b"tcp6" | b"udp6" | b"raw6" | b"if_inet6") {
+        if self.node(id)?.origin == Origin::Processes && matches!(text, b"tcp6" | b"udp6" | b"raw6" | b"if_inet6" | b"ctty") {
             return Ok(true);
         }
         let numbered = !text.is_empty() && text.iter().all(u8::is_ascii_digit);

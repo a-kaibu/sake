@@ -83,6 +83,7 @@ impl Tree {
                         let node = self.namespace_node(*namespace)?;
                         return if is_last && !slash { Ok(Found { parent: Tree::ROOT, node: Some(node), last: Last::Here, slash }) } else { Err(Refusal::NotDirectory.into()) };
                     }
+                    Body::Magic(Magic::Guarded) => return Err(Refusal::Denied.into()),
                     Body::Magic(Magic::Root(process)) => {
                         let top = self.root_of(*process);
                         if is_last {

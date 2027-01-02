@@ -1,14 +1,35 @@
 //! プロセスを `/proc` に見せる内容。
 
+use super::init;
 use sake_files::store::Store;
+use sake_guestmem::region::Region;
+use kome::ProcessId;
 use sake_num::{Absent, OrAbsent as _};
 use sake_linux_core::stat::Activity;
+use sake_linux_core::status::{self, Sizes};
 
 use super::table::{Slot, Task, View};
 use super::{Memories, Processes, broken};
 use crate::disk::Disk;
 use crate::end::{End, state};
 use crate::machine::Machine;
+
+/// 番号の指すものの持つメモリ。
+enum Holding {
+    /// 誰も居ない。
+    Nobody,
+    /// 居るが、メモリを持たない。
+    Nothing,
+    /// この番地の空間を持つ。
+    Space(ProcessId),
+}
+
+/// 空間 `space` の大きさ。
+fn sizes_of<R: Region>(memories: &mut Memories<'_, R>, space: ProcessId) -> Result<Sizes, End> {
+    let memory = memories.of(space)?;
+    let (sizes, _) = memory.sizes()?;
+    Ok(sizes)
+}
 
 impl<M: Machine> Processes<M> {
     /// プロセス `process` の引数の文字列のあった所 ([`ProcessMemory::argument_strings`])。居なければ `None`。
@@ -18,7 +39,7 @@ impl<M: Machine> Processes<M> {
             return Self::argument_strings(memories, &task.placed).map(Some);
         }
         match self.tasks.get(process) {
-            None => Ok(None),
+            None => Ok((process == init::INIT).then(|| (init::ARGUMENTS.to_vec(), init::ARGUMENTS.len()))),
             // (終わって受け取られていないプロセスには、引数の並びが無い)
             Some(Slot::Zombie(_)) => Ok(Some((Vec::new(), 0))),
             Some(Slot::Live(_) | Slot::Lent(_)) => {
@@ -62,24 +83,45 @@ impl<M: Machine> Processes<M> {
         self.owner(task, number).absent(Absent::NotFound, number)
     }
 
+    /// プロセス `process` の持つメモリ。番号 1 の init は、表に居ないときは何も持たない。
+    fn holding(&self, task: &Task<M::Cpu>, process: u32) -> Result<Holding, End> {
+        if process == task.process.number() {
+            return Ok(Holding::Space(task.placed.process));
+        }
+        match self.tasks.get(process) {
+            None => Ok(if process == init::INIT { Holding::Nothing } else { Holding::Nobody }),
+            // (終わって受け取られていないプロセスには、対応が無い)
+            Some(Slot::Zombie(_)) => Ok(Holding::Nothing),
+            Some(Slot::Live(_) | Slot::Lent(_)) => self.leading_space(process),
+        }
+    }
+
+    /// 生きているプロセス `process` の、先頭のスレッドの番地の空間。
+    fn leading_space(&self, process: u32) -> Result<Holding, End> {
+        let leader = self.tasks.leader(process).ok_or(state("スレッドの無いプロセス"))?;
+        let (_, entry) = self.tasks.thread(leader).ok_or(state("スレッドの無いプロセス"))?;
+        Ok(Holding::Space(entry.strand.placed.process))
+    }
+
     /// プロセス `process` の `/proc/<番号>/maps` の内容。居なければ `None`。
     pub(super) fn maps<S: Store>(&self, memories: &Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &Disk<S>, process: u32) -> Result<Option<Vec<u8>>, End> {
-        let space = if process == task.process.number() {
-            task.placed.process
-        } else {
-            match self.tasks.get(process) {
-                None => return Ok(None),
-                // (終わって受け取られていないプロセスには、対応が無い)
-                Some(Slot::Zombie(_)) => return Ok(Some(Vec::new())),
-                Some(Slot::Live(_) | Slot::Lent(_)) => {
-                    let leader = self.tasks.leader(process).ok_or(state("スレッドの無いプロセス"))?;
-                    let (_, entry) = self.tasks.thread(leader).ok_or(state("スレッドの無いプロセス"))?;
-                    entry.strand.placed.process
-                }
-            }
+        let space = match self.holding(task, process)? {
+            Holding::Nobody => return Ok(None),
+            Holding::Nothing => return Ok(Some(Vec::new())),
+            Holding::Space(space) => space,
         };
         let layout = memories.layouts.get(&space).ok_or(state("番地の使い方の無いプロセス"))?;
         layout.listed(|file| disk.files.mapped(file).map_err(broken)).map(Some)
+    }
+
+    /// プロセス `process` の `/proc/<番号>/statm` の内容。居なければ `None`。
+    pub(super) fn statm(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, process: u32) -> Result<Option<Vec<u8>>, End> {
+        let sizes = match self.holding(task, process)? {
+            Holding::Nobody => return Ok(None),
+            Holding::Nothing => Sizes::default(),
+            Holding::Space(space) => sizes_of(memories, space)?,
+        };
+        Ok(Some(status::statm(&sizes)))
     }
 
     /// プロセス `process` の `/proc/<番号>/comm` の内容。居なければ `None`。
@@ -92,6 +134,8 @@ impl<M: Machine> Processes<M> {
                 (None, Some(departed)) => departed.name(),
                 (None, None) => task.own.name(),
             }
+        } else if process == init::INIT && self.tasks.get(process).is_none() {
+            return Some(init::NAMED.to_vec());
         } else {
             match self.tasks.get(process)? {
                 Slot::Zombie(zombie) => zombie.own.name(),

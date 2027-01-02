@@ -14,6 +14,13 @@ const DEEPEST: u32 = 32;
 pub struct Place(Option<usize>);
 
 impl Place {
+    /// 表の中の位置。始めの名前空間は `None`。
+    pub(super) const fn space(self) -> Option<usize> {
+        self.0
+    }
+}
+
+impl Place {
     /// 起動のときからある名前空間。
     pub const INITIAL: Place = Place(None);
 }

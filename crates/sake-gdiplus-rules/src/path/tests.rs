@@ -1,7 +1,7 @@
 //! 規則を Windows 実機の格子 (guest/gdippath.golden) と照らす。
 
 use super::spline::{Spline, Stretch};
-use super::{CLOSE, KIND, Path, START, admits, ellipse_points};
+use super::{CLOSE, KIND, Node, Path, START, admits, ellipse_points};
 use crate::Point;
 use crate::matrix::Matrix;
 use crate::status::Status;
@@ -223,5 +223,50 @@ proptest! {
         let moved = path.bounds(Some(&Matrix::of([1, 0, 0, 1, shift, 0].map(Real::from_int))));
         let expected = if points.is_empty() { [x, y, width, height] } else { [x + Real::from_int(shift), y, width, height] };
         prop_assert_eq!(moved.map(Real::bits), expected.map(Real::bits));
+    }
+}
+
+/// 図形ごとの区間 (真ならベジエ) と閉じるかから作る道。
+fn figures() -> impl Strategy<Value = Path> {
+    prop::collection::vec((prop::collection::vec(any::<bool>(), 0..4), any::<bool>()), 0..4).prop_map(|figures| {
+        let mut path = Path::new(0);
+        let mut count = 0_i32;
+        let mut add = |path: &mut Path, kind: u8| {
+            count = count.wrapping_add(1);
+            path.nodes.push(Node { at: Point { x: Real::from_int(count), y: Real::from_int(count) }, kind });
+        };
+        for (parts, closed) in figures {
+            add(&mut path, START);
+            for bezier in parts {
+                if bezier {
+                    (0..3).for_each(|_| add(&mut path, 3));
+                } else {
+                    add(&mut path, 1);
+                }
+            }
+            if closed && let Some(last) = path.nodes.last_mut() {
+                last.kind |= CLOSE;
+            }
+        }
+        path
+    })
+}
+
+proptest! {
+    #[test]
+    fn reversing_twice_is_the_same_path(path in figures()) {
+        let reversed = path.reversed().unwrap();
+        prop_assert_eq!(reversed.nodes.len(), path.nodes.len());
+        prop_assert_eq!(reversed.last_point(), path.nodes.first().map(|node| node.at));
+        prop_assert_eq!(reversed.reversed(), Some(path));
+    }
+
+    #[test]
+    fn an_added_path_keeps_its_points(first in figures(), second in figures(), connect: bool) {
+        let mut joined = first.clone();
+        joined.append(&second, connect);
+        prop_assert!(joined.nodes.starts_with(&first.nodes));
+        prop_assert!(joined.nodes.len() <= first.nodes.len().saturating_add(second.nodes.len()));
+        prop_assert_eq!(joined.last_point(), second.last_point().or_else(|| first.last_point()));
     }
 }

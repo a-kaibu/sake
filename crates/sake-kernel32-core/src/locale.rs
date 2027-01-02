@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 pub mod calls;
+pub mod enumerate;
 mod entries;
 pub mod installed;
 pub mod names;

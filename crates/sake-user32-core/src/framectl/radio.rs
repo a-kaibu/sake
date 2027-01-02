@@ -78,5 +78,5 @@ pub(super) fn frame(flags: u32, place: Square) -> Option<Frame> {
             glyphs.push((run(origin, x, y, wide), mark));
         }
     }
-    Some(Frame { fills, checker: None, glyphs, rect: [0; 4], done: true })
+    Some(Frame { fills, checker: None, glyphs, rect: [0; 4], done: true, stamp: None })
 }

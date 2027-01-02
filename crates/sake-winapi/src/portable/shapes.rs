@@ -61,6 +61,10 @@ width_shaped! {
     ShellExecuteAt,
     /// BROWSEINFO を指す引数。番地とハンドルと lParam が番地の幅で、後ろの欄の場所もずれる。
     BrowseInfoAt,
+    /// GdiplusStartupInput を指す引数。DebugEventCallback が番地の幅なので、後ろの欄の場所がずれる。
+    GdiplusInputAt,
+    /// GdiplusStartupOutput の書き戻し先。欄は関数の番地なので、番地の幅で大きさが違う。
+    GdiplusOutputAt,
     /// IMAGEINFO を指す引数。二つのビットマップのハンドルが番地の幅で、枠の位置は幅で決まる。
     ImageInfoAt,
     /// MMIOINFO を指す引数。pIOProc・htask・入れ物の番地と hmmio が番地の幅。
