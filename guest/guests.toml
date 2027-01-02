@@ -8670,6 +8670,12 @@ about = "メニューを作って変える関数がプロセスで最初の GetS
 golden = true
 
 [[guest]]
+name = "blitclock"
+about = "描画と小さな API の呼び出しを繰り返す間も QueryPerformanceCounter が進むことを問うゲスト (`guest/blitclock.c`、`crates/sake/tests/blitclock.rs`)。命令ごとに時刻の進むホストで動かす。"
+golden = true
+own = true
+
+[[guest]]
 name = "bltedge"
 about = "転送元のビットマップの外を含む BitBlt を問うゲスト (`guest/bltedge.c`、体験版 4025)。"
 golden = true

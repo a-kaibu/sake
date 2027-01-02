@@ -6,7 +6,7 @@ mod outputs {
     use proptest::prelude::*;
     use sake_host::ring::Ring;
     use sake_host::virtual_time::VirtualTime;
-    use sake_host::{Border, Browser, Clock, Drawn, Frame, InputEvent, Output, Page, PageView, Pending, Ready, Screen, Shown, Sound, SoundSample, SoundStream, Speaker, WallClock, Work, await_settled, deliver};
+    use sake_host::{Border, Browser, Clock, Uncounted, Frame, InputEvent, Output, Page, PageView, Pending, Ready, Screen, Shown, Sound, SoundSample, SoundStream, Speaker, WallClock, Work, await_settled, deliver};
 
     fn at(nanos: u64) -> Instant {
         Instant::from_nanos(nanos)
@@ -95,10 +95,10 @@ mod outputs {
         /// 溜めた画素は次の一度だけに載り、上限を超えて戻らない。
         #[test]
         fn drawn_pixels_are_told_once(rounds in prop::collection::vec((prop::collection::vec(any::<u64>(), 0..4), any::<u64>()), 0..6)) {
-            let mut drawn = Drawn::default();
+            let mut drawn = Uncounted::default();
             for (pixels, steps) in rounds {
                 for one in &pixels {
-                    drawn.add(*one);
+                    drawn.drew(*one);
                 }
                 let sum = pixels.iter().fold(0, |sum: u64, one| sum.saturating_add(*one));
                 prop_assert_eq!(drawn.with(steps), Work { steps, pixels: sum });
