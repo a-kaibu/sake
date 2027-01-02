@@ -98,6 +98,33 @@ pub fn used(apps: &[(String, Names)], ours: &Names) -> Used {
     out
 }
 
+/// アプリの組の、重み付けした数。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Share {
+    /// 数えたアプリ。
+    pub apps: usize,
+    /// (アプリ, 関数) の組のうち、sake にある数。
+    pub have: usize,
+    /// (アプリ, 関数) の組の数。
+    pub of: usize,
+}
+
+/// 直してきたアプリと、手を入れていないアプリ。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Groups {
+    /// 動かすために直してきたアプリ。
+    pub fixed: Share,
+    /// 一覧に足した時に手を入れていなかったアプリ。
+    pub unseen: Share,
+}
+
+/// `apps` だけを [`used`] と同じ数え方で数える。
+#[must_use]
+pub fn share_of(apps: &[(String, Names)], ours: &Names) -> Share {
+    let counted = used(apps, ours);
+    Share { apps: counted.apps, have: counted.weighted_have, of: counted.weighted_of }
+}
+
 /// `listed` の DLL のうち、公開の説明がある関数を sake がいくつ持つか (持つ数, 分母)。
 #[must_use]
 pub fn covered<'a>(listed: impl Iterator<Item = &'a String>, documented: &Names, ours: &Names) -> (usize, usize) {

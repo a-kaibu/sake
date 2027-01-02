@@ -12,6 +12,7 @@ use sake_winapi::word::Word;
 pub mod calls;
 #[cfg(kani)]
 mod proofs;
+pub mod shell;
 #[cfg(test)]
 mod tests;
 

@@ -3,6 +3,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
+pub mod calls;
 pub mod layout;
 pub mod pairing;
 

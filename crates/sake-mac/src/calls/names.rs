@@ -2,7 +2,7 @@
 
 use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
-use sake_files::{Dirent, Failure, Files, Kind, Path, Shown, Touch};
+use sake_files::{From, Dirent, Failure, Files, Kind, Path, Shown, Touch};
 use sake_guestmem::region::Region;
 use sake_process::input::{Arrival, Input, Span};
 
@@ -31,6 +31,11 @@ pub(super) fn record(entry: &Dirent) -> Result<Vec<u8>, Stop> {
     Ok(data)
 }
 
+/// `AT_FDCWD`。
+const CURRENT_DIRECTORY: i32 = -2;
+/// `AT_EACCESS`。
+const EFFECTIVE_IDS: u32 = 0x10;
+
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
     /// ゲストの `at` から、0 で終わる名前を読む。終わりの 0 は含めない。
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<Vec<u8>, Stop>)]
@@ -54,6 +59,19 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     pub(super) fn named<F: FnOnce(&mut Files<S>, Path<'_>) -> Result<(), Failure>>(&mut self, at: u64, act: F) -> Answer {
         let path = self.text(at)?;
         act(self.files, Path::here(&path))?;
+        Ok(DONE)
+    }
+
+    /// `faccessat(fd, path, mode, flags)`。`fd` が `AT_FDCWD` なら今のディレクトリから。
+    #[flux_rs::spec(fn(&mut Self, i32, u64, u16, u32) -> Result<(u64, u64), Stop>)]
+    pub(super) fn access_at(&mut self, fd: i32, at: u64, mode: u16, flags: u32) -> Answer {
+        // (`AT_EACCESS` は、実効の利用者で確かめる。ファイルの層は一つの利用者で確かめる)
+        if flags & !EFFECTIVE_IDS != 0 {
+            return Err(Stop::Unmeasured(Case::Flags));
+        }
+        let from = if fd == CURRENT_DIRECTORY { From::Current } else { From::Open(fd) };
+        let name = self.text(at)?;
+        self.files.may(Path { from, name: &name }, mode & 7)?;
         Ok(DONE)
     }
 

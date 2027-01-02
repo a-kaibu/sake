@@ -32,6 +32,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         match sysconf::answer(i32::from_le_bytes([a, b, c, d])) {
             sysconf::Answer::Value(value) => Ok(value),
             sysconf::Answer::Unlimited => Ok(FAILED),
+            sysconf::Answer::OpenFiles => Ok(self.files.descriptor_limit().into()),
             sysconf::Answer::Unknown => self.set_errno(INVALID).map(|()| FAILED),
             sysconf::Answer::Unmeasured => Err(Stop::Unmeasured(Case::Command)),
         }

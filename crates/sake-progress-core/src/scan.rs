@@ -25,12 +25,22 @@ pub fn strings(bytes: &[u8]) -> BTreeSet<String> {
         .collect()
 }
 
-/// `bytes` に DLL の名前 `dll` が ASCII か UTF-16 で書かれているか (大文字と小文字は区別しない)。
+/// `bytes` に ASCII か UTF-16 で書かれた、DLL の名前になりうる語 (小文字。末尾の ".dll" は外す)。
 #[must_use]
-pub fn mentions(lowercase_bytes: &[u8], dll: &str) -> bool {
-    let narrow = dll.as_bytes();
-    let wide: Vec<u8> = narrow.iter().flat_map(|byte| [*byte, 0]).collect();
-    !narrow.is_empty() && (lowercase_bytes.windows(narrow.len()).any(|at| at == narrow) || lowercase_bytes.windows(wide.len()).any(|at| at == wide))
+pub fn mentioned(bytes: &[u8]) -> BTreeSet<String> {
+    let part = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'.' | b'-');
+    let narrow = bytes.split(|byte| !part(*byte)).map(<[u8]>::to_vec);
+    // UTF-16 の ASCII は一つおきに 0 が入る。始まりは偶数とは限らないので、両方の位置から見る。
+    let wide = [0, 1].into_iter().flat_map(|from| {
+        let (pairs, _) = bytes.get(from..).unwrap_or_default().as_chunks::<2>();
+        pairs.split(move |[low, high]| *high != 0 || !part(*low)).map(|run| run.iter().map(|[low, _]| *low).collect::<Vec<u8>>())
+    });
+    narrow
+        .chain(wide)
+        .filter_map(|word| String::from_utf8(word.to_ascii_lowercase()).ok())
+        .filter(|word| !word.is_empty())
+        .map(|word| word.strip_suffix(".dll").map_or_else(|| word.clone(), str::to_owned))
+        .collect()
 }
 
 /// api-ms-win-* などの別名の DLL `dll` の `name` を、公開する DLL の名前にする。
@@ -51,4 +61,21 @@ pub fn preferred<'a>(name: &str, exports: &'a Names, used: impl Fn(&str) -> bool
     let has = |dll: &str| exports.get(dll).is_some_and(|names| names.contains(name)) && used(dll);
     let first = FIRST.iter().find_map(|dll| exports.get_key_value(*dll).map(|(key, _)| key.as_str()).filter(|key| has(key)));
     first.or_else(|| exports.keys().map(String::as_str).find(|key| has(key)))
+}
+
+/// PE の `bytes` の export のディレクトリを無いものにした写し。import だけを読むときに使う: C++ の長い記号名を export する
+/// ファイル (node.exe など) は、読み手の名前の長さの上限で丸ごと読めなくなる。PE の形でなければ `None`。
+#[must_use]
+pub fn without_exports(bytes: &[u8]) -> Option<Vec<u8>> {
+    let u16_at = |at: usize| Some(u16::from_le_bytes(bytes.get(at..at.checked_add(2)?)?.try_into().ok()?));
+    let pe = usize::try_from(u32::from_le_bytes(bytes.get(0x3C..0x40)?.try_into().ok()?)).ok()?;
+    let optional = pe.checked_add(24)?;
+    let directories = optional.checked_add(match u16_at(optional)? {
+        0x10B => 96,
+        0x20B => 112,
+        _ => return None,
+    })?;
+    let mut copy = bytes.to_vec();
+    copy.get_mut(directories..directories.checked_add(8)?)?.fill(0);
+    Some(copy)
 }

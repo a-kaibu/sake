@@ -5,6 +5,8 @@
 pub enum Timeline {
     /// 起動からの、戻らない時計。長さで掛けたものは、いつもこれで数える。
     Steady,
+    /// 起動からの、止まっている間も進む時計 (`CLOCK_BOOTTIME`)。読みは `Steady` と同じで、時刻の名前空間のずれが違う。
+    Boot,
     /// 1970 年からの時計。時刻で掛けた `CLOCK_REALTIME` のもの。
     Wall,
 }
@@ -22,7 +24,7 @@ impl Moment {
     /// 時計 `timeline` の読み。
     const fn on(self, timeline: Timeline) -> u64 {
         match timeline {
-            Timeline::Steady => self.steady,
+            Timeline::Steady | Timeline::Boot => self.steady,
             Timeline::Wall => self.wall,
         }
     }
@@ -72,6 +74,11 @@ impl Alarm {
     /// 時刻を `clock` で掛ける、掛かっていない口。
     pub(crate) const fn new(clock: Timeline) -> Alarm {
         Alarm { clock, next: None, every: 0, ticks: 0 }
+    }
+
+    /// 時刻で掛けるときの時計。
+    pub(crate) const fn clock(&self) -> Timeline {
+        self.clock
     }
 
     /// 掛け直して、前の残りを返す。読まれていない数は捨てる。

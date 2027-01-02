@@ -2,11 +2,12 @@
 
 use sake_linux_core::userns::View;
 use sake_linux_core::ttyctl;
+use sake_linux_core::timens::Shift;
 
 use super::*;
 
 /// 番号 `thread` のスレッドとシグナルの設定と生死から、`/proc/<番号>/stat` の一行を作る。
-pub(super) fn report<S: Store>(disk: &Disk<S>, (own, thread): (&Thread, u32), state: &ProcessState, signals: &Signals, life: Life, threads: u64) -> Vec<u8> {
+pub(super) fn report<S: Store>((disk, shift): (&Disk<S>, Shift), (own, thread): (&Thread, u32), state: &ProcessState, signals: &Signals, life: Life, threads: u64) -> Vec<u8> {
     let Member { process, parent, group, session, executed } = state.member();
     let name = own.name();
     let name = shown(&name);
@@ -14,7 +15,8 @@ pub(super) fn report<S: Store>(disk: &Disk<S>, (own, thread): (&Thread, u32), st
     let account = state.account;
     let faults = [account.own.faults, account.children.faults];
     let ticks = [account.own.ticks(), account.children.ticks()];
-    let started = state.started / TICK_NANOS;
+    // (始めた時刻は、読む側の時刻の名前空間の起動からの時計で見せる)
+    let started = shift.seen(state.started) / TICK_NANOS;
     let terminal = disk.files.terminal_of_process(sake_files::Process(process)).map(|(number, controlling)| stat::Terminal { device: ttyctl::device_number(number), foreground: controlling.foreground });
     stat::line(&Status { process: thread, name, life, parent, group, session, terminal, executed, faults, ticks, started, pending, blocked, ignored, caught, nice: own.niceness.value(), threads })
 }
