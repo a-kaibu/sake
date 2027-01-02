@@ -11,6 +11,7 @@ pub mod bounds;
 pub mod brush;
 pub mod cap;
 pub mod clip;
+pub mod frames;
 pub mod loaded;
 pub mod codecs;
 pub mod decoration;
