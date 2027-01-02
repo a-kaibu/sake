@@ -41,6 +41,8 @@ pub struct Confining {
     pub program: Program,
     /// 同じプロセスの他のスレッドもそろえる (TSYNC) なら、そろえられないときの失敗のしかた。
     pub synchronize: Option<Unsynchronized>,
+    /// 通知の記述子を作る (`SECCOMP_FILTER_FLAG_NEW_LISTENER`) なら、受け取った後は終わらせるシグナルだけが中断するか (`WAIT_KILLABLE_RECV`)。
+    pub listen: Option<bool>,
 }
 
 /// TSYNC でそろえられないスレッドがあるときの答え。
@@ -176,12 +178,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::Invalid.into());
         }
         let program = self.program(at)?;
-        // (見張るプロセスへの通知の記述子)
-        if flags & LISTENER != 0 {
-            return Err(Failure::Unsupported(Case::SeccompListener));
-        }
         let synchronize = (flags & SYNCHRONIZE != 0).then_some(if flags & SYNCHRONIZE_ERRNO == 0 { Unsynchronized::Thread } else { Unsynchronized::Missing });
-        Ok(Outcome::Confine(Confining { program, synchronize }))
+        let listen = (flags & LISTENER != 0).then_some(flags & WAIT_KILLABLE != 0);
+        Ok(Outcome::Confine(Confining { program, synchronize, listen }))
     }
 
     /// `at` の `struct sock_fprog` の指す濾過を読んで確かめる。
