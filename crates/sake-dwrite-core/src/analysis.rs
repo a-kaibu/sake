@@ -15,6 +15,7 @@ use crate::mapping::given;
 use crate::unknown::Owners;
 use crate::unknown::ids::Class;
 
+pub mod bidi;
 pub mod points;
 pub mod script;
 #[cfg(test)]
@@ -52,6 +53,29 @@ pub enum Wanted {
         length: u32,
         /// DWRITE_SCRIPT_ANALYSIS の 8 バイト。
         analysis: [u8; 8],
+    },
+    /// 渡し手の GetParagraphReadingDirection。
+    Direction {
+        /// 渡し手。
+        source: u32,
+    },
+    /// 渡し手の GetLocaleName。
+    Locale {
+        /// 渡し手。
+        source: u32,
+        /// 尋ねる位置。
+        position: u32,
+    },
+    /// 受け手の SetBidiLevel。
+    Levels {
+        /// 受け手。
+        sink: u32,
+        /// 区切りの初めの位置。
+        position: u32,
+        /// 区切りの長さ。
+        length: u32,
+        /// 階層。
+        levels: bidi::Levels,
     },
     /// 受け手の SetLineBreakpoints。
     Set {
@@ -186,15 +210,18 @@ type Args = (ComObject, ComObject, Index, DataLength, ComObject);
 ///
 /// # 契約
 /// - 拒む: 文字の分析でないオブジェクト
-/// - 後: 渡し手か受け手が NULL なら E_INVALIDARG。空の範囲は S_OK。他は `None` @test(tests::arguments_are_checked_before_the_source) @test(sake::guests dwlbr::the_default_host_matches_windows)
-fn checked(owners: &Owners<'_>, (this, source, _, length, sink): Args) -> Result<Option<u32>, Halt> {
+/// - 後: 渡し手か受け手が NULL なら E_INVALIDARG。他は `None` @test(tests::arguments_are_checked_before_the_source) @test(sake::guests dwlbr::the_default_host_matches_windows)
+fn checked_objects(owners: &Owners<'_>, (this, source, _, _, sink): Args) -> Result<Option<u32>, Halt> {
     if owners.table.class(this) != Some(Class::Analyzer) {
         return Err(refused(DwriteCase::NotObject));
     }
-    if source.0 == 0 || sink.0 == 0 {
-        return Ok(Some(E_INVALIDARG));
-    }
-    Ok((length.0 == 0).then_some(S_OK))
+    Ok((source.0 == 0 || sink.0 == 0).then_some(E_INVALIDARG))
+}
+
+/// [`checked_objects`] に加えて、空の範囲は S_OK。
+fn checked(owners: &Owners<'_>, args: Args) -> Result<Option<u32>, Halt> {
+    let (_, _, _, length, _) = args;
+    Ok(checked_objects(owners, args)?.or_else(|| (length.0 == 0).then_some(S_OK)))
 }
 
 /// 引数を確かめて、渡し手を呼ぶ。

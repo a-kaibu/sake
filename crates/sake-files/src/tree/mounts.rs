@@ -15,6 +15,11 @@ use super::{NodeId, Tree};
 pub(crate) struct MountId(u32);
 
 impl MountId {
+    /// `mountinfo` に出す番号の元。
+    pub(crate) const fn number(self) -> u32 {
+        self.0
+    }
+
     /// 起動のときからある木の繋ぎ。どの名前空間にもある。
     pub(crate) const BUILT: MountId = MountId(0);
 }
@@ -138,9 +143,9 @@ impl Mounts {
         self.covered(at).is_some() || self.doomed.contains(&(at.mount, at.node))
     }
 
-    /// `node` が、どれかの繋ぎの根か。
-    pub(crate) fn roots_at(&self, node: NodeId) -> bool {
-        self.doomed.iter().any(|&(_, root)| root == node) || self.spaces.values().flatten().any(|attached| attached.root == node)
+    /// 全ての繋ぎと、外して使う者を待つ繋ぎの根。
+    pub(crate) fn roots(&self) -> impl Iterator<Item = NodeId> {
+        self.spaces.values().flatten().map(|attached| attached.root).chain(self.doomed.iter().map(|&(_, root)| root))
     }
 
     /// 次の tmpfs の番号。
@@ -257,8 +262,13 @@ impl Mounts {
         &self.doomed
     }
 
-    /// 根が `root` の、外した繋ぎを忘れる。
-    pub(crate) fn buried(&mut self, root: NodeId) {
+    /// 外した繋ぎ `id` を忘れる。
+    pub(crate) fn buried(&mut self, id: MountId) {
+        self.doomed.retain(|&(waiting, _)| waiting != id);
+    }
+
+    /// 根が `root` の、外した繋ぎを全て忘れる (根を除いた)。
+    pub(crate) fn razed(&mut self, root: NodeId) {
         self.doomed.retain(|&(_, waiting)| waiting != root);
     }
 

@@ -1,0 +1,19 @@
+[package]
+name = "sake-apfs-names"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "macOS の APFS が、どの名前を同じ名前とし、どの名前を断るか"
+
+# 依存は architecture.toml の表だけ。
+[dependencies]
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+sake-ordered.workspace = true
+
+[lints]
+workspace = true

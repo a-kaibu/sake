@@ -34,7 +34,7 @@ impl<S: Store> Files<S> {
         match found.last {
             Last::Named(name) => Ok(Program { node: spot, parent: found.parent, name, gone: false }),
             Last::Program(program) | Last::Opened(program) => Ok(program),
-            Last::Here | Last::Up | Last::Root | Last::Long(_) => Err(Failure::Broken("名前の無い所にファイルがある")),
+            Last::Here | Last::Up | Last::Root | Last::Long(_) | Last::Unusable => Err(Failure::Broken("名前の無い所にファイルがある")),
         }
     }
 

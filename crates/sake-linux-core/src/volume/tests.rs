@@ -102,15 +102,36 @@ proptest! {
 proptest! {
     /// 後から繋いだ所の行は、名前の空白を 8 進にし、始めからある所の番号を親に持つ。
     #[test]
-    fn an_added_mount_is_listed(number in 1_u32..1000, user in 0_u32..3, nosuid: bool) {
-        let added = Added { parent: Parent::Built(Mount::Root), mount: Mount::Temporary(number), point: b"/tmp/a b", source: b"demo", nosuid, nodev: false, mode: 0o700, user, group: 0 };
+    fn an_added_mount_is_listed(number in 1_u32..1000, id in 1_u32..1000, user in 0_u32..3, nosuid: bool) {
+        let contents = Contents::Temporary { instance: number, source: b"demo", mode: 0o700, user, group: 0 };
+        let added = Added { id, parent: Parent::Built(Mount::Root), contents, root: b"/", point: b"/tmp/a b", nosuid, nodev: false };
         let options = if nosuid { "rw,nosuid,relatime" } else { "rw,relatime" };
         let owner = if user == 0 { String::new() } else { format!(",uid={user}") };
         let info = String::from_utf8(mount_info(Room { blocks: 1, files: 1 }, &[added])).unwrap();
-        let expected = format!("{} {} 0:{} / /tmp/a\\040b {options} - tmpfs demo rw,mode=700{owner},inode64", mount_number(Mount::Temporary(number)), mount_number(Mount::Root), Mount::Temporary(number).device());
+        let expected = format!("{} {} 0:{} / /tmp/a\\040b {options} - tmpfs demo rw,mode=700{owner},inode64", added_number(id), mount_number(Mount::Root), Mount::Temporary(number).device());
         prop_assert_eq!(info.lines().last(), Some(expected.as_str()));
         let table = String::from_utf8(mounts(Room { blocks: 1, files: 1 }, &[added])).unwrap();
         let line = format!("demo /tmp/a\\040b tmpfs {options},mode=700{owner},inode64 0 0");
         prop_assert_eq!(table.lines().last(), Some(line.as_str()));
+    }
+}
+
+proptest! {
+    /// 起動のときからある所を繋いだ行は、元の行の種類と装置を持ち、置き場所の中の名前と繋いだ先を持つ。
+    #[test]
+    fn a_bound_mount_repeats_the_line_of_its_filesystem(id in 1_u32..1000, under in 1_u32..1000, which in 0_usize..5) {
+        let built = [Builtin::Root, Builtin::System, Builtin::Processes, Builtin::Devices, Builtin::Shared];
+        let listed = [Mount::Root, Mount::System, Mount::Processes, Mount::Devices, Mount::Shared];
+        let (Some(&built), Some(&mount)) = (built.get(which), listed.get(which)) else { return Err(TestCaseError::fail("番号が外れた")) };
+        let room = Room { blocks: 8, files: 2 };
+        let original = String::from_utf8(mount_info(room, &[])).unwrap();
+        let original: Vec<&str> = original.lines().find(|line| line.split(' ').next() == Some(mount_number(mount).to_string().as_str())).map(|line| line.split(' ').collect()).unwrap();
+        let added = Added { id, parent: Parent::Added(under), contents: Contents::Built(built), root: b"/sub", point: b"/to", nosuid: false, nodev: true };
+        let text = String::from_utf8(mount_info(room, &[added])).unwrap();
+        let line: Vec<&str> = text.lines().last().unwrap().split(' ').collect();
+        let (number, parent) = (added_number(id).to_string(), added_number(under).to_string());
+        let mut expected = vec![number.as_str(), parent.as_str(), original[2], "/sub", "/to", "rw,nodev,relatime"];
+        expected.extend_from_slice(&original[6..]);
+        prop_assert_eq!(line, expected);
     }
 }

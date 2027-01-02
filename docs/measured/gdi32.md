@@ -869,3 +869,14 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - 大きさは終わりの 0 を含む文字数 (69)。入れ物が NULL か足りなければ要る大きさを書いて FALSE と ERROR_INSUFFICIENT_BUFFER。
 - 消した DC、DC でないハンドル、古いメタファイルの DC は何も書かず FALSE と ERROR_INVALID_PARAMETER。
 - W 版に NULL の入れ物で足りる大きさを告げると Windows は書き込みで落ちる (sake は名前を付けて止まる)。
+
+## GM_ADVANCED の図形 (`guest/gmadv.c`)
+
+平行移動だけの写像の GM_ADVANCED の DC では、次のようになる。
+
+- Rectangle・RoundRect・Ellipse・Pie・Chord・Arc は右と下の縁まで描く (GM_COMPATIBLE で右と下を 1 広げた箱と同じ画素。弧の形はパスで描いたものと同じ)。
+- ペンが NULL の丸い図形は、同じ図形のパスの FillPath と同じ画素。
+- 太い PS_INSIDEFRAME の図形は GM_COMPATIBLE と同じ箱。FillRect・FrameRect・InvertRect・PaintRgn・DrawFocusRect・PatBlt・Polygon・線も変わらない。
+- 幅か高さが 0 の箱は 1 画素の幅で線になる。
+- PaintRgn と FillRgn は、中空のブラシなら空でない領域に何も塗らず FALSE (GM_COMPATIBLE も同じ)。
+- FrameRect は高さが 2 に満たないと左右の辺を上の一つ下と下の一つ上の間に塗る (高さ 0 なら 2 行)。
