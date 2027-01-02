@@ -24,7 +24,8 @@ const DESC: u32 = 0x3100;
 /// 工場を面 [`THIS`]、装置を面 [`DEVICE`] に持つ表。
 fn parents() -> Objects<Kind> {
     let mut objects = table(Kind::Factory { first: true, watches: Watches::default() });
-    let device = objects.place(a_device(), Vec::new(), Vec::new()).expect("装置");
+    let adapter = objects.place(Kind::Adapter { index: 0 }, Vec::new(), Vec::new()).expect("アダプタ");
+    let device = objects.place(a_device(), vec![adapter], Vec::new()).expect("装置");
     objects.show(device, crate::faces::Face::Main, DEVICE).expect("面");
     objects
 }
@@ -78,7 +79,7 @@ proptest! {
         if let Ok(Step::Ask(Screen::Face(Hwnd(7)), next)) = asked {
             let seen = Seen::Window { visible: true, size: [width, 8] };
             let founded = CreateSwapChain::resume(watching(&mut objects, &mut bytes), next, seen);
-            let placed = matches!(founded, Ok(Step::Ask(Screen::Found { .. }, Making::Founded(_))));
+            let placed = matches!(founded, Ok(Step::Ask(Screen::Found { .. }, Making::Founded(..))));
             prop_assert!(placed);
         }
         let none = CreateSwapChainForHwnd::start(watching(&mut objects, &mut bytes), (ComObject(THIS), ComObject(0), Hwnd(7), Va::new(DESC), Va::new(0), ComObject(0), Va::new(OUT)));

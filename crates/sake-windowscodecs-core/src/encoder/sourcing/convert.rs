@@ -87,6 +87,17 @@ const fn colored(to: Chosen, to_format: Format) -> bool {
     matches!((to, to_format), (_, Format::Bgr24) | (Chosen::Bmp(_) | Chosen::Png(_), Format::Bgra32) | (Chosen::Png(_), Format::Gray8))
 }
 
+/// 24bppBGR と 32bppBGRA への出力を測った、不透明度か単独の不透明度や深い色の形式か。
+const fn rich(format: Format) -> bool {
+    matches!(format, Format::Rgb32 | Format::Rgba32 | Format::Prgba32 | Format::Alpha8 | Format::Rgb48 | Format::Rgba64)
+}
+
+/// [`rich`] の源 `from` を読み替える書き出す形式か。アルファだけの源の JPEG は灰色。
+const fn widened(from: Format, to: Chosen, to_format: Format) -> bool {
+    matches!((to, to_format), (_, Format::Bgr24) | (Chosen::Bmp(_) | Chosen::Png(_), Format::Bgra32))
+        || matches!((from, to, to_format), (Format::Alpha8, Chosen::Jpeg(_), Format::Gray8))
+}
+
 /// 源の形式 `from` の画素を、書き出す形式 `to` にする方法。`source` は索引の源のパレット、`grays` は灰色の源を調べた値。
 pub(super) fn conversion(from: Format, (source, grays): (Option<&Palette>, Option<&Grays>), to: Chosen) -> Result<Convert, Halt> {
     if let Some(numbered) = numbering(from, to, grays) {
@@ -99,7 +110,7 @@ pub(super) fn conversion(from: Format, (source, grays): (Option<&Palette>, Optio
     if matches!(to, Chosen::Png(_) | Chosen::Jpeg(_)) && from == to_format {
         return Ok(Convert::Same);
     }
-    if gray(from) && colored(to, to_format) {
+    if (gray(from) && colored(to, to_format)) || (rich(from) && widened(from, to, to_format)) {
         return Conversion::new(from, None, to_format, None).map(Convert::By).map_err(|_| unmeasured());
     }
     if let Chosen::Jpeg(kind) = to {

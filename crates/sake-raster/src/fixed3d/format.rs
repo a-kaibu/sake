@@ -106,12 +106,17 @@ impl Format {
         if matches!(self.shape, Shape::Block(_)) { (at >> 2, at & 3) } else { (at, 0) }
     }
 
-    /// 画素が 4 バイトで、青・緑・赤の順の 8 ビットの形式か (A8R8G8B8 と X8R8G8B8)。
+    /// 画素が 4 バイトで、青・緑・赤の順の 8 ビットの形式 (A8R8G8B8 と X8R8G8B8) なら、読んだ語に立てるビット。
     ///
     /// # 契約
-    /// - 後: その二つなら真 @test(the_four_texels_read_together_are_the_ones_read_alone)
-    pub(super) const fn is_color_word(self) -> bool {
-        matches!(self.shape, Shape::Colors(_)) && self.bytes == 4
+    /// - 拒む: その二つでなければ `None`
+    /// - 後: A8R8G8B8 は 0、X8R8G8B8 はアルファの全て @test(four_samples_are_the_samples_taken_one_by_one)
+    pub(super) const fn opaque_word(self) -> Option<u32> {
+        match self.shape {
+            Shape::Colors(true) if self.bytes == 4 => Some(0),
+            Shape::Colors(false) if self.bytes == 4 => Some(0xFF00_0000),
+            Shape::Colors(_) | Shape::Bytes(_) | Shape::Packed(_) | Shape::Block(_) | Shape::Palette(_) => None,
+        }
     }
 
     /// パレットの番号の形式か。
