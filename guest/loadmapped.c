@@ -73,7 +73,7 @@ void entry(void) {
         put_hex(GetSysColor(colors[i]));
         put("\r\n");
     }
-    for (id = 1; id <= 5; id++) {
+    for (id = 1; id <= 11; id++) {
         for (i = 0; i < 4; i++) {
             show(self, id, 0, 0, flags[i]);
         }
