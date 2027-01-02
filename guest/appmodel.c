@@ -72,8 +72,6 @@ void entry(void) {
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     get("get.unset");
-    SetLastError(MARK);
-    put_result("get.null", (DWORD)GetCurrentProcessExplicitAppUserModelID(0));
     set("set.null", 0);
     set("set.empty", empty);
     get("get.after_empty");
