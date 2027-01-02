@@ -18,7 +18,7 @@ mod tests;
 use kome::BackingId;
 use sake_winapi::args::Handle;
 use sake_winapi::error::WinError;
-use sake_winapi::step::Halt;
+use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::Kernel32Case;
 use crate::memory::space::View;
@@ -30,7 +30,9 @@ const TRUE: u32 = 1;
 /// FALSE
 const FALSE: u32 = 0;
 
-fn refused(case: Kernel32Case) -> Halt {
+/// 扱わない使い方。
+#[must_use]
+pub fn refused(case: Kernel32Case) -> Halt {
     Halt::Refused(case.into())
 }
 
@@ -93,11 +95,30 @@ pub trait Sections: Namespace {
     /// 実体の `offset` へ `bytes` を書く。書けなければ偽。
     fn fill(&mut self, backing: BackingId, offset: u64, bytes: &[u8]) -> bool;
 
-    /// 写像を表に入れる。裏のファイルは呼んだ側が付ける。
+    /// 写像を表に入れる。裏のファイルは [`Sections::settled`] が付ける。
     ///
     /// # Errors
     /// 鍵が尽きた。
     fn record(&mut self, new: New) -> Result<SectionKey, Halt>;
+
+    /// [`create::Contents`] を読み始めてから同じファイルへ書かれた、位置と中身 (書いた順)。
+    ///
+    /// # Errors
+    /// 呼んだスレッドが中身を読んでいない内部の障害。
+    fn overwritten(&mut self) -> Result<Vec<(u64, Vec<u8>)>, Halt>;
+
+    /// 中身を読み終えた。作った写像 `made` があれば、読んだファイルを裏にする。
+    ///
+    /// # Errors
+    /// 写像が無いか、中身を読んでいない内部の障害。
+    fn settled(&mut self, made: Option<SectionKey>) -> Result<(), Halt>;
+
+    /// 中身を読み終えた。中身 `file` を PE の像として基底へ再配置した写像を作り、ハンドルと最後のエラー 0 を返す。PE でないファイルは
+    /// 0 と ERROR_BAD_EXE_FORMAT。
+    ///
+    /// # Errors
+    /// 測っていない像、置ける所が無い、実体を作れない、鍵かハンドルが尽きた、中身を読んでいない内部の障害。
+    fn imaged(&mut self, file: &[u8]) -> Result<Answer, Halt>;
 
     /// 呼んだプロセスが写像の実体の参照を持つ (持っていなければ一つ得る)。
     ///

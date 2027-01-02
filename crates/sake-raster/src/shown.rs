@@ -9,6 +9,9 @@ use crate::drawing::Drawing;
 use crate::geom::Size;
 use crate::shading::contents::Contents;
 
+mod stretch;
+pub use stretch::{Filter, Stretch};
+
 /// 面の 1 画素のバイト数。
 const PIXEL: usize = 4;
 
@@ -43,6 +46,8 @@ pub struct Shaded {
     contents: Contents,
     /// 画素の並び。
     order: Order,
+    /// 中身と寸法の違う面へ出すなら、その伸ばし方。
+    stretch: Option<Stretch>,
 }
 
 impl Shaded {
@@ -52,7 +57,24 @@ impl Shaded {
     /// - 後: 画素は `contents` の [`Order::shown`] @test(a_shaded_face_is_painted_when_read)
     #[must_use]
     pub const fn new(contents: Contents, order: Order) -> Self {
-        Shaded { contents, order }
+        Shaded { contents, order, stretch: None }
+    }
+
+    /// 中身 `contents` を並び `order` で、`stretch` の寸法へ伸ばして見せる面。
+    ///
+    /// # 契約
+    /// - 後: 画素は [`Shaded::new`] の画素を `stretch` で伸ばしたもの @test(a_shaded_face_is_painted_when_read)
+    #[must_use]
+    pub const fn stretched(contents: Contents, order: Order, stretch: Stretch) -> Self {
+        Shaded { contents, order, stretch: Some(stretch) }
+    }
+
+    /// 画素のバイト数 (塗らずに分かる)。
+    fn size(&self) -> usize {
+        match self.stretch {
+            None => self.contents.size(),
+            Some(stretch) => stretch.bytes(),
+        }
     }
 
     /// 面の画素。溜めた命令を塗る。
@@ -60,7 +82,11 @@ impl Shaded {
     /// # 契約
     /// - 後: 中身の全ての画素の [`Order::shown`] @test(a_shaded_face_is_painted_when_read)
     fn pixels(&self) -> Vec<u8> {
-        self.contents.bytes().as_chunks::<PIXEL>().0.iter().flat_map(|pixel| self.order.shown(*pixel)).collect()
+        let shown: Vec<u8> = self.contents.bytes().as_chunks::<PIXEL>().0.iter().flat_map(|pixel| self.order.shown(*pixel)).collect();
+        match self.stretch {
+            None => shown,
+            Some(stretch) => stretch.apply(&shown),
+        }
     }
 }
 
@@ -103,7 +129,7 @@ impl Shown {
         match self {
             Shown::Pixels(pixels) => pixels.len(),
             Shown::Drawing(drawing) => drawing.bytes(),
-            Shown::Shaded(shaded) => shaded.contents.size(),
+            Shown::Shaded(shaded) => shaded.size(),
         }
     }
 

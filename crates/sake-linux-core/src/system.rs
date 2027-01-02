@@ -2,6 +2,7 @@
 
 mod usage;
 pub use self::usage::Usage;
+use crate::timens::Shift;
 use core::ffi::CStr;
 use sake_num::{Absent, OrAbsent as _};
 
@@ -161,6 +162,8 @@ pub struct Ran {
     pub uptime: u64,
     /// 全てのプロセスが CPU を使った時間。
     pub busy: u64,
+    /// 読む側の時刻の名前空間の、起動からの時計のずれ。
+    pub shift: Shift,
 }
 
 /// `/proc/uptime`: 起動からの時間と、CPU の空いていた時間 (CPU は一つ)。
@@ -168,9 +171,10 @@ pub struct Ran {
 /// # 契約
 /// - 後: どちらも秒と 100 分の 1 秒。空いていた時間は、起動からの時間から `busy` を引いたもの @test(sake-linux-core system::tests::the_texts_can_be_read_back)
 #[must_use]
-pub fn uptime(Ran { uptime, busy }: Ran) -> Vec<u8> {
+pub fn uptime(Ran { uptime, busy, shift }: Ran) -> Vec<u8> {
     let centi = |nanos: u64| hundredths(nanos / (SECOND / 100));
-    format!("{} {}\n", centi(uptime), centi(uptime.saturating_sub(busy))).into_bytes()
+    // (CPU の空いていた時間は、ずれを足さない)
+    format!("{} {}\n", centi(shift.seen(uptime)), centi(uptime.saturating_sub(busy))).into_bytes()
 }
 
 /// `/proc/stat` の数え上げ。時間はナノ秒。

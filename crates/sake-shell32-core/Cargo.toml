@@ -18,6 +18,7 @@ sake-kernel32-core.workspace = true
 sake-text.workspace = true
 sake-winapi.workspace = true
 sake-winfiles.workspace = true
+sake-pe.workspace = true
 sake-save.workspace = true
 sake-ordered.workspace = true
 

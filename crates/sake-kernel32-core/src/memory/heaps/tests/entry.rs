@@ -14,8 +14,8 @@ use crate::memory::heaps::entry::{
 use crate::memory::heaps::{PROCESS_HEAP, Target};
 
 #[derive(Default)]
-struct Seat {
-    world: World,
+pub(super) struct Seat {
+    pub(super) world: World,
     /// 覚えにした、確かめでない一手。
     changed: Vec<ArenaOp>,
     held: Vec<u32>,

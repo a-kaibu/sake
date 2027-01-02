@@ -1955,6 +1955,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-winapi",
+ "smallvec",
  "zerocopy",
 ]
 
@@ -2285,6 +2286,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-pe",
+ "sake-raster",
  "sake-save",
  "sake-tablegen",
  "sake-testkit",
@@ -3087,6 +3089,7 @@ dependencies = [
  "sake-guestbuild",
  "sake-linux",
  "sake-mac-core",
+ "sake-pe",
  "sake-progress-core",
  "sake-windows",
  "serde_json",
@@ -3320,6 +3323,7 @@ dependencies = [
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
+ "sake-pe",
  "sake-save",
  "sake-text",
  "sake-winapi",

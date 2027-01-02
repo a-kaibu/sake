@@ -19,8 +19,8 @@ static void fx_shader(DWORD slot, const DWORD *code, void **out);
 /* d3dxfxpass.c の書く、呼び出しの指す中身。 */
 static void fx_data(DWORD slot, const DWORD *a);
 #endif
-#ifdef D3DXFXMANAGER
-/* d3dxfxmanager.c の選ぶ、書く引数。 */
+#if defined(D3DXFXMANAGER) || defined(D3DXFXRECORDED)
+/* 呼ぶ側の選ぶ、書く引数。 */
 static const char *recorded_kinds(DWORD slot, const char *kinds);
 #endif
 #ifdef D3DXFXVALID
@@ -254,7 +254,7 @@ static DWORD called_device(void *self, DWORD slot, const char *name, const char 
         put("  [other]\r\n");
     }
 #endif
-#ifdef D3DXFXMANAGER
+#if defined(D3DXFXMANAGER) || defined(D3DXFXRECORDED)
     kinds = recorded_kinds(slot, kinds);
 #endif
     traced("", 0, name, kinds, a);

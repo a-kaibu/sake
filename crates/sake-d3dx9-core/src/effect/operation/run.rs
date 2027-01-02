@@ -1,7 +1,7 @@
 //! Begin、BeginPass、CommitChanges、EndPass、End (guest/d3dxfxapply.golden、guest/d3dxfxsave.golden)。
 //!
 //! End はパスの中でも受け付け、パスは残るので次の EndPass は成功する。状態を保存する Begin と End は [`super::saving`] の
-//! ブロックで現在の値を覚えて戻す。OnLostDevice はブロックを返す。
+//! ブロックで現在の値を覚えて戻す。OnLostDevice はブロックと [`super::lost`] のテクスチャを返す。
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
@@ -10,6 +10,7 @@ use sake_winapi::args::{ComObject, Flags, Number};
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
+use super::lost;
 use super::manager::Opening;
 use super::saving::{self, Coverage, Saving};
 use super::script::Item;
@@ -102,6 +103,8 @@ fn covered(effect: &Effect) -> Result<(Coverage, Vec<Call>, Vec<Call>), Halt> {
 #[derive(Clone, Copy)]
 pub(super) enum Moment {
     Begin,
+    /// BeginPass。OnLostDevice が返したブロックを作り直す。
+    Pass,
     End,
 }
 
@@ -120,7 +123,8 @@ pub(super) fn saving(effect: &mut Effect, moment: Moment) -> Result<Vec<Item>, H
             effect.run.growing = nested.then_some((technique, wider));
             items
         }
-        Moment::End => saving.end(),
+        Moment::Pass => saving.keep(&effect.blocks),
+        Moment::End => saving.end(&effect.blocks),
     };
     effect.coverage.insert(technique, coverage);
     Ok(items)
@@ -139,7 +143,10 @@ fn apply(screen: &mut Screen<'_>, this: ComObject, number: u32, commit: bool) ->
     let calls = if commit { planner.commit(&found, &mut effect.run.lighting) } else { planner.pass(&found, &mut effect.run.lighting) };
     let calls = calls.map_err(broken)?;
     effect.values.settle();
-    let mut items = if commit { Vec::new() } else { grown(effect, &calls)? };
+    let mut items = if commit { Vec::new() } else { saving(effect, Moment::Pass)? };
+    if !commit {
+        items.extend(grown(effect, &calls)?);
+    }
     items.extend(calls.into_iter().map(Item::Pass));
     script(effect, items);
     Ok(Begun::Run { effect: this.0, answer: 0 })
@@ -247,7 +254,7 @@ impl Function for End {
     }
 }
 
-/// ID3DXEffect::OnLostDevice。状態のブロックを返し、次の Begin で作り直す。
+/// ID3DXEffect::OnLostDevice。状態のブロックを返し (次の Begin で作り直す)、D3DPOOL_DEFAULT のテクスチャを手放す。
 #[derive(Debug)]
 pub struct OnLostDevice;
 
@@ -258,7 +265,8 @@ impl Function for OnLostDevice {
         let effect = screen.effect(this)?;
         effect.coverage = BTreeMap::new();
         let saving::Dropped { state, probe } = saving::dropped(&effect.blocks);
-        let items = probe.into_iter().chain(state).collect();
+        let textures = lost::inspections(effect)?;
+        let items = probe.into_iter().chain(state).chain(textures).collect();
         script(effect, items);
         Ok(Begun::Run { effect: this.0, answer: 0 })
     }

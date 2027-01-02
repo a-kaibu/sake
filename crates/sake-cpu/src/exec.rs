@@ -147,5 +147,5 @@ pub const fn completed(exit: Exit) -> u64 {
 /// - 後: 境界 `gate` に入るか (その命令を読まずに)、`budget` 個の命令を完了するか、命令が止まるまで実行し、止まった理由と完了した命令の数 @test(a_gate_stops_before_running_anything_there) @test(the_budget_counts_instructions_and_rep_iterations) @test(the_reference_interpreter_matches_the_real_cpu)
 #[flux_rs::spec(fn(&mut Cpu, &mut B, Option<Gate>, u64) -> Ran)]
 pub fn run<B: Bus>(cpu: &mut Cpu, bus: &mut B, gate: Option<Gate>, budget: u64) -> Ran {
-    self::step::run_decoding(cpu, bus, (gate, budget), decode_at)
+    self::step::run_stepping(cpu, bus, (gate, budget), step)
 }

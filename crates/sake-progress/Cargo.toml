@@ -14,6 +14,7 @@ sake.workspace = true
 sake-guestbuild.workspace = true
 sake-linux.workspace = true
 sake-mac-core.workspace = true
+sake-pe.workspace = true
 sake-progress-core.workspace = true
 sake-windows.workspace = true
 serde_json.workspace = true

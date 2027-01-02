@@ -151,7 +151,7 @@ impl Walk {
     fn give(self, table: &mut Table, core: u32, face: u32) -> Result<Step<WalkAsk, Self>, Halt> {
         table.retain(ComObject(face), 1)?;
         let form = self.version.form();
-        let desc = describe(table.surface(core)?, 0, form).bytes_of(form);
+        let desc = describe(table.surface(core)?, 0, form).bytes_of(form).to_vec();
         Ok(self.call(face, desc))
     }
 

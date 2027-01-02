@@ -20,7 +20,7 @@ use crate::dash::Phase;
 use crate::drawing::{Drawing, selected_brush};
 use crate::figures::box_interior;
 use crate::ink::rectangle_nib;
-use crate::stroke::{self, Mixing, Tracer, inside_rows, pen_draw, pen_frame, shape_frame};
+use crate::stroke::{self, Mixing, Tracer, inside_diameter, inside_rows, pen_draw, pen_frame};
 use crate::surface::{Area, Held};
 use crate::tools::Brush;
 
@@ -111,7 +111,7 @@ fn draw_rectangle(lent: &mut Drawing<'_>, paper: &Paper, turn: Turn, corners: Co
 
 /// 箱に入る図形を描いて TRUE。枠のペンがあれば輪郭 `outline` の中を塗って枠を引き、無ければ領域 `inside` を塗る。
 /// 記録の途中なら輪郭をパスへ足す。
-fn draw_figure(mut lent: Drawing<'_>, dc: Hdc, corners: Corners, inside: impl FnOnce(Area, Lay) -> Result<Held, Halt>, outline: impl FnOnce(&Frame) -> Option<Figure>) -> Result<Answer, Halt> {
+fn draw_figure(mut lent: Drawing<'_>, dc: Hdc, corners: Corners, inside: impl FnOnce(Area, Lay) -> Result<Held, Halt>, outline: impl Fn(&Frame) -> Option<Figure>) -> Result<Answer, Halt> {
     if dc.0 == 0 {
         return Ok(Answer::new(FALSE));
     }
@@ -124,7 +124,11 @@ fn draw_figure(mut lent: Drawing<'_>, dc: Hdc, corners: Corners, inside: impl Fn
             let target = paper.target();
             let placed = figure_lay(&target.dc, lent.bits)?;
             let Some(area) = boxed(placed, corners) else { return Ok(Answer::new(TRUE)) };
-            let frame = shape_frame(lent.table, paper.dc(), target)?;
+            let frame = pen_frame(lent.table, paper.dc(), target)?;
+            let figure = match inside_diameter(frame.as_ref())? {
+                Some(pen) => outline(&boxed_in.inside(pen).ok_or(refused(Gdi32Case::InsideFrameShape))?),
+                None => figure,
+            };
             let brush = selected_brush(lent.table, &target.dc)?;
             if frame.is_some() {
                 if let Some(figure) = figure {

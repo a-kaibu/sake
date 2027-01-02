@@ -13,6 +13,8 @@ pub const TARGET: u32 = 1;
 pub const CANNOT_DRAW: u32 = 2;
 /// D2D1_BITMAP_OPTIONS_CPU_READ。
 const CPU_READ: u32 = 4;
+/// CPU で読むビットマップの選択肢。
+pub const READBACK: u32 = CPU_READ | CANNOT_DRAW;
 /// D2D1_ALPHA_MODE_PREMULTIPLIED。
 pub const PREMULTIPLIED: u32 = 1;
 /// D2D1_ALPHA_MODE_IGNORE。

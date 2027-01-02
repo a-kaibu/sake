@@ -4,6 +4,7 @@
 //! 位置は書かない: 各構造体は ddraw.h の順の欄を持つ `repr(C)` の型で、zerocopy がバイト列との読み書きを
 //! 型から作る。大きさは const の表明で ddraw.h の sizeof と照合する。
 
+use sake_num::{Absent, OrAbsent as _};
 use zerocopy::{FromBytes, Immutable, IntoBytes};
 
 use sake_save::{Input, LoadError, Save, Writer};
@@ -208,10 +209,9 @@ impl SurfaceDesc {
     /// # 契約
     /// - 後: 欄のバイト列の先頭の `form` の大きさ (DDSURFACEDESC は DDSURFACEDESC2 の先頭と同じ並び) @test(sake::guests ddfaces::the_default_host_matches_windows)
     #[must_use]
-    pub fn bytes_of(&self, form: DescForm) -> Vec<u8> {
-        let mut bytes = self.bytes();
-        bytes.truncate(sake_num::host_len(form.size()));
-        bytes
+    pub fn bytes_of(&self, form: DescForm) -> &[u8] {
+        let bytes = self.as_bytes();
+        bytes.get(..sake_num::host_len(form.size())).absent(Absent::OutOfRange, bytes)
     }
 }
 
