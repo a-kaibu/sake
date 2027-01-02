@@ -4,7 +4,9 @@ use sake_geom::Size;
 use sake_num::Clamped as _;
 
 use super::{COLORMAP, Client, RESOURCE_MASK, RESOURCE_SHIFT, ROOT, VISUAL};
-use crate::wire::{Order, Writer, pad};
+use sake_num::Endian;
+
+use crate::wire::{Writer, pad};
 
 /// 接続の始めの読み取り。
 pub(super) enum Greeting {
@@ -13,14 +15,14 @@ pub(super) enum Greeting {
     /// バイトの順の印か版が読めない。
     Unreadable,
     /// 読めた。`length` は接続の始めの長さ。
-    Read { order: Order, length: usize },
+    Read { order: Endian, length: usize },
 }
 
 pub(super) fn read(bytes: &[u8]) -> Greeting {
     let Some(&[order, _, a, b, _, _, c, d, e, f, _, _]) = bytes.first_chunk::<12>() else { return Greeting::Partial };
     let order = match order {
-        b'l' => Order::Little,
-        b'B' => Order::Big,
+        b'l' => Endian::Little,
+        b'B' => Endian::Big,
         _ => return Greeting::Unreadable,
     };
     if order.u16([a, b]) != 11 {
@@ -39,7 +41,7 @@ fn millimetres(pixels: u16) -> u16 {
 }
 
 /// 接続を受ける返事。画面は一つで、深さ 24 の TrueColor。
-pub(super) fn accept(order: Order, client: Client, screen: Size<u16>) -> Vec<u8> {
+pub(super) fn accept(order: Endian, client: Client, screen: Size<u16>) -> Vec<u8> {
     let vendor = b"sake";
     let formats: [(u8, u8); 2] = [(1, 1), (24, 32)];
     let mut body = Writer::new(order)

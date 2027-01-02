@@ -15,6 +15,7 @@ mod linear;
 mod palette;
 mod place;
 mod scale;
+mod tagged;
 pub mod bmp_write;
 pub mod jpeg_write;
 pub mod png_write;
@@ -27,4 +28,5 @@ pub use self::file::{
 pub use self::format::{Depth, Format};
 pub use self::palette::{Census, Palette, Predefined};
 pub use self::place::{Columns, Rect, Size, Turn, copy_row, last_mask, paste_row};
+pub use self::tagged::Tiff;
 pub use self::scale::{Held, Interpolation, Part, ScaleRefused, Scaler};
