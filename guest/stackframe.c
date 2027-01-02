@@ -27,6 +27,14 @@ IMPORT void WINAPI RtlCaptureContext(void *context);
 #define FP 0xB4
 #endif
 
+#ifdef EX
+IMPORT BOOL WINAPI StackWalkEx(DWORD machine, HANDLE process, HANDLE thread, void *frame, void *context, void *read, void *table, void *base, void *translate, DWORD flags);
+/* STACKFRAME_EX の大きさ欄と、インラインの枠の欄。 */
+#define FRAME_SIZE 264
+#define INLINE_CONTEXT 268
+static DWORD frame_size = 272, inline_context, walk_flags;
+#endif
+
 static __declspec(align(16)) unsigned char context[1232];
 static __declspec(align(16)) unsigned char frame[512];
 static __declspec(align(16)) SIZE_T chain[64];
@@ -79,10 +87,18 @@ static void walked(const char *label, U64 pc, U64 fp, U64 sp) {
     *(DWORD *)(frame + 60) = 3;
     put(label);
     put("\r\n");
+#ifdef EX
+    *(DWORD *)(frame + FRAME_SIZE) = frame_size;
+    *(DWORD *)(frame + INLINE_CONTEXT) = inline_context;
+#endif
     for (step = 0; step < 6; step++) {
         BOOL r;
         SetLastError(0xdeadbeef);
+#ifdef EX
+        r = StackWalkEx(MACHINE, GetCurrentProcess(), GetCurrentThread(), frame, bare ? 0 : context, 0, 0, 0, 0, walk_flags);
+#else
         r = StackWalk64(MACHINE, GetCurrentProcess(), GetCurrentThread(), frame, bare ? 0 : context, 0, 0, 0, 0);
+#endif
         number("answer", (DWORD)r);
         number("error", GetLastError());
         word("pc", *(U64 *)(frame + 0));
@@ -92,6 +108,10 @@ static void walked(const char *label, U64 pc, U64 fp, U64 sp) {
         word("p0", *(U64 *)(frame + 88));
         word("p3", *(U64 *)(frame + 112));
         number("virtual", *(DWORD *)(frame + 124));
+#ifdef EX
+        number("size", *(DWORD *)(frame + FRAME_SIZE));
+        number("inline", *(DWORD *)(frame + INLINE_CONTEXT));
+#endif
         word("cpc", *(SIZE_T *)(context + PC));
         word("csp", *(SIZE_T *)(context + SP));
         word("cfp", *(SIZE_T *)(context + FP));
@@ -168,6 +188,27 @@ void entry(void) {
     bare = 0;
     SymInitialize(GetCurrentProcess(), 0, TRUE);
     walked("loaded", CODE(3), SLOT(16), SLOT(8));
+#endif
+#ifdef EX
+    /* インラインの枠の値と大きさ欄の違いを見る。 */
+    reset();
+    link(16, SLOT(24), CODE(1));
+    link(24, 0, 0);
+    walk_flags = 0;
+    inline_context = 0xFFFFFFFF;
+    walked("ignored", CODE(3), SLOT(16), SLOT(8));
+    inline_context = 1;
+    walked("inline.one", CODE(3), SLOT(16), SLOT(8));
+    inline_context = 0;
+    frame_size = 0;
+    walked("size.zero", CODE(3), SLOT(16), SLOT(8));
+    frame_size = 264;
+    walked("size.short", CODE(3), SLOT(16), SLOT(8));
+    frame_size = 300;
+    walked("size.long", CODE(3), SLOT(16), SLOT(8));
+    frame_size = 272;
+    walk_flags = 1;
+    walked("flags.one", CODE(3), SLOT(16), SLOT(8));
 #endif
     put("stackframe: end\r\n");
     ExitProcess(42);
