@@ -48,6 +48,7 @@ mod confined;
 mod joining;
 mod control;
 mod told;
+mod locklist;
 mod processes;
 mod reap;
 mod ended;

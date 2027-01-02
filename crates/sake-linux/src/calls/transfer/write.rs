@@ -91,7 +91,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     Some(Told::IdMap(process, file)) => Ok(Sink::IdMap(process, file)),
                     Some(Told::TimeOffsets(process)) => Ok(Sink::TimeOffsets(process)),
                     // (他の OS の層が作るファイルは、特権の利用者だけが書ける向きで開ける。内容を書く使い方はまだ扱わない)
-                    Some(Told::Arguments(_) | Told::Environment(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(..) | Told::Maps(_) | Told::Descriptor(..) | Told::Listed(_) | Told::Paging | Told::Sizes(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_)) | None => {
+                    Some(Told::Arguments(_) | Told::Environment(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(..) | Told::Maps(_) | Told::Locks | Told::Descriptor(..) | Told::Listed(_) | Told::Paging | Told::Sizes(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_)) | None => {
                         Ok(self.disk.files.device(fd).map_err(failure)?.map(Sink::Device).absent(Absent::NotFound, Sink::File))
                     }
                 }

@@ -27,6 +27,25 @@ pub(crate) const fn inode_of(number: u64) -> u64 {
     number.saturating_add(1)
 }
 
+/// 木の中のものの inode の番号。
+fn node_inode(stat: &Stat) -> u64 {
+    // (名前空間の番号は、リンクの指す名前の番号そのもの)
+    if stat.mounted == Mounted::Namespaces { stat.number } else { inode_of(stat.number) }
+}
+
+/// `shown` の inode の番号。`stat` の答えと `/proc` に書く番号は、どれもこれ。
+///
+/// # 契約
+/// - 後: `fstat` の `st_ino` と同じ @test(lock_listing_matches_linux)
+pub(crate) fn shown_inode(shown: &Shown) -> u64 {
+    match shown {
+        Shown::Node(stat) => node_inode(stat),
+        Shown::Pipe { number, .. } | Shown::Socket { number, .. } | Shown::Ring { number, .. } => pipe_number(*number),
+        Shown::Outside(outside) => outside_number(*outside),
+        Shown::Anonymous => ANONYMOUS_NUMBER,
+    }
+}
+
 /// 根の木の置き場所の番号 (st_dev)。
 pub(crate) const DEVICE: u32 = Mount::Root.device();
 /// パイプの置き場所の番号。
@@ -105,8 +124,7 @@ impl Shape {
         };
         Ok(Shape {
             device: volume::mount(stat.mounted).device(),
-            // (名前空間の番号は、リンクの指す名前の番号そのもの)
-            number: if stat.mounted == Mounted::Namespaces { stat.number } else { inode_of(stat.number) },
+            number: node_inode(&stat),
             mode: kind | u32::from(stat.mode),
             links: u32::try_from(stat.links).map_err(|_| state("リンク数"))?,
             owner: stat.owner,
@@ -178,15 +196,16 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let identity = self.identity();
         let pipe = |number, mode: u16, times| Shape { block: BLOCK, device: PIPE_DEVICE, number, mode: 0o010_000 | u32::from(mode), links: 1, owner: Identity { user: identity.user.number(), group: identity.group.number() }, size: 0, blocks: 0, times, born: false, special: 0 };
         let now = self.disk.started;
+        let number = shown_inode(&shown);
         Ok(match shown {
             Shown::Node(stat) => Shape::of(stat)?,
             // (種類の無い、root の持つ、始めからある節)
-            Shown::Anonymous => Shape { device: ANONYMOUS_DEVICE, mode: 0o600, owner: Identity { user: 0, group: 0 }, ..pipe(ANONYMOUS_NUMBER, 0, Times { accessed: now, modified: now, changed: now, born: now }) },
+            Shown::Anonymous => Shape { device: ANONYMOUS_DEVICE, mode: 0o600, owner: Identity { user: 0, group: 0 }, ..pipe(number, 0, Times { accessed: now, modified: now, changed: now, born: now }) },
             // (輪の節は anon_inode でも一つずつ作られ、作った利用者のもの)
-            Shown::Ring { number, owner } => Shape { device: ANONYMOUS_DEVICE, mode: 0o600, owner, ..pipe(pipe_number(number), 0, Times { accessed: now, modified: now, changed: now, born: now }) },
-            Shown::Outside(outside) => pipe(outside_number(outside), 0o600, Times { accessed: now, modified: now, changed: now, born: now }),
-            Shown::Pipe { number, mode, times, .. } => pipe(pipe_number(number), mode, times),
-            Shown::Socket { number, mode, times } => Shape { device: SOCKET_DEVICE, mode: 0o140_000 | u32::from(mode), ..pipe(pipe_number(number), mode, times) },
+            Shown::Ring { owner, .. } => Shape { device: ANONYMOUS_DEVICE, mode: 0o600, owner, ..pipe(number, 0, Times { accessed: now, modified: now, changed: now, born: now }) },
+            Shown::Outside(_) => pipe(number, 0o600, Times { accessed: now, modified: now, changed: now, born: now }),
+            Shown::Pipe { mode, times, .. } => pipe(number, mode, times),
+            Shown::Socket { mode, times, .. } => Shape { device: SOCKET_DEVICE, mode: 0o140_000 | u32::from(mode), ..pipe(number, mode, times) },
         })
     }
 

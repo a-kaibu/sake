@@ -109,6 +109,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 後: `/proc/<番号>/task/<スレッド>` は無い @test(thread_directories_match_linux)
     pub fn end_thread(&mut self, thread: u32) -> Answer<()> {
+        self.table.noted.unblock(thread);
         let Some(process) = self.tree.forget_thread(thread) else { return Ok(()) };
         self.tree.discard_thread(&self.rules, process, thread)
     }

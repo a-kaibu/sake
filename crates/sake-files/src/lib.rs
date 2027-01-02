@@ -98,7 +98,7 @@ pub use route::RouteKind;
 pub use crate::contents::FileId;
 pub use crate::counter::{Arming, Counting, Due, Moment, Remaining, Timeline};
 pub use crate::listing::{Dirent, Dirents, Listed};
-pub use crate::lock::{Extent, Found, Lock, RecordOwner, Taken, Wanted};
+pub use crate::lock::{Extent, Found, ListedLock, Lock, LockKind, Waiter, RecordOwner, Taken, Wanted};
 pub use crate::name::Names;
 pub use crate::namespace::{Namespace, Space};
 pub use crate::notice::{Change, Entry, Notice, Under};
