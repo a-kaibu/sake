@@ -84,7 +84,7 @@ fn called<N: Save + Clone + Debug + 'static>(ctx: &mut Ctx<'_, '_, Dwrite>, keep
         Ok(aimed) => aimed,
         Err(reply) => return Ok(reply),
     };
-    Ok(Reply::Call(Callback { target, args, then: keep.then() }))
+    Ok(Reply::Call(Callback { target, args: args.into(), then: keep.then() }))
 }
 
 impl Carry<Dwrite> for Seek {

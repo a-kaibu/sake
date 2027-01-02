@@ -57,7 +57,7 @@ impl Carry<Dinput8> for Listing {
             }
             Listing::Call { callback, block, context } => {
                 let args = vec![Arg::Block(block), Arg::Value(context)];
-                Carried::Later(Reply::Call(Callback { target: callback, args, then: keep.then() }))
+                Carried::Later(Reply::Call(Callback { target: callback, args: args.into(), then: keep.then() }))
             }
         })
     }

@@ -18,7 +18,7 @@ use super::*;
 
 /// 並びの順に起こす。
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, Vec<Effect>) -> Result<(), End>)]
-fn perform(ctx: &mut Ctx<'_, '_, Winmm>, effects: Vec<Effect>) -> Result<(), End> {
+fn perform(ctx: &mut Ctx<'_, '_, Winmm>, effects: sake_winmm_core::wave::effects::Effects) -> Result<(), End> {
     for effect in effects {
         match effect {
             Effect::Play { stream, at, bytes } => ctx.parts().2.outputs.push(Output::Sound(Sound::Play { stream: SoundStream(stream), at, bytes })),
@@ -74,7 +74,7 @@ pub(super) fn announce(ctx: &mut Ctx<'_, '_, Winmm>, handle: u32, message: u32) 
     match notify {
         Notify::Function { proc_addr, instance } => {
             let args = callback_args([handle, message, 0], instance);
-            Ok(Reply::Call(Callback { target: proc_addr, args, then: Then::Value(MMSYSERR_NOERROR) }))
+            Ok(Reply::Call(Callback { target: proc_addr, args: args.into(), then: Then::Value(MMSYSERR_NOERROR) }))
         }
         Notify::Nothing | Notify::Event(_) | Notify::Window(_) | Notify::Thread(_) => {
             perform(ctx, deliver(notify, notice).into_iter().collect())?;
@@ -111,7 +111,7 @@ pub fn serve(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
         if let (Some((message, param)), Notify::Function { proc_addr, instance }) = (wave.calls.front().copied(), wave.notify) {
             wave.calls.pop_front();
             let args = callback_args([handle, message, param], instance);
-            return Ok(Reply::Call(Callback { target: proc_addr, args, then: Then::Service }));
+            return Ok(Reply::Call(Callback { target: proc_addr, args: args.into(), then: Then::Service }));
         }
         if wave.closed {
             let wave = winmm.waves.remove(&handle).ok_or(state("装置が無い"))?;

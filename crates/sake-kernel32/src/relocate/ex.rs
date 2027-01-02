@@ -103,7 +103,7 @@ impl Carry<Kernel32> for Moving {
                 let entry = pending(Marked { path: &source, present }, marked, replace);
                 let target = ctx.entry_address(Dll::Advapi32, "PostponeRename")?;
                 let args = vec![Arg::Block(terminated(&entry.source)), Arg::Block(terminated(&entry.target)), Arg::Value(u32::from(present))];
-                Ok(Carried::Later(Reply::Call(Callback { target, args, then: keep.then() })))
+                Ok(Carried::Later(Reply::Call(Callback { target, args: args.into(), then: keep.then() })))
             }
         }
     }
