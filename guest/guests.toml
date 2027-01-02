@@ -21445,7 +21445,6 @@ name = "ddupattach"
 about = "付いた面のある面の DuplicateSurface のゲスト (`guest/ddupattach.c`)。"
 golden = true
 
-
 [[guest]]
 name = "wicencgif"
 about = "WIC の GIF のエンコーダーの書くバイト"
