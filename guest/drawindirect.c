@@ -25,6 +25,7 @@ typedef struct {
 } PARAMS;
 
 IMPORT BOOL WINAPI ImageList_DrawIndirect(PARAMS *params);
+IMPORT BOOL WINAPI ImageList_SetOverlayImage(HANDLE list, int image, int number);
 
 static HANDLE plain;
 static HANDLE masked;
@@ -172,6 +173,23 @@ static void widened(HANDLE list, COLORREF back) {
     shot("tall", params);
 }
 
+/* 重ねのある切り出し。 */
+static void overlaid(HANDLE list) {
+    static const int cuts[5][4] = {{0, 0, 0, 0}, {0, 0, 2, 2}, {1, 1, 2, 2}, {1, 0, 4, 3}, {2, 0, 0, 0}};
+    int i;
+    ImageList_SetOverlayImage(list, 2, 1);
+    for (i = 0; i < 5; i++) {
+        PARAMS params = base(list, 56);
+        params.index = 1;
+        params.style = 0x100u;
+        params.from_x = cuts[i][0];
+        params.from_y = cuts[i][1];
+        params.cx = cuts[i][2];
+        params.cy = cuts[i][3];
+        shot("overlay.cut", params);
+    }
+}
+
 void entry(void) {
     PARAMS params;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -207,6 +225,7 @@ void entry(void) {
     ImageList_SetBkColor(masked, 0x00405060u);
     widened(masked, CLR_DEFAULT);
     widened(masked, CLR_NONE);
+    overlaid(masked);
     put("drawindirect: end\r\n");
     ExitProcess(42);
 }
