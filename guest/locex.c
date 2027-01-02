@@ -9,11 +9,20 @@
 typedef unsigned short WCHAR;
 typedef BOOL(WINAPI *LOCALE_PROC)(WCHAR *);
 
-IMPORT BOOL WINAPI EnumSystemLocalesW(LOCALE_PROC proc, DWORD flags);
-IMPORT BOOL WINAPI IsValidLocaleName(const WCHAR *name);
-IMPORT int WINAPI CompareStringEx(const WCHAR *locale, DWORD flags, const WCHAR *first, int first_count, const WCHAR *second, int second_count, void *version, void *reserved, long handle);
-IMPORT int WINAPI GetDateFormatEx(const WCHAR *locale, DWORD flags, const SYSTEMTIME *date, const WCHAR *format, WCHAR *text, int size, const WCHAR *calendar);
-IMPORT int WINAPI GetTimeFormatEx(const WCHAR *locale, DWORD flags, const SYSTEMTIME *time, const WCHAR *format, WCHAR *text, int size);
+IMPORT HANDLE WINAPI GetModuleHandleA(const char *name);
+IMPORT void *WINAPI GetProcAddress(HANDLE module, const char *name);
+
+
+typedef BOOL(WINAPI *ENUMSYSTEMLOCALESW_PROC)(LOCALE_PROC proc, DWORD flags);
+static ENUMSYSTEMLOCALESW_PROC EnumSystemLocalesW_;
+typedef BOOL(WINAPI *ISVALIDLOCALENAME_PROC)(const WCHAR *name);
+static ISVALIDLOCALENAME_PROC IsValidLocaleName_;
+typedef int(WINAPI *COMPARESTRINGEX_PROC)(const WCHAR *locale, DWORD flags, const WCHAR *first, int first_count, const WCHAR *second, int second_count, void *version, void *reserved, long handle);
+static COMPARESTRINGEX_PROC CompareStringEx_;
+typedef int(WINAPI *GETDATEFORMATEX_PROC)(const WCHAR *locale, DWORD flags, const SYSTEMTIME *date, const WCHAR *format, WCHAR *text, int size, const WCHAR *calendar);
+static GETDATEFORMATEX_PROC GetDateFormatEx_;
+typedef int(WINAPI *GETTIMEFORMATEX_PROC)(const WCHAR *locale, DWORD flags, const SYSTEMTIME *time, const WCHAR *format, WCHAR *text, int size);
+static GETTIMEFORMATEX_PROC GetTimeFormatEx_;
 
 static const WCHAR *const names[] = {
     NULL, L"", L"!x-sys-default-locale", L"en-US", L"EN-us", L"ja-JP", L"en", L"ja", L"en_US", L"xx-ZZ", L"zz",
@@ -64,7 +73,7 @@ static void listed(DWORD flags, LOCALE_PROC proc) {
     hash = 2166136261u;
     SetLastError(1234);
     number("enum ", flags);
-    result = EnumSystemLocalesW(proc, flags);
+    result = EnumSystemLocalesW_(proc, flags);
     number(" result=", (DWORD)result);
     number(" error=", GetLastError());
     number(" count=", seen);
@@ -92,23 +101,23 @@ static void dates(const WCHAR *name) {
     for (i = 0; i < sizeof date_flags / sizeof date_flags[0]; i++) {
         SetLastError(1234);
         number(" date ", date_flags[i]);
-        formatted("", GetDateFormatEx(name, date_flags[i], &when, NULL, text, 128, NULL), text);
+        formatted("", GetDateFormatEx_(name, date_flags[i], &when, NULL, text, 128, NULL), text);
     }
     for (i = 0; i < sizeof time_flags / sizeof time_flags[0]; i++) {
         SetLastError(1234);
         number(" time ", time_flags[i]);
-        formatted("", GetTimeFormatEx(name, time_flags[i], &when, NULL, text, 128), text);
+        formatted("", GetTimeFormatEx_(name, time_flags[i], &when, NULL, text, 128), text);
     }
     SetLastError(1234);
-    formatted(" date.format", GetDateFormatEx(name, 0, &when, L"yyyy-MM-dd dddd MMMM gg", text, 128, NULL), text);
+    formatted(" date.format", GetDateFormatEx_(name, 0, &when, L"yyyy-MM-dd dddd MMMM gg", text, 128, NULL), text);
     SetLastError(1234);
-    formatted(" time.format", GetTimeFormatEx(name, 0, &when, L"HH:mm:ss tt h", text, 128), text);
+    formatted(" time.format", GetTimeFormatEx_(name, 0, &when, L"HH:mm:ss tt h", text, 128), text);
     SetLastError(1234);
-    formatted(" date.size0", GetDateFormatEx(name, 0, &when, NULL, NULL, 0, NULL), L"");
+    formatted(" date.size0", GetDateFormatEx_(name, 0, &when, NULL, NULL, 0, NULL), L"");
     SetLastError(1234);
-    formatted(" date.short", GetDateFormatEx(name, 0, &when, NULL, text, 3, NULL), text);
+    formatted(" date.short", GetDateFormatEx_(name, 0, &when, NULL, text, 3, NULL), text);
     SetLastError(1234);
-    formatted(" date.calendar", GetDateFormatEx(name, 0, &when, NULL, text, 128, L""), text);
+    formatted(" date.calendar", GetDateFormatEx_(name, 0, &when, NULL, text, 128, L""), text);
 }
 
 static void compared(const WCHAR *name, DWORD flags) {
@@ -122,7 +131,7 @@ static void compared(const WCHAR *name, DWORD flags) {
     put(" ");
     for (i = 0; i < sizeof pairs / sizeof pairs[0]; i++) {
         char one[2];
-        one[0] = (char)('0' + CompareStringEx(name, flags, pairs[i][0], -1, pairs[i][1], -1, NULL, NULL, 0));
+        one[0] = (char)('0' + CompareStringEx_(name, flags, pairs[i][0], -1, pairs[i][1], -1, NULL, NULL, 0));
         one[1] = 0;
         put(one);
     }
@@ -143,6 +152,11 @@ void entry(void) {
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("locex: start\r\n");
+    EnumSystemLocalesW_ = (ENUMSYSTEMLOCALESW_PROC)GetProcAddress(GetModuleHandleA("kernel32.dll"), "EnumSystemLocalesW");
+    IsValidLocaleName_ = (ISVALIDLOCALENAME_PROC)GetProcAddress(GetModuleHandleA("kernel32.dll"), "IsValidLocaleName");
+    CompareStringEx_ = (COMPARESTRINGEX_PROC)GetProcAddress(GetModuleHandleA("kernel32.dll"), "CompareStringEx");
+    GetDateFormatEx_ = (GETDATEFORMATEX_PROC)GetProcAddress(GetModuleHandleA("kernel32.dll"), "GetDateFormatEx");
+    GetTimeFormatEx_ = (GETTIMEFORMATEX_PROC)GetProcAddress(GetModuleHandleA("kernel32.dll"), "GetTimeFormatEx");
     listed(0, each);
     listed(1, each);
     listed(2, each);
@@ -157,7 +171,7 @@ void entry(void) {
         } else {
             put(" null");
         }
-        number(" valid=", (DWORD)IsValidLocaleName(names[i]));
+        number(" valid=", (DWORD)IsValidLocaleName_(names[i]));
         number(" error=", GetLastError());
         put("\r\n");
         compared(names[i], 0);
@@ -172,12 +186,12 @@ void entry(void) {
     put("format bad\r\n");
     dates(L"zz");
     SetLastError(1234);
-    failing("compare.flags", CompareStringEx(NULL, 0x40000000, L"a", -1, L"a", -1, NULL, NULL, 0));
-    failing("compare.null", CompareStringEx(NULL, 0, NULL, -1, L"a", -1, NULL, NULL, 0));
-    failing("compare.reserved", CompareStringEx(NULL, 0, L"a", -1, L"a", -1, NULL, (void *)1, 0));
-    failing("compare.handle", CompareStringEx(NULL, 0, L"a", -1, L"a", -1, NULL, NULL, 1));
-    failing("compare.casing", CompareStringEx(NULL, 0x08000001, L"a", -1, L"A", -1, NULL, NULL, 0));
-    failing("compare.count", CompareStringEx(NULL, 0, L"ab", 1, L"ac", 1, NULL, NULL, 0));
+    failing("compare.flags", CompareStringEx_(NULL, 0x40000000, L"a", -1, L"a", -1, NULL, NULL, 0));
+    failing("compare.null", CompareStringEx_(NULL, 0, NULL, -1, L"a", -1, NULL, NULL, 0));
+    failing("compare.reserved", CompareStringEx_(NULL, 0, L"a", -1, L"a", -1, NULL, (void *)1, 0));
+    failing("compare.handle", CompareStringEx_(NULL, 0, L"a", -1, L"a", -1, NULL, NULL, 1));
+    failing("compare.casing", CompareStringEx_(NULL, 0x08000001, L"a", -1, L"A", -1, NULL, NULL, 0));
+    failing("compare.count", CompareStringEx_(NULL, 0, L"ab", 1, L"ac", 1, NULL, NULL, 0));
     put("locex: end\r\n");
     ExitProcess(42);
 }
