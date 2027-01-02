@@ -76,3 +76,8 @@ fn signals_are_sent_like_linux() {
 fn signal_descriptors_match_linux() {
     place(linux::PROCESS).unwrap().compare(&["signal_descriptors"], &[]).unwrap();
 }
+
+#[test]
+fn signal_waits_match_linux() {
+    place(linux::PROCESS).unwrap().compare(&["signal_waits"], &[]).unwrap();
+}

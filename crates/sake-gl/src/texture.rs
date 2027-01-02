@@ -34,6 +34,9 @@ use crate::value::Value;
 mod binding;
 mod units;
 
+/// 画素に貼るテクスチャの並び。一枚までは置き場を確保しない。
+pub type Cloths<'a> = smallvec::SmallVec<[cloth::Cloth<'a>; 1]>;
+
 /// 段の数 (一辺 1024 から 1 まで)。
 pub const LEVELS: usize = 11;
 /// 最も大きい一辺 (GL_MAX_TEXTURE_SIZE)。

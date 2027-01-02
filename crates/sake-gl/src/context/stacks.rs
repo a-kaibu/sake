@@ -1,5 +1,6 @@
 //! 行列と属性の積み重ね。
 
+use smallvec::SmallVec;
 use super::*;
 
 impl Context {
@@ -78,7 +79,7 @@ impl Context {
     /// - 後: 画素の変え方を確かめ ([`Context::settle_transfer`])、貼るテクスチャがあれば、今の値を他の文脈にも見せる @test(sake-gl texture::cloth::tests::values_reach_other_contexts_when_drawn) @test(sake::guests gltexown::the_default_host_matches_windows)
     pub fn settle(&mut self, shared: &mut Shared) {
         self.settle_transfer();
-        let dressed: Vec<usize> = self.cloths(shared).iter().map(|cloth| cloth.unit).collect();
+        let dressed: SmallVec<[usize; 4]> = self.cloths(shared).iter().map(|cloth| cloth.unit).collect();
         let active = self.groups.units.active;
         for unit in dressed {
             let Some(own) = self.groups.unit(unit) else { continue };

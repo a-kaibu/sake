@@ -72,7 +72,7 @@ impl User {
         let shown = self.cursors.shown_mut(thread);
         *shown = shown.wrapping_sub(HIDES);
         let centre = Point { x: i32::midpoint(frame.left, frame.right), y: i32::midpoint(frame.top, frame.bottom) };
-        self.desktop.cursor = super::on_screen(self.desktop.screen, centre.x, centre.y);
+        self.desktop.cursor = super::on_screen(self.desktop.screen(), centre.x, centre.y);
     }
 
     /// 行き先 `number` の排他の取得をやめる (していなければ何もしない)。

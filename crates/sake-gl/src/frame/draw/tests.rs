@@ -1,5 +1,6 @@
 //! 決まった入力と性質で確かめる。
 
+use crate::texture::Cloths;
 use sake_geom::Point;
 use crate::frame::scene;
 use sake_geom::Size;
@@ -65,16 +66,16 @@ fn paints_land_on_their_cells() {
     let (mut frame, mut groups) = scene(format, Size { width: 4, height: 2 });
     groups.current.raster.color = [0.0, 0.0, 1.0, 1.0];
     let stamp = Stamp::new([1.0, 0.0], [2.0, 1.0], false, frame.bounds());
-    let mut brush = Brush::new(&mut frame, &groups, Vec::new());
+    let mut brush = Brush::new(&mut frame, &groups, Cloths::new());
     brush.row(&stamp, 0, &[Paint::Color([1.0, 0.0, 0.0, 1.0]), Paint::Depth(5), Paint::Stencil(9)], 0..1);
     brush.put(Paint::Stencil(9), 0..1, 1..2);
     assert_eq!(frame.line(Plane::Front, 0), [0, 0x00ff_0000, 0x00ff_0000, 0x0000_00ff]);
     assert_eq!((frame.stencil_at(4), frame.stencil_at(0)), (9, 0));
     groups.enables.switch(Cap::Fog, true);
     groups.current.raster.eye = 1000.0;
-    Brush::new(&mut frame, &groups, Vec::new()).put(Paint::Color([1.0; 4]), 1..2, 0..1);
+    Brush::new(&mut frame, &groups, Cloths::new()).put(Paint::Color([1.0; 4]), 1..2, 0..1);
     assert_eq!(frame.line(Plane::Front, 0), [0, 0x00ff_ffff, 0x00ff_0000, 0x0000_00ff], "テクスチャの無い画像には霧を掛けない");
-    let mut brush = Brush::new(&mut frame, &groups, Vec::new());
+    let mut brush = Brush::new(&mut frame, &groups, Cloths::new());
     brush.raster.color = [1.0; 4];
     brush.bits(&Stamp::plain(Point { x: 1, y: 0 }, Bounds { left: 0, right: 4, bottom: 0, top: 1 }), &Store::START, 0..1, (&[0x80], 0), 0..1);
     assert_eq!(frame.line(Plane::Front, 0), [0, 0, 0x00ff_0000, 0x0000_00ff], "ビットマップには掛ける");
@@ -85,6 +86,6 @@ fn set_bits_take_the_raster_color() {
     let format = Number::new(1).unwrap().format();
     let (mut frame, groups) = scene(format, Size { width: 4, height: 1 });
     let stamp = Stamp::plain(Point { x: -1, y: 0 }, frame.bounds());
-    Brush::new(&mut frame, &groups, Vec::new()).bits(&stamp, &Store::START, 1..5, (&[0b0010_1000], 1), 0..1);
+    Brush::new(&mut frame, &groups, Cloths::new()).bits(&stamp, &Store::START, 1..5, (&[0b0010_1000], 1), 0..1);
     assert_eq!(frame.line(Plane::Front, 0), [0, 0x00ff_ffff, 0, 0x00ff_ffff]);
 }

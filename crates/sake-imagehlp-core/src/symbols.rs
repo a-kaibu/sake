@@ -6,10 +6,12 @@ pub(crate) mod tests;
 use sake_num::{Absent, OrAbsent};
 use sake_ordered::BTreeMap;
 use sake_save::Save;
+use sake_kernel32_core::files::names::NamePage;
 use sake_winapi::alloc::Blocks;
 use sake_winapi::args::{Flags, Handle};
+use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::Guest;
 use sake_winapi::portable::LargeInteger;
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::Word;
@@ -22,12 +24,10 @@ const CURRENT_PROCESS: u32 = 0xFFFF_FFFF;
 const FIRST_OPTIONS: u32 = 2;
 /// プログラムの使う番地の終わり。後ろは互換層の DLL の番地。
 const USER_LAST: u64 = 0x7FFF_FFFF;
-/// 探す道の長さの上限。
-const PATH_LIMIT: usize = 4096;
 
 /// SymInitialize で、読み込んだモジュールを取り込んだか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-enum Invaded {
+pub(crate) enum Invaded {
     /// 取り込んだ。
     Loaded,
     /// 取り込んでいない。
@@ -36,10 +36,14 @@ enum Invaded {
 
 /// SymInitialize した一つのプロセス。
 #[derive(Debug, Save)]
-struct Session {
-    invaded: Invaded,
-    /// 渡されたシンボルを探す道 (`;` 区切り)。
-    search: Vec<u8>,
+pub(crate) struct Session {
+    pub(crate) invaded: Invaded,
+    /// W 版で始めたか、二度目を W 版で始めたか。
+    pub(crate) chars: Encoding,
+    /// SymCleanup で終えるまでの数。
+    pub(crate) references: u32,
+    /// シンボルを探す道 (`;` 区切り、UTF-16)。
+    pub(crate) search: Vec<u16>,
 }
 
 /// プロセスの dbghelp の状態。
@@ -47,7 +51,7 @@ struct Session {
 pub struct Sessions {
     options: u32,
     /// SymInitialize したプロセスのハンドル。
-    opened: BTreeMap<u32, Session>,
+    pub(crate) opened: BTreeMap<u32, Session>,
     /// SymFunctionTableAccess64 が返すレコードの置き場。
     pub(crate) record: Option<u32>,
 }
@@ -86,6 +90,14 @@ pub trait Debugging {
     ///
     /// 扱わない形の名前。
     fn symbol_file(&mut self, base: u32, pdb: &[u8], search: &[u8]) -> Result<bool, Halt>;
+    /// 名前の文字と ANSI のコードページ。
+    fn names(&mut self) -> NamePage;
+    /// ANSI の値の環境変数 `name`。無ければ `None`。
+    ///
+    /// # Errors
+    ///
+    /// 扱わない名前の環境変数。
+    fn environment(&mut self, name: &[u8]) -> Result<Option<Vec<u8>>, Halt>;
 }
 
 /// `state` の呼んだプロセスのメモリ。
@@ -96,7 +108,7 @@ pub(crate) fn guest(state: &mut impl Debugging) -> Guest<'_> {
 }
 
 /// 扱うプロセスのハンドルか確かめる。
-fn own(Handle(process): Handle) -> Result<u32, Halt> {
+pub(crate) fn own(Handle(process): Handle) -> Result<u32, Halt> {
     if process == CURRENT_PROCESS { Ok(process) } else { Err(Halt::Refused(ImagehlpCase::OtherProcessSymbols.into())) }
 }
 
@@ -107,7 +119,7 @@ pub(crate) enum Located {
     /// 取り込んだモジュールに無い。
     Nowhere,
     /// 番地と、それを含む像の基底と、探す道。
-    Module { at: u32, base: u32, search: Vec<u8> },
+    Module { at: u32, base: u32, search: Vec<u16> },
 }
 
 /// プロセス `process` の取り込んだモジュールで番地 `address` を引く。
@@ -151,46 +163,6 @@ pub fn sym_set_options<D: Debugging>(mut state: D, (options,): (Flags,)) -> Resu
 /// 返さない。
 pub fn sym_get_options<D: Debugging>(mut state: D, (): ()) -> Result<Answer, Halt> {
     Ok(Answer::new(state.sessions().options))
-}
-
-/// `SymInitialize(プロセス, 探す道, 取り込むか)`。
-///
-/// # 契約
-/// - 拒む: 現在のプロセスの他のハンドル、4096 バイト以上の道
-/// - 後: 初めてなら TRUE で最後のエラーは 0、二度目は FALSE で ERROR_INVALID_PARAMETER @test(the_sessions_follow_a_set_model) @test(sake::guests dbgsym::the_default_host_matches_windows)
-///
-/// # Errors
-///
-/// 上の拒むものと、読めない道。
-pub fn sym_initialize<D: Debugging>(mut state: D, (process, path, invade): (Handle, Va, Flags)) -> Result<Answer, Halt> {
-    let process = own(process)?;
-    if state.sessions().opened.contains_key(&process) {
-        return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0));
-    }
-    let search = match path.get() {
-        0 => Vec::new(),
-        _ => guest(&mut state).c_string(path, PATH_LIMIT)?.ok_or(Halt::Refused(ImagehlpCase::LongSearchPath.into()))?,
-    };
-    let invaded = if invade.0 == 0 { Invaded::Nothing } else { Invaded::Loaded };
-    state.sessions().opened.insert(process, Session { invaded, search });
-    Ok(Answer::fail(WinError::SUCCESS, 1))
-}
-
-/// `SymCleanup(プロセス)`。
-///
-/// # 契約
-/// - 拒む: 現在のプロセスの他のハンドル
-/// - 後: 始めていれば終えて TRUE、いなければ FALSE で ERROR_INVALID_HANDLE @test(the_sessions_follow_a_set_model)
-///
-/// # Errors
-///
-/// 上の拒むもの。
-pub fn sym_cleanup<D: Debugging>(mut state: D, (process,): (Handle,)) -> Result<Answer, Halt> {
-    let process = own(process)?;
-    Ok(match state.sessions().opened.remove(&process) {
-        Some(_) => Answer::fail(WinError::SUCCESS, 1),
-        None => Answer::fail(WinError::INVALID_HANDLE, 0),
-    })
 }
 
 /// `SymGetModuleBase64(プロセス, 番地)`: 番地を含むモジュールの基底。

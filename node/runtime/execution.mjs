@@ -121,14 +121,14 @@ export class Execution extends Jit {
   // `record` なら、プロファイラーの記録 ("sake-prof 2" の形の文字列) を結果の `record` に返す。`every` は
   // ゲストの呼び出しの連なりの標本の間隔 (命令の数。0n なら取らない)。`args` (`モジュール!名前` を `,` で
   // 区切った型) に合う API は、一つにつき `argsLimit` 回まで引数と戻り値も記録する。
-  run(exe, { translate = true, baseline = false, stepLimit = 1_000_000_000n, speakers = "virtual", codepage = 932, bench = false, record = false, every = 10_000n, args = "", argsLimit = 16, given } = {}) {
+  run(exe, { translate = true, baseline = false, stepLimit = 1_000_000_000n, speakers = "virtual", codepage = 932, bench = false, record = false, every = 10_000n, args = "", argsLimit = 16, given, translations } = {}) {
     if (given !== undefined) this.give(given);
     if (record) {
       const patterns = new TextEncoder().encode(args);
       this.bytes(this.exports.sake_capture(patterns.length, argsLimit), patterns.length).set(patterns);
     }
     const flags = [translate ? (baseline ? 2 : 1) : 0, stepLimit, speakers === "none" ? 1 : 0, bench ? 1 : 0];
-    const result = this.measure(exe, () => (record ? this.exports.sake_run_profiled(...flags, every, codepage) : this.exports.sake_run(...flags, codepage)));
+    const result = this.keeping(translations, () => this.measure(exe, () => (record ? this.exports.sake_run_profiled(...flags, every, codepage) : this.exports.sake_run(...flags, codepage))));
     if (record) {
       this.exports.sake_profile();
       result.record = this.output();
@@ -159,6 +159,19 @@ export class Execution extends Jit {
     }
   }
 
+  // `translations` ({ build, saved }) を渡すと、前の実行の保存 saved (無ければ空) の翻訳を使って `call` を呼び、今の保存を
+  // 結果の translations に返す (翻訳器を使わなければ空)。build は sake_node.wasm の SHA-256。run と runLinux が受ける。
+  keeping(translations, call) {
+    if (!translations) return call();
+    const { build, saved = new Uint8Array(0) } = translations;
+    const given = this.bytes(this.exports.sake_translations(build.length + saved.length), build.length + saved.length);
+    given.set(build);
+    given.set(saved, build.length);
+    const result = call();
+    result.translations = this.bytes(this.exports.sake_kept(), this.exports.sake_kept_len()).slice();
+    return result;
+  }
+
   // Mac の実行ファイル `exe` (静的リンクの x86-64) を、`args` (実行ファイルの道から始まる引数の文字列) で実行する。
   // `translate` なら翻訳したブロックを V8 で動かす (`eager` なら、初めて実行するときから全てを訳す)。
   runMac(exe, args, options = {}) {
@@ -167,23 +180,13 @@ export class Execution extends Jit {
 
   // Linux の実行ファイル `exe` (i386・x86-64・Arm64) を、runMac と同じ引数と、標準入力 `input`、環境変数
   // (`名前=値` の並び) `environment` で実行する。`mounts` はゲストの木に置く物の並び (node/mount.mjs の entries の形)。
-  // `translations` ({ build, saved }) を渡すと、前の実行の保存 saved (無ければ空) の翻訳を使い、今の保存を結果の
-  // translations に返す (64 ビットだけ。作らなければ空)。build は sake_node.wasm の SHA-256。
   runLinux(exe, args, { input = new Uint8Array(0), environment = [], mounts = [], translations, ...options } = {}) {
     this.bytes(this.exports.sake_standard_input(input.length), input.length).set(input);
     const words = new TextEncoder().encode(environment.join("\0"));
     this.bytes(this.exports.sake_environment(words.length), words.length).set(words);
     this.mount(mounts);
-    if (translations) {
-      const { build, saved = new Uint8Array(0) } = translations;
-      const given = this.bytes(this.exports.sake_translations(build.length + saved.length), build.length + saved.length);
-      given.set(build);
-      given.set(saved, build.length);
-    }
     try {
-      const result = this.command(this.exports.sake_run_linux, exe, args, options);
-      if (translations) result.translations = this.bytes(this.exports.sake_kept(), this.exports.sake_kept_len()).slice();
-      return result;
+      return this.keeping(translations, () => this.command(this.exports.sake_run_linux, exe, args, options));
     } finally {
       for (const source of this.lent) source.close?.();
       this.lent = [];

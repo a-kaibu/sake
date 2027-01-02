@@ -94,6 +94,23 @@ impl Batch {
         Some(Batch { bytes, count })
     }
 
+    /// ブロックの module `module` の頭。頭が同じ module だけをまとめられる。
+    ///
+    /// # 契約
+    /// - 拒む: ブロックの module の形でなければ `None`
+    /// - 後: 型と import の section、関数の型と番号が同じ module にだけ同じ値 @test(saved_narrow_blocks_keep_their_vector_and_float_state)
+    pub(crate) fn head(module: &[u8]) -> Option<Vec<u8>> {
+        let Parts { types, imports, ty, run, .. } = Parts::of(module)?;
+        let mut head = Vec::new();
+        for section in [types, imports] {
+            unsigned(&mut head, u64::try_from(section.len()).ok()?);
+            head.extend_from_slice(section);
+        }
+        unsigned(&mut head, ty);
+        unsigned(&mut head, run);
+        Some(head)
+    }
+
     /// まとめた module のバイト列。
     ///
     /// # 契約

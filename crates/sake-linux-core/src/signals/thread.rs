@@ -3,7 +3,7 @@
 use super::cause::Cause;
 use crate::errno::Errno;
 use crate::signal::{DefaultAction, Signal};
-use super::{KERNEL_ONLY, ON_STACK, DISABLED, AUTO_DISARM, Standing, AltStack, Change, Queue, Waiting, Sent, STOPPING, PENDING_LIMIT, ProcessSignals, Signals};
+use super::{KERNEL_ONLY, ON_STACK, DISABLED, AUTO_DISARM, Standing, AltStack, Queue, Waiting, Sent, STOPPING, PENDING_LIMIT, ProcessSignals, Signals};
 
 impl Signals {
     /// 追われるか、追うのをやめられる。
@@ -200,7 +200,7 @@ impl Signals {
 
     /// 次に配るシグナルの列と位置と中身。止めていないもののうち、スレッドの列が先。
     pub(super) fn next(&self, process: &ProcessSignals) -> Option<(Queue, usize, Signal)> {
-        let takes = |signal| !self.blocks(signal);
+        let takes = |signal| !self.holds_back(signal);
         match Self::first(&self.pending, takes) {
             Some((index, waiting)) => Some((Queue::Thread, index, waiting.signal)),
             None => Self::first(&process.pending, |signal| takes(signal) && self.shares(signal)).map(|(index, waiting)| (Queue::Process, index, waiting.signal)),
@@ -212,6 +212,33 @@ impl Signals {
         match queue {
             Queue::Thread => self.pending.remove(index),
             Queue::Process => process.pending.remove(index),
+        }
+    }
+}
+
+/// 止めているシグナルの替え方 (rt_sigprocmask の how)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Change {
+    /// 足す。
+    Block,
+    /// 外す。
+    Unblock,
+    /// 置き換える。
+    Replace,
+}
+
+impl Change {
+    /// 番号 `how` の替え方。
+    ///
+    /// # 契約
+    /// - 拒む: 0 から 2 の他なら EINVAL
+    /// - 後: 0 は足す、1 は外す、2 は置き換える @test(signal_calls_match_linux)
+    pub const fn numbered(how: u32) -> Result<Change, Errno> {
+        match how {
+            0 => Ok(Change::Block),
+            1 => Ok(Change::Unblock),
+            2 => Ok(Change::Replace),
+            _ => Err(Errno::Invalid),
         }
     }
 }

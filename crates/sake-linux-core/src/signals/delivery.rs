@@ -78,7 +78,8 @@ impl Signals {
     pub fn take_stop(&mut self, process: &mut ProcessSignals) -> Option<Signal> {
         let (queue, index, signal) = self.next(process)?;
         // (追われていれば、待つ呼び出しを中断して知らせる)
-        if self.traced || !process.defaults(signal) || process.shields(signal) || signal.default_action() != DefaultAction::Stops {
+        // (rt_sigtimedwait は、止まって続けた後に EINTR で戻るので、中断して止める)
+        if self.traced || self.awaited != 0 || !process.defaults(signal) || process.shields(signal) || signal.default_action() != DefaultAction::Stops {
             return None;
         }
         self.take(process, queue, index);
@@ -95,7 +96,7 @@ impl Signals {
         if self.trap.is_some() {
             return Some(true);
         }
-        let takes = |signal| !self.blocks(signal) && (self.traced || !process.ignores(signal) && !process.shields(signal));
+        let takes = |signal| !self.holds_back(signal) && (self.traced || !process.ignores(signal) && !process.shields(signal));
         let first = Self::first(&self.pending, takes).or_else(|| Self::first(&process.pending, |signal| takes(signal) && self.shares(signal)));
         first.map(|(_, waiting)| process.disposition(waiting.signal).flags & RESTARTS != 0)
     }
@@ -147,7 +148,7 @@ impl Signals {
             }
             bit = bit.wrapping_shl(1);
         }
-        [pending, self.blocked, ignored, caught]
+        [pending, self.blocked & !self.awaited, ignored, caught]
     }
 
     /// 呼び出しの間だけ、止めるシグナルを `set` にする。
@@ -208,7 +209,7 @@ impl Signals {
     /// - 後: 止めるシグナルと別のスタックは同じで、残っているシグナルは無い @test(processes_behave_like_linux)
     #[must_use]
     pub const fn forked(&self) -> Signals {
-        Signals { blocked: self.blocked, stack: self.stack, pending: Vec::new(), saved: None, deferred: 0, traced: false, trap: None }
+        Signals { blocked: self.blocked, stack: self.stack, pending: Vec::new(), saved: None, deferred: 0, traced: false, trap: None, awaited: 0 }
     }
 
     /// 同じメモリに作ったスレッドの設定。
@@ -217,7 +218,7 @@ impl Signals {
     /// - 後: 止めるシグナルは同じで、別のスタックは無く、残っているシグナルは無い @test(sake-linux-core signals::tests::a_new_thread_keeps_only_the_mask)
     #[must_use]
     pub const fn spawned(&self) -> Signals {
-        Signals { blocked: self.blocked, stack: AltStack { start: 0, size: 0, flags: DISABLED }, pending: Vec::new(), saved: None, deferred: 0, traced: false, trap: None }
+        Signals { blocked: self.blocked, stack: AltStack { start: 0, size: 0, flags: DISABLED }, pending: Vec::new(), saved: None, deferred: 0, traced: false, trap: None, awaited: 0 }
     }
 
     /// 長でないスレッドが、長の止めていないシグナルを長に任せる。`leader` は長の設定で、`None` は任せる長が居ない。

@@ -46,7 +46,7 @@ pub(super) enum Attempt {
 const fn awaited(operation: &Operation) -> u16 {
     match operation {
         Operation::Transfer { direction: Direction::Write, .. } | Operation::Connect { .. } | Operation::Message { sending: Sending::Send { .. } | Sending::SendMessage, .. } => WRITABLE,
-        Operation::Transfer { .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Shutdown { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => READABLE,
+        Operation::Transfer { .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Shutdown { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => READABLE,
     }
 }
 
@@ -179,7 +179,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Operation::Accept { at, size, flags, .. } => self.accept(fd, at, size, flags),
             Operation::Connect { at, length, .. } => self.connect(fd, at, length),
             Operation::Shutdown { how, .. } => self.shutdown(fd, how),
-            Operation::Sync { .. } | Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => Err(state("待たせない操作").into()),
+            Operation::Sync { .. } | Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => Err(state("待たせない操作").into()),
         }
     }
 

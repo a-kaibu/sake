@@ -1,5 +1,6 @@
 //! 長方形をまとめて足す関数の性質。
 
+use sake_gdiplus_rules::arithmetic::Arithmetic;
 use super::*;
 
 proptest! {
@@ -10,7 +11,7 @@ proptest! {
         let mut expected = Path::new(0);
         for (at, &(x, y, width, height)) in (0_u32..).zip(&rects) {
             let place = [x, y, width, height].map(|value| Real::from_int(value.cast_signed()));
-            prop_assert_eq!(expected.add_rectangle(place), Status::Ok);
+            prop_assert_eq!(expected.add_rectangle(place, Arithmetic::Nearest), Status::Ok);
             for (index, value) in (0_u32..).zip([x, y, width, height]) {
                 let place = Va::new(BASE.wrapping_add(at.wrapping_mul(16)).wrapping_add(index.wrapping_mul(4)));
                 prop_assert_eq!(world.memory.guest().write(place, &value.to_le_bytes()), Ok(()));
