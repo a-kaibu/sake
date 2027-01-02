@@ -90,6 +90,19 @@ fn data_locks_and_indexes_answer_as_recorded() {
     answers_as_recorded("appkit-data");
 }
 
+/// CoreFoundation の定数とゾーンと時計の関数 (kikizake の `mac/objc/appkit-cfconstants.m` と同じ源)。
+#[test]
+fn core_foundation_functions_answer_as_recorded() {
+    answers_as_recorded("appkit-cfconstants");
+}
+
+/// 作っていないゾーンは返せない。
+#[test]
+fn recycling_an_unmade_zone_stops() {
+    let (end, out) = runs::execute(&build("zone-unmade", false), b"/private/tmp/a", &[b"a"], &[]);
+    assert_eq!((end, out), (End::Unsupported(Unsupported::Messaging(Messaging::Argument)), Vec::new()));
+}
+
 /// 一つのスレッドが持っているロックを待つと終わらないので、名前を付けて止まる。
 #[test]
 fn waiting_for_a_held_lock_stops() {

@@ -31,6 +31,7 @@ mod numbers;
 mod preferences;
 mod reflect;
 mod sets;
+mod system;
 mod selectors;
 use selectors::Place;
 mod sends;
@@ -281,6 +282,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Call::Preference(method) => self.preference_call(messaging, cpu, method)?,
             Call::Editing(method) => self.editing_call(messaging, cpu, method)?,
             Call::Geometry(function) => self.geometry_call(cpu, function)?,
+            Call::System(function) => self.system_call(messaging, cpu, function)?,
             Call::Added(method) => self.added_call(messaging, cpu, method)?,
             Call::Reflect(function) => self.reflect_call(messaging, cpu, function)?,
             Call::App(method) => self.app_call(messaging, cpu, method)?,
