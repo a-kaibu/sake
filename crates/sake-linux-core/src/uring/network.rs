@@ -1,6 +1,7 @@
 //! ソケットの要求 (受け付け・接続・送受信・shutdown) の欄の確かめ。欄の扱いは Linux 6.8 の `io_uring/net.c` による。
 
 use super::entry::{Entry, SELECT};
+use super::framed::Framing;
 use super::operation::{Operation, Unprepared};
 
 /// `IORING_OP_SENDMSG`。
@@ -51,13 +52,15 @@ pub enum Sending {
     SendMessage,
     /// recvmsg。
     ReceiveMessage,
+    /// 繰り返す recvmsg。受け付けで `msghdr` の場所の長さを読んだもの。
+    ReceiveFramed(Framing),
 }
 
 impl Sending {
     /// 受ける向きか。
     #[must_use]
     pub const fn receives(self) -> bool {
-        matches!(self, Sending::Receive | Sending::ReceiveMessage)
+        matches!(self, Sending::Receive | Sending::ReceiveMessage | Sending::ReceiveFramed(_))
     }
 }
 
@@ -105,10 +108,6 @@ const fn transfer(entry: &Entry, sending: Sending) -> Result<Operation, Unprepar
     let messages = matches!(sending, Sending::ReceiveMessage);
     if repeating && (!selects || entry.operation_flags & WAIT_ALL != 0 || (!messages && entry.length != 0)) {
         return Err(Unprepared::Invalid);
-    }
-    // (繰り返す recvmsg は、バッファに見出しを置く形を sake が持たない)
-    if repeating && messages {
-        return Err(Unprepared::Unheld);
     }
     if flags & FIXED_BUFFER != 0 {
         return Err(Unprepared::Unheld);

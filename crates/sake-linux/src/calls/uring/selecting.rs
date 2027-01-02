@@ -3,11 +3,11 @@
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::uring::{BufferLength, Change, Choice, Fate, Operation, Selecting, Sending, Use, Word, fate, listed_length};
+use sake_linux_core::uring::{BufferLength, Change, Choice, Fate, Framing, Operation, Selecting, Sending, Use, Word, fate, listed_length};
 
 use super::perform::{Performed, negative};
 use super::running::{Attempt, finished};
-use crate::calls::{Failure, Service};
+use crate::calls::{Failure, Listed, Service};
 use crate::end::state;
 use crate::errno::Errno;
 use crate::input::Input;
@@ -92,7 +92,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Ok(Ok(operation));
         }
         match self.message_listed(address) {
-            Ok(listed) => Ok(listed_length(listed, self.ring_word()).map(|length| operation.narrowed(BufferLength(length)))),
+            Ok(Listed { length, rooms }) => {
+                let listed = listed_length(length, self.ring_word()).map(|length| operation.narrowed(BufferLength(length)));
+                Ok(listed.and_then(|listed| if listed.repeating() { Ok(listed.framed(Framing::new(rooms)?)) } else { Ok(listed) }))
+            }
             Err(Failure::Errno(refused)) => Ok(Err(refused)),
             Err(other) => Err(other),
         }

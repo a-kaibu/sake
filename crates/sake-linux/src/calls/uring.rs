@@ -26,7 +26,7 @@ use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use std::collections::VecDeque;
-use sake_linux_core::uring::{Groups, self, PARAMETERS, Part, Rejected, Ring, Polls, Timers, flags};
+use sake_linux_core::uring::{Groups, Pool, self, PARAMETERS, Part, Rejected, Ring, Polls, Timers, flags};
 use sake_ordered::{BTreeMap, BTreeSet};
 use sake_process::space::Object;
 
@@ -93,7 +93,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let unlimited = self.identity().superuser();
         let ring = Ring::new(setup.layout);
         ring.prepare(&mut Window { space: &mut self.memory.space, number })?;
-        self.rings.insert(number, Instance { ring, flags: setup.flags, submitter: self.number, timers: Timers::default(), polls: Polls::default(), watch_number: 0, unchecked: BTreeSet::new(), stirred: 0, waiters: BTreeMap::new(), eventfd: None, files: None, buffers: None, retired: Vec::new(), unlimited, groups: Groups::default(), mapped: BTreeMap::new(), chains: BTreeMap::new(), ready: VecDeque::new(), chain_number: 0 });
+        self.rings.insert(number, Instance { ring, flags: setup.flags, submitter: self.number, timers: Timers::default(), polls: Polls::default(), watch_number: 0, unchecked: BTreeSet::new(), stirred: 0, waiters: BTreeMap::new(), eventfd: None, files: None, buffers: None, retired: Vec::new(), unlimited, groups: Groups::default(), mapped: BTreeMap::new(), pool: Pool::default(), chains: BTreeMap::new(), ready: VecDeque::new(), chain_number: 0 });
         Ok(u64::from(fd.cast_unsigned()))
     }
 
