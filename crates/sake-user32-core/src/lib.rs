@@ -144,6 +144,7 @@ pub mod insets;
 pub mod showowned;
 pub mod dcwindow;
 pub mod windowpos;
+pub mod windowdc;
 pub mod showasync;
 pub mod updatewindow;
 pub mod imedesk;
