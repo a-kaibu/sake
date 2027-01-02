@@ -142,7 +142,9 @@ pub fn html(report: &Report, plan: &[String]) -> String {
         "<!DOCTYPE html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>sake の進み具合</title><style>{STYLE}</style></head><body><main><h1>sake の進み具合</h1><p>版: {version}。ソースから数えた。</p><div class=\"tiles\">"
     );
     let used = &report.used;
-    out.push_str(&tile("実際のアプリが使う関数", &share(used.weighted_have, used.weighted_of), &format!("使うアプリの数で重み付け。種類では {} / {}", used.have, used.of)));
+    let (fixed, unseen) = (report.groups.fixed, report.groups.unseen);
+    out.push_str(&tile("初めて見るアプリが使う関数", &share(unseen.have, unseen.of), &format!("{} 本。使うアプリの数で重み付け", unseen.apps)));
+    out.push_str(&tile("直してきたアプリが使う関数", &share(fixed.have, fixed.of), &format!("{} 本。全部合わせると {}", fixed.apps, share(used.weighted_have, used.weighted_of))));
     out.push_str(&tile("公開の説明がある関数", &share(used.documented_have, used.documented_of), &format!("{} / {}", used.documented_have, used.documented_of)));
     out.push_str(&tile("COM の方法", &share(methods_have, methods_of), &format!("{methods_have} / {methods_of} (表にあるインターフェイス)")));
     out.push_str(&tile("参考: DLL の公開名の全て", &share(have, of), &format!("{have} / {of} (内部用も含む)")));
