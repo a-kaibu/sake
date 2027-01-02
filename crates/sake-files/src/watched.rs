@@ -15,7 +15,7 @@ use sake_num::len64;
 
 use crate::contents::FileId;
 use crate::open::stored;
-use crate::store::{ContentId, Space, Side, Store, StoreError};
+use crate::store::{ContentId, Space, Side, Store, StoreError, Origin, Outside, Borrowed};
 use crate::tree::NodeId;
 use crate::{Answer, Failure, Files};
 
@@ -95,6 +95,17 @@ impl<S: Store> Kept<S> {
                 None => fresh,
             });
         }
+    }
+}
+
+impl<O: Origin> Kept<Outside<O>> {
+    /// 置き場所の [`Outside::lend`]。
+    ///
+    /// # 契約
+    /// - 拒む: [`Outside::lend`] と同じ
+    /// - 後: [`Outside::lend`] と同じ @test(a_lent_file_reads_like_a_put_one)
+    pub(crate) fn lend(&mut self, file: ContentId, far: Borrowed) -> Result<(), StoreError> {
+        self.store.lend(file, far)
     }
 }
 

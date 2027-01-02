@@ -1,6 +1,6 @@
 //! libSystem が出す名前の表: システムコールをそのまま呼ぶ関数と、ホストを呼ぶ関数。
 
-use crate::stdio::{Function, Locking, Spawning, Unwind, Zone};
+use crate::stdio::{Codec, Function, Locking, Spawning, Unwind, Zone};
 
 mod wrappers;
 
@@ -37,6 +37,25 @@ pub(super) const ERROR: &[u8] = b"___error";
 
 /// 自分を SIGABRT で終わらせる二つの名前。`__stack_chk_fail` は、番人の値が変わっていた関数が呼ぶ。
 pub(super) const ABORTS: [&[u8]; 2] = [b"_abort", b"___stack_chk_fail"];
+
+/// libz の関数。
+pub(super) const ZLIB: [(&[u8], Function); 8] = [
+    (b"_zlibVersion", Function::Codec(Codec::ZlibVersion)),
+    (b"_crc32", Function::Codec(Codec::Crc32)),
+    (b"_inflateInit_", Function::Codec(Codec::InflateInit)),
+    (b"_inflate", Function::Codec(Codec::Inflate)),
+    (b"_inflateEnd", Function::Codec(Codec::InflateEnd)),
+    (b"_deflateInit_", Function::Codec(Codec::DeflateInit)),
+    (b"_deflate", Function::Codec(Codec::Deflate)),
+    (b"_deflateEnd", Function::Codec(Codec::DeflateEnd)),
+];
+
+/// libiconv の関数。
+pub(super) const ICONV: [(&[u8], Function); 3] = [
+    (b"_iconv_open", Function::Codec(Codec::IconvOpen)),
+    (b"_iconv", Function::Codec(Codec::Iconv)),
+    (b"_iconv_close", Function::Codec(Codec::IconvClose)),
+];
 
 /// 呼び出しの途中でゲストの関数を呼ぶ `_Unwind_*` の名前と、始めのホストの呼び出し。
 pub(super) const UNWINDING: [(&[u8], Function); 4] = [

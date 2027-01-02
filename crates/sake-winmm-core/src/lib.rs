@@ -8,6 +8,7 @@
 extern crate flux_core;
 
 pub mod answer;
+pub mod chime;
 pub mod code;
 pub mod command;
 pub mod devices;

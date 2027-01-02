@@ -5,11 +5,13 @@ use sake_save::Save;
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
+use sake::win::Core;
 use sake::win::word::Word;
 use sake_imagehlp_core::addresses::{sym_from_addr, sym_function_table_access, sym_get_line_from_addr};
 use sake_imagehlp_core::cases::ImagehlpCase;
 use sake_imagehlp_core::nt_header::image_nt_header;
 use sake_imagehlp_core::pdb::{candidates, directory};
+use sake_imagehlp_core::stackwalk::{Host, Images, StackWalk64, Walking};
 use sake_imagehlp_core::symbols::{Debugging, Sessions, sym_cleanup, sym_get_module_base, sym_get_options, sym_initialize, sym_set_options};
 use sake_num::{Absent, OrAbsent};
 use sake_winapi::alloc::Blocks;
@@ -29,7 +31,8 @@ impl sake::win::ctx::SetsLastError for Dbghelp {}
 static TABLES: &[&[Api]] = &[&APIS];
 
 /// この DLL の関数。処理は sake-imagehlp-core。
-static APIS: [Api; 9] = [
+static APIS: [Api; 10] = [
+    api!(Dbghelp, "StackWalk64", step(walking) StackWalk64<Modules>),
     api!(Dbghelp, "ImageNtHeader", pure(guest) image_nt_header),
     api!(Dbghelp, "SymSetOptions", pure(view) sym_set_options::<View>),
     api!(Dbghelp, "SymGetOptions", pure(view) sym_get_options::<View>),
@@ -40,6 +43,29 @@ static APIS: [Api; 9] = [
     api!(Dbghelp, "SymGetLineFromAddr64", pure(view) sym_get_line_from_addr::<View>),
     api!(Dbghelp, "SymFunctionTableAccess64", pure(view) sym_function_table_access::<View>),
 ];
+
+/// `StackWalk64` が借りる読み込んだモジュールの表。
+struct Modules;
+
+impl Host for Modules {
+    type Images<'a> = Loaded<'a>;
+}
+
+/// 読み込んだモジュール。
+struct Loaded<'a>(&'a Core);
+
+impl Images for Loaded<'_> {
+    fn base_at(&self, at: u32) -> Option<u32> {
+        self.0.guest_image_at(at).map(|(base, _, _)| base)
+    }
+}
+
+/// `StackWalk64` が借りる状態。
+fn walking<'a>(ctx: &'a mut Ctx<'_, '_, Dbghelp>) -> Walking<'a, Loaded<'a>> {
+    let (process, word) = (ctx.process(), ctx.view().word());
+    let (dbghelp, core, env) = ctx.parts();
+    Walking { sessions: &dbghelp.symbols, images: Loaded(core), guest: Guest::new(env, process), word }
+}
 
 /// シンボルの関数が借りる文脈。
 struct View<'a, 'b, 'c>(&'a mut Ctx<'b, 'c, Dbghelp>);

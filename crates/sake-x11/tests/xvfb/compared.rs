@@ -7,6 +7,7 @@ mod colormaps;
 mod configure;
 mod dashes;
 mod wide;
+mod xigrabs;
 mod xinput;
 mod xkb;
 mod controls;

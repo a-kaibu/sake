@@ -4175,6 +4175,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "region"
+about = "国と表示言語、GetTempPath2、パッケージ、DEP の方針を調べる関数のゲスト (`guest/region.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "profile"
 about = "初期化ファイルを読むゲスト (`guest/profile.c`)。"
 golden = true
@@ -6581,6 +6587,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "playsound"
+about = "winmm の PlaySound と sndPlaySound のゲスト (`guest/playsound.c`、資源は `guest/playsound.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wasapivolume"
 about = "IAudioEndpointVolume のゲスト (`guest/wasapivolume.c`)。"
 golden = true
@@ -8288,6 +8300,13 @@ codepage = 1252
 undrawn_menus = true
 
 [[guest]]
+name = "clipsib"
+about = "重なる子のウィンドウの WS_CLIPSIBLINGS を画素で比べるゲスト (`guest/clipsib.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
 name = "showkids"
 about = "見える子のあるポップアップを ShowWindow で見せる (`guest/showkids.c`、Castle of the Winds)。"
 exit = 42
@@ -9971,6 +9990,14 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "x64playsound"
+about = "x64 の PlaySound と sndPlaySound のゲスト (`guest/x64playsound.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "x64audio"
 about = "x64 の waveOut のゲスト (`guest/x64audio.c`)。"
 golden = true
@@ -11575,6 +11602,12 @@ exit = 42
 [[guest]]
 name = "d2dopacity"
 about = "Direct2D の FillOpacityMask のゲスト (`guest/d2dopacity.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dbounds"
+about = "Direct2D の画像の範囲と描画状態 1 のゲスト (`guest/d2dbounds.c`)。"
 golden = true
 exit = 42
 
@@ -13825,6 +13858,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "charplace"
+about = "GetCharacterPlacementW のゲスト (`guest/charplace.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "cryptdec"
 about = "crypt32: CryptStringToBinaryA・W に、手で選んだ文字列と書いた文字列を全ての書式で読ませるゲスト (`guest/cryptdec.c`)。"
 golden = true
@@ -14399,6 +14439,36 @@ exit = 42
 codepage = 1252
 machine = "x64"
 exports = ["/export:marker_one", "/export:marker_two", "/export:zz_first", "/export:data_word,DATA", "/export:alias_one=marker_one", "/export:forwarded=KERNEL32.GetLastError"]
+
+[[guest]]
+name = "stackframe"
+about = "StackWalk64 の作ったフレームの鎖のゲスト (`guest/stackframe.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64stackframe"
+about = "stackframe の x64 版 (`guest/x64stackframe.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
+name = "stackwalk"
+about = "dbghelp の StackWalk64 のゲスト (`guest/stackwalk.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64stackwalk"
+about = "stackwalk の x64 版 (`guest/x64stackwalk.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "dbgsym"

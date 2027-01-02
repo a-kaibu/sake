@@ -1,4 +1,5 @@
 use crate::lists::{List, Lists};
+use crate::References;
 use crate::cases::E_INVALIDARG;
 use sake_d3d11_core::lives::{Kind, Objects};
 use sake_ordered::BTreeMap;
@@ -44,6 +45,12 @@ impl Factories for World {
 
     fn geometry_factory(&self, _at: u32) -> Option<u32> {
         None
+    }
+}
+
+impl References for World {
+    fn add_ref(&mut self, _at: u32) -> Result<u32, Halt> {
+        Ok(1)
     }
 }
 
