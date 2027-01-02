@@ -37,6 +37,17 @@ fn members(messaging: &mut Messaging, at: u64) -> Result<&mut Vec<Member>, Stop>
     }
 }
 
+/// `hash` の物のうち、`index` 番目。
+fn same_hash(members: &[Member], hash: u64, mut index: usize) -> Option<u64> {
+    for member in members {
+        if member.hash == hash {
+            let Some(left) = index.checked_sub(1) else { return Some(member.object) };
+            index = left;
+        }
+    }
+    None
+}
+
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
     /// `method` を行い、答えを RAX に置く。受け手は RDI、引数は RDX と R10。
     pub(super) fn set_call(&mut self, messaging: &mut Messaging, cpu: &mut Cpu, method: SetCall) -> Result<(), Stop> {
@@ -65,7 +76,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             SetCall::Pending => messaging.values.pending.get_mut(&this).and_then(VecDeque::pop_front).absent(Absent::Empty, 0),
             SetCall::Candidate => {
                 let index = usize::try_from(second).map_err(|_| argument())?;
-                members(messaging, this)?.iter().filter(|member| member.hash == first).nth(index).map(|member| member.object).absent(Absent::PastEnd, 0)
+                same_hash(members(messaging, this)?, first, index).absent(Absent::PastEnd, 0)
             }
             SetCall::Add => {
                 members(messaging, this)?.push(Member { object: first, hash: second });
