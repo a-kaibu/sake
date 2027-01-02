@@ -24,7 +24,7 @@ const fn state(what: &'static str) -> End {
 
 /// イメージを置く基底を選ぶ。望む基底が空いていればそこへ、空いていなければ再配置できる
 /// ときに限り、利用者の領域で最も低い空きへ置く。
-fn choose_base<A: Width>(env: &Env<'_>, process: ProcessId, image: &Image<A>) -> Result<u32, End> {
+pub(crate) fn choose_base<A: Width>(env: &Env<'_>, process: ProcessId, image: &Image<A>) -> Result<u32, End> {
     let size = image.size();
     let wanted = image.preferred_base.wide();
     let fits = |preferred: &u32| {
@@ -102,7 +102,7 @@ pub(crate) fn place<A: Width, F: FnMut(&Import) -> Result<u32, End>>(
     if delta != 0 {
         for (places, bytes) in [(&relocations, A::BYTES), (&low_relocations, u32::BYTES)] {
             for &at in places {
-                patch(&mut contents, (at, bytes), |value| Wide { base: value, offset: delta }.address())?;
+                crate::pe::add_at(&mut contents, crate::pe::Slot { at, bytes }, delta).ok_or(state("イメージの外の場所"))?;
                 if !image.dynamic_base {
                     touch(&mut copies, &mut patched, Loaded { base, pages: &pages }, Patch { at, bytes });
                 }
@@ -144,4 +144,18 @@ pub(crate) fn place<A: Width, F: FnMut(&Import) -> Result<u32, End>>(
     // 以後はマッピングだけが実体を生かす。
     env.kernel.release_backing(process, backing)?;
     Ok(Placed { base: Va::new(base), patched })
+}
+
+/// 像の写像の中身。基底は同じファイルの前の像の基底 `known`、無ければ像を置ける所 (置き直せない像は望む基底)。
+///
+/// # Errors
+/// 置ける所が無いか、再配置の場所が像の外。
+pub fn section_image<A: Width>(env: &Env<'_>, process: ProcessId, image: Image<A>, known: Option<u32>) -> Result<(u32, Vec<u8>, Vec<Option<Prot>>), End> {
+    let base = match known {
+        Some(base) => base,
+        None if !image.relocatable => u32::try_from(image.preferred_base.wide()).map_err(|_| state("32 ビットに収まらない望む基底"))?,
+        None => choose_base(env, process, &image)?,
+    };
+    let (contents, pages) = crate::pe::rebased(image, base).ok_or(state("再配置の場所"))?;
+    Ok((base, contents, pages))
 }

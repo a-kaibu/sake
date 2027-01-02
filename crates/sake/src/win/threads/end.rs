@@ -1,5 +1,8 @@
 //! スレッドとプロセスの終わらせ方。
 
+use sake_kernel32_core::thread::fls::Cleanup;
+use sake_kernel32_core::thread::fls::freeing::Pending;
+
 use super::*;
 
 impl Windows {
@@ -17,9 +20,9 @@ impl Windows {
         if self.core.threads.len() <= 1 {
             return self.exit_process(loans, env, thread, code);
         }
-        let mut pending = super::super::kernel32::fls::listed(self.own.kernel32.fls.thread_ends(thread));
+        let mut pending = self.own.kernel32.fls.thread_ends(thread);
         pending.extend(self.held_error_info(env, thread)?);
-        if let Some(reply) = super::super::kernel32::fls::cleanups(pending, FlsDone::End(Ending::Thread(code))) {
+        if let Some(reply) = super::super::kernel32::fls::cleanups(Pending::new(pending), Ending::Thread(code)) {
             return Ok(reply);
         }
         self.end_cleaned(loans, env, thread, code)
@@ -32,14 +35,14 @@ impl Windows {
     /// - 拒む: 情報の関数の表を読めなければ `End`
     /// - 後: 情報の覚えは無い。Release する情報があれば、その関数と情報 @test(sake::guests errgive::the_default_host_matches_windows) @test(sake::guests errorder::the_default_host_matches_windows)
     /// - 失敗: 変えうる env, self — 情報の覚えを消した後で止まる
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<Option<FlsCleanup>, End>)]
-    fn held_error_info(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<Option<FlsCleanup>, End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<Option<(u32, u64)>, End>)]
+    fn held_error_info(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<Option<Cleanup>, End> {
         let Some(object) = self.own.ole32.errors.thread_ends(thread) else { return Ok(None) };
         if !self.own.ole32.co_init.initialized(thread) {
             return Ok(None);
         }
         let function = super::super::ole32::errinfo::releaser((self.core.process, self.word()), env, object)?;
-        Ok(Some(FlsCleanup { function, value: u64::from(object) }))
+        Ok(Some((function, u64::from(object))))
     }
 
     /// FLS の後始末を終えたスレッドを `code` で終える: ローダの錠に入ってから [`Windows::detach`]。
@@ -64,7 +67,7 @@ impl Windows {
         if let Some(reply) = self.loader_enter(env, thread, LoaderResume::Entry)? {
             return Ok(reply);
         }
-        let pending = super::super::kernel32::fls::listed(self.own.kernel32.fls.thread_ends(thread));
+        let pending = self.own.kernel32.fls.thread_ends(thread);
         if pending.is_empty() && self.ends_quietly(loans, env, TlsReason::ProcessDetach)? {
             env.kernel.exit_process(self.core.process, ExitCode::new(u64::from(code)))?;
             return Ok(Reply::Ended);
@@ -73,7 +76,7 @@ impl Windows {
         for other in others {
             env.kernel.terminate_thread(other, ExitCode::new(u64::from(code)))?;
         }
-        match super::super::kernel32::fls::cleanups(pending, FlsDone::End(Ending::Process(code))) {
+        match super::super::kernel32::fls::cleanups(Pending::new(pending), Ending::Process(code)) {
             Some(reply) => Ok(reply),
             None => self.detach(loans, env, thread, Ending::Process(code)),
         }

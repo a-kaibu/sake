@@ -803,11 +803,18 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 
 ## DrawText の字の組の詰め (guest/kernpair.golden・kernmore.golden・segwidth の一覧、CI の Windows、2027-01-01)
 
-- DrawText (DT_CALCRECT と描画) は、Segoe UI と Verdana の通常の太さの立体で、字の組に GPOS の kern の特徴の値を足す。GetTextExtentPoint32 と TextOut は足さない。list view の LVM_GETITEMRECT の文字の矩形は詰めた幅、LVM_GETSTRINGWIDTH は詰めない幅。
+- DrawText (DT_CALCRECT と描画) は、Segoe UI と Verdana で、字の組に GPOS の kern の特徴の値を足す。GetTextExtentPoint32 と TextOut は足さない。list view の LVM_GETITEMRECT の文字の矩形は詰めた幅、LVM_GETSTRINGWIDTH は詰めない幅。
 - 足す画素は一組ごとの `値 × em の画素 ÷ unitsPerEm` を一番近い整数にしたもので、半分は大きい方 (ScriptPlace と同じ)。Segoe UI の 12 と 24 画素の ASCII の全ての組で一致。
 - & の印をまたいで詰める。SetTextCharacterExtra の値は、詰める書体の DrawText の長方形に入らない (sake は文字の間隔のある機械のフォントを今までどおり断る)。
 - Tahoma・Microsoft Sans Serif・MS Shell Dlg・Courier New は詰めない。Arial・Times New Roman・Calibri は詰める (sake の機械に無い)。
 - 太字・斜体の詰めは測っていない (sake の太字と斜体は詰めない)。部品の中の文字の描画 (list view の欄など) の詰めも測っていない。
+
+## 太さと斜体で選ぶ書体 (guest/facepick.golden・faceweight.golden、CI の Windows、2027-01-02)
+
+- 斜体の面のある家族は、lfItalic で斜体の面を選び、tmItalic は 0xFF。
+- 普通と太字の面のある家族の境目: Segoe UI と Verdana の直立は太さ 550 まで普通の面、551 から 611 は普通の面の太字の合成、612 から太字の面。斜体は 549 まで斜体、550 は太字の斜体、551 から 608 は合成、609 から太字の斜体。Yu Gothic は 549 まで普通、550 は太字の面、551 から 608 は合成、609 から太字の面。
+- 面の太さが一つの家族は、面の太さより 150 を超えて重く頼むと太字を合成する (Light は 451、Semilight は 501、Semibold は 751 から。Black は合成しない)。
+- DrawText の字の組の詰めは、Segoe UI (Light・Semilight・Semibold・Black も) と Verdana の、太字 (面と合成) と斜体でもある。
 
 ## 印刷機でない DC への印刷の関数 (guest/printdc.golden、CI の Windows、2027-01-01)
 

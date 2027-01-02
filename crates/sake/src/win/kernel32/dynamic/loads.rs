@@ -116,7 +116,7 @@ impl Loading for Ctx<'_, '_, Kernel32> {
 
     fn hold_data(&mut self, DataFile { path, bytes, resources, exclusive }: DataFile) -> Result<Option<u32>, Halt> {
         let len = u32::try_from(bytes.len()).map_err(|_| broken("読んだファイルが 4 GiB を超える"))?;
-        let load = Load { len, asked: len, protect: SectionProtect::ReadOnly, name: None };
+        let load = Load { len, asked: len, protect: SectionProtect::ReadOnly, name: None, image: false };
         let (mapping, key) = create::backed(sections(self), load, core::iter::once((0, &bytes[..])))?;
         let key = key.ok_or(broken("名前の無い写像が在った"))?;
         self.dll_mut().mappings.get_mut(key).ok_or(broken("作った写像が無い"))?.file = Some(path.clone());

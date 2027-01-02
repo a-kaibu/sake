@@ -1,14 +1,14 @@
 //! 書き換えの性質。
 
-use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
+use sake_winapi::args::Flags;
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Answer;
 
-use super::api::{Call, canonicalize_url};
+use super::api::{internet_canonicalize_url_a, internet_canonicalize_url_w};
 use super::{KNOWN_FLAGS, canonicalize};
 use crate::crack::tests::url;
 
@@ -53,8 +53,12 @@ proptest! {
         memory.extend((OUT..OUT + 0x200).map(|at| (at, 0xee)));
         memory.extend((URL..).zip(url.bytes()));
         memory.extend((LENGTH..).zip(room.to_le_bytes()));
-        let call = Call { url: Va::new(URL), buffer: Va::new(OUT), length: Va::new(LENGTH), flags: 0, kind: Encoding::Ansi };
-        let answer = canonicalize_url(Guest::sole(&mut memory), call);
+        let asked = (Va::new(URL), Va::new(OUT), Va::new(LENGTH), Flags(0));
+        let mut wide = memory.clone();
+        wide.extend((URL..).zip(url.encode_utf16().flat_map(u16::to_le_bytes)));
+        let answer = internet_canonicalize_url_a(Guest::sole(&mut memory), asked);
+        prop_assert_eq!(internet_canonicalize_url_w(Guest::sole(&mut wide), asked), answer);
+        prop_assert_eq!(word(&mut wide, LENGTH), word(&mut memory, LENGTH));
         let expected = canonicalize(url.as_bytes(), 0);
         let length = sake_num::len32(expected.len()).absent(Absent::OutOfRange, u32::MAX);
         if room == 0 {

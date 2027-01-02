@@ -39,6 +39,8 @@ pub struct SectionRead {
     pub protect: SectionProtect,
     /// 区画の名前。
     pub name: Option<ObjectName>,
+    /// 像の写像 (SEC_IMAGE) にするか。
+    pub image: bool,
     /// 読み始めてから同じファイルへ書いた、位置と内容。
     pub writes: Vec<(u64, Payload)>,
 }
@@ -59,6 +61,9 @@ pub fn written(ctx: &mut Ctx<'_, '_, Kernel32>, file: FileKey, offset: u64, data
         }
     }
     for section in dll.mappings.sections.values() {
+        if section.file.as_ref() == Some(path) && section.image.is_some() {
+            return Err(crate::end::End::Unsupported(crate::end::Unsupported::Api { api: "WriteFile", case: crate::win::cases::Kernel32Case::UnmeasuredImageMapping.into() }));
+        }
         if section.file.as_ref() != Some(path) {
             continue;
         }
