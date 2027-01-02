@@ -8,6 +8,7 @@
 #include "out.h"
 #define SHOWLOG_IME_VARIES
 #include "showlog.h"
+#include "composed.h"
 
 IMPORT HICON WINAPI LoadIconA(HINSTANCE instance, LPCSTR name);
 IMPORT HCURSOR WINAPI LoadCursorA(HINSTANCE instance, LPCSTR name);
@@ -77,6 +78,7 @@ void entry(void) {
     call("create");
     window = CreateWindowExA(0, "SakeShowNormal", "SakeShowNormal", WS_TRIAL, 0x68, 0x40, 0x160, 0x13f, NULL, NULL, wc.instance, NULL);
     done("create", window != NULL);
+    composed(window);
     drain("created");
     where("hidden");
     call("show");
