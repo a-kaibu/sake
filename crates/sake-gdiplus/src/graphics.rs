@@ -51,7 +51,7 @@ pub static APIS: [Api; 43] = [
     api!(Gdiplus, "GdipFlush", pure(graphics) calls::flush),
     api!(Gdiplus, "GdipGetCompositingMode", pure(graphics) calls::get_compositing_mode),
     api!(Gdiplus, "GdipGetCompositingQuality", pure(graphics) calls::get_compositing_quality),
-    api!(Gdiplus, "GdipGetImageGraphicsContext", narrow pure(creating) create::get_image_graphics_context),
+    api!(Gdiplus, "GdipGetImageGraphicsContext", pure(creating) create::get_image_graphics_context),
     api!(Gdiplus, "GdipGetInterpolationMode", pure(graphics) calls::get_interpolation_mode),
     api!(Gdiplus, "GdipGetPageScale", pure(graphics) calls::get_page_scale),
     api!(Gdiplus, "GdipGetDpiX", pure(graphics) calls::get_dpi_x),

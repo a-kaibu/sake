@@ -16,6 +16,7 @@ use sake_save::Save;
 use sake_winapi::alloc::Allocate;
 use sake_winapi::args::{Hbitmap, Hpalette};
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use crate::cases::GdiplusCase;
@@ -102,7 +103,7 @@ impl Operation for CreateFromBitmap {
     fn resume(state: FromGdi<'_>, next: Reading, reply: Option<Vec<u32>>) -> Result<Step<Allocate, Reading>, Halt> {
         let FromGdi { image, gdi } = state;
         let out = Va::new(next.out);
-        with_block(image, (reply, out), |mut state, block| {
+        with_block(image, (reply, HandleOut::narrow(out)), |mut state, block| {
             let Some(found) = gdi.bitmap(Hgdi(next.bitmap)) else { return Err(Halt::Broken(lost())) };
             let (_, _, palette) = shape(found)?;
             let rows = Rows { bitmap: found, plane: next.plane };

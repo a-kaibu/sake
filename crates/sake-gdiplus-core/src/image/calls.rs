@@ -10,11 +10,12 @@ use sake_ordered::{BTreeMap, BTreeSet};
 use sake_winapi::args::{DataLength, GpImage};
 use sake_winapi::guest::{Guest, Va};
 use sake_vector::real::Real;
+use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Answer, Halt};
 
 use crate::image::leave::{lost, share};
 use crate::image::sheets::{Sheet, Sheets};
-use crate::objects::{Shelf, answer, give, held, whole};
+use crate::objects::{Shelf, answer, give_to, held, whole};
 
 #[cfg(test)]
 pub(crate) mod tests;
@@ -263,8 +264,8 @@ pub fn get_image_palette_size(mut state: State<'_>, (image, out): (GpImage, Va))
 /// # 契約
 /// - 拒む: 知らないポインタは `UnknownObject`、番号が尽きれば `ObjectsRunOut`、書けなければ access violation
 /// - 後: 絵か出力先が NULL なら InvalidParameter で出力先に触れない。他は同じ画素を分け合う絵のポインタを書いて Ok。貸し出している絵の写しも、同じ貸し出しを分け合う @test(sake_gdiplus_core::image::calls::tests::an_image_tells_its_plane_and_palette)
-pub fn clone_image(mut state: State<'_>, (image, out): (GpImage, Va)) -> Result<Answer, Halt> {
-    if out.get() == 0 {
+pub fn clone_image(mut state: State<'_>, (image, out): (GpImage, HandleOut)) -> Result<Answer, Halt> {
+    if out.at().get() == 0 {
         return Ok(answer(Status::InvalidParameter));
     }
     let image = match held(state.images, image.0)? {
@@ -272,5 +273,5 @@ pub fn clone_image(mut state: State<'_>, (image, out): (GpImage, Va)) -> Result<
         Err(status) => return Ok(answer(status)),
     };
     share(state.sheets, image.sheet).map_err(Halt::Broken)?;
-    give(Shelf { made: state.made, table: state.images }, &mut state.guest, image, out)
+    give_to(Shelf { made: state.made, table: state.images }, &mut state.guest, image, out)
 }

@@ -583,6 +583,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipimx"
+about = "GDI+ の絵を画素と DIB から作る関数と、写し、切り出し、パレット、絵の値を読む関数を確かめるゲスト (`guest/gdipimx.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipedge"
 about = "GDI+ の長方形の塗りの端を、位置と大きさ・長さの単位と倍率・縁の滑らかさの格子に通すゲスト (`guest/gdipedge.c`)。"
 golden = true
@@ -7994,6 +8000,14 @@ codepage = 1252
 [[guest]]
 name = "x64gdipgrd"
 about = "gdipgrd.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64gdipimx"
+about = "gdipimx.c の x64 版。"
 golden = true
 exit = 42
 machine = "x64"

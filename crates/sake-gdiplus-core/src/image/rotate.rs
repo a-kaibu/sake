@@ -17,6 +17,7 @@ use crate::cases::GdiplusCase;
 use crate::image::calls::{State, keyed};
 use crate::image::create::{MOST_SIDE, owned_size};
 use crate::image::leave::{Discard, lost};
+use crate::image::sheets::OnTurn;
 use crate::image::sole::{Animated, adopt, place, take};
 use crate::objects::answer;
 
@@ -121,13 +122,17 @@ fn turned(mut state: State<'_>, next: Turning, reply: Option<Vec<u32>>) -> Resul
     let cleared = taken.animated.as_ref().is_some_and(Animated::unread);
     taken.animated = taken.animated.map(Animated::turned);
     let Some(turn) = Turn::of(next.kind) else { return Err(Halt::Broken(lost())) };
-    let resolution = if turn.swaps() { taken.resolution.swapped() } else { taken.resolution };
+    let resolution = match taken.on_turn {
+        OnTurn::Forgets => Resolution::SCREEN,
+        OnTurn::Keeps if turn.swaps() => taken.resolution.swapped(),
+        OnTurn::Keeps => taken.resolution,
+    };
     let plane = Plane { scan0: taken.block, ..next.plane };
     write_turned(&mut state, (&taken.plane, &plane), turn)?;
     let (_, left) = adopt(&mut state, next.image, &taken, (plane, resolution, plane.format.image_flags()))?;
     // 回した絵はメモリの絵になる (guest/gdipraw.golden)
     if let Some(sheet) = state.images.get(&next.image).and_then(|image| state.sheets.held.get_mut(&image.sheet)) {
-        sheet.raw = RawFormat::Memory;
+        (sheet.raw, sheet.on_turn) = (RawFormat::Memory, OnTurn::Keeps);
     }
     // 絵ごとに替えた解像度も入れ替わる
     if turn.swaps()

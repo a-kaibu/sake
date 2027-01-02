@@ -14,6 +14,7 @@ use sake_ordered::BTreeSet;
 
 use super::*;
 use crate::cases::GdiplusCase;
+use crate::image::sheets::OnTurn;
 use crate::image::create::{Create, CreateFromGraphics, Dispose, Discarded, create_from_gdi_dib};
 use crate::image::leave::{Discard, leave, share};
 use crate::image::raw::{get_image_bounds, get_raw_format};
@@ -68,7 +69,7 @@ proptest! {
         let palette = Palette { flags, colors: colors.clone() };
         let all = [RawFormat::Memory, RawFormat::Bmp, RawFormat::Jpeg, RawFormat::Png, RawFormat::Gif];
         let raw = all.get(which_raw).copied().unwrap_or_default();
-        let held = Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, block: Some(0), flags: format.image_flags(), source: None, raw, written: false, resolution: Resolution::SCREEN, animation: None, cached: false, selected: false };
+        let held = Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, block: Some(0), flags: format.image_flags(), source: None, raw, written: false, resolution: Resolution::SCREEN, on_turn: OnTurn::Keeps, animation: None, cached: false, selected: false };
         let mut sheets = Sheets::default();
         sheets.held.insert(3, held);
         let mut world = World { graphics: BTreeMap::new(), running: true, pixels: BTreeSet::new(), made: 0, images: BTreeMap::from([(9, Image::of(3))]), sheets, memory: Mapped::new(&[7; PLACES]) };
@@ -116,9 +117,9 @@ proptest! {
             prop_assert_eq!(get_image_palette(world.state(), (image, out, DataLength(size.wrapping_add(4)))), Ok(status(Status::InvalidParameter)));
         }
 
-        prop_assert_eq!(clone_image(world.state(), (image, Va::new(0))), Ok(status(Status::InvalidParameter)));
-        prop_assert_eq!(clone_image(world.state(), (GpImage(0), out)), Ok(status(Status::InvalidParameter)));
-        prop_assert_eq!(clone_image(world.state(), (image, out)), Ok(status(Status::Ok)));
+        prop_assert_eq!(clone_image(world.state(), (image, HandleOut::narrow(Va::new(0)))), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(clone_image(world.state(), (GpImage(0), HandleOut::narrow(out))), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(clone_image(world.state(), (image, HandleOut::narrow(out))), Ok(status(Status::Ok)));
         let copy = world.told(0);
         prop_assert_eq!(copy.and_then(|handle| world.images.get(&handle).copied()), Some(Image::of(3)));
         prop_assert_eq!(world.sheets.held.get(&3).map(|sheet| sheet.users), Some(2));
@@ -126,8 +127,8 @@ proptest! {
 }
 
 /// 幅と高さ 3 の 32ARGB の絵を作る引数。
-fn three(scan0: u32) -> (Extent, Extent, DataLength, Number, Va, Va) {
-    (Extent(3), Extent(3), DataLength(12), Number(0x0026_200a), Va::new(scan0), Va::new(BASE))
+fn three(scan0: u32) -> (Extent, Extent, DataLength, Number, Va, HandleOut) {
+    (Extent(3), Extent(3), DataLength(12), Number(0x0026_200a), Va::new(scan0), HandleOut::narrow(Va::new(BASE)))
 }
 
 proptest! {
@@ -184,7 +185,7 @@ proptest! {
     #[test]
     fn a_bitmap_is_refused_in_order(width in -2_i32..3, height in -2_i32..3, stride in 0_u32..9, scan0 in 0_u32..2, code in prop_oneof![Just(0x0026_200a_u32), Just(7_u32)]) {
         let mut world = World { graphics: BTreeMap::new(), running: true, pixels: BTreeSet::new(), made: 0, images: BTreeMap::new(), sheets: Sheets::default(), memory: Mapped::new(&[7; PLACES]) };
-        let args = (Extent(width), Extent(height), DataLength(stride), Number(code), Va::new(scan0.wrapping_mul(0x4000)), Va::new(BASE));
+        let args = (Extent(width), Extent(height), DataLength(stride), Number(code), Va::new(scan0.wrapping_mul(0x4000)), HandleOut::narrow(Va::new(BASE)));
         let step = <Create as Operation>::start(world.state(), args);
         let invalid = Ok(Step::Done(status(Status::InvalidParameter)));
         if scan0 != 0 && stride == 0 {
@@ -209,9 +210,9 @@ proptest! {
     fn a_bitmap_is_made_for_a_graphics(width in 0_i32..3, height in 0_i32..3, block in 0x9000_u32..0xa000) {
         let mut world = World { graphics: BTreeMap::from([(1, Graphics::on(Target::Image(1)))]), running: true, pixels: BTreeSet::new(), made: 0, images: BTreeMap::new(), sheets: Sheets::default(), memory: Mapped::new(&[7; PLACES]) };
         let size = (Extent(width), Extent(height));
-        let out = Va::new(BASE);
+        let out = HandleOut::narrow(Va::new(BASE));
         let invalid = Ok(Step::Done(status(Status::InvalidParameter)));
-        for (graphics, to) in [(1, Va::new(0)), (0, out)] {
+        for (graphics, to) in [(1, HandleOut::narrow(Va::new(0))), (0, out)] {
             prop_assert_eq!(<CreateFromGraphics as Operation>::start(world.state(), (size.0, size.1, GpGraphics(graphics), to)), invalid.clone());
         }
         let step = <CreateFromGraphics as Operation>::start(world.state(), (size.0, size.1, GpGraphics(1), out));
@@ -237,7 +238,7 @@ proptest! {
         header.resize(PLACES, 0);
         let mut world = World { graphics: BTreeMap::new(), running, pixels: BTreeSet::new(), made: 0, images: BTreeMap::new(), sheets: Sheets::default(), memory: Mapped::new(&header) };
         let out = Va::new(BASE.wrapping_add(0x40));
-        let answered = create_from_gdi_dib(world.state(), (Va::new(BASE), Va::new(0x4000), out));
+        let answered = create_from_gdi_dib(world.state(), (Va::new(BASE), Va::new(0x4000), HandleOut::narrow(out)));
         let expected = if !running {
             Status::NotInitialized
         } else if width == 0 || height == 0 {

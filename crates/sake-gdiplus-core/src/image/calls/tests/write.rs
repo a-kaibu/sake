@@ -4,6 +4,7 @@ use sake_gdiplus_rules::pixel::convert::color_of;
 use sake_winapi::args::{Color, Coord};
 
 use super::*;
+use crate::image::sheets::OnTurn;
 use crate::image::pixel::{PutPixel, SetPalette, get_pixel};
 
 /// 画素の置き場所と、確保される置き場所。
@@ -15,7 +16,7 @@ pub(super) fn world(users: u32, busy: Status, lent: bool) -> Option<World> {
     let format = PixelFormat::of(0x0026_200a)?;
     let plane = Plane { format, width: 3, height: 3, stride: 12, scan0: PIXELS };
     let loan = lent.then_some(Loan { x: 0, y: 0, height: 1 });
-    let held = Sheet { plane, palette: Palette::default(), loan, busy, users, block: None, flags: plane.format.image_flags(), source: None, raw: RawFormat::Memory, written: false, resolution: Resolution::of_meters([2835, 2835]), animation: None, cached: false, selected: false };
+    let held = Sheet { plane, palette: Palette::default(), loan, busy, users, block: None, flags: plane.format.image_flags(), source: None, raw: RawFormat::Memory, written: false, resolution: Resolution::of_meters([2835, 2835]), on_turn: OnTurn::Keeps, animation: None, cached: false, selected: false };
     let mut sheets = Sheets::default();
     sheets.held.insert(0, held);
     sheets.made = 1;

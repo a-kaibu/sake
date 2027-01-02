@@ -17,6 +17,7 @@ use crate::cases::GdiplusCase;
 use crate::image::calls::{State, keyed};
 use crate::image::create::{MOST_SIDE, owned_size};
 use crate::image::leave::{Discard, leave, lost};
+use crate::image::sheets::OnTurn;
 use crate::image::lock::{Blocking, blocked, lend, writing};
 use crate::objects::{answer, held};
 
@@ -156,6 +157,8 @@ pub(crate) struct Taken {
     palette: Palette,
     /// 解像度。
     pub(crate) resolution: Resolution,
+    /// 回した後の解像度。
+    pub(crate) on_turn: OnTurn,
     /// `GdipGetImageFlags` の答え。
     flags: u32,
     /// GIF の持ち物。
@@ -196,14 +199,14 @@ pub(crate) fn take(state: &mut State<'_>, image: u32, reply: Option<Vec<u32>>) -
     };
     let Some(sheet) = state.sheets.held.get(&shared) else { return Err(Halt::Broken(lost())) };
     let animated = sheet.animation.clone().map(|animation| Animated { animation, raw: sheet.raw, written: sheet.written, selected: sheet.selected, cached: sheet.cached });
-    Ok(Ok(Taken { block, shared, plane: sheet.plane, palette: sheet.palette.clone(), resolution: sheet.resolution, flags: sheet.flags, animated }))
+    Ok(Ok(Taken { block, shared, plane: sheet.plane, palette: sheet.palette.clone(), resolution: sheet.resolution, on_turn: sheet.on_turn, flags: sheet.flags, animated }))
 }
 
 /// 書き終えた画素 `plane` (解像度 `resolution`、印 `flags`) へ絵 `image` を移して、元の画素を手放す。番号と、手放した画素の後始末の頼みを返す。
 pub(crate) fn adopt(state: &mut State<'_>, image: u32, taken: &Taken, (plane, resolution, flags): (Plane, Resolution, u32)) -> Result<(u32, Option<Discard>), Halt> {
     let Some(key) = state.sheets.add(plane, taken.palette.clone(), true) else { return Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())) };
     if let Some(sheet) = state.sheets.held.get_mut(&key) {
-        (sheet.resolution, sheet.flags) = (resolution, flags);
+        (sheet.resolution, sheet.on_turn, sheet.flags) = (resolution, taken.on_turn, flags);
         if let Some(animated) = &taken.animated {
             sheet.animation = Some(animated.animation.clone());
             (sheet.raw, sheet.written, sheet.selected, sheet.cached) = (animated.raw, animated.written, animated.selected, animated.cached);
