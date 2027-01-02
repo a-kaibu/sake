@@ -94,7 +94,7 @@ proptest! {
         prop_assert_eq!(nearest(&exports, at), expected);
     }
 
-    /// SymFromAddr、SymGetLineFromAddr64、SymFunctionTableAccess64 の答えは、像を作った値を順に調べた答えと同じ。
+    /// SymFromAddr、SymGetSymFromAddr64、SymGetLineFromAddr64、SymFunctionTableAccess64 の答えは、像を作った値を順に調べた答えと同じ。
     #[test]
     fn the_queries_answer_from_the_image(
         exports in prop::collection::vec(0x600..0xF00_u32, 1..8),
@@ -121,6 +121,16 @@ proptest! {
         prop_assert_eq!(answer.value, u32::from(found.is_some()));
         if let Some(rva) = found {
             let [low] = state.heap.guest().words(Va::new(symbol.wrapping_add(56))).unwrap();
+            prop_assert_eq!(low, state.base.wrapping_add(rva));
+        }
+
+        // SymGetSymFromAddr64 は同じシンボルを IMAGEHLP_SYMBOL64 に書く。
+        let other = state.heap.take(64, true).unwrap().unwrap();
+        state.heap.guest().write_words(Va::new(other.wrapping_add(24)), &[16]).unwrap();
+        let answer = sym_get_sym_from_addr64(&mut state, (ME, address, Va::new(0), Va::new(other))).unwrap();
+        prop_assert_eq!(answer.value, u32::from(found.is_some()));
+        if let Some(rva) = found {
+            let [low] = state.heap.guest().words(Va::new(other.wrapping_add(8))).unwrap();
             prop_assert_eq!(low, state.base.wrapping_add(rva));
         }
 

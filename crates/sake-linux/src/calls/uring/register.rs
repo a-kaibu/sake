@@ -24,6 +24,8 @@ const NO_BUFFERS: u32 = 1;
 const FILES: u32 = 2;
 /// `IORING_UNREGISTER_FILES`。
 const NO_FILES: u32 = 3;
+/// `IORING_REGISTER_FILE_ALLOC_RANGE`。
+const ALLOC_RANGE: u32 = 25;
 /// `IORING_REGISTER_FILES_UPDATE`。
 const UPDATE_FILES: u32 = 6;
 /// `IORING_REGISTER_EVENTFD`。
@@ -62,6 +64,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FILES => self.register_files(number, argument, count),
             NO_FILES => self.unregister_files(number, argument, count),
             UPDATE_FILES => self.update_files(number, argument, count),
+            ALLOC_RANGE => self.restrict_allocation(number, argument, count),
             EVENTFD => self.register_eventfd(number, argument, count),
             NO_EVENTFD => self.unregister_eventfd(number, argument, count),
             pbuf::REGISTER | pbuf::UNREGISTER | pbuf::STATUS => self.ring_buffer_ring(number, operation, argument, count),

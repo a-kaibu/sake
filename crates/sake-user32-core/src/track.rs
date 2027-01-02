@@ -15,6 +15,7 @@
 
 mod items;
 mod keys;
+mod looping;
 mod model;
 mod owner;
 mod spot;
@@ -27,6 +28,7 @@ use sake_save::Save;
 use self::items::{Way, item_at, neighbour};
 use self::walk::{Below, Release};
 
+pub use self::looping::{Looped, Pointer, looped, virtual_key};
 pub use self::model::{Chosen, Effect, Event, Item, Key, MenuId, Menus, Pick, Root, Slot, Spot, Start, Unmeasured};
 pub use self::owner::{Finished, Told, Tracked, finished};
 pub use self::spot::{Opened, spot};

@@ -1,5 +1,6 @@
 //! 要求の欄の読みと、受け付けるときの判断。
 
+use crate::uring::Closing;
 use proptest::prelude::*;
 
 use super::index;
@@ -13,7 +14,7 @@ const HELD: [u8; 32] = [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 1
 #[test]
 fn a_quiet_repeating_accept_is_performed() {
     let entry = Entry { opcode: 13, flags: 68, priority: 1, descriptor: -1, offset: 0, address: 0, length: 0, operation_flags: 0, user_data: 5, buffer_index: 0, personality: 0, file_index: 0 };
-    let operation = Operation::Accept { descriptor: -1, at: 0, size: 0, flags: 0, repeating: true };
+    let operation = Operation::Accept { descriptor: -1, at: 0, size: 0, flags: 0, repeating: true, into: None };
     assert_eq!(judge(&entry), Verdict::Perform { operation, user_data: 5, quiet: true, fixed: false });
 }
 
@@ -102,7 +103,7 @@ proptest! {
             3 if priority != 0 || address != 0 || buffer_index != 0 || file_index != 0 || operation_flags > 1 => refused,
             3 => perform(Operation::Sync { descriptor: 7, ranged: offset.cast_signed() >= 0 }),
             19 if priority != 0 || offset != 0 || address != 0 || length != 0 || operation_flags != 0 || buffer_index != 0 || file_index != 0 => refused,
-            19 => perform(Operation::Close { descriptor: 7 }),
+            19 => perform(Operation::Close { target: Closing::Descriptor(7) }),
             _ if priority != 0 && priority < 0x2000 => refused,
             _ if priority != 0 || (operation_flags != 0 && operation_flags < 0x20) => Verdict::Unheld(opcode),
             _ => perform(Operation::Transfer {

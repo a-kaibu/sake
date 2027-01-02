@@ -160,6 +160,8 @@ impl Descriptors {
 /// 開いたものの全ての表。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Table {
+    /// 次に開くものを見えない番号に置くか。
+    diverted: bool,
     descriptions: BTreeMap<u64, Description>,
     /// 開いたものの持つ、内容の写し。
     kept: BTreeMap<u64, Vec<u8>>,
