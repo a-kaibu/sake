@@ -97,8 +97,8 @@ pub const fn choose(asked: Asked) -> Choice {
     }
 }
 
-/// 作るソケットのハンドルを子のプロセスが継ぐか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// ソケットを作ったときに決まる、ハンドルを子のプロセスが継ぐか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Inheritance {
     /// 継ぐ (`socket` の作るもの)。
     Inherited,

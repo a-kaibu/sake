@@ -15,7 +15,7 @@ use super::waiting::{Call, Next, Waiting};
 use super::{Opened, answered, done, error_of_denied, failed, put_name, told, too_short};
 use crate::cases::Ws2_32Case;
 use crate::inet::Transport;
-use crate::socket::Family;
+use crate::socket::{Family, Inheritance};
 use crate::winsock::stream::{Connected, Dial, Failure};
 
 blocking!(
@@ -109,14 +109,13 @@ pub(super) fn accepting(state: &mut Blocking<'_>, key: SocketKey, (name, length)
         return Ok(Tried::done(failed(WinError::WSA_FAULT)));
     }
     let listening = state.winsock.entry(key)?;
-    let (kind, nonblocking, listened) = (listening.kind, listening.nonblocking, listening.handle());
+    let (kind, nonblocking, inheritance) = (listening.kind, listening.nonblocking, listening.inheritance);
     let serial = state.winsock.table.serial().ok_or(Halt::Refused(Ws2_32Case::SocketsExhausted.into()))?;
     let made = SocketKey(serial);
     let handle = state.winsock.handles.insert(Object::Socket(made)).ok_or(Halt::Exhausted(kome::Resource::Objects))?;
-    // 受け付けたソケットは、待ち受けの継ぎ方を引き継ぐ。
-    let inherited = state.winsock.handles.inherited(listened) == Some(true);
-    state.winsock.handles.set_inherited(handle, inherited);
-    state.winsock.table.add(made, handle, (kind, family));
+    // 受け付けたソケットは、待ち受けを作ったときの継ぎ方を引き継ぐ。
+    state.winsock.handles.set_inherited(handle, inheritance == Inheritance::Inherited);
+    state.winsock.table.add(made, handle, (kind, family, inheritance));
     state.winsock.entry(made)?.nonblocking = nonblocking;
     let owned = state.winsock.owner(made);
     let machine = &mut *state.winsock.machine;

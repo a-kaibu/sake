@@ -59,14 +59,8 @@ pub struct Socket<H> {
     pub nonblocking: bool,
     /// 番地の家族。
     pub family: Family,
-}
-
-impl<H: Copy> Socket<H> {
-    /// このソケットのハンドル。
-    #[must_use]
-    pub const fn handle(&self) -> H {
-        self.handle
-    }
+    /// 作ったときの継ぎ方 (受け付けたソケットが引き継ぐ。ハンドルの旗を後で変えても変わらない)。
+    pub inheritance: Inheritance,
 }
 
 /// ある番号のハンドルがいま指している物。
@@ -137,12 +131,12 @@ impl<H: Copy + PartialEq, K: Copy + Ord> Sockets<H, K> {
     ///
     /// # 契約
     /// - 後: 覚えが一つ増え、次の通し番号が一つ進む。同じ番号の前の覚え (CloseHandle で閉じたソケット) は消える (guest/winbind.golden の closed by CloseHandle) @test(sake_net_core socket::tests::the_table_matches_the_model)
-    pub fn add(&mut self, key: K, handle: H, (kind, family): (Kind, Family)) {
+    pub fn add(&mut self, key: K, handle: H, (kind, family, inheritance): (Kind, Family, Inheritance)) {
         let stale = self.entries.iter().find(|(_, socket)| socket.handle == handle).map(|(old, _)| *old);
         if let Some(old) = stale {
             self.entries.remove(&old);
         }
-        self.entries.insert(key, Socket { handle, kind, nonblocking: false, family });
+        self.entries.insert(key, Socket { handle, kind, nonblocking: false, family, inheritance });
         self.next = self.next.saturating_add(1);
     }
 

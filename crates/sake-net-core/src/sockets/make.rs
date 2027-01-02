@@ -75,13 +75,13 @@ fn chosen(winsock: &Winsock<'_>, asked: Asked) -> Result<Result<Kind, WinError>,
 }
 
 /// ソケットを作って、そのハンドルを返す。
-fn made<M: Marks>(state: &mut Making<'_, M>, shape: (Kind, Family), inheritance: Inheritance) -> Result<Answer, Halt> {
+fn made<M: Marks>(state: &mut Making<'_, M>, (kind, family): (Kind, Family), inheritance: Inheritance) -> Result<Answer, Halt> {
     let winsock = &mut state.winsock;
     let serial = winsock.table.serial().ok_or(Halt::Refused(Ws2_32Case::SocketsExhausted.into()))?;
     let key = SocketKey(serial);
     let handle = winsock.handles.insert(Object::Socket(key)).ok_or(Halt::Exhausted(kome::Resource::Objects))?;
     winsock.handles.set_inherited(handle, inheritance == Inheritance::Inherited);
-    winsock.table.add(key, handle, shape);
+    winsock.table.add(key, handle, (kind, family, inheritance));
     state.marks.socket_made();
     Ok(Answer::fail(WinError::SUCCESS, handle.0))
 }
