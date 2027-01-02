@@ -2,38 +2,25 @@
  * 画素の段で読むバッファ (型のある・構造の・生の) と、その大きさの問い (bufinfo)。装置は「Microsoft Basic Render Driver」。
 */
 #include "d3d11paint.h"
+#include "d3d11bufread_shaders.h"
 
-IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR name);
-IMPORT void *WINAPI GetProcAddress(HANDLE module, LPCSTR name);
+typedef struct {
+    const char *name;
+    const DWORD *code;
+    DWORD size;
+} PIXEL;
 
-typedef DWORD(WINAPI *COMPILE)(const void *source, DWORD size, const char *name, const void *defines, void *include, const char *entry, const char *target, DWORD flags, DWORD more, void **code, void **errors);
-typedef void *(WINAPI *BLOB_DATA)(void *blob);
-typedef DWORD(WINAPI *BLOB_SIZE)(void *blob);
-
-static const char SOURCE[] =
-    "struct PAIR { float2 first; uint second; };\n"
-    "Buffer<float4> t : register(t0); Buffer<uint4> u : register(t1); StructuredBuffer<PAIR> r : register(t2); ByteAddressBuffer b : register(t3); Buffer<int4> s : register(t4);\n"
-    "struct IN { float4 p : SV_Position; float4 a : TEXCOORD0; };\n"
-    "int at(IN i) { return int(i.p.x) + int(i.p.y) * 8 - 3; }\n"
-    "float4 typed_(IN i) : SV_Target { return t.Load(at(i)); }\n"
-    "float4 swizzled_(IN i) : SV_Target { return t[at(i)].wzyx; }\n"
-    "float4 whole_(IN i) : SV_Target { return asfloat(u.Load(at(i))); }\n"
-    "float4 signed_(IN i) : SV_Target { return asfloat(s.Load(at(i))); }\n"
-    "float4 pair_(IN i) : SV_Target { PAIR p = r[at(i)]; return asfloat(uint4(asuint(p.first), p.second, asuint(p.first.y))); }\n"
-    "float4 raw_(IN i) : SV_Target { return asfloat(b.Load4(at(i) * 4)); }\n"
-    "float4 byte_(IN i) : SV_Target { return asfloat(uint4(b.Load(at(i) * 4 + 4), b.Load2(at(i) * 8), 7)); }\n"
-    "float4 count_(IN i) : SV_Target { uint a, c, d, e, f; t.GetDimensions(a); u.GetDimensions(c); r.GetDimensions(d, e); b.GetDimensions(f); return asfloat(uint4(a + c * 256, d, e, f)); }\n"
-    "float4 signedcount_(IN i) : SV_Target { uint a; s.GetDimensions(a); return asfloat(uint4(a, a * 2, 0, 1)); }\n";
-
-static const char *const PIXELS[] = {"typed_", "swizzled_", "whole_", "signed_", "pair_", "raw_", "byte_", "count_", "signedcount_"};
-static COMPILE compile;
-
-static const void *build(const char *entry, DWORD *size) {
-    void *code = NULL, *errors = NULL;
-    must(entry, compile(SOURCE, sizeof SOURCE - 1, NULL, NULL, NULL, entry, "ps_5_0", 0, 0, &code, &errors));
-    *size = SLOT(BLOB_SIZE, code, 4)(code);
-    return SLOT(BLOB_DATA, code, 3)(code);
-}
+static const PIXEL PIXELS[] = {
+    {"typed_", TYPED_CODE, sizeof TYPED_CODE},
+    {"swizzled_", SWIZZLED_CODE, sizeof SWIZZLED_CODE},
+    {"whole_", WHOLE_CODE, sizeof WHOLE_CODE},
+    {"signed_", SIGNED_CODE, sizeof SIGNED_CODE},
+    {"pair_", PAIR_CODE, sizeof PAIR_CODE},
+    {"raw_", RAW_CODE, sizeof RAW_CODE},
+    {"byte_", BYTE_CODE, sizeof BYTE_CODE},
+    {"count_", COUNT_CODE, sizeof COUNT_CODE},
+    {"signedcount_", SIGNEDCOUNT_CODE, sizeof SIGNEDCOUNT_CODE},
+};
 
 static void *filled(DWORD size, DWORD misc, DWORD stride, const void *words) {
     DWORD desc[6] = {size, USAGE_DEFAULT, BIND_SRV, 0, misc, stride};
@@ -58,12 +45,9 @@ void entry(void) {
     static DWORD words[1024];
     TARGET into;
     void *data, *pairs, *bytes, *views[5], *none[5] = {NULL, NULL, NULL, NULL, NULL};
-    DWORD at, format, shown, size;
-    HANDLE library;
+    DWORD at, format, shown;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     open_paint();
-    library = LoadLibraryA("d3dcompiler_47.dll");
-    compile = (COMPILE)GetProcAddress(library, "D3DCompile");
     for (at = 0; at < MANY(words); at++) {
         words[at] = next() ^ (next() << 16);
     }
@@ -89,11 +73,10 @@ void entry(void) {
             put_value("format", format);
             done();
             for (at = 0; at < MANY(PIXELS); at++) {
-                const void *code = build(PIXELS[at], &size);
-                use(shader(code, size));
+                use(shader(PIXELS[at].code, PIXELS[at].size));
                 clear(&into, 9, 9, 9, 9);
                 whole(0.5f, -0.31f, -0.17f, 1.29f, 1.43f, 0, 0);
-                show(PIXELS[at], &into, 1);
+                show(PIXELS[at].name, &into, 0);
             }
         }
     }
