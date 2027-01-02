@@ -165,6 +165,8 @@ pub enum Draw<B> {
     Bitmap(Point<i64>, B),
     /// 左上の点と、文字のバイトと、色と、画素の決め方。
     Text(Point<i64>, Vec<u8>, Ink, Smoothing),
+    /// これより後の全てを、矩形の中だけに描く。
+    Within(Area),
 }
 
 /// 箱の辺。
