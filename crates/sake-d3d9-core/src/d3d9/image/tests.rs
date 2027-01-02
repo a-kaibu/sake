@@ -1,7 +1,9 @@
 use proptest::prelude::*;
 use sake_gdi32_core::dc::{Hgdi, Lent};
+use sake_raster::geom::Size;
 use sake_winapi::guest::Va;
 
+use super::window::Frame;
 use super::{Hold, Image, Pixels};
 use crate::d3d9::surface::Shape;
 
@@ -59,5 +61,18 @@ proptest! {
         prop_assert_eq!(image.memory(), None);
         prop_assert_eq!(image.covers(shape(w, h)), samples == 0 && width >= w && height >= h);
         prop_assert_eq!(image.desc(), image.shape.desc([samples, quality]));
+    }
+}
+
+proptest! {
+    /// 窓の行は 4 × 幅以上の一番小さい 8 の倍数のバイトで、全ての行が入る。
+    #[test]
+    fn a_window_keeps_every_row(width in 1u32..0x4000, height in 1u32..0x4000) {
+        let line = u64::from(width).saturating_mul(4);
+        let pitch = line.div_ceil(8).saturating_mul(8);
+        let whole = pitch.saturating_mul(u64::from(height));
+        let frame = Frame::of(Size { width, height });
+        prop_assert_eq!(frame.map(|frame| u64::from(frame.pitch)), u32::try_from(whole).ok().map(|_| pitch));
+        prop_assert_eq!(frame.map(|frame| u64::from(frame.bytes())), u32::try_from(whole).ok().map(u64::from));
     }
 }

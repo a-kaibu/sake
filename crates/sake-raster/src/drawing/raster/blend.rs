@@ -1,5 +1,6 @@
 //! 画素の色の混ぜと、アルファの試験。
 
+use sake_save::Save;
 use super::*;
 
 /// 元のアルファ `alpha` (1 が全て) が、アルファの試験の下限 `floor` に足りるか。
@@ -75,7 +76,7 @@ pub(in crate::drawing) fn nearest_byte(share: f32) -> u8 {
 }
 
 /// 描く先との混ぜ方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Blend {
     /// 元の色で置き換える。
     Replace,

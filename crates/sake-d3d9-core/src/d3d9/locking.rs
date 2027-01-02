@@ -16,15 +16,15 @@ use super::calling::{Calling, raise_words, read_words, refused, write_words};
 use super::cases::D3d9Case;
 use super::image::Hold;
 use super::lookup::{image, texture, texture_mut};
-use super::object::{Kind, Private};
 use super::sizes::Array;
 use self::spot::Spot;
+use super::image::window::Opening;
 use super::texture::{Numbers, Place};
-use crate::common::table::Table;
 use crate::common::{D3D_OK, INVALIDCALL};
 
 pub mod spot;
 pub mod volume;
+mod window;
 #[cfg(test)]
 mod tests;
 
@@ -57,7 +57,7 @@ const fn keeps_clean(flags: u32) -> bool {
 /// 面を Lock し、D3DLOCKED_RECT (行の幅と左上の画素の番地) を `out` に書く。
 ///
 /// # 契約
-/// - 拒む: 面でない、Lock できる描く先の面、測っていない旗、左上が面の外の矩形、読めない矩形なら止まる
+/// - 拒む: 面でない、Lock できる深度の面、測っていない旗、左上が面の外の矩形、読めない矩形なら止まる
 /// - 後: 書けない出力先ならアクセス違反の例外で、面は変わらない。D3D_OK なら面は Lock され、`out` は行の幅と `rect` の左上の画素の番地。READONLY も NO_DIRTY_UPDATE も無ければその矩形が汚れる。INVALIDCALL なら面は変わらない @test(tests::a_lock_hands_out_the_corner) @test(tests::a_write_lock_soils_the_largest_level)
 /// - 順序: `out` に書いてから Lock した印を付ける
 fn lock(state: Calling<'_>, spot: Spot, (out, rect, flags): (Va, Va, u32)) -> Result<Answer, Halt> {
@@ -66,8 +66,11 @@ fn lock(state: Calling<'_>, spot: Spot, (out, rect, flags): (Va, Va, u32)) -> Re
     if !image.idle() {
         return Ok(Answer::new(INVALIDCALL));
     }
+    if let Opening::Window(base) = image.opening {
+        return window::lock(Calling { objects, guest }, spot, base, (out, rect, flags));
+    }
     let Some(base) = image.memory() else {
-        if image.lockable {
+        if image.opening == Opening::Depth {
             return Err(refused(D3d9Case::LockTarget));
         }
         raise_words(&mut guest, out, &[0, 0])?;
@@ -92,12 +95,16 @@ fn lock(state: Calling<'_>, spot: Spot, (out, rect, flags): (Va, Va, u32)) -> Re
     Ok(Answer::new(D3D_OK))
 }
 
-/// 面の Lock を解く。Lock していなくても D3D_OK。貸した DC は変わらない。
+/// 面の Lock を解く。窓を見せる面の他は、Lock していなくても D3D_OK。貸した DC は変わらない。
 ///
 /// # 契約
 /// - 拒む: 面でなければ止まる
 /// - 後: 面は Lock していない @test(tests::a_lock_hands_out_the_corner)
-fn unlock(objects: &mut Table<Kind, Private>, spot: Spot) -> Result<Answer, Halt> {
+fn unlock(state: Calling<'_>, spot: Spot) -> Result<Answer, Halt> {
+    let Calling { objects, guest } = state;
+    if let Opening::Window(base) = spot.image(objects)?.opening {
+        return window::unlock(Calling { objects, guest }, spot, base);
+    }
     spot.image_mut(objects)?.release_lock();
     Ok(Answer::new(D3D_OK))
 }
@@ -139,7 +146,7 @@ pub fn lock_surface(state: Calling<'_>, (this, out, rect, flags): (ComObject, Va
 /// - 拒む: 面でなければ止まる
 /// - 後: 面は Lock していない @test(tests::a_lock_hands_out_the_corner)
 pub fn unlock_surface(state: Calling<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> {
-    unlock(state.objects, Spot::Surface(this.0))
+    unlock(state, Spot::Surface(this.0))
 }
 
 /// テクスチャ `this` の場所 `place` の段の Lock。
@@ -159,9 +166,9 @@ fn lock_level(state: Calling<'_>, this: u32, place: Place, args: (Va, Va, u32)) 
 /// # 契約
 /// - 拒む: テクスチャでなければ止まる
 /// - 後: 面か段が無ければ INVALIDCALL、在れば段は Lock していない @test(tests::a_missing_level_is_refused)
-fn unlock_level(objects: &mut Table<Kind, Private>, this: u32, place: Place) -> Result<Answer, Halt> {
-    match texture(objects, this)?.level(place) {
-        Some(_) => unlock(objects, Spot::Level(this, place)),
+fn unlock_level(state: Calling<'_>, this: u32, place: Place) -> Result<Answer, Halt> {
+    match texture(state.objects, this)?.level(place) {
+        Some(_) => unlock(state, Spot::Level(this, place)),
         None => Ok(Answer::new(INVALIDCALL)),
     }
 }
@@ -181,7 +188,7 @@ pub fn lock_texture(state: Calling<'_>, (this, level, out, rect, flags): (ComObj
 /// - 拒む: テクスチャでなければ止まる
 /// - 後: 段 `level` の [`unlock_level`] @test(tests::a_missing_level_is_refused)
 pub fn unlock_texture(state: Calling<'_>, (this, level): (ComObject, Index)) -> Result<Answer, Halt> {
-    unlock_level(state.objects, this.0, Place::of(Numbers { face: 0, level: level.0 }))
+    unlock_level(state, this.0, Place::of(Numbers { face: 0, level: level.0 }))
 }
 
 /// IDirect3DCubeTexture9::LockRect。
@@ -199,7 +206,7 @@ pub fn lock_cube(state: Calling<'_>, (this, face, level, out, rect, flags): (Com
 /// - 拒む: テクスチャでなければ止まる
 /// - 後: 面 `face` の段 `level` の [`unlock_level`] @test(tests::a_missing_level_is_refused)
 pub fn unlock_cube(state: Calling<'_>, (this, face, level): (ComObject, ValueType, Index)) -> Result<Answer, Halt> {
-    unlock_level(state.objects, this.0, Place::of(Numbers { face: face.0, level: level.0 }))
+    unlock_level(state, this.0, Place::of(Numbers { face: face.0, level: level.0 }))
 }
 
 /// 場所 `place` (一番大きい段) の、番地 `rect` の矩形を汚す。AddDirtyRect の本体。

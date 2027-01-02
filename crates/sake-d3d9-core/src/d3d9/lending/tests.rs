@@ -31,8 +31,8 @@ fn get(world: &mut World, out: u32, dc: u32) -> Result<Answer, sake_winapi::step
 fn release(world: &mut World, dc: u32) -> (Option<u32>, Answer) {
     match ReleaseSurfaceDc::start(world.lent(), (ComObject(SURFACE), Hdc(dc))).expect("面") {
         Step::Done(answer) => (None, answer),
-        Step::Ask(ask, ()) => {
-            let Step::Done(answer) = ReleaseSurfaceDc::resume(world.lent(), (), ()).expect("続き") else {
+        Step::Ask(ask, this) => {
+            let Step::Done(answer) = ReleaseSurfaceDc::resume(world.lent(), this, ()).expect("続き") else {
                 panic!("頼みは一つ");
             };
             (Some(ask.0.handle()), answer)
