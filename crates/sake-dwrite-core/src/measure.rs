@@ -133,7 +133,8 @@ impl Snap {
     /// em の単位 `unit` の書体の `pixels` 画素の大きさ。0 に近い大きさ ([`SMALLEST`]) と無限大は合わせないので `None`。
     fn new(unit: u16, pixels: f32) -> Option<Snap> {
         let scale = f32::from(unit) / pixels;
-        (pixels >= SMALLEST && scale != 0.0).then_some(Snap { scale })
+        // 非数の大きさは合わせる側に残り、全ての値が 0 になる (guest/dwedge)。
+        if pixels < SMALLEST || scale == 0.0 { None } else { Some(Snap { scale }) }
     }
 
     /// 画素の数 `count` の em の単位の数。32 ビットの整数に収まらない値と NaN は 0。
