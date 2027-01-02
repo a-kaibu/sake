@@ -19599,14 +19599,14 @@ codepage = 1252
 
 [[guest]]
 name = "classdefaults"
-about = "一時の計測 (`guest/classdefaults.c`)。"
+about = "Windows が元から持つ Classes のキーの値と子 (`guest/classdefaults.c`)。"
 golden = true
 exit = 42
 codepage = 1252
 
 [[guest]]
 name = "x64classdefaults"
-about = "一時の計測の x64 版 (`guest/x64classdefaults.c`)。"
+about = "classdefaults を x64 で (`guest/x64classdefaults.c`)。"
 golden = true
 exit = 42
 codepage = 1252

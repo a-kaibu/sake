@@ -1,5 +1,5 @@
 /*
- * 一時の計測: Windows が元から持つ HKLM\Software\Classes のキーの中身を下まで全部書く。
+ * Windows が元から持つキー (拡張子・ProgID・よく使う CLSID) の値と子を、HKEY_CLASSES_ROOT から下まで全部書く。
  */
 #include "win.h"
 #include "out.h"
@@ -9,7 +9,7 @@ IMPORT LONG WINAPI RegCloseKey(HANDLE key);
 IMPORT LONG WINAPI RegEnumKeyExA(HANDLE key, DWORD index, char *name, DWORD *size, DWORD *reserved, char *class_name, DWORD *class_size, void *time);
 IMPORT LONG WINAPI RegEnumValueA(HANDLE key, DWORD index, char *name, DWORD *size, DWORD *reserved, DWORD *type, unsigned char *data, DWORD *data_size);
 
-#define HKLM ((HANDLE)(__INTPTR_TYPE__)(int)0x80000002u)
+#define HKCR ((HANDLE)(__INTPTR_TYPE__)(int)0x80000000u)
 
 static char path[1024];
 static unsigned char data[4096];
@@ -72,14 +72,24 @@ static void dumped(HANDLE key, int length, int depth) {
 }
 
 static const char *const roots[] = {
-    ".txt", ".exe", ".lnk", ".bat", ".cmd", ".com", ".dll", ".ini", ".log", ".inf", ".xml", ".htm", ".html", ".jpg", ".jpeg", ".png",
-    ".bmp", ".gif", ".ico", ".zip", ".wav", ".mp3", ".mp4", ".avi", ".pdf", ".rtf", ".url", ".chm", ".hlp", ".msi", ".reg", ".sys",
-    "txtfile", "exefile", "lnkfile", "batfile", "cmdfile", "comfile", "dllfile", "inifile", "inffile", "xmlfile", "htmlfile",
-    "jpegfile", "pngfile", "giffile", "Paint.Picture", "icofile", "regfile", "InternetShortcut", "Msi.Package", "chm.file",
-    "*", "AllFilesystemObjects", "Directory", "Folder", "Drive", "Unknown", "SystemFileAssociations\\text", "SystemFileAssociations\\image",
-    "MIME\\Database\\Content Type\\text/plain", "MIME\\Database\\Content Type\\image/png", "MIME\\Database\\Content Type\\text/html",
-    "CLSID\\{20D04FE0-3AEA-1069-A2D8-08002B30309D}", "CLSID\\{645FF040-5081-101B-9F08-00AA002F954E}",
-    "CLSID\\{00021401-0000-0000-C000-000000000046}", "CLSID\\{0000002F-0000-0000-C000-000000000046}",
+    ".txt",
+    ".exe",
+    ".lnk",
+    ".bat",
+    ".cmd",
+    ".com",
+    ".url",
+    ".reg",
+    "txtfile",
+    "exefile",
+    "lnkfile",
+    "batfile",
+    "InternetShortcut",
+    "MIME\\Database\\Content Type\\text/plain",
+    "CLSID\\{20D04FE0-3AEA-1069-A2D8-08002B30309D}",
+    "CLSID\\{645FF040-5081-101B-9F08-00AA002F954E}",
+    "CLSID\\{00021401-0000-0000-C000-000000000046}",
+    ".sakeprobe_none",
 };
 
 void entry(void) {
@@ -87,20 +97,13 @@ void entry(void) {
     out = GetStdHandle((DWORD)-11);
     for (r = 0; r < sizeof(roots) / sizeof(roots[0]); r++) {
         HANDLE key = 0;
-        int n = 0, k;
-        const char *classes = "Software\\Classes\\";
-        char full[256];
+        int k;
         LONG result;
-        for (k = 0; classes[k] != 0; k++) {
-            full[n++] = classes[k];
-        }
         for (k = 0; roots[r][k] != 0; k++) {
-            full[n++] = roots[r][k];
             path[k] = roots[r][k];
         }
-        full[n] = 0;
         path[k] = 0;
-        result = RegOpenKeyExA(HKLM, full, 0, 0x20019, &key);
+        result = RegOpenKeyExA(HKCR, path, 0, 0x20019, &key);
         put("R|");
         put(path);
         put("|");
