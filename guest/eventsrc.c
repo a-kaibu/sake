@@ -15,12 +15,12 @@ IMPORT BOOL WINAPI DeregisterEventSource(HANDLE log);
 
 #define MARK 1234u
 
-static char longer[40000];
+static char longer[70000];
 static const char *one[2];
 static const WCHAR *wide_one[2];
 static unsigned char blob[70000];
 static const char *many[300];
-static WCHAR wider[40000];
+static WCHAR wider[70000];
 
 static void told(const char *label, DWORD ok) {
     DWORD error = GetLastError();
@@ -43,6 +43,75 @@ static HANDLE open_a(const char *label, const char *server, const char *source) 
 static void report(const char *label, HANDLE log, WORD type, WORD count, DWORD size, const char **strings, void *data) {
     SetLastError(MARK);
     told(label, (DWORD)ReportEventA(log, type, 0, 0x100, NULL, count, size, strings, data));
+}
+
+static DWORD tell_length(const char *label, DWORD length) {
+    put(label);
+    put_hex(length);
+    return length;
+}
+
+/* `length` 字の文字列一つの報告。`wide` なら W 版。 */
+static DWORD report_long(HANDLE log, int wide, DWORD length, DWORD size) {
+    DWORD ok;
+    longer[length] = 0;
+    wider[length] = 0;
+    one[0] = longer;
+    wide_one[0] = wider;
+    SetLastError(MARK);
+    ok = wide ? (DWORD)ReportEventW(log, 4, 0, 0x100, NULL, 1, size, wide_one, blob)
+              : (DWORD)ReportEventA(log, 4, 0, 0x100, NULL, 1, size, one, blob);
+    longer[length] = 'x';
+    wider[length] = 'x';
+    return ok;
+}
+
+/* 成る一番長い文字列の字数。 */
+static DWORD longest(HANDLE log, int wide) {
+    DWORD low = 31840;
+    DWORD high = 32766;
+    while (high - low > 1) {
+        DWORD middle = (low + high) / 2;
+        if (report_long(log, wide, middle, 0)) {
+            low = middle;
+        } else {
+            high = middle;
+        }
+    }
+    return low;
+}
+
+static void lengths(HANDLE log) {
+    static const DWORD tried[] = {31840, 32000, 32765, 32768, 32769, 39999, 65534, 65535, 65536, 65537, 69999};
+    DWORD i;
+    int wide;
+    for (i = 0; i < 69999; i++) {
+        longer[i] = 'x';
+        wider[i] = 'x';
+    }
+    for (wide = 0; wide < 2; wide++) {
+        tell_length(wide ? "longest_w=" : "longest_a=", longest(log, wide));
+        put("\r\n");
+        for (i = 0; i < sizeof(tried) / sizeof(tried[0]); i++) {
+            DWORD ok;
+            tell_length(wide ? "w." : "a.", tried[i]);
+            ok = report_long(log, wide, tried[i], 0);
+            told("", ok);
+            tell_length(wide ? "w_null_log." : "a_null_log.", tried[i]);
+            ok = report_long(NULL, wide, tried[i], 0);
+            told("", ok);
+        }
+    }
+    for (i = 0; i < 4; i++) {
+        many[i] = longer;
+    }
+    longer[31000] = 0;
+    SetLastError(MARK);
+    told("two_long", (DWORD)ReportEventA(log, 4, 0, 0x100, NULL, 2, 0, many, NULL));
+    SetLastError(MARK);
+    told("four_long", (DWORD)ReportEventA(log, 4, 0, 0x100, NULL, 4, 0, many, NULL));
+    longer[31000] = 'x';
+    told("long_and_data", report_long(log, 0, 31000, 61440));
 }
 
 void entry(void) {
@@ -120,28 +189,7 @@ void entry(void) {
     report("count256", log, 4, 256, 0, many, NULL);
     report("count257", log, 4, 257, 0, many, NULL);
     report("count300", log, 4, 300, 0, many, NULL);
-    for (i = 0; i < 39999; i++) {
-        longer[i] = 'x';
-    }
-    longer[39999] = 0;
-    one[0] = longer;
-    report("chars_39999", log, 4, 1, 0, one, NULL);
-    longer[32766] = 0;
-    report("chars_32766", log, 4, 1, 0, one, NULL);
-    longer[32766] = 'x';
-    longer[32767] = 0;
-    report("chars_32767", log, 4, 1, 0, one, NULL);
-    for (i = 0; i < 39999; i++) {
-        wider[i] = 'x';
-    }
-    wide_one[0] = wider;
-    wider[32766] = 0;
-    SetLastError(MARK);
-    told("wide_32766", (DWORD)ReportEventW(log, 4, 0, 0x100, NULL, 1, 0, wide_one, NULL));
-    wider[32766] = 'x';
-    wider[32767] = 0;
-    SetLastError(MARK);
-    told("wide_32767", (DWORD)ReportEventW(log, 4, 0, 0x100, NULL, 1, 0, wide_one, NULL));
+    lengths(log);
     one[0] = "sake probe";
     SetLastError(MARK);
     told("close", (DWORD)DeregisterEventSource(log));
