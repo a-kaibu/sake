@@ -129,7 +129,11 @@ fn draw_figure(mut lent: Drawing<'_>, dc: Hdc, corners: Corners, inside: impl Fn
         && let Some(world) = worldly(lent.table, paper, lent.bits)?
     {
         let frame = world.plane.frame(corners, reach(lent.table, &sink), sink.turn());
-        draw_world_figure(&mut lent, paper, &world, frame.as_ref().and_then(&outline))?;
+        let figure = match &frame {
+            Some(frame) => outline(frame),
+            None => None,
+        };
+        draw_world_figure(&mut lent, paper, &world, figure)?;
         return Ok(Answer::new(TRUE));
     }
     let Some(boxed_in) = sink.corner_plane()?.frame(corners, reach(lent.table, &sink), sink.turn()) else { return Ok(Answer::new(TRUE)) };
