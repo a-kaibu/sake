@@ -5,6 +5,7 @@
 #include "out.h"
 
 typedef unsigned int UINT;
+typedef unsigned short WORD;
 typedef void *HMIXER;
 /* DWORD_PTR と UINT_PTR (番地の幅の整数)。 */
 typedef __SIZE_TYPE__ WORD_PTR;
