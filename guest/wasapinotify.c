@@ -68,19 +68,45 @@ static DWORD WINAPI listener_release(void *object) {
     return (DWORD)--((LISTENER *)object)->references;
 }
 
+/* 一回の知らせの中身。呼び返しは別のスレッドで来るので、ここに取って置き、字を書くのは元のスレッドだけにする。 */
+typedef struct {
+    DWORD own, context, muted, master, channels, volumes[2];
+} NOTE;
+
+static NOTE notes[16];
+static volatile DWORD noted;
+
 static DWORD WINAPI listener_notify(void *object, const CHANGE *change) {
     LISTENER *listener = object;
-    DWORD i;
+    DWORD at = noted;
     listener->calls++;
-    word("  notify-own-thread", GetCurrentThreadId() == listener->owner);
-    word("  context", *(const DWORD *)&change->context);
-    word("  muted", (DWORD)change->muted);
-    word("  master", bits(change->master));
-    word("  channels", change->channels);
-    for (i = 0; i < 2; i++) {
-        word("  volume", bits(change->volumes[i]));
+    if (at < sizeof notes / sizeof notes[0]) {
+        notes[at].own = GetCurrentThreadId() == listener->owner;
+        notes[at].context = *(const DWORD *)&change->context;
+        notes[at].muted = (DWORD)change->muted;
+        notes[at].master = bits(change->master);
+        notes[at].channels = change->channels;
+        notes[at].volumes[0] = bits(change->volumes[0]);
+        notes[at].volumes[1] = bits(change->volumes[1]);
+        noted = at + 1;
     }
     return 0;
+}
+
+/* 取って置いた知らせを来た順に書く。 */
+static void flush(void) {
+    DWORD i, j;
+    for (i = 0; i < noted; i++) {
+        word("  notify-own-thread", notes[i].own);
+        word("  context", notes[i].context);
+        word("  muted", notes[i].muted);
+        word("  master", notes[i].master);
+        word("  channels", notes[i].channels);
+        for (j = 0; j < 2; j++) {
+            word("  volume", notes[i].volumes[j]);
+        }
+    }
+    noted = 0;
 }
 
 static const void *const LISTENER_TABLE[] = {(const void *)listener_query, (const void *)listener_add, (const void *)listener_release, (const void *)listener_notify};
@@ -88,8 +114,9 @@ static const void *const LISTENER_TABLE[] = {(const void *)listener_query, (cons
 static LISTENER first, second;
 
 static void settle(const char *name, DWORD result) {
-    answer(name, result);
     Sleep(200);
+    answer(name, result);
+    flush();
     word("  calls-later", first.calls + second.calls);
     first.calls = 0;
     second.calls = 0;
@@ -122,6 +149,7 @@ static void changes(void *volume, void *other) {
     settle("up", SLOT(STEP, volume, VOLUME_STEP_UP)(volume, &CONTEXT));
     SLOT(SET_LEVEL, volume, VOLUME_SET_MASTER_SCALAR)(volume, 0.0f, NULL);
     Sleep(200);
+    flush();
     first.calls = 0;
     second.calls = 0;
     settle("down-at-bottom", SLOT(STEP, volume, VOLUME_STEP_DOWN)(volume, &CONTEXT));
