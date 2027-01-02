@@ -174,7 +174,7 @@ impl<S: Store> Files<S> {
 
     /// 値を持つ設定を `/proc/sys` に置く。並びは付けたのが新しい順なので、Linux の名前の順と逆に置く。
     fn show_settings(&mut self, system: Identity) -> Answer<()> {
-        for directory in [&b"/proc/sys"[..], b"/proc/sys/vm", b"/proc/sys/kernel", b"/proc/sys/fs", b"/proc/sys/fs/inotify", b"/proc/sys/kernel/random"] {
+        for directory in [&b"/proc/sys"[..], b"/proc/sys/vm", b"/proc/sys/kernel", b"/proc/sys/fs", b"/proc/sys/fs/inotify", b"/proc/sys/kernel/random", b"/proc/sys/net", b"/proc/sys/net/core"] {
             self.expose(directory, NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
         }
         for (name, fixed, rights) in [
@@ -182,6 +182,9 @@ impl<S: Store> Files<S> {
             (b"/proc/sys/fs/inotify/max_user_instances", Fixed::MostInstances, SETTING_RIGHTS),
             (b"/proc/sys/fs/inotify/max_queued_events", Fixed::MostEvents, SETTING_RIGHTS),
             (b"/proc/sys/vm/overcommit_memory", Fixed::Overcommit, SETTING_RIGHTS),
+            (b"/proc/sys/vm/swappiness", Fixed::Swappiness, SETTING_RIGHTS),
+            (b"/proc/sys/fs/nr_open", Fixed::MostDescriptors, SETTING_RIGHTS),
+            (b"/proc/sys/net/core/somaxconn", Fixed::MostWaiting, SETTING_RIGHTS),
             (b"/proc/sys/kernel/version", Fixed::Build, TOLD_RIGHTS),
             (b"/proc/sys/kernel/tainted", Fixed::Tainted, SETTING_RIGHTS),
             (b"/proc/sys/kernel/shmmni", Fixed::Limit(IpcLimit::Segments), SETTING_RIGHTS),

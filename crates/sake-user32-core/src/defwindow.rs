@@ -248,3 +248,28 @@ pub fn act(asked: Asked, facts: &impl Facts) -> Result<Act, User32Case> {
     };
     Ok(act)
 }
+
+/// WM_WINDOWPOSCHANGING の WINDOWPOS の旗と、ウィンドウの様式。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Changing {
+    /// 旗。
+    pub flags: u32,
+    /// 様式。
+    pub style: u32,
+}
+
+/// WS_POPUP・WS_CHILD。
+const WS_POPUP_OR_CHILD: u32 = 0xC000_0000;
+
+/// WM_WINDOWPOSCHANGING の既定の処理が WM_GETMINMAXINFO を送るか。
+///
+/// SWP_NOSIZE があれば送らず、無ければ重なるウィンドウ
+/// (WS_POPUP も WS_CHILD も無い) には送り (guest/movewin.golden)、ポップアップ (WS_POPUP があり WS_CHILD が無い) と
+/// 子 (WS_CHILD があり WS_POPUP が無い) には送らない (guest/swpmove.golden・qlieconf.golden)。
+///
+/// # 契約
+/// - 後: 上の答え @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests swpmove::the_default_host_matches_windows) @kani(user_changing_sizes)
+#[must_use]
+pub const fn changing_sizes(Changing { flags, style }: Changing) -> bool {
+    flags & crate::setpos::SWP_NOSIZE == 0 && style & WS_POPUP_OR_CHILD == 0
+}

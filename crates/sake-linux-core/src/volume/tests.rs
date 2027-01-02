@@ -22,7 +22,7 @@ proptest! {
         numbers in proptest::array::uniform4(prop_oneof![0..1000_u64, any::<u64>(), 0xffff_fffd..0x1_0000_0003_u64]),
     ) {
         let [blocks, free, files, free_files] = numbers;
-        let volume = Volume { mount, blocks, free, files, free_files };
+        let volume = Volume { mount, blocks, free, files, free_files, settings: Settings::default() };
         // (欄の位置と幅: blocks bfree bavail files ffree)
         for (shape, size, start, width, tail) in [(Record::Narrow, 64_usize, 8_usize, 4_usize, 36_usize), (Record::Wide, 84, 8, 8, 56), (Record::Long, 120, 16, 8, 64)] {
             let fits = width == 8 || numbers.iter().all(|number| u32::try_from(*number).is_ok());
@@ -49,7 +49,7 @@ proptest! {
 
 /// 起動のときからある所を、ファイルの層が繋ぐ順に。番号と親は、繋ぎの番号。
 fn started() -> [Added<'static>; 5] {
-    let one = |id, under, built, point| Added { id, under, contents: Contents::Built(built), root: b"/", point, nosuid: false, nodev: false };
+    let one = |id, under, built, point| Added { id, under, contents: Contents::Built(built), root: b"/", point, settings: Settings::default() };
     [one(0, None, Builtin::Root, b"/"), one(1, Some(0), Builtin::System, b"/sys"), one(2, Some(0), Builtin::Processes, b"/proc"), one(3, Some(0), Builtin::Devices, b"/dev"), one(4, Some(3), Builtin::Shared, b"/dev/shm")]
 }
 
@@ -112,7 +112,7 @@ proptest! {
     #[test]
     fn an_added_mount_is_listed(number in 1_u32..1000, id in 1_u32..1000, user in 0_u32..3, nosuid: bool) {
         let contents = Contents::Temporary { instance: number, source: b"demo", mode: 0o700, user, group: 0 };
-        let added = Added { id, under: Some(0), contents, root: b"/", point: b"/tmp/a b", nosuid, nodev: false };
+        let added = Added { id, under: Some(0), contents, root: b"/", point: b"/tmp/a b", settings: Settings { nosuid, ..Settings::default() } };
         let options = if nosuid { "rw,nosuid,relatime" } else { "rw,relatime" };
         let owner = if user == 0 { String::new() } else { format!(",uid={user}") };
         let info = String::from_utf8(mount_info(Room { blocks: 1, files: 1 }, &[added])).unwrap();
@@ -134,7 +134,7 @@ proptest! {
         let room = Room { blocks: 8, files: 2 };
         let original = String::from_utf8(mount_info(room, &started())).unwrap();
         let original: Vec<&str> = original.lines().find(|line| line.split(' ').nth(2) == Some(format!("0:{}", mount.device()).as_str())).map(|line| line.split(' ').collect()).unwrap();
-        let added = Added { id, under: Some(under), contents: Contents::Built(built), root: b"/sub", point: b"/to", nosuid: false, nodev: true };
+        let added = Added { id, under: Some(under), contents: Contents::Built(built), root: b"/sub", point: b"/to", settings: Settings { nodev: true, ..Settings::default() } };
         let text = String::from_utf8(mount_info(room, &[added])).unwrap();
         let line: Vec<&str> = text.lines().last().unwrap().split(' ').collect();
         let (number, parent) = (listed_number(id).to_string(), listed_number(under).to_string());

@@ -29,6 +29,7 @@ mod force;
 mod observe;
 mod change;
 mod naming;
+mod inherit;
 mod limited;
 mod map;
 mod listed;
@@ -65,10 +66,6 @@ const ERRORS: u64 = u64::MAX - 4095;
 const PROT_READ: u32 = 1;
 pub(crate) const PROT_WRITE: u32 = 2;
 const PROT_EXEC: u32 = 4;
-/// 原子的な操作に使う印 (x86 でも Arm64 でも意味が無い)。
-const PROT_SEM: u32 = 8;
-const PROT_GROWSDOWN: u32 = 0x0100_0000;
-const PROT_GROWSUP: u32 = 0x0200_0000;
 
 /// mmap の種類 (下の 4 ビット)。
 const MAP_TYPE: u32 = 0xF;

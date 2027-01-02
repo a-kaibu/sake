@@ -26,6 +26,8 @@ pub(crate) struct Attached {
     pub(crate) flags: MountFlags,
     /// より弱い利用者の名前空間に写した繋ぎで、外せない (Linux の `MNT_LOCKED`)。
     pub(crate) locked: bool,
+    /// より弱い利用者の名前空間に写したときに付いていて、外せない旗 (Linux の `MNT_LOCK_*`)。
+    pub(crate) pinned: MountFlags,
 }
 
 /// 繋ぎごとの設定。
@@ -35,6 +37,22 @@ pub struct MountFlags {
     pub nosuid: bool,
     /// 装置を開けない (`MS_NODEV`)。
     pub nodev: bool,
+    /// 実行できない (`MS_NOEXEC`)。
+    pub noexec: bool,
+    /// 書き換えられない (`MS_RDONLY`)。
+    pub read_only: bool,
+}
+
+impl MountFlags {
+    /// どちらかにある旗の全て。
+    pub(crate) const fn with(self, other: MountFlags) -> MountFlags {
+        MountFlags { nosuid: self.nosuid || other.nosuid, nodev: self.nodev || other.nodev, noexec: self.noexec || other.noexec, read_only: self.read_only || other.read_only }
+    }
+
+    /// `other` の旗がどれも有るか。
+    pub(crate) const fn keeps(self, other: MountFlags) -> bool {
+        (self.nosuid || !other.nosuid) && (self.nodev || !other.nodev) && (self.noexec || !other.noexec) && (self.read_only || !other.read_only)
+    }
 }
 
 /// 写した繋ぎを外せるか。
@@ -56,7 +74,7 @@ pub(crate) struct Mounts {
     /// 開いたものを引いた繋ぎ。起動のときからある木のものは覚えない。
     openings: BTreeMap<u64, MountId>,
     /// どこにも繋がっていないが、まだ使う者の居る繋ぎの番号と根。
-    doomed: Vec<(MountId, NodeId)>,
+    doomed: Vec<(MountId, NodeId, MountFlags)>,
     /// 今までに作った所の数。
     made: u32,
 }
@@ -115,12 +133,12 @@ impl Mounts {
 
     /// `at` が、繋いだ所か、外されて使う者を待つ所の根か。
     pub(crate) fn is_root(&self, at: Spot) -> bool {
-        self.rooted_at(at).is_some() || self.doomed.contains(&(at.mount, at.node))
+        self.rooted_at(at).is_some() || self.doomed.iter().any(|&(id, root, _)| (id, root) == (at.mount, at.node))
     }
 
     /// 全ての繋ぎと、外して使う者を待つ繋ぎの根。
     pub(crate) fn roots(&self) -> impl Iterator<Item = NodeId> {
-        self.spaces.values().flatten().map(|attached| attached.root).chain(self.doomed.iter().map(|&(_, root)| root))
+        self.spaces.values().flatten().map(|attached| attached.root).chain(self.doomed.iter().map(|&(_, root, _)| root))
     }
 
     /// 次の tmpfs の番号。
@@ -138,6 +156,20 @@ impl Mounts {
     pub(crate) fn move_to(&mut self, space: u32, id: MountId, point: Point, locked: bool) {
         if let Some(attached) = self.spaces.get_mut(&space).into_iter().flatten().find(|attached| attached.id == id) {
             (attached.point, attached.locked) = (point, locked);
+        }
+    }
+
+    /// 繋ぎ `id` の旗。外して使う者を待つ繋ぎは、外したときのまま。
+    pub(crate) fn flags(&self, id: MountId) -> MountFlags {
+        let attached = self.spaces.values().flatten().find(|attached| attached.id == id).map(|attached| attached.flags);
+        let doomed = self.doomed.iter().find(|&&(waiting, _, _)| waiting == id).map(|&(_, _, flags)| flags);
+        attached.or(doomed).absent(Absent::NotFound, MountFlags::default())
+    }
+
+    /// `space` の繋ぎ `id` の旗を `flags` にする。
+    pub(crate) fn reflag(&mut self, space: u32, id: MountId, flags: MountFlags) {
+        if let Some(attached) = self.spaces.get_mut(&space).into_iter().flatten().find(|attached| attached.id == id) {
+            attached.flags = flags;
         }
     }
 
@@ -212,6 +244,9 @@ impl Mounts {
             renamed.push((attached.id, id));
             attached.id = id;
             attached.locked |= locking == Locking::Locked;
+            if locking == Locking::Locked {
+                attached.pinned = attached.pinned.with(attached.flags);
+            }
         }
         for attached in &mut table {
             for &(old, new) in &renamed {
@@ -233,23 +268,23 @@ impl Mounts {
     }
 
     /// 外した繋ぎを、使う者が居なくなるまで覚える。
-    pub(crate) fn doom(&mut self, id: MountId, root: NodeId) {
-        self.doomed.push((id, root));
+    pub(crate) fn doom(&mut self, id: MountId, root: NodeId, flags: MountFlags) {
+        self.doomed.push((id, root, flags));
     }
 
     /// 使う者を待っている繋ぎの番号と根。
-    pub(crate) fn doomed(&self) -> &[(MountId, NodeId)] {
+    pub(crate) fn doomed(&self) -> &[(MountId, NodeId, MountFlags)] {
         &self.doomed
     }
 
     /// 外した繋ぎ `id` を忘れる。
     pub(crate) fn buried(&mut self, id: MountId) {
-        self.doomed.retain(|&(waiting, _)| waiting != id);
+        self.doomed.retain(|&(waiting, _, _)| waiting != id);
     }
 
     /// 根が `root` の、外した繋ぎを全て忘れる (根を除いた)。
     pub(crate) fn razed(&mut self, root: NodeId) {
-        self.doomed.retain(|&(_, waiting)| waiting != root);
+        self.doomed.retain(|&(_, waiting, _)| waiting != root);
     }
 
     /// 全ての繋ぎの、先と根。
