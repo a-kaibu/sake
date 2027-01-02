@@ -1,16 +1,11 @@
 //! 破線の画素と `SetDashes` を本物と比べる。
 
 use super::*;
-use super::pictures::{ask_image, canvas};
+use super::pictures::{ask_image, canvas, change};
 
 fn dashes(talk: &mut Talk<'_>, context: u32, offset: u16, lengths: &[u8]) {
     let count = u16::try_from(lengths.len()).unwrap_or_default();
     let request = talk.request(58, 0).u32(context).u16(offset).u16(count).padded(lengths);
-    talk.send(request);
-}
-
-fn change(talk: &mut Talk<'_>, context: u32, bit: u32, value: u32) {
-    let request = talk.request(56, 0).u32(context).u32(1 << bit).u32(value);
     talk.send(request);
 }
 

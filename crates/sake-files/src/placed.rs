@@ -1,20 +1,20 @@
 //! ホストが渡すもの (動的リンカと共有ライブラリ、ゲストに読ませるファイル) を、木に置く。どの OS の層にも依らない。
 
 use crate::store::Store;
-use crate::{Answer, Files, Identity, Kind, Path};
+use crate::{Answer, Files, Identity, Kind, Path, Stamp, Touch};
 
 /// 置いたファイルとディレクトリの権限: 持ち主だけが書けて、誰でも読めて実行できる。
 const PLACED_MODE: u16 = 0o755;
 
-/// ホストが渡すもの。
+/// ホストが渡すもの。内容を変えた時刻は、ホストのものなら [`Stamp::At`]、ホストに元が無ければ [`Stamp::Now`]。
 #[derive(Clone, Copy, Debug)]
 pub enum Hosted<'a> {
     /// ディレクトリ。
-    Folder,
+    Folder(Stamp),
     /// 誰でも読めて実行できるファイルと、その内容。
-    Program(&'a [u8]),
+    Program(&'a [u8], Stamp),
     /// シンボリックリンクと、指す名前。
-    Link(&'a [u8]),
+    Link(&'a [u8], Stamp),
 }
 
 impl<S: Store> Files<S> {
@@ -23,18 +23,30 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: もう在れば (ディレクトリの上のディレクトリを除く) その理由
     /// - 後: `path` は `what` のもの。ファイルとディレクトリは誰でも読めて実行できる @test(sake-linux disk::tests::the_host_puts_folders_programs_and_links)
+    /// - 後: 読んだ時刻と内容を変えた時刻は、[`Stamp::At`] ならその時刻。在るディレクトリも同じ @test(what_the_host_puts_keeps_its_times)
     /// - 失敗: 変えうる self — 途中のディレクトリを作った後で断る
     pub fn host_put(&mut self, path: &[u8], owner: Identity, what: Hosted<'_>) -> Answer<()> {
-        match what {
-            Hosted::Folder => {
+        let stamp = match what {
+            Hosted::Folder(stamp) => {
                 let made = self.furnish(path, owner, PLACED_MODE);
                 // (在るディレクトリは、そのまま使う)
                 let there = self.stat(Path::here(path), false).is_ok_and(|shown| shown.kind == Kind::Directory);
-                if there { Ok(()) } else { made }
+                if !there {
+                    made?;
+                }
+                stamp
             }
-            Hosted::Program(contents) => self.supply(path, owner, PLACED_MODE, contents),
-            Hosted::Link(to) => self.supply_link(path, owner, to),
-        }
+            Hosted::Program(contents, stamp) => {
+                self.supply(path, owner, PLACED_MODE, contents)?;
+                stamp
+            }
+            Hosted::Link(to, stamp) => {
+                self.supply_link(path, owner, to)?;
+                stamp
+            }
+        };
+        let reached = self.reach(Path::here(path), false)?;
+        self.tree.set_times(reached.node, Touch { accessed: stamp, modified: stamp })
     }
 }
 
@@ -61,13 +73,30 @@ pub(crate) mod tests {
             let path = format!("/{}", names.join("/"));
             let file = format!("{path}/f.data");
             for _ in 0..2 {
-                prop_assert!(files.host_put(path.as_bytes(), OWNER, Hosted::Folder).is_ok());
+                prop_assert!(files.host_put(path.as_bytes(), OWNER, Hosted::Folder(Stamp::Now)).is_ok());
             }
-            prop_assert!(files.host_put(file.as_bytes(), OWNER, Hosted::Program(&contents)).is_ok());
-            prop_assert!(files.host_put(file.as_bytes(), OWNER, Hosted::Program(b"again")).is_err());
-            prop_assert!(files.host_put(file.as_bytes(), OWNER, Hosted::Folder).is_err());
+            prop_assert!(files.host_put(file.as_bytes(), OWNER, Hosted::Program(&contents, Stamp::Now)).is_ok());
+            prop_assert!(files.host_put(file.as_bytes(), OWNER, Hosted::Program(b"again", Stamp::Now)).is_err());
+            prop_assert!(files.host_put(file.as_bytes(), OWNER, Hosted::Folder(Stamp::Now)).is_err());
             let shown = files.stat(Path::here(file.as_bytes()), false).map_err(|failure| TestCaseError::fail(format!("{failure:?}")))?;
             prop_assert_eq!((shown.owner, usize::try_from(shown.size).ok()), (OWNER, Some(contents.len())));
+        }
+    }
+
+    proptest! {
+        /// ディレクトリは、中に物を置いた後にもう一度渡せば、頼んだ時刻になる。
+        #[test]
+        fn what_the_host_puts_keeps_its_times(seconds in -10_000_i64..10_000_000_000, nanos in 0_u32..1_000_000_000, contents in proptest::collection::vec(any::<u8>(), 0..8)) {
+            let mut files = files();
+            let stamp = Stamp::At(Time { seconds, nanos });
+            prop_assert!(files.host_put(b"/d", OWNER, Hosted::Folder(stamp)).is_ok());
+            prop_assert!(files.host_put(b"/d/f", OWNER, Hosted::Program(&contents, stamp)).is_ok());
+            prop_assert!(files.host_put(b"/d/l", OWNER, Hosted::Link(b"f", stamp)).is_ok());
+            prop_assert!(files.host_put(b"/d", OWNER, Hosted::Folder(stamp)).is_ok());
+            for path in [&b"/d"[..], b"/d/f", b"/d/l"] {
+                let times = files.stat(Path::here(path), false).unwrap().times;
+                prop_assert_eq!((times.accessed, times.modified), (Time { seconds, nanos }, Time { seconds, nanos }));
+            }
         }
     }
 }

@@ -2,12 +2,13 @@
 
 use proptest::prelude::*;
 use sake_winapi::args::{ComObject, DxgiFormat, Flags, Hwnd, Number, Span};
+use kome::{Deadline, Instant};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Operation, Step};
 
 use super::founding::{Backing, CreateSwapChain, CreateSwapChainForHwnd, Making, chain_buffer, settled};
 use super::resizing::{ResizeBuffers, Resizing};
-use super::showing::{Present, Presenting, ResizeTarget};
+use super::showing::{Present, Presenter, Presenting, ResizeTarget};
 use super::{Screen, Seen};
 use crate::lives::Objects;
 use crate::object::Kind;
@@ -28,7 +29,30 @@ fn parents() -> Objects<Kind> {
     objects
 }
 
+/// 起点の 64 Hz の Present の状態。
+fn presenter<'a>(objects: &'a mut Objects<Kind>, bytes: &'a mut sake_ordered::BTreeMap<u32, u8>) -> Presenter<'a> {
+    Presenter { watching: watching(objects, bytes), now: Instant::ZERO, refresh: 64 }
+}
+
 proptest! {
+    #[test]
+    fn a_present_waits_for_the_retrace(interval in 0u32..=4) {
+        let mut objects = a_swap_chain([2, 2]);
+        let mut bytes = memory(0);
+        let asked = Present::start(presenter(&mut objects, &mut bytes), (ComObject(THIS), Number(interval), Flags(0)));
+        let Ok(Step::Ask(Screen::Face(_), next)) = asked else { return Err(TestCaseError::fail("窓を尋ねない")) };
+        let seen = Seen::Window { visible: false, size: [2, 2] };
+        let after = Present::resume(presenter(&mut objects, &mut bytes), next, seen);
+        // 写す出し方の隠れた窓は、出した画面が見える帰線まで待つ。
+        let until = match after {
+            Ok(Step::Ask(Screen::Wait(wait), Presenting::Waiting)) => Some(wait.deadline),
+            Ok(Step::Done(_)) => None,
+            _ => return Err(TestCaseError::fail("待ちでも答えでもない")),
+        };
+        let retrace = u64::from(interval).saturating_mul(15_625_000);
+        prop_assert_eq!(until, (interval != 0).then(|| Deadline::At(Instant::from_nanos(retrace))));
+    }
+
     #[test]
     fn a_back_buffer_is_blank(width in 1u32..32, height in 1u32..32) {
         let buffer = chain_buffer(Backing { size: [width, height], format: 0x1C, bind: 0x20, samples: 1 });
@@ -65,12 +89,12 @@ proptest! {
     fn only_a_fitting_window_is_shown(visible in any::<bool>(), wide in 1u32..3) {
         let mut objects = a_swap_chain([2, 2]);
         let mut bytes = memory(0);
-        let asked = Present::start(watching(&mut objects, &mut bytes), (ComObject(THIS), Number(0), Flags(0)));
+        let asked = Present::start(presenter(&mut objects, &mut bytes), (ComObject(THIS), Number(0), Flags(0)));
         let Ok(Step::Ask(Screen::Face(_), next)) = asked else { return Err(TestCaseError::fail("窓を尋ねない")) };
         let seen = Seen::Window { visible, size: [wide, 2] };
-        let shown = Present::resume(watching(&mut objects, &mut bytes), next, seen);
+        let shown = Present::resume(presenter(&mut objects, &mut bytes), next, seen);
         prop_assert_eq!(shown.is_err(), visible && wide != 2);
-        let showing = matches!(shown, Ok(Step::Ask(Screen::Show { .. }, Presenting::Showing(_))));
+        let showing = matches!(shown, Ok(Step::Ask(Screen::Show { .. }, Presenting::Showing { .. })));
         prop_assert_eq!(showing, visible && wide == 2);
         let target = ResizeTarget::start(watching(&mut objects, &mut bytes), (ComObject(THIS), Va::new(0)));
         prop_assert!(matches!(target, Ok(Step::Done(_))));

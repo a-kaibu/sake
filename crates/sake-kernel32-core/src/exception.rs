@@ -20,12 +20,14 @@ pub mod block;
 pub mod bottom;
 pub mod calls;
 pub mod context;
+pub mod debugger;
 pub mod dispatch;
 pub mod guard;
 pub mod handlers;
 pub mod print;
 #[cfg(kani)]
 mod proofs;
+pub mod raising;
 pub mod record;
 pub mod requests;
 pub mod returned;

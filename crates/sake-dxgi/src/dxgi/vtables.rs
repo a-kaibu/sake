@@ -10,7 +10,7 @@ use sake_d3d11_core::object::sharing::nt::CreateSharedHandle;
 use crate::dxgi::views::sharing;
 use sake_d3d11_core::object::presenting::{GetContainingOutput, chain_desc, chain_desc1, chain_full_desc, chain_window, get_frame_statistics, get_fullscreen_state, get_last_present_count, set_fullscreen_state};
 use sake_d3d11_core::object::watching::{MakeWindowAssociation, RegisterOcclusionEvent, RegisterOcclusionWindow, RegisterStereoEvent, RegisterStereoWindow, unregister_occlusion, unregister_stereo};
-use crate::dxgi::views::watching;
+use crate::dxgi::views::{presenting, watching};
 use sake_d3d11_core::object::machine::{EnumAdapters, EnumOutputs, GetAdapter, check_interface_support, get_desc, get_desc1, get_desc2, get_display_mode_list, output_desc};
 use crate::dxgi::views::machine;
 use sake_d3d11_core::object::binding::{DescribeSurface, MapSurface, UnmapSurface};
@@ -129,7 +129,7 @@ pub static IDXGISWAPCHAIN3: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetPrivateData", narrow step(unknown) GetPrivateData)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetParent", narrow step(unknown) GetParent)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetDevice", narrow step(unknown) GetOwner)),
-        Slot::Api(api!(Dxgi, "IDXGISwapChain3::Present", narrow step(watching) Present)),
+        Slot::Api(api!(Dxgi, "IDXGISwapChain3::Present", narrow step(presenting) Present)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetBuffer", narrow step(unknown) GetSwapChainBuffer)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::SetFullscreenState", narrow pure(machine) set_fullscreen_state)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetFullscreenState", narrow pure(machine) get_fullscreen_state)),

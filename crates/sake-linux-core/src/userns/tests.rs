@@ -71,6 +71,17 @@ proptest! {
     }
 
     #[test]
+    fn a_joined_space_is_capable(process in 20_u32..100) {
+        let mut users = created();
+        let place = users.place(10);
+        users.join(process, place);
+        prop_assert!(users.capable(process));
+        prop_assert_eq!(users.number(process), users.number(10));
+        users.join(process, Place::INITIAL);
+        prop_assert_eq!(users.number(process), None);
+    }
+
+    #[test]
     fn a_new_space_is_empty_and_capable(process in 2_u32..100) {
         let mut users = Users::default();
         prop_assert_eq!(users.create(process, SOMEONE), Ok(()));

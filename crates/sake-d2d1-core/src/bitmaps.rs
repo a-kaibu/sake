@@ -14,6 +14,7 @@ use crate::cases::E_INVALIDARG;
 use crate::drawing::{given, put, put_dots, words};
 use crate::places::{First, Line, Pixels, Table};
 
+pub mod copying;
 #[cfg(test)]
 mod tests;
 
@@ -43,8 +44,18 @@ pub trait Bitmaps {
     ///
     /// # Errors
     ///
-    /// ビットマップでなければ `NotObject`、DXGI の面のビットマップなら `SurfacePixels`。
+    /// ビットマップでなければ `NotObject`、画素を読んでいない DXGI の面のビットマップなら `SurfacePixels`。
     fn image(&mut self, at: u32) -> Result<&mut Image, Halt>;
+
+    /// 番地 `at` が、写すのに面の画素を読むビットマップか。
+    ///
+    /// # Errors
+    ///
+    /// 描けない面のビットマップは `SurfacePixels`。
+    fn surfaced(&self, at: u32) -> Result<bool, Halt>;
+
+    /// 読んだ面の画素を捨てる。
+    fn forget(&mut self);
 }
 
 /// ビットマップの方法の借りる状態。

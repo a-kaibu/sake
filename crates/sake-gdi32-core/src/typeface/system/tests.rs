@@ -17,7 +17,7 @@ pub fn msgothic() -> Vec<FontFile> {
 
 /// 文字集合 `charset` と、幅も家族も決めない lfPitchAndFamily の頼み。
 const fn asked(charset: u8) -> Asked {
-    Asked { charset, pitch_and_family: 0 }
+    Asked { charset, pitch_and_family: 0, weight: 0, italic: false }
 }
 
 #[test]

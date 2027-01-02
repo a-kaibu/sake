@@ -1,5 +1,6 @@
 //! プロセスを `/proc` に見せる内容。
 
+use super::init;
 use sake_files::store::Store;
 use sake_num::{Absent, OrAbsent as _};
 use sake_linux_core::stat::Activity;
@@ -18,7 +19,7 @@ impl<M: Machine> Processes<M> {
             return Self::argument_strings(memories, &task.placed).map(Some);
         }
         match self.tasks.get(process) {
-            None => Ok(None),
+            None => Ok((process == init::INIT).then(|| (init::ARGUMENTS.to_vec(), init::ARGUMENTS.len()))),
             // (終わって受け取られていないプロセスには、引数の並びが無い)
             Some(Slot::Zombie(_)) => Ok(Some((Vec::new(), 0))),
             Some(Slot::Live(_) | Slot::Lent(_)) => {
@@ -92,6 +93,8 @@ impl<M: Machine> Processes<M> {
                 (None, Some(departed)) => departed.name(),
                 (None, None) => task.own.name(),
             }
+        } else if process == init::INIT && self.tasks.get(process).is_none() {
+            return Some(init::NAMED.to_vec());
         } else {
             match self.tasks.get(process)? {
                 Slot::Zombie(zombie) => zombie.own.name(),

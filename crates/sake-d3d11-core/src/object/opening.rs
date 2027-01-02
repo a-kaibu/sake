@@ -4,6 +4,7 @@
 //! 渡さないなら UNKNOWN の他。装置も文脈も鎖も頼まなければ S_FALSE で最後のエラーは ERROR_MOD_NOT_FOUND (段は書く)。鎖の説明が
 //! 拒まれれば、装置を作らずに渡した出力先へ 0 を書き、最後のエラーは装置を作った後の 0 (作りかけの鎖は ERROR_FILE_NOT_FOUND)。
 
+use crate::object::chain::pacing::Queue;
 use sake_save::Save;
 use sake_winapi::args::{ComObject, DataLength, Flags, Hinstance, Hwnd, Revision, ValueType};
 use sake_winapi::error::WinError;
@@ -163,7 +164,7 @@ fn resumed(mut state: Watching<'_>, next: Born, seen: Seen) -> Opened {
         Born::Seeing { plan, window: hwnd, desc, full } => {
             let (_, client) = window(seen)?;
             match settled(desc, ALPHA_IGNORE, client)? {
-                Ok(desc) => born(state, plan, Some(Chain { window: hwnd, desc, full, presents: 0 })),
+                Ok(desc) => born(state, plan, Some(Chain { window: hwnd, desc, full, presents: 0, queued: Queue::default() })),
                 Err(flaw) => flawed(state, plan.outs, flaw),
             }
         }

@@ -3,52 +3,46 @@
 use sake_cpu::Cpu;
 use sake_kernel32_core::exception::bottom::bottom_called;
 use sake_kernel32_core::exception::guard::{guard_called, leave};
-use sake_kernel32_core::exception::requests::{RAISE_SITE, Request, raise_exception, raise_status, report_failure, requested, rtl_unwind};
+use sake_kernel32_core::codepage::CodePage;
+use sake_kernel32_core::exception::raising::Raising;
+use sake_kernel32_core::exception::requests::{RAISE_SITE, Request, requested};
 use sake_kernel32_core::exception::returned::{exception_returned, nested_called};
 use sake_kernel32_core::exception::thread::{Back, Delivering, Gates, Outcome, Stack, exception_list, set_exception_list};
 use sake_kernel32_core::exception::vectored::List;
 use sake_kernel32_core::exception::{answers::Nested, dispatch};
+use sake_winapi::alloc::Blocks;
 use sake_winapi::step::Halt;
 
 use crate::win::abi;
-use crate::win::api::{Api, At, FALSE, api};
-use crate::win::args::{ExceptionCode, Flags, Number};
+use crate::win::api::{At, FALSE};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
-use crate::win::step::{ended, halted, touched};
+use crate::win::step::{ended, touched};
 use crate::win::*;
 
 const _: () = assert!(RAISE_SITE < GATE_SLOT);
 
-/// 例外の関数。
-pub static APIS: [Api; 2] = [
-    api!(Kernel32, "RaiseException", raise),
-    api!(Kernel32, "RtlUnwind", unwind),
-];
+/// 呼び出しの文脈を、例外を起こす関数の触る所にする。
+pub fn raising<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Raising {
+    ctx
+}
 
-/// `RaiseException(dwExceptionCode, dwExceptionFlags, nNumberOfArguments, lpArguments)`。
-fn raise(ctx: &mut Ctx<'_, '_, Kernel32>, args: (ExceptionCode, Flags, Number, Va)) -> Result<Reply, End> {
-    let at = ctx.at();
-    let process = ctx.process();
-    match raise_exception(sake_winapi::guest::Guest::new(ctx.env(), process), Va::new(at.eip), args) {
-        Ok(request) => Ok(Reply::Seh(request)),
-        Err(halt) => halted("RaiseException", at, halt),
+impl Raising for Ctx<'_, '_, Kernel32> {
+    fn heap(&mut self) -> &mut dyn Blocks {
+        self
     }
-}
 
-/// `RtlUnwind(TargetFrame, TargetIp, ExceptionRecord, ReturnValue)`。
-const fn unwind(_: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Va, Number)) -> Result<Reply, End> {
-    Ok(Reply::Seh(rtl_unwind(args)))
-}
+    fn entry(&self) -> Va {
+        Va::new(self.at().eip)
+    }
 
-/// kernelbase.dll の関数の中の RtlRaiseStatus。
-pub const fn raising(ctx: &mut Ctx<'_, '_, Kernel32>, (status,): (ExceptionCode,)) -> Result<Reply, End> {
-    Ok(Reply::Seh(raise_status(Va::new(ctx.at().eip), status)))
-}
+    fn watched(&self) -> bool {
+        self.dll().vectored.following(List::Exceptions, None).is_some()
+    }
 
-/// kernelbase.dll の関数の中の RtlReportFatalFailure。
-pub const fn failing(ctx: &mut Ctx<'_, '_, Kernel32>, args: (ExceptionCode, Va)) -> Result<Reply, End> {
-    Ok(Reply::Seh(report_failure(Va::new(ctx.at().eip), args)))
+    fn code_page(&self) -> CodePage {
+        self.core().code_page
+    }
 }
 
 /// 例外を配るスレッドと、そのプロセスの実行。

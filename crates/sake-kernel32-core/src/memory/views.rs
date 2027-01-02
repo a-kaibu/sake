@@ -6,6 +6,7 @@
 //! 「写したページ」はマッピングの実体が写像の実体と違うページである。規則は guest/filemap.golden・
 //! guest/filemap2.golden で測った。
 
+mod image;
 pub mod pages;
 #[cfg(kani)]
 mod proofs;
@@ -76,7 +77,7 @@ fn found_at(space: &Space, addr: u32) -> (Found, Region) {
     let Some((base, allocation)) = space.at(addr) else { return (Found::Nothing, Region { base: 0, len: 0 }) };
     let found = match allocation.origin {
         Origin::Virtual => Found::Private,
-        Origin::View(_) => Found::View,
+        Origin::View(_) | Origin::ImageView(_) => Found::View,
         Origin::Image => Found::Image,
         Origin::Stack
         | Origin::Heap
@@ -121,6 +122,9 @@ impl<F: Eq> Views<'_, F> {
     /// 上の「拒む」。
     pub fn place(&mut self, view: View, asked: Region) -> Result<Result<u32, WinError>, Halt> {
         let View { section, offset, kind } = view;
+        if self.section(section)?.image.is_some() {
+            return self.place_image(view, asked);
+        }
         let len = asked.len;
         let base = match self.start(asked)? {
             Ok(base) => base,
@@ -177,10 +181,11 @@ impl<F: Eq> Views<'_, F> {
             Unmap::Refused(error) => return Ok(Err(error)),
             Unmap::Unmeasured => return Err(refused(Kernel32Case::UnmapForeignAllocation)),
         }
-        let Placed { region, view } = view_at(self.vm.space, addr).ok_or(broken("外す見え方が無い"))?;
+        let (base, allocation) = self.vm.space.at(addr).ok_or(broken("外す見え方が無い"))?;
+        let (region, section) = (Region { base, len: allocation.len }, allocation.section().ok_or(broken("外す見え方の写像が無い"))?);
         self.vm.space.allocations.remove(&region.base);
         self.vm.space.marks.forget(region.pages());
         self.vm.mapper.give_back(region)?;
-        self.sections.view_removed(view.section).map(Ok).map_err(broken)
+        self.sections.view_removed(section).map(Ok).map_err(broken)
     }
 }

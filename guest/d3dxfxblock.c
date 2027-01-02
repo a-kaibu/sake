@@ -201,13 +201,16 @@ static void edges(void) {
     seen_count = 0;
     D3DXHANDLE a, b, texture_block, empty;
     float one = 10;
-    /* 記録の SetRawValue は渡した長さを読むので、読まれる 16 バイトを全て決めた値にする。 */
-    static const float wide[4] = {10, 0, 0, 0};
+    /*
+     * 記録した SetRawValue は位置と長さを入れ替え、記録の中で適用すると入れ替えて覚え直す。位置と長さが違うと
+     * 覚えた写しの外を読んで答えが走るたびに変わるので、同じにする。
+     */
+    static const float wide[4] = {10, 11, 12, 13};
     said("SetFloat", METHOD(effect, 30, FLOAT_OF)(effect, named("one"), one));
     begin_block();
     set_float("one", 100);
     set_value("v", 200, 16);
-    said("SetValue v1", METHOD(effect, 78, RAW)(effect, named("v"), wide, 4, 16));
+    said("SetValue v1", METHOD(effect, 78, RAW)(effect, named("v"), wide, 16, 16));
     set_float("one", 101);
     a = end_block("a");
     apply("a", a);
@@ -265,6 +268,8 @@ static void edges(void) {
     end_effect();
     a = end_block("around begin");
     values_of("one", 1);
+    values_of("v", 16);
+    values_of("f", 3);
     begin_effect(1);
     said("BeginPass", METHOD(effect, 64, PASS)(effect, 0));
     apply("in pass", a);

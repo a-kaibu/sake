@@ -112,6 +112,9 @@ pub fn kerns(fonts: &dyn Lettering, logical: &Font, glyphs: &[u16]) -> Result<Ve
     added(tables, em, exact, glyphs).ok_or_else(unmeasured)
 }
 
+/// DrawText が字の組を詰める書体の家族 (guest/facepick.golden)。
+const KERNED: [&str; 6] = ["Segoe UI", "Verdana", "Segoe UI Light", "Segoe UI Semilight", "Segoe UI Semibold", "Segoe UI Black"];
+
 /// DC `dc` の書体で、DrawText が文字の並び `letters` の字ごとの送り幅へ足す詰め幅 (画素)。字と同じ数。
 ///
 /// Windows 実機 (CI、guest/kernpair.golden) の DrawTextW は、Segoe UI と Verdana の字の組に GPOS の kern の値を一組ずつ画素に丸めて
@@ -120,19 +123,17 @@ pub fn kerns(fonts: &dyn Lettering, logical: &Font, glyphs: &[u16]) -> Result<Ve
 ///
 /// # 契約
 /// - 拒む: Latin-1 の外の字を含む組に詰め幅のある並びと、読めない表は UnmeasuredKerning
-/// - 後: 合成でない立体の Segoe UI と Verdana は [`machine_kerns`] の数、他の書体は全て 0 @test(a_dc_without_a_font_is_not_kerned) @test(sake::guests kernpair::the_default_host_matches_windows)
+/// - 後: [`KERNED`] の書体は太さと斜体に依らず選んだ面の [`machine_kerns`] の数、他の書体は全て 0 @test(a_dc_without_a_font_is_not_kerned) @test(sake::guests facepick::the_default_host_matches_windows) @test(sake::guests kernpair::the_default_host_matches_windows)
 pub fn drawn_kerns(fonts: &dyn Lettering, dc: u32, letters: &[u16]) -> Result<Vec<i32>, Halt> {
     let unkerned = vec![0; letters.len()];
     let Some(logical) = font(fonts, dc) else { return Ok(unkerned) };
-    let [_, _, _, _, _, styles, _] = logical.header;
-    let [italic, ..] = styles.to_le_bytes();
     let Bound::System(face) = logical.bound else { return Ok(unkerned) };
-    if face.choice == Choice::Shell || italic != 0 {
+    if face.choice == Choice::Shell {
         return Ok(unkerned);
     }
     let Fonted::Machine(found, _) = machine(fonts.files(), face, &logical)? else { return Ok(unkerned) };
     let named = |name: &str| found.face.english.iter().copied().eq(name.encode_utf16());
-    if found.bold || !(named("Segoe UI") || named("Verdana")) {
+    if !KERNED.into_iter().any(named) {
         return Ok(unkerned);
     }
     // 面に無い字は詰めの組にならないので、グリフ 0 を置く。

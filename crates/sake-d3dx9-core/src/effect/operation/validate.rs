@@ -10,6 +10,7 @@ use sake_winapi::args::{ComObject, Handle};
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
+use super::addressed::Addressed;
 use super::queries::{Given, given};
 use super::run::Run;
 use super::values::{done, invalid};
@@ -32,8 +33,9 @@ pub struct Validation {
 }
 
 /// テクニックを指すハンドルか名前。どれでもなければ `None`。NULL は `null`。
-fn technique(screen: &mut Screen<'_>, this: ComObject, handle: u32, null: Option<u32>) -> Result<Option<u32>, Halt> {
-    Ok(match given(screen, this, handle)? {
+fn technique(screen: &mut Screen<'_>, at: Addressed, null: Option<u32>) -> Result<Option<u32>, Halt> {
+    let this = at.on();
+    Ok(match given(screen, at)? {
         Given::Item(Item::Technique(index)) => Some(index),
         Given::Text(text) => screen.effect(this)?.table.technique_by_name(&text),
         Given::Null => null,
@@ -57,7 +59,8 @@ impl Function for ValidateTechnique {
             return Ok(invalid());
         }
         let current = screen.effect(this)?.technique;
-        let Some(found) = technique(screen, this, handle, Some(current))? else { return Ok(invalid()) };
+        let at = screen.addressed(this, handle)?;
+        let Some(found) = technique(screen, at, Some(current))? else { return Ok(invalid()) };
         let effect = screen.effect(this)?;
         effect.validation = Some(Validation { technique: found, result: 0, search: None, chosen: current });
         device::start(effect)?;
@@ -79,7 +82,8 @@ impl Function for FindNextValidTechnique {
         let first = if handle == 0 {
             0
         } else {
-            let Some(after) = technique(screen, this, handle, None)? else { return Ok(invalid()) };
+            let at = screen.addressed(this, handle)?;
+            let Some(after) = technique(screen, at, None)? else { return Ok(invalid()) };
             after.saturating_add(1)
         };
         if out.get() == 0 {
@@ -144,13 +148,20 @@ impl Function for IsParameterUsed {
     type Args = (ComObject, Handle, Handle);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(parameter), Handle(handle)): Self::Args) -> Result<Begun, Halt> {
-        let parameter = match given(screen, this, parameter)? {
+        let named = screen.addressed(this, parameter)?;
+        // 別の効果の引数で何が答えになるかは測っていない。
+        if named.on() != this {
+            return Err(refused(EffectCase::UnmeasuredHandle));
+        }
+        let parameter = match given(screen, named)? {
             Given::Item(Item::Parameter(index)) => Some(index),
             Given::Text(text) => screen.effect(this)?.table.by_name(None, &text),
             Given::Null | Given::Item(Item::Technique(_) | Item::Pass(_)) => None,
         };
         let current = screen.effect(this)?.technique;
-        let found = technique(screen, this, handle, Some(current))?;
+        let at = screen.addressed(this, handle)?;
+        let this = at.on();
+        let found = technique(screen, at, Some(current))?;
         let (Some(parameter), Some(found)) = (parameter, found) else { return Ok(done()) };
         let used = screen.effect(this)?.table.used(found).map_err(super::run::broken)?;
         Ok(Begun::Answer(u32::from(used.contains(&parameter))))

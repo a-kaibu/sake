@@ -21,7 +21,8 @@ use sake_winapi::guest::Va;
 use sake_winapi::portable::SecurityIn;
 use sake_winapi::step::{Answer, Halt};
 
-use self::rules::{Doing, NAME_ONLY, guest_error, permits, plain_security, read_only, too_long_to_create};
+use sake_winapi::security::plain;
+use self::rules::{Doing, NAME_ONLY, guest_error, permits, read_only, too_long_to_create};
 use crate::looking::stating::Stating;
 use crate::files::{obstacle_error};
 use crate::path::reading::read_path;
@@ -118,6 +119,9 @@ pub fn change_path(state: &mut dyn Changing, path: &HostPath, change: Change) ->
     if let Some(error) = held_open(state, &folded, change)? {
         return Ok(Answer::fail(error, FALSE));
     }
+    if matches!(change, Change::RemoveFile) && state.table().imaged(&folded) {
+        return Ok(Answer::fail(WinError::ACCESS_DENIED, FALSE));
+    }
     // 248 単位以上の道筋のディレクトリは作らない (guest/treefind.golden の create-long)。
     if matches!(change, Change::CreateDirectory) && too_long_to_create(path) {
         return Ok(Answer::fail(WinError::FILENAME_EXCED_RANGE, FALSE));
@@ -170,14 +174,14 @@ pub fn change_name(state: &mut dyn Changing, name: Va, chars: Chars, change: Cha
 }
 
 fn create(state: &mut dyn Changing, chars: Chars, (name, security): (Va, SecurityIn)) -> Result<Answer, Halt> {
-    plain_security(state.guest(), security)?;
+    plain(state.guest(), security)?;
     change_name(state, name, chars, Change::CreateDirectory)
 }
 
 /// `CreateDirectoryA`。記述子の無い属性は NULL と同じ。
 ///
 /// # Errors
-/// [`plain_security`] と [`change_name`] の拒むもの。
+/// [`plain`] と [`change_name`] の拒むもの。
 pub fn create_directory_a(state: &mut dyn Changing, args: (Va, SecurityIn)) -> Result<Answer, Halt> {
     create(state, Chars::Ansi, args)
 }

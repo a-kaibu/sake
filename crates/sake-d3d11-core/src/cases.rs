@@ -13,7 +13,7 @@ sake_core::cases! {
         LaterBuffer = "二枚目からの裏の面",
         PresentFlags = "DXGI_PRESENT_TEST でない旗",
         ResizeFlags = "測っていない旗か裏の面の数の ResizeBuffers",
-        VerticalWait = "垂直の帰線を待って出す",
+        ZeroLatency = "MaximumFrameLatency が 0 の装置で垂直の帰線を待って出す",
         ZeroChain = "寸法が 0 の鎖",
         ShaderModel = "5.0 より新しい版のシェーダ",
         QueryFlags = "旗のある問い合わせ",

@@ -7,7 +7,7 @@ use sake_font::cleartype;
 use sake_font::sysface::hinted::Run;
 
 use crate::smooth::Smooth;
-use crate::typeface::system::{Sized, SystemError};
+use crate::typeface::system::{Sized, SystemError, styles};
 
 /// 字の輪郭の左端と右端 (1/64 画素)。点の無いグリフはどちらも `None`。
 type Extent = (Option<i64>, Option<i64>);
@@ -15,9 +15,12 @@ type Extent = (Option<i64>, Option<i64>);
 /// 字の輪郭の左端と右端 (1/64 画素)。`size` は輪郭を置く大きさ (合成の太字は縮めた大きさ)。
 ///
 /// # 契約
-/// - 拒む: 測っていない大きさの ClearType は `Unmeasured`、輪郭を読めないか命令を実行できなければ `Undrawable`
+/// - 拒む: 画素を比べていない面 ([`styles::unpainted`]) と測っていない大きさの ClearType は `Unmeasured`、輪郭を読めないか命令を実行できなければ `Undrawable`
 /// - 後: 輪郭の左端と右端 @test(sake::guests abcwest::the_default_host_matches_windows) @test(sake::guests textwide::the_default_host_matches_windows)
 pub(super) fn extent(found: &Sized<'_>, glyph: u16, smooth: Smooth, size: Ppem) -> Result<Extent, SystemError> {
+    if styles::unpainted(found.face) {
+        return Err(SystemError::Unmeasured);
+    }
     if let Some(extent) = western(found, glyph, smooth)? {
         return Ok(extent);
     }

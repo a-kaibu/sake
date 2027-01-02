@@ -1,4 +1,4 @@
-//! BMI1・BMI2・LZCNT の計算は、ビットを一つずつ数える定義と同じ答えになる。
+//! BMI1・BMI2・LZCNT・CRC32 の計算は、ビットを一つずつ数える定義と同じ答えになる。
 
 #[cfg(test)]
 mod definitions {
@@ -107,6 +107,20 @@ mod definitions {
             prop_assert_eq!(bmi::shift_right(width, Operands { a, b: u64::from(count) }), built(width, |at| at.wrapping_add(by) < size && bit(a, at.wrapping_add(by))));
             prop_assert_eq!(bmi::shift_arithmetic(width, Operands { a, b: u64::from(count) }), built(width, |at| bit(a, at.wrapping_add(by).min(size.wrapping_sub(1)))));
             prop_assert_eq!(bmi::rotate_right(width, a, count), built(width, |at| bit(a, at.wrapping_add(by) & size.wrapping_sub(1))));
+
+            // CRC32 は SDM の定義: 値と初めの値をビットの逆順にして、生成多項式 0x11EDC6F41 で割った余りの逆順。
+            for crc_width in [Width::W8, Width::W16, Width::W32, Width::W64] {
+                let bits = crc_width.bits();
+                let source = u128::from((a & crc_width.mask()).reverse_bits() >> 64u32.wrapping_sub(bits));
+                let mut rest = source << 32 ^ u128::from(u32::from_le_bytes([count, count, count, count]).reverse_bits()) << bits;
+                for at in (32..bits.wrapping_add(32)).rev() {
+                    if rest >> at & 1 != 0 {
+                        rest ^= 0x1_1EDC_6F41 << at.wrapping_sub(32);
+                    }
+                }
+                let want = u32::try_from(rest).map(u32::reverse_bits);
+                prop_assert_eq!(Ok(bmi::crc32c(crc_width, u32::from_le_bytes([count, count, count, count]), a)), want);
+            }
 
             let product = u128::from(a & width.mask()).wrapping_mul(u128::from(b & width.mask()));
             let (high, lower) = bmi::multiply(width, Operands { a, b });

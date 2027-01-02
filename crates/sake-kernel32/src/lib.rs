@@ -34,6 +34,7 @@ pub mod manifest;
 pub mod mapping;
 pub mod marks;
 pub mod memcounters;
+pub mod moving;
 pub mod mutex;
 pub mod named_pipes;
 pub mod names;
@@ -48,7 +49,6 @@ pub mod priority;
 pub mod process;
 pub mod relocate;
 pub mod resupdate;
-mod secured;
 pub mod seek;
 pub mod seh;
 pub mod settings;
@@ -62,7 +62,6 @@ pub mod waitable;
 pub mod whom;
 pub mod atoms;
 mod badptr;
-mod calendar;
 mod cancelio;
 pub mod compare;
 mod conio;
@@ -81,6 +80,7 @@ pub mod global;
 mod hfile;
 mod interlocked;
 pub mod language;
+mod leaving;
 mod longname;
 mod lookup;
 mod machine;
@@ -122,7 +122,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &apc::APIS,
     &atoms::APIS,
     &badptr::APIS,
-    &calendar::APIS,
     &cancelio::APIS,
     &child::APIS,
     &class::APIS,
@@ -199,6 +198,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &relocate::ex::APIS,
     &resupdate::APIS,
     &seek::APIS,
+    &seh::APIS,
     &semaphore::APIS,
     &settings::APIS,
     &slots::APIS,

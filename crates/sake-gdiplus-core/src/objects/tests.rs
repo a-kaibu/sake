@@ -3,7 +3,8 @@
 
 use kome::ProcessId;
 use proptest::prelude::*;
-use sake_winapi::guest::{Access, Cause, MemFault, Memory};
+use sake_winapi::guest::{Access, Cause, Guest, MemFault, Memory};
+use sake_winapi::word::Word;
 
 use super::*;
 
@@ -52,6 +53,19 @@ proptest! {
             (true, true) => Some(Status::InvalidParameter),
             (true, false) => None,
         });
+    }
+
+    #[test]
+    fn give_to_writes_the_pointer_in_the_width_of_the_program(wide: bool, made in 0_u32..1000) {
+        let mut memory = One { at: 0x2000, written: Vec::new() };
+        let mut count = made;
+        let mut table = BTreeMap::new();
+        let word = if wide { Word::Wide } else { Word::Narrow };
+        let out = HandleOut::field(word, Va::new(0x2000));
+        give_to(Shelf { made: &mut count, table: &mut table }, &mut Guest::sole(&mut memory), 7_u8, out).map_err(|_| TestCaseError::fail("write"))?;
+        let handle = table.keys().next().copied().ok_or_else(|| TestCaseError::fail("no object"))?;
+        let expected = if wide { u64::from(handle).to_le_bytes().to_vec() } else { handle.to_le_bytes().to_vec() };
+        prop_assert_eq!(memory.written, expected);
     }
 
     #[test]

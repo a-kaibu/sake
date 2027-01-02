@@ -1,3 +1,4 @@
 LIBRARY dbghelp.dll
 EXPORTS
 SymInitialize@12
+ImageNtHeader@4

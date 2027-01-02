@@ -50,4 +50,14 @@ proptest! {
         prop_assert_eq!(ran(remove_vectored_exception_handler(&mut state, (Va::new(exception),)))?, FALSE);
         prop_assert_eq!(ran(remove_vectored_continue_handler(&mut state, (Va::new(continued),)))?, TRUE);
     }
+
+    #[test]
+    fn the_filter_decides_an_unhandled_exception(filter in 1u32.., pointers: u32, value: u32) {
+        let mut state = Fake::default();
+        prop_assert_eq!(UnhandledExceptionFilter::start(&mut state, (Va::new(pointers),))?, Step::Done(Answer::new(1)));
+        state.filter = filter;
+        prop_assert_eq!(UnhandledExceptionFilter::start(&mut state, (Va::new(pointers),))?, Step::Ask(Invoke { target: filter, args: vec![Argument::Value(pointers)] }, ()));
+        let answer = UnhandledExceptionFilter::resume(&mut state, (), Returned { value, blocks: Vec::new() })?;
+        prop_assert_eq!(answer, Step::Done(Answer::new(if value == u32::MAX { value } else { 1 })));
+    }
 }
