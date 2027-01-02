@@ -65,6 +65,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn ring_perform(&mut self, number: u64, operation: Operation, (tag, schedule): (Tag, Option<Schedule>)) -> Result<Performed, Failure> {
         let done = match operation {
             Operation::Transfer { descriptor, .. } | Operation::Message { descriptor, .. } | Operation::Accept { descriptor, .. } | Operation::Connect { descriptor, .. } | Operation::Shutdown { descriptor, .. } => return self.ring_attempt(number, operation, descriptor, tag),
+            Operation::Buffers(change) => return self.ring_buffers(number, change),
             Operation::Sync { descriptor, ranged } => self.ring_sync(descriptor, ranged),
             Operation::Close { descriptor } => self.ring_close(descriptor),
             Operation::Poll { descriptor, events, repeating } => return self.ring_poll(number, Awaiting { descriptor, events, repeating }, tag),
@@ -125,6 +126,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Buffer::Vector { address, count } => self.pieces(descriptor, address, u64::from(count))?,
             // (範囲がバッファに収まらない)
             Buffer::Fixed { .. } | Buffer::Pinned { .. } => return Err(Errno::BadAddress.into()),
+            // (選んだバッファは一つの範囲にして渡される)
+            Buffer::Selected { .. } => return Err(state("選んでいないバッファ").into()),
         };
         let wanted: u64 = pieces.iter().fold(0, |sum, (_, length)| sum.saturating_add(*length));
         let vector = matches!(buffer, Buffer::Vector { .. });

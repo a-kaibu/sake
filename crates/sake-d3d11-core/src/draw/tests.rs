@@ -68,17 +68,16 @@ proptest! {
         }
     }
 
-    /// 番号のバッファの足りない分は 0 で、全ての番号に同じ値を足す。
+    /// 番号のバッファの足りない分は 0 で、切れ目の番号で区切り、ほかの全ての番号に同じ値を足す。
     #[test]
-    fn missing_indices_are_zero(numbers in vec(any::<u16>(), 0..10), long in any::<bool>(), missing in 0usize..4, more in any::<u32>()) {
-        let (width, bytes): (Width, Vec<u8>) = if long {
-            (Width::Long, numbers.iter().flat_map(|number| u32::from(*number).to_le_bytes()).collect())
-        } else {
-            (Width::Short, numbers.iter().flat_map(|number| number.to_le_bytes()).collect())
-        };
-        let whole = numbers.iter().map(|number| u32::from(*number)).chain(core::iter::repeat_n(0, missing));
-        let expected: Vec<u32> = whole.map(|number| number.wrapping_add(more)).collect();
-        prop_assert_eq!(listed(width, &bytes, expected.len(), more), expected);
+    fn listed_indices_are_cut_at_all_ones(numbers in vec(prop_oneof![any::<u32>(), Just(u32::MAX), Just(0xFFFF)], 0..10), long in any::<bool>(), missing in 0usize..4, more in any::<u32>()) {
+        let width = if long { Width::Long } else { Width::Short };
+        let cut = if long { u32::MAX } else { 0xFFFF };
+        let bytes: Vec<u8> = numbers.iter().flat_map(|number| number.to_le_bytes().into_iter().take(if long { 4 } else { 2 })).collect();
+        let whole: Vec<u32> = numbers.iter().map(|number| number & cut).chain(core::iter::repeat_n(0, missing)).collect();
+        let runs = listed(width, &bytes, whole.len(), more);
+        let expected: Vec<Vec<u32>> = whole.split(|number| *number == cut).map(|run| run.iter().map(|number| number.wrapping_add(more)).collect()).collect();
+        prop_assert_eq!(runs, expected);
     }
 }
 

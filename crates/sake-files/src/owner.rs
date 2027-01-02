@@ -100,7 +100,7 @@ impl<S: Store> Files<S> {
                 Ok(owned(own, own, 0, false, wanted).map(|_| ())?)
             }
             // (anon_inode の節は、持ち主も権限も変えられない)
-            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Process(_) => Err(Refusal::NotSupported.into()),
+            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Process(_) | Target::Listener(_) => Err(Refusal::NotSupported.into()),
             // (輪の節は作った利用者のもので、変えた結果は確かめていない)
             Target::Ring(_) | Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
         }

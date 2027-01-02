@@ -15,8 +15,10 @@ use sake_user32_core::listview::act::{Act, Stuck, Table, Todo, advance};
 use sake_user32_core::listview::edits;
 use sake_user32_core::listview::keyboard::Keyed;
 use sake_user32_core::listview::notice::Note;
-use super::{API, LVIF_TEXT, items::cell_at, cells, fetch, header, view::height_of, notify, keyboard::pressed_key, state::state_of, then, notify_from_header};
+use super::{API, LVIF_IMAGE, LVIF_TEXT, WS_VISIBLE, items::cell_at, cells, fetch, header, view::height_of, notify, keyboard::pressed_key, state::state_of, then, notify_from_header};
 use sake_user32_core::listview::items_face::Cell;
+use sake_user32_core::listview::repaint::{self, Stale};
+use sake_user32_core::invalidate::Change;
 
 /// 親の答え `answer` を受けて段 `act` を行い、続きの段を返す。
 ///
@@ -45,10 +47,12 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
                 edits::Cell::Keep
             };
             let list = state_of(ctx.dll_mut(), hwnd)?;
-            match edits::apply(&mut list.rows, edits::Edit { item, mask, subitem, cell, param, image }) {
-                Some(changed) => vec![notify(list, hwnd, Note::Edited { item, after: true, changed }, Check::Nothing)],
-                None => Vec::new(),
+            let changed = edits::apply(&mut list.rows, edits::Edit { item, mask, subitem, cell, param, image });
+            if mask & (LVIF_TEXT | LVIF_IMAGE) != 0 {
+                stale(ctx, hwnd, Stale::Cell(Cell { item, column: subitem }))?;
             }
+            let list = state_of(ctx.dll_mut(), hwnd)?;
+            changed.map(|changed| notify(list, hwnd, Note::Edited { item, after: true, changed }, Check::Nothing)).into_iter().collect()
         }
         Act::Copy { buffer, room, wanted, wide, lent } => vec![Step::Finish(fetch::deliver(ctx, hwnd, answer, (buffer, room, wanted, wide, lent))?)],
         Act::Cell { item, column, lent } => cells::draw(ctx, hwnd, answer, Cell { item, column }, lent)?,
@@ -57,9 +61,15 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
         Act::Pressed { vk, held } => pressed_key(state_of(ctx.dll_mut(), hwnd)?, hwnd, Keyed { vk, held, taken: answer != 0, height }),
         // 親がフォーカスを手放すのを拒んで移らなかった項目は、見えるようにしない。
         Act::Show(item) => {
+            let visible = ctx.dll().window(hwnd.0).is_some_and(|window| window.style & WS_VISIBLE != 0);
             let list = state_of(ctx.dll_mut(), hwnd)?;
             if list.row(item).is_some_and(|row| row.state & model::FOCUSED != 0) {
-                list.top = Some(list.view(height).shown(item));
+                let top = list.view(height).shown(item);
+                // 画面に出した一覧の送りの描き直しは測っていない。
+                if visible && top != list.view(height).top {
+                    return Err(unsupported(API, User32Case::VisibleControlRepaint));
+                }
+                list.top = Some(top);
             }
             Vec::new()
         }
@@ -67,6 +77,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
         Act::Typing(step) => super::typing::act(ctx, hwnd, step, answer)?,
         Act::Resize { .. } | Act::Start { .. } | Act::Asked { .. } | Act::Released { .. } | Act::Commit { .. } | Act::DeleteAll | Act::Cleared | Act::DropLast | Act::Remove(_) | Act::Inserted(_) | Act::Clear | Act::Release { .. } | Act::Unfocus { .. } | Act::Follow(_) | Act::Format => {
             let list = state_of(ctx.dll_mut(), hwnd)?;
+            let before = list.states();
             let table = Table { rows: &mut list.rows, mark: &mut list.mark, top: &mut list.top, columns: &mut list.columns, unicode: &mut list.unicode, single: list.single, head: list.head };
             let todos = match advance(table, act, answer) {
                 Some(Ok(todos)) => todos,
@@ -74,9 +85,25 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
                 Some(Err(Stuck::State(why))) => return Err(sake::win::state(why)),
                 None => return Err(sake::win::state("状態だけで決まらない段")),
             };
-            steps(list, hwnd, todos)
+            let after = list.states();
+            for part in repaint::changed(&before, &after) {
+                stale(ctx, hwnd, part)?;
+            }
+            steps(state_of(ctx.dll_mut(), hwnd)?, hwnd, todos)
         }
     })
+}
+
+/// 画面に出した一覧の古くなった所の描き直しを、消去と共に求める。
+///
+/// # 契約
+/// - 拒む: 一覧が無ければ `End`
+/// - 後: 見えない一覧とクライアントに見えない所は変えず、他はその長方形を更新の領域に足す @test(sake::guests listshow::the_default_host_matches_windows)
+pub(super) fn stale(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Stale) -> Result<(), End> {
+    let (width, height) = ctx.dll().window(hwnd.0).ok_or(sake::win::state("一覧のウィンドウが無い"))?.client().size();
+    let list = state_of(ctx.dll_mut(), hwnd)?;
+    let Some(area) = list.stale_area(sake_geom::Size { width, height }, part) else { return Ok(()) };
+    crate::validate::change(ctx, hwnd, &[area], Change::Add { erase: true })
 }
 
 /// core の続きを、送る段にする。

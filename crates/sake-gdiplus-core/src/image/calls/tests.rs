@@ -16,7 +16,7 @@ use super::*;
 use crate::cases::GdiplusCase;
 use crate::image::create::{Create, CreateFromGraphics, Dispose, Discarded};
 use crate::image::leave::{Discard, leave, share};
-use crate::image::raw::get_raw_format;
+use crate::image::raw::{get_image_bounds, get_raw_format};
 use crate::image::sheets::Source;
 use crate::image::sheets::Loan;
 use crate::testing::{BASE, Mapped, PLACES};
@@ -81,6 +81,11 @@ proptest! {
             prop_assert_eq!(ask(world.state(), (image, Va::new(0))), Ok(status(Status::InvalidParameter)));
             prop_assert_eq!(ask(world.state(), (GpImage(8), out)), Err(Halt::Refused(GdiplusCase::UnknownObject.into())));
         }
+        let unit = Va::new(BASE.wrapping_add(16));
+        prop_assert_eq!(get_image_bounds(world.state(), (image, out, unit)), Ok(status(Status::Ok)));
+        let told = [0, 4, 8, 12, 16].map(|at| world.told(at));
+        prop_assert_eq!(told, [Some(0), Some(0), Some(whole(width).bits()), Some(whole(height).bits()), Some(2)]);
+        prop_assert_eq!(get_image_bounds(world.state(), (image, out, Va::new(0))), Ok(status(Status::InvalidParameter)));
         prop_assert_eq!(get_raw_format(world.state(), (image, out)), Ok(status(Status::Ok)));
         let guid = [0, 4, 8, 12].map(|at| world.told(at).map_or([0; 4], u32::to_le_bytes));
         let expected = raw.guid();

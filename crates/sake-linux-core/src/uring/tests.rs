@@ -8,6 +8,7 @@ use crate::errno::Errno;
 
 /// 要求の判断と probe の性質。
 mod judging;
+mod providing;
 mod networking;
 mod polling;
 mod registering;

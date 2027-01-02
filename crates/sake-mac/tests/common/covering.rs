@@ -41,3 +41,9 @@ fn a_covering_window_answers_as_on_macos() {
 fn the_collections_answer_as_on_macos() {
     answers_as_recorded("appkit-collections");
 }
+
+/// 数の作り方と読み方 (kikizake の `mac/objc/appkit-number.m` と同じ源)。
+#[test]
+fn numbers_answer_as_recorded() {
+    answers_as_recorded("appkit-number");
+}

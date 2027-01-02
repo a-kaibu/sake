@@ -4,6 +4,7 @@ use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_mac_core::foundation::library::Value;
+use sake_mac_core::foundation::numeral::Numeral;
 use sake_mac_core::objc::objects::Objects;
 use sake_num::len64;
 use sake_ordered::BTreeMap;
@@ -32,6 +33,8 @@ pub(super) enum Held {
     Dictionary(Vec<Entry>),
     /// 文字と属性の辞書 (無ければ 0)。
     Attributed { units: Vec<u16>, attributes: u64 },
+    /// `NSNumber` の値。
+    Number(Numeral),
 }
 
 /// 作った値。番地はオブジェクトの番地。
@@ -47,7 +50,7 @@ impl Values {
     pub(super) fn array(&self, at: u64) -> Option<&[u64]> {
         match self.held.get(&at) {
             Some(Held::Array(objects)) => Some(objects),
-            Some(Held::Dictionary(_) | Held::Attributed { .. }) | None => None,
+            Some(Held::Dictionary(_) | Held::Attributed { .. } | Held::Number(_)) | None => None,
         }
     }
 
@@ -66,7 +69,7 @@ impl Values {
                 }
             }
             Some(Held::Attributed { attributes, .. }) if attributes != 0 => objects.autorelease(attributes),
-            Some(Held::Attributed { .. }) | None => {}
+            Some(Held::Attributed { .. } | Held::Number(_)) | None => {}
         }
     }
 }
@@ -109,7 +112,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     pub(super) fn attributed(messaging: &Messaging, at: u64) -> Result<&[u16], Stop> {
         match messaging.values.held.get(&at) {
             Some(Held::Attributed { units, .. }) => Ok(units),
-            Some(Held::Dictionary(_) | Held::Array(_)) | None => Err(receiver()),
+            Some(Held::Dictionary(_) | Held::Array(_) | Held::Number(_)) | None => Err(receiver()),
         }
     }
 }

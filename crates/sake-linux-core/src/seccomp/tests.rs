@@ -100,12 +100,12 @@ fn programs_compute() {
 #[test]
 fn modes_do_not_change_once_set() {
     let mut confinement = Confinement::default();
-    assert_eq!(confinement.attach(returning(0x7fff_0000)), Ok(()));
+    assert_eq!(confinement.attach(returning(0x7fff_0000), None), Ok(()));
     assert_eq!((confinement.mode(), confinement.filters()), (2, 1));
     assert_eq!(confinement.restrict(), Err(Refused::Mode));
     let mut strict = Confinement::default();
     assert_eq!(strict.restrict(), Ok(()));
-    assert_eq!(strict.attach(returning(0)), Err(Refused::Mode));
+    assert_eq!(strict.attach(returning(0), None), Err(Refused::Mode));
     assert_eq!(strict.mode(), 1);
 }
 
@@ -115,20 +115,20 @@ fn stacked_programs_are_bounded() {
     let mut confinement = Confinement::default();
     // 4096 + 7 * 4100 = 32796 > 32768。
     for _ in 0..7 {
-        assert_eq!(confinement.attach(long.clone()), Ok(()));
+        assert_eq!(confinement.attach(long.clone(), None), Ok(()));
     }
-    assert_eq!(confinement.attach(long), Err(Refused::TooLong));
+    assert_eq!(confinement.attach(long, None), Err(Refused::TooLong));
     assert_eq!(confinement.filters(), 7);
 }
 
 #[test]
 fn only_ancestors_synchronize() {
     let mut parent = Confinement::default();
-    parent.attach(returning(0x7fff_0000)).expect("重ねる");
+    parent.attach(returning(0x7fff_0000), None).expect("重ねる");
     let mut child = parent.clone();
-    child.attach(returning(0x7fff_0000)).expect("重ねる");
+    child.attach(returning(0x7fff_0000), None).expect("重ねる");
     let mut other = Confinement::default();
-    other.attach(returning(0x7fff_0000)).expect("重ねる");
+    other.attach(returning(0x7fff_0000), None).expect("重ねる");
     assert!(child.covers(&parent) && child.covers(&Confinement::Open) && child.covers(&child));
     assert!(!parent.covers(&child) && !child.covers(&other) && !child.covers(&Confinement::Strict));
     assert!(!Confinement::Open.covers(&parent));
@@ -159,7 +159,7 @@ proptest! {
         let mut confinement = Confinement::default();
         for restrict in steps {
             let (mode, filters) = (confinement.mode(), confinement.filters());
-            let changed = if restrict { confinement.restrict() } else { confinement.attach(returning(0x7fff_0000)) };
+            let changed = if restrict { confinement.restrict() } else { confinement.attach(returning(0x7fff_0000), None) };
             match (mode, restrict) {
                 (0, _) | (1, true) | (2, false) => prop_assert_eq!(changed, Ok(())),
                 _ => prop_assert_eq!(changed, Err(Refused::Mode)),
@@ -167,6 +167,20 @@ proptest! {
             prop_assert!(confinement.filters() >= filters);
             prop_assert!(mode == 0 || confinement.mode() == mode);
         }
+    }
+
+    #[test]
+    fn listeners_are_found_in_the_layers(listeners in proptest::collection::vec(proptest::option::of(0u64..4), 1..6), probe in 0u64..5) {
+        let mut confinement = Confinement::default();
+        for listener in &listeners {
+            prop_assert_eq!(confinement.attach(returning(0x7fc0_0000), *listener), Ok(()));
+        }
+        let Confinement::Filtered(filters) = confinement else { return Err(TestCaseError::fail("濾過が無い")) };
+        prop_assert_eq!(filters.listens(), listeners.iter().any(Option::is_some));
+        prop_assert_eq!(filters.holds(probe), listeners.contains(&Some(probe)));
+        // 同じ扱いの答えは、一番新しい濾過のもの。
+        let newest = listeners.last().copied().flatten();
+        prop_assert_eq!(filters.answer(&DATA), (Verdict::new(0x7fc0_0000), newest));
     }
 
     #[test]

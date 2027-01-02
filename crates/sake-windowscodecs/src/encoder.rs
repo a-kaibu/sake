@@ -1,6 +1,7 @@
 //! IWICBitmapEncoder・IWICBitmapFrameEncode・絵の設定の IPropertyBag2 の表と、頼みの運び方。順番と計算は
 //! [`sake_windowscodecs_core::encoder`]。
 
+use crate::disk::{self, Put};
 use sake::end::End;
 use sake::win::api::{Dll, api, unsupported};
 use sake::win::ctx::Ctx;
@@ -94,7 +95,7 @@ fn attached(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32) -> Result<Tap, Ha
         match flow::flow(ctx.dll(), number)? {
             Flow::New => return Err(Refusal::NotInitialized.into()),
             Flow::File(_) => return Err(unsupported(API, WindowscodecsCase::FileAccess).into()),
-            Flow::Memory { .. } | Flow::Over(_) | Flow::Region { .. } => {}
+            Flow::Memory { .. } | Flow::Over(_) | Flow::Region { .. } | Flow::Out(_) => {}
         }
     }
     flow::keep(ctx, API, tap)?;
@@ -102,13 +103,15 @@ fn attached(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32) -> Result<Tap, Ha
 }
 
 /// `header` が空でなければ今の位置へ書き、位置を `at` にして `bytes` を書く。
-fn emit(ctx: &mut Ctx<'_, '_, Windowscodecs>, tap: Tap, header: &[u8], at: u64, bytes: &[u8]) -> Result<(), Halt> {
+fn emit(ctx: &mut Ctx<'_, '_, Windowscodecs>, tap: Tap, header: &[u8], at: u64, bytes: &[u8]) -> Result<Vec<Put>, Halt> {
     const API: &str = "IWICBitmapFrameEncode::WritePixels";
+    let mut puts = Vec::new();
     if !header.is_empty() {
-        flow::write_all(ctx, API, tap, header)?;
+        puts.extend(flow::write_all(ctx, API, tap, header)?);
     }
     flow::placed_at(ctx, API, tap, at)?;
-    flow::write_all(ctx, API, tap, bytes)
+    puts.extend(flow::write_all(ctx, API, tap, bytes)?);
+    Ok(puts)
 }
 
 /// 初めての `notice` なら最後のエラーを変える。
@@ -138,19 +141,30 @@ fn supplied(ctx: &mut Ctx<'_, '_, Windowscodecs>, wanted: Wanted) -> Result<Supp
         }
         Wanted::Row { source, rect } => Supplied::Row(crate::source::rows(ctx, "IWICBitmapFrameEncode::WriteSource", source, rect)?.bytes),
         Wanted::Attach { stream } => Supplied::Attached(attached(ctx, stream)?),
-        Wanted::Emit { tap, header, at, bytes } => {
-            emit(ctx, tap, &header, at, &bytes)?;
-            Supplied::Done
-        }
+        // 書き出す中身は [`emitted`] が運ぶ。
+        Wanted::Emit { .. } => return Err(state("書き出しは別に運ぶ").into()),
     })
+}
+
+/// 書き出す頼みを運ぶ。書くだけのファイルの流れは、ホストへ書き終えるまで呼び出しを止める。
+fn emitted<N: Save + Clone + core::fmt::Debug + 'static>(ctx: &mut Ctx<'_, '_, Windowscodecs>, (tap, at): (Tap, u64), (header, bytes): (&[u8], &[u8]), keep: Keep<N>) -> Result<Carried<Supplied, N>, End> {
+    match emit(ctx, tap, header, at, bytes) {
+        Ok(puts) if puts.is_empty() => Ok(Carried::Now(Supplied::Done, keep)),
+        Ok(puts) => Ok(Carried::Later(disk::blocked(ctx, puts, keep.resume(), Vec::new())?)),
+        Err(halt) => carried(Err(halt), keep),
+    }
 }
 
 impl Carry<Windowscodecs> for Wanted {
     fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Windowscodecs>, keep: Keep<N>) -> Result<Carried<Supplied, N>, End> {
+        if let Wanted::Emit { tap, header, at, bytes } = self {
+            return emitted(ctx, (tap, at), (&header, &bytes), keep);
+        }
         carried(supplied(ctx, self), keep)
     }
 
-    fn received(_: Arrived<'_>) -> Result<Supplied, End> {
-        Err(state("エンコーダーの頼みは後から届かない"))
+    fn received(arrived: Arrived<'_>) -> Result<Supplied, End> {
+        let Arrived::Returned(..) = arrived else { return Err(state("書き出しを待つ続きに、違う知らせが届いた")) };
+        Ok(Supplied::Done)
     }
 }

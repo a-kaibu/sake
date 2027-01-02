@@ -28,10 +28,16 @@ impl Table {
         let dropped = self.pairs.send_carrying(from, data, carried.clone())?;
         if dropped.is_empty() {
             for id in carried {
-                let held = self.descriptions.get_mut(&id).ok_or(Failure::Broken("渡すものが無い"))?;
-                held.holders = held.holders.checked_add(1).ok_or(Failure::Broken("記述子の数が多すぎる"))?;
+                self.add_holder(id)?;
             }
         }
+        Ok(())
+    }
+
+    /// 開いたもの `id` を持つものが一つ増える。
+    pub(crate) fn add_holder(&mut self, id: u64) -> Answer<()> {
+        let held = self.descriptions.get_mut(&id).ok_or(Failure::Broken("渡すものが無い"))?;
+        held.holders = held.holders.checked_add(1).ok_or(Failure::Broken("記述子の数が多すぎる"))?;
         Ok(())
     }
 
@@ -53,9 +59,14 @@ impl Table {
     /// 運ばれてきた開いたもの `id` を、今のプロセスの空いている記述子に置く。空きが無ければ `None`。
     pub(crate) fn install(&mut self, id: u64, close_on_exec: bool) -> Option<i32> {
         let fd = self.lowest(0).ok()?;
+        self.insert(fd, id, close_on_exec);
+        Some(fd)
+    }
+
+    /// 持つものに数えた開いたもの `id` を、空いている記述子 `fd` に置く。
+    pub(crate) fn insert(&mut self, fd: i32, id: u64, close_on_exec: bool) {
         self.descriptors.hold(fd);
         self.descriptors.0.insert(fd, Descriptor { description: id, close_on_exec });
         self.changes = self.changes.saturating_add(1);
-        Some(fd)
     }
 }

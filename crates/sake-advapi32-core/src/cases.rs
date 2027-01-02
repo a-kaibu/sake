@@ -73,7 +73,6 @@ sake_core::cases! {
         KeyGeneration = "測っていない鍵の生成の番号と旗",
         OtherProcessToken = "自分の疑似ハンドルと NULL の他のプロセスのトークン",
         OtherToken = "NULL でない (今のスレッドのものでない) トークン",
-        ReleaseWithOpenObject = "ハッシュや鍵を閉じていない提供者の解放",
         ZeroSizedAce = "大きさ 0 の項目のある並び (Windows は戻らない)",
         SidTextOver512 = "512 文字を超える SID の文字",
         CredentialTextOver32k = "32767 文字 (A 版はバイト) を超える資格情報の名前",

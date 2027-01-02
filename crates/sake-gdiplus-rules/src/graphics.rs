@@ -1,6 +1,7 @@
 //! 描く先 (GpGraphics) の状態と、設定の替え方、保存と入れ物 (guest/gdipgfx.golden、guest/gdipstate.golden)。
 
 mod place;
+pub use place::Space;
 #[cfg(test)]
 mod tests;
 
