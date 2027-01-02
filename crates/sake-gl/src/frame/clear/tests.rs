@@ -114,7 +114,7 @@ proptest! {
         let expected = red << 16 | green << 8 | blue;
         for y in 0..2 {
             for (held, column) in frame.line(Plane::Front, y).iter().zip(0..) {
-                prop_assert_eq!(*held, if column >= x && column < x + i32::try_from(width).unwrap() { expected } else { 7 });
+                prop_assert_eq!(*held, if column >= x && column < x.saturating_add_unsigned(width) { expected } else { 7 });
             }
         }
     }
