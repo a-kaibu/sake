@@ -83,6 +83,8 @@ pub mod arm64 {
     pub const CAUGHT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-caught.elf"));
     /// seccomp の場面。
     pub const SECCOMP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-seccomp.elf"));
+    /// 引数の名前のハードウェアのブレークポイントと監視点の場面を動かす (guest/linux/watchpointarm.c)。
+    pub const WATCHPOINT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-watchpoint.elf"));
     /// ptrace の場面。
     pub const PTRACE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-ptrace.elf"));
     /// [`super::SORT`] と同じもの。

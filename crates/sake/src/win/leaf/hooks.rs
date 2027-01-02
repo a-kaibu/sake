@@ -89,8 +89,6 @@ pub struct Departing {
 pub struct Kernel32Steps {
     /// kernel32 の関数の待ちが解けた。
     pub waited: fn(&mut Ctx<'_, '_, Kernel32>, Pending, WaitOutcome) -> Result<Reply, End>,
-    /// ファイル全体の読み込みが終わった。待っていた関数の答えを決める。
-    pub read: fn(&mut Ctx<'_, '_, Kernel32>, Whole, Finished<'_>) -> Result<Answered, End>,
     /// 待たせずに出した読み書きが終わった。
     pub overlapped: fn(&mut Ctx<'_, '_, Kernel32>, IoId, IoOutcome, &[u8]) -> Result<(), End>,
     /// 積まれた手続きが戻った。

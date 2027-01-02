@@ -10,7 +10,7 @@ sake_core::cases! {
         UnmeasuredOpenOptions = "0・1・8 のほかの RegOpenKeyEx の options",
         UnmeasuredOptions = "0・REG_OPTION_VOLATILE のほかの RegCreateKeyEx の options",
         OddStringBytes = "奇数のバイトの UTF-16 の REG_SZ",
-        OtherPredefinedKey = "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー",
+        OtherPredefinedKey = "HKEY_CLASSES_ROOT・HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー",
         Reserved = "reserved",
         SizelessOut = "大きさの無い受け取り先",
         UnmeasuredWindowsSubkey = "Windows の持つキーの、中身を測っていない子",
@@ -20,6 +20,7 @@ sake_core::cases! {
         UnconvertibleString = "ANSI のコードページで変換できない文字列",
         UnwritableReceiver = "書けない受け取り先",
         WindowsKeyValuesAndOrder = "Windows の持つキーの値と並び",
+        ClassesTree = "HKEY_CLASSES_ROOT の下の RegDeleteTree",
         Wow64KeyView = "KEY_WOW64_32KEY・KEY_WOW64_64KEY",
     }
 }

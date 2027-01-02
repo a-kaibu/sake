@@ -196,14 +196,14 @@ impl Debuggee for State {
     fn image(&self, set: Regset) -> Option<Vec<u8>> {
         match set {
             Regset::Float | Regset::Extended => Some(context::saved(&self.cpu, true).to_vec()),
-            Regset::General | Regset::ThreadLocal | Regset::CallNumber | Regset::Unmeasured => None,
+            Regset::General | Regset::ThreadLocal | Regset::CallNumber | Regset::Breakpoints | Regset::Watchpoints | Regset::Unmeasured => None,
         }
     }
 
     fn set_image(&mut self, set: Regset, bytes: &[u8]) -> Option<Result<(), Errno>> {
         match set {
             Regset::Float | Regset::Extended => Some(if self.set_extended(bytes) { Ok(()) } else { Err(Errno::Invalid) }),
-            Regset::General | Regset::ThreadLocal | Regset::CallNumber | Regset::Unmeasured => None,
+            Regset::General | Regset::ThreadLocal | Regset::CallNumber | Regset::Breakpoints | Regset::Watchpoints | Regset::Unmeasured => None,
         }
     }
 
@@ -269,6 +269,10 @@ impl Debuggee for State {
 
     fn hardware(&mut self) -> Option<&mut Hardware> {
         Some(&mut self.hardware)
+    }
+
+    fn forget_hardware(&mut self) {
+        self.hardware = Hardware::default();
     }
 
     fn stepped_call(&mut self, thread: u32, user: Global) -> Cause {

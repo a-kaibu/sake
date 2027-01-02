@@ -8,7 +8,7 @@ use crate::listview::rows::{Column, Row};
 
 /// 高さ 17 の行の一覧。
 fn list(items: u32) -> ListView {
-    let column = Column { text: Vec::new(), width: 100, format: 0 };
+    let column = Column { text: Vec::new(), width: 100, format: 0, subitem: 0 };
     let rows = (0..items).map(|_| Row { cells: Vec::new(), state: 0, param: 0, image: 0 }).collect();
     ListView { columns: vec![column.clone(), column], rows, header: 17, line: 17, top: Some(0), ..ListView::default() }
 }

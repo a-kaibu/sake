@@ -3,6 +3,7 @@
 //! API の数は、組み上がった関数の表 ([`sake_windows::SHELF`]) と、各 OS の表から取る (ソースの文字を読まないので、表の書き方が変わっても壊れない)。
 
 mod apis;
+mod collect;
 mod tree;
 
 use std::path::{Path, PathBuf};
@@ -14,7 +15,9 @@ use sake_progress_core::page::{self, Report};
 
 const USAGE: &str = "使い方:
   sake-progress report 根 出力先 日時 コミット   報告 (progress.md・progress.html・progress.json) を書き、推移 (history.tsv) に今の行を足す
-  sake-progress sample 根 出力先 日時 コミット   根の木のソースだけを数えて、推移に一行足す (昔の版を数えるのに使う)";
+  sake-progress sample 根 出力先 日時 コミット   根の木のソースだけを数えて、推移に一行足す (昔の版を数えるのに使う)
+  sake-progress imports 根 展開したアプリの置き場 出力する一覧   アプリの PE から使う DLL の関数を集める (docs/app-imports/名前.tsv を作る)
+  sake-progress documented windows-sys の置き場 出力する一覧   公開の説明がある関数の一覧 (docs/documented-exports.tsv) を作る";
 
 fn read(path: &Path) -> Result<String, String> {
     std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))
@@ -54,7 +57,10 @@ fn answer(args: &[&str]) -> Result<bool, String> {
             let (root, out) = (PathBuf::from(root), PathBuf::from(out));
             let (samples, counted) = record(&root, &out, at, commit)?;
             let (functions, methods) = apis::windows(&root)?;
+            let (used, groups) = apis::apps(&root)?;
             let report = Report {
+                used,
+                groups,
                 functions,
                 methods,
                 linux: apis::linux(&root)?,
@@ -68,6 +74,8 @@ fn answer(args: &[&str]) -> Result<bool, String> {
             write(&out.join("progress.json"), &serde_json::to_string(&report).map_err(|error| error.to_string())?)?;
             Ok(true)
         }
+        ["imports", root, directory, out] => collect::imports(Path::new(root), Path::new(directory), Path::new(out)).map(|()| true),
+        ["documented", sources, out] => collect::documented(Path::new(sources), Path::new(out)).map(|()| true),
         _ => Err(USAGE.to_owned()),
     }
 }

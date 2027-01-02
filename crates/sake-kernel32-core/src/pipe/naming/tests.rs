@@ -13,8 +13,8 @@ use crate::codepage::CodePage;
 use crate::handles::Object;
 use crate::pipe::calls::tests::Desk;
 
-const NAME: u32 = 0x2000;
-const WIDE: u32 = 0x3000;
+pub(super) const NAME: u32 = 0x2000;
+pub(super) const WIDE: u32 = 0x3000;
 const OUTS: u32 = 0x4000;
 const BOTH: u32 = 0xC000_0000;
 const DUPLEX: u32 = 3;
@@ -52,7 +52,7 @@ impl Naming<u8> for Desk {
 }
 
 /// `text` を両方の形で置いた机。
-fn desk(text: &str) -> Desk {
+pub(super) fn desk(text: &str) -> Desk {
     let (mut desk, ..) = Desk::new(Word::Narrow);
     let bytes: Vec<u8> = text.bytes().chain([0]).collect();
     let wide: Vec<u8> = text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
@@ -61,11 +61,11 @@ fn desk(text: &str) -> Desk {
     desk
 }
 
-fn created(at: u32) -> NewPipe {
+pub(super) fn created(at: u32) -> NewPipe {
     (Va::new(at), Flags(DUPLEX), Flags(0), Number(255), DataLength(16), DataLength(16), Millis(0), SecurityIn::narrow(Va::new(0)))
 }
 
-fn asked(at: u32, how: u32) -> PipeOpen {
+pub(super) fn asked(at: u32, how: u32) -> PipeOpen {
     PipeOpen { name: Va::new(at), access: AccessMask(BOTH), inherit: false, how: Number(how), flags: Flags(0) }
 }
 

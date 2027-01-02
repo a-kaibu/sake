@@ -7,6 +7,12 @@ use sake_gdiplus_rules::matrix::Matrix;
 use super::*;
 use sake_winapi::args::{GpPath, GpRegion};
 use crate::testing::{BASE, Mapped, PLACES};
+use crate::clip::copy;
+use sake_gdi32_core::dc::Hgdi;
+use sake_gdi32_core::regions::Regions;
+use sake_gdiplus_rules::region::Region;
+use sake_raster::gdi::region::{Area as Pixels, Held};
+use sake_winapi::args::Hrgn;
 
 fn status(status: Status) -> Answer {
     Answer::new(status.code())
@@ -30,6 +36,23 @@ impl World {
     }
 }
 
+/// 領域を一つ持つ GDI の表。
+struct OneRegion(Held);
+
+impl Regions for OneRegion {
+    fn region(&self, handle: Hgdi) -> Option<&Held> {
+        (handle.0 == 7).then_some(&self.0)
+    }
+
+    fn region_mut(&mut self, handle: Hgdi) -> Option<&mut Held> {
+        (handle.0 == 7).then_some(&mut self.0)
+    }
+
+    fn add_region(&mut self, _: Held) -> Option<Hgdi> {
+        None
+    }
+}
+
 /// 描く先 1 の切り抜きの範囲を読み、`expected` と比べる。
 fn check(world: &mut World, expected: &Area) -> Result<(), TestCaseError> {
     prop_assert_eq!(world.clip(), Some(expected));
@@ -48,6 +71,27 @@ fn check(world: &mut World, expected: &Area) -> Result<(), TestCaseError> {
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn a_clip_copies_to_regions_and_other_graphics(left in -30_i64..30, top in -30_i64..30, width in 0_i64..30, height in 0_i64..30, mode in 0_u32..8) {
+        let mut graphics = BTreeMap::from([(1, Graphics::on(Target::Image(1))), (2, Graphics::on(Target::Image(1)))]);
+        let mut regions = BTreeMap::from([(3, Region::Everything)]);
+        let gdi = OneRegion(Held::from(sake_raster::gdi::region::Region::rect(Pixels { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) })));
+        macro_rules! state {
+            () => {
+                copy::State { graphics: &mut graphics, regions: &mut regions, gdi: &gdi }
+            };
+        }
+        let (first, second) = (GpGraphics(1), GpGraphics(2));
+        let answered = copy::set_clip_hrgn(state!(), (first, Hrgn(7), EnumNumber(mode)));
+        prop_assert_eq!(answered, Ok(status(if mode < 6 { Status::Ok } else { Status::InvalidParameter })));
+        prop_assert_eq!(copy::set_clip_graphics(state!(), (second, first, EnumNumber(0))), Ok(status(Status::Ok)));
+        prop_assert_eq!(graphics.get(&1).map(|held| held.clip.bounds()), graphics.get(&2).map(|held| held.clip.bounds()));
+        prop_assert_eq!(copy::set_clip_graphics(state!(), (first, first, EnumNumber(0))), Ok(status(Status::ObjectBusy)));
+        prop_assert_eq!(copy::get_clip(state!(), (first, GpRegion(3))), Ok(status(Status::Ok)));
+        let everything = graphics.get(&1).is_some_and(|held| held.clip.is_everything());
+        prop_assert_eq!(matches!(regions.get(&3), Some(Region::Everything)), everything);
+    }
 
     #[test]
     fn a_rectangle_region_clips_like_a_rectangle(x in 0_i32..30, y in 0_i32..30, width in 0_i32..30, height in 0_i32..30, mode in 0_u32..6) {
