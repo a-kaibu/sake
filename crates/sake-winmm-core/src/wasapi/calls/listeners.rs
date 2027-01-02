@@ -127,10 +127,17 @@ fn unregister(mut state: Endpoints<'_>, (this, listener): (ComObject, Va)) -> Re
 /// `gone` に当てはまる登録と、その相手への届いていない知らせを外して、外した相手を返す。
 pub(super) fn withdraw(audio: &mut Audio, gone: impl Fn(&Listener) -> bool) -> Vec<u32> {
     let speaker = &mut audio.speaker;
-    let removed: Vec<u32> = speaker.listeners.iter().filter(|held| gone(held)).map(|held| held.listener).collect();
-    speaker.listeners.retain(|held| !gone(held));
-    let kept: Vec<u32> = speaker.listeners.iter().map(|held| held.listener).collect();
-    speaker.pending.retain(|notice| kept.contains(&notice.listener));
+    let mut removed = Vec::new();
+    let mut kept = Vec::new();
+    for held in &speaker.listeners {
+        if gone(held) {
+            removed.push(held.listener);
+        } else {
+            kept.push(*held);
+        }
+    }
+    speaker.pending.retain(|notice| kept.iter().any(|held| held.listener == notice.listener));
+    speaker.listeners = kept;
     removed
 }
 
