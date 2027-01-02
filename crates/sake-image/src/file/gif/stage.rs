@@ -20,7 +20,7 @@ pub struct Shown {
 }
 
 /// ファイルの画面と絵の並び。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Stage {
     /// 画面の幅と高さ。
     pub screen: (u32, u32),

@@ -50,7 +50,7 @@ impl Item {
 }
 
 /// 画面と絵の並び。
-#[derive(Clone, Copy, Debug)]
+#[derive(Debug)]
 pub struct Canvas<'a> {
     /// 幅と高さ。
     pub size: (u32, u32),
@@ -114,7 +114,7 @@ pub fn compose(canvas: Canvas<'_>) -> Option<Vec<Vec<u8>>> {
 }
 
 /// プロパティの元になる GIF の値。
-#[derive(Clone, Copy, Debug)]
+#[derive(Debug)]
 pub struct Header<'a> {
     /// 絵ごとの置き場所と扱い。
     pub shown: &'a [Shown],
