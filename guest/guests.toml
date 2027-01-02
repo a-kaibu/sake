@@ -7957,6 +7957,12 @@ exit = 42
 golden = true
 
 [[guest]]
+name = "maxowner"
+about = "最大化した本体の子を持ち主にした窓を壊す (`guest/maxowner.c`、Castle of the Winds)。"
+exit = 42
+golden = true
+
+[[guest]]
 name = "showkids"
 about = "見える子のあるポップアップを ShowWindow で見せる (`guest/showkids.c`、Castle of the Winds)。"
 exit = 42
