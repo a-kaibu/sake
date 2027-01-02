@@ -7450,6 +7450,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64gdipmat"
+about = "gdipmat.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdippath"
 about = "GDI+ の道 (GpPath) の 17 個の関数を、点の種類・長方形・楕円・多角形の格子に通すゲスト (`guest/gdippath.c`)。"
 golden = true
