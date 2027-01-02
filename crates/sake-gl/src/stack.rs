@@ -118,6 +118,8 @@ impl<const DEPTH: usize> Stack<DEPTH> {
             return;
         }
         let (shape, made) = if unknown { self.top.matrix.analysed() } else { (Matrix::shaped(made), made) };
+        // 逆の無い行列を見たことは、次に逆を作れるまで残る。
+        let made = if self.top.matrix.inverse_by_pack(shape, made).is_some() { made.without(Made::SINGULAR) } else { made.with(Made::SINGULAR) };
         self.top.history = History { made, shape, stale: false, unknown: false };
     }
 
@@ -125,17 +127,22 @@ impl<const DEPTH: usize> Stack<DEPTH> {
     ///
     /// # 契約
     /// - 拒む: 逆の無い行列は `None` @test(made_kinds_outlive_the_identity)
-    /// - 後: [`Matrix::normal_of`] @test(made_kinds_outlive_the_identity)
+    /// - 後: [`Matrix::inverse_by_pack`] @test(made_kinds_outlive_the_identity)
     #[must_use]
     pub fn normal_matrix(&self) -> Option<Matrix> {
-        self.top.matrix.normal_of(self.top.history.shape, self.top.history.made)
+        self.top.matrix.inverse_by_pack(self.top.history.shape, self.top.history.made)
     }
 
-    /// 今の行列の逆行列の転置。
+    /// 今の行列の逆行列の転置。`exact` なら互換パックの作り方。
     ///
     /// # 契約
-    /// - 後: [`Matrix::inverse_transposed`]。逆の無い行列なら、積み場のこの場所で最後に作った値 @test(singular_matrices_keep_the_last_inverse) @test(sake::guests glcalc::the_default_host_matches_windows)
-    pub fn inverse_transposed(&mut self) -> Matrix {
+    /// - 後: GDI Generic は [`Matrix::inverse_transposed`] で、逆の無い行列なら積み場のこの場所で最後に作った値。互換パックは
+    ///   形を数え直して [`Matrix::inverse_by_pack`]、逆の無い行列なら単位行列 @test(singular_matrices_keep_the_last_inverse) @test(made_kinds_outlive_the_identity) @test(sake::guests glcalc::the_default_host_matches_windows) @test(sake::guests gl2plane::the_default_host_matches_windows)
+    pub fn inverse_transposed(&mut self, exact: bool) -> Matrix {
+        if exact {
+            self.analyse();
+            return self.normal_matrix().absent(Absent::DividedByZero, Matrix::IDENTITY);
+        }
         if self.top.changed {
             self.top.inverse = self.top.matrix.inverse_transposed().absent(Absent::DividedByZero, self.top.inverse);
             self.top.changed = false;
