@@ -174,7 +174,7 @@ const fn gpu_kind(pixels: Pixels) -> Option<u32> {
         Pixels::Single => 3,
         Pixels::Halves => 4,
         Pixels::Uints => 5,
-        Pixels::Coded(_) => return None,
+        Pixels::Whole(_) | Pixels::Coded(_) => return None,
     })
 }
 
