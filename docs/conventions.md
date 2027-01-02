@@ -191,7 +191,7 @@ api!(User32, "FlashWindow", step(flasher) FlashWindow)
 | 待つ | `sake_winapi::wait::Wait` を頼み、解け方 `Woken` を受ける。積まれた手続きを呼ぶのも期限を数えるのも頼みを運ぶ側で、関数は取ったものの後始末と答えだけを決める |
 | ファイル全体を読む | `sake_winfiles::whole::ReadWhole` を頼み、中身か読めない訳 `Unread` を受ける。名前から道筋は `sake_winfiles::path::reading::read_path` で作る。読む間の続きも、読み終えたファイルを閉じるのも頼みを運ぶ側で、DLL は `Reads` の定めを持たない |
 | ファイルを読み直して書き換える | `sake_winfiles::rework::Rework` を頼み、開く・読む・書く・閉じるの順は core が決める |
-| 一手の間に、自分の状態と下の DLL の状態とヒープを代わるがわる使う | 要る操作だけを並べた trait を core に置き、処理は `&mut dyn` で受ける。DLL は文脈を包んだ自分の型に実装し、行を `api!(Dll, "名前", pure(mut ビュー) 関数)` と書く (例は `sake_usp10_calls::Uniscribe` と `sake-display` の `usp10.rs`)。試験は小さな模型を渡す |
+| 一手の間に、自分の状態と下の DLL の状態とヒープを代わるがわる使う | 要る操作だけを並べた trait を core に置き、処理は `&mut dyn` で受ける。DLL は文脈を包んだ自分の型に実装し、行を `api!(Dll, "名前", pure(mut ビュー) 関数)`、途中で止まるなら `step(mut ビュー) 型` と書く (例は `sake_usp10_calls::Uniscribe` と `sake-display` の `usp10.rs`)。試験は小さな模型を渡す |
 | 後始末 (返すメモリ・下げる参照) | 値で返し、`#[must_use]` を付ける (`lives::Cleanup`) |
 
 まだこの形でない関数は、触るときにこの形へ書き直す。動きは変えず、元のゲストの試験がそのまま通ることを確かめる。

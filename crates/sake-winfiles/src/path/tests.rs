@@ -9,6 +9,7 @@ use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::error::WinError;
 use sake_kernel32_core::files::names::NamePage;
 use sake_text::Wtf8;
+use sake_winapi::step::Halt;
 
 use super::{Ending, MAX_PATH_CHARS, PathError, ascii_eq, decode, ending_of, forbidden, is_device, matches, resolve, resolve_ending, resolve_units, within_max_path};
 
@@ -240,5 +241,12 @@ proptest! {
         let refused = resolve_units(&units, &root()) == Err(PathError::Guest(WinError::INVALID_NAME));
         prop_assert_eq!(refused, forbidden(unit));
         prop_assert_eq!(forbidden(unit), unit < 0x20 || "<>\"|?*".encode_utf16().any(|other| other == unit));
+    }
+
+    #[test]
+    fn a_refused_name_tells_its_case(unsupported in any::<bool>()) {
+        let error = if unsupported { PathError::Unsupported(Kernel32Case::NameOverMaxPath) } else { PathError::Guest(WinError::INVALID_NAME) };
+        let case = if unsupported { Kernel32Case::NameOverMaxPath } else { Kernel32Case::PathWithoutName };
+        prop_assert_eq!(error.stop(Kernel32Case::PathWithoutName), Halt::Refused(case.into()));
     }
 }

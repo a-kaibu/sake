@@ -1,7 +1,7 @@
 //! ExtractIconA の番号の Kani の検証。
 
 use super::{SystemIcon, system_icon};
-use crate::shell32::cases::Shell32Case;
+use crate::cases::Shell32Case;
 
 /// 受けるのは測った -3 と -31999 だけで、アイコンがあるのは -3。
 #[kani::proof]

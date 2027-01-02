@@ -140,10 +140,7 @@ fn answer(state: &mut dyn LongNames, chars: Chars, form: Form, (name, buffer, si
     let (bytes, length) = match chars {
         Chars::Wide => (terminated(shown.units()), shown.units().len()),
         Chars::Ansi => {
-            let mut bytes = encode_units(shown.units(), state.code_page()).map_err(|error| match error {
-                PathError::Unsupported(case) => Halt::Refused(case.into()),
-                PathError::Guest(_) => Halt::Refused(Kernel32Case::InvalidName.into()),
-            })?;
+            let mut bytes = encode_units(shown.units(), state.code_page()).map_err(|error| error.stop(Kernel32Case::InvalidName))?;
             let length = bytes.len();
             bytes.push(0);
             (bytes, length)
