@@ -16,3 +16,8 @@ fn thread_directories_match_linux() {
 fn process_one_matches_linux() {
     place(linux::CAUGHT).unwrap().compare(&["process_one"], &[]).unwrap();
 }
+
+#[test]
+fn process_files_match_linux() {
+    place(linux::CAUGHT).unwrap().compare(&["process_files"], &[]).unwrap();
+}

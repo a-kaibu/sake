@@ -13,6 +13,7 @@ use crate::fonts::Look;
 use crate::matching::OBLIQUE;
 
 pub mod calls;
+pub mod coverage;
 pub mod glyphs;
 #[cfg(test)]
 mod tests;

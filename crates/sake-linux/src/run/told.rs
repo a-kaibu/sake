@@ -58,7 +58,7 @@ impl<M: Machine> Processes<M> {
                 let Some((area, arguments)) = self.arguments(memories, task, self.process_behind(task, process.0))? else { return Ok(failure(Errno::NoProcess)) };
                 cmdline::environment(&area, arguments, asked).to_vec()
             }
-            Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(..) | Told::Maps(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::IdMap(..) | Told::TimeOffsets(_) | Told::Fixed(_) => {
+            Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(..) | Told::Maps(_) | Told::Sizes(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::IdMap(..) | Told::TimeOffsets(_) | Told::Fixed(_) => {
                 if from == 0 || disk.files.kept(fd).is_none() {
                     let Some(line) = self.text(memories, task, disk, told, clocks)? else { return Ok(failure(Errno::NoProcess)) };
                     disk.files.keep(fd, line).map_err(broken)?;
@@ -84,6 +84,7 @@ impl<M: Machine> Processes<M> {
             Told::Status(process) => self.line(memories, task, disk, process.0)?,
             Told::Report(process) => self.report_on(memories, task, disk, process.0)?,
             Told::Maps(process) => self.maps(memories, task, disk, self.process_behind(task, process.0))?,
+            Told::Sizes(process) => self.statm(memories, task, self.process_behind(task, process.0))?,
             Told::Mounts(_, list) => {
                 let root = disk.files.volume(sake_files::Path::here(b"/")).map_err(broken)?;
                 Some(calls::volume::listed(list, root))
@@ -137,6 +138,9 @@ impl<M: Machine> Processes<M> {
             Told::Fixed(Fixed::SystemName) => Some(system::setting(calls::SYSTEM_NAME)),
             Told::Fixed(Fixed::Release) => Some(system::setting(calls::RELEASE)),
             Told::Fixed(Fixed::Build) => Some(system::setting(calls::BUILD)),
+            // (CPU が 32 個までのカーネルの、番号の上限の初めの値)
+            Told::Fixed(Fixed::MostProcesses) => Some(b"32768\n".to_vec()),
+            Told::Fixed(Fixed::ControlGroups) => Some(b"0::/\n".to_vec()),
             Told::Fixed(Fixed::GroupLimit) => Some(format!("{}\n", limits::SUPPLEMENTARY_GROUPS_MAX).into_bytes()),
             Told::Fixed(Fixed::MostEvents) => Some(format!("{}\n", inotify::MOST_EVENTS).into_bytes()),
             Told::Fixed(Fixed::MostInstances) => Some(format!("{}\n", inotify::MOST_INSTANCES).into_bytes()),

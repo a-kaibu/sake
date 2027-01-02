@@ -23,7 +23,7 @@ pub fn long_metric(table: Reader<'_>, Metric { whole, index }: Metric) -> Option
 /// # 契約
 /// - 拒む: その対応が無いか、読めなければ `None`
 /// - 後: 初めの (3, 10) の行の指す所からの表 @test(the_groups_map_characters)
-fn full_repertoire(cmap: Reader<'_>) -> Option<Reader<'_>> {
+pub(super) fn full_repertoire(cmap: Reader<'_>) -> Option<Reader<'_>> {
     for index in 0..usize::from(cmap.u16(2)?) {
         let at = index.checked_mul(8)?.checked_add(4)?;
         if (cmap.u16(at)?, cmap.u16(at.checked_add(2)?)?) == (3, 10) {

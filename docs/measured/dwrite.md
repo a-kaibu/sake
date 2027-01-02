@@ -277,3 +277,13 @@ guest/dwgdilay.golden で測った。MS ゴシックと MS P ゴシック。
 - 模倣が 3 より大きい、ファイルの数が 1 でない、種類が BITMAP か 8 以上、番号がファイルに無いと E_INVALIDARG。集まりでないファイルに COLLECTION、集まりに CFF か TRUETYPE を頼むと DWRITE_E_FILEFORMAT。実体の種類は頼んだもの (UNKNOWN はファイルのもの)。
 - 工場が作る実体は、書体から引く実体とは別に分け合う。同じ引数なら生きている間は同じポインタ。実体は渡されたファイルのオブジェクトと工場の参照を一つずつ持ち、GetFiles はそのファイルを返す。
 - 太字の模倣は太さ 700、斜体の模倣は傾き OBLIQUE (1) を答える。太い書体に太字の模倣を頼んでも模倣は 1 のまま。
+
+## 書体と実体の問い合わせ (guest/dwmore)
+
+- GetUnicodeRanges の範囲は、cmap がグリフ 0 でない番号を割り当てる符号位置を、隣り合うものをまとめた並び。(3, 10) の形式 12 があればその組、無ければ基本の面の対応。Verdana と MS Gothic は全ての範囲の値が一致した。CI の Windows の Segoe UI と Microsoft Sans Serif は sake の書体と版が違い、範囲の数だけが一致した。
+- 範囲の上限が足りないと E_NOT_SUFFICIENT_BUFFER で、数には全ての数、書き出し先には上限までを書く。書き出し先が NULL で上限が 0 でないと、数に 0 を書いて E_INVALIDARG。
+- GetCaretMetrics は hhea の caretSlopeRise・caretSlopeRun・caretOffset。斜体の模倣は rise が unitsPerEm、run が unitsPerEm×87/256 (切り下げ)。
+- HasVerticalGlyphVariants は GSUB に vert の特徴を持つ MS Gothic だけが TRUE。
+- 色の表の無い書体は IsColorFont が FALSE、配色の数も色の数も 0。
+- GetLocality は 2 (手元)。IsGlyphLocal はどの番号も TRUE、AreGlyphsLocal も TRUE。
+- AreCharactersLocal は、U+10FFFF を超える番号を数えず、残りが全て書体にあれば TRUE。番号の並びが NULL で数が 0 でないと、FALSE を書いて E_INVALIDARG (AreGlyphsLocal も同じ)。

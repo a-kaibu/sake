@@ -17,6 +17,7 @@ use sake_dwrite_core::collections::{find_family_name, get_font_family_count, get
 use sake_dwrite_core::outline::calls::GetGlyphRunOutline;
 use sake_dwrite_core::newer::glyphs::{get_design_glyph_advances, get_kerning_pair_adjustments, has_kerning_pairs};
 use sake_dwrite_core::newer::calls::{get_metrics1, get_panose, has_character_now, is_monospaced};
+use sake_dwrite_core::newer::coverage::{are_characters_local, are_glyphs_local, get_caret_metrics, get_color_palette_count, get_locality, get_palette_entry_count, get_unicode_ranges, has_vertical_glyph_variants, is_color_font, is_glyph_local};
 use sake::win::api::{Dll, api};
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -106,14 +107,14 @@ pub static IDWRITEFONT3: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteFont::CreateFontFace", step(givers) Give<FaceOfFont>)),
         Slot::Api(api!(Dwrite, "IDWriteFont1::GetMetrics", pure(glyphs) get_metrics1)),
         Slot::Api(api!(Dwrite, "IDWriteFont1::GetPanose", pure(glyphs) get_panose)),
-        Slot::Missing("IDWriteFont1::GetUnicodeRanges"),
+        Slot::Api(api!(Dwrite, "IDWriteFont1::GetUnicodeRanges", pure(glyphs) get_unicode_ranges)),
         Slot::Api(api!(Dwrite, "IDWriteFont1::IsMonospacedFont", pure(glyphs) is_monospaced)),
-        Slot::Missing("IDWriteFont2::IsColorFont"),
+        Slot::Api(api!(Dwrite, "IDWriteFont2::IsColorFont", pure(glyphs) is_color_font)),
         Slot::Api(api!(Dwrite, "IDWriteFont3::CreateFontFace", step(givers) Give<FaceOfFont>)),
         Slot::Missing("IDWriteFont3::Equals"),
         Slot::Missing("IDWriteFont3::GetFontFaceReference"),
         Slot::Api(api!(Dwrite, "IDWriteFont3::HasCharacter", pure(glyphs) has_character_now)),
-        Slot::Missing("IDWriteFont3::GetLocality"),
+        Slot::Api(api!(Dwrite, "IDWriteFont3::GetLocality", pure(glyphs) get_locality)),
     ],
 };
 
@@ -142,8 +143,8 @@ pub static IDWRITEFONTFACE7: Interface = Interface {
         Slot::Missing("IDWriteFontFace::GetGdiCompatibleGlyphMetrics"),
         Slot::Api(api!(Dwrite, "IDWriteFontFace1::GetMetrics", pure(glyphs) get_metrics1)),
         Slot::Missing("IDWriteFontFace1::GetGdiCompatibleMetrics"),
-        Slot::Missing("IDWriteFontFace1::GetCaretMetrics"),
-        Slot::Missing("IDWriteFontFace1::GetUnicodeRanges"),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace1::GetCaretMetrics", pure(glyphs) get_caret_metrics)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace1::GetUnicodeRanges", pure(glyphs) get_unicode_ranges)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace1::IsMonospacedFont", pure(glyphs) is_monospaced)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace1::GetDesignGlyphAdvances", pure(glyphs) get_design_glyph_advances)),
         Slot::Missing("IDWriteFontFace1::GetGdiCompatibleGlyphAdvances"),
@@ -151,14 +152,14 @@ pub static IDWRITEFONTFACE7: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteFontFace1::HasKerningPairs", pure(glyphs) has_kerning_pairs)),
         Slot::Missing("IDWriteFontFace1::GetRecommendedRenderingMode"),
         Slot::Missing("IDWriteFontFace1::GetVerticalGlyphVariants"),
-        Slot::Missing("IDWriteFontFace1::HasVerticalGlyphVariants"),
-        Slot::Missing("IDWriteFontFace2::IsColorFont"),
-        Slot::Missing("IDWriteFontFace2::GetColorPaletteCount"),
-        Slot::Missing("IDWriteFontFace2::GetPaletteEntryCount"),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace1::HasVerticalGlyphVariants", pure(glyphs) has_vertical_glyph_variants)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace2::IsColorFont", pure(glyphs) is_color_font)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace2::GetColorPaletteCount", pure(glyphs) get_color_palette_count)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace2::GetPaletteEntryCount", pure(glyphs) get_palette_entry_count)),
         Slot::Missing("IDWriteFontFace2::GetPaletteEntries"),
         Slot::Missing("IDWriteFontFace2::GetRecommendedRenderingMode"),
         Slot::Missing("IDWriteFontFace3::GetFontFaceReference"),
-        Slot::Missing("IDWriteFontFace3::GetPanose"),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace3::GetPanose", pure(glyphs) get_panose)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace3::GetWeight", pure(faces) get_weight)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace3::GetStretch", pure(faces) get_stretch)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace3::GetStyle", pure(faces) get_style)),
@@ -167,10 +168,10 @@ pub static IDWRITEFONTFACE7: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteFontFace3::GetInformationalStrings", step(glyphs) GetInformationalStrings)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace3::HasCharacter", pure(glyphs) has_character_now)),
         Slot::Missing("IDWriteFontFace3::GetRecommendedRenderingMode"),
-        Slot::Missing("IDWriteFontFace3::IsCharacterLocal"),
-        Slot::Missing("IDWriteFontFace3::IsGlyphLocal"),
-        Slot::Missing("IDWriteFontFace3::AreCharactersLocal"),
-        Slot::Missing("IDWriteFontFace3::AreGlyphsLocal"),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace3::IsCharacterLocal", pure(glyphs) has_character_now)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace3::IsGlyphLocal", pure(glyphs) is_glyph_local)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace3::AreCharactersLocal", pure(glyphs) are_characters_local)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace3::AreGlyphsLocal", pure(glyphs) are_glyphs_local)),
         Slot::Missing("IDWriteFontFace4::GetGlyphImageFormats"),
         Slot::Missing("IDWriteFontFace4::GetGlyphImageFormats2"),
         Slot::Missing("IDWriteFontFace4::GetGlyphImageData"),
