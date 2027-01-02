@@ -29,7 +29,7 @@ proptest! {
         }
         state.registers.set_reg(Reg::Ebp, frame);
         state.heap.guest().write_words(Va::new(frame), &[ebp, eip])?;
-        prop_assert_eq!(capture_context(&mut state, (Va::new(AT),))?, Answer::new(AT));
+        prop_assert_eq!(capture_context(&mut state, (Va::new(AT),))?, Answer::new(frame.wrapping_add(8)));
         let mut expected = state.registers;
         expected.set_reg(Reg::Ebp, ebp);
         expected.set_reg(Reg::Esp, frame.wrapping_add(8));

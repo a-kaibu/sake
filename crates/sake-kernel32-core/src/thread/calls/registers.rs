@@ -90,7 +90,7 @@ pub fn get_thread_context(state: &mut dyn Registers, (handle, context): (Handle,
 ///
 /// # 契約
 /// - 拒む: 書けない CONTEXT は扱わない使い方
-/// - 後: [`CAPTURED`] の欄だけを書き、EAX は CONTEXT の番地 @test(the_callers_frame_is_captured) @test(sake::guests rtlcapture::the_default_host_matches_windows)
+/// - 後: [`CAPTURED`] の欄だけを書き、EAX は書いた Esp @test(the_callers_frame_is_captured) @test(sake::guests rtlcapture::the_default_host_matches_windows)
 ///
 /// # Errors
 /// 上の拒むもの。
@@ -108,6 +108,6 @@ pub fn capture_context(state: &mut dyn Registers, (context,): (Va,)) -> Result<A
         let at = u32::try_from(from).map_err(|_| lost("CONTEXT の部分の位置"))?;
         refuse_fault(state.guest().write(Va::new(context.get().wrapping_add(at)), fields), Kernel32Case::UnwritablePlace)?;
     }
-    // EAX は渡した番地になって戻る (guest/rtlcapture.golden)。
-    Ok(Answer::new(context.get()))
+    // EAX は書いた Esp の値になって戻る (guest/rtlcapture.golden)。
+    Ok(Answer::new(frame.wrapping_add(8)))
 }
