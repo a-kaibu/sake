@@ -12,6 +12,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_ssa::ir::{Step, Value};
 use wasm_encoder::Instruction;
 
+use super::widen::Narrow;
 use super::{Bytes, C1_BIT, ordered};
 use crate::abi::Code;
 use crate::float::{Op, STATUS, STATUS_SHIFT};
@@ -88,7 +89,7 @@ impl Tier<'_> {
     }
 
     /// メモリから読んだ 32 ビットごとの値 `low` と `high` を i64 で積む。
-    fn x87_lanes(&mut self, low: Value, high: Option<Value>) {
+    pub(super) fn x87_lanes(&mut self, low: Value, high: Option<Value>) {
         self.value(low);
         self.op(Instruction::I64ExtendI32U);
         if let Some(high) = high {
@@ -103,22 +104,29 @@ impl Tier<'_> {
     /// 演算 `op` の 80 ビットの結果を新しい値の組にする。
     #[flux_rs::spec(fn(&mut Self, Op, [Argument; 2], Option<Step>, u32) -> u32)]
     pub(super) fn x87_computed(&mut self, op: Op, arguments: [Argument; 2], before: Option<Step>, step: u32) -> u32 {
-        let l = self.x87.locals;
         let value = self.x87_fresh();
         self.x87_float(op, arguments, value, before, step);
+        self.x87_answered_exponent(value);
+        value
+    }
+
+    /// 直前の [`Tier::x87_float`] の答えの符号と指数を、値の組 `value` に入れる。
+    #[flux_rs::spec(fn(&mut Self, u32) -> ())]
+    pub(super) fn x87_answered_exponent(&mut self, value: u32) {
+        let l = self.x87.locals;
         self.op(Instruction::LocalGet(l.tmp[0]));
         self.konst(0xFFFF);
         self.op(Instruction::I32And);
         self.op(Instruction::LocalSet(l.exponent(value)));
-        value
     }
 
     /// メモリの相手 `operand` の読んだ値 `src` を新しい値の組にする。
     #[flux_rs::spec(fn(&mut Self, Operand, [Value; 3], Option<Step>, u32) -> u32)]
     pub(super) fn x87_extended_memory(&mut self, operand: Operand, src: [Value; 3], before: Option<Step>, step: u32) -> u32 {
         let op = match operand {
-            Operand::Real(_, Real::F32) => Op::FromSingle,
-            Operand::Real(_, Real::F64) => Op::FromDouble,
+            // 正規化数の浮動小数点数は、env.float を呼ばずに広げる (x87/widen.rs)。
+            Operand::Real(_, Real::F32) => return self.x87_widened(Narrow::Single, src, before, step),
+            Operand::Real(_, Real::F64) => return self.x87_widened(Narrow::Double, src, before, step),
             Operand::Int(_, Integer::I16) => Op::FromShort,
             Operand::Int(_, Integer::I32) => Op::FromWord,
             Operand::Int(_, Integer::I64) => Op::FromInteger,
