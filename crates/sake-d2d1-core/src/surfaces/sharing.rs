@@ -39,7 +39,7 @@ pub enum Wish {
 }
 
 /// D2D1_BITMAP_PROPERTIES の欄。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy)]
 pub struct Described {
     /// 頼む形式と透けの扱い。
     pub format: Requested,
