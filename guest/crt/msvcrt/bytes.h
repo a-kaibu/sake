@@ -26,6 +26,14 @@
 #define ARGV_SPLIT split_bytes
 #define LWR _strlwr
 #define UPR _strupr
+#define REV _strrev
+#define SET _strset
+#define NSET _strnset
+#define LWR_S _strlwr_s
+#define UPR_S _strupr_s
+#define SET_S _strset_s
+#define NSET_S _strnset_s
+#define BOUNDED_TEXT bounded_text_bytes
 #define DUP _strdup
 #define DIGIT_OF byte_digit
 #define SPACE_IS isspace
