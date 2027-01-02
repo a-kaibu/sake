@@ -106,6 +106,8 @@ pub struct ToldRead {
     pub at: u64,
     /// 頼まれた長さ。
     pub count: u64,
+    /// 読んだ長さだけ、記述子の今の位置が進むか (`pread` は進まない)。
+    pub advances: bool,
 }
 
 /// 他のプロセスのメモリとの間で写す範囲。

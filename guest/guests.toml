@@ -19639,6 +19639,11 @@ about = "描く段のシェーダーが読むバッファ (型のある・構造
 golden = true
 
 [[guest]]
+name = "d3d11inttarget"
+about = "整数の形の描く先への描画 (符号の有無、形より広い値、混ぜ方と書く覆いの指定)"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true

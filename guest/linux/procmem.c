@@ -148,6 +148,36 @@ static void child(void) {
     number("gone write", at(fd, 1, &replacement, 1, (word)words));
 }
 
+// `/proc/self/auxv` は、始めのスタックの auxv の並びと同じ。
+static void vector(const word *stack) {
+    const word *from = stack + 1;
+    while (*from) from++;
+    from++;
+    while (*from) from++;
+    from++;
+    word pairs = 0;
+    while (from[pairs * 2]) pairs++;
+    sword fd = call3(CALL_OPEN, (word)"/proc/self/auxv", RDONLY, 0);
+    number("open", fd >= 0);
+    static word got[128];
+    sword read = call3(CALL_READ, (word)fd, (word)got, sizeof got);
+#ifdef __x86_64__
+    sword shown = (sword)((pairs + 1) * 2 * sizeof(word));
+#else
+    // 64 ビットのカーネルは、32 ビットの並びも 16 バイトの境に揃えた組の後ろまで見せる。
+    sword shown = (sword)((pairs + (pairs & 1) + 2) * 8);
+#endif
+    number("length", read == shown);
+    int same_words = 1;
+    for (word i = 0; i < (pairs + 1) * 2; i++) same_words &= got[i] == from[i];
+    for (word i = (pairs + 1) * 2; i < (word)read / sizeof(word); i++) same_words &= got[i] == 0;
+    number("same", same_words);
+    number("end", call3(CALL_READ, (word)fd, (word)got, sizeof got));
+    number("middle", at(fd, 0, got, sizeof(word), 2 * sizeof(word)) == sizeof(word) && got[0] == from[2]);
+    number("seek", seek(fd, 0, SEEK_CUR) == shown);
+    number("writable", call3(CALL_OPEN, (word)"/proc/self/auxv", 1, 0));
+}
+
 // `execve` した後は、開いたままの記述子から何も読めない。
 static void replaced(char *program) {
     sword fd = opened(0, RDWR);
@@ -163,6 +193,7 @@ int start(word *stack) {
     char **arguments = (char **)(stack + 1);
     const char *name = arguments[1];
     if (same(name, "own")) own();
+    else if (same(name, "vector")) vector(stack);
     else if (same(name, "child")) child();
     else if (same(name, "replaced")) replaced(arguments[0]);
     else if (same(name, "after")) {

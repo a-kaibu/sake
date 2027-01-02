@@ -2,6 +2,7 @@
 //!
 //! 答えは CI の Windows の描画装置で測った (guest/d3d11bufread.golden): 持たない色は 0、持たないアルファは小数の口で 1.0、整数の口で 1。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 use super::math;
@@ -135,6 +136,48 @@ impl Element {
         made
     }
 
+    /// 整数の要素の画素 `line` の、`mask` の要素に `source` の語を書く。
+    ///
+    /// # 契約
+    /// - 後: 形に入らない値は近い方の端。持たない要素と `mask` の外は変えない。整数でない形は何も変えない @test(integers_are_clamped_to_their_ends) @test(sake::guests d3d11inttarget::the_default_host_matches_windows)
+    pub fn write(self, source: [u32; 4], mask: [bool; 4], line: &mut [u8]) {
+        match self.pack {
+            Pack::Bytes(count) => self.store::<1>(source, mask, line, count),
+            Pack::Words(count) => self.store::<2>(source, mask, line, count),
+            Pack::Longs(count) => self.store::<4>(source, mask, line, count),
+            Pack::Ten => {
+                let Some(four) = line.first_chunk_mut::<4>() else { return };
+                let mut word = u32::from_le_bytes(*four);
+                for (((value, wanted), from), width) in source.into_iter().zip(mask).zip([0u32, 10, 20, 30]).zip([10u32, 10, 10, 2]) {
+                    if wanted && self.number == Number::Uint {
+                        let top = 1u32.unbounded_shl(width).wrapping_sub(1);
+                        word = word & !top.unbounded_shl(from) | value.min(top).unbounded_shl(from);
+                    }
+                }
+                *four = word.to_le_bytes();
+            }
+            Pack::Bgra | Pack::Eleven => {}
+        }
+    }
+
+    /// `count` 個の、`SIZE` バイトの要素に書く。
+    fn store<const SIZE: usize>(self, source: [u32; 4], mask: [bool; 4], line: &mut [u8], count: u8) {
+        let width = sake_num::len32(SIZE).absent(Absent::PastEnd, 4).saturating_mul(8);
+        // 符号の無い形の一番大きい値と、符号のある形の一番大きい値。
+        let all = u32::MAX.unbounded_shr(32u32.saturating_sub(width));
+        let half = all.unbounded_shr(1).cast_signed();
+        for (((to, value), wanted), _) in line.as_chunks_mut::<SIZE>().0.iter_mut().zip(source).zip(mask).zip(0..count) {
+            let kept = match self.number {
+                Number::Uint => value.min(all),
+                Number::Sint => value.cast_signed().clamp(!half, half).cast_unsigned(),
+                Number::Unorm | Number::Snorm | Number::Float => return,
+            };
+            if wanted {
+                to.iter_mut().zip(kept.to_le_bytes()).for_each(|(to, from)| *to = from);
+            }
+        }
+    }
+
     /// 下の `width` ビット (16 まで) に値を持つ `bits` の語。
     fn value(self, bits: u32, width: u32) -> u32 {
         let top = 1u32.unbounded_shl(width).wrapping_sub(1);
@@ -178,6 +221,19 @@ mod tests {
                 let one = if class == Class::Float { 1.0f32.to_bits() } else { 1 };
                 prop_assert_eq!([green, blue, alpha], [0, 0, one]);
             }
+        }
+
+        #[test]
+        fn integers_are_clamped_to_their_ends(value in any::<u32>()) {
+            let unsigned = Element { pack: Pack::Bytes(1), number: Number::Uint };
+            let signed = Element { pack: Pack::Words(1), number: Number::Sint };
+            let (mut byte, mut short) = ([7u8], [7u8; 2]);
+            unsigned.write([value; 4], [true; 4], &mut byte);
+            signed.write([value; 4], [true; 4], &mut short);
+            prop_assert_eq!(u32::from(byte[0]), value.min(255));
+            prop_assert_eq!(i32::from(i16::from_le_bytes(short)), value.cast_signed().clamp(-32_768, 32_767));
+            unsigned.write([value; 4], [false; 4], &mut byte);
+            prop_assert_eq!(u32::from(byte[0]), value.min(255));
         }
 
         #[test]

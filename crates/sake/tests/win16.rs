@@ -386,10 +386,10 @@ fn what_is_not_listed_is_named() {
     program.push_long(0x7777_0000);
     program.call("USER", "GETCLIENTRECT");
     stops(program, "LPSTR", Win16Case::PointerOutside);
-    // 形の対応が表に無いメッセージ (WM_MENUSELECT)。
+    // 形の対応が表に無いメッセージ (WM_COPYDATA: lParam の先の番地はプロセスをまたぐ)。
     let mut program = Program::task();
     program.push(0);
-    program.push(0x011F);
+    program.push(0x004A);
     program.push(0);
     program.push_long(0);
     program.call("USER", "DEFWINDOWPROC");

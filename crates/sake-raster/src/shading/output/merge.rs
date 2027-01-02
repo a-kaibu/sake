@@ -130,6 +130,10 @@ impl Merge {
                 }
                 return;
             }
+            (Pixels::Whole(element), _) => {
+                element.write(source, self.mask, line);
+                return;
+            }
             (Pixels::Uints, Some(under)) => {
                 let mut made = *under;
                 for ((old, new), wanted) in made.iter_mut().zip(source).zip(self.mask) {
