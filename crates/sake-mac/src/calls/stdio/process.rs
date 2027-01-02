@@ -5,6 +5,7 @@ use sake_files::store::Store;
 use sake_files::{LastLink, Path, Program};
 use sake_guestmem::region::Region;
 use sake_mac_core::spawn::{Attributes, Children, Duplicate, FileActions, Object, Objects, Waited, flag};
+use sake_mac_core::atfork::{Moment, Registration};
 use sake_mac_core::stdio::Spawning;
 use sake_mem::guest::len64;
 use sake_num::{Absent, OrAbsent as _};
@@ -120,6 +121,13 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Spawning::Spawn | Spawning::SpawnPath => return self.spawn_request([first, second, third, fourth, fifth, sixth], call == Spawning::SpawnPath),
             Spawning::Wait => return self.wait_child(int(first), second, third),
             Spawning::Fork => return Ok(Done::Fork),
+            Spawning::AtforkAdd => {
+                self.libc.atfork.add(Registration { prepare: first, parent: second, child: third });
+                0
+            }
+            Spawning::BeforeFork => self.fork_handler(Moment::Prepare, first),
+            Spawning::AfterForkParent => self.fork_handler(Moment::Parent, first),
+            Spawning::AfterForkChild => self.fork_handler(Moment::Child, first),
             Spawning::Execute => return self.execute_request(first, second),
         };
         Ok(Done::Value(value))

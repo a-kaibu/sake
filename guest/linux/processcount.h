@@ -2,6 +2,8 @@
 
 #ifdef __aarch64__
 enum { CALL_BECOME = 146 };
+#elif defined(__x86_64__)
+enum { CALL_BECOME = 105 };
 #else
 enum { CALL_BECOME = 213 };
 #endif

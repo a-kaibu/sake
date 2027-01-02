@@ -18,13 +18,13 @@ proptest! {
     #[test]
     fn reserved_and_punched_contents_match_a_model(changes in proptest::collection::vec(change(), 0..24)) {
         let mut store = InMemory::new(1 << 20);
-        store.create(1).unwrap();
+        store.create(ContentId::new(1)).unwrap();
         let (mut bytes, mut pages, mut size) = (vec![0_u8; 0x8000], [None::<bool>; 8], 0_usize);
         let page = |at: u64| usize::try_from(at / 4096).unwrap();
         for change in changes {
             match change {
                 Change::Write(at, length) => {
-                    store.write(1, at, &vec![7; usize::try_from(length).unwrap()]).unwrap();
+                    store.write(ContentId::new(1), at, &vec![7; usize::try_from(length).unwrap()]).unwrap();
                     let (at, end) = (usize::try_from(at).unwrap(), usize::try_from(at.saturating_add(length)).unwrap());
                     if end > at {
                         bytes[at..end].fill(7);
@@ -33,7 +33,7 @@ proptest! {
                     }
                 }
                 Change::Resize(to) => {
-                    store.resize(1, to).unwrap();
+                    store.resize(ContentId::new(1), to).unwrap();
                     let to = usize::try_from(to).unwrap();
                     if to <= size {
                         bytes[to..].fill(0);
@@ -42,7 +42,7 @@ proptest! {
                     size = to;
                 }
                 Change::Reserve(at, end, grow) => {
-                    store.reserve(1, at, end, grow).unwrap();
+                    store.reserve(ContentId::new(1), at..end, grow).unwrap();
                     if end > at {
                         for held in &mut pages[page(at)..=page(end.saturating_sub(1))] {
                             *held = Some(held.is_some());
@@ -53,7 +53,7 @@ proptest! {
                     }
                 }
                 Change::Punch(at, end) => {
-                    store.punch(1, at, end).unwrap();
+                    store.punch(ContentId::new(1), at..end).unwrap();
                     if end > at {
                         bytes[usize::try_from(at).unwrap()..usize::try_from(end).unwrap()].fill(0);
                         for held in pages.iter_mut().take(page(end)).skip(page(at.saturating_add(4095))) {
@@ -63,14 +63,14 @@ proptest! {
                 }
             }
             let mut out = vec![9; 0x8000];
-            prop_assert_eq!(store.read(1, 0, &mut out), Ok(size));
+            prop_assert_eq!(store.read(ContentId::new(1), 0, &mut out), Ok(size));
             prop_assert_eq!(&out[..size], &bytes[..size]);
-            prop_assert_eq!(store.size(1), Ok(u64::try_from(size).unwrap()));
+            prop_assert_eq!(store.size(ContentId::new(1)), Ok(u64::try_from(size).unwrap()));
             let held = u64::try_from(pages.iter().flatten().count()).unwrap().saturating_mul(4096);
-            prop_assert_eq!(store.held(1), Ok(held));
+            prop_assert_eq!(store.held(ContentId::new(1)), Ok(held));
             let first = |data: bool| (0..size.div_ceil(4096)).find(|index| (pages[*index] == Some(true)) == data).map(|index| u64::try_from(index).unwrap().saturating_mul(4096));
-            prop_assert_eq!(store.next(1, 0, Side::Data), Ok(first(true)));
-            prop_assert_eq!(store.next(1, 0, Side::Gap), Ok(first(false)));
+            prop_assert_eq!(store.next(ContentId::new(1), 0, Side::Data), Ok(first(true)));
+            prop_assert_eq!(store.next(ContentId::new(1), 0, Side::Gap), Ok(first(false)));
         }
     }
 }

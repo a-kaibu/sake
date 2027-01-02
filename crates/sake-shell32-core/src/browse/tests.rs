@@ -80,8 +80,8 @@ proptest! {
     #[test]
     fn the_two_widths_ask_the_same(message: u32) {
         let pair = match request(message) {
-            Some(Request::StatusText { wide }) => Some(if wide { message.saturating_sub(4) } else { message.saturating_add(4) }),
-            Some(Request::Select { wide }) => Some(if wide { message.saturating_sub(1) } else { message.saturating_add(1) }),
+            Some(Request::StatusText { encoding }) => Some(encoding.pick(message.saturating_add(4), message.saturating_sub(4))),
+            Some(Request::Select { encoding }) => Some(encoding.pick(message.saturating_add(1), message.saturating_sub(1))),
             _ => None,
         };
         if let Some(other) = pair {

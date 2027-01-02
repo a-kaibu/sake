@@ -3,7 +3,7 @@
 use sake_host::{Change, Relocate, Relocation};
 use sake_kernel32_core::cases::Kernel32Case;
 use sake_kernel32_core::files::attributes::{self, Marks};
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::Bool32;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -119,7 +119,7 @@ fn copy_locked(state: &mut dyn Relocating, pair: &Pair, over: bool) -> Result<An
 }
 
 /// 二つの名前を読んで写す。
-fn copy_names(state: &mut dyn Relocating, chars: Chars, (from, to, fail): (Va, Va, Bool32)) -> Result<Answer, Halt> {
+fn copy_names(state: &mut dyn Relocating, chars: Encoding, (from, to, fail): (Va, Va, Bool32)) -> Result<Answer, Halt> {
     match read_pair(state, chars, from, to)? {
         Ok(pair) => copy_pair(state, &pair, fail.0 != 0),
         Err(error) => Ok(answer(error)),
@@ -131,7 +131,7 @@ fn copy_names(state: &mut dyn Relocating, chars: Chars, (from, to, fail): (Va, V
 /// # Errors
 /// [`copy_pair`] の拒むもの。
 pub fn copy_file_a(state: &mut dyn Relocating, args: (Va, Va, Bool32)) -> Result<Answer, Halt> {
-    copy_names(state, Chars::Ansi, args)
+    copy_names(state, Encoding::Ansi, args)
 }
 
 /// `CopyFileW`。
@@ -139,5 +139,5 @@ pub fn copy_file_a(state: &mut dyn Relocating, args: (Va, Va, Bool32)) -> Result
 /// # Errors
 /// [`copy_pair`] の拒むもの。
 pub fn copy_file_w(state: &mut dyn Relocating, args: (Va, Va, Bool32)) -> Result<Answer, Halt> {
-    copy_names(state, Chars::Wide, args)
+    copy_names(state, Encoding::Wide, args)
 }

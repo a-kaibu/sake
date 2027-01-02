@@ -9,6 +9,7 @@ use sake_winapi::step::Halt;
 
 use super::beat::Beat;
 use super::calls::listeners::Notification;
+use sake_winapi::portable::InterfaceAt;
 use super::endpoint::Volume;
 use super::objects::{Face, Thing};
 use super::stream::Stream;
@@ -145,7 +146,7 @@ pub struct Listener {
     /// 登録した音量の物。
     pub object: u32,
     /// 呼ぶ相手。
-    pub listener: u32,
+    pub listener: InterfaceAt,
 }
 
 /// 知らせを届けるスレッドと、起こす印。

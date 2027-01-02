@@ -86,12 +86,15 @@ impl Sample {
         }
     }
 
-    /// 行の選び方と圧縮の仕方。
-    const fn effort(self) -> deflate::Effort {
+    /// 行の選び方と圧縮の仕方。フィルターを掛けなければ、色の行も絵具の行と同じ仕方で圧縮する。
+    const fn effort(self, filtering: Filtering) -> deflate::Effort {
         match self {
             Sample::Gray1 | Sample::Gray2 | Sample::Gray4 | Sample::Indexed1 | Sample::Indexed2 | Sample::Indexed4 => deflate::Effort::Packed,
             Sample::Indexed8 => deflate::Effort::Palette,
-            Sample::Gray8 | Sample::Gray16 | Sample::Rgb8 | Sample::Rgb16 | Sample::Rgba8 | Sample::Rgba16 => deflate::Effort::Filtered,
+            Sample::Gray8 | Sample::Gray16 | Sample::Rgb8 | Sample::Rgb16 | Sample::Rgba8 | Sample::Rgba16 => match filtering {
+                Filtering::Adaptive => deflate::Effort::Filtered,
+                Filtering::Off => deflate::Effort::Palette,
+            },
         }
     }
 }
@@ -109,6 +112,17 @@ pub struct Header<'a> {
     pub per_metre: Option<[u32; 2]>,
     /// PLTE の色 (赤・緑・青・不透明度)。番号の形式の他は空。
     pub colors: &'a [[u8; 4]],
+    /// 行のフィルター。
+    pub filtering: Filtering,
+}
+
+/// 行に掛けるフィルター。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Filtering {
+    /// 8 ビット以上の灰色と色の行ごとに選ぶ (WIC)。
+    Adaptive,
+    /// どの行も掛けない (GDI+)。
+    Off,
 }
 
 /// 行を一つも持たない絵のファイル (IEND だけ)。WIC が大きさを決めずに終えた絵に書く。

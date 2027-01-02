@@ -4,7 +4,7 @@ use kome::ObjectId;
 use sake_input_core::dinput::custom::{self, Custom};
 use sake_input_core::dinput::edition::Api as Abi;
 use sake_input_core::dinput::layout::Layout;
-use sake_input_core::dinput::queue::{Buffer, Feed, Read, Shape};
+use sake_input_core::dinput::queue::{Buffer, Feed, Read, Shape, Taking};
 use sake_user32_core::pointer::Travel;
 use sake_winapi::args::{Handle, Hwnd};
 use sake_winapi::error::WinError;
@@ -110,8 +110,8 @@ pub trait Desk {
     fn close(&mut self, feed: u32);
     /// 行き先を開いて番号を返す。
     fn open(&mut self, listening: Listening) -> u32;
-    /// 行き先 `feed` の緩衝から多くて `want` 個を読む。`peek` なら残す (行き先が無ければ `None`)。
-    fn read(&mut self, feed: u32, want: u32, peek: bool) -> Option<Read>;
+    /// 行き先 `feed` の緩衝から `taking` の分を読む (行き先が無ければ `None`)。
+    fn read(&mut self, feed: u32, taking: Taking) -> Option<Read>;
     /// ハンドル `handle` のイベント (イベントでなければ `None`)。
     fn event(&self, handle: Handle) -> Option<ObjectId>;
     /// `at` を含む読み込んだイメージの基底 (イメージの中でなければ `None`)。

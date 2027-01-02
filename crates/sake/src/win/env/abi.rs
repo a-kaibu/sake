@@ -9,7 +9,6 @@
 //!
 //! ゲストの構造体は [`Layout`] で一度だけ配置を書き、[`read_value`] で読む。
 
-use sake_kernel32_core::memory::regions::At as Displaced;
 use zerocopy::{FromBytes, IntoBytes};
 use crate::win::cases::Case;
 use sake_cpu::exec::MemFault;
@@ -158,27 +157,6 @@ pub fn write_u32(process: ProcessId, env: &mut Env<'_>, addr: Va, value: u32) ->
     write_bytes(process, env, addr, &value.to_le_bytes())
 }
 
-/// `addr` の 32 ビットの値を `change` で書き換え、前の値を返す。CPU の読んで書く一つの命令と同じく、
-/// 触れられなければ書く触れ方の失敗。
-///
-/// # 契約
-/// - 拒む: 書けなければ書く触れ方の `Fault`、kome の失敗なら `End`
-/// - 後: `addr` へ `change(前の値)` を書き、前の値を返す @test(sake::guests intercmp::the_default_host_matches_windows)
-/// - 失敗: 変えうる env — 触れるために `Env::mem` で書き換えられる形で借りる。ゲストのメモリは変えない
-/// - 順序: 書けることを確かめてから読む
-#[flux_rs::spec(fn<F>(ProcessId, &mut Env, Va, F) -> Result<u32, GuestError>)]
-pub(crate) fn modify_u32<F: Fn(u32) -> u32>(process: ProcessId, env: &mut Env<'_>, addr: Va, change: F) -> Result<u32, GuestError> {
-    env.mem(process, |mem| {
-        let mut bytes = [0; 4];
-        mem.probe(addr, bytes.len(), sake_cpu::exec::Access::Write)?;
-        mem.read(addr, &mut bytes)?;
-        let old = u32::from_le_bytes(bytes);
-        mem.write(addr, &change(old).to_le_bytes())?;
-        Ok(old)
-    })?
-    .map_err(GuestError::Fault)
-}
-
 /// `addr` から 0 で終わるバイト列を、終わりの 0 を含めずに最大 `limit` バイトまで読む。
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, usize) -> Result<Option<Vec<u8>>, GuestError>)]
 pub fn read_c_string(process: ProcessId, env: &mut Env<'_>, addr: Va, limit: usize) -> Result<Option<Vec<u8>>, GuestError> {
@@ -276,13 +254,6 @@ impl Batch<'_, '_> {
 /// ゲストのメモリを一度借りて、`steps` で続けて読み書きする。
 pub fn batch<R>(process: ProcessId, env: &mut Env<'_>, mut steps: impl FnMut(&mut Batch<'_, '_>) -> R) -> Result<R, End> {
     env.mem(process, |mem| steps(&mut Batch { mem }))
-}
-
-/// `addr` へ `text` と終わりの 0 を書く。
-#[flux_rs::spec(fn(ProcessId, &mut Env, Va, &[u8]) -> Result<(), GuestError>)]
-pub fn write_c_string(process: ProcessId, env: &mut Env<'_>, addr: Va, text: &[u8]) -> Result<(), GuestError> {
-    let end = Displaced { base: addr.get(), offset: u32::try_from(text.len()).map_err(|_| GuestError::End(crate::win::state("書く文字列の長さ")))? }.address();
-    env.mem(process, |mem| mem.write(addr, text).and_then(|()| mem.write(Va::new(end), &[0])))?.map_err(GuestError::Fault)
 }
 
 /// 名前の引数: `addr` から 0 で終わる名前を、終わりの 0 を含めずに読む。`max` バイトより長い名前は

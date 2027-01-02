@@ -2,7 +2,7 @@
 //!
 //! 規則は Windows 実機 (guest/mcistop.golden・mciwave.golden)。調べる順は、MCI_OPEN、全ての装置の番号、WAVE の装置、動画の装置。
 
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::step::Halt;
 
 use super::{MCI_CLOSE, MCI_OPEN, MCI_STOP, refused};
@@ -25,7 +25,7 @@ pub struct Call {
     /// 命令の番号 (uMsg)。
     pub message: u32,
     /// 関数の文字の形。
-    pub chars: Chars,
+    pub chars: Encoding,
 }
 
 /// 命令の行き先。
@@ -65,7 +65,7 @@ pub fn route(devices: &Devices<'_>, movies: &Movies, Call { id, message, chars }
     if !movies.knows(id) {
         return Ok(Route::Answer(Code::InvalidDeviceId.word()));
     }
-    if chars == Chars::Wide {
+    if chars == Encoding::Wide {
         return Err(refused(MciCase::WideMovieCommand));
     }
     if movies.player.as_ref().is_some_and(|player| player.id == id) {

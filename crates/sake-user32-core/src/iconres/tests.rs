@@ -33,7 +33,7 @@ proptest! {
         let dib: Vec<u8> = (0..header.needed()).map(|i| u8::try_from(i % 251).map_or(0, |byte| byte.wrapping_mul(seed))).collect();
         let size = (if width == 0 { 32 } else { width }, if height == 0 { 32 } else { height });
         let made = made(&dib, header, Desired(Size { width, height }), false);
-        let made = made.map_err(|case| TestCaseError::fail(format!("{case:?}")))?;
+        let made = made?;
         prop_assert_eq!(made.size, size);
         prop_assert_eq!(made.and.len(), plane_len(Size { width: size.0, height: size.1 }));
         let pixels = usize::try_from(size.0.saturating_mul(size.1))?;

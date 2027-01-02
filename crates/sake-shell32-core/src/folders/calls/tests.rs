@@ -1,7 +1,7 @@
 //! フォルダーの道筋を返す関数の性質。Windows との照合は guest/folderw.c・guest/shpaths.c・guest/knownfolders.c の縦断試験。
 
 use proptest::prelude::*;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::{Bool32, Csidl, Flags, Handle, Hwnd};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -23,15 +23,15 @@ fn words() -> impl Strategy<Value = Word> {
 }
 
 /// 文字の形。
-fn forms() -> impl Strategy<Value = Chars> {
-    prop::sample::select(vec![Chars::Ansi, Chars::Wide])
+fn forms() -> impl Strategy<Value = Encoding> {
+    prop::sample::select(vec![Encoding::Ansi, Encoding::Wide])
 }
 
 /// 書かれた道筋。
-fn written(state: &mut Alone, chars: Chars) -> String {
+fn written(state: &mut Alone, chars: Encoding) -> String {
     match chars {
-        Chars::Ansi => state.narrow(OUT),
-        Chars::Wide => state.wide(OUT),
+        Encoding::Ansi => state.narrow(OUT),
+        Encoding::Wide => state.wide(OUT),
     }
 }
 

@@ -114,7 +114,7 @@ proptest! {
             let caller = Caller { me: how.me, alerted: how.alertable && how.queued };
             let ((answer, waited), want) = match act {
                 Act::Release { handle } => {
-                    let answer = release_mutex(world.signaler(), (value(handle),)).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+                    let answer = release_mutex(world.signaler(), (value(handle),))?;
                     ((answer, None), rule::release(&mut things, handle, how.me))
                 }
                 Act::Single { handle } => (waited(handle, how, &mut world), rule::single(&mut things, opened(handle), caller)),
