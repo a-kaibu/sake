@@ -34,6 +34,7 @@
 #undef SET_S
 #undef NSET_S
 #undef BOUNDED_TEXT
+#undef FILLED
 #undef DUP
 #undef DIGIT_OF
 #undef SPACE_IS

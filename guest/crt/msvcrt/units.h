@@ -34,6 +34,7 @@
 #define SET_S _wcsset_s
 #define NSET_S _wcsnset_s
 #define BOUNDED_TEXT bounded_text_units
+#define FILLED filled_units
 #define DUP _wcsdup
 #define DIGIT_OF unit_digit
 #define SPACE_IS iswspace

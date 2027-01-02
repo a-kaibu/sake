@@ -19,34 +19,87 @@ int __iscsym(int c) {
     return __iscsymf(c) || (c >= '0' && c <= '9');
 }
 
-/* "C" のロケールの照合は、文字の値の順。NULL (と数が大きすぎること) は引数の誤りで _NLSCMPERROR。 */
-#define COLLATED(name, unit, compare)                                                                                  \
-    int name(const unit *a, const unit *b) {                                                                           \
-        if (a == NULL || b == NULL) {                                                                                  \
-            invalid_parameter();                                                                                       \
-            return (int)INT_MAX;                                                                                       \
-        }                                                                                                              \
-        return compare(a, b);                                                                                          \
+/* "C" のロケールの照合は、文字の値の順。NULL (と数が大きすぎること) は引数の誤りで _NLSCMPERROR。
+ *
+ * 戻り値の形は実機に合わせる。32 ビットは、_stricoll・_strnicoll が -1・0・1 で、他は値の差。64 ビットは、_strncoll が
+ * -1・0・1 で、他は値の差。_wcsnicoll は count が 0 なら数を区切らずに比べる (実機の "C" の経路は、数を減らしてから
+ * 0 かを見る)。 */
+#ifdef _WIN64
+#define BYTES_FOLDED_ARE_APART 1
+#define BYTES_COUNTED_ARE_APART 0
+#else
+#define BYTES_FOLDED_ARE_APART 0
+#define BYTES_COUNTED_ARE_APART 1
+#endif
+
+static int signed_only(int difference) {
+    return (difference > 0) - (difference < 0);
+}
+
+/* 大文字と小文字を区別しない、値の差 (多くても count 文字)。 */
+static int folded_apart(const char *a, const char *b, size_t count) {
+    int x = 0;
+    int y = 0;
+    for (; count != 0; count--) {
+        x = tolower((unsigned char)*a++);
+        y = tolower((unsigned char)*b++);
+        if (x == 0 || x != y) {
+            break;
+        }
+    }
+    return x - y;
+}
+
+#define REFUSED_COMPARE(a, b, count)                                                                                   \
+    if ((a) == NULL || (b) == NULL || (count) > INT_MAX) {                                                             \
+        invalid_parameter();                                                                                           \
+        return (int)INT_MAX;                                                                                           \
     }
 
-#define COUNTED_COLLATED(name, unit, compare)                                                                          \
-    int name(const unit *a, const unit *b, size_t count) {                                                             \
-        if (count == 0) {                                                                                              \
-            return 0;                                                                                                  \
-        }                                                                                                              \
-        if (a == NULL || b == NULL || count > INT_MAX) {                                                               \
-            invalid_parameter();                                                                                       \
-            return (int)INT_MAX;                                                                                       \
-        }                                                                                                              \
-        return compare(a, b, count);                                                                                   \
-    }
+int _stricoll(const char *a, const char *b) {
+    int apart;
+    REFUSED_COMPARE(a, b, 0u)
+    apart = folded_apart(a, b, (size_t)-1);
+    return BYTES_FOLDED_ARE_APART ? apart : signed_only(apart);
+}
 
-COLLATED(_stricoll, char, _stricmp)
-COLLATED(_wcsicoll, WCHAR, _wcsicmp)
-COUNTED_COLLATED(_strncoll, char, strncmp)
-COUNTED_COLLATED(_wcsncoll, WCHAR, wcsncmp)
-COUNTED_COLLATED(_strnicoll, char, _strnicmp)
-COUNTED_COLLATED(_wcsnicoll, WCHAR, _wcsnicmp)
+int _strnicoll(const char *a, const char *b, size_t count) {
+    int apart;
+    if (count == 0) {
+        return 0;
+    }
+    REFUSED_COMPARE(a, b, count)
+    apart = folded_apart(a, b, count);
+    return BYTES_FOLDED_ARE_APART ? apart : signed_only(apart);
+}
+
+int _strncoll(const char *a, const char *b, size_t count) {
+    int apart;
+    if (count == 0) {
+        return 0;
+    }
+    REFUSED_COMPARE(a, b, count)
+    apart = strncmp(a, b, count);
+    return BYTES_COUNTED_ARE_APART ? apart : signed_only(apart);
+}
+
+int _wcsicoll(const WCHAR *a, const WCHAR *b) {
+    REFUSED_COMPARE(a, b, 0u)
+    return _wcsicmp(a, b);
+}
+
+int _wcsncoll(const WCHAR *a, const WCHAR *b, size_t count) {
+    if (count == 0) {
+        return 0;
+    }
+    REFUSED_COMPARE(a, b, count)
+    return wcsncmp(a, b, count);
+}
+
+int _wcsnicoll(const WCHAR *a, const WCHAR *b, size_t count) {
+    REFUSED_COMPARE(a, b, count)
+    return _wcsnicmp(a, b, count == 0 ? (size_t)-1 : count);
+}
 
 double atof(const char *text);
 

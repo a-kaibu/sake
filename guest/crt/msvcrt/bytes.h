@@ -34,6 +34,7 @@
 #define SET_S _strset_s
 #define NSET_S _strnset_s
 #define BOUNDED_TEXT bounded_text_bytes
+#define FILLED filled_bytes
 #define DUP _strdup
 #define DIGIT_OF byte_digit
 #define SPACE_IS isspace

@@ -245,16 +245,16 @@ wnset_s=0x00000000
   errno=0x00000000
 size=0x00000000
 lwr_s=0x00000016
- [aB1_z0..]
+ [0B1_z0..]
   errno=0x00000016
 wlwr_s=0x00000016
- [aB1_z0..]
+ [0B1_z0..]
   errno=0x00000016
 upr_s=0x00000016
- [aB1_z0..]
+ [0B1_z0..]
   errno=0x00000016
 wupr_s=0x00000016
- [aB1_z0..]
+ [0B1_z0..]
   errno=0x00000016
 set_s=0x00000016
  [aB1_z0..]
@@ -331,10 +331,10 @@ wupr_s=0x00000016
  [0B1_z0..]
   errno=0x00000016
 set_s=0x00000016
- [0B1_z0..]
+ [0###z0..]
   errno=0x00000016
 wset_s=0x00000016
- [0B1_z0..]
+ [0###z0..]
   errno=0x00000016
 nset_s=0x00000016
  [0B1_z0..]
@@ -343,16 +343,16 @@ wnset_s=0x00000016
  [0B1_z0..]
   errno=0x00000016
 nset_s=0x00000016
- [0B1_z0..]
+ [0###z0..]
   errno=0x00000016
 wnset_s=0x00000016
- [0B1_z0..]
+ [0###z0..]
   errno=0x00000016
 nset_s=0x00000016
- [0B1_z0..]
+ [0###z0..]
   errno=0x00000016
 wnset_s=0x00000016
- [0B1_z0..]
+ [0###z0..]
   errno=0x00000016
 size=0x00000006
 lwr_s=0x00000000
@@ -430,16 +430,16 @@ wnset_s=0x00000000
   errno=0x00000000
 size=0x00000000
 lwr_s=0x00000016
- [ABCDEFG0]
+ [0BCDEFG0]
   errno=0x00000016
 wlwr_s=0x00000016
- [ABCDEFG0]
+ [0BCDEFG0]
   errno=0x00000016
 upr_s=0x00000016
- [ABCDEFG0]
+ [0BCDEFG0]
   errno=0x00000016
 wupr_s=0x00000016
- [ABCDEFG0]
+ [0BCDEFG0]
   errno=0x00000016
 set_s=0x00000016
  [ABCDEFG0]
@@ -516,10 +516,10 @@ wupr_s=0x00000016
  [0BCDEFG0]
   errno=0x00000016
 set_s=0x00000016
- [0BCDEFG0]
+ [0###EFG0]
   errno=0x00000016
 wset_s=0x00000016
- [0BCDEFG0]
+ [0###EFG0]
   errno=0x00000016
 nset_s=0x00000016
  [0BCDEFG0]
@@ -528,16 +528,16 @@ wnset_s=0x00000016
  [0BCDEFG0]
   errno=0x00000016
 nset_s=0x00000016
- [0BCDEFG0]
+ [0###EFG0]
   errno=0x00000016
 wnset_s=0x00000016
- [0BCDEFG0]
+ [0###EFG0]
   errno=0x00000016
 nset_s=0x00000016
- [0BCDEFG0]
+ [0###EFG0]
   errno=0x00000016
 wnset_s=0x00000016
- [0BCDEFG0]
+ [0###EFG0]
   errno=0x00000016
 size=0x00000006
 lwr_s=0x00000016
@@ -553,10 +553,10 @@ wupr_s=0x00000016
  [0BCDEFG0]
   errno=0x00000016
 set_s=0x00000016
- [0BCDEFG0]
+ [0####FG0]
   errno=0x00000016
 wset_s=0x00000016
- [0BCDEFG0]
+ [0####FG0]
   errno=0x00000016
 nset_s=0x00000016
  [0BCDEFG0]
@@ -565,16 +565,16 @@ wnset_s=0x00000016
  [0BCDEFG0]
   errno=0x00000016
 nset_s=0x00000016
- [0BCDEFG0]
+ [0###EFG0]
   errno=0x00000016
 wnset_s=0x00000016
- [0BCDEFG0]
+ [0###EFG0]
   errno=0x00000016
 nset_s=0x00000016
- [0BCDEFG0]
+ [0####FG0]
   errno=0x00000016
 wnset_s=0x00000016
- [0BCDEFG0]
+ [0####FG0]
   errno=0x00000016
 size=0x00000008
 lwr_s=0x00000000
@@ -643,7 +643,7 @@ wicoll=0xfffffffe
 ncoll=0x00000000
 wncoll=0x00000000
 nicoll=0x00000000
-wnicoll=0x00000000
+wnicoll=0xfffffffe
 ncoll=0xfffffffe
 wncoll=0xfffffffe
 nicoll=0xffffffff
@@ -653,7 +653,7 @@ wicoll=0x00000002
 ncoll=0x00000000
 wncoll=0x00000000
 nicoll=0x00000000
-wnicoll=0x00000000
+wnicoll=0x00000002
 ncoll=0x00000002
 wncoll=0x00000002
 nicoll=0x00000001
@@ -663,7 +663,7 @@ wicoll=0xffffffff
 ncoll=0x00000000
 wncoll=0x00000000
 nicoll=0x00000000
-wnicoll=0x00000000
+wnicoll=0xffffffff
 ncoll=0xffffffff
 wncoll=0xffffffff
 nicoll=0xffffffff
@@ -673,7 +673,7 @@ wicoll=0xffffff9d
 ncoll=0x00000000
 wncoll=0x00000000
 nicoll=0x00000000
-wnicoll=0x00000000
+wnicoll=0xffffff9d
 ncoll=0xffffff9d
 wncoll=0xffffff9d
 nicoll=0xffffffff
@@ -683,7 +683,7 @@ wicoll=0x00000019
 ncoll=0x00000000
 wncoll=0x00000000
 nicoll=0x00000000
-wnicoll=0x00000000
+wnicoll=0x00000019
 ncoll=0xfffffff9
 wncoll=0xfffffff9
 nicoll=0x00000001
