@@ -25,6 +25,8 @@ pub struct Loaded {
     pub header: u64,
     /// 実行ファイルをずらした量。
     pub slide: u64,
+    /// 実行ファイルが取り込んで、自前に無い名前。
+    pub absent: Vec<sake_mac_core::bind::Absentee>,
     /// libSystem の名前と番地。
     pub exports: Vec<(&'static [u8], u64)>,
     /// `_dyld_get_image_name` が返した文字列。

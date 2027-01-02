@@ -5,7 +5,7 @@
 use sake_files::store::Store;
 use sake_files::Files;
 use sake_guestmem::region::Region;
-use sake_mac_core::bind::{self, Unbound, Write};
+use sake_mac_core::bind::{self, Absentee, Unbound};
 use sake_mac_core::libsystem::{self, Library};
 use sake_mac_core::appkit::library::{self as appkit, APPKIT, AppKit};
 use sake_mac_core::foundation::library::{self as foundation, COREFOUNDATION, FOUNDATION, Framework, Functions, Pools, Releasing, Root};
@@ -37,7 +37,7 @@ const READ: u32 = 1;
 
 /// 読み込みの前に決めたもの。
 pub(crate) struct Linked {
-    writes: Vec<Write>,
+    bound: bind::Bound,
     library: Library,
     objc: Option<Prepared>,
     /// ハンドラが戻る、libSystem の番地。
@@ -70,6 +70,11 @@ impl Linked {
     /// `stdout` と `stderr` の `FILE *` の値と、その記述子。
     pub(crate) const fn streams(&self) -> [(u64, u8); 2] {
         self.library.streams
+    }
+
+    /// 自前に無い取り込みと、その代わりに書いた番地。
+    pub(crate) fn absent(&self) -> Vec<Absentee> {
+        self.bound.absent.clone()
     }
 
     /// libSystem の名前と番地。
@@ -108,7 +113,7 @@ const fn outside(linkage: Linkage) -> End {
 /// `exe` の動的リンクの内容を決める。
 ///
 /// # 契約
-/// - 拒む: `LC_MAIN` でない実行ファイル、決めたスタックの大きさ、読めない表、無いライブラリや名前は対応範囲の外 @test(a_missing_name_is_reported)
+/// - 拒む: `LC_MAIN` でない実行ファイル、決めたスタックの大きさ、読めない表、ライブラリでない所の名前は対応範囲の外 @test(a_missing_name_is_reported)
 /// - 後: 書く番地と、置く libSystem @test(a_dynamic_command_calls_libsystem)
 pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
     // (`LC_UNIXTHREAD` の実行ファイルは `main` を持たず、自分の `start` から始まる)
@@ -148,12 +153,9 @@ pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
             framework().or_else(|| library.framework(from, name).map(|at| LIBRARY.saturating_add(len64(at))))
         }
     };
-    let writes = bind::writes(&linking, image.slide, symbol).map_err(|unbound| {
-        outside(match unbound {
-            Unbound::Library(name) => Linkage::Library(Name::new(name)),
-            Unbound::Symbol(name) => Linkage::Symbol(Name::new(name)),
-            Unbound::Source(name) => Linkage::Source(Name::new(name)),
-        })
+    let bound = bind::writes(&linking, image.slide, symbol).map_err(|unbound| match unbound {
+        Unbound::Source(name) => outside(Linkage::Source(Name::new(name))),
+        Unbound::Import(_) => crate::end::state("表に無い番号の取り込み"),
     })?;
     let objc = match runtime {
         None => None,
@@ -163,7 +165,7 @@ pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
     let trampoline = LIBRARY.saturating_add(len64(library.find(libsystem::TRAMPOLINE).ok_or_else(|| crate::end::state("libSystem に戻り先が無い"))?));
     let abort = LIBRARY.saturating_add(len64(library.find(b"_abort").ok_or_else(|| crate::end::state("libSystem に abort が無い"))?));
     let crash = LIBRARY.saturating_add(len64(library.find(libsystem::CRASH).ok_or_else(|| crate::end::state("libSystem に停止の命令が無い"))?));
-    Ok(Linked { writes, library, objc, trampoline, abort, crash, thread_local })
+    Ok(Linked { bound, library, objc, trampoline, abort, crash, thread_local })
 }
 
 const fn unhandled(messaging: end::Messaging) -> End {
@@ -219,7 +221,7 @@ impl Linked {
         if memory.copy_out(files, LIBRARY.saturating_add(len64(libsystem::PAGE)), &self.library.data)? < self.library.data.len() {
             return Err(outside(Linkage::Unwritable));
         }
-        for write in &self.writes {
+        for write in &self.bound.writes {
             let bytes = write.value.to_le_bytes();
             if memory.copy_out(files, write.at, &bytes)? < bytes.len() {
                 return Err(outside(Linkage::Unwritable));

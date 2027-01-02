@@ -93,8 +93,6 @@ impl std::fmt::Debug for Name {
 pub enum Linkage {
     /// 表が読めない形。
     Table(sake_macho::Unlinkable),
-    /// libSystem でないライブラリ。
-    Library(Name),
     /// 自前の libSystem に無い名前。
     Symbol(Name),
     /// ライブラリでない所から探す名前。

@@ -31,7 +31,7 @@ use crate::calls::Outcome as Called;
 use crate::calls::{Pending, StandardPipe, Libc, Signals, stamp};
 use sake_process::input::Input;
 use crate::calls::Service;
-use crate::end::{End, Unsupported, state};
+use crate::end::{Linkage, Name, End, Unsupported, state};
 use crate::mman::{Layout, ProcessMemory};
 use crate::stack::Contents;
 
@@ -217,6 +217,10 @@ impl Process {
                 }
             }
             Exit::Fault(at) => {
+                // (自前に無い名前を呼んだか読んだ)
+                if let Some(name) = sake_mac_core::bind::touched(&self.libc.loaded.absent, at.addr.get()) {
+                    return Err(End::Unsupported(Unsupported::Linking(Linkage::Symbol(Name::new(name)))));
+                }
                 match self.memory(spaces).touch(files, at.addr.get(), wanted(at.access))? {
                     None => {
                         let own = &mut self.libc.kin.account.own;

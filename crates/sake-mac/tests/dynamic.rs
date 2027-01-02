@@ -100,7 +100,14 @@ mod dynamic {
     /// 無い名前は、始める前に名前を添えて止まる。
     #[test]
     fn a_missing_name_is_reported() {
-        let file = dynamic(&[0xC3], &[Slot::Import("_write"), Slot::Import("_heapsort")]).unwrap();
+        // 無い名前を取り込むだけなら、最後まで動く
+        let file = dynamic(&[0x31, 0xC0, 0xC3], &[Slot::Import("_write"), Slot::Import("_heapsort")]).unwrap();
+        assert_eq!(execute(&file, &[b"a"]).0, End::Exited(0));
+        // 呼べば、その名前で止まる
+        let mut main = Main::default();
+        main.call(1);
+        main.put(&[0xC3]);
+        let file = dynamic(&main.0, &[Slot::Import("_write"), Slot::Import("_heapsort")]).unwrap();
         let end = execute(&file, &[b"a"]).0;
         assert_eq!(end, End::Unsupported(Unsupported::Linking(Linkage::Symbol(Name::new(b"_heapsort")))));
         assert_eq!(format!("{end:?}"), "Unsupported(Linking(Symbol(\"_heapsort\")))");
