@@ -259,7 +259,7 @@ impl Origin {
                 }
             }
             (Origin::Gif(_), Dimension::Time | Dimension::Page) => Selected::Failed,
-            (Origin::Memory, Dimension::Time | Dimension::Page) if index <= 1 => Selected::Kept,
+            (Origin::Memory, Dimension::Time | Dimension::Page) if index <= 2 => Selected::Kept,
             (Origin::Still, Dimension::Page | Dimension::Time) if index == 0 => Selected::Kept,
             (Origin::Still, Dimension::Page) if index == 1 => Selected::Failed,
             (Origin::Memory | Origin::Still, Dimension::Time | Dimension::Page) => Selected::Unmeasured,

@@ -1236,6 +1236,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipfrr"
+about = "GDI+ の動く GIF を回した後"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true

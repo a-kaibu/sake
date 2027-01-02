@@ -188,7 +188,8 @@ fn properties(state: &mut State<'_>, image: u32) -> Result<Result<Properties, St
         Err(status) => return Ok(Err(status)),
     };
     let (items, first) = match (sheet.raw, &sheet.animation) {
-        (RawFormat::Memory | RawFormat::Bmp, _) => (Vec::new(), false),
+        (RawFormat::Memory | RawFormat::Bmp, None) => (Vec::new(), false),
+        (RawFormat::Memory | RawFormat::Bmp, Some(animation)) => (animation.items.clone(), false),
         (RawFormat::Gif, Some(animation)) => (animation.items.clone(), !sheet.cached),
         (RawFormat::Gif, None) | (RawFormat::Jpeg | RawFormat::Png, _) => return Err(Halt::Refused(GdiplusCase::UnmeasuredProperty.into())),
     };

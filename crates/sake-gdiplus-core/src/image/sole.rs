@@ -129,11 +129,19 @@ pub(crate) fn finish(mut state: State<'_>, next: Waiting, reply: Option<Vec<u32>
     };
     let plane = Plane { scan0: taken.block, ..next.plane };
     copy(&mut state, &taken.plane, &plane)?;
-    let (key, left) = adopt(&mut state, next.image, &taken, (plane, taken.resolution, split_flags(Flags { kept: taken.flags, plain: plane.format.image_flags() })))?;
+    let (key, left) = adopt(&mut state, next.image, &taken, (plane, taken.resolution, split_kept(&taken, plane)))?;
     if left.is_some() {
         return Err(Halt::Broken(lost()));
     }
     write(state, key, next.job)
+}
+
+/// 分かれた画素の `GdipGetImageFlags` の答え。GIF は変えない。
+const fn split_kept(taken: &Taken, plane: Plane) -> u32 {
+    match taken.animated {
+        Some(_) => taken.flags,
+        None => split_flags(Flags { kept: taken.flags, plain: plane.format.image_flags() }),
+    }
 }
 
 /// 確保した画素のブロックと、絵が今使っている画素。
@@ -163,6 +171,19 @@ pub(crate) struct Animated {
     cached: bool,
 }
 
+impl Animated {
+    /// プロパティをまだ読んでいないか。
+    pub(crate) const fn unread(&self) -> bool {
+        !self.cached
+    }
+
+    /// 回した後の持ち物。コマを持たないメモリの絵で、プロパティは読み終えたまま持つ。
+    pub(crate) fn turned(self) -> Animated {
+        let animation = Animation { count: 1, frames: Vec::new(), items: self.animation.items };
+        Animated { animation, raw: RawFormat::Memory, cached: true, ..self }
+    }
+}
+
 /// 確保の答えを受けて、絵 `image` の今の画素を読む。確保できないか絵が無ければ、関数の答え。
 pub(crate) fn take(state: &mut State<'_>, image: u32, reply: Option<Vec<u32>>) -> Result<Result<Taken, Answer>, Halt> {
     let Some(block) = reply.and_then(|blocks| blocks.first().copied()) else {
@@ -184,7 +205,6 @@ pub(crate) fn adopt(state: &mut State<'_>, image: u32, taken: &Taken, (plane, re
     if let Some(sheet) = state.sheets.held.get_mut(&key) {
         (sheet.resolution, sheet.flags) = (resolution, flags);
         if let Some(animated) = &taken.animated {
-            sheet.flags = taken.flags;
             sheet.animation = Some(animated.animation.clone());
             (sheet.raw, sheet.written, sheet.selected, sheet.cached) = (animated.raw, animated.written, animated.selected, animated.cached);
         }
