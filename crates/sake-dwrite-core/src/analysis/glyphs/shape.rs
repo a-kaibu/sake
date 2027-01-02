@@ -40,7 +40,12 @@ struct Looked {
 /// グリフに入る。
 fn looked(file: &FontFile, face: usize, points: &[u32], rtl: bool) -> Result<Looked, Halt> {
     let mut made = Looked { glyphs: Vec::new(), followers: Vec::new() };
-    let starts: Vec<usize> = points.iter().enumerate().filter(|(at, point)| *at == 0 || !attaches(**point)).map(|(at, _)| at).collect();
+    let mut starts = Vec::new();
+    for (at, point) in points.iter().enumerate() {
+        if at == 0 || !attaches(*point) {
+            starts.push(at);
+        }
+    }
     for (number, start) in starts.iter().enumerate() {
         let end = *starts.get(number.saturating_add(1)).absent(Absent::PastEnd, &points.len());
         let cluster = points.get(*start..end).absent_default(Absent::PastEnd);
