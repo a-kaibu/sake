@@ -9,7 +9,7 @@
 use sake_geom::{Point, Rect, Size};
 
 use super::ENABLED;
-use super::{BTNS_SEP, Button, Toolbar, flat};
+use super::{BTNS_SEP, Button, Toolbar, art, flat};
 
 /// 区切りの線の、区切りの左からの列 (版 5.82 と版 6)。
 const LINE: i32 = 3;
@@ -72,6 +72,8 @@ pub enum Draw {
         /// 色。
         shade: Shade,
     },
+    /// 矩形を色 (0x00RRGGBB) で塗る (sake の自前の絵)。
+    Own(Rect<i32>, u32),
     /// `button` 番目のボタンの文字を書く。
     Label {
         /// ボタンの番号。
@@ -165,7 +167,21 @@ impl Toolbar {
         let centred = |inner: i32| rect.left.saturating_add(width.saturating_sub(inner) / 2);
         let image = self.image_size();
         let top = rect.top.saturating_add(IMAGE_TOP);
-        if self.images != 0 {
+        if let Some(strip) = self.system {
+            let picture = art::picture(strip, button.bitmap)?;
+            let at = Point { x: centred(image.width), y: top };
+            for &(part, color) in picture {
+                let placed = |at: Point<i32>| {
+                    let [left, top, right, bottom] = placed(part, at);
+                    Rect { left, top, right, bottom }
+                };
+                match (enabled, self.version6) {
+                    (true, _) => out.push(Draw::Own(placed(at), color)),
+                    (false, true) => out.push(Draw::Fill(placed(at), Shade::Shadow)),
+                    (false, false) => out.extend([Draw::Fill(placed(moved(at)), Shade::Highlight), Draw::Fill(placed(at), Shade::Shadow)]),
+                }
+            }
+        } else if self.images != 0 {
             let index = u32::try_from(button.bitmap).ok()?;
             let at = Point { x: centred(image.width), y: top };
             match (enabled, self.version6) {
@@ -188,13 +204,10 @@ impl Toolbar {
     /// 様式 `style`、クライアントの大きさ `client` の帯の絵。
     ///
     /// # 契約
-    /// - 拒む: CreateToolbarEx の Windows の画像の帯、有効と無効の他の状態や区切りの他の様式のボタン、負の画像の番号は `None`
-    /// - 後: 地、ボタンの順の絵 @test(sake::guests toolbarpaint::the_default_host_matches_windows) @test(sake::guests toolbarpaint6::the_default_host_matches_windows)
+    /// - 拒む: CreateToolbarEx の Windows の画像の帯の自前の絵の無い画像、有効と無効の他の状態や区切りの他の様式のボタン、負の画像の番号は `None`
+    /// - 後: 地、ボタンの順の絵。Windows の画像の帯は [`art`] の絵 @test(a_windows_strip_draws_own_art) @test(sake::guests toolbarpaint::the_default_host_matches_windows) @test(sake::guests toolbarpaint6::the_default_host_matches_windows)
     #[must_use]
     pub fn paint(&self, style: u32, client: Size<i32>, ground: Ground) -> Option<Vec<Draw>> {
-        if self.system.is_some() {
-            return None;
-        }
         let flat = flat(style);
         let mut out = Vec::new();
         if flat && self.version6 && ground == Ground::Face {
