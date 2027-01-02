@@ -466,3 +466,4 @@ GdipSetPixelOffsetMode@8
 GdipGetClip@8
 GdipSetClipGraphics@12
 GdipSetClipHrgn@12
+GdipGetImageThumbnail@24

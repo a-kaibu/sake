@@ -1200,6 +1200,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipthm"
+about = "GdipGetImageThumbnail"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
