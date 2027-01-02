@@ -78,9 +78,6 @@ void entry(void) {
             run(chain, 2, 0);
             run(chain, 4, 0);
             run(chain, 1, 40);
-            SLOT(PRESENT, immediate, 2)(immediate, 0, 0);
-            SLOT(PRESENT, chain, 2)(chain, 0, 0);
-            SLOT(PRESENT, made, 2)(made, 0, 0);
             DestroyWindow(window);
         }
     }
