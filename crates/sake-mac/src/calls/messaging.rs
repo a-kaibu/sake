@@ -23,6 +23,7 @@ mod app;
 mod collections;
 mod info;
 mod numbers;
+mod preferences;
 mod sets;
 mod selectors;
 use selectors::Place;
@@ -64,6 +65,8 @@ pub struct Messaging {
     app: Option<app::App>,
     /// 自前のフレームワークのクラスとメタクラス。
     framework: Vec<u64>,
+    /// `NSUserDefaults` の一つだけのオブジェクトと値。
+    preferences: preferences::Standard,
     /// プロセスの名前と、一つだけのオブジェクト。
     shared: info::Shared,
 }
@@ -85,7 +88,7 @@ impl Messaging {
             selectors.insert(named.name(), slot.absent(Absent::NotFound, Place::Literal(*at)));
         }
         let used = used.into_iter().collect();
-        Messaging { runtime, objects: Objects::default(), selectors, used, written: BTreeMap::new(), back: library.back, kept: library.kept, released: library.released, receivers: library.receivers, handed: None, object: library.object, strings: BTreeMap::new(), values: values::Values::default(), text: foundation.map(text::Classes::new), app: appkit.map(app::App::new), framework, shared: info::Shared::default() }
+        Messaging { runtime, objects: Objects::default(), selectors, used, written: BTreeMap::new(), back: library.back, kept: library.kept, released: library.released, receivers: library.receivers, handed: None, object: library.object, strings: BTreeMap::new(), values: values::Values::default(), text: foundation.map(text::Classes::new), app: appkit.map(app::App::new), framework, shared: info::Shared::default(), preferences: preferences::Standard::default() }
     }
 }
 
@@ -274,6 +277,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Call::Collection(method) => self.collection_call(messaging, cpu, method)?,
             Call::Number(method) => self.number_call(messaging, cpu, method)?,
             Call::Set(method) => self.set_call(messaging, cpu, method)?,
+            Call::Preference(method) => self.preference_call(messaging, cpu, method)?,
             Call::App(method) => self.app_call(messaging, cpu, method)?,
             Call::Free => {
                 messaging.strings.remove(&first);
