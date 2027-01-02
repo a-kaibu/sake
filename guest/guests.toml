@@ -6811,6 +6811,13 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "drivers"
+about = "ドライバーの関数の、開いたドライバーが無いときの答えを測るゲスト (`guest/drivers.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "midiout"
 about = "winmm の midiOut のゲスト (`guest/midiout.c`)。"
 golden = true
