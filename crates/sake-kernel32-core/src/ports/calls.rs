@@ -55,7 +55,7 @@ pub trait Receiving: Announce {
     fn signal(&mut self) -> Result<ObjectId, Halt>;
 
     /// 時計。
-    fn clock(&self) -> Clock<'_>;
+    fn clock(&mut self) -> Clock<'_>;
 
     /// ゲストの `at` に `bytes` を書く。
     ///

@@ -26,6 +26,15 @@
 #define ARGV_SPLIT split_units
 #define LWR _wcslwr
 #define UPR _wcsupr
+#define REV _wcsrev
+#define SET _wcsset
+#define NSET _wcsnset
+#define LWR_S _wcslwr_s
+#define UPR_S _wcsupr_s
+#define SET_S _wcsset_s
+#define NSET_S _wcsnset_s
+#define BOUNDED_TEXT bounded_text_units
+#define FILLED filled_units
 #define DUP _wcsdup
 #define DIGIT_OF unit_digit
 #define SPACE_IS iswspace
