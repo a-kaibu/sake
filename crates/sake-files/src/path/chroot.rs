@@ -1,7 +1,8 @@
 //! プロセスの根を替える (`chroot`)。
 
+use crate::tree::mounts::Spot;
 use crate::store::Store;
-use crate::tree::{SEARCH, Tree};
+use crate::tree::SEARCH;
 use crate::{Answer, Files, Links, Path, Refusal};
 
 impl<S: Store> Files<S> {
@@ -12,20 +13,20 @@ impl<S: Store> Files<S> {
     /// - 後: 根からの名前は名前の指すディレクトリから引き、今のディレクトリは変わらない @test(processes_behave_like_linux)
     /// - 失敗: 変えうる self.tree — 内部の食い違いのときだけ @test(a_refused_call_changes_nothing)
     pub fn change_root(&mut self, path: Path<'_>, allowed: bool) -> Answer<()> {
-        let id = self.existing(path, Links::Follow)?;
-        self.tree.directory(id)?;
-        self.tree.permit(id, self.own, SEARCH)?;
+        let spot = self.existing(path, Links::Follow)?;
+        self.tree.directory(spot.node)?;
+        self.tree.permit(spot.node, self.own, SEARCH)?;
         if !allowed {
             return Err(Refusal::NotPermitted.into());
         }
-        let freed = self.tree.root_at(self.tree.process(), Some(id))?;
+        let freed = self.tree.root_at(self.tree.process(), Some(spot))?;
         self.discard(freed)
     }
 
     /// 今のプロセスが `chroot` しているか。
     #[must_use]
     pub fn rooted(&self) -> bool {
-        self.tree.root() != Tree::ROOT
+        self.tree.root() != Spot::ROOT
     }
 }
 

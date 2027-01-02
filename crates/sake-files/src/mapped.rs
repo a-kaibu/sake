@@ -23,7 +23,7 @@ impl<S: Store> Files<S> {
     /// - 前: `reference` は、このファイルの木から引いてから変わっていない @caller
     /// - 後: 覚えた番号。[`Files::unmap_except`] で手放すまで持つ @test(sake-files::mapped an_executed_file_is_closed_when_unmapped)
     pub fn keep_mapped(&mut self, reference: &Program) -> Answer<u32> {
-        let node = reference.node;
+        let node = reference.node.node;
         self.tree.hold(node);
         let (description, number) = self.table.map_unnamed(Target::Node(node), Opened { access: Access::Read, status: Status::NONE, written: false, kept: 0 })?;
         self.tree.opened(description, reference.clone());

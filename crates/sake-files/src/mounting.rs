@@ -4,7 +4,7 @@ use sake_num::{Absent, OrAbsent as _};
 
 use crate::namespace::Space;
 use crate::store::Store;
-use crate::tree::mounts::Locking;
+use crate::tree::mounts::{Locking, Spot};
 use crate::processes::Process;
 use crate::{Answer, Files, Identity, Links, MountFlags, Mounted, Path, Temporary};
 
@@ -75,7 +75,7 @@ impl<S: Store> Files<S> {
         let root = self.existing(path, links)?;
         self.tree.detachable(root, detaching == Detaching::Lazy)?;
         let space = self.tree.mounts.space_of(self.tree.process());
-        self.tree.unmount(space, root)?;
+        self.tree.unmount(space, root.mount)?;
         self.sweep()
     }
 
@@ -85,8 +85,9 @@ impl<S: Store> Files<S> {
     /// - 後: この後の繋ぎと外しは、写した方だけを変える @test(namespaces_look_like_linux) @test(sake-files::mounting a_copied_space_changes_alone)
     pub fn unshare_mounts(&mut self, process: Process, to: u32, locking: Locking) -> Answer<()> {
         let from = self.tree.mounts.space_of(process);
-        self.tree.mounts.copy((from, to), locking);
-        let points: Vec<_> = self.tree.mounts.table(to).iter().map(|attached| attached.point).collect();
+        let renamed = self.tree.mounts.copy((from, to), locking);
+        self.tree.follow_copy(process, &renamed);
+        let points: Vec<_> = self.tree.mounts.table(to).iter().map(|attached| attached.point.node).collect();
         for point in points {
             self.tree.hold(point);
         }
@@ -103,7 +104,7 @@ impl<S: Store> Files<S> {
         self.tree.mounts.enter(process, space);
         let freed = self.tree.root_at(process, None)?;
         self.discard(freed)?;
-        let freed = self.tree.stand(process, Some(crate::tree::Tree::ROOT))?;
+        let freed = self.tree.stand(process, Some(Spot::ROOT))?;
         self.discard(freed)?;
         self.settle_mounts()
     }
@@ -129,21 +130,20 @@ impl<S: Store> Files<S> {
         let table = self.tree.mounts.table(space);
         let mut listed = Vec::new();
         for attached in table {
-            let way = self.tree.way_in((space, root), attached.point, false)?;
+            let way = self.tree.way_in(root, attached.point, false)?;
             let Some(instance) = self.tree.instance(attached.root)? else { continue };
             if !way.inside {
                 continue;
             }
-            let point = self.tree.instance(attached.point)?;
             let mut outer = None;
             for other in table {
-                if point.is_some() && self.tree.instance(other.root)? == point {
-                    outer = point.map(MountedUnder::Attached);
+                if other.id == attached.point.mount {
+                    outer = self.tree.instance(other.root)?.map(MountedUnder::Attached);
                 }
             }
             let under = match outer {
                 Some(under) => under,
-                None => MountedUnder::Built(Mounted::holding(self.tree.node(attached.point)?)),
+                None => MountedUnder::Built(Mounted::holding(self.tree.node(attached.point.node)?)),
             };
             let node = self.tree.node(attached.root)?;
             listed.push(Attachment { under, point: way.path, instance, source: attached.source.to_vec(), flags: attached.flags, mode: node.mode, owner: node.owner });

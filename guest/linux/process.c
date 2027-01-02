@@ -5553,9 +5553,11 @@ static void path_opens(void) {
 #include "timerfd.h"
 #include "signalfd.h"
 #include "sigwait.h"
+#include "proclimits.h"
 #include "timens.h"
 #include "cgroupns.h"
 #include "pidns.h"
+#include "reuseport.h"
 #include "mounts.h"
 
 int start(word *stack) {
@@ -5623,6 +5625,7 @@ int start(word *stack) {
     else if (same(scene, "descriptor_timers")) descriptor_timers();
     else if (same(scene, "signal_descriptors")) signal_descriptors();
     else if (same(scene, "signal_waits")) signal_waits();
+    else if (same(scene, "process_limits")) process_limits();
     else if (same(scene, "process_counts")) process_counts();
     else if (same(scene, "process_counts_as_root")) process_counts_as_root();
     else if (same(scene, "placed")) placed();
@@ -5672,6 +5675,7 @@ int start(word *stack) {
     else if (same(scene, "internet_talk")) internet_talk();
     else if (same(scene, "internet_waiting")) internet_waiting();
     else if (same(scene, "internet_reuse")) internet_reuse();
+    else if (same(scene, "internet_balance")) internet_balance();
     else if (same(scene, "internet_udp")) internet_udp();
     else if (same(scene, "internet_table")) internet_table();
     else if (same(scene, "internet_names")) internet_names();
