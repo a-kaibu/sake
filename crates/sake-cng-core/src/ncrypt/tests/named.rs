@@ -1,5 +1,6 @@
 //! 名前の付いた鍵の性質の試験。
 
+use crate::ncrypt::named::NotWalking;
 use crate::{Placed, Pointers};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
@@ -46,7 +47,7 @@ fn walked(keys: &mut NcryptKeys, side: u32) -> Vec<KeyName> {
         let next = keys.next_name(1);
         let walked = keys.walk(1);
         assert_eq!(next, walked);
-        let Some(Some(one)) = walked else { break };
+        let Ok(Some(one)) = walked else { break };
         found.push(one);
     }
     found
@@ -118,7 +119,7 @@ proptest! {
             }
         }
         keys.end_walk(1);
-        prop_assert_eq!(keys.walk(1), None);
+        prop_assert_eq!(keys.walk(1), Err(NotWalking));
     }
 
     /// 一覧は知らない旗と範囲を断る。

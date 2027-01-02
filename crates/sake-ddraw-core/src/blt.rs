@@ -239,18 +239,22 @@ pub const DDBLTFAST_SRCCOLORKEY: u32 = 0x1;
 /// DDBLTFAST_DESTCOLORKEY。
 pub const DDBLTFAST_DESTCOLORKEY: u32 = 0x2;
 
+/// 旗の求めるキーが面に無い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoKey;
+
 /// BltFast の旗が使う色のキー。`source` は転送元の面のキー。
 ///
 /// Windows 実機 (CI 49718657378 の ddkey): 両方の旗が立つと DD_OK で、キーに一致する画素も写す。
 /// kikizake の edge-fast-bothkeys はキー 0 と一致する元の画素を含まず、この違いを判別できない。
 ///
 /// # 契約
-/// - 拒む: 転送先のキーの旗だけか、キーの無い面に転送元のキーの旗なら `None` @kani(ddraw_fast_key)
+/// - 拒む: 転送先のキーの旗だけか、キーの無い面に転送元のキーの旗なら `NoKey` @kani(ddraw_fast_key)
 /// - 後: 転送元のキーの旗だけなら面のキー、両方か無ければキー無し @kani(ddraw_fast_key)
-pub fn fast_key(flags: u32, source: Option<u32>) -> Option<Option<u32>> {
+pub fn fast_key(flags: u32, source: Option<u32>) -> Result<Option<u32>, NoKey> {
     match flags & (DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY) {
-        DDBLTFAST_SRCCOLORKEY => source.map(Some),
-        DDBLTFAST_DESTCOLORKEY => None,
-        _ => Some(None),
+        DDBLTFAST_SRCCOLORKEY => source.map(Some).ok_or(NoKey),
+        DDBLTFAST_DESTCOLORKEY => Err(NoKey),
+        _ => Ok(None),
     }
 }

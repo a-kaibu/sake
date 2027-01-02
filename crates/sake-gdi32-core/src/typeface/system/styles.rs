@@ -25,6 +25,8 @@ pub enum Family {
     Gothic,
     /// 普通と太字の面があり、境目を測っていない家族 (Yu Gothic UI・Meiryo)。
     Paired,
+    /// Times New Roman: 普通と太字の面があり、境目も太字の画素も測っていない。
+    Times,
     /// 面の太さが一つの家族。
     Single,
 }
@@ -52,6 +54,8 @@ impl Family {
             Self::Gothic
         } else if named("Yu Gothic UI") || named("Meiryo") || named("Meiryo UI") {
             Self::Paired
+        } else if named("Times New Roman") {
+            Self::Times
         } else {
             Self::Single
         }
@@ -60,14 +64,14 @@ impl Family {
     /// 太さと斜体 `style` で選ぶ面の太さ。
     ///
     /// # 契約
-    /// - 拒む: [`Family::Paired`] の 501 から 699 は測っていないので `None`
+    /// - 拒む: [`Family::Paired`] と [`Family::Times`] の 501 から 699 は測っていないので `None`
     /// - 後: Latin の直立は 612 から太字、斜体は 550 と 609 から太字。Gothic は 550 と 609 から太字 (間は普通の面) @test(the_heavier_the_weight_the_bolder_the_face)
     #[must_use]
     pub const fn cut(self, Style { weight, italic }: Style) -> Option<Cut> {
         match (self, italic, weight) {
-            (Self::Latin, false, 612..) | (Self::Latin, true, 550 | 609..) | (Self::Gothic, _, 550 | 609..) | (Self::Paired, _, 700..) => Some(Cut::Bold),
-            (Self::Single | Self::Latin | Self::Gothic, _, _) | (Self::Paired, _, 0..=500) => Some(Cut::Regular),
-            (Self::Paired, _, _) => None,
+            (Self::Latin, false, 612..) | (Self::Latin, true, 550 | 609..) | (Self::Gothic, _, 550 | 609..) | (Self::Paired | Self::Times, _, 700..) => Some(Cut::Bold),
+            (Self::Single | Self::Latin | Self::Gothic, _, _) | (Self::Paired | Self::Times, _, 0..=500) => Some(Cut::Regular),
+            (Self::Paired | Self::Times, _, _) => None,
         }
     }
 }
@@ -128,10 +132,10 @@ pub fn suits(face: &Face, style: Style) -> bool {
 /// 面 `face` の字の画素を Windows と比べていないか。
 ///
 /// # 契約
-/// - 後: 斜体の面と、Segoe UI・Verdana の太字の面なら真 @test(the_style_picks_among_the_faces_of_one_family)
+/// - 後: 斜体の面と、Segoe UI・Verdana・Times New Roman の太字の面なら真 @test(the_style_picks_among_the_faces_of_one_family)
 #[must_use]
 pub fn unpainted(face: &Face) -> bool {
-    italic(face) || (Family::of(&face.english) == Family::Latin && face.weight >= HEAVY)
+    italic(face) || (matches!(Family::of(&face.english), Family::Latin | Family::Times) && face.weight >= HEAVY)
 }
 
 #[cfg(test)]

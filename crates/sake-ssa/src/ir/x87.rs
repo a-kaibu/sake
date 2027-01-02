@@ -116,7 +116,7 @@ impl Lifted {
         match self.0 {
             X87::Load(src) => Moves { reads: [st(src), None], push: true, ..none },
             X87::Constant(_) => Moves { push: true, ..none },
-            X87::Store { dst, pop, truncate: _ } => Moves { reads: [Some(0), None], writes: [st(dst), None], pops: if pop { 1 } else { 0 }, ..none },
+            X87::Store { dst, pop, fraction: _ } => Moves { reads: [Some(0), None], writes: [st(dst), None], pops: if pop { 1 } else { 0 }, ..none },
             X87::ArithTo { op: _, dst, pop } => Moves { reads: [Some(dst), Some(0)], writes: [Some(dst), None], pops: if pop { 1 } else { 0 }, ..none },
             X87::Arith { op: _, src } => Moves { reads: [Some(0), st(src)], writes: [Some(0), None], ..none },
             X87::Compare { src, pops, unordered: _ } => Moves { reads: [Some(0), st(src)], pops, ..none },

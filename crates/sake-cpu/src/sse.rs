@@ -4,7 +4,7 @@
 //! 7 から 12 は例外の隠し (並びはフラグと同じ)、13・14 は丸めの方向 (x87 の RC と同じ番号)、15 は FTZ。
 //! 16 から 31 は予約で、立てて書くと #GP。
 
-use sake_isa::Operands;
+use sake_isa::{Operands, Fraction};
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::alu::Update;
@@ -198,9 +198,9 @@ impl Sse {
     /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後)
     /// - 後: 起きた例外を MXCSR のフラグへ足し、変換した値 (範囲の外と NaN は 0x80000000) を返す @test(sse_instructions_match_the_cpu)
     /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
-    #[flux_rs::spec(fn(&mut Self, Size, bool, u64) -> Result<u32, Exceptions>)]
-    pub fn to_int(&mut self, size: Size, truncate: bool, bits: u64) -> Result<u32, Exceptions> {
-        Ok(crate::alu::low32(self.mxcsr.to_int(size, truncate, bits, IntWidth::Dword)?))
+    #[flux_rs::spec(fn(&mut Self, Size, Fraction, u64) -> Result<u32, Exceptions>)]
+    pub fn to_int(&mut self, size: Size, fraction: Fraction, bits: u64) -> Result<u32, Exceptions> {
+        Ok(crate::alu::low32(self.mxcsr.to_int(size, fraction, bits, IntWidth::Dword)?))
     }
 
     /// CVTPS2PI・CVTTPS2PI: 二つの単精度の値 `pair` (下位の 32 ビットが下位の欄) を二つの符号付きの 32 ビットの整数にする。
@@ -209,8 +209,8 @@ impl Sse {
     /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後)
     /// - 後: 両方の欄の例外をまとめて MXCSR のフラグへ足し、変換した二つの値 (下位の欄が下位。範囲の外と NaN は 0x80000000) を返す @test(conversions_between_mmx_and_xmm_match_the_reference)
     /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(conversions_between_mmx_and_xmm_match_the_reference)
-    pub fn to_int_pair(&mut self, truncate: bool, pair: u64) -> Result<u64, Exceptions> {
-        let ints = self.mxcsr.binary(Binary::Convert(Convert::SinglesToInts(truncate)), Operands { a: 0, b: u128::from(pair) })?;
+    pub fn to_int_pair(&mut self, fraction: Fraction, pair: u64) -> Result<u64, Exceptions> {
+        let ints = self.mxcsr.binary(Binary::Convert(Convert::SinglesToInts(fraction)), Operands { a: 0, b: u128::from(pair) })?;
         Ok(crate::f80::low(ints))
     }
 }

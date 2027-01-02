@@ -10,6 +10,7 @@ use crate::refusal::Refusal;
 use super::Chosen;
 use super::bmp::Heading;
 use super::options::Settings;
+use super::sourcing::Grays;
 
 /// 行を受け取りながらファイルにする書き手。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -47,6 +48,8 @@ pub struct Draft {
     pub pixel: Option<Chosen>,
     /// 1 メートルの画素数 (横と縦)。決めていなければ `None`。
     pub density: Option<[u32; 2]>,
+    /// 灰色の源を索引で書くために調べた値。
+    pub grays: Option<Grays>,
     /// SetPalette の色。
     pub colors: Vec<u32>,
     /// 書いた行の数。

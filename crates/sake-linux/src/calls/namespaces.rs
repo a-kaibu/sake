@@ -6,7 +6,7 @@ use sake_files::{Namespace, Space};
 use sake_guestmem::region::Region;
 use sake_num::{Absent, OrAbsent as _};
 use sake_linux_core::pidns::ParentAsked;
-use sake_linux_core::namespace::{self, Kind, Relation, Reply};
+use sake_linux_core::namespace::{self, Kind, PidSpace, Relation, Reply};
 use sake_linux_core::userns::places::Place;
 
 use crate::calls::Service;
@@ -49,8 +49,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             Reply::OpenPids(parent) => {
                 let parent = match parent {
-                    Some(number) => Namespace { space: Space::Pid, number },
-                    None => Namespace::initial(Space::Pid),
+                    PidSpace::Made(number) => Namespace { space: Space::Pid, number },
+                    PidSpace::Initial => Namespace::initial(Space::Pid),
                 };
                 shown(self.disk.files.open_namespace(parent, true).map_err(failure)?)
             }

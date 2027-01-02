@@ -48,9 +48,9 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
                 let value = self.value(width, src)?;
                 self.put(width, dst, value)
             }
-            Op::MovExtend { signed, width, from, dst, src } => {
+            Op::MovExtend { sign, width, from, dst, src } => {
                 let value = self.read(from, src)?;
-                self.put(width, Place::Reg(RegRef::Low(dst)), if signed { from.sign_extend(value) } else { value })
+                self.put(width, Place::Reg(RegRef::Low(dst)), if sign.is_signed() { from.sign_extend(value) } else { value })
             }
             Op::Lea { width, dst, mem } => self.put(width, Place::Reg(RegRef::Low(dst)), offset_of(self.old, self.next.rip, mem)),
             Op::Xchg { width, a, b } => {

@@ -10,7 +10,7 @@ use crate::exact::{Extent, Floats};
 use crate::ir::vector::{FloatBin, FloatUn, Order, Packed, Toward, VectorBin, VectorUn};
 use crate::ir::V128;
 use crate::arm64::exec::ArmExec;
-use crate::arm64::vector::{sign, width};
+use crate::arm64::vector::width;
 use super::{Form, power_of_two};
 
 impl ArmExec<'_> {
@@ -55,8 +55,8 @@ impl ArmExec<'_> {
         let x = self.source(form, x);
         let x = self.scaled(form.size, x, to.fraction.cast_signed());
         let whole = self.whole(form.size, rounding, x)?;
-        let signed = sign(to.signed);
-        self.require_range(form.size, form.extent, whole, signed, magnitude(signed, to.size.bits()));
+        let sign = to.sign;
+        self.require_range(form.size, form.extent, whole, sign, magnitude(sign, to.size.bits()));
         self.kept_whole(form.size, form.extent, x, whole);
         Some(whole)
     }
@@ -75,12 +75,12 @@ impl ArmExec<'_> {
     /// 汎用レジスタの整数か固定小数点から変える。
     pub(super) fn integer_to_float(&mut self, form: Form, from: Fixed, rd: Vreg, rn: Gpr) {
         let int = self.part(from.size, rn);
-        let int = if from.signed { self.signed(from.size, int) } else { int };
-        let value = self.packed(Packed::FromWord(sign(from.signed), form.size, int));
+        let int = if from.sign.is_signed() { self.signed(from.size, int) } else { int };
+        let value = self.packed(Packed::FromWord(from.sign, form.size, int));
         // 32 ビットの整数は、倍精度でいつも正確。
         if (form.size, from.size) != (Size::Double, Width::W) {
             self.steady();
-            self.kept_word(sign(from.signed), form.size, int, value);
+            self.kept_word(from.sign, form.size, int, value);
         }
         let value = self.scaled(form.size, value, from.fraction.cast_signed().wrapping_neg());
         self.finish(form.shape, rd, value);

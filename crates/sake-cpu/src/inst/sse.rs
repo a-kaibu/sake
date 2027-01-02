@@ -3,6 +3,7 @@
 //! XMM レジスタは 128 ビットで、下位から 32 ビット (単精度・整数) か 64 ビット (倍精度・整数) の欄に分ける。
 //! スカラーの演算は最下位の欄だけを計算し、他の欄は一つ目のオペランドのまま残す。
 
+use sake_isa::{Alignment, Fraction};
 use crate::ieee::Size;
 use crate::inst::MemRef;
 use crate::state::{RegBits, RegRef};
@@ -11,10 +12,10 @@ use crate::state::{RegBits, RegRef};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sse {
     /// 128 ビットを動かす (MOVAPS・MOVUPS・MOVAPD・MOVUPD・MOVDQA・MOVDQU・MOVNTPS・MOVNTPD・MOVNTDQ)。
-    /// `aligned` ならメモリの番地が 16 の倍数でなければ #GP。
+    /// `alignment` が `Sixteen` ならメモリの番地が 16 の倍数でなければ #GP。
     Move {
         /// 揃った番地だけを許す。
-        aligned: bool,
+        alignment: Alignment,
         /// 向き (`xmm` へ読むか、`other` へ書くか)。
         way: Way,
         /// ModRM の reg の XMM。
@@ -135,7 +136,7 @@ pub enum Sse {
         /// 大きさ。
         size: Size,
         /// 0 の方向へ切り捨てる (CVTT)。
-        truncate: bool,
+        fraction: Fraction,
         /// 書くレジスタ。
         dst: RegRef,
         /// 読む元。

@@ -24,12 +24,35 @@ pub struct Painted {
     pub dots: [Real; 2],
 }
 
+/// ビットマップの画素の元。`T` は、面のビットマップだけが持つもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Backing<T> {
+    /// ビットマップが自分で持つ。
+    Own,
+    /// Direct3D の面。
+    Surface(T),
+}
+
+impl<T> Backing<T> {
+    /// 面のビットマップだけが持つもの。
+    ///
+    /// # 契約
+    /// - 拒む: 自分で持つビットマップは `None` @test(sake_d2d1_core::held::tests::options_and_windows)
+    /// - 後: 面のもの @test(sake_d2d1_core::held::tests::options_and_windows)
+    pub fn surface(self) -> Option<T> {
+        match self {
+            Backing::Surface(held) => Some(held),
+            Backing::Own => None,
+        }
+    }
+}
+
 /// 物の持ち主と相手を番地で引く。
 pub trait Owners: References {
     /// 番地 `at` の物を作ったファクトリー。
     fn factory(&self, at: u32) -> Option<u32>;
-    /// 番地 `at` のビットマップの D2D1_BITMAP_OPTIONS。ビットマップでなければ `None`、面から作っていなければ `Some(None)`。
-    fn bitmap_options(&self, at: u32) -> Option<Option<u32>>;
+    /// 番地 `at` のビットマップの D2D1_BITMAP_OPTIONS。ビットマップでなければ `None`。
+    fn bitmap_options(&self, at: u32) -> Option<Backing<u32>>;
     /// 番地 `at` の窓の描画先の窓。
     fn window(&self, at: u32) -> Option<u32>;
     /// 番地 `at` のビットマップの描画先が描くビットマップ。
@@ -79,7 +102,7 @@ pub fn get_factory(held: Held<'_>, (this, out): (ComObject, Va)) -> Result<Answe
 /// - 拒む: ビットマップでないか、面から作っていないビットマップ
 /// - 後: 作ったときの D2D1_BITMAP_OPTIONS @test(sake_d2d1_core::held::tests::options_and_windows) @test(sake::guests d2ddevice::the_default_host_matches_windows)
 pub fn get_options(held: Held<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> {
-    let options = found(held.owners.bitmap_options(this.0))?.ok_or_else(|| refused(D2d1Case::PlainBitmapSurface))?;
+    let options = found(held.owners.bitmap_options(this.0))?.surface().ok_or_else(|| refused(D2d1Case::PlainBitmapSurface))?;
     Ok(Answer::new(options))
 }
 

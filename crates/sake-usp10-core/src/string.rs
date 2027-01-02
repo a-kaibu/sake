@@ -107,22 +107,25 @@ pub fn char_at(spans: &[Span], widths: &[i32], x: i32) -> Option<(i32, i32)> {
     Some((i32::try_from(widths.len()).ok()?, 0))
 }
 
+/// 残した文字の外の番号か、溢れる位置。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Outside;
+
 /// 文字の範囲 `selected` を選んだときの、背景の左端と右端 (右端は含まない、文字列の始まりから)。
 ///
 /// # 契約
-/// - 拒む: 残した文字の外の番号と、溢れる位置なら `None`
-/// - 後: 選んだ文字が無ければ中の `None`。他は範囲の初めの文字の前の境目から、範囲の終わりの一つ前の文字の後ろの境目の 1 画素先まで (幅の和は越えない) @test(the_chosen_columns_reach_one_pixel_past) @test(the_chosen_columns_stay_inside) @test(sake::guests uspdraw::the_default_host_matches_windows)
-#[must_use]
-#[flux_rs::spec(fn(&[Span], &[i32], Range<i32>) -> Option<Option<(i64, i64)>>)]
-pub fn chosen(spans: &[Span], widths: &[i32], selected: Range<i32>) -> Option<Option<(i64, i64)>> {
+/// - 拒む: 残した文字の外の番号と、溢れる位置なら `Outside`
+/// - 後: 選んだ文字が無ければ `None`。他は範囲の初めの文字の前の境目から、範囲の終わりの一つ前の文字の後ろの境目の 1 画素先まで (幅の和は越えない) @test(the_chosen_columns_reach_one_pixel_past) @test(the_chosen_columns_stay_inside) @test(sake::guests uspdraw::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&[Span], &[i32], Range<i32>) -> Result<Option<(i64, i64)>, Outside>)]
+pub fn chosen(spans: &[Span], widths: &[i32], selected: Range<i32>) -> Result<Option<(i64, i64)>, Outside> {
     let Range { start: first, end: last } = selected;
     if first >= last {
-        return Some(None);
+        return Ok(None);
     }
     let edge = |at: i32, trailing: bool| usize::try_from(at).ok().and_then(|at| place(spans, widths, at, trailing));
-    let (start, end) = edge(first, false).zip(edge(last.saturating_sub(1), true))?;
+    let (start, end) = edge(first, false).zip(edge(last.saturating_sub(1), true)).ok_or(Outside)?;
     let total: i64 = widths.iter().map(|width| i64::from(*width)).fold(0, i64::saturating_add);
-    Some(Some((i64::from(start), i64::from(end).saturating_add(1).min(total))))
+    Ok(Some((i64::from(start), i64::from(end).saturating_add(1).min(total))))
 }
 
 #[cfg(test)]

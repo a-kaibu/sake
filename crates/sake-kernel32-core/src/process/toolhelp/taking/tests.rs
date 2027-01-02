@@ -1,3 +1,4 @@
+use crate::process::toolhelp::Walk;
 use proptest::prelude::*;
 
 use super::*;
@@ -54,11 +55,11 @@ proptest! {
         // 模型の写しの次の鍵が、作った写し。
         let key = world.latest.ok_or(TestCaseError::fail("写しが無い"))?;
         let mut ids = Vec::new();
-        while let Some(Some(process)) = world.snapshots.process(key, ids.is_empty()) {
+        while let Ok(Some(process)) = world.snapshots.process(key, if ids.is_empty() { Walk::First } else { Walk::Next }) {
             ids.push(process.id);
         }
         prop_assert_eq!(ids, if processes { vec![0, SYSTEM_PROCESS, REGISTRY_PROCESS, 77, OTHER] } else { Vec::new() });
-        let module = world.snapshots.module(key, true).flatten();
+        let module = world.snapshots.module(key, Walk::First).unwrap();
         prop_assert_eq!(module.map(|module| (module.base, module.size, module.usage)), modules.then_some((BASE, size, 3)));
     }
 }

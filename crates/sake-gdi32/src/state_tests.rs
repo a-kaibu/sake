@@ -17,13 +17,13 @@ fn dot() -> Device {
 #[test]
 fn saved_states_restore_bitmap_owner() {
     let mut gdi = Gdi::default();
-    let initial = gdi.new_dc(Surface::Bitmap(gdi.default_bitmap()), None);
+    let initial = Gdi::new_dc(Surface::Bitmap(Gdi::default_bitmap()), None);
     let dc = gdi.insert(Object::Dc(initial)).expect("DC を登録できる");
     let bitmap = gdi.insert(Object::Bitmap(Bitmap::Device(dot()), None)).expect("ビットマップを登録できる");
 
     // ビットマップを選んだ状態を保存し、既定のビットマップへ替える。
-    let stock = gdi.default_bitmap();
-    let other = gdi.insert(Object::Dc(gdi.new_dc(Surface::Bitmap(stock), None))).expect("別の DC");
+    let stock = Gdi::default_bitmap();
+    let other = gdi.insert(Object::Dc(Gdi::new_dc(Surface::Bitmap(stock), None))).expect("別の DC");
     assert_eq!(gdi.select_bitmap(dc, bitmap), Some(stock));
     assert_eq!(gdi.save_dc(dc), Some(1));
     assert_eq!(gdi.select_bitmap(dc, stock), Some(bitmap));
@@ -59,7 +59,7 @@ fn saved_states_restore_bitmap_owner() {
 #[test]
 fn restore_checks_references_before_consuming_the_stack() {
     let mut gdi = Gdi::default();
-    let dc = gdi.insert(Object::Dc(gdi.new_dc(Surface::Bitmap(gdi.default_bitmap()), None))).expect("DC");
+    let dc = gdi.insert(Object::Dc(Gdi::new_dc(Surface::Bitmap(Gdi::default_bitmap()), None))).expect("DC");
     let brush = gdi.insert(Object::Brush(super::Brush::Solid(ColorRef::of(Rgb { red: 1, green: 2, blue: 3 })))).expect("ブラシ");
     let old = std::mem::replace(&mut gdi.dc_state_mut(dc).expect("DC").brush, brush);
     assert_eq!(gdi.save_dc(dc), Some(1));
@@ -171,8 +171,8 @@ fn exhaustive_dc_bitmap_lifetimes() {
     }
 
     let mut gdi = Gdi::default();
-    let stock = gdi.default_bitmap();
-    let dcs = [(); 2].map(|()| gdi.insert(Object::Dc(gdi.new_dc(Surface::Bitmap(stock), None))).expect("DC"));
+    let stock = Gdi::default_bitmap();
+    let dcs = [(); 2].map(|()| gdi.insert(Object::Dc(Gdi::new_dc(Surface::Bitmap(stock), None))).expect("DC"));
     let [a, b] = [(); 2].map(|()| {
         gdi.insert(Object::Bitmap(Bitmap::Device(dot()), None)).expect("ビットマップ")
     });

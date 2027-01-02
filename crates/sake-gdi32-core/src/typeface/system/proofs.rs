@@ -36,6 +36,8 @@ fn gdi_system_pitch_and_family() {
         assert_eq!(got, Some(if fixed { 0x36 } else if japanese { 0x37 } else { 0x27 }));
     } else if panose.family == 2 && panose.serif == 0 && fixed {
         assert_eq!(got, Some(0x06));
+    } else if panose.family == 2 && panose.serif == 2 && !fixed && !japanese {
+        assert_eq!(got, Some(0x17));
     } else {
         assert_eq!(got, None);
     }

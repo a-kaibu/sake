@@ -242,7 +242,7 @@ impl Gdi {
     /// # 契約
     /// - 後: guest/stock.golden で NULL だった番号 (-1・9・0x7FFFFFFF) か @test(sake::translated guest::stock::the_translated_run_matches_windows)
     #[must_use]
-    pub fn absent_stock(&self, index: u32) -> bool {
+    pub fn absent_stock(index: u32) -> bool {
         ABSENT_STOCK.contains(&index)
     }
 
@@ -266,7 +266,7 @@ impl Gdi {
     /// # 契約
     /// - 後: BLACK_PEN のハンドル @test(sake::translated guest::stock::the_translated_run_matches_windows)
     #[must_use]
-    pub const fn black_pen(&self) -> Hgdi {
+    pub const fn black_pen() -> Hgdi {
         stock(BLACK_PEN)
     }
 
@@ -321,7 +321,7 @@ impl Gdi {
     /// # 契約
     /// - 後: DC が作られたときに選ばれているビットマップ @test(the_gdi_scenario_matches_windows)
     #[must_use]
-    pub const fn default_bitmap(&self) -> Hgdi {
+    pub const fn default_bitmap() -> Hgdi {
         stock(DEFAULT_BITMAP)
     }
 
@@ -330,7 +330,7 @@ impl Gdi {
     /// # 契約
     /// - 後: 白のブラシ (DC が作られたときに選ばれている) @test(the_gdi_scenario_matches_windows)
     #[must_use]
-    pub const fn white_brush(&self) -> Hgdi {
+    pub const fn white_brush() -> Hgdi {
         stock(WHITE_BRUSH)
     }
 
@@ -342,7 +342,7 @@ impl Gdi {
     /// - 後: 原点 0、白のブラシ、描ける範囲 `system` の、ウィンドウのクライアントへ描く DC を登録してハンドルを返す @test(the_gui_scenario_matches_windows)
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn window_dc(&mut self, hwnd: Hwnd, system: Option<Region>) -> Option<Hgdi> {
-        let dc = self.new_dc(Surface::Window(hwnd), system);
+        let dc = Gdi::new_dc(Surface::Window(hwnd), system);
         self.insert(Object::Dc(dc))
     }
 
@@ -354,7 +354,7 @@ impl Gdi {
     /// - 後: 描ける所の変化を追う、ウィンドウの DC を登録してハンドルを返す @test(sake::guests dcclip::the_default_host_matches_windows)
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn client_dc(&mut self, hwnd: Hwnd, system: Option<Region>) -> Option<Hgdi> {
-        let mut dc = self.new_dc(Surface::Window(hwnd), system);
+        let mut dc = Gdi::new_dc(Surface::Window(hwnd), system);
         dc.state_mut().narrowing = Narrowing::Follows;
         self.insert(Object::Dc(dc))
     }
@@ -366,7 +366,7 @@ impl Gdi {
     /// - 後: 描ける範囲 `system` (ウィンドウの左上の座標。`None` なら全体) の、ウィンドウの全体の DC を登録してハンドルを返す @test(sake::guests windc::the_default_host_matches_windows) @test(sake::guests dcex::the_default_host_matches_windows)
     /// - 失敗: 何も変えない @test(sake::guests windc::the_default_host_matches_windows)
     pub fn whole_dc(&mut self, hwnd: Hwnd, system: Option<Region>) -> Option<Hgdi> {
-        let dc = self.new_dc(Surface::Frame(hwnd), system);
+        let dc = Gdi::new_dc(Surface::Frame(hwnd), system);
         self.insert(Object::Dc(dc))
     }
 
@@ -377,7 +377,7 @@ impl Gdi {
     /// - 後: 原点 0、白のブラシの、画面の DC を登録してハンドルを返す @test(sake::translated guest::screen::the_translated_run_matches_windows)
     /// - 失敗: 何も変えない @test(sake::translated guest::screen::the_translated_run_matches_windows)
     pub fn screen_dc(&mut self) -> Option<Hgdi> {
-        let dc = self.new_dc(Surface::Screen, None);
+        let dc = Gdi::new_dc(Surface::Screen, None);
         self.insert(Object::Dc(dc))
     }
 
@@ -386,8 +386,8 @@ impl Gdi {
     /// # 契約
     /// - 後: 描く先 `surface`、システムの領域 `system` の作ったときの DC @test(the_gdi_scenario_matches_windows)
     #[must_use]
-    pub fn new_dc(&self, surface: Surface, system: Option<Region>) -> Box<Dc> {
-        Box::new(Dc::new(DcState::new(Made { surface, brush: self.white_brush(), palette: Gdi::default_palette(), pen: ChosenPen::new(self.black_pen()), attributes: Attributes::new(dcattr::default_color_space()), font: ChosenFont::new(stock(SYSTEM_FONT)), system })))
+    pub fn new_dc(surface: Surface, system: Option<Region>) -> Box<Dc> {
+        Box::new(Dc::new(DcState::new(Made { surface, brush: Gdi::white_brush(), palette: Gdi::default_palette(), pen: ChosenPen::new(Gdi::black_pen()), attributes: Attributes::new(dcattr::default_color_space()), font: ChosenFont::new(stock(SYSTEM_FONT)), system })))
     }
 
     /// 面の画素 `dib` を描く先にするメモリ DC を貸す (IDirectDrawSurface7 と IDirect3DSurface9 の GetDC)。
@@ -400,7 +400,7 @@ impl Gdi {
     #[flux_rs::spec(fn(&mut Self, Dib) -> Option<Lent>)]
     pub fn lend(&mut self, dib: Dib) -> Option<Lent> {
         let bitmap = self.insert(Object::Bitmap(Bitmap::Dib(dib), None))?;
-        let dc = self.new_dc(Surface::Bitmap(bitmap), None);
+        let dc = Gdi::new_dc(Surface::Bitmap(bitmap), None);
         let Some(dc) = self.insert(Object::Dc(dc)) else {
             self.remove(bitmap);
             return None;

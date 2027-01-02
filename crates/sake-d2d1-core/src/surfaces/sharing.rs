@@ -89,7 +89,7 @@ fn bitmap(surfacing: &mut Surfacing<'_>, this: u32, (data, properties, out): (u3
     let Some(maker) = surfacing.objects.maker(data) else { return failed(surfacing, out, WRONG_FACTORY) };
     let original = surfacing.objects.original(data).ok_or_else(|| refused(D2d1Case::UnmeasuredSharing))?;
     let own = surfacing.objects.maker(this).ok_or_else(|| refused(D2d1Case::NotObject))?;
-    let beside = maker == own || surfacing.objects.source(maker).flatten().is_some_and(|source| surfacing.objects.source(own).flatten() == Some(source));
+    let beside = maker == own || matches!((surfacing.objects.source(maker), surfacing.objects.source(own)), (Ok(Some(there)), Ok(Some(here))) if there == here);
     if !beside || original.options.is_some_and(|options| options != 0) {
         return Err(refused(D2d1Case::UnmeasuredSharing));
     }

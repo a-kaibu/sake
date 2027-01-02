@@ -91,7 +91,7 @@ fn x64_blocks_and_their_rewrites_match_the_reference() {
         "Singles", "Doubles", "Dwords", "LowWords", "HighWords",
         "Add.Ps", "Add.Pd", "Add.Ss", "Add.Sd", "Sub.Ps", "Sub.Pd", "Sub.Ss", "Sub.Sd", "Mul.Ps", "Mul.Pd", "Mul.Ss", "Mul.Sd", "Div.Ps", "Div.Pd", "Div.Ss", "Div.Sd", "Sqrt.Ps", "Sqrt.Pd", "Sqrt.Ss", "Sqrt.Sd",
         "Min.Ps", "Min.Pd", "Min.Ss", "Min.Sd", "Max.Ps", "Max.Pd", "Max.Ss", "Max.Sd", "Compare.Ps", "Compare.Pd", "Compare.Ss", "Compare.Sd", "Resize.Single", "Resize.Double", "Packed(Single)",
-        "Packed(Double)", "IntsToSingles", "IntsToDoubles", "SinglesToInts(true)", "SinglesToInts(false)", "DoublesToInts(true)", "DoublesToInts(false)", "Sse.CompareFlags", "Sse.ConvertFromInt",
+        "Packed(Double)", "IntsToSingles", "IntsToDoubles", "SinglesToInts(Cut)", "SinglesToInts(Rounded)", "DoublesToInts(Cut)", "DoublesToInts(Rounded)", "Sse.CompareFlags", "Sse.ConvertFromInt",
         "Sse.ConvertToInt", "Extended.ShuffleBytes", "Extended.AlignRight",
         "Extended.AesRound", "Extended.AesInverseMix", "Extended.AesKeyAssist", "Extended.CarrylessMultiply",
     ];

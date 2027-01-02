@@ -91,7 +91,7 @@ impl Gdi {
         let choose: fn(&mut DcState, Hgdi) -> Hgdi = match self.get(object)? {
             Object::Bitmap(..) => {
                 let old = self.select_bitmap(dc, object)?;
-                return Some(if old != object && self.is_doomed(old) { self.default_bitmap() } else { old });
+                return Some(if old != object && self.is_doomed(old) { Gdi::default_bitmap() } else { old });
             }
             Object::Brush(_) => |state, brush| std::mem::replace(&mut state.brush, brush),
             Object::Pen(_) => |state, pen| {

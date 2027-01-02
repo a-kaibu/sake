@@ -140,7 +140,7 @@ proptest! {
         prop_assert_eq!(get_text_character_extra(&mut table, (Hdc(1),)), Ok(Answer::new(extra)));
         prop_assert_eq!(set_layout(&mut table, (Hdc(1), Number(layout))), Ok(Answer::new(0)));
         prop_assert_eq!(table.0.replace(Value::Layout, 0), layout);
-        prop_assert_eq!(get_layout(&mut table, (Hdc(1),)), Ok(Answer::new(0)));
+        prop_assert_eq!(get_layout(&table, (Hdc(1),)), Ok(Answer::new(0)));
     }
 }
 

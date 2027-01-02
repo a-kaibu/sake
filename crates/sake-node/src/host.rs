@@ -4,9 +4,10 @@
 use std::collections::VecDeque;
 
 use kome::{Instant, InstanceId, IoId, IoOutcome};
-use sake::host::{FileIdentity, await_settled, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Border, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
+use sake::host::{FileIdentity, Pending, await_settled, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, Sound, Speaker, Screen, Frame, Border, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
 
 use sake_drive::bench::Driver;
+use sake_drive::device::Device;
 use sake_drive::scenes::Scenes;
 use sake::host::virtual_time::VirtualTime;
 use sake_linux::input;
@@ -24,24 +25,27 @@ pub struct JsHost {
     finished: VecDeque<Finished>,
     runs: Runs,
     device: Device,
-    clock: Shifted,
+    time: Time,
+}
+
+/// 時計。
+#[derive(Debug)]
+enum Time {
+    /// JavaScript の単調な時計。
+    Real(Shifted),
+    /// 仮想の時刻: した仕事と眠りでだけ進む (実時間では待たない)。
+    Virtual(VirtualTime),
+}
+
+impl Default for Time {
+    fn default() -> Time {
+        Time::Real(Shifted::default())
+    }
 }
 
 /// JavaScript の単調な時計の、今の読み。
 fn reading() -> Reading {
     Reading(imports::now())
-}
-
-/// 入力の機器。
-#[derive(Debug, Default)]
-enum Device {
-    /// 無い。
-    #[default]
-    Absent,
-    /// ベンチの台本の駆動 (node/run.mjs の --bench)。
-    Bench(Driver),
-    /// 体験版の場面の台本の駆動 (node/stage.mjs)。台本の期限は仮想の時刻なので、時計も仮想にする (実時間では待たない)。
-    Scenes(Box<Scenes>, VirtualTime),
 }
 
 /// 初めに全て届いている標準入力 と、JavaScript の乱数。
@@ -119,7 +123,25 @@ impl JsHost {
     /// - 後: 見せた画面を `scenes` に渡し、その操作を入力として返し、台本が終われば止まるホスト。時刻は 0 から、した仕事と眠りでだけ進む @test(a_scene_program_on_node_reports_the_same_as_the_native_host)
     #[must_use]
     pub fn with_scenes(scenes: Scenes) -> JsHost {
-        JsHost { device: Device::Scenes(Box::new(scenes), VirtualTime::ZERO), ..JsHost::default() }
+        JsHost { device: Device::Scenes(Box::new(scenes)), ..JsHost::default() }.with_virtual_clock()
+    }
+
+    /// 時刻を決めた入力の台本 `script` を入力の機器にしたホスト。
+    ///
+    /// # 契約
+    /// - 後: `script` の入力をその時刻に届けるホスト @test(a_script_on_the_virtual_clock_runs_on_node_as_on_the_native_host)
+    #[must_use]
+    pub fn with_script(self, script: Pending) -> JsHost {
+        JsHost { device: Device::Script(script), ..self }
+    }
+
+    /// 時計を仮想の時刻にする: 時刻 0 から始まり、した仕事と眠りでだけ進む ([`VirtualTime`])。
+    ///
+    /// # 契約
+    /// - 後: 時刻を仮想の 0 にしたホスト @test(a_script_on_the_virtual_clock_runs_on_node_as_on_the_native_host)
+    #[must_use]
+    pub fn with_virtual_clock(self) -> JsHost {
+        JsHost { time: Time::Virtual(VirtualTime::ZERO), ..self }
     }
 
     /// 場面の台本の駆動。
@@ -129,20 +151,17 @@ impl JsHost {
     /// - 後: 場面の台本の駆動 @test(a_scene_program_on_node_reports_the_same_as_the_native_host)
     #[must_use]
     pub const fn scenes(&self) -> Option<&Scenes> {
-        match &self.device {
-            Device::Scenes(scenes, _) => Some(scenes),
-            Device::Absent | Device::Bench(_) => None,
-        }
+        self.device.scenes()
     }
 
     /// 今の時刻。
     ///
     /// # 契約
-    /// - 後: 場面の台本なら仮想の時刻、他は JavaScript の単調な時計 (続きの実行なら、保存した時刻から進む) @test(a_scene_program_on_node_reports_the_same_as_the_native_host)
+    /// - 後: 仮想の時計ならその時刻、他は JavaScript の単調な時計 (続きの実行なら、保存した時刻から進む) @test(a_scene_program_on_node_reports_the_same_as_the_native_host)
     fn time(&self) -> Instant {
-        match &self.device {
-            Device::Scenes(_, time) => time.now(),
-            Device::Absent | Device::Bench(_) => self.clock.at(reading()),
+        match &self.time {
+            Time::Virtual(time) => time.now(),
+            Time::Real(clock) => clock.at(reading()),
         }
     }
 
@@ -173,7 +192,7 @@ impl Clock for JsHost {
     }
 
     fn wall(&mut self) -> WallClock {
-        if let Device::Scenes(_, time) = &self.device {
+        if let Time::Virtual(time) = &self.time {
             return time.wall();
         }
         let (utc, bias) = imports::wall();
@@ -181,36 +200,27 @@ impl Clock for JsHost {
     }
 
     fn sleep_until(&mut self, at: Instant) {
-        match &mut self.device {
-            Device::Scenes(_, time) => *time = time.slept(at),
-            Device::Absent | Device::Bench(_) => imports::sleep_until(self.clock.reading(at).0),
+        match &mut self.time {
+            Time::Virtual(time) => *time = time.slept(at),
+            Time::Real(clock) => imports::sleep_until(clock.reading(at).0),
         }
     }
 
     fn ran(&mut self, work: Work) {
-        if let Device::Scenes(_, time) = &mut self.device {
+        if let Time::Virtual(time) = &mut self.time {
             *time = time.worked(work);
         }
     }
 }
 
 impl Screen for JsHost {
-    // Node の実行は画面を持たない。画面はゲストへ何も返さないので、捨ててもゲストの振る舞いは
-    // 変わらない。ベンチの駆動にはクライアントの左上を、場面の台本の駆動には画面を伝える。
+    // Node の実行は画面を持たない。画面を見るのは台本の駆動だけ。
     fn frame(&mut self, frame: Frame) {
-        match &mut self.device {
-            Device::Bench(bench) => bench.frame(&frame),
-            Device::Scenes(scenes, _) => scenes.frame(frame),
-            Device::Absent => {}
-        }
+        self.device.frame(frame);
     }
 
-    // ベンチの駆動はクライアントの左上だけを要るので、枠を伝えるのは場面の台本の駆動だけ。
     fn border(&mut self, border: Border) {
-        match &mut self.device {
-            Device::Scenes(scenes, _) => scenes.border(border),
-            Device::Bench(_) | Device::Absent => {}
-        }
+        self.device.border(border);
     }
 }
 
@@ -227,31 +237,24 @@ impl Browser for JsHost {
 }
 
 impl Input for JsHost {
-    // Node の試験のホストの入力の機器は台本の駆動だけ (ブラウザの入力は公開 API の接続で作る、段階 D1)。
+    // Node の試験のホストの入力の機器は台本だけ (ブラウザの入力は公開 API の接続で作る、段階 D1)。
     fn input(&mut self, now: Instant) -> Option<InputEvent> {
-        match &mut self.device {
-            Device::Bench(bench) => bench.input(now),
-            Device::Scenes(scenes, _) => scenes.input(now),
-            Device::Absent => None,
-        }
+        self.device.input(now)
     }
 
     fn next_input(&mut self) -> Option<Instant> {
-        match &self.device {
-            Device::Bench(bench) => bench.next_input(),
-            Device::Scenes(scenes, _) => scenes.next_input(),
-            Device::Absent => None,
-        }
+        self.device.next_input()
     }
 }
 
 impl Console for JsHost {
     #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<Written, StorageError>)]
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<Written, StorageError> {
+        let now = self.time();
         if matches!(stream, Stream::Out)
-            && let Device::Bench(bench) = &mut self.device
+            && let Some(bench) = self.device.bench()
         {
-            bench.write(self.clock.at(reading()), bytes);
+            bench.write(now, bytes);
         }
         let number = match stream {
             Stream::Out => 0,
@@ -267,11 +270,7 @@ impl Control for JsHost {
     }
 
     fn halted(&mut self) -> bool {
-        match &self.device {
-            Device::Bench(bench) => bench.ended(),
-            Device::Scenes(scenes, _) => scenes.ended(),
-            Device::Absent => false,
-        }
+        self.device.ended()
     }
 }
 
@@ -279,9 +278,9 @@ impl Resume for JsHost {
     /// # 契約
     /// - 後: 時計は `at` から進み (場面の台本の仮想の時計なら `at` を指し)、識別は `after` より大きい @test(a_run_saved_on_node_goes_on_in_another_process)
     fn resume(&mut self, after: InstanceId, at: Instant) -> InstanceId {
-        match &mut self.device {
-            Device::Scenes(_, time) => *time = VirtualTime::ZERO.slept(at),
-            Device::Absent | Device::Bench(_) => self.clock = Shifted::starting(reading(), at),
+        match &mut self.time {
+            Time::Virtual(time) => *time = VirtualTime::ZERO.slept(at),
+            Time::Real(clock) => *clock = Shifted::starting(reading(), at),
         }
         self.runs.after(after)
     }

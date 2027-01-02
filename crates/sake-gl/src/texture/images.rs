@@ -116,7 +116,7 @@ pub fn get_tex_image(mut state: View<'_>, (GlEnum(target), GlInt(level), GlEnum(
         for row in 0..if image.width == 0 { 0 } else { image.height } {
             let piece = image.piece(&store, row, Span { start: 0, len: image.width });
             let mut bytes = vec![0; index(word(piece.len))];
-            level.read(&reading, &image.format, element, store.swap, row, &mut bytes);
+            level.read(&reading, image.format, element, store.swap, row, &mut bytes);
             rows.push((piece, bytes, image.unit(false)));
         }
         Ok(Some(rows))

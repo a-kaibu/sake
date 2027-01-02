@@ -86,7 +86,7 @@ pub(crate) fn execute(cpu: &mut Cpu, inst: Data) {
         Data::ShiftBy { shift: kind, size, rd, rn, rm } => {
             cpu.set(rd, size, shift(kind, size, cpu.get(rn), low32(cpu.get(rm))));
         }
-        Data::Divide { signed, size, rd, rn, rm } => cpu.set(rd, size, divide(size, signed, Operands { a: cpu.get(rn), b: cpu.get(rm) })),
+        Data::Divide { sign, size, rd, rn, rm } => cpu.set(rd, size, divide(size, sign, Operands { a: cpu.get(rn), b: cpu.get(rm) })),
         Data::Crc { poly, width, rd, rn, rm } => {
             cpu.set(rd, Size::W, wide(crc32(poly, width, low32(cpu.get(rn)), cpu.get(rm))));
         }
@@ -95,12 +95,12 @@ pub(crate) fn execute(cpu: &mut Cpu, inst: Data) {
             let product = cpu.get(rn).wrapping_mul(cpu.get(rm));
             cpu.set(rd, size, accumulate(op, cpu.get(ra), product));
         }
-        Data::MultiplyAddLong { op, signed, rd, rn, rm, ra } => {
-            let kind = if signed { Extend::Sxtw } else { Extend::Uxtw };
+        Data::MultiplyAddLong { op, sign, rd, rn, rm, ra } => {
+            let kind = if sign.is_signed() { Extend::Sxtw } else { Extend::Uxtw };
             let product = extend(kind, cpu.get(rn), 0).wrapping_mul(extend(kind, cpu.get(rm), 0));
             cpu.set(rd, Size::X, accumulate(op, cpu.get(ra), product));
         }
-        Data::MultiplyHigh { signed, rd, rn, rm } => cpu.set(rd, Size::X, multiply_high(signed, Operands { a: cpu.get(rn), b: cpu.get(rm) })),
+        Data::MultiplyHigh { sign, rd, rn, rm } => cpu.set(rd, Size::X, multiply_high(sign, Operands { a: cpu.get(rn), b: cpu.get(rm) })),
         Data::Select { otherwise, size, cond, rd, rn, rm } => {
             let value = if holds(cond, cpu.nzcv) {
                 cpu.get(rn)
