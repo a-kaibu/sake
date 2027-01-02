@@ -85,8 +85,7 @@ proptest! {
 
     /// 番号は、近い空きから、無ければ無くなったハンドルのものから付き、忘れるまで同じハンドルを指す。
     #[test]
-    fn numbers_match_a_table(full: bool, steps in prop::collection::vec((0..4_u8, prop_oneof![(0..3_u32, 0..0x400_u32).prop_map(|(high, low)| high << 16 | low), any::<u32>()], any::<u16>()), 0..40)) {
-        let (mut names, mut given) = if full { filled() } else { Default::default() };
+    fn numbers_match_a_table((mut names, mut given) in prop_oneof![Just(Default::default()), Just(filled())], steps in prop::collection::vec((0..4_u8, prop_oneof![(0..3_u32, 0..0x400_u32).prop_map(|(high, low)| high << 16 | low), any::<u32>()], any::<u16>()), 0..40)) {
         for (kind, value, number) in steps {
             // 半分は、付けた番号から選ぶ。
             let number = if number & 1 == 0 { given.range(number..).next().map_or(number, |(number, _)| *number) } else { number };

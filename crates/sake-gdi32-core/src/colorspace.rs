@@ -7,6 +7,7 @@
 //! - sRGB と Windows の種類は、渡した名前によらず sRGB のプロファイルの名前を答える。種類 0 は名前が空でなければならない。
 //! - プロセスで初めて sRGB の名前を求めたとき (作るときか、標準の色空間を読むとき) だけ、最後のエラーが 2 になる。
 
+use sake_winapi::encoding::Encoding;
 use sake_num::Clamped as _;
 use sake_save::Save;
 use sake_winapi::error::WinError;
@@ -145,33 +146,33 @@ const fn selected_error(same: bool, managed: bool, standard: bool) -> Option<Win
     }
 }
 
-/// 色空間 `space` の LOGCOLORSPACE の見出しの 17 語 (`wide` なら W)。
+/// 色空間 `space` の LOGCOLORSPACE の見出しの 17 語 (文字種 `encoding`)。
 ///
 /// # 契約
 /// - 後: [`checked`] が同じ色空間に読む 17 語 @kani(gdi_color_space_told)
-const fn told_words(space: &ColorSpace, wide: bool) -> [u32; 17] {
+const fn told_words(space: &ColorSpace, encoding: Encoding) -> [u32; 17] {
     let [a, b, c, d, e, f, g, h, i, j, k, l] = space.shape;
-    [SIGNATURE, VERSION, if wide { LENGTH_W } else { LENGTH_A }, space.kind, space.intent, a, b, c, d, e, f, g, h, i, j, k, l]
+    [SIGNATURE, VERSION, encoding.pick(LENGTH_A, LENGTH_W), space.kind, space.intent, a, b, c, d, e, f, g, h, i, j, k, l]
 }
 
-/// 色空間 `space` の LOGCOLORSPACE のバイト (`wide` なら W)。
+/// 色空間 `space` の LOGCOLORSPACE のバイト (文字種 `encoding`)。
 ///
 /// # 契約
 /// - 後: 17 語の見出しと名前。A は名前の NUL まで (残りの入れ物には触らない)、W は 0 で埋めた 0x24C バイト @test(sake::guests colorsp::the_default_host_matches_windows)
 #[must_use]
-pub fn log_bytes(space: &ColorSpace, wide: bool) -> Vec<u8> {
+pub fn log_bytes(space: &ColorSpace, encoding: Encoding) -> Vec<u8> {
     let mut bytes = Vec::new();
-    for word in told_words(space, wide) {
+    for word in told_words(space, encoding) {
         bytes.extend_from_slice(&word.to_le_bytes());
     }
     let parts = if space.profiled() { [PROFILES, SRGB_PROFILE] } else { ["", ""] };
     for byte in parts.iter().flat_map(|part| part.bytes()) {
         bytes.push(byte);
-        if wide {
+        if encoding == Encoding::Wide {
             bytes.push(0);
         }
     }
-    if wide {
+    if encoding == Encoding::Wide {
         bytes.resize(usize::clamped(LENGTH_W), 0);
     } else {
         bytes.push(0);

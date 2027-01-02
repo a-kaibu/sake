@@ -9,6 +9,8 @@ WSAEnumNetworkEvents@12
 WSAEventSelect@12
 WSAResetEvent@4
 WSASetEvent@4
+WSASocketA@24
+WSASocketW@24
 WSAWaitForMultipleEvents@20
 WSAStartup@8
 closesocket@4

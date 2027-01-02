@@ -3,7 +3,7 @@
 use kome::ThreadId;
 use proptest::prelude::*;
 use sake_winapi::encoding::Encoding;
-use sake_winapi::args::{Flags, Hwnd, Lresult, MessageNumber, Millis};
+use sake_winapi::args::{Flags, Hwnd, Lresult, MessageNumber, Millis, Ansi};
 use sake_winapi::guest::Va;
 use sake_winapi::portable::{MessageWparam, ProcedureLparam};
 use sake_winapi::step::{Halt, Operation, Step};
@@ -99,7 +99,7 @@ proptest! {
     fn a_notify_follows_its_number(message in 0u32..0x0600, lparam in 0u64..2) {
         let windows = windows_of(&[(OWN, 1), (OTHERS, 2)]);
         let letter = Letter { message: MessageNumber(message), wparam: MessageWparam(1), lparam: ProcedureLparam { value: lparam, width: Word::Narrow } };
-        let turn = SendNotifyMessage::<false>::start(state(&windows), (OWN, letter.message, letter.wparam, letter.lparam));
+        let turn = SendNotifyMessage::<Ansi>::start(state(&windows), (OWN, letter.message, letter.wparam, letter.lparam));
         match notify(message, lparam == 0) {
             Notify::Sends => {
                 let delivered = matches!(turn, Ok(Step::Ask(ask, ())) if ask == Deliver { api: "SendNotifyMessageA", owner: thread_of(1), hwnd: OWN, letter });
@@ -121,11 +121,11 @@ proptest! {
         let hwnd = if gone { GONE } else { OWN };
         let args = (hwnd, MessageNumber(0x0400), MessageWparam(0), ProcedureLparam { value: 0, width: Word::Narrow }, Flags(0), Millis(10), Va::new(OUT));
         let view = Timing { sending: state(&windows), guest: guest_of(&mut memory) };
-        let turn = SendMessageTimeout::<false>::start(view, args);
+        let turn = SendMessageTimeout::<Ansi>::start(view, args);
         if !gone {
             let Ok(Step::Ask(_, out)) = turn else { panic!("手続きを呼ぶ") };
             let view = Timing { sending: state(&windows), guest: guest_of(&mut memory) };
-            let done = matches!(SendMessageTimeout::<false>::resume(view, out, Lresult(reply)), Ok(Step::Done(answer)) if answer.value == 1);
+            let done = matches!(SendMessageTimeout::<Ansi>::resume(view, out, Lresult(reply)), Ok(Step::Done(answer)) if answer.value == 1);
             prop_assert!(done);
         }
         let written: Vec<u8> = (OUT..OUT + 4).filter_map(|at| memory.get(&at).copied()).collect();

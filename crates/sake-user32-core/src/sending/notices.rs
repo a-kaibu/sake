@@ -2,8 +2,9 @@
 //!
 //! Windows 実機 guest/notify.golden・wideclass.golden。
 
+use std::marker::PhantomData;
 use kome::ThreadId;
-use sake_winapi::encoding::Encoding;
+use sake_winapi::encoding::Letters;
 use sake_winapi::args::{Hwnd, Lresult};
 use sake_winapi::error::WinError;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
@@ -43,21 +44,21 @@ const fn error(refusal: Refusal) -> WinError {
     }
 }
 
-/// `SendNotifyMessageA` (`WIDE` が偽) と `SendNotifyMessageW`。
+/// `SendNotifyMessageA` (`L` が [`Ansi`](sake_winapi::args::Ansi)) と `SendNotifyMessageW`。
 ///
 /// # 契約
 /// - 拒む: `HWND_BROADCAST`、無いウィンドウ (測っていない)、ポインタを渡すメッセージの測っていない lParam、中身の変わるメッセージを文字種の違うウィンドウへ送るものは止まる
 /// - 後: ポインタを渡すメッセージは [`notify`] の答えで FALSE。他は届ける頼みを出し、TRUE で戻る。最後のエラーを変えない @test(a_notify_follows_its_number) @test(sake::guests notify::the_default_host_matches_windows) @test(sake::guests wideclass::the_default_host_matches_windows)
-pub struct SendNotifyMessage<const WIDE: bool>;
+pub struct SendNotifyMessage<L>(PhantomData<L>);
 
-impl<const WIDE: bool> Operation for SendNotifyMessage<WIDE> {
+impl<L: Letters> Operation for SendNotifyMessage<L> {
     type Args = SendArgs;
     type State<'a> = Sending<'a>;
     type Ask = Deliver;
     type Next = ();
 
     fn start(state: Sending<'_>, (hwnd, message, wparam, lparam): SendArgs) -> Result<Step<Deliver, ()>, Halt> {
-        let (api, encoding) = if WIDE { ("SendNotifyMessageW", Encoding::Wide) } else { ("SendNotifyMessageA", Encoding::Ansi) };
+        let (api, encoding) = (L::ENCODING.pick("SendNotifyMessageA", "SendNotifyMessageW"), L::ENCODING);
         if hwnd.0 == BROADCAST {
             return Err(refused(User32Case::Broadcast));
         }

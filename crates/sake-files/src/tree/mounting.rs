@@ -5,7 +5,7 @@ use sake_ordered::BTreeMap;
 use crate::directory::Directory;
 use crate::notice::Change;
 use crate::times::Times;
-use crate::{Answer, Failure, Identity, Mounted, Reading, Refusal};
+use crate::{Answer, Failure, Identity, Reading, Refusal};
 
 use super::mounts::{Attached, MountFlags, MountId, Spot};
 use crate::processes::Process;
@@ -32,10 +32,9 @@ impl Tree {
         let body = Body::Directory(Box::new(Directory::new(root)));
         let node = Node { body, mode: temporary.mode, owner: temporary.owner, names: 1, times: Times::new(self.now), holds: 0, adoptable: false, origin: Origin::Temporary(instance), unnoted: false, attributes: BTreeMap::new() };
         self.nodes.insert(root, node);
-        self.hold(point.node);
         let space = self.mounts.space_of(self.process);
         let id = self.mounts.mount_id();
-        self.mounts.attach(space, Attached { id, point, root, source: source.into(), flags: temporary.flags, locked: false });
+        self.attach(space, Attached { id, point, root, source: source.into(), flags: temporary.flags, locked: false });
         Ok(())
     }
 
@@ -47,15 +46,19 @@ impl Tree {
         })
     }
 
-    /// `at` が、繋いだ所の根か。
-    pub(crate) fn is_mount_root(&self, at: Spot) -> Answer<bool> {
-        if at == Spot::ROOT || self.mounts.covered(at).is_some() {
-            return Ok(true);
+    /// tmpfs `instance` の根。
+    pub(crate) fn temporary_root(&self, instance: u32) -> Answer<&Node> {
+        for root in self.mounts.roots() {
+            if self.is_new_root(root) && self.instance(root)? == Some(instance) {
+                return self.node(root);
+            }
         }
-        // (起動のときからある所は、作った者の分けが親と違う)
-        let node = self.node(at.node)?;
-        let Body::Directory(directory) = &node.body else { return Ok(false) };
-        Ok(directory.parent != at.node && Mounted::holding(node) != Mounted::holding(self.node(directory.parent)?))
+        Err(Failure::Broken("繋いだ tmpfs の根が無い"))
+    }
+
+    /// `at` が、繋いだ所の根か。
+    pub(crate) fn is_mount_root(&self, at: Spot) -> bool {
+        at == Spot::ROOT || self.mounts.covered(at).is_some()
     }
 
     /// 今の名前空間で `at` を根とする繋ぎを外せるか。`lazy` でなければ、使う者が居れば外せない。
@@ -107,38 +110,58 @@ impl Tree {
 
     /// 繋ぎ `mount` を使う者が居るか: 居る所、根、動かすプログラム、開いたもの、中に繋いだ所。
     fn busy(&self, space: u32, mount: MountId) -> bool {
-        let held = self.places.values().chain(self.roots.values()).any(|spot| spot.mount == mount);
-        let running = self.programs.values().any(|program| program.node.mount == mount);
-        let opened = self.mounts.held_open().any(|held| held == mount);
-        held || running || opened || self.mounts.table(space).iter().any(|attached| attached.point.mount == mount)
+        self.passes(mount) || self.mounts.table(space).iter().any(|attached| attached.point.mount == mount)
     }
 
-    /// 繋ぎの無くなった所のうち、`users` のどれも中に居ないもの。
-    pub(crate) fn abandoned(&self, users: &[NodeId]) -> Answer<Vec<NodeId>> {
+    /// 繋ぎ `mount` を通って着いた者が居るか。
+    fn passes(&self, mount: MountId) -> bool {
+        let held = self.places.values().chain(self.roots.values()).any(|spot| spot.mount == mount);
+        let running = self.programs.values().any(|program| program.node.mount == mount);
+        held || running || self.mounts.held_open().any(|held| held == mount)
+    }
+
+    /// 外した繋ぎのうち、`users` のどれも中に居らず、もう繋がっていない tmpfs は中身ごと除く。内容を捨てるファイルを返す。
+    /// 通って着いた者の居なくなった繋ぎは忘れる。
+    pub(crate) fn clear_detached(&mut self, users: &[NodeId]) -> Answer<Vec<NodeId>> {
         let mut used = Vec::new();
         for &node in users {
             used.extend(self.instance(node)?);
         }
-        for attached in self.mounts.all() {
-            used.extend(self.instance(attached.root)?);
+        let mut attached = Vec::new();
+        for one in self.mounts.all() {
+            attached.extend(self.instance(one.root)?);
         }
-        let mut abandoned = Vec::new();
-        for &(_, root) in self.mounts.doomed() {
-            if !abandoned.contains(&root) && self.instance(root)?.is_some_and(|instance| !used.contains(&instance)) {
-                abandoned.push(root);
+        let mut freed = Vec::new();
+        for (id, root) in self.mounts.doomed().to_vec() {
+            // (同じ根の外した繋ぎを、前の回で片付けた)
+            if !self.has(root) {
+                continue;
+            }
+            match self.instance(root)? {
+                // (どこにも繋がっていない tmpfs は、中に居る者が居なくなれば消える)
+                Some(instance) if !attached.contains(&instance) => {
+                    if !used.contains(&instance) {
+                        self.raze(root, &mut freed)?;
+                    }
+                }
+                Some(_) | None => {
+                    if !self.passes(id) {
+                        self.mounts.buried(id);
+                        freed.extend(self.release(root)?);
+                    }
+                }
             }
         }
-        Ok(abandoned)
+        Ok(freed)
     }
 
-    /// 誰も居ない所の根 `root` を、中身ごと除く。内容を捨てるファイルを返す。
-    pub(crate) fn raze(&mut self, root: NodeId) -> Answer<Vec<NodeId>> {
-        let mut freed = Vec::new();
-        self.empty(root, &mut freed)?;
+    /// 誰も居ない所の根 `root` を、中身ごと除く。内容を捨てるファイルを `freed` に足す。
+    fn raze(&mut self, root: NodeId, freed: &mut Vec<NodeId>) -> Answer<()> {
+        self.empty(root, freed)?;
         self.tell_alone(root, Change::Destroyed)?;
         self.nodes.remove(&root);
-        self.mounts.buried(root);
-        Ok(freed)
+        self.mounts.razed(root);
+        Ok(())
     }
 
     fn empty(&mut self, directory: NodeId, freed: &mut Vec<NodeId>) -> Answer<()> {
@@ -152,21 +175,26 @@ impl Tree {
         Ok(())
     }
 
-    /// 繋いだ所の根の全て。
+    /// 繋いだ tmpfs の根の全て (名前の代わりに、繋ぎの表が持つ)。
     pub(super) fn mounted_roots(&self) -> Vec<NodeId> {
-        let mut roots: Vec<NodeId> = self.mounts.all().map(|attached| attached.root).collect();
-        for &(_, root) in self.mounts.doomed() {
-            if !roots.contains(&root) {
+        let mut roots = Vec::new();
+        for root in self.mounts.roots().chain(self.volume_roots()) {
+            if self.is_new_root(root) && !roots.contains(&root) {
                 roots.push(root);
             }
         }
         roots
     }
 
-    /// ディレクトリ `id` から `..` をたどると、木の根か繋いだ所の根に着くか。
+    /// `node` が、名前の木に繋がっていない、tmpfs の根か。
+    pub(super) fn is_new_root(&self, node: NodeId) -> bool {
+        node != Tree::ROOT && matches!(self.node(node).map(|node| &node.body), Ok(Body::Directory(directory)) if directory.parent == node)
+    }
+
+    /// ディレクトリ `id` から `..` をたどると、木の根か tmpfs の根に着くか。
     pub(super) fn hangs(&self, id: NodeId) -> Answer<bool> {
         let mut at = id;
-        while at != Tree::ROOT && !self.mounts.roots_at(at) {
+        while at != Tree::ROOT && !self.is_new_root(at) {
             let parent = self.directory(at)?.parent;
             if parent == at {
                 return Ok(false);

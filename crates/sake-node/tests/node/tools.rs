@@ -2,6 +2,8 @@
 
 use std::path::{Path, PathBuf};
 use crate::common::{Ran, repository, run_args};
+use sake::run::{Options, Program};
+use sake_host_native::NativeHost;
 use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, WINDOW, GDI, INPUT, GUI};
 
 /// 試験のゲストとデータを置いたディレクトリ。
@@ -20,4 +22,15 @@ pub fn guests(name: &str) -> PathBuf {
 
 pub fn run(dir: &Path, exe: &str, reference: bool) -> Ran {
     run_args(dir, exe, reference, &[])
+}
+
+/// 仮想の時計の上で台本 `script` を届けるネイティブのホスト (記憶域の根は `dir`)。
+pub fn scripted(dir: &Path, script: &str) -> NativeHost {
+    NativeHost::new(dir.to_path_buf()).with_virtual_clock().with_script(sake_trace::text::inputs(script).unwrap()).with_output_to(std::rc::Rc::default())
+}
+
+/// ゲスト benchclick (`bytes`) の実行するものと、命令の上限 `limit` の設定。
+pub fn benchclick(bytes: &[u8], limit: u64) -> (Program<'_>, Options) {
+    let program = Program::exe(bytes).named(sake::run::ExeName::new("benchclick.exe").unwrap());
+    (program, Options { code_page: sake::run::CodePage::Western, step_limit: limit, ..Options::default() })
 }

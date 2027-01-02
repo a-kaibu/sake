@@ -1,5 +1,6 @@
 //! シートを開く: 枠のひな形、題名、タブ、始めのページの生成。
 
+use sake_winapi::encoding::Encoding;
 use sake_save::Save;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -7,7 +8,7 @@ use sake_winapi::guest::Va;
 use super::messages::{PSCB_INITIALIZED, PSCB_PRECREATE, PSH_PROPTITLE, PSP_USECALLBACK, PSPCB_CREATE, RESOURCE_ERROR, TAB_CLASS, TCM_SETCURSEL, WM_GETFONT, WM_SETFONT, WS_EX_NOPARENTNOTIFY};
 use super::discard;
 use super::{
-    After, Export, Frame, Open, Procedure, Returns, Sheet, Sheets, Target, Told, allocate, call, call_after, closing, guest_call, page_fields, paging, placing, refused, value, words,
+    After, Export, Frame, Open, Procedure, Returns, Sheet, Sheets, Target, Told, allocate, call, call_after, caption, closing, guest_call, page_fields, paging, placing, refused, value, words,
 };
 use crate::cases::Comctl32Case;
 use crate::sheet::{layout, template};
@@ -44,7 +45,7 @@ pub enum Stage {
     /// タブの WM_SETFONT が戻った。
     Ready { sheet: Sheet, hwnd: u32 },
     /// TCITEMA のブロックを取った。
-    Itemized { sheet: Sheet, hwnd: u32, index: u32, wide: bool },
+    Itemized { sheet: Sheet, hwnd: u32, index: u32, encoding: Encoding },
     /// タブの TCM_INSERTITEM が戻った。`item` は TCITEMA。
     Inserted { sheet: Sheet, hwnd: u32, item: u32, index: u32 },
     /// 呼び返しの無いシートがタブの見出しのブロックを返した。
@@ -105,12 +106,12 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             let args = vec![sheet.instance, block, sheet.parent, result, cookie];
             if super::modeless::Held::of(&sheet).is_some() {
                 super::modeless::hide(state, block)?;
-                return call(Export::CreateDialog { wide: sheet.wide }, args, super::modeless::Stage::Created { block, cookie });
+                return call(Export::CreateDialog { encoding: sheet.encoding }, args, super::modeless::Stage::Created { block, cookie });
             }
-            let open = Export::DialogBox { wide: sheet.wide };
+            let open = Export::DialogBox { encoding: sheet.encoding };
             call(open, args, closing::Stage::Closed { block, cookie, owned: sheet.owned, templates: sheet.templates })
         }
-        Stage::Composed { sheet, hwnd } => call(Export::SetWindowText { wide: sheet.wide }, vec![hwnd, result], Stage::Retitled { sheet, hwnd, block: result }),
+        Stage::Composed { sheet, hwnd } => call(Export::SetWindowText { encoding: sheet.encoding }, vec![hwnd, result], Stage::Retitled { sheet, hwnd, block: result }),
         Stage::Retitled { sheet, hwnd, block } => allocate(vec![(block, "シートの題名の文字列")], super::bytes_of(&template::TAB_UNITS), Stage::Sized { sheet, hwnd }),
         Stage::Titled { sheet, hwnd } => allocate(Vec::new(), super::bytes_of(&template::TAB_UNITS), Stage::Sized { sheet, hwnd }),
         Stage::Sized { sheet, hwnd } => call(Export::MapDialogRect, vec![hwnd, result], Stage::Mapped { sheet, hwnd, rect: result }),
@@ -134,7 +135,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         }
         Stage::Fonted { sheet, hwnd, tab } => call(Export::Send, vec![tab, WM_SETFONT, result, 0], Stage::Ready { sheet, hwnd }),
         Stage::Ready { sheet, hwnd } => paging::insert_tab(state, Vec::new(), sheet, hwnd, 0),
-        Stage::Itemized { sheet, hwnd, index, wide } => paging::insert_item(sheet, hwnd, result, index, wide),
+        Stage::Itemized { sheet, hwnd, index, encoding } => paging::insert_item(sheet, hwnd, result, index, encoding),
         Stage::Inserted { sheet, hwnd, item, index } => {
             let free = vec![(item, "タブの見出しの TCITEMA")];
             let next = index.saturating_add(1);
@@ -183,7 +184,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
 
 /// 作れなかった始めのページを除いた後は、残りの先頭のタブを選び直す (guest/sheetrefused.golden の selected 0)。
 fn retried(sheet: Sheet, hwnd: u32) -> Procedure {
-    call(Export::SendItem { wide: sheet.wide }, vec![hwnd, template::TAB_ID, TCM_SETCURSEL, 0, 0], Stage::Picked { sheet, hwnd })
+    call(Export::SendItem { encoding: sheet.encoding }, vec![hwnd, template::TAB_ID, TCM_SETCURSEL, 0, 0], Stage::Picked { sheet, hwnd })
 }
 
 /// シート `hwnd` に題名を付ける。PSH_PROPTITLE の題名は pszCaption の後に ` Properties` を付けたもの (guest/sheethelp.golden)。
@@ -197,41 +198,10 @@ pub(super) fn title(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32) -> Procedur
         return paging::insert_tab(state, Vec::new(), sheet, hwnd, 0);
     }
     if sheet.options & PSH_PROPTITLE == 0 {
-        return call(Export::SetWindowText { wide: sheet.wide }, vec![hwnd, sheet.caption], Stage::Titled { sheet, hwnd });
+        return call(Export::SetWindowText { encoding: sheet.encoding }, vec![hwnd, sheet.caption], Stage::Titled { sheet, hwnd });
     }
-    let bytes = composed(state, sheet.caption, sheet.wide)?;
+    let bytes = caption::composed(state, sheet.caption, sheet.encoding)?;
     allocate(Vec::new(), bytes, Stage::Composed { sheet, hwnd })
-}
-
-/// PSH_PROPTITLE の題名: `caption` の文字に " Properties" を足した NUL 終端の文字列 (`wide` は UTF-16)。
-///
-/// # 契約
-/// - 拒む: 読めない文字列
-/// - 後: 元の文字と " Properties" と NUL @test(sake::guests sheethelp::the_default_host_matches_windows)
-pub(super) fn composed(state: &mut Sheets<'_>, caption: u32, wide: bool) -> Result<Vec<u8>, sake_winapi::step::Halt> {
-    let mut bytes = Vec::new();
-    let mut at = caption;
-    let mut units = Vec::new();
-    loop {
-        let unit = if wide {
-            u16::from_le_bytes(state.guest.read::<2>(Va::new(at)).map_err(|_| refused(Comctl32Case::SheetShape))?)
-        } else {
-            u16::from(u8::from_le_bytes(state.guest.read::<1>(Va::new(at)).map_err(|_| refused(Comctl32Case::SheetShape))?))
-        };
-        if unit == 0 {
-            break;
-        }
-        units.push(unit);
-        at = at.wrapping_add(if wide { 2 } else { 1 });
-    }
-    for unit in units.into_iter().chain(" Properties".encode_utf16()).chain([0]) {
-        let [low, high] = unit.to_le_bytes();
-        bytes.push(low);
-        if wide {
-            bytes.push(high);
-        }
-    }
-    Ok(bytes)
 }
 
 /// 始めのページの PSPCB_CREATE の前に最後のエラーを消す (guest/sheetres.golden の call0 2 0 e=0)。
@@ -268,7 +238,7 @@ fn initialized(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32) -> Procedure {
     // 始めのページのタブは PSCB_INITIALIZED の後に選ぶ (guest/sheetpages.golden の started)。
     if sheet.start != 0 {
         let args = vec![hwnd, template::TAB_ID, TCM_SETCURSEL, sheet.start, 0];
-        return call(Export::SendItem { wide: sheet.wide }, args, Stage::Picked { sheet, hwnd });
+        return call(Export::SendItem { encoding: sheet.encoding }, args, Stage::Picked { sheet, hwnd });
     }
     allow(state, sheet, hwnd)
 }
@@ -295,6 +265,6 @@ fn precreated(state: &mut Sheets<'_>, sheet: Sheet, block: u32) -> Procedure {
     let dialog = if sheet.wizard() { template::kept(&found) } else { template::without_tab(&found) };
     let dialog = dialog.ok_or_else(|| refused(Comctl32Case::SheetChangedItems))?;
     state.guest.write(Va::new(block), &dialog).map_err(|_| refused(Comctl32Case::OutOfHeap))?;
-    let cookie = super::bytes_of(&[sheet.instance, sheet.caption, sheet.callback, sheet.page, sheet.list, sheet.pages, u32::from(sheet.wide), sheet.start, sheet.larger, u32::from(sheet.apply), sheet.owned, sheet.templates, u32::from(sheet.resources), sheet.parent, sheet.options, u32::from(sheet.help), sheet.icon]);
+    let cookie = super::bytes_of(&[sheet.instance, sheet.caption, sheet.callback, sheet.page, sheet.list, sheet.pages, sheet.encoding.pick(0, 1), sheet.start, sheet.larger, u32::from(sheet.apply), sheet.owned, sheet.templates, u32::from(sheet.resources), sheet.parent, sheet.options, u32::from(sheet.help), sheet.icon]);
     allocate(Vec::new(), cookie, Stage::Cookie { sheet, block })
 }

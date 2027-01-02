@@ -70,7 +70,7 @@ proptest! {
     fn companions_are_the_whole_set(loads in loads(), deeds in deeds(), asked in proptest::sample::select(CLOSURES), odd in any::<bool>()) {
         let mut ledger = ledger_of(&loads)?;
         if odd {
-            ledger.import("no_such_dll");
+            ledger.import("no_such_dll", "no_such_dll.dll");
         }
         let present = ledger.after(deeds);
         prop_assert_eq!(present.has(asked.0), present.companion(asked.0) || ledger.loaded(asked.0));
@@ -126,7 +126,7 @@ fn paths_follow_the_way_of_loading() {
     };
     let kernel = place(&mut ledger, "kernel32", 0x1000);
     assert_eq!(ledger.after(Deeds::NONE).entry(kernel), Some(Entry { path: r"C:\Windows\System32\KERNEL32.DLL", usage: STAYS }));
-    ledger.import("winmm");
+    ledger.import("winmm", "winmm.dll");
     let winmm = place(&mut ledger, "winmm", 0x2000);
     assert_eq!((ledger.after(Deeds::NONE).path(winmm), ledger.after(Deeds::NONE).entry(winmm)), (TablePath::Unmeasured, None));
     for (path, usage) in [("first", 1), ("second", 2)] {

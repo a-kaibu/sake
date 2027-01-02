@@ -11,6 +11,7 @@ use super::messages::{
     BM_CLICK, BM_GETCHECK, BM_GETSTATE, BM_SETCHECK, BM_SETDONTCLICK, BM_SETSTATE, BM_SETSTYLE, CB_ADDSTRING, CB_GETCOUNT, CB_GETCURSEL, CB_GETLBTEXT, CB_GETLBTEXTLEN, CB_KILLCOMBOFOCUS,
     CB_SETCURSEL, EM_EXLIMITTEXT, EM_GETLIMITTEXT, EM_GETMARGINS, EM_GETPASSWORDCHAR, EM_GETSEL, EM_POSFROMCHAR, EM_SETBKGNDCOLOR, EM_SETMARGINS, EM_SETSEL, PBM_GETPOS, PBM_GETRANGE,
     PBM_GETSTATE, PBM_SETPOS, PBM_SETRANGE, PBM_SETRANGE32, PBM_SETSTATE, STM_GETICON, STM_GETIMAGE, STM_SETICON, STM_SETIMAGE,
+    CB_GETDROPPEDCONTROLRECT, CB_GETITEMHEIGHT,
 };
 use crate::cases::User32Case;
 use crate::defwindow::Capture;
@@ -118,6 +119,10 @@ pub enum Act {
     Button,
     /// コンボボックスの一覧。
     ComboList,
+    /// コンボボックスの項目の高さと一覧の長方形の問い。
+    ComboShape,
+    /// コンボボックスが壊れる。
+    ComboGone,
     /// 中の Edit の色の問いを親へ渡す。
     ColorFromParent,
     /// 一行の Edit のフォーカス。
@@ -179,6 +184,8 @@ pub fn act(control: Control<'_>, received: Received) -> Result<Act, User32Case> 
         EM_SETMARGINS if edit => Act::SetMargins,
         EM_GETMARGINS if edit => Act::GetMargins,
         EM_POSFROMCHAR if edit => Act::PosFromChar,
+        // コンボボックスは壊れるとき最後のエラーを 0 にする (guest/combomake.golden の destroy)。
+        WM_NCDESTROY if combo && extended == Extended::Outside => Act::ComboGone,
         WM_CANCELMODE | WM_DESTROY | WM_NCDESTROY | WM_IME_SETCONTEXT => Act::Nothing,
         WM_PAINT => Act::Paint,
         // 見えないコントロールの置き直し (プロパティシートの下のボタン) と、押しボタンの移動は、既定の処理が受ける
@@ -206,8 +213,9 @@ pub fn act(control: Control<'_>, received: Received) -> Result<Act, User32Case> 
         // ときと捕まえを失ったときも 0 (guest/editline.golden)。
         EM_EXLIMITTEXT | EM_SETBKGNDCOLOR | WM_KEYUP | WM_CAPTURECHANGED if edit => Act::Nothing,
         // 壊す子 (Windows 実機 guest/editchild.golden の destroy.edit・guest/bootdlg.golden の click: 最後のエラーを変えない)。
-        WM_UAHDESTROYWINDOW if edit || push || matches!(kind, Kind::CheckBox { .. }) => Act::Nothing,
+        WM_UAHDESTROYWINDOW if edit || push || combo || matches!(kind, Kind::CheckBox { .. }) => Act::Nothing,
         number if combo && list_message(number) => Act::ComboList,
+        CB_GETITEMHEIGHT | CB_GETDROPPEDCONTROLRECT if combo && extended == Extended::Outside => Act::ComboShape,
         // 中の Edit の色の問いは、コンボボックスが親へ渡す (Windows 実機 guest/dxmenu.golden: ダイアログに中の Edit のハンドルで届く)。
         WM_CTLCOLOREDIT | WM_CTLCOLORSTATIC if combo => Act::ColorFromParent,
         // 文字の静的な欄はフォーカスを受けても何もしない (guest/toolframe.golden の dialog static first)。

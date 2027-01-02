@@ -1,3 +1,5 @@
+use sake_winapi::encoding::Encoding;
+use sake_winapi::args::{Ansi, Wide};
 use proptest::prelude::*;
 use sake_host::HostPath;
 use sake_winapi::guest::{Guest, Va};
@@ -23,23 +25,23 @@ proptest! {
         let (mut registry, mut public_added, mut memory) = (Registry::default(), false, Bytes::default());
         put(&mut memory, NAME, &[first, 0]);
         let start = |registry: &mut Registry, public_added: &mut bool, memory: &mut Bytes, name: u32| {
-            AddEx::<true>::start(lent(registry, public_added, memory), (Va::new(name), Flags(flags), Reserved(0)))
+            AddEx::<Wide>::start(lent(registry, public_added, memory), (Va::new(name), Flags(flags), Reserved(0)))
         };
         let measured = flags == 0 || flags == 0x10;
         let null = start(&mut registry, &mut public_added, &mut memory, 0).ok();
         prop_assert_eq!(null, measured.then(|| Step::Done(Answer::new(0))));
         let named = start(&mut registry, &mut public_added, &mut memory, NAME).ok();
         let empty = Step::Done(Answer::fail(WinError::INVALID_PARAMETER, 0));
-        let asked = named.is_some_and(|step| matches!(step, Step::Ask(Wanted::Open { wide: true, .. }, Next::Register(_))));
+        let asked = named.is_some_and(|step| matches!(step, Step::Ask(Wanted::Open { encoding: Encoding::Wide, .. }, Next::Register(_))));
         prop_assert_eq!(asked, measured && first != 0);
         if measured && first == 0 {
             prop_assert_eq!(named, Some(empty));
         }
-        let narrow = Add::<false>::start(lent(&mut registry, &mut public_added, &mut memory), (Va::new(NAME),)).ok();
-        prop_assert_eq!(narrow.is_some_and(|step| matches!(step, Step::Ask(Wanted::Open { wide: false, .. }, Next::Register(Scope::Public)))), first != 0);
-        let remove = Remove::<true>::start(lent(&mut registry, &mut public_added, &mut memory), (Va::new(NAME),)).ok();
+        let narrow = Add::<Ansi>::start(lent(&mut registry, &mut public_added, &mut memory), (Va::new(NAME),)).ok();
+        prop_assert_eq!(narrow.is_some_and(|step| matches!(step, Step::Ask(Wanted::Open { encoding: Encoding::Ansi, .. }, Next::Register(Scope::Public)))), first != 0);
+        let remove = Remove::<Wide>::start(lent(&mut registry, &mut public_added, &mut memory), (Va::new(NAME),)).ok();
         prop_assert_eq!(remove.is_some_and(|step| matches!(step, Step::Ask(Wanted::Locate { .. }, Next::Remove(Scope::Public)))), first != 0);
-        let remove_ex = RemoveEx::<true>::start(lent(&mut registry, &mut public_added, &mut memory), (Va::new(0), Flags(flags), Reserved(0))).ok();
+        let remove_ex = RemoveEx::<Wide>::start(lent(&mut registry, &mut public_added, &mut memory), (Va::new(0), Flags(flags), Reserved(0))).ok();
         prop_assert_eq!(remove_ex.is_some(), measured);
     }
 
@@ -53,19 +55,19 @@ proptest! {
         for at in 0..copies {
             let data = smallest_font(cp932);
             let read = Got::Read { path: path(), file: FileKey::new(3), data };
-            let step = Add::<true>::resume(lent(&mut registry, &mut public_added, &mut memory), Next::Register(scope), read).expect("登録");
+            let step = Add::<Wide>::resume(lent(&mut registry, &mut public_added, &mut memory), Next::Register(scope), read).expect("登録");
             let error = if !private && at == 0 { WinError::INSUFFICIENT_BUFFER } else { WinError::FILE_NOT_FOUND };
             let Step::Ask(Wanted::Finish { file, .. }, next) = step else { return Err(TestCaseError::fail("閉じる頼み")) };
             prop_assert_eq!(file, FileKey::new(3));
-            let done = Add::<true>::resume(lent(&mut registry, &mut public_added, &mut memory), next, Got::Done).expect("答え");
+            let done = Add::<Wide>::resume(lent(&mut registry, &mut public_added, &mut memory), next, Got::Done).expect("答え");
             prop_assert_eq!(done, Step::Done(Answer::fail(error, count)));
         }
         for at in 0..=copies {
-            let removed = Remove::<true>::resume(lent(&mut registry, &mut public_added, &mut memory), Next::Remove(scope), Got::Located(path())).expect("外す");
+            let removed = Remove::<Wide>::resume(lent(&mut registry, &mut public_added, &mut memory), Next::Remove(scope), Got::Located(path())).expect("外す");
             prop_assert_eq!(removed, Step::Done(Answer::fail(WinError::FILE_NOT_FOUND, u32::from(at < copies))));
         }
-        let missing = Add::<true>::resume(lent(&mut registry, &mut public_added, &mut memory), Next::Register(scope), Got::Missing).expect("無い");
+        let missing = Add::<Wide>::resume(lent(&mut registry, &mut public_added, &mut memory), Next::Register(scope), Got::Missing).expect("無い");
         prop_assert_eq!(missing, Step::Done(Answer::fail(WinError::FILE_NOT_FOUND, 0)));
-        prop_assert!(Add::<true>::resume(lent(&mut registry, &mut public_added, &mut memory), Next::Register(scope), Got::Done).is_err());
+        prop_assert!(Add::<Wide>::resume(lent(&mut registry, &mut public_added, &mut memory), Next::Register(scope), Got::Done).is_err());
     }
 }

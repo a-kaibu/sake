@@ -1,6 +1,6 @@
 //! ソケットの表を、番号ごとに状態を書き下した小さなモデルと比べる。
 
-use super::Family;
+use super::{Family, Inheritance};
 use super::{Close, Held, Kind, Lookup, Sockets};
 use proptest::prelude::*;
 
@@ -61,7 +61,7 @@ proptest! {
                     let Some(slot) = slots.get_mut(at).filter(|slot| slot.object == Held::Nothing) else { continue };
                     let serial = table.serial();
                     prop_assert_eq!(serial, Some(made));
-                    table.add(made, (at, false), (Kind::Datagram, Family::Inet));
+                    table.add(made, (at, false), (Kind::Datagram, Family::Inet, Inheritance::Inherited));
                     *slot = Slot { object: Held::Socket(made), remembered: Some(made) };
                     made = made.saturating_add(1);
                 }

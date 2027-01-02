@@ -6,13 +6,14 @@
 //! でも消した表でも) 0。ここまで最後のエラーは変えない。次に、壊したウィンドウは ERROR_INVALID_WINDOW_HANDLE、表でない値は
 //! ERROR_INVALID_ACCEL_HANDLE で 0。
 
+use sake_winapi::encoding::{Letters, Encoding};
 use core::marker::PhantomData;
 
 use kome::ThreadId;
 use sake_core::end::{Broken, Case};
 use sake_kernel32_core::codepage::CodePage;
 use sake_save::Save;
-use sake_winapi::args::{Haccel, Hwnd};
+use sake_winapi::args::{Haccel, Hwnd, Ansi, Wide};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Guest;
 use sake_winapi::portable::MsgAt;
@@ -103,12 +104,12 @@ pub struct Searching {
     cmd: u16,
 }
 
-/// 合い方の文字の読み方 (`WIDE` は W 版)。
-pub struct Translate<const WIDE: bool>(PhantomData<()>);
+/// 合い方の文字の読み方 (`L` は W 版)。
+pub struct Translate<L>(PhantomData<L>);
 /// TranslateAcceleratorA。
-pub type TranslateAcceleratorA = Translate<false>;
+pub type TranslateAcceleratorA = Translate<Ansi>;
 /// TranslateAcceleratorW。
-pub type TranslateAcceleratorW = Translate<true>;
+pub type TranslateAcceleratorW = Translate<Wide>;
 
 /// 行き先を決められない訳の止まり方。
 pub(crate) fn lost(lost: Lost) -> Halt {
@@ -144,7 +145,7 @@ fn run(state: &Translating<'_>, hwnd: Hwnd, cmd: u16, route: Option<Route>) -> R
 /// # 契約
 /// - 拒む: 読めない MSG、他のスレッドのウィンドウ、メニューに番号のある最小化したウィンドウ、壊されたメニュー
 /// - 後: 答えと送るメッセージはモジュールの説明の通り @test(sake::guests translateaccel::the_default_host_matches_windows) @test(sake::guests accelkeys::the_default_host_matches_windows)
-fn translate(mut state: Translating<'_>, wide: bool, (hwnd, table, msg): (Hwnd, Haccel, MsgAt)) -> Result<Step<AccelAsk, Searching>, Halt> {
+fn translate(mut state: Translating<'_>, encoding: Encoding, (hwnd, table, msg): (Hwnd, Haccel, MsgAt)) -> Result<Step<AccelAsk, Searching>, Halt> {
     let read = state.guest.read_vec(msg.at(), Msg::len(msg.width()));
     let bytes = refuse_fault(read, User32Case::UnreadableMsg)?;
     let posted = Msg::from_bytes(msg.width(), &bytes).ok_or(Halt::Broken(Broken::State("MSG の長さが違う")))?;
@@ -157,7 +158,7 @@ fn translate(mut state: Translating<'_>, wide: bool, (hwnd, table, msg): (Hwnd, 
     let Some(rows) = state.accels.rows(table.0) else { return Ok(Step::Done(Answer::fail(WinError::INVALID_ACCEL_HANDLE, 0))) };
     let input = match message {
         WM_KEYDOWN | WM_SYSKEYDOWN => Some(Input::Virtual(wparam)),
-        _ if wide => Some(Input::Char(wparam)),
+        _ if encoding == Encoding::Wide => Some(Input::Char(wparam)),
         _ => typed_bytes(state.pages, wparam, message == WM_SYSCHAR).map(|bytes| Input::Char(typed(state.pages, bytes))),
     };
     let mut held = 0;
@@ -185,14 +186,14 @@ fn translate(mut state: Translating<'_>, wide: bool, (hwnd, table, msg): (Hwnd, 
     run(&state, hwnd, cmd, None)
 }
 
-impl<const WIDE: bool> Operation for Translate<WIDE> {
+impl<L: Letters> Operation for Translate<L> {
     type Args = (Hwnd, Haccel, MsgAt);
     type State<'a> = Translating<'a>;
     type Ask = AccelAsk;
     type Next = Searching;
 
     fn start(state: Translating<'_>, args: Self::Args) -> Result<Step<AccelAsk, Searching>, Halt> {
-        translate(state, WIDE, args)
+        translate(state, L::ENCODING, args)
     }
 
     fn resume(state: Translating<'_>, Searching { hwnd, cmd }: Searching, menu: u32) -> Result<Step<AccelAsk, Searching>, Halt> {

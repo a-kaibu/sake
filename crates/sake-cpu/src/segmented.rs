@@ -114,6 +114,6 @@ pub trait World: Bus {
 mod tests;
 
 mod descriptor;
-pub use self::descriptor::{Rights, Touch, Segment, Segments, Reach, Start, select_real};
+pub use self::descriptor::{Rights, Segment, Segments, Reach, Start, select_real};
 mod exception;
 pub use self::exception::{Exception};

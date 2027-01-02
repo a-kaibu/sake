@@ -41,7 +41,7 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         return Ok((atom, entry.proc_addr));
     }
     let proc_addr = match class {
-        SystemClass::Dialog => crate::control::dialog_proc_gate(ctx, false)?,
+        SystemClass::Dialog => crate::control::dialog_proc_gate(ctx, Encoding::Ansi)?,
         SystemClass::ComboBox => crate::needs::api_gate(ctx, Dll::Sakeuser32, COMBO_PROC)?,
         SystemClass::RichEdit => crate::needs::api_gate(ctx, Dll::Sakeuser32, crate::derived::RICH_EDIT_PROC)?,
         SystemClass::RichEdit20A => crate::needs::api_gate(ctx, Dll::Sakeuser32, crate::derived::RICH_EDIT_20_PROC)?,

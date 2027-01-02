@@ -8,6 +8,7 @@ pub(crate) mod combo;
 pub(crate) mod listview;
 pub(crate) mod tab;
 
+use sake_winapi::encoding::Encoding;
 use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
@@ -35,15 +36,15 @@ pub enum Inherited {
 }
 
 impl Inherited {
-    /// CreateWindowExW で作ったコントロールか。
+    /// 作った関数 (CreateWindowEx) の文字種。
     ///
     /// # 契約
-    /// - 後: W で作った一覧なら真 @test(sake::guests listwide::the_default_host_matches_windows)
-    pub(crate) const fn made_wide(&self) -> bool {
+    /// - 後: W で作った一覧なら W 版 @test(sake::guests listwide::the_default_host_matches_windows)
+    pub(crate) const fn made(&self) -> Encoding {
         match self {
-            Self::Wide => true,
-            Self::List(list) => list.wide_window,
-            Self::Tab(_) | Self::Combo(_) => false,
+            Self::Wide => Encoding::Wide,
+            Self::List(list) => list.made,
+            Self::Tab(_) | Self::Combo(_) => Encoding::Ansi,
         }
     }
 }

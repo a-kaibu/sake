@@ -40,6 +40,11 @@ fn words(guest: &mut Guest<'_>, stage: Stage, from: Va) -> Result<Option<Vec<u32
 /// IDirect3DDevice9::CreateVertexShader (`PIXEL` が偽) と CreatePixelShader (真)。
 pub struct CreateShader<const PIXEL: bool>;
 
+/// IDirect3DDevice9::CreateVertexShader。
+pub type CreateVertexShader = CreateShader<false>;
+/// IDirect3DDevice9::CreatePixelShader。
+pub type CreatePixelShader = CreateShader<true>;
+
 impl<const PIXEL: bool> Making for CreateShader<PIXEL> {
     type Args = (ComObject, Va, Va);
 

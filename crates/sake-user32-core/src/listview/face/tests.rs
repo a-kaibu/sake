@@ -1,3 +1,4 @@
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 use sake_geom::{Rect, Size};
 
@@ -57,7 +58,7 @@ proptest! {
 
     #[test]
     fn a_prepaint_names_the_dc_and_the_area_below_the_header(dc in any::<u32>(), width in 0u32..500, height in 0u32..500, header in 0u32..30) {
-        let list = Sender { hwnd: 7, id: 3, unicode: false, rows: &[] };
+        let list = Sender { hwnd: 7, id: 3, encoding: Encoding::Ansi, rows: &[] };
         let bytes = prepaint_bytes(&list, Canvas { dc, client: Size { width, height }, header, update: Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) } });
         let words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|&word| u32::from_le_bytes(word)).collect();
         prop_assert_eq!(words.len(), CUSTOM_WORDS);
@@ -65,9 +66,9 @@ proptest! {
     }
 
     #[test]
-    fn an_empty_text_question_has_room_for_eighty_characters(unicode in any::<bool>()) {
-        let list = Sender { hwnd: 7, id: 3, unicode, rows: &[] };
-        let unit = if unicode { 2 } else { 1 };
+    fn an_empty_text_question_has_room_for_eighty_characters(encoding in prop_oneof![Just(Encoding::Ansi), Just(Encoding::Wide)]) {
+        let list = Sender { hwnd: 7, id: 3, encoding, rows: &[] };
+        let unit = encoding.pick(1, 2);
         prop_assert_eq!(empty_text_bytes(&list).len(), EMPTY_TEXT.saturating_add(80_usize.saturating_mul(unit)));
     }
 }

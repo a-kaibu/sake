@@ -1,5 +1,6 @@
 //! 表の覚え、行の読み書き、合い方、メニューの段の性質。
 
+use sake_winapi::encoding::Encoding;
 use core::num::NonZeroU32;
 
 use kome::{InstanceId, ProcessId};
@@ -48,13 +49,13 @@ proptest! {
     }
 
     #[test]
-    fn virtual_rows_keep_their_keys_in_every_encoding(bytes in any::<[u8; ACCEL_ROW]>(), japanese in any::<bool>(), wide in any::<bool>()) {
+    fn virtual_rows_keep_their_keys_in_every_encoding(bytes in any::<[u8; ACCEL_ROW]>(), japanese in any::<bool>(), encoding in prop_oneof![Just(Encoding::Ansi), Just(Encoding::Wide)]) {
         let pages = if japanese { CodePage::Japanese } else { CodePage::Western };
-        let text = if wide { KeyText::Wide } else { KeyText::Ansi(pages) };
+        let text = if encoding == Encoding::Wide { KeyText::Wide } else { KeyText::Ansi(pages) };
         let row = read_row(text, bytes);
         let written = written_row(text, row);
         prop_assert_eq!(row.flags, bytes[0] & 0x7F);
-        if bytes[0] & 1 != 0 || wide {
+        if bytes[0] & 1 != 0 || encoding == Encoding::Wide {
             prop_assert_eq!(written, [row.flags, 0, bytes[2], bytes[3], bytes[4], bytes[5]]);
         }
     }

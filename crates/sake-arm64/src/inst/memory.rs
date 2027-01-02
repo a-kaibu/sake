@@ -67,8 +67,6 @@ pub struct Order {
 }
 
 impl Order {
-    /// 約束なし。
-    pub const RELAXED: Order = Order { acquire: false, release: false };
 }
 
 /// メモリの値とレジスタから新しい値を作る演算 (LSE の LD<演算>)。

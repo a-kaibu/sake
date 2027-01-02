@@ -3,7 +3,7 @@
 use crate::Refusal;
 use crate::tree::Expr;
 use crate::lower::code::{Base, Cell, Fetch, Op};
-use crate::lower::signature::Stage;
+use sake_shader::validate::Stage;
 use crate::lower::{Lower, Stuck, layout};
 
 impl Lower<'_> {

@@ -7,6 +7,8 @@ use super::Refusal;
 /// 描く図形の並び。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Figure {
+    /// 点 (D3DPT_POINTLIST)。
+    Points,
     /// 線。
     Lines(Lines),
     /// 三角形。
@@ -26,11 +28,12 @@ impl Figure {
     /// D3DPRIMITIVETYPE の語 `kind` の並び。
     ///
     /// # 契約
-    /// - 拒む: 点 (1) と 7 より大きい語なら [`Refusal::Primitive`]
-    /// - 後: 線か三角形の並び。使われない 0 と 7 は何も描かない `None` @test(sake::guests d3d9copy::the_default_host_matches_windows) @test(sake::guests d3d9line::the_default_host_matches_windows)
+    /// - 拒む: 7 より大きい語なら [`Refusal::Primitive`]
+    /// - 後: 点か線か三角形の並び。使われない 0 と 7 は何も描かない `None` @test(sake::guests d3d9copy::the_default_host_matches_windows) @test(sake::guests d3d9line::the_default_host_matches_windows) @test(sake::guests d3d9dots::the_default_host_matches_windows)
     pub const fn from_word(kind: u32) -> Result<Option<Self>, Refusal> {
         match kind {
             0 | 7 => Ok(None),
+            1 => Ok(Some(Figure::Points)),
             2 => Ok(Some(Figure::Lines(Lines::List))),
             3 => Ok(Some(Figure::Lines(Lines::Strip))),
             4 => Ok(Some(Figure::Triangles(Primitive::List))),
@@ -44,10 +47,11 @@ impl Figure {
     ///
     /// # 契約
     /// - 拒む: 数が 32 ビットに収まらなければ `None`
-    /// - 後: 並びの [`Lines::vertices`] か [`Primitive::vertices`] @kani(d3d9_vertex_counts)
+    /// - 後: 点なら個数、他は並びの [`Lines::vertices`] か [`Primitive::vertices`] @kani(d3d9_vertex_counts)
     #[must_use]
     pub const fn vertices(self, count: u32) -> Option<u32> {
         match self {
+            Figure::Points => Some(count),
             Figure::Lines(lines) => lines.vertices(count),
             Figure::Triangles(triangles) => triangles.vertices(count),
         }
@@ -131,6 +135,8 @@ impl Primitive {
 /// 描く順の図形の頂点の番号。小さな描画では確保しない。
 #[derive(Clone, Debug)]
 pub(super) enum Shapes {
+    /// 点の頂点。
+    Points(SmallVec<[[usize; 1]; 4]>),
     /// 線の両端。
     Lines(SmallVec<[[usize; 2]; 4]>),
     /// 三角形の三頂点。
@@ -144,6 +150,7 @@ impl Shapes {
     /// - 後: 並びの足りる限りの、描く順の図形 @test(sake::guests d3d9pal::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9copy::the_default_host_matches_windows)
     pub(super) fn new(kind: Figure, count: usize, number: impl Fn(usize) -> Option<usize>) -> Self {
         match kind {
+            Figure::Points => Shapes::Points(grouped(count, |index| [index], number)),
             Figure::Lines(kind) => Shapes::Lines(grouped(count, |index| kind.numbers(index), number)),
             Figure::Triangles(kind) => Shapes::Triangles(grouped(count, |index| kind.numbers(index), number)),
         }

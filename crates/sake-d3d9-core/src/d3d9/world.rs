@@ -2,7 +2,7 @@
 
 use sake_ordered::BTreeMap;
 use sake_raster::geom::Size;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::{Cells, Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::bits::A8R8G8B8;
@@ -21,12 +21,12 @@ pub(super) const AT: u32 = 0x1000;
 pub(super) const NOWHERE: u32 = 8;
 /// テクスチャと面の画素の先頭。
 pub(super) const MEMORY: u32 = 0x3000;
-const LENGTH: usize = 0x3000;
+const END: u32 = 0x4000;
 
 /// 装置を一つ持つ表と、`AT` からの 0 のメモリ。
 pub(super) struct World {
     pub(super) objects: Table<Kind, Private>,
-    pub(super) env: BTreeMap<u32, u8>,
+    pub(super) env: Cells,
 }
 
 impl World {
@@ -39,7 +39,7 @@ impl World {
             let owner = kind.owner();
             (at, Object::new(1, owner, kind))
         }));
-        World { objects, env: (AT..).take(LENGTH).map(|at| (at, 0)).collect() }
+        World { objects, env: Cells::filled(AT..END, 0) }
     }
 
     /// 装置と、番地 `at` のインデックスのバッファを持つ表。

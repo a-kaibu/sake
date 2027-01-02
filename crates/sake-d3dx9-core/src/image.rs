@@ -3,6 +3,8 @@
 //! d3dx9_35 は入れ物ごとに自前の読み方をし、画素を読まずに済む形式 (PNG・TGA・基準の JPEG) と、全部の画素があるかまで見る形式 (BMP・DDS・PFM・
 //! HDR) がある。受ける形式と長さの境目は guest/d3dximage.golden で測った。
 
+use crate::texture::Kind;
+
 mod bmp;
 mod dds;
 mod jpeg;
@@ -73,17 +75,6 @@ pub enum FileFormat {
     Pfm,
 }
 
-/// 資源の種類 (D3DRESOURCETYPE)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Resource {
-    /// 平面のテクスチャ。
-    Texture,
-    /// 立体。
-    Volume,
-    /// キューブ。
-    Cube,
-}
-
 impl FileFormat {
     /// D3DXIMAGE_FILEFORMAT の値。
     ///
@@ -105,21 +96,6 @@ impl FileFormat {
     }
 }
 
-impl Resource {
-    /// D3DRESOURCETYPE の値。
-    ///
-    /// # 契約
-    /// - 後: d3d9 の列挙の値 @test(a_flat_picture_has_one_level) @test(sake::guests d3dximage::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn code(self) -> u32 {
-        match self {
-            Resource::Texture => 3,
-            Resource::Volume => 4,
-            Resource::Cube => 5,
-        }
-    }
-}
-
 /// D3DXIMAGE_INFO。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Info {
@@ -134,7 +110,7 @@ pub struct Info {
     /// D3DFORMAT。
     pub format: u32,
     /// 資源の種類。
-    pub resource: Resource,
+    pub resource: Kind,
     /// ファイルの形式。
     pub file: FileFormat,
 }
@@ -145,7 +121,7 @@ impl Info {
     /// # 契約
     /// - 後: 奥行きと段が 1 のテクスチャ @test(a_flat_picture_has_one_level)
     const fn flat(width: u32, height: u32, format: u32, file: FileFormat) -> Info {
-        Info { width, height, depth: 1, mips: 1, format, resource: Resource::Texture, file }
+        Info { width, height, depth: 1, mips: 1, format, resource: Kind::Flat, file }
     }
 
     /// 形式の指定が無いテクスチャに頼む元の形式。`chained` は段が二つ以上。
@@ -163,7 +139,7 @@ impl Info {
     /// - 後: 構造体の並びの順 @test(sake::guests d3dximage::the_default_host_matches_windows)
     #[must_use]
     pub const fn words(self) -> [u32; 7] {
-        [self.width, self.height, self.depth, self.mips, self.format, self.resource.code(), self.file.code()]
+        [self.width, self.height, self.depth, self.mips, self.format, self.resource.resource(), self.file.code()]
     }
 }
 

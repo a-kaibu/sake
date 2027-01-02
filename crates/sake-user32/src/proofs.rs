@@ -132,16 +132,6 @@ fn user_tool_window() {
 /// 既定の画面の長方形。
 const SCREEN: Rect = desktop::desktop_rect(Screen::Xga);
 
-/// 最後のエラーを 0 にするのは、取り除いた WM_CHAR か登録したメッセージだけ。任意の番号。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_removed_char() {
-    let message: u32 = kani::any();
-    let removed: bool = kani::any();
-    let got = crate::retrieve::clears_error(message, removed);
-    assert_eq!(got, removed && (message == 0x102 || message >> 14 == 3));
-}
-
 /// CharNextA・IsDBCSLeadByteEx の日本語の設定の一字の幅は、CP932 の先頭のバイトの規則と同じ。任意の二バイト。
 #[kani::proof]
 #[kani::unwind(16)]

@@ -11,6 +11,6 @@ use sake_winfiles::duplicating::duplicate_handle;
 /// ハンドルを写す関数。
 pub static APIS: [Api; 3] = [
     api!(Kernel32, "DuplicateHandle", pure(duplicating) duplicate_handle),
-    api!(Kernel32, "GetHandleInformation", narrow pure(handle_flags) information::get_handle_information),
-    api!(Kernel32, "SetHandleInformation", narrow pure(handle_flags) information::set_handle_information),
+    api!(Kernel32, "GetHandleInformation", pure(handle_flags) information::get_handle_information),
+    api!(Kernel32, "SetHandleInformation", pure(handle_flags) information::set_handle_information),
 ];
