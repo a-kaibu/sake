@@ -6,6 +6,10 @@ use sake_gdi32_core::canvas::Canvas;
 use crate::{Bitmap, Brush, DcState, Device, Gdi, Hgdi, Pen, windowed};
 
 impl Canvas for Gdi {
+    fn scanned(&mut self) -> &mut sake_gdi32_core::blt::Scanned {
+        &mut self.scanned
+    }
+
     fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap> {
         self.bitmap(handle)
     }
