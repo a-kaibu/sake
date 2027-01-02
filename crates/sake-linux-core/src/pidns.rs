@@ -9,34 +9,13 @@ use crate::errno::Errno;
 use crate::userns::places::{Place, Renumbering, renumber};
 use crate::userns::table::Fork;
 
+mod view;
+pub use self::view::{Named, Shown, View};
+
 /// 作った名前空間の、初めの nsfs の inode の番号。
 const FIRST_NUMBER: u32 = 0xF000_8000;
 /// 作れる深さ。
 const DEEPEST: u32 = 32;
-
-/// ゲストの渡した番号。読む側の名前空間で訳すまで、どのスレッドも指さない。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Named(u32);
-
-impl Named {
-    /// ゲストの渡した値 `number`。
-    #[must_use]
-    pub const fn new(number: u32) -> Named {
-        Named(number)
-    }
-}
-
-/// ゲストへ出す番号。読む側の名前空間に居ないものは 0。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Shown(u32);
-
-impl Shown {
-    /// ゲストのメモリと戻り値に書く値。
-    #[must_use]
-    pub const fn number(self) -> u32 {
-        self.0
-    }
-}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Made {
@@ -53,42 +32,6 @@ struct Made {
     seen: BTreeMap<u32, u32>,
     /// 番号 1 が終わった。もう何も生まれない。
     dead: bool,
-}
-
-/// ある名前空間から見た番号。始めの名前空間は番号をそのまま見る。
-#[derive(Clone, Copy, Debug)]
-pub struct View<'a>(Option<&'a Made>);
-
-impl View<'_> {
-    /// 始めの名前空間の番号 `global` の、この名前空間での番号。
-    ///
-    /// # 契約
-    /// - 後: 始めの名前空間からはそのまま、作った名前空間からは中で生まれたものだけが見える @test(sake-linux-core pidns::tests::numbers_are_counted_in_every_ancestor)
-    #[must_use]
-    pub fn shown(self, global: u32) -> Shown {
-        match self.0 {
-            Some(made) => match made.seen.get(&global) {
-                Some(&local) => Shown(local),
-                None => Shown(0),
-            },
-            None => Shown(global),
-        }
-    }
-
-    /// ゲストの渡した番号 `named` の指すものの、始めの名前空間の番号。居なければ `None`。
-    #[must_use]
-    pub fn global(self, Named(local): Named) -> Option<u32> {
-        match self.0 {
-            Some(made) => made.held.get(&local).copied(),
-            None => Some(local),
-        }
-    }
-
-    /// `global` のスレッドが見えるか。
-    #[must_use]
-    pub fn sees(self, global: u32) -> bool {
-        self.0.is_none_or(|made| made.seen.contains_key(&global))
-    }
 }
 
 /// PID の名前空間の表。
