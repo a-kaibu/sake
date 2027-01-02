@@ -43,6 +43,15 @@ pub const fn framed_itself(window: &Window, painter: Painter) -> bool {
     matches!(window.family, Family::Child { .. }) && matches!(painter, Painter::Guest) && window.visible() && window.style & (WS_BORDER | WS_BARS) != 0
 }
 
+/// 見える、スクロールバーの様式を持つ子か。
+///
+/// # 契約
+/// - 後: 上の形なら真 @test(only_visible_children_with_bar_styles_are_barred_windows)
+#[must_use]
+pub const fn barred_window(window: &Window) -> bool {
+    matches!(window.family, Family::Child { .. }) && window.visible() && window.style & WS_BARS != 0
+}
+
 /// 見える、縁 (WS_EX_CLIENTEDGE) のある一行の入力欄か。
 ///
 /// # 契約

@@ -58,6 +58,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
         Act::Cell { item, column, lent } => cells::draw(ctx, hwnd, answer, Cell { item, column }, lent)?,
         Act::Lay(buffer) => header::placing::moved(ctx, hwnd, buffer)?,
         Act::DrawHeader(head) => header::draw(ctx, Hwnd(head))?,
+        Act::Bars(side) => super::bars::place(ctx, hwnd, side)?,
         Act::Pressed { vk, held } => pressed_key(state_of(ctx.dll_mut(), hwnd)?, hwnd, Keyed { vk, held, taken: answer != 0, height }),
         // 親がフォーカスを手放すのを拒んで移らなかった項目は、見えるようにしない。
         Act::Show(item) => {

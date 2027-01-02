@@ -94,6 +94,12 @@ pub(crate) fn prepaint_bytes(user: &User, hwnd: Hwnd, dc: Hgdi) -> Result<Vec<u8
         return Ok(le_bytes(&face::header_prepaint(at)));
     };
     let sender = Sender { hwnd: hwnd.0, id: list.id, unicode: list.unicode, rows: &list.rows };
-    let update = user.paints.get(hwnd).and_then(|paint| paint.update.bounds()).ok_or(unsupported(API, User32Case::DerivedControlState))?;
+    let paint = user.paints.get(hwnd).ok_or(unsupported(API, User32Case::DerivedControlState))?;
+    // 描く前の知らせの長方形は、子 (見出し) の下を除いた更新の領域の外接。
+    let update = match user.windows.visible_part(hwnd) {
+        Some(part) => sake_gdi32::regions::combine_scanline(paint.update.areas(), part.areas(), sake_gdi32::regions::Mode::And).bounds(),
+        None => paint.update.bounds(),
+    }
+    .ok_or(unsupported(API, User32Case::DerivedControlState))?;
     Ok(face::prepaint_bytes(&sender, Canvas { dc: dc.0, client: sake_geom::Size { width, height }, header: list.header, update }))
 }

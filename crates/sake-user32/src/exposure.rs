@@ -157,6 +157,25 @@ pub(super) fn rebarred(user: &mut User, hwnd: Hwnd, old: Rect) -> Result<(), End
     Ok(())
 }
 
+/// スクロールバーが出入りした一覧 `hwnd`: 更新の領域は今のクライアントの中だけに残り、見出しの帯 (高さ `band`) が加わる (Windows 実機
+/// guest/listscroll.golden の inserted)。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: 上の領域 @test(sake::guests listscroll::the_default_host_matches_windows)
+pub(super) fn rebarred_list(user: &mut User, hwnd: Hwnd, band: u32) -> Result<(), End> {
+    clip(user, hwnd)?;
+    let window = user.window(hwnd.0).ok_or(state("描き直す一覧が無い"))?;
+    let (width, _) = window.client().size();
+    let paint = user.paints.get_mut(hwnd).ok_or(state("描き直すウィンドウが無い"))?;
+    // バーは次の描画の WM_NCPAINT で描く。
+    paint.border.shown(true);
+    if band != 0 {
+        paint.update.add(Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(band) });
+    }
+    Ok(())
+}
+
 /// `old` の大きさで `new` の左上にある長方形: 左上も替える子で、前の画素が運ばれる所。
 ///
 /// # 契約

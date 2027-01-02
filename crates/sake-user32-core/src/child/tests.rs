@@ -69,3 +69,9 @@ proptest! {
         prop_assert_eq!(other.is_none(), (vertical || horizontal) && size <= 17);
     }
 }
+
+#[test]
+fn bars_give_their_room_back() {
+    let full = super::unbarred(sake_geom::Size { width: 223, height: 79 }, 0x0030_0000);
+    assert_eq!((full.width, full.height), (240, 96));
+}

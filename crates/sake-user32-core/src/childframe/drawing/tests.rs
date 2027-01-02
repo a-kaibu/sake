@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_winapi::args::Hwnd;
 
-use super::{Painter, barred, edged_field, frame_style, framed_itself, open_frame};
+use super::{Painter, barred, edged_field, frame_style, barred_window, framed_itself, open_frame};
 use crate::styles::{WS_BORDER, WS_HSCROLL, WS_VISIBLE, WS_VSCROLL};
 use crate::testing::{Styled, windows_styled};
 use crate::window::Family;
@@ -44,6 +44,13 @@ proptest! {
         let drawn = windows.get(&CHILD).map(|window| framed_itself(window, painter));
         let edges = style & (WS_BORDER | WS_VSCROLL | WS_HSCROLL) != 0;
         prop_assert_eq!(drawn, Some(painter == Painter::Guest && style & WS_VISIBLE != 0 && edges));
+    }
+
+    #[test]
+    fn only_visible_children_with_bar_styles_are_barred_windows(style in any_style()) {
+        let windows = family_of(true, style, 0);
+        let barred = windows.get(&CHILD).map(barred_window);
+        prop_assert_eq!(barred, Some(style & WS_VISIBLE != 0 && style & (WS_VSCROLL | WS_HSCROLL) != 0));
     }
 
     #[test]

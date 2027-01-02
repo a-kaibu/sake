@@ -133,6 +133,18 @@ pub(crate) fn frame_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Refr
     Ok(steps(hwnd, client, reframe, None))
 }
 
+/// 描いてある画素を左上をそろえて残す枠の列 (見えるウィンドウの大きさの変え方、[`Check::Resize`]) の始めの段。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: [`steps`] の描き直さない形 @test(sake::guests listscroll::the_default_host_matches_windows)
+pub(crate) fn kept_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>, End> {
+    let window = ctx.dll().window(hwnd.0).ok_or(sake::win::state("枠を変えるウィンドウが無い"))?;
+    let (rect, client) = (window.window, window.client());
+    ctx.dll_mut().placing.insert(hwnd, rect);
+    Ok(steps(hwnd, client, MENU_REFRAME, Some(Vec::new())))
+}
+
 /// 枠を変える前のクライアントが `client` の、枠を変える列の始めの段。見えていて枠を描き直すなら `painted` はその段。
 ///
 /// # 契約

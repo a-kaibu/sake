@@ -18,6 +18,8 @@ pub enum Param {
     Pos(WindowPos),
     /// 送る間だけのウィンドウの DC (描ける範囲は更新の領域、無ければクライアントの全体)。
     Dc,
+    /// 送る間だけのウィンドウの DC。描ける範囲はクライアントの中の長方形 (左・上・右・下)。
+    StripDc([i32; 4]),
     /// 送る間だけの領域のハンドル (クライアントの一部だけを描き直す WM_NCPAINT。[`crate::exposure::frame_region`] が作る)。
     Region(Hgdi),
     /// 送る間だけの、更新の領域だけに描けるウィンドウの DC (更新の領域が空ならどこにも描けない。Windows 実機 guest/formmove.golden・drawbar.golden の bar.again の後の画素)。
