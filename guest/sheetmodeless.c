@@ -14,6 +14,10 @@ IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 IMPORT BOOL WINAPI IsWindowEnabled(HWND hwnd);
 IMPORT HWND WINAPI GetParent(HWND hwnd);
 IMPORT BOOL WINAPI TranslateMessage(const MSG *msg);
+IMPORT HWND WINAPI GetActiveWindow(void);
+IMPORT HWND WINAPI GetFocus(void);
+IMPORT int WINAPI GetDlgCtrlID(HWND hwnd);
+IMPORT HWND WINAPI GetDlgItem(HWND hwnd, int id);
 
 typedef struct { DWORD size, flags; HINSTANCE instance; const void *template_; const void *icon; const void *title; void *proc; DWORD param; void *callback; DWORD *refs; } PAGE;
 typedef struct { DWORD size, flags; HWND parent; HINSTANCE instance; const void *icon; const void *caption; UINT count; DWORD start; void *pages; void *callback; } HEADER;
@@ -22,6 +26,7 @@ typedef struct { HWND from; UINT id; int code; LPARAM param; } NOTIFY;
 #define PSH_PROPSHEETPAGE 0x8u
 #define PSH_MODELESS 0x400u
 #define PSP_DLGINDIRECT 0x1u
+#define PSP_USECALLBACK 0x80u
 #define PSM_PRESSBUTTON 0x471u
 #define PSM_ISDIALOGMESSAGE 0x475u
 #define PSM_GETCURRENTPAGEHWND 0x476u
@@ -51,7 +56,25 @@ static LRESULT CALLBACK proc(HWND page, UINT message, WPARAM wparam, LPARAM lpar
     return 0;
 }
 
+static UINT CALLBACK lived(HWND page, UINT message, PAGE *info) {
+    (void)page;
+    (void)info;
+    put("  callback ");
+    number(message);
+    put("\r\n");
+    return 1;
+}
+
+static void asked(const char *label, HWND sheet, HWND target) {
+    MSG msg = {0};
+    msg.hwnd = target;
+    put(label);
+    number((DWORD)SendMessageA(sheet, PSM_ISDIALOGMESSAGE, 0, (LPARAM)&msg));
+    put("\r\n");
+}
+
 static void state(const char *label, HWND sheet, HWND owner) {
+    HWND focus = GetFocus();
     put(label);
     put(" window=");
     number((DWORD)IsWindow(sheet));
@@ -59,6 +82,10 @@ static void state(const char *label, HWND sheet, HWND owner) {
     number((DWORD)IsWindowVisible(sheet));
     put(" current=");
     number((DWORD)(SendMessageA(sheet, PSM_GETCURRENTPAGEHWND, 0, 0) != 0));
+    put(" active=");
+    number((DWORD)(GetActiveWindow() == sheet));
+    put(" focus=");
+    number(focus == 0 ? 0u : (DWORD)GetDlgCtrlID(focus));
     if (owner != 0) {
         put(" owner=");
         number((DWORD)IsWindowEnabled(owner));
@@ -83,7 +110,8 @@ static void run(const char *name, HWND owner, UINT message, WPARAM wparam) {
     int i;
     HWND sheet;
     for (i = 0; i < 2; i++) {
-        PAGE page = {sizeof(PAGE), PSP_DLGINDIRECT, 0, body, 0, 0, 0, 0, 0, 0};
+        PAGE page = {sizeof(PAGE), PSP_DLGINDIRECT | PSP_USECALLBACK, 0, body, 0, 0, 0, 0, 0, 0};
+        page.callback = (void *)lived;
         page.instance = GetModuleHandleA(0);
         page.proc = (void *)proc;
         pages[i] = page;
@@ -101,6 +129,8 @@ static void run(const char *name, HWND owner, UINT message, WPARAM wparam) {
     number(GetLastError());
     put("\r\n");
     state(" created", sheet, owner);
+    asked(" outside=", sheet, 0);
+    asked(" inside=", sheet, GetDlgItem(sheet, 2));
     pump(sheet);
     state(" pumped", sheet, owner);
     PostMessageA(sheet, message, wparam, 0);
