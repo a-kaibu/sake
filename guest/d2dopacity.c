@@ -41,6 +41,25 @@ static void old(const char *name, DWORD antialias, void *shape, DWORD content, c
     read("  read");
 }
 
+static void offscreen(void) {
+    static const DWORD whole[2] = {0x41000000u, 0x41000000u};
+    static const DWORD pixels[2] = {8, 8};
+    static const DWORD to[4] = {0x3F800000u, 0x3F800000u, 0x40A00000u, 0x40A00000u};
+    void *target = NULL, *drawn = NULL;
+    line("offscreen", SLOT(CALL5, context, TARGET_CREATE_COMPATIBLE_RENDER_TARGET)(context, (DWORD)whole, (DWORD)pixels, 0, 0, (DWORD)&target));
+    begin(target);
+    SLOT(CALL1, target, TARGET_CLEAR)(target, (DWORD)blue);
+    SLOT(CALL1, target, TARGET_SET_ANTIALIAS_MODE)(target, ALIASED);
+    SLOT(CALL5, target, TARGET_FILL_OPACITY_MASK)(target, (DWORD)mask, (DWORD)ink, 0, (DWORD)to, 0);
+    line("offscreen.end", end(target));
+    line("offscreen.bitmap", SLOT(CALL1, target, TARGET_GET_BITMAP)(target, (DWORD)&drawn));
+    SLOT(CALL1, context, CONTEXT_SET_TARGET)(context, (DWORD)screen);
+    line("offscreen.copy", SLOT(CALL3, screen, BITMAP_COPY_FROM_BITMAP)(screen, 0, (DWORD)drawn, 0));
+    read("offscreen.read");
+    release_line("offscreen.bitmap.release", drawn);
+    release_line("offscreen.release", target);
+}
+
 static void newer(const char *name, void *shape, const DWORD *to, const DWORD *from) {
     opened(ALIASED);
     SLOT(CALL4, context, CONTEXT_FILL_OPACITY_MASK)(context, (DWORD)shape, (DWORD)ink, (DWORD)to, (DWORD)from);
@@ -90,6 +109,7 @@ void entry(void) {
     newer("newer.shifted", mask, shifted, part);
     newer("newer.part", mask, 0, part);
     newer("newer.colored", colored, 0, 0);
+    offscreen();
 
     release_line("ink.release", ink);
     release_line("colored.release", colored);

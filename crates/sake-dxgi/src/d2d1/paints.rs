@@ -9,7 +9,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_vector::figure::{Figure, Outline};
 use sake_vector::image::Image;
 use sake_vector::real::Real;
-use sake_vector::paint::{Canvas, Placed};
+use sake_vector::paint::{Canvas, Placed, Tint};
 use sake_vector::queue::Step;
 use sake_vector::stroke::Stroke;
 
@@ -110,6 +110,15 @@ impl Painting for D2d1 {
             Thing::Solid(solid) => Ok(blend::solid(solid.color, solid.look.opacity)),
             Thing::Target(_) | Thing::Bitmap(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) | Thing::List(_) | Thing::Effect(_) => {
                 Err(D2d1Case::UnmeasuredList)
+            }
+        }
+    }
+
+    fn tint(&self, brush: u32) -> Result<Tint, D2d1Case> {
+        match owned(self, brush)?.1 {
+            Thing::Solid(solid) => Ok(Tint { color: solid.color, opacity: solid.look.opacity }),
+            Thing::Target(_) | Thing::Bitmap(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) | Thing::List(_) | Thing::Effect(_) => {
+                Err(D2d1Case::UnmeasuredMask)
             }
         }
     }

@@ -14,6 +14,7 @@ use crate::Refusal;
 use crate::real::{Double, Real};
 
 mod brush;
+mod coverage;
 mod extend;
 mod walk;
 pub use extend::Extend;
