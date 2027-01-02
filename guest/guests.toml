@@ -1218,6 +1218,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipfrm"
+about = "GDI+ の動く GIF のコマとプロパティ"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipfrn"
+about = "GDI+ の GIF の重ね方"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipfro"
+about = "GDI+ の動かない絵のコマの次元"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true

@@ -164,6 +164,7 @@ pub(super) fn lay(state: &mut State<'_>, loaded: &Loaded, block: u32) -> Result<
     if let Some(sheet) = state.sheets.held.get_mut(&key) {
         sheet.resolution = loaded.resolution;
         sheet.raw = loaded.raw;
+        sheet.animation.clone_from(&loaded.animation);
     }
     Ok(Some(key))
 }

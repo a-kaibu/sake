@@ -105,6 +105,9 @@ fn turned(mut state: State<'_>, next: Turning, reply: Option<Vec<u32>>) -> Resul
         Ok(taken) => taken,
         Err(answered) => return Ok(Step::Done(answered)),
     };
+    if taken.animated.is_some() {
+        return Err(Halt::Refused(GdiplusCase::UnmeasuredFrame.into()));
+    }
     let Some(turn) = Turn::of(next.kind) else { return Err(Halt::Broken(lost())) };
     let resolution = if turn.swaps() { taken.resolution.swapped() } else { taken.resolution };
     let plane = Plane { scan0: taken.block, ..next.plane };
