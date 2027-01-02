@@ -20,7 +20,7 @@ use super::input::foreground::set_foreground_window;
 use crate::input::api::asked as inputask;
 use sake_user32_core::inputask as ask;
 use super::input::cursor::set_cursor_pos;
-use super::paint::{begin_paint, end_paint, get_dc, release_dc, get_window_dc};
+use super::paint::{begin_paint, end_paint, get_dc, release_dc};
 use super::timers::timing;
 use super::imewnd::Known;
 use super::seq::Step;
@@ -90,7 +90,7 @@ pub static APIS: [Api; 61] = [
     row!(User32, "GetDC", portable get_dc, crate::frame::FirstUse::BOTH),
     row!(User32, "GetDCEx", portable crate::paint::dcex::get_dc_ex, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "ReleaseDC", portable release_dc, crate::frame::FirstUse::BOTH),
-    row!(User32, "GetWindowDC", portable get_window_dc, crate::frame::FirstUse::BOTH),
+    row!(User32, "GetWindowDC", step(super::paint::framing) sake_user32_core::windowdc::GetWindowDc, crate::frame::FirstUse::BOTH),
     row!(User32, "BeginPaint", portable begin_paint),
     row!(User32, "EndPaint", portable end_paint),
     row!(User32, "InvalidateRect", pure(super::paint::update_view) sake_user32_core::invalidate::invalidate_rect, crate::frame::FirstUse::SIZED),

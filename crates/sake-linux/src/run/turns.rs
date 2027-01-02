@@ -103,6 +103,7 @@ impl<M: Machine> Processes<M> {
                 let now = since_1970(host.wall()).seconds;
                 self.seconds = now;
                 self.over(memories, disk, process, task, (end, now))?;
+                self.settle_listeners(disk);
             }
             Step::Halt(signal) => self.halt(task, signal),
             Step::Traced(stop) => self.trace_halt(task, stop),
@@ -110,6 +111,7 @@ impl<M: Machine> Processes<M> {
                 let now = since_1970(host.wall()).seconds;
                 self.seconds = now;
                 self.left(memories, disk, task, (departure.end(), now))?;
+                self.settle_listeners(disk);
             }
         }
         self.schedule(memories, host, input, disk, options, pid)

@@ -11,6 +11,7 @@ use sake_winapi::step::{Answer, Halt};
 use crate::objects::{answer, held, held_mut};
 
 mod get;
+mod points;
 mod set;
 mod states;
 #[cfg(test)]
@@ -21,6 +22,7 @@ pub use get::{
     get_compositing_mode, get_compositing_quality, get_dpi_x, get_dpi_y, get_interpolation_mode, get_page_scale, get_page_unit, get_rendering_origin,
     get_pixel_offset_mode, get_smoothing_mode, get_text_contrast, get_text_rendering_hint,
 };
+pub use points::{transform_points, transform_points_i};
 pub use set::{
     set_compositing_mode, set_compositing_quality, set_interpolation_mode, set_page_scale, set_page_unit, set_rendering_origin,
     set_pixel_offset_mode, set_smoothing_mode, set_text_contrast, set_text_rendering_hint,

@@ -1,5 +1,9 @@
 //! `sched_getattr`・`sched_setattr` のゲストのメモリとの受け渡し。判断は [`sched_attr`]。
 
+use sake_linux_core::userns::Global;
+use sake_files::store::Store;
+use crate::disk::Disk;
+use sake_num::{Absent, OrAbsent as _};
 use sake_linux_core::sched_attr::{self, Attributes, Declined, Reading, SIZE_FIELD};
 use sake_linux_core::sched_policy::{self, Query, Users, Wanted};
 use kome::ProcessId;
@@ -155,4 +159,18 @@ impl<M: Machine> Processes<M> {
             Query::Scheduler | Query::Highest | Query::Lowest => 0,
         })
     }
+}
+
+/// `PRIO_USER`。
+pub(super) const PRIO_USER: u32 = 2;
+/// `IOPRIO_WHO_USER`。
+pub(super) const IOPRIO_WHO_USER: u32 = 3;
+
+/// `setpriority` などの相手の番号。利用者を指すなら、呼んだプロセス `process` の名前空間の番号を始めの番号にする
+/// (対応の無い番号は、どの利用者も指さない)。
+pub(super) fn named_user<S: Store>(disk: &Disk<S>, process: u32, user: bool, who: u32) -> u32 {
+    if !user || who == 0 {
+        return who;
+    }
+    disk.users.view(process).users.global(who).map(Global::number).absent(Absent::NotFound, u32::MAX)
 }

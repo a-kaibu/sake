@@ -24,7 +24,7 @@ use crate::files::{Span, Usage};
 use crate::rework::Reworking;
 
 /// 同期の読み書きの頼み。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Asked {
     /// 読み書きするハンドル。
     pub handle: Handle,

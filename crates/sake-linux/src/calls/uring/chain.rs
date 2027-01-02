@@ -130,6 +130,15 @@ impl Instance {
         Ok(!completion.hidden)
     }
 
+    /// 組から `length` バイトのバッファを選んだ要求の鎖は、揃える長さをその長さにする。
+    pub(super) fn resize(&mut self, chain: Option<u64>, length: u32) {
+        if let Some(chain) = chain.and_then(|number| self.chains.get_mut(&number))
+            && let Expect::Length(wanted) = &mut chain.expect
+        {
+            *wanted = length.into();
+        }
+    }
+
     /// 行った要求の答え `result` の分だけ、鎖を進める。
     fn advance(&mut self, chain: Chain, result: i32) {
         let Chain { rest, expect, hard, silent, thread } = chain;

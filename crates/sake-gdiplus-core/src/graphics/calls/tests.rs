@@ -8,7 +8,7 @@ use sake_gdiplus_rules::graphics::Target;
 use sake_gdiplus_rules::loaded::Resolution;
 use sake_gdiplus_rules::matrix::Order;
 use sake_vector::real::Real;
-use sake_winapi::args::{Coord, GpMatrix, Number};
+use sake_winapi::args::{Coord, DataLength, GpMatrix, Number};
 use crate::cases::GdiplusCase;
 use crate::testing::{BASE, Mapped, PLACES, fault};
 
@@ -253,5 +253,21 @@ proptest! {
         prop_assert_eq!(delete_graphics(world.state(), (GRAPHICS,)), Ok(status(Status::Ok)));
         prop_assert_eq!(delete_graphics(world.state(), (GRAPHICS,)), Err(unknown()));
         prop_assert_eq!(flush(world.state(), (GRAPHICS, EnumNumber(intention))), Err(unknown()));
+    }
+
+    #[test]
+    fn points_move_between_spaces(x in -50_i32..50, y in -50_i32..50, to in 0_u32..4, from in 0_u32..4) {
+        let mut world = World::new(0);
+        prop_assert_eq!(translate_world_transform(world.state(), (GRAPHICS, Real::from_int(3), Real::from_int(-2), EnumNumber(0))), Ok(status(Status::Ok)));
+        prop_assert!(world.memory.put_words(DST, &[x.cast_unsigned(), y.cast_unsigned()]).is_some());
+        let valid = to < 3 && from < 3;
+        let args = (GRAPHICS, EnumNumber(to), EnumNumber(from), Va::new(DST), DataLength(1));
+        prop_assert_eq!(transform_points_i(world.state(), args), Ok(status(if valid { Status::Ok } else { Status::InvalidParameter })));
+        let moved = |space: u32, by: i32| if valid && space == 0 { by } else { 0 };
+        let (dx, dy) = (moved(from, 3).wrapping_sub(moved(to, 3)), moved(from, -2).wrapping_sub(moved(to, -2)));
+        prop_assert_eq!(world.word(DST).cast_signed(), x.wrapping_add(dx));
+        prop_assert_eq!(world.word(DST + 4).cast_signed(), y.wrapping_add(dy));
+        let none = (GRAPHICS, EnumNumber(to), EnumNumber(from), Va::new(DST), DataLength(0));
+        prop_assert_eq!(transform_points(world.state(), none), Ok(status(Status::InvalidParameter)));
     }
 }

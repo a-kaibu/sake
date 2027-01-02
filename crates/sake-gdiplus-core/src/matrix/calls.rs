@@ -10,8 +10,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Answer, Halt};
 
-use crate::cases::GdiplusCase;
-use crate::objects::{MOST_POINTS, Shelf, answer, give_to, held, held_mut, refused, whole, words};
+use crate::objects::{Shelf, answer, give_to, held, held_mut, refused, whole, words};
 
 mod change;
 mod create;

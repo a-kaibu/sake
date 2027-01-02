@@ -37,18 +37,19 @@ jobs:
       - uses: ./.github/actions/rust
       - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
-      # clippy と cargo check は作るものが違う。直前に通った同じ検査の途中結果を使う。
+      # PR の clippy が戻す途中結果を、ここで合流のたびに残す。毎時の main の run の残すものは一時間以上古く、その間の下の crate の変更で、
+      # PR は毎回ほとんどの crate を調べ直していた (153 のうち 149、145 秒。2027-01-02)。clippy は cargo check の見つける壊れを全て見つける。
       - uses: ./.github/actions/restore
         with:
-          name: check
+          name: clippy
           base: ${{ github.event.before }}
       - name: build
-        run: cargo check --workspace --all-targets --locked
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - uses: ./.github/actions/keep
         # 保存の失敗をビルドの失敗として報告しない。
         continue-on-error: true
         with:
-          name: check
+          name: clippy
           host: true
       - uses: ./.github/actions/report
         if: "!cancelled()"

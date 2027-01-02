@@ -86,14 +86,13 @@ fn key_operations_stop_outside_the_measured_provider() {
 }
 
 #[test]
-fn a_provider_closes_once_and_last() {
+fn a_provider_closes_with_what_it_made() {
     let mut machine = Machine::new();
     let provider = machine.provider();
     let hash = machine.hash(provider, crate::crypt::testing::MD5, b"");
-    assert!(stopped(&crypt_release_context(machine.crypto(), (provider, PLAIN))));
-    assert_eq!(crate::crypt::hashes::crypt_destroy_hash(machine.crypto(), (hash,)), DONE);
     assert!(stopped(&crypt_release_context(machine.crypto(), (provider, Flags(2)))));
     assert_eq!(crypt_release_context(machine.crypto(), (provider, Flags(1))), told(WinError::BAD_FLAGS));
-    assert!(stopped(&crypt_release_context(machine.crypto(), (provider, PLAIN))));
+    assert_eq!(crate::crypt::hashes::crypt_destroy_hash(machine.crypto(), (hash,)), told(WinError::INVALID_PARAMETER));
+    assert_eq!(crypt_release_context(machine.crypto(), (provider, PLAIN)), told(WinError::INVALID_PARAMETER));
     assert_eq!(crypt_release_context(machine.crypto(), (NONE, PLAIN)), told(WinError::INVALID_PARAMETER));
 }
