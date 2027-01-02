@@ -289,6 +289,107 @@ static void ring_listing(struct ring_view *ring) {
     call3(CALL_CLOSE, (word)ends[1], 0, 0);
 }
 
+// カーネルが取った輪 (IOU_PBUF_RING_MMAP) を mmap して選ぶ組。
+static void ring_kernel_registering(struct ring_view *ring, const char *name, u32 group, u32 entries) {
+    struct { u32 address, high, entries; unsigned short group, flags; u32 reserved[6]; } asked = {0, 0, entries, (unsigned short)group, 1, {0}};
+    number(name, call4(CALL_RING_REGISTER, (word)ring->fd, 22, (word)&asked, 1));
+}
+
+static void ring_from_the_kernel(struct ring_view *ring) {
+    enum { BUFFER_RINGS_AT = 0x80000000 };
+    int ends[2];
+    ring_pipe(ends);
+    ring_pool_clear();
+    ring_kernel_registering(ring, "kernel ring", 12, 4);
+    ring_kernel_registering(ring, "kernel ring again", 12, 4);
+    ring_registering(ring, "given over kernel", 22, 12, 4, 0);
+    ring_status(ring, "status of kernel ring", 12);
+    struct ring_element *shared = (struct ring_element *)ring_mapped(ring->fd, 4096, 3, BUFFER_RINGS_AT + (12u << 16));
+    number("mapped", (word)shared < (word)-4096);
+    call3(CALL_WRITE, (word)ends[1], (word) "mnopqr", 6);
+    struct ring_request asked = ring_selecting(REQUEST(OP_READ, .fd = ends[0], .length = 4, .offset = -1), 12);
+    ring_now("empty kernel ring", ring, asked, 901);
+    for (u32 i = 0; i < 2; i++) shared[i].address = (word)ring_pool[i], shared[i].length = 16, shared[i].id = (unsigned short)(20 + i);
+    __atomic_store_n(&shared[0].tail, 2, __ATOMIC_RELEASE);
+    ring_now("kernel first", ring, asked, 902);
+    ring_pool_shown(0);
+    ring_now("kernel second", ring, asked, 903);
+    ring_pool_shown(1);
+    ring_status(ring, "status after kernel", 12);
+    ring_registering(ring, "unregister kernel", 23, 12, 0, 0);
+    number("kept id", shared[0].id);
+    ring_kernel_registering(ring, "kernel for the end", 14, 8);
+    call3(CALL_CLOSE, (word)ends[0], 0, 0);
+    call3(CALL_CLOSE, (word)ends[1], 0, 0);
+}
+
+// 繰り返す recvmsg。バッファには見出し (4 語)、名前の場所、補助の内容の場所、本体の順に置く。
+static char ring_framed_pool[8][64];
+
+static void ring_framed_shown(int buffer, u32 before) {
+    u32 *words = (u32 *)ring_framed_pool[buffer];
+    for (int i = 0; i < 4; i++) number("word", words[i]);
+    for (u32 i = before; i < before + 6; i++) number("byte", ring_framed_pool[buffer][i]);
+}
+
+static void ring_receiving_framed(struct ring_view *ring) {
+    static struct { word base, length; } pieces[2];
+    static struct { word name, name_length, pieces, count, control, control_length, flags; } header;
+    static char name[200], control[64];
+    int ends[2];
+    call4(CALL_SOCKETPAIR, 1, 1, 0, (word)ends);
+    ring_now("for frames", ring, ring_provide_of(ring_framed_pool[0], 64, 8, 0, 15), 701);
+    header.name = (word)name, header.name_length = 8, header.pieces = (word)pieces, header.count = 2, header.control = (word)control, header.control_length = 12;
+    struct ring_request repeated = ring_selecting(REQUEST(OP_RECVMSG, .fd = ends[0], .address = (word)&header, .priority = 2), 15);
+    struct ring_request asked = repeated;
+    asked.flags = 0;
+    ring_now("frames without a group", ring, asked, 702);
+    asked = repeated;
+    asked.operation_flags = 0x100;
+    ring_now("frames waiting for all", ring, asked, 703);
+    ring_now("frames of two entries", ring, repeated, 704);
+    header.count = 1, pieces[0].length = 20;
+    call3(CALL_WRITE, (word)ends[1], (word) "abcdef", 6);
+    ring_now("frames too small", ring, repeated, 705);
+    // 一回目は並びの長さまで、続きはバッファの長さまで受ける。
+    pieces[0].length = 40;
+    ring_put(ring, &repeated);
+    ring->entries[((ring_word(ring, ring->sq[O_TAIL]) - 1) & (ring->sq_entries - 1)) * 16 + 8] = 706;
+    number("frames", ring_enter(ring->fd, 1, 2, RING_GETEVENTS));
+    ring_drain_unflagged(ring);
+    ring_framed_shown(0, 36);
+    ring_framed_shown(1, 36);
+    call3(CALL_WRITE, (word)ends[1], (word) "ghijklmnopqrstuvwxyz0123456789", 30);
+    number("arrived", ring_enter(ring->fd, 0, 2, RING_GETEVENTS));
+    ring_drain_unflagged(ring);
+    ring_framed_shown(2, 36);
+    ring_framed_shown(3, 36);
+    ring_now("cancel frames", ring, ring_cancel_of(706, -1, 0), 707);
+    // 相手が閉じれば、見出しだけを置いて終わる。
+    header.name = 0, header.control_length = 0, header.count = 0;
+    ring_now("frames to the end", ring, repeated, 708);
+    call3(CALL_CLOSE, (word)ends[1], 0, 0);
+    number("closed", ring_enter(ring->fd, 0, 1, RING_GETEVENTS));
+    ring_drain_unflagged(ring);
+    ring_framed_shown(4, 24);
+    call3(CALL_CLOSE, (word)ends[0], 0, 0);
+    // 伝文は切り詰めを旗で知らせて続ける。
+    call4(CALL_SOCKETPAIR, 1, 2, 0, (word)ends);
+    repeated.fd = ends[0];
+    ring_now("frames of datagrams", ring, repeated, 709);
+    call3(CALL_WRITE, (word)ends[1], (word) "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz0123456789", 60);
+    number("long arrived", ring_enter(ring->fd, 0, 1, RING_GETEVENTS));
+    ring_drain_unflagged(ring);
+    ring_framed_shown(5, 24);
+    call3(CALL_WRITE, (word)ends[1], (word) "", 0);
+    number("empty arrived", ring_enter(ring->fd, 0, 1, RING_GETEVENTS));
+    ring_drain_unflagged(ring);
+    ring_framed_shown(6, 24);
+    ring_now("frames left", ring, ring_unprovide_of(100, 15), 710);
+    call3(CALL_CLOSE, (word)ends[0], 0, 0);
+    call3(CALL_CLOSE, (word)ends[1], 0, 0);
+}
+
 static void ring_provided(void) {
     struct ring_view ring;
     ring_open_view(&ring, 8, 0);
@@ -299,5 +400,7 @@ static void ring_provided(void) {
     ring_receiving_repeatedly(&ring);
     ring_from_a_ring(&ring);
     ring_listing(&ring);
+    ring_from_the_kernel(&ring);
+    ring_receiving_framed(&ring);
     call3(CALL_CLOSE, (word)ring.fd, 0, 0);
 }

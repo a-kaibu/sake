@@ -64,6 +64,17 @@ pub(crate) struct Segment {
     pub(crate) span: u64,
 }
 
+/// 対応づける輪の部分。
+#[derive(Clone, Copy)]
+pub(crate) struct QueueView {
+    /// 輪の番号。
+    pub(crate) number: u64,
+    /// 輪の中の部分。
+    pub(crate) part: u32,
+    /// `mmap` で部分を指した位置。
+    pub(crate) offset: u64,
+}
+
 impl<R: Region> ProcessMemory<'_, R> {
     /// `segment` を `placement` に置いて、先頭の番地を返す。内容は触れた時に置く。
     ///
@@ -99,17 +110,17 @@ impl<R: Region> ProcessMemory<'_, R> {
         Ok(start)
     }
 
-    /// 輪 `number` の部分 `part` を、空いた所に `len` バイト置く。内容は触れた時に置く。
+    /// 輪の部分を、空いた所に `len` バイト置く。内容は触れた時に置く。
     ///
     /// # 契約
     /// - 拒む: 空きが無ければ ENOMEM
     /// - 後: 置いた番地 @test(uring::rings_behave_like_linux)
-    pub(crate) fn attach_queue(&mut self, number: u64, part: u8, len: u64, bits: u32) -> Result<u64, Failure> {
+    pub(crate) fn attach_queue(&mut self, QueueView { number, part, offset }: QueueView, len: u64, bits: u32) -> Result<u64, Failure> {
         if self.layout.areas.count() > self.layout.area_limit {
             return Err(Errno::NoMemory.into());
         }
         let start = self.place_for(0, len, false)?;
-        let kind = Kind::Shared(SharedObject::Queue(Queued { number, part, base: start }));
+        let kind = Kind::Shared(SharedObject::Queue(Queued { number, part, offset, base: start }));
         let prot = self.asked(bits);
         self.layout.areas.insert(Area { start, end: start.saturating_add(len), prot, kind, locked: false });
         Ok(start)

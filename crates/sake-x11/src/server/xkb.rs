@@ -4,6 +4,7 @@ use super::{Client, Code, Fail, Server, Unsupported};
 use crate::wire::Fields;
 
 mod compat;
+mod device;
 mod map;
 mod names;
 mod select;
@@ -75,6 +76,7 @@ impl Server {
             13 => self.xkb_get_indicator_map(client, fields),
             17 => self.xkb_get_names(client, fields),
             21 => self.xkb_per_client_flags(client, fields),
+            24 => self.xkb_get_device_info(client, fields),
             _ => Err(Fail::Unsupported(Unsupported::Request(XKEYBOARD))),
         }
     }

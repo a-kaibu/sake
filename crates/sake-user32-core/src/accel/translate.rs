@@ -34,7 +34,7 @@ use crate::windows::Windows;
 /// WM_KEYDOWN。
 use crate::wm::WM_KEYDOWN;
 /// WM_CHAR。
-const WM_CHAR: u32 = 0x0102;
+use crate::wm::WM_CHAR;
 /// WM_SYSKEYDOWN。
 use crate::wm::WM_SYSKEYDOWN;
 /// WM_SYSCHAR。

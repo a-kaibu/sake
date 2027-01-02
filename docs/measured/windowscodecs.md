@@ -825,3 +825,10 @@ XMP を持つアプリの拡張 (名前が `XMP DataXMP`、ゲスト wicstreamgi
   書かない。FilterOption は 7 以上が VALUEOUTOFRANGE。失敗した絵は Initialize の前のままで、やり直せる。
 - 違う形式のエンコーダーの入れ物を渡した Initialize は E_INVALIDARG。NULL は既定の設定。
 - BitmapTransform は WritePixels の画素を変えない (WriteSource では回して裏返す)。
+
+### 絵の向きを変える設定と WriteSource (guest/wicencturn.golden)
+
+- WriteSource の矩形は、BitmapTransform で向きを変えた後の源の絵の中の位置。
+- 裏返すだけの向き (2、8、16 とその組) は、大きさと矩形の決まりがそのまま (絵の幅が矩形より狭ければ左の列を書く)。
+- 縦と横を入れ替える向きは SetSize の大きさを見ず、向きを変えた源の大きさの絵になる。解像度は入れ替えない。
+- 入れ替える向きで源の一部の矩形を渡すと、Windows は異常終了する。

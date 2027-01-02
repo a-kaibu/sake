@@ -33,8 +33,9 @@ mod system;
 mod far;
 mod bits;
 mod strings;
+mod avx;
 mod agree;
-pub use agree::{agree, agree_bits, agree_strings, agree_far};
+pub use agree::{agree, agree_bits, agree_strings, agree_avx, agree_far};
 use cases::{XMM, Rng, bytes, PATTERN, x87_state, state};
 mod peer;
 pub use peer::{vendor, Peer};
@@ -207,6 +208,7 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64, source: 
             gs_base: before.gs_base,
             selectors: LOADED.map(|sreg| before.selectors.get(sreg)),
             xmm: XMM.map(|reg| before.xmm(XmmReg::from_bits(reg))),
+            ymm_high: XMM.map(|reg| before.ymm_high(XmmReg::from_bits(reg))),
             mxcsr: before.mxcsr.get(),
             x87: x87_state(&before),
         };
@@ -225,7 +227,8 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64, source: 
         let compared_flags = COMPARED & !answer.map_or(0, |stepped| stepped.undefined) & !peer.undefined(inst.ok(), &before, &ours);
         let known = known(inst.ok(), &before, got);
         let same_regs = Reg::ALL.iter().zip(native.regs).all(|(reg, value)| (value ^ ours.reg(*reg)) & known(*reg) == 0) && native.rip == ours.rip;
-        let same_simd = native.mxcsr == ours.mxcsr.get() && XMM.iter().zip(native.xmm).all(|(reg, value)| value == ours.xmm(XmmReg::from_bits(*reg)));
+        let same_upper = XMM.iter().zip(native.ymm_high).all(|(reg, value)| value == ours.ymm_high(XmmReg::from_bits(*reg)));
+        let same_simd = same_upper && native.mxcsr == ours.mxcsr.get() && XMM.iter().zip(native.xmm).all(|(reg, value)| value == ours.xmm(XmmReg::from_bits(*reg)));
         // MMX の書き込みが失敗したときに TOP が 0 になるのは Intel の CPU だけ (仕様書には無い)。
         let kept_top = peer != Peer::Cpu(Vendor::Intel) && matches!(inst, Ok(Inst { op: Op::Mmx { .. }, .. })) && matches!(want, Stop::Page(_) | Stop::Protection | Stop::Stack);
         let same_x87 = kept_top || x87::agree(float, peer.pointers(inst.ok().map(|inst| inst.op)), &x87_state(&ours), &native.x87);
