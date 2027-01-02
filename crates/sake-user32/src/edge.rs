@@ -10,7 +10,7 @@ use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_gdi32::Gdi;
 use sake_gdi32::look::Op;
-use sake_gdi32::surface::Area;
+use sake_gdi32::surface::{Area, Rgb};
 use sake_save::Save;
 use sake_user32_core::edge::{DrawEdge, Drawing, Fills};
 use sake_user32_core::framectl::{DrawFrameControl, HILIGHT, Picture};
@@ -63,6 +63,12 @@ impl Carry<User> for Picture {
         }
         for (rect, color) in self.glyphs {
             ops.push(Op::Fill(device(ctx, keep.api(), self.dc, rect)?, system_color(color)));
+        }
+        if let Some(stamp) = self.stamp {
+            ops.push(Op::Fill(device(ctx, keep.api(), self.dc, stamp.ground)?, Rgb { red: 255, green: 255, blue: 255 }));
+            for rect in stamp.ink {
+                ops.push(Op::Fill(device(ctx, keep.api(), self.dc, rect)?, Rgb { red: 0, green: 0, blue: 0 }));
+            }
         }
         needs::draw_look(ctx, sake_gdi32::Hgdi(self.dc), &ops)?;
         Ok(Carried::Now((), keep))
