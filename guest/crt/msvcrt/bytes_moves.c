@@ -1,6 +1,6 @@
 #include "internal.h"
 
-/* ---- バイトの写しと回転 (_memccpy・_swab・_strset・_rotl) ----------------------------------- */
+/* ---- バイトの写しと回転 (_memccpy・_swab・_rotl) ----------------------------------- */
 
 /* c を写すところまで (多くても count バイト) を写す。c を写せば次の番地、そうでなければ NULL。 */
 void *_memccpy(void *to, const void *from, int c, size_t count) {
@@ -29,18 +29,6 @@ void _swab(char *from, char *to, int count) {
     }
 }
 
-char *_strnset(char *text, int c, size_t count) {
-    char *at = text;
-    while (count-- != 0 && *at != 0) {
-        *at++ = (char)c;
-    }
-    return text;
-}
-
-char *_strset(char *text, int c) {
-    return _strnset(text, c, (size_t)-1);
-}
-
 /* _rotl などは clang の組み込みの名前なので、別の名前で定義して記号の名前を付ける (32 ビットは `_` が前に付く)。 */
 #ifdef _WIN64
 #define SYMBOL(name) __asm__(name)
@@ -67,4 +55,20 @@ unsigned long long_rotated_left(unsigned long value, int shift) {
 unsigned long long_rotated_right(unsigned long value, int shift) SYMBOL("_lrotr");
 unsigned long long_rotated_right(unsigned long value, int shift) {
     return rotated_right((unsigned int)value, shift);
+}
+
+unsigned long long wide_rotated_left(unsigned long long value, int shift) SYMBOL("_rotl64");
+unsigned long long wide_rotated_left(unsigned long long value, int shift) {
+    shift &= 63;
+    return shift == 0 ? value : (value << shift) | (value >> (64 - shift));
+}
+
+unsigned long long wide_rotated_right(unsigned long long value, int shift) SYMBOL("_rotr64");
+unsigned long long wide_rotated_right(unsigned long long value, int shift) {
+    return wide_rotated_left(value, -shift);
+}
+
+long long wide_absolute(long long value) SYMBOL("_abs64");
+long long wide_absolute(long long value) {
+    return value < 0 ? (long long)(0ull - (unsigned long long)value) : value;
 }

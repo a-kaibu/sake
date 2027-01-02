@@ -17361,6 +17361,17 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "crtrecase"
+about = "msvcrt の文字列の書き換え (_wcsrev・_strlwr_s など)、照合、字の判定、_wtof・_lfind_s のゲスト (`guest/crtrecase.c`)。"
+golden = true
+
+[[guest]]
+name = "x64crtrecase"
+about = "x64 の msvcrt の文字列の書き換えと照合のゲスト (`guest/x64crtrecase.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "crtfind"
 about = "msvcrt の _msize・_aligned_*・qsort_s・bsearch_s・_lfind・_lsearch・_memccpy・_swab・_strset・_rotl のゲスト (`guest/crtfind.c`)。"
 golden = true
