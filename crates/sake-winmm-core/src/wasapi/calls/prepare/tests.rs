@@ -2,8 +2,9 @@
 
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
-use sake_winapi::args::{ComObject, Flags, Offset, ValueType};
+use sake_winapi::args::{ComObject, Flags, ValueType};
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::LargeInteger;
 use sake_winapi::step::{Operation, Step};
 
 use super::super::tests::view;
@@ -24,7 +25,7 @@ proptest! {
         audio.things.insert(CLIENT, Thing::Client);
         let mut memory = (FORMAT..FORMAT + 64).map(|at| (at, 0u8)).collect::<BTreeMap<_, _>>();
         Guest::sole(&mut memory).write(Va::new(FORMAT), &mix()).expect("mapped");
-        let arguments = (ComObject(CLIENT), ValueType(0), Flags(0), Offset(length), Offset(0), Offset(0), Offset(0), Va::new(FORMAT), Va::new(0));
+        let arguments = (ComObject(CLIENT), ValueType(0), Flags(0), LargeInteger(u64::from(length)), LargeInteger(0), Va::new(FORMAT), Va::new(0));
         let step = Initialize::start(view(&mut memory, &mut audio), arguments).expect("measured");
         let Step::Ask(Wanting::Pages(_), next) = step else { return Err(TestCaseError::fail("no pages")) };
         let base = if out_of_memory { 0 } else { 0x1000 };

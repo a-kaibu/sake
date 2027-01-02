@@ -51,7 +51,7 @@ pub mod cursor;
 pub(crate) mod curfile;
 mod setcursor;
 pub mod iconinfo;
-mod iconmake;
+pub mod iconmake;
 pub mod icons;
 pub mod scaledicon;
 pub mod host;

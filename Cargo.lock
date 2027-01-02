@@ -3150,6 +3150,7 @@ dependencies = [
  "flux-rs",
  "libm",
  "naga",
+ "num-traits",
  "proptest",
  "sake-cpu",
  "sake-geom",

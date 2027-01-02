@@ -117,6 +117,7 @@ pub use sake_net_core::inet::{Endpoint, InternetRow, InternetState};
 pub use sake_net_core::local::{Ready, Shut, SocketLink};
 pub use crate::shown::{Device, Kind, Shown, SocketKind, SocketRow, Stat, outside_number, pipe_number};
 pub use crate::descriptors::Unnamed;
+pub use crate::program::AddressSpace;
 pub use crate::mapped::Mapped;
 pub use crate::owner::{Ownership, owned};
 pub use crate::details::{Detail, Details};

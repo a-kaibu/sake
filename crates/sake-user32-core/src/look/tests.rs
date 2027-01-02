@@ -70,7 +70,7 @@ fn row(ops: &[Draw<u32>], width: i64, y: i64) -> String {
                         letter = '#';
                     }
                 }
-                Draw::Brush(..) | Draw::Fill(..) | Draw::Text(..) | Draw::Bitmap(..) => {}
+                Draw::Brush(..) | Draw::Fill(..) | Draw::Text(..) | Draw::Bitmap(..) | Draw::Within(_) => {}
             }
         }
         letter

@@ -41,6 +41,14 @@ impl<S: Store> Disk<S> {
         self.files.add_thread(Process(process), thread, SYSTEM)
     }
 
+    /// `execve` したプロセス `process` の前の空間を、開いていた `/proc/<番号>/mem` から外す。
+    ///
+    /// # 契約
+    /// - 後: 前の記述子からは何も読めない @test(proc_memory_behaves_like_linux)
+    pub(crate) fn renew_address_space(&mut self, process: u32) -> Answer<()> {
+        self.files.renew_address_space(Process(process), SYSTEM)
+    }
+
     /// 終わったプロセス `process` を `/proc` と名前空間の表から除く。
     ///
     /// # 契約

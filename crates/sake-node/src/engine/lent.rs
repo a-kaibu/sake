@@ -16,9 +16,9 @@ pub(super) struct Lent<A, P> {
     /// `&mut B` から作った指し先。
     pub(super) bus: *mut (),
     /// `B` に戻してアクセスする関数。書き込みなら、その結果を [`Stored`] の番号にもする。
-    pub(super) access: fn(*mut (), bool, A, &mut [u8], Running<A, P>) -> Accessed<A>,
-    /// 入口のブロックの命令。
-    pub(super) code: Running<A, P>,
+    pub(super) access: fn(*mut (), bool, A, &mut [u8], &Running<A, P>) -> Accessed<A>,
+    /// 呼び出しが持つ入口のブロックの命令から作った指し先。
+    pub(super) code: *const Running<A, P>,
     /// 呼び出しが受け取った `&Chain` から作った指し先 (つないだブロックの命令)。
     pub(super) chain: *const Chain<A, P>,
     /// 64 ビットのブロックの `env.compute` の答え (32 ビットのブロックは呼ばない)。
@@ -42,8 +42,8 @@ std::thread_local! {
 }
 
 /// 貸した `bus` (型 `B`) でアクセスする。結果と、`store` の結果の番号 (読み出しなら 0 か 1)。
-#[flux_rs::spec(fn<A, P, B>(*mut (), bool, A, &mut [u8], Running<A, P>) -> Accessed<A>)]
-pub(super) fn access<A: Address, P: PageOf<A>, B: Backing<A, P>>(bus: *mut (), load: bool, addr: A, data: &mut [u8], code: Running<A, P>) -> Accessed<A> {
+#[flux_rs::spec(fn<A, P, B>(*mut (), bool, A, &mut [u8], &Running<A, P>) -> Accessed<A>)]
+pub(super) fn access<A: Address, P: PageOf<A>, B: Backing<A, P>>(bus: *mut (), load: bool, addr: A, data: &mut [u8], code: &Running<A, P>) -> Accessed<A> {
     // SAFETY: `bus` は JsEngine::call が受け取った `&mut B` から作り、その呼び出しが返る前に
     // LENT から外す。呼び出しの間、`&mut B` そのものは使わない (ブロックを呼んでいるだけ)。
     // 一つのスレッドで、呼び返しは入れ子にならない (メモリの import はブロックを呼ばない) ので、
@@ -70,7 +70,7 @@ pub(super) fn access<A: Address, P: PageOf<A>, B: Backing<A, P>>(bus: *mut (), l
             bus.missed(addr, true);
         }
         let wide = u32::clamped(data.len());
-        let number = Stored::of(&done, addr, wide, code, bus).number();
+        let number = Stored::of(&done, addr, wide, code.clone(), bus).number();
         (done, number)
     }
 }
@@ -78,8 +78,9 @@ pub(super) fn access<A: Address, P: PageOf<A>, B: Backing<A, P>>(bus: *mut (), l
 /// 書いたブロックの先頭 `running` の命令: 入口のブロックか、つないだブロック。どちらでもなければ
 /// `None` (生成したコードか受け口の誤り)。
 pub(super) fn running<A: Linked, P: PageOf<A>>(lent: Lent<A, P>, running: A) -> Option<Running<A, P>> {
-    if running == lent.code.span.first.start {
-        return Some(lent.code);
+    let code = entry(&lent);
+    if running == code.span.first.start {
+        return Some(code.clone());
     }
     // SAFETY: `chain` は JsEngine::call が受け取った `&Chain` から作り、その呼び出しが返る前に
     // LENT から外す。呼び出しの間、Chain を変える者はいない (Translator は呼び出しを待っている)。
@@ -87,14 +88,21 @@ pub(super) fn running<A: Linked, P: PageOf<A>>(lent: Lent<A, P>, running: A) -> 
     chain.running(running)
 }
 
+/// 貸した入口のブロックの命令。
+const fn entry<A, P>(lent: &Lent<A, P>) -> &Running<A, P> {
+    // SAFETY: `code` は JsEngine::call が持つ値を指し、その呼び出しが返る前に LENT から外す。呼び出しの間、
+    // その値を変える者はいない。
+    unsafe { &*lent.code }
+}
+
 /// 貸したメモリ `lending` で、受け渡しの領域の先頭 `len` バイトを読み書きする。
 fn transfer<A: Linked, P: PageOf<A>>(lending: &'static LocalKey<Lending<A, P>>, load: bool, addr: A, len: u32, running_at: A) -> Option<Accessed<A>> {
     let lent = lending.with(Cell::get)?;
-    let code = if load { lent.code } else { running(lent, running_at)? };
+    let code = if load { entry(&lent).clone() } else { running(lent, running_at)? };
     let len = usize::try_from(len).ok().filter(|len| *len <= SCRATCH_LEN)?;
     SCRATCH.with(|scratch| {
         let mut scratch = scratch.try_borrow_mut().ok()?;
-        Some((lent.access)(lent.bus, load, addr, scratch.get_mut(..len)?, code))
+        Some((lent.access)(lent.bus, load, addr, scratch.get_mut(..len)?, &code))
     })
 }
 
