@@ -1,6 +1,5 @@
 //! ゲストの呼んだシステムコールの形。
 
-use sake_linux_core::userns::table::Side;
 use super::*;
 use super::uring::RingCall;
 use sake_linux_core::select::Timeout;
@@ -8,7 +7,11 @@ use sake_linux_core::select::Timeout;
 mod schedule;
 pub use self::schedule::SchedulerCall;
 mod request;
+mod signal;
+pub use self::signal::SignalCall;
 pub use self::request::Request;
+mod identity;
+pub use self::identity::IdentityCall;
 
 /// 実装しているシステムコール。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,20 +104,8 @@ pub enum Call {
     PollFor(Shape),
     /// `_newselect` と `pselect6`。値は待つ時間の形。
     Select(Timeout),
-    /// rt_sigaction。
-    SignalAction,
-    /// rt_sigprocmask。
-    SignalMask,
-    /// sigaltstack。
-    SignalStack,
-    /// rt_sigsuspend。
-    SignalSuspend,
-    /// sigsuspend (i386)。
-    OldSignalSuspend,
-    /// pause (i386)。
-    Pause,
-    /// rt_sigpending。
-    SignalPending,
+    /// シグナルの呼び出し。
+    Signal(SignalCall),
     /// getrusage。
     Usage,
     /// times。
@@ -185,18 +176,8 @@ pub enum Call {
     ThreadKill,
     /// tgkill。
     ThreadGroupKill,
-    /// setuid (16 ビット)。
-    SetUser16,
-    /// setgid (16 ビット)。
-    SetGroup16,
-    /// setuid32。
-    SetUser,
-    /// setgid32。
-    SetGroup,
-    /// setfsuid・setfsgid (16 ビット)。
-    FileOwner16(Side),
-    /// setfsuid32・setfsgid32。
-    FileOwner(Side),
+    /// 利用者とグループの番号と、権限の呼び出し。
+    Identity(IdentityCall),
     /// getrandom。
     Random,
     /// i386 の getrlimit (値の上限が符号つきの 32 ビットの、古いもの)。

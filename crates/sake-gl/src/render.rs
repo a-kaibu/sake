@@ -1,10 +1,9 @@
 //! 今の文脈への呼び出し ([`Order`]) の道: リストに取っておくか、行う。描く先の面の要るものは、面の頼み ([`Surfacing`]) を出しながら
 //! 進める。呼んだリストは積み場に置いて順に行う。
 
-use std::rc::Rc;
-
 use sake_save::Save;
 use sake_winapi::step::{Halt, Step};
+use smallvec::{SmallVec, smallvec};
 
 use crate::names::Primitive;
 use crate::cases::GlCase;
@@ -19,12 +18,14 @@ use crate::texture::Target;
 
 pub mod calls;
 mod job;
+mod level;
 mod pixels;
 mod surface;
 #[cfg(test)]
 mod tests;
 
 use job::Job;
+use level::Level;
 pub use surface::Active;
 
 /// 呼び出しを止める訳と、訳に付ける関数の名前。
@@ -44,28 +45,16 @@ const fn refusal(api: &'static str, halt: Halt) -> Refusal {
 /// 一手の結果。
 pub type Stepped = Result<Step<Surfacing, Rendering>, Refusal>;
 
+/// 呼び出しの並びの積み場。
+type Stack = SmallVec<[Level; 1]>;
+
 /// 行っている呼び出しの続き。
 #[derive(Clone, Debug, Save)]
 pub struct Rendering {
-    /// 行う呼び出しの並びの積み場。
-    stack: Vec<Level>,
+    /// 行う呼び出しの並びの積み場。呼んだリストが無ければ置き場を確保しない。
+    stack: Stack,
     /// 面を使っている呼び出し。
     active: Option<Active>,
-}
-
-/// 呼び出しの並びと、次の番目。
-#[derive(Clone, Debug, Save)]
-struct Level {
-    orders: Rc<[Order]>,
-    at: u32,
-    /// 呼んだリストか (終えたら戻る)。
-    list: bool,
-}
-
-impl Level {
-    fn once(order: Order) -> Level {
-        Level { orders: Rc::from([order]), at: 0, list: false }
-    }
 }
 
 /// 呼び出し `order` を、作っているリストに取っておき、すぐ行うものなら行う。文脈が無ければ何もしない。
@@ -81,7 +70,7 @@ pub fn submit(state: Wgl<'_>, order: Order) -> Stepped {
     let unknown = !state.exact && matches!(&order, Order::Set(command) if command.is_modern());
     let order = if unknown { Order::Raise(GlError::InvalidEnum) } else { order };
     let Some(order) = state.driver.current_state(state.thread).and_then(|(context, _)| context.keep(order)) else { return Ok(done()) };
-    advance(state, Rendering { stack: vec![Level::once(order)], active: None })
+    advance(state, Rendering { stack: smallvec![Level::Once(Some(order))], active: None })
 }
 
 /// 呼び出しの並び `orders` を順に、[`submit`] したのと同じに行う。文脈が無ければ何もしない。
@@ -95,7 +84,7 @@ pub fn submit(state: Wgl<'_>, order: Order) -> Stepped {
 pub fn run(state: Wgl<'_>, orders: Vec<Order>) -> Stepped {
     let Some((context, _)) = state.driver.current_state(state.thread) else { return Ok(done()) };
     let kept: Vec<Order> = orders.into_iter().filter_map(|order| context.keep(order)).collect();
-    advance(state, Rendering { stack: vec![Level { orders: kept.into(), at: 0, list: false }], active: None })
+    advance(state, Rendering { stack: smallvec![Level::run(kept.into())], active: None })
 }
 
 /// 仕事 `job` を、リストに取っておかずに行う。
@@ -103,7 +92,7 @@ fn direct(state: Wgl<'_>, job: Job) -> Stepped {
     let Some((context, shared)) = state.driver.current_state(state.thread) else { return Ok(done()) };
     let Some(job) = job.check(context, shared)? else { return Ok(done()) };
     Ok(match surface::begin(&state, job) {
-        Some((ask, active)) => Step::Ask(ask, Rendering { stack: Vec::new(), active: Some(active) }),
+        Some((ask, active)) => Step::Ask(ask, Rendering { stack: Stack::new(), active: Some(active) }),
         None => done(),
     })
 }
@@ -128,14 +117,13 @@ const fn done() -> Step<Surfacing, Rendering> {
 /// 積み場の呼び出しを、面の頼みが要るまで順に行う。
 fn advance(mut state: Wgl<'_>, mut rendering: Rendering) -> Stepped {
     while let Some(level) = rendering.stack.last_mut() {
-        let Some(order) = level.orders.get(crate::number::index(level.at)).cloned() else {
-            if level.list && let Some((context, _)) = state.driver.current_state(state.thread) {
+        let Some(order) = level.next() else {
+            if level.leaves_list() && let Some((context, _)) = state.driver.current_state(state.thread) {
                 context.leave_list();
             }
             rendering.stack.pop();
             continue;
         };
-        level.at = level.at.saturating_add(1);
         if let Some(job) = perform(&mut state, &mut rendering.stack, order)?
             && let Some((ask, active)) = surface::begin(&state, job)
         {
@@ -178,7 +166,7 @@ fn sampled_apart(context: &mut Context, shared: &Shared) -> bool {
 }
 
 /// 呼び出し `order` を行う。面を使うものは仕事にして返す。
-fn perform(state: &mut Wgl<'_>, stack: &mut Vec<Level>, order: Order) -> Result<Option<Job>, Refusal> {
+fn perform(state: &mut Wgl<'_>, stack: &mut Stack, order: Order) -> Result<Option<Job>, Refusal> {
     let Some((context, shared)) = state.driver.current_state(state.thread) else { return Ok(None) };
     let primitive = if let Order::Batch(primitive, _) = &order { Primitive::new(*primitive) } else { context.drawing };
     if context.program != 0 && unrun(&order, context.draws_shapes(shared, primitive)) {
@@ -209,13 +197,13 @@ fn perform(state: &mut Wgl<'_>, stack: &mut Vec<Level>, order: Order) -> Result<
             // 一番外の呼び出しが始まったときの基を覚える。
             context.calling_base();
             if let Some(orders) = context.enter_list(shared, name) {
-                stack.push(Level { orders, at: 0, list: true });
+                stack.push(Level::list(orders));
             }
         }
         Order::Calls(Ok(names)) => {
             let base = context.calling_base();
             let calls: Vec<Order> = names.iter().map(|name| Order::Call(Places::bytes(base).at(*name))).collect();
-            stack.push(Level { orders: calls.into(), at: 0, list: false });
+            stack.push(Level::run(calls.into()));
         }
         drawn @ (Order::RasterAt(_) | Order::Rectangle(_) | Order::Clear(_) | Order::Accum(..) | Order::CopyPixels(..) | Order::Blit(_) | Order::DrawPixels(..) | Order::DrawBits(..) | Order::CopyTexture(..) | Order::CopyTexturePart(..)) => {
             if matches!(drawn, Order::Rectangle(_)) && !sampled_apart(context, shared) {

@@ -30,6 +30,15 @@ impl Arithmetic {
         }
     }
 
+    /// `a` と `b` の和。
+    #[must_use]
+    pub fn sum(self, a: Real, b: Real) -> Real {
+        match self {
+            Arithmetic::Nearest => a + b,
+            Arithmetic::Lowered => (Lowered::of(a) + Lowered::of(b)).real(),
+        }
+    }
+
     /// `a` を `b` で割った数。
     #[must_use]
     pub fn quotient(self, a: Real, b: Real) -> Real {
@@ -47,6 +56,15 @@ mod tests {
     use super::*;
 
     proptest! {
+        #[test]
+        fn the_lowered_sum_is_not_above_the_exact_one(a in -1.0e6_f32..1.0e6, b in -1.0e6_f32..1.0e6) {
+            let exact = f64::from(a) + f64::from(b);
+            let lowered = f32::from_bits(Arithmetic::Lowered.sum(Real::of(a), Real::of(b)).bits());
+            prop_assert!(f64::from(lowered) <= exact);
+            let nearest = f32::from_bits(Arithmetic::Nearest.sum(Real::of(a), Real::of(b)).bits());
+            prop_assert!(lowered <= nearest);
+        }
+
         #[test]
         fn the_lowered_quotient_is_not_above_the_exact_one(a in 1_u16.., b in 1_u16..) {
             let exact = f64::from(a) / f64::from(b);

@@ -2,7 +2,8 @@
 
 use super::Uses;
 
-pub(super) const SERVICES: &[(&[&str], u16, Uses)] = &[
+/// 名前と別名、port、運び方。ファイルの順。
+pub const SERVICES: &[(&[&str], u16, Uses)] = &[
     (&["echo"], 7, Uses::Both),
     (&["discard", "sink", "null"], 9, Uses::Both),
     (&["systat", "users"], 11, Uses::Both),
@@ -165,7 +166,7 @@ pub(super) const SERVICES: &[(&[&str], u16, Uses)] = &[
     (&["pnrp-port"], 3540, Uses::Both),
     (&["teredo"], 3544, Uses::Both),
     (&["p2pgroup"], 3587, Uses::Both),
-    (&["ws-discovery"], 3702, Uses::Both),
+    (&["ws-discovery"], 3702, Uses::UdpFirst),
     (&["dvcprov-port"], 3776, Uses::Both),
     (&["msfw-control"], 3847, Uses::Tcp),
     (&["msdts1"], 3882, Uses::Tcp),

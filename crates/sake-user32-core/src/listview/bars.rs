@@ -4,6 +4,7 @@
 //! 合計 - 1、ページがクライアントの幅。収まる向きの範囲はページが全体を含むのでバーが出ない。バーは相手の向きの場所を削るので、
 //! 片方が出ると他方も要ることがある。
 
+use sake_save::Save;
 use crate::listview::state::ListView;
 use sake_geom::{Rect, Size};
 use sake_num::{Absent, Clamped, OrAbsent};
@@ -56,6 +57,15 @@ pub fn ranges(content: Content, full: Size<u32>) -> Bars {
     let height = if horizontal { full.height.saturating_sub(bar) } else { full.height };
     let width = if vertical { narrow } else { full.width };
     Bars { vertical: range(content.rows, fit(height), content.top), horizontal: range(content.columns, width, 0) }
+}
+
+/// バーを置くきっかけ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Occasion {
+    /// 項目が変わった: バーが出入りすれば親が背景を消す。
+    Changed,
+    /// 一覧を見せた: 親は消さない (guest/listedge.golden の shown)。
+    Shown,
 }
 
 /// 子の一覧の窓と中、親の中 (どれも画面の座標)。

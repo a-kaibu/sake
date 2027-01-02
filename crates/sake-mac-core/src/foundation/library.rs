@@ -24,6 +24,7 @@ pub use pool::Pools;
 pub use sets::SetCall;
 pub use values::Value;
 pub use crate::objc::library::Root;
+use crate::objc::library::Reflect;
 use crate::objc::library::{named, Call, Code};
 use crate::objc::{Definition, Methods};
 
@@ -280,6 +281,7 @@ pub fn framework(base: u64, object: Root, runtime: Functions) -> Framework {
         (b"_OBJC_METACLASS_$_NSMutableString", place(MUTABLE_STRING_META)),
     ];
     symbols.extend(geometry::functions(&mut code));
+    symbols.push((b"_NSStringFromSelector", code.ask(Call::Reflect(Reflect::SelectorString))));
     Framework { code: code.bytes, data, symbols, classes: [string, constant, process, bundle, pool, dictionary, attributed, array, mutable_array, mutable_dictionary, numbers, set, mutable_set, defaults, mutable_string] }
 }
 

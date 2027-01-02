@@ -1,0 +1,8 @@
+dwsct14a: start
+factory=0x00000000
+collection=0x00000000
+analyzer=0x00000000
+table after-a
+0e0000-0e0000=0/0 0e0001-0e0001=1/1 0e0002-0e001f=0/0 0e0020-0e007f=1/1 0e0080-0e00ff=0/0 0e0100-0e01ef=49/0 0e01f0-0effff=0/0 
+analyzer-release=0x00000000
+dwsct14a: done

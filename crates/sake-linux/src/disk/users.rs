@@ -1,9 +1,12 @@
 //! プロセスの増減と名前空間の表を、ファイルの側へ合わせる。
 
 use sake_files::store::Store;
-use sake_files::{Answer, Namespace, Process, Space};
+use sake_files::{Answer, Locking, Namespace, Process, Space};
+use sake_num::{Absent, OrAbsent as _};
 use sake_linux_core::clone::{Entering, Sharing};
 use sake_linux_core::ipc::spaces::Spaces;
+use sake_linux_core::pidns;
+use sake_linux_core::userns::places::Place;
 use sake_linux_core::userns::table::{Credentials, Fork};
 use sake_linux_core::uts::Names;
 
@@ -27,6 +30,8 @@ impl<S: Store> Disk<S> {
             Sharing::Borrow => self.times.share(Fork { parent: thread, child }),
         }
         self.cgroups.fork(Fork { parent: thread, child });
+        self.mounts.fork(Fork { parent, child });
+        self.settle_mounts_link(child)?;
         self.settle_user(child)?;
         self.settle_host(child)?;
         self.settle_time(child)?;
@@ -59,6 +64,7 @@ impl<S: Store> Disk<S> {
         self.hosts.forget(process);
         self.times.forget(process);
         self.cgroups.forget(process);
+        self.mounts.forget(process);
         self.files.forget(Process(process))
     }
 
@@ -96,6 +102,9 @@ impl<S: Store> Disk<S> {
             self.users.create(process, own).map_err(Entry::Refused)?;
             self.settle_user(process).map_err(Entry::Files)?;
         }
+        if entering.mount {
+            self.enter_mounts(process).map_err(Entry::Files)?;
+        }
         if entering.uts {
             let names = self.host_names(thread);
             self.hosts.create(thread, self.users.place(process), names);
@@ -125,6 +134,29 @@ impl<S: Store> Disk<S> {
         Ok(())
     }
 
+    /// プロセスを、今の繋ぎの写しの新しい名前空間に入れる。弱い利用者の名前空間への写しは外せない。
+    fn enter_mounts(&mut self, process: u32) -> Answer<()> {
+        let before = match self.mounts.number(process) {
+            Some(number) => self.mounts.owner_numbered(number),
+            None => None,
+        };
+        let owner = self.users.place(process);
+        let locking = if before.absent(Absent::NotFound, Place::INITIAL) == owner { Locking::Kept } else { Locking::Locked };
+        self.mounts.create(process, owner);
+        let Some(number) = self.mounts.number(process) else { return Err(sake_files::Failure::Broken("作った名前空間の番号が無い")) };
+        self.files.unshare_mounts(Process(process), number, locking)?;
+        self.settle_mounts_link(process)
+    }
+
+    /// 繋いだ所の名前空間の表の通りに、`/proc/<番号>/ns/mnt` を合わせる。
+    pub(crate) fn settle_mounts_link(&mut self, process: u32) -> Answer<()> {
+        let space = match self.mounts.number(process) {
+            Some(number) => Namespace { space: Space::Mount, number },
+            None => Namespace::initial(Space::Mount),
+        };
+        self.files.join_namespace(Process(process), space, SYSTEM)
+    }
+
     /// 時刻の名前空間の表の通りに、`/proc/<番号>/ns` の `time` と `time_for_children` を合わせる。長のスレッドのものを指す。
     pub(crate) fn settle_time(&mut self, process: u32) -> Answer<()> {
         let space = match self.times.number(process) {
@@ -142,6 +174,21 @@ impl<S: Store> Disk<S> {
             None => Namespace::initial(Space::Cgroup),
         };
         self.files.join_namespace(Process(process), space, SYSTEM)
+    }
+
+    /// PID の名前空間の表の通りに、`/proc/<番号>/ns` の `pid` と `pid_for_children` を合わせる。長のスレッドのものを指す。
+    pub(crate) fn settle_pid(&mut self, process: u32, pids: &pidns::Spaces) -> Answer<()> {
+        let named = |number: Option<u32>| match number {
+            Some(number) => Namespace { space: Space::Pid, number },
+            None => Namespace::initial(Space::Pid),
+        };
+        self.files.join_namespace(Process(process), named(pids.number(process)), SYSTEM)?;
+        // (番号 1 の生まれていない名前空間は、指すものが無い)
+        let born = match pids.number_for_children(process) {
+            Ok(number) => Some(named(number)),
+            Err(_) => None,
+        };
+        self.files.join_pid_for_children(Process(process), born, SYSTEM)
     }
 
     /// IPC の名前空間の表の通りに、`/proc/<番号>/ns/ipc` を合わせる。長のスレッドの名前空間を指す。

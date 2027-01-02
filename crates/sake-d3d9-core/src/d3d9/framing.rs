@@ -12,7 +12,7 @@ use super::adapter::Tables;
 use super::calling::{Calling, device, read_words, refused, write_words};
 use super::cases::D3d9Case;
 use super::object::ComKind;
-use super::present::{Defaults, FLIP, Present, refused as refused_words};
+use super::present::{Defaults, Present, refused as refused_words};
 use crate::common::lives::Cleanup;
 use crate::common::{D3D_OK, INVALIDCALL};
 
@@ -64,7 +64,7 @@ fn settle(windows: &Windows, tables: &Tables, asked: Present, fallback: u32) -> 
 
 /// 測った組の設定 `words`。
 fn parsed(words: [u32; 14]) -> Result<Present, Halt> {
-    Present::from_words(words).filter(|asked| asked.swap != FLIP).ok_or_else(|| refused(D3d9Case::PresentParameters))
+    Present::from_words(words).ok_or_else(|| refused(D3d9Case::PresentParameters))
 }
 
 /// 決めた設定を `present` へ書き戻し、作ったオブジェクト `made` を `out` へ書く。

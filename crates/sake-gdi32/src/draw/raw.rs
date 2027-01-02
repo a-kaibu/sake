@@ -6,6 +6,7 @@
 use sake_gdi32_core::figures::Rowed;
 use sake_num::{Absent, OrAbsent};
 use core::ops::Range;
+use core::slice::ChunksExact;
 
 use super::{Area, Pixels, band_of, source_target, paint, read_target_band, stopped};
 use sake::end::End;
@@ -61,21 +62,20 @@ pub fn raw_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, rows: R
 /// # 契約
 /// - 拒む: [`source_target`] の拒む DC、読み書きできない画素なら `End`
 /// - 後: 面の中の、値のある画素だけがその値になる @test(sake::guests gldib::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, u32, &[Vec<u32>]) -> Result<(), End>)]
-pub fn put_raw_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, first: u32, lines: &[Vec<u32>]) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, u32, ChunksExact<u32>) -> Result<(), End>)]
+pub fn put_raw_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, first: u32, lines: ChunksExact<'_, u32>) -> Result<(), End> {
     let pixels = source_target(ctx, api, dc.0)?.pixels;
     let width = pixels.layout().width();
-    let last = lines.iter().fold(first, |last, _| last.saturating_add(1));
+    let last = lines.clone().fold(first, |last, _| last.saturating_add(1));
     let (rows, reversed) = placed(&pixels, first..last);
     if rows.is_empty() || width == 0 {
         return Ok(());
     }
     // 面の外にはみ出した行は、`lines` の終わりにある。
-    let mut inside: Vec<_> = rows.clone().zip(lines).map(|(_, line)| line).collect();
-    if reversed {
-        inside.reverse();
-    }
-    let mut values = inside.into_iter().flat_map(|line| (0..width).zip(line.iter().copied().map(Some).chain(core::iter::repeat(None))).map(|(_, value)| value));
+    let count = rows.clone().zip(lines.clone()).count();
+    let upward = lines.clone().take(if reversed { 0 } else { count });
+    let inside = upward.chain(lines.take(if reversed { count } else { 0 }).rev());
+    let mut values = inside.flat_map(|line| (0..width).zip(line.iter().copied().map(Some).chain(core::iter::repeat(None))).map(|(_, value)| value));
     let area = Area { left: 0, top: i64::from(rows.start), right: i64::from(width), bottom: i64::from(rows.end) };
     paint(ctx, &pixels, area, |_, _, held| Ok(values.next().flatten().absent(Absent::PastEnd, held)))
 }

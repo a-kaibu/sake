@@ -3,14 +3,16 @@
 sake_core::cases! {
     /// ws2_32 の、扱わない使い方。
     Ws2_32Case {
-        HeapExhausted = "inet_ntoa の入れ物を取れないヒープ",
+        HeapExhausted = "inet_ntoa や名前の表の答えの入れ物を取れないヒープ",
+        LongDatabaseAnswer = "4096 バイトを超える gethostbyname の答え",
         LongAddressText = "4096 バイトを超える住所の文字列",
         NullWsaData = "NULL の WSADATA",
-        ResolveBadPointer = "getaddrinfo と freeaddrinfo の読めないか書けない引数",
+        ResolveBadPointer = "名前を引く関数の読めないか書けない引数",
         ResolveCompatibleName = "先頭の 96 ビットが 0 の IPv6 の番地の正しい名前",
         ResolveHints = "測っていない旗の getaddrinfo",
         ResolveLongName = "1025 バイトを超える名前の getaddrinfo",
         ResolveOwnName = "この機械の名前か、よその機械とも数とも分からない名前の getaddrinfo",
+        ReverseLookup = "外との通信を引き受けた実行の、機械の外の番地の gethostbyaddr",
         WideSocketNumber = "4 GiB を超える番号を持つ fd_set",
         SocketBadPointer = "ソケットの関数の読めないか書けない引数",
         SocketHandleClosed = "CloseHandle で閉じたか下位のビットを立てて閉じたソケットの番号",
@@ -24,7 +26,7 @@ sake_core::cases! {
         LargeSocketSet = "4096 を超える fd_set",
         NegativeTimeout = "負の百万分の一秒の select の期限",
         UnmeasuredSocketOption = "測っていないソケットの設定",
-        TextBufferFreed = "ゲストが書けなくした inet_ntoa の入れ物",
+        TextBufferFreed = "ゲストが書けなくした inet_ntoa や名前の表の入れ物",
         UnmeasuredWinsockVersion = "Windows で測っていない版 (0.x・1.1・2.0・2.2・3.3 の他)",
         UnreadableAddressText = "読めない住所の文字列",
         UnwritableWsaData = "書けない WSADATA",

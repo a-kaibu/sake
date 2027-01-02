@@ -17,6 +17,7 @@ pub mod image;
 pub mod nt_header;
 pub mod pdb;
 mod opened;
+pub mod search;
 pub mod stackwalk;
 pub mod symbols;
 pub mod tree;

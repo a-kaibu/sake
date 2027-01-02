@@ -56,16 +56,23 @@ fn measured<X: Executor>(host: &mut JsHost, executor: X, program: Program<'_>, o
             let mut executor = executor;
             run_program(host, &mut executor, program, options)
         }
-        Record::On(every) => {
-            let (patterns, limit) = CAPTURE.with(|capture| core::mem::take(&mut *capture.borrow_mut()));
-            let capture = if patterns.is_empty() { Capture::none() } else { Capture::new(&String::from_utf8_lossy(&patterns), limit) };
-            let mut metered = Metered { inner: executor, meter: Recorder::new(JsClock, NoAllocs, every).with_capture(capture) };
-            let outcome = run_program(host, &mut metered, program, options);
-            let text = metered.meter.finish().write();
-            PROFILE.with(|profile| *profile.borrow_mut() = text);
-            outcome
-        }
+        Record::On(every) => metered(executor, every, |metered| run_program(host, metered, program, options)),
     }
+}
+
+/// 記録器を載せた実行器。
+pub(super) type Meter<X> = Metered<X, Recorder<JsClock, NoAllocs>>;
+
+/// `executor` に記録器 (標本の間隔は `every`。引数を記録する API は直前の [`sake_capture`] の型) を載せて `run` へ渡し、
+/// 記録を [`PROFILE`] へ置く。
+pub(super) fn metered<X: Executor, R>(executor: X, every: Option<NonZeroU64>, run: impl FnOnce(&mut Meter<X>) -> R) -> R {
+    let (patterns, limit) = CAPTURE.with(|capture| core::mem::take(&mut *capture.borrow_mut()));
+    let capture = if patterns.is_empty() { Capture::none() } else { Capture::new(&String::from_utf8_lossy(&patterns), limit) };
+    let mut metered = Metered { inner: executor, meter: Recorder::new(JsClock, NoAllocs, every).with_capture(capture) };
+    let ran = run(&mut metered);
+    let text = metered.meter.finish().write();
+    PROFILE.with(|profile| *profile.borrow_mut() = text);
+    ran
 }
 
 /// [`sake_run`] と [`sake_run_profiled`] の中身。
@@ -83,7 +90,7 @@ fn execute(translate: u32, step_limit: u64, speakers: u32, bench: u32, code_page
             None => options,
         };
         let Some(mut translator) = translator else { return Ok((measured(&mut host, Reference, program, options, record), None)) };
-        let outcome = measured(&mut host, &mut translator, program, options, record);
+        let outcome = super::translations::keeping(&mut translator, |translator| measured(&mut host, translator, program, options, record));
         Ok((outcome, Some(counted(&translator))))
     });
     let Some((outcome, stats)) = settled(ran.map_err(refused)) else { return u32::MAX };

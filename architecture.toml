@@ -569,7 +569,7 @@ process_globals = []
 
 [component.sake-gl]
 about = "Windows の OpenGL 1.1 のソフトウェアの実装 (GDI Generic) と同じ値を出す純粋な計算"
-dependencies = ["flux-rs", "libm", "sake-save", "sake-ordered", "sake-num", "sake-geom", "sake-glsl", "sake-mem", "sake-raster", "sake-winapi", "sake-core", "sake-gdi32-core", "sake-cpu", "kome"]
+dependencies = ["flux-rs", "libm", "sake-save", "sake-ordered", "sake-num", "sake-geom", "sake-glsl", "sake-mem", "sake-raster", "sake-winapi", "sake-core", "sake-gdi32-core", "sake-cpu", "kome", "smallvec"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -946,7 +946,7 @@ process_globals = []
 
 [component.sake-node]
 about = "Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器"
-dependencies = ["sake-drive", "flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-input-core", "sake-isa", "sake-jit", "sake-linux", "sake-mac", "sake-meter", "sake-node-core", "sake-num", "sake-ssa", "sake-wasm", "sake-windows", "sake-ordered", "sake-trace", "sake-files"]
+dependencies = ["sake-drive", "flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-input-core", "sake-isa", "sake-jit", "sake-linux", "sake-mac", "sake-meter", "sake-node-core", "sake-num", "sake-ssa", "sake-wasm", "sake-windows", "sake-ordered", "sake-trace", "sake-files", "sake-save"]
 unsafe = true
 host_io = ["src/engine.rs", "src/host.rs", "src/imports.rs", "tests/command/mod.rs", "tests/common/mod.rs", "tests/linux.rs", "tests/mac.rs"]
 io_paths = ["crate::imports"]

@@ -1,6 +1,7 @@
 //! 一つのテクスチャ: 見つけ方の値と、段ごとの画像 (kikizake の opengl の tex-open-0・tex-open-state・tex-open-errors、
 //! Windows 実機)。
 
+use smallvec::{SmallVec, smallvec};
 use sake_save::Save;
 use crate::command::Given;
 use crate::error::GlError;
@@ -168,6 +169,9 @@ pub struct Object {
     pub palette: Option<Palette>,
 }
 
+/// 描くのに使う段の並び。一段だけなら置き場を確保しない。
+pub type Chain<'a> = SmallVec<[&'a Level; 1]>;
+
 impl Object {
     /// 種類 `target` の、画像の無いテクスチャ。
     ///
@@ -216,16 +220,16 @@ impl Object {
     /// - 拒む: 揃っていなければ `None` (描く画素はテクスチャを受けない)
     /// - 後: 段を使わない縮め方なら初めの段だけ、使うなら一辺が 1 になるまでの、半分ずつで形式と縁の同じ段 @test(sake-gl texture::cloth::tests::only_whole_chains_are_drawn)
     #[must_use]
-    pub fn chain(&self, params: &Params) -> Option<Vec<&Level>> {
+    pub fn chain(&self, params: &Params) -> Option<Chain<'_>> {
         let first = self.level(0)?;
         let looks = first.looks();
         if !looks.is_drawn() {
             return None;
         }
         if params.shrink.step().0 == Step::First {
-            return Some(vec![first]);
+            return Some(smallvec![first]);
         }
-        let mut chain = vec![first];
+        let mut chain: Chain<'_> = smallvec![first];
         let mut next = looks.halved();
         while let Some(wanted) = next {
             let level = self.level(chain.len()).filter(|level| level.looks() == wanted)?;

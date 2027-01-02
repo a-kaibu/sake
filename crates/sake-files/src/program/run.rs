@@ -77,7 +77,7 @@ impl<S: Store> Files<S> {
         for fd in self.table.closing() {
             self.close(fd)?;
         }
-        Ok(())
+        self.sweep()
     }
 
     /// 書いてよいように、動いているプログラムでないことを確かめる。

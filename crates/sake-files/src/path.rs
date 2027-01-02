@@ -173,7 +173,8 @@ impl<S: Store> Files<S> {
         self.tree.directory(id)?;
         self.tree.permit(id, self.own, SEARCH)?;
         let freed = self.tree.stand(self.tree.process(), Some(id))?;
-        self.discard(freed)
+        self.discard(freed)?;
+        self.sweep()
     }
 
     /// 権限を変える。

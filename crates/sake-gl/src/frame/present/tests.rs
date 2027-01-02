@@ -17,6 +17,11 @@ fn painted(size: (u32, u32), plane: Plane, frame: &mut Frame, first: u32) {
     }
 }
 
+/// 前の面の下の `high` 行。
+fn rows_of(frame: &Frame, high: u32) -> Vec<Vec<u32>> {
+    frame.strip(Plane::Front, 0..high, Vec::new()).rows().map(<[u32]>::to_vec).collect()
+}
+
 proptest! {
     #[test]
     fn only_the_hinted_pixels_move(size in (1..9_u32, 1..9_u32), rects in prop::collection::vec(rect(), 0..4)) {
@@ -48,9 +53,9 @@ proptest! {
     fn seated_rows_read_back(size in (1..6_u32, 1..6_u32), words in prop::collection::vec(prop::collection::vec(any::<u32>(), 1..8), 0..6)) {
         let mut frame = Frame::new(Number::new(7).unwrap().format(), Size { width: size.0, height: size.1 });
         painted(size, Plane::Front, &mut frame, 1000);
-        let before = frame.lines(Plane::Front, 0..size.1);
+        let before = rows_of(&frame, size.1);
         frame.seat(0..size.1, words.clone());
-        let after = frame.lines(Plane::Front, 0..size.1);
+        let after = rows_of(&frame, size.1);
         for (y, line) in (0..).zip(&after) {
             for (x, pixel) in line.iter().enumerate() {
                 let expected = match words.get(crate::number::index(y)) {
