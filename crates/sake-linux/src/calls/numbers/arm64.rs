@@ -1,5 +1,6 @@
 //! Arm64 の番号の表。
 
+use crate::calls::SignalCall;
 use sake_linux_core::adjtime::Layout;
 use sake_linux_core::{sched_policy::Query, select::Timeout};
 use crate::calls::{Call, IdentityCall, MessageCall, NotifyCall, RingCall, SegmentCall, SemaphoreCall};
@@ -136,7 +137,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         113 => Call::Clock,
         114 => Call::Resolution,
         115 => Call::SleepClock,
-        132 => Call::SignalStack,
+        132 => Call::Signal(SignalCall::Stack),
         129 => Call::Kill,
         154 => Call::JoinGroup,
         155 => Call::GroupOf,
@@ -144,7 +145,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         157 => Call::NewSession,
         130 => Call::ThreadKill,
         131 => Call::ThreadGroupKill,
-        133 => Call::SignalSuspend,
+        133 => Call::Signal(SignalCall::Suspend),
         153 => Call::Times,
         39 => Call::Privileged(Privileged::UnmountWith),
         40 => Call::Privileged(Privileged::Mount),
@@ -195,9 +196,10 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         140 => Call::SetPriority,
         141 => Call::Priority,
         165 => Call::Usage,
-        136 => Call::SignalPending,
-        134 => Call::SignalAction,
-        135 => Call::SignalMask,
+        136 => Call::Signal(SignalCall::Pending),
+        137 => Call::Signal(SignalCall::Wait(Shape::Long)),
+        134 => Call::Signal(SignalCall::Action),
+        135 => Call::Signal(SignalCall::Mask),
         144 => Call::Identity(IdentityCall::SetId(Side::Group, IdWidth::Full)),
         146 => Call::Identity(IdentityCall::SetId(Side::User, IdWidth::Full)),
         151 => Call::Identity(IdentityCall::FileOwner(Side::User, IdWidth::Full)),
