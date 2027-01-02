@@ -28,10 +28,12 @@ fn schedule<'a, 'b>(objc: &'a Objc<'b>, class: &'a Class<'b>, listed: &BTreeSet<
     if !seen.insert(class.at) {
         return;
     }
-    if let Some(Target::Local(above)) = class.superclass {
-        if let Some(parent) = defined(objc, above) {
-            schedule(objc, parent, listed, seen, order);
-        }
+    let parent = match class.superclass {
+        Some(Target::Local(above)) => defined(objc, above),
+        Some(Target::Import { .. }) | None => None,
+    };
+    if let Some(parent) = parent {
+        schedule(objc, parent, listed, seen, order);
     }
     if listed.contains(&class.at) {
         order.push(class);
@@ -53,10 +55,12 @@ pub fn load_methods(objc: &Objc<'_>, slide: u64, import: impl Fn(usize) -> Optio
     let mut seen = BTreeSet::new();
     let mut classes = Vec::new();
     for load in &objc.loads {
-        if let Load::Class(at) = load {
-            if let Some(class) = defined(objc, *at) {
-                schedule(objc, class, &listed, &mut seen, &mut classes);
-            }
+        let class = match load {
+            Load::Class(at) => defined(objc, *at),
+            Load::Category(_) => None,
+        };
+        if let Some(class) = class {
+            schedule(objc, class, &listed, &mut seen, &mut classes);
         }
     }
     let mut calls = Vec::new();

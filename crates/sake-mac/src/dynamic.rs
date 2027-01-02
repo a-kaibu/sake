@@ -9,17 +9,18 @@ use sake_mac_core::bind::{self, Unbound, Write};
 use sake_mac_core::libsystem::{self, Library};
 use sake_mac_core::appkit::library::{self as appkit, APPKIT, AppKit};
 use sake_mac_core::foundation::library::{self as foundation, COREFOUNDATION, FOUNDATION, Framework, Functions, Pools, Releasing, Root};
-use sake_mac_core::objc::image::Loading;
-use sake_mac_core::objc::library::startup_table;
 use sake_mac_core::objc::{self, Definition, Runtime, Slide};
 use sake_macho::{Image, Linking, Registers, Template};
 use sake_mem::guest::len64;
 use sake_geom::Span;
 use sake_num::{Absent, OrAbsent as _};
 
+mod starting;
+
+use starting::{Enter, startup};
 use crate::calls::Signals;
 use crate::calls::Messaging;
-use crate::end::{self, End, Linkage, Name, Signal, Unsupported};
+use crate::end::{self, End, Linkage, Name, Unsupported};
 use crate::mman::ProcessMemory;
 use crate::stack::Contents;
 
@@ -165,23 +166,6 @@ pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
     Ok(Linked { writes, library, objc, trampoline, abort, crash, thread_local })
 }
 
-/// 入口の呼び方と、その RSP。
-#[derive(Clone, Copy)]
-enum Enter {
-    /// `main(argc, argv, envp, apple)` を呼ぶ。
-    Main(u64),
-    /// 実行ファイルの `start` へ移る。引数の数が RSP の先頭。
-    Start(u64),
-}
-
-impl Enter {
-    const fn pointer(self) -> u64 {
-        match self {
-            Self::Main(at) | Self::Start(at) => at,
-        }
-    }
-}
-
 const fn unhandled(messaging: end::Messaging) -> End {
     End::Unsupported(Unsupported::Messaging(messaging))
 }
@@ -190,21 +174,6 @@ const fn unhandled(messaging: end::Messaging) -> End {
 struct Frameworks {
     foundation: Option<Framework>,
     appkit: Option<AppKit>,
-}
-
-/// `+load` の呼び出しがあれば、libobjc のデータの頁に表を足して、その番地を返す。
-fn startup(library: &mut objc::library::Library, calls: &[Loading], entry: u64) -> Result<Option<u64>, End> {
-    if calls.is_empty() {
-        return Ok(None);
-    }
-    library.data.resize(library.data.len().next_multiple_of(8), 0);
-    let at = OBJC.saturating_add(len64(libsystem::PAGE.saturating_add(library.data.len())));
-    library.data.extend_from_slice(&startup_table(at, calls, entry));
-    // (表が一枚の頁に収まらない数の `+load` は扱わない)
-    if library.data.len() > libsystem::PAGE {
-        return Err(unhandled(end::Messaging::Load));
-    }
-    Ok(Some(at))
 }
 
 /// 実行ファイルのクラスを、`NSObject` と一緒に登録する。
@@ -313,17 +282,4 @@ impl Linked {
         Ok((Registers { general, flags: 0 }, enter.pointer(), entry))
     }
 
-    /// 入口に渡すスタックを整える。`LC_MAIN` なら戻り先を積み、`LC_UNIXTHREAD` ならカーネルの置いた形のまま。
-    fn enter<R: Region, S: Store>(&self, memory: &mut ProcessMemory<'_, R>, files: &mut Files<S>, image: &Image<'_>, arguments: u64) -> Result<Enter, End> {
-        if image.main.is_none() {
-            return Ok(Enter::Start(arguments));
-        }
-        // 呼ぶ直前の RSP は 16 の倍数で、入口では戻り先の分だけ下
-        let pointer = (arguments & !15).saturating_sub(8);
-        let back = LIBRARY.saturating_add(len64(self.library.main_return));
-        if memory.copy_out(files, pointer, &back.to_le_bytes())? < 8 {
-            return Err(End::Signaled(Signal::Kill));
-        }
-        Ok(Enter::Main(pointer))
-    }
 }
