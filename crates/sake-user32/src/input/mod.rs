@@ -77,28 +77,11 @@ use super::User;
 /// 重ならない (スレッドの番号は 0x1004 から 4 ずつ)。
 pub const OTHER_APP_THREAD: u32 = 0x0FFC;
 
-/// WM_LBUTTONDOWN。
-pub const WM_LBUTTONDOWN: u32 = 0x0201;
-/// WM_LBUTTONUP。
-pub use sake_user32_core::wm::WM_LBUTTONUP;
-/// WM_MOUSEWHEEL。
-pub use sake_user32_core::wm::WM_MOUSEWHEEL;
-/// WM_SYSKEYDOWN。
-use sake_user32_core::wm::WM_SYSKEYDOWN;
-/// WM_SYSKEYUP。
-use sake_user32_core::wm::WM_SYSKEYUP;
-/// WM_ACTIVATE。
-pub use sake_user32_core::wm::WM_ACTIVATE;
+pub use sake_user32_core::wm::{WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEWHEEL, WM_ACTIVATE};
+use sake_user32_core::wm::{WM_SYSKEYDOWN, WM_SYSKEYUP};
 /// WM_ACTIVATE の wParam の WA_INACTIVE (活性でなくなる)。
 pub const WA_INACTIVE: u32 = 0;
-/// WM_ACTIVATEAPP。
-pub use sake_user32_core::wm::WM_ACTIVATEAPP;
-/// WM_NCACTIVATE。
-pub use sake_user32_core::wm::WM_NCACTIVATE;
-/// WM_WINDOWPOSCHANGING。
-pub use sake_user32_core::wm::WM_WINDOWPOSCHANGING;
-/// WM_WINDOWPOSCHANGED。
-pub use sake_user32_core::wm::WM_WINDOWPOSCHANGED;
+pub use sake_user32_core::wm::{WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGING, WM_WINDOWPOSCHANGED};
 /// Z 順だけを変える SWP の組 (SWP_NOSIZE・SWP_NOMOVE)。
 pub const SWP_ZORDER: u32 = 0x0003;
 /// Z 順だけを変えた後の WM_WINDOWPOSCHANGED の組 (Windows 実機)。

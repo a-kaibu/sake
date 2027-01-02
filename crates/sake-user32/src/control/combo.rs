@@ -24,28 +24,10 @@ use super::{Control, Kind, TEXT_LIMIT, WM_SETTEXT};
 use sake_user32_core::control::list::List;
 use super::super::seq::{self, Check, Done, Param, Send, Step};
 
-/// CB_ADDSTRING。
-pub(crate) const CB_ADDSTRING: u32 = 0x0143;
-/// CB_GETCOUNT。
-pub(crate) const CB_GETCOUNT: u32 = 0x0146;
-/// CB_GETCURSEL。
-pub(crate) const CB_GETCURSEL: u32 = 0x0147;
-/// CB_GETLBTEXT。
-pub(super) const CB_GETLBTEXT: u32 = 0x0148;
-/// CB_GETLBTEXTLEN。
-pub(super) const CB_GETLBTEXTLEN: u32 = 0x0149;
-/// CB_SETCURSEL。
-pub(crate) const CB_SETCURSEL: u32 = 0x014E;
+pub(crate) use sake_user32_core::control::messages::{CB_ADDSTRING, CB_GETCOUNT, CB_GETCURSEL, CB_SETCURSEL};
+pub(super) use sake_user32_core::control::messages::{CB_GETLBTEXT, CB_GETLBTEXTLEN};
 /// CB_ERR。
 pub(crate) const CB_ERR: u32 = u32::MAX;
-
-/// 番号 `message` は一覧のメッセージか。
-///
-/// # 契約
-/// - 後: CB_ADDSTRING・CB_GETCOUNT・CB_GETCURSEL・CB_GETLBTEXT・CB_GETLBTEXTLEN・CB_SETCURSEL なら真 @test(sake::guests dialog::the_default_host_matches_windows)
-pub(super) const fn answers(message: u32) -> bool {
-    matches!(message, CB_ADDSTRING | CB_GETCOUNT | CB_GETCURSEL | CB_GETLBTEXT | CB_GETLBTEXTLEN | CB_SETCURSEL)
-}
 
 /// ComboBoxEx32 の中のコンボボックス `combo` の WM_COMMAND と一覧のメッセージ。
 ///

@@ -42,20 +42,7 @@ use super::{Creation, Derived, PROGRESS_PROC as API};
 
 /// 測った作成の様式 (WS_CHILD | WS_CLIPSIBLINGS | PBS_SMOOTH)。
 const MEASURED_STYLE: u32 = 0x4400_0001;
-/// PBM_SETRANGE。
-const PBM_SETRANGE: u32 = 0x0401;
-/// PBM_SETPOS。
-const PBM_SETPOS: u32 = 0x0402;
-/// PBM_GETRANGE。
-const PBM_GETRANGE: u32 = 0x0407;
-/// PBM_GETPOS。
-const PBM_GETPOS: u32 = 0x0408;
-/// PBM_SETRANGE32。
-const PBM_SETRANGE32: u32 = 0x0406;
-/// PBM_GETSTATE。
-const PBM_GETSTATE: u32 = 0x0411;
-/// PBM_SETSTATE。
-const PBM_SETSTATE: u32 = 0x0410;
+use sake_user32_core::control::messages::{PBM_SETRANGE, PBM_SETPOS, PBM_GETRANGE, PBM_GETPOS, PBM_SETRANGE32, PBM_GETSTATE, PBM_SETSTATE};
 /// PBST_NORMAL。
 const NORMAL: u32 = 1;
 /// PBST_ERROR。
@@ -156,16 +143,6 @@ fn change(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (bar, redraw): (Bar, Redraw),
     }
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, Done::Value(value))
-}
-
-/// ダイアログの版 6 の棒が、コントロールの手続きでなく棒の手続きで答えるメッセージ。
-///
-/// # 契約
-/// - 後: 位置と範囲と状態の問いと指定、タイマーなら真 @test(sake::guests progcc6::the_default_host_matches_windows)
-#[must_use]
-#[flux_rs::spec(fn(u32) -> bool)]
-pub(crate) const fn handles(message: u32) -> bool {
-    matches!(message, PBM_SETRANGE | PBM_SETPOS | PBM_SETRANGE32 | PBM_GETRANGE | PBM_GETPOS | PBM_SETSTATE | PBM_GETSTATE | WM_TIMER)
 }
 
 /// 棒 `hwnd` のメッセージ (状態は `bar`)。
