@@ -142,25 +142,7 @@ impl Exec<'_> {
         let a = self.read(width, dst);
         let b = self.part(width, RegRef::Low(src));
         let count = self.count(width, count);
-        let inside = u64::from(width.bits().wrapping_sub(1));
-        // 空いた所へ入る値は、反対向きに「幅 - 回数」だけ動かした b。1 と「幅 - 1 - 回数」に分けると、回数が 0 のとき 0 になる。
-        let rest = self.b.bin_c(Bin::Xor, count, inside);
-        let (kept, filled, out) = if left {
-            let half = self.b.bin_c(Bin::Shr, b, 1);
-            let over = self.b.bin_c(Bin::Shr, a, 1);
-            (self.b.bin(Bin::Shl, a, count), self.b.bin(Bin::Shr, half, rest), self.b.bin(Bin::Shr, over, rest))
-        } else {
-            let last = self.b.bin_c(Bin::Sub, count, 1);
-            let twice = self.b.bin_c(Bin::Shl, b, 1);
-            (self.b.bin(Bin::Shr, a, count), self.b.bin(Bin::Shl, twice, rest), self.b.bin(Bin::Shr, a, last))
-        };
-        let joined = self.b.bin(Bin::Or, kept, filled);
-        let result = self.b.bin_c(Bin::And, joined, width.mask());
-        let carry = self.b.bit(out, 0);
-        let changed = self.b.bin(Bin::Xor, a, result);
-        let overflow = self.b.msb(width, changed);
-        let [sf, zf, pf] = self.b.szp(width, result);
-        let flags = self.b.compose(&[(carry, Flags::CF), pf, zf, sf, (overflow, Flags::OF)]);
+        let (result, flags) = self.b.double_shift(left, width, a, b, count);
         self.flags.set_if_counted(self.b, Flags::STATUS, flags, count);
         self.write(width, dst, result);
     }

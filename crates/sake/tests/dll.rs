@@ -37,6 +37,29 @@ mod dll {
     }
 
 
+    /// `which` の側の DLL (真なら dllbase.dll) を `damaged` に替えて走らせた終わり方。
+    fn end_with_damaged(damaged: &[u8], which: bool) -> End {
+        let libraries = if which {
+            [Library { name: "dllbase.dll", bytes: damaged.into() }, Library { name: "dllmod.dll", bytes: DLLMOD.into() }]
+        } else {
+            [Library { name: "dllbase.dll", bytes: DLLBASE.into() }, Library { name: "dllmod.dll", bytes: damaged.into() }]
+        };
+        let mut host = FakeHost::new(Behavior::default());
+        host.run(Program::exe(DLL).with_libraries(&libraries), Options { step_limit: 2_000_000, ..Options::default() }).end
+    }
+
+    /// 乱数の試験で見つかった壊し方。dllmod.dll のループの命令が壊れて戻り番地の下の 1 バイトが書き換わり、
+    /// 知らせの入口へ戻る (LLVM 23.1.7 で作った DLL)。
+    #[test]
+    fn a_return_into_the_attach_gate_keeps_the_runtime_whole() {
+        let mut damaged = DLLMOD.to_vec();
+        // 試験が出した入力は edits = [(Index(7373893789881292118), 52)]。Index は 64 ビットの固定小数点の割合で位置を選ぶ。
+        let at = u128::from(7_373_893_789_881_292_118_u64).saturating_mul(u128::try_from(damaged.len()).unwrap()) >> 64;
+        *damaged.get_mut(usize::try_from(at).unwrap()).unwrap() = 52;
+        let end = end_with_damaged(&damaged, false);
+        assert!(!matches!(end, End::Broken(_)), "{end:?}");
+    }
+
     #[test]
     fn the_default_host_matches_windows() {
         assert_eq!(matches_windows(&super::dlls::both(), Behavior::default()), Ok(()));
@@ -103,14 +126,8 @@ mod dll {
                     *byte = value;
                 }
             }
-            let libraries = if which {
-                [Library { name: "dllbase.dll", bytes: damaged.as_slice().into() }, Library { name: "dllmod.dll", bytes: DLLMOD.into() }]
-            } else {
-                [Library { name: "dllbase.dll", bytes: DLLBASE.into() }, Library { name: "dllmod.dll", bytes: damaged.as_slice().into() }]
-            };
-            let mut host = FakeHost::new(Behavior::default());
-            let outcome = host.run(Program::exe(DLL).with_libraries(&libraries), Options { step_limit: 2_000_000, ..Options::default() });
-            prop_assert!(!matches!(outcome.end, End::Broken(_)), "{:?}", outcome.end);
+            let end = end_with_damaged(&damaged, which);
+            prop_assert!(!matches!(end, End::Broken(_)), "{:?}", end);
         }
     }
 }

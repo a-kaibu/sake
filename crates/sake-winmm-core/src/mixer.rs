@@ -1,5 +1,5 @@
 //! winmm のミキサー (`mixerGetNumDevs`・`mixerOpen`・`mixerClose`・`mixerGetDevCapsA`・`mixerGetLineInfoA`・
-//! `mixerGetLineControlsA`・`mixerGetControlDetailsA`・`mixerSetControlDetails`)。
+//! `mixerGetLineControlsA`・`mixerGetControlDetailsA`・`mixerSetControlDetails` と、線とコントロールの W 版)。
 //!
 //! 仮想の音の装置は CI の Windows の仮想の音声装置 (Scream) と同じ一つのミキサーを見せる。能力・線・コントロールと
 //! コントロールの初めの値は、Windows 実機で測った表 (build/mixer.rs が guest/mixer.golden から作る `mixer_table.rs`)
@@ -16,15 +16,19 @@ use sake_winapi::args::{DataLength, DeviceNumber, Flags, Mixer};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
-use sake_winapi::portable::{HandleOut, MixerLineAt, SizeT};
+use sake_winapi::portable::{HandleOut, SizeT};
 use sake_ordered::BTreeMap;
 
 pub use self::setting::{Adjusting, SetControlDetails};
-pub use self::controls::{mixer_get_control_details_a, mixer_get_line_controls_a, mixer_set_control_details};
-use self::table::{DESTINATION_AT, LINE_ID_AT, MIXER_LINES, SOURCE_AT, caps_bytes, is_source};
+pub use self::controls::{mixer_get_control_details_a, mixer_get_line_controls_a, mixer_get_line_controls_w, mixer_set_control_details};
+pub use self::ids::{Identity, mixer_get_id};
+pub use self::lines::{mixer_get_line_info_a, mixer_get_line_info_w};
+use self::table::caps_bytes;
 
 mod controls;
+mod ids;
 mod layout;
+mod lines;
 #[cfg(kani)]
 mod proofs;
 mod setting;
@@ -59,6 +63,7 @@ sake_core::cases! {
         UnwritableControlDetails = "書けない MIXERCONTROLDETAILS の値",
         UnwritableMixerCaps = "書けない MIXERCAPSA",
         UnwritableMixerControl = "書けない MIXERCONTROLA",
+        UnwritableMixerId = "書けない mixerGetID の出力先",
         UnwritableMixerLine = "書けない MIXERLINEA",
         UnwritableMixerOut = "書けない HMIXER の出力先",
     }
@@ -128,6 +133,7 @@ const CONTROL_VOLUME: u32 = 0x5003_0001;
 const CAPS_LEN: u32 = 48;
 const CAPS_SHORT: u32 = 4;
 const CONTROL_LEN: u32 = 148;
+const WIDE_CONTROL_LEN: u32 = 228;
 /// MIXERCONTROLDETAILS の値の大きさ (MIXERCONTROLDETAILS_UNSIGNED)。
 const VALUE_LEN: u32 = 4;
 /// 初めの引数が装置の番号ではなく HMIXER だと言う旗 (MIXER_OBJECTF_HMIXER)。
@@ -260,40 +266,4 @@ pub fn mixer_get_dev_caps_a(mut view: Mixing<'_>, (id, caps, size): (SizeT, Va, 
     data.truncate(sake_num::host_len(size.0));
     view.write_parts(caps.get(), &[(0, data)], MixerCase::UnwritableMixerCaps)?;
     Ok(Answer::new(MMSYSERR_NOERROR))
-}
-
-/// mixerGetLineInfoA。
-///
-/// # 契約
-/// - 拒む: 開いていない HMIXER、読めないか大きさが幅の MIXERLINEA (32 ビットで 168、x64 で 172) と違う MIXERLINEA、無い行き先の源、測っていない引き方、書けない入れ物
-/// - 後: 引き方 (行き先・源・線の番号) で表の線を探し、あればその MIXERLINEA を書いて MMSYSERR_NOERROR (行き先の線なら最後のエラーを ERROR_INVALID_PARAMETER にする)、無ければ MIXERR_INVALLINE (最後のエラーは変えない) @test(sake::guests mixer::the_default_host_matches_windows)
-///
-/// # Errors
-///
-/// 拒むものは [`Halt::Refused`]。
-pub fn mixer_get_line_info_a(mut view: Mixing<'_>, (mixer, addr, flags): (Mixer, MixerLineAt, Flags)) -> Result<Answer, Halt> {
-    view.opened(mixer.0)?;
-    let width = addr.width();
-    let addr = addr.at();
-    let [size, destination, source, id] = view.words::<4>(addr.get(), MixerCase::UnreadableMixerLine)?;
-    if size != layout::sizes(width).line {
-        return Err(refused(MixerCase::UnmeasuredMixerLineSize));
-    }
-    let found = match flags.0 {
-        BY_DESTINATION => MIXER_LINES.iter().find(|line| !is_source(line) && line.words[DESTINATION_AT] == destination),
-        BY_SOURCE => {
-            if !MIXER_LINES.iter().any(|line| !is_source(line) && line.words[DESTINATION_AT] == destination) {
-                return Err(refused(MixerCase::MissingDestinationSource));
-            }
-            MIXER_LINES.iter().find(|line| is_source(line) && line.words[DESTINATION_AT] == destination && line.words[SOURCE_AT] == source)
-        }
-        BY_LINE_ID => MIXER_LINES.iter().find(|line| line.words[LINE_ID_AT] == id),
-        _ => return Err(refused(MixerCase::UnmeasuredLineInfoQuery)),
-    };
-    let Some(line) = found else { return Ok(Answer::new(MIXERR_INVALLINE)) };
-    view.write_parts(addr.get(), &line.parts(width), MixerCase::UnwritableMixerLine)?;
-    if is_source(line) {
-        return Ok(Answer::new(MMSYSERR_NOERROR));
-    }
-    Ok(Answer::fail(WinError::INVALID_PARAMETER, MMSYSERR_NOERROR))
 }

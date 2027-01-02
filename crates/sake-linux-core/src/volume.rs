@@ -92,6 +92,8 @@ pub struct Volume {
     pub files: u64,
     /// 後いくつ持てるか。
     pub free_files: u64,
+    /// 通った繋ぎの設定。
+    pub settings: Settings,
 }
 
 /// 構造体の並び。
@@ -127,10 +129,10 @@ impl Record {
 ///
 /// 欄に収まらなければ [`Errno::Overflow`]。
 pub fn record(volume: Volume, record: Record) -> Result<Vec<u8>, Errno> {
-    let Volume { mount, blocks, free, files, free_files } = volume;
+    let Volume { mount, blocks, free, files, free_files, settings } = volume;
     // (空きはどの利用者にも同じ。f_fsid は二つの 32 ビットの語)
     let counts = [blocks, free, free, files, free_files];
-    let tail = [NAME_LIMIT, BLOCK, mount.flags()];
+    let tail = [NAME_LIMIT, BLOCK, mount.flags() | settings.flags()];
     let (word, count) = match record {
         Record::Narrow => (4, 4),
         Record::Wide => (4, 8),
@@ -172,6 +174,8 @@ pub struct Room {
 }
 
 mod added;
+mod settings;
+pub use settings::Settings;
 pub use added::{Added, Builtin, Contents};
 
 /// 繋いである一つの所。

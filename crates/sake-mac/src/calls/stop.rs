@@ -28,6 +28,7 @@ pub(super) const fn errno(refusal: Refusal) -> u8 {
         Refusal::BadDescriptor => 9,
         Refusal::Denied => 13,
         Refusal::Busy => 16,
+        Refusal::ReadOnly => 30,
         Refusal::CrossDevice => 18,
         Refusal::Exists => 17,
         Refusal::NotDirectory => 20,

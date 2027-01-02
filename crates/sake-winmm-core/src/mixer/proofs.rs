@@ -28,7 +28,7 @@ fn mixer_details_form() {
 fn mixer_controls_form() {
     let (len, sizes, flags): (u32, [u32; 2], u32) = (kani::any(), kani::any(), kani::any());
     let [size, control] = sizes;
-    let answer = selection(len, sizes, flags);
+    let answer = selection([len, 148], sizes, flags);
     assert_eq!(answer.is_ok(), size == len && control == 148 && (flags == 0 || flags == 2));
     assert_eq!(answer == Ok(true), size == len && control == 148 && flags == 2);
 }

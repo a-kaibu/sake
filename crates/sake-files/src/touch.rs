@@ -65,6 +65,7 @@ impl<S: Store> Files<S> {
     /// 木の中のものの時刻を変える。
     fn touch_node(&mut self, reached: &Reached, touch: Touch) -> Answer<()> {
         let id = reached.node;
+        self.tree.writable(reached.mount)?;
         self.touchable()?;
         if self.immutable(id)? {
             return Err(Refusal::NotPermitted.into());

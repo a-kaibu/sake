@@ -49,6 +49,44 @@ IMPORT BOOL WINAPI ImageList_GetIconSize(HIMAGELIST list, int *width, int *heigh
 IMPORT BOOL WINAPI ImageList_SetIconSize(HIMAGELIST list, int width, int height);
 IMPORT BOOL WINAPI ImageList_Remove(HIMAGELIST list, int index);
 IMPORT BOOL WINAPI ImageList_Destroy(HIMAGELIST list);
+typedef struct {
+    DWORD size;
+    HIMAGELIST list;
+    int index;
+    HDC dc;
+    int x;
+    int y;
+    int cx;
+    int cy;
+    int from_x;
+    int from_y;
+    DWORD back;
+    DWORD fore;
+    UINT style;
+    DWORD rop;
+    DWORD state;
+    DWORD frame;
+    DWORD effect;
+} IMAGELISTDRAWPARAMS;
+IMPORT BOOL WINAPI ImageList_DrawIndirect(IMAGELISTDRAWPARAMS *params);
+
+/* 構造体の大きさは番地の幅で違う。受ける大きさと受けない大きさの答えを順の桁に並べる。 */
+static DWORD indirect(HIMAGELIST list, HDC dc) {
+    static const DWORD sizes[5] = {56, 68, 72, sizeof(IMAGELISTDRAWPARAMS), 96};
+    DWORD answers = 0;
+    int i;
+    for (i = 0; i < 5; i++) {
+        IMAGELISTDRAWPARAMS params = {0};
+        params.size = sizes[i];
+        params.list = list;
+        params.dc = dc;
+        params.from_x = 1;
+        params.back = 0xFFFFFFFFu;
+        params.fore = 0xFF000000u;
+        answers = answers * 16 + (DWORD)ImageList_DrawIndirect(&params);
+    }
+    return answers;
+}
 IMPORT BOOL WINAPI ImageList_SetImageCount(HIMAGELIST list, UINT count);
 IMPORT BOOL WINAPI ImageList_SetOverlayImage(HIMAGELIST list, int image, int overlay);
 IMPORT HICON WINAPI ImageList_GetIcon(HIMAGELIST list, int index, UINT flags);
@@ -168,6 +206,7 @@ static void images(void) {
         DestroyIcon(taken);
     }
     line("replace", ImageList_Replace(list, 0, NULL, NULL));
+    line("indirect", indirect(list, dc));
     line("remove", ImageList_Remove(list, 0));
     line("resize", ImageList_SetIconSize(list, 24, 24));
     line("overlay", ImageList_SetOverlayImage(list, 0, 1));

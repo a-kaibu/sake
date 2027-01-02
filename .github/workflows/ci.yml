@@ -199,7 +199,7 @@ jobs:
 
   test:
     # リンター以外の試験。どの組も同じ crate を作るので、多くの PR は一つのジョブで一度だけビルドする。選んだ試験が多いときだけ、いくつかの
-    # runner に分ける (crates/sake-ci/src/jobs.rs の TESTS_PER_JOB)。組の付いた名前 (`test (1)`) は GitHub が付ける。
+    # runner に分ける (crates/sake-ci/src/reach.rs の tests_per_job)。組の付いた名前 (`test (1)`) は GitHub が付ける。
     needs: [scope, test-wasm]
     if: >-
       !cancelled() && needs.scope.result == 'success' && github.event.action != 'closed' &&
@@ -439,10 +439,10 @@ jobs:
     # 動かす (`sake-ci scope`。全ては毎朝の run)。
     name: trials
     needs: scope
-    # main の毎時の run (ready でない) は、照合だけを走らせる。
+    # 体験版は PR では走らせず、main の毎時の run が走らせる (crates/sake-ci/src/reach.rs)。
     if: >-
       github.event.action != 'closed' && needs.scope.outputs.checked == 'true' &&
-      (needs.scope.outputs.kikizake == 'true' || (needs.scope.outputs.ready == 'true' && (needs.scope.outputs.trials == 'true' || needs.scope.outputs.stages == 'true')))
+      (needs.scope.outputs.kikizake == 'true' || needs.scope.outputs.trials == 'true' || needs.scope.outputs.stages == 'true')
     runs-on: ubuntu-24.04
     # 題名の画面の前までに約 15 分、題名の画面に 1 本の上限 20 分と少し。
     timeout-minutes: 45
@@ -479,7 +479,7 @@ jobs:
           has: /usr/i686-w64-mingw32/include/windows.h
           packages: mingw-w64-i686-dev
       # 照合は sake_node.wasm を Node で動かすので、この機械の sake は体験版を動かす run だけが作る。
-      - if: needs.scope.outputs.ready == 'true' && (needs.scope.outputs.trials == 'true' || needs.scope.outputs.stages == 'true')
+      - if: needs.scope.outputs.trials == 'true' || needs.scope.outputs.stages == 'true'
         run: RUSTC_WRAPPER=sake-ci cargo build --release --locked -p sake-cli -p sake-trials
       - if: needs.scope.outputs.kikizake == 'true'
         run: rustup target add wasm32-unknown-unknown
@@ -491,25 +491,25 @@ jobs:
           SUITES: ${{ needs.scope.outputs.kikizake-suites }}
         run: sake-ci kikizake target/kikizake-src $SUITES
       - name: 継続ベンチ
-        if: "!cancelled() && needs.scope.outputs.ready == 'true' && needs.scope.outputs.chosen-trials != ''"
+        if: "!cancelled() && needs.scope.outputs.chosen-trials != ''"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CHOSEN: ${{ needs.scope.outputs.chosen-trials }}
         run: read -ra chosen <<< "$CHOSEN" && target/release/sake-trials bench "${chosen[@]}"
       - name: 実行器どうしの比較
         # 命令の実行を変えたときと毎朝だけ。PR と main の毎時の run は頭の 4 分の 1、毎朝と手で起動した run は全て。
-        if: "!cancelled() && needs.scope.outputs.ready == 'true' && needs.scope.outputs.chosen-trials != '' && needs.scope.outputs.cross == 'true'"
+        if: "!cancelled() && needs.scope.outputs.chosen-trials != '' && needs.scope.outputs.cross == 'true'"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CHOSEN: ${{ needs.scope.outputs.chosen-trials }}
           HEAD: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || github.event.schedule == '7 * * * *') && 4 || 1 }}
         run: read -ra chosen <<< "$CHOSEN" && target/release/sake-trials cross --head "$HEAD" "${chosen[@]}"
       - name: 題名の画面を動かす sake
-        if: "!cancelled() && needs.scope.outputs.ready == 'true' && needs.scope.outputs.chosen-stages != ''"
+        if: "!cancelled() && needs.scope.outputs.chosen-stages != ''"
         run: rustup target add wasm32-unknown-unknown && cargo build --release --locked -p sake-node --target wasm32-unknown-unknown
       - name: 題名の画面
         # 体験版ごとに Windows の記録と同じ題名の画面が出るかを、台帳 docs/trial-stages.tsv と照らす (毎朝と、台本か台帳を変えたとき)。
-        if: "!cancelled() && needs.scope.outputs.ready == 'true' && needs.scope.outputs.chosen-stages != ''"
+        if: "!cancelled() && needs.scope.outputs.chosen-stages != ''"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CHOSEN: ${{ needs.scope.outputs.chosen-stages }}
@@ -772,6 +772,10 @@ jobs:
       - run: rustup target add wasm32-unknown-unknown
       - name: sake-node の wasm32 の検査と clippy (ワークスペースの clippy はこの機械の部分だけを見る)
         run: CARGO_INCREMENTAL=1 CARGO_PROFILE_DEV_DEBUG=0 cargo clippy -p sake-node --target wasm32-unknown-unknown --locked -- -D warnings
+      # kikizake の照合は profile collate (opt-level 1) で作る。release で通る SIMD の計算が、この設定では LLVM の命令を選べずに
+      # 落ちる (PR 4123)。SIMD を使う crate をこの設定でも作る。
+      - name: SIMD の crate の profile collate
+        run: cargo build -p sake-raster --target wasm32-unknown-unknown --profile collate --locked
       - name: sake-node の wasm32 の release
         if: github.event_name != 'pull_request' || needs.scope.outputs.shipped == 'true'
         run: cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
@@ -860,7 +864,7 @@ jobs:
     # 置き場は 10 GB で、main の毎時の run ごとに 0.8 GB を残すと、よく使うもの (Flux の道具など) を追い出した。
     name: sake-windows
     needs: scope
-    if: github.event.action != 'closed' && needs.scope.outputs.ready == 'true' && needs.scope.outputs.sake-windows == 'true'
+    if: github.event.action != 'closed' && needs.scope.outputs.checked == 'true' && needs.scope.outputs.sake-windows == 'true'
     permissions:
       contents: read
       actions: read

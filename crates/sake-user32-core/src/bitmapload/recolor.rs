@@ -5,7 +5,7 @@
 //!   COLOR_3DFACE・COLOR_3DLIGHT にする。
 //! - LR_LOADTRANSPARENT は画素の並びの最初のバイト (下から上の DIB では左下) の、下位のビット数ぶんを番号とする色表の項目を
 //!   COLOR_WINDOW にする。LR_LOADMAP3DCOLORS も立っていれば COLOR_3DFACE にし、灰色の置き換えはしない。
-//! - 24 ビットの DIB はどちらの旗でも変わらない。
+//! - 16 (555)・24・32 ビット (BI_RGB) の DIB はどちらの旗でも変わらない。
 
 use sake_gdi32_core::packed::{Coding, Layout};
 
@@ -27,6 +27,8 @@ const COLOR_3DSHADOW: usize = 16;
 const COLOR_3DLIGHT: usize = 22;
 /// LR_LOADMAP3DCOLORS の置き換える灰色の明るさと、置き換える先の系の色。
 const GRAYS: [(u8, usize); 3] = [(128, COLOR_3DSHADOW), (192, COLOR_3DFACE), (223, COLOR_3DLIGHT)];
+/// BITMAPINFOHEADER の biCompression の位置 (BI_RGB は 0)。
+const COMPRESSION_AT: usize = 16;
 /// BITMAPCOREHEADER の大きさ (色表の項目が 3 バイト)。
 const CORE_HEADER: u8 = 12;
 
@@ -39,7 +41,7 @@ fn entry(index: usize) -> Option<[u8; 4]> {
 /// 旗 `flags` の通りに、詰めた DIB `bytes` (形は `layout`) の色表を置き換える。
 ///
 /// # Errors
-/// 測っていない形 (RLE、16・32 ビット、BITMAPCOREHEADER) と、色表の外の番号。
+/// 測っていない形 (RLE、555 でないマスクの色、BITMAPCOREHEADER) と、色表の外の番号。
 pub(super) fn recolor(bytes: &mut [u8], layout: &Layout, flags: u32) -> Result<(), User32Case> {
     let transparent = flags & LR_LOADTRANSPARENT != 0;
     let map = flags & LR_LOADMAP3DCOLORS != 0;
@@ -47,9 +49,10 @@ pub(super) fn recolor(bytes: &mut [u8], layout: &Layout, flags: u32) -> Result<(
         return Ok(());
     }
     let depth = match layout.coding {
-        Coding::Rgb24 => return Ok(()),
+        Coding::Rgb24 | Coding::Rgb32 => return Ok(()),
+        Coding::Fields16(_) if bytes.get(COMPRESSION_AT) == Some(&0) => return Ok(()),
         Coding::Indexed(depth) if bytes.first() != Some(&CORE_HEADER) => depth,
-        Coding::Indexed(_) | Coding::Rle8 | Coding::Rle4 | Coding::Fields16(_) | Coding::Rgb32 | Coding::Fields32(_) => return Err(User32Case::ModuleImageWithResources),
+        Coding::Indexed(_) | Coding::Rle8 | Coding::Rle4 | Coding::Fields16(_) | Coding::Fields32(_) => return Err(User32Case::ModuleImageWithResources),
     };
     let first = bytes.get(sake_num::host_len(layout.bits_at)).copied().ok_or(User32Case::UnreadableBitmapResource)?;
     let table = sake_num::host_len(layout.bits_at.saturating_sub(layout.palette_bytes()))..sake_num::host_len(layout.bits_at);

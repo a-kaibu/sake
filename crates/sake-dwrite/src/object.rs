@@ -1,5 +1,6 @@
 //! DirectWrite のオブジェクトの種類と面。参照の数は [`sake::win::ole32::shared::SharedObjects`] が数える。
 
+use sake_dwrite_core::analysis::numbers::rules::Digits;
 use sake_save::Save;
 pub(super) use sake_dwrite_core::unknown::ids::Face;
 use sake_dwrite_core::factory::system::Gathered;
@@ -62,7 +63,7 @@ pub(super) enum Kind {
     /// IDWriteRenderingParams。
     Params(Params),
     /// IDWriteNumberSubstitution。
-    Substitution,
+    Substitution(Digits),
     /// IDWriteTextAnalyzer から IDWriteTextAnalyzer2。
     Analyzer,
     /// IDWriteGdiInterop と IDWriteGdiInterop1。
@@ -138,7 +139,7 @@ pub(super) const fn interface(kind: &Kind, face: Face) -> &'static Interface {
         Kind::Layout(_) => (&layoutvtables::IDWRITETEXTLAYOUT4, &layoutvtables::IDWRITETEXTLAYOUT_UNKNOWN),
         Kind::Sign(_) => (&vtables::IDWRITEINLINEOBJECT, &vtables::IDWRITEINLINEOBJECT),
         Kind::Params(_) => (&vtables::IDWRITERENDERINGPARAMS3, &vtables::IDWRITERENDERINGPARAMS3),
-        Kind::Substitution => (&vtables::IDWRITENUMBERSUBSTITUTION, &vtables::IDWRITENUMBERSUBSTITUTION),
+        Kind::Substitution(_) => (&vtables::IDWRITENUMBERSUBSTITUTION, &vtables::IDWRITENUMBERSUBSTITUTION),
         Kind::Interop { .. } => (&interop::IDWRITEGDIINTEROP1, &interop::IDWRITEGDIINTEROP1),
         Kind::Fallback { .. } => (&fontvtables::IDWRITEFONTFALLBACK1, &fontvtables::IDWRITEFONTFALLBACK_UNKNOWN),
         Kind::Collection { .. } => (&fontvtables::IDWRITEFONTCOLLECTION3, &fontvtables::IDWRITEFONTCOLLECTION3),
