@@ -170,6 +170,60 @@ static const char UTF8_LATE[] = "\xEF\xBB\xBF\r\n[Main]\r\nName=\xC3\xA9\r\n";
 #define SIZE(text) (sizeof(text) - 1)
 #define WSIZE (sizeof(WIDE_INI) - 2)
 
+/* 値 "abcde"、鍵の一覧 "k\0q\0" の入れ物の大きさの境。 */
+static const char EDGE_INI[] = "[S]\r\nk=abcde\r\nq=\"5\"\r\n";
+static const char NAMES_INI[] = "[S]\r\nA=best\r\n?=mark\r\n";
+static const char JUNK_INI[] = "junk\r\nk=early\r\n[S]\r\na=1\r\n";
+static const char BIG_ENDIAN_INI[] = "\xFE\xFF\0[\0S\0]\0\r\0\n\0k\0=\0v\0\r\0\n";
+
+static void edges(void) {
+    static const char digits[] = "0123456789";
+    char label[3];
+    DWORD size;
+    put("edges\r\n");
+    fill(".\\g.ini", EDGE_INI, SIZE(EDGE_INI));
+    label[2] = 0;
+    for (size = 2; size <= 8; size++) {
+        label[0] = 'v';
+        label[1] = digits[size];
+        r(label, U("S"), U("k"), U("d"), size, U(".\\g.ini"));
+        a(label, "S", "k", size, ".\\g.ini");
+        label[0] = 'd';
+        r(label, U("S"), U("no"), U("abcde"), size, U(".\\g.ini"));
+        label[0] = 'k';
+        r(label, U("S"), NULL, U("d"), size, U(".\\g.ini"));
+        a(label, "S", NULL, size, ".\\g.ini");
+    }
+    n("quoted", U("S"), U("q"), 7, U(".\\g.ini"));
+
+    fill(".\\n.ini", NAMES_INI, SIZE(NAMES_INI));
+    r("full_a", U("S"), U("\xFF21"), U("d"), 20, U(".\\n.ini"));
+    r("macron_a", U("S"), U("\x0100"), U("d"), 20, U(".\\n.ini"));
+    r("kana_mark", U("S"), U("\x3042"), U("d"), 20, U(".\\n.ini"));
+    r("macron_section", U("\x015A"), U("A"), U("d"), 20, U(".\\n.ini"));
+    w("macron_replace", NAMES_INI, SIZE(NAMES_INI), U("S"), U("\x0100"), U("new"));
+    w("kana_replace", NAMES_INI, SIZE(NAMES_INI), U("S"), U("\x3042"), U("new"));
+
+    fill(".\\j.ini", JUNK_INI, SIZE(JUNK_INI));
+    r("junk_value", U("S"), U("a"), U("d"), 20, U(".\\j.ini"));
+    r("junk_sections", NULL, NULL, U("d"), 39, U(".\\j.ini"));
+    r("junk_empty", U(""), U("k"), U("d"), 20, U(".\\j.ini"));
+    w("junk_add", JUNK_INI, SIZE(JUNK_INI), U("S"), U("b"), U("2"));
+    w("junk_new", JUNK_INI, SIZE(JUNK_INI), U("T"), U("b"), U("2"));
+
+    fill(".\\b.ini", BIG_ENDIAN_INI, SIZE(BIG_ENDIAN_INI));
+    r("big_endian", U("S"), U("k"), U("d"), 20, U(".\\b.ini"));
+    r("big_endian_sections", NULL, NULL, U("d"), 39, U(".\\b.ini"));
+    w("big_endian_add", BIG_ENDIAN_INI, SIZE(BIG_ENDIAN_INI), U("S"), U("q"), U("\x3042"));
+
+    fill(".\\o.ini", "\xFF\xFE", 2);
+    r("bom_only_read", U("S"), U("k"), U("d"), 20, U(".\\o.ini"));
+    r("bom_only_sections", NULL, NULL, U("d"), 39, U(".\\o.ini"));
+    w("utf16_bare_end", "\xFF\xFE[\0S\0]\0", 8, U("S"), U("k"), U("v"));
+    w("utf16_delete", (const char *)WIDE_INI, WSIZE, U("Main"), NULL, NULL);
+    w("ansi_bare_end", "[S]", 3, U("S"), U("k"), U("v"));
+}
+
 static void reads(const char *kind, const WCHAR16 *file, const char *afile) {
     put(kind);
     put("\r\n");
@@ -223,6 +277,8 @@ void entry(void) {
     w("utf8_replace", UTF8_INI, SIZE(UTF8_INI), U("Two"), U("k"), U("\x00E9"));
     w("bom_only", "\xFF\xFE", 2, U("S"), U("k"), U("\x3042"));
     w("empty_file", "", 0, U("S"), U("k"), U("\x3042"));
+
+    edges();
 
     put("profilew: done\r\n");
     ExitProcess(0);
