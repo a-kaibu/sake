@@ -4,6 +4,7 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_linux_core::seccomp::{Instruction, Program, Verdict, MOST_INSTRUCTIONS};
+use sake_linux_core::status::HugePages;
 use sake_linux_core::userns::places::Asker;
 use sake_num::{Absent, OrAbsent as _};
 
@@ -126,6 +127,21 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     return Err(Errno::Invalid.into());
                 }
                 u64::from(self.thread.no_new_privileges)
+            }
+            // PR_SET_THP_DISABLE。
+            41 => {
+                if [third, fourth, fifth] != [0; 3] {
+                    return Err(Errno::Invalid.into());
+                }
+                self.process.huge_pages = if at == 0 { HugePages::Allowed } else { HugePages::Disabled };
+                0
+            }
+            // PR_GET_THP_DISABLE。
+            42 => {
+                if [at, third, fourth, fifth] != [0; 4] {
+                    return Err(Errno::Invalid.into());
+                }
+                u64::from(self.process.huge_pages == HugePages::Disabled)
             }
             _ => return Err(Failure::Unsupported(Case::ProcessControl)),
         };

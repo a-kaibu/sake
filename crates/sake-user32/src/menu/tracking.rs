@@ -42,7 +42,7 @@ const BAR_API: &str = "DefWindowProcA";
 /// WS_SYSMENU。
 const WS_SYSMENU: u32 = 0x0008_0000;
 /// WM_LBUTTONDBLCLK。
-const WM_LBUTTONDBLCLK: u32 = 0x0203;
+use sake_user32_core::wm::WM_LBUTTONDBLCLK;
 
 mod entry;
 pub use entry::APIS;
@@ -51,15 +51,9 @@ const API: &str = "TrackPopupMenu";
 
 /// MSGF_MENU。
 const MSGF_MENU: u32 = 2;
-use sake_user32_core::wm::WM_KEYDOWN;
-use sake_user32_core::wm::WM_KEYUP;
-use sake_user32_core::wm::WM_CHAR;
-use sake_user32_core::wm::WM_SYSKEYDOWN;
-use sake_user32_core::wm::WM_SYSKEYUP;
+use sake_user32_core::wm::{WM_KEYDOWN, WM_KEYUP, WM_CHAR, WM_SYSKEYDOWN, WM_SYSKEYUP};
 const WM_SYSCHAR: u32 = 0x0106;
-use sake_user32_core::wm::WM_MOUSEMOVE;
-const WM_LBUTTONDOWN: u32 = 0x0201;
-use sake_user32_core::wm::WM_LBUTTONUP;
+use sake_user32_core::wm::{WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP};
 /// 右と中のボタン、ホイールのメッセージ。
 const OTHER_BUTTONS: core::ops::RangeInclusive<u32> = 0x0204..=0x020E;
 const VK_RETURN: u32 = 0x0D;

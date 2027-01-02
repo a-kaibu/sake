@@ -10,6 +10,9 @@ use crate::tree::{Body, Magic, NodeId, Origin, Told};
 
 use super::{Allocation, DESCRIPTOR_LINK, Part, place, sought, stored, Whence};
 
+/// sysfs の値のファイルの大きさ。中身の長さによらず一ページ。
+const ATTRIBUTE_SIZE: u64 = 4096;
+
 impl<S: Store> Files<S> {
     /// 木の中のものの `stat`。
     pub(crate) fn show(&self, id: NodeId) -> Answer<Stat> {
@@ -22,6 +25,8 @@ impl<S: Store> Files<S> {
         let node = self.tree.node(id)?;
         if matches!(node.body, Body::Magic(Magic::Descriptor(_))) {
             stat.size = DESCRIPTOR_LINK;
+        } else if node.origin == Origin::System && matches!(node.body, Body::Told(..)) {
+            stat.size = ATTRIBUTE_SIZE;
         } else if let Origin::Descriptors(process) = node.origin {
             stat.size = len64(self.descriptor_count(process));
         }

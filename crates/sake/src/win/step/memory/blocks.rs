@@ -5,7 +5,6 @@ use sake_winapi::alloc::{Blocks, Collated, Dated};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Memory;
 use sake_winapi::step::Halt;
-use sake_winapi::word::Word;
 
 use super::stopped;
 use crate::guest::Va;
@@ -33,7 +32,7 @@ impl<D: DllState> Blocks for Ctx<'_, '_, D> {
     }
 
     fn take(&mut self, size: u32, zeroed: bool) -> Result<Option<u32>, Halt> {
-        let word = if self.view().is_wide() { Word::Wide } else { Word::Narrow };
+        let word = self.view().word();
         let (win, env) = self.whole();
         win.with_arena(env, API, word, |arena| arena.alloc(Which::Process, size, zeroed)).map_err(stopped)
     }

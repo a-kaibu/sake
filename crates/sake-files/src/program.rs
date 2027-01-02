@@ -5,7 +5,9 @@ mod namespaces;
 mod memory;
 pub use self::memory::AddressSpace;
 mod reveal;
+mod system;
 
+use crate::store::ContentId;
 #[cfg(flux)]
 use crate::Failure;
 use crate::{Answer, Files, Identity, Manner};
@@ -109,10 +111,21 @@ impl<S: Store> Files<S> {
     /// - 後: `path` は `contents` の内容の、権限 `mode` のファイル @test(sake-linux disk::tests::the_users_are_named)
     /// - 失敗: 変えうる self — 名前を作った後で断る
     pub fn supply(&mut self, path: &[u8], owner: Identity, mode: u16, contents: &[u8]) -> Answer<()> {
+        let content = self.supply_empty(path, owner, mode)?;
+        self.store.write(content, 0, contents).map_err(stored)
+    }
+
+    /// 始めから在る空のファイルを、権限を確かめずに置き、その内容の番号を返す。途中に無いディレクトリは、誰でもたどれるものを作る。
+    ///
+    /// # 契約
+    /// - 拒む: もう在れば `Refusal`、内容を作れなければその理由
+    /// - 後: `path` は権限 `mode` の空のファイルで、返すのはその内容の番号 @test(sake-linux disk::tests::the_users_are_named)
+    /// - 失敗: 変えうる self — 名前を作った後で断る
+    pub(crate) fn supply_empty(&mut self, path: &[u8], owner: Identity, mode: u16) -> Answer<ContentId> {
         let planted = self.tree.plant(&self.rules, path, NewBody::File, owner, owner, mode)?;
         let content = planted.node.content();
         self.store.create(content).map_err(stored)?;
-        self.store.write(content, 0, contents).map_err(stored)
+        Ok(content)
     }
 
     /// 始めから在る、`to` を指すシンボリックリンクを、権限を確かめずに置く。途中に無いディレクトリは、誰でもたどれるものを作る。
@@ -141,12 +154,14 @@ impl<S: Store> Files<S> {
             self.expose(name, NewBody::Told(told), (system, TOLD_RIGHTS), system)?;
         }
         self.show_settings(system)?;
+        self.expose(b"/proc/bus", NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
         self.expose(b"/proc/sysvipc", NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
         for (name, list) in [(&b"/proc/sysvipc/msg"[..], Ipc::Messages), (b"/proc/sysvipc/sem", Ipc::Semaphores), (b"/proc/sysvipc/shm", Ipc::Segments)] {
             self.expose(name, NewBody::Told(Told::Listed(list)), (system, TOLD_RIGHTS), system)?;
         }
         self.expose(b"/proc/net", NewBody::Link(b"self/net".as_slice().into()), (system, RIGHTS), system)?;
-        self.expose(b"/proc/mounts", NewBody::Link(b"self/mounts".as_slice().into()), (system, RIGHTS), system)
+        self.expose(b"/proc/mounts", NewBody::Link(b"self/mounts".as_slice().into()), (system, RIGHTS), system)?;
+        self.show_system(system)
     }
 
     /// 値を持つ設定を `/proc/sys` に置く。並びは付けたのが新しい順なので、Linux の名前の順と逆に置く。
@@ -230,7 +245,9 @@ impl<S: Store> Files<S> {
     /// `/proc` の下に一つ置く。
     pub(super) fn expose(&mut self, path: &[u8], body: NewBody, own: (Identity, u16), system: Identity) -> Answer<()> {
         let planted = self.tree.plant(&self.rules, path, body, system, own.0, own.1)?;
-        let origin = if path == b"/dev/shm" {
+        let origin = if path.starts_with(b"/sys") {
+            Origin::System
+        } else if path == b"/dev/shm" {
             Origin::Shared
         } else if path.starts_with(b"/proc/sys") {
             Origin::Settings

@@ -12,7 +12,6 @@ use sake_gdi32_core::objects;
 use sake_gdi32_core::tools::calls as brushes;
 use super::Hgdi;
 use sake::win::step::Guest;
-use sake_kernel32_core::word::Word;
 use sake_gdi32_core::dc::{Dcs, Value};
 use sake_gdi32_core::dc::calls;
 use sake_gdi32_core::dc::small;
@@ -85,7 +84,7 @@ fn origin<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> calls::Origin<'a> {
 
 /// 円弧の向きを置く関数の借りる状態。
 fn arcs<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> calls::Arcs<'a> {
-    let width = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    let width = ctx.view().word();
     calls::Arcs { dcs: ctx.dll_mut(), width }
 }
 

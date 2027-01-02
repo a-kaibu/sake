@@ -15,8 +15,11 @@ use crate::links::{Chain, Claim};
 
 mod moves;
 mod parked;
-pub(crate) use self::parked::{Image, Kept};
+mod stored;
+pub(crate) use self::parked::{Image, Kept, PAGE_LEN};
+pub(crate) use self::stored::Record;
 use self::parked::{Pages, Parked};
+use self::stored::Stored;
 
 /// ブロックの module を読み込み、つなぎの表に置く実行器 (番地の型 `A` の他は、CPU によらない部分)。
 pub trait Loader<A> {
@@ -128,13 +131,15 @@ pub(crate) struct Shelf<E, M, A, P, T> {
     parked: Parked<A, M, T>,
     /// 置いたブロックと [`Shelf::parked`] のブロックが分け合う、頁の内容。
     pages: Pages<P>,
+    /// 前の実行で保存した、module を読み込んでいないブロック。
+    pub(crate) stored: Stored<A, T>,
 }
 
 impl<E, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E, M, A, P, T> {
     /// # 契約
     /// - 後: 実行器 `engine` で、上限 `limits` の、何も置いていない置き場 @test(every_run_matches_the_reference_from_cold_to_optimized)
     pub(crate) const fn new(engine: E, limits: Limits) -> Shelf<E, M, A, P, T> {
-        Shelf { engine, blocks: Cache::new(limits), space: None, chain: Chain::new(), cold: Cold::new(), stats: Stats::ZERO, parked: Parked::new(), pages: Pages::new() }
+        Shelf { engine, blocks: Cache::new(limits), space: None, chain: Chain::new(), cold: Cold::new(), stats: Stats::ZERO, parked: Parked::new(), pages: Pages::new(), stored: Stored::new() }
     }
 }
 
@@ -271,12 +276,8 @@ impl<E: Loader<A, Module = M>, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E
     /// - 失敗: 変えうる bus, meter, self.blocks, self.chain, self.cold, self.engine, self.stats — 上限で空にした置き場と実行器の失敗の理由
     pub(crate) fn load<B: Backing<A, P>, R: Meter + ?Sized>(&mut self, bus: &mut B, batch: Vec<T>, gate: Option<Gate<A>>, meter: &mut R) -> Result<bool, E::Error> {
         let wasm: Vec<&[u8]> = batch.iter().map(Placed::wasm).collect();
-        let Some(packed) = crate::batch::Batch::of(&wasm) else { return Ok(false) };
-        self.make_room(bus, packed.bytes().len(), meter);
-        let open = meter.enter(Frame::Phase(Phase::Instantiate));
-        let modules = self.engine.instantiate(&packed);
-        meter.leave(open);
-        let mut modules = modules?.into_iter();
+        let Some(modules) = self.instantiated(bus, &wasm, meter)? else { return Ok(false) };
+        let mut modules = modules.into_iter();
         let mut first = None;
         for content in batch {
             let Some(module) = modules.next() else { break };

@@ -18,18 +18,37 @@ use sake_winapi::word::TRUE;
 
 use crate::cases::User32Case;
 
-/// 取り出すメッセージのフックの種類。
-const WH_GETMESSAGE: i32 = 3;
+/// 掛けられるフックの種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Kind {
+    /// WH_GETMESSAGE: 取り出したメッセージを見る。
+    Fetched,
+    /// WH_CALLWNDPROC: 手続きへ送るメッセージを見る。sake が送るものだけで、IME などの実機が自分で作るウィンドウ宛ては無い。
+    Sent,
+}
+
+impl Kind {
+    /// idHook が `number` の種類。
+    const fn numbered(number: i32) -> Option<Kind> {
+        match number {
+            3 => Some(Kind::Fetched),
+            4 => Some(Kind::Sent),
+            _ => None,
+        }
+    }
+}
 /// 種類の番号の範囲 (WH_MSGFILTER から WH_MOUSE_LL まで)。
 const KINDS: core::ops::RangeInclusive<i32> = -1..=14;
 /// 最初に渡すハンドル。
 const FIRST: u32 = 0x0001_0001;
 
-/// 掛けた一つの WH_GETMESSAGE のフック。
+/// 掛けた一つのフック。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Hook {
     /// 掛けたスレッド。
     pub thread: ThreadId,
+    /// 種類。
+    pub kind: Kind,
     /// 関数の番地。
     pub function: u32,
 }
@@ -41,20 +60,20 @@ pub struct Hooks {
     installed: BTreeMap<u32, Hook>,
     /// これまでに渡したハンドルの数。
     handed: u32,
-    /// スレッドごとの、呼んでいる途中のフックのハンドル (入れ子の順)。
-    running: BTreeMap<ThreadId, Vec<u32>>,
+    /// スレッドごとの、呼んでいる途中のフックのハンドルと種類 (入れ子の順)。外した後も次のフックが分かる。
+    running: BTreeMap<ThreadId, Vec<(u32, Kind)>>,
 }
 
 impl Hooks {
-    /// スレッド `thread` の、ハンドル `below` より前に掛けたフックのうち、最後に掛けたもの。
+    /// スレッド `thread` の種類 `kind` の、ハンドル `below` より前に掛けたフックのうち、最後に掛けたもの。
     ///
     /// # 契約
     /// - 後: 上の通り。無ければ `None` @test(the_latest_hook_of_a_thread_comes_first)
     #[must_use]
-    pub fn latest(&self, thread: ThreadId, below: Option<u32>) -> Option<(u32, Hook)> {
+    pub fn latest(&self, (thread, kind): (ThreadId, Kind), below: Option<u32>) -> Option<(u32, Hook)> {
         let mut found = None;
         for (handle, hook) in &self.installed {
-            if hook.thread == thread && below.is_none_or(|below| *handle < below) {
+            if hook.thread == thread && hook.kind == kind && below.is_none_or(|below| *handle < below) {
                 found = Some((*handle, *hook));
             }
         }
@@ -64,7 +83,7 @@ impl Hooks {
     /// スレッド `thread` に、取り出しのフックがあるか。
     #[must_use]
     pub fn fetches(&self, thread: ThreadId) -> bool {
-        self.latest(thread, None).is_some()
+        self.latest((thread, Kind::Fetched), None).is_some()
     }
 
     /// フック `hook` を掛けて、ハンドルを返す。ハンドルが尽きれば `None`。
@@ -79,8 +98,8 @@ impl Hooks {
     }
 
     /// フック `handle` を呼び始めた。
-    pub fn enter(&mut self, thread: ThreadId, handle: u32) {
-        self.running.entry(thread).or_default().push(handle);
+    pub fn enter(&mut self, thread: ThreadId, (handle, hook): (u32, Hook)) {
+        self.running.entry(thread).or_default().push((handle, hook.kind));
     }
 
     /// 最後に呼び始めたフックが戻った。
@@ -96,8 +115,8 @@ impl Hooks {
     /// - 後: 上の通り @test(the_next_hook_is_the_one_installed_before)
     #[must_use]
     pub fn next(&self, thread: ThreadId) -> Option<(u32, Hook)> {
-        let current = self.running.get(&thread)?.last().copied()?;
-        self.latest(thread, Some(current))
+        let (current, kind) = self.running.get(&thread)?.last().copied()?;
+        self.latest((thread, kind), Some(current))
     }
 
     /// 終わったスレッド `thread` のフックを忘れる。
@@ -128,7 +147,7 @@ fn refused(case: User32Case) -> Halt {
 ///
 /// # Errors
 ///
-/// 関数も種類も正しくない、WH_GETMESSAGE の他の種類、全てのスレッド、呼んだスレッドの他に掛ける、ハンドルが尽きた。
+/// 関数も種類も正しくない、WH_GETMESSAGE と WH_CALLWNDPROC の他の種類、全てのスレッド、呼んだスレッドの他に掛ける、ハンドルが尽きた。
 ///
 /// # 契約
 /// - 後: 関数が NULL なら ERROR_INVALID_FILTER_PROC、範囲の外の種類は ERROR_INVALID_HOOK_FILTER、モジュール無しで全てのスレッドは ERROR_HOOK_NEEDS_HMOD、無いスレッドは ERROR_INVALID_PARAMETER で NULL。他はハンドル @test(only_a_message_hook_on_the_calling_thread_installs) @test(sake::guests hookown::the_default_host_matches_windows) @test(sake::guests hookw::the_default_host_matches_windows)
@@ -151,10 +170,8 @@ pub fn set_windows_hook_ex(view: Hooking<'_>, (kind, function, module, id): (Num
         None if view.foreign => return Err(refused(User32Case::HookOtherThread)),
         None => return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0)),
     }
-    if kind != WH_GETMESSAGE {
-        return Err(refused(User32Case::HookKind));
-    }
-    let handle = view.hooks.install(Hook { thread: view.thread, function }).ok_or(refused(User32Case::HookHandlesExhausted))?;
+    let Some(kind) = Kind::numbered(kind) else { return Err(refused(User32Case::HookKind)) };
+    let handle = view.hooks.install(Hook { thread: view.thread, kind, function }).ok_or(refused(User32Case::HookHandlesExhausted))?;
     Ok(Answer::new(handle))
 }
 
@@ -214,7 +231,7 @@ impl Operation for CallNextHook {
 
     fn start(view: Hooking<'_>, (_, code, wparam, lparam): Self::Args) -> Result<Step<CallHook, ()>, Halt> {
         let Some((handle, hook)) = view.hooks.next(view.thread) else { return Ok(Step::Done(Answer::new(0))) };
-        view.hooks.enter(view.thread, handle);
+        view.hooks.enter(view.thread, (handle, hook));
         Ok(Step::Ask(CallHook { function: hook.function, code: next_code(code), wparam: wparam.0, lparam: lparam.0 }, ()))
     }
 

@@ -44,11 +44,11 @@ proptest! {
     #[test]
     fn settings_follow_the_written_values(fraction in -0.5_f32..1.5, sampling in 0_u32..8) {
         let mut bag = Bag::new(Container::Jpeg);
-        let plain = bag.settings().ok();
+        let plain = Some(bag.settings());
         prop_assert_eq!(plain, Some(Ok(Settings::default())));
         bag.write(&wide("ImageQuality"), 4, fraction.to_bits()).ok();
         bag.write(&wide("JpegYCrCbSubsampling"), 17, sampling).ok();
-        let settings = bag.settings().ok().ok_or_else(|| TestCaseError::fail("halted"))?;
+        let settings = bag.settings();
         match Quality::from_fraction(fraction) {
             None => prop_assert_eq!(settings, Err(Refusal::ValueOutOfRange)),
             Some(_) if sampling > 4 => prop_assert_eq!(settings, Err(Refusal::InvalidArgument)),

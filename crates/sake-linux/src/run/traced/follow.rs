@@ -2,7 +2,7 @@
 
 use sake_linux_core::pidns::Shown;
 use sake_linux_core::userns::Global;
-use sake_linux_core::ptrace::{Birth, Event, Stop};
+use sake_linux_core::ptrace::{Birth, Event, Happening, Stop};
 
 use crate::calls::{Kind, Sharing, Spawn};
 use crate::end::{End, Signal};
@@ -24,14 +24,14 @@ impl<M: Machine> Processes<M> {
     ///
     /// # 契約
     /// - 後: 旗の知らせがあれば親は出来事で止まり、vfork なら子がメモリを手放すまで待つ @test(ptrace_behaves_like_linux)
-    pub(in crate::run) fn follow(task: &mut Task<M::Cpu>, spawn: Spawn, (child, seen): (u32, u32)) -> Result<Step, End> {
+    pub(in crate::run) fn follow(&self, task: &mut Task<M::Cpu>, spawn: Spawn, (child, seen): (u32, u32)) -> Result<Step, End> {
         let Some(tracee) = task.own.trace else { return Err(crate::end::state("追われていないスレッドの子を追う")) };
         let birth = birth(spawn);
         // (出来事で止まる間のレジスタは、まだ呼び出しの中)
         Self::debuggee(&mut task.placed.cpu)?.enter_call();
-        task.own.answering = Some(Answering { value: seen.into(), vfork: birth.vfork, suspended: true });
+        task.own.answering = Some(Answering { value: seen.into(), vfork: birth.vfork.then_some(child), suspended: true });
         match tracee.options().follows(birth).report {
-            Some(event) => Self::trace_stop(task, Stop::Happened(event, child)),
+            Some(born) => Self::trace_stop(task, Stop::Happened(Happening::Born(born, self.pids.view(tracee.tracer()).shown(child)))),
             None => Ok(Step::Again),
         }
     }
@@ -59,15 +59,14 @@ impl<M: Machine> Processes<M> {
     /// 知らせの後で戻す答えがあれば、vfork の子を待ってから戻す。`Some` なら、この一歩はそれで終わり。
     pub(super) fn answer_told(&self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>) -> Result<Option<Step>, End> {
         let Some(answering) = task.own.answering else { return Ok(None) };
-        if answering.vfork {
+        if let Some(child) = answering.vfork {
             if self.awaits(task.thread) {
                 return Ok(Some(Step::Suspend));
             }
-            task.own.answering = Some(Answering { vfork: false, ..answering });
-            // (子の番号は、答えと同じ)
-            if task.own.trace.is_some_and(|tracee| tracee.options().events.wants(Event::VforkDone)) {
-                let child = sake_cpu::alu::low32(answering.value);
-                return Self::trace_stop(task, Stop::Happened(Event::VforkDone, child)).map(Some);
+            task.own.answering = Some(Answering { vfork: None, ..answering });
+            if let Some(tracee) = task.own.trace.filter(|tracee| tracee.options().events.wants(Event::VforkDone)) {
+                let done = Happening::VforkDone(self.pids.view(tracee.tracer()).shown(child));
+                return Self::trace_stop(task, Stop::Happened(done)).map(Some);
             }
         }
         task.own.answering = None;
@@ -83,15 +82,16 @@ impl<M: Machine> Processes<M> {
     ///
     /// # 契約
     /// - 後: TRACEEXEC があれば出来事で止まり、無ければ PTRACE_SEIZE でない相手に SIGTRAP が残る @test(ptrace_behaves_like_linux)
-    pub(in crate::run) fn trace_executed(task: &mut Task<M::Cpu>, (former, own): (u32, Shown)) -> Result<Option<Stop>, End> {
+    pub(in crate::run) fn trace_executed(&self, task: &mut Task<M::Cpu>, (former, own): (u32, Shown)) -> Result<Option<Stop>, End> {
         let Some(tracee) = task.own.trace else { return Ok(None) };
         let debuggee = Self::debuggee(&mut task.placed.cpu)?;
         debuggee.executed();
         if tracee.options().events.wants(Event::Exec) {
             debuggee.enter_call();
             // (新しいプログラムの空間は、止まっていない)
-            task.own.answering = Some(Answering { value: 0, vfork: false, suspended: false });
-            return Ok(Some(Stop::Happened(Event::Exec, former)));
+            task.own.answering = Some(Answering { value: 0, vfork: None, suspended: false });
+            let former = self.pids.view(tracee.tracer()).shown(former);
+            return Ok(Some(Stop::Happened(Happening::Exec(former))));
         }
         if !tracee.seized() {
             let cause = Cause::Sent { process: own, user: task.own.user() };

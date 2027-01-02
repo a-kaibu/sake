@@ -1,5 +1,6 @@
 //! 知らせる順は、本物の Linux の inotify で測った順。
 
+use crate::Links;
 use super::{Entry, Notice};
 use crate::store::InMemory;
 use crate::tests::files;
@@ -106,7 +107,7 @@ fn renaming_over_a_name_tells_the_replaced_last() {
     told(&mut files);
     files.rename(Path::here(b"p"), Path::here(b"q"), Replace::Over).unwrap();
     assert_eq!(told(&mut files), ["MovedFrom p", "MovedTo q", "Attributes", "Moved", "Destroyed"]);
-    files.link(Path::here(b"q"), false, Path::here(b"r")).unwrap();
+    files.link(Path::here(b"q"), Links::Keep, Path::here(b"r")).unwrap();
     assert_eq!(told(&mut files), ["Attributes", "Created r"]);
     files.rename(Path::here(b"q"), Path::here(b"r"), Replace::Over).unwrap();
     assert!(told(&mut files).is_empty(), "同じものの名前どうしは何もしない");
@@ -118,7 +119,7 @@ fn changes_to_what_a_name_shows_are_told_under_the_name() {
     files.make_node(Path::here(b"f"), crate::Special::File, 0o644).unwrap();
     told(&mut files);
     files.set_mode(Path::here(b"f"), 0o600).unwrap();
-    files.set_owner(Path::here(b"f"), true, Ownership { user: Some(1000), group: None }).unwrap();
+    files.set_owner(Path::here(b"f"), Links::Follow, Ownership { user: Some(1000), group: None }).unwrap();
     files.resize(Path::here(b"f"), 0).unwrap();
     assert_eq!(told(&mut files), ["Attributes f", "Attributes f", "Modified f"]);
 }
@@ -130,7 +131,7 @@ fn setting_times_tells_what_was_asked() {
     told(&mut files);
     let at = Stamp::At(Time { seconds: 5, nanos: 0 });
     for (accessed, modified) in [(Stamp::Now, Stamp::Now), (at, Stamp::Keep), (Stamp::Keep, at), (Stamp::Keep, Stamp::Keep)] {
-        files.touch(Path::here(b"f"), true, Touch { accessed, modified }).unwrap();
+        files.touch(Path::here(b"f"), Links::Follow, Touch { accessed, modified }).unwrap();
     }
     assert_eq!(told(&mut files), ["Attributes f", "Accessed f", "Modified f"]);
 }
@@ -152,15 +153,15 @@ fn a_notifier_is_readable_when_filled() {
 fn only_a_readable_file_is_watched() {
     let mut files = files();
     files.make_node(Path::here(b"f"), crate::Special::File, 0).unwrap();
-    assert_eq!(files.watchable_file(Path::here(b"f"), Sought { follow: true, only_directory: false }), Err(Refusal::Denied.into()));
-    assert_eq!(files.watchable_file(Path::here(b"f"), Sought { follow: true, only_directory: true }), Err(Refusal::NotDirectory.into()));
+    assert_eq!(files.watchable_file(Path::here(b"f"), Sought { follow: Links::Follow, only_directory: false }), Err(Refusal::Denied.into()));
+    assert_eq!(files.watchable_file(Path::here(b"f"), Sought { follow: Links::Follow, only_directory: true }), Err(Refusal::NotDirectory.into()));
     files.make_directory(Path::here(b"d"), 0o755).unwrap();
-    assert!(files.watchable_file(Path::here(b"d"), Sought { follow: true, only_directory: true }).is_ok());
+    assert!(files.watchable_file(Path::here(b"d"), Sought { follow: Links::Follow, only_directory: true }).is_ok());
 }
 
 proptest::proptest! {
     #[test]
-    fn a_watch_needs_the_right_to_read(mode in 0_u16..0o1000, only_directory: bool, directory: bool, follow: bool) {
+    fn a_watch_needs_the_right_to_read(mode in 0_u16..0o1000, only_directory: bool, directory: bool, follow in proptest::sample::select(vec![Links::Follow, Links::Keep])) {
         let mut files = files();
         if directory {
             files.make_directory(Path::here(b"f"), mode).unwrap();

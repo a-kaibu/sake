@@ -8,6 +8,8 @@ IMPORT void WINAPI HidD_GetHidGuid(DWORD *guid);
 IMPORT BOOL WINAPI WinHttpGetIEProxyConfigForCurrentUser(void *config);
 IMPORT long WINAPI GetDpiForMonitor(void *monitor, int kind, DWORD *x, DWORD *y);
 IMPORT long WINAPI AppPolicyGetThreadInitializationType(void *token, DWORD *policy);
+IMPORT long WINAPI AppPolicyGetWindowingModel(void *token, DWORD *policy);
+IMPORT long WINAPI AppPolicyGetShowDeveloperDiagnostic(void *token, DWORD *policy);
 IMPORT void *WINAPI DrawDibOpen(void);
 IMPORT BOOL WINAPI DrawDibClose(void *draw);
 IMPORT BOOL WINAPI DrawDibDraw(void *draw, void *dc, int x, int y, int width, int height, const void *header, const void *bits, int source_x, int source_y, int source_width, int source_height, DWORD flags);
@@ -46,6 +48,10 @@ static void devices(void) {
     result("policy", (DWORD)AppPolicyGetThreadInitializationType((void *)(__INTPTR_TYPE__)-6, &kind));
     line("policy.kind ", kind);
     result("policy.null", (DWORD)AppPolicyGetThreadInitializationType(NULL, &kind));
+    result("windowing", (DWORD)AppPolicyGetWindowingModel((void *)(__INTPTR_TYPE__)-4, &kind));
+    line("windowing.kind ", kind);
+    result("diagnostic", (DWORD)AppPolicyGetShowDeveloperDiagnostic((void *)(__INTPTR_TYPE__)-4, &kind));
+    line("diagnostic.kind ", kind);
 }
 
 static void drawing(void) {

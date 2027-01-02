@@ -82,7 +82,7 @@ pub static APIS: [Api; 60] = [
 
 impl Carry<Shlwapi> for Probe {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Shlwapi>, keep: Keep<N>) -> Result<Carried<Self::Reply, N>, End> {
-        let seen = match needs::file_look(ctx, self.api, self.name, self.wide)? {
+        let seen = match needs::file_look(ctx, self.api, self.name, self.text)? {
             Looked::There(seen) => Ok(seen.attributes),
             Looked::Fail(error) => Err(error),
             Looked::Raise(_) => return Err(state("読めると確かめた名前を読めない")),

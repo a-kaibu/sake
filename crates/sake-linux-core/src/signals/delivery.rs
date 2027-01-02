@@ -32,7 +32,7 @@ impl Signals {
 
     /// シグナル `signal` の動作。捨てるものは `None`。
     fn disposed(process: &ProcessSignals, signal: Signal, cause: Cause) -> Option<Due> {
-        if process.ignores(signal) {
+        if process.ignores(signal) || process.shields(signal) {
             return None;
         }
         Some(match (process.disposition(signal).handler, signal.default_action()) {
@@ -78,7 +78,7 @@ impl Signals {
     pub fn take_stop(&mut self, process: &mut ProcessSignals) -> Option<Signal> {
         let (queue, index, signal) = self.next(process)?;
         // (追われていれば、待つ呼び出しを中断して知らせる)
-        if self.traced || !process.defaults(signal) || signal.default_action() != DefaultAction::Stops {
+        if self.traced || !process.defaults(signal) || process.shields(signal) || signal.default_action() != DefaultAction::Stops {
             return None;
         }
         self.take(process, queue, index);
@@ -95,7 +95,7 @@ impl Signals {
         if self.trap.is_some() {
             return Some(true);
         }
-        let takes = |signal| !self.blocks(signal) && (self.traced || !process.ignores(signal));
+        let takes = |signal| !self.blocks(signal) && (self.traced || !process.ignores(signal) && !process.shields(signal));
         let first = Self::first(&self.pending, takes).or_else(|| Self::first(&process.pending, |signal| takes(signal) && self.shares(signal)));
         first.map(|(_, waiting)| process.disposition(waiting.signal).flags & RESTARTS != 0)
     }

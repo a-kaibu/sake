@@ -42,14 +42,24 @@ pub fn mix_of(canvas: &dyn Canvas, source: &Target, target: &Target) -> Result<M
 /// # Errors
 ///
 /// 面の外の矩形、読めない帯、[`Conversion::mixed`] の誤り。
-pub fn source_pixels(canvas: &mut dyn Canvas, guest: &mut Guest<'_>, source: &Pixels, from: Area, (dest, mix, placing): (&Pixels, Mix, Placing)) -> Result<Vec<u32>, Halt> {
+pub fn source_pixels(canvas: &mut dyn Canvas, guest: &mut Guest<'_>, source: &Pixels, from: Area, to: (&Pixels, Mix, Placing)) -> Result<Vec<u32>, Halt> {
+    source_pixels_into(canvas, guest, source, from, to, Vec::new())
+}
+
+/// [`source_pixels`] と同じ画素を、前の転送で使った置き場 `pixels` (中身は捨てる) に置いて返す。
+///
+/// # Errors
+///
+/// [`source_pixels`] の誤り。
+pub fn source_pixels_into(canvas: &mut dyn Canvas, guest: &mut Guest<'_>, source: &Pixels, from: Area, (dest, mix, placing): (&Pixels, Mix, Placing), mut pixels: Vec<u32>) -> Result<Vec<u32>, Halt> {
     let band = band_of(source, from)?;
     let coord = |value: i64| u32::try_from(value).map_err(|_| broken("面の外の画素"));
     let (left, right) = (coord(from.left)?, coord(from.right)?);
     let mut conversion = Conversion::new(source, dest, placing);
     let mut row = Vec::new();
     let count = usize::try_from(cells(from)).map_err(|_| broken("面の外の画素"))?;
-    let mut pixels = Vec::with_capacity(count);
+    pixels.clear();
+    pixels.reserve(count);
     if let Pixels::Device { bitmap, layout, .. } = source {
         // 装置のビットマップは画素の色の並びなので、帯のバイトにせずに直に読む。
         let Some(Bitmap::Device(device)) = canvas.bitmap(*bitmap) else { return Err(broken("装置のビットマップが無い")) };

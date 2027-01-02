@@ -1,6 +1,7 @@
 //! 整数の頂点の多角形の走査。辺の x は、交点を毎行求めるのではなく、X11 と同じ整数の増分で進む
 //! (kikizake の GDI.RGN.POLYSCAN)。
 
+use sake_geom::FillRule;
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use std::ops::Range;
@@ -60,32 +61,12 @@ fn insert(edges: &mut Vec<Edge>, edge: Edge) {
     edges.insert(at, edge);
 }
 
-/// 辺の間の区間。偶奇なら順に二つずつ、`winding` なら向きの和が 0 でない間。
-fn between(edges: &[Edge], winding: bool) -> Vec<(i64, i64)> {
-    if !winding {
-        return edges.as_chunks::<2>().0.iter().map(|[left, right]| (left.x, right.x)).collect();
-    }
-    let mut spans = Vec::new();
-    let mut depth = 0i64;
-    let mut start = 0;
-    for edge in edges {
-        if depth == 0 {
-            start = edge.x;
-        }
-        depth = depth.saturating_add(if edge.down { 1 } else { -1 });
-        if depth == 0 {
-            spans.push((start, edge.x));
-        }
-    }
-    spans
-}
-
 /// 多角形 `loops` の、`rows` の中の行ごとの区間。最後の頂点は最初の頂点へ繋がる。
 ///
 /// # 契約
 /// - 後: 行 y の区間は、y を上端以上下端未満に含む辺の x の間 @test(convex_rows_lie_between_the_exact_edges) @test(sake::guests gdipoly::the_default_host_matches_windows)
 #[must_use]
-pub fn rows<P: AsRef<[(i64, i64)]>>(loops: &[P], winding: bool, rows: Range<i64>) -> Rows {
+pub fn rows<P: AsRef<[(i64, i64)]>>(loops: &[P], rule: FillRule, rows: Range<i64>) -> Rows {
     let mut entering: BTreeMap<i64, Vec<Edge>> = BTreeMap::new();
     for corners in loops.iter().map(AsRef::as_ref) {
         let before = corners.last().into_iter().chain(corners);
@@ -112,7 +93,7 @@ pub fn rows<P: AsRef<[(i64, i64)]>>(loops: &[P], winding: bool, rows: Range<i64>
             insert(&mut active, edge);
         }
         if y >= rows.start {
-            let spans = joined(between(&active, winding));
+            let spans = joined(rule.spans(active.iter().map(|edge| (edge.x, if edge.down { 1 } else { -1 }))));
             if !spans.is_empty() {
                 out.push((y, spans));
             }
@@ -188,8 +169,8 @@ fn lowest<P: AsRef<[(i64, i64)]>>(loops: &[P]) -> i64 {
 /// # 契約
 /// - 後: 軸に沿った四角形はその矩形、他は [`rows`] の区間の領域 @test(only_general_figures_reach_their_lowest_corner)
 #[must_use]
-pub fn region(corners: &[(i32, i32)], winding: bool) -> Held {
-    regions(&[corners], winding)
+pub fn region(corners: &[(i32, i32)], rule: FillRule) -> Held {
+    regions(&[corners], rule)
 }
 
 /// CreatePolyPolygonRgn の領域: 多角形 `loops` を一つの図形として塗る。
@@ -197,10 +178,10 @@ pub fn region(corners: &[(i32, i32)], winding: bool) -> Held {
 /// # 契約
 /// - 後: 軸に沿った四角形一つならその矩形、他は [`rows`] の区間の領域 @test(only_general_figures_reach_their_lowest_corner) @test(sake::guests rgnpoly::the_default_host_matches_windows)
 #[must_use]
-pub fn regions<P: AsRef<[(i32, i32)]>>(loops: &[P], winding: bool) -> Held {
+pub fn regions<P: AsRef<[(i32, i32)]>>(loops: &[P], rule: FillRule) -> Held {
     let wide = |corners: &P| corners.as_ref().iter().map(|&(x, y)| (i64::from(x), i64::from(y))).collect();
     let loops: Vec<Vec<(i64, i64)>> = loops.iter().map(wide).collect();
-    loops_region(&loops, winding)
+    loops_region(&loops, rule)
 }
 
 /// 画素の点の図形 `loops` を合わせた領域。
@@ -208,13 +189,13 @@ pub fn regions<P: AsRef<[(i32, i32)]>>(loops: &[P], winding: bool) -> Held {
 /// # 契約
 /// - 後: 軸に沿った四角形一つならその矩形、他は [`rows`] の区間の領域 @test(only_general_figures_reach_their_lowest_corner) @test(sake::guests pathfill::the_default_host_matches_windows)
 #[must_use]
-pub(super) fn loops_region<P: AsRef<[(i64, i64)]>>(loops: &[P], winding: bool) -> Held {
+pub(super) fn loops_region<P: AsRef<[(i64, i64)]>>(loops: &[P], rule: FillRule) -> Held {
     if let [corners] = loops
         && let Some(area) = rectangle(corners.as_ref())
     {
         return Region::rect(area).into();
     }
-    figure_region(loops, &rows(loops, winding, i64::MIN..i64::from(i32::MAX)), lowest(loops))
+    figure_region(loops, &rows(loops, rule, i64::MIN..i64::from(i32::MAX)), lowest(loops))
 }
 
 /// 28.4 の点の図形 `loops` を合わせた領域。
@@ -222,8 +203,8 @@ pub(super) fn loops_region<P: AsRef<[(i64, i64)]>>(loops: &[P], winding: bool) -
 /// # 契約
 /// - 後: [`scan::polygon_rows`] の区間の領域 @test(sake::guests pathfill::the_default_host_matches_windows)
 #[must_use]
-pub(super) fn fixed_region<P: AsRef<[(i64, i64)]>>(loops: &[P], winding: bool) -> Held {
-    figure_region(loops, &scan::polygon_rows(loops, winding, i64::MIN..i64::from(i32::MAX)), ceil_div(lowest(loops), 16))
+pub(super) fn fixed_region<P: AsRef<[(i64, i64)]>>(loops: &[P], rule: FillRule) -> Held {
+    figure_region(loops, &scan::polygon_rows(loops, rule, i64::MIN..i64::from(i32::MAX)), ceil_div(lowest(loops), 16))
 }
 
 #[cfg(test)]

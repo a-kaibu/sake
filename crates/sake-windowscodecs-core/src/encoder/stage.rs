@@ -6,7 +6,8 @@ use sake_save::Save;
 
 use crate::refusal::Refusal;
 
-use super::{Chosen, Pixel};
+use super::Chosen;
+use super::bmp::Heading;
 use super::options::Settings;
 
 /// 行を受け取りながらファイルにする書き手。
@@ -127,13 +128,13 @@ impl Stage {
 }
 
 impl Draft {
-    /// V5 の見出しを頼んだ 32bppBGRA の BMP か。
+    /// BMP の見出しの版。
     ///
     /// # 契約
-    /// - 後: 設定と形式の両方がそろう時だけ真 @test(only_a_bgra_bitmap_widens_its_header)
+    /// - 後: 設定を真にした時だけ V5 @test(only_a_bgra_bitmap_widens_its_header)
     #[must_use]
-    pub const fn widened(&self) -> bool {
-        self.settings.v5 && matches!(self.pixel, Some(Chosen::Bmp(Pixel::Bgra32)))
+    pub const fn heading(&self) -> Heading {
+        if self.settings.v5 { Heading::V5 } else { Heading::Info }
     }
 
     /// 次の行が、PNG の書き始めか。書き始めは最後のエラーを変える。

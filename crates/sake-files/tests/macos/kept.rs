@@ -1,5 +1,6 @@
 //! 中身・ディレクトリ・穴の扱い。
 
+use sake_files::Links;
 use super::*;
 
 #[test]
@@ -9,11 +10,11 @@ pub(super) fn a_directory_is_entered_through_its_descriptor() {
     let fd = open(&mut files, "a", 0x10_0000, 0).unwrap();
     files.enter_open(fd).unwrap();
     files.make_directory(Path::here(b"b"), 0o755).unwrap();
-    assert!(files.stat(Path::here(b"/a/b"), false).is_ok());
+    assert!(files.stat(Path::here(b"/a/b"), Links::Keep).is_ok());
     // 開いてあるディレクトリからの名前。`/` で始まれば根から
-    assert!(files.stat(Path { from: From::Open(fd), name: b"b" }, false).is_ok());
-    assert!(files.stat(Path { from: From::Open(60), name: b"/a" }, false).is_ok());
-    assert_eq!(files.stat(Path { from: From::Open(60), name: b"a" }, false), Err(Refusal::BadDescriptor.into()));
+    assert!(files.stat(Path { from: From::Open(fd), name: b"b" }, Links::Keep).is_ok());
+    assert!(files.stat(Path { from: From::Open(60), name: b"/a" }, Links::Keep).is_ok());
+    assert_eq!(files.stat(Path { from: From::Open(60), name: b"a" }, Links::Keep), Err(Refusal::BadDescriptor.into()));
     files.audit().unwrap();
 }
 

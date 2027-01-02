@@ -5,16 +5,15 @@
 use std::fmt::Debug;
 
 use sake::end::End;
-use sake::win::Reply;
 use sake::win::api::Api;
-use sake::win::callback::{Arg, Callback};
+use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_save::Save;
 use sake_user32_core::theme::{CHANGED, Changed, SetWindowTheme, View, WM_THEMECHANGED};
 
 use crate::User;
-use crate::api::procedure_args;
+use crate::api::sent;
 use crate::defproc::{WM_STYLECHANGED, WM_STYLECHANGING};
 
 sake::win::leaf::leaf!(Uxtheme);
@@ -33,9 +32,9 @@ fn theming<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
 }
 
 impl Carry<User> for Changed {
-    fn carry<N: Save + Clone + Debug + 'static>(self, _: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
-        let args = procedure_args(self.hwnd, WM_THEMECHANGED, Arg::Value(CHANGED.0), Arg::Value(CHANGED.1));
-        Ok(Carried::Later(Reply::Call(Callback { target: self.target, args, then: keep.then() })))
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        let letter = (self.hwnd, WM_THEMECHANGED, Arg::Value(CHANGED.0), Arg::Value(CHANGED.1));
+        Ok(Carried::Later(sent(ctx, self.target, letter, keep.then())))
     }
 
     fn received(arrived: Arrived<'_>) -> Result<(), End> {

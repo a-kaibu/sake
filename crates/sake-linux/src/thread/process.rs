@@ -1,5 +1,6 @@
 //! プロセスが持ち、同じプロセスのスレッドが分け合うもの。
 
+use sake_linux_core::status::HugePages;
 use sake_linux_core::limits::Limits;
 use sake_linux_core::jobcontrol::Job;
 use sake_linux_core::priority::Holder;
@@ -57,6 +58,8 @@ pub(crate) struct ProcessState {
     pub(crate) handlers: ProcessSignals,
     /// 資源の上限。写した子が継ぎ、実行するファイルを入れ替えても残る。
     pub(crate) limits: Limits,
+    /// 透過的な大きいページ。写した子が継ぎ、実行するファイルを入れ替えても残る。
+    pub(crate) huge_pages: HugePages,
     /// ジョブ制御の様子。
     pub(crate) job: Job,
     /// 呼び出しへ入ったとき、グループに外で見る親が居なかったか (制御端末を持つときだけ調べる)。
@@ -69,7 +72,7 @@ impl ProcessState {
     /// 番号が `identity` の、始めのプロセス。
     pub(crate) fn new(identity: Identity) -> ProcessState {
         let Identity { process, parent, process_group, session, .. } = identity;
-        ProcessState { process, parent, process_group, session, account: Account::default(), executed: true, started: 0, timer: Alarms::default(), handlers: ProcessSignals::default(), job: Job::default(), limits: Limits::default(), orphaned: false, departed: None }
+        ProcessState { process, parent, process_group, session, account: Account::default(), executed: true, started: 0, timer: Alarms::default(), handlers: ProcessSignals::default(), job: Job::default(), limits: Limits::default(), huge_pages: HugePages::default(), orphaned: false, departed: None }
     }
 
     /// プロセスの番号。
@@ -139,6 +142,7 @@ impl ProcessState {
             handlers: self.handlers.forked(),
             job: Job::default(),
             limits: self.limits,
+            huge_pages: self.huge_pages,
             orphaned: false,
             departed: None,
         }

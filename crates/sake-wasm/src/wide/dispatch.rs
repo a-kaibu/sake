@@ -28,8 +28,11 @@ use crate::links::Chain;
 use crate::region::{Regions, Seen};
 use crate::shelf::{Loader, Placed, Shelf};
 
+mod keep;
 mod run;
 mod translate;
+use self::keep::Form;
+pub use self::keep::{Build, Refused};
 use self::translate::{compile, interpret, notice};
 
 /// 統括が動かす 64 ビットの CPU: 参照実行器の一命令と、持ち上げと、状態の記憶との行き来。
@@ -188,8 +191,7 @@ struct Content {
     /// 領域の全てのブロックが占めるバイト。呼び出し先が入口より低ければ、入口より前から始まる。
     span: Span<Addr64>,
     wasm: Vec<u8>,
-    /// 不正確の印が立っていないと仮定した形で、立っていれば別の形になる。
-    exact: bool,
+    form: Form,
 }
 
 impl Placed<Addr64> for Content {

@@ -14,7 +14,7 @@ impl Tree {
     pub(crate) fn stat(&self, rules: &Rules, id: NodeId, content: u64, held: u64) -> Answer<Stat> {
         let node = self.node(id)?;
         let mounted = Mounted::holding(node);
-        let shows_processes = mounted == Mounted::Processes;
+        let shows_processes = matches!(mounted, Mounted::Processes | Mounted::System);
         let (mut held, kind) = (held, self.kind(id)?);
         let (links, size) = match &node.body {
             Body::File | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) => (node.names, content),
@@ -37,7 +37,7 @@ impl Tree {
                         // (並ばないスレッドのディレクトリは数えない)
                         Origin::Processes if directory.parent == Tree::ROOT => directory.directories.saturating_add(2).saturating_sub(self.thread_count()),
                         Origin::Descriptors(_) | Origin::Details(_) | Origin::NamespaceLinks => 2,
-                        Origin::Threads => self.directory(id)?.directories.saturating_add(2),
+                        Origin::Threads | Origin::System => self.directory(id)?.directories.saturating_add(2),
                         Origin::Thread => THREAD_LINKS,
                         Origin::User | Origin::Shared | Origin::Devices | Origin::Processes | Origin::Namespaces => PROCESS_LINKS,
                     };

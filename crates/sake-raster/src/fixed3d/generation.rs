@@ -1,5 +1,6 @@
 //! 画素の丸めと切り取りが違う Direct3D の世代 (同じ Windows の CI の機械で、世代ごとに測った)。
 
+use super::color::{bounded, byte};
 use super::stage::Chain;
 use crate::single::floor_i32;
 
@@ -32,6 +33,20 @@ pub(super) fn step(at: f64, generation: Generation) -> (i32, i32) {
     (floor_i32(whole), floor_i32((at - whole) * f64::from(STEPS)))
 }
 
+impl Generation {
+    /// 切り取りで作った頂点の色の段 `value` を 8 ビットにする。Direct3D 8 は最も近い値、Direct3D 7 の HAL は切り捨て
+    /// (d3d7halxf.golden の cross)。
+    ///
+    /// # 契約
+    /// - 後: 8 は [`byte`]、7 は 0 から 1 で止めた 255 倍の切り捨て @test(sake_raster::fixed3d::generation::tests::the_seventh_generation_chops)
+    pub(super) fn stored(self, value: f32) -> u8 {
+        match self {
+            Generation::Eight => byte(value),
+            Generation::Seven => byte(crate::single::narrow((f64::from(bounded(value)) * 255.0).floor() / 255.0)),
+        }
+    }
+}
+
 impl Chain<'_> {
     /// 世代 `generation` の手順。
     ///
@@ -42,5 +57,21 @@ impl Chain<'_> {
             self.bounded_from = self.bounded_from.max(1);
         }
         self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::*;
+
+    proptest! {
+        #[test]
+        fn the_seventh_generation_chops(value in -1.0f32..2.0) {
+            let chopped = Generation::Seven.stored(value);
+            let nearest = Generation::Eight.stored(value);
+            prop_assert!(chopped == nearest || chopped.saturating_add(1) == nearest);
+        }
     }
 }

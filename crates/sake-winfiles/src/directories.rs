@@ -27,7 +27,7 @@ mod temp;
 mod tests;
 
 pub use self::fullnames::{full_name, full_units, get_full_path_name_a, get_full_path_name_w};
-pub use self::temp::{get_temp_path_a, get_temp_path_w};
+pub use self::temp::{get_temp_path_a, get_temp_path_w, get_temp_path2_a, get_temp_path2_w};
 
 /// Windows のディレクトリの名前 (`C:\\Windows`、CI の Windows 実機と同じ、guest/windir.golden)。
 pub const WINDOWS: &str = "Windows";

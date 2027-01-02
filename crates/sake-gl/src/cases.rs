@@ -23,6 +23,7 @@ sake_core::cases! {
         UnsetNormals = "法線を面ごと (GLU_FLAT) にした球と円柱の、塗り以外の描き方 (Windows の glu32 は値を入れていないメモリを法線にする)",
         UnreadShader = "読める書き方の外の GLSL の glCompileShader",
         UnsettledActive = "有効な一様変数と属性を sake が決めきれないプログラム (同じ式同士の差や、定数の重みの mix など) の問い合わせ",
+        AssemblyProgramQuery = "ARB の組み立て言語のプログラムの、長さのほかの glGetProgramivARB の問い合わせ",
         UnmeasuredMipmap = "縮め方を測っていない画像 (縁のある画像と、8 ビットの RGB・RGBA・明るさ・アルファ・強さの他の内部の形式) の glGenerateMipmap",
         LastList = "名前 0xffffffff のリストがあるときに、その名前まで消す glDeleteLists (Windows はその場で不正なアドレスに触れて落ちる)",
     }

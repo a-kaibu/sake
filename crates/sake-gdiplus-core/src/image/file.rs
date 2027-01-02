@@ -10,7 +10,6 @@ use sake_core::end::Broken;
 use sake_gdiplus_rules::brush::Image;
 use sake_gdiplus_rules::loaded::Loaded;
 use sake_gdiplus_rules::status::Status;
-use sake_geom::Size;
 use sake_kernel32_core::handles::FileKey;
 use sake_save::Save;
 use sake_winapi::error::WinError;
@@ -45,8 +44,8 @@ pub enum Loading {
         out: Va,
         /// ファイル。
         file: FileKey,
-        /// 中身。
-        data: Vec<u8>,
+        /// 読んだ絵。
+        loaded: Box<Loaded>,
     },
     /// 画素のブロックを待つ。
     Allocating {
@@ -54,8 +53,8 @@ pub enum Loading {
         out: Va,
         /// ファイル。
         file: FileKey,
-        /// 中身。
-        data: Vec<u8>,
+        /// 読んだ絵。
+        loaded: Box<Loaded>,
     },
     /// 画素を確保できなかったファイルを閉じるのを待つ。
     Abandoning,
@@ -112,20 +111,18 @@ fn resume(mut state: State<'_>, next: Loading, reply: Got) -> Result<Step<Wanted
         }
         (Loading::Opening { failure, out }, Got::Read { file, data }) => match read_picture(&data)? {
             None => Ok(Step::Ask(Wanted::Finish { file, read: 0 }, Loading::Refusing { failure })),
-            Some(_) => Ok(Step::Ask(Wanted::Keep(file), Loading::Keeping { out, file, data })),
+            Some(loaded) => Ok(Step::Ask(Wanted::Keep(file), Loading::Keeping { out, file, loaded })),
         },
         (Loading::Refusing { failure }, Got::Done) => Ok(Step::Done(told(failure, WinError::SUCCESS))),
-        (Loading::Keeping { out, file, data }, Got::Done) => {
-            let loaded = read_picture(&data)?.ok_or_else(unmeasured)?;
-            let size = Size { width: loaded.size.0, height: loaded.size.1 };
+        (Loading::Keeping { out, file, loaded }, Got::Done) => {
+            let size = loaded.size;
             match owned_size(format_of(loaded.shape), size) {
-                Some((_, bytes)) => Ok(Step::Ask(Wanted::Block(bytes), Loading::Allocating { out, file, data })),
+                Some((_, bytes)) => Ok(Step::Ask(Wanted::Block(bytes), Loading::Allocating { out, file, loaded })),
                 None => Ok(Step::Ask(Wanted::Finish { file, read: 0 }, Loading::Abandoning)),
             }
         }
-        (Loading::Allocating { out, file, data }, Got::Block(block)) => {
+        (Loading::Allocating { out, file, loaded }, Got::Block(block)) => {
             let Some(block) = block else { return Ok(Step::Ask(Wanted::Finish { file, read: 0 }, Loading::Abandoning)) };
-            let loaded = read_picture(&data)?.ok_or_else(unmeasured)?;
             Ok(Step::Done(keep(state, (out, file), &loaded, block)?))
         }
         (Loading::Abandoning, Got::Done) => Ok(Step::Done(told(Status::OutOfMemory, WinError::NOT_ENOUGH_MEMORY))),

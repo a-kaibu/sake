@@ -92,7 +92,7 @@ impl Canvas {
         };
         let polygons = figure.polygons(product(place, self.matrix), self.smooth, self.pixels)?;
         let area = covered(&polygons);
-        let mask = Some(Mask::new(&polygons, figure.winding, sampling, area));
+        let mask = Some(Mask::new(&polygons, figure.rule, sampling, area));
         let extent = figure.extent(place, self.matrix).intersect(self.area);
         Ok(Layer { area, mask, opacity, extent })
     }

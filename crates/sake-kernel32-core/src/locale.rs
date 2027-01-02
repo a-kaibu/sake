@@ -8,6 +8,7 @@ pub mod enumerate;
 mod entries;
 pub mod installed;
 pub mod names;
+pub mod preferred;
 
 use sake_ordered::BTreeSet;
 use sake_save::Save;

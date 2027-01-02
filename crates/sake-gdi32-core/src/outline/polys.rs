@@ -21,7 +21,7 @@ use crate::stroke::pen_frame;
 fn draw_loops(lent: &mut Drawing<'_>, paper: &Paper, loops: &[Vec<Spot>]) -> Result<(), Halt> {
     let target = paper.target();
     let frame = pen_frame(lent.table, paper.dc(), target)?;
-    let rows = scan::polygon_rows(loops, target.dc.attributes.polyfill() == 2, 0..i64::from(target.pixels.layout().height()));
+    let rows = scan::polygon_rows(loops, target.dc.attributes.fill_rule(), 0..i64::from(target.pixels.layout().height()));
     let rings: Vec<Figure> = loops.iter().filter_map(|verts| Figure::polyline(verts, true)).collect();
     on(lent.table, &mut lent.guest, paper, |board| board.enclose(frame.as_ref(), Phase::Afresh, &rings, &rows))
 }

@@ -7,10 +7,11 @@ use sake_ordered::BTreeMap;
 use sake_vector::real::Real;
 use sake_winapi::args::{Color, EnumNumber, GpBrush, GpPen};
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::GdiplusCase;
-use crate::objects::{Shelf, answer, give, held, held_mut, refused};
+use crate::objects::{Shelf, answer, give_to, held, held_mut, refused};
 
 pub mod dash;
 pub mod ends;
@@ -36,12 +37,12 @@ pub struct State<'a> {
 /// # 契約
 /// - 拒む: 番号が尽きれば `ObjectsRunOut`、書けなければ access violation
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL か [`Pen::of`] が拒めば InvalidParameter で出力先に触れない。他はペンのポインタを書いて Ok @test(sake_gdiplus_core::pen::calls::tests::a_pen_is_made_and_deleted)
-pub fn create_pen(mut state: State<'_>, (color, width, unit, out): (Color, Real, EnumNumber, Va)) -> Result<Answer, Halt> {
-    if let Some(status) = refused(state.running, &[out]) {
+pub fn create_pen(mut state: State<'_>, (color, width, unit, out): (Color, Real, EnumNumber, HandleOut)) -> Result<Answer, Halt> {
+    if let Some(status) = refused(state.running, &[out.at()]) {
         return Ok(answer(status));
     }
     match Pen::of(Spec { color: color.0, width, unit: unit.0 }) {
-        Some(pen) => give(Shelf { made: state.made, table: state.pens }, &mut state.guest, pen, out),
+        Some(pen) => give_to(Shelf { made: state.made, table: state.pens }, &mut state.guest, pen, out),
         None => Ok(answer(Status::InvalidParameter)),
     }
 }
@@ -51,8 +52,8 @@ pub fn create_pen(mut state: State<'_>, (color, width, unit, out): (Color, Real,
 /// # 契約
 /// - 拒む: 知らないポインタは `UnknownObject`、一色でない筆は `PenBrush`、番号が尽きれば `ObjectsRunOut`、書けなければ access violation
 /// - 後: 起きていなければ GdiplusNotInitialized、筆か出力先が NULL か [`Pen::of`] が拒めば InvalidParameter で出力先に触れない。他はペンのポインタを書いて Ok @test(sake_gdiplus_core::pen::calls::tests::a_pen_of_a_solid_brush_is_a_pen_of_its_color)
-pub fn create_pen_from_brush(state: State<'_>, (brush, width, unit, out): (GpBrush, Real, EnumNumber, Va)) -> Result<Answer, Halt> {
-    if let Some(status) = refused(state.running, &[out]) {
+pub fn create_pen_from_brush(state: State<'_>, (brush, width, unit, out): (GpBrush, Real, EnumNumber, HandleOut)) -> Result<Answer, Halt> {
+    if let Some(status) = refused(state.running, &[out.at()]) {
         return Ok(answer(status));
     }
     if brush.0 == 0 {
@@ -84,15 +85,15 @@ pub fn delete_pen(state: State<'_>, (pen,): (GpPen,)) -> Result<Answer, Halt> {
 /// # 契約
 /// - 拒む: 知らないポインタは `UnknownObject`、番号が尽きれば `ObjectsRunOut`、書けなければ access violation
 /// - 後: ペンか出力先が NULL なら InvalidParameter、他は同じ値の新しいペンを書いて Ok @proptest(sake_gdiplus_core::pen::calls::tests::a_pen_is_read_and_changed)
-pub fn clone_pen(mut state: State<'_>, (pen, out): (GpPen, Va)) -> Result<Answer, Halt> {
+pub fn clone_pen(mut state: State<'_>, (pen, out): (GpPen, HandleOut)) -> Result<Answer, Halt> {
     let copy = match held(state.pens, pen.0)? {
         Ok(found) => found.clone(),
         Err(status) => return Ok(answer(status)),
     };
-    if out.get() == 0 {
+    if out.at().get() == 0 {
         return Ok(answer(Status::InvalidParameter));
     }
-    give(Shelf { made: state.made, table: state.pens }, &mut state.guest, copy, out)
+    give_to(Shelf { made: state.made, table: state.pens }, &mut state.guest, copy, out)
 }
 
 /// ペン `pen` を `change` で変える。

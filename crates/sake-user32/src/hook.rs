@@ -1,4 +1,4 @@
-//! ウィンドウのフック: SetWindowsHookExA・W・CallNextHookEx・UnhookWindowsHookEx と、WH_GETMESSAGE の呼び出し。
+//! ウィンドウのフック: SetWindowsHookExA・W・CallNextHookEx・UnhookWindowsHookEx と、WH_GETMESSAGE と WH_CALLWNDPROC の呼び出し。
 //!
 //! Windows 実機 (guest/hookown.golden): 後に掛けたフックから呼び、次を呼ぶかは関数が CallNextHookEx で決める。WH_GETMESSAGE は、
 //! 取り出したメッセージ (残して見るものも) をゲストの MSG に書いた後で呼び、wParam は取り除くなら 1。関数の書き換えた MSG が
@@ -10,13 +10,13 @@ use kome::ThreadId;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{Api, api};
-use sake::win::callback::{Arg, Callback};
+use sake::win::callback::{Arg, Callback, Observed, Then};
 use sake::win::ctx::Ctx;
 use sake::win::portable::MsgAt;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_save::Save;
-use sake_user32_core::hooks::{CallHook, CallNextHook, Hooking, set_windows_hook_ex, unhook_windows_hook_ex};
+use sake_user32_core::hooks::{CallHook, CallNextHook, Hooking, Kind, set_windows_hook_ex, unhook_windows_hook_ex};
 
 use crate::then::UserThen;
 use crate::{Message, User};
@@ -67,9 +67,9 @@ pub struct Taken {
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 最後に掛けたフックを、code 0、wParam は取り除くなら 1、lParam は MSG で呼ぶ。無ければ返す @test(sake::guests hookown::the_default_host_matches_windows)
 pub(crate) fn fetched(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, taken: Taken, message: Message) -> Result<Reply, End> {
-    match ctx.dll().local.hooks.latest(thread, None) {
-        Some((handle, hook)) => {
-            ctx.dll_mut().local.hooks.enter(thread, handle);
+    match ctx.dll().local.hooks.latest((thread, Kind::Fetched), None) {
+        Some(found @ (_, hook)) => {
+            ctx.dll_mut().local.hooks.enter(thread, found);
             let args = vec![Arg::Value(0), Arg::Value(u32::from(taken.removed)), Arg::Value(taken.msg.at().get())];
             Ok(Reply::Call(Callback { target: hook.function, args: args.into(), then: UserThen::Hook(taken).then() }))
         }
@@ -88,4 +88,23 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, taken: Tak
         Ok(message) => crate::retrieve::taken(ctx, message.message, taken.get, taken.removed),
         Err(reply) => Ok(reply),
     }
+}
+
+/// 送るメッセージの続き `then`。呼んだスレッドに WH_CALLWNDPROC のフックがあれば、手続きの前にフックへ見せる。
+///
+/// フックの受ける nCode と wParam は 0 (Windows 実機 guest/callsend.golden)。
+///
+/// # 契約
+/// - 後: 上の通り @test(sake::guests callsend::the_default_host_matches_windows)
+pub(crate) fn watched(ctx: &mut Ctx<'_, '_, User>, then: Then) -> Then {
+    let thread = ctx.thread();
+    let Some(found @ (_, hook)) = ctx.dll().local.hooks.latest((thread, Kind::Sent), None) else { return then };
+    ctx.dll_mut().local.hooks.enter(thread, found);
+    Then::Observed(Box::new(Observed { observer: hook.function, leave: UserThen::Watched.then(), then }))
+}
+
+/// 手続きの前のフックが戻った。
+pub(crate) fn seen(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Reply {
+    ctx.dll_mut().local.hooks.leave(thread);
+    Reply::Return(0)
 }
