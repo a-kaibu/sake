@@ -52,6 +52,7 @@ static void round_trip(const char *name, HWND window, HWND child, HINSTANCE modu
 static void popup_over_zoomed(HWND window, HINSTANCE module) {
     HWND child;
     /* 前面のアプリでの形を測る (前面でなければ WM_NCACTIVATE の wparam が 0 になる)。 */
+    SetFocus(window);
     take_last_input();
     SetForegroundWindow(window);
     drain();
