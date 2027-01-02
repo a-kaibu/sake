@@ -18,7 +18,7 @@ use sake_windows::{All, Session, run_program, run_with};
 use sake_isa::Addr64;
 use sake_jit::WideJit;
 use sake_linux::abi::Abi;
-use sake_linux::disk::{Executable, home as linux_home};
+use sake_linux::disk::{Executable, home_outside as linux_home};
 use sake_linux::end::End as LinuxEnd;
 use sake_linux::machine::{Arm64, I386, X64 as X64Machine};
 use sake_linux::run::{Options as LinuxOptions, Outcome as LinuxOutcome};
@@ -46,6 +46,7 @@ mod saving;
 use saving::Beside;
 mod tracing;
 mod unix;
+mod mounting;
 use unix::{fresh, taken, wide_translator, wide_counts, settled};
 
 /// 数 `calls` を一つ増やす。
@@ -63,6 +64,12 @@ thread_local! {
     static ARGUMENTS: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     /// 次の sake_run_linux の標準入力 (sake_standard_input が置く)。
     static STANDARD_INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// 次の sake_run_linux の環境変数 (0 で区切る。sake_environment が置く)。
+    static ENVIRONMENT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// 次の sake_mount の名前 (sake_mount_name が置く)。
+    static MOUNT_NAME: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// 次の sake_run_linux の木に置く物 (sake_mount が足す)。
+    static MOUNTS: RefCell<Vec<mounting::Mounted>> = const { RefCell::new(Vec::new()) };
     /// 直前の演算の結果の二語目 (受け口の `jit_high` が読む。掛け算と割り算を演算し直さない)。
     static HIGH: Cell<i64> = const { Cell::new(-1) };
     /// 直前の sake_run_profiled の記録 (sake_profile が出力の領域へ移す)。

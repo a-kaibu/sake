@@ -5,12 +5,15 @@ use crate::wire::Fields;
 
 mod deliver;
 pub(super) mod devices;
+mod grab;
 mod listing;
 pub(super) mod events;
 mod focus;
 mod properties;
 mod query;
 mod select;
+
+pub(super) use select::Mask as XiMask;
 
 pub(super) use deliver::Switched;
 pub(super) use select::Selections;
@@ -93,6 +96,8 @@ impl Server {
             46 => self.xi_select_events(client, fields),
             47 => self.xi_query_version(client, fields),
             48 => self.xi_query_device(client, fields),
+            51 => self.xi_grab_device(client, fields),
+            52 => self.xi_ungrab_device(client, fields),
             59 => self.xi_get_property(client, fields),
             _ => Err(Fail::Unsupported(Unsupported::Request(XINPUT))),
         }

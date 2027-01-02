@@ -10,6 +10,8 @@ use super::id::WindowId;
 use super::xinput::events::POINTER;
 use super::selection::later;
 use super::window::{EventMask, mask};
+use super::xinput::XiMask;
+use super::input::Device;
 use super::{Client, Code, Fail, Server, Unsupported};
 use crate::wire::Fields;
 
@@ -34,7 +36,24 @@ pub(super) struct Held {
     /// 掴んだ接続が選んでいるウィンドウには、そのまま届ける。
     pub(super) owner_events: bool,
     /// 掴んだウィンドウで受ける出来事。
-    pub(super) events: EventMask,
+    pub(super) wants: Wants,
+}
+
+/// 掴みで受ける出来事。中核の掴みは中核の出来事を、`XIGrabDevice` の掴みは XInput2 の出来事を受ける。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Wants {
+    Core(EventMask),
+    Xi(XiMask),
+}
+
+impl Held {
+    /// 掴みで受ける中核の出来事。XInput2 の掴みには無い。
+    pub(super) const fn core(&self) -> Option<EventMask> {
+        match self.wants {
+            Wants::Core(events) => Some(events),
+            Wants::Xi(_) => None,
+        }
+    }
 }
 
 /// 二つの装置の掴みと、それぞれを最後に掴んだ時刻。
@@ -50,7 +69,7 @@ pub(super) struct Grabs {
 }
 
 /// 掴みの要求の、二つの装置に共通の欄。
-struct Wanted {
+pub(super) struct Wanted {
     held: Held,
     time: u32,
 }
@@ -71,7 +90,7 @@ impl Server {
             self.window(WindowId(confine))?;
         }
         let events = EventMask(events);
-        let wanted = self.wanted(Held { client, window, owner_events: owner_events == 1, events }, owner_events, modes, time)?;
+        let wanted = self.wanted(Held { client, window, owner_events: owner_events == 1, wants: Wants::Core(events) }, owner_events, modes, time)?;
         if cursor != 0 && !self.resources.cursor(cursor) {
             return Err(Fail::Error(Code::Cursor, cursor));
         }
@@ -79,17 +98,7 @@ impl Server {
         if confine != 0 || modes != [1, 1] || events.intersects(mask::MOTION_HINT.or(mask::KEYMAP)) {
             return Err(Fail::Unsupported(Unsupported::Argument(26)));
         }
-        let status = self.status(self.grabs.pointer, &wanted, self.grabs.pointer_since);
-        if status == SUCCESS {
-            let from = match self.grabs.pointer {
-                Some(held) => held.window,
-                None => self.pointer.within,
-            };
-            // 出入りは、前の掴みがあればその決まりで届く。
-            self.cross(from, window, Crossing::grab(Mode::Grab, POINTER));
-            self.grabs.pointer = Some(wanted.held);
-            self.grabs.pointer_since = wanted.time;
-        }
+        let status = self.hold_pointer(&wanted);
         self.reply(client, status, |out| out);
         Ok(())
     }
@@ -101,20 +110,11 @@ impl Server {
         fields.skip(2)?;
         fields.done()?;
         let events = mask::KEY_PRESS.or(mask::KEY_RELEASE);
-        let wanted = self.wanted(Held { client, window, owner_events: owner_events == 1, events }, owner_events, modes, time)?;
+        let wanted = self.wanted(Held { client, window, owner_events: owner_events == 1, wants: Wants::Core(events) }, owner_events, modes, time)?;
         if modes != [1, 1] {
             return Err(Fail::Unsupported(Unsupported::Argument(31)));
         }
-        let status = self.status(self.grabs.keyboard, &wanted, self.grabs.keyboard_since);
-        if status == SUCCESS {
-            // 同じウィンドウの掴み直しは知らせない。
-            if self.grabs.keyboard.is_none_or(|held| held.window != window) {
-                let from = self.grabs.keyboard.map_or(self.focus.at, |held| Focus::Window(held.window));
-                self.focus_change(from, Focus::Window(window), Mode::Grab);
-            }
-            self.grabs.keyboard = Some(wanted.held);
-            self.grabs.keyboard_since = wanted.time;
-        }
+        let status = self.hold_keyboard(&wanted);
         self.reply(client, status, |out| out);
         Ok(())
     }
@@ -142,15 +142,48 @@ impl Server {
         }
         if let Some(held) = self.grabs.pointer.as_mut()
             && held.client == client
+            && held.core().is_some()
         {
-            held.events = events;
+            held.wants = Wants::Core(events);
         }
         Ok(())
     }
 
+    /// 掴めるならポインタを掴み、掴みの答え (`GrabSuccess` など) を返す。
+    pub(super) fn hold_pointer(&mut self, wanted: &Wanted) -> u8 {
+        let status = self.status(self.grabs.pointer, wanted, self.grabs.pointer_since);
+        if status == SUCCESS {
+            let from = match self.grabs.pointer {
+                Some(held) => held.window,
+                None => self.pointer.within,
+            };
+            // 出入りは、前の掴みがあればその決まりで届く。
+            self.cross(from, wanted.held.window, Crossing::grab(Mode::Grab, POINTER));
+            self.grabs.pointer = Some(wanted.held);
+            self.grabs.pointer_since = wanted.time;
+        }
+        status
+    }
+
+    /// 掴めるならキーボードを掴み、掴みの答えを返す。
+    pub(super) fn hold_keyboard(&mut self, wanted: &Wanted) -> u8 {
+        let status = self.status(self.grabs.keyboard, wanted, self.grabs.keyboard_since);
+        if status == SUCCESS {
+            let window = wanted.held.window;
+            // 同じウィンドウの掴み直しは知らせない。
+            if self.grabs.keyboard.is_none_or(|held| held.window != window) {
+                let from = self.grabs.keyboard.map_or(self.focus.at, |held| Focus::Window(held.window));
+                self.focus_change(from, Focus::Window(window), Mode::Grab);
+            }
+            self.grabs.keyboard = Some(wanted.held);
+            self.grabs.keyboard_since = wanted.time;
+        }
+        status
+    }
+
     /// 掴みの要求の欄を、Xorg の調べる順 (キーボードの止め方、ポインタの止め方、`owner_events`、ウィンドウ) に確かめる。
     /// 欄の止め方は、ポインタ、キーボードの順。
-    fn wanted(&self, held: Held, owner_events: u8, [pointer, keyboard]: [u8; 2], time: u32) -> Result<Wanted, Fail> {
+    pub(super) fn wanted(&self, held: Held, owner_events: u8, [pointer, keyboard]: [u8; 2], time: u32) -> Result<Wanted, Fail> {
         for value in [keyboard, pointer, owner_events] {
             if value > 1 {
                 return Err(Fail::Error(Code::Value, value.into()));
@@ -163,7 +196,9 @@ impl Server {
     }
 
     fn status(&self, held: Option<Held>, wanted: &Wanted, since: u32) -> u8 {
-        if held.is_some_and(|held| held.client != wanted.held.client) {
+        // 他の接続の掴みと、種類 (中核と XInput2) の違う掴みは替えられない。
+        let taken = |held: Held| held.client != wanted.held.client || held.core().is_some() != wanted.held.core().is_some();
+        if held.is_some_and(taken) {
             ALREADY_GRABBED
         } else if !self.windows.viewable(wanted.held.window) {
             NOT_VIEWABLE
@@ -178,8 +213,27 @@ impl Server {
     fn releasing(&self, fields: &mut Fields<'_>, since: u32) -> Result<bool, Fail> {
         let time = fields.u32()?;
         fields.done()?;
+        Ok(self.releasable(time, since))
+    }
+
+    /// `time` (0 は CurrentTime) が、`since` に掴んだ掴みを放せる時刻か。
+    const fn releasable(&self, time: u32, since: u32) -> bool {
         let time = if time == 0 { self.time } else { time };
-        Ok(!later(time, self.time) && !later(since, time))
+        !later(time, self.time) && !later(since, time)
+    }
+
+    /// `XIUngrabDevice`。掴んでいる接続の XInput2 の掴みだけを放す。
+    pub(super) fn ungrab_xi(&mut self, client: Client, device: Device, time: u32) {
+        let (held, since) = match device {
+            Device::Pointer => (self.grabs.pointer, self.grabs.pointer_since),
+            Device::Keyboard => (self.grabs.keyboard, self.grabs.keyboard_since),
+        };
+        if self.releasable(time, since) && held.is_some_and(|held| held.client == client && held.core().is_none()) {
+            match device {
+                Device::Pointer => self.release_pointer(),
+                Device::Keyboard => self.release_keyboard(),
+            }
+        }
     }
 
     pub(super) fn ungrab_pointer(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {

@@ -4,6 +4,8 @@ pub mod operations;
 #[cfg(test)]
 mod tests;
 
+use crate::showwindow::SW_HIDE;
+pub use crate::showwindow::{SW_SHOWMINIMIZED, SW_SHOWNORMAL};
 use sake_geom::Rect;
 use sake_ordered::BTreeMap;
 use sake_save::Save;
@@ -18,12 +20,6 @@ use crate::styles::{WS_MAXIMIZE, WS_MINIMIZE};
 use crate::window::Family;
 use crate::windows::Windows;
 
-/// SW_SHOWNORMAL。
-pub const SW_SHOWNORMAL: u32 = 1;
-/// SW_HIDE。
-const SW_HIDE: u32 = 0;
-/// SW_SHOWMINIMIZED。
-pub const SW_SHOWMINIMIZED: u32 = 2;
 /// 最小化したウィンドウの左上 (横も縦も)。
 pub const OUTSIDE: i32 = -32000;
 /// WINDOWPLACEMENT の長さ。

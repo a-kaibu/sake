@@ -1,5 +1,6 @@
 //! ShowWindow(SW_MAXIMIZE): 活性のウィンドウを最大化して見せる (Castle of the Winds の起動の順)。
 
+pub(super) use sake_user32_core::showwindow::SW_MAXIMIZE;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -17,8 +18,6 @@ use crate::frame::{WS_MAXIMIZEBOX, WS_POPUP, WS_THICKFRAME, WS_VISIBLE};
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::{Family, Hwnd, User};
 
-/// SW_MAXIMIZE。
-pub(super) const SW_MAXIMIZE: u32 = 3;
 /// WM_WINDOWPOSCHANGING の旗: SWP_STATECHANGED | SWP_SHOWWINDOW | SWP_FRAMECHANGED。
 const CHANGING: u32 = 0x8060;
 /// WM_NCCALCSIZE の WINDOWPOS の旗: [`CHANGING`] に SWP_NOZORDER と SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE。

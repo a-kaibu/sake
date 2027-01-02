@@ -25,6 +25,7 @@ sake-guestmem.workspace = true
 sake-isa.workspace = true
 sake-jit.workspace = true
 sake-linux.workspace = true
+sake-files.workspace = true
 sake-mac.workspace = true
 sake-meter.workspace = true
 sake-node-core.workspace = true

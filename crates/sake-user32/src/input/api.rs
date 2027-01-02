@@ -7,10 +7,9 @@
 
 pub(crate) mod asked;
 
-#[cfg(kani)]
-mod proofs;
-
 use sake::win::args::ShowCommand;
+use sake_user32_core::setforeground::Visibility;
+use sake_user32_core::showwindow::{ChildShow, Framed, FramedCall, FramedShow, PlainShow, SW_FORCEMINIMIZE, SW_SHOW, SW_SHOWDEFAULT, SW_SHOWNORMAL, child_show, framed_call, framed_show, plain_show};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
@@ -25,28 +24,12 @@ use sake::end::End;
 use sake::win::api::{FALSE, TRUE, unsupported};
 use sake::win::{Reply, state};
 
-/// SW_HIDE・SW_SHOWNORMAL・SW_SHOW・SW_SHOWDEFAULT。
-pub(crate) const SW_HIDE: u32 = 0;
-/// SW_FORCEMINIMIZE。
-const SW_FORCEMINIMIZE: u32 = 11;
-const SW_SHOWNORMAL: u32 = 1;
-const SW_SHOW: u32 = 5;
-const SW_SHOWNOACTIVATE: u32 = 4;
-const SW_SHOWNA: u32 = 8;
-const SW_SHOWDEFAULT: u32 = 10;
-const SW_RESTORE: u32 = 9;
-/// 見えるウィンドウへの ShowWindow の結果 (Windows 実機)。
-pub(crate) const WAS_VISIBLE: u32 = 0x18;
-/// WM_SHOWWINDOW・WM_NCPAINT・WM_ERASEBKGND。
-pub(crate) use sake_user32_core::wm::WM_SHOWWINDOW;
-pub(crate) use sake_user32_core::wm::WM_NCPAINT;
-pub(crate) use sake_user32_core::wm::WM_ERASEBKGND;
+pub(crate) use sake_user32_core::showwindow::{SW_HIDE, WAS_VISIBLE};
+pub(crate) use sake_user32_core::wm::{WM_CHAR, WM_ERASEBKGND, WM_NCPAINT, WM_SHOWWINDOW};
 /// 見せるときの SWP の組 (SWP_SHOWWINDOW・SWP_NOSIZE・SWP_NOMOVE)。
 pub(crate) const SWP_SHOW: u32 = 0x0043;
 /// 見せ終えたときの WM_WINDOWPOSCHANGED の組 (Windows 実機)。
 pub(crate) const SWP_SHOWN: u32 = 0x1000_1843;
-/// WM_CHAR。
-pub(crate) use sake_user32_core::wm::WM_CHAR;
 
 /// 呼んだスレッドの、見えるか隠れたウィンドウ。
 ///
@@ -87,6 +70,11 @@ pub(crate) fn take_activation(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hw
     Ok(previous)
 }
 
+/// ウィンドウの見え方。
+const fn visibility(window: &crate::Window) -> Visibility {
+    if window.visible() { Visibility::Visible } else { Visibility::Hidden }
+}
+
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウ、[`show_framed`] の拒む枠つきのウィンドウ、見えるウィンドウへの SW_SHOWNORMAL、SW_SHOW・SW_SHOWNORMAL 以外、他のアプリが前面のときなら `End`
 /// - 後: 無いウィンドウなら ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests showmissing::the_default_host_matches_windows)。隠れたウィンドウへの SW_HIDE は何も送らず FALSE。隠れた活性のウィンドウへの SW_SHOW と、枠つきでメニューの行が無ければ SW_SHOWDEFAULT と、メニューの行があれば SW_SHOWNORMAL は [`show_active`]。他の隠れた枠つきのウィンドウは [`show_framed`]。見えるウィンドウへの SW_SHOW なら前から見えていたと返す。隠れていれば前の活性を外し、WM_SHOWWINDOW から WM_WINDOWPOSCHANGED までの Windows と同じ順の列を始める
@@ -113,11 +101,10 @@ pub(crate) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, command): (Hwnd, S
         return Ok(Reply::Return(FALSE));
     }
     if (ctx.dll().roles.of(hwnd).guest_class() || matches!(ctx.dll().roles.of(hwnd), crate::Role::Dialog(_))) && let crate::Family::Child { parent, .. } = window.family {
-        return match (window.visible(), command.0) {
-            (true, SW_SHOW | SW_SHOWNORMAL | SW_SHOWNOACTIVATE | SW_SHOWNA | SW_RESTORE | SW_SHOWDEFAULT) => Ok(Reply::Return(WAS_VISIBLE)),
-            (true, SW_HIDE) => crate::child::hide(ctx, hwnd, parent),
-            (false, SW_SHOW | SW_SHOWNORMAL | SW_SHOWNOACTIVATE | SW_SHOWNA | SW_RESTORE | SW_SHOWDEFAULT) => crate::child::show(ctx, hwnd, parent),
-            (_, _) => Err(unsupported(API, User32Case::OtherShowForChild)),
+        return match child_show(visibility(window), command.0).map_err(|case| unsupported(API, case))? {
+            ChildShow::Already => Ok(Reply::Return(WAS_VISIBLE)),
+            ChildShow::Hide => crate::child::hide(ctx, hwnd, parent),
+            ChildShow::Show => crate::child::show(ctx, hwnd, parent),
         };
     }
     if !crate::family::listed(window.family) {
@@ -138,12 +125,10 @@ pub(crate) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, command): (Hwnd, S
     if framed {
         return show_framed(ctx, hwnd, command.0);
     }
-    let (visible, rect) = (window.visible(), window.window);
-    match (visible, command.0) {
-        (true, SW_SHOW) => return Ok(Reply::Return(WAS_VISIBLE)),
-        (false, SW_SHOW | SW_SHOWNORMAL) => {}
-        (true, SW_SHOWNORMAL) => return Err(unsupported(API, User32Case::ShowNormalVisible)),
-        (_, _) => return Err(unsupported(API, User32Case::OtherShowCommand)),
+    let rect = window.window;
+    match plain_show(visibility(window), command.0).map_err(|case| unsupported(API, case))? {
+        PlainShow::Already => return Ok(Reply::Return(WAS_VISIBLE)),
+        PlainShow::Activate => {}
     }
     if !ctx.dll().desktop.activation.focused() {
         return Err(unsupported(API, User32Case::ShowForegroundElsewhere));
@@ -169,77 +154,6 @@ pub(crate) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, command): (Hwnd, S
         Step::Effect(Effect::Arranged),
     ];
     seq::run(ctx, at.thread, steps, Done::Value(0))
-}
-
-/// 隠れた枠つきのウィンドウを見せるときの形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FramedShow {
-    /// メニューの行があり、WM_SIZE と WM_MOVE をまだ送っていない (guest/showframed.golden の列)。
-    MenuBar,
-    /// メニューの行が無く、WM_SIZE と WM_MOVE を作ったときに送った大きさ 0 のポップアップ (guest/showpopcap.golden の列)。
-    EmptyPopup,
-    /// メニューの行があり、WM_SIZE と WM_MOVE を送った後 (測っていない)。
-    AfterSizeMove,
-    /// メニューの行が無く、WM_SIZE と WM_MOVE をまだ送っていない (guest/showplain.golden の列: MenuBar から WM_UAHINITMENU を除いたもの)。
-    WithoutMenuBar,
-    /// メニューの行が無く、WM_SIZE と WM_MOVE を作ったときに送った大きさのあるポップアップ (guest/showpoparea.golden の列)。
-    PopupWithArea,
-}
-
-/// 枠つきのウィンドウを見せる呼び出しがすること。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FramedCall {
-    /// SW_SHOWDEFAULT と、大きさ 0 のポップアップへの SW_SHOW で、前面のアプリの後ろに見せる。
-    Behind,
-    /// SW_SHOW で、前面に見せる。
-    Front,
-    /// もう見えている: 何も送らない。
-    Already,
-}
-
-/// 枠つきのウィンドウの見え方 `visible`・形 `shape` と、表示の指定 `command` から、すること。
-///
-/// # 契約
-/// - 拒む: 測っていない組は [`User32Case`] — 見えるウィンドウへの SW_SHOW の他の指定 (大きさ 0 のポップアップへの SW_RESTORE と、大きさのあるメニューの行の無いウィンドウへの SW_SHOWNORMAL と、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無いウィンドウへの SW_SHOWDEFAULT は可)、隠れたウィンドウへの SW_RESTORE、WM_SIZE と WM_MOVE を送った後のメニューの行のあるウィンドウ、SW_SHOWDEFAULT で見せる大きさのあるポップアップ、SW_SHOW で見せるそれ以外の形、他の指定
-/// - 後: 見えるウィンドウへの SW_SHOW と見える大きさ 0 のポップアップへの SW_RESTORE と、見える大きさのあるメニューの行の無いウィンドウへの SW_RESTORE と SW_SHOWDEFAULT (guest/showcmds.golden) と、WM_SIZE と WM_MOVE を送ったメニューの行の無い見えるウィンドウへの SW_SHOWNORMAL と、まだ送っていないメニューの行の無い見えるウィンドウ (SetWindowPos で見せたもの) への SW_SHOWDEFAULT は `Already` (guest/showrestore.golden・showagain.golden・shownormal.golden・unitywin.golden)、見えるメニューの行の無い大きさのあるウィンドウへの SW_SHOWNOACTIVATE は `Already` (guest/showna.golden)、隠れた大きさのあるポップアップと、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無いウィンドウへの SW_SHOW と、後のウィンドウへの SW_SHOWNORMAL (guest/shownormal.golden) と、まだ送っていないメニューの行のあるウィンドウへの SW_SHOWNORMAL (guest/showmenunormal.golden) は `Front`、隠れた大きさ 0 のポップアップへの SW_SHOW (guest/createvis.golden) と他の測った形への SW_SHOWDEFAULT は `Behind` @test(sake::guests showrestore::the_default_host_matches_windows) @test(sake::guests showagain::the_default_host_matches_windows) @test(sake::guests createvis::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows) @test(sake::guests showmoved::the_default_host_matches_windows) @test(sake::guests shownormal::the_default_host_matches_windows) @test(sake::guests showna::the_default_host_matches_windows) @test(sake::guests showmenunormal::the_default_host_matches_windows) @kani(user_framed_call)
-const fn framed_call(visible: bool, shape: FramedShow, command: u32) -> Result<FramedCall, User32Case> {
-    match (visible, shape, command) {
-        (true, _, SW_SHOW) | (true, FramedShow::EmptyPopup, SW_RESTORE) | (true, FramedShow::PopupWithArea, SW_SHOWNORMAL | SW_RESTORE | SW_SHOWDEFAULT) | (true, FramedShow::WithoutMenuBar, SW_SHOWDEFAULT) | (true, FramedShow::PopupWithArea | FramedShow::WithoutMenuBar, SW_SHOWNOACTIVATE) => Ok(FramedCall::Already),
-        (true, _, SW_RESTORE) => Err(User32Case::RestoreOtherFramed),
-        (false, _, SW_RESTORE) => Err(User32Case::RestoreHiddenFramed),
-        (true, _, SW_SHOWDEFAULT) => Err(User32Case::ShowVisibleFramed),
-        (false, FramedShow::PopupWithArea | FramedShow::WithoutMenuBar, SW_SHOW) | (false, FramedShow::WithoutMenuBar | FramedShow::MenuBar, SW_SHOWNORMAL) => Ok(FramedCall::Front),
-        (false, FramedShow::PopupWithArea, SW_SHOWDEFAULT) => Err(User32Case::ShowFramedPopupWithArea),
-        (false, FramedShow::AfterSizeMove, SW_SHOWDEFAULT) => Err(User32Case::ShowFramedAfterSizeMove),
-        (false, FramedShow::EmptyPopup, SW_SHOW | SW_SHOWDEFAULT) | (false, FramedShow::MenuBar | FramedShow::WithoutMenuBar, SW_SHOWDEFAULT) => Ok(FramedCall::Behind),
-        (_, _, _) => Err(User32Case::OtherShowForFramed),
-    }
-}
-
-/// 見せるウィンドウの形を決めるもの。
-#[derive(Clone, Copy, Debug)]
-pub struct Framed {
-    /// メニューの行がある。
-    pub menu: bool,
-    /// WM_SIZE と WM_MOVE をまだ送っていない。
-    pub size_pending: bool,
-    /// 大きさが 0。
-    pub empty: bool,
-}
-
-/// メニューの行の有無・WM_SIZE と WM_MOVE をまだ送っていないか・大きさが 0 かから、見せるときの形。
-///
-/// # 契約
-/// - 後: メニューの行があれば送っていないかで MenuBar か AfterSizeMove、無ければ送っていなければ WithoutMenuBar、送っていれば大きさ 0 なら EmptyPopup で他は PopupWithArea @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests showpopcap::the_default_host_matches_windows) @kani(user_framed_show)
-#[must_use]
-pub const fn framed_show(Framed { menu, size_pending, empty }: Framed) -> FramedShow {
-    match (menu, size_pending, empty) {
-        (true, true, _) => FramedShow::MenuBar,
-        (true, false, _) => FramedShow::AfterSizeMove,
-        (false, true, _) => FramedShow::WithoutMenuBar,
-        (false, false, true) => FramedShow::EmptyPopup,
-        (false, false, false) => FramedShow::PopupWithArea,
-    }
 }
 
 /// 枠とメニューの行のある隠れた重なるウィンドウを SW_SHOWDEFAULT で見せる (NScripter の WinMain)。Windows 実機
@@ -278,7 +192,7 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     if window.visible() && command == SW_SHOWNORMAL && ctx.dll().desktop.activation.focused() && ctx.dll().desktop.activation.active() == Some(handle) {
         return Ok(Reply::Return(WAS_VISIBLE));
     }
-    let place = match framed_call(window.visible(), shape, command).map_err(|case| unsupported(API, case))? {
+    let place = match framed_call(visibility(window), shape, command).map_err(|case| unsupported(API, case))? {
         FramedCall::Already => return Ok(Reply::Return(WAS_VISIBLE)),
         FramedCall::Front => Place::Front,
         FramedCall::Behind => Place::Behind,

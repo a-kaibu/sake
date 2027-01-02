@@ -1,5 +1,6 @@
 //! SetWindowPlacement。
 
+use sake_user32_core::showwindow::SW_SHOWNORMAL;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -16,7 +17,6 @@ use crate::seq::Step;
 const API: &str = "SetWindowPlacement";
 /// WINDOWPLACEMENT の長さ。
 const LENGTH: u32 = 44;
-const SW_SHOWNORMAL: u32 = 1;
 
 /// `SetWindowPlacement`。長さの違う構造体は ERROR_INVALID_PARAMETER で FALSE。見えない最上位のウィンドウは MoveWindow と同じに
 /// 移し、SW_SHOWNORMAL ならその列の次に見せる。

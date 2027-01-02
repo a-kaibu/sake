@@ -2,7 +2,7 @@
 
 use super::*;
 
-const XINPUT: u8 = 131;
+pub(super) const XINPUT: u8 = 131;
 
 fn named(talk: &mut Talk<'_>, name: &[u8]) {
     let length = u16::try_from(name.len()).expect("名前の長さ");
@@ -10,7 +10,7 @@ fn named(talk: &mut Talk<'_>, name: &[u8]) {
     talk.send(request);
 }
 
-fn version(talk: &mut Talk<'_>, major: u16, minor: u16) {
+pub(super) fn version(talk: &mut Talk<'_>, major: u16, minor: u16) {
     let request = talk.request(XINPUT, 47).u16(major).u16(minor);
     talk.send(request);
 }
@@ -165,7 +165,7 @@ fn xinput_selections_and_properties_match_xvfb() {
 }
 
 /// 装置の入力を、選んだ形ごとに比べる。`devices` を選んだウィンドウ (`root` なら根) に、`core` の中核の出来事も選ぶ。
-fn watched(talk: &mut Talk<'_>, device: u16, on_root: bool, core: u32) {
+pub(super) fn watched(talk: &mut Talk<'_>, device: u16, on_root: bool, core: u32) {
     version(talk, 2, 4);
     opened(talk, &[(1, 0, 10, 10, 100, 100, 0, core), (2, 1, 20, 20, 30, 30, 0, 0)], &[1, 2]);
     // 装置の変化・キー・ボタン・動き・出入り・焦点。
