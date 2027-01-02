@@ -60,7 +60,7 @@ pub(super) fn vex(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Resu
             return Err(DecodeError::Unsupported);
         }
         let length = if vex.long { Length::Ymm } else { Length::Xmm };
-        return Ok(Op::Avx(avx(cur, &inner, Fields { implied: vex.implied, extra: vex.extra, length }, op)?));
+        return Ok(Op::Avx(avx(cur, &inner, Fields { implied: vex.implied, extra: vex.extra, length, wide: if vex.wide { Width::W64 } else { Width::W32 } }, op)?));
     }
     if vex.long {
         return Err(DecodeError::Invalid);

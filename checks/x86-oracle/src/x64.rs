@@ -16,6 +16,7 @@ use sake_isa::{Access, Addr64, Bus, Cause, MemFault};
 use sake_x64::decode::{DecodeError, decode};
 use sake_x64::exec::{Exit, step};
 use sake_x64::inst::sse::{Binary, Sse};
+use sake_x64::inst::avx::Avx;
 use sake_cpu::segment::loads_in_long_mode;
 use sake_cpu::segmented::SegReg;
 use sake_x64::inst::{AddrSize, Base, Bmi, Branch, Count, Inst, MemRef, Op, Place, Rep, Seg, SelectorMove, Stack, StrOp, Target, Trap, Value};
