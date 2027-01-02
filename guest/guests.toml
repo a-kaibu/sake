@@ -11194,6 +11194,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dseed"
+about = "Direct2D の元の画素のある TARGET のビットマップのゲスト (`guest/d2dseed.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dmake1"
 about = "Direct2D の CreateBitmap1 のゲスト (`guest/d2dmake1.c`)。"
 golden = true
