@@ -4,6 +4,7 @@
 mod proofs;
 
 use crate::Point;
+use crate::arithmetic::Arithmetic;
 use crate::grid::first_pixel;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
@@ -120,8 +121,14 @@ impl Page {
     /// - 後: Display は 1、Pixel は倍率、他は倍率に [`DOTS`] を掛けてから一インチの数で割る @test(sake::guests gdipgfx::the_default_host_matches_windows)
     #[must_use]
     pub fn dots(self) -> Real {
+        self.dots_in(Arithmetic::Nearest)
+    }
+
+    /// `arithmetic` の丸めで計算した [`Page::dots`]。
+    #[must_use]
+    pub fn dots_in(self, arithmetic: Arithmetic) -> Real {
         match self.unit.per_inch() {
-            Some(per_inch) => self.scale * DOTS / per_inch,
+            Some(per_inch) => arithmetic.quotient(arithmetic.product(self.scale, DOTS), per_inch),
             None if self.unit == Unit::Display => Real::ONE,
             None => self.scale,
         }

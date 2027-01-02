@@ -24,6 +24,7 @@ mod memory;
 mod programs;
 mod procmem;
 mod sigio;
+mod smaps;
 mod ptrace;
 mod seccomp;
 pub(crate) mod comparing;

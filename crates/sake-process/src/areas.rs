@@ -5,12 +5,14 @@
 use std::ops::Range;
 use kome::Prot;
 
-pub use self::shared::{Attachment, Queued, SharedObject, View};
+pub use self::shared::{Attachment, Content, Queued, SharedObject, View};
 pub use self::gaps::{Wanted, highest_gap, lowest_gap};
+pub use self::marks::{Dumping, HugePages, Marking, Marks, Merging, Reading, Reservation};
 
 #[cfg(kani)]
 mod proofs;
 mod gaps;
+mod marks;
 mod shared;
 #[cfg(test)]
 mod tests;
@@ -69,6 +71,8 @@ pub struct Area {
     pub kind: Kind,
     /// メモリに固定した (`VM_LOCKED`)。
     pub locked: bool,
+    /// `mmap` と `madvise` の指定と、量を数えたか。
+    pub marks: Marks,
 }
 
 impl Area {
@@ -76,7 +80,7 @@ impl Area {
     fn continues(&self, below: &Area) -> bool {
         // (System V の共有メモリと輪は、分けた範囲を Linux がまとめ直さない。ファイルの対応づけは、内容を置いた区切りを範囲の中で揃えるためにまとめない)
         let joins = !matches!(self.kind, Kind::Shared(SharedObject::Segment(_) | SharedObject::Queue(_) | SharedObject::File(_)));
-        joins && below.end == self.start && below.prot == self.prot && below.kind == self.kind && below.locked == self.locked
+        joins && below.end == self.start && below.prot == self.prot && below.kind == self.kind && below.locked == self.locked && below.marks == self.marks
     }
 
     /// 空きを探すときに塞ぐ範囲の先頭。スタックは下に `gap` だけ空ける。
@@ -167,7 +171,7 @@ impl Areas {
     /// - 後: `area` を足し、上下の続きの範囲とまとめた @test(sake-process areas::tests::the_table_follows_a_page_map)
     pub fn insert(&mut self, area: Area) {
         let at = self.position(area.start);
-        self.list.insert(at, area);
+        self.list.insert(at, area.accounting());
         self.join(at, at);
     }
 
@@ -178,7 +182,7 @@ impl Areas {
     #[flux_rs::spec(fn(&mut Self, &Range<u64>, Prot) -> u64)]
     pub fn protect(&mut self, range: &Range<u64>, prot: Prot) -> u64 {
         let covered = self.covered(range);
-        self.rewrite(&(range.start..covered), |part| Some(Area { prot, ..part }));
+        self.rewrite(&(range.start..covered), |part| Some(Area { prot, ..part }.accounting()));
         covered
     }
 

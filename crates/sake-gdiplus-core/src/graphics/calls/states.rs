@@ -46,7 +46,8 @@ pub fn save_graphics(mut state: State<'_>, (graphics, out): (GpGraphics, Va)) ->
 /// - 拒む: [`save_graphics`] の拒むもの
 /// - 後: [`save_graphics`] と同じで、保存の代わりに入れ物を開ける @test(sake_gdiplus_core::graphics::calls::tests::a_restore_brings_back_what_was_saved)
 pub fn begin_container(mut state: State<'_>, (graphics, out): (GpGraphics, Va)) -> Result<Answer, Halt> {
-    stack(&mut state, (graphics, out), Graphics::open)
+    let arithmetic = state.arithmetic;
+    stack(&mut state, (graphics, out), |held, id| held.open(id, arithmetic))
 }
 
 /// 長方形 `src` (単位 `unit`) を `dst` へ移す入れ物を開ける。引数の長方形は四つの 32 ビットの値で、`real` で数にする。

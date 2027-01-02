@@ -129,6 +129,8 @@ static void uts_from_parent(unsigned user) {
     call3(CALL_PIPE, (word)done, 0, 0);
     sword pid = call5(CALL_CLONE, NEW_USER | NEW_UTS | SIGCHLD, 0, 0, 0, 0);
     if (pid == 0) {
+        // (親が clone の答えを書くのを待つ)
+        call3(CALL_READ, (word)done[0], (word)&byte, 1);
         number("set in clone", uts_set(CALL_SETHOSTNAME, "kid", 3));
         uts_show();
         call3(CALL_WRITE, (word)ready[1], (word)"r", 1);
@@ -137,6 +139,7 @@ static void uts_from_parent(unsigned user) {
     }
     number("clone both", pid < 0 ? pid : 1);
     if (pid < 0) return;
+    call3(CALL_WRITE, (word)done[1], (word)"g", 1);
     call3(CALL_READ, (word)ready[0], (word)&byte, 1);
     static const char *const names[] = {"/ns/user", "/ns/uts", 0};
     for (word which = 0; names[which]; which++) {

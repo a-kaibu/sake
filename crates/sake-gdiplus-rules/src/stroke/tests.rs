@@ -5,7 +5,7 @@ use proptest::prelude::*;
 use sake_geom::Size;
 use sake_vector::real::Real;
 
-use super::{Nib, cosmetic, figures, is_bezier, outlined, placed_nib, traced, polygon, reached, spent, stretches, stroke, stroke_to, under, wide, banded};
+use super::{Nib, cosmetic, figures, is_bezier, outlined, placed_nib, traced, polygon, reached, spent, stretches, stroke, stroke_to, under, wide, banded, capped};
 use crate::paint::shape::{Cut, Quadrant, Shape};
 use crate::paint::cover::Line;
 use crate::matrix::Matrix;
@@ -105,6 +105,17 @@ proptest! {
     fn a_wide_pen_is_one_over_one_and_a_half(thickness in 0_i32..8) {
         let thickness = Real::from_int(thickness) * Real::HALF;
         prop_assert_eq!(wide(Nib { thickness, ..HAIR }), Real::of(1.5).below(thickness));
+    }
+
+    #[test]
+    fn a_capped_line_adds_a_shape_for_each_head(from in (0i32..40, 0i32..40), to in (0i32..40, 0i32..40), heads in 0_usize..3) {
+        let ends = [point(from), point(to)];
+        let size = Size { width: 64, height: 64 };
+        let nib = Nib { thickness: Real::from_int(3), width: Real::from_int(3), widens: true, ..HAIR };
+        let triangle = [point((1, 1)), point((9, 1)), point((1, 9))];
+        let reaches = capped(ends, ends, nib, (&vec![triangle; heads], crate::paint::area::ROUGH), size);
+        let painted = matches!(stroke(ends, nib, (Real::ONE, crate::paint::area::ROUGH), size), Reach::Touches(Some(_)));
+        prop_assert!(!painted || reaches.len() == heads.saturating_add(usize::from(from != to)), "{reaches:?}");
     }
 
     #[test]

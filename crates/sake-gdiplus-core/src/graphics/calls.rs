@@ -1,5 +1,6 @@
 //! 描く先を作る関数の他の 33 個の関数。設定を読む (`get`)・替える (`set`)、保存と入れ物 (`states`)、ワールド変換 (`world`) に分ける。
 
+use sake_gdiplus_rules::arithmetic::Arithmetic;
 use sake_gdiplus_rules::graphics::Graphics;
 use sake_gdiplus_rules::matrix::Matrix;
 use sake_gdiplus_rules::status::Status;
@@ -43,6 +44,8 @@ pub struct State<'a> {
     pub matrices: &'a mut BTreeMap<u32, Matrix>,
     /// これまでに配った、保存と入れ物の番号の数。
     pub states: &'a mut u32,
+    /// 単精度の計算の丸めの向き。
+    pub arithmetic: Arithmetic,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
 }

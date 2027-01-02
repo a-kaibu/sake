@@ -95,6 +95,15 @@ pub enum Request {
     },
     /// 並びを覚える。
     Insert(List),
+    /// ビットマップの矩形の画素を読む。
+    Pixels {
+        /// 関数の名前。
+        api: &'static str,
+        /// ビットマップ。
+        bitmap: Hgdi,
+        /// 左上と大きさ。
+        area: [i32; 4],
+    },
     /// アイコンの面を写し取る。
     Icon {
         /// 関数の名前。
@@ -117,6 +126,8 @@ pub enum Told {
     Handle(u32),
     /// [`Request::Survey`]。
     Surveyed(Survey),
+    /// [`Request::Pixels`]。行の順の画素。
+    Pixels(Vec<Option<u32>>),
     /// [`Request::Icon`]。無いハンドルなら `None`。
     Icon(Option<Glyph>),
 }

@@ -81,11 +81,41 @@ pub enum Class {
     Url,
     /// `NSScreen`
     Screen,
+    /// `NSPanel` (メソッドは無く、送ると名前を付けて止まる)
+    Panel,
+    /// `NSButtonCell` (メソッドは無く、送ると名前を付けて止まる)
+    ButtonCell,
+    /// `NSImageCell` (メソッドは無く、送ると名前を付けて止まる)
+    ImageCell,
+    /// `NSSegmentedCell` (メソッドは無く、送ると名前を付けて止まる)
+    SegmentedCell,
+    /// `NSTableCellView` (メソッドは無く、送ると名前を付けて止まる)
+    TableCellView,
+    /// `NSBezierPath` (メソッドは無く、送ると名前を付けて止まる)
+    BezierPath,
+    /// `NSBitmapImageRep` (メソッドは無く、送ると名前を付けて止まる)
+    BitmapImageRep,
+    /// `NSColorList` (メソッドは無く、送ると名前を付けて止まる)
+    ColorList,
+    /// `NSDocumentController` (メソッドは無く、送ると名前を付けて止まる)
+    DocumentController,
+    /// `NSPasteboard` (メソッドは無く、送ると名前を付けて止まる)
+    Pasteboard,
+    /// `NSToolbar` (メソッドは無く、送ると名前を付けて止まる)
+    Toolbar,
+    /// `NSToolbarItem` (メソッドは無く、送ると名前を付けて止まる)
+    ToolbarItem,
+    /// `NSWindowController` (メソッドは無く、送ると名前を付けて止まる)
+    WindowController,
+    /// `NSWorkspace` (メソッドは無く、送ると名前を付けて止まる)
+    Workspace,
+    /// `QLPreviewPanel` (メソッドは無く、送ると名前を付けて止まる)
+    PreviewPanel,
 }
 
 impl Class {
     /// 全てのクラス (データの頁の順)。
-    pub(super) const ALL: [Self; 39] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Font, Self::FontManager, Self::Color, Self::Switch, Self::Slider, Self::ProgressIndicator, Self::Timer, Self::RunLoop, Self::LevelIndicator, Self::Alert, Self::Box, Self::ScrollView, Self::TabView, Self::TabViewItem, Self::ComboBox, Self::ImageView, Self::Image, Self::Layer, Self::Menu, Self::MenuItem, Self::NotificationCenter, Self::Event, Self::Date, Self::ColorPanel, Self::FontPanel, Self::SavePanel, Self::OpenPanel, Self::Url, Self::Screen, Self::Text, Self::TextView];
+    pub(super) const ALL: [Self; 54] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Font, Self::FontManager, Self::Color, Self::Switch, Self::Slider, Self::ProgressIndicator, Self::Timer, Self::RunLoop, Self::LevelIndicator, Self::Alert, Self::Box, Self::ScrollView, Self::TabView, Self::TabViewItem, Self::ComboBox, Self::ImageView, Self::Image, Self::Layer, Self::Menu, Self::MenuItem, Self::NotificationCenter, Self::Event, Self::Date, Self::ColorPanel, Self::FontPanel, Self::SavePanel, Self::OpenPanel, Self::Url, Self::Screen, Self::Text, Self::TextView, Self::Panel, Self::ButtonCell, Self::ImageCell, Self::SegmentedCell, Self::TableCellView, Self::BezierPath, Self::BitmapImageRep, Self::ColorList, Self::DocumentController, Self::Pasteboard, Self::Toolbar, Self::ToolbarItem, Self::WindowController, Self::Workspace, Self::PreviewPanel];
 
     pub(super) const fn name(self) -> &'static [u8] {
         match self {
@@ -128,18 +158,34 @@ impl Class {
             Self::OpenPanel => b"NSOpenPanel",
             Self::Url => b"NSURL",
             Self::Screen => b"NSScreen",
+            Self::Panel => b"NSPanel",
+            Self::ButtonCell => b"NSButtonCell",
+            Self::ImageCell => b"NSImageCell",
+            Self::SegmentedCell => b"NSSegmentedCell",
+            Self::TableCellView => b"NSTableCellView",
+            Self::BezierPath => b"NSBezierPath",
+            Self::BitmapImageRep => b"NSBitmapImageRep",
+            Self::ColorList => b"NSColorList",
+            Self::DocumentController => b"NSDocumentController",
+            Self::Pasteboard => b"NSPasteboard",
+            Self::Toolbar => b"NSToolbar",
+            Self::ToolbarItem => b"NSToolbarItem",
+            Self::WindowController => b"NSWindowController",
+            Self::Workspace => b"NSWorkspace",
+            Self::PreviewPanel => b"QLPreviewPanel",
         }
     }
 
     /// 上のクラス。`None` は `NSObject`。
     pub(super) const fn superclass(self) -> Option<Self> {
         match self {
-            Self::Responder | Self::Notification | Self::Font | Self::FontManager | Self::Color | Self::Timer | Self::RunLoop | Self::Alert | Self::TabViewItem | Self::Image | Self::Layer | Self::Menu | Self::MenuItem | Self::NotificationCenter | Self::Event | Self::Date | Self::Url | Self::Screen => None,
-            Self::Application | Self::Window | Self::View => Some(Self::Responder),
-            Self::Control | Self::ProgressIndicator | Self::Box | Self::ScrollView | Self::TabView | Self::Text => Some(Self::View),
+            Self::Responder | Self::Notification | Self::Font | Self::FontManager | Self::Color | Self::Timer | Self::RunLoop | Self::Alert | Self::TabViewItem | Self::Image | Self::Layer | Self::Menu | Self::MenuItem | Self::NotificationCenter | Self::Event | Self::Date | Self::Url | Self::Screen | Self::ButtonCell | Self::ImageCell | Self::SegmentedCell | Self::BezierPath | Self::BitmapImageRep | Self::ColorList | Self::DocumentController | Self::Pasteboard | Self::Toolbar | Self::ToolbarItem | Self::Workspace => None,
+            Self::Application | Self::Window | Self::View | Self::WindowController => Some(Self::Responder),
+            Self::Control | Self::ProgressIndicator | Self::Box | Self::ScrollView | Self::TabView | Self::Text | Self::TableCellView => Some(Self::View),
             Self::TextView => Some(Self::Text),
             Self::ComboBox => Some(Self::TextField),
-            Self::ColorPanel | Self::FontPanel | Self::SavePanel => Some(Self::Window),
+            Self::ColorPanel | Self::FontPanel | Self::SavePanel | Self::Panel => Some(Self::Window),
+            Self::PreviewPanel => Some(Self::Panel),
             Self::OpenPanel => Some(Self::SavePanel),
             Self::TextField | Self::Button | Self::Switch | Self::Slider | Self::LevelIndicator | Self::ImageView => Some(Self::Control),
         }
@@ -184,7 +230,23 @@ impl Class {
             Self::OpenPanel => Some([b"_OBJC_CLASS_$_NSOpenPanel", b"_OBJC_METACLASS_$_NSOpenPanel"]),
             Self::Url => Some([b"_OBJC_CLASS_$_NSURL", b"_OBJC_METACLASS_$_NSURL"]),
             Self::Screen => Some([b"_OBJC_CLASS_$_NSScreen", b"_OBJC_METACLASS_$_NSScreen"]),
-            Self::Notification | Self::Layer | Self::FontPanel => None,
+            Self::Notification => Some([b"_OBJC_CLASS_$_NSNotification", b"_OBJC_METACLASS_$_NSNotification"]),
+            Self::Panel => Some([b"_OBJC_CLASS_$_NSPanel", b"_OBJC_METACLASS_$_NSPanel"]),
+            Self::ButtonCell => Some([b"_OBJC_CLASS_$_NSButtonCell", b"_OBJC_METACLASS_$_NSButtonCell"]),
+            Self::ImageCell => Some([b"_OBJC_CLASS_$_NSImageCell", b"_OBJC_METACLASS_$_NSImageCell"]),
+            Self::SegmentedCell => Some([b"_OBJC_CLASS_$_NSSegmentedCell", b"_OBJC_METACLASS_$_NSSegmentedCell"]),
+            Self::TableCellView => Some([b"_OBJC_CLASS_$_NSTableCellView", b"_OBJC_METACLASS_$_NSTableCellView"]),
+            Self::BezierPath => Some([b"_OBJC_CLASS_$_NSBezierPath", b"_OBJC_METACLASS_$_NSBezierPath"]),
+            Self::BitmapImageRep => Some([b"_OBJC_CLASS_$_NSBitmapImageRep", b"_OBJC_METACLASS_$_NSBitmapImageRep"]),
+            Self::ColorList => Some([b"_OBJC_CLASS_$_NSColorList", b"_OBJC_METACLASS_$_NSColorList"]),
+            Self::DocumentController => Some([b"_OBJC_CLASS_$_NSDocumentController", b"_OBJC_METACLASS_$_NSDocumentController"]),
+            Self::Pasteboard => Some([b"_OBJC_CLASS_$_NSPasteboard", b"_OBJC_METACLASS_$_NSPasteboard"]),
+            Self::Toolbar => Some([b"_OBJC_CLASS_$_NSToolbar", b"_OBJC_METACLASS_$_NSToolbar"]),
+            Self::ToolbarItem => Some([b"_OBJC_CLASS_$_NSToolbarItem", b"_OBJC_METACLASS_$_NSToolbarItem"]),
+            Self::WindowController => Some([b"_OBJC_CLASS_$_NSWindowController", b"_OBJC_METACLASS_$_NSWindowController"]),
+            Self::Workspace => Some([b"_OBJC_CLASS_$_NSWorkspace", b"_OBJC_METACLASS_$_NSWorkspace"]),
+            Self::PreviewPanel => Some([b"_OBJC_CLASS_$_QLPreviewPanel", b"_OBJC_METACLASS_$_QLPreviewPanel"]),
+            Self::Layer | Self::FontPanel => None,
         }
     }
 }

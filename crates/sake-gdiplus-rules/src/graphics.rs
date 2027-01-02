@@ -5,6 +5,7 @@ pub use place::Space;
 #[cfg(test)]
 mod tests;
 
+use crate::arithmetic::Arithmetic;
 use crate::loaded::Resolution;
 use sake_save::Save;
 use sake_vector::real::Real;
@@ -253,8 +254,8 @@ impl Graphics {
     ///
     /// # 契約
     /// - 後: 単位と倍率と描き方は [`Graphics::on`] のもので、原点は変わらない @test(sake::guests gdipstate::the_default_host_matches_windows)
-    pub fn open(&mut self, id: u32) {
-        let base = self.world.contained(&self.base, self.page.dots());
+    pub fn open(&mut self, id: u32, arithmetic: Arithmetic) {
+        let base = arithmetic.contained(&self.world, &self.base, self.page.dots_in(arithmetic));
         self.open_under(id, base);
     }
 

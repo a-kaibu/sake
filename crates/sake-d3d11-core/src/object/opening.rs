@@ -13,6 +13,8 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::chain::founding::{back, settled};
 use super::chain::spec::{ALPHA_IGNORE, Flaw, Legacy, legacy};
+use super::machine::shows;
+use super::presenting::windowing;
 use super::chain::{INVALID_CALL, E_INVALIDARG, Opening, Screen, Seen, window};
 use super::device::{Device, LATENCY};
 use super::lookup::{missing, object_of};
@@ -91,9 +93,11 @@ pub enum Born {
         desc: [u32; 12],
         /// DXGI_SWAP_CHAIN_FULLSCREEN_DESC の語。
         full: [u32; 5],
+        /// 作れたときの答え。
+        status: u32,
     },
     /// 装置の番地を待つ。
-    Writing(Outs, u32),
+    Writing(Outs, u32, u32),
 }
 
 type Opened = Result<Step<Screen, Born>, Halt>;
@@ -128,7 +132,7 @@ fn owner(state: &Watching<'_>, adapter: u32) -> Result<Option<Id>, Halt> {
 }
 
 /// 装置を置く頼み。鎖 `chain` があれば鎖も作る。
-fn born(state: Watching<'_>, plan: Plan, chain: Option<Chain>) -> Opened {
+fn born(state: Watching<'_>, plan: Plan, chain: Option<Chain>, status: u32) -> Opened {
     let Plan { adapter, level, flags, ten, outs } = plan;
     let chain = match chain {
         Some(chain) => {
@@ -140,42 +144,45 @@ fn born(state: Watching<'_>, plan: Plan, chain: Option<Chain>) -> Opened {
     let device = Device { level, flags, raise: 0, urgency: 0, latency: LATENCY, ten, protected: None, gate: Gate::default() };
     let face = (outs.device != 0).then_some(if ten.is_some() { Face::Device10 } else { Face::Main });
     let asked = Opening { adapter: owner(&state, adapter)?, device, face, context: outs.context != 0, mark: ten.is_none(), chain };
-    Ok(Step::Ask(Screen::Open(Box::new(asked)), Born::Writing(outs, level)))
+    Ok(Step::Ask(Screen::Open(Box::new(asked)), Born::Writing(outs, level, status)))
 }
 
 /// 古い形の鎖の説明 `desc` があれば、窓の見え方を尋ねてから装置を置く。
 fn planned(mut state: Watching<'_>, plan: Plan, desc: Va) -> Opened {
     if plan.outs.chain == 0 || desc.get() == 0 {
-        return born(state, plan, None);
+        return born(state, plan, None, 0);
     }
     let Legacy { window: hwnd, desc, full } = legacy(state.guest.words::<15>(desc)?);
     if hwnd == 0 {
         return flawed(state, plan.outs, Flaw::Early(INVALID_CALL));
     }
-    if full[4] != 1 {
-        return Err(Halt::Refused(D3d11CoreCase::ChainFullscreen.into()));
-    }
-    Ok(Step::Ask(Screen::Face(Hwnd(hwnd)), Born::Seeing { plan, window: Hwnd(hwnd), desc, full }))
+    // アダプタを渡さないときの画面は測っていないので、出力があるものとして断る。
+    let output = match owner(&state, plan.adapter)? {
+        Some(adapter) => shows(state.objects, adapter)?,
+        None => true,
+    };
+    let (full, status) = windowing(full, output)?;
+    Ok(Step::Ask(Screen::Face(Hwnd(hwnd)), Born::Seeing { plan, window: Hwnd(hwnd), desc, full, status }))
 }
 
 /// 続ける。
 fn resumed(mut state: Watching<'_>, next: Born, seen: Seen) -> Opened {
     match next {
-        Born::Seeing { plan, window: hwnd, desc, full } => {
+        Born::Seeing { plan, window: hwnd, desc, full, status } => {
             let (_, client) = window(seen)?;
             match settled(desc, ALPHA_IGNORE, client)? {
-                Ok(desc) => born(state, plan, Some(Chain { window: hwnd, desc, full, presents: 0, queued: Queue::default() })),
+                Ok(desc) => born(state, plan, Some(Chain { window: hwnd, desc, full, presents: 0, queued: Queue::default() }), status),
                 Err(flaw) => flawed(state, plan.outs, flaw),
             }
         }
-        Born::Writing(outs, level) => {
+        Born::Writing(outs, level, status) => {
             let Seen::Opened { device, context, chain } = seen else { return Err(missing("装置の番地でない答え")) };
             for (out, word) in [(outs.device, device), (outs.context, context), (outs.level, level), (outs.chain, chain)] {
                 if out != 0 {
                     state.guest.write(Va::new(out), &word.to_le_bytes())?;
                 }
             }
-            Ok(Step::Done(Answer::fail(WinError::SUCCESS, 0)))
+            Ok(Step::Done(Answer::fail(WinError::SUCCESS, status)))
         }
     }
 }
