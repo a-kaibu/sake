@@ -4214,6 +4214,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "numfmt"
+about = "数と通貨の書式のゲスト (`guest/numfmt.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "profnames"
 about = "初期化ファイルの節の名前の一覧のゲスト (`guest/profnames.c`)。"
 golden = true
@@ -14650,6 +14656,21 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "dbgpath"
+about = "dbghelp のシンボルを探す道のゲスト (`guest/dbgpath.c`、ripgrep・Firefox・Node.js)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dbgpath"
+about = "dbgpath の x64 版 (`guest/x64dbgpath.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "dbgstra"
 about = "デバッガの付いていないプロセスの OutputDebugStringAを確かめるゲスト (`guest/dbgstra.c`)。"
 golden = true
@@ -20969,6 +20990,83 @@ codepage = 1252
 [[guest]]
 name = "dwlbr"
 about = "DirectWrite の文字の分析の、行の折り返し位置 (IDWriteTextAnalyzer::AnalyzeLineBreakpoints)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwscr"
+about = "DirectWrite の文字の分析の、用字系の区切り (IDWriteTextAnalyzer::AnalyzeScript)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwsct0"
+about = "DirectWrite の面 0 の字の単独の用字系 (AnalyzeScript)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwsct0a"
+about = "DirectWrite の面 0 の字の、a の後の用字系 (AnalyzeScript)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwsct1"
+about = "DirectWrite の面 1 の字の単独の用字系 (AnalyzeScript)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwsct1a"
+about = "DirectWrite の面 1 の字の、a の後の用字系 (AnalyzeScript)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwsct2"
+about = "DirectWrite の面 2 の字の単独の用字系 (AnalyzeScript)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwsct2a"
+about = "DirectWrite の面 2 の字の、a の後の用字系 (AnalyzeScript)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwsct3"
+about = "DirectWrite の面 3 の字の単独の用字系 (AnalyzeScript)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwsct3a"
+about = "DirectWrite の面 3 の字の、a の後の用字系 (AnalyzeScript)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwsct14"
+about = "DirectWrite の面 14 の字の単独の用字系 (AnalyzeScript)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwsct14a"
+about = "DirectWrite の面 14 の字の、a の後の用字系 (AnalyzeScript)"
 golden = true
 exit = 42
 codepage = 1252

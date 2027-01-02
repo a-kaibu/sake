@@ -35,6 +35,20 @@ static const char *const SOURCES[] = {
     P "float4 x = float4(p.x, 1e-40, -0.0, 1); return x; }",
     P "return asfloat(asuint(float4(p.x, 1e-40, -0.0, 1))); }",
     P "uint2 v; v.x = p.x; v.y = 5; return asfloat(v).xyxy; }",
+    P "return asfloat(uint4(p.x * 0, 5, 6, 7)); }",
+    P "return asfloat(p.x > 0 ? 5u : 6u); }",
+    P "return asfloat(p.x > 0 ? 5u : 0x3f800000u); }",
+    P "return asfloat(p.x > 0 ? 0x3f800000u : 5u); }",
+    P "return float4(p.x > 0 ? 5u : 6u, 0, 0, 0); }",
+    P "uint k = p.x > 0 ? 5u : 6u; return asfloat(uint4(k, k, p.y, 1)); }",
+    P "return asfloat(uint4(p.x - p.x, 5, 6, 7)); }",
+    P "return asfloat(uint4(0 * p.x, 5, 6, 7)); }",
+    P "return asfloat(uint4(uint(p.x) * 0, 5, 6, 7)); }",
+    P "return asfloat(uint4(uint(p.x) & 0, 5, 6, 7)); }",
+    P "return asfloat(uint2(p.x * 0, 5)).yyyy; }",
+    P "uint v = p.x * 0; return asfloat(uint2(v, 5)).xyxy; }",
+    P "return asfloat(uint2(p.x * 0, 5).y); }",
+    P "float z = p.x * 0; return asfloat(uint2(z, 5)).xyxy; }",
 };
 
 void entry(void) {

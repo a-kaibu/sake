@@ -23,6 +23,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if let Some(slot) = messaging.used.get(name) {
             return self.pointer(*slot);
         }
+        // (ランタイム自身が送るセレクタは、libobjc のデータの名前がそのセレクタ)
+        if let Some(Place::Literal(at)) = messaging.selectors.get(name) {
+            return Ok(*at);
+        }
         if let Some(at) = messaging.written.get(name) {
             return Ok(*at);
         }
