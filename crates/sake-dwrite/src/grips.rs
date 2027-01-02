@@ -30,7 +30,7 @@ impl Carry<Dwrite> for Touch {
             Self::Release(object) => (object, RELEASE),
         };
         Ok(Carried::Later(match ctx.method_at(ComObject(object), slot)? {
-            Ok(target) => Reply::Call(Callback { target, args: vec![Arg::Value(object)], then: keep.then() }),
+            Ok(target) => Reply::Call(Callback { target, args: vec![Arg::Value(object)].into(), then: keep.then() }),
             Err(reply) => reply,
         }))
     }

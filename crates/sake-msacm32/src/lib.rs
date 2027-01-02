@@ -13,9 +13,9 @@ use sake_save::Save;
 use sake_msacm32_core::state::handles::Handles;
 
 use sake::end::End;
-use sake::win::ctx::{Ctx, DllState as _};
+use sake::win::ctx::Ctx;
 use sake::win::leaf::{Continues, Departing, Hooks, enter};
-use sake::win::{Reply, state};
+use sake::win::Reply;
 
 /// msacm32 の状態 (プロセスの [`sake::win::Windows`] の一部)。
 #[derive(Debug, Default, Save)]
@@ -44,7 +44,7 @@ sake::win::leaf::leaf!(Msacm32, Msacm32, continues Next, hooks Hooks { departing
 
 /// 終わるプロセスに残った駆動部の片付け。
 const DEPARTING: Departing = Departing {
-    keeps: |loans, process| Ok(Msacm32::lend(loans, process).ok_or(state("msacm32 の状態"))?.0.handles.keeps_drivers()),
+    keeps: |loans, process| Ok(loans.kept::<Msacm32>(process, sake::win::api::Dll::Msacm32).is_some_and(|msacm32| msacm32.handles.keeps_drivers())),
     leave: |loans, process, at, departure| own::leave(&mut enter(loans, process, at)?, departure),
 };
 
