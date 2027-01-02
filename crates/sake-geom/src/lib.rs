@@ -16,6 +16,7 @@ pub use wide::edge;
 extern crate flux_core;
 
 pub mod bands;
+pub mod division;
 
 #[cfg(kani)]
 mod proofs;
