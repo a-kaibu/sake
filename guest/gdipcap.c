@@ -5,11 +5,11 @@
  * 写し、種類の違う端への関数、NULL と正しくない引数を書く。値は全て REAL のビット列。
  */
 #include "gdiplus.h"
+#include "gdipcap-imports.h"
 
 IMPORT DWORD WINAPI GdipCreatePath(int fill, GPOBJ *made);
 IMPORT DWORD WINAPI GdipCreatePath2(const REAL *points, const unsigned char *types, int count, int fill, GPOBJ *made);
 IMPORT DWORD WINAPI GdipDeletePath(GPOBJ path);
-IMPORT DWORD WINAPI GdipCreateCustomLineCap(GPOBJ fill, GPOBJ stroke, int base, REAL inset, GPOBJ *made);
 IMPORT DWORD WINAPI GdipDeleteCustomLineCap(GPOBJ cap);
 IMPORT DWORD WINAPI GdipCloneCustomLineCap(GPOBJ cap, GPOBJ *made);
 IMPORT DWORD WINAPI GdipGetCustomLineCapType(GPOBJ cap, DWORD *type);
@@ -19,16 +19,10 @@ IMPORT DWORD WINAPI GdipSetCustomLineCapStrokeJoin(GPOBJ cap, DWORD join);
 IMPORT DWORD WINAPI GdipGetCustomLineCapStrokeJoin(GPOBJ cap, DWORD *join);
 IMPORT DWORD WINAPI GdipSetCustomLineCapBaseCap(GPOBJ cap, DWORD base);
 IMPORT DWORD WINAPI GdipGetCustomLineCapBaseCap(GPOBJ cap, DWORD *base);
-IMPORT DWORD WINAPI GdipSetCustomLineCapBaseInset(GPOBJ cap, REAL inset);
 IMPORT DWORD WINAPI GdipGetCustomLineCapBaseInset(GPOBJ cap, REAL *inset);
-IMPORT DWORD WINAPI GdipSetCustomLineCapWidthScale(GPOBJ cap, REAL scale);
 IMPORT DWORD WINAPI GdipGetCustomLineCapWidthScale(GPOBJ cap, REAL *scale);
-IMPORT DWORD WINAPI GdipCreateAdjustableArrowCap(REAL height, REAL width, BOOL filled, GPOBJ *made);
-IMPORT DWORD WINAPI GdipSetAdjustableArrowCapHeight(GPOBJ cap, REAL height);
 IMPORT DWORD WINAPI GdipGetAdjustableArrowCapHeight(GPOBJ cap, REAL *height);
-IMPORT DWORD WINAPI GdipSetAdjustableArrowCapWidth(GPOBJ cap, REAL width);
 IMPORT DWORD WINAPI GdipGetAdjustableArrowCapWidth(GPOBJ cap, REAL *width);
-IMPORT DWORD WINAPI GdipSetAdjustableArrowCapMiddleInset(GPOBJ cap, REAL inset);
 IMPORT DWORD WINAPI GdipGetAdjustableArrowCapMiddleInset(GPOBJ cap, REAL *inset);
 IMPORT DWORD WINAPI GdipSetAdjustableArrowCapFillState(GPOBJ cap, DWORD filled);
 IMPORT DWORD WINAPI GdipGetAdjustableArrowCapFillState(GPOBJ cap, DWORD *filled);

@@ -1,5 +1,6 @@
 //! 矢じりを写せるかの規則を Windows 実機の格子 (guest/gdipcap.golden) と照らす。
 
+use crate::arithmetic::Arithmetic;
 use super::{Arrow, Cap};
 use sake_vector::real::Real;
 
@@ -20,8 +21,8 @@ fn the_arrow_copies_match_the_windows_grid() {
         let [height, width, filled] = sizes.split(' ').collect::<Vec<_>>().try_into().unwrap();
         let (height, width, filled) = (real(height), real(width), u32::from(filled == "filled"));
         let copied = MIDDLES.map(|middle| {
-            let cap = Cap::arrow(Arrow { height, width, middle: Real::from_bits(middle), filled });
-            if cap.copied() == Some(cap) { '0' } else { '6' }
+            let cap = Cap::arrow(Arrow { height, width, middle: Real::from_bits(middle), filled }, Arithmetic::Nearest);
+            if cap.copied(Arithmetic::Nearest) == Some(cap) { '0' } else { '6' }
         });
         assert_eq!(copied.iter().collect::<String>(), statuses, "{line}");
         rows += 1;

@@ -76,10 +76,11 @@ pub fn set_adjustable_arrow_cap_fill_state(state: State<'_>, (cap, value): (GpCa
 
 /// 矢じりの一つの値を `part` にする。
 fn reshape(mut state: State<'_>, cap: GpCap, part: Part) -> Result<Answer, Halt> {
+    let arithmetic = state.arithmetic;
     state.change(cap, |cap| {
         let Some(arrow) = cap.shape.arrow() else { return Err(not_an_arrow()) };
         if let Some(arrow) = arrow.with(part) {
-            cap.reshape(arrow);
+            cap.reshape(arrow, arithmetic);
         }
         Ok(Status::Ok)
     })
