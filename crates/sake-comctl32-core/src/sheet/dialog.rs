@@ -46,7 +46,7 @@ pub use next::Next;
 pub use proc::SheetProc;
 pub use state::{After, Asked, Closing, Frame, Open, Sheet, Slot, Switch, Turn};
 use state::Notice;
-use stepping::Way;
+use super::redirect::Way;
 
 /// 手続きの借りるもの。
 pub struct Sheets<'a> {

@@ -112,14 +112,14 @@ static void shapes(void) {
     for (mode = 0; mode < 2; mode++)
     for (hint = 0; hint <= 5; hint++) {
         GPOBJ image = new_bitmap(16, 16, ARGB), g = 0, brush = 0;
-        DWORD set, status, first, hash = 2166136261u, color = 0;
+        DWORD set, status, first, hash, count;
         GdipGetImageGraphicsContext(image, &g);
         GdipGraphicsClear(g, 0xffffffff);
         GdipCreateSolidFill(0x80000000, &brush);
         first = GdipSetTextRenderingHint(g, hint);
         set = GdipSetCompositingMode(g, mode);
         status = GdipDrawString(g, u"Ag", -1, font, AT, format, brush);
-        for (x = 0; x < 256; x++) { GdipBitmapGetPixel(image, x % 16, x / 16, &color); hash = (hash ^ color) * 16777619u; }
+        hash = hash_pixels(image, 16, 16, 0xffffffff, &count);
         number("t ", (DWORD)mode); number(" ", (DWORD)hint); number(" ", first); number(" ", set); number(" ", status);
         number(" ", GdipSetTextRenderingHint(g, hint)); number(" ", hash); end_line();
         GdipDeleteGraphics(g);

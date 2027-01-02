@@ -15,6 +15,7 @@ use crate::end::{End, Signal};
 use crate::mman::{Failure, ProcessMemory};
 use crate::signals::{AltStack, Caught, Cause};
 
+mod arch_common;
 mod arm64;
 mod debuggee;
 mod i386;

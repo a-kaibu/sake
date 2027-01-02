@@ -53,6 +53,8 @@ pub enum Device {
     Random,
     /// 乱数を読ませる (`/dev/urandom`)。
     Urandom,
+    /// カーネルの記録 (`/dev/kmsg`)。特権の無い利用者は、読むために開けない。
+    KernelLog,
     /// 開くと疑似端末の元側になる (`/dev/ptmx`)。
     Ptmx,
     /// 開いたプロセスの制御端末 (`/dev/tty`)。

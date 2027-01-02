@@ -3,7 +3,7 @@ use proptest::prelude::*;
 use sake_font::sysface::FontFile;
 
 fn segoe() -> FontFile {
-    FontFile::parse(&sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap()
+    FontFile::parse(sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap()
 }
 
 #[test]
@@ -15,7 +15,7 @@ fn only_the_measured_families_are_named() {
 /// 値は Windows 実機 (日本語版の GetGdiCompatibleGlyphMetrics) の Meiryo。
 #[test]
 fn measured_natural_widths_of_meiryo_are_those_of_windows() {
-    let file = FontFile::parse(&sake_testkit::machine_font("meiryo.ttc").unwrap()).unwrap();
+    let file = FontFile::parse(sake_testkit::machine_font("meiryo.ttc").unwrap()).unwrap();
     let width = |units, ppem: u16| match MeasuredFace::Meiryo.natural(&file, &file.faces[0], Cell { glyph: 0, ppem }, None)? {
         Natural::Proportional { instructions_off } => unhinted_natural(Proportion { units, upm: 2048 }, ppem, instructions_off),
         Natural::Instructed(_) => None,
