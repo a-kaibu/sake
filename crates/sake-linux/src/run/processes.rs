@@ -102,6 +102,7 @@ impl<M: Machine> Processes<M> {
                 Self::adopt(&parent.own, spawn, &mut child, &mut parent.process.handlers);
                 self.ipc.fork(Fork { parent: parent.thread, child: pid });
                 disk.hosts.fork(Fork { parent: parent.thread, child: pid });
+                disk.times.share(Fork { parent: parent.thread, child: pid });
                 let who = Who { process: parent.process.number(), thread: pid };
                 disk.add_thread(who.process, pid).map_err(broken)?;
                 self.enter_spawned(disk, who, &child, spawn.entering)?;
@@ -118,10 +119,15 @@ impl<M: Machine> Processes<M> {
                 }
                 let mut child = Strand { placed, own, signals: parent.signals.forked(), lease };
                 Self::adopt(&parent.own, spawn, &mut child, &mut state.handlers);
-                disk.fork(Who { process: parent.process.number(), thread: parent.thread }, pid).map_err(broken)?;
+                disk.fork(Who { process: parent.process.number(), thread: parent.thread }, pid, sharing).map_err(broken)?;
                 self.ipc.fork(Fork { parent: parent.thread, child: pid });
                 self.enter_spawned(disk, Who { process: pid, thread: pid }, &child, spawn.entering)?;
                 disk.settle_ipc(pid, &self.ipc).map_err(broken)?;
+                // (`clone3` で頼んだ新しい時刻の名前空間には、メモリを借りない子はすぐに入る)
+                if spawn.entering.time && sharing != Sharing::Borrow {
+                    disk.times.execute(pid);
+                    disk.settle_time(pid).map_err(broken)?;
+                }
                 self.tasks.insert(pid, Slot::Live(Box::new(table::Process { state, threads: BTreeMap::from([(pid, table::Entry { strand: child, run: Run::Ready })]) })));
             }
         }
@@ -236,6 +242,10 @@ impl<M: Machine> Processes<M> {
         }
         self.mourn(task.thread, &task.own, (pid, task.process.member().group), &end)?;
         disk.files.end_thread(task.thread).map_err(broken)?;
+        // (長の所属は、`/proc/<番号>/ns` を見せ続けるので、プロセスの終わりまで残す)
+        if task.thread != pid {
+            disk.times.forget(task.thread);
+        }
         self.release(memories, task.leaving())?;
         self.tasks.rejoin(task.process);
         Ok(())
