@@ -105,7 +105,7 @@ proptest! {
                 prop_assert_eq!(taken, Buffer::One { address: 0x2000, length: buffer.fitted(length) });
                 0
             }
-            other @ (Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. }) => return Err(TestCaseError::fail(format!("選んだ要求の形: {other:?}"))),
+            other @ (Operation::Sync { .. } | Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. }) => return Err(TestCaseError::fail(format!("選んだ要求の形: {other:?}"))),
         };
         prop_assert_eq!(concrete.held_flags(), held);
         let narrowed = operation.narrowed(BufferLength(next)).selecting().unwrap();
@@ -159,7 +159,7 @@ proptest! {
         let buffer = Offered { address: 0x5000, length: 16, id: 9 };
         match message.with_buffer(buffer) {
             Operation::Message { address, choice, .. } => prop_assert_eq!((address, choice), (0, Choice::Held { group, id: 9, buffer: 0x5000 })),
-            other @ (Operation::Transfer { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. }) => return Err(TestCaseError::fail(format!("recvmsg の形: {other:?}"))),
+            other @ (Operation::Transfer { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. }) => return Err(TestCaseError::fail(format!("recvmsg の形: {other:?}"))),
         }
     }
 

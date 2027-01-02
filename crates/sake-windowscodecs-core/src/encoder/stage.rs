@@ -1,6 +1,7 @@
 //! 作っている途中の絵と、その段階。
 
 use sake_image::Size;
+use sake_image::jpeg_write::Custom;
 use sake_image::{jpeg_write, png_write};
 use sake_save::Save;
 
@@ -28,7 +29,7 @@ impl Coder {
     pub fn finish(self) -> Option<Vec<u8>> {
         match self {
             Coder::Png(writer) => writer.finish(),
-            Coder::Jpeg(writer) => writer.finish(),
+            Coder::Jpeg(writer) => writer.finish().ok(),
         }
     }
 }
@@ -38,6 +39,8 @@ impl Coder {
 pub struct Draft {
     /// Initialize で読み取った設定。
     pub settings: Settings,
+    /// Initialize で読み取った量子化の表とハフマン表。
+    pub tables: Box<Custom>,
     /// SetSize の大きさ。
     pub size: Option<Size>,
     /// SetPixelFormat で決まった画素の形式。
@@ -87,9 +90,9 @@ impl Stage {
     ///
     /// # 契約
     /// - 後: 空の絵を受け取り始める @test(calls_are_refused_out_of_order)
-    pub fn open(&mut self, settings: Settings) -> Result<(), Refusal> {
+    pub fn open(&mut self, settings: Settings, tables: Custom) -> Result<(), Refusal> {
         self.blank()?;
-        *self = Stage::Open(Draft { settings, ..Draft::default() });
+        *self = Stage::Open(Draft { settings, tables: Box::new(tables), ..Draft::default() });
         Ok(())
     }
 

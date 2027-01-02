@@ -162,4 +162,4 @@ mod job;
 #[cfg(test)]
 mod tests;
 
-pub use job::{Aim, Claim, Claimant, Ending, Handover, Raise, Raised};
+pub use job::{Aim, Claim, Claimant, Ending, Handover, Raise, Raised, Waking};

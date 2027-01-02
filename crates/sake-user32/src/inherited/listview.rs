@@ -36,6 +36,7 @@ use super::super::defproc::{NF_QUERY, NFR_ANSI, WM_NOTIFY, WM_NOTIFYFORMAT, WM_S
 use super::super::seq::{self, Check, Effect, Param, Send, Step};
 use super::{Inherited, Holder, application, holder};
 
+mod bars;
 mod header;
 mod note;
 mod act;
@@ -72,7 +73,6 @@ pub(crate) use sort::compared;
 pub(crate) use tracking::{awaiting, deliver};
 use press::button_down;
 use messages::*;
-
 use items::{delete, get_item, get_text, insert, insert_column, set_item, set_state, set_text};
 use keyboard::key_down;
 use typing::typed;
@@ -251,7 +251,7 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
         LVM_SETEXTENDEDLISTVIEWSTYLE => images::set_extended(ctx, hwnd, ExChange { mask: wparam.0, value: lparam.0 }),
         LVM_GETEXTENDEDLISTVIEWSTYLE => Ok(Reply::Return(state_of(ctx.dll_mut(), hwnd)?.extended.flags)),
         LVM_DELETEITEM => delete(ctx, hwnd, wparam.0),
-        LVM_DELETEALLITEMS => seq::answering(ctx, vec![then(hwnd, Act::DeleteAll)], TRUE),
+        LVM_DELETEALLITEMS => seq::answering(ctx, bars::clearing_steps(hwnd), TRUE),
         _ if application(message.0) => fallback(ctx, (hwnd, message, wparam, lparam)),
         number => queried(ctx, hwnd, query::Query { message: number, wparam: wparam.0, lparam: lparam.0 }),
     }

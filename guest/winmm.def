@@ -68,3 +68,17 @@ PlaySoundA@12
 PlaySoundW@12
 sndPlaySoundA@8
 sndPlaySoundW@8
+midiOutGetNumDevs@0
+midiOutGetDevCapsA@12
+midiOutGetDevCapsW@12
+midiOutOpen@20
+midiOutClose@4
+midiOutShortMsg@8
+midiOutLongMsg@12
+midiOutPrepareHeader@12
+midiOutUnprepareHeader@12
+midiOutReset@4
+midiOutGetVolume@8
+midiOutSetVolume@8
+midiOutGetID@8
+midiOutMessage@16

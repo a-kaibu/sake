@@ -17,10 +17,11 @@ pub(crate) use sake_gdiplus_rules::path::Path;
 /// 道の関数が借りる状態。
 fn paths<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
     let process = ctx.process();
+    let arithmetic = crate::arithmetic(ctx);
     let (gdiplus, _, _, env) = ctx.layers();
     let running = gdiplus.running != 0;
     let (made, paths) = gdiplus.objects.path_shelf();
-    calls::State { running, made, paths, guest: Guest::new(env, process) }
+    calls::State { running, made, paths, arithmetic, guest: Guest::new(env, process) }
 }
 
 /// 道の範囲の関数が借りる状態。
@@ -67,20 +68,20 @@ pub static APIS: [Api; 50] = [
     api!(Gdiplus, "GdipAddPathArcI", narrow pure(paths) calls::add_path_arc_i),
     api!(Gdiplus, "GdipAddPathPie", narrow pure(paths) calls::add_path_pie),
     api!(Gdiplus, "GdipAddPathPieI", narrow pure(paths) calls::add_path_pie_i),
-    api!(Gdiplus, "GdipClonePath", narrow pure(paths) calls::clone_path),
-    api!(Gdiplus, "GdipCreatePath", narrow pure(paths) calls::create_path),
-    api!(Gdiplus, "GdipCreatePath2", narrow pure(paths) calls::create_path2),
-    api!(Gdiplus, "GdipCreatePath2I", narrow pure(paths) calls::create_path2i),
-    api!(Gdiplus, "GdipDeletePath", narrow pure(paths) calls::delete_path),
-    api!(Gdiplus, "GdipGetPathFillMode", narrow pure(paths) calls::get_path_fill_mode),
+    api!(Gdiplus, "GdipClonePath", pure(paths) calls::clone_path),
+    api!(Gdiplus, "GdipCreatePath", pure(paths) calls::create_path),
+    api!(Gdiplus, "GdipCreatePath2", pure(paths) calls::create_path2),
+    api!(Gdiplus, "GdipCreatePath2I", pure(paths) calls::create_path2i),
+    api!(Gdiplus, "GdipDeletePath", pure(paths) calls::delete_path),
+    api!(Gdiplus, "GdipGetPathFillMode", pure(paths) calls::get_path_fill_mode),
     api!(Gdiplus, "GdipAddPathPath", narrow pure(paths) edit::add_path_path),
     api!(Gdiplus, "GdipGetPathLastPoint", narrow pure(paths) edit::get_path_last_point),
     api!(Gdiplus, "GdipReversePath", narrow pure(paths) edit::reverse_path),
     api!(Gdiplus, "GdipIsVisiblePathPoint", narrow pure(painting) paint::visible::is_visible_path_point),
     api!(Gdiplus, "GdipIsVisiblePathPointI", narrow pure(painting) paint::visible::is_visible_path_point_i),
-    api!(Gdiplus, "GdipGetPathPoints", narrow pure(paths) calls::get_path_points),
-    api!(Gdiplus, "GdipGetPathTypes", narrow pure(paths) calls::get_path_types),
-    api!(Gdiplus, "GdipGetPointCount", narrow pure(paths) calls::get_point_count),
-    api!(Gdiplus, "GdipResetPath", narrow pure(paths) calls::reset_path),
-    api!(Gdiplus, "GdipSetPathFillMode", narrow pure(paths) calls::set_path_fill_mode),
+    api!(Gdiplus, "GdipGetPathPoints", pure(paths) calls::get_path_points),
+    api!(Gdiplus, "GdipGetPathTypes", pure(paths) calls::get_path_types),
+    api!(Gdiplus, "GdipGetPointCount", pure(paths) calls::get_point_count),
+    api!(Gdiplus, "GdipResetPath", pure(paths) calls::reset_path),
+    api!(Gdiplus, "GdipSetPathFillMode", pure(paths) calls::set_path_fill_mode),
 ];

@@ -12,12 +12,11 @@ use sake_gdiplus_core::matrix::calls;
 use crate::Gdiplus;
 
 pub(crate) use sake_gdiplus_rules::matrix::Matrix;
-use sake_gdiplus_rules::matrix::Arithmetic;
 
 /// 行列の関数が借りる状態。
 fn matrices<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
     let process = ctx.process();
-    let arithmetic = if ctx.view().is_wide() { Arithmetic::Lowered } else { Arithmetic::Nearest };
+    let arithmetic = crate::arithmetic(ctx);
     let (gdiplus, _, _, env) = ctx.layers();
     let running = gdiplus.running != 0;
     let (made, matrices) = gdiplus.objects.matrix_shelf();

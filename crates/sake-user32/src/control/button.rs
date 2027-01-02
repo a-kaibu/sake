@@ -28,23 +28,9 @@ use super::{BS_DEFPUSHBUTTON, Control, Kind, radio};
 use sake_user32_core::control::button::{Act, Around, Gesture, Marked, Press, gesture, point_inside, state_word};
 use sake_user32_core::look::Mark;
 
-/// BM_GETCHECK。
-pub(super) const BM_GETCHECK: u32 = 0x00F0;
-/// BM_SETCHECK。
-pub(super) const BM_SETCHECK: u32 = 0x00F1;
-/// BM_GETSTATE。
-pub(super) const BM_GETSTATE: u32 = 0x00F2;
-/// BM_SETSTATE。
-pub(super) const BM_SETSTATE: u32 = 0x00F3;
-/// BM_SETSTYLE。
-pub(crate) const BM_SETSTYLE: u32 = 0x00F4;
-/// BM_CLICK。
-pub(super) const BM_CLICK: u32 = 0x00F5;
-/// BM_SETDONTCLICK (フォーカスを受けても押したことにしない印。押しボタンとチェックボックスはフォーカスで押したことにならない)。
-pub(crate) const BM_SETDONTCLICK: u32 = 0x00F8;
-/// WM_LBUTTONDBLCLK。
-pub(crate) const WM_LBUTTONDBLCLK: u32 = 0x0203;
-/// WM_CAPTURECHANGED。
+pub(super) use sake_user32_core::control::messages::{BM_GETCHECK, BM_SETCHECK, BM_GETSTATE, BM_SETSTATE, BM_CLICK};
+pub(crate) use sake_user32_core::control::messages::BM_SETSTYLE;
+pub(crate) use sake_user32_core::wm::WM_LBUTTONDBLCLK;
 pub(super) use sake_user32_core::wm::WM_CAPTURECHANGED;
 /// VK_SPACE。
 pub(crate) const VK_SPACE: u32 = 0x20;

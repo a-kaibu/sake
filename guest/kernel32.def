@@ -18,6 +18,7 @@ CancelWaitableTimer@4
 ChangeTimerQueueTimer@16
 CheckNameLegalDOS8Dot3A@20
 CheckNameLegalDOS8Dot3W@20
+CheckRemoteDebuggerPresent@8
 CloseHandle@4
 CloseThreadpool@4
 CloseThreadpoolCleanupGroup@4
@@ -251,8 +252,10 @@ GetProcessAffinityMask@12
 GetProcessDEPPolicy@12
 GetProcessHeap@0
 GetProcessId@4
+GetProcessIdOfThread@4
 GetProcessPriorityBoost@8
 GetProcessTimes@20
+GetProcessWorkingSetSize@12
 GetQueuedCompletionStatus@20
 GetQueuedCompletionStatusEx@24
 GetShortPathNameA@12
@@ -271,6 +274,7 @@ GetSystemDefaultUILanguage@0
 GetSystemDirectoryA@8
 GetSystemDirectoryW@8
 GetSystemInfo@4
+GetSystemPowerStatus@4
 GetSystemPreferredUILanguages@16
 GetSystemTime@4
 GetSystemTimeAsFileTime@4
@@ -295,6 +299,7 @@ GetThreadPreferredUILanguages@16
 GetThreadPriority@4
 GetThreadPriorityBoost@8
 GetThreadTimes@20
+GetThreadUILanguage@0
 GetTickCount@0
 GetTickCount64@0
 GetTimeFormatA@24
@@ -325,8 +330,12 @@ GlobalFindAtomW@4
 GlobalFlags@4
 IsValidLocaleName@4
 ProcessIdToSessionId@8
+QueryFullProcessImageNameA@16
+QueryFullProcessImageNameW@16
 SetProcessDEPPolicy@4
+SetProcessWorkingSetSize@12
 SetThreadPreferredUILanguages@12
+VerifyVersionInfoA@16
 WTSGetActiveConsoleSessionId@0
 VerLanguageNameA@12
 VerLanguageNameW@12

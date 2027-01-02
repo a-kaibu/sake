@@ -1,5 +1,6 @@
 //! 画面に出した一覧の古くなった所と WM_SETREDRAW ([`sake_user32_core::listview::repaint`])。
 
+use super::state::sized_list;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -27,9 +28,8 @@ pub(super) fn stale(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Stale) -> Res
 }
 
 fn invalidate(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Stale) -> Result<(), End> {
-    let (width, height) = ctx.dll().window(hwnd.0).ok_or(sake::win::state("一覧のウィンドウが無い"))?.client().size();
-    let list = state_of(ctx.dll_mut(), hwnd)?;
-    let Some(area) = list.stale_area(sake_geom::Size { width, height }, part) else { return Ok(()) };
+    let (client, list) = sized_list(ctx, hwnd)?;
+    let Some(area) = list.stale_area(client, part) else { return Ok(()) };
     crate::validate::change(ctx, hwnd, &[area], Change::Add { erase: true })
 }
 

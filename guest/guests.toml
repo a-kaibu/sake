@@ -1994,6 +1994,13 @@ codepage = 1252
 translated = "Western"
 
 [[guest]]
+name = "rtlcapture"
+about = "x86 の RtlCaptureContext が CONTEXT のどの欄を何で書くかのゲスト (`guest/rtlcapture.c`、ripgrep・Go・Firefox)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "calendar"
 about = "暦 (msvcrt の gmtime・localtime) のゲスト (`guest/calendar.c`)。"
 golden = true
@@ -3707,6 +3714,10 @@ name = "d3d9loop"
 about = "性能の契約の Direct3D 9 のゲスト (`guest/d3d9loop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
 
 [[guest]]
+name = "d3d11loop"
+about = "性能の契約の Direct3D 11 のゲスト (`guest/d3d11loop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
+
+[[guest]]
 name = "ddrawloop"
 about = "性能の契約の DirectDraw のゲスト (`guest/ddrawloop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
 
@@ -4187,6 +4198,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "procinfo"
+about = "自分のプロセスと機械を調べる関数のゲスト (`guest/procinfo.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "profnames"
 about = "初期化ファイルの節の名前の一覧のゲスト (`guest/profnames.c`)。"
 golden = true
@@ -4201,21 +4218,21 @@ machine = "x64"
 
 [[guest]]
 name = "x64profilew"
-about = "初期化ファイルの Unicode の関数のx64 のゲスト (`guest/x64profilew.c`)。"
+about = "初期化ファイルの Unicode の関数の x64 のゲスト (`guest/x64profilew.c`)。"
 golden = true
 codepage = 1252
 machine = "x64"
 
 [[guest]]
 name = "x64profile"
-about = "初期化ファイルを読むx64 のゲスト (`guest/x64profile.c`)。"
+about = "初期化ファイルを読む x64 のゲスト (`guest/x64profile.c`)。"
 golden = true
 codepage = 1252
 machine = "x64"
 
 [[guest]]
 name = "x64profwrite"
-about = "初期化ファイルを書くx64 のゲスト (`guest/x64profwrite.c`)。"
+about = "初期化ファイルを書く x64 のゲスト (`guest/x64profwrite.c`)。"
 golden = true
 codepage = 1252
 machine = "x64"
@@ -6478,6 +6495,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "listscroll"
+about = "画面に出した SysListView32 の入りきらない項目のスクロールバーと描き直しを問うゲスト (`guest/listscroll.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listredraw"
 about = "画面に出した SysListView32 の WM_SETREDRAW で描き直しを止めて戻す動きを問うゲスト (`guest/listredraw.c`、7-Zip File Manager)。"
 golden = true
@@ -6624,6 +6647,13 @@ golden = true
 name = "wasapiservice"
 about = "IAudioClient::GetService の時計と音量のゲスト (`guest/wasapiservice.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "midiout"
+about = "winmm の midiOut のゲスト (`guest/midiout.c`)。"
+golden = true
+exit = 42
 codepage = 1252
 
 [[guest]]
@@ -7707,6 +7737,11 @@ about = "選んだソース 825 個を翻訳する d3dcompiler_47.dll の D3DCom
 golden = true
 
 [[guest]]
+name = "d3dcasfloat"
+about = "asfloat の定数の D3DCompile の答えのゲスト (`guest/d3dcasfloat.c`)。"
+golden = true
+
+[[guest]]
 name = "d3dcfold"
 about = "定数をまとめる式の D3DCompile の答えのゲスト (`guest/d3dcfold.c`)。"
 golden = true
@@ -7836,6 +7871,28 @@ codepage = 1252
 name = "gdipcap"
 about = "GDI+ の線の端 (GpCustomLineCap・GpAdjustableArrowCap) の 23 個の関数を、道の形と値の格子に通すゲスト (`guest/gdipcap.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64gdipcap"
+about = "gdipcap.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "gdippathrg"
+about = "GDI+ の道を作る・写す・読む関数と領域を作る関数を測るゲスト (`guest/gdippathrg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64gdippathrg"
+about = "gdippathrg.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]
@@ -8347,6 +8404,13 @@ undrawn_menus = true
 [[guest]]
 name = "clipsib"
 about = "重なる子のウィンドウの WS_CLIPSIBLINGS を画素で比べるゲスト (`guest/clipsib.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
+name = "wrapalign"
+about = "幅で折り返して中央に寄せて字を描くゲスト (`guest/wrapalign.c`)。"
 golden = true
 codepage = 1252
 exit = 42
@@ -10825,6 +10889,17 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "wsaselect"
+about = "ws2_32 の WSAEventSelect・WSAEnumNetworkEvents のゲスト (`guest/wsaselect.c`)。"
+golden = true
+
+[[guest]]
+name = "x64wsaselect"
+about = "x64 の ws2_32 の WSAEventSelect のゲスト (`guest/x64wsaselect.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "guidtext"
 about = "ole32 の GUID の文字列 (StringFromGUID2・StringFromCLSID・StringFromIID・IIDFromString)・IsEqualGUID・CoTaskMemRealloc を問うゲスト (`guest/guidtext.c`)。"
 golden = true
@@ -11653,6 +11728,12 @@ exit = 42
 [[guest]]
 name = "d2dbounds"
 about = "Direct2D の画像の範囲と描画状態 1 のゲスト (`guest/d2dbounds.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dshare"
+about = "CreateSharedBitmap の値と画素と断る引数のゲスト。"
 golden = true
 exit = 42
 
@@ -17749,6 +17830,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "imageresload"
+about = "ImageList_LoadImageA と ImageList_LoadImageW を確かめるゲスト (`guest/imageresload.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listresicon"
 about = "comctl32 の、資源のアイコンを画像の並びへ足すのを問うゲスト (`guest/listresicon.c`)。"
 golden = true
@@ -20805,6 +20892,20 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "wicenctab"
+about = "JPEG の量子化の表とハフマン表の指定のゲスト (`guest/wicenctab.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicenchuf"
+about = "libjpeg の受けないハフマン表の絵のゲスト (`guest/wicenchuf.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "wicenccmyk"
 about = "CMYK の JPEG の書き出しのゲスト (`guest/wicenccmyk.c`)。"
 golden = true
@@ -20836,3 +20937,10 @@ codepage = 1252
 name = "d3d7halxf"
 about = "Direct3D 7 の HAL の装置の、変換する頂点の描画のゲスト (`guest/d3d7halxf.c`)。"
 golden = true
+
+[[guest]]
+name = "icmprof"
+about = "GetICMProfileA・W のゲスト (`guest/icmprof.c`)。"
+golden = true
+exit = 42
+codepage = 1252

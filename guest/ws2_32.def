@@ -5,6 +5,8 @@ WSAGetLastError@0
 WSASetLastError@4
 WSACloseEvent@4
 WSACreateEvent@0
+WSAEnumNetworkEvents@12
+WSAEventSelect@12
 WSAResetEvent@4
 WSASetEvent@4
 WSAWaitForMultipleEvents@20
@@ -29,3 +31,12 @@ ntohl@4
 ntohs@4
 setsockopt@20
 socket@12
+accept@12
+bind@12
+connect@12
+listen@8
+recv@16
+recvfrom@24
+send@16
+sendto@24
+shutdown@8

@@ -38,6 +38,7 @@ BASE は変える前のコミット (origin/main など)。空なら全てを走
   map 組 置き場        組の試験を計測を入れて走らせ、通った関数を記録する
   maps 置き場...       記録を集めて、試験の通る関数の表を書く
   quiet ワークフロー   予定の実行で、PR の CI が順番を待っていれば飛ばすと答える
+  reds                 CI で、main の全件の run で増えた赤を Issue にする
   fetch-maps           CI で、main の run が残した表を取ってくる";
 
 /// 命令を行う。確かめたことが成り立てば真。
@@ -58,6 +59,7 @@ fn answer(args: &[&str]) -> Result<bool, String> {
         ["trim", "host"] => build::trim(true),
         ["lines", from] => git::change(from).and_then(|change| sake_ci::length::within(&change)).map(|()| true),
         ["scope"] => scope::write(),
+        ["reds"] => scope::said_reds(),
         ["bench", "node"] => bench::node(),
         ["bench", "counts"] => bench::counts(),
         ["kikizake", repo, suites @ ..] => kikizake::matched(repo, suites),

@@ -76,7 +76,7 @@ fn connect_to(state: &mut Blocking<'_>, socket: SocketHandle, Opened { key, tran
         Ok(Connected::Dialing) => Step::Ask(SocketAsk::Ring, Next::Attempt(waiting(Call::Dialing))),
         Ok(Connected::FailedAt { at, failure }) if nonblocking => {
             state.winsock.machine.fail_later(owner, at, failure);
-            Step::Done(would_block)
+            told_after(would_block, true)
         }
         Ok(Connected::FailedAt { at, failure }) => return state.run(waiting(Call::Connect { at, failure })),
     })
@@ -120,6 +120,7 @@ pub(super) fn accepting(state: &mut Blocking<'_>, key: SocketKey, (name, length)
     let accepted = machine.accept(listener, transport).map_err(|_| Halt::Broken(Broken::State("受け付けを待つ接続が無い")))?;
     let remote = accepted.remote;
     machine.adopt(owned, accepted);
+    machine.event_accepted(listener, owned, state.now);
     if named {
         put_name(&mut state.guest, (name, length), remote)?;
     }

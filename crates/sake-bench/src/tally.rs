@@ -149,9 +149,8 @@ impl<H: Speaker> Speaker for Tally<H> {
     fn sound(&mut self, sound: Sound) {
         bump(&mut self.crossings.sound);
         match &sound {
-            Sound::Play { bytes, .. } => add(&mut self.crossings.sound_bytes, bytes.len()),
-            Sound::Music { file, .. } => add(&mut self.crossings.sound_bytes, file.len()),
-            Sound::Open { .. } | Sound::Speed { .. } | Sound::Close { .. } | Sound::Volume { .. } | Sound::Loudness { .. } => {}
+            Sound::Play { bytes, .. } | Sound::Music { file: bytes, .. } | Sound::Midi { bytes, .. } => add(&mut self.crossings.sound_bytes, bytes.len()),
+            Sound::Open { .. } | Sound::Gain { .. } | Sound::Speed { .. } | Sound::Close { .. } | Sound::Volume { .. } | Sound::Loudness { .. } => {}
         }
         self.inner.sound(sound);
     }

@@ -5,6 +5,7 @@ use sake_num::{Absent, OrAbsent as _};
 
 use crate::{Answer, Case, Failure, Manner, Refusal, Rules};
 use crate::interest::Side;
+use crate::terminal::Waking;
 use crate::pipe::{Pipe, Room};
 use crate::shown::{Shown, SocketKind};
 use crate::times::{Time, Times, Touch};
@@ -193,9 +194,12 @@ impl Table {
         }
         let full = pipe.free(rules.pipe).is_ok_and(|free| free == 0);
         let taken = pipe.take(out);
-        // (書く側は、一杯だったパイプが空いたときに起きる)
+        // (書く側は、一杯だったパイプが空いたときに起きる。持ち主への知らせは、読むたび)
         if full && taken > 0 {
             self.wake(id, Side::Write, WRITTEN_OUT);
+        }
+        if taken > 0 {
+            self.alert(id, Waking::Output);
         }
         Ok(taken)
     }
@@ -233,6 +237,7 @@ impl Table {
         let laid = pipe.lay(data, at, free);
         if laid > 0 {
             self.wake(id, Side::Read, READABLE_NOW);
+            self.alert(id, Waking::Input);
         }
         Ok(laid)
     }
@@ -251,6 +256,7 @@ impl Table {
         pipe.push(data, room);
         if !data.is_empty() {
             self.wake(id, Side::Read, READABLE_NOW);
+            self.alert(id, Waking::Input);
         }
         Ok(())
     }

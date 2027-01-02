@@ -64,6 +64,11 @@ pub(super) struct Side {
 }
 
 impl Side {
+    /// 接続が切れたと知った。
+    pub(super) const fn broken(&self) -> bool {
+        self.broken.is_some()
+    }
+
     pub(super) const fn joined(local: Endpoint, remote: Endpoint) -> Side {
         Side { local, remote, deaf: false, mute: false, broken: None }
     }
@@ -81,6 +86,11 @@ pub(super) struct Queue {
 impl Queue {
     pub(super) fn into_waiting(self) -> VecDeque<u64> {
         self.waiting
+    }
+
+    /// 受け付けを待つ接続の数。
+    pub(super) fn len(&self) -> usize {
+        self.waiting.len()
     }
 
     fn full(&self) -> bool {
@@ -158,6 +168,7 @@ impl<O: Copy + Ord> Machine<O> {
         if to.address == ANY || to.port == 0 {
             return Err(Denied::AddressNotAvailable);
         }
+        self.records.entry(number).or_default().dial();
         let mut local = self.ports.endpoint(number);
         if local.port == 0 {
             let claim = Claim { transport: Transport::Stream, wanted: Endpoint { address: ANY, port: 0 }, reuse: false };

@@ -20,6 +20,9 @@ use super::D2d1;
 use super::cases::D2d1Case;
 use super::bitmap::Bitmap;
 use super::image::Image;
+use sake_d2d1_core::places::per_dip;
+use sake_d2d1_core::surfaces::Original;
+use sake_vector::real::Real;
 use super::needs;
 use super::object::{Object, Thing, create, owned, release, stranger, thing};
 use super::queue::Queue;
@@ -43,6 +46,13 @@ impl Surfaces for D2d1 {
     fn source(&mut self, device: u32) -> Option<Option<Id>> {
         match self.objects.kind_ref(device) {
             Some(Object::Device(device)) => Some(device.source),
+            _ => None,
+        }
+    }
+
+    fn original(&self, at: u32) -> Option<Original> {
+        match self.objects.kind_ref(at) {
+            Some(Object::Owned(_, Thing::Bitmap(held))) => self.shelf.image(&held.image).map(|image| Original { format: image.format(), options: held.options }),
             _ => None,
         }
     }
@@ -73,6 +83,16 @@ fn make(ctx: &mut Ctx<'_, '_, D2d1>, maker: u32, held: Shared, retain: bool) -> 
     }
     let device = thing(ctx.dll(), API, maker)?.0;
     create(ctx, API, Object::Owned(device, Thing::Shared(held)))
+}
+
+/// ビットマップ `data` と画素を分け合うビットマップを、物 `maker` と同じ装置に作って、ポインタを返す。
+fn share(ctx: &mut Ctx<'_, '_, D2d1>, maker: u32, data: u32, dots: [Real; 2]) -> Result<u32, End> {
+    let device = thing(ctx.dll(), API, maker)?.0;
+    let D2d1 { objects, shelf, .. } = ctx.dll_mut();
+    let Some(Object::Owned(_, Thing::Bitmap(original))) = objects.kind_mut(data) else { return Err(stranger(API)) };
+    let image = shelf.share(&mut original.image).ok_or_else(|| stranger(API))?;
+    let shared = Bitmap { image, scale: per_dip(dots), dots, options: Some(0), mapped: None };
+    create(ctx, API, Object::Owned(device, Thing::Bitmap(shared)))
 }
 
 /// 描画先 `this` が、ビットマップかブラシかエフェクトの出力 `used` を使うのに面の画素を読むか。
@@ -152,6 +172,7 @@ impl Carry<D2d1> for Wanting {
                 }
                 Replied::Surface(surface)
             }
+            Self::Share { maker, data, dots } => Replied::Word(share(ctx, maker, data, dots)?),
             Self::Make { maker, held, retain } => Replied::Word(make(ctx, maker, held, retain)?),
             Self::Snapshot(bitmap) => {
                 snapshot(ctx, bitmap)?;
@@ -205,7 +226,7 @@ fn store(ctx: &mut Ctx<'_, '_, D2d1>, at: u32) -> Result<(), End> {
     let loaded = core::mem::take(&mut ctx.dll_mut().snapshot);
     let Some(held) = shared(ctx.dll(), at) else { return Ok(()) };
     match loaded.iter().find(|(bitmap, _)| *bitmap == at) {
-        Some((_, bitmap)) => needs::store_pixels(ctx, held.surface, &bitmap.image),
+        Some((_, bitmap)) => needs::store_pixels(ctx, held.surface, bitmap.image.own().ok_or_else(|| stranger(API))?),
         None => Ok(()),
     }
 }

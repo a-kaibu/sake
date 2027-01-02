@@ -157,6 +157,22 @@ pub(super) fn rebarred(user: &mut User, hwnd: Hwnd, old: Rect) -> Result<(), End
     Ok(())
 }
 
+/// スクロールバーが出入りしたか動いた一覧 `hwnd`: 更新は今のクライアントの中に残し、`whole` なら全体を描き直す。バーは WM_NCPAINT で描く (guest/listscroll.golden)。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: 上の通り @test(sake::guests listscroll::the_default_host_matches_windows)
+pub(super) fn rebarred_list(user: &mut User, hwnd: Hwnd, whole: bool) -> Result<(), End> {
+    clip(user, hwnd)?;
+    let client = user.window(hwnd.0).ok_or(state("描き直すウィンドウが無い"))?.client();
+    let paint = user.paints.get_mut(hwnd).ok_or(state("描き直すウィンドウが無い"))?;
+    if whole {
+        paint.renew(client);
+    }
+    paint.border.shown(true);
+    Ok(())
+}
+
 /// `old` の大きさで `new` の左上にある長方形: 左上も替える子で、前の画素が運ばれる所。
 ///
 /// # 契約

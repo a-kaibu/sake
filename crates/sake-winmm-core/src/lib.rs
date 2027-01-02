@@ -16,6 +16,7 @@ pub mod effect;
 pub mod errortext;
 pub mod joystick;
 pub mod mciparams;
+pub mod midi;
 pub mod mixer;
 pub mod flags;
 pub mod layout;
