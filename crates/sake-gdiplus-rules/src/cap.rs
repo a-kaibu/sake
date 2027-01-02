@@ -4,11 +4,10 @@
 
 #[cfg(kani)]
 mod proofs;
-mod head;
+pub mod head;
 #[cfg(test)]
 mod tests;
 
-pub use head::headed;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::Point;

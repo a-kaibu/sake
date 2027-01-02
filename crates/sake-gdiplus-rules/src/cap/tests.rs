@@ -45,7 +45,7 @@ proptest::proptest! {
         let tip = Point { x: Real::from_int(x), y: Real::from_int(y) };
         let arrow = Arrow { height: Real::from_int(3), width: Real::from_int(3), middle: Real::ZERO, filled: 1 };
         let from = Point { x: Real::ZERO, y: Real::ZERO };
-        let head = super::headed(arrow, Real::from_int(width), [from, tip]);
+        let head = super::head::headed(arrow, Real::from_int(width), [from, tip]);
         proptest::prop_assert_eq!(head.is_some(), x != 0 || y != 0);
         if let Some(([corner, ..], _)) = head {
             proptest::prop_assert_eq!(corner, tip);

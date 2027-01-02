@@ -2,7 +2,8 @@
 //! 1.5 画素以下のペンの枠線は、辺ごとの線を順に引いた画素になる。
 
 use sake_gdiplus_rules::Point;
-use sake_gdiplus_rules::cap::{Arrow, headed};
+use sake_gdiplus_rules::cap::Arrow;
+use sake_gdiplus_rules::cap::head::headed;
 use sake_gdiplus_rules::clip::Block;
 use sake_gdiplus_rules::paint::area::Reach;
 use sake_gdiplus_rules::status::Status;
