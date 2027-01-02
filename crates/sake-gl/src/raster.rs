@@ -71,6 +71,16 @@ impl Raster {
         [x, narrow(f64::from(height)) - down, z, w]
     }
 
+    /// 高さ `height` の面での、フィードバックに書く窓の座標と切り取りの w。縦は [`Raster::shown`] の下げる前の値。
+    ///
+    /// # 契約
+    /// - 後: [`Raster::shown`] より縦だけが 1/256 高い @test(positions_keep_their_distance_from_the_top)
+    #[must_use]
+    pub(crate) fn fed(&self, height: u32) -> [f32; 4] {
+        let [x, y, z, w] = self.shown(height);
+        [x, y + 1.0 / 256.0, z, w]
+    }
+
     /// 位置を、高さ `height` の面の一番下へ下ろす (wglMakeCurrent)。
     ///
     /// # 契約
@@ -143,6 +153,7 @@ mod tests {
     fn positions_keep_their_distance_from_the_top() {
         let mut raster = Raster::at([1.0, 2.5, 0.5], 3.0, 4);
         assert_eq!((raster.window(4), raster.shown(4)), ([1.0, 2.5, 0.5], [1.0, 2.5, 0.5, 3.0]));
+        assert_eq!(raster.fed(4), [1.0, 2.5 + 1.0 / 256.0, 0.5, 3.0]);
         assert_eq!((raster.window(6), raster.shown(1)), ([1.0, 4.5, 0.5], [1.0, -0.5, 0.5, 3.0]));
         raster.lower(5);
         assert_eq!((raster.window(5), raster.shown(7)), ([1.0, 0.0, 0.5], [1.0, 2.0, 0.5, 3.0]));

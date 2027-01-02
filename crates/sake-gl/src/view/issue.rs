@@ -47,16 +47,18 @@ impl View<'_> {
         self.issue(Order::Prioritize(names, priorities));
     }
 
-    /// 値を読む前に引数を `check` で確かめる。リストを作っている間の誤りは、リストに取っておく。
+    /// 値を読む前に引数を `check` で確かめる。リストを作っている間の誤りは、リストに取っておく。描く呼び出しの前にも使うので、今の色は往復させない。
     pub(crate) fn taken<T>(&mut self, check: impl FnOnce(&Context) -> Result<T, GlError>) -> Option<T> {
         let (context, _) = self.current.as_mut()?;
-        if context.draft.is_none() {
-            return self.act(|context, _| check(context));
-        }
-        match check(context) {
+        let making = context.draft.is_some();
+        match if making { check(context) } else { context.outside().and_then(|()| check(context)) } {
             Ok(value) => Some(value),
             Err(error) => {
-                self.raise(error);
+                if making {
+                    self.raise(error);
+                } else {
+                    context.record(error);
+                }
                 None
             }
         }

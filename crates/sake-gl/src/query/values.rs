@@ -85,15 +85,13 @@ pub(super) fn limit(name: u32) -> Option<Vec<Value>> {
     })
 }
 
-/// 文脈を作ったときの値のまま変わらない値: 折り返し、評価器の格子。変える関数を [`crate::command::Command`] に足すときに、文脈の欄に移す。
+/// 文脈を作ったときの値のまま変わらない値: 評価器の格子。変える関数を [`crate::command::Command`] に足すときに、文脈の欄に移す。
 ///
 /// # 契約
 /// - 拒む: この組の名前でなければ `None`
 /// - 後: 測った初めの値 @test(the_first_values_are_the_measured_ones) @test(sake::guests glstate::the_default_host_matches_windows)
 pub(super) fn at_start(name: u32) -> Option<Vec<Value>> {
     Some(match name {
-        // GL_FEEDBACK_BUFFER_SIZE・GL_FEEDBACK_BUFFER_TYPE
-        0xdf1 | 0xdf2 => vec![Value::Int(0)],
         // GL_MAP1_GRID_SEGMENTS
         0xdd1 => vec![Value::Int(1)],
         // GL_MAP1_GRID_DOMAIN・GL_MAP2_GRID_DOMAIN・GL_MAP2_GRID_SEGMENTS

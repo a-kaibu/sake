@@ -67,6 +67,8 @@ pub enum Command {
     Flush,
     /// glInitNames・glLoadName・glPushName・glPopName。
     Name(NameOp),
+    /// glPassThrough。
+    PassThrough(f32),
     /// glEnable・glDisable。
     Enable(u32, bool),
     /// glHint。

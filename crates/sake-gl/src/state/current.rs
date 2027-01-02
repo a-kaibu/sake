@@ -10,6 +10,8 @@ use crate::raster::Raster;
 pub struct Current {
     /// 色。
     pub color: [f32; 4],
+    /// 描いた後で、[`Current::color`] を成分の倍率を往復させた値にする時が来ていないか。
+    pub drawn: bool,
     /// 色の番号。
     pub index: f32,
     /// 法線。

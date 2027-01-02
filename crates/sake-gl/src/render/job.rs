@@ -141,7 +141,7 @@ impl Job {
 
     /// 呼び出しの時の確かめ。引数の誤りは文脈に残して `None`。
     pub(super) fn check(mut self, context: &mut Context, shared: &Shared) -> Result<Option<Job>, Refusal> {
-        if context.selection.is_selecting() {
+        if context.selection.is_diverting() {
             self.selectable(context.program)?;
         }
         let passed = match &mut self {

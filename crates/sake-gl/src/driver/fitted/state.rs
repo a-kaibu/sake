@@ -36,6 +36,7 @@ impl<T: Written + Debug + 'static> OnSurface for GetState<T> {
         if name == 0xd70 && context.selection.depth().is_none() {
             return Err(Halt::Refused(crate::cases::GlCase::LostNameDepth.into()));
         }
+        context.restore_color();
         let look = match framebuffer::blank(context, shared) {
             Some(offscreen) => offscreen.look(),
             None => frame.look(),

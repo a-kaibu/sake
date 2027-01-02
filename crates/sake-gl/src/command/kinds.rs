@@ -72,4 +72,12 @@ impl Command {
     pub const fn inside(&self) -> bool {
         matches!(self, Command::Vertex(_) | Command::Flush | Command::Color(_) | Command::TexCoord(_) | Command::VertexAttrib(..) | Command::MultiTexCoord(..) | Command::Normal(_) | Command::Index(_) | Command::Edge(_) | Command::Material(..))
     }
+
+    /// 頂点とその値を渡す呼び出しか。他の呼び出しは、描いた後の今の色を往復させる。
+    ///
+    /// # 契約
+    /// - 後: glBegin・glVertex と頂点の値を置くものだけが真 @test(sake::guests glfeedback::the_default_host_matches_windows)
+    pub(crate) const fn gives_vertices(&self) -> bool {
+        matches!(self, Command::Begin(_) | Command::Vertex(_) | Command::Color(_) | Command::TexCoord(_) | Command::VertexAttrib(..) | Command::MultiTexCoord(..) | Command::Normal(_) | Command::Index(_) | Command::Edge(_) | Command::Material(..))
+    }
 }

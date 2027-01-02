@@ -6,6 +6,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use super::Switched;
 use crate::cases::GlCase;
+use crate::frame::indexed;
 use crate::view::View;
 
 /// `glSelectBuffer(size, buffer)`。
@@ -21,23 +22,27 @@ pub fn select_buffer(mut state: View<'_>, (GlInt(size), at): (GlInt, Va)) -> Res
 ///
 /// # Errors
 ///
-/// ドライバーの選択と、書けないバッファ。
+/// ドライバーの選択とフィードバックと、色の番号の形式の色を書くフィードバックと、書けないバッファ。
 ///
 /// # 契約
-/// - 拒む: ドライバーの文脈の GL_SELECT は扱わない
-/// - 後: [`crate::select::Selection::switch`]。選択を終えたなら記録を書いてその数を返す @test(sake::guests glselect::the_default_host_matches_windows)
+/// - 拒む: ドライバーの文脈の GL_SELECT と GL_FEEDBACK は扱わない。色の番号の形式の、色を書く GL_FEEDBACK は扱わない
+/// - 後: [`crate::select::Selection::switch`]。選択やフィードバックを終えたなら記録を書いてその数を返す @test(sake::guests glselect::the_default_host_matches_windows)
 pub fn render_mode(mut state: View<'_>, (GlEnum(mode),): (GlEnum,)) -> Result<Answer, Halt> {
     let switched = state.act(|context, _| {
-        // 0x1C02 は GL_SELECT。
-        if context.groups.exact && mode == 0x1c02 {
-            return Ok(None);
+        // 0x1C01 は GL_FEEDBACK、0x1C02 は GL_SELECT。
+        if context.groups.exact && (mode == 0x1c01 || mode == 0x1c02) {
+            return Ok(Err(GlCase::DriverSelection));
         }
-        context.selection.switch(mode).map(Some)
+        let colored = context.selection.returned().is_some_and(|returned| returned.layout.has_color());
+        if mode == 0x1c01 && colored && indexed(context.format) {
+            return Ok(Err(GlCase::IndexedFeedback));
+        }
+        context.selection.switch(mode).map(Ok)
     });
     match switched {
         None => Ok(Answer::new(0)),
-        Some(None) => Err(Halt::Refused(GlCase::DriverSelection.into())),
-        Some(Some(switched)) => {
+        Some(Err(case)) => Err(Halt::Refused(case.into())),
+        Some(Ok(switched)) => {
             let answer = switched.answer();
             let Switched { taken } = switched;
             if let Some((at, taken)) = taken {

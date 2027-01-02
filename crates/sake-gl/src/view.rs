@@ -26,6 +26,7 @@ impl View<'_> {
     /// `act` を行う。誤りは文脈に残して `None`。
     pub(crate) fn ask<T>(&mut self, act: impl FnOnce(&mut Context, &mut Shared) -> Result<T, GlError>) -> Option<T> {
         let (context, shared) = self.current.as_mut()?;
+        context.restore_color();
         match act(context, shared) {
             Ok(done) => Some(done),
             Err(error) => {

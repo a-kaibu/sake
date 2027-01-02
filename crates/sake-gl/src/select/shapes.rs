@@ -82,19 +82,14 @@ mod tests {
     use crate::format::Number;
     use crate::names::Primitive;
     use crate::shape::camera::Vertex;
-    use crate::shape::corner::{Corner, PLANES};
-    use crate::state::{Groups, UNITS};
-
-    fn vertex([x, y]: [f32; 2]) -> Vertex {
-        Vertex { corner: Corner { clip: [x, y, 0.0, 1.0], color: [0.0; 4], eye: 0.0, fog: 1.0, coords: [[0.0; 4]; UNITS], inner: [0.0; PLANES], edge: true }, back: None, generic: 0 }
-    }
+        use crate::state::Groups;
 
     proptest! {
         /// 点は見える範囲の中だけが、線と三角形は中の角があれば当たる。
         #[test]
         fn shapes_hit_where_they_remain(ends in proptest::array::uniform3(proptest::array::uniform2(-3.0f32..3.0))) {
             let groups = Groups::new(Number::new(1).unwrap().format(), Size { width: 8, height: 8 });
-            let vertices = ends.map(vertex);
+            let vertices = ends.map(Vertex::flat);
             let inside = |[x, y]: [f32; 2]| x.abs() <= 1.0 && y.abs() <= 1.0;
             let count = |primitive| {
                 let mut hit = 0usize;

@@ -8,7 +8,18 @@ pub mod calls;
 pub(crate) mod shapes;
 mod state;
 
-pub use state::{Buffer, Selection, Switched};
+pub use state::{Buffer, Returned, Selection, Switched};
+
+/// glFeedbackBuffer の引数。
+#[derive(Clone, Copy, Debug)]
+pub struct Offered {
+    /// 語の数の限り。
+    pub size: i32,
+    /// 頂点の記録の形の語。
+    pub kind: u32,
+    /// ゲストの番地。
+    pub at: u32,
+}
 
 /// 名前の積み場の深さ (GL_MAX_NAME_STACK_DEPTH)。
 pub const MOST_NAMES: usize = 128;

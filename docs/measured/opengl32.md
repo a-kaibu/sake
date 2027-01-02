@@ -479,3 +479,18 @@ guest/gl2formats.c を Windows の互換パックで測った。
 - バッファに入り切らなければ glRenderMode は -1 を返し、入る所まで書く。
 - glSelectBuffer を呼ぶ前の glRenderMode(GL_SELECT) は GL_INVALID_OPERATION で、その後の GL_NAME_STACK_DEPTH は番地のような決まらない値 (sake は名前を付けて止める)。
 - 互換パックは値が違う (深さ 64、奥行きの丸め、受け付ける呼び出し)。ドライバーの文脈の GL_SELECT は名前を付けて止める。
+
+## フィードバックの描き方 (glRenderMode の GL_FEEDBACK、guest/glfeedback.golden、GDI Generic)
+
+- 頂点の窓の座標は、描くときの頂点の座標から 40960 を引いたもので、y は面の高さから引く。z は窓の奥行き、w は切り取りの w。
+- 色は 0 から 1 に止めて 255 を掛けた値で切り取り、1/255 を掛けて書く。光を当てた色は 255 を掛け直さない。裏を向く面は裏の色。
+- 切れていない四角形 (GL_QUADS・GL_QUAD_STRIP・glRect) は三角形 (0,1,2) と (2,3,0)。他と、切った四角形は、最初の角からの扇。多角形の記録は常に 3 頂点。
+- glClipPlane の面は、見える範囲より先に切る。順が違うと、切った点の色が 1 ulp 変わる。
+- 線の塗り方は、切った後の多角形の、縁の印のある辺を書く。線の模様が初めから始まる線は GL_LINE_RESET_TOKEN。
+- 画素の呼び出しは、ラスタの位置が使えるときだけ記録する。大きさ 0 の glBitmap も記録する。
+- テクスチャを使わないまま座標を書く形で、切り取りが頂点を作ると、Windows は座標に値を入れていないメモリを書くので、名前を付けて止める。
+- バッファに入り切らなければ glRenderMode は -1 を返し、入る所まで書く。
+
+## 描いた後の今の色 (GDI Generic)
+
+- 描いた後 (glBegin から glEnd、glRect、glDrawArrays) の今の色は、次の頂点を与えない呼び出し (glGet*、glGetError、glEnable、glClear、glDrawPixels など) のときに一度だけ (色 × 255) × (1/255) に丸め直す。glRasterPos は、待っている丸めの後、もう一度丸める。

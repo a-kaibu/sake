@@ -118,10 +118,24 @@ fn drawn_height(context: &crate::context::Context, shared: &crate::shared::Share
 /// 面を合わせた後の準備: ラスタの位置を動かすか、描く行を読む。
 pub(super) fn prepare(state: &mut Wgl<'_>, job: &Job) -> Result<Prepared, Refusal> {
     let api = job.api();
-    if let Some(Stage { context, shared, frame }) = state.driver.stage(state.thread)
-        && super::picked::picked(context, shared, job, drawn_height(context, shared, frame))
+    // 頂点を与えない呼び出しは、面に触れる前に今の色を往復させる。
+    if !matches!(job, Job::Rectangle(_) | Job::Shape(..))
+        && let Some((context, _)) = state.driver.current_state(state.thread)
     {
-        return Ok(Prepared::Skip);
+        context.restore_color();
+    }
+    if let Some(Stage { context, shared, frame }) = state.driver.stage(state.thread)
+        && context.selection.is_diverting()
+    {
+        let height = drawn_height(context, shared, frame);
+        let diverted = if context.selection.is_selecting() {
+            super::picked::picked(context, shared, job, height)
+        } else {
+            super::fed::fed(context, shared, job, height).map_err(|case| refusal(api, Halt::Refused(case.into())))?
+        };
+        if diverted {
+            return Ok(Prepared::Skip);
+        }
     }
     Ok(match job {
         Job::Raster(place) => {

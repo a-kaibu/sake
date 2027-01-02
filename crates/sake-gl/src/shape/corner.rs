@@ -172,19 +172,19 @@ pub struct Cut {
     pub changed: bool,
 }
 
-/// 多角形 `corners` を、見える範囲と glClipPlane の面で切る。
+/// 多角形 `corners` を、glClipPlane の面、見える範囲の順に切る (線と同じ順。切った点の色は順で 1 ulp 変わる。guest/glfeedback.golden の cut.plane.quad)。
 ///
 /// # 契約
 /// - 後: 面ごとに、前の頂点からの辺が横切る点と、内側の頂点を順に並べたもの。切った辺の縁の印は、出る所では真、入る所では元の辺のもの @test(polygons_are_cut_by_the_view) @test(planes_cut_polygons_and_lines)
 #[must_use]
 pub(crate) fn cut(corners: &[Corner]) -> Cut {
     let mut all = Cut { corners: Corners::from_slice(corners), crossings: 0, changed: false };
+    for wall in OWN {
+        all.by(wall);
+    }
     for wall in VIEW {
         let crossed = all.by(wall);
         all.crossings = all.crossings.max(crossed);
-    }
-    for wall in OWN {
-        all.by(wall);
     }
     all
 }
