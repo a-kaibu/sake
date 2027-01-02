@@ -18,6 +18,7 @@ use crate::cases::D3d11CoreCase;
 use crate::lives::{Id, Objects};
 
 pub mod founding;
+pub mod fullscreen;
 pub mod pacing;
 pub mod resizing;
 pub mod showing;
@@ -61,6 +62,17 @@ pub enum Screen {
     },
     /// 装置と直ちの文脈を置いて、求められた面を見せる。答えは [`Seen::Opened`]。
     Open(Box<Opening>),
+    /// 全画面にする前の窓の形。答えは [`Seen::Shape`] か [`Seen::Missing`]。
+    Shape(Hwnd),
+    /// 窓を全画面にする。窓の手続きが済んでから答えが届く。答えは [`Seen::Done`]。
+    Enter(Hwnd),
+    /// 全画面の窓を戻す。答えは [`Seen::Done`]。
+    Leave {
+        /// 窓。
+        window: Hwnd,
+        /// 全画面の前の形。
+        restore: fullscreen::Restore,
+    },
     /// 鎖の裏の面を新しい面に替える。文脈に結び付いた前の面の見え方は外れる。答えは 0。
     Replace {
         /// 鎖。
@@ -103,6 +115,8 @@ pub enum Seen {
     },
     /// 番地か 0。
     Done(u32),
+    /// 窓の形。
+    Shape(fullscreen::Restore),
     /// 見せた装置・直ちの文脈・鎖の番地 (見せなければ 0)。
     Opened {
         /// 装置。
@@ -143,7 +157,15 @@ pub(super) fn window(seen: Seen) -> Result<(bool, [u32; 2]), Halt> {
     match seen {
         Seen::Window { visible, size } => Ok((visible, size)),
         Seen::Missing => Err(Halt::Refused(D3d11CoreCase::ChainWindow.into())),
-        Seen::Done(_) | Seen::Opened { .. } => Err(missing("窓の見え方でない答え")),
+        Seen::Done(_) | Seen::Shape(_) | Seen::Opened { .. } => Err(missing("窓の見え方でない答え")),
+    }
+}
+
+/// 答えが番地か 0 なら、それ。
+pub(super) fn done(seen: Seen) -> Result<u32, Halt> {
+    match seen {
+        Seen::Done(word) => Ok(word),
+        Seen::Missing | Seen::Window { .. } | Seen::Shape(_) | Seen::Opened { .. } => Err(missing("番地でない答え")),
     }
 }
 

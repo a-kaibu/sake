@@ -9,12 +9,13 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::spec::{ALPHA_IGNORE, ALPHA_UNSPECIFIED, Flaw, Legacy, check, legacy, sized};
-use super::{INVALID_CALL, Screen, Seen, window};
+use super::fullscreen::{Switching, is_full, windowing};
+use super::{INVALID_CALL, Screen, Seen, chain_of, window};
 use crate::cases::D3d11CoreCase;
 use crate::describe::{Refused, plane, usage_bind};
 use crate::object::parts::{Memory, Resource};
 use crate::object::resources::found;
-use crate::object::presenting::{device_screen, windowing};
+use crate::object::presenting::device_screen;
 use crate::object::watching::Watching;
 use crate::object::{Chain, Kind};
 use crate::object::lookup::{missing, object_of};
@@ -113,6 +114,8 @@ pub enum Making {
     Seeing(Founding),
     /// 鎖の面の番地を待つ。
     Founded(Va, u32),
+    /// 作った鎖を全画面にする途中 (済めば答え `u32`)。
+    Entering(Switching, u32),
 }
 
 type Made = Result<Step<Screen, Making>, Halt>;
@@ -150,14 +153,14 @@ fn founded(state: Watching<'_>, asked: Founding, client: [u32; 2]) -> Made {
         Err(code) => return refused(state, out, Answer::new(code)),
     };
     let (device, _) = found(state.objects, ComObject(device))?;
-    let chain = Box::new(Chain { window: hwnd, desc, full, presents: 0, queued: Queue::default() });
+    let chain = Box::new(Chain { window: hwnd, desc, full, presents: 0, queued: Queue::default(), restore: None });
     Ok(Step::Ask(Screen::Found { device, chain, buffer }, Making::Founded(out, status)))
 }
 
 /// 全画面の説明を装置のアダプタの出力で扱って、窓の見え方を尋ねる。
 fn seeing(state: &Watching<'_>, mut asked: Founding) -> Made {
     let output = device_screen(state.objects, found(state.objects, ComObject(asked.device))?.0)?.is_some();
-    (asked.full, asked.status) = windowing(asked.full, output)?;
+    (asked.full, asked.status) = windowing(asked.full, output);
     Ok(Step::Ask(Screen::Face(asked.window), Making::Seeing(asked)))
 }
 
@@ -168,8 +171,16 @@ fn resumed(mut state: Watching<'_>, next: Making, seen: Seen) -> Made {
         Making::Founded(out, status) => {
             let Seen::Done(address) = seen else { return Err(missing("鎖の面の番地でない答え")) };
             state.guest.write(out, &address.to_le_bytes())?;
-            Ok(Step::Done(Answer::new(status)))
+            if !is_full(chain_of(state.objects, ComObject(address))?.1) {
+                return Ok(Step::Done(Answer::new(status)));
+            }
+            let (ask, next) = Switching::begin(state.objects, address)?;
+            Ok(Step::Ask(ask, Making::Entering(next, status)))
         }
+        Making::Entering(next, status) => Ok(match next.next(state.objects, seen)? {
+            Some((ask, next)) => Step::Ask(ask, Making::Entering(next, status)),
+            None => Step::Done(Answer::new(status)),
+        }),
     }
 }
 

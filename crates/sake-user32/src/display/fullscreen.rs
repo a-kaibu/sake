@@ -30,10 +30,11 @@ use crate::seq::{self, Check, Done, Effect, Param, Send, Step};
 use crate::{Hwnd, User, caption, create};
 
 use super::BITS;
+use super::occupy::{occupy, vacate};
 use super::switch::WM_DISPLAYCHANGE;
 
 /// 全画面の装置の入口。
-pub static ENTRIES: [Api; 7] = [
+pub static ENTRIES: [Api; 9] = [
     row!(User32, "sake::Spread", spread_window),
     row!(User32, "sake::Topmost", topmost),
     row!(User32, "sake::ScreenMode", screen_mode),
@@ -41,6 +42,8 @@ pub static ENTRIES: [Api; 7] = [
     row!(User32, "sake::ScreenAnnounce", screen_announce),
     row!(User32, "sake::Cover", cover),
     row!(User32, "sake::Uncover", uncover),
+    row!(User32, "sake::Occupy", occupy),
+    row!(User32, "sake::Vacate", vacate),
 ];
 
 /// 全画面の装置の窓の枠を作り直すときの SetWindowPos の旗 (Windows 実機の値)。
@@ -145,7 +148,7 @@ fn topmost(ctx: &mut Ctx<'_, '_, User>, (handle, after): (Window32, Span)) -> Re
 }
 
 /// 親の無いウィンドウ。全てが呼んだスレッドのもののときだけ扱う。
-fn tops(ctx: &Ctx<'_, '_, User>, api: &'static str) -> Result<Vec<Hwnd>, End> {
+pub(super) fn tops(ctx: &Ctx<'_, '_, User>, api: &'static str) -> Result<Vec<Hwnd>, End> {
     let thread = ctx.thread();
     let mut tops = Vec::new();
     for (hwnd, window) in &ctx.dll().windows {
@@ -160,7 +163,7 @@ fn tops(ctx: &Ctx<'_, '_, User>, api: &'static str) -> Result<Vec<Hwnd>, End> {
 }
 
 /// 様式を書き換える知らせと書き換え。
-fn styled(hwnd: Hwnd, index: u32, [old, new]: [u32; 2], change: Effect) -> [Step; 3] {
+pub(super) fn styled(hwnd: Hwnd, index: u32, [old, new]: [u32; 2], change: Effect) -> [Step; 3] {
     let send = |message| Step::Send(Send { hwnd, message, wparam: Param::Value(index), lparam: Param::Style([old, new]), check: Check::Nothing });
     [send(WM_STYLECHANGING), Step::Effect(change), send(WM_STYLECHANGED)]
 }

@@ -18,6 +18,14 @@ use sake_user32::{Rect, place};
 use kome::{ObjectId, SignalOp};
 use sake::win::handles::{Handle, Object};
 
+use core::fmt::Debug;
+
+use sake::win::api::Dll;
+use sake::win::callback::{Arg, Callback};
+use sake::win::step::Keep;
+use sake_d3d11_core::object::chain::fullscreen::Restore;
+use sake_save::Save;
+
 use super::Dxgi;
 
 /// 画面の矩形 (user32 のデスクトップ)。
@@ -64,6 +72,27 @@ pub(crate) fn window_face(ctx: &Ctx<'_, '_, Dxgi>, hwnd: Hwnd) -> Option<WindowF
     let window = ctx.under().user.window(hwnd.0)?;
     let (width, height) = window.client().size();
     Some(if window.visible() { WindowFace::Shown([width, height]) } else { WindowFace::Hidden([width, height]) })
+}
+
+/// ウィンドウ `hwnd` の様式と拡張の様式と長方形。
+///
+/// # 契約
+/// - 後: 無いウィンドウは `None` @test(sake::guests dxgiscreen::the_default_host_matches_windows)
+pub(crate) fn window_shape(ctx: &Ctx<'_, '_, Dxgi>, hwnd: Hwnd) -> Option<Restore> {
+    let window = ctx.under().user.window(hwnd.0)?;
+    let rect = window.window;
+    let (width, height) = rect.size();
+    Some(Restore { style: window.style, ex_style: window.ex_style, rect: [rect.left, rect.top, width.cast_signed(), height.cast_signed()] })
+}
+
+/// 全画面の切り替えの user32 の入口 `name` を呼ぶ。
+///
+/// # 契約
+/// - 拒む: 入口を呼べなければ `End`
+/// - 後: 入口の呼び出し @test(sake::guests dxgiscreen::the_default_host_matches_windows)
+pub(super) fn screen_entry<N: Save + Clone + Debug + 'static>(ctx: &mut Ctx<'_, '_, Dxgi>, name: &'static str, args: Vec<u32>, keep: Keep<N>) -> Result<Reply, End> {
+    let target = ctx.entry_address(Dll::User32, name)?;
+    Ok(Reply::Call(Callback { target, args: args.into_iter().map(Arg::Value).collect(), then: keep.then() }))
 }
 
 /// ウィンドウ `hwnd` の中を裏の面 `face` にしてホストへ見せる (gdi32 の面の表)。画素は塗らない。
