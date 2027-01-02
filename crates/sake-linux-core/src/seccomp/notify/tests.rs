@@ -2,7 +2,7 @@ use proptest::prelude::*;
 
 use super::{Queue, Received, Reply, REPLY_BYTES};
 use crate::errno::Errno;
-use crate::seccomp::Data;
+use crate::seccomp::{Data, Listeners};
 
 const DATA: Data = Data { number: 39, architecture: 3, pointer: 0x1000, arguments: [1, 2, 3, 4, 5, 6] };
 
@@ -29,21 +29,20 @@ proptest! {
     }
 
     #[test]
-    fn notices_move_through_their_states(first: u64, thread: u32, alive: bool) {
+    fn notices_move_through_their_states(first: u64, thread: u32, orphaned: bool) {
         let mut queue = Queue::new(first, false);
-        prop_assert_eq!(queue.receive(true), Ok(Received::Waits));
-        prop_assert_eq!(queue.receive(false), Err(Errno::NoEntry));
+        prop_assert_eq!(queue.receive(), Ok(Received::Waits));
         let id = queue.post(thread, DATA);
         prop_assert_eq!((id, queue.ready()), (first, (true, false)));
         prop_assert_eq!(queue.answer(id, Reply::Continues), Err(Errno::InProgress));
         prop_assert_eq!(queue.sent(id), Err(Errno::InProgress));
-        prop_assert_eq!(queue.receive(alive), Ok(Received::Notice { id, thread, data: DATA }));
+        prop_assert_eq!(queue.receive(), Ok(Received::Notice { id, thread, data: DATA }));
         prop_assert_eq!(queue.ready(), (false, true));
         prop_assert_eq!(queue.sent(id), Ok(thread));
         prop_assert_eq!(queue.answered(id), None);
         queue.put_back(id);
         prop_assert_eq!(queue.ready(), (true, false));
-        prop_assert_eq!(queue.receive(alive), Ok(Received::Notice { id, thread, data: DATA }));
+        prop_assert_eq!(queue.receive(), Ok(Received::Notice { id, thread, data: DATA }));
         prop_assert_eq!(queue.answer(id, Reply::Returns(7)), Ok(()));
         prop_assert_eq!(queue.answer(id, Reply::Returns(8)), Err(Errno::InProgress));
         prop_assert_eq!((queue.answered(id), queue.ready()), (Some(Reply::Returns(7)), (false, false)));
@@ -54,8 +53,13 @@ proptest! {
         let other = queue.post(thread, DATA);
         prop_assert_ne!(other, id);
         queue.withdraw(other);
-        prop_assert_eq!(queue.receive(true), Err(Errno::NoEntry));
-        prop_assert_eq!(queue.receive(true), Ok(Received::Waits));
+        prop_assert_eq!(queue.receive(), Err(Errno::NoEntry));
+        prop_assert_eq!(queue.receive(), Ok(Received::Waits));
+        if orphaned {
+            queue.orphan();
+            prop_assert_eq!(queue.receive(), Err(Errno::NoEntry));
+        }
+        prop_assert_eq!(queue.hung(), orphaned);
     }
 
     #[test]
@@ -63,8 +67,22 @@ proptest! {
         let mut queue = Queue::new(0, killable);
         let id = queue.post(1, DATA);
         prop_assert!(!queue.waits_killably(id));
-        prop_assert_eq!(queue.receive(true), Ok(Received::Notice { id, thread: 1, data: DATA }));
+        prop_assert_eq!(queue.receive(), Ok(Received::Notice { id, thread: 1, data: DATA }));
         prop_assert_eq!(queue.waits_killably(id), killable);
         prop_assert_eq!(queue.set_flags(flags), if flags > 1 { Err(Errno::Invalid) } else { Ok(()) });
+    }
+
+    #[test]
+    fn listeners_are_numbered_apart(count in 1usize..8, closed in 0usize..8) {
+        let mut listeners = Listeners::default();
+        let ids: Vec<u64> = (0..count).map(|_| listeners.open(false)).collect();
+        let firsts: Vec<u64> = ids.iter().filter_map(|id| listeners.get_mut(*id).map(|queue| queue.post(1, DATA))).collect();
+        prop_assert_eq!(firsts.len(), count);
+        prop_assert!(firsts.windows(2).all(|pair| pair[0] != pair[1]));
+        if let Some(id) = ids.get(closed) {
+            listeners.close(*id);
+            prop_assert!(listeners.get_mut(*id).is_none());
+        }
+        prop_assert_eq!(listeners.numbers().count(), count - usize::from(closed < count));
     }
 }

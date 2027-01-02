@@ -77,6 +77,8 @@ pub struct Queue {
     flags: u64,
     /// 受け取った後は、終わらせるシグナルだけが待ちを中断する (`SECCOMP_FILTER_FLAG_WAIT_KILLABLE_RECV`)。
     killable: bool,
+    /// 濾過を持つスレッドが残っていない。
+    orphaned: bool,
 }
 
 /// 受け取りの結果。
@@ -99,7 +101,7 @@ impl Queue {
     /// 番号を `first` から振る、空の列。
     #[must_use]
     pub const fn new(first: u64, killable: bool) -> Queue {
-        Queue { notices: Vec::new(), next: first, wakeups: 0, flags: 0, killable }
+        Queue { notices: Vec::new(), next: first, wakeups: 0, flags: 0, killable, orphaned: false }
     }
 
     /// `thread` の呼び出し `data` の知らせを置き、番号を返す。
@@ -114,16 +116,33 @@ impl Queue {
         id
     }
 
-    /// `SECCOMP_IOCTL_NOTIF_RECV`。`alive` は濾過を持つスレッドが残っているか。
+    /// 濾過を持つスレッドが居なくなった。
+    ///
+    /// # 契約
+    /// - 後: 受け取りは待たず、[`Queue::hung`] は真 @test(sake-linux-core seccomp::notify::tests::notices_move_through_their_states)
+    pub const fn orphan(&mut self) {
+        self.orphaned = true;
+    }
+
+    /// 濾過を持つスレッドが居ないか (`EPOLLHUP`)。
+    ///
+    /// # 契約
+    /// - 後: [`Queue::orphan`] の後は真 @test(sake-linux-core seccomp::notify::tests::notices_move_through_their_states)
+    #[must_use]
+    pub const fn hung(&self) -> bool {
+        self.orphaned
+    }
+
+    /// `SECCOMP_IOCTL_NOTIF_RECV`。
     ///
     /// # 契約
     /// - 拒む: 起こされたのに知らせが無ければ ENOENT
     /// - 後: 一番古い受け取られていない知らせを受け取り済みにする。起こすものが無く、濾過を持つスレッドがあれば待つ
     ///   @test(sake-linux-core seccomp::notify::tests::notices_move_through_their_states)
-    pub fn receive(&mut self, alive: bool) -> Result<Received, Errno> {
+    pub fn receive(&mut self) -> Result<Received, Errno> {
         match self.wakeups.checked_sub(1) {
             Some(left) => self.wakeups = left,
-            None if alive => return Ok(Received::Waits),
+            None if !self.orphaned => return Ok(Received::Waits),
             None => {}
         }
         let notice = self.notices.iter_mut().find(|notice| notice.state == State::Waiting).ok_or(Errno::NoEntry)?;
