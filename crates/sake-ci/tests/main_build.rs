@@ -56,7 +56,7 @@ fn every_merge_leaves_the_results_pull_requests_restore() {
     assert_eq!(leaves(WORKFLOW, "clippy", "run: cargo clippy --workspace --all-targets --locked -- -D warnings"), Some(true));
     assert_eq!(leaves(warm, "wasm", "cargo clippy -p sake-node --target wasm32-unknown-unknown"), Some(true));
     assert_eq!(leaves(warm, "test", "run: sake-ci test-build"), Some(true));
-    assert_eq!(leaves(warm, "flux", "run: sake-ci flux"), Some(true));
+    assert_eq!(leaves(warm, "flux", "run: sake-ci flux \"\"\n"), Some(true));
     assert_eq!(leaves(WORKFLOW, "test", "run: sake-ci test-build"), None);
     assert_eq!(only_restores("clippy", "\n  test-wasm:\n"), Some(true));
     assert_eq!(only_restores("test", "\n  bench:\n"), Some(true));
