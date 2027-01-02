@@ -101,6 +101,18 @@ pub enum Fixed {
     Tainted,
     /// カーネルの記録を特権の利用者だけが読む設定 (`/proc/sys/kernel/dmesg_restrict`)。
     LogRestriction,
+    /// CPU の番号の並び (`/sys` の `online` など)。
+    CpuList,
+    /// CPU の集まりの bit 列 (`/sys` の `cpumap` など)。
+    CpuMask,
+    /// 一つだけのものの番号 (`/sys` の `core_id` など)。
+    Index,
+    /// 空の並び (`/sys` の `offline` など)。
+    Nothing,
+    /// 記憶の固まりから自分への距離。
+    LocalDistance,
+    /// CPU のバイトの順 (`/sys/kernel/cpu_byteorder`)。
+    ByteOrder,
     /// 機械の名前 (`/proc/sys/kernel/hostname`)。
     NodeName,
     /// 領域の名前 (`/proc/sys/kernel/domainname`)。
