@@ -218,11 +218,10 @@ static void fx_sizes(void *ds) {
     BYTE wfx[18];
     DWORD i, k;
     for (i = 0; i < 5; i++) {
-        DWORD align = FORMATS[i][1] * FORMATS[i][2] / 8;
         waveformat(wfx, FORMATS[i][0], FORMATS[i][1], FORMATS[i][2]);
         for (k = 0; k < 5; k++) {
             void *buffer;
-            DWORD bytes = CENTRE[i] - 2 * align + k * align;
+            DWORD bytes = CENTRE[i] - 3 + k;
             line("fx-format", i);
             line("  bytes", bytes);
             buffer = make(ds, "  create", 0x24, 0x200, bytes, wfx, NULL);
