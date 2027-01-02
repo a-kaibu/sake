@@ -4,7 +4,7 @@ use proptest::prelude::*;
 use sake_raster::gdi::region::Area;
 
 use super::{Advance, Align, Laid, Line, Lines, Measuring, Metrics, Piece, Refusal, Shape, TabStep, Underline, Tabs, pieces, placed};
-use super::wrap::{Glyph, class_of, rows, rows_within, wrapped};
+use super::wrap::{Class, Glyph, class_of, rows, rows_within, wrapped};
 use super::wrap::paragraph::{Height, Item, backgrounds, kept, paragraph};
 
 /// 区切りと印の多い文字の並び。
@@ -224,8 +224,8 @@ proptest! {
         let tabs = Tabs::of(flags);
         prop_assert_eq!(tabs == Tabs::Expanded, flags & 0x40 != 0);
         prop_assert_eq!(Tabs::Bare.advance(), Advance::Letter(0));
-        prop_assert_eq!(Tabs::Bare.glyph(), wrap::Glyph::Letter(0, wrap::Class::Blank));
+        prop_assert_eq!(Tabs::Bare.glyph(), Glyph::Letter(0, Class::Blank));
         prop_assert_eq!(Tabs::Expanded.advance(), Advance::Tab);
-        prop_assert_eq!(Tabs::Expanded.glyph(), wrap::Glyph::Tab);
+        prop_assert_eq!(Tabs::Expanded.glyph(), Glyph::Tab);
     }
 }
