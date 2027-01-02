@@ -31,15 +31,18 @@ pub struct Sized<'a> {
 /// 論理フォント `logical` の面と大きさ。
 ///
 /// # 契約
-/// - 拒む: 面が無い (`NoFace`)、斜体 (`Styled`)、[`bold`] の拒む太さか太さ 400 でない面の太字か、傾きか、[`across`] の拒む幅か、幅を頼んだ MS Shell Dlg 2 か、[`ShellFont::of`] の拒む高さ (`Unmeasured`)、[`ppem`] と [`FontFile::cell_ppem`] の両方が拒む高さ (`Unsized`)
+/// - 拒む: 面が無い (`NoFace`)、斜体の面の無い斜体 (`Styled`)、[`styles::suits`] の拒む面か、傾きか、[`across`] の拒む幅か、幅を頼んだ MS Shell Dlg 2 か、[`ShellFont::of`] の拒む高さ (`Unmeasured`)、[`ppem`] と [`FontFile::cell_ppem`] の両方が拒む高さ (`Unsized`)
 /// - 後: 面と、em の画素の数と、太字を合成するか @test(sake::guests sysfont::the_default_host_matches_windows)
 pub fn sized<'a>(files: &'a [FontFile], at: SystemFace, logical: &Font) -> Result<Sized<'a>, SystemError> {
     let file = files.get(at.file).ok_or(SystemError::NoFace)?;
     let face = file.faces.get(at.face).ok_or(SystemError::NoFace)?;
-    if logical.is_italic() {
+    if logical.is_italic() && !styles::italic(face) {
         return Err(SystemError::Styled);
     }
-    let bold = bold(logical.weight()).filter(|bold| !bold || face.weight == 400).ok_or(SystemError::Unmeasured)?;
+    if !styles::suits(face, styles::Style { weight: logical.weight(), italic: logical.is_italic() }) {
+        return Err(SystemError::Unmeasured);
+    }
+    let bold = styles::emboldens(face.weight, logical.weight());
     if logical.is_turned() {
         return Err(SystemError::Unmeasured);
     }

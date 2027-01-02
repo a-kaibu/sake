@@ -15,6 +15,7 @@ use crate::state::RegBits;
 
 pub mod lanes;
 pub mod extended;
+pub mod strings;
 mod aes;
 mod sse3;
 pub(crate) mod ssse3;

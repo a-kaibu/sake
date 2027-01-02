@@ -108,11 +108,9 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
             return ExitCode::from(crate::NOT_EXITED);
         }
     };
-    for mount in &invocation.mounts {
-        if let Err(message) = mount.put(|path, what| disk.host_put(path, what)) {
-            eprintln!("sake: {message}");
-            return ExitCode::from(crate::NOT_EXITED);
-        }
+    if let Err(message) = Mount::put_all(&invocation.mounts, |path, what| disk.host_put(path, what)) {
+        eprintln!("sake: {message}");
+        return ExitCode::from(crate::NOT_EXITED);
     }
     let mut input = StandardInput::new(io::stdin());
     // 外への接続は、このプロセスのソケットで運ぶ。

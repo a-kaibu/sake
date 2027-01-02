@@ -192,6 +192,16 @@ pub(super) fn state(rng: &mut Rng, inst: Option<Inst>) -> Cpu {
             cpu.set_reg(Reg::Rsp, DATA.at + 0x1000 + rng.below(0x2000));
             cpu.set_reg(Reg::Rbp, DATA.at + 0x1000 + rng.below(0x2000));
         }
+        // 半分は少ない種類の値の文字列にする。
+        Op::Sse(Sse::CompareStrings(_)) if rng.0.chance() => {
+            for reg in XMM {
+                let value = strings::text(rng);
+                cpu.set_xmm(XmmReg::from_bits(reg), value);
+            }
+            for reg in [Reg::Rax, Reg::Rdx] {
+                cpu.set_reg(reg, strings::length(rng));
+            }
+        }
         _ => {}
     }
     if let Some(MemRef { seg, base: Base::Reg(base), index, disp, addr }) = memory(inst.op)

@@ -46,6 +46,8 @@ pub enum Outcome {
     },
     /// 濾過を重ねる。同じプロセスの他のスレッドをそろえることがあるので、全てのプロセスを持つ側が行う。
     Confine(Confining),
+    /// 通知の記述子を持つ側が、呼んだ側のプロセスの記述子を置く。
+    Inject(Injecting),
     /// 他のスレッドを追う呼び出し (ptrace)。
     Trace(Tracing),
     /// 他のプロセスのメモリとの間で写す (process_vm_readv・process_vm_writev)。

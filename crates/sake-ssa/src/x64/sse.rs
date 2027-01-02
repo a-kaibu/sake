@@ -57,6 +57,7 @@ pub const fn lifted(op: Sse) -> bool {
         | Sse::Round { .. }
         | Sse::DotProduct { .. }
         | Sse::Test { .. }
+        | Sse::CompareStrings(_)
         | Sse::MaskedStore { .. }
         | Sse::SaveAll { .. }
         | Sse::RestoreAll { .. }
@@ -187,6 +188,7 @@ impl Exec<'_> {
             | Sse::Round { .. }
             | Sse::DotProduct { .. }
             | Sse::Test { .. }
+            | Sse::CompareStrings(_)
             | Sse::MaskedStore { .. }
             | Sse::SaveAll { .. }
             | Sse::RestoreAll { .. }

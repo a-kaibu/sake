@@ -1,6 +1,7 @@
 //! windowscodecs が他の DLL に頼むこと。windowscodecs の処理の関数が自分の状態 ([`super::Windowscodecs`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake_kernel32::output::{self, Created};
 use sake::win::args::ComObject;
 use sake_ole32::flow::Seek;
 use kome::IoOutcome;
@@ -191,6 +192,24 @@ pub(super) fn file_bytes(ctx: &mut Ctx<'_, '_, Windowscodecs>, file: FileKey, ou
         close_file(ctx, file);
     }
     Ok(bytes)
+}
+
+/// 番地 `name` の UTF-16 の名前のファイルを、作り直して書くために開く。
+///
+/// # 契約
+/// - 拒む: CreateFileW の拒むものは `End`
+/// - 後: CreateFileW (CREATE_ALWAYS、読み手と書き手を許す) の通り @test(sake::guests wicfilew::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — CreateFileW と同じ
+pub(super) fn create_file(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, name: Va) -> Result<Created, End> {
+    output::create_shared_output(ctx, api, Chars::Wide, name)
+}
+
+/// 書くために開いていたファイル `file` を閉じる。
+///
+/// # 契約
+/// - 後: ファイルは表に無い @test(sake::guests wicfilew::the_default_host_matches_windows)
+pub(super) fn release_output(ctx: &mut Ctx<'_, '_, Windowscodecs>, file: FileKey) {
+    output::release_output(ctx, file);
 }
 
 /// 読むために開いていたファイル `file` を閉じる。

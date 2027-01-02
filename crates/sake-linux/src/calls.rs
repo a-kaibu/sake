@@ -70,6 +70,8 @@ mod runtime;
 pub(crate) use runtime::shared_key;
 pub(crate) use self::time::since_1970;
 mod ipc;
+mod listener;
+pub use self::listener::Injecting;
 pub use ipc::MessageCall;
 mod semaphores;
 pub use semaphores::SemaphoreCall;
@@ -173,6 +175,8 @@ pub(crate) struct Service<'a, R, H, I, S> {
     pub notify: &'a mut Notifiers,
     /// 開いている輪。
     pub rings: &'a mut Rings,
+    /// seccomp の通知の列。
+    pub listeners: &'a mut sake_linux_core::seccomp::Listeners,
     /// 終わっていないプロセスが他にあるか。無ければ、時刻と入力はホストで直に待つ。
     pub others: bool,
     /// 呼んだスレッドが、そのプロセスのただ一つのスレッドか。

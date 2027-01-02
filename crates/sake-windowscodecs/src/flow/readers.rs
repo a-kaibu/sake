@@ -13,7 +13,7 @@ pub(crate) fn outer_position(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str
         Tap::Guest(_) => Err(unsupported(api, WindowscodecsCase::ForeignStream)),
         Tap::Inner(number) => match flow(ctx.dll(), number)? {
             Flow::Over(under) => outer_position(ctx, api, self::tap(ctx, api, under)?),
-            Flow::New | Flow::Memory { .. } | Flow::Region { .. } | Flow::File(_) => Ok(None),
+            Flow::New | Flow::Memory { .. } | Flow::Region { .. } | Flow::File(_) | Flow::Out(_) => Ok(None),
         },
     }
 }
@@ -41,6 +41,7 @@ pub(crate) fn spot(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap
             Flow::Over(under) => return spot(ctx, api, self::tap(ctx, api, under)?),
             Flow::Memory { at, .. } => at,
             Flow::Region { at, .. } | Flow::File(at) => return Ok(at),
+            Flow::Out(at) => return Ok(Spot::At(at)),
         },
     };
     Ok(match near {
@@ -70,6 +71,8 @@ pub(crate) fn cast_off(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, 
         Flow::Memory { start, size, .. } => Flow::Memory { start, size, at: Spot::Adrift(reader) },
         Flow::Region { under, start, size, .. } => Flow::Region { under, start, size, at: Spot::Adrift(reader) },
         Flow::File(_) => Flow::File(Spot::Adrift(reader)),
+        // 書くだけのファイルは読めないので、読み手は位置を持ち去らない。
+        Flow::Out(at) => Flow::Out(at),
     };
     Ok(set_flow(ctx.dll_mut(), number, flow)?)
 }
@@ -87,7 +90,7 @@ pub(crate) fn resets_error(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, 
     };
     match flow(ctx.dll(), number)? {
         Flow::New | Flow::Memory { .. } => Ok(false),
-        Flow::File(_) => Ok(true),
+        Flow::File(_) | Flow::Out(_) => Ok(true),
         Flow::Over(under) | Flow::Region { under, .. } => resets_error(ctx, api, self::tap(ctx, api, under)?),
     }
 }

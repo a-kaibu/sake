@@ -154,6 +154,13 @@ WM_PAINT の wParam にメモリの DC を渡して描いた画素。16x16 の�
 - LVM_SETCOLUMNORDERARRAY も数が列の数と同じときだけ TRUE で並びを置き換え、違う数は FALSE で変えない。
 - 項目を親に問わない一覧の LVM_SETITEMCOUNT は TRUE で、項目の数は替わらない (少ない数でも 0 でも)。
 
+## 画面に出した SysListView32 の描き直し (guest/listrepaint.golden、CI の windows-2025、2027-01-02)
+
+- 項目の状態が変わると、その行をクライアントの幅の全体で消去して描き直す。文字を替えた枡は、その枡の長方形だけ。
+- 足した項目は、その行から下の全体。全ての項目を消すと、クライアントの全体。
+- 描くときは、更新の領域に掛かる行の全ての枡を描く (持たない文字は枡ごとに LVN_GETDISPINFO で問う)。NM_CUSTOMDRAW の長方形は、
+  更新の領域を囲む長方形の見出しより下の所。
+
 ## SysListView32 の項目の像の番号 (guest/listicon.golden)
 
 - 像の番号を持たずに足した項目は 0。I_IMAGECALLBACK の項目は、LVM_GETITEM のたびに LVN_GETDISPINFO (LVIF_IMAGE) で親に問い、答えは覚えない。文字も親に問う項目は一度の知らせ (mask 3) で両方を問う。

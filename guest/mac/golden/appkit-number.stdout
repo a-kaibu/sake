@@ -1,0 +1,41 @@
+yes [1] bool 1 int 1 uint 1 integer 1 uinteger 1 longlong 1 ulonglong 1 float 1 double 1
+no [0] bool 0 int 0 uint 0 integer 0 uinteger 0 longlong 0 ulonglong 0 float 0 double 0
+int [42] bool 1 int 42 uint 42 integer 42 uinteger 42 longlong 42 ulonglong 42 float 42 double 42
+negative [-1] bool 1 int -1 uint 4294967295 integer -1 uinteger 18446744073709551615 longlong -1 ulonglong 18446744073709551615 float -1 double -1
+uint [4294967295] bool 1 int -1 uint 4294967295 integer 4294967295 uinteger 4294967295 longlong 4294967295 ulonglong 4294967295 float 4.2949673e+09 double 4294967295
+integer [-9000000000] bool 1 int -410065408 uint 3884901888 integer -9000000000 uinteger 18446744064709551616 longlong -9000000000 ulonglong 18446744064709551616 float -8.99999949e+09 double -9000000000
+uinteger [18446744073709551615] bool 1 int -1 uint 4294967295 integer -1 uinteger 18446744073709551615 longlong -1 ulonglong 18446744073709551615 float 1.84467441e+19 double 1.8446744073709552e+19
+longlong [9223372036854775807] bool 1 int -1 uint 4294967295 integer 9223372036854775807 uinteger 9223372036854775807 longlong 9223372036854775807 ulonglong 9223372036854775807 float 9.22337204e+18 double 9.2233720368547758e+18
+ulonglong [9223372036854775808] bool 1 int 0 uint 0 integer -9223372036854775808 uinteger 9223372036854775808 longlong -9223372036854775808 ulonglong 9223372036854775808 float 9.22337204e+18 double 9.2233720368547758e+18
+float [0.1] bool 1 int 0 uint 0 integer 0 uinteger 0 longlong 0 ulonglong 0 float 0.100000001 double 0.10000000149011612
+double [0.1] bool 1 int 0 uint 0 integer 0 uinteger 0 longlong 0 ulonglong 0 float 0.100000001 double 0.10000000000000001
+half [-2.5] bool 1 int -2 uint 4294967294 integer -2 uinteger 9223372036854775808 longlong -2 ulonglong 9223372036854775808 float -2.5 double -2.5
+whole [3] bool 1 int 3 uint 3 integer 3 uinteger 3 longlong 3 ulonglong 3 float 3 double 3
+large [1e+21] bool 1 int 0 uint 0 integer -9223372036854775808 uinteger 3875820019684212736 longlong -9223372036854775808 ulonglong 3875820019684212736 float 1.00000002e+21 double 1e+21
+small [1e-07] bool 1 int 0 uint 0 integer 0 uinteger 0 longlong 0 ulonglong 0 float 1.00000001e-07 double 9.9999999999999995e-08
+d-0.5 [-0.5] bool 1 int 0 uint 0 integer 0 uinteger 9223372036854775808 longlong 0 ulonglong 9223372036854775808 float -0.5 double -0.5
+d-1 [-1] bool 1 int -1 uint 4294967295 integer -1 uinteger 18446744073709551615 longlong -1 ulonglong 18446744073709551615 float -1 double -1
+d-1e10 [-10000000000] bool 1 int -1410065408 uint 2884901888 integer -10000000000 uinteger 18446744063709551616 longlong -10000000000 ulonglong 18446744063709551616 float -1e+10 double -10000000000
+d-1e19 [-1e+19] bool 1 int 0 uint 0 integer -9223372036854775808 uinteger 8446744073709551616 longlong -9223372036854775808 ulonglong 8446744073709551616 float -9.99999998e+18 double -1e+19
+d-1e21 [-1e+21] bool 1 int 0 uint 0 integer -9223372036854775808 uinteger 14570924054025338880 longlong -9223372036854775808 ulonglong 14570924054025338880 float -1.00000002e+21 double -1e+21
+d-2^63 [-9.223372036854776e+18] bool 1 int 0 uint 0 integer -9223372036854775808 uinteger 9223372036854775808 longlong -9223372036854775808 ulonglong 9223372036854775808 float -9.22337204e+18 double -9.2233720368547758e+18
+d2^63 [9.223372036854776e+18] bool 1 int 0 uint 0 integer -9223372036854775808 uinteger 9223372036854775808 longlong -9223372036854775808 ulonglong 9223372036854775808 float 9.22337204e+18 double 9.2233720368547758e+18
+d1e19 [1e+19] bool 1 int 0 uint 0 integer -9223372036854775808 uinteger 10000000000000000000 longlong -9223372036854775808 ulonglong 10000000000000000000 float 9.99999998e+18 double 1e+19
+d2^64 [1.844674407370955e+19] bool 1 int 0 uint 0 integer -9223372036854775808 uinteger 0 longlong -9223372036854775808 ulonglong 0 float 1.84467441e+19 double 1.8446744073709552e+19
+d1.9e19 [1.9e+19] bool 1 int 0 uint 0 integer -9223372036854775808 uinteger 553255926290448384 longlong -9223372036854775808 ulonglong 553255926290448384 float 1.90000007e+19 double 1.9e+19
+d1e30 [1e+30] bool 1 int 0 uint 0 integer -9223372036854775808 uinteger 5076964154930102272 longlong -9223372036854775808 ulonglong 5076964154930102272 float 1.00000002e+30 double 1e+30
+f-2.5 [-2.5] bool 1 int -2 uint 4294967294 integer -2 uinteger 9223372036854775808 longlong -2 ulonglong 9223372036854775808 float -2.5 double -2.5
+f1e21 [1e+21] bool 1 int 0 uint 0 integer -9223372036854775808 uinteger 3875840060561555456 longlong -9223372036854775808 ulonglong 3875840060561555456 float 1.00000002e+21 double 1.0000000200408773e+21
+d123456.789 [123456.789] bool 1 int 123456 uint 123456 integer 123456 uinteger 123456 longlong 123456 ulonglong 123456 float 123456.789 double 123456.789
+d1/3 [0.3333333333333333] bool 1 int 0 uint 0 integer 0 uinteger 0 longlong 0 ulonglong 0 float 0.333333343 double 0.33333333333333331
+f1/3 [0.3333333] bool 1 int 0 uint 0 integer 0 uinteger 0 longlong 0 ulonglong 0 float 0.333333343 double 0.3333333432674408
+d-0 [-0] bool 0 int 0 uint 0 integer 0 uinteger 0 longlong 0 ulonglong 0 float -0 double -0
+inf [inf] bool 1 int 0 uint 0 integer -9223372036854775808 uinteger 18446744073709551615 longlong -9223372036854775808 ulonglong 18446744073709551615 float inf double inf
+nan [nan] bool 1 int 0 uint 0 integer -9223372036854775808 uinteger 9223372036854775808 longlong -9223372036854775808 ulonglong 9223372036854775808 float nan double nan
+int int equal 1 number 1 compare 0
+int bool equal 1 number 1 compare 0
+int double equal 1 number 1 compare 0
+less equal 0 number 0 compare -1
+signed unsigned equal 0 number 0 compare -1
+float double equal 0 number 0 compare 1
+large equal 1 number 1 compare 0

@@ -17,7 +17,7 @@ mod answers;
 mod calc;
 mod effect;
 mod focus;
-mod outgoing;
+pub(crate) mod outgoing;
 mod param;
 mod place;
 pub(crate) mod step;

@@ -9,7 +9,6 @@ sake_core::cases! {
         BrokenFontFile = "読めないか、読み方を測っていない書体のファイル",
         ColorFont = "色の表を持つ書体の字の並びを色の層に分ける TranslateColorGlyphRun",
         EmptyFamily = "書体の無い家族",
-        GdiWeight = "太字を合成するか測っていない太さ (551 から 599) の DC の CreateFontFaceFromHdc",
         GdiMetrics = "GDI に合わせたレイアウトの、書体の命令を実行しないと決まらない字と、測っていない変換・模倣・行の間",
         GuestCollection = "ゲストの IDWriteFontCollection を渡す CreateTextFormat",
         GuestFallback = "ゲストの IDWriteFontFallback を据える SetFontFallback",

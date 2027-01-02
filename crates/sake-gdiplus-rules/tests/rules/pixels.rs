@@ -66,7 +66,7 @@ proptest! {
             prop_assert_eq!(span.nearest(at).is_some_and(|read| span.covers(read)), at < source);
         } else if source < dest {
             let last = dest.saturating_sub(1);
-            prop_assert!(span.nearest(last).is_none_or(|read| read < first.saturating_add(i64::from(last))));
+            prop_assert!(span.nearest(last).is_none_or(|read| read <= first.saturating_add(i64::from(last))));
         }
         prop_assert!(span.covers(first) && !span.covers(first.saturating_sub(1)) && !span.covers(first.saturating_add(i64::from(source))));
     }

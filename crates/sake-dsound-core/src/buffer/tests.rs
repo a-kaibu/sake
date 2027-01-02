@@ -182,6 +182,7 @@ proptest! {
         prop_assert_eq!(word(&mut memory, SECOND), write);
         prop_assert_eq!(get_status(view(&mut memory, &mut all, nanos), (ComObject(BUFFER), Va::new(OUT))).unwrap().value, DS_OK);
         prop_assert_eq!(word(&mut memory, OUT), u32::from(on) | if on && looping { 4 } else { 0 });
+        Guest::sole(&mut memory).write_words(Va::new(OUT), &[20]).unwrap();
         prop_assert_eq!(get_caps(view(&mut memory, &mut all, nanos), (ComObject(BUFFER), Va::new(OUT))).unwrap().value, DS_OK);
         let caps: [u32; 3] = Guest::sole(&mut memory).words(Va::new(OUT)).unwrap();
         prop_assert_eq!(caps, [20, crate::caps::caps_flags(flags), bytes]);

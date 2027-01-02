@@ -263,6 +263,10 @@ static volatile int caught;
 static volatile struct information told;
 static volatile word result_register;
 
+static void quiet(int signal, struct information *information, void *context) {
+    (void)signal, (void)information, (void)context;
+}
+
 static void handler(int signal, struct information *information, void *context) {
     caught = signal;
     told = *information;
@@ -271,14 +275,17 @@ static void handler(int signal, struct information *information, void *context) 
     *result = 1234;
 }
 
-static void catches(int signal) {
+static void installs(int signal, word flags, void (*function)(int, struct information *, void *)) {
 #ifdef __aarch64__
-    struct { void (*handler)(int, struct information *, void *); word flags, restorer, mask; } action = { handler, 0x00000004, 0, 0 };
+    struct { void (*handler)(int, struct information *, void *); word flags, restorer, mask; } action = { function, 0x00000004 | flags, 0, 0 };
 #else
-    struct { void (*handler)(int, struct information *, void *); word flags; void (*restorer)(void); word mask[2]; } action = { handler, 0x04000004, restorer, { 0, 0 } };
+    struct { void (*handler)(int, struct information *, void *); word flags; void (*restorer)(void); word mask[2]; } action = { function, 0x04000004 | flags, restorer, { 0, 0 } };
 #endif
     call4(SYS_rt_sigaction, (word)signal, (word)&action, 0, 8);
 }
+static void catches(int signal) { installs(signal, 0, handler); }
+// 何も書き換えない関数で受けて、中断した呼び出しをやり直す。
+static void restarting(int signal) { installs(signal, 0x10000000, quiet); }
 
 // TRAP の siginfo と、関数が受けるレジスタ。
 static void traps(void) {
@@ -766,6 +773,203 @@ static void suspended(void) {
     forked(confined_tracer);
 }
 
+// 見張るプロセス: SECCOMP_RET_USER_NOTIF の知らせと答え。
+#ifdef __aarch64__
+enum { CALL_IOCTL = 29, CALL_PPOLL = 73, CALL_UMASK = 166, CALL_PIPE_FLAGS = 59 };
+#elif defined(__x86_64__)
+enum { CALL_IOCTL = 16, CALL_PPOLL = 271, CALL_UMASK = 95, CALL_PIPE_FLAGS = 293 };
+#else
+enum { CALL_IOCTL = 54, CALL_PPOLL = 309, CALL_UMASK = 60, CALL_PIPE_FLAGS = 331 };
+#endif
+#define RECEIVE 0xc0502100u
+#define SEND 0xc0182101u
+#define VALID 0x40082102u
+#define SET_FLAGS 0x40082104u
+#define ADD 0x40182103u
+enum { CONTINUES = 1, SET_NUMBER = 1, REPLY_NUMBER = 2, CLONE_FILES_FLAG = 0x400, RESTARTS = 0x10000000 };
+
+struct notice { u64 id; u32 thread, flags; u32 number, architecture; u64 pointer, arguments[6]; };
+struct reply { u64 id; u64 value; u32 error, flags; };
+struct addition { u64 id; u32 flags, source, at, number_flags; };
+struct polled { int fd; short events, ready; };
+
+static sword ioctl(sword fd, u32 command, void *argument) { return call3(CALL_IOCTL, (word)fd, command, (word)argument); }
+// 待たずに尋ねる。
+static int ready(sword fd) {
+    struct polled polled = { (int)fd, 1 | 4, 0 };
+    word wait[2] = { 0, 0 };
+    call5(CALL_PPOLL, (word)&polled, 1, (word)wait, 0, 8);
+    return polled.ready;
+}
+static void wait_readable(sword fd) {
+    struct polled polled = { (int)fd, 1, 0 };
+    call5(CALL_PPOLL, (word)&polled, 1, 0, 0, 8);
+}
+static struct notice received;
+static sword receive_notice(sword listener) {
+    memset(&received, 0, sizeof received);
+    return ioctl(listener, RECEIVE, &received);
+}
+static sword send_reply(sword listener, u64 id, sword value, int error, u32 flags) {
+    struct reply reply = { id, (u64)value, (u32)error, flags };
+    return ioctl(listener, SEND, &reply);
+}
+static sword valid(sword listener, u64 id) { return ioctl(listener, VALID, &id); }
+static void shown(sword listener, sword child) {
+    number("received", receive_notice(listener));
+    number("thread", received.thread == (u32)child);
+    number("flags", received.flags);
+    number("call", received.number == CALL_GETPPID ? 1 : received.number == CALL_UMASK ? 2 : 0);
+    number("arch", received.architecture == NATIVE_ARCH);
+    number("argument", (sword)received.arguments[0]);
+}
+
+static sword listen_for(word flags) {
+    struct instruction filter[] = {
+        STATEMENT(LOAD, NR),
+        JUMP(EQUAL, CALL_GETPPID, 1, 0), JUMP(EQUAL, CALL_UMASK, 0, 1), STATEMENT(RETURN, NOTIFY),
+        STATEMENT(RETURN, ALLOW),
+    };
+    return INSTALL(filter, NEW_LISTENER | flags);
+}
+
+static void reads(sword fd) {
+    char bytes[4] = { 0, 0, 0, 0 };
+    number("read", call3(SYS_read, (word)fd, (word)bytes, 3));
+    put(bytes, 3);
+    put("\n", 1);
+}
+
+static int from_parent[2];
+// 子が次に呼んで待つまで、子の出力を待ってから結果を書く。
+static void after(sword listener, const char *name, sword result) {
+    wait_readable(listener);
+    number(name, result);
+}
+
+static void child_of_notified(sword listener) {
+    call3(SYS_close, (word)listener, 0, 0);
+    number("value", call3(CALL_GETPPID, 55, 0, 0));
+    number("error", call3(CALL_GETPPID, 55, 0, 0));
+    number("continued", call3(CALL_GETPPID, 55, 0, 0) > 0);
+    sword added = call3(CALL_UMASK, 22, 0, 0);
+    number("added", added >= 0);
+    reads(added);
+    number("placed", call3(CALL_UMASK, 22, 0, 0));
+    reads(100);
+    number("cloexec", call3(SYS_fcntl, 100, 1, 0));
+    catches(SIGUSR1);
+    number("interrupted", call3(CALL_GETPPID, 55, 0, 0));
+    restarting(SIGUSR1);
+    number("restarted", call3(CALL_GETPPID, 55, 0, 0));
+    call3(CALL_GETPPID, 55, 0, 0);
+}
+
+static void errors_of_listener(sword listener) {
+    memset(&received, 0, sizeof received);
+    received.flags = 1;
+    number("not zero", ioctl(listener, RECEIVE, &received));
+    number("receive nowhere", ioctl(listener, RECEIVE, (void *)0));
+    number("unknown command", ioctl(listener, 0x2199, (void *)0));
+    number("send unknown", send_reply(listener, 5, 0, 0, 0));
+    number("send flags", send_reply(listener, 5, 0, 0, 2));
+    number("continue with value", send_reply(listener, 5, 1, 0, CONTINUES));
+    number("send nowhere", ioctl(listener, SEND, (void *)0));
+    number("valid unknown", valid(listener, 5));
+    number("set flags unknown", ioctl(listener, SET_FLAGS, (void *)2));
+    number("set flags", ioctl(listener, SET_FLAGS, (void *)1));
+    number("set flags back", ioctl(listener, SET_FLAGS, (void *)0));
+    number("read", call3(SYS_read, (word)listener, (word)&received, 8));
+}
+
+static void notified(void) {
+    prctl(SET_NO_NEW_PRIVS, 1, 0, 0, 0);
+    sword listener = listen_for(0);
+    number("listener", listener);
+    number("close on exec", call3(SYS_fcntl, (word)listener, 1, 0));
+    number("second listener", listen_for(0));
+    number("without listener", answers(CALL_KILL + 400, ERRNO | 1, 0));
+    number("ready", ready(listener));
+    errors_of_listener(listener);
+    call3(CALL_PIPE_FLAGS, (word)from_parent, 0, 0);
+    call3(SYS_write, (word)from_parent[1], (word)"abcdef", 6);
+    sword child = fork_process();
+    if (child == 0) {
+        child_of_notified(listener);
+        leave(0);
+    }
+    // 値、errno、そのまま行う。
+    wait_readable(listener);
+    number("ready", ready(listener));
+    shown(listener, child);
+    number("ready", ready(listener));
+    number("valid", valid(listener, received.id));
+    after(listener, "sent", send_reply(listener, received.id, 1234, 0, 0));
+    shown(listener, child);
+    after(listener, "sent", send_reply(listener, received.id, 0, -13, 0));
+    shown(listener, child);
+    after(listener, "sent", send_reply(listener, received.id, 0, 0, CONTINUES));
+    // 記述子を置いて、その番号を答えにする。
+    shown(listener, child);
+    struct addition addition = { received.id, REPLY_NUMBER, (u32)from_parent[0], 0, 0 };
+    number("add bad source", ioctl(listener, ADD, &(struct addition){ received.id, 0, 999, 0, 0 }));
+    number("add bad flags", ioctl(listener, ADD, &(struct addition){ received.id, 8, (u32)from_parent[0], 0, 0 }));
+    number("add number without flag", ioctl(listener, ADD, &(struct addition){ received.id, 0, (u32)from_parent[0], 7, 0 }));
+    number("add unknown", ioctl(listener, ADD, &(struct addition){ received.id + 1000, 0, (u32)from_parent[0], 0, 0 }));
+    number("add short", ioctl(listener, 0x40102103u, &addition));
+    after(listener, "added", ioctl(listener, ADD, &addition) >= 0);
+    // 番号を指して置いてから答える。
+    shown(listener, child);
+    struct addition placed = { received.id, SET_NUMBER, (u32)from_parent[0], 100, 02000000 };
+    number("placed", ioctl(listener, ADD, &placed));
+    after(listener, "sent", send_reply(listener, received.id, 100, 0, 0));
+    // シグナルで中断すると知らせは消える。
+    shown(listener, child);
+    call3(CALL_KILL, (word)child, SIGUSR1, 0);
+    u64 interrupted = received.id;
+    // 子がもう一度呼ぶ (SA_RESTART では同じ呼び出しを尋ね直す)。
+    shown(listener, child);
+    number("gone", valid(listener, interrupted));
+    number("send gone", send_reply(listener, interrupted, 1, 0, 0));
+    call3(CALL_KILL, (word)child, SIGUSR1, 0);
+    shown(listener, child);
+    after(listener, "sent", send_reply(listener, received.id, 7, 0, 0));
+    // 終わらせると知らせは消える。
+    shown(listener, child);
+    call3(CALL_KILL, (word)child, SIGKILL, 0);
+    waited(child);
+    number("killed", valid(listener, received.id));
+    number("ready", ready(listener));
+    // 閉じると ENOSYS。
+    call3(SYS_close, (word)listener, 0, 0);
+    number("closed", call3(CALL_GETPPID, 55, 0, 0));
+}
+
+// 濾過を持つスレッドが居なくなると切れる。
+static volatile sword thread_listener;
+static void listening_thread(void) {
+    prctl(SET_NO_NEW_PRIVS, 1, 0, 0, 0);
+    thread_listener = listen_for(0);
+    send(thread_link);
+    call3(CALL_GETPPID, 55, 0, 0);
+    end(0);
+}
+static void orphaned(void) {
+    pipes();
+    sword thread = spawn(listening_thread);
+    receive(thread_link);
+    sword listener = thread_listener;
+    wait_readable(listener);
+    shown(listener, thread);
+    sword sent = send_reply(listener, received.id, 0, 0, 0);
+    struct { sword seconds, nanoseconds; } span = { 0, 100000000 };
+    call3(CALL_NANOSLEEP, (word)&span, 0, 0);
+    number("sent", sent);
+    number("ready", ready(listener));
+    number("received", receive_notice(listener));
+    call3(SYS_close, (word)listener, 0, 0);
+}
+
 static void executed(void) {
     number("refused", pid());
     lines();
@@ -777,7 +981,7 @@ int start(word *stack) {
     if (same(scene, "executing")) executing(path);
     static const struct { const char *name; void (*run)(void); } scenes[] = {
         { "queries", queries }, { "errors", errors }, { "data", data }, { "traps", traps }, { "pointer", pointer }, { "killing", killing },
-        { "strict", strict }, { "threads", threads }, { "unprivileged", unprivileged }, { "executed", executed }, { "traced", traced }, { "suspended", suspended },
+        { "strict", strict }, { "threads", threads }, { "unprivileged", unprivileged }, { "executed", executed }, { "traced", traced }, { "suspended", suspended }, { "notified", notified }, { "orphaned", orphaned },
     };
     for (word i = 0; i < sizeof scenes / sizeof *scenes; i++) {
         if (same(scene, scenes[i].name)) scenes[i].run();

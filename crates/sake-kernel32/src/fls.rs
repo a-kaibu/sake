@@ -13,19 +13,12 @@
 //!
 //! 値は番地の幅で持つ: x64 の C の実行時は、作りかけの印に幅いっぱいの -1 を置く (guest/x64fls.golden)。
 
-use sake::end::End;
-use sake::win::api::{Api, FALSE, TRUE, api};
-use sake::win::callback::FlsDone;
-use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
-use sake::win::kernel32::Kernel32;
+use sake::win::api::{Api, api};
 use sake::win::kernel32::fiber_slots::fiber_slots;
-use sake::win::kernel32::fls::{cleanups, listed};
-use sake::win::step::ended;
-use sake::win::Reply;
-use sake_kernel32_core::thread::fls::calls::{fls_alloc, fls_get_value, fls_get_value2, fls_set_value, slot};
-use sake_num::{Absent, OrAbsent as _};
-use sake::win::args::Index;
+use sake_kernel32_core::thread::fls::calls::{fls_alloc, fls_get_value, fls_get_value2, fls_set_value};
+use sake_kernel32_core::thread::fls::freeing::FlsFree;
+
+use crate::leaving::Leavings;
 
 /// FlsAlloc ほか、ファイバーの記憶域の関数。
 pub static APIS: [Api; 5] = [
@@ -33,14 +26,5 @@ pub static APIS: [Api; 5] = [
     api!(Kernel32, "FlsGetValue", address_answer pure(fiber_slots) fls_get_value),
     api!(Kernel32, "FlsGetValue2", address_answer pure(fiber_slots) fls_get_value2),
     api!(Kernel32, "FlsSetValue", pure(fiber_slots) fls_set_value),
-    api!(Kernel32, "FlsFree", portable fls_free),
+    api!(Kernel32, "FlsFree", step(fiber_slots, via Leavings) FlsFree),
 ];
-
-/// # 契約
-/// - 拒む: 番号 0 (Windows で測っていない) と最後のエラーを書けなければ `End`
-/// - 後: 使っていない番号なら INVALID_PARAMETER で FALSE。使っていれば放し、全てのスレッドのその番号の値を消し、後始末の関数があれば 0 でない値ごとに (欄を作った順に) 呼んだスレッドの上で呼んでから TRUE。最後のエラーは成功なら変えない @test(sake::guests fls::the_default_host_matches_windows)
-fn fls_free(ctx: &mut Ctx<'_, '_, Kernel32>, (raw,): (Index,)) -> Result<Reply, End> {
-    let Some(index) = slot(raw.0).map_err(|halt| ended("FlsFree", halt))? else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    let Some(values) = ctx.dll_mut().fls.free(index) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    Ok(cleanups(listed(values), FlsDone::Return(TRUE)).absent(Absent::Declined, Reply::Return(TRUE)))
-}

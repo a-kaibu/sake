@@ -25,7 +25,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     /// 呼んだプロセスが、今の利用者の名前空間の権限を持つか。
-    fn owns_current(&self) -> bool {
+    pub(super) fn owns_current(&self) -> bool {
         let process = self.process.number();
         let asker = Asker { process, user: self.effective().user };
         self.disk.users.capable_in(asker, self.disk.users.place(process))
@@ -37,6 +37,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 利用者の名前空間は対応の無い利用者なら EPERM、他の名前空間だけなら権限が無ければ EPERM
     /// - 後: 変えない @test(namespaces_look_like_linux)
     pub(super) fn may_enter(&self, entering: Entering) -> Result<(), Failure> {
+        // (根を替えたプロセスは、利用者の名前空間を作れない)
+        if entering.user && self.disk.files.rooted() {
+            return Err(Errno::NotPermitted.into());
+        }
         if entering.user {
             self.disk.users.may_create(self.process.number(), self.effective())?;
         } else if (entering.uts || entering.ipc) && !self.owns_current() {
@@ -57,6 +61,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         if !self.sole && wanted.user {
             return Err(Errno::Invalid.into());
+        }
+        if wanted.user && self.disk.files.rooted() {
+            return Err(Errno::NotPermitted.into());
         }
         if !wanted.user && !self.owns_current() {
             return Err(Errno::NotPermitted.into());
