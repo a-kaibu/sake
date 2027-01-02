@@ -184,7 +184,7 @@ void entry(void) {
     extend("extend.some", window, some);
     extend("extend.sheet", window, sheet);
     bounds("after.extend", window);
-    extend("extend.null", window, NULL);
+    /* 余白の NULL は Windows でアクセス違反になるので呼ばない。 */
     extend("extend.child", child, some);
     extend("extend.desktop", GetDesktopWindow(), some);
     extend("extend.stray", STRAY, some);
