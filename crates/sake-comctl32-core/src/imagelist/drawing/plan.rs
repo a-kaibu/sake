@@ -3,6 +3,7 @@
 use sake_gdi32_core::dc::Hgdi;
 use sake_gdi32_core::strip::{Grain, Place, Stamp};
 use sake_gdi32_core::surface::{Depth, Rgb};
+use sake_geom::{Point, Size};
 use sake_winapi::step::Halt;
 
 use super::picture::{Made, Picture, blended, kept, positive};
@@ -103,16 +104,16 @@ impl Plan<'_> {
         let Self { list, job, .. } = *self;
         let number = job.style >> 8 & OVERLAYS;
         let (Some(overlay), Some(mask)) = (list.overlays.get(&number), list.mask) else { return Ok(()) };
-        let Bounds { at: [left, top], size: [width, height], solid } = overlay.bounds;
+        let Bounds { at, size, solid } = overlay.bounds;
         // 番号の画像が無ければ画像 0 の同じ矩形をそのまま写す。
         if overlay.image >= list.count && !solid {
             return Err(Halt::Refused(Comctl32Case::OverlayImage.into()));
         }
         let shown = if overlay.image < list.count { overlay.image } else { 0 };
-        let ((x, y), _) = frame(shown, list.size);
-        let offset = (left.cast_signed(), top.cast_signed());
-        let size = (width.cast_signed(), height.cast_signed());
-        let place = Place { to: (job.at.0.saturating_add(offset.0), job.at.1.saturating_add(offset.1)), size, from: (x.saturating_add(offset.0), y.saturating_add(offset.1)) };
+        let (from, _) = frame(shown, list.size);
+        let offset = Point { x: at.x.cast_signed(), y: at.y.cast_signed() };
+        let moved = |at: Point<i32>| Point { x: at.x.saturating_add(offset.x), y: at.y.saturating_add(offset.y) };
+        let place = Place { to: moved(job.at), size: Size { width: size.width.cast_signed(), height: size.height.cast_signed() }, from: moved(from) };
         let onto = Target::Dc(job.dc);
         let strip = Target::Bitmap(Bitmap::Held(list.image));
         let stencil = Target::Bitmap(Bitmap::Held(mask));
