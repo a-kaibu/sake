@@ -1,5 +1,7 @@
 //! 開いている輪の全てと、分け合うメモリへの窓。
 
+use super::draining::Held;
+use sake_linux_core::uring::Draining;
 use sake_guestmem::region::Region;
 use sake_files::Files;
 use sake_files::store::Store;
@@ -57,6 +59,10 @@ pub(super) struct Instance {
     pub(super) ready: VecDeque<Step>,
     /// 直前に使った鎖の番号。
     pub(super) chain_number: u64,
+    /// `IOSQE_IO_DRAIN` の様子。
+    pub(super) draining: Draining,
+    /// `IOSQE_IO_DRAIN` で並んだ鎖。古い順に始める。
+    pub(super) held: VecDeque<Held>,
     /// 時間切れ以外で、要求を終えるために task_work を持たせるスレッド。
     pub(super) woken: Vec<u32>,
 }

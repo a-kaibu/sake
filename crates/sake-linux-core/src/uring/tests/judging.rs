@@ -48,8 +48,6 @@ proptest! {
             Some(Verdict::Unheld(opcode))
         } else if flags & 0x20 != 0 && ![1, 10, 22, 27].contains(&opcode) {
             Some(refused(95))
-        } else if flags & 0x02 != 0 {
-            Some(Verdict::Unheld(opcode))
         } else if (!moves && ![9, 10, 13, 26, 27].contains(&opcode) && priority != 0) || personality != 0 {
             Some(refused(22))
         } else if opcode == 0 {
