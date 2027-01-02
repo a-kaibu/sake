@@ -21,6 +21,8 @@ ImageList_GetBkColor@4
 ImageList_GetIconSize@12
 ImageList_GetIcon@12
 ImageList_Replace@16
+ImageList_SetImageCount@8
+ImageList_SetOverlayImage@12
 ImageList_LoadImageA@28
 ImageList_LoadImageW@28
 ImageList_GetImageCount@4
