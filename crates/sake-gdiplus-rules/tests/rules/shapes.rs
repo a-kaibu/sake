@@ -21,7 +21,7 @@ proptest! {
     fn a_rectangle_adds_its_four_corners(at in (small(), small()), size in (-8_i32..64, -8_i32..64), before in prop::collection::vec((small(), small()), 0..4)) {
         let mut path = open(&before);
         let [x, y, width, height] = [at.0, at.1, size.0, size.1];
-        prop_assert_eq!(path.add_rectangle([x, y, width, height].map(real)), Status::Ok);
+        prop_assert_eq!(path.add_rectangle([x, y, width, height].map(real), Arithmetic::Nearest), Status::Ok);
         let (right, bottom) = (x.saturating_add(width), y.saturating_add(height));
         let mut wanted = before.clone();
         if width > 0 && height > 0 {
