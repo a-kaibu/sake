@@ -11479,7 +11479,7 @@ exit = 42
 
 [[guest]]
 name = "d2dbounds"
-about = "Direct2D の画像の範囲、描画状態 1、装置の DXGI の装置のゲスト (`guest/d2dbounds.c`)。"
+about = "Direct2D の画像の範囲と描画状態 1 のゲスト (`guest/d2dbounds.c`)。"
 golden = true
 exit = 42
 

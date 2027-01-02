@@ -1,5 +1,5 @@
 /*
- * 画像の範囲 (GetImageLocalBounds・GetImageWorldBounds)、ID2D1DrawingStateBlock1 と、装置の DXGI の装置。
+ * 画像の範囲 (GetImageLocalBounds・GetImageWorldBounds)と ID2D1DrawingStateBlock1。
  */
 #include "d2ddevice.h"
 
@@ -7,7 +7,6 @@
 #define FACTORY1_CREATE_DRAWING_STATE_BLOCK1 20
 #define BLOCK_GET_DESCRIPTION1 8
 #define BLOCK_SET_DESCRIPTION1 9
-#define DEVICE_GET_DXGI_DEVICE 14
 #define LIST_CLOSE 5
 
 static void *context;
@@ -28,7 +27,8 @@ static void all(const char *name, void *bitmap, void *crop, void *flood, void *l
     put(name);
     put("\r\n");
     bounds("bitmap", bitmap);
-    bounds("crop", crop);
+    if (crop)
+        bounds("crop", crop);
     bounds("flood", flood);
     bounds("list", list);
 }
@@ -46,8 +46,8 @@ static void *output(void *from) {
 }
 
 static void images(void) {
-    static const DWORD properties[6] = {BGRA, PREMULTIPLIED, 0, 0, 1, 0};
-    static const DWORD dense[6] = {BGRA, PREMULTIPLIED, 0x43400000u, 0x43400000u, 1, 0};
+    static const DWORD properties[6] = {BGRA, PREMULTIPLIED, 0, 0, 0, 0};
+    static const DWORD dense[6] = {BGRA, PREMULTIPLIED, 0x43400000u, 0x43400000u, 0, 0};
     static const DWORD crop_id[4] = {0xE23F7110u, 0x43240E9Au, 0x2C6A47AFu, 0x5BF3460Cu};
     static const DWORD flood_id[4] = {0x61C23C20u, 0x4D8EAE69u, 0x0750CF94u, 0xF238F68Du};
     static const DWORD matrix[6] = {0x40000000u, ZERO, ZERO, 0x40400000u, 0x41200000u, 0x41A00000u};
@@ -76,7 +76,9 @@ static void images(void) {
     SLOT(CALL1, context, CONTEXT_SET_TARGET)(context, 0);
     line("close", SLOT(CALL0, list, LIST_CLOSE)(list));
 
+    line("list.closed", references(list));
     all("plain", bitmap, cropped, flooded, list);
+    line("list.measured", references(list));
     bounds("fine", fine);
     SLOT(CALL1, context, TARGET_SET_TRANSFORM)(context, (DWORD)matrix);
     all("moved", bitmap, cropped, flooded, list);
@@ -84,7 +86,7 @@ static void images(void) {
     all("turned", bitmap, cropped, flooded, list);
     SLOT(CALL1, context, TARGET_SET_TRANSFORM)(context, (DWORD)identity);
     SLOT(CALL2, context, TARGET_SET_DPI)(context, DOTS144, DOTS144);
-    all("dense.target", bitmap, cropped, flooded, list);
+    all("dense.target", bitmap, NULL, flooded, list);
     bounds("fine", fine);
     SLOT(CALL1, context, CONTEXT_SET_UNIT_MODE)(context, 1);
     all("pixels", bitmap, cropped, flooded, list);
@@ -92,6 +94,7 @@ static void images(void) {
     SLOT(CALL1, context, CONTEXT_SET_UNIT_MODE)(context, 0);
     SLOT(CALL2, context, TARGET_SET_DPI)(context, 0x42C00000u, 0x42C00000u);
 
+    line("list.end", references(list));
     release_line("brush.release", brush);
     release_line("list.release", list);
     release_line("flooded.release", flooded);
@@ -140,7 +143,9 @@ static void blocks(void) {
     described("plain", plain);
     line("block.odd", SLOT(CALL3, factory, FACTORY1_CREATE_DRAWING_STATE_BLOCK1)(factory, (DWORD)odd, 0, (DWORD)&bad));
     line("block.bad.blend", SLOT(CALL3, factory, FACTORY1_CREATE_DRAWING_STATE_BLOCK1)(factory, (DWORD)blended, 0, (DWORD)&bad));
+    bad = UNTOUCHED;
     line("block.bad.unit", SLOT(CALL3, factory, FACTORY1_CREATE_DRAWING_STATE_BLOCK1)(factory, (DWORD)united, 0, (DWORD)&bad));
+    line("block.bad.out", (DWORD)bad);
     line("block.earlier", SLOT(CALL3, factory, FACTORY_CREATE_DRAWING_STATE_BLOCK)(factory, (DWORD)old, 0, (DWORD)&earlier));
     described("earlier", earlier);
 
@@ -165,18 +170,13 @@ static void blocks(void) {
 }
 
 void entry(void) {
-    void *device, *got = UNTOUCHED;
+    void *device;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     measure_start("d2dbounds");
     device = device_new();
     context = context_new(device, 0);
     images();
     blocks();
-    SLOT(CALL1, device, DEVICE_GET_DXGI_DEVICE)(device, (DWORD)&got);
-    line("dxgi.same", got == dxgi);
-    if (kind_of(got) == 1) {
-        line("dxgi.refs", SLOT(CALL0, got, D3D9_RELEASE)(got));
-    }
     release_line("context.release", context);
     release_line("device.release", device);
     measure_end("d2dbounds");

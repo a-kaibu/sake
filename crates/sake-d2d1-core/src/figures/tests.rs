@@ -12,7 +12,7 @@ struct Held {
     sources: Vec<u32>,
     matrix: [Real; 6],
     stroke: Stroke,
-    block: [u32; 12],
+    block: Block,
     added: Vec<u32>,
 }
 
@@ -36,7 +36,7 @@ impl Objects for Held {
         }
     }
 
-    fn block(&mut self, at: u32) -> Option<&mut [u32; 12]> {
+    fn block(&mut self, at: u32) -> Option<&mut Block> {
         (at == 7).then_some(&mut self.block)
     }
 }
@@ -50,7 +50,7 @@ fn world(bits: [u32; 6], dashes: Vec<u32>) -> World {
     let reals = bits.map(Real::from_bits);
     let [a, b, c, d, _, _] = reals;
     let stroke = Stroke { start: 1, end: 2, dash: 3, join: 4, miter: a, style: 5, offset: b, dashes, transform: Transformed::Fixed };
-    let held = Held { rectangle: [a, b, c, d], rounded: reals, sources: vec![1, 2], matrix: reals, stroke, block: [0; 12], added: Vec::new() };
+    let held = Held { rectangle: [a, b, c, d], rounded: reals, sources: vec![1, 2], matrix: reals, stroke, block: Block::of([0; 12]), added: Vec::new() };
     World { held, memory: (0x100..0x180).map(|at| (at, 0xEE)).collect() }
 }
 

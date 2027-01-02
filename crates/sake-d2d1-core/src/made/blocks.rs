@@ -12,6 +12,8 @@ use crate::cases::D2d1Case;
 use crate::drawing::{given, put, refused, words};
 use crate::handing::{Counted, Owed, call};
 use crate::canvases::PLAIN_STATE;
+use crate::cases::E_INVALIDARG;
+use crate::state::Block;
 
 #[cfg(test)]
 mod tests;
@@ -93,6 +95,45 @@ fn counting(guest: &mut Guest<'_>, owed: Vec<Counted>) -> Blocks {
     })
 }
 
+/// 控え `block` と描画の設定 `text` を持つ物を作って、`out` に置く頼み。
+const fn build(factory: ComObject, (block, text): (Block, Va), out: Va) -> Step<Blocking, Blocked> {
+    let building = Building { factory: factory.0, shape: Shape::Block(block, text.get()) };
+    Step::Ask(Blocking::Build(building), Blocked::Placing { out: out.get(), params: text.get() })
+}
+
+/// 描画の混ぜ方と長さの単位の最後の番号。
+const LAST_MODES: [u32; 2] = [4, 1];
+
+/// ID2D1Factory1::CreateDrawingStateBlock。
+pub struct CreateDrawingStateBlock1;
+
+impl Operation for CreateDrawingStateBlock1 {
+    type Args = (ComObject, Va, Va, Va);
+    type State<'a> = Shaper<'a>;
+    type Ask = Blocking;
+    type Next = Blocked;
+
+    /// # 契約
+    /// - 拒む: [`CreateDrawingStateBlock`] と同じ
+    /// - 後: 知らない混ぜ方か長さの単位は NULL を置いて E_INVALIDARG。他は記述 1 の控えを作る @test(sake_d2d1_core::made::blocks::tests::a_block1_refuses_unknown_modes) @test(sake::guests d2dbounds::the_default_host_matches_windows)
+    fn start(mut shaper: Shaper<'_>, (this, description, text, out): Self::Args) -> Blocks {
+        let block = if description.get() == 0 { Block::of(PLAIN_STATE) } else { Block::read(words::<14>(&mut shaper.guest, description)?) };
+        factory(&shaper, this)?;
+        given(&[out])?;
+        let [blend, unit] = block.modes;
+        let [last_blend, last_unit] = LAST_MODES;
+        if blend > last_blend || unit > last_unit {
+            put(&mut shaper.guest, out, &[0])?;
+            return Ok(Step::Done(Answer::new(E_INVALIDARG)));
+        }
+        Ok(build(this, (block, text), out))
+    }
+
+    fn resume(shaper: Shaper<'_>, next: Blocked, address: u32) -> Blocks {
+        CreateDrawingStateBlock::resume(shaper, next, address)
+    }
+}
+
 /// ID2D1Factory::CreateDrawingStateBlock。
 pub struct CreateDrawingStateBlock;
 
@@ -109,8 +150,7 @@ impl Operation for CreateDrawingStateBlock {
         let state = if description.get() == 0 { PLAIN_STATE } else { words::<12>(&mut shaper.guest, description)? };
         factory(&shaper, this)?;
         given(&[out])?;
-        let building = Building { factory: this.0, shape: Shape::Block(state, text.get()) };
-        Ok(Step::Ask(Blocking::Build(building), Blocked::Placing { out: out.get(), params: text.get() }))
+        Ok(build(this, (Block::of(state), text), out))
     }
 
     fn resume(mut shaper: Shaper<'_>, next: Blocked, address: u32) -> Blocks {
