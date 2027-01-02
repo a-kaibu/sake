@@ -28,7 +28,7 @@ static void outline(const char *name, DWORD em, const unsigned short *glyphs, co
     hr = SLOT(face, 14, OUTLINEFN)(face, em, glyphs, advances, offsets, count, sideways, rtl, to);
     add(" hr=");
     add_hex((DWORD)hr, 8);
-    add_field(" error=", GetLastError());
+    add_outline_error();
     add_field(" calls=", calls);
     flush();
 }
@@ -87,6 +87,7 @@ static void shapes(void) {
 void entry(void) {
     DWORD which;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
+    outline_error_varies = TRUE;
     begin_fonts("dwoutline");
     for (which = 0; which < 2; which++) {
         void *family = NULL;
