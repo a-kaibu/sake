@@ -41,16 +41,46 @@ pub fn fill(bytes: &mut [u8], plane: Plane, rect: Rect, raw: u32) -> Option<()> 
     Some(())
 }
 
-/// 面の中の矩形 `rect` の行ごとの始まりの位置 (位置を求められない行は `None`) と、行のバイト数。矩形が空か面の外にはみ出すなら `None`。
+/// 矩形の行ごとの始まりの位置 (位置を求められない行は `None`)。[`rows_of`] が作る。
+#[derive(Clone, Copy, Debug)]
+pub struct Rows {
+    /// 面の並び。
+    plane: Plane,
+    /// 矩形の左の画素。
+    left: u32,
+    /// 次に答える行。
+    next: u32,
+    /// 最後の行の次。
+    end: u32,
+}
+
+impl Iterator for Rows {
+    type Item = Option<usize>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.next >= self.end {
+            return None;
+        }
+        let at = self.plane.offset(Point { x: self.left, y: self.next });
+        self.next = self.next.saturating_add(1);
+        Some(match at {
+            Some(at) => usize::try_from(at).ok(),
+            None => None,
+        })
+    }
+}
+
+/// 面の中の矩形 `rect` の行ごとの始まりの位置と、行のバイト数。矩形が空か面の外にはみ出すなら `None`。
 #[must_use]
-pub fn rows_of(plane: Plane, rect: Rect) -> Option<(impl Iterator<Item = Option<usize>>, usize)> {
+pub fn rows_of(plane: Plane, rect: Rect) -> Option<(Rows, usize)> {
     if !plane.contains(rect) {
         return None;
     }
     let length = usize::try_from(rect.width()?.checked_mul(plane.format().bytes())?).ok()?;
     let left = u32::try_from(rect.left).ok()?;
-    let rows = u32::try_from(rect.top).ok()?..u32::try_from(rect.bottom).ok()?;
-    Some((rows.map(move |y| usize::try_from(plane.offset(Point { x: left, y })?).ok()), length))
+    let next = u32::try_from(rect.top).ok()?;
+    let end = u32::try_from(rect.bottom).ok()?;
+    Some((Rows { plane, left, next, end }, length))
 }
 
 /// 画素に書く値と、書く桁。
