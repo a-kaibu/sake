@@ -237,6 +237,47 @@ static void draw_flags(DWORD version) {
     close_version();
 }
 
+/* Begin と BeginIndexed の旗 (D3DDP_*) を一つずつ渡した答えと画素。 */
+static void begin_flags(DWORD version) {
+    static const DWORD FLAGS[] = {0x01, 0x02, 0x10, 0x1d, 0x20, 0x100, 0x80000000u};
+    static const DWORD FORMS[2] = {1, 0x112};
+    DWORD i, indexed, k;
+    open_version(version, SIDE);
+    put("begin flags ");
+    put(at->name);
+    put("\r\n");
+    DEVICE(set_render_state)(device, 22, 1);
+    ROOT(create_viewport)(root3d, &view, NULL);
+    DEVICE(add_viewport)(device, view);
+    box(1, 0, 0, SIDE, SIDE, -1.0f, 1.0f, 2.0f, 2.0f, 0.0f, 1.0f);
+    DEVICE(set_current_viewport)(device, view);
+    for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
+        for (indexed = 0; indexed < 2; indexed++) {
+            word("flags", FLAGS[i]);
+            word("indexed", indexed);
+            put("\r\n");
+            wipe();
+            say("scene", DEVICE(begin_scene)(device));
+            if (indexed) {
+                word("begin", (DWORD)DEVICE(begin_indexed)(device, 4, FORMS[version], LIT, 3, FLAGS[i]));
+                for (k = 0; k < 3; k++) {
+                    word("index", (DWORD)DEVICE(index)(device, k));
+                }
+            } else {
+                word("begin", (DWORD)DEVICE(begin)(device, 4, FORMS[version], FLAGS[i]));
+                for (k = 0; k < 3; k++) {
+                    word("vertex", (DWORD)DEVICE(vertex)(device, LIT[k]));
+                }
+            }
+            word("done", (DWORD)DEVICE(end)(device, 0));
+            word("end", (DWORD)DEVICE(end_scene)(device));
+            dump();
+        }
+    }
+    release(view);
+    close_version();
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d6draw: start\r\n");
@@ -247,6 +288,8 @@ void entry(void) {
     bare(0);
     draw_flags(1);
     draw_flags(0);
+    begin_flags(1);
+    begin_flags(0);
     end_all();
     put("d3d6draw: exit\r\n");
     ExitProcess(42);
