@@ -11984,6 +11984,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dinputs"
+about = "ID2D1Effect の入力の数と入力の出し入れのゲスト。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dmake1"
 about = "Direct2D の CreateBitmap1 のゲスト (`guest/d2dmake1.c`)。"
 golden = true
