@@ -19630,6 +19630,21 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "classdefaults"
+about = "Windows が元から持つ Classes のキーの値と子 (`guest/classdefaults.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64classdefaults"
+about = "classdefaults を x64 で (`guest/x64classdefaults.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "regclasses"
 about = "HKEY_CLASSES_ROOT の読み書き・列挙・削除 (`guest/regclasses.c`)。"
 golden = true
