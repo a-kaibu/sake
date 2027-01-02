@@ -67,7 +67,7 @@ pub fn levels(classes: &[Class], paragraph: u8) -> Vec<Unit> {
                 }
                 Class::S => {
                     unit.level = paragraph;
-                    unit.kind = overriding.unwrap_or(class);
+                    unit.kind = overriding.absent(Absent::Omitted, class);
                 }
                 Class::Bn => {}
                 Class::L | Class::R | Class::Al | Class::En | Class::Es | Class::Et | Class::An | Class::Cs | Class::Nsm | Class::Ws | Class::On => {

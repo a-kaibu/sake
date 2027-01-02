@@ -63,9 +63,9 @@ fn runs(units: &[Unit]) -> Vec<Vec<usize>> {
 
 /// 並び `run` の初めと終わりの向き (sor と eor)。
 fn bounds(units: &[Unit], runs: &[Vec<usize>], index: usize, paragraph: u8) -> (Class, Class) {
-    let level_of = |run: Option<&Vec<usize>>| run.and_then(|run| run.first()).and_then(|at| units.get(*at)).map_or(paragraph, |unit| unit.level);
+    let level_of = |run: Option<&Vec<usize>>| run.and_then(|run| run.first()).and_then(|at| units.get(*at)).map(|unit| unit.level).absent(Absent::PastEnd, paragraph);
     let own = level_of(runs.get(index));
-    let before = index.checked_sub(1).map_or(paragraph, |before| level_of(runs.get(before)));
+    let before = index.checked_sub(1).map(|before| level_of(runs.get(before))).absent(Absent::PastEnd, paragraph);
     let after = level_of(runs.get(index.saturating_add(1)));
     let separated = runs.get(index).and_then(|run| run.first()).and_then(|at| units.get(*at)).is_some_and(|unit| matches!(unit.class, Class::S | Class::B));
     let start = if separated { own } else { before.max(own) };
@@ -86,12 +86,12 @@ fn neutrals(kinds: &mut [Class], ends: (Class, Class), embedding: Class) {
     while let Some(&first) = rest.first() {
         if let Some(own) = strong(first) {
             before = own;
-            rest = rest.get_mut(1..).unwrap_or_default();
+            rest = rest.get_mut(1..).absent(Absent::PastEnd, &mut []);
             continue;
         }
         let run = rest.iter().take_while(|kind| strong(**kind).is_none()).count();
         let Some((run, after)) = rest.split_at_mut_checked(run) else { return };
-        let next = after.first().and_then(|kind| strong(*kind)).unwrap_or(ends.1);
+        let next = after.first().and_then(|kind| strong(*kind)).absent(Absent::PastEnd, ends.1);
         run.fill(if before == next { before } else { embedding });
         rest = after;
     }
@@ -160,7 +160,7 @@ fn one_paragraph(text: &[u16], classes: &[Class], paragraph: u8) -> Result<Vec<L
     }
     let mut resolved: Vec<Option<u8>> = vec![None; units.len()];
     for (index, run) in runs.iter().enumerate() {
-        let level = run.first().and_then(|at| units.get(*at)).map_or(paragraph, |unit| unit.level);
+        let level = run.first().and_then(|at| units.get(*at)).map(|unit| unit.level).absent(Absent::PastEnd, paragraph);
         let mut own: Vec<Class> = run.iter().filter_map(|at| kinds.get(*at).copied()).collect();
         neutrals(&mut own, bounds(&units, &runs, index, paragraph), direction(level));
         for (at, kind) in run.iter().zip(own) {

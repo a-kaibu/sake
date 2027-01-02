@@ -12,6 +12,13 @@ proptest! {
     }
 
     #[test]
+    fn codes_are_removed(point in prop_oneof![0x2000u32..0x2080, 0u32..0x11_0000]) {
+        let class = class_of(point);
+        prop_assert_eq!(class.is_code(), matches!(point, 0x202A..=0x202E));
+        prop_assert_eq!(class.is_removed(), class.is_code() || class == Class::Bn);
+    }
+
+    #[test]
     fn brackets_come_in_pairs(at in 0..BRACKETS.len()) {
         let (own, other, opens) = BRACKETS.get(at).copied().ok_or_else(|| TestCaseError::fail("表の外"))?;
         prop_assert_eq!(bracket_of(own), Some((other, opens)));

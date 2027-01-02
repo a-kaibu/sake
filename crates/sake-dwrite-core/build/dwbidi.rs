@@ -28,10 +28,7 @@ pub fn classes(source: &str) -> Result<String, String> {
         if *class == "L" {
             continue;
         }
-        match ranges.last_mut() {
-            Some((_, end, known)) if known == class && end.checked_add(1) == Some(first) => *end = last,
-            Some(_) | None => ranges.push((first, last, class)),
-        }
+        ucd::join(&mut ranges, (first, last, class));
     }
     let rows: Vec<String> = ranges.iter().map(|(first, last, class)| format!("({first:#x}, {last:#x}, Class::{class})")).collect();
     Ok(table("双方向の分類の、文字の順の範囲 (初め、終わり、分類)。無い文字は L。", "static CLASSES", "(u32, u32, Class)", &rows))
