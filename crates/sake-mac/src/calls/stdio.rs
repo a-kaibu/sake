@@ -31,6 +31,7 @@ mod threads;
 mod unwinding;
 pub use threads::{Local, Spawned};
 mod standard;
+mod codecs;
 mod conditions;
 mod mutexes;
 mod rwlocks;
@@ -117,6 +118,7 @@ pub struct Libc {
     template: Option<Template>,
     /// 親と子の帳簿。
     pub(crate) kin: Kinship,
+    codecs: codecs::Codecs,
     /// libobjc を読み込むコマンドの、Objective-C のランタイムの状態。
     pub(super) messaging: Option<Messaging>,
 }
