@@ -6,6 +6,7 @@
 extern crate flux_core;
 
 mod arrays;
+mod picking;
 mod entries;
 pub use entries::ENTRIES;
 mod contexts;
@@ -83,6 +84,7 @@ sake::win::leaf::leaf!(Opengl32, Opengl32, over Desk, entries &entries::ENTRIES,
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
 pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &arrays::APIS,
+    &picking::APIS,
     &contexts::APIS,
     &extensions::APIS,
     &formats::APIS,

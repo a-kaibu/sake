@@ -106,16 +106,27 @@ fn image_rows(guest: &mut Guest<'_>, image: &Image, stamp: &Stamp, from: &Source
     Ok(rows)
 }
 
+/// 描く先の面の高さ。
+fn drawn_height(context: &crate::context::Context, shared: &crate::shared::Shared, frame: &Frame) -> u32 {
+    let (_, height) = match framebuffer::blank(context, shared) {
+        Some(offscreen) => offscreen.size(),
+        None => frame.size(),
+    };
+    height
+}
+
 /// 面を合わせた後の準備: ラスタの位置を動かすか、描く行を読む。
 pub(super) fn prepare(state: &mut Wgl<'_>, job: &Job) -> Result<Prepared, Refusal> {
     let api = job.api();
+    if let Some(Stage { context, shared, frame }) = state.driver.stage(state.thread)
+        && super::picked::picked(context, shared, job, drawn_height(context, shared, frame))
+    {
+        return Ok(Prepared::Skip);
+    }
     Ok(match job {
         Job::Raster(place) => {
             if let Some(Stage { context, shared, frame }) = state.driver.stage(state.thread) {
-                let (_, height) = match framebuffer::blank(context, shared) {
-                    Some(offscreen) => offscreen.size(),
-                    None => frame.size(),
-                };
+                let height = drawn_height(context, shared, frame);
                 context.move_raster(*place, height);
             }
             Prepared::Skip

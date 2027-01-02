@@ -11,6 +11,7 @@ pub mod grid;
 pub mod line;
 pub mod loom;
 pub mod painter;
+pub(crate) mod pieces;
 pub mod polygon;
 mod programmed;
 pub mod seam;
@@ -93,11 +94,8 @@ impl Context {
     /// # 契約
     /// - 後: 四つの角の四角形。奥行きの比べ方が GL_NEVER なら、窓の中の矩形を描いた後の、窓からはみ出す矩形だけが、奥行きを書くときに、奥行きを変えずに描かれる @test(rectangles_have_a_way_through_never)
     #[flux_rs::spec(fn(&mut Self, &mut Shared, &mut Frame, [f32; 2], [f32; 2]))]
-    pub fn rectangle(&mut self, shared: &mut Shared, frame: &mut Frame, [left, bottom]: [f32; 2], [right, top]: [f32; 2]) {
-        self.settle(shared);
-        let camera = self.camera();
-        self.batch.generics = vec![self.held()];
-        let corners = [[left, bottom], [right, bottom], [right, top], [left, top]].map(|[x, y]| self.vertex(&camera, [x, y, 0.0, 1.0], Primitive::Quads));
+    pub fn rectangle(&mut self, shared: &mut Shared, frame: &mut Frame, from: [f32; 2], to: [f32; 2]) {
+        let corners = self.rectangle_corners(shared, from, to);
         let mut groups = self.groups;
         if groups.enables.has(Cap::DepthTest) && groups.depth.compare == Compare::Never {
             if corners.iter().all(|vertex| vertex.corner.seen()) {
@@ -108,6 +106,51 @@ impl Context {
             }
         }
         self.painted(shared, frame, &groups, Primitive::Quads, &corners);
+    }
+
+    /// 向かい合う角が `from` と `to` の矩形の、四つの頂点。
+    ///
+    /// # 契約
+    /// - 後: 今の状態で動かした四つの角 @test(sake-gl shape::tests::rectangles_cover_their_area)
+    fn rectangle_corners(&mut self, shared: &mut Shared, [left, bottom]: [f32; 2], [right, top]: [f32; 2]) -> [Vertex; 4] {
+        self.settle(shared);
+        let camera = self.camera();
+        self.batch.generics = vec![self.held()];
+        [[left, bottom], [right, bottom], [right, top], [left, top]].map(|[x, y]| self.vertex(&camera, [x, y, 0.0, 1.0], Primitive::Quads))
+    }
+
+    /// 選択の間の glRect。
+    ///
+    /// # 契約
+    /// - 後: 四つの角の四角形の [`Context::pick_shape`] @test(sake::guests glselect::the_default_host_matches_windows)
+    pub(crate) fn pick_rectangle(&mut self, shared: &mut Shared, from: [f32; 2], to: [f32; 2]) {
+        let corners = self.rectangle_corners(shared, from, to);
+        self.pick_shape(Primitive::Quads, &corners);
+    }
+
+    /// 選択の間の形。
+    ///
+    /// # 契約
+    /// - 後: 形の当たりを覚え、描いたときと同じに今の色を落ち着かせる @test(sake::guests glselect::the_default_host_matches_windows)
+    pub(crate) fn pick_shape(&mut self, primitive: Primitive, vertices: &[Vertex]) {
+        if let Some(picking) = self.selection.picking() {
+            crate::select::shapes::hits(&self.groups, primitive, vertices, |depth| picking.touch(depth));
+        }
+        self.latch.drawn(Setting::of(&self.groups));
+        self.settle_color();
+    }
+
+    /// 選択の間の glRasterPos。
+    ///
+    /// # 契約
+    /// - 後: 位置を動かし、使える位置なら奥行きが当たる @test(sake-gl render::picked::tests::picked_jobs_leave_the_surface)
+    pub(crate) fn pick_raster(&mut self, place: [f32; 4], height: u32) {
+        self.move_raster(place, height);
+        let raster = self.groups.current.raster;
+        if let Some(picking) = self.selection.picking().filter(|_| raster.valid) {
+            let [_, _, depth, _] = raster.shown(height);
+            picking.touch(crate::select::recorded(depth));
+        }
     }
 
     /// ラスタの位置を、高さ `height` の面の、物の座標 `place` にする (glRasterPos)。

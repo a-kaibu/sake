@@ -12,6 +12,7 @@ use crate::frame::pen::{Distance, Fragment, Pen, Rounding, Figure};
 use crate::frame::{Bounds, Frame, indexed};
 use crate::names::{Primitive, Shade};
 use crate::shape::loom::Sheeted;
+use crate::shape::pieces::{Piece, pieces};
 use crate::shape::camera::Vertex;
 use crate::shape::corner::Corner;
 use crate::shape::dot::{Disc, Square};
@@ -146,42 +147,27 @@ impl<'a> Painter<'a> {
         if self.split_as_the_driver_does(primitive, vertices) {
             return;
         }
-        match primitive {
-            Primitive::Points => {
-                for vertex in vertices.iter().filter(|vertex| vertex.corner.seen()) {
-                    self.point(&Corner { color: self.fogged(&vertex.corner), ..vertex.corner }, 0.0);
-                }
-            }
-            Primitive::Lines => {
-                for pair in vertices.as_chunks::<2>().0 {
+        pieces(primitive, vertices, |piece| self.piece(piece));
+    }
+
+    /// 分けた一つを描く。
+    ///
+    /// # 契約
+    /// - 後: 点は見えるものだけ、多角形は平らな色を決める頂点の色 @test(sake-gl shape::tests::shapes_join_their_vertices)
+    fn piece(&mut self, piece: Piece<'_>) {
+        match piece {
+            Piece::Point(vertex) if vertex.corner.seen() => self.point(&Corner { color: self.fogged(&vertex.corner), ..vertex.corner }, 0.0),
+            Piece::Point(_) => {}
+            Piece::Line { ends, fresh, apart } => {
+                if apart {
                     self.counted = 0;
-                    self.segment(pair.map(|vertex| vertex.corner), true, 0.0);
                 }
+                self.segment(ends.map(|vertex| vertex.corner), fresh, 0.0);
             }
-            Primitive::LineStrip => self.strip(vertices.iter().zip(vertices.iter().skip(1))),
-            Primitive::LineLoop if vertices.len() >= 2 => self.strip(vertices.iter().zip(vertices.iter().cycle().skip(1))),
-            Primitive::LineLoop => {}
-            Primitive::Triangles => vertices.as_chunks::<3>().0.iter().for_each(|corners| self.polygon(corners, 2)),
-            Primitive::TriangleStrip => {
-                for (corners, turned) in vertices.array_windows::<3>().zip([false, true].into_iter().cycle()) {
-                    let [a, b, c] = *corners;
-                    self.polygon(&if turned { [b, a, c] } else { [a, b, c] }, 2);
-                }
-            }
-            Primitive::TriangleFan => {
-                if let Some((first, rest)) = vertices.split_first() {
-                    for [b, c] in rest.array_windows::<2>() {
-                        self.polygon(&[*first, *b, *c], 2);
-                    }
-                }
-            }
-            Primitive::Quads => vertices.as_chunks::<4>().0.iter().for_each(|corners| self.quad(corners)),
-            Primitive::QuadStrip => vertices.array_windows::<4>().step_by(2).for_each(|[a, b, c, d]| self.polygon(&[*a, *b, *d, *c], 2)),
-            Primitive::Polygon => {
-                if vertices.len() >= 3 {
-                    self.polygon(vertices, 0);
-                }
-            }
+            Piece::Triangle(corners) => self.polygon(&corners.map(|vertex| *vertex), 2),
+            Piece::Banded(corners) => self.polygon(&corners.map(|vertex| *vertex), 2),
+            Piece::Quad(corners) => self.quad(corners),
+            Piece::Polygon(corners) => self.polygon(corners, 0),
         }
     }
 
@@ -204,16 +190,6 @@ impl<'a> Painter<'a> {
             }
         }
         true
-    }
-
-    /// つながった線 `pairs` を描く。破線は続く。
-    ///
-    /// # 契約
-    /// - 後: 二つずつの頂点の線 @test(sake-gl shape::tests::shapes_join_their_vertices)
-    fn strip<'v>(&mut self, pairs: impl Iterator<Item = (&'v Vertex, &'v Vertex)>) {
-        for (at, (from, to)) in pairs.enumerate() {
-            self.segment([from.corner, to.corner], at == 0, 0.0);
-        }
     }
 
     /// 単位 1 のテクスチャの座標の平面を、三角形 `corners` のものにする。

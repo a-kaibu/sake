@@ -59,6 +59,14 @@ static void state(const char *name) {
     end_line();
 }
 
+/* 描き方とバッファの大きさ。名前の数が決まらない間のもの。 */
+static void unnamed(const char *name) {
+    put(name);
+    word(held(RENDER_MODE));
+    word(held(SELECTION_SIZE));
+    end_line();
+}
+
 static void single(const char *name, DWORD value) {
     put(name);
     word(value);
@@ -105,16 +113,16 @@ static void states(void) {
     state("state.initial");
     single("state.max", held(MAX_NAME_DEPTH));
     single("state.nobuffer", (DWORD)glRenderMode(SELECT));
-    state("state.nobuffer.after");
+    unnamed("state.nobuffer.after");
     single("state.feedback", (DWORD)glRenderMode(FEEDBACK));
     single("state.badmode", (DWORD)glRenderMode(5));
     glSelectBuffer(-1, buffer);
-    state("state.negative");
+    unnamed("state.negative");
     glPushName(1);
     glPopName();
     glLoadName(2);
     glInitNames();
-    state("state.render.names");
+    unnamed("state.render.names");
     glSelectBuffer(0, buffer);
     single("state.empty", (DWORD)glRenderMode(SELECT));
     state("state.selecting");
