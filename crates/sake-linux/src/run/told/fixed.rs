@@ -1,13 +1,16 @@
 //! 読む人と読むスレッドだけで内容の決まる `/proc` と `/sys` のファイル。
 
 use sake_files::store::Store;
-use sake_files::{Fixed, InternetRow, Transport};
+use sake_files::{Fixed, Identifier, InternetRow, Transport};
+use sake_linux_core::system::identifier::identifier;
 use sake_linux_core::userns::Global;
 use sake_linux_core::{capability, inotify, limits, net, netlink, system, volume};
 
 use super::ipclimits;
 use crate::calls;
 use crate::disk::Disk;
+use crate::end::End;
+use crate::input::Input;
 
 /// 端末の装置の並び。sake にある端末は `/dev/tty`・`/dev/ptmx` と疑似端末だけ (行は Linux の書き方)。
 const TTY_DRIVERS: &[u8] = b"/dev/tty             /dev/tty        5       0 system:/dev/tty
@@ -19,6 +22,9 @@ pty_master           /dev/ptm      128 0-1048575 pty:master
 /// スレッド `thread` の、番号 `reader` のプロセスが読むファイル `which` の内容。
 pub(super) fn fixed<S: Store>(which: Fixed, disk: &Disk<S>, thread: u32, reader: u32) -> Vec<u8> {
     match which {
+        // (Linux 5.18 からの乱数の溜めは 256 ビットで、いつも満ちている)
+        Fixed::Entropy | Fixed::PoolSize | Fixed::WakeupThreshold => b"256\n".to_vec(),
+        Fixed::ReseedSeconds => b"60\n".to_vec(),
         Fixed::Tcp => net::tcp(&rows(disk, reader, Transport::Stream)),
         Fixed::Udp => net::udp(&rows(disk, reader, Transport::Datagram)),
         Fixed::Raw => net::RAW.to_vec(),
@@ -53,6 +59,21 @@ pub(super) fn fixed<S: Store>(which: Fixed, disk: &Disk<S>, thread: u32, reader:
         Fixed::TtyDrivers => TTY_DRIVERS.to_vec(),
         Fixed::Devices => net::devices(netlink::interfaces(disk.files.network_source()).iter().map(|interface| interface.name)),
     }
+}
+
+/// 識別子 `which` の一行。乱数はホストから受け取る。
+pub(super) fn identified<I: Input, S: Store>(which: Identifier, disk: &mut Disk<S>, input: &mut I) -> Result<Vec<u8>, End> {
+    let mut drawn = || {
+        let mut bytes = [0; 16];
+        input.random(&mut bytes).map(|()| bytes).map_err(End::Host)
+    };
+    Ok(identifier(match which {
+        Identifier::Fresh => drawn()?,
+        Identifier::Boot => match disk.boot_id {
+            Some(bytes) => bytes,
+            None => *disk.boot_id.insert(drawn()?),
+        },
+    }))
 }
 
 /// プロセス `reader` が読む、インターネットのソケットの行。利用者はその名前空間の番号。

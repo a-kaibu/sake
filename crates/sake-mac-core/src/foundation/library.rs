@@ -16,6 +16,7 @@ mod kinds;
 mod number;
 mod pool;
 mod sets;
+mod system;
 mod values;
 
 pub use added::Added;
@@ -23,6 +24,7 @@ pub use collections::{Collection, Releasing};
 pub use defaults::Preference;
 pub use editing::Editing;
 pub use geometry::Geometry;
+pub use system::System;
 pub use kinds::{Info, Text};
 pub use number::{Kind, Number};
 pub use pool::Pools;
@@ -248,6 +250,7 @@ pub fn framework(base: u64, object: Root, runtime: Functions) -> Framework {
         (b"_OBJC_METACLASS_$_NSMutableString", place(MUTABLE_STRING_META)),
     ];
     symbols.extend(geometry::functions(&mut code));
+    symbols.extend(system::functions(&mut code));
     symbols.push((b"_NSStringFromSelector", code.ask(Call::Reflect(Reflect::SelectorString))));
     let added = added::classes(&mut code, &added::Place { at: place(END), object: object.0, meta: place(STRING_META), cache: place(CACHE) });
     let after = place(END).wrapping_add(sake_num::len64(added.data.len()));

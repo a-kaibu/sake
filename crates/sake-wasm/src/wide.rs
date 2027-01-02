@@ -13,7 +13,7 @@
 //! 失敗の途中の状態 (CALL が飛び先の前に積んだ番地など) を二か所に書かないためである。
 //!
 //! module は記憶 `env.state` ([`abi`])・`env.guest` (速い経路の表と領域、[`fast`]) と、関数 `env.load`・`env.store`・
-//! `env.compute` ([`Far`])・`env.chain` ([`crate::chain::wide_module`]) を import し、`run(budget: i64) -> i32` を export する。
+//! `env.compute` ([`Far`])・表 `env.links` ([`crate::chain::wide_module`] が埋める) を import し、`run(budget: i64) -> i32` を export する。
 //! 返り値は [`Code`] の番号。ブロックを選んで動かすのは [`dispatch`]。
 
 use sake_isa::Addr64;
@@ -90,7 +90,7 @@ pub fn module_with_memory<M: Target>(head: &head::Head, blocks: &[Block<M>], pat
 /// # 契約
 /// - 前: 最初が入口で、中で移る分岐は並びの後か入口へのもの @caller
 /// - 拒む: 約束の成り立たないブロックか、命令の無いブロックがあるか、ブロックが無いか、数が 32 ビットに収まらなければ `None`
-/// - 後: 状態の記憶とゲストの記憶だけを通して、完了する命令を参照実行器と同じに実行する module。命令が完了しないならその命令の前の状態で Interpret、ブロックの命令の分の実行量が無ければそのブロックの入口で Short、命令のバイトを書き換えたらその命令の後で、最後の命令まで実行したらその後で、次の番地へ `env.chain` で移る @test(x64_modules_run_the_same_as_the_reference) @test(an_x64_loop_runs_many_rounds_in_one_call) @test(x64_runs_match_the_reference_at_every_budget)
+/// - 後: 状態の記憶とゲストの記憶だけを通して、完了する命令を参照実行器と同じに実行する module。命令が完了しないならその命令の前の状態で Interpret、ブロックの命令の分の実行量が無ければそのブロックの入口で Short、命令のバイトを書き換えたらその命令の後で、最後の命令まで実行したらその後で、次の番地へ `chain` で移る @test(x64_modules_run_the_same_as_the_reference) @test(an_x64_loop_runs_many_rounds_in_one_call) @test(x64_runs_match_the_reference_at_every_budget)
 #[must_use]
 #[flux_rs::spec(fn<M>(&head::Head, &[Block<M>], Option<&Continuation<Addr64>>, &[(Addr64, Addr64)], MemoryPath) -> Option<Vec<u8>>)]
 pub(crate) fn joined<M: Target>(head: &head::Head, blocks: &[Block<M>], continuation: Option<&Continuation<Addr64>>, guards: &[(Addr64, Addr64)], path: MemoryPath) -> Option<Vec<u8>> {

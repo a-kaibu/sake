@@ -171,23 +171,25 @@ fn imports(wasm: &[u8]) -> Vec<(String, String, bool)> {
     out
 }
 
-/// 表 (つなぎの表と、呼び口のブロックの表) を import するのはつなぎの module だけで、baseline と最適化の段のブロックは表を import せず
-/// `env.chain` を import する (V8 は表を import する Instance ごとに表の大きさの分の仕事をし、表を import
-/// した Instance が多いほど `Table.set` も重くなる)。
+/// module が import する表の名前 (import の順)。
+fn imported_tables(wasm: &[u8]) -> Vec<String> {
+    imports(wasm).into_iter().filter_map(|(_, name, table)| table.then_some(name)).collect()
+}
+
+/// baseline と最適化の段のブロックはつなぎの表だけを import して自分の関数で引き、つなぎの module の関数は import しない
+/// (移るたびに別の Instance への呼び出しが増える)。呼び口のブロックの表 `blocks` を import するのはつなぎの module だけ。
 #[test]
-fn only_the_chain_module_imports_the_link_table() {
+fn blocks_and_the_chain_module_share_the_link_table() {
     let (mut ram, _) = program(&calls_and_returns());
     let baseline = sake_wasm::translate::translate(&mut ram, CODE, None, sake_wasm::TargetProfile::BASELINE, &sake_wasm::head::Head::new(sake_wasm::head::Imports::All)).unwrap().wasm;
     let lifted = sake_ssa::simplify::simplify(&sake_ssa::lift::lift(&mut ram, CODE + 10, None, BlockLimit::MAX));
     let optimized = sake_wasm::tier::module(&sake_wasm::head::Head::new(sake_wasm::head::Imports::Memory), &lifted).unwrap();
     for wasm in [&baseline, &optimized] {
-        let imports = imports(wasm);
-        assert!(imports.iter().all(|(_, _, table)| !table), "{imports:?}");
-        assert!(imports.iter().any(|(module, name, _)| module == "env" && name == sake_wasm::chain::EXPORT), "{imports:?}");
+        wasmparser::Validator::new().validate_all(wasm).unwrap();
+        assert_eq!(imported_tables(wasm), ["links"]);
+        assert!(imports(wasm).iter().all(|(_, name, _)| name != "chain"));
     }
-    let chain = imports(&sake_wasm::chain::module());
-    let tables: Vec<&str> = chain.iter().filter(|(_, _, table)| *table).map(|(_, name, _)| name.as_str()).collect();
-    assert_eq!(tables, ["links", "blocks"], "{chain:?}");
+    assert_eq!(imported_tables(&sake_wasm::chain::module()), ["links", "blocks"]);
     wasmparser::Validator::new().validate_all(&sake_wasm::chain::module()).unwrap();
 }
 

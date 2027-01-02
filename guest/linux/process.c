@@ -1695,6 +1695,7 @@ static sword polled(sword fd) {
 #include "uring_ready.h"
 #include "uring_provided.h"
 #include "uring_quiet.h"
+#include "uring_drain.h"
 #include "tmpfile.h"
 #include "sharedfile.h"
 
@@ -5555,6 +5556,7 @@ static void path_opens(void) {
 #include "signalfd.h"
 #include "sigwait.h"
 #include "proclimits.h"
+#include "random.h"
 #include "timens.h"
 #include "cgroupns.h"
 #include "pidns.h"
@@ -5628,6 +5630,7 @@ int start(word *stack) {
     else if (same(scene, "signal_descriptors")) signal_descriptors();
     else if (same(scene, "signal_waits")) signal_waits();
     else if (same(scene, "process_limits")) process_limits();
+    else if (same(scene, "random_settings")) random_settings();
     else if (same(scene, "process_counts")) process_counts();
     else if (same(scene, "process_counts_as_root")) process_counts_as_root();
     else if (same(scene, "placed")) placed();
@@ -5709,6 +5712,7 @@ int start(word *stack) {
     else if (same(scene, "ring_name_changes")) ring_name_changes();
     else if (same(scene, "ring_descriptor_waits")) ring_descriptor_waits();
     else if (same(scene, "ring_quiet_repeats")) ring_quiet_repeats();
+    else if (same(scene, "ring_drains")) ring_drains();
     else if (same(scene, "ring_multi")) ring_multishots();
     else if (same(scene, "ring_watch")) ring_watches();
     else if (same(scene, "ring_provided")) ring_provided();
