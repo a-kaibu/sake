@@ -26,6 +26,18 @@ function wtf8Units(bytes) {
   return units;
 }
 
+// UTC から地方時を引いた分を返す関数。getTimezoneOffset は遅く、システムコールのたびに呼ばれるので、同じ 15 分の間は
+// 前の値を返す (時刻帯のずれと夏時間の切り替えは、UTC の 15 分の区切りでだけ変わる)。
+function timezoneBias() {
+  let quarter;
+  let bias;
+  return () => {
+    const now = Math.floor(Date.now() / 900000);
+    if (now !== quarter) [quarter, bias] = [now, new Date().getTimezoneOffset()];
+    return bias;
+  };
+}
+
 export class Execution extends Jit {
   constructor(now, profile = false) {
     super(now, profile);
@@ -40,7 +52,7 @@ export class Execution extends Jit {
       host_now: () => this.now() - this.start,
       // 壁時計: 1601 年 1 月 1 日 0 時 (UTC) からの 100 ナノ秒と、UTC から地方時を引いた分。
       host_wall_utc: () => BigInt(Date.now()) * 10000n + 116444736000000000n,
-      host_wall_bias: () => new Date().getTimezoneOffset(),
+      host_wall_bias: timezoneBias(),
       // 貸したファイル `key` を `offset` から読む。読んだバイト数、読めなければ -1。
       host_lent_read: (key, offset, out, len) => {
         try {
