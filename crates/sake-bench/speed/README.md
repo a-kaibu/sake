@@ -9,7 +9,8 @@
 gcc -m32 -O2 -static -o kernels32 kernels.c     # 64 ビットは -m64
 ./kernels32                                       # 本物
 sake linux --steps 1000000000000 ./kernels32      # 手元の解釈実行
-node node/run.mjs <sake_node.wasm> ./kernels32 . --steps 1000000000000 --linux   # 翻訳実行
+node node/run.mjs <sake_node.wasm> ./kernels32 . --steps 1000000000000 --linux   # 翻訳実行 (Node)
+node crates/sake-bench/speed/chrome.mjs <sake_node.wasm> ./kernels32            # 翻訳実行 (Chrome の Worker)
 ```
 
 ## Windows (winapi.c)
@@ -18,4 +19,3 @@ CRT もヘッダーも使わない。Windows では x86 の `cl /O2 /GS- winapi.
 できた exe を Windows でそのまま走らせた値と、`sake run` と node/run.mjs で走らせた値を比べる。
 TextOut はメモリの DC の初めのフォントで描くので、sake には機械のフォントを渡す (`--fonts`)。
 
-今の sake では、GDI の描画を続けて呼ぶ間 QueryPerformanceCounter が進まないことがあるので、BitBlt などの値は実行全体の時間を外から測る。
