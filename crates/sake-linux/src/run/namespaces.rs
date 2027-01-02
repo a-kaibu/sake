@@ -61,12 +61,14 @@ impl<M: Machine> Processes<M> {
                     }
                     false
                 }
-                // (追う側がまだ受け取っていなければ、残して引き取り手の子にする)
-                Some(Slot::Zombie(zombie)) if zombie.process.member().parent == pid && zombie.tracer.is_some() => {
-                    zombie.process.adopted(reaper);
-                    false
+                Some(Slot::Zombie(zombie)) => {
+                    let mine = zombie.process.member().parent == pid;
+                    // (追う側がまだ受け取っていなければ、残して引き取り手の子にする)
+                    if mine && zombie.tracer.is_some() {
+                        zombie.process.adopted(reaper);
+                    }
+                    mine && zombie.tracer.is_none()
                 }
-                Some(Slot::Zombie(zombie)) => zombie.process.member().parent == pid,
                 Some(Slot::Lent(_)) | None => false,
             };
             if !ended {
