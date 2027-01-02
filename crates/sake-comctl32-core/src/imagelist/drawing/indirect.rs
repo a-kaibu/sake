@@ -88,7 +88,7 @@ pub(super) fn unmeasured(job: &Job, cx: i32, list: &List) -> bool {
 }
 
 /// ILD_ROP のある指定のうち、測っていないもの。
-fn ropped(job: &Job, list: &List) -> bool {
+const fn ropped(job: &Job, list: &List) -> bool {
     let (image, mask) = (job.style & IMAGE != 0, job.style & MASK != 0);
     if !image && !mask {
         return false;

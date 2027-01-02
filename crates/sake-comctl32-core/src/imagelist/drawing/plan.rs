@@ -46,6 +46,14 @@ fn transfer(job: &Job, flag: u32) -> Stamp {
     transfer_of(job.rop).absent(Absent::Unset, Stamp::Copy)
 }
 
+/// 描く範囲 `area` のマスクの白い画素を黒くする手順。画像の枠の外の画素も黒くし、戻すのは画像の枠だけ
+/// (Windows 実機 guest/drawindirect.golden)。
+fn blacken(script: &mut Script, strips: Strips, area: Place) {
+    if let Some(mask) = strips.mask {
+        script.push(Cmd::Tint { bitmap: strips.image, mask, place: area, color: under(CLR_NONE) });
+    }
+}
+
 /// 写しの左上からを、`drawn` の描く先と大きさで `onto` に描き、写しを消す手順。
 fn show(script: &mut Script, onto: u32, canvas: Bitmap, drawn: Place, stamp: Stamp) {
     script.push(Cmd::Stamp { onto: Target::Dc(onto), source: Target::Bitmap(canvas), place: Place { from: (0, 0), ..drawn }, stamp });
@@ -138,7 +146,7 @@ impl Plan<'_> {
             let tinted = list.background != CLR_NONE;
             let strips = Strips::of(list);
             if tinted {
-                tint(script, list, strips, shown, under(CLR_NONE));
+                blacken(script, strips, Place { to: place.from, size, from: place.from });
             }
             script.push(Cmd::Stamp { onto, source: stencil, place, stamp: Stamp::And });
             script.push(Cmd::Stamp { onto, source: strip, place, stamp: Stamp::Or });
@@ -181,7 +189,7 @@ impl Plan<'_> {
                     let tinted = list.background != CLR_NONE && picture.made == Made::Strip;
                     let strips = Strips::of(list);
                     if tinted {
-                        tint(script, list, strips, job.index, under(CLR_NONE));
+                        blacken(script, strips, Place { to: cell, size, from: cell });
                     }
                     stamped(script, Target::Bitmap(Bitmap::Held(mask)), veil, Stamp::And);
                     if sieved {
