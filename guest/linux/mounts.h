@@ -198,6 +198,26 @@ static void mounts_bound(void) {
     number("unmount all", mounts_unmount(at, LAZY));
 }
 
+/* 起動のときからある /proc・/dev・/sys を写す。*/
+static void mounts_volumes(void) {
+    static const char at[] = MOUNTS_DIRECTORY;
+    number("volumes", mounts_tmpfs("volumes", at, 0, 0));
+    mounts_directory(BOUND);
+    number("bind proc", mounts_bind("/proc", BOUND, MOUNT_REC));
+    mounts_there("version through bind", BOUND "/version");
+    number("off proc", mounts_unmount(BOUND, LAZY));
+    number("bind dev alone", mounts_bind("/dev", BOUND, 0));
+    number("bind dev", mounts_bind("/dev", BOUND, MOUNT_REC));
+    mounts_there("null through bind", BOUND "/null");
+    mounts_there("shm through bind", BOUND "/shm");
+    number("off dev", mounts_unmount(BOUND, LAZY));
+    number("bind sys", mounts_bind("/sys", BOUND, MOUNT_REC));
+    mounts_there("cpu through bind", BOUND "/devices/system/cpu/possible");
+    number("off sys", mounts_unmount(BOUND, LAZY));
+    mounts_there("proc stays", "/proc/version");
+    number("unmount volumes", mounts_unmount(at, LAZY));
+}
+
 static void mounts_inside(void) {
     sword uid = call3(CALL_GETUID, 0, 0, 0);
     sword gid = call3(CALL_GETEGID, 0, 0, 0);
@@ -218,6 +238,7 @@ static void mounts_inside(void) {
     mounts_stacked();
     mounts_apart();
     mounts_bound();
+    mounts_volumes();
 }
 
 static void mounts_scene(void) {
