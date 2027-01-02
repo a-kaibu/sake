@@ -1194,6 +1194,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipgclp"
+about = "GdipGetClip, GdipSetClipGraphics, GdipSetClipHrgn"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -3624,6 +3630,10 @@ about = "ベンチの台本の駆動のゲスト (`guest/benchclick.c`): `BENCH-
 [[guest]]
 name = "d3d9loop"
 about = "性能の契約の Direct3D 9 のゲスト (`guest/d3d9loop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
+
+[[guest]]
+name = "ddrawloop"
+about = "性能の契約の DirectDraw のゲスト (`guest/ddrawloop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
 
 [[guest]]
 name = "deadlines"
@@ -6288,6 +6298,12 @@ codepage = 1252
 [[guest]]
 name = "listcolumns"
 about = "SysListView32 の列を問うて消すのと、画面に出した一覧の列の入れ替えを問うゲスト (`guest/listcolumns.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "listensure"
+about = "画面に出した SysListView32 の動かさなくて済む LVM_ENSUREVISIBLE が何を描き直すかを問うゲスト (`guest/listensure.c`、7-Zip File Manager)。"
 golden = true
 codepage = 1252
 
@@ -19158,6 +19174,11 @@ golden = true
 [[guest]]
 name = "d3d11vsync"
 about = "Direct3D 11 の Present が垂直の帰線を待つこと"
+golden = true
+
+[[guest]]
+name = "d3d11stretch"
+about = "Direct3D 11 の伸ばして出す Present"
 golden = true
 
 [[guest]]

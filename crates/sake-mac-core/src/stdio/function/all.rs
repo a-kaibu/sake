@@ -1,10 +1,10 @@
 //! 全ての呼び出しの表。
 
-use super::{Function, Spawning, Unwind};
+use super::{Zone, Function, Spawning, Unwind};
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 160] = [
+    pub const ALL: [Function; 166] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -165,5 +165,11 @@ impl Function {
         Function::Spawning(Spawning::Wait),
         Function::Spawning(Spawning::Fork),
         Function::Spawning(Spawning::Execute),
+        Function::Zone(Zone::CopySystem),
+        Function::Zone(Zone::GetName),
+        Function::Zone(Zone::GetLength),
+        Function::Zone(Zone::GetCStringPointer),
+        Function::Zone(Zone::GetBytes),
+        Function::Zone(Zone::Release),
     ];
 }
