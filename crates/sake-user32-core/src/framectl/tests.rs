@@ -129,6 +129,12 @@ proptest! {
     }
 
     #[test]
+    fn only_a_one_pixel_close_button_clears_the_error_when_refused(control in buttons(), width in 1_i32..=3, height in 1_i32..=3) {
+        let rect = [0, 0, width, height];
+        prop_assert_eq!(control.clears_anyway(rect), control.kind == Kind::Caption(Button::Close) && width == 1 && height == 1);
+    }
+
+    #[test]
     fn a_caption_button_has_a_largest_side(control in buttons(), width in 1_i32..40, height in 1_i32..40) {
         prop_assert_eq!(frame(control, [0, 0, width, height]).is_some(), width.max(height) <= 22);
     }
