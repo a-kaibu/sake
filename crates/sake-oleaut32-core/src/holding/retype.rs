@@ -23,6 +23,7 @@ use crate::change::{ARRAY, Asked, BYREF, BYTES, DISPATCH, EMPTY, ERROR, MEASURED
 use crate::errand::{Calling, Errand, Op, errand};
 use crate::kind::{DISP_E_BADVARTYPE, DISP_E_TYPEMISMATCH, held};
 use crate::safearray::make::Heap;
+use crate::safearray::bytes::Shape;
 use crate::safearray::{Fail, bytes, copy};
 use crate::variant::{Stored, converted, reached, refused};
 
@@ -62,7 +63,7 @@ fn change(state: &mut Calling<'_>, work: &mut Errand, (to, from): (u32, u32), as
         Plan::BytesOfText(string) => {
             let contents = shared::contents(&mut *state.machine, Va::new(string.absent(Absent::Omitted, 0)))?;
             state.machine.keep_error(WinError::SUCCESS)?;
-            words(BYTES, u64::from(bytes::make(Heap { machine: &mut *state.machine, word: state.word }, &contents)?))
+            words(BYTES, u64::from(bytes::make(Heap { machine: &mut *state.machine, word: state.word }, Shape::Bytes, &contents)?))
         }
         Plan::CopyBytes(array) => words(BYTES, u64::from(copy::plain(state, array)?)),
         Plan::TextOfBytes(array) => {

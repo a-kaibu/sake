@@ -3,7 +3,7 @@
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
-use super::make::{E_OUTOFMEMORY, Heap, apart, guest};
+use super::make::{E_OUTOFMEMORY, Heap, apart, bare, guest};
 use super::{Array, E_INVALIDARG, Fail, bounds_at};
 use crate::cases::Oleaut32Case;
 use crate::layout::{Bound, size};
@@ -38,19 +38,42 @@ pub fn contents(heap: Heap<'_>, array: Va) -> Result<Vec<u8>, Fail> {
     Ok(guest(machine).read_vec(Va::new(array.data), sake_num::host_len(count))?)
 }
 
-/// 中身が `contents` の、下限が 0 の新しいバイトの配列。
+/// 作る一次元の配列の形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shape {
+    /// 下限が 0 の VT_UI1。
+    Bytes,
+    /// 型を持たない記述の、要素の大きさが `size` で下限が `low` の配列。
+    Bare {
+        /// 要素の大きさ。
+        size: u32,
+        /// 下限。
+        low: i32,
+    },
+}
+
+/// 中身が `contents` の、新しい一次元の配列。要素の数は `contents` の長さを要素の大きさで割ったもの。
 ///
 /// # 契約
 /// - 拒む: 取れなければ E_OUTOFMEMORY の答え
-/// - 後: SafeArrayCreate と同じ配列の番地 @test(a_byte_array_gives_back_its_contents)
+/// - 後: 全ての要素が `contents` の配列の番地 @test(a_byte_array_gives_back_its_contents)
 ///
 /// # Errors
 ///
 /// 上の拒むもの。
-pub fn make(mut heap: Heap<'_>, contents: &[u8]) -> Result<u32, Fail> {
-    let count = sake_num::len32(contents.len()).ok_or(Fail::Code(E_OUTOFMEMORY))?;
+pub fn make(mut heap: Heap<'_>, shape: Shape, contents: &[u8]) -> Result<u32, Fail> {
+    let (size, low) = match shape {
+        Shape::Bytes => (1, 0),
+        Shape::Bare { size, low } => (size, low),
+    };
+    let count = sake_num::len32(contents.len()).and_then(|length| length.checked_div(size)).ok_or(Fail::Code(E_OUTOFMEMORY))?;
     let word = heap.word;
-    let made = match apart(&mut heap, BYTE, &[Bound { count, low: 0 }]) {
+    let bound = Bound { count, low };
+    let made = match shape {
+        Shape::Bytes => apart(&mut heap, BYTE, &[bound]),
+        Shape::Bare { .. } => bare(&mut heap, size, bound),
+    };
+    let made = match made {
         Ok(0) | Err(Fail::Code(_)) => return Err(Fail::Code(E_OUTOFMEMORY)),
         made => made?,
     };

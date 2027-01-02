@@ -9,6 +9,10 @@ pub(super) const SUBSAMPLING: &str = "JpegYCrCbSubsampling";
 pub(super) const INTERLACE: &str = "InterlaceOption";
 pub(super) const FILTER: &str = "FilterOption";
 pub(super) const V5_HEADER: &str = "EnableV5Header32bppBGRA";
+/// 明るさの量子化の表、直流と交流のハフマン表。
+pub(super) const LUMA: [&str; 3] = ["Luminance", "JpegLumaDcHuffmanTable", "JpegLumaAcHuffmanTable"];
+/// 色差の同じ三つ。
+pub(super) const CHROMA: [&str; 3] = ["Chrominance", "JpegChromaDcHuffmanTable", "JpegChromaAcHuffmanTable"];
 
 /// 性質が持つ値の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,13 +53,22 @@ impl Holds {
         }
     }
 
-    /// VARIANT の値の下の 32 ビット `value` のうち、覚える値。配列は覚えられない。
-    pub(super) const fn kept(self, value: u32) -> Option<u32> {
+    /// VARIANT の値の下の 32 ビット `value` のうち、覚える値。
+    pub(super) const fn kept(self, value: u32) -> u32 {
         match self {
-            Holds::Fraction => Some(value),
-            Holds::Byte => Some(value & 0xFF),
-            Holds::Flag => Some(value & 0xFFFF),
-            Holds::Words | Holds::Bytes => None,
+            Holds::Fraction | Holds::Words | Holds::Bytes => value,
+            Holds::Byte => value & 0xFF,
+            Holds::Flag => value & 0xFFFF,
+        }
+    }
+
+    /// 配列の要素の大きさ。一つの値の性質は `None`。
+    #[must_use]
+    pub const fn element(self) -> Option<u32> {
+        match self {
+            Holds::Words => Some(4),
+            Holds::Bytes => Some(1),
+            Holds::Fraction | Holds::Byte | Holds::Flag => None,
         }
     }
 }
