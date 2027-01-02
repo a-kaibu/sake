@@ -1,6 +1,6 @@
 //! モジュールの資源の表 (メニュー・アクセラレータの表) の内容を呼び出し元に尋ねる頼み。
 
-use sake_winapi::encoding::Encoding;
+use sake_winapi::encoding::{Encoding, Letters};
 use sake_kernel32_core::resources::names::{Hash, key_at};
 use sake_pe::Key;
 use sake_winapi::guest::{Guest, Va};
@@ -27,14 +27,14 @@ impl Ask for TableResource {
     type Reply = Option<Found>;
 }
 
-/// `name` の資源の名前を読む。W 版 (`WIDE`) は "#" と十進の数を番号と読み、A 版の "#" の名前は測っていない。
+/// `name` の資源の名前を読む。W 版 (`L`) は "#" と十進の数を番号と読み、A 版の "#" の名前は測っていない。
 ///
 /// # Errors
 /// 読めない番地と扱わない名前。
 ///
 /// # 契約
 /// - 後: 上の規則の鍵 @test(only_the_wide_version_reads_a_hashed_name_as_a_number)
-pub fn name_at<const WIDE: bool>(guest: Guest<'_>, name: Va) -> Result<Key, Halt> {
-    let (width, hash) = if WIDE { (Encoding::Wide, Hash::Number) } else { (Encoding::Ansi, Hash::Refuse) };
+pub fn name_at<L: Letters>(guest: Guest<'_>, name: Va) -> Result<Key, Halt> {
+    let (width, hash) = if L::ENCODING == Encoding::Wide { (Encoding::Wide, Hash::Number) } else { (Encoding::Ansi, Hash::Refuse) };
     key_at(guest, (width, name.get()), hash)
 }

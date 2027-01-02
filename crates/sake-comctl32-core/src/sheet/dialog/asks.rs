@@ -1,5 +1,6 @@
 //! シートの手続きの外への頼みと、その答え。
 
+use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
 use sake_winapi::step::Ask;
 
@@ -11,8 +12,8 @@ use crate::outside::Library;
 pub enum Export {
     /// SetWindowTextA か SetWindowTextW。
     SetWindowText {
-        /// W の関数か。
-        wide: bool,
+        /// 関数の文字種。
+        encoding: Encoding,
     },
     /// MapDialogRect。
     MapDialogRect,
@@ -22,18 +23,18 @@ pub enum Export {
     Send,
     /// SendDlgItemMessageA か SendDlgItemMessageW。
     SendItem {
-        /// W の関数か。
-        wide: bool,
+        /// 関数の文字種。
+        encoding: Encoding,
     },
     /// DialogBoxIndirectParamA か DialogBoxIndirectParamW。
     DialogBox {
-        /// W の関数か。
-        wide: bool,
+        /// 関数の文字種。
+        encoding: Encoding,
     },
     /// CreateDialogIndirectParamA か CreateDialogIndirectParamW。
     CreateDialog {
-        /// W の関数か。
-        wide: bool,
+        /// 関数の文字種。
+        encoding: Encoding,
     },
     /// GetWindowRect。
     WindowRect,
@@ -41,8 +42,8 @@ pub enum Export {
     ClientRect,
     /// LoadImageA か LoadImageW。
     LoadImage {
-        /// W の関数か。
-        wide: bool,
+        /// 関数の文字種。
+        encoding: Encoding,
     },
     /// ImageList_Create。
     ImageListCreate,
@@ -78,13 +79,13 @@ pub enum Export {
     SetLong,
     /// CreatePropertySheetPageA か CreatePropertySheetPageW。
     CreatePage {
-        /// W の関数か。
-        wide: bool,
+        /// 関数の文字種。
+        encoding: Encoding,
     },
     /// FindResourceA か FindResourceW。
     FindResource {
-        /// W の関数か。
-        wide: bool,
+        /// 関数の文字種。
+        encoding: Encoding,
     },
     /// SizeofResource。
     SizeofResource,
@@ -112,17 +113,17 @@ impl Export {
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
-            Self::SetWindowText { wide: false } => "SetWindowTextA",
-            Self::SetWindowText { wide: true } => "SetWindowTextW",
+            Self::SetWindowText { encoding: Encoding::Ansi } => "SetWindowTextA",
+            Self::SetWindowText { encoding: Encoding::Wide } => "SetWindowTextW",
             Self::MapDialogRect => "MapDialogRect",
             Self::CreateWindow => "CreateWindowExA",
             Self::Send => "SendMessageA",
-            Self::SendItem { wide: false } => "SendDlgItemMessageA",
-            Self::SendItem { wide: true } => "SendDlgItemMessageW",
-            Self::DialogBox { wide: false } => "DialogBoxIndirectParamA",
-            Self::DialogBox { wide: true } => "DialogBoxIndirectParamW",
-            Self::CreateDialog { wide: false } => "CreateDialogIndirectParamA",
-            Self::CreateDialog { wide: true } => "CreateDialogIndirectParamW",
+            Self::SendItem { encoding: Encoding::Ansi } => "SendDlgItemMessageA",
+            Self::SendItem { encoding: Encoding::Wide } => "SendDlgItemMessageW",
+            Self::DialogBox { encoding: Encoding::Ansi } => "DialogBoxIndirectParamA",
+            Self::DialogBox { encoding: Encoding::Wide } => "DialogBoxIndirectParamW",
+            Self::CreateDialog { encoding: Encoding::Ansi } => "CreateDialogIndirectParamA",
+            Self::CreateDialog { encoding: Encoding::Wide } => "CreateDialogIndirectParamW",
             Self::WindowRect => "GetWindowRect",
             Self::ClientRect => "GetClientRect",
             Self::ImageListCreate => "ImageList_Create",
@@ -130,8 +131,8 @@ impl Export {
             Self::ImageListDestroy => "ImageList_Destroy",
             Self::DestroyIcon => "DestroyIcon",
             Self::Item => "GetDlgItem",
-            Self::LoadImage { wide: false } => "LoadImageA",
-            Self::LoadImage { wide: true } => "LoadImageW",
+            Self::LoadImage { encoding: Encoding::Ansi } => "LoadImageA",
+            Self::LoadImage { encoding: Encoding::Wide } => "LoadImageW",
             Self::Move => "MoveWindow",
             Self::Show => "ShowWindow",
             Self::Position => "SetWindowPos",
@@ -143,10 +144,10 @@ impl Export {
             Self::Enable => "EnableWindow",
             Self::IsChild => "IsChild",
             Self::SetLong => "SetWindowLongA",
-            Self::CreatePage { wide: false } => "CreatePropertySheetPageA",
-            Self::CreatePage { wide: true } => "CreatePropertySheetPageW",
-            Self::FindResource { wide: false } => "FindResourceA",
-            Self::FindResource { wide: true } => "FindResourceW",
+            Self::CreatePage { encoding: Encoding::Ansi } => "CreatePropertySheetPageA",
+            Self::CreatePage { encoding: Encoding::Wide } => "CreatePropertySheetPageW",
+            Self::FindResource { encoding: Encoding::Ansi } => "FindResourceA",
+            Self::FindResource { encoding: Encoding::Wide } => "FindResourceW",
             Self::SizeofResource => "SizeofResource",
             Self::LoadResource => "LoadResource",
             Self::FinishDialog => "FinishDialog",

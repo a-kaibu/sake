@@ -16,6 +16,8 @@ use super::smaps::marking;
 use super::limited::{EVERYWHERE, held, is_data};
 use super::{MACHINE_MEMORY, PROT_READ, PROT_WRITE, PROT_EXEC, PROT_SEM, PROT_GROWSDOWN, PROT_GROWSUP, ProcessMemory, no_memory};
 
+use sake_linux_core::maps::Naming;
+
 impl<R: Region> ProcessMemory<'_, R> {
     /// 端 `edges` のうち、使われている範囲の途中にあるものの数だけ範囲を増やしても、上限に収まるか。
     ///
@@ -221,6 +223,8 @@ impl<R: Region> ProcessMemory<'_, R> {
         if self.layout.areas.count() >= self.layout.area_limit {
             return Err(Errno::NoMemory.into());
         }
+        // (名前の違う所は、Linux では別の範囲)
+        let Naming::Uniform(label) = self.layout.backings.naming(&(old.at..end)) else { return Err(Errno::BadAddress.into()) };
         // (動かすだけなら量は増えない。決まった番地へは、そこにあるものを外してから数える)
         let added = length.saturating_sub(old.length);
         let replaced = match place {
@@ -238,6 +242,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         let start = match place {
             Place::Here | Place::Anywhere if end == area.end && grown <= limit && self.is_clear(end, grown) => {
                 self.layout.areas.insert(Area { start: end, end: grown, prot: area.prot, kind: area.kind, locked: area.locked, marks: area.marks });
+                self.layout.backings.name(&(end..grown), label);
                 return Ok(old.at);
             }
             Place::Here => return Err(Errno::NoMemory.into()),
@@ -252,6 +257,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         self.move_pages(old.at..old.at.saturating_add(old.length.min(length)), start, area.prot)?;
         self.layout.areas.insert(Area { start, end: start.saturating_add(length), prot: area.prot, kind: area.kind, locked: area.locked, marks: area.marks });
         self.remove(old.at, end)?;
+        self.layout.backings.name(&(start..start.saturating_add(length)), label);
         // (カーネルは、vDSO を動かすと戻り先の番地も移す)
         if old.at == self.layout.trampoline {
             self.layout.trampoline = start;

@@ -23,6 +23,7 @@ rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem
 sake = { path = "crates/sake" }
 sake-advapi32 = { path = "crates/sake-advapi32" }
 sake-advapi32-core = { path = "crates/sake-advapi32-core" }
+sake-apfs-names = { path = "crates/sake-apfs-names" }
 sake-arm64 = { path = "crates/sake-arm64" }
 sake-atspi = { path = "crates/sake-atspi" }
 sake-cabinet-core = { path = "crates/sake-cabinet-core" }
@@ -178,6 +179,8 @@ zune-jpeg = { version = "=0.5.17", default-features = false, features = ["std", 
 zlib-rs = { version = "=0.6.10", default-features = false, features = ["rust-allocator"] }
 # zlib と同じ形の C の API (sake-zlib)。data_type まで zlib と同じ値が要る所が使う。
 libz-rs-sys = { version = "=0.6.10", default-features = false, features = ["rust-allocator"] }
+# 名前の正準分解 (sake-apfs-names)。macOS 26 の APFS が使う版 (Unicode 17) に固定する。
+unicode-normalization = { version = "=0.1.25", default-features = false }
 # GIF の符号 (LZW) の展開 (sake-image)。
 weezl = { version = "=0.1.12", default-features = false, features = ["std"] }
 # 体験版の置き場 (sake-trials) の層 (tar.zst) の展開と、登録所の JSON。

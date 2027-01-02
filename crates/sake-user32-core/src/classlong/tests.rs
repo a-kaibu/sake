@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_geom::Point;
 use sake_ordered::BTreeMap;
-use sake_winapi::args::{Hwnd, Index, Number};
+use sake_winapi::args::{Hwnd, Index, Number, Ansi};
 use sake_winapi::error::WinError;
 use sake_winapi::step::Answer;
 
@@ -78,7 +78,7 @@ proptest! {
         classes.insert(ATOM, before);
         let mut extras = BTreeMap::new();
         let index = Index((-10_i32).cast_unsigned());
-        let set = SetClassLong::<false>::start(view(&windows, &mut classes, &mut extras), (WINDOW, index, WindowWord(new)));
+        let set = SetClassLong::<Ansi>::start(view(&windows, &mut classes, &mut extras), (WINDOW, index, WindowWord(new)));
         let returned = matches!(set, Ok(Step::Done(answer)) if answer == Answer::new(old));
         prop_assert!(returned);
         prop_assert!(get_class_long_a(view(&windows, &mut classes, &mut extras), (WINDOW, index)) == Ok(Answer::new(new)));

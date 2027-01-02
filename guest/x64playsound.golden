@@ -10,7 +10,7 @@ file-plain result=0x00000001 waited
 missing-nodefault result=0x00000000 error=0x00000002 at-once
 missing-nodefault-async result=0x00000001 error=0x00000002
 noflag-missing-nodefault result=0x00000000 error=0x00000002 at-once
-nodata-nodefault result=0x00000000 error=0x00000000 at-once
+nodata-nodefault result=0x00000000 error=0x00000000
 empty-name result=0x00000001 at-once
 alias-unknown-nodefault result=0x00000000 error=0x00000002 at-once
 alias-id-unknown result=0x00000000 error=0x00000716
@@ -55,7 +55,7 @@ missing-after-stop result=0x00000000 error=0x00000002 at-once
 short-async result=0x00000001
 missing-after-end result=0x00000000 error=0x00000002 at-once
 async-nodata result=0x00000001
-  then result=0x00000000 error=0x00000000 at-once
+  then result=0x00000000 error=0x00000000
   nostop result=0x00000000 error=0x000004d2
 async-unknown-flag result=0x00000001
   then result=0x00000000 error=0x000004d2 at-once

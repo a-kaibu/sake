@@ -71,7 +71,7 @@ mod tests {
                 first.after = first.after.map(|_| Value(u32::MAX));
             }
             let mut cache = None;
-            assert!(super::super::Sketch::new(&invalid,None,false,Some(&mut cache)).is_none());
+            assert!(super::super::Sketch::new(&invalid,None,Some(&mut cache)).is_none());
             assert!(cache.is_none());
         }
     }

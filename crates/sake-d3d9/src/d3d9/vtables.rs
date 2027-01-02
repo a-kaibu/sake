@@ -18,7 +18,7 @@ use sake_d3d9_core::d3d9::setting::fixed::{LightEnable, Material, MultiplyTransf
 use sake_d3d9_core::d3d9::setting::pipeline::{CurrentPalette, Scissor, SetClipPlane, SetCurrentTexturePalette, SetNPatchMode, SetViewport, ViewportKey, get_clip_plane, get_clip_status, get_gamma_ramp, get_n_patch_mode, get_palette_entries, get_software_vertex_processing, set_clip_status, set_gamma_ramp, set_palette_entries, set_software_vertex_processing};
 use sake_d3d9_core::d3d9::setting::bind::{SetIndices, SetStreamSource, SetStreamSourceFreq, SetTexture, get_indices, get_stream_source, get_stream_source_freq, get_texture};
 use sake_d3d9_core::d3d9::setting::blocks::{Apply, Capture, CreateStateBlock, EndStateBlock, begin_state_block};
-use sake_d3d9_core::d3d9::setting::shaders::{SetShader, get_shader};
+use sake_d3d9_core::d3d9::setting::shaders::{SetPixelShader, SetVertexShader, get_shader};
 use sake_d3d9_core::d3d9::declaration::calls::{CreateVertexDeclaration, get_declaration};
 use sake_d3d9_core::d3d9::setting::constants::{PixelBools, PixelFloats, PixelInts, SetConstants, VertexBools, VertexFloats, VertexInts, get_constants};
 use sake_d3d9_core::d3d9::setting::numbered::{SetRenderState, SetSamplerState, SetTextureStageState, get_render_state, get_sampler_state, get_texture_stage_state};
@@ -26,7 +26,7 @@ use sake_d3d9_core::d3d9::setting::vertex::{GetVertexDeclaration, SetFvf, SetVer
 use sake_d3d9_core::d3d9::setting::{begin_scene, end_scene};
 use sake_d3d9_core::d3d9::resource::private::{FreePrivateData, SetPrivateData, get_private_data};
 use sake_d3d9_core::d3d9::resource::{LetGo, add_ref, get_container, get_device, get_priority, get_volume_container, pre_load, query_interface, set_priority};
-use sake_d3d9_core::d3d9::shader::calls::{CreateShader, get_function};
+use sake_d3d9_core::d3d9::shader::calls::{CreatePixelShader, CreateVertexShader, get_function};
 use sake_d3d9_core::d3d9::framing::making::{CreateDevice};
 use super::made::framing;
 use super::factory::adapters;

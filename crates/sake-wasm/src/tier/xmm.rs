@@ -139,7 +139,7 @@ pub(crate) fn plan(block: &Block, loaded: &[Option<usize>]) -> Plan {
         .iter()
         .enumerate()
         .map(|(k, effect)| match *effect {
-            Effect::Float(Float::Scalar { size, low, high, op: _, dst: _ } | Float::ToInt { size, low, high, fraction: _ } | Float::Resize { from: size, low, high, dst: _ } | Float::CompareFlags { size, low, high, signaling: _, a: _ }) => direct_half(block, k, size, low, high),
+            Effect::Float(Float::Scalar { size, low, high, op: _, dst: _ } | Float::ToInt { size, low, high, fraction: _ } | Float::Resize { from: size, low, high, dst: _ } | Float::CompareFlags { size, low, high, quiet: _, a: _ }) => direct_half(block, k, size, low, high),
             // シフトの量は 64 ビット。
             Effect::Float(Float::Shift { count: [low, high], op: _, lane: _, dst: _ }) => direct_half(block, k, Size::Double, low, high),
             Effect::Float(Float::FromInt { .. } | Float::FromInts { .. } | Float::ToIntPair { .. } | Float::Packed { .. } | Float::Vector { .. }) | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) => None,

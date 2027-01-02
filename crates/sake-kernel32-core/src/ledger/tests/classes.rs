@@ -21,7 +21,7 @@ fn class_dll_release_is_refused_only_where_unmeasured() {
     let check = |riched32: u32, riched20: u32, comctl32: bool, refused: &[&str], companion: bool| {
         let mut ledger = Ledger::default();
         if comctl32 {
-            ledger.import("comctl32");
+            ledger.import("comctl32", "comctl32.dll");
         }
         for (stem, loads) in [("riched32", riched32), ("riched20", riched20), ("winmm", 1), ("comctl32", 1)] {
             ledger.rows.entry(stem.to_owned()).or_default().loads = loads;
@@ -49,7 +49,7 @@ proptest! {
         let set = at.get(class.sets);
         let mut ledger = Ledger::default();
         if kept {
-            ledger.import("user32");
+            ledger.import("user32", "user32.dll");
         }
         prop_assert!(ledger.unloaded_is_absent("ole32") && !ledger.class_dll_may_load("ole32") && !ledger.class_dll_runtime("msvcrt"));
         prop_assert_eq!((ledger.first_load_in_windows("combase"), ledger.first_load_in_windows("kernel32")), (Some(true), Some(false)));
@@ -65,7 +65,7 @@ proptest! {
         }
         prop_assert!(class.runtimes.iter().all(|runtime| ledger.class_dll_runtime(runtime)));
         prop_assert!(ledger.class_dll_may_load("avifil32") && !ledger.unloaded_is_absent("avifil32"));
-        ledger.import("avifil32");
+        ledger.import("avifil32", "avifil32.dll");
         prop_assert!(set.absent.iter().all(|absent| !ledger.unloaded_is_absent(absent)));
         prop_assert_eq!(ledger.first_load_in_windows("d3d12"), None);
     }

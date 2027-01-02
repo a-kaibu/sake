@@ -63,6 +63,11 @@ fn finish(mut view: Devices<'_>, Creating { version, out }: Creating, address: u
 /// - 後: 版の新しい装置を書いて DS_OK と最後のエラー 0 @test(prop_a_created_device_is_ready) @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsound8::the_default_host_matches_windows)
 pub struct DirectSoundCreate<const EIGHT: bool>;
 
+/// DirectSoundCreate。
+pub type Create = DirectSoundCreate<false>;
+/// DirectSoundCreate8。
+pub type Create8 = DirectSoundCreate<true>;
+
 impl<const EIGHT: bool> Operation for DirectSoundCreate<EIGHT> {
     type Args = (Va, WordOut, ComObject);
     type State<'a> = Devices<'a>;

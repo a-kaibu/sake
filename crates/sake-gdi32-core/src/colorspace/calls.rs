@@ -1,5 +1,6 @@
 //! 色空間の関数。
 
+use sake_winapi::encoding::Encoding;
 use kome::Resource;
 use sake_winapi::args::{DataLength, Hcolorspace, Hdc};
 use sake_winapi::error::WinError;
@@ -70,11 +71,11 @@ fn named(spaces: &mut dyn Spaces, value: u32) -> Answer {
     if spaces.first_profile_name() { Answer::fail(WinError::FILE_NOT_FOUND, value) } else { Answer::new(value) }
 }
 
-/// ゲストの LOGCOLORSPACE (`wide` なら W) から色空間を作る。
+/// ゲストの LOGCOLORSPACE (文字種 `encoding`) から色空間を作る。
 ///
 /// 見出しが測った形でなければ ERROR_INVALID_COLORSPACE、種類 0 で名前が空でなければ ERROR_PROFILE_NOT_FOUND で NULL。
 /// 他は作ってハンドルを返し、初めて sRGB の名前を求めたときだけ最後のエラーを 2 にする。
-fn create(colors: Colors<'_>, at: Va, wide: bool) -> Result<Answer, Halt> {
+fn create(colors: Colors<'_>, at: Va, encoding: Encoding) -> Result<Answer, Halt> {
     let Colors { spaces, mut guest } = colors;
     let unreadable = Gdi32Case::UnreadableColorSpace;
     let head = refuse_fault(guest.read::<68>(at), unreadable)?;
@@ -82,13 +83,13 @@ fn create(colors: Colors<'_>, at: Va, wide: bool) -> Result<Answer, Halt> {
     for (slot, word) in words.iter_mut().zip(head.as_chunks::<4>().0) {
         *slot = u32::from_le_bytes(*word);
     }
-    let Some(made) = checked(words, if wide { LENGTH_W } else { LENGTH_A }) else {
+    let Some(made) = checked(words, encoding.pick(LENGTH_A, LENGTH_W)) else {
         return Ok(Answer::fail(INVALID_COLORSPACE, 0));
     };
     if !made.profiled() {
-        let mut bytes = vec![0u8; if wide { NAME_W } else { NAME_A }];
+        let mut bytes = vec![0u8; encoding.pick(NAME_A, NAME_W)];
         refuse_fault(guest.read_into(at.wrapping_add(68), &mut bytes), unreadable)?;
-        let units: Vec<u16> = if wide { bytes.as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect() } else { bytes.iter().map(|byte| u16::from(*byte)).collect() };
+        let units: Vec<u16> = if encoding == Encoding::Wide { bytes.as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect() } else { bytes.iter().map(|byte| u16::from(*byte)).collect() };
         let name: Vec<u16> = units.into_iter().take_while(|unit| *unit != 0).collect();
         if !name.is_empty() {
             if missing_profile(&name) {
@@ -107,7 +108,7 @@ fn create(colors: Colors<'_>, at: Va, wide: bool) -> Result<Answer, Halt> {
 ///
 /// 読めない LOGCOLORSPACE、測っていないプロファイルの名前、ハンドルが尽きたとき。
 pub fn create_color_space_a(colors: Colors<'_>, (space,): (Va,)) -> Result<Answer, Halt> {
-    create(colors, space, false)
+    create(colors, space, Encoding::Ansi)
 }
 
 /// `CreateColorSpaceW`
@@ -116,7 +117,7 @@ pub fn create_color_space_a(colors: Colors<'_>, (space,): (Va,)) -> Result<Answe
 ///
 /// [`create_color_space_a`] と同じ。
 pub fn create_color_space_w(colors: Colors<'_>, (space,): (Va,)) -> Result<Answer, Halt> {
-    create(colors, space, true)
+    create(colors, space, Encoding::Wide)
 }
 
 /// `GetColorSpace`: DC の選んでいる色空間。DC でなければ ERROR_INVALID_PARAMETER で NULL。
@@ -161,18 +162,18 @@ pub fn set_color_space(colors: Colors<'_>, (dc, space): (Hdc, Hcolorspace)) -> R
     choose(colors.spaces, Selection { dc: Hgdi(dc.0), space })
 }
 
-/// 色空間を `size` バイトの `out` へ書く (`wide` なら W)。
+/// 色空間を `size` バイトの `out` へ書く (文字種 `encoding`)。
 ///
 /// 色空間でなければ ERROR_INVALID_PARAMETER、大きさが足りなければ ERROR_INSUFFICIENT_BUFFER で FALSE。
-fn read(colors: Colors<'_>, (space, out, size): (Hcolorspace, Va, DataLength), wide: bool) -> Result<Answer, Halt> {
+fn read(colors: Colors<'_>, (space, out, size): (Hcolorspace, Va, DataLength), encoding: Encoding) -> Result<Answer, Halt> {
     let Colors { spaces, mut guest } = colors;
     let Some(found) = spaces.space(Hgdi(space.0)) else {
         return Ok(Answer::fail(WinError::INVALID_PARAMETER, FALSE));
     };
-    if size.0 < if wide { LENGTH_W } else { LENGTH_A } {
+    if size.0 < encoding.pick(LENGTH_A, LENGTH_W) {
         return Ok(Answer::fail(WinError::INSUFFICIENT_BUFFER, FALSE));
     }
-    refuse_fault(guest.write(out, &log_bytes(&found, wide)), Gdi32Case::UnwritableOut)?;
+    refuse_fault(guest.write(out, &log_bytes(&found, encoding)), Gdi32Case::UnwritableOut)?;
     Ok(if found.profiled() { named(spaces, TRUE) } else { Answer::new(TRUE) })
 }
 
@@ -182,7 +183,7 @@ fn read(colors: Colors<'_>, (space, out, size): (Hcolorspace, Va, DataLength), w
 ///
 /// 書けない出力先。
 pub fn get_log_color_space_a(colors: Colors<'_>, args: (Hcolorspace, Va, DataLength)) -> Result<Answer, Halt> {
-    read(colors, args, false)
+    read(colors, args, Encoding::Ansi)
 }
 
 /// `GetLogColorSpaceW`
@@ -191,7 +192,7 @@ pub fn get_log_color_space_a(colors: Colors<'_>, args: (Hcolorspace, Va, DataLen
 ///
 /// 書けない出力先。
 pub fn get_log_color_space_w(colors: Colors<'_>, args: (Hcolorspace, Va, DataLength)) -> Result<Answer, Halt> {
-    read(colors, args, true)
+    read(colors, args, Encoding::Wide)
 }
 
 /// `DeleteColorSpace`: 標準の色空間は消さずに TRUE、作ったものは消して TRUE。DC に選んであるものと色空間でないハンドルは FALSE。

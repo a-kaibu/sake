@@ -50,6 +50,11 @@ pub enum Declined {
 pub enum Wanted {
     /// 繋ぎの伝わり方を、伝わらない形 (private か slave) にする。この機械には伝わる繋ぎが無いので、繋ぎは変わらない。
     Isolate,
+    /// 在る所を別の所にも繋ぐ。
+    Bind {
+        /// `MS_REC`。
+        recursive: bool,
+    },
     /// 新しいファイルシステムを繋ぐ。
     New {
         /// `MS_NOSUID`。
@@ -62,16 +67,19 @@ pub enum Wanted {
 /// `mount` の旗 `flags` の頼むこと。
 ///
 /// # 契約
-/// - 拒む: 伝わり方の旗が二つ以上か他の旗があれば EINVAL。伝わる形にすること、付け直し、bind、移すこと、他の設定は扱わない使い方
-/// - 後: 伝わり方を変えるか、新しく繋ぐ @test(sake-linux-core mounting::tests::flags_follow_the_order_of_linux) @test(namespaces_look_like_linux)
+/// - 拒む: 伝わり方の旗が二つ以上か他の旗があれば EINVAL。伝わる形にすること、付け直し、移すこと、他の設定は扱わない使い方
+/// - 後: bind するか (他の旗は見ない)、伝わり方を変えるか、新しく繋ぐ @test(sake-linux-core mounting::tests::flags_follow_the_order_of_linux) @test(namespaces_look_like_linux)
 ///
 /// # Errors
 ///
 /// 断る理由。
 pub const fn wanted(flags: u32) -> Result<Wanted, Declined> {
     let flags = if flags & MAGIC_MASK == MAGIC { flags & !MAGIC_MASK } else { flags };
-    if flags & (REMOUNT | BIND) != 0 {
+    if flags & REMOUNT != 0 {
         return Err(Declined::Unsupported);
+    }
+    if flags & BIND != 0 {
+        return Ok(Wanted::Bind { recursive: flags & REC != 0 });
     }
     let propagation = flags & (SHARED | PRIVATE | SLAVE | UNBINDABLE);
     if propagation != 0 {

@@ -105,7 +105,7 @@ impl Operation for SetDlgItemTextW {
 }
 
 macro_rules! item_text {
-    ($($(#[$doc:meta])* $name:ident = $encoding:expr;)+) => {$(
+    ($($(#[$doc:meta])* $name:ident = $wide:expr;)+) => {$(
         $(#[$doc])*
         pub struct $name;
 
@@ -116,7 +116,7 @@ macro_rules! item_text {
             type Next = ();
 
             fn start(state: Titles<'_>, args: (Hwnd, Number, Va, DataLength)) -> Turn {
-                get_text(state, $encoding, args)
+                get_text(state, $wide, args)
             }
 
             fn resume(_: Titles<'_>, (): (), reply: Lresult) -> Turn {

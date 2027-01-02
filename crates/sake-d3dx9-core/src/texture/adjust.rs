@@ -1,9 +1,10 @@
 //! 頼まれた大きさと段を、装置の限りに合わせる。
 
+use sake_save::Save;
 use super::*;
 
 /// テクスチャの形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Kind {
     /// 平面のテクスチャ。
     Flat,

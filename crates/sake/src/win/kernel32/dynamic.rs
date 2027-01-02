@@ -29,7 +29,8 @@ impl Windows {
     /// - 後: 互換層が作る DLL `module` は (表に関数が一つも無くても) 読み込んだものになる。Windows は import した DLL を
     ///   全て読み込むので、GetModuleHandleA がハンドルを返す (guest/delphiapp.golden の module.comctl32・module.ole32)。決まりは [`sake_kernel32_core::ledger::Ledger::import`] @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests delphiapp::the_default_host_matches_windows)
     pub(in crate::win) fn imported_table(&mut self, module: &str) {
-        self.own.kernel32.ledger.import(module_stem(&owned(module)));
+        let spelled = owned(module);
+        self.own.kernel32.ledger.import(module_stem(&spelled), module);
     }
 
     /// 表の DLL `stem` を import したか読み込んだままか (ページは置かない)。

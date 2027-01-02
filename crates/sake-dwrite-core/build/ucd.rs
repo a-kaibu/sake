@@ -26,3 +26,12 @@ pub fn ranges(source: &str) -> Result<Vec<(u32, u32, &str)>, String> {
     }
     Ok(ranges)
 }
+
+/// 文字の順の範囲の並び `ranges` の後ろに `next` を足す。直前の範囲と隣り合って同じ分類なら、一つにする。
+pub fn join<'a>(ranges: &mut Vec<(u32, u32, &'a str)>, next: (u32, u32, &'a str)) {
+    let (first, last, class) = next;
+    match ranges.last_mut() {
+        Some((_, end, known)) if *known == class && end.checked_add(1) == Some(first) => *end = last,
+        Some(_) | None => ranges.push(next),
+    }
+}

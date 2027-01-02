@@ -4,6 +4,7 @@ use crate::tree::Origin;
 use crate::name::Name;
 use crate::tree::{Collected, NodeId, Tree};
 use crate::tree::mounts::Spot;
+use crate::tree::node::Body;
 use crate::{Answer, Failure, Reading, Refusal};
 
 /// 名前と、それが根の下にあるか。
@@ -129,29 +130,31 @@ impl Tree {
     pub(crate) fn way_in(&self, root: Spot, from: Spot, lost: bool) -> Answer<Way> {
         let (mut at, mut names) = (from, Vec::new());
         // (根の下なら根からの名前、外なら本当の根からの名前)
-        while at != root && at != Spot::ROOT {
+        while at != root {
             // (繋いだ所の根は、繋いだ先の名前で呼ぶ)
             if let Some(point) = self.mounts.covered(at) {
                 at = point;
                 continue;
             }
-            // (外した所の根より上の名前は無い)
+            // (名前空間の根と、外した所の根より上の名前は無い)
             if self.mounts.is_root(at) {
                 break;
             }
-            let parent = self.own_directory(at.node)?.parent;
-            let name = self.directory(parent)?.name_of(at.node).or(self.directory(at.node)?.lost.as_ref().filter(|_| lost));
+            let (parent, name) = match &self.node(at.node)?.body {
+                Body::Directory(directory) => {
+                    let named = self.directory(directory.parent)?.name_of(at.node).or(directory.lost.as_ref().filter(|_| lost));
+                    (directory.parent, named.cloned())
+                }
+                // (ファイルを繋いだ所は、繋いだ先がファイル)
+                Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) | Body::Namespace(_) => match self.holder(at.node)? {
+                    Some(held) => held,
+                    None => return Err(Refusal::NoEntry.into()),
+                },
+            };
             names.push(name.ok_or(Failure::Refused(Refusal::NoEntry))?);
             at = at.at(parent);
         }
-        let mut path = Vec::new();
-        for name in names.iter().rev() {
-            path.push(b'/');
-            path.extend_from_slice(name.spelled());
-        }
-        if path.is_empty() {
-            path.push(b'/');
-        }
+        let path = joined(&names);
         Ok(Way { path, inside: at == root })
     }
 
@@ -188,4 +191,17 @@ impl Tree {
             Origin::User | Origin::Shared | Origin::Devices | Origin::System | Origin::Temporary(_) => false,
         })
     }
+}
+
+/// 下から順に集めた名前を、`/` で始まる道にする。
+pub(super) fn joined(names: &[Name]) -> Vec<u8> {
+    let mut path = Vec::new();
+    for name in names.iter().rev() {
+        path.push(b'/');
+        path.extend_from_slice(name.spelled());
+    }
+    if path.is_empty() {
+        path.push(b'/');
+    }
+    path
 }
