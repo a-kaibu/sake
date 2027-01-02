@@ -2,36 +2,55 @@
 
 use super::*;
 
-/// 画素を測った頂点の形 (D3DFVF)。
+/// 画素を測った変換した頂点の形 (D3DFVF_XYZRHW に足したもの)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Vertex {
-    /// D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1。
-    Plain,
-    /// D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_SPECULAR | D3DFVF_TEX1。
-    Specular,
+pub(super) struct Vertex {
+    /// D3DFVF_DIFFUSE の色を持つか。持たなければ白。
+    diffuse: bool,
+    /// D3DFVF_SPECULAR の色を持つか。
+    specular: bool,
+    /// テクスチャの座標の組の数。持たなければ座標は 0。
+    sets: u8,
 }
 
 impl Vertex {
+    /// 線と点を測った形 (D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1)。
+    pub(super) const PLAIN: Self = Vertex { diffuse: true, specular: false, sets: 1 };
+
     /// D3DFVF の語 `fvf` の形。
     ///
     /// # 契約
     /// - 拒む: 画素を測っていない形なら `None`
-    /// - 後: 語の並びの形 @test(sake::guests d3d9frame::the_default_host_matches_windows)
+    /// - 後: 語の並びの形 @test(every_measured_form_has_its_bytes) @test(sake::guests d3d9fvf::the_default_host_matches_windows)
     pub(super) const fn from_fvf(fvf: u32) -> Option<Self> {
-        match fvf {
-            0x144 => Some(Vertex::Plain),
-            0x1C4 => Some(Vertex::Specular),
-            _ => None,
+        let sets = match fvf & !(0x40 | 0x80) {
+            0x004 => 0,
+            0x104 => 1,
+            0x204 => 2,
+            _ => return None,
+        };
+        let vertex = Vertex { diffuse: fvf & 0x40 != 0, specular: fvf & 0x80 != 0, sets };
+        // 二組の座標と二つ目の色を持つ形は測っていない。
+        if vertex.sets == 2 && vertex.specular {
+            return None;
         }
+        Some(vertex)
     }
 
     /// 頂点一つのバイト数。
-    #[flux_rs::spec(fn(Self) -> usize{v: v == 28 || v == 32})]
+    #[flux_rs::spec(fn(Self) -> usize)]
     pub(super) const fn bytes(self) -> usize {
-        match self {
-            Vertex::Plain => 28,
-            Vertex::Specular => 32,
-        }
+        let colors = match (self.diffuse, self.specular) {
+            (true, true) => 8usize,
+            (true, false) | (false, true) => 4,
+            (false, false) => 0,
+        };
+        let coordinates = match self.sets {
+            0 => 0,
+            1 => 8,
+            _ => 16,
+        };
+        16usize.saturating_add(colors).saturating_add(coordinates)
     }
 }
 
@@ -69,6 +88,8 @@ pub(super) fn pipeline_of(state: &State, depth: bool) -> Option<Pipeline> {
     let render = |index: u32| state.word(Key::Render(index));
     let stage = |index: u32| state.word(Key::Stage(0, index));
     let sampler = |index: u32| state.word(Key::Sampler(0, index));
+    // 描くのは初めの組の座標 (D3DTSS_TEXCOORDINDEX = 0)。
+    let first = stage(11) == Some(0);
     let fixed = FIXED.iter().all(|(index, value)| render(*index) == Some(*value));
     let plain = FIXED_SAMPLER.iter().all(|(index, value)| sampler(*index) == Some(*value));
     // 深度の面が無ければ深度の検査は無い。
@@ -78,7 +99,7 @@ pub(super) fn pipeline_of(state: &State, depth: bool) -> Option<Pipeline> {
     let even = (0..STREAMS).all(|stream| state.word(Key::Frequency(stream)) == Some(1)) && state.word(Key::Patch) == Some(0);
     // 据えたシェーダーは、段と形の代わりに色と位置を決める。
     let unshaded = state.bound(Key::VertexShader).is_none() && state.bound(Key::PixelShader).is_none();
-    if !(fixed && plain && flat && last && even && unshaded) {
+    if !(first && fixed && plain && flat && last && even && unshaded) {
         return None;
     }
     Pipeline::of(&DrawWords {
@@ -93,26 +114,24 @@ pub(super) fn pipeline_of(state: &State, depth: bool) -> Option<Pipeline> {
     })
 }
 
-/// 形 `vertex` の頂点一つのバイト列から。
+/// 形 `vertex` の頂点一つのバイト列の、描く先に置いた頂点と同次座標の逆数。
 ///
 /// # 契約
-/// - 拒む: 短いか、奥行きが 0 から 1 でないか、同次座標の逆数が 1 でないか、位置が ±16384 の外なら `None`
-/// - 後: 位置は 1/256 画素へ、半分は偶数へ丸めたもの @test(sake::guests d3d9draw::the_default_host_matches_windows)
-pub(super) fn corner(bytes: &[u8], vertex: Vertex) -> Option<Corner> {
+/// - 拒む: 短いか、奥行きが 0 から 1 でないか、同次座標の逆数が正の有限の数でないか、位置か座標が ±16384 の外なら `None`
+/// - 後: 位置は 1/256 画素へ、半分は偶数へ丸めたもの @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9fvf::the_default_host_matches_windows)
+pub(super) fn corner(bytes: &[u8], vertex: Vertex) -> Option<(Corner, f32)> {
     let mut words = bytes.as_chunks::<4>().0.iter().copied();
     let [x, y, z, rhw] = [words.next()?, words.next()?, words.next()?, words.next()?].map(f32::from_le_bytes);
-    let color = words.next()?;
-    let glow = match vertex {
-        Vertex::Plain => [0; 4],
-        Vertex::Specular => words.next()?,
-    };
-    let uv = [words.next()?, words.next()?].map(f32::from_le_bytes);
+    let color = if vertex.diffuse { words.next()? } else { [u8::MAX; 4] };
+    let glow = if vertex.specular { words.next()? } else { [0; 4] };
+    // 描くのは初めの組の座標。
+    let uv = if vertex.sets == 0 { [0.0; 2] } else { [words.next()?, words.next()?].map(f32::from_le_bytes) };
     let near = |at: f32| at.abs() <= FARTHEST;
-    if !(0.0..=1.0).contains(&z) || rhw != 1.0 || !near(x) || !near(y) || !uv.iter().copied().all(near) {
+    if !((0.0..=1.0).contains(&z) && rhw > 0.0 && rhw.is_finite() && near(x) && near(y) && uv.iter().copied().all(near)) {
         return None;
     }
     let snap = |at: f32| i64::from(trunc_i32((at * 256.0).round_ties_even()));
-    Some(Corner { x: snap(x), y: snap(y), place: [x, y], color, glow, uv })
+    Some((Corner { x: snap(x), y: snap(y), place: [x, y], color, glow, uv }, rhw))
 }
 
 /// 形 `shape` で画素 `pixels` のテクスチャの標本の元。
