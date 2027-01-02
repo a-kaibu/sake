@@ -4718,6 +4718,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dsoundalg"
+about = "DSBUFFERDESC の 3D の算法の GUID と DSBCAPS_CTRL3D の組のゲスト (`guest/dsoundalg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dsound8"
 about = "DirectSoundCreate8 の作成・照会・VerifyCertification・0x24 バイトの DSBUFFERDESC・IDirectSoundBuffer8 のゲスト (`guest/dsound8.c`、体験版 f5b8)。"
 golden = true
@@ -6896,6 +6902,14 @@ safeseh = false
 codepage = 1252
 
 [[guest]]
+name = "d3dxfxgrow"
+about = "Begin の中で状態のブロックが広がる効果のゲスト (`guest/d3dxfxgrow.c`)。"
+golden = true
+behaviors = "none"
+safeseh = false
+codepage = 1252
+
+[[guest]]
 name = "d3dxfxscope"
 about = "状態を保存する ID3DXEffect の Begin の後の End が戻す装置の値のゲスト (`guest/d3dxfxscope.c`)。"
 golden = true
@@ -7051,6 +7065,11 @@ golden = true
 [[guest]]
 name = "d3d9ps3"
 about = "3.0 のピクセルシェーダーを、検査と CreatePixelShader に渡すゲスト (`guest/d3d9ps3.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9ps3coord"
+about = "ps_3_0 の標本の命令が座標のどの成分の宣言を求めるかを測るゲスト (`guest/d3d9ps3coord.c`)。"
 golden = true
 
 [[guest]]
@@ -10971,6 +10990,12 @@ exit = 42
 [[guest]]
 name = "d2doff"
 about = "Direct2D の TARGET のビットマップに描いて別の描く先へ描くゲスト (`guest/d2doff.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2doffimage"
+about = "Direct2D の TARGET のビットマップを DrawImage で描くゲスト (`guest/d2doffimage.c`)。"
 golden = true
 exit = 42
 
@@ -18546,6 +18571,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxfxmanager"
+about = "ID3DXEffect の状態マネージャーを調べるゲスト (`guest/d3dxfxmanager.c`)。"
+golden = true
+behaviors = "none"
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "wicstpg"
 about = "ゲストの作った流れの段階のある JPEG: 終わりまでの読み、戻っての読み足しと、読みの失敗"
 golden = true
@@ -18789,6 +18822,16 @@ golden = true
 [[guest]]
 name = "d3d11wire2"
 about = "辺だけを描く塗り方の遠近と切り取りを調べるゲスト (`guest/d3d11wire2.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11topology"
+about = "Direct3D 11 の点と線のつなぎ方の塗る画素と値と描く順"
+golden = true
+
+[[guest]]
+name = "d3d11topology2"
+about = "Direct3D 11 の点と線の向きと塗り方の状態と画素の位置"
 golden = true
 
 [[guest]]
@@ -19361,6 +19404,13 @@ codepage = 1252
 [[guest]]
 name = "dwadvance"
 about = "DirectWrite: IDWriteFontFace1 の送り幅と字詰めと、設計の寸法 (`guest/dwadvance.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencsrc"
+about = "IWICBitmapFrameEncode::WriteSource のゲスト (`guest/wicencsrc.c`)。"
 golden = true
 exit = 42
 codepage = 1252

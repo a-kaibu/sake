@@ -99,7 +99,7 @@ impl Windows {
         let module = Module { handle: database.get(), name: placing.name().to_vec(), path };
 
         self.load_library(env, USERLAND, &mut Vec::new())?;
-        self.number_placed(core::iter::once(USERLAND))?;
+        self.core.modules.number_from(vec![USERLAND.to_owned()]).map_err(|halt| crate::win::step::ended("LoadLibraryA", halt))?;
         // 資源だけのイメージを置き、その基底を 32 ビットの関数に渡すモジュールの実体にする。
         let (bytes, table, stored) = resources::image(&placing.resources, &Ansi(self.core.code_page)).ok_or(state("16 ビットの資源の形"))?;
         let len = u32::try_from(bytes.len()).ok().and_then(PageLen::granules).ok_or(state("16 ビットの資源の長さ"))?;
