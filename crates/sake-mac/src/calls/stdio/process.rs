@@ -7,6 +7,7 @@ use sake_guestmem::region::Region;
 use sake_mac_core::spawn::{Attributes, Children, Duplicate, FileActions, Object, Objects, Waited, flag};
 use sake_mac_core::atfork::{Moment, Registration};
 use sake_mac_core::stdio::Spawning;
+use sake_mac_core::usage::Account;
 use sake_mem::guest::len64;
 use sake_num::{Absent, OrAbsent as _};
 use sake_process::input::Input;
@@ -58,6 +59,8 @@ pub(crate) struct Kinship {
     pub(crate) parent: Option<u32>,
     /// 受け取っていない子。
     pub(crate) children: Children,
+    /// このプロセスと受け取った子の使った量。
+    pub(crate) account: Account,
     /// `posix_spawnattr_t` と `posix_spawn_file_actions_t` の中身。
     objects: Objects,
     /// 作るように頼まれた子。
@@ -256,7 +259,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
         let asked = u32::try_from(pid).ok();
         match self.libc.kin.children.reap(asked) {
-            Waited::Reaped { child, status } => {
+            Waited::Reaped { child, status, usage } => {
+                let account = &mut self.libc.kin.account;
+                account.children = account.children.joined(usage);
                 if status_at != 0 {
                     self.store(status_at, &status.word().to_le_bytes())?;
                 }
