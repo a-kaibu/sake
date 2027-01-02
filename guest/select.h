@@ -496,6 +496,81 @@ static void pixels(void) {
     single("pixels.raster", *(volatile DWORD *)&at[0]);
 }
 
+static void clipped(void) {
+    glMatrixMode(0x1701u);
+    glLoadIdentity();
+    glFrustum(-1, 1, -1, 1, 1, 10);
+    glMatrixMode(0x1700u);
+    start(WORDS, 1);
+    glBegin(4);
+    glVertex3f(0.0f, 0.0f, -3.0f);
+    glVertex3f(0.5f, 0.0f, -20.0f);
+    glVertex3f(0.0f, 0.5f, -5.0f);
+    glEnd();
+    finish("clipped.far");
+    start(WORDS, 1);
+    glBegin(4);
+    glVertex3f(0.0f, 0.0f, -0.5f);
+    glVertex3f(0.1f, 0.0f, -3.0f);
+    glVertex3f(0.0f, 0.1f, -5.0f);
+    glEnd();
+    finish("clipped.near");
+    start(WORDS, 1);
+    glBegin(4);
+    glVertex3f(0.0f, 0.0f, -2.0f);
+    glVertex3f(10.0f, 0.0f, -3.0f);
+    glVertex3f(0.0f, 0.5f, -7.0f);
+    glEnd();
+    finish("clipped.side");
+    start(WORDS, 1);
+    glBegin(4);
+    glVertex3f(0.0f, 0.0f, -2.0f);
+    glVertex3f(10.0f, 10.0f, -3.0f);
+    glVertex3f(-0.5f, 0.5f, -7.0f);
+    glEnd();
+    finish("clipped.corner");
+    start(WORDS, 1);
+    glBegin(1);
+    glVertex3f(0.0f, 0.0f, -3.0f);
+    glVertex3f(0.0f, 0.0f, -20.0f);
+    glEnd();
+    finish("clipped.farline");
+    start(WORDS, 1);
+    glBegin(1);
+    glVertex3f(0.0f, 0.0f, -0.5f);
+    glVertex3f(0.0f, 0.0f, -3.0f);
+    glEnd();
+    finish("clipped.nearline");
+    start(WORDS, 1);
+    glBegin(1);
+    glVertex3f(0.0f, 0.0f, -2.0f);
+    glVertex3f(10.0f, 0.0f, -7.0f);
+    glEnd();
+    finish("clipped.sideline");
+    start(WORDS, 1);
+    glBegin(1);
+    glVertex3f(0.3f, 0.1f, -2.5f);
+    glVertex3f(1.0f, 2.0f, -33.0f);
+    glEnd();
+    finish("clipped.farline2");
+    glMatrixMode(0x1701u);
+    glLoadIdentity();
+    glMatrixMode(0x1700u);
+    start(WORDS, 1);
+    glBegin(1);
+    glVertex3f(-0.5f, 0, -0.5f);
+    glVertex3f(3.0f, 0, 0.7f);
+    glEnd();
+    finish("clipped.flat.line");
+    start(WORDS, 1);
+    glBegin(4);
+    glVertex3f(-0.7f, 0, -0.3f);
+    glVertex3f(3.0f, 0.2f, 0.9f);
+    glVertex3f(0, 2.3f, 0.35f);
+    glEnd();
+    finish("clipped.flat.triangle");
+}
+
 static void scenes(void) {
     states();
     hits();
@@ -505,6 +580,7 @@ static void scenes(void) {
     lists();
     more();
     pixels();
+    clipped();
 }
 
 #endif
