@@ -105,6 +105,39 @@ static void flip_flags(SURFACE *front) {
     }
 }
 
+/* 裏の面が 3 つの連鎖で、目標を指定した Flip が全ての面の画素をどう動かすかを書く。 */
+static void flip_targets(DD *dd) {
+    SURFACE *ring[4];
+    DWORD i;
+    DWORD at;
+    ring[0] = chain("chain3", dd, 3, DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY, 8, 4);
+    if (ring[0] == NULL) {
+        return;
+    }
+    for (i = 1; i < 4; i++) {
+        ring[i] = next("next3", ring[i - 1]);
+        if (ring[i] == NULL) {
+            return;
+        }
+    }
+    for (at = 1; at < 4; at++) {
+        for (i = 0; i < 4; i++) {
+            paint("paint3", ring[i], i + 1);
+        }
+        put("target3=");
+        put_hex(at);
+        line(" flip", (DWORD)ring[0]->vtbl->flip(ring[0], ring[at], 0));
+        for (i = 0; i < 4; i++) {
+            hash("target3", ring[i]);
+        }
+    }
+    for (i = 4; i > 1; i--) {
+        line("release3.back", (DWORD)ring[i - 1]->vtbl->release(ring[i - 1]));
+        line("release3.backb", (DWORD)ring[i - 1]->vtbl->release(ring[i - 1]));
+    }
+    line("release3.front", (DWORD)ring[0]->vtbl->release(ring[0]));
+}
+
 /* 面の記述: フラグと caps と裏の面の数。 */
 static void desc(const char *name, SURFACE *surface) {
     DDSURFACEDESC2 d;
@@ -284,6 +317,8 @@ void entry(void) {
         }
         line("release2.front", (DWORD)front->vtbl->release(front));
     }
+
+    flip_targets(dd);
 
     /* 連鎖でない面の Flip は失敗する。 */
     zero(&d, sizeof d);
