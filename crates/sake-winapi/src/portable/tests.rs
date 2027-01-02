@@ -31,8 +31,8 @@ proptest! {
     #[test]
     fn a_list_steps_by_its_width(at in 0_u32..0x1000_0000, index in 0_u32..64) {
         let wide = PointerList { at: Va::new(at), width: Word::Wide };
-        prop_assert_eq!(wide.slot(index).get(), at + index * 8);
+        prop_assert_eq!(Some(wide.slot(index).get()), index.checked_mul(8).and_then(|by| at.checked_add(by)));
         let narrow = PointerList { at: Va::new(at), width: Word::Narrow };
-        prop_assert_eq!(narrow.slot(index).get(), at + index * 4);
+        prop_assert_eq!(Some(narrow.slot(index).get()), index.checked_mul(4).and_then(|by| at.checked_add(by)));
     }
 }
