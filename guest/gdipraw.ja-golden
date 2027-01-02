@@ -1,0 +1,34 @@
+bmp raw 0 b96b3cab
+ turned raw 0 b96b3caa
+ flipped raw 0 b96b3caa
+bmp8 raw 0 b96b3cab
+ turned raw 0 b96b3caa
+ flipped raw 0 b96b3caa
+gif raw 0 b96b3cb0
+ turned raw 0 b96b3caa
+ flipped raw 0 b96b3caa
+png raw 0 b96b3caf
+ turned raw 0 b96b3caa
+ flipped raw 0 b96b3caa
+png-plain raw 0 b96b3caf
+ turned raw 0 b96b3caa
+ flipped raw 0 b96b3caa
+jpeg raw 0 b96b3cae
+ turned raw 0 b96b3caa
+ flipped raw 0 b96b3caa
+jpeg-gray raw 0 b96b3cae
+ turned raw 0 b96b3caa
+ flipped raw 0 b96b3caa
+hbitmap raw 0 b96b3caa
+screen dpi 0 42c00000 0 42c00000
+fromgraphics raw 0 b96b3caa
+memory dpi 0 42c00000 0 42c00000
+mapped dpi 0 42c00000 0 42c00000
+hwnd0 dpi 0 42c00000 0 42c00000
+window dpi 0 42c00000 0 42c00000
+null dpi 2 00000000 2 00000000
+22
+22
+res100x200 dpi 0 42c80000 0 43480000
+after dpi 0 42c80000 0 43480000
+fromimagegraphics raw 0 b96b3caa

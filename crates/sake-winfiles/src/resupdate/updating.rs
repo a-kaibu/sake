@@ -3,6 +3,7 @@
 use sake_kernel32_core::cases::Kernel32Case;
 use sake_pe::update::ResourceId;
 use sake_pe::{Key, MAX_IMAGE};
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::{DataLength, Handle, Number};
 use sake_winapi::error::WinError;
 use sake_core::end::Broken;
@@ -18,20 +19,13 @@ const NAME_LIMIT: usize = 0xFFFF;
 /// `UpdateResource` の引数。
 pub type UpdateArgs = (Handle, Va, Va, Number, Va, DataLength);
 
-/// 文字列の幅。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Width {
-    Ansi,
-    Wide,
-}
-
 /// `UpdateResourceA(更新, 種類, 名前, 言語, データ, 大きさ)`。
 ///
 /// # Errors
 ///
 /// 触れられないメモリと、扱わない名前。
 pub fn update_resource_a(state: &mut dyn Updating, args: UpdateArgs) -> Result<Answer, Halt> {
-    update(state, Width::Ansi, args)
+    update(state, Encoding::Ansi, args)
 }
 
 /// `UpdateResourceW(更新, 種類, 名前, 言語, データ, 大きさ)`。
@@ -40,22 +34,22 @@ pub fn update_resource_a(state: &mut dyn Updating, args: UpdateArgs) -> Result<A
 ///
 /// 触れられないメモリと、扱わない名前。
 pub fn update_resource_w(state: &mut dyn Updating, args: UpdateArgs) -> Result<Answer, Halt> {
-    update(state, Width::Wide, args)
+    update(state, Encoding::Wide, args)
 }
 
 const fn refused(error: WinError) -> Answer {
     Answer::fail(error, 0)
 }
 
-fn update(state: &mut dyn Updating, width: Width, (handle, kind, name, language, data, size): UpdateArgs) -> Result<Answer, Halt> {
+fn update(state: &mut dyn Updating, encoding: Encoding, (handle, kind, name, language, data, size): UpdateArgs) -> Result<Answer, Halt> {
     if kind.get() == 0 || name.get() == 0 {
         return Ok(refused(WinError::INVALID_PARAMETER));
     }
     // A 版は文字列を UTF-16 へ直してから、データと大きさの食い違いとハンドルを見る。W 版は文字列を後で読む。
     let mismatched = (data.get() == 0) != (size.0 == 0);
-    let early = match width {
-        Width::Ansi => Some(keys(state, width, [kind, name])?),
-        Width::Wide => None,
+    let early = match encoding {
+        Encoding::Ansi => Some(keys(state, encoding, [kind, name])?),
+        Encoding::Wide => None,
     };
     // 食い違いはハンドルより先に断る。
     if mismatched || locked(state, handle)? == Held::Nothing {
@@ -63,7 +57,7 @@ fn update(state: &mut dyn Updating, width: Width, (handle, kind, name, language,
     }
     let [kind, name] = match early {
         Some(read) => read,
-        None => keys(state, width, [kind, name])?,
+        None => keys(state, encoding, [kind, name])?,
     };
     let leaf = if data.get() == 0 {
         None
@@ -101,25 +95,25 @@ fn unnamed(error: PathError) -> Halt {
 }
 
 /// 種類と名前を順に読む。
-fn keys(state: &mut dyn Updating, width: Width, [kind, name]: [Va; 2]) -> Result<[Key; 2], Halt> {
-    let kind = key(state, width, kind)?;
-    Ok([kind, key(state, width, name)?])
+fn keys(state: &mut dyn Updating, encoding: Encoding, [kind, name]: [Va; 2]) -> Result<[Key; 2], Halt> {
+    let kind = key(state, encoding, kind)?;
+    Ok([kind, key(state, encoding, name)?])
 }
 
 /// 資源の種類か名前の引数 `given`。0x10000 未満は番号、他は文字列で、ASCII の英小文字は大文字にする。
-fn key(state: &mut dyn Updating, width: Width, given: Va) -> Result<Key, Halt> {
+fn key(state: &mut dyn Updating, encoding: Encoding, given: Va) -> Result<Key, Halt> {
     if let [low, high, 0, 0] = given.get().to_le_bytes() {
         return Ok(Key::Id(u16::from_le_bytes([low, high])));
     }
     let too_long = || Halt::Refused(Kernel32Case::UpdateNameTooLong.into());
     let limit = NAME_LIMIT.saturating_add(1);
-    let mut units = match width {
-        Width::Ansi => {
+    let mut units = match encoding {
+        Encoding::Ansi => {
             let text = state.guest().c_string(given, limit)?.ok_or_else(too_long)?;
             let page = state.name_page();
             decode(&text, page).map_err(unnamed)?
         }
-        Width::Wide => state.guest().wide_string(given, limit)?.ok_or_else(too_long)?,
+        Encoding::Wide => state.guest().wide_string(given, limit)?.ok_or_else(too_long)?,
     };
     for unit in &mut units {
         if let 0x61..=0x7A = *unit {

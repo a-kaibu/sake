@@ -7,7 +7,7 @@ use sake_winapi::portable::{MessageWparam, ProcedureLparam};
 use sake_winapi::step::{Operation, Step};
 
 use super::filling::After;
-use super::{BrowseCase, Boxes, Export, Next, Request, Told, Turn, call, choosing, done, filling, open_at, open_mut, opening, path, refused, value, words};
+use super::{BrowseCase, Boxes, Export, Next, Request, Told, Turn, call, choosing, done, filling, open_at, open_mut, opening, path, refused, shape, value};
 use crate::browse::request;
 use crate::browse::request::Request as Order;
 use crate::browse::template::{STATUS_ID, TREE_ID};
@@ -25,9 +25,6 @@ const EXPANDING: u32 = 0xFFFF_FE6B;
 /// TVN_SELCHANGEDA。
 const SELCHANGED: u32 = 0xFFFF_FE6E;
 const TVE_EXPAND: u32 = 2;
-/// NMTREEVIEWA の action と itemNew.lParam の位置。
-const ACTION_AT: u32 = 12;
-const PARAM_AT: u32 = 92;
 /// 識別子。
 const OK: u32 = 1;
 const CANCEL: u32 = 2;
@@ -62,7 +59,7 @@ impl Operation for BrowseProc {
 
     fn start(mut state: Boxes<'_>, (hwnd, message, wparam, lparam): Self::Args) -> Turn {
         let (hwnd, message) = (hwnd.0, message.0);
-        // 32 ビットのゲストの語。x64 の上の半分は使わない引数を持つ。
+        // 使う値は下の 32 ビット (番号と、4 GiB より下の番地)。
         let (wparam, lparam) = (low_word(wparam.0), low_word(lparam.value));
         let state = &mut state;
         match message {
@@ -89,12 +86,11 @@ impl Operation for BrowseProc {
 fn notified(state: &mut Boxes<'_>, hwnd: u32, at: u32) -> Turn {
     let Some(open) = state.open.get(&hwnd) else { return done(0) };
     let tree = open.tree;
-    let [from, id, code] = words::<3>(&mut state.guest, at)?;
+    let shape::Notice { from, id, code } = shape::header(&mut state.guest, at, state.word)?;
     if from != tree || id != u32::from(TREE_ID) || !matches!(code, EXPANDING | SELCHANGED) {
         return done(0);
     }
-    let [action] = words::<1>(&mut state.guest, at.wrapping_add(ACTION_AT))?;
-    let [node] = words::<1>(&mut state.guest, at.wrapping_add(PARAM_AT))?;
+    let (action, node) = shape::tree_notice(&mut state.guest, at, state.word)?;
     let node = usize::try_from(node).map_err(|_| refused(BrowseCase::Folder))?;
     if code == EXPANDING {
         let filled = open_at(state.open, hwnd)?.nodes.get(node).map(|node| node.filled);

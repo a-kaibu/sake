@@ -9,6 +9,13 @@ enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL
 
 enum { SIGCHLD = 17, CHILD_CLEARTID = 0x200000, CHILD_SETTID = 0x1000000, PARENT_SETTID = 0x100000, WNOHANG = 1, PAGE = 4096, SAME_MEMORY = 0x100, PARENT_WAITS = 0x4000 };
 
+// ディレクトリだけを開く旗と、最後のリンクをたどらない旗は、CPU によって値が違う。
+#ifdef __aarch64__
+enum { PATH_DIRECTORY = 040000, PATH_NOFOLLOW = 0100000 };
+#else
+enum { PATH_DIRECTORY = 0200000, PATH_NOFOLLOW = 0400000 };
+#endif
+
 static sword fork_process(void) { return call5(CALL_CLONE, SIGCHLD, 0, 0, 0, 0); }
 static sword wait_for(sword pid, int *status, int options) { return call4(CALL_WAIT4, (word)pid, (word)status, (word)options, 0); }
 
@@ -881,16 +888,24 @@ static void owners(void) {
 #endif
 }
 
+// Arm64 が `PER_LINUX32` を受け付けるかは CPU が 32 ビットのプログラムを動かせるかで決まるので、Arm64 では置かない。
+#ifdef __aarch64__
+enum { OTHER_PERSONA = 0, CHILD_PERSONA = 0 };
+#else
+enum { OTHER_PERSONA = 0x40008, CHILD_PERSONA = 8 };
+#endif
+
 // nice 値と、動ける CPU の集まり。
 // 始めの旗は起こし方で違うので、置いた後の値だけを出す。
 static void personas(void) {
-    call3(CALL_PERSONALITY, 0x40008, 0, 0);
+    call3(CALL_PERSONALITY, 0x40000, 0, 0);
+    number("set", call3(CALL_PERSONALITY, OTHER_PERSONA, 0, 0));
     number("asked", call3(CALL_PERSONALITY, -1, 0, 0));
     number("changed", call3(CALL_PERSONALITY, 0x40000, 0, 0));
-    number("back", call3(CALL_PERSONALITY, 0x40008, 0, 0));
+    number("back", call3(CALL_PERSONALITY, OTHER_PERSONA, 0, 0));
     sword child = call5(CALL_CLONE, 17, 0, 0, 0, 0);
     if (child == 0) {
-        number("child", call3(CALL_PERSONALITY, 8, 0, 0));
+        number("child", call3(CALL_PERSONALITY, CHILD_PERSONA, 0, 0));
         leave(0);
     }
     call4(CALL_WAIT4, (word)child, 0, 0, 0);
@@ -1230,7 +1245,7 @@ static void fifos(void) {
     described("fifo", 0);
     described("plain", 0);
     described("untyped", 0);
-    number("directory open", open_path("fifo", 0200000));
+    number("directory open", open_path("fifo", PATH_DIRECTORY));
     number("without reader", open_path("fifo", WRITE | NONBLOCK));
     int in = (int)open_path("fifo", READ | NONBLOCK);
     number("reader", in >= 0);
@@ -1457,7 +1472,7 @@ static void places(void) {
     described("/proc/self/root", 0x100);
     number("through cwd", open_path("/proc/self/cwd/null", 0) >= 0);
     number("through root", open_path("/proc/self/root/dev/null", 0) >= 0);
-    number("directory", open_path("/proc/self/cwd", 0200000) >= 0);
+    number("directory", open_path("/proc/self/cwd", PATH_DIRECTORY) >= 0);
     number("not a directory", open_path("/proc/self/cwd/null/x", 0));
     number("not a link", call4(CALL_READLINKAT, (word)-100, (word)"/proc/self/cwd/.", (word)path, sizeof path));
     int ends[2];
@@ -1590,7 +1605,7 @@ static void linked(const char *name, sword fd) {
 // `/proc/self/fd` の列挙の名前を順に並べる。
 static void descriptors_listed(void) {
     static _Alignas(8) char entries[1024];
-    int fd = (int)open_path("/proc/self/fd", 0200000);
+    int fd = (int)open_path("/proc/self/fd", PATH_DIRECTORY);
     number("opened", fd >= 0);
     sword got;
     while ((got = call3(CALL_GETDENTS, (word)fd, (word)entries, sizeof entries)) > 0) {
@@ -1649,6 +1664,8 @@ static sword polled(sword fd) {
 #include "uring_buffers.h"
 #include "uring_links.h"
 #include "uring_waitall.h"
+#include "uring_multi.h"
+#include "uring_watch.h"
 #include "tmpfile.h"
 #include "sharedfile.h"
 
@@ -1903,10 +1920,10 @@ static void nodes(void) {
     described("/tmp/sake_node", 0x100);
     number("open", open_path("/tmp/sake_node", 0));
     number("open to write", open_path("/tmp/sake_node", 01001));
-    number("open as directory", open_path("/tmp/sake_node", 0200000));
+    number("open as directory", open_path("/tmp/sake_node", PATH_DIRECTORY));
     sword fd = call3(CALL_SOCKET, 1, 1, 0);
     joined("connect", fd, 1, "/tmp/sake_node", 110);
-    sword directory = open_path("/tmp", 0200000);
+    sword directory = open_path("/tmp", PATH_DIRECTORY);
     sword got;
     int kind = -1;
     static _Alignas(8) char list[4096];
@@ -4763,7 +4780,7 @@ static void descriptors(void) {
     number("made", file >= 0);
     call3(SYS_write, (word)file, (word) "hello\n", 6);
     sword null = open_path("/dev/null", 1);
-    sword directory = open_path("/dev", 0200000);
+    sword directory = open_path("/dev", PATH_DIRECTORY);
     descriptors_listed();
     linked("file", file);
     linked("null", null);
@@ -5398,9 +5415,9 @@ static void processes(void) {
 
 // 名前の指す所だけを開いた記述子 (`O_PATH`)。
 #ifdef __aarch64__
-enum { PATH_DIRECTORY = 040000, PATH_NOFOLLOW = 0100000, CALL_FCHDIR = 50, CALL_FCHOWNAT = 54 };
+enum { CALL_FCHDIR = 50, CALL_FCHOWNAT = 54 };
 #else
-enum { PATH_DIRECTORY = 0200000, PATH_NOFOLLOW = 0400000, CALL_FCHDIR = 133, CALL_FCHOWNAT = 298 };
+enum { CALL_FCHDIR = 133, CALL_FCHOWNAT = 298 };
 #endif
 
 static sword opened_as(const char *name, sword flags) { return call4(CALL_OPENAT, (word)-100, (word)name, (word)flags, 0); }
@@ -5469,6 +5486,7 @@ static void path_opens(void) {
 #include "userns.h"
 #include "uts.h"
 #include "ipcns.h"
+#include "chroot.h"
 
 #include "pidfd.h"
 #include "cpulimit.h"
@@ -5517,6 +5535,7 @@ int start(word *stack) {
     else if (same(scene, "peer_credentials")) peer_credentials();
     else if (same(scene, "uts")) uts();
     else if (same(scene, "ipcns")) ipcns();
+    else if (same(scene, "chroot")) chroot_scene();
     else if (same(scene, "shared_volume")) shared_volume();
     else if (same(scene, "file_locks")) file_locks();
     else if (same(scene, "record_locks")) record_locks();
@@ -5605,6 +5624,8 @@ int start(word *stack) {
     else if (same(scene, "ring_buffers")) ring_registered_buffers();
     else if (same(scene, "ring_links")) ring_links();
     else if (same(scene, "ring_waitall")) ring_wait_all();
+    else if (same(scene, "ring_multi")) ring_multishots();
+    else if (same(scene, "ring_watch")) ring_watches();
     else if (same(scene, "ring_orphans")) ring_orphans();
     else if (same(scene, "ring_chain_orphans")) ring_chain_orphans();
 #ifndef __aarch64__

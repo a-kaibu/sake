@@ -2,6 +2,7 @@
 
 use sake_linux_core::seccomp::{Action, Confinement, Data, Refused};
 use sake_linux_core::signals::Cause;
+use sake_linux_core::ptrace::{Event, Phase, Stop};
 
 use super::options::{Memories, Step};
 use super::{Processes, failure};
@@ -29,6 +30,11 @@ impl<M: Machine> Processes<M> {
     /// - 後: 許せば `None`。断れば、濾過の扱いの通りに、答えるか、SIGSYS を残すか、終わらせる @test(seccomp_behaves_like_linux)
     /// - 失敗: 変えうる memories, task — 途中まで処理して止まる (実行は終わる)
     pub(super) fn confined(memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, request: &Request) -> Result<Option<Step>, End> {
+        let after_trace = std::mem::take(&mut task.own.rechecking);
+        // (追う側が PTRACE_O_SUSPEND_SECCOMP で止めている)
+        if task.own.trace.is_some_and(|tracee| tracee.options().suspends_seccomp) {
+            return Ok(None);
+        }
         let filters = match &task.own.confinement {
             Confinement::Open => return Ok(None),
             Confinement::Strict => {
@@ -44,10 +50,24 @@ impl<M: Machine> Processes<M> {
         let value = match verdict.action() {
             Action::Allow | Action::Log => return Ok(None),
             Action::Errno(errno) => 0u64.wrapping_sub(errno.into()),
-            // (知らせを頼んだ追う側も、見張るプロセスも居ない)
-            Action::Trace(_) | Action::Notify => failure(Errno::NoCall),
+            // (追う側の知らせの後の確かめ直し)
+            Action::Trace(_) if after_trace => return Ok(None),
+            Action::Trace(data) => match &mut task.own.trace {
+                Some(tracee) if tracee.options().events.wants(Event::Seccomp) => {
+                    tracee.advance(Phase::Filtered);
+                    Self::debuggee(&mut task.placed.cpu)?.enter_call();
+                    return Self::trace_stop(task, Stop::Happened(Event::Seccomp, data.into())).map(Some);
+                }
+                // (知らせを頼んだ追う側が居ない)
+                Some(_) | None => failure(Errno::NoCall),
+            },
+            // (見張るプロセスが居ない)
+            Action::Notify => failure(Errno::NoCall),
             Action::Trap(data) => {
                 let cause = Cause::Syscall { data, address: request.counter, number: request.number, architecture };
+                if task.own.trace.is_some() {
+                    Self::debuggee(&mut task.placed.cpu)?.rollback();
+                }
                 task.signals.force(&mut task.process.handlers, Signal::SYSTEM_CALL, cause);
                 M::returned(&mut task.placed.cpu);
                 return Self::resume(memories, task).map(Some);

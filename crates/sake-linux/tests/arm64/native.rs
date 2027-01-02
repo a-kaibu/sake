@@ -91,6 +91,33 @@ fn this_machine_answers_like_sake() {
     assert!(wrong.is_empty(), "{wrong}");
 }
 
+/// guest/linux/process.c の場面。i386 の照合 (tests/native) と同じ並びで、同じ元の Arm64 の実行ファイルを動かす。
+const SCENES: &str = "basic memory files tree many spin killed ids orphan old held vfork piped broken sleepers timed exec borrowed processes process_counts stats volumes \
+    machine reports priorities schedules clock_adjustments io_priorities personas attributes advices memories events socket_events inet_events maps paths mount_table \
+    absent statistics clones waits flushes locks allocations owners fifos stops places titles descriptors devlinks reports_on sockets pairs nodes naming listening \
+    messages datagrams envelopes internet internet_talk internet_waiting internet_reuse internet_udp internet_table internet_names networks privileged device_commands \
+    terminals terminal_jobs message_queues semaphores segments inotify listings rights peer_credentials shared_volume file_locks record_locks timed_polls resource_limits \
+    stack_limit tcp_options pidfds file_size_limit memory_limit unnamed_files shared_files system_files route_tables interface_requests rings ring_times ring_polls \
+    ring_sockets ring_events ring_files ring_buffers ring_links devices";
+
+/// プロセスの場面の全てが、この機械の Linux と同じ出力と終わり方になる。違う場面は、最初に違う行をまとめて知らせる。
+#[test]
+fn processes_behave_like_this_machine() {
+    place("/tmp/sake-arm64/process", guests::PROCESS).unwrap();
+    let mut wrong = String::new();
+    for scene in SCENES.split_whitespace() {
+        let (seen, wanted) = both(&case("process", guests::PROCESS, &[scene], &[])).unwrap();
+        // 識別の行は場面の名前と同じで、違いは出力と終わり方に出る。
+        let differing = seen.replace("\\n", "\n").lines().zip(wanted.replace("\\n", "\n").lines()).enumerate().find(|(_, (a, b))| a != b).map(|(at, (a, b))| format!("{at} 行目: sake `{a}` Linux `{b}`"));
+        match differing {
+            Some(line) => writeln!(wrong, "{scene}: {line}").unwrap(),
+            None if seen != wanted => writeln!(wrong, "{scene}: 行の数が違う").unwrap(),
+            None => {}
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong}");
+}
+
 /// `input` を渡す、無作為な操作の実行。
 fn random(name: &str, exe: &'static [u8], input: Vec<u8>) -> Case {
     Case { name: name.to_owned(), path: format!("/tmp/sake-arm64/{name}-random"), exe, arguments: Vec::new(), input }

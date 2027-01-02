@@ -31,7 +31,7 @@ const DESC: u32 = 0x1000;
 const OUT: u32 = 0x2000;
 
 fn objects() -> BTreeMap<u32, Object> {
-    let shape = Shape { version: Version::Seven, flags: 0, bytes: FrameLen::covering(64, 1).unwrap(), wave: Wave::pcm(Pcm { rate: 8000, channels: 1, bits: 8 }), primary: None, memory: Some((0x5000, 64)) };
+    let shape = Shape { version: Version::Seven, flags: 0, bytes: FrameLen::covering(64, 1).unwrap(), wave: Wave::pcm(Pcm { rate: 8000, channels: 1, bits: 8 }), primary: None, memory: Some((0x5000, 64)), fallback: super::desc::Fallback::Silent };
     let mut objects = BTreeMap::new();
     objects.insert(DEVICE, fresh_device(Version::Seven, Stage::Ready));
     let mut buffer = new_buffer(shape);

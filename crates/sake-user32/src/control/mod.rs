@@ -186,6 +186,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         }
         super::seq::WM_IME_SETCONTEXT if matches!(kind, Kind::Edit { .. }) => focus::context(ctx, handle, wparam.0 != 0),
         focus::EM_SETSEL | edit::EM_GETSEL | edit::EM_GETLIMITTEXT | focus::EM_GETPASSWORDCHAR if matches!(kind, Kind::Edit { .. }) => edit::message(ctx, handle, message.0, wparam.0, lparam.0),
+        edit::EM_SETMARGINS if matches!(kind, Kind::Edit { .. }) => typed::set_margins(ctx, handle, (wparam.0, lparam.0)),
         edit::EM_GETMARGINS if matches!(kind, Kind::Edit { .. }) => typed::get_margins(ctx, handle),
         edit::EM_POSFROMCHAR if matches!(kind, Kind::Edit { .. }) => typed::position_of(ctx, handle, wparam.0),
         WM_DESTROY | WM_NCDESTROY | super::seq::WM_IME_SETCONTEXT => Ok(Reply::Return(0)),

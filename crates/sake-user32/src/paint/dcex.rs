@@ -12,7 +12,8 @@ use sake_geom::Point;
 use sake_user32_core::dcex::{Cut, Read, Wanted, read, shift};
 use sake_user32_core::shapes;
 
-use super::{DcKind, WindowDc, kept_kind, screen_window};
+use super::{DcKind, WindowDc, kept_kind};
+use sake_user32_core::windowdc::screen_window;
 use crate::cases::User32Case;
 use crate::{Family, Hwnd, User, needs};
 

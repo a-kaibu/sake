@@ -5,13 +5,14 @@ use sake_winapi::portable::Portable as _;
 use sake_winapi::word::Word;
 
 use super::*;
-use sake_winapi::args::{EnumNumber, Index};
+use sake_winapi::args::{DataLength, EnumNumber, Index};
 use sake_winapi::guest::Va;
 
 use super::calls::*;
 use super::faces::{FamilyNamesOfFace, NamesOfFace};
+use super::factory::FaceOfFiles;
 use crate::collections::{Model, rows};
-use crate::fonts::texts;
+use crate::fonts::{FontRow, texts};
 use crate::fonts::WESTERN;
 
 const OUT: u32 = 0x2000;
@@ -36,6 +37,10 @@ impl collections::Table for Held {
 
     fn face(&self, ComObject(this): ComObject) -> Option<Look> {
         (this == 6).then_some(self.look)
+    }
+
+    fn face_type(&self, this: ComObject) -> Option<u32> {
+        self.face(this).map(|look| look.row.kind)
     }
 }
 
@@ -62,6 +67,14 @@ impl Table for Held {
 
     fn holds_file(&self, ComObject(this): ComObject) -> bool {
         this == 5
+    }
+
+    fn holds_factory(&self, ComObject(this): ComObject) -> bool {
+        this == 7
+    }
+
+    fn file_row(&self, ComObject(this): ComObject) -> Option<&'static FontRow> {
+        (this == 5).then_some(self.look.row)
     }
 }
 
@@ -159,6 +172,31 @@ proptest! {
         let none = FilesOfFace::choose(&mut givers(&table, &mut memory), (ComObject(4), Va::new(0), files)).unwrap();
         prop_assert!(matches!(none, Choice::Refuse(0x8007_0057)));
         prop_assert!(FilesOfFace::choose(&mut givers(&table, &mut memory), (ComObject(this), at_count, files)).is_ok() == (this == 4));
+    }
+
+    #[test]
+    fn a_factory_makes_faces_from_files(at in any::<prop::sample::Index>(), asked in 0_u32..10, count in 0_u32..3, index in 0_u32..5, simulations in 0_u32..5) {
+        let table = held(at.index(families()));
+        let mut memory = memory();
+        let files = Va::new(OUT + 8);
+        givers(&table, &mut memory).guest.write(files, &5_u32.to_le_bytes()).unwrap();
+        let args = (ComObject(7), EnumNumber(asked), DataLength(count), files, Index(index), EnumNumber(simulations), out());
+        let row = table.look.row;
+        let valid = simulations <= 3 && count == 1 && index < row.faces;
+        match FaceOfFiles::choose(&mut givers(&table, &mut memory), args) {
+            Ok(Choice::Give(Wanted::Made { factory: 7, file: 5, look, kind }, _)) => {
+                prop_assert!(valid && (asked == row.kind || asked == 6 || (asked == 0 && row.kind == 1)));
+                prop_assert_eq!((look.row.index, look.added, kind), (index, simulations, if asked == 6 { row.kind } else { asked }));
+            }
+            Ok(Choice::Refuse(result)) => {
+                let format = valid && result == 0x8898_5000;
+                prop_assert!(format || result == 0x8007_0057);
+            }
+            Ok(Choice::Give(..)) => prop_assert!(false),
+            Err(_) => prop_assert!(valid),
+        }
+        let other = (ComObject(3), EnumNumber(asked), DataLength(count), files, Index(index), EnumNumber(simulations), out());
+        prop_assert!(FaceOfFiles::choose(&mut givers(&table, &mut memory), other).is_err());
     }
 
     #[test]

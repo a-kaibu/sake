@@ -160,6 +160,8 @@ pub enum Param {
     BadType,
     /// NTE_NOT_FOUND (その鍵に無い項目)。
     NotFound,
+    /// NTE_BAD_KEY (AES の鍵に無い項目)。
+    BadKey,
     /// 測っていない項目。
     Unmeasured,
 }

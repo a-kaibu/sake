@@ -9,7 +9,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: [`Windows::load_library`] の拒むもの
     /// - 後: 新しく置いた DLL の名前を初期化の順に返す。C のランタイム ([`table_runtime`] を除く) の他は放せる DLL で、`root` の読み込んだ数は 1。新しく読み込んだ表の DLL は数で持つ @test(sake::guests loadplug::the_default_host_matches_windows)
-    pub(in crate::win) fn place_plugs(&mut self, env: &mut Env<'_>, root: &str, found: BTreeMap<String, Plug>, altered: bool) -> Result<Vec<String>, End> {
+    pub(in crate::win) fn place_plugs(&mut self, env: &mut Env<'_>, root: &str, found: Found, altered: bool) -> Result<Vec<String>, End> {
         let first = self.core.modules.len();
         let mut shelf = core::mem::take(&mut self.core.libraries);
         let mut usable = Libraries::new();

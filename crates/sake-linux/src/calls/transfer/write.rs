@@ -106,11 +106,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.thread, self.memory, self.disk — 読めない塊の手前まで書いて止まる
     #[flux_rs::spec(fn(&mut Self, Process, &[Piece]) -> Result<u64, Failure>)]
     pub(super) fn write_name(&mut self, process: Process, pieces: &[Piece]) -> Result<u64, Failure> {
-        if process.0 != self.identity().process {
-            let path = format!("/proc/{}/comm", process.0).into_bytes();
-            let gone = self.disk.files.stat(sake_files::Path::here(&path), false).is_err();
-            return Err(if gone { Errno::NoProcess } else { Errno::Invalid }.into());
-        }
+        self.may_rename(process.0)?;
         let mut total = 0_u64;
         for &(at, len) in pieces {
             let mut text = [0_u8; 15];
@@ -122,7 +118,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 }
                 return Err(Errno::BadAddress.into());
             }
-            self.thread.rename(text.get(..wanted).ok_or_else(|| state("名前の長さ"))?);
+            self.rename_thread(process.0, text.get(..wanted).ok_or_else(|| state("名前の長さ"))?);
             total = total.saturating_add(len64(transfer(len)));
         }
         // (Linux の `comm` への書き込みは、位置を進めない)

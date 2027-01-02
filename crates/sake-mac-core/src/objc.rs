@@ -87,6 +87,7 @@ pub struct Slide {
     pub offset: u32,
 }
 
+#[derive(Clone)]
 struct Class {
     superclass: Option<u64>,
     meta: u64,
@@ -99,6 +100,7 @@ struct Class {
 }
 
 /// 登録したクラスの表。
+#[derive(Clone)]
 pub struct Runtime {
     classes: BTreeMap<u64, Class>,
     /// メタクラスの番地から、クラスの番地。

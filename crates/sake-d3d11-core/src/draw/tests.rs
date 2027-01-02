@@ -4,7 +4,7 @@ use crate::unit::Uses;
 use crate::draw::{Elements, Run};
 use crate::layout::Level;
 use crate::resource::{Part, Subresource};
-use super::{Unfit, unfit, Faces, MOST_VERTICES, Span, bounds, depths, faces, field, listed, merge, pixels, rebased, sampler, surface, test, texels, triangles, width};
+use super::{Unfit, unfit, Faces, MOST_VERTICES, Span, bounds, depths, faces, field, listed, merge, pixels, rebased, sampler, surface, test, texels, Assembly, shape, width};
 use crate::inputs::wide;
 use crate::describe::{self, plane};
 use crate::states::{blend, depth, raster, sampler as sampled};
@@ -14,7 +14,7 @@ use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_a
 use sake_raster::fixed3d::Block;
 use sake_raster::shading::bias::Bias;
 use sake_raster::shading::indices::Width;
-use sake_raster::shading::mesh::{Cull, FillMode, Viewport};
+use sake_raster::shading::mesh::{Cull, FillMode, Shape, Viewport};
 use sake_raster::shading::output::{Compare, Depths, Join, Keep, Mix, Side, Stencil, Weight};
 use sake_raster::shading::paint::{Field, Pixels, Slab};
 use sake_raster::shading::texture::{Reach, Reduction, Sampler, Octets, Texels, Wide};
@@ -54,23 +54,6 @@ proptest! {
         prop_assert_eq!(found, (from < end).then_some((from, end)));
     }
 
-    /// 帯の三角形は続く三つの頂点から成り、並びの三角形は三つずつの頂点から成る。
-    #[test]
-    fn triangles_take_their_corners_in_order(corners in vec(any::<u32>(), 0..20)) {
-        let lists = triangles(4, true, corners.clone()).expect("三角形の並び");
-        prop_assert_eq!(&lists[..], &corners[..corners.len().saturating_sub(corners.len() % 3)]);
-        prop_assert_eq!(triangles(4, false, corners.clone()), Some(lists));
-        let strip = triangles(5, false, corners.clone()).expect("帯");
-        prop_assert_eq!(strip.len(), corners.len().saturating_sub(2).saturating_mul(3));
-        for (found, given) in strip.chunks(3).zip(corners.windows(3)) {
-            let (mut found, mut given) = (found.to_vec(), given.to_vec());
-            prop_assert_eq!(found[0], given[0]);
-            found.sort_unstable();
-            given.sort_unstable();
-            prop_assert_eq!(found, given);
-        }
-    }
-
     /// 数え直した番号に最初の番号を足すと元に戻り、離れすぎた番号だけを拒む。
     #[test]
     fn rebased_numbers_add_back(start in wide(), steps in vec(prop_oneof![8 => 0u32..50, 1 => MOST_VERTICES.saturating_sub(2)..MOST_VERTICES.saturating_add(2)], 0..12)) {
@@ -85,33 +68,17 @@ proptest! {
         }
     }
 
-    /// 番号のバッファの足りない分は 0 で、全ての番号に同じ値を足す。
+    /// 番号のバッファの足りない分は 0 で、切れ目の番号で区切り、ほかの全ての番号に同じ値を足す。
     #[test]
-    fn missing_indices_are_zero(numbers in vec(any::<u16>(), 0..10), long in any::<bool>(), missing in 0usize..4, more in any::<u32>()) {
-        let (width, bytes): (Width, Vec<u8>) = if long {
-            (Width::Long, numbers.iter().flat_map(|number| u32::from(*number).to_le_bytes()).collect())
-        } else {
-            (Width::Short, numbers.iter().flat_map(|number| number.to_le_bytes()).collect())
-        };
-        let whole = numbers.iter().map(|number| u32::from(*number)).chain(core::iter::repeat_n(0, missing));
-        let expected: Vec<u32> = whole.map(|number| number.wrapping_add(more)).collect();
-        prop_assert_eq!(listed(width, &bytes, expected.len(), more), expected);
+    fn listed_indices_are_cut_at_all_ones(numbers in vec(prop_oneof![any::<u32>(), Just(u32::MAX), Just(0xFFFF)], 0..10), long in any::<bool>(), missing in 0usize..4, more in any::<u32>()) {
+        let width = if long { Width::Long } else { Width::Short };
+        let cut = if long { u32::MAX } else { 0xFFFF };
+        let bytes: Vec<u8> = numbers.iter().flat_map(|number| number.to_le_bytes().into_iter().take(if long { 4 } else { 2 })).collect();
+        let whole: Vec<u32> = numbers.iter().map(|number| number & cut).chain(core::iter::repeat_n(0, missing)).collect();
+        let runs = listed(width, &bytes, whole.len(), more);
+        let expected: Vec<Vec<u32>> = whole.split(|number| *number == cut).map(|run| run.iter().map(|number| number.wrapping_add(more)).collect()).collect();
+        prop_assert_eq!(runs, expected);
     }
-}
-
-/// 上下に折れて進む帯の三角形は、全て同じ向きになる。
-#[test]
-fn a_strip_keeps_its_winding() {
-    let corners = triangles(5, false, (0..12).collect()).expect("帯");
-    let point = |index: u32| (i64::from(index), i64::from(index & 1));
-    for corner in corners.chunks(3) {
-        let [a, b, c] = [corner[0], corner[1], corner[2]].map(point);
-        let cross = |(x, y): (i64, i64), (z, w): (i64, i64)| x.saturating_mul(w).saturating_sub(y.saturating_mul(z));
-        let less = |(x, y): (i64, i64), (z, w): (i64, i64)| (x.saturating_sub(z), y.saturating_sub(w));
-        assert_eq!(cross(less(b, a), less(c, a)).signum(), -1, "{corner:?}");
-    }
-    assert_eq!(triangles(5, true, vec![0, 1, 2]), None);
-    assert_eq!([0, 1, 2, 3, 6, 10].map(|topology| triangles(topology, false, vec![0, 1, 2])), [const { None }; 6]);
 }
 
 /// 形の番号の写しは、使い道の表の描く先・シェーダの資源・深さの形だけを受ける。
@@ -232,6 +199,11 @@ fn a_raster_state_becomes_faces() {
         words[at] = to;
         faces(Some(&words), Depths::Single).map(|faces| faces.fill)
     };
+    // 線と点は偏りがあると止め、三角形は塗り方のまま。
+    let flat = faces(None, Depths::Single).expect("初めの状態");
+    let raised = Faces { bias: Bias { units: 1, ..flat.bias }, ..flat };
+    assert_eq!([Assembly::Triangles, Assembly::Lines, Assembly::Points].map(|kind| shape(kind, &flat)), [Some(Shape::Triangles(FillMode::Solid)), Some(Shape::Lines), Some(Shape::Points)]);
+    assert_eq!([Assembly::Triangles, Assembly::Lines, Assembly::Points].map(|kind| shape(kind, &raised)), [Some(Shape::Triangles(FillMode::Solid)), None, None]);
     // 2 は辺だけ。線だけの塗り方の深さの偏りは、整数も傾きも確かめていない。
     assert_eq!([wire(0, 2), wire(3, 1), wire(5, 1.0f32.to_bits()), wire(9, 1)], [Some(FillMode::Edges), None, None, None]);
     for (at, to) in [(0, 1), (9, 1), (10, 1)] {

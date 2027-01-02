@@ -10,6 +10,8 @@ mod align;
 pub use align::Align;
 pub mod kerns;
 pub mod wrap;
+mod tabs;
+pub use tabs::{TabStep, Tabs};
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -73,51 +75,6 @@ pub fn pieces(text: &[u16], marks: bool) -> impl Iterator<Item = Piece> + '_ {
         rest = rest.get(taken..).absent_default(Absent::PastEnd);
         Some(next)
     })
-}
-
-/// タブの間隔。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TabStep(i32);
-
-impl TabStep {
-    /// 平均の文字の幅 (tmAveCharWidth) が `average` の書体のタブの間隔 (8 倍)。
-    ///
-    /// # 契約
-    /// - 拒む: 32 ビットに収まらなければ `None`
-    /// - 後: 8 倍 @test(the_tab_step_is_eight_letters)
-    #[must_use]
-    pub const fn of(average: i32) -> Option<TabStep> {
-        match average.checked_mul(8) {
-            Some(step) => Some(TabStep(step)),
-            None => None,
-        }
-    }
-
-    /// `pixels` 画素ごとのタブの間隔。
-    #[must_use]
-    pub const fn pixels(pixels: i32) -> TabStep {
-        TabStep(pixels)
-    }
-
-    /// 行の頭から `at` 画素の所のタブの行き先。
-    ///
-    /// # 契約
-    /// - 拒む: `at` が負か間隔が正でないか 32 ビットに収まらなければ `None`
-    /// - 後: `at` より大きい最小の間隔の倍数 @kani(user_draw_text_tab)
-    #[must_use]
-    pub const fn after(self, at: i32) -> Option<i32> {
-        let step = self.0;
-        if at < 0 || step <= 0 {
-            return None;
-        }
-        match at.checked_rem(step) {
-            Some(past) => match step.checked_sub(past) {
-                Some(rest) => at.checked_add(rest),
-                None => None,
-            },
-            None => None,
-        }
-    }
 }
 
 /// 幅の決まった一つ分。

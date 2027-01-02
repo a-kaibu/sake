@@ -27,10 +27,12 @@ mod unnamed;
 mod descriptors;
 mod mapped;
 mod programs;
+mod root;
 mod told;
 mod namespaces;
 mod notices;
 mod stamps;
+mod threads;
 
 pub use told::{Fixed, IdFile, MountList, Told};
 
@@ -62,6 +64,8 @@ pub(crate) struct NodeId(u64);
 
 /// `/proc/<番号>` のリンク数 (Linux の固定の値)。
 const PROCESS_LINKS: u64 = 9;
+/// `/proc/<番号>/task/<番号>` のリンク数 (Linux の固定の値)。
+const THREAD_LINKS: u64 = 7;
 
 impl NodeId {
     /// 内容の置き場所での番号。
@@ -81,12 +85,20 @@ pub(crate) struct Tree {
     process: Process,
     /// プロセスの今のディレクトリ。
     places: BTreeMap<Process, NodeId>,
+    /// `chroot` したプロセスの根。無いプロセスの根は [`Tree::ROOT`]。
+    roots: BTreeMap<Process, NodeId>,
     /// プロセスの動かしているプログラム。
     programs: BTreeMap<Process, Program>,
     /// `/proc` に見せないが、居ないとも答えないプロセス。
     unseen: Vec<Process>,
-    /// プロセスの `fd` のディレクトリ。
-    descriptor_directories: BTreeMap<Process, NodeId>,
+    /// `fd` のディレクトリと、その持ち主のプロセス。プロセスのものと、スレッドのもの。
+    descriptor_directories: BTreeMap<NodeId, Process>,
+    /// 長でないスレッドの番号と、そのプロセス。`/proc` の下にはディレクトリがあるが、並ばない。
+    threads: BTreeMap<u32, Process>,
+    /// 中身が他のディレクトリのものであるディレクトリと、その先 (`/proc/<スレッド>/task`)。
+    aliases: BTreeMap<NodeId, NodeId>,
+    /// 今のスレッドの番号。`/proc/thread-self` が指す。
+    thread: u32,
     /// 開いたものを引いた名前。名前の付け外しを追う。
     openings: BTreeMap<u64, Program>,
     /// `fd` のディレクトリを作ったときの、記述子の表の変更の数。
@@ -107,7 +119,7 @@ impl Tree {
     pub(crate) fn new(owner: Identity, mode: u16, now: Time, process: Process) -> Tree {
         let body = Body::Directory(Box::new(Directory::new(Tree::ROOT)));
         let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, adoptable: false, origin: Origin::User, unnoted: false, attributes: BTreeMap::new() };
-        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), openings: BTreeMap::new(), settled: None, notices: None, cookie: 0, namespaces: BTreeMap::new() }
+        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), roots: BTreeMap::new(), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), threads: BTreeMap::new(), aliases: BTreeMap::new(), thread: process.0, openings: BTreeMap::new(), settled: None, notices: None, cookie: 0, namespaces: BTreeMap::new() }
     }
 
     /// 番号のもの。
@@ -125,8 +137,16 @@ impl Tree {
         self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))
     }
 
-    /// 番号のディレクトリの中身。
+    /// 番号のディレクトリの中身。中身を借りるディレクトリは、借りる先のもの。
     pub(crate) fn directory(&self, id: NodeId) -> Answer<&Directory> {
+        self.own_directory(match self.aliases.get(&id) {
+            Some(&real) => real,
+            None => id,
+        })
+    }
+
+    /// 番号のディレクトリそのもの。
+    fn own_directory(&self, id: NodeId) -> Answer<&Directory> {
         match &self.node(id)?.body {
             Body::Directory(directory) => Ok(directory),
             Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) | Body::Namespace(_) => Err(Refusal::NotDirectory.into()),

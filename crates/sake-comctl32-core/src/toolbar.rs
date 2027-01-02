@@ -253,6 +253,7 @@ pub const fn packed(size: Size<i32>) -> u32 {
 
 pub mod calls;
 mod words;
+mod art;
 pub mod notify;
 pub mod paint;
 pub use words::{Read, Request, Slot, Styles, added, told, button_at, framed, read, system_images, words};

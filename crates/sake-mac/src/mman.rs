@@ -167,6 +167,15 @@ impl Layout {
     pub fn new(lowest: u64) -> Layout {
         Layout { areas: Areas::default(), lowest, sources: Vec::new(), shares: Shares::default() }
     }
+
+    /// `fork` した子の番地の使い方。ファイルと内容を共有する対応づけは写せない (`None`)。
+    ///
+    /// # 契約
+    /// - 後: 共有する対応づけが無ければ、親と同じ使い方 @test(processes_spawn_as_on_macos)
+    #[must_use]
+    pub(crate) fn forked(&self) -> Option<Layout> {
+        self.shares.is_empty().then(|| Layout { areas: self.areas.clone(), lowest: self.lowest, sources: self.sources.clone(), shares: Shares::default() })
+    }
 }
 
 impl<R: Region> ProcessMemory<'_, R> {

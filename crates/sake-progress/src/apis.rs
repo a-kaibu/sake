@@ -86,7 +86,7 @@ pub(crate) fn mac(root: &Path) -> Result<Vec<Count>, String> {
     const BASE: u64 = 0x1000_0000;
     let c = libsystem::library(BASE);
     let runtime = objc::library::library(BASE);
-    let framework = foundation::library::framework(BASE, objc::library::Root(runtime.object), foundation::library::Pools::default());
+    let framework = foundation::library::framework(BASE, objc::library::Root(runtime.object), foundation::library::Functions::default());
     // 名前の数は取り込む番地によらない。欄が増えても組み直さなくてよいように、番地は全て既定値にする。
     let application = appkit::library::appkit(BASE, appkit::library::Imports::default());
     Ok(vec![

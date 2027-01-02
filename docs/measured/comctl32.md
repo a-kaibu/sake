@@ -129,7 +129,7 @@ comctl32 5.82 の SysTabControl32 を引き継いだ、隠れた親の中のウ�
 7-Zip File Manager の呼び方 (HINST_COMMCTRL の IDB_VIEW_SMALL_COLOR、一つのボタン、大きさ 0) と IDB_STD_SMALL_COLOR を測った。
 
 - 幅 100・高さ 30 で ToolbarWindow32 を作る。CCS_NORESIZE の帯はこの大きさのまま、他は親の幅と高さ 28 (16x16 の画像 + 6 + 4 + 仕切り線 2) になる。
-- ボタンは 16x16 の画像の大きさ (23x22)。画像の並びには IDB_VIEW_SMALL_COLOR で 12、IDB_STD_SMALL_COLOR で 15 の画像が入り、nBitmaps には依らない。画像の画素は Windows の絵なので、sake は持たず、TB_GETIMAGELIST を拒む。
+- ボタンは 16x16 の画像の大きさ (23x22)。画像の並びには IDB_VIEW_SMALL_COLOR で 12、IDB_STD_SMALL_COLOR で 15 の画像が入り、nBitmaps には依らない。画像の画素は Windows の絵なので、sake は持たず、TB_GETIMAGELIST を拒む。帯に描く絵は、IDB_VIEW_SMALL_COLOR の VIEW_PARENTFOLDER だけを sake の自前の簡単な絵にする (画素は実機と違う。まとめ役の Claude が 2026-12-31 からの一覧の絵の扱いに合わせて決めた。こたの決定ではないので、替えてよい)。他の画像を描くと拒む。
 - TB_GETBUTTON は渡した TBBUTTON を返す。
 
 ## ToolbarWindow32 の描画 (guest/toolbarpaint.golden・toolbarpaint6.golden、CI の Windows Server 2025、2026-12-27)

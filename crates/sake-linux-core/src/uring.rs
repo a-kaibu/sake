@@ -11,6 +11,7 @@ mod operation;
 mod transfer;
 mod chain;
 mod poll;
+mod waiting;
 mod timeout;
 mod timers;
 mod registered;
@@ -20,15 +21,16 @@ mod setup;
 #[cfg(test)]
 mod tests;
 
-pub use self::completion::Completion;
+pub use self::completion::{Completion, MORE};
 pub use self::entry::{Entry, Verdict, judge, probe, supported};
 pub use self::layout::{Layout, Part, Region, region};
 pub use self::network::{Manner, Sending};
 pub use self::operation::Operation;
 pub use self::transfer::{Buffer, Direction, Offset, TransferFlags};
-pub use self::poll::{Criteria, Poll, Polls, Repoll, Then};
+pub use self::poll::{Criteria, Poll, Repeating, Repoll, Then, Woke};
+pub use self::waiting::{Fired, Polls};
 pub use self::timeout::{TimeoutRequest, Update};
-pub use self::timers::{Instants, Schedule, Timebase, Timer, Timers, Timespec, nanoseconds};
+pub use self::timers::{Repeat, Instants, Schedule, Timebase, Timer, Timers, Timespec, nanoseconds};
 pub use self::registered::{Asking, Registered, Span, admits};
 pub use self::chain::{Expect, Linkage, broken};
 pub use self::buffers::{Registration, Vector, Wanted, admits_buffers};

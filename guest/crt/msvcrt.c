@@ -59,6 +59,8 @@ int _fltused = 0;
 #include "msvcrt/tmpnam.c"
 #include "msvcrt/process.c"
 #include "msvcrt/mbctype.c"
+#include "msvcrt/mbstring.c"
+#include "msvcrt/mbstring2.c"
 #include "msvcrt/path.c"
 #include "msvcrt/multibyte.c"
 #include "msvcrt/collate.c"

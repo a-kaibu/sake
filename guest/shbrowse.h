@@ -32,6 +32,7 @@ typedef struct {
 } Item;
 
 IMPORT void *WINAPI SHBrowseForFolderA(BrowseInfo *info);
+IMPORT void *WINAPI SHBrowseForFolderW(BrowseInfo *info);
 IMPORT BOOL WINAPI SHGetPathFromIDListA(const void *list, char *path);
 IMPORT int WINAPI SHParseDisplayName(const unsigned short *name, void *bind, void **list, DWORD in, DWORD *out_flags);
 IMPORT void WINAPI CoTaskMemFree(void *memory);

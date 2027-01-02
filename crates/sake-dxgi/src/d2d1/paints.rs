@@ -41,7 +41,7 @@ impl Painting for D2d1 {
     }
 
     fn forget(&mut self) {
-        self.snapshot = None;
+        self.snapshot.clear();
     }
 
     fn brush_fault(&self, brush: u32) -> Result<Option<u32>, D2d1Case> {

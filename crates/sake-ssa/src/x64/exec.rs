@@ -132,7 +132,7 @@ impl Exec<'_> {
             Op::Nop => {}
             Op::Branch(Branch::Call { .. } | Branch::Jmp { .. } | Branch::Jcc { .. } | Branch::Loop { .. } | Branch::Ret { .. }) => return self.branch(op),
             Op::DoubleShift { .. }
-            | Op::Popcnt { .. }
+            | Op::Bits(..)
             | Op::CmpxchgPair { .. }
             | Op::Stack(Stack::Pushf { .. } | Stack::Popf { .. } | Stack::Enter { .. } | Stack::PushSelector { .. } | Stack::PopSelector { .. })
             | Op::Selector(_)

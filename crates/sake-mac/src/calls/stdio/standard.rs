@@ -1,15 +1,17 @@
 //! 標準出力と標準エラー出力の `FILE` の印と、どのストリームにも使う `fclose`・`feof`・`ferror`・`clearerr`。
 
 use sake_core::host::{Clock, Console};
+use sake_files::{Refusal, Shown};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_process::input::Input;
 
 use super::streams::Stream;
-use super::{EOF, Service, Stop, Target};
+use super::{EOF, OUTPUT, Service, Stop, Target, errno};
+use crate::end::Case;
 
 /// 標準出力と標準エラー出力の印。記述子 1 と 2 の順。
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct Standard {
     failed: [bool; 2],
     closed: [bool; 2],
@@ -39,6 +41,31 @@ impl Standard {
 }
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
+    /// 標準出力が `pipe` の作ったパイプか。始めの標準出力と同じ大きさのページで溜める。
+    fn piped_output(&self) -> bool {
+        match self.files.stat_open(1) {
+            Ok(Shown::Pipe { .. }) => true,
+            Ok(Shown::Node(_) | Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. }) | Err(_) => false,
+        }
+    }
+
+    /// 最初に標準出力へ書くとき、macOS は記述子の `fstat` で入れ物を決める。閉じていれば errno に EBADF が残る。
+    pub(super) fn prepare(&mut self) -> Result<(), Stop> {
+        if self.libc.made {
+            return Ok(());
+        }
+        self.libc.made = true;
+        if self.piped_output() {
+            return Ok(());
+        }
+        match self.outside(1) {
+            Ok(Some(OUTPUT)) => Ok(()),
+            Ok(_) => Err(Stop::Unmeasured(Case::Buffering)),
+            Err(Stop::Errno(error)) if error == errno(Refusal::BadDescriptor) => self.set_errno(error),
+            Err(other) => Err(other),
+        }
+    }
+
     /// `fclose`。溜めた分を書いてから記述子を閉じる。どちらかができなければ errno を残して `EOF`。
     pub(super) fn close_stream(&mut self, value: u64) -> Result<u64, Stop> {
         let (fd, flushed) = match self.stream(value)? {
