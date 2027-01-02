@@ -34,6 +34,17 @@ impl Reach {
         }
     }
 
+    /// 一つの runner で走らせる試験の数。sake を最適化しない試験は、四つの CPU で一本に 0.5 秒から 1 秒かかる。どの組も初めの 9 分ほどを同じ
+    /// ビルドに使うので、二組ずつ走らせる main は組を大きくする (700 本ずつの 17 組は runner を 5 時間使い、終わるまで 3 時間半かかった。
+    /// run 53286745489)。
+    #[must_use]
+    pub const fn tests_per_job(self) -> usize {
+        match self {
+            Reach::Pull => 700,
+            Reach::Main => 1400,
+        }
+    }
+
     /// 試験の実行ファイル `binary` をこの run で走らせるか。Node で Wasm を動かす試験は、release の wasm のビルドから 5 分を超える。
     #[must_use]
     pub fn runs(self, binary: &str) -> bool {

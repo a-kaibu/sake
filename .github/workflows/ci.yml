@@ -199,7 +199,7 @@ jobs:
 
   test:
     # リンター以外の試験。どの組も同じ crate を作るので、多くの PR は一つのジョブで一度だけビルドする。選んだ試験が多いときだけ、いくつかの
-    # runner に分ける (crates/sake-ci/src/jobs.rs の TESTS_PER_JOB)。組の付いた名前 (`test (1)`) は GitHub が付ける。
+    # runner に分ける (crates/sake-ci/src/reach.rs の tests_per_job)。組の付いた名前 (`test (1)`) は GitHub が付ける。
     needs: [scope, test-wasm]
     if: >-
       !cancelled() && needs.scope.result == 'success' && github.event.action != 'closed' &&
