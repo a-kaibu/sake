@@ -31,12 +31,7 @@ const BS_DEFPUSHBUTTON: u32 = 1;
 const PUSH_CODE: u32 = 0x2020;
 /// DLGC_BUTTON | DLGC_DEFPUSHBUTTON。
 const DEFAULT_CODE: u32 = 0x2010;
-/// BM_GETCHECK。
-const BM_GETCHECK: u32 = 0x00F0;
-/// BM_GETSTATE。
-const BM_GETSTATE: u32 = 0x00F2;
-/// BM_SETSTYLE。
-const BM_SETSTYLE: u32 = 0x00F4;
+use sake_user32_core::control::messages::{BM_GETCHECK, BM_GETSTATE, BM_SETSTYLE};
 /// VK_TAB。
 const VK_TAB: u32 = 0x09;
 /// VK_RETURN。

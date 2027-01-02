@@ -116,6 +116,8 @@ pub enum Case {
     OpenFlags,
     /// 記述子への、扱わない命令 (`fcntl`)。
     DescriptorControl,
+    /// 利用者やグループの番号と違う、ファイルを扱う番号 (`setfsuid`・`setfsgid`)。
+    FileIdentity,
     /// 扱わない形の `clone` (親を止めずにメモリを分け合う形、終わったときのシグナルが SIGCHLD でない形)。
     Clone,
     /// 子がメモリを手放すのを待っている親を終わらせるシグナル。

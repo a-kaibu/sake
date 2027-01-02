@@ -1,5 +1,6 @@
 //! ゲストの呼んだシステムコールの形。
 
+use sake_linux_core::userns::table::Side;
 use super::*;
 use super::uring::RingCall;
 use sake_linux_core::select::Timeout;
@@ -192,6 +193,10 @@ pub enum Call {
     SetUser,
     /// setgid32。
     SetGroup,
+    /// setfsuid・setfsgid (16 ビット)。
+    FileOwner16(Side),
+    /// setfsuid32・setfsgid32。
+    FileOwner(Side),
     /// getrandom。
     Random,
     /// i386 の getrlimit (値の上限が符号つきの 32 ビットの、古いもの)。

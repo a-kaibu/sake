@@ -5,7 +5,7 @@ use sake_save::Save;
 
 use super::entropy::{Entropy, Tables};
 use super::plane::{At, components};
-use super::{Header, Pixels, prelude};
+use super::{Header, prelude};
 
 /// ファイルを渡す区切り。
 const PIECE: usize = 0x1_0000;
@@ -33,10 +33,7 @@ impl Writer {
         if [header.width, header.height].iter().any(|&side| side == 0 || side > u32::from(u16::MAX)) {
             return None;
         }
-        let parts = match header.pixels {
-            Pixels::Gray => 1,
-            Pixels::Bgr => 3,
-        };
+        let parts = header.pixels.components();
         let unsent = prelude(header, &components(&Header { width: 1, height: 1, ..*header }, &vec![0; host_len(header.pixels.bytes())]))?;
         Some(Writer { header: *header, left: header.height, pending: Vec::new(), entropy: Entropy::new(parts), unsent })
     }
