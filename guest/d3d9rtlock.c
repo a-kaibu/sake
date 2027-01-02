@@ -118,8 +118,18 @@ static void locks(DWORD format) {
     *(DWORD *)locked[1] = 0x00ABCDEFu;
     line("unlock", unlock(surface));
     look("part", surface);
+    /* 失敗した Lock が出力先に何を書くか。 */
+    locked[0] = 0x55555555u;
+    locked[1] = 0x66666666u;
     line("lock outside", lock(surface, locked, &outside, 0));
-    unlock(surface);
+    line("pitch left", locked[0]);
+    line("bits left", locked[1]);
+    line("unlock outside", unlock(surface));
+    locked[0] = 0x55555555u;
+    locked[1] = 0x66666666u;
+    line("lock nooverwrite", lock(surface, locked, 0, NOOVERWRITE));
+    line("pitch left", locked[0]);
+    line("bits left", locked[1]);
     for (i = 0; i < sizeof flags / sizeof flags[0]; i++) {
         DWORD hr;
         line("flags", flags[i]);
