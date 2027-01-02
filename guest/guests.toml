@@ -1248,6 +1248,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipaps"
+about = "GDI+ の GdipAddPathString の点"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
