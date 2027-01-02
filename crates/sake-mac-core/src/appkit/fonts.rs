@@ -57,8 +57,19 @@ impl Face {
     /// 部品の初めのフォントの書体。
     pub const SYSTEM: Self = Self::regular(Family::System);
 
-    const fn regular(family: Family) -> Self {
+    /// 家族 `family` の、太くも斜めでもない書体。
+    pub(crate) const fn regular(family: Family) -> Self {
         Self { family, bold: false, italic: false }
+    }
+
+    /// 太くした書体。
+    pub(crate) const fn bolder(self) -> Self {
+        Self { bold: true, ..self }
+    }
+
+    /// 斜めにした書体。
+    pub(crate) const fn slanted(self) -> Self {
+        Self { italic: true, ..self }
     }
 
     /// 測った全ての書体。

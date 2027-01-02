@@ -263,4 +263,4 @@ pub use self::int::{Bits, Convert, Lane, Int, Mix, Shift, Binary, Count, Shuffle
 mod sse3;
 pub use self::sse3::Sse3;
 mod extended;
-pub use self::extended::{Blend, Choice, Combine, Element, Extended, Pair, Widening};
+pub use self::extended::{AesRound, Blend, Choice, Combine, Element, Extended, Pair, Widening};

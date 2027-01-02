@@ -174,6 +174,11 @@ pub(super) const fn answer(reach: Reach, value: u64) -> Answer {
 /// - 後: 手続き・モジュール・様式・拡張の様式・利用者の値、子の親、子の番号か付けたメニュー (無ければ 0、guest/formmenu.golden)、0 以上の位置は追加のバイトの値 (LONG か LONG_PTR)。無いウィンドウか範囲の外なら最後のエラーを付けて 0 @test(a_long_reads_its_field) @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests desktopwin::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests x64longs::the_default_host_matches_windows)
 pub struct GetLong<L, const POINTER: bool>(PhantomData<L>);
 
+/// GetWindowLongA・W。
+pub type GetWindowLong<L> = GetLong<L, false>;
+/// GetWindowLongPtrA・W。
+pub type GetWindowLongPtr<L> = GetLong<L, true>;
+
 impl<L: Letters, const POINTER: bool> GetLong<L, POINTER> {
     /// 関数の文字種と幅。
     const SHAPE: (Encoding, Reach) = (L::ENCODING, if POINTER { Reach::LongPtr } else { Reach::Long });

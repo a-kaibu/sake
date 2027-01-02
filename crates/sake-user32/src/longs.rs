@@ -21,12 +21,12 @@ use super::{Encoding, Hwnd, User, desktop};
 
 /// 実装している関数。
 pub static APIS: [Api; 8] = [
-    row!(User32, "GetWindowLongA", step(reading) get::GetLong<Ansi, false>),
-    row!(User32, "GetWindowLongW", step(reading) get::GetLong<Wide, false>, crate::frame::FirstUse::SIZED),
+    row!(User32, "GetWindowLongA", step(reading) get::GetWindowLong<Ansi>),
+    row!(User32, "GetWindowLongW", step(reading) get::GetWindowLong<Wide>, crate::frame::FirstUse::SIZED),
     row!(User32, "SetWindowLongA", step(writing) set::SetLong<Ansi>),
     row!(User32, "SetWindowLongW", step(writing) set::SetLong<Wide>, crate::frame::FirstUse::SIZED),
-    row!(User32, "GetWindowLongPtrA", wide step(reading) get::GetLong<Ansi, true>),
-    row!(User32, "GetWindowLongPtrW", wide step(reading) get::GetLong<Wide, true>, crate::frame::FirstUse::SIZED),
+    row!(User32, "GetWindowLongPtrA", wide step(reading) get::GetWindowLongPtr<Ansi>),
+    row!(User32, "GetWindowLongPtrW", wide step(reading) get::GetWindowLongPtr<Wide>, crate::frame::FirstUse::SIZED),
     row!(User32, "SetWindowLongPtrA", wide step(writing) set::SetLongPtr<Ansi>),
     row!(User32, "SetWindowLongPtrW", wide step(writing) set::SetLongPtr<Wide>, crate::frame::FirstUse::SIZED),
 ];

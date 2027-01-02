@@ -120,6 +120,11 @@ fn menu_name<L: Letters>(guest: &mut Guest<'_>, at: u32) -> Result<Option<MenuNa
 /// - 順序: メニューの名前と名前を確かめ、アイコンを尋ねてからアトムを取り、クラスを登録する
 pub struct RegisterClass<L, const EX: bool>(PhantomData<L>);
 
+/// RegisterClassA・W (WNDCLASS)。
+pub type RegisterPlain<L> = RegisterClass<L, false>;
+/// RegisterClassExA・W (WNDCLASSEX)。
+pub type RegisterEx<L> = RegisterClass<L, true>;
+
 impl<L: Letters, const EX: bool> Operation for RegisterClass<L, EX> {
     type Args = (WndClassIn,);
     type State<'a> = Registering<'a>;

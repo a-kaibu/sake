@@ -129,6 +129,11 @@ impl View<'_> {
 /// - 後: 見つければ構造体を書いてアトムを返し最後のエラーは変えない。無ければ書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 @test(a_found_class_is_described) @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests wideclass::the_default_host_matches_windows) @test(sake::guests noclass::the_default_host_matches_windows)
 pub struct GetClassInfoWide<const EX: bool>(PhantomData<()>);
 
+/// GetClassInfoW。
+pub type GetClassInfoW = GetClassInfoWide<false>;
+/// GetClassInfoExW。
+pub type GetClassInfoExW = GetClassInfoWide<true>;
+
 impl<const EX: bool> Operation for GetClassInfoWide<EX> {
     type Args = (Hinstance, Va, Va);
     type State<'a> = View<'a>;
