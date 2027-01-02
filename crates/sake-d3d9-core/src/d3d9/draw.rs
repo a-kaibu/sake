@@ -94,7 +94,13 @@ impl Plan {
         let viewport = Viewport::of(state).ok_or(Refusal::Broken)?;
         let form = state.layout().ok_or(Refusal::Broken)?.form();
         let vertex = Vertex::from_fvf(form).filter(|vertex| stride >= vertex.bytes()).ok_or(Refusal::Vertex)?;
-        let corners: SmallVec<[Corner; 6]> = vertices.chunks_exact(stride).map(|bytes| corner(bytes, vertex)).collect::<Option<_>>().ok_or(Refusal::Vertex)?;
+        let mut corners = SmallVec::<[Corner; 6]>::new();
+        let mut depths = SmallVec::<[f32; 6]>::new();
+        for bytes in vertices.chunks_exact(stride) {
+            let (corner, rhw) = corner(bytes, vertex).ok_or(Refusal::Vertex)?;
+            corners.push(corner);
+            depths.push(rhw);
+        }
         if depth == Covering::Short {
             return Err(Refusal::Depth);
         }
@@ -116,7 +122,8 @@ impl Plan {
             if state.bound(Key::Texture(0)).is_some() {
                 return Err(Refusal::Texture);
             }
-            if vertex != Vertex::Plain {
+            // 線と点は、同次座標の逆数が 1 の頂点だけを測った。
+            if vertex != Vertex::PLAIN || depths.iter().any(|rhw| *rhw != 1.0) {
                 return Err(Refusal::Vertex);
             }
             let whole = clip == Rect { left: 0, top: 0, right: target.width, bottom: target.height };
@@ -135,6 +142,7 @@ impl Plan {
             None
         };
         let shapes = Shapes::new(kind, count, |at| (at < count).then_some(at));
+        let shapes = shapes.flat(&corners, &depths, state.bound(Key::Texture(0)).is_some())?;
         Ok(Plan { point, pipeline, corners, shapes, clip, size: Size { width: u16::try_from(target.width).map_err(|_| Refusal::State)?, height: u16::try_from(target.height).map_err(|_| Refusal::State)? } })
     }
 
