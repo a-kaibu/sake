@@ -88,14 +88,31 @@ static void clear(void) {
     header.buffer_length = sizeof reset;
 }
 
-static void dump(const char *label, DWORD size) {
+/* `caps` の `at` からの 32 ビットの語。 */
+static DWORD word_at(DWORD at) {
+    return (DWORD)caps[at] | ((DWORD)caps[at + 1] << 8) | ((DWORD)caps[at + 2] << 16) | ((DWORD)caps[at + 3] << 24);
+}
+
+/* 番号と版、NUL までの名前 (その後ろは毎回変わる)、名前の後の語。`unit` は名前の一文字のバイト数。 */
+static void dump(const char *label, DWORD unit) {
+    char name[64];
     DWORD i;
-    DWORD word = 0;
+    DWORD tail = 8 + 32 * unit;
+    for (i = 0; i < 31 && caps[8 + i * unit] != 0 && caps[8 + i * unit] != 0xCC; i++) {
+        name[i] = (char)caps[8 + i * unit];
+    }
+    name[i] = 0;
     put(label);
-    for (i = 0; i < size; i += 4) {
-        word = (DWORD)caps[i] | ((DWORD)caps[i + 1] << 8) | ((DWORD)caps[i + 2] << 16) | ((DWORD)caps[i + 3] << 24);
+    put(" ");
+    put_hex(word_at(0));
+    put(" ");
+    put_hex(word_at(4));
+    put(" \"");
+    put(name);
+    put("\"");
+    for (i = tail; i < tail + 16; i += 4) {
         put(" ");
-        put_hex(word);
+        put_hex(word_at(i));
     }
     put("\r\n");
 }
@@ -116,16 +133,16 @@ static void devices(void) {
         fill();
         line("caps.a.id", ids[i]);
         line("  result", midiOutGetDevCapsA(ids[i], caps, 52));
-        dump("  bytes", 56);
+        dump("  caps", 1);
         fill();
         line("  wide", midiOutGetDevCapsW(ids[i], caps, 84));
-        dump("  bytes", 88);
+        dump("  caps", 2);
     }
     for (i = 0; i < 5; i++) {
         fill();
         line("caps.a.size", sizes[i]);
         line("  result", midiOutGetDevCapsA(0, caps, sizes[i]));
-        dump("  bytes", 56);
+        dump("  caps", 1);
     }
     line("caps.null", midiOutGetDevCapsA(0, NULL, 52));
     line("caps.bad.null", midiOutGetDevCapsA(9, NULL, 52));
