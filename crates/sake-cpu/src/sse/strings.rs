@@ -50,7 +50,10 @@ impl Control {
     /// - 後: 初めの 0 の欄の番号か、欄の数 @test(string_comparisons_match_the_definitions)
     #[must_use]
     pub fn terminated(self, value: u128) -> Text {
-        let length = (0..self.elements()).take_while(|index| lane(value, self.lane(), *index) != 0).fold(0_u32, |length, _| length.wrapping_add(1));
+        let mut length = 0;
+        while length < self.elements() && lane(value, self.lane(), length) != 0 {
+            length = length.wrapping_add(1);
+        }
         Text { value, length }
     }
 
@@ -141,6 +144,12 @@ impl Control {
         if self.0 & 0x40 == 0 {
             return u128::from(result);
         }
-        (0..self.elements()).filter(|at| result.unbounded_shr(*at) & 1 != 0).fold(0, |all, at| with_lane(all, self.lane(), at, u64::MAX))
+        let mut all = 0;
+        for at in 0..self.elements() {
+            if result.unbounded_shr(at) & 1 != 0 {
+                all = with_lane(all, self.lane(), at, u64::MAX);
+            }
+        }
+        all
     }
 }
