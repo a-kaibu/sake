@@ -190,3 +190,5 @@ EventWriteTransfer@28
 EventWriteEx@40
 EventWriteString@24
 EventActivityIdControl@8
+ConvertStringSecurityDescriptorToSecurityDescriptorA@16
+ConvertStringSecurityDescriptorToSecurityDescriptorW@16
