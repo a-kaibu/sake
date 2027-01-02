@@ -88,13 +88,45 @@ pub const fn deferred(message: u32) -> bool {
 }
 
 /// 見える一覧が、絵の変わるメッセージのうち描き直せるもの: WM_SETREDRAW、WM_KEYDOWN、WM_KEYUP、WM_CHAR、LVM_SETITEMA、LVM_INSERTITEMA、
-/// LVM_DELETEALLITEMS、LVM_SETITEMSTATE、LVM_SETITEMTEXTA、LVM_SETITEMW、LVM_INSERTITEMW、LVM_SETITEMTEXTW。
+/// LVM_DELETEALLITEMS、LVM_SETITEMSTATE、LVM_SETITEMTEXTA、LVM_SETITEMW、LVM_INSERTITEMW、LVM_SETITEMTEXTW、LVM_ENSUREVISIBLE ([`ListView::ensure`])。
 ///
 /// # 契約
 /// - 後: 上のメッセージは真 @test(a_repainted_message_is_not_one_that_keeps_the_picture)
 #[must_use]
 pub const fn repaints(message: u32) -> bool {
-    matches!(message, 0x000B | 0x0100..=0x0102 | 0x1006 | 0x1007 | 0x1009 | 0x102B | 0x102E | 0x104C | 0x104D | 0x1074)
+    matches!(message, 0x000B | 0x0100..=0x0102 | 0x1006 | 0x1007 | 0x1009 | 0x1013 | 0x102B | 0x102E | 0x104C | 0x104D | 0x1074)
+}
+
+/// LVM_ENSUREVISIBLE の問い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ensuring {
+    /// 項目の番号。
+    pub item: u32,
+    /// クライアントの高さ。
+    pub height: u32,
+    /// 一覧が画面に出ているか。
+    pub visible: bool,
+}
+
+impl ListView {
+    /// 項目が見えるように先頭の行を置いて真。無い項目は何も変えず偽。画面に出して描き直している一覧は、動かさなくて済む項目なら
+    /// 何も描き直さない (guest/listensure.golden)。
+    ///
+    /// # 契約
+    /// - 拒む: 画面に出して描き直している一覧の先頭の行を動かすものは `VisibleControlRepaint`
+    /// - 後: 項目が見える先頭の行 @test(a_shown_list_never_scrolls)
+    pub fn ensure(&mut self, Ensuring { item, height, visible }: Ensuring) -> Result<bool, User32Case> {
+        if self.row(item).is_none() {
+            return Ok(false);
+        }
+        let view = self.view(height);
+        let top = view.shown(item);
+        if visible && self.redraw == Redraw::On && top != view.top {
+            return Err(User32Case::VisibleControlRepaint);
+        }
+        self.top = Some(top);
+        Ok(true)
+    }
 }
 
 /// 項目の状態が `before` から `after` に変わって古くなる所。

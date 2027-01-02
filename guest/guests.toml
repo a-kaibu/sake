@@ -6287,6 +6287,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "listensure"
+about = "画面に出した SysListView32 の動かさなくて済む LVM_ENSUREVISIBLE が何を描き直すかを問うゲスト (`guest/listensure.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listredraw"
 about = "画面に出した SysListView32 の WM_SETREDRAW で描き直しを止めて戻す動きを問うゲスト (`guest/listredraw.c`、7-Zip File Manager)。"
 golden = true

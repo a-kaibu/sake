@@ -169,6 +169,10 @@ WM_PAINT の wParam にメモリの DC を渡して描いた画素。16x16 の�
 - 番号が項目の数以上の LVM_GETITEMRECT は何も書かず FALSE。
 - 画面に出した一覧の列を足すか消すと、見出しは全体を描き直す。
 
+## 画面に出した SysListView32 の LVM_ENSUREVISIBLE (guest/listensure.golden、CI の windows-2025、2027-01-02)
+
+- 全体が見えている項目は TRUE、無い項目 (-1 を含む) は FALSE。どちらも何も描き直さず、待っている更新の領域はそのまま。
+
 ## SysListView32 の項目の像の番号 (guest/listicon.golden)
 
 - 像の番号を持たずに足した項目は 0。I_IMAGECALLBACK の項目は、LVM_GETITEM のたびに LVN_GETDISPINFO (LVIF_IMAGE) で親に問い、答えは覚えない。文字も親に問う項目は一度の知らせ (mask 3) で両方を問う。
