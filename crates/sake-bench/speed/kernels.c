@@ -94,6 +94,7 @@ int main(int argc, char **argv) {
         qsort(times, 5, sizeof *times, order);
         printf("%s %.1f %.1f %.1f n=%ld\n", kernels[i].name, times[2], times[0], times[4], n);
         fflush(stdout);
+        unlink("speed.tmp");
     }
     return 0;
 }
