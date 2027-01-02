@@ -1446,6 +1446,7 @@ dependencies = [
  "sake-meter",
  "sake-num",
  "sake-ole32-core",
+ "sake-opengl32",
  "sake-ordered",
  "sake-pe",
  "sake-raster",

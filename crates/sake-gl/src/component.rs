@@ -6,6 +6,10 @@ use crate::number::narrow;
 const SHORT_SCALE: f32 = 1.0 / 65535.0;
 /// 32 ビットの整数の倍率 (2 の -32 乗より 4 ulp 大きい)。
 pub(crate) const INT_SCALE: f32 = f32::from_bits(0x2f80_0004);
+/// 8 ビットの汎用の属性の倍率 (単精度の 1/255)。
+const BYTE_SCALE: f32 = 1.0 / 255.0;
+/// 32 ビットの符号付きの汎用の属性の倍率 (2^-32)。
+const TWO_TO_MINUS_32: f32 = f32::from_bits(0x2f80_0000);
 
 /// ゲストの渡す成分の型。
 pub trait Component: Copy {
@@ -31,6 +35,14 @@ pub trait Component: Copy {
         self.color()
     }
 
+    /// `glVertexAttrib4N*v` の成分。
+    ///
+    /// # 契約
+    /// - 後: 8 ビットの符号付きは単精度の積、32 ビットの符号付きは単精度にした値の 2c+1 に 2^-32 を掛けた値、符号の無いものは 2^32-1 で割った値、ほかは色と同じ @test(components_are_scaled_as_measured)
+    fn attribute(self) -> f32 {
+        self.color()
+    }
+
     /// 倍率を掛けない値。
     ///
     /// # 契約
@@ -41,6 +53,10 @@ pub trait Component: Copy {
 impl Component for i8 {
     fn color(self) -> f32 {
         narrow((2.0 * f64::from(self) + 1.0) / 255.0)
+    }
+
+    fn attribute(self) -> f32 {
+        (2.0 * f32::from(self) + 1.0) * BYTE_SCALE
     }
 
     fn unit(self) -> f32 {
@@ -95,6 +111,10 @@ impl Component for i32 {
         narrow(2.0 * f64::from(self.number()) + 1.0) * INT_SCALE
     }
 
+    fn attribute(self) -> f32 {
+        (2.0 * self.number() + 1.0) * TWO_TO_MINUS_32
+    }
+
     fn unit(self) -> f32 {
         narrow((f64::from(self) / f64::from(i32::MAX)).max(-1.0))
     }
@@ -107,6 +127,10 @@ impl Component for i32 {
 impl Component for u32 {
     fn color(self) -> f32 {
         narrow(f64::from(self)) * INT_SCALE
+    }
+
+    fn attribute(self) -> f32 {
+        narrow(f64::from(self) / f64::from(u32::MAX))
     }
 
     fn number(self) -> f32 {
@@ -226,5 +250,7 @@ mod tests {
         assert_eq!([0i8.unit(), (-128i8).unit(), 64i8.unit(), 255u8.unit()], [0.0, -1.0, (64.0f64 / 127.0).number(), 1.0]);
         assert_eq!([i16::MIN.unit(), 163i16.unit(), i32::MIN.unit(), i32::MAX.unit()], [-1.0, (163.0f64 / 32767.0).number(), -1.0, 1.0]);
         assert_eq!([0.1f64.color(), 0.1f32.color(), 0.1f64.number(), 0.1f32.number(), 0.1f32.normal()], [0.1; 5]);
+        assert_eq!([(-16i8).attribute().to_bits(), 15i32.attribute().to_bits(), (-22i32).attribute().to_bits(), 120u32.attribute().to_bits()], [0xbdf8_f8fa, 0x31f8_0000, 0xb22c_0000, 0x32f0_0000]);
+        assert_eq!([16_777_217i32.attribute().to_bits(), (-16_777_219i32).attribute().to_bits(), 16_777_217u32.attribute().to_bits(), u32::MAX.attribute().to_bits()], [0x3c00_0000, 0xbc00_0002, 0x3b80_0001, 0x3f80_0000]);
     }
 }
