@@ -26,6 +26,7 @@ mod ptrace;
 mod seccomp;
 mod segments;
 mod signals;
+mod threads;
 mod timers;
 mod uring;
 mod x86_64;

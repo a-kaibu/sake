@@ -95,6 +95,7 @@ impl<M: Machine> Processes<M> {
     pub(super) fn over<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, disk: &mut Disk<S>, pid: u32, mut task: Task<M::Cpu>, (end, now): (End, u64)) -> Result<(), End> {
         self.mourn_siblings(&task, &end)?;
         let leader = self.dismiss(memories, &mut task)?;
+        disk.files.end_threads(sake_files::Process(pid)).map_err(broken)?;
         // (先に終わったか、ここで終わらせた長のスレッドが、受け取られるまで残る)
         let own = match (leader, task.process.departed.clone()) {
             (Some(own), _) | (None, Some(own)) => own,

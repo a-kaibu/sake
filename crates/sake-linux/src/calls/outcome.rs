@@ -14,6 +14,13 @@ pub enum Outcome {
     },
     /// 順番と CPU の呼び出しを、全てのプロセスを持つ側が行う。
     Schedule(SchedulerCall),
+    /// 同じプロセスの他のスレッドの名前を変えてから、答えを戻す。
+    Renamed {
+        /// 名前を変えるスレッドと、新しい名前。
+        renaming: Renaming,
+        /// 戻す答え。
+        value: u64,
+    },
     /// 答えをレジスタへ戻して続ける。失敗なら errno の負の数。
     Answer(u64),
     /// プロセスが終わる。値は終了コード。
@@ -51,6 +58,25 @@ pub enum Outcome {
     Told(ToldRead),
     /// 機械全体の様子 (sysinfo) を、番地に書く。全てのプロセスを知る側が答える。
     System(u64),
+}
+
+impl Outcome {
+    /// 他のスレッドの名前の付け替えがあれば、答えに添える。
+    pub(super) fn renaming(self, renamed: Option<Renaming>) -> Outcome {
+        match (renamed, self) {
+            (Some(renaming), Outcome::Answer(value)) => Outcome::Renamed { renaming, value },
+            (Some(_) | None, outcome) => outcome,
+        }
+    }
+}
+
+/// スレッドの名前の付け替え。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Renaming {
+    /// スレッドの番号。
+    pub thread: u32,
+    /// 新しい名前。
+    pub name: Vec<u8>,
 }
 
 /// `/proc` の、内容を OS の層が作るファイルの読み込み。
