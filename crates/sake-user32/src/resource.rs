@@ -1,4 +1,4 @@
-//! 資源 (user32 の `LoadImageA`・`LoadStringA/W`)。LoadImage の処理は [`sake_user32_core::iconload`]。
+//! 資源 (user32 の `LoadImageA`・`LoadStringA/W`)。LoadImage の処理は [`sake_user32_core::imageload`]。
 
 use sake_user32_core::bits::string_block;
 use sake_user32_core::loadstring::{self, LoadString, Text};
@@ -6,7 +6,7 @@ use sake_save::Save;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest as Caller, Keep};
 use core::fmt::Debug;
-use sake_user32_core::iconload::{Images, Load};
+use sake_user32_core::imageload::{ImageAsk, ImageReply, LoadImage};
 use crate::cases::User32Case;
 use sake_winapi::encoding::Encoding;
 use sake::win::ctx::Ctx;
@@ -21,8 +21,8 @@ use sake::pe::Key;
 
 /// 資源の関数。
 pub static APIS: [Api; 4] = [
-    row!(User32, "LoadImageA", narrow step(crate::icons::loading) Load<Images<false>>, crate::frame::FirstUse::UNMEASURED, loads Unmeasured),
-    row!(User32, "LoadImageW", narrow step(crate::icons::loading) Load<Images<true>>, crate::frame::FirstUse::UNMEASURED, loads Unmeasured),
+    row!(User32, "LoadImageA", step(crate::icons::loading) LoadImage<false>, crate::frame::FirstUse::UNMEASURED, loads Unmeasured),
+    row!(User32, "LoadImageW", step(crate::icons::loading) LoadImage<true>, crate::frame::FirstUse::UNMEASURED, loads Unmeasured),
     row!(User32, "LoadStringA", step(strings) LoadString<false>, crate::frame::FirstUse::BOTH),
     row!(User32, "LoadStringW", step(strings) LoadString<true>, crate::frame::FirstUse::WideString),
 ];
@@ -51,6 +51,19 @@ impl Carry<User> for Text {
 
     fn received(_: Arrived<'_>) -> Result<Option<Vec<u16>>, End> {
         Err(state("その場で済む文字列の資源の尋ねに、済んだ知らせが届いた"))
+    }
+}
+
+impl Carry<User> for ImageAsk {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<ImageReply, N>, End> {
+        Ok(match self {
+            ImageAsk::Resource(ask) => ask.carry(ctx, keep)?.map(ImageReply::Resource),
+            ImageAsk::Bitmap(ask) => ask.carry(ctx, keep)?.map(ImageReply::Bitmap),
+        })
+    }
+
+    fn received(_: Arrived<'_>) -> Result<ImageReply, End> {
+        Err(state("その場で済む画像の読み込みの頼みに、済んだ知らせが届いた"))
     }
 }
 

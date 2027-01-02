@@ -2,24 +2,24 @@
  * 資源のビットマップを旗つきで読む (user32 の LoadImageW の IMAGE_BITMAP と LR_LOADTRANSPARENT・LR_LOADMAP3DCOLORS)。
  *
  * 資源は 16×16 で、列 x の色の表の番号が x。左上と左下の画素だけは番号を変える (どちらが先頭の画素かを分ける)。各組について、
- * 読めたか、最後のエラー (前に 1234)、GetObject の幅・高さ・ビット数、上の行と下の行の画素 (GetBitmapBits の 32 ビット) を書く。
+ * 読めたか、最後のエラー (前に 1234)、上の行と下の行の画素 (メモリの DC に選んで GetPixel、右と下の外も) を書く。
  */
 #include "gdi.h"
 #include "out.h"
 
 IMPORT HANDLE WINAPI LoadImageW(HANDLE instance, const unsigned short *name, UINT type, int cx, int cy, UINT flags);
 IMPORT HANDLE WINAPI GetModuleHandleA(const char *name);
-IMPORT LONG WINAPI GetBitmapBits(HBITMAP bitmap, LONG size, LPVOID bits);
 IMPORT DWORD WINAPI GetSysColor(int index);
 
 #define MARK 1234u
 
-static DWORD pixels[256];
+IMPORT HANDLE WINAPI LoadImageA(HANDLE instance, const char *name, UINT type, int cx, int cy, UINT flags);
 
 static void show(HANDLE self, UINT id, int cx, int cy, UINT flags) {
     HBITMAP bitmap;
     DWORD error;
-    BITMAP info;
+    HDC dc;
+    HGDIOBJ old;
     int x, row;
     SetLastError(MARK);
     bitmap = (HBITMAP)LoadImageW(self, (const unsigned short *)(UINT_PTR)id, 0, cx, cy, flags);
@@ -37,23 +37,19 @@ static void show(HANDLE self, UINT id, int cx, int cy, UINT flags) {
     if (bitmap == NULL) {
         return;
     }
-    GetObjectA(bitmap, sizeof info, &info);
-    put("  width=");
-    put_hex((DWORD)info.width);
-    put(" height=");
-    put_hex((DWORD)info.height);
-    put(" bits_pixel=");
-    put_hex(info.bits_pixel);
-    put("\r\n");
-    GetBitmapBits(bitmap, (LONG)sizeof pixels, pixels);
+    dc = CreateCompatibleDC(NULL);
+    old = SelectObject(dc, bitmap);
     for (row = 0; row < 16; row += 15) {
         put("  row");
-        for (x = 0; x < 16; x++) {
+        for (x = 0; x <= 16; x++) {
             put(" ");
-            put_hex(pixels[row * 16 + x]);
+            put_hex(GetPixel(dc, x, row));
         }
         put("\r\n");
     }
+    line("  below", GetPixel(dc, 0, 16));
+    SelectObject(dc, old);
+    DeleteDC(dc);
     DeleteObject(bitmap);
 }
 
@@ -81,6 +77,9 @@ void entry(void) {
     show(self, 1, 16, 16, 0x1020);
     show(self, 99, 0, 0, 0);
     show(self, 99, 0, 0, 0x1020);
+    put("ansi ");
+    put_hex((DWORD)(LoadImageA(self, (const char *)1, 0, 0, 0, 0x1020) != NULL));
+    put("\r\n");
     put("loadmapped: end\r\n");
     ExitProcess(42);
 }
