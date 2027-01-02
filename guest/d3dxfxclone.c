@@ -348,12 +348,73 @@ static void refused(DWORD flags) {
     effect = NULL;
 }
 
+/* 引数の型ごとに、複製がどの値を持つか。 */
+typedef struct {
+    const char *name;
+    DWORD words;
+} Typed;
+
+static void each_value(const Typed *list, DWORD count) {
+    DWORD i;
+    for (i = 0; i < count; i++) {
+        values_of(list[i].name, list[i].words);
+    }
+}
+
+static void typed(const char *what, const DWORD *data, DWORD length, const Typed *list, DWORD count, DWORD technique) {
+    void *made = NULL, *errors = NULL, *first, *source;
+    D3DXHANDLE handle;
+    float one = 900;
+    DWORD i, got[40];
+    seen_count = 0;
+    put(what);
+    put(":\r\n");
+    said("D3DXCreateEffect", D3DXCreateEffect(&device, data, length, NULL, NULL, 0, NULL, &made, &errors));
+    if (made == NULL) {
+        return;
+    }
+    effect = made;
+    for (i = 0; i < count; i++) {
+        set_value(list[i].name, (float)(100 * (i + 1)), list[i].words);
+    }
+    said("SetTechnique", METHOD(effect, 58, CHOOSE)(effect, METHOD(effect, 12, TECHNIQUE_AT)(effect, technique)));
+    put("source:\r\n");
+    each_value(list, count);
+    first = clone_of("typed", effect, &device);
+    if (first == NULL) {
+        return;
+    }
+    handle = named(list[0].name);
+    source = effect;
+    effect = first;
+    put("clone:\r\n");
+    each_value(list, count);
+    line("current", METHOD(effect, 59, CURRENT_OF)(effect) == METHOD(effect, 12, TECHNIQUE_AT)(effect, technique));
+    /* 元のハンドルは、複製のどちらの値を読み書きするか。 */
+    said("SetValue by source handle", METHOD(effect, 20, VALUE_OF)(effect, handle, &one, 4));
+    got[0] = 0x22222222;
+    said("GetValue by source handle", METHOD(effect, 21, VALUE_OF)(effect, handle, got, 4));
+    words("got", got, 1);
+    values_of(list[0].name, 1);
+    effect = source;
+    values_of(list[0].name, 1);
+    released("typed source", source);
+    released("typed clone", first);
+    effect = NULL;
+}
+
 void entry(void) {
     (void)plain_font;
     (void)queried;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     page = 4;
     put("d3dxfxclone: start\r\n");
+    {
+        static const Typed MORE[] = {{"one", 1}, {"v", 16}, {"f", 3}, {"n", 2}, {"b", 1}, {"m", 18}, {"s", 12}};
+        static const Typed USAGE[] = {{"world", 16}, {"color", 4}, {"unused", 4}, {"mode", 1}, {"arr", 16}, {"st", 8}, {"flag", 1}, {"power", 1}};
+        typed("more", MORE_EFFECT, sizeof MORE_EFFECT, MORE, 7, 0);
+        typed("usage", USAGE_EFFECT, sizeof USAGE_EFFECT, USAGE, 8, 1);
+    }
     copies();
     moments();
     refused(1u << 11); /* D3DXFX_NOT_CLONEABLE */
