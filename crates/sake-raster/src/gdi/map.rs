@@ -174,13 +174,22 @@ impl Mapping {
         Size { width, height }
     }
 
+    /// ページの写像 (伸幅) が伸びも裏返しもしないか。原点と世界の変換は問わない。
+    ///
+    /// # 契約
+    /// - 後: 窓とビューポートの伸幅が同じなら真 @test(a_page_with_equal_extents_is_unscaled)
+    #[must_use]
+    pub fn page_unscaled(&self) -> bool {
+        self.window_ext == self.effective() && self.window_ext == self.for_points()
+    }
+
     /// 写像が平行移動だけなら、その量。画素ごとの丸めが無いので、どの描画もこの量を足せばよい。
     ///
     /// # 契約
     /// - 後: `Some` なら [`Mapping::to_device`] はどの点も量を足した点 @test(a_shift_is_what_the_points_do)
     #[must_use]
     pub fn shift(&self) -> Option<Point<i64>> {
-        let plain = self.world == IDENTITY && self.window_ext == self.effective() && self.window_ext == self.for_points();
+        let plain = self.world == IDENTITY && self.page_unscaled();
         plain.then(|| {
             let axis = |viewport: i32, window: i32| i64::from(viewport).saturating_sub(i64::from(window));
             Point { x: axis(self.viewport_org.0, self.window_org.0), y: axis(self.viewport_org.1, self.window_org.1) }

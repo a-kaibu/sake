@@ -880,3 +880,13 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - 幅か高さが 0 の箱は 1 画素の幅で線になる。
 - PaintRgn と FillRgn は、中空のブラシなら空でない領域に何も塗らず FALSE (GM_COMPATIBLE も同じ)。
 - FrameRect は高さが 2 に満たないと左右の辺を上の一つ下と下の一つ上の間に塗る (高さ 0 なら 2 行)。
+
+## 世界の変換で伸ばすか端数をずらした GM_ADVANCED の線と図形 (guest/gmworld.golden・guest/gmtie.golden)
+
+回転も傾けも無い世界の変換の下で、PS_NULL か 1 画素の化粧ペンで描くとき。
+
+- `Ellipse`・`RoundRect`・`Polygon`・`Polyline`・`PatBlt` は、点を 28.4 のまま写して同じ形のパスを描くのと同じ画素。
+- `Rectangle` は、対角の二点を 28.4 へ写して画素へ切り上げた角を、右と下の縁まで含む箱にする。
+- `LineTo` は、世界の変換が平行移動だけなら両端の 28.4 の座標を画素へ切り捨てる (ずらし 0.25・0.5・0.75・0.3125/0.6875・負の値)。
+  伸縮があれば 28.4 のまま引き、`StrokePath` と同じ画素。
+
