@@ -7,6 +7,7 @@ pub mod appcore;
 pub mod cabinet;
 pub mod combase;
 pub mod crypt32;
+pub mod dbghelp;
 pub mod dnsapi;
 pub mod imagehlp;
 pub mod mpr;

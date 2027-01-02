@@ -32,11 +32,11 @@ pub(super) fn load_backed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, fi
     let Some(Object::File(key)) = ctx.core().handles.get(file) else { return Err(state("写像のファイルのハンドルが無い")) };
     let open = ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
     let (token, path) = (open.token(), open.path().clone());
-    let Load { len, asked, protect, name } = load;
+    let Load { len, asked, protect, name, image } = load;
     let Some(io) = issue(ctx, Outgoing::Storage(Transfer::Read { file: token, offset: 0, len: asked }), Some(key))? else {
         return Err(unsupported(api, Kernel32Case::FileMappingOutOfResources));
     };
-    ctx.dll_mut().section_reads.insert(io, SectionRead { api: called(crate::TABLES, api)?, path: Some(path), len, asked, protect, name, writes: Vec::new() });
+    ctx.dll_mut().section_reads.insert(io, SectionRead { api: called(crate::TABLES, api)?, path: Some(path), len, asked, protect, name, image, writes: Vec::new() });
     Ok(Reply::Block(Pending::Whole { io, file: key, reader: Whole::Section, answer: None }))
 }
 
@@ -55,7 +55,13 @@ pub(crate) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, finished: Finished<'_>) -
     let Some(bytes) = whole_bytes(outcome, u64::from(read.asked), data)? else {
         return Err(unsupported(read.api.name, Kernel32Case::FileMappingReadFailed));
     };
-    let load = Load { len: read.len, asked: read.asked, protect: read.protect, name: read.name };
+    if read.image {
+        if !read.writes.is_empty() {
+            return Err(unsupported(read.api.name, Kernel32Case::UnmeasuredImageMapping));
+        }
+        return super::image::placed(ctx, read.api.name, bytes, read.path);
+    }
+    let load = Load { len: read.len, asked: read.asked, protect: read.protect, name: read.name, image: false };
     let written = std::iter::once((0, bytes)).chain(read.writes.iter().map(|(offset, data)| (*offset, data.bytes())));
     let (answer, made) = create::backed(sections(ctx), load, written).map_err(|halt| ended(read.api.name, halt))?;
     if let Some(key) = made {
