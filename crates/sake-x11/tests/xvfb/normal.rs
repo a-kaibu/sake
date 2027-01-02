@@ -25,6 +25,11 @@ impl Talk<'_> {
                 if packet[0] == 35 {
                     // 拡張の出来事: 時刻を 0 にし、出入り・焦点・ボタン・キー・動きはウィンドウの番号を付け直す。
                     packet[12..16].fill(0);
+                    // 出入りと焦点の出来事を別のバイトの順で送るとき、Xorg は決まった欄だけを写すので、
+                    // 後ろのボタンの mask は送る領域に残っていた値になる。
+                    if matches!(self.order, Order::Big) && (7..=10).contains(&self.order.u16(&packet[8..10])) {
+                        packet[72..].fill(0);
+                    }
                     if self.order.u16(&packet[8..10]) != 1 {
                         for at in [20, 24, 28] {
                             rename(&mut packet, at);
