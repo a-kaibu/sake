@@ -112,8 +112,8 @@ static void surfaces(void) {
         line("  surface refs", references(surface));
         dropped("surface.release", made);
     }
-    release_line("surface.plain", share("surface.plain", context, iid_dxgi_surface, surface, plain));
-    release_line("surface.nothing", share("surface.nothing", context, iid_dxgi_surface, surface, nothing));
+    dropped("surface.plain", share("surface.plain", context, iid_dxgi_surface, surface, plain));
+    dropped("surface.nothing", share("surface.nothing", context, iid_dxgi_surface, surface, nothing));
     share("surface.as.bitmap", context, iid_bitmap, surface, NULL);
     SLOT(CALL0, surface, D3D9_RELEASE)(surface);
     SLOT(CALL0, other, D3D9_RELEASE)(other);
