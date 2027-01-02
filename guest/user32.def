@@ -520,7 +520,4 @@ GetPointerDeviceProperties@12
 GetRawPointerDeviceData@20
 GetClipboardFormatNameW@12
 GetKeyboardLayoutNameW@4
-AllowSetForegroundWindow@4
 NotifyWinEvent@16
-SetLayeredWindowAttributes@16
-GetLayeredWindowAttributes@16

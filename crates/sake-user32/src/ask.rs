@@ -8,7 +8,8 @@ use sake::win::step::Guest;
 use crate::User;
 
 /// 関数の表。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 7] = [
+    row!(User32, "NotifyWinEvent", pure(nothing) ask::notify_win_event),
     row!(User32, "GetPointerType", pure(memory) ask::get_pointer_type),
     row!(User32, "IsImmersiveProcess", pure(nothing) ask::is_immersive_process),
     row!(User32, "IsMouseInPointerEnabled", pure(nothing) ask::is_mouse_in_pointer_enabled),
