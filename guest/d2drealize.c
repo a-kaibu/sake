@@ -11,7 +11,7 @@
 #define CONTEXT1_DRAW_REALIZATION 94
 
 static const DWORD iid_resource[4] = {0x2CD90691u, 0x11DC12E2u, 0x1100ED9Fu, 0xF955A043u};
-static const DWORD iid_realization[4] = {0xA16907D7u, 0x4801BC02u, 0xF88CE899u, 0x74F785F4u};
+static const DWORD iid_realization[4] = {0xA16907D7u, 0x4801BC02u, 0xF78CE899u, 0x74F785F4u};
 static const DWORD iid_unknown_here[4] = {0, 0, 0x000000C0u, 0x46000000u};
 
 static void *context, *texture, *screen, *brush;
@@ -89,14 +89,14 @@ static void dropped(const char *name, void *made) {
 }
 
 /* 塗る下ごしらえを、FillGeometry と並べる。 */
-static void filled(const char *name, void *shape, const DWORD *transform, DWORD antialias) {
+static void filled(const char *name, void *shape, const DWORD *transform, DWORD antialias, DWORD tolerance) {
     DWORD direct[WIDE * HIGH];
     void *realization;
     start(transform, antialias);
     SLOT(CALL3, context, TARGET_FILL_GEOMETRY)(context, (DWORD)shape, (DWORD)brush, 0);
     line("direct", end(context));
     read_back(direct);
-    realization = made_filled("filled", shape, 0x3E800000u);
+    realization = made_filled("filled", shape, tolerance);
     if (realization) {
         compared(name, realization, direct, transform, antialias);
         dropped("filled.release", realization);
@@ -104,16 +104,16 @@ static void filled(const char *name, void *shape, const DWORD *transform, DWORD 
 }
 
 /* なぞる下ごしらえを、DrawGeometry と並べる。 */
-static void stroked(const char *name, void *shape, DWORD width, void *style, const DWORD *transform) {
+static void stroked(const char *name, void *shape, DWORD width, void *style, const DWORD *transform, DWORD antialias) {
     DWORD direct[WIDE * HIGH];
     void *realization;
-    start(transform, 0);
+    start(transform, antialias);
     SLOT(CALL4, context, TARGET_DRAW_GEOMETRY)(context, (DWORD)shape, (DWORD)brush, width, (DWORD)style);
     line("direct", end(context));
     read_back(direct);
     realization = made_stroked("stroked", shape, 0x3E800000u, width, style);
     if (realization) {
-        compared(name, realization, direct, transform, 0);
+        compared(name, realization, direct, transform, antialias);
         dropped("stroked.release", realization);
     }
 }
@@ -192,19 +192,23 @@ static void pictures(void) {
     void *dot = shape_of(FACTORY_CREATE_ELLIPSE_GEOMETRY, small);
     void *path = curved();
     values(square);
-    filled("rect", square, NULL, 0);
-    filled("rect.half", offset, NULL, 0);
-    filled("rect.aliased", offset, NULL, 1);
-    filled("ellipse", ellipse, NULL, 0);
-    filled("ellipse.aliased", ellipse, NULL, 1);
-    filled("ellipse.moved", ellipse, moved, 0);
-    filled("ellipse.turned", ellipse, turned, 0);
-    filled("dot.grown", dot, grown, 0);
-    filled("path", path, NULL, 0);
-    stroked("rect.stroke", square, 0x40000000u, NULL, NULL);
-    stroked("ellipse.stroke", ellipse, 0x40000000u, NULL, NULL);
-    stroked("path.stroke", path, ONE, NULL, NULL);
-    stroked("dot.stroke.grown", dot, ONE, NULL, grown);
+    filled("rect", square, NULL, 0, 0x3E800000u);
+    filled("rect.half", offset, NULL, 0, 0x3E800000u);
+    filled("rect.half.aliased", offset, NULL, 1, 0x3E800000u);
+    filled("ellipse", ellipse, NULL, 0, 0x3E800000u);
+    filled("ellipse.aliased", ellipse, NULL, 1, 0x3E800000u);
+    filled("ellipse.moved.aliased", ellipse, moved, 1, 0x3E800000u);
+    filled("ellipse.turned.aliased", ellipse, turned, 1, 0x3E800000u);
+    filled("ellipse.coarse.aliased", ellipse, NULL, 1, 0x40800000u);
+    filled("dot.grown.aliased", dot, grown, 1, 0x3E800000u);
+    filled("dot.grown.fine.aliased", dot, grown, 1, 0x3C23D70Au);
+    filled("path.aliased", path, NULL, 1, 0x3E800000u);
+    filled("path.turned.aliased", path, turned, 1, 0x3E800000u);
+    stroked("rect.stroke", square, 0x40000000u, NULL, NULL, 0);
+    stroked("rect.stroke.aliased", offset, ONE, NULL, NULL, 1);
+    stroked("ellipse.stroke.aliased", ellipse, 0x40000000u, NULL, NULL, 1);
+    stroked("path.stroke.aliased", path, ONE, NULL, NULL, 1);
+    stroked("dot.stroke.grown.aliased", dot, ONE, NULL, grown, 1);
     dropped("path.release", path);
     dropped("dot.release", dot);
     dropped("ellipse.release", ellipse);
