@@ -187,16 +187,13 @@ impl Frame {
         Component::new((narrow, blocks), samples, (Quantizer::Chroma, [1, 1]), self.quality)
     }
 
-    /// Y・Cb・Cr の三つの面。`pixels` は青・緑・赤の画素。
-    fn colors(self, pixels: impl Iterator<Item = [u8; 3]> + Clone) -> Vec<Component> {
+    /// Y・Cb・Cr の三つの面。`pixels` は色を変えた後の画素。
+    fn colors(self, pixels: &[[u8; 3]]) -> Vec<Component> {
         let channel = |index: usize| {
-            pixels.clone().map(move |pixel| {
-                let [y, cb, cr] = converted(pixel);
-                match index {
-                    0 => y,
-                    1 => cb,
-                    _ => cr,
-                }
+            pixels.iter().map(move |&[y, cb, cr]| match index {
+                0 => y,
+                1 => cb,
+                _ => cr,
             })
         };
         vec![self.full(channel(0)), self.chroma(channel(1)), self.chroma(channel(2))]
@@ -210,10 +207,14 @@ pub(super) fn components(header: &Header, rows: &[u8]) -> Vec<Component> {
     let count = host_len(width).saturating_mul(host_len(height));
     match header.pixels {
         Pixels::Gray => vec![frame.full(rows.iter().copied())],
-        Pixels::Bgr => frame.colors(rows.as_chunks::<3>().0.iter().take(count).copied()),
+        Pixels::Bgr => {
+            let ycc: Vec<[u8; 3]> = rows.as_chunks::<3>().0.iter().take(count).map(|&pixel| converted(pixel)).collect();
+            frame.colors(&ycc)
+        }
         Pixels::Cmyk => {
             let pixels = rows.as_chunks::<4>().0.iter().take(count);
-            let mut parts = frame.colors(pixels.clone().map(|&pixel| tints(pixel)));
+            let ycc: Vec<[u8; 3]> = pixels.clone().map(|&pixel| converted(tints(pixel))).collect();
+            let mut parts = frame.colors(&ycc);
             parts.push(frame.full(pixels.map(|&[_, _, _, black]| !black)));
             parts
         }
