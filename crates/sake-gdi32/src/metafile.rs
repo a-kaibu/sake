@@ -15,6 +15,7 @@ use sake::win::step::{Arrived, Carried, Carry, Keep, Resume};
 use sake::win::{Answered, Pending, Reply, Whole, state};
 use sake_gdi32_core::metafile::bits;
 use sake_gdi32_core::metafile::calls as reads;
+use sake_gdi32_core::metafile::contents;
 use sake_gdi32_core::metafile::playing::onto;
 use sake_kernel32_core::word::Word;
 use sake_winapi::args::Hdc;
@@ -28,7 +29,7 @@ use sake_winapi::error::WinError;
 use crate::cases::Gdi32Case;
 use crate::{Gdi, Hgdi, Object, Surface};
 
-pub(crate) static APIS: [Api; 13] = [
+pub(crate) static APIS: [Api; 20] = [
     api!(Gdi32, "PlayMetaFile", narrow pure(replaying) onto::play_meta_file),
     api!(Gdi32, "SetMetaFileBitsEx", narrow pure(holding) bits::set_meta_file_bits_ex),
     api!(Gdi32, "CloseEnhMetaFile", narrow step(making) Close<true>),
@@ -37,6 +38,13 @@ pub(crate) static APIS: [Api; 13] = [
     api!(Gdi32, "CreateEnhMetaFileW", narrow step(making) CreateEnhMetaFile<true>),
     api!(Gdi32, "CreateMetaFileA", narrow step(making) CreateMetaFile<false>),
     api!(Gdi32, "CreateMetaFileW", narrow step(making) CreateMetaFile<true>),
+    api!(Gdi32, "CopyEnhMetaFileA", narrow pure(copying) contents::copy_enh_meta_file),
+    api!(Gdi32, "CopyEnhMetaFileW", narrow pure(copying) contents::copy_enh_meta_file),
+    api!(Gdi32, "CopyMetaFileW", narrow pure(copying) contents::copy_meta_file),
+    api!(Gdi32, "GetEnhMetaFileDescriptionA", narrow pure(telling) contents::get_enh_meta_file_description_a),
+    api!(Gdi32, "GetEnhMetaFileDescriptionW", narrow pure(telling) contents::get_enh_meta_file_description_w),
+    api!(Gdi32, "GetEnhMetaFilePaletteEntries", narrow pure(reading) contents::get_enh_meta_file_palette_entries),
+    api!(Gdi32, "SetEnhMetaFileBits", narrow pure(holding) contents::set_enh_meta_file_bits),
     api!(Gdi32, "DeleteEnhMetaFile", narrow step(making) Delete<true>),
     api!(Gdi32, "DeleteMetaFile", narrow step(making) Delete<false>),
     api!(Gdi32, "GetEnhMetaFileBits", narrow pure(reading) reads::get_enh_meta_file_bits),
@@ -196,6 +204,18 @@ impl Writing {
         let held = self.held.ok_or(state("書き終えていないファイルの待ちが解けた"))?;
         Ok((self.resume, [sake_save::write(&held)]))
     }
+}
+
+
+/// 説明を読む関数の借りる状態。
+fn telling<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> contents::Telling<'a> {
+    let code_page = ctx.core().code_page;
+    contents::Telling { reading: reading(ctx), code_page }
+}
+
+/// メタファイルを写す関数の借りる状態。
+fn copying<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> contents::Copying<'a> {
+    contents::Copying { shelf: ctx.layers().0 }
 }
 
 /// メタファイルを読む関数の借りる状態。
