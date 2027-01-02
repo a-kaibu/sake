@@ -140,6 +140,7 @@ proptest! {
         prop_assert_eq!(held.depth.len(), if kind.depth > 0 { count } else { 0 });
         prop_assert_eq!(held.stencil.len(), if kind.stencil > 0 { count } else { 0 });
         prop_assert_eq!(held.parameter(0x8d42), Ok(held.width));
+        prop_assert_eq!(held.colored(), width > 0 && count > 0 && kind.color != [0; 4]);
         let kept = held.clone();
         prop_assert_eq!(held.store(internal, (0, Size { width: -1, height })), Err(GlError::InvalidValue));
         prop_assert_eq!(held.store(internal, (0, Size { width, height: i32::try_from(MOST_SIDE).unwrap().saturating_add(1) })), Err(GlError::InvalidValue));

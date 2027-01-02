@@ -1,5 +1,6 @@
 //! GetTokenInformation の答え。
 
+use sake_winapi::word::Word;
 use super::{Kind, Token};
 
 /// TokenType。
@@ -33,7 +34,7 @@ pub struct Question {
     /// 管理者に上げたプロセスか。
     pub elevated: bool,
     /// 番地が 8 バイトの呼び出しか。
-    pub wide: bool,
+    pub word: Word,
 }
 
 /// GetTokenInformation の答え。
@@ -61,7 +62,7 @@ impl Token {
     ///   @kani(token_answers) @test(sake::guests imperson::the_default_host_matches_windows)
     #[must_use]
     pub const fn answer(self, question: Question) -> Option<Answer> {
-        let Question { class, length, elevated, wide } = question;
+        let Question { class, length, elevated, word } = question;
         if !matches!(class, TYPE | IMPERSONATION_LEVEL | ELEVATION_TYPE | ELEVATION | INTEGRITY_LEVEL) {
             return None;
         }
@@ -84,7 +85,7 @@ impl Token {
                 if elevated { 1 } else { 0 }
             }
             _ => {
-                let needed = Label::len(wide);
+                let needed = Label::len(word);
                 return Some(if length < needed { Answer::Short(needed) } else { Answer::Label(if elevated { HIGH } else { MEDIUM }) });
             }
         };
@@ -107,8 +108,8 @@ impl Label {
     /// # 契約
     /// - 後: 32 ビットは 20、x64 は 28 @test(sake::guests x64tokenlevel::the_default_host_matches_windows)
     #[must_use]
-    pub const fn len(wide: bool) -> u32 {
-        if wide { WIDE_LABEL_LEN } else { LABEL_LEN }
+    pub const fn len(word: Word) -> u32 {
+        if word.is_wide() { WIDE_LABEL_LEN } else { LABEL_LEN }
     }
 
     /// 書く番地と、そこに書く語。x64 は SID の番地が 8 バイトで、SID は 16 バイト目から。詰め物は書かない。
@@ -116,9 +117,9 @@ impl Label {
     /// # 契約
     /// - 後: 番地は置き場の SID の位置を指し、SID は [`Label::words`] のもの @test(sake::guests x64tokenlevel::the_default_host_matches_windows)
     #[must_use]
-    pub fn places(self, wide: bool) -> Vec<(u32, Vec<u32>)> {
+    pub fn places(self, word: Word) -> Vec<(u32, Vec<u32>)> {
         let [pointer, attributes, head, authority, level] = self.words();
-        if wide {
+        if word.is_wide() {
             vec![(self.buffer, vec![self.buffer.wrapping_add(16), 0, attributes]), (self.buffer.wrapping_add(16), vec![head, authority, level])]
         } else {
             vec![(self.buffer, vec![pointer, attributes, head, authority, level])]
@@ -151,8 +152,8 @@ impl AttributeFields {
     /// # 契約
     /// - 後: 32 ビットは 4 と 8、x64 は 8 と 16 バイト目 @test(sake::guests x64imperson::the_default_host_matches_windows) @test(sake::guests imperson::the_default_host_matches_windows)
     #[must_use]
-    pub const fn of(at: u32, wide: bool) -> Self {
-        let word = if wide { 8 } else { 4 };
+    pub const fn of(at: u32, word: Word) -> Self {
+        let word = if word.is_wide() { 8 } else { 4 };
         Self { descriptor: at.wrapping_add(word), inherit: at.wrapping_add(word).wrapping_add(word) }
     }
 }

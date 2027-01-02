@@ -11,6 +11,7 @@ pub mod storing;
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::word::Word;
 use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::codepage::{self, CodePage};
 use sake_winapi::alloc::Blocks;
@@ -35,8 +36,8 @@ pub trait Vault {
     /// 機械の ANSI コードページ。
     fn code_page(&self) -> CodePage;
 
-    /// 番地が 8 バイトのプログラムか。
-    fn is_wide(&self) -> bool;
+    /// プログラムの番地の幅。
+    fn word(&self) -> Word;
 
     /// 今の時刻 (FILETIME)。
     fn now(&mut self) -> u64;
@@ -94,7 +95,7 @@ fn text(vault: &mut dyn Vault, chars: Encoding, at: Va) -> Result<Option<Vec<u16
 
 /// 番地 `at` の、呼んだ側の番地の幅の番地。4 GiB より先は `None`。
 fn pointer(vault: &mut dyn Vault, at: Va) -> Result<Option<Va>, Halt> {
-    if vault.is_wide() {
+    if vault.word().is_wide() {
         let wide = u64::from_le_bytes(guest(vault).read(at)?);
         return Ok(u32::try_from(wide).ok().map(Va::new));
     }

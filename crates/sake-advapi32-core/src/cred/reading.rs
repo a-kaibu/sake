@@ -30,16 +30,16 @@ fn bytes(vault: &mut dyn Vault, Counted { at, size, most }: Counted) -> Result<V
 
 /// 番地 `at` の CREDENTIAL の欄。4 GiB より先を指す欄があれば `None`。
 fn header(vault: &mut dyn Vault, at: Va) -> Result<Option<Header>, Halt> {
-    let wide = vault.is_wide();
-    let bytes = guest(vault).read_vec(at, Sizes::of(wide).credential)?;
-    Ok(Header::read(&bytes, wide))
+    let word = vault.word();
+    let bytes = guest(vault).read_vec(at, Sizes::of(word).credential)?;
+    Ok(Header::read(&bytes, word))
 }
 
 /// 番地 `at` の属性の欄。4 GiB より先を指す欄があれば `None`。
 fn row(vault: &mut dyn Vault, at: Va) -> Result<Option<Row>, Halt> {
-    let wide = vault.is_wide();
-    let bytes = guest(vault).read_vec(at, Sizes::of(wide).attribute)?;
-    Ok(Row::read(&bytes, wide))
+    let word = vault.word();
+    let bytes = guest(vault).read_vec(at, Sizes::of(word).attribute)?;
+    Ok(Row::read(&bytes, word))
 }
 
 /// 番地 `at` の CREDENTIAL の中身。上限を超える数と大きさは、超えたまま置き場へ渡す。
@@ -63,7 +63,7 @@ pub(super) fn draft(vault: &mut dyn Vault, chars: Encoding, at: Va) -> Result<Op
         let keyword = text(vault, chars, Va::new(keyword))?;
         let value = bytes(vault, Counted { at: Va::new(value), size, most: MOST_VALUE })?;
         attributes.push((keyword, flags, value));
-        at = at.wrapping_add(if vault.is_wide() { 24 } else { 16 });
+        at = at.wrapping_add(if vault.word().is_wide() { 24 } else { 16 });
     }
     let alias = text(vault, chars, Va::new(alias))?;
     let user = text(vault, chars, Va::new(user))?;
@@ -137,11 +137,11 @@ pub(super) enum Shape {
 /// - 後: ブロックの番地。CredFree で返せる @test(what_is_written_is_read_back) @test(sake::guests credstore::the_default_host_matches_windows)
 pub(super) fn arranged(vault: &mut dyn Vault, list: &[Credential], shape: Shape) -> Result<u32, Halt> {
     let exhausted = || refused(Advapi32Case::HeapExhausted);
-    let sizes = Sizes::of(vault.is_wide());
+    let word = vault.word();
     let table = shape == Shape::Table;
-    let len = image(0, list, table, sizes).ok_or_else(exhausted)?.len();
+    let len = image(0, list, table, word).ok_or_else(exhausted)?.len();
     let at = block(vault, len)?;
-    let bytes = image(at, list, table, sizes).ok_or_else(exhausted)?;
+    let bytes = image(at, list, table, word).ok_or_else(exhausted)?;
     guest(vault).write(Va::new(at), &bytes)?;
     Ok(at)
 }

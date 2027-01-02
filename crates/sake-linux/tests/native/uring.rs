@@ -84,6 +84,12 @@ fn rings_receive_everything_like_linux() {
     both("ring_waitall").unwrap();
 }
 
+/// 連結の時間切れ。
+#[test]
+fn rings_guard_requests_with_link_timeouts_like_linux() {
+    both("ring_guards").unwrap();
+}
+
 /// 何度も答える要求 (時間切れと受け付け)。
 #[test]
 fn rings_answer_repeatedly_like_linux() {

@@ -1,5 +1,6 @@
 //! 矩形、角の丸い矩形などの輪郭を作る。
 
+use sake_geom::FillRule;
 use sake_num::{Absent, OrAbsent as _};
 use crate::arc::{Arc, raised_quadratic};
 use crate::cover::Edges;
@@ -92,7 +93,7 @@ impl Outline {
     /// 何も無い輪郭。
     #[must_use]
     pub const fn empty() -> Outline {
-        Outline { winding: false, kind: Kind::Path, mark: Flags::PLAIN, contours: Vec::new() }
+        Outline { rule: FillRule::Alternate, kind: Kind::Path, mark: Flags::PLAIN, contours: Vec::new() }
     }
 
     /// 点 `start` から一続きの輪郭を始める。

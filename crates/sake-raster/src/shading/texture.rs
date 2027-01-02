@@ -20,9 +20,12 @@ pub(in crate::shading) use self::mixing::Mixed;
 use self::mixing::across_from_step;
 
 mod kinds;
+mod taking;
 
-pub use self::kinds::{Octets, Reduction, Surfaces, Texels, Texture, Reach, Sampler, Wide};
-pub(in crate::shading) use self::kinds::{Blend, Stack};
+pub use self::kinds::{Octets, Surfaces, Texels, Texture, Wide};
+pub use self::taking::{Reduction, Reach, Sampler};
+pub(in crate::shading) use self::kinds::Stack;
+pub(in crate::shading) use self::taking::Blend;
 
 mod volume;
 
@@ -167,6 +170,8 @@ impl Texture {
         let picked = matches!(sampler.reduction, Reduction::Minimum | Reduction::Maximum);
         match self.texels {
             Texels::Wide(kind) => Self::mixed(bytes, sampler, at, chosen, |sheet, place| place.map(|(x, y)| sheet.wide(kind, x, y)).absent(Absent::Omitted, edge)),
+            // 整数の口を標本する命令は読まない (番地で読むだけ)。
+            Texels::Whole(element) => Self::mixed(bytes, sampler, at, chosen, |sheet, place| place.map(|(x, y)| sheet.whole(element, x, y).map(f32::from_bits)).absent(Absent::Omitted, edge)),
             Texels::Octets(octets) if picked || (octets.narrow() && !sampler.smooth(chosen)) => Self::mixed(bytes, sampler, at, chosen, |sheet, place| {
                 place.map(|(x, y)| sheet.octets(octets, x, y).map(|part| f32::from(part) / 255.0)).absent(Absent::Omitted, edge)
             }),
@@ -195,7 +200,7 @@ impl Texture {
     fn compared(&self, bytes: &[u8], sampler: &Sampler, at: Spot, chosen: Chosen, against: Against) -> Four<f32> {
         let kind = match self.texels {
             Texels::Wide(kind) => kind,
-            Texels::Octets(_) | Texels::Packed(_) => return [0.0; PARTS],
+            Texels::Octets(_) | Texels::Packed(_) | Texels::Whole(_) => return [0.0; PARTS],
         };
         let Against { compare, reference } = against;
         let reference = self.bounded(reference);
@@ -214,7 +219,7 @@ impl Texture {
         match self.texels {
             Texels::Wide(Wide::Word1 | Wide::Deep24) if reference.is_nan() => 0.0,
             Texels::Wide(Wide::Word1 | Wide::Deep24) => reference.clamp(0.0, 1.0),
-            Texels::Wide(_) | Texels::Octets(_) | Texels::Packed(_) => reference,
+            Texels::Wide(_) | Texels::Octets(_) | Texels::Packed(_) | Texels::Whole(_) => reference,
         }
     }
 

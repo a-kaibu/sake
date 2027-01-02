@@ -1,5 +1,6 @@
 //! 繋がっている所ごとの大きさ (`statfs`)。
 
+use crate::Links;
 use crate::Case;
 use crate::store::{PAGE, Store};
 use crate::table::Target;
@@ -25,6 +26,8 @@ pub enum Mounted {
     Anonymous,
     /// 名前空間の節 (nsfs)。
     Namespaces,
+    /// `/sys` (sysfs)。
+    System,
 }
 
 /// 一つの所の大きさ。塊は 4096 バイト。
@@ -53,6 +56,7 @@ impl Mounted {
             Origin::Devices => Mounted::Devices,
             Origin::Processes | Origin::Settings | Origin::Descriptors(_) | Origin::Details(_) | Origin::NamespaceLinks | Origin::Threads | Origin::Thread => Mounted::Processes,
             Origin::Namespaces => Mounted::Namespaces,
+            Origin::System => Mounted::System,
         }
     }
 }
@@ -65,7 +69,7 @@ impl<S: Store> Files<S> {
     /// - 後: `/proc` は全て 0、他は置き場所の大きさと残り @test(files_match_linux)
     /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ
     pub fn volume(&mut self, path: Path<'_>) -> Answer<Counts> {
-        let id = self.existing(path, true)?;
+        let id = self.existing(path, Links::Follow)?;
         self.counted(id)
     }
 
@@ -101,7 +105,7 @@ impl<S: Store> Files<S> {
         let Target::Node(id) = self.table.description(fd)?.target else { return Ok(false) };
         let node = self.tree.node(id)?;
         Ok(match node.body {
-            Body::File | Body::Directory(_) => !matches!(node.origin, Origin::Processes | Origin::Settings | Origin::Descriptors(_) | Origin::Details(_) | Origin::NamespaceLinks | Origin::Threads | Origin::Thread),
+            Body::File | Body::Directory(_) => !matches!(node.origin, Origin::Processes | Origin::Settings | Origin::Descriptors(_) | Origin::Details(_) | Origin::NamespaceLinks | Origin::Threads | Origin::Thread | Origin::System),
             Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(_) | Body::Namespace(_) => false,
         })
     }
@@ -110,7 +114,7 @@ impl<S: Store> Files<S> {
         let node = self.tree.node(id)?;
         let mounted = Mounted::holding(node);
         let (blocks, free) = match mounted {
-            Mounted::Processes | Mounted::Pipes | Mounted::Sockets | Mounted::Anonymous | Mounted::Namespaces => (0, 0),
+            Mounted::Processes | Mounted::Pipes | Mounted::Sockets | Mounted::Anonymous | Mounted::Namespaces | Mounted::System => (0, 0),
             Mounted::Root | Mounted::Devices | Mounted::Shared => {
                 let space = self.store.space();
                 (space.total / PAGE, space.free / PAGE)
@@ -118,7 +122,7 @@ impl<S: Store> Files<S> {
         };
         // (tmpfs の既定と同じく、持てるものの数は塊の数)
         let used = match mounted {
-            Mounted::Processes | Mounted::Pipes | Mounted::Sockets | Mounted::Anonymous | Mounted::Namespaces => 0,
+            Mounted::Processes | Mounted::Pipes | Mounted::Sockets | Mounted::Anonymous | Mounted::Namespaces | Mounted::System => 0,
             Mounted::Root | Mounted::Devices | Mounted::Shared => self.tree.count(),
         };
         Ok(Counts { mounted, blocks, free, files: blocks, free_files: blocks.saturating_sub(used) })
