@@ -1,10 +1,12 @@
 use sake_vector::blit::Composite;
-use crate::effects::Effect;
+use crate::effects::{Effect, get_input, get_input_count, set_input_count};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_vector::brush::Look;
 use sake_vector::effect::Recolor;
-use sake_winapi::args::{Bool32, Index};
+use sake_winapi::args::{Bool32, Capacity, Index};
+use sake_winapi::guest::Va;
+use sake_vector::real::Real;
 
 use super::*;
 use crate::bbrush::{BitmapBrush, Modes};
@@ -122,10 +124,21 @@ proptest! {
             }
         }
         let beyond = SetInput::start(Swapping { objects: &mut world, guest: Guest::sole(&mut memory) }, (ComObject(6), Index(index), ComObject(2), Bool32(1)));
-        prop_assert!(beyond.is_err());
+        prop_assert!(beyond.is_ok());
         for (at, refs) in &world.refs {
             prop_assert_eq!(*refs, if *at == last { 2 } else { 1 });
         }
+    }
+
+    /// NULL を置くと入力の参照を返す。
+    #[test]
+    fn a_null_input_lets_go(held in 2u32..5) {
+        let mut world = World::new();
+        let mut memory = BTreeMap::new();
+        for next in [held, 0] {
+            SetInput::start(Swapping { objects: &mut world, guest: Guest::sole(&mut memory) }, (ComObject(6), Index(0), ComObject(next), Bool32(1))).unwrap();
+        }
+        prop_assert!(world.refs.values().all(|refs| *refs == 1));
     }
 
     #[test]
@@ -137,6 +150,40 @@ proptest! {
         }
         let mut memory = BTreeMap::new();
         let given = SetInput::start(Swapping { objects: &mut world, guest: Guest::sole(&mut memory) }, (ComObject(6), Index(index), ComObject(7), Bool32(1)));
-        prop_assert_eq!(given.is_ok(), composite && index == 1);
+        prop_assert_eq!(given.is_ok(), index == u32::from(composite) && composite || index > u32::from(composite));
+    }
+}
+
+proptest! {
+    #[test]
+    fn counts_follow_the_slots(index in 0u32..4) {
+        let mut world = World::new();
+        let mut memory = BTreeMap::new();
+        for mut effect in [world.effect, Effect::Composite { mode: Composite::Xor, inputs: [0; 2] }, Effect::Flood([Real::ONE; 4])] {
+            world.effect = effect;
+            let count = get_input_count(Swapping { objects: &mut world, guest: Guest::sole(&mut memory) }, (ComObject(6),));
+            prop_assert_eq!(count, Ok(Answer::new(effect.input_count())));
+            prop_assert_eq!(effect.slot(index).is_some(), index < effect.input_count());
+        }
+    }
+
+    #[test]
+    fn only_the_current_count_is_kept(count in 0u32..8) {
+        let mut world = World::new();
+        let mut memory = BTreeMap::new();
+        let mut set = |world: &mut World| set_input_count(Swapping { objects: world, guest: Guest::sole(&mut memory) }, (ComObject(6), Capacity(count)));
+        prop_assert_eq!(set(&mut world), Ok(Answer::new(if count == 1 { 0 } else { 0x8007_0057 })));
+        world.effect = Effect::Composite { mode: Composite::Xor, inputs: [0; 2] };
+        prop_assert_eq!(set(&mut world).is_err(), count != 0 && count != 2);
+    }
+
+    #[test]
+    fn the_input_is_given_with_a_reference(held in 2u32..5, index in 0u32..3) {
+        let mut world = World::new();
+        let mut memory: BTreeMap<u32, u8> = (0x100..0x104).map(|at| (at, 0)).collect();
+        SetInput::start(Swapping { objects: &mut world, guest: Guest::sole(&mut memory) }, (ComObject(6), Index(0), ComObject(held), Bool32(1))).unwrap();
+        get_input(Swapping { objects: &mut world, guest: Guest::sole(&mut memory) }, (ComObject(6), Index(index), Va::new(0x100))).unwrap();
+        prop_assert_eq!(crate::tests::words(&mut memory, 0x100, 1), vec![if index == 0 { held } else { 0 }]);
+        prop_assert_eq!(world.refs.get(&held).copied(), Some(if index == 0 { 3 } else { 2 }));
     }
 }

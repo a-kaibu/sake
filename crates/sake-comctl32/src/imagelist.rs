@@ -21,7 +21,7 @@ use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake_comctl32_core::layout::next_list;
 pub(super) use sake_comctl32_core::imagelist::List;
-use sake_comctl32_core::imagelist::drawing::{Draw, DrawEx};
+use sake_comctl32_core::imagelist::drawing::{Draw, DrawEx, DrawIndirect};
 use sake_comctl32_core::imagelist::extract::GetIcon;
 use sake_comctl32_core::imagelist::icons::ReplaceIcon;
 use sake_comctl32_core::imagelist::loading::LoadImage;
@@ -38,13 +38,14 @@ use crate::cases::Comctl32Case;
 use crate::{Comctl32, needs};
 
 /// 画像の並びの関数。
-pub static APIS: [Api; 21] = [
+pub static APIS: [Api; 22] = [
     api!(Comctl32, "ImageList_Add", step(lists) Making<Add>),
     api!(Comctl32, "ImageList_AddMasked", step(lists) Making<AddMasked>),
     api!(Comctl32, "ImageList_Create", step(lists) Making<Create>),
     api!(Comctl32, "ImageList_Destroy", step(lists) Destroy),
     api!(Comctl32, "ImageList_Draw", step(lists) Draw),
     api!(Comctl32, "ImageList_DrawEx", step(lists) DrawEx),
+    api!(Comctl32, "ImageList_DrawIndirect", step(lists) DrawIndirect),
     api!(Comctl32, "ImageList_GetBkColor", pure(lists) get_bk_color),
     api!(Comctl32, "ImageList_GetIcon", step(lists) GetIcon),
     api!(Comctl32, "ImageList_GetIconSize", pure(lists) get_icon_size),

@@ -4,10 +4,12 @@ use sake_gdi32_core::dc::Hgdi;
 use sake_gdi32_core::strip::{Grain, Place, Stamp};
 use sake_gdi32_core::surface::{Depth, Rgb};
 use sake_geom::{Point, Size};
+use sake_num::{Absent, OrAbsent};
 use sake_winapi::step::Halt;
 
 use super::picture::{Made, Picture, blended, kept, positive};
-use super::{BLEND, CLR_DEFAULT, IMAGE, Job, MASK, Paint, TRANSPARENT, Way, back_of, way_of};
+use super::indirect::{ROP, transfer_of};
+use super::{BLEND, CLR_DEFAULT, IMAGE, Job, MASK, Paint, TRANSPARENT, Way, back_of, shifted, way_of};
 use crate::imagelist::ink::{Bitmap, Cmd, Edit, Script, Strips, Survey, Target};
 use crate::cases::Comctl32Case;
 use crate::imagelist::making::tint;
@@ -37,6 +39,22 @@ pub(super) struct Drawn {
     pub rebench: bool,
 }
 
+/// `flag` の描き方で帯を描く先へ出すときの写し方: ILD_ROP と `flag` があれば dwRop、他はそのまま写す。
+fn transfer(job: &Job, flag: u32) -> Stamp {
+    if job.style & ROP == 0 || job.style & flag == 0 {
+        return Stamp::Copy;
+    }
+    transfer_of(job.rop).absent(Absent::Unset, Stamp::Copy)
+}
+
+/// 描く範囲 `area` のマスクの白い画素を黒くする手順。画像の枠の外の画素も黒くし、戻すのは画像の枠だけ
+/// (Windows 実機 guest/drawindirect.golden)。
+fn blacken(script: &mut Script, strips: Strips, area: Place) {
+    if let Some(mask) = strips.mask {
+        script.push(Cmd::Tint { bitmap: strips.image, mask, place: area, color: under(CLR_NONE) });
+    }
+}
+
 /// 写しの左上からを、`drawn` の描く先と大きさで `onto` に描き、写しを消す手順。
 fn show(script: &mut Script, onto: u32, canvas: Bitmap, drawn: Place, stamp: Stamp) {
     script.push(Cmd::Stamp { onto: Target::Dc(onto), source: Target::Bitmap(canvas), place: Place { from: sake_geom::Point { x: 0, y: 0 }, ..drawn }, stamp });
@@ -62,8 +80,8 @@ fn veiled(script: &mut Script, picture: Picture, (mask, ground): (Hgdi, Option<&
 
 impl Plan<'_> {
     /// 画像のマスクの写しを、帯の中の横と縦の和が奇数の画素を白くして、終わりの画像の次の枠に作る手順。答えはその枠の左上。
-    fn screened(&self, script: &mut Script, mask: Hgdi) -> sake_geom::Point<i32> {
-        let (from, _) = frame(self.job.index, self.list.size);
+    fn screened(&self, script: &mut Script, mask: Hgdi) -> Point<i32> {
+        let from = self.job.corner(self.list);
         let (to, _) = frame(self.list.count, self.list.size);
         let size = kept(self.survey.mask, from, self.size);
         let mask = Bitmap::Held(mask);
@@ -75,7 +93,7 @@ impl Plan<'_> {
     /// [`way_of`] の描き方で描く手順。
     pub(super) fn draw(&self) -> Result<Drawn, Halt> {
         let Self { list, job, survey, .. } = *self;
-        let (cell, _) = frame(job.index, list.size);
+        let cell = job.corner(list);
         let back = back_of(list, job);
         let fore = if job.fore == CLR_DEFAULT { survey.highlight } else { job.fore };
         let masked = list.mask.is_some();
@@ -110,10 +128,11 @@ impl Plan<'_> {
             return Err(Halt::Refused(Comctl32Case::OverlayImage.into()));
         }
         let shown = if overlay.image < list.count { overlay.image } else { 0 };
-        let (from, _) = frame(shown, list.size);
+        let (corner, _) = frame(shown, list.size);
         let offset = Point { x: at.x.cast_signed(), y: at.y.cast_signed() };
-        let moved = |at: Point<i32>| Point { x: at.x.saturating_add(offset.x), y: at.y.saturating_add(offset.y) };
-        let place = Place { to: moved(job.at), size: Size { width: size.width.cast_signed(), height: size.height.cast_signed() }, from: moved(from) };
+        // 重ねも画像の中の同じ左上からで、大きさは描く大きさによらない (Windows 実機 guest/drawindirect.golden)。
+        let from = shifted(shifted(corner, job.from), offset);
+        let place = Place { to: shifted(job.at, offset), size: Size { width: size.width.cast_signed(), height: size.height.cast_signed() }, from };
         let onto = Target::Dc(job.dc);
         let strip = Target::Bitmap(Bitmap::Held(list.image));
         let stencil = Target::Bitmap(Bitmap::Held(mask));
@@ -127,7 +146,7 @@ impl Plan<'_> {
             let tinted = list.background != CLR_NONE;
             let strips = Strips::of(list);
             if tinted {
-                tint(script, list, strips, shown, under(CLR_NONE));
+                blacken(script, strips, Place { to: place.from, size: place.size, from: place.from });
             }
             script.push(Cmd::Stamp { onto, source: stencil, place, stamp: Stamp::And });
             script.push(Cmd::Stamp { onto, source: strip, place, stamp: Stamp::Or });
@@ -141,7 +160,7 @@ impl Plan<'_> {
     /// 用意した画像を描く先へ出す手順。作業用のビットマップに大きさを入れるなら真。
     fn put(&self, script: &mut Script, way: Way, picture: Picture, sieved: bool, through: bool) -> bool {
         let Self { list, job, size, survey, .. } = *self;
-        let (cell, _) = frame(job.index, list.size);
+        let cell = job.corner(list);
         let onto = Target::Dc(job.dc);
         let source = Target::Bitmap(picture.bitmap);
         let drawn = Place { to: job.at, size, from: picture.at };
@@ -157,17 +176,20 @@ impl Plan<'_> {
                     let canvas = canvas_of(script, picture, None, size);
                     show(script, job.dc, canvas, drawn, Stamp::Copy);
                 } else {
-                    stamped(script, source, drawn, Stamp::Copy);
+                    stamped(script, source, drawn, transfer(job, IMAGE));
                 }
             }
             Way::MaskCopy(mask) => stamped(script, Target::Bitmap(Bitmap::Held(mask)), veil, Stamp::Copy),
-            Way::MaskOnly(mask) => stamped(script, Target::Bitmap(Bitmap::Held(mask)), veil, Stamp::And),
+            Way::MaskOnly(mask) => {
+                let stamp = if job.style & ROP == 0 { Stamp::And } else { transfer(job, MASK) };
+                stamped(script, Target::Bitmap(Bitmap::Held(mask)), veil, stamp);
+            }
             Way::Clear(mask) => match picture.made {
                 Made::Strip | Made::Speckled => {
                     let tinted = list.background != CLR_NONE && picture.made == Made::Strip;
                     let strips = Strips::of(list);
                     if tinted {
-                        tint(script, list, strips, job.index, under(CLR_NONE));
+                        blacken(script, strips, Place { to: cell, size, from: cell });
                     }
                     stamped(script, Target::Bitmap(Bitmap::Held(mask)), veil, Stamp::And);
                     if sieved {

@@ -71,7 +71,7 @@ pub(super) fn positive(Size { width, height }: Size<i32>) -> Size<u32> {
 /// ビットマップを作り直した (`fresh`) ときだけ枠を黒にする)。
 fn spared(script: &mut Script, plan: &Plan<'_>, fore: u32) -> Picture {
     let Plan { list, job, size, survey, fresh } = *plan;
-    let (from, _) = frame(job.index, list.size);
+    let from = job.corner(list);
     let (to, _) = frame(list.count, list.size);
     let fits = [from, to].into_iter().all(|at| holds(at, size, survey.image));
     let image = Bitmap::Held(list.image);
@@ -93,7 +93,7 @@ fn spared(script: &mut Script, plan: &Plan<'_>, fore: u32) -> Picture {
 /// 一度も混ぜていない色表と帯の外は黒。
 fn tabled(script: &mut Script, plan: &Plan<'_>, blend: Option<Blend>) -> Picture {
     let Plan { list, job, size, survey, .. } = *plan;
-    let (from, _) = frame(job.index, list.size);
+    let from = job.corner(list);
     let bitmap = script.make(Grain::Screen, positive(size));
     if let Some(Blend { fore, share }) = blend {
         let part = Place { to: Point { x: 0, y: 0 }, size: kept(survey.image, from, size), from };
@@ -115,7 +115,7 @@ pub(super) fn blended(script: &mut Script, plan: &Plan<'_>, fore: u32) -> Result
         }
         Grain::Section(Depth::Indexed1 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32) | Grain::Screen | Grain::Mono => {}
     }
-    let (from, _) = frame(job.index, list.size);
+    let from = job.corner(list);
     // 前の色が無ければ、並びの背景の色 (無ければ黒) を置く。
     let color = under(if fore == CLR_NONE { list.background } else { fore });
     let into = script.make(list.grain, positive(size));

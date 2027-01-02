@@ -28,11 +28,13 @@ use crate::imagelist::{List, Lists};
 use crate::layout::{Bench, frame};
 use crate::pixels::{CLR_NONE, under};
 
+mod indirect;
 mod picture;
 mod plan;
 #[cfg(test)]
 mod tests;
 
+pub use indirect::DrawIndirect;
 pub use picture::blend_kept;
 
 /// 並びの背景の色・選んだ項目の色を使う印。
@@ -120,14 +122,18 @@ pub struct Job {
     pub dc: u32,
     /// 描く先の左上。
     pub at: sake_geom::Point<i32>,
-    /// 描く大きさ (0 なら画像の大きさ)。
+    /// 描く大きさ (0 なら画像の左上からの残り)。
     pub size: sake_geom::Size<u32>,
+    /// 描き始める、画像の中の左上。
+    pub from: sake_geom::Point<i32>,
     /// 背景の色。
     pub back: u32,
     /// 前の色。
     pub fore: u32,
     /// ILD_* の印。
     pub style: u32,
+    /// ILD_ROP の転送の方法 (ROP3)。
+    pub rop: u32,
 }
 
 /// 描く先の DC とその中の左上。
@@ -140,10 +146,16 @@ pub struct Spot {
 }
 
 impl Job {
+    /// 描き始める、帯の中の左上。
+    fn corner(&self, list: &List) -> sake_geom::Point<i32> {
+        let (at, _) = frame(self.index, list.size);
+        shifted(at, self.from)
+    }
+
     /// 背景の色を使わずに、画像を DC の `at` に描く頼み。
     #[must_use]
     pub const fn clear(index: u32, Spot { dc, at }: Spot) -> Self {
-        Self { index, dc, at, size: sake_geom::Size { width: 0, height: 0 }, back: CLR_NONE, fore: CLR_DEFAULT, style: TRANSPARENT }
+        Self { index, dc, at, size: sake_geom::Size { width: 0, height: 0 }, from: sake_geom::Point { x: 0, y: 0 }, back: CLR_NONE, fore: CLR_DEFAULT, style: TRANSPARENT, rop: 0 }
     }
 }
 
@@ -161,11 +173,16 @@ const fn broken(what: &'static str) -> Halt {
     Halt::Broken(Broken::State(what))
 }
 
+/// `at` から `by` だけ動かした点 (端で止まる)。
+const fn shifted(at: sake_geom::Point<i32>, by: sake_geom::Point<i32>) -> sake_geom::Point<i32> {
+    sake_geom::Point { x: at.x.saturating_add(by.x), y: at.y.saturating_add(by.y) }
+}
+
 /// 並び `list` の描く大きさ。
 fn extent(list: &List, job: &Job) -> sake_geom::Size<i32> {
     let (_, whole) = frame(job.index, list.size);
-    let side = |asked: u32, own: i32| if asked == 0 { own } else { asked.cast_signed() };
-    sake_geom::Size { width: side(job.size.width, whole.width), height: side(job.size.height, whole.height) }
+    let side = |asked: u32, own: i32, cut: i32| if asked == 0 { own.saturating_sub(cut) } else { asked.cast_signed() };
+    sake_geom::Size { width: side(job.size.width, whole.width, job.from.x), height: side(job.size.height, whole.height, job.from.y) }
 }
 
 /// 背景の色。
@@ -242,7 +259,7 @@ impl Operation for Draw {
     type Next = Next;
 
     fn start(state: Lists<'_>, (list, index, dc, x, y, style): Self::Args) -> Result<Step<Request, Next>, Halt> {
-        let job = Job { index: index.0, dc: dc.0, at: sake_geom::Point { x: x.0, y: y.0 }, size: sake_geom::Size { width: 0, height: 0 }, back: CLR_DEFAULT, fore: CLR_DEFAULT, style: style.0 };
+        let job = Job { index: index.0, dc: dc.0, at: sake_geom::Point { x: x.0, y: y.0 }, size: sake_geom::Size { width: 0, height: 0 }, from: sake_geom::Point { x: 0, y: 0 }, back: CLR_DEFAULT, fore: CLR_DEFAULT, style: style.0, rop: 0 };
         begin(&state, "ImageList_Draw", list, job)
     }
 
@@ -264,7 +281,7 @@ impl Operation for DrawEx {
 
     fn start(state: Lists<'_>, (list, index, dc, x, y, width, height, back, fore, style): Self::Args) -> Result<Step<Request, Next>, Halt> {
         let size = sake_geom::Size { width: width.0.cast_unsigned(), height: height.0.cast_unsigned() };
-        let job = Job { index: index.0, dc: dc.0, at: sake_geom::Point { x: x.0, y: y.0 }, size, back: back.0, fore: fore.0, style: style.0 };
+        let job = Job { index: index.0, dc: dc.0, at: sake_geom::Point { x: x.0, y: y.0 }, size, from: sake_geom::Point { x: 0, y: 0 }, back: back.0, fore: fore.0, style: style.0, rop: 0 };
         begin(&state, "ImageList_DrawEx", list, job)
     }
 

@@ -65,6 +65,8 @@ pub enum Refusal {
     TooLong,
     /// 名前に使えないバイトの並び (`EILSEQ`)。
     IllegalSequence,
+    /// 読み取り専用の所への書き換え (`EROFS`)。
+    ReadOnly,
     /// 使われている (`EBUSY`)。
     Busy,
     /// 位置か大きさが表せない (`EOVERFLOW`)。

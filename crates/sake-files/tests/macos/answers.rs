@@ -13,6 +13,7 @@ pub(super) fn errno(refusal: Refusal) -> u8 {
         Refusal::Denied => 13,
         Refusal::Exists => 17,
         Refusal::Busy => 16,
+        Refusal::ReadOnly => 30,
         Refusal::CrossDevice => 18,
         Refusal::NotDirectory => 20,
         Refusal::IsDirectory => 21,

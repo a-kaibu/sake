@@ -24,6 +24,8 @@ const AND: u8 = 0x88;
 const OR: u8 = 0xEE;
 /// 転送元を反転したものとの論理積の ROP3 の番号 (DSna)。
 const WITHOUT: u8 = 0x22;
+/// 転送先と転送元の排他的論理和の ROP3 の番号 (SRCINVERT)。
+const XOR: u8 = 0x66;
 /// 32 ビットの画素の上の 8 ビット。
 const TOP: u32 = 0xFF00_0000;
 
@@ -43,6 +45,7 @@ const fn code(stamp: Stamp) -> u8 {
         Stamp::And => AND,
         Stamp::Or => OR,
         Stamp::Without => WITHOUT,
+        Stamp::Xor => XOR,
     }
 }
 
