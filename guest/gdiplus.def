@@ -438,3 +438,5 @@ GdipGetPenDashOffset@8
 GdipGetImageRawFormat@8
 GdipGetDpiX@8
 GdipGetDpiY@8
+GdipCloneBitmapAreaI@28
+GdipCloneBitmapArea@28

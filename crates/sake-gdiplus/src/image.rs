@@ -18,7 +18,7 @@ use crate::Gdiplus;
 
 use sake::win::step::Guest;
 use sake_gdiplus_core::image::rotate;
-use sake_gdiplus_core::image::{calls, create, pixel as image_pixel, raw};
+use sake_gdiplus_core::image::{area, calls, create, pixel as image_pixel, raw};
 
 
 /// 絵の関数が借りる状態。
@@ -31,8 +31,10 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
 }
 
 /// 絵の関数。
-pub static APIS: [Api; 17] = [
+pub static APIS: [Api; 19] = [
     api!(Gdiplus, "GdipBitmapSetResolution", narrow pure(view) calls::set_resolution),
+    api!(Gdiplus, "GdipCloneBitmapArea", narrow step(view) area::CloneArea),
+    api!(Gdiplus, "GdipCloneBitmapAreaI", narrow step(view) area::CloneAreaI),
     api!(Gdiplus, "GdipCloneImage", narrow pure(view) calls::clone_image),
     api!(Gdiplus, "GdipCreateBitmapFromScan0", narrow step(view) create::Create),
     api!(Gdiplus, "GdipDisposeImage", narrow step(view) create::Dispose),

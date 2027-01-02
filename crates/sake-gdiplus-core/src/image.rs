@@ -1,5 +1,6 @@
 //! 絵の処理と状態。
 
+pub mod area;
 pub mod calls;
 pub mod create;
 pub mod file;

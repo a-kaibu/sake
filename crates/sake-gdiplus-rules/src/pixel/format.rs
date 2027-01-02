@@ -122,6 +122,15 @@ impl PixelFormat {
         matches!(self, PixelFormat::Index1 | PixelFormat::Index4 | PixelFormat::Index8)
     }
 
+    /// `GdipCloneBitmapArea` がこの形式の絵を形式 `to` へ写せるか。
+    ///
+    /// # 契約
+    /// - 後: 16 ビットの灰色と他の形式の間は写せない (guest/gdipcba.golden) @proptest(sake_gdiplus_rules::pixel::area::tests::only_gray_stays_gray)
+    #[must_use]
+    pub const fn converts_to(self, to: PixelFormat) -> bool {
+        matches!(self, PixelFormat::Gray16) == matches!(to, PixelFormat::Gray16)
+    }
+
     /// 絵の印 (`ImageFlags`)。
     ///
     /// # 契約
