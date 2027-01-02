@@ -12,7 +12,7 @@ use crate::calls::{SchedulerCall, Service};
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::Failure;
-use crate::run::{IOPRIO_WHO_USER, PRIO_USER};
+use crate::run::scheduling::{IOPRIO_WHO_USER, PRIO_USER};
 
 /// どのスレッドにも振らない番号 (番号は小さい方から順に振る)。
 const NOBODY: u32 = i32::MAX.cast_unsigned();
