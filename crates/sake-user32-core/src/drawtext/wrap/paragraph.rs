@@ -24,6 +24,8 @@ pub enum Item {
         letter: u16,
         /// 幅。
         width: i32,
+        /// 次の字との詰め幅。
+        kern: i32,
         /// 折り返しから見た種類。
         class: Class,
     },
@@ -36,7 +38,7 @@ const fn sides(item: Item) -> (Option<Glyph>, Laid) {
         Item::Break => (Some(Glyph::Break), Laid::Break),
         Item::Tab => (Some(Glyph::Tab), Laid::Tab),
         Item::Mark => (None, Laid::Mark),
-        Item::Letter { letter, width, class } => (Some(Glyph::Letter(width, class)), Laid::Letter { letter, width }),
+        Item::Letter { letter, width, kern, class } => (Some(Glyph::Letter(width.saturating_add(kern), class)), Laid::Letter { letter, width, kern }),
     }
 }
 

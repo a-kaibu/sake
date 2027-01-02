@@ -7,19 +7,18 @@ use sake_gdi32_core::surface::Depth;
 use crate::imagelist::Blend;
 use crate::imagelist::drawing::{Paint, Way, blend_kept, share_of, way_of};
 use crate::imagelist::icons::{Cover, Dab, painted};
-use crate::imagelist::making::shape_of;
+use crate::imagelist::making::{ACCEPTED, shape_of};
 use crate::pixels::{CLR_NONE, under};
 
-/// 任意の印で、下の 8 ビットの外の印を断り、ILC_MASK だけがマスクの有無を決めること。
+/// 任意の印で、受ける印の外の印と色の形でない印は作れず、ILC_MASK だけがマスクの有無を決めること。
 #[kani::proof]
 #[kani::unwind(1)]
 fn imagelist_flags() {
     let flags: u32 = kani::any();
     match shape_of(flags) {
-        Err(_) => assert!(flags > 0xFF),
-        Ok(None) => assert!(flags <= 0xFF && !matches!(flags & 0xFE, 0 | 4 | 8 | 0x10 | 0x18 | 0x20 | 0xFE)),
-        Ok(Some((grain, masked))) => {
-            assert!(flags <= 0xFF && masked == (flags & 1 != 0));
+        None => assert!(flags & !ACCEPTED != 0 || !matches!(flags & 0xFE, 0 | 4 | 8 | 0x10 | 0x18 | 0x20 | 0xFE)),
+        Some((grain, masked)) => {
+            assert!(flags & !ACCEPTED == 0 && masked == (flags & 1 != 0));
             assert_eq!(grain == Grain::Screen, flags & 0xFE == 0xFE);
             assert_eq!(grain == Grain::Section(Depth::Indexed4), matches!(flags & 0xFE, 0 | 4));
             assert_eq!(grain == Grain::Section(Depth::Rgb32), flags & 0xFE == 0x20);

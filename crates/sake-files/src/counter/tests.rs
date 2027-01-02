@@ -16,9 +16,9 @@ proptest! {
             if fits {
                 held = held.saturating_add(u128::from(value));
             }
-            prop_assert_eq!(counter.ready().write, held < u128::from(MOST));
+            prop_assert_eq!(counter.ready(0).write, held < u128::from(MOST));
         }
-        prop_assert_eq!(counter.ready().read, held > 0);
+        prop_assert_eq!(counter.ready(0).read, held > 0);
         match counter.take() {
             Ok(taken) => prop_assert_eq!(u128::from(taken), if one { 1 } else { held }),
             Err(refusal) => prop_assert_eq!((refusal, held), (Refusal::WouldBlock, 0)),

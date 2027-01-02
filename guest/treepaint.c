@@ -4,6 +4,18 @@
  */
 #include "treepixels.h"
 
+/* NMCUSTOMDRAW と NMTVCUSTOMDRAW の、NMHDR の後の欄。 */
+typedef struct {
+    DWORD stage;
+    HDC dc;
+    LONG edges[4];
+    UINT_PTR spec;
+    UINT state;
+    LPARAM param;
+    DWORD text;
+    DWORD background;
+} Draw;
+
 /* 親が WM_CTLCOLOREDIT で文字と地の色を替えるか。 */
 static BOOL tinted;
 static HBRUSH tint;
@@ -16,11 +28,23 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
             const Notify *notify = (const Notify *)lparam;
             field("code", notify->code);
             if (notify->code == 0xFFFFFFF4u) {
-                /* NMTVCUSTOMDRAW。DC のハンドル (語 1) は書かない。 */
-                const DWORD *words = (const DWORD *)(notify + 1);
+                /* NMTVCUSTOMDRAW (dwDrawStage からの欄)。DC のハンドル (語 1) は書かない。 */
+                const Draw *draw = (const Draw *)(notify + 1);
+                DWORD words[11];
                 int at;
+                words[0] = draw->stage;
+                words[1] = 0;
+                words[2] = (DWORD)draw->edges[0];
+                words[3] = (DWORD)draw->edges[1];
+                words[4] = (DWORD)draw->edges[2];
+                words[5] = (DWORD)draw->edges[3];
+                words[6] = 0;
+                words[7] = draw->state;
+                words[8] = (DWORD)draw->param;
+                words[9] = draw->text;
+                words[10] = draw->background;
                 field("stage", words[0]);
-                field("same", (DWORD)((HDC)words[1] == memory));
+                field("same", (DWORD)(draw->dc == memory));
                 /* 矩形、状態、lParam、文字と地の色。dwItemSpec と iLevel は描き始めでは定まらないので書かない。 */
                 for (at = 2; at < 11; at++) {
                     if (at == 6) {
@@ -92,9 +116,9 @@ static void states(HWND parent) {
 
 static void hollow(HWND parent) {
     create(parent, 0x0007u, WIDTH, HEIGHT);
-    insert((HANDLE)0xFFFF0000u, "hollow", 9, 1);
-    insert((HANDLE)0xFFFF0000u, "", 10, 0);
-    insert((HANDLE)0xFFFF0000u, "gjpqy|", 11, 0);
+    insert((HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0000u, "hollow", 9, 1);
+    insert((HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0000u, "", 10, 0);
+    insert((HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0000u, "gjpqy|", 11, 0);
     select_item(9, 10);
     SetFocus(tree);
     scene("hollow");

@@ -88,3 +88,18 @@ proptest! {
         prop_assert_eq!(dash.offset(), offset);
     }
 }
+
+proptest! {
+    #[test]
+    fn the_spans_stay_inside_the_line(style in 1_u32..5, width in 1.6_f32..8.0, length in 0.0_f32..500.0, offset in -9.0_f32..9.0) {
+        let mut dash = Dash::SOLID;
+        dash.set_style(style);
+        dash.set_offset(offset.to_bits());
+        let spans = dash.spans(Real::of(width), Real::of(length)).ok_or_else(|| TestCaseError::fail("区間"))?;
+        let mut last = Real::ZERO;
+        for [start, end] in spans {
+            prop_assert!(last.at_most(start) && start.below(end) && end.at_most(Real::of(length)));
+            last = end;
+        }
+    }
+}

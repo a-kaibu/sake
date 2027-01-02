@@ -143,6 +143,7 @@ pub mod inquiry;
 pub mod insets;
 pub mod showowned;
 pub mod dcwindow;
+pub mod updatewindow;
 pub mod imedesk;
 pub mod imeswitch; pub mod input;
 pub mod imestatus;

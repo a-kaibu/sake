@@ -25,6 +25,8 @@ pub enum Pointee {
 pub enum Receiver {
     /// msctls_statusbar32。
     StatusBar,
+    /// SysTreeView32。
+    TreeView,
     /// 他のクラス。
     Other,
 }
@@ -32,6 +34,9 @@ pub enum Receiver {
 /// msctls_statusbar32 の、番地の指す物 (int の並び・RECT・UTF-16 の文字列) がどちらの幅でも同じ形のメッセージ: SB_SETPARTS・
 /// SB_GETPARTS・SB_GETBORDERS・SB_GETRECT・SB_SETTEXTW・SB_GETTEXTLENGTHW・SB_GETTEXTW・SB_ISSIMPLE。
 const STATUS_SAME: [u32; 8] = [0x0404, 0x0406, 0x0407, 0x040A, 0x040B, 0x040C, 0x040D, 0x040E];
+
+/// SysTreeView32 の TVM_* の番号 (TV_FIRST から)。番地の指す構造体は、手続きが呼んだ幅で読み書きするので、そのまま渡せる。
+const TREE_MESSAGES: core::ops::RangeInclusive<u32> = 0x1100..=0x1140;
 
 /// 幅で形の変わる構造体の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -117,10 +122,13 @@ fn known(raw: Raw) -> Option<Lparam> {
 ///
 /// # 契約
 /// - 後: 0 は [`Pointee::Same`]。形の変わる構造体は [`Pointee::Copied`] (中身を書く WM_UAHMEASUREMENUITEM は
-///   [`Pointee::Unpassable`])、形を知らないメッセージは [`Pointee::Unpassable`] @test(a_structure_that_changes_its_shape_is_copied)。状態の帯の番地は形が同じなら [`Pointee::Same`]
-///   @test(status_bars_read_their_own_numbers) @test(sake::guests statuswide::the_default_host_matches_windows)
+///   [`Pointee::Unpassable`])、形を知らないメッセージは [`Pointee::Unpassable`] @test(a_structure_that_changes_its_shape_is_copied)。状態の帯の番地は形が同じなら、木の TVM_* は手続きが幅ごとに読むので [`Pointee::Same`]
+///   @test(status_bars_read_their_own_numbers) @test(tree_views_take_their_own_numbers) @test(sake::guests statuswide::the_default_host_matches_windows) @test(sake::guests x64treeview::the_default_host_matches_windows)
 #[must_use]
 pub fn pointee(to: Receiver, raw: Raw) -> Pointee {
+    if to == Receiver::TreeView && TREE_MESSAGES.contains(&raw.message) {
+        return Pointee::Same;
+    }
     if to == Receiver::StatusBar && STATUS_SAME.contains(&raw.message) {
         return Pointee::Same;
     }

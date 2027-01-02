@@ -79,11 +79,11 @@ proptest! {
     fn the_lines_keep_the_letters_and_the_underline(before in proptest::collection::vec(0x41u16..0x5B, 0..6), marked in 0x41u16..0x5B, width in 1i32..20) {
         let mut lines = Lines::new(TabStep::of(5).unwrap());
         for &letter in &before {
-            lines.put(Laid::Letter { letter, width }).unwrap();
+            lines.put(Laid::Letter { letter, width, kern: 0 }).unwrap();
         }
         lines.put(Laid::Mark).unwrap();
         prop_assert_eq!(lines.put(Laid::Tab), Err(Refusal::UnmeasuredMark));
-        lines.put(Laid::Letter { letter: marked, width }).unwrap();
+        lines.put(Laid::Letter { letter: marked, width, kern: 0 }).unwrap();
         lines.put(Laid::Break).unwrap();
         prop_assert_eq!(lines.put(Laid::Mark), Err(Refusal::UnmeasuredMark));
         let done = lines.finish().unwrap();
@@ -107,7 +107,7 @@ proptest! {
             if at > 0 {
                 lines.put(Laid::Break).unwrap();
             }
-            lines.put(Laid::Letter { letter: 0x41, width }).unwrap();
+            lines.put(Laid::Letter { letter: 0x41, width, kern: 0 }).unwrap();
         }
         let done = lines.finish().unwrap();
         let room = Area { left: 10, top: 20, right: 210, bottom: 400 };
@@ -156,7 +156,7 @@ proptest! {
 
 /// 幅と種類の決まった一つ分の並び。
 fn items() -> impl Strategy<Value = Vec<Item>> {
-    let letter = (1i32..16, prop_oneof![Just(0x41u16), Just(0x2E), Just(0x20), Just(0x3042)]).prop_filter_map("測った文字", |(width, letter)| Some(Item::Letter { letter, width, class: class_of(letter).ok()? }));
+    let letter = (1i32..16, prop_oneof![Just(0x41u16), Just(0x2E), Just(0x20), Just(0x3042)]).prop_filter_map("測った文字", |(width, letter)| Some(Item::Letter { letter, width, kern: 0, class: class_of(letter).ok()? }));
     proptest::collection::vec(prop_oneof![1 => Just(Item::Break), 8 => letter], 0..24)
 }
 
