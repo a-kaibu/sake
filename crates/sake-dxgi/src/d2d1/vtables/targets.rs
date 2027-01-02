@@ -118,7 +118,7 @@ pub static ID2D1BITMAPRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateBitmap", narrow step(maker) CreateBitmap)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateBitmapFromWicBitmap", narrow step(maker) CreateBitmapFromWicBitmap)),
         Slot::Missing("ID2D1BitmapRenderTarget::CreateSharedBitmap"),
-        Slot::Missing("ID2D1BitmapRenderTarget::CreateBitmapBrush"),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateBitmapBrush", step(maker) CreateBitmapBrush)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateSolidColorBrush", step(maker) CreateSolidColorBrush)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateGradientStopCollection", step(maker) CreateStopCollection)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateLinearGradientBrush", step(maker) CreateLinearGradientBrush)),
