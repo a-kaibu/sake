@@ -6610,6 +6610,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "midiout"
+about = "winmm の midiOut のゲスト (`guest/midiout.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "playsound"
 about = "winmm の PlaySound と sndPlaySound のゲスト (`guest/playsound.c`、資源は `guest/playsound.rc`)。"
 golden = true
@@ -7687,6 +7694,11 @@ golden = true
 [[guest]]
 name = "d3dcompile"
 about = "選んだソース 825 個を翻訳する d3dcompiler_47.dll の D3DCompile のゲスト (`guest/d3dcompile.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dcasfloat"
+about = "asfloat の定数の D3DCompile の答えのゲスト (`guest/d3dcasfloat.c`)。"
 golden = true
 
 [[guest]]
@@ -20813,6 +20825,20 @@ codepage = 1252
 [[guest]]
 name = "wicencpopt"
 about = "PNG と BMP の絵の設定で書き出すゲスト (`guest/wicencpopt.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicenctab"
+about = "JPEG の量子化の表とハフマン表の指定のゲスト (`guest/wicenctab.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicenchuf"
+about = "libjpeg の受けないハフマン表の絵のゲスト (`guest/wicenchuf.c`)。"
 golden = true
 exit = 42
 codepage = 1252

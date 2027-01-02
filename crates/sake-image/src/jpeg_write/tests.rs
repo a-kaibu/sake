@@ -68,7 +68,7 @@ fn chosen_options_reproduce_windows_files() {
         let rows = pixels(2, width.saturating_mul(kind.bytes()), height);
         let quality = quality.map_or_else(Quality::default, |fraction| Quality::from_fraction(fraction).expect("範囲の中の画質"));
         let header = Header { width, height, pixels: kind, jfif, quality, sampling };
-        let made = file(&header, &rows).expect("書き出せる絵");
+        let made = file(&header, &Custom::default(), &rows).expect("書き出せる絵");
         if (made.len(), zlib_rs::crc32::crc32(0, &made)) != (length, crc) {
             wrong.push((index, made.len()));
         }
@@ -91,7 +91,7 @@ fn windows_files_are_reproduced() {
     let mut wrong = Vec::new();
     for (index, &(kind, width, height, pattern, length, crc)) in MEASURED.iter().enumerate() {
         let rows = pixels(pattern, width.saturating_mul(kind.bytes()), height);
-        let made = file(&Header { width, height, pixels: kind, jfif: Some([0, 0]), quality: Quality::default(), sampling: Sampling::default() }, &rows).expect("書き出せる絵");
+        let made = file(&Header { width, height, pixels: kind, jfif: Some([0, 0]), quality: Quality::default(), sampling: Sampling::default() }, &Custom::default(), &rows).expect("書き出せる絵");
         if (made.len(), zlib_rs::crc32::crc32(0, &made)) != (length, crc) {
             wrong.push((index, made.len()));
         }
@@ -128,7 +128,7 @@ proptest! {
         let kind = if color { Pixels::Bgr } else { Pixels::Gray };
         let count = usize::try_from(width.saturating_mul(height).saturating_mul(kind.bytes())).expect("長さ");
         let rows = vec![base; count];
-        let made = file(&Header { width, height, pixels: kind, jfif: Some([0, 0]), quality: Quality::default(), sampling: Sampling::default() }, &rows).expect("書き出せる絵");
+        let made = file(&Header { width, height, pixels: kind, jfif: Some([0, 0]), quality: Quality::default(), sampling: Sampling::default() }, &Custom::default(), &rows).expect("書き出せる絵");
         let mut decoder = zune_jpeg::JpegDecoder::new(zune_jpeg::zune_core::bytestream::ZCursor::new(&made));
         let decoded = decoder.decode().expect("読める");
         prop_assert!(decoded.iter().all(|&value| value.abs_diff(base) <= 2));
@@ -141,14 +141,14 @@ proptest! {
     fn a_flat_picture_has_only_dc(width in 1_u32..40, height in 1_u32..40, level: u8) {
         let header = Header { width, height, pixels: Pixels::Gray, jfif: Some([0, 0]), quality: Quality::default(), sampling: Sampling::default() };
         let rows = vec![level; usize::try_from(width.saturating_mul(height)).expect("長さ")];
-        let parts = components(&header, &rows);
+        let parts = components(&header, &Custom::default(), &rows);
         let part = parts.first().expect("面");
         prop_assert_eq!((parts.len(), part.sampling(), part.quantizer.id()), (1, 0x11, 0));
         let [dc, ac @ ..] = part.coefficients(At { x: 0, y: 0 });
         prop_assert!(ac.iter().all(|&value| value == 0));
         let beyond = part.coefficients(At { x: width.div_ceil(8), y: height.div_ceil(8) });
         prop_assert_eq!(beyond.first().copied(), Some(dc));
-        let steps: Vec<u8> = Quantizer::Luma.zigzag(Quality::default()).collect();
+        let steps: Vec<u8> = zigzag(Quantizer::Luma.steps(Quality::default())).collect();
         let (mut sorted, mut all) = (steps.clone(), Quantizer::Luma.steps(Quality::default()).to_vec());
         sorted.sort_unstable();
         all.sort_unstable();
@@ -178,7 +178,7 @@ fn pieces_leave_when_windows_writes_them() {
         } else {
             (0..stride.saturating_mul(height)).map(|at| (at / 7).to_le_bytes()[0]).collect()
         };
-        let mut writer = Writer::new(&Header { width, height, pixels: kind, jfif: Some([0, 0]), quality: Quality::default(), sampling: Sampling::default() }).expect("書き出せる絵");
+        let mut writer = Writer::new(&Header { width, height, pixels: kind, jfif: Some([0, 0]), quality: Quality::default(), sampling: Sampling::default() }, &Custom::default()).expect("書き出せる絵");
         let (mut sent, mut made) = (0_usize, Vec::new());
         for (call, part) in rows.chunks(usize::try_from(stride.saturating_mul(step)).expect("長さ")).enumerate() {
             sent = sent.saturating_add(writer.rows(part).expect("行").len());
@@ -199,9 +199,9 @@ proptest! {
         let [wide, high] = sampling.factors();
         prop_assert_eq!((wide << 4) | high, byte);
         let header = Header { width, height, pixels: Pixels::Bgr, jfif: None, quality: Quality::default(), sampling };
-        let mut writer = Writer::new(&header).ok_or_else(|| TestCaseError::fail("no writer"))?;
-        let mut file = writer.rows(&pixels(3, width.saturating_mul(3), height)).ok_or_else(|| TestCaseError::fail("no rows"))?;
-        file.extend(writer.finish().ok_or_else(|| TestCaseError::fail("short"))?);
+        let mut writer = Writer::new(&header, &Custom::default()).map_err(|_| TestCaseError::fail("no writer"))?;
+        let mut file = writer.rows(&pixels(3, width.saturating_mul(3), height)).map_err(|_| TestCaseError::fail("no rows"))?;
+        file.extend(writer.finish().map_err(|_| TestCaseError::fail("short"))?);
         let start = file.windows(2).position(|pair| pair == [0xFF, 0xC0]).ok_or_else(|| TestCaseError::fail("no frame"))?;
         prop_assert_eq!(file.get(start.saturating_add(11)).copied(), u8::try_from(byte).ok());
     }
@@ -256,7 +256,7 @@ fn windows_cmyk_files_are_reproduced() {
         // CMYK は間引きの指定と JFIF の解像度を持たない。
         for sampling in [Sampling::Quarter, Sampling::Full] {
             let header = Header { width, height, pixels: Pixels::Cmyk, jfif: Some([120, 300]), quality, sampling };
-            let written = file(&header, &inks(pattern, [width, height])).unwrap();
+            let written = file(&header, &Custom::default(), &inks(pattern, [width, height])).unwrap();
             assert_eq!((written.len(), zlib_rs::crc32::crc32(0, &written)), (length, check), "{width}x{height} pattern {pattern}");
         }
     }
