@@ -4,6 +4,8 @@ use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
 use sake_num::{Absent, OrAbsent as _};
 use sake_files::store::Store;
+use sake_ordered::BTreeMap;
+use crate::calls::uring::ring_readiness;
 use sake_files::{Happening, Interest, Stirred, Watch, Watchable};
 use sake_guestmem::region::Region;
 use sake_linux_core::epoll::{self, Change, Event, Standing};
@@ -129,8 +131,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if self.disk.port(watch.fd.cast_unsigned()).map_err(failure)? == Some(Port::Input) {
             hear(self.disk, self.input)?;
         }
-        let input = self.disk.fed.bits();
-        self.disk.files.epoll_set(watch, interest, |happening| bits(happening, input)).map_err(failure)
+        let (input, rings) = (self.disk.fed.bits(), self.ring_states()?);
+        self.disk.files.epoll_set(watch, interest, |happening| bits(happening, input, &rings)).map_err(failure)
     }
 
     /// epoll_wait(2)・epoll_pwait(2)。`mask` は待つ間に止めるシグナルの番地 (0 なら替えない)。
@@ -160,14 +162,35 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     /// epoll `epoll` に、取り出せる物があるか。標準入力の様子は、最後に聞いたもの。
-    pub(super) fn epoll_readable(&self, epoll: i32) -> Result<bool, Failure> {
+    pub(super) fn epoll_readable(&mut self, epoll: i32) -> Result<bool, Failure> {
+        let rings = self.ring_states()?;
+        self.epoll_has(epoll, rings)
+    }
+
+    /// 輪の様子を `rings` として、取り出せる物があるか。
+    fn epoll_has(&mut self, epoll: i32, rings: BTreeMap<u64, u32>) -> Result<bool, Failure> {
         let input = self.disk.fed.bits();
-        self.disk.files.epoll_pending(epoll, |happening| bits(happening, input)).map_err(failure)
+        self.disk.files.epoll_pending(epoll, |happening| bits(happening, input, &rings)).map_err(failure)
+    }
+
+    /// 開いている輪ごとの、今起きていること。
+    fn ring_states(&mut self) -> Result<BTreeMap<u64, u32>, Failure> {
+        let mut states = BTreeMap::new();
+        for number in self.disk.files.rings() {
+            let ready = ring_readiness(self.rings, &mut self.memory.space, number).map_err(Failure::End)?;
+            states.insert(number, happened(ready, false));
+        }
+        Ok(states)
     }
 
     /// 起きた物を `at` へ書く。無ければ `wait` の通りに待つ。
     fn collect(&mut self, epoll: i32, at: u64, most: usize, wait: Wait) -> Result<u64, Failure> {
         let watches = self.hear_for(epoll)?;
+        // (待っている間に、このスレッドの要求の task_work が来れば、輪の答えが置かれる前に起き、ほかに何も無ければ EINTR)
+        let notified = self.rings.take_notified(self.number);
+        if notified && self.resumed.is_some() && !self.epoll_has(epoll, BTreeMap::new())? {
+            return Err(Errno::Interrupted.into());
+        }
         if self.epoll_readable(epoll)? {
             return self.deliver(epoll, at, most);
         }
@@ -208,8 +231,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if fits == 0 {
             return Err(Errno::BadAddress.into());
         }
-        let input = self.disk.fed.bits();
-        let told = self.disk.files.epoll_harvest(epoll, fits, |happening| bits(happening, input)).map_err(failure)?;
+        let (input, rings) = (self.disk.fed.bits(), self.ring_states()?);
+        let told = self.disk.files.epoll_harvest(epoll, fits, |happening| bits(happening, input, &rings)).map_err(failure)?;
         let bytes: Vec<u8> = told.iter().flat_map(|interest| epoll::write(Event { events: interest.events, data: interest.data }, self.abi.events())).collect();
         if self.memory.copy_out(at, &bytes)? < bytes.len() {
             return Err(Errno::BadAddress.into());
@@ -219,8 +242,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
 }
 
 /// 起きていることの旗。パイプと数える口の `poll` の答えと同じ。`input` は標準入力の旗で、標準の出力はいつも書ける。
-const fn bits(happening: Happening, input: u32) -> u32 {
+/// `rings` は輪ごとの旗。
+fn bits(happening: Happening, input: u32, rings: &BTreeMap<u64, u32>) -> u32 {
     match happening {
+        Happening::Ring(number) => rings.get(&number).copied().absent(Absent::NotFound, 0),
         Happening::Held { ready, counter } => happened(ready, counter),
         Happening::Outside(INPUT) => input,
         Happening::Outside(_) => WRITABLE,

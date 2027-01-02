@@ -2,7 +2,8 @@
 //! 取り消しの要求 (`TIMEOUT_REMOVE`・`ASYNC_CANCEL`) には見つからず、数で終わる時間切れや `enter` の待ちを起こさない。
 
 use super::completion::Completion;
-use super::timers::{Instants, Schedule, Timebase};
+use super::schedule::Schedule;
+use super::timers::{Instants, Timebase};
 use crate::errno::Errno;
 
 /// 受け付けて、直前の要求が待つことになるのを待っている見張り。
