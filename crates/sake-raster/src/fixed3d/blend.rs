@@ -196,7 +196,8 @@ impl Blend {
     /// # 契約
     /// - 後: 段ごとの、8 ビットへ丸めた値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     pub(super) fn whole(self, source: Rgba<u8>, target: Rgba<u8>) -> Rgba<u8> {
-        lanes(source, target, |value| !value).map(|lane| {
+        // 配列の `map` は wasm で呼び出しが残るので、四つの段を一つずつ混ぜる。
+        let mix = |lane: Lane<u8>| {
             let of = |factor: Factor| {
                 let value = factor.term.value(&lane, 0, u8::MAX);
                 if factor.inverted { !value } else { value }
@@ -213,7 +214,9 @@ impl Blend {
             .max(0);
             let [made, ..] = (sum.wrapping_add(128) >> 8).min(255).to_le_bytes();
             made
-        })
+        };
+        let [red, green, blue, alpha] = lanes(source, target, |value| !value);
+        [mix(red), mix(green), mix(blue), mix(alpha)]
     }
 
     /// 他の形式の描く先の、元 `source` と先 `target` を混ぜた色。
@@ -221,7 +224,7 @@ impl Blend {
     /// # 契約
     /// - 後: 元を 0 から 1 で止めて単精度で混ぜた値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     pub(super) fn real(self, source: Rgba, target: Rgba) -> Rgba {
-        lanes(source.map(|value| value.clamp(0.0, 1.0)), target, |value| 1.0 - value).map(|lane| {
+        let mix = |lane: Lane<f32>| {
             let of = |factor: Factor| {
                 let value = factor.term.value(&lane, 0.0, 1.0);
                 if factor.inverted { 1.0 - value } else { value }
@@ -234,7 +237,11 @@ impl Blend {
                 Mix::Least => lane.source.min(lane.target),
                 Mix::Most => lane.source.max(lane.target),
             }
-        })
+        };
+        let [red, green, blue, alpha] = source;
+        let held = [red.clamp(0.0, 1.0), green.clamp(0.0, 1.0), blue.clamp(0.0, 1.0), alpha.clamp(0.0, 1.0)];
+        let [red, green, blue, alpha] = lanes(held, target, |value| 1.0 - value);
+        [mix(red), mix(green), mix(blue), mix(alpha)]
     }
 
     /// 色 `source` を、先の画素の色 `target` に混ぜた色。`whole` は描く先の段がどれも 8 ビットか、`padded` は X の桁があるか。
@@ -243,6 +250,11 @@ impl Blend {
     /// - 後: X の桁の無い 8 ビットの描く先で、割合に SRCALPHASAT が無ければ [`Self::whole`]、他は [`Self::real`] @test(sake::guests d3d8scene::the_default_host_matches_windows)
     pub(super) fn mixed(self, source: Rgba, target: Rgba, (whole, padded): (bool, bool)) -> Rgba {
         let is_real = padded || [self.source, self.target].iter().any(|factor| factor.term == Term::Saturated);
-        if whole && !is_real { self.whole(each_byte(source), each_byte(target)).map(share) } else { self.real(source, target) }
+        if whole && !is_real {
+            let [red, green, blue, alpha] = self.whole(each_byte(source), each_byte(target));
+            [share(red), share(green), share(blue), share(alpha)]
+        } else {
+            self.real(source, target)
+        }
     }
 }
