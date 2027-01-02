@@ -4,6 +4,7 @@ use sake::win::ctx::Ctx;
 use sake::win::step::{Guest, Halt};
 use sake_d2d1_core::bitmaps::{Bitmaps, Held, Shape};
 use sake_d2d1_core::places::per_dip;
+use sake_d2d1_core::surface::CANNOT_DRAW;
 use sake_vector::image::Image;
 
 use crate::d2d1::D2d1;
@@ -22,9 +23,21 @@ impl Bitmaps for D2d1 {
     fn image(&mut self, at: u32) -> Result<&mut Image, Halt> {
         match self.objects.kind_mut(at) {
             Some(Object::Owned(_, Thing::Bitmap(held))) => Ok(&mut held.image),
-            Some(Object::Owned(_, Thing::Shared(_))) => Err(Halt::Refused(D2d1Case::SurfacePixels.into())),
+            Some(Object::Owned(_, Thing::Shared(_))) => self.snapshot.iter_mut().find(|(held, _)| *held == at).map(|(_, held)| &mut held.image).ok_or(Halt::Refused(D2d1Case::SurfacePixels.into())),
             _ => Err(Halt::Refused(D2d1Case::NotObject.into())),
         }
+    }
+
+    fn surfaced(&self, at: u32) -> Result<bool, Halt> {
+        match self.objects.kind_ref(at) {
+            Some(Object::Owned(_, Thing::Shared(shared))) if shared.options & CANNOT_DRAW == 0 => Ok(true),
+            Some(Object::Owned(_, Thing::Shared(_))) => Err(Halt::Refused(D2d1Case::SurfacePixels.into())),
+            _ => Ok(false),
+        }
+    }
+
+    fn forget(&mut self) {
+        self.snapshot.clear();
     }
 }
 

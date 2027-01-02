@@ -1176,6 +1176,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiphit"
+about = "GdipIsVisiblePoint/Rect, GdipGetNearestColor, GdipResetPageTransform"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippthr"
+about = "GdipGetPathLastPoint, GdipReversePath, GdipAddPathPath, GdipSetEmpty/SetInfinite"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippvis"
+about = "GdipIsVisiblePathPoint(I) edges and transforms"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -3604,6 +3622,10 @@ name = "benchclick"
 about = "ベンチの台本の駆動のゲスト (`guest/benchclick.c`): `BENCH-WAIT 1 click` と書いてクリックを待つ。 Windows 実機ではクリックする者がいないので golden を持たない。"
 
 [[guest]]
+name = "d3d9loop"
+about = "性能の契約の Direct3D 9 のゲスト (`guest/d3d9loop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
+
+[[guest]]
 name = "deadlines"
 about = "期限の処理の順序のゲスト (`guest/deadlines.c`。Windows 実機の golden は持たない)。"
 
@@ -5832,6 +5854,21 @@ codepage = 1252
 
 
 [[guest]]
+name = "imageview"
+about = "DLL を像として写像する CreateFileMappingW (SEC_IMAGE) と dbghelp の ImageNtHeader"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64imageview"
+machine = "x64"
+about = "x64 の DLL の像の写像と ImageNtHeader"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "datafile"
 about = "LoadLibraryExW でデータとして読み込んだモジュールの、ハンドルと資源の引き方と放し方を確かめるゲスト (`guest/datafile.c`、Notepad++)。"
 golden = true
@@ -6240,6 +6277,12 @@ codepage = 1252
 [[guest]]
 name = "statuspaint6"
 about = "コモンコントロール版 6 の msctls_statusbar32 の描画を問うゲスト (`guest/statuspaint6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "listredraw"
+about = "画面に出した SysListView32 の WM_SETREDRAW で描き直しを止めて戻す動きを問うゲスト (`guest/listredraw.c`、7-Zip File Manager)。"
 golden = true
 codepage = 1252
 
@@ -6712,6 +6755,16 @@ golden = true
 [[guest]]
 name = "d3d8vsreads"
 about = "一部だけ書いた色を読まない頂点シェーダーの描画を測る Direct3D 8 のゲスト (`guest/d3d8vsreads.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8solidproj"
+about = "立方体と体積のテクスチャの座標を割る旗を測る Direct3D 8 のゲスト (`guest/d3d8solidproj.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8shortproj"
+about = "成分の足りない座標の組を割る旗を測る Direct3D 8 のゲスト (`guest/d3d8shortproj.c`)。"
 golden = true
 
 [[guest]]
@@ -7479,6 +7532,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64gdipmat"
+about = "gdipmat.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdippath"
 about = "GDI+ の道 (GpPath) の 17 個の関数を、点の種類・長方形・楕円・多角形の格子に通すゲスト (`guest/gdippath.c`)。"
 golden = true
@@ -7888,6 +7949,18 @@ name = "childframe"
 about = "縁と縦横のスクロールバーのある子のウィンドウを描くゲスト (`guest/childframe.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "childowner"
+about = "子のウィンドウを持ち主にして作るウィンドウ (`guest/childowner.c`、Castle of the Winds)。"
+exit = 42
+golden = true
+
+[[guest]]
+name = "showkids"
+about = "見える子のあるポップアップを ShowWindow で見せる (`guest/showkids.c`、Castle of the Winds)。"
+exit = 42
+golden = true
 
 [[guest]]
 name = "childpan"
@@ -11089,6 +11162,12 @@ exit = 42
 [[guest]]
 name = "d2doffeffect"
 about = "Direct2D の TARGET のビットマップをエフェクトの入力にするゲスト (`guest/d2doffeffect.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2doffcopy"
+about = "Direct2D の TARGET のビットマップへの写しのゲスト (`guest/d2doffcopy.c`)。"
 golden = true
 exit = 42
 
@@ -15993,6 +16072,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "drawmenu"
+about = "DrawFrameControl のメニューの印を描くゲスト (`guest/drawmenu.c`)。"
+golden = true
+exit = 42
+behaviors = "none"
+codepage = 1252
+
+[[guest]]
 name = "drawradio"
 about = "DrawFrameControl のラジオボタンを描くゲスト (`guest/drawradio.c`)。"
 golden = true
@@ -17013,6 +17100,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "imagegrow"
+about = "ImageList_Read で読んだ画像の並びへ足すときの帯の伸び方を確かめるゲスト (`guest/imagegrow.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listresicon"
 about = "comctl32 の、資源のアイコンを画像の並びへ足すのを問うゲスト (`guest/listresicon.c`)。"
 golden = true
@@ -17145,6 +17238,17 @@ safeseh = false
 [[guest]]
 name = "x64crtmbstr"
 about = "x64 の msvcrt の多バイトの文字列のゲスト (`guest/x64crtmbstr.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "crtcvt"
+about = "msvcrt の _ecvt・_fcvt・_gcvt と _s の形のゲスト (`guest/crtcvt.c`)。"
+golden = true
+
+[[guest]]
+name = "x64crtcvt"
+about = "x64 の msvcrt の _ecvt・_fcvt・_gcvt のゲスト (`guest/x64crtcvt.c`)。"
 golden = true
 machine = "x64"
 
@@ -18063,6 +18167,12 @@ compat = true
 [[guest]]
 name = "gl2inverse"
 about = "gl_NormalMatrix の値を行列の作り方ごとに確かめるゲスト (`guest/gl2inverse.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2plane"
+about = "切り取る面を行列の作り方ごとに読むゲスト (`guest/gl2plane.c`)。"
 golden = true
 compat = true
 
@@ -19004,6 +19114,11 @@ about = "Direct3D 11 の番号のバッファから描く帯と切れ目の番�
 golden = true
 
 [[guest]]
+name = "d3d11vsync"
+about = "Direct3D 11 の Present が垂直の帰線を待つこと"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -19618,6 +19733,13 @@ codepage = 1252
 [[guest]]
 name = "wicfilew"
 about = "書くだけに開いた WIC のファイルの流れと、そこへの BMP の書き出し"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwmore"
+about = "DirectWrite: 書体と実体の、符号位置の範囲・キャレット・縦の字形・色・PANOSE・手元にあるかの呼び出し (`guest/dwmore.c`)。"
 golden = true
 exit = 42
 codepage = 1252

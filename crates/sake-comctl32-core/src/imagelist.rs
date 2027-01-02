@@ -42,8 +42,8 @@ pub struct List {
     pub count: u32,
     /// 帯が持てる画像の数。
     pub capacity: u32,
-    /// 帯を伸ばすときに増やす数 (流れから読んだ並びは `None`)。
-    pub grow: Option<u32>,
+    /// 帯を伸ばすときに増やす数。
+    pub grow: u32,
     /// 色の帯の画素の形。
     pub grain: Grain,
     /// 背景の色。

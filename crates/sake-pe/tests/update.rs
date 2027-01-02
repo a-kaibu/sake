@@ -3,7 +3,8 @@
 
 use proptest::prelude::*;
 use sake_pe::update::{self, ResourceId, Tree};
-use sake_pe::{Key, u32_at};
+use kome::{Access, Prot};
+use sake_pe::{Key, PageRights, Slot, add_at, has_shared_section, parse_mapped, rebased, u32_at};
 
 /// 資源の節の無い、小さな PE32 (`.text` と `.reloc`)。
 fn image() -> Vec<u8> {
@@ -29,6 +30,17 @@ fn image() -> Vec<u8> {
         put(at, name);
         for (index, value) in fields.iter().enumerate() {
             put(at.wrapping_add(8).wrapping_add(index.wrapping_mul(4)), &value.to_le_bytes());
+        }
+    }
+    file
+}
+
+/// [`image`] の `.text` の先頭に番地 `value` を置いて再配置の場所にし、節の印を `flags` にしたもの。
+fn relocated(flags: u32, value: u32) -> Vec<u8> {
+    let mut file = image();
+    for (at, word) in [(0x98 + 96 + 44, 12), (0x178 + 36, flags), (0x400, value), (0x600, 0x1000), (0x604, 12), (0x608, 0x3000)] {
+        if let Some(out) = file.get_mut(at..).and_then(|rest| rest.get_mut(..4)) {
+            out.copy_from_slice(&u32::to_le_bytes(word));
         }
     }
     file
@@ -110,5 +122,47 @@ proptest! {
         tree.set(ResourceId { kind: Key::Id(10), name: Key::Id(1), language: 0x409 }, vec![1, 2, 3]);
         let _ignored = update::rewrite(&file, &tree);
         let _ignored = update::read(&file);
+    }
+}
+
+proptest! {
+    /// 置き直した内容は、再配置の番地と見出しの ImageBase が基底の差だけ動く。
+    #[test]
+    fn a_rebased_image_moves_its_addresses_and_base(value in any::<u32>(), granule in 1u32..0x7000) {
+        let base = granule << 16;
+        let parsed = parse_mapped::<u32>(&relocated(0x6000_0020, value)).map_err(|error| TestCaseError::fail(format!("{error:?}")))?;
+        let (contents, _) = rebased(parsed, base).ok_or_else(|| TestCaseError::fail("置き直せない"))?;
+        prop_assert_eq!(u32_at(&contents, 0x1000), Some(value.wrapping_add(base)));
+        prop_assert_eq!(u32_at(&contents, 0xB4), Some(base));
+    }
+
+    /// 共有の印のある節があれば真。
+    #[test]
+    fn shared_sections_are_seen(flags in any::<u32>()) {
+        prop_assert_eq!(has_shared_section(&relocated(flags, 0)), Some(flags & 0x1000_0000 != 0));
+    }
+
+    /// 足すのは指した幅だけで、内容の外なら何も変えない。
+    #[test]
+    fn adding_changes_only_the_named_bytes(mut contents in prop::collection::vec(any::<u8>(), 0..32), at in 0u32..40, bytes in prop::sample::select(vec![4u32, 8]), delta in any::<u64>()) {
+        let before = contents.clone();
+        let done = add_at(&mut contents, Slot { at, bytes }, delta);
+        let (start, end) = (usize::try_from(at).unwrap_or(usize::MAX), usize::try_from(at.saturating_add(bytes)).unwrap_or(usize::MAX));
+        prop_assert_eq!(done.is_some(), end <= before.len());
+        for (index, (old, new)) in before.iter().zip(&contents).enumerate() {
+            if done.is_none() || index < start || index >= end {
+                prop_assert_eq!(old, new);
+            }
+        }
+    }
+
+    /// 節の権限は、読み・書き・実行の組として保てる。
+    #[test]
+    fn page_rights_keep_the_protection(read: bool, write: bool, execute: bool) {
+        let prot = PageRights { read, write, execute }.prot();
+        prop_assert_eq!([prot.allows(Access::Read), prot.allows(Access::Write), prot.allows(Access::Execute)], [read, write, execute]);
+        prop_assert_eq!(PageRights::of(prot).prot(), prot);
+        let none = PageRights { read: false, write: false, execute: false };
+        prop_assert_eq!(PageRights::of(Prot::NONE), none);
     }
 }

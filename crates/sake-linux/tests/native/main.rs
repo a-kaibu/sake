@@ -24,6 +24,7 @@ mod memory;
 mod programs;
 mod ptrace;
 mod seccomp;
+mod watchpoint;
 mod segments;
 mod signals;
 mod threads;

@@ -44,6 +44,9 @@ fn names(op: &Op) -> Vec<String> {
     let mut names = vec![first];
     if let Op::Sse(op) = op {
         names.push(format!("Sse.{}", kind(op)));
+        if let Sse::Extended { op, .. } = op {
+            names.push(format!("Extended.{}", kind(op)));
+        }
         if let Sse::Binary { op, .. } = op {
             names.push(format!("Binary.{}", kind(op)));
             match op {
@@ -87,7 +90,7 @@ fn x64_blocks_and_their_rewrites_match_the_reference() {
         "Add.Ps", "Add.Pd", "Add.Ss", "Add.Sd", "Sub.Ps", "Sub.Pd", "Sub.Ss", "Sub.Sd", "Mul.Ps", "Mul.Pd", "Mul.Ss", "Mul.Sd", "Div.Ps", "Div.Pd", "Div.Ss", "Div.Sd", "Sqrt.Ps", "Sqrt.Pd", "Sqrt.Ss", "Sqrt.Sd",
         "Min.Ps", "Min.Pd", "Min.Ss", "Min.Sd", "Max.Ps", "Max.Pd", "Max.Ss", "Max.Sd", "Compare.Ps", "Compare.Pd", "Compare.Ss", "Compare.Sd", "Resize.Single", "Resize.Double", "Packed(Single)",
         "Packed(Double)", "IntsToSingles", "IntsToDoubles", "SinglesToInts(true)", "SinglesToInts(false)", "DoublesToInts(true)", "DoublesToInts(false)", "Sse.CompareFlags", "Sse.ConvertFromInt",
-        "Sse.ConvertToInt",
+        "Sse.ConvertToInt", "Extended.ShuffleBytes", "Extended.AlignRight",
     ];
     // 不正確の印が立っていないという仮定が当たっても外れても、同じに動く。
     sweep(|ram, start, limit| lift(ram, start, None, limit, Rounding::Exact), 0..2000, |seed| length(seed, 16), |_, _| {});

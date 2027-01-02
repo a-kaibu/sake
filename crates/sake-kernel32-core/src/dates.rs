@@ -2,5 +2,6 @@
 
 pub mod calendar;
 pub mod calls;
+pub mod enumerate;
 pub mod flags;
 pub mod render;

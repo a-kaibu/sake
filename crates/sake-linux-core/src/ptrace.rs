@@ -9,6 +9,7 @@ use crate::signal::Signal;
 use crate::signals::Cause;
 
 mod follow;
+pub mod hardware;
 mod inquiry;
 mod layout;
 mod request;

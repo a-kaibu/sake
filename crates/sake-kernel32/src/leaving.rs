@@ -2,6 +2,7 @@
 
 use core::fmt::Debug;
 
+use kome::ExitCode;
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::fls::called;
@@ -25,6 +26,16 @@ impl Port<Kernel32, Departure> for Leavings {
         Ok(Carried::Later(match departure {
             Departure::Thread(code) => needs::end_thread(ctx, requests, code)?,
             Departure::Process(code) => needs::exit_process(ctx, requests, code)?,
+            Departure::KillThread(code) => {
+                let thread = ctx.thread();
+                ctx.env().kernel.terminate_thread(thread, ExitCode::new(u64::from(code)))?;
+                Reply::Ended
+            }
+            Departure::KillProcess(code) => {
+                let process = ctx.process();
+                ctx.env().kernel.exit_process(process, ExitCode::new(u64::from(code)))?;
+                Reply::Ended
+            }
             Departure::Fiber(record) => Reply::Fiber(record),
             Departure::Deliver(request) => Reply::Seh(request),
         }))

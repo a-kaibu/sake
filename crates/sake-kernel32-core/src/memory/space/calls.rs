@@ -138,7 +138,7 @@ impl Vm<'_> {
     }
 
     fn protect_private(&mut self, Span { start: addr, len: size }: Span<u32>, value: u32) -> Result<Result<u32, WinError>, Halt> {
-        let image = self.space.at(addr).is_some_and(|(_, allocation)| allocation.origin == Origin::Image);
+        let image = self.space.at(addr).is_some_and(|(_, allocation)| matches!(allocation.origin, Origin::Image | Origin::ImageView(_)));
         let protection = match protect(value) {
             Protect::Valid(protection) => protection,
             Protect::WriteCopy(written) if image && !written.is_guarded() => written,

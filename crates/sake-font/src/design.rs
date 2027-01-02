@@ -6,6 +6,7 @@ use sake_num::{Absent, OrAbsent as _};
 
 use super::sysface::{Face, FontFile, spellings};
 use super::ttf::{OutlinePoint, Reader, Tables, glyph_offset, tables_at};
+pub mod coverage;
 mod tables;
 pub use tables::{long_metric, behavior};
 use tables::grouped;

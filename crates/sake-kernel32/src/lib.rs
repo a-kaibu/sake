@@ -49,7 +49,6 @@ pub mod priority;
 pub mod process;
 pub mod relocate;
 pub mod resupdate;
-mod secured;
 pub mod seek;
 pub mod seh;
 pub mod settings;
@@ -63,7 +62,6 @@ pub mod waitable;
 pub mod whom;
 pub mod atoms;
 mod badptr;
-mod calendar;
 mod cancelio;
 pub mod compare;
 mod conio;
@@ -124,7 +122,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &apc::APIS,
     &atoms::APIS,
     &badptr::APIS,
-    &calendar::APIS,
     &cancelio::APIS,
     &child::APIS,
     &class::APIS,

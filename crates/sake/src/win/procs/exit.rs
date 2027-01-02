@@ -27,7 +27,7 @@ impl Windows {
                     Closed::Open => {}
                     Closed::Last => {
                         if let Some(unused) = self.own.kernel32.mappings.handles_closed(key).map_err(state)? {
-                            mapping::release(env, unused)?;
+                            mapping::release(env, &mut self.core.files, unused)?;
                         }
                     }
                 },
@@ -43,9 +43,9 @@ impl Windows {
         let holder = |shared: Shared| parked.iter().find(|(_, other)| other.core.handles.holds(|object| exit_count(object) == Some(shared))).map(|(process, _)| *process);
         self.own.kernel32.waitables.owner_ended(&mut self.core.cycles, env.kernel, self.core.process, |object| holder(Shared::Timer(object)))?;
         super::super::kernel32::mutex::owner_ended(&mut self.own.kernel32.mutexes, env.kernel, |key| holder(Shared::Mutex(key)))?;
-        for view in self.own.kernel32.space.allocations.values().filter_map(|allocation| allocation.mapped_view()) {
-            if let Some(unused) = self.own.kernel32.mappings.view_removed(view.section).map_err(state)? {
-                mapping::release(env, unused)?;
+        for section in self.own.kernel32.space.allocations.values().filter_map(|allocation| allocation.section()) {
+            if let Some(unused) = self.own.kernel32.mappings.view_removed(section).map_err(state)? {
+                mapping::release(env, &mut self.core.files, unused)?;
             }
         }
         Ok(())

@@ -11,7 +11,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::GdiplusCase;
-use crate::objects::{Shelf, answer, give, held, refused, whole, words};
+use crate::objects::{Shelf, answer, give, held, held_mut, refused, whole, words};
 
 #[cfg(test)]
 mod tests;
@@ -148,4 +148,33 @@ pub fn get_region_bounds(mut state: State<'_>, (region, graphics, out): (GpRegio
 /// - 後: [`get_region_bounds`] と同じで、値をそれぞれ [`Real::to_int`] で丸めた整数 @test(sake_gdiplus_core::region::calls::tests::queries_answer_from_the_region)
 pub fn get_region_bounds_i(mut state: State<'_>, (region, graphics, out): (GpRegion, GpGraphics, Va)) -> Result<Answer, Halt> {
     state.tell_bounds((region, graphics), out, Real::to_int)
+}
+
+/// 領域 `region` を `made` に替える。
+fn replace(state: State<'_>, region: GpRegion, made: Region) -> Result<Answer, Halt> {
+    match held_mut(state.regions, region.0)? {
+        Ok(region) => {
+            *region = made;
+            Ok(answer(Status::Ok))
+        }
+        Err(status) => Ok(answer(status)),
+    }
+}
+
+/// `GdipSetEmpty(領域)`。
+///
+/// # 契約
+/// - 拒む: 知らないポインタは `UnknownObject`
+/// - 後: 領域が NULL なら InvalidParameter、他は空にして Ok @test(sake::guests gdippthr::the_default_host_matches_windows)
+pub fn set_empty(state: State<'_>, (region,): (GpRegion,)) -> Result<Answer, Halt> {
+    replace(state, region, Region::Rects(Vec::new()))
+}
+
+/// `GdipSetInfinite(領域)`。
+///
+/// # 契約
+/// - 拒む: 知らないポインタは `UnknownObject`
+/// - 後: 領域が NULL なら InvalidParameter、他は限りの無い領域にして Ok @test(sake::guests gdippthr::the_default_host_matches_windows)
+pub fn set_infinite(state: State<'_>, (region,): (GpRegion,)) -> Result<Answer, Halt> {
+    replace(state, region, Region::Everything)
 }
