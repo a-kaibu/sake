@@ -228,6 +228,7 @@ jobs:
         with:
           name: test
           base: ${{ needs.scope.outputs.base }}
+          node: ${{ needs.scope.outputs.test-node == 'true' && needs.test-wasm.result != 'success' }}
       - name: どの試験がどの関数を通るかの表 (毎朝の run が作る)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -244,6 +245,7 @@ jobs:
         run: rustup target add wasm32-unknown-unknown
       - name: ビルドと試験
         env:
+          SAKE_NODE_TARGET_DIR: target-node
           SAKE_TEST_WASM_DIR: ${{ steps.wasm.outcome == 'success' && steps.wasm.outputs.download-path || '' }}
           BASE: ${{ needs.scope.outputs.base }}
           SAKE_AGAIN: ${{ needs.scope.outputs.again }}
