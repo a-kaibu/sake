@@ -33,7 +33,7 @@ use super::super::input::{WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM
 use super::super::input::api::WM_CHAR;
 use super::super::derived::WM_QUERYUISTATE;
 use super::super::defproc::{NF_QUERY, NFR_ANSI, WM_NOTIFY, WM_NOTIFYFORMAT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, def_window_proc_w, WM_SHOWWINDOW};
-use super::super::seq::{self, Check, Effect, Param, Send, Step};
+use super::super::seq::{self, Check, Effect, Param, Send, Step, Expect};
 use super::{Inherited, Holder, application, holder};
 
 mod bars;
@@ -281,7 +281,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
         header::lay_out(ctx, hwnd)?;
     }
     let ask = Step::Send(Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Answer });
-    let state = Step::Send(Send { hwnd: parent, message: WM_QUERYUISTATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Equals(0) });
+    let state = Step::Send(Send { hwnd: parent, message: WM_QUERYUISTATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Expect(Expect::Equals(0)) });
     seq::answering(ctx, vec![ask, then(hwnd, Act::Format), state, Step::Succeed], 0)
 }
 

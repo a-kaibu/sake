@@ -7516,7 +7516,7 @@ golden = true
 
 [[guest]]
 name = "d3d9flip"
-about = "裏の面が二つと三つの装置の Present のゲスト (`guest/d3d9flip.c`)。"
+about = "DISCARD と FLIP の、裏の面が一つから三つの装置の Present のゲスト (`guest/d3d9flip.c`)。"
 golden = true
 
 [[guest]]
@@ -16724,6 +16724,21 @@ codepage = 1252
 [[guest]]
 name = "x64layered"
 about = "layered を x64 で動かすゲスト (`guest/x64layered.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "power"
+about = "電源の設定の知らせを読むゲスト (`guest/power.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64power"
+about = "power を x64 で動かすゲスト (`guest/x64power.c`)。"
 golden = true
 exit = 42
 machine = "x64"

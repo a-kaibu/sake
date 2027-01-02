@@ -19,7 +19,7 @@ use sake_user32_core::windows::Windows;
 
 use crate::cases::User32Case;
 use crate::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
-use crate::seq::{Check, Done, Effect, Param, Send, Step, WindowPos, Words};
+use crate::seq::{Check, Done, Effect, Param, Send, Step, WindowPos, Words, Expect};
 use crate::{Hwnd, User};
 use sake_user32_core::dialog::state::Mode;
 use super::{Modal, modal, modal_mut};
@@ -120,7 +120,7 @@ pub(super) fn step(act: Act) -> Step {
         Act::Disable(hwnd) => Step::Effect(Effect::Disabled { hwnd, disabled: true }),
         Act::Default { hwnd, default } => Step::Effect(Effect::Default { hwnd, default }),
         Act::Invalidate(hwnd) => Step::Effect(Effect::Invalidate(hwnd)),
-        Act::Yield { from, to } => Step::Send(Send { hwnd: from, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(to.0), check: Check::ZeroUnsupported }),
+        Act::Yield { from, to } => Step::Send(Send { hwnd: from, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(to.0), check: Check::Expect(Expect::Activation) }),
     }
 }
 

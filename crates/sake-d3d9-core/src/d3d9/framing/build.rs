@@ -12,7 +12,7 @@ use super::super::chain::{Backs, Chain, Flip};
 use super::super::device::Device;
 use super::super::image::{Image, POOL_DEFAULT, USAGE_RENDERTARGET};
 use super::super::object::{ComKind, Kind, Object, Private, Surface};
-use super::super::present::{AutoDepth, Present};
+use super::super::present::{AutoDepth, Present, FLIP};
 use super::super::reset::used_interval_one;
 use super::super::sizes::identity_ramp;
 use super::super::state::State;
@@ -65,7 +65,8 @@ pub(super) fn backs(objects: &mut Table<Kind, Private>, (device, chain): (u32, u
         adopt(objects, surface, 0, Kind::Surface(Surface::Back { device, chain: Some(chain), image: hosted(shape)? }));
     }
     let (&first, later) = at.split_first().ok_or_else(short)?;
-    let flip = if later.is_empty() { None } else { Some(Flip { later: later.to_vec(), front: hosted(shape)?.pixels }) };
+    // FLIP は裏の面が一つでも、表の面と入れ替わる。
+    let flip = if later.is_empty() && settled.swap != FLIP { None } else { Some(Flip { later: later.to_vec(), front: hosted(shape)?.pixels }) };
     Ok(Backs { first, flip })
 }
 
