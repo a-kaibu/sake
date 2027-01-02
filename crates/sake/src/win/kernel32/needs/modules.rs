@@ -1,5 +1,7 @@
 //! 読んだ DLL の表の借り方。
 
+use sake_winapi::args::Hinstance;
+
 use super::*;
 use crate::win::step::ended;
 
@@ -18,10 +20,10 @@ pub fn beside_exe(ctx: &Ctx<'_, '_, Kernel32>, module: &str) -> bool {
 /// DLL `stem` が、読み込んだ表の DLL か動作と一緒に読み込まれているか。
 ///
 /// # 契約
-/// - 後: [`crate::win::Windows::companion`] の答え @test(sake::guests procmods::the_default_host_matches_windows)
+/// - 後: [`sake_kernel32_core::ledger::present::Present::companion`] の答え @test(sake::guests procmods::the_default_host_matches_windows)
 #[must_use]
 pub fn companion(ctx: &Ctx<'_, '_, Kernel32>, stem: &str) -> bool {
-    ctx.view().companion(stem)
+    ctx.view().present().companion(stem)
 }
 
 /// 表の DLL `stem` を名前で読み込むと最後のエラーに書かれる値 (読み込んだと数える前に尋ねる)。
@@ -39,7 +41,7 @@ pub fn left_by_load(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, stem: &str) 
 /// - 後: `base` にページを置いた表の DLL の名前、無ければ `None` @test(sake::guests dynamic::the_default_host_matches_windows)
 #[must_use]
 pub fn table_named(ctx: &Ctx<'_, '_, Kernel32>, base: u32) -> Option<String> {
-    ctx.view().table_named(base)
+    ctx.view().own.kernel32.ledger.named(Hinstance(base)).map(str::to_owned)
 }
 
 /// 表の DLL `stem` が、読み込まれているか、読み込まれた DLL や動作と一緒に読み込まれているか。
@@ -180,8 +182,8 @@ pub fn module_entry<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, base: u32) -> Option<(&'
     ctx.view().module_entry(base)
 }
 
-/// ハンドル `module` の読み込んだ表の DLL の、Windows が覚えているパス ([`Windows::table_path`])。
+/// ハンドル `module` の読み込んだ表の DLL の、Windows が覚えているパス ([`sake_kernel32_core::ledger::present::Present::path`])。
 #[must_use]
 pub fn table_path<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, module: u32) -> TablePath<'a> {
-    ctx.view().table_path(module)
+    ctx.view().present().path(Hinstance(module))
 }

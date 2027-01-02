@@ -435,3 +435,6 @@ GdipGetPenDashArray@12
 GdipGetPenDashCount@8
 GdipSetPenDashOffset@8
 GdipGetPenDashOffset@8
+GdipGetImageRawFormat@8
+GdipGetDpiX@8
+GdipGetDpiY@8

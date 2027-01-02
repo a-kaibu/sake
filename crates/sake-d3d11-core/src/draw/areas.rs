@@ -162,6 +162,21 @@ pub fn faces(words: Option<&[u32]>, depths: Depths) -> Option<Faces> {
     Some(Faces { cull, counter, clips: at(6) != 0, scissored: at(7) != 0, bias, fill })
 }
 
+/// 組んだ図形 `assembly` を、面の扱い `faces` で描く形。
+///
+/// # 契約
+/// - 拒む: 深さの偏りのある線と点は `None` (答えを確かめていない)
+/// - 後: 三角形は状態の塗り方、線と点はそのまま @test(a_raster_state_becomes_faces)
+#[must_use]
+pub fn shape(assembly: Assembly, faces: &Faces) -> Option<Shape> {
+    let flat = faces.bias.units == 0 && faces.bias.slope == 0.0;
+    match assembly {
+        Assembly::Triangles => Some(Shape::Triangles(faces.fill)),
+        Assembly::Lines => flat.then_some(Shape::Lines),
+        Assembly::Points => flat.then_some(Shape::Points),
+    }
+}
+
 /// 標本の命令に合わないもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unfit {

@@ -10,7 +10,7 @@ runs:
       id: kept
       with:
         path: ${{ runner.temp }}/tools
-        key: tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('crates/sake-ci/**', 'crates/sake-guestbuild/**', 'crates/sake-lint/**', 'rust-toolchain.toml', 'Cargo.toml', 'Cargo.lock', '.cargo/config.toml') }}
+        key: tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('crates/sake-ci/**', 'crates/sake-guestbuild/**', 'crates/sake-lint/**', 'rust-toolchain.toml', 'Cargo.toml', 'Cargo.lock', '.cargo/config.toml', '.github/actions/tools/action.yml') }}
     - if: steps.kept.outputs.cache-hit != 'true'
       shell: bash
       env:
@@ -19,9 +19,10 @@ runs:
         EXE: ${{ runner.os == 'Windows' && '.exe' || '' }}
       run: |
         rustup show active-toolchain || rustup toolchain install
-        cargo build --locked -p sake-ci -p sake-guestbuild --bins --target-dir "$RUNNER_TEMP/tools-build"
+        # 最適化して作る: 最適化しない sake-ci は選ぶのが 10 倍以上遅く、main の scope が 12 分でも終わらなかった。
+        cargo build --release --locked -p sake-ci -p sake-guestbuild --bins --target-dir "$RUNNER_TEMP/tools-build"
         mkdir -p "$RUNNER_TEMP/tools"
-        for tool in sake-ci native-guest; do cp "$RUNNER_TEMP/tools-build/debug/$tool$EXE" "$RUNNER_TEMP/tools/"; done
+        for tool in sake-ci native-guest; do cp "$RUNNER_TEMP/tools-build/release/$tool$EXE" "$RUNNER_TEMP/tools/"; done
     - if: steps.kept.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4

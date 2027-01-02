@@ -1,0 +1,890 @@
+d3d9ps3coord: start
+client.cx=0x00000040
+client.cy=0x00000030
+device=0x00000000
+memory=0x00000000
+texld_2d_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 b/z/2 a/w/3
+ end=0x80004005
+texld_2d_xy
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texld_2d_xz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 b/z/2 a/w/3
+ end=0x80004005
+texld_2d_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texld_2d_xyw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texld_2d_xyzw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texld_2d_w
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 *g/y/1 b/z/2 a/w/3
+ end=0x80004005
+texld_2d_y
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 g/y/1 b/z/2 a/w/3
+ end=0x80004005
+texldp_2d_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldp_2d_xy
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldp_2d_xz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldp_2d_xyz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldp_2d_xyw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldp_2d_xyzw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldp_2d_w
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 *g/y/1 b/z/2 a/w/3
+ end=0x80004005
+texldp_2d_y
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldb_2d_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldb_2d_xy
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldb_2d_xz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldb_2d_xyz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldb_2d_xyw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldb_2d_xyzw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldb_2d_w
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 *g/y/1 b/z/2 a/w/3
+ end=0x80004005
+texldb_2d_y
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldl_2d_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldl_2d_xy
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldl_2d_xz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldl_2d_xyz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldl_2d_xyw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldl_2d_xyzw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldl_2d_w
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 *g/y/1 b/z/2 a/w/3
+ end=0x80004005
+texldl_2d_y
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldd_2d_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 b/z/2 a/w/3
+ end=0x80004005
+texldd_2d_xy
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_2d_xz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 b/z/2 a/w/3
+ end=0x80004005
+texldd_2d_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_2d_xyw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_2d_xyzw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_2d_w
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 *g/y/1 b/z/2 a/w/3
+ end=0x80004005
+texldd_2d_y
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 g/y/1 b/z/2 a/w/3
+ end=0x80004005
+texld_cube_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texld_cube_xy
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texld_cube_xz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 b/z/2 a/w/3
+ end=0x80004005
+texld_cube_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texld_cube_xyw
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texld_cube_xyzw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texld_cube_w
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 *g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texld_cube_y
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texldp_cube_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+texldp_cube_xy
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+texldp_cube_xz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldp_cube_xyz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldp_cube_xyw
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texldp_cube_xyzw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldp_cube_w
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 *g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texldp_cube_y
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+texldb_cube_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+texldb_cube_xy
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+texldb_cube_xz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldb_cube_xyz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldb_cube_xyw
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texldb_cube_xyzw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldb_cube_w
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 *g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texldb_cube_y
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+texldl_cube_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+texldl_cube_xy
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+texldl_cube_xz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldl_cube_xyz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldl_cube_xyw
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texldl_cube_xyzw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldl_cube_w
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 *g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texldl_cube_y
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+texldd_cube_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texldd_cube_xy
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texldd_cube_xz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 b/z/2 a/w/3
+ end=0x80004005
+texldd_cube_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_cube_xyw
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texldd_cube_xyzw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_cube_w
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 *g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texldd_cube_y
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texld_volume_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texld_volume_xy
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texld_volume_xz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 b/z/2 a/w/3
+ end=0x80004005
+texld_volume_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texld_volume_xyw
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texld_volume_xyzw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texld_volume_w
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 *g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texld_volume_y
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texldp_volume_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+texldp_volume_xy
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+texldp_volume_xz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldp_volume_xyz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldp_volume_xyw
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texldp_volume_xyzw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldp_volume_w
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 *g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texldp_volume_y
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+texldb_volume_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+texldb_volume_xy
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+texldb_volume_xz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldb_volume_xyz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldb_volume_xyw
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texldb_volume_xyzw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldb_volume_w
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 *g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texldb_volume_y
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+texldl_volume_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+texldl_volume_xy
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+texldl_volume_xz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldl_volume_xyz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 b/z/2 *a/w/3
+ end=0x80004005
+texldl_volume_xyw
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texldl_volume_xyzw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldl_volume_w
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 *g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texldl_volume_y
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+texldd_volume_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texldd_volume_xy
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texldd_volume_xz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 *g/y/1 b/z/2 a/w/3
+ end=0x80004005
+texldd_volume_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_volume_xyw
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Component of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texldd_volume_xyzw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_volume_w
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 *g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texldd_volume_y
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 g/y/1 *b/z/2 a/w/3
+ end=0x80004005
+texld_2d_zw_swizzled
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texld_2d_x_replicated
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldp_2d_zw_swizzled
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldp_2d_x_replicated
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldb_2d_zw_swizzled
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldb_2d_x_replicated
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldl_2d_zw_swizzled
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldl_2d_x_replicated
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_2d_zw_swizzled
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_2d_x_replicated
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_2d_derivative_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_2d_derivative_xy
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_2d_derivative_xz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_2d_derivative_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_2d_derivative_xyw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_2d_derivative_xyzw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_2d_derivative_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_2d_derivative_y
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_cube_derivative_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_cube_derivative_xy
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_cube_derivative_xz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_cube_derivative_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_cube_derivative_xyw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_cube_derivative_xyzw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_cube_derivative_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_cube_derivative_y
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_volume_derivative_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_volume_derivative_xy
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_volume_derivative_xz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_volume_derivative_xyz
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_volume_derivative_xyw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_volume_derivative_xyzw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_volume_derivative_w
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texldd_volume_derivative_y
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+texld_2d_vpos
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x0000020d context=0x00000001 First source parameter for texld* must be temp (r#), input (v#) or constant (c#) register.
+ end=0x80004005
+texldp_2d_vpos
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x0000020d context=0x00000001 First source parameter for texld* must be temp (r#), input (v#) or constant (c#) register.
+ end=0x80004005
+texldb_2d_vpos
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x0000020d context=0x00000001 First source parameter for texld* must be temp (r#), input (v#) or constant (c#) register.
+ end=0x80004005
+texldl_2d_vpos
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x0000020d context=0x00000001 First source parameter for texld* must be temp (r#), input (v#) or constant (c#) register.
+ end=0x80004005
+vs_texldl_2d_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002bf context=0x00000001 Attempt to read undeclared components of input register v0 (*): x/0 *y/1 z/2 *w/3. Components of v# registers to be read must be declared by a dcl statement.
+ end=0x80004005
+vs_texldl_2d_xy
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002bf context=0x00000001 Attempt to read undeclared component of input register v0 (*): x/0 y/1 z/2 *w/3. Components of v# registers to be read must be declared by a dcl statement.
+ end=0x80004005
+vs_texldl_2d_xz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002bf context=0x00000001 Attempt to read undeclared components of input register v0 (*): x/0 *y/1 z/2 *w/3. Components of v# registers to be read must be declared by a dcl statement.
+ end=0x80004005
+vs_texldl_2d_xyz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002bf context=0x00000001 Attempt to read undeclared component of input register v0 (*): x/0 y/1 z/2 *w/3. Components of v# registers to be read must be declared by a dcl statement.
+ end=0x80004005
+vs_texldl_2d_xyw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+vs_texldl_2d_xyzw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+vs_texldl_2d_w
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002bf context=0x00000001 Attempt to read undeclared components of input register v0 (*): *x/0 *y/1 z/2 w/3. Components of v# registers to be read must be declared by a dcl statement.
+ end=0x80004005
+vs_texldl_2d_y
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002bf context=0x00000001 Attempt to read undeclared components of input register v0 (*): *x/0 y/1 z/2 *w/3. Components of v# registers to be read must be declared by a dcl statement.
+ end=0x80004005
+texld_cube_vpos
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x0000020d context=0x00000001 First source parameter for texld* must be temp (r#), input (v#) or constant (c#) register.
+ end=0x80004005
+texldp_cube_vpos
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x0000020d context=0x00000001 First source parameter for texld* must be temp (r#), input (v#) or constant (c#) register.
+ end=0x80004005
+texldb_cube_vpos
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x0000020d context=0x00000001 First source parameter for texld* must be temp (r#), input (v#) or constant (c#) register.
+ end=0x80004005
+texldl_cube_vpos
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x0000020d context=0x00000001 First source parameter for texld* must be temp (r#), input (v#) or constant (c#) register.
+ end=0x80004005
+vs_texldl_cube_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002bf context=0x00000001 Attempt to read undeclared components of input register v0 (*): x/0 *y/1 *z/2 *w/3. Components of v# registers to be read must be declared by a dcl statement.
+ end=0x80004005
+vs_texldl_cube_xy
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002bf context=0x00000001 Attempt to read undeclared components of input register v0 (*): x/0 y/1 *z/2 *w/3. Components of v# registers to be read must be declared by a dcl statement.
+ end=0x80004005
+vs_texldl_cube_xz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002bf context=0x00000001 Attempt to read undeclared components of input register v0 (*): x/0 *y/1 z/2 *w/3. Components of v# registers to be read must be declared by a dcl statement.
+ end=0x80004005
+vs_texldl_cube_xyz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002bf context=0x00000001 Attempt to read undeclared component of input register v0 (*): x/0 y/1 z/2 *w/3. Components of v# registers to be read must be declared by a dcl statement.
+ end=0x80004005
+vs_texldl_cube_xyw
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002bf context=0x00000001 Attempt to read undeclared component of input register v0 (*): x/0 y/1 *z/2 w/3. Components of v# registers to be read must be declared by a dcl statement.
+ end=0x80004005
+vs_texldl_cube_xyzw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+vs_texldl_cube_w
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002bf context=0x00000001 Attempt to read undeclared components of input register v0 (*): *x/0 *y/1 *z/2 w/3. Components of v# registers to be read must be declared by a dcl statement.
+ end=0x80004005
+vs_texldl_cube_y
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002bf context=0x00000001 Attempt to read undeclared components of input register v0 (*): *x/0 y/1 *z/2 *w/3. Components of v# registers to be read must be declared by a dcl statement.
+ end=0x80004005
+texld_volume_vpos
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x0000020d context=0x00000001 First source parameter for texld* must be temp (r#), input (v#) or constant (c#) register.
+ end=0x80004005
+texldp_volume_vpos
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x0000020d context=0x00000001 First source parameter for texld* must be temp (r#), input (v#) or constant (c#) register.
+ end=0x80004005
+texldb_volume_vpos
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x0000020d context=0x00000001 First source parameter for texld* must be temp (r#), input (v#) or constant (c#) register.
+ end=0x80004005
+texldl_volume_vpos
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x0000020d context=0x00000001 First source parameter for texld* must be temp (r#), input (v#) or constant (c#) register.
+ end=0x80004005
+vs_texldl_volume_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002bf context=0x00000001 Attempt to read undeclared components of input register v0 (*): x/0 *y/1 *z/2 *w/3. Components of v# registers to be read must be declared by a dcl statement.
+ end=0x80004005
+vs_texldl_volume_xy
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002bf context=0x00000001 Attempt to read undeclared components of input register v0 (*): x/0 y/1 *z/2 *w/3. Components of v# registers to be read must be declared by a dcl statement.
+ end=0x80004005
+vs_texldl_volume_xz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002bf context=0x00000001 Attempt to read undeclared components of input register v0 (*): x/0 *y/1 z/2 *w/3. Components of v# registers to be read must be declared by a dcl statement.
+ end=0x80004005
+vs_texldl_volume_xyz
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002bf context=0x00000001 Attempt to read undeclared component of input register v0 (*): x/0 y/1 z/2 *w/3. Components of v# registers to be read must be declared by a dcl statement.
+ end=0x80004005
+vs_texldl_volume_xyw
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002bf context=0x00000001 Attempt to read undeclared component of input register v0 (*): x/0 y/1 *z/2 w/3. Components of v# registers to be read must be declared by a dcl statement.
+ end=0x80004005
+vs_texldl_volume_xyzw
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+vs_texldl_volume_w
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002bf context=0x00000001 Attempt to read undeclared components of input register v0 (*): *x/0 *y/1 *z/2 w/3. Components of v# registers to be read must be declared by a dcl statement.
+ end=0x80004005
+vs_texldl_volume_y
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002bf context=0x00000001 Attempt to read undeclared components of input register v0 (*): *x/0 y/1 *z/2 *w/3. Components of v# registers to be read must be declared by a dcl statement.
+ end=0x80004005
+d3d9ps3coord: end

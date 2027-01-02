@@ -105,6 +105,10 @@ impl Debuggee for State {
         })
     }
 
+    fn rollback(&mut self) {
+        self.write(0, self.trace.original);
+    }
+
     fn enter_call(&mut self) {
         // (x0 は引数のまま。番号が -1 の呼び出しだけ、先に -ENOSYS を答えにする)
         if self.trace.number == NO_CALL {

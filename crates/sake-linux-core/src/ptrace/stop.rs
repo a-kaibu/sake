@@ -124,6 +124,18 @@ impl Stop {
         (CHILD_TRAPPED, self.event() << 8 | self.number(marked))
     }
 
+    /// seccomp の知らせの停止なら、濾過の返した値 (SECCOMP_RET_DATA)。
+    ///
+    /// # 契約
+    /// - 後: seccomp の出来事の停止だけが値を持つ @test(sake-linux-core ptrace::tests::call_stops_are_marked)
+    #[must_use]
+    pub const fn filtered(self) -> Option<u32> {
+        match self {
+            Stop::Happened(Event::Seccomp, data) => Some(data),
+            Stop::Happened(..) | Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) => None,
+        }
+    }
+
     /// PTRACE_GETEVENTMSG の答え。
     ///
     /// # 契約

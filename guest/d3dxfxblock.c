@@ -201,11 +201,13 @@ static void edges(void) {
     seen_count = 0;
     D3DXHANDLE a, b, texture_block, empty;
     float one = 10;
+    /* 記録の SetRawValue は渡した長さを読むので、読まれる 16 バイトを全て決めた値にする。 */
+    static const float wide[4] = {10, 0, 0, 0};
     said("SetFloat", METHOD(effect, 30, FLOAT_OF)(effect, named("one"), one));
     begin_block();
     set_float("one", 100);
     set_value("v", 200, 16);
-    said("SetValue v1", METHOD(effect, 78, RAW)(effect, named("v"), &one, 4, 16));
+    said("SetValue v1", METHOD(effect, 78, RAW)(effect, named("v"), wide, 4, 16));
     set_float("one", 101);
     a = end_block("a");
     apply("a", a);

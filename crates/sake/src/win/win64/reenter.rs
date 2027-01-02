@@ -51,7 +51,7 @@ impl Windows {
         }
         match self.target_at(target) {
             Some(gate) => matches!(gate, GateTarget::PortableImport(_)),
-            None => !self.core.modules.iter().any(|module| !module.wide && Region { base: module.base, len: module.size }.contains(target)),
+            None => !self.core.modules.iter().any(|module| !module.wide && Region { base: module.base, len: module.image.size }.contains(target)),
         }
     }
 

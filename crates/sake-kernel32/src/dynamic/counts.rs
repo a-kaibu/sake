@@ -1,24 +1,15 @@
 //! 読み込んだ後の数え方: GetModuleHandleExW の数え足しと、FreeLibrary・FreeLibraryAndExitThread の手放し。
 
-use crate::dynamic::{class_dll_release_unmeasured, count_load, load_state};
-use sake::win::kernel32::dynamic::named_dll;
+use sake_kernel32_core::ledger::releasing::Released;
 use sake::end::End;
 use sake::win::api::unsupported;
 use sake::win::cases::Kernel32Case;
+use sake::win::args::Hinstance;
 use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
 use sake::win::kernel32::{Kernel32, needs};
-use crate::library::Counting;
+use sake_winload::modules::Counting;
 use sake::win::leaf::Requests;
-use sake::win::{Reply, state};
-
-/// 関数を作る DLL のうち、(回送の DLL と一緒でも) 読み込まれていないものになると最後のエラーが変わる DLL と、その値 (guest/loadfwd.golden の free の行)。
-const UNLOADED: [(&str, WinError); 1] = [("xaudio2_9", WinError::SUCCESS)];
-
-/// 関数を作る DLL のうち、自分の読み込みを全て放したときに最後のエラーが変わる DLL と、その値 (crypt32 は guest/cryptload.golden の
-/// free.last、imagehlp と msdmo は guest/smallload.golden)。他の DLL と一緒に放されるときは変えない (guest/dynamic.golden の ddraw の行)。
-const RELEASED: [(&str, WinError); 3] =
-    [("crypt32", WinError::INVALID_HANDLE), ("imagehlp", WinError::SUCCESS), ("msdmo", WinError::SUCCESS)];
+use sake::win::Reply;
 
 /// 終わるスレッドが放すモジュール `handle` の読み込んだ数を一つ減らす (FreeLibraryAndExitThread)。
 ///
@@ -28,7 +19,7 @@ const RELEASED: [(&str, WinError); 3] =
 /// - 失敗: 変えうる ctx, requests — 数を減らした後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &mut Requests, &str, u32) -> Result<Option<Reply>, End>)]
 pub fn release(ctx: &mut Ctx<'_, '_, Kernel32>, requests: &mut Requests<'_, '_>, api: &'static str, handle: u32) -> Result<Option<Reply>, End> {
-    if needs::modules(ctx).iter().any(|loaded| loaded.base == handle) {
+    if needs::modules(ctx).based(Hinstance(handle)).is_some() {
         return crate::dynamic::plug::release(ctx, api, handle);
     }
     release_table(ctx, requests, api, handle).map(|_| None)
@@ -44,47 +35,18 @@ pub(super) fn release_table(ctx: &mut Ctx<'_, '_, Kernel32>, requests: &mut Requ
     let Some(stem) = needs::table_named(ctx, handle) else {
         return Ok(false);
     };
-    if class_dll_release_unmeasured(&ctx.dll().table_modules, &stem) {
-        return Err(unsupported(api, Kernel32Case::ClassDllRelease));
-    }
-    if needs::companion(ctx, &stem) && load_state(&ctx.dll().table_modules, &stem).0 {
-        return Err(unsupported(api, Kernel32Case::CompanionRelease));
-    }
-    let mut watched = Vec::new();
-    for (dll, error) in UNLOADED {
-        if needs::table_present(ctx, dll) {
-            watched.push((dll, error));
+    let deeds = ctx.core().deeds;
+    match ctx.dll_mut().ledger.release(&stem, deeds).map_err(|case| unsupported(api, case))? {
+        Released::Missing => Ok(false),
+        Released::Held => Ok(true),
+        Released::Gone { left } => {
+            requests.unloaded(ctx, &stem)?;
+            if let Some(error) = left {
+                ctx.set_last_error(error)?;
+            }
+            Ok(true)
         }
     }
-    let module = ctx.dll_mut().table_modules.get_mut(&stem).ok_or(state("表の DLL の状態が無い"))?;
-    let Some(loads) = after_release(module.loads, module.imported) else {
-        return Ok(false);
-    };
-    module.loads = loads;
-    let gone = loads == 0 && !module.imported;
-    if gone {
-        module.resolved = false;
-        requests.unloaded(ctx, &stem)?;
-    }
-    let own = RELEASED.iter().find(|(dll, _)| *dll == stem).map(|(_, error)| *error);
-    if gone && let Some(error) = named_dll(&stem).and_then(|dll| dll.released).or(own) {
-        ctx.set_last_error(error)?;
-    }
-    for (dll, error) in watched {
-        if !needs::table_present(ctx, dll) {
-            ctx.set_last_error(error)?;
-        }
-    }
-    Ok(true)
-}
-
-/// 読み込んだ数 `loads` の表の DLL を一つ放した後の数。
-///
-/// # 契約
-/// - 拒む: 読み込んでいない (数が 0 で import にも無い) なら `None`
-/// - 後: 数を一つ減らす。import に書かれた DLL の数は 0 より下がらない @kani(release_counts_down) @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests crtthread::the_default_host_matches_windows)
-pub(super) const fn after_release(loads: u32, imported: bool) -> Option<u32> {
-    if loads == 0 && !imported { None } else { Some(loads.saturating_sub(1)) }
 }
 
 /// 見つけたモジュール `base` を GetModuleHandleExW が数える。
@@ -95,14 +57,14 @@ pub(super) const fn after_release(loads: u32, imported: bool) -> Option<u32> {
 /// - 失敗: 変えうる ctx, requests — ゲストの DLL の数を数えるために錠に入った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Counting) -> Result<Option<Reply>, End>)]
 pub fn count_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32, counting: Counting) -> Result<Option<Reply>, End> {
-    if needs::modules(ctx).iter().any(|loaded| loaded.base == base) {
+    if needs::modules(ctx).based(Hinstance(base)).is_some() {
         return crate::dynamic::plug::count(ctx, api, base, counting);
     }
     let Some(stem) = needs::table_named(ctx, base) else { return Ok(None) };
     match counting {
         Counting::Unchanged => Ok(None),
-        Counting::Added => count_load(ctx.dll_mut(), api, &stem, None).map(|_| None),
-        Counting::Pinned if ctx.dll().table_modules.get(&stem).is_some_and(|module| module.imported) => Ok(None),
+        Counting::Added => ctx.dll_mut().ledger.count(&stem, None).map(|()| None).map_err(|case| unsupported(api, case)),
+        Counting::Pinned if ctx.dll().ledger.pinned(&stem) => Ok(None),
         Counting::Pinned => Err(unsupported(api, Kernel32Case::PinnedLoadedDll)),
     }
 }

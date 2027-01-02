@@ -43,6 +43,11 @@ impl Carry<Comctl32> for Request {
                 let inner = sake_user32::controls::inner_combo(&mut ctx.on::<User>(), sake::win::args::Hwnd(hwnd.0))?;
                 Told::Inner { combo: inner.combo.0, edit: inner.edit.0 }
             }
+            Self::Font => Told::Value(sake_user32::controls::create(&mut ctx.on::<User>())?.0),
+            Self::DeleteFont(font) => {
+                sake_user32::controls::delete(&mut ctx.on::<User>(), sake_gdi32::Hgdi(font));
+                Told::Done
+            }
             Self::Width(hwnd) => Told::Width(sake_user32::screen::client_size(&ctx.under().user, sake::win::args::Hwnd(hwnd.0)).map(|size| size.0)),
             Self::Seat { combo, edit } => {
                 let user = &mut ctx.on::<User>();
