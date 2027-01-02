@@ -15,6 +15,11 @@ pub const LIBSYSTEM: &[u8] = b"/usr/lib/libSystem.B.dylib";
 pub const LIBOBJC: &[u8] = b"/usr/lib/libobjc.A.dylib";
 
 /// Security フレームワーク (名前は libSystem の頁にある)。
+/// CoreServices (型の名前の定数は AppKit の頁にある)。
+pub const CORESERVICES: &[u8] = b"/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices";
+/// Quartz (クイックルックの窓などのクラスは AppKit の頁にある)。
+pub const QUARTZ: &[u8] = b"/System/Library/Frameworks/Quartz.framework/Versions/A/Quartz";
+/// Security。
 pub const SECURITY: &[u8] = b"/System/Library/Frameworks/Security.framework/Versions/A/Security";
 
 /// 圧縮のライブラリ (名前は libSystem の頁にある)。
@@ -54,7 +59,7 @@ pub struct Write {
 /// # Errors
 /// 上の拒む条件なら [`Unbound`]。
 pub fn writes<'a>(linking: &Linking<'a>, slide: u64, symbol: impl Fn(&[u8], &[u8]) -> Option<u64>) -> Result<Vec<Write>, Unbound<'a>> {
-    if let Some(other) = linking.libraries.iter().find(|library| ![LIBSYSTEM, LIBOBJC, FOUNDATION, COREFOUNDATION, APPKIT, COREGRAPHICS, SECURITY, LIBZ, LIBICONV].contains(&library.name) && !NAMELESS.contains(&library.name)) {
+    if let Some(other) = linking.libraries.iter().find(|library| ![LIBSYSTEM, LIBOBJC, FOUNDATION, COREFOUNDATION, APPKIT, COREGRAPHICS, CORESERVICES, QUARTZ, SECURITY, LIBZ, LIBICONV].contains(&library.name) && !NAMELESS.contains(&library.name)) {
         return Err(Unbound::Library(other.name));
     }
     let mut targets = Vec::new();

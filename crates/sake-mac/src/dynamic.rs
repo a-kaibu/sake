@@ -9,6 +9,8 @@ use sake_mac_core::bind::{self, Unbound, Write};
 use sake_mac_core::libsystem::{self, Library};
 use sake_mac_core::appkit::library::{self as appkit, APPKIT, AppKit};
 use sake_mac_core::foundation::library::{self as foundation, COREFOUNDATION, FOUNDATION, Framework, Functions, Pools, Releasing, Root};
+use sake_mac_core::objc::image::Loading;
+use sake_mac_core::objc::library::startup_table;
 use sake_mac_core::objc::{self, Definition, Runtime, Slide};
 use sake_macho::{Image, Linking, Registers, Template};
 use sake_mem::guest::len64;
@@ -59,6 +61,8 @@ struct Prepared {
     slides: Vec<Slide>,
     /// 実行ファイルのセレクタの名前と、番地を持つ欄。
     selectors: Vec<(Vec<u8>, u64)>,
+    /// `+load` があるときの、呼び出しの表の番地。
+    startup: Option<u64>,
 }
 
 impl Linked {
@@ -106,8 +110,8 @@ const fn outside(linkage: Linkage) -> End {
 /// - 拒む: `LC_MAIN` でない実行ファイル、決めたスタックの大きさ、読めない表、無いライブラリや名前は対応範囲の外 @test(a_missing_name_is_reported)
 /// - 後: 書く番地と、置く libSystem @test(a_dynamic_command_calls_libsystem)
 pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
-    let main = image.main.ok_or(End::Unsupported(Unsupported::Linker))?;
-    if main.stack_size != 0 {
+    // (`LC_UNIXTHREAD` の実行ファイルは `main` を持たず、自分の `start` から始まる)
+    if image.main.is_some_and(|main| main.stack_size != 0) {
         return Err(outside(Linkage::StackSize));
     }
     let linking = sake_macho::linking(exe).map_err(|refused| outside(Linkage::Table(refused)))?;
@@ -152,13 +156,30 @@ pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
     })?;
     let objc = match runtime {
         None => None,
-        Some(runtime) => Some(prepare(exe, image.slide, &linking, runtime, Frameworks { foundation, appkit: application })?),
+        Some(runtime) => Some(prepare(exe, image, &linking, runtime, Frameworks { foundation, appkit: application })?),
     };
     let thread_local = linking.thread_local.map(|template| Template { start: template.start.wrapping_add(image.slide), ..template });
     let trampoline = LIBRARY.saturating_add(len64(library.find(libsystem::TRAMPOLINE).ok_or_else(|| crate::end::state("libSystem に戻り先が無い"))?));
     let abort = LIBRARY.saturating_add(len64(library.find(b"_abort").ok_or_else(|| crate::end::state("libSystem に abort が無い"))?));
     let crash = LIBRARY.saturating_add(len64(library.find(libsystem::CRASH).ok_or_else(|| crate::end::state("libSystem に停止の命令が無い"))?));
     Ok(Linked { writes, library, objc, trampoline, abort, crash, thread_local })
+}
+
+/// 入口の呼び方と、その RSP。
+#[derive(Clone, Copy)]
+enum Enter {
+    /// `main(argc, argv, envp, apple)` を呼ぶ。
+    Main(u64),
+    /// 実行ファイルの `start` へ移る。引数の数が RSP の先頭。
+    Start(u64),
+}
+
+impl Enter {
+    const fn pointer(self) -> u64 {
+        match self {
+            Self::Main(at) | Self::Start(at) => at,
+        }
+    }
 }
 
 const fn unhandled(messaging: end::Messaging) -> End {
@@ -171,13 +192,26 @@ struct Frameworks {
     appkit: Option<AppKit>,
 }
 
-/// 実行ファイルのクラスを、`NSObject` と一緒に登録する。
-fn prepare(exe: &[u8], slide: u64, linking: &Linking<'_>, library: objc::library::Library, frameworks: Frameworks) -> Result<Prepared, End> {
-    let Frameworks { foundation, appkit } = frameworks;
-    let table = sake_macho::objc(exe).map_err(|refused| unhandled(end::Messaging::Table(refused)))?;
-    if !table.loads.is_empty() {
+/// `+load` の呼び出しがあれば、libobjc のデータの頁に表を足して、その番地を返す。
+fn startup(library: &mut objc::library::Library, calls: &[Loading], entry: u64) -> Result<Option<u64>, End> {
+    if calls.is_empty() {
+        return Ok(None);
+    }
+    library.data.resize(library.data.len().next_multiple_of(8), 0);
+    let at = OBJC.saturating_add(len64(libsystem::PAGE.saturating_add(library.data.len())));
+    library.data.extend_from_slice(&startup_table(at, calls, entry));
+    // (表が一枚の頁に収まらない数の `+load` は扱わない)
+    if library.data.len() > libsystem::PAGE {
         return Err(unhandled(end::Messaging::Load));
     }
+    Ok(Some(at))
+}
+
+/// 実行ファイルのクラスを、`NSObject` と一緒に登録する。
+fn prepare(exe: &[u8], image: &Image<'_>, linking: &Linking<'_>, mut library: objc::library::Library, frameworks: Frameworks) -> Result<Prepared, End> {
+    let slide = image.slide;
+    let Frameworks { foundation, appkit } = frameworks;
+    let table = sake_macho::objc(exe).map_err(|refused| unhandled(end::Messaging::Table(refused)))?;
     // (libobjc を読み込む実行ファイルの取り込みは、上の書き換えで全て解けている)
     let import = |number: usize| {
         let name = linking.imports.get(number)?.name;
@@ -198,7 +232,9 @@ fn prepare(exe: &[u8], slide: u64, linking: &Linking<'_>, library: objc::library
     definitions.extend(classes);
     let (runtime, slides) = Runtime::new(&definitions, &extensions).map_err(|refused| unhandled(end::Messaging::Classes(refused)))?;
     let selectors = table.selectors.iter().map(|selector| (selector.name.to_vec(), selector.at.wrapping_add(slide))).collect();
-    Ok(Prepared { library, foundation, appkit, runtime, slides, selectors })
+    let calls = objc::image::load_methods(&table, slide, import).map_err(|number| outside(Linkage::Symbol(Name::new(linking.imports.get(number).map(|import| import.name).absent_default(Absent::PastEnd)))))?;
+    let startup = startup(&mut library, &calls, image.entry)?;
+    Ok(Prepared { library, foundation, appkit, runtime, slides, selectors, startup })
 }
 
 impl Linked {
@@ -209,7 +245,7 @@ impl Linked {
     /// - 拒む: 書けない番地と重なる置き場所は対応範囲の外、書いた後で戻り先を置けなければ SIGKILL
     /// - 後: `main(argc, argv, envp, apple)` を、戻り値で終わる戻り先を積んで呼ぶ形。`__DATA_CONST` は読むだけ @test(a_dynamic_command_calls_libsystem)
     /// - 失敗: 変えうる memory, files — 始める前なので、実行は終わる
-    pub(crate) fn apply<R: Region, S: Store>(&self, memory: &mut ProcessMemory<'_, R>, files: &mut Files<S>, image: &Image<'_>, contents: &Contents<'_>, arguments: u64) -> Result<(Registers, u64), End> {
+    pub(crate) fn apply<R: Region, S: Store>(&self, memory: &mut ProcessMemory<'_, R>, files: &mut Files<S>, image: &Image<'_>, contents: &Contents<'_>, arguments: u64) -> Result<(Registers, u64, u64), End> {
         memory.library(LIBRARY, &self.library.code)?;
         if memory.copy_out(files, LIBRARY.saturating_add(len64(libsystem::PAGE)), &self.library.data)? < self.library.data.len() {
             return Err(outside(Linkage::Unwritable));
@@ -246,12 +282,7 @@ impl Linked {
         if let Some((start, end)) = image.sealed {
             memory.protect(Span { start, len: end.saturating_sub(start) }, READ).map_err(|_| outside(Linkage::Unwritable))?;
         }
-        // 呼ぶ直前の RSP は 16 の倍数で、入口では戻り先の分だけ下
-        let pointer = (arguments & !15).saturating_sub(8);
-        let back = LIBRARY.saturating_add(len64(self.library.main_return));
-        if memory.copy_out(files, pointer, &back.to_le_bytes())? < 8 {
-            return Err(End::Signaled(Signal::Kill));
-        }
+        let enter = self.enter(memory, files, image, arguments)?;
         let past = |at: u64, list: &[&[u8]]| at.saturating_add(len64(list.len()).saturating_add(1).saturating_mul(8));
         let argv = arguments.saturating_add(8);
         let envp = past(argv, contents.arguments);
@@ -266,7 +297,33 @@ impl Linked {
         }
         let mut general = [0; 16];
         let [_, _, rcx, rdx, rdi, rsi, _, rsp, ..] = &mut general;
-        (*rdi, *rsi, *rdx, *rcx, *rsp) = (len64(contents.arguments.len()), argv, envp, apple, pointer);
-        Ok((Registers { general, flags: 0 }, pointer))
+        *rsp = enter.pointer();
+        if matches!(enter, Enter::Main(_)) {
+            (*rdi, *rsi, *rdx, *rcx) = (len64(contents.arguments.len()), argv, envp, apple);
+        }
+        let startup = self.objc.as_ref().and_then(|prepared| Some((prepared.startup?, prepared.library.loader)));
+        let entry = match startup {
+            Some((table, loader)) => {
+                let [_, rbx, ..] = &mut general;
+                *rbx = table;
+                loader
+            }
+            None => image.entry,
+        };
+        Ok((Registers { general, flags: 0 }, enter.pointer(), entry))
+    }
+
+    /// 入口に渡すスタックを整える。`LC_MAIN` なら戻り先を積み、`LC_UNIXTHREAD` ならカーネルの置いた形のまま。
+    fn enter<R: Region, S: Store>(&self, memory: &mut ProcessMemory<'_, R>, files: &mut Files<S>, image: &Image<'_>, arguments: u64) -> Result<Enter, End> {
+        if image.main.is_none() {
+            return Ok(Enter::Start(arguments));
+        }
+        // 呼ぶ直前の RSP は 16 の倍数で、入口では戻り先の分だけ下
+        let pointer = (arguments & !15).saturating_sub(8);
+        let back = LIBRARY.saturating_add(len64(self.library.main_return));
+        if memory.copy_out(files, pointer, &back.to_le_bytes())? < 8 {
+            return Err(End::Signaled(Signal::Kill));
+        }
+        Ok(Enter::Main(pointer))
     }
 }

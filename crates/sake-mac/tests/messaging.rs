@@ -31,6 +31,8 @@ mod nib;
 #[cfg(test)]
 #[path = "common/covering.rs"]
 mod covering;
+#[path = "common/starting.rs"]
+mod starting;
 
 #[cfg(test)]
 mod messaging {

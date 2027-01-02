@@ -97,3 +97,12 @@ kikizake の `mac/objc/appkit-cfconstants.m` の記録 (macOS 26)。
   `UTTypeDescription`、`kSecCodeInfoEntitlementsDict` は `entitlements-dict`。
 - `NSDefaultMallocZone` はいつも同じ番地で、`NSCreateZone` はそれと違うゾーンを返す。作っていないゾーンの `NSRecycleZone` は測っていないので止める。
 - `CFAbsoluteTimeGetCurrent` は 2001 年の始めからの秒で、戻らない。`CFDictionaryGetValue` は鍵が無ければ NULL。
+
+## `+load` と古い形の起動
+
+kikizake の `mac/objc/appkit-load.m` の記録 (macOS 26)。
+
+- `+load` は `main` の前に呼ぶ。後回しにしないクラスは上のクラスが先で、カテゴリはクラスの後。
+- `initWithCapacity:` は可変の配列と辞書でも受ける。
+- `LC_UNIXTHREAD` の動的リンクの実行ファイル (10.7 より前の形) は、`main` を持たず自分の `start` から、カーネルが積んだ形の
+  スタック (先頭が引数の数) のまま始める。macOS 26 の SDK では作れないので、`LC_MAIN` を書き換えた試験で確かめる。

@@ -74,11 +74,11 @@ impl Process {
     let mut libc = linked.as_mut().map(|linked| Libc::new(contents.path, linked.streams(), linked.input(), linked.messaging().map(|messaging| messaging.named(contents.path)), linked.thread_local())).absent_with(Absent::Omitted, Libc::default);
     let header = image.regions.iter().find(|region| region.bytes.starts_with(&MAGIC)).map(|region| region.start);
     libc.loaded = Loaded { header: header.absent(Absent::NotFound, 0), slide: image.slide, exports: linked.as_ref().map(crate::dynamic::Linked::exports).absent_with(Absent::Omitted, Vec::new), name: None, unwind: None };
-    let (registers, pointer) = match linked {
+    let (registers, pointer, entry) = match linked {
         Some(linked) => linked.apply(&mut memory, files, &image, &contents, stack.pointer)?,
-        None => (image.registers, stack.pointer),
+        None => (image.registers, stack.pointer, image.entry),
     };
     let thread = memory.space.thread()?;
-    Ok(Process { process, layout, thread, cpu: start(registers, image.entry, pointer), steps: 0, pipe: StandardPipe::default(), libc, pending: Pending::default(), signals, turns: threads::Turns::default(), pid: files.current_process().0, family: Family::default() })
+    Ok(Process { process, layout, thread, cpu: start(registers, entry, pointer), steps: 0, pipe: StandardPipe::default(), libc, pending: Pending::default(), signals, turns: threads::Turns::default(), pid: files.current_process().0, family: Family::default() })
     }
 }
