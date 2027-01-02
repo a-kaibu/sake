@@ -224,7 +224,7 @@ pub struct Core {
     /// 実行ファイルと同じ所の DLL の中身。
     pub(in crate::win) libraries: modules::Libraries,
     /// 読み込んだ DLL (初期化の順)。
-    pub(in crate::win) modules: Vec<modules::Module>,
+    pub(in crate::win) modules: sake_winload::modules::Modules<modules::Image>,
     /// 時計の分解能の要求 (待ちが解ける割り込みの間隔を決める)。
     pub periods: ticks::Periods,
     /// スレッド環境に時計の値を最後に置いたスレッドと、その時刻 ([`Windows::show_clock`])。

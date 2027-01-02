@@ -171,3 +171,34 @@ impl Cpu {
         self.reg(Reg::Rsp).wrapping_add(u64::from(at).wrapping_mul(u64::from(width.bytes())))
     }
 }
+
+/// どのセレクタの先も移れない表。
+struct NoEntries;
+
+impl DescriptorTable for NoEntries {
+    fn code(&self, _: CodeReach, _: u16) -> CodeSegment {
+        CodeSegment::Refused
+    }
+
+    fn stack(&self, _: u16) -> bool {
+        false
+    }
+}
+
+impl Cpu {
+    /// 記述子の表を持たない実行の統括が、`exit` で止まった遠い命令のうち表に依らず結果の決まるものを終える。表に依らず CPU が
+    /// 拒むのは null のセレクタ (0 から 3) で、その #GP と、CPU の例外と、読み書きの失敗はその `Exit` にする。
+    ///
+    /// # 契約
+    /// - 後: 表を引かないと決まらない遠い命令と、遠い命令でないものは `exit` のまま。状態は変えない
+    ///   @test(sake-x64::far only_a_null_selector_is_decided_without_a_table)
+    pub fn settle_untabled_far<B: Bus<Addr64>>(&mut self, bus: &mut B, exit: Exit) -> Exit {
+        let Exit::Far(request) = exit else { return exit };
+        match self.transfer_far(bus, &NoEntries, request) {
+            Err(FarStop::Selector(selector)) if selector & !3 == 0 => Exit::Trap(Trap::Protection),
+            Err(FarStop::Trap(trap)) => Exit::Trap(trap),
+            Err(FarStop::Fault(fault)) => Exit::Fault(fault),
+            Ok(_) | Err(FarStop::Selector(_) | FarStop::Compatibility(_)) => exit,
+        }
+    }
+}

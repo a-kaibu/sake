@@ -44,6 +44,8 @@ pub enum Refusal {
     UnexpectedSize,
     /// WINCODEC_ERR_CODECTOOMANYSCANLINES。
     TooManyLines,
+    /// WINCODEC_ERR_SOURCERECTDOESNOTMATCHDIMENSIONS。
+    SourceRectMismatch,
     /// E_FAIL。
     Failed,
     /// WINCODEC_ERR_BADIMAGE。
@@ -123,6 +125,7 @@ pub const fn code(refusal: Refusal) -> u32 {
         Refusal::BadMetadataHeader => 0x8898_2F63,
         Refusal::UnexpectedSize => 0x8898_2F8F,
         Refusal::TooManyLines => 0x8898_2F46,
+        Refusal::SourceRectMismatch => 0x8898_2F49,
         Refusal::Failed => 0x8000_4005,
         Refusal::BadImage => 0x8898_2F60,
         Refusal::FrameMissing => 0x8898_2F62,

@@ -70,8 +70,10 @@ impl Trees {
 }
 
 /// 窓と今の入力の様子。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Facts {
+    /// プログラムの番地の幅。
+    pub word: Word,
     /// 親。
     pub parent: Option<Hwnd>,
     /// 子の番号。
@@ -143,8 +145,7 @@ impl Operation for TreeProc {
     /// # 契約
     /// - 後: 窓の様子を問うてから、メッセージごとの動き @test(sake::guests treeview::the_default_host_matches_windows)
     fn start(_: View<'_>, (hwnd, message, wparam, lparam): Self::Args) -> Stepped {
-        let wide = lparam.width == Word::Wide;
-        let message = Message { hwnd, message: message.0, wparam: low_word(wparam.0), lparam: low_word(lparam.value), wide };
+        let message = Message { hwnd, message: message.0, wparam: low_word(wparam.0), lparam: low_word(lparam.value) };
         Ok(Step::Ask(Call::Facts(hwnd), Next::Start(message)))
     }
 

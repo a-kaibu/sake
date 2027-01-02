@@ -274,4 +274,9 @@ ncpaint.whole=0x00000000
 ncpaint.region=0x00000000
 erase=0x00000001 pixel=0x00ffffff
 paint=0x00000000
+== fonts dropdown
+ex font=0x00000001 got=0x0000005c height=0xfffffff4 weight=0x00000190 face=Segoe UI
+combo font=0x00000001 got=0x0000005c height=0xfffffff4 weight=0x00000190 face=Segoe UI
+edit font=0x00000001 got=0x0000005c height=0xfffffff4 weight=0x00000190 face=Segoe UI
+margins=0x00000000
 comboex6: end
