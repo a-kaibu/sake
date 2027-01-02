@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{DataLength, Flags, Number, SocketHandle};
-use sake_winapi::error::WinError;
+use sake_winapi::{error::WinError, word::Word};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::FdSetAt;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
@@ -59,7 +59,7 @@ impl Sim {
 
     fn blocking(&mut self) -> Blocking<'_> {
         let guest = Guest::new(&mut self.memory, process());
-        Blocking { winsock: self.world.winsock(1), guest, now: self.now }
+        Blocking { winsock: self.world.winsock(1), guest, now: self.now, word: Word::Narrow }
     }
 
     fn settle<O>(&mut self, mut step: Result<Step<SocketAsk, Next>, Halt>) -> Result<End, Halt>

@@ -5,6 +5,7 @@ use sake_save::Save;
 use sake_winapi::guest::Va;
 use sake_winapi::step::Answer;
 
+use super::pieces::{Pieces, Report};
 use super::select::Selection;
 use crate::winsock::stream::{Failure, Filling};
 
@@ -28,33 +29,35 @@ pub enum Call {
     /// 送り。
     Send {
         /// 中身。
-        data: Va,
-        /// 長さ。
-        len: u32,
+        pieces: Pieces,
+        /// 数の返し方。
+        report: Report,
     },
     /// 受け。
     Receive {
         /// 入れ物。
-        data: Va,
+        pieces: Pieces,
         /// 埋まり具合。
         filling: Filling,
         /// MSG_PEEK。
         keep: bool,
+        /// 数の返し方。
+        report: Report,
     },
     /// 集合を見る (select)。[`Waiting`] のソケットは集合の初めのもの。
     Select(Selection),
     /// UDP の受け。
     ReceiveFrom {
         /// 入れ物。
-        data: Va,
-        /// 長さ。
-        len: u32,
+        pieces: Pieces,
         /// MSG_PEEK。
         keep: bool,
         /// 送り手の番地の入れ物 (0 なら書かない)。
         name: Va,
         /// その長さの入れ物。
         name_length: Va,
+        /// 数の返し方。
+        report: Report,
     },
     /// 呼ぶ側の返事を待つ、外への接続。
     Dialing,

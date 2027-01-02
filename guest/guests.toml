@@ -11101,6 +11101,17 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "wsasend"
+about = "ws2_32 の WSASend・WSARecv の組のゲスト (`guest/wsasend.c`)。"
+golden = true
+
+[[guest]]
+name = "x64wsasend"
+about = "x64 の ws2_32 の WSASend・WSARecv の組のゲスト (`guest/x64wsasend.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "wsaevent"
 about = "ws2_32 のイベントの作成・合図・待ちのゲスト (`guest/wsaevent.c`)。"
 golden = true

@@ -9,6 +9,7 @@ use sake_winapi::args::SocketHandle;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Step};
+use sake_winapi::word::Word;
 
 use super::select;
 use super::waiting::{Call, Next, Waiting};
@@ -80,6 +81,8 @@ pub struct Blocking<'a> {
     pub guest: Guest<'a>,
     /// いまの時刻 (ナノ秒)。
     pub now: u64,
+    /// 呼んだプロセスのポインタの幅。
+    pub word: Word,
 }
 
 /// 負の長さか、長さがあるのに NULL の入れ物か。
@@ -138,9 +141,11 @@ impl Blocking<'_> {
             Call::Connect { at, failure } => Ok(connect::timed_out(self, at, failure)),
             Call::Dialing => Ok(connect::dialing(self, key)),
             Call::Accept { name, length } => connect::accepting(self, key, (name, length)),
-            Call::Send { data, len } => stream::sending(self, key, (data, len)),
-            Call::Receive { data, filling, keep } => stream::receiving(self, key, data, (filling, keep)),
-            Call::ReceiveFrom { data, len, keep, name, name_length } => datagram::receiving(self, key, datagram::Attempt { data, len, keep, name: (name, name_length) }),
+            Call::Send { pieces, report } => stream::sending(self, key, (pieces, report)),
+            Call::Receive { pieces, filling, keep, report } => stream::receiving(self, key, pieces, (filling, keep, report)),
+            Call::ReceiveFrom { pieces, keep, name, name_length, report } => {
+                datagram::receiving(self, key, datagram::Attempt { pieces, keep, name: (name, name_length), report })
+            }
             Call::Select(selection) => select::selecting(self, selection),
         }
     }

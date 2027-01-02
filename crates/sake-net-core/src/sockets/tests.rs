@@ -5,6 +5,7 @@ mod name;
 mod small;
 mod wsa;
 mod ioctl;
+mod pieces;
 
 use proptest::prelude::*;
 use sake_kernel32_core::handles::{Handle, Handles, NetOwner, Object};

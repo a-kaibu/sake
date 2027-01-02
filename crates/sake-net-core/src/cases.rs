@@ -22,6 +22,8 @@ sake_core::cases! {
         UnmeasuredSocketArgs = "測っていない組合せのソケットの家族・種類・手順",
         UnmeasuredSocketCommand = "測っていない ioctlsocket と WSAIoctl の命令",
         ExtensionFunction = "AcceptEx などの拡張の関数の番地",
+        OverlappedTransfer = "重ねた入出力の WSASend と WSARecv",
+        TooManyBuffers = "1024 を超える WSABUF",
         UnmeasuredTransferFlags = "測っていない send と recv の旗",
         SendTooLarge = "16 MiB を超える一度の send",
         ProtocolInfo = "目録の番号を持つ WSAPROTOCOL_INFO の WSASocket",
