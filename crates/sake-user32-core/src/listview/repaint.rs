@@ -87,7 +87,9 @@ pub const fn deferred(message: u32) -> bool {
     matches!(message, 0x1013 | 0x101B | 0x101C | 0x102F | 0x1030 | 0x103A | 0x1061)
 }
 
-/// 見える一覧が、絵の変わるメッセージのうち描き直せるもの: WM_SETREDRAW、WM_KEYDOWN、WM_KEYUP、WM_CHAR、LVM_SETITEMA、LVM_INSERTITEMA、
+/// 見える一覧が、絵の変わるメッセージのうち描き直せるもの。
+///
+/// WM_SETREDRAW、WM_KEYDOWN、WM_KEYUP、WM_CHAR、LVM_SETITEMA、LVM_INSERTITEMA、
 /// LVM_DELETEALLITEMS、LVM_SETITEMSTATE、LVM_SETITEMTEXTA、LVM_SETITEMW、LVM_INSERTITEMW、LVM_SETITEMTEXTW、LVM_ENSUREVISIBLE ([`ListView::ensure`])。
 ///
 /// # 契約
