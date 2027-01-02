@@ -51,7 +51,8 @@ impl Context {
             Command::LoadIdentity => self.reset_matrix(),
             // 互換パックは今と同じ行列の読み込みを捨てる。
             Command::LoadMatrix(matrix) => {
-                if self.stack_top().0.map(|column| column.map(f32::to_bits)) != matrix.0.map(|column| column.map(f32::to_bits)) {
+                // 配列の比較は memcmp になって Kani の繰り返しの上限を超えるので、要素ごとに比べる。
+                if !self.stack_top().0.as_flattened().iter().zip(matrix.0.as_flattened()).all(|(a, b)| a.to_bits() == b.to_bits()) {
                     self.step(|_| matrix);
                     self.forget_kinds();
                 }
