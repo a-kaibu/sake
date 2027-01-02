@@ -33,7 +33,7 @@ pub(super) fn table(encoding: Encoding) -> Objects {
 
 /// 流れへ書いていて、絵が `frame` のエンコーダー。
 pub(super) fn writing(frame: Option<Stage>) -> Encoding {
-    Encoding { setup: Setup::Writing(Tap::Inner(0)), frame, committed: false }
+    Encoding { setup: Setup::Writing(Tap::Inner(0)), frame, ..Encoding::default() }
 }
 
 /// 試験のプロセスから見た `memory` と物の表を貸す状態。
@@ -81,7 +81,7 @@ proptest! {
         prop_assert_eq!(stage.commit(), Ok(()));
         prop_assert_eq!(stage.draft().map(|_| ()), Err(Refusal::WrongState));
         prop_assert_eq!(encoding.room_for_frame(), Err(Refusal::UnsupportedOperation));
-        prop_assert_eq!(encoding.commit(), Ok(()));
+        prop_assert_eq!(encoding.commit(), Ok(None));
         prop_assert_eq!(encoding.commit(), Err(Refusal::WrongState));
         prop_assert_eq!(encoding.stage().map(|_| ()), Err(Refusal::WrongState));
     }

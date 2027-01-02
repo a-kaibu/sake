@@ -149,7 +149,26 @@ fn windows_files_are_reproduced() {
     assert_eq!(wrong, Vec::new());
 }
 
+/// Windows の pHYs の値 (docs/measured/windowscodecs.md)。
+#[test]
+fn densities_are_cut_in_single_precision() {
+    for (dpi, metres) in [
+        (96.0, Some(3779)), (96.012, Some(3780)), (84_758.630_320_029_54, Some(3_336_954)), (43_844.970_605_692_15, Some(1_726_179)),
+        (86_114.785_199_247_16, Some(3_390_346)), (100_000_000.0, Some(0xEAA9_F900)), (2e8, Some(u32::MAX)), (1e39, Some(u32::MAX)),
+        (1.192_092_895_507_812_5e-7, Some(0)), (1.2e-7, Some(0)), (1.19e-7, None), (1e-7, None), (0.0, None), (-1e-30, None), (-10.0, None),
+    ] {
+        assert_eq!(per_metre(dpi), metres, "{dpi}");
+    }
+}
+
 proptest! {
+    #[test]
+    fn densities_grow_with_the_resolution(low in 0.001_f64..1e7, more in 0.0_f64..1e7) {
+        let (a, b) = (per_metre(low), per_metre(low + more));
+        prop_assert!(a <= b);
+        prop_assert!(f64::from(a.unwrap_or(0)) <= low / 0.0254 * 1.000_001);
+    }
+
     #[test]
     fn a_row_holds_the_pixels(width in 1_u32..10000) {
         prop_assert_eq!(row_length(width, Sample::Gray1), Some(usize::try_from(width.div_ceil(8)).expect("長さ")));
@@ -234,7 +253,7 @@ proptest! {
     }
 }
 
-/// 一つの IDAT のファイルを展開して、1 バイト画素のフィルター (0 から 3) を戻す。
+/// 一つの IDAT のファイルを展開して、1 バイト画素のフィルターを戻す。
 fn unfiltered(file: &[u8], row: usize) -> Vec<u8> {
     let start = file.windows(4).position(|kind| kind == b"IDAT").expect("IDAT").saturating_add(4);
     let stream = &file[start..file.len().saturating_sub(16)];
@@ -244,18 +263,33 @@ fn unfiltered(file: &[u8], row: usize) -> Vec<u8> {
     let mut above = vec![0; row];
     let mut out = Vec::new();
     for line in inflated.chunks_exact(row.saturating_add(1)) {
-        let mut left = 0_u8;
+        let (mut left, mut corner) = (0_u8, 0_u8);
         for (up, &value) in above.iter_mut().zip(&line[1..]) {
             let predicted = match line[0] {
                 0 => 0,
                 1 => left,
                 2 => *up,
-                _ => left.midpoint(*up),
+                3 => left.midpoint(*up),
+                _ => {
+                    let guess = i32::from(left).saturating_add(i32::from(*up)).saturating_sub(i32::from(corner));
+                    let (_, near) = [left, *up, corner].into_iter().enumerate().map(|(order, value)| ((guess.abs_diff(i32::from(value)), order), value)).min().expect("三つ");
+                    near
+                }
             };
+            corner = *up;
             left = value.wrapping_add(predicted);
             *up = left;
         }
         out.extend(&above);
     }
     out
+}
+
+/// Paeth を選ぶ行がある絵 (5x4 の RGBA、WIC の画素は `i * 53 + 7`) を Windows と同じに書く。
+#[test]
+fn paeth_rows_are_written_as_windows_writes_them() {
+    let pixels = (0..80_u32).map(|i| i.wrapping_mul(53).wrapping_add(7).to_le_bytes()[0]).collect();
+    let rows = arranged(pixels, Rgba8, 32);
+    let made = file(&Header { width: 5, height: 4, sample: Rgba8, per_metre: None, colors: &[] }, &rows).expect("書き出せる絵");
+    assert_eq!((made.len(), zlib_rs::crc32::crc32(0, &made)), (144, 0x33bd_5f7d));
 }

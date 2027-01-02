@@ -13,6 +13,7 @@ mod internet;
 mod remote;
 mod local;
 mod descriptors;
+mod entry;
 mod held;
 mod mapped;
 mod pipes;

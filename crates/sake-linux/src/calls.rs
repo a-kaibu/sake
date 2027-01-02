@@ -69,6 +69,7 @@ mod privileged;
 mod runtime;
 pub(crate) use runtime::shared_key;
 pub(crate) use self::time::since_1970;
+pub(crate) use self::control::status_word;
 mod ipc;
 mod listener;
 pub use self::listener::Injecting;

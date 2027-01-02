@@ -7,10 +7,11 @@
 //!   失敗は 0 を返し、ハンドルの出力に 0。無いファイル・無いディレクトリ・使えない名前は ERROR_FILE_NOT_FOUND、空の名前・ディレクトリ・
 //!   書き手のいるファイル・共有を許さないファイルは ERROR_RESOURCE_DATA_NOT_FOUND。
 //! - GetFileVersionInfoA: 入れ物の先頭へ資源をそのまま写し、len の位置へ印 "FE2X" を書いて残りは触らない。
-//!   最後のエラーは 0。資源より小さい入れ物は何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER。
+//!   最後のエラーは 0。全ての大きさより小さい入れ物は [`shrink`] のとおり。
 
 pub mod choosing;
 pub mod otherfile;
+pub mod shrink;
 #[cfg(test)]
 mod tests;
 
@@ -34,7 +35,8 @@ use sake_winfiles::volume::{Kind, read_text};
 use sake_winfiles::whole::{ReadWhole, Unread, Writers};
 
 use self::choosing::{Chosen, choose, screen_of};
-use crate::answers::{full_size, measured_short};
+use self::shrink::{Shrunk, shrink};
+use crate::answers::full_size;
 use crate::places::Base;
 use crate::tree::node_len;
 use crate::{SIGNATURE, VersionCase};
@@ -91,8 +93,6 @@ pub enum Query {
     Size,
     /// 中身 (GetFileVersionInfoA・W)。
     Info {
-        /// 名前の文字。
-        chars: Encoding,
         /// 入れ物の大きさ。
         size: u32,
         /// 入れ物。
@@ -140,20 +140,17 @@ fn answer(files: &mut Files<'_>, info: Found, query: Query) -> Result<Answer, Ha
         Err(error) => return Ok(Answer::fail(error, 0)),
     };
     let len = u32::clamped(bytes.len());
-    let Query::Info { chars, size, data } = query else {
+    let Query::Info { size, data } = query else {
         return Ok(Answer::fail(WinError::SUCCESS, full_size(len)));
     };
-    if size < len {
-        // 64 バイトの入れ物への GetFileVersionInfoA は何も書かずに失敗する (guest/krkrpaths.golden の small) が、
-        // 資源の長さ - 1 の入れ物への GetFileVersionInfoW は成功して木を縮める (Windows 実機 808、docs/measured/version.md)。
-        // 縮め方の規則は測りきっていないので、測った 64 バイト以下の A 版の他は止める。
-        if measured_short(chars == Encoding::Ansi, size) {
-            return Ok(Answer::fail(WinError::INSUFFICIENT_BUFFER, 0));
-        }
-        return Err(refused(VersionCase::TruncatingBuffer));
-    }
-    if size != full_size(len) {
-        return Err(refused(VersionCase::BufferSizeMismatch));
+    if size < full_size(len) {
+        let (written, outcome) = match shrink(&bytes, size).ok_or(refused(VersionCase::NoFixedInfo))? {
+            Shrunk::Short => return Ok(Answer::fail(WinError::INSUFFICIENT_BUFFER, 0)),
+            Shrunk::Cut(written) => (written, Answer::fail(WinError::INVALID_DATA, 0)),
+            Shrunk::Fitted(written) => (written, Answer::fail(WinError::SUCCESS, 1)),
+        };
+        refuse_fault(files.names.guest().write(data, &written), VersionCase::UnwritableBuffer)?;
+        return Ok(outcome);
     }
     bytes.extend_from_slice(&SIGNATURE);
     refuse_fault(files.names.guest().write(data, &bytes), VersionCase::UnwritableBuffer)?;
@@ -231,8 +228,8 @@ pub struct Info;
 impl Question for Info {
     type Args = (Va, Reserved, Capacity, Va);
 
-    fn asked(chars: Encoding, (name, _, size, data): (Va, Reserved, Capacity, Va)) -> (Va, Va, Query) {
-        (name, Va::new(0), Query::Info { chars, size: size.0, data })
+    fn asked(_: Encoding, (name, _, size, data): (Va, Reserved, Capacity, Va)) -> (Va, Va, Query) {
+        (name, Va::new(0), Query::Info { size: size.0, data })
     }
 }
 
