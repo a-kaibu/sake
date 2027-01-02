@@ -184,14 +184,14 @@ impl Tier<'_> {
     #[flux_rs::spec(fn(&mut Self, Arith, u32, u32, Option<Step>, u32) -> u32)]
     pub(super) fn x87_extended_arith(&mut self, op: Arith, a: u32, b: u32, before: Option<Step>, step: u32) -> u32 {
         let (calc, first, second) = ordered(op, a, b);
-        let op = match calc {
-            Calc::Add => Op::Add,
-            Calc::Sub => Op::Sub,
-            Calc::Mul => Op::Mul,
-            Calc::Div => Op::Div,
-            Calc::Sqrt => Op::Sqrt,
+        let computed = |tier: &mut Self, op| tier.x87_computed(op, [Argument::Local(first), Argument::Local(second)], before, step);
+        let value = match calc {
+            Calc::Add => self.x87_summed(Op::Add, [first, second], before, step),
+            Calc::Sub => self.x87_summed(Op::Sub, [first, second], before, step),
+            Calc::Mul => self.x87_multiplied([first, second], before, step),
+            Calc::Div => computed(self, Op::Div),
+            Calc::Sqrt => computed(self, Op::Sqrt),
         };
-        let value = self.x87_computed(op, [Argument::Local(first), Argument::Local(second)], before, step);
         self.x87_answered(C1_BIT);
         value
     }
