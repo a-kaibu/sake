@@ -99,8 +99,7 @@ impl Receiving for Ctx<'_, '_, Kernel32> {
     }
 
     fn clock(&mut self) -> Clock<'_> {
-        let now = self.env().started();
-        Clock { periods: &self.core().periods, now }
+        self.wait_clock()
     }
 
     fn write(&mut self, at: Va, bytes: &[u8]) -> Result<(), Halt> {

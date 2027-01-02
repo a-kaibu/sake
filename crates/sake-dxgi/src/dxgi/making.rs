@@ -18,7 +18,6 @@ use super::needs::Named;
 use sake_d3d11_core::object::locking::{Held, Hold};
 use sake_d3d11_core::object::factory::Marking;
 use sake_winapi::wait::{Signals, Wait};
-use sake::win::kernel32::wait::deadline_after;
 use kome::{SignalMode, SignalOp, SignalSpec, WaitMode};
 use sake_save::Save;
 use sake_d3d11_core::object::sharing::nt::{Named as Found, Naming, Publishing};
@@ -144,8 +143,7 @@ impl Carry<Dxgi> for Hold {
                 Held::Made(ctx.env().kernel.create_object(process, SignalSpec::new(SignalMode::Consume, 1))?)
             }
             Hold::Park { signal, millis } => {
-                let from = ctx.env().started();
-                let deadline = deadline_after(&ctx.core().periods, from, millis);
+                let deadline = ctx.wait_deadline(millis);
                 let wait = Wait { signals: Signals::One(signal), mode: WaitMode::Any, deadline, alertable: false };
                 return Ok(match Carry::<Dxgi>::carry(wait, ctx, keep)? {
                     Carried::Now(woken, keep) => Carried::Now(Held::Woken(woken), keep),
