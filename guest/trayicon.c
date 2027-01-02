@@ -37,11 +37,30 @@ IMPORT BOOL WINAPI Shell_NotifyIconW(DWORD message, void *data);
 IMPORT long WINAPI Shell_NotifyIconGetRect(const IDENTIFIER *identifier, long *rect);
 IMPORT HWND WINAPI GetDesktopWindow(void);
 IMPORT BOOL WINAPI DestroyWindow(HWND window);
+typedef struct {
+    UINT style;
+    long(WINAPI *procedure)(HWND window, UINT message, DWORD wparam, long lparam);
+    int class_extra;
+    int window_extra;
+    HANDLE instance;
+    HANDLE icon;
+    HANDLE cursor;
+    HANDLE background;
+    const char *menu;
+    const char *name;
+} CLASS;
+
+IMPORT unsigned short WINAPI RegisterClassA(const CLASS *made);
+IMPORT long WINAPI DefWindowProcA(HWND window, UINT message, DWORD wparam, long lparam);
 IMPORT HWND WINAPI CreateWindowExA(DWORD ex, const char *name, const char *title, DWORD style, int x, int y, int width, int height, HWND parent, HANDLE menu, HANDLE instance, void *param);
 
 #define MARK 1234u
 
 static DATA data;
+
+static long WINAPI procedure(HWND window, UINT message, DWORD wparam, long lparam) {
+    return DefWindowProcA(window, message, wparam, lparam);
+}
 
 static void notify(const char *name, DWORD message, DATA *given) {
     BOOL made;
@@ -92,7 +111,13 @@ void entry(void) {
     HWND other;
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    window = CreateWindowExA(0, "STATIC", "tray", 0, 0, 0, 10, 10, 0, 0, 0, 0);
+    {
+        static CLASS made;
+        made.procedure = procedure;
+        made.name = "tray";
+        line("class", RegisterClassA(&made) != 0);
+    }
+    window = CreateWindowExA(0, "tray", "tray", 0, 0, 0, 10, 10, 0, 0, 0, 0);
     line("window", window != 0);
     data.size = sizeof(DATA);
     line("size", data.size);
@@ -147,7 +172,7 @@ void entry(void) {
     data.flags = 0;
     notify("bare.add", 0, &data);
     notify("bare.delete", 2, &data);
-    other = CreateWindowExA(0, "STATIC", "other", 0, 0, 0, 10, 10, 0, 0, 0, 0);
+    other = CreateWindowExA(0, "tray", "other", 0, 0, 0, 10, 10, 0, 0, 0, 0);
     data.flags = 1;
     notify("pair.first", 0, &data);
     data.window = other;

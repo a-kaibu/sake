@@ -13,6 +13,8 @@ impl WinError {
     pub const DATABASE_DOES_NOT_EXIST: WinError = WinError(1065);
     /// STATUS_ACCESS_VIOLATION を写した答え (サービスでないプロセスの RegisterServiceCtrlHandler、guest/services.golden)
     pub const HANDLER_OUTSIDE_SERVICE: WinError = WinError(0xC000_0005);
+    /// E_FAIL を写した答え (Shell_NotifyIcon の失敗、guest/trayicon.golden)
+    pub const FAILED: WinError = WinError(0x8000_4005);
     /// ERROR_SUCCESS
     pub const SUCCESS: WinError = WinError(0);
     /// ERROR_SXS_KEY_NOT_FOUND (user32.dll を完全な名前で初めて読み込む、guest/loadfull.golden)
