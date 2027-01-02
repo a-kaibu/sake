@@ -86,6 +86,42 @@ static void triangle(const char *name, const float places[3][2], int mixed) {
     dump(" pixels");
 }
 
+/* 色や座標の無い形 `fvf` の、端数の位置の三角形。 */
+static void bare(DWORD fvf) {
+    static DWORD words[3 * 6];
+    static const float PLACES[3][2] = {{2.3f, 2.7f}, {20.9f, 3.1f}, {5.55f, 13.35f}};
+    union {
+        float f;
+        DWORD d;
+    } wide;
+    DWORD i, used = 0;
+    for (i = 0; i < 3; i++) {
+        wide.f = PLACES[i][0];
+        words[used++] = wide.d;
+        wide.f = PLACES[i][1];
+        words[used++] = wide.d;
+        wide.f = 0.5f;
+        words[used++] = wide.d;
+        if (fvf & 0x40u) {
+            words[used++] = 0xFF80C0FFu;
+        }
+        if (fvf & 0x100u) {
+            wide.f = i == 1 ? 1.0f : 0.0f;
+            words[used++] = wide.d;
+            wide.f = i == 2 ? 1.0f : 0.0f;
+            words[used++] = wide.d;
+        }
+    }
+    apply();
+    line("form", fvf);
+    SLOT(CALL1, dev, DEVICE9_SET_FVF)(dev, fvf);
+    clear_target(0xFF000000u);
+    SLOT(CALL0, dev, DEVICE9_BEGIN_SCENE)(dev);
+    line("drawn", SLOT(CALL4, dev, DEVICE9_DRAW_PRIMITIVE_UP)(dev, 4, 1, (DWORD)words, used / 3 * 4));
+    SLOT(CALL0, dev, DEVICE9_END_SCENE)(dev);
+    dump(" pixels");
+}
+
 static const float PIXEL[3][2] = {{2, 2}, {20, 3}, {5, 13}};
 static const float FRACTION[3][2] = {{2.3f, 2.7f}, {20.9f, 3.1f}, {5.55f, 13.35f}};
 static const float OUTSIDE[3][2] = {{-9, -5}, {40, 3}, {5, 22}};
@@ -116,6 +152,11 @@ static void scenes(void) {
         triangle("rotated", FRACTION, (int)mixed);
         reset_matrices();
     }
+    pixels(1.0f);
+    bare(0x002u);
+    bare(0x042u);
+    bare(0x102u);
+    reset_matrices();
 }
 
 void entry(void) {

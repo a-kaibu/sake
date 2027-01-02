@@ -215,10 +215,29 @@ fn unmeasured_point_scenes_are_refused() {
 /// 測った形の頂点のバイト数は、形の語の足し算。他の形は拒む。
 #[test]
 fn every_measured_form_has_its_bytes() {
-    let measured = [(0x004, 16), (0x044, 20), (0x084, 20), (0x0C4, 24), (0x104, 24), (0x144, 28), (0x184, 28), (0x1C4, 32), (0x204, 32), (0x244, 36)];
+    let measured = [(0x002, 12), (0x042, 16), (0x102, 20), (0x142, 24), (0x004, 16), (0x044, 20), (0x084, 20), (0x0C4, 24), (0x104, 24), (0x144, 28), (0x184, 28), (0x1C4, 32), (0x204, 32), (0x244, 36)];
     for form in 0..0x1000 {
         let wanted = measured.iter().find(|(known, _)| *known == form).map(|(_, bytes)| *bytes);
         assert_eq!(Vertex::from_fvf(form).map(Vertex::bytes), wanted, "{form:#x}");
+    }
+}
+
+/// 行列で変換する頂点は、測った状態だけを描く。
+#[test]
+fn unmeasured_transforms_are_refused() {
+    let plain = with(&state(CULL_NONE), 137, 0);
+    let moved = |base: &State| {
+        let mut made = with(base, 137, base.word(Key::Render(137)).unwrap());
+        assert_eq!(made.put(Key::Layout, Layout::Form(0x142).words().as_slice().into()), None);
+        made
+    };
+    let vertices: Vec<u8> = [[-0.5f32, 0.5], [0.5, 0.5], [-0.5, -0.5]].iter().flat_map(|[x, y]| {
+        [*x, *y, 0.5, f32::from_bits(0xFFFF_FFFF), 0.0, 0.0].into_iter().flat_map(f32::to_le_bytes)
+    }).collect();
+    let plan = |state: &State| Plan::new(scene(state), Figure::Triangles(Primitive::List), &vertices, 24).and_then(|plan| plan.strokes(None)).map(|drawn| drawn.strokes.len());
+    assert_eq!(plan(&moved(&plain)), Ok(1));
+    for (number, value) in [(137, 1), (151, 1), (152, 1), (136, 0)] {
+        assert_eq!(plan(&moved(&with(&plain, number, value))), Err(Refusal::State), "{number}");
     }
 }
 

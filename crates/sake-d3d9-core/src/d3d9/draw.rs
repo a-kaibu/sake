@@ -9,6 +9,7 @@ use super::bits::{A8R8G8B8, X8R8G8B8};
 use super::state::{Key, STREAMS, State, Z_ENABLE};
 use super::surface::{Shape, Viewport};
 use sake_raster::drawing::{Corner, Dot, DrawWords, Filter, Mesh, Pipeline, Shade, Sheet, Stroke, Trace};
+use sake_raster::fixed3d::{Camera, View};
 use sake_raster::geom::{Rect, Size};
 use sake_raster::single::trunc_i32;
 use smallvec::SmallVec;
@@ -94,10 +95,11 @@ impl Plan {
         let viewport = Viewport::of(state).ok_or(Refusal::Broken)?;
         let form = state.layout().ok_or(Refusal::Broken)?.form();
         let vertex = Vertex::from_fvf(form).filter(|vertex| stride >= vertex.bytes()).ok_or(Refusal::Vertex)?;
+        let camera = if vertex.moved { Some(camera(state, target).ok_or(Refusal::State)?) } else { None };
         let mut corners = SmallVec::<[Corner; 6]>::new();
         let mut depths = SmallVec::<[f32; 6]>::new();
         for bytes in vertices.chunks_exact(stride) {
-            let (corner, rhw) = corner(bytes, vertex).ok_or(Refusal::Vertex)?;
+            let (corner, rhw) = corner(bytes, vertex, camera.as_ref()).ok_or(Refusal::Vertex)?;
             corners.push(corner);
             depths.push(rhw);
         }

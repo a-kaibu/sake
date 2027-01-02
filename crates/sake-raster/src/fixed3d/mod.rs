@@ -9,6 +9,7 @@
 mod aniso;
 mod blend;
 mod block;
+mod camera;
 pub(crate) mod clip;
 mod color;
 pub(crate) mod cover;
@@ -43,6 +44,7 @@ mod proofs;
 
 pub use self::blend::{Blend, BlendCodes};
 pub use self::block::Block;
+pub use self::camera::{Camera, Placed};
 pub(crate) use self::block::texel;
 pub use self::draw::{Cull, Fill, Pipeline};
 pub use self::generation::Generation;
