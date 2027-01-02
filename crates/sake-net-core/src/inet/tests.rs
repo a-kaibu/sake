@@ -9,7 +9,8 @@ fn address() -> impl Strategy<Value = [u8; 4]> {
 fn claim() -> impl Strategy<Value = Claim> {
     let transport = prop_oneof![Just(Transport::Stream), Just(Transport::Datagram)];
     let port = prop_oneof![Just(0u16), 2000u16..2004];
-    (transport, address(), port, any::<bool>()).prop_map(|(transport, address, port, reuse)| Claim { transport, wanted: Endpoint { address, port }, reuse })
+    let group = prop_oneof![Just(Group::Alone), Just(Group::Joined { owner: 0 }), Just(Group::Joined { owner: 1 })];
+    (transport, address(), port, any::<bool>(), group).prop_map(|(transport, address, port, reuse, group)| Claim { transport, wanted: Endpoint { address, port }, reuse, group })
 }
 
 proptest! {
@@ -22,7 +23,7 @@ proptest! {
         for (id, claim) in (0u64..).zip(claims) {
             let got = ports.bind(id, claim, Right::Ordinary);
             let port = ports.endpoint(id).port;
-            let clash = held.iter().any(|(_, other)| other.transport == claim.transport && Stack::Linux.clashes(other.wanted, claim.wanted) && !(claim.reuse && other.reuse));
+            let clash = held.iter().any(|(_, other)| other.transport == claim.transport && Stack::Linux.clashes(other.wanted, claim.wanted) && !(claim.reuse && other.reuse) && !matches!((claim.group, other.group), (Group::Joined { owner: a }, Group::Joined { owner: b }) if a == b));
             if claim.wanted.port == 0 {
                 prop_assert_eq!(got, Ok(()));
                 prop_assert!((FIRST_CHOSEN..=LAST_CHOSEN).contains(&port));
@@ -44,7 +45,7 @@ proptest! {
     #[test]
     fn only_addresses_of_this_machine_are_taken(address: [u8; 4], port in 1u16..) {
         let mut ports = Ports::new();
-        let claim = Claim { transport: Transport::Stream, wanted: Endpoint { address, port }, reuse: false };
+        let claim = Claim { transport: Transport::Stream, wanted: Endpoint { address, port }, reuse: false, group: Group::Alone };
         let here = matches!(address, [127 | 224..=239, ..] | [0, 0, 0, 0] | [255, 255, 255, 255]);
         prop_assert_eq!(local(address), here);
         let wanted = match (here, port < FIRST_UNPRIVILEGED) {
@@ -60,7 +61,7 @@ proptest! {
     #[test]
     fn a_connection_finds_its_listener(port in FIRST_UNPRIVILEGED.., to in address()) {
         let mut ports = Ports::new();
-        let here = |address| Claim { transport: Transport::Stream, wanted: Endpoint { address, port }, reuse: true };
+        let here = |address| Claim { transport: Transport::Stream, wanted: Endpoint { address, port }, reuse: true, group: Group::Alone };
         let target = Endpoint { address: if to == ANY { [127, 0, 0, 1] } else { to }, port };
         prop_assert_eq!(ports.bind(1, here(ANY), Right::Ordinary), Ok(()));
         prop_assert_eq!(ports.bind(2, here([127, 0, 0, 2]), Right::Ordinary), Ok(()));
@@ -77,7 +78,7 @@ proptest! {
 #[test]
 fn ports_run_out() {
     let mut ports = Ports::new();
-    let claim = Claim { transport: Transport::Datagram, wanted: Endpoint::default(), reuse: false };
+    let claim = Claim { transport: Transport::Datagram, wanted: Endpoint::default(), reuse: false, group: Group::Alone };
     let count = u64::from(LAST_CHOSEN - FIRST_CHOSEN) + 1;
     for (id, port) in (1..count).zip(FIRST_CHOSEN..) {
         ports.adopt(id, Claim { wanted: Endpoint { port, ..claim.wanted }, ..claim });
@@ -92,7 +93,7 @@ proptest! {
     #[test]
     fn only_one_of_the_shared_ports_listens(port in 1024u16..2000) {
         let mut ports = Ports::new();
-        let claim = Claim { transport: Transport::Stream, wanted: Endpoint { address: ANY, port }, reuse: false };
+        let claim = Claim { transport: Transport::Stream, wanted: Endpoint { address: ANY, port }, reuse: false, group: Group::Alone };
         prop_assert_eq!(ports.bind(1, claim, Right::Ordinary), Ok(()));
         prop_assert_eq!(ports.bind(2, claim, Right::Ordinary), Err(Taken::InUse));
         ports.share(1, true);
@@ -105,7 +106,7 @@ proptest! {
     fn a_closed_connection_keeps_its_port_for_a_while(port in 1024u16..2000, start in 0u64..1000, reuse: bool) {
         let mut ports = Ports::new();
         ports.advance(start);
-        let claim = Claim { transport: Transport::Stream, wanted: Endpoint { address: ANY, port }, reuse };
+        let claim = Claim { transport: Transport::Stream, wanted: Endpoint { address: ANY, port }, reuse, group: Group::Alone };
         ports.adopt(1, claim);
         let remote = Endpoint { address: [127, 0, 0, 1], port: 9 };
         ports.linger(1, claim.wanted, remote, false);
@@ -128,7 +129,7 @@ proptest! {
     #[test]
     fn datagram_holders_come_in_the_order_they_took_the_port(first in 1u64..100, port in 1024u16..2000) {
         let mut ports = Ports::new();
-        let claim = Claim { transport: Transport::Datagram, wanted: Endpoint { address: ANY, port }, reuse: true };
+        let claim = Claim { transport: Transport::Datagram, wanted: Endpoint { address: ANY, port }, reuse: true, group: Group::Alone };
         let second = first.wrapping_sub(1);
         prop_assert_eq!(ports.bind(first, claim, Right::Ordinary), Ok(()));
         prop_assert_eq!(ports.bind(second, claim, Right::Ordinary), Ok(()));

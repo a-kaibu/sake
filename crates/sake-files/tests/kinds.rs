@@ -15,7 +15,7 @@ mod kinds {
 
     use crate::common::{self, OWNER, SYSTEM};
     use sake_files::store::InMemory;
-    use sake_files::{Access, Case, Counting, Create, Device, Facts, Failure, Family, Files, Happening, Interest, Kind, LastLink, Links, Mounted, Open, Ownership, Path, Placing, Process, Refusal, RouteKind, Shown, SocketKind, SocketName, Special, Status, Time, Told, Watch, Watchable, outside_number, pipe_number};
+    use sake_files::{Access, Group, Case, Counting, Create, Device, Facts, Failure, Family, Files, Happening, Interest, Kind, LastLink, Links, Mounted, Open, Ownership, Path, Placing, Process, Refusal, RouteKind, Shown, SocketKind, SocketName, Special, Status, Time, Told, Watch, Watchable, outside_number, pipe_number};
 
     const PAGE: usize = 4096;
     /// パイプのページの数。
@@ -131,7 +131,7 @@ mod kinds {
                     return Ok(());
                 }
             };
-            prop_assert_eq!(files.socket_facts(fd), Ok(Facts { family, kind, listening: false, reuse: false, keepalive: false, reports: false }));
+            prop_assert_eq!(files.socket_facts(fd), Ok(Facts { family, kind, listening: false, reuse: false, group: Group::Alone, keepalive: false, reports: false }));
             if kind == SocketKind::Datagram {
                 return Ok(());
             }
@@ -143,7 +143,7 @@ mod kinds {
             prop_assert_eq!(listened, Ok(()));
             prop_assert_eq!(files.set_reuse(fd, true), Ok(()));
             prop_assert_eq!(files.set_keepalive(fd, true), Ok(()));
-            prop_assert_eq!(files.socket_facts(fd), Ok(Facts { family, kind, listening: true, reuse: true, keepalive: true, reports: false }));
+            prop_assert_eq!(files.socket_facts(fd), Ok(Facts { family, kind, listening: true, reuse: true, group: Group::Alone, keepalive: true, reports: false }));
         }
 
         /// 権限も持ち主も、開いたものを通して変えると、開いたものの示す所に出る。

@@ -8,9 +8,10 @@ use sake_ordered::{BTreeMap, BTreeSet};
 use sake_save::Save;
 
 mod types;
-pub use types::{Endpoint, Stack, Transport, Right, Claim, Taken, Lingering, InternetState, InternetRow};
+pub use types::{Endpoint, Stack, Transport, Right, Claim, Group, Taken, Lingering, InternetState, InternetRow};
 
 pub mod attempts;
+pub mod group;
 pub mod outbound;
 pub mod datagrams;
 pub mod streams;
@@ -106,9 +107,10 @@ impl Ports {
 
     fn free(&self, claim: Claim) -> bool {
         let apart = |other: &Claim| other.transport != claim.transport || !self.stack.clashes(other.wanted, claim.wanted);
-        let shared = |other: &Claim| claim.reuse && other.reuse;
-        self.held.values().all(|other| apart(&other.claim) || (shared(&other.claim) && !other.listening))
-            && self.remnants.values().all(|other| other.until <= self.now || apart(&other.claim) || shared(&other.claim))
+        let reused = |other: &Claim| claim.reuse && other.reuse;
+        let grouped = |other: &Claim| claim.group.shares(other.group);
+        self.held.values().all(|other| apart(&other.claim) || grouped(&other.claim) || (reused(&other.claim) && !other.listening))
+            && self.remnants.values().all(|other| other.until <= self.now || apart(&other.claim) || reused(&other.claim) || grouped(&other.claim))
     }
 
     /// `claim` の番地で、他が使っている port。選ぶ port は、使い回しを頼んでいても他と重ねない。
@@ -173,12 +175,12 @@ impl Ports {
     /// 待ち受けを始める。後から同じ port は使い回せない。
     ///
     /// # 契約
-    /// - 拒む: 使い回しで重ねた相手が待ち受けていれば `Taken::InUse`
+    /// - 拒む: 使い回しで重ねた、組が違う相手が待ち受けていれば `Taken::InUse`
     /// - 後: 持っていなければ何も変えない @test(sake-net-core inet::tests::only_one_of_the_shared_ports_listens)
     pub fn listening(&mut self, id: u64) -> Result<(), Taken> {
         let Some(mine) = self.held.get(&id).map(|held| held.claim) else { return Ok(()) };
         let rival = self.held.iter().any(|(other, held)| {
-            *other != id && held.listening && held.claim.transport == mine.transport && self.stack.clashes(held.claim.wanted, mine.wanted)
+            *other != id && held.listening && held.claim.transport == mine.transport && self.stack.clashes(held.claim.wanted, mine.wanted) && !mine.group.shares(held.claim.group)
         });
         if rival {
             return Err(Taken::InUse);
@@ -249,7 +251,7 @@ impl Ports {
         self.remnants.remove(&id);
     }
 
-    /// `to` へ届く接続を受けるソケット。番地が重なる二つは待ち受けられないので、一つだけ。
+    /// `to` へ届く接続を受けるソケット。組の中の振り分けは [`Ports::spread`]。
     ///
     /// # 契約
     /// - 後: 待ち受けていなければ `None` @test(sake-net-core inet::tests::a_connection_finds_its_listener)

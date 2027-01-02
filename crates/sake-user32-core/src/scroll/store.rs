@@ -8,7 +8,7 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 use sake_winapi::args::Hwnd;
 
-use super::{Arrows, Memory, Range, Ranges, Trail, WS_HSCROLL, WS_VSCROLL, Wanted};
+use super::{Arrows, Memory, Range, Ranges, Side, Trail, WS_HSCROLL, WS_VSCROLL, Wanted};
 use crate::bar::Extent;
 
 /// ウィンドウのスクロールバーの覚え。
@@ -94,5 +94,16 @@ impl Scrolls {
     /// 壊した `window` の覚えを捨てる。
     pub fn forget(&mut self, window: Hwnd) {
         self.0.remove(&window);
+    }
+}
+
+impl super::Settled {
+    /// 様式 `before` に無かったスクロールバーが現れたか。
+    ///
+    /// # 契約
+    /// - 後: 後の様式の WS_HSCROLL か WS_VSCROLL のうち `before` に無いものがある @test(the_bar_appears_only_when_its_style_is_new)
+    #[must_use]
+    pub const fn shows_new_bar(&self, before: u32) -> bool {
+        self.style & !before & (Side::Horizontal.style() | Side::Vertical.style()) != 0
     }
 }

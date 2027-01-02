@@ -70,7 +70,7 @@ impl<S: Store> Files<S> {
     /// - 拒む: 無いか、たどれないか、`only_directory` でディレクトリでなければ `Refusal::NotDirectory`、読めなければ `Refusal::Denied`
     /// - 後: 名前のもの @test(sake_files::notice::tests::only_a_readable_file_is_watched)
     pub fn watchable_file(&mut self, path: Path<'_>, Sought { follow, only_directory }: Sought) -> Answer<FileId> {
-        let id = self.existing(path, follow)?;
+        let id = self.existing(path, follow)?.node;
         if only_directory && !self.tree.is_directory(id)? {
             return Err(Refusal::NotDirectory.into());
         }
