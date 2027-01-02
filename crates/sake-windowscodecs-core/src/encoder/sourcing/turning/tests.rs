@@ -37,7 +37,7 @@ proptest! {
             _ => (true, false),
         };
         let (across, down) = (corner.0 != (options & 8 != 0), corner.1 != (options & 16 != 0));
-        let expected = Rect { x: if across { width - 1 } else { 0 }, y: if down { height - 1 } else { 0 }, size: part.size };
+        let expected = Rect { x: if across { width.saturating_sub(1) } else { 0 }, y: if down { height.saturating_sub(1) } else { 0 }, size: part.size };
         prop_assert_eq!(first, Some(expected));
     }
 }

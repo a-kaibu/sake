@@ -22,7 +22,10 @@ pub(super) fn view(turn: Option<Turn>, given: bool, source: Size) -> Result<Size
     if given && turn.is_some_and(Turn::swaps) {
         return Err(unmeasured());
     }
-    Ok(turn.map_or(source, |turn| turn.size(source)))
+    Ok(match turn {
+        Some(turn) => turn.size(source),
+        None => source,
+    })
 }
 
 /// 絵の大きさ。
@@ -59,7 +62,10 @@ pub(super) fn read(job: Job, source: Size, width: u32) -> Option<Rect> {
 pub(super) fn rows(job: Job, from: Format, convert: Convert, (width, row): (u32, usize), read: &[u8]) -> Result<Vec<u8>, Halt> {
     let shown = Size { width, height: job.lines };
     let turned = job.turn.map(|turn| turn.pixels(from, turn.size(shown), read));
-    let pixels = turned.as_deref().unwrap_or(read);
+    let pixels = match &turned {
+        Some(turned) => turned,
+        None => read,
+    };
     let stride = pixels.len().checked_div(sake_num::host_len(job.lines)).ok_or_else(mismatched)?;
     let mut out = vec![0; row.saturating_mul(sake_num::host_len(job.lines))];
     for (out, line) in out.chunks_exact_mut(row.max(1)).zip(pixels.chunks_exact(stride.max(1))) {
