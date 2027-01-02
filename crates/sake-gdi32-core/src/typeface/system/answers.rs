@@ -57,6 +57,7 @@ pub fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> Result<M
             ascent,
             descent,
             internal: shell.internal,
+            external: 0,
             average: shell.average,
             maximum: shell.maximum,
             weight: i32::from(if sized.bold { BOLD_WEIGHT } else { found.weight }),
@@ -73,6 +74,7 @@ pub fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> Result<M
         ascent,
         descent,
         internal: rows.leading(ppem).ok_or(SystemError::Unsized)?,
+        external: external_leading(found, sized.size).ok_or(SystemError::Unsized)?,
         average,
         maximum,
         weight: i32::from(if sized.bold { BOLD_WEIGHT } else { found.weight }),
@@ -81,6 +83,24 @@ pub fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> Result<M
         italic: if styles::italic(found) { 0xFF } else { 0 },
         chars: Chars::Range(found.char_range),
     })
+}
+
+/// tmExternalLeading: hhea の lineGap から、usWinAscent + usWinDescent が hhea の ascender - descender を超える分を引いた
+/// em の単位の数を大きさ `size` に比べて丸めた画素の数。負なら 0。
+///
+/// Windows (guest/timesdraw.golden の Times New Roman は lineGap 87・差 0 で 12 画素の em に 1)。
+///
+/// # 契約
+/// - 拒む: `upm` が 0 か、32 ビットに収まらなければ `None`
+/// - 後: 上の画素の数 @test(the_external_leading_is_the_rounded_rest_of_the_line_gap) @test(sake::guests timesdraw::the_default_host_matches_windows)
+#[must_use]
+pub fn external_leading(face: &Face, size: Ppem) -> Option<i32> {
+    let [ascender, descender, gap] = face.outline.mac.map(i64::from);
+    let over = i64::from(face.win_line).checked_sub(ascender.checked_sub(descender)?)?;
+    let units = gap.checked_sub(over)?.max(0);
+    let upm = i64::from(face.upm);
+    let twice = units.checked_mul(i64::from(size.tall))?.checked_mul(2)?.checked_add(upm)?;
+    i32::try_from(twice.checked_div(upm.checked_mul(2)?)?).ok()
 }
 
 /// GetTextFaceA が書く、論理フォント `logical` で選んだ面の名前 (既定の ANSI コードページのバイト)。

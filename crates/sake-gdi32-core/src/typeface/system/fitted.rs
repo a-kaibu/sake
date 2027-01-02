@@ -96,6 +96,9 @@ pub fn image(file: &FontFile, size: Ppem, &Drawn { face, ppem, bold, glyph, .. }
 /// - 後: [`FACE`] の [`SIZES`] の大きさの [`QUALITIES`] の品質で、ASCII の字か 1252 の 0x80 以上の字のうち、[`unpainted`] でなく太字では [`unpainted_emboldened`] でもない字のグリフなら真 @test(sake::guests shellglyphs::the_default_host_matches_windows) @test(sake::guests shellwest::the_default_host_matches_windows) @test(sake::guests shellqualities::the_default_host_matches_windows) @test(sake::guests shellbold::the_default_host_matches_windows) @test(sake::guests shellboldqualities::the_default_host_matches_windows)
 #[must_use]
 pub fn is_measured(Drawn { face, ppem, quality, bold, glyph }: &Drawn<'_>) -> bool {
+    if face.english.iter().copied().eq("Times New Roman".encode_utf16()) {
+        return *ppem == 12 && *quality == 0 && !*bold && (0x20..=0x7E_u8).any(|byte| face.glyph_of(u32::from(byte)) == Some(*glyph));
+    }
     if !SIZES.contains(ppem) || !QUALITIES.contains(quality) || !is_face(face) {
         return false;
     }
