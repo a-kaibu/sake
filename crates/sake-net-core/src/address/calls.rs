@@ -4,6 +4,7 @@
 
 #[cfg(test)]
 pub(crate) mod tests;
+pub mod presentation;
 
 use kome::ThreadId;
 use sake_num::{Absent, OrAbsent as _};
