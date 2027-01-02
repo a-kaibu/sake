@@ -173,11 +173,11 @@ impl crate::waveinfo::Opening for NoWave {
 
 proptest! {
     #[test]
-    fn prop_an_object_names_the_mixer(kind in 0_u32..16, object in prop_oneof![0_u64..3, Just(0xFFFF_FFFF_u64)], low in prop_oneof![Just(0_u32), 1_u32..0x100]) {
+    fn prop_an_object_names_the_mixer(kind in 0_u32..16, object in prop_oneof![0_u32..3, Just(0xFFFF_FFFF_u32)], low in prop_oneof![Just(0_u32), 1_u32..0x100]) {
         let (mut memory, mixers) = (Window::default(), Mixers::default());
         let (waves, midi) = (sake_ordered::BTreeMap::<u32, NoWave>::new(), crate::midi::Ports::default());
         let state = Identity { guest: Guest::sole(&mut memory), mixers: &mixers, waves: &waves, midi: &midi, speakers: true };
-        let answer = mixer_get_id(state, (SizeT(object), Va::new(OUT), Flags((kind << 28) | low))).unwrap();
+        let answer = mixer_get_id(state, (Mixer(object), Va::new(OUT), Flags((kind << 28) | low))).unwrap();
         if low != 0 {
             prop_assert_eq!(answer.value, 10);
         } else {
