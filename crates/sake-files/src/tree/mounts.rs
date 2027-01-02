@@ -2,6 +2,7 @@
 //!
 //! 起動のときからある所 (`/proc`、`/dev` など) は木にそのまま置いてあり、ここには後から繋いだ所だけがある。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
 use crate::namespace::{Namespace, Space};
@@ -82,7 +83,7 @@ impl Mounts {
 
     /// 名前空間 `space` の並び。
     pub(crate) fn table(&self, space: u32) -> &[Attached] {
-        self.spaces.get(&space).map_or(&[], Vec::as_slice)
+        self.spaces.get(&space).map(Vec::as_slice).absent(Absent::NotFound, &[])
     }
 
     /// `at` に重ねて繋いだ所を上まで渡る。何も繋いでいなければ `at`。
@@ -181,7 +182,7 @@ impl Mounts {
 
     /// 名前空間 `space` の並びを除いて返す。
     pub(crate) fn dissolve(&mut self, space: u32) -> Vec<Attached> {
-        self.spaces.remove(&space).unwrap_or_default()
+        self.spaces.remove(&space).absent(Absent::NotFound, Vec::new())
     }
 
     /// 繋ぎの無くなった根を、使う者が居なくなるまで覚える。

@@ -1,5 +1,7 @@
 //! `mount` と `umount`、名前空間ごとの繋ぎの写しと片付け。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::namespace::Space;
 use crate::store::Store;
 use crate::tree::mounts::Locking;
@@ -97,7 +99,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 後: 名前は `space` の繋ぎを渡って引く @test(sake-files::mounting a_copied_space_changes_alone)
     pub fn join_mounts(&mut self, process: Process, space: Option<u32>) -> Answer<()> {
-        let space = space.unwrap_or(crate::tree::mounts::first());
+        let space = space.absent(Absent::Omitted, crate::tree::mounts::first());
         self.tree.mounts.enter(process, space);
         let freed = self.tree.root_at(process, None)?;
         self.discard(freed)?;

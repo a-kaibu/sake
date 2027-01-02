@@ -1,12 +1,8 @@
 use proptest::prelude::*;
 
-use crate::placed::tests::{OWNER, files};
+use crate::placed::tests::{OWNER, files, succeeded};
 use crate::store::Store;
 use crate::{Detaching, Files, Hosted, Identity, Links, Locking, MountFlags, Path, Process, Refusal, Stamp, Temporary};
-
-fn succeeded<T>(answer: crate::Answer<T>) -> Result<T, TestCaseError> {
-    answer.map_err(|failure| TestCaseError::fail(format!("{failure:?}")))
-}
 
 fn temporary() -> Temporary {
     Temporary { owner: Identity { user: 0, group: 0 }, mode: 0o1777, flags: MountFlags::default() }
@@ -78,6 +74,10 @@ proptest! {
         succeeded(files.enter(Path::here(b"/over")))?;
         succeeded(files.switch(first))?;
         prop_assert!(!there(&mut files, b"/over/inside"));
+        // (並ぶのは、繋いだ名前空間のプロセスからだけ)
+        let listed: Vec<Vec<u8>> = succeeded(files.attachments(child))?.into_iter().map(|attached| attached.point).collect();
+        prop_assert_eq!(listed, vec![b"/over".to_vec()]);
+        prop_assert!(succeeded(files.attachments(first))?.is_empty());
         succeeded(files.switch(child))?;
         let detaching = if lazy { Detaching::Lazy } else { Detaching::Idle };
         let answer = files.unmount(Path::here(b"/over"), Links::Follow, detaching);
