@@ -194,6 +194,7 @@ impl<S: Store> Files<S> {
             (b"/proc/sys/kernel/hostname", Fixed::NodeName, SETTING_RIGHTS),
             (b"/proc/sys/kernel/domainname", Fixed::DomainName, SETTING_RIGHTS),
             (b"/proc/sys/kernel/dmesg_restrict", Fixed::LogRestriction, SETTING_RIGHTS),
+            (b"/proc/sys/kernel/cap_last_cap", Fixed::LastCapability, TOLD_RIGHTS),
         ] {
             self.expose(name, NewBody::Told(Told::Fixed(fixed)), (system, rights), system)?;
         }
