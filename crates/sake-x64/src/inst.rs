@@ -15,6 +15,7 @@ mod operand;
 mod selector;
 mod system;
 pub mod sse;
+pub mod avx;
 
 pub use bmi::Bmi;
 pub use effects::Inst;
@@ -25,6 +26,7 @@ pub use system::{DescriptorQuery, SystemDestination, SystemOp, SystemRegister, T
 pub use operand::{AddrSize, Base, BitIndex, MemRef, Other, Place, Target, Trap, Value};
 
 use self::sse::Sse;
+use self::avx::Avx;
 
 use crate::state::{Reg, RegRef, Width};
 
@@ -262,6 +264,8 @@ pub enum Op {
     Nop,
     /// SSE・SSE2 の命令。
     Sse(Sse),
+    /// VEX の SIMD の命令。
+    Avx(Avx),
     /// x87 の命令。
     X87 {
         /// 命令。メモリの相手は番地 0 にしてある (`X87::at_address`)。

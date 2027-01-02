@@ -114,6 +114,7 @@ const fn memory(op: Op) -> Option<MemRef> {
         Op::Stack(Stack::Push { src: Value::Place(place), .. }) | Op::Branch(Branch::Call { target: Target::Indirect(place) } | Branch::Jmp { target: Target::Indirect(place) }) => place,
         Op::CmpxchgPair { mem, .. } => Place::Mem(mem),
         Op::Sse(op) => return op.memory(),
+        Op::Avx(op) => return op.memory(),
         Op::X87 { mem, .. } | Op::Mmx { mem, .. } => return mem,
         _ => return None,
     };
@@ -158,6 +159,8 @@ pub(super) fn state(rng: &mut Rng, inst: Option<Inst>) -> Cpu {
     for reg in XMM {
         let value = (0..2).fold(0, |value, _| value << 64 | u128::from(rng.lanes()));
         cpu.set_xmm(XmmReg::from_bits(reg), value);
+        let upper = (0..2).fold(0, |value, _| value << 64 | u128::from(rng.lanes()));
+        cpu.set_ymm_high(XmmReg::from_bits(reg), upper);
     }
     if rng.below(8) != 0 {
         cpu.set_reg(Reg::Rsp, rng.address());

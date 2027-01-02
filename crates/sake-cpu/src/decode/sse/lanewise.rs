@@ -1,10 +1,10 @@
 //! 要素ごとの演算の命令の解読。
 
-use crate::inst::sse::{Bits, Int, Lane, Mix, Shift};
+use crate::inst::sse::{Binary, Bits, Int, Lane, Mix, Shift};
 
 /// 欄ごとの演算の命令の番号の意味 (0x66 の XMM の形と、接頭辞の無い MMX の形で同じ)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::decode) enum Lanewise {
+pub enum Lanewise {
     /// 欄ごとの整数の演算。
     Int(Int, Lane),
     /// 並べ替え・混ぜ・詰め。
@@ -21,7 +21,8 @@ impl Lanewise {
     ///
     /// # 契約
     /// - 後: 0x60 から 0x6D、0x74 から 0x76、0xD1 から 0xD5、0xD8 から 0xEF (0xE6・0xE7 を除く)、0xF1 から 0xF6、0xF8 から 0xFE なら `Some`、他は `None` @test(sse_instructions_match_the_cpu) @test(mmx_instructions_match_the_cpu)
-    pub(in crate::decode) const fn of(opcode: u8) -> Option<Lanewise> {
+    #[must_use]
+    pub const fn of(opcode: u8) -> Option<Lanewise> {
         use Lanewise::{Bits as B, Int as I, Mix as M, Shift as S};
         Some(match opcode {
             0x60 => M(Mix::UnpackLow(Lane::B)),
@@ -83,5 +84,17 @@ impl Lanewise {
             0xFE => I(Int::Add, Lane::D),
             _ => return None,
         })
+    }
+}
+
+/// 欄ごとの演算は、二つのオペランドの演算の一部。
+impl From<Lanewise> for Binary {
+    fn from(op: Lanewise) -> Binary {
+        match op {
+            Lanewise::Int(op, lane) => Binary::Int(op, lane),
+            Lanewise::Mix(op) => Binary::Mix(op),
+            Lanewise::Bits(op) => Binary::Bits(op),
+            Lanewise::Shift(op, lane) => Binary::Shift(op, lane),
+        }
     }
 }
