@@ -273,6 +273,7 @@ fn at_path(loads: &mut dyn Loading, (name, chars): (Va, Encoding), from: From) -
                 From::Standard => Search::Standard,
                 From::Altered => Search::Altered(dir),
                 From::Flagged { dll_dir, exe_dir } => Search::Flagged { dll_dir: dll_dir.then_some(dir), exe_dir },
+                From::Conflicting => Search::Conflicting,
             };
             Next::Open(fetch::at_path(wanted, path, search))
         }

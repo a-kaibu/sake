@@ -30,6 +30,9 @@ pub enum From {
         /// 実行ファイルのディレクトリを探すか。
         exe_dir: bool,
     },
+    /// ALTERED と LOAD_LIBRARY_SEARCH_* の組み合わせ。探す所が決まらないので、読み込んでいない依存を探すことになったら
+    /// ERROR_INVALID_PARAMETER で失敗し、探さずに済めば読み込める。
+    Conflicting,
 }
 
 /// 旗の読み方。
@@ -44,8 +47,8 @@ pub enum Asked {
 /// パスを含む名前 `name` を旗 `flags` で読み込むときの探し方。探し方でない旗があれば `None`。
 ///
 /// # 契約
-/// - 後: 0 と ALTERED はその探し方。LOAD_LIBRARY_SEARCH_* だけならその所。ALTERED との組み合わせと、完全でない名前の
-///   DLL_LOAD_DIR は [`Asked::Invalid`] @test(sake::guests loadsearch::the_default_host_matches_windows) @test(search_flags_name_their_directories)
+/// - 後: 0 と ALTERED はその探し方。LOAD_LIBRARY_SEARCH_* だけならその所。ALTERED との組み合わせは完全な名前なら
+///   [`From::Conflicting`]。完全でない名前の組み合わせと DLL_LOAD_DIR は [`Asked::Invalid`] @test(sake::guests loadsearch::the_default_host_matches_windows) @test(search_flags_name_their_directories)
 #[must_use]
 pub fn asked(flags: u32, name: &str) -> Option<Asked> {
     if flags == 0 {
@@ -57,8 +60,11 @@ pub fn asked(flags: u32, name: &str) -> Option<Asked> {
     if flags & SEARCHES == 0 || flags & !(SEARCHES | ALTERED) != 0 {
         return None;
     }
-    if flags & ALTERED != 0 || (flags & DLL_LOAD_DIR != 0 && !complete(name)) {
+    if flags & (ALTERED | DLL_LOAD_DIR) != 0 && !complete(name) {
         return Some(Asked::Invalid);
+    }
+    if flags & ALTERED != 0 {
+        return Some(Asked::From(From::Conflicting));
     }
     Some(Asked::From(From::Flagged { dll_dir: flags & DLL_LOAD_DIR != 0, exe_dir: flags & (APPLICATION_DIR | DEFAULT_DIRS) != 0 }))
 }
@@ -87,10 +93,13 @@ mod tests {
             let expected = match flags {
                 0 => From::Standard,
                 ALTERED => From::Altered,
+                _ if flags & ALTERED != 0 => From::Conflicting,
                 _ => From::Flagged { dll_dir: flags & DLL_LOAD_DIR != 0, exe_dir: flags & (APPLICATION_DIR | DEFAULT_DIRS) != 0 },
             };
-            let invalid = flags & ALTERED != 0 && flags != ALTERED;
-            prop_assert_eq!(got, Some(if invalid { Asked::Invalid } else { Asked::From(expected) }));
+            prop_assert_eq!(got, Some(Asked::From(expected)));
+            let relative = asked(flags, "a\\b.dll");
+            let refused = flags != ALTERED && flags & (ALTERED | DLL_LOAD_DIR) != 0;
+            prop_assert_eq!(relative, Some(if refused { Asked::Invalid } else { Asked::From(expected) }));
             prop_assert_eq!(asked(flags | 0x4000_0000, "C:\\a\\b.dll"), None);
         }
     }

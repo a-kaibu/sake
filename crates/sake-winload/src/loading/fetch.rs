@@ -47,12 +47,14 @@ pub(super) enum Search {
         /// 実行ファイルのディレクトリ (LOAD_LIBRARY_SEARCH_APPLICATION_DIR・LOAD_LIBRARY_SEARCH_DEFAULT_DIRS)。
         exe_dir: bool,
     },
+    /// ALTERED と LOAD_LIBRARY_SEARCH_* の組み合わせ。依存を探すことになれば失敗する。
+    Conflicting,
 }
 
 impl Search {
     /// 実行ファイルと同じ所の DLL を使わないか。
     const fn hides_exe_dir(&self) -> bool {
-        matches!(self, Search::Altered(_) | Search::Flagged { exe_dir: false, .. })
+        matches!(self, Search::Altered(_) | Search::Flagged { exe_dir: false, .. } | Search::Conflicting)
     }
 }
 
@@ -108,6 +110,10 @@ fn given_up(loads: &mut dyn Loading, error: WinError) -> Turn {
 pub(super) fn advance(loads: &mut dyn Loading, mut fetch: Fetch) -> Turn {
     while let Some(name) = fetch.needs.pop() {
         if let Some(tries) = tries(loads, &name, &fetch.search)? {
+            // 重ねた旗は、OS にない依存を探す段で断る (Windows 実機 guest/loadsearch.golden の combined flags)。
+            if fetch.search == Search::Conflicting && !in_system(loads, &name) {
+                return given_up(loads, WinError::INVALID_PARAMETER);
+            }
             return look(loads, (fetch, name), tries);
         }
     }
@@ -151,6 +157,7 @@ fn tries(loads: &dyn Loading, name: &str, search: &Search) -> Result<Option<Vec<
         Search::Standard => [Some(&root), None],
         Search::Altered(dir) => [Some(dir), None],
         Search::Flagged { dll_dir, exe_dir } => [dll_dir.as_ref(), exe_dir.then_some(&root)],
+        Search::Conflicting => [None, None],
     };
     let mut tries: Vec<HostPath> = firsts.into_iter().flatten().map(|dir| inside(dir, name)).collect();
     if in_system(loads, name) {
