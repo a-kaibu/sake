@@ -15,10 +15,10 @@ use sake_user32_core::listview::act::{Act, Stuck, Table, Todo, advance};
 use sake_user32_core::listview::edits;
 use sake_user32_core::listview::keyboard::Keyed;
 use sake_user32_core::listview::notice::Note;
+use super::redraw::stale;
 use super::{API, LVIF_IMAGE, LVIF_TEXT, WS_VISIBLE, items::cell_at, cells, fetch, header, view::height_of, notify, keyboard::pressed_key, state::state_of, then, notify_from_header};
 use sake_user32_core::listview::items_face::Cell;
 use sake_user32_core::listview::repaint::{self, Stale};
-use sake_user32_core::invalidate::Change;
 
 /// 親の答え `answer` を受けて段 `act` を行い、続きの段を返す。
 ///
@@ -92,18 +92,6 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
             steps(state_of(ctx.dll_mut(), hwnd)?, hwnd, todos)
         }
     })
-}
-
-/// 画面に出した一覧の古くなった所の描き直しを、消去と共に求める。
-///
-/// # 契約
-/// - 拒む: 一覧が無ければ `End`
-/// - 後: 見えない一覧とクライアントに見えない所は変えず、他はその長方形を更新の領域に足す @test(sake::guests listshow::the_default_host_matches_windows)
-pub(super) fn stale(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Stale) -> Result<(), End> {
-    let (width, height) = ctx.dll().window(hwnd.0).ok_or(sake::win::state("一覧のウィンドウが無い"))?.client().size();
-    let list = state_of(ctx.dll_mut(), hwnd)?;
-    let Some(area) = list.stale_area(sake_geom::Size { width, height }, part) else { return Ok(()) };
-    crate::validate::change(ctx, hwnd, &[area], Change::Add { erase: true })
 }
 
 /// core の続きを、送る段にする。

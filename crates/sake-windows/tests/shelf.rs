@@ -212,7 +212,9 @@ fn portable_arguments_are_read_as_their_signatures_say() {
                     Value::Plain(Kind::Interface) => *class == Class::Address,
                     // 倍精度の小数は、x64 では XMM レジスタかスタックの 8 バイト、32 ビットでは二語。
                     Value::Double => *class == Class::Double,
-                    Value::Plain(Kind::OwnSize | Kind::Union | Kind::Struct(_) | Kind::To(_)) | Value::Single => false,
+                    // 単精度の小数は、x64 の呼び出しの初めの四つが XMM レジスタ、32 ビットでは一語。
+                    Value::Single => *class == Class::Single,
+                    Value::Plain(Kind::OwnSize | Kind::Union | Kind::Struct(_) | Kind::To(_)) => false,
                 };
                 if !fits {
                     wrong.push(format!("{} の引数 {at}: 表は {value:?}、型は {class:?}", api.name));

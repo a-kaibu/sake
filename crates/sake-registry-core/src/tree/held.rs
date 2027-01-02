@@ -23,9 +23,8 @@ pub(crate) struct Values {
 }
 
 impl Values {
-    /// 値を作った順に並べたもの。
-    #[cfg(test)]
-    pub(crate) fn iter(&self) -> impl Iterator<Item = &Value> {
+    /// 値を並び順に。
+    pub(crate) fn each(&self) -> impl Iterator<Item = &Value> {
         self.list.iter()
     }
 
@@ -139,6 +138,15 @@ impl Children {
         self.longest_class = self.longest_class.max(class.units().len());
         self.longest_name = self.longest_name.max(name.len());
         self.map.insert(folded(name), id);
+    }
+
+    /// 下の側 `under` に上の側 `over` を重ねた子 (同じ名前は `over` の子)。最大の長さはどちらの側のものも引き継ぐ。
+    pub(super) fn overlaid(over: &Children, under: &Children) -> Children {
+        let mut map = under.map.clone();
+        for (name, id) in &over.map {
+            map.insert(name.clone(), *id);
+        }
+        Children { map, longest_name: over.longest_name.max(under.longest_name), longest_class: over.longest_class.max(under.longest_class) }
     }
 
     /// 名前 `name` の子を除く。

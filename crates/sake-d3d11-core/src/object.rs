@@ -130,4 +130,6 @@ pub struct Chain {
     pub full: [u32; 5],
     /// 出した数。
     pub presents: u32,
+    /// 出した画面が見える時刻。
+    pub queued: chain::pacing::Queue,
 }

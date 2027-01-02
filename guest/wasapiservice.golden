@@ -309,7 +309,6 @@ whole.periods=0x00000000
 ordered=0x00000001
 drained.position=0x00009600
 device.ahead=0x00000001
-device.periods=0x00000000
 device.advances=0x00000001
 device.stopped=0x00000001
 device.kept=0x00000001

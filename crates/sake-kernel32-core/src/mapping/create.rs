@@ -1,4 +1,10 @@
-//! 写像を作る処理。ページファイルの写像はここで作り終え、ファイルを裏にする写像は中身の読み込みを呼んだ側に頼む。
+//! 写像を作る処理 (kernel32 の `CreateFileMappingA`・`CreateFileMappingW`)。ページファイルの写像はすぐ作り終え、ファイルを裏にする
+//! 読むだけ (PAGE_READONLY) と書くまで共有 (PAGE_WRITECOPY) の写像は、中身を写像の大きさまで実体へ読み込む ([`Contents`])。
+
+#[cfg(test)]
+mod tests;
+
+use core::marker::PhantomData;
 
 use kome::Resource;
 use sake_num::Clamped as _;
@@ -7,7 +13,9 @@ use sake_winapi::args::{Handle, Number, Protection};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::portable::SecurityIn;
-use sake_winapi::step::{Answer, Halt};
+use sake_save::Save;
+use sake_winapi::encoding::{Encoding, Form};
+use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::calls::existing_name;
 use super::rules::{SectionSpec, section_spec};
@@ -18,7 +26,7 @@ use crate::counts::Halves32;
 use crate::handles::{Object, SectionRights};
 use crate::memory::pages::PAGE;
 use crate::memory::spot::Spot;
-use crate::sync::named::Name;
+use crate::sync::named::{Name, NameAt, read_name};
 use crate::sync::{ObjectName, SectionKey, SectionProtect, Shared};
 
 /// INVALID_HANDLE_VALUE (ページファイルの写像)。
@@ -43,7 +51,7 @@ pub struct Asked {
 }
 
 /// ファイルを裏にする写像を作るために読む中身。
-#[derive(Debug)]
+#[derive(Clone, Debug, Save)]
 pub struct Load {
     /// 写像の大きさ。
     pub len: u32,
@@ -64,6 +72,65 @@ pub enum Made {
     Done(Answer),
     /// 中身を読み終えてから [`backed`] で作る。
     Load(Load),
+}
+
+/// ファイルを裏にする写像の中身を読む頼み。読み終えるまで呼んだスレッドを待たせ、読む間に同じファイルへ書かれた中身を覚える
+/// ([`Sections::overwritten`])。答えは中身か、扱わない訳。ファイルはゲストのものなので閉じない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Contents {
+    /// ファイルのハンドル。
+    pub file: Handle,
+    /// 先頭から読むバイト数。
+    pub asked: u32,
+    /// 写像の大きさ。
+    pub len: u32,
+}
+
+impl Ask for Contents {
+    type Reply = Result<Vec<u8>, Kernel32Case>;
+}
+
+/// `CreateFileMappingA` と W (`F` の版)。
+pub struct CreateFileMapping<F>(PhantomData<F>);
+
+impl<F: Form> Operation for CreateFileMapping<F> {
+    type Args = Args;
+    type State<'a> = &'a mut dyn Sections;
+    type Ask = Contents;
+    type Next = Load;
+
+    /// # 契約
+    /// - 拒む: 読めない名前と、[`create_mapping`] の拒むもの
+    /// - 後: [`create_mapping`] の答え。ファイルを裏にする写像は中身を頼む @test(a_read_mapping_shows_later_writes) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemapro::the_default_host_matches_windows)
+    fn start(space: &mut dyn Sections, (file, security, protect, high, low, name): Args) -> Result<Step<Contents, Load>, Halt> {
+        let at = match F::ENCODING {
+            Encoding::Ansi => NameAt::Ansi(name),
+            Encoding::Wide => NameAt::Wide(name),
+        };
+        let code_page = space.code_page();
+        let name = read_name(space.guest(), at, code_page)?;
+        let asked = Asked { file, security: security.at().get(), protect: protect.0, high: high.0, low: low.0 };
+        Ok(match create_mapping(space, asked, name)? {
+            Made::Done(answer) => Step::Done(answer),
+            Made::Load(load) => Step::Ask(Contents { file, asked: load.asked, len: load.len }, load),
+        })
+    }
+
+    /// # 契約
+    /// - 拒む: 要求を出せないか中身を読めないなら扱わない使い方、読む間に書いたファイルの像、[`backed`] と [`Sections::imaged`] の拒むもの
+    /// - 後: 中身と、読む間に同じファイルへ書いた内容を実体に入れた新しい写像のハンドルと最後のエラー 0。読む間に同じ名前のオブジェクトができていればその答え。像 (SEC_IMAGE) は [`Sections::imaged`] の答え @test(a_read_mapping_shows_later_writes) @test(sake::guests imageview::the_default_host_matches_windows) @test(sake::guests filemapro::the_default_host_matches_windows)
+    /// - 失敗: 変えうる 状態 — 実体か写像を作った後で止まる
+    fn resume(space: &mut dyn Sections, load: Load, contents: Result<Vec<u8>, Kernel32Case>) -> Result<Step<Contents, Load>, Halt> {
+        let contents = contents.map_err(refused)?;
+        let later = space.overwritten()?;
+        if load.image {
+            return if later.is_empty() { space.imaged(&contents).map(Step::Done) } else { Err(refused(Kernel32Case::UnmeasuredImageMapping)) };
+        }
+        let chunks = core::iter::once((0, contents.as_slice())).chain(later.iter().map(|(offset, bytes)| (*offset, bytes.as_slice())));
+        let (answer, made) = backed(space, load, chunks)?;
+        space.settled(made)?;
+        Ok(Step::Done(answer))
+    }
 }
 
 /// `CreateFileMappingA` の引数の組。

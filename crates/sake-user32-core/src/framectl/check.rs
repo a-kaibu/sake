@@ -98,5 +98,5 @@ pub(super) fn frame(flags: u32, third: bool, place: Square) -> Option<Frame> {
             glyphs.push((column, color));
         }
     }
-    Some(Frame { fills, checker, glyphs, rect: [0; 4], done: true })
+    Some(Frame { fills, checker, glyphs, rect: [0; 4], done: true, stamp: None })
 }

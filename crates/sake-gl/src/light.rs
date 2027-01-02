@@ -135,6 +135,16 @@ impl Light {
         let [x, y, z, _] = inverse.apply([x, y, z, -(x * a + y * b + z * c)]);
         self.direction = [x, y, z];
     }
+
+    /// 互換パックのスポットの向き (平行移動を除いて行列を掛ける)。
+    ///
+    /// # 契約
+    /// - 後: 向きが行列の左上の 3x3 を掛けたもの @test(pack_spot_directions_ignore_the_translation)
+    pub(crate) const fn aim_by_pack(&mut self, [x, y, z]: [f32; 3], modelview: &Matrix) {
+        let Matrix([[a0, a1, a2, _], [b0, b1, b2, _], [c0, c1, c2, _], _]) = *modelview;
+        // 3 つの積だけを足す (4 つ目の +0 を足すと -0 が消える)。
+        self.direction = [a0 * x + b0 * y + c0 * z, a1 * x + b1 * y + c1 * z, a2 * x + b2 * y + c2 * z];
+    }
 }
 
 /// GL_LIGHT0。

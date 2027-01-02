@@ -17,8 +17,8 @@ typedef struct {
     BOOL suppress_codecs;
 } STARTUPINPUT;
 
-IMPORT DWORD WINAPI GdiplusStartup(DWORD *token, const STARTUPINPUT *input, void *output);
-IMPORT void WINAPI GdiplusShutdown(DWORD token);
+IMPORT DWORD WINAPI GdiplusStartup(__UINTPTR_TYPE__ *token, const STARTUPINPUT *input, void *output);
+IMPORT void WINAPI GdiplusShutdown(__UINTPTR_TYPE__ token);
 
 #define MARK 1234u
 #define ONE 0x3f800000u
@@ -114,9 +114,9 @@ static inline REAL random_real(DWORD low, DWORD high) {
     return ((next_random() & 1u) << 31) | (exponent << 23) | mantissa;
 }
 
-static DWORD gp_start(void) {
+static __UINTPTR_TYPE__ gp_start(void) {
     STARTUPINPUT input = {1, NULL, FALSE, FALSE};
-    DWORD token = 0;
+    __UINTPTR_TYPE__ token = 0;
     GdiplusStartup(&token, &input, NULL);
     SetLastError(MARK);
     return token;

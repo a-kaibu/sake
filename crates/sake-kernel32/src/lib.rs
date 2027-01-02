@@ -49,7 +49,6 @@ pub mod priority;
 pub mod process;
 pub mod relocate;
 pub mod resupdate;
-mod secured;
 pub mod seek;
 pub mod seh;
 pub mod settings;
@@ -157,7 +156,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &fullpath::APIS,
     &global::APIS,
     &heap::APIS,
-    &heap::information::APIS,
     &hfile::APIS,
     &identity::APIS,
     &inifile::APIS,
@@ -189,7 +187,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &pipe::APIS,
     &pipe::ops::APIS,
     &named_pipes::APIS,
-    &pipe::waits::APIS,
     &pointer::APIS,
     &ports::APIS,
     &priority::APIS,
@@ -214,7 +211,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &times::APIS,
     &toolhelp::APIS,
     &session::APIS,
-    &toolhelp::modules::APIS,
     &verify::APIS,
     &version::APIS,
     &volume::APIS,

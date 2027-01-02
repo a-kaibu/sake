@@ -8,7 +8,8 @@ impl Context {
     /// # 契約
     /// - 後: その座標のその値だけが変わる。逆行列は目の座標の面でだけ作る @test(sake::guests gltexenv::the_default_host_matches_windows)
     pub(super) fn set_gen(&mut self, change: GenChange) {
-        let change = change.seen(|| self.matrices.modelview.inverse_transposed());
+        let exact = self.groups.exact;
+        let change = change.seen(|| self.matrices.modelview.inverse_transposed(exact));
         self.groups.gens.set(change);
     }
 
@@ -51,7 +52,7 @@ impl Context {
     pub(super) fn set_plane(&mut self, plane: u32, equation: [f64; 4]) -> Result<(), GlError> {
         let index = known(index_from(plane, Cap::ClipPlane0.word(), self.groups.clip_planes()))?;
         let equation = equation.map(narrow);
-        let seen = self.matrices.modelview.inverse_transposed().apply(equation);
+        let seen = self.matrices.modelview.inverse_transposed(self.groups.exact).apply(equation);
         if let Some(slot) = self.groups.planes.get_mut(index) {
             *slot = seen;
         }
@@ -93,7 +94,9 @@ impl Context {
                 LightVector::Diffuse => next.diffuse = Glow::new(values),
                 LightVector::Specular => next.specular = Glow::new(values),
                 LightVector::Position => next.place(values, &self.matrices.modelview.top()),
-                LightVector::SpotDirection => next.aim([x, y, z], &self.matrices.modelview.inverse_transposed()),
+                // 互換パックは向きを行列の左上の 3x3 で写す。
+                LightVector::SpotDirection if self.groups.exact => next.aim_by_pack([x, y, z], &self.matrices.modelview.top()),
+                LightVector::SpotDirection => next.aim([x, y, z], &self.matrices.modelview.inverse_transposed(false)),
             }
         } else {
             next.set(known(LightScalar::new(name))?, value.first())?;

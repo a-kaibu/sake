@@ -27,6 +27,9 @@ impl Made {
     /// 遠近の投影。
     pub(crate) const PERSPECTIVE: Made = Made(64);
 
+    /// 逆行列を作れなかった。
+    pub(crate) const SINGULAR: Made = Made(128);
+
     /// `other` の種類も持つ集まり。
     ///
     /// # 契約
@@ -34,6 +37,15 @@ impl Made {
     #[must_use]
     pub(crate) const fn with(self, other: Made) -> Made {
         Made(self.0 | other.0)
+    }
+
+    /// `other` の種類を除いた集まり。
+    ///
+    /// # 契約
+    /// - 後: `other` に無い種類だけ @test(made_kinds_accumulate)
+    #[must_use]
+    pub(crate) const fn without(self, other: Made) -> Made {
+        Made(self.0 & !other.0)
     }
 
     /// `other` のどれかを持つか。
@@ -138,34 +150,59 @@ impl Matrix {
         }
     }
 
-    /// 形と種類で作り方を選んだ、左上の 3x3 が `gl_NormalMatrix` の行列。
+    /// 形と種類で作り方を選んだ逆行列の転置 (左上の 3x3 が `gl_NormalMatrix`、4x4 が切り取る面などを目の座標にする行列)。
     ///
     /// # 契約
-    /// - 拒む: 逆の無い行列は `None` @test(normals_follow_the_shape)
-    /// - 後: 単位行列はそのまま、拡大と平行移動だけなら対角の逆数、下の行が (0, 0, 0, 1) の行列は、ゆがみも向きごとの拡大も無ければ
-    ///   転置 (同じ拡大は長さの二乗で割る)、あれば 3x3 の余因子、他は 4x4 の掃き出し法 @test(normals_follow_the_shape) @test(sake::guests gl2inverse::the_default_host_matches_windows)
+    /// - 拒む: 逆の無い行列は `None` @test(inverses_follow_the_shape)
+    /// - 後: 単位行列はそのまま、拡大と平行移動だけなら対角の逆数と平行移動の打ち消し、下の行が (0, 0, 0, 1) の行列は、ゆがみも
+    ///   向きごとの拡大も無ければ転置 (同じ拡大は長さの二乗で割る)、あれば 3x3 の余因子、他は 4x4 の掃き出し法
+    ///   @test(inverses_follow_the_shape) @test(sake::guests gl2inverse::the_default_host_matches_windows) @test(sake::guests gl2plane::the_default_host_matches_windows)
     #[must_use]
-    pub(crate) fn normal_of(&self, shape: Shape, made: Made) -> Option<Matrix> {
-        let Matrix([[m0, m1, m2, _], [m4, m5, m6, _], [m8, m9, m10, _], _]) = *self;
-        let [first, second, third, last] = Matrix::IDENTITY.0;
+    pub(crate) fn inverse_by_pack(&self, shape: Shape, made: Made) -> Option<Matrix> {
+        let Matrix([[m0, m1, m2, _], [m4, m5, m6, _], [m8, m9, m10, _], [x, y, z, _]]) = *self;
+        let shifted = made.any(Made::TRANSLATION);
         match shape {
             Shape::Identity => Some(Matrix::IDENTITY),
             Shape::Unturned if [m0, m5, m10].contains(&0.0) => None,
-            Shape::Unturned => Some(Matrix([[1.0 / m0, 0.0, 0.0, 0.0], [0.0, 1.0 / m5, 0.0, 0.0], [0.0, 0.0, 1.0 / m10, 0.0], last])),
-            Shape::Affine if made.any(Made::GENERAL.with(Made::GENERAL_SCALE).with(Made::GENERAL_3D).with(Made::PERSPECTIVE)) => self.by_cofactors(),
-            Shape::Affine if made.any(Made::UNIFORM_SCALE) => {
-                let squared = dot([m0, m4, m8], [m0, m4, m8]);
-                let scale = 1.0 / squared;
-                (squared != 0.0).then_some(Matrix([[scale * m0, scale * m1, scale * m2, 0.0], [scale * m4, scale * m5, scale * m6, 0.0], [scale * m8, scale * m9, scale * m10, 0.0], last]))
+            Shape::Unturned => {
+                let rows = [[1.0 / m0, 0.0, 0.0], [0.0, 1.0 / m5, 0.0], [0.0, 0.0, 1.0 / m10]];
+                Some(Matrix::from_rows(rows, if shifted { [x, y, z] } else { [0.0; 3] }))
             }
-            Shape::Affine if made.any(Made::ROTATION) => Some(Matrix([[m0, m1, m2, 0.0], [m4, m5, m6, 0.0], [m8, m9, m10, 0.0], last])),
-            Shape::Affine => Some(Matrix([first, second, third, last])),
+            Shape::Affine if made.any(Made::GENERAL.with(Made::GENERAL_SCALE).with(Made::GENERAL_3D).with(Made::PERSPECTIVE)) => {
+                Some(Matrix::from_rows(self.by_cofactors()?, [x, y, z]))
+            }
+            Shape::Affine => {
+                let transposed = [[m0, m1, m2], [m4, m5, m6], [m8, m9, m10]];
+                let rows = if made.any(Made::UNIFORM_SCALE) {
+                    let squared = dot([m0, m4, m8], [m0, m4, m8]);
+                    if squared == 0.0 {
+                        return None;
+                    }
+                    let scale = 1.0 / squared;
+                    transposed.map(|row| row.map(|part| scale * part))
+                } else if made.any(Made::ROTATION) {
+                    transposed
+                } else {
+                    let [first, second, third, _] = Matrix::IDENTITY.0;
+                    [first, second, third].map(|[a, b, c, _]| [a, b, c])
+                };
+                Some(Matrix::from_rows(rows, if shifted { [x, y, z] } else { [0.0; 3] }))
+            }
             Shape::General => self.normal_matrix(),
         }
     }
 
-    /// 左上の 3x3 の余因子による逆行列の転置。行列式は正の項と負の項を分けて足す。
-    fn by_cofactors(&self) -> Option<Matrix> {
+    /// 逆行列の左上の 3x3 の行 `rows` と平行移動 `shift` から、逆行列の転置を作る。
+    fn from_rows(rows: [[f32; 3]; 3], shift: [f32; 3]) -> Matrix {
+        let [first, second, third] = rows.map(|row| {
+            let [a, b, c] = row;
+            [a, b, c, if shift == [0.0; 3] { 0.0 } else { -dot(shift, row) }]
+        });
+        Matrix([first, second, third, [0.0, 0.0, 0.0, 1.0]])
+    }
+
+    /// 左上の 3x3 の余因子による逆行列の行。行列式は正の項と負の項を分けて足す。
+    fn by_cofactors(&self) -> Option<[[f32; 3]; 3]> {
         let Matrix([[m0, m1, m2, _], [m4, m5, m6, _], [m8, m9, m10, _], _]) = *self;
         let terms = [m0 * m5 * m10, m1 * m6 * m8, m2 * m4 * m9, -m2 * m5 * m8, -m1 * m4 * m10, -m0 * m6 * m9];
         let (mut above, mut below) = (0.0f32, 0.0f32);
@@ -181,14 +218,11 @@ impl Matrix {
             return None;
         }
         let scale = 1.0 / det;
-        // 逆行列の列がそのまま法線の行列の行になる。
-        let inverse = [
+        Some([
             [(m5 * m10 - m6 * m9) * scale, -(m4 * m10 - m6 * m8) * scale, (m4 * m9 - m5 * m8) * scale],
             [-(m1 * m10 - m2 * m9) * scale, (m0 * m10 - m2 * m8) * scale, -(m0 * m9 - m1 * m8) * scale],
             [(m1 * m6 - m2 * m5) * scale, -(m0 * m6 - m2 * m4) * scale, (m0 * m5 - m1 * m4) * scale],
-        ];
-        let [[a, b, c], [d, e, f], [g, h, i]] = inverse;
-        Some(Matrix([[a, b, c, 0.0], [d, e, f, 0.0], [g, h, i, 0.0], [0.0, 0.0, 0.0, 1.0]]))
+        ])
     }
 }
 

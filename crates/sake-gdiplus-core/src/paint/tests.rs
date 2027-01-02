@@ -7,6 +7,7 @@ use sake_gdi32_core::state::{Bitmap, DcState, Device};
 use sake_gdi32_core::windowed::WindowSurfaces;
 use sake_gdiplus_rules::brush::Image;
 use sake_gdiplus_rules::graphics::{Graphics, Target};
+use sake_gdiplus_rules::Point;
 use sake_gdiplus_rules::pen::{PIXEL, Spec};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdiplus_rules::pixel::palette::Palette;
@@ -19,6 +20,7 @@ use sake_winapi::step::{Answer, Operation, Step};
 use super::*;
 use crate::objects::answer;
 use crate::paint::calls::{FillRectangle, FillRectangleI, GraphicsClear};
+use crate::paint::nearest::get_nearest_color;
 use crate::paint::visible::{get_visible_clip_bounds, is_visible_clip_empty};
 use crate::paint::outlines::DrawLineI;
 use crate::paint::print::{Figure, Print, Rule, print};
@@ -118,10 +120,10 @@ pub(crate) struct World {
     brushes: BTreeMap<u32, Brush>,
     pens: BTreeMap<u32, Pen>,
     attributes: BTreeMap<u32, Attributes>,
-    paths: BTreeMap<u32, sake_gdiplus_rules::path::Path>,
+    pub(super) paths: BTreeMap<u32, sake_gdiplus_rules::path::Path>,
     regions: BTreeMap<u32, sake_gdiplus_rules::region::Region>,
     gdi: NoGdi,
-    memory: Mapped,
+    pub(super) memory: Mapped,
 }
 
 impl World {
@@ -231,6 +233,16 @@ proptest! {
         prop_assert_eq!(get_visible_clip_bounds(world.state(), (GpGraphics(1), Va::new(0))), Ok(answer(Status::InvalidParameter)));
         prop_assert_eq!(is_visible_clip_empty(world.state(), (GpGraphics(1), Va::new(0))), Ok(answer(Status::InvalidParameter)));
     }
+
+    #[test]
+    fn a_colour_of_a_deep_image_is_its_own(argb: u32) {
+        let mut world = World::new(0);
+        let at = Va::new(BASE.wrapping_add(128));
+        world.memory.put_words(at.get(), &[argb]).expect("領域の中");
+        prop_assert_eq!(get_nearest_color(world.state(), (GpGraphics(1), at)), Ok(answer(Status::Ok)));
+        prop_assert_eq!(world.memory.read(at.get()), Some(argb));
+        prop_assert_eq!(get_nearest_color(world.state(), (GpGraphics(1), Va::new(0))), Ok(answer(Status::InvalidParameter)));
+    }
 }
 
 proptest! {
@@ -239,7 +251,7 @@ proptest! {
         let color = 0xff00_0000 | rgb;
         let mut world = World::new(color);
         let held = Graphics::on(Target::Image(2));
-        let ends = [0, 3].map(|x| sake_gdiplus_rules::Point { x: whole(x), y: whole(3) });
+        let ends = [0, 3].map(|x| Point { x: whole(x), y: whole(3) });
         let figure = Figure { rows: vec![sake_gdi32_core::letters::Row::dot(sake_geom::Point { x: column, y: 1 })], rules: vec![Rule { ends, width: Real::ONE }], smooth: false, cells: vec![None] };
         let letters = Print { figure, brush: Brush::Solid { color }, clip: [None; 2] };
         prop_assert_eq!(print(&mut world.state(), &held, &letters), Ok(Drawn::Done(Status::Ok)));
