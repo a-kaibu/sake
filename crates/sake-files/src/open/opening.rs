@@ -108,7 +108,7 @@ impl<S: Store> Files<S> {
             let reference = match last {
                 Last::Named(name) => Program { node: id, parent, name, gone: false },
                 Last::Program(program) | Last::Opened(program) => program,
-                Last::Here | Last::Up | Last::Root | Last::Long(_) => return Err(Failure::Broken("名前の無い所にファイルがある")),
+                Last::Here | Last::Up | Last::Root | Last::Long(_) | Last::Unusable => return Err(Failure::Broken("名前の無い所にファイルがある")),
             };
             self.tree.opened(description, reference);
         }

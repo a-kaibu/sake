@@ -12,6 +12,7 @@ fn plain(last: Last, other: Refusal) -> Answer<Answer<Name>> {
     match last {
         Last::Named(name) => Ok(Ok(name)),
         Last::Long(refusal) => Ok(Err(refusal.into())),
+        Last::Unusable => Err(Refusal::IllegalSequence.into()),
         Last::Here | Last::Up | Last::Root => Err(other.into()),
         Last::Program(_) | Last::Opened(_) => Err(Failure::Unmeasured(Case::Processes)),
     }
@@ -50,6 +51,7 @@ impl<S: Store> Files<S> {
             Last::Up => return Err(Refusal::NotEmpty.into()),
             Last::Root => return Err(Refusal::Busy.into()),
             Last::Long(refusal) => return Err(refusal.into()),
+            Last::Unusable => return Err(Refusal::IllegalSequence.into()),
             Last::Program(_) | Last::Opened(_) => return Err(Failure::Unmeasured(Case::Processes)),
         };
         let id = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?;

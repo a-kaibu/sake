@@ -104,6 +104,7 @@ impl<S: Store> Files<S> {
         match (&found.last, found.node, self.rules.manner) {
             (Last::Root, _, Manner::Xnu) => Err(Failure::Unmeasured(Case::Root)),
             (Last::Long(refusal), _, _) => Err((*refusal).into()),
+            (Last::Unusable, _, _) => Err(Refusal::IllegalSequence.into()),
             (_, Some(_), _) => Err(Refusal::Exists.into()),
             (_, None, _) => Ok(found),
         }

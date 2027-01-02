@@ -28,7 +28,7 @@ impl Tree {
         match &found.last {
             Last::Named(name) if !self.is_directory(node)? => Ok(Reached { node, under: Some(Program { node, parent: found.parent, name: name.clone(), gone: false }) }),
             Last::Program(program) | Last::Opened(program) => Ok(Reached::by(program)),
-            Last::Named(_) | Last::Here | Last::Up | Last::Root | Last::Long(_) => self.about(node),
+            Last::Named(_) | Last::Here | Last::Up | Last::Root | Last::Long(_) | Last::Unusable => self.about(node),
         }
     }
 

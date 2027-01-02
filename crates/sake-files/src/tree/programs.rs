@@ -31,6 +31,7 @@ impl Tree {
                     continue;
                 }
                 Part::Long => return Err(Refusal::TooLong.into()),
+                Part::Unusable => return Err(Refusal::IllegalSequence.into()),
                 Part::Named(name) => name,
             };
             let there = self.directory(at)?.entry(&name);

@@ -49,6 +49,7 @@ impl Tree {
                     }
                     (Last::Named(name), node)
                 }
+                Part::Unusable => (Last::Unusable, None),
                 Part::Long => {
                     let refusal = if self.node(at)?.names == 0 { Refusal::NoEntry } else { Refusal::TooLong };
                     match end {
