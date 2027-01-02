@@ -38,7 +38,7 @@ pub mod sse;
 mod state;
 
 pub use sake_isa::Operands;
-pub use self::state::{Cpu, Flags, Masked, Part, Reg, RegBits, RegRef, Width};
+pub use self::state::{Cpu, Flags, Masked, Part, Reg, RegBits, RegRef, Regs, Width};
 
 // Flux は `From` の整数の広げ方を透過に見られず、機械整数の上限も篩型には入らない。
 // この自明な変換だけを一箇所に信頼済みとして置き、添字・即値の範囲を失わないようにする。

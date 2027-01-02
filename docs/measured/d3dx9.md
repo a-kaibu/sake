@@ -466,3 +466,21 @@ BeginPass の呼び出しは、確かめない時と次の点が違う。
 - Release はブロックと記録の持つ参照、状態のブロック、シェーダー、引数の持つテクスチャの順に返す。
 - 消したブロックのハンドルは、実機では解放した場所を読み、他のブロックの中身になることがある。番地もヒープしだいで使い回される。
   sake は消したハンドルに D3DERR_INVALIDCALL を返し、ハンドルを使い回さない。消していないブロックの中身は変わらない。
+
+## ID3DXEffect の状態マネージャー (d3dxfxmanager.golden)
+
+- SetStateManager は新しいマネージャーを AddRef してから前のものを Release する (同じ番地でも)。GetStateManager は AddRef して返し、
+  初めは NULL (S_OK)。出力先が NULL なら D3DERR_INVALIDCALL。
+- マネージャーがあると、BeginPass と CommitChanges の状態と定数は装置でなくマネージャーに渡る。状態のブロックの記録と
+  ValidateTechnique は装置を使う。パスの途中で替えると、次の呼び出しから新しいものに渡る。
+- マネージャーの呼び出しが失敗しても残りは呼ぶ。BeginPass は初めの失敗の値を返し、パスは始まらない (EndPass は
+  D3DERR_INVALIDCALL)。S_FALSE は S_OK。CommitChanges は失敗を返さない。
+
+## ID3DXEffect の状態のブロックの作成と解放の順 (d3dxfxmanager.golden)
+
+- 残りの組を記録する Begin は、全てのパスの書く所が初めのブロックより広い組を、残りの組を記録している中で作り直す。
+  記録の中の BeginStateBlock が失敗する装置 (本物の装置) では作り直さず、BeginPass で広げる (d3dxfxgrow.golden)。
+- 定数を書くブロックの順は、実数、真偽、整数。
+- 効果を忘れる時は、状態のブロックを残り、頂点、頂点のサンプラー、画素、画素のサンプラーの順で返し、シェーダー、テクスチャ、
+  頂点の宣言、テクニックを確かめる前のブロック、状態マネージャー、装置の順で Release する。OnLostDevice は確かめる前の
+  ブロックを初めに返す。

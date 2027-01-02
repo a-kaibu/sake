@@ -77,6 +77,7 @@ mod watched;
 pub use held::Holding;
 pub use terminal::{Aim, Claim, Claimant, Ending, Handover, Raise, Raised};
 pub use crate::epoll::{Happening, Stirred, Watch, Watchable};
+pub use crate::ring::{Heard, RingWatched};
 pub use crate::refusal::{Answer, Case, Failure, Refusal};
 pub use crate::rules::{DirectoryLinks, DirectorySize, Identity, Manner, NewGroup, Reading, Rules, Start};
 pub use crate::interest::Interest;

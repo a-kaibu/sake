@@ -3,6 +3,7 @@
 pub mod calls;
 pub mod curves;
 pub mod filled;
+mod dashes;
 pub mod outlines;
 pub mod pies;
 pub mod ellipse;

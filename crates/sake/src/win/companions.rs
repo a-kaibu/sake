@@ -1,93 +1,62 @@
-//! 一緒に読み込まれる DLL: 表の DLL を読み込むか、決まった動作をした後に、Windows で読み込まれている DLL の集まり。
+//! 一緒に読み込まれる DLL (決まりは [`sake_kernel32_core::ledger`]): 表の DLL を読み込むか、決まった動作をした後に、Windows で読み込まれている DLL の集まり。
 //!
 //! 808 で、DLL を一つだけ読み込む新しいプロセスと、動作の一つずつの新しいプロセスの EnumProcessModules を測った
 //! (docs/measured/psapi.md)。幾つも読み込んだプロセスの集まりは、それぞれの集まりの和だった。
 
-use sake_kernel32_core::counts::Without;
-use sake_save::Save;
+use sake_kernel32_core::ledger::closures::FIRST;
+pub use sake_kernel32_core::ledger::deeds::{Deed, Deeds};
+use sake_kernel32_core::ledger::left::{Left, named_rule};
+use sake_kernel32_core::ledger::names::module_stem;
+use sake_kernel32_core::ledger::present::Present;
 use sake_ordered::BTreeSet;
 
 use crate::end::End;
+use crate::win::api::{Dll, unsupported};
 use crate::win::cases::Kernel32Case;
-use crate::win::kernel32::dynamic::resident;
-use crate::win::kernel32::library::module_stem;
 use crate::win::step::{Halt, stopped};
-use crate::win::{Env, Windows};
-mod closures;
-use closures::{CLOSURES, FIRST};
-mod deed;
-pub use deed::{Deed, Deeds, deeds};
+use crate::win::{Env, WinError, Windows};
 
-/// 表の DLL `stem` と一緒に読み込まれる DLL。
-///
-/// # 契約
-/// - 拒む: 測っていない DLL は `None`
-/// - 後: 測った集まり @test(the_closures_are_sorted_and_name_real_modules)
-pub(in crate::win) fn closure(stem: &str) -> Option<&'static [&'static str]> {
-    let at = CLOSURES.binary_search_by_key(&stem, |(name, _)| *name).ok()?;
-    CLOSURES.get(at).map(|(_, loads)| *loads)
+mod rules;
+
+/// 表の行の、終わりに書いた動作の印 (書かなければ何もしていない)。
+#[macro_export]
+macro_rules! deeds {
+    () => { $crate::win::companions::Deeds::NONE };
+    ($deed:ident) => { $crate::win::companions::Deeds::of($crate::win::companions::Deed::$deed) };
+}
+
+pub use deeds;
+
+/// 表の DLL `stem` を初めて読み込むと最後のエラーに残る値の決まり。
+pub(in crate::win) fn left_rule(stem: &str) -> Option<Left> {
+    Dll::named(stem).map(rules::rule).or_else(|| named_rule(stem))
 }
 
 impl Windows {
+    /// プロセスに読み込まれている、互換層が作る DLL の集まり。
+    ///
+    /// # 契約
+    /// - 後: 読み込んだ表の DLL の台帳と、した動作の跡を合わせたもの @test(sake::guests procmods::the_default_host_matches_windows)
+    pub(in crate::win) const fn present(&self) -> Present<'_> {
+        self.own.kernel32.ledger.after(self.core.deeds)
+    }
+
     /// プロセスに読み込まれている、実行ファイルでない DLL の名前 (".dll" を外した小文字)。
     ///
     /// # 契約
-    /// - 拒む: 読み込んだ表の DLL に、何が一緒に読み込まれるかを測っていないものがあるか、読み込む DLL を測っていない関数を呼んでいれば、その扱わない使い方
-    /// - 後: どのプロセスにもある三つと、読み込んだゲストの DLL と、読み込んだ表の DLL と、それぞれと一緒に読み込まれる DLL と、した動作の
-    ///   後に読み込まれている DLL の和 @test(sake::guests procmods::the_default_host_matches_windows)
+    /// - 拒む: [`Present::all`] の拒むもの
+    /// - 後: [`Present::all`] に、読み込んだゲストの DLL を足したもの @test(sake::guests procmods::the_default_host_matches_windows)
     pub(in crate::win) fn present_modules(&self) -> Result<BTreeSet<String>, Kernel32Case> {
-        if self.core.deeds.done(Deed::Unmeasured) {
-            return Err(Kernel32Case::ModuleSetUnmeasured);
-        }
-        let mut present = BTreeSet::new();
-        let deeds = self.core.deeds;
-        for deed in Deed::ALL {
-            if deeds.done(deed) {
-                present.extend(deed.loads().iter().map(|name| (*name).to_owned()));
-            }
-        }
-        let asked = self.own.kernel32.loaded_stems();
-        for stem in &asked {
-            match closure(stem) {
-                Some(loads) => present.extend(loads.iter().map(|name| (*name).to_owned())),
-                // 動作の後の集まりは、その中の DLL と一緒に読み込まれるものも含む。
-                None if resident(stem) || present.contains(*stem) => {}
-                None => return Err(Kernel32Case::ModuleSetUnmeasured),
-            }
-        }
-        present.extend(asked.into_iter().map(str::to_owned));
-        for module in &self.core.modules {
-            present.insert(module_stem(&module.name).to_owned());
-        }
-        Ok(present)
-    }
-
-    /// DLL `stem` が、読み込んだ表の DLL か、それか動作と一緒に読み込まれているか。
-    ///
-    /// # 契約
-    /// - 後: 測った集まりのどれかに `stem` があれば真 @test(sake::guests procmods::the_default_host_matches_windows)
-    pub(in crate::win) fn companion(&self, stem: &str) -> bool {
-        let deeds = self.core.deeds;
-        for deed in Deed::ALL {
-            if deeds.done(deed) && deed.loads().contains(&stem) {
-                return true;
-            }
-        }
-        for loaded in self.own.kernel32.loaded_stems() {
-            if loaded == stem || closure(loaded).is_some_and(|loads| loads.contains(&stem)) {
-                return true;
-            }
-        }
-        false
+        self.present().all(self.core.modules.iter().map(|module| module_stem(&module.name)))
     }
 
     /// 表の DLL `stem` が読み込まれているか (読み込まれた DLL や動作が一緒に読み込んだものも)。
     ///
     /// # 契約
-    /// - 後: [`Windows::table_loaded`] か [`Windows::companion`] なら真 @test(sake::guests dwmods::the_default_host_matches_windows)
+    /// - 後: [`Present::has`] @test(sake::guests dwmods::the_default_host_matches_windows)
     #[must_use]
     pub fn table_present(&self, stem: &str) -> bool {
-        self.table_loaded(stem) || self.companion(stem)
+        self.present().has(stem)
     }
 
     /// 読み込まれている DLL `stem` のハンドル (表の DLL も一緒に読み込まれた DLL も、初めてならページを置く)。
@@ -98,12 +67,10 @@ impl Windows {
     /// - 後: ゲストの DLL はその基底、他はその名前にいつも同じページ @test(sake::guests procmods::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, &mut Env, &str) -> Result<u32, End>)]
     pub(in crate::win) fn present_handle(&mut self, env: &mut Env<'_>, stem: &str) -> Result<u32, End> {
-        for module in &self.core.modules {
-            if module_stem(&module.name) == stem {
-                return Ok(module.base);
-            }
+        match self.core.modules.stemmed(stem) {
+            Some(module) => Ok(module.base),
+            None => self.table_page(env, stem),
         }
-        self.table_page(env, stem)
     }
 
     /// プロセスに読み込まれているモジュールの基底の一覧。
@@ -125,28 +92,25 @@ impl Windows {
         }
         Ok(bases)
     }
-}
 
-mod left;
-mod loads;
+    /// まだ読み込まれていない表の DLL `stem` を名前で読み込むと、最後のエラーに書かれる値 (読み込んだと数える前に尋ねる)。
+    ///
+    /// # 契約
+    /// - 拒む: [`Present::left_by_load`] の拒むものは `api` の `Unsupported`
+    /// - 後: 書く値、変えないなら `None` @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows)
+    pub(in crate::win) fn left_by_load(&self, api: &'static str, stem: &str) -> Result<Option<WinError>, End> {
+        self.present().left_by_load(stem, left_rule(stem)).map_err(|case| unsupported(api, case))
+    }
 
-#[cfg(kani)]
-mod proofs;
-
-#[cfg(test)]
-mod tests {
-    use super::{CLOSURES, Deed, closure};
-
-    /// 名前の順に並び、一緒に読み込まれる DLL の集まりは閉じている (その中の測った DLL の集まりも含む)。
-    #[test]
-    fn the_closures_are_sorted_and_name_real_modules() {
-        assert!(CLOSURES.windows(2).all(|pair| matches!(pair, [(before, _), (after, _)] if before < after)));
-        for &(name, loads) in CLOSURES {
-            assert!(loads.windows(2).all(|pair| matches!(pair, [before, after] if before < after)), "{name}");
-            assert_eq!(closure(name), Some(loads));
-        }
-        for deed in Deed::ALL {
-            assert!(deed.loads().windows(2).all(|pair| matches!(pair, [before, after] if before < after)), "{deed:?}");
-        }
+    /// 関数 `api` が動作 `deed` で遅れて DLL を読み込む。答えは、そのうち `stem` の初期化が最後のエラーに書く値。
+    ///
+    /// # 契約
+    /// - 拒む: [`Windows::left_by_load`] の拒むもの
+    /// - 後: `stem` が先に読み込まれていれば `None`、他は [`Windows::left_by_load`] の値。`deed` をしたことになり、次からは `None` @test(sake::guests delaymods::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&mut Self, &str, &str, Deed) -> Result<Option<WinError>, End>)]
+    pub fn load_late(&mut self, api: &'static str, stem: &str, deed: Deed) -> Result<Option<WinError>, End> {
+        let left = self.left_by_load(api, stem)?;
+        self.core.deeds.mark(deed);
+        Ok(left)
     }
 }

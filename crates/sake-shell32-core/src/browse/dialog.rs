@@ -9,6 +9,7 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Step, refuse_fault};
+use sake_winapi::word::Word;
 
 use super::{Entry, classic};
 
@@ -19,6 +20,7 @@ mod events;
 mod filling;
 mod opening;
 mod path;
+mod shape;
 #[cfg(test)]
 mod tests;
 
@@ -42,26 +44,24 @@ sake_core::cases! {
 /// 呼び出しの前に返すヒープのブロックと、その呼び名。
 pub type Returns = Vec<(u32, &'static str)>;
 
-/// 呼び出し先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Target {
-    /// DLL の関数。
-    Export(Export),
-    /// ゲストの呼び返し。
-    Guest(u32),
-}
-
 /// 外への頼み。
 #[derive(Debug, PartialEq, Eq)]
 pub enum Request {
-    /// ブロックを返してから関数を呼ぶ。答えは [`Told::Value`]。
+    /// ブロックを返してから DLL の関数を呼ぶ。答えは [`Told::Value`]。
     Call {
         /// 返すブロック。
         free: Returns,
-        /// 呼び出し先。
-        target: Target,
+        /// 呼ぶ関数。
+        export: Export,
         /// 引数。
         args: Vec<u32>,
+    },
+    /// ゲストの呼び返し。引数は番地の幅の値。答えは [`Told::Value`]。
+    Callback {
+        /// 呼び返しの番地。
+        target: u32,
+        /// hwnd、メッセージ、lParam、BROWSEINFO の lParam。
+        args: [u64; 4],
     },
     /// ブロックを返してから、写しのブロックを取る。答えは [`Told::Value`]。
     Allocate {
@@ -133,18 +133,8 @@ pub struct Boxes<'a> {
     pub guest: Guest<'a>,
     /// 開いている箱 (ウィンドウごと)。
     pub open: &'a mut BTreeMap<u32, Open>,
-}
-
-/// BROWSEINFO の欄。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Info {
-    owner: u32,
-    root: u32,
-    display: u32,
-    title: u32,
-    flags: u32,
-    callback: u32,
-    param: u32,
+    /// 呼んだプロセスの番地の幅。
+    pub word: Word,
 }
 
 /// 続き。
@@ -208,11 +198,11 @@ const fn mismatched() -> Halt {
 }
 
 fn call(export: Export, args: Vec<u32>, next: impl Into<Next>) -> Turn {
-    Ok(Step::Ask(Request::Call { free: Vec::new(), target: Target::Export(export), args }, next.into()))
+    Ok(Step::Ask(Request::Call { free: Vec::new(), export, args }, next.into()))
 }
 
 fn call_after(free: Returns, export: Export, args: Vec<u32>, next: impl Into<Next>) -> Turn {
-    Ok(Step::Ask(Request::Call { free, target: Target::Export(export), args }, next.into()))
+    Ok(Step::Ask(Request::Call { free, export, args }, next.into()))
 }
 
 fn allocate(free: Returns, bytes: Vec<u8>, next: impl Into<Next>) -> Turn {
@@ -233,13 +223,13 @@ fn words<const N: usize>(guest: &mut Guest<'_>, address: u32) -> Result<[u32; N]
 }
 
 /// BROWSEINFO の欄を読み、扱える指定かを確かめる。
-fn info_at(guest: &mut Guest<'_>, address: u32) -> Result<(Info, super::Classic), Halt> {
-    let [owner, root, display, title, flags, callback, param, _image] = words::<8>(guest, address)?;
-    let box_ = classic(flags).map_err(|_| refused(BrowseCase::Flags))?;
+fn info_at(guest: &mut Guest<'_>, address: u32, word: Word) -> Result<(shape::Info, super::Classic), Halt> {
+    let info = shape::info(guest, address, word)?;
+    let box_ = classic(info.flags).map_err(|_| refused(BrowseCase::Flags))?;
     if box_.files {
         return Err(refused(BrowseCase::Files));
     }
-    Ok((Info { owner, root, display, title, flags, callback, param }, box_))
+    Ok((info, box_))
 }
 
 /// 開いている箱。

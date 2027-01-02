@@ -5,6 +5,7 @@ use super::*;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_save::Save;
 use sake_winapi::invoke::Invoke;
+use sake_windowscodecs_core::encoder::Setup;
 use sake_windowscodecs_core::object::releasing;
 use sake_windowscodecs_core::object::releasing::{Supplied, Wanted};
 
@@ -32,6 +33,9 @@ pub(super) const fn interface(face: Face) -> &'static Interface {
         Face::Names => &names::IENUMSTRING,
         Face::Info => &info::IWICCOMPONENTINFO,
         Face::FormatInfo => &info::IWICPIXELFORMATINFO2,
+        Face::Encoder => &crate::encoder::IWICBITMAPENCODER,
+        Face::EncodeFrame => &crate::encoder::IWICBITMAPFRAMEENCODE,
+        Face::Options => &crate::encoder::IPROPERTYBAG2,
     }
 }
 
@@ -129,7 +133,12 @@ pub(super) fn dropped(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, a
                     }
                     dropping.extend(decoder::discard(ctx, api, &decoding)?);
                 }
-                Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => {}
+                Object::Encoder(encoding) => {
+                    if let Setup::Writing(tap) = encoding.setup {
+                        dropping.extend(flow::loosen(ctx, api, tap)?);
+                    }
+                }
+                Object::EncodeFrame(_) | Object::Options | Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => {}
             }
         }
     }

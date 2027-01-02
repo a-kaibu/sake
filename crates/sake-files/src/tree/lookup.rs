@@ -23,7 +23,7 @@ impl Tree {
             self.permit(at, who, SEARCH)?;
             let (last, node) = match part {
                 Part::Here => (Last::Here, Some(at)),
-                Part::Up => (Last::Up, Some(directory.parent)),
+                Part::Up => (Last::Up, Some(self.parent(at)?)),
                 Part::Named(name) => {
                     let node = directory.entry(&name);
                     // (`/proc` の居ないプロセスの番号は、たどると無い)
@@ -71,6 +71,7 @@ impl Tree {
                 match &self.node(id)?.body {
                     Body::Link(to) => Some(Cow::Borrowed(to.as_ref())),
                     Body::Magic(Magic::Current) => Some(Cow::Owned(self.process.name())),
+                    Body::Magic(magic @ Magic::CurrentThread) => Some(Cow::Owned(self.pointed(*magic)?)),
                     Body::Magic(Magic::Program(process)) => {
                         let program = self.program(*process)?.clone();
                         // (指すのは、いつも普通のファイル)
@@ -88,7 +89,7 @@ impl Tree {
                         let (node, description) = (*node, *description);
                         if self.is_directory(node)? {
                             if is_last {
-                                return Ok(Found { parent: self.directory(node)?.parent, node: Some(node), last: Last::Here, slash });
+                                return Ok(Found { parent: self.parent(node)?, node: Some(node), last: Last::Here, slash });
                             }
                             at = node;
                             continue;
@@ -105,7 +106,7 @@ impl Tree {
                     Body::Magic(Magic::Place(process)) => {
                         let place = self.place(*process)?;
                         if is_last {
-                            return Ok(Found { parent: self.directory(place)?.parent, node: Some(place), last: Last::Here, slash });
+                            return Ok(Found { parent: self.parent(place)?, node: Some(place), last: Last::Here, slash });
                         }
                         at = place;
                         continue;

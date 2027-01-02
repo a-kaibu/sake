@@ -3,7 +3,7 @@
 
 use sake_geom::{Point, Size};
 use sake_gdiplus_rules::graphics::{Graphics, Target};
-use sake_gdiplus_rules::loaded::Resolution;
+use sake_gdiplus_rules::loaded::{RawFormat, Resolution};
 use sake_gdiplus_rules::pixel::plane::Plane;
 use sake_gdiplus_rules::pixel::rotate::{Column, Turn, copy_pixel};
 use sake_gdiplus_rules::status::Status;
@@ -110,6 +110,10 @@ fn turned(mut state: State<'_>, next: Turning, reply: Option<Vec<u32>>) -> Resul
     let plane = Plane { scan0: taken.block, ..next.plane };
     write_turned(&mut state, (&taken.plane, &plane), turn)?;
     let (_, left) = adopt(&mut state, next.image, &taken, (plane, resolution, plane.format.image_flags()))?;
+    // 回した絵はメモリの絵になる (guest/gdipraw.golden)
+    if let Some(sheet) = state.images.get(&next.image).and_then(|image| state.sheets.held.get_mut(&image.sheet)) {
+        sheet.raw = RawFormat::Memory;
+    }
     // 絵ごとに替えた解像度も入れ替わる
     if turn.swaps()
         && let Some(image) = state.images.get_mut(&next.image)

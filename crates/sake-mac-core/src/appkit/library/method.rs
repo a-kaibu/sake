@@ -1,6 +1,6 @@
 //! AppKit のメソッドのホストの呼び出しの一覧。
 
-use super::{MenuMethod, ScreenMethod, DecorMethod, ComboMethod, TabMethod, AlertMethod, Application, Array, ColorMethod, CenterMethod, NoteMethod, EventMethod, DateMethod, PanelMethod, FileMethod, Factory, FontMethod, Manager, Range, Sending, TimerMethod, View, Window, NibMethod};
+use super::{MenuMethod, ScreenMethod, DecorMethod, ComboMethod, TabMethod, AlertMethod, Application, ColorMethod, CenterMethod, NoteMethod, EventMethod, DateMethod, PanelMethod, FileMethod, Factory, FontMethod, Manager, Range, Sending, TimerMethod, View, Window, NibMethod};
 
 /// AppKit のメソッドのホストの呼び出し。引数のレジスタはメソッドの呼び出しのまま (4 番目の RCX は R10 に移す)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,8 +23,6 @@ pub enum Method {
     Decor(DecorMethod),
     /// `NSMenu` と `NSMenuItem` のメソッド。
     Menu(MenuMethod),
-    /// `NSArray` のメソッド。
-    Array(Array),
     /// `NSScreen` のメソッド。
     Screen(ScreenMethod),
     /// `NSText` と `NSTextView`。

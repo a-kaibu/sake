@@ -29,6 +29,10 @@ impl Collections for Held {
     fn face(&self, _: ComObject) -> Option<Look> {
         None
     }
+
+    fn face_type(&self, this: ComObject) -> Option<u32> {
+        self.face(this).map(|look| look.row.kind)
+    }
 }
 
 fn system<'a>(table: &'a mut Held, memory: &'a mut BTreeMap<u32, u8>) -> System<'a> {

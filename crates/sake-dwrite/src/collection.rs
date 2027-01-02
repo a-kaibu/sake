@@ -41,6 +41,13 @@ impl Table for Dwrite {
         }
     }
 
+    fn face_type(&self, this: ComObject) -> Option<u32> {
+        match self.objects.kind_ref(this.0)? {
+            Kind::FontFace { face, .. } => Some(face.declared),
+            Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Interop { .. } | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
+        }
+    }
+
     fn face(&self, this: ComObject) -> Option<Look> {
         match self.objects.kind_ref(this.0)? {
             Kind::FontFace { face, .. } => Some(face.look),

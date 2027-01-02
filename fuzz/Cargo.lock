@@ -3,6 +3,17 @@
 version = 4
 
 [[package]]
+name = "aes"
+version = "0.8.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b169f7a6d4742236a0a00c541b845991d0ac43e546831af1249753ab4c3aa3a0"
+dependencies = [
+ "cfg-if",
+ "cipher",
+ "cpufeatures",
+]
+
+[[package]]
 name = "ar_archive_writer"
 version = "0.5.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -87,6 +98,16 @@ name = "cfg-if"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
+
+[[package]]
+name = "cipher"
+version = "0.4.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "773f3b9af64447d2ce9850330c473515014aa235e6a783b02db81ff39e4a3dad"
+dependencies = [
+ "crypto-common",
+ "inout",
+]
 
 [[package]]
 name = "const-oid"
@@ -298,6 +319,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6c49c37c09c17a53d937dfbb742eb3a961d65a994e6bcdcf37e7399d0cc8ab5e"
 dependencies = [
  "digest",
+]
+
+[[package]]
+name = "inout"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "879f10e63c20629ecabbb64a8010319738c66a5cd0c29b02d63d272b03751d01"
+dependencies = [
+ "generic-array",
 ]
 
 [[package]]
@@ -649,6 +679,7 @@ dependencies = [
  "sake-win64",
  "sake-winapi",
  "sake-winfiles",
+ "sake-winload",
  "sake-x64",
  "sha2",
  "smallvec",
@@ -680,6 +711,7 @@ dependencies = [
 name = "sake-advapi32-core"
 version = "0.1.0"
 dependencies = [
+ "aes",
  "flux-rs",
  "kome",
  "md-5",
@@ -1480,6 +1512,7 @@ dependencies = [
  "sake-save",
  "sake-variant",
  "sake-winfiles",
+ "sake-winload",
 ]
 
 [[package]]
@@ -1653,6 +1686,7 @@ dependencies = [
  "kome",
  "sake-core",
  "sake-geom",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-save",
@@ -2292,6 +2326,23 @@ dependencies = [
  "sake-save",
  "sake-text",
  "sake-winapi",
+]
+
+[[package]]
+name = "sake-winload"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-core",
+ "sake-host",
+ "sake-kernel32-core",
+ "sake-num",
+ "sake-ordered",
+ "sake-pe",
+ "sake-save",
+ "sake-text",
+ "sake-winapi",
+ "sake-winfiles",
 ]
 
 [[package]]

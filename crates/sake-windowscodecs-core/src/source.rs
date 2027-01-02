@@ -165,7 +165,7 @@ pub fn facts(objects: &Objects, at: u32) -> Result<Facts, Unread> {
         }
         Object::Decoder(_) => Ok(facts_of(shot(objects, at)?)),
         Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => Err(Unread::Foreign),
-        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) => Err(Unread::Stranger),
+        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) | Object::Encoder(_) | Object::EncodeFrame(_) | Object::Options => Err(Unread::Stranger),
     }
 }
 
@@ -201,7 +201,7 @@ pub fn reads_guest(objects: &Objects, at: u32) -> bool {
             // ゲームの流れの JPEG の絵の上の大きさの変換と向きの変換は、写すたびに流れを読む。
             Some(Object::Scaler(State::Ready(scaling))) => return streamed(objects, scaling.source).is_some(),
             Some(Object::Turner(Turning::Ready(turner))) => return streamed(objects, turner.source).is_some(),
-            Some(Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(Converter::New | Converter::Refused(_) | Converter::Broken(_) | Converter::RefusedOutside(_) | Converter::BrokenOutside(_) | Converter::BrokenInked(_)) | Object::Clipper(_) | Object::Turner(Turning::New | Turning::Refused(_)) | Object::Scaler(State::New | State::Refused(_)) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_)) | None => return false,
+            Some(Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(Converter::New | Converter::Refused(_) | Converter::Broken(_) | Converter::RefusedOutside(_) | Converter::BrokenOutside(_) | Converter::BrokenInked(_)) | Object::Clipper(_) | Object::Turner(Turning::New | Turning::Refused(_)) | Object::Scaler(State::New | State::Refused(_)) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) | Object::Encoder(_) | Object::EncodeFrame(_) | Object::Options) | None => return false,
         }
     }
 }

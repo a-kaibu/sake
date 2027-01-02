@@ -434,6 +434,7 @@ ShutdownBlockReasonDestroy@4
 SubtractRect@12
 SwapMouseButton@4
 SystemParametersInfoA@16
+TabbedTextOutA@32
 SystemParametersInfoForDpi@20
 SystemParametersInfoW@16
 ToAscii@20

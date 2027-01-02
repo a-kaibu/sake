@@ -144,8 +144,10 @@ impl Coverage {
 /// シェーダーを外し、覚える定数を書く呼び出し。
 fn shader(vertex: bool, banks: &Banks) -> Vec<Call> {
     let mut calls = vec![if vertex { Call::VertexShader(0) } else { Call::PixelShader(0) }];
-    for (bank, (&end, &recorded)) in banks.ends.iter().zip(&banks.recorded).enumerate() {
-        if !recorded || end == 0 {
+    // 本物は実数、真偽、整数の順に書く (guest/d3dxfxmanager.golden)。
+    for bank in [0, 2, 1] {
+        let (Some(&end), Some(true)) = (banks.ends.get(bank), banks.recorded.get(bank).copied()) else { continue };
+        if end == 0 {
             continue;
         }
         let zeros = |per: u32| vec![0; sake_num::host_len(end.saturating_mul(per))];

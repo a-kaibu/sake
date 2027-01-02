@@ -7,17 +7,18 @@
 //! (import を幅優先で辿った順) に知らせる。終わるときは初期化の逆の順に知らせる。実行ファイルの TLS の関数は、初めも終わりも DLL の後 (Windows 実機の順)。
 
 use sake_kernel32_core::memory::regions::{At, Region};
-use sake_num::{Absent, OrAbsent as _};
 use sake_save::{Input, LoadError, Save, Writer};
-use std::borrow::Cow;
 
 use super::*;
 use crate::pe::{Export, Exports};
 mod known;
-use known::{KNOWN_DLLS, SYSTEM_DLLS, SYSTEM_MODULES, LISTED_EXTENSIONS, Contents, Embedded, SYSTEM_DIR, SEARCHED_DIR, WEB_BROWSER_DLL};
-pub use known::{AbsentDll, Module, Plug};
+use known::{Contents, Embedded, SYSTEM_DIR, SEARCHED_DIR, WEB_BROWSER_DLL};
+pub use known::{Image, Module};
+use sake_winload::loading::Found;
+pub use sake_winload::known::{absent, known as known_name, present};
 pub(super) use known::{Libraries, Library};
-pub(in crate::win) use known::KERNELBASE_PATH;
+use sake_kernel32_core::ledger::names::file_name;
+use sake_kernel32_core::ledger::paths::KERNELBASE_PATH;
 mod load;
 mod exports;
 mod plugs;
@@ -56,24 +57,6 @@ pub(super) fn libraries(beside: &[crate::run::Library<'_>]) -> Libraries {
     libraries
 }
 
-/// 拡張子の無いモジュールの名前に足す拡張子。
-pub(super) const DLL_SUFFIX: &str = ".dll";
-
-/// import に書かれたモジュールの名前を、探すときの名前 (小文字、拡張子が無ければ `.dll`) にする。
-///
-/// # 契約
-/// - 後: 小文字にし、拡張子が無ければ `.dll` を足した名前。もうその形なら `module` を借りる (文字列を確保しない) @test(a_search_name_is_borrowed_when_already_in_shape)
-pub(super) fn file_name(module: &str) -> Cow<'_, str> {
-    let dotted = module.contains('.');
-    if dotted && !module.bytes().any(|byte| byte.is_ascii_uppercase()) {
-        return Cow::Borrowed(module);
-    }
-    let suffix = if dotted { "" } else { DLL_SUFFIX };
-    let mut name = [module, suffix].concat();
-    name.make_ascii_lowercase();
-    name.into()
-}
-
 /// アドレス `at` を含む最初のイメージの基底・RVA・記録。範囲は [基底, 基底 + 大きさ)。
 ///
 /// # 契約
@@ -94,7 +77,7 @@ impl Windows {
     /// - 後: 部品の DLL を読み込んだ状態にして、その CreateWebBrowser の番地 @test(sake::guests webhost::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, &mut Env) -> Result<u32, End>)]
     pub fn web_browser_maker(&mut self, env: &mut Env<'_>) -> Result<u32, End> {
-        if !self.core.modules.iter().any(|loaded| loaded.name == WEB_BROWSER_DLL) {
+        if self.core.modules.named(WEB_BROWSER_DLL).is_none() {
             let library = Library { path: format!("{SYSTEM_DIR}{WEB_BROWSER_DLL}"), bytes: Contents::Runtime(Embedded::Built(sake_crt::WEB_BROWSER)) };
             let beside = self.core.libraries.insert(WEB_BROWSER_DLL.to_owned(), library);
             let loaded = self.load_library(env, WEB_BROWSER_DLL, &mut Vec::new());
@@ -108,26 +91,6 @@ impl Windows {
     }
 }
 
-/// `roots` から `edges` (番号ごとの、続く番号) を幅優先に辿った順。
-///
-/// # 契約
-/// - 後: 着く番号を一度ずつ、着いた順に並べる (`edges` の外の番号は続かない) @test(breadth_first_visits_each_level_in_order)
-pub(super) fn breadth_first(roots: &[usize], edges: &[Vec<usize>]) -> Vec<usize> {
-    let mut order: Vec<usize> = Vec::new();
-    let mut open: std::collections::VecDeque<usize> = roots.iter().copied().collect();
-    while let Some(at) = open.pop_front() {
-        if !order.contains(&at) {
-            order.push(at);
-            if let Some(targets) = edges.get(at) {
-                for target in targets {
-                    open.push_back(*target);
-                }
-            }
-        }
-    }
-    order
-}
-
 impl crate::win::Core {
     /// 置いたゲスト PE だけを探す。互換層の API の入口やメモリ上の疑似 DLL はイメージではない。
     ///
@@ -137,66 +100,14 @@ impl crate::win::Core {
     #[must_use]
     pub fn guest_image_at(&self, at: u32) -> Option<(u32, u32, &crate::pe::Handlers)> {
         let exe = core::iter::once((self.image_base, self.image_size, &self.image_handlers));
-        let dlls = self.modules.iter().map(|module| (module.base, module.size, &module.handlers));
+        let dlls = self.modules.iter().map(|module| (module.base, module.image.size, &module.image.handlers));
         containing_image(at, exe.chain(dlls))
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{containing_image, LISTED_EXTENSIONS, SYSTEM_DLLS, SYSTEM_MODULES};
-
-    /// 808 で測った一覧 (PowerShell が名前を改行でつないだ ASCII の SHA-256 と数) をそのまま持ち、バイト順で一つずつ並ぶ。
-    #[test]
-    fn breadth_first_visits_each_level_in_order() {
-        // 0 が 1 と 2 を、1 が 3 を import する: 3 は 2 の後。
-        let edges = [vec![1, 2], vec![3], vec![], vec![0, 9]];
-        assert_eq!(super::breadth_first(&[0], &edges), vec![0, 1, 2, 3, 9]);
-        assert_eq!(super::breadth_first(&[2, 2, 1], &edges), vec![2, 1, 3, 0, 9]);
-        assert_eq!(super::breadth_first(&[], &edges), Vec::<usize>::new());
-    }
-
-    #[test]
-    fn system_dlls_are_the_measured_sorted_names() {
-        let names: Vec<&str> = SYSTEM_DLLS.lines().collect();
-        assert_eq!(names.len(), 2364);
-        assert!(names.windows(2).all(|pair| pair[0] < pair[1]), "バイト順で重ならない");
-        assert!(names.iter().all(|name| name.as_bytes().ends_with(b".dll") && !name.bytes().any(|byte| byte.is_ascii_uppercase())));
-        for (name, absent) in [("riched32.dll", false), ("riched20.dll", false), ("msftedit.dll", false), ("kernel32.dll", false), ("sake_no_such_library.dll", true), ("riched32", true)] {
-            assert_eq!(crate::win::Windows::absent_dll(name).is_some(), absent, "{name}");
-            assert_eq!(crate::win::Windows::present_dll(name), !absent, "{name}");
-        }
-    }
-
-    /// .dll でないシステムのファイルの一覧も測ったまま。ksproxy.ax を「無い」と答えず、一覧の無い拡張子も「無い」と答えない。
-    #[test]
-    fn system_modules_cover_the_measured_extensions() {
-        let names: Vec<&str> = SYSTEM_MODULES.lines().collect();
-        assert_eq!(names.len(), 53);
-        assert!(names.windows(2).all(|pair| pair[0] < pair[1]), "バイト順で重ならない");
-        for name in &names {
-            let extension = name.rsplit_once('.').map(|(_, extension)| extension);
-            assert!(extension.is_some_and(|extension| extension != "dll" && LISTED_EXTENSIONS.contains(&extension)), "{name}");
-            assert!(crate::win::Windows::absent_dll(name).is_none(), "{name}");
-        }
-        for extension in LISTED_EXTENSIONS {
-            assert!(crate::win::Windows::absent_dll(&format!("sake_no_such_library.{extension}")).is_some(), "{extension}");
-        }
-        for extension in ["exe", "xyz"] {
-            assert!(crate::win::Windows::absent_dll(&format!("sake_no_such_library.{extension}")).is_none(), "{extension}");
-            assert!(!crate::win::Windows::present_dll(&format!("sake_no_such_library.{extension}")), "{extension}");
-        }
-    }
-
-    /// 探す名前は小文字で拡張子つき。もうその形の名前は写さない。
-    #[test]
-    fn a_search_name_is_borrowed_when_already_in_shape() {
-        for (written, name) in [("KERNEL32.dll", "kernel32.dll"), ("User32", "user32.dll"), ("gdi32", "gdi32.dll"), ("Winspool.DRV", "winspool.drv"), ("sake.dll", "sake.dll")] {
-            let found = super::file_name(written);
-            assert_eq!(found, name);
-            assert_eq!(matches!(found, super::Cow::Borrowed(_)), written == name, "{written}");
-        }
-    }
+    use super::containing_image;
 
     #[test]
     fn first_guest_image_contains_only_its_mapped_span() {

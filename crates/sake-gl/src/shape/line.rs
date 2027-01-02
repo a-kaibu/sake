@@ -157,7 +157,10 @@ impl Painter<'_> {
         };
         let (first, last) = (self.window.spot(from.clip), self.window.spot(to.clip));
         let axis = match (self.ties, width) {
-            (Ties::Direct3d { upper }, Width::Pixels(..=1)) => Stroke::on_axis(snapped([x0, y0]), snapped([x1, y1]), upper),
+            (Ties::Direct3d { upper }, Width::Pixels(..=1)) => {
+                let (from, to) = (snapped([x0, y0]), snapped([x1, y1]));
+                Stroke::on_axis(from, to, upper).or_else(|| Stroke::slanted(from, to, upper))
+            }
             (Ties::Direct3d { .. } | Ties::Generic, Width::Pixels(_) | Width::Entering(..) | Width::Pair) => None,
         };
         let Some(stroke) = axis.or_else(|| Stroke::new(first, last, width)) else { return };
