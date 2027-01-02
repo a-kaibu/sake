@@ -44,7 +44,7 @@ fn windows_files_are_reproduced() {
     let mut wrong = Vec::new();
     for (index, &(kind, width, height, pattern, length, crc)) in MEASURED.iter().enumerate() {
         let rows = pixels(pattern, width.saturating_mul(kind.bytes()), height);
-        let made = file(&Header { width, height, pixels: kind }, &rows).expect("書き出せる絵");
+        let made = file(&Header { width, height, pixels: kind, density: [0, 0] }, &rows).expect("書き出せる絵");
         if (made.len(), zlib_rs::crc32::crc32(0, &made)) != (length, crc) {
             wrong.push((index, made.len()));
         }
@@ -81,7 +81,7 @@ proptest! {
         let kind = if color { Pixels::Bgr } else { Pixels::Gray };
         let count = usize::try_from(width.saturating_mul(height).saturating_mul(kind.bytes())).expect("長さ");
         let rows = vec![base; count];
-        let made = file(&Header { width, height, pixels: kind }, &rows).expect("書き出せる絵");
+        let made = file(&Header { width, height, pixels: kind, density: [0, 0] }, &rows).expect("書き出せる絵");
         let mut decoder = zune_jpeg::JpegDecoder::new(zune_jpeg::zune_core::bytestream::ZCursor::new(&made));
         let decoded = decoder.decode().expect("読める");
         prop_assert!(decoded.iter().all(|&value| value.abs_diff(base) <= 2));
@@ -92,7 +92,7 @@ proptest! {
     /// 一色の面のブロックは直流だけを持ち、絵の掛からないブロックは隣のブロックと同じ直流になる。
     #[test]
     fn a_flat_picture_has_only_dc(width in 1_u32..40, height in 1_u32..40, level: u8) {
-        let header = Header { width, height, pixels: Pixels::Gray };
+        let header = Header { width, height, pixels: Pixels::Gray, density: [0, 0] };
         let rows = vec![level; usize::try_from(width.saturating_mul(height)).expect("長さ")];
         let parts = components(&header, &rows);
         let part = parts.first().expect("面");
@@ -106,5 +106,40 @@ proptest! {
         sorted.sort_unstable();
         all.sort_unstable();
         prop_assert_eq!(sorted, all);
+    }
+}
+
+/// 画素の並び・幅と高さ・一度に渡す行の数・乱数の画素か、位置が増えた呼び出しの番号とそこまでの長さ、ファイルの長さ。
+type Timing = (Pixels, [u32; 2], u32, bool, &'static [(usize, usize)], usize);
+
+const TIMINGS: &[Timing] = &[
+    (Pixels::Bgr, [600, 400], 400, true, &[(0, 0x30000)], 216_478),
+    (Pixels::Bgr, [600, 400], 8, true, &[(15, 0x10000), (31, 0x20000), (45, 0x30000)], 216_478),
+    (Pixels::Bgr, [600, 400], 16, true, &[(7, 0x10000), (15, 0x20000), (22, 0x30000)], 216_478),
+    (Pixels::Bgr, [600, 400], 7, true, &[(18, 0x10000), (36, 0x20000), (52, 0x30000)], 216_478),
+    (Pixels::Gray, [600, 400], 8, true, &[(17, 0x10000), (34, 0x20000)], 188_888),
+    (Pixels::Bgr, [16, 400], 1, false, &[], 1_843),
+];
+
+/// Windows が流れへ書くのと同じ呼び出しで、同じ長さが出ていく。
+#[test]
+fn pieces_leave_when_windows_writes_them() {
+    for &(kind, [width, height], step, noisy, jumps, length) in TIMINGS {
+        let stride = width.saturating_mul(kind.bytes());
+        let rows = if noisy {
+            pixels(2, stride, height)
+        } else {
+            (0..stride.saturating_mul(height)).map(|at| (at / 7).to_le_bytes()[0]).collect()
+        };
+        let mut writer = Writer::new(&Header { width, height, pixels: kind, density: [0, 0] }).expect("書き出せる絵");
+        let (mut sent, mut made) = (0_usize, Vec::new());
+        for (call, part) in rows.chunks(usize::try_from(stride.saturating_mul(step)).expect("長さ")).enumerate() {
+            sent = sent.saturating_add(writer.rows(part).expect("行").len());
+            if made.last().is_none_or(|&(_, before)| before != sent) && sent != 0 {
+                made.push((call, sent));
+            }
+        }
+        sent = sent.saturating_add(writer.finish().expect("全ての行").len());
+        assert_eq!((made.as_slice(), sent), (jumps, length), "{width}x{height} {step}");
     }
 }

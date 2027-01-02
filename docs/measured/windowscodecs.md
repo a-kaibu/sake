@@ -794,4 +794,6 @@ XMP を持つアプリの拡張 (名前が `XMP DataXMP`、ゲスト wicstreamgi
 
 - 画素のデータは IJG の libjpeg の画質 90 と同じ: 整数の正確な DCT、色は YCbCr で色差を縦横半分 (灰色は明るさだけ)、附属書 K のハフマン表。
 - JFIF の見出しは版 1.01、単位 1、解像度 0x0。後に DQT、SOF0、DHT (直流と交流を成分の順)、SOS。
+- SetResolution は、0 以下を E_INVALIDARG、他を四捨五入して 65535 までにする (0.4 は 0)。書かなければ 0x0。
+- ファイルは 64KiB の区切りごとに、MCU の段がそろった WritePixels の中で流れへ書き、残りは Commit で書く。
 - SetPixelFormat は、8 ビットの灰色と索引の形式と 16 ビットの灰色を 8bppGray、CMYK の形式を 32bppCMYK、他を 24bppBGR にする。

@@ -9,15 +9,17 @@ mod plane;
 mod tables;
 #[cfg(test)]
 mod tests;
+mod writer;
 
-use sake_num::host_len;
+use sake_save::Save;
 
-use self::entropy::Entropy;
-use self::plane::{At, Component, components};
+pub use self::writer::Writer;
+
+use self::plane::Component;
 use self::tables::{CHROMA_AC, CHROMA_DC, Huffman, LUMA_AC, LUMA_DC, Quantizer};
 
 /// 渡す画素の並び。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Pixels {
     /// 一画素 1 バイトの灰色。
     Gray,
@@ -37,7 +39,7 @@ impl Pixels {
 }
 
 /// 書き出す絵。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Header {
     /// 幅。
     pub width: u32,
@@ -45,6 +47,8 @@ pub struct Header {
     pub height: u32,
     /// 画素の並び。
     pub pixels: Pixels,
+    /// JFIF の 1 インチの画素数 (横と縦)。決めていなければ 0。
+    pub density: [u16; 2],
 }
 
 /// 区切り `marker` の後に長さと `data` を足す。長さが 16 ビットに収まらなければ `None`。
@@ -58,8 +62,10 @@ fn segment(out: &mut Vec<u8>, marker: u8, data: &[u8]) -> Option<()> {
 /// 画素の前のバイト: SOI・JFIF・量子化の表・大きさと色差の比・ハフマン表・走査の見出し。
 fn prelude(header: &Header, parts: &[Component]) -> Option<Vec<u8>> {
     let mut out = vec![0xff, 0xd8];
-    // 版 1.01、単位はインチ、解像度は 0、縮小画像は無し。
-    segment(&mut out, 0xe0, &[b'J', b'F', b'I', b'F', 0, 1, 1, 1, 0, 0, 0, 0, 0, 0])?;
+    // 版 1.01、単位はインチ、解像度、縮小画像は無し。
+    let [x, y] = header.density;
+    let [[x_high, x_low], [y_high, y_low]] = [x.to_be_bytes(), y.to_be_bytes()];
+    segment(&mut out, 0xe0, &[b'J', b'F', b'I', b'F', 0, 1, 1, 1, x_high, x_low, y_high, y_low, 0, 0])?;
     let color = parts.len() > 1;
     let quantizers: &[Quantizer] = if color { &[Quantizer::Luma, Quantizer::Chroma] } else { &[Quantizer::Luma] };
     for (id, quantizer) in (0_u8..).zip(quantizers) {
@@ -98,33 +104,8 @@ fn prelude(header: &Header, parts: &[Component]) -> Option<Vec<u8>> {
 /// - 後: Windows の WIC が同じ画素から書くファイルと同じ @test(sake_image::jpeg_write::tests::windows_files_are_reproduced)
 #[must_use]
 pub fn file(header: &Header, rows: &[u8]) -> Option<Vec<u8>> {
-    let sides = [header.width, header.height];
-    if sides.iter().any(|&side| side == 0 || side > u32::from(u16::MAX)) {
-        return None;
-    }
-    let row = host_len(header.width.checked_mul(header.pixels.bytes())?);
-    if rows.len() != row.checked_mul(host_len(header.height))? {
-        return None;
-    }
-    let parts = components(header, rows);
-    let mut out = prelude(header, &parts)?;
-    let mut entropy = Entropy::new(parts.len());
-    // 一つの MCU は、色なら 16x16 画素 (明るさ 4 ブロックと色差 1 ブロックずつ)、灰色なら 8x8 画素。
-    let side = if parts.len() > 1 { 16 } else { 8 };
-    for y in 0..header.height.div_ceil(side) {
-        for x in 0..header.width.div_ceil(side) {
-            for (index, part) in parts.iter().enumerate() {
-                let across = if parts.len() > 1 && part.quantizer == Quantizer::Luma { 2_u32 } else { 1 };
-                for down in 0..across {
-                    for right in 0..across {
-                        let block = At { x: x.saturating_mul(across).saturating_add(right), y: y.saturating_mul(across).saturating_add(down) };
-                        entropy.block(&mut out, index, part.quantizer, part.coefficients(block));
-                    }
-                }
-            }
-        }
-    }
-    entropy.finish(&mut out);
-    out.extend([0xff, 0xd9]);
+    let mut writer = Writer::new(header)?;
+    let mut out = writer.rows(rows)?;
+    out.extend(writer.finish()?);
     Some(out)
 }
