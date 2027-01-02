@@ -5,6 +5,7 @@
 
 typedef unsigned long long U64;
 
+IMPORT BOOL WINAPI SymInitialize(HANDLE process, LPCSTR path, BOOL invade);
 IMPORT BOOL WINAPI StackWalk64(DWORD machine, HANDLE process, HANDLE thread, void *frame, void *context, void *read, void *table, void *base, void *translate);
 IMPORT HANDLE WINAPI GetCurrentProcess(void);
 IMPORT HANDLE WINAPI GetCurrentThread(void);
@@ -27,6 +28,8 @@ IMPORT void WINAPI RtlCaptureContext(void *context);
 static __declspec(align(16)) unsigned char context[1232];
 static __declspec(align(16)) unsigned char frame[512];
 static __declspec(align(16)) SIZE_T chain[64];
+/* 0 でなければ ContextRecord を渡さない。 */
+static int bare;
 
 void entry(void);
 
@@ -71,7 +74,7 @@ static void walked(const char *label, U64 pc, U64 fp, U64 sp) {
     for (step = 0; step < 6; step++) {
         BOOL r;
         SetLastError(0xdeadbeef);
-        r = StackWalk64(MACHINE, GetCurrentProcess(), GetCurrentThread(), frame, context, 0, 0, 0, 0);
+        r = StackWalk64(MACHINE, GetCurrentProcess(), GetCurrentThread(), frame, bare ? 0 : context, 0, 0, 0, 0);
         number("answer", (DWORD)r);
         number("error", GetLastError());
         word("pc", *(U64 *)(frame + 0));
@@ -138,9 +141,26 @@ void entry(void) {
     walked("unreadable", CODE(3), SLOT(16), SLOT(8));
 
     reset();
+#ifdef _WIN64
     walked("noframe", CODE(3), 0, SLOT(8));
     walked("nopc", 0, SLOT(16), SLOT(8));
-
+    chain[8] = 0;
+    walked("zero", 0x10, 0, SLOT(8));
+    chain[8] = 0x20;
+    chain[9] = 0;
+    walked("two", 0x10, 0, SLOT(8));
+    walked("nostack", 0x10, 0, 0x10);
+    SymInitialize(GetCurrentProcess(), 0, TRUE);
+    walked("loaded.two", 0x10, 0, SLOT(8));
+#else
+    bare = 1;
+    link(16, SLOT(24), CODE(1));
+    link(24, 0, 0);
+    walked("nocontext", CODE(3), SLOT(16), SLOT(8));
+    bare = 0;
+    SymInitialize(GetCurrentProcess(), 0, TRUE);
+    walked("loaded", CODE(3), SLOT(16), SLOT(8));
+#endif
     put("stackframe: end\r\n");
     ExitProcess(42);
 }
