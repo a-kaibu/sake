@@ -114,6 +114,64 @@ static void states(HANDLE list) {
     }
 }
 
+/* 状態の残りの値。 */
+static void more_states(HANDLE list) {
+    static const DWORD values[3] = {0x1u, 0x2u, 0x4u};
+    int i;
+    for (i = 0; i < 3; i++) {
+        PARAMS params = base(list, 68);
+        params.index = 1;
+        params.state = values[i];
+        params.frame = 128;
+        params.effect = 0x00FF0000u;
+        shot("state.more", params);
+    }
+}
+
+/* ILD_IMAGE・ILD_MASK・ILD_BLEND50 と切り出し・ILD_ROP の組。 */
+static void mixed(HANDLE list) {
+    static const UINT styles[3] = {0x20u, 0x10u, 0x4u};
+    static const DWORD rops[3] = {0x00CC0020u, 0x008800C6u, 0x00660046u};
+    int i;
+    int j;
+    for (i = 0; i < 3; i++) {
+        PARAMS params = base(list, 56);
+        params.index = 1;
+        params.style = styles[i];
+        shot("style", params);
+        params.from_x = 1;
+        params.cx = 4;
+        shot("style.cut", params);
+        params.back = CLR_BACK;
+        shot("style.cut.back", params);
+        for (j = 0; j < 3; j++) {
+            params = base(list, 56);
+            params.index = 1;
+            params.style = styles[i] | 0x40u;
+            params.rop = rops[j];
+            shot("style.rop", params);
+        }
+    }
+}
+
+static void widened(HANDLE list, COLORREF back) {
+    PARAMS params = base(list, 56);
+    params.index = 1;
+    params.from_x = 1;
+    params.cx = 4;
+    params.back = back;
+    shot("cut.back", params);
+    params = base(list, 56);
+    params.index = 1;
+    params.cx = -2;
+    shot("negative", params);
+    params = base(list, 56);
+    params.index = 1;
+    params.cy = 5;
+    params.from_y = 1;
+    shot("tall", params);
+}
+
 void entry(void) {
     PARAMS params;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -141,6 +199,14 @@ void entry(void) {
     params.style = 0x100u;
     params.index = 1;
     shot("overlay.unset", params);
+    more_states(masked);
+    mixed(plain);
+    mixed(masked);
+    widened(masked, CLR_BACK);
+    widened(masked, CLR_DEFAULT);
+    ImageList_SetBkColor(masked, 0x00405060u);
+    widened(masked, CLR_DEFAULT);
+    widened(masked, CLR_NONE);
     put("drawindirect: end\r\n");
     ExitProcess(42);
 }
