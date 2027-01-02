@@ -1,10 +1,10 @@
 //! 全ての呼び出しの表。
 
-use super::{Locking, Zone, Function, Spawning, Unwind, Codec};
+use super::{Locking, Zone, Function, Spawning, Unwind, Codec, Hashing};
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 196] = [
+    pub const ALL: [Function; 201] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -201,5 +201,10 @@ impl Function {
         Function::Codec(Codec::IconvOpen),
         Function::Codec(Codec::Iconv),
         Function::Codec(Codec::IconvClose),
+        Function::Hashing(Hashing::Create),
+        Function::Hashing(Hashing::Find),
+        Function::Hashing(Hashing::Store),
+        Function::Asprintf,
+        Function::ArcUniform,
     ];
 }

@@ -1,5 +1,6 @@
 //! 名前への操作。
 
+mod access;
 mod linked;
 mod chroot;
 mod follow;
@@ -131,21 +132,6 @@ impl<S: Store> Files<S> {
         self.show(self.tree.current()?.node)
     }
 
-    /// 名前のものに `want` の全てをしてよいか。ビットは 4 が読み、2 が書き、1 が実行。
-    ///
-    /// # 契約
-    /// - 拒む: 無いか、たどれないか、権限が無ければ `Refusal`
-    /// - 後: してよい @test(every_case_answers_as_macos_did)
-    /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
-    #[flux_rs::spec(fn(&mut Self, Path, u16) -> Result<(), Failure>)]
-    pub fn may(&mut self, path: Path<'_>, want: u16) -> Answer<()> {
-        match self.existing(path, Links::Follow) {
-            Ok(spot) => self.tree.permit(spot.node, self.own, want),
-            Err(Failure::Unnamed(what)) => self.permit_unnamed(what, want),
-            Err(other) => Err(other),
-        }
-    }
-
     /// 名前のものの示すもの。`stat` と違い、`/proc/<番号>/fd` のリンクの指すパイプや外の口も示す。
     ///
     /// # 契約
@@ -230,6 +216,7 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, &Reached, u16) -> Result<(), Failure>)]
     pub(crate) fn change_mode(&mut self, reached: &Reached, mode: u16) -> Answer<()> {
         let id = reached.node;
+        self.tree.writable(reached.mount)?;
         if self.immutable(id)? {
             return Err(Refusal::NotPermitted.into());
         }

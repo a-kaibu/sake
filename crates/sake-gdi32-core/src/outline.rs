@@ -11,6 +11,7 @@ pub mod polys;
 #[cfg(kani)]
 mod proofs;
 mod sink;
+mod world;
 #[cfg(test)]
 mod tests;
 

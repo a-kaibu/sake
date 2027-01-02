@@ -136,9 +136,14 @@ impl Sink {
 
     /// 装置の座標での今の位置。`ArcTo` の後なら弧の終わりの点、他は論理の点の画素の点。
     pub(super) fn position(&self) -> Result<Spot, Halt> {
+        self.position_by(|| self.plane())
+    }
+
+    /// [`Sink::position`] の、論理の点を写し方 `plane` で写すもの。
+    pub(super) fn position_by(&self, plane: impl FnOnce() -> Result<Plane, Halt>) -> Result<Spot, Halt> {
         Ok(match self.dc().place().start() {
             Start::Device(at) | Start::Closed { at, .. } => at,
-            Start::Logical([x, y]) => self.plane()?.spot(Point { x, y }),
+            Start::Logical([x, y]) => plane()?.spot(Point { x, y }),
         })
     }
 

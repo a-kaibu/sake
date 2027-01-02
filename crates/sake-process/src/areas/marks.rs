@@ -59,6 +59,26 @@ pub enum Reservation {
     Uncounted,
 }
 
+/// fork で子へ範囲を写すか。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Copying {
+    /// 写す。
+    #[default]
+    Copied,
+    /// 子には無い (`MADV_DONTFORK`、`VM_DONTCOPY`)。
+    Skipped,
+}
+
+/// fork した子で内容を残すか。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Wiping {
+    /// 親と同じ内容。
+    #[default]
+    Kept,
+    /// 0 のページ (`MADV_WIPEONFORK`、`VM_WIPEONFORK`)。
+    Wiped,
+}
+
 /// `madvise` の付ける指定一つ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Marking {
@@ -70,6 +90,10 @@ pub enum Marking {
     Dumping(Dumping),
     /// まとめてよいか。
     Merging(Merging),
+    /// 子へ写すか。
+    Copying(Copying),
+    /// 子で内容を残すか。
+    Wiping(Wiping),
 }
 
 /// 範囲の記録。
@@ -87,6 +111,10 @@ pub struct Marks {
     pub dumping: Dumping,
     /// まとめてよいか。
     pub merging: Merging,
+    /// fork で子へ写すか。
+    pub copying: Copying,
+    /// fork した子で内容を残すか。
+    pub wiping: Wiping,
 }
 
 impl Area {
@@ -112,6 +140,8 @@ impl Area {
             Marking::Reading(reading) => self.marks.reading = reading,
             Marking::HugePages(huge) => self.marks.huge = huge,
             Marking::Dumping(dumping) => self.marks.dumping = dumping,
+            Marking::Copying(copying) => self.marks.copying = copying,
+            Marking::Wiping(wiping) => self.marks.wiping = wiping,
             Marking::Merging(merging) => {
                 let shared = matches!(self.kind, Kind::Shared(_) | Kind::Shown(_) | Kind::Kernel(_));
                 if !shared {

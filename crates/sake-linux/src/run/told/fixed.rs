@@ -22,9 +22,12 @@ pty_master           /dev/ptm      128 0-1048575 pty:master
 /// スレッド `thread` の、番号 `reader` のプロセスが読むファイル `which` の内容。
 pub(super) fn fixed<S: Store>(which: Fixed, disk: &Disk<S>, thread: u32, reader: u32) -> Vec<u8> {
     match which {
+        Fixed::MostDescriptors => format!("{}\n", limits::MOST_DESCRIPTORS).into_bytes(),
+        // (待ち受けの列は 4096 まで: `sake-files` の `listen`)
+        Fixed::MostWaiting => b"4096\n".to_vec(),
         // (Linux 5.18 からの乱数の溜めは 256 ビットで、いつも満ちている)
         Fixed::Entropy | Fixed::PoolSize | Fixed::WakeupThreshold => b"256\n".to_vec(),
-        Fixed::ReseedSeconds => b"60\n".to_vec(),
+        Fixed::ReseedSeconds | Fixed::Swappiness => b"60\n".to_vec(),
         Fixed::Tcp => net::tcp(&rows(disk, reader, Transport::Stream)),
         Fixed::Udp => net::udp(&rows(disk, reader, Transport::Datagram)),
         Fixed::Raw => net::RAW.to_vec(),
