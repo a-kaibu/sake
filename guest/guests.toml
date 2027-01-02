@@ -20638,6 +20638,21 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "svcconfig"
+about = "サービスの設定と記述子の advapi32 の関数のゲスト (`guest/svcconfig.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64svcconfig"
+about = "guest/svcconfig.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true
