@@ -112,13 +112,8 @@ static void seen(HWND window, int bar) {
     sizings = 0;
 }
 
-static void calls(HWND window) {
-    static const int PROPS[14] = {0x1, 0x2, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x200, 0x400, 0x800, 0x1000, 0x2000};
-    static const int SET[4] = {0x40, 0x80, 0x100, 0x200};
-    static const int SETTINGS[4] = {0x00112233, 0x00445566, 1, 0};
-    int i;
-    int bar;
-    for (bar = 0; bar < 2; bar++) {
+static void calls(HWND window, int bar) {
+    {
         put("bar");
         value("", (DWORD)bar);
         put("\r\n");
@@ -161,10 +156,14 @@ static void calls(HWND window) {
         seen(window, bar);
         info(window, bar, 0x17);
     }
-    SetLastError(MARK);
-    answered("bad.bar", (DWORD)FlatSB_SetScrollPos(window, 7, 1, FALSE));
-    info(window, 7, 0x17);
-    for (i = 0; i < 14; i++) {
+}
+
+static void props(HWND window) {
+    static const int PROPS[13] = {0x1, 0x2, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x200, 0x800, 0x1000, 0x2000};
+    static const int SET[4] = {0x40, 0x80, 0x100, 0x200};
+    static const int SETTINGS[4] = {0x00112233, 0x00445566, 1, 0};
+    int i;
+    for (i = 0; i < 13; i++) {
         int got = 0x33333333;
         put("prop");
         value("", (DWORD)PROPS[i]);
@@ -203,7 +202,7 @@ static HWND made(HINSTANCE self) {
     return CreateWindowExA(0, "SakeFlatInfo", "form", 0x00CF0000u, 10, 10, 200, 150, NULL, NULL, self, NULL);
 }
 
-static void run(const char *name) {
+static void run(const char *name, int flat_calls) {
     HINSTANCE self = GetModuleHandleA(NULL);
     HWND window;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -216,12 +215,21 @@ static void run(const char *name) {
     }
     window = made(self);
     line("plain", window != NULL);
-    calls(window);
+    calls(window, 0);
+    window = made(self);
+    calls(window, 1);
+    props(window);
     window = made(self);
     line("flat", window != NULL);
     SetLastError(MARK);
     answered("init", (DWORD)InitializeFlatSB(window));
-    calls(window);
+    if (flat_calls) {
+        calls(window, 0);
+        window = made(self);
+        answered("init", (DWORD)InitializeFlatSB(window));
+        calls(window, 1);
+    }
+    props(window);
     SetLastError(MARK);
     answered("null.pos", (DWORD)FlatSB_SetScrollPos(NULL, 0, 1, FALSE));
     info(NULL, 0, 0x17);

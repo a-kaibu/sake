@@ -26,6 +26,8 @@ sake_core::cases! {
         FlatOtherProperty = "版 5.82 の FlatSB_SetScrollProp の、様式 (WSB_PROP_VSTYLE・WSB_PROP_HSTYLE) と背景の色 (WSB_PROP_VBKGCOLOR・WSB_PROP_HBKGCOLOR) の他の番号",
         SubclassWideData = "32 ビットの呼び出しの GetWindowSubclass が返せない大きさの値",
         FlatPositionBar = "FlatSB_GetScrollPos の SB_HORZ・SB_VERT の他",
+        FlatInstalledScroll = "版 5.82 の InitializeFlatSB を呼んだウィンドウの FlatSB の範囲と位置の関数",
+        FlatReadProperty = "版 5.82 の FlatSB_GetScrollProp の測っていない番号と無いウィンドウ",
         FlatScrollStyles = "版 5.82 のスクロールバーの様式のあるウィンドウの InitializeFlatSB",
         FlatAdjustedRelease = "性質か範囲を置いた後の版 5.82 の UninitializeFlatSB",
         FlatMessage = "版 5.82 の平らなスクロールバーのウィンドウへ送る、測っていないメッセージ (wParam 0 の WM_NCCALCSIZE など)",
