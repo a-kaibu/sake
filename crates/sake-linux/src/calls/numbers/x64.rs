@@ -1,12 +1,14 @@
 //! x86-64 の番号の表。
 
 use crate::calls::SignalCall;
-use crate::calls::{Call, MessageCall, NotifyCall, RingCall, SegmentCall, SemaphoreCall};
+use crate::calls::{Call, IdentityCall, MessageCall, NotifyCall, RingCall, SegmentCall, SemaphoreCall};
 use crate::calls::time::Shape;
 use crate::calls::timer::TimerCall;
 use sake_linux_core::adjtime::Layout;
 use sake_linux_core::privileged::Privileged;
 use sake_linux_core::userns::table::Side;
+use sake_linux_core::capability::Access;
+use crate::thread::IdWidth;
 use sake_linux_core::{sched_policy::Query, select::Timeout};
 use super::FileCall;
 
@@ -17,6 +19,8 @@ use super::FileCall;
 /// - 後: x86-64 の番号 `number` のシステムコール @test(sake-linux::native x86_64_programs_match_linux)
 pub(super) const fn call(number: u32) -> Option<Call> {
     Some(match number {
+        125 => Call::Identity(IdentityCall::Capabilities(Access::Get)),
+        126 => Call::Identity(IdentityCall::Capabilities(Access::Set)),
         0 => Call::Read,
         1 => Call::Write,
         7 => Call::Poll,
@@ -70,8 +74,8 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         102 | 107 => Call::User,
         103 => Call::Log,
         104 | 108 => Call::Group,
-        105 => Call::SetUser,
-        106 => Call::SetGroup,
+        105 => Call::Identity(IdentityCall::SetId(Side::User, IdWidth::Full)),
+        106 => Call::Identity(IdentityCall::SetId(Side::Group, IdWidth::Full)),
         109 => Call::JoinGroup,
         110 => Call::Parent,
         111 => Call::OwnGroup,
@@ -81,8 +85,8 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         118 => Call::UserTriple,
         120 => Call::GroupTriple,
         121 => Call::GroupOf,
-        122 => Call::FileOwner(Side::User),
-        123 => Call::FileOwner(Side::Group),
+        122 => Call::Identity(IdentityCall::FileOwner(Side::User, IdWidth::Full)),
+        123 => Call::Identity(IdentityCall::FileOwner(Side::Group, IdWidth::Full)),
         124 => Call::SessionOf,
         127 => Call::Signal(SignalCall::Pending),
         128 => Call::Signal(SignalCall::Wait(Shape::Long)),

@@ -6,7 +6,8 @@
 //!   仮想アドレスは頁 (4 KiB) ごとに任意の実体の頁へ対応する (関数 `frame`、未解釈): 二つの仮想の頁が
 //!   同じ実体を見せる別名も、ソルバが選べる。頁の中の位置は変わらない。
 //! - アクセスの成否は、種類と幅ごとの番地の述語 (`okr8` から `okw32`) で決まる (同じ番地・幅・種類の
-//!   アクセスは同じに成否する。それ以外の約束は置かない)。
+//!   アクセスは同じに成否する)。x86 の頁の保護に書き込みだけできるものは無いので、書き込める番地は
+//!   読める (`okw` なら `okr`) と置く。それ以外の約束は置かない。
 //! - 作用は順に行い、失敗した作用で止まる。命令 i は、範囲の作用が全て成功したら完了する。
 //! - XMM は (XMM の番号 × 4 + 欄) から 32 ビットへの配列 `xmm`、MXCSR は値 `mxcsr`。浮動小数点の作用の成否・
 //!   結果の下位と上位の欄・後の MXCSR は、作用の種類の番号と入力 (一つ目のオペランドの下位二つの欄、二つ目の
@@ -148,6 +149,25 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
     Ok(())
 }
 
+/// ブロックの一つの側のアクセスごとに、書き込みの成功は同じ番地・同じ幅の読み出しの成功を含意する
+/// 公理を置く (重複は除く)。
+fn write_read_axioms(out: &mut String, p: char, block: &Block, written: &mut alloc::vec::Vec<String>) {
+    for effect in &block.effects {
+        let (bits, at) = match *effect {
+            Effect::Load { width, addr } | Effect::Store { width, addr, value: _ } => (width.bits(), addr),
+            Effect::LoadWide { addr, span } => (span.bytes().saturating_mul(8), addr),
+            Effect::StoreWide { addr, chunk } => (chunk.span().bytes().saturating_mul(8), addr),
+            Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Mxcsr | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) => continue,
+        };
+        let axiom = alloc::format!("(assert (=> (okw{bits} {p}{at}) (okr{bits} {p}{at})))
+", at = at.0);
+        if !written.contains(&axiom) {
+            out.push_str(&axiom);
+            written.push(axiom);
+        }
+    }
+}
+
 /// 二つのブロックの結果が違う場合があるかの問い。ソルバが `unsat` と答えれば、同じ結果になる。
 ///
 /// # Errors
@@ -189,6 +209,11 @@ pub fn outcome(a: &Block, b: &Block) -> Result<String, Shape> {
     }
     define(&mut out, 'a', a)?;
     define(&mut out, 'b', b)?;
+    // 書き込みの成功は同じ番地・同じ幅の読み出しの成功を含意する (x86 の頁に書き込みだけできるものは無い)。
+    // 量化子を避けるため、両側のブロックに現れるアクセスの番地の式ごとに置く (述語はそれ以外に適用されない)。
+    let mut written: alloc::vec::Vec<String> = alloc::vec::Vec::new();
+    write_read_axioms(&mut out, 'a', a, &mut written);
+    write_read_axioms(&mut out, 'b', b, &mut written);
     out.push_str("(assert (or false");
     for (i, (x, y)) in a.steps.iter().zip(&b.steps).enumerate() {
         out.push_str(&alloc::format!("\n  (distinct adone{i} bdone{i})"));

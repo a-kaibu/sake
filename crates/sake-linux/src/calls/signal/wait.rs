@@ -51,7 +51,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::Again.into());
         }
         self.signals.await_set(set);
-        Err(Failure::Waits(Waits { case: Case::EndlessSignal, done: 0, until, input: false, opened: None, queued: 0 }))
+        Err(Failure::Waits(Waits { case: Case::EndlessSignal, done: 0, until, input: false, opened: None, queued: 0, reading: None }))
     }
 
     /// 始めの呼び出しの、待つシグナルの並びと、待ち終える時刻 (`None` は限りなし)。

@@ -3,11 +3,13 @@
 use crate::calls::SignalCall;
 use sake_linux_core::adjtime::Layout;
 use sake_linux_core::{sched_policy::Query, select::Timeout};
-use crate::calls::{Call, MessageCall, NotifyCall, RingCall, SegmentCall, SemaphoreCall};
+use crate::calls::{Call, IdentityCall, MessageCall, NotifyCall, RingCall, SegmentCall, SemaphoreCall};
 use crate::calls::time::Shape;
 use crate::calls::timer::TimerCall;
 use sake_linux_core::privileged::Privileged;
 use sake_linux_core::userns::table::Side;
+use sake_linux_core::capability::Access;
+use crate::thread::IdWidth;
 use super::FileCall;
 
 impl FileCall {
@@ -90,6 +92,8 @@ impl FileCall {
 /// - 後: Arm64 の番号 `number` のシステムコール @test(sake-linux::arm64 arm64::programs_end_like_linux)
 pub(super) const fn call(number: u32) -> Option<Call> {
     Some(match number {
+        90 => Call::Identity(IdentityCall::Capabilities(Access::Get)),
+        91 => Call::Identity(IdentityCall::Capabilities(Access::Set)),
         29 => Call::Control,
         63 => Call::Read,
         64 => Call::Write,
@@ -196,10 +200,10 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         137 => Call::Signal(SignalCall::Wait(Shape::Long)),
         134 => Call::Signal(SignalCall::Action),
         135 => Call::Signal(SignalCall::Mask),
-        144 => Call::SetGroup,
-        146 => Call::SetUser,
-        151 => Call::FileOwner(Side::User),
-        152 => Call::FileOwner(Side::Group),
+        144 => Call::Identity(IdentityCall::SetId(Side::Group, IdWidth::Full)),
+        146 => Call::Identity(IdentityCall::SetId(Side::User, IdWidth::Full)),
+        151 => Call::Identity(IdentityCall::FileOwner(Side::User, IdWidth::Full)),
+        152 => Call::Identity(IdentityCall::FileOwner(Side::Group, IdWidth::Full)),
         158 => Call::Groups,
         159 => Call::SetGroups,
         160 => Call::Name,

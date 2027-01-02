@@ -23,6 +23,7 @@ mod resources;
 mod memory;
 mod programs;
 mod procmem;
+mod sigio;
 mod ptrace;
 mod seccomp;
 mod comparing;

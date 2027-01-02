@@ -46,7 +46,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         } else if operation & AT_ONCE != 0 {
             Err(Errno::Again.into())
         } else {
-            Err(Failure::Waits(Waits { case: Case::EndlessLock, done: 0, until: None, input: false, opened: None, queued: 0 }))
+            Err(Failure::Waits(Waits { case: Case::EndlessLock, done: 0, until: None, input: false, opened: None, queued: 0, reading: None }))
         }
     }
 
@@ -95,7 +95,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         match self.disk.files.record_set(fd, wanted, waits).map_err(failure)? {
             Taken::Done => Ok(0),
-            Taken::Busy if waits => Err(Failure::Waits(Waits { case: Case::EndlessLock, done: 0, until: None, input: false, opened: None, queued: 0 })),
+            Taken::Busy if waits => Err(Failure::Waits(Waits { case: Case::EndlessLock, done: 0, until: None, input: false, opened: None, queued: 0, reading: None })),
             Taken::Busy => Err(Errno::Again.into()),
             Taken::Deadlock => Err(Errno::Deadlock.into()),
         }

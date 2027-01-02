@@ -1,6 +1,9 @@
 //! 入れ替えの知らせのある入れ替え: 裏の面の知らせた四角だけを、見えている面に写す。
 
 use core::ops::Range;
+use core::slice::ChunksExact;
+
+use sake_save::Save;
 
 use crate::hint::HintRect;
 
@@ -9,18 +12,40 @@ use super::{Frame, Plane};
 #[cfg(test)]
 mod tests;
 
+/// 下の行から順に続けて並べた、幅の揃った行の画素。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+pub struct Strip {
+    /// 一行の画素の数。
+    pub wide: usize,
+    /// 行の順の、左からの画素の値。
+    pub pixels: Vec<u32>,
+}
+
+impl Strip {
+    /// 行。
+    ///
+    /// # 契約
+    /// - 後: [`Strip::wide`] 個ずつの行の順 @test(seated_rows_read_back)
+    pub fn rows(&self) -> ChunksExact<'_, u32> {
+        self.pixels.chunks_exact(self.wide.max(1))
+    }
+}
+
 impl Frame {
-    /// 面 `plane` の、下から数えた行 `rows` の写し。
+    /// 面 `plane` の、下から数えた行 `rows` の写し。置き場 `pixels` の中身は捨てて使い回す。
     ///
     /// # 契約
     /// - 後: 行の順の [`Frame::line`] @test(seated_rows_read_back)
     #[must_use]
-    pub fn lines(&self, plane: Plane, rows: Range<u32>) -> Vec<Vec<u32>> {
-        let mut lines = Vec::new();
+    pub fn strip(&self, plane: Plane, rows: Range<u32>, mut pixels: Vec<u32>) -> Strip {
+        pixels.clear();
+        let mut wide = 0;
         for y in rows {
-            lines.push(self.line(plane, y).to_vec());
+            let line = self.line(plane, y);
+            wide = line.len();
+            pixels.extend_from_slice(line);
         }
-        lines
+        Strip { wide, pixels }
     }
 
     /// 前の面の行 `rows` を、下の行から順の画素 `held` にする。`held` に無い行 (見えていないウィンドウ) は 0。

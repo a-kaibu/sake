@@ -14,6 +14,8 @@ use crate::d2d1::cases::D2d1Case;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::shared::Dropped;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
+use crate::d2d1::object::Thing;
+use sake_d2d1_core::shelf::Stored;
 use sake_d2d1_core::release::{Cleanup, Droppings, Effect, Going, Lowered, Releasing, released};
 use sake_save::Save;
 use sake_winapi::invoke::{Invoke, Returned};
@@ -122,9 +124,18 @@ impl Releasing for D2d1 {
     }
 
     fn lower(&mut self, at: u32) -> Option<Lowered> {
+        let shelved = match self.objects.kind_ref(at) {
+            Some(Object::Owned(_, Thing::Bitmap(bitmap))) => Some(bitmap.image.clone()).filter(|image| matches!(image, Stored::Shelved(_))),
+            _ => None,
+        };
         Some(match self.objects.release(at)? {
             Dropped::Left(left) => Lowered::Left(left),
-            Dropped::Last(faces) => Lowered::Last(faces),
+            Dropped::Last(faces) => {
+                if let Some(stored) = shelved {
+                    self.shelf.leave(&stored);
+                }
+                Lowered::Last(faces)
+            }
         })
     }
 

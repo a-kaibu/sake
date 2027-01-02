@@ -1,5 +1,6 @@
 //! 記述子を開く・閉じる・引く。
 
+use crate::terminal::Waking;
 use sake_net_core::inet::attempts::{Attempt, Unreached};
 use sake_net_core::inet::streams::{Arrived, Parting};
 
@@ -178,6 +179,7 @@ impl Table {
         }
         let (target, access) = (description.target, description.opened.access);
         self.descriptions.remove(&id);
+        self.notifications.remove(&id);
         self.kept.remove(&id);
         self.unlock(id, target);
         for interests in self.watchers.values_mut() {
@@ -218,15 +220,13 @@ impl Table {
                         let local = self.internet_local(id);
                         self.ports.linger(id, local, remote, finished);
                     }
-                    match arrived {
-                        Arrived::End => self.finish_arrived(peer),
-                        Arrived::Reset => self.ports.forget_remnant(peer),
-                    }
+                    self.far_parted(peer, arrived, finished_before);
                 }
                 self.forget(id);
                 // (受け付けを待つ接続は切れる)
                 for waiting in self.listeners.close(id) {
                     self.stir_far(waiting, u32::MAX);
+                    self.alert_far(waiting, Waking::Error);
                     self.streams.abort(waiting);
                     self.forget(waiting);
                 }
@@ -234,6 +234,7 @@ impl Table {
                 while let Some((client, _)) = self.attempts.waiting_for(id) {
                     self.attempts.set(client, Attempt::Failed { why: Unreached::Refused, told: false });
                     self.stir(client, u32::MAX);
+                    self.alert_refused(client);
                 }
                 return;
             }
@@ -247,6 +248,9 @@ impl Table {
                 let receiver = self.mail.peer(id);
                 self.mail.close(id, name.clone());
                 let peer = self.pairs.peer(id);
+                if let Some(peer) = peer {
+                    self.alert_socket(peer, Waking::Hangup);
+                }
                 self.orphaned.extend(self.pairs.leave(id, name));
                 for other in [receiver, peer].into_iter().flatten() {
                     self.stir(other, u32::MAX);
@@ -258,6 +262,7 @@ impl Table {
                     let client = self.pairs.peer(waiting);
                     self.orphaned.extend(self.pairs.abandon(waiting, name));
                     if let Some(client) = client {
+                        self.alert_socket(client, Waking::Hangup);
                         self.stir(client, u32::MAX);
                     }
                 }
@@ -274,26 +279,10 @@ impl Table {
             (pipe.read, pipe.write) = (read, write);
         }
         self.pipes.retain(|_, pipe| pipe.read || pipe.write);
+        self.parted(id, (read, write));
         // (閉じた側は、旗を問わずに両側を起こす)
         self.wake(id, Side::Both, u32::MAX);
         let pipes = &self.pipes;
         self.fifos.retain(|_, pipe| pipes.contains_key(pipe));
-    }
-
-    /// パイプ `id` を読む向きと書く向きに、開いたものがあるか。
-    pub(super) fn sides(&self, id: u64) -> (bool, bool) {
-        let mut sides = (false, false);
-        for description in self.descriptions.values() {
-            match description.target {
-                Target::PipeRead(pipe) if pipe == id => sides.0 = true,
-                Target::PipeWrite(pipe) if pipe == id => sides.1 = true,
-                Target::Fifo { pipe, .. } if pipe == id => {
-                    sides.0 |= description.opened.access.reads();
-                    sides.1 |= description.opened.access.writes();
-                }
-                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Listener(_) | Target::Terminal { .. } => {}
-            }
-        }
-        sides
     }
 }

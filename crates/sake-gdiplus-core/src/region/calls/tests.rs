@@ -1,5 +1,7 @@
 //! 領域の関数の性質。境と空かどうかの規則は `sake-gdiplus-rules` が確かめる。
 
+use sake_gdiplus_rules::arithmetic::Arithmetic;
+use sake_winapi::portable::HandleOut;
 use proptest::prelude::*;
 
 use super::*;
@@ -26,7 +28,7 @@ impl World {
     }
 
     fn state(&mut self, running: bool) -> State<'_> {
-        State { running, made: &mut self.made, regions: &mut self.regions, graphics: &self.graphics, guest: self.memory.guest() }
+        State { running, made: &mut self.made, regions: &mut self.regions, graphics: &self.graphics, guest: self.memory.guest(), arithmetic: Arithmetic::Nearest }
     }
 
     fn handle(&self) -> GpRegion {
@@ -46,7 +48,7 @@ fn words4() -> impl Strategy<Value = [i32; 4]> {
     prop::array::uniform4(-50_i32..50)
 }
 
-type Create = fn(State<'_>, (Va, Va)) -> Result<Answer, Halt>;
+type Create = fn(State<'_>, (Va, HandleOut)) -> Result<Answer, Halt>;
 type Query = fn(State<'_>, (GpRegion, GpGraphics, Va)) -> Result<Answer, Halt>;
 
 const QUERIES: [Query; 3] = [is_empty_region, get_region_bounds, get_region_bounds_i];
@@ -64,18 +66,18 @@ proptest! {
         let mut world = World::new();
         prop_assert!(world.memory.put_words(RECT, &values.map(word)).is_some());
         for (rect, out) in [(0, OUT), (RECT, 0)] {
-            prop_assert_eq!(create(world.state(false), (Va::new(rect), Va::new(out))), Ok(status(Status::NotInitialized)));
-            prop_assert_eq!(create(world.state(true), (Va::new(rect), Va::new(out))), Ok(status(Status::InvalidParameter)));
+            prop_assert_eq!(create(world.state(false), (Va::new(rect), HandleOut::narrow(Va::new(out)))), Ok(status(Status::NotInitialized)));
+            prop_assert_eq!(create(world.state(true), (Va::new(rect), HandleOut::narrow(Va::new(out)))), Ok(status(Status::InvalidParameter)));
         }
-        prop_assert_eq!(create(world.state(true), (Va::new(1), Va::new(OUT))), Err(fault()));
+        prop_assert_eq!(create(world.state(true), (Va::new(1), HandleOut::narrow(Va::new(OUT)))), Err(fault()));
         prop_assert!(world.regions.is_empty() && world.made == 0);
-        prop_assert_eq!(create(world.state(true), (Va::new(RECT), Va::new(OUT))), Ok(status(Status::Ok)));
+        prop_assert_eq!(create(world.state(true), (Va::new(RECT), HandleOut::narrow(Va::new(OUT)))), Ok(status(Status::Ok)));
         let rect = world.handle();
         prop_assert_eq!(world.regions.get(&rect.0), Some(&Region::Rect(values.map(Real::from_int))));
 
-        prop_assert_eq!(create_region(world.state(false), (Va::new(OUT),)), Ok(status(Status::NotInitialized)));
-        prop_assert_eq!(create_region(world.state(true), (Va::new(0),)), Ok(status(Status::InvalidParameter)));
-        prop_assert_eq!(create_region(world.state(true), (Va::new(OUT),)), Ok(status(Status::Ok)));
+        prop_assert_eq!(create_region(world.state(false), (HandleOut::narrow(Va::new(OUT)),)), Ok(status(Status::NotInitialized)));
+        prop_assert_eq!(create_region(world.state(true), (HandleOut::narrow(Va::new(0)),)), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(create_region(world.state(true), (HandleOut::narrow(Va::new(OUT)),)), Ok(status(Status::Ok)));
         let everything = world.handle();
         prop_assert_eq!(world.regions.get(&everything.0), Some(&Region::Everything));
 

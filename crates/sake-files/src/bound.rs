@@ -204,6 +204,7 @@ impl<S: crate::store::Store> Files<S> {
         self.table.mail_mut().send(Route { from: id, to }, data)?;
         if let Some(receiver) = to.or_else(|| self.table.mail().peer(id)) {
             self.table.stir(receiver, READABLE_NOW);
+            self.table.alert_socket(receiver, crate::terminal::Waking::Input);
         }
         Ok(())
     }
@@ -287,6 +288,7 @@ impl<S: crate::store::Store> Files<S> {
         } else if self.table.pairs().holds(id) {
             self.table.pairs_mut().shutdown(id, shut)?;
             self.table.stir_peer(id, u32::MAX);
+            self.table.alert_shutdown(id, shut);
         } else {
             let socket = self.table.socket_mut(id)?;
             socket.shut = socket.shut.and(shut);

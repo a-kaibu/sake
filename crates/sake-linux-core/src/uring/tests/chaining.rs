@@ -11,6 +11,7 @@ proptest! {
         prop_assert_eq!(linkage == Linkage::Hard, flags & 0b1000 != 0);
         prop_assert_eq!(linkage == Linkage::Soft, flags & 0b1100 == 0b0100);
         prop_assert_eq!(Expect::Success.fails(result), result < 0);
+        prop_assert!(!Expect::Never.fails(result));
         prop_assert_eq!(Expect::Length(wanted).fails(result), i64::from(result) != i64::try_from(wanted).unwrap());
         prop_assert_eq!(Expect::Sync.fails(result), result == -9);
         prop_assert_eq!(Expect::Timeout { expiry_succeeds }.fails(result), result < 0 && !(expiry_succeeds && result == -62));

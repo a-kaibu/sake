@@ -9,7 +9,9 @@ use sake_save::Save;
 
 use crate::context::Context;
 use crate::format::{List, Number};
-use crate::frame::{Frame, Plane};
+use core::ops::Range;
+
+use crate::frame::{Frame, Plane, Strip};
 use crate::held::{ContextHandle, Held};
 use crate::hint::HintRect;
 use crate::shared::Shared;
@@ -75,15 +77,33 @@ pub struct Driver {
     hints: BTreeMap<Target, Vec<HintRect>>,
     /// gdi32 の SetPixelFormat を呼んだか。opengl32 を放しても残る。
     pub asked: bool,
+    /// 描く先へ書き終えた画素の置き場 (次の書き込みに使い回す)。
+    spare: Vec<u32>,
 }
 
 impl Default for Driver {
     fn default() -> Driver {
-        Driver { formats: BTreeMap::new(), hints: BTreeMap::new(), surfaces: BTreeMap::new(), contexts: BTreeMap::new(), shared: BTreeMap::new(), current: BTreeMap::new(), next: FIRST_CONTEXT, listed: false, asked: false, list: List::Generic }
+        Driver { formats: BTreeMap::new(), hints: BTreeMap::new(), surfaces: BTreeMap::new(), contexts: BTreeMap::new(), shared: BTreeMap::new(), current: BTreeMap::new(), next: FIRST_CONTEXT, listed: false, asked: false, list: List::Generic, spare: Vec::new() }
     }
 }
 
 impl Driver {
+    /// 描く先 `target` の面 `plane` の行 `rows` の写し。面が無いか行が無ければ `None`。
+    pub(crate) fn strip(&mut self, (target, plane): (Target, Plane), rows: Range<u32>) -> Option<Strip> {
+        if rows.is_empty() {
+            return None;
+        }
+        let frame = self.surfaces.get(&target)?;
+        Some(frame.strip(plane, rows, core::mem::take(&mut self.spare))).filter(|strip| !strip.pixels.is_empty())
+    }
+
+    /// 書き終えた置き場 `pixels` を残す。
+    pub(crate) fn keep(&mut self, pixels: Vec<u32>) {
+        if pixels.capacity() > self.spare.capacity() {
+            self.spare = pixels;
+        }
+    }
+
     /// opengl32 が載っていないときと同じ状態にする。
     ///
     /// # 契約

@@ -16,6 +16,7 @@ mod registering;
 mod buffering;
 mod chaining;
 mod guarding;
+mod opening;
 mod timing;
 
 /// 列の中の位置。

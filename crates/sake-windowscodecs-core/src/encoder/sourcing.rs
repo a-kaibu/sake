@@ -32,7 +32,7 @@ mod tests;
 mod convert;
 mod turning;
 
-use self::convert::{conversion, plain};
+use self::convert::{colors_of, conversion};
 
 /// 書いている途中の呼び出し。
 #[derive(Clone, Copy, Debug, Save)]
@@ -66,9 +66,6 @@ struct Asked {
 fn chosen(container: Container, set: Option<Chosen>, from: Format) -> Result<Chosen, Halt> {
     if let Some(pixel) = set {
         return Ok(pixel);
-    }
-    if !plain(from) {
-        return Err(Halt::Refused(WindowscodecsCase::EncoderSource.into()));
     }
     Ok(Chosen::negotiated(container, guid_of(from)))
 }
@@ -132,11 +129,12 @@ fn next_row(state: &mut State<'_>, job: Job) -> Stepped {
 /// 源から読んだ行 `read` を、向きを変えて書き出す形式にして書く。
 fn sourced(state: &mut State<'_>, job: Job, read: &[u8]) -> Stepped {
     let from = facts(state.objects, job.source).map_err(|_| mismatched())?.format;
+    let palette = colors_of(state.objects, job.source, from, job.turn)?;
     let encoding = state.encoding(job.encoder)?;
     let tap = encoding.sink().map_err(|_| mismatched())?;
     let draft = encoding.stage().and_then(|stage| stage.draft()).map_err(|_| mismatched())?;
     let (Some(size), Some(pixel)) = (draft.size, draft.pixel) else { return Err(mismatched()) };
-    let convert = conversion(from, pixel)?;
+    let convert = conversion(from, palette.as_ref(), pixel)?;
     match pixel {
         Chosen::Bmp(pixel) => {
             let (layout, _) = headed(size, pixel, (draft.density.absent(Absent::Unset, [0, 0]), draft.heading()), &draft.colors).map_err(|_| mismatched())?;
@@ -151,7 +149,10 @@ fn sourced(state: &mut State<'_>, job: Job, read: &[u8]) -> Stepped {
         }
         Chosen::Png(_) | Chosen::Jpeg(_) => {
             let out = turning::rows(job, from, convert, (size.width, pixel.row(size.width).ok_or_else(mismatched)?), read)?;
-            let bytes = pixel.fed(draft, out)?;
+            let bytes = match pixel.fed(draft, out)? {
+                Ok(bytes) => bytes,
+                Err(refusal) => return settled(Err(Stop::Refused(refusal))).map(Step::Done),
+            };
             if bytes.is_empty() {
                 return advanced(state, job);
             }
@@ -209,6 +210,7 @@ impl Operation for WriteSource {
             Ok(told) => told,
             Err(unread) => return settled(Err(Stop::from(unread))).map(Step::Done),
         };
+        let palette = colors_of(state.objects, source.0, told.format, turn)?;
         let view = turning::view(turn, asked.is_some(), told.size)?;
         let asked = if let Some(asked) = asked {
             asked
@@ -225,7 +227,14 @@ impl Operation for WriteSource {
                 return Err(Refusal::StreamWrite.into());
             }
             let pixel = chosen(container, draft.pixel, told.format)?;
-            conversion(told.format, pixel)?;
+            conversion(told.format, palette.as_ref(), pixel)?;
+            // 索引で書くのにパレットが決まっていなければ、源のパレットを使う。
+            if let Some(palette) = &palette
+                && pixel.indexed()
+                && draft.colors.is_empty()
+            {
+                draft.colors = palette.colors().to_vec();
+            }
             let size = turning::sized(turn, draft.size, asked)?;
             if size.width.max(size.height) > container.largest_side() {
                 return Err(unmeasured().into());

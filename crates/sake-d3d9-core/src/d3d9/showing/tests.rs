@@ -90,11 +90,13 @@ proptest! {
     }
 
     #[test]
-    fn a_flipping_chain_is_refused(part in any::<bool>(), later in any::<bool>()) {
-        let mut world = world(if part { 1 } else { FLIP }, later);
-        let request = Request { source: Va::new(u32::from(part)), ..nothing() };
-        let case = if !part || later { D3d9Case::PresentPart } else { D3d9Case::UnreadableArgs };
-        prop_assert!(matches!(show_of(&mut world, request), Err(halt) if halt == refused(case)));
+    fn only_a_single_unflipped_back_takes_parts(flip in any::<bool>(), later in any::<bool>()) {
+        let mut world = world(if flip { FLIP } else { 1 }, later);
+        let request = Request { source: Va::new(1), ..nothing() };
+        match show_of(&mut world, request) {
+            Ok(Step::Done(answer)) => prop_assert_eq!((flip || later, answer), (true, Answer::new(INVALIDCALL))),
+            other => prop_assert!(!(flip || later) && matches!(other, Err(halt) if halt == refused(D3d9Case::UnreadableArgs))),
+        }
     }
 
     #[test]

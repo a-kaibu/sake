@@ -5,6 +5,7 @@ use sake_gl::memory::Places;
 use sake_num::{Absent, OrAbsent};
 use sake_gdi32::Gdi;
 use core::ops::Range;
+use core::slice::ChunksExact;
 
 use sake_gl::format::Format;
 use sake_gl::frame::cells::Cells;
@@ -87,8 +88,8 @@ pub(super) fn target_rows(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, dc
 /// # 契約
 /// - 拒む: [`draw::put_raw_rows`] の拒むもの
 /// - 後: 面の中の行だけがその値になる @test(sake::guests gldib::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, Hgdi, u32, &[Vec<u32>]) -> Result<(), End>)]
-pub(super) fn put_target_rows(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, dc: Hgdi, first: u32, rows: &[Vec<u32>]) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, Hgdi, u32, ChunksExact<u32>) -> Result<(), End>)]
+pub(super) fn put_target_rows(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, dc: Hgdi, first: u32, rows: ChunksExact<'_, u32>) -> Result<(), End> {
     draw::put_raw_rows(&mut ctx.on::<Gdi>(), api, dc, first, rows)
 }
 

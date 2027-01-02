@@ -2,11 +2,13 @@
 use crate::calls::SignalCall;
 use sake_linux_core::adjtime::Layout;
 use sake_linux_core::{sched_policy::Query, select::Timeout};
-use crate::calls::{Call, MessageCall, NotifyCall, RingCall, SegmentCall, SemaphoreCall};
+use crate::calls::{Call, IdentityCall, MessageCall, NotifyCall, RingCall, SegmentCall, SemaphoreCall};
 use crate::calls::time::Shape;
 use crate::calls::timer::TimerCall;
 use sake_linux_core::privileged::Privileged;
 use sake_linux_core::userns::table::Side;
+use sake_linux_core::capability::Access;
+use crate::thread::IdWidth;
 use super::FileCall;
 
 /// i386 の表 (arch/x86/entry/syscalls/syscall_32.tbl)。スレッドの記述子の番号は [`crate::machine::I386`] が持つ。
@@ -16,6 +18,8 @@ use super::FileCall;
 /// - 後: i386 の番号 `number` のシステムコール @test(sort_orders_like_linux)
 pub(super) const fn call(number: u32) -> Option<Call> {
     Some(match number {
+        184 => Call::Identity(IdentityCall::Capabilities(Access::Get)),
+        185 => Call::Identity(IdentityCall::Capabilities(Access::Set)),
         1 => Call::Exit,
         26 => Call::Trace,
         142 => Call::Select(Timeout::Micros32),
@@ -36,7 +40,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         13 => Call::Seconds,
         20 => Call::Process,
         224 => Call::ThreadNumber,
-        23 => Call::SetUser16,
+        23 => Call::Identity(IdentityCall::SetId(Side::User, IdWidth::Short)),
         24 | 49 => Call::User16,
         36 => Call::Sync,
         103 => Call::Log,
@@ -44,7 +48,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         421 => Call::Signal(SignalCall::Wait(Shape::Wide)),
         422 => Call::Futex(Shape::Wide),
         45 => Call::Break,
-        46 => Call::SetGroup16,
+        46 => Call::Identity(IdentityCall::SetId(Side::Group, IdWidth::Short)),
         47 | 50 => Call::Group16,
         54 => Call::Control,
         64 => Call::Parent,
@@ -172,12 +176,12 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         200 | 202 => Call::Group,
         209 => Call::UserTriple,
         211 => Call::GroupTriple,
-        138 => Call::FileOwner16(Side::User),
-        139 => Call::FileOwner16(Side::Group),
-        213 => Call::SetUser,
-        214 => Call::SetGroup,
-        215 => Call::FileOwner(Side::User),
-        216 => Call::FileOwner(Side::Group),
+        138 => Call::Identity(IdentityCall::FileOwner(Side::User, IdWidth::Short)),
+        139 => Call::Identity(IdentityCall::FileOwner(Side::Group, IdWidth::Short)),
+        213 => Call::Identity(IdentityCall::SetId(Side::User, IdWidth::Full)),
+        214 => Call::Identity(IdentityCall::SetId(Side::Group, IdWidth::Full)),
+        215 => Call::Identity(IdentityCall::FileOwner(Side::User, IdWidth::Full)),
+        216 => Call::Identity(IdentityCall::FileOwner(Side::Group, IdWidth::Full)),
         239 => Call::SendFile64,
         258 => Call::ThreadAddress,
         265 => Call::Clock,

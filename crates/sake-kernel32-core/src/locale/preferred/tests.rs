@@ -8,7 +8,7 @@ use sake_winapi::args::{Flags, Number};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Answer;
 
-use super::{Language, Preferred, Speaking, found, get_system_preferred, get_thread_preferred, merged, set_thread_preferred};
+use super::{Language, Preferred, Speaking, found, get_system_preferred, get_thread_preferred, get_thread_ui_language, merged, set_thread_preferred};
 use crate::codepage::CodePage;
 
 fn thread() -> ThreadId {
@@ -110,5 +110,21 @@ proptest! {
         let answer = get_system_preferred(Speaking { code_page: CodePage::Western, thread: thread(), preferred: &mut preferred, guest: Guest::sole(&mut memory) }, (flags, Va::new(COUNT), Va::new(BUFFER), Va::new(SIZE)));
         prop_assert_eq!(answer, Ok(Answer::new(1)));
         prop_assert_eq!(read(&memory, COUNT, 4), 1_u32.to_le_bytes());
+    }
+}
+
+proptest! {
+    #[test]
+    fn the_ui_language_follows_the_thread_list(pick in proptest::sample::subsequence(vec!["ja-JP", "fr-FR", "de-DE", "it-IT"], 0..4)) {
+        let mut memory = filled();
+        let mut preferred = Preferred::default();
+        let list: Vec<Language> = pick.iter().map(|name| language(name)).collect();
+        let expected = list.first().map(|first| first.id);
+        preferred.0.insert(thread(), list);
+        let answer = get_thread_ui_language(Speaking { code_page: CodePage::Western, thread: thread(), preferred: &mut preferred, guest: Guest::sole(&mut memory) }, ()).unwrap();
+        prop_assert_eq!(answer.value, match expected {
+            Some(id) => id,
+            None => 0x409,
+        });
     }
 }

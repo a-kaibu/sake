@@ -39,7 +39,7 @@ mod memory;
 mod target;
 #[cfg(kani)]
 mod proofs;
-
+pub(crate) use child::{Client, list_ranges};
 use child::{hidden_child_range, quiet_range, shown_child_range};
 use target::{Seen, placing};
 use memory::{remember, shown_unchanged};

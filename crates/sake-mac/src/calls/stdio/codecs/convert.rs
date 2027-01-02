@@ -4,7 +4,7 @@ use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_mac_core::iconv;
 use sake_guestmem::region::Region;
-use sake_num::{Absent, OrAbsent as _};
+use sake_num::len64;
 
 use super::{Service, Stop};
 use crate::calls::Input;
@@ -40,16 +40,18 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
         let (from, left, to, room) = (self.word(input)?, self.word(input_left)?, self.word(output)?, self.word(output_left)?);
         let text = self.take(from, usize::try_from(left).map_err(|_| Stop::Unmeasured(Case::Address))?)?;
-        let Some(done) = iconv::ascii(&text, room) else { return Err(Stop::Unmeasured(Case::Charset)) };
-        self.store(to, text.get(..done.moved).absent_default(Absent::PastEnd))?;
-        let moved = sake_mem::guest::len64(done.moved);
-        for (at, value) in [(input, from.wrapping_add(moved)), (input_left, left.wrapping_sub(moved)), (output, to.wrapping_add(moved)), (output_left, room.wrapping_sub(moved))] {
+        let done = iconv::convert(&text, room);
+        let failure = match done.fault {
+            Some(fault) => Some(fault.errno().ok_or(Stop::Unmeasured(Case::Charset))?),
+            None => None,
+        };
+        self.store(to, &done.written)?;
+        let (used, made) = (len64(done.used), len64(done.written.len()));
+        for (at, value) in [(input, from.wrapping_add(used)), (input_left, left.wrapping_sub(used)), (output, to.wrapping_add(made)), (output_left, room.wrapping_sub(made))] {
             self.store(at, &value.to_le_bytes())?;
         }
-        if done.whole {
-            return Ok(0);
-        }
-        self.set_errno(iconv::TOO_BIG)?;
+        let Some(number) = failure else { return Ok(0) };
+        self.set_errno(number)?;
         Ok(FAILED)
     }
 

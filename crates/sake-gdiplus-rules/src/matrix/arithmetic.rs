@@ -1,18 +1,10 @@
-//! プロセスのビット幅で選ぶ丸めの向きで、行列の関数の計算をする。
+//! プロセスのビット幅で選ぶ丸めの向き ([`Arithmetic`]) で、行列の関数の計算をする。
 
 use sake_vector::real::{Lowered, Real, Single};
 
 use super::{Matrix, Order};
 use crate::Point;
-
-/// GDI+ の単精度の計算の丸めの向き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Arithmetic {
-    /// 最も近い値へ丸める (x86 の GDI+)。
-    Nearest,
-    /// 負の無限大の方向へ丸める (x64 の GDI+)。
-    Lowered,
-}
+pub use crate::arithmetic::Arithmetic;
 
 /// 行列を書き換える、回転の他の計算。
 #[derive(Clone, Copy, Debug)]
@@ -96,24 +88,6 @@ impl Arithmetic {
         match self {
             Arithmetic::Nearest => Matrix::<Real>::onto(rect, places),
             Arithmetic::Lowered => Matrix::<Lowered>::onto(rect, places).map(|matrix| matrix.computed_in()),
-        }
-    }
-
-    /// 符号つき整数の REAL (CVTSI2SS)。
-    #[must_use]
-    pub fn whole(self, value: i32) -> Real {
-        match self {
-            Arithmetic::Nearest => Real::from_int(value),
-            Arithmetic::Lowered => Lowered::whole(value).real(),
-        }
-    }
-
-    /// 点の座標を INT に直す: 0.5 を足して負の無限大の方向へ丸める。
-    #[must_use]
-    pub fn to_int(self, value: Real) -> u32 {
-        match self {
-            Arithmetic::Nearest => value.to_int(),
-            Arithmetic::Lowered => (Lowered::of(value) + Lowered::of(Real::HALF)).real().floored().cast_unsigned(),
         }
     }
 }

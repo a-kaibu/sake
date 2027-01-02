@@ -1,5 +1,7 @@
 //! DC の描画先の仮想関数の表。並びの約束は [`super::super`] と同じ。
 
+use crate::d2d1::surface::surfacing;
+use sake_d2d1_core::surfaces::CreateSharedBitmap;
 use crate::d2d1::window::hosted;
 use sake_d2d1_core::hosted::{BindDc, CreateCompatibleRenderTarget};
 use crate::d2d1::object::querying;
@@ -39,7 +41,7 @@ pub static ID2D1DCRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmap", narrow step(maker) CreateBitmap)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmapFromWicBitmap", narrow step(maker) CreateBitmapFromWicBitmap)),
-        Slot::Missing("ID2D1DCRenderTarget::CreateSharedBitmap"),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateSharedBitmap", narrow step(surfacing) CreateSharedBitmap)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmapBrush", step(maker) CreateBitmapBrush)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateSolidColorBrush", step(maker) CreateSolidColorBrush)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateGradientStopCollection", step(maker) CreateStopCollection)),

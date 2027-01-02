@@ -1,18 +1,25 @@
 //! 源の画素から、書き出す形式の画素への読み替え。Windows の出力を測った組だけを読み替える。
 
-use sake_image::{Conversion, Format};
+use sake_image::{Conversion, Format, Palette, Turn};
 use sake_winapi::step::Halt;
 
 use crate::cases::WindowscodecsCase;
 use crate::encoder::Chosen;
 use crate::format::format_of;
+use crate::source::Objects;
+use crate::source::palettes::{Found, found};
+
+/// 測っていない源の形式の止まり方。
+fn unmeasured() -> Halt {
+    Halt::Refused(WindowscodecsCase::EncoderSource.into())
+}
 
 /// WriteSource が画素を読み替えられる形式。Windows の出力を測ったものに限る。
 fn measured(format: Format) -> Result<Format, Halt> {
     match format {
         Format::Bgr555 | Format::Bgr565 | Format::Bgr24 | Format::Rgb24 | Format::Bgr32 | Format::Bgra32 | Format::Pbgra32 => Ok(format),
         Format::BlackWhite | Format::Gray2 | Format::Gray4 | Format::Gray8 | Format::Gray16 | Format::Rgb32 | Format::Rgba32 | Format::Prgba32 | Format::Rgb48 | Format::Rgba64 | Format::Cmyk32 | Format::Alpha8 | Format::Index(_) => {
-            Err(Halt::Refused(WindowscodecsCase::EncoderSource.into()))
+            Err(unmeasured())
         }
     }
 }
@@ -35,16 +42,43 @@ impl Convert {
     }
 }
 
-/// パレットの無い形式。PNG は、同じ形式ならどれもそのまま書く。
-pub(super) const fn plain(format: Format) -> bool {
-    !matches!(format, Format::Index(_))
+/// 索引の形式の源が書き出しに使うパレット。索引でない源は `None`。
+///
+/// # 契約
+/// - 拒む: 向きを変える索引の源と、すぐには分からないパレット (無い・遅れて写すビットマップ) は止まる
+/// - 後: 索引の源は、たどった先のパレット @test(sake::guests wicencidx::the_default_host_matches_windows)
+pub(super) fn colors_of(objects: &Objects, at: u32, from: Format, turn: Option<Turn>) -> Result<Option<Palette>, Halt> {
+    if !matches!(from, Format::Index(_)) {
+        return Ok(None);
+    }
+    match found(objects, at)? {
+        Found::Palette(palette) if turn.is_none() => Ok(Some(palette)),
+        Found::Palette(_) | Found::Pending(_) | Found::Refused(_) => Err(unmeasured()),
+    }
 }
 
-/// 源の形式 `from` の画素を、書き出す形式 `to` にする方法。
-pub(super) fn conversion(from: Format, to: Chosen) -> Result<Convert, Halt> {
-    let unmeasured = || Halt::Refused(WindowscodecsCase::EncoderSource.into());
+/// 索引の源の画素の読み替え。同じ深さの索引には番号をそのまま、ほかはパレットの色にする。
+fn looked_up(from: Format, source: Option<&Palette>, to: Chosen, to_format: Format) -> Result<Convert, Halt> {
+    if from == to_format {
+        return Ok(Convert::Same);
+    }
+    let measured = match to {
+        Chosen::Jpeg(_) => to_format == Format::Bgr24,
+        Chosen::Bmp(_) | Chosen::Png(_) => matches!(to_format, Format::Bgr24 | Format::Bgra32),
+    };
+    if !measured {
+        return Err(unmeasured());
+    }
+    Conversion::new(from, source, to_format, None).map(Convert::By).map_err(|_| unmeasured())
+}
+
+/// 源の形式 `from` の画素を、書き出す形式 `to` にする方法。`source` は索引の源のパレット。
+pub(super) fn conversion(from: Format, source: Option<&Palette>, to: Chosen) -> Result<Convert, Halt> {
     let to_format = format_of(to.guid()).ok_or_else(unmeasured)?;
-    if matches!(to, Chosen::Png(_) | Chosen::Jpeg(_)) && from == to_format && plain(from) {
+    if matches!(from, Format::Index(_)) {
+        return looked_up(from, source, to, to_format);
+    }
+    if matches!(to, Chosen::Png(_) | Chosen::Jpeg(_)) && from == to_format {
         return Ok(Convert::Same);
     }
     if let Chosen::Jpeg(kind) = to {

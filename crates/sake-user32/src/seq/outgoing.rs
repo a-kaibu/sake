@@ -75,6 +75,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                     }
                 }
             }
+            Param::PowerSetting(setting) => Arg::Block(setting.message().ok_or(state("値の無い電源の設定の知らせ"))?),
             Param::Inactive(hwnd) => {
                 Arg::Value(inactive_wparam(ctx.dll().iconics.minimized(hwnd)))
             }
@@ -98,6 +99,15 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 let handle = send_dc(ctx, hwnd)?;
                 lent = Some(Lent::Dc(handle));
                 Arg::Block(crate::menu::measure_message(ctx, hwnd, None, flags)?.bytes(handle).0)
+            }
+            Param::ParentDc { area, hole } => {
+                let [area, hole] = [area, hole].map(|sides| {
+                    let [left, top, right, bottom] = sides.map(i64::from);
+                    sake_gdi32::surface::Area { left, top, right, bottom }
+                });
+                let handle = crate::needs::window_dc(ctx, send.hwnd, Some(Region::rect(area).without(hole)))?;
+                lent = Some(Lent::Dc(handle));
+                Arg::Value(handle.0)
             }
             Param::MenuDraw(hwnd) => {
                 let handle = send_dc(ctx, hwnd)?;

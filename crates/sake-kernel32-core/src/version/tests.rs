@@ -24,6 +24,10 @@ proptest! {
         let requested = Requested([major, minor, build, 2, 0, 0]);
         prop_assert_eq!(verdict(MAJOR | MINOR, mask, requested), answer((major, minor) <= (6, 2)));
         prop_assert_eq!(verdict(BUILD, mask, requested), answer(build <= 9200));
+        let unset = crate::version::BUILT;
+        prop_assert_eq!(verdict(MAJOR, unset, requested), answer(major == 6));
+        prop_assert_eq!(verdict(MINOR, unset, requested), answer(minor == 2));
+        prop_assert_eq!(verdict(BUILD, unset, requested), answer(false));
         prop_assert_eq!(verdict(0, mask, requested), Some(Verdict::BadArguments));
     }
 }

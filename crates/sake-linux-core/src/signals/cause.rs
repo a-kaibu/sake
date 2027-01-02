@@ -80,6 +80,15 @@ pub enum Cause {
         /// si_overrun。配るときに数える。
         overrun: u32,
     },
+    /// `O_ASYNC` の開いたものの用意ができた (`F_SETSIG` を指した知らせ。SI_SIGIO の POLL_*)。
+    Ready {
+        /// si_code (POLL_IN か POLL_OUT)。
+        code: u32,
+        /// si_band (起きたことの旗)。
+        band: u32,
+        /// si_fd。
+        fd: i32,
+    },
 }
 
 impl Cause {
@@ -91,7 +100,7 @@ impl Cause {
     pub const fn errno(self) -> u16 {
         match self {
             Cause::Syscall { data, .. } => data,
-            Cause::Sent { .. } | Cause::Directed { .. } | Cause::Kernel | Cause::Trapped { .. } | Cause::Child { .. } | Cause::Fault { .. } | Cause::Rewritten { .. } | Cause::Timer { .. } => 0,
+            Cause::Sent { .. } | Cause::Directed { .. } | Cause::Kernel | Cause::Trapped { .. } | Cause::Child { .. } | Cause::Fault { .. } | Cause::Rewritten { .. } | Cause::Timer { .. } | Cause::Ready { .. } => 0,
         }
     }
 }

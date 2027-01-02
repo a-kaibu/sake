@@ -1,5 +1,6 @@
 //! プロセスの終わりと、終わりの番号。
 
+use crate::win::kernel32::Kernel32;
 use super::*;
 
 impl Windows {
@@ -61,6 +62,19 @@ impl Windows {
             Some(core) => Ok(core.exit),
             None => self.procs.ended.get(&process).map(|ended| Some(ended.code)).ok_or(state("終了の記録の無いプロセス")),
         }
+    }
+
+    /// `process` の kernel32 の状態。回収したプロセスは `None`。
+    ///
+    /// # 契約
+    /// - 後: 動いているプロセスは今の状態、休んでいるプロセスはしまった状態 @test(sake::guests procinfo::the_default_host_matches_windows)
+    pub(in crate::win) fn kernel32_of(&self, process: ProcessId) -> Option<&Kernel32> {
+        if self.core.process == process { Some(&self.own.kernel32) } else { self.procs.parked.get(&process).map(|parked| &parked.own.kernel32) }
+    }
+
+    /// [`Windows::kernel32_of`] の変えられる形。
+    pub(in crate::win) fn kernel32_of_mut(&mut self, process: ProcessId) -> Option<&mut Kernel32> {
+        if self.core.process == process { Some(&mut self.own.kernel32) } else { self.procs.parked.get_mut(&process).map(|parked| &mut parked.own.kernel32) }
     }
 
     /// `process` を走らせてよい CPU。終わったプロセスは終わったときのもの。

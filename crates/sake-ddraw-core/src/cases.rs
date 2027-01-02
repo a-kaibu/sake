@@ -40,7 +40,6 @@ sake_core::cases! {
         OtherAttachment = "AddAttachedSurface と DeleteAttachedSurface の、測っていない組: 別の DirectDraw の面、二つの輪、連鎖やミップマップの面の輪、メモリの違う面、参照の無いつなぎの外し方",
         ViewportWithoutDevice = "装置に付けていないか視野の無いビューポートの TransformVertices",
         BackgroundDepthFormat = "画素の大きさの違う背景の深度面",
-        OtherClearFlags = "D3DCLEAR_TARGET・ZBUFFER・STENCIL 以外のフラグ",
         OtherCooperativeLevel = "DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN 以外の協調レベル",
         OtherDirectDrawKind = "種類の違う DirectDraw のオブジェクト",
         OtherExecuteBuffer = "答えを測っていない実行バッファの使い方",

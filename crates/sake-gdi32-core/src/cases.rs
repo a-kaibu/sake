@@ -14,6 +14,8 @@ sake_core::cases! {
         ClassBrushNotBrush = "ブラシでないクラスのブラシ",
         ColorProfile = "道筋か sRGB のプロファイルの名前を付けた種類 0 の色空間",
         ColorSpaceOtherSize = "色空間に 0・124・構造体の大きさ以外の大きさ",
+        ProfileSize = "読めないプロファイルのパスの大きさ",
+        ProfileBuffer = "NULL の入れ物に足りる大きさの GetICMProfileW",
         ColorsBeyondBitCount = "色数がビット数の色表を超える",
         CompatibleWithMemoryDc = "メモリ DC と互換の DC",
         ControlCharacter = "制御文字",

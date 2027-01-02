@@ -99,6 +99,26 @@ pub enum SoundKey {
         /// ファイルの SHA-256。
         file: [u8; 32],
     },
+    /// MIDI のメッセージを送った。
+    Midi {
+        /// 流れ。
+        stream: SoundStream,
+        /// 送った時刻。
+        at: Instant,
+        /// バイト数。
+        len: u64,
+        /// メッセージの SHA-256。
+        message: [u8; 32],
+    },
+    /// 流れの音の大きさを変えた。
+    Gain {
+        /// 流れ。
+        stream: SoundStream,
+        /// 左の大きさ。
+        left: u16,
+        /// 右の大きさ。
+        right: u16,
+    },
     /// 流れを鳴らす速さを変えた。
     Speed {
         /// 流れ。
@@ -138,6 +158,8 @@ impl SoundKey {
             Sound::Open { stream, format } => SoundKey::Open { stream: *stream, format: *format },
             Sound::Play { stream, at, bytes } => SoundKey::Play { stream: *stream, at: *at, len: len(bytes), pcm: digest(bytes) },
             Sound::Music { stream, at, from, file } => SoundKey::Music { stream: *stream, at: *at, from: *from, len: len(file), file: digest(file) },
+            Sound::Midi { stream, at, bytes } => SoundKey::Midi { stream: *stream, at: *at, len: len(bytes), message: digest(bytes) },
+            Sound::Gain { stream, left, right } => SoundKey::Gain { stream: *stream, left: *left, right: *right },
             Sound::Speed { stream, speed } => SoundKey::Speed { stream: *stream, speed: *speed },
             Sound::Close { stream } => SoundKey::Close { stream: *stream },
             Sound::Volume { left, right } => SoundKey::Volume { left: *left, right: *right },

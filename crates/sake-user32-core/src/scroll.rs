@@ -74,7 +74,7 @@ pub enum Refusal {
 }
 
 /// どちらのスクロールバーか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Side {
     /// 横 (SB_HORZ)。
     Horizontal,
