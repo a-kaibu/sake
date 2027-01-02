@@ -112,7 +112,12 @@ fn limited(lengths: &mut [u8], order: &[usize], mut per_length: Vec<u32>, mut ov
 
 /// 数 `counts` の記号の、長さ `limit` までの符号の長さ。使う記号が二つ未満なら、小さい記号を足して二つにする。
 pub(super) fn lengths(counts: &[u32], limit: u32) -> Option<Vec<u8>> {
-    let mut leaves: Vec<usize> = counts.iter().enumerate().filter(|&(_, &count)| count != 0).map(|(code, _)| code).collect();
+    let mut leaves = Vec::new();
+    for (code, &count) in counts.iter().enumerate() {
+        if count != 0 {
+            leaves.push(code);
+        }
+    }
     while leaves.len() < 2 {
         let highest = leaves.last().copied();
         // 使う記号が小さければ次の番号を、そうでなければ 0 を足す。
