@@ -103,6 +103,8 @@ fn covered(effect: &Effect) -> Result<(Coverage, Vec<Call>, Vec<Call>), Halt> {
 #[derive(Clone, Copy)]
 pub(super) enum Moment {
     Begin,
+    /// BeginPass。OnLostDevice が返したブロックを作り直す。
+    Pass,
     End,
 }
 
@@ -121,6 +123,7 @@ pub(super) fn saving(effect: &mut Effect, moment: Moment) -> Result<Vec<Item>, H
             effect.run.growing = nested.then_some((technique, wider));
             items
         }
+        Moment::Pass => saving.keep(&effect.blocks),
         Moment::End => saving.end(&effect.blocks),
     };
     effect.coverage.insert(technique, coverage);
@@ -140,7 +143,10 @@ fn apply(screen: &mut Screen<'_>, this: ComObject, number: u32, commit: bool) ->
     let calls = if commit { planner.commit(&found, &mut effect.run.lighting) } else { planner.pass(&found, &mut effect.run.lighting) };
     let calls = calls.map_err(broken)?;
     effect.values.settle();
-    let mut items = if commit { Vec::new() } else { grown(effect, &calls)? };
+    let mut items = if commit { Vec::new() } else { saving(effect, Moment::Pass)? };
+    if !commit {
+        items.extend(grown(effect, &calls)?);
+    }
     items.extend(calls.into_iter().map(Item::Pass));
     script(effect, items);
     Ok(Begun::Run { effect: this.0, answer: 0 })

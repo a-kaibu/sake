@@ -74,6 +74,10 @@ fn begin_captures_and_end_applies_in_the_measured_order() {
         ended.reverse();
         assert_eq!(ended, wanted, "{flags}");
         assert_eq!(saving.end(&blocks), [], "{flags}");
+        // BeginPass は無い組だけを作り、残りの組は作らない。
+        let kept: BTreeMap<Slot, u32> = saving.keep(&blocks).iter().filter_map(|item| if let Item::EndRecord(slot) = item { Some((*slot, 7)) } else { None }).collect();
+        assert!(kept.keys().all(|slot| slot.group != Group::Rest), "{flags}");
+        assert_eq!(saving.keep(&recorded), [], "{flags}");
     }
 }
 
