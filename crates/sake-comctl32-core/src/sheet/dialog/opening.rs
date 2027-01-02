@@ -8,7 +8,7 @@ use sake_winapi::guest::Va;
 use super::messages::{PSCB_INITIALIZED, PSCB_PRECREATE, PSH_PROPTITLE, PSP_USECALLBACK, PSPCB_CREATE, RESOURCE_ERROR, TAB_CLASS, TCM_SETCURSEL, WM_GETFONT, WM_SETFONT, WS_EX_NOPARENTNOTIFY};
 use super::discard;
 use super::{
-    After, Export, Frame, Open, Procedure, Returns, Sheet, Sheets, Target, Told, allocate, call, call_after, closing, guest_call, page_fields, paging, placing, refused, value, words,
+    After, Export, Frame, Open, Procedure, Returns, Sheet, Sheets, Target, Told, allocate, call, call_after, caption, closing, guest_call, page_fields, paging, placing, refused, value, words,
 };
 use crate::cases::Comctl32Case;
 use crate::sheet::{layout, template};
@@ -200,39 +200,8 @@ pub(super) fn title(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32) -> Procedur
     if sheet.options & PSH_PROPTITLE == 0 {
         return call(Export::SetWindowText { encoding: sheet.encoding }, vec![hwnd, sheet.caption], Stage::Titled { sheet, hwnd });
     }
-    let bytes = composed(state, sheet.caption, sheet.encoding)?;
+    let bytes = caption::composed(state, sheet.caption, sheet.encoding)?;
     allocate(Vec::new(), bytes, Stage::Composed { sheet, hwnd })
-}
-
-/// PSH_PROPTITLE の題名: `caption` の文字に " Properties" を足した NUL 終端の文字列 (`encoding` の文字種)。
-///
-/// # 契約
-/// - 拒む: 読めない文字列
-/// - 後: 元の文字と " Properties" と NUL @test(sake::guests sheethelp::the_default_host_matches_windows)
-pub(super) fn composed(state: &mut Sheets<'_>, caption: u32, encoding: Encoding) -> Result<Vec<u8>, sake_winapi::step::Halt> {
-    let mut bytes = Vec::new();
-    let mut at = caption;
-    let mut units = Vec::new();
-    loop {
-        let unit = if encoding == Encoding::Wide {
-            u16::from_le_bytes(state.guest.read::<2>(Va::new(at)).map_err(|_| refused(Comctl32Case::SheetShape))?)
-        } else {
-            u16::from(u8::from_le_bytes(state.guest.read::<1>(Va::new(at)).map_err(|_| refused(Comctl32Case::SheetShape))?))
-        };
-        if unit == 0 {
-            break;
-        }
-        units.push(unit);
-        at = at.wrapping_add(encoding.pick(1, 2));
-    }
-    for unit in units.into_iter().chain(" Properties".encode_utf16()).chain([0]) {
-        let [low, high] = unit.to_le_bytes();
-        bytes.push(low);
-        if encoding == Encoding::Wide {
-            bytes.push(high);
-        }
-    }
-    Ok(bytes)
 }
 
 /// 始めのページの PSPCB_CREATE の前に最後のエラーを消す (guest/sheetres.golden の call0 2 0 e=0)。

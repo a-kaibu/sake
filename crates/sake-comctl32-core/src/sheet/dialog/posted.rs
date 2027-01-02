@@ -4,7 +4,7 @@ use sake_winapi::encoding::Encoding;
 use sake_save::Save;
 
 use super::messages::{APPLY_ID, DWLP_MSGRESULT, IDCANCEL, IDOK, PSH_PROPTITLE, PSM_QUERYSIBLINGS};
-use super::{Export, Procedure, Sheets, Target, Told, allocate, call, call_after, closing, created_from, done, give_back, open_of, opening, refused, switching, templates_of, value};
+use super::{Export, Procedure, Sheets, Target, Told, allocate, call, call_after, caption, closing, created_from, done, give_back, open_of, refused, switching, templates_of, value};
 use crate::cases::Comctl32Case;
 use crate::sheet::template;
 
@@ -117,7 +117,7 @@ pub(super) fn title(state: &mut Sheets<'_>, hwnd: u32, (style, text): (u32, u32)
     if style & PSH_PROPTITLE == 0 {
         return call(Export::SetWindowText { encoding }, vec![hwnd, text], Stage::Finished);
     }
-    let bytes = opening::composed(state, text, encoding)?;
+    let bytes = caption::composed(state, text, encoding)?;
     allocate(Vec::new(), bytes, Stage::Titling { hwnd, encoding })
 }
 
