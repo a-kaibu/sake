@@ -43,12 +43,12 @@ proptest! {
     }
 
     #[test]
-    fn a_dimension_round_trips(words in any::<[u32; 4]>()) {
-        if let Some(dimension) = Dimension::of(words) {
-            prop_assert_eq!(dimension.words(), words);
+    fn a_dimension_round_trips(guid in any::<[u8; 16]>()) {
+        if let Some(dimension) = Dimension::of(guid) {
+            prop_assert_eq!(dimension.guid(), guid);
         }
-        prop_assert_eq!(Dimension::of(Dimension::Time.words()), Some(Dimension::Time));
-        prop_assert_eq!(Dimension::of(Dimension::Page.words()), Some(Dimension::Page));
+        prop_assert_eq!(Dimension::of(Dimension::Time.guid()), Some(Dimension::Time));
+        prop_assert_eq!(Dimension::of(Dimension::Page.guid()), Some(Dimension::Page));
     }
 
     #[test]

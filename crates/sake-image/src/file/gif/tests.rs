@@ -96,3 +96,14 @@ fn a_stage_lists_each_picture() {
     let shown: Vec<_> = stage.shown.iter().map(|shot| (shot.left, shot.top, shot.delay, shot.disposal, shot.clear)).collect();
     assert_eq!(shown, [(0, 0, 0, 0, None), (1, 0, 10, 2, Some(1))]);
 }
+
+proptest::proptest! {
+    /// どんな並びでも、絵の扱いは読んだ絵と同じ数になる。
+    #[test]
+    fn a_stage_agrees_with_the_pictures(tail in proptest::collection::vec(proptest::prelude::any::<u8>(), 0..60)) {
+        let data = [b"GIF89a\x02\0\x01\0\xf0\x01\x00\x01\x02\x03\x04\x05\x06,\0\0\0\0\x02\0\x01\0\0\x02\x02D\x01\0".as_slice(), &tail].concat();
+        if let (Some(stage), Ok(file)) = (super::stage(&data), File::read(&data)) {
+            proptest::prop_assert_eq!(stage.shown.len(), file.pictures.len());
+        }
+    }
+}

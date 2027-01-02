@@ -21,6 +21,7 @@ use crate::image::sheets::Source;
 use crate::image::sheets::Loan;
 use crate::testing::{BASE, Mapped, PLACES};
 
+mod frames;
 mod lock;
 mod write;
 

@@ -38,12 +38,15 @@ const fn cleared(status: Status) -> Answer {
 
 /// `guid` の番地の次元。
 fn dimension(guest: &mut Guest<'_>, guid: Va) -> Result<Dimension, Halt> {
-    let bytes = guest.read_vec(guid, 16)?;
-    let mut words = [0; 4];
-    for (word, chunk) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
-        *word = u32::from_le_bytes(*chunk);
+    Dimension::of(guest.read::<16>(guid)?).ok_or_else(unmeasured_frame)
+}
+
+/// 絵 `image` の番号とコマの持ち方。
+fn animated(state: &State<'_>, image: u32) -> Result<Result<(u32, Origin), Status>, Halt> {
+    match keyed(state.images, state.sheets, image)? {
+        Ok((key, sheet)) => Ok(Ok((key, origin(sheet)?))),
+        Err(status) => Ok(Err(status)),
     }
-    Dimension::of(words).ok_or_else(unmeasured_frame)
 }
 
 /// `GdipImageGetFrameDimensionsCount(絵, 出力先)`。
@@ -71,14 +74,14 @@ pub fn dimension_list(mut state: State<'_>, (image, out, count): (GpImage, Va, N
     if out.get() == 0 {
         return Ok(answer(Status::InvalidParameter));
     }
-    let origin = match keyed(state.images, state.sheets, image.0)? {
-        Ok((_, sheet)) => origin(sheet)?,
+    let (_, origin) = match animated(&state, image.0)? {
+        Ok(found) => found,
         Err(status) => return Ok(answer(status)),
     };
     if count.0 != 1 {
         return Ok(answer(Status::Win32Error));
     }
-    state.guest.write(out, &origin.dimension().words().map(u32::to_le_bytes).concat())?;
+    state.guest.write(out, &origin.dimension().guid())?;
     Ok(answer(Status::Ok))
 }
 
@@ -88,8 +91,8 @@ pub fn dimension_list(mut state: State<'_>, (image, out, count): (GpImage, Va, N
 /// - 拒む: 知らないポインタは `UnknownObject`、時間とページの他の次元は `UnmeasuredFrame`、読み書きできなければ access violation
 /// - 後: 絵が NULL なら InvalidParameter、次元か出力先が NULL なら Win32Error、他は [`Origin::count`] @test(sake::guests gdipfro::the_default_host_matches_windows)
 pub fn frame_count(mut state: State<'_>, (image, guid, out): (GpImage, Va, Va)) -> Result<Answer, Halt> {
-    let origin = match keyed(state.images, state.sheets, image.0)? {
-        Ok((_, sheet)) => origin(sheet)?,
+    let (_, origin) = match animated(&state, image.0)? {
+        Ok(found) => found,
         Err(status) => return Ok(answer(status)),
     };
     if guid.get() == 0 || out.get() == 0 {
@@ -123,11 +126,11 @@ impl Operation for SelectFrame {
         if guid.get() == 0 {
             return Ok(Step::Done(answer(Status::InvalidParameter)));
         }
-        let (key, sheet) = match keyed(state.images, state.sheets, image.0)? {
+        let (key, origin) = match animated(&state, image.0)? {
             Ok(found) => found,
             Err(status) => return Ok(Step::Done(answer(status))),
         };
-        let origin = origin(sheet)?;
+        let Some(sheet) = state.sheets.held.get(&key) else { return Err(Halt::Broken(lost())) };
         let (first, written, loaned) = (!sheet.selected, sheet.written, sheet.loan.is_some());
         let selected = origin.select(dimension(&mut state.guest, guid)?, index.0);
         let gif = matches!(origin, Origin::Gif(_));
@@ -168,11 +171,14 @@ struct Properties {
     first: bool,
 }
 
-impl Properties {
-    /// 最後のエラーも答える。
-    const fn answer(&self, status: Status) -> Answer {
-        if self.first { cleared(status) } else { answer(status) }
-    }
+/// 絵 `image` のプロパティに `ask` を尋ね、GIF を初めて読んだなら最後のエラーを 0 にする。
+fn asked(mut state: State<'_>, image: u32, ask: impl FnOnce(&mut State<'_>, &[Item]) -> Result<Status, Halt>) -> Result<Answer, Halt> {
+    let found = match properties(&mut state, image)? {
+        Ok(found) => found,
+        Err(status) => return Ok(answer(status)),
+    };
+    let status = ask(&mut state, &found.items)?;
+    Ok(if found.first { cleared(status) } else { answer(status) })
 }
 
 /// 絵 `image` のプロパティを読む。BMP とメモリの絵は持たない。
@@ -197,17 +203,15 @@ fn properties(state: &mut State<'_>, image: u32) -> Result<Result<Properties, St
 /// # 契約
 /// - 拒む: 知らないポインタは `UnknownObject`、JPEG と PNG は `UnmeasuredProperty`、書けなければ access violation
 /// - 後: どれかが NULL なら InvalidParameter、他は数を書いて Ok。GIF を初めて読む呼び出しは最後のエラーを 0 にする @test(sake::guests gdipfro::the_default_host_matches_windows)
-pub fn property_count(mut state: State<'_>, (image, out): (GpImage, Va)) -> Result<Answer, Halt> {
-    let found = match properties(&mut state, image.0)? {
-        Ok(found) => found,
-        Err(status) => return Ok(answer(status)),
-    };
-    if out.get() == 0 {
-        return Ok(found.answer(Status::InvalidParameter));
-    }
-    let count = u32::try_from(found.items.len()).map_err(|_| Halt::Broken(lost()))?;
-    state.guest.write(out, &count.to_le_bytes())?;
-    Ok(found.answer(Status::Ok))
+pub fn property_count(state: State<'_>, (image, out): (GpImage, Va)) -> Result<Answer, Halt> {
+    asked(state, image.0, |state, items| {
+        if out.get() == 0 {
+            return Ok(Status::InvalidParameter);
+        }
+        let count = u32::try_from(items.len()).map_err(|_| Halt::Broken(lost()))?;
+        state.guest.write(out, &count.to_le_bytes())?;
+        Ok(Status::Ok)
+    })
 }
 
 /// `GdipGetPropertyIdList(絵, 数, 出力先)`。
@@ -215,17 +219,15 @@ pub fn property_count(mut state: State<'_>, (image, out): (GpImage, Va)) -> Resu
 /// # 契約
 /// - 拒む: [`property_count`] と同じ
 /// - 後: 絵か出力先が NULL か、数が違えば InvalidParameter、他は番号を書いて Ok @test(sake::guests gdipfro::the_default_host_matches_windows)
-pub fn property_ids(mut state: State<'_>, (image, count, out): (GpImage, Number, Va)) -> Result<Answer, Halt> {
-    let found = match properties(&mut state, image.0)? {
-        Ok(found) => found,
-        Err(status) => return Ok(answer(status)),
-    };
-    if out.get() == 0 || u32::try_from(found.items.len()) != Ok(count.0) {
-        return Ok(found.answer(Status::InvalidParameter));
-    }
-    let ids: Vec<u8> = found.items.iter().flat_map(|item| item.id.to_le_bytes()).collect();
-    state.guest.write(out, &ids)?;
-    Ok(found.answer(Status::Ok))
+pub fn property_ids(state: State<'_>, (image, count, out): (GpImage, Number, Va)) -> Result<Answer, Halt> {
+    asked(state, image.0, |state, items| {
+        if out.get() == 0 || u32::try_from(items.len()) != Ok(count.0) {
+            return Ok(Status::InvalidParameter);
+        }
+        let ids: Vec<u8> = items.iter().flat_map(|item| item.id.to_le_bytes()).collect();
+        state.guest.write(out, &ids)?;
+        Ok(Status::Ok)
+    })
 }
 
 /// `GdipGetPropertyItemSize(絵, 番号, 出力先)`。
@@ -233,17 +235,15 @@ pub fn property_ids(mut state: State<'_>, (image, count, out): (GpImage, Number,
 /// # 契約
 /// - 拒む: [`property_count`] と同じ
 /// - 後: 絵か出力先が NULL なら InvalidParameter、番号が無ければ PropertyNotFound、他は大きさを書いて Ok @test(sake::guests gdipfro::the_default_host_matches_windows)
-pub fn property_size(mut state: State<'_>, (image, id, out): (GpImage, Number, Va)) -> Result<Answer, Halt> {
-    let found = match properties(&mut state, image.0)? {
-        Ok(found) => found,
-        Err(status) => return Ok(answer(status)),
-    };
-    if out.get() == 0 {
-        return Ok(found.answer(Status::InvalidParameter));
-    }
-    let Some(size) = found.items.iter().find(|item| item.id == id.0).and_then(Item::size) else { return Ok(found.answer(Status::PropertyNotFound)) };
-    state.guest.write(out, &size.to_le_bytes())?;
-    Ok(found.answer(Status::Ok))
+pub fn property_size(state: State<'_>, (image, id, out): (GpImage, Number, Va)) -> Result<Answer, Halt> {
+    asked(state, image.0, |state, items| {
+        if out.get() == 0 {
+            return Ok(Status::InvalidParameter);
+        }
+        let Some(size) = items.iter().find(|item| item.id == id.0).and_then(Item::size) else { return Ok(Status::PropertyNotFound) };
+        state.guest.write(out, &size.to_le_bytes())?;
+        Ok(Status::Ok)
+    })
 }
 
 /// `GdipGetPropertyItem(絵, 番号, 大きさ, 出力先)`。
@@ -251,16 +251,14 @@ pub fn property_size(mut state: State<'_>, (image, id, out): (GpImage, Number, V
 /// # 契約
 /// - 拒む: [`property_count`] と同じ
 /// - 後: 絵か出力先が NULL なら InvalidParameter、番号が無ければ PropertyNotFound、大きさが違えば GenericError、他は項目を書いて Ok @test(sake::guests gdipfro::the_default_host_matches_windows)
-pub fn property_item(mut state: State<'_>, (image, id, size, out): (GpImage, Number, Number, Va)) -> Result<Answer, Halt> {
-    let found = match properties(&mut state, image.0)? {
-        Ok(found) => found,
-        Err(status) => return Ok(answer(status)),
-    };
-    if out.get() == 0 {
-        return Ok(found.answer(Status::InvalidParameter));
-    }
-    let Some(item) = found.items.iter().find(|item| item.id == id.0) else { return Ok(found.answer(Status::PropertyNotFound)) };
-    let Some(bytes) = item.bytes(out.get()).filter(|_| item.size() == Some(size.0)) else { return Ok(found.answer(Status::GenericError)) };
-    state.guest.write(out, &bytes)?;
-    Ok(found.answer(Status::Ok))
+pub fn property_item(state: State<'_>, (image, id, size, out): (GpImage, Number, Number, Va)) -> Result<Answer, Halt> {
+    asked(state, image.0, |state, items| {
+        if out.get() == 0 {
+            return Ok(Status::InvalidParameter);
+        }
+        let Some(item) = items.iter().find(|item| item.id == id.0) else { return Ok(Status::PropertyNotFound) };
+        let Some(bytes) = item.bytes(out.get()).filter(|_| item.size() == Some(size.0)) else { return Ok(Status::GenericError) };
+        state.guest.write(out, &bytes)?;
+        Ok(Status::Ok)
+    })
 }

@@ -155,29 +155,30 @@ pub enum Dimension {
     Page,
 }
 
-const TIME: [u32; 4] = [0x6aed_bd6d, 0x418a_3fb5, 0x457f_a683, 0x72c8_9d22];
-const PAGE: [u32; 4] = [0x7462_dc86, 0x4c7e_6180, 0x73ee_3f8e, 0x83a4_a733];
+const TIME: u128 = 0x72c8_9d22_457f_a683_418a_3fb5_6aed_bd6d;
+const PAGE: u128 = 0x83a4_a733_73ee_3f8e_4c7e_6180_7462_dc86;
 
 impl Dimension {
-    /// GUID の 4 語 `words` の次元。時間とページの他は `None`。
+    /// GUID `guid` の次元。時間とページの他は `None`。
     ///
     /// # 契約
-    /// - 後: [`Dimension::words`] の逆 @proptest(sake_gdiplus_rules::frames::tests::a_dimension_round_trips)
+    /// - 後: [`Dimension::guid`] の逆 @proptest(sake_gdiplus_rules::frames::tests::a_dimension_round_trips)
     #[must_use]
-    pub fn of(words: [u32; 4]) -> Option<Dimension> {
-        [Dimension::Time, Dimension::Page].into_iter().find(|dimension| dimension.words() == words)
+    pub fn of(guid: [u8; 16]) -> Option<Dimension> {
+        [Dimension::Time, Dimension::Page].into_iter().find(|dimension| dimension.guid() == guid)
     }
 
-    /// 次元の GUID の 4 語。
+    /// 次元の GUID。
     ///
     /// # 契約
     /// - 後: Windows の値 @proptest(sake_gdiplus_rules::frames::tests::a_dimension_round_trips)
     #[must_use]
-    pub const fn words(self) -> [u32; 4] {
+    pub const fn guid(self) -> [u8; 16] {
         match self {
             Dimension::Time => TIME,
             Dimension::Page => PAGE,
         }
+        .to_le_bytes()
     }
 }
 
