@@ -30,7 +30,8 @@ proptest! {
 
     #[test]
     fn prop_only_the_mapper_has_caps(device in prop_oneof![0_u64..3, Just(0xFFFF_FFFF_u64)], size in 0_u32..120) {
-        for (call, length) in [(wave_in_get_dev_caps_a as CapsCall, 96), (wave_in_get_dev_caps_w, 80), (midi_in_get_dev_caps, 0)] {
+        let calls: [(CapsCall, u32); 3] = [(wave_in_get_dev_caps_a, 96), (wave_in_get_dev_caps_w, 80), (midi_in_get_dev_caps, 0)];
+        for (call, length) in calls {
             let mut memory = Window::default();
             let answer = call(Guest::sole(&mut memory), (SizeT(device), AT, DataLength(size))).unwrap();
             let mapper = device == 0xFFFF_FFFF && length != 0;

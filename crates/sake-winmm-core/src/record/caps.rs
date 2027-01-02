@@ -9,12 +9,11 @@ use sake_winapi::step::{Answer, Halt, refuse_fault};
 use super::cases::RecordCase;
 use super::{BADDEVICEID, INVALPARAM, Input, NOERROR};
 use crate::wave::open::WAVE_MAPPER;
+use crate::waveinfo::capabilities::head;
 
 /// WAVEINCAPSA の後に GUID の 3 つ (0) を続けた大きさと、WAVEINCAPSW の大きさ。
 const ANSI_LEN: usize = 96;
 const WIDE_LEN: usize = 80;
-/// szPname の文字の数。
-const PNAME_LEN: usize = 32;
 /// wMid (Microsoft = 1) と wPid (WAVE_MAPPER = 2)、vDriverVersion。
 const IDS: u32 = 0x0002_0001;
 const VERSION: u32 = 0x0500;
@@ -24,12 +23,7 @@ const CHANNELS: u32 = 2;
 
 /// WAVE_MAPPER の能力のバイト。
 fn mapper(chars: Encoding) -> Vec<u8> {
-    let mut out: Vec<u8> = [IDS, VERSION].iter().flat_map(|word| word.to_le_bytes()).collect();
-    let units = "Microsoft Sound Mapper".encode_utf16().chain(std::iter::repeat(0)).take(PNAME_LEN);
-    out.extend(units.map(u16::to_le_bytes).flat_map(|[low, high]| match chars {
-        Encoding::Ansi => vec![low],
-        Encoding::Wide => vec![low, high],
-    }));
+    let mut out = head(IDS, VERSION, "Microsoft Sound Mapper", chars);
     out.extend([FORMATS, CHANNELS].iter().flat_map(|word| word.to_le_bytes()));
     let length = match chars {
         Encoding::Ansi => ANSI_LEN,
