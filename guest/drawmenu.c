@@ -121,7 +121,7 @@ void entry(void) {
     SelectObject(dc, CreateCompatibleBitmap(screen, SIDE, SIDE));
     ground = CreateSolidBrush(0x00FF00FFu);
     for (i = 0; i < 4; i++) {
-        for (j = 1; j <= 19; j++) {
+        for (j = 1; j <= GRID; j++) {
             one(dc, ground, 2, STATES[i], 1, j, j);
         }
         for (j = 0; j < 5; j++) {
