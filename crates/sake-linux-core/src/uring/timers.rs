@@ -29,7 +29,8 @@ pub struct Instants {
 }
 
 impl Instants {
-    const fn of(self, clock: Timebase) -> u64 {
+    /// 時計 `clock` の読み。
+    pub(super) const fn of(self, clock: Timebase) -> u64 {
         match clock {
             Timebase::Monotonic | Timebase::Boot => self.monotonic,
             Timebase::Real => self.real,
@@ -189,10 +190,18 @@ impl Timers {
     ///   @test(sake-linux-core uring::tests::timing::timers_end_by_time_count_or_removal)
     ///   @test(sake-linux-core uring::tests::timing::repeating_timers_end_by_count_or_room)
     pub fn expire(&mut self, now: Instants, room: u32) -> Vec<Completion> {
+        self.expire_overdue(now, room, 0)
+    }
+
+    /// [`Timers::expire`] を、過ぎてから `floor` 以上のものだけに行う。連結の時間切れと、過ぎた順に混ぜて終えるため。
+    ///
+    /// # 契約
+    /// - 後: 過ぎてから `floor` 未満のものは待ったまま @test(sake-linux-core uring::tests::timing::timers_overdue_less_than_the_floor_keep_waiting)
+    pub fn expire_overdue(&mut self, now: Instants, room: u32, floor: u64) -> Vec<Completion> {
         let expired = failed(Errno::Expired);
         let (mut answers, mut room) = (Vec::new(), room);
         // (二つの時計の時刻は比べられないので、過ぎてからの長さの長い順。同じなら出した順)
-        while let Some(at) = self.latest(now) {
+        while let Some(at) = self.latest(now, floor) {
             let mut timer = self.pending.remove(at);
             match timer.repeat {
                 Some(Repeat { schedule, left }) if left != Some(1) && room > 0 => {
@@ -213,13 +222,13 @@ impl Timers {
         answers
     }
 
-    /// 時刻の来たもののうち、過ぎてからの一番長いものの位置。
-    fn latest(&self, now: Instants) -> Option<usize> {
+    /// 時刻の来て `floor` 以上過ぎたもののうち、過ぎてからの一番長いものの位置。
+    fn latest(&self, now: Instants, floor: u64) -> Option<usize> {
         let (mut found, mut longest) = (None, 0);
         for (at, timer) in self.pending.iter().enumerate() {
             let current = timer.current(now);
             let late = current.saturating_sub(timer.deadline);
-            if timer.deadline <= current && (found.is_none() || late > longest) {
+            if timer.deadline <= current && late >= floor && (found.is_none() || late > longest) {
                 (found, longest) = (Some(at), late);
             }
         }
