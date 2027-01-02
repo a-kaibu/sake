@@ -145,8 +145,12 @@ impl Crypt {
 
     /// 開いている提供者 `provider` を、閉じていないハッシュと鍵ごと閉じる。
     pub(super) fn release(&mut self, provider: Hcrypt) {
-        let closed: Vec<u32> =
-            self.held.iter().filter(|&(&handle, held)| handle == provider.0 || held.owner() == Some(provider.0)).map(|(&handle, _)| handle).collect();
+        let mut closed = Vec::new();
+        for (&handle, held) in &self.held {
+            if handle == provider.0 || held.owner() == Some(provider.0) {
+                closed.push(handle);
+            }
+        }
         for handle in closed {
             self.held.remove(&handle);
             self.released.insert(handle);
