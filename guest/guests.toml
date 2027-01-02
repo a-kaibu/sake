@@ -1218,6 +1218,30 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipfrm"
+about = "GDI+ の動く GIF のコマとプロパティ"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipfrn"
+about = "GDI+ の GIF の重ね方"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipfro"
+about = "GDI+ の動かない絵のコマの次元"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipfrr"
+about = "GDI+ の動く GIF を回した後"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -8149,6 +8173,14 @@ name = "nestpush"
 about = "子の子の押しボタンをマウスで押す (`guest/nestpush.c`、Castle of the Winds)。"
 exit = 42
 golden = true
+
+[[guest]]
+name = "maxmenu"
+about = "最大化したウィンドウのメニューの行の項目を押す (`guest/maxmenu.c`、Castle of the Winds)。"
+exit = 42
+golden = true
+codepage = 1252
+undrawn_menus = true
 
 [[guest]]
 name = "showkids"
