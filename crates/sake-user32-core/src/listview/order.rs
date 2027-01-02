@@ -39,6 +39,19 @@ impl Order {
         self.0.insert(at, column);
     }
 
+    /// 列 `column` を除き、後の番号を一つ減らす。
+    ///
+    /// # 契約
+    /// - 後: 残りの順はそのままで、並びは並べ替えのまま @test(a_removed_column_leaves_a_permutation)
+    pub fn remove(&mut self, column: u32) {
+        self.0.retain(|&other| other != column);
+        for other in &mut self.0 {
+            if *other > column {
+                *other = other.saturating_sub(1);
+            }
+        }
+    }
+
     /// 列の数と同じ長さの並べ替え `wanted` に置き換えて真。長さが違えば何も変えず偽。並べ替えでない並びは `None`。
     ///
     /// # 契約
@@ -91,6 +104,22 @@ mod tests {
                 prop_assert_eq!(order.columns().get(at), Some(&column));
                 prop_assert!(order.leads_with_the_first() == (order.columns().first() == Some(&0)));
             }
+        }
+
+        /// 除いた後も並べ替えで、残りの前後は変わらない。
+        #[test]
+        fn a_removed_column_leaves_a_permutation(count in 1u32..6, removed in 0u32..6, positions in prop::collection::vec(0u32..6, 6)) {
+            let mut order = Order::default();
+            for (column, position) in (0..count).zip(positions) {
+                order.add(Added { column, position: Some(position) });
+            }
+            let removed = removed.min(count.saturating_sub(1));
+            let kept: Vec<u32> = order.columns().iter().filter(|&&column| column != removed).map(|&column| if column > removed { column.saturating_sub(1) } else { column }).collect();
+            order.remove(removed);
+            prop_assert_eq!(order.columns(), &kept[..]);
+            let mut sorted = kept;
+            sorted.sort_unstable();
+            prop_assert_eq!(sorted, (0..count.saturating_sub(1)).collect::<Vec<_>>());
         }
 
         /// 同じ長さの並べ替えだけが置かれる。
