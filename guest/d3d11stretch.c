@@ -3,6 +3,7 @@
 #include "d3d11.h"
 #include "gdi.h"
 
+IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT HDC WINAPI GetDC(HWND hwnd);
 IMPORT int WINAPI ReleaseDC(HWND hwnd, HDC dc);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
@@ -28,7 +29,8 @@ static void try(DWORD effect, DWORD wide, DWORD high, DWORD across, DWORD down, 
     HWND window;
     HDC dc;
     DWORD x, y;
-    window = CreateWindowExA(0x8, "stretch", "", 0x90000000u, 0, 0, across, down, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    window = CreateWindowExA(0x8, "stretch", "", 0x80000000u, 0, 0, across, down, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    ShowWindow(window, 5);
     words[0] = wide;
     words[1] = high;
     words[4] = 28;

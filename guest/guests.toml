@@ -19127,6 +19127,7 @@ golden = true
 [[guest]]
 name = "d3d11stretch"
 about = "Direct3D 11 の伸ばして出す Present"
+golden = true
 
 [[guest]]
 name = "d3d11cube"
