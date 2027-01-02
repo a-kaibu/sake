@@ -38,7 +38,7 @@ proptest! {
             prop_assert!(queue.shown(0) >= before.max(now));
             prop_assert_eq!(queue.shown(1), before);
             if interval != 0 {
-                prop_assert_eq!(queue.shown(0) % PERIOD.get(), 0);
+                prop_assert_eq!(queue.shown(0) % PERIOD, 0);
                 prop_assert!(queue.shown(0) > now);
             }
             prop_assert!(queue.shown(depth) <= queue.shown(0));
