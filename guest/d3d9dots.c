@@ -6,7 +6,7 @@
 
 #define CX 32u
 #define CY 16u
-#define LIMIT 96u
+#define LIMIT 512u
 
 static void dump(const char *name) {
     static DWORD places[LIMIT], colors[LIMIT];
@@ -62,6 +62,45 @@ static void points(void) {
     }
 }
 
+/* 描画の状態 `index` を単精度の値 `value` にする。 */
+static void real_state(DWORD index, float value) {
+    union {
+        float f;
+        DWORD d;
+    } wide;
+    wide.f = value;
+    render_state(index, wide.d);
+}
+
+/* 1 と 1.25 の間の大きさ、大きい大きさ、大きさの下限 (155) と上限 (166)。番号は 200 から。 */
+static void bounds(void) {
+    static const float NEAR_ONE[] = {1.0078125f, 1.125f};
+    static const float LARGE[] = {7.5f, 64.0f, 100.0f};
+    DWORD size, at, number = 200;
+    for (size = 0; size < 2; size++) {
+        dot(number++, -0.4f, 8.0f, NEAR_ONE[size]);
+        dot(number++, 8.0f, -0.25f, NEAR_ONE[size]);
+        dot(number++, 10.5f, 8.0f, NEAR_ONE[size]);
+    }
+    for (size = 0; size < 3; size++) {
+        static const float AT[] = {10.25f, -3.0f, 45.0f};
+        for (at = 0; at < 3; at++) {
+            dot(number++, AT[at], 8.0f, LARGE[size]);
+        }
+    }
+    real_state(155, 3.0f);
+    dot(number++, -0.4f, 8.0f, 1.0f);
+    dot(number++, 10.25f, 8.0f, 1.0f);
+    real_state(155, 0.0f);
+    dot(number++, 10.25f, 8.0f, 0.25f);
+    dot(number++, -0.4f, 8.0f, 0.25f);
+    dot(number++, 10.25f, 8.0f, 0.0f);
+    real_state(155, 1.0f);
+    real_state(166, 2.0f);
+    dot(number++, 10.25f, 8.0f, 5.0f);
+    real_state(166, 64.0f);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d9dots: start\r\n");
@@ -70,6 +109,7 @@ void entry(void) {
     render_state(137, 0);
     render_state(22, 1);
     points();
+    bounds();
     close_device();
     put("d3d9dots: end\r\n");
     ExitProcess(42);
