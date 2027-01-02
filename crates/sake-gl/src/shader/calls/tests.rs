@@ -52,6 +52,9 @@ impl Host {
 }
 
 proptest! {
+    // 場合は二つだけで、一つずつがシェーダーの翻訳を含んで重い。
+    #![proptest_config(ProptestConfig::with_cases(16))]
+
     /// 付けたシェーダーと使っているプログラムは、消すように言っても残り、外すかやめると消える。
     #[test]
     fn what_is_in_use_outlives_deletion(first_shaders in any::<bool>()) {
@@ -79,7 +82,9 @@ proptest! {
         prop_assert_eq!(is_shader(host.glsl(), (GlEnum(fragment),)).unwrap().value, 1);
         prop_assert_eq!(host.context.ask_error(), None);
     }
+}
 
+proptest! {
     /// ソースは、間に入る長さの上限で切って、終わりの 0 を付けて写す。
     #[test]
     fn sources_are_copied_within_the_room(room in 0i32..64) {

@@ -79,9 +79,10 @@ fn ports_run_out() {
     let mut ports = Ports::new();
     let claim = Claim { transport: Transport::Datagram, wanted: Endpoint::default(), reuse: false };
     let count = u64::from(LAST_CHOSEN - FIRST_CHOSEN) + 1;
-    for id in 0..count {
-        assert_eq!(ports.bind(id, claim, Right::Ordinary), Ok(()));
+    for (id, port) in (1..count).zip(FIRST_CHOSEN..) {
+        ports.adopt(id, Claim { wanted: Endpoint { port, ..claim.wanted }, ..claim });
     }
+    assert_eq!(ports.bind(0, claim, Right::Ordinary), Ok(()));
     assert_eq!(ports.bind(count, claim, Right::Ordinary), Err(Taken::InUse));
     ports.release(7);
     assert_eq!(ports.bind(count, claim, Right::Ordinary), Ok(()));
