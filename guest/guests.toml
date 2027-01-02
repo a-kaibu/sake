@@ -19049,6 +19049,11 @@ about = "Direct3D 11 の番号のバッファから描く帯と切れ目の番�
 golden = true
 
 [[guest]]
+name = "d3d11vsync"
+about = "Direct3D 11 の Present が垂直の帰線を待つこと"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
