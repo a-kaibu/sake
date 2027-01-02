@@ -13,13 +13,10 @@ IMPORT BOOL WINAPI SymGetSearchPathW(HANDLE process, WCHAR *path, DWORD length);
 IMPORT BOOL WINAPI SymSetSearchPath(HANDLE process, const char *path);
 IMPORT BOOL WINAPI SymSetSearchPathW(HANDLE process, const WCHAR *path);
 IMPORT HANDLE WINAPI GetCurrentProcess(void);
-IMPORT DWORD WINAPI GetCurrentDirectoryA(DWORD length, char *path);
 IMPORT BOOL WINAPI SetEnvironmentVariableA(LPCSTR name, LPCSTR value);
 IMPORT DWORD WINAPI GetLastError(void);
 IMPORT void WINAPI SetLastError(DWORD error);
 
-static char cwd[600];
-static DWORD cwd_length;
 
 static void number(const char *name, DWORD value) {
     put(" ");
@@ -36,22 +33,6 @@ static void answered(const char *label, DWORD answer) {
     put("\r\n");
 }
 
-/* 道の中の現在のディレクトリは <cwd> と書く。 */
-static void path_text(const char *text) {
-    char one[2] = {0, 0};
-    DWORD i = 0, j;
-    while (text[i]) {
-        for (j = 0; j < cwd_length && text[i + j] == cwd[j]; j++) {}
-        if (cwd_length && j == cwd_length) {
-            put("<cwd>");
-            i += j;
-            continue;
-        }
-        one[0] = text[i++];
-        put(one);
-    }
-}
-
 static char narrow[700];
 static WCHAR wide[700];
 
@@ -64,7 +45,7 @@ static void shown(const char *label) {
     ok = SymGetSearchPath(process, narrow, 600);
     answered(label, (DWORD)ok);
     put(" a=[");
-    path_text(narrow);
+    put(narrow);
     put("]\r\n");
     for (i = 0; i < 700; i++) wide[i] = 0;
     SetLastError(0xdeadbeef);
@@ -73,7 +54,7 @@ static void shown(const char *label) {
     narrow[i] = 0;
     answered(" wide", (DWORD)ok);
     put(" w=[");
-    path_text(narrow);
+    put(narrow);
     put("]\r\n");
 }
 
@@ -126,7 +107,6 @@ void entry(void) {
     static const WCHAR two[] = {'C', ':', '\\', 'o', 'n', 'e', ';', 't', 'w', 'o', 0};
     static const WCHAR empty[] = {0};
     out = GetStdHandle((DWORD)-11);
-    cwd_length = GetCurrentDirectoryA(600, cwd);
     SetEnvironmentVariableA("_NT_SYMBOL_PATH", 0);
     SetEnvironmentVariableA("_NT_ALTERNATE_SYMBOL_PATH", 0);
     shown("unopened");

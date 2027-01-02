@@ -1,7 +1,11 @@
 use proptest::prelude::*;
+use sake_kernel32_core::codepage::CodePage;
+use sake_kernel32_core::files::names::{NameKind, NamePage};
 use sake_winapi::alloc::SoleHeap;
 
 use super::*;
+use crate::search::{sym_cleanup, sym_initialize};
+use sake_winapi::guest::Va;
 
 /// 0x1000 から 0x1FFF に一つだけ像がある。
 #[derive(Default)]
@@ -30,6 +34,15 @@ impl Debugging for &mut Fake {
     fn symbol_file(&mut self, _base: u32, _pdb: &[u8], _search: &[u8]) -> Result<bool, Halt> {
         Ok(false)
     }
+
+    fn names(&mut self) -> NamePage {
+        NamePage { region: CodePage::Western, kind: NameKind::default() }
+    }
+
+    fn environment(&mut self, _name: &[u8]) -> Result<Option<Vec<u8>>, Halt> {
+        Ok(None)
+    }
+
 }
 
 /// 操作。
@@ -61,7 +74,8 @@ proptest! {
             match step {
                 Step::Init(invade) => {
                     let answer = sym_initialize(&mut state, (me, Va::new(0), Flags(invade))).unwrap();
-                    prop_assert_eq!((answer.value, answer.error), if open.is_none() { (1, Some(WinError::SUCCESS)) } else { (0, Some(WinError::INVALID_PARAMETER)) });
+                    let first = if invade == 0 { WinError::ENVVAR_NOT_FOUND } else { WinError::SUCCESS };
+                    prop_assert_eq!((answer.value, answer.error), if open.is_none() { (1, Some(first)) } else { (0, Some(WinError::INVALID_PARAMETER)) });
                     open.get_or_insert(invade != 0);
                 }
                 Step::Cleanup => {
