@@ -12,6 +12,7 @@ use crate::fixed3d::vertex::Values;
 const DIFFUSE: u32 = 0;
 const CURRENT: u32 = 1;
 const TEXTURE: u32 = 2;
+const FACTOR: u32 = 3;
 /// D3DTOP の番号。
 const DISABLE: u32 = 1;
 const SELECT_FIRST: u32 = 2;
@@ -27,7 +28,8 @@ proptest! {
         textured in any::<bool>(),
         alpha in 0..3,
         texel_only in any::<bool>(),
-        selected in prop::array::uniform2(prop::sample::select(vec![DIFFUSE, CURRENT])),
+        selected in prop::array::uniform2(prop::sample::select(vec![DIFFUSE, CURRENT, FACTOR])),
+        factor in prop::array::uniform4(0.0f32..1.0),
     ) {
         let level = Level { width: 2, height: 2, pitch: 8, texels: &texels };
         let texture = Texture { level, smaller: Vec::new(), format: Format::of(21).unwrap(), palette: &[], address: [Address::Wrap; 2], border: 0, filter: Filter::Linear, mips: None, body: Body::Flat, subtexel: Generation::Eight, key: None };
@@ -46,7 +48,7 @@ proptest! {
             let [color, own] = selected;
             *first = stage((SELECT_FIRST, [CURRENT, color, CURRENT]), (SELECT_FIRST, [CURRENT, own, CURRENT]), None);
         }
-        let chain = Chain::new(&stages, [0.0; 4], false, false);
+        let chain = Chain::new(&stages, factor, false, false);
         let [u, v] = at;
         let [red, green, blue, opacity] = diffuse;
         let input = Even(Values::new((0.0, 1.0), 1.0, ([red, green, blue, opacity], [0.0; 4]), [[u, v, 1.0, 0.0, 1.0]; STAGES]));

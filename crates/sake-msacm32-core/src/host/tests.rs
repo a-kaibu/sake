@@ -1,5 +1,6 @@
 //! 管理の値の計算の性質。
 
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 
 use super::{Block, Counts, DONE, Formats, Installed, Layout, Object, Offset, PREPARED, Serial, Status, add_kind, addable, local_part};
@@ -23,8 +24,8 @@ proptest! {
     #[test]
     fn a_wide_layout_counts_each_letter_twice(head in 0..10_000u32, letters in 0..10_000u32) {
         let layout = Layout { head, letters };
-        prop_assert_eq!(layout.full(false), head.saturating_add(letters));
-        prop_assert_eq!(layout.full(true), head.saturating_add(letters.saturating_mul(2)));
+        prop_assert_eq!(layout.full(Encoding::Ansi), head.saturating_add(letters));
+        prop_assert_eq!(layout.full(Encoding::Wide), head.saturating_add(letters.saturating_mul(2)));
     }
 
     #[test]

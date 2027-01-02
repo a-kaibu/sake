@@ -8,6 +8,8 @@ use super::timers::Timebase;
 pub(super) const TIMEOUT: u8 = 11;
 /// `IORING_OP_TIMEOUT_REMOVE`。
 pub(super) const REMOVE: u8 = 12;
+/// `IORING_OP_LINK_TIMEOUT`。
+pub const LINK_TIMEOUT: u8 = 15;
 /// `IORING_TIMEOUT_ABS`。
 const ABSOLUTE: u32 = 1;
 /// `IORING_TIMEOUT_UPDATE`。
@@ -38,6 +40,17 @@ pub struct TimeoutRequest {
     pub expiry_succeeds: bool,
     /// 時刻が来るたびに答えを置いて待ち続ける (`IORING_TIMEOUT_MULTISHOT`)。`count` はその回数で、0 なら限りなし。
     pub repeating: bool,
+}
+
+/// 連結の時間切れの要求。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LinkRequest {
+    /// `struct __kernel_timespec` の番地。
+    pub address: u64,
+    /// 時計。
+    pub clock: Timebase,
+    /// 時刻が、時計の指す時刻か。
+    pub absolute: bool,
 }
 
 /// 時刻の付け直し。
@@ -79,6 +92,17 @@ pub(super) const fn timeout(entry: &Entry) -> Result<Operation, Unprepared> {
         expiry_succeeds: flags & EXPIRY_SUCCEEDS != 0,
         repeating: flags & MULTISHOT != 0,
     }))
+}
+
+/// 連結の時間切れの欄を確かめる。時間切れと同じで、数は指せない。成功にする指定と繰り返す指定は受け付け、使わない。
+pub(super) const fn linked(entry: &Entry) -> Result<Operation, Unprepared> {
+    if entry.offset != 0 {
+        return Err(Unprepared::Invalid);
+    }
+    match timeout(entry) {
+        Ok(Operation::Timeout(TimeoutRequest { address, clock, absolute, .. })) => Ok(Operation::LinkTimeout(LinkRequest { address, clock, absolute })),
+        other => other,
+    }
 }
 
 /// 時間切れを取り消すか付け直す要求の欄を確かめる。`fixed` は `IOSQE_FIXED_FILE`。

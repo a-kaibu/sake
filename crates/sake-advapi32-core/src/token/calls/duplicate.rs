@@ -60,7 +60,7 @@ pub fn duplicate_token(mut tokens: Tokens<'_>, (from, level, out): (Handle, Info
 /// 上の拒むもの。
 pub fn duplicate_token_ex(mut tokens: Tokens<'_>, (from, access, attributes, level, kind, out): (Handle, AccessMask, SecurityIn, InfoClass, InfoClass, HandleOut)) -> Result<Answer, Halt> {
     if !attributes.is_null() {
-        let fields = AttributeFields::of(attributes.at().get(), attributes.width() == Word::Wide);
+        let fields = AttributeFields::of(attributes.at().get(), attributes.width());
         tokens.guest.read::<4>(Va::new(fields.inherit))?;
         let descriptor = Va::new(fields.descriptor);
         let given = match attributes.width() {

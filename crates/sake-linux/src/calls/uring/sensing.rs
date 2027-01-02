@@ -62,7 +62,7 @@ pub(crate) fn settle<R: Region, S: Store, I: Input>(rings: &mut Rings, (space, d
     let mut progressed = false;
     for (number, instance) in rings.instances_mut() {
         let before = instance.timers.ended();
-        instance.expire(&mut Window { space: &mut *space, number }, now)?;
+        progressed |= instance.expire((&mut Window { space: &mut *space, number }, &mut *disk), now)?;
         instance.flush_posts(&mut Window { space: &mut *space, number })?;
         progressed |= instance.timers.ended() != before;
     }

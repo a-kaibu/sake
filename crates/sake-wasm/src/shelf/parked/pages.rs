@@ -12,11 +12,24 @@ use smallvec::SmallVec;
 use crate::abi::{Span, Spans};
 
 /// 一頁のバイト数。
-const PAGE_LEN: usize = 1 << sake_guestmem::PAGE_BITS;
+pub(crate) const PAGE_LEN: usize = 1 << sake_guestmem::PAGE_BITS;
 
 /// ブロックが占める頁の内容。ほとんどのブロックは二頁までに収まるので、その分は自分で持つ。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Image(SmallVec<[Arc<[u8]>; 2]>);
+
+impl Image {
+    /// 占める頁の内容 (番地の順)。
+    pub(crate) fn pages(&self) -> &[Arc<[u8]>] {
+        &self.0
+    }
+
+    /// # 契約
+    /// - 後: 占める頁の内容が `pages` の順の内容 @test(saved_blocks_are_not_translated_again)
+    pub(crate) fn of(pages: impl IntoIterator<Item = Arc<[u8]>>) -> Image {
+        Image(pages.into_iter().collect())
+    }
+}
 
 /// 読んだ頁の内容。
 pub(crate) struct Pages<P> {

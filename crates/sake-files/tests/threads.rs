@@ -3,12 +3,13 @@
 mod common;
 
 use common::SYSTEM;
+use sake_files::Links;
 use proptest::prelude::*;
 use sake_files::store::InMemory;
 use sake_files::{Files, Path, Process};
 
 fn stands(files: &mut Files<InMemory>, path: &str) -> bool {
-    files.stat(Path::here(path.as_bytes()), false).is_ok()
+    files.stat(Path::here(path.as_bytes()), Links::Keep).is_ok()
 }
 
 proptest! {

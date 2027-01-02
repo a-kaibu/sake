@@ -9,7 +9,6 @@ use sake_num::{Absent, OrAbsent as _, guid};
 use sake_save::Save;
 use sake_winapi::step::Halt;
 
-use crate::cases::WindowscodecsCase;
 use crate::format::{common, guid_of};
 
 use super::asking::mismatched;
@@ -102,12 +101,12 @@ impl Kind {
         }
     }
 
-    /// 書き手に渡せる画素の並び。CMYK は書き手が持たない。
-    const fn pixels(self) -> Option<Pixels> {
+    /// 書き手に渡す画素の並び。
+    const fn pixels(self) -> Pixels {
         match self {
-            Kind::Gray8 => Some(Pixels::Gray),
-            Kind::Bgr24 => Some(Pixels::Bgr),
-            Kind::Cmyk32 => None,
+            Kind::Gray8 => Pixels::Gray,
+            Kind::Bgr24 => Pixels::Bgr,
+            Kind::Cmyk32 => Pixels::Cmyk,
         }
     }
 }
@@ -115,17 +114,16 @@ impl Kind {
 /// `draft` の形式 `kind` の JPEG に、詰めた行 `rows` を足し、書き出せるようになったファイルのバイトを返す。
 ///
 /// # 契約
-/// - 拒む: CMYK の行は `UnmeasuredEncoder` で止まる
 /// - 後: 返すのは [`Writer::rows`] の答え @test(sake::guests wicencjpg::the_default_host_matches_windows)
+///   @test(sake::guests wicenccmyk::the_default_host_matches_windows)
 /// - 失敗: 何も変えないのは止まるときだけ
 pub(super) fn fed(draft: &mut Draft, kind: Kind, rows: &[u8]) -> Result<Vec<u8>, Halt> {
-    let Some(pixels) = kind.pixels() else { return Err(Halt::Refused(WindowscodecsCase::UnmeasuredEncoder.into())) };
     if draft.writer.is_none() {
         let Size { width, height } = draft.size.ok_or_else(mismatched)?;
         let [x, y] = draft.density.absent(Absent::Unset, [0, 0]).map(u16::try_from);
         let (Ok(x), Ok(y)) = (x, y) else { return Err(mismatched()) };
         let jfif = (!draft.settings.bare).then_some([x, y]);
-        let header = Header { width, height, pixels, jfif, quality: draft.settings.quality, sampling: draft.settings.sampling };
+        let header = Header { width, height, pixels: kind.pixels(), jfif, quality: draft.settings.quality, sampling: draft.settings.sampling };
         draft.writer = Some(Coder::Jpeg(Box::new(Writer::new(&header).ok_or_else(mismatched)?)));
     }
     let Some(Coder::Jpeg(writer)) = &mut draft.writer else { return Err(mismatched()) };

@@ -10,13 +10,15 @@
 //!
 //! つながった流れの規則は [`stream`]、UDP の規則は [`datagram`]、機械の外との通信は [`outside`]、名前を引く規則は [`resolve`] にある。
 
-use sake_ordered::BTreeMap;
+use sake_ordered::{BTreeMap, BTreeSet};
 use sake_save::Save;
 
 use crate::inet::streams::Streams;
 use crate::inet::{Claim, Endpoint, Ports, Right, Stack, Taken, Transport};
 
 pub mod datagram;
+pub mod network;
+pub mod watching;
 pub mod outside;
 pub mod resolve;
 pub mod select;
@@ -114,6 +116,16 @@ pub struct Machine<O: Ord> {
     numbers: BTreeMap<O, u64>,
     /// 次の番号。
     next: u64,
+    /// ソケットごとの network event の記録。
+    records: BTreeMap<u64, network::Record>,
+    /// `WSAEventSelect` を呼んだ UDP のソケット (いつでも書ける)。
+    datagrams: BTreeSet<u64>,
+    /// 断られる時刻のタイマを頼んだソケットと、そのタイマ。
+    alarms: BTreeMap<u64, Option<kome::TimerId>>,
+    /// kome の持ち主に頼むこと。
+    effects: Vec<watching::Effect>,
+    /// 最後に記録を進めた時刻 (ナノ秒)。
+    clock: u64,
 }
 
 impl<O: Ord> Default for Machine<O> {
@@ -129,6 +141,11 @@ impl<O: Ord> Default for Machine<O> {
             outside: outside::Outside::default(),
             numbers: BTreeMap::new(),
             next: 0,
+            records: BTreeMap::new(),
+            datagrams: BTreeSet::new(),
+            alarms: BTreeMap::new(),
+            effects: Vec::new(),
+            clock: 0,
         }
     }
 }
@@ -189,6 +206,7 @@ impl<O: Copy + Ord> Machine<O> {
     /// - 後: 番地と port は次のソケットが持てる @test(sake-net-core winsock::stream::tests::a_closed_listener_resets_what_waits)
     pub fn close(&mut self, owner: O) {
         let Some(number) = self.numbers.remove(&owner) else { return };
+        self.event_closed(number);
         if let Some(queue) = self.queues.remove(&number) {
             for end in queue.into_waiting() {
                 self.streams.abort(end);

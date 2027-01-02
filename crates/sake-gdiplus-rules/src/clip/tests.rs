@@ -1,3 +1,4 @@
+use sake_geom::FillRule;
 use super::{Area, Block, Combine, covering, path, surface};
 use crate::Point;
 use proptest::prelude::*;
@@ -27,7 +28,7 @@ proptest! {
         let at = |x: i32, y: i32| Point { x: Real::from_int(x), y: Real::from_int(y) };
         let (right, bottom) = (left.saturating_add(width), top.saturating_add(height));
         let nodes = [(at(left, top), 0), (at(right, top), 1), (at(right, bottom), 1), (at(left, bottom), 0x81)];
-        let found = path::covered(&nodes, true);
+        let found = path::covered(&nodes, FillRule::Alternate);
         prop_assert_eq!(found.and_then(|area| area.bounds()), Some(Block { left, top, right, bottom }));
     }
 

@@ -2,7 +2,7 @@
 
 use crate::signal::Signal;
 use crate::signals::Cause;
-use super::{Event, Rewritten};
+use super::{Happening, Rewritten};
 
 /// `si_code`: 追われている子が止まった (CLD_TRAPPED)。
 const CHILD_TRAPPED: u32 = 4;
@@ -50,8 +50,8 @@ pub enum Stop {
     Group(Signal),
     /// PTRACE_SEIZE で追っている相手の PTRACE_EVENT_STOP。止めるシグナルならグループの停止、SIGTRAP なら割り込み。
     Event(Signal),
-    /// 子の作成や新しいプログラムの知らせ。後ろは子の番号か、替わる前の番号。
-    Happened(Event, u32),
+    /// 子の作成や新しいプログラムなどの知らせ。
+    Happened(Happening),
 }
 
 /// 再開のときに、注ぎ込むシグナルをどうするか。
@@ -83,7 +83,7 @@ impl Stop {
     const fn event(self) -> u32 {
         match self {
             Stop::Event(_) => EVENT_STOP,
-            Stop::Happened(event, _) => event.number(),
+            Stop::Happened(happening) => happening.event().number(),
             Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Group(_) => 0,
         }
     }
@@ -131,7 +131,7 @@ impl Stop {
     #[must_use]
     pub const fn filtered(self) -> Option<u32> {
         match self {
-            Stop::Happened(Event::Seccomp, data) => Some(data),
+            Stop::Happened(Happening::Seccomp(data)) => Some(data),
             Stop::Happened(..) | Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) => None,
         }
     }
@@ -145,7 +145,7 @@ impl Stop {
         match self {
             Stop::Entry => 1,
             Stop::Exit => 2,
-            Stop::Happened(_, id) => u64::from(id),
+            Stop::Happened(happening) => u64::from(happening.message()),
             Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) => 0,
         }
     }

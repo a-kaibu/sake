@@ -19,6 +19,7 @@ mod lints;
 mod manifest;
 mod marks;
 mod orphans;
+mod proof_lists;
 mod public;
 mod purity;
 mod swaps;
@@ -59,6 +60,7 @@ pub const RULES: &[Rule] = &[
     Rule { id: "public-repository", about: "公開のリポジトリに、利用者のフォルダ・測った機械の番号・ログの伏せ字・実行ファイルと書庫を置かない", check: public::public_repository },
     Rule { id: "guest-overrun", about: "ゲストの記録に、源が WIC の場所を超えて書く呼び出しが無い", check: guest_overrun::guest_overrun },
     Rule { id: "guest-pixel-scans", about: "ゲストは、絵の全体を一画素ずつの呼び出しで読まない", check: guest_reads::guest_pixel_scans },
+    Rule { id: "proof-status-lists", about: "証明は、状態の番号を並べて場合分けしない", check: proof_lists::proof_status_lists },
     Rule { id: "guest-handle-bits", about: "ゲストは、起動ごとに変わるハンドルの値の上の位を出さない", check: guest_handles::guest_handle_bits },
     Rule { id: "orphan-sources", about: "src の下の .rs はどれかの mod から宣言する", check: orphans::orphan_sources },
     Rule { id: "listed-once", about: "x64 のゲストのソースの一覧は同じソースを二度並べない", check: listed::listed_once },

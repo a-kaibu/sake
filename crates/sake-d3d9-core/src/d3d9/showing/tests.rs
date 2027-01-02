@@ -6,7 +6,7 @@ use super::*;
 use crate::d3d9::chain::{Backs, Chain, Flip};
 use crate::d3d9::present::Present as Settled;
 use crate::d3d9::surface::Shape;
-use crate::d3d9::world::{DEVICE, World};
+use crate::d3d9::world::{AT, DEVICE, World};
 use crate::d3d9::calling::device_mut;
 
 const CHAIN: u32 = 41;
@@ -48,7 +48,8 @@ fn nothing() -> Request {
 }
 
 fn show_of(world: &mut World, request: Request) -> Result<Step<Face, u32>, Halt> {
-    show(Presenting { objects: &mut world.objects, windows: &Windows::default() }, CHAIN, request)
+    let guest = Guest::sole(&mut world.env);
+    show(Presenting { objects: &mut world.objects, windows: &Windows::default(), guest }, CHAIN, request)
 }
 
 proptest! {
@@ -81,12 +82,31 @@ proptest! {
     }
 
     #[test]
-    fn only_a_fitting_back_buffer_is_shown(width in 3u32..6, part in 0u32..2) {
+    fn only_a_plain_fitting_present_replaces_the_window(width in 3u32..6, part in 0u32..2) {
         let hosted = Image::hosted(Shape { format: 22, usage: 1, pool: 0, width: 4, height: 4, depth: 1 }).expect("面");
-        prop_assert_eq!(shown(&hosted, (width, 4)).is_ok(), width == 4);
-        let mut world = world(if part == 0 { 1 } else { FLIP }, false);
-        let request = Request { source: Va::new(part), ..nothing() };
-        let case = if part == 0 { D3d9Case::WindowMissing } else { D3d9Case::PresentPart };
+        let presented = Presented { source: (part == 1).then_some([0, 0, 2, 2]), target: None, surface: Size { width: 4, height: 4 }, client: Size { width, height: 4 } };
+        let whole = matches!(picture(&hosted, presented, Covered::All).expect("面"), Some(Picture::Whole(_)));
+        prop_assert_eq!(whole, width == 4 && part == 0);
+    }
+
+    #[test]
+    fn a_flipping_chain_is_refused(part in any::<bool>(), later in any::<bool>()) {
+        let mut world = world(if part { 1 } else { FLIP }, later);
+        let request = Request { source: Va::new(u32::from(part)), ..nothing() };
+        let case = if !part || later { D3d9Case::PresentPart } else { D3d9Case::UnreadableArgs };
         prop_assert!(matches!(show_of(&mut world, request), Err(halt) if halt == refused(case)));
+    }
+
+    #[test]
+    fn regions_are_read_whole(rects in proptest::collection::vec(any::<[i32; 4]>(), 0..4), size in 31u32..34) {
+        let mut words = vec![size, 1, u32::try_from(rects.len()).expect("数"), 0, 0, 0, 0, 0];
+        words.extend(rects.iter().flatten().map(|side| side.cast_unsigned()));
+        let mut world = World::with([]);
+        world.put(AT, &words);
+        let got = region(&mut Guest::sole(&mut world.env), Va::new(AT));
+        match got {
+            Ok(covered) => prop_assert_eq!((size, covered), (32, Covered::Within(rects))),
+            Err(halt) => prop_assert_eq!((size != 32, halt), (true, refused(D3d9Case::PresentRegion))),
+        }
     }
 }

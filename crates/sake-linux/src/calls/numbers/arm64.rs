@@ -6,6 +6,7 @@ use crate::calls::{Call, MessageCall, NotifyCall, RingCall, SegmentCall, Semapho
 use crate::calls::time::Shape;
 use crate::calls::timer::TimerCall;
 use sake_linux_core::privileged::Privileged;
+use sake_linux_core::userns::table::Side;
 use super::FileCall;
 
 impl FileCall {
@@ -195,6 +196,8 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         135 => Call::SignalMask,
         144 => Call::SetGroup,
         146 => Call::SetUser,
+        151 => Call::FileOwner(Side::User),
+        152 => Call::FileOwner(Side::Group),
         158 => Call::Groups,
         159 => Call::SetGroups,
         160 => Call::Name,

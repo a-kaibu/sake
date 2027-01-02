@@ -55,8 +55,8 @@ fn region(table: &mut dyn Table, dc: Hdc) -> Result<Result<Held, Answer>, Halt> 
         Ok(path) => path,
         Err(answer) => return Ok(Err(answer)),
     };
-    let winding = current(table, dc)?.attributes.polyfill() == 2;
-    Ok(path.loops().map(|loops| loops.region(winding)).ok_or(Answer::new(FALSE)))
+    let rule = current(table, dc)?.attributes.fill_rule();
+    Ok(path.loops().map(|loops| loops.region(rule)).ok_or(Answer::new(FALSE)))
 }
 
 /// `PathToRegion`: パスの輪郭を閉じた中の、装置の座標の領域を作り、パスを捨てる。作れなければ 0。

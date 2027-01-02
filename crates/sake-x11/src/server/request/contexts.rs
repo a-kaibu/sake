@@ -1,5 +1,6 @@
 //! GC の要求。
 
+use sake_geom::FillRule;
 use sake_num::Clamped as _;
 use sake_geom::{Point, Rect};
 use crate::region::Region;
@@ -47,8 +48,7 @@ impl Server {
                     context.line.join = value;
                 }
                 9 => {
-                    at_most(value, 1)?;
-                    context.winding = value == 1;
+                    context.rule = FillRule::numbered(value).ok_or(Fail::Error(Code::Value, value))?;
                 }
                 // arc-mode と graphics-exposures は二つに一つ。
                 22 => {
@@ -114,7 +114,7 @@ impl Server {
         let list = values(fields, chosen, COMPONENTS)?;
         self.fresh(client, id)?;
         let (_, depth) = self.paintable(drawable)?;
-        let context = self.components(Context { depth, function: Function::Copy, font: None, clip_origin: Point { x: 0, y: 0 }, clip: None, paint: Paint::default(), line: Line::default(), dashes: Dashes::default(), winding: false, pie: true }, &list, 55)?;
+        let context = self.components(Context { depth, function: Function::Copy, font: None, clip_origin: Point { x: 0, y: 0 }, clip: None, paint: Paint::default(), line: Line::default(), dashes: Dashes::default(), rule: FillRule::Alternate, pie: true }, &list, 55)?;
         self.resources.insert(id, Resource::Context(context));
         Ok(())
     }

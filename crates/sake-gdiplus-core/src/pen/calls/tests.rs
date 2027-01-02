@@ -1,5 +1,6 @@
 //! ペンを作る・消す性質。単位の受け付けは `sake-gdiplus-rules` が確かめる。
 
+use sake_winapi::portable::HandleOut;
 use proptest::prelude::*;
 
 use super::dash::*;
@@ -34,11 +35,11 @@ proptest! {
     fn a_pen_of_a_solid_brush_is_a_pen_of_its_color(color: u32, width: u32, unit in 0_u32..8) {
         let width = Real::from_bits(width);
         let mut world = World { made: 0, pens: BTreeMap::new(), brushes: BTreeMap::from([(9, Brush::Solid { color })]), memory: Mapped::new(&[7; PLACES]) };
-        let made = create_pen_from_brush(world.state(true), (GpBrush(9), width, EnumNumber(unit), Va::new(BASE)));
+        let made = create_pen_from_brush(world.state(true), (GpBrush(9), width, EnumNumber(unit), HandleOut::narrow(Va::new(BASE))));
         let expected = Pen::of(Spec { color, width, unit });
         prop_assert_eq!(made, Ok(status(if expected.is_some() { Status::Ok } else { Status::InvalidParameter })));
         prop_assert_eq!(world.pens.values().next().map(|pen| (pen.color(), pen.unit())), expected.map(|pen| (pen.color(), pen.unit())));
-        prop_assert_eq!(create_pen_from_brush(world.state(true), (GpBrush(0), width, EnumNumber(unit), Va::new(BASE))), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(create_pen_from_brush(world.state(true), (GpBrush(0), width, EnumNumber(unit), HandleOut::narrow(Va::new(BASE)))), Ok(status(Status::InvalidParameter)));
     }
 
     #[test]
@@ -76,10 +77,10 @@ proptest! {
         let (pen, out) = (GpPen(1), Va::new(BASE));
         let ok = || Ok(status(Status::Ok));
         prop_assert_eq!(set_dash_style(world.state(true), (pen, EnumNumber(style))), ok());
-        prop_assert_eq!(set_dash_offset(world.state(true), (pen, EnumNumber(offset))), ok());
+        prop_assert_eq!(set_dash_offset(world.state(true), (pen, Real::from_bits(offset))), ok());
         let mut dash = sake_gdiplus_rules::pen::dash::Dash::SOLID;
         dash.set_style(style);
-        dash.set_offset(offset);
+        dash.set_offset(Real::from_bits(offset));
         prop_assert_eq!(world.pens.get(&1).map(|found| found.dash.clone()), Some(dash));
         for (index, length) in lengths.iter().enumerate() {
             let at = u32::try_from(index).map_or(0, |index| BASE.saturating_add(index.saturating_mul(4)));
@@ -99,7 +100,7 @@ proptest! {
     #[test]
     fn a_pen_is_made_and_deleted(color: u32, width: u32, unit in 0_u32..8) {
         let width = Real::from_bits(width);
-        let arguments = |out: u32| (Color(color), width, EnumNumber(unit), Va::new(out));
+        let arguments = |out: u32| (Color(color), width, EnumNumber(unit), HandleOut::narrow(Va::new(out)));
         let mut world = World { made: 0, pens: BTreeMap::new(), brushes: BTreeMap::new(), memory: Mapped::new(&[7; PLACES]) };
         prop_assert_eq!(create_pen(world.state(false), arguments(BASE)), Ok(status(Status::NotInitialized)));
         prop_assert_eq!(create_pen(world.state(true), arguments(0)), Ok(status(Status::InvalidParameter)));
@@ -126,7 +127,7 @@ proptest! {
     fn a_pen_is_read_and_changed(color: u32, width: u32, unit in 0_u32..9, next: u32) {
         let width = Real::from_bits(width);
         let mut world = World { made: 0, pens: BTreeMap::new(), brushes: BTreeMap::new(), memory: Mapped::new(&[7; PLACES]) };
-        prop_assert_eq!(create_pen(world.state(true), (Color(1), Real::ONE, EnumNumber(0), Va::new(BASE))), Ok(status(Status::Ok)));
+        prop_assert_eq!(create_pen(world.state(true), (Color(1), Real::ONE, EnumNumber(0), HandleOut::narrow(Va::new(BASE)))), Ok(status(Status::Ok)));
         let pen = GpPen(world.memory.read(BASE).unwrap_or(0));
         prop_assert_eq!(set_pen_color(world.state(true), (pen, Color(color))), Ok(status(Status::Ok)));
         prop_assert_eq!(set_pen_width(world.state(true), (pen, width)), Ok(status(Status::Ok)));
@@ -142,12 +143,12 @@ proptest! {
             prop_assert_eq!(read(world.state(true), (GpPen(0), Va::new(out))), Ok(status(Status::InvalidParameter)));
             prop_assert_eq!(read(world.state(true), (pen, Va::new(0))), Ok(status(Status::InvalidParameter)));
         }
-        prop_assert_eq!(clone_pen(world.state(true), (pen, Va::new(out))), Ok(status(Status::Ok)));
+        prop_assert_eq!(clone_pen(world.state(true), (pen, HandleOut::narrow(Va::new(out)))), Ok(status(Status::Ok)));
         let copy = GpPen(world.memory.read(out).unwrap_or(0));
         prop_assert_ne!(copy.0, pen.0);
         prop_assert_eq!(set_pen_color(world.state(true), (pen, Color(next))), Ok(status(Status::Ok)));
         prop_assert_eq!(world.pens.get(&copy.0).map(Pen::color), Some(color));
-        prop_assert_eq!(clone_pen(world.state(true), (GpPen(0), Va::new(out))), Ok(status(Status::InvalidParameter)));
-        prop_assert_eq!(clone_pen(world.state(true), (pen, Va::new(0))), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(clone_pen(world.state(true), (GpPen(0), HandleOut::narrow(Va::new(out)))), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(clone_pen(world.state(true), (pen, HandleOut::narrow(Va::new(0)))), Ok(status(Status::InvalidParameter)));
     }
 }

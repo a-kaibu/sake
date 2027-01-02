@@ -1,13 +1,15 @@
 //! CREDENTIAL と CREDENTIAL_ATTRIBUTE の欄。番地の欄は、呼んだ側の番地の幅 (4 か 8 バイト) で置かれる。
 
+use sake_winapi::word::Word;
+
 /// `bytes` の `at` バイト目の DWORD。
 fn dword(bytes: &[u8], at: usize) -> Option<u32> {
     bytes.get(at..)?.first_chunk::<4>().map(|four| u32::from_le_bytes(*four))
 }
 
 /// `bytes` の `at` バイト目の番地。4 GiB より先は `None`。
-fn pointer(bytes: &[u8], at: usize, wide: bool) -> Option<u32> {
-    if wide {
+fn pointer(bytes: &[u8], at: usize, word: Word) -> Option<u32> {
+    if word.is_wide() {
         u32::try_from(u64::from_le_bytes(bytes.get(at..)?.first_chunk().copied()?)).ok()
     } else {
         dword(bytes, at)
@@ -48,21 +50,21 @@ impl Header {
     /// - 拒む: 足りないバイトと、4 GiB より先の番地は `None`
     /// - 後: 並べたブロックの欄がそのまま戻る @test(every_pointer_leads_to_its_content) @test(sake::guests x64credstore::the_default_host_matches_windows)
     #[must_use]
-    pub fn read(bytes: &[u8], wide: bool) -> Option<Self> {
+    pub fn read(bytes: &[u8], word: Word) -> Option<Self> {
         let [target, comment, size, blob, persist, count, list, alias, user] =
-            if wide { [8, 16, 32, 40, 48, 52, 56, 64, 72] } else { [8, 12, 24, 28, 32, 36, 40, 44, 48] };
+            if word.is_wide() { [8, 16, 32, 40, 48, 52, 56, 64, 72] } else { [8, 12, 24, 28, 32, 36, 40, 44, 48] };
         Some(Self {
             flags: dword(bytes, 0)?,
             kind: dword(bytes, 4)?,
-            target: pointer(bytes, target, wide)?,
-            comment: pointer(bytes, comment, wide)?,
+            target: pointer(bytes, target, word)?,
+            comment: pointer(bytes, comment, word)?,
             size: dword(bytes, size)?,
-            blob: pointer(bytes, blob, wide)?,
+            blob: pointer(bytes, blob, word)?,
             persist: dword(bytes, persist)?,
             count: dword(bytes, count)?,
-            list: pointer(bytes, list, wide)?,
-            alias: pointer(bytes, alias, wide)?,
-            user: pointer(bytes, user, wide)?,
+            list: pointer(bytes, list, word)?,
+            alias: pointer(bytes, alias, word)?,
+            user: pointer(bytes, user, word)?,
         })
     }
 }
@@ -87,8 +89,8 @@ impl Row {
     /// - 拒む: 足りないバイトと、4 GiB より先の番地は `None`
     /// - 後: 並べたブロックの欄がそのまま戻る @test(every_pointer_leads_to_its_content) @test(sake::guests x64credstore::the_default_host_matches_windows)
     #[must_use]
-    pub fn read(bytes: &[u8], wide: bool) -> Option<Self> {
-        let [flags, size, value] = if wide { [8, 12, 16] } else { [4, 8, 12] };
-        Some(Self { keyword: pointer(bytes, 0, wide)?, flags: dword(bytes, flags)?, size: dword(bytes, size)?, value: pointer(bytes, value, wide)? })
+    pub fn read(bytes: &[u8], word: Word) -> Option<Self> {
+        let [flags, size, value] = if word.is_wide() { [8, 12, 16] } else { [4, 8, 12] };
+        Some(Self { keyword: pointer(bytes, 0, word)?, flags: dword(bytes, flags)?, size: dword(bytes, size)?, value: pointer(bytes, value, word)? })
     }
 }

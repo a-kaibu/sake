@@ -18,7 +18,6 @@ use super::Shlwapi;
 use sake_shlwapi_core::view::Texts;
 use sake_shlwapi_core::blocks::calls::Sharing;
 use sake_shlwapi_core::identity::Caller;
-use sake_winapi::word::Word;
 use sake_shlwapi_core::memstream::calls::Streams;
 
 /// 呼んだプロセスのメモリの口。
@@ -57,14 +56,14 @@ pub(super) fn first_compare(ctx: &mut Ctx<'_, '_, Shlwapi>) -> Result<bool, End>
     compare::first_compare(&mut ctx.base())
 }
 
-/// 名前 `name` の属性 (`wide` なら UTF-16 の名前。kernel32 の GetFileAttributes と同じ見方)。
+/// 名前 `name` の属性 (文字種は `text`。kernel32 の GetFileAttributes と同じ見方)。
 ///
 /// # 契約
 /// - 拒む: [`look`] の拒むもの
 /// - 後: [`look`] の答え @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoinw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, u32, bool) -> Result<Looked, End>)]
-pub(super) fn file_look(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, name: u32, wide: bool) -> Result<Looked, End> {
-    look(&mut ctx.base(), api, name, if wide { Encoding::Wide } else { Encoding::Ansi })
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, u32, Encoding) -> Result<Looked, End>)]
+pub(super) fn file_look(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, name: u32, text: Encoding) -> Result<Looked, End> {
+    look(&mut ctx.base(), api, name, text)
 }
 
 /// A の関数 `api` が文字列の字を歩くために、user32 を遅れて読み込む。
@@ -91,7 +90,7 @@ pub(super) fn load_streams(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str) ->
 
 /// IsOS に問うた種類。
 pub(super) fn asked<'a>(ctx: &'a mut Ctx<'_, '_, Shlwapi>) -> Caller<'a> {
-    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    let word = ctx.view().word();
     Caller { asked: &mut ctx.dll_mut().asked, word }
 }
 

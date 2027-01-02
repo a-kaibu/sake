@@ -171,12 +171,25 @@ pub(super) fn own_window_or_fail(ctx: &mut Ctx<'_, '_, User>, api: &'static str,
 }
 
 /// ウィンドウの手続きを呼ぶ。手続きは呼ぶ時点のもの (作成の途中で取り替えられていてもよい)。
-pub(super) fn send(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg, then: Then) -> Result<Reply, End> {
-    let window = ctx.dll().window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?;
-    Ok(Reply::Call(Callback { target: window.proc_addr, args: procedure_args(hwnd, message, wparam, lparam), then }))
+pub(super) fn send(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg, then: Then) -> Result<Reply, End> {
+    let target = ctx.dll().window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?.proc_addr;
+    Ok(sent(ctx, target, (hwnd, message, wparam, lparam), then))
 }
 
-/// ウィンドウの手続きの引数。LPARAM は符号つきの番地の幅の値なので、語で渡すなら [`Arg::Signed`] にする。手続きの呼び出しは全てここを通る。
+/// 手続き `target` へメッセージを送る呼び出し。送るメッセージを見るフックがあれば先に見せる。送るメッセージは全てここを通る。
+pub(super) fn sent(ctx: &mut Ctx<'_, '_, User>, target: u32, (hwnd, message, wparam, lparam): (Hwnd, u32, Arg, Arg), then: Then) -> Reply {
+    let then = super::hook::watched(ctx, then);
+    Reply::Call(Callback { target, args: procedure_args(hwnd, message, wparam, lparam), then })
+}
+
+/// ウィンドウの手続きを直接呼ぶ (投函したメッセージの配達)。送るメッセージではないので、フックには見せない。
+pub(super) fn deliver(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg, then: Then) -> Result<Reply, End> {
+    let target = ctx.dll().window(hwnd.0).ok_or(state("届け先のウィンドウが無い"))?.proc_addr;
+    Ok(Reply::Call(Callback { target, args: procedure_args(hwnd, message, wparam, lparam), then }))
+}
+
+/// ウィンドウの手続きの引数。LPARAM は符号つきの番地の幅の値なので、語で渡すなら [`Arg::Signed`] にする。送る呼び出し ([`sent`]) の他は、
+/// 投函したメッセージの配達、CallWindowProc、ダイアログの手続きの直接の呼び出しが使う。
 pub(super) fn procedure_args(hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg) -> Args {
     let lparam = match lparam {
         Arg::Value(value) => Arg::Signed(value),

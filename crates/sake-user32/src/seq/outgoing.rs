@@ -1,6 +1,6 @@
 //! 段の引数 ([`Param`]) を、送る時点の状態で中身にして手続きへ送る。
 
-use crate::api::procedure_args;
+use crate::api::sent;
 use kome::ThreadId;
 
 use super::{API, Check, Fixed, Lent, Param, Picture, Send, Sent, WindowPos};
@@ -9,7 +9,6 @@ use sake::end::End;
 use crate::then::UserThen;
 use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
-use sake_winapi::word::Word;
 use sake_gdi32::Hgdi;
 use sake_gdi32::surface::Region;
 use crate::grow::Repaint;
@@ -47,7 +46,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
         Ok(match param {
             Param::Value(value) => Arg::Value(value),
             Param::Msg(key) => {
-                let width = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+                let width = ctx.view().word();
                 Arg::Block(key.message().to_bytes(width).to_vec())
             }
             Param::Pos(value) => {
@@ -180,8 +179,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
     let lparam = arg(send.lparam, ctx)?;
     let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
     sequence.sent = Some(Sent { check: send.check, fixed, lent });
-    let args = procedure_args(send.hwnd, send.message, wparam, lparam);
-    Ok(Some(Reply::Call(Callback { target, args, then: UserThen::Sequence.then() })))
+    Ok(Some(sent(ctx, target, (send.hwnd, send.message, wparam, lparam), UserThen::Sequence.then())))
 }
 
 /// 像を comctl32 に描かせる。DC は戻ったら返す。

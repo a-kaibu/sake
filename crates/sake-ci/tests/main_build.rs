@@ -73,3 +73,10 @@ fn every_merge_leaves_the_tools_of_the_windows_job() {
         assert_eq!(job.map(|job| ["runs-on: windows-2025\n", "uses: ./.github/actions/tools\n"].map(|part| job.contains(part))), Some([true, true]));
     }
 }
+
+/// main の全件で増えた赤は、CI が終わるたびに走る caches の job が Issue にする。
+#[test]
+fn new_reds_of_main_are_filed() {
+    let cleanup = include_str!("../../../.github/workflows/caches.yml");
+    assert!(["\n  issues: write\n", "uses: ./.github/actions/tools\n", "run: sake-ci reds\n"].iter().all(|part| cleanup.contains(part)));
+}

@@ -1,5 +1,6 @@
 //! 暗号のサービスの関数の試験で共に使う、一つのプロセスの模型。
 
+use sake_winapi::word::Word;
 use sake_winapi::alloc::SoleHeap;
 use sake_winapi::args::{AlgorithmId, Capacity, Flags, Hcrypt, ProviderType};
 use sake_winapi::error::WinError;
@@ -50,17 +51,17 @@ pub(crate) const fn stopped(done: &Result<Answer, Halt>) -> bool {
 pub(crate) struct Machine {
     pub(crate) heap: SoleHeap,
     pub(crate) state: Crypt,
-    pub(crate) wide: bool,
+    pub(crate) word: Word,
 }
 
 impl Machine {
     pub(crate) fn new() -> Self {
-        Self { heap: SoleHeap::new(), state: Crypt::default(), wide: false }
+        Self { heap: SoleHeap::new(), state: Crypt::default(), word: Word::Narrow }
     }
 
     /// 関数が借りるもの。
     pub(crate) fn crypto(&mut self) -> Crypto<'_> {
-        Crypto { guest: self.heap.guest(), state: &mut self.state, wide: self.wide }
+        Crypto { guest: self.heap.guest(), state: &mut self.state, word: self.word }
     }
 
     pub(crate) fn word(&mut self, at: Va) -> u32 {

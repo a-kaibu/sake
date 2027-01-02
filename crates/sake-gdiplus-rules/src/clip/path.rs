@@ -1,5 +1,6 @@
 //! 道の切り抜き。道を滑らかにせず塗る画素が切り抜きになる (guest/gdipclp.golden)。
 
+use sake_geom::FillRule;
 use sake_geom::Size;
 use sake_vector::real::Real;
 
@@ -15,7 +16,7 @@ const FARTHEST: i32 = 4096;
 /// 滑らかにしない塗りの縁の滑らかさ。
 const ALIASED: u32 = 3;
 
-/// 装置の画素の点と種類の道 `nodes` を塗り方 `alternate` で滑らかにせず塗る画素の切り抜き。
+/// 装置の画素の点と種類の道 `nodes` を塗り方 `rule` で滑らかにせず塗る画素の切り抜き。
 ///
 /// 塗りの形は負の列と行を持たないので、負の点のある道は画素の整数の量だけ正へずらして塗り、切り抜きを戻す。
 ///
@@ -24,7 +25,7 @@ const ALIASED: u32 = 3;
 /// # 契約
 /// - 後: 上の画素 @proptest(sake_gdiplus_rules::clip::tests::a_rectangle_path_clips_its_pixels)
 #[must_use]
-pub fn covered(nodes: &[(Point, u8)], alternate: bool) -> Option<Area> {
+pub fn covered(nodes: &[(Point, u8)], rule: FillRule) -> Option<Area> {
     let inside = |value: Real| Real::from_int(-FARTHEST).at_most(value) && value.at_most(Real::from_int(FARTHEST));
     if !nodes.iter().all(|(at, _)| inside(at.x) && inside(at.y)) {
         return None;
@@ -34,7 +35,7 @@ pub fn covered(nodes: &[(Point, u8)], alternate: bool) -> Option<Area> {
     let moved: Vec<(Point, u8)> = nodes.iter().map(|&(at, kind)| (Point { x: at.x + Real::from_int(shift), y: at.y + Real::from_int(shift) }, kind)).collect();
     let side = FARTHEST.unsigned_abs().checked_mul(2)?;
     let size = Size { width: side, height: side };
-    let shape = match figures(&moved, alternate, ALIASED)? {
+    let shape = match figures(&moved, rule, ALIASED)? {
         Reach::Touches(Some(Cover::Shape(shape))) => shape,
         Reach::Outside => return Some(Area::of(Block { left: 0, top: 0, right: 0, bottom: 0 })),
         Reach::Touches(_) | Reach::TooLarge => return None,

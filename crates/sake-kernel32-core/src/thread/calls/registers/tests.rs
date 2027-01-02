@@ -19,6 +19,29 @@ impl Registers for State {
 }
 
 proptest! {
+    /// 呼んだ関数の枠の上の状態を、記録の欄だけに書く。
+    #[test]
+    fn the_callers_frame_is_captured(values in prop::array::uniform8(any::<u32>()), ebp in any::<u32>(), eip in any::<u32>()) {
+        let mut state = state();
+        let frame = AT.wrapping_add(0x800);
+        for (reg, value) in Reg::ALL.into_iter().zip(values) {
+            state.registers.set_reg(reg, value);
+        }
+        state.registers.set_reg(Reg::Ebp, frame);
+        state.heap.guest().write_words(Va::new(frame), &[ebp, eip])?;
+        prop_assert_eq!(capture_context(&mut state, (Va::new(AT),))?, Answer::new(frame.wrapping_add(8)));
+        let mut expected = state.registers;
+        expected.set_reg(Reg::Ebp, ebp);
+        expected.set_reg(Reg::Esp, frame.wrapping_add(8));
+        let whole = encode(&expected, eip);
+        let written = state.heap.read(Va::new(AT), 0x2CC);
+        for (at, (byte, register)) in written.iter().zip(whole).enumerate().skip(4) {
+            let inside = CAPTURED.iter().any(|(from, to)| (*from..*to).contains(&at));
+            prop_assert_eq!(*byte, if inside { register } else { FILL });
+        }
+        prop_assert_eq!(state.heap.read(Va::new(AT), 4), CAPTURED_FLAGS.to_le_bytes().to_vec());
+    }
+
     /// 求めた部分の欄だけがレジスタの値になり、他の欄は前のまま。
     #[test]
     fn only_the_asked_parts_are_written(parts in 0_u32..0x40, marked in any::<bool>(), eip in any::<u32>()) {

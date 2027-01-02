@@ -1,5 +1,6 @@
 //! 領域のバイト列の性質。
 
+use sake_geom::FillRule;
 use super::{Array, data_len, element, header_rects, is_identity, rect_bytes, region_data};
 use proptest::prelude::*;
 use sake_raster::gdi::region::{Area, Mode, combine_scanline};
@@ -96,7 +97,7 @@ proptest! {
         let made = super::ordered_box([x, y, u, v]);
         prop_assert_eq!(super::ordered_box([u, v, x, y]), made);
         prop_assert!(made.left <= made.right && made.top <= made.bottom);
-        prop_assert_eq!(super::is_winding(mode), match mode { 1 => Some(false), 2 => Some(true), _ => None });
+        prop_assert_eq!(super::fill_rule(mode), match mode { 1 => Some(FillRule::Alternate), 2 => Some(FillRule::Winding), _ => None });
     }
 
     /// 複雑さは矩形の数で決まる。

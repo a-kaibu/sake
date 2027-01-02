@@ -12,8 +12,8 @@ const DIRECTORY_RIGHTS: u16 = 0o755;
 const VALUE_RIGHTS: u16 = 0o444;
 
 /// `/sys` の下のディレクトリ。並びは付けたのが新しい順なので、名前の順と逆に置く。
-const DIRECTORIES: [&[u8]; 18] = [
-    b"/sys/power", b"/sys/module", b"/sys/kernel", b"/sys/fs", b"/sys/firmware", b"/sys/devices", b"/sys/dev", b"/sys/class", b"/sys/bus", b"/sys/block",
+const DIRECTORIES: [&[u8]; 20] = [
+    b"/sys/power", b"/sys/module", b"/sys/kernel", b"/sys/fs", b"/sys/firmware", b"/sys/devices", b"/sys/dev", b"/sys/dev/char", b"/sys/dev/block", b"/sys/class", b"/sys/bus", b"/sys/block",
     b"/sys/devices/system", b"/sys/devices/system/node", b"/sys/devices/system/cpu", b"/sys/devices/system/node/node0", b"/sys/devices/system/cpu/cpu0",
     b"/sys/devices/system/cpu/cpu0/topology", b"/sys/devices/virtual", b"/sys/fs/cgroup",
 ];

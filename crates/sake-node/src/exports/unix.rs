@@ -155,13 +155,13 @@ fn run_linux(translate: u32, abi: Abi, exe: &[u8], input: &mut JsInput, contents
         (Abi::X64, None) => (sake_linux::run::run(host, input, disk, X64Machine::new(&mut Reference), contents, options), None),
         (Abi::X64, Some(profile)) => {
             let mut translator = wide_translator::<sake_ssa::x64::X64>(profile)?;
-            let outcome = sake_linux::run::run(host, input, disk, X64Machine::new(&mut translator), contents, options);
+            let outcome = super::translations::keeping(&mut translator, |translator| sake_linux::run::run(host, input, disk, X64Machine::new(translator), contents, options));
             (outcome, Some(wide_counts(&translator)))
         }
         (Abi::Arm64, None) => (sake_linux::run::run(host, input, disk, Arm64::new(&mut Reference), contents, options), None),
         (Abi::Arm64, Some(profile)) => {
             let mut translator = wide_translator::<sake_ssa::arm64::Arm64>(profile)?;
-            let outcome = sake_linux::run::run(host, input, disk, Arm64::new(&mut translator), contents, options);
+            let outcome = super::translations::keeping(&mut translator, |translator| sake_linux::run::run(host, input, disk, Arm64::new(translator), contents, options));
             (outcome, Some(wide_counts(&translator)))
         }
     })

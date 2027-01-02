@@ -16,7 +16,7 @@ proptest! {
     fn any_bytes_after_a_signature_are_answered(head in prop::sample::select(vec![&b"BM"[..], b"GIF89a", b"\x89PNG\r\n\x1a\n", b"\xff\xd8"]), tail in prop::collection::vec(any::<u8>(), 0..96)) {
         let data = [head, &tail].concat();
         if let Ok(loaded) = load(&data) {
-            prop_assert_eq!(loaded.rows.len(), usize::try_from(loaded.size.1).unwrap_or(usize::MAX));
+            prop_assert_eq!(loaded.rows.len(), usize::try_from(loaded.size.height).unwrap_or(usize::MAX));
         }
     }
 }
