@@ -68,6 +68,8 @@ fn every_function_makes_its_call() {
             b"_fstat$INODE64" => 339,
             b"_lseek" => 199,
             b"_access" => 33,
+            b"_readv" => 120,
+            b"_writev" => 121,
             b"_chdir" => 12,
             b"_chmod" => 15,
             b"_link" => 9,
