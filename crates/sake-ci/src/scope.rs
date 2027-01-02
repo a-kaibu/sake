@@ -177,7 +177,8 @@ pub fn said_reds() -> Result<bool, String> {
         }
         return Ok(true);
     }
-    let Some(body) = reds::said(&red(before)?, &red_now, &at, &format!("{repo}/compare/{from_sha}...{sha}")) else { return Ok(true) };
+    let titles = api(&format!("compare/{from_sha}...{sha}"), r#".commits[].commit.message | split("\n")[0]"#)?;
+    let Some(body) = reds::said(&red(before)?, &red_now, &at, &format!("{repo}/compare/{from_sha}...{sha}"), &titles) else { return Ok(true) };
     let body = format!("body={body}");
     if open.is_empty() {
         post(&[&issues, "-f", "title=main の全件の検査で赤が増えた", "-f", &body, "-f", "labels[]=main-full"])?;

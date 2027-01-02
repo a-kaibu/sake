@@ -46,6 +46,10 @@ impl Reach {
             for name in ON_MAIN {
                 planned.insert(name, "false".to_owned());
             }
+            // 照合のために trials のジョブが走る PR でも、体験版は動かさない。
+            for list in ["chosen-trials", "chosen-stages"] {
+                planned.insert(list, String::new());
+            }
         }
     }
 }

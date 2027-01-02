@@ -33,7 +33,15 @@ cargo test --locked -p <触れた crate>           # 触れた API のゲスト�
 マージの直前に最新の main を合わせ、上の初めの二つをもう一度通す。
 
 PR の CI は 5 分で終わる分だけを走らせる (`crates/sake-ci/src/reach.rs`)。体験版、Windows の実ホスト、Node で Wasm を動かす試験、標本に入らないゲストは、
-マージ後に main の毎時の run が確かめる。マージしたら Issue `main-full` に自分の変更の赤が無いかを見て、あれば直す。
+マージ後に main の毎時の run が確かめる。変えた場所が次に当たるときは、マージ前に手元で流す。
+
+| 変えた所 | 流すコマンド |
+|---|---|
+| wasm に入る crate、`node/`、`sake-node`、多くのゲストが通る関数 | `cargo run -q -p sake-ci -- test origin/main` (手元は Node の試験も全て選ぶ。Node 24 以上) |
+| `sake-host-native` (Windows で) | `cargo build --release -p sake-cli` の後、`cargo run -q --release -p sake-guestbuild --bin native-guest -- sake <ゲスト名>` |
+| 体験版の基準・台本 (`docs/trial-*`) | `cargo run -q --release -p sake-trials -- bench <sha>` か `-- stages <sha>` |
+
+main の赤は Issue `main-full` に入った PR の番号と一緒に出る。マージしたら自分の番号が無いかを見て、自分の赤なら直す。
 
 ## ツールチェーン (動作検証済み)
 
