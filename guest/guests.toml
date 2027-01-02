@@ -20253,6 +20253,13 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "emfbytes"
+about = "バイト列から作る拡張メタファイルと説明・パレット・写しのゲスト (`guest/emfbytes.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dwgca"
 about = "DirectWrite: IDWriteFontFace1 の GDI に合わせた送り幅と書体の寸法 (`guest/dwgca.c`)。"
 golden = true
