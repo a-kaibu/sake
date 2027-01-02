@@ -22,6 +22,7 @@ mod on_sake;
 mod resources;
 mod memory;
 mod programs;
+mod procmem;
 mod ptrace;
 mod seccomp;
 mod comparing;
