@@ -85,10 +85,7 @@ impl Handles {
     /// - 後: `at` は `popup` を、`popup` は `at` の位置を指す。前にどちらかを指していた組は無くなる @test(a_popup_keeps_its_latest_place)
     #[flux_rs::spec(fn(&mut Self, Submenu, u32))]
     pub fn note_popup(&mut self, at: Submenu, popup: u32) {
-        let old: Vec<Submenu> = self.popups.iter().filter(|(_, known)| **known == popup).map(|(at, _)| *at).collect();
-        for place in old {
-            self.popups.remove(&place);
-        }
+        self.popups.retain(|_, known| *known != popup);
         self.popups.insert(at, popup);
     }
 }
@@ -99,7 +96,12 @@ impl Popups for Handles {
     }
 
     fn position(&self, popup: u32) -> Option<u16> {
-        self.popups.iter().find(|(_, known)| **known == popup).map(|(at, _)| at.position)
+        for (at, known) in &self.popups {
+            if *known == popup {
+                return Some(at.position);
+            }
+        }
+        None
     }
 }
 
