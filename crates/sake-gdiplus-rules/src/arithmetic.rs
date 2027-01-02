@@ -53,9 +53,9 @@ mod tests {
             let (x, y) = (Real::from_int(i32::from(a)), Real::from_int(i32::from(b)));
             let lowered = f32::from_bits(Arithmetic::Lowered.quotient(x, y).bits());
             prop_assert!(f64::from(lowered) <= exact);
-            prop_assert!(f64::from(f32::from_bits(lowered.to_bits() + 1)) > exact);
+            prop_assert!(f64::from(f32::from_bits(lowered.to_bits().wrapping_add(1))) > exact);
             let nearest = f32::from_bits(Arithmetic::Nearest.quotient(x, y).bits());
-            prop_assert!(nearest == lowered || nearest.to_bits() == lowered.to_bits() + 1);
+            prop_assert!(nearest == lowered || nearest.to_bits() == lowered.to_bits().wrapping_add(1));
         }
     }
 }
