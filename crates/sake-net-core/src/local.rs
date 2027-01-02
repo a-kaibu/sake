@@ -10,7 +10,7 @@ use sake_save::Save;
 
 pub use listeners::{Arrival, Listeners};
 pub use mail::{LARGEST, Mail, Peering, Received, Route, Taking};
-pub use pair::{CHUNK, Ends, Pairs, Taken};
+pub use pair::{CHUNK, Ends, Pairs, Sent, Taken};
 
 /// 閉じる向き。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]

@@ -1,5 +1,6 @@
 //! 書く前に、絵だけが使う画素にする処理。写しと分け合っていれば、新しい画素を確保して写してから分かれる (guest/gdipshare.golden)。
 
+use sake_gdiplus_rules::effect::Blur;
 use sake_gdiplus_rules::frames::Animation;
 use sake_gdiplus_rules::loaded::RawFormat;
 use sake_gdiplus_rules::pixel::palette::Palette;
@@ -39,6 +40,13 @@ pub enum Job {
         /// コマの番目。
         index: u32,
     },
+    /// 長方形の画素をぼかす。
+    Blur {
+        /// 効果の引数。
+        params: Blur,
+        /// 左・上・幅・高さ。
+        area: [u32; 4],
+    },
     /// パレットを替える。
     Palette {
         /// パレットの印。
@@ -63,7 +71,7 @@ impl Job {
     /// 画素かパレットを書くか。読むだけの貸し出しは書かない (guest/gdipcba.golden)。
     const fn writes(&self) -> bool {
         match self {
-            Job::Split | Job::Pixel { .. } | Job::Palette { .. } => true,
+            Job::Split | Job::Pixel { .. } | Job::Blur { .. } | Job::Palette { .. } => true,
             Job::Frame { .. } => false,
             Job::Lock { flags, .. } => writing(*flags),
         }
@@ -242,6 +250,10 @@ fn write(mut state: State<'_>, key: u32, job: Job) -> Result<Step<Allocate, Wait
         Job::Palette { flags, colors } => {
             sheet.palette = Palette { flags, colors };
             Ok(Step::Done(answer(Status::Ok)))
+        }
+        Job::Blur { params, area } => {
+            let plane = sheet.plane;
+            Ok(Step::Done(crate::effect::apply::run(&mut state.guest, &plane, params, area)?))
         }
         Job::Pixel { x, y, color } => {
             if sheet.loan.is_some() {

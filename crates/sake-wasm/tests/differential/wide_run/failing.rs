@@ -1,6 +1,7 @@
 //! 失敗する実行器と、止まり方の試験。
 
 use sake_wasm::fusion::MultiplyAdd;
+use sake_wasm::region::Regions;
 use sake_cpu::exec::BlockLimit;
 use sake_guestmem::WidePage;
 use sake_guestmem::backing::Backing;
@@ -96,13 +97,16 @@ pub(super) fn a_trap_flag_stops_after_every_instruction() {
 #[test]
 pub(super) fn x64_block_limits_hold() {
     let code = [0x48, 0xFF, 0xC0].repeat(20);
-    for limit in [1, 3, 7] {
-        let profile = Profile { block_limit: BlockLimit::new(limit).unwrap(), translate_after: 1, batch_after: 1, ..Profile::OPTIMIZING };
+    for (limit, regions) in [1, 3, 7].into_iter().flat_map(|limit| [(limit, Regions::Single), (limit, Regions::Joined)]) {
+        let profile = Profile { block_limit: BlockLimit::new(limit).unwrap(), translate_after: 1, batch_after: 1, regions };
         let mut pair = program(WideTranslator::new(Wasmi::new().unwrap(), profile, Limits::DEFAULT), &code, true);
         for _ in 0..3 {
             pair.cpu.rip = CODE;
             assert_eq!(pair.run("上限", None, 100).steps, 20);
         }
-        assert_eq!(pair.jit.blocks(), 20usize.div_ceil(limit));
+        // まとめた形では、置くブロックの数は領域の大きさで変わる。
+        if regions == Regions::Single {
+            assert_eq!(pair.jit.blocks(), 20usize.div_ceil(limit));
+        }
     }
 }

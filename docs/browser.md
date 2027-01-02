@@ -4,7 +4,7 @@ Windows の PE を読み、sake が命令列を Wasm に翻訳し、Chrome の V
 
 ## 手元で確かめる
 
-リポジトリの頂で次を実行する。Node と Chrome が要る。Chrome が `google-chrome` 以外の名前なら環境変数 `SAKE_CHROME` に実行ファイルを指定する。CI では `sake-ci bench node` が同じ照合を行う。
+リポジトリの頂で次を実行する。Node 24 以上と Chrome が要る (翻訳したブロックがつなぎの表を import するので、古い Node は読み込みがとても遅い。docs/measurements.md)。Chrome が `google-chrome` 以外の名前なら環境変数 `SAKE_CHROME` に実行ファイルを指定する。CI では `sake-ci bench node` が同じ照合を行う。
 
 ```sh
 rustup target add wasm32-unknown-unknown

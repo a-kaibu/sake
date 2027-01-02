@@ -7,7 +7,7 @@
 //! 選ぶのは次のどちらか:
 //!
 //! - 入口へ戻る周があれば、周のブロック全て。周の中ではブロックの受け渡し (状態の記憶への書き戻しと読み直し、
-//!   `env.chain` の表引き) が無くなる。
+//!   `chain` の表引き) が無くなる。
 //! - 周が無ければ、入口に近いブロックを [`FORWARD_MOST`] 命令まで。関数の途中 (呼び出しの戻り先) ごとに領域ができて
 //!   同じブロックが何度も入るので、大きくすると翻訳の量が増えるだけで速くならない (docs/measurements.md)。
 //!
@@ -45,8 +45,8 @@ pub const BLOCKS_MOST: usize = 64;
 pub const INSTS_MOST: usize = 512;
 /// 周の無い領域の命令の数の上限。
 pub const FORWARD_MOST: usize = 32;
-/// 64 ビットの周の無い領域の命令の数の上限。32 まで広げると翻訳の量が倍になり、短い実行の起動が遅くなる (docs/measurements.md)。
-pub const WIDE_FORWARD_MOST: usize = 16;
+/// 64 ビットの周の無い領域の命令の数の上限。値は docs/measurements.md の測定で選ぶ。
+pub const WIDE_FORWARD_MOST: usize = 24;
 
 /// 一つのブロックだけの内側の周 (自分へ分岐するブロック) の扱い。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

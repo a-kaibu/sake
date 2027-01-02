@@ -1,8 +1,11 @@
 //! プロセスの名前と起動の情報の、ゲストに見せるバイトの形。
 
+pub mod choices;
 pub mod info;
+pub mod restart;
 pub mod toolhelp;
 pub mod working;
+pub mod wow64;
 
 use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent as _};

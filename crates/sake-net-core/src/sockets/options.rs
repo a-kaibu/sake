@@ -4,6 +4,7 @@
 //! 失敗した待たない接続の後はその理由のエラー。
 
 use sake_core::end::Broken;
+use sake_kernel32_core::handles::SocketKey;
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::{Capacity, IoctlCode, SockOptLevel, SockOptName, SocketHandle};
 use sake_winapi::error::WinError;
@@ -12,12 +13,8 @@ use sake_winapi::step::{Answer, Halt, refuse_fault};
 
 use super::{Winsock, done, error_of, failed, told};
 use crate::cases::Ws2_32Case;
+use crate::socket::ioctl::{FIONBIO, FIONREAD};
 use crate::socket::{Got, Kind, Named, SocketOption, got, option_of};
-
-/// FIONBIO。
-const FIONBIO: u32 = 0x8004_667E;
-/// FIONREAD。
-const FIONREAD: u32 = 0x4004_667F;
 
 /// 設定の関数の借りる状態。
 pub struct Options<'a> {
@@ -35,12 +32,12 @@ fn unmeasured() -> Halt {
 }
 
 /// `address` の 4 バイトを読む。
-fn word(guest: &mut Guest<'_>, address: Va) -> Result<u32, Halt> {
+pub(super) fn word(guest: &mut Guest<'_>, address: Va) -> Result<u32, Halt> {
     refuse_fault(guest.read::<4>(address), Ws2_32Case::SocketBadPointer).map(u32::from_le_bytes)
 }
 
 /// `address` へ `bytes` を書く。
-fn put(guest: &mut Guest<'_>, address: Va, bytes: &[u8]) -> Result<(), Halt> {
+pub(super) fn put(guest: &mut Guest<'_>, address: Va, bytes: &[u8]) -> Result<(), Halt> {
     refuse_fault(guest.write(address, bytes), Ws2_32Case::SocketBadPointer)
 }
 
@@ -116,34 +113,46 @@ pub fn setsockopt(mut state: Options<'_>, (socket, level, name, value, length): 
 ///
 /// # Errors
 ///
-/// FIONBIO と FIONREAD でない命令、繋がっていないソケットの FIONREAD、読み書きできない引数は扱わない。
+/// FIONBIO と FIONREAD でない命令、読み書きできない引数は扱わない。
 pub fn ioctlsocket(mut state: Options<'_>, (socket, command, argument): (SocketHandle, IoctlCode, Va)) -> Result<Answer, Halt> {
     let key = match state.winsock.find(socket.0)? {
         Ok(key) => key,
         Err(error) => return Ok(failed(error)),
     };
-    let unmeasured = || Halt::Refused(Ws2_32Case::UnmeasuredSocketCommand.into());
     if command.0 == FIONREAD {
-        let kind = state.winsock.entry(key)?.kind;
-        let owner = state.winsock.owner(key);
-        let machine = &*state.winsock.machine;
-        let available = match kind {
-            Kind::Datagram => machine.datagram_available(owner),
-            Kind::Stream { .. } if machine.remote(owner).is_some() => machine.available(owner),
-            Kind::Stream { .. } => return Err(unmeasured()),
-        };
-        let available = u32::try_from(available).map_err(|_| Halt::Broken(Broken::State("読んでいない長さ")))?;
+        let available = available(&mut state, key)?;
         put(&mut state.guest, argument, &available.to_le_bytes())?;
         return Ok(done());
     }
     if command.0 != FIONBIO {
-        return Err(unmeasured());
+        return Err(Halt::Refused(Ws2_32Case::UnmeasuredSocketCommand.into()));
     }
     let on = word(&mut state.guest, argument)?;
+    Ok(match set_blocking(&mut state, key, on)? {
+        Ok(()) => done(),
+        Err(error) => failed(error),
+    })
+}
+
+/// `FIONREAD` の答え。繋がっていない TCP は 0。
+pub(super) fn available(state: &mut Options<'_>, key: SocketKey) -> Result<u32, Halt> {
+    let kind = state.winsock.entry(key)?.kind;
+    let owner = state.winsock.owner(key);
+    let machine = &*state.winsock.machine;
+    let available = match kind {
+        Kind::Datagram => machine.datagram_available(owner),
+        Kind::Stream { .. } if machine.remote(owner).is_some() => machine.available(owner),
+        Kind::Stream { .. } => 0,
+    };
+    u32::try_from(available).map_err(|_| Halt::Broken(Broken::State("読んでいない長さ")))
+}
+
+/// `FIONBIO`。`WSAEventSelect` の効いたソケットは待つ形に戻せない。
+pub(super) fn set_blocking(state: &mut Options<'_>, key: SocketKey, on: u32) -> Result<Result<(), WinError>, Halt> {
     let owner = state.winsock.owner(key);
     if on == 0 && state.winsock.machine.event_selected(owner) {
-        return Ok(failed(WinError::WSA_INVALID));
+        return Ok(Err(WinError::WSA_INVALID));
     }
     state.winsock.entry(key)?.nonblocking = on != 0;
-    Ok(done())
+    Ok(Ok(()))
 }

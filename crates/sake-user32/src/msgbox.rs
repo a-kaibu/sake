@@ -388,7 +388,7 @@ use sake_user32_core::wm::WM_SYSKEYDOWN;
 /// WM_SYSKEYUP。
 use sake_user32_core::wm::WM_SYSKEYUP;
 /// WM_SYSCHAR。
-const WM_SYSCHAR: u32 = 0x0106;
+use sake_user32_core::wm::WM_SYSCHAR;
 /// IDCANCEL。
 const IDCANCEL: u32 = 2;
 

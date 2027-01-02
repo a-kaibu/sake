@@ -1,5 +1,6 @@
 //! 記述子に触れる操作の、受け付けるときの欄の確かめ。行うのは OS の層。
 
+use super::slots::{Closing, Destination};
 use super::naming::NameChange;
 use super::naming;
 use super::entry::{Entry, SELECT};
@@ -55,8 +56,8 @@ pub enum Operation {
     },
     /// close。
     Close {
-        /// 記述子。
-        descriptor: i32,
+        /// 閉じるもの。
+        target: Closing,
     },
     /// openat。名前は受け付けで読む。
     Open {
@@ -68,6 +69,8 @@ pub enum Operation {
         flags: u32,
         /// 作るときの権限。
         mode: u32,
+        /// 記述子でなく置く枠。
+        into: Option<Destination>,
     },
     /// statx。名前は受け付けで読む。
     Stat {
@@ -155,6 +158,8 @@ pub enum Operation {
         size: u64,
         /// `SOCK_*`。
         flags: u32,
+        /// 記述子でなく置く枠。
+        into: Option<Destination>,
     },
     /// connect。
     Connect {
@@ -263,10 +268,11 @@ pub(super) fn prepare(entry: &Entry, fixed: bool) -> Result<Operation, Unprepare
                 return Err(Unprepared::BadDescriptor);
             }
             // (登録した枠を閉じる指定は、記述子と一緒には使えない)
-            if entry.file_index != 0 {
+            let Some(slot) = entry.file_index.checked_sub(1) else { return Ok(Operation::Close { target: Closing::Descriptor(entry.descriptor) }) };
+            if entry.descriptor != 0 {
                 return Err(Unprepared::Invalid);
             }
-            Ok(Operation::Close { descriptor: entry.descriptor })
+            Ok(Operation::Close { target: Closing::Slot(slot) })
         }
         provided::PROVIDE => provided::provide(entry),
         open::OPEN => open::open(entry, fixed),

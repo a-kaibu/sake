@@ -4,9 +4,8 @@
 //!
 //! - 記憶 `env.state`: CPU の状態と受け渡しの領域 ([`STATE_BYTES`] バイト) と、つなぎの表の印
 //!   ([`LINK_TAGS`])。配置は下の定数。
-//! - 関数 `env.chain(remaining: i64, eip: i32) -> i32`: Next で抜けるときに末尾呼び出しする、つなぎの
-//!   module ([`crate::chain`]) の関数。つないだブロックの `run` ([`LINK_SLOTS`] 欄) の表 `env.links` を
-//!   import するのはつなぎの module だけである。
+//! - 表 `env.links` (funcref の表、[`LINK_SLOTS`] 欄): つないだブロックの `run`。ブロックは Next で抜けるときに、
+//!   自分の module の中の関数 ([`crate::chain`]) でこの表を引いて次のブロックへ移る。
 //! - 関数 `env.<名前>`: ゲストのメモリへのアクセスと、演算の意味 ([`Import`])。演算の意味は
 //!   sake-cpu の `alu` そのもの (ホストが [`crate::helpers`] を通して呼ぶ) で、生成した
 //!   コードは意味を二重に持たない。
@@ -105,9 +104,8 @@ pub(crate) fn xmm_lane(xmm: u8, lane: u8) -> u32 {
 /// EIP の欄か、その相方の欄に関数があり、その欄の印 ([`LINK_TAGS`]) が同じ EIP なら、ホストへ返らずにその関数へ移る。
 /// 同じ組に落ちる二つのブロックは両方とも組に収まる。三つ以上が組を取り合うときの入れ替えの決まりは統括の
 /// `Chain::claim` が持つ。
-/// V8 は表を import する Instance ごとに表の大きさの分の仕事をする (ブロックが表を import していたとき、4096 欄では
-/// ブロックの読み込みの時間が 4〜9 倍になった)。今は表を import するのはつなぎの module 一つだけなので、欄を多くしても
-/// 読み込みは重くならない。256 欄では実ゲームの数百のブロックが欄を取り合い、入るたびにつなぎ直していた
+/// V8 12.4 (Node 22) は表を import する Instance ごとに表の大きさの分の仕事をするので、Node 24 以上で動かす
+/// (docs/measurements.md「ブロックがつなぎの表を直に引く」)。256 欄では実ゲームの数百のブロックが欄を取り合い、入るたびにつなぎ直していた
 /// (docs/measurements.md「つなぎを実行をまたいで残す」)。4096 欄では、ブロックが一万を超える実行 (Debian の
 /// python3 で asyncio を読み込む) で、ホストへ千万回返っていた (docs/measurements.md「つなぎの表の欄の数」)。
 pub const LINK_SLOTS: u32 = 16_384;

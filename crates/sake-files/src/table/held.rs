@@ -6,6 +6,8 @@ use super::{Description, Descriptor, Table};
 
 /// 貸し出した記述子の番号。ゲストの記述子は 0 以上。
 const LENT: i32 = i32::MAX;
+/// 記述子でなく輪の表に置くために開く間の、ゲストの見えない番号。
+pub(super) const DIVERTED: i32 = i32::MAX - 1;
 
 impl Table {
     /// 開いたもの `id` を持つものを一つ増やす。
@@ -41,6 +43,21 @@ impl Table {
         self.changes = self.changes.saturating_add(1);
         self.orphan([lent.description]);
         Ok(())
+    }
+
+    /// 次に開くものは、見えない番号に置く。
+    pub(crate) const fn divert(&mut self) {
+        self.diverted = true;
+    }
+
+    /// [`Table::divert`] を終えて、開いたものがあれば持って返す。
+    pub(crate) fn claim(&mut self) -> Answer<Option<u64>> {
+        self.diverted = false;
+        let Some(opened) = self.descriptors.0.remove(&DIVERTED) else { return Ok(None) };
+        self.hold(opened.description)?;
+        self.changes = self.changes.saturating_add(1);
+        self.orphan([opened.description]);
+        Ok(Some(opened.description))
     }
 
     /// 開いたもの `id`。

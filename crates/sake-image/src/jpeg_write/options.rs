@@ -29,6 +29,15 @@ impl Quality {
         if quality < 50 { 5000_i32.checked_div(quality).absent(Absent::Unset, 5000) } else { 200_i32.saturating_sub(quality.saturating_mul(2)) }
     }
 
+    /// libjpeg の `jpeg_set_quality` に渡す整数 `value` の画質。1 より下は 1、100 より上は 100。
+    ///
+    /// # 契約
+    /// - 後: `value` を 1 から 100 に切った値 @test(sake_image::jpeg_write::tests::an_integer_quality_is_clamped)
+    #[must_use]
+    pub fn from_value(value: i32) -> Self {
+        Quality(u8::clamped(value.clamp(1, 100)))
+    }
+
     /// WIC の ImageQuality (0 から 1) の画質。単精度で 100 倍して切り捨て、1 に足りなければ 1。非数は 1。範囲の外は `None`。
     ///
     /// # 契約

@@ -95,7 +95,7 @@ struct Tier<'a> {
     inline: Vec<bool>,
     /// 作業用の局所変数。
     status: u32,
-    /// `env.chain` の関数の番号 ([`Head::chain`])。
+    /// `chain` の関数の番号 ([`Head::chain`])。
     chain: u32,
     /// 速い経路の表の項目の番地の局所変数 ([`crate::fast`])。
     entry: u32,

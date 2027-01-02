@@ -2,7 +2,10 @@
 //! [`sake_files`] が持ち、ここは番号と引数を読んで、要求を行う。
 
 mod buffers;
+mod abandoning;
 mod chain;
+mod direct;
+mod draining;
 mod expect;
 mod guarding;
 mod enter;
@@ -24,6 +27,7 @@ pub(crate) use self::sensing::settle;
 pub(in crate::calls) use self::sensing::ring_readiness;
 pub(crate) use self::timing::instants;
 
+use sake_linux_core::uring::Draining;
 use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
@@ -96,7 +100,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let unlimited = self.identity().superuser();
         let ring = Ring::new(setup.layout);
         ring.prepare(&mut Window { space: &mut self.memory.space, number })?;
-        self.rings.insert(number, Instance { ring, flags: setup.flags, submitter: self.number, timers: Timers::default(), polls: Polls::default(), watch_number: 0, unchecked: BTreeSet::new(), stirred: 0, waiters: BTreeMap::new(), eventfd: None, files: None, buffers: None, retired: Vec::new(), unlimited, groups: Groups::default(), mapped: BTreeMap::new(), pool: Pool::default(), chains: BTreeMap::new(), ready: VecDeque::new(), chain_number: 0, woken: Vec::new() });
+        self.rings.insert(number, Instance { ring, flags: setup.flags, submitter: self.number, timers: Timers::default(), polls: Polls::default(), watch_number: 0, unchecked: BTreeSet::new(), stirred: 0, waiters: BTreeMap::new(), eventfd: None, files: None, buffers: None, retired: Vec::new(), unlimited, groups: Groups::default(), mapped: BTreeMap::new(), pool: Pool::default(), chains: BTreeMap::new(), ready: VecDeque::new(), chain_number: 0, woken: Vec::new(), draining: Draining::default(), held: VecDeque::new() });
         Ok(u64::from(fd.cast_unsigned()))
     }
 

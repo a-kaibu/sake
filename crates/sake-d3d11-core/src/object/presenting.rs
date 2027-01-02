@@ -3,8 +3,7 @@
 //! 実機 (guest/d3d11swap.golden・d3d11output.golden、CI の Windows): 鎖は窓の中のまま。出力のあるアダプタの装置の鎖は
 //! 尋ねるごとに新しい出力を返し、出力の無いアダプタの装置の鎖は DXGI_ERROR_UNSUPPORTED。
 
-use sake_save::Save;
-use sake_winapi::args::{Bool32, ComObject};
+use sake_winapi::args::ComObject;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
@@ -12,15 +11,13 @@ use super::lookup::{self, missing};
 use super::machine::{Machine, shows};
 use super::making::{Making, Which};
 use super::{Chain, Kind};
+use super::chain::fullscreen::{Containing, UNSUPPORTED};
 use crate::cases::D3d11CoreCase;
 use crate::faces::Face;
 use crate::lives::{Id, Objects};
 
 #[cfg(test)]
 mod tests;
-
-/// DXGI_ERROR_UNSUPPORTED。
-const UNSUPPORTED: u32 = 0x887A_0004;
 
 /// 面 `this` の鎖の番号と状態。
 fn chain(objects: &Objects<Kind>, this: ComObject) -> Result<(Id, &Chain), Halt> {
@@ -115,30 +112,6 @@ pub fn get_last_present_count(mut machine: Machine<'_>, (this, out): (ComObject,
     told(&mut machine, out, &[presents])
 }
 
-/// DXGI_STATUS_OCCLUDED。出力の無いアダプタで全画面の鎖を作ったときの成功の答え。
-pub(super) const OCCLUDED: u32 = 0x087A_0001;
-
-/// 作る鎖の全画面の説明 `full` を、鎖のアダプタに出力があるか `output` で扱う。返すのは鎖に持たせる説明と、作れたときの答え。
-///
-/// # 契約
-/// - 拒む: 出力のあるアダプタの全画面 (ウィンドウの切り替えを測り切っていない)
-/// - 後: 窓の中の説明はそのままで 0。出力の無いアダプタの全画面は窓の中の鎖にして DXGI_STATUS_OCCLUDED (guest/dxginoscreen.golden) @test(sake_d3d11_core::object::presenting::tests::only_a_chain_without_an_output_falls_back)
-///
-/// # Errors
-///
-/// 上の拒む場合。
-pub(super) fn windowing(mut full: [u32; 5], output: bool) -> Result<([u32; 5], u32), Halt> {
-    if full[4] != 0 {
-        full[4] = 1;
-        return Ok((full, 0));
-    }
-    if output {
-        return Err(Halt::Refused(D3d11CoreCase::ChainFullscreen.into()));
-    }
-    full[4] = 1;
-    Ok((full, OCCLUDED))
-}
-
 /// オブジェクト `id` の装置のアダプタに出力があるか。
 ///
 /// # 契約
@@ -151,38 +124,6 @@ pub(super) fn device_screen(objects: &Objects<Kind>, id: Id) -> Result<Option<Id
     let device = objects.above(id, |kind| matches!(kind, Kind::Device(_))).ok_or_else(|| missing("DXGI のオブジェクトの持ち主に装置が無い"))?;
     let owner = lookup::object_of(objects, device)?.parents().first().copied().ok_or_else(|| missing("装置の持ち主がアダプタでない"))?;
     Ok(shows(objects, owner)?.then_some(owner))
-}
-
-/// IDXGISwapChain::SetFullscreenState。
-///
-/// # 契約
-/// - 拒む: 鎖でない、出力のあるアダプタの鎖を全画面にする、出力を渡した
-/// - 後: 窓の中に戻すなら S_OK、出力の無いアダプタの鎖を全画面にするなら DXGI_ERROR_UNSUPPORTED。最後のエラーは変えない @test(sake_d3d11_core::object::presenting::tests::a_chain_stays_windowed) @test(sake::guests dxginoscreen::the_default_host_matches_windows)
-///
-/// # Errors
-///
-/// 鎖でないか、出力のあるアダプタの鎖を全画面にするなら `Halt`。
-pub fn set_fullscreen_state(machine: Machine<'_>, (this, full, output): (ComObject, Bool32, ComObject)) -> Result<Answer, Halt> {
-    let shown = screen(machine.objects, this)?;
-    if output.0 != 0 || full.0 != 0 && shown.is_some() {
-        return Err(Halt::Refused(D3d11CoreCase::ChainFullscreen.into()));
-    }
-    Ok(Answer::new(if full.0 != 0 { UNSUPPORTED } else { 0 }))
-}
-
-/// IDXGISwapChain::GetFullscreenState。
-///
-/// # 契約
-/// - 拒む: 鎖でないか、書けない出力先
-/// - 後: 窓の中 (0) と NULL の出力を書いて S_OK @test(sake_d3d11_core::object::presenting::tests::a_chain_stays_windowed) @test(sake::guests d3d11swap::the_default_host_matches_windows)
-///
-/// # Errors
-///
-/// 鎖でないか書けなければ `Halt`。
-pub fn get_fullscreen_state(mut machine: Machine<'_>, (this, full, output): (ComObject, Va, Va)) -> Result<Answer, Halt> {
-    chain(machine.objects, this)?;
-    told(&mut machine, full, &[0])?;
-    told(&mut machine, output, &[0])
 }
 
 /// IDXGISwapChain::GetFrameStatistics。
@@ -199,12 +140,6 @@ pub fn get_frame_statistics(machine: Machine<'_>, (this, _): (ComObject, Va)) ->
         return Err(Halt::Refused(D3d11CoreCase::FrameStatistics.into()));
     }
     Ok(Answer::new(UNSUPPORTED))
-}
-
-/// 出力の面の番地を書く続き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Containing {
-    out: u32,
 }
 
 /// IDXGISwapChain::GetContainingOutput。

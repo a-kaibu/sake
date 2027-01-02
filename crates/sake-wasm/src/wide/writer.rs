@@ -200,7 +200,7 @@ impl<M: Target> Writer<'_, M> {
     ///
     /// # 契約
     /// - 前: `steps` は実行量を超えない @caller
-    /// - 後: 最後の命令 `last` の後の状態と命令の数を記憶へ書き、`env.chain(残りの実行量, 次の番地)` を末尾呼び出しする命令を足す
+    /// - 後: 最後の命令 `last` の後の状態と命令の数を記憶へ書き、`chain(残りの実行量, 次の番地)` を末尾呼び出しする命令を足す
     #[flux_rs::spec(fn(&mut Self, &Step<M>, u32) -> ())]
     pub(super) fn depart(&mut self, last: &Step<M>, steps: u32) {
         self.store_state(last, steps);
@@ -225,7 +225,7 @@ impl<M: Target> Writer<'_, M> {
     ///
     /// # 契約
     /// - 前: 状態は記憶へ書いてある @caller
-    /// - 後: `env.chain` を末尾呼び出しする命令を足す
+    /// - 後: `chain` を末尾呼び出しする命令を足す
     pub(super) fn chain<F: FnOnce(&mut Self)>(&mut self, count: Count, next: F) {
         self.op(Instruction::LocalGet(0));
         self.op(count.push());

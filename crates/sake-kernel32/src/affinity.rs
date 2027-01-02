@@ -9,18 +9,22 @@
 
 use sake::win::api::{Api, api};
 use sake::win::kernel32::affinity_of::processes;
-use sake::win::kernel32::roster::roster;
+use sake::win::kernel32::roster::{grouped, roster};
+use sake_kernel32_core::thread::calls::grouped::get_thread_group_affinity;
 use sake_kernel32_core::thread::calls::open_process;
 use sake_kernel32_core::thread::calls::placing::{set_thread_affinity_mask, set_thread_ideal_processor};
+use sake_kernel32_core::thread::calls::processes::jobs::is_process_in_job;
 use sake_kernel32_core::thread::calls::processes::{get_process_affinity_mask, set_process_affinity_mask};
 
 /// CPU の割り当ての関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 7] = [
     api!(Kernel32, "OpenProcess", pure(roster) open_process),
     api!(Kernel32, "GetProcessAffinityMask", pure(processes) get_process_affinity_mask),
     api!(Kernel32, "SetProcessAffinityMask", pure(processes) set_process_affinity_mask),
     api!(Kernel32, "SetThreadAffinityMask", pure(roster) set_thread_affinity_mask),
     api!(Kernel32, "SetThreadIdealProcessor", narrow pure(roster) set_thread_ideal_processor),
+    api!(Kernel32, "GetThreadGroupAffinity", narrow pure(grouped) get_thread_group_affinity),
+    api!(Kernel32, "IsProcessInJob", narrow pure(processes) is_process_in_job),
 ];
 
 pub use sake_kernel32_core::thread::calls::ALL_ACCESS;

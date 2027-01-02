@@ -272,6 +272,8 @@ crate::word_args! {
     GpPath,
     /// GDI+ の画像の描き方。
     GpAttributes,
+    /// GDI+ の画像の効果。
+    GpEffect,
     /// sake の quartz.dll が開いた動画の番号。
     MovieNumber,
 }

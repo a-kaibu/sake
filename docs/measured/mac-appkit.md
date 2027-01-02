@@ -87,3 +87,13 @@ CI の実機では `runModal` がパネルのサービスの起動に失敗し�
 
 取り込みを解くために、メソッドの無いクラスを置いている (`foundation/library/bare.rs` と、AppKit の `Class` のうちメソッドの無いもの)。
 `NSObject` のメソッドのほかを送ると、そのセレクタの名前を付けて止まる。
+
+## CoreFoundation の定数、ゾーン、時計
+
+kikizake の `mac/objc/appkit-cfconstants.m` の記録 (macOS 26)。
+
+- `kCFAllocatorDefault` は NULL。`kCFCoreFoundationVersionNumber` は 5026.60。
+- `kUTTagClassFilenameExtension` は `public.filename-extension`、`kUTTypeConformsToKey` は `UTTypeConformsTo`、`kUTTypeDescriptionKey` は
+  `UTTypeDescription`、`kSecCodeInfoEntitlementsDict` は `entitlements-dict`。
+- `NSDefaultMallocZone` はいつも同じ番地で、`NSCreateZone` はそれと違うゾーンを返す。作っていないゾーンの `NSRecycleZone` は測っていないので止める。
+- `CFAbsoluteTimeGetCurrent` は 2001 年の始めからの秒で、戻らない。`CFDictionaryGetValue` は鍵が無ければ NULL。

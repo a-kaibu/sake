@@ -255,7 +255,7 @@ sake_core::cases! {
         MinimizedWindow = "最小化したウィンドウ",
         ModifyMenuBarItem = "ウィンドウのメニューの行の項目を ModifyMenuA で替える",
         ModuleClassInfoEx = "モジュールを明示した GetClassInfoExA",
-        ModuleImageWithResources = "資源のディレクトリのあるモジュールの像",
+        ModuleImageWithResources = "資源のあるモジュールの、測っていない大きさ・旗・形の像",
         ModuleWithoutBitmaps = "RT_BITMAP の資源の無いモジュール (LoadBitmapA)",
         ModuleWithoutDialogs = "ダイアログの資源の無いモジュール",
         ModuleWithoutResources = "資源のディレクトリの無いモジュール",

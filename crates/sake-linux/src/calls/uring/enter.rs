@@ -1,5 +1,9 @@
 //! io_uring_enter(2)。
 
+use super::perform::negative;
+use sake_linux_core::uring::Completion;
+use super::draining::Taking;
+use sake_linux_core::uring::{Admission, Drains, Position};
 use sake_core::host::{Clock, Console, Control};
 use kome::Instant;
 use sake_cpu::alu::low32;
@@ -104,7 +108,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let count = submit.min(instance.ring.waiting(&mut Window { space: &mut self.memory.space, number })?);
         let (mut accepted, mut killed) = (0_u32, None);
         let (mut inline, mut later) = (Vec::new(), Vec::new());
-        let (mut links, mut stop) = (Vec::new(), false);
+        let (mut links, mut stop, mut taking) = (Vec::new(), false, Taking::default());
         while accepted < count && !stop {
             let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
             let entry = match instance.ring.take(&mut Window { space: &mut self.memory.space, number })? {
@@ -113,12 +117,18 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             };
             accepted = accepted.saturating_add(1);
             let linkage = Linkage::of(entry.flags);
-            let link = self.ring_prepare(number, &entry, linkage)?;
+            let position = if links.is_empty() { Position::Head } else { Position::Member };
+            let admission = self.rings.get_mut(number).ok_or(state("輪が無い"))?.draining.take(&entry, position);
+            let link = self.ring_prepare(number, &entry, (linkage, admission))?;
+            taking.add(match admission {
+                Admission::Admitted(drains) => drains,
+                Admission::Refused => Drains::No,
+            });
             // (鎖の途中の誤りでは、受け付けを止めない)
             let refused = join(&mut links, link);
             stop = !keep_going && linkage == Linkage::Last && refused;
             if linkage == Linkage::Last || accepted == count {
-                let issued = self.ring_chain(number, std::mem::take(&mut links))?;
+                let issued = self.ring_chain(number, std::mem::take(&mut links), std::mem::take(&mut taking))?;
                 inline.extend(issued.completion);
                 later.extend(issued.later);
                 killed = killed.or(issued.killed);
@@ -126,7 +136,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         // (輪の要求の列が壊れていれば、鎖は途中で終わる)
         if !links.is_empty() {
-            let issued = self.ring_chain(number, links)?;
+            let issued = self.ring_chain(number, links, taking)?;
             inline.extend(issued.completion);
             later.extend(issued.later);
             killed = killed.or(issued.killed);
@@ -145,8 +155,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     /// 要求を受け付けた形にする。時間切れの時刻は、ここで読む。
-    fn ring_prepare(&mut self, number: u64, entry: &Entry, linkage: Linkage) -> Result<Link, Failure> {
-        let verdict = self.ring_resolve(number, judge(entry))?;
+    fn ring_prepare(&mut self, number: u64, entry: &Entry, (linkage, admission): (Linkage, Admission)) -> Result<Link, Failure> {
+        let judged = match admission {
+            Admission::Admitted(_) => judge(entry),
+            Admission::Refused => Verdict::Refused(Completion { user_data: entry.user_data, result: negative(Errno::NotSupported), flags: 0, chain: None, hidden: false }),
+        };
+        let verdict = self.ring_resolve(number, judged)?;
         let (verdict, schedule) = self.ring_scheduled(verdict)?;
         let (verdict, fetched) = self.ring_fetched(verdict)?;
         if let Verdict::Unheld(opcode) = verdict {
@@ -157,7 +171,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     /// 受け付けた鎖を始める。受け付けに失敗した要求があれば、鎖の全てを行わない。
-    fn ring_chain(&mut self, number: u64, mut links: Vec<Link>) -> Result<Issued, Failure> {
+    fn ring_chain(&mut self, number: u64, links: Vec<Link>, taking: Taking) -> Result<Issued, Failure> {
         if links.iter().any(|link| matches!(link.verdict, Verdict::Refused(_))) {
             let (completion, rest) = broken_chain(&links);
             let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
@@ -169,6 +183,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if links.is_empty() {
             return Ok(Issued::default());
         }
+        let thread = self.number;
+        let Some(mut links) = self.rings.get_mut(number).ok_or(state("輪が無い"))?.hold(links, thread, taking) else { return Ok(Issued::default()) };
         let head = links.remove(0);
         self.ring_link(number, head, links)
     }

@@ -152,7 +152,7 @@ use sake::win::args::Hwnd;
 use self::desk::Desk;
 
 /// WM_QUIT。
-pub const WM_QUIT: u32 = 0x0012;
+pub use sake_user32_core::wm::WM_QUIT;
 /// 画面の座標の点。
 pub type Point = sake::win::geom::Point<i32>;
 
