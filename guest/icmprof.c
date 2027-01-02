@@ -19,6 +19,7 @@ IMPORT HANDLE WINAPI CreateColorSpaceA(const void *space);
 IMPORT HANDLE WINAPI SetColorSpace(HDC dc, HANDLE space);
 IMPORT BOOL WINAPI DeleteColorSpace(HANDLE space);
 IMPORT int WINAPI SetICMMode(HDC dc, int mode);
+IMPORT HDC WINAPI CreateMetaFileA(const char *name);
 IMPORT HDC WINAPI CreateEnhMetaFileA(HDC reference, const char *name, const RECT *frame, const char *text);
 
 static DWORD size;
@@ -95,8 +96,9 @@ void entry(void) {
     memory = CreateCompatibleDC(NULL);
     all("screen", screen);
     all("memory", memory);
-    all("window", GetDC(CreateWindowExA(0, "STATIC", "icm", WS_POPUP, 0, 0, 32, 32, NULL, NULL, NULL, NULL)));
+    all("window", GetDC(CreateWindowExA(0, "STATIC", "icm", 0, 0, 0, 32, 32, NULL, NULL, NULL, NULL)));
     all("metafile", CreateEnhMetaFileA(NULL, NULL, NULL, NULL));
+    all("metafile.old", CreateMetaFileA(NULL));
     for (i = 0; i < HEAD + 66; i++) {
         space[i] = 0;
     }

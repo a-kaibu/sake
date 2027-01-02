@@ -76,6 +76,84 @@ memory
   size=0x00000045
   text=(untouched)
   after=0x0000007a
+window
+ a.query=0x00000000 error=0x0000007a
+  size=0x00000045
+ a.room=0x00000001 error=0x000004d2
+  size=0x00000045
+  text=C:\Windows\system32\spool\drivers\color\sRGB Color Space Profile.icm
+  after=0x0000007a
+ a.exact=0x00000001 error=0x000004d2
+  size=0x00000045
+  text=C:\Windows\system32\spool\drivers\color\sRGB Color Space Profile.icm
+  after=0x0000007a
+ a.short=0x00000000 error=0x0000007a
+  size=0x00000045
+  text=(untouched)
+  after=0x0000007a
+ a.zero=0x00000000 error=0x0000007a
+  size=0x00000045
+  text=(untouched)
+  after=0x0000007a
+ a.null.room=0x00000000 error=0x0000007a
+  size=0x00000045
+ w.query=0x00000000 error=0x0000007a
+  size=0x00000045
+ w.room=0x00000001 error=0x000004d2
+  size=0x00000045
+  text=C:\Windows\system32\spool\drivers\color\sRGB Color Space Profile.icm
+  after=0x0000007a
+ w.exact=0x00000001 error=0x000004d2
+  size=0x00000045
+  text=C:\Windows\system32\spool\drivers\color\sRGB Color Space Profile.icm
+  after=0x0000007a
+ w.short=0x00000000 error=0x0000007a
+  size=0x00000045
+  text=(untouched)
+  after=0x0000007a
+ w.zero=0x00000000 error=0x0000007a
+  size=0x00000045
+  text=(untouched)
+  after=0x0000007a
+metafile
+ a.query=0x00000000 error=0x0000007a
+  size=0x00000045
+ a.room=0x00000001 error=0x000004d2
+  size=0x00000045
+  text=C:\Windows\system32\spool\drivers\color\sRGB Color Space Profile.icm
+  after=0x0000007a
+ a.exact=0x00000001 error=0x000004d2
+  size=0x00000045
+  text=C:\Windows\system32\spool\drivers\color\sRGB Color Space Profile.icm
+  after=0x0000007a
+ a.short=0x00000000 error=0x0000007a
+  size=0x00000045
+  text=(untouched)
+  after=0x0000007a
+ a.zero=0x00000000 error=0x0000007a
+  size=0x00000045
+  text=(untouched)
+  after=0x0000007a
+ a.null.room=0x00000000 error=0x0000007a
+  size=0x00000045
+ w.query=0x00000000 error=0x0000007a
+  size=0x00000045
+ w.room=0x00000001 error=0x000004d2
+  size=0x00000045
+  text=C:\Windows\system32\spool\drivers\color\sRGB Color Space Profile.icm
+  after=0x0000007a
+ w.exact=0x00000001 error=0x000004d2
+  size=0x00000045
+  text=C:\Windows\system32\spool\drivers\color\sRGB Color Space Profile.icm
+  after=0x0000007a
+ w.short=0x00000000 error=0x0000007a
+  size=0x00000045
+  text=(untouched)
+  after=0x0000007a
+ w.zero=0x00000000 error=0x0000007a
+  size=0x00000045
+  text=(untouched)
+  after=0x0000007a
 chosen=0x00000001
 srgb.selected
  a.query=0x00000000 error=0x0000007a
@@ -157,6 +235,46 @@ managed
   text=(untouched)
   after=0x0000007a
 icm.off=0x00000001 error=0x000004d2
+chosen.calibrated=0x00000001
+calibrated.selected
+ a.query=0x00000000 error=0x0000007a
+  size=0x00000045
+ a.room=0x00000001 error=0x000004d2
+  size=0x00000045
+  text=C:\Windows\system32\spool\drivers\color\sRGB Color Space Profile.icm
+  after=0x0000007a
+ a.exact=0x00000001 error=0x000004d2
+  size=0x00000045
+  text=C:\Windows\system32\spool\drivers\color\sRGB Color Space Profile.icm
+  after=0x0000007a
+ a.short=0x00000000 error=0x0000007a
+  size=0x00000045
+  text=(untouched)
+  after=0x0000007a
+ a.zero=0x00000000 error=0x0000007a
+  size=0x00000045
+  text=(untouched)
+  after=0x0000007a
+ a.null.room=0x00000000 error=0x0000007a
+  size=0x00000045
+ w.query=0x00000000 error=0x0000007a
+  size=0x00000045
+ w.room=0x00000001 error=0x000004d2
+  size=0x00000045
+  text=C:\Windows\system32\spool\drivers\color\sRGB Color Space Profile.icm
+  after=0x0000007a
+ w.exact=0x00000001 error=0x000004d2
+  size=0x00000045
+  text=C:\Windows\system32\spool\drivers\color\sRGB Color Space Profile.icm
+  after=0x0000007a
+ w.short=0x00000000 error=0x0000007a
+  size=0x00000045
+  text=(untouched)
+  after=0x0000007a
+ w.zero=0x00000000 error=0x0000007a
+  size=0x00000045
+  text=(untouched)
+  after=0x0000007a
 deleted
  a.query=0x00000000 error=0x00000057
   size=0x00000000
