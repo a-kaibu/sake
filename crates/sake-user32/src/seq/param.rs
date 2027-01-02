@@ -131,6 +131,8 @@ pub enum Param {
         /// 入れ物の大きさ。
         room: u32,
     },
+    /// WM_POWERBROADCAST の lParam の POWERBROADCAST_SETTING。
+    PowerSetting(sake_user32_core::power::Setting),
     /// 非活性にする WM_ACTIVATE の wParam: WA_INACTIVE と、送るときに最小化してあればその印。
     Inactive(Hwnd),
 }
