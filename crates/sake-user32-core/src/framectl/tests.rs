@@ -109,3 +109,27 @@ proptest! {
         prop_assert_eq!(frame(control, [1, 1, width.saturating_add(1), height.saturating_add(1)]), Some(Frame::nothing([1, 1, width.saturating_add(1), height.saturating_add(1)])));
     }
 }
+
+/// 扱うキャプションのボタン。
+fn buttons() -> impl Strategy<Value = Control> {
+    (0_u32..5).prop_map(|state| read(Asked { kind: DFC_CAPTION, state }).expect("測ったボタン"))
+}
+
+proptest! {
+    #[test]
+    fn a_caption_button_is_a_push_button_with_a_symbol(control in buttons(), width in 5_i32..=22, height in 5_i32..=22) {
+        let rect = [0, 0, width, height];
+        let drawn = frame(control, rect).expect("測った大きさは描く");
+        let push = frame(read(Asked { kind: DFC_BUTTON, state: BUTTON_PUSH }).expect("押しボタン"), rect).expect("押しボタンは描く");
+        prop_assert_eq!(&drawn.fills, &push.fills);
+        prop_assert!(!drawn.glyphs.is_empty());
+        for &([left, top, right, bottom], _) in &drawn.glyphs {
+            prop_assert!(left >= 0 && top >= 0 && right <= width && bottom <= height);
+        }
+    }
+
+    #[test]
+    fn a_caption_button_has_a_largest_side(control in buttons(), width in 1_i32..40, height in 1_i32..40) {
+        prop_assert_eq!(frame(control, [0, 0, width, height]).is_some(), width.max(height) <= 22);
+    }
+}
