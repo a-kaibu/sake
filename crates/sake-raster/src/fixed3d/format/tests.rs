@@ -33,3 +33,45 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    #[test]
+    fn a_texel_splits_into_its_block_and_offset(code in prop::sample::select(CODES.to_vec()), at in 0usize..100_000) {
+        let format = Format::of(code).unwrap();
+        let side = format.side();
+        prop_assert_eq!(format.split(at), (at.checked_div(side).unwrap(), at.checked_rem(side).unwrap()));
+    }
+}
+
+/// 青・緑・赤の順の 8 ビットの形式 (R8G8B8・A8R8G8B8・X8R8G8B8)。
+const COLORS: [u32; 3] = [20, 21, 22];
+
+proptest! {
+    #[test]
+    fn colour_bytes_are_read_and_written_in_place(code in prop::sample::select(COLORS.to_vec()), raw in any::<[u8; 4]>(), color in prop::array::uniform4(-1.0f32..2.0)) {
+        let format = Format::of(code).unwrap();
+        let bytes = format.bytes();
+        let held = raw.get(..bytes).unwrap();
+        let [blue, green, red, top] = raw;
+        prop_assert_eq!(format.whole(held, &[]), [red, green, blue, if code == 21 { top } else { 255 }]);
+        // 書く値は、段ごとに 0 から 1 で止めて 255 を掛けた値に一番近い整数 (ちょうど中ほどは偶数)。
+        let mut made = [7u8; 4];
+        format.write(color, made.get_mut(..bytes).unwrap());
+        let [made_blue, made_green, made_red, made_top] = made;
+        let [r, g, b, a] = color;
+        let mut written = vec![(made_blue, b), (made_green, g), (made_red, r)];
+        if code == 21 {
+            written.push((made_top, a));
+        } else {
+            prop_assert_eq!(made_top, if bytes == 4 { 0 } else { 7 });
+        }
+        for (byte, value) in written {
+            let exact = value.clamp(0.0, 1.0) * 255.0;
+            let away = (f32::from(byte) - exact).abs();
+            prop_assert!(away < 0.5 || (away.to_bits() == 0.5f32.to_bits() && byte % 2 == 0), "{value} {byte}");
+        }
+        let cleared = format.cleared(u32::from_le_bytes(raw));
+        let all = [blue, green, red, top];
+        prop_assert_eq!(cleared.as_slice(), all.get(..bytes).unwrap());
+    }
+}

@@ -1814,3 +1814,13 @@ guest/windowrgn.c (x64 は guest/x64windowrgn.c) の記録。
 - 状態の旗は押しボタンと同じ面になる。記号は、PUSHED で右下へ 1 画素、INACTIVE は 3DHILIGHT を右下に 3DSHADOW を元の位置に、HOT は COLOR_HOTLIGHT (スクロールの矢印と同じ)。CHECKED は記号をずらさない。
 - 記号は短い辺ごとに違う絵を、矩形の中ほどの正方形 (端数は切り捨て) に置く。短い辺が 5 未満なら無い。1x1 の閉じるボタンだけは FALSE でも最後のエラーが 0 になる。
 - 測ったのは幅と高さが 22 まで。それより大きい矩形は扱わない。
+
+## タッチ・ジェスチャー・ペン・画面の回転 (guest/touchask.golden)
+
+触れる装置もペンも傾きの検出器も無い Windows で測った。
+
+- 入力とジェスチャーのハンドルは一つも無い。CloseTouchInputHandle・CloseGestureInfoHandle は NULL だと最後のエラーを変えずに FALSE、他は ERROR_INVALID_HANDLE。GetTouchInputInfo は大きさが 40 でないか数が 0 か入れ物が NULL なら ERROR_INVALID_PARAMETER、GetGestureInfo は NULL か大きさの欄が 48 でなければ同じで、他は ERROR_INVALID_HANDLE。
+- SetGestureConfig はウィンドウを最初に確かめる (デスクトップも ERROR_INVALID_WINDOW_HANDLE)。大きさ 12・数 1 以上・番地ありで、番号は 0〜7。書ける旗は 0・3・5〜7 が 0x1、4 が 0x1F、1・2 は無し。受けると止めるの両方に同じ旗は書けず、「全て」(0) は旗が要る。二つ以上並べるときは番号が重ならず、0 を含まない。
+- 番号のポインターは一つも無く、ほとんどの GetPointer* は ERROR_INVALID_PARAMETER。GetPointerTouchpadInfo と History は ERROR_NOT_SUPPORTED、SkipPointerFrameMessages は番号 0 以外が ERROR_ACCESS_DENIED。GetPointerDeviceProperties は数の受け取り先と装置があれば ERROR_INVALID_HANDLE。
+- GetPointerDeviceRects は INVALID_HANDLE_VALUE と二つの入れ物だけ成功し、主な画面の HIMETRIC (96 DPI、切り捨て) と画素の長方形を書く。
+- 回転の好みは 0〜15 を覚えて読み返せる (初めは 0)。GetAutoRotationState は AR_NOSENSOR (0x10)。

@@ -7,6 +7,7 @@ use self::passive::Passive;
 use super::focus::Focus;
 use super::crossing::{Crossing, Mode};
 use super::id::WindowId;
+use super::xinput::events::POINTER;
 use super::selection::later;
 use super::window::{EventMask, mask};
 use super::{Client, Code, Fail, Server, Unsupported};
@@ -85,7 +86,7 @@ impl Server {
                 None => self.pointer.within,
             };
             // 出入りは、前の掴みがあればその決まりで届く。
-            self.cross(from, window, Crossing { mode: Mode::Grab, state: 0 });
+            self.cross(from, window, Crossing::grab(Mode::Grab, POINTER));
             self.grabs.pointer = Some(wanted.held);
             self.grabs.pointer_since = wanted.time;
         }
@@ -198,7 +199,7 @@ impl Server {
     pub(super) fn release_pointer(&mut self) {
         if let Some(held) = self.grabs.pointer.take() {
             let within = self.pointer.within;
-            self.cross(held.window, within, Crossing { mode: Mode::Ungrab, state: 0 });
+            self.cross(held.window, within, Crossing::grab(Mode::Ungrab, POINTER));
         }
     }
 

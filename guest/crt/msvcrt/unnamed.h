@@ -26,6 +26,15 @@
 #undef ARGV_SPLIT
 #undef LWR
 #undef UPR
+#undef REV
+#undef SET
+#undef NSET
+#undef LWR_S
+#undef UPR_S
+#undef SET_S
+#undef NSET_S
+#undef BOUNDED_TEXT
+#undef FILLED
 #undef DUP
 #undef DIGIT_OF
 #undef SPACE_IS

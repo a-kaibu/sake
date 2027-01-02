@@ -15,6 +15,8 @@ const POINTS: u32 = BASE + 16;
 const TYPES: u32 = BASE + 128;
 const COPY: u32 = BASE + 160;
 
+mod rectangles;
+
 struct World {
     made: u32,
     paths: BTreeMap<u32, Path>,
