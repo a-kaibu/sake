@@ -2,8 +2,8 @@ ole=0x00000000
 parse=0x00000000
 == rooted flags=0x00000001
 timer=0x00000001
-callback msg=0x00000001 param=0x00001234 lparam=0x00000000
-callback msg=0x00000002 param=0x00001234 path_ok=0x00000001 path=[C:\sakebr]
+callback msg=0x00000001 param=0x00001234 same=0x00000001 lparam=0x00000000
+callback msg=0x00000002 param=0x00001234 same=0x00000001 path_ok=0x00000001 path=[C:\sakebr]
 -- opened
 window class=[#32770] id=0x00000000 style=0x14c808cc ex=0x00010101 x=0xfffffff8 y=0xffffffe1 w=0x0000014e h=0x00000159 text=[Browse for Folder]
 client.w=0x0000013e
@@ -21,7 +21,7 @@ item text=[sakebr] state=0x00000062 children=0x00000001 image=0x00000003 selecte
   item text=[one] state=0x00000000 children=0x00000000 image=0x00000003 selected=0x00000003 caret=0x00000000
   item text=[two] state=0x00000000 children=0x00000001 image=0x00000003 selected=0x00000003 caret=0x00000000
 -- select two
-callback msg=0x00000002 param=0x00001234 path_ok=0x00000001 path=[C:\sakebr\two\deep]
+callback msg=0x00000002 param=0x00001234 same=0x00000001 path_ok=0x00000001 path=[C:\sakebr\two\deep]
 sel=0x00000000
 window class=[#32770] id=0x00000000 style=0x14c808cc ex=0x00010101 x=0xfffffff8 y=0xffffffe1 w=0x0000014e h=0x00000159 text=[Browse for Folder]
 client.w=0x0000013e
@@ -65,8 +65,8 @@ result got=0x00000001 image=0x00000003 display=[deep]
 chosen ok=0x00000001 path=[C:\sakebr\two\deep]
 == rooted cancel flags=0x00000004
 timer=0x00000001
-callback msg=0x00000001 param=0x00001234 lparam=0x00000000
-callback msg=0x00000002 param=0x00001234 path_ok=0x00000001 path=[C:\sakebr]
+callback msg=0x00000001 param=0xfffffffe same=0x00000001 lparam=0x00000000
+callback msg=0x00000002 param=0xfffffffe same=0x00000001 path_ok=0x00000001 path=[C:\sakebr]
 -- opened
 window class=[#32770] id=0x00000000 style=0x14c808cc ex=0x00010101 x=0xfffffff8 y=0xffffffe1 w=0x0000014e h=0x00000159 text=[Browse for Folder]
 client.w=0x0000013e
@@ -74,6 +74,28 @@ client.h=0x00000132
   window class=[Static] id=0x00003742 style=0x50020000 ex=0x00000004 x=0x0000000b y=0x0000000b w=0x00000128 h=0x00000021 text=[pick a folder]
   window class=[Static] id=0x00003743 style=0x50020000 ex=0x00000004 x=0x0000000b y=0x0000002c w=0x00000128 h=0x00000014 text=[]
   window class=[SysTreeView32] id=0x00003741 style=0x50014001 ex=0x00000204 x=0x0000000b y=0x00000044 w=0x00000128 h=0x000000b6 text=[]
+  window class=[Button] id=0x00000001 style=0x50030001 ex=0x00000004 x=0x00000096 y=0x0000010e w=0x0000004b h=0x00000017 text=[OK]
+  window class=[Button] id=0x00000002 style=0x50030000 ex=0x00000004 x=0x000000e7 y=0x0000010e w=0x0000004b h=0x00000017 text=[Cancel]
+tree.item_height=0x00000012
+tree.indent=0x00000013
+tree.dialog_font=0x00000001
+item text=[sakebr] state=0x00000062 children=0x00000001 image=0x00000003 selected=0x00000003 caret=0x00000001
+  item text=[empty] state=0x00000000 children=0x00000000 image=0x00000003 selected=0x00000003 caret=0x00000000
+  item text=[one] state=0x00000000 children=0x00000000 image=0x00000003 selected=0x00000003 caret=0x00000000
+  item text=[two] state=0x00000000 children=0x00000001 image=0x00000003 selected=0x00000003 caret=0x00000000
+last_error=0x00000000
+result got=0x00000000 image=0xfffffff9 display=[]
+== wide cancel flags=0x00000001
+timer=0x00000001
+callback msg=0x00000001 param=0xfffffffd same=0x00000001 lparam=0x00000000
+callback msg=0x00000002 param=0xfffffffd same=0x00000001 path_ok=0x00000001 path=[C:\sakebr]
+-- opened
+window class=[#32770] id=0x00000000 style=0x14c808cc ex=0x00010101 x=0xfffffff8 y=0xffffffe1 w=0x0000014e h=0x00000159 text=[Browse for Folder]
+client.w=0x0000013e
+client.h=0x00000132
+  window class=[Static] id=0x00003742 style=0x50020000 ex=0x00000004 x=0x0000000b y=0x0000000b w=0x00000128 h=0x00000021 text=[pick wide]
+  window class=[Static] id=0x00003743 style=0x40020000 ex=0x00000004 x=0x0000000b y=0x0000002c w=0x00000128 h=0x00000014 text=[]
+  window class=[SysTreeView32] id=0x00003741 style=0x50014001 ex=0x00000204 x=0x0000000d y=0x0000002c w=0x00000124 h=0x000000cc text=[]
   window class=[Button] id=0x00000001 style=0x50030001 ex=0x00000004 x=0x00000096 y=0x0000010e w=0x0000004b h=0x00000017 text=[OK]
   window class=[Button] id=0x00000002 style=0x50030000 ex=0x00000004 x=0x000000e7 y=0x0000010e w=0x0000004b h=0x00000017 text=[Cancel]
 tree.item_height=0x00000012

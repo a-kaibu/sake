@@ -3035,6 +3035,14 @@ about = "SHBrowseForFolderA の窓と木とコールバックのゲスト (`gues
 golden = true
 
 [[guest]]
+name = "x64shbrowse"
+about = "shbrowse.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "knownfolders"
 about = "特別なフォルダーの道筋と最後のエラーの覚えを問うゲスト (`guest/knownfolders.c`)。"
 golden = true
