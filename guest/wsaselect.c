@@ -132,6 +132,10 @@ static void refusals(void) {
     asked("enum bad event", (DWORD)WSAEnumNetworkEvents(s, closed, &found));
     asked("enum null out", (DWORD)WSAEnumNetworkEvents(s, 0, 0));
     enumerated("enum unselected", s, 0);
+    found.error[7] = 0x5a5a;
+    WSAEnumNetworkEvents(s, 0, &found);
+    line("  idle", (DWORD)found.error[7]);
+    WSASetLastError(MARK);
     closesocket(s);
     WSACloseEvent(event);
 }
@@ -359,6 +363,41 @@ static void aborted(void) {
     WSACloseEvent(event);
 }
 
+/* 取り出さないうちに読み切った記録、受け付けた後の記録、選んでいない種類の記録が後の選択に残るか。 */
+static void kept(void) {
+    SOCKET listener = tcp();
+    SOCKET client = tcp();
+    SOCKET served;
+    HANDLE event = WSACreateEvent();
+    HANDLE accepting = WSACreateEvent();
+    Internet name = bound(listener);
+    listen(listener, 5);
+    WSAEventSelect(listener, accepting, FD_ACCEPT);
+    connect(client, &name, sizeof name);
+    Sleep(100);
+    WSASetLastError(MARK);
+    served = accept(listener, 0, 0);
+    asked("accept before enum", served != NOTHING);
+    enumerated("taken connection", listener, 0);
+    asked("select read only", (DWORD)WSAEventSelect(client, event, FD_READ));
+    enumerated("read only", client, event);
+    asked("then all", (DWORD)WSAEventSelect(client, event, ALL));
+    enumerated("left for later", client, event);
+    asked("send", (DWORD)send(served, "abc", 3, 0));
+    waited("arrives", event, 5000);
+    asked("drain before enum", (DWORD)recv(client, buffer, 64, 0));
+    enumerated("drained before enum", client, event);
+    asked("send again", (DWORD)send(served, "abc", 3, 0));
+    Sleep(100);
+    asked("peek before enum", (DWORD)recv(client, buffer, 1, 2));
+    enumerated("peeked", client, event);
+    closesocket(served);
+    closesocket(client);
+    closesocket(listener);
+    WSACloseEvent(event);
+    WSACloseEvent(accepting);
+}
+
 static void refused(void) {
     SOCKET holder = tcp();
     SOCKET client = tcp();
@@ -419,6 +458,7 @@ void entry(void) {
     joined();
     again();
     aborted();
+    kept();
     WSACleanup();
     ExitProcess(42);
 }
