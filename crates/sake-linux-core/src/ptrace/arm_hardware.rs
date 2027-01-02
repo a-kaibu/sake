@@ -235,7 +235,7 @@ impl ArmHardware {
         let mut lowest: Option<u64> = None;
         for point in self.watches.iter().flatten() {
             if point.enabled && point.watches.sees(touch) && let Some(at) = first_selected(*point, Bank::Watch, span) {
-                lowest = Some(lowest.map_or(at, |other| other.min(at)));
+                lowest = lowest.into_iter().chain([at]).min();
             }
         }
         lowest
@@ -243,7 +243,7 @@ impl ArmHardware {
 }
 
 /// `span` の中の、`point` の選んだ一番下のバイトの番地。
-fn first_selected(point: Point, bank: Bank, span: Span) -> Option<u64> {
+const fn first_selected(point: Point, bank: Bank, span: Span) -> Option<u64> {
     let mut address = point.aligned(bank);
     let mut rest = point.selected;
     while rest != 0 {
