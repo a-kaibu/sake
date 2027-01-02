@@ -17,7 +17,9 @@ mod place;
 mod scale;
 mod tagged;
 pub mod bmp_write;
+pub mod gif_write;
 pub mod jpeg_write;
+mod lsb;
 pub mod png_write;
 pub mod xmp;
 

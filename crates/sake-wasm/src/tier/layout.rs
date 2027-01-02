@@ -25,7 +25,7 @@ pub(super) struct Size {
 impl Size {
     /// 命令の列 `code` を、この数の局所変数を宣言する関数一つの module にする。
     pub(super) fn wrap(self, head: &Head, code: &Body) -> Vec<u8> {
-        crate::emit::wrap_with(head.bytes(), code, self.i32s, self.floats, (self.halves, self.vectors), (self.wides, self.reals))
+        crate::emit::wrap_with((head.bytes(), head.follow()), code, self.i32s, self.floats, (self.halves, self.vectors), (self.wides, self.reals))
     }
 }
 

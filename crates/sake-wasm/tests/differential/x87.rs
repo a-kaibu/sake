@@ -142,12 +142,11 @@ fn x87_modules_declare_only_used_float_locals() {
                 }
             }
             if let wasmparser::Payload::FunctionSection(functions) = payload {
-                function = functions.into_iter().next().map(Result::unwrap);
+                function = functions.into_iter().last().map(Result::unwrap);
             }
         }
         let first = params[usize::try_from(function.unwrap()).unwrap()];
-        for payload in wasmparser::Parser::new(0).parse_all(&wasm) {
-            let wasmparser::Payload::CodeSectionEntry(entry) = payload.unwrap() else { continue };
+        for entry in super::harness::run_bodies(&wasm) {
             let mut floats = sake_ordered::BTreeSet::new();
             let mut index = first;
             for local in entry.get_locals_reader().unwrap() {

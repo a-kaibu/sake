@@ -125,8 +125,10 @@ impl<I: Arch<Word = u64, Cpu: Guest>> Loaded<I> {
         linker.define("env", "guest", guest).unwrap();
         linker.func_wrap("env", "load", read).unwrap();
         linker.func_wrap("env", "store", write).unwrap();
-        // 何もつないでいない `chain`。
-        linker.func_wrap("env", "chain", |_: Caller<'_, Host>, _: i64, _: i64| Code::Next.number()).unwrap();
+        // 何もつないでいないつなぎの表 (どの欄も、置いていない欄と同じく Next を返すだけの関数)。
+        let miss = wasmi::Func::wrap(&mut store, |_: i64| -> i32 { Code::Next.number() });
+        let slots = sake_wasm::abi::LINK_SLOTS;
+        linker.define("env", "links", wasmi::Table::new(&mut store, wasmi::TableType::new(wasmi::RefType::Func, slots, Some(slots)), wasmi::Ref::Func(wasmi::Nullable::Val(miss))).unwrap()).unwrap();
         linker.func_wrap("env", "compute", |code: i32, a: i64, b: i64, c: i64| answer::<I>(code.cast_unsigned(), [a, b, c].map(i64::cast_unsigned)).unwrap().cast_signed()).unwrap();
         let module = Module::new(engine, wasm).unwrap();
         let run = linker.instantiate_and_start(&mut store, &module).unwrap().get_typed_func(&store, "run").unwrap();
@@ -250,12 +252,11 @@ pub(super) fn check_zero_comparison<I: Arch<Word = u64, Cpu: Guest>>(case: &Case
 /// The actual wide module uses one sign-extension operator in place of
 /// two literal shifts. The other shift forms must keep their own operators.
 pub(super) fn sign_operators<I: Arch<Word = u64>>(block: &Block<I>, head: &Head) -> [usize; 6] {
-    use wasmparser::{Operator, Parser, Payload};
+    use wasmparser::Operator;
     let wasm = sake_wasm::wide::module::<I>(head, core::slice::from_ref(block)).unwrap();
     wasmparser::Validator::new().validate_all(&wasm).unwrap();
     let mut counts = [0usize; 6];
-    for payload in Parser::new(0).parse_all(&wasm) {
-        let Payload::CodeSectionEntry(body) = payload.unwrap() else { continue };
+    for body in super::harness::run_bodies(&wasm) {
         let mut reader = body.get_operators_reader().unwrap();
         while !reader.eof() {
             let op = reader.read().unwrap();
