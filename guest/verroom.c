@@ -154,6 +154,11 @@ void entry(void) {
     queries("s96", 96);
     queries("s200", 200);
     queries("s400", 400);
+    queries("s420", 420);
+    queries("s440", 440);
+    queries("s470", 470);
+    queries("s484", 484);
+    queries("s488", 488);
     queries("s500", 500);
     queries("s560", 560);
     queries("s600", 600);
