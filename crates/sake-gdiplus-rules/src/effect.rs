@@ -67,14 +67,14 @@ impl Default for Blur {
 const MOST_RADIUS: f32 = 256.0;
 
 impl Blur {
-    /// 引数の二語 `radius`・`expand` の指定。
+    /// 指定した引数。
     ///
     /// # 契約
     /// - 拒む: 半径が 0 未満か 256 を超えるか非数なら `None` @test(sake_gdiplus_rules::effect::tests::a_radius_outside_the_range_is_refused)
-    /// - 後: 語のままの引数 @test(sake_gdiplus_rules::effect::tests::a_radius_outside_the_range_is_refused)
+    /// - 後: そのままの引数 @test(sake_gdiplus_rules::effect::tests::a_radius_outside_the_range_is_refused)
     #[must_use]
-    pub fn of([radius, expand]: [u32; 2]) -> Option<Blur> {
-        (0.0..=MOST_RADIUS).contains(&f32::from_bits(radius)).then_some(Blur { radius, expand })
+    pub fn checked(self) -> Option<Blur> {
+        (0.0..=MOST_RADIUS).contains(&f32::from_bits(self.radius)).then_some(self)
     }
 
     /// 引数の二語。

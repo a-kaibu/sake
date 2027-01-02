@@ -11,6 +11,12 @@ const HALF: u32 = 128;
 /// 直線で広げる値の上限 (255 の 7 ビットの固定小数)。
 const TOP: i32 = 0x7F80;
 
+/// 255 以下に切った値。
+fn low_byte(value: u32) -> u8 {
+    let [byte, ..] = value.min(u32::from(u8::MAX)).to_le_bytes();
+    byte
+}
+
 /// 余白を含む並び `from` の、端を越えた位置の値。
 fn sample(from: &[u8], index: isize, (pad, edge): (usize, bool)) -> u8 {
     if let Some(&value) = usize::try_from(index).ok().and_then(|at| from.get(at)) {
@@ -25,7 +31,7 @@ fn sample(from: &[u8], index: isize, (pad, edge): (usize, bool)) -> u8 {
     } else {
         index
     };
-    usize::try_from(folded.clamp(0, last)).ok().and_then(|at| from.get(at)).copied().absent(Absent::PastEnd, 0)
+    from.get(folded.clamp(0, last).unsigned_abs()).copied().absent(Absent::PastEnd, 0)
 }
 
 /// 並び `values` を `kernel` で畳み込んだ値と、余白の初めの値。
@@ -39,7 +45,7 @@ fn convolve(values: &[u8], kernel: &Kernel, edge: bool) -> (Vec<u8>, u8) {
                     sum = sum.saturating_add(row.get(usize::from(sample(values, at, (pad, edge)))).copied().absent(Absent::PastEnd, 0));
                 }
             }
-            u8::try_from(sum >> 8).ok().absent(Absent::OutOfRange, u8::MAX)
+            low_byte(sum >> 8)
         })
         .collect();
     (out, sample(values, pad.cast_signed().saturating_neg(), (pad, edge)))
@@ -120,8 +126,8 @@ pub(super) fn blur(values: &mut [u8], kernel: &Kernel, edge: bool) {
     let down: Vec<u8> = values
         .chunks(size)
         .map(|block| {
-            let sum = block.iter().map(|&value| usize::from(value)).sum::<usize>();
-            sum.checked_div(block.len()).and_then(|mean| u8::try_from(mean).ok()).absent(Absent::OutOfRange, u8::MAX)
+            let (sum, count) = block.iter().fold((0_u32, 0_u32), |(sum, count), &value| (sum.saturating_add(u32::from(value)), count.saturating_add(1)));
+            low_byte(sum.checked_div(count).absent(Absent::Empty, 0))
         })
         .collect();
     let (small, extra) = convolve(&down, kernel, edge);

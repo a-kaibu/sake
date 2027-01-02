@@ -123,7 +123,8 @@ pub fn set_effect_parameters(mut state: State<'_>, (effect, params, size): (GpEf
     if size.0 != SIZE {
         return Ok(answer(Status::InvalidParameter));
     }
-    let Some(blur) = Blur::of(state.guest.words::<2>(params)?) else { return Ok(answer(Status::InvalidParameter)) };
+    let [radius, expand] = state.guest.words::<2>(params)?;
+    let Some(blur) = Blur { radius, expand }.checked() else { return Ok(answer(Status::InvalidParameter)) };
     state.effects.insert(effect.0, blur);
     Ok(answer(Status::Ok))
 }

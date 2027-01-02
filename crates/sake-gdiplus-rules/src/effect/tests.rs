@@ -21,9 +21,15 @@ fn guids_name_their_effects() {
 
 proptest! {
     #[test]
+    fn only_listed_guids_are_effects(bytes in any::<[u8; 16]>()) {
+        let listed = u128::from_le_bytes(bytes) == BLUR || OTHERS.contains(&u128::from_le_bytes(bytes));
+        prop_assert_eq!(named(bytes) == Named::Unknown, !listed);
+    }
+
+    #[test]
     fn a_radius_outside_the_range_is_refused(radius in any::<u32>(), expand in any::<u32>()) {
         let value = f32::from_bits(radius);
-        let made = Blur::of([radius, expand]);
+        let made = Blur { radius, expand }.checked();
         prop_assert_eq!(made.is_some(), (0.0..=256.0).contains(&value));
         if let Some(made) = made {
             prop_assert_eq!(made.words(), [radius, expand]);

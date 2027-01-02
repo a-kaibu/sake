@@ -1,7 +1,6 @@
 //! ぼかしの重み。
 
 use sake_num::narrow;
-use sake_num::{Absent, OrAbsent as _};
 use sake_vector::real::Real;
 
 /// 畳み込みの重み。
@@ -76,8 +75,8 @@ fn whole(value: f32) -> u32 {
 
 /// 重み `weight` の、0 から 255 の値ごとの積。
 fn row_of(weight: f32) -> [u32; 256] {
-    std::array::from_fn(|value| {
-        let value = u8::try_from(value).ok().absent(Absent::OutOfRange, u8::MAX);
+    std::array::from_fn(|index| {
+        let [value, ..] = index.to_le_bytes();
         (whole(f32::from(value) * weight * FINE).wrapping_add(512)) >> 10
     })
 }

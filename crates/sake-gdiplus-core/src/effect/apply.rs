@@ -13,6 +13,7 @@ use sake_ordered::BTreeMap;
 use sake_winapi::alloc::Allocate;
 use sake_winapi::args::{Bool32, GpEffect, GpImage};
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use crate::cases::GdiplusCase;
@@ -102,7 +103,7 @@ fn wanted(guest: &mut Guest<'_>, rect: Va, size: (u32, u32)) -> Result<Option<[u
 pub struct BitmapApplyEffect;
 
 impl Operation for BitmapApplyEffect {
-    type Args = (GpImage, GpEffect, Va, Bool32, Va, Va);
+    type Args = (GpImage, GpEffect, Va, Bool32, WordOut, Va);
     type State<'a> = Applying<'a>;
     type Ask = Allocate;
     type Next = Waiting;
@@ -129,10 +130,10 @@ impl Operation for BitmapApplyEffect {
             return Err(unmeasured());
         }
         if aux.0 != 0 {
-            if data.get() == 0 || size.get() == 0 {
+            if data.at().get() == 0 || size.get() == 0 {
                 return Err(unmeasured());
             }
-            pixels.guest.write(data, &0u32.to_le_bytes())?;
+            pixels.guest.write(data.at(), &data.encoded(0))?;
             pixels.guest.write(size, &0u32.to_le_bytes())?;
         }
         match wanted(&mut pixels.guest, rect, (plane.width, plane.height))? {
