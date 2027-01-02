@@ -35,7 +35,7 @@ pub(crate) struct Moved {
 /// - 失敗: 変えうる env, user — カーソルを動かした後で [`later`] が止まる
 #[flux_rs::spec(fn(&mut User, &mut Env, Point<i32>) -> Result<(), End>)]
 pub fn place(user: &mut User, env: &mut Env<'_>, to: Point<i32>) -> Result<(), End> {
-    user.desktop.cursor = on_screen(user.desktop.screen, to.x, to.y);
+    user.desktop.cursor = on_screen(user.desktop.screen(), to.x, to.y);
     later(user, env)
 }
 
@@ -45,7 +45,7 @@ pub fn place(user: &mut User, env: &mut Env<'_>, to: Point<i32>) -> Result<(), E
 /// - 後: 画面の内へ収めた位置をカーソルの位置にし、前と違えば真 @test(sake::guests dlgspy::the_default_host_matches_windows) @test(the_input_scenario_matches_windows)
 #[flux_rs::spec(fn(&mut User, i32, i32) -> bool)]
 pub(super) fn put(user: &mut User, x: i32, y: i32) -> bool {
-    let pt = on_screen(user.desktop.screen, x, y);
+    let pt = on_screen(user.desktop.screen(), x, y);
     let moved = pt != user.desktop.cursor;
     user.desktop.cursor = pt;
     moved

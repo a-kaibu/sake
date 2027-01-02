@@ -10,7 +10,7 @@ use crate::tree::{Fixed, IdFile, Magic, MountList, NewBody, NodeId, Origin, RIGH
 use super::{MEMORY_RIGHTS, PROCESS_DIRECTORY, SECRET_RIGHTS, SETTING_RIGHTS, TOLD_RIGHTS};
 
 /// `/proc/<番号>` の中の、ディレクトリでない名前。
-const FILES: [&[u8]; 17] = [b"auxv", b"cgroup", b"statm", b"exe", b"cwd", b"root", b"cmdline", b"stat", b"mounts", b"mountinfo", b"comm", b"environ", b"status", b"mem", b"maps", b"uid_map", b"gid_map"];
+const FILES: [&[u8]; 18] = [b"auxv", b"cgroup", b"loginuid", b"statm", b"exe", b"cwd", b"root", b"cmdline", b"stat", b"mounts", b"mountinfo", b"comm", b"environ", b"status", b"mem", b"maps", b"uid_map", b"gid_map"];
 /// `net` の中の名前。
 const NETWORK_FILES: [&[u8]; 6] = [b"tcp", b"udp", b"raw", b"unix", b"route", b"dev"];
 
@@ -147,6 +147,7 @@ impl<S: Store> Files<S> {
             (b"/maps", Told::Maps(told_of), TOLD_RIGHTS),
             (b"/statm", Told::Sizes(told_of), TOLD_RIGHTS),
             (b"/cgroup", Told::Fixed(Fixed::ControlGroups), TOLD_RIGHTS),
+            (b"/loginuid", Told::Fixed(Fixed::LoginUid), SETTING_RIGHTS),
             (b"/stat", Told::Status(told_of), TOLD_RIGHTS),
             (b"/cmdline", Told::Arguments(told_of), TOLD_RIGHTS),
             (b"/comm", Told::Name(told_of), SETTING_RIGHTS),

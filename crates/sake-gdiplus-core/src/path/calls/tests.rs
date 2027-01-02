@@ -19,6 +19,7 @@ const TYPES: u32 = BASE + 128;
 const COPY: u32 = BASE + 160;
 
 mod rectangles;
+mod wholes;
 
 struct World {
     made: u32,
@@ -138,7 +139,7 @@ proptest! {
         type Add = fn(&mut Path, [Real; 4]) -> Status;
         let place = [x, y, width, height].map(Real::from_int);
         let [a, b, c, d] = place;
-        let shapes: [(Real4, Int4, Add); 2] = [(add_path_ellipse, add_path_ellipse_i, Path::add_ellipse), (add_path_rectangle, add_path_rectangle_i, Path::add_rectangle)];
+        let shapes: [(Real4, Int4, Add); 2] = [(add_path_ellipse, add_path_ellipse_i, Path::add_ellipse), (add_path_rectangle, add_path_rectangle_i, |path, place| path.add_rectangle(place, Arithmetic::Nearest))];
         for (real, integer, add) in shapes {
             let mut expected = Path::new(0);
             prop_assert_eq!(add(&mut expected, place), Status::Ok);

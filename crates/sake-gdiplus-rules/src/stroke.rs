@@ -81,15 +81,13 @@ fn extent(a: Real, b: Real) -> (Real, Real) {
 /// # 契約
 /// - 拒む: `dots` 倍の行列を裏返せなければ `None`
 /// - 後: 装置の画素の位置。線を一度元の長さへ戻し、線に垂直な向きへ半分ずつ動かしてから、装置へ直す @test(sake::guests gdipdraw::the_default_host_matches_windows)
-fn outline(ends: [Point; 2], width: Real, dots: Real) -> Option<[Point; 4]> {
+fn outline(ends: [Point; 2], [left, right]: [Real; 2], dots: Real) -> Option<[Point; 4]> {
     let device = Matrix::of([dots, Real::ZERO, Real::ZERO, dots, Real::ZERO, Real::ZERO]);
     let world = device.inverted()?;
     let [from, to] = ends.map(|end| world.point(end));
     let (across, down) = (to.x - from.x, to.y - from.y);
     let length = (down * down + across * across).root();
     let (x, y) = (across / length, down / length);
-    let left = width * Real::HALF;
-    let right = left - width;
     let moved = |end: Point, by: Real| device.point(Point { x: by * y + end.x, y: by * -x + end.y });
     Some([moved(from, left), moved(to, left), moved(to, right), moved(from, right)])
 }
@@ -157,9 +155,44 @@ pub fn stroke_to(ends: [Point; 2], nib: Nib, (dots, smoothing, cut): (Real, u32,
         if rough && nib.opaque { trace(from, to, size).map(Cover::Trace) } else { Some(Cover::Shape(Shape::swept_to(from, to, smoothing, cut))) }
     } else {
         let width = if nib.scales { nib.width } else { thickness / dots };
-        let corners = nib.widens.then(|| outline([from, to], width, dots)).flatten();
+        let half = width * Real::HALF;
+        let corners = nib.widens.then(|| outline([from, to], [half, half - width], dots)).flatten();
         corners.map(|corners| Cover::Shape(Shape::of(&corners.map(spot), smoothing)))
     })
+}
+
+/// ペン `nib` が太さを持つ形で塗るか (1.5 画素より太いか)。
+///
+/// # 契約
+/// - 後: 太さが 1.5 を超えれば真 @proptest(sake_gdiplus_rules::stroke::tests::a_wide_pen_is_one_over_one_and_a_half)
+#[must_use]
+pub const fn wide(nib: Nib) -> bool {
+    !nib.thickness.at_most(THIN)
+}
+
+/// 線 `ends` を、中心の左へ測った二つの端の帯 `bands` に分けて、縁の滑らかさ `smoothing` で塗ると届く所。届く所は
+/// 分けない線と同じに調べ、形は帯の長方形を合わせたもの (guest/gdippca.golden)。
+///
+/// # 契約
+/// - 前: 絵の幅と高さは 2^31 より小さい (絵を作る関数が負の大きさを拒む) @caller
+/// - 後: 塗らない線の答えはそのまま、塗る線は帯だけを塗る @proptest(sake_gdiplus_rules::stroke::tests::the_bands_reach_as_the_line_does)
+#[must_use]
+pub fn banded(ends: [Point; 2], nib: Nib, (bands, smoothing): (&[[Real; 2]], u32), size: Size<u32>) -> Reach {
+    match stroke(ends, nib, (Real::ONE, smoothing), size) {
+        Reach::Touches(Some(_)) => {
+            let mut whole: Option<Shape> = None;
+            for &band in bands {
+                let Some(corners) = outline(ends, band, Real::ONE) else { continue };
+                let shape = Shape::of(&corners.map(spot), smoothing);
+                match &mut whole {
+                    Some(whole) => whole.add(shape),
+                    None => whole = Some(shape),
+                }
+            }
+            if let Some(shape) = whole { Reach::Touches(Some(Cover::Shape(shape))) } else { Reach::Outside }
+        }
+        other @ (Reach::TooLarge | Reach::Outside | Reach::Touches(None)) => other,
+    }
 }
 
 /// 角を持つ枠線の、線分ごとに届く所 `reaches` をまとめる。形で塗る線分は一つの形に合わせ (重なる画素は一度だけ塗る)、

@@ -172,7 +172,7 @@ pub(super) struct Frame {
 }
 
 /// siginfo の並び。
-pub(super) fn info(number: u8, cause: Cause, users: Ids) -> Vec<u8> {
+pub(in crate::machine) fn info(number: u8, cause: Cause, users: Ids) -> Vec<u8> {
     // (kill の形は番号と利用者、子の形はそれに終了の値と使った時間、命令の失敗の形は番地)
     let (code, fields) = match cause {
         Cause::Sent { process, user } => (0, [process.number(), users.seen(user), 0, 0, 0]),

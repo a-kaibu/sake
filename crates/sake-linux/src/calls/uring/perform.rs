@@ -68,7 +68,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let done = match operation {
             Operation::Transfer { descriptor, .. } | Operation::Message { descriptor, .. } | Operation::Accept { descriptor, .. } | Operation::Connect { descriptor, .. } | Operation::Shutdown { descriptor, .. } => return self.ring_attempt(number, operation, descriptor, tag),
             Operation::Buffers(change) => return self.ring_buffers(number, change),
-            Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } => return self.ring_with_fetched(operation, fetched),
+            Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) => return self.ring_with_fetched(operation, fetched),
             Operation::Sync { descriptor, ranged } => self.ring_sync(descriptor, ranged),
             Operation::Close { descriptor } => self.ring_close(descriptor),
             Operation::Poll { descriptor, events, repeating } => return self.ring_poll(number, Awaiting { descriptor, events, repeating }, tag),

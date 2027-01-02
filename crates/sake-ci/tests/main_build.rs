@@ -74,6 +74,19 @@ fn every_merge_leaves_the_tools_of_the_windows_job() {
     }
 }
 
+/// Node の試験用の wasm の途中結果は、warm が残し、PR の試験が test の途中結果と同じ組を戻して、同じ置き場で作る。
+#[test]
+fn node_tests_build_on_the_wasm_left_by_the_same_warm_run() {
+    let warm = include_str!("../../../.github/workflows/warm.yml");
+    let ci = include_str!("../../../.github/workflows/ci.yml");
+    let restore = include_str!("../../../.github/actions/restore/action.yml");
+    let (before, after) = warm.split_once("--release --locked --target-dir target-node\n").unwrap_or_default();
+    assert!(before.contains("name: test\n") && before.contains("restore-keys: target-node-\n"));
+    assert!(after.contains("uses: actions/cache/save@") && after.contains("key: target-node-${{ github.run_id }}\n"));
+    assert!(restore.contains("key=target-node-${MATCHED##*-}") && restore.contains("key: ${{ steps.node.outputs.key }}\n"));
+    assert!(ci.contains("SAKE_NODE_TARGET_DIR: target-node\n") && ci.contains("node: ${{ needs.scope.outputs.test-node == 'true'"));
+}
+
 /// main の全件で増えた赤は、CI が終わるたびに走る caches の job が Issue にする。
 #[test]
 fn new_reds_of_main_are_filed() {

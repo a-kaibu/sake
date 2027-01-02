@@ -2,6 +2,7 @@
 
 mod held;
 mod machine;
+mod plain;
 
 pub(super) use self::held::Held;
 use self::machine::Machine;

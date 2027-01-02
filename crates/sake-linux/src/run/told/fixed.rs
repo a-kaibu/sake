@@ -9,6 +9,13 @@ use super::ipclimits;
 use crate::calls;
 use crate::disk::Disk;
 
+/// 端末の装置の並び。sake にある端末は `/dev/tty`・`/dev/ptmx` と疑似端末だけ (行は Linux の書き方)。
+const TTY_DRIVERS: &[u8] = b"/dev/tty             /dev/tty        5       0 system:/dev/tty
+/dev/ptmx            /dev/ptmx       5       2 system
+pty_slave            /dev/pts      136 0-1048575 pty:slave
+pty_master           /dev/ptm      128 0-1048575 pty:master
+";
+
 /// スレッド `thread` の、番号 `reader` のプロセスが読むファイル `which` の内容。
 pub(super) fn fixed<S: Store>(which: Fixed, disk: &Disk<S>, thread: u32, reader: u32) -> Vec<u8> {
     match which {
@@ -40,6 +47,9 @@ pub(super) fn fixed<S: Store>(which: Fixed, disk: &Disk<S>, thread: u32, reader:
         Fixed::Limit(limit) => ipclimits::setting(limit),
         Fixed::MostWatches => format!("{}\n", inotify::MOST_WATCHES).into_bytes(),
         Fixed::Routes => net::ROUTES.to_vec(),
+        // (-1 は、番号が決まっていないこと。Linux は改行を付けない)
+        Fixed::LoginUid => u32::MAX.to_string().into_bytes(),
+        Fixed::TtyDrivers => TTY_DRIVERS.to_vec(),
         Fixed::Devices => net::devices(netlink::interfaces(disk.files.network_source()).iter().map(|interface| interface.name)),
     }
 }

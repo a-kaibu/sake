@@ -5,6 +5,7 @@ use super::super::modulate::tests::stage;
 use crate::fixed3d::format::Format;
 use crate::fixed3d::generation::Generation;
 use crate::fixed3d::plane::Even;
+use crate::fixed3d::program::{CONSTANTS, Fetch, Issue, Modifier, Operand, Operation, PixelProgram, Register, Scale, Step};
 use crate::fixed3d::texture::{Address, Body, Filter, Level, Texture};
 use crate::fixed3d::vertex::Values;
 
@@ -63,6 +64,40 @@ proptest! {
             }
             None => return Err(TestCaseError::fail("形に解ける段の並び")),
         };
+        prop_assert_eq!(made.map(f32::to_bits), expected.map(f32::to_bits));
+    }
+}
+
+proptest! {
+    /// `tex t0; mul r0, t0, v0` の命令を解読する手順と同じ色。
+    #[test]
+    fn the_plain_forms_give_the_colors_of_the_program(
+        texels in prop::array::uniform16(any::<u8>()),
+        diffuse in prop::array::uniform4(-0.5f32..1.5),
+        at in prop::array::uniform2(-2.0f32..2.0),
+        swapped in any::<bool>(),
+        saturate in any::<bool>(),
+    ) {
+        let level = Level { width: 2, height: 2, pitch: 8, texels: &texels };
+        let texture = Texture { level, smaller: Vec::new(), format: Format::of(21).unwrap(), palette: &[], address: [Address::Wrap; 2], border: 0, filter: Filter::Linear, mips: None, body: Body::Flat, subtexel: Generation::Eight, key: None };
+        let off = || stage((DISABLE, [CURRENT; 3]), (DISABLE, [CURRENT; 3]), None);
+        let mut stages = [off(), off(), off(), off(), off(), off(), off(), off()];
+        let [first, ..] = &mut stages;
+        *first = stage((DISABLE, [CURRENT; 3]), (DISABLE, [CURRENT; 3]), Some(texture));
+        let operand = |register| Operand { register, replicate: None, modifier: Modifier::Plain };
+        let (one, two) = (operand(Register::Texture(0)), operand(Register::Color(0)));
+        let operation = if swapped { Operation::Multiply(two, one) } else { Operation::Multiply(one, two) };
+        let step = Step { operation, to: Register::Temp(0), mask: 0xF, saturate, scale: Scale::One };
+        let program = PixelProgram { fetches: vec![Fetch::Sample { to: Register::Texture(0), stage: 0 }], steps: vec![Issue { first: step, second: None }], ..PixelProgram::default() };
+        let constants = [[0.0; 4]; CONSTANTS];
+        let chain = Chain::shaded(&stages, &program, &constants);
+        let [u, v] = at;
+        let [red, green, blue, opacity] = diffuse;
+        let input = Even(Values::new((0.0, 1.0), 1.0, ([red, green, blue, opacity], [0.0; 4]), [[u, v, 1.0, 0.0, 1.0]; STAGES]));
+        let expected = chain.color(&input).unwrap().color;
+        let Some(Plain::Modulated(modulated)) = chain.plain() else { return Err(TestCaseError::fail("形に解けるプログラム")) };
+        let (index, texture) = modulated.texture();
+        let made = modulated.color(texture.linear_sample(input.coordinates(index), modulated.sums()), input.diffuse());
         prop_assert_eq!(made.map(f32::to_bits), expected.map(f32::to_bits));
     }
 }

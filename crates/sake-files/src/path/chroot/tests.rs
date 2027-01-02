@@ -1,11 +1,7 @@
 use proptest::prelude::*;
 
-use crate::placed::tests::{OWNER, files};
+use crate::placed::tests::{OWNER, files, succeeded};
 use crate::{Hosted, Links, Path, Stamp};
-
-fn succeeded<T>(answer: crate::Answer<T>) -> Result<T, TestCaseError> {
-    answer.map_err(|failure| TestCaseError::fail(format!("{failure:?}")))
-}
 
 proptest! {
     /// 根を替えた後は、どんな名前を引いても根の外のファイルに着かない。根の中のファイルは `/` からの名前で着く。
