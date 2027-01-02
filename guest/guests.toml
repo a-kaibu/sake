@@ -4329,6 +4329,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64locex"
+about = "名前で地域を渡す関数を x64 で呼ぶゲスト (`guest/x64locex.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "sortkey"
 about = "並べ方の重み (LCMapStringA の LCMAP_SORTKEY) のゲスト (`guest/sortkey.c`)。"
 golden = true

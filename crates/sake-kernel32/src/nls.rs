@@ -6,12 +6,14 @@ use sake::win::kernel32::Kernel32;
 use sake::win::step::Guest;
 use sake_kernel32_core::callbacks::Lists;
 use sake_kernel32_core::locale::calls::{Localed, info, named, numbers, threads};
-use sake_kernel32_core::locale::enumerate::{EnumSystemLocalesA, EnumSystemLocalesEx};
+use sake_kernel32_core::locale::enumerate::{EnumSystemLocalesA, EnumSystemLocalesEx, EnumSystemLocalesW};
 
 /// 地域の関数。
-pub static APIS: [Api; 18] = [
+pub static APIS: [Api; 20] = [
     api!(Kernel32, "EnumSystemLocalesA", narrow step(nothing) Lists<EnumSystemLocalesA>),
     api!(Kernel32, "EnumSystemLocalesEx", narrow step(nothing) Lists<EnumSystemLocalesEx>),
+    api!(Kernel32, "EnumSystemLocalesW", step(nothing) Lists<EnumSystemLocalesW>),
+    api!(Kernel32, "IsValidLocaleName", pure(localed) named::is_valid_locale_name),
     api!(Kernel32, "GetLocaleInfoA", pure(localed) info::get_locale_info_a),
     Api { widths: Widths::Narrow, ..api!(Kernel32, "GetThreadLocale", pure(localed) threads::get_thread_locale) },
     Api { widths: Widths::Narrow, ..api!(Kernel32, "SetThreadLocale", pure(localed) threads::set_thread_locale) },

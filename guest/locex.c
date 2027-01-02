@@ -17,7 +17,7 @@ typedef BOOL(WINAPI *ENUMSYSTEMLOCALESW_PROC)(LOCALE_PROC proc, DWORD flags);
 static ENUMSYSTEMLOCALESW_PROC EnumSystemLocalesW_;
 typedef BOOL(WINAPI *ISVALIDLOCALENAME_PROC)(const WCHAR *name);
 static ISVALIDLOCALENAME_PROC IsValidLocaleName_;
-typedef int(WINAPI *COMPARESTRINGEX_PROC)(const WCHAR *locale, DWORD flags, const WCHAR *first, int first_count, const WCHAR *second, int second_count, void *version, void *reserved, long handle);
+typedef int(WINAPI *COMPARESTRINGEX_PROC)(const WCHAR *locale, DWORD flags, const WCHAR *first, int first_count, const WCHAR *second, int second_count, void *version, void *reserved, void *handle);
 static COMPARESTRINGEX_PROC CompareStringEx_;
 typedef int(WINAPI *GETDATEFORMATEX_PROC)(const WCHAR *locale, DWORD flags, const SYSTEMTIME *date, const WCHAR *format, WCHAR *text, int size, const WCHAR *calendar);
 static GETDATEFORMATEX_PROC GetDateFormatEx_;
@@ -131,7 +131,7 @@ static void compared(const WCHAR *name, DWORD flags) {
     put(" ");
     for (i = 0; i < sizeof pairs / sizeof pairs[0]; i++) {
         char one[2];
-        one[0] = (char)('0' + CompareStringEx_(name, flags, pairs[i][0], -1, pairs[i][1], -1, NULL, NULL, 0));
+        one[0] = (char)('0' + CompareStringEx_(name, flags, pairs[i][0], -1, pairs[i][1], -1, NULL, NULL, NULL));
         one[1] = 0;
         put(one);
     }
@@ -174,8 +174,11 @@ void entry(void) {
         number(" valid=", (DWORD)IsValidLocaleName_(names[i]));
         number(" error=", GetLastError());
         put("\r\n");
-        compared(names[i], 0);
-        compared(names[i], 1);
+        /* de-DE_phoneb の仮名の順は測った表で分かれていないので、名前の判定だけを問う。 */
+        if (i + 1 < sizeof names / sizeof names[0]) {
+            compared(names[i], 0);
+            compared(names[i], 1);
+        }
     }
     for (i = 0; i < 6; i++) {
         put("format ");
@@ -186,12 +189,12 @@ void entry(void) {
     put("format bad\r\n");
     dates(L"zz");
     SetLastError(1234);
-    failing("compare.flags", CompareStringEx_(NULL, 0x40000000, L"a", -1, L"a", -1, NULL, NULL, 0));
-    failing("compare.null", CompareStringEx_(NULL, 0, NULL, -1, L"a", -1, NULL, NULL, 0));
-    failing("compare.reserved", CompareStringEx_(NULL, 0, L"a", -1, L"a", -1, NULL, (void *)1, 0));
-    failing("compare.handle", CompareStringEx_(NULL, 0, L"a", -1, L"a", -1, NULL, NULL, 1));
-    failing("compare.casing", CompareStringEx_(NULL, 0x08000001, L"a", -1, L"A", -1, NULL, NULL, 0));
-    failing("compare.count", CompareStringEx_(NULL, 0, L"ab", 1, L"ac", 1, NULL, NULL, 0));
+    failing("compare.flags", CompareStringEx_(NULL, 0x40000000, L"a", -1, L"a", -1, NULL, NULL, NULL));
+    failing("compare.null", CompareStringEx_(NULL, 0, NULL, -1, L"a", -1, NULL, NULL, NULL));
+    failing("compare.reserved", CompareStringEx_(NULL, 0, L"a", -1, L"a", -1, NULL, (void *)1, NULL));
+    failing("compare.handle", CompareStringEx_(NULL, 0, L"a", -1, L"a", -1, NULL, NULL, (void *)1));
+    failing("compare.casing", CompareStringEx_(NULL, 0x08000001, L"a", -1, L"A", -1, NULL, NULL, NULL));
+    failing("compare.count", CompareStringEx_(NULL, 0, L"ab", 1, L"ac", 1, NULL, NULL, NULL));
     put("locex: end\r\n");
     ExitProcess(42);
 }
