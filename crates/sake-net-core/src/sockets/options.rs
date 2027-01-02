@@ -140,6 +140,10 @@ pub fn ioctlsocket(mut state: Options<'_>, (socket, command, argument): (SocketH
         return Err(unmeasured());
     }
     let on = word(&mut state.guest, argument)?;
+    let owner = state.winsock.owner(key);
+    if on == 0 && state.winsock.machine.event_selected(owner) {
+        return Ok(failed(WinError::WSA_INVALID));
+    }
     state.winsock.entry(key)?.nonblocking = on != 0;
     Ok(done())
 }

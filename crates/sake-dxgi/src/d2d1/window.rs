@@ -15,6 +15,7 @@ use super::cases::D2d1Case;
 use super::device::Device;
 use super::form;
 use super::image::Image;
+use sake_d2d1_core::shelf::Stored;
 use super::needs;
 use super::object::{Object, Thing, create, release, thing};
 use sake_d2d1_core::canvases::{Occlusion, Support};
@@ -69,7 +70,7 @@ fn child(ctx: &mut Ctx<'_, '_, D2d1>, Child { parent, pixels, scale, dots, forma
     let (factory, support) = (held.factory, held.support.map(|support| support.child(gdi)));
     let image = Image::new(pixels, format).ok_or(unsupported(CREATE, D2d1Case::HugeImage))?;
     let device = thing(ctx.dll(), CREATE, parent)?.0;
-    let bitmap = create(ctx, CREATE, Object::Owned(device, Thing::Bitmap(Bitmap { image, scale, dots, options: Some(compatible_options(gdi)), mapped: None })))?;
+    let bitmap = create(ctx, CREATE, Object::Owned(device, Thing::Bitmap(Bitmap { image: Stored::Own(image), scale, dots, options: Some(compatible_options(gdi)), mapped: None })))?;
     let made = Target { support, ..Target::new(factory, Place::Bitmap(bitmap), (pixels, format), dots) };
     let addr = create(ctx, CREATE, Object::Owned(device, Thing::Target(Box::new(made))))?;
     release(ctx, (ComObject(bitmap),))?;

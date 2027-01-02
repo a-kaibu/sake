@@ -3,6 +3,7 @@
 pub mod address;
 mod blocking;
 mod events;
+mod notices;
 mod waits;
 pub mod cases;
 pub mod resolve;

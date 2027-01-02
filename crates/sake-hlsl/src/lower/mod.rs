@@ -1,5 +1,6 @@
 //! 型の付いた式と文を、実機の命令の並びに落とす。
 
+mod flush;
 mod algebra;
 mod allocate;
 mod attribute;

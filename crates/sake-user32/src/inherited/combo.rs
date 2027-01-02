@@ -45,9 +45,7 @@ const API: &str = "ComboBoxProc";
 const MEASURED: u32 = 0x0243;
 /// WM_SETREDRAW。
 const WM_SETREDRAW: u32 = 0x000B;
-/// CB_LIMITTEXT・CB_RESETCONTENT。
-const CB_LIMITTEXT: u32 = 0x0141;
-const CB_RESETCONTENT: u32 = 0x014B;
+use sake_user32_core::control::messages::{CB_LIMITTEXT, CB_RESETCONTENT};
 /// 選びの無いか、範囲の外の答え (CB_ERR)。
 const CB_ERR: u32 = u32::MAX;
 /// 開く一覧の番号。

@@ -14,15 +14,32 @@ use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::{Failure, Waits};
 
+/// 呼び出しの名前。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Name {
+    /// ゲストのメモリの番地。
+    Guest(Address),
+    /// 読み終えた名前 (`io_uring` は受け付けで読む)。
+    Copied(Vec<u8>),
+}
+
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
+    /// 呼び出しの名前を読む。
+    pub(super) fn fetched_name(&mut self, name: Name) -> Result<Vec<u8>, Failure> {
+        match name {
+            Name::Guest(at) => self.name_at(at),
+            Name::Copied(name) => Ok(name),
+        }
+    }
+
     /// openat(2)。
     ///
     /// # 契約
     /// - 拒む: 旗と名前と権限が許さなければその理由、大きなファイルの印が無いのに大きすぎれば EOVERFLOW。向き 3・`O_DIRECT` は扱わない使い方
     /// - 後: 空いていた最も小さい記述子 @test(files_match_linux)
     /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばした後で断るか、置き場所の失敗のとき
-    #[flux_rs::spec(fn(&mut Self, u32, Address, u32, u32) -> Result<u64, Failure>)]
-    pub(super) fn open(&mut self, from: u32, name: Address, flags: u32, permissions: u32) -> Result<u64, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u32, Name, u32, u32) -> Result<u64, Failure>)]
+    pub(super) fn open(&mut self, from: u32, name: Name, flags: u32, permissions: u32) -> Result<u64, Failure> {
         // (名前つきパイプの相手を待っている呼び出しは、記述子を開き終えている)
         if let Some(fd) = self.resumed.and_then(|waits| waits.opened) {
             return self.partner(fd);
@@ -65,7 +82,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             close_on_exec: flags & CLOSE_ON_EXEC != 0,
             kept: flags & (LARGE | DIRECTORY | REFUSE_LINK | TEMPORARY),
         };
-        let name = self.name_at(name)?;
+        let name = self.fetched_name(name)?;
         let path = Path { from: start(from), name: &name };
         let fd = if unnamed {
             self.disk.files.open_unnamed(path, how, Tmpfile { mode: low_half(permissions), adoptable: flags & EXCLUSIVE == 0 })
@@ -96,7 +113,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 名前が無いか、たどれなければその理由
     /// - 後: 記述子は名前の指すもの。内容と属性を扱う呼び出しは EBADF @test(processes_behave_like_linux)
     /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばした後で断る
-    fn open_path(&mut self, from: u32, name: Address, flags: u32) -> Result<u64, Failure> {
+    fn open_path(&mut self, from: u32, name: Name, flags: u32) -> Result<u64, Failure> {
         let how = Open {
             access: Access::Path,
             status: Status::NONE,
@@ -108,7 +125,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             close_on_exec: flags & CLOSE_ON_EXEC != 0,
             kept: flags & (ONLY_PATH | DIRECTORY | REFUSE_LINK),
         };
-        let name = self.name_at(name)?;
+        let name = self.fetched_name(name)?;
         self.disk.files.open(Path { from: start(from), name: &name }, how).map(shown).map_err(failure)
     }
 }

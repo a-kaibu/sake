@@ -216,11 +216,13 @@ pub(super) const fn alu(op: &Operator<'_>) -> bool {
             | Operator::I64Shl
             | Operator::I64ShrU
             | Operator::I64ShrS
+            | Operator::I64Clz
             | Operator::I64Eq
             | Operator::I64Ne
             | Operator::I64Eqz
             | Operator::I64LtU
             | Operator::I64LtS
+            | Operator::I64GeS
             | Operator::I64GtU
             | Operator::I64LeU
             | Operator::I64GeU

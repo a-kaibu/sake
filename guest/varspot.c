@@ -161,6 +161,14 @@ static void marked(VARIANT *value, const Sample *from) {
     }
 }
 
+/*
+ * 値が 4 バイトより短い種類 (VT_I2・VT_BOOL・VT_UI1) は、前に入っていた番地の上の半分が残る。ほかの種類は値を丸ごと書くので、番地と同じ上の半分を持つ値が
+ * 出ても残りではない (実行ファイルの置き場所は走るたびに違い、0x200000 に置かれた実機の run で 74.0 の値が番地の残りに読めた)。
+ */
+static int narrower_than_a_word(VARTYPE type) {
+    return type == 2 || type == 11 || type == 17;
+}
+
 void entry(void) {
     DWORD i, j, k;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -199,7 +207,7 @@ void entry(void) {
                 add_number(((const DWORD *)result.data[0])[-1]);
             } else if (result.data[0] == (DWORD)&object) {
                 add_text("same");
-            } else if (result.data[0] >> 16 == (DWORD)&object >> 16) {
+            } else if (narrower_than_a_word(result.type) && result.data[0] >> 16 == (DWORD)&object >> 16) {
                 /* 番地の上の半分が残った。 */
                 add('+');
                 add_number(result.data[0] & 0xFFFF);

@@ -1,4 +1,4 @@
-//! OS の版の比べ (kernel32 の `VerSetConditionMask`・`VerifyVersionInfoW`)。
+//! OS の版の比べ (kernel32 の `VerSetConditionMask`・`VerifyVersionInfoA`・`W`)。
 //!
 //! Windows 実機 (guest/versionmask.golden、808) で測った規則:
 //!
@@ -12,12 +12,13 @@
 //! 処理は [`sake_kernel32_core::version::verify`] にある。
 
 use sake::win::api::{Api, api};
-use sake_kernel32_core::version::verify::{ver_set_condition_mask, verify_version_info_w};
+use sake_kernel32_core::version::verify::{ver_set_condition_mask, verify_version_info_a, verify_version_info_w};
 
 use crate::memory_of as memory;
 
 /// OS の版の比べの関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 3] = [
     api!(Kernel32, "VerSetConditionMask", narrow pure(memory) ver_set_condition_mask),
+    api!(Kernel32, "VerifyVersionInfoA", narrow pure(memory) verify_version_info_a),
     api!(Kernel32, "VerifyVersionInfoW", narrow pure(memory) verify_version_info_w),
 ];

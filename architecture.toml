@@ -1449,7 +1449,7 @@ process_globals = []
 
 [component.sake-wasm]
 about = "コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段。最適化の段は分岐でつながるブロックを一つの関数にまとめる)。Wasm を動かすのはホスト"
-dependencies = ["smallvec", "flux-rs", "sake-arm64", "sake-cpu", "sake-guestmem", "sake-input-core", "sake-isa", "sake-meter", "sake-num", "sake-ssa", "sake-x64", "wasm-encoder", "sake-ordered"]
+dependencies = ["smallvec", "flux-rs", "sake-arm64", "sake-cpu", "sake-guestmem", "sake-input-core", "sake-isa", "sake-meter", "sake-num", "sake-save", "sake-ssa", "sake-x64", "wasm-encoder", "sake-ordered"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []
@@ -1521,7 +1521,7 @@ trusted = 1
 
 [component.sake-windowscodecs]
 about = "葉の DLL の windowscodecs (WIC、画像の読み書きと変換)"
-dependencies = ["sake-kernel32", "sake-ole32", "flux-rs", "kome", "sake", "sake-image", "sake-num", "sake-save", "sake-tablegen", "sake-windowscodecs-core", "sake-ordered", "sake-winapi"]
+dependencies = ["sake-kernel32", "sake-ole32", "flux-rs", "kome", "sake", "sake-image", "sake-num", "sake-oleaut32-core", "sake-save", "sake-tablegen", "sake-windowscodecs-core", "sake-ordered", "sake-winapi"]
 unsafe = false
 host_io = []
 io_paths = []

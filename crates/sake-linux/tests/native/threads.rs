@@ -51,3 +51,8 @@ fn kernel_log_matches_linux() {
 fn system_tree_matches_linux() {
     place(linux::CAUGHT).unwrap().compare(&["system_tree"], &[]).unwrap();
 }
+
+#[test]
+fn ipc_limits_match_linux() {
+    place(linux::CAUGHT).unwrap().compare(&["ipc_limits"], &[]).unwrap();
+}

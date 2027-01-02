@@ -260,7 +260,7 @@ impl Begin for AddMasked {
 }
 
 /// 形の分かったビットマップを並びへ足す。
-fn add(state: &Lists<'_>, handle: ImageList, image: Hgdi, mask: u32, shape: Shape) -> Result<Step<Request, Next>, Halt> {
+pub(crate) fn add(state: &Lists<'_>, handle: ImageList, image: Hgdi, mask: u32, shape: Shape) -> Result<Step<Request, Next>, Halt> {
     let list = state.list(handle)?.ok_or(broken("足す並び"))?.clone();
     let mut script = Script::default();
     let source = Source { image: Bitmap::Held(image), width: shape.size.0, mask: (mask != 0).then_some(Bitmap::Held(Hgdi(mask))) };
@@ -269,7 +269,7 @@ fn add(state: &Lists<'_>, handle: ImageList, image: Hgdi, mask: u32, shape: Shap
 }
 
 /// 透かす色のマスクを作ってから並びへ足す。
-fn add_masked(state: &Lists<'_>, handle: ImageList, image: Hgdi, color: u32, shape: Shape) -> Result<Step<Request, Next>, Halt> {
+pub(crate) fn add_masked(state: &Lists<'_>, handle: ImageList, image: Hgdi, color: u32, shape: Shape) -> Result<Step<Request, Next>, Halt> {
     if !matches!(shape.depth, Depth::Rgb24 | Depth::Rgb32) {
         return Err(Halt::Refused(Comctl32Case::MaskSourceDepth.into()));
     }

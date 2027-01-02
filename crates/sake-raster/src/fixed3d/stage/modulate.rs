@@ -1,4 +1,4 @@
-//! テクスチャの色を選ぶか頂点の色を掛ける一段だけの手順と、頂点の色だけを選ぶ一段の手順。アルファはテクスチャか頂点の色か、その積。
+//! テクスチャの色を選ぶか頂点の色を掛ける一段だけの手順と、頂点の色か定数の色を選ぶだけの一段の手順。アルファはテクスチャか頂点の色か、その積。
 //!
 //! 段の並びがこの形のとき、画素ごとの段の置き場と演算の解読を通らずに色を作る。値は段を順に重ねる手順と同じ。
 
@@ -61,43 +61,78 @@ enum Color {
     Product(Vertexed),
 }
 
-/// 色もアルファも頂点の色を選ぶ、テクスチャを読まない段。
+/// テクスチャを読まない段の選ぶ色。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Picked {
+    /// 頂点の色。
+    Vertex(Vertexed),
+    /// D3DTA_TFACTOR。
+    Factor,
+}
+
+impl Picked {
+    /// 引数がその色を読むなら、その読み方。
+    ///
+    /// # 契約
+    /// - 拒む: 印の無い DIFFUSE・CURRENT・TFACTOR のどれでもなければ `None`
+    /// - 後: 引数の読む色 @test(a_stage_selecting_a_plain_color_needs_no_decoding)
+    fn of(argument: Option<Argument>) -> Option<Self> {
+        if argument == Some(Argument::plain(Source::Factor)) {
+            Some(Picked::Factor)
+        } else {
+            Vertexed::of(argument).map(Picked::Vertex)
+        }
+    }
+
+    /// 頂点の色 `diffuse` と定数の色 `factor` のうち、選ぶ色。
+    ///
+    /// # 契約
+    /// - 後: 定数は `factor`、他は [`Vertexed::read`] @test(the_plain_forms_give_the_colors_of_the_chain)
+    fn read(self, diffuse: Rgba, factor: Rgba, bounded: bool) -> Rgba {
+        match self {
+            Picked::Vertex(from) => from.read(diffuse, bounded),
+            Picked::Factor => factor,
+        }
+    }
+}
+
+/// 色もアルファも頂点の色か定数の色を選ぶ、テクスチャを読まない段。
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Unsampled {
     /// 色の読み方。
-    color: Vertexed,
+    color: Picked,
     /// アルファの読み方。
-    alpha: Vertexed,
+    alpha: Picked,
 }
 
 impl Unsampled {
     /// 段の無い手順の作り方: 頂点の色そのもの。
-    pub(super) const DIFFUSE: Self = Unsampled { color: Vertexed::Diffuse, alpha: Vertexed::Diffuse };
+    pub(super) const DIFFUSE: Self = Unsampled { color: Picked::Vertex(Vertexed::Diffuse), alpha: Picked::Vertex(Vertexed::Diffuse) };
 
     /// 手順 `steps` がその形の一段だけなら、その段。
     ///
     /// # 契約
     /// - 拒む: 段が一つでないか、前の凹凸の段が座標を動かすか、次の段の標本を掛けるか、色とアルファの演算のどちらかが SELECTARG1 の
-    ///   頂点の色か CURRENT でなければ `None`
-    /// - 後: 色とアルファの読み方 @test(a_stage_selecting_the_vertex_color_needs_no_decoding)
+    ///   頂点の色・CURRENT・定数の色でなければ `None`
+    /// - 後: 色とアルファの読み方 @test(a_stage_selecting_a_plain_color_needs_no_decoding)
     pub(super) fn of(steps: &[Step<'_>]) -> Option<Self> {
         let [step] = steps else { return None };
         let Work::Combine { opacity: Opacity::Combined, ahead: None } = step.work else { return None };
         let selected = |combine: Combine| {
             let [_, own, _] = combine.arguments;
-            Vertexed::of(own).filter(|_| combine.operation == (Operation::First { ahead: false }))
+            Picked::of(own).filter(|_| combine.operation == (Operation::First { ahead: false }))
         };
         let (color, alpha) = (selected(step.stage.color)?, selected(step.stage.alpha)?);
         step.moved.is_none().then_some(Unsampled { color, alpha })
     }
 
-    /// 頂点の色 `diffuse` の、段の答え。`bounded` なら、段の前の CURRENT を 0 から 1 で止める。
+    /// 頂点の色 `diffuse` と定数の色 `factor` の、段の答え。`bounded` なら、段の前の CURRENT を 0 から 1 で止める。
     ///
     /// # 契約
     /// - 後: その形の段の [`Step::combined`] と同じ値 @test(the_plain_forms_give_the_colors_of_the_chain)
-    pub(super) fn color(self, diffuse: Rgba, bounded: bool) -> Rgba {
-        let [red, green, blue, _] = self.color.read(diffuse, bounded);
-        let [_, _, _, alpha] = self.alpha.read(diffuse, bounded);
+    pub(super) fn color(self, diffuse: Rgba, factor: Rgba, bounded: bool) -> Rgba {
+        let [red, green, blue, _] = self.color.read(diffuse, factor, bounded);
+        let [_, _, _, alpha] = self.alpha.read(diffuse, factor, bounded);
         [red, green, blue, alpha]
     }
 }
