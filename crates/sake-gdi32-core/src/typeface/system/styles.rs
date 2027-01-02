@@ -65,9 +65,8 @@ impl Family {
     #[must_use]
     pub const fn cut(self, Style { weight, italic }: Style) -> Option<Cut> {
         match (self, italic, weight) {
-            (Self::Single, _, _) => Some(Cut::Regular),
             (Self::Latin, false, 612..) | (Self::Latin, true, 550 | 609..) | (Self::Gothic, _, 550 | 609..) | (Self::Paired, _, 700..) => Some(Cut::Bold),
-            (Self::Latin | Self::Gothic, _, _) | (Self::Paired, _, 0..=500) => Some(Cut::Regular),
+            (Self::Single | Self::Latin | Self::Gothic, _, _) | (Self::Paired, _, 0..=500) => Some(Cut::Regular),
             (Self::Paired, _, _) => None,
         }
     }
@@ -78,8 +77,8 @@ impl Family {
 /// # 契約
 /// - 後: 700 未満の面を 150 より重く頼めば真 @kani(gdi_system_bold) @test(sake::guests facepick::the_default_host_matches_windows) @test(sake::guests textsys::the_default_host_matches_windows)
 #[must_use]
-pub const fn emboldens(face_weight: u16, asked: u32) -> bool {
-    face_weight < HEAVY && asked > (face_weight as u32).saturating_add(150)
+pub fn emboldens(face_weight: u16, asked: u32) -> bool {
+    face_weight < HEAVY && asked > u32::from(face_weight).saturating_add(150)
 }
 
 /// 名前で見つけた面 `found` の家族から、太さと斜体 `style` の面。
