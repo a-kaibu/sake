@@ -7710,7 +7710,15 @@ codepage = 1252
 
 [[guest]]
 name = "x64gdipmat"
-about = "gdipmat.c の x64 版。"
+about = "GDI+ の起動と行列の入れ物の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64gdipmath"
+about = "gdipmat.c の x64 版 (回転を除く)。"
 golden = true
 exit = 42
 machine = "x64"
