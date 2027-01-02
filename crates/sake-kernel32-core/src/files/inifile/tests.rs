@@ -4,7 +4,7 @@ use super::{Change, Pair, Refusal, Section, find_section, fit_list, fit_text, pa
 use super::answer::{Ask, Edit, answer, case_of, edited};
 use crate::cases::Kernel32Case;
 use crate::codepage::CodePage;
-use crate::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 
 fn units(text: &str) -> Vec<u16> {
@@ -151,11 +151,11 @@ proptest! {
         let data = edited(b"", &edit, CodePage::Western).unwrap();
         let ask = |chars| Ask::Text { section: Some(edit.section.clone()), key: edit.key.clone(), default: Vec::new(), size: 64, chars };
         let wide: Vec<u8> = value.bytes().chain([0]).flat_map(|byte| [byte, 0]).collect();
-        prop_assert_eq!(answer(Some(&data), &ask(Chars::Ansi), CodePage::Western).unwrap().bytes, value.bytes().chain([0]).collect::<Vec<_>>());
-        prop_assert_eq!(&answer(Some(&data), &ask(Chars::Wide), CodePage::Western).unwrap().bytes, &wide);
+        prop_assert_eq!(answer(Some(&data), &ask(Encoding::Ansi), CodePage::Western).unwrap().bytes, value.bytes().chain([0]).collect::<Vec<_>>());
+        prop_assert_eq!(&answer(Some(&data), &ask(Encoding::Wide), CodePage::Western).unwrap().bytes, &wide);
         let marked = edited(&[0xFF, 0xFE], &edit, CodePage::Western).unwrap();
         prop_assert!(marked.starts_with(&[0xFF, 0xFE, 0x0D, 0, 0x0A, 0]));
-        prop_assert_eq!(&answer(Some(&marked), &ask(Chars::Wide), CodePage::Western).unwrap().bytes, &wide);
+        prop_assert_eq!(&answer(Some(&marked), &ask(Encoding::Wide), CodePage::Western).unwrap().bytes, &wide);
         prop_assert_eq!(edited(&[0xFE, 0xFF], &edit, CodePage::Western), Err(Kernel32Case::ProfileUnicodeFile));
         prop_assert_ne!(case_of(Refusal::NulInFile), case_of(Refusal::EmptyKey));
     }

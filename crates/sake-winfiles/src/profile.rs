@@ -12,7 +12,7 @@ mod tests;
 
 use sake_host::{Create, HostPath, OpenHow};
 use sake_kernel32_core::cases::Kernel32Case;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::files::inifile::answer::{Ask, Edit, answer, edited};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
@@ -131,7 +131,7 @@ type IntArgs = (Va, Va, Number, Va);
 type WriteArgs = (Va, Va, Va, Va);
 
 /// 節 `section` の鍵 `key` の値を入れ物 `out` (大きさ `size` 文字) へ書く。
-fn get_string(state: &mut dyn Creating, chars: Chars, (section, key, default, out, size, file): StringArgs) -> Moved {
+fn get_string(state: &mut dyn Creating, chars: Encoding, (section, key, default, out, size, file): StringArgs) -> Moved {
     if out.get() == 0 {
         return Err(refused(Kernel32Case::ProfileNullBuffer));
     }
@@ -139,8 +139,8 @@ fn get_string(state: &mut dyn Creating, chars: Chars, (section, key, default, ou
         return Err(refused(Kernel32Case::ProfileZeroSize));
     }
     let width = match chars {
-        Chars::Ansi => 1,
-        Chars::Wide => 2,
+        Encoding::Ansi => 1,
+        Encoding::Wide => 2,
     };
     let room = sake_num::host_len(size.0).saturating_mul(width);
     state.guest().writable(out, room).or_fault()?.map_err(|_| refused(Kernel32Case::ProfileBufferUnwritable))?;
@@ -159,7 +159,7 @@ fn get_string(state: &mut dyn Creating, chars: Chars, (section, key, default, ou
 }
 
 /// 節 `section` の鍵 `key` の数を返す。
-fn get_int(state: &mut dyn Creating, chars: Chars, (section, key, default, file): IntArgs) -> Moved {
+fn get_int(state: &mut dyn Creating, chars: Encoding, (section, key, default, file): IntArgs) -> Moved {
     let section = read_section(state, section, chars)?.ok_or_else(|| refused(Kernel32Case::ProfileNullName))?;
     let key = read_label(state, key, chars)?.ok_or_else(|| refused(Kernel32Case::ProfileNullName))?;
     let path = file_path(state, file, chars)?;
@@ -167,7 +167,7 @@ fn get_int(state: &mut dyn Creating, chars: Chars, (section, key, default, file)
 }
 
 /// 節 `section` の鍵 `key` を値 `value` にする。
-fn write_string(state: &mut dyn Creating, chars: Chars, (section, key, value, file): WriteArgs) -> Moved {
+fn write_string(state: &mut dyn Creating, chars: Encoding, (section, key, value, file): WriteArgs) -> Moved {
     if section.get() == 0 && key.get() == 0 && value.get() == 0 {
         return Ok(Step::Done(Answer::fail(WinError::FILE_NOT_FOUND, 0)));
     }
@@ -191,7 +191,7 @@ macro_rules! operation {
             type Next = Next;
 
             fn start(state: &mut dyn Creating, args: $args) -> Moved {
-                $start(state, Chars::$chars, args)
+                $start(state, Encoding::$chars, args)
             }
 
             fn resume(state: &mut dyn Creating, next: Next, read: Result<Vec<u8>, Unread>) -> Moved {

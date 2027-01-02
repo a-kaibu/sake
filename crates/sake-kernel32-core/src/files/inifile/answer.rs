@@ -1,12 +1,12 @@
 //! 初期化ファイルへの問い合わせと、中身のバイトからの答え。
 
 use sake_save::Save;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
 
 use super::{Change, Fitted, Refusal, Section, find_section, fit_list, fit_text, parse, parse_int, rewrite};
 use crate::cases::Kernel32Case;
 use crate::codepage::{CodePage, encode_into, wide};
-use crate::files::chars::Chars;
 
 /// 読む問い合わせ。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -22,7 +22,7 @@ pub enum Ask {
         /// 入れ物の大きさ (1 以上)。
         size: u32,
         /// 入れ物の文字の形 (A 版か W 版)。
-        chars: Chars,
+        chars: Encoding,
     },
     /// GetPrivateProfileInt。
     Number {
@@ -87,7 +87,7 @@ const UTF16_MARK: [u8; 2] = [0xFF, 0xFE];
 
 /// ファイルの中身の文字の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Encoding {
+enum Contents {
     /// 既定の ANSI コードページ。
     Ansi,
     /// 印の付いた UTF-16LE。
@@ -100,25 +100,25 @@ fn narrowed(units: &[u16], code_page: CodePage) -> Vec<u8> {
 }
 
 /// ファイルの中身のバイトを文字の形と UTF-16 にする。
-fn decoded(data: &[u8], code_page: CodePage) -> Result<(Encoding, Vec<u16>), Kernel32Case> {
+fn decoded(data: &[u8], code_page: CodePage) -> Result<(Contents, Vec<u16>), Kernel32Case> {
     if data.starts_with(&[0xFE, 0xFF]) {
         return Err(Kernel32Case::ProfileUnicodeFile);
     }
     let Some(body) = data.strip_prefix(&UTF16_MARK) else {
-        return Ok((Encoding::Ansi, wide(data, code_page).ok_or(Kernel32Case::ProfileFileUnreadable)?));
+        return Ok((Contents::Ansi, wide(data, code_page).ok_or(Kernel32Case::ProfileFileUnreadable)?));
     };
     let (pairs, odd) = body.as_chunks::<2>();
     if !odd.is_empty() {
         return Err(Kernel32Case::ProfileFileUnreadable);
     }
-    Ok((Encoding::Utf16, pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect()))
+    Ok((Contents::Utf16, pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect()))
 }
 
 /// 引数の文字列を、ファイルの文字の形で表せる文字にする。
-fn stored(units: &[u16], encoding: Encoding, code_page: CodePage) -> Result<Vec<u16>, Kernel32Case> {
-    match encoding {
-        Encoding::Ansi => wide(&narrowed(units, code_page), code_page).ok_or(Kernel32Case::ProfileFileUnreadable),
-        Encoding::Utf16 => Ok(units.to_vec()),
+fn stored(units: &[u16], contents: Contents, code_page: CodePage) -> Result<Vec<u16>, Kernel32Case> {
+    match contents {
+        Contents::Ansi => wide(&narrowed(units, code_page), code_page).ok_or(Kernel32Case::ProfileFileUnreadable),
+        Contents::Utf16 => Ok(units.to_vec()),
     }
 }
 
@@ -144,13 +144,13 @@ fn cut_unmeasured<'a>(mut texts: impl Iterator<Item = &'a Vec<u8>>, cut: bool, c
 }
 
 /// 一つの文字列の答え。
-fn text_reply(text: &[u16], (size, chars): (u32, Chars), code_page: CodePage, fits: WinError, short: WinError) -> Result<Reply, Kernel32Case> {
+fn text_reply(text: &[u16], (size, chars): (u32, Encoding), code_page: CodePage, fits: WinError, short: WinError) -> Result<Reply, Kernel32Case> {
     match chars {
-        Chars::Wide => {
+        Encoding::Wide => {
             let Fitted { units, len, whole } = fit_text(text, size).map_err(case_of)?;
             Ok(told(len, whole, le_bytes(&units), fits, short))
         }
-        Chars::Ansi => {
+        Encoding::Ansi => {
             let text = narrowed(text, code_page);
             let Fitted { units, len, whole } = fit_text(&text, size).map_err(case_of)?;
             cut_unmeasured(core::iter::once(&text), sake_num::host_len(len) < text.len(), code_page)?;
@@ -160,15 +160,15 @@ fn text_reply(text: &[u16], (size, chars): (u32, Chars), code_page: CodePage, fi
 }
 
 /// 名前の一覧の答え。
-fn list_reply(names: &[&[u16]], (size, chars): (u32, Chars), code_page: CodePage) -> Result<Reply, Kernel32Case> {
+fn list_reply(names: &[&[u16]], (size, chars): (u32, Encoding), code_page: CodePage) -> Result<Reply, Kernel32Case> {
     let (fits, short) = (WinError::SUCCESS, WinError::MORE_DATA);
     match chars {
-        Chars::Wide => {
+        Encoding::Wide => {
             let names: Vec<Vec<u16>> = names.iter().map(|name| name.to_vec()).collect();
             let Fitted { units, len, whole } = fit_list(&names, size).map_err(case_of)?;
             Ok(told(len, whole, le_bytes(&units), fits, short))
         }
-        Chars::Ansi => {
+        Encoding::Ansi => {
             let names: Vec<Vec<u8>> = names.iter().map(|name| narrowed(name, code_page)).collect();
             let Fitted { units, len, whole } = fit_list(&names, size).map_err(case_of)?;
             cut_unmeasured(names.iter(), !whole, code_page)?;
@@ -182,16 +182,16 @@ fn list_reply(names: &[&[u16]], (size, chars): (u32, Chars), code_page: CodePage
 /// # Errors
 /// UTF-16BE の印で始まる中身、コードページで読めない中身、測っていない形。
 pub fn answer(data: Option<&[u8]>, ask: &Ask, code_page: CodePage) -> Result<Reply, Kernel32Case> {
-    let (encoding, sections) = match data {
+    let (contents, sections) = match data {
         Some(data) => {
-            let (encoding, text) = decoded(data, code_page)?;
-            (encoding, Some(parse(&text).map_err(case_of)?))
+            let (contents, text) = decoded(data, code_page)?;
+            (contents, Some(parse(&text).map_err(case_of)?))
         }
-        None => (Encoding::Ansi, None),
+        None => (Contents::Ansi, None),
     };
     let found = |section: &[u16]| -> Result<Option<&Section>, Kernel32Case> {
         match &sections {
-            Some(all) => find_section(all, &stored(section, encoding, code_page)?).map_err(case_of),
+            Some(all) => find_section(all, &stored(section, contents, code_page)?).map_err(case_of),
             None => Ok(None),
         }
     };
@@ -210,7 +210,7 @@ pub fn answer(data: Option<&[u8]>, ask: &Ask, code_page: CodePage) -> Result<Rep
                     }
                     return list_reply(&keys, (*size, *chars), code_page);
                 }
-                (Some(section), Some(key)) => section.pair(&stored(key, encoding, code_page)?).map_err(case_of)?,
+                (Some(section), Some(key)) => section.pair(&stored(key, contents, code_page)?).map_err(case_of)?,
                 (None, _) => None,
             };
             let (text, fits, short) = match pair {
@@ -221,7 +221,7 @@ pub fn answer(data: Option<&[u8]>, ask: &Ask, code_page: CodePage) -> Result<Rep
         }
         Ask::Number { section, key, default } => {
             let pair = match found(section)? {
-                Some(section) => section.pair(&stored(key, encoding, code_page)?).map_err(case_of)?,
+                Some(section) => section.pair(&stored(key, contents, code_page)?).map_err(case_of)?,
                 None => None,
             };
             Ok(match pair {
@@ -246,20 +246,20 @@ fn unreadable_back(section: &[u16], key: Option<&[u16]>, value: Option<&[u16]>) 
 /// # Errors
 /// UTF-16BE の印で始まる中身、コードページで往復しない中身、読み直せなくなる名前や値、測っていない形。
 pub fn edited(data: &[u8], edit: &Edit, code_page: CodePage) -> Result<Vec<u8>, Kernel32Case> {
-    let (encoding, text) = decoded(data, code_page)?;
-    if encoding == Encoding::Ansi && narrowed(&text, code_page) != data {
+    let (contents, text) = decoded(data, code_page)?;
+    if contents == Contents::Ansi && narrowed(&text, code_page) != data {
         return Err(Kernel32Case::ProfileFileUnreadable);
     }
-    let section = stored(&edit.section, encoding, code_page)?;
-    let key = edit.key.as_ref().map(|key| stored(key, encoding, code_page)).transpose()?;
-    let value = edit.value.as_ref().map(|value| stored(value, encoding, code_page)).transpose()?;
+    let section = stored(&edit.section, contents, code_page)?;
+    let key = edit.key.as_ref().map(|key| stored(key, contents, code_page)).transpose()?;
+    let value = edit.value.as_ref().map(|value| stored(value, contents, code_page)).transpose()?;
     if unreadable_back(&section, key.as_deref(), value.as_deref()) {
         return Err(Kernel32Case::ProfileUnwritableText);
     }
     let written = rewrite(&text, Change { section: &section, key: key.as_deref(), value: value.as_deref() }).map_err(case_of)?;
-    match encoding {
-        Encoding::Ansi => Ok(narrowed(&written, code_page)),
-        Encoding::Utf16 => {
+    match contents {
+        Contents::Ansi => Ok(narrowed(&written, code_page)),
+        Contents::Utf16 => {
             // 印だけのファイルは、書き足す前に空の行を置く。消すだけの結果は測っていない。
             let lead: &[u16] = match (text.is_empty(), written.is_empty()) {
                 (true, true) => return Err(Kernel32Case::ProfileUnicodeFile),
