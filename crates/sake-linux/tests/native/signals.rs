@@ -86,3 +86,8 @@ fn signal_waits_match_linux() {
 fn process_limits_match_linux() {
     place(linux::PROCESS).unwrap().compare(&["process_limits"], &[]).unwrap();
 }
+
+#[test]
+fn random_settings_match_linux() {
+    place(linux::PROCESS).unwrap().compare(&["random_settings"], &[]).unwrap();
+}

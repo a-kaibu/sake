@@ -18,7 +18,7 @@ use crate::processes::Process;
 use crate::shown::{Device, Kind, Shown};
 use crate::store::Store;
 use crate::tree::Listing;
-use crate::tree::{Fixed, Ipc, IpcLimit, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, RIGHTS, Told};
+use crate::tree::{Fixed, Identifier, Ipc, IpcLimit, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, RIGHTS, Told};
 
 /// `/proc/<番号>` の `cmdline` と `stat` の権限 (誰でも読める)。
 const TOLD_RIGHTS: u16 = 0o444;
@@ -171,7 +171,7 @@ impl<S: Store> Files<S> {
 
     /// 値を持つ設定を `/proc/sys` に置く。並びは付けたのが新しい順なので、Linux の名前の順と逆に置く。
     fn show_settings(&mut self, system: Identity) -> Answer<()> {
-        for directory in [&b"/proc/sys"[..], b"/proc/sys/vm", b"/proc/sys/kernel", b"/proc/sys/fs", b"/proc/sys/fs/inotify"] {
+        for directory in [&b"/proc/sys"[..], b"/proc/sys/vm", b"/proc/sys/kernel", b"/proc/sys/fs", b"/proc/sys/fs/inotify", b"/proc/sys/kernel/random"] {
             self.expose(directory, NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
         }
         for (name, fixed, rights) in [
@@ -198,6 +198,21 @@ impl<S: Store> Files<S> {
             (b"/proc/sys/kernel/cap_last_cap", Fixed::LastCapability, TOLD_RIGHTS),
         ] {
             self.expose(name, NewBody::Told(Told::Fixed(fixed)), (system, rights), system)?;
+        }
+        self.show_random(system)
+    }
+
+    /// `/proc/sys/kernel/random` の中身を置く。
+    fn show_random(&mut self, system: Identity) -> Answer<()> {
+        for (name, told, rights) in [
+            (&b"write_wakeup_threshold"[..], Told::Fixed(Fixed::WakeupThreshold), SETTING_RIGHTS),
+            (b"uuid", Told::Identifier(Identifier::Fresh), TOLD_RIGHTS),
+            (b"urandom_min_reseed_secs", Told::Fixed(Fixed::ReseedSeconds), SETTING_RIGHTS),
+            (b"poolsize", Told::Fixed(Fixed::PoolSize), TOLD_RIGHTS),
+            (b"entropy_avail", Told::Fixed(Fixed::Entropy), TOLD_RIGHTS),
+            (b"boot_id", Told::Identifier(Identifier::Boot), TOLD_RIGHTS),
+        ] {
+            self.expose(&[b"/proc/sys/kernel/random/", name].concat(), NewBody::Told(told), (system, rights), system)?;
         }
         Ok(())
     }
