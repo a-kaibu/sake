@@ -153,10 +153,7 @@ static inline void drop_vdso(word *stack) {
 #else
     const word top = 0xf7ffe000;
 #endif
-#ifdef __aarch64__
-    (void)stack;
-    if (call3(SYS_munmap, top - 0x10000, 0x10000, 0)) leave(112);
-#else
+#if defined(__i386__) || defined(__x86_64__)
     word *at = stack + 1 + stack[0] + 1;
     while (*at) at++;
     for (at++; at[0]; at += 2) {
@@ -164,6 +161,9 @@ static inline void drop_vdso(word *stack) {
         word from = at[1] - 0x10000;
         if (call3(SYS_munmap, from, top - from, 0)) leave(112);
     }
+#else
+    (void)stack;
+    if (call3(SYS_munmap, top - 0x10000, 0x10000, 0)) leave(112);
 #endif
 }
 

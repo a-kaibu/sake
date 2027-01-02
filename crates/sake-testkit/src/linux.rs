@@ -107,6 +107,8 @@ pub mod arm64 {
 
 /// x86-64 の Linux のゲスト。i386 のものと同じ元の、x86-64 の実行ファイル。
 pub mod x64 {
+    /// [`super::PROCESS`] の x86-64 の実行ファイル。
+    pub const PROCESS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-process.elf"));
     /// 引数の名前の seccomp の場面を動かす (guest/linux/seccomp.c)。
     pub const SECCOMP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-seccomp.elf"));
     /// 引数の名前の ptrace の場面を動かす (guest/linux/ptrace.c)。

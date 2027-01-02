@@ -3,7 +3,7 @@
 use crate::{Interpreter, LinuxCpu, StackMark};
 
 /// Linux のゲスト (guest/linux/<名前>.c) と、作る実行ファイルの名前と印。
-pub const GUESTS: [(LinuxCpu, &str, &str, StackMark); 51] = [
+pub const GUESTS: [(LinuxCpu, &str, &str, StackMark); 52] = [
     (LinuxCpu::I386, "mapped", "mapped", StackMark::Data),
     (LinuxCpu::I386, "xwindow", "xwindow", StackMark::Data),
     (LinuxCpu::I386, "atspi", "atspi", StackMark::Data),
@@ -41,6 +41,7 @@ pub const GUESTS: [(LinuxCpu, &str, &str, StackMark); 51] = [
     (LinuxCpu::Arm64, "calls", "arm64-calls", StackMark::Data),
     (LinuxCpu::Arm64, "process", "arm64-process", StackMark::Data),
     (LinuxCpu::Arm64, "memory", "arm64-memory-unmarked", StackMark::Absent),
+    (LinuxCpu::X64, "process", "x64-process", StackMark::Data),
     (LinuxCpu::X64, "ptrace", "x64-ptrace", StackMark::Data),
     (LinuxCpu::X64, "seccomp", "x64-seccomp", StackMark::Data),
     (LinuxCpu::X64, "echo", "x64-echo", StackMark::Data),
