@@ -10,7 +10,7 @@ use crate::d2d1::figures::counting;
 use sake_d2d1_core::unknown::add_ref;
 use sake_d2d1_core::wictarget::CreateWicRenderTarget;
 use sake_d2d1_core::made::CreateDevice;
-use sake_d2d1_core::made::{CreateDrawingStateBlock, get_desktop_dpi, reload_system_metrics};
+use sake_d2d1_core::made::{CreateDrawingStateBlock, CreateDrawingStateBlock1, get_desktop_dpi, reload_system_metrics};
 use crate::d2d1::surface::surfacing;
 use sake_d2d1_core::surfaces::CreateSurfaceTarget;
 use sake::win::api::api;
@@ -43,7 +43,7 @@ pub static ID2D1FACTORY2: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDevice", narrow step(shaper) CreateDevice)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreateStrokeStyle1", step(shaper) CreateStrokeStyle1)),
         Slot::Api(api!(D2d1, "ID2D1Factory2::CreatePathGeometry1", step(shaper) CreatePathGeometry)),
-        Slot::Missing("ID2D1Factory2::CreateDrawingStateBlock1"),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDrawingStateBlock1", narrow step(shaper) CreateDrawingStateBlock1)),
         Slot::Missing("ID2D1Factory2::CreateGdiMetafile"),
         Slot::Missing("ID2D1Factory2::RegisterEffectFromStream"),
         Slot::Missing("ID2D1Factory2::RegisterEffectFromString"),

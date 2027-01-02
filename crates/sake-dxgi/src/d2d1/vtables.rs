@@ -44,7 +44,7 @@ use sake_d2d1_core::glyphs::RendererGlyphRun;
 use super::paints::painter;
 use sake_d2d1_core::paints as paint_calls;
 use super::figures::figures;
-use sake_d2d1_core::figures::{get_description, set_description};
+use sake_d2d1_core::figures::{get_description, get_description1, set_description1, set_description};
 use sake::win::api::api;
 use sake_d2d1_core::interfaces::{Class, Face};
 use sake::win::ole32::com::{Interface, Slot};
@@ -96,8 +96,8 @@ pub static ID2D1DRAWINGSTATEBLOCK1: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::SetDescription", narrow pure(figures) set_description)),
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::SetTextRenderingParams", narrow step(handing) SetBlockParams)),
         Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetTextRenderingParams", narrow step(handing) GetBlockParams)),
-        Slot::Missing("ID2D1DrawingStateBlock1::GetDescription1"),
-        Slot::Missing("ID2D1DrawingStateBlock1::SetDescription1"),
+        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetDescription1", narrow pure(figures) get_description1)),
+        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::SetDescription1", narrow pure(figures) set_description1)),
     ],
 };
 

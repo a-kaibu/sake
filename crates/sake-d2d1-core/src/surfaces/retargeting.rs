@@ -55,8 +55,8 @@ impl Operation for SetTarget {
     }
 
     /// # 契約
-    /// - 後: 大きさと形式は描く先の物で、点の数は変わらない。文脈は描く先の参照を一つ持ち、元の描く先を返す。開いた記録の参照は記録が
-    ///   持ち、Close が放す @test(sake_d2d1_core::surfaces::tests::a_context_takes_a_new_target) @test(sake::guests d2dlist::the_default_host_matches_windows) @test(sake::guests d2dswitch::the_default_host_matches_windows)
+    /// - 後: 大きさと形式は描く先の物で、点の数は変わらない。文脈は描く先の参照を一つ持ち、元の描く先を返す。開いた記録を描く先にすると、
+    ///   今の描く先の参照の他に、次の Flush か EndDraw まで持つ参照を一つ増やす @test(sake_d2d1_core::surfaces::tests::a_context_takes_a_new_target) @test(sake::guests d2dlist::the_default_host_matches_windows) @test(sake::guests d2dswitch::the_default_host_matches_windows)
     fn resume(mut surfacing: Surfacing<'_>, next: Surfaced, _: Replied) -> Stepped {
         match next {
             Surfaced::Settled { this, image } if image != 0 && retained(&mut surfacing, image) => Ok(Step::Ask(Wanting::Retain(image), Surfaced::Retained { this, image })),
@@ -89,11 +89,24 @@ fn swap(surfacing: &mut Surfacing<'_>, this: u32, image: u32) -> Stepped {
         None if listed => (Place::Recording(image), [0, 0], empty),
         None => (Place::Context, [0, 0], empty),
     };
+    let open = surfacing.objects.list(image).is_some_and(|list| list.state == State::Open);
     let held = target(surfacing, this)?;
+    let batched = open && !held.held.contains(&image);
+    if batched {
+        held.held.push(image);
+    }
     let old = core::mem::replace(&mut held.place, place);
     (held.pixels, held.format) = (pixels, format);
-    match old {
-        Place::Bound(old) => Ok(Step::Ask(Wanting::Release(old), Surfaced::Released)),
-        Place::Window { .. } | Place::Bitmap(_) | Place::Context | Place::Recording(_) | Place::Wic { .. } | Place::Dc { .. } => done(0),
+    if batched {
+        surfacing.objects.add_ref(image)?;
+    }
+    let released = match old {
+        Place::Bound(old) => Some(old),
+        Place::Recording(old) if old != image && surfacing.objects.list(old).is_some_and(|list| core::mem::take(&mut list.pinned)) => Some(old),
+        Place::Window { .. } | Place::Bitmap(_) | Place::Context | Place::Recording(_) | Place::Wic { .. } | Place::Dc { .. } => None,
+    };
+    match released {
+        Some(old) => Ok(Step::Ask(Wanting::Release(old), Surfaced::Released)),
+        None => done(0),
     }
 }

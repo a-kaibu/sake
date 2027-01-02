@@ -1446,6 +1446,7 @@ dependencies = [
  "sake-meter",
  "sake-num",
  "sake-ole32-core",
+ "sake-opengl32",
  "sake-ordered",
  "sake-pe",
  "sake-raster",
@@ -2487,14 +2488,17 @@ dependencies = [
  "proptest",
  "sake-core",
  "sake-host",
+ "sake-isa",
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-pe",
  "sake-save",
  "sake-text",
+ "sake-win64",
  "sake-winapi",
  "sake-winfiles",
+ "sake-x64",
 ]
 
 [[package]]
@@ -3872,10 +3876,12 @@ dependencies = [
  "sake-mpeg1",
  "sake-num",
  "sake-ordered",
+ "sake-pe",
  "sake-save",
  "sake-testkit",
  "sake-user32",
  "sake-winapi",
+ "sake-winfiles",
  "sake-winmm-core",
 ]
 

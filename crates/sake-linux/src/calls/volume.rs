@@ -19,6 +19,7 @@ pub(crate) const fn mount(mounted: Mounted) -> Mount {
         Mounted::Root => Mount::Root,
         Mounted::Processes => Mount::Processes,
         Mounted::Devices => Mount::Devices,
+        Mounted::System => Mount::System,
         Mounted::Shared => Mount::Shared,
         Mounted::Pipes => Mount::Pipes,
         Mounted::Sockets => Mount::Sockets,

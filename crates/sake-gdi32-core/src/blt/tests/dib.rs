@@ -108,6 +108,8 @@ proptest! {
         let dest = screen();
         let area = Area { left, top, right, bottom };
         let copied = read(bytes.clone(), |guest| source_pixels(&mut Fake::default(), guest, &bitmap, area, (&dest, Mix::Same, Placing::Copied)));
+        let reused = read(bytes.clone(), |guest| source_pixels_into(&mut Fake::default(), guest, &bitmap, area, (&dest, Mix::Same, Placing::Copied), vec![7; 40]));
+        prop_assert_eq!(&reused, &copied);
         let columns = Cut { from: u32::try_from(left).unwrap(), len: u32::try_from(right.saturating_sub(left)).unwrap() };
         let first = if top_down { top } else { 6i64.saturating_sub(bottom) };
         let lines = Cut { from: u32::try_from(first).unwrap(), len: u32::try_from(bottom.saturating_sub(top)).unwrap() };

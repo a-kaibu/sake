@@ -1,16 +1,23 @@
 //! 行のフィルター。8 ビット未満とパレットは掛けない。他は、差を符号付きの値と見た絶対値の和が一番小さいもの (同じなら番号の
 //! 小さいもの)。Windows は Paeth の和にだけ、一行のバイト数の 4 倍を足して比べる。
 
-use super::Sample;
+use sake_save::Save;
+
 use super::deflate::Effort;
+use super::{Filtering, Sample};
 
 /// 掛けるフィルターの種類。
-#[derive(Clone, Copy, Debug)]
-enum Filter {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Filter {
+    /// 掛けない。
     None,
+    /// 左との差。
     Sub,
+    /// 上との差。
     Up,
+    /// 左と上の平均との差。
     Average,
+    /// Paeth の予測との差。
     Paeth,
 }
 
@@ -73,13 +80,17 @@ fn penalty(filter: Filter, row: usize) -> u64 {
 }
 
 /// `row` バイトずつの行 `rows` の前にフィルターの番号を付け、掛けた値にする。`above` は直前の行 (最初は 0) で、最後の行に替わる。
-pub(super) fn rows(rows: &[u8], above: &mut Vec<u8>, (sample, effort): (Sample, Effort)) -> Vec<u8> {
-    let adaptive = matches!(effort, Effort::Filtered);
+pub(super) fn rows(rows: &[u8], above: &mut Vec<u8>, (sample, effort, filtering): (Sample, Effort, Filtering)) -> Vec<u8> {
+    let (first, adaptive) = match filtering {
+        Filtering::Fixed(filter) => (filter, false),
+        Filtering::Every => (Filter::None, true),
+        Filtering::Adaptive | Filtering::Off => (Filter::None, matches!(effort, Effort::Filtered)),
+    };
     let step = if sample.bits() <= 8 { 1 } else { sake_num::host_len(sample.bits().div_ceil(8)) };
     let row = above.len().max(1);
     let mut out = Vec::with_capacity(rows.len().saturating_add(rows.len().div_ceil(row)));
     for line in rows.chunks_exact(row) {
-        let mut best = Filter::None;
+        let mut best = first;
         if adaptive {
             let mut lightest = weight(filtered(Filter::None, line, above, step));
             for filter in [Filter::Sub, Filter::Up, Filter::Average, Filter::Paeth] {

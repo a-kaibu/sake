@@ -7,10 +7,6 @@ use sake_num::{Absent, OrAbsent as _};
 use crate::Gdi;
 
 impl Remembering for Gdi {
-    fn scanned(&mut self) -> &mut sake_gdi32_core::blt::Scanned {
-        &mut self.scanned
-    }
-
     fn memory_texts(&self, bitmap: crate::Hgdi) -> &[Written] {
         self.memory_texts.get(&bitmap).map(Vec::as_slice).absent(Absent::NotFound, &[])
     }

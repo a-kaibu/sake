@@ -47,6 +47,7 @@ const fn level(effort: Effort) -> Level {
         Effort::Filtered => Level { key: u32::MAX, good: 4, lazy: 4, nice: 16, chain: 16, short_dropped: true },
         Effort::Palette => Level { key: u32::MAX, good: 4, lazy: 4, nice: 16, chain: 16, short_dropped: false },
         Effort::Packed => Level { key: 0x00ff_ffff, good: 8, lazy: 32, nice: 128, chain: 256, short_dropped: false },
+        Effort::PackedFiltered => Level { key: 0x00ff_ffff, good: 8, lazy: 32, nice: 128, chain: 256, short_dropped: true },
     }
 }
 

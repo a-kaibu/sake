@@ -26,6 +26,8 @@ proptest! {
         at in prop::array::uniform2(-2.0f32..2.0),
         textured in any::<bool>(),
         alpha in 0..3,
+        texel_only in any::<bool>(),
+        selected in prop::array::uniform2(prop::sample::select(vec![DIFFUSE, CURRENT])),
     ) {
         let level = Level { width: 2, height: 2, pitch: 8, texels: &texels };
         let texture = Texture { level, smaller: Vec::new(), format: Format::of(21).unwrap(), palette: &[], address: [Address::Wrap; 2], border: 0, filter: Filter::Linear, mips: None, body: Body::Flat, subtexel: Generation::Eight, key: None };
@@ -36,9 +38,13 @@ proptest! {
         };
         let off = || stage((DISABLE, [CURRENT; 3]), (DISABLE, [CURRENT; 3]), None);
         let mut stages = [off(), off(), off(), off(), off(), off(), off(), off()];
+        let [first, ..] = &mut stages;
         if textured {
-            let [first, ..] = &mut stages;
-            *first = stage((MODULATE, [CURRENT, TEXTURE, CURRENT]), alpha, Some(texture));
+            let color = if texel_only { SELECT_FIRST } else { MODULATE };
+            *first = stage((color, [CURRENT, TEXTURE, CURRENT]), alpha, Some(texture));
+        } else if texel_only {
+            let [color, own] = selected;
+            *first = stage((SELECT_FIRST, [CURRENT, color, CURRENT]), (SELECT_FIRST, [CURRENT, own, CURRENT]), None);
         }
         let chain = Chain::new(&stages, [0.0; 4], false, false);
         let [u, v] = at;
@@ -48,7 +54,7 @@ proptest! {
         general.direct = None;
         let expected = general.color(&input).unwrap().color;
         let made = match chain.plain() {
-            Some(Plain::Diffuse) => input.diffuse(),
+            Some(Plain::Vertex(shaded)) => shaded.color(input.diffuse()),
             Some(Plain::Modulated(modulated)) => {
                 let (index, texture) = modulated.texture();
                 modulated.color(texture.linear_sample(input.coordinates(index), modulated.sums()), input.diffuse())

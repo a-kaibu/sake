@@ -224,7 +224,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             Command::Stat(_) | Command::ByPlace(_) | Command::AnyByPlace(_) => {
                 let view = self.view();
-                let (answer, record) = self.ipc.of_mut(self.number).messages.described(queue, command, by.caller, view)?;
+                let (answer, record) = self.ipc.of_mut(self.number).messages.described(queue, command, by.caller, view, self.pids.view(self.number))?;
                 self.write_all(at, &record)?;
                 Ok(answer.into())
             }

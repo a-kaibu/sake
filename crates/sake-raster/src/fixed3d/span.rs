@@ -20,7 +20,7 @@ impl Brush<'_> {
     #[flux_rs::spec(fn(&Self, &mut Target, &Cover, &Slopes))]
     pub(super) fn cover(&self, target: &mut Target<'_>, cover: &Cover, surface: &Slopes) {
         match self.chain.plain() {
-            Some(Plain::Diffuse) => self.paint(target, cover, surface, |spot| spot.diffuse()),
+            Some(Plain::Vertex(shaded)) => self.paint(target, cover, surface, |spot| shaded.color(spot.diffuse())),
             Some(Plain::Modulated(modulated)) => self.textured(target, cover, surface, modulated),
             None => self.general(target, cover, surface),
         }

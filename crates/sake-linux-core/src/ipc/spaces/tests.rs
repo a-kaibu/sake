@@ -104,8 +104,8 @@ proptest! {
         let zero = sem::Operation { number: 0, change: 0, flags: 0 };
         prop_assert_eq!(spaces.of_mut(2).semaphores.operate(sem::Operating { set: id, operations: vec![zero] }, by), Ok(sem::Applied::Waits));
         spaces.forget_waiting(2);
-        prop_assert_eq!(spaces.of(2).semaphores.one(member, sem::Command::WaitingZero, CALLER), Ok(0));
+        prop_assert_eq!(spaces.of(2).semaphores.one(member, sem::Command::WaitingZero, CALLER, crate::pidns::View::INITIAL), Ok(0));
         spaces.exit_semaphores(2, 5);
-        prop_assert_eq!(spaces.of(2).semaphores.one(member, sem::Command::Value, CALLER), Ok(0));
+        prop_assert_eq!(spaces.of(2).semaphores.one(member, sem::Command::Value, CALLER, crate::pidns::View::INITIAL), Ok(0));
     }
 }

@@ -1,0 +1,3 @@
+// guest/playsound.c の WAVE の資源 (8000 Hz、8 ビット、1 チャンネル、4000 フレーム = 0.5 秒)。
+BELL WAVE "playsound/short.wav"
+7 WAVE "playsound/short.wav"

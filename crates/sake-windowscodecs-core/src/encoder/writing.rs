@@ -7,7 +7,6 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Halt, Operation, Step};
 
 use crate::answering::{Stop, given, settled};
-use crate::cases::WindowscodecsCase;
 use crate::refusal::Refusal;
 
 use super::{Chosen, Container, Draft, Pixel, Tap};
@@ -84,7 +83,7 @@ fn fits(lines: Lines, row: u32) -> Result<(), Refusal> {
 /// - 後: 取るバイト数は stride と pitch の小さいほうで、位置は下の行から数えた書く行の始まり @test(rows_are_placed_from_the_bottom)
 fn placing(draft: &Draft, lines: Lines) -> Result<Placing, Refusal> {
     let (size, Chosen::Bmp(pixel), after) = accepted(draft, lines)? else { return Err(Refusal::NotInitialized) };
-    let (layout, head) = headed(size, pixel, draft.density.absent(Absent::Unset, [0, 0]), &draft.colors)?;
+    let (layout, head) = headed(size, pixel, (draft.density.absent(Absent::Unset, [0, 0]), draft.heading()), &draft.colors)?;
     fits(lines, layout.row)?;
     let below = u64::from(size.height.saturating_sub(after));
     let at = below.saturating_mul(u64::from(layout.pitch)).saturating_add(u64::from(layout.offset));
@@ -111,9 +110,6 @@ fn bitmap(state: &mut State<'_>, encoder: u32, lines: Lines, pixels: Va) -> Step
         let head = if draft.written == 0 { placing.head.clone() } else { Vec::new() };
         Ok((tap, placing, head))
     });
-    if planned.is_ok() && encoding.stage().is_ok_and(|stage| stage.draft().is_ok_and(|draft| draft.widened())) {
-        return Err(Halt::Refused(WindowscodecsCase::UnmeasuredOption.into()));
-    }
     let (tap, placing, head) = match planned {
         Ok(planned) => planned,
         Err(refusal) => return settled(Err(Stop::Refused(refusal))).map(Step::Done),

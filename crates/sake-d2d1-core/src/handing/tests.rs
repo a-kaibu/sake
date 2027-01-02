@@ -1,3 +1,4 @@
+use crate::state::Block;
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_vector::real::Real;
@@ -13,7 +14,7 @@ const BLOCK: ComObject = ComObject(2);
 
 struct World {
     target: Target,
-    state: [u32; 12],
+    state: Block,
     params: u32,
 }
 
@@ -24,7 +25,7 @@ impl Targets for World {
 }
 
 impl Keeps for World {
-    fn block(&mut self, at: u32) -> Option<(&mut [u32; 12], &mut u32)> {
+    fn block(&mut self, at: u32) -> Option<(&mut Block, &mut u32)> {
         (at == BLOCK.0).then_some((&mut self.state, &mut self.params))
     }
 }
@@ -38,7 +39,7 @@ fn world(objects: &[u32]) -> (World, BTreeMap<u32, u8>) {
         put(&mut memory, object, &[object.wrapping_add(0x10)]);
         put(&mut memory, object.wrapping_add(0x14), &[object.wrapping_add(1), object.wrapping_add(2)]);
     }
-    (World { target, state: [0; 12], params: 0 }, memory)
+    (World { target, state: Block::of([0; 12]), params: 0 }, memory)
 }
 
 /// 操作を終わりまで進めて、呼んだ方法の番地を順に返す。
@@ -86,7 +87,7 @@ fn state_is_saved_and_restored() {
     world.target.params = 0x1000;
     let words = world.target.state.words();
     assert_eq!(run::<SaveDrawingState>(&mut world, &mut memory, (TARGET, BLOCK)), Ok(vec![0x1001]));
-    assert_eq!((world.state, world.params), (words, 0x1000));
+    assert_eq!((world.state.words, world.params), (words, 0x1000));
     world.target.params = 0x2000;
     assert_eq!(run::<RestoreDrawingState>(&mut world, &mut memory, (TARGET, BLOCK)), Ok(vec![0x1001, 0x1001, 0x2002, 0x2002]));
     assert_eq!(world.target.params, 0x1000);
