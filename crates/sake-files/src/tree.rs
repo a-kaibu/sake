@@ -35,6 +35,7 @@ mod notices;
 mod stamps;
 mod threads;
 
+pub(crate) use descriptors::Listing;
 pub use told::{Fixed, IdFile, Ipc, MountList, Told};
 
 /// 読む権限。

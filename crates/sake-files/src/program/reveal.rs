@@ -173,7 +173,11 @@ impl<S: Store> Files<S> {
                 self.tree.set_magic(&self.rules, &path, Magic::Guarded)?;
             }
         }
-        self.expose_descriptors(&[inner, b"/fd".as_slice()].concat(), process, (system, own))
+        let details = self.expose_descriptors(inner, process, (system, own))?;
+        if guarded {
+            self.tree.guard(details);
+        }
+        Ok(())
     }
 }
 
@@ -223,11 +227,12 @@ impl Tree {
     /// プロセスかスレッドのディレクトリ `directory` の中身を全て除く。
     fn clear_process(&mut self, rules: &Rules, directory: NodeId) -> Answer<()> {
         let absent = Failure::Broken("プロセスのディレクトリの中身が無い");
-        let descriptors = named(rules, b"fd")?;
-        let listed = self.directory(directory)?.entry(&descriptors).ok_or(absent)?;
-        self.fill_directory(rules, listed, Identity { user: 0, group: 0 }, &[])?;
-        self.drop_descriptors(listed);
-        self.unname(directory, &descriptors, rules.reading)?;
+        for descriptors in [named(rules, b"fd")?, named(rules, b"fdinfo")?] {
+            let listed = self.directory(directory)?.entry(&descriptors).ok_or(absent)?;
+            self.fill_directory(rules, listed, Identity { user: 0, group: 0 }, &[])?;
+            self.drop_descriptors(listed);
+            self.unname(directory, &descriptors, rules.reading)?;
+        }
         for file in FILES.into_iter().chain([&b"setgroups"[..], &b"timens_offsets"[..]]) {
             self.unname(directory, &named(rules, file)?, rules.reading)?;
         }

@@ -1,6 +1,6 @@
 //! libSystem が出す名前の表: システムコールをそのまま呼ぶ関数と、ホストを呼ぶ関数。
 
-use crate::stdio::{Function, Spawning, Unwind};
+use crate::stdio::{Function, Spawning, Unwind, Zone};
 
 mod wrappers;
 
@@ -67,6 +67,19 @@ pub(super) const SPAWNING: [(&[u8], Function); 13] = [
     (b"_waitpid", Function::Spawning(Spawning::Wait)),
     (b"_fork", Function::Spawning(Spawning::Fork)),
     (b"_execvp", Function::Spawning(Spawning::Execute)),
+];
+
+/// Security の暗号の乱数のホストの関数。
+pub(super) const RANDOM: [(&[u8], Function); 1] = [(b"_SecRandomCopyBytes", Function::SecRandomCopyBytes)];
+
+/// CoreFoundation の時間帯の名前を引くホストの関数。
+pub(super) const TIME_ZONE: [(&[u8], Function); 6] = [
+    (b"_CFTimeZoneCopySystem", Function::Zone(Zone::CopySystem)),
+    (b"_CFTimeZoneGetName", Function::Zone(Zone::GetName)),
+    (b"_CFStringGetLength", Function::Zone(Zone::GetLength)),
+    (b"_CFStringGetCStringPtr", Function::Zone(Zone::GetCStringPointer)),
+    (b"_CFStringGetBytes", Function::Zone(Zone::GetBytes)),
+    (b"_CFRelease", Function::Zone(Zone::Release)),
 ];
 
 /// ホストを呼ぶ関数の名前と、呼び出し。

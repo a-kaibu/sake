@@ -139,7 +139,8 @@ pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
             application.as_ref()?.find(name)
         } else {
             // (`NSTimer` と実行ループは Foundation の名前で、本体は AppKit の頁にある)
-            foundation.as_ref()?.find(name).or_else(|| application.as_ref()?.find(name))
+            let framework = || foundation.as_ref()?.find(name).or_else(|| application.as_ref()?.find(name));
+            framework().or_else(|| library.framework(from, name).map(|at| LIBRARY.saturating_add(len64(at))))
         }
     };
     let writes = bind::writes(&linking, image.slide, symbol).map_err(|unbound| {

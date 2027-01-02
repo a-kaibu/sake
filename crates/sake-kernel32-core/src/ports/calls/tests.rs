@@ -16,7 +16,7 @@ use crate::ports::{Handed, Packet, PortKey, Ports};
 use crate::status::Status;
 use crate::testing;
 use crate::ticks::Periods;
-use crate::wait::calls::Clock;
+use crate::wait::calls::{Clock, Started};
 use crate::word::{FALSE, TRUE};
 
 const PORT: Handle = Handle(8);
@@ -104,8 +104,8 @@ impl Receiving for Fake {
         Ok(self.signal)
     }
 
-    fn clock(&self) -> Clock<'_> {
-        Clock { periods: &self.periods, now: testing::process().0.now() }
+    fn clock(&mut self) -> Clock<'_> {
+        Clock { periods: &self.periods, now: Started(testing::process().0.now()) }
     }
 
     fn write(&mut self, at: Va, bytes: &[u8]) -> Result<(), Halt> {

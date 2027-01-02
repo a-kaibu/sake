@@ -15,6 +15,9 @@ pub(super) const ADDRESS: &std::ffi::CStr = c"AT_SPI_BUS_ADDRESS=unix:path=/tmp/
 pub(super) const SESSION: &std::ffi::CStr = c"DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/at-spi/bus";
 /// GTK 2 は、この部品を読み込むアプリだけが部品の木を出す (デスクトップでは at-spi2-core の起動の設定が入れる)。
 pub(super) const GTK2_MODULES: &std::ffi::CStr = c"GTK_MODULES=gail:atk-bridge";
+/// GTK 3 は、XInput2 があって XKEYBOARD の無いサーバーでキーを受けると落ちる (本物の Xvfb でも XKEYBOARD を隠すと落ちる)。
+/// 画面のサーバーは XKEYBOARD を持たないので、GTK 3 には中核の装置の出来事を使わせる。GTK 4 はこの変数を読まない。
+pub(super) const GTK3_CORE_DEVICES: &std::ffi::CStr = c"GDK_CORE_DEVICE_EVENTS=1";
 /// [`ADDRESS`] の値。
 const BUS: &str = "unix:path=/tmp/at-spi/bus";
 /// バスの番号。実行を同じにするために決めた値。

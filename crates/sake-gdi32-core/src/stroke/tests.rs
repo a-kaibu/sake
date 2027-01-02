@@ -186,16 +186,16 @@ proptest! {
 }
 
 proptest! {
-    /// 丸い図形を内へ寄せる直径は、太い PS_INSIDEFRAME のペンだけが持ち、画素に丸める前の直径をそのまま返す。
+    /// 丸い図形を内へ寄せる直径は、太い PS_INSIDEFRAME のペンだけが持ち、測った直径 (縦横が同じ偶数) をそのまま返して他は断る。
     #[test]
-    fn only_a_wide_inside_frame_pen_has_an_inside_diameter(style in 0u32..7, wide in any::<bool>(), spread in proptest::option::of((1u32..2000, 1u32..2000))) {
+    fn only_a_wide_inside_frame_pen_has_an_inside_diameter(style in 0u32..7, wide in any::<bool>(), spread in proptest::option::of((1u32..12, 1u32..12))) {
         let spread = spread.map(|(across, down)| Diameter { across, down });
         let pen = PenDraw { color: 0, style, width: 5, ext: false, user: sake_raster::gdi::styled::UserRuns::NONE, magnified: false, tip: None, spread };
         let frame = Tracer { pen, nib: wide.then(|| Nib::new(5, Cap::Round, Join::Round)) };
         let found = inside_diameter(Some(&frame));
         match (wide && style == 6, spread) {
-            (true, Some(diameter)) => prop_assert!(matches!(found, Ok(Some(given)) if given == diameter)),
-            (true, None) => prop_assert!(found.is_err()),
+            (true, Some(diameter)) if diameter.across == diameter.down && diameter.across % 2 == 0 => prop_assert!(matches!(found, Ok(Some(given)) if given == diameter)),
+            (true, _) => prop_assert!(found.is_err()),
             (false, _) => prop_assert!(matches!(found, Ok(None))),
         }
         prop_assert!(matches!(inside_diameter(None), Ok(None)));

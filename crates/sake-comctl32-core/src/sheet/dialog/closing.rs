@@ -4,6 +4,7 @@ use sake_save::Save;
 use sake_winapi::guest::Va;
 use sake_winapi::invoke::Argument;
 
+use super::discard::{self, Resume};
 use super::messages::WM_NOTIFY;
 use super::modeless::Held;
 use super::{
@@ -56,6 +57,8 @@ pub enum Stage {
     Releasing { page: u32, result: u32, hwnd: u32, left: u32, owned: u32 },
     /// 消したページの PSPCB_RELEASE が戻った。
     Dropped { page: u32 },
+    /// 作れなかったページの PSPCB_RELEASE が戻った。
+    Discarded { page: u32, resume: Resume },
     /// 全てのページを解いた。
     Released { result: u32 },
     /// PSN_QUERYCANCEL が戻った。
@@ -116,6 +119,10 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         let free = released(state, page)?;
         return give_back(free, Stage::Ended);
     }
+    if let (Stage::Discarded { page, resume }, _) = (stage, &reply) {
+        let free = released(state, page)?;
+        return discard::resume(free, resume);
+    }
     let result = value(reply)?;
     match stage {
         Stage::Headed { hwnd, page, intent } => notifying::headed(state, Closing { hwnd, page, header: result }, intent),
@@ -144,7 +151,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         Stage::Reset { closing, index } => reset_from(state, closing, index.saturating_add(1)),
         // PSN_HELP の答えは見ず、WM_COMMAND の答えは 0 (guest/sheethelp.golden の answered)。
         Stage::Helped { header } => give_back(vec![(header, "PSN_HELP の PSHNOTIFY")], Stage::Ended),
-        Stage::Released { .. } | Stage::Dropped { .. } | Stage::Ended => Err(mismatched()),
+        Stage::Released { .. } | Stage::Dropped { .. } | Stage::Discarded { .. } | Stage::Ended => Err(mismatched()),
     }
 }
 

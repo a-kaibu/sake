@@ -25,6 +25,7 @@
 #include "../msvcrt/signal.c"
 #include "../msvcrt/time.c"
 #include "../msvcrt/clock.c"
+#include "../msvcrt/kinds.c"
 #include "../msvcrt/folder.c"
 
 DWORD nondet_dword(void);
@@ -276,6 +277,12 @@ void msvcrt_other_refuses(void) {
     REFUSED(_beginthread(NULL, nondet_dword(), NULL) == (HANDLE)-1);
     REFUSED(mktime(NULL) == -1);
     REFUSED(_msize(NULL) == (size_t)-1);
+    REFUSED(_strlwr_s(NULL, 4) == EINVAL);
+    REFUSED(_wcsupr_s(NULL, 4) == EINVAL);
+    REFUSED(_strset_s(NULL, 4, 'a') == EINVAL);
+    REFUSED(_strnset_s(NULL, 4, 'a', 1) == EINVAL);
+    REFUSED(_lfind_s(text, text, NULL, 1, NULL, NULL) == NULL);
+    REFUSED(_lsearch_s(NULL, text, NULL, 1, NULL, NULL) == NULL);
     REFUSED(_aligned_malloc(count, 3) == NULL);
     REFUSED(_lfind(text, text, NULL, 1, compares) == NULL);
     REFUSED(_lsearch(NULL, text, NULL, 1, compares) == NULL);
