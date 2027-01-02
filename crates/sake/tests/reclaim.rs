@@ -124,7 +124,7 @@ fn open_streams(host: &FakeHost) -> Vec<SoundStream> {
         match sound {
             Sound::Open { stream, .. } => open.push(*stream),
             Sound::Close { stream } => open.retain(|known| known != stream),
-            Sound::Play { .. } | Sound::Music { .. } | Sound::Speed { .. } | Sound::Volume { .. } | Sound::Loudness { .. } => {}
+            Sound::Play { .. } | Sound::Music { .. } | Sound::Speed { .. } | Sound::Volume { .. } | Sound::Loudness { .. } | Sound::Midi { .. } | Sound::Gain { .. } => {}
         }
     }
     open

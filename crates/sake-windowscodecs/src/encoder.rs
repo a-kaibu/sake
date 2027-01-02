@@ -7,8 +7,12 @@ use sake::win::api::{Dll, api, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, Slot};
 use sake::win::state;
-use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake::win::step::{Arrived, Carried, Carry, Keep, concluded};
+use sake_oleaut32_core::safearray::bytes::{self, Shape};
+use sake_oleaut32_core::safearray::make::Heap;
+use sake_oleaut32_core::safearray::Fail;
 use sake_save::Save;
+use sake_winapi::word::Word;
 use sake_windowscodecs_core::encoder::calls::{self, Notice, State, Supplied, Wanted};
 use sake_windowscodecs_core::encoder::options::Bag;
 use sake_windowscodecs_core::encoder::{Encoding, Stage, bag, frame, sourcing, writing};
@@ -132,6 +136,19 @@ fn noticed(ctx: &mut Ctx<'_, '_, Windowscodecs>, notice: Notice) -> Result<(), H
     Ok(())
 }
 
+/// Read が返す配列を作る。作れなければ `None`。
+fn array(ctx: &mut Ctx<'_, '_, Windowscodecs>, shape: Shape, contents: &[u8]) -> Result<Option<u32>, Halt> {
+    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    match bytes::make(Heap { machine: ctx, word }, shape, contents) {
+        Ok(made) => Ok(Some(made)),
+        Err(Fail::Code(_)) => Ok(None),
+        Err(Fail::Halt(halt)) => match concluded(ctx, "IPropertyBag2::Read", Err(halt)) {
+            Ok(reply) => Err(Halt::Answer(reply)),
+            Err(end) => Err(Halt::End(end)),
+        },
+    }
+}
+
 fn supplied(ctx: &mut Ctx<'_, '_, Windowscodecs>, wanted: Wanted) -> Result<Supplied, Halt> {
     Ok(match wanted {
         Wanted::Notice(notice) => {
@@ -155,6 +172,7 @@ fn supplied(ctx: &mut Ctx<'_, '_, Windowscodecs>, wanted: Wanted) -> Result<Supp
             Supplied::Framed { frame, bag }
         }
         Wanted::Block(size) => Supplied::Block(ctx.heap_alloc_zeroed(size)?),
+        Wanted::Array { element, lower, bytes } => Supplied::Array(array(ctx, Shape::Bare { size: element, low: lower }, &bytes)?),
         Wanted::Row { source, rect } => Supplied::Row(crate::source::rows(ctx, "IWICBitmapFrameEncode::WriteSource", source, rect)?.bytes),
         Wanted::Attach { stream } => Supplied::Attached(attached(ctx, stream)?),
         // 書き出す中身は [`emitted`] が運ぶ。
@@ -188,7 +206,7 @@ impl Carry<Windowscodecs> for Wanted {
                     written => emitted(ctx, written, keep),
                 };
             }
-            Wanted::Notice(_) | Wanted::Block(_) | Wanted::Encoder(_) | Wanted::Frame { .. } | Wanted::Row { .. } | Wanted::Attach { .. } => {}
+            Wanted::Notice(_) | Wanted::Block(_) | Wanted::Array { .. } | Wanted::Encoder(_) | Wanted::Frame { .. } | Wanted::Row { .. } | Wanted::Attach { .. } => {}
         }
         carried(supplied(ctx, self), keep)
     }

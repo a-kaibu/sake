@@ -3,6 +3,7 @@
 //! ホストは自分の通信の手段を持つ呼ぶ側で、ここは通信をしない。どの OS の層にも依らない。
 //! 引き受けていなければ ([`Wire::open`] を呼ばなければ)、外への `connect` はネットワークに届かないで失敗する。
 
+use crate::terminal::Waking;
 use sake_net_core::inet::Endpoint;
 use sake_net_core::inet::attempts::Unreached;
 use sake_net_core::inet::datagrams::Datagram;
@@ -94,6 +95,9 @@ impl<S: Store> Outbound for Wire<'_, S> {
     fn send(&mut self, socket: &RemoteSocket, data: &[u8]) -> Result<usize, Stalled> {
         let sent = self.0.table.streams_mut().send(socket.0, data).map_err(|trouble| stalled(trouble.into()))?;
         self.0.table.stir_far(socket.0, READABLE_NOW);
+        if sent > 0 {
+            self.0.table.alert_far(socket.0, Waking::Input);
+        }
         if let Some(peer) = self.0.table.streams().refused_by(socket.0) {
             self.0.table.ports_mut().forget_remnant(peer);
         }
@@ -101,9 +105,13 @@ impl<S: Store> Outbound for Wire<'_, S> {
     }
 
     fn finish(&mut self, socket: &RemoteSocket) -> Result<(), Stalled> {
+        let finished_before = self.0.table.streams().halves(socket.0).write;
         self.0.table.streams_mut().shutdown(socket.0, Shut { read: false, write: true }).map_err(|trouble| stalled(trouble.into()))?;
         if let Some(peer) = self.0.table.streams().peer(socket.0) {
             self.0.table.finish_arrived(peer);
+            if !finished_before {
+                self.0.table.alert_finished(peer);
+            }
         }
         self.0.table.stir_far(socket.0, u32::MAX);
         Ok(())

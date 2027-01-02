@@ -862,3 +862,10 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - GCP_REORDER・GCP_USEKERNING・GCP_GLYPHSHAPE は、左から右の ASCII の結果を変えない。lpClass は 1、lpOrder は順のまま、lpCaretPos は字の始まり。
 - GCP_MAXEXTENT は幅に収まる字だけを書き、nMaxFit にその数を入れる (nGlyphs は字の数のまま)。収まる分は詰め直す。収まらない字の lpCaretPos は 0 にし、ほかの欄は変えない。
 - 字の数が 0 なら ERROR_INVALID_PARAMETER で 0 を返し、何も書かない。
+
+## GetICMProfileA・GetICMProfileW (`guest/icmprof.c`)
+
+- 画面・窓・メモリ・拡張メタファイルの DC はどれも `C:\Windows\system32\spool\drivers\color\sRGB Color Space Profile.icm` を返す。色空間を替えても、色の管理を ON にしても同じ。
+- 大きさは終わりの 0 を含む文字数 (69)。入れ物が NULL か足りなければ要る大きさを書いて FALSE と ERROR_INSUFFICIENT_BUFFER。
+- 消した DC、DC でないハンドル、古いメタファイルの DC は何も書かず FALSE と ERROR_INVALID_PARAMETER。
+- W 版に NULL の入れ物で足りる大きさを告げると Windows は書き込みで落ちる (sake は名前を付けて止まる)。

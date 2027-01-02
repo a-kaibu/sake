@@ -2,12 +2,13 @@
 
 use proptest::prelude::*;
 use sake_ordered::{BTreeMap, BTreeSet};
-use sake_winapi::args::{DataLength, Hcolorspace, Hdc};
+use sake_winapi::args::{DataLength, Hcolorspace, Hdc, RecordableDc};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Halt;
 
 use super::calls::{self, Colors, Selection, Spaces};
+use super::profile;
 use super::{ColorSpace, LENGTH_A, LENGTH_W, log_bytes, missing_profile};
 use crate::dc::Hgdi;
 use crate::objects::Deletion;
@@ -56,6 +57,10 @@ impl Spaces for Table {
 
     fn chosen(&self, dc: Hgdi) -> Option<Hgdi> {
         self.chosen.filter(|_| dc == DC)
+    }
+
+    fn has_profile(&self, handle: Hgdi) -> bool {
+        handle == DC
     }
 
     fn swap(&mut self, Selection { dc, space }: Selection) -> Option<Hgdi> {
@@ -162,5 +167,37 @@ proptest! {
             }
             (_, true) => prop_assert!(set.is_err()),
         }
+    }
+
+    /// パスは大きさが足りるときだけ書き、要る文字数を返す。DC でなければ何も書かない。
+    #[test]
+    fn a_profile_path_is_written_when_it_fits(dc in prop_oneof![Just(DC.0), Just(9u32)], offered in 60u32..80, wide in any::<bool>(), buffered in any::<bool>()) {
+        let expected = "C:\\Windows\\system32\\spool\\drivers\\color\\sRGB Color Space Profile.icm\0";
+        let needed = u32::try_from(expected.len()).map_err(|_| TestCaseError::fail("長い"))?;
+        let mut table = Table::fresh();
+        let mut memory = zeroed(512);
+        let mut guest = Guest::sole(&mut memory);
+        guest.write_words(Va::new(AT), &[offered]).map_err(|_| TestCaseError::fail("大きさが書けない"))?;
+        let out = if buffered { Va::new(AT + 64) } else { Va::new(0) };
+        let colors = Colors { spaces: &mut table, guest };
+        let call = if wide { profile::get_icm_profile_w } else { profile::get_icm_profile_a };
+        let answer = call(colors, (RecordableDc(dc), Va::new(AT), out));
+        let fits = offered >= needed;
+        if dc != DC.0 {
+            prop_assert_eq!(answer.map(|answer| answer.error).ok(), Some(Some(WinError::INVALID_PARAMETER)));
+        } else if fits && !buffered && wide {
+            prop_assert!(answer.is_err());
+        } else {
+            prop_assert_eq!(answer.map(|answer| answer.value).ok(), Some(u32::from(fits && buffered)));
+        }
+        let mut guest = Guest::sole(&mut memory);
+        let [size] = guest.words::<1>(Va::new(AT)).map_err(|_| TestCaseError::fail("大きさが読めない"))?;
+        let faulting = fits && !buffered && wide;
+        prop_assert_eq!(size, if dc == DC.0 && !faulting { needed } else { offered });
+        let written = dc == DC.0 && fits && buffered;
+        let text: Vec<u8> = expected.bytes().flat_map(|byte| if wide { vec![byte, 0] } else { vec![byte] }).collect();
+        let mut seen = vec![0; text.len()];
+        guest.read_into(Va::new(AT + 64), &mut seen).map_err(|_| TestCaseError::fail("入れ物が読めない"))?;
+        prop_assert_eq!(seen == text, written);
     }
 }

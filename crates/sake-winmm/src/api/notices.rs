@@ -18,7 +18,7 @@ use super::*;
 
 /// 並びの順に起こす。
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, sake_winmm_core::wave::effects::Effects) -> Result<(), End>)]
-fn perform(ctx: &mut Ctx<'_, '_, Winmm>, effects: sake_winmm_core::wave::effects::Effects) -> Result<(), End> {
+pub(crate) fn perform(ctx: &mut Ctx<'_, '_, Winmm>, effects: sake_winmm_core::wave::effects::Effects) -> Result<(), End> {
     for effect in effects {
         match effect {
             Effect::Play { stream, at, bytes } => ctx.parts().2.outputs.push(Output::Sound(Sound::Play { stream: SoundStream(stream), at, bytes })),
@@ -62,7 +62,7 @@ impl Carry<Winmm> for Asked {
 }
 
 /// 通知の手続きの引数 (`[HWAVEOUT, メッセージ, param1]` と番地の幅の dwInstance)。
-fn callback_args([handle, message, param]: [u32; 3], instance: u64) -> Vec<Arg> {
+pub(crate) fn callback_args([handle, message, param]: [u32; 3], instance: u64) -> Vec<Arg> {
     vec![Arg::Value(handle), Arg::Value(message), Arg::Exact(instance), Arg::Value(param), Arg::Value(0)]
 }
 

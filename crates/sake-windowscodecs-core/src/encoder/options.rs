@@ -3,22 +3,21 @@
 //! 全て Windows 実機 (guest/wicencbag.golden) で測った。並ぶ性質は入れ物ごとに決まり、書いた値は範囲を調べずに覚える。
 //! 範囲は絵の Initialize で調べる。
 
-use sake_image::jpeg_write::{Quality, Sampling};
+use sake_image::jpeg_write::{Custom, Quality, Sampling};
 use sake_image::Turn;
 use sake_image::png_write::{Filter, Filtering, Scan};
 use sake_save::Save;
-use sake_winapi::step::Halt;
-
-use crate::cases::WindowscodecsCase;
 use crate::refusal::Refusal;
 
 use super::Container;
 
 mod table;
+mod written;
 #[cfg(test)]
 mod tests;
 
 pub use table::{Holds, Property};
+pub use written::{Array, Written};
 
 /// 絵の設定の入れ物の中身。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -26,7 +25,7 @@ pub struct Bag {
     /// 作ったエンコーダーの入れ物の形式。
     pub container: Container,
     /// 書いた値 (性質の並びの順)。
-    written: Vec<Option<u32>>,
+    written: Vec<Option<Written>>,
 }
 
 /// Initialize で読み取る設定。
@@ -75,7 +74,7 @@ impl Bag {
         self.properties().iter().enumerate().find(|(_, property)| property.name.encode_utf16().eq(name.iter().copied())).ok_or(Refusal::Failed)
     }
 
-    /// 名前 `name` の性質の VARIANT の種類と値。書いていない性質は、既定の値を持つものだけが種類を持つ。
+    /// 名前 `name` の性質の VARIANT の種類と中身。書いていない性質は、既定の値を持つものだけが種類を持つ。
     ///
     /// # Errors
     ///
@@ -83,41 +82,79 @@ impl Bag {
     ///
     /// # 契約
     /// - 後: 書いた値か既定の値 @test(a_written_value_is_read_back)
-    pub fn read(&self, name: &[u16]) -> Result<(u16, u32), Refusal> {
+    pub fn read(&self, name: &[u16]) -> Result<(u16, Written), Refusal> {
         let (number, property) = self.found(name)?;
         Ok(match self.written.get(number) {
-            Some(&Some(value)) => (property.holds.kind(), value),
-            _ => (property.holds.unset_kind(), 0),
+            Some(Some(written)) => (property.holds.kind(), written.clone()),
+            _ => (property.holds.unset_kind(), Written::Value(0)),
         })
     }
 
-    /// 名前 `name` の性質に、種類 `kind` の VARIANT の値 `value` を書く。
+    /// 名前 `name` の性質に種類 `kind` の VARIANT を書くときの、値の形。
     ///
     /// # Errors
     ///
-    /// 知らない名前は E_FAIL、違う種類は PROPERTYUNEXPECTEDTYPE で、何も変えない。配列の性質の値は止まる。
+    /// 知らない名前は E_FAIL、違う種類は PROPERTYUNEXPECTEDTYPE。
     ///
     /// # 契約
-    /// - 後: 種類の幅の値を覚える @test(a_written_value_is_read_back)
-    pub fn write(&mut self, name: &[u16], kind: u16, value: u32) -> Result<Result<(), Refusal>, Halt> {
-        let (number, property) = match self.found(name) {
-            Ok(found) => found,
-            Err(refusal) => return Ok(Err(refusal)),
+    /// - 後: 性質の表の形 @test(a_written_value_is_read_back)
+    pub fn expects(&self, name: &[u16], kind: u16) -> Result<Holds, Refusal> {
+        let (_, property) = self.found(name)?;
+        if kind == property.holds.kind() { Ok(property.holds) } else { Err(Refusal::PropertyType) }
+    }
+
+    /// 名前 `name` の性質に `written` を覚える。一つの値は性質の幅に縮める。
+    ///
+    /// # Errors
+    ///
+    /// 知らない名前は E_FAIL で、何も変えない。
+    ///
+    /// # 契約
+    /// - 後: 書いた値を覚える @test(a_written_value_is_read_back)
+    pub fn write(&mut self, name: &[u16], written: Written) -> Result<(), Refusal> {
+        let (number, property) = self.found(name)?;
+        let kept = match written {
+            Written::Value(value) => Written::Value(property.holds.kept(value)),
+            Written::Array(array) => Written::Array(array),
         };
-        if kind != property.holds.kind() {
-            return Ok(Err(Refusal::PropertyType));
-        }
-        let Some(kept) = property.holds.kept(value) else { return Err(Halt::Refused(WindowscodecsCase::UnmeasuredOption.into())) };
         if let Some(slot) = self.written.get_mut(number) {
             *slot = Some(kept);
         }
-        Ok(Ok(()))
+        Ok(())
+    }
+
+    /// 名前 `name` に書いたもの。
+    fn slot(&self, name: &str) -> Option<&Written> {
+        let number = self.properties().iter().position(|property| property.name == name)?;
+        self.written.get(number)?.as_ref()
     }
 
     /// 名前 `name` に書いた値。
     fn written_of(&self, name: &str) -> Option<u32> {
-        let number = self.properties().iter().position(|property| property.name == name)?;
-        self.written.get(number).copied().flatten()
+        self.slot(name).and_then(Written::value)
+    }
+
+    /// NULL でない配列を持つか。持つ入れ物の Initialize は、写すときに最後のエラーを 0 にする。
+    ///
+    /// # 契約
+    /// - 後: 配列を書いた時だけ真 @test(written_tables_are_checked_at_initialize)
+    #[must_use]
+    pub fn holds_arrays(&self) -> bool {
+        self.written.iter().any(|written| matches!(written, Some(Written::Array(Some(_)))))
+    }
+
+    /// 書いた量子化の表とハフマン表。
+    ///
+    /// # Errors
+    ///
+    /// [`written::custom`] の拒むもの。
+    ///
+    /// # 契約
+    /// - 後: 量子化の表は、画質を書いたときだけ縮める @test(written_tables_are_checked_at_initialize)
+    pub fn tables(&self) -> Result<Custom, Refusal> {
+        let quality = self.written_of(table::IMAGE_QUALITY).and_then(|bits| Quality::from_fraction(f32::from_bits(bits)));
+        let slots = |[quant, dc, ac]: [&str; 3]| written::Slots { quant: self.slot(quant), dc: self.slot(dc), ac: self.slot(ac) };
+        written::custom(slots(table::LUMA), slots(table::CHROMA), quality)
     }
 
     /// 名前 `name` の真偽の値。書いていなければ偽、VARIANT_TRUE と VARIANT_FALSE のほかは `None`。

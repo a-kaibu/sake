@@ -18,7 +18,7 @@ use sake_user32_core::listview::notice::Note;
 use super::redraw::stale;
 use super::{API, LVIF_IMAGE, LVIF_TEXT, WS_VISIBLE, items::cell_at, cells, fetch, header, view::height_of, notify, keyboard::pressed_key, state::state_of, then, notify_from_header};
 use sake_user32_core::listview::items_face::Cell;
-use sake_user32_core::listview::repaint::{self, Stale};
+use sake_user32_core::listview::repaint::{self, Shift, Stale};
 
 /// 親の答え `answer` を受けて段 `act` を行い、続きの段を返す。
 ///
@@ -58,20 +58,24 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
         Act::Cell { item, column, lent } => cells::draw(ctx, hwnd, answer, Cell { item, column }, lent)?,
         Act::Lay(buffer) => header::placing::moved(ctx, hwnd, buffer)?,
         Act::DrawHeader(head) => header::draw(ctx, Hwnd(head))?,
+        Act::Bars => super::bars::place(ctx, hwnd)?,
+        Act::Relay(head) => header::placing::relaying(ctx, hwnd, Hwnd(head))?,
         Act::Pressed { vk, held } => pressed_key(state_of(ctx.dll_mut(), hwnd)?, hwnd, Keyed { vk, held, taken: answer != 0, height }),
         // 親がフォーカスを手放すのを拒んで移らなかった項目は、見えるようにしない。
         Act::Show(item) => {
             let visible = ctx.dll().window(hwnd.0).is_some_and(|window| window.style & WS_VISIBLE != 0);
             let list = state_of(ctx.dll_mut(), hwnd)?;
-            if list.row(item).is_some_and(|row| row.state & model::FOCUSED != 0) {
-                let top = list.view(height).shown(item);
-                // 画面に出した一覧の送りの描き直しは測っていない。
-                if visible && top != list.view(height).top {
-                    return Err(unsupported(API, User32Case::VisibleControlRepaint));
-                }
-                list.top = Some(top);
+            let focused = list.row(item).is_some_and(|row| row.state & model::FOCUSED != 0);
+            let shift = if focused { super::view::reveal(ctx, hwnd, item, visible)? } else { Shift::Kept };
+            let mut steps = Vec::new();
+            if visible && matches!(shift, Shift::Moved { .. }) {
+                steps.push(then(hwnd, Act::Bars));
             }
-            Vec::new()
+            // キーの手順は、変わった所をその場で描いて終える (guest/listscroll.golden の pagedown)。
+            if visible {
+                steps.push(Step::Paint(hwnd));
+            }
+            steps
         }
         Act::Press(step) => super::press::act(ctx, hwnd, step, answer)?,
         Act::Typing(step) => super::typing::act(ctx, hwnd, step, answer)?,

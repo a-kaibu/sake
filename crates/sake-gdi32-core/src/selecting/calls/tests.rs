@@ -80,6 +80,10 @@ impl Spaces for Fake {
         None
     }
 
+    fn has_profile(&self, _: Hgdi) -> bool {
+        false
+    }
+
     fn swap(&mut self, _: Selection) -> Option<Hgdi> {
         Some(Hgdi(OLD))
     }

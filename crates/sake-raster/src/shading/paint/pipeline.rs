@@ -1,5 +1,6 @@
 //! 一つの描画を、頂点から画素まで動かす。
 
+use smallvec::SmallVec;
 use crate::shading::bias::Bias;
 use crate::shading::mesh::{Facing, Shape};
 use crate::shading::wire;
@@ -61,7 +62,7 @@ impl Draw {
     pub(super) fn vertices(&self) -> Vertices {
         let (reads, holds) = (&self.pixel.code.reads, &self.pixel.code.holds);
         let count = self.indices.iter().max().map(|most| host_len(*most).saturating_add(1)).absent(Absent::Empty, 0);
-        let mut made = Vertices { places: Vec::with_capacity(count), values: Vec::with_capacity(count.saturating_mul(reads.len())), width: reads.len(), held: Vec::with_capacity(count.saturating_mul(holds.len())), held_width: holds.len() };
+        let mut made = Vertices { places: SmallVec::with_capacity(count), values: SmallVec::with_capacity(count.saturating_mul(reads.len())), width: reads.len(), held: SmallVec::with_capacity(count.saturating_mul(holds.len())), held_width: holds.len() };
         let mut machine = Machine::new(&self.vertex.code, &self.vertex.constants);
         machine.bank.read.clone_from(&self.vertex.buffers);
         let sheets = Sheets {

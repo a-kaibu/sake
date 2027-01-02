@@ -1,5 +1,6 @@
 //! 頂点のレジスタの詰め方と、テクスチャの標本の口。
 
+use smallvec::SmallVec;
 use crate::shading::sizes::Extent;
 use crate::shading::run::Pick;
 use super::*;
@@ -9,13 +10,13 @@ use super::super::run::Lane;
 #[derive(Clone, Debug, Default)]
 pub(super) struct Vertices {
     /// 同次の座標の位置。
-    pub(super) places: Vec<[f32; PARTS]>,
+    pub(super) places: SmallVec<[[f32; PARTS]; 8]>,
     /// 頂点ごとに続けて並べた、画素シェーダーに渡す値。
-    pub(super) values: Vec<f32>,
+    pub(super) values: SmallVec<[f32; 32]>,
     /// 一つの頂点の値の数。
     pub(super) width: usize,
     /// 頂点ごとに続けて並べた、画素シェーダーに補間せずに渡す語。
-    pub(super) held: Vec<u32>,
+    pub(super) held: SmallVec<[u32; 8]>,
     /// 一つの頂点の語の数。
     pub(super) held_width: usize,
 }

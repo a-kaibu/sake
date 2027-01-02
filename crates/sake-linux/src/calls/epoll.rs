@@ -169,7 +169,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 return self.deliver(epoll, at, most);
             }
         }
-        let waits = Waits { case: Case::EndlessPoll, done: 0, until, input: listens, opened: None, queued: 0 };
+        let waits = Waits { case: Case::EndlessPoll, done: 0, until, input: listens, opened: None, queued: 0, reading: None };
         match until {
             Some(until) if self.host.now() >= until => Ok(0),
             Some(until) if !self.others => {

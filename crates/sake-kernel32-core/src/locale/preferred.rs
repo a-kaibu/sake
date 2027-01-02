@@ -21,7 +21,7 @@ mod calls;
 #[cfg(test)]
 mod tests;
 
-pub use self::calls::{Speaking, get_system_preferred, get_thread_preferred, set_thread_preferred};
+pub use self::calls::{Speaking, get_system_preferred, get_thread_preferred, get_thread_ui_language, set_thread_preferred};
 
 /// 一つの言語。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]

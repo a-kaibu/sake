@@ -58,7 +58,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let mut data = room(total(pieces))?;
         let count = match self.disk.files.internet_receive(fd, &mut data, message.peek) {
             Err(sake_files::Failure::Refused(Refusal::WouldBlock)) if message.nonblocking => return Err(Errno::Again.into()),
-            Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => return Err(self.blocked(fd, 0)?),
+            Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => return Err(self.blocked_receiving(fd, 0)?),
             other => other.map_err(failure)?,
         };
         self.scatter(data.get(..count).ok_or_else(|| state("受けた長さ"))?, pieces)?;

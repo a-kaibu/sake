@@ -120,6 +120,14 @@ impl Reframe {
 /// SetMenu・DrawMenuBar の枠を変える形 (guest/setmenu.golden)。
 pub(crate) const MENU_REFRAME: Reframe = Reframe::unordered(0);
 
+/// 移す先を今の長方形にして、今のクライアントを答える。
+fn placing(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<crate::Rect, End> {
+    let window = ctx.dll().window(hwnd.0).ok_or(sake::win::state("枠を変えるウィンドウが無い"))?;
+    let (rect, client) = (window.window, window.client());
+    ctx.dll_mut().placing.insert(hwnd, rect);
+    Ok(client)
+}
+
 /// 枠を変える列の始めの段 (WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED) を作り、移す先を今の長方形にする。
 ///
 /// # 契約
@@ -127,10 +135,18 @@ pub(crate) const MENU_REFRAME: Reframe = Reframe::unordered(0);
 /// - 後: `reframe` の旗と後ろの窓の三つの段 (`reframe.cleared` なら初めに最後のエラーを 0 にする段) @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests scrollbars::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Reframe) -> Result<Vec<Step>, End>)]
 pub(crate) fn frame_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe) -> Result<Vec<Step>, End> {
-    let window = ctx.dll().window(hwnd.0).ok_or(sake::win::state("枠を変えるウィンドウが無い"))?;
-    let (rect, client) = (window.window, window.client());
-    ctx.dll_mut().placing.insert(hwnd, rect);
+    let client = placing(ctx, hwnd)?;
     Ok(steps(hwnd, client, reframe, None))
+}
+
+/// 描いてある画素を左上をそろえて残す枠の列 (見えるウィンドウの大きさの変え方、[`Check::Resize`]) の始めの段。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: [`steps`] の描き直さない形 @test(sake::guests listscroll::the_default_host_matches_windows)
+pub(crate) fn kept_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>, End> {
+    let client = placing(ctx, hwnd)?;
+    Ok(steps(hwnd, client, MENU_REFRAME, Some(Vec::new())))
 }
 
 /// 枠を変える前のクライアントが `client` の、枠を変える列の始めの段。見えていて枠を描き直すなら `painted` はその段。
