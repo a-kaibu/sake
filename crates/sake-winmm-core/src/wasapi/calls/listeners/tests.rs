@@ -32,26 +32,17 @@ proptest! {
     }
 }
 
+/// 相手の表の四つ目 (OnNotify) の番地を、相手の番地の幅で読んで呼ぶ。
 #[test]
 fn a_notification_calls_on_notify() {
-    let mut memory: BTreeMap<u32, u8> = (0x100..0x140).map(|at| (at, 0)).collect();
-    let mut guest = Guest::sole(&mut memory);
-    // 相手の 0 番地からの四語目 (OnNotify) が呼ぶ関数。
-    guest.write(Va::new(0x100), &0x110_u32.to_le_bytes()).expect("mapped");
-    guest.write(Va::new(0x11c), &0x4000_u32.to_le_bytes()).expect("mapped");
-    let invoke = delivery(&mut guest, Notification { listener: InterfaceAt::narrow(Va::new(0x100)), data: vec![1, 2], due: kome::Instant::ZERO }).expect("readable");
-    assert_eq!(invoke.target, 0x4000);
-    assert_eq!(invoke.args, [Argument::Value(0x100), Argument::Block(vec![1, 2])]);
-}
-
-/// x64 の相手は、8 バイトの表の四つ目の番地を呼ぶ。
-#[test]
-fn a_wide_listener_is_called_through_its_wide_table() {
-    let mut memory: BTreeMap<u32, u8> = (0x100..0x140).map(|at| (at, 0)).collect();
-    let mut guest = Guest::sole(&mut memory);
-    guest.write(Va::new(0x100), &0x110_u64.to_le_bytes()).expect("mapped");
-    guest.write(Va::new(0x128), &0x4000_u64.to_le_bytes()).expect("mapped");
-    let listener = InterfaceAt::from_slot(0x100, Word::Wide).expect("low address");
-    let invoke = delivery(&mut guest, Notification { listener, data: vec![1], due: kome::Instant::ZERO }).expect("readable");
-    assert_eq!(invoke.target, 0x4000);
+    for width in [Word::Narrow, Word::Wide] {
+        let mut memory: BTreeMap<u32, u8> = (0x100..0x140).map(|at| (at, 0)).collect();
+        let mut guest = Guest::sole(&mut memory);
+        guest.write(Va::new(0x100), &0x110_u32.to_le_bytes()).expect("mapped");
+        guest.write(Va::new(0x110 + 3 * width.size()), &0x4000_u32.to_le_bytes()).expect("mapped");
+        let listener = InterfaceAt::from_slot(0x100, width).expect("low address");
+        let invoke = delivery(&mut guest, Notification { listener, data: vec![1, 2], due: kome::Instant::ZERO }).expect("readable");
+        assert_eq!(invoke.target, 0x4000);
+        assert_eq!(invoke.args, [Argument::Value(0x100), Argument::Block(vec![1, 2])]);
+    }
 }
