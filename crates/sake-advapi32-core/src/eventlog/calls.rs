@@ -73,7 +73,7 @@ pub fn register_event_source<F: Form>(state: Logging<'_>, args: (Va, Va)) -> Res
 }
 
 /// `ReportEvent` の引数: ハンドル、種類、分類、番号、SID、文字列の数、データの大きさ、文字列、データ。
-pub type Reported = (Handle, Number, Number, Number, Va, Number, Number, PointersIn, Va);
+pub type Reported = (Handle, Number, Number, Number, Handle, Number, Number, PointersIn, Va);
 
 /// 文字列の配列 `strings` の `count` 個の大きさ。配列か要素が NULL なら `None`。
 fn measure(guest: &mut Guest<'_>, strings: PointersIn, count: u32, encoding: Encoding) -> Result<Option<Texts>, Halt> {
@@ -103,7 +103,7 @@ fn measure(guest: &mut Guest<'_>, strings: PointersIn, count: u32, encoding: Enc
 ///   @test(sake::guests eventsrc::the_default_host_matches_windows)
 fn report(state: Logging<'_>, args: Reported, encoding: Encoding) -> Result<Answer, Halt> {
     let (log, kind, _category, _id, sid, count, size, strings, data) = args;
-    if sid.get() != 0 {
+    if sid.0 != 0 {
         return Err(case(EventLogCase::UserSid));
     }
     let mut guest = state.guest;
