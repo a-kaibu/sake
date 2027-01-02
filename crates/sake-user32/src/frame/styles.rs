@@ -34,19 +34,19 @@ pub const fn overlapped_style(style: u32) -> Option<u32> {
 pub enum VisiblePopup {
     /// 持ち主の無い、題名の欄のある大きさ 0 のもの (guest/createvis.golden の visible)。
     Unowned,
-    /// 持ち主のある、縁 (WS_BORDER) だけの幅 0 のもの (guest/showpopup.golden)。
+    /// 持ち主のある、縁 (WS_BORDER) だけの幅 0 のもの (guest/showpopup.golden) か、ダイアログの枠 (WS_DLGFRAME) だけのもの (guest/childowner.golden)。
     Owned,
 }
 
 /// WS_VISIBLE で作るポップアップの様式 `style` (WS_VISIBLE を除いたもの) と大きさ `size` が測った形ならどれか。
 ///
 /// # 契約
-/// - 後: WS_POPUP・WS_CLIPCHILDREN・WS_CLIPSIBLINGS の他が題名の欄・システムメニュー・最小化のボタンちょうどで大きさが 0 なら `Unowned`、WS_BORDER ちょうどで幅が 0 なら `Owned`、他は `None` @test(sake::guests createvis::the_default_host_matches_windows) @test(sake::guests showpopup::the_default_host_matches_windows) @kani(user_visible_popup)
+/// - 後: WS_POPUP・WS_CLIPCHILDREN・WS_CLIPSIBLINGS の他が題名の欄・システムメニュー・最小化のボタンちょうどで大きさが 0 なら `Unowned`、WS_BORDER ちょうどで幅が 0 か WS_DLGFRAME ちょうどなら `Owned`、他は `None` @test(sake::guests createvis::the_default_host_matches_windows) @test(sake::guests showpopup::the_default_host_matches_windows) @test(sake::guests childowner::the_default_host_matches_windows) @kani(user_visible_popup)
 #[must_use]
 pub const fn visible_popup(style: u32, size: Size<u32>) -> Option<VisiblePopup> {
     if style & !(WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS) == CAPTIONED_POPUP_BODY && size.width == 0 && size.height == 0 {
         Some(VisiblePopup::Unowned)
-    } else if style & !(WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS) == WS_BORDER && size.width == 0 {
+    } else if style & !(WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS) == WS_BORDER && size.width == 0 || style & !(WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS) == WS_DLGFRAME {
         Some(VisiblePopup::Owned)
     } else {
         None
@@ -56,8 +56,8 @@ pub const fn visible_popup(style: u32, size: Size<u32>) -> Option<VisiblePopup> 
 /// ポップアップの様式 `style` と渡した拡張の様式 `ex_style` の、作ったウィンドウの拡張の様式と、WM_GETMINMAXINFO を送るか。
 ///
 /// # 契約
-/// - 拒む: 道具のウィンドウの大きさを変える枠だけのものを除き、WS_POPUP・WS_CLIPCHILDREN・WS_CLIPSIBLINGS の他が、枠の無いもの、縁 (WS_BORDER) だけのもの (拡張の様式は 0 だけ)、題名の欄、題名の欄とシステムメニュー、それに大きさを変える枠 (と最大化のボタン)、最小化のボタン、それに最大化のボタンか大きさを変える枠 (か両方) を足したもの以外なら `OtherThanHiddenPopup`。拡張の様式が 0 と、枠の無いものの WS_EX_TOPMOST か WS_EX_TOOLWINDOW、題名の欄のあるものの WS_EX_WINDOWEDGE、[`modal_window`]、題名の欄のあるものの WS_EX_TOOLWINDOW、題名の欄・システムメニュー・最小化のボタンだけのものの WS_EX_APPWINDOW、大きさを変える枠のある道具のウィンドウの WS_EX_CONTROLPARENT の他なら `ExtendedStyle`
-/// - 後: 枠の無いものは (渡した拡張の様式, 偽) @test(sake::guests toolpopup::the_default_host_matches_windows)。題名の欄のあるものは渡した拡張の様式に WS_EX_WINDOWEDGE を足したもの (guest/bgiwin.golden・wizpop.golden) と、大きさを変える枠があるときだけ真 @test(sake::guests popsized::the_default_host_matches_windows) @test(sake::guests wizpop::the_default_host_matches_windows) @test(sake::guests restylechild::the_default_host_matches_windows) @kani(user_popup_frame)
+/// - 拒む: 道具のウィンドウの大きさを変える枠だけのものを除き、WS_POPUP・WS_CLIPCHILDREN・WS_CLIPSIBLINGS の他が、枠の無いもの、縁 (WS_BORDER) だけのもの (拡張の様式は 0 だけ)、ダイアログの枠 (WS_DLGFRAME) だけのもの、題名の欄、題名の欄とシステムメニュー、それに大きさを変える枠 (と最大化のボタン)、最小化のボタン、それに最大化のボタンか大きさを変える枠 (か両方) を足したもの以外なら `OtherThanHiddenPopup`。拡張の様式が 0 と、枠の無いものの WS_EX_TOPMOST か WS_EX_TOOLWINDOW、題名の欄のあるものの WS_EX_WINDOWEDGE、[`modal_window`]、題名の欄のあるものの WS_EX_TOOLWINDOW、題名の欄・システムメニュー・最小化のボタンだけのものの WS_EX_APPWINDOW、大きさを変える枠のある道具のウィンドウの WS_EX_CONTROLPARENT の他なら `ExtendedStyle`
+/// - 後: 枠の無いものは (渡した拡張の様式, 偽) @test(sake::guests toolpopup::the_default_host_matches_windows)。題名の欄のあるものは渡した拡張の様式に WS_EX_WINDOWEDGE を足したもの (guest/bgiwin.golden・wizpop.golden) と、大きさを変える枠があるときだけ真 @test(sake::guests popsized::the_default_host_matches_windows) @test(sake::guests wizpop::the_default_host_matches_windows) @test(sake::guests restylechild::the_default_host_matches_windows) @test(sake::guests childowner::the_default_host_matches_windows) @kani(user_popup_frame)
 pub(crate) const fn popup_frame(style: u32, ex_style: u32) -> Result<(u32, bool), User32Case> {
     let body = Bit { mask: WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, on: false }.applied(style);
     let sized = body & !(WS_MAXIMIZEBOX | WS_THICKFRAME) == CAPTIONED_POPUP_BODY;
@@ -73,7 +73,7 @@ pub(crate) const fn popup_frame(style: u32, ex_style: u32) -> Result<(u32, bool)
     if body == WS_BORDER {
         return if ex_style == 0 { Ok((ex_style, false)) } else { Err(User32Case::ExtendedStyle) };
     }
-    if !sized && !resizable && body != WS_CAPTION && body != WS_CAPTION | WS_SYSMENU {
+    if !sized && !resizable && body != WS_DLGFRAME && body != WS_CAPTION && body != WS_CAPTION | WS_SYSMENU {
         return Err(User32Case::OtherThanHiddenPopup);
     }
     let on_taskbar = body == CAPTIONED_POPUP_BODY && ex_style == WS_EX_APPWINDOW;

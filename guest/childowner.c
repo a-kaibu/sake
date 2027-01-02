@@ -16,6 +16,9 @@ IMPORT BOOL WINAPI IsWindowEnabled(HWND hwnd);
 IMPORT BOOL WINAPI EnableWindow(HWND hwnd, BOOL enable);
 IMPORT HWND WINAPI GetLastActivePopup(HWND hwnd);
 IMPORT HWND WINAPI SetFocus(HWND hwnd);
+IMPORT HMENU WINAPI CreateMenu(void);
+IMPORT BOOL WINAPI AppendMenuA(HMENU menu, UINT flags, UINT_PTR id, LPCSTR text);
+IMPORT BOOL WINAPI SetMenu(HWND hwnd, HMENU menu);
 IMPORT HCURSOR WINAPI LoadCursorA(HINSTANCE instance, LPCSTR name);
 
 typedef struct {
@@ -127,9 +130,6 @@ void entry(void) {
     scene("popup.grand", 0x92400000u, &grand);
     SetFocus(child);
     drain();
-    scene("overlapped.child", 0x10CF0000u, &child);
-    SetFocus(child);
-    drain();
     scene("hidden_popup.child", 0x82400000u, &child);
     lone = CreateWindowExA(0, "SakeChildOwner", "lone", 0x46000000u, 220, 10, 60, 60, top, (HMENU)3, module, NULL);
     watch(4, lone, "lone");
@@ -139,6 +139,16 @@ void entry(void) {
     EnableWindow(lone, FALSE);
     drain();
     scene("popup.disabled_child", 0x92400000u, &lone);
+    SetFocus(child);
+    drain();
+    /* 持ち主の本体にメニューがあるとき (Castle of the Winds の本体の窓)。 */
+    {
+        HMENU menu = CreateMenu();
+        AppendMenuA(menu, 0, 100, "File");
+        SetMenu(top, menu);
+        drain();
+    }
+    scene("popup.menu", 0x92400000u, &child);
     SetFocus(child);
     drain();
     put("destroy_child\r\n");

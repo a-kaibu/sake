@@ -36,9 +36,14 @@ pub(crate) fn topmost_shown(user: &User) -> bool {
     found
 }
 
+/// 最小化も最大化もしていない、見える最上位のウィンドウか。
+const fn shown_top(window: &crate::Window) -> bool {
+    crate::family::listed(window.family) && window.visible() && window.style & 0x2100_0000 == 0
+}
+
 /// メニューと子が無く、最小化も最大化もしていない、見える最上位のウィンドウか。
 const fn plain(window: &crate::Window, menu: bool) -> bool {
-    crate::family::listed(window.family) && window.visible() && !menu && window.children.is_empty() && window.style & 0x2100_0000 == 0
+    shown_top(window) && !menu && window.children.is_empty()
 }
 
 /// `root` と、その持たれるウィンドウの全てが [`plain`] か。
@@ -130,6 +135,21 @@ pub(crate) fn handover(user: &User, api: &'static str, gone: Hwnd, next: Hwnd) -
         return Ok(None);
     }
     steps(user, api, next, Call::Activate).map(Some)
+}
+
+/// 壊す活性のウィンドウ `gone` から、その見える持ち主 `owner` へ活性を戻す段 (guest/childowner.golden。持ち主の子とメニューは列を変えない)。
+/// 扱う形でなければ `None`。
+///
+/// # 契約
+/// - 後: 前面のアプリで、常に手前の見えるウィンドウが無く、`owner` が最小化も最大化もしていない見える最上位のウィンドウなら、活性を移す段
+///   @test(sake::guests childowner::the_default_host_matches_windows)
+pub(crate) fn returning(user: &User, api: &'static str, gone: Hwnd, owner: Hwnd) -> Result<Option<Vec<Step>>, End> {
+    let activation = &user.desktop.activation;
+    let usable = activation.focused() && !activation.behind() && activation.active() == Some(gone) && !topmost_shown(user);
+    if !usable || !user.window(owner.0).is_some_and(shown_top) {
+        return Ok(None);
+    }
+    steps(user, api, owner, Call::Activate).map(Some)
 }
 
 /// `root` と、その持たれるウィンドウの全てに、メニューと子が無いか。
