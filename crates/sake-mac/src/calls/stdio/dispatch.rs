@@ -149,6 +149,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::NextHandler => Ok(self.libc.handlers.pop().absent(Absent::Empty, 0)),
             Function::Sysconf => self.configured(first),
             Function::Getentropy => self.entropy(first, second),
+            Function::SecRandomCopyBytes => self.secure_random(first, second, third),
             Function::PthreadSelf => Ok(self.current_thread()),
             Function::StackAddress => self.stack_top(first),
             Function::StackBytes => self.stack_bytes(first),
