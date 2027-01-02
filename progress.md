@@ -1,12 +1,70 @@
 # sake の進み具合
 
-ソースから `sake-progress` が数えた。手で直さない。版: 2027-01-02T01:21 (UTC) の d90bed2b。
+ソースから `sake-progress` が数えた。手で直さない。版: 2027-01-02T03:22 (UTC) の d5b14e62。
+
+
+## 実際のアプリが使う関数
+
+許可された体験版と普通のアプリ 12 本の import 表と、GetProcAddress で引くと見える名前から数えた。一覧は docs/app-imports。
+
+| 数え方 | ある | 分母 | 割合 |
+|---|---:|---:|---:|
+| 使うアプリの数で重み付け (主な数) | 4485 | 5067 | 88% |
+| 使われる関数の種類 | 1598 | 2076 | 76% |
+| 公開の説明がある関数 | 2942 | 9794 | 30% |
+
+### 使うのに、まだ無い関数 (全 478 個のうち上から 40 個)
+
+| DLL | 関数 | 使うアプリ |
+|---|---|---|
+| kernel32 | CompareStringEx | 5 (2199, 47d8, 7766, Notepad++, ripgrep) |
+| kernel32 | AppPolicyGetProcessTerminationMethod | 4 (47d8, 7766, Notepad++, ripgrep) |
+| kernel32 | EnumSystemLocalesW | 4 (2199, 47d8, 7766, Notepad++) |
+| kernel32 | GetDateFormatEx | 4 (2199, 47d8, 7766, Notepad++) |
+| kernel32 | GetTimeFormatEx | 4 (2199, 47d8, 7766, Notepad++) |
+| kernel32 | IsValidLocaleName | 4 (2199, 47d8, 7766, Notepad++) |
+| dbghelp | StackWalk64 | 3 (35b2, 9ecf, ripgrep) |
+| dbghelp | SymFunctionTableAccess64 | 3 (35b2, 9ecf, ripgrep) |
+| dbghelp | SymGetModuleBase64 | 3 (35b2, 9ecf, ripgrep) |
+| dbghelp | SymGetOptions | 3 (35b2, 9ecf, ripgrep) |
+| dbghelp | SymSetOptions | 3 (35b2, 9ecf, ripgrep) |
+| kernel32 | AppPolicyGetThreadInitializationType | 3 (47d8, 7766, Notepad++) |
+| kernel32 | DeviceIoControl | 3 (47d8, 7-Zip, SQLite) |
+| kernel32 | SetFileInformationByHandle | 3 (2199, Notepad++, ripgrep) |
+| ws2_32 | gethostname | 3 (35b2, Notepad++, SQLite) |
+| advapi32 | GetFileSecurityW | 2 (7-Zip, SQLite) |
+| advapi32 | ImpersonateLoggedOnUser | 2 (35b2, 47d8) |
+| comctl32 | ImageList_BeginDrag | 2 (9ecf, Notepad++) |
+| comctl32 | ImageList_DragEnter | 2 (9ecf, Notepad++) |
+| comctl32 | ImageList_DragMove | 2 (9ecf, Notepad++) |
+| comctl32 | ImageList_DragShowNolock | 2 (9ecf, Notepad++) |
+| comctl32 | ImageList_EndDrag | 2 (9ecf, Notepad++) |
+| comctl32 | ImageList_GetIcon | 2 (9ecf, Notepad++) |
+| comdlg32 | ChooseColorW | 2 (9ecf, Notepad++) |
+| comdlg32 | CommDlgExtendedError | 2 (7-Zip, 9ecf) |
+| comdlg32 | GetOpenFileNameA | 2 (47d8, 9ecf) |
+| comdlg32 | GetSaveFileNameA | 2 (47d8, 9ecf) |
+| comdlg32 | GetSaveFileNameW | 2 (7-Zip, Notepad++) |
+| dbghelp | MiniDumpWriteDump | 2 (35b2, Notepad++) |
+| dbghelp | SymGetLineFromAddr64 | 2 (35b2, 9ecf) |
+| dbghelp | SymGetSearchPath | 2 (35b2, 9ecf) |
+| dbghelp | SymGetSymFromAddr64 | 2 (35b2, 9ecf) |
+| dbghelp | SymInitialize | 2 (35b2, 9ecf) |
+| dbghelp | SymLoadModule64 | 2 (35b2, 9ecf) |
+| imm32 | ImmGetCompositionStringW | 2 (35b2, Notepad++) |
+| imm32 | ImmNotifyIME | 2 (9ecf, Notepad++) |
+| imm32 | ImmSetCompositionStringW | 2 (35b2, Notepad++) |
+| imm32 | ImmSetCompositionWindow | 2 (9ecf, Notepad++) |
+| kernel32 | FindFirstStreamW | 2 (7-Zip, Notepad++) |
+| kernel32 | FreeConsole | 2 (35b2, 9ecf) |
+
+## 参考: 実機の DLL が公開する名前の全て
 
 | 全体 | 数 | 分母 | 割合 | |
 |---|---:|---:|---:|---|
-| Windows の関数 (32 ビット) | 3279 | 14783 | 22% | `████░░░░░░░░░░░░░░░░` |
-| 同じく x64 から呼べる | 1658 | 14783 | 11% | `██░░░░░░░░░░░░░░░░░░` |
-| COM の方法 | 3851 | 4481 | 85% | `█████████████████░░░` |
+| Windows の関数 (32 ビット) | 3300 | 15033 | 21% | `████░░░░░░░░░░░░░░░░` |
+| 同じく x64 から呼べる | 1755 | 15033 | 11% | `██░░░░░░░░░░░░░░░░░░` |
+| COM の方法 | 3866 | 4481 | 86% | `█████████████████░░░` |
 
 ## Windows の関数
 
@@ -15,14 +73,14 @@
 | DLL | 実装 | 公開 | 割合 | | x64 からも呼べる |
 |---|---:|---:|---:|---|---:|
 | ntdll | 5 | 2540 | 0% | `░░░░░░░░░░░░░░░░░░░░` | 5 |
-| kernel32 | 608 | 1664 | 36% | `███████░░░░░░░░░░░░░` | 259 |
-| user32 | 490 | 1034 | 47% | `█████████░░░░░░░░░░░` | 363 |
+| kernel32 | 608 | 1664 | 36% | `███████░░░░░░░░░░░░░` | 340 |
+| user32 | 491 | 1034 | 47% | `█████████░░░░░░░░░░░` | 364 |
 | gdi32 | 295 | 993 | 29% | `█████░░░░░░░░░░░░░░░` | 129 |
 | advapi32 | 175 | 851 | 20% | `████░░░░░░░░░░░░░░░░` | 175 |
-| gdiplus | 434 | 630 | 68% | `█████████████░░░░░░░` | 0 |
+| gdiplus | 451 | 630 | 71% | `██████████████░░░░░░` | 10 |
 | rpcrt4 | 11 | 570 | 1% | `░░░░░░░░░░░░░░░░░░░░` | 11 |
 | ole32 | 37 | 479 | 7% | `█░░░░░░░░░░░░░░░░░░░` | 36 |
-| shell32 | 39 | 479 | 8% | `█░░░░░░░░░░░░░░░░░░░` | 37 |
+| shell32 | 39 | 479 | 8% | `█░░░░░░░░░░░░░░░░░░░` | 39 |
 | combase | 2 | 410 | 0% | `░░░░░░░░░░░░░░░░░░░░` | 2 |
 | oleaut32 | 54 | 409 | 13% | `██░░░░░░░░░░░░░░░░░░` | 54 |
 | shlwapi | 84 | 380 | 22% | `████░░░░░░░░░░░░░░░░` | 84 |
@@ -32,9 +90,10 @@
 | crypt32 | 14 | 310 | 4% | `░░░░░░░░░░░░░░░░░░░░` | 14 |
 | wininet | 36 | 299 | 12% | `██░░░░░░░░░░░░░░░░░░` | 36 |
 | kernel.appcore | 2 | 266 | 0% | `░░░░░░░░░░░░░░░░░░░░` | 2 |
+| dbghelp | 1 | 250 | 0% | `░░░░░░░░░░░░░░░░░░░░` | 1 |
 | winmm | 64 | 192 | 33% | `██████░░░░░░░░░░░░░░` | 64 |
 | ws2_32 | 30 | 181 | 16% | `███░░░░░░░░░░░░░░░░░` | 30 |
-| imagehlp | 10 | 167 | 5% | `█░░░░░░░░░░░░░░░░░░░` | 10 |
+| imagehlp | 12 | 167 | 7% | `█░░░░░░░░░░░░░░░░░░░` | 12 |
 | wintrust | 1 | 165 | 0% | `░░░░░░░░░░░░░░░░░░░░` | 1 |
 | ncrypt | 22 | 162 | 13% | `██░░░░░░░░░░░░░░░░░░` | 22 |
 | imm32 | 9 | 137 | 6% | `█░░░░░░░░░░░░░░░░░░░` | 9 |
@@ -80,7 +139,7 @@
 | x3daudio1_7 | 2 | 2 | 100% | `████████████████████` | 0 |
 | dwrite | 1 | 1 | 100% | `████████████████████` | 1 |
 
-公開する名前をまだ測っていない DLL (実装の数だけ): d3d10 2、d3d10_1 2、msvcrt 395、userenv 1
+公開する名前をまだ測っていない DLL (実装の数だけ): d3d10 2、d3d10_1 2、msvcrt 439、userenv 1
 
 ## COM のインターフェイス
 
@@ -94,12 +153,12 @@
 | d3d8 | 10 | 225 | 0 | 100% | `████████████████████` |
 | d3d9 | 16 | 288 | 15 | 95% | `███████████████████░` |
 | d3dcompiler_47 | 5 | 45 | 0 | 100% | `████████████████████` |
-| d3dx9_35 | 5 | 155 | 1 | 99% | `███████████████████░` |
+| d3dx9_35 | 5 | 156 | 0 | 100% | `████████████████████` |
 | ddraw | 29 | 602 | 0 | 100% | `████████████████████` |
 | dinput | 6 | 76 | 8 | 90% | `██████████████████░░` |
 | dinput8 | 6 | 74 | 18 | 80% | `████████████████░░░░` |
 | dsound | 8 | 105 | 3 | 97% | `███████████████████░` |
-| dwrite | 24 | 303 | 108 | 73% | `██████████████░░░░░░` |
+| dwrite | 24 | 317 | 94 | 77% | `███████████████░░░░░` |
 | dxgi | 8 | 118 | 34 | 77% | `███████████████░░░░░` |
 | ole32 | 7 | 44 | 66 | 40% | `████████░░░░░░░░░░░░` |
 | oleaut32 | 1 | 6 | 11 | 35% | `███████░░░░░░░░░░░░░` |
@@ -161,7 +220,6 @@
 | IDirect3DSwapChain9 (d3d9) | 9 | GetFrontBufferData |
 | IDirect3DStateBlock9 (d3d9) | 5 | QueryInterface |
 | IDirect3DShaderValidator9 (d3d9) | 5 | QueryInterface |
-| ID3DXEffect (d3dx9_35) | 78 | CloneEffect |
 | IDirectInputA (dinput) | 9 | RunControlPanel |
 | IDirectInputW (dinput) | 9 | RunControlPanel |
 | IDirectInputDeviceA (dinput) | 26 | RunControlPanel, EnumEffectsInFile, WriteEffectToFile |
@@ -178,8 +236,8 @@
 | IDWriteFontCollection3 (dwrite) | 10 | GetFontSet, GetMatchingFonts, GetFontSet, GetExpirationEvent |
 | IDWriteFontFamily2 (dwrite) | 10 | GetFontLocality, GetFontFaceReference, GetMatchingFonts, GetFontSet |
 | IDWriteFontList2 (dwrite) | 7 | GetFontLocality, GetFontFaceReference, GetFontSet |
-| IDWriteFont3 (dwrite) | 19 | GetUnicodeRanges, IsColorFont, Equals, GetFontFaceReference, GetLocality |
-| IDWriteFontFace7 (dwrite) | 29 | GetGdiCompatibleGlyphMetrics, GetGdiCompatibleMetrics, GetCaretMetrics, GetUnicodeRanges, GetGdiCompatibleGlyphAdvances, GetRecommendedRenderingMode, GetVerticalGlyphVariants, HasVerticalGlyphVariants, IsColorFont, GetColorPaletteCount, GetPaletteEntryCount, GetPaletteEntries, GetRecommendedRenderingMode, GetFontFaceReference, GetPanose, GetRecommendedRenderingMode, IsCharacterLocal, IsGlyphLocal, AreCharactersLocal, AreGlyphsLocal, GetGlyphImageFormats, GetGlyphImageFormats2, GetGlyphImageData, ReleaseGlyphImageData, GetFontAxisValueCount, GetFontAxisValues, HasVariations, GetFontResource, Equals, GetFamilyNames, GetFaceNames, GetPaintFeatureLevel, CreatePaintReader |
+| IDWriteFont3 (dwrite) | 22 | Equals, GetFontFaceReference |
+| IDWriteFontFace7 (dwrite) | 40 | GetGdiCompatibleGlyphMetrics, GetGdiCompatibleMetrics, GetGdiCompatibleGlyphAdvances, GetRecommendedRenderingMode, GetVerticalGlyphVariants, GetPaletteEntries, GetRecommendedRenderingMode, GetFontFaceReference, GetRecommendedRenderingMode, GetGlyphImageFormats, GetGlyphImageFormats2, GetGlyphImageData, ReleaseGlyphImageData, GetFontAxisValueCount, GetFontAxisValues, HasVariations, GetFontResource, Equals, GetFamilyNames, GetFaceNames, GetPaintFeatureLevel, CreatePaintReader |
 | IDWriteFontFaceReference (dwrite) | 3 | CreateFontFace, CreateFontFaceWithSimulations, Equals, GetFontFaceIndex, GetSimulations, GetFontFile, GetLocalFileSize, GetFileSize, GetFileTime, GetLocality, EnqueueFontDownloadRequest, EnqueueCharacterDownloadRequest, EnqueueGlyphDownloadRequest, EnqueueFileFragmentDownloadRequest |
 | IDWriteLocalFontFileLoader (dwrite) | 6 | CreateStreamFromKey |
 | IDWriteFontFallback1 (dwrite) | 4 | MapCharacters |
@@ -206,9 +264,9 @@
 
 | 項目 | 数 | 分母 | 割合 |
 |---|---:|---:|---:|
-| i386 のシステムコール | 294 | 451 | 65% |
-| Arm64 のシステムコール | 218 | - | - |
-| 実機と比べている C のプログラム | 24 | - | - |
+| i386 のシステムコール | 298 | 451 | 66% |
+| Arm64 のシステムコール | 222 | - | - |
+| 実機と比べている C のプログラム | 25 | - | - |
 
 ## Mac
 
@@ -216,11 +274,11 @@ libSystem と AppKit などは本物の名前の一覧をまだ持たないの�
 
 | 項目 | 数 | 分母 | 割合 |
 |---|---:|---:|---:|
-| libSystem の名前 | 300 | - | - |
+| libSystem の名前 | 302 | - | - |
 | libobjc の名前 | 23 | - | - |
-| Foundation・CoreFoundation の名前 | 20 | - | - |
+| Foundation・CoreFoundation の名前 | 22 | - | - |
 | AppKit の名前 | 87 | - | - |
-| 実機と比べている Objective-C のプログラム | 52 | - | - |
+| 実機と比べている Objective-C のプログラム | 54 | - | - |
 
 ## 体験版
 
@@ -242,65 +300,65 @@ libSystem と AppKit などは本物の名前の一覧をまだ持たないの�
 | 試験も証明も無い pub fn | 1138 | 0 |
 | 取り違えやすい引数の pub fn | 398 | 0 |
 | Flux の検査を外した所 | 0 | 15 |
-| 300 行を超えるファイル | 929 | 67 |
-| 扱わない使い方の種類 | 2337 | 2759 |
-| 断る所 | 4112 | 1216 |
+| 300 行を超えるファイル | 929 | 66 |
+| 扱わない使い方の種類 | 2337 | 2755 |
+| 断る所 | 4112 | 1184 |
 | 純粋な側の割合 (%) | 48 | 84 |
 
-製品のコードは 661271 行 (空行・コメント・試験・証明・開発の道具を除く)。
+製品のコードは 669185 行 (空行・コメント・試験・証明・開発の道具を除く)。
 
 ```mermaid
 pie showData
   title 製品のコードの置き場 (行)
-  "純粋 (状態を引数で受ける)" : 560048
-  "ゲストの状態に触る" : 96864
-  "ホストに触る" : 4359
+  "純粋 (状態を引数で受ける)" : 568540
+  "ゲストの状態に触る" : 96271
+  "ホストに触る" : 4374
 ```
 
 ```mermaid
 xychart-beta
   title "純粋な側の割合 (%)"
-  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18", "01-02 01"]
+  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18", "01-02 01", "01-02 03"]
   y-axis "数"
-  line [48, 50, 50, 50, 51, 52, 53, 55, 55, 61, 61, 61, 61, 76, 82, 84]
+  line [48, 50, 50, 50, 51, 52, 53, 55, 55, 61, 61, 61, 61, 76, 82, 84, 84]
 ```
 
 ```mermaid
 xychart-beta
   title "状態に触る側に残る計算"
-  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18", "01-02 01"]
+  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18", "01-02 01", "01-02 03"]
   y-axis "数"
-  line [4172, 3372, 3212, 3202, 2645, 1961, 1381, 636, 586, 372, 372, 372, 372, 120, 0, 0]
+  line [4172, 3372, 3212, 3202, 2645, 1961, 1381, 636, 586, 372, 372, 372, 372, 120, 0, 0, 0]
 ```
 
 ```mermaid
 xychart-beta
   title "失敗を隠しうる所"
-  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18", "01-02 01"]
+  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18", "01-02 01", "01-02 03"]
   y-axis "数"
-  line [261, 261, 261, 261, 237, 64, 43, 35, 35, 34, 34, 34, 34, 0, 0, 0]
+  line [261, 261, 261, 261, 237, 64, 43, 35, 35, 34, 34, 34, 34, 0, 0, 0, 0]
 ```
 
 ```mermaid
 xychart-beta
   title "300 行を超えるファイル"
-  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18", "01-02 01"]
+  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18", "01-02 01", "01-02 03"]
   y-axis "数"
-  line [929, 956, 958, 958, 994, 915, 916, 935, 926, 291, 291, 291, 289, 110, 87, 67]
+  line [929, 956, 958, 958, 994, 915, 916, 935, 926, 291, 291, 291, 289, 110, 87, 67, 66]
 ```
 
 <details><summary>crate ごとの扱わない使い方</summary>
 
 | crate | 理由の種類 | 断る所 |
 |---|---:|---:|
-| sake-user32 | 0 | 815 |
-| sake-kernel32 | 79 | 70 |
+| sake-user32 | 0 | 806 |
 | sake-dxgi | 16 | 57 |
-| sake-services | 0 | 48 |
+| sake-services | 0 | 47 |
+| sake-kernel32 | 79 | 45 |
+| sake-windowscodecs | 0 | 45 |
 | sake-gdi32 | 0 | 42 |
-| sake-windowscodecs | 0 | 42 |
 | sake | 0 | 31 |
-| sake-windowscodecs-core | 30 | 15 |
+| sake-windowscodecs-core | 31 | 15 |
 | sake-msacm32 | 0 | 13 |
 | sake-winmm | 28 | 12 |
 | sake-comctl32 | 0 | 10 |
@@ -314,9 +372,9 @@ xychart-beta
 | sake-d3d12 | 0 | 3 |
 | sake-ole32 | 0 | 3 |
 | sake-quartz | 0 | 3 |
-| sake-advapi32-core | 103 | 0 |
+| sake-advapi32-core | 102 | 0 |
 | sake-cabinet-core | 4 | 0 |
-| sake-comctl32-core | 61 | 0 |
+| sake-comctl32-core | 60 | 0 |
 | sake-comdlg32-core | 5 | 0 |
 | sake-crypt32-core | 23 | 0 |
 | sake-d2d1-core | 29 | 0 |
@@ -327,14 +385,14 @@ xychart-beta
 | sake-ddraw-core | 69 | 0 |
 | sake-dinput-core | 13 | 0 |
 | sake-dnsapi-core | 11 | 0 |
-| sake-dsound-core | 24 | 0 |
-| sake-dwrite-core | 28 | 0 |
+| sake-dsound-core | 20 | 0 |
+| sake-dwrite-core | 27 | 0 |
 | sake-gdi32-core | 219 | 0 |
-| sake-gdiplus-core | 88 | 0 |
+| sake-gdiplus-core | 92 | 0 |
 | sake-gl | 21 | 0 |
 | sake-imagehlp-core | 16 | 0 |
 | sake-imm32-core | 7 | 0 |
-| sake-kernel32-core | 392 | 0 |
+| sake-kernel32-core | 390 | 0 |
 | sake-media-core | 12 | 0 |
 | sake-mpr-core | 1 | 0 |
 | sake-msacm32-core | 16 | 0 |
@@ -342,11 +400,11 @@ xychart-beta
 | sake-ole32-core | 54 | 0 |
 | sake-oleaut32-core | 63 | 0 |
 | sake-quartz-core | 18 | 0 |
-| sake-registry-core | 18 | 0 |
+| sake-registry-core | 19 | 0 |
 | sake-rpcrt4-core | 3 | 0 |
 | sake-shell32-core | 62 | 0 |
 | sake-shlwapi-core | 23 | 0 |
-| sake-user32-core | 694 | 0 |
+| sake-user32-core | 693 | 0 |
 | sake-usp10-calls | 26 | 0 |
 | sake-uxtheme-core | 10 | 0 |
 | sake-version-core | 20 | 0 |
