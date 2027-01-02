@@ -128,12 +128,8 @@ fn ask_text(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, text: &Wide, pairs: usize) -> R
 pub(crate) fn begin(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Region, Vec<Step>), End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
     let paint = ctx.dll().paints.get(hwnd).ok_or(state("描くコントロールが無い"))?;
-    // 縮めて空になった領域の WM_PAINT は、何も描けない DC になる。
-    let shrunk_away = paint.update.areas().is_empty();
-    if !shrunk_away && !paint.update.areas().iter().fold(whole.clone(), |left, part| left.without(*part)).is_empty() {
-        return Err(unsupported(API, User32Case::UnmeasuredControlFace));
-    }
-    Ok((if shrunk_away { Region::default() } else { whole }, crate::seq::outgoing::erasing(hwnd, paint.erase)))
+    let clip = sake_user32_core::update::clip_of(whole, paint.update.areas()).ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?;
+    Ok((clip, crate::seq::outgoing::erasing(hwnd, paint.erase)))
 }
 
 /// ボタン `hwnd` の WM_PAINT。

@@ -157,8 +157,7 @@ pub(super) fn rebarred(user: &mut User, hwnd: Hwnd, old: Rect) -> Result<(), End
     Ok(())
 }
 
-/// スクロールバーが出入りしたか動いた一覧 `hwnd`: 更新の領域は今のクライアントの中だけに残し、`whole` なら全体を消去を求めて描き直す。バーは次の描画の
-/// WM_NCPAINT で描く (Windows 実機 guest/listscroll.golden の inserted・emptied)。
+/// スクロールバーが出入りしたか動いた一覧 `hwnd`: 更新は今のクライアントの中に残し、`whole` なら全体を描き直す。バーは WM_NCPAINT で描く (guest/listscroll.golden)。
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
