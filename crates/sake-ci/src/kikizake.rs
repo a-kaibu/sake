@@ -1,4 +1,4 @@
-//! 固定した kikizake (docs/kikizake.rev) の x86 のゲストを sake で動かし、Windows の記録と照らす。
+//! 固定した kikizake (docs/kikizake.rev) の x86 のゲストを sake (Node で動かす sake_node.wasm) で動かし、Windows の記録と照らす。
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -74,14 +74,18 @@ fn parts(repo: &str, suite: &'static Suite) -> Result<Vec<Part>, String> {
     Ok(parts)
 }
 
-/// 今の木から作った sake。照合はこれでしか動かさない: 置いてある `target/release/sake` は別の版のことがある。
-struct Sake(PathBuf);
+/// 今の木から作った sake_node.wasm と、それを動かす node/run.mjs。照合はこれでしか動かさない: 置いてある wasm は別の版のことがある。
+struct Sake {
+    wasm: PathBuf,
+    host: PathBuf,
+}
 
 impl Sake {
     fn built() -> Result<Self, String> {
         let me = std::env::current_exe().map_err(|error| error.to_string())?;
-        run(Command::new("cargo").args(["build", "--release", "--locked", "-p", "sake-cli"]).env("RUSTC_WRAPPER", &me))?;
-        std::path::absolute("target/release/sake").map(Self).map_err(|error| error.to_string())
+        run(Command::new("cargo").args(["build", "--release", "--locked", "-p", "sake-node", "--target", "wasm32-unknown-unknown"]).env("RUSTC_WRAPPER", &me))?;
+        let absolute = |path: &str| std::path::absolute(path).map_err(|error| format!("{path}: {error}"));
+        Ok(Self { wasm: absolute("target/wasm32-unknown-unknown/release/sake_node.wasm")?, host: absolute("node/run.mjs")? })
     }
 }
 
@@ -99,10 +103,10 @@ fn compared(part: &Part, sake: &Sake) -> Result<(), String> {
     clang.args(suite.modules.iter().map(|module| format!("{module}.c")));
     clang.args(["start.c", "-nostdlib", "-Wl,--entry,_start", "-lmsvcrt", "-lgdi32", "-luser32", "-lkernel32", "-lole32", "-luuid", "-o", "runner.exe"]);
     run(clang.current_dir(place))?;
-    // 翻訳した実行 (参照実行器より数倍速く、同じ出力になることは sake-trials cross が確かめる)。
+    // 製品と同じ V8 で、翻訳したブロックを動かす (参照実行器と同じ出力になることは sake-trials cross が確かめる)。
     let mut run = Command::new("timeout");
-    run.arg(LIMIT).arg(&sake.0).args(["prof", "run", "runner.exe", "-o", "run.sakeprof", "--engine", "optimizing", "--no-guest", "--steps", "20000000000"]);
-    let ran = run.current_dir(place).output().map_err(|error| format!("sake: {error}"))?;
+    run.arg(LIMIT).arg("node").arg(&sake.host).arg(&sake.wasm).args(["runner.exe", ".", "--steps", "20000000000"]);
+    let ran = run.current_dir(place).output().map_err(|error| format!("node: {error}"))?;
     let got = String::from_utf8_lossy(&ran.stdout).replace("\r\n", "\n");
     write(&place.join("actual.txt"), &got)?;
     write(&place.join("expected.txt"), &part.expected)?;
