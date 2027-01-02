@@ -17030,6 +17030,17 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "crtmbchar"
+about = "msvcrt の多バイトの文字の分類と変換 (_ismbb*・_ismbc*・_mbc*) のゲスト (`guest/crtmbchar.c`)。"
+golden = true
+
+[[guest]]
+name = "x64crtmbchar"
+about = "x64 の msvcrt の多バイトの文字の分類と変換のゲスト (`guest/x64crtmbchar.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "crtmbstr"
 about = "msvcrt の多バイトの文字列 (_mbs*) のゲスト (`guest/crtmbstr.c`)。"
 golden = true
