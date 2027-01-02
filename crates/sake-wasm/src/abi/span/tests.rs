@@ -39,3 +39,11 @@ proptest! {
         prop_assert_eq!(watch.differs(moved), pages.contains(&written));
     }
 }
+
+/// 置き場はブロックごとに範囲と見張りを持つ。呼び出し先の分は別に確保し、欄には参照だけを置く。
+#[test]
+fn a_block_without_callees_keeps_no_room_for_them() {
+    let reference = 2 * core::mem::size_of::<usize>();
+    assert!(core::mem::size_of::<super::Spans>() <= core::mem::size_of::<super::Span>() + reference + core::mem::align_of::<usize>());
+    assert!(core::mem::size_of::<super::Watch>() <= 2 * core::mem::size_of::<super::Held<sake_guestmem::Page>>() + reference + core::mem::align_of::<usize>());
+}
