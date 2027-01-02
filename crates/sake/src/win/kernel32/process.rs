@@ -140,8 +140,15 @@ impl Windows {
     /// # 契約
     /// - 後: 動いているプロセスか終わっていない休んでいるプロセスがあれば、その状態の [`Console::inherited`] @test(sake::guests concalls::the_default_host_matches_windows)
     pub(super) fn console_of_pid(&self, pid: u32) -> Option<Console> {
-        let parked = self.procs.parked.values().filter(|parked| parked.core.exit.is_none()).map(|parked| (&parked.core, &parked.own.kernel32));
-        core::iter::once((&self.core, &self.own.kernel32)).chain(parked).find(|(core, _)| core.pid == pid).map(|(_, kernel32)| kernel32.console.inherited())
+        if self.core.pid == pid {
+            return Some(self.own.kernel32.console.inherited());
+        }
+        for parked in self.procs.parked.values() {
+            if parked.core.exit.is_none() && parked.core.pid == pid {
+                return Some(parked.own.kernel32.console.inherited());
+            }
+        }
+        None
     }
 
     /// 実行ファイルのパスの UTF-16 の単位 (終わりの 0 を含めない)。
