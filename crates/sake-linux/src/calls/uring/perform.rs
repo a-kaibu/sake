@@ -145,7 +145,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             };
             // (パイプやソケットへの書き込みが途中で終わると、io_uring は残りを待って書く)
             if direction == Direction::Write && position == Position::Stream && moved < wanted && self.disk.files.queued(fd).is_some() {
-                return Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: moved, until: None, input: false, opened: None, queued: 0 }));
+                return Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: moved, until: None, input: false, opened: None, queued: 0, reading: None }));
             }
             return Ok(moved);
         };

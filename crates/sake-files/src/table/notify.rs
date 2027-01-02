@@ -3,6 +3,7 @@
 //! 持ち主と番号は開いたものが持ち、写した記述子が分け合う。知らせの `si_fd` は、`O_ASYNC` を付けた記述子の番号。
 
 use crate::table::{Status, Table, Target};
+use crate::shown::SocketKind;
 use crate::terminal::{Aim, Raise, Raised, Waking};
 use crate::{Answer, Files};
 use sake_num::{Absent, OrAbsent as _};
@@ -69,14 +70,90 @@ impl Table {
                 Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Listener(_) | Target::Terminal { .. } => false,
             };
             if listens {
-                let signal = Raise::Ready { number: signaling.number, ready, fd: signaling.fd, by: signaling.by };
+                let signal = Raise::Ready { number: signaling.number, ready, fd: signaling.fd, by: signaling.by, held: None };
                 self.raised.push(Raised { aim: signaling.owner, signal });
             }
+        }
+    }
+
+    /// ソケット `id` を `O_ASYNC` で開いているものの持ち主へ、`ready` を知らせる。
+    ///
+    /// 流れのソケットの読める知らせは、そのソケットを読んで待っているスレッドがあれば送らない
+    /// (Linux の `SOCKWQ_ASYNC_WAITDATA`)。
+    pub(crate) fn alert_socket(&mut self, id: u64, ready: Waking) {
+        let held = (matches!(ready, Waking::Input | Waking::Hangup) && self.waits_for_data(id)).then_some(id);
+        for (object, signaling) in &self.notifications {
+            let Some(description) = self.descriptions.get(object) else { continue };
+            if !description.opened.status.has(Status::ASYNC) || signaling.owner.number() == 0 {
+                continue;
+            }
+            if matches!(description.target, Target::Socket(socket) | Target::Inet(socket) if socket == id) {
+                let signal = Raise::Ready { number: signaling.number, ready, fd: signaling.fd, by: signaling.by, held };
+                self.raised.push(Raised { aim: signaling.owner, signal });
+            }
+        }
+    }
+
+    /// ソケット `id` の読みは、データを待つ間の知らせを止めるものか (つながった TCP と `AF_UNIX` の流れ)。
+    pub(crate) fn waits_for_data(&self, id: u64) -> bool {
+        self.streams.holds(id) || self.sockets.get(&id).is_some_and(|socket| socket.kind == SocketKind::Stream) && self.pairs.holds(id)
+    }
+
+    /// `AF_UNIX` の流れと順番付きのソケット `id` の相手へ知らせる。
+    pub(crate) fn alert_peer(&mut self, id: u64, ready: Waking) {
+        if let Some(peer) = self.pairs.peer(id) {
+            self.alert_socket(peer, ready);
+        }
+    }
+
+    /// `AF_INET` の流れのソケット `id` の相手へ知らせる。
+    pub(crate) fn alert_far(&mut self, id: u64, ready: Waking) {
+        if let Some(peer) = self.streams.peer(id) {
+            self.alert_socket(peer, ready);
+        }
+    }
+
+    /// 相手の終わりが `AF_INET` の流れのソケット `id` に届いたことを知らせる。状態の替わった知らせとデータの届いた知らせの
+    /// 二つで、送る向きも閉じていれば先の知らせは切断。
+    pub(crate) fn alert_finished(&mut self, id: u64) {
+        let closed = self.streams.halves(id).write;
+        self.alert_socket(id, if closed { Waking::Hangup } else { Waking::Input });
+        self.alert_socket(id, Waking::Input);
+    }
+
+    /// `AF_INET` の接続が断られたことを `id` に知らせる (誤りと状態の替わりの二つ)。
+    pub(crate) fn alert_refused(&mut self, id: u64) {
+        self.alert_socket(id, Waking::Error);
+        self.alert_socket(id, Waking::Error);
+    }
+
+    /// ソケット `id` の送りが入り切らなかった。空きができた時に知らせる。
+    pub(crate) fn starve(&mut self, id: u64) {
+        self.starved.insert(id);
+    }
+
+    /// 空きのできたソケット `writer` に、詰まっていたのなら知らせる。
+    pub(crate) fn supplied(&mut self, writer: u64) {
+        if self.starved.remove(&writer) {
+            self.alert_socket(writer, Waking::Output);
         }
     }
 }
 
 impl<S: Store> Files<S> {
+    /// 記述子 `fd` を読んで待つ間、知らせを止めるソケット。
+    ///
+    /// # 契約
+    /// - 後: つながった TCP と `AF_UNIX` の流れのソケットだけが値を持つ @test(asynchronous_signals_match_linux)
+    #[must_use]
+    pub fn hushing_reader(&self, fd: i32) -> Option<u64> {
+        let id = self.table.number_of(fd).ok()?;
+        match self.table.descriptions.get(&id)?.target {
+            Target::Socket(socket) | Target::Inet(socket) => self.table.waits_for_data(socket).then_some(socket),
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Node(_) | Target::Outside(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Listener(_) | Target::Terminal { .. } => None,
+        }
+    }
+
     /// 記述子 `fd` の指すものの送り先。
     ///
     /// # 契約
@@ -116,5 +193,17 @@ impl<S: Store> Files<S> {
         let signaling = Signaling { number, ..self.table.signaling(id) };
         self.table.notifications.insert(id, signaling);
         Ok(())
+    }
+}
+
+impl<S: Store> Files<S> {
+    /// 記述子 `fd` のソケットが、`O_ASYNC` の知らせを送れるものか (`AF_UNIX` と `AF_INET`)。
+    ///
+    /// # 契約
+    /// - 後: ソケットでない記述子と、開いていない記述子は偽 @test(asynchronous_signals_match_linux)
+    #[must_use]
+    pub fn signals_socket(&self, fd: i32) -> bool {
+        let description = self.table.number_of(fd).ok().and_then(|id| self.table.descriptions.get(&id));
+        description.is_some_and(|description| matches!(description.target, Target::Socket(_) | Target::Inet(_)))
     }
 }

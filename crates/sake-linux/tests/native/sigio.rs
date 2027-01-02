@@ -5,7 +5,7 @@ use sake_testkit::linux;
 use super::{agrees_across_turns, place};
 
 /// 場面の名前。
-pub(super) const SCENES: [&str; 2] = ["pipes", "owners"];
+pub(super) const SCENES: [&str; 5] = ["pipes", "owners", "local", "internet", "sockets"];
 
 #[test]
 fn asynchronous_signals_match_linux() {

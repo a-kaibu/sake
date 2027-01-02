@@ -39,6 +39,8 @@ pub enum Raise {
         fd: i32,
         /// 持ち主を決めた利用者。
         by: u32,
+        /// このソケットを読んで待っているスレッドがある間は、送らない。
+        held: Option<u64>,
     },
 }
 
@@ -49,6 +51,10 @@ pub enum Waking {
     Input,
     /// 書ける。
     Output,
+    /// 相手が閉じた。
+    Hangup,
+    /// 誤りが届いた。
+    Error,
 }
 
 /// シグナルを送る相手。

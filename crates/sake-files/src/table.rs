@@ -30,7 +30,7 @@ use sake_net_core::inet::attempts::Attempts;
 use sake_net_core::inet::datagrams::Datagrams;
 use sake_net_core::inet::streams::Streams;
 use sake_net_core::local::{Listeners, Mail, Pairs};
-use sake_ordered::BTreeMap;
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use crate::{Failure, Identity, Refusal};
 use crate::counter::Counter;
@@ -205,6 +205,8 @@ pub(crate) struct Table {
     pub(crate) raised: Vec<Raised>,
     /// 開いたものごとの、知らせの送り先。
     notifications: BTreeMap<u64, Signaling>,
+    /// 送りが入り切らず、空きを知らせる約束の流れのソケット。
+    starved: BTreeSet<u64>,
     /// epoll の見張る物。
     watchers: BTreeMap<u64, Interests>,
     networked: Option<[u8; 4]>,

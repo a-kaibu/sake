@@ -1,5 +1,6 @@
 //! 受け入れと送受信。
 
+use crate::terminal::Waking;
 use sake_net_core::inet::Endpoint;
 use sake_net_core::local::Shut;
 
@@ -56,11 +57,19 @@ impl<S: Store> Files<S> {
             }
             .into());
         }
-        let sent = self.table.streams_mut().send(id, data)?;
+        let sent = self.table.streams_mut().send(id, data);
+        if !matches!(sent, Ok(count) if count == data.len()) {
+            self.table.starve(id);
+        }
+        let sent = sent?;
         self.table.stir_far(id, READABLE_NOW);
+        if sent > 0 {
+            self.table.alert_far(id, Waking::Input);
+        }
         // (切れた相手は切断を返すので、相手の残りは消える)
         if let Some(peer) = self.table.streams().refused_by(id) {
             self.table.ports_mut().forget_remnant(peer);
+            self.table.alert_socket(id, Waking::Error);
         }
         Ok(sent)
     }
@@ -94,11 +103,15 @@ impl<S: Store> Files<S> {
         if !self.table.streams().holds(id) {
             return Err(Refusal::NotConnected.into());
         }
+        let finished_before = self.table.streams().halves(id).write;
         self.table.streams_mut().shutdown(id, shut)?;
         if shut.write
             && let Some(peer) = self.table.streams().peer(id)
         {
             self.table.finish_arrived(peer);
+            if !finished_before {
+                self.table.alert_finished(peer);
+            }
         }
         // (受ける向きだけを閉じても、相手には何も届かない)
         if shut.write {

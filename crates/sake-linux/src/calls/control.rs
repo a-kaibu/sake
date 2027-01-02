@@ -68,6 +68,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return self.clone_contents(fd, asked, at);
         }
         match command {
+            // FIOGETOWN、SIOCGPGRP。
+            0x8903 | 0x8904 if self.disk.files.signals_socket(fd) => self.socket_owner(fd, at),
             // (乱数の装置は、記述子と旗の命令の他の端末の命令の組を、知らない命令として断る)
             0x5401..=0x5420 | 0x5422..=0x544F | 0x5452..=0x545F if random => Err(Errno::Invalid.into()),
             // (どの装置でもないので、装置の命令は知らない命令)
@@ -135,16 +137,17 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let on = on != [0; 4];
         let before = self.disk.files.opened(fd).map_err(failure)?.status;
-        let pipe = match self.disk.files.stat_open(fd).map_err(failure)? {
+        let notifying = match self.disk.files.stat_open(fd).map_err(failure)? {
             Shown::Node(stat) => stat.kind == Kind::Fifo,
             Shown::Pipe { .. } => true,
+            Shown::Socket { .. } if self.disk.files.signals_socket(fd) => true,
             Shown::Socket { .. } => return Err(Failure::Unsupported(Case::PipeControl)),
             Shown::Outside(_) | Shown::Anonymous | Shown::Ring { .. } => false,
         };
         if on == before.has(Status::ASYNC) {
             return Ok(0);
         }
-        if !pipe {
+        if !notifying {
             return Err(Errno::NotTerminal.into());
         }
         let after = if on { before.with(Status::ASYNC) } else { before.without(Status::ASYNC) };
@@ -179,9 +182,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             4 => {
                 let value = self.abi.open_flags(value);
                 // (知らせを送れるのは、パイプと端末とソケット。他のファイルの `O_ASYNC` は Linux も黙って落とす)
-                let (pipe, signals, foreign) = match self.disk.files.stat_open(fd).map_err(failure)? {
+                // (`signals` は、知らせを送るはずだが sake では送れないもの)
+                let (notifying, signals, foreign) = match self.disk.files.stat_open(fd).map_err(failure)? {
                     Shown::Node(stat) => (stat.kind == Kind::Fifo, false, stat.owner.user != self.identity().user.number()),
                     Shown::Pipe { .. } => (true, false, false),
+                    Shown::Socket { .. } if self.disk.files.signals_socket(fd) => (true, false, false),
                     Shown::Outside(_) | Shown::Socket { .. } => (false, true, false),
                     Shown::Anonymous | Shown::Ring { .. } => (false, false, false),
                 };
@@ -192,8 +197,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 if strange {
                     return Err(Failure::Unsupported(Case::OpenFlags));
                 }
-                // (ホストの口とソケットには、待たない印などを今まで通り扱わない)
-                let value = if pipe { value } else { value & !ASYNC };
+                // (ホストの口には、待たない印などを今まで通り扱わない)
+                let value = if notifying { value } else { value & !ASYNC };
                 // (読んだ時刻を残さない印は、持ち主だけが付けられる)
                 if foreign && value & NOATIME != 0 && !opened.status.has(Status::QUIET) {
                     return Err(Errno::NotPermitted.into());

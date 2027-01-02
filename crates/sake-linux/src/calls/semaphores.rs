@@ -123,7 +123,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 self.ipc.of_mut(self.number).semaphores.forget(self.number);
                 Err(Errno::Again.into())
             }
-            Applied::Waits => Err(Failure::Waits(Waits { case: Case::EndlessSemaphore, done: 0, until, input: false, opened: None, queued: 0 })),
+            Applied::Waits => Err(Failure::Waits(Waits { case: Case::EndlessSemaphore, done: 0, until, input: false, opened: None, queued: 0, reading: None })),
         }
     }
 

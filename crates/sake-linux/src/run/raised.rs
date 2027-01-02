@@ -5,7 +5,7 @@ use sake_files::{Aim, Raise, Raised, Waking};
 use sake_linux_core::jobcontrol;
 
 use super::{Processes, failure};
-use super::table::{self, Task};
+use super::table::{self, Run, Task};
 use crate::disk::Disk;
 use crate::end::{Case, Signal};
 use crate::errno::Errno;
@@ -41,11 +41,14 @@ fn wanted(raise: Raise) -> Wanted {
         Raise::Window => terminal(28),
         // (番号を指さなければ、原因の欄の無い SIGIO。指せば、SIGIO でも POLL_* と si_band と si_fd)
         Raise::Ready { number: 0, by, .. } => Wanted { signal: IO, cause: Cause::Kernel, by: Some(by) },
-        Raise::Ready { number, ready, fd, by } => {
+        Raise::Ready { number, ready, fd, by, .. } => {
             // (POLL_IN は POLLIN | POLLRDNORM、POLL_OUT は POLLOUT | POLLWRNORM | POLLWRBAND)
             let (code, band) = match ready {
                 Waking::Input => (1, 0x41),
                 Waking::Output => (2, 0x304),
+                // (POLL_ERR は POLLERR、POLL_HUP は POLLHUP | POLLERR)
+                Waking::Error => (4, 0x8),
+                Waking::Hangup => (6, 0x18),
             };
             Wanted { signal: number.into(), cause: Cause::Ready { code, band, fd }, by: Some(by) }
         }
@@ -69,12 +72,23 @@ impl<M: Machine> Processes<M> {
         Ok(0)
     }
 
+    /// ソケット `socket` を読んで待っているスレッドがあるか。
+    fn reads(&self, socket: u64) -> bool {
+        self.tasks.count(|run, _| matches!(run, Run::Blocked(pending) if pending.waits.reading == Some(socket))) > 0
+    }
+
     /// 起こしたシグナルを、相手のプロセスかスレッドに残す。`caller` は表から外れている呼んだプロセス。
     ///
     /// # 契約
     /// - 後: グループの全員か、そのプロセスかスレッドに残した。持ち主を決めた利用者が root でも相手の利用者でもなければ残さない。SIGCONT は止まったプロセスを進める @test(processes_behave_like_linux) @test(asynchronous_signals_match_linux)
     pub(super) fn deliver_raised<S: Store>(&mut self, mut caller: Option<&mut Task<M::Cpu>>, disk: &mut Disk<S>) {
         for Raised { aim, signal } in disk.files.take_raised() {
+            // (読んで待つスレッドのいるソケットの読める知らせは、送らない)
+            if let Raise::Ready { held: Some(socket), .. } = signal
+                && self.reads(socket)
+            {
+                continue;
+            }
             let Wanted { signal, cause, by } = wanted(signal);
             let Some(signal) = Signal::numbered(signal) else { continue };
             let (recipients, queue) = match aim {

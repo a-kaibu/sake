@@ -66,7 +66,7 @@ struct ControlRequest {
 const VERSIONED: u32 = 0x100;
 
 /// 待つ呼び出しの印。
-const BLOCKED: Waits = Waits { case: Case::EndlessMessage, done: 0, until: None, input: false, opened: None, queued: 0 };
+const BLOCKED: Waits = Waits { case: Case::EndlessMessage, done: 0, until: None, input: false, opened: None, queued: 0, reading: None };
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// 伝文の列の呼び出し `call` を行う。

@@ -1,5 +1,6 @@
 //! 記述子を開く・閉じる・引く。
 
+use crate::terminal::Waking;
 use sake_net_core::inet::attempts::{Attempt, Unreached};
 use sake_net_core::inet::streams::{Arrived, Parting};
 
@@ -220,14 +221,23 @@ impl Table {
                         self.ports.linger(id, local, remote, finished);
                     }
                     match arrived {
-                        Arrived::End => self.finish_arrived(peer),
-                        Arrived::Reset => self.ports.forget_remnant(peer),
+                        Arrived::End => {
+                            self.finish_arrived(peer);
+                            if !finished_before {
+                                self.alert_finished(peer);
+                            }
+                        }
+                        Arrived::Reset => {
+                            self.ports.forget_remnant(peer);
+                            self.alert_socket(peer, Waking::Error);
+                        }
                     }
                 }
                 self.forget(id);
                 // (受け付けを待つ接続は切れる)
                 for waiting in self.listeners.close(id) {
                     self.stir_far(waiting, u32::MAX);
+                    self.alert_far(waiting, Waking::Error);
                     self.streams.abort(waiting);
                     self.forget(waiting);
                 }
@@ -235,6 +245,7 @@ impl Table {
                 while let Some((client, _)) = self.attempts.waiting_for(id) {
                     self.attempts.set(client, Attempt::Failed { why: Unreached::Refused, told: false });
                     self.stir(client, u32::MAX);
+                    self.alert_refused(client);
                 }
                 return;
             }
@@ -248,6 +259,9 @@ impl Table {
                 let receiver = self.mail.peer(id);
                 self.mail.close(id, name.clone());
                 let peer = self.pairs.peer(id);
+                if let Some(peer) = peer {
+                    self.alert_socket(peer, Waking::Hangup);
+                }
                 self.orphaned.extend(self.pairs.leave(id, name));
                 for other in [receiver, peer].into_iter().flatten() {
                     self.stir(other, u32::MAX);
@@ -259,6 +273,7 @@ impl Table {
                     let client = self.pairs.peer(waiting);
                     self.orphaned.extend(self.pairs.abandon(waiting, name));
                     if let Some(client) = client {
+                        self.alert_socket(client, Waking::Hangup);
                         self.stir(client, u32::MAX);
                     }
                 }

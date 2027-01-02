@@ -2,6 +2,7 @@
 
 mod ask;
 
+use crate::terminal::Waking;
 use sake_net_core::local::{Peering, Route, Shut, Taking};
 use sake_num::{Absent, OrAbsent as _};
 
@@ -203,6 +204,7 @@ impl<S: crate::store::Store> Files<S> {
         self.table.mail_mut().send(Route { from: id, to }, data)?;
         if let Some(receiver) = to.or_else(|| self.table.mail().peer(id)) {
             self.table.stir(receiver, READABLE_NOW);
+            self.table.alert_socket(receiver, Waking::Input);
         }
         Ok(())
     }
@@ -286,6 +288,9 @@ impl<S: crate::store::Store> Files<S> {
         } else if self.table.pairs().holds(id) {
             self.table.pairs_mut().shutdown(id, shut)?;
             self.table.stir_peer(id, u32::MAX);
+            // (相手の両向きが閉じれば切断、片向きなら読める知らせ)
+            let ready = if shut.read && shut.write { Waking::Hangup } else { Waking::Input };
+            self.table.alert_peer(id, ready);
         } else {
             let socket = self.table.socket_mut(id)?;
             socket.shut = socket.shut.and(shut);

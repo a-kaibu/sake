@@ -141,7 +141,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let done = resumed.absent(Absent::Omitted, 0);
         let before = self.resumed;
-        self.resumed = resumed.map(|done| Waits { case: Case::EndlessPipe, done: done.into(), until: None, input: false, opened: None, queued: 0 });
+        self.resumed = resumed.map(|done| Waits { case: Case::EndlessPipe, done: done.into(), until: None, input: false, opened: None, queued: 0, reading: None });
         let outcome = self.ring_call(operation, fd);
         self.resumed = before;
         match outcome {

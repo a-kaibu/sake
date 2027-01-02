@@ -235,7 +235,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             (Some(deadline), Some(timer)) => Some(deadline.min(timer)),
             (deadline, timer) => deadline.or(timer),
         };
-        Err(Failure::Waits(Waits { case: Case::RingWait, done: accepted, until: until.map(Instant::from_nanos), input, opened: None, queued: 0 }))
+        Err(Failure::Waits(Waits { case: Case::RingWait, done: accepted, until: until.map(Instant::from_nanos), input, opened: None, queued: 0, reading: None }))
     }
 
     /// `enter` の追加の引数。止めるシグナルの並びの番地と長さと、待つ時間の番地。

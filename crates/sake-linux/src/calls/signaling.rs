@@ -22,6 +22,8 @@ const SET_SIGNAL: u32 = 10;
 const SIGNAL: u32 = 11;
 const SET_OWNER_EXACT: u32 = 15;
 const OWNER_EXACT: u32 = 16;
+/// ソケットの `FIOSETOWN` と `SIOCSPGRP` (どちらも `F_SETOWN` と同じ)。
+const SET_SOCKET_OWNER: [u32; 2] = [0x8901, 0x8902];
 /// 番号を指せるシグナルの数。
 const SIGNALS: u32 = 64;
 
@@ -35,7 +37,7 @@ const fn kind(owner: Aim) -> i32 {
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
-    /// `call` が送り先を決める fcntl なら、その頼み。
+    /// `call` が送り先を決める fcntl か、ソケットの送り先を決める ioctl なら、その頼み。
     ///
     /// # 契約
     /// - 拒む: 開いていないか名前だけを開いた記述子は EBADF、読めない番地は EFAULT、`F_SETOWN_EX` の知らない種類は EINVAL、負の番号は ESRCH (`F_SETOWN` の最小の値は EINVAL)
@@ -43,10 +45,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn owning(&mut self, call: Call, arguments: [u64; 6]) -> Result<Option<JobCall>, Failure> {
         let [first, second, third, ..] = arguments;
         let command = low32(second);
-        if !matches!(call, Call::File(FileCall::DescriptorControl)) || !matches!(command, SET_OWNER | SET_OWNER_EXACT) {
+        let fd = low32(first).cast_signed();
+        let control = matches!(call, Call::Control) && SET_SOCKET_OWNER.contains(&command) && self.disk.files.signals_socket(fd);
+        if !control && (!matches!(call, Call::File(FileCall::DescriptorControl)) || !matches!(command, SET_OWNER | SET_OWNER_EXACT)) {
             return Ok(None);
         }
-        let fd = low32(first).cast_signed();
         let opened = self.disk.files.flags_of(fd).map_err(failure)?;
         if opened.access == sake_files::Access::Path {
             return Err(Errno::BadDescriptor.into());
@@ -54,8 +57,17 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         // (番号は呼んだ側の名前空間のもの。0 は持ち主なし)
         let pids = self.pids.view(self.number);
         let global = |number: u32| if number == 0 { Ok(0) } else { pids.global(Named::new(number)).ok_or(Errno::NoProcess) };
-        let owner = if command == SET_OWNER {
-            let wanted = low32(third).cast_signed();
+        let owner = if control || command == SET_OWNER {
+            // (ioctl は番号を番地の先に置く)
+            let wanted = if control {
+                let mut number = [0; 4];
+                if self.memory.copy_in(third, &mut number)? < number.len() {
+                    return Err(Errno::BadAddress.into());
+                }
+                i32::from_le_bytes(number)
+            } else {
+                low32(third).cast_signed()
+            };
             if wanted == i32::MIN {
                 return Err(Errno::Invalid.into());
             }
@@ -76,6 +88,18 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         };
         let by = self.identity().user.number();
         Ok(Some(JobCall::Owner { fd, owner, by }))
+    }
+
+    /// ソケットの `FIOGETOWN` と `SIOCGPGRP`: 送り先の番号 (`F_GETOWN` と同じ) を `at` へ書く。
+    ///
+    /// # 契約
+    /// - 拒む: 書けない番地は EFAULT
+    /// - 後: グループは負の番号 @test(asynchronous_signals_match_linux)
+    pub(super) fn socket_owner(&mut self, fd: i32, at: u64) -> Result<u64, Failure> {
+        let signaling = self.disk.files.signaling(fd).map_err(failure)?;
+        let seen = self.pids().shown(signaling.owner.number()).number().cast_signed();
+        let number = if matches!(signaling.owner, Aim::Group(_)) { seen.saturating_neg() } else { seen };
+        if self.memory.copy_out(at, &number.to_le_bytes())? < 4 { Err(Errno::BadAddress.into()) } else { Ok(0) }
     }
 
     /// 送り先とシグナルを答える fcntl と、`F_SETSIG`。他の命令は `None`。
