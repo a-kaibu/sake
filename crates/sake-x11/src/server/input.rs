@@ -5,7 +5,7 @@ use sake_geom::Size;
 
 use super::focus::Focus;
 use super::crossing::Mode;
-use super::grab::Source;
+use super::grab::{Source, Wants};
 use super::id::WindowId;
 use super::window::{EventMask, mask};
 use crate::keyboard::{Motion, Press, Stroke};
@@ -47,7 +47,7 @@ impl Pointer {
 
 /// 入力を出す装置。
 #[derive(Clone, Copy)]
-enum Device {
+pub(super) enum Device {
     Pointer,
     Keyboard,
 }
@@ -171,10 +171,30 @@ impl Server {
             }
             return;
         };
-        let own = receiver(self, None).filter(|&(event, _)| grab.owner_events && self.listeners(event, events).contains(&grab.client));
-        let chosen = grab.events.intersects(events).then(|| (grab.window, self.child_towards(grab.window, source)));
-        if let Some((event, child)) = own.or(chosen) {
-            self.pointer_event(grab.client, code, Delivery { event, child, state });
+        match grab.wants {
+            Wants::Core(taken) => {
+                let own = receiver(self, None).filter(|&(event, _)| grab.owner_events && self.listeners(event, events).contains(&grab.client));
+                let chosen = taken.intersects(events).then(|| (grab.window, self.child_towards(grab.window, source)));
+                if let Some((event, child)) = own.or(chosen) {
+                    self.pointer_event(grab.client, code, Delivery { event, child, state });
+                }
+            }
+            Wants::Xi(taken) => {
+                let kind = u16::from(code.0);
+                // `owner_events` なら、接続が自分で選んだウィンドウに、選んだ種類の出来事で届ける。
+                let own = grab.owner_events.then(|| receiver(self, Some((master, kind)))).flatten();
+                let xi = own.filter(|&(event, _)| self.xi_listeners(event, master, kind).contains(&grab.client));
+                let core = own.filter(|&(event, _)| self.listeners(event, events).contains(&grab.client));
+                let chosen = taken.has(kind).then(|| (grab.window, self.child_towards(grab.window, source)));
+                if let (None, Some((event, child))) = (xi, core) {
+                    self.pointer_event(grab.client, code, Delivery { event, child, state });
+                } else if let Some((event, child)) = xi.or(chosen) {
+                    let from = if kind == MOTION && self.pointer.touched != self.pointer.at { master } else { slave };
+                    let record = self.record(kind, (master, from), code.1, state);
+                    let valuators = (kind == MOTION).then_some(self.pointer.at);
+                    self.xi_deliver(&Reached { event, child, clients: vec![grab.client] }, Record { valuators, ..record });
+                }
+            }
         }
     }
 
