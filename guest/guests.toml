@@ -19577,6 +19577,22 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "facepick"
+about = "太さと斜体で選ぶ書体を書くゲスト (`guest/facepick.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "faceweight"
+about = "太さの境目で選ぶ書体を書くゲスト (`guest/faceweight.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dwfiles"
 about = "DirectWrite: 書体のファイルから作る実体と、書体から引く実体との同じさ (`guest/dwfiles.c`)。"
 golden = true
