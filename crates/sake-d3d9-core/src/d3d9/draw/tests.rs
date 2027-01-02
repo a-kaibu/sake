@@ -180,7 +180,8 @@ fn unmeasured_scenes_are_refused() {
     assert_eq!(on(A8R8G8B8, false), Ok(()));
     assert_eq!(on(A8R8G8B8, true), Err(Refusal::CountedAlphaTest));
     assert_eq!([0, 7].map(Figure::from_word), [Ok(None); 2]);
-    assert_eq!([1, 8].map(Figure::from_word), [Err(Refusal::Primitive); 2]);
+    assert_eq!(Figure::from_word(8), Err(Refusal::Primitive));
+    assert_eq!(Figure::from_word(1), Ok(Some(Figure::Points)));
     assert_eq!([2, 3].map(Figure::from_word), [Lines::List, Lines::Strip].map(|lines| Ok(Some(Figure::Lines(lines)))));
 }
 
@@ -194,6 +195,20 @@ fn unmeasured_line_scenes_are_refused() {
     assert_eq!(plan(Scene { target: target(A8R8G8B8), ..scene(&plain) }), Err(Refusal::State), "アルファのある描く先");
     assert_eq!(plan(scene(&with(&plain, 176, 1))), Err(Refusal::State), "アンチエイリアスの線");
     assert_eq!(plan(scene(&with(&with(&with(&plain, 27, 1), 19, 5), 20, 6))), Err(Refusal::State), "混ぜる");
+}
+
+/// 点は、測った組だけを描き、他はその理由で拒む。
+#[test]
+fn unmeasured_point_scenes_are_refused() {
+    let plan = |scene: Scene<'_>| Plan::new(scene, Figure::Points, &bytes(&[(0, 0), (160, 0), (0, 160)]), STRIDE).and_then(|plan| plan.strokes(None)).map(|drawn| drawn.strokes.len());
+    let plain = state(CULL_NONE);
+    assert_eq!(plan(scene(&plain)), Ok(3));
+    assert_eq!(plan(Scene { counted: true, ..scene(&plain) }), Err(Refusal::State), "覆う画素を数えている");
+    assert_eq!(plan(scene(&with(&plain, 156, 1))), Err(Refusal::State), "点に貼る絵");
+    assert_eq!(plan(scene(&with(&plain, 157, 1))), Err(Refusal::State), "点の大きさの縮小");
+    assert_eq!(plan(scene(&with(&plain, 154, f32::NAN.to_bits()))), Err(Refusal::State), "数でない大きさ");
+    let indexed = Plan::new(scene(&plain), Figure::Points, &bytes(&[(0, 0)]), STRIDE).and_then(|plan| plan.indexed(Figure::Points, &[0])).map(|_| ());
+    assert_eq!(indexed, Err(Refusal::Primitive));
 }
 
 /// `base` の描画の状態の番号 `number` を `value` にした状態。

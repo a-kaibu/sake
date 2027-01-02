@@ -1302,6 +1302,21 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "gdipfx"
+about = "GDI+ の画像の効果 (ぼかし)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64gdipfx"
+about = "gdipfx.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -4271,6 +4286,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "concalls"
+about = "コンソールの入力の関数と付け外しのゲスト (`guest/concalls.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "contitle"
 about = "コンソールの題名、サイクル数、時刻の調整のゲスト (`guest/contitle.c`)。"
 golden = true
@@ -4448,6 +4469,19 @@ name = "floatlib"
 about = "浮動小数点数の小さな関数 (msvcrt の floor・ceil・ldexp・frexp・_ftol・_CIpow・_adjust_fdiv) を確かめるゲスト (`guest/floatlib.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "loadmapped"
+about = "資源のビットマップを旗つきで読むゲスト (`guest/loadmapped.c`、資源は `guest/loadmapped.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64loadmapped"
+about = "資源のビットマップを旗つきで読む x64 のゲスト (`guest/x64loadmapped.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "loadbitmap"
@@ -14803,6 +14837,21 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "dbgmods"
+about = "dbghelp のモジュールの列挙のゲスト (`guest/dbgmods.c`、ripgrep・Firefox)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dbgmods"
+about = "dbgmods の x64 版 (`guest/x64dbgmods.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "stackwalk"
 about = "dbghelp の StackWalk64 のゲスト (`guest/stackwalk.c`)。"
 golden = true
@@ -20623,6 +20672,21 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "svcconfig"
+about = "サービスの設定と記述子の advapi32 の関数のゲスト (`guest/svcconfig.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64svcconfig"
+about = "guest/svcconfig.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true
@@ -21343,6 +21407,11 @@ about = "Direct3D 9 の線の画素のゲスト (`guest/d3d9line.c`)。"
 golden = true
 
 [[guest]]
+name = "d3d9dots"
+about = "Direct3D 9 の点の画素のゲスト (`guest/d3d9dots.c`)。"
+golden = true
+
+[[guest]]
 name = "wicencidx"
 about = "WriteSource のパレットの形式の源"
 golden = true
@@ -21376,3 +21445,8 @@ about = "GM_ADVANCED の図形のゲスト (`guest/gmadv.c`)。"
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "ddupattach"
+about = "付いた面のある面の DuplicateSurface のゲスト (`guest/ddupattach.c`)。"
+golden = true

@@ -6,7 +6,6 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
 use crate::borrow::Surfaces;
-use crate::cases::DdrawCase;
 use crate::codes::{DD_OK, DDERR_CANTDUPLICATE, E_INVALIDARG};
 use crate::create::{Create, Creating, NewFace, Plan as Decided};
 use crate::creation::DDSCAPS_PRIMARYSURFACE;
@@ -37,11 +36,9 @@ impl Creating for Duplicating {
         }
         let version = state.table.draw_version(this.0)?.surface();
         let original = state.table.surface(surf.0)?;
-        if original.is(DDSCAPS_PRIMARYSURFACE) {
+        // 主面、Flip の裏の面、ミップマップの下の段は写せない (guest/ddupattach.golden)。付いた面のある面は写せて、写しに付いた面は無い。
+        if original.is(DDSCAPS_PRIMARYSURFACE) || matches!(original.chain, Chain::Back { .. } | Chain::Part { .. }) {
             return Ok(Decided::Done(DDERR_CANTDUPLICATE));
-        }
-        if !original.links.all().is_empty() || matches!(original.chain, Chain::Back { .. } | Chain::Part { .. }) {
-            return Err(Halt::Refused(DdrawCase::DuplicateWithAttachments.into()));
         }
         Ok(Decided::Make(NewFace::Surface(version), Copying { out, this: this.0, source: surf.0, version }))
     }
@@ -54,5 +51,5 @@ impl Creating for Duplicating {
     }
 }
 
-/// DuplicateSurface。面か出力先が NULL なら E_INVALIDARG、主面なら DDERR_CANTDUPLICATE。面の写しを、呼んだ版で作って DD_OK。
+/// DuplicateSurface。面か出力先が NULL なら E_INVALIDARG、主面と Flip の裏の面とミップマップの下の段は DDERR_CANTDUPLICATE。面の写しを、呼んだ版で作って DD_OK。
 pub type DuplicateSurface = Create<Duplicating>;

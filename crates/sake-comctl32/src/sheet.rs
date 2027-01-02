@@ -1,5 +1,6 @@
 //! プロパティシートのページの表と、頼みの運び方 ([`sake_comctl32_core::sheet::calls`])。
 
+use sake_winapi::args::{Ansi, Wide};
 use core::fmt::Debug;
 
 use sake::end::End;
@@ -18,9 +19,9 @@ use crate::{Comctl32, needs};
 
 /// プロパティシートのページの関数。
 pub static APIS: [Api; 4] = [
-    api!(Comctl32, "CreatePropertySheetPage", narrow step(pages) CreatePage::<false>),
-    api!(Comctl32, "CreatePropertySheetPageA", narrow step(pages) CreatePage::<false>),
-    api!(Comctl32, "CreatePropertySheetPageW", narrow step(pages) CreatePage::<true>),
+    api!(Comctl32, "CreatePropertySheetPage", narrow step(pages) CreatePage::<Ansi>),
+    api!(Comctl32, "CreatePropertySheetPageA", narrow step(pages) CreatePage::<Ansi>),
+    api!(Comctl32, "CreatePropertySheetPageW", narrow step(pages) CreatePage::<Wide>),
     api!(Comctl32, "DestroyPropertySheetPage", narrow step(pages) DestroyPage),
 ];
 

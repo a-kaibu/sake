@@ -1,5 +1,7 @@
 //! PropertySheetA と PropertySheetW の入口。
 
+use std::marker::PhantomData;
+use sake_winapi::encoding::Letters;
 use sake_winapi::guest::Va;
 use sake_winapi::step::Operation;
 
@@ -7,10 +9,10 @@ use super::messages::{PSH_USEHICON, PSH_USEICONID, PSH_USEPSTARTPAGE, PSH_MODELE
 use super::{Next, Procedure, Request, Sheets, Told, gathering, refused, words};
 use crate::cases::Comctl32Case;
 
-/// PropertySheetA (`WIDE` は PropertySheetW)。
-pub struct PropertySheet<const WIDE: bool>;
+/// PropertySheetA (`L` は PropertySheetW)。
+pub struct PropertySheet<L>(PhantomData<L>);
 
-impl<const WIDE: bool> Operation for PropertySheet<WIDE> {
+impl<L: Letters> Operation for PropertySheet<L> {
     type Args = (Va,);
     type State<'a> = Sheets<'a>;
     type Ask = Request;
@@ -43,7 +45,7 @@ impl<const WIDE: bool> Operation for PropertySheet<WIDE> {
             return Err(refused(Comctl32Case::SheetPages));
         }
         let callback = if flags & PSH_USECALLBACK == 0 { 0 } else { callback };
-        let given = gathering::Given { instance, caption, callback, list, pages, start, apply: flags & PSH_NOAPPLYNOW == 0, wide: WIDE, parent, options: flags, icon };
+        let given = gathering::Given { instance, caption, callback, list, pages, start, apply: flags & PSH_NOAPPLYNOW == 0, encoding: L::ENCODING, parent, options: flags, icon };
         if flags & PSH_PROPSHEETPAGE == 0 { gathering::framed(&mut state, given, 0) } else { gathering::gather(given) }
     }
 

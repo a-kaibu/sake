@@ -35,7 +35,7 @@ mod stage;
 mod texgen;
 mod texture;
 mod triangle;
-mod vertex;
+pub(crate) mod vertex;
 mod words;
 
 #[cfg(kani)]

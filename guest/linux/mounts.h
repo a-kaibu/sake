@@ -198,6 +198,65 @@ static void mounts_bound(void) {
     number("unmount all", mounts_unmount(at, LAZY));
 }
 
+/* 起動のときからある /proc・/dev・/sys を写す。*/
+static void mounts_volumes(void) {
+    static const char at[] = MOUNTS_DIRECTORY;
+    number("volumes", mounts_tmpfs("volumes", at, 0, 0));
+    mounts_directory(BOUND);
+    number("bind proc", mounts_bind("/proc", BOUND, MOUNT_REC));
+    mounts_there("version through bind", BOUND "/version");
+    number("off proc", mounts_unmount(BOUND, LAZY));
+    number("bind dev alone", mounts_bind("/dev", BOUND, 0));
+    number("bind dev", mounts_bind("/dev", BOUND, MOUNT_REC));
+    mounts_there("null through bind", BOUND "/null");
+    mounts_there("shm through bind", BOUND "/shm");
+    number("off dev", mounts_unmount(BOUND, LAZY));
+    number("bind sys", mounts_bind("/sys", BOUND, MOUNT_REC));
+    mounts_there("cpu through bind", BOUND "/devices/system/cpu/possible");
+    number("off sys", mounts_unmount(BOUND, LAZY));
+    mounts_there("proc stays", "/proc/version");
+    number("unmount volumes", mounts_unmount(at, LAZY));
+}
+
+/* pivot_root: 繋いだ所を名前空間の根にして、今までの根をその中に移す。*/
+static word mounts_pivot(const char *to, const char *old) { return (word)call3(CALL_PIVOT_ROOT, (word)to, (word)old, 0); }
+
+static void mounts_pivoted(void) {
+    static const char at[] = MOUNTS_DIRECTORY;
+    number("pivot base", mounts_tmpfs("top", at, 0, 0));
+    mounts_directory(MOUNTS_DIRECTORY "/old");
+    mounts_directory(MOUNTS_DIRECTORY "/proc");
+    mounts_make(MOUNTS_DIRECTORY "/inside");
+    mounts_make(MOUNTS_DIRECTORY "/plain");
+    number("bind proc", mounts_bind("/proc", MOUNTS_DIRECTORY "/proc", MOUNT_REC));
+    number("missing", (sword)mounts_pivot(MOUNTS_DIRECTORY "/none", MOUNTS_DIRECTORY "/old"));
+    number("missing old", (sword)mounts_pivot(at, MOUNTS_DIRECTORY "/none"));
+    number("not a directory", (sword)mounts_pivot(MOUNTS_DIRECTORY "/plain", MOUNTS_DIRECTORY "/old"));
+    number("old not a directory", (sword)mounts_pivot(at, MOUNTS_DIRECTORY "/plain"));
+    number("same root", (sword)mounts_pivot("/", MOUNTS_DIRECTORY "/old"));
+    number("old outside", (sword)mounts_pivot(at, "/tmp"));
+    number("not a mount", (sword)mounts_pivot(MOUNTS_DIRECTORY "/old", MOUNTS_DIRECTORY "/old"));
+    number("enter", call3(CALL_CHDIR, (word)at, 0, 0));
+    number("pivot", (sword)mounts_pivot(".", "old"));
+    chroot_cwd();
+    mounts_there("inside is root", "/inside");
+    mounts_there("old root kept", "/old" MOUNTS_DIRECTORY "/under");
+    mounts_there("proc moved along", "/proc/version");
+    mounts_listed("/");
+    number("detach old", mounts_unmount("/old", LAZY));
+    mounts_there("old gone", "/old" MOUNTS_DIRECTORY);
+    /* 新しい根の上に今の根を重ねて、すぐに外す (bwrap の最後の手順)。*/
+    mounts_directory("/next");
+    number("next", mounts_tmpfs("next", "/next", 0, 0));
+    mounts_make("/next/deeper");
+    number("enter next", call3(CALL_CHDIR, (word)"/next", 0, 0));
+    number("stack", (sword)mounts_pivot(".", "."));
+    number("detach stacked", mounts_unmount(".", LAZY));
+    number("back to root", call3(CALL_CHDIR, (word)"/", 0, 0));
+    mounts_there("deeper is root", "/deeper");
+    mounts_there("former root gone", "/inside");
+}
+
 static void mounts_inside(void) {
     sword uid = call3(CALL_GETUID, 0, 0, 0);
     sword gid = call3(CALL_GETEGID, 0, 0, 0);
@@ -218,6 +277,8 @@ static void mounts_inside(void) {
     mounts_stacked();
     mounts_apart();
     mounts_bound();
+    mounts_volumes();
+    mounts_pivoted();
 }
 
 static void mounts_scene(void) {

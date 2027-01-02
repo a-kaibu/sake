@@ -16,6 +16,7 @@ pub mod frames;
 pub mod loaded;
 pub mod codecs;
 pub mod decoration;
+pub mod effect;
 pub mod font;
 pub mod format;
 pub mod graphics;

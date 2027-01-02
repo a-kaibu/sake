@@ -67,6 +67,34 @@ mod passing {
         Ok(())
     }
 
+    /// 詰まるまで送った分だけが、順のまま読める。読み切れば、また入る。
+    fn check_filled(data: &[u8]) -> Result<(), TestCaseError> {
+        let (mut files, one, other) = made().map_err(failed)?;
+        let mut sent = Vec::new();
+        loop {
+            match files.socket_send(one, data) {
+                Ok(count) => {
+                    prop_assert!(count > 0 && count <= data.len());
+                    sent.extend_from_slice(&data[..count]);
+                }
+                Err(refused) => {
+                    prop_assert_eq!(refused, Failure::Refused(Refusal::WouldBlock));
+                    break;
+                }
+            }
+        }
+        let mut got = Vec::new();
+        let mut piece = vec![0; 1 << 16];
+        while got.len() < sent.len() {
+            let count = files.read(other, &mut piece).map_err(failed)?;
+            prop_assert!(count > 0);
+            got.extend_from_slice(&piece[..count]);
+        }
+        prop_assert_eq!(got, sent);
+        prop_assert!(files.socket_send(one, data).is_ok());
+        Ok(())
+    }
+
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(100))]
 
@@ -78,6 +106,11 @@ mod passing {
         #[test]
         fn what_nobody_receives_is_closed(data in prop::collection::vec(any::<u8>(), 1..100)) {
             check_lost(&data)?;
+        }
+
+        #[test]
+        fn a_full_stream_takes_only_what_can_be_read(data in prop::collection::vec(any::<u8>(), 200..5000)) {
+            check_filled(&data)?;
         }
 
         #[test]

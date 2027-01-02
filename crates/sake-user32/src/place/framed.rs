@@ -11,10 +11,9 @@ use crate::input::{Focused, Place, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, ac
 use crate::seq::{self, Check, Done, Param, Send, Step, WindowPos};
 use crate::{Hwnd, User};
 
-use super::{HWND_TOP, SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSIZE, SWP_NOZORDER, WM_NCCALCSIZE, spanned};
+use super::{HWND_TOP, SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSIZE, WM_NCCALCSIZE, spanned};
 
-/// 隠れたウィンドウを置いて枠を変える SetWindowPos の旗 (SWP_NOZORDER | SWP_FRAMECHANGED。Windows 実機 guest/widewin.golden)。
-pub(super) const PLACE_FRAMED: u32 = SWP_NOZORDER | 0x0020;
+pub(super) use sake_user32_core::setpos::PLACE_FRAMED;
 /// 隠れたウィンドウを置いた WM_WINDOWPOSCHANGED の旗 (PLACE_FRAMED に SWP_NOREDRAW)。
 const PLACED_FRAMED: u32 = PLACE_FRAMED | SWP_NOREDRAW;
 
@@ -24,8 +23,7 @@ pub(super) struct FramedFlags {
     /// WM_NCCALCSIZE の旗。
     pub(super) calc: u32,
     /// WM_WINDOWPOSCHANGED の旗 (クライアントの旗は、枠を変えた後の長方形から [`Param::Reshaped`] が足す)。
-    pub(super) placed: u32,
-}
+    pub(super) placed: u32}
 
 /// 隠れたウィンドウを、位置 (`moved`) と大きさ (`sized`) のどちらを替えて置くかから、送る旗。枠を変えるので、[`super::relocation`] と
 /// 違ってどちらも替わらなくても WM_NCCALCSIZE と WM_WINDOWPOSCHANGED を送る。

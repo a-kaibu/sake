@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent};
 
 use crate::cases::User32Case;
@@ -32,7 +33,7 @@ pub struct Table<'a> {
     /// 選びの起点。
     pub mark: &'a mut Option<u32>,
     /// 親に W の知らせを送るか。
-    pub unicode: &'a mut bool,
+    pub encoding: &'a mut Encoding,
 }
 
 /// メッセージと引数。
@@ -53,7 +54,7 @@ pub struct Query {
 /// - 後: 上の問いの答え。範囲の外の番号の LVM_SETSELECTIONMARK は起点を替えず、-1 は起点を外す。答えは前の起点 @test(a_mark_is_answered_and_replaced) @test(counts_match_the_rows) @test(a_width_past_the_end_is_the_last)
 #[must_use]
 pub fn answer(table: Table<'_>, Query { message, wparam, lparam }: Query) -> Option<Result<u32, User32Case>> {
-    let Table { columns, rows, mark, unicode } = table;
+    let Table { columns, rows, mark, encoding } = table;
     let states = || rows.iter().map(|row| row.state).collect::<Vec<u32>>();
     let row = |at: u32| rows.get(usize::try_from(at).ok()?);
     let form = User32Case::ListItemForm;
@@ -74,8 +75,8 @@ pub fn answer(table: Table<'_>, Query { message, wparam, lparam }: Query) -> Opt
             }
             Ok(old)
         }
-        CCM_GETUNICODEFORMAT => Ok(u32::from(*unicode)),
-        CCM_SETUNICODEFORMAT => Ok(u32::from(core::mem::replace(unicode, wparam != 0))),
+        CCM_GETUNICODEFORMAT => Ok(encoding.pick(0, 1)),
+        CCM_SETUNICODEFORMAT => Ok(core::mem::replace(encoding, if wparam == 0 { Encoding::Ansi } else { Encoding::Wide }).pick(0, 1)),
         _ => return None,
     })
 }

@@ -1,6 +1,6 @@
 //! AES-NI と PCLMULQDQ。16 バイトのメモリのオペランドは 16 の倍数の番地。
 
-use sake_x64::inst::sse::Xmm;
+use sake_x64::inst::sse::{AesRound, Xmm};
 use sake_x64::XmmReg;
 
 use crate::ciphers::{Aes as _, Carryless as _, Ciphers, UNROWS};
@@ -31,15 +31,15 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 参照実行器と同じ値 @test(x64_blocks_and_their_rewrites_match_the_reference)
-    pub(super) fn aes_round(&mut self, decrypting: bool, last: bool, dst: XmmReg, src: Xmm) {
+    pub(super) fn aes_round(&mut self, kind: AesRound, dst: XmmReg, src: Xmm) {
         let key = self.whole(src, Alignment::Sixteen);
         let state = self.xmm(dst);
         let zero = self.vector(Packed::Const([0, 0]));
-        let substituted = self.substitute_round(decrypting, state, zero);
-        let mixed = match (last, decrypting) {
-            (true, _) => substituted,
-            (false, false) => self.mix_columns(substituted),
-            (false, true) => self.unmix_columns(substituted),
+        let substituted = self.substitute_round(matches!(kind, AesRound::Decrypt | AesRound::DecryptLast), state, zero);
+        let mixed = match kind {
+            AesRound::EncryptLast | AesRound::DecryptLast => substituted,
+            AesRound::Encrypt => self.mix_columns(substituted),
+            AesRound::Decrypt => self.unmix_columns(substituted),
         };
         let value = self.lanewise(VectorBin::Xor, mixed, key);
         self.set_xmm(dst, value);

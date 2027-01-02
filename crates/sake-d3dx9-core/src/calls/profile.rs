@@ -3,6 +3,7 @@
 //! 名前は装置の GetDeviceCaps の答えで決まる。装置はゲストの書いたオブジェクトかもしれないので、Windows と同じく仮想関数の表の
 //! GetDeviceCaps を呼ぶ。名前の文字列は、初めて求められたときに全部をプロセスのヒープの一つのブロックに置く。
 
+use sake_shader::validate::Stage;
 use sake_core::end::Broken;
 use sake_num::len32;
 use sake_save::Save;
@@ -13,7 +14,7 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::{Need, method};
 use crate::address::Stride;
-use crate::profile::{self as rules, CAPS_WORDS, Kind, Profile, Versions};
+use crate::profile::{self as rules, CAPS_WORDS, Profile, Versions};
 
 #[cfg(test)]
 mod tests;
@@ -82,7 +83,7 @@ fn answered(state: Naming<'_>, next: Named, reply: Returned) -> Result<Step<Need
             for (to, from) in words.iter_mut().zip(caps.as_chunks::<4>().0) {
                 *to = u32::from_le_bytes(*from);
             }
-            let Some(name) = rules::profile(&words, if vertex { Kind::Vertex } else { Kind::Pixel }) else { return Ok(Step::Done(Answer::new(0))) };
+            let Some(name) = rules::profile(&words, if vertex { Stage::Vertex } else { Stage::Pixel }) else { return Ok(Step::Done(Answer::new(0))) };
             if *state.names != 0 {
                 return address(*state.names, name).map(Step::Done);
             }

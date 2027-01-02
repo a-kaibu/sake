@@ -1,5 +1,6 @@
 //! user32 の関数の表と、クラス・ウィンドウの関数。メッセージとタイマの関数は [`super::msg`]。
 
+use sake_winapi::args::{Ansi, Wide};
 use sake::win::step::MessageAnswer;
 use sake_num::Clamped;
 use crate::cases::User32Case;
@@ -7,7 +8,7 @@ use sake::win::ctx::Ctx;
 use crate::User;
 use sake::win::abi::{self, Guest};
 use super::class::{class_info, registering};
-use sake_user32_core::classes::query::GetClassInfoWide;
+use sake_user32_core::classes::query::{GetClassInfoExW, GetClassInfoW};
 use sake_user32_core::classes::query::ansi::{GetClassInfoAnsi, GetClassInfoExAnsi};
 use super::group::set_active_window;
 use super::create::{create_window_ex_a, create_window_ex_w};
@@ -38,10 +39,10 @@ use kome::ProcessId;
 
 /// 実装している user32 の関数。
 pub static APIS: [Api; 61] = [
-    row!(User32, "RegisterClassA", step(registering) sake_user32_core::classes::register::RegisterClass<false, false>, crate::frame::FirstUse::BOTH),
-    row!(User32, "RegisterClassExA", step(registering) sake_user32_core::classes::register::RegisterClass<false, true>, crate::frame::FirstUse::CALLED),
-    row!(User32, "UnregisterClassA", pure(unregistering) unregister_class::<false>),
-    row!(User32, "UnregisterClassW", pure(unregistering) unregister_class::<true>),
+    row!(User32, "RegisterClassA", step(registering) sake_user32_core::classes::register::RegisterPlain<Ansi>, crate::frame::FirstUse::BOTH),
+    row!(User32, "RegisterClassExA", step(registering) sake_user32_core::classes::register::RegisterEx<Ansi>, crate::frame::FirstUse::CALLED),
+    row!(User32, "UnregisterClassA", pure(unregistering) unregister_class::<Ansi>),
+    row!(User32, "UnregisterClassW", pure(unregistering) unregister_class::<Wide>),
     row!(User32, "GetClassInfoA", narrow step(class_info) GetClassInfoAnsi, crate::frame::FirstUse::CALLED),
     row!(User32, "CreateWindowExA", portable create_window_ex_a, crate::frame::FirstUse::CALLED),
     row!(User32, "CreateWindowExW", portable create_window_ex_w, crate::frame::FirstUse::BOTH),
@@ -49,16 +50,16 @@ pub static APIS: [Api; 61] = [
     row!(User32, "DefWindowProcA", portable def_window_proc_row_a),
     row!(User32, "DefWindowProcW", portable def_window_proc_row_w, crate::frame::FirstUse::SIZED),
     row!(User32, "SendMessageA", step(sending) sake_user32_core::sending::calls::SendMessageA),
-    row!(User32, "SendNotifyMessageA", narrow step(super::msg::sending) sake_user32_core::sending::notices::SendNotifyMessage<false>, crate::frame::FirstUse::UNMEASURED),
-    row!(User32, "SendNotifyMessageW", narrow step(super::msg::sending) sake_user32_core::sending::notices::SendNotifyMessage<true>, crate::frame::FirstUse::UNMEASURED),
-    row!(User32, "SendMessageTimeoutA", narrow step(super::msg::timing) sake_user32_core::sending::timeout::SendMessageTimeout<false>, crate::frame::FirstUse::UNMEASURED),
-    row!(User32, "SendMessageTimeoutW", narrow step(super::msg::timing) sake_user32_core::sending::timeout::SendMessageTimeout<true>, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "SendNotifyMessageA", narrow step(super::msg::sending) sake_user32_core::sending::notices::SendNotifyMessage<Ansi>, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "SendNotifyMessageW", narrow step(super::msg::sending) sake_user32_core::sending::notices::SendNotifyMessage<Wide>, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "SendMessageTimeoutA", narrow step(super::msg::timing) sake_user32_core::sending::timeout::SendMessageTimeout<Ansi>, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "SendMessageTimeoutW", narrow step(super::msg::timing) sake_user32_core::sending::timeout::SendMessageTimeout<Wide>, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "CallWindowProcW", narrow step(crate::longs::calling) CallWindowProcW, crate::frame::FirstUse::UNMEASURED),
-    row!(User32, "RegisterClassW", step(registering) sake_user32_core::classes::register::RegisterClass<true, false>, crate::frame::FirstUse::BOTH),
-    row!(User32, "GetClassInfoW", narrow step(class_info) GetClassInfoWide<false>, crate::frame::FirstUse::CALLED),
+    row!(User32, "RegisterClassW", step(registering) sake_user32_core::classes::register::RegisterPlain<Wide>, crate::frame::FirstUse::BOTH),
+    row!(User32, "GetClassInfoW", narrow step(class_info) GetClassInfoW, crate::frame::FirstUse::CALLED),
     row!(User32, "CallWindowProcA", narrow step(crate::longs::calling) CallWindowProcA, crate::frame::FirstUse::UNMEASURED),
-    row!(User32, "PostMessageA", step(crate::msg::queued::postal) sake_user32_core::posting::PostMessage<false, crate::seq::Step>),
-    row!(User32, "PostThreadMessageA", narrow step(crate::msg::queued::postal) sake_user32_core::posting::PostThreadMessage<false, crate::seq::Step>, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "PostMessageA", step(crate::msg::queued::postal) sake_user32_core::posting::PostMessage<Ansi, crate::seq::Step>),
+    row!(User32, "PostThreadMessageA", narrow step(crate::msg::queued::postal) sake_user32_core::posting::PostThreadMessage<Ansi, crate::seq::Step>, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "GetMessageA", step(super::msg::looking) sake_user32_core::retrieving::GetMessage),
     row!(User32, "DispatchMessageA", portable dispatch_message_a),
     row!(User32, "PostQuitMessage", step(crate::msg::queued::queuing) sake_user32_core::queued::PostQuitMessage<crate::seq::Step>),
@@ -96,9 +97,9 @@ pub static APIS: [Api; 61] = [
     row!(User32, "RedrawWindow", pure(super::paint::update_view) sake_user32_core::invalidate::redraw_window),
     row!(User32, "GetUpdateRect", pure(super::paint::update_view) sake_user32_core::invalidate::get_update_rect, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "UpdateWindow", step(super::paint::updating) sake_user32_core::updatewindow::UpdateWindow),
-    row!(User32, "RegisterClassExW", step(registering) sake_user32_core::classes::register::RegisterClass<true, true>, crate::frame::FirstUse::BOTH),
+    row!(User32, "RegisterClassExW", step(registering) sake_user32_core::classes::register::RegisterEx<Wide>, crate::frame::FirstUse::BOTH),
     row!(User32, "GetClassInfoExA", narrow step(class_info) GetClassInfoExAnsi, crate::frame::FirstUse::UNMEASURED),
-    row!(User32, "GetClassInfoExW", narrow step(class_info) GetClassInfoWide<true>, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "GetClassInfoExW", narrow step(class_info) GetClassInfoExW, crate::frame::FirstUse::UNMEASURED),
 ];
 
 /// WM_NULL。

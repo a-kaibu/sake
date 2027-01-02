@@ -4,7 +4,7 @@
 //! (x86-oracle の reserved_x87_encodings_raise_invalid_opcode が実機で確かめる。0x66 つきも同じ)。広く知られた別名 (DC D0+i = FCOM、DF D0+i = FSTP など) は
 //! 本来の命令として読む。
 
-use sake_isa::Fraction;
+use sake_isa::{Fraction, QuietNan};
 use crate::f80::{Function, Integer, Math};
 use crate::inst::Op;
 use crate::inst::x87::{Arith, Constant, Layout, MoveIf, Operand, Real, StatusTo, Unary, X87};
@@ -28,7 +28,7 @@ pub(super) fn x87(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Resu
 const fn arith_or_compare(reg: RegBits, src: Operand) -> X87 {
     match Arith::from_bits(reg) {
         Some(op) => X87::Arith { op, src },
-        None => X87::Compare { src, pops: reg % 2, unordered: false },
+        None => X87::Compare { src, pops: reg % 2, quiet: QuietNan::Raises },
     }
 }
 
@@ -86,12 +86,12 @@ pub fn memory(opcode: u8, reg: RegBits, mem: crate::inst::MemRef, layout: Layout
 #[flux_rs::spec(fn(opcode: u8{v: 216 <= v && v <= 223}, reg: RegBits, i: RegBits) -> Result<X87, DecodeError>)]
 pub fn register(opcode: u8, reg: RegBits, i: RegBits) -> Result<X87, DecodeError> {
     let st = Operand::St(i);
-    let compare = |pops, unordered| X87::Compare { src: st, pops, unordered };
+    let compare = |pops, quiet| X87::Compare { src: st, pops, quiet };
     let store = |pop| X87::Store { dst: st, pop, fraction: Fraction::Rounded };
     let move_if = |cond| X87::MoveIf { cond, src: i };
     Ok(match (opcode, reg) {
-        (0xD8 | 0xDC, 2) => compare(0, false),
-        (0xD8 | 0xDC, 3) | (0xDE, 2) => compare(1, false),
+        (0xD8 | 0xDC, 2) => compare(0, QuietNan::Raises),
+        (0xD8 | 0xDC, 3) | (0xDE, 2) => compare(1, QuietNan::Raises),
         (0xD8, _) => match Arith::from_bits(reg) {
             Some(op) => X87::Arith { op, src: st },
             None => return Err(DecodeError::Invalid),
@@ -99,7 +99,7 @@ pub fn register(opcode: u8, reg: RegBits, i: RegBits) -> Result<X87, DecodeError
         (0xDC | 0xDE, _) => match Arith::from_bits(reg) {
             Some(op) => X87::ArithTo { op: op.reversed(), dst: i, pop: opcode == 0xDE },
             None => match (opcode, i) {
-                (0xDE, 1) => compare(2, false),
+                (0xDE, 1) => compare(2, QuietNan::Raises),
                 _ => return Err(DecodeError::Invalid),
             },
         },
@@ -112,7 +112,7 @@ pub fn register(opcode: u8, reg: RegBits, i: RegBits) -> Result<X87, DecodeError
         (0xDA, 1) => move_if(MoveIf::Equal),
         (0xDA, 2) => move_if(MoveIf::BelowEqual),
         (0xDA, 3) => move_if(MoveIf::Unordered),
-        (0xDA, 5) if i == 1 => compare(2, true),
+        (0xDA, 5) if i == 1 => compare(2, QuietNan::Passes),
         (0xDB, 0) => move_if(MoveIf::NotBelow),
         (0xDB, 1) => move_if(MoveIf::NotEqual),
         (0xDB, 2) => move_if(MoveIf::NotBelowEqual),
@@ -123,16 +123,16 @@ pub fn register(opcode: u8, reg: RegBits, i: RegBits) -> Result<X87, DecodeError
             3 => X87::Init,
             _ => return Err(DecodeError::Invalid),
         },
-        (0xDB, 5) => X87::CompareFlags { src: i, pop: false, unordered: true },
-        (0xDB, 6) => X87::CompareFlags { src: i, pop: false, unordered: false },
+        (0xDB, 5) => X87::CompareFlags { src: i, pop: false, quiet: QuietNan::Passes },
+        (0xDB, 6) => X87::CompareFlags { src: i, pop: false, quiet: QuietNan::Raises },
         (0xDD, 0) => X87::Free { reg: i, pop: false },
         (0xDD, 2) => store(false),
-        (0xDD, 4) => compare(0, true),
-        (0xDD, 5) => compare(1, true),
+        (0xDD, 4) => compare(0, QuietNan::Passes),
+        (0xDD, 5) => compare(1, QuietNan::Passes),
         (0xDF, 0) => X87::Free { reg: i, pop: true },
         (0xDF, 4) if i == 0 => X87::StoreStatus(StatusTo::Ax),
-        (0xDF, 5) => X87::CompareFlags { src: i, pop: true, unordered: true },
-        (0xDF, 6) => X87::CompareFlags { src: i, pop: true, unordered: false },
+        (0xDF, 5) => X87::CompareFlags { src: i, pop: true, quiet: QuietNan::Passes },
+        (0xDF, 6) => X87::CompareFlags { src: i, pop: true, quiet: QuietNan::Raises },
         _ => return Err(DecodeError::Invalid),
     })
 }
@@ -185,8 +185,8 @@ mod tests {
         for reg in 0..8u8 {
             let decoded = arith_or_compare(reg, src);
             match reg {
-                2 => assert_eq!(decoded, X87::Compare { src, pops: 0, unordered: false }),
-                3 => assert_eq!(decoded, X87::Compare { src, pops: 1, unordered: false }),
+                2 => assert_eq!(decoded, X87::Compare { src, pops: 0, quiet: QuietNan::Raises }),
+                3 => assert_eq!(decoded, X87::Compare { src, pops: 1, quiet: QuietNan::Raises }),
                 _ => assert!(matches!(decoded, X87::Arith { src: found, .. } if found == src), "{reg}: {decoded:?}"),
             }
         }

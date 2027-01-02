@@ -3,7 +3,8 @@
 //! 並びは据えた順で、灯す計算はこの順に足すので、順も状態のうちである。
 
 use sake_num::by_byte;
-use sake_raster::soft3d::light::{Source, Sources};
+use sake_raster::soft3d::light::Sources;
+use sake_raster::fixed3d::Source;
 
 /// 光の種類: 点光・スポット・方向光。
 const SPOT: u32 = 2;

@@ -6,7 +6,7 @@ use super::page::{CONSTANT_STRINGS, CONSTANTS};
 const CONSTANT_FLAGS: u64 = 0x07C8;
 
 /// 変数の名前と中身。始めの二つは実行ループのモード。
-pub(super) const TAKEN: [(&[u8], &[u8]); 44] = [
+pub(super) const TAKEN: [(&[u8], &[u8]); 48] = [
     (b"_NSDefaultRunLoopMode", b"kCFRunLoopDefaultMode"),
     (b"_NSRunLoopCommonModes", b"kCFRunLoopCommonModes"),
     (b"_NSWindowDidEnterFullScreenNotification", b"NSWindowDidEnterFullScreenNotification"),
@@ -51,7 +51,15 @@ pub(super) const TAKEN: [(&[u8], &[u8]); 44] = [
     (b"_NSWindowDidResignMainNotification", b"NSWindowDidResignMainNotification"),
     (b"_NSWindowWillCloseNotification", b"NSWindowWillCloseNotification"),
     (b"_NSWorkspaceRecycleOperation", b"recycle"),
+    // (CoreServices と Security の定数。AppKit を読み込む実行ファイルが取り込む)
+    (b"_kUTTagClassFilenameExtension", b"public.filename-extension"),
+    (b"_kUTTypeConformsToKey", b"UTTypeConformsTo"),
+    (b"_kUTTypeDescriptionKey", b"UTTypeDescription"),
+    (b"_kSecCodeInfoEntitlementsDict", b"entitlements-dict"),
 ];
+
+/// 文字列でない変数の名前と中身。`kCFAllocatorDefault` は NULL、`kCFCoreFoundationVersionNumber` は macOS 26 の値。
+pub(super) const WORDS: [(&[u8], u64); 2] = [(b"_kCFAllocatorDefault", 0), (b"_kCFCoreFoundationVersionNumber", 5026.60_f64.to_bits())];
 
 /// データの頁の番地と、定数の文字列のクラス。
 #[derive(Clone, Copy)]
@@ -89,6 +97,11 @@ pub(super) fn write(data: &mut Vec<u8>, placed: Placed) -> Written {
             *mode = at(string);
         }
         symbols.push((symbol, at(variable)));
+    }
+    for (symbol, word) in WORDS {
+        let here = data.len();
+        data.extend_from_slice(&word.to_le_bytes());
+        symbols.push((symbol, at(here)));
     }
     Written { symbols, modes }
 }

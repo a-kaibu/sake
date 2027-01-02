@@ -113,6 +113,11 @@ const fn found(address: Option<u32>) -> Answer {
 #[derive(Debug)]
 pub struct GetProcAddress<const CURRENT: bool>;
 
+/// wglGetProcAddress。
+pub type GetCurrentProcAddress = GetProcAddress<true>;
+/// wglGetDefaultProcAddress。
+pub type GetDefaultProcAddress = GetProcAddress<false>;
+
 impl<const CURRENT: bool> Operation for GetProcAddress<CURRENT> {
     type Args = (Va,);
     type State<'a> = Wgl<'a>;

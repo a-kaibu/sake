@@ -1,5 +1,6 @@
 //! 機械全体の様子: 負荷の平均と、`sysinfo` の並びと、`/proc` の `meminfo`・`uptime`・`loadavg`。
 
+pub mod identifier;
 mod usage;
 pub use self::usage::Usage;
 use crate::timens::Shift;

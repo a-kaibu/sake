@@ -27,7 +27,7 @@ pub struct Consoled<'a> {
 
 /// コンソールへの求め方。答えはハンドルの種類との組で決まる。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Asked {
+pub(super) enum Asked {
     /// 画面か入力の入れ物の状態を聞くか変える。
     Screen,
     /// 画面へ書く。
@@ -59,7 +59,7 @@ const fn refusal(object: Option<Object>, asked: Asked) -> Result<WinError, Kerne
 /// # 契約
 /// - 拒む: [`refusal`] の拒むハンドル
 /// - 後: 最後のエラーを [`refusal`] の値にして FALSE @test(every_console_function_refuses_by_kind)
-fn refuse(state: &Consoled<'_>, handle: Handle, asked: Asked) -> Result<Answer, Halt> {
+pub(super) fn refuse(state: &Consoled<'_>, handle: Handle, asked: Asked) -> Result<Answer, Halt> {
     match refusal(state.handles.get(handle), asked) {
         Ok(error) => Ok(Answer::fail(error, FALSE)),
         Err(case) => Err(Halt::Refused(case.into())),

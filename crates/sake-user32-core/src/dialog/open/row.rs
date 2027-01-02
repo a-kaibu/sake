@@ -1,5 +1,6 @@
 //! ダイアログを作る 8 つの関数の、名前で決まること。
 
+use sake_winapi::encoding::Encoding;
 use sake_save::Save;
 
 use crate::dialog::state::Mode;
@@ -38,13 +39,16 @@ impl Row {
         }
     }
 
-    /// W 版か。
+    /// 関数の文字種。
     ///
     /// # 契約
-    /// - 後: 名前が W で終わる関数だけ真 @test(dialog::open::tests::the_name_decides_the_opening)
+    /// - 後: 名前が W で終わる関数だけ W 版 @test(dialog::open::tests::the_name_decides_the_opening)
     #[must_use]
-    pub const fn wide(self) -> bool {
-        matches!(self, Self::BoxW | Self::BoxIndirectW | Self::CreateW | Self::CreateIndirectW)
+    pub const fn encoding(self) -> Encoding {
+        match self {
+            Self::BoxW | Self::BoxIndirectW | Self::CreateW | Self::CreateIndirectW => Encoding::Wide,
+            Self::BoxA | Self::BoxIndirectA | Self::CreateA | Self::CreateIndirectA => Encoding::Ansi,
+        }
     }
 
     /// 関数の名前 (扱わない使い方の報告)。

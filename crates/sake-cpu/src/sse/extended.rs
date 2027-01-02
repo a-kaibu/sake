@@ -210,7 +210,7 @@ impl Extended {
             }
             Extended::SumsOfDifferences(control) => sums_of_differences(operands, control),
             Extended::InsertSingle(control) => insert_single(operands, control),
-            Extended::AesRound { decrypting, last } => aes::round(a, b, decrypting, last),
+            Extended::AesRound(kind) => aes::round(a, b, kind),
             Extended::AesInverseMix => aes::inverse_mix(b),
             Extended::AesKeyAssist(constant) => aes::key_assist(b, constant),
             Extended::CarrylessMultiply(select) => aes::carryless_product(a, b, select),

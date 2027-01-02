@@ -1,5 +1,6 @@
 //! MapDialogRect の性質の試験。
 
+use sake_winapi::encoding::Encoding;
 use core::num::NonZeroU32;
 
 use kome::{InstanceId, ProcessId};
@@ -53,7 +54,7 @@ proptest! {
         let mut windows = Windows::default();
         let mut surfaces = WindowSurfaces::new(Screen::Xga);
         windows.open(&mut surfaces, dialog, NewWindow { atom: 0xC001, thread: thread_of(1), proc_addr: 0, style: 0, ex_style: 0, instance: 0, window: at, client: at, visible: false, text: Wide::default(), life: Life::Alive, family: Family::Top, children: Vec::new() });
-        let modal = Modal { font: 0, units: (across, down), def_id: 0, def_chosen: false, focus: None, ended: None, owner: None, mode: Mode::Modeless, wide: false, idle_told: false };
+        let modal = Modal { font: 0, units: (across, down), def_id: 0, def_chosen: false, focus: None, ended: None, owner: None, mode: Mode::Modeless, encoding: Encoding::Ansi, idle_told: false };
         let process = ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
         let mut memory = sake_ordered::BTreeMap::new();
         let fields = given.map(i32::from);

@@ -4,7 +4,7 @@
 //! 7 から 12 は例外の隠し (並びはフラグと同じ)、13・14 は丸めの方向 (x87 の RC と同じ番号)、15 は FTZ。
 //! 16 から 31 は予約で、立てて書くと #GP。
 
-use sake_isa::{Operands, Fraction};
+use sake_isa::{Fraction, Operands, QuietNan};
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::alu::Update;
@@ -57,7 +57,7 @@ pub fn float(op: Float, size: Size, Operands { a, b }: Operands<u64>, mode: Mode
         Float::Rcp => Ieee::exact(u64::from(ieee::reciprocal(single())), Exceptions::NONE),
         Float::Rsqrt => Ieee::exact(u64::from(ieee::reciprocal_root(single())), Exceptions::NONE),
         Float::Compare(predicate) => {
-            let (order, raised) = ieee::compare(size, Operands { a, b }, predicate.signaling(), mode);
+            let (order, raised) = ieee::compare(size, Operands { a, b }, predicate.quiet(), mode);
             Ieee::exact(if predicate.holds(order) { lane_mask(size) } else { 0 }, raised)
         }
     }
@@ -157,15 +157,15 @@ impl Sse {
         Ok(())
     }
 
-    /// COMISS・COMISD (`signaling`)・UCOMISS・UCOMISD: XMM `a` の最下位の欄と、二つ目のオペランド `b` の最下位の欄を比べたフラグの変更。
+    /// COMISS・COMISD ・UCOMISS・UCOMISD: XMM `a` の最下位の欄と、二つ目のオペランド `b` の最下位の欄を比べたフラグの変更。
     ///
     /// # 契約
     /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後)
     /// - 後: 起きた例外を MXCSR のフラグへ足し、[`Mxcsr::compare_flags`] の更新を返す @test(sse_instructions_match_the_cpu)
     /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
-    #[flux_rs::spec(fn(&mut Self, Size, bool, a: RegBits, u128) -> Result<Update, Exceptions>)]
-    pub fn compare_flags(&mut self, size: Size, signaling: bool, a: RegBits, b: u128) -> Result<Update, Exceptions> {
-        self.mxcsr.compare_flags(size, signaling, Operands { a: self.reg(a), b })
+    #[flux_rs::spec(fn(&mut Self, Size, QuietNan, a: RegBits, u128) -> Result<Update, Exceptions>)]
+    pub fn compare_flags(&mut self, size: Size, quiet: QuietNan, a: RegBits, b: u128) -> Result<Update, Exceptions> {
+        self.mxcsr.compare_flags(size, quiet, Operands { a: self.reg(a), b })
     }
 
     /// CVTSI2SS・CVTSI2SD: XMM `dst` の最下位の欄を、符号付きの 32 ビットの整数 `value` を丸めた値にする。

@@ -5,7 +5,8 @@ use sake_num::{Absent, OrAbsent as _};
 use crate::Refusal;
 use crate::reader::Cut;
 use sake_shader::preprocess::{Naming, Outcome, State, Verdict, Warnings, defined, stopped};
-use crate::lower::{Ask, Failed, Note, Stage, Target, lower};
+use crate::lower::{Ask, Failed, Note, Target, lower};
+use sake_shader::validate::Stage;
 use crate::check;
 
 /// 最適化をしない (D3DCOMPILE_SKIP_OPTIMIZATION)。

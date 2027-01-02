@@ -204,7 +204,7 @@ pub const fn header_prepaint(at: HeaderCanvas) -> [u32; 12] {
 /// - 後: LVIF_TEXT と 80 文字の入れ物 @test(an_empty_text_question_has_room_for_eighty_characters) @test(sake::guests listshow::the_default_host_matches_windows)
 #[must_use]
 pub fn empty_text_bytes(list: &Sender<'_>) -> Vec<u8> {
-    let (code, unit) = if list.unicode { (EMPTY_W, 2) } else { (EMPTY_A, 1) };
+    let (code, unit) = list.encoding.pick((EMPTY_A, 1), (EMPTY_W, 2));
     let words = [list.hwnd, list.id, code, 1, 0, 0, 0, 0, 0, EMPTY_ROOM, 0, 0];
     let mut bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
     bytes.resize(EMPTY_TEXT.saturating_add(sake_num::host_len(EMPTY_ROOM).saturating_mul(unit)), 0);

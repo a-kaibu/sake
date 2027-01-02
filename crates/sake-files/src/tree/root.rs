@@ -11,7 +11,7 @@ impl Tree {
     pub(crate) fn root_of(&self, process: Process) -> Spot {
         match self.roots.get(&process) {
             Some(&root) => root,
-            None => Spot::ROOT,
+            None => self.mounts.top(self.mounts.space_of(process)),
         }
     }
 
@@ -20,10 +20,10 @@ impl Tree {
         self.root_of(self.process)
     }
 
-    /// `process` の根を `root` にする。`None` は始めの根 (プロセスが終わった時も)。前の根を使い終える。
+    /// `process` の根を `root` にする。`None` は名前空間の根 (プロセスが終わった時も)。前の根を使い終える。
     pub(crate) fn root_at(&mut self, process: Process, root: Option<Spot>) -> Answer<Option<NodeId>> {
         let before = match root {
-            Some(root) if root != Spot::ROOT => {
+            Some(root) if root != self.mounts.top(self.mounts.space_of(process)) => {
                 self.hold(root.node);
                 self.roots.insert(process, root)
             }
