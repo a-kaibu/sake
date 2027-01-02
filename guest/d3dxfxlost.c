@@ -297,6 +297,21 @@ static void block_list(void) {
     released();
 }
 
+/* Begin がやめた記録の持つテクスチャ。 */
+static void stopped_recording(void) {
+    UINT passes = 0;
+    if (!created(MORE_EFFECT, sizeof MORE_EFFECT)) {
+        return;
+    }
+    said("BeginParameterBlock", METHOD(effect, 73, EFFECT_PLAIN)(effect));
+    set("t", &pooled[4]);
+    said("Begin", METHOD(effect, 63, BEGIN)(effect, &passes, 1));
+    said("End", METHOD(effect, 67, EFFECT_PLAIN)(effect));
+    lost("lost after stopped recording");
+    released();
+    line("count 4", pooled[4].count);
+}
+
 /* パラメーターブロックの持つテクスチャと、記録中の OnLostDevice。 */
 static void blocks_of(void) {
     D3DXHANDLE block;
@@ -336,6 +351,7 @@ void entry(void) {
     blocks_of();
     block_orders();
     block_list();
+    stopped_recording();
     put("d3dxfxlost: end\r\n");
     ExitProcess(42);
 }
