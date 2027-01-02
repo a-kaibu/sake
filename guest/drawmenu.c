@@ -92,6 +92,17 @@ void entry(void) {
             one(dc, ground, 2, STATES[i], 1, SIZES[j][0], SIZES[j][1]);
         }
     }
+    /* 縦横が違う大きさ: 短い辺を 9・12・13 にして、長い辺を一つずつ延ばす。 */
+    for (i = 0; i < 4; i++) {
+        static const int SHORT[] = {9, 12, 13};
+        int k, longer;
+        for (k = 0; k < 3; k++) {
+            for (longer = SHORT[k] + 1; longer <= 19; longer++) {
+                one(dc, ground, 2, STATES[i], 1, longer, SHORT[k]);
+                one(dc, ground, 2, STATES[i], 1, SHORT[k], longer);
+            }
+        }
+    }
     for (i = 0; i < 8; i++) {
         one(dc, ground, 2, MORE[i], 1, 13, 13);
     }
