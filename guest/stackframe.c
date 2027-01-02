@@ -11,7 +11,9 @@ IMPORT HANDLE WINAPI GetCurrentProcess(void);
 IMPORT HANDLE WINAPI GetCurrentThread(void);
 IMPORT DWORD WINAPI GetLastError(void);
 IMPORT void WINAPI SetLastError(DWORD error);
+#ifdef _WIN64
 IMPORT void WINAPI RtlCaptureContext(void *context);
+#endif
 
 #ifdef _WIN64
 #define MACHINE 0x8664
@@ -31,7 +33,10 @@ static __declspec(align(16)) SIZE_T chain[64];
 /* 0 でなければ ContextRecord を渡さない。 */
 static int bare;
 
-void entry(void);
+/* 鎖の戻り先にする、スタックを使わない関数 (x64 の関数の表に載らない葉)。 */
+static __declspec(noinline) void spot(void) {
+    __asm__ volatile("nop; nop; nop; nop; nop; nop; nop; nop; nop; nop; nop; nop; nop; nop; nop; nop");
+}
 
 static void number(const char *name, DWORD value) {
     put(" ");
@@ -48,9 +53,9 @@ static void word(const char *name, U64 value) {
     if (value >= (SIZE_T)chain && value < (SIZE_T)chain + sizeof chain) {
         put("chain+");
         put_hex((DWORD)(value - (SIZE_T)chain));
-    } else if (value >= (SIZE_T)entry && value < (SIZE_T)entry + 0x10) {
+    } else if (value >= (SIZE_T)spot && value < (SIZE_T)spot + 0x10) {
         put("code+");
-        put_hex((DWORD)(value - (SIZE_T)entry));
+        put_hex((DWORD)(value - (SIZE_T)spot));
     } else {
         put_hex((DWORD)value);
     }
@@ -59,7 +64,10 @@ static void word(const char *name, U64 value) {
 static void walked(const char *label, U64 pc, U64 fp, U64 sp) {
     unsigned i, step;
     for (i = 0; i < sizeof frame; i++) frame[i] = 0;
+#ifdef _WIN64
+    /* 巻き戻しは全てのレジスタを読む。x86 は下の三つだけ。 */
     RtlCaptureContext(context);
+#endif
     *(SIZE_T *)(context + PC) = (SIZE_T)pc;
     *(SIZE_T *)(context + SP) = (SIZE_T)sp;
     *(SIZE_T *)(context + FP) = (SIZE_T)fp;
@@ -104,7 +112,7 @@ static void reset(void) {
 }
 
 #define SLOT(at) ((SIZE_T)&chain[at])
-#define CODE(at) ((SIZE_T)entry + (at))
+#define CODE(at) ((SIZE_T)spot + (at))
 
 void entry(void) {
     out = GetStdHandle((DWORD)-11);

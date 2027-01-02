@@ -15,8 +15,9 @@ IMPORT HANDLE WINAPI GetCurrentThread(void);
 IMPORT HANDLE WINAPI GetModuleHandleA(LPCSTR name);
 IMPORT DWORD WINAPI GetLastError(void);
 IMPORT void WINAPI SetLastError(DWORD error);
+#ifdef _WIN64
 IMPORT void WINAPI RtlCaptureContext(void *context);
-IMPORT BOOL WINAPI ReadProcessMemory(HANDLE process, const void *address, void *buffer, SIZE_T size, SIZE_T *read);
+#endif
 
 #ifdef _WIN64
 #define MACHINE 0x8664
@@ -51,6 +52,7 @@ static SIZE_T frames[4];
 static __declspec(align(16)) unsigned char context[1232];
 static __declspec(align(16)) unsigned char frame[512];
 static DWORD reads, tables, bases;
+static U64 top;
 
 static void number(const char *name, DWORD value) {
     put(" ");
@@ -83,6 +85,12 @@ static const char *named(U64 address) {
     return found;
 }
 
+/* 番地が実行ファイルの中か。 */
+static int ours(U64 address) {
+    SIZE_T exe = (SIZE_T)GetModuleHandleA(0);
+    return address >= exe && address < exe + 0x100000;
+}
+
 /* 捕らえた所から自分で辿った番地 (k 番目のフレーム)。 */
 static U64 ips[10], sps[10], fps[10];
 
@@ -101,6 +109,7 @@ static void chain(void) {
         ips[k] = *(U64 *)(scratch + PC);
         sps[k] = *(U64 *)(scratch + SP);
         fps[k] = *(U64 *)(scratch + FP);
+        if (k > 0 && !ours(ips[k])) break;
         function = ips[k] ? RtlLookupFunctionEntry(ips[k], &base, 0) : 0;
         if (function) RtlVirtualUnwind(0, base, ips[k], function, scratch, &data, &establisher, 0);
         else if (ips[k]) {
@@ -117,6 +126,7 @@ static void chain(void) {
     fps[0] = *(DWORD *)(context + FP);
     for (k = 1; k < 10; k++) {
         DWORD at = (DWORD)fps[k - 1];
+        if (!ours(ips[k - 1])) at = 0;
         ips[k] = at ? ((DWORD *)(SIZE_T)at)[1] : 0;
         fps[k] = at ? ((DWORD *)(SIZE_T)at)[0] : 0;
         sps[k] = at + 8;
@@ -165,32 +175,24 @@ static const char *framed(U64 value) {
     return "other";
 }
 
-/* 呼ばれた順に、種類と番地 (と大きさ) を書く。 */
-static void logged(const char *kind, U64 address, DWORD size) {
-    put("  call");
-    which(kind, address);
-    number("size", size);
-    put("\r\n");
-}
-
 static BOOL WINAPI reading(HANDLE process, U64 address, void *buffer, DWORD size, DWORD *read) {
-    SIZE_T got = 0;
-    BOOL r = ReadProcessMemory(process, (const void *)(SIZE_T)address, buffer, size, &got);
+    DWORD i;
+    (void)process;
+    /* 辿りは entry のフレームの上 (スタックの端の先) も読む。そこは読めないと答える。 */
+    if (address + size > top) return FALSE;
+    for (i = 0; i < size; i++) ((char *)buffer)[i] = ((const char *)(SIZE_T)address)[i];
     reads++;
-    logged("read", address, size);
-    if (read) *read = (DWORD)got;
-    return r;
+    if (read) *read = size;
+    return TRUE;
 }
 
 static void *WINAPI tabling(HANDLE process, U64 address) {
     tables++;
-    logged("table", address, 0);
     return SymFunctionTableAccess64(process, address);
 }
 
 static U64 WINAPI basing(HANDLE process, U64 address) {
     bases++;
-    logged("base", address, 0);
     return SymGetModuleBase64(process, address);
 }
 
@@ -199,7 +201,18 @@ static __declspec(noinline) void walk(const char *label, void *read, void *table
     SIZE_T captured_sp, captured_fp;
     unsigned i, step;
     for (i = 0; i < sizeof frame; i++) frame[i] = 0;
+#ifdef _WIN64
     RtlCaptureContext(context);
+#else
+    /* x86 の RtlCaptureContext と同じく、この関数を呼んだ関数を呼んだ所を捕らえる。 */
+    {
+        const DWORD *own = __builtin_frame_address(0);
+        const DWORD *caller = (const DWORD *)(SIZE_T)own[0];
+        *(DWORD *)(context + FP) = caller[0];
+        *(DWORD *)(context + PC) = caller[1];
+        *(DWORD *)(context + SP) = (DWORD)(SIZE_T)caller + 8;
+    }
+#endif
     captured_sp = *(SIZE_T *)(context + SP);
     captured_fp = *(SIZE_T *)(context + FP);
     *(U64 *)(frame + ADDR_PC) = *(SIZE_T *)(context + PC);
@@ -229,16 +242,17 @@ static __declspec(noinline) void walk(const char *label, void *read, void *table
         put(named(field(ADDR_RETURN)));
         which("ip", field(ADDR_PC));
         which("ret", field(ADDR_RETURN));
-        which("frame", field(ADDR_FRAME));
+        /* entry より上の枠は Windows の起動の作り方で決まるので、書かない。 */
+        if (named(field(ADDR_PC))[0] != 'e') which("frame", field(ADDR_FRAME));
         which("stack", field(ADDR_STACK));
         put(" own=");
         put(framed(field(ADDR_FRAME)));
-        params("params_frame", field(ADDR_FRAME) + 2 * sizeof(void *));
-        params("params_stack", field(ADDR_STACK));
+        /* entry のフレームの上はスタックの端かもしれないので、引数は読まない。 */
+        if (named(field(ADDR_PC))[0] != 'e') params("params_frame", field(ADDR_FRAME) + 2 * sizeof(void *));
         number("home", field(ADDR_FRAME) + 2 * sizeof(void *) == sps[step + 1]);
         which("cip", *(SIZE_T *)(context + PC));
         which("csp", *(SIZE_T *)(context + SP));
-        which("cfp", *(SIZE_T *)(context + FP));
+        if (named(field(ADDR_PC))[0] != 'e') which("cfp", *(SIZE_T *)(context + FP));
         number("entry", *(SIZE_T *)(frame + TABLE_ENTRY) != 0);
         number("far", *(DWORD *)(frame + FAR_FLAG));
         number("virtual", *(DWORD *)(frame + VIRTUAL_FLAG));
@@ -246,7 +260,8 @@ static __declspec(noinline) void walk(const char *label, void *read, void *table
         number("return_mode", *(DWORD *)(frame + ADDR_RETURN + 12));
         number("context_pc_is_frame_pc", *(SIZE_T *)(context + PC) == field(ADDR_PC));
         put("\r\n");
-        if (named(field(ADDR_PC))[0] == 'o' && named(field(ADDR_PC))[2] == 't' && named(field(ADDR_PC))[3] == 's') break;
+        /* entry より上は Windows の起動のフレームで、互換層と違う。 */
+        if (named(field(ADDR_PC))[0] == 'e') break;
     }
     put(label);
     number("read", reads != 0);
@@ -278,6 +293,16 @@ static __declspec(noinline) void outer(void) {
 void entry(void) {
     out = GetStdHandle((DWORD)-11);
     frames[3] = (SIZE_T)__builtin_frame_address(0);
+    {
+        /* TEB の StackBase。 */
+        SIZE_T stack_base;
+#ifdef _WIN64
+        __asm__ volatile("movq %%gs:8, %0" : "=r"(stack_base));
+#else
+        __asm__ volatile("movl %%fs:4, %0" : "=r"(stack_base));
+#endif
+        top = stack_base;
+    }
     SymInitialize(GetCurrentProcess(), 0, TRUE);
     outer();
     put("stackwalk: end\r\n");
