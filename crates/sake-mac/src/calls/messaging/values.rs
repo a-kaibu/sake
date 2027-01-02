@@ -1,4 +1,4 @@
-//! `NSDictionary` と `NSAttributedString` の中身。オブジェクトはゲストのヒープに置き、中身はここが持つ。
+//! `NSArray`・`NSDictionary`・`NSAttributedString` の中身。オブジェクトはゲストのヒープに置き、中身はここが持つ。
 
 use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
@@ -8,32 +8,61 @@ use sake_mac_core::objc::objects::Objects;
 use sake_num::len64;
 use sake_ordered::BTreeMap;
 use sake_process::input::Input;
+use std::collections::VecDeque;
 use sake_x64::{Cpu, Reg};
 
 use super::{Messaging, unhandled};
 use crate::calls::{Service, Stop};
 use crate::end;
 
+/// 辞書の一組。鍵は文字列で、中身で比べる。
+#[derive(Clone, Debug)]
+pub(super) struct Entry {
+    pub(super) key: u64,
+    pub(super) units: Vec<u16>,
+    pub(super) value: u64,
+}
+
 /// 一つの値の中身。持っているオブジェクトは、値を手放すときに手放す。
 #[derive(Clone, Debug)]
-enum Held {
+pub(super) enum Held {
+    /// 並び。
+    Array(Vec<u64>),
     /// 鍵と値の組。
-    Dictionary(Vec<[u64; 2]>),
+    Dictionary(Vec<Entry>),
     /// 文字と属性の辞書 (無ければ 0)。
     Attributed { units: Vec<u16>, attributes: u64 },
 }
 
 /// 作った値。番地はオブジェクトの番地。
 #[derive(Clone, Debug, Default)]
-pub(super) struct Values(BTreeMap<u64, Held>);
+pub(super) struct Values {
+    pub(super) held: BTreeMap<u64, Held>,
+    /// 中身から外して、まだ手放していないオブジェクト。外した順。
+    pub(super) dropped: VecDeque<u64>,
+}
 
 impl Values {
+    /// 配列 `at` の中身。
+    pub(super) fn array(&self, at: u64) -> Option<&[u64]> {
+        match self.held.get(&at) {
+            Some(Held::Array(objects)) => Some(objects),
+            Some(Held::Dictionary(_) | Held::Attributed { .. }) | None => None,
+        }
+    }
+
     /// 手放すオブジェクト `at` の中身を捨て、持っていたオブジェクトを手放す。
     pub(super) fn forget(&mut self, at: u64, objects: &mut Objects) {
-        match self.0.remove(&at) {
-            Some(Held::Dictionary(pairs)) => {
-                for held in pairs.into_iter().flatten() {
-                    objects.autorelease(held);
+        match self.held.remove(&at) {
+            Some(Held::Array(held)) => {
+                for object in held {
+                    objects.autorelease(object);
+                }
+            }
+            Some(Held::Dictionary(entries)) => {
+                for entry in entries {
+                    objects.autorelease(entry.key);
+                    objects.autorelease(entry.value);
                 }
             }
             Some(Held::Attributed { attributes, .. }) if attributes != 0 => objects.autorelease(attributes),
@@ -55,26 +84,15 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     pub(super) fn value_call(&mut self, messaging: &mut Messaging, cpu: &mut Cpu, method: Value) -> Result<(), Stop> {
         let (this, first, second) = (cpu.reg(Reg::Rdi), cpu.reg(Reg::Rdx), cpu.reg(Reg::R10));
         let answer = match method {
-            Value::DictionaryWithObject => {
-                // (nil の値と鍵は例外になる。扱わない)
-                if first == 0 || second == 0 {
-                    return Err(argument());
-                }
-                let at = self.autoreleased(messaging, this, &[])?;
-                messaging.objects.retain(first);
-                messaging.objects.retain(second);
-                messaging.values.0.insert(at, Held::Dictionary(vec![[second, first]]));
-                at
-            }
             Value::InitAttributed => {
-                if first == 0 || (second != 0 && !matches!(messaging.values.0.get(&second), Some(Held::Dictionary(_)))) {
+                if first == 0 || (second != 0 && !matches!(messaging.values.held.get(&second), Some(Held::Dictionary(_)))) {
                     return Err(argument());
                 }
                 let units = self.units(messaging, first)?;
                 if second != 0 {
                     messaging.objects.retain(second);
                 }
-                messaging.values.0.insert(this, Held::Attributed { units, attributes: second });
+                messaging.values.held.insert(this, Held::Attributed { units, attributes: second });
                 this
             }
             Value::AttributedString => {
@@ -89,9 +107,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     /// 属性つきの文字列 `at` の文字。
     pub(super) fn attributed(messaging: &Messaging, at: u64) -> Result<&[u16], Stop> {
-        match messaging.values.0.get(&at) {
+        match messaging.values.held.get(&at) {
             Some(Held::Attributed { units, .. }) => Ok(units),
-            Some(Held::Dictionary(_)) | None => Err(receiver()),
+            Some(Held::Dictionary(_) | Held::Array(_)) | None => Err(receiver()),
         }
     }
 }

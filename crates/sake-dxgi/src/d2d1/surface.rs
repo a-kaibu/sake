@@ -9,6 +9,7 @@ use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
+use sake_d2d1_core::paints::Painting as _;
 use sake_d2d1_core::surface::CANNOT_DRAW;
 use sake_d2d1_core::surfaces::{Found, Replied, Surfaces, Surfacing, Wanting};
 use sake_d3d11_core::lives::Id;
@@ -73,34 +74,42 @@ fn make(ctx: &mut Ctx<'_, '_, D2d1>, maker: u32, held: Shared, retain: bool) -> 
     create(ctx, API, Object::Owned(device, Thing::Shared(held)))
 }
 
-/// 描画先 `this` が、ビットマップかブラシ `used` を使うのに面の画素を読むか。
+/// 描画先 `this` が、ビットマップかブラシかエフェクトの出力 `used` を使うのに面の画素を読むか。
 ///
 /// # 契約
-/// - 拒む: CANNOT_DRAW の面のビットマップと、描く先と同じ面のビットマップは `SurfacePixels`
-/// - 後: 面のビットマップなら `true` @test(sake::guests d2doff::the_default_host_matches_windows)
+/// - 拒む: CANNOT_DRAW の面のビットマップと、描く先と同じ面のもの (`SurfacePixels`)
+/// - 後: 読むものがあるか @test(sake::guests d2doff::the_default_host_matches_windows) @test(sake::guests d2doffeffect::the_default_host_matches_windows)
 pub(super) fn readable(dll: &D2d1, this: u32, used: u32) -> Result<bool, D2d1Case> {
-    let bitmap = sampled(dll, used);
-    let Some(held) = shared(dll, bitmap) else { return Ok(false) };
-    let bound = match owned(dll, this)?.1 {
-        Thing::Target(target) => target.place.bitmap(),
-        Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Layer(_) | Thing::List(_) | Thing::Effect(_) => None,
-    };
-    // 描く先そのものは、描く方法が誤りを覚える。
-    if bound == Some(bitmap) {
-        return Ok(false);
+    let mut read = false;
+    for bitmap in sampled(dll, used) {
+        let Some(held) = shared(dll, bitmap) else { continue };
+        let bound = match owned(dll, this)?.1 {
+            Thing::Target(target) => target.place.bitmap(),
+            Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Layer(_) | Thing::List(_) | Thing::Effect(_) => None,
+        };
+        // 描く先そのものは、描く方法が誤りを覚える。
+        if bound == Some(bitmap) {
+            continue;
+        }
+        let target = bound.and_then(|at| shared(dll, at));
+        if held.options & CANNOT_DRAW != 0 || target.is_some_and(|target| target.surface == held.surface) {
+            return Err(D2d1Case::SurfacePixels);
+        }
+        read = true;
     }
-    let target = bound.and_then(|at| shared(dll, at));
-    if held.options & CANNOT_DRAW != 0 || target.is_some_and(|target| target.surface == held.surface) {
-        return Err(D2d1Case::SurfacePixels);
-    }
-    Ok(true)
+    Ok(read)
 }
 
-/// `used` がビットマップのブラシならそのビットマップ、他は `used` のまま。
-fn sampled(dll: &D2d1, used: u32) -> u32 {
+/// `used` を使う時に画素を引くビットマップ。ビットマップのブラシはそのビットマップ、エフェクトの出力は入力、他は `used` のまま。
+/// 無い所は 0。
+fn sampled(dll: &D2d1, used: u32) -> [u32; 2] {
+    if let Some(effect) = dll.output(used) {
+        let (first, second) = effect.inputs();
+        return [first, second];
+    }
     match owned(dll, used) {
-        Ok((_, Thing::BitmapBrush(brush))) => brush.bitmap,
-        _ => used,
+        Ok((_, Thing::BitmapBrush(brush))) => [brush.bitmap, 0],
+        _ => [used, 0],
     }
 }
 
@@ -112,18 +121,19 @@ fn shared(dll: &D2d1, at: u32) -> Option<Shared> {
     }
 }
 
-/// `used` の面のビットマップの今の画素を、描く源として持つ。
+/// `used` が引く面のビットマップの今の画素を、描く源として持つ。
 ///
 /// # 契約
 /// - 拒む: 画素を持てない大きさか、面を読めなければ `End`
-/// - 後: [`super::bitmap::drawn_from`] が面の画素を返す @test(sake::guests d2doff::the_default_host_matches_windows)
+/// - 後: [`super::bitmap::drawn_from`] が面の画素を返す @test(sake::guests d2doffeffect::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, u32) -> Result<(), End>)]
 fn snapshot(ctx: &mut Ctx<'_, '_, D2d1>, used: u32) -> Result<(), End> {
-    let bitmap = sampled(ctx.dll(), used);
-    let held = shared(ctx.dll(), bitmap).ok_or_else(|| stranger(API))?;
-    let mut image = Image::new(held.pixels, held.format).ok_or(unsupported(API, D2d1Case::HugeImage))?;
-    needs::load_pixels(ctx, held.surface, &mut image)?;
-    ctx.dll_mut().snapshot = Some((bitmap, Bitmap::plain(image, held.dots)));
+    for bitmap in sampled(ctx.dll(), used) {
+        let Some(held) = shared(ctx.dll(), bitmap) else { continue };
+        let mut image = Image::new(held.pixels, held.format).ok_or(unsupported(API, D2d1Case::HugeImage))?;
+        needs::load_pixels(ctx, held.surface, &mut image)?;
+        ctx.dll_mut().snapshot.push((bitmap, Bitmap::plain(image, held.dots)));
+    }
     Ok(())
 }
 

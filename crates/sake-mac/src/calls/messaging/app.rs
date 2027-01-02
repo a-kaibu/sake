@@ -89,8 +89,6 @@ pub(super) struct App {
     delegate: u64,
     lifecycle: Lifecycle,
     screen: Screen,
-    /// `NSArray` の番地から、中のオブジェクト。
-    arrays: BTreeMap<u64, Vec<u64>>,
     /// 作ったフォントのオブジェクト。同じフォントは同じオブジェクトで、手放さない。
     fonts: BTreeMap<Font, u64>,
     /// `NSColor` の番地から色。`None` は欄の初めの文字の色で、成分は測っていない。
@@ -154,7 +152,7 @@ const fn argument() -> Stop {
 
 impl App {
     pub(super) fn new(page: &AppKit) -> Self {
-        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), fonts: BTreeMap::new(), colors: BTreeMap::new(), named_colors: BTreeMap::new(), text_color: None, main_screen: None, interactive: false, pressed: VecDeque::new(), timers: Timers::default(), firing: None, alerts: BTreeMap::new(), answering: None, dropping: None, notifying: Notifying::default(), pumping: Pumping::default(), painting: Painting::default(), filings: Filings::default(), loading: Vec::new() }
+        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), fonts: BTreeMap::new(), colors: BTreeMap::new(), named_colors: BTreeMap::new(), text_color: None, main_screen: None, interactive: false, pressed: VecDeque::new(), timers: Timers::default(), firing: None, alerts: BTreeMap::new(), answering: None, dropping: None, notifying: Notifying::default(), pumping: Pumping::default(), painting: Painting::default(), filings: Filings::default(), loading: Vec::new() }
     }
 
     /// 画面を操作する呼ぶ側がいることにする。

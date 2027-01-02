@@ -1,0 +1,18 @@
+empty 0 [ ] first (nil) last (nil)
+inserted 5 [ a b c d e ] first a last e
+replaced 6 [ A B c d e f ] first A last f
+removed 4 [ A B d e ] first A last e
+cleared 0 [ ] first (nil) last (nil)
+one 1 [ x ] first x last x
+made 0 [ ] first (nil) last (nil)
+empty 0 a (nil) b (nil) c (nil)
+set 3 a 1 b 2 c 3
+replaced 3 a 4 b 2 c 3
+removed 2 a 4 b (nil) c 3
+unset 1 a 4 b (nil) c (nil)
+cleared 0 a (nil) b (nil) c (nil)
+one 1 a (nil) b 5 c (nil)
+holding
+released by us
+noted dealloc
+removed from the array

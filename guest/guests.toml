@@ -1158,6 +1158,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipsts"
+about = "GdipSaveImageToStream の BMP"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -10000,6 +10006,11 @@ about = "Direct3D 7 の HAL の装置の明るさとアルファだけのテク�
 golden = true
 
 [[guest]]
+name = "d3d7halkey"
+about = "Direct3D 7 の HAL の装置のカラーキーを付けたテクスチャの描画を確かめるゲスト (`guest/d3d7halkey.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d7haltri"
 about = "Direct3D 7 の HAL の装置の三角形・線・点の描画を確かめるゲスト (`guest/d3d7haltri.c`)。"
 golden = true
@@ -11043,6 +11054,12 @@ exit = 42
 [[guest]]
 name = "d2doffbrush"
 about = "Direct2D の TARGET のビットマップのブラシで塗るゲスト (`guest/d2doffbrush.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2doffeffect"
+about = "Direct2D の TARGET のビットマップをエフェクトの入力にするゲスト (`guest/d2doffeffect.c`)。"
 golden = true
 exit = 42
 

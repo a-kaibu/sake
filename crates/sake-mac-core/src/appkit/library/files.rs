@@ -16,18 +16,12 @@ pub(super) struct Tables {
     pub(super) url: Methods,
     /// `NSURL` のクラスメソッド。
     pub(super) url_class: Methods,
-    /// `NSArray` に足すメソッド。
-    pub(super) array: Methods,
-    /// `NSArray` のクラスメソッド。
-    pub(super) array_class: Methods,
     /// `NSSearchPathForDirectoriesInDomains` の番地。
     pub(super) search: u64,
 }
 
 /// 表を作る。
 pub(super) fn tables(assembly: &mut Assembly) -> Tables {
-    // `+arrayWithObjects:` の 2 番目の可変長引数は RCX。残りは R8・R9・スタック
-    let made = assembly.ask_with_fourth(Method::Files(FileMethod::ArrayWithObjects));
     // C の関数の 3 番目の引数は RDX、2 番目は RSI、1 番目は RDI で、syscall が壊すものは無い
     let search = assembly.ask(Method::Files(FileMethod::SearchPaths));
     let run = assembly.looping(Method::Files(FileMethod::RunModal), Sending::Modal);
@@ -55,9 +49,7 @@ pub(super) fn tables(assembly: &mut Assembly) -> Tables {
     let open_class = methods([(b"openPanel", ask(FileMethod::OpenPanel))]);
     let url = methods([(b"path", ask(FileMethod::Path))]);
     let url_class = methods([(b"fileURLWithPath:", ask(FileMethod::FileUrl))]);
-    let array = methods([(b"firstObject", ask(FileMethod::FirstObject))]);
-    let array_class = methods([(b"arrayWithObjects:", made)]);
-    Tables { save, save_class, open, open_class, url, url_class, array, array_class, search }
+    Tables { save, save_class, open, open_class, url, url_class, search }
 }
 
 /// パネルと道のメソッド。
@@ -101,10 +93,6 @@ pub enum FileMethod {
     Path,
     /// `+[NSURL fileURLWithPath:]`
     FileUrl,
-    /// `-[NSArray firstObject]`
-    FirstObject,
-    /// `+[NSArray arrayWithObjects:]`
-    ArrayWithObjects,
     /// `NSSearchPathForDirectoriesInDomains`
     SearchPaths,
 }

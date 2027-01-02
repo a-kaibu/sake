@@ -7,8 +7,11 @@
 //! - 書けたら Ok。
 //! - BMP の符号化器を使った呼び出しの最後のエラーは、プロセスで初めてなら ERROR_ENVVAR_NOT_FOUND、他は 0。
 
+pub mod stream;
+
 use sake_core::end::Broken;
 use sake_gdiplus_rules::pixel::bmp::{self, Heading, Row, Rows, Saving};
+use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdiplus_rules::status::Status;
 use sake_kernel32_core::handles::FileKey;
 use sake_save::Save;
@@ -25,7 +28,7 @@ use crate::image::sole::place;
 use crate::objects::{answer, refused};
 
 /// BMP の符号化器の CLSID。
-const BMP: [u8; 16] = encoder(0);
+pub(super) const BMP: [u8; 16] = encoder(0);
 /// BMP の他の、GDI+ が持つ符号化器 (JPEG・GIF・TIFF・PNG) の CLSID。
 const OTHERS: [[u8; 16]; 4] = [encoder(1), encoder(2), encoder(5), encoder(6)];
 
@@ -99,7 +102,7 @@ pub enum Pending {
 }
 
 /// BMP の符号化器を使った呼び出しの、状態 `status` の答え。`first` はプロセスで初めての使用。
-const fn encoded(status: Status, first: bool) -> Answer {
+pub(super) const fn encoded(status: Status, first: bool) -> Answer {
     let mut told = answer(status);
     told.error = Some(if first { WinError::ENVVAR_NOT_FOUND } else { WinError::SUCCESS });
     told
@@ -111,7 +114,7 @@ const fn given(status: Status, first: bool) -> Answer {
 }
 
 /// 絵 `image` の画素を `plane` の行の順に下から並べたファイルの中身。
-fn file_of(state: &mut State<'_>, image: u32) -> Result<Vec<u8>, Halt> {
+pub(super) fn file_of(state: &mut State<'_>, image: u32) -> Result<Vec<u8>, Halt> {
     let dpi = match resolution_of(state.images, state.sheets, image)? {
         Ok(resolution) => resolution.dots(),
         Err(_) => return Err(Halt::Broken(lost())),
@@ -138,19 +141,36 @@ fn file_of(state: &mut State<'_>, image: u32) -> Result<Vec<u8>, Halt> {
     Ok(file)
 }
 
-/// 読むだけの確かめをして、ファイルを作る頼みを出す。
-fn start(state: &mut State<'_>, (image, name, id, params): (GpImage, Va, Va, Va)) -> Result<Step<SaveAsk, Pending>, Halt> {
-    if let Some(status) = refused(state.running, &[Va::new(image.0), name, id]) {
-        return Ok(Step::Done(answer(status)));
+/// 保存する絵の形式と幅と、指定された符号化器。
+pub(super) struct Source {
+    pub(super) format: PixelFormat,
+    pub(super) width: u32,
+    pub(super) encoder: Vec<u8>,
+}
+
+/// ファイルと流れへの保存に共通の確かめ。起きていなければ GdiplusNotInitialized、NULL があれば InvalidParameter。BMP の他の GDI+ の
+/// 符号化器は `UnmeasuredSave`。
+pub(super) fn source(state: &mut State<'_>, image: GpImage, place: Va, id: Va) -> Result<Result<Source, Answer>, Halt> {
+    if let Some(status) = refused(state.running, &[Va::new(image.0), place, id]) {
+        return Ok(Err(answer(status)));
     }
     let (format, width) = match keyed(state.images, state.sheets, image.0)? {
         Ok((_, sheet)) => (sheet.plane.format, sheet.plane.width),
-        Err(status) => return Ok(Step::Done(answer(status))),
+        Err(status) => return Ok(Err(answer(status))),
     };
-    let chosen = state.guest.read_vec(id, 16)?;
-    if OTHERS.iter().any(|other| chosen == other) {
+    let encoder = state.guest.read_vec(id, 16)?;
+    if OTHERS.iter().any(|other| encoder == other) {
         return Err(Halt::Refused(GdiplusCase::UnmeasuredSave.into()));
     }
+    Ok(Ok(Source { format, width, encoder }))
+}
+
+/// 読むだけの確かめをして、ファイルを作る頼みを出す。
+fn start(state: &mut State<'_>, (image, name, id, params): (GpImage, Va, Va, Va)) -> Result<Step<SaveAsk, Pending>, Halt> {
+    let Source { format, width, encoder: chosen } = match source(state, image, name, id)? {
+        Ok(found) => found,
+        Err(told) => return Ok(Step::Done(told)),
+    };
     let count = if params.get() == 0 { None } else { Some(state.guest.words::<1>(params)?) };
     let then = if chosen != BMP {
         Then::Give(Status::FileNotFound)

@@ -92,9 +92,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                     return Err(receiver());
                 }
                 let below = app(messaging)?.screen.views.get(&this).map(|view| view.subviews.clone()).ok_or_else(receiver)?;
-                let at = self.instance(messaging, Class::Array)?;
-                app(messaging)?.arrays.insert(at, below);
-                Ok(at)
+                self.array(messaging, below)
             }
             View::SetStringValue => {
                 let units = self.units(messaging, value)?;
