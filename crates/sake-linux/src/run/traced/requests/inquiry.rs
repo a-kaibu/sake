@@ -130,7 +130,11 @@ impl<M: Machine> Processes<M> {
         let called = match asking.stop {
             Stop::Entry if marked => Called::Entry { number: debuggee.number(), arguments: debuggee.arguments() },
             Stop::Exit if marked => Called::Exit { value: debuggee.result() },
-            Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) | Stop::Happened(..) => Called::None,
+            // (seccomp の知らせは、印を頼んでいなくても様子を答える)
+            Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) | Stop::Happened(..) => match asking.stop.filtered() {
+                Some(data) => Called::Seccomp { number: debuggee.number(), arguments: debuggee.arguments(), data },
+                None => Called::None,
+            },
         };
         let bytes = described(Place { architecture: debuggee.layout().architecture(), instruction: debuggee.pointer(), stack: debuggee.stack() }, called);
         let room = match usize::try_from(asking.address) {
