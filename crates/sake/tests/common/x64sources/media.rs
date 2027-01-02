@@ -41,4 +41,6 @@ const X64_MEDIA_SOURCES: &[&str] = &[
     include_str!("../../../../../guest/wasapiclient3.c"),
     include_str!("../../../../../guest/wasapiconvert.c"),
     include_str!("../../../../../guest/x64wasapiwidth.c"),
+    include_str!("../../../../../guest/wasapivolume.c"),
+    include_str!("../../../../../guest/wasapinotify.c"),
 ];

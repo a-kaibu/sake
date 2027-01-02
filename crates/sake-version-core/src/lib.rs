@@ -20,8 +20,7 @@ sake_core::cases! {
     /// version の、扱わない使い方。
     VersionCase {
         BrokenVersionInfo = "壊れた版の情報",
-        BufferSizeMismatch = "資源より大きく全ての大きさと違う入れ物",
-        TruncatingBuffer = "64 バイトより大きく資源より小さい入れ物か、W 版の資源より小さい入れ物 (Windows は木を縮めて成功する。縮め方は測っていない)",
+        NoFixedInfo = "根に固定情報の無い版の情報を、全ての大きさより小さい入れ物へ読む (Windows で測っていない)",
         BufferWithoutFe2x = "印 FE2X の無い入れ物",
         EmptyOrNonAsciiValue = "空か ASCII でない文字の値",
         InvalidName = "誤りのある名前",

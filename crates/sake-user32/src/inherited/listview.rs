@@ -211,7 +211,7 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
             let view = state_of(ctx.dll_mut(), hwnd)?.view(height);
             Ok(Reply::Return(if message.0 == LVM_GETTOPINDEX { view.top } else { view.page }))
         }
-        LVM_ENSUREVISIBLE => ensure_visible(ctx, hwnd, wparam.0),
+        LVM_ENSUREVISIBLE => ensure_visible(ctx, hwnd, (wparam.0, holder.visible)),
         LVM_GETITEMRECT => item_rect(ctx, hwnd, wparam.0, lparam.0),
         LVM_HITTEST => hit_test(ctx, hwnd, lparam.0),
         LVM_GETSTRINGWIDTHA => string_width(ctx, hwnd, lparam.0),
@@ -228,6 +228,9 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
         WM_CHAR => typed(ctx, hwnd, wparam.0),
         LVM_INSERTCOLUMNA => insert_column(ctx, hwnd, wparam.0, (lparam.0, Encoding::Ansi)),
         LVM_INSERTCOLUMNW => insert_column(ctx, hwnd, wparam.0, (lparam.0, Encoding::Wide)),
+        LVM_GETCOLUMNA => columns::get(ctx, hwnd, wparam.0, (lparam.0, Encoding::Ansi)),
+        LVM_GETCOLUMNW => columns::get(ctx, hwnd, wparam.0, (lparam.0, Encoding::Wide)),
+        LVM_DELETECOLUMN => columns::delete(ctx, hwnd, wparam.0),
         LVM_INSERTITEMA => insert(ctx, hwnd, (lparam.0, Encoding::Ansi)),
         LVM_INSERTITEMW => insert(ctx, hwnd, (lparam.0, Encoding::Wide)),
         LVM_SETITEMA => set_item(ctx, hwnd, (lparam.0, Encoding::Ansi)),

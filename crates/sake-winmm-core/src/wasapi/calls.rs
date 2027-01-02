@@ -1,9 +1,11 @@
 //! 音の終端の COM の関数: IUnknown と終端の列挙。区画の確保・後片付け・ゲストのヒープは呼ぶ側に頼む。
 
 pub mod control;
+pub mod endpoint;
 pub mod enumeration;
 pub mod events;
 pub mod formats;
+pub mod listeners;
 pub mod pending;
 pub mod prepare;
 pub mod properties;
@@ -20,6 +22,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::WordOut;
+use sake_winapi::invoke::Invoke;
 use sake_winapi::step::{Ask, Halt, refuse_fault};
 
 use super::audio::Audio;
@@ -121,6 +124,12 @@ pub enum Wanting {
     },
     /// 知らせのスレッドを起こす。
     Wake(ObjectId),
+    /// ゲストの関数を呼ぶ (通知の相手の AddRef・Release)。
+    Call(Invoke),
+    /// 音量の通知のスレッドを作る。
+    Notifier,
+    /// ホストへ、全ての流れに掛ける左右の振幅の倍率 (f32 のビット) を伝える。
+    Loudness([u32; 2]),
     /// クライアント `client` の流れから装置が取ったフレームをホストへ渡す。
     Play {
         /// クライアント。

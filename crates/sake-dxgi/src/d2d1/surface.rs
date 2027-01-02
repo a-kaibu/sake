@@ -145,7 +145,13 @@ impl Carry<D2d1> for Wanting {
                 let found = needs::surface(ctx, API, ComObject(surface), source)?;
                 Replied::Found(Found { id: found.id, pixels: found.pixels, format: found.format, bind: found.bind })
             }
-            Self::Own { source, pixels, format } => Replied::Surface(needs::own_surface(ctx, API, source, pixels, format)?),
+            Self::Own { source, pixels, format, seed } => {
+                let surface = needs::own_surface(ctx, API, source, pixels, format)?;
+                if let Some(image) = seed {
+                    needs::store_pixels(ctx, surface, &image)?;
+                }
+                Replied::Surface(surface)
+            }
             Self::Make { maker, held, retain } => Replied::Word(make(ctx, maker, held, retain)?),
             Self::Snapshot(bitmap) => {
                 snapshot(ctx, bitmap)?;

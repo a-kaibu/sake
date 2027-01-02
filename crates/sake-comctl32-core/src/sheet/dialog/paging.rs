@@ -125,7 +125,7 @@ pub(super) fn create_page(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32, addre
     call(Export::CreateDialog { wide: sheet.wide }, vec![instance, address, hwnd, proc, sheet.page], next)
 }
 
-/// シート `sheet` の全てのページ (まだウィンドウは無い)。
+/// シート `sheet` の全てのページ (まだウィンドウは無い)。作れず除いた始めのページは含まず、そのハンドルは解いてあるので引かない。
 ///
 /// # 契約
 /// - 拒む: 読めない配列と、知らないページのハンドル
@@ -133,13 +133,19 @@ pub(super) fn create_page(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32, addre
 pub(super) fn slots(state: &mut Sheets<'_>, sheet: Sheet) -> Result<Vec<Slot>, sake_winapi::step::Halt> {
     // ページが一つのシートは始めのページの写しだけを持てばよい。
     let copies = if sheet.pages == 1 {
-        vec![sheet.page]
+        vec![(0, sheet.page)]
     } else {
-        let found = handles(&mut state.guest, sheet.list, sheet.pages)?;
-        found.into_iter().map(|handle| copy_of(state.pages, handle)).collect::<Result<_, _>>()?
+        let listed = handles(&mut state.guest, sheet.list, sheet.pages)?;
+        let mut copies = Vec::new();
+        for (index, handle) in (0_u32..).zip(listed) {
+            if sheet.dropped != Some(index) {
+                copies.push((index, copy_of(state.pages, handle)?));
+            }
+        }
+        copies
     };
     let mut pages = Vec::new();
-    for (index, copy) in (0_u32..).zip(copies) {
+    for (index, copy) in copies {
         let [template, copied] = found(state, sheet.templates, index)?;
         pages.push(Slot { copy, window: 0, template, copied: copied != 0, changed: false, placed: false });
     }

@@ -12,6 +12,8 @@ use crate::win::cases::Kernel32Case;
 use crate::win::env::Env;
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Handles, Object};
+use crate::win::kernel32::child::shell::Outcome;
+use crate::win::step::{Guest, ended};
 use crate::win::{Core, Windows, modules, state};
 
 impl Windows {
@@ -113,7 +115,7 @@ impl Windows {
         let mut error = WinError::SUCCESS;
         let value = match launch.answer {
             crate::win::kernel32::child::Answer::Exec => crate::win::kernel32::child::EXEC_STARTED,
-            crate::win::kernel32::child::Answer::Instance | crate::win::kernel32::child::Answer::InstanceWide => crate::win::kernel32::child::shell::STARTED_INSTANCE,
+            crate::win::kernel32::child::Answer::Instance | crate::win::kernel32::child::Answer::InstanceWide => Outcome::Started(0).instance(),
             crate::win::kernel32::child::Answer::Process(information) | crate::win::kernel32::child::Answer::WideProcess(information) => {
                 let process_handle = self.hand_child(env, parent, process, exit_signal)?;
                 env.kernel.retain_object(parent, thread_exit)?;
@@ -127,7 +129,7 @@ impl Windows {
                 if given.pending {
                     error = WinError::PENDING;
                 }
-                crate::win::kernel32::child::shell::write_answer(parent, env, info, crate::win::kernel32::child::shell::Answer::Started(process_handle))?;
+                Outcome::Started(process_handle).write(&mut Guest::new(env, parent), info).map_err(|halt| ended(launch.answer.api(), halt))?;
                 TRUE
             }
         };

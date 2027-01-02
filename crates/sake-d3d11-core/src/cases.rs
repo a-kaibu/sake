@@ -9,7 +9,6 @@ sake_core::cases! {
         ChainDesc = "測っていない組の鎖の説明",
         ChainFormat = "8 ビットずつの 4 つの色でない、画面へ出せる形",
         ChainOutput = "出力を一つに決めた鎖",
-        ChainStretch = "裏の面と寸法の違うウィンドウの中へ伸ばして出す",
         LaterBuffer = "二枚目からの裏の面",
         PresentFlags = "DXGI_PRESENT_TEST でない旗",
         ResizeFlags = "測っていない旗か裏の面の数の ResizeBuffers",

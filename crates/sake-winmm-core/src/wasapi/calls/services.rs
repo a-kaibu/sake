@@ -22,7 +22,7 @@ const WRONG_ENDPOINT_TYPE: u32 = 0x8889_0003;
 const FIXED_FREQUENCY: u32 = 1;
 
 /// 最後のエラーを 0 にするか (`clears`) を付けた答え。
-const fn answered(code: u32, clears: bool) -> Step<Wanting, Pending> {
+pub(super) const fn answered(code: u32, clears: bool) -> Step<Wanting, Pending> {
     Step::Done(if clears { Answer::fail(WinError::SUCCESS, code) } else { Answer::new(code) })
 }
 
@@ -33,7 +33,7 @@ const fn slot(stream: &mut Stream, thing: Thing) -> Option<&mut Option<u32>> {
         Thing::Clock(_) => Some(&mut stream.clock),
         Thing::Simple(_) => Some(&mut stream.simple),
         Thing::Levels(_) => Some(&mut stream.levels),
-        Thing::Enumerator | Thing::Collection(_) | Thing::Device(_) | Thing::Store | Thing::Client => None,
+        Thing::Enumerator | Thing::Collection(_) | Thing::Device(_) | Thing::Store | Thing::Client | Thing::Volume => None,
     }
 }
 
@@ -50,7 +50,7 @@ pub(super) fn serve(mut state: Endpoints<'_>, client: u32, iid: Va, out: WordOut
         Wanted::Levels => Thing::Levels(client),
         Wanted::Capture => return Ok(answered(refused(&mut state.guest, out, WRONG_ENDPOINT_TYPE)?, first)),
         Wanted::Unknown | Wanted::Client => return Ok(answered(refused(&mut state.guest, out, E_NOINTERFACE)?, first)),
-        Wanted::Client2 | Wanted::Client3 | Wanted::Clock2 | Wanted::Enumerator | Wanted::Collection | Wanted::Device | Wanted::Endpoint | Wanted::Store => return Err(Halt::Refused(AudioCase::Interface.into())),
+        Wanted::Client2 | Wanted::Client3 | Wanted::Clock2 | Wanted::Enumerator | Wanted::Collection | Wanted::Device | Wanted::Endpoint | Wanted::Store | Wanted::Volume | Wanted::VolumeEx => return Err(Halt::Refused(AudioCase::Interface.into())),
     };
     let held = slot(stream, thing).and_then(|slot| *slot);
     let Some(kept) = held else {
@@ -90,7 +90,7 @@ pub(super) fn service(state: &Endpoints<'_>, this: u32) -> Result<(u32, Thing), 
     let (_, thing) = thing(state.audio, this)?;
     match thing {
         Thing::Clock(client) | Thing::Simple(client) | Thing::Levels(client) => Ok((client, thing)),
-        Thing::Render(_) | Thing::Enumerator | Thing::Collection(_) | Thing::Device(_) | Thing::Store | Thing::Client => Err(Halt::Refused(AudioCase::NotObject.into())),
+        Thing::Render(_) | Thing::Enumerator | Thing::Collection(_) | Thing::Device(_) | Thing::Store | Thing::Client | Thing::Volume => Err(Halt::Refused(AudioCase::NotObject.into())),
     }
 }
 

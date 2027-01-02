@@ -30,6 +30,7 @@ use sake_kernel32_core::error::WinError;
 use sake_kernel32_core::files::names::{Letters, NamePage};
 use sake_num::{Absent, OrAbsent as _};
 use sake_text::Wtf8;
+use sake_winapi::step::Halt;
 
 /// 名前から道筋を作れなかった理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,6 +39,20 @@ pub enum PathError {
     Guest(WinError),
     /// 対応範囲に無い形。
     Unsupported(Kernel32Case),
+}
+
+impl PathError {
+    /// この理由で止まるときの訳。ゲストへ返すエラーを返せない所では、そのエラーを `guest` の扱わない使い方にする。
+    ///
+    /// # 契約
+    /// - 後: 対応範囲に無い形はその形、他は `guest` @test(a_refused_name_tells_its_case)
+    #[must_use]
+    pub fn stop(self, guest: Kernel32Case) -> Halt {
+        Halt::Refused(match self {
+            PathError::Unsupported(case) => case.into(),
+            PathError::Guest(_) => guest.into(),
+        })
+    }
 }
 
 /// 名前として使えない文字。

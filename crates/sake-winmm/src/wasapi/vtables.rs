@@ -4,7 +4,7 @@
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::outside::{endpoints, listening};
-use sake_winmm_core::wasapi::calls::{enumeration, properties, unknown, formats, streaming, render, control, prepare, events, shared, services, volumes};
+use sake_winmm_core::wasapi::calls::{enumeration, properties, unknown, formats, streaming, render, control, prepare, events, shared, services, volumes, endpoint, listeners};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -191,7 +191,7 @@ pub static IUNKNOWN: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 12] = [
+pub static INTERFACES: [&Interface; 13] = [
     &IMMDEVICEENUMERATOR,
     &IMMDEVICECOLLECTION,
     &IMMDEVICE,
@@ -203,8 +203,39 @@ pub static INTERFACES: [&Interface; 12] = [
     &IAUDIOCLOCK2,
     &ISIMPLEAUDIOVOLUME,
     &IAUDIOSTREAMVOLUME,
+    &IAUDIOENDPOINTVOLUME,
     &IUNKNOWN,
 ];
+
+/// IAudioEndpointVolume と IAudioEndpointVolumeEx (同じポインタ)。
+pub static IAUDIOENDPOINTVOLUME: Interface = Interface {
+    module: sake::win::api::Dll::Winmm,
+    name: "IAudioEndpointVolume",
+    slots: &[
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::QueryInterface", step(endpoints) unknown::QueryInterface)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::AddRef", step(endpoints) unknown::AddRef)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::Release", step(endpoints) unknown::Release)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::RegisterControlChangeNotify", step(endpoints) listeners::RegisterControlChangeNotify)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::UnregisterControlChangeNotify", step(endpoints) listeners::UnregisterControlChangeNotify)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::GetChannelCount", step(endpoints) endpoint::GetChannelCount)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::SetMasterVolumeLevel", step(endpoints) endpoint::SetMasterVolumeLevel)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::SetMasterVolumeLevelScalar", step(endpoints) endpoint::SetMasterVolumeLevelScalar)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::GetMasterVolumeLevel", step(endpoints) endpoint::GetMasterVolumeLevel)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::GetMasterVolumeLevelScalar", step(endpoints) endpoint::GetMasterVolumeLevelScalar)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::SetChannelVolumeLevel", step(endpoints) endpoint::SetChannelVolumeLevel)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::SetChannelVolumeLevelScalar", step(endpoints) endpoint::SetChannelVolumeLevelScalar)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::GetChannelVolumeLevel", step(endpoints) endpoint::GetChannelVolumeLevel)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::GetChannelVolumeLevelScalar", step(endpoints) endpoint::GetChannelVolumeLevelScalar)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::SetMute", step(endpoints) endpoint::SetMute)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::GetMute", step(endpoints) endpoint::GetMute)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::GetVolumeStepInfo", step(endpoints) endpoint::GetVolumeStepInfo)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::VolumeStepUp", step(endpoints) endpoint::VolumeStepUp)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::VolumeStepDown", step(endpoints) endpoint::VolumeStepDown)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::QueryHardwareSupport", step(endpoints) endpoint::QueryHardwareSupport)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::GetVolumeRange", step(endpoints) endpoint::GetVolumeRange)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::GetVolumeRangeChannel", step(endpoints) endpoint::GetVolumeRangeChannel)),
+    ],
+};
 
 #[cfg(test)]
 mod tests {

@@ -13,7 +13,6 @@ use sake::win::kernel32::looking::looking;
 use sake::win::kernel32::path::Ending;
 use sake::win::kernel32::look::Kind;
 use sake_winfiles::looking::{self as looked, get_file_attributes_a, get_file_attributes_w};
-use sake_winfiles::spelled;
 pub use sake_winfiles::looking::Seen;
 
 use crate::folders::Chars;
@@ -43,36 +42,6 @@ pub fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars
         Ok(Ok(seen)) => Ok(Looked::There(seen)),
         Ok(Err(error)) => Ok(Looked::Fail(error)),
         Err(halt) => step::halted(api, ctx.at(), halt).map(Looked::Raise),
-    }
-}
-
-/// ANSI の名前 `name` のものの種類 (GetFileAttributesA と同じ見方)。
-///
-/// # 契約
-/// - 拒む: [`look`] の拒むものと読めない名前なら `End`
-/// - 後: 根とディレクトリは `Directory`、ファイルは `File`。無いか名前が誤っていればそのエラー @test(sake::guests shdir::the_default_host_matches_windows) @test(sake::guests pathwrite::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 記憶域の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Result<Kind, WinError>, End>)]
-pub fn path_kind(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result<Result<Kind, WinError>, End> {
-    match look(ctx, api, name, Chars::Ansi)? {
-        Looked::There(seen) => Ok(Ok(seen.kind)),
-        Looked::Fail(error) => Ok(Err(error)),
-        Looked::Raise(_) => Err(sake::win::state("読めた名前が読めない")),
-    }
-}
-
-/// 在る道筋 `path` のものの属性 (GetFileAttributes の立つ所)。
-///
-/// # 契約
-/// - 拒む: 記憶域の失敗と、無い道筋は `End`
-/// - 後: 覚えた印を含む属性 @test(sake::guests shattr::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 記憶域の失敗
-pub fn attributes_at(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath) -> Result<u32, End> {
-    let units = crate::shellfile::full_name(path);
-    match spelled::attributes(looking(ctx), &units) {
-        Ok(Ok(bits)) => Ok(bits),
-        Ok(Err(_)) => Err(sake::win::state("並べた名前が無い")),
-        Err(halt) => Err(sake::win::step::ended("GetFileAttributes", halt)),
     }
 }
 

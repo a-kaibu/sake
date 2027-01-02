@@ -45,6 +45,7 @@ pub(super) fn sound(key: &SoundKey) -> String {
         SoundKey::Speed { stream, speed } => format!("sound speed {} {}", stream.0, speed.ratio().to_bits()),
         SoundKey::Close { stream } => format!("sound close {}", stream.0),
         SoundKey::Volume { left, right } => format!("sound volume {left} {right}"),
+        SoundKey::Loudness { left, right } => format!("sound loudness {left} {right}"),
     }
 }
 
@@ -139,7 +140,8 @@ pub(super) fn read_sound(words: &mut Words<'_>) -> Result<SoundKey, ReplayError>
         }
         "close" => Ok(SoundKey::Close { stream: SoundStream(words.u32()?) }),
         "volume" => Ok(SoundKey::Volume { left: words.u16()?, right: words.u16()? }),
-        _ => Err(words.bad("open か play か music か speed か close か volume")),
+        "loudness" => Ok(SoundKey::Loudness { left: words.u32()?, right: words.u32()? }),
+        _ => Err(words.bad("open か play か music か speed か close か volume か loudness")),
     }
 }
 

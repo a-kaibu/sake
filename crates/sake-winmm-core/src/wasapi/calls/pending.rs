@@ -2,24 +2,26 @@
 
 use sake_save::Save;
 use sake_winapi::error::WinError;
-use sake_winapi::portable::{PropVariantAt, WordOut};
+use sake_winapi::portable::{InterfaceAt, PropVariantAt, WordOut};
 use sake_winapi::word::Word;
 use sake_winapi::step::{Answer, Halt, Step};
 
-use super::services::{self, served};
+use super::services::{self, answered, served};
+use super::listeners::{listened, loudened, released};
 use super::enumeration::{device, hand_out};
 use super::formats::{S_FALSE, mixed};
 use super::shared::current;
 use super::prepare::{Plan, opened, paged};
 use super::streaming::{Then, after};
 use super::{Endpoints, S_OK, Wanting, give, put};
+use crate::wasapi::audio::Listener;
 use crate::wasapi::objects::Thing;
 
 /// VT_LPWSTR。
 const VT_LPWSTR: u32 = 31;
 
 /// 頼みの後の続き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Pending {
     /// 作った区画を `thing` にして出力先に書く。
     Hand {
@@ -98,6 +100,35 @@ pub enum Pending {
         /// フレームの数の出力先。
         frames: u32,
     },
+    /// ホストへ音の大きさを伝えた後。
+    Loudened {
+        /// 答え。
+        code: u32,
+    },
+    /// 知らせるスレッドを起こした後。
+    Announced {
+        /// 答え。
+        code: u32,
+    },
+    /// 通知の相手の AddRef の後。
+    Listened {
+        /// 登録した音量の物。
+        object: u32,
+        /// 相手。
+        listener: InterfaceAt,
+        /// 最後のエラーを 0 にするか。
+        clears: bool,
+    },
+    /// 知らせるスレッドを作った後。
+    Notifying {
+        /// 最後のエラーを 0 にするか。
+        clears: bool,
+    },
+    /// 通知の相手の Release の後。
+    Unlistened {
+        /// 残りの Release する相手。
+        left: Vec<InterfaceAt>,
+    },
     /// 作った近い形式の番地を出力先に書く。
     Closest {
         /// 出力先。
@@ -143,6 +174,11 @@ pub fn resumed(mut state: Endpoints<'_>, next: Pending, address: u32) -> Result<
         Pending::Paged { client, plan } => Ok(paged(state, client, plan, address)),
         Pending::Opened { first } => Ok(opened(first)),
         Pending::Woken => Ok(Step::Done(Answer::new(S_OK))),
+        Pending::Loudened { code } => Ok(loudened(&state, code)),
+        Pending::Announced { code } => Ok(Step::Done(Answer::new(code))),
+        Pending::Listened { object, listener, clears } => Ok(listened(state, Listener { object, listener }, clears)),
+        Pending::Notifying { clears } => Ok(answered(S_OK, clears)),
+        Pending::Unlistened { left } => released(&mut state, left),
         Pending::Service { thing, clears, client, out } => served(state, services::Made { thing, client, address, clears }, out),
         Pending::Mix { out } => mixed(state, out, address),
         Pending::Current { format, frames } => current(state, (format, frames), address),
