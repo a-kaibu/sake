@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use super::How;
 use sake_winapi::args::Hwnd;
 
 use super::{LastError, Settled, WS_HSCROLL, WS_VSCROLL};
@@ -39,21 +40,25 @@ pub fn other_window(windows: &Windows, window: &Window, seen: Seen, open: bool) 
     !captioned && !child || shown || modal_window(Styles { style: without_bars(window.style), ex_style: window.ex_style })
 }
 
-/// 子のウィンドウの SetScrollRange・SetScrollPos の置いた結果: 題名の欄を描き直さない。題名の欄のある子は最後のエラーを 0 にし、
-/// 見える棒のある子 (`barred`) は最後のエラーを変えない。子でなければ変えない。見える子の最後のバーを消した呼び出しは
-/// ERROR_NO_SCROLLBARS (guest/paneadd.golden)。
+/// 子のウィンドウの `how` の呼び出しの置いた結果: 題名の欄は描き直さない。
+///
+/// 題名の欄のある子は最後のエラーを 0 にし、見える棒のある子 (`barred`) は最後のエラーを変えない。子でなければ変えない。見える子の最後のバーを消した呼び出しは、SetScrollRange なら
+/// ERROR_NO_SCROLLBARS (guest/paneadd.golden)、SetScrollInfo なら 0 (guest/childinfo.golden)。
 ///
 /// # 契約
 /// - 後: 子は描き直し無し、題名の欄のある子は最後のエラーも 0 @test(a_child_is_never_redrawn_and_others_are_unchanged) @test(sake::guests childframe::the_default_host_matches_windows) @test(sake::guests childscroll::the_default_host_matches_windows)
 #[must_use]
-pub fn for_child(window: &Window, settled: Settled, barred: bool) -> Settled {
+pub fn for_child(window: &Window, settled: Settled, barred: bool, how: How) -> Settled {
     if window.style & WS_CHILD == 0 {
         return settled;
     }
     let error = if captioned_child(Styles { style: window.style, ex_style: window.ex_style }) {
         Some(LastError::Success)
     } else if barred && settled.style & (WS_HSCROLL | WS_VSCROLL) == 0 {
-        Some(LastError::NoScrollBars)
+        Some(match how {
+            How::Child | How::Info => LastError::Success,
+            How::Range | How::Position => LastError::NoScrollBars,
+        })
     } else {
         settled.error.filter(|_| !barred)
     };
@@ -65,7 +70,7 @@ pub fn for_child(window: &Window, settled: Settled, barred: bool) -> Settled {
 /// # 契約
 /// - 後: 上の通り @test(a_child_is_never_redrawn_and_others_are_unchanged)
 #[must_use]
-pub fn for_handle(windows: &Windows, hwnd: Hwnd, settled: Settled, barred: bool) -> Settled {
+pub fn for_handle(windows: &Windows, hwnd: Hwnd, settled: Settled, barred: bool, how: How) -> Settled {
     let Some(window) = windows.get(&hwnd) else { return settled };
-    for_child(window, settled, barred)
+    for_child(window, settled, barred, how)
 }
