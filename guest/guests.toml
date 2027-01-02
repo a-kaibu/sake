@@ -4106,6 +4106,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "profilew"
+about = "初期化ファイルの Unicode の関数と Unicode の印を持つファイルのゲスト (`guest/profilew.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "profile"
 about = "初期化ファイルを読むゲスト (`guest/profile.c`)。"
 golden = true
