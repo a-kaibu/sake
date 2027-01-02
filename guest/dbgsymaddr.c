@@ -90,7 +90,8 @@ static void plain(const char *name, DWORD flags, DWORD room) {
     r = UnDecorateSymbolName(name, to, room, flags);
     put(name);
     number("answer", r);
-    number("error", GetLastError());
+    /* 成功した呼び出しの残す値は、初めの呼び出しだけ違う内部の処理の名残。 */
+    if (!r) number("error", GetLastError());
     put(" text=");
     put(r ? to : "");
     put("\r\n");
@@ -106,7 +107,11 @@ static void asked(HANDLE self) {
     named("outside", self, 0x1000, 32, 32);
     named("short", self, one, 32, 4);
     named("exact", self, one, 32, 9);
+    named("equal", self, one, 32, 10);
+    named("one.more", self, one, 32, 11);
     named("room.zero", self, one, 32, 0);
+    named("data.zero", self, (SIZE_T)&data_word, 32, 0);
+    named("data.short", self, (SIZE_T)&data_word, 32, 3);
     named("size.zero", self, one, 0, 32);
     named("size.small", self, one, 8, 32);
     named("size.big", self, one, 64, 32);
