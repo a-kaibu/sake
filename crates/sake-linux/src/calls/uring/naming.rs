@@ -94,7 +94,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Operation::Stat { address, flags, .. } => self.ring_name(address, Empty::of(flags)).map(|name| fetched.name = Some(name)),
             Operation::Names(change) => self.ring_both(change).map(|(first, second)| (fetched.name, fetched.second) = (Some(first), second)),
             Operation::EpollControl { operation, address, .. } => self.epoll_asked(operation, address).map(|event| fetched.event = event),
-            Operation::Transfer { .. } | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => return Ok((verdict, fetched)),
+            Operation::Transfer { .. } | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } | Operation::Socket { .. } | Operation::Install { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => return Ok((verdict, fetched)),
         };
         match read {
             Ok(()) => Ok((verdict, fetched)),
@@ -118,7 +118,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 self.ring_into(number, into, |service| service.open(directory.cast_unsigned(), name, flags, mode))
             }
             Operation::Stat { directory, flags, mask, answer, .. } => self.stat_extended(directory.cast_unsigned(), name()?, flags, mask, answer),
-            Operation::Transfer { .. } | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => return Err(state("受け付けで読むものの無い操作").into()),
+            Operation::Transfer { .. } | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } | Operation::Socket { .. } | Operation::Install { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => return Err(state("受け付けで読むものの無い操作").into()),
         };
         match done {
             Ok(value) => Ok(Performed::answered(i32::try_from(value).map_err(|_| state("開いた記述子"))?)),

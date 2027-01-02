@@ -7,7 +7,7 @@ use proptest::prelude::*;
 use crate::uring::{Admission, Backlog, Barrier, Drains, Draining, Finished, Entry, Position};
 
 fn entry(flags: u8) -> Entry {
-    Entry { opcode: 0, flags, priority: 0, descriptor: 0, offset: 0, address: 0, length: 0, operation_flags: 0, user_data: 0, buffer_index: 0, personality: 0, file_index: 0 }
+    Entry { opcode: 0, flags, priority: 0, descriptor: 0, offset: 0, address: 0, length: 0, operation_flags: 0, user_data: 0, buffer_index: 0, personality: 0, file_index: 0, address3: 0 }
 }
 
 proptest! {

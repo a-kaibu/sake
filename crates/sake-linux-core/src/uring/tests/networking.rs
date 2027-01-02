@@ -1,9 +1,10 @@
 use proptest::prelude::*;
 
+use crate::uring::Destination;
 use crate::uring::{Choice, Completion, Entry, Manner, Operation, Poll, Polls, Sending, Then, Verdict, Woke, judge};
 
 fn entry(opcode: u8, priority: u16, [offset, file_index]: [u32; 2], operation_flags: u32) -> Entry {
-    Entry { opcode, flags: 0, priority, descriptor: 5, offset: offset.into(), address: 0x1000, length: 0, operation_flags, user_data: 9, buffer_index: 0, personality: 0, file_index }
+    Entry { opcode, flags: 0, priority, descriptor: 5, offset: offset.into(), address: 0x1000, length: 0, operation_flags, user_data: 9, buffer_index: 0, personality: 0, file_index, address3: 0 }
 }
 
 fn perform(operation: Operation) -> Verdict {
@@ -87,5 +88,29 @@ proptest! {
         prop_assert_eq!(fired.len(), threads.iter().filter(|&&thread| thread == gone).count());
         prop_assert!(fired.iter().all(|fired| fired.poll.thread == gone && fired.answer == Some(fired.poll.canceled())));
         prop_assert!(polls.newest_first().all(|poll| poll.thread != gone));
+    }
+}
+
+proptest! {
+    #[test]
+    fn sockets_read_their_fields(
+        descriptor in any::<i32>(),
+        offset in prop_oneof![0_u64..0x20, Just(0x80_000_u64), Just(0x800_u64), Just(0x1_0000_0001_u64), any::<u64>()],
+        length in any::<u32>(),
+        address in prop_oneof![Just(0_u64), any::<u64>()],
+        priority in prop_oneof![Just(0_u16), 0_u16..2],
+        file_index in prop_oneof![Just(0_u32), Just(u32::MAX), 1_u32..4],
+    ) {
+        let entry = Entry { opcode: 45, flags: 0, priority, descriptor, offset, address, length, operation_flags: 0, user_data: 1, buffer_index: 0, personality: 0, file_index, address3: 0 };
+        let kind = u32::try_from(offset % 0x1_0000_0000).unwrap();
+        let unknown = kind & !(0xf | 0x8_0000 | 0x800) != 0;
+        let refused = priority != 0 || address != 0 || unknown || (file_index != 0 && kind & 0x8_0000 != 0);
+        let into = (file_index != 0).then(|| if file_index == u32::MAX { Destination::Free } else { Destination::Slot(file_index.wrapping_sub(1)) });
+        let expected = if refused {
+            Verdict::Refused(Completion { user_data: 1, result: -22, flags: 0, chain: None, hidden: false })
+        } else {
+            Verdict::Perform { operation: Operation::Socket { domain: descriptor.cast_unsigned(), kind, protocol: length, into }, user_data: 1, quiet: false, fixed: false }
+        };
+        prop_assert_eq!(judge(&entry), expected);
     }
 }

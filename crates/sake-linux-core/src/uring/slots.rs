@@ -1,6 +1,38 @@
 //! 登録した記述子の表の枠を名指す指定と、置いた結果。
 
+use super::entry::Entry;
+use super::operation::{Operation, Unprepared};
 use crate::errno::Errno;
+
+/// `IORING_OP_FIXED_FD_INSTALL`。
+pub(super) const INSTALL: u8 = 54;
+/// `IORING_FIXED_FD_NO_CLOEXEC`。
+const NO_CLOSE_ON_EXEC: u32 = 1;
+
+/// 作る記述子が `execve` で閉じるか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OnExec {
+    /// 閉じる (`FD_CLOEXEC`)。
+    Close,
+    /// 残す。
+    Keep,
+}
+
+/// 枠を記述子にする要求の欄を確かめる。登録した枠を指す指定が要る。
+pub(super) const fn install(entry: &Entry, fixed: bool) -> Result<Operation, Unprepared> {
+    if entry.priority != 0 || entry.offset != 0 || entry.address != 0 || entry.length != 0 || entry.buffer_index != 0 || entry.file_index != 0 || entry.address3 != 0 {
+        return Err(Unprepared::Invalid);
+    }
+    if !fixed {
+        return Err(Unprepared::BadDescriptor);
+    }
+    let on_exec = match entry.operation_flags {
+        0 => OnExec::Close,
+        NO_CLOSE_ON_EXEC => OnExec::Keep,
+        _ => return Err(Unprepared::Invalid),
+    };
+    Ok(Operation::Install { descriptor: entry.descriptor, on_exec })
+}
 
 /// `close` の閉じるもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

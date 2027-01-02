@@ -115,3 +115,27 @@ proptest! {
         prop_assert_eq!(refused, wanted);
     }
 }
+
+proptest! {
+    #[test]
+    fn an_install_request_needs_a_slot_and_known_flags(
+        fixed in any::<bool>(),
+        operation_flags in prop_oneof![0_u32..3, any::<u32>()],
+        address3 in prop_oneof![Just(0_u64), any::<u64>()],
+        file_index in prop_oneof![Just(0_u32), 1_u32..3],
+    ) {
+        let entry = Entry { opcode: 54, flags: u8::from(fixed), priority: 0, descriptor: 3, offset: 0, address: 0, length: 0, operation_flags, user_data: 1, buffer_index: 0, personality: 0, file_index, address3 };
+        let refused = |result| Verdict::Refused(Completion { user_data: 1, result, flags: 0, chain: None, hidden: false });
+        let expected = if address3 != 0 || file_index != 0 {
+            refused(-22)
+        } else if !fixed {
+            refused(-9)
+        } else if operation_flags > 1 {
+            refused(-22)
+        } else {
+            let on_exec = if operation_flags == 0 { OnExec::Close } else { OnExec::Keep };
+            Verdict::Perform { operation: Operation::Install { descriptor: 3, on_exec }, user_data: 1, quiet: false, fixed: true }
+        };
+        prop_assert_eq!(judge(&entry), expected);
+    }
+}

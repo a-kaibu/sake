@@ -36,7 +36,7 @@ proptest! {
         (opcode, fixed, buffer_index, file_index) in (35_u8..40, any::<bool>(), 0_u16..2, 0_u32..2),
         (address, offset, length, operation_flags, descriptor) in (any::<u64>(), prop_oneof![Just(0_u64), any::<u64>()], prop_oneof![Just(0_u32), any::<u32>()], prop_oneof![Just(0_u32), Just(0x200_u32), any::<u32>()], any::<i32>()),
     ) {
-        let entry = Entry { opcode, flags: u8::from(fixed), priority: 0, descriptor, offset, address, length, operation_flags, user_data: 3, buffer_index, personality: 0, file_index };
+        let entry = Entry { opcode, flags: u8::from(fixed), priority: 0, descriptor, offset, address, length, operation_flags, user_data: 3, buffer_index, personality: 0, file_index, address3: 0 };
         let answer = match expected(&entry) {
             Ok(change) => Verdict::Perform { operation: Operation::Names(change), user_data: 3, quiet: false, fixed: false },
             Err(result) => Verdict::Refused(Completion { user_data: 3, result, flags: 0, chain: None, hidden: false }),

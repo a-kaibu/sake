@@ -1,8 +1,9 @@
 //! 記述子に触れる操作の、受け付けるときの欄の確かめ。行うのは OS の層。
 
-use super::slots::{Closing, Destination};
+use super::slots::{Closing, Destination, OnExec};
 use super::naming::NameChange;
 use super::naming;
+use super::slots;
 use super::entry::{Entry, SELECT};
 use super::transfer::{Buffer, Direction, Offset, TransferFlags, transfer};
 use super::network::{self, Choice, Manner, Sending};
@@ -177,49 +178,33 @@ pub enum Operation {
         /// 向き。
         how: u32,
     },
+    /// 登録した枠のものを記述子にする (`IORING_OP_FIXED_FD_INSTALL`)。
+    Install {
+        /// 枠の番号。
+        descriptor: i32,
+        /// 作る記述子の `FD_CLOEXEC`。
+        on_exec: OnExec,
+    },
+    /// `socket`。
+    Socket {
+        /// 通信の領域。
+        domain: u32,
+        /// 種類と旗。
+        kind: u32,
+        /// 取り決め。
+        protocol: u32,
+        /// 記述子でなく置く枠。
+        into: Option<Destination>,
+    },
 }
 
 impl Operation {
-    /// `IORING_OP_*` の番号。
-    #[must_use]
-    pub(super) const fn opcode(&self) -> u8 {
-        match self {
-            Operation::Transfer { direction: Direction::Read, buffer: Buffer::Fixed { .. } | Buffer::Pinned { .. }, .. } => READ_FIXED,
-            Operation::Transfer { direction: Direction::Write, buffer: Buffer::Fixed { .. } | Buffer::Pinned { .. }, .. } => WRITE_FIXED,
-            Operation::Transfer { direction: Direction::Read, buffer: Buffer::One { .. } | Buffer::Selected { vector: false, .. }, .. } => READ,
-            Operation::Transfer { direction: Direction::Write, buffer: Buffer::One { .. } | Buffer::Selected { vector: false, .. }, .. } => WRITE,
-            Operation::Transfer { direction: Direction::Read, buffer: Buffer::Vector { .. } | Buffer::Selected { vector: true, .. } | Buffer::Listed { .. }, .. } => READ_VECTOR,
-            Operation::Transfer { direction: Direction::Write, buffer: Buffer::Vector { .. } | Buffer::Selected { vector: true, .. } | Buffer::Listed { .. }, .. } => WRITE_VECTOR,
-            Operation::Sync { .. } => SYNC,
-            Operation::Close { .. } => CLOSE,
-            Operation::Open { .. } => open::OPEN,
-            Operation::Stat { .. } => open::STATUS,
-            Operation::EpollControl { .. } => open::CONTROL,
-            Operation::Names(change) => change.opcode(),
-            Operation::Timeout(_) => timeout::TIMEOUT,
-            Operation::TimeoutRemove { .. } => timeout::REMOVE,
-            Operation::LinkTimeout(_) => timeout::LINK_TIMEOUT,
-            Operation::Poll { .. } => poll::ADD,
-            Operation::PollRemove { .. } => poll::REMOVE,
-            Operation::Cancel(_) => poll::CANCEL,
-            Operation::Message { sending: Sending::Send { .. }, .. } => network::SEND,
-            Operation::Message { sending: Sending::Receive, .. } => network::RECEIVE,
-            Operation::Message { sending: Sending::SendMessage, .. } => network::SEND_MESSAGE,
-            Operation::Message { sending: Sending::ReceiveMessage | Sending::ReceiveFramed(_), .. } => network::RECEIVE_MESSAGE,
-            Operation::Buffers(Change::Provide(_)) => provided::PROVIDE,
-            Operation::Buffers(Change::Remove { .. }) => provided::REMOVE,
-            Operation::Accept { .. } => network::ACCEPT,
-            Operation::Connect { .. } => network::CONNECT,
-            Operation::Shutdown { .. } => network::SHUTDOWN,
-        }
-    }
-
     /// 記述子の指すものに対して行うか (`IOSQE_FIXED_FILE` は登録した記述子を指す)。
     #[must_use]
     pub(super) const fn takes_file(&self) -> bool {
         match self {
-            Operation::Transfer { .. } | Operation::Sync { .. } | Operation::Poll { .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => true,
-            Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => false,
+            Operation::Transfer { .. } | Operation::Sync { .. } | Operation::Poll { .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } | Operation::Install { .. } => true,
+            Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Socket { .. } => false,
         }
     }
 }
@@ -291,6 +276,8 @@ pub(super) fn prepare(entry: &Entry, fixed: bool) -> Result<Operation, Unprepare
         network::ACCEPT => network::accept(entry),
         network::CONNECT => network::connect(entry),
         network::SHUTDOWN => network::shutdown(entry),
+        network::SOCKET => network::socket(entry),
+        slots::INSTALL => slots::install(entry, fixed),
         timeout::REMOVE => timeout::removal(entry, fixed),
         timeout::LINK_TIMEOUT => timeout::linked(entry),
         _ => Err(Unprepared::Unheld),
