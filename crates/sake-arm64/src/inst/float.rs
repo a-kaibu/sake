@@ -1,5 +1,7 @@
 //! 浮動小数点の命令の型。一つの値の命令は、要素の数が 1 の同じ命令として表す。
 
+use sake_isa::QuietNan;
+
 use super::Cond;
 use super::vector::{Second, ZeroTest};
 use crate::fp::{Extreme, Fixed, Precision, Rounding};
@@ -174,7 +176,7 @@ pub enum Float {
         /// 形式。
         precision: Precision,
         /// 静かな NaN でも無効な演算の例外を起こすか。
-        signal: bool,
+        quiet: QuietNan,
         /// 一つ目。
         rn: Vreg,
         /// 二つ目。無ければ 0。
@@ -185,7 +187,7 @@ pub enum Float {
         /// 形式。
         precision: Precision,
         /// 静かな NaN でも無効な演算の例外を起こすか。
-        signal: bool,
+        quiet: QuietNan,
         /// 条件。
         cond: Cond,
         /// 一つ目。

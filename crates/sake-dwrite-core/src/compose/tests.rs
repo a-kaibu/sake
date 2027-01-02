@@ -43,7 +43,7 @@ impl mapping::Table for Empty {
 }
 
 fn setting() -> Setting<'static> {
-    Setting { table: &Empty, fallbacks: &WESTERN_FALLBACK, user: Tongue::Other, machine: &crate::fonts::WESTERN, files: &[], page: Page::Western }
+    Setting { table: &Empty, fallbacks: &WESTERN_FALLBACK, user: Tongue::Other, machine: &crate::fonts::WESTERN, files: &[], page: CodePage::Western }
 }
 
 proptest! {

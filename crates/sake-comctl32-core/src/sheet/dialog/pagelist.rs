@@ -1,5 +1,6 @@
 //! 開いた後のページの追加 (PSM_ADDPAGE・PSM_INSERTPAGE) と削除 (PSM_REMOVEPAGE) (guest/sheetpagelist.golden)。
 
+use sake_winapi::encoding::Encoding;
 use sake_save::Save;
 
 use super::messages::{DWLP_MSGRESULT, PSP_DLGINDIRECT, PSP_USECALLBACK, PSP_USEREFPARENT, PSP_USETITLE, TCM_DELETEITEM, TCM_INSERTITEMA, TCM_INSERTITEMW};
@@ -24,7 +25,7 @@ pub struct Pending {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Stage {
     /// 足すページの TCITEM を置いた。
-    Itemized { hwnd: u32, index: u32, wide: bool },
+    Itemized { hwnd: u32, index: u32, encoding: Encoding },
     /// タブの TCM_INSERTITEM が戻った。`item` は TCITEM。
     Inserted { hwnd: u32, item: u32 },
     /// TCITEM を返して、答えを DWLP_MSGRESULT に置いた。
@@ -48,10 +49,10 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
     }
     let result = value(reply)?;
     match stage {
-        Stage::Itemized { hwnd, index, wide } => {
-            let message = if wide { TCM_INSERTITEMW } else { TCM_INSERTITEMA };
+        Stage::Itemized { hwnd, index, encoding } => {
+            let message = encoding.pick(TCM_INSERTITEMA, TCM_INSERTITEMW);
             let args = vec![hwnd, template::TAB_ID, message, index, result];
-            call(Export::SendItem { wide }, args, Stage::Inserted { hwnd, item: result })
+            call(Export::SendItem { encoding }, args, Stage::Inserted { hwnd, item: result })
         }
         Stage::Inserted { hwnd, item } => {
             let free = vec![(item, "足すページのタブの見出しの TCITEM")];
@@ -128,8 +129,8 @@ fn position(open: &super::Open, copy: u32) -> Option<u32> {
 fn start(state: &mut Sheets<'_>, pending: Pending) -> Procedure {
     let sheet = sheet_of(state, pending.hwnd)?;
     let copy = copy_of(state.pages, pending.handle)?;
-    let wide = state.pages.get(&pending.handle).ok_or_else(|| refused(Comctl32Case::UnknownPage))?.kept.is_none();
-    if wide != sheet.wide {
+    let encoding = state.pages.get(&pending.handle).ok_or_else(|| refused(Comctl32Case::UnknownPage))?.encoding();
+    if encoding != sheet.encoding {
         return Err(refused(Comctl32Case::MixedPages));
     }
     let [_, flags, instance, pointer, ..] = page_fields(&mut state.guest, copy)?;
@@ -137,7 +138,7 @@ fn start(state: &mut Sheets<'_>, pending: Pending) -> Procedure {
         return Err(refused(Comctl32Case::SheetPageShape));
     }
     if flags & PSP_DLGINDIRECT == 0 {
-        return gathering::load(sheet.wide, instance, pointer, gathering::Wanted::Adding(pending));
+        return gathering::load(sheet.encoding, instance, pointer, gathering::Wanted::Adding(pending));
     }
     placed(state, pending, pointer, false)
 }
@@ -150,14 +151,14 @@ fn start(state: &mut Sheets<'_>, pending: Pending) -> Procedure {
 pub(super) fn placed(state: &mut Sheets<'_>, Pending { hwnd, handle, index }: Pending, template: u32, copied: bool) -> Procedure {
     let sheet = sheet_of(state, hwnd)?;
     let copy = copy_of(state.pages, handle)?;
-    let (title, wide) = paging::title_of(state, sheet.wide, copy, template)?;
+    let (title, encoding) = paging::title_of(state, sheet.encoding, copy, template)?;
     let open = state.sheets.get_mut(&hwnd).ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
     let at = sake_num::host_len(index).min(open.pages.len());
     if at < open.pages.len() && index <= open.active {
         open.active = open.active.saturating_add(1);
     }
     open.pages.insert(at, Slot { copy, window: 0, template, copied, changed: false, placed: false });
-    allocate(Vec::new(), paging::item(title, None), Stage::Itemized { hwnd, index, wide })
+    allocate(Vec::new(), paging::item(title, None), Stage::Itemized { hwnd, index, encoding })
 }
 
 /// PSM_REMOVEPAGE(`index`, `handle`): ハンドルがあればそのページ、無ければ番号のページを消す。無いページは何もしないで 0。今のページは、前のページ
@@ -191,7 +192,7 @@ pub(super) const fn freed(slot: Slot) -> u32 {
 
 /// タブの `index` 番目の見出しを消す。
 pub(super) fn delete_tab(hwnd: u32, index: u32, next: Next) -> Procedure {
-    call(Export::SendItem { wide: false }, vec![hwnd, template::TAB_ID, TCM_DELETEITEM, index, 0], next)
+    call(Export::SendItem { encoding: Encoding::Ansi }, vec![hwnd, template::TAB_ID, TCM_DELETEITEM, index, 0], next)
 }
 
 /// 今のページの PSN_KILLACTIVE の後: 消すページを並びから抜き、見出しを消して、切り替える先を決める。

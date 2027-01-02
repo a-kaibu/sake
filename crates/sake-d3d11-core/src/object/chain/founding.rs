@@ -14,6 +14,7 @@ use crate::cases::D3d11CoreCase;
 use crate::describe::{Refused, plane, usage_bind};
 use crate::object::parts::{Memory, Resource};
 use crate::object::resources::found;
+use crate::object::presenting::{device_screen, windowing};
 use crate::object::watching::Watching;
 use crate::object::{Chain, Kind};
 use crate::object::lookup::{missing, object_of};
@@ -101,6 +102,8 @@ pub struct Founding {
     alpha: u32,
     /// 出力先。
     out: Va,
+    /// 作れたときの答え。
+    status: u32,
 }
 
 /// 鎖を作る途中。
@@ -109,7 +112,7 @@ pub enum Making {
     /// 窓の見え方を待つ。
     Seeing(Founding),
     /// 鎖の面の番地を待つ。
-    Founded(Va),
+    Founded(Va, u32),
 }
 
 type Made = Result<Step<Screen, Making>, Halt>;
@@ -135,7 +138,7 @@ fn refused(mut state: Watching<'_>, out: Va, answer: Answer) -> Made {
 
 /// 窓の中の寸法 `client` で鎖を作る。
 fn founded(state: Watching<'_>, asked: Founding, client: [u32; 2]) -> Made {
-    let Founding { device, window: hwnd, mut desc, full, alpha, out } = asked;
+    let Founding { device, window: hwnd, mut desc, full, alpha, out, status } = asked;
     match settled(desc, alpha, client)? {
         Ok(made) => desc = made,
         Err(Flaw::Unmeasured(case)) => return Err(Halt::Refused(case.into())),
@@ -148,14 +151,13 @@ fn founded(state: Watching<'_>, asked: Founding, client: [u32; 2]) -> Made {
     };
     let (device, _) = found(state.objects, ComObject(device))?;
     let chain = Box::new(Chain { window: hwnd, desc, full, presents: 0, queued: Queue::default() });
-    Ok(Step::Ask(Screen::Found { device, chain, buffer }, Making::Founded(out)))
+    Ok(Step::Ask(Screen::Found { device, chain, buffer }, Making::Founded(out, status)))
 }
 
-/// 全画面でない説明なら、窓の見え方を尋ねる。
-fn seeing(asked: Founding) -> Made {
-    if asked.full[4] != 1 {
-        return Err(Halt::Refused(D3d11CoreCase::ChainFullscreen.into()));
-    }
+/// 全画面の説明を装置のアダプタの出力で扱って、窓の見え方を尋ねる。
+fn seeing(state: &Watching<'_>, mut asked: Founding) -> Made {
+    let output = device_screen(state.objects, found(state.objects, ComObject(asked.device))?.0)?.is_some();
+    (asked.full, asked.status) = windowing(asked.full, output)?;
     Ok(Step::Ask(Screen::Face(asked.window), Making::Seeing(asked)))
 }
 
@@ -163,10 +165,10 @@ fn seeing(asked: Founding) -> Made {
 fn resumed(mut state: Watching<'_>, next: Making, seen: Seen) -> Made {
     match next {
         Making::Seeing(asked) => founded(state, asked, window(seen)?.1),
-        Making::Founded(out) => {
+        Making::Founded(out, status) => {
             let Seen::Done(address) = seen else { return Err(missing("鎖の面の番地でない答え")) };
             state.guest.write(out, &address.to_le_bytes())?;
-            Ok(Step::Done(Answer::new(0)))
+            Ok(Step::Done(Answer::new(status)))
         }
     }
 }
@@ -193,7 +195,7 @@ impl Operation for CreateSwapChain {
         if hwnd == 0 {
             return Ok(Step::Done(Answer::new(INVALID_CALL)));
         }
-        seeing(Founding { device: device.0, window: Hwnd(hwnd), desc, full, alpha: ALPHA_IGNORE, out })
+        seeing(&state, Founding { device: device.0, window: Hwnd(hwnd), desc, full, alpha: ALPHA_IGNORE, out, status: 0 })
     }
 
     fn resume(state: Watching<'_>, next: Making, seen: Seen) -> Made {
@@ -224,7 +226,7 @@ impl Operation for CreateSwapChainForHwnd {
         }
         let desc = state.guest.words::<12>(desc)?;
         let full = if full.get() == 0 { WINDOWED } else { state.guest.words::<5>(full)? };
-        seeing(Founding { device: device.0, window: hwnd, desc, full, alpha: ALPHA_UNSPECIFIED, out })
+        seeing(&state, Founding { device: device.0, window: hwnd, desc, full, alpha: ALPHA_UNSPECIFIED, out, status: 0 })
     }
 
     fn resume(state: Watching<'_>, next: Making, seen: Seen) -> Made {

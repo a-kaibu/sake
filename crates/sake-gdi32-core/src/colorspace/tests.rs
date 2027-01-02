@@ -1,5 +1,6 @@
 //! 色空間の関数の性質の試験。
 
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 use sake_ordered::{BTreeMap, BTreeSet};
 use sake_winapi::args::{DataLength, Hcolorspace, Hdc, RecordableDc};
@@ -87,19 +88,19 @@ fn zeroed(len: u32) -> BTreeMap<u32, u8> {
     (0..len).map(|offset| (AT.wrapping_add(offset), 0)).collect()
 }
 
-/// 出力先へ書いた LOGCOLORSPACE から同じ色空間が作れること (`wide` なら W)。
-fn round_trip(wide: bool) -> Result<(), Halt> {
-    let length = if wide { LENGTH_W } else { LENGTH_A };
+/// 出力先へ書いた LOGCOLORSPACE から同じ色空間が作れること (文字種 `encoding`)。
+fn round_trip(encoding: Encoding) -> Result<(), Halt> {
+    let length = encoding.pick(LENGTH_A, LENGTH_W);
     let mut table = Table::fresh();
     let mut memory = zeroed(length);
     let at = Va::new(AT);
     let handle = Hcolorspace(STANDARD.0);
     let args = (handle, at, DataLength(length));
     let colors = Colors { spaces: &mut table, guest: Guest::sole(&mut memory) };
-    let answer = if wide { calls::get_log_color_space_w(colors, args)? } else { calls::get_log_color_space_a(colors, args)? };
+    let answer = if encoding == Encoding::Wide { calls::get_log_color_space_w(colors, args)? } else { calls::get_log_color_space_a(colors, args)? };
     assert_eq!((answer.value, answer.error), (1, Some(WinError::FILE_NOT_FOUND)));
     let colors = Colors { spaces: &mut table, guest: Guest::sole(&mut memory) };
-    let made = if wide { calls::create_color_space_w(colors, (at,))? } else { calls::create_color_space_a(colors, (at,))? };
+    let made = if encoding == Encoding::Wide { calls::create_color_space_w(colors, (at,))? } else { calls::create_color_space_a(colors, (at,))? };
     // 名前は一度求めたので、最後のエラーは変わらない。
     assert_eq!(made.error, None);
     assert_eq!(table.space(Hgdi(made.value)), Some(ColorSpace::STANDARD));
@@ -108,8 +109,8 @@ fn round_trip(wide: bool) -> Result<(), Halt> {
 
 #[test]
 fn a_told_color_space_makes_the_same_space() {
-    assert!(round_trip(false).is_ok());
-    assert!(round_trip(true).is_ok());
+    assert!(round_trip(Encoding::Ansi).is_ok());
+    assert!(round_trip(Encoding::Wide).is_ok());
 }
 
 /// 道筋と sRGB のプロファイルの名前だけは、無いと決めない。
@@ -125,20 +126,20 @@ fn only_plain_unknown_names_are_missing() {
 proptest! {
     /// 出力先の大きさが足りないときは何も書かず、足りるときは LOGCOLORSPACE を書くこと。
     #[test]
-    fn a_short_buffer_is_left_alone(size in 0u32..0x300, wide in any::<bool>()) {
-        let length = if wide { LENGTH_W } else { LENGTH_A };
+    fn a_short_buffer_is_left_alone(size in 0u32..0x300, encoding in prop_oneof![Just(Encoding::Ansi), Just(Encoding::Wide)]) {
+        let length = encoding.pick(LENGTH_A, LENGTH_W);
         let mut table = Table::fresh();
         let mut memory = zeroed(0x300);
         let args = (Hcolorspace(STANDARD.0), Va::new(AT), DataLength(size));
         let colors = Colors { spaces: &mut table, guest: Guest::sole(&mut memory) };
-        let answer = if wide { calls::get_log_color_space_w(colors, args) } else { calls::get_log_color_space_a(colors, args) };
+        let answer = if encoding == Encoding::Wide { calls::get_log_color_space_w(colors, args) } else { calls::get_log_color_space_a(colors, args) };
         let answer = answer.map_err(|_| TestCaseError::fail("書けなかった"))?;
         let wrote = memory.values().any(|byte| *byte != 0);
         prop_assert_eq!(answer.value, u32::from(size >= length));
         prop_assert_eq!(wrote, size >= length);
         if wrote {
-            let written: Vec<u8> = memory.values().copied().take(log_bytes(&ColorSpace::STANDARD, wide).len()).collect();
-            prop_assert_eq!(written, log_bytes(&ColorSpace::STANDARD, wide));
+            let written: Vec<u8> = memory.values().copied().take(log_bytes(&ColorSpace::STANDARD, encoding).len()).collect();
+            prop_assert_eq!(written, log_bytes(&ColorSpace::STANDARD, encoding));
         }
     }
 

@@ -1,5 +1,6 @@
 //! 記述子から作るセグメントと、六つのセグメントレジスタ。
 
+use sake_isa::Access;
 use sake_save::Save;
 use crate::inst::AddrSize;
 use super::{SegReg};
@@ -21,17 +22,6 @@ pub enum Rights {
     },
     /// 使えない (保護モードの空のセレクターを入れた DS など)。どのアクセスも拒む。
     Unusable,
-}
-
-/// セグメントへのアクセスの向き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Touch {
-    /// 読み出し。
-    Read,
-    /// 書き込み。
-    Write,
-    /// 命令としての読み出し。
-    Execute,
 }
 
 /// セグメントのレジスタの中身: セレクターと、読み込んだときに決まった基底・上限・権利。
@@ -71,12 +61,12 @@ impl Segment {
     /// - 拒む: `touch` の権利が無いか、範囲の一バイトでもセグメントの外 (上限を超える、下へ伸びるなら上限以下か幅の端を超える) なら `None`
     /// - 後: 基底 + `offset` (2^32 で回る) @kani(segment_ranges_stay_inside_the_limits) @test(segment_limits_and_rights_refuse_the_same_accesses_as_the_manual)
     #[must_use]
-    pub const fn linear(&self, Reach { offset, len }: Reach, touch: Touch) -> Option<u32> {
+    pub const fn linear(&self, Reach { offset, len }: Reach, touch: Access) -> Option<u32> {
         let down = match (self.rights, touch) {
-            (Rights::Data { down, .. }, Touch::Read | Touch::Execute) | (Rights::Data { writable: true, down }, Touch::Write) => down,
-            (Rights::Code { .. }, Touch::Execute) | (Rights::Code { readable: true }, Touch::Read) => false,
-            (Rights::Data { writable: false, .. } | Rights::Code { .. }, Touch::Write)
-            | (Rights::Code { readable: false }, Touch::Read)
+            (Rights::Data { down, .. }, Access::Read | Access::Execute) | (Rights::Data { writable: true, down }, Access::Write) => down,
+            (Rights::Code { .. }, Access::Execute) | (Rights::Code { readable: true }, Access::Read) => false,
+            (Rights::Data { writable: false, .. } | Rights::Code { .. }, Access::Write)
+            | (Rights::Code { readable: false }, Access::Read)
             | (Rights::Unusable, _) => return None,
         };
         let (first, last) = if down { (self.limit.checked_add(1), self.size.mask()) } else { (Some(0), self.limit) };

@@ -7,7 +7,7 @@ impl Tree {
     /// 開いたもの `description` を引いたファイルと、その今の名前。
     pub(crate) fn mapped_name(&self, description: u64) -> Answer<(NodeId, Vec<u8>)> {
         let reference = self.opening(description).ok_or(Failure::Broken("覚えの無いファイル"))?;
-        Ok((reference.node, self.reference_path(reference)?))
+        Ok((reference.node.node, self.reference_path(reference)?))
     }
 
     /// 内容を変えたことを残す。

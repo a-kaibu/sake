@@ -2,7 +2,7 @@
 
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
-use super::{Arrows, How, LastError, Memory, Refusal, Range, Ranges, Scroll, Side, Trail, Wanted, WS_HSCROLL, WS_VSCROLL};
+use super::{Arrows, How, LastError, Memory, Refusal, Range, Ranges, Scroll, Settled, Side, Trail, Wanted, WS_HSCROLL, WS_VSCROLL};
 
 /// 端の値も混ぜた整数。
 fn number() -> impl Strategy<Value = i32> {
@@ -161,5 +161,14 @@ proptest! {
             ))),
         };
         prop_assert_eq!(scroll.enable(arrows), expected);
+    }
+}
+
+proptest! {
+    #[test]
+    fn the_bar_appears_only_when_its_style_is_new(before: u32, after: u32) {
+        let settled = Settled { scroll: Scroll::default(), style: after, error: None, draws: 0 };
+        let new = [Side::Horizontal, Side::Vertical].into_iter().any(|side| after & side.style() != 0 && before & side.style() == 0);
+        prop_assert_eq!(settled.shows_new_bar(before), new);
     }
 }

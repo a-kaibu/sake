@@ -4,11 +4,11 @@
 //!
 //! `sake-ci kani` が解く。
 
-use sake_isa::Operands;
+use sake_isa::{Access, Operands};
 use crate::alu::{self, Bcd, DivideError, Shift};
 use crate::decode::parts;
 use crate::inst::AddrSize;
-use crate::segmented::{Reach, Rights, Segment, Touch};
+use crate::segmented::{Reach, Rights, Segment};
 use crate::state::{Flags, Width};
 
 mod x87;
@@ -202,9 +202,9 @@ fn segment_ranges_stay_inside_the_limits() {
         _ => Rights::Unusable,
     };
     let touch = match kani::any::<u8>() % 3 {
-        0 => Touch::Read,
-        1 => Touch::Write,
-        _ => Touch::Execute,
+        0 => Access::Read,
+        1 => Access::Write,
+        _ => Access::Execute,
     };
     let size = if kani::any() { AddrSize::A16 } else { AddrSize::A32 };
     let segment = Segment { selector: kani::any(), base: kani::any(), limit: kani::any(), size, rights };
@@ -218,7 +218,7 @@ fn segment_ranges_stay_inside_the_limits() {
         let expands = matches!(rights, Rights::Data { down: true, .. });
         assert!(at.is_some_and(|at| if expands { at > segment.limit && at <= size.mask() } else { at <= segment.limit }));
         assert!(rights != Rights::Unusable);
-        assert!(touch != Touch::Write || matches!(rights, Rights::Data { writable: true, .. }));
-        assert!(touch != Touch::Read || rights != Rights::Code { readable: false });
+        assert!(touch != Access::Write || matches!(rights, Rights::Data { writable: true, .. }));
+        assert!(touch != Access::Read || rights != Rights::Code { readable: false });
     }
 }

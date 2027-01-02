@@ -3,7 +3,8 @@
 use sake_shader::preprocess::Place;
 use crate::lower::Note;
 use crate::lower::convert::{Sort, sort};
-use crate::lower::signature::{Element, Rows, Stage, Target};
+use crate::lower::signature::{Element, Rows, Target};
+use sake_shader::validate::Stage;
 
 /// 行の役目。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

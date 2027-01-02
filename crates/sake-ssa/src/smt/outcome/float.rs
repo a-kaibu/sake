@@ -49,7 +49,7 @@ pub(super) fn float_definitions(out: &mut String, p: char, k: usize, (x, mx): (&
             }
             None
         }
-        Float::CompareFlags { a, low, high, size: _, signaling: _ } => Some(([lane(a, 0), lane(a, 1)], [v(low), v(high)])),
+        Float::CompareFlags { a, low, high, size: _, quiet: _ } => Some(([lane(a, 0), lane(a, 1)], [v(low), v(high)])),
         // シフト: 必ず成功し、MXCSR を読まず変えない。半分ごとの値は、その半分と量だけの関数。
         Float::Shift { dst, count: [low, high], op: _, lane: _ } => {
             writeln!(out, "(define-fun {p}fok{k} () Bool true)\n(define-fun {p}fmx{k} () (_ BitVec 32) {mx})")?;

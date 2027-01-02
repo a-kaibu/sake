@@ -165,9 +165,9 @@ impl Exec<'_> {
                 };
                 self.b.effect(Effect::Float(Float::Shift { op, lane, dst, count }));
             }
-            Sse::CompareFlags { size, signaling, a, b } => {
+            Sse::CompareFlags { size, quiet, a, b } => {
                 let [low, high] = self.scalar_operand(size, b);
-                let value = self.b.yielding(Effect::Float(Float::CompareFlags { size, signaling, a, low, high }));
+                let value = self.b.yielding(Effect::Float(Float::CompareFlags { size, quiet, a, low, high }));
                 self.flags.set(self.b, Flags::STATUS, value);
             }
             Sse::ShiftBytes { left, dst, count } => self.shift_bytes(left, dst, count),

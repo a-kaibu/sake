@@ -27,10 +27,12 @@ struct Entry {
 }
 
 /// APFS が名前を並べる値 ("Apple File System Reference" の j_drec_hashed_key_t): 比べる形の文字を 32 ビットずつ並べた
-/// CRC-32C の下の 22 ビット。macOS の名前は ASCII だけなので、一文字は一バイトである。
+/// CRC-32C の下の 22 ビット。
 pub(crate) fn hash(name: &Name) -> u32 {
     let step = |crc: u32, byte: u8| (0..8).fold(crc ^ u32::from(byte), |crc, _| if crc & 1 == 1 { (crc >> 1) ^ 0x82F6_3B78 } else { crc >> 1 });
-    name.bytes().iter().flat_map(|byte| [*byte, 0, 0, 0]).fold(u32::MAX, step) & 0x3F_FFFF
+    // (比べる形は UTF-8。UTF-8 でない並びは APFS の名前にならない)
+    let characters = name.bytes().utf8_chunks().flat_map(|chunk| chunk.valid().chars());
+    characters.flat_map(|character| u32::from(character).to_le_bytes()).fold(u32::MAX, step) & 0x3F_FFFF
 }
 
 /// ディレクトリの中身。

@@ -5,6 +5,8 @@
 //! 後の級数。結果は正しく丸めた値で、実機の x87 との差は最後のビットの一つ分まで (checks/x86-oracle が
 //! 確かめる)。精度の制御は効かない (実機も効かない)。
 
+use sake_isa::QuietNan;
+
 use super::wide::Wide;
 use super::{Class, Exceptions, F80, Precision, Rounded, Rounding, denormal_operands, nan_operands};
 
@@ -190,7 +192,7 @@ impl F80 {
             // 値は厳密だが、実機は不正確を立てる。
             return Some(Rounded { value: if self.negative() { half } else { F80::ONE }, raised: Exceptions::PRECISION, up: false, wrapped: None });
         }
-        if self.abs().compare(F80::ONE, false).0 == Some(core::cmp::Ordering::Greater) {
+        if self.abs().compare(F80::ONE, QuietNan::Passes).0 == Some(core::cmp::Ordering::Greater) {
             return None;
         }
         Some(round(expm1(Wide::from_f80(self).mul(LN2)), true, rounding).also(denormal(self)))
@@ -229,7 +231,7 @@ impl F80 {
             }
             (Log::Infinite(negative), _) => Rounded::exact(F80::infinity(sign(negative))).also(denormals),
             (Log::Zero(negative), _) | (Log::Finite(negative), Class::Zero) => Rounded::exact(F80::zero(sign(negative))).also(denormals),
-            (Log::Finite(_), _) if plus_one && x.compare(F80::ONE.neg(), false).0 != Some(core::cmp::Ordering::Greater) => {
+            (Log::Finite(_), _) if plus_one && x.compare(F80::ONE.neg(), QuietNan::Passes).0 != Some(core::cmp::Ordering::Greater) => {
                 // 定義の外 (x ≤ -1): 実機 (Xeon) は x をそのまま返し、不正確を立てる。
                 Rounded { value: x, raised: Exceptions::PRECISION.with(denormals), up: false, wrapped: None }
             }

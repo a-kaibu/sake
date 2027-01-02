@@ -2,7 +2,6 @@
 
 use sake_raster::gdi::wide::Diameter;
 use sake_raster::gdi::arc::Reach;
-use sake_raster::gdi::plane::Frame;
 use sake_raster::gdi::figure::{Between, Figure, Segment, Slice, Sweep};
 use sake_raster::geom::Point;
 use sake_winapi::args::{Coord, Hdc, Number, SingleBits};
@@ -33,41 +32,44 @@ fn arc_figure(lent: &Drawing<'_>, dc: Hdc, [left, top, right, bottom, sx, sy, ex
     let sink = sink(lent.table, lent.bits, dc)?;
     let frame = sink.plane()?.frame(opposite(left, top, right, bottom), reach(lent.table, &sink), sink.turn());
     let between = Between { start: Point { x: sx.0, y: sy.0 }, end: Point { x: ex.0, y: ey.0 } };
-    let found = frame.and_then(|frame| Some(Arced { figure: Figure::arc(&frame, between, slice)?, frame, between }));
+    let found = frame.and_then(|frame| Some(Arced { figure: Figure::arc(&frame, between, slice)?, between }));
     Ok(found.map(|arced| (sink, arced)).ok_or(Answer::new(TRUE)))
 }
 
 /// 弧の図形と、それを作った箱と径の点。
 struct Arced {
-    /// 図形の箱。
-    frame: Frame,
     /// 弧の両端を決める点。
     between: Between,
     /// 箱の弧の輪郭。
     figure: Figure,
 }
 
-/// 直径 `pen` の PS_INSIDEFRAME のペンで引く弧の輪郭。ペンが無ければ `None`。
-fn arced_within(pen: Option<Diameter>, boxed_in: &Frame, between: Between, slice: Slice) -> Result<Option<Figure>, Halt> {
-    let Some(pen) = pen else { return Ok(None) };
-    boxed_in.inside(pen).and_then(|inner| Figure::arc(&inner, between, slice)).map(Some).ok_or(refused(Gdi32Case::InsideFrameShape))
+/// 直径 `pen` の PS_INSIDEFRAME のペンで引く、`sink` の上の弧の輪郭。
+fn arced_within(table: &dyn Table, sink: &Sink, pen: Diameter, [left, top, right, bottom, ..]: [Coord; 8], between: Between, slice: Slice) -> Result<Figure, Halt> {
+    let exact = sink.inside_plane()?.frame(opposite(left, top, right, bottom), reach(table, sink), sink.turn());
+    exact.and_then(|exact| exact.inside(pen)).and_then(|inner| Figure::arc(&inner, between, slice)).ok_or(refused(Gdi32Case::InsideFrameShape))
 }
 
 /// `Arc`・`Chord`・`Pie` の共通部。描いて TRUE。記録の途中ならパスへ足して TRUE。
 fn draw_arc_shape(mut lent: Drawing<'_>, dc: Hdc, corners: [Coord; 8], slice: Slice) -> Result<Answer, Halt> {
-    let (sink, Arced { frame: boxed_in, between, figure }) = match arc_figure(&lent, dc, corners, slice)? {
+    let (sink, Arced { between, figure }) = match arc_figure(&lent, dc, corners, slice)? {
         Ok(found) => found,
         Err(answer) => return Ok(answer),
     };
     match &sink {
         Sink::Path(tape) => {
-            let figure = arced_within(tape.inside_pen(lent.table)?, &boxed_in, between, slice)?.unwrap_or(figure);
+            let figure = match tape.inside_pen(lent.table)? {
+                Some(pen) => arced_within(lent.table, &sink, pen, corners, between, slice)?,
+                None => figure,
+            };
             tape.record(lent.table, |path| path.add(Some(figure)))?;
         }
         Sink::Paper(paper) => {
             let frame = pen_frame(lent.table, paper.dc(), paper.target())?;
-            let pen = inside_diameter(frame.as_ref().map(|frame| &frame.pen))?;
-            let figure = arced_within(pen, &boxed_in, between, slice)?.unwrap_or(figure);
+            let figure = match inside_diameter(frame.as_ref().map(|frame| &frame.pen))? {
+                Some(pen) => arced_within(lent.table, &sink, pen, corners, between, slice)?,
+                None => figure,
+            };
             if figure.closed {
                 let rows = inside_rows(paper.target(), &figure);
                 on(lent.table, &mut lent.guest, paper, |board| board.enclose(frame.as_ref(), Phase::Framed, &[figure], &rows))?;

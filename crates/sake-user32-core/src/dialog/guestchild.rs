@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::codepage::{CodePage, ansi};
 use sake_winapi::args::Hwnd;
 
@@ -25,13 +26,13 @@ pub const fn made(Styles { style, ex_style }: Styles) -> Styles {
     Styles { style: style | WS_CHILD, ex_style: ex_style | WS_EX_NOPARENTNOTIFY }
 }
 
-/// 作成の手続きへ渡す文字列 `units` を、`wide` なら UTF-16、そうでなければ ANSI の終わりの 0 付きのバイトにする。
+/// 作成の手続きへ渡す文字列 `units` を、`encoding` が W なら UTF-16、そうでなければ ANSI の終わりの 0 付きのバイトにする。
 ///
 /// # 契約
 /// - 拒む: ANSI にできない文字なら `DialogTextNotAnsi`
 /// - 後: 終わりの 0 (UTF-16 は 2 バイト) の付いた文字列 @test(a_text_ends_with_its_terminator)
-pub fn terminated(units: &[u16], wide: bool, code_page: CodePage) -> Result<Vec<u8>, User32Case> {
-    if wide {
+pub fn terminated(units: &[u16], encoding: Encoding, code_page: CodePage) -> Result<Vec<u8>, User32Case> {
+    if encoding == Encoding::Wide {
         return Ok(units.iter().chain(core::iter::once(&0)).flat_map(|unit| unit.to_le_bytes()).collect());
     }
     let mut bytes = ansi(units, code_page).ok_or(User32Case::DialogTextNotAnsi)?;

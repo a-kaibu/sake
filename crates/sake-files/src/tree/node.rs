@@ -13,6 +13,7 @@ use crate::shown::Device;
 use crate::times::Times;
 
 use super::{NodeId, Told};
+use super::mounts::Spot;
 
 /// ものの中身。ファイルの内容は置き場所が持つ。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -139,6 +140,8 @@ pub(crate) enum Last {
     Root,
     /// 長すぎる名前と、それを探したときの理由 ([`End::Parent`] だけ)。
     Long(Refusal),
+    /// 作れない名前。探せば無く、作れば断る。
+    Unusable,
     /// 動いているプログラムを指すリンクと、そのプログラム。
     Program(Program),
     /// 記述子の開いた先を指すリンクと、開いたときに引いた名前。
@@ -164,11 +167,11 @@ pub(crate) enum End {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Found {
     /// 最後の区切りを探したディレクトリ。
-    pub(crate) parent: NodeId,
+    pub(crate) parent: Spot,
     /// 最後の区切り。
     pub(crate) last: Last,
     /// その指すもの。
-    pub(crate) node: Option<NodeId>,
+    pub(crate) node: Option<Spot>,
     /// 名前が `/` で終わったか。
     pub(crate) slash: bool,
 }

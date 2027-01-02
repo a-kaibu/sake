@@ -763,6 +763,9 @@ XMP を持つアプリの拡張 (名前が `XMP DataXMP`、ゲスト wicstreamgi
 灰色は 64bppBGRAFixedPoint)。パレットは矩形の外も含む源の全体から作る (guest/wicencgraybmp.golden)。8 ビットの灰色は、
 画素の番号が現れた順の番号と違うことがある (0x19 が 0x10 の番号になる) ので、選び方は分かっていない。
 
+32bppRGB・RGBA・PRGBA、8bppAlpha、48・64 ビットの色の源 (guest/wicencdeep.golden): 24bppBGR・32bppBGRA へは形式の変換器と同じ
+画素で書く。8bppAlpha の JPEG は形式を決めていなければ 8bppGray。32bppCMYK の源を BMP・PNG に書くと、最後のエラーが 5 になる。
+
 索引の形式の源 (guest/wicencidx.golden):
 
 - 形式を決めていなければ BMP と PNG は同じ深さの索引で、JPEG は 24bppBGR で書く。番号はそのまま写し、パレットは SetPalette で

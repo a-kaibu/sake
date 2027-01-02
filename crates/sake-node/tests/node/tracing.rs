@@ -9,7 +9,7 @@ use sake_testkit::{HEADLESS_EXIT, HEADLESS_GOLDEN};
 use sake_trace::{Trace, text};
 
 use crate::common::{repository, wasm};
-use crate::tools::guests;
+use crate::tools::{benchclick, guests, scripted};
 
 fn node(words: &[&str], paths: &[&Path], rest: &[&str]) -> Output {
     let mut command = Command::new("node");
@@ -141,4 +141,39 @@ fn a_recorded_run_is_profiled_and_replayed_on_node() {
     assert_eq!(code(&prof(&refused, &["--reference", "--replay", trace.to_str().unwrap()])), 3);
     assert!(!refused.exists());
     replays("crossed.sakeprof", &["--reference", "--cross"]);
+    replays("baseline.sakeprof", &["--baseline", "--cross"]);
+}
+
+/// 入力の台本と仮想の時計で Node が録った記録は、同じ指定でネイティブのホストが録った記録と、同じやり取りになる。
+#[test]
+fn a_scripted_run_on_the_virtual_clock_is_recorded_on_node_as_on_the_native_host() {
+    const SCRIPT: &str = "input 1000000 move 640 600\ninput 1000000 button left down\ninput 1100000 button left up\n";
+    const LIMIT: u64 = 100_000;
+    let dir = guests("trace-script");
+    let (exe, script, trace) = (dir.join("benchclick.exe"), dir.join("inputs.txt"), dir.join("node.trace"));
+    std::fs::write(&script, SCRIPT).unwrap();
+    let output = Command::new("node")
+        .arg(repository().join("node/prof.mjs"))
+        .arg(wasm())
+        .arg(&exe)
+        .arg(&dir)
+        .arg("-o")
+        .arg(dir.join("recorded.sakeprof"))
+        .args(["--codepage", "1252", "--reference", "--virtual-clock", "--steps", &LIMIT.to_string(), "--input"])
+        .arg(&script)
+        .arg("--record")
+        .arg(&trace)
+        .output()
+        .unwrap();
+
+    assert!(trace.exists(), "{}", String::from_utf8_lossy(&output.stderr));
+    let recorded = read(&trace);
+    // 記録の実行は記憶域にフォルダーを残すので、作り直してからネイティブで録る。
+    let dir = guests("trace-script");
+    let bytes = std::fs::read(&exe).unwrap();
+    let (program, options) = benchclick(&bytes, LIMIT);
+    let (_, native, _) = sake_windows::trace::record(scripted(&dir, SCRIPT), &mut Reference, program, options);
+    assert_eq!(recorded.events, native.events);
+    assert_eq!(recorded.end, native.end);
+    assert!(native.events.iter().any(|event| matches!(event, sake_trace::Event::Input { .. })));
 }

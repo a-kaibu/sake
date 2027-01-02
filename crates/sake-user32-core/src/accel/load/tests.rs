@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_pe::Key;
-use sake_winapi::args::Hinstance;
+use sake_winapi::args::{Hinstance, Ansi};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Operation, Step};
@@ -19,14 +19,14 @@ const IMAGE: u32 = 0x0040_0000;
 fn start(accels: &mut Accels, id: u16) -> Option<Step<TableResource, (u32, Key)>> {
     let mut memory = BTreeMap::new();
     let view = Loading { accels, guest: guest_of(&mut memory), image_base: IMAGE };
-    LoadAccelerators::<false>::start(view, (Hinstance(0), Va::new(u32::from(id)))).ok()
+    LoadAccelerators::<Ansi>::start(view, (Hinstance(0), Va::new(u32::from(id)))).ok()
 }
 
 /// 資源の答えで続ける。
 fn resume(accels: &mut Accels, id: u16, reply: Option<(u32, Vec<u8>)>) -> Option<(u32, Option<WinError>)> {
     let mut memory = BTreeMap::new();
     let view = Loading { accels, guest: guest_of(&mut memory), image_base: IMAGE };
-    match LoadAccelerators::<false>::resume(view, (IMAGE, Key::Id(id)), reply) {
+    match LoadAccelerators::<Ansi>::resume(view, (IMAGE, Key::Id(id)), reply) {
         Ok(Step::Done(answer)) => Some((answer.value, answer.error)),
         Ok(Step::Ask(..)) | Err(_) => None,
     }

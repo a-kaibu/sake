@@ -10,7 +10,7 @@ use super::steps::Call;
 use crate::drawing::{Drawing, Painting};
 use crate::fallback::{Fallbacks, Tongue};
 use crate::fonts::{Collections, Look};
-use crate::justify::Page;
+use sake_kernel32_core::codepage::CodePage;
 use crate::layout;
 use crate::layout::measured::Measured;
 use crate::mapping;
@@ -35,7 +35,7 @@ pub struct Measurer<'a> {
     /// 機械の書体のファイル。
     pub files: &'a [FontFile],
     /// 両端揃えの広げ方を決める機械の地域。
-    pub page: Page,
+    pub page: CodePage,
     /// 呼び出し元のメモリ。
     pub guest: Guest<'a>,
 }

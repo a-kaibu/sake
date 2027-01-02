@@ -12,6 +12,7 @@ fn plain(last: Last, other: Refusal) -> Answer<Answer<Name>> {
     match last {
         Last::Named(name) => Ok(Ok(name)),
         Last::Long(refusal) => Ok(Err(refusal.into())),
+        Last::Unusable => Err(Refusal::IllegalSequence.into()),
         Last::Here | Last::Up | Last::Root => Err(other.into()),
         Last::Program(_) | Last::Opened(_) => Err(Failure::Unmeasured(Case::Processes)),
     }
@@ -33,12 +34,15 @@ impl<S: Store> Files<S> {
         let found = self.find(path, End::Parent)?;
         let name = plain(found.last, Refusal::IsDirectory)??;
         let id = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
-        let directory = self.tree.is_directory(id)?;
+        let directory = self.tree.is_directory(id.node)?;
         if found.slash {
             return Err(if directory { Refusal::IsDirectory } else { Refusal::NotDirectory }.into());
         }
-        self.tree.removable(found.parent, id, self.own)?;
-        if directory { Err(Refusal::IsDirectory.into()) } else { Ok((found.parent, name)) }
+        self.tree.removable(found.parent.node, id.node, self.own)?;
+        if !directory && self.tree.is_mount_point(found.parent, id)? {
+            return Err(Refusal::Busy.into());
+        }
+        if directory { Err(Refusal::IsDirectory.into()) } else { Ok((found.parent.node, name)) }
     }
 
     /// `rmdir` の外す名前。
@@ -50,21 +54,22 @@ impl<S: Store> Files<S> {
             Last::Up => return Err(Refusal::NotEmpty.into()),
             Last::Root => return Err(Refusal::Busy.into()),
             Last::Long(refusal) => return Err(refusal.into()),
+            Last::Unusable => return Err(Refusal::IllegalSequence.into()),
             Last::Program(_) | Last::Opened(_) => return Err(Failure::Unmeasured(Case::Processes)),
         };
         let id = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
-        self.tree.removable(found.parent, id, self.own)?;
+        self.tree.removable(found.parent.node, id.node, self.own)?;
         if self.tree.is_mount_point(found.parent, id)? {
             return Err(Refusal::Busy.into());
         }
-        if self.tree.directory(id)?.is_empty() { Ok((found.parent, name)) } else { Err(Refusal::NotEmpty.into()) }
+        if self.tree.directory(id.node)?.is_empty() { Ok((found.parent.node, name)) } else { Err(Refusal::NotEmpty.into()) }
     }
 
     /// `rename` の付け替え。
     pub(crate) fn moved_by_linux(&mut self, from: Path<'_>, to: Path<'_>, replace: Replace) -> Answer<Option<Move>> {
         let source = self.find(from, End::Parent)?;
         let target = self.find(to, End::Parent)?;
-        if Mounted::holding(self.tree.node(source.parent)?) != Mounted::holding(self.tree.node(target.parent)?) {
+        if source.parent.mount != target.parent.mount || Mounted::holding(self.tree.node(source.parent.node)?) != Mounted::holding(self.tree.node(target.parent.node)?) {
             return Err(Refusal::CrossDevice.into());
         }
         let old = plain(source.last, Refusal::Busy)?;
@@ -78,29 +83,29 @@ impl<S: Store> Files<S> {
         if replace == Replace::Never && target.node.is_some() {
             return Err(Refusal::Exists.into());
         }
-        let directory = self.tree.is_directory(id)?;
+        let directory = self.tree.is_directory(id.node)?;
         if !directory && (source.slash || target.slash) {
             return Err(Refusal::NotDirectory.into());
         }
-        if directory && self.tree.within(target.parent, id)? {
+        if directory && self.tree.descends(target.parent.node, id.node)? {
             return Err(Refusal::Invalid.into());
         }
         if let Some(over) = target.node
-            && self.tree.is_directory(over)?
+            && self.tree.is_directory(over.node)?
             && source.parent != target.parent
-            && self.tree.within(source.parent, over)?
+            && self.tree.descends(source.parent.node, over.node)?
         {
             return Err(Refusal::NotEmpty.into());
         }
         if target.node == Some(id) {
             return Ok(None);
         }
-        self.tree.removable(source.parent, id, self.own)?;
+        self.tree.removable(source.parent.node, id.node, self.own)?;
         match target.node {
-            None => self.tree.enterable(target.parent, self.own)?,
+            None => self.tree.enterable(target.parent.node, self.own)?,
             Some(over) => {
-                self.tree.removable(target.parent, over, self.own)?;
-                match (directory, self.tree.is_directory(over)?) {
+                self.tree.removable(target.parent.node, over.node, self.own)?;
+                match (directory, self.tree.is_directory(over.node)?) {
                     (true, false) => return Err(Refusal::NotDirectory.into()),
                     (false, true) => return Err(Refusal::IsDirectory.into()),
                     (true, true) | (false, false) => {}
@@ -117,8 +122,8 @@ impl<S: Store> Files<S> {
         }
         if directory && source.parent != target.parent {
             // (`..` が変わる)
-            self.tree.permit(id, self.own, WRITE)?;
+            self.tree.permit(id.node, self.own, WRITE)?;
         }
-        Ok(Some(Move { directory, from: (source.parent, old), to: (target.parent, new), over: target.node }))
+        Ok(Some(Move { directory, from: (source.parent.node, old), to: (target.parent.node, new), over: target.node.map(|over| over.node) }))
     }
 }

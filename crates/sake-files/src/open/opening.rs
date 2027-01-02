@@ -64,9 +64,10 @@ impl<S: Store> Files<S> {
             found => found?,
         };
         let (parent, last, existed) = (found.parent, found.last.clone(), found.node.is_some());
-        let (id, written) = match (found.node, how.create) {
+        let (spot, written) = match (found.node, how.create) {
             (Some(_), Create::New(_)) => return Err(Refusal::Exists.into()),
-            (Some(id), Create::No | Create::Missing(_)) => {
+            (Some(spot), Create::No | Create::Missing(_)) => {
+                let id = spot.node;
                 self.openable(id, how)?;
                 // (内容を捨てる前の大きさで断る)
                 if let Some(largest) = how.largest
@@ -75,13 +76,14 @@ impl<S: Store> Files<S> {
                 {
                     return Err(Refusal::Overflow.into());
                 }
-                (id, how.truncate)
+                (spot, how.truncate)
             }
             (None, Create::Missing(mode) | Create::New(mode)) if !found.slash => {
-                (self.fill(found, mode)?, false)
+                (parent.at(self.fill(found, mode)?), false)
             }
             (None, _) => return Err(Refusal::NoEntry.into()),
         };
+        let id = spot.node;
         let named = how.access == Access::Path;
         if !named && self.tree.node(id)?.body == Body::Socket {
             return Err(Refusal::NothingThere.into());
@@ -102,13 +104,14 @@ impl<S: Store> Files<S> {
         };
         self.tree.hold(id);
         let description = self.table.open(fd, target, Opened { access: how.access, status: how.status, written, kept: how.kept }, how.close_on_exec)?;
+        self.tree.mounts.opened(description, spot.mount);
         // (`/proc/<番号>/fd` は Linux だけにある)
         // (名前空間の記述子は、引いた名前でなく名前空間を指す)
         if self.rules.manner == Manner::Linux && !self.tree.is_directory(id)? && !matches!(self.tree.node(id)?.body, Body::Namespace(_)) {
             let reference = match last {
-                Last::Named(name) => Program { node: id, parent, name, gone: false },
+                Last::Named(name) => Program { node: spot, parent, name, gone: false },
                 Last::Program(program) | Last::Opened(program) => program,
-                Last::Here | Last::Up | Last::Root | Last::Long(_) => return Err(Failure::Broken("名前の無い所にファイルがある")),
+                Last::Here | Last::Up | Last::Root | Last::Long(_) | Last::Unusable => return Err(Failure::Broken("名前の無い所にファイルがある")),
             };
             self.tree.opened(description, reference);
         }
@@ -161,7 +164,7 @@ impl<S: Store> Files<S> {
         };
         let id = self.tree.create(&self.rules, self.own, at, NewBody::File, mode & used & !self.own.mask)?;
         if let Err(error) = self.store.create(id.content()) {
-            self.tree.unname(parent, &named(last, Refusal::Exists)?, self.rules.reading)?;
+            self.tree.unname(parent.node, &named(last, Refusal::Exists)?, self.rules.reading)?;
             return Err(stored(error));
         }
         Ok(id)

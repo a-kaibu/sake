@@ -8,6 +8,7 @@ mod tests;
 mod creating;
 mod rows;
 
+use sake_winapi::encoding::Encoding;
 use sake_geom::Size;
 use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::handles::FileKey;
@@ -17,7 +18,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Step};
 
-pub use self::rows::{Close, CreateEnhMetaFile, CreateMetaFile, Delete};
+pub use self::rows::{Close, CreateEnhMetaFile, CreateMetaFile, Delete, Enhanced, Windows};
 use super::{Format, Metafile, Recording};
 use crate::cases::Gdi32Case;
 use crate::dc::Hgdi;
@@ -33,8 +34,8 @@ pub enum Wanted {
     Open {
         /// 名前の番地。
         name: Va,
-        /// UTF-16 か。
-        wide: bool,
+        /// 名前の文字種。
+        encoding: Encoding,
         /// 作るメタファイルの形。
         format: Format,
     },

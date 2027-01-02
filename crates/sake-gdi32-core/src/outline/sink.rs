@@ -2,7 +2,7 @@
 
 use sake_raster::gdi::arc::Turn;
 use sake_raster::gdi::figure::{Segment, Spot};
-use sake_raster::gdi::map::Bits;
+use sake_raster::gdi::map::{Bits, Graphics};
 use sake_raster::gdi::path::Recording;
 use sake_raster::gdi::plane::Plane;
 use sake_raster::gdi::wide::Diameter;
@@ -18,6 +18,15 @@ use crate::drawing::draw_target;
 use crate::placement::Start;
 use crate::state::DcState;
 use crate::stroke::{PenDraw, Shaped, inside_diameter};
+
+/// 図形の箱の右と下の縁の画素。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Edges {
+    /// 入らない (GM_COMPATIBLE)。
+    Excluded,
+    /// 入る (平行移動だけの写像の GM_ADVANCED)。
+    Included,
+}
 
 /// 線と図形を描ける面。パスを記録していない DC のもの。
 pub(super) struct Paper {
@@ -36,6 +45,12 @@ impl Paper {
     /// 描く先。
     pub(super) const fn target(&self) -> &Target {
         &self.target
+    }
+
+    /// 図形が右と下の縁まで入る面か: 平行移動だけの写像の GM_ADVANCED の DC (CI の Windows の guest/gmadv.golden)。
+    pub(super) fn edges(&self) -> Edges {
+        let map = self.target.dc.place().map();
+        if map.graphics() == Graphics::Advanced && map.shift().is_some() { Edges::Included } else { Edges::Excluded }
     }
 }
 
@@ -88,11 +103,12 @@ impl Sink {
         }
     }
 
-    /// 論理の点の写し方。面へ描くなら平行移動か整数倍の拡大、パスへの記録なら写像と DC のモードの写し方 ([`Plane::of`])。
+    /// 論理の点の写し方。面へ描くなら平行移動か整数倍の拡大 (縁まで入る面はパスと同じ写し方)、パスへの記録なら写像と DC
+    /// のモードの写し方 ([`Plane::of`])。
     pub(super) fn plane(&self) -> Result<Plane, Halt> {
         match self {
             Sink::Path(tape) => Ok(tape.plane),
-            Sink::Paper(paper) if paper.target.dc.place().map().magnification().is_some() => Ok(Plane::of(paper.target.dc.place().map(), Bits::Narrow)),
+            Sink::Paper(paper) if paper.edges() == Edges::Included || paper.target.dc.place().map().magnification().is_some() => Ok(Plane::of(paper.target.dc.place().map(), Bits::Narrow)),
             Sink::Paper(paper) => shift(&paper.target.dc).map(Plane::Shift),
         }
     }
@@ -107,6 +123,14 @@ impl Sink {
                 Ok(Plane::of(&settled, Bits::Wide))
             }
             Sink::Path(_) | Sink::Paper(_) => self.plane(),
+        }
+    }
+
+    /// 太い PS_INSIDEFRAME の図形の点の写し方。GM_ADVANCED でも縁は入らない (guest/gmadv.golden の inside)。
+    pub(super) fn inside_plane(&self) -> Result<Plane, Halt> {
+        match self {
+            Sink::Paper(paper) if paper.edges() == Edges::Included => shift(&paper.target.dc).map(Plane::Shift),
+            Sink::Path(_) | Sink::Paper(_) => self.corner_plane(),
         }
     }
 

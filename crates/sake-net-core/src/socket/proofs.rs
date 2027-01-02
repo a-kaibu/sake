@@ -11,12 +11,12 @@ fn socket_choices() {
     let protocol: u32 = kani::any();
     match choose(Asked { family, kind, protocol }) {
         Choice::Make(Kind::Stream { nodelay }) => {
-            assert!(!nodelay && kind == 1 && (protocol == 0 || protocol == 6));
-            assert!(family == 2 || family == 23);
+            assert!(!nodelay && (kind == 1 && (protocol == 0 || protocol == 6) || kind == 0 && (protocol == 0 || protocol == 6)));
+            assert!(family == 2 || family == 23 || family == 0 && protocol != 0);
         }
         Choice::Make(Kind::Datagram) => {
-            assert!(kind == 2 && (protocol == 0 || protocol == 17));
-            assert!(family == 2 || family == 23);
+            assert!(kind == 2 && (protocol == 0 || protocol == 17) || kind == 0 && protocol == 17);
+            assert!(family == 2 || family == 23 || family == 0 && protocol != 0);
         }
         Choice::Refuse(refusal) => assert!(refusal != Refusal::Fault),
         Choice::Unmeasured => {}

@@ -17,13 +17,13 @@ impl Tree {
     #[flux_rs::spec(fn(&mut Self, &Rules, Own, Found, NewBody, u16) -> Result<NodeId, Failure>)]
     pub(crate) fn create(&mut self, rules: &Rules, who: Own, at: Found, body: NewBody, mode: u16) -> Answer<NodeId> {
         let name = named(at.last, Refusal::Exists)?;
-        let parent = self.node(at.parent)?;
+        let parent = self.node(at.parent.node)?;
         if parent.names == 0 {
             return Err(Refusal::NoEntry.into());
         }
-        let (group, mode) = self.inherited(rules, who.identity, at.parent, (&body, mode))?;
-        self.permit(at.parent, who, WRITE)?;
-        let (parent, directory) = (at.parent, matches!(body, NewBody::Directory));
+        let (group, mode) = self.inherited(rules, who.identity, at.parent.node, (&body, mode))?;
+        self.permit(at.parent.node, who, WRITE)?;
+        let (parent, directory) = (at.parent.node, matches!(body, NewBody::Directory));
         let id = self.add((parent, name.clone()), body, Identity { user: who.identity.user, group }, mode)?;
         self.tell_entry(parent, &name, directory, Entry::Created);
         Ok(id)
