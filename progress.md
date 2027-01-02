@@ -1,62 +1,64 @@
 # sake の進み具合
 
-ソースから `sake-progress` が数えた。手で直さない。版: 2027-01-02T03:22 (UTC) の d5b14e62。
+ソースから `sake-progress` が数えた。手で直さない。版: 2027-01-02T03:59 (UTC) の 841e95f5。
 
 
 ## 実際のアプリが使う関数
 
-許可された体験版と普通のアプリ 12 本の import 表と、GetProcAddress で引くと見える名前から数えた。一覧は docs/app-imports。
+アプリ 33 本の import 表と、GetProcAddress で引くと見える名前から数えた。一覧は docs/app-imports。
 
 | 数え方 | ある | 分母 | 割合 |
 |---|---:|---:|---:|
-| 使うアプリの数で重み付け (主な数) | 4485 | 5067 | 88% |
-| 使われる関数の種類 | 1598 | 2076 | 76% |
+| 初めて見るアプリ 21 本 (アプリの数で重み付け) | 11800 | 16603 | 71% |
+| 直してきたアプリ 12 本 (同じ) | 4485 | 5067 | 88% |
+| 全部 (同じ) | 16285 | 21670 | 75% |
+| 全部の使われる関数の種類 | 2413 | 4847 | 49% |
 | 公開の説明がある関数 | 2942 | 9794 | 30% |
 
-### 使うのに、まだ無い関数 (全 478 個のうち上から 40 個)
+### 使うのに、まだ無い関数 (全 2434 個のうち上から 40 個)
 
 | DLL | 関数 | 使うアプリ |
 |---|---|---|
-| kernel32 | CompareStringEx | 5 (2199, 47d8, 7766, Notepad++, ripgrep) |
-| kernel32 | AppPolicyGetProcessTerminationMethod | 4 (47d8, 7766, Notepad++, ripgrep) |
-| kernel32 | EnumSystemLocalesW | 4 (2199, 47d8, 7766, Notepad++) |
-| kernel32 | GetDateFormatEx | 4 (2199, 47d8, 7766, Notepad++) |
-| kernel32 | GetTimeFormatEx | 4 (2199, 47d8, 7766, Notepad++) |
-| kernel32 | IsValidLocaleName | 4 (2199, 47d8, 7766, Notepad++) |
-| dbghelp | StackWalk64 | 3 (35b2, 9ecf, ripgrep) |
-| dbghelp | SymFunctionTableAccess64 | 3 (35b2, 9ecf, ripgrep) |
-| dbghelp | SymGetModuleBase64 | 3 (35b2, 9ecf, ripgrep) |
-| dbghelp | SymGetOptions | 3 (35b2, 9ecf, ripgrep) |
-| dbghelp | SymSetOptions | 3 (35b2, 9ecf, ripgrep) |
-| kernel32 | AppPolicyGetThreadInitializationType | 3 (47d8, 7766, Notepad++) |
-| kernel32 | DeviceIoControl | 3 (47d8, 7-Zip, SQLite) |
-| kernel32 | SetFileInformationByHandle | 3 (2199, Notepad++, ripgrep) |
-| ws2_32 | gethostname | 3 (35b2, Notepad++, SQLite) |
-| advapi32 | GetFileSecurityW | 2 (7-Zip, SQLite) |
-| advapi32 | ImpersonateLoggedOnUser | 2 (35b2, 47d8) |
-| comctl32 | ImageList_BeginDrag | 2 (9ecf, Notepad++) |
-| comctl32 | ImageList_DragEnter | 2 (9ecf, Notepad++) |
-| comctl32 | ImageList_DragMove | 2 (9ecf, Notepad++) |
-| comctl32 | ImageList_DragShowNolock | 2 (9ecf, Notepad++) |
-| comctl32 | ImageList_EndDrag | 2 (9ecf, Notepad++) |
-| comctl32 | ImageList_GetIcon | 2 (9ecf, Notepad++) |
-| comdlg32 | ChooseColorW | 2 (9ecf, Notepad++) |
-| comdlg32 | CommDlgExtendedError | 2 (7-Zip, 9ecf) |
-| comdlg32 | GetOpenFileNameA | 2 (47d8, 9ecf) |
-| comdlg32 | GetSaveFileNameA | 2 (47d8, 9ecf) |
-| comdlg32 | GetSaveFileNameW | 2 (7-Zip, Notepad++) |
-| dbghelp | MiniDumpWriteDump | 2 (35b2, Notepad++) |
-| dbghelp | SymGetLineFromAddr64 | 2 (35b2, 9ecf) |
-| dbghelp | SymGetSearchPath | 2 (35b2, 9ecf) |
-| dbghelp | SymGetSymFromAddr64 | 2 (35b2, 9ecf) |
-| dbghelp | SymInitialize | 2 (35b2, 9ecf) |
-| dbghelp | SymLoadModule64 | 2 (35b2, 9ecf) |
-| imm32 | ImmGetCompositionStringW | 2 (35b2, Notepad++) |
-| imm32 | ImmNotifyIME | 2 (9ecf, Notepad++) |
-| imm32 | ImmSetCompositionStringW | 2 (35b2, Notepad++) |
-| imm32 | ImmSetCompositionWindow | 2 (9ecf, Notepad++) |
-| kernel32 | FindFirstStreamW | 2 (7-Zip, Notepad++) |
-| kernel32 | FreeConsole | 2 (35b2, 9ecf) |
+| kernel32 | DeviceIoControl | 18 (47d8, 7-Zip, SQLite, Apache-httpd, CMake, Emacs, Firefox, GnuPG, Go, Node.js, OpenVPN, PHP, Python, Sysinternals, Thunderbird, VLC, WinSCP, Wireshark) |
+| ws2_32 | WSAIoctl | 18 (35b2, Notepad++, Apache-httpd, CMake, Firefox, Nmap, Node.js, OpenVPN, PHP, PuTTY, Python, Sysinternals, Thunderbird, Tor, VLC, WinSCP, Wireshark, nginx) |
+| ws2_32 | gethostbyname | 17 (35b2, SQLite, Apache-httpd, CMake, Emacs, Nmap, Node.js, OpenVPN, PHP, Python, Sysinternals, Tor, Unbound, VLC, WinSCP, Wireshark, nginx) |
+| ws2_32 | gethostname | 17 (35b2, Notepad++, SQLite, Apache-httpd, CMake, Firefox, GnuPG, Nmap, Node.js, PHP, Sysinternals, Thunderbird, Tor, Unbound, VLC, Wireshark, nginx) |
+| crypt32 | CertOpenStore | 16 (Notepad++, Apache-httpd, CMake, Emacs, Firefox, Node.js, OpenVPN, PHP, Python, Sysinternals, Thunderbird, Unbound, VLC, WinSCP, Wireshark, nginx) |
+| advapi32 | DeregisterEventSource | 15 (35b2, Apache-httpd, Firefox, Nmap, Node.js, OpenVPN, PHP, Python, Sysinternals, Thunderbird, Tor, Unbound, WinSCP, Wireshark, nginx) |
+| kernel32 | CompareStringEx | 15 (2199, 47d8, 7766, Notepad++, ripgrep, CMake, Firefox, Node.js, OpenVPN, PHP, PuTTY, Sysinternals, Thunderbird, Wireshark, nginx) |
+| ws2_32 | WSAEventSelect | 15 (35b2, Notepad++, Apache-httpd, CMake, Emacs, GnuPG, Nmap, OpenVPN, PHP, PuTTY, Sysinternals, Unbound, VLC, WinSCP, Wireshark) |
+| ws2_32 | gethostbyaddr | 15 (35b2, SQLite, Apache-httpd, Emacs, Nmap, Node.js, OpenVPN, PHP, Python, Sysinternals, Tor, Unbound, VLC, Wireshark, nginx) |
+| ws2_32 | getservbyport | 15 (35b2, SQLite, Apache-httpd, Emacs, Nmap, Node.js, OpenVPN, PHP, Python, Sysinternals, Tor, Unbound, VLC, Wireshark, nginx) |
+| comdlg32 | GetOpenFileNameW | 14 (7-Zip, CMake, Emacs, Firefox, GnuPG, NSIS, OpenVPN, PuTTY, Sysinternals, Thunderbird, Unbound, VLC, WinSCP, Wireshark) |
+| kernel32 | AppPolicyGetProcessTerminationMethod | 14 (47d8, 7766, Notepad++, ripgrep, CMake, Firefox, Node.js, OpenVPN, PHP, PuTTY, Sysinternals, Thunderbird, Wireshark, nginx) |
+| kernel32 | EnumSystemLocalesW | 14 (2199, 47d8, 7766, Notepad++, CMake, Firefox, NSIS, Node.js, PuTTY, Sysinternals, Thunderbird, WinSCP, Wireshark, nginx) |
+| ws2_32 | WSAEnumNetworkEvents | 14 (35b2, Notepad++, Apache-httpd, CMake, Emacs, GnuPG, OpenVPN, PHP, PuTTY, Sysinternals, Unbound, VLC, WinSCP, Wireshark) |
+| ws2_32 | getservbyname | 14 (35b2, SQLite, Apache-httpd, Emacs, Nmap, Node.js, OpenVPN, PHP, Python, Sysinternals, Tor, Unbound, Wireshark, nginx) |
+| advapi32 | RegisterEventSourceW | 13 (Apache-httpd, Firefox, Nmap, Node.js, OpenVPN, PHP, Python, Sysinternals, Thunderbird, Tor, Unbound, Wireshark, nginx) |
+| advapi32 | ReportEventW | 13 (Apache-httpd, Firefox, Nmap, Node.js, OpenVPN, PHP, Python, Sysinternals, Thunderbird, Tor, Unbound, Wireshark, nginx) |
+| comdlg32 | GetSaveFileNameW | 13 (7-Zip, Notepad++, CMake, Firefox, GnuPG, NSIS, PuTTY, Sysinternals, Thunderbird, Unbound, VLC, WinSCP, Wireshark) |
+| kernel32 | GetDateFormatEx | 13 (2199, 47d8, 7766, Notepad++, CMake, Firefox, Node.js, PHP, PuTTY, Sysinternals, Thunderbird, Wireshark, nginx) |
+| kernel32 | GetTimeFormatEx | 13 (2199, 47d8, 7766, Notepad++, CMake, Firefox, Node.js, PHP, PuTTY, Sysinternals, Thunderbird, Wireshark, nginx) |
+| kernel32 | IsValidLocaleName | 12 (2199, 47d8, 7766, Notepad++, CMake, Firefox, Node.js, PuTTY, Sysinternals, Thunderbird, Wireshark, nginx) |
+| ws2_32 | WSACloseEvent | 12 (35b2, Notepad++, Apache-httpd, CMake, Emacs, GnuPG, Nmap, PHP, Sysinternals, Unbound, VLC, Wireshark) |
+| ws2_32 | WSACreateEvent | 12 (35b2, Notepad++, Apache-httpd, CMake, Emacs, GnuPG, Nmap, PHP, Sysinternals, Unbound, VLC, Wireshark) |
+| ws2_32 | WSASend | 12 (35b2, Apache-httpd, Emacs, Nmap, Node.js, OpenVPN, Python, Sysinternals, VLC, WinSCP, Wireshark, nginx) |
+| ws2_32 | WSASocketW | 12 (35b2, CMake, Emacs, Firefox, Node.js, PHP, Python, Sysinternals, Thunderbird, VLC, Wireshark, nginx) |
+| ws2_32 | inet_ntop | 12 (CMake, Emacs, Firefox, Nmap, OpenVPN, PHP, Python, Thunderbird, Unbound, VLC, WinSCP, Wireshark) |
+| kernel32 | SetFileInformationByHandle | 11 (2199, Notepad++, ripgrep, Firefox, Go, Node.js, PHP, Python, Sysinternals, Thunderbird, Wireshark) |
+| ws2_32 | WSARecv | 11 (35b2, Apache-httpd, CMake, Emacs, Node.js, OpenVPN, Python, Sysinternals, VLC, Wireshark, nginx) |
+| ws2_32 | getnameinfo | 11 (35b2, Apache-httpd, Emacs, GnuPG, Nmap, OpenVPN, PHP, Python, VLC, WinSCP, Wireshark) |
+| ws2_32 | inet_pton | 11 (Emacs, Firefox, Nmap, OpenVPN, PHP, Python, Thunderbird, Unbound, VLC, WinSCP, Wireshark) |
+| advapi32 | CloseServiceHandle | 10 (Apache-httpd, Firefox, Nmap, OpenVPN, Sysinternals, Thunderbird, Tor, Unbound, VLC, Wireshark) |
+| comdlg32 | CommDlgExtendedError | 10 (7-Zip, 9ecf, Emacs, Firefox, GnuPG, NSIS, Sysinternals, Thunderbird, Unbound, Wireshark) |
+| netapi32 | NetApiBufferFree | 10 (35b2, SQLite, CMake, Firefox, GnuPG, OpenVPN, Sysinternals, Thunderbird, VLC, Wireshark) |
+| ntdll | NtQueryInformationProcess | 10 (35b2, CMake, Firefox, GnuPG, Node.js, Python, Sysinternals, Thunderbird, VLC, Wireshark) |
+| shell32 | Shell_NotifyIconW | 10 (Notepad++, CMake, Emacs, Firefox, OpenVPN, Sysinternals, Thunderbird, VLC, WinSCP, Wireshark) |
+| user32 | SetLayeredWindowAttributes | 10 (113f, Notepad++, CMake, Emacs, Firefox, NSIS, Sysinternals, Thunderbird, VLC, Wireshark) |
+| winmm | PlaySoundW | 10 (47d8, Firefox, NSIS, PuTTY, Python, Sysinternals, Thunderbird, VLC, WinSCP, Wireshark) |
+| ws2_32 | WSARecvFrom | 10 (35b2, CMake, Emacs, Nmap, Node.js, OpenVPN, Python, Sysinternals, VLC, Wireshark) |
+| ws2_32 | WSAWaitForMultipleEvents | 10 (35b2, Notepad++, Apache-httpd, CMake, Emacs, OpenVPN, PHP, Sysinternals, Unbound, VLC) |
+| advapi32 | ControlService | 9 (Apache-httpd, Firefox, Nmap, OpenVPN, Sysinternals, Thunderbird, Tor, Unbound, Wireshark) |
 
 ## 参考: 実機の DLL が公開する名前の全て
 
@@ -64,7 +66,7 @@
 |---|---:|---:|---:|---|
 | Windows の関数 (32 ビット) | 3300 | 15033 | 21% | `████░░░░░░░░░░░░░░░░` |
 | 同じく x64 から呼べる | 1755 | 15033 | 11% | `██░░░░░░░░░░░░░░░░░░` |
-| COM の方法 | 3866 | 4481 | 86% | `█████████████████░░░` |
+| COM の方法 | 3868 | 4481 | 86% | `█████████████████░░░` |
 
 ## Windows の関数
 
@@ -147,7 +149,7 @@
 
 | DLL | インターフェイス | 中身あり | 中身が無い | 割合 | |
 |---|---:|---:|---:|---:|---|
-| d2d1 | 29 | 494 | 175 | 73% | `██████████████░░░░░░` |
+| d2d1 | 29 | 496 | 173 | 74% | `██████████████░░░░░░` |
 | d3d11 | 48 | 713 | 11 | 98% | `███████████████████░` |
 | d3d12 | 12 | 43 | 108 | 28% | `█████░░░░░░░░░░░░░░░` |
 | d3d8 | 10 | 225 | 0 | 100% | `████████████████████` |
@@ -195,7 +197,7 @@
 | ID2D1DCRenderTarget (d2d1) | 54 | CreateSharedBitmap, CreateMesh, FillMesh, FillOpacityMask |
 | ID2D1HwndRenderTarget (d2d1) | 56 | CreateSharedBitmap, CreateMesh, FillMesh, FillOpacityMask |
 | ID2D1BitmapRenderTarget (d2d1) | 53 | CreateSharedBitmap, CreateBitmapBrush, CreateMesh, FillMesh, FillOpacityMask |
-| ID2D1Bitmap (d2d1) | 13 | GetColorContext, Map, Unmap |
+| ID2D1Bitmap (d2d1) | 15 | GetColorContext |
 | ID2D1CommandList (d2d1) | 5 | Stream |
 | ID2D1Effect (d2d1) | 6 | GetPropertyCount, GetPropertyName, GetPropertyNameLength, GetType, GetPropertyIndex, SetValueByName, GetValueByName, GetValue, GetValueSize, GetSubProperties, SetInputCount, GetInput, GetInputCount |
 | ID2D1DeviceContext (d2d1) | 76 | CreateSharedBitmap, CreateMesh, FillMesh, FillOpacityMask, CreateColorContext, CreateColorContextFromFilename, CreateColorContextFromWicColorContext, GetImageLocalBounds, GetImageWorldBounds, GetGlyphRunWorldBounds, DrawGdiMetafile, InvalidateEffectInputRectangle, GetEffectInvalidRectangleCount, GetEffectInvalidRectangles, GetEffectRequiredInputRectangles, FillOpacityMask, CreateFilledGeometryRealization, CreateStrokedGeometryRealization, DrawGeometryRealization, CreateInk, CreateInkStyle, CreateGradientMesh, CreateImageSourceFromWic, CreateLookupTable3D, CreateImageSourceFromDxgi, GetGradientMeshWorldBounds, DrawInk, DrawGradientMesh, DrawGdiMetafile1, CreateTransformedImageSource, CreateSpriteBatch, DrawSpriteBatch, CreateSvgGlyphStyle, DrawText1, DrawTextLayout1, DrawColorBitmapGlyphRun, DrawSvgGlyphRun, GetColorBitmapGlyphImage, GetSvgGlyphImage, CreateSvgDocument, DrawSvgDocument, CreateColorContextFromDxgiColorSpace, CreateColorContextFromSimpleColorProfile, BlendImage, GetPaintFeatureLevel, DrawPaintGlyphRun, DrawGlyphRunWithColorSupport |
@@ -266,7 +268,7 @@
 |---|---:|---:|---:|
 | i386 のシステムコール | 298 | 451 | 66% |
 | Arm64 のシステムコール | 222 | - | - |
-| 実機と比べている C のプログラム | 25 | - | - |
+| 実機と比べている C のプログラム | 26 | - | - |
 
 ## Mac
 
@@ -274,11 +276,11 @@ libSystem と AppKit などは本物の名前の一覧をまだ持たないの�
 
 | 項目 | 数 | 分母 | 割合 |
 |---|---:|---:|---:|
-| libSystem の名前 | 302 | - | - |
+| libSystem の名前 | 306 | - | - |
 | libobjc の名前 | 23 | - | - |
 | Foundation・CoreFoundation の名前 | 22 | - | - |
 | AppKit の名前 | 87 | - | - |
-| 実機と比べている Objective-C のプログラム | 54 | - | - |
+| 実機と比べている Objective-C のプログラム | 55 | - | - |
 
 ## 体験版
 
@@ -300,63 +302,63 @@ libSystem と AppKit などは本物の名前の一覧をまだ持たないの�
 | 試験も証明も無い pub fn | 1138 | 0 |
 | 取り違えやすい引数の pub fn | 398 | 0 |
 | Flux の検査を外した所 | 0 | 15 |
-| 300 行を超えるファイル | 929 | 66 |
+| 300 行を超えるファイル | 929 | 64 |
 | 扱わない使い方の種類 | 2337 | 2755 |
-| 断る所 | 4112 | 1184 |
-| 純粋な側の割合 (%) | 48 | 84 |
+| 断る所 | 4112 | 1173 |
+| 純粋な側の割合 (%) | 48 | 85 |
 
-製品のコードは 669185 行 (空行・コメント・試験・証明・開発の道具を除く)。
+製品のコードは 670446 行 (空行・コメント・試験・証明・開発の道具を除く)。
 
 ```mermaid
 pie showData
   title 製品のコードの置き場 (行)
-  "純粋 (状態を引数で受ける)" : 568540
-  "ゲストの状態に触る" : 96271
+  "純粋 (状態を引数で受ける)" : 570510
+  "ゲストの状態に触る" : 95562
   "ホストに触る" : 4374
 ```
 
 ```mermaid
 xychart-beta
   title "純粋な側の割合 (%)"
-  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18", "01-02 01", "01-02 03"]
+  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18", "01-02 01", "01-02 03", "01-02 03"]
   y-axis "数"
-  line [48, 50, 50, 50, 51, 52, 53, 55, 55, 61, 61, 61, 61, 76, 82, 84, 84]
+  line [48, 50, 50, 50, 51, 52, 53, 55, 55, 61, 61, 61, 61, 76, 82, 84, 84, 85]
 ```
 
 ```mermaid
 xychart-beta
   title "状態に触る側に残る計算"
-  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18", "01-02 01", "01-02 03"]
+  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18", "01-02 01", "01-02 03", "01-02 03"]
   y-axis "数"
-  line [4172, 3372, 3212, 3202, 2645, 1961, 1381, 636, 586, 372, 372, 372, 372, 120, 0, 0, 0]
+  line [4172, 3372, 3212, 3202, 2645, 1961, 1381, 636, 586, 372, 372, 372, 372, 120, 0, 0, 0, 0]
 ```
 
 ```mermaid
 xychart-beta
   title "失敗を隠しうる所"
-  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18", "01-02 01", "01-02 03"]
+  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18", "01-02 01", "01-02 03", "01-02 03"]
   y-axis "数"
-  line [261, 261, 261, 261, 237, 64, 43, 35, 35, 34, 34, 34, 34, 0, 0, 0, 0]
+  line [261, 261, 261, 261, 237, 64, 43, 35, 35, 34, 34, 34, 34, 0, 0, 0, 0, 0]
 ```
 
 ```mermaid
 xychart-beta
   title "300 行を超えるファイル"
-  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18", "01-02 01", "01-02 03"]
+  x-axis ["12-26 10", "12-26 13", "12-26 14", "12-26 19", "12-26 23", "12-27 01", "12-27 03", "12-27 06", "12-27 07", "12-27 22", "12-28 03", "12-29 02", "12-30 01", "12-31 01", "12-31 18", "01-02 01", "01-02 03", "01-02 03"]
   y-axis "数"
-  line [929, 956, 958, 958, 994, 915, 916, 935, 926, 291, 291, 291, 289, 110, 87, 67, 66]
+  line [929, 956, 958, 958, 994, 915, 916, 935, 926, 291, 291, 291, 289, 110, 87, 67, 66, 64]
 ```
 
 <details><summary>crate ごとの扱わない使い方</summary>
 
 | crate | 理由の種類 | 断る所 |
 |---|---:|---:|
-| sake-user32 | 0 | 806 |
+| sake-user32 | 0 | 807 |
 | sake-dxgi | 16 | 57 |
 | sake-services | 0 | 47 |
-| sake-kernel32 | 79 | 45 |
 | sake-windowscodecs | 0 | 45 |
 | sake-gdi32 | 0 | 42 |
+| sake-kernel32 | 0 | 33 |
 | sake | 0 | 31 |
 | sake-windowscodecs-core | 31 | 15 |
 | sake-msacm32 | 0 | 13 |
@@ -392,7 +394,7 @@ xychart-beta
 | sake-gl | 21 | 0 |
 | sake-imagehlp-core | 16 | 0 |
 | sake-imm32-core | 7 | 0 |
-| sake-kernel32-core | 390 | 0 |
+| sake-kernel32-core | 469 | 0 |
 | sake-media-core | 12 | 0 |
 | sake-mpr-core | 1 | 0 |
 | sake-msacm32-core | 16 | 0 |
