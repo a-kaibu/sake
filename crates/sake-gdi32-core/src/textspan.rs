@@ -23,11 +23,11 @@ use crate::typeset::Spacing;
 mod tests;
 
 /// 測った文字列。
-struct Measured {
+pub(crate) struct Measured {
     /// 各々の字の終わりまでの幅。
-    ends: Vec<i32>,
+    pub(crate) ends: Vec<i32>,
     /// 行の高さ。
-    height: i32,
+    pub(crate) height: i32,
     /// 負の最大の幅を、限りの無い幅と読むか (1252 の SYSTEM_FONT)。
     endless: bool,
 }
@@ -40,7 +40,7 @@ fn flat(fonts: &dyn Lettering, dc: u32, unit: u16) -> bool {
 /// `dc` のフォントで測った文字列 `text`。
 ///
 /// [`flat`] でない制御文字とサロゲート、面に無い字 (Windows は機械につないだ別のフォントの字を使う)、機械のフォントの負の間隔は断る。
-fn measured(fonts: &dyn Lettering, dc: u32, text: &[u16]) -> Result<Measured, Halt> {
+pub(crate) fn measured(fonts: &dyn Lettering, dc: u32, text: &[u16]) -> Result<Measured, Halt> {
     let too_wide = || refused(Gdi32Case::TooWide);
     let extra = fonts.state(Hgdi(dc)).ok_or_else(|| refused(Gdi32Case::NotDc))?.attributes.extra();
     let font = fonted(fonts, dc)?;

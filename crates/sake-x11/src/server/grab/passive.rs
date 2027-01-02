@@ -1,6 +1,7 @@
 //! ボタンとキーの受け身の掴み (`GrabButton`・`GrabKey` と外す要求、`AllowEvents`)。重なりの調べ方と働き始める順は Xorg の
 //! `dix/grabs.c` と `dix/events.c` に合わせる。
 
+use super::Wants;
 use self::pairs::Pairs;
 use super::{Held, POINTER_EVENTS};
 use crate::server::id::WindowId;
@@ -98,7 +99,7 @@ impl Server {
         if confine != 0 || events.intersects(mask::MOTION_HINT.or(mask::KEYMAP)) {
             return Err(Fail::Unsupported(Unsupported::Argument(28)));
         }
-        let held = Held { client, window, owner_events: owner_events == 1, events };
+        let held = Held { client, window, owner_events: owner_events == 1, wants: Wants::Core(events) };
         self.add_passive(Passive { source: Source::Button, held, pairs: Pairs::product(Source::Button.details(button)?, states) })
     }
 
@@ -116,7 +117,7 @@ impl Server {
         let states = states(modifiers)?;
         self.window(window)?;
         let events = mask::KEY_PRESS.or(mask::KEY_RELEASE);
-        let held = Held { client, window, owner_events: owner_events == 1, events };
+        let held = Held { client, window, owner_events: owner_events == 1, wants: Wants::Core(events) };
         self.add_passive(Passive { source: Source::Key, held, pairs: Pairs::product(details, states) })
     }
 

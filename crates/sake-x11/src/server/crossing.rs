@@ -1,5 +1,6 @@
 //! ポインタの出入りの知らせ (`EnterNotify`・`LeaveNotify`)。
 
+use super::grab::{Held, Wants};
 use super::id::WindowId;
 use super::window::{EventMask, mask};
 use super::xinput::events::{self, Notice};
@@ -39,9 +40,20 @@ impl Server {
             // 掴みの始めと終わりは、中核の装置では装置自身が出どころ。
             let source = if crossing.mode == Mode::Normal { crossing.source } else { device };
             let notice = Notice { kind, device, source, mode: crossing.mode.number(), detail: edge.detail, window, child: None };
-            for client in self.xi_listeners(window, device, kind) {
+            for client in self.xi_crossed(window, device, kind) {
                 self.xi_notice(client, notice, crossing.state);
             }
+        }
+    }
+
+    /// XInput2 の出入りを受ける接続。中核のポインタを XInput2 で掴んでいる間は、掴みで選んだ種類を掴んだ接続にだけ、
+    /// どのウィンドウの出入りも知らせる (Xorg の `DeviceEnterLeaveEvent`)。
+    fn xi_crossed(&self, window: WindowId, device: u16, kind: u16) -> Vec<Client> {
+        match self.grabs.pointer {
+            Some(Held { client, wants: Wants::Xi(chosen), .. }) if device == events::POINTER => {
+                if chosen.has(kind) { vec![client] } else { Vec::new() }
+            }
+            _ => self.xi_listeners(window, device, kind),
         }
     }
 
@@ -113,7 +125,8 @@ impl Server {
     /// `owner_events` ならその接続の選びでも受ける (Xorg の `CoreEnterLeaveEvent`)。
     fn crossed(&self, window: WindowId, events: EventMask) -> Vec<Client> {
         let Some(grab) = self.grabs.pointer else { return self.listeners(window, events) };
-        let chosen = window == grab.window && grab.events.intersects(events);
+        // XInput2 の掴みは中核の出来事を選んでいないので、`owner_events` の接続の選びだけが受ける。
+        let chosen = window == grab.window && grab.core().is_some_and(|taken| taken.intersects(events));
         let own = grab.owner_events && self.listeners(window, events).contains(&grab.client);
         if chosen || own { vec![grab.client] } else { Vec::new() }
     }

@@ -2,6 +2,7 @@
 
 use sake::host::{FileToken, Opened, StorageError};
 use sake_node_core::wire;
+use sake_files::store::Key;
 
 use super::*;
 
@@ -131,4 +132,15 @@ pub(crate) fn resize(token: u64, len: u64) -> Result<(), StorageError> {
     // SAFETY: 指し先を渡さない。
     let status = unsafe { host_resize(token, len) };
     wire::settled(status)
+}
+
+/// ホストから借りたファイル (番号 `key`) を `offset` から `out` へ読む。読んだバイト数。読めなければ `None`。
+///
+/// # 契約
+/// - 後: `out` の先頭の、返した長さがその内容 (短いのは内容の終わりだけ) @test(a_dynamic_linux_program_runs_from_a_mounted_folder)
+pub(crate) fn lent_read(key: Key, offset: u64, out: &mut [u8]) -> Option<usize> {
+    let len = u32::clamped(out.len());
+    // SAFETY: JavaScript は `out` の高々 `len` バイトを書くだけである (`len` は `out.len()` 以下)。
+    let got = unsafe { host_lent_read(key.0, offset, out.as_mut_ptr(), len) };
+    usize::try_from(got).ok()
 }
