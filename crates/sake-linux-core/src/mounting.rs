@@ -118,25 +118,34 @@ pub fn root_mode(data: &[u8]) -> Result<u16, Declined> {
         if option.is_empty() {
             continue;
         }
-        let mut parts = option.splitn(2, |&byte| byte == b'=');
-        let (name, value) = (parts.next(), parts.next());
-        match name {
-            Some(b"mode") => mode = octal(value).ok_or(Declined::Errno(Errno::Invalid))?,
-            Some(b"size" | b"nr_blocks" | b"nr_inodes" | b"uid" | b"gid" | b"huge" | b"mpol" | b"inode32" | b"inode64" | b"noswap" | b"quota" | b"usrquota" | b"grpquota") => return Err(Declined::Unsupported),
-            Some(_) | None => return Err(Declined::Errno(Errno::Invalid)),
+        if let Some(value) = option.strip_prefix(b"mode=") {
+            mode = octal(value)?;
+        } else {
+            refuse(option.split(|&byte| byte == b'=').next())?;
         }
     }
     Ok(mode)
 }
 
-/// 8 進の数の下の 12 ビット。
-fn octal(text: Option<&[u8]>) -> Option<u16> {
-    let text = std::str::from_utf8(text?).ok()?;
-    if !text.bytes().all(|byte| byte.is_ascii_digit()) {
-        return None;
+/// `mode` でない設定は、名前で断る理由を選ぶ。
+const fn refuse(name: Option<&[u8]>) -> Result<(), Declined> {
+    match name {
+        Some(b"size" | b"nr_blocks" | b"nr_inodes" | b"uid" | b"gid" | b"huge" | b"mpol" | b"inode32" | b"inode64" | b"noswap" | b"quota" | b"usrquota" | b"grpquota") => Err(Declined::Unsupported),
+        Some(_) | None => Err(Declined::Errno(Errno::Invalid)),
     }
-    let value = u32::from_str_radix(text, 8).ok()?;
-    u16::try_from(value & 0o7777).ok()
+}
+
+/// 8 進の数の下の 12 ビット。数字が無いか、8 進でないか、32 ビットに収まらなければ EINVAL。
+fn octal(text: &[u8]) -> Result<u16, Declined> {
+    const INVALID: Declined = Declined::Errno(Errno::Invalid);
+    let mut value = 0_u32;
+    for &byte in text {
+        if !(b'0'..=b'7').contains(&byte) || value > u32::MAX >> 3 {
+            return Err(INVALID);
+        }
+        value = value << 3 | u32::from(byte & 7);
+    }
+    if text.is_empty() { Err(INVALID) } else { u16::try_from(value & 0o7777).map_err(|_| INVALID) }
 }
 
 /// `umount2` の旗の頼む外し方。

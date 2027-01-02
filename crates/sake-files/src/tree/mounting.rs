@@ -71,14 +71,23 @@ impl Tree {
 
     /// 名前空間 `space` の `root` の繋ぎを、中に繋いだ所と一緒に外す。
     pub(crate) fn unmount(&mut self, space: u32, root: NodeId) -> Answer<()> {
-        let instances: BTreeMap<NodeId, Option<u32>> = self.mounts.all().map(|attached| Ok((attached.root, self.instance(attached.root)?))).collect::<Answer<_>>()?;
-        let nodes = &self.nodes;
-        let inside = |point: NodeId, root: NodeId| {
-            let within = nodes.get(&point).map(|node| node.origin);
-            matches!((within, instances.get(&root)), (Some(Origin::Temporary(at)), Some(&Some(of))) if at == of)
-        };
-        let removed = self.mounts.detach(space, root, &inside);
+        let within = self.nesting(space)?;
+        let removed = self.mounts.detach(space, root, &within);
         self.forsake(removed)
+    }
+
+    /// 名前空間 `space` の、他の繋いだ所の中に繋いだ繋ぎの (根, 外の根)。
+    fn nesting(&self, space: u32) -> Answer<Vec<(NodeId, NodeId)>> {
+        let mut within = Vec::new();
+        for inner in self.mounts.table(space) {
+            let Some(point) = self.instance(inner.point)? else { continue };
+            for outer in self.mounts.table(space) {
+                if self.instance(outer.root)? == Some(point) {
+                    within.push((inner.root, outer.root));
+                }
+            }
+        }
+        Ok(within)
     }
 
     /// 外した繋ぎの繋いだ先を使い終え、繋ぎの無くなった根を片付ける者に覚える。
@@ -101,12 +110,30 @@ impl Tree {
     /// `space` の `root` の繋ぎを使う者が居るか: 居る所、根、動かすプログラム、開いたもの、中に繋いだ所。
     fn busy(&self, space: u32, root: NodeId) -> Answer<bool> {
         let Some(instance) = self.instance(root)? else { return Ok(false) };
-        let here = |process| self.mounts.space_of(process) == space;
         let mut used: Vec<NodeId> = Vec::new();
-        used.extend(self.places.iter().chain(&self.roots).filter(|(process, _)| here(**process)).map(|(_, node)| *node));
-        used.extend(self.programs.iter().filter(|(process, _)| here(**process)).map(|(_, program)| program.node));
-        used.extend(self.openings.iter().filter(|(description, _)| self.mounts.opened_in(**description) == space).map(|(_, program)| program.node));
-        used.extend(self.mounts.table(space).iter().map(|attached| attached.point));
+        for (&process, &node) in &self.places {
+            if self.mounts.space_of(process) == space {
+                used.push(node);
+            }
+        }
+        for (&process, &node) in &self.roots {
+            if self.mounts.space_of(process) == space {
+                used.push(node);
+            }
+        }
+        for (&process, program) in &self.programs {
+            if self.mounts.space_of(process) == space {
+                used.push(program.node);
+            }
+        }
+        for (&description, program) in &self.openings {
+            if self.mounts.opened_in(description) == space {
+                used.push(program.node);
+            }
+        }
+        for attached in self.mounts.table(space) {
+            used.push(attached.point);
+        }
         for node in used {
             if self.instance(node)? == Some(instance) {
                 return Ok(true);

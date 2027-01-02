@@ -42,7 +42,7 @@ proptest! {
         mounts.copy((first(), 7), Locking::Kept);
         mounts.enter(Process(2), 7);
         prop_assert!(mounts.empty().is_empty());
-        let removed = mounts.detach(7, NodeId(100), &|_, _| false);
+        let removed = mounts.detach(7, NodeId(100), &[]);
         prop_assert_eq!(removed.len(), 1);
         prop_assert_eq!(Ok(mounts.table(7).len()), usize::try_from(count.saturating_sub(1)));
         prop_assert_eq!(Ok(mounts.table(first()).len()), usize::try_from(count));
@@ -59,7 +59,7 @@ fn detaching_takes_what_was_attached_inside() {
     // (100 の所の中の節 101 に繋ぐ)
     mounts.attach(first(), attached(101, 200));
     mounts.attach(first(), attached(2, 300));
-    let removed = mounts.detach(first(), NodeId(100), &|point, root| point == NodeId(101) && root == NodeId(100));
+    let removed = mounts.detach(first(), NodeId(100), &[(NodeId(200), NodeId(100))]);
     assert_eq!(removed.len(), 2);
     assert_eq!(mounts.table(first()).len(), 1);
 }

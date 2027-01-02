@@ -116,22 +116,26 @@ impl Mounts {
         self.spaces.entry(space).or_default().push(attached);
     }
 
-    /// `space` から、根が `root` の繋ぎと、その中に繋いだ繋ぎを外す。`inside` は、節がその根の所にあるかを答える。外した繋ぎを返す。
-    pub(crate) fn detach(&mut self, space: u32, root: NodeId, inside: &dyn Fn(NodeId, NodeId) -> bool) -> Vec<Attached> {
+    /// `space` から、根が `root` の繋ぎと、その中に繋いだ繋ぎを外す。`within` は、(中に繋いだ繋ぎの根, その繋いだ先のある所の根) の並び。外した繋ぎを返す。
+    pub(crate) fn detach(&mut self, space: u32, root: NodeId, within: &[(NodeId, NodeId)]) -> Vec<Attached> {
         let mut removed = Vec::new();
         let mut roots = vec![root];
-        let Some(table) = self.spaces.get_mut(&space) else { return removed };
-        while let Some(root) = roots.pop() {
-            let mut index = 0;
-            while let Some(attached) = table.get(index) {
-                if attached.root == root {
-                    removed.push(table.remove(index));
-                } else if inside(attached.point, root) {
-                    roots.push(attached.root);
-                    index = index.saturating_add(1);
-                } else {
-                    index = index.saturating_add(1);
+        let mut at = 0;
+        while let Some(&outer) = roots.get(at) {
+            for &(inner, under) in within {
+                if under == outer && !roots.contains(&inner) {
+                    roots.push(inner);
                 }
+            }
+            at = usize::saturating_add(at, 1);
+        }
+        let Some(table) = self.spaces.get_mut(&space) else { return removed };
+        let mut index = 0;
+        while let Some(attached) = table.get(index) {
+            if roots.contains(&attached.root) {
+                removed.push(table.remove(index));
+            } else {
+                index = usize::saturating_add(index, 1);
             }
         }
         removed
@@ -141,7 +145,11 @@ impl Mounts {
     pub(crate) fn on(&self, point: NodeId) -> Vec<(u32, NodeId)> {
         let mut found = Vec::new();
         for (&space, table) in &self.spaces {
-            found.extend(table.iter().filter(|attached| attached.point == point).map(|attached| (space, attached.root)));
+            for attached in table {
+                if attached.point == point {
+                    found.push((space, attached.root));
+                }
+            }
         }
         found
     }
