@@ -6,6 +6,7 @@
 
 IMPORT BOOL WINAPI ImageList_SetImageCount(HANDLE list, UINT count);
 IMPORT BOOL WINAPI ImageList_SetOverlayImage(HANDLE list, int image, int overlay);
+IMPORT BOOL WINAPI ImageList_Replace(HANDLE list, int index, HBITMAP image, HBITMAP mask);
 
 static void strip(HANDLE list) {
     IMAGEINFO info;
@@ -30,6 +31,20 @@ static void counted(const char *name, UINT flags, UINT count) {
     newline();
     SetLastError(MARK);
     answer(" set", (DWORD)ImageList_SetImageCount(list, count));
+    GdiFlush();
+    strip(list);
+    ImageList_Destroy(list);
+}
+
+static void again(const char *name, UINT first, UINT second) {
+    HANDLE list = made(0x21, CX, 0);
+    put(name);
+    value("first", first);
+    value("second", second);
+    newline();
+    SetLastError(MARK);
+    answer(" set", (DWORD)ImageList_SetImageCount(list, first));
+    answer(" again", (DWORD)ImageList_SetImageCount(list, second));
     GdiFlush();
     strip(list);
     ImageList_Destroy(list);
@@ -68,6 +83,38 @@ static void overlays(UINT flags) {
     ImageList_Destroy(list);
 }
 
+/* 重ねる画像のマスクが下の画像と違う並び。画像 1 は (1,1) と (2,1) の他が透ける。 */
+static void shaped(void) {
+    static const BYTE bits[CY * 2] = {0xF0, 0, 0x90, 0, 0xF0, 0};
+    static const UINT styles[5] = {0, 1, 4, 0x10, 0x20};
+    static const DWORD backs[2] = {CLR_NONE, CLR_BACK};
+    HANDLE list = made(0x21, CX, 0);
+    HBITMAP image = colors(CX, CY, 5, 0);
+    HBITMAP mask = CreateBitmap(CX, CY, 1, 1, bits);
+    int i;
+    int b;
+    put("shaped");
+    newline();
+    answer(" replace", (DWORD)ImageList_Replace(list, 1, image, mask));
+    overlay("shaped.set", list, 1, 2);
+    for (b = 0; b < 2; b++) {
+        for (i = 0; i < 5; i++) {
+            draw(list, 0, 1, 1, 0, 0, backs[b], CLR_DEFAULT, styles[i] | 2u << 8, 0x00808080u);
+        }
+    }
+    draw(list, 0, 1, 1, 2, 0, CLR_NONE, CLR_DEFAULT, 1u | 2u << 8, 0x00808080u);
+    draw(list, 0, 6, 1, 0, 0, CLR_NONE, CLR_DEFAULT, 1u | 2u << 8, 0x00808080u);
+    answer(" shrink", (DWORD)ImageList_SetImageCount(list, 1));
+    draw(list, 0, 1, 1, 0, 0, CLR_NONE, CLR_DEFAULT, 1u | 2u << 8, 0x00808080u);
+    answer(" regrow", (DWORD)ImageList_SetImageCount(list, 3));
+    draw(list, 0, 1, 1, 0, 0, CLR_NONE, CLR_DEFAULT, 1u | 2u << 8, 0x00808080u);
+    answer(" remove", (DWORD)ImageList_Remove(list, 1));
+    draw(list, 0, 1, 1, 0, 0, CLR_NONE, CLR_DEFAULT, 1u | 2u << 8, 0x00808080u);
+    DeleteObject(image);
+    DeleteObject(mask);
+    ImageList_Destroy(list);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("imagecount: start\r\n");
@@ -78,8 +125,11 @@ void entry(void) {
     counted("same", 0x21, 3);
     counted("empty", 0x21, 0);
     counted("one", 0x20, 1);
+    again("shrink.grow", 2, 3);
+    again("shrink.more", 1, 5);
     overlays(0x20);
     overlays(0x21);
+    shaped();
     SetLastError(MARK);
     answer("null.count", (DWORD)ImageList_SetImageCount(NULL, 2));
     answer("null.overlay", (DWORD)ImageList_SetOverlayImage(NULL, 0, 1));
