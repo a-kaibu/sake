@@ -88,8 +88,6 @@ fn planted(registry: &mut Registry, classes: KeyId, path: &str) -> KeyId {
         let names: Vec<&str> = above.split('\\').collect();
         parent = registry.path(classes, &names);
     }
-    match registry.child(parent, &units(name)) {
-        Some(id) => id,
-        None => registry.add(parent, &units(name), Known::All),
-    }
+    let name = units(name);
+    registry.child(parent, &name).absent_with(Absent::NotFound, || registry.add(parent, &name, Known::All))
 }

@@ -1,3 +1,5 @@
+use std::fmt::Write;
+
 use proptest::prelude::*;
 
 use super::*;
@@ -21,7 +23,10 @@ proptest! {
     /// 十六進に書いたバイトは元のバイトに戻り、奇数の桁は断る。
     #[test]
     fn written_bytes_are_read_back(raw in prop::collection::vec(any::<u8>(), 0..20)) {
-        let digits: String = raw.iter().map(|byte| format!("{byte:02x}")).collect();
+        let mut digits = String::new();
+        for byte in &raw {
+            write!(digits, "{byte:02x}").unwrap();
+        }
         prop_assert_eq!(bytes(&digits), Some(raw));
         prop_assert_eq!(bytes(&format!("{digits}0")), None);
     }
