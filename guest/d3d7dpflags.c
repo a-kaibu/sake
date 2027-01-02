@@ -229,6 +229,7 @@ static void on(const char *name, const GUID *guid, DWORD caps, DWORD moved) {
     ((TWO)SLOT(device, 20))(device, 22, 1);
     ((TWO)SLOT(device, 20))(device, 7, 0);
     {
+        /* 装置は最後に描いた頂点バッファの参照を持つので、Release の答えは比べない。 */
         void *near_buffer = buffer_of(FVF, PLACED, sizeof PLACED);
         void *far_buffer = buffer_of(0x42, SPACED, sizeof SPACED);
         for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
@@ -237,8 +238,8 @@ static void on(const char *name, const GUID *guid, DWORD caps, DWORD moved) {
         for (i = 0; moved != 0 && i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
             spaced(FLAGS[i], far_buffer);
         }
-        line("release near", (DWORD)((PLAIN)SLOT(near_buffer, 2))(near_buffer));
-        line("release far", (DWORD)((PLAIN)SLOT(far_buffer, 2))(far_buffer));
+        ((PLAIN)SLOT(near_buffer, 2))(near_buffer);
+        ((PLAIN)SLOT(far_buffer, 2))(far_buffer);
     }
     line("release", (DWORD)((PLAIN)SLOT(device, 2))(device));
 }
