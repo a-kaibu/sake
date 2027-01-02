@@ -7,6 +7,8 @@ impl WinError {
     /// 直に使えるのはこの模様だけ (触れられなかったバッファは [`WinError::of_buffer`]、それ以外の場面は
     /// 名前の付いた値)
     pub(super) const NOACCESS: WinError = WinError(998);
+    /// 負の大きさを渡した GetClipboardFormatNameW の ERROR_NOACCESS (guest/appask.golden の count)。
+    pub const NEGATIVE_NAME_ROOM: WinError = WinError::NOACCESS;
     /// 奇数の番地の理由の文字列を断る SetWaitableTimerEx の ERROR_NOACCESS (guest/timerapc.golden の reason simple odd)。
     /// 番地に触れる前に揃えで断る。
     pub const MISALIGNED_REASON: WinError = WinError::NOACCESS;

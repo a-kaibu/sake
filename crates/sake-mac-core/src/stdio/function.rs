@@ -89,22 +89,8 @@ pub enum Function {
     StackBytes,
     /// `pthread_setname_np`。
     SetName,
-    /// `pthread_mutexattr_init`。
-    AttributesInit,
-    /// `pthread_mutexattr_destroy`。
-    AttributesDestroy,
-    /// `pthread_mutexattr_settype`。
-    AttributesSetType,
-    /// `pthread_mutex_init`。
-    MutexInit,
-    /// `pthread_mutex_destroy`。
-    MutexDestroy,
-    /// `pthread_mutex_lock`。
-    MutexLock,
-    /// `pthread_mutex_trylock`。
-    MutexTryLock,
-    /// `pthread_mutex_unlock`。
-    MutexUnlock,
+    /// mutex と rwlock の呼び出し。
+    Locking(Locking),
     /// `dispatch_semaphore_create`
     SemaphoreCreate,
     /// `dispatch_semaphore_signal`
@@ -133,6 +119,8 @@ pub enum Function {
     StrerrorR,
     /// `__tolower`
     ToLower,
+    /// `__toupper`
+    ToUpper,
     /// `_NSGetExecutablePath`
     ExecutablePath,
     /// `pthread_attr_init`
@@ -209,6 +197,8 @@ pub enum Function {
     SetSpecific,
     /// `pthread_getspecific`
     GetSpecific,
+    /// `pthread_key_delete`
+    KeyDelete,
     /// `rand`
     Rand,
     /// `strerror`
@@ -263,6 +253,10 @@ pub enum Function {
     Fdim,
     /// `logb`
     Logb,
+    /// `floor`
+    Floor,
+    /// `trunc`
+    Trunc,
     /// 実機の計算を特定できていない数学関数 (呼ぶと止まる)。
     UnidentifiedMath,
     /// `setlocale`
@@ -282,10 +276,12 @@ pub enum Function {
 }
 
 mod all;
+mod locking;
 mod spawning;
 mod unwind;
 mod zone;
 mod numbered;
 pub use spawning::Spawning;
 pub use unwind::Unwind;
+pub use locking::Locking;
 pub use zone::Zone;

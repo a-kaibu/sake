@@ -2,10 +2,11 @@
 
 use sake_num::{Absent, len64, OrAbsent as _};
 use sake_ordered::BTreeMap;
+use std::ops::Range;
 
 use crate::at_most;
 
-use super::{PAGE, PAGE_LEN, Side, Space, Store, StoreError};
+use super::{ContentId, PAGE, PAGE_LEN, Side, Space, Store, StoreError};
 
 /// 一つの塊。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,7 +36,7 @@ pub(super) fn blank() -> Box<Page> {
 /// メモリの上の置き場所。塊を、全ての内容を合わせて `limit` バイトまで置く。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InMemory {
-    files: BTreeMap<u64, Content>,
+    files: BTreeMap<ContentId, Content>,
     /// 後いくつ塊を置けるか。
     left: u64,
     /// 置ける塊の数。
@@ -66,16 +67,16 @@ impl Store for InMemory {
     fn space(&self) -> Space {
         Space { total: self.pages.saturating_mul(PAGE), free: self.left.saturating_mul(PAGE) }
     }
-    #[flux_rs::spec(fn(&mut Self, u64) -> Result<(), StoreError>)]
-    fn create(&mut self, file: u64) -> Result<(), StoreError> {
+    #[flux_rs::spec(fn(&mut Self, ContentId) -> Result<(), StoreError>)]
+    fn create(&mut self, file: ContentId) -> Result<(), StoreError> {
         self.files.insert(file, Content::default());
         Ok(())
     }
-    fn size(&self, file: u64) -> Result<u64, StoreError> {
+    fn size(&self, file: ContentId) -> Result<u64, StoreError> {
         Ok(self.files.get(&file).ok_or(StoreError::Failed)?.size)
     }
-    #[flux_rs::spec(fn(&mut Self, u64, u64, &mut [u8]) -> Result<usize, StoreError>)]
-    fn read(&mut self, file: u64, at: u64, out: &mut [u8]) -> Result<usize, StoreError> {
+    #[flux_rs::spec(fn(&mut Self, ContentId, u64, &mut [u8]) -> Result<usize, StoreError>)]
+    fn read(&mut self, file: ContentId, at: u64, out: &mut [u8]) -> Result<usize, StoreError> {
         let content = self.files.get(&file).ok_or(StoreError::Failed)?;
         let rest = content.size.saturating_sub(at);
         let count = if len64(out.len()) <= rest { out.len() } else { usize::try_from(rest).map_err(|_| StoreError::Failed)? };
@@ -92,8 +93,8 @@ impl Store for InMemory {
         }
         Ok(count)
     }
-    #[flux_rs::spec(fn(&mut Self, u64, u64, &[u8]) -> Result<(), StoreError>)]
-    fn write(&mut self, file: u64, at: u64, data: &[u8]) -> Result<(), StoreError> {
+    #[flux_rs::spec(fn(&mut Self, ContentId, u64, &[u8]) -> Result<(), StoreError>)]
+    fn write(&mut self, file: ContentId, at: u64, data: &[u8]) -> Result<(), StoreError> {
         let Some(last) = len64(data.len()).checked_sub(1) else { return Ok(()) };
         let last = at.checked_add(last).ok_or(StoreError::Full)?;
         let content = self.files.get_mut(&file).ok_or(StoreError::Failed)?;
@@ -114,8 +115,8 @@ impl Store for InMemory {
         content.size = content.size.max(last.saturating_add(1));
         Ok(())
     }
-    #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<(), StoreError>)]
-    fn resize(&mut self, file: u64, size: u64) -> Result<(), StoreError> {
+    #[flux_rs::spec(fn(&mut Self, ContentId, u64) -> Result<(), StoreError>)]
+    fn resize(&mut self, file: ContentId, size: u64) -> Result<(), StoreError> {
         let content = self.files.get_mut(&file).ok_or(StoreError::Failed)?;
         // (長さが同じでも、終わりより先に取っておいた塊は手放す。Linux の ftruncate と同じ)
         if size <= content.size {
@@ -132,8 +133,8 @@ impl Store for InMemory {
         content.size = size;
         Ok(())
     }
-    #[flux_rs::spec(fn(&mut Self, u64, u64, u64, bool) -> Result<(), StoreError>)]
-    fn reserve(&mut self, file: u64, at: u64, end: u64, grow: bool) -> Result<(), StoreError> {
+    #[flux_rs::spec(fn(&mut Self, ContentId, Range<u64>, bool) -> Result<(), StoreError>)]
+    fn reserve(&mut self, file: ContentId, Range { start: at, end }: Range<u64>, grow: bool) -> Result<(), StoreError> {
         let content = self.files.get_mut(&file).ok_or(StoreError::Failed)?;
         let Some(last) = end.checked_sub(1).filter(|last| *last >= at) else { return Ok(()) };
         let (mut page, last) = (at / PAGE, last / PAGE);
@@ -153,8 +154,8 @@ impl Store for InMemory {
         }
         Ok(())
     }
-    #[flux_rs::spec(fn(&mut Self, u64, u64, u64) -> Result<(), StoreError>)]
-    fn punch(&mut self, file: u64, at: u64, end: u64) -> Result<(), StoreError> {
+    #[flux_rs::spec(fn(&mut Self, ContentId, Range<u64>) -> Result<(), StoreError>)]
+    fn punch(&mut self, file: ContentId, Range { start: at, end }: Range<u64>) -> Result<(), StoreError> {
         let content = self.files.get_mut(&file).ok_or(StoreError::Failed)?;
         if at >= end {
             return Ok(());
@@ -177,10 +178,10 @@ impl Store for InMemory {
         }
         Ok(())
     }
-    fn held(&self, file: u64) -> Result<u64, StoreError> {
+    fn held(&self, file: ContentId) -> Result<u64, StoreError> {
         Ok(len64(self.files.get(&file).ok_or(StoreError::Failed)?.pages.len()).saturating_mul(PAGE))
     }
-    fn next(&self, file: u64, at: u64, side: Side) -> Result<Option<u64>, StoreError> {
+    fn next(&self, file: ContentId, at: u64, side: Side) -> Result<Option<u64>, StoreError> {
         let content = self.files.get(&file).ok_or(StoreError::Failed)?;
         let mut page = at / PAGE;
         // (取っておいただけの塊は、置いてある所に数えない)
@@ -202,8 +203,8 @@ impl Store for InMemory {
         };
         Ok(page.map(|page| page.saturating_mul(PAGE).max(at)).filter(|at| *at < content.size))
     }
-    #[flux_rs::spec(fn(&mut Self, u64) -> Result<(), StoreError>)]
-    fn remove(&mut self, file: u64) -> Result<(), StoreError> {
+    #[flux_rs::spec(fn(&mut Self, ContentId) -> Result<(), StoreError>)]
+    fn remove(&mut self, file: ContentId) -> Result<(), StoreError> {
         let content = self.files.remove(&file).ok_or(StoreError::Failed)?;
         self.left = self.left.saturating_add(len64(content.pages.len()));
         Ok(())

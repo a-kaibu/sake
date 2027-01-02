@@ -8,6 +8,7 @@
 pub mod bits;
 pub mod calls;
 mod closed;
+pub mod contents;
 pub mod format;
 pub mod making;
 pub mod playing;

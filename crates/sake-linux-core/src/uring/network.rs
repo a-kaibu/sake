@@ -74,6 +74,8 @@ pub enum Choice {
         group: u16,
         /// バッファの番号。
         id: u16,
+        /// バッファの番地。
+        buffer: u64,
     },
 }
 
@@ -100,8 +102,13 @@ const fn transfer(entry: &Entry, sending: Sending) -> Result<Operation, Unprepar
     let selects = entry.flags & SELECT != 0;
     // (繰り返す受け取りは組から選び、長さは指さず、全てを待たない)
     let repeating = flags & MULTISHOT != 0;
-    if repeating && (!selects || entry.operation_flags & WAIT_ALL != 0 || entry.length != 0) {
+    let messages = matches!(sending, Sending::ReceiveMessage);
+    if repeating && (!selects || entry.operation_flags & WAIT_ALL != 0 || (!messages && entry.length != 0)) {
         return Err(Unprepared::Invalid);
+    }
+    // (繰り返す recvmsg は、バッファに見出しを置く形を sake が持たない)
+    if repeating && messages {
+        return Err(Unprepared::Unheld);
     }
     if flags & FIXED_BUFFER != 0 {
         return Err(Unprepared::Unheld);

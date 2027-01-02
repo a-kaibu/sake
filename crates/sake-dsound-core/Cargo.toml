@@ -8,6 +8,7 @@ repository.workspace = true
 description = "DirectSound の、位置・通知の距離・錠の範囲・音量の純粋な計算。ゲストの状態もホストも持たない"
 
 [dependencies]
+smallvec.workspace = true
 flux-rs.workspace = true
 kome.workspace = true
 libm.workspace = true

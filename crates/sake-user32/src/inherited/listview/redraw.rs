@@ -46,14 +46,14 @@ fn waiting(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Waiting, End> {
     })
 }
 
-/// 一覧 `hwnd` が描き直しを止めて全体の描き直しを待っていて、`message` を後でまとめて描くなら真。
+/// 一覧 `hwnd` が描き直しを止めて全体の描き直しを待っているなら真。
 ///
 /// # 契約
 /// - 拒む: 一覧が無ければ `End`
-/// - 後: [`repaint::deferred`] のメッセージで、全体を待っていれば真 @test(sake::guests listredraw::the_default_host_matches_windows)
-pub(super) fn defers(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32) -> Result<bool, End> {
+/// - 後: 描き直しを止めていて全体を待っていれば真 @test(sake::guests listredraw::the_default_host_matches_windows)
+pub(super) fn deferring(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<bool, End> {
     let off = matches!(state_of(ctx.dll_mut(), hwnd)?.redraw, Redraw::Off(_));
-    Ok(off && repaint::deferred(message) && waiting(ctx, hwnd)? == Waiting::Whole)
+    Ok(off && waiting(ctx, hwnd)? == Waiting::Whole)
 }
 
 /// 見える一覧の WM_SETREDRAW。

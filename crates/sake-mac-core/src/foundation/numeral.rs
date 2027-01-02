@@ -129,6 +129,16 @@ impl Numeral {
         }
     }
 
+    /// `-hash`。比べて同じになる数は同じ値 ([`Numeral::order`] と同じく `double` にして、`-0` は 0)。
+    ///
+    /// # 契約
+    /// - 後: 比べて同じ数は同じ値 @test(sake-mac-core foundation::numeral::tests::equal_numbers_hash_alike)
+    #[must_use]
+    pub fn hash_value(self) -> Option<u64> {
+        let value = self.double()?;
+        Some(if value == 0.0 { 0 } else { value.to_bits() })
+    }
+
     /// `stringValue`
     ///
     /// # 契約

@@ -210,6 +210,32 @@ const fn climb(family: Family, parent: u32) -> Climb {
     }
 }
 
+/// 子孫と先祖の組。
+#[derive(Clone, Copy, Debug)]
+pub struct Lineage {
+    /// 子孫かを問うウィンドウ。
+    pub child: Hwnd,
+    /// 先祖かを問うウィンドウ。
+    pub ancestor: Hwnd,
+}
+
+/// `child` の WS_CHILD の親を辿って `ancestor` に着くか。
+///
+/// # 契約
+/// - 後: 上の通り。自身は先祖でない @test(a_window_is_a_child_of_exactly_its_ancestors)
+#[must_use]
+pub fn descends(windows: &Windows, Lineage { child, ancestor }: Lineage) -> bool {
+    let mut at = child;
+    while let Some(window) = windows.get(&at) {
+        match climb(window.family, ancestor.0) {
+            Climb::Arrived => return true,
+            Climb::Up(up) => at = up,
+            Climb::Ended => break,
+        }
+    }
+    false
+}
+
 /// `IsChild`。
 ///
 /// # Errors
@@ -224,15 +250,8 @@ pub fn is_child(tree: Tree<'_>, (parent, hwnd): (Hwnd, Hwnd)) -> Result<Answer, 
             return missing(&tree.strays, asked, FALSE);
         }
     }
-    let mut at = hwnd;
-    while let Some(window) = tree.windows.get(&at) {
-        match climb(window.family, parent.0) {
-            Climb::Arrived => return Ok(Answer::new(TRUE)),
-            Climb::Up(up) => at = up,
-            Climb::Ended => break,
-        }
-    }
-    Ok(Answer::new(FALSE))
+    let found = descends(tree.windows, Lineage { child: hwnd, ancestor: parent });
+    Ok(Answer::new(if found { TRUE } else { FALSE }))
 }
 
 /// Z 順の上からの子の並び `children` の最初のハンドル。

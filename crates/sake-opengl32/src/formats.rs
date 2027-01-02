@@ -10,10 +10,10 @@ use super::contexts::wgl;
 
 /// 画素の形式と入れ替えの関数。
 pub static APIS: [Api; 6] = [
-    api!(Opengl32, "wglChoosePixelFormat", narrow step(wgl) Aimed<pixel::ChooseFormat>),
-    api!(Opengl32, "wglDescribePixelFormat", narrow step(wgl) Aimed<pixel::DescribeFormat>),
-    api!(Opengl32, "wglGetPixelFormat", narrow step(wgl) Aimed<pixel::GetFormat>),
-    api!(Opengl32, "wglSetPixelFormat", narrow step(wgl) Aimed<pixel::SetFormat>),
-    api!(Opengl32, "wglSwapBuffers", narrow step(wgl) Swap<swap::Buffers>),
-    api!(Opengl32, "wglSwapMultipleBuffers", narrow step(wgl) Swap<swap::Multiple>),
+    api!(Opengl32, "wglChoosePixelFormat", step(wgl) Aimed<pixel::ChooseFormat>),
+    api!(Opengl32, "wglDescribePixelFormat", step(wgl) Aimed<pixel::DescribeFormat>),
+    api!(Opengl32, "wglGetPixelFormat", step(wgl) Aimed<pixel::GetFormat>),
+    api!(Opengl32, "wglSetPixelFormat", step(wgl) Aimed<pixel::SetFormat>),
+    api!(Opengl32, "wglSwapBuffers", step(wgl) Swap<swap::Buffers>),
+    api!(Opengl32, "wglSwapMultipleBuffers", step(wgl) Swap<swap::Multiple>),
 ];

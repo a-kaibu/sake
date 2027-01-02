@@ -34,5 +34,6 @@ pub mod returned;
 #[cfg(test)]
 mod tests;
 pub mod thread;
+pub mod trap;
 pub mod unwind;
 pub mod vectored;

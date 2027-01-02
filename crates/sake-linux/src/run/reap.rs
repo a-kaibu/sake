@@ -56,8 +56,9 @@ impl<M: Machine> Processes<M> {
                 return Ok(Some(failure(Errno::BadAddress)));
             }
         }
-        let Some(information) = wanted.information else { return Ok(Some(child.into())) };
-        let found = Found { code, process: child, user: disk.users.view(task.process.number()).users.seen(user), status };
+        let seen = disk.pids.view(task.thread).shown(child).number();
+        let Some(information) = wanted.information else { return Ok(Some(seen.into())) };
+        let found = Found { code, process: seen, user: disk.users.view(task.process.number()).users.seen(user), status };
         Ok(Some(if Self::informed(memories, task, information.at, Some(found))? { 0 } else { failure(Errno::BadAddress) }))
     }
 

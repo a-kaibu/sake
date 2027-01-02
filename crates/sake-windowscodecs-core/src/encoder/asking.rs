@@ -92,6 +92,13 @@ pub enum Wanted {
         /// 書くバイト。
         bytes: Vec<u8>,
     },
+    /// JPEG の書き手が、今の位置へ `bytes` の全てを書く。失敗は [`Supplied::Lost`] で知らせる。
+    Offer {
+        /// 書き先。
+        tap: Tap,
+        /// 書くバイト。
+        bytes: Vec<u8>,
+    },
     /// `header` が空でなければ今の位置へ書き、位置を `at` にして `bytes` を書く。
     Emit {
         /// 書き先。
@@ -105,11 +112,13 @@ pub enum Wanted {
     },
 }
 
-/// [`Wanted`] の済み方。失敗は殻がそのまま答える。
+/// [`Wanted`] の済み方。[`Wanted::Offer`] のほかの失敗は殻がそのまま答える。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Supplied {
     /// 済んだ。
     Done,
+    /// [`Wanted::Offer`] のバイトを流れが受け取らなかった。
+    Lost,
     /// 作った物のポインタ。
     Made(u32),
     /// 作った絵と、作ったなら入れ物のポインタ。

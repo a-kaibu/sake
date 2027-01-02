@@ -1,5 +1,6 @@
 //! 模型の木の中で、ものを移し、写す。
 
+use crate::relocating::Move;
 use sake_host::{FileIdentity, FoldedPath, HostPath, Relocate, Relocation, StorageError};
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::guest::Memory;
@@ -87,7 +88,7 @@ impl<M: Memory> Relocating for SoleTree<M> {
 
     fn moved_mapping(&mut self, _: &FoldedPath, _: &FoldedPath) {}
 
-    fn told_move(&mut self, _: (&FoldedPath, &FoldedPath), _: Kind, _: bool, _: bool) -> Result<(), Halt> {
+    fn told_move(&mut self, _: (&FoldedPath, &FoldedPath), _: Kind, _: Move) -> Result<(), Halt> {
         Ok(())
     }
 

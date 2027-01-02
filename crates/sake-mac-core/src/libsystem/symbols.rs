@@ -1,6 +1,6 @@
 //! libSystem が出す名前の表: システムコールをそのまま呼ぶ関数と、ホストを呼ぶ関数。
 
-use crate::stdio::{Function, Spawning, Unwind, Zone};
+use crate::stdio::{Function, Locking, Spawning, Unwind, Zone};
 
 mod wrappers;
 
@@ -65,7 +65,7 @@ pub(super) const SPAWNING: [(&[u8], Function); 13] = [
     (b"_posix_spawn", Function::Spawning(Spawning::Spawn)),
     (b"_posix_spawnp", Function::Spawning(Spawning::SpawnPath)),
     (b"_waitpid", Function::Spawning(Spawning::Wait)),
-    (b"_fork", Function::Spawning(Spawning::Fork)),
+    (b"_pthread_atfork", Function::Spawning(Spawning::AtforkAdd)),
     (b"_execvp", Function::Spawning(Spawning::Execute)),
 ];
 
@@ -83,7 +83,7 @@ pub(super) const TIME_ZONE: [(&[u8], Function); 6] = [
 ];
 
 /// ホストを呼ぶ関数の名前と、呼び出し。
-pub(super) const HOSTED: [(&[u8], Function); 137] = [
+pub(super) const HOSTED: [(&[u8], Function); 151] = [
     (b"_dispatch_semaphore_create", Function::SemaphoreCreate),
     (b"_dispatch_semaphore_signal", Function::SemaphoreSignal),
     (b"_dispatch_semaphore_wait", Function::SemaphoreWait),
@@ -98,6 +98,7 @@ pub(super) const HOSTED: [(&[u8], Function); 137] = [
     (b"_sigaddset", Function::SigAddSet),
     (b"_strerror_r", Function::StrerrorR),
     (b"___tolower", Function::ToLower),
+    (b"___toupper", Function::ToUpper),
     (b"__NSGetExecutablePath", Function::ExecutablePath),
     (b"_pthread_attr_init", Function::ThreadAttrInit),
     (b"_pthread_attr_destroy", Function::ThreadAttrDestroy),
@@ -174,6 +175,7 @@ pub(super) const HOSTED: [(&[u8], Function); 137] = [
     (b"_pthread_key_create", Function::KeyCreate),
     (b"_pthread_setspecific", Function::SetSpecific),
     (b"_pthread_getspecific", Function::GetSpecific),
+    (b"_pthread_key_delete", Function::KeyDelete),
     (b"_rand", Function::Rand),
     (b"_strerror", Function::Strerror),
     (b"_perror", Function::Perror),
@@ -188,14 +190,24 @@ pub(super) const HOSTED: [(&[u8], Function); 137] = [
     (b"_mach_timebase_info", Function::MachTimebase),
     (b"_strptime", Function::Strptime),
     (b"__tlv_atexit", Function::TlvAtexit),
-    (b"_pthread_mutexattr_init", Function::AttributesInit),
-    (b"_pthread_mutexattr_destroy", Function::AttributesDestroy),
-    (b"_pthread_mutexattr_settype", Function::AttributesSetType),
-    (b"_pthread_mutex_init", Function::MutexInit),
-    (b"_pthread_mutex_destroy", Function::MutexDestroy),
-    (b"_pthread_mutex_lock", Function::MutexLock),
-    (b"_pthread_mutex_trylock", Function::MutexTryLock),
-    (b"_pthread_mutex_unlock", Function::MutexUnlock),
+    (b"_pthread_mutexattr_init", Function::Locking(Locking::AttributesInit)),
+    (b"_pthread_mutexattr_destroy", Function::Locking(Locking::AttributesDestroy)),
+    (b"_pthread_mutexattr_settype", Function::Locking(Locking::AttributesSetType)),
+    (b"_pthread_mutex_init", Function::Locking(Locking::MutexInit)),
+    (b"_pthread_mutex_destroy", Function::Locking(Locking::MutexDestroy)),
+    (b"_pthread_mutex_lock", Function::Locking(Locking::MutexLock)),
+    (b"_pthread_mutex_trylock", Function::Locking(Locking::MutexTryLock)),
+    (b"_pthread_mutex_unlock", Function::Locking(Locking::MutexUnlock)),
+    (b"_pthread_rwlock_init", Function::Locking(Locking::RwlockInit)),
+    (b"_pthread_rwlock_destroy", Function::Locking(Locking::RwlockDestroy)),
+    (b"_pthread_rwlock_rdlock", Function::Locking(Locking::RwlockRead)),
+    (b"_pthread_rwlock_wrlock", Function::Locking(Locking::RwlockWrite)),
+    (b"_pthread_rwlock_unlock", Function::Locking(Locking::RwlockUnlock)),
+    (b"_pthread_cond_init", Function::Locking(Locking::CondInit)),
+    (b"_pthread_cond_signal", Function::Locking(Locking::CondSignal)),
+    (b"_pthread_cond_broadcast", Function::Locking(Locking::CondBroadcast)),
+    (b"_pthread_cond_timedwait", Function::Locking(Locking::CondWait)),
+    (b"_pthread_cond_destroy", Function::Locking(Locking::CondDestroy)),
     (b"_sysconf", Function::Sysconf),
     (b"_getentropy", Function::Getentropy),
     (b"_pthread_self", Function::PthreadSelf),
@@ -218,6 +230,8 @@ pub(super) const HOSTED: [(&[u8], Function); 137] = [
     (b"_nexttoward", Function::Nexttoward),
     (b"_fdim", Function::Fdim),
     (b"_logb", Function::Logb),
+    (b"_floor", Function::Floor),
+    (b"_trunc", Function::Trunc),
     (b"_setlocale", Function::Setlocale),
     (b"_pathconf", Function::Pathconf),
     (b"_vsnprintf", Function::Vsnprintf),

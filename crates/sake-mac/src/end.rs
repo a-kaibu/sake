@@ -52,6 +52,8 @@ pub enum Case {
     Math,
     /// 覚えていない semaphore か、壁時計の `dispatch_time_t`。
     Semaphore,
+    /// mutex・rwlock の確かめていない使い方 (書く持ち主の掛け直し、掛けていないものの解除、掛かったままの破棄)。
+    Locking,
 }
 
 /// 記録に残す名前の、長い方を切った写し。

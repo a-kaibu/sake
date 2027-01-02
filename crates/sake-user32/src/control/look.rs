@@ -55,6 +55,7 @@ fn op(draw: Draw<Hgdi>) -> Op {
         Draw::Brush(area, brush) => Op::Brush(area, brush),
         Draw::Dots(area, ink) => Op::Dots(area, colored(ink)),
         Draw::Bitmap(at, bitmap) => Op::Bitmap((at.x, at.y), bitmap),
+        Draw::Within(area) => Op::Within(area),
         Draw::Text(at, text, ink, smoothing) => Op::Text((at.x, at.y), text, colored(ink), smoothing),
     }
 }

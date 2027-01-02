@@ -7,6 +7,10 @@
 extern crate flux_core;
 
 pub mod accounts;
+pub mod usage;
+pub mod atfork;
+pub mod condition;
+pub mod rwlock;
 pub mod advice;
 pub mod vectors;
 pub mod appkit;

@@ -2,8 +2,12 @@
 
 static sword six(word number, word a, word b, word c, word d, word e, word f);
 
+#ifndef __i386__
 #ifdef __aarch64__
 enum { CALL_TRUNCATE_PATH = 45 };
+#elif defined(__x86_64__)
+enum { CALL_TRUNCATE_PATH = 76 };
+#endif
 static sword put_at(sword fd, const void *from, word count, word at) { return call4(CALL_PWRITE, (word)fd, (word)from, count, at); }
 static sword reserve(sword fd, word mode, word at, word count) { return call4(CALL_FALLOCATE, (word)fd, mode, at, count); }
 #else

@@ -2,7 +2,8 @@
 //! バッファから読み、値を渡す呼び出しに直す。
 
 use sake_mem::guest::Va;
-use sake_winapi::args::{Coord, Extent, GlEnum, GlInt};
+use sake_winapi::args::{Extent, GlEnum, GlInt};
+use sake_winapi::portable::ArrayIndex;
 use sake_winapi::step::{Answer, Halt};
 
 use super::PickKind;
@@ -72,13 +73,22 @@ impl View<'_> {
     }
 }
 
+/// 番地の計算に使う要素の番号。x64 の呼び出しの負の番号は拒む。
+fn offset(element: ArrayIndex) -> Result<u32, Halt> {
+    match element.offset() {
+        Some(offset) => Ok(offset),
+        None => Err(Halt::Refused(GlCase::WideNegativeElement.into())),
+    }
+}
+
 /// `glArrayElement(i)`。
 ///
 /// # Errors
 ///
 /// 読めない要素か、バッファの中身の外。
-pub fn array_element(mut state: View<'_>, (GlInt(element),): (GlInt,)) -> Result<Answer, Halt> {
-    for command in state.elements(core::iter::once(element.cast_unsigned()))? {
+pub fn array_element(mut state: View<'_>, (element,): (ArrayIndex,)) -> Result<Answer, Halt> {
+    let element = offset(element)?;
+    for command in state.elements(core::iter::once(element))? {
         state.set(command);
     }
     Ok(Answer::new(0))
@@ -106,11 +116,11 @@ fn drawn(context: &Context, Drawn { primitive, count }: Drawn) -> Result<u32, Gl
 pub struct DrawArrays;
 
 impl Makes for DrawArrays {
-    type Args = (GlEnum, Coord, Extent);
+    type Args = (GlEnum, ArrayIndex, Extent);
 
-    fn make(mut state: View<'_>, (GlEnum(primitive), Coord(first), Extent(count)): Self::Args) -> Result<Option<Order>, Halt> {
+    fn make(mut state: View<'_>, (GlEnum(primitive), first, Extent(count)): Self::Args) -> Result<Option<Order>, Halt> {
         let Some(count) = state.taken(|context| drawn(context, Drawn { primitive, count })).filter(|&count| count != 0) else { return Ok(None) };
-        let picks = Places::bytes(first.cast_unsigned());
+        let picks = Places::bytes(offset(first)?);
         let commands = state.elements((0..count).map(|element| picks.at(element)))?;
         Ok(Some(Order::Batch(primitive, commands)))
     }

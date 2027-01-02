@@ -296,11 +296,6 @@ jobs:
             test "$code" = 1
           fi
           sake-ci gpu
-      - uses: ./.github/actions/keep
-        if: "!cancelled() && github.ref == 'refs/heads/main' && matrix.share == 1"
-        with:
-          name: test
-          host: true
 
   bench:
     # 性能のゲート (docs/bench.json の基準と docs/memory-budget.json の記憶の予算)。

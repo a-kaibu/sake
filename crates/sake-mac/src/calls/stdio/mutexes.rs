@@ -11,7 +11,7 @@ use super::Done;
 use crate::end::Case;
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
-    fn mutex_at(&mut self, at: u64) -> Result<Option<Mutex>, Stop> {
+    pub(super) fn mutex_at(&mut self, at: u64) -> Result<Option<Mutex>, Stop> {
         let bytes = self.take(at, mutex::BYTES)?;
         if bytes.len() < mutex::BYTES {
             return Err(Stop::Unmeasured(Case::Address));

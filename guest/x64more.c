@@ -49,6 +49,8 @@ IMPORT BOOL WINAPI ImageList_GetIconSize(HIMAGELIST list, int *width, int *heigh
 IMPORT BOOL WINAPI ImageList_SetIconSize(HIMAGELIST list, int width, int height);
 IMPORT BOOL WINAPI ImageList_Remove(HIMAGELIST list, int index);
 IMPORT BOOL WINAPI ImageList_Destroy(HIMAGELIST list);
+IMPORT HICON WINAPI ImageList_GetIcon(HIMAGELIST list, int index, UINT flags);
+IMPORT BOOL WINAPI ImageList_Replace(HIMAGELIST list, int index, HANDLE image, HANDLE mask);
 IMPORT HTHEME WINAPI OpenThemeData(HWND window, const WCHAR *classes);
 IMPORT long WINAPI DrawThemeBackground(HTHEME theme, HDC dc, int part, int state, const RECT *rect, const RECT *clip);
 IMPORT long WINAPI CloseThemeData(HTHEME theme);
@@ -151,6 +153,12 @@ static void images(void) {
     line("draw", ImageList_Draw(list, 0, dc, 0, 0, 0));
     line("size", ImageList_GetIconSize(list, &width, &height));
     line("size_value", (DWORD)(width * 256 + height));
+    {
+        HICON taken = ImageList_GetIcon(list, 0, 0);
+        line("icon", taken != NULL);
+        DestroyIcon(taken);
+    }
+    line("replace", ImageList_Replace(list, 0, NULL, NULL));
     line("remove", ImageList_Remove(list, 0));
     line("resize", ImageList_SetIconSize(list, 24, 24));
     line("destroy", ImageList_Destroy(list));

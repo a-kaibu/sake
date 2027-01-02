@@ -6,6 +6,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_winapi::alloc::{Allocate, Release};
 use sake_winapi::args::{GlEnum, GlInt};
+use sake_winapi::portable::PtrDiff;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use crate::buffer::{Access, Filling};
@@ -92,13 +93,13 @@ pub struct BufferData;
 pub struct Filled;
 
 impl Operation for BufferData {
-    type Args = (GlEnum, GlInt, Va, GlEnum);
+    type Args = (GlEnum, PtrDiff, Va, GlEnum);
     type State<'a> = View<'a>;
     type Ask = Release;
     type Next = Filled;
 
-    fn start(mut state: View<'_>, (GlEnum(target), GlInt(size), from, GlEnum(usage)): Self::Args) -> Result<Step<Release, Filled>, Halt> {
-        let Some(size) = state.bound(target, |_| Filling { size, usage }.bytes()) else { return Ok(Step::Done(Answer::new(0))) };
+    fn start(mut state: View<'_>, (GlEnum(target), size, from, GlEnum(usage)): Self::Args) -> Result<Step<Release, Filled>, Halt> {
+        let Some(size) = state.bound(target, |_| Filling { size: size.clamped(), usage }.bytes()) else { return Ok(Step::Done(Answer::new(0))) };
         let mut data = vec![0; index(size)];
         if from != Va::new(0) {
             state.guest.read_into(from, &mut data)?;

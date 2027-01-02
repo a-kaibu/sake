@@ -7,7 +7,7 @@
 //! 以内、前の位置を中心とする 4×4 の中)。取り除いたキーとボタンのメッセージで同期のキーの状態を
 //! 変える (Windows 実機: guest/input.golden)。
 
-use crate::seq::Words;
+pub use sake_user32_core::dispatching::WM_PAINT;
 use crate::api::procedure_args;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
@@ -20,6 +20,7 @@ use kome::{Deadline, Interruptible, Instant, ThreadId, WaitMode, WaitStart};
 
 mod out;
 mod through;
+mod press;
 use through::{passed, through_is_own};
 
 pub use out::Out;
@@ -37,8 +38,6 @@ use sake::win::callback::{Arg, Callback};
 use sake::win::error::WinError;
 use sake::win::{Reply, access_violation, state};
 
-/// WM_PAINT。
-pub const WM_PAINT: u32 = 0x000F;
 /// WM_NCHITTEST。
 pub const WM_NCHITTEST: u32 = 0x0084;
 /// WM_MOUSEACTIVATE。
@@ -438,23 +437,18 @@ const fn pointed(entry: &Queued, hit: Hit) -> u32 {
 /// 活性のウィンドウの子の上で押したボタン `entry` の、WM_SETCURSOR の前の段。
 ///
 /// Windows 実機 (guest/ctlinput.golden の check.down・ok.down): 最後のエラーを 0 にし、WS_EX_NOPARENTNOTIFY の無い子なら親へ
-/// WM_PARENTNOTIFY (ボタンの番号、親のクライアントの点) を、子へ WM_MOUSEACTIVATE (いちばん上の親、当たりと番号) を送る。
+/// WM_PARENTNOTIFY (ボタンの番号、受ける窓のクライアントの点) を先祖へ内側から順に、子へ WM_MOUSEACTIVATE (いちばん上の親、当たりと番号) を送る。
 /// ダイアログの項目 (WS_EX_NOPARENTNOTIFY) は知らせない (guest/dxclick.golden)。
 ///
 /// # 契約
 /// - 拒む: 宛先かその親が無ければ内部の不変条件の違反
-/// - 後: 上の順の段 @test(sake::guests ctlinput::the_default_host_matches_windows) @test(sake::guests dxclick::the_default_host_matches_windows)
+/// - 後: 上の順の段 @test(sake::guests ctlinput::the_default_host_matches_windows) @test(sake::guests dxclick::the_default_host_matches_windows) @test(sake::guests nestpush::the_default_host_matches_windows)
 fn press_steps(user: &User, entry: &Queued, hit: Hit) -> Result<Vec<Step>, End> {
     let missing = || state("押したウィンドウの一番上の親が無い");
     let hwnd = Hwnd(entry.message.hwnd);
     let root = user.root(hwnd).ok_or(missing())?;
     let mut steps = vec![Step::Succeed];
-    if let Some(parent) = user.parent_of(hwnd)
-        && user.window(hwnd.0).ok_or(missing())?.ex_style & super::input::WS_EX_NOPARENTNOTIFY == 0
-    {
-        let origin = user.window(parent.0).ok_or(missing())?.client();
-        steps.push(Step::tell(parent, Words { message: super::child::WM_PARENTNOTIFY, wparam: entry.message.message, lparam: point_lparam(origin.to_client(entry.message.pt)) }));
-    }
+    steps.extend(press::steps(user, hwnd, entry.message.message, entry.message.pt)?);
     steps.push(Step::Send(Send { hwnd, message: WM_MOUSEACTIVATE, wparam: Param::Value(root.0), lparam: Param::Value(pointed(entry, hit)), check: Check::Equals(MA_ACTIVATE) }));
     Ok(steps)
 }

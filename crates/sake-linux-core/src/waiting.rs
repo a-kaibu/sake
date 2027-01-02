@@ -1,5 +1,6 @@
 //! `waitid(2)` の引数と、書く `siginfo` の欄。
 
+use crate::pidns::{Named, View};
 use crate::errno::Errno;
 use crate::groups::Wanted;
 
@@ -57,7 +58,7 @@ pub struct Asked {
 /// # 契約
 /// - 拒む: 知らない旗か種類、知らせる状態の無い旗、その種類に無い番号は EINVAL。`P_PIDFD` の番号が pidfd でなければ (`held` が無ければ) EBADF
 /// - 後: 指す子と旗の頼み @test(sake-linux-core waiting::tests::kinds_name_children)
-pub const fn wanting(Asked { kind, id, options }: Asked, held: Option<u32>) -> Result<Wanting, Errno> {
+pub fn wanting(Asked { kind, id, options }: Asked, held: Option<u32>, view: View<'_>) -> Result<Wanting, Errno> {
     let known = NO_HANG | STOPPED | EXITED | CONTINUED | KEPT | OWN_THREAD | ALL | CLONED;
     if options & !known != 0 || options & (STOPPED | EXITED | CONTINUED) == 0 {
         return Err(Errno::Invalid);
@@ -65,9 +66,9 @@ pub const fn wanting(Asked { kind, id, options }: Asked, held: Option<u32>) -> R
     let negative = id.cast_signed() < 0;
     let child = match kind {
         0 => Wanted::Any,
-        1 if !negative && id != 0 => Wanted::Child(id),
+        1 if !negative && id != 0 => Wanted::Child(view.global(Named::new(id)).ok_or(Errno::NoChild)?),
         2 if id == 0 => Wanted::OwnGroup,
-        2 if !negative => Wanted::Group(id),
+        2 if !negative => Wanted::Group(view.global(Named::new(id)).ok_or(Errno::NoChild)?),
         3 if !negative => match held {
             Some(process) => Wanted::Child(process),
             None => return Err(Errno::BadDescriptor),

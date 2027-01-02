@@ -45,6 +45,13 @@ fn numbers_are_ordered_as_recorded() {
 
 proptest! {
     #[test]
+    fn equal_numbers_hash_alike(value: i32) {
+        let numbers = [Signed(i64::from(value)), Double(f64::from(value))];
+        prop_assert_eq!(numbers.map(Numeral::hash_value), [numbers[0].hash_value(); 2]);
+        prop_assert_eq!(Double(-0.0).hash_value(), Signed(0).hash_value());
+    }
+
+    #[test]
     fn integers_read_back(value: i64) {
         let number = Signed(value);
         prop_assert_eq!(number.signed(), value);

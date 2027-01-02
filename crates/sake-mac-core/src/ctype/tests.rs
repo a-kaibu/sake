@@ -43,4 +43,10 @@ proptest::proptest! {
         let capital = (i32::from(b'A')..=i32::from(b'Z')).contains(&c);
         proptest::prop_assert_eq!(super::lowered(c), if capital { c.wrapping_add(32) } else { c });
     }
+
+    #[test]
+    fn only_small_letters_are_raised(c in proptest::prop_oneof![-3_i32..260, proptest::prelude::any::<i32>()]) {
+        let small = (i32::from(b'a')..=i32::from(b'z')).contains(&c);
+        proptest::prop_assert_eq!(super::raised(c), if small { c.wrapping_sub(32) } else { c });
+    }
 }

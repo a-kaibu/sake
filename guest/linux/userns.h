@@ -2,6 +2,8 @@
 
 #ifdef __aarch64__
 enum { CALL_GETEGID = 177, CALL_SETUID = 146, CALL_SETGID = 144, CALL_SETGROUPS = 159 };
+#elif defined(__x86_64__)
+enum { CALL_GETEGID = 108, CALL_SETUID = 105, CALL_SETGID = 106, CALL_SETGROUPS = 116 };
 #else
 enum { CALL_GETEGID = 202, CALL_SETUID = 213, CALL_SETGID = 214, CALL_SETGROUPS = 206 };
 #endif
@@ -125,6 +127,8 @@ static void userns_line(char *out, unsigned inside, unsigned outside, unsigned c
 static void userns_trace(void) {
 #ifdef __aarch64__
     enum { CALL_TRACE = 117 };
+#elif defined(__x86_64__)
+    enum { CALL_TRACE = 101 };
 #else
     enum { CALL_TRACE = 26 };
 #endif

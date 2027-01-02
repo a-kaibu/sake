@@ -1,10 +1,10 @@
 //! 全ての呼び出しの表。
 
-use super::{Zone, Function, Spawning, Unwind};
+use super::{Locking, Zone, Function, Spawning, Unwind};
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 167] = [
+    pub const ALL: [Function; 185] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -42,14 +42,6 @@ impl Function {
         Function::NextHandler,
         Function::TlvAddress,
         Function::TlvAtexit,
-        Function::AttributesInit,
-        Function::AttributesDestroy,
-        Function::AttributesSetType,
-        Function::MutexInit,
-        Function::MutexDestroy,
-        Function::MutexLock,
-        Function::MutexTryLock,
-        Function::MutexUnlock,
         Function::SemaphoreCreate,
         Function::SemaphoreSignal,
         Function::SemaphoreWait,
@@ -64,6 +56,7 @@ impl Function {
         Function::SigAddSet,
         Function::StrerrorR,
         Function::ToLower,
+        Function::ToUpper,
         Function::ExecutablePath,
         Function::ThreadAttrInit,
         Function::ThreadAttrDestroy,
@@ -118,6 +111,7 @@ impl Function {
         Function::KeyCreate,
         Function::SetSpecific,
         Function::GetSpecific,
+        Function::KeyDelete,
         Function::Rand,
         Function::Strerror,
         Function::Perror,
@@ -145,6 +139,8 @@ impl Function {
         Function::Nexttoward,
         Function::Fdim,
         Function::Logb,
+        Function::Floor,
+        Function::Trunc,
         Function::UnidentifiedMath,
         Function::Setlocale,
         Function::Pathconf,
@@ -172,5 +168,27 @@ impl Function {
         Function::Zone(Zone::GetCStringPointer),
         Function::Zone(Zone::GetBytes),
         Function::Zone(Zone::Release),
+        Function::Locking(Locking::AttributesInit),
+        Function::Locking(Locking::AttributesDestroy),
+        Function::Locking(Locking::AttributesSetType),
+        Function::Locking(Locking::MutexInit),
+        Function::Locking(Locking::MutexDestroy),
+        Function::Locking(Locking::MutexLock),
+        Function::Locking(Locking::MutexTryLock),
+        Function::Locking(Locking::MutexUnlock),
+        Function::Locking(Locking::RwlockInit),
+        Function::Locking(Locking::RwlockDestroy),
+        Function::Locking(Locking::RwlockRead),
+        Function::Locking(Locking::RwlockWrite),
+        Function::Locking(Locking::RwlockUnlock),
+        Function::Locking(Locking::CondInit),
+        Function::Locking(Locking::CondSignal),
+        Function::Locking(Locking::CondBroadcast),
+        Function::Locking(Locking::CondWait),
+        Function::Locking(Locking::CondDestroy),
+        Function::Spawning(Spawning::AtforkAdd),
+        Function::Spawning(Spawning::BeforeFork),
+        Function::Spawning(Spawning::AfterForkParent),
+        Function::Spawning(Spawning::AfterForkChild),
     ];
 }

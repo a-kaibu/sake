@@ -33,7 +33,7 @@ use sake_linux_core::schedule::{self, Exit};
 use sake_linux_core::priority::Holder;
 use crate::end::{Case, End, Signal, Unsupported, state};
 use crate::input::Input;
-use crate::machine::Machine;
+use crate::machine::{Beginning, Machine};
 use crate::mman::{Layout, ProcessMemory};
 use crate::errno::Errno;
 use crate::signals::{Cause, ProcessSignals, Queue, Sent, Signals};
@@ -254,7 +254,7 @@ fn place<I: Input, M: Machine>(memories: &mut Memories<'_, M::Region>, input: &m
     memory.place_stack(&stack, mark)?;
     memory.place_kernel_pages()?;
     let thread = memory.space.thread()?;
-    let cpu = M::start(start.first, stack.pointer)?;
+    let cpu = M::start(Beginning { entry: start.first, pointer: stack.pointer })?;
     Ok(Placed { cpu, process, thread })
 }
 

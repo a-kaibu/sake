@@ -151,7 +151,7 @@ proptest! {
                 prop_assert_eq!(answer.value, if in_range { DSERR_CONTROLUNAVAIL } else { E_INVALIDARG });
             }
             Step::Ask(advance, change) => {
-                prop_assert_eq!(advance, crate::buffer::playback::Playback::Advance(vec![BUFFER]));
+                prop_assert_eq!(advance, crate::buffer::playback::Playback::Advance(smallvec::smallvec![BUFFER]));
                 let resumed = if pan {
                     SetPan::resume(view(&mut memory, &mut all, 0), change, ())
                 } else {

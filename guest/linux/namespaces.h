@@ -3,6 +3,8 @@
 
 #ifdef __aarch64__
 enum { CALL_UTIMES = 88, CALL_TRUNCATE = 45, CALL_FACCESSAT = 48, CALL_GETEUID = 175, CALL_RENAMEAT = 38, CALL_FCHMOD_AT = 53 };
+#elif defined(__x86_64__)
+enum { CALL_UTIMES = 280, CALL_TRUNCATE = 76, CALL_FACCESSAT = 269, CALL_GETEUID = 107, CALL_RENAMEAT = 264, CALL_FCHMOD_AT = 268 };
 #else
 enum { CALL_UTIMES = 320, CALL_TRUNCATE = 92, CALL_FACCESSAT = 307, CALL_GETEUID = 201, CALL_RENAMEAT = 302, CALL_FCHMOD_AT = 306 };
 #endif
@@ -88,7 +90,7 @@ static void namespace_descriptor(sword fd, word number_of) {
     number("watched", call4(CALL_EPOLL_CTL, (word)poll, 1, (word)fd, (word)event));
     call3(CALL_CLOSE, (word)poll, 0, 0);
     static word volume[32];
-#ifdef __aarch64__
+#ifndef __i386__
     number("volume", call3(CALL_FSTATFS, (word)fd, (word)volume, 0));
 #else
     number("volume", call3(CALL_FSTATFS, (word)fd, 84, (word)volume));

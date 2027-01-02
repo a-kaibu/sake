@@ -1,8 +1,10 @@
 //! 測った一覧をそのまま持ち、在る DLL を「無い」と答えない。
 
 use proptest::prelude::*;
+use sake_host::HostPath;
+use sake_text::Wtf8;
 
-use super::{KNOWN_DLLS, LISTED_EXTENSIONS, SYSTEM_DLLS, SYSTEM_MODULES, absent, known, present};
+use super::{KNOWN_DLLS, LISTED_EXTENSIONS, SYSTEM_DLLS, SYSTEM_MODULES, absent, known, placed, present};
 
 /// 808 で測った一覧 (PowerShell が名前を改行でつないだもの) をそのまま持ち、バイト順で一つずつ並ぶ。
 #[test]
@@ -47,5 +49,16 @@ proptest! {
         let other = format!("{stem}.{}", if listed { "dll" } else { "exe" });
         prop_assert!(!present(&other) && !known(&other));
         prop_assert_eq!(absent(&other).is_some(), listed);
+    }
+}
+
+#[test]
+fn system_dlls_live_in_their_directories() {
+    let path = |parts: &[&str]| HostPath::new(parts.iter().map(|part| Wtf8::from(*part)).collect());
+    for found in [&["Windows", "SYSTEM32", "Kernel32.DLL"][..], &["windows", "syswow64", "user32.dll"], &["Windows", "TWAIN_32.dll"]] {
+        assert!(placed(&path(found)), "{found:?}");
+    }
+    for absent in [&["Windows", "kernel32.dll"][..], &["Windows", "System32", "twain_32.dll"], &["Windows", "System32", "kernel32"], &["System32", "kernel32.dll"], &["Windows", "System32", "missing.tmp"], &[]] {
+        assert!(!placed(&path(absent)), "{absent:?}");
     }
 }

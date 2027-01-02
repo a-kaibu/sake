@@ -51,7 +51,7 @@ pub mod cursor;
 pub(crate) mod curfile;
 mod setcursor;
 pub mod iconinfo;
-mod iconmake;
+pub mod iconmake;
 pub mod icons;
 pub mod scaledicon;
 pub mod host;
@@ -143,6 +143,7 @@ pub use self::class::class_key;
 pub use self::message::{Filter, Message, Target, TickCount};
 pub use sake_user32_core::changes::MessageRange;
 pub use sake::win::encoding::Encoding;
+pub use sake_user32_core::dispatching::WM_TIMER;
 use sake_user32_core::{atoms::{Atoms, FIRST_ATOM}, switches::Switches};
 use sake_gdi32::windowed::WindowSurfaces;
 use sake_save::Save;
@@ -153,8 +154,6 @@ use self::desk::Desk;
 
 /// WM_QUIT。
 pub const WM_QUIT: u32 = 0x0012;
-/// WM_TIMER。
-pub const WM_TIMER: u32 = 0x0113;
 /// 画面の座標の点。
 pub type Point = sake::win::geom::Point<i32>;
 
@@ -256,8 +255,8 @@ pub struct User {
     pub exposed: BTreeMap<Hwnd, sake_gdi32::surface::Region>,
     /// CreateCursor のカーソルと、スレッドごとの今のカーソル。
     pub cursors: cursor::Cursors,
-    /// タッチの入力を受けるウィンドウと、登録の旗 (RegisterTouchWindow)。
-    pub touches: BTreeMap<Hwnd, u32>,
+    /// 触れる装置への指定 (RegisterTouchWindow・回転の好み)。
+    pub digitizer: sake_user32_core::touch::Digitizer,
     /// システムのクラスを引き継いだゲストのクラスのウィンドウの、元の手続きの状態。
     pub inherited: BTreeMap<Hwnd, inherited::Inherited>,
     /// アクセラレータの表。
@@ -434,7 +433,7 @@ impl User {
         });
         self.dcs.forget(hwnd);
         self.iconics.forget(hwnd);
-        self.touches.remove(&hwnd);
+        self.digitizer.touches.remove(&hwnd);
         self.words.forget(hwnd);
         self.marks.forget(hwnd);
         self.flashes.forget(hwnd);
