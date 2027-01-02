@@ -1,13 +1,12 @@
 //! x86-64 の macOS のシステムコール: RAX の上の 8 ビットが種類 (2 が BSD)、下の 24 ビットが番号、引数は RDI・RSI・RDX・R10・R8・R9。
 //! 成功なら CF が 0 で答えは RAX と RDX、失敗なら CF が 1 で RAX が errno になる。
 
-use sake_files::Links;
 use kome::Instant;
 use sake_core::host::{Clock, Console, WallClock};
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
-use sake_files::{Files, Path, Refusal, Replace, Shown, Time};
+use sake_files::{Files, Links, Path, Refusal, Replace, Shown, Time};
 use sake_guestmem::region::Region;
 use sake_mac_core::objc;
 use sake_mac_core::libsystem::PAGE;
