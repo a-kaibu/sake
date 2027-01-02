@@ -10,7 +10,7 @@ fn user_themed_button_face() {
     let found = color(value);
     assert_eq!(u32::from(found.red) << 16 | u32::from(found.green) << 8 | u32::from(found.blue), value & 0xFF_FFFF);
     let (width, height): (u32, u32) = (kani::any(), kani::any());
-    if measured((width, height)) {
+    if measured(sake_geom::Size { width, height }) {
         let (width, height) = (i64::from(width), i64::from(height));
         let (x, y): (i64, i64) = (kani::any(), kani::any());
         kani::assume((0..width).contains(&x) && (0..height).contains(&y));

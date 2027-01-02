@@ -1,5 +1,6 @@
 //! 画面の切り替えの試し (`available`) の性質。
 
+use sake_geom::Point;
 use super::{Asked, Now, available};
 use crate::cases::User32Case;
 
@@ -12,7 +13,7 @@ fn user_display_asked() {
         size: kani::any(),
         fields: kani::any(),
         bits: kani::any(),
-        place: (kani::any(), kani::any()),
+        place: Point { x: kani::any(), y: kani::any() },
         flags: kani::any(),
         frequency: kani::any(),
     };
@@ -23,7 +24,7 @@ fn user_display_asked() {
             assert!((0x7C..=0xF000).contains(&asked.size));
             assert!(asked.fields & 0x0040_0000 == 0 || matches!(asked.frequency, 1 | 64));
             assert!(asked.fields & 0x0004_0000 == 0 || matches!(asked.bits, 8 | 16 | 24 | 32));
-            assert!(place != 0x0018_0000 || (asked.place.0 >= 640 && asked.place.1 >= 480));
+            assert!(place != 0x0018_0000 || (asked.place.x >= 640 && asked.place.y >= 480));
         }
         Ok(false) => assert!(asked.size > 0x26 && asked.size <= 0xF000 && (asked.size >= 0x7C || place == 0x0018_0000)),
         Err(User32Case::DevModeOverMeasured) => assert!(asked.size > 0xF000),

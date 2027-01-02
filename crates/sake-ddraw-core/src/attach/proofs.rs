@@ -8,7 +8,7 @@ use crate::faces::SurfaceVersion;
 #[kani::proof]
 #[kani::unwind(1)]
 fn ddraw_attached_kinds() {
-    let any = || Shape { texture: kani::any(), depth: kani::any(), size: (kani::any(), kani::any()) };
+    let any = || Shape { texture: kani::any(), depth: kani::any(), size: kani::any() };
     let (onto, held) = (any(), any());
     let version = kani::any::<SurfaceVersion>();
     assert_eq!(onto.takes(held, version), held.takes(onto, version));
