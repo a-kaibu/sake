@@ -10,6 +10,7 @@ use sake_winapi::args::Hwnd;
 
 use super::Windows;
 use crate::testing::thread_of;
+use crate::styles::WS_CLIPSIBLINGS;
 use crate::window::{Family, Life, NewWindow};
 
 /// 長方形 (左, 上, 幅, 高さ)。
@@ -227,4 +228,53 @@ fn a_child_is_inside_every_region_above_it() {
     assert_eq!(windows.client_shape(named(1)), Some(part(0, 0, 8, 10)));
     assert_eq!(windows.close(&mut surfaces, named(1)).map(|window| window.style), Some(0));
     assert_eq!(windows.shape(named(1)), None);
+}
+
+proptest! {
+    /// 全く透けるウィンドウはどの点も当たらず、戻すと長方形の中が当たる。
+    #[test]
+    fn a_clear_window_covers_nothing(x in 0..200i32, y in 0..200i32) {
+        let (mut windows, mut surfaces) = (Windows::default(), WindowSurfaces::new(Screen::default()));
+        windows.open(&mut surfaces, named(0), window(rect(100, 100, 50, 40), true, Family::Top, Vec::new()));
+        let at = Point { x, y };
+        windows.set_clear(named(0), true);
+        prop_assert!(!windows.covers(named(0), at));
+        windows.set_clear(named(0), false);
+        prop_assert_eq!(windows.covers(named(0), at), (100..150).contains(&x) && (100..140).contains(&y));
+    }
+}
+
+/// 点 `at` が `area` の中か。
+fn holds(area: Rect<i32>, at: Point<i32>) -> bool {
+    at.x >= area.left && at.x < area.right && at.y >= area.top && at.y < area.bottom
+}
+
+proptest! {
+    /// 親の子を並びの順に置いて、子の覆われない点を、上の兄弟を一つずつ調べる数え方と比べる。
+    #[test]
+    fn a_clipping_child_keeps_out_of_higher_siblings(
+        children in proptest::collection::vec(((-4..8i32, -4..8i32, 0..8i32, 0..8i32), any::<bool>(), any::<bool>()), 1..4),
+        x in 0..10i32,
+        y in 0..10i32,
+    ) {
+        let mut windows = Windows::default();
+        let mut surfaces = WindowSurfaces::new(Screen::Xga);
+        let parent = named(0);
+        windows.open(&mut surfaces, parent, window(rect(0, 0, 10, 10), true, Family::Top, Vec::new()));
+        for (index, ((left, top, width, height), visible, clips)) in (1..).zip(&children) {
+            let family = Family::Child { parent, id: 1 };
+            let new = NewWindow { style: if *clips { WS_CLIPSIBLINGS } else { 0 }, ..window(rect(*left, *top, *width, *height), *visible, family, Vec::new()) };
+            windows.open(&mut surfaces, named(index), new);
+            windows.get_mut(parent).expect("親").children.push(named(index));
+        }
+        let point = Point { x, y };
+        for (above, (index, (_, _, clips))) in (1..).zip(&children).enumerate().map(|(count, child)| (children.iter().take(count), child)) {
+            let hidden = *clips && above.into_iter().any(|((left, top, width, height), visible, _)| *visible && holds(rect(*left, *top, *width, *height), point));
+            let whole = part(0, 0, 10, 10);
+            let left = windows.exposed(named(index), whole, Point { x: 0, y: 0 });
+            let inside = left.areas().iter().any(|area| (area.left..area.right).contains(&x.into()) && (area.top..area.bottom).contains(&y.into()));
+            prop_assert_eq!(inside, !hidden);
+            prop_assert!(windows.covered(named(index)) || !hidden);
+        }
+    }
 }

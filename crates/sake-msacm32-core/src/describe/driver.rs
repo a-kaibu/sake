@@ -48,7 +48,7 @@ const fn head(width: Word) -> u32 {
 /// - 後: 語と HICON と、文字の欄 @kani(acm_details_sizes)
 #[must_use]
 pub const fn size(text: Encoding, width: Word) -> u32 {
-    Layout { head: head(width), letters: LETTERS }.full(matches!(text, Encoding::Wide))
+    Layout { head: head(width), letters: LETTERS }.full(text)
 }
 
 /// 駆動部 `driver` の説明の全てのバイト。cbStruct は `size`。

@@ -37,7 +37,7 @@ pub(super) fn accept_files(ctx: &mut Ctx<'_, '_, Shell32>, AcceptFiles { window,
 /// # 契約
 /// - 後: x64 のプログラムなら広い語 @test(sake::guests x64shpaths::the_default_host_matches_windows)
 pub(super) const fn word(ctx: &Ctx<'_, '_, Shell32>) -> Word {
-    if ctx.view().is_wide() { Word::Wide } else { Word::Narrow }
+    ctx.view().word()
 }
 
 /// このスレッドが COM を初期化しているか (ole32 の状態)。

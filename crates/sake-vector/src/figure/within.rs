@@ -87,6 +87,6 @@ impl Figure {
             outline.contours = kept_within(outline.contours, bounds, curved);
             (outline, Vec::new())
         });
-        Figure { parts: parts.collect(), winding: self.winding }
+        Figure { parts: parts.collect(), rule: self.rule }
     }
 }

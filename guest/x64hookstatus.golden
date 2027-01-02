@@ -1,0 +1,9 @@
+hookstatus: start
+init=0x00000001
+hooked=0x00000001
+made=0x00000001
+style=0x50000000
+settext=0x00000001
+length=0x00000003
+unhooked=0x00000001
+hookstatus: done

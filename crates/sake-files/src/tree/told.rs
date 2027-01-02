@@ -84,6 +84,25 @@ pub enum MountList {
     Info,
 }
 
+/// System V IPC の上限の設定 (`/proc/sys/kernel` の下)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IpcLimit {
+    /// メッセージのキューの数の上限 (`msgmni`)。
+    MessageQueues,
+    /// メッセージ一つの大きさの上限 (`msgmax`)。
+    MessageBytes,
+    /// キュー一つの大きさの上限の始めの値 (`msgmnb`)。
+    QueueBytes,
+    /// 共有記憶の固まりの数の上限 (`shmmni`)。
+    Segments,
+    /// 共有記憶の固まり一つの大きさの上限 (`shmmax`)。
+    SegmentBytes,
+    /// 共有記憶の全体のページの数の上限 (`shmall`)。
+    SegmentPages,
+    /// セマフォの上限の四つ組 (`sem`)。
+    Semaphores,
+}
+
 /// `/proc` の、内容の変わらないファイル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fixed {
@@ -103,6 +122,22 @@ pub enum Fixed {
     Tainted,
     /// カーネルの記録を特権の利用者だけが読む設定 (`/proc/sys/kernel/dmesg_restrict`)。
     LogRestriction,
+    /// 交換領域の並び (`/proc/swaps`)。
+    Swaps,
+    /// System V IPC の上限の設定。
+    Limit(IpcLimit),
+    /// CPU の番号の並び (`/sys` の `online` など)。
+    CpuList,
+    /// CPU の集まりの bit 列 (`/sys` の `cpumap` など)。
+    CpuMask,
+    /// 一つだけのものの番号 (`/sys` の `core_id` など)。
+    Index,
+    /// 空の並び (`/sys` の `offline` など)。
+    Nothing,
+    /// 記憶の固まりから自分への距離。
+    LocalDistance,
+    /// CPU のバイトの順 (`/sys/kernel/cpu_byteorder`)。
+    ByteOrder,
     /// 機械の名前 (`/proc/sys/kernel/hostname`)。
     NodeName,
     /// 領域の名前 (`/proc/sys/kernel/domainname`)。

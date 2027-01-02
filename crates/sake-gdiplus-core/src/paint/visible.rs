@@ -6,6 +6,7 @@ use sake_gdiplus_rules::clip::{Area, Block, bounds_of};
 use sake_gdiplus_rules::matrix::Matrix;
 use sake_gdiplus_rules::graphics::{Graphics, Settings};
 use sake_gdiplus_rules::status::Status;
+use sake_geom::FillRule;
 use sake_vector::real::Real;
 use sake_winapi::args::{Coord, Extent, GpGraphics, GpPath};
 use sake_winapi::guest::Va;
@@ -134,7 +135,7 @@ fn turned(area: &Area, [x, y, width, height]: [Real; 4], drawing: Matrix, dots: 
         let moved = drawing.point(Point { x, y });
         (Point { x: moved.x * dots, y: moved.y * dots }, kind)
     });
-    let painted = covered(&nodes, true).ok_or_else(|| Halt::Refused(GdiplusCase::UnmeasuredClip.into()))?;
+    let painted = covered(&nodes, FillRule::Alternate).ok_or_else(|| Halt::Refused(GdiplusCase::UnmeasuredClip.into()))?;
     Ok(!painted.met(area).is_empty())
 }
 
@@ -160,7 +161,7 @@ fn on_path(mut state: State<'_>, (path, graphics, out): (GpPath, GpGraphics, Va)
         Point { x: moved.x * dots, y: moved.y * dots }
     };
     let nodes: Vec<(Point, u8)> = found.nodes.iter().map(|node| (device(node.at), node.kind)).collect();
-    let painted = if found.fill <= 1 { covered(&nodes, found.fill == 0) } else { None };
+    let painted = FillRule::numbered(found.fill).and_then(|rule| covered(&nodes, rule));
     let painted = painted.ok_or_else(|| Halt::Refused(GdiplusCase::UnmeasuredClip.into()))?;
     let visible = u32::from(painted.reaches(Block::under(device(at))));
     state.image.guest.write(out, &visible.to_le_bytes())?;

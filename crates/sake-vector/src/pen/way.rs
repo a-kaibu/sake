@@ -6,9 +6,9 @@ use crate::matrix::Matrix;
 use crate::real::Double;
 
 /// 塗る先の画素の座標の、点か向き。
-pub type Way = sake_raster::geom::Point<Double>;
+pub type Way = sake_geom::Point<Double>;
 
-impl sake_raster::geom::Component for Double {
+impl sake_geom::Component for Double {
     fn plus(self, other: Double) -> Double {
         self + other
     }

@@ -84,8 +84,8 @@ proptest! {
         prop_assert_eq!(taken, !lengths.is_empty() && lengths.iter().all(|&length| length > 0.0));
         prop_assert_eq!(dash.lengths(), if taken { bits.as_slice() } else { &[] });
         prop_assert_eq!(dash.style(), if taken { 5 } else { 0 });
-        dash.set_offset(offset);
-        prop_assert_eq!(dash.offset(), offset);
+        dash.set_offset(Real::from_bits(offset));
+        prop_assert_eq!(dash.offset().bits(), offset);
     }
 }
 
@@ -94,7 +94,7 @@ proptest! {
     fn the_spans_stay_inside_the_line(style in 1_u32..5, width in 1.6_f32..8.0, length in 0.0_f32..500.0, offset in -9.0_f32..9.0) {
         let mut dash = Dash::SOLID;
         dash.set_style(style);
-        dash.set_offset(offset.to_bits());
+        dash.set_offset(Real::of(offset));
         let spans = dash.spans(Real::of(width), Real::of(length)).ok_or_else(|| TestCaseError::fail("区間"))?;
         let mut last = Real::ZERO;
         for [start, end] in spans {

@@ -6,6 +6,8 @@ use sake::win::step::{Guest, Halt};
 use sake_d2d1_core::References;
 use sake_d2d1_core::figures::{Figure, Figures, Objects};
 
+use sake_d2d1_core::state::Block;
+
 use super::D2d1;
 use super::cases::D2d1Case;
 use super::object::{Body, Object};
@@ -35,7 +37,7 @@ impl Objects for D2d1 {
         }
     }
 
-    fn block(&mut self, at: u32) -> Option<&mut [u32; 12]> {
+    fn block(&mut self, at: u32) -> Option<&mut Block> {
         let Some(Object::Made(_, Body::Block(state, _))) = self.objects.kind_mut(at) else { return None };
         Some(state)
     }

@@ -2,7 +2,6 @@
 
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
-use sake::win::word::Word;
 use sake_advapi32_core::descriptor::calls::{
     Described, get_security_descriptor_control, get_security_descriptor_dacl, get_security_descriptor_group, get_security_descriptor_owner, initialize_security_descriptor,
     set_security_descriptor_dacl, set_security_descriptor_group, set_security_descriptor_owner, set_security_descriptor_sacl,
@@ -29,6 +28,6 @@ pub static APIS: [Api; 11] = [
 
 /// 記述子の関数が借りるもの。
 fn described<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>) -> Described<'a> {
-    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    let word = ctx.view().word();
     Described { guest: guest(ctx), word }
 }

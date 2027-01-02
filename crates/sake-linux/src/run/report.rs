@@ -77,6 +77,7 @@ pub(super) fn describe((own, number): (&Thread, u32), state: &ProcessState, sign
         named: seen.named,
         queued,
         no_new_privileges: own.no_new_privileges,
+        huge_pages: state.huge_pages,
         seccomp: (own.confinement.mode(), own.confinement.filters()),
         queue_limit: calls::SIGNAL_QUEUE,
         signals: [thread, state.handlers.queued(), blocked, ignored, caught],

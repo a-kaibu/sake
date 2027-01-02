@@ -9,6 +9,7 @@ pub mod lives;
 pub mod queries;
 pub mod reclaim;
 pub mod shader;
+pub mod stretching;
 pub mod table;
 
 use sake_save::Save;

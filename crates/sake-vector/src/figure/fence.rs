@@ -1,5 +1,6 @@
 //! 輪郭を画素の格子に乗せ、塗れる図形にする。
 
+use sake_geom::FillRule;
 use sake_num::{Absent, OrAbsent as _};
 use crate::cover::{moved, raised};
 use crate::flat::{Mark, flattened};
@@ -82,15 +83,15 @@ pub struct Figure {
     /// 変換する前の輪郭と、内側から順の変換。
     pub parts: Vec<(Outline, Vec<Matrix>)>,
     /// 巻き数が 0 でない所を塗るか。そうでなければ奇数の所を塗る。
-    pub winding: bool,
+    pub rule: FillRule,
 }
 
 impl Figure {
     /// 一つの輪郭の図形。
     #[must_use]
     pub fn of(outline: Outline) -> Figure {
-        let winding = outline.winding;
-        Figure { parts: vec![(outline, Vec::new())], winding }
+        let rule = outline.rule;
+        Figure { parts: vec![(outline, Vec::new())], rule }
     }
 
     /// 塗る先の画素の座標にある、線の縁の輪郭 `contours` を格子に置いた多角形。`smooth` なら滑らかに塗り、`seen` は塗る先の画素の幅と高さ。

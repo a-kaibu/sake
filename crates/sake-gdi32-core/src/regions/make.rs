@@ -12,7 +12,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use super::{Array, Regions, data_len, element, header_rects, is_identity, is_winding, ordered_box};
+use super::{Array, Regions, data_len, element, header_rects, is_identity, fill_rule, ordered_box};
 use crate::cases::Gdi32Case;
 
 /// 領域の表とゲストのメモリ。
@@ -109,9 +109,9 @@ pub fn create_polygon_rgn(mut state: Shaping<'_>, (points, count, mode): (Va, Da
     if count.0 < 2 {
         return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0));
     }
-    let Some(winding) = is_winding(mode.0) else { return Ok(nothing) };
+    let Some(rule) = fill_rule(mode.0) else { return Ok(nothing) };
     let Some(verts) = corners(&mut state.guest, points, count.0) else { return Ok(nothing) };
-    added(state.regions, polygon::region(&verts, winding))
+    added(state.regions, polygon::region(&verts, rule))
 }
 
 /// `CreatePolyPolygonRgn`。多角形の数の符号、塗り方、点の数と点が読めるか、点の数の小ささの順に確かめる (guest/rgnpoly.golden)。
@@ -126,7 +126,7 @@ pub fn create_poly_polygon_rgn(mut state: Shaping<'_>, (points, counts, polygons
     if polygons < 0 {
         return Ok(invalid);
     }
-    let Some(winding) = is_winding(mode.0) else { return Ok(nothing) };
+    let Some(rule) = fill_rule(mode.0) else { return Ok(nothing) };
     if polygons == 0 {
         return Ok(nothing);
     }
@@ -146,7 +146,7 @@ pub fn create_poly_polygon_rgn(mut state: Shaping<'_>, (points, counts, polygons
     if lengths.iter().any(|&length| length < 2) {
         return Ok(invalid);
     }
-    added(state.regions, polygon::regions(&loops, winding))
+    added(state.regions, polygon::regions(&loops, rule))
 }
 
 /// `ExtCreateRegion`

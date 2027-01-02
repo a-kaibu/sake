@@ -1,5 +1,6 @@
 //! 多角形の走査と領域。
 
+use sake_geom::FillRule;
 use proptest::prelude::*;
 
 use super::{region, regions, rows};
@@ -11,10 +12,10 @@ proptest! {
     #[test]
     fn loops_fill_together(loops in prop::collection::vec(prop::collection::vec((-12i32..12, -12i32..12), 3..6), 1..4)) {
         let inside = |held: &super::Held, x, y| held.points().contains(Point { x, y });
-        let all = regions(&loops, false);
-        let each: Vec<_> = loops.iter().map(|corners| region(corners, false)).collect();
+        let all = regions(&loops, FillRule::Alternate);
+        let each: Vec<_> = loops.iter().map(|corners| region(corners, FillRule::Alternate)).collect();
         let twice: Vec<_> = loops.iter().chain(&loops).cloned().collect();
-        let (gone, wound, once) = (regions(&twice, false), regions(&twice, true), regions(&loops, true));
+        let (gone, wound, once) = (regions(&twice, FillRule::Alternate), regions(&twice, FillRule::Winding), regions(&loops, FillRule::Winding));
         prop_assert!(gone.points().is_empty());
         for y in -13..13 {
             for x in -13..13 {
@@ -26,8 +27,8 @@ proptest! {
 
     /// 三角形の行の区間は、両端の正確な交点の天井から一画素も離れず、行は上端以上下端未満。
     #[test]
-    fn convex_rows_lie_between_the_exact_edges(corners in prop::array::uniform3((-40i64..40, -40i64..40)), winding: bool, from in -45i64..45, count in 0i64..90) {
-        let all = rows(&[corners], winding, i64::MIN..i64::MAX);
+    fn convex_rows_lie_between_the_exact_edges(corners in prop::array::uniform3((-40i64..40, -40i64..40)), rule in prop::sample::select(&FillRule::EACH), from in -45i64..45, count in 0i64..90) {
+        let all = rows(&[corners], rule, i64::MIN..i64::MAX);
         let [a, b, c] = corners;
         for (y, spans) in &all {
             let cross = |(from, to): ((i64, i64), (i64, i64))| {
@@ -43,7 +44,7 @@ proptest! {
             prop_assert!(left.abs_diff(*low) <= 1 && right.abs_diff(*high) <= 1, "{y}: {spans:?} {exact:?}");
         }
         let part = from..from.wrapping_add(count);
-        prop_assert_eq!(rows(&[corners], winding, part.clone()), all.into_iter().filter(|(y, _)| part.contains(y)).collect::<Vec<_>>());
+        prop_assert_eq!(rows(&[corners], rule, part.clone()), all.into_iter().filter(|(y, _)| part.contains(y)).collect::<Vec<_>>());
     }
 }
 
@@ -52,16 +53,16 @@ proptest! {
 fn winding_fills_what_turns_twice() {
     let square = |low: i64, high: i64| vec![(low, low), (high, low), (high, high), (low, high)];
     let nested = [square(0, 9), square(3, 6)];
-    let row = |winding| rows(&nested, winding, 4..5);
-    assert_eq!(row(false), [(4, vec![(0, 3), (6, 9)])]);
-    assert_eq!(row(true), [(4, vec![(0, 9)])]);
+    let row = |rule| rows(&nested, rule, 4..5);
+    assert_eq!(row(FillRule::Alternate), [(4, vec![(0, 3), (6, 9)])]);
+    assert_eq!(row(FillRule::Winding), [(4, vec![(0, 9)])]);
 }
 
 /// 囲む矩形が最後の行より下の頂点まで届くのは、一つの単純な図形でないときだけ。
 #[test]
 fn only_general_figures_reach_their_lowest_corner() {
     let bounds = |corners: &[(i32, i32)]| {
-        let region = region(corners, false);
+        let region = region(corners, FillRule::Alternate);
         (region.bounds(), region.points().areas().last().map(|area| area.bottom))
     };
     assert_eq!(bounds(&[(0, 0), (5, 0), (5, 4), (0, 4), (0, 0)]), (Some(Rect { left: 0, top: 0, right: 5, bottom: 4 }), Some(4)));

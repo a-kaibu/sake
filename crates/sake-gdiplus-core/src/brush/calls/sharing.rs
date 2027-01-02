@@ -6,13 +6,14 @@ use sake_gdiplus_rules::status::Status;
 use sake_ordered::{BTreeMap, BTreeSet};
 use sake_winapi::args::GpBrush;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use crate::cases::GdiplusCase;
 use crate::image::create::{Discarded, discarded, discarding};
 use crate::image::leave::{Discard, leave, share};
 use crate::image::sheets::Sheets;
-use crate::objects::{Shelf, answer, give, held};
+use crate::objects::{Shelf, answer, give, give_to, held};
 
 /// 絵と画素を分け合う筆の関数の借りる状態。
 pub struct State<'a> {
@@ -39,8 +40,8 @@ pub struct State<'a> {
 /// # 契約
 /// - 拒む: 知らないポインタは `UnknownObject`、番号が尽きれば `ObjectsRunOut`、書けなければ access violation
 /// - 後: 筆か出力先が NULL なら InvalidParameter で出力先に触れない。他は同じ新しい筆 ([`Brush::copied`]) のポインタを書いて Ok。絵の筆は、絵の画素を分け合う @test(sake_gdiplus_core::brush::calls::tests::sharing::a_texture_brush_shares_its_image)
-pub fn clone_brush(mut state: State<'_>, (brush, out): (GpBrush, Va)) -> Result<Answer, Halt> {
-    if out.get() == 0 {
+pub fn clone_brush(mut state: State<'_>, (brush, out): (GpBrush, HandleOut)) -> Result<Answer, Halt> {
+    if out.at().get() == 0 {
         return Ok(answer(Status::InvalidParameter));
     }
     let brush = match held(state.brushes, brush.0)? {
@@ -50,7 +51,7 @@ pub fn clone_brush(mut state: State<'_>, (brush, out): (GpBrush, Va)) -> Result<
     if let Brush::Texture(texture) = &brush {
         share(state.sheets, texture.image.sheet).map_err(Halt::Broken)?;
     }
-    give(Shelf { made: state.made, table: state.brushes }, &mut state.guest, brush.copied(), out)
+    give_to(Shelf { made: state.made, table: state.brushes }, &mut state.guest, brush.copied(), out)
 }
 
 /// `GdipGetTextureImage(筆, 出力先)`。

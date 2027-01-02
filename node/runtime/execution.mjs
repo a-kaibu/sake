@@ -26,10 +26,24 @@ function wtf8Units(bytes) {
   return units;
 }
 
+// UTC から地方時を引いた分を返す関数。getTimezoneOffset は遅く、システムコールのたびに呼ばれるので、同じ 15 分の間は
+// 前の値を返す (時刻帯のずれと夏時間の切り替えは、UTC の 15 分の区切りでだけ変わる)。
+function timezoneBias() {
+  let quarter;
+  let bias;
+  return () => {
+    const now = Math.floor(Date.now() / 900000);
+    if (now !== quarter) [quarter, bias] = [now, new Date().getTimezoneOffset()];
+    return bias;
+  };
+}
+
 export class Execution extends Jit {
   constructor(now, profile = false) {
     super(now, profile);
     this.start = now();
+    // Linux のコマンドに貸しているファイルの中身 (番号はこの並びの位置)。
+    this.lent = [];
   }
 
   imports() {
@@ -38,7 +52,23 @@ export class Execution extends Jit {
       host_now: () => this.now() - this.start,
       // 壁時計: 1601 年 1 月 1 日 0 時 (UTC) からの 100 ナノ秒と、UTC から地方時を引いた分。
       host_wall_utc: () => BigInt(Date.now()) * 10000n + 116444736000000000n,
-      host_wall_bias: () => new Date().getTimezoneOffset(),
+      host_wall_bias: timezoneBias(),
+      // 貸したファイル `key` を `offset` から読む。読んだバイト数、読めなければ -1。
+      host_lent_read: (key, offset, out, len) => {
+        try {
+          const source = this.lent[Number(key)];
+          const view = this.bytes(out, len);
+          let done = 0;
+          while (done < len) {
+            const got = source.read(Number(offset) + done, view.subarray(done));
+            if (got === 0) break;
+            done += got;
+          }
+          return done;
+        } catch {
+          return -1;
+        }
+      },
       host_sleep_until: (nanos) => {
         const wait = nanos - (this.now() - this.start);
         if (wait <= 0n) return;
@@ -111,10 +141,43 @@ export class Execution extends Jit {
     return this.command(this.exports.sake_run_mac, exe, args, options);
   }
 
-  // Linux の実行ファイル `exe` (静的リンクの i386 か Arm64) を、runMac と同じ引数と、標準入力 `input` で実行する。
-  runLinux(exe, args, { input = new Uint8Array(0), ...options } = {}) {
+  // Linux の実行ファイル `exe` (i386・x86-64・Arm64) を、runMac と同じ引数と、標準入力 `input`、環境変数
+  // (`名前=値` の並び) `environment` で実行する。`mounts` はゲストの木に置く物の並び (node/mount.mjs の entries の形)。
+  // `translations` ({ build, saved }) を渡すと、前の実行の保存 saved (無ければ空) の翻訳を使い、今の保存を結果の
+  // translations に返す (64 ビットだけ。作らなければ空)。build は sake_node.wasm の SHA-256。
+  runLinux(exe, args, { input = new Uint8Array(0), environment = [], mounts = [], translations, ...options } = {}) {
     this.bytes(this.exports.sake_standard_input(input.length), input.length).set(input);
-    return this.command(this.exports.sake_run_linux, exe, args, options);
+    const words = new TextEncoder().encode(environment.join("\0"));
+    this.bytes(this.exports.sake_environment(words.length), words.length).set(words);
+    this.mount(mounts);
+    if (translations) {
+      const { build, saved = new Uint8Array(0) } = translations;
+      const given = this.bytes(this.exports.sake_translations(build.length + saved.length), build.length + saved.length);
+      given.set(build);
+      given.set(saved, build.length);
+    }
+    try {
+      const result = this.command(this.exports.sake_run_linux, exe, args, options);
+      if (translations) result.translations = this.bytes(this.exports.sake_kept(), this.exports.sake_kept_len()).slice();
+      return result;
+    } finally {
+      for (const source of this.lent) source.close?.();
+      this.lent = [];
+    }
+  }
+
+  // 次の Linux のコマンドの木に `mounts` の物を置く。
+  mount(mounts) {
+    const encoder = new TextEncoder();
+    this.lent = [];
+    for (const { path, kind, seconds, nanos, size = 0n, source, to = "" } of mounts) {
+      const name = encoder.encode(path);
+      const bytes = new Uint8Array([...name, ...encoder.encode(to)]);
+      this.bytes(this.exports.sake_mount_name(bytes.length), bytes.length).set(bytes);
+      const key = kind === "file" ? this.lent.push(source) - 1 : 0;
+      const code = { folder: 0, file: 1, link: 2 }[kind];
+      if (this.exports.sake_mount(code, name.length, BigInt(key), size, seconds, nanos) !== 0) throw new Error(`mount: ${path}`);
+    }
   }
 
   // 引数を置いて、コマンドの入口 `start` を呼ぶ。

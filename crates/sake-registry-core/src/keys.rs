@@ -6,6 +6,7 @@ pub(crate) use lookup::{Need, Unusable};
 
 use std::borrow::Cow;
 
+use sake_winapi::word::Word;
 use sake_kernel32_core::codepage::{self, CodePage};
 use sake_core::end::Broken;
 use sake_winapi::encoding::Encoding;
@@ -100,7 +101,7 @@ pub struct Keys<'a> {
     /// 今の時刻 (1601 年からの 100 ナノ秒)。キーを最後に書いた時刻にする。
     pub now: u64,
     /// 64 ビットのプログラムか。
-    pub wide: bool,
+    pub word: Word,
     /// 見せる CPU。
     pub processor: Processor,
     /// A の版の文字列の ANSI のコードページ。

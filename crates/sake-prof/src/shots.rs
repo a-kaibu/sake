@@ -57,7 +57,7 @@ mod tests {
     }
 
     fn frame(width: u32, height: u32, color: u8) -> Frame {
-        Frame { window: 1, left: 0, top: 0, width, height, at: at!(5), shown: Shown::Pixels(vec![color; usize::try_from(width.saturating_mul(height).saturating_mul(4)).unwrap()]), shape: None }
+        Frame { window: 1, left: 0, top: 0, width, height, at: at!(5), shown: Shown::Pixels(vec![color; usize::try_from(width.saturating_mul(height).saturating_mul(4)).unwrap()]), shape: None, alpha: 255 }
     }
 
     #[test]

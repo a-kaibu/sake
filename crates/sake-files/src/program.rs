@@ -5,7 +5,9 @@ mod namespaces;
 mod memory;
 pub use self::memory::AddressSpace;
 mod reveal;
+mod system;
 
+use crate::store::ContentId;
 #[cfg(flux)]
 use crate::Failure;
 use crate::{Answer, Files, Identity, Manner};
@@ -15,7 +17,7 @@ use crate::processes::Process;
 use crate::shown::{Device, Kind, Shown};
 use crate::store::Store;
 use crate::tree::Listing;
-use crate::tree::{Fixed, Ipc, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, RIGHTS, Told};
+use crate::tree::{Fixed, Ipc, IpcLimit, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, RIGHTS, Told};
 
 /// `/proc/<番号>` の `cmdline` と `stat` の権限 (誰でも読める)。
 const TOLD_RIGHTS: u16 = 0o444;
@@ -109,10 +111,21 @@ impl<S: Store> Files<S> {
     /// - 後: `path` は `contents` の内容の、権限 `mode` のファイル @test(sake-linux disk::tests::the_users_are_named)
     /// - 失敗: 変えうる self — 名前を作った後で断る
     pub fn supply(&mut self, path: &[u8], owner: Identity, mode: u16, contents: &[u8]) -> Answer<()> {
+        let content = self.supply_empty(path, owner, mode)?;
+        self.store.write(content, 0, contents).map_err(stored)
+    }
+
+    /// 始めから在る空のファイルを、権限を確かめずに置き、その内容の番号を返す。途中に無いディレクトリは、誰でもたどれるものを作る。
+    ///
+    /// # 契約
+    /// - 拒む: もう在れば `Refusal`、内容を作れなければその理由
+    /// - 後: `path` は権限 `mode` の空のファイルで、返すのはその内容の番号 @test(sake-linux disk::tests::the_users_are_named)
+    /// - 失敗: 変えうる self — 名前を作った後で断る
+    pub(crate) fn supply_empty(&mut self, path: &[u8], owner: Identity, mode: u16) -> Answer<ContentId> {
         let planted = self.tree.plant(&self.rules, path, NewBody::File, owner, owner, mode)?;
         let content = planted.node.content();
         self.store.create(content).map_err(stored)?;
-        self.store.write(content, 0, contents).map_err(stored)
+        Ok(content)
     }
 
     /// 始めから在る、`to` を指すシンボリックリンクを、権限を確かめずに置く。途中に無いディレクトリは、誰でもたどれるものを作る。
@@ -137,16 +150,20 @@ impl<S: Store> Files<S> {
         self.reveal(self.tree.process(), system)?;
         self.expose(b"/proc/self", NewBody::Magic(Magic::Current), (system, RIGHTS), system)?;
         self.expose(b"/proc/thread-self", NewBody::Magic(Magic::CurrentThread), (system, RIGHTS), system)?;
-        for (name, told) in [(&b"/proc/meminfo"[..], Told::Memory), (b"/proc/uptime", Told::Uptime), (b"/proc/cpuinfo", Told::Processors), (b"/proc/loadavg", Told::Load), (b"/proc/stat", Told::Statistics), (b"/proc/vmstat", Told::Paging), (b"/proc/locks", Told::Locks), (b"/proc/modules", Told::Fixed(Fixed::Modules)), (b"/proc/version", Told::Fixed(Fixed::Version)), (b"/proc/filesystems", Told::Fixed(Fixed::Filesystems)), (b"/proc/partitions", Told::Fixed(Fixed::Partitions))] {
+        for (name, told) in [(&b"/proc/meminfo"[..], Told::Memory), (b"/proc/uptime", Told::Uptime), (b"/proc/cpuinfo", Told::Processors), (b"/proc/loadavg", Told::Load), (b"/proc/stat", Told::Statistics), (b"/proc/vmstat", Told::Paging), (b"/proc/locks", Told::Locks), (b"/proc/modules", Told::Fixed(Fixed::Modules)), (b"/proc/version", Told::Fixed(Fixed::Version)), (b"/proc/filesystems", Told::Fixed(Fixed::Filesystems)), (b"/proc/partitions", Told::Fixed(Fixed::Partitions)), (b"/proc/swaps", Told::Fixed(Fixed::Swaps))] {
             self.expose(name, NewBody::Told(told), (system, TOLD_RIGHTS), system)?;
         }
         self.show_settings(system)?;
+        for directory in [&b"/proc/bus"[..], b"/proc/fs"] {
+            self.expose(directory, NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
+        }
         self.expose(b"/proc/sysvipc", NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
         for (name, list) in [(&b"/proc/sysvipc/msg"[..], Ipc::Messages), (b"/proc/sysvipc/sem", Ipc::Semaphores), (b"/proc/sysvipc/shm", Ipc::Segments)] {
             self.expose(name, NewBody::Told(Told::Listed(list)), (system, TOLD_RIGHTS), system)?;
         }
         self.expose(b"/proc/net", NewBody::Link(b"self/net".as_slice().into()), (system, RIGHTS), system)?;
-        self.expose(b"/proc/mounts", NewBody::Link(b"self/mounts".as_slice().into()), (system, RIGHTS), system)
+        self.expose(b"/proc/mounts", NewBody::Link(b"self/mounts".as_slice().into()), (system, RIGHTS), system)?;
+        self.show_system(system)
     }
 
     /// 値を持つ設定を `/proc/sys` に置く。並びは付けたのが新しい順なので、Linux の名前の順と逆に置く。
@@ -161,10 +178,17 @@ impl<S: Store> Files<S> {
             (b"/proc/sys/vm/overcommit_memory", Fixed::Overcommit, SETTING_RIGHTS),
             (b"/proc/sys/kernel/version", Fixed::Build, TOLD_RIGHTS),
             (b"/proc/sys/kernel/tainted", Fixed::Tainted, SETTING_RIGHTS),
+            (b"/proc/sys/kernel/shmmni", Fixed::Limit(IpcLimit::Segments), SETTING_RIGHTS),
+            (b"/proc/sys/kernel/shmmax", Fixed::Limit(IpcLimit::SegmentBytes), SETTING_RIGHTS),
+            (b"/proc/sys/kernel/shmall", Fixed::Limit(IpcLimit::SegmentPages), SETTING_RIGHTS),
+            (b"/proc/sys/kernel/sem", Fixed::Limit(IpcLimit::Semaphores), SETTING_RIGHTS),
+            (b"/proc/sys/kernel/pid_max", Fixed::MostProcesses, TOLD_RIGHTS),
             (b"/proc/sys/kernel/ostype", Fixed::SystemName, TOLD_RIGHTS),
             (b"/proc/sys/kernel/osrelease", Fixed::Release, TOLD_RIGHTS),
             (b"/proc/sys/kernel/ngroups_max", Fixed::GroupLimit, TOLD_RIGHTS),
-            (b"/proc/sys/kernel/pid_max", Fixed::MostProcesses, TOLD_RIGHTS),
+            (b"/proc/sys/kernel/msgmni", Fixed::Limit(IpcLimit::MessageQueues), SETTING_RIGHTS),
+            (b"/proc/sys/kernel/msgmnb", Fixed::Limit(IpcLimit::QueueBytes), SETTING_RIGHTS),
+            (b"/proc/sys/kernel/msgmax", Fixed::Limit(IpcLimit::MessageBytes), SETTING_RIGHTS),
             (b"/proc/sys/kernel/hostname", Fixed::NodeName, SETTING_RIGHTS),
             (b"/proc/sys/kernel/domainname", Fixed::DomainName, SETTING_RIGHTS),
             (b"/proc/sys/kernel/dmesg_restrict", Fixed::LogRestriction, SETTING_RIGHTS),
@@ -230,7 +254,9 @@ impl<S: Store> Files<S> {
     /// `/proc` の下に一つ置く。
     pub(super) fn expose(&mut self, path: &[u8], body: NewBody, own: (Identity, u16), system: Identity) -> Answer<()> {
         let planted = self.tree.plant(&self.rules, path, body, system, own.0, own.1)?;
-        let origin = if path == b"/dev/shm" {
+        let origin = if path.starts_with(b"/sys") {
+            Origin::System
+        } else if path == b"/dev/shm" {
             Origin::Shared
         } else if path.starts_with(b"/proc/sys") {
             Origin::Settings

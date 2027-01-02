@@ -37,7 +37,7 @@ impl Tree {
     pub(super) fn child_origin(&self, parent: NodeId) -> Answer<Origin> {
         Ok(match self.node(parent)?.origin {
             Origin::Shared => Origin::Shared,
-            Origin::User | Origin::Devices | Origin::Processes | Origin::Settings | Origin::Descriptors(_) | Origin::Details(_) | Origin::NamespaceLinks | Origin::Namespaces | Origin::Threads | Origin::Thread => Origin::User,
+            Origin::User | Origin::Devices | Origin::Processes | Origin::Settings | Origin::Descriptors(_) | Origin::Details(_) | Origin::NamespaceLinks | Origin::Namespaces | Origin::Threads | Origin::Thread | Origin::System => Origin::User,
         })
     }
 

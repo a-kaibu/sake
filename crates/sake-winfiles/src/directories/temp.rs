@@ -10,6 +10,7 @@ use sake_kernel32_core::files::names::NamePage;
 use sake_kernel32_core::memory::regions::Region;
 use sake_num::host_len;
 use sake_winapi::args::DataLength;
+use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
@@ -156,4 +157,24 @@ pub fn get_temp_path_w(state: &mut dyn Directories, (size, buffer): (DataLength,
         }
     }
     Ok(Answer::new(returned))
+}
+
+/// `GetTempPath2W(size, buffer)`: SYSTEM でないプロセスは [`get_temp_path_w`] と同じで、最後のエラーを 0 にする
+/// (guest/region.golden)。
+///
+/// # Errors
+/// [`get_temp_path_w`] と同じ。
+pub fn get_temp_path2_w(state: &mut dyn Directories, args: (DataLength, Va)) -> Result<Answer, Halt> {
+    let told = get_temp_path_w(state, args)?;
+    Ok(Answer::fail(WinError::SUCCESS, told.value))
+}
+
+/// `GetTempPath2A(size, buffer)`: SYSTEM でないプロセスは [`get_temp_path_a`] と同じで、最後のエラーを 0 にする
+/// (guest/region.golden)。
+///
+/// # Errors
+/// [`get_temp_path_a`] と同じ。
+pub fn get_temp_path2_a(state: &mut dyn Directories, args: (DataLength, Va)) -> Result<Answer, Halt> {
+    let told = get_temp_path_a(state, args)?;
+    Ok(Answer::fail(WinError::SUCCESS, told.value))
 }

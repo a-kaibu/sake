@@ -77,6 +77,11 @@ impl Mailbox {
         self.outside
     }
 
+    /// 受け口に並ぶ伝文と知らせの数。
+    pub(in crate::winsock) fn waiting(&self) -> usize {
+        self.queue.len()
+    }
+
     /// `FIONREAD` の答え。[`ROOM`] を超える分は数えない。空の伝文か知らせだけがあれば 1。
     pub(super) fn available(&self) -> usize {
         match self.held() {

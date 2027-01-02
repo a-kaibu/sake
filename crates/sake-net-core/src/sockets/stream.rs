@@ -75,8 +75,11 @@ pub(super) fn sending(state: &mut Blocking<'_>, key: SocketKey, (data, len): (Va
     match state.winsock.machine.send(owner, &bytes) {
         Ok(_) => Ok(Tried::changing(sent(len))),
         Err(denied) => {
-            if denied == Denied::WouldBlock && !state.nonblocking(key)? {
-                return Ok(Tried::wait(Call::Send { data, len }));
+            if denied == Denied::WouldBlock {
+                state.winsock.machine.event_blocked(owner);
+                if !state.nonblocking(key)? {
+                    return Ok(Tried::wait(Call::Send { data, len }));
+                }
             }
             Ok(Tried::done(failed(error_of_denied(denied))))
         }
@@ -115,7 +118,8 @@ pub(super) fn receiving(state: &mut Blocking<'_>, key: SocketKey, data: Va, (fil
     match state.winsock.machine.receive(owner, &mut bytes, keep) {
         Ok(count) => {
             let part = bytes.get(..count).ok_or(Halt::Broken(Broken::State("受けた長さ")))?;
-            let changed = count != 0 && !keep;
+            let changed = count != 0;
+            state.winsock.machine.event_read(owner);
             if count != 0 {
                 refuse_fault(state.guest.write(Va::new(filling.at(data.get())), part), Ws2_32Case::SocketBadPointer)?;
             }

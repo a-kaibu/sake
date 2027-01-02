@@ -95,7 +95,7 @@ fn export(mut crypto: Crypto<'_>, (key, wrap, kind, flags, data, size): (Hcrypt,
     let Exported { blob, left, public } = match crypto.state.key(key)? {
         AnyKey::Public(key) => Exported {
             blob: export_request(request).map(|()| key.blob()),
-            left: if crypto.wide { wide_refused_header(request) } else { None },
+            left: if crypto.word.is_wide() { wide_refused_header(request) } else { None },
             public: true,
         },
         AnyKey::Private(key) => Exported { blob: key.export(request), left: key.left_behind(request), public: false },
@@ -119,7 +119,7 @@ fn export(mut crypto: Crypto<'_>, (key, wrap, kind, flags, data, size): (Hcrypt,
         return Err(unmeasured(Advapi32Case::WrappedKey));
     }
     let to = Receiver { data, size };
-    if crypto.wide && crypto.room(to, length_of(&blob)?)? == Room::Short {
+    if crypto.word.is_wide() && crypto.room(to, length_of(&blob)?)? == Room::Short {
         // x64 の Windows が短い受け取り先に残すバイトは、公開鍵でだけ測った。
         let held = crypto.word(size)?;
         let header = wide_short_header(&blob, held).filter(|_| public).ok_or_else(other)?;

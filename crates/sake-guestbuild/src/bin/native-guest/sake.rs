@@ -76,7 +76,7 @@ pub(super) fn changes(machine: Machine, guest: &Guest) -> Result<Option<String>,
     }
 }
 
-/// 標準出力が記録に合うか。sake の実ホストは、一覧 (guest/<名前>.apart) の画素の差 1 を試験の照合と同じく許す。
+/// 標準出力が記録に合うか。sake の実ホストは、一覧 (guest/<名前>.apart) の画素の差を試験の照合と同じく許す。
 pub(super) fn stdout_matches(machine: Machine, guest: &Guest, golden: &[u8], got: &[u8]) -> Result<bool, String> {
     if machine == Machine::Sake && let Some(list) = apart::listed(Path::new(SOURCES), &guest.name)? {
         return check::apart_matches(guest, golden, got, &list);

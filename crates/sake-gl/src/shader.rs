@@ -3,13 +3,14 @@
 
 use std::rc::Rc;
 
-use sake_glsl::{Built, Refused, Stage, link, read};
+use sake_glsl::{Built, Refused, Stage, read};
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 
 use crate::error::GlError;
 
 mod attributes;
+mod linking;
 mod listing;
 pub mod calls;
 mod places;
@@ -34,11 +35,23 @@ pub struct Shader {
     pub(crate) doomed: bool,
 }
 
+/// 組の持つ段。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub enum Pair {
+    /// 片方だけか、どちらも無い。欠けた段は固定の機能が受け持つ。
+    #[default]
+    Alone,
+    /// 頂点と画素の両方。
+    Both,
+}
+
 /// リンクに成功した成果。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Stages {
-    /// 頂点と画素の両方の段を持つ組の、実行する命令。片方だけの組と、翻訳器が受けない組には無い。
+    /// 実行する命令と名前の一覧。翻訳器が受けない組には無い。片方の段だけの組では一覧だけを使う。
     pub(crate) built: Option<Rc<Built>>,
+    /// 持つ段。
+    pub(crate) pair: Pair,
     /// 一様変数の定数のレジスタ。固定の行列の所は描くときに入れる。
     pub(crate) values: Vec<[u32; 4]>,
     /// 頂点の入力の属性の場所。`built` の属性の順。
@@ -161,48 +174,15 @@ impl Shaders {
         }
     }
 
-    /// 付けたシェーダーを組にする。できなければ無い。
-    fn stages(&self, attached: &[u32], bindings: &BTreeMap<Vec<u8>, u32>) -> Option<Stages> {
-        let (mut vertex, mut fragment) = (None, None);
-        for name in attached {
-            let Some(Object::Shader(shader)) = self.objects.get(name) else { return None };
-            let held = if shader.word == VERTEX_SHADER { &mut vertex } else { &mut fragment };
-            if held.is_some() {
-                return None;
-            }
-            *held = Some(shader.compiled.as_deref()?);
-        }
-        let (Some(vertex), Some(fragment)) = (vertex, fragment) else { return Some(Stages::default()) };
-        let vertex = read(Stage::Vertex, vertex).ok()?;
-        let fragment = read(Stage::Fragment, fragment).ok()?;
-        match link(&vertex, &fragment).ok()?.build() {
-            Ok(built) => {
-                let count = built.uniforms.iter().fold(0_usize, |sum, uniform| sum.saturating_add(uniform.registers()));
-                let locations = attributes::located(&built.attributes, bindings, built.positioned, built.active.as_ref())?;
-                Some(Stages { built: Some(Rc::new(built)), values: vec![[0; 4]; count], locations })
-            }
-            Err(Refused::Directive | Refused::Version | Refused::Syntax | Refused::Name | Refused::Type | Refused::Mismatch | Refused::Translation | Refused::Unassigned | Refused::Invalid) => Some(Stages::default()),
-        }
-    }
-
-    /// プログラム `name` の実行する命令と、一様変数の値。
+    /// プログラム `name` の実行する命令と、一様変数の値。片方の段だけの組は、固定の機能の段を持たないので描けない。
     pub(crate) fn built(&self, name: u32) -> Option<(&Built, &[[u32; 4]])> {
         match self.objects.get(&name) {
             Some(Object::Program(program)) => {
-                let linked = program.linked.as_ref()?;
+                let linked = program.linked.as_ref().filter(|linked| linked.pair == Pair::Both)?;
                 Some((linked.built.as_deref()?, &linked.values))
             }
             Some(Object::Shader(_)) | None => None,
         }
-    }
-
-    /// リンクする (glLinkProgram)。
-    pub(crate) fn link_up(&mut self, name: u32) -> Result<(), GlError> {
-        let program = self.program(name)?;
-        let (attached, bindings) = (program.attached.clone(), program.bindings.clone());
-        let linked = self.stages(&attached, &bindings);
-        self.program(name)?.linked = linked;
-        Ok(())
     }
 
     /// シェーダーを付ける (glAttachShader)。

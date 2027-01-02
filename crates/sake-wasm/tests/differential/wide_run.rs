@@ -35,7 +35,7 @@ fn branch(code: &mut Vec<u8>, condition: Option<u8>, to: usize) {
 }
 
 /// 無作為な命令の列の三つのかたまりを、かたまりの先頭への分岐でつないだプログラム。
-fn blocks(rng: &mut Rng) -> Vec<u8> {
+pub(super) fn blocks(rng: &mut Rng) -> Vec<u8> {
     let mut code = Vec::new();
     let mut starts = Vec::new();
     for _ in 0..3 {

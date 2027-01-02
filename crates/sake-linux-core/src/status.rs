@@ -167,8 +167,20 @@ pub struct Report<'a> {
     pub threads: u64,
     /// no_new_privs。
     pub no_new_privileges: bool,
+    /// 透過的な大きいページ。
+    pub huge_pages: HugePages,
     /// seccomp の縛りの番号 (0・1・2) と、重ねた濾過の数。
     pub seccomp: (u32, usize),
+}
+
+/// プロセスのメモリに透過的な大きいページを使うか (prctl の PR_SET_THP_DISABLE)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum HugePages {
+    /// 使う。
+    #[default]
+    Allowed,
+    /// 使わない。
+    Disabled,
 }
 
 /// `/proc/<番号>/statm` の内容。ページの数で、大きさ、置いた量、そのうち分け合う量、実行できる所、0、データとスタック、0。
@@ -202,7 +214,7 @@ fn amount(out: &mut Vec<u8>, label: &str, bytes: u64) {
 }
 
 /// メモリの欄。
-fn memory(out: &mut Vec<u8>, sizes: Sizes, text: u64) {
+fn memory(out: &mut Vec<u8>, sizes: Sizes, text: u64, huge_pages: HugePages) {
     // (命令の区画の長さは、実行できる所の量まで。残りはライブラリの欄)
     let text = text.min(sizes.executable);
     let resident = sizes.own.saturating_add(sizes.shared);
@@ -227,7 +239,8 @@ fn memory(out: &mut Vec<u8>, sizes: Sizes, text: u64) {
     for (label, bytes) in fields {
         amount(out, label, bytes);
     }
-    out.extend_from_slice(b"CoreDumping:\t0\nTHP_enabled:\t1\nuntag_mask:\t0xffffffffffffffff\n");
+    let enabled = u8::from(huge_pages == HugePages::Allowed);
+    out.extend_from_slice(format!("CoreDumping:\t0\nTHP_enabled:\t{enabled}\nuntag_mask:\t0xffffffffffffffff\n").as_bytes());
 }
 
 /// `status` の内容。
@@ -259,7 +272,7 @@ pub fn status(report: &Report<'_>) -> Vec<u8> {
     out.extend_from_slice(format!("Uid:\t{user}\t{user}\t{user}\t{user}\nGid:\t{user_group}\t{user_group}\t{user_group}\t{user_group}\n").as_bytes());
     out.extend_from_slice(format!("FDSize:\t{descriptors}\nGroups:\t \nNStgid:\t{process}\nNSpid:\t{thread}\nNSpgid:\t{group}\nNSsid:\t{session}\nKthread:\t0\n").as_bytes());
     if let Some((sizes, text)) = held {
-        memory(&mut out, sizes, text);
+        memory(&mut out, sizes, text, report.huge_pages);
     }
     out.extend_from_slice(format!("Threads:\t{threads}\nSigQ:\t{queued}/{queue_limit}\n").as_bytes());
     for (label, set) in ["SigPnd", "ShdPnd", "SigBlk", "SigIgn", "SigCgt"].into_iter().zip(report.signals) {

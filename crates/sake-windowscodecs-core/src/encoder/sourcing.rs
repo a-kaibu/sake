@@ -139,7 +139,7 @@ fn sourced(state: &mut State<'_>, job: Job, read: &[u8]) -> Stepped {
     let convert = conversion(from, pixel)?;
     match pixel {
         Chosen::Bmp(pixel) => {
-            let (layout, _) = headed(size, pixel, draft.density.absent(Absent::Unset, [0, 0]), &draft.colors).map_err(|_| mismatched())?;
+            let (layout, _) = headed(size, pixel, (draft.density.absent(Absent::Unset, [0, 0]), draft.heading()), &draft.colors).map_err(|_| mismatched())?;
             let pitch = row_bytes(Row { width: size.width, bits: u32::from(pixel.bits()) }).ok_or_else(mismatched)?;
             let mut out = vec![0; sake_num::host_len(layout.row)];
             convert.row(size.width, read, &mut out);
@@ -234,15 +234,12 @@ impl Operation for WriteSource {
                 draft.density = density(container, told.resolution);
             }
             (draft.size, draft.pixel) = (Some(size), Some(pixel));
-            if draft.widened() {
-                return Err(Halt::Refused(WindowscodecsCase::UnmeasuredOption.into()).into());
-            }
             let Some(part) = placed(asked, view, size.width)? else { return Err(unmeasured().into()) };
             let (rows, lines) = turning::counted(turn, part, size.height.saturating_sub(draft.written));
             // BMP は最初の行を読む前に見出しを書く。PNG と JPEG の書き出しは、行がそろった区切りごと。
             let head = match pixel {
                 Chosen::Bmp(pixel) => {
-                    let (layout, head) = headed(size, pixel, draft.density.absent(Absent::Unset, [0, 0]), &draft.colors)?;
+                    let (layout, head) = headed(size, pixel, (draft.density.absent(Absent::Unset, [0, 0]), draft.heading()), &draft.colors)?;
                     (draft.written == 0 && rows != 0).then_some((u64::from(layout.offset), head))
                 }
                 Chosen::Png(_) | Chosen::Jpeg(_) => None,

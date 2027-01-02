@@ -31,7 +31,7 @@ pub fn get_viewport(state: Surfaces<'_>, (this, out): (ComObject, Va)) -> Result
 ///
 /// 装置でないか、読めない入力なら扱わない使い方。
 pub fn set_viewport(mut state: Surfaces<'_>, (this, viewport): (ComObject, Va)) -> Result<Answer, Halt> {
-    let target = state.table.device7(this.0)?.surface;
+    let target = state.table.measured7(this.0)?.surface;
     if viewport.get() == 0 {
         return Ok(Answer::new(E_INVALIDARG));
     }
@@ -41,7 +41,7 @@ pub fn set_viewport(mut state: Surfaces<'_>, (this, viewport): (ComObject, Va)) 
     if !fits([x, y, width, height], Size { width: plane.width(), height: plane.height() }) {
         return Ok(Answer::new(E_INVALIDARG));
     }
-    state.table.device7_mut(this.0)?.viewport = values;
+    state.table.measured7_mut(this.0)?.viewport = values;
     Ok(Answer::new(DD_OK))
 }
 
@@ -51,10 +51,10 @@ pub fn set_viewport(mut state: Surfaces<'_>, (this, viewport): (ComObject, Va)) 
 ///
 /// 装置でないか、読めない入力なら扱わない使い方。
 pub fn set_transform(mut state: Surfaces<'_>, (this, kind, matrix): (ComObject, ValueType, Va)) -> Result<Answer, Halt> {
-    state.table.device7(this.0)?;
+    state.table.measured7(this.0)?;
     let values: [u32; 16] = state.words(matrix)?;
     if (1..=6).contains(&kind.0)
-        && let Some(slot) = state.table.device7_mut(this.0)?.transforms.get_mut(usize::clamped(kind.0))
+        && let Some(slot) = state.table.measured7_mut(this.0)?.transforms.get_mut(usize::clamped(kind.0))
     {
         *slot = values;
     }
@@ -67,7 +67,7 @@ pub fn set_transform(mut state: Surfaces<'_>, (this, kind, matrix): (ComObject, 
 ///
 /// 装置でないか、書けない出力先なら扱わない使い方。
 pub fn get_transform(mut state: Surfaces<'_>, (this, kind, matrix): (ComObject, ValueType, Va)) -> Result<Answer, Halt> {
-    let device = state.table.device7(this.0)?;
+    let device = state.table.measured7(this.0)?;
     if !(1..=6).contains(&kind.0) {
         return Ok(Answer::new(E_INVALIDARG));
     }
@@ -85,12 +85,12 @@ pub fn multiply_transform(mut state: Surfaces<'_>, (this, kind, matrix): (ComObj
     if matrix.get() == 0 {
         return Err(Halt::Refused(DdrawCase::NullMatrix.into()));
     }
-    state.table.device7(this.0)?;
+    state.table.measured7(this.0)?;
     if !(1..=6).contains(&kind.0) {
         return Ok(Answer::new(E_INVALIDARG));
     }
     let arg: [u32; 16] = state.words(matrix)?;
-    let Some(current) = state.table.device7_mut(this.0)?.transforms.get_mut(usize::clamped(kind.0)) else { return Ok(Answer::new(E_INVALIDARG)) };
+    let Some(current) = state.table.measured7_mut(this.0)?.transforms.get_mut(usize::clamped(kind.0)) else { return Ok(Answer::new(E_INVALIDARG)) };
     *current = mat_mul(&arg, current);
     Ok(Answer::new(DD_OK))
 }
@@ -198,7 +198,7 @@ pub fn end_scene(mut state: Surfaces<'_>, (this,): (ComObject,)) -> Result<Answe
 ///
 /// 装置でないか、書けない出力先なら扱わない使い方。
 pub fn get_render_target(mut state: Surfaces<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
-    let target = state.table.device7(this.0)?.surface;
+    let target = state.table.measured7(this.0)?.surface;
     state.lend(out, ComObject(target))?;
     Ok(Answer::new(DD_OK))
 }
@@ -209,7 +209,7 @@ pub fn get_render_target(mut state: Surfaces<'_>, (this, out): (ComObject, Va)) 
 ///
 /// 装置でないか、書けない出力先なら扱わない使い方。
 pub fn get_direct3d(mut state: Surfaces<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
-    let d3d = state.table.device7(this.0)?.d3d;
+    let d3d = state.table.measured7(this.0)?.d3d;
     state.lend(out, ComObject(d3d))?;
     Ok(Answer::new(DD_OK))
 }
@@ -220,7 +220,7 @@ pub fn get_direct3d(mut state: Surfaces<'_>, (this, out): (ComObject, Va)) -> Re
 ///
 /// 装置でないか、書けない出力先なら扱わない使い方。
 pub fn validate_device(mut state: Surfaces<'_>, (this, passes): (ComObject, Va)) -> Result<Answer, Halt> {
-    state.table.device7(this.0)?;
+    state.table.measured7(this.0)?;
     state.put(passes, &1_u32.to_le_bytes())?;
     Ok(Answer::new(DD_OK))
 }

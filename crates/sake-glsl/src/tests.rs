@@ -258,6 +258,7 @@ proptest! {
     }
 }
 
+mod alone;
 mod matrices;
 
 #[test]

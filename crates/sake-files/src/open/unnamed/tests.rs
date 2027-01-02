@@ -1,5 +1,6 @@
 //! 名前の無いファイルは、名前を付けるまでどこにも無く、付けられるのは初めの一度だけ。
 
+use crate::Links;
 use proptest::prelude::*;
 
 use super::Tmpfile;
@@ -14,11 +15,11 @@ proptest! {
         let fd = files.open_unnamed(Path::here(b"/in"), read_write(), Tmpfile { mode, adoptable }).unwrap();
         files.write(fd, &data).unwrap();
         let gone = Failure::Refused(Refusal::NoEntry);
-        prop_assert_eq!(files.stat(Path::here(b"/in/kept"), false).map(|_| ()), Err(gone));
+        prop_assert_eq!(files.stat(Path::here(b"/in/kept"), Links::Keep).map(|_| ()), Err(gone));
         let named = files.link_open(fd, Path::here(b"/in/kept"));
         prop_assert_eq!(named, if adoptable { Ok(()) } else { Err(gone) });
         if adoptable {
-            let shown = files.stat(Path::here(b"/in/kept"), false).unwrap();
+            let shown = files.stat(Path::here(b"/in/kept"), Links::Keep).unwrap();
             prop_assert_eq!(usize::try_from(shown.size).ok(), Some(data.len()));
             files.unlink(Path::here(b"/in/kept")).unwrap();
             prop_assert_eq!(files.link_open(fd, Path::here(b"/in/again")), Err(gone));

@@ -1,5 +1,7 @@
 //! 時刻の口 (`timerfd`) を記述子で使う。
 
+use core::cell::Cell;
+
 use proptest::prelude::*;
 use sake_files::store::InMemory;
 use sake_files::{Arming, Counting, Due, Files, Identity, Moment, Process, Rules, Start, Status, Time, Timeline};
@@ -22,11 +24,11 @@ proptest! {
         let other = files.alarm(Timeline::Wall, Status::default(), false).unwrap();
         let event = files.counter(0, Counting::Whole, Status::default(), false).unwrap();
         prop_assert!(!files.adds(one) && files.adds(event));
-        prop_assert_eq!(files.next_alarm(at(0)), None);
+        prop_assert_eq!(files.next_alarm(|| at(0)), None);
         files.arm(one, at(0), Arming { due: Due::After(first), every: 0 }).unwrap();
         files.arm(other, at(0), Arming { due: Due::At(second), every: 0 }).unwrap();
-        prop_assert_eq!(files.next_alarm(at(0)), Some(first.min(second)));
-        prop_assert_eq!(files.pass_alarms(at(passed)), passed >= first.min(second));
+        prop_assert_eq!(files.next_alarm(|| at(0)), Some(first.min(second)));
+        prop_assert_eq!(files.pass_alarms(|| at(passed)), passed >= first.min(second));
         let (left_one, left_other) = (files.remaining(one, at(passed)).unwrap().value, files.remaining(other, at(passed)).unwrap().value);
         prop_assert_eq!((left_one, left_other), (first.saturating_sub(passed), second.saturating_sub(passed)));
         prop_assert!(files.remaining(event, at(passed)).is_err());
@@ -48,4 +50,20 @@ proptest! {
         prop_assert_eq!(files.signal_mask(event), None);
         prop_assert!(files.set_signal_mask(event, mask).is_err());
     }
+}
+
+#[test]
+fn a_clock_is_read_only_for_timer_descriptors() {
+    let mut files = files();
+    files.counter(0, Counting::Whole, Status::default(), false).unwrap();
+    files.signals(1, Status::default(), false).unwrap();
+    let read = Cell::new(0);
+    let clock = || {
+        read.set(read.get() + 1);
+        at(0)
+    };
+    assert!(!files.pass_alarms(clock));
+    assert_eq!((files.next_alarm(clock), read.get()), (None, 0));
+    files.alarm(Timeline::Steady, Status::default(), false).unwrap();
+    assert_eq!((files.next_alarm(clock), read.get()), (None, 1));
 }

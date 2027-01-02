@@ -3,8 +3,10 @@
 //! 順: 反射の色を足す (D3D9.SPECULAR)、霧 (D3D9.FOG)、アルファの試験 (D3D9.ALPHATEST: 8 ビットの値どうし)、ステンシル (D3D9.STENCIL)、深度
 //! (D3D9.DEPTH: 24 ビットへ、半分は偶数へ丸めた値)、混ぜ ([`super::blend`])、書く段の選択 (D3D9.COLORWRITE)。
 
+mod fog;
 mod stencil;
 
+pub use self::fog::{FogMode, FogRange};
 pub use self::stencil::{Compare, StencilOp, Stencil, Depth, AlphaTest};
 
 use sake_num::{Absent, OrAbsent as _};
@@ -14,28 +16,7 @@ use super::format::Format;
 use super::program::Shade;
 use super::stage::{Chain, Varied};
 use sake_mem::guest::host_len;
-use crate::single::{floor_i32, narrow};
-
-/// 霧の濃さの決め方。
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum FogMode {
-    /// 頂点の割合。変換した頂点なら反射の色のアルファ。
-    Vertex,
-    /// 奥行と濃さの積の指数。
-    Exponential {
-        /// D3DRS_FOGDENSITY。
-        density: f32,
-        /// 積を二乗するか (D3DFOG_EXP2)。
-        squared: bool,
-    },
-    /// 奥行の一次式。
-    Linear {
-        /// D3DRS_FOGSTART。
-        start: f32,
-        /// D3DRS_FOGEND。
-        end: f32,
-    },
-}
+use crate::single::floor_i32;
 
 /// 霧。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -46,26 +27,6 @@ pub struct Fog {
     pub far: bool,
     /// 色 (D3DCOLOR)。
     pub color: u32,
-}
-
-impl FogMode {
-    /// 奥行 `z` の画素か頂点の、霧の掛からない割合。`own` は頂点の割合。
-    ///
-    /// # 契約
-    /// - 後: 倍精度で求めて 0 から 1 で止めた割合 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    pub(super) fn clear(self, z: f32, own: f32) -> f32 {
-        let z = f64::from(z);
-        let clear = match self {
-            FogMode::Vertex => f64::from(own),
-            FogMode::Exponential { density, squared } => {
-                let thick = z * f64::from(density);
-                libm::exp(if squared { -thick * thick } else { -thick })
-            }
-            FogMode::Linear { start, end } if start > end => 0.0,
-            FogMode::Linear { start, end } => (f64::from(end) - z) / (f64::from(end) - f64::from(start)),
-        };
-        narrow(clear.clamp(0.0, 1.0))
-    }
 }
 
 impl Fog {
