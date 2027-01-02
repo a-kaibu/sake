@@ -54,6 +54,6 @@ impl crate::win::Core {
         if let Some(base) = sake_kernel32_core::datafile::base(hinst) {
             return self.datafiles.get(&base).map(|datafile| datafile.0.0.as_ref()).ok_or(NotModule);
         }
-        self.modules.iter().find(|loaded| loaded.base == hinst).map(|loaded| loaded.resources.0.as_ref()).ok_or(NotModule)
+        self.modules.iter().find(|loaded| loaded.base == hinst).map(|loaded| loaded.image.resources.0.as_ref()).ok_or(NotModule)
     }
 }

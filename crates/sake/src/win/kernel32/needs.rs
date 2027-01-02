@@ -18,7 +18,7 @@ use crate::win::kernel32::vm::Look;
 use crate::win::word::Word;
 use crate::win::{GateTarget, Lifespan, Reply, Start, ThreadState, TlsReason, state};
 use super::Kernel32;
-use super::dynamic::TablePath;
+use sake_kernel32_core::process::info::TablePath;
 mod pages;
 pub use pages::{allocate, system_block, Reserving, reserve_committing, release, virtual_free, virtual_query, virtual_alloc, virtual_protect, look, readable, hold_pages, allocated_bytes, stack_span};
 mod modules;
@@ -70,12 +70,12 @@ pub fn load_language_names<D: DllState>(ctx: &mut Ctx<'_, '_, D>) -> bool {
 
 /// 読み込んだゲストの DLL。
 #[must_use]
-pub const fn modules<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> &'a Vec<crate::win::modules::Module> {
+pub const fn modules<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> &'a sake_winload::modules::Modules<crate::win::modules::Image> {
     &ctx.core().modules
 }
 
 /// 書き換える読み込んだゲストの DLL。
-pub fn modules_mut<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut Vec<crate::win::modules::Module> {
+pub fn modules_mut<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut sake_winload::modules::Modules<crate::win::modules::Image> {
     &mut ctx.parts().1.modules
 }
 
