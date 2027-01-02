@@ -65,7 +65,7 @@ impl FogMode {
     /// - 拒む: 0 から 3 でなければ `None`
     /// - 後: 番号と値の決め方 @test(sake_raster::fixed3d::pixel::tests::a_fog_number_names_its_formula)
     #[must_use]
-    pub fn coded(code: u32, FogRange { start, end, density }: FogRange) -> Option<Self> {
+    pub const fn coded(code: u32, FogRange { start, end, density }: FogRange) -> Option<Self> {
         Some(match code {
             0 => Self::Vertex,
             1 => Self::Exponential { density, squared: false },
