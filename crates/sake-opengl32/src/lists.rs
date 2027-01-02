@@ -11,12 +11,12 @@ use super::view::view;
 
 /// 表示リストの関数。
 pub static APIS: [Api; 8] = [
-    api!(Opengl32, "glCallList", narrow step(view) Issue<paint::CallList>),
-    api!(Opengl32, "glCallLists", narrow step(view) Issue<CallLists>),
-    api!(Opengl32, "glDeleteLists", narrow pure(view) calls::delete_lists),
-    api!(Opengl32, "glEndList", narrow pure(view) calls::end_list),
-    api!(Opengl32, "glGenLists", narrow pure(view) calls::gen_lists),
-    api!(Opengl32, "glIsList", narrow pure(view) calls::is_list),
-    api!(Opengl32, "glListBase", narrow step(view) Issue<paint::ListBase>),
-    api!(Opengl32, "glNewList", narrow pure(view) calls::new_list),
+    api!(Opengl32, "glCallList", step(view) Issue<paint::CallList>),
+    api!(Opengl32, "glCallLists", step(view) Issue<CallLists>),
+    api!(Opengl32, "glDeleteLists", pure(view) calls::delete_lists),
+    api!(Opengl32, "glEndList", pure(view) calls::end_list),
+    api!(Opengl32, "glGenLists", pure(view) calls::gen_lists),
+    api!(Opengl32, "glIsList", pure(view) calls::is_list),
+    api!(Opengl32, "glListBase", step(view) Issue<paint::ListBase>),
+    api!(Opengl32, "glNewList", pure(view) calls::new_list),
 ];

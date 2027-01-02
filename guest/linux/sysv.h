@@ -2,6 +2,8 @@
 
 #ifdef __aarch64__
 enum { CALL_MSGGET = 186, CALL_MSGCTL = 187, CALL_MSGRCV = 188, CALL_MSGSND = 189, CALL_GETGID = 176 };
+#elif defined(__x86_64__)
+enum { CALL_MSGGET = 68, CALL_MSGCTL = 71, CALL_MSGRCV = 70, CALL_MSGSND = 69, CALL_GETGID = 104 };
 #else
 enum { CALL_MSGGET = 399, CALL_MSGSND = 400, CALL_MSGRCV = 401, CALL_MSGCTL = 402, CALL_IPC = 117, CALL_GETGID = 200, IPC_STRUCTURE_64 = 0x100 };
 #endif
@@ -11,7 +13,7 @@ enum { IPC_CREATE = 01000, IPC_EXCLUSIVE = 02000, IPC_DONT_WAIT = 04000, IPC_REM
 // msqid64_ds。
 struct queue_state {
     unsigned int key, user, group, creator, creator_group;
-#ifdef __aarch64__
+#ifndef __i386__
     unsigned int mode;
     unsigned short sequence, padding;
     unsigned long long unused[2];
@@ -210,7 +212,11 @@ static void queue_state_by_place(void) {
 }
 
 #ifndef __aarch64__
+#ifdef __i386__
 __asm__(".globl queue_restore\nqueue_restore:\n pop %eax\n mov $119, %eax\n int $0x80\n");
+#else
+__asm__(".globl queue_restore\nqueue_restore:\n mov $15, %eax\n syscall\n");
+#endif
 void queue_restore(void);
 static void queue_caught(int signal) { (void)signal; }
 
@@ -238,7 +244,7 @@ static void interrupted_waits(sword queue) {
 }
 #endif
 
-#ifndef __aarch64__
+#ifdef __i386__
 // i386 の古い呼び方: `ipc` にまとめた呼び出しと、番号の版を付けない形の構造体。
 static sword multiplexed(word operation, word first, word second, word third, word at, word fifth) {
     sword answer;
@@ -348,7 +354,7 @@ static void message_queues(void) {
     queue_settings();
     queue_state_by_place();
     queue_waits();
-#ifndef __aarch64__
+#ifdef __i386__
     queue_old_calls();
 #endif
 }

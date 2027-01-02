@@ -29,6 +29,11 @@ slow-timeout = { period = "10s", terminate-after = 27 }
 filter = 'package(sake) & binary(=x64translated)'
 slow-timeout = { period = "10s", terminate-after = 27 }
 
+# 1.1 の状態を全て読む x64 のゲストを、8 通りのホストで解く。手元の 4 コアで二分を超え、CI でも 90 秒を超える。
+[[profile.ci.overrides]]
+filter = 'package(sake) & test(=x64glstate::any_working_host_matches_windows)'
+slow-timeout = { period = "10s", terminate-after = 27 }
+
 # 多くの大きさの GDI 互換の字の幅を測るゲストを、8 通りのホストで解く。手元の 4 コアで 70 秒前後かかり、CI の
 # 遅い機械では 90 秒を超える。
 [[profile.ci.overrides]]

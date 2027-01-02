@@ -2,6 +2,7 @@
 //! 間は何も書かない。
 
 use sake_mem::guest::Va;
+use sake_winapi::portable::WordOut;
 use sake_winapi::args::GlEnum;
 use sake_winapi::step::{Answer, Halt};
 
@@ -66,9 +67,9 @@ pub fn get_vertex_attrib<T: Written>(mut state: View<'_>, (GlEnum(index), GlEnum
 /// # 契約
 /// - 拒む: 番号が最大以上は GL_INVALID_VALUE、名前が配列の番地でなければ GL_INVALID_ENUM
 /// - 後: 配列の番地を書く @test(sake::guests gl2attribget::the_default_host_matches_windows)
-pub fn get_vertex_attrib_pointer(mut state: View<'_>, (GlEnum(index), GlEnum(name), out): (GlEnum, GlEnum, Va)) -> Result<Answer, Halt> {
+pub fn get_vertex_attrib_pointer(mut state: View<'_>, (GlEnum(index), GlEnum(name), out): (GlEnum, GlEnum, WordOut)) -> Result<Answer, Halt> {
     let place = state.act(|context, _| context.vertex_attribute_place(Ask { of: index, name }));
-    state.put(out, place.map(|place| place.to_le_bytes().to_vec()))
+    state.put(out.at(), place.map(|place| out.encoded(place).to_vec()))
 }
 
 #[cfg(test)]
