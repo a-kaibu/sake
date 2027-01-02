@@ -154,7 +154,7 @@ impl Screen for Replayer {
     /// - 後: 次の記録が同じ画面なら位置を進める @test(any_recorded_run_replays_the_same)
     /// - 失敗: 変えうる self.divergence — 最初の食い違いを覚える
     fn frame(&mut self, frame: Frame) {
-        let key = Event::Frame(FrameKey::of(&frame));
+        let key = Event::Frame(Box::new(FrameKey::of(&frame)));
         self.take(|| format!("{key:?}"), |event| *event == key);
     }
 
@@ -163,7 +163,7 @@ impl Screen for Replayer {
     /// - 後: 次の記録が同じ枠なら位置を進める @test(any_recorded_run_replays_the_same)
     /// - 失敗: 変えうる self.divergence — 最初の食い違いを覚える
     fn border(&mut self, border: Border) {
-        let key = Event::Border(FrameKey::of_border(&border));
+        let key = Event::Border(Box::new(FrameKey::of_border(&border)));
         self.take(|| format!("{key:?}"), |event| *event == key);
     }
 }
@@ -174,7 +174,7 @@ impl Speaker for Replayer {
     /// - 後: 次の記録が同じ音なら位置を進める @test(any_recorded_run_replays_the_same)
     /// - 失敗: 変えうる self.divergence — 最初の食い違いを覚える
     fn sound(&mut self, sound: Sound) {
-        let key = Event::Sound(SoundKey::of(&sound));
+        let key = Event::Sound(Box::new(SoundKey::of(&sound)));
         self.take(|| format!("{key:?}"), |event| *event == key);
     }
 }
@@ -185,7 +185,7 @@ impl Browser for Replayer {
     /// - 後: 次の記録が同じ変化なら位置を進める @test(a_changed_page_is_found)
     /// - 失敗: 変えうる self.divergence — 最初の食い違いを覚える
     fn page(&mut self, page: Page) {
-        let key = Event::Page(PageKey::of(&page));
+        let key = Event::Page(Box::new(PageKey::of(&page)));
         self.take(|| format!("{key:?}"), |event| *event == key);
     }
 }

@@ -6,9 +6,9 @@ use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake_geom::Point;
-use sake_user32_core::dialog::layout::{self, ComboEdit, Laid};
+use sake_user32_core::dialog::layout::{self, Laid};
 use sake_user32_core::template::{ItemClass, Styles};
-use super::super::super::control::{self, Control, Kind, SystemClass};
+use super::super::super::control::{self, Control, Kind};
 use super::super::super::{Family, Hwnd, Role};
 use super::super::{Shape, Units, base, insert, modal, modal_mut, to_pixels};
 use super::API;
@@ -69,13 +69,7 @@ pub(super) fn child(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: &Item<'_>, te
     };
     let child = insert(ctx, instance, shape)?;
     if combo {
-        let ComboEdit { at, style: edit_style } = layout::combo_edit(Styles { style, ex_style }, window);
-        let shape = Shape {
-            class: SystemClass::Edit, style: edit_style, ex_style: 0, window: at, client: at, text: edit_text,
-            family: Family::Child { parent: child, id: control::COMBO_EDIT_ID },
-            role: Role::Control(Control::new(Kind::Edit { multiline: false, in_combo: true, selection: sake_user32_core::selection::Selection::default() }, font)),
-        };
-        insert(ctx, instance, shape)?;
+        control::combo::insert_edit(ctx, instance, child, control::combo::InnerEdit { styles: Styles { style, ex_style }, window, text: edit_text, font })?;
     }
     ctx.dll_mut().local.metrics.control_created(prepares);
     if let Some(error) = created_error {

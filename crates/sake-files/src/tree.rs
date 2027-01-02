@@ -6,6 +6,8 @@ mod report;
 pub(crate) mod mounts;
 mod mounting;
 pub use mounting::Temporary;
+mod binding;
+pub use binding::Recursion;
 use self::mounts::Spot;
 
 mod node;
@@ -279,6 +281,8 @@ pub(crate) fn named(last: Last, dots: Refusal) -> Answer<Name> {
         Last::Here | Last::Up => Err(dots.into()),
         Last::Root => Err(Failure::Unmeasured(Case::Root)),
         Last::Long(refusal) => Err(refusal.into()),
+        // (探すときは、呼ぶ前に無い名前として断っている。ここに来るのは作る名前)
+        Last::Unusable => Err(Refusal::IllegalSequence.into()),
         Last::Program(_) | Last::Opened(_) => Err(Failure::Unmeasured(Case::Processes)),
     }
 }

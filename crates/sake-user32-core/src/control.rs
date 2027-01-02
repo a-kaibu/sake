@@ -5,6 +5,7 @@
 pub mod button;
 pub mod calc;
 pub mod class;
+pub mod combofit;
 pub mod messages;
 pub mod route;
 pub mod kind;

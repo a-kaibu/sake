@@ -52,7 +52,7 @@ proptest! {
     #[test]
     fn sound_formats_and_speeds_are_read_back(stream in any::<u32>(), rate in any::<u32>(), channels in any::<u16>(), bits in any::<u32>()) {
         for sample in [SoundSample::Unsigned8, SoundSample::Signed16, SoundSample::Float32] {
-            let opened = Event::Sound(SoundKey::Open { stream: SoundStream(stream), format: SoundFormat { rate, channels, sample } });
+            let opened = Event::Sound(Box::new(SoundKey::Open { stream: SoundStream(stream), format: SoundFormat { rate, channels, sample } }));
             prop_assert_eq!(text::event(&text::line(&opened), 1), Ok(opened));
         }
         let unknown = format!("sound open {stream} {rate} {channels} 24");
@@ -61,8 +61,8 @@ proptest! {
         match SoundSpeed::new(f32::from_bits(bits)) {
             Some(speed) => {
                 prop_assert_eq!(speed.ratio().to_bits(), bits);
-                prop_assert_eq!(text::event(&line, 1), Ok(Event::Sound(SoundKey::Speed { stream: SoundStream(stream), speed })));
-                prop_assert_eq!(text::line(&Event::Sound(SoundKey::Speed { stream: SoundStream(stream), speed })), line);
+                prop_assert_eq!(text::event(&line, 1), Ok(Event::Sound(Box::new(SoundKey::Speed { stream: SoundStream(stream), speed }))));
+                prop_assert_eq!(text::line(&Event::Sound(Box::new(SoundKey::Speed { stream: SoundStream(stream), speed }))), line);
             }
             None => prop_assert!(text::event(&line, 1).is_err()),
         }
@@ -178,7 +178,7 @@ fn a_link_is_recorded_and_replayed() {
     let mut changed = trace;
     let at = changed.events.iter().position(|event| matches!(event, Event::Link { .. })).unwrap();
     if let Some(Event::Link { name, .. }) = changed.events.get_mut(at) {
-        *name = sake::host::HostPath::new(vec![Wtf8::from("elsewhere")]);
+        **name = sake::host::HostPath::new(vec![Wtf8::from("elsewhere")]);
     }
     assert!(matches!(sake_windows::trace::replay(&changed, &mut Reference, HARDLINK, Options::default()), Err(ReplayError::Diverged(_))));
 }
@@ -195,7 +195,7 @@ fn a_listing_is_recorded_and_replayed() {
     let mut changed = trace;
     let at = changed.events.iter().position(|event| matches!(event, Event::List { .. })).unwrap();
     if let Some(Event::List { path, .. }) = changed.events.get_mut(at) {
-        *path = sake::host::HostPath::new(vec![Wtf8::from("elsewhere")]);
+        **path = sake::host::HostPath::new(vec![Wtf8::from("elsewhere")]);
     }
     assert!(matches!(sake_windows::trace::replay(&changed, &mut Reference, FINDFILE, Options::default()), Err(ReplayError::Diverged(_))));
 }

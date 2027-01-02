@@ -67,6 +67,8 @@ pub enum Errno {
     NoData,
     /// ENAMETOOLONG: 長すぎる名前。
     TooLong,
+    /// 名前に使えないバイトの並び (`EILSEQ`)。
+    IllegalSequence,
     /// ENOTEMPTY: 空でないディレクトリ。
     NotEmpty,
     /// ELOOP: シンボリックリンクが多すぎる。
@@ -197,6 +199,7 @@ impl Errno {
             Errno::Range => 34,
             Errno::NoData => 61,
             Errno::TooLong => 36,
+            Errno::IllegalSequence => 84,
             Errno::NotEmpty => 39,
             Errno::TooManyLinks => 40,
             Errno::Deadlock => 35,

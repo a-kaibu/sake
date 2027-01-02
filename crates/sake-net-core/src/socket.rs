@@ -12,21 +12,29 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 
 mod choose;
-pub use choose::{Refusal, Kind, Family, Choice, Asked, choose, SocketOption, Named, option_of, Got, got};
+pub use choose::{Refusal, Kind, Family, Choice, Asked, choose, Inheritance, flagged, OVERLAPPED, SocketOption, Named, option_of, Got, got};
 
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
+mod flag_tests;
+#[cfg(test)]
 mod tests;
 
+/// AF_UNSPEC。
+const AF_UNSPEC: u32 = 0;
 /// AF_INET。
 const AF_INET: u32 = 2;
 /// AF_INET6。
 const AF_INET6: u32 = 23;
+/// 種類を手順で決める指定。
+const SOCK_ANY: u32 = 0;
 /// SOCK_STREAM。
 const SOCK_STREAM: u32 = 1;
 /// SOCK_DGRAM。
 const SOCK_DGRAM: u32 = 2;
+/// SOCK_RAW。
+const SOCK_RAW: u32 = 3;
 /// IPPROTO_TCP (TCP の設定の段でもある)。
 const IPPROTO_TCP: u32 = 6;
 /// IPPROTO_UDP。
@@ -51,6 +59,8 @@ pub struct Socket<H> {
     pub nonblocking: bool,
     /// 番地の家族。
     pub family: Family,
+    /// 作ったときの継ぎ方 (受け付けたソケットが引き継ぐ。ハンドルの旗を後で変えても変わらない)。
+    pub inheritance: Inheritance,
 }
 
 /// ある番号のハンドルがいま指している物。
@@ -121,12 +131,12 @@ impl<H: Copy + PartialEq, K: Copy + Ord> Sockets<H, K> {
     ///
     /// # 契約
     /// - 後: 覚えが一つ増え、次の通し番号が一つ進む。同じ番号の前の覚え (CloseHandle で閉じたソケット) は消える (guest/winbind.golden の closed by CloseHandle) @test(sake_net_core socket::tests::the_table_matches_the_model)
-    pub fn add(&mut self, key: K, handle: H, (kind, family): (Kind, Family)) {
+    pub fn add(&mut self, key: K, handle: H, (kind, family, inheritance): (Kind, Family, Inheritance)) {
         let stale = self.entries.iter().find(|(_, socket)| socket.handle == handle).map(|(old, _)| *old);
         if let Some(old) = stale {
             self.entries.remove(&old);
         }
-        self.entries.insert(key, Socket { handle, kind, nonblocking: false, family });
+        self.entries.insert(key, Socket { handle, kind, nonblocking: false, family, inheritance });
         self.next = self.next.saturating_add(1);
     }
 
