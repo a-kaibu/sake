@@ -24,6 +24,7 @@ IMPORT DWORD WINAPI GetProcessIdOfThread(HANDLE thread);
 IMPORT DWORD WINAPI GetCurrentProcessId(void);
 IMPORT HANDLE WINAPI GetCurrentProcess(void);
 IMPORT HANDLE WINAPI GetCurrentThread(void);
+IMPORT HANDLE WINAPI OpenProcess(DWORD access, BOOL inherit, DWORD id);
 IMPORT BOOL WINAPI VerifyVersionInfoA(void *info, DWORD type, unsigned long long condition);
 IMPORT unsigned long long WINAPI VerSetConditionMask(unsigned long long mask, DWORD type, unsigned char condition);
 
@@ -89,26 +90,48 @@ static void sizes(void) {
     resize(12, self, 0x7fff0000u, 0x7fff8000u);
     resize(13, self, (SIZE_T)-1, 0x400000u);
     resize(14, self, 0x32000u, 0x159000u);
+    resize(18, self, 0x100800u, 0x100400u);
+    resize(19, self, 0x200000u, 0x1fffffu);
+    resize(20, self, 0x100000u, (SIZE_T)-1);
+    resize(21, self, 0x13000u, 0x13000u);
+    resize(22, self, 0x80000000u, 0x90000000u);
+    resize(23, self, 0xffffe000u, 0xfffff000u);
+    resize(24, self, 0x32000u, 0x159000u);
     resize(15, (HANDLE)0x1234, 0x100000u, 0x400000u);
     working(16, (HANDLE)0x1234);
     working(17, GetCurrentThread());
 }
 
-static void languages(void) {
-    DWORD count = 0;
+static void ui(DWORD index, DWORD got) {
+    DWORD error = GetLastError();
+    head("ui", index, got, error);
+    put("\r\n");
+}
+
+static void changed(DWORD index, const WCHAR16 *list) {
+    DWORD count = 0, error;
+    BOOL got;
     SetLastError(MARK);
-    head("ui", 0, GetThreadUILanguage(), GetLastError());
+    got = SetThreadPreferredUILanguages(8u, list, &count);
+    error = GetLastError();
+    head("ui.set", index, (DWORD)got, error);
+    field("count", count);
     put("\r\n");
-    SetThreadPreferredUILanguages(8u, (const WCHAR16 *)u"fr-FR\0", &count);
-    head("ui", 1, GetThreadUILanguage(), GetLastError());
-    put("\r\n");
-    SetThreadPreferredUILanguages(8u, (const WCHAR16 *)u"xx-XX\0", &count);
-    head("ui", 2, GetThreadUILanguage(), GetLastError());
-    put("\r\n");
-    SetThreadPreferredUILanguages(8u, NULL, &count);
+    SetLastError(MARK);
+    ui(index, GetThreadUILanguage());
+}
+
+static void languages(void) {
+    SetLastError(MARK);
+    ui(0, GetThreadUILanguage());
+    changed(1, (const WCHAR16 *)u"fr-FR\0");
+    changed(2, (const WCHAR16 *)u"xx-XX\0");
+    changed(3, NULL);
+    changed(4, (const WCHAR16 *)u"en-GB\0fr-FR\0");
+    changed(5, NULL);
     SetThreadLocale(0x040c);
-    head("ui", 3, GetThreadUILanguage(), GetLastError());
-    put("\r\n");
+    SetLastError(MARK);
+    ui(6, GetThreadUILanguage());
     SetThreadLocale(0x0409);
 }
 
@@ -153,7 +176,11 @@ static void images(void) {
     }
     size = ROOM;
     SetLastError(MARK);
-    head("native", 0, (DWORD)QueryFullProcessImageNameW(self, 1, wide, &size), GetLastError());
+    {
+        BOOL got = QueryFullProcessImageNameW(self, 1, wide, &size);
+        DWORD error = GetLastError();
+        head("native", 0, (DWORD)got, error);
+    }
     field("device", wide[0] == '\\' && wide[1] == 'D' && wide[2] == 'e' && wide[3] == 'v' && wide[4] == 'i' && wide[5] == 'c' && wide[6] == 'e' && wide[7] == '\\');
     field("same_tail", size > 5 && wide[size - 1] == module[length_ - 1] && wide[size - 5] == module[length_ - 5]);
     field("terminated", wide[size] == 0);
@@ -199,9 +226,45 @@ static void version(DWORD index, DWORD bytes_, DWORD major, DWORD minor, DWORD b
             mask = VerSetConditionMask(mask, bit, condition);
         }
     }
-    SetLastError(MARK);
-    head("version", index, (DWORD)VerifyVersionInfoA(info, type, mask), GetLastError());
-    put("\r\n");
+    {
+        BOOL got;
+        DWORD error;
+        SetLastError(MARK);
+        got = VerifyVersionInfoA(info, type, mask);
+        error = GetLastError();
+        head("version", index, (DWORD)got, error);
+        put("\r\n");
+    }
+}
+
+static void rights(void) {
+    static const DWORD access[] = {0x100u, 0x200u, 0x400u, 0x1000u, 0x500u, 0x600u, 0x1100u, 0x00100000u, 0x0001u};
+    DWORD i, size, error;
+    SIZE_T least, most;
+    BOOL got, present;
+    for (i = 0; i < 9; i++) {
+        HANDLE process = OpenProcess(access[i], 0, GetCurrentProcessId());
+        working(100 + i, process);
+        SetLastError(MARK);
+        got = SetProcessWorkingSetSize(process, 0x32000u, 0x159000u);
+        error = GetLastError();
+        head("set", 100 + i, (DWORD)got, error);
+        put("\r\n");
+        size = ROOM;
+        SetLastError(MARK);
+        got = QueryFullProcessImageNameW(process, 0, wide, &size);
+        error = GetLastError();
+        head("image", 100 + i, (DWORD)got, error);
+        put("\r\n");
+        present = 77;
+        SetLastError(MARK);
+        got = CheckRemoteDebuggerPresent(process, &present);
+        error = GetLastError();
+        head("debugger", 100 + i, (DWORD)got, error);
+        field("present", (DWORD)present);
+        put("\r\n");
+        CloseHandle(process);
+    }
 }
 
 static void power(void) {
@@ -246,9 +309,11 @@ void entry(void) {
     version(4, 148, 6, 0, 0, 2, 3);
     version(5, 276, 6, 0, 0, 2, 3);
     version(6, 0, 6, 0, 0, 2, 3);
+    version(7, 156, 99, 0, 0, 0, 3);
+    version(8, 156, 99, 0, 0, 2, 0);
+    version(9, 156, 6, 2, 9200, 4, 3);
+    version(10, 156, 0, 0, 0, 8, 1);
+    rights();
     power();
-    SetLastError(MARK);
-    head("power", 1, (DWORD)GetSystemPowerStatus(NULL), GetLastError());
-    put("\r\n");
     ExitProcess(42);
 }
