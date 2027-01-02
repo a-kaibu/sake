@@ -98,11 +98,14 @@ static void from_context(const char *label, HANDLE process, U64 address, DWORD c
     put("\r\n");
 }
 
-static void line_of(const char *label, HANDLE process, U64 address, DWORD context) {
-    static DWORD line[8];
+/* IMAGEHLP_LINEW64 の大きさ。番地の欄が 4 バイトか 8 バイトかで違う。 */
+#define LINE_SIZE (sizeof(void *) == 4 ? 24 : 40)
+
+static void line_of(const char *label, HANDLE process, U64 address, DWORD context, DWORD size) {
+    static DWORD line[10];
     DWORD displacement = 0x2a2a2a2a;
     BOOL r;
-    line[0] = 24;
+    line[0] = size;
     SetLastError(0xdeadbeef);
     r = SymGetLineFromInlineContextW(process, address, context, 0, &displacement, line);
     answered(label, "line", (DWORD)r);
@@ -128,7 +131,7 @@ static void traced(const char *label, HANDLE process, U64 address) {
 static void all(const char *label, HANDLE process, U64 address) {
     traced(label, process, address);
     from_context(label, process, address, 0, 88, 64);
-    line_of(label, process, address, 0);
+    line_of(label, process, address, 0, LINE_SIZE);
 }
 
 void entry(void) {
@@ -152,8 +155,10 @@ void entry(void) {
     from_context("narrow.size", self, inside, 0, 0, 64);
     from_context("short.name", self, inside, 0, 88, 4);
     from_context("exact.name", self, inside, 0, 88, 10);
-    line_of("ignore", self, inside, 0xffffffff);
-    line_of("walked", self, inside, 0x5a4b0100);
+    line_of("ignore", self, inside, 0xffffffff, LINE_SIZE);
+    line_of("walked", self, inside, 0x5a4b0100, LINE_SIZE);
+    line_of("no.size", self, inside, 0, 0);
+    line_of("no.size.outside", self, 0x1000, 0, 0);
     put("dbginline: end\r\n");
     SymCleanup(self);
     ExitProcess(42);
