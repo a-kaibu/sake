@@ -182,19 +182,27 @@ fn handed(mut analysis: Analysis, ended: bool) -> Step<Wanted, Analysis> {
 /// IDWriteTextAnalyzer::AnalyzeLineBreakpoints の引数。
 type Args = (ComObject, ComObject, Index, DataLength, ComObject);
 
+/// 引数の確かめ。分析しないときの答えの HRESULT。
+///
 /// # 契約
 /// - 拒む: 文字の分析でないオブジェクト
-/// - 後: 渡し手か受け手が NULL なら E_INVALIDARG。空の範囲は何も呼ばずに S_OK。他は渡し手を呼ぶ @test(tests::arguments_are_checked_before_the_source) @test(sake::guests dwlbr::the_default_host_matches_windows)
-fn started(owners: &Owners<'_>, (this, source, position, length, sink): Args) -> Result<Step<Wanted, Analysis>, Halt> {
+/// - 後: 渡し手か受け手が NULL なら E_INVALIDARG。空の範囲は S_OK。他は `None` @test(tests::arguments_are_checked_before_the_source) @test(sake::guests dwlbr::the_default_host_matches_windows)
+fn checked(owners: &Owners<'_>, (this, source, _, length, sink): Args) -> Result<Option<u32>, Halt> {
     if owners.table.class(this) != Some(Class::Analyzer) {
         return Err(refused(DwriteCase::NotObject));
     }
     if source.0 == 0 || sink.0 == 0 {
-        return Ok(Step::Done(Answer::new(E_INVALIDARG)));
+        return Ok(Some(E_INVALIDARG));
     }
-    if length.0 == 0 {
-        return Ok(Step::Done(Answer::new(S_OK)));
+    Ok((length.0 == 0).then_some(S_OK))
+}
+
+/// 引数を確かめて、渡し手を呼ぶ。
+fn started(owners: &Owners<'_>, args: Args) -> Result<Step<Wanted, Analysis>, Halt> {
+    if let Some(result) = checked(owners, args)? {
+        return Ok(Step::Done(Answer::new(result)));
     }
+    let (_, source, position, length, sink) = args;
     let analysis = Analysis { source: source.0, sink: sink.0, position: position.0, length: length.0, prior: None, answers: Vec::new(), units: Vec::new(), asking: Asking::Before };
     if position.0 == 0 { advance(analysis) } else { asked(analysis, Asking::Before, 0) }
 }

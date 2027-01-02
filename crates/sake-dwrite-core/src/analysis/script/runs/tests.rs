@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Kind, kind_of, runs};
+use super::{KINDS, Kind, kind_of, runs};
 
 #[test]
 fn kinds_come_from_the_table() {
@@ -9,6 +9,12 @@ fn kinds_come_from_the_table() {
 }
 
 proptest! {
+    #[test]
+    fn a_point_has_the_kind_of_the_range_holding_it(point in prop_oneof![0u32..0x3400, 0xE_0000u32..0xE_0200, 0u32..0x11_0000]) {
+        let holding = KINDS.iter().find(|(first, last, _)| (*first..=*last).contains(&point));
+        prop_assert_eq!(kind_of(point), holding.map_or(Kind::Script(0), |(_, _, kind)| *kind));
+    }
+
     #[test]
     fn runs_cover_the_text(units in prop::collection::vec(prop_oneof![0u16..0x100, 0x3000u16..0x3100, 0xD800u16..0xE000, 0xFE00u16..0xFE10, any::<u16>()], 0..24)) {
         let runs = runs(&units);

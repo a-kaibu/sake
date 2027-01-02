@@ -30,7 +30,7 @@ include!(concat!(env!("OUT_DIR"), "/script_table.rs"));
 /// 文字 `point` の分類。
 ///
 /// # 契約
-/// - 後: 表の範囲の分類。無ければ用字系 0 @test(tests::kinds_come_from_the_table) @test(sake::guests dwsct0a::the_default_host_matches_windows)
+/// - 後: 表の範囲の分類。無ければ用字系 0 @test(tests::a_point_has_the_kind_of_the_range_holding_it) @test(sake::guests dwsct0a::the_default_host_matches_windows)
 #[must_use]
 pub fn kind_of(point: u32) -> Kind {
     let after = KINDS.partition_point(|(_, last, _)| *last < point);

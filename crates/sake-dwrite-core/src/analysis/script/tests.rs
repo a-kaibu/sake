@@ -1,33 +1,11 @@
-use core::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{ComObject, DataLength, Index};
-use sake_winapi::guest::Guest;
 use sake_winapi::step::{Answer, Operation, Step};
 
-use super::{AnalyzeScript, E_INVALIDARG, S_OK};
-use crate::analysis::{Answered, Wanted};
-use crate::layout::grips::Grip;
-use crate::unknown::ids::Class;
-use crate::unknown::{Owners, Table};
-
-struct Only;
-
-impl Table for Only {
-    fn class(&self, ComObject(this): ComObject) -> Option<Class> {
-        (this == 1).then_some(Class::Analyzer)
-    }
-
-    fn grips(&self, _: ComObject) -> Vec<Grip> {
-        Vec::new()
-    }
-}
-
-fn owners<'a>(table: &'a mut Only, memory: &'a mut BTreeMap<u32, u8>) -> Owners<'a> {
-    Owners { table, guest: Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
-}
+use super::{AnalyzeScript, S_OK};
+use crate::analysis::tests::{Only, owners};
+use crate::analysis::{Answered, E_INVALIDARG, Wanted};
 
 /// 番地 0x1000 の文章 `text` を答える渡し手の答え。
 fn answered(text: &[u16]) -> Answered {

@@ -8,11 +8,10 @@ use sake_winapi::args::{ComObject, DataLength, Index};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
-use super::{Answered, Wanted};
+use super::{Answered, Args, Wanted, checked};
 use crate::cases::DwriteCase;
 use crate::mapping::given;
 use crate::unknown::Owners;
-use crate::unknown::ids::Class;
 
 pub mod runs;
 #[cfg(test)]
@@ -20,8 +19,6 @@ mod tests;
 
 /// S_OK。
 const S_OK: u32 = 0;
-/// E_INVALIDARG。
-const E_INVALIDARG: u32 = 0x8007_0057;
 
 /// 区切りを渡す途中。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -55,22 +52,12 @@ fn handed(mut scripting: Scripting) -> Result<Step<Wanted, Scripting>, Halt> {
     Ok(Step::Ask(Wanted::Script { sink: scripting.sink, position, length: run.length, analysis: analysis_of(run) }, scripting))
 }
 
-/// IDWriteTextAnalyzer::AnalyzeScript の引数。
-type Args = (ComObject, ComObject, Index, DataLength, ComObject);
-
-/// # 契約
-/// - 拒む: 文字の分析でないオブジェクト
-/// - 後: 渡し手か受け手が NULL なら E_INVALIDARG。空の範囲は何も呼ばずに S_OK。他は範囲の文章を尋ねる @test(tests::arguments_are_checked_before_the_source) @test(sake::guests dwscr::the_default_host_matches_windows)
-fn started(owners: &Owners<'_>, (this, source, position, length, sink): Args) -> Result<Step<Wanted, Scripting>, Halt> {
-    if owners.table.class(this) != Some(Class::Analyzer) {
-        return Err(refused(DwriteCase::NotObject));
+/// 引数を確かめて、範囲の文章を尋ねる。
+fn started(owners: &Owners<'_>, args: Args) -> Result<Step<Wanted, Scripting>, Halt> {
+    if let Some(result) = checked(owners, args)? {
+        return Ok(Step::Done(Answer::new(result)));
     }
-    if source.0 == 0 || sink.0 == 0 {
-        return Ok(Step::Done(Answer::new(E_INVALIDARG)));
-    }
-    if length.0 == 0 {
-        return Ok(Step::Done(Answer::new(S_OK)));
-    }
+    let (_, source, position, length, sink) = args;
     let scripting = Scripting { source: source.0, sink: sink.0, position: position.0, length: length.0, runs: None };
     Ok(Step::Ask(Wanted::Text { source: source.0, position: position.0 }, scripting))
 }
