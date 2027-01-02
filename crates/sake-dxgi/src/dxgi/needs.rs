@@ -21,7 +21,7 @@ use sake::win::handles::{Handle, Object};
 use core::fmt::Debug;
 
 use sake::win::api::Dll;
-use sake::win::callback::{Arg, Callback};
+use sake::win::callback::call_entry;
 use sake::win::step::Keep;
 use sake_d3d11_core::object::chain::fullscreen::Restore;
 use sake_save::Save;
@@ -91,8 +91,7 @@ pub(crate) fn window_shape(ctx: &Ctx<'_, '_, Dxgi>, hwnd: Hwnd) -> Option<Restor
 /// - 拒む: 入口を呼べなければ `End`
 /// - 後: 入口の呼び出し @test(sake::guests dxgiscreen::the_default_host_matches_windows)
 pub(super) fn screen_entry<N: Save + Clone + Debug + 'static>(ctx: &mut Ctx<'_, '_, Dxgi>, name: &'static str, args: Vec<u32>, keep: Keep<N>) -> Result<Reply, End> {
-    let target = ctx.entry_address(Dll::User32, name)?;
-    Ok(Reply::Call(Callback { target, args: args.into_iter().map(Arg::Value).collect(), then: keep.then() }))
+    call_entry(ctx, Dll::User32, name, args, keep.then())
 }
 
 /// ウィンドウ `hwnd` の中を裏の面 `face` にしてホストへ見せる (gdi32 の面の表)。画素は塗らない。

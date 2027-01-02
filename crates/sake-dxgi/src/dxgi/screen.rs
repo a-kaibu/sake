@@ -120,7 +120,10 @@ impl Carry<Dxgi> for Screen {
                 needs::show_on_window(ctx, Hwnd(window.0), *face)?;
                 Seen::Done(0)
             }
-            Screen::Shape(window) => needs::window_shape(ctx, Hwnd(window.0)).map_or(Seen::Missing, Seen::Shape),
+            Screen::Shape(window) => match needs::window_shape(ctx, Hwnd(window.0)) {
+                Some(shape) => Seen::Shape(shape),
+                None => Seen::Missing,
+            },
             Screen::Enter(window, entry) => return needs::screen_entry(ctx, "sake::Occupy", vec![window.0, u32::from(entry == Entry::Opened)], keep).map(Carried::Later),
             Screen::Display => {
                 let (width, height) = needs::screen(ctx).size();

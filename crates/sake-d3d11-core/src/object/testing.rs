@@ -103,3 +103,14 @@ pub(super) fn a_swap_chain([width, height]: [u32; 2]) -> Objects<Kind> {
 pub(super) fn watching<'a>(objects: &'a mut Objects<Kind>, memory: &'a mut BTreeMap<u32, u8>) -> crate::object::watching::Watching<'a> {
     crate::object::watching::Watching { objects, guest: Guest::sole(memory) }
 }
+
+/// 番号 `index` のアダプタの装置の、面 [`THIS`] の鎖の表。`windowed` は全画面の説明の Windowed。
+pub(super) fn a_chain_on(index: usize, windowed: u32, presents: u32) -> Objects<Kind> {
+    let mut objects = Objects::default();
+    let adapter = objects.place(Kind::Adapter { index }, Vec::new(), Vec::new()).expect("アダプタ");
+    let device = objects.place(a_device(), vec![adapter], Vec::new()).expect("装置");
+    let chain = crate::object::Chain { window: Hwnd(5), desc: [640, 480, 28, 0, 1, 0, 32, 2, 0, 3, 0, 9], full: [60, 1, 0, 0, windowed], presents, queued: Queue::default(), restore: None };
+    let chain = objects.place(Kind::SwapChain(Box::new(chain)), vec![device], Vec::new()).expect("鎖");
+    objects.show(chain, Face::Main, THIS).expect("面");
+    objects
+}

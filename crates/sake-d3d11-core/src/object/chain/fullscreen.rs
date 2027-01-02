@@ -15,7 +15,7 @@ use crate::lives::Objects;
 use crate::object::lookup::missing;
 use crate::object::machine::Machine;
 use crate::object::making::{Making, Which};
-use crate::object::presenting::device_screen;
+use crate::object::presenting::{GetContainingOutput, device_screen};
 use crate::object::watching::Watching;
 use crate::object::{Chain, Kind};
 
@@ -197,8 +197,7 @@ impl Operation for GetFullscreenState {
         Ok(Step::Ask(Making { which, face: Face::Main, then: None }, Containing { out: output.get() }))
     }
 
-    fn resume(mut machine: Machine<'_>, next: Containing, address: u32) -> Result<Step<Making, Containing>, Halt> {
-        machine.guest.write(Va::new(next.out), &address.to_le_bytes())?;
-        Ok(Step::Done(Answer::new(0)))
+    fn resume(machine: Machine<'_>, next: Containing, address: u32) -> Result<Step<Making, Containing>, Halt> {
+        GetContainingOutput::resume(machine, next, address)
     }
 }

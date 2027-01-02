@@ -164,7 +164,7 @@ pub(super) fn window(seen: Seen) -> Result<(bool, [u32; 2]), Halt> {
 }
 
 /// 答えが番地か 0 なら、それ。
-pub(super) fn done(seen: Seen) -> Result<u32, Halt> {
+pub(super) const fn done(seen: Seen) -> Result<u32, Halt> {
     match seen {
         Seen::Done(word) => Ok(word),
         Seen::Missing | Seen::Window { .. } | Seen::Shape(_) | Seen::Opened { .. } => Err(missing("番地でない答え")),

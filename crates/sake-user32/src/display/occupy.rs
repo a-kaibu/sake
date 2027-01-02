@@ -10,7 +10,6 @@ use sake::win::args::{Hwnd as Window32, Span};
 use sake::win::ctx::Ctx;
 use sake::win::WinError;
 use sake_user32_core::marks::Reframing;
-use sake_user32_core::control::calc::Bit;
 
 use crate::cases::User32Case;
 use crate::defproc::{WM_STYLECHANGED, WM_STYLECHANGING};
@@ -25,7 +24,7 @@ use crate::msg::Dispatcher;
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step};
 use crate::{Hwnd, Rect, User, caption, create};
 
-use super::fullscreen::{REMOVED, styled, tops};
+use super::fullscreen::{stripped, styled, tops};
 use super::switch::WM_DISPLAYCHANGE;
 
 /// SWP_NOACTIVATE | SWP_FRAMECHANGED。
@@ -74,7 +73,7 @@ const fn moved(hwnd: Hwnd, after: u32, flags: u32, since: Rect) -> Step {
 }
 
 /// 今の場所のまま様式の枠を作り直す段 (D3D11CreateDeviceAndSwapChain で全画面の鎖を作るとき。Windows 実機 guest/dxgiscreen.golden)。
-fn standing(hwnd: Hwnd, client: Rect) -> [Step; 6] {
+const fn standing(hwnd: Hwnd, client: Rect) -> [Step; 6] {
     [
         Step::Effect(Effect::Unmoved(hwnd)),
         positioning(hwnd, 0, [0; 4], STANDING_CHANGING),
@@ -98,11 +97,7 @@ pub(super) fn occupy(ctx: &mut Ctx<'_, '_, User>, (handle, reframing): (Window32
     let (old, ex_style, client) = full_window(ctx, hwnd, API)?;
     let screen = desktop_rect(ctx.dll().desktop.screen());
     let mut steps = announced(ctx, API)?;
-    let new = Bit { mask: REMOVED, on: false }.applied(old);
-    let kept = sake_user32_core::restyle::edge_kept(sake_user32_core::template::Styles { style: new, ex_style });
-    if frame::captioned(old) {
-        create::post_rendering(ctx, thread, hwnd, false)?;
-    }
+    let (new, kept) = stripped(ctx, hwnd, old, ex_style)?;
     steps.extend(styled(hwnd, caption::GWL_STYLE, [old, new], Effect::Style { hwnd, value: new }));
     if reframing.0 != 0 {
         steps.extend(standing(hwnd, client));
@@ -141,10 +136,21 @@ pub(super) fn vacate(ctx: &mut Ctx<'_, '_, User>, (handle, style, ex_style, x, y
     steps.push(positioning(hwnd, HWND_NOTOPMOST, rect, SWP_NOACTIVATE));
     steps.push(placing(hwnd, HWND_NOTOPMOST, SWP_NOACTIVATE));
     steps.extend([Step::Effect(Effect::ExStyle { hwnd, value: new_ex }), painted(hwnd), moved(hwnd, HWND_NOTOPMOST, SWP_NOACTIVATE, client)]);
-    steps.extend([Step::Effect(Effect::Unmoved(hwnd)), sending(hwnd, WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after: 0, flags: ORDER }, Check::Nothing), Step::Effect(Effect::Unplace(hwnd))]);
-    steps.extend([painted(hwnd), erased(hwnd), Step::Effect(Effect::Arranged)]);
+    steps.extend(framed_again(hwnd));
+    steps.push(Step::Effect(Effect::Arranged));
     ctx.dll_mut().marks.set_reframing(hwnd, Reframing::Left);
     seq::run(ctx, thread, steps, Done::Value(0))
+}
+
+/// 戻した後にもう一度届く、枠の計算と塗りの知らせ。
+const fn framed_again(hwnd: Hwnd) -> [Step; 5] {
+    [
+        Step::Effect(Effect::Unmoved(hwnd)),
+        sending(hwnd, WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after: 0, flags: ORDER }, Check::Nothing),
+        Step::Effect(Effect::Unplace(hwnd)),
+        painted(hwnd),
+        erased(hwnd),
+    ]
 }
 
 /// DispatchMessage の、全画面の切り替えの後の WM_DWMNCRENDERINGCHANGED: 手続きへ送る前に枠を作り直す (Windows 実機
@@ -157,8 +163,7 @@ pub(crate) fn reframed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframing: Refra
     let thread = ctx.thread();
     let mut steps = super::fullscreen::reframe_steps(ctx, hwnd);
     if reframing == Reframing::Left {
-        steps.extend([Step::Effect(Effect::Unmoved(hwnd)), sending(hwnd, WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after: 0, flags: ORDER }, Check::Nothing), Step::Effect(Effect::Unplace(hwnd))]);
-        steps.extend([painted(hwnd), erased(hwnd)]);
+        steps.extend(framed_again(hwnd));
     }
     seq::run(ctx, thread, steps, Done::RenderingLost { hwnd, wparam, caller })
 }
