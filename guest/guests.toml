@@ -20477,7 +20477,7 @@ machine = "x64"
 
 [[guest]]
 name = "appmodel"
-about = "AppUserModelID と通知の状態と最近使った項目の shell32 の関数のゲスト (`guest/appmodel.c`)。"
+about = "AppUserModelID の shell32 の関数のゲスト (`guest/appmodel.c`)。"
 golden = true
 exit = 42
 codepage = 1252
