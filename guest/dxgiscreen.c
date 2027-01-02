@@ -35,13 +35,15 @@ typedef DWORD(WINAPI *PRESENT)(void *chain, DWORD interval, DWORD flags);
 static void *factory;
 static HWND window;
 static DWORD listening;
+/* 全画面から戻す間の WM_ERASEBKGND は、WM_WINDOWPOSCHANGED の前に届くことも後に届くこともある (同じ Windows で実行ごとに変わる)。 */
+static DWORD leaving;
 
 static BOOL of_mouse(UINT msg) {
     return msg == 0x0020u || msg == 0x0084u || (msg >= 0x00A0u && msg <= 0x00A9u) || (msg >= 0x0200u && msg <= 0x020Eu) || (msg >= 0x02A0u && msg <= 0x02A3u);
 }
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    if (listening && msg < 0xC000u && msg != 0x003Du && msg != 0x007Fu && msg != 0x0088u && msg != 0x0282u && msg != 0x000Du && msg != 0x000Eu && msg != 0x0164u && !of_mouse(msg)) {
+    if (listening && msg < 0xC000u && msg != 0x003Du && msg != 0x007Fu && msg != 0x0088u && msg != 0x0282u && msg != 0x000Du && msg != 0x000Eu && msg != 0x0164u && !of_mouse(msg) && !(leaving && msg == 0x14u)) {
         put("  message");
         put_value("msg", msg);
         if (msg == WM_SIZE || msg == 0x1C || msg == 0x06 || msg == 0x07 || msg == 0x08 || msg == 0x7E || msg == 0x31F) {
@@ -134,8 +136,10 @@ static void drive(void *chain) {
     call("present", SLOT(PRESENT, chain, SWAP_CHAIN3_PRESENT)(chain, 0, 0));
     call("on.again", SLOT(SET_FULL, chain, SWAP_CHAIN3_SET_FULLSCREEN_STATE)(chain, 1, NULL));
     pump();
+    leaving = 1;
     call("off", SLOT(SET_FULL, chain, SWAP_CHAIN3_SET_FULLSCREEN_STATE)(chain, 0, NULL));
     pump();
+    leaving = 0;
     shape(chain);
     call("present", SLOT(PRESENT, chain, SWAP_CHAIN3_PRESENT)(chain, 0, 0));
 }
@@ -193,8 +197,10 @@ static void on_adapter(void *adapter) {
         call("present", SLOT(PRESENT, chain, SWAP_CHAIN3_PRESENT)(chain, 0, 0));
         pump();
         shape(chain);
+        leaving = 1;
         call("off", SLOT(SET_FULL, chain, SWAP_CHAIN3_SET_FULLSCREEN_STATE)(chain, 0, NULL));
         pump();
+        leaving = 0;
         shape(chain);
         SLOT(COUNT, chain, RELEASE)(chain);
     }
@@ -215,8 +221,10 @@ static void on_adapter(void *adapter) {
         if (chain != NULL) {
             pump();
             shape(chain);
+            leaving = 1;
             call("off", SLOT(SET_FULL, chain, SWAP_CHAIN3_SET_FULLSCREEN_STATE)(chain, 0, NULL));
             pump();
+            leaving = 0;
             SLOT(COUNT, chain, RELEASE)(chain);
         }
         both = legacy;
@@ -230,8 +238,10 @@ static void on_adapter(void *adapter) {
         if (chain != NULL) {
             pump();
             shape(chain);
+            leaving = 1;
             call("off", SLOT(SET_FULL, chain, SWAP_CHAIN3_SET_FULLSCREEN_STATE)(chain, 0, NULL));
             pump();
+            leaving = 0;
             SLOT(COUNT, chain, RELEASE)(chain);
         }
         if (made_context != NULL) {

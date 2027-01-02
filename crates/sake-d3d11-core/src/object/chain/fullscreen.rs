@@ -64,11 +64,20 @@ pub(crate) const fn is_full(chain: &Chain) -> bool {
     chain.full[4] == 0
 }
 
+/// 全画面にする呼び出し元。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Entry {
+    /// SetFullscreenState と、工場で作る全画面の鎖。
+    Switched,
+    /// D3D11CreateDeviceAndSwapChain の全画面の鎖 (様式の後に枠を作り直す。guest/dxgiscreen.golden)。
+    Opened,
+}
+
 /// 全画面にする途中。
 #[derive(Clone, Copy, Debug, Save)]
 pub enum Switching {
     /// 鎖の面 (番地) の窓の形を待つ。
-    Shaped(u32),
+    Shaped(u32, Entry),
     /// 窓の切り替えが戻るのを待つ。
     Switched,
 }
@@ -79,9 +88,9 @@ impl Switching {
     /// # Errors
     ///
     /// 鎖でなければ `Halt`。
-    pub(crate) fn begin(objects: &Objects<Kind>, this: u32) -> Result<(Screen, Switching), Halt> {
+    pub(crate) fn begin(objects: &Objects<Kind>, this: u32, entry: Entry) -> Result<(Screen, Switching), Halt> {
         let window = chain_of(objects, ComObject(this))?.1.window;
-        Ok((Screen::Shape(window), Switching::Shaped(this)))
+        Ok((Screen::Shape(window), Switching::Shaped(this, entry)))
     }
 
     /// 次の頼み。済んでいれば `None`。
@@ -91,13 +100,13 @@ impl Switching {
     /// 鎖が無いか、窓の形でない答えなら `Halt`。
     pub(crate) fn next(self, objects: &mut Objects<Kind>, seen: Seen) -> Result<Option<(Screen, Switching)>, Halt> {
         match self {
-            Switching::Shaped(this) => {
+            Switching::Shaped(this, entry) => {
                 let Seen::Shape(restore) = seen else { return Err(Halt::Refused(D3d11CoreCase::ChainWindow.into())) };
                 let (id, _) = chain_of(objects, ComObject(this))?;
                 let chain = chain_mut(objects, id)?;
                 chain.restore = Some(restore);
                 chain.full[4] = 0;
-                Ok(Some((Screen::Enter(chain.window), Switching::Switched)))
+                Ok(Some((Screen::Enter(chain.window, entry), Switching::Switched)))
             }
             Switching::Switched => {
                 done(seen)?;
@@ -133,7 +142,7 @@ impl Operation for SetFullscreenState {
             return Ok(Step::Done(Answer::new(0)));
         }
         if full.0 != 0 {
-            let (ask, next) = Switching::begin(state.objects, this.0)?;
+            let (ask, next) = Switching::begin(state.objects, this.0, Entry::Switched)?;
             return Ok(Step::Ask(ask, next));
         }
         let restore = restore.ok_or_else(|| missing("全画面の鎖に戻す窓の形が無い"))?;

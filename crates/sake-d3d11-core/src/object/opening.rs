@@ -14,7 +14,7 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 use super::chain::founding::{back, settled};
 use super::chain::spec::{ALPHA_IGNORE, Flaw, Legacy, legacy};
 use super::machine::shows;
-use super::chain::fullscreen::{Switching, is_full, windowing};
+use super::chain::fullscreen::{Entry, Switching, is_full, windowing};
 use super::chain::{INVALID_CALL, E_INVALIDARG, Opening, Screen, Seen, chain_of, window};
 use super::device::{Device, LATENCY};
 use super::lookup::{missing, object_of};
@@ -191,7 +191,7 @@ fn resumed(mut state: Watching<'_>, next: Born, seen: Seen) -> Opened {
             if chain == 0 || !is_full(chain_of(state.objects, ComObject(chain))?.1) {
                 return Ok(Step::Done(Answer::fail(WinError::SUCCESS, status)));
             }
-            let (ask, next) = Switching::begin(state.objects, chain)?;
+            let (ask, next) = Switching::begin(state.objects, chain, Entry::Opened)?;
             Ok(Step::Ask(ask, Born::Entering(next, status)))
         }
         Born::Entering(next, status) => Ok(match next.next(state.objects, seen)? {

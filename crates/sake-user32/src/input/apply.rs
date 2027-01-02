@@ -136,6 +136,7 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
             }
         }
         Effect::Unplace(hwnd) => drop(user.placing.remove(&hwnd)),
+        Effect::Placing { hwnd, rect } => drop(user.placing.insert(hwnd, rect)),
         Effect::Unmoved(hwnd) => {
             if let Some(window) = user.window(hwnd.0).map(|window| window.window) {
                 user.placing.insert(hwnd, window);

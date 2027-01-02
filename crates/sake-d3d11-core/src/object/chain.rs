@@ -65,7 +65,7 @@ pub enum Screen {
     /// 全画面にする前の窓の形。答えは [`Seen::Shape`] か [`Seen::Missing`]。
     Shape(Hwnd),
     /// 窓を全画面にする。窓の手続きが済んでから答えが届く。答えは [`Seen::Done`]。
-    Enter(Hwnd),
+    Enter(Hwnd, fullscreen::Entry),
     /// 全画面の窓を戻す。答えは [`Seen::Done`]。
     Leave {
         /// 窓。
@@ -73,6 +73,8 @@ pub enum Screen {
         /// 全画面の前の形。
         restore: fullscreen::Restore,
     },
+    /// 画面の大きさ。答えは [`Seen::Window`] (見える、画面の幅と高さ)。
+    Display,
     /// 鎖の裏の面を新しい面に替える。文脈に結び付いた前の面の見え方は外れる。答えは 0。
     Replace {
         /// 鎖。

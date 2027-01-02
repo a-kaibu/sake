@@ -9,7 +9,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::spec::{ALPHA_IGNORE, ALPHA_UNSPECIFIED, Flaw, Legacy, check, legacy, sized};
-use super::fullscreen::{Switching, is_full, windowing};
+use super::fullscreen::{Entry, Switching, is_full, windowing};
 use super::{INVALID_CALL, Screen, Seen, chain_of, window};
 use crate::cases::D3d11CoreCase;
 use crate::describe::{Refused, plane, usage_bind};
@@ -161,7 +161,10 @@ fn founded(state: Watching<'_>, asked: Founding, client: [u32; 2]) -> Made {
 fn seeing(state: &Watching<'_>, mut asked: Founding) -> Made {
     let output = device_screen(state.objects, found(state.objects, ComObject(asked.device))?.0)?.is_some();
     (asked.full, asked.status) = windowing(asked.full, output);
-    Ok(Step::Ask(Screen::Face(asked.window), Making::Seeing(asked)))
+    // 大きさを言わない全画面の鎖の裏の面は画面の大きさ (guest/dxgiscreen.golden)。
+    let sized_by_screen = asked.full[4] == 0 && (asked.desc[0] == 0 || asked.desc[1] == 0);
+    let ask = if sized_by_screen { Screen::Display } else { Screen::Face(asked.window) };
+    Ok(Step::Ask(ask, Making::Seeing(asked)))
 }
 
 /// 続ける。
@@ -174,7 +177,7 @@ fn resumed(mut state: Watching<'_>, next: Making, seen: Seen) -> Made {
             if !is_full(chain_of(state.objects, ComObject(address))?.1) {
                 return Ok(Step::Done(Answer::new(status)));
             }
-            let (ask, next) = Switching::begin(state.objects, address)?;
+            let (ask, next) = Switching::begin(state.objects, address, Entry::Switched)?;
             Ok(Step::Ask(ask, Making::Entering(next, status)))
         }
         Making::Entering(next, status) => Ok(match next.next(state.objects, seen)? {

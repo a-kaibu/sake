@@ -12,6 +12,7 @@ use sake_d3d11_core::lives::Id;
 use sake_d3d11_core::object::Chain;
 use sake_d3d11_core::object::chain::spec::flips;
 use sake_d3d11_core::object::chain::{Opening, Screen, Seen};
+use sake_d3d11_core::object::chain::fullscreen::Entry;
 use sake_d3d11_core::object::device::Device;
 use sake_d3d11_core::watches::Watches;
 use super::SOFTWARE_ADAPTER;
@@ -120,7 +121,11 @@ impl Carry<Dxgi> for Screen {
                 Seen::Done(0)
             }
             Screen::Shape(window) => needs::window_shape(ctx, Hwnd(window.0)).map_or(Seen::Missing, Seen::Shape),
-            Screen::Enter(window) => return needs::screen_entry(ctx, "sake::Occupy", vec![window.0], keep).map(Carried::Later),
+            Screen::Enter(window, entry) => return needs::screen_entry(ctx, "sake::Occupy", vec![window.0, u32::from(entry == Entry::Opened)], keep).map(Carried::Later),
+            Screen::Display => {
+                let (width, height) = needs::screen(ctx).size();
+                Seen::Window { visible: true, size: [width, height] }
+            }
             Screen::Leave { window, restore } => {
                 let [x, y, width, height] = restore.rect.map(i32::cast_unsigned);
                 let args = vec![window.0, restore.style, restore.ex_style, x, y, width, height];

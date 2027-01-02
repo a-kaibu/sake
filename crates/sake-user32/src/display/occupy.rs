@@ -17,6 +17,7 @@ use crate::defproc::{WM_STYLECHANGED, WM_STYLECHANGING};
 use crate::desktop::desktop_rect;
 use crate::family::listed;
 use crate::frame::{self, WS_EX_TOPMOST};
+use sake_user32_core::winframe::WS_EX_WINDOWEDGE;
 use crate::input::WM_WINDOWPOSCHANGED;
 use sake_user32_core::mapping::point_word;
 use crate::place::{HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, WM_ERASEBKGND, WM_NCCALCSIZE, WM_NCPAINT, positioning, sending};
@@ -31,6 +32,10 @@ use super::switch::WM_DISPLAYCHANGE;
 const ENTER: u32 = SWP_NOACTIVATE | 0x0020;
 /// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE。
 const ORDER: u32 = 0x0013;
+/// 今の場所のまま枠を作り直す WM_WINDOWPOSCHANGING と WM_NCCALCSIZE の旗 (Windows 実機の値)。
+const STANDING_CHANGING: u32 = 0x0100_1837;
+/// その WM_WINDOWPOSCHANGED の旗。
+const STANDING_CHANGED: u32 = 0x0100_0037;
 
 /// 呼んだスレッドのものでないか、親があるか、隠れたか、メニューがあるウィンドウは拒む。
 fn full_window(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, api: &'static str) -> Result<(u32, u32, Rect), End> {
@@ -68,13 +73,25 @@ fn moved(hwnd: Hwnd, after: u32, flags: u32, since: Rect) -> Step {
     sending(hwnd, WM_WINDOWPOSCHANGED, Param::Value(0), Param::Reshaped { hwnd, after, flags, since }, Check::Nothing)
 }
 
-/// DXGI の鎖の窓 `hwnd` を全画面にする。
+/// 今の場所のまま様式の枠を作り直す段 (D3D11CreateDeviceAndSwapChain で全画面の鎖を作るとき。Windows 実機 guest/dxgiscreen.golden)。
+fn standing(hwnd: Hwnd, client: Rect) -> [Step; 6] {
+    [
+        Step::Effect(Effect::Unmoved(hwnd)),
+        positioning(hwnd, 0, [0; 4], STANDING_CHANGING),
+        placing(hwnd, 0, STANDING_CHANGING),
+        painted(hwnd),
+        erased(hwnd),
+        moved(hwnd, 0, STANDING_CHANGED, client),
+    ]
+}
+
+/// DXGI の鎖の窓 `hwnd` を全画面にする (`reframing` が 0 でなければ、様式の後に今の場所のまま枠を作り直す)。
 ///
 /// # 契約
 /// - 拒む: 呼んだスレッドのものでないか親のあるウィンドウ、隠れたウィンドウ、メニューのあるウィンドウ、他のスレッドの親の無いウィンドウがあれば `End`
 /// - 後: 最後のエラーを変えずに列を始めて 0 @test(sake::guests dxgiscreen::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Window32,)) -> Result<Reply, End>)]
-pub(super) fn occupy(ctx: &mut Ctx<'_, '_, User>, (handle,): (Window32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Window32, Span)) -> Result<Reply, End>)]
+pub(super) fn occupy(ctx: &mut Ctx<'_, '_, User>, (handle, reframing): (Window32, Span)) -> Result<Reply, End> {
     const API: &str = "sake::Occupy";
     let hwnd = Hwnd(handle.0);
     let thread = ctx.thread();
@@ -86,13 +103,16 @@ pub(super) fn occupy(ctx: &mut Ctx<'_, '_, User>, (handle,): (Window32,)) -> Res
     if frame::captioned(old) {
         create::post_rendering(ctx, thread, hwnd, false)?;
     }
-    ctx.dll_mut().placing.insert(hwnd, screen);
     steps.extend(styled(hwnd, caption::GWL_STYLE, [old, new], Effect::Style { hwnd, value: new }));
+    if reframing.0 != 0 {
+        steps.extend(standing(hwnd, client));
+    }
     steps.extend(styled(hwnd, caption::GWL_EXSTYLE, [kept, kept], Effect::ExStyle { hwnd, value: kept }));
+    steps.push(Step::Effect(Effect::Placing { hwnd, rect: screen }));
     steps.push(positioning(hwnd, HWND_TOPMOST, [0, 0, screen.right, screen.bottom], ENTER));
     steps.push(placing(hwnd, HWND_TOPMOST, ENTER));
     steps.extend([Step::Effect(Effect::ExStyle { hwnd, value: kept | WS_EX_TOPMOST }), Step::Effect(Effect::Raise(hwnd))]);
-    steps.extend([painted(hwnd), erased(hwnd), moved(hwnd, HWND_TOPMOST, ENTER, client), positioning(hwnd, HWND_TOPMOST, [0; 4], ORDER), Step::Effect(Effect::Arranged)]);
+    steps.extend([painted(hwnd), erased(hwnd), moved(hwnd, HWND_TOPMOST, ENTER, client), Step::Effect(Effect::ShowInPlace(hwnd)), positioning(hwnd, HWND_TOPMOST, [0; 4], ORDER), Step::Effect(Effect::Arranged)]);
     ctx.dll_mut().marks.set_reframing(hwnd, Reframing::Entered);
     ctx.set_last_error(WinError::SUCCESS)?;
     seq::run(ctx, thread, steps, Done::Value(0))
@@ -110,6 +130,8 @@ pub(super) fn vacate(ctx: &mut Ctx<'_, '_, User>, (handle, style, ex_style, x, y
     let mut steps = announced(ctx, API)?;
     steps.extend(styled(hwnd, caption::GWL_STYLE, [old, new], Effect::Style { hwnd, value: new }));
     let topped = new_ex | WS_EX_TOPMOST;
+    // 枠のある様式を戻すと拡張の様式に WS_EX_WINDOWEDGE が付く。
+    let old_ex = if frame::captioned(new) { old_ex | WS_EX_WINDOWEDGE } else { old_ex };
     let told = |message, styles| sending(hwnd, message, Param::Value(caption::GWL_EXSTYLE), Param::Style(styles), Check::Nothing);
     steps.extend([told(WM_STYLECHANGING, [old_ex, new_ex]), Step::Effect(Effect::ExStyle { hwnd, value: topped }), told(WM_STYLECHANGED, [old_ex, topped])]);
     if frame::captioned(new) {

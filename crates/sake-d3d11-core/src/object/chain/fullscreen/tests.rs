@@ -43,7 +43,7 @@ proptest! {
         let mut bytes = memory(0);
         let args = (ComObject(THIS), Bool32(full), ComObject(0));
         let step = SetFullscreenState::start(watching(&mut objects, &mut bytes), args);
-        let asks = matches!(step, Ok(Step::Ask(Screen::Shape(_), Switching::Shaped(_))));
+        let asks = matches!(step, Ok(Step::Ask(Screen::Shape(_), Switching::Shaped(..))));
         prop_assert_eq!(asks, index == 0 && full == 1);
         if index == 1 {
             prop_assert_eq!(step, Ok(Step::Done(Answer::new(if full == 1 { UNSUPPORTED } else { 0 }))));
