@@ -19469,6 +19469,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "regclasses"
+about = "HKEY_CLASSES_ROOT の読み書き・列挙・削除 (`guest/regclasses.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "scalepen"
 about = "伸縮する写像の下の太いペンの形を書くゲスト (`guest/scalepen.c`)。"
 golden = true
