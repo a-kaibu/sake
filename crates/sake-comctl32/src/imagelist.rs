@@ -22,8 +22,9 @@ use sake::win::state;
 use sake_comctl32_core::layout::next_list;
 pub(super) use sake_comctl32_core::imagelist::List;
 use sake_comctl32_core::imagelist::drawing::{Draw, DrawEx};
+use sake_comctl32_core::imagelist::extract::GetIcon;
 use sake_comctl32_core::imagelist::icons::ReplaceIcon;
-use sake_comctl32_core::imagelist::making::{Add, AddMasked, Create, Making, Remove, SetBkColor, SetIconSize};
+use sake_comctl32_core::imagelist::making::{Add, AddMasked, Create, Making, Remove, Replace, SetBkColor, SetIconSize};
 use sake_comctl32_core::imagelist::reading::ImageListRead;
 use sake_comctl32_core::imagelist::system::SystemList;
 
@@ -36,7 +37,7 @@ use crate::cases::Comctl32Case;
 use crate::{Comctl32, needs};
 
 /// 画像の並びの関数。
-pub static APIS: [Api; 15] = [
+pub static APIS: [Api; 17] = [
     api!(Comctl32, "ImageList_Add", step(lists) Making<Add>),
     api!(Comctl32, "ImageList_AddMasked", step(lists) Making<AddMasked>),
     api!(Comctl32, "ImageList_Create", step(lists) Making<Create>),
@@ -44,11 +45,13 @@ pub static APIS: [Api; 15] = [
     api!(Comctl32, "ImageList_Draw", step(lists) Draw),
     api!(Comctl32, "ImageList_DrawEx", step(lists) DrawEx),
     api!(Comctl32, "ImageList_GetBkColor", pure(lists) get_bk_color),
+    api!(Comctl32, "ImageList_GetIcon", step(lists) GetIcon),
     api!(Comctl32, "ImageList_GetIconSize", pure(lists) get_icon_size),
     api!(Comctl32, "ImageList_GetImageCount", pure(lists) get_image_count),
     api!(Comctl32, "ImageList_GetImageInfo", pure(lists) get_image_info),
     api!(Comctl32, "ImageList_Read", narrow step(reading::reader) ImageListRead, loads Metrics),
     api!(Comctl32, "ImageList_Remove", step(lists) Making<Remove>),
+    api!(Comctl32, "ImageList_Replace", step(lists) Making<Replace>),
     api!(Comctl32, "ImageList_ReplaceIcon", step(lists) ReplaceIcon),
     api!(Comctl32, "ImageList_SetBkColor", step(lists) Making<SetBkColor>),
     api!(Comctl32, "ImageList_SetIconSize", step(lists) Making<SetIconSize>),
@@ -61,7 +64,7 @@ pub(crate) const ENTRY: Api = api!(Comctl32, "SystemImageList", narrow step(list
 fn lists<'a>(ctx: &'a mut Ctx<'_, '_, Comctl32>) -> Lists<'a> {
     let process = ctx.process();
     let (dll, _, env) = ctx.parts();
-    Lists { guest: Guest::new(env, process), lists: &mut dll.lists, destroyed: &mut dll.destroyed, bench: &mut dll.bench, system: &mut dll.system }
+    Lists { guest: Guest::new(env, process), lists: &mut dll.lists, destroyed: &mut dll.destroyed, bench: &mut dll.bench, extracted: &mut dll.extracted, system: &mut dll.system }
 }
 
 impl Carry<Comctl32> for DeleteBitmap {

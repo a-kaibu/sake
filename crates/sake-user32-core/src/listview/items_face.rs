@@ -4,6 +4,9 @@
 //! - 文字は行の高さの真ん中。初めの列の文字は像の右端 (像が無ければ左端) から 4 画素、他の列は左寄せなら列の左端から 6、右寄せなら
 //!   右端から 6 画素の内側。
 //! - 像は初めの列の左端から 2 画素、行の高さの真ん中。
+//! - 内側の幅に入らない文字は省いて ([`super::cut`])、寄せ方に依らず左端から描く。終わりの列の他は、列の外に出る分を描かない
+//!   (guest/listellipsis.golden)。
+//! - 初めの列の内側の幅は、右の余白が 2 画素。
 //! - フォーカスの無い一覧は、LVS_SHOWSELALWAYS なら選んだ項目の文字の後ろ (LVIR_SELECTBOUNDS の像の右) を COLOR_3DFACE で塗り、
 //!   他は選びを描かない。
 //! - フォーカスのある一覧の選んだ項目は、同じ矩形を COLOR_HIGHLIGHT で塗り、文字を COLOR_HIGHLIGHTTEXT で描く。像は
@@ -32,6 +35,10 @@ const FIRST: i64 = 4;
 const IMAGE: i64 = 2;
 /// 他の列の文字の、列の端からの画素。
 const MARGIN: i64 = 6;
+/// 初めの列の文字の、列の右端からの画素。
+const FIRST_END: i64 = 2;
+/// LVCFMT_CENTER。
+const CENTER: u32 = 2;
 /// LVCFMT_LEFT と LVCFMT_RIGHT。
 const LEFT: u32 = 0;
 const RIGHT: u32 = 1;
@@ -96,6 +103,8 @@ pub struct Place {
     pub first: bool,
     /// LVCFMT_*。
     pub format: u32,
+    /// 並びの終わりの列か。
+    pub last: bool,
     /// 行の高さ。
     pub row: u32,
     /// 初めの列の像の大きさ (像の無い一覧と他の列は 0)。
@@ -140,7 +149,8 @@ impl ListView {
             (true, false, true) => Mark::Kept,
             _ => Mark::Plain,
         };
-        Some(Place { left, width: column.width, top, first, format: column.format, row: self.line, icon, mark, caret })
+        let last = at.saturating_add(1) == self.columns.len();
+        Some(Place { left, width: column.width, top, first, format: column.format, last, row: self.line, icon, mark, caret })
     }
 }
 
@@ -158,16 +168,42 @@ pub fn image_at(place: Place) -> Option<Point<i64>> {
     (place.icon.width != 0).then(|| Point { x: place.left.saturating_add(IMAGE), y: centred(place, place.icon.height) })
 }
 
-/// 大きさ `extent` の ANSI の文字 `text` を枡 `place` に描くもの。選びは文字の後ろに塗る。
+/// 枡の内側の、文字の左端の列の左端からの画素。
+fn start(place: Place) -> i64 {
+    if place.first { FIRST.saturating_add(i64::from(place.icon.width)) } else { MARGIN }
+}
+
+/// 枡 `place` の内側の、文字に使える幅。
 ///
 /// # 契約
-/// - 拒む: 左寄せと右寄せの他の書式と、列の内側に入らない文字は省き方を測っていないので `VisibleControlRepaint` @test(a_text_stays_inside_its_column)
-/// - 後: 選んだ枡の面とフォーカスの点線、行の真ん中の、寄せた位置の文字 (空の文字は描かない) @test(a_text_stays_inside_its_column) @test(a_chosen_cell_is_filled_behind_the_text) @test(sake::guests listshow::the_default_host_matches_windows)
-pub fn cell_ops<B>(place: Place, text: Vec<u8>, extent: Size<u32>) -> Result<Vec<Draw<B>>, User32Case> {
-    let Place { left, width, top, first, format, icon, row, mark, caret } = place;
+/// - 後: 列の幅から文字の左端と右の余白 (初めの列は 2 画素、他の列は 6 画素) を引いた幅 @test(a_text_stays_inside_its_column)
+#[must_use]
+pub fn room(place: Place) -> i64 {
+    let end = if place.first { FIRST_END } else { MARGIN };
+    i64::from(place.width).saturating_sub(start(place)).saturating_sub(end)
+}
+
+/// 枡に描く文字。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Shown {
+    /// 描くバイト (省いた後のもの)。
+    pub bytes: Vec<u8>,
+    /// `bytes` の大きさ。
+    pub extent: Size<u32>,
+    /// 省く前の文字の幅。
+    pub whole: u32,
+}
+
+/// 文字 `shown` を枡 `place` に描くもの。選びは文字の後ろに塗る。
+///
+/// # 契約
+/// - 拒む: 左寄せ・右寄せ・中央の他の書式と、左寄せでない初めの列は `VisibleControlRepaint` @test(a_text_stays_inside_its_column)
+/// - 後: 選んだ枡の面とフォーカスの点線、行の真ん中の、寄せた位置の文字 (空の文字は描かない)。省いた文字は左端から @test(a_text_stays_inside_its_column) @test(a_chosen_cell_is_filled_behind_the_text) @test(sake::guests listellipsis::the_default_host_matches_windows)
+pub fn cell_ops<B>(place: Place, Shown { bytes: text, extent, whole }: Shown) -> Result<Vec<Draw<B>>, User32Case> {
+    let Place { left, width, top, first, format, last, icon, row, mark, caret } = place;
     let mut draws = Vec::new();
     if mark != Mark::Plain || caret {
-        let label = Label { text: i32::clamped(extent.width), column: width, icon: icon.width };
+        let label = Label { text: i32::clamped(whole), column: width, icon: icon.width };
         let (from, to) = (i64::from(label.start()), i64::from(label.right()));
         let area = Area { left: left.saturating_add(from), top, right: left.saturating_add(to), bottom: top.saturating_add(i64::from(row)) };
         match mark {
@@ -183,13 +219,20 @@ pub fn cell_ops<B>(place: Place, text: Vec<u8>, extent: Size<u32>) -> Result<Vec
     if text.is_empty() {
         return Ok(draws);
     }
-    let (width, wide) = (i64::from(width), i64::from(extent.width));
-    let start = if first { FIRST.saturating_add(i64::from(icon.width)) } else { MARGIN };
-    let room = width.saturating_sub(start).saturating_sub(MARGIN);
-    if wide > room || !matches!(format, LEFT | RIGHT) || first && format != LEFT {
+    if !matches!(format, LEFT | RIGHT | CENTER) || first && format != LEFT {
         return Err(User32Case::VisibleControlRepaint);
     }
-    let x = if format == RIGHT { left.saturating_add(width).saturating_sub(MARGIN).saturating_sub(wide) } else { left.saturating_add(start) };
+    let (room, wide) = (room(place), i64::from(extent.width));
+    let cut = i64::from(whole) > room;
+    let x = match format {
+        _ if cut => left.saturating_add(start(place)),
+        RIGHT => left.saturating_add(i64::from(width)).saturating_sub(MARGIN).saturating_sub(wide),
+        CENTER => left.saturating_add(start(place)).saturating_add(room.saturating_sub(wide) / 2),
+        _ => left.saturating_add(start(place)),
+    };
+    if cut && !last {
+        draws.push(Draw::Within(Area { left, top, right: left.saturating_add(i64::from(width)), bottom: top.saturating_add(i64::from(row)) }));
+    }
     let ink = if mark == Mark::Lit { Color::HighlightText } else { Color::WindowText };
     draws.push(Draw::Text(Point { x, y: centred(place, extent.height) }, text, Ink::System(ink), Smoothing::Font));
     Ok(draws)

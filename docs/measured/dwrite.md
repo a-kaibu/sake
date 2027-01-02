@@ -287,3 +287,10 @@ guest/dwgdilay.golden で測った。MS ゴシックと MS P ゴシック。
 - 色の表の無い書体は IsColorFont が FALSE、配色の数も色の数も 0。
 - GetLocality は 2 (手元)。IsGlyphLocal はどの番号も TRUE、AreGlyphsLocal も TRUE。
 - AreCharactersLocal は、U+10FFFF を超える番号を数えず、残りが全て書体にあれば TRUE。番号の並びが NULL で数が 0 でないと、FALSE を書いて E_INVALIDARG (AreGlyphsLocal も同じ)。
+
+## GDI に合わせた送り幅と寸法 (guest/dwgca)
+
+- IDWriteFontFace1::GetGdiCompatibleGlyphAdvances は、レイアウトと同じ決まりの画素の幅 (GDI の太字の模倣は 1 画素広い) を、em の画素の数 (ppem) で em の単位へ戻して丸める。
+- 大きさが負か非数か、比が正でないか、番号の並びが NULL なら、送り幅を 0 にして E_INVALIDARG。画素の数が 0 になる大きさは 0 を書いて S_OK。数が 0 なら何も書かずに S_OK。
+- IDWriteFontFace1::GetGdiCompatibleMetrics は、GetGdiCompatibleMetrics の 10 語に続けて、箱と添字の 12 語も画素の整数に合わせる。
+- 横向きの送り幅と、回転やせん断のある行列は、規則が分かっていないので呼び出しを止める。回転の行列は Verdana で回転の無いときと違う幅になる。横向きは、Segoe UI・Verdana では縦の送りを画素に丸めた値 (8 ppem だけ 1/64 画素) で、MS PGothic は大きさにより 1 画素広い。

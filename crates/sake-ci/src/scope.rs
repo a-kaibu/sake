@@ -96,6 +96,7 @@ fn base(event: &str) -> Result<(Option<String>, Option<String>, Again), String> 
 }
 
 mod history;
+mod reuse;
 
 /// 毎時の起点は、取り消した run の数ではなく、実際に確かめた run から選ぶ。
 fn checked_up_to() -> Result<(Option<String>, Option<String>, Again), String> {
@@ -128,6 +129,13 @@ fn ready(event: &str) -> Result<(bool, bool), String> {
     Ok((ready, ready))
 }
 
+/// 下書きでない PR の run で、変更が前の緑の run と同じなら、その run ([`reuse`])。
+fn reused(event: &str, ready: bool, base: Option<&str>) -> Result<Option<u64>, String> {
+    let (Some(base), "pull_request", true) = (base, event, ready) else { return Ok(None) };
+    let head = output(Command::new("git").args(["rev-parse", "--verify", "HEAD^2^{commit}"]))?;
+    reuse::green(&from("GITHUB_HEAD_REF"), base, String::from_utf8_lossy(&head).trim(), &mut api)
+}
+
 /// 性能のゲートのジョブの要否だけを、性能の起点から数えた `older` に置き換える。
 fn hold_bench(planned: &mut BTreeMap<&'static str, String>, older: &BTreeMap<&'static str, String>) {
     for name in ["bench", "bench-parts"] {
@@ -144,7 +152,12 @@ pub fn write() -> Result<bool, String> {
         yield_to_recent()?;
     }
     let (base, bench_base, again) = base(&event)?;
-    let (heavy, light) = ready(&event)?;
+    let (mut heavy, mut light) = ready(&event)?;
+    let reused = reused(&event, heavy, base.as_deref())?;
+    if let Some(run) = reused {
+        println!("::notice::変更は run {run} で全てを通したものと同じなので、何も走らせない");
+        (heavy, light) = (false, false);
+    }
     let change = base.as_deref().map(git::change).transpose()?;
     // 前に通ってから何も入っていなければ、毎時の run は何も確かめない。
     let light = light && !(event == HOURLY && again.is_empty() && change.as_ref().is_some_and(|change| change.files.is_empty()));
@@ -197,6 +210,10 @@ pub fn write() -> Result<bool, String> {
     let mut text = format!("base={}\nbench-base={}\nready={heavy}\nchecked={light}\ntest-node={node}\nagain={}\n", base.unwrap_or_default(), bench_base.unwrap_or_default(), again.written());
     let windows = sake_ci::guests::windows::matrix(&selected.guests.native, &repo, event == "pull_request")?;
     text.push_str(&format!("windows-groups={windows}\n"));
+    if reused.is_some() {
+        // 下書きでも走る唯一のジョブ。ほかは ready か checked を見る。
+        planned.insert("windows", "false".to_owned());
+    }
     for (name, value) in planned {
         text.push_str(&format!("{name}={value}\n"));
     }
