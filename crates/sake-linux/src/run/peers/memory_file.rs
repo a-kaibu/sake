@@ -3,6 +3,7 @@
 use sake_files::store::Store;
 use sake_linux_core::uring::Direction;
 use sake_mem::guest::len64;
+use sake_num::{Absent, OrAbsent as _};
 use sake_process::space::PAGE_BYTES;
 
 use crate::calls::RemoteAccess;
@@ -10,9 +11,9 @@ use crate::disk::Disk;
 use crate::end::{End, state};
 use crate::errno::Errno;
 use crate::machine::Machine;
-use super::options::Memories;
-use super::table::Task;
-use super::{Processes, broken, failure};
+use crate::run::options::Memories;
+use crate::run::table::Task;
+use crate::run::{Processes, broken, failure};
 
 /// 一度に写す長さ。
 const PIECE: u64 = PAGE_BYTES;
@@ -29,7 +30,7 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 拒む: 呼んだ側の範囲に触れられなければ EFAULT、空間に一つも届かなければ EIO
     /// - 後: 読み書きできた長さ。途中で届かなければその前まで。`execve` したか終わった相手なら 0。位置を指さなければ今の位置が進む @test(proc_memory_behaves_like_linux)
-    pub(super) fn access_memory<S: Store>(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &mut Disk<S>, access: &RemoteAccess) -> Result<u64, End> {
+    pub(in crate::run) fn access_memory<S: Store>(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &mut Disk<S>, access: &RemoteAccess) -> Result<u64, End> {
         let space = disk.files.address_space(access.fd).ok_or_else(|| state("mem でない記述子の読み書き"))?;
         let thread = self.process_behind(task, space.process.0);
         let target = if thread == task.process.number() || thread == task.thread {
@@ -39,7 +40,7 @@ impl<M: Machine> Processes<M> {
         };
         let Some(target) = target.filter(|_| space.current) else { return Ok(0) };
         let own = task.placed.process;
-        let mut at = access.at.unwrap_or(space.offset).cast_unsigned();
+        let mut at = access.at.absent(Absent::Omitted, space.offset).cast_unsigned();
         let mut total = 0_u64;
         let mut failed = None;
         for &(start, length) in &access.pieces {

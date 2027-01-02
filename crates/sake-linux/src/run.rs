@@ -60,7 +60,6 @@ mod described;
 mod raised;
 mod notifying;
 pub(crate) use self::notifying::{Awaiting, listening};
-mod memory_file;
 mod peers;
 mod traced;
 pub(crate) mod ringing;
