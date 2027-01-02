@@ -7,7 +7,7 @@ use sake_ordered::{BTreeMap, BTreeSet};
 use crate::tree::{Block, Home, Variable};
 use crate::lower::entry::Lowered;
 use crate::lower::output::{held, slotted, stated};
-use crate::lower::signature::Stage;
+use sake_shader::validate::Stage;
 use crate::lower::storage::{GLOBALS, WRITTEN};
 use crate::lower::{Note, layout};
 

@@ -4,6 +4,7 @@ use sake_raster::geom::Size;
 use proptest::collection::vec;
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 use crate::d3d9::bits::{A8R8G8B8, X8R8G8B8};
+use super::vertices::Vertex;
 use super::{Covering, Drawn, Figure, Lines, Plan, Primitive, Refusal, Scene};
 use crate::d3d9::state::{Key, Layout, State};
 use crate::d3d9::surface::{Shape, Viewport};
@@ -154,11 +155,11 @@ proptest! {
 
     /// どのバイト列と大きさでも、組み立ては止まらずに答える。
     #[test]
-    fn any_bytes_get_an_answer(vertices in vec(any::<u8>(), 0..200), stride in 0usize..64, kind in kinds(), form in prop_oneof![Just(0x144u32), Just(0x1C4), any::<u32>()]) {
+    fn any_bytes_get_an_answer(vertices in vec(any::<u8>(), 0..200), stride in 0usize..64, kind in kinds(), form in prop_oneof![Just(0x144u32), Just(0x1C4), Just(0x44), Just(0x004), any::<u32>()]) {
         let mut state = state(CULL_NONE);
         prop_assert_eq!(state.put(Key::Layout, Layout::Form(form).words().as_slice().into()), None);
         match Plan::new(scene(&state), Figure::Triangles(kind), &vertices, stride).and_then(|plan| plan.strokes(None)) {
-            Ok(_) => prop_assert!(matches!(form, 0x144 | 0x1C4) && stride >= STRIDE),
+            Ok(_) => prop_assert!(Vertex::from_fvf(form).is_some_and(|vertex| stride >= vertex.bytes())),
             Err(refusal) => prop_assert_eq!(refusal, Refusal::Vertex),
         }
     }
@@ -180,7 +181,8 @@ fn unmeasured_scenes_are_refused() {
     assert_eq!(on(A8R8G8B8, false), Ok(()));
     assert_eq!(on(A8R8G8B8, true), Err(Refusal::CountedAlphaTest));
     assert_eq!([0, 7].map(Figure::from_word), [Ok(None); 2]);
-    assert_eq!([1, 8].map(Figure::from_word), [Err(Refusal::Primitive); 2]);
+    assert_eq!(Figure::from_word(8), Err(Refusal::Primitive));
+    assert_eq!(Figure::from_word(1), Ok(Some(Figure::Points)));
     assert_eq!([2, 3].map(Figure::from_word), [Lines::List, Lines::Strip].map(|lines| Ok(Some(Figure::Lines(lines)))));
 }
 
@@ -194,6 +196,50 @@ fn unmeasured_line_scenes_are_refused() {
     assert_eq!(plan(Scene { target: target(A8R8G8B8), ..scene(&plain) }), Err(Refusal::State), "アルファのある描く先");
     assert_eq!(plan(scene(&with(&plain, 176, 1))), Err(Refusal::State), "アンチエイリアスの線");
     assert_eq!(plan(scene(&with(&with(&with(&plain, 27, 1), 19, 5), 20, 6))), Err(Refusal::State), "混ぜる");
+}
+
+/// 点は、測った組だけを描き、他はその理由で拒む。
+#[test]
+fn unmeasured_point_scenes_are_refused() {
+    let plan = |scene: Scene<'_>| Plan::new(scene, Figure::Points, &bytes(&[(0, 0), (160, 0), (0, 160)]), STRIDE).and_then(|plan| plan.strokes(None)).map(|drawn| drawn.strokes.len());
+    let plain = state(CULL_NONE);
+    assert_eq!(plan(scene(&plain)), Ok(3));
+    assert_eq!(plan(Scene { counted: true, ..scene(&plain) }), Err(Refusal::State), "覆う画素を数えている");
+    assert_eq!(plan(scene(&with(&plain, 156, 1))), Err(Refusal::State), "点に貼る絵");
+    assert_eq!(plan(scene(&with(&plain, 157, 1))), Err(Refusal::State), "点の大きさの縮小");
+    assert_eq!(plan(scene(&with(&plain, 154, f32::NAN.to_bits()))), Err(Refusal::State), "数でない大きさ");
+    let indexed = Plan::new(scene(&plain), Figure::Points, &bytes(&[(0, 0)]), STRIDE).and_then(|plan| plan.indexed(Figure::Points, &[0])).map(|_| ());
+    assert_eq!(indexed, Err(Refusal::Primitive));
+}
+
+/// 測った形の頂点のバイト数は、形の語の足し算。他の形は拒む。
+#[test]
+fn every_measured_form_has_its_bytes() {
+    let measured = [(0x004, 16), (0x044, 20), (0x084, 20), (0x0C4, 24), (0x104, 24), (0x144, 28), (0x184, 28), (0x1C4, 32), (0x204, 32), (0x244, 36)];
+    for form in 0..0x1000 {
+        let wanted = measured.iter().find(|(known, _)| *known == form).map(|(_, bytes)| *bytes);
+        assert_eq!(Vertex::from_fvf(form).map(Vertex::bytes), wanted, "{form:#x}");
+    }
+}
+
+/// 同次座標の逆数の違う三角形は、テクスチャも色の違いも無いときだけ描く。
+#[test]
+fn uneven_depths_are_drawn_only_when_nothing_is_interpolated() {
+    let points = |rhws: [f32; 3], colors: [u32; 3]| -> Vec<u8> {
+        let places = [(0, 0), (160, 0), (0, 160)];
+        places.into_iter().zip(rhws).zip(colors).flat_map(|((at, rhw), color)| {
+            let mut bytes = vertex(at);
+            bytes[12..16].copy_from_slice(&rhw.to_le_bytes());
+            bytes[16..20].copy_from_slice(&color.to_le_bytes());
+            bytes
+        }).collect()
+    };
+    let plain = state(CULL_NONE);
+    let plan = |bytes: Vec<u8>| Plan::new(scene(&plain), Figure::Triangles(Primitive::List), &bytes, STRIDE).map(|_| ());
+    assert_eq!(plan(points([0.5; 3], [1, 2, 3])), Ok(()));
+    assert_eq!(plan(points([1.0, 0.5, 0.25], [7; 3])), Ok(()));
+    assert_eq!(plan(points([1.0, 0.5, 0.25], [7, 7, 8])), Err(Refusal::Vertex));
+    assert_eq!(plan(points([1.0, 0.0, 1.0], [7; 3])), Err(Refusal::Vertex));
 }
 
 /// `base` の描画の状態の番号 `number` を `value` にした状態。

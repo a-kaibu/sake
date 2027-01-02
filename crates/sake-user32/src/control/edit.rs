@@ -152,7 +152,7 @@ pub(crate) fn own_edit(user: &User, hwnd: Hwnd) -> bool {
 ///
 /// # 契約
 /// - 拒む: Edit でないか、余白を測っていないフォントなら `End`
-/// - 後: 外の Edit は、WM_SETFONT の無ければ (0, 0)、他は [`needs::borderless_edit_margins`]。中の Edit は [`needs::edit_margin`] と 0 @test(sake::guests editline::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows)
+/// - 後: WM_SETFONT の無い Edit は (0, 0)。他は、外の Edit は [`needs::borderless_edit_margins`]、中の Edit は [`needs::edit_margin`] と 0 @test(sake::guests editline::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows) @test(sake::guests comboshow::the_default_host_matches_windows)
 pub(super) fn margins(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(i32, i32), End> {
     let (_, state) = super::paint::control(ctx.dll(), hwnd)?;
     if let (Kind::Edit { .. }, Some(word)) = (&state.kind, state.margins) {
@@ -162,7 +162,7 @@ pub(super) fn margins(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(i32, i32),
     let font = Hgdi(state.font);
     let refuse = |error| unsupported(super::paint::API, crate::dialog::font_case(error));
     match state.kind {
-        Kind::Edit { in_combo: false, .. } if state.font == 0 => Ok((0, 0)),
+        Kind::Edit { .. } if state.font == 0 => Ok((0, 0)),
         Kind::Edit { in_combo: false, .. } => needs::borderless_edit_margins(ctx, font).map_err(refuse),
         Kind::Edit { in_combo: true, .. } => needs::edit_margin(ctx, font).map(|left| (left, 0)).map_err(refuse),
         Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } | Kind::ListBox { .. } => Err(sake::win::state("余白を問うコントロールが Edit でない")),

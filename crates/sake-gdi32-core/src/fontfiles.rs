@@ -20,6 +20,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::encoding::{Letters, Encoding};
 use std::marker::PhantomData;
 
 use sake_font::ttf;
@@ -40,22 +41,22 @@ const TRUE: u32 = 1;
 /// プロセスだけの登録 (`FR_PRIVATE`)。
 const FR_PRIVATE: u32 = 0x10;
 
-/// 名前を読んでファイルを扱う頼み。名前は番地 `name` の、`wide` なら UTF-16、他は既定の ANSI コードページの文字列。
+/// 名前を読んでファイルを扱う頼み。名前は番地 `name` の、`encoding` が W なら UTF-16、他は既定の ANSI コードページの文字列。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Wanted {
     /// 名前の道筋を知る。
     Locate {
         /// 名前の番地。
         name: Va,
-        /// UTF-16 か。
-        wide: bool,
+        /// 名前の文字種。
+        encoding: Encoding,
     },
     /// 名前のファイルを開いて全体を読む。
     Open {
         /// 名前の番地。
         name: Va,
-        /// UTF-16 か。
-        wide: bool,
+        /// 名前の文字種。
+        encoding: Encoding,
     },
     /// ファイル `file` を `read` バイト読んだとして閉じる。
     Finish {
@@ -134,11 +135,11 @@ const fn measured_scope(flags: u32, reserved: u32) -> Option<Scope> {
 }
 
 /// 名前を確かめて `wanted` を頼む。NULL の名前は 0 で最後のエラーは変えない。空の名前は 0 と `ERROR_INVALID_PARAMETER`。
-fn named(state: &mut Fonting<'_>, (name, wide): (Va, bool), wanted: Wanted, next: Next) -> Result<Step<Wanted, Next>, Halt> {
+fn named(state: &mut Fonting<'_>, (name, encoding): (Va, Encoding), wanted: Wanted, next: Next) -> Result<Step<Wanted, Next>, Halt> {
     if name.get() == 0 {
         return Ok(Step::Done(Answer::new(0)));
     }
-    let empty = if wide { state.guest.read::<2>(name)? == [0, 0] } else { state.guest.read::<1>(name)? == [0] };
+    let empty = if encoding == Encoding::Wide { state.guest.read::<2>(name)? == [0, 0] } else { state.guest.read::<1>(name)? == [0] };
     if empty {
         return Ok(Step::Done(Answer::fail(WinError::INVALID_PARAMETER, 0)));
     }
@@ -151,13 +152,13 @@ fn scope_of(flags: Flags, reserved: Reserved) -> Result<Scope, Halt> {
 }
 
 /// 登録の始め。
-fn adding(mut state: Fonting<'_>, (name, wide): (Va, bool), scope: Scope) -> Result<Step<Wanted, Next>, Halt> {
-    named(&mut state, (name, wide), Wanted::Open { name, wide }, Next::Register(scope))
+fn adding(mut state: Fonting<'_>, (name, encoding): (Va, Encoding), scope: Scope) -> Result<Step<Wanted, Next>, Halt> {
+    named(&mut state, (name, encoding), Wanted::Open { name, encoding }, Next::Register(scope))
 }
 
 /// 外すことの始め。
-fn removing(mut state: Fonting<'_>, (name, wide): (Va, bool), scope: Scope) -> Result<Step<Wanted, Next>, Halt> {
-    named(&mut state, (name, wide), Wanted::Locate { name, wide }, Next::Remove(scope))
+fn removing(mut state: Fonting<'_>, (name, encoding): (Va, Encoding), scope: Scope) -> Result<Step<Wanted, Next>, Halt> {
+    named(&mut state, (name, encoding), Wanted::Locate { name, encoding }, Next::Remove(scope))
 }
 
 /// 頼みが済んだ後の一手。
@@ -191,12 +192,12 @@ pub trait Row {
     /// 引数の組。
     type Args: PortableArgs;
 
-    /// 呼ばれたとき。`wide` なら名前は UTF-16。
+    /// 呼ばれたとき。`encoding` が W なら名前は UTF-16。
     ///
     /// # Errors
     ///
     /// 測っていない旗と予約、触れられない名前。
-    fn begin(state: Fonting<'_>, args: Self::Args, wide: bool) -> Result<Step<Wanted, Next>, Halt>;
+    fn begin(state: Fonting<'_>, args: Self::Args, encoding: Encoding) -> Result<Step<Wanted, Next>, Halt>;
 }
 
 /// `AddFontResourceA`・`AddFontResourceW` (旗の無い登録)。
@@ -218,47 +219,47 @@ pub struct RemovingEx;
 impl Row for Adding {
     type Args = (Va,);
 
-    fn begin(state: Fonting<'_>, (name,): Self::Args, wide: bool) -> Result<Step<Wanted, Next>, Halt> {
-        adding(state, (name, wide), Scope::Public)
+    fn begin(state: Fonting<'_>, (name,): Self::Args, encoding: Encoding) -> Result<Step<Wanted, Next>, Halt> {
+        adding(state, (name, encoding), Scope::Public)
     }
 }
 
 impl Row for AddingEx {
     type Args = (Va, Flags, Reserved);
 
-    fn begin(state: Fonting<'_>, (name, flags, reserved): Self::Args, wide: bool) -> Result<Step<Wanted, Next>, Halt> {
-        adding(state, (name, wide), scope_of(flags, reserved)?)
+    fn begin(state: Fonting<'_>, (name, flags, reserved): Self::Args, encoding: Encoding) -> Result<Step<Wanted, Next>, Halt> {
+        adding(state, (name, encoding), scope_of(flags, reserved)?)
     }
 }
 
 impl Row for Removing {
     type Args = (Va,);
 
-    fn begin(state: Fonting<'_>, (name,): Self::Args, wide: bool) -> Result<Step<Wanted, Next>, Halt> {
-        removing(state, (name, wide), Scope::Public)
+    fn begin(state: Fonting<'_>, (name,): Self::Args, encoding: Encoding) -> Result<Step<Wanted, Next>, Halt> {
+        removing(state, (name, encoding), Scope::Public)
     }
 }
 
 impl Row for RemovingEx {
     type Args = (Va, Flags, Reserved);
 
-    fn begin(state: Fonting<'_>, (name, flags, reserved): Self::Args, wide: bool) -> Result<Step<Wanted, Next>, Halt> {
-        removing(state, (name, wide), scope_of(flags, reserved)?)
+    fn begin(state: Fonting<'_>, (name, flags, reserved): Self::Args, encoding: Encoding) -> Result<Step<Wanted, Next>, Halt> {
+        removing(state, (name, encoding), scope_of(flags, reserved)?)
     }
 }
 
-/// 行 `R` の関数。`WIDE` なら名前は UTF-16。
+/// 行 `R` の関数。`L` なら名前は UTF-16。
 #[derive(Debug)]
-pub struct FontFile<R, const WIDE: bool>(PhantomData<R>);
+pub struct FontFile<R, L>(PhantomData<(R, L)>);
 
-impl<R: Row, const WIDE: bool> Operation for FontFile<R, WIDE> {
+impl<R: Row, L: Letters> Operation for FontFile<R, L> {
     type Args = R::Args;
     type State<'a> = Fonting<'a>;
     type Ask = Wanted;
     type Next = Next;
 
     fn start(state: Fonting<'_>, args: R::Args) -> Result<Step<Wanted, Next>, Halt> {
-        R::begin(state, args, WIDE)
+        R::begin(state, args, L::ENCODING)
     }
 
     fn resume(state: Fonting<'_>, next: Next, got: Got) -> Result<Step<Wanted, Next>, Halt> {
@@ -267,10 +268,10 @@ impl<R: Row, const WIDE: bool> Operation for FontFile<R, WIDE> {
 }
 
 /// `AddFontResourceA`・`AddFontResourceW`。
-pub type Add<const WIDE: bool> = FontFile<Adding, WIDE>;
+pub type Add<L> = FontFile<Adding, L>;
 /// `AddFontResourceExA`・`AddFontResourceExW`。
-pub type AddEx<const WIDE: bool> = FontFile<AddingEx, WIDE>;
+pub type AddEx<L> = FontFile<AddingEx, L>;
 /// `RemoveFontResourceA`・`RemoveFontResourceW`。
-pub type Remove<const WIDE: bool> = FontFile<Removing, WIDE>;
+pub type Remove<L> = FontFile<Removing, L>;
 /// `RemoveFontResourceExA`・`RemoveFontResourceExW`。
-pub type RemoveEx<const WIDE: bool> = FontFile<RemovingEx, WIDE>;
+pub type RemoveEx<L> = FontFile<RemovingEx, L>;

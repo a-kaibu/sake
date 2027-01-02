@@ -24,7 +24,8 @@ use sake_gdi32::surface::{Area, Rgb};
 use sake_geom::{Point, Size};
 use sake_user32_core::look::{self as drawing, Draw, Ink};
 
-pub use sake_user32_core::look::{Align, Along, Label, Mnemonic, Reach, Shown, Slack, arrow_of, caret_area, check_text, middle, mnemonic, nested, progress_length};
+pub use sake_user32_core::drawtext::Align;
+pub use sake_user32_core::look::{Along, Label, Mnemonic, Reach, Shown, Slack, arrow_of, caret_area, check_text, middle, mnemonic, nested, progress_length};
 pub(crate) use sake_user32_core::look::{BOX, FOCUS_INSET, GROUP_TEXT};
 
 use crate::syscolor::rgb;
@@ -123,6 +124,15 @@ pub fn rich_frame(area: Area) -> Vec<Op> {
 #[must_use]
 pub fn progress_ops(size: Size<u32>, length: i64) -> Vec<Op> {
     all(drawing::progress_ops(size, length))
+}
+
+/// 中の Edit の文字の行を塗る並び。
+///
+/// # 契約
+/// - 後: [`sake_user32_core::control::combofit::band_ops`] の並び @test(sake::guests comboshow::the_default_host_matches_windows)
+#[must_use]
+pub fn band_ops(band: sake_user32_core::control::combofit::Band) -> Vec<Op> {
+    all(sake_user32_core::control::combofit::band_ops(band))
 }
 
 /// 大きさ `size` のコントロールの絵の並び。

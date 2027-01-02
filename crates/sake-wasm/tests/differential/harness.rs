@@ -253,13 +253,20 @@ impl sake_meter::Meter for Links {
 }
 
 
+/// ブロックの module の、`run` の本体 (code section の一つ目は次のブロックへ移る関数なので、それより後)。
+pub(super) fn run_bodies(wasm: &[u8]) -> impl Iterator<Item = wasmparser::FunctionBody<'_>> {
+    wasmparser::Parser::new(0).parse_all(wasm).filter_map(|payload| {
+        let wasmparser::Payload::CodeSectionEntry(body) = payload.unwrap() else { return None };
+        Some(body)
+    }).skip(1)
+}
+
 /// Read a generated comparison module, checking literal zero is not passed
 /// to a binary equality and at least one eqz is present.
 pub(super) fn assert_eqz(wasm: &[u8], wide: bool) {
-    use wasmparser::{Operator, Parser, Payload};
+    use wasmparser::Operator;
     let mut saw_eqz = false;
-    for payload in Parser::new(0).parse_all(wasm) {
-        let Payload::CodeSectionEntry(body) = payload.unwrap() else { continue };
+    for body in run_bodies(wasm) {
         let mut reader = body.get_operators_reader().unwrap();
         let mut zero = false;
         while !reader.eof() {

@@ -3,7 +3,7 @@
 use kome::ThreadId;
 use proptest::prelude::*;
 use sake_winapi::encoding::Encoding;
-use sake_winapi::args::{Hwnd, Index};
+use sake_winapi::args::{Hwnd, Index, Ansi};
 use sake_winapi::step::{Operation, Step};
 
 use super::{Facts, GWL_EXSTYLE, GWL_STYLE, GWL_USERDATA, GetLong, View};
@@ -57,7 +57,7 @@ proptest! {
         let held = words.user_data(WINDOW);
         let menus = WindowMenus::default();
         for (index, expected) in [(GWL_STYLE, u64::from(style)), (GWL_EXSTYLE, u64::from(ex_style)), (GWL_USERDATA, held)] {
-            let step = GetLong::<false, true>::start(view(&windows, &words, &menus), (WINDOW, Index(index)));
+            let step = GetLong::<Ansi, true>::start(view(&windows, &words, &menus), (WINDOW, Index(index)));
             let Ok(Step::Done(answer)) = step else { panic!("答える") };
             prop_assert_eq!(u64::from(answer.value) | (u64::from(answer.upper.unwrap_or_default()) << 32), expected);
         }

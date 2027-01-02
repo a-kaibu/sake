@@ -61,8 +61,9 @@ impl Tree {
 
     /// 根からの名前 `path` のものの番号。途中のリンクはたどらない。無ければ `None`。
     pub(crate) fn planted(&self, rules: &Rules, path: &[u8]) -> Answer<Option<NodeId>> {
-        let mut rest = parts(rules, path)?;
-        let mut at = Tree::ROOT;
+        let (top, path) = self.entrance(path);
+        let mut rest = if path.is_empty() { Vec::new() } else { parts(rules, path)? };
+        let mut at = top.node;
         while let Some(Step { part, .. }) = rest.pop() {
             let name = match part {
                 Part::Named(name) => name,

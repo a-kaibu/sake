@@ -1,16 +1,17 @@
 //! EnumDevices・GetDeviceInfo・EnumObjects・GetObjectInfo。並びと中身は [`sake_input_core::dinput::objects`]。
 
+use sake_winapi::encoding::Encoding;
 use sake_input_core::dinput::objects::{self, Enumeration, Filter, Form, Request, Wanted};
 use sake_save::Save;
 use sake_winapi::args::{ComObject, Flags, Param, ValueType};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
-use super::{Desk, Desks, E_POINTER, View, same_face, device, gear, gear_kind, shape};
+use super::{Desk, Desks, E_POINTER, View, encoding_of, device, gear, gear_kind, shape};
 use crate::cases::Dinput8Case;
 use crate::create::error_after_enumeration;
 use crate::device::{DI_OK, DIERR_INVALIDPARAM};
-use crate::object::{Edition, Face, Kind};
+use crate::object::{Edition, Kind};
 use sake_winapi::error::WinError;
 
 /// ホストに頼むこと。
@@ -77,7 +78,7 @@ impl Series {
 /// 呼ばれた装置のポインタ `this` の文字の形と世代。
 fn form<D: Desk>(view: &View<'_, D>, this: u32) -> Result<Form, Halt> {
     let (edition, _) = gear(view.objects, this)?;
-    Ok(Form { classic: edition == Edition::Classic, wide: same_face(view.objects, this) == Face::Wide })
+    Ok(Form { classic: edition == Edition::Classic, encoding: encoding_of(view.objects, this) })
 }
 
 /// 列挙する物の型。
@@ -131,13 +132,13 @@ impl Listed for Devices {
         if callback.get() == 0 {
             return Ok(Step::Done(Answer::new(DIERR_INVALIDPARAM)));
         }
-        let form = Form { classic: edition == Edition::Classic, wide: same_face(view.objects, this.0) == Face::Wide };
+        let form = Form { classic: edition == Edition::Classic, encoding: encoding_of(view.objects, this.0) };
         let listed = match objects::enumerate(Request { kind: kind.0, flags: flags.0 }, form.classic) {
             Enumeration::Invalid => return Ok(Step::Done(Answer::new(DIERR_INVALIDPARAM))),
             Enumeration::Unmeasured => return Err(Halt::Refused(Dinput8Case::OtherEnumeration.into())),
             Enumeration::Devices(listed) => listed,
         };
-        let size = if form.wide { 0x44C } else { 0x244 };
+        let size = form.encoding.pick(0x244, 0x44C);
         let mut blocks = Vec::new();
         for each in listed {
             blocks.push(objects::instance(each, form, size));
@@ -168,11 +169,11 @@ impl Listed for Objects {
             Filter::Nothing => return Ok(Step::Done(Answer::new(DI_OK))),
             Filter::Kinds(kinds) => kinds,
         };
-        let size = if form.wide { 0x240 } else { 0x13C };
+        let size = form.encoding.pick(0x13C, 0x240);
         let mut blocks = Vec::new();
         for object in objects::objects(gear_kind(gear), form.classic) {
             if objects::matches(&object, kinds) {
-                blocks.push(objects::record(&object, form.wide, size));
+                blocks.push(objects::record(&object, form.encoding, size));
             }
         }
         Ok(Series::new(callback, context.0, blocks).step())
@@ -188,14 +189,14 @@ struct Asked {
 
 /// 装置 `this` の構造体を書く先 `out` を確かめ、装置の種類・文字の形・dwSize を読む。`out` が NULL なら E_POINTER、`accepts`
 /// の受け取れない dwSize は DIERR_INVALIDPARAM の答え。
-fn asked<D: Desk>(view: &mut View<'_, D>, this: u32, out: Va, accepts: fn(u32, bool) -> bool) -> Result<Result<Asked, Answer>, Halt> {
+fn asked<D: Desk>(view: &mut View<'_, D>, this: u32, out: Va, accepts: fn(u32, Encoding) -> bool) -> Result<Result<Asked, Answer>, Halt> {
     let (_, held) = gear(view.objects, this)?;
     let form = form(view, this)?;
     if out.get() == 0 {
         return Ok(Err(Answer::new(E_POINTER)));
     }
     let size = u32::from_le_bytes(view.guest.read::<4>(out)?);
-    Ok(if accepts(size, form.wide) { Ok(Asked { gear: gear_kind(held), form, size }) } else { Err(Answer::new(DIERR_INVALIDPARAM)) })
+    Ok(if accepts(size, form.encoding) { Ok(Asked { gear: gear_kind(held), form, size }) } else { Err(Answer::new(DIERR_INVALIDPARAM)) })
 }
 
 /// IDirectInputDevice8::GetDeviceInfo — 装置の DIDEVICEINSTANCE。
@@ -235,6 +236,6 @@ pub fn get_object_info<D: Desk>(mut view: View<'_, D>, (this, out, object, how):
         Ok(found) => found,
         Err(result) => return Ok(Answer::new(result)),
     };
-    view.guest.write(out, &objects::record(&found, form.wide, size))?;
+    view.guest.write(out, &objects::record(&found, form.encoding, size))?;
     Ok(Answer::new(DI_OK))
 }

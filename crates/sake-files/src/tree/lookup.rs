@@ -85,7 +85,7 @@ impl Tree {
                     }
                     Body::Magic(Magic::Namespace(namespace)) => {
                         let node = Spot::built(self.namespace_node(*namespace)?);
-                        return if is_last && !slash { Ok(Found { parent: Spot::ROOT, node: Some(node), last: Last::Here, slash }) } else { Err(Refusal::NotDirectory.into()) };
+                        return if is_last && !slash { Ok(Found { parent: self.root(), node: Some(node), last: Last::Here, slash }) } else { Err(Refusal::NotDirectory.into()) };
                     }
                     Body::Magic(Magic::Guarded) => return Err(Refusal::Denied.into()),
                     Body::Magic(Magic::Unborn) => return Err(Refusal::NoEntry.into()),
@@ -115,7 +115,7 @@ impl Tree {
                             return Err(Refusal::NotDirectory.into());
                         }
                         if let Body::Namespace(_) = self.node(node.node)?.body {
-                            return Ok(Found { parent: Spot::ROOT, node: Some(node), last: Last::Here, slash });
+                            return Ok(Found { parent: self.root(), node: Some(node), last: Last::Here, slash });
                         }
                         let reference = self.opening(description).cloned().ok_or(Failure::Broken("開いたものを引いた名前が無い"))?;
                         return Ok(Found { parent: reference.parent, node: Some(node), last: Last::Opened(reference), slash });

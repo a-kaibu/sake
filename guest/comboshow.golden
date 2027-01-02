@@ -1,0 +1,30 @@
+comboshow: start
+== plain dropdown
+combo font=0x00000000 got=0x00000000 height=0x00000000 weight=0x00000000 face=
+show
+  parent got=0x00000014 lparam=0x00000000
+    view.x=0x00000000 view.y=0x00000000 window.x=0x00000000 window.y=0x00000000 clip.left=0x00000000 clip.top=0x00000000 clip.right=0x00000180 clip.bottom=0x000000a1
+  parent got=0x0000000f lparam=0x00000000
+  combo got=0x0000000f lparam=0x00000000
+  combo got=0x00000014 lparam=0x00000000
+  parent msg=0x00000133 from=combo text=0x00000000 back=0x00ffffff mode=0x00000002
+  combo msg=0x00000133 from=other text=0x00000000 back=0x00ffffff mode=0x00000002
+  parent msg=0x00000133 from=other text=0x00000000 back=0x00ffffff mode=0x00000002
+  combo msg=0x00000133 from=other text=0x0000ff00 back=0x00ff0000 mode=0x00000002
+  parent msg=0x00000133 from=other text=0x0000ff00 back=0x00ff0000 mode=0x00000002
+ hash=0x49366dcc brushed=0x000002ec backed=0x00000a9a texted=0x00000076 left=0x00ff0000 right=0x00ff0000
+== plain dropdown.disabled
+combo font=0x00000000 got=0x00000000 height=0x00000000 weight=0x00000000 face=
+show
+  parent got=0x00000014 lparam=0x00000000
+    view.x=0x00000000 view.y=0x00000000 window.x=0x00000000 window.y=0x00000000 clip.left=0x00000000 clip.top=0x00000000 clip.right=0x00000180 clip.bottom=0x000000a1
+  parent got=0x0000000f lparam=0x00000000
+  combo got=0x0000000f lparam=0x00000000
+  combo got=0x00000014 lparam=0x00000000
+  parent msg=0x00000138 from=combo text=0x00000000 back=0x00ffffff mode=0x00000002
+  combo msg=0x00000138 from=other text=0x00000000 back=0x00ffffff mode=0x00000002
+  parent msg=0x00000138 from=other text=0x00000000 back=0x00ffffff mode=0x00000002
+  combo msg=0x00000138 from=other text=0x006d6d6d back=0x00ff0000 mode=0x00000002
+  parent msg=0x00000138 from=other text=0x006d6d6d back=0x00ff0000 mode=0x00000002
+ hash=0xd0daf207 brushed=0x000002ec backed=0x00000a9a texted=0x00000000 left=0x00ff0000 right=0x00ff0000
+comboshow: end

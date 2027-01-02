@@ -35,12 +35,6 @@ use super::input::WM_WINDOWPOSCHANGED;
 use super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::{Hwnd, Rect, User, Window};
 
-/// SWP_NOSIZE を足した [`MOVE_FLAGS`] (位置だけを変える)。
-pub(super) const SPOT_FLAGS: u32 = MOVE_FLAGS | SWP_NOSIZE;
-/// SWP_NOMOVE を足した [`MOVE_FLAGS`] (大きさだけを変える)。
-pub(super) const SIZE_FLAGS: u32 = MOVE_FLAGS | SWP_NOMOVE;
-/// 位置も大きさも変えない [`SIZE_FLAGS`] (SWP_NOSIZE を足す)。
-pub(super) const STAY_FLAGS: u32 = SIZE_FLAGS | SWP_NOSIZE;
 
 /// 動かした後の、枠の描き直しの領域 (画面の座標) と更新の領域 (クライアントの座標)。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,8 +42,7 @@ pub(super) struct Exposed {
     /// WM_NCPAINT の領域。
     pub frame: Region,
     /// 更新の領域。
-    pub update: Region,
-}
+    pub update: Region}
 
 /// 左上を原点にした、`rect` と同じ大きさの矩形。
 ///
@@ -227,8 +220,7 @@ pub(super) fn carry_shown(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec
 pub(super) fn on_ancestors(user: &User, hwnd: Hwnd, region: Region) -> Region {
     let parent = |hwnd: Hwnd| match user.window(hwnd.0)?.family {
         super::Family::Child { parent, .. } => Some(parent),
-        super::Family::Top | super::Family::Owned { .. } => None,
-    };
+        super::Family::Top | super::Family::Owned { .. } => None};
     let mut left = region;
     let mut above = parent(hwnd);
     while let Some(next) = above {

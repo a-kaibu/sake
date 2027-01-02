@@ -112,9 +112,9 @@ pub(crate) fn add_steps(body: &mut Body, counter: Counter, used: &[Instruction<'
 }
 
 /// ブロックの終わりまで実行して抜けるところ (状態は記憶へ書いた後): 残りの実行量と次の EIP (局所変数
-/// `eip`) で、つなぎの module の `env.chain` ([`crate::chain`]) を末尾呼び出しする。`chain` は欄の印が
+/// `eip`) で、module の中の関数 `chain` ([`crate::chain`]) を末尾呼び出しする。`chain` は欄の印が
 /// 同じ EIP で欄に関数があればその関数へ移り、でなければ Next を返す。`used` はこのブロックが実行した
-/// 命令の数 (i64) を積む。`function` は `env.chain` の関数の番号 ([`Head::chain`])。
+/// 命令の数 (i64) を積む。`function` は `chain` の関数の番号 ([`Head::chain`])。
 #[flux_rs::spec(fn(&mut Body, u32, &[Instruction], u32) -> ())]
 pub(crate) fn chain(body: &mut Body, eip: u32, used: &[Instruction<'static>], function: u32) {
     body.push(Instruction::LocalGet(0));

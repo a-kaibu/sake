@@ -46,6 +46,9 @@ pub struct Polled {
 }
 
 /// ホストとのやり取り一つ。要求とその応答を持つ。
+///
+/// 記録はこれを並べて持つ (体験版の頭の実行で一千万を超え、wasm32 の記憶は 2 GiB まで) ので、道筋や画面の鍵のような大きな中身は
+/// `Box` に置き、一つを [`EVENT_BYTES`] 以内にする。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
     /// [`sake::host::Control::begin`]。
@@ -58,7 +61,7 @@ pub enum Event {
     /// [`sake::host::Storage::open`]。
     Open {
         /// 道筋。
-        path: HostPath,
+        path: Box<HostPath>,
         /// 開き方。
         how: OpenHow,
         /// 応答。
@@ -67,7 +70,7 @@ pub enum Event {
     /// [`sake::host::Storage::change`]。
     Change {
         /// 道筋。
-        path: HostPath,
+        path: Box<HostPath>,
         /// 変更。
         change: Change,
         /// 応答。
@@ -76,9 +79,9 @@ pub enum Event {
     /// [`sake::host::Storage::relocate`]。
     Relocate {
         /// 元の道筋。
-        from: HostPath,
+        from: Box<HostPath>,
         /// 先の道筋。
-        to: HostPath,
+        to: Box<HostPath>,
         /// 移すか写すか。
         how: Relocation,
         /// 応答。
@@ -87,23 +90,23 @@ pub enum Event {
     /// [`sake::host::Namespace::link`]。
     Link {
         /// 元の道筋。
-        existing: HostPath,
+        existing: Box<HostPath>,
         /// 足す名前の道筋。
-        name: HostPath,
+        name: Box<HostPath>,
         /// 応答。
         result: Result<(), StorageError>,
     },
     /// [`sake::host::Namespace::identify`]。
     Identify {
         /// 道筋。
-        path: HostPath,
+        path: Box<HostPath>,
         /// 応答。
         result: Result<Option<FileIdentity>, StorageError>,
     },
     /// [`sake::host::Storage::list`]。
     List {
         /// 道筋。
-        path: HostPath,
+        path: Box<HostPath>,
         /// 応答。
         result: Result<Vec<Listed>, StorageError>,
     },
@@ -117,7 +120,7 @@ pub enum Event {
         /// 転送。
         ticket: TicketKey,
         /// 内容。
-        transfer: Transfer,
+        transfer: Box<Transfer>,
         /// 時刻。
         now: Instant,
     },
@@ -133,7 +136,7 @@ pub enum Event {
         /// 時刻。
         now: Instant,
         /// 応答。
-        finished: Option<Polled>,
+        finished: Option<Box<Polled>>,
     },
     /// [`sake::host::Storage::next_ready`]。
     NextReady {
@@ -187,11 +190,16 @@ pub enum Event {
         result: Result<Written, StorageError>,
     },
     /// [`sake::host::Screen::frame`]。
-    Frame(FrameKey),
+    Frame(Box<FrameKey>),
     /// 見せた枠。
-    Border(FrameKey),
+    Border(Box<FrameKey>),
     /// [`sake::host::Speaker::sound`]。
-    Sound(SoundKey),
+    Sound(Box<SoundKey>),
     /// [`sake::host::Browser::page`]。
-    Page(PageKey),
+    Page(Box<PageKey>),
 }
+
+/// [`Event`] 一つの大きさの上限 (バイト)。
+pub const EVENT_BYTES: usize = 48;
+
+const _: () = assert!(size_of::<Event>() <= EVENT_BYTES);

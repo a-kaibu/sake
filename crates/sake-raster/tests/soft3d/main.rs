@@ -6,10 +6,10 @@
 
 use sake_raster::geom::{Point, Size};
 use proptest::prelude::*;
-use sake_raster::fixed3d::Compare;
+use sake_raster::fixed3d::{Compare, Source};
 use sake_raster::soft3d::clip::small_f32;
 use sake_raster::soft3d::level::{Cover, Ladder};
-use sake_raster::soft3d::light::{Bare, Camera, Light, Material, Rig, Source, Sources};
+use sake_raster::soft3d::light::{Bare, Camera, Light, Material, Rig, Sources};
 use sake_raster::soft3d::output::{AlphaTest, Blend, Deep, Depth, Factor, clear_raw};
 use sake_raster::soft3d::near::Scale;
 use sake_raster::soft3d::paint::{Fill, Pipe, Shading, rasterize_line, rasterize_point, rasterize_polygon};

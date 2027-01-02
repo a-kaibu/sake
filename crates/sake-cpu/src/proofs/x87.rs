@@ -60,7 +60,7 @@ pub(super) fn f80_conversions_never_panic() {
     let value = any_f80();
     let rounding = any_rounding();
     let _ = value.round_int(rounding);
-    let _ = value.compare(any_f80(), kani::any());
+    let _ = value.compare(any_f80(), crate::QuietNan::raises_if(kani::any()));
     let _ = value.to_f32_bits(rounding);
     let _ = value.to_f64_bits(rounding);
     for integer in [crate::f80::Integer::I16, crate::f80::Integer::I32, crate::f80::Integer::I64] {

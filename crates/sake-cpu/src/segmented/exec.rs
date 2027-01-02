@@ -1,5 +1,6 @@
 //! セグメントのあるコードの参照実行器: 命令を一つずつ、[`World`] を通して実行する。
 
+use sake_isa::Access;
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::decode::DecodeError;
@@ -10,7 +11,7 @@ use crate::state::{Flags, Masked, Reg, RegRef, Regs, Width};
 use crate::{alu, exec};
 
 use super::inst::{FarTarget, Port, SegInst, SegOp};
-use super::{Exception, Mode, Reach, SegCpu, SegReg, Segments, Touch, World};
+use super::{Exception, Mode, Reach, SegCpu, SegReg, Segments, World};
 
 /// 実行が止まった理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

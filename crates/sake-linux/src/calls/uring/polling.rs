@@ -70,7 +70,7 @@ pub(super) fn unwatch<S: Store>(disk: &mut Disk<S>, number: u64, poll: &Poll) {
 impl Rings {
     /// 待っている時間切れか要求があるか。
     pub(crate) fn waiting(&self) -> bool {
-        self.instances().any(|(_, instance)| !instance.timers.is_empty() || !instance.polls.is_empty() || !instance.ready.is_empty())
+        self.instances().any(|(_, instance)| !instance.timers.is_empty() || !instance.polls.is_empty() || !instance.ready.is_empty() || !instance.held.is_empty())
     }
 
     /// 輪の時間切れが次に答えを置く時刻。輪の記述子を `poll` や epoll で待つ者は、この時刻に起こされうる。

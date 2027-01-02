@@ -1,4 +1,4 @@
-//! `mount` と `umount2`。
+//! `mount` と `umount2` と `pivot_root`。
 
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
@@ -89,6 +89,20 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     fn bind_over(&mut self, source: Option<&[u8]>, target: &[u8], recursion: Recursion) -> Result<u64, Failure> {
         let source = source.filter(|source| !source.is_empty()).ok_or(Errno::Invalid)?;
         self.disk.files.bind_mount(Path::here(source), Path::here(target), recursion).map_err(failure)?;
+        Ok(0)
+    }
+
+    /// `pivot_root(2)`。引数は順に、新しい根、今の根を移す先。
+    ///
+    /// # 契約
+    /// - 拒む: 権限が無ければ EPERM (名前より先。版 6.8)、名前が引けなければその理由、他は [`sake_files::Files::pivot_root`] の通り
+    /// - 後: 名前空間の根が替わる @test(namespaces_look_like_linux)
+    pub(super) fn pivot_root(&mut self, new: u64, old: u64) -> Result<u64, Failure> {
+        self.may_mount()?;
+        let new = self.name_at(new)?;
+        self.disk.files.stat(Path::here(&new), Links::Follow).map_err(failure)?;
+        let old = self.name_at(old)?;
+        self.disk.files.pivot_root(Path::here(&new), Path::here(&old)).map_err(failure)?;
         Ok(0)
     }
 

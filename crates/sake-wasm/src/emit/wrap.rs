@@ -8,9 +8,9 @@ use crate::head::Head;
 /// の後に足して module を作る。
 ///
 /// # 契約
-/// - 後: 頭 `head` の後に、関数 `run` (局所変数は i64 を一つと i32 を `i32_locals` 個、本体 `body`) の code section を足した module @test(a_block_module_is_the_head_and_a_code_section_like_wasm_encoder)
+/// - 後: 頭 `head` の後に、頭の関数 `chain` と関数 `run` (局所変数は i64 を一つと i32 を `i32_locals` 個、本体 `body`) の code section を足した module @test(a_block_module_is_the_head_and_a_code_section_like_wasm_encoder)
 pub(crate) fn wrap(head: &Head, body: &Body, i32_locals: u32) -> Vec<u8> {
-    wrap_with(head.bytes(), body, i32_locals, false, (0, 0), (0, 0))
+    wrap_with((head.bytes(), head.follow()), body, i32_locals, false, (0, 0), (0, 0))
 }
 
 /// [`wrap`] と同じ。`floats` なら i32 の局所変数の後に f64 を [`FLOAT_LOCALS`] 個、f32 を [`FLOAT_LOCALS`] 個置く
@@ -19,7 +19,7 @@ pub(crate) fn wrap(head: &Head, body: &Body, i32_locals: u32) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: wrap と同じ module。`floats` なら i32 の局所変数の後に f64 と f32 を FLOAT_LOCALS 個ずつ、その後に i64 を halves 個、v128 を vectors 個、i64 を wides 個、f64 を reals 個宣言する @test(optimized_blocks_run_the_same_as_the_reference)
-pub(crate) fn wrap_with(head: &[u8], body: &Body, i32_locals: u32, floats: bool, (halves, vectors): (u32, u32), (wides, reals): (u32, u32)) -> Vec<u8> {
+pub(crate) fn wrap_with((head, follow): (&[u8], &[u8]), body: &Body, i32_locals: u32, floats: bool, (halves, vectors): (u32, u32), (wides, reals): (u32, u32)) -> Vec<u8> {
     let compact = body.compact_i32_locals(i32_locals);
     let (code, i32_locals) = compact.as_ref().map(|(bytes, count)| (bytes.as_ref(), *count)).absent(Absent::Declined, (body.bytes(), i32_locals));
     let code_len = u64::clamped(code.len());
@@ -30,13 +30,15 @@ pub(crate) fn wrap_with(head: &[u8], body: &Body, i32_locals: u32, floats: bool,
     let group_len = |count: u32| if count > 0 { unsigned_len(u64::from(count)).saturating_add(1) } else { 0 };
     let locals_len = 4u64.saturating_add(unsigned_len(u64::from(i32_locals))).saturating_add(float_len).saturating_add(group_len(halves)).saturating_add(group_len(vectors)).saturating_add(group_len(wides)).saturating_add(group_len(reals));
     let function_len = locals_len.saturating_add(code_len);
-    let section_len = 1u64.saturating_add(unsigned_len(function_len)).saturating_add(function_len);
+    let section_len = 1u64.saturating_add(u64::clamped(follow.len())).saturating_add(unsigned_len(function_len)).saturating_add(function_len);
     let total = u64::clamped(head.len()).saturating_add(6).saturating_add(section_len);
     let mut module = Vec::with_capacity(usize::clamped(total));
     module.extend_from_slice(head);
     module.push(CODE_SECTION);
     unsigned(&mut module, section_len);
-    unsigned(&mut module, 1);
+    // 関数は `chain` と `run` の二つ。
+    unsigned(&mut module, 2);
+    module.extend_from_slice(follow);
     unsigned(&mut module, function_len);
     unsigned(&mut module, groups);
     unsigned(&mut module, 1);

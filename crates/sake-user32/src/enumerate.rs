@@ -19,6 +19,7 @@
 //!
 //! 測っていない使い方は `Unsupported`。
 
+use sake_winapi::args::{Ansi, Wide};
 use sake_user32_core::windowthread::GetWindowThreadProcessId;
 use sake::win::ctx::Ctx;
 use crate::User;
@@ -37,10 +38,10 @@ use owner::threads;
 pub static APIS: [Api; 8] = [
     row!(User32, "EnumWindows", narrow step(walking) enumwindows::EnumWindows, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "EnumThreadWindows", narrow step(walking) enumwindows::EnumThreadWindows, crate::frame::FirstUse::UNMEASURED),
-    row!(User32, "FindWindowA", pure(finding) findwindow::find_window::<false>, crate::frame::FirstUse::CALLED),
-    row!(User32, "FindWindowW", pure(finding) findwindow::find_window::<true>),
-    row!(User32, "FindWindowExA", narrow pure(finding) findwindow::find_window_ex::<false>, crate::frame::FirstUse::UNMEASURED),
-    row!(User32, "FindWindowExW", narrow pure(finding) findwindow::find_window_ex::<true>, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "FindWindowA", pure(finding) findwindow::find_window::<Ansi>, crate::frame::FirstUse::CALLED),
+    row!(User32, "FindWindowW", pure(finding) findwindow::find_window::<Wide>),
+    row!(User32, "FindWindowExA", narrow pure(finding) findwindow::find_window_ex::<Ansi>, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "FindWindowExW", narrow pure(finding) findwindow::find_window_ex::<Wide>, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "GetWindowThreadProcessId", step(threads) GetWindowThreadProcessId),
     row!(User32, "IsWindow", pure(crate::place::states::window_state) sake_user32_core::windowstate::is_window),
 ];

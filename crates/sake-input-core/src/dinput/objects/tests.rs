@@ -1,5 +1,6 @@
 //! 装置の部品の番号の試験。
 
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 
 use crate::dinput::guids::Instance;
@@ -29,21 +30,21 @@ proptest! {
 
     /// 書く中身は dwSize の長さで、dwSize で始まる。
     #[test]
-    fn records_have_their_size(size in 4_u32..0x500, wide: bool, classic: bool) {
+    fn records_have_their_size(size in 4_u32..0x500, encoding in prop_oneof![Just(Encoding::Ansi), Just(Encoding::Wide)], classic: bool) {
         let listed = Listed { gear: Kind::Mouse, instance: Instance::Emulated };
-        let bytes = instance(listed, Form { classic, wide }, size);
+        let bytes = instance(listed, Form { classic, encoding }, size);
         prop_assert_eq!(bytes.len(), sake_num::host_len(size));
         prop_assert_eq!(bytes.get(..4), Some(&size.to_le_bytes()[..]));
         for object in objects(Kind::Mouse, classic) {
-            prop_assert_eq!(record(&object, wide, size).len(), sake_num::host_len(size));
+            prop_assert_eq!(record(&object, encoding, size).len(), sake_num::host_len(size));
         }
     }
 
     /// W の構造体は、名前二つ (260 文字ずつ) が 1 文字に 1 バイト増えた分だけ A の構造体より大きい。
     #[test]
     fn wide_records_hold_wider_names(size in prop_oneof![prop::sample::select(vec![0x230_u32, 0x244, 0x438, 0x44C]), 0x200_u32..0x480, any::<u32>()]) {
-        prop_assert_eq!(instance_size(size, false), size == 0x230 || size == 0x244);
-        prop_assert_eq!(instance_size(size, true), size.checked_sub(520).is_some_and(|narrow| instance_size(narrow, false)));
+        prop_assert_eq!(instance_size(size, Encoding::Ansi), size == 0x230 || size == 0x244);
+        prop_assert_eq!(instance_size(size, Encoding::Wide), size.checked_sub(520).is_some_and(|narrow| instance_size(narrow, Encoding::Ansi)));
     }
 
     /// 種類の欄に当たるオブジェクトだけを選ぶ。

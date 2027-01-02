@@ -14,6 +14,7 @@ pub mod checksum;
 pub mod digest;
 mod header;
 pub mod image;
+pub mod modules;
 pub mod nt_header;
 pub mod pdb;
 mod opened;

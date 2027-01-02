@@ -1,10 +1,11 @@
 //! IDirectInput と装置の方法。ゲストのメモリと DirectInput の状態を借り、user32 の入力の状態は [`Desk`] を通して読む。
 
+use sake_winapi::encoding::Encoding;
 use kome::ObjectId;
 use sake_input_core::dinput::custom::{self, Custom};
 use sake_input_core::dinput::edition::Api as Abi;
 use sake_input_core::dinput::layout::Layout;
-use sake_input_core::dinput::queue::{Buffer, Feed, Read, Shape, Taking};
+use sake_input_core::dinput::queue::{Buffer, Feed, Listener, Read, Shape, Taking};
 use sake_user32_core::pointer::Travel;
 use sake_winapi::args::{Handle, Hwnd};
 use sake_winapi::error::WinError;
@@ -71,17 +72,6 @@ pub struct Listening {
     pub event: Option<ObjectId>,
     /// 排他の取得か (その装置の入力を普通のメッセージにしない)。
     pub exclusive: bool,
-}
-
-/// 出来事の行き先が受ける装置。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Listener {
-    /// キーボード。
-    Keyboard,
-    /// dinput.dll のマウス。
-    ClassicMouse,
-    /// dinput8.dll のマウス。
-    Mouse,
 }
 
 /// user32 の入力の状態。
@@ -208,11 +198,11 @@ const fn done() -> Answer {
     Answer::new(DI_OK)
 }
 
-/// ポインタ `this` の文字の面 (W でなければ A)。
+/// ポインタ `this` のインターフェイスの文字種 (W でなければ A)。
 ///
 /// # 契約
 /// - 後: `this` が W の面のポインタなら W、他は A @test(an_interface_is_one_pointer_per_face)
 #[must_use]
-pub fn same_face(objects: &Objects, this: u32) -> Face {
-    if objects.face(this, Face::Wide) == Some(this) { Face::Wide } else { Face::Ansi }
+pub fn encoding_of(objects: &Objects, this: u32) -> Encoding {
+    if objects.face(this, Face::Wide) == Some(this) { Encoding::Wide } else { Encoding::Ansi }
 }

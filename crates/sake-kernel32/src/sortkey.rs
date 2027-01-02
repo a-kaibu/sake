@@ -2,7 +2,6 @@
 
 use std::cmp::Ordering;
 
-use sake_kernel32_core::compare::page;
 use sake_kernel32_core::sortkey::{Pair, Rules, compare_keys};
 
 use sake::run::CodePage;
@@ -17,5 +16,5 @@ pub fn text_order(first: &[u8], second: &[u8], code_page: CodePage) -> Option<Or
     if first == second {
         return Some(Ordering::Equal);
     }
-    compare_keys(Pair { first, second }, Rules { ignore_case: true, string_sort: false, numbers: false, ignore_symbols: false, code_page: page(code_page) })
+    compare_keys(Pair { first, second }, Rules { ignore_case: true, string_sort: false, numbers: false, ignore_symbols: false, code_page })
 }

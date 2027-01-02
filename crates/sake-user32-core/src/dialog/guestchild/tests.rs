@@ -1,3 +1,4 @@
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
 
@@ -16,9 +17,9 @@ proptest! {
     #[test]
     fn a_text_ends_with_its_terminator(text in "[a-z]{0,8}") {
         let units: Vec<u16> = text.encode_utf16().collect();
-        let narrow = terminated(&units, false, CodePage::Western)?;
+        let narrow = terminated(&units, Encoding::Ansi, CodePage::Western)?;
         prop_assert_eq!(narrow, [text.as_bytes(), &[0]].concat());
-        let wide = terminated(&units, true, CodePage::Western)?;
+        let wide = terminated(&units, Encoding::Wide, CodePage::Western)?;
         prop_assert_eq!(wide.len(), units.len().saturating_add(1).saturating_mul(2));
     }
 

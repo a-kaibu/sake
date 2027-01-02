@@ -1,5 +1,6 @@
 //! ファイルのフォントの関数の表と、その頼み ([`Wanted`]) の運び方。名前を読んで開き、全体を読み終えるまで待つ。
 
+use sake_winapi::args::{Ansi, Wide};
 use std::fmt::Debug;
 
 use sake::end::End;
@@ -21,14 +22,14 @@ use crate::Gdi;
 
 /// ファイルのフォントの関数。
 pub static APIS: [Api; 8] = [
-    api!(Gdi32, "AddFontResourceA", narrow step(fonting) Add<false>),
-    api!(Gdi32, "AddFontResourceW", narrow step(fonting) Add<true>),
-    api!(Gdi32, "RemoveFontResourceA", narrow step(fonting) Remove<false>),
-    api!(Gdi32, "RemoveFontResourceW", narrow step(fonting) Remove<true>),
-    api!(Gdi32, "AddFontResourceExA", narrow step(fonting) AddEx<false>),
-    api!(Gdi32, "AddFontResourceExW", narrow step(fonting) AddEx<true>),
-    api!(Gdi32, "RemoveFontResourceExA", narrow step(fonting) RemoveEx<false>),
-    api!(Gdi32, "RemoveFontResourceExW", narrow step(fonting) RemoveEx<true>),
+    api!(Gdi32, "AddFontResourceA", narrow step(fonting) Add<Ansi>),
+    api!(Gdi32, "AddFontResourceW", narrow step(fonting) Add<Wide>),
+    api!(Gdi32, "RemoveFontResourceA", narrow step(fonting) Remove<Ansi>),
+    api!(Gdi32, "RemoveFontResourceW", narrow step(fonting) Remove<Wide>),
+    api!(Gdi32, "AddFontResourceExA", narrow step(fonting) AddEx<Ansi>),
+    api!(Gdi32, "AddFontResourceExW", narrow step(fonting) AddEx<Wide>),
+    api!(Gdi32, "RemoveFontResourceExA", narrow step(fonting) RemoveEx<Ansi>),
+    api!(Gdi32, "RemoveFontResourceExW", narrow step(fonting) RemoveEx<Wide>),
 ];
 
 /// ファイルのフォントの関数の借りる状態。
@@ -52,20 +53,20 @@ pub(crate) struct Reading {
 }
 
 /// 名前の引数の道筋。読めない名前は呼び出し元の例外の答えを `Err` で返す。
-fn located(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (name, wide): (u32, bool)) -> Result<Result<sake::host::HostPath, Reply>, End> {
-    font_path(ctx, api, name, if wide { Encoding::Wide } else { Encoding::Ansi })
+fn located(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (name, encoding): (u32, Encoding)) -> Result<Result<sake::host::HostPath, Reply>, End> {
+    font_path(ctx, api, name, encoding)
 }
 
 impl Carry<Gdi> for Wanted {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Gdi>, keep: Keep<N>) -> Result<Carried<Got, N>, End> {
         let api = keep.api();
         let got = match self {
-            Wanted::Locate { name, wide } => match located(ctx, api, (name.get(), wide))? {
+            Wanted::Locate { name, encoding } => match located(ctx, api, (name.get(), encoding))? {
                 Ok(path) => Got::Located(path.folded()),
                 Err(reply) => return Ok(Carried::Later(reply)),
             },
-            Wanted::Open { name, wide } => {
-                let path = match located(ctx, api, (name.get(), wide))? {
+            Wanted::Open { name, encoding } => {
+                let path = match located(ctx, api, (name.get(), encoding))? {
                     Ok(path) => path,
                     Err(reply) => return Ok(Carried::Later(reply)),
                 };
