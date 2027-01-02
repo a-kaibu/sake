@@ -8,7 +8,7 @@ use sake_winapi::step::Operation;
 use super::messages::{
     ID_PSREBOOTSYSTEM, ID_PSRESTARTWINDOWS, IDCANCEL, IDHELP, IDOK, PSBTN_APPLYNOW, PSBTN_BACK, PSBTN_CANCEL, PSBTN_FINISH, PSBTN_NEXT, PSBTN_OK, PSM_SETWIZBUTTONS, PSM_ADDPAGE, PSM_APPLY, PSM_INSERTPAGE, PSM_REMOVEPAGE, PSM_CANCELTOCLOSE, PSM_CHANGED, PSM_GETTABCONTROL, PSM_QUERYSIBLINGS, PSM_REBOOTSYSTEM, PSM_RESTARTWINDOWS, PSM_SETCURSELID, PSM_SETFINISHTEXTA, PSM_SETFINISHTEXTW, PSM_SETTITLEA, PSM_SETTITLEW, PSM_UNCHANGED, PSM_FIRST, PSM_GETCURRENTPAGEHWND, PSM_HWNDTOINDEX, PSM_ISDIALOGMESSAGE, PSM_LAST, PSM_PRESSBUTTON, PSM_SETCURSEL, WM_ACTIVATE, WM_CLOSE, WM_COMMAND, WM_DESTROY, WM_ERASEBKGND, WM_INITDIALOG, WM_NCDESTROY, WM_PAINT,
 };
-use super::{Export, Next, Procedure, Request, Sheet, Sheets, Told, activation, apply, call, closing, done, gathering, modeless, open_of, opening, icon, pagelist, placing, posted, premature, refused, stepping, switching, tabicon, words};
+use super::{Export, Next, Procedure, Request, Sheet, Sheets, Told, activation, apply, call, closing, done, gathering, modeless, open_of, opening, icon, discard, pagelist, placing, posted, premature, refused, stepping, switching, tabicon, words};
 use crate::cases::Comctl32Case;
 use crate::sheet::wizard::{BACK_ID, FINISH_ID, NEXT_ID};
 
@@ -29,7 +29,7 @@ impl Operation for SheetProc {
                 let [instance, caption, callback, page, list, pages, wide, start, larger, apply, owned, templates, resources, parent, options, help, icon] = words::<17>(&mut state.guest, pointer)?;
                 // 閉じた後にシートを引けるように、欄の始め (読み終えた hInstance) にウィンドウを置く。
                 state.guest.write(Va::new(pointer), &hwnd.to_le_bytes()).map_err(|_| refused(Comctl32Case::OutOfHeap))?;
-                let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide: wide != 0, apply: apply != 0, owned, templates, resources: resources != 0, parent, options, help: help != 0, icon, images: 0 };
+                let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide: wide != 0, apply: apply != 0, owned, templates, resources: resources != 0, parent, options, help: help != 0, icon, images: 0, dropped: None };
                 icon::set(&mut state, sheet, hwnd)
             }
             // 開いているシートの覚えは、閉じた後にページを解き終えてから捨てる。
@@ -128,6 +128,7 @@ pub(super) fn resumed(mut state: Sheets<'_>, next: Next, reply: Told) -> Procedu
         Next::Premature(stage) => premature::resumed(&mut state, stage, reply),
         Next::Posted(stage) => posted::resumed(&state, stage, reply),
         Next::Pages(stage) => pagelist::resumed(&mut state, stage, reply),
+        Next::Discard(stage) => discard::resumed(&mut state, stage, reply),
         Next::Icon(stage) => icon::resumed(&mut state, stage, reply),
         Next::PageIcon(stage) => tabicon::resumed(stage, reply),
         Next::Modeless(stage) => modeless::resumed(stage, reply),

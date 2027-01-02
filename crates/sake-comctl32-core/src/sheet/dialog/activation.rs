@@ -162,7 +162,7 @@ fn redirected(state: &mut Sheets<'_>, frame: Frame, answer: u32) -> Result<Optio
         After::Opening => (0, Direction::Forward),
         After::Switching { closing, answer } => (position(closing.page)?, match answer {
             Asked::Back => Direction::Back,
-            Asked::Next | Asked::Selection | Asked::Removal { .. } => Direction::Forward,
+            Asked::Next | Asked::Selection | Asked::Missing | Asked::Removal { .. } => Direction::Forward,
         }),
         After::Applying { .. } => (position(frame.page)?, Direction::Forward),
     };

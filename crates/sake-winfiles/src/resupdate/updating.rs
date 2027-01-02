@@ -11,7 +11,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
 use super::{Held, Updating, locked};
-use crate::path::{PathError, decode};
+use crate::path::decode;
 
 /// 資源の名前の最も長い文字の数 (ディレクトリの文字列の長さは 16 ビット)。
 const NAME_LIMIT: usize = 0xFFFF;
@@ -86,14 +86,6 @@ fn update(state: &mut dyn Updating, encoding: Encoding, (handle, kind, name, lan
     Ok(Answer::fail(WinError::SUCCESS, 1))
 }
 
-/// 名前を文字にできない訳。
-fn unnamed(error: PathError) -> Halt {
-    match error {
-        PathError::Unsupported(case) => Halt::Refused(case.into()),
-        PathError::Guest(_) => Halt::Refused(Kernel32Case::PathWithoutName.into()),
-    }
-}
-
 /// 種類と名前を順に読む。
 fn keys(state: &mut dyn Updating, encoding: Encoding, [kind, name]: [Va; 2]) -> Result<[Key; 2], Halt> {
     let kind = key(state, encoding, kind)?;
@@ -111,7 +103,7 @@ fn key(state: &mut dyn Updating, encoding: Encoding, given: Va) -> Result<Key, H
         Encoding::Ansi => {
             let text = state.guest().c_string(given, limit)?.ok_or_else(too_long)?;
             let page = state.name_page();
-            decode(&text, page).map_err(unnamed)?
+            decode(&text, page).map_err(|error| error.stop(Kernel32Case::PathWithoutName))?
         }
         Encoding::Wide => state.guest().wide_string(given, limit)?.ok_or_else(too_long)?,
     };

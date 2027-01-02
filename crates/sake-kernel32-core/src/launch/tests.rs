@@ -1,8 +1,10 @@
 use proptest::prelude::*;
 use sake_mem::guest::Va;
-use sake_winapi::portable::{ProcessInformationOut, ShellExecuteAt};
+use sake_winapi::alloc::SoleHeap;
+use sake_winapi::portable::{Portable as _, ProcessInformationOut, ShellExecuteAt};
 use sake_winapi::word::Word;
 
+use super::shell::Outcome;
 use super::{Answer, Given, Handover, exe_names, handover_of, startup_size, with_extension};
 
 /// 測った形の STARTUPINFO を組み立てる。
@@ -78,5 +80,27 @@ proptest! {
             prop_assert!(stem.is_some());
             prop_assert_eq!(stem, wide.api().strip_suffix('W'));
         }
+    }
+}
+
+proptest! {
+    #[test]
+    fn the_outcome_is_written_in_the_width_of_the_structure(wide in any::<bool>(), handle in any::<u32>(), denied in any::<bool>()) {
+        let (info, instance, process, size) = if wide { (ShellExecuteAt::from_slot(0x1000, Word::Wide).unwrap(), 56, 104, 112) } else { (ShellExecuteAt::narrow(Va::new(0x1000)), 32, 56, 60) };
+        let outcome = if denied { Outcome::Denied } else { Outcome::Started(handle) };
+        let mut heap = SoleHeap::new();
+        let mut expected = vec![0xCC_u8; size];
+        heap.guest().write(info.at(), &expected)?;
+        outcome.write(&mut heap.guest(), info)?;
+        let mut put = |at: usize, value: u32| {
+            let bytes = u64::from(value).to_le_bytes();
+            let field = &bytes[..if wide { 8 } else { 4 }];
+            expected[at..][..field.len()].copy_from_slice(field);
+        };
+        put(instance, outcome.instance());
+        if !denied {
+            put(process, handle);
+        }
+        prop_assert_eq!(heap.guest().read_vec(info.at(), size)?, expected);
     }
 }

@@ -15,7 +15,9 @@
 
 use std::ops::Range;
 
+use sake_core::end::Broken;
 use sake_num::{Absent, OrAbsent as _};
+use sake_winapi::step::Halt;
 
 use crate::cases::Kernel32Case;
 use crate::codepage::{CodePage, ansi, wide};
@@ -89,18 +91,18 @@ pub fn substituted<T: Copy + PartialEq + From<u8>>(source: &[T], value: impl Fn(
     Ok(Ok(Expanded { text: out, values, kept }))
 }
 
-/// 環境 `environment` で UTF-16 の `units` の `%名前%` を展開する。既定の ANSI コードページで変換できない文字があれば
-/// `Ok(Err)`。
+/// 環境 `environment` で UTF-16 の `units` の `%名前%` を展開する。
 ///
 /// # 契約
-/// - 拒む: [`expanded`] の拒むもの
 /// - 後: ANSI のバイトにして [`expanded`] し、UTF-16 に戻す @test(units_expand_like_bytes)
-pub fn expanded_units(environment: &Environment, units: &[u16], code_page: CodePage) -> Result<Result<Vec<u16>, Kernel32Case>, &'static str> {
-    let Some(source) = ansi(units, code_page) else { return Ok(Err(Kernel32Case::ExpandUntranslatable)) };
-    Ok(match expanded(environment, &source, code_page)? {
-        Ok(text) => wide(&text, code_page).ok_or(Kernel32Case::ExpandUntranslatable),
-        Err(case) => Err(case),
-    })
+///
+/// # Errors
+/// [`expanded`] の拒むものと、既定の ANSI コードページで変換できない文字。
+pub fn expanded_units(environment: &Environment, units: &[u16], code_page: CodePage) -> Result<Vec<u16>, Halt> {
+    let refused = |case: Kernel32Case| Halt::Refused(case.into());
+    let source = ansi(units, code_page).ok_or_else(|| refused(Kernel32Case::ExpandUntranslatable))?;
+    let text = expanded(environment, &source, code_page).map_err(|what| Halt::Broken(Broken::State(what)))?.map_err(refused)?;
+    wide(&text, code_page).ok_or_else(|| refused(Kernel32Case::ExpandUntranslatable))
 }
 
 #[cfg(test)]

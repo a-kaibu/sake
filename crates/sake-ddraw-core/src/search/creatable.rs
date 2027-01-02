@@ -122,6 +122,6 @@ impl Creatable {
         let placed = plan.body != Body::Screen && !made.is(DDSCAPS_VIDEOMEMORY);
         let pitch = if placed { described.pitch } else { 0 };
         let kept = Kept { flags: desc.flags, format_size: desc.format.size }.searched();
-        Ok(Some(SurfaceDesc { size: form.size(), flags: described.flags | kept, pitch, ..described }.bytes_of(form)))
+        Ok(Some(SurfaceDesc { size: form.size(), flags: described.flags | kept, pitch, ..described }.bytes_of(form).to_vec()))
     }
 }

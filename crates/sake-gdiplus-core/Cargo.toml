@@ -31,6 +31,7 @@ libm.workspace = true
 sake-tablegen.workspace = true
 
 [dev-dependencies]
+sake-raster.workspace = true
 sake-host.workspace = true
 proptest.workspace = true
 sake-testkit.workspace = true
