@@ -11,7 +11,7 @@ mod proofs;
 mod tests;
 
 use sake_host::HostPath;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_text::Wtf8;
 use sake_winapi::args::{Reserved, TextIn, Wide};
 use sake_winapi::error::WinError;
@@ -102,6 +102,6 @@ pub fn sfc_is_file_protected(state: Protection<'_>, (server, name): (Reserved, T
     if server.0 != 0 {
         return Err(Halt::Refused(SfcCase::RemoteServer.into()));
     }
-    let Ok((path, _)) = read_path(state.names, name.va(), Chars::Wide)? else { return Err(Halt::Refused(SfcCase::InvalidProtectedName.into())) };
+    let Ok((path, _)) = read_path(state.names, name.va(), Encoding::Wide)? else { return Err(Halt::Refused(SfcCase::InvalidProtectedName.into())) };
     protected(place(&path, state.system)).map_err(|case| Halt::Refused(case.into()))
 }

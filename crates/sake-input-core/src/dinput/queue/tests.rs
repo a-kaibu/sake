@@ -1,3 +1,4 @@
+use super::Taking;
 use proptest::prelude::*;
 
 use super::{Arrival, Buffer, Feed, Item, Shape, Source, Stamp};
@@ -13,7 +14,7 @@ fn feed(layout: Layout, size: u32, absolute: bool) -> Feed {
 }
 
 fn data(feed: &mut Feed) -> Vec<(u32, u32)> {
-    feed.buffer_mut().read(u32::MAX, false).items.iter().map(|item| (item.offset, item.data)).collect()
+    feed.buffer_mut().read(Taking { want: u32::MAX, peek: false }).items.iter().map(|item| (item.offset, item.data)).collect()
 }
 
 proptest! {
@@ -22,7 +23,7 @@ proptest! {
     fn the_buffer_keeps_the_newest(size in 0_u32..12, count in 0_u32..24) {
         let mut buffer = Buffer::new(size);
         (0..count).for_each(|number| buffer.push(item(number)));
-        let read = buffer.read(u32::MAX, false);
+        let read = buffer.read(Taking { want: u32::MAX, peek: false });
         let kept = count.min(size.saturating_sub(1));
         prop_assert_eq!(read.items, (count.saturating_sub(kept)..count).map(item).collect::<Vec<_>>());
         prop_assert_eq!(read.overflowed, size != 0 && count > kept);
@@ -33,8 +34,8 @@ proptest! {
     fn reading_clears_the_overflow_once(size in 1_u32..12, count in 0_u32..24, want in 0_u32..24, peek: bool) {
         let mut buffer = Buffer::new(size);
         (0..count).for_each(|number| buffer.push(item(number)));
-        let first = buffer.read(want, peek);
-        let second = buffer.read(u32::MAX, false);
+        let first = buffer.read(Taking { want, peek });
+        let second = buffer.read(Taking { want: u32::MAX, peek: false });
         prop_assert!(!second.overflowed);
         let total = count.min(size.saturating_sub(1));
         let taken = u32::try_from(first.items.len()).unwrap();
@@ -91,7 +92,7 @@ proptest! {
         let mut total = [0_i32; 3];
         for (number, by) in (0_u32..).zip(&moves) {
             feed.moved(*by, Stamp { sequence: number, time: 0 });
-            let items = feed.buffer_mut().read(u32::MAX, false).items;
+            let items = feed.buffer_mut().read(Taking { want: u32::MAX, peek: false }).items;
             let mut expected = Vec::new();
             for axis in 0..3 {
                 total[axis] = total[axis].wrapping_add(by[axis]);

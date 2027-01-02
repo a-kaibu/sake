@@ -19,7 +19,7 @@ use crate::abi::Abi;
 use crate::calls::Request;
 use crate::end::{Case, End, Signal, Unsupported, state};
 use crate::errno::Errno;
-use crate::machine::{page_error, Debuggee, Delivered, Machine, Resumed, Return, Stop};
+use crate::machine::{Beginning, page_error, Debuggee, Delivered, Machine, Resumed, Return, Stop};
 use crate::mman::{Failure, ProcessMemory};
 use crate::signals::{Caught, Cause};
 use crate::machine::watching;
@@ -112,8 +112,8 @@ impl<X: Executor> Machine for I386<'_, X> {
         Processor::X86 { maker: cpuid::leaf(0), version: cpuid::leaf(FEATURE_LEAF), name: cpuid::NAME }
     }
 
-    #[flux_rs::spec(fn(u64, u64) -> Result<State, End>)]
-    fn start(entry: u64, pointer: u64) -> Result<State, End> {
+    #[flux_rs::spec(fn(Beginning) -> Result<State, End>)]
+    fn start(Beginning { entry, pointer }: Beginning) -> Result<State, End> {
         let mut cpu = Cpu::new(narrow(entry)?);
         cpu.set_reg(Reg::Esp, narrow(pointer)?);
         cpu.selectors = Selectors::LINUX;

@@ -41,19 +41,19 @@ impl Namespace for World {
         &mut self.objects
     }
 
-    fn create_signal(&mut self, mode: SignalMode, most: u64, start: u64) -> Result<Option<ObjectId>, Halt> {
-        Ok(self.kernel.create_object(self.process, SignalSpec::new(mode, most).starting_at(start)).ok())
+    fn create_signal(&mut self, spec: SignalSpec) -> Result<Option<ObjectId>, Halt> {
+        Ok(self.kernel.create_object(self.process, spec).ok())
     }
 
     fn make_mutex(&mut self, _: bool) -> Result<Option<MutexKey>, Halt> {
-        let signal = self.create_signal(SignalMode::Consume, 1, 1)?.ok_or(state("合図が取れない"))?;
+        let signal = self.create_signal(SignalSpec::new(SignalMode::Consume, 1).starting_at(1))?.ok_or(state("合図が取れない"))?;
         let key = self.mutexes_key();
         self.mutexes.insert(key, signal);
         Ok(Some(key))
     }
 
     fn make_timer(&mut self, mode: SignalMode, _: bool) -> Result<Option<ObjectId>, Halt> {
-        self.create_signal(mode, 1, 0)
+        self.create_signal(SignalSpec::new(mode, 1))
     }
 
     fn mutex_signal(&mut self, key: MutexKey) -> Result<ObjectId, Halt> {

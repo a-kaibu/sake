@@ -1,5 +1,7 @@
 //! 偽の kome と偽のメモリを持つプロセス。
 
+use core::ops::Range;
+use crate::memory::space::Gap;
 use kome::{BackingId, ProcessId, Prot, Resource};
 use sake_ordered::BTreeMap;
 use sake_winapi::guest::{Access, Cause, MemFault, Memory, Va};
@@ -62,8 +64,8 @@ impl Memory for Machine {
 }
 
 impl Mapper for Machine {
-    fn find_free(&mut self, len: u32, align: u32, within: Region) -> Result<Option<u32>, Halt> {
-        self.kernel.find_free(len, align, within)
+    fn find_free(&mut self, gap: Gap) -> Result<Option<u32>, Halt> {
+        self.kernel.find_free(gap)
     }
 
     fn next(&mut self, at: u32) -> Result<Option<Mapped>, Halt> {
@@ -104,7 +106,7 @@ impl Mapper for Machine {
         self.kernel.shown(page)
     }
 
-    fn unwritten(&mut self, at: u32, end: u32) -> (bool, u32) {
-        self.kernel.unwritten(at, end)
+    fn unwritten(&mut self, pages: Range<u32>) -> (bool, u32) {
+        self.kernel.unwritten(pages)
     }
 }

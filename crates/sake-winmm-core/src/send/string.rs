@@ -1,7 +1,7 @@
 //! 文字列の命令 (`mciSendStringA`・`W`)。読み方と行き先は [`crate::route`]。
 
 use sake_core::end::Broken;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent};
 use sake_winapi::args::Hwnd;
 use sake_winapi::guest::Va;
@@ -26,7 +26,7 @@ const CAPABILITY_TYPE: u32 = 4;
 type Args = (Va, Va, DataLength, Hwnd);
 
 /// 文字列の命令を始める。
-const fn send(chars: Chars, (command, at, size, callback): Args) -> Move {
+const fn send(chars: Encoding, (command, at, size, callback): Args) -> Move {
     let talk = Talk { chars, at, size: size.0, silent: false };
     Ok(Step::Ask(MciAsk::Text { at: command.get(), chars }, Next::Command { talk, callback }))
 }
@@ -154,10 +154,10 @@ macro_rules! send_string {
 send_string!(
     /// `mciSendStringA`。
     SendStringA,
-    Chars::Ansi
+    Encoding::Ansi
 );
 send_string!(
     /// `mciSendStringW`。
     SendStringW,
-    Chars::Wide
+    Encoding::Wide
 );

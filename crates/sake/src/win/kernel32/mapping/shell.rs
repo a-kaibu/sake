@@ -1,5 +1,6 @@
 //! 写像の処理 ([`sake_kernel32_core::mapping`]) の触る所を、実行の文脈で与える。
 
+use sake_kernel32_core::memory::regions::Region;
 use kome::BackingId;
 use sake_geom::Span;
 use sake_kernel32_core::mapping::{Facts, FileFacts, New, Sections};
@@ -98,7 +99,7 @@ impl Sections for Ctx<'_, '_, Kernel32> {
         }
     }
 
-    fn place(&mut self, view: View, len: u32, base: u32) -> Result<Result<u32, WinError>, Halt> {
+    fn place(&mut self, view: View, Region { base, len }: Region) -> Result<Result<u32, WinError>, Halt> {
         let (win, env) = self.whole();
         win.map_view(env, "MapViewOfFile", view, len, Va::new(base)).map_err(stopped)
     }
@@ -108,8 +109,8 @@ impl Sections for Ctx<'_, '_, Kernel32> {
         win.unmap_view(env, addr).map_err(stopped)
     }
 
-    fn flushes(&mut self, addr: u32, size: u32) -> bool {
-        view_flushes(&self.dll().space, Span { start: addr, len: size })
+    fn flushes(&mut self, Region { base: start, len }: Region) -> bool {
+        view_flushes(&self.dll().space, Span { start, len })
     }
 }
 

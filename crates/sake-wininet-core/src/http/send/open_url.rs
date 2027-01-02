@@ -2,10 +2,12 @@
 //!
 //! Windows 実機で測った (docs/measured/wininet.md)。
 
-use sake_winapi::encoding::Encoding;
+use std::marker::PhantomData;
+
+use sake_winapi::encoding::{Encoding, Form};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
-use sake_winapi::args::{Flags, Number};
+use sake_winapi::args::{Ansi, Flags, Number, Wide};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::portable::SizeT;
@@ -31,14 +33,14 @@ const FILE: i32 = 5;
 /// `InternetOpenUrl(親, URL, ヘッダー, ヘッダーの長さ, フラグ, 呼び出し側の値)`。
 type Args = (Hinternet, Va, Va, Number, Flags, SizeT);
 
-/// `InternetOpenUrl`。`WIDE` は URL とヘッダーが UTF-16 か。
-pub struct OpenUrl<const WIDE: bool>;
+/// `InternetOpenUrl`。`F` は URL とヘッダーの文字種。
+pub struct OpenUrl<F>(PhantomData<F>);
 
 /// `InternetOpenUrlA`。
-pub type OpenUrlA = OpenUrl<false>;
+pub type OpenUrlA = OpenUrl<Ansi>;
 
 /// `InternetOpenUrlW`。
-pub type OpenUrlW = OpenUrl<true>;
+pub type OpenUrlW = OpenUrl<Wide>;
 
 /// [`OpenUrl`] の続き。
 #[derive(Clone, Copy, Debug, Save)]
@@ -149,14 +151,14 @@ fn resume(mut state: Sending<'_>, next: Opening) -> Result<Step<NetAsk, Opening>
     Ok(answered(state, step, request))
 }
 
-impl<const WIDE: bool> Operation for OpenUrl<WIDE> {
+impl<F: Form> Operation for OpenUrl<F> {
     type Args = Args;
     type State<'a> = Sending<'a>;
     type Ask = NetAsk;
     type Next = Opening;
 
     fn start(state: Sending<'_>, args: Args) -> Result<Step<NetAsk, Opening>, Halt> {
-        start(state, args, if WIDE { Encoding::Wide } else { Encoding::Ansi })
+        start(state, args, F::ENCODING)
     }
 
     fn resume(state: Sending<'_>, next: Opening, (): ()) -> Result<Step<NetAsk, Opening>, Halt> {

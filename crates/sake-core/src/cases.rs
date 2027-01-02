@@ -37,6 +37,14 @@ macro_rules! cases {
             }
         }
 
+        impl core::fmt::Display for $name {
+            fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+                f.write_str(self.text())
+            }
+        }
+
+        impl core::error::Error for $name {}
+
         impl From<$name> for $crate::end::Case {
             fn from(case: $name) -> Self {
                 Self::new(stringify!($name), case.name(), case.text())

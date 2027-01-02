@@ -1,5 +1,6 @@
 //! 他のプロセスのメモリの関数の処理 ([`sake_kernel32_core::memory::copy::calls`]) の触る所を、呼び出しの文脈にする。
 
+use sake_geom::Span;
 use sake_cpu::exec::Access;
 use sake_kernel32_core::handles::Object;
 use sake_kernel32_core::memory::copy::calls::OtherMemory;
@@ -36,8 +37,8 @@ impl OtherMemory for Ctx<'_, '_, Kernel32> {
         needs::look(self, at).map_err(stopped)
     }
 
-    fn readable(&mut self, at: u32, len: u32) -> Result<bool, Halt> {
-        needs::readable(self, Va::new(at), len).map_err(stopped)
+    fn readable(&mut self, pages: Span<u32>) -> Result<bool, Halt> {
+        needs::readable(self, Va::new(pages.start), pages.len).map_err(stopped)
     }
 
     fn probe(&mut self, at: Va, len: u32) -> Result<(), Halt> {
@@ -48,7 +49,7 @@ impl OtherMemory for Ctx<'_, '_, Kernel32> {
         }
     }
 
-    fn hold_pages(&mut self, at: u32, len: u32, hold: bool) -> bool {
-        needs::hold_pages(self, Va::new(at), len, hold)
+    fn hold_pages(&mut self, pages: Span<u32>, hold: bool) -> bool {
+        needs::hold_pages(self, Va::new(pages.start), pages.len, hold)
     }
 }

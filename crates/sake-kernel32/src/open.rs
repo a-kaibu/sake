@@ -11,7 +11,7 @@ use sake::win::step;
 use sake_winfiles::opening::create::{self, CreateArgs};
 pub use sake_winfiles::opening::rules::{FILE_SHARE_READ, FILE_SHARE_WRITE};
 
-use crate::folders::Chars;
+use sake_winapi::encoding::Encoding;
 
 /// ファイルを開く関数。
 pub static APIS: [Api; 3] = [
@@ -24,7 +24,7 @@ pub static APIS: [Api; 3] = [
 ///
 /// # Errors
 /// [`create::create_file`] の拒むもの。
-pub fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, args: CreateArgs) -> Result<Reply, End> {
+pub fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Encoding, args: CreateArgs) -> Result<Reply, End> {
     let outcome = create::create_file(creating(ctx), chars, args);
     step::concluded(ctx, api, outcome)
 }

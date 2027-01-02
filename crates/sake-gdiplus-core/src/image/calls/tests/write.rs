@@ -58,7 +58,7 @@ proptest! {
         let Some(mut world) = world(2, Status::Win32Error, lent) else { return Err(TestCaseError::fail("並びが無い")) };
         prop_assert!(world.memory.put_words(PIXELS, &[1, 2, 3, 4, 5, 6, 7, 8, 9]).is_some());
         let args = (GpImage(9), Coord(1), Coord(2), Color(argb));
-        let step = <PutPixel as Operation>::start(world.state(), args).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+        let step = <PutPixel as Operation>::start(world.state(), args)?;
         let Step::Ask(ask, next) = step else { return Err(TestCaseError::fail("確保を頼まない")) };
         prop_assert_eq!(ask.0, vec![36]);
         let failed = <PutPixel as Operation>::resume(world.state(), next.clone(), None);
@@ -86,10 +86,10 @@ proptest! {
         for args in [(GpImage(0), at), (GpImage(9), Va::new(0))] {
             prop_assert_eq!(<SetPalette as Operation>::start(world.state(), args), Ok(Step::Done(status(Status::InvalidParameter))));
         }
-        let mut step = <SetPalette as Operation>::start(world.state(), (GpImage(9), at)).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+        let mut step = <SetPalette as Operation>::start(world.state(), (GpImage(9), at))?;
         if users == 2 {
             let Step::Ask(_, next) = step else { return Err(TestCaseError::fail("確保を頼まない")) };
-            step = <SetPalette as Operation>::resume(world.state(), next, Some(vec![COPY])).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+            step = <SetPalette as Operation>::resume(world.state(), next, Some(vec![COPY]))?;
         }
         prop_assert_eq!(step, Step::Done(status(Status::Ok)));
         let key = world.images.get(&9).map(|image| image.sheet);

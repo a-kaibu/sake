@@ -148,7 +148,7 @@ impl Vm<'_> {
         match self.mapping_span(at, end)? {
             (None, until) => Ok((None, until)),
             (Some(prot), until) => {
-                let (copy, split) = self.mapper.unwritten(at, until);
+                let (copy, split) = self.mapper.unwritten(at..until);
                 let shown = shown_protect(prot, copy)?;
                 let (execute, marked) = self.space.marks.execute_run(&(at..split));
                 Ok((Some(if execute { executed(shown) } else { shown }), marked))

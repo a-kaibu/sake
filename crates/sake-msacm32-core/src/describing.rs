@@ -3,10 +3,12 @@
 //!
 //! 駆動部の説明の ANSI と UTF-16 の構造体は、語と HICON の後ろに同じ数の文字の欄が並ぶ。呼び手が cbStruct に書いた大きさまでを写す。
 
-use sake_winapi::encoding::Encoding;
+use std::marker::PhantomData;
+
+use sake_winapi::encoding::{Encoding, Form};
 use sake_kernel32_core::codepage::CodePage;
 use sake_num::{Absent, OrAbsent as _, host_len};
-use sake_winapi::args::{AcmHandle, Flags};
+use sake_winapi::args::{AcmHandle, Ansi, Flags, Wide};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::DriverDetailsAt;
@@ -73,24 +75,24 @@ const fn answer(clears: bool, value: u32) -> Result<Turn, Halt> {
 ///
 /// # 契約
 /// - 後: 出力先が NULL なら MMSYSERR_INVALPARAM、知らない駆動部は MMSYSERR_INVALHANDLE、0 でない旗は MMSYSERR_INVALFLAG、四バイトに満たない cbStruct は MMSYSERR_INVALPARAM。足した駆動部には聞く手順を頼み、他は [`hand`] の答え。開いた HACMDRIVER も受け取る @test(prop_the_descriptions_answer_for_any_handle) @test(sake::guests acmedge::the_default_host_matches_windows)
-pub type DetailsA = Driven<DetailsCall<false>>;
+pub type DetailsA = Driven<DetailsCall<Ansi>>;
 
 /// acmDriverDetailsW。
 ///
 /// # 契約
 /// - 後: 知らない駆動部は MMSYSERR_INVALHANDLE、出力先が NULL なら MMSYSERR_INVALPARAM、他は [`DetailsA`] と同じ @test(prop_the_descriptions_answer_for_any_handle) @test(sake::guests acmadmin::the_default_host_matches_windows) @test(sake::guests acmedge::the_default_host_matches_windows)
-pub type DetailsW = Driven<DetailsCall<true>>;
+pub type DetailsW = Driven<DetailsCall<Wide>>;
 
 /// [`DetailsA`] と [`DetailsW`] の中身。
-pub enum DetailsCall<const WIDE: bool> {}
+pub struct DetailsCall<F>(PhantomData<F>);
 
-impl<const WIDE: bool> Call for DetailsCall<WIDE> {
+impl<F: Form> Call for DetailsCall<F> {
     type State<'a> = Described<'a>;
     type Args = (AcmHandle, DriverDetailsAt, Flags);
 
     fn start(mut view: Described<'_>, (id, out, flags): Self::Args) -> Result<Turn, Halt> {
-        let kind = if WIDE { Encoding::Wide } else { Encoding::Ansi };
-        if out.at().get() == 0 && !WIDE {
+        let kind = F::ENCODING;
+        if out.at().get() == 0 && kind == Encoding::Ansi {
             return answer(false, INVALPARAM);
         }
         let handles = view.handles;
@@ -104,7 +106,7 @@ impl<const WIDE: bool> Call for DetailsCall<WIDE> {
             return Ok(Step::Ask(Drive(drivers::Operation::Details { whom, local, out: out.at().get(), size, kind }), ()));
         }
         let driver = handles.named(id.0);
-        if WIDE {
+        if kind == Encoding::Wide {
             if driver.is_none() && handles.own_id(id.0).is_none() {
                 return answer(false, INVALHANDLE);
             }
@@ -132,23 +134,23 @@ fn built_in(guest: &mut Guest<'_>, (code_page, icon): (CodePage, u32), driver: &
 ///
 /// # 契約
 /// - 後: NULL の出力先と小さい cbStruct は MMSYSERR_INVALPARAM、[`query`] の拒む旗はその答え、番号 0 の形式を聞けば MMSYSERR_INVALPARAM、知らない駆動部は MMSYSERR_INVALHANDLE。駆動部が NULL なら番号では聞けず (MMSYSERR_INVALHANDLE)、形式は PCM の変換を初めに探し、最も大きいものは全ての駆動部から選ぶ。扱う駆動部の無い形式は ACMERR_NOTPOSSIBLE で、最も大きいものだけは別の行。足した駆動部には聞く手順を頼み、他は語と名前を書いて MMSYSERR_NOERROR @test(prop_the_descriptions_answer_for_any_handle) @test(sake::guests acmadmin::the_default_host_matches_windows) @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests dxsound::the_default_host_matches_windows)
-pub type TagA = Driven<TagCall<false>>;
+pub type TagA = Driven<TagCall<Ansi>>;
 
 /// acmFormatTagDetailsW。
 ///
 /// # 契約
 /// - 後: [`TagA`] と同じで、名前は UTF-16 @test(prop_the_descriptions_answer_for_any_handle) @test(sake::guests acmadmin::the_default_host_matches_windows)
-pub type TagW = Driven<TagCall<true>>;
+pub type TagW = Driven<TagCall<Wide>>;
 
 /// [`TagA`] と [`TagW`] の中身。
-pub enum TagCall<const WIDE: bool> {}
+pub struct TagCall<F>(PhantomData<F>);
 
-impl<const WIDE: bool> Call for TagCall<WIDE> {
+impl<F: Form> Call for TagCall<F> {
     type State<'a> = Described<'a>;
     type Args = (AcmHandle, Va, Flags);
 
     fn start(mut view: Described<'_>, (handle, out, flags): Self::Args) -> Result<Turn, Halt> {
-        let kind = if WIDE { Encoding::Wide } else { Encoding::Ansi };
+        let kind = F::ENCODING;
         if out.get() == 0 {
             return answer(false, INVALPARAM);
         }

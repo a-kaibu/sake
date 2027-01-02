@@ -106,7 +106,7 @@ impl Print {
             if touched.is_empty() {
                 continue;
             }
-            let (at, _) = plane.place(touched.start, y);
+            let (at, _) = plane.place(sake_geom::Point { x: touched.start, y });
             let mut bytes = vec![0; plane.span(span.count())];
             store.read(memory, at, &mut bytes)?;
             // 一色の筆は、不透明度を掛ける前の色をそのまま使う

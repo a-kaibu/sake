@@ -11,7 +11,7 @@ use sake::win::step::{Arrived, Carried, Carry, Keep, Resume};
 use sake::win::{Answered, Pending, Reply, Whole, state};
 use sake_gdiplus_core::image::save::stream::{Done, Put, SaveImageStream};
 use sake_gdiplus_core::image::save::{SaveAsk, SaveImageFile, Saved};
-use sake_kernel32::folders::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_kernel32::output::{self, Created};
 use sake_kernel32_core::handles::FileKey;
 use sake_save::Save;
@@ -60,7 +60,7 @@ impl Carry<Gdiplus> for SaveAsk {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Gdiplus>, keep: Keep<N>) -> Result<Carried<Saved, N>, End> {
         let api = keep.api();
         let saved = match self {
-            SaveAsk::Create(name) => match output::create_output(ctx, api, Chars::Wide, Va::new(name.get()))? {
+            SaveAsk::Create(name) => match output::create_output(ctx, api, Encoding::Wide, Va::new(name.get()))? {
                 Created::File(file) => Saved::Opened(file),
                 Created::Failed => Saved::Failed,
                 Created::Raised(reply) => return Ok(Carried::Later(reply)),

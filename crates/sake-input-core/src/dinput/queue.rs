@@ -3,7 +3,7 @@
 //! 取得している装置は、入力が届いたときに [`Feed`] で出来事を受ける。Windows 実機の値は guest/dinputdata.golden。
 
 mod buffer;
-pub use self::buffer::{Item, Read, Buffer};
+pub use self::buffer::{Item, Read, Buffer, Taking};
 use sake_save::Save;
 use super::custom::Custom;
 use super::layout::{Axis, Layout};

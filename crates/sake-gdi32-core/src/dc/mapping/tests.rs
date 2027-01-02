@@ -130,7 +130,7 @@ proptest! {
     #[test]
     fn points_go_out_and_back(origin in (-500_i32..500, -500_i32..500), point in (-5000_i32..5000, -5000_i32..5000)) {
         let mut world = World::new();
-        world.call(|maps| set_viewport_org_ex(maps, (Hdc(1), Coord(origin.0), Coord(origin.1), Va::new(0)))).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+        world.call(|maps| set_viewport_org_ex(maps, (Hdc(1), Coord(origin.0), Coord(origin.1), Va::new(0))))?;
         world.place(&point_bytes(Point { x: point.0, y: point.1 }));
         prop_assert_eq!(world.call(|maps| lp_to_dp(maps, (Hdc(1), AT, Number(1)))), Ok(Answer::new(TRUE)));
         prop_assert_eq!(world.point(), [point.0.saturating_add(origin.0), point.1.saturating_add(origin.1)]);
