@@ -99,6 +99,7 @@ sake_core::cases! {
         ImageUnit = "画素でない単位の元の範囲で絵を描くこと",
         ColorMatrixNumber = "有限でない値の色の行列を指定すること",
         ImageCallback = "打ち切りの関数を指定して絵を描くこと",
+        UnmeasuredEffect = "ぼかしでない効果と、測っていない色の並び・貸し出し中の絵に効果を掛けること",
         NotAnArrow = "矢じりでない線の端への、矢じりの関数 (Windows は別の物の欄を読み書きする)",
     }
 }
