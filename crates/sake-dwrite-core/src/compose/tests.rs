@@ -26,6 +26,10 @@ impl collections::Table for Empty {
     fn face(&self, _: ComObject) -> Option<Look> {
         None
     }
+
+    fn face_type(&self, this: ComObject) -> Option<u32> {
+        self.face(this).map(|look| look.row.kind)
+    }
 }
 
 impl mapping::Table for Empty {

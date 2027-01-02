@@ -21,6 +21,8 @@ pub(super) struct FontFace {
     pub(super) look: Look,
     /// ファイルのオブジェクト。
     pub(super) file: u32,
+    /// 実体の種類 (DWRITE_FONT_FACE_TYPE)。
+    pub(super) declared: u32,
 }
 
 /// ゲストへ渡した書体の表。同じ表は同じ区画を渡し、実体が在る間は放しても残る (guest/dwedge.golden の table)。
@@ -41,6 +43,8 @@ pub(super) struct Factory {
     pub(super) system: Gathered,
     /// 生きている書体の実体: 鍵とポインタ。一つごとに工場の参照を一つ持つ (guest/dwhold.golden)。
     pub(super) faces: Vec<(FaceKey, u32)>,
+    /// ファイルから作った生きている実体: 鍵と種類とポインタ。書体から引いた実体とは分け合わない (guest/dwfiles.golden)。
+    pub(super) made: Vec<((FaceKey, u32), u32)>,
     /// 参照のある間の GDI との行き来。一つだけで、工場の参照を一つ持つ (guest/dwgdi.golden)。
     pub(super) interop: Option<u32>,
 }

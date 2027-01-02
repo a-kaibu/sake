@@ -72,6 +72,7 @@ SystemFunction036@8
 CryptGetHashParam@20
 CryptHashData@16
 CryptReleaseContext@8
+CryptSetKeyParam@16
 EqualSid@8
 FreeSid@4
 GetAce@12

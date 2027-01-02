@@ -74,3 +74,9 @@ fn rings_link_requests_like_linux() {
 fn rings_receive_everything_like_linux() {
     place(linux::PROCESS).unwrap().compare(&["ring_waitall"], &[]).unwrap();
 }
+
+/// 何度も答える要求 (時間切れと受け付け)。
+#[test]
+fn rings_answer_repeatedly_like_linux() {
+    place(linux::PROCESS).unwrap().compare(&["ring_multi"], &[]).unwrap();
+}

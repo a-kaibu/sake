@@ -46,6 +46,8 @@ pub enum Case {
     Sort,
     /// 確かめていない形の巻き戻し。
     Unwind,
+    /// プロセスを作る呼び出しの、確かめていない形。
+    Spawn,
     /// macOS の答えを作る計算を特定できていない数学関数。
     Math,
     /// 覚えていない semaphore か、壁時計の `dispatch_time_t`。
@@ -106,8 +108,8 @@ pub enum Unsupported {
     Instruction(sake_x64::exec::Unsupported),
     /// セグメントレジスタへの読み込み。XNU の記述子の表は、比べる実機が無いので持たない。値はセレクタ。
     Segment(u16),
-    /// 表のレジスタ (SGDT など) や記述子 (LAR など) を調べる命令と、遠い分岐・呼び出し・復帰・IRET。XNU の表は比べる実機が
-    /// 無いので持たない。
+    /// 表のレジスタ (SGDT など) や記述子 (LAR など) を調べる命令と、null でないセレクタへの遠い分岐・呼び出し・復帰・IRET。XNU の
+    /// 表は比べる実機が無いので持たない。
     Descriptor,
     /// 実装していないシステムコール。値は RAX の下の 32 ビット (種類と番号)。
     Call(u32),

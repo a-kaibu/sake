@@ -148,6 +148,10 @@ impl Debuggee for State {
         })
     }
 
+    fn rollback(&mut self) {
+        self.cpu.set_reg(Reg::Rax, self.original);
+    }
+
     fn enter_call(&mut self) {
         // (-ENOSYS)
         self.cpu.set_reg(Reg::Rax, 38_u64.wrapping_neg());

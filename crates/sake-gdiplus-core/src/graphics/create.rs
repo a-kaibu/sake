@@ -107,8 +107,8 @@ pub fn get_image_graphics_context(mut state: State<'_>, (image, out): (GpImage, 
     match keyed(state.images, state.sheets, image.0)? {
         Ok((_, sheet)) if sheet.plane.format.paints() => {
             let mut graphics = Graphics::on(Target::Image(image.0));
-            graphics.skewed = match resolution_of(state.images, state.sheets, image.0)? {
-                Ok(resolution) => !resolution.is_screen(),
+            graphics.dpi = match resolution_of(state.images, state.sheets, image.0)? {
+                Ok(resolution) => resolution,
                 Err(status) => return Ok(answer(status)),
             };
             hand(state, graphics, out)

@@ -1,0 +1,128 @@
+dwfiles: start
+factory=0x00000000
+collection=0x00000000
+segoe weight=400
+font face refs=1 type=1 index=0 simulations=0 glyphs=5394 weight=400 stretch=5 style=0 same file=1 file refs=3
+make first hr=00000000
+make second hr=00000000
+first is font face=0
+first is second=1
+first refs=2 type=1 index=0 simulations=0 glyphs=5394 weight=400 stretch=5 style=0 same file=1 file refs=4
+again is font face=1
+again is first=0
+factory=4
+factory=2
+make third hr=00000000
+font face is third=0
+third refs=1 type=1 index=0 simulations=0 glyphs=5394 weight=400 stretch=5 style=0 same file=1 file refs=3
+make simulated hr=00000000
+simulated refs=1 type=1 index=0 simulations=1 glyphs=5394 weight=700 stretch=5 style=0 same file=1 file refs=4
+make simulated again hr=00000000
+simulated is same=1
+simulated is third=0
+make simulated hr=00000000
+simulated refs=1 type=1 index=0 simulations=2 glyphs=5394 weight=400 stretch=5 style=1 same file=1 file refs=4
+make simulated again hr=00000000
+simulated is same=1
+simulated is third=0
+make simulated hr=00000000
+simulated refs=1 type=1 index=0 simulations=3 glyphs=5394 weight=700 stretch=5 style=1 same file=1 file refs=4
+make simulated again hr=00000000
+simulated is same=1
+simulated is third=0
+factory=2
+file=1
+segoe bold weight=700
+font face refs=1 type=1 index=0 simulations=0 glyphs=5320 weight=700 stretch=5 style=0 same file=1 file refs=3
+make first hr=00000000
+make second hr=00000000
+first is font face=0
+first is second=1
+first refs=2 type=1 index=0 simulations=0 glyphs=5320 weight=700 stretch=5 style=0 same file=1 file refs=4
+again is font face=1
+again is first=0
+factory=4
+factory=2
+make third hr=00000000
+font face is third=0
+third refs=1 type=1 index=0 simulations=0 glyphs=5320 weight=700 stretch=5 style=0 same file=1 file refs=3
+make simulated hr=00000000
+simulated refs=1 type=1 index=0 simulations=1 glyphs=5320 weight=700 stretch=5 style=0 same file=1 file refs=4
+make simulated again hr=00000000
+simulated is same=1
+simulated is third=0
+make simulated hr=00000000
+simulated refs=1 type=1 index=0 simulations=2 glyphs=5320 weight=700 stretch=5 style=1 same file=1 file refs=4
+make simulated again hr=00000000
+simulated is same=1
+simulated is third=0
+make simulated hr=00000000
+simulated refs=1 type=1 index=0 simulations=3 glyphs=5320 weight=700 stretch=5 style=1 same file=1 file refs=4
+make simulated again hr=00000000
+simulated is same=1
+simulated is third=0
+factory=2
+file=1
+gothic weight=400
+font face refs=1 type=2 index=0 simulations=0 glyphs=22291 weight=400 stretch=5 style=0 same file=1 file refs=3
+make first hr=00000000
+make second hr=00000000
+first is font face=0
+first is second=1
+first refs=2 type=2 index=0 simulations=0 glyphs=22291 weight=400 stretch=5 style=0 same file=1 file refs=4
+again is font face=1
+again is first=0
+factory=4
+factory=2
+make third hr=00000000
+font face is third=0
+third refs=1 type=2 index=0 simulations=0 glyphs=22291 weight=400 stretch=5 style=0 same file=1 file refs=3
+make simulated hr=00000000
+simulated refs=1 type=2 index=0 simulations=1 glyphs=22291 weight=700 stretch=5 style=0 same file=1 file refs=4
+make simulated again hr=00000000
+simulated is same=1
+simulated is third=0
+make simulated hr=00000000
+simulated refs=1 type=2 index=0 simulations=2 glyphs=22291 weight=400 stretch=5 style=1 same file=1 file refs=4
+make simulated again hr=00000000
+simulated is same=1
+simulated is third=0
+make simulated hr=00000000
+simulated refs=1 type=2 index=0 simulations=3 glyphs=22291 weight=700 stretch=5 style=1 same file=1 file refs=4
+make simulated again hr=00000000
+simulated is same=1
+simulated is third=0
+factory=2
+file=1
+ui gothic weight=400
+font face refs=1 type=2 index=1 simulations=0 glyphs=22291 weight=400 stretch=5 style=0 same file=1 file refs=3
+make first hr=00000000
+make second hr=00000000
+first is font face=0
+first is second=1
+first refs=2 type=2 index=1 simulations=0 glyphs=22291 weight=400 stretch=5 style=0 same file=1 file refs=4
+again is font face=1
+again is first=0
+factory=4
+factory=2
+make third hr=00000000
+font face is third=0
+third refs=1 type=2 index=1 simulations=0 glyphs=22291 weight=400 stretch=5 style=0 same file=1 file refs=3
+make simulated hr=00000000
+simulated refs=1 type=2 index=1 simulations=1 glyphs=22291 weight=700 stretch=5 style=0 same file=1 file refs=4
+make simulated again hr=00000000
+simulated is same=1
+simulated is third=0
+make simulated hr=00000000
+simulated refs=1 type=2 index=1 simulations=2 glyphs=22291 weight=400 stretch=5 style=1 same file=1 file refs=4
+make simulated again hr=00000000
+simulated is same=1
+simulated is third=0
+make simulated hr=00000000
+simulated refs=1 type=2 index=1 simulations=3 glyphs=22291 weight=700 stretch=5 style=1 same file=1 file refs=4
+make simulated again hr=00000000
+simulated is same=1
+simulated is third=0
+factory=2
+file=1
+dwfiles: done
