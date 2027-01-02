@@ -112,6 +112,19 @@ static void kept(UINT flags, int cx) {
     ImageList_Destroy(list);
 }
 
+static void nothing(UINT flags) {
+    HANDLE list = made(flags, CX, 0);
+    HBITMAP mask = inverted(CX, CY);
+    put("nothing");
+    value("flags", flags);
+    newline();
+    SetLastError(MARK);
+    answer(" no_image", (DWORD)ImageList_Replace(list, 1, NULL, mask));
+    strips_of(list);
+    DeleteObject(mask);
+    ImageList_Destroy(list);
+}
+
 static void backed(UINT flags) {
     HANDLE list = made(flags, CX, 0);
     put("backed");
@@ -164,6 +177,8 @@ void entry(void) {
     kept(0x01u, CX);
     kept(0x21u, CX / 2);
     kept(0x20u, CX);
+    nothing(0x21u);
+    nothing(0x20u);
     backed(0x21u);
     backed(0x01u);
     SetLastError(MARK);
