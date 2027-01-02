@@ -41,6 +41,18 @@ pub enum Effect {
 /// WSAECONNABORTED。切れた接続の FD_CLOSE のエラー番号 (Windows 実機)。
 const ABORTED: u32 = 10053;
 
+/// 頼みを、合図の先と、他の頼みに分ける。
+fn split(effects: Vec<Effect>) -> (Vec<Target>, Vec<Effect>) {
+    let (mut signals, mut others) = (Vec::new(), Vec::new());
+    for effect in effects {
+        match effect {
+            Effect::Signal(target) => signals.push(target),
+            Effect::Retain(_) | Effect::Release(_) | Effect::Lower(_) | Effect::Alarm { .. } | Effect::Cancel(_) => others.push(effect),
+        }
+    }
+    (signals, others)
+}
+
 impl<O: Copy + Ord> Machine<O> {
     /// 番号 `number` のソケットを見て分かること。
     fn facts(&self, number: u64, now: u64) -> Facts {
@@ -198,14 +210,8 @@ impl<O: Copy + Ord> Machine<O> {
     /// 表を変えた後、記録を進めて、合図だけを取り出す (他の頼みは残る)。
     pub fn take_signals(&mut self) -> Vec<Target> {
         self.observe(self.clock);
-        let mut signals = Vec::new();
-        self.effects.retain(|effect| match effect {
-            Effect::Signal(target) => {
-                signals.push(*target);
-                false
-            }
-            Effect::Retain(_) | Effect::Release(_) | Effect::Lower(_) | Effect::Alarm { .. } | Effect::Cancel(_) => true,
-        });
+        let (signals, others) = split(self.take_effects());
+        self.effects = others;
         signals
     }
 
