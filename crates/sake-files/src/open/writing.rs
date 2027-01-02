@@ -72,7 +72,7 @@ impl<S: Store> Files<S> {
             // (入り切らない書き込みは、OS の層が `internet_send` で分けて書く)
             // (問い合わせを読むのは OS の層で、書き込みもそこで受ける)
             Target::Route(_) => return Err(Failure::Unmeasured(Case::InetOperation)),
-            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Process(_) => {
+            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Process(_) | Target::Listener(_) => {
                 let Ok(value) = <&[u8; COUNT_LEN]>::try_from(data) else { return Err(Refusal::Invalid.into()) };
                 self.add_count(fd, u64::from_le_bytes(*value))?;
             }
@@ -99,7 +99,7 @@ impl<S: Store> Files<S> {
         match description.target {
             Target::PipeWrite(id) => self.table.vacancy(id, len, &self.rules).map(Some),
             Target::Fifo { pipe, .. } if description.opened.access.writes() => self.table.vacancy(pipe, len, &self.rules).map(Some),
-            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Terminal { .. } => Ok(None),
+            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Listener(_) | Target::Terminal { .. } => Ok(None),
         }
     }
 
@@ -115,7 +115,7 @@ impl<S: Store> Files<S> {
         match description.target {
             Target::PipeWrite(id) => self.table.lay(id, data, at, &self.rules),
             Target::Fifo { pipe, .. } if description.opened.access.writes() => self.table.lay(pipe, data, at, &self.rules),
-            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Terminal { .. } => Err(Refusal::BadDescriptor.into()),
+            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Listener(_) | Target::Terminal { .. } => Err(Refusal::BadDescriptor.into()),
         }
     }
 

@@ -34,6 +34,7 @@ mod directory;
 mod epoll;
 mod held;
 mod interest;
+mod listener;
 mod linux;
 mod lock;
 mod listing;
