@@ -2,6 +2,7 @@
 
 use sake_mem::guest::Va;
 use sake_num::{Absent, OrAbsent as _};
+use sake_winapi::portable::PointerList;
 use sake_winapi::args::{GlEnum, GlInt};
 use sake_winapi::guest::Guest;
 use sake_winapi::step::{Answer, Halt};
@@ -76,11 +77,11 @@ impl Glsl<'_> {
     }
 
     /// `count` 個の文字列を続けて読む。長さの並びが無いか、長さが負なら 0 で終わる。
-    fn texts(&mut self, count: u32, texts: Va, lengths: Va) -> Result<Vec<u8>, Halt> {
+    fn texts(&mut self, count: u32, texts: PointerList, lengths: Va) -> Result<Vec<u8>, Halt> {
         let mut source = Vec::new();
         for at in 0..count {
             let step = at.wrapping_mul(4);
-            let text = Va::new(u32::from_le_bytes(self.guest.read::<4>(Va::new(texts.get().wrapping_add(step)))?));
+            let text = Va::new(u32::from_le_bytes(self.guest.read::<4>(texts.slot(at))?));
             let length = if lengths == Va::new(0) {
                 None
             } else {
@@ -155,7 +156,7 @@ pub fn is_program(mut state: Glsl<'_>, (GlEnum(name),): (GlEnum,)) -> Result<Ans
 ///
 /// # 契約
 /// - 後: 文字列を続けたものをソースにする。数が負なら GL_INVALID_VALUE @test(sake::guests gl2program::the_default_host_matches_windows)
-pub fn shader_source(mut state: Glsl<'_>, (GlEnum(name), GlInt(count), texts, lengths): (GlEnum, GlInt, Va, Va)) -> Result<Answer, Halt> {
+pub fn shader_source(mut state: Glsl<'_>, (GlEnum(name), GlInt(count), texts, lengths): (GlEnum, GlInt, PointerList, Va)) -> Result<Answer, Halt> {
     let Some(count) = state.act(|_, shaders| {
         shaders.shader(name)?;
         u32::try_from(count).map_err(|_| GlError::InvalidValue)

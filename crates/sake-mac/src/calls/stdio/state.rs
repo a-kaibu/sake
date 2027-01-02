@@ -1,5 +1,7 @@
 //! libSystem の状態の始まりと、関数の終わり方。
 
+use sake_ordered::BTreeMap;
+
 use sake_macho::Template;
 
 use super::{Libc, Spawned, streams};
@@ -23,6 +25,9 @@ impl Libc {
             threads: self.threads.clone(),
             executable: self.executable.clone(),
             semaphores: self.semaphores.clone(),
+            // (子には `fork` を呼んだスレッドだけがあり、待っているスレッドは無い)
+            conditions: BTreeMap::new(),
+            atfork: self.atfork.clone(),
             keys: self.keys.clone(),
             locale: self.locale,
             localized: self.localized,

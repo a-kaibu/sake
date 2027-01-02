@@ -37,6 +37,11 @@ impl Talk<'_> {
                     }
                     return packet;
                 }
+                // XKB の出来事: 時刻を 0 にする。
+                if packet[0] & 0x7F == 85 {
+                    packet[4..8].fill(0);
+                    return packet;
+                }
                 // (欄の位置, 使う長さ)
                 let (ids, used): (&[usize], usize) = match packet[0] {
                     0 | 14 => (&[4], 11),
@@ -62,7 +67,8 @@ impl Talk<'_> {
                     0x80.. => (&[4, 8, 12], 32),
                     other => panic!("知らない出来事 {other}: {packet:?}"),
                 };
-                for &at in ids {
+                let keymap = packet[0] == 1 && self.keymapped.contains(&self.order.u16(&packet[2..4]));
+                for &at in ids.iter().filter(|_| !keymap) {
                     rename(&mut packet, at);
                 }
                 // 値の欄に意味の無い誤り (Request・Match・Access・Name・Length) は、Xorg が前の値を残す。

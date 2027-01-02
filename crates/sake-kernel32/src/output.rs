@@ -16,7 +16,8 @@ use sake::win::error::INVALID_HANDLE_VALUE;
 use sake::win::handles::{Handle, Object};
 use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::file::{issue, writing};
-use crate::folders::{Chars, Named, read_path_in};
+use sake_winapi::encoding::Encoding;
+use crate::folders::{Named, read_path_in};
 use sake::win::kernel32::look::obstacle_at;
 use crate::open::create_file;
 use sake::win::kernel32::stat::file_time;
@@ -51,7 +52,7 @@ pub enum Created {
 /// - 拒む: CreateFileA・W の拒むものは `End`
 /// - 後: [`Created`] の通り @test(sake::guests gdimetafile::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — CreateFileA・W と同じ
-pub fn create_output<D: DllState>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, chars: Chars, name: Va) -> Result<Created, End> {
+pub fn create_output<D: DllState>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, chars: Encoding, name: Va) -> Result<Created, End> {
     created(ctx, api, (chars, name), Flags(0))
 }
 
@@ -61,12 +62,12 @@ pub fn create_output<D: DllState>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, c
 /// - 拒む: CreateFileA・W の拒むものは `End`
 /// - 後: [`Created`] の通り @test(sake::guests wicfilew::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — CreateFileA・W と同じ
-pub fn create_shared_output<D: DllState>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, chars: Chars, name: Va) -> Result<Created, End> {
+pub fn create_shared_output<D: DllState>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, chars: Encoding, name: Va) -> Result<Created, End> {
     created(ctx, api, (chars, name), Flags(SHARE_READ_WRITE))
 }
 
 /// 共有の旗 `share` で作り直して開く。
-fn created<D: DllState>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, (chars, name): (Chars, Va), share: Flags) -> Result<Created, End> {
+fn created<D: DllState>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, (chars, name): (Encoding, Va), share: Flags) -> Result<Created, End> {
     let mut ctx = ctx.base::<Kernel32>();
     let asked = (name, AccessMask(GENERIC_WRITE), share, SecurityIn::narrow(Va::new(0)), Number(CREATE_ALWAYS), Flags(NORMAL), Handle(0));
     let handle = match create_file(&mut ctx, api, chars, asked)? {
@@ -84,7 +85,7 @@ fn created<D: DllState>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, (chars, nam
 /// # 契約
 /// - 拒む: [`read_path_in`] の拒むものは `End`
 /// - 後: 上の通りなら真。名前を読めなければ偽 @test(sake::guests gdimetafile::the_default_host_matches_windows)
-pub fn held_by_reader<D: DllState>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, chars: Chars, name: Va) -> Result<bool, End> {
+pub fn held_by_reader<D: DllState>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, chars: Encoding, name: Va) -> Result<bool, End> {
     let mut ctx = ctx.base::<Kernel32>();
     let Named::Path(path) = read_path_in(&mut ctx, api, name.get(), chars)? else { return Ok(false) };
     let folded = path.folded();

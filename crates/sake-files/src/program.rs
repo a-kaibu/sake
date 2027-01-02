@@ -2,6 +2,8 @@
 
 mod run;
 mod namespaces;
+mod memory;
+pub use self::memory::AddressSpace;
 mod reveal;
 
 #[cfg(flux)]
@@ -21,6 +23,8 @@ const TOLD_RIGHTS: u16 = 0o444;
 const SETTING_RIGHTS: u16 = 0o644;
 /// 持ち主だけが読むファイルの権限。
 const SECRET_RIGHTS: u16 = 0o400;
+/// `mem` の権限。
+const MEMORY_RIGHTS: u16 = 0o600;
 /// `/proc` のディレクトリの権限。
 const PROCESS_DIRECTORY: u16 = 0o555;
 /// `/dev` に置く、記述子を指すリンクと、その指す先。
@@ -90,7 +94,7 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, &[u8], Identity, &[u8]) -> Result<(), Failure>)]
     pub fn install(&mut self, path: &[u8], owner: Identity, contents: &[u8]) -> Answer<()> {
         let program = self.tree.plant(&self.rules, path, NewBody::File, owner, owner, OPEN_DIRECTORY)?;
-        let content = program.node.get();
+        let content = program.node.content();
         self.store.create(content).map_err(stored)?;
         self.store.write(content, 0, contents).map_err(stored)?;
         self.run(program)
@@ -104,7 +108,7 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self — 名前を作った後で断る
     pub fn supply(&mut self, path: &[u8], owner: Identity, mode: u16, contents: &[u8]) -> Answer<()> {
         let planted = self.tree.plant(&self.rules, path, NewBody::File, owner, owner, mode)?;
-        let content = planted.node.get();
+        let content = planted.node.content();
         self.store.create(content).map_err(stored)?;
         self.store.write(content, 0, contents).map_err(stored)
     }
@@ -131,7 +135,7 @@ impl<S: Store> Files<S> {
         self.reveal(self.tree.process(), system)?;
         self.expose(b"/proc/self", NewBody::Magic(Magic::Current), (system, RIGHTS), system)?;
         self.expose(b"/proc/thread-self", NewBody::Magic(Magic::CurrentThread), (system, RIGHTS), system)?;
-        for (name, told) in [(&b"/proc/meminfo"[..], Told::Memory), (b"/proc/uptime", Told::Uptime), (b"/proc/cpuinfo", Told::Processors), (b"/proc/loadavg", Told::Load), (b"/proc/stat", Told::Statistics), (b"/proc/vmstat", Told::Paging), (b"/proc/modules", Told::Fixed(Fixed::Modules)), (b"/proc/version", Told::Fixed(Fixed::Version)), (b"/proc/filesystems", Told::Fixed(Fixed::Filesystems)), (b"/proc/partitions", Told::Fixed(Fixed::Partitions))] {
+        for (name, told) in [(&b"/proc/meminfo"[..], Told::Memory), (b"/proc/uptime", Told::Uptime), (b"/proc/cpuinfo", Told::Processors), (b"/proc/loadavg", Told::Load), (b"/proc/stat", Told::Statistics), (b"/proc/vmstat", Told::Paging), (b"/proc/locks", Told::Locks), (b"/proc/modules", Told::Fixed(Fixed::Modules)), (b"/proc/version", Told::Fixed(Fixed::Version)), (b"/proc/filesystems", Told::Fixed(Fixed::Filesystems)), (b"/proc/partitions", Told::Fixed(Fixed::Partitions))] {
             self.expose(name, NewBody::Told(told), (system, TOLD_RIGHTS), system)?;
         }
         self.show_settings(system)?;

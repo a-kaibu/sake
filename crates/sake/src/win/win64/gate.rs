@@ -1,5 +1,6 @@
 //! x64 の入口・例外で止まった後の処理と、32 ビットの関数の呼び出し。
 
+use sake_kernel32_core::exception::trap;
 use sake_save::Save;
 use kome::{ProcessId, ThreadId};
 use sake_isa::{Addr64, MemFault};
@@ -85,7 +86,7 @@ impl Windows {
                 Ok(env.kernel.continue_thread(thread)?)
             }
             Exit::Fault(MemFault { addr, access, cause }) => self.raise_fault(env, thread, eip, MemFault { addr: near(cpu.rip, Addr64::get(addr))?, access, cause }, kome_fault),
-            Exit::Trap(trap) => self.raise(env, thread, crate::run::exception(eip, narrow_trap(trap), u32::from(cpu.mxcsr.bits()))?),
+            Exit::Trap(trap) => self.raise(env, thread, crate::run::exception(trap::Stopped { eip, trap: narrow_trap(trap), mxcsr: u32::from(cpu.mxcsr.bits()) })?),
             Exit::Unsupported(unsupported) => Err(End::Unsupported(Unsupported::instruction(eip, &unsupported.bytes, unsupported.len))),
             // Windows の SYSCALL の番号は版ごとに変わり、アプリは ntdll を通して呼ぶ。
             Exit::Syscall => Err(End::Unsupported(Unsupported::Instruction { eip: eip.wrapping_sub(2), bytes: vec![0x0F, 0x05] })),

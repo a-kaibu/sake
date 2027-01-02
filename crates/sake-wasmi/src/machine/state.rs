@@ -19,7 +19,7 @@ impl Machine {
                 Turn::Done(code) => return Ok(Outcome { code, fault, unlinked }),
                 Turn::Asked(access, trap) => {
                     // 答えるときは Store を借りていない (ゲストのメモリの領域も同じ Store の中にある)。
-                    let running = if access.load { code } else { self.writing(code, chain)? };
+                    let running = if access.load { code.clone() } else { self.writing(&code, chain)? };
                     let answer = self.answer(access, bus, running, A::SCRATCH)?;
                     if answer.watched {
                         self.clear()?;
@@ -33,9 +33,9 @@ impl Machine {
     }
 
     /// 書き込みを行ったブロックの命令。
-    fn writing<A: Placed, P: PageOf<A>>(&self, code: Running<A, P>, chain: &Chain<A, P>) -> Result<Running<A, P>, Failure> {
+    fn writing<A: Placed, P: PageOf<A>>(&self, code: &Running<A, P>, chain: &Chain<A, P>) -> Result<Running<A, P>, Failure> {
         let running = A::running(self)?;
-        if running == code.span.first.start { Ok(code) } else { chain.running(running).ok_or(Failure::State) }
+        if running == code.span.first.start { Ok(code.clone()) } else { chain.running(running).ok_or(Failure::State) }
     }
 
     /// `block` を実行量 `budget` で呼び始める。

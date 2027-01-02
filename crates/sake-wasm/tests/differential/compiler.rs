@@ -92,7 +92,7 @@ fn each_like_the_reference(engine: &mut Wasmi, compiler: Compiler, bytes: &[u8],
     let code = Running { span: Spans::one(Span { start: CODE, bytes: block.bytes }), watch };
     let budget = budget.unwrap_or(u64::try_from(block.insts).unwrap());
     let exits = cpus.into_iter().map(|cpu| {
-        let (exit, called) = called_like_the_reference(engine, &module, code, cpu, ram, budget, what);
+        let (exit, called) = called_like_the_reference(engine, &module, code.clone(), cpu, ram, budget, what);
         assert_eq!(called.optimized_steps, called.steps, "{what}");
         exit
     }).collect();

@@ -147,14 +147,14 @@ fn another(server: &mut Server) -> Client {
     second
 }
 
-/// 拡張の一覧は三つ。ポインタの割り当てを替えると、どの接続も MappingNotify を受ける。
+/// 拡張の一覧は四つ。ポインタの割り当てを替えると、どの接続も MappingNotify を受ける。
 #[test]
 fn extensions_are_listed_and_a_new_pointer_mapping_is_announced() {
     let (mut server, first) = greeted();
     let second = another(&mut server);
     server.receive(first, &request(99, 0, &[])).unwrap().unwrap();
     let listed = server.take(first);
-    assert_eq!((listed[1], &listed[32..70]), (3, &b"\x0cBIG-REQUESTS\x17Generic Event Extension\x0f"[..]));
+    assert_eq!((listed[1], &listed[32..70]), (4, &b"\x0cBIG-REQUESTS\x17Generic Event Extension\x0f"[..]));
     server.receive(first, &request(116, 10, &[3, 2, 1, 4, 5, 6, 7, 8, 9, 10, 0, 0])).unwrap().unwrap();
     for (client, length) in [(first, 64), (second, 32)] {
         let heard = server.take(client);

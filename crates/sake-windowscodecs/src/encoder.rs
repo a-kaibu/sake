@@ -114,7 +114,7 @@ fn emit(ctx: &mut Ctx<'_, '_, Windowscodecs>, tap: Tap, header: &[u8], at: u64, 
     Ok(puts)
 }
 
-/// PNG の書き手の書き出し。流れの失敗は、どれも STREAMWRITE になる。
+/// PNG と JPEG の書き手の書き出し。流れの失敗は、どれも STREAMWRITE になる。
 fn appended(ctx: &mut Ctx<'_, '_, Windowscodecs>, tap: Tap, bytes: &[u8]) -> Result<Vec<Put>, Halt> {
     match flow::write_all(ctx, "IWICBitmapFrameEncode::WritePixels", tap, bytes) {
         Ok(put) => Ok(put.into_iter().collect()),
@@ -151,7 +151,7 @@ fn supplied(ctx: &mut Ctx<'_, '_, Windowscodecs>, wanted: Wanted) -> Result<Supp
         Wanted::Row { source, rect } => Supplied::Row(crate::source::rows(ctx, "IWICBitmapFrameEncode::WriteSource", source, rect)?.bytes),
         Wanted::Attach { stream } => Supplied::Attached(attached(ctx, stream)?),
         // 書き出す中身は [`emitted`] が運ぶ。
-        Wanted::Emit { .. } | Wanted::Append { .. } => return Err(state("書き出しは別に運ぶ").into()),
+        Wanted::Emit { .. } | Wanted::Append { .. } | Wanted::Offer { .. } => return Err(state("書き出しは別に運ぶ").into()),
     })
 }
 
@@ -174,6 +174,12 @@ impl Carry<Windowscodecs> for Wanted {
             Wanted::Append { tap, bytes } => {
                 let written = appended(ctx, tap, &bytes);
                 return emitted(ctx, written, keep);
+            }
+            Wanted::Offer { tap, bytes } => {
+                return match appended(ctx, tap, &bytes) {
+                    Err(Halt::Answer(_)) => Ok(Carried::Now(Supplied::Lost, keep)),
+                    written => emitted(ctx, written, keep),
+                };
             }
             Wanted::Notice(_) | Wanted::Encoder(_) | Wanted::Frame { .. } | Wanted::Row { .. } | Wanted::Attach { .. } => {}
         }

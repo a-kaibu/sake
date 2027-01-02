@@ -12,6 +12,7 @@ use sake_winapi::step::{Answer, Halt};
 use super::bits::{A8R8G8B8, DepthFormat, X8R8G8B8};
 use super::calling::{Calling, NewChild, Wanted, device, device_mut, refused, stopped, write_words};
 use super::cases::D3d9Case;
+use super::image::window::Opening;
 use super::image::{Image, LARGEST, POOL_DEFAULT, Pixels, TARGETS, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET};
 use super::lookup::{class, image};
 use super::making::{Making, Outcome};
@@ -92,10 +93,13 @@ impl Making for RenderTarget {
             return Ok(Outcome::Answer(INVALIDCALL));
         }
         let shape = Shape { format: format.0, usage: USAGE_RENDERTARGET, pool: POOL_DEFAULT, width: width.0, height: height.0, depth: 1 };
-        let mut image = Image::hosted(shape).ok_or(Halt::Broken(Broken::State("CPU が Lock できない面の大きさ")))?;
-        image.lockable = lockable.0 != 0;
-        let kind = Kind::Surface(Surface::Own { device: this.0, image });
-        Ok(Outcome::Make(NewChild { api: "IDirect3DDevice9::CreateRenderTarget", device: this.0, kind: Wanted::Ready(kind) }, out))
+        let kind = if lockable.0 != 0 {
+            Wanted::Windowed(shape)
+        } else {
+            let image = Image::hosted(shape).ok_or(Halt::Broken(Broken::State("CPU が Lock できない面の大きさ")))?;
+            Wanted::Ready(Kind::Surface(Surface::Own { device: this.0, image }))
+        };
+        Ok(Outcome::Make(NewChild { api: "IDirect3DDevice9::CreateRenderTarget", device: this.0, kind }, out))
     }
 }
 
@@ -147,7 +151,9 @@ pub fn get_available_texture_mem(state: Calling<'_>, (this,): (ComObject,)) -> R
 #[must_use]
 pub const fn depth_image(format: DepthFormat, Size { width, height }: Size<u32>, samples: [u32; 2]) -> Image {
     let mut image = Image::new(Shape { format: format.word(), usage: USAGE_DEPTHSTENCIL, pool: POOL_DEFAULT, width, height, depth: 1 }, Pixels::Depth(samples));
-    image.lockable = format.lockable();
+    if format.lockable() {
+        image.opening = Opening::Depth;
+    }
     image
 }
 

@@ -2,6 +2,8 @@ use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::Argument;
+use sake_winapi::portable::{InterfaceAt, Portable};
+use sake_winapi::word::Word;
 
 use super::{Notification, data, delivery};
 use crate::wasapi::endpoint::Volume;
@@ -24,20 +26,23 @@ proptest! {
         let mut guest = Guest::sole(&mut memory);
         guest.write(Va::new(0x100), &0x110_u32.to_le_bytes()).expect("mapped");
         guest.write(Va::new(0x11c), &target.to_le_bytes()).expect("mapped");
-        let invoke = delivery(&mut guest, Notification { listener: 0x100, data: vec![byte], due: kome::Instant::ZERO }).expect("readable");
+        let invoke = delivery(&mut guest, Notification { listener: InterfaceAt::narrow(Va::new(0x100)), data: vec![byte], due: kome::Instant::ZERO }).expect("readable");
         prop_assert_eq!(invoke.target, target);
         prop_assert_eq!(invoke.args, vec![Argument::Value(0x100), Argument::Block(vec![byte])]);
     }
 }
 
+/// 相手の表の四つ目 (OnNotify) の番地を、相手の番地の幅で読んで呼ぶ。
 #[test]
 fn a_notification_calls_on_notify() {
-    let mut memory: BTreeMap<u32, u8> = (0x100..0x140).map(|at| (at, 0)).collect();
-    let mut guest = Guest::sole(&mut memory);
-    // 相手の 0 番地からの四語目 (OnNotify) が呼ぶ関数。
-    guest.write(Va::new(0x100), &0x110_u32.to_le_bytes()).expect("mapped");
-    guest.write(Va::new(0x11c), &0x4000_u32.to_le_bytes()).expect("mapped");
-    let invoke = delivery(&mut guest, Notification { listener: 0x100, data: vec![1, 2], due: kome::Instant::ZERO }).expect("readable");
-    assert_eq!(invoke.target, 0x4000);
-    assert_eq!(invoke.args, [Argument::Value(0x100), Argument::Block(vec![1, 2])]);
+    for width in [Word::Narrow, Word::Wide] {
+        let mut memory: BTreeMap<u32, u8> = (0x100..0x140).map(|at| (at, 0)).collect();
+        let mut guest = Guest::sole(&mut memory);
+        guest.write(Va::new(0x100), &0x110_u32.to_le_bytes()).expect("mapped");
+        guest.write(Va::new(0x110 + 3 * width.size()), &0x4000_u32.to_le_bytes()).expect("mapped");
+        let listener = InterfaceAt::from_slot(0x100, width).expect("low address");
+        let invoke = delivery(&mut guest, Notification { listener, data: vec![1, 2], due: kome::Instant::ZERO }).expect("readable");
+        assert_eq!(invoke.target, 0x4000);
+        assert_eq!(invoke.args, [Argument::Value(0x100), Argument::Block(vec![1, 2])]);
+    }
 }

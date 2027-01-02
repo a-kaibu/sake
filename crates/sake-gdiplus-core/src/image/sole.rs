@@ -1,5 +1,7 @@
 //! 書く前に、絵だけが使う画素にする処理。写しと分け合っていれば、新しい画素を確保して写してから分かれる (guest/gdipshare.golden)。
 
+use sake_gdiplus_rules::frames::Animation;
+use sake_gdiplus_rules::loaded::RawFormat;
 use sake_gdiplus_rules::pixel::palette::Palette;
 use sake_gdiplus_rules::loaded::Resolution;
 use sake_gdiplus_rules::pixel::gdi::{Flags, split_flags};
@@ -32,6 +34,11 @@ pub enum Job {
         /// 不透明度を掛けない色 (ARGB)。
         color: u32,
     },
+    /// GIF のコマの画素を置く。
+    Frame {
+        /// コマの番目。
+        index: u32,
+    },
     /// パレットを替える。
     Palette {
         /// パレットの印。
@@ -57,6 +64,7 @@ impl Job {
     const fn writes(&self) -> bool {
         match self {
             Job::Split | Job::Pixel { .. } | Job::Palette { .. } => true,
+            Job::Frame { .. } => false,
             Job::Lock { flags, .. } => writing(*flags),
         }
     }
@@ -121,11 +129,19 @@ pub(crate) fn finish(mut state: State<'_>, next: Waiting, reply: Option<Vec<u32>
     };
     let plane = Plane { scan0: taken.block, ..next.plane };
     copy(&mut state, &taken.plane, &plane)?;
-    let (key, left) = adopt(&mut state, next.image, &taken, (plane, taken.resolution, split_flags(Flags { kept: taken.flags, plain: plane.format.image_flags() })))?;
+    let (key, left) = adopt(&mut state, next.image, &taken, (plane, taken.resolution, split_kept(&taken, plane)))?;
     if left.is_some() {
         return Err(Halt::Broken(lost()));
     }
     write(state, key, next.job)
+}
+
+/// 分かれた画素の `GdipGetImageFlags` の答え。GIF は変えない。
+const fn split_kept(taken: &Taken, plane: Plane) -> u32 {
+    match taken.animated {
+        Some(_) => taken.flags,
+        None => split_flags(Flags { kept: taken.flags, plain: plane.format.image_flags() }),
+    }
 }
 
 /// 確保した画素のブロックと、絵が今使っている画素。
@@ -142,6 +158,30 @@ pub(crate) struct Taken {
     pub(crate) resolution: Resolution,
     /// `GdipGetImageFlags` の答え。
     flags: u32,
+    /// GIF の持ち物。
+    pub(crate) animated: Option<Animated>,
+}
+
+/// 分かれた画素にも持つ GIF の持ち物。
+pub(crate) struct Animated {
+    animation: Animation,
+    raw: RawFormat,
+    written: bool,
+    selected: bool,
+    cached: bool,
+}
+
+impl Animated {
+    /// プロパティをまだ読んでいないか。
+    pub(crate) const fn unread(&self) -> bool {
+        !self.cached
+    }
+
+    /// 回した後の持ち物。コマを持たないメモリの絵で、プロパティは読み終えたまま持つ。
+    pub(crate) fn turned(self) -> Animated {
+        let animation = Animation { count: 1, frames: Vec::new(), items: self.animation.items };
+        Animated { animation, raw: RawFormat::Memory, cached: true, ..self }
+    }
 }
 
 /// 確保の答えを受けて、絵 `image` の今の画素を読む。確保できないか絵が無ければ、関数の答え。
@@ -155,7 +195,8 @@ pub(crate) fn take(state: &mut State<'_>, image: u32, reply: Option<Vec<u32>>) -
         Err(status) => return Ok(Err(answer(status))),
     };
     let Some(sheet) = state.sheets.held.get(&shared) else { return Err(Halt::Broken(lost())) };
-    Ok(Ok(Taken { block, shared, plane: sheet.plane, palette: sheet.palette.clone(), resolution: sheet.resolution, flags: sheet.flags }))
+    let animated = sheet.animation.clone().map(|animation| Animated { animation, raw: sheet.raw, written: sheet.written, selected: sheet.selected, cached: sheet.cached });
+    Ok(Ok(Taken { block, shared, plane: sheet.plane, palette: sheet.palette.clone(), resolution: sheet.resolution, flags: sheet.flags, animated }))
 }
 
 /// 書き終えた画素 `plane` (解像度 `resolution`、印 `flags`) へ絵 `image` を移して、元の画素を手放す。番号と、手放した画素の後始末の頼みを返す。
@@ -163,6 +204,10 @@ pub(crate) fn adopt(state: &mut State<'_>, image: u32, taken: &Taken, (plane, re
     let Some(key) = state.sheets.add(plane, taken.palette.clone(), true) else { return Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())) };
     if let Some(sheet) = state.sheets.held.get_mut(&key) {
         (sheet.resolution, sheet.flags) = (resolution, flags);
+        if let Some(animated) = &taken.animated {
+            sheet.animation = Some(animated.animation.clone());
+            (sheet.raw, sheet.written, sheet.selected, sheet.cached) = (animated.raw, animated.written, animated.selected, animated.cached);
+        }
     }
     let left = leave(state.sheets, state.pixels, taken.shared).map_err(Halt::Broken)?;
     if let Some(image) = state.images.get_mut(&image) {
@@ -193,6 +238,7 @@ fn write(mut state: State<'_>, key: u32, job: Job) -> Result<Step<Allocate, Wait
     sheet.written |= job.writes();
     match job {
         Job::Split => Ok(Step::Done(answer(Status::Ok))),
+        Job::Frame { index } => Ok(Step::Done(crate::image::frames::place_frame(&mut state.guest, sheet, index)?)),
         Job::Palette { flags, colors } => {
             sheet.palette = Palette { flags, colors };
             Ok(Step::Done(answer(Status::Ok)))

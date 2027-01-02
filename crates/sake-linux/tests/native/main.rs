@@ -22,10 +22,12 @@ mod on_sake;
 mod resources;
 mod memory;
 mod programs;
+mod procmem;
 mod ptrace;
 mod seccomp;
 mod comparing;
 mod watchpoint;
+mod scenes;
 mod segments;
 mod signals;
 mod threads;
@@ -201,26 +203,6 @@ fn agrees_across_turns(guest: &Placed, arguments: &[&str], input: &[u8]) -> Trie
         assert_eq!(seen, wanted, "{arguments:?} を {slice} 命令ごとに替える");
     }
     Ok(())
-}
-
-#[test]
-fn processes_behave_like_linux() {
-    let process = place(linux::PROCESS).unwrap();
-    for scene in ["basic", "memory", "files", "tree", "many", "spin", "killed", "ids", "orphan", "old", "held", "vfork", "piped", "broken", "sleepers", "timed"] {
-        process.compare(&[scene], &[]).unwrap();
-    }
-    process.compare(&["fed"], b"abcde").unwrap();
-    // 特権の利用者の execve は、sake が本物の答えを確かめていない使い方として止まる。
-    let superuser = std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").unwrap()) == 0;
-    if !superuser {
-        for scene in ["exec", "borrowed"] {
-            process.compare(&[scene], &[]).unwrap();
-        }
-        process.compare(&["arguments", "one", "two words", ""], &[]).unwrap();
-        for scene in ["processes", "process_counts", "stats", "volumes", "machine", "reports", "priorities", "schedules", "clock_adjustments", "io_priorities", "personas", "attributes", "advices", "memories", "events", "socket_events", "inet_events", "maps", "paths", "mount_table", "absent", "statistics", "clones", "waits", "flushes", "locks", "allocations", "owners", "fifos", "stops", "places", "titles", "descriptors", "devlinks", "reports_on", "sockets", "pairs", "nodes", "naming", "listening", "messages", "datagrams", "envelopes", "internet", "internet_talk", "internet_waiting", "internet_reuse", "internet_udp", "internet_table", "internet_names", "networks", "privileged", "device_commands", "terminals", "terminal_jobs", "message_queues", "semaphores", "segments", "inotify", "listings", "rights", "peer_credentials", "shared_volume", "file_locks", "record_locks", "timed_polls", "resource_limits", "stack_limit", "tcp_options", "pidfds", "file_size_limit", "memory_limit", "unnamed_files", "shared_files", "system_files", "route_tables", "interface_requests"] {
-            process.compare(&[scene], &[]).unwrap();
-        }
-    }
 }
 
 /// `spin` の子は、何度も順番が回るだけ長く回る。短いと、順番を回さなくても親が子の終わりを受け取れて、何も確かめなくなる。

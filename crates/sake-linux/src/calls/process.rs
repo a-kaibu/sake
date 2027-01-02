@@ -1,14 +1,17 @@
 //! プロセスを作り、待ち、合図を送る呼び出しの引数。
 
 use sake_linux_core::clone::Entering;
+use sake_linux_core::groups::Recipient;
+use sake_linux_core::pidns::{Named, View};
 use super::*;
 
 /// kill(2)。
 ///
 /// # 契約
 /// - 後: 宛先は `target` (0 と負はプロセスグループ) @test(signals::signals_are_sent_like_linux) @test(groups_behave_like_linux)
-pub(super) const fn kill(target: u32, signal: u32) -> Outcome {
-    Outcome::Send(Sending { target, group: None, signal, directed: false })
+pub(super) fn kill(view: View<'_>, target: u32, signal: u32) -> Result<Outcome, Failure> {
+    let to = Recipient::numbered(target).seen(view).ok_or(Errno::NoProcess)?;
+    Ok(Outcome::Send(Sending { to, group: None, signal, directed: false }))
 }
 
 /// tkill(2) と tgkill(2)。`group` は tgkill のスレッドの組。
@@ -16,11 +19,12 @@ pub(super) const fn kill(target: u32, signal: u32) -> Outcome {
 /// # 契約
 /// - 拒む: 0 以下の番号は EINVAL
 /// - 後: 宛先のスレッドは `target` @test(signals::signals_are_sent_like_linux)
-pub(super) fn thread_kill(group: Option<u32>, target: u32, signal: u32) -> Result<Outcome, Failure> {
+pub(super) fn thread_kill(view: View<'_>, group: Option<u32>, target: u32, signal: u32) -> Result<Outcome, Failure> {
     if target.cast_signed() <= 0 || group.is_some_and(|group| group.cast_signed() <= 0) {
         return Err(Errno::Invalid.into());
     }
-    Ok(Outcome::Send(Sending { target, group, signal, directed: true }))
+    let global = |number| view.global(Named::new(number)).ok_or(Errno::NoProcess);
+    Ok(Outcome::Send(Sending { to: Recipient::Process(global(target)?), group: group.map(global).transpose()?, signal, directed: true }))
 }
 
 /// 作るプロセスかスレッドの頼み。
@@ -95,15 +99,12 @@ pub(super) const ALL: u32 = 0x4000_0000;
 /// wait4(2) と waitpid(2)。
 ///
 /// # 契約
-/// - 拒む: 知らない旗なら EINVAL、符号を反せないグループの番号なら ESRCH
+/// - 拒む: 知らない旗なら EINVAL、符号を反せないグループの番号なら ESRCH、呼んだ側の名前空間に無い番号なら ECHILD
 /// - 後: 番号と旗の頼み @test(processes_behave_like_linux)
-pub(super) const fn await_child(who: u32, status_at: u64, options: u32, usage_at: u64) -> Result<Await, Failure> {
+pub(super) fn await_child(view: View<'_>, who: u32, status_at: u64, options: u32, usage_at: u64) -> Result<Await, Failure> {
     if options & !WAIT_FLAGS != 0 {
         return Err(Failure::Errno(Errno::Invalid));
     }
-    let child = match Wanted::numbered(who) {
-        Ok(child) => child,
-        Err(errno) => return Err(Failure::Errno(errno)),
-    };
+    let child = Wanted::numbered(who)?.seen(view).ok_or(Errno::NoChild)?;
     Ok(Await { child, status_at, usage_at, at_once: options & NO_HANG != 0, would_block: false, stops: options & UNTRACED != 0, continues: options & CONTINUED != 0, cloned_only: options & CLONED != 0 && options & ALL == 0, information: None })
 }

@@ -8,7 +8,6 @@ use sake_winapi::exception::{Detail, Exception};
 use sake_winapi::guest::Guest;
 use sake_winapi::step::Halt;
 
-use super::called::halted;
 use super::program::{BASE, CHAIN, Call, ESP, FILTER, GATES, HANDLERS, Program, VECTORED, any_chain};
 use crate::exception::dispatch::raise;
 use crate::exception::print::{Printed, Text};
@@ -36,8 +35,8 @@ proptest! {
     /// 例外の番号で終える。続ければ、レジスタは例外の時のまま例外の番地へ戻る。
     #[test]
     fn a_delivery_calls_what_the_chain_holds((handlers, gaps) in any_chain(), listed in 0u32..3, taker in 0usize..12, filter in prop::option::of(any::<u32>()), regs: [u32; 3]) {
-        let mut program = Program::new(&handlers, &gaps).map_err(halted)?;
-        let chain = program.chain().map_err(halted)?;
+        let mut program = Program::new(&handlers, &gaps)?;
+        let chain = program.chain()?;
         let vectored: Vec<u32> = (0..listed).map(|index| VECTORED.saturating_add(index)).collect();
         program.vectored(&vectored);
         for (reg, value) in [Reg::Eax, Reg::Ebp, Reg::Edi].into_iter().zip(regs) {
@@ -52,7 +51,7 @@ proptest! {
         program.answers.insert(FILTER, filter.unwrap_or_default());
         let before = program.cpu;
         let exception = Exception { code: CODE, eip: AT, detail: Detail::Plain };
-        let outcome = raise(&mut program, exception).and_then(|outcome| program.run(outcome)).map_err(halted)?;
+        let outcome = raise(&mut program, exception).and_then(|outcome| program.run(outcome))?;
 
         let mut want: Vec<(u32, u32, u32)> = order.iter().take(taker.saturating_add(1)).map(|handler| (*handler, CODE, 0)).collect();
         let mut continues = taken.is_some();
@@ -82,17 +81,17 @@ proptest! {
     /// 関数も巻き戻しも無しに終わる。続けられない例外を続けようとしたハンドラには、元を指す別の例外が上がる。
     #[test]
     fn a_broken_chain_ends_without_the_filter((handlers, gaps) in any_chain(), broken in 0usize..4) {
-        let mut program = Program::new(&handlers, &gaps).map_err(halted)?;
+        let mut program = Program::new(&handlers, &gaps)?;
         program.filter = Some(FILTER);
-        let bottom = program.chain().map_err(halted)?.last().copied().unwrap_or(CHAIN);
+        let bottom = program.chain()?.last().copied().unwrap_or(CHAIN);
         let (reg, handler) = [(BASE, GATES.bottom), (bottom.saturating_add(2), GATES.bottom), (bottom, 0x70_0000), (bottom, ESP)].get(broken).copied().unwrap_or((bottom, 0));
-        program.write(bottom, &[reg, handler]).map_err(halted)?;
+        program.write(bottom, &[reg, handler])?;
         if reg != bottom {
             // 底の手前へ、壊れた次を指す普通の登録を置く。
-            program.write(bottom, &[reg, HANDLERS.saturating_add(99)]).map_err(halted)?;
+            program.write(bottom, &[reg, HANDLERS.saturating_add(99)])?;
         }
         let exception = Exception { code: CODE, eip: AT, detail: Detail::Plain };
-        let outcome = raise(&mut program, exception).and_then(|outcome| program.run(outcome)).map_err(halted)?;
+        let outcome = raise(&mut program, exception).and_then(|outcome| program.run(outcome))?;
         prop_assert_eq!(outcome, Outcome::End(exception));
         prop_assert!(program.seen().iter().all(|(handler, code, flags)| *handler < VECTORED && (*code, *flags) == (CODE, 0)));
     }
@@ -101,24 +100,24 @@ proptest! {
     /// 持って戻る。行き先が無ければ全てを外して、巻き戻しの番号で終える。渡された記録には印を書き足す。
     #[test]
     fn an_unwind_visits_the_chain_up_to_its_target((handlers, gaps) in any_chain(), target in prop::option::of(0usize..6), value: u32, given: bool) {
-        let mut program = Program::new(&handlers, &gaps).map_err(halted)?;
-        let chain = program.chain().map_err(halted)?;
+        let mut program = Program::new(&handlers, &gaps)?;
+        let chain = program.chain()?;
         let target = target.map(|index| index.min(handlers.len()));
         let reg = target.and_then(|index| chain.get(index)).copied().unwrap_or_default();
         let record = if given { ESP.saturating_add(0x100) } else { 0 };
         if given {
-            program.write(record, &[CODE, EXCEPTION_NONCONTINUABLE, 0, AT, 0]).map_err(halted)?;
+            program.write(record, &[CODE, EXCEPTION_NONCONTINUABLE, 0, AT, 0])?;
         }
         let request = rtl_unwind((Va::new(reg), Va::new(0), Va::new(record), Number(value)));
-        let outcome = asked(&mut program, request).map_err(halted)?;
+        let outcome = asked(&mut program, request)?;
         let (code, flags) = if given { (CODE, EXCEPTION_NONCONTINUABLE) } else { (STATUS_UNWIND, 0) };
         let flags = flags | EXCEPTION_UNWINDING | if target.is_none() { EXCEPTION_EXIT_UNWIND } else { 0 };
         let visited: Vec<_> = handlers.iter().take(target.unwrap_or(handlers.len())).map(|handler| (*handler, code, flags)).collect();
         prop_assert_eq!(program.seen(), visited);
         if given {
-            prop_assert_eq!(program.words(record).map_err(halted)?, [code, flags]);
+            prop_assert_eq!(program.words(record)?, [code, flags]);
         }
-        let left = program.chain().map_err(halted)?;
+        let left = program.chain()?;
         if let Some(index) = target {
             prop_assert_eq!(outcome, Outcome::Run);
             prop_assert_eq!((program.cpu.eip, program.cpu.reg(Reg::Esp), program.cpu.reg(Reg::Eax)), (BACK.ret, BACK.esp, value));
@@ -133,13 +132,13 @@ proptest! {
     /// 失敗の知らせはベクタ化されたハンドラだけが見る。
     #[test]
     fn a_raised_record_keeps_its_arguments(code: u32, flags: u32, count in 0u32..20, words: [u32; 20], pointed: bool, byte: u32) {
-        let mut program = Program::new(&[HANDLERS], &[]).map_err(halted)?;
+        let mut program = Program::new(&[HANDLERS], &[])?;
         program.vectored(&[VECTORED]);
         let arguments = ESP.saturating_add(0x100);
-        program.write(arguments, &words).map_err(halted)?;
+        program.write(arguments, &words)?;
         let given = Va::new(if pointed { arguments } else { 0 });
         let entry = Va::new(0x7000_0000);
-        let request = raise_exception(Guest::sole(&mut program.memory), entry, (ExceptionCode(code), Flags(flags), Number(count), given)).map_err(halted)?;
+        let request = raise_exception(Guest::sole(&mut program.memory), entry, (ExceptionCode(code), Flags(flags), Number(count), given))?;
         let params = if pointed { count.min(15) } else { 0 };
         let mut info = [0; 15];
         for (slot, word) in info.iter_mut().zip(words).take(usize::try_from(params).unwrap_or_default()) {
@@ -161,15 +160,15 @@ proptest! {
     /// 起こした所から戻る。続けると答えれば残りを見せない。
     #[test]
     fn a_printed_text_returns_to_its_caller(text in "[a-z]{0,8}", wide: bool, taken: bool) {
-        let mut program = Program::new(&[HANDLERS], &[]).map_err(halted)?;
+        let mut program = Program::new(&[HANDLERS], &[])?;
         program.vectored(&[VECTORED]);
         program.answers.insert(VECTORED, if taken { CONTINUE } else { 0 });
         let held = ESP.saturating_add(0x100);
-        Guest::sole(&mut program.memory).write(Va::new(held), text.as_bytes()).map_err(halted)?;
+        Guest::sole(&mut program.memory).write(Va::new(held), text.as_bytes())?;
         let count = u32::try_from(text.len()).unwrap_or_default().saturating_add(1);
         let (ansi, unicode) = (Text { at: held, count }, Text { at: 0x1234, count });
         let printed = Printed { wide: wide.then_some(unicode), ansi, held: wide.then_some(held), address: AT };
-        let outcome = asked(&mut program, Request::Print(printed)).map_err(halted)?;
+        let outcome = asked(&mut program, Request::Print(printed))?;
         prop_assert_eq!(outcome, Outcome::Run);
         prop_assert_eq!((program.cpu.eip, program.cpu.reg(Reg::Esp)), (BACK.ret, BACK.esp));
         prop_assert_eq!(program.released.last().copied(), Some(if wide { held } else { 0 }));
@@ -189,7 +188,7 @@ impl Program {
     fn record_of(&mut self, request: Request) -> Result<ExceptionRecord, TestCaseError> {
         self.calls.clear();
         self.cpu.set_reg(Reg::Esp, ESP);
-        asked(self, request).map_err(halted)?;
+        asked(self, request)?;
         self.calls.first().map(|call| call.record).ok_or(TestCaseError::fail("ベクタ化されたハンドラが呼ばれない"))
     }
 }

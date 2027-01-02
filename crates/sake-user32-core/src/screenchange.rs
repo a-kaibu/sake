@@ -8,6 +8,7 @@ mod calls;
 #[cfg(test)]
 mod tests;
 
+use sake_geom::Size;
 use sake_winapi::encoding::Encoding;
 use kome::ThreadId;
 use sake_core::end::Case;
@@ -67,11 +68,11 @@ pub trait Monitor {
     /// 今の画面と始めの画面の大きさ。
     fn screens(&self) -> Screens;
     /// `size` が替えた後を測った大きさか。
-    fn measured(&self, size: (u32, u32)) -> bool;
+    fn measured(&self, size: Size<u32>) -> bool;
     /// スレッド `thread` から見た親の無いウィンドウ。
     fn tops(&self, thread: ThreadId) -> Tops;
     /// 測った大きさ `size` に替えて、ウィンドウの面 `surfaces` を合わせる。
-    fn switch(&mut self, surfaces: &mut WindowSurfaces, size: (u32, u32));
+    fn switch(&mut self, surfaces: &mut WindowSurfaces, size: Size<u32>);
 }
 
 /// 切り替えの借りる状態。
@@ -152,7 +153,7 @@ fn test(mut view: View<'_>, call: Call) -> Changed {
         return Err(refused(User32Case::OtherDisplayMode));
     }
     let now = view.monitor.screens().now;
-    let there = available(asked, Now(now)).map_err(refused)?;
+    let there = available(asked, Now((now.width, now.height))).map_err(refused)?;
     let deep = fields & FIELD_BITS != 0 && matches!(bits, 8 | 16) && asked.size >= asked::SIZE_WHOLE;
     let value = if there { SUCCESSFUL } else { BAD_MODE };
     Ok(Step::Done(match (deep, view.wide_program) {
@@ -183,10 +184,10 @@ fn switch(mut view: View<'_>, call: Call) -> Changed {
             return Err(unread());
         }
         let Ok([_, width, height]) = view.guest.words::<3>(call.devmode.wrapping_add(bits_at)).or_fault()? else { return Err(unread()) };
-        (width, height)
+        Size { width, height }
     };
     if size != now && !view.monitor.measured(size) {
-        return if crate::screenmode::SIZES.contains(&size) { Err(refused(User32Case::UnmeasuredDisplaySize)) } else { done(BAD_MODE) };
+        return if crate::screenmode::SIZES.contains(&(size.width, size.height)) { Err(refused(User32Case::UnmeasuredDisplaySize)) } else { done(BAD_MODE) };
     }
     let tops = view.monitor.tops(view.thread);
     let top = match tops {
@@ -201,7 +202,7 @@ fn switch(mut view: View<'_>, call: Call) -> Changed {
         view.monitor.switch(view.surfaces, size);
     }
     let Some((hwnd, _)) = top else { return done(SUCCESSFUL) };
-    Ok(Step::Ask(Announce { hwnd, bits: BITS, size: size.1 << 16 | size.0 }, Answer::new(SUCCESSFUL)))
+    Ok(Step::Ask(Announce { hwnd, bits: BITS, size: size.height << 16 | size.width }, Answer::new(SUCCESSFUL)))
 }
 
 fn change(view: View<'_>, call: Call) -> Changed {

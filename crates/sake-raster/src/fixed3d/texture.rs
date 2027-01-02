@@ -13,6 +13,8 @@ mod address;
 mod key;
 mod filter;
 mod solid;
+mod single;
+pub(super) use self::single::Single;
 
 pub use self::address::Address;
 pub use self::filter::{Filter, FilterCodes};

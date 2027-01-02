@@ -11,6 +11,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_user32_core::ancestry::{Lineage, descends};
 use sake_user32_core::control::calc::{high_word, low_word};
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
@@ -80,7 +81,7 @@ const fn choice(style: u32, lparam: u32) -> Result<Choice, User32Case> {
 /// WM_SETCURSOR の既定の処理: `hwnd` の手続きから、ウィンドウ `over` の上のマウスについて。子なら先に親へ同じメッセージを送る。
 ///
 /// # 契約
-/// - 拒む: `hwnd` でもその子でも NULL でもない `over`、[`choice`] の拒むもの、共有のカーソルのハンドルが無いときなら `End`
+/// - 拒む: `hwnd` でもその子孫でも NULL でもない `over`、[`choice`] の拒むもの、共有のカーソルのハンドルが無いときなら `End`
 /// - 後: `over` が NULL なら何もせず 0。他は、子なら親へ同じ引数の WM_SETCURSOR を送ってから、[`choice`] のカーソルを呼んだスレッドの今のカーソルにし、大きさを変える向きの矢印なら 1、他は 0。親が 0 でなく答えれば、カーソルを替えずに 1 (guest/rebarshow.golden)。最後のエラーは変えない (Windows 実機 guest/setcurdef.golden・classcursor.golden) @test(sake::guests setcurdef::the_default_host_matches_windows) @test(sake::guests classcursor::the_default_host_matches_windows)
 /// - 順序: 親の手続きが戻ってから今のカーソルを替える
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32, u32) -> Result<Reply, End>)]
@@ -92,7 +93,8 @@ pub(super) fn default_set_cursor(ctx: &mut Ctx<'_, '_, User>, api: &'static str,
     let Some((style, atom, family)) = ctx.dll().window(hwnd.0).map(|window| (window.style, window.atom, window.family)) else {
         return Ok(Reply::Return(0));
     };
-    let inside = matches!(ctx.dll().window(over).map(|window| window.family), Some(Family::Child { parent, .. }) if parent == hwnd);
+    // 子の子の上の WM_SETCURSOR も親を辿って一番上の窓まで届く (guest/nestpush.golden)。
+    let inside = descends(&ctx.dll().windows, Lineage { child: Hwnd(over), ancestor: hwnd });
     if over != hwnd.0 && !inside {
         return Err(unsupported(api, User32Case::SetCursorAcrossFamily));
     }

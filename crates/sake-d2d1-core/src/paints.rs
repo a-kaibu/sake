@@ -7,6 +7,7 @@ use sake_vector::queue::Step;
 use sake_vector::real::Real;
 use sake_vector::scene::WRONG_STATE;
 use sake_vector::stroke::Stroke;
+use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
@@ -98,7 +99,7 @@ pub trait Painting: Targets + References + Lists {
     /// # Errors
     ///
     /// 面のビットマップでも、描けると測っていない。
-    fn surfaced(&mut self, this: u32, bitmap: u32) -> Result<bool, D2d1Case>;
+    fn surfaced(&mut self, this: ComObject, bitmap: u32) -> Result<bool, D2d1Case>;
     /// 読んだ面の画素を捨てる。
     fn forget(&mut self);
     /// 番地 `at` がレイヤーであること。

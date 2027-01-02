@@ -169,6 +169,8 @@ sake_core::cases! {
         UnmeasuredCharsetAndName = "測っていない文字集合と名前の組",
         DescriptionTooLong = "64 KiB より長いメタファイルの説明",
         MetafileHeader = "見出しの無いメタファイル",
+        MetafileDescription = "ANSI へ直せないか、切れ目を測っていないメタファイルの説明",
+        MetafileFile = "ファイルへのメタファイルの写し",
         MetafileOtherScreen = "1024x768 でない画面の拡張メタファイル",
         MetafileDeletedAsObject = "ファイルを持つ WMF の DeleteObject",
         MetafileHeldElsewhere = "他が読む共有で開いているファイルへの WMF",

@@ -1,6 +1,7 @@
 //! 端末のジョブ制御: 制御端末にする・手放す、前面のグループ、後ろのグループの読み書き。判断は
 //! [`sake_tty_core::Pseudo::check`] と [`sake_files`] の制御端末が決める。
 
+use sake_linux_core::pidns::Named;
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_files::{Claim, Claimant, Ending};
@@ -121,19 +122,20 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 if group.cast_signed() < 0 {
                     return Err(Errno::Invalid.into());
                 }
+                let group = self.pids().global(Named::new(group)).ok_or(Errno::NoProcess)?;
                 return Ok(Outcome::Jobs(JobCall::Foreground { number, group }));
             }
             FOREGROUND => {
                 if end == End::Slave && !held {
                     return Err(Errno::NotTerminal.into());
                 }
-                controlling.map(|controlling| controlling.foreground).absent(Absent::Unset, 0)
+                self.pids().shown(controlling.map(|controlling| controlling.foreground).absent(Absent::Unset, 0)).number()
             }
             _ => {
                 if end == End::Slave && !held {
                     return Err(Errno::NotTerminal.into());
                 }
-                controlling.ok_or(Errno::NotTerminal)?.session
+                self.pids().shown(controlling.ok_or(Errno::NotTerminal)?.session).number()
             }
         };
         if self.memory.copy_out(at, &value.to_le_bytes())? < 4 { Err(Errno::BadAddress.into()) } else { Ok(Outcome::Answer(0)) }

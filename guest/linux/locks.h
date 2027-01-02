@@ -2,6 +2,8 @@
 
 #ifdef __aarch64__
 enum { CALL_FLOCK = 32 };
+#elif defined(__x86_64__)
+enum { CALL_FLOCK = 73 };
 #else
 enum { CALL_FLOCK = 143 };
 #endif
@@ -149,13 +151,15 @@ static void file_locks(void) {
 // 範囲の鍵 (fcntl)。欄は struct flock (arm64) と struct flock64 (i386) の並び。
 #ifdef __aarch64__
 enum { ASK_LOCK = 5, TRY_LOCK = 6, WAIT_LOCK = 7, OPEN_ASK = 36, OPEN_TRY = 37, OPEN_WAIT = 38 };
+#elif defined(__x86_64__)
+enum { ASK_LOCK = 5, TRY_LOCK = 6, WAIT_LOCK = 7, OPEN_ASK = 36, OPEN_TRY = 37, OPEN_WAIT = 38 };
 #else
 enum { ASK_LOCK = 12, TRY_LOCK = 13, WAIT_LOCK = 14, OPEN_ASK = 36, OPEN_TRY = 37, OPEN_WAIT = 38 };
 #endif
 enum { READ_LOCK = 0, WRITE_LOCK = 1, NO_LOCK = 2 };
 struct range_lock { short type, whence; long long start, length; int pid; } __attribute__((aligned(4)));
 
-#ifdef __aarch64__
+#ifndef __i386__
 #define CALL_RECORD CALL_FCNTL
 #else
 enum { CALL_RECORD = 221 };
@@ -204,7 +208,7 @@ static void record_arguments(const char *path) {
     number("open with pid", call3(CALL_RECORD, (word)both, OPEN_TRY, (word)&lock));
     number("open ask with pid", call3(CALL_RECORD, (word)both, OPEN_ASK, (word)&lock));
     number("process with pid", call3(CALL_RECORD, (word)both, TRY_LOCK, (word)&lock));
-#ifndef __aarch64__
+#ifdef __i386__
     static struct { short type, whence; int start, length, pid; } narrow;
     narrow.type = WRITE_LOCK, narrow.whence = 0, narrow.start = 0, narrow.length = 1;
     number("narrow", call3(CALL_FCNTL, (word)both, 6, (word)&narrow));

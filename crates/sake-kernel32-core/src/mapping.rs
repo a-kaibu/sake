@@ -15,6 +15,7 @@ pub mod table;
 #[cfg(test)]
 mod tests;
 
+use crate::memory::regions::Region;
 use kome::BackingId;
 use sake_winapi::args::Handle;
 use sake_winapi::error::WinError;
@@ -132,11 +133,11 @@ pub trait Sections: Namespace {
     /// 写像が無い、実体を放せない。
     fn handles_closed(&mut self, key: SectionKey) -> Result<(), Halt>;
 
-    /// 見え方を置く (`base` が 0 なら空きを探す)。
+    /// 見え方を `at` に置く (始まりが 0 なら空きを探す)。
     ///
     /// # Errors
     /// 利用者の範囲の外の先頭、置き方の失敗。
-    fn place(&mut self, view: View, len: u32, base: u32) -> Result<Result<u32, WinError>, Halt>;
+    fn place(&mut self, view: View, at: Region) -> Result<Result<u32, WinError>, Halt>;
 
     /// `addr` を含む見え方を外す。
     ///
@@ -144,6 +145,6 @@ pub trait Sections: Namespace {
     /// 見え方でない確保の中のアドレス、外す途中の失敗。
     fn unmap(&mut self, addr: u32) -> Result<Result<(), WinError>, Halt>;
 
-    /// `addr` から `size` バイトを見え方として書き出せるか。
-    fn flushes(&mut self, addr: u32, size: u32) -> bool;
+    /// `bytes` を見え方として書き出せるか。
+    fn flushes(&mut self, bytes: Region) -> bool;
 }

@@ -1,6 +1,7 @@
 //! 単精度の浮動小数点と、整数や倍精度の間の写し。
 
 use sake_cpu::alu::low32;
+use num_traits::AsPrimitive as _;
 use sake_cpu::ieee::{self, Mode, Size};
 
 /// 単精度の小数部を除いた整数。ビット列から仮数をずらして求める。
@@ -51,13 +52,8 @@ pub fn nearest_f32(value: i64) -> f32 {
 /// - 後: `value` 以下の最大の整数。32 ビットに収まらなければ端、NaN は 0 @kani(double_floor)
 #[must_use]
 pub fn floor_i32(value: f64) -> i32 {
-    if value.is_nan() {
-        return 0;
-    }
-    // 2^52 + 2^51 を足すと、整数が仮数の下の桁に二の補数で並ぶ。
-    let placed = value.floor().clamp(-2_147_483_648.0, 2_147_483_647.0) + 6_755_399_441_055_744.0;
-    let [a, b, c, d, ..] = placed.to_bits().to_le_bytes();
-    i32::from_le_bytes([a, b, c, d])
+    // `as_` は端で止まり NaN は 0。画素ごとに呼ぶので、機械の一命令の変換にする。
+    value.floor().as_()
 }
 
 /// 小さい側の整数に切り捨てる。±2^50 の外は端で止め、NaN は 0。
@@ -83,24 +79,8 @@ pub fn floor_i64(value: f64) -> i64 {
 /// - 後: IEEE 754 の丸め。NaN は NaN @kani(double_narrows)
 #[must_use]
 pub fn narrow(value: f64) -> f32 {
-    if value.is_nan() {
-        return f32::NAN;
-    }
-    let bits = value.abs().to_bits();
-    // 指数の基準の差 (1023 - 127) を引いた指数。1 以上なら単精度の正規の数、254 を超えればあふれる。
-    let exponent = (bits >> 52).cast_signed().saturating_sub(896);
-    let (digits, drop) = if exponent > 254 {
-        (0x7F80_0000 << 29, 29)
-    } else if exponent > 0 {
-        (bits.saturating_sub(896 << 52), 29)
-    } else {
-        ((bits & 0x000F_FFFF_FFFF_FFFF) | 0x0010_0000_0000_0000, 30u64.saturating_add(exponent.unsigned_abs()).min(63))
-    };
-    // 落とす桁が半分を超えるか、ちょうど半分で残る桁が奇数なら、残る桁に 1 を足す。
-    let odd = (digits >> drop) & 1;
-    let half = 1u64 << drop.saturating_sub(1);
-    let [a, b, c, d, ..] = (digits.saturating_add(half.saturating_sub(1)).saturating_add(odd) >> drop).to_le_bytes();
-    f32::from_le_bytes([a, b, c, d]).copysign(if value.is_sign_negative() { -1.0 } else { 1.0 })
+    // 画素ごとに何度も呼ぶので、機械の一命令の変換にする。NaN は符号の無い一つの値にそろえる。
+    if value.is_nan() { f32::NAN } else { value.as_() }
 }
 
 #[cfg(kani)]

@@ -43,7 +43,7 @@ proptest! {
     fn a_plain_box_carries_the_callers_words(row in prop::sample::select(ROWS.to_vec()), owned in any::<bool>()) {
         // WS_POPUP と WS_CAPTION。
         let owner = owned.then_some(Hwnd(5));
-        let opening = open(row, 0x80C0_0000, owner).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+        let opening = open(row, 0x80C0_0000, owner)?;
         prop_assert_eq!(opening.owner, owner);
         prop_assert_eq!(opening.mode, row.mode());
         prop_assert_eq!(opening.wide, row.wide());

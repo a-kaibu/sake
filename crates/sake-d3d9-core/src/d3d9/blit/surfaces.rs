@@ -111,7 +111,7 @@ pub fn color_fill(state: Calling<'_>, (this, surface, rect, color): (ComObject, 
 ///
 /// # 契約
 /// - 拒む: 装置か面でない、形式と大きさの同じ X8R8G8B8 か A8R8G8B8 の Lock できない面から Lock していない SYSTEMMEM の面への写しでない、または書けなければ止まる
-/// - 後: `memory` の画素は `target` の画素で D3D_OK @test(tests::a_target_is_read_back)
+/// - 後: `target` が Lock か GetDC をしていれば INVALIDCALL で何も変わらず、他は `memory` の画素が `target` の画素で D3D_OK @test(tests::a_target_is_read_back)
 /// - 失敗: 変えうる objects — 描く命令を画素にした後で書けずに止まる
 pub fn get_render_target_data(state: Calling<'_>, (this, target, memory): (ComObject, ComObject, ComObject)) -> Result<Answer, Halt> {
     let Calling { objects, mut guest } = state;
@@ -120,6 +120,10 @@ pub fn get_render_target_data(state: Calling<'_>, (this, target, memory): (ComOb
     let (shape, base, idle) = (into.shape, into.memory(), into.idle());
     let from = Spot::Surface(target.0).image_mut(objects)?;
     let alike = matches!(shape.format, X8R8G8B8 | A8R8G8B8) && from.shape == Shape { usage: from.shape.usage, pool: POOL_DEFAULT, ..shape } && shape.pool == POOL_SYSTEMMEM;
+    // Lock か GetDC をしている面は読み戻せない (guest/d3d9rtlock.golden)。
+    if !from.idle() {
+        return Ok(Answer::new(INVALIDCALL));
+    }
     let (Pixels::Host(drawing), Some(base), true, true) = (&mut from.pixels, base, alike, idle) else {
         return Err(refused(D3d9Case::CopyShape));
     };

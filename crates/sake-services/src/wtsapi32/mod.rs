@@ -8,6 +8,7 @@ use sake::win::ctx::Ctx;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_kernel32_core::sessions::Clock;
 use sake_save::Save;
+use sake_winapi::args::{Ansi, Wide};
 use sake_user32::desk::Desk;
 use sake_wtsapi32_core::ask::Block;
 use sake_wtsapi32_core::server::{Close, Enumerate, Free, Open, Query, Querying, Servers, Serving};
@@ -27,13 +28,13 @@ sake::win::leaf::leaf!(Wtsapi32, Wtsapi32, over Desk);
 static TABLES: &[&[Api]] = &[&APIS];
 
 static APIS: [Api; 10] = [
-    api!(Wtsapi32, "WTSOpenServerA", step(serving) Open<false>),
-    api!(Wtsapi32, "WTSOpenServerW", step(serving) Open<true>),
+    api!(Wtsapi32, "WTSOpenServerA", step(serving) Open<Ansi>),
+    api!(Wtsapi32, "WTSOpenServerW", step(serving) Open<Wide>),
     api!(Wtsapi32, "WTSCloseServer", step(serving) Close),
-    api!(Wtsapi32, "WTSEnumerateSessionsA", step(querying) Enumerate<false>),
-    api!(Wtsapi32, "WTSEnumerateSessionsW", step(querying) Enumerate<true>),
-    api!(Wtsapi32, "WTSQuerySessionInformationA", step(querying) Query<false>),
-    api!(Wtsapi32, "WTSQuerySessionInformationW", step(querying) Query<true>),
+    api!(Wtsapi32, "WTSEnumerateSessionsA", step(querying) Enumerate<Ansi>),
+    api!(Wtsapi32, "WTSEnumerateSessionsW", step(querying) Enumerate<Wide>),
+    api!(Wtsapi32, "WTSQuerySessionInformationA", step(querying) Query<Ansi>),
+    api!(Wtsapi32, "WTSQuerySessionInformationW", step(querying) Query<Wide>),
     api!(Wtsapi32, "WTSFreeMemory", step(serving) Free),
     api!(Wtsapi32, "WTSRegisterSessionNotification", pure(notifying) session::register),
     api!(Wtsapi32, "WTSUnRegisterSessionNotification", pure(notifying) session::unregister),

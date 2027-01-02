@@ -1,3 +1,4 @@
+use crate::usage::Usage;
 use proptest::prelude::*;
 
 use super::*;
@@ -46,12 +47,15 @@ proptest! {
             children.add(child);
         }
         for &(child, code) in &ended {
-            children.end(child, Status::Exited(code));
+            children.end(child, Status::Exited(code), Usage { user: u64::from(code), ..Usage::default() });
         }
-        let over = |child: u32| ended.iter().rev().find(|(known, _)| *known == child).map(|&(_, code)| Status::Exited(code));
+        let over = |child: u32| ended.iter().rev().find(|(known, _)| *known == child).map(|&(_, code)| (Status::Exited(code), Usage { user: u64::from(code), ..Usage::default() }));
         let matching: Vec<u32> = (1..=made).filter(|child| asked.is_none_or(|asked| asked == *child)).collect();
-        let first = matching.iter().copied().find_map(|child| over(child).map(|status| Waited::Reaped { child, status }));
+        let first = matching.iter().copied().find_map(|child| over(child).map(|(status, usage)| Waited::Reaped { child, status, usage }));
         let expected = first.unwrap_or(if matching.is_empty() { Waited::NoChild } else { Waited::Running });
+        for child in 0..8 {
+            prop_assert_eq!(children.holds(child), (1..=made).contains(&child));
+        }
         let got = children.reap(asked);
         prop_assert_eq!(got, expected);
         if let Waited::Reaped { child, .. } = got {

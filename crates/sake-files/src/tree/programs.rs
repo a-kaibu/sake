@@ -27,12 +27,12 @@ const MODULES_PLACE: i64 = 10;
 const VERSION_PLACE: i64 = 11;
 const PARTITIONS_PLACE: i64 = 12;
 const FILESYSTEMS_PLACE: i64 = 13;
-/// `vmstat` と `sysvipc` の位置。
+/// `vmstat`・`sysvipc`・`locks` の位置。
 const PAGING_PLACE: i64 = 14;
 const LISTINGS_PLACE: i64 = 15;
-/// `/proc` の列挙の中の、`self` の位置 (Linux の FIRST_PROCESS_ENTRY)。
+const LOCKS_PLACE: i64 = 16;
+/// `/proc` の列挙の中の、`self` と `thread-self` の位置 (Linux の FIRST_PROCESS_ENTRY とその次)。
 const SELF_PLACE: i64 = 256;
-/// `thread-self` の位置。
 const THREAD_SELF_PLACE: i64 = 257;
 /// 番号 0 のプロセスの位置 (Linux の TGID_OFFSET)。
 const PROCESS_PLACE: i64 = 258;
@@ -68,6 +68,7 @@ fn place_in_processes(text: &[u8]) -> Answer<i64> {
         b"filesystems" => return Ok(FILESYSTEMS_PLACE),
         b"vmstat" => return Ok(PAGING_PLACE),
         b"sysvipc" => return Ok(LISTINGS_PLACE),
+        b"locks" => return Ok(LOCKS_PLACE),
         _ => {}
     }
     let unknown = Failure::Broken("/proc の知らない名前");
@@ -129,14 +130,14 @@ impl Tree {
     }
 
     /// `id` の中の名前 `text` が、この機械に無いと分かっている名前か: どのプロセスのものでもない番号と、動いていない syslog の
-    /// 口 `/dev/log` と、FIPS を持たないカーネルに無い `/proc/sys/crypto` と、無い IPv6 の表 (`/proc/<番号>/net` の `tcp6`・`udp6`・`raw6`・`if_inet6`)。`id` が `/proc` の下か `/dev` でなければ偽。名前が `id` に無いときに呼ぶ。
+    /// 口 `/dev/log` と、FIPS を持たないカーネルに無い `/proc/sys/crypto` と、LSM を持たないカーネルに無い `/proc/<番号>/attr` と、無い IPv6 の表 (`/proc/<番号>/net` の `tcp6`・`udp6`・`raw6`・`if_inet6`)。`id` が `/proc` の下か `/dev` でなければ偽。名前が `id` に無いときに呼ぶ。
     pub(crate) fn names_nobody(&self, id: NodeId, text: &[u8]) -> Answer<bool> {
         if matches!(self.node(id)?.origin, Origin::Descriptors(_) | Origin::Details(_) | Origin::NamespaceLinks | Origin::Threads) {
             return Ok(true);
         }
         // (`task/<番号>` の中に `task` は無い)
         if self.node(id)?.origin == Origin::Thread {
-            return Ok(matches!(text, b"task" | b"ctty"));
+            return Ok(matches!(text, b"task" | b"ctty" | b"attr"));
         }
         if self.node(id)?.origin == Origin::Devices {
             return Ok(text == b"log");
@@ -145,7 +146,7 @@ impl Tree {
         if self.node(id)?.origin == Origin::Settings {
             return Ok(text == b"crypto");
         }
-        if self.node(id)?.origin == Origin::Processes && matches!(text, b"tcp6" | b"udp6" | b"raw6" | b"if_inet6" | b"ctty") {
+        if self.node(id)?.origin == Origin::Processes && matches!(text, b"tcp6" | b"udp6" | b"raw6" | b"if_inet6" | b"ctty" | b"attr") {
             return Ok(true);
         }
         let numbered = !text.is_empty() && text.iter().all(u8::is_ascii_digit);
@@ -209,6 +210,11 @@ impl Tree {
     /// `id` が、`parent` の下に繋いだ所の根か。
     pub(crate) fn is_mount_point(&self, parent: NodeId, id: NodeId) -> Answer<bool> {
         Ok(self.is_shared(id)? && !self.is_shared(parent)?)
+    }
+
+    /// 今のスレッド。
+    pub(crate) const fn thread(&self) -> u32 {
+        self.thread
     }
 
     /// 今のプロセス。

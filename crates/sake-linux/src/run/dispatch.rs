@@ -58,7 +58,7 @@ impl<M: Machine> Processes<M> {
         disk.files.enter_thread(task.thread);
         // (sendfile の写す元が OS の層の作るファイルなら、先に内容を作る)
         if let Some(source) = calls::sent_from(M::ABI, &request)
-            && let Some((told @ (Told::Mounts(..) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Listed(_) | Told::Paging | Told::LocalSockets | Told::IdMap(..) | Told::TimeOffsets(_) | Told::Fixed(_)), at)) = disk.files.told_read(source)
+            && let Some((told @ (Told::Mounts(..) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Listed(_) | Told::Paging | Told::Locks | Told::LocalSockets | Told::IdMap(..) | Told::TimeOffsets(_) | Told::Fixed(_)), at)) = disk.files.told_read(source)
             && (at == 0 || disk.files.kept(source).is_none())
             && let Some(text) = self.text(memories, task, disk, told, clocks(host))?
         {
@@ -101,10 +101,12 @@ impl<M: Machine> Processes<M> {
                         return Self::answer(memories, task, value);
                     }
                 };
+                // (呼んだスレッドの見る子の番号)
+                let seen = disk.pids.view(task.thread).shown(child).number();
                 if task.own.trace.is_some() {
-                    return Self::follow(task, spawn, child);
+                    return Self::follow(task, spawn, (child, seen));
                 }
-                M::answer(&mut task.placed.cpu, child.into());
+                M::answer(&mut task.placed.cpu, seen.into());
                 M::returned(&mut task.placed.cpu);
                 return match spawn.kind {
                     Kind::Thread | Kind::Process { sharing: Sharing::Copy, .. } => Self::resume(memories, task),
@@ -141,7 +143,7 @@ impl<M: Machine> Processes<M> {
                 let value = self.open_process(task, disk, (process, nonblocking))?;
                 return Self::answer(memories, task, value);
             }
-            calls::Outcome::Send(sending) => match self.send(task, sending) {
+            calls::Outcome::Send(sending) => match self.send(task, disk.pids.view(task.thread), sending) {
                 Ok(value) => return Self::answer(memories, task, value),
                 Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
             },
@@ -162,6 +164,10 @@ impl<M: Machine> Processes<M> {
                 Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
             },
             calls::Outcome::Renamed { renaming, value } => return self.renamed(memories, task, (&renaming, value)),
+            calls::Outcome::Remote(access) => {
+                let value = self.access_memory(memories, task, disk, &access)?;
+                return Self::answer(memories, task, value);
+            }
             calls::Outcome::Told(read) => {
                 let clocks = clocks(host);
                 let value = self.tell(memories, task, disk, read, clocks)?;

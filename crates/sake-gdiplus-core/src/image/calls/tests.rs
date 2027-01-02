@@ -21,6 +21,7 @@ use crate::image::sheets::Source;
 use crate::image::sheets::Loan;
 use crate::testing::{BASE, Mapped, PLACES};
 
+mod frames;
 mod lock;
 mod write;
 
@@ -67,7 +68,7 @@ proptest! {
         let palette = Palette { flags, colors: colors.clone() };
         let all = [RawFormat::Memory, RawFormat::Bmp, RawFormat::Jpeg, RawFormat::Png, RawFormat::Gif];
         let raw = all.get(which_raw).copied().unwrap_or_default();
-        let held = Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, block: Some(0), flags: format.image_flags(), source: None, raw, written: false, resolution: Resolution::SCREEN };
+        let held = Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, block: Some(0), flags: format.image_flags(), source: None, raw, written: false, resolution: Resolution::SCREEN, animation: None, cached: false, selected: false };
         let mut sheets = Sheets::default();
         sheets.held.insert(3, held);
         let mut world = World { graphics: BTreeMap::new(), running: true, pixels: BTreeSet::new(), made: 0, images: BTreeMap::from([(9, Image::of(3))]), sheets, memory: Mapped::new(&[7; PLACES]) };
@@ -135,7 +136,7 @@ proptest! {
     #[test]
     fn an_image_is_made_shared_and_left(scan0 in prop_oneof![Just(0_u32), 0x4000_u32..0x5000], block in 0x9000_u32..0xa000, running: bool, extra in 0_u32..3, holds in 0_u32..3) {
         let mut world = World { graphics: BTreeMap::new(), running, pixels: BTreeSet::new(), made: 0, images: BTreeMap::new(), sheets: Sheets::default(), memory: Mapped::new(&[7; PLACES]) };
-        let mut step = <Create as Operation>::start(world.state(), three(scan0)).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+        let mut step = <Create as Operation>::start(world.state(), three(scan0))?;
         if !running {
             prop_assert_eq!(step, Step::Done(status(Status::NotInitialized)));
             return Ok(());
@@ -146,7 +147,7 @@ proptest! {
             let failed = <Create as Operation>::resume(world.state(), next, None);
             prop_assert_eq!(failed, Ok(Step::Done(Answer::fail(WinError::NOT_ENOUGH_MEMORY, Status::InvalidParameter.code()))));
             prop_assert_eq!((world.told(0), world.images.len()), (Some(0), 0));
-            step = <Create as Operation>::resume(world.state(), next, Some(vec![block])).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+            step = <Create as Operation>::resume(world.state(), next, Some(vec![block]))?;
         }
         prop_assert_eq!(step, Step::Done(status(Status::Ok)));
         let Some(image) = world.told(0) else { return Err(TestCaseError::fail("ポインタが無い")) };

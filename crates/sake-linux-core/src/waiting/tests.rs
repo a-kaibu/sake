@@ -1,3 +1,4 @@
+use crate::pidns::Spaces;
 use proptest::prelude::*;
 
 use super::{information, wanting, Asked, Found};
@@ -21,7 +22,7 @@ proptest! {
             3 if !negative => held.map(Wanted::Child).ok_or(Errno::BadDescriptor),
             _ => Err(Errno::Invalid),
         };
-        let wanted = wanting(Asked { kind, id, options }, held);
+        let wanted = wanting(Asked { kind, id, options }, held, Spaces::default().view(1));
         prop_assert_eq!(wanted.map(|wanted| wanted.child), expected);
         if let Ok(wanted) = wanted {
             prop_assert_eq!(wanted.at_once, options & 1 != 0);

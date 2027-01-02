@@ -12,7 +12,7 @@ mod tests;
 use sake_host::{FoldedPath, HostPath};
 use sake_kernel32_core::cases::Kernel32Case;
 use sake_kernel32_core::files::attributes::{Attributes, Marks, TEMPORARY};
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::Flags;
 use sake_winapi::error::WinError;
@@ -83,7 +83,7 @@ pub fn remember(state: &mut dyn Marking, path: &FoldedPath, kind: Kind, marks: M
 }
 
 /// 名前 `name` の属性を `bits` にする。
-fn set(state: &mut dyn Marking, chars: Chars, (name, bits): (Va, Flags)) -> Result<Answer, Halt> {
+fn set(state: &mut dyn Marking, chars: Encoding, (name, bits): (Va, Flags)) -> Result<Answer, Halt> {
     let (path, ending) = match read_path(state, name, chars)? {
         Ok(read) => read,
         Err(error) => return Ok(Answer::fail(error, FALSE)),
@@ -112,7 +112,7 @@ fn set(state: &mut dyn Marking, chars: Chars, (name, bits): (Va, Flags)) -> Resu
 /// # Errors
 /// [`read_path`] の拒む名前、根 (属性を変えるのは測っていない)、記憶域の失敗。
 pub fn set_file_attributes_a(state: &mut dyn Marking, args: (Va, Flags)) -> Result<Answer, Halt> {
-    set(state, Chars::Ansi, args)
+    set(state, Encoding::Ansi, args)
 }
 
 /// `SetFileAttributesW`: UTF-16 の名前の [`set_file_attributes_a`]。
@@ -120,5 +120,5 @@ pub fn set_file_attributes_a(state: &mut dyn Marking, args: (Va, Flags)) -> Resu
 /// # Errors
 /// [`set_file_attributes_a`] と同じ。
 pub fn set_file_attributes_w(state: &mut dyn Marking, args: (Va, Flags)) -> Result<Answer, Halt> {
-    set(state, Chars::Wide, args)
+    set(state, Encoding::Wide, args)
 }

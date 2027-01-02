@@ -128,16 +128,10 @@ pub fn judge(entry: &Entry) -> Verdict {
     if !supported(entry.opcode) {
         return Verdict::Unheld(entry.opcode);
     }
-    let reads = matches!(entry.opcode, operation::READ | operation::READ_VECTOR);
-    let moves = reads || matches!(entry.opcode, operation::WRITE | operation::WRITE_VECTOR);
-    if entry.flags & SELECT != 0 {
-        // (緩衝の組から選べるのは読みと受け取りだけ。readv と recvmsg は sake が持たない)
-        if matches!(entry.opcode, operation::READ_VECTOR | network::RECEIVE_MESSAGE) {
-            return Verdict::Unheld(entry.opcode);
-        }
-        if !matches!(entry.opcode, operation::READ | network::RECEIVE) {
-            return refused(Errno::NotSupported);
-        }
+    let moves = matches!(entry.opcode, operation::READ | operation::READ_VECTOR | operation::WRITE | operation::WRITE_VECTOR);
+    // (緩衝の組から選べるのは読みと受け取りだけ)
+    if entry.flags & SELECT != 0 && !matches!(entry.opcode, operation::READ | operation::READ_VECTOR | network::RECEIVE | network::RECEIVE_MESSAGE) {
+        return refused(Errno::NotSupported);
     }
     if entry.flags & DRAIN != 0 {
         return Verdict::Unheld(entry.opcode);

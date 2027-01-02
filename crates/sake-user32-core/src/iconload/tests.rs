@@ -35,7 +35,7 @@ proptest! {
         let short = dib_shape(Point { x, y }, &dib, Depth::Indexed8).is_err();
         prop_assert!(short);
         dib.extend([fill; 256]);
-        let cursor = dib_shape(Point { x, y }, &dib, Depth::Indexed8).map_err(|case| TestCaseError::fail(format!("{case:?}")))?;
+        let cursor = dib_shape(Point { x, y }, &dib, Depth::Indexed8)?;
         prop_assert_eq!(cursor.hot, (i32::from(x), i32::from(y)));
     }
 

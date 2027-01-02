@@ -6,7 +6,7 @@
 //! (guest/folders.golden)。
 
 
-pub use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake::end::End;
 use sake::host::{FoldedPath, Change, HostPath};
 use sake::win::ctx::Ctx;
@@ -55,8 +55,8 @@ pub enum Named {
 /// # 契約
 /// - 拒む: `read_path_ending` の拒むもの
 /// - 後: `read_path_ending` の道筋 (終わり方は捨てる) @test(sake::guests widefiles::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Named, End>)]
-pub fn read_path_in(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Named, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Encoding) -> Result<Named, End>)]
+pub fn read_path_in(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Encoding) -> Result<Named, End> {
     Ok(read_path_ending(ctx, api, name, chars)?.0)
 }
 
@@ -73,15 +73,15 @@ pub(super) enum Spelled {
 /// # 契約
 /// - 拒む: NULL の名前、MAX_PATH を超える名前なら `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: `resolve` の答えと、名前 (文字にしたもの) の終わり方。読めなければ `Raise` @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Spelled, End>)]
-pub(super) fn spelled(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Spelled, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Encoding) -> Result<Spelled, End>)]
+pub(super) fn spelled(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Encoding) -> Result<Spelled, End> {
     let at = ctx.at();
     Ok(match chars {
-        Chars::Ansi => match read_name(ctx.process(), ctx.env(), at, api, name)? {
+        Encoding::Ansi => match read_name(ctx.process(), ctx.env(), at, api, name)? {
             Ok(text) => Spelled::Name(resolve_ending(&text, name_page(ctx), &ctx.dll().current_dir)),
             Err(reply) => Spelled::Raise(reply),
         },
-        Chars::Wide => match read_name_units(ctx, api, name)? {
+        Encoding::Wide => match read_name_units(ctx, api, name)? {
             Ok(text) => Spelled::Name(resolve_wide(&text, &ctx.dll().current_dir).map(|path| (path, ending_of(text.units())))),
             Err(reply) => Spelled::Raise(reply),
         },
@@ -101,8 +101,8 @@ pub(super) fn part_ending(path: &HostPath, ending: Ending) -> Ending {
 /// # 契約
 /// - 拒む: [`spelled`] の拒むもの、`resolve` の扱わない道筋なら `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: 道筋と、名前 (文字にしたもの) が名前の部分の後の区切りで終わるか。`resolve` の拒む名前はそのエラーの `Fail`、読めなければ呼び出し元のスレッドの access violation の `Raise` @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<(Named, Ending), End>)]
-pub(crate) fn read_path_ending(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<(Named, Ending), End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Encoding) -> Result<(Named, Ending), End>)]
+pub(crate) fn read_path_ending(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Encoding) -> Result<(Named, Ending), End> {
     match spelled(ctx, api, name, chars)? {
         Spelled::Name(Ok((path, ending))) => {
             let ending = part_ending(&path, ending);
@@ -153,9 +153,9 @@ pub fn read_name_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name:
 /// # 契約
 /// - 拒む: NULL の名前、MAX_PATH を超える名前、[`decode`] の扱わない名前なら `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: 名前の単位 (A 版は受け取る名前のコードページ [`name_page`] から [`decode`] したもの)。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Result<Wide, Reply>, End>)]
-pub fn read_text(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Result<Wide, Reply>, End> {
-    if chars == Chars::Wide {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Encoding) -> Result<Result<Wide, Reply>, End>)]
+pub fn read_text(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Encoding) -> Result<Result<Wide, Reply>, End> {
+    if chars == Encoding::Wide {
         return read_name_units(ctx, api, name);
     }
     let at = ctx.at();
@@ -174,7 +174,7 @@ pub fn read_text(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, 
 ///
 /// # Errors
 /// [`changing::change_name`] の拒むもの。
-pub fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars, change: Change) -> Result<Reply, End> {
+pub fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Encoding, change: Change) -> Result<Reply, End> {
     let outcome = changing::change_name(changing_view(ctx), Va::new(name), chars, change);
     step::concluded(ctx, api, outcome)
 }
