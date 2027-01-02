@@ -16,6 +16,7 @@ mod palette;
 mod place;
 mod scale;
 pub mod bmp_write;
+pub mod jpeg_write;
 pub mod png_write;
 pub mod xmp;
 
