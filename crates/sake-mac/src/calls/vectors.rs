@@ -4,22 +4,39 @@ use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_files::Refusal;
 use sake_guestmem::region::Region;
+use sake_geom::Span;
 use sake_mac_core::vectors::{self, Buffers, ENTRY};
 use sake_process::input::Input;
 
-use super::{Answer, BAD_ADDRESS, Service, Stop};
+use super::{Answer, BAD_ADDRESS, INPUT, Service, Stop, int};
 use crate::end::Case;
 use crate::calls::io::length;
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
+    /// `read`・`write`・`readv`・`writev`・`pread`・`pwrite`。
+    pub(super) fn transferred(&mut self, number: u32, [a, b, c, d]: [u64; 4]) -> Answer {
+        let fd = int(a);
+        match number {
+            3 => self.read(fd, &Buffers::one(Span { start: b, len: c }), None),
+            4 => self.write(fd, &Buffers::one(Span { start: b, len: c }), None),
+            120 => self.read_vectors(fd, b, int(c)),
+            121 => self.write_vectors(fd, b, int(c)),
+            // (標準入力の位置は指せない)
+            153 if self.outside(fd)? == Some(INPUT) => Err(Refusal::NotSeekable.into()),
+            153 => self.read(fd, &Buffers::one(Span { start: b, len: c }), Some(d.cast_signed())),
+            154 => self.write(fd, &Buffers::one(Span { start: b, len: c }), Some(d.cast_signed())),
+            _ => Err(Stop::Unmeasured(Case::Command)),
+        }
+    }
+
     /// `readv(fd, iov, iovcnt)`。
-    pub(super) fn read_vectors(&mut self, fd: i32, at: u64, count: i32) -> Answer {
+    fn read_vectors(&mut self, fd: i32, at: u64, count: i32) -> Answer {
         let buffers = self.vectors(at, count)?;
         self.read(fd, &buffers, None)
     }
 
     /// `writev(fd, iov, iovcnt)`。
-    pub(super) fn write_vectors(&mut self, fd: i32, at: u64, count: i32) -> Answer {
+    fn write_vectors(&mut self, fd: i32, at: u64, count: i32) -> Answer {
         let buffers = self.vectors(at, count)?;
         self.write(fd, &buffers, None)
     }
