@@ -3,6 +3,7 @@
 //! 探すときは、新しい物の `-hash` を一度呼び、同じ値の持っている物に順に `[持っている物 isEqual:新しい物]` を送る
 //! (`guest/mac/golden/appkit-set.stdout`)。並びは決まっていないので、入れた順に返す。
 
+use super::branches::{ahead, back, land, walking};
 use super::collections::{Collection, Releasing, dropping_all, ending, removing};
 use crate::objc::Methods;
 use crate::objc::library::{Call, Code, Named};
@@ -55,33 +56,6 @@ pub(super) struct Tables {
     pub(super) mutable_set: Methods,
     /// 中身で比べる入れ物の `-isEqual:` (同じ物だけが確かめた使い方)。
     pub(super) same: u64,
-}
-
-/// 前へ飛ぶ短い飛び先。`opcode` を置き、返した所を [`land`] に渡す。
-fn ahead(code: &mut Code, opcode: u8) -> usize {
-    code.put(&[opcode, 0]);
-    code.bytes.len()
-}
-
-/// [`ahead`] の飛び先を、ここにする。
-fn land(code: &mut Code, from: usize) {
-    let distance = code.bytes.len().checked_sub(from).and_then(|distance| i8::try_from(distance).ok());
-    if let (Some(distance), Some(at)) = (distance, from.checked_sub(1).and_then(|at| code.bytes.get_mut(at))) {
-        [*at] = distance.to_le_bytes();
-    }
-}
-
-/// `to` (ここより前の長さ) へ戻る。
-fn back(code: &mut Code, to: usize) {
-    let distance = code.bytes.len().checked_add(2).and_then(|after| after.checked_sub(to)).and_then(|distance| i8::try_from(distance).ok()).and_then(i8::checked_neg);
-    // (収まらない距離は書けないので、そこで止まる命令にする)
-    match distance {
-        Some(distance) => {
-            let [byte] = distance.to_le_bytes();
-            code.put(&[0xEB, byte]);
-        }
-        None => code.put(&[0x0F, 0x0B]),
-    }
 }
 
 /// `host` を呼ぶ。
@@ -252,24 +226,14 @@ fn equal(code: &mut Code, lookup: u64) -> u64 {
 /// `-[NSSet enumerateObjectsUsingBlock:]`。ブロックは物と `stop` を受ける。
 fn enumerate(code: &mut Code) -> u64 {
     let at = code.begin();
-    // push rbx ; push r12 ; push r13 ; sub rsp, 16 ; mov rbx, rdi ; mov r12, rdx ; xor r13d, r13d ; mov byte [rsp], 0
-    code.put(&[0x53, 0x41, 0x54, 0x41, 0x55, 0x48, 0x83, 0xEC, 0x10, 0x48, 0x89, 0xFB, 0x49, 0x89, 0xD4, 0x45, 0x31, 0xED, 0xC6, 0x04, 0x24, 0x00]);
-    let next = code.bytes.len();
-    // mov rdi, rbx ; mov rdx, r13
-    code.put(&[0x48, 0x89, 0xDF, 0x4C, 0x89, 0xEA]);
-    host(code, SetCall::At);
-    // test rax, rax ; jz 終わり
-    code.put(&[0x48, 0x85, 0xC0]);
-    let end = ahead(code, 0x74);
-    // mov rsi, rax ; mov rdi, r12 ; mov rdx, rsp ; call [r12+16] ; cmp byte [rsp], 0 ; jne 終わり ; inc r13
-    code.put(&[0x48, 0x89, 0xC6, 0x4C, 0x89, 0xE7, 0x48, 0x89, 0xE2, 0x41, 0xFF, 0x54, 0x24, 0x10, 0x80, 0x3C, 0x24, 0x00]);
-    let stopped = ahead(code, 0x75);
-    code.put(&[0x49, 0xFF, 0xC5]);
-    back(code, next);
-    land(code, end);
-    land(code, stopped);
-    // add rsp, 16 ; pop r13 ; pop r12 ; pop rbx ; ret
-    code.put(&[0x48, 0x83, 0xC4, 0x10, 0x41, 0x5D, 0x41, 0x5C, 0x5B, 0xC3]);
+    walking(code, |code| {
+        // mov rdi, rbx ; mov rdx, r13
+        code.put(&[0x48, 0x89, 0xDF, 0x4C, 0x89, 0xEA]);
+        host(code, SetCall::At);
+        // test rax, rax ; jz 終わり
+        code.put(&[0x48, 0x85, 0xC0]);
+        ahead(code, 0x74)
+    }, &[0x48, 0x89, 0xE2]);
     at
 }
 
