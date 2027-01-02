@@ -1152,6 +1152,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipraw"
+about = "GDI+ の絵の元の形式と描く先の dpi"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdsd"
 about = "GDI+ の太いペンの点線の画素を測るゲスト (`guest/gdipdsd.c`)。"
 golden = true
@@ -6655,6 +6661,11 @@ about = "動的なテクスチャの Lock の旗を測る Direct3D 8 のゲス�
 golden = true
 
 [[guest]]
+name = "d3d8formless"
+about = "テクスチャを作る呼び出しの通す組を測る Direct3D 8 のゲスト (`guest/d3d8formless.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -11003,6 +11014,12 @@ exit = 42
 [[guest]]
 name = "d2doffimage"
 about = "Direct2D の TARGET のビットマップを DrawImage で描くゲスト (`guest/d2doffimage.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2doffbrush"
+about = "Direct2D の TARGET のビットマップのブラシで塗るゲスト (`guest/d2doffbrush.c`)。"
 golden = true
 exit = 42
 
@@ -16895,6 +16912,12 @@ codepage = 1252
 [[guest]]
 name = "imageflags"
 about = "comctl32 の ImageList_Create の、下の 8 ビットの他の ILC_* の印を問うゲスト (`guest/imageflags.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sheetstart"
+about = "comctl32 の PSH_USEPSTARTPAGE を問うゲスト (`guest/sheetstart.c`)。"
 golden = true
 codepage = 1252
 

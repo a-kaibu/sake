@@ -580,6 +580,18 @@ end exit 0
 out "refused -21\nNoNewPrivs:\t1\nSeccomp:\t2\nSeccomp_filters:\t1\n"
 err ""
 
+case seccomp ["traced"]
+identity 1001 118 3000 2999
+end exit 0
+out "status 4991\nunknown option -22\noptions 0\ninstall 0\nstatus 460159\nmessage got 0\nmessage 23\nsigno 5\ncode 1797\ninformation 84\nop 3\ncall 1\nargument 55\ndata 23\nresult register 0\ncontinued 1\nstatus 460159\nrewritten argument 1\nstatus 460159\nskipped with value -5\nstatus 460159\nskipped 55\nstatus 460159\ninto refused -5\nstatus 460159\ninto traced -9\nstatus 460159\nstatus 34175\ninformation 33\nop 2\ntracer 1\nstatus 34175\ninformation 80\nop 1\ncall 0\nargument 1\nstepped 1\nstatus 34175\ninformation 33\nop 2\ntracer 0\nvalue 10\nstatus 34175\ninformation 80\nop 1\ncall 1\nargument 55\nstatus 460159\ninformation 84\nop 3\ncall 1\nargument 55\ndata 23\nstatus 34175\ninformation 33\nop 2\ntracer 1\noptions 0\nby calls 1\nunasked -38\nstatus 0\n"
+err ""
+
+case seccomp ["suspended"]
+identity 1001 118 3000 2999
+end exit 0
+out "status 4991\nstatus 8063\nresult register 55\ntrapped 55\nstatus 0\nstatus 4991\nrefused -5\nstatus 4991\nsuspend -1\nsuspended 0\nstatus 4991\nagain 0\nresumed -5\nstatus 0\nstatus 4991\nsuspend by confined -1\nstatus 0\nwaited 1\nstatus 0\n"
+err ""
+
 case memory 0
 identity 1001 1001 24489 24326
 end exit 0
