@@ -230,7 +230,15 @@ void entry(void) {
         /* 裏の面での Flip は失敗する。 */
         if (back1 != NULL) {
             line("flip.back", (DWORD)back1->vtbl->flip(back1, NULL, 0));
-            line("flip.back.unknown", (DWORD)back1->vtbl->flip(back1, NULL, 0x40u));
+            {
+                /* 裏の面は知っている旗なら DDERR_NOTFLIPPABLE を返すので、画素を回さずに全ての桁を調べられる。 */
+                DWORD bit;
+                for (bit = 0; bit < 32; bit++) {
+                    put("back.bit=");
+                    put_hex(bit);
+                    line(" flip", (DWORD)back1->vtbl->flip(back1, NULL, 1u << bit));
+                }
+            }
             line("release.back", (DWORD)back1->vtbl->release(back1));
             /* 列挙で増えた参照をもう一度解放する。 */
             line("release.back2", (DWORD)back1->vtbl->release(back1));
