@@ -240,8 +240,8 @@ pub(super) fn faces(corners: &[Corner<'_>; 3], view: &Viewport, facing: Facing<'
     if points.iter().flat_map(|point| point.depths).any(f32::is_nan) {
         return Vec::new();
     }
-    let leftmost = points.iter().enumerate().reduce(|best, next| if leads(next.1.position, best.1.position) { next } else { best });
-    points.rotate_left(leftmost.map(|(at, _)| at).absent(Absent::Omitted, 0));
+    let leftmost = points.iter().enumerate().reduce(|best, next| if leads(next.1.position, best.1.position) { next } else { best }).map(|(at, _)| at);
+    points.rotate_left(leftmost.absent(Absent::Omitted, 0));
     for side in first..6 {
         let outside = |point: &&Point| point.depths.get(side).is_some_and(|depth| *depth < 0.0);
         match points.iter().filter(outside).count() {
