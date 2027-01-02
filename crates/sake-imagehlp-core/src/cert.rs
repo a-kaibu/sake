@@ -141,8 +141,8 @@ impl<'a> Image<'a> {
     /// - 後: `MZ` と `PE\0\0`、版が 32 ビットか 64 ビット、リンカの版が 3 以上か小版が 5 以上で、セキュリティのディレクトリを読める像だけを受ける @test(images_need_a_new_enough_linker)
     #[must_use]
     pub fn open(file: &'a [u8]) -> Option<Self> {
-        let Accepted { header, optional, wide, .. } = accepted(file)?;
-        let directories: usize = if wide { 112 } else { 96 };
+        let Accepted { header, optional, pointers, .. } = accepted(file)?;
+        let directories: usize = if pointers.is_wide() { 112 } else { 96 };
         // セキュリティのディレクトリは 5 番目で、NumberOfRvaAndSizes を見ない。
         let directory = optional.checked_add(directories)?.checked_add(32)?;
         let start = field(file, directory)?;

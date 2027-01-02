@@ -104,7 +104,7 @@ impl<M: Machine> Processes<M> {
                 // (呼んだスレッドの見る子の番号)
                 let seen = self.pids.view(task.thread).shown(child).number();
                 if task.own.trace.is_some() {
-                    return Self::follow(task, spawn, (child, seen));
+                    return self.follow(task, spawn, (child, seen));
                 }
                 M::answer(&mut task.placed.cpu, seen.into());
                 M::returned(&mut task.placed.cpu);

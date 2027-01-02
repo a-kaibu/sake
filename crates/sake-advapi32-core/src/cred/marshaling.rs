@@ -35,7 +35,7 @@ fn user(vault: &mut dyn Vault, at: Va) -> Result<Option<Vec<u16>>, Halt> {
 /// 番地 `at` の、大きさと番地の組が指すバイトの並び。
 fn blob(vault: &mut dyn Vault, at: Va) -> Result<Vec<u8>, Halt> {
     let [size] = guest(vault).words(at)?;
-    let offset = if vault.is_wide() { 8 } else { 4 };
+    let offset = if vault.word().is_wide() { 8 } else { 4 };
     let data = inside(vault, at.wrapping_add(offset))?;
     if size > LARGEST {
         return Err(refused(Advapi32Case::CredentialBlobOver16m));
@@ -114,9 +114,9 @@ fn name(vault: &mut dyn Vault, chars: Encoding, at: Va) -> Result<Option<Vec<u16
 
 /// 資格情報の構造体を新しいブロックに作る。
 fn structure(vault: &mut dyn Vault, credential: &Credential) -> Result<u32, Halt> {
-    let wide = vault.is_wide();
-    let at = block(vault, credential.stored_length(wide))?;
-    let bytes = credential.stored(at, wide).ok_or_else(|| refused(Advapi32Case::HeapExhausted))?;
+    let word = vault.word();
+    let at = block(vault, credential.stored_length(word))?;
+    let bytes = credential.stored(at, word).ok_or_else(|| refused(Advapi32Case::HeapExhausted))?;
     guest(vault).write(Va::new(at), &bytes)?;
     Ok(at)
 }

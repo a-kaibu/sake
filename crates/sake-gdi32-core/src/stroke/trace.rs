@@ -1,6 +1,7 @@
 //! 図形の輪郭をペンでなぞる。
 
 use sake_num::{Absent, OrAbsent as _};
+use sake_geom::FillRule;
 use sake_raster::gdi::map::Tip;
 use sake_raster::gdi::figure::{Figure, Spot};
 use sake_raster::gdi::wide::Diameter;
@@ -126,7 +127,7 @@ pub const fn uncut_case(why: Uncut) -> Gdi32Case {
 fn trail(nib: &Nib, target: &Target, figures: &[Figure]) -> Result<Rows, Halt> {
     let traced: Result<Vec<Vec<Vec<Spot>>>, Uncut> = figures.iter().map(|figure| nib.trace(figure)).collect();
     let loops: Vec<Vec<Spot>> = traced.map_err(|why| refused(uncut_case(why)))?.into_iter().flatten().collect();
-    Ok(scan::polygon_rows(&loops, true, 0..i64::from(target.pixels.layout().height())))
+    Ok(scan::polygon_rows(&loops, FillRule::Winding, 0..i64::from(target.pixels.layout().height())))
 }
 
 impl Board<'_, '_> {
@@ -195,7 +196,7 @@ impl Board<'_, '_> {
         let rows = match centre(area, pen_width).ok_or(broken("矩形の中心線"))? {
             Centre::Line(line, cap, join) => {
                 let loops = Nib::new(pen.width, cap, join).trace(&line).map_err(|why| refused(uncut_case(why)))?;
-                scan::polygon_rows(&loops, true, 0..height)
+                scan::polygon_rows(&loops, FillRule::Winding, 0..height)
             }
             Centre::Frame => frame_rows(area, pen_width, 0..height),
         };

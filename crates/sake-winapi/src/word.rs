@@ -18,6 +18,9 @@ pub enum Word {
 }
 
 impl Word {
+    /// 幅の全て。
+    pub const EACH: [Self; 2] = [Self::Narrow, Self::Wide];
+
     /// バイト数。
     ///
     /// # 契約
@@ -29,6 +32,15 @@ impl Word {
             Self::Narrow => 4,
             Self::Wide => 8,
         }
+    }
+
+    /// x64 のプログラムの幅か。
+    ///
+    /// # 契約
+    /// - 後: 8 バイトのときだけ真 @test(the_word_has_two_sizes)
+    #[must_use]
+    pub const fn is_wide(self) -> bool {
+        matches!(self, Self::Wide)
     }
 
     /// 番地 `at` を、この幅でゲストのメモリに書くバイト。
@@ -69,6 +81,7 @@ mod tests {
         fn the_word_has_two_sizes(wide in any::<bool>()) {
             let word = if wide { Word::Wide } else { Word::Narrow };
             prop_assert_eq!(word.size(), if wide { 8 } else { 4 });
+            prop_assert_eq!(word.is_wide(), wide);
             prop_assert_eq!(word.ones().trailing_ones(), word.size().saturating_mul(8));
             prop_assert_eq!(word.ones().count_ones(), word.size().saturating_mul(8));
         }

@@ -1,5 +1,6 @@
 //! DLL を探して読み、番号を付ける。
 
+use sake_winapi::word::Word;
 use sake_kernel32_core::ledger::names::module_stem;
 use sake_winload::modules::Placed;
 
@@ -99,7 +100,7 @@ impl Windows {
         let (entry, size) = (image.entry, image.size());
         let base = self.place_image(env, image, bind)?.base;
         let entry = entry.map(|rva| At { base: base.get(), offset: rva }.address());
-        Ok((Placed { name, path, base: base.get(), entry, needs: Vec::new(), wide: A::BYTES == 8 }, Image { size, exports, resources, handlers }))
+        Ok((Placed { name, path, base: base.get(), entry, needs: Vec::new(), word: if A::BYTES == 8 { Word::Wide } else { Word::Narrow } }, Image { size, exports, resources, handlers }))
     }
 
     /// x64 の C のランタイム `name` (中身は `bytes`) を置いて読み込んだ DLL に並べる。初期化の関数は、ほかの DLL と同じ知らせで呼ぶ。

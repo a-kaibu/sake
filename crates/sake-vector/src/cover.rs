@@ -7,7 +7,7 @@ use sake_geom::Point;
 use sake_save::Save;
 use super::form::DPI;
 use super::image::Area;
-use sake_raster::division::{ceil_div, floor_div};
+use sake_geom::division::{ceil_div, floor_div};
 use super::matrix::Matrix;
 use crate::real::Real;
 

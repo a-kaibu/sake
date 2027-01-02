@@ -3,7 +3,6 @@
 use sake::win::api::{Api, api};
 use sake::win::ctx::{Ctx, DllState};
 use sake::win::step::Guest;
-use sake::win::word::Word;
 use sake_advapi32_core::token::calls::{
     Tokens, duplicate_token, duplicate_token_ex, get_token_information, impersonate_self, open_process_token, open_thread_token, revert_to_self,
 };
@@ -23,7 +22,7 @@ pub static APIS: [Api; 7] = [
 
 /// トークンの関数が借りるもの。
 pub(crate) fn tokens<'a, D: DllState>(ctx: &'a mut Ctx<'_, '_, D>) -> Tokens<'a> {
-    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    let word = ctx.view().word();
     let (process, thread) = (ctx.process(), ctx.thread());
     let (_, _, core, env) = ctx.layers();
     let elevated = core.start.elevated;

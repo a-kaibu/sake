@@ -1,6 +1,7 @@
 //! 描く先の切り抜きの関数。切り抜きは装置の画素の集まりで持つ ([`sake_gdiplus_rules::clip`])。設定したときの変換と長さの単位で画素にし、
 //! 後で変換を替えても動かない (guest/gdipclip.golden)。どの関数も最後のエラーを変えない。
 
+use sake_geom::FillRule;
 use sake_gdiplus_rules::Point;
 use sake_gdiplus_rules::bounds::PerUnit;
 use sake_gdiplus_rules::clip::{Area, Combine, bounds_of, placed};
@@ -137,7 +138,7 @@ pub fn set_clip_path(state: State<'_>, (graphics, path, mode): (GpGraphics, GpPa
             let moved = world.point(node.at);
             (Point { x: moved.x * dots, y: moved.y * dots }, node.kind)
         }).collect();
-        let area = if found.fill <= 1 { covered(&nodes, found.fill == 0) } else { None };
+        let area = FillRule::numbered(found.fill).and_then(|rule| covered(&nodes, rule));
         let area = area.ok_or_else(|| Halt::Refused(GdiplusCase::UnmeasuredClip.into()))?;
         Ok(settings.clip.combined(&area, how))
     })
