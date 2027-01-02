@@ -315,6 +315,10 @@ void entry(void) {
                 ResetEvent(event);
             }
         }
+        for (kind = 0; kind < 2; kind++) {
+            static const DWORD slots[2] = {ADAPTER3_PROTECT_EVENT, ADAPTER3_BUDGET_EVENT};
+            line("no.cookie", SLOT(REGISTER, adapter, slots[kind])(adapter, event, NULL));
+        }
         CloseHandle(event);
         release(adapter);
     }
