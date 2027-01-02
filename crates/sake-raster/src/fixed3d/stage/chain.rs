@@ -16,7 +16,7 @@ pub(in crate::fixed3d) struct Chain<'a> {
     /// D3DRS_TEXTUREFACTOR の色。
     pub(super) factor: Rgba,
     /// 画素シェーダーと、その定数と、段。
-    pub(super) shader: Option<(&'a PixelProgram, &'a [Rgba; CONSTANTS], &'a [Stage<'a>; STAGES])>,
+    pub(super) shader: Option<(&'a PixelProgram, Held, &'a [Stage<'a>; STAGES])>,
     /// 画素シェーダーの、phase と段ごとの刻みで持つ成分。
     pub(super) kept: [[u8; SAMPLERS]; 2],
     /// 段の並びが [`Modulate`] の形なら、その段。
@@ -87,7 +87,7 @@ impl<'a> Chain<'a> {
     /// # 契約
     /// - 後: 段の演算を持たない手順 @test(sake::guests d3d8ps::the_default_host_matches_windows)
     pub(in crate::fixed3d) fn shaded(stages: &'a [Stage<'a>; STAGES], program: &'a PixelProgram, constants: &'a [Rgba; CONSTANTS]) -> Self {
-        Chain { direct: None, steps: Vec::new(), sums: Sums::Kept, shines: true, bounded_from: 0, factor: [0.0; 4], shader: Some((program, constants, stages)), kept: program.kept() }
+        Chain { direct: None, steps: Vec::new(), sums: Sums::Kept, shines: true, bounded_from: 0, factor: [0.0; 4], shader: Some((program, program.held(constants), stages)), kept: program.kept() }
     }
 
     /// 描く先の形式 `format` に書く手順。
@@ -106,7 +106,7 @@ impl<'a> Chain<'a> {
     /// # 契約
     /// - 後: texkill を持つシェーダーか、透ける画素のあるテクスチャなら真 @test(sake::guests d3d8psco::the_default_host_matches_windows) @test(sake::guests d3d7halkey::the_default_host_matches_windows)
     pub(in crate::fixed3d) fn kills(&self) -> bool {
-        self.shader.is_some_and(|(program, ..)| program.kills()) || self.keyed().is_some()
+        self.shader.as_ref().is_some_and(|(program, ..)| program.kills()) || self.keyed().is_some()
     }
 
     /// カラーキーを持つテクスチャを読む段の、番号とテクスチャ。
@@ -119,7 +119,7 @@ impl<'a> Chain<'a> {
     /// # 契約
     /// - 後: texdepth か texm3x2depth を持つシェーダーなら真 @test(sake::guests d3d8psz::the_default_host_matches_windows)
     pub(in crate::fixed3d) fn deepens(&self) -> bool {
-        self.shader.is_some_and(|(program, ..)| program.deepens())
+        self.shader.as_ref().is_some_and(|(program, ..)| program.deepens())
     }
 
     /// 値 `input` の画素の色と、シェーダーの書いた奥行。texkill の捨てる画素は `None`。
@@ -128,8 +128,8 @@ impl<'a> Chain<'a> {
     /// - 後: 最後に働いた段の CURRENT。働く段が無ければ頂点の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     pub(in crate::fixed3d) fn color<V: Varied>(&self, input: &V) -> Option<Shade> {
         let diffuse = input.diffuse();
-        if let Some((program, constants, stages)) = self.shader {
-            return program.run([diffuse, input.specular()], constants, &Pixel { input, stages, sums: self.sums, kept: self.kept });
+        if let Some((program, ref held, stages)) = self.shader {
+            return program.run([diffuse, input.specular()], held, &Pixel { input, stages, sums: self.sums, kept: self.kept });
         }
         if self.keyed().is_some_and(|(stage, texture)| texture.hides(input.coordinates(stage))) {
             return None;
