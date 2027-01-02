@@ -27,6 +27,36 @@ pub struct Read {
     pub bytes: u32,
 }
 
+/// 転送に使う書き込み: 番地とバイト数と、32 ビットの欄ごとの値 (下位から。一語の書き込みは先頭の一つ)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Written {
+    /// 番地。
+    pub addr: Value,
+    /// バイト数。
+    pub bytes: u32,
+    /// 32 ビットの欄ごとの書く値 (下位から。先頭の `bytes` / 4 個 (切り上げ) だけが有効)。
+    pub lanes: [Value; 4],
+}
+
+/// 転送に使う読み出しの形 (一語の読み出しは [`Action::read`] が返す)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wide {
+    /// 広い読み出し (一つのアクセスとして読むか失敗する。値は返さず、欄の読み出しが続く)。
+    Load {
+        /// 番地。
+        addr: Value,
+        /// バイト数。
+        bytes: u32,
+    },
+    /// 広い読み出しの 32 ビットの欄の読み出し (失敗しない)。
+    Lane {
+        /// 広い読み出しの作用の番号。
+        of: EffectId,
+        /// 欄 (下位から)。
+        lane: u8,
+    },
+}
+
 /// 検証の問いが比べる、作用が使う値のビット。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Seen {
@@ -90,6 +120,22 @@ pub trait Action: Copy + Debug + Eq {
     /// - 拒む: 前の値で置き換えられない作用なら `None`
     /// - 後: 前の同じ読み出しの値で置き換えてよい読み出しなら、その番地と幅 @test(simplify_is_equivalent_on_random_blocks)
     fn read(self) -> Option<Read>;
+    /// 前の書き込みの値で置き換えてよい書き込みなら、その番地と幅と欄の値 (実装が決めなければ転送しない)。
+    ///
+    /// # 契約
+    /// - 拒む: 転送に使えない作用なら `None`
+    /// - 後: 前の書き込みの値で置き換えてよい書き込みなら、その番地と幅と欄の値 @test(forwarded_loads_match_the_reference)
+    fn written(self) -> Option<Written> {
+        None
+    }
+    /// 前の書き込みの値で置き換えてよい広い読み出しか欄の読み出しなら、その形 (実装が決めなければ転送しない)。
+    ///
+    /// # 契約
+    /// - 拒む: 広い読み出しでも欄の読み出しでもない作用なら `None`
+    /// - 後: 広い読み出しか欄の読み出しなら、その形 @test(forwarded_loads_match_the_reference)
+    fn wide_read(self) -> Option<Wide> {
+        None
+    }
     /// 命令 `effects` (作用の列) と、ブロックの全ての作用の並びの約束 (書く作用の後に置けるもの、欄の読み出しが指す
     /// 広い読み出し、混ぜられない作用) が成り立つか。実装が決めなければ、書く作用が命令の最後の一つだけという約束。
     ///

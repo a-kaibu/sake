@@ -67,7 +67,9 @@ fn incorporate<M: Isa>(table: &mut super::Table<M::Word, M::Input, M::Lanes>, ef
         let current = Value::at(at)?;
         let value = match node {
             Node::Load(k) => match same.get(k.index()).copied().flatten() {
-                Some(earlier) => load_targets.get(earlier).copied().flatten()?,
+                Some(crate::dedupe::Same::Load(earlier)) => load_targets.get(earlier).copied().flatten()?,
+                // 書き込みの値は、転送の連鎖 (書く値が転送した読み出しの値) も辿れるよう、写した後の値を引く。
+                Some(crate::dedupe::Same::Stored(written)) => final_map.get(written.index()).copied().flatten()?,
                 None => load_targets.get(k.index()).copied().flatten()?,
             },
             Node::Const(_) | Node::Input(_) => current,
