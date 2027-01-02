@@ -21,6 +21,7 @@ pub const SIGNALS: u64 = 16_384;
 mod cpu;
 pub use cpu::{CPU_TIME, Overrun};
 mod memory;
+mod listed;
 pub use memory::{DATA, MemoryLimit, SPACE};
 
 /// ファイルの大きさの資源の番号 (`RLIMIT_FSIZE`)。

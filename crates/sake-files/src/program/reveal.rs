@@ -5,12 +5,11 @@ use crate::name::{Name, Part, parts, Step};
 use crate::namespace::LINKS;
 use crate::processes::Process;
 use crate::store::Store;
-use crate::tree::{Fixed, IdFile, Magic, MountList, NewBody, NodeId, Origin, RIGHTS, Told, Tree};
+use crate::tree::{Fixed, Magic, NewBody, NodeId, Origin, Told, Tree};
 
-use super::{MEMORY_RIGHTS, PROCESS_DIRECTORY, SECRET_RIGHTS, SETTING_RIGHTS, TOLD_RIGHTS};
+use super::own::own_files;
+use super::{PROCESS_DIRECTORY, TOLD_RIGHTS};
 
-/// `/proc/<番号>` の中の、ディレクトリでない名前。
-const FILES: [&[u8]; 17] = [b"auxv", b"cgroup", b"statm", b"exe", b"cwd", b"root", b"cmdline", b"stat", b"mounts", b"mountinfo", b"comm", b"environ", b"status", b"mem", b"maps", b"uid_map", b"gid_map"];
 /// `net` の中の名前。
 const NETWORK_FILES: [&[u8]; 6] = [b"tcp", b"udp", b"raw", b"unix", b"route", b"dev"];
 
@@ -134,31 +133,9 @@ impl<S: Store> Files<S> {
     fn populate(&mut self, inner: &[u8], process: Process, thread: u32, holder: Holder) -> Answer<()> {
         let Holder { owner: own, system, guarded } = holder;
         let told_of = Process(thread);
-        // (並びは付けたのが新しい順なので、Linux の順と逆に置く)
-        for (name, told) in [(&b"/mountinfo"[..], Told::Mounts(told_of, MountList::Info)), (b"/mounts", Told::Mounts(told_of, MountList::Table))] {
-            self.expose(&[inner, name].concat(), NewBody::Told(told), (own, TOLD_RIGHTS), system)?;
-        }
-        for (name, magic) in [(&b"/exe"[..], Magic::Program(process)), (b"/root", Magic::Root(process)), (b"/cwd", Magic::Place(process))] {
-            let magic = if guarded { Magic::Guarded } else { magic };
-            self.expose(&[inner, name].concat(), NewBody::Magic(magic), (own, RIGHTS), system)?;
-        }
-        for (name, told, rights) in [
-            (&b"/mem"[..], Told::AddressSpace(told_of), MEMORY_RIGHTS),
-            (b"/maps", Told::Maps(told_of), TOLD_RIGHTS),
-            (b"/statm", Told::Sizes(told_of), TOLD_RIGHTS),
-            (b"/cgroup", Told::Fixed(Fixed::ControlGroups), TOLD_RIGHTS),
-            (b"/stat", Told::Status(told_of), TOLD_RIGHTS),
-            (b"/cmdline", Told::Arguments(told_of), TOLD_RIGHTS),
-            (b"/comm", Told::Name(told_of), SETTING_RIGHTS),
-            (b"/uid_map", Told::IdMap(told_of, IdFile::Users), SETTING_RIGHTS),
-            (b"/gid_map", Told::IdMap(told_of, IdFile::Groups), SETTING_RIGHTS),
-            (b"/setgroups", Told::IdMap(told_of, IdFile::Setgroups), SETTING_RIGHTS),
-            (b"/timens_offsets", Told::TimeOffsets(told_of), SETTING_RIGHTS),
-            (b"/status", Told::Report(told_of), TOLD_RIGHTS),
-            (b"/environ", Told::Environment(told_of), SECRET_RIGHTS),
-            (b"/auxv", Told::AuxiliaryVector(told_of), SECRET_RIGHTS),
-        ] {
-            self.expose(&[inner, name].concat(), NewBody::Told(told), (own, rights), system)?;
+        for (name, body, rights) in own_files(told_of, process) {
+            let body = if guarded && matches!(body, NewBody::Magic(_)) { NewBody::Magic(Magic::Guarded) } else { body };
+            self.expose(&[inner, b"/", name].concat(), body, (own, rights), system)?;
         }
         if guarded {
             let maps = self.tree.planted(&self.rules, &[inner, b"/maps"].concat())?.ok_or(Failure::Broken("maps が無い"))?;
@@ -236,7 +213,8 @@ impl Tree {
             self.drop_descriptors(listed);
             self.unname(directory, &descriptors, rules.reading)?;
         }
-        for file in FILES.into_iter().chain([&b"setgroups"[..], &b"timens_offsets"[..]]) {
+        // (名前は持ち主によらない)
+        for (file, ..) in own_files(Process(0), Process(0)) {
             self.unname(directory, &named(rules, file)?, rules.reading)?;
         }
         self.drop_namespaces(rules, directory)?;
