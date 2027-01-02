@@ -1,6 +1,7 @@
 //! 領域の矩形と塗り方の証明。
 
 use sake_raster::geom::Point;
+use sake_geom::FillRule;
 
 /// GDI.RGN.RECT。端点の小さい方だけを含むという仕様を、方向別に書く。
 #[kani::proof]
@@ -19,7 +20,7 @@ fn gdi_rect_membership() {
 #[kani::unwind(1)]
 fn gdi_polygon_fill_modes() {
     let mode: u32 = kani::any();
-    let winding = super::is_winding(mode);
-    assert_eq!(winding.is_some(), mode == 1 || mode == 2);
-    assert_eq!(winding == Some(true), mode == 2);
+    let rule = super::fill_rule(mode);
+    assert_eq!(rule.is_some(), mode == 1 || mode == 2);
+    assert_eq!(rule == Some(FillRule::Winding), mode == 2);
 }

@@ -1,6 +1,7 @@
 //! 管理 (msacm32.dll) がゲストとやり取りする値の計算: ハンドルの番号、番地と大きさ、旗。
 
 mod fields;
+use sake_winapi::encoding::Encoding;
 pub use self::fields::{law_fields, GSM_ALIGN, GSM_SAMPLES, gsm_fields};
 #[cfg(kani)]
 mod proofs;
@@ -145,13 +146,13 @@ pub struct Layout {
 }
 
 impl Layout {
-    /// 構造体のバイト数。`wide` なら一文字 2 バイト。
+    /// 構造体のバイト数。文字の欄の数は `text` の一文字の大きさで数える。
     ///
     /// # 契約
     /// - 後: 語の欄と文字の欄の和 (32 ビットで止まる) @test(a_wide_layout_counts_each_letter_twice)
     #[must_use]
-    pub const fn full(self, wide: bool) -> u32 {
-        let letters = if wide { self.letters.saturating_mul(2) } else { self.letters };
+    pub const fn full(self, text: Encoding) -> u32 {
+        let letters = if matches!(text, Encoding::Wide) { self.letters.saturating_mul(2) } else { self.letters };
         self.head.saturating_add(letters)
     }
 }

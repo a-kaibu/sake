@@ -5,9 +5,10 @@ use kome::Instant;
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::uring::{Instants, Linkage, Taken, Timespec, Verdict, flags, judge};
+use sake_linux_core::uring::{Entry, Guarding, Instants, LINK_TIMEOUT, Linkage, Taken, Timespec, Verdict, flags, judge};
 
 use super::chain::{Issued, Link, Step, broken_chain};
+use super::guarding::join;
 use super::state::{Waiter, Window};
 use crate::calls::{Failure, Service};
 use crate::end::{Case, Signal, state};
@@ -111,10 +112,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             };
             accepted = accepted.saturating_add(1);
             let linkage = Linkage::of(entry.flags);
-            let link = self.ring_prepare(number, judge(&entry), linkage)?;
+            let link = self.ring_prepare(number, &entry, linkage)?;
             // (鎖の途中の誤りでは、受け付けを止めない)
-            stop = !keep_going && linkage == Linkage::Last && matches!(link.verdict, Verdict::Refused(_));
-            links.push(link);
+            let refused = join(&mut links, link);
+            stop = !keep_going && linkage == Linkage::Last && refused;
             if linkage == Linkage::Last || accepted == count {
                 let issued = self.ring_chain(number, std::mem::take(&mut links))?;
                 inline.extend(issued.completion);
@@ -143,13 +144,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     /// 要求を受け付けた形にする。時間切れの時刻は、ここで読む。
-    fn ring_prepare(&mut self, number: u64, verdict: Verdict, linkage: Linkage) -> Result<Link, Failure> {
-        let verdict = self.ring_resolve(number, verdict)?;
+    fn ring_prepare(&mut self, number: u64, entry: &Entry, linkage: Linkage) -> Result<Link, Failure> {
+        let verdict = self.ring_resolve(number, judge(entry))?;
         let (verdict, schedule) = self.ring_scheduled(verdict)?;
         if let Verdict::Unheld(opcode) = verdict {
             return Err(Failure::Unsupported(Case::RingOperation(opcode)));
         }
-        Ok(Link { verdict, schedule, hard: linkage == Linkage::Hard })
+        let guard = if entry.opcode == LINK_TIMEOUT { Guarding::Stray } else { Guarding::Bare };
+        Ok(Link { verdict, schedule, hard: linkage == Linkage::Hard, guard })
     }
 
     /// 受け付けた鎖を始める。受け付けに失敗した要求があれば、鎖の全てを行わない。
@@ -230,7 +232,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         instance.waiters.insert(self.number, waiter);
         let input = self.ring_hears_input(number)?;
         let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
-        let timer = instance.timers.soonest(now).map(|left| now.monotonic.saturating_add(left));
+        let timer = instance.soonest(now).map(|left| now.monotonic.saturating_add(left));
         let until = match (waiter.deadline, timer) {
             (Some(deadline), Some(timer)) => Some(deadline.min(timer)),
             (deadline, timer) => deadline.or(timer),

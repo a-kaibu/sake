@@ -1,5 +1,6 @@
 //! 拡張属性の呼び出し。
 
+use sake_files::Links;
 use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
@@ -41,8 +42,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 名前か記述子を引く。
     fn carrier(&mut self, subject: Subject) -> Result<Carrier, Failure> {
         let (at, follow) = match subject {
-            Subject::Followed(at) => (at, true),
-            Subject::Link(at) => (at, false),
+            Subject::Followed(at) => (at, Links::Follow),
+            Subject::Link(at) => (at, Links::Keep),
             Subject::Open(fd) => return self.disk.files.carrier_open(fd).map_err(failure),
         };
         let name = self.name_at(at)?;

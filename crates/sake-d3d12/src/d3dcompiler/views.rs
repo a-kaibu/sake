@@ -11,7 +11,7 @@ use super::D3dcompiler;
 
 /// プログラムの番地の幅。
 const fn width(ctx: &Ctx<'_, '_, D3dcompiler>) -> Word {
-    if ctx.view().is_wide() { Word::Wide } else { Word::Narrow }
+    ctx.view().word()
 }
 
 /// ID3DBlob の表だけ。

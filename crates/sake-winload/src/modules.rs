@@ -1,5 +1,6 @@
 //! プロセスが読み込んだゲストの DLL の並びと、その数え方。欄を変えるのはこの module の操作だけ。
 
+use sake_winapi::word::Word;
 use core::ops::Deref;
 
 use sake_core::end::Broken;
@@ -34,8 +35,8 @@ pub struct Placed {
     pub entry: Option<u32>,
     /// import するゲストの DLL の名前。
     pub needs: Vec<String>,
-    /// x64 のコードの DLL (初期化の関数も x64 で呼ぶ)。
-    pub wide: bool,
+    /// コードの幅 (初期化の関数もこの幅で呼ぶ)。
+    pub word: Word,
 }
 
 /// 読み込んだ DLL。`I` は置いた像の、読み込みの決まりに要らないもの (export・資源など)。
