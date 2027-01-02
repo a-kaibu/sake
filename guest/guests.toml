@@ -19605,6 +19605,14 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "x64classdefaults"
+about = "一時の計測の x64 版 (`guest/x64classdefaults.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "regclasses"
 about = "HKEY_CLASSES_ROOT の読み書き・列挙・削除 (`guest/regclasses.c`)。"
 golden = true
