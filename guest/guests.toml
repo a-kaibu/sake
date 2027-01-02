@@ -5963,6 +5963,21 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "loadsearch"
+about = "完全な名前の DLL を LOAD_LIBRARY_SEARCH_* の旗で読み込むときの成否と依存の DLL を探す所を確かめるゲスト (`guest/loadsearch.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64loadsearch"
+about = "完全な名前の DLL を LOAD_LIBRARY_SEARCH_* の旗で読み込むときの成否を確かめるゲスト (`guest/loadsearch.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "swpnoz"
 about = "隠れた枠つきのウィンドウの枠を変える SetWindowPos (SWP_NOZORDER つきの 0x37) を、四つの特別な後ろの窓で確かめるゲスト (`guest/swpnoz.c`、体験版 e155)。"
 golden = true
