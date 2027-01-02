@@ -20931,3 +20931,10 @@ about = "GetICMProfileA・W のゲスト (`guest/icmprof.c`)。"
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "wicencidx"
+about = "WriteSource のパレットの形式の源"
+golden = true
+exit = 42
+codepage = 1252
