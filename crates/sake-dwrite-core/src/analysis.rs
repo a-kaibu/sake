@@ -16,6 +16,7 @@ use crate::unknown::Owners;
 use crate::unknown::ids::Class;
 
 pub mod bidi;
+pub mod glyphs;
 pub mod numbers;
 pub mod points;
 pub mod script;

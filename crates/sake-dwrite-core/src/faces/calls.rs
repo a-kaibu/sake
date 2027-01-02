@@ -32,7 +32,7 @@ const GLYPH_BYTES: usize = 28;
 pub(crate) const FULL: Halt = Halt::Exhausted(kome::Resource::BackingBytes);
 
 /// オブジェクトの表の、書体の実体と描画の設定の引き方。
-pub trait Table: collections::Table + rendering::Table + file::Table {}
+pub trait Table: collections::Table + rendering::Table + file::Table + crate::unknown::Table {}
 
 /// 方法が借りる、オブジェクトの表と機械の書体のファイルと呼び出し元のメモリ。
 pub struct Glyphs<'a> {

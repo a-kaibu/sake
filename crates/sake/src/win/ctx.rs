@@ -287,5 +287,5 @@ impl<D: SetsLastError> Ctx<'_, '_, D> {
     }
 }
 
-const _: () = assert!(MAX_ARGS == 18, "tuple_args! の組の長さを MAX_ARGS に合わせる");
+const _: () = assert!(MAX_ARGS == 19, "tuple_args! の組の長さを MAX_ARGS に合わせる");
 

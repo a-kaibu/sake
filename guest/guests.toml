@@ -21383,6 +21383,13 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "dwglyphs"
+about = "DirectWrite の文字の分析の、グリフの組み立て (IDWriteTextAnalyzer::GetGlyphs と GetGlyphPlacements)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dwnuml"
 about = "DirectWrite の数字の置き換えの、地域ごとの置き換え方"
 golden = true

@@ -12,8 +12,10 @@ extern crate flux_core;
 
 mod begins;
 mod legacy;
+mod position;
 pub use begins::begins_pair;
 pub use legacy::legacy_pairs;
+pub use position::{Horizontal, Placed, placed};
 
 use harfrust::font::{Blob, Font};
 use harfrust::{Buffer, BufferFlags, ClusterLevel, Direction, Feature, ShapeOptions, ShaperFont, Script, Tag};

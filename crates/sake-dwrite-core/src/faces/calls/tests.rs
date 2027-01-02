@@ -1,3 +1,6 @@
+use crate::analysis::numbers::rules::Digits;
+use crate::unknown::ids::Class;
+use crate::layout::grips::Grip;
 use core::num::NonZeroU32;
 
 use kome::{InstanceId, ProcessId};
@@ -48,6 +51,20 @@ impl file::Table for Held {
 
     fn loader(&self, _: ComObject) -> bool {
         false
+    }
+}
+
+impl crate::unknown::Table for Held {
+    fn class(&self, _: ComObject) -> Option<Class> {
+        None
+    }
+
+    fn digits(&self, _: ComObject) -> Option<Digits> {
+        None
+    }
+
+    fn grips(&self, _: ComObject) -> Vec<Grip> {
+        Vec::new()
     }
 }
 

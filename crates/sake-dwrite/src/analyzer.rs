@@ -4,6 +4,7 @@ use core::fmt::Debug;
 
 use super::Dwrite;
 use super::api::{aimed, owners};
+use super::face::glyphs;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{Dll, api};
@@ -12,6 +13,8 @@ use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, Slot};
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_dwrite_core::analysis::bidi::operation::AnalyzeBidi;
+use sake_dwrite_core::analysis::glyphs::get::get_glyphs;
+use sake_dwrite_core::analysis::glyphs::place::get_glyph_placements;
 use sake_dwrite_core::analysis::numbers::operation::AnalyzeNumberSubstitution;
 use sake_dwrite_core::analysis::script::AnalyzeScript;
 use sake_dwrite_core::analysis::{AnalyzeLineBreakpoints, Answered, Wanted};
@@ -30,8 +33,8 @@ pub(super) static IDWRITETEXTANALYZER2: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteTextAnalyzer::AnalyzeBidi", step(owners) AnalyzeBidi)),
         Slot::Api(api!(Dwrite, "IDWriteTextAnalyzer::AnalyzeNumberSubstitution", step(owners) AnalyzeNumberSubstitution)),
         Slot::Api(api!(Dwrite, "IDWriteTextAnalyzer::AnalyzeLineBreakpoints", step(owners) AnalyzeLineBreakpoints)),
-        Slot::Missing("IDWriteTextAnalyzer::GetGlyphs"),
-        Slot::Missing("IDWriteTextAnalyzer::GetGlyphPlacements"),
+        Slot::Api(api!(Dwrite, "IDWriteTextAnalyzer::GetGlyphs", pure(glyphs) get_glyphs)),
+        Slot::Api(api!(Dwrite, "IDWriteTextAnalyzer::GetGlyphPlacements", pure(glyphs) get_glyph_placements)),
         Slot::Missing("IDWriteTextAnalyzer::GetGdiCompatibleGlyphPlacements"),
         Slot::Missing("IDWriteTextAnalyzer1::ApplyCharacterSpacing"),
         Slot::Missing("IDWriteTextAnalyzer1::GetBaseline"),
