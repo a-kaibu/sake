@@ -3,6 +3,7 @@
 
 mod calc;
 mod extended;
+mod widen;
 
 use sake_cpu::Width;
 use sake_cpu::fpu::{C0, C1 as C1_BIT, C2, C3, Calc};
