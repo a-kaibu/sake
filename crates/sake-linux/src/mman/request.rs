@@ -125,6 +125,8 @@ pub struct Waits {
     pub opened: Option<i32>,
     /// 端末の読みを待ち始めたときに届いていた長さ (`VTIME` の字と字の間の時間は、増えるたびに測り直す)。
     pub queued: usize,
+    /// 読んで待っているソケット (その間は、読める知らせのシグナルを送らない)。
+    pub reading: Option<u64>,
 }
 
 impl From<Errno> for Failure {

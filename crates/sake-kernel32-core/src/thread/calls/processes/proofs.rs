@@ -40,3 +40,15 @@ fn terminated_processes() {
     assert_eq!(target(Some(Object::Process(access)), Right::Terminate), Ok(expected));
     others(Right::Terminate);
 }
+
+/// 限られた問いは 0x400 か 0x1000、割り当ての変更は 0x100、デバッガの問いは 0x400 があればでき、無ければ 5。
+#[kani::proof]
+#[kani::unwind(6)]
+fn inquired_processes() {
+    let access: u32 = kani::any();
+    for (right, needed) in [(Right::Limited, 0x1400), (Right::Quota, 0x100), (Right::Debug, 0x400)] {
+        let expected = if access & needed != 0 { Ok(Target::Own) } else { Err(WinError::ACCESS_DENIED) };
+        assert_eq!(target(Some(Object::Process(access)), right), Ok(expected));
+    }
+    others(Right::Limited);
+}

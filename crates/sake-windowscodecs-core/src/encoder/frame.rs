@@ -5,6 +5,7 @@
 //!   下の行の位置へ書く。
 //! - 書くのに失敗した呼び出しは、何も書かなかったことになる。
 
+use sake_image::jpeg_write::Custom;
 use sake_image::{Size, jpeg_write, png_write};
 use sake_winapi::args::{ComObject, DataLength};
 use sake_winapi::guest::Va;
@@ -18,7 +19,7 @@ use crate::refusal::Refusal;
 
 use super::bmp;
 use super::options::Settings;
-use super::asking::{Next, Notice, State, Stepped, Supplied, Wanted, finished, mismatched, only_null, unmeasured};
+use super::asking::{copied, Next, Notice, State, Stepped, Supplied, Wanted, finished, mismatched, only_null, unmeasured};
 use super::{Chosen, Container, Draft, Encoding, Stage};
 
 #[cfg(test)]
@@ -59,16 +60,19 @@ pub fn initialize(mut state: State<'_>, (this, options): (ComObject, ComObject))
     if let Err(refusal) = encoding.stage().and_then(|stage| stage.blank()) {
         return settled(Err(Stop::Refused(refusal)));
     }
-    let settings = if options.0 == 0 {
-        Ok(Settings::default())
+    let mut arrays = false;
+    let read = if options.0 == 0 {
+        Ok((Settings::default(), Custom::default()))
     } else {
         let Some(Object::Options(bag)) = state.objects.kind_ref(options.0) else { return Err(foreign()) };
-        if bag.container == container { bag.settings() } else { Err(Refusal::InvalidArgument) }
+        arrays = bag.holds_arrays();
+        if bag.container == container { bag.settings().and_then(|settings| Ok((settings, bag.tables()?))) } else { Err(Refusal::InvalidArgument) }
     };
-    match settings {
-        Ok(settings) => state.staged(this.0, |stage| Ok(stage.open(settings)?)),
+    let answer = match read {
+        Ok((settings, tables)) => state.staged(this.0, |stage| Ok(stage.open(settings, tables)?)),
         Err(refusal) => settled(Err(Stop::Refused(refusal))),
-    }
+    };
+    copied(answer, arrays)
 }
 
 /// IWICBitmapFrameEncode::SetSize。

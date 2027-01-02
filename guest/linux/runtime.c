@@ -57,6 +57,47 @@ static void limits(word process) {
     }
 }
 
+// capget・capset: 版と番号の誤り、特権の無いスレッドの空の集まりと、それを広げる頼み。
+static void capabilities(void) {
+    static u32 header[2], data[7];
+    static const u32 versions[] = {0x19980330, 0x20071026, 0x20080522, 0x12345678};
+    u32 own = (u32)call3(SYS_getpid, 0, 0, 0);
+    for (u32 v = 0; v < 4; v++) {
+        header[0] = versions[v], header[1] = 0;
+        hex("cap-probe", (word)call3(SYS_capget, (word)header, 0, 0));
+        hex("cap-version", header[0]);
+        header[0] = versions[v];
+        for (u32 i = 0; i < 7; i++) data[i] = 0x55555555;
+        hex("cap-get", (word)call3(SYS_capget, (word)header, (word)data, 0));
+        hex("cap-left", header[0]);
+        for (u32 i = 0; i < 7; i++) hex("cap-word", data[i]);
+    }
+    static const u32 others[] = {0xffffffff, 0x7ffffff0};
+    for (u32 i = 0; i < 2; i++) {
+        header[0] = 0x20080522, header[1] = others[i];
+        hex("cap-pid", (word)call3(SYS_capget, (word)header, (word)data, 0));
+        hex("cap-set-pid", (word)call3(SYS_capset, (word)header, (word)data, 0));
+    }
+    header[1] = own;
+    hex("cap-own", (word)call3(SYS_capget, (word)header, (word)data, 0));
+    hex("cap-nowhere", (word)call3(SYS_capget, 16, (word)data, 0));
+    hex("cap-data-nowhere", (word)call3(SYS_capget, (word)header, 16, 0));
+    hex("cap-set-nowhere", (word)call3(SYS_capset, (word)header, 16, 0));
+    for (u32 i = 0; i < 7; i++) data[i] = 0;
+    hex("cap-set-none", (word)call3(SYS_capset, (word)header, (word)data, 0));
+    for (u32 i = 0; i < 6; i++) {
+        data[i] = 1;
+        hex("cap-set-one", (word)call3(SYS_capset, (word)header, (word)data, 0));
+        data[i] = 0;
+    }
+    // 知らない番号の権限は落とす。
+    data[4] = 0x80000000;
+    hex("cap-set-unknown", (word)call3(SYS_capset, (word)header, (word)data, 0));
+    header[0] = 0x12345678;
+    hex("cap-set-version", (word)call3(SYS_capset, (word)header, (word)data, 0));
+    hex("cap-version", header[0]);
+}
+
 static void names(void) {
     static u8 name[20];
     u8 *edge = area + 8192;
@@ -108,6 +149,7 @@ static void names(void) {
         hex("file-other", (word)call3(number, own + 1, 0, 0) == own);
         hex("file-after", (word)call3(number, (word)-1, 0, 0) == own);
     }
+    capabilities();
 }
 
 static void restartable(void) {

@@ -30,7 +30,7 @@ use super::super::control::WM_SETFONT;
 use super::super::derived::WM_QUERYUISTATE;
 use super::super::defproc::{NF_QUERY, WM_NOTIFYFORMAT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, WM_SHOWWINDOW};
 use super::super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
-use super::super::seq::{self, Check, Done, Effect, Param, Send, Step};
+use super::super::seq::{self, Check, Done, Effect, Param, Send, Step, Expect};
 use super::super::derived::restyle;
 use super::super::derived::paint::{self as derived_paint, Stage};
 use super::super::defproc::WM_ERASEBKGND;
@@ -199,7 +199,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
     ctx.dll_mut().inherited.insert(hwnd, Inherited::Tab(Tab::new(themed, owner_drawn.then(owner::Owner::default))));
-    let ask = |message, wparam, lparam, answer| Step::Send(Send { hwnd: parent, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Equals(answer) });
+    let ask = |message, wparam, lparam, answer| Step::Send(Send { hwnd: parent, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Expect(Expect::Equals(answer)) });
     // comctl32 のタブは作成で WS_CLIPSIBLINGS を足す (guest/sheetinit.golden のシートのタブ)。
     let clipped = style | WS_CLIPSIBLINGS;
     // 自分で描くタブは TCS_HOTTRACK を足さない (guest/tabown.golden の style)。

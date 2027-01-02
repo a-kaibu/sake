@@ -21,6 +21,7 @@ sake_core::cases! {
         PlainBitmapSurface = "面から作っていないビットマップの GetOptions と GetSurface",
         UnmeasuredSource = "WIC の源が、実機の答えを測っていないインターフェイスを答えた",
         UnmeasuredSupport = "IsSupported の、使い方か機能の度合いの指定と、合わせた描画先",
+        UnmeasuredSharing = "測っていないビットマップの分け合い (面のビットマップ、選択肢のあるビットマップ、別の装置、違う透けの扱い、96 点でない描画先の点の数の指定無し)",
         UnmeasuredList = "測っていない描画命令の記録の使い方 (塗りと Clear の他の描画、変えた点の数や混ぜ方、DrawImage の範囲と重ね方)",
         UnmeasuredImage = "測っていない画像の範囲 (単位が DIP で 96 点でない Crop、画素の境でない Crop、空の記録)",
         UnmeasuredEffect = "測っていないエフェクトとその使い方 (Flood と ColorMatrix の 0 番の値と入力、そのままの DrawImage の他)",

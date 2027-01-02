@@ -33,7 +33,7 @@ use sake::win::kernel32::codepage;
 use sake::win::{Reply, state};
 use super::super::control::look::{FOCUS_INSET, Slack, middle, nested};
 use super::super::defproc::{PRF_CLIENT, WM_CTLCOLORBTN, WM_CTLCOLORSTATIC, WM_ERASEBKGND, WM_NOTIFY, WM_PRINTCLIENT};
-use super::super::seq::{self, Check, Done, Effect, Param, Send, Step};
+use super::super::seq::{self, Check, Done, Effect, Param, Send, Step, Expect};
 use super::super::syscolor::{Color, rgb};
 use super::super::wintext::{WM_GETTEXT, WM_GETTEXTLENGTH};
 use super::super::{Family, Hwnd, Role, Window, needs};
@@ -94,7 +94,7 @@ fn painted(user: &User, hwnd: Hwnd) -> Option<(&Window, &Derived)> {
 /// - 後: `length` でない答えなら止まる WM_GETTEXTLENGTH の段 @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows) @test(sake::guests japan::wizrun::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(Hwnd, u32) -> Step)]
 const fn ask_length(hwnd: Hwnd, length: u32) -> Step {
-    Step::Send(Send { hwnd, message: WM_GETTEXTLENGTH, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Equals(length) })
+    Step::Send(Send { hwnd, message: WM_GETTEXTLENGTH, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Expect(Expect::Equals(length)) })
 }
 
 /// 自分へ文字を尋ねる段。`pairs` 度、バイトの長さと、長さ + 1 の入れ物の文字を尋ね、終わりに、UTF-16 の長さ + 1 の倍の入れ物で尋ねる。
@@ -109,7 +109,7 @@ fn ask_text(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, text: &Wide, pairs: usize) -> R
     let length = u32::try_from(bytes.len()).ok().filter(|length| *length != 0).ok_or_else(refuse)?;
     let room = length.checked_add(1).ok_or_else(refuse)?;
     let wide_room = wide_room(text.units().len()).ok_or_else(refuse)?;
-    let ask = |room: u32| Step::Send(Send { hwnd, message: WM_GETTEXT, wparam: Param::Value(room), lparam: Param::Text { hwnd, room }, check: Check::Equals(length) });
+    let ask = |room: u32| Step::Send(Send { hwnd, message: WM_GETTEXT, wparam: Param::Value(room), lparam: Param::Text { hwnd, room }, check: Check::Expect(Expect::Equals(length)) });
     let count = ask_length(hwnd, length);
     let mut steps = Vec::new();
     for _ in 0..pairs {
@@ -122,16 +122,14 @@ fn ask_text(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, text: &Wide, pairs: usize) -> R
 /// コントロール `hwnd` の WM_PAINT の始め: ウィンドウ全体の領域と、消去を求められていれば自分へ WM_ERASEBKGND を送る段。
 ///
 /// # 契約
-/// - 拒む: 全体でない更新の領域なら `End`
+/// - 拒む: 全体でも空でもない更新の領域なら `End`
 /// - 後: 領域と段 @test(sake::guests japan::wizrich::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<(Region, Vec<Step>), End>)]
 pub(crate) fn begin(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Region, Vec<Step>), End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
     let paint = ctx.dll().paints.get(hwnd).ok_or(state("描くコントロールが無い"))?;
-    if !paint.update.areas().iter().fold(whole.clone(), |left, part| left.without(*part)).is_empty() {
-        return Err(unsupported(API, User32Case::UnmeasuredControlFace));
-    }
-    Ok((whole, crate::seq::outgoing::erasing(hwnd, paint.erase)))
+    let clip = sake_user32_core::update::clip_of(whole, paint.update.areas()).ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?;
+    Ok((clip, crate::seq::outgoing::erasing(hwnd, paint.erase)))
 }
 
 /// ボタン `hwnd` の WM_PAINT。
@@ -224,7 +222,7 @@ pub(super) fn cued(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End
 /// - 後: 0 でない答えなら止まる WM_NOTIFY の段 @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn((Hwnd, u32), Hwnd, Hgdi, u32) -> Step)]
 const fn draw_notice((parent, id): (Hwnd, u32), button: Hwnd, dc: Hgdi, stage: u32) -> Step {
-    Step::Send(Send { hwnd: parent, message: WM_NOTIFY, wparam: Param::Value(id), lparam: Param::CustomDraw { button, dc, stage }, check: Check::Equals(0) })
+    Step::Send(Send { hwnd: parent, message: WM_NOTIFY, wparam: Param::Value(id), lparam: Param::CustomDraw { button, dc, stage }, check: Check::Expect(Expect::Equals(0)) })
 }
 
 /// 文字 `hwnd` の WM_PAINT。

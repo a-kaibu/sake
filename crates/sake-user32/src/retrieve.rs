@@ -26,7 +26,7 @@ pub use out::Out;
 use super::hit::{Fate, Hit};
 use super::input::raw::Raw;
 use super::input::{Kind, Queued, point_lparam};
-use super::seq::{self, Check, Done, Param, Send, Step};
+use super::seq::{self, Check, Done, Param, Send, Step, Expect};
 use sake_user32_core::changes::{MessageRange, QS_PAINT, covered};
 use super::queue::Last;
 use super::{Filter, Hwnd, Message, TickCount, WM_QUIT};
@@ -446,7 +446,7 @@ fn press_steps(user: &User, entry: &Queued, hit: Hit) -> Result<Vec<Step>, End> 
     let root = user.root(hwnd).ok_or(missing())?;
     let mut steps = vec![Step::Succeed];
     steps.extend(press::steps(user, hwnd, entry.message.message, entry.message.pt)?);
-    steps.push(Step::Send(Send { hwnd, message: WM_MOUSEACTIVATE, wparam: Param::Value(root.0), lparam: Param::Value(pointed(entry, hit)), check: Check::Equals(MA_ACTIVATE) }));
+    steps.push(Step::Send(Send { hwnd, message: WM_MOUSEACTIVATE, wparam: Param::Value(root.0), lparam: Param::Value(pointed(entry, hit)), check: Check::Expect(Expect::Equals(MA_ACTIVATE)) }));
     Ok(steps)
 }
 

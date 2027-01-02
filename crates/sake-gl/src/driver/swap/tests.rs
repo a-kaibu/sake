@@ -49,10 +49,10 @@ where
                     Surfacing::Aim(dc) => Surfaced::Aim((dc.0 != 0).then_some(aim).or(Some(Aim::NotDc))),
                     Surfacing::Read { rows, .. } => Surfaced::Rows(rows.map(|y| vec![y; 8]).collect()),
                     Surfacing::Write { rows, .. } => {
-                        written.push(rows.len());
-                        Surfaced::Written
+                        written.push(rows.rows().len());
+                        Surfaced::Written(rows.pixels)
                     }
-                    Surfacing::Fail(_) => Surfaced::Written,
+                    Surfacing::Fail(_) => Surfaced::Written(Vec::new()),
                     Surfacing::Cells { format, .. } => Surfaced::Cells(Cells::new(format, false, &[])),
                 };
                 step = T::resume(wgl(driver, memory, loaded), next, reply).unwrap();

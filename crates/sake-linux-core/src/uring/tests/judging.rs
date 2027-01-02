@@ -6,7 +6,7 @@ use super::index;
 use crate::uring::{Buffer, Completion, Direction, Entry, Offset, Operation, TransferFlags, Verdict, judge, probe, supported};
 
 /// 行える操作。
-const HELD: [u8; 24] = [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 19, 22, 23, 26, 27, 31, 32, 34];
+const HELD: [u8; 27] = [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 21, 22, 23, 26, 27, 29, 31, 32, 34];
 
 proptest! {
     #[test]
@@ -62,7 +62,7 @@ proptest! {
             Some(refused(22))
         } else if [6, 7, 12, 14].contains(&opcode) && !(fixed && opcode == 6) {
             None
-        } else if fixed && opcode == 19 {
+        } else if fixed && [18, 19, 21].contains(&opcode) {
             Some(refused(9))
         } else {
             None

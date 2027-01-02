@@ -36,6 +36,7 @@ impl Table {
         self.attempts.forget(id);
         self.datagrams.close(id);
         self.owners.remove(&id);
+        self.starved.remove(&id);
     }
 
     /// ソケット `id` の番地 (つながっていなければ持つ port、それも無ければ 0.0.0.0:0)。

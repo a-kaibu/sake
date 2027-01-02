@@ -195,7 +195,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Shown::Socket { .. } => {
                 return match self.disk.files.read(source, &mut [0]) {
                     Ok(_) => Err(state("繋がっていないソケットから読めた").into()),
-                    Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => Err(self.blocked(source, 0)?),
+                    Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => Err(self.blocked_receiving(source, 0)?),
                     Err(other) => Err(failure(other)),
                 };
             }

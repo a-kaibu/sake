@@ -66,6 +66,41 @@ impl Spread {
     }
 }
 
+/// 大きさを掛ける前の長さ (em を 2048 とする単位)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Room {
+    /// 呼び元の長方形の辺の長さ。長さの無い辺は 0。
+    pub given: Real,
+    /// 文章の使う長さ。
+    pub used: Real,
+}
+
+impl Room {
+    /// 大きさ `size` の字の長方形の辺 `given` と、使う長さ `used`。辺の長さは単位の整数に丸める。
+    #[must_use]
+    pub fn of(given: Real, size: Real, used: Real) -> Room {
+        Room { given: Real::from_int(whole(given / size * UNITS)), used }
+    }
+
+    /// 揃え `align` (手前・中央・向こう) の、文章を置く前にずらす長さ。余りは 0 の側へ切り捨てた整数。
+    #[must_use]
+    pub fn shift(self, align: u32) -> Real {
+        let spare = self.given - self.used;
+        let part = match align {
+            0 => return Real::ZERO,
+            1 => spare * Real::of(0.5),
+            _ => spare,
+        };
+        let cut = part.abs().floored();
+        Real::from_int(if part.below(Real::ZERO) { cut.saturating_neg() } else { cut })
+    }
+}
+
+/// 下に残す em の 1/8 (em を 2048 とする単位)。
+pub const BOTTOM: Real = Real::of(256.0);
+/// 長さを測る単位の em。
+pub const UNITS: Real = PADDING_EM;
+
 /// GPOS の表 `gpos` に字の組の詰め (`kern` の機能) があるか。読めない表はあるとする。
 #[must_use]
 pub fn kerns(gpos: &[u8]) -> bool {
@@ -94,12 +129,14 @@ pub struct Stand {
     pub pen: Point,
     /// em の単位の長さを掛ける数 (大きさ / em)。
     pub scale: Real,
+    /// 基準の点までの長さを割る数 (em / 大きさ)。Windows は字の中の点には掛け、基準の点は割る。
+    pub per: Real,
 }
 
 impl Stand {
     /// 字の中の点 `at` (em の単位、縦は上向き) の道の点。
     fn node(self, at: Point, kind: u8) -> Node {
-        let base = Point { x: self.origin.x + self.pen.x * self.scale, y: self.origin.y + self.pen.y * self.scale };
+        let base = Point { x: self.origin.x + self.pen.x / self.per, y: self.origin.y + self.pen.y / self.per };
         Node { at: Point { x: base.x + at.x * self.scale, y: base.y - at.y * self.scale }, kind }
     }
 

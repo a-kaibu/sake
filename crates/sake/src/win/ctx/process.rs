@@ -24,6 +24,11 @@ impl<D: DllState> Ctx<'_, '_, D> {
         self.win.confine_process(process, mask)
     }
 
+    /// プロセス `process` のワーキングセットの大きさを `limits` にする。回収したプロセスは `false`。
+    pub fn place_working_set(&mut self, process: kome::ProcessId, limits: sake_kernel32_core::process::working::Limits) -> bool {
+        self.win.kernel32_of_mut(process).map(|state| state.working_set = limits).is_some()
+    }
+
     /// 子のプロセス `process` の最初のスレッドの終了コード (動いていれば `None`)。
     pub fn main_thread_exit_code(&self, process: kome::ProcessId) -> Result<Option<u32>, End> {
         self.win.main_thread_exit_code(process)

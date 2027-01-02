@@ -54,8 +54,10 @@ impl Sakenet {
 
     /// 止まっているスレッドの全ての鈴。表を変えたら鳴らす。
     #[must_use]
-    pub fn bells(&self) -> Vec<Bell> {
-        self.blocked.iter().map(|(&(process, _), &object)| Bell { process, object }).collect()
+    pub fn bells(&mut self) -> Vec<Bell> {
+        let mut bells: Vec<Bell> = self.blocked.iter().map(|(&(process, _), &object)| Bell { process, object }).collect();
+        bells.extend(self.machine.take_signals().into_iter().map(|target| Bell { process: target.process, object: target.object }));
+        bells
     }
 
     /// ソケット `owner` を閉じ、鳴らす鈴を返す。
@@ -72,6 +74,7 @@ impl Sakenet {
     /// プロセス `process` のソケットを全て閉じ、鳴らす鈴を返す。
     pub fn ended(&mut self, process: ProcessId) -> Vec<Bell> {
         self.machine.close_where(|owner| owner.process() == process);
+        self.machine.event_ended(process);
         self.jar.ended(process);
         self.vault.ended(process);
         self.cache.ended(process);

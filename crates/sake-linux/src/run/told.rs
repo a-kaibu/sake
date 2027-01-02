@@ -1,17 +1,16 @@
 //! `/proc` の内容を作る。
 
+mod fixed;
+mod ipclimits;
 mod locklist;
 
-use sake_linux_core::inotify;
 use sake_mem::guest::len64;
-use sake_files::{SocketLink, Fixed, IdFile, Ipc, Told, Transport};
+use sake_files::{SocketLink, IdFile, Ipc, Told};
 use sake_linux_core::ipc::listing;
 use sake_process::space::Object;
-use sake_files::InternetRow;
-use sake_linux_core::userns::Global;
 use sake_linux_core::userns::table::{Side, Touching};
 use sake_files::store::Store;
-use sake_linux_core::{netlink, limits, net, cmdline, cpuinfo, volume};
+use sake_linux_core::{net, cmdline, cpuinfo, volume};
 use crate::calls::{self, ToldRead};
 use crate::disk::Disk;
 use super::init;
@@ -138,33 +137,7 @@ impl<M: Machine> Processes<M> {
                 }
                 Some(net::local(&sockets))
             }
-            Told::Fixed(Fixed::Tcp) => Some(net::tcp(&rows(disk, task.process.number(), Transport::Stream))),
-            Told::Fixed(Fixed::Udp) => Some(net::udp(&rows(disk, task.process.number(), Transport::Datagram))),
-            Told::Fixed(Fixed::Raw) => Some(net::RAW.to_vec()),
-            // (ブロック装置が一つも無ければ、本物の Linux は `partitions` の見出しも書かない)
-            Told::Fixed(Fixed::Modules | Fixed::Partitions) => Some(Vec::new()),
-            Told::Fixed(Fixed::Version) => Some(system::version(calls::RELEASE, calls::BUILD)),
-            Told::Fixed(Fixed::Filesystems) => Some(volume::filesystems()),
-            // (汚れは無く、記憶の約束しすぎの方針は Linux の始めの値の 0: 目安で判断する)
-            Told::Fixed(Fixed::Tainted | Fixed::Overcommit | Fixed::CpuList | Fixed::Index) => Some(b"0\n".to_vec()),
-            Told::Fixed(Fixed::LogRestriction | Fixed::CpuMask) => Some(b"1\n".to_vec()),
-            Told::Fixed(Fixed::NodeName) => Some(system::name_setting(&disk.host_names(task.thread).node)),
-            Told::Fixed(Fixed::DomainName) => Some(system::name_setting(&disk.host_names(task.thread).domain)),
-            Told::Fixed(Fixed::SystemName) => Some(system::setting(calls::SYSTEM_NAME)),
-            Told::Fixed(Fixed::Release) => Some(system::setting(calls::RELEASE)),
-            Told::Fixed(Fixed::Build) => Some(system::setting(calls::BUILD)),
-            // (CPU が 32 個までのカーネルの、番号の上限の初めの値)
-            Told::Fixed(Fixed::MostProcesses) => Some(b"32768\n".to_vec()),
-            Told::Fixed(Fixed::ControlGroups) => Some(b"0::/\n".to_vec()),
-            Told::Fixed(Fixed::GroupLimit) => Some(format!("{}\n", limits::SUPPLEMENTARY_GROUPS_MAX).into_bytes()),
-            Told::Fixed(Fixed::MostEvents) => Some(format!("{}\n", inotify::MOST_EVENTS).into_bytes()),
-            Told::Fixed(Fixed::MostInstances) => Some(format!("{}\n", inotify::MOST_INSTANCES).into_bytes()),
-            Told::Fixed(Fixed::Nothing) => Some(b"\n".to_vec()),
-            Told::Fixed(Fixed::LocalDistance) => Some(b"10\n".to_vec()),
-            Told::Fixed(Fixed::ByteOrder) => Some(b"little\n".to_vec()),
-            Told::Fixed(Fixed::MostWatches) => Some(format!("{}\n", inotify::MOST_WATCHES).into_bytes()),
-            Told::Fixed(Fixed::Routes) => Some(net::ROUTES.to_vec()),
-            Told::Fixed(Fixed::Devices) => Some(net::devices(netlink::interfaces(disk.files.network_source()).iter().map(|interface| interface.name))),
+            Told::Fixed(which) => Some(fixed::fixed(which, disk, task.thread, task.process.number())),
             Told::Load => {
                 let total = len64(self.tasks.len()).saturating_add(1);
                 Some(system::loadavg(self.load.levels(), system::Tasks { runnable: self.active().saturating_add(1), total, last: self.next.saturating_sub(1) }))
@@ -287,14 +260,4 @@ impl<M: Machine> Processes<M> {
             }
         })
     }
-}
-
-/// プロセス `reader` が読む、インターネットのソケットの行。利用者はその名前空間の番号。
-fn rows<S: Store>(disk: &Disk<S>, reader: u32, transport: Transport) -> Vec<InternetRow> {
-    let users = disk.users.view(reader).users;
-    let mut rows = disk.files.internet_rows(transport);
-    for row in &mut rows {
-        row.user = users.seen(Global::new(row.user));
-    }
-    rows
 }

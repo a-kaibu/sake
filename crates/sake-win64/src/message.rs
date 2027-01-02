@@ -42,7 +42,7 @@ const TCM_SETITEMW: u32 = 0x133D;
 const TCM_INSERTITEMW: u32 = 0x133E;
 
 /// システムのメッセージのうち、LPARAM が値かハンドルか文字列のもの (SysTabControl32 の値のメッセージも含む)。
-const PLAIN: [(u32, u32); 32] = [
+const PLAIN: [(u32, u32); 33] = [
     (0x0000, 0x0000),
     (0x0002, 0x0003),
     (0x0005, 0x0008),
@@ -63,6 +63,8 @@ const PLAIN: [(u32, u32); 32] = [
     (0x0200, 0x020E),
     (0x0210, 0x0212),
     (0x0215, 0x0215),
+    // WM_POWERBROADCAST。PBT_POWERSETTINGCHANGE の LPARAM の POWERBROADCAST_SETTING は番地を持たず、他の通知は値。
+    (0x0218, 0x0218),
     (0x0231, 0x0232),
     (0x0281, 0x0282),
     (0x02A1, 0x02A3),

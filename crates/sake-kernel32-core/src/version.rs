@@ -89,24 +89,39 @@ pub enum Verdict {
 /// 見せる版を種類の印 `type_mask` と条件の印 `mask` で `requested` と比べる。
 ///
 /// # 契約
-/// - 拒む: 測った形 (種類の印 0、major だけの等しいか条件 0、ビルド番号だけの以上、プラットフォームだけの等しい、[`RANKED_TYPES`] の組の全部の以上) の他は `None`
-/// - 後: 種類の印 0 は [`Verdict::BadArguments`]、条件 0 は [`Verdict::Holds`]、他は見せる版 6.2.9200 (サービスパック 0.0) との比べ。組は (major, minor, サービスパックの major, minor) から選んだ欄の辞書の順 (guest/versionmask.golden) @kani(version_verify_answer) @test(sake::guests versionmask::the_default_host_matches_windows)
+/// - 拒む: 測った形 (種類の印 0、major だけの条件 0 か等しいか以上、minor だけの条件 0、サービスパックの major だけの条件 0 か以上、ビルド番号だけの条件 0 か以上、プラットフォームだけの条件 0 か等しい、[`RANKED_TYPES`] の組の全部の以上) の他は `None`
+/// - 後: 種類の印 0 は [`Verdict::BadArguments`]、major・minor・サービスパックの major の条件 0 は等しいか、ビルド番号とプラットフォームの条件 0 は [`Verdict::Older`]、他は見せる版 6.2.9200 (サービスパック 0.0) との比べ。組は (major, minor, サービスパックの major, minor) から選んだ欄の辞書の順 (guest/versionmask.golden) @kani(version_verify_answer) @test(sake::guests versionmask::the_default_host_matches_windows)
 #[must_use]
 pub fn verdict(type_mask: u32, mask: u64, requested: Requested) -> Option<Verdict> {
     let [major, _, build, platform, _, _] = requested.0;
     let [shown_major, _, shown_build, shown_platform, _, _] = SHOWN;
+    let [_, shown_minor, _, _, shown_sp_major, _] = SHOWN;
+    let [_, minor, _, _, sp_major, _] = requested.0;
     let holds = match type_mask {
         0 => return Some(Verdict::BadArguments),
+        // 一つの版の欄の条件 0 は、等しいかを比べる (guest/procinfo.golden の botha・bothw)。
         MAJOR => match condition_of(mask, 1) {
-            0 => true,
-            EQUAL => major == shown_major,
+            0 | EQUAL => major == shown_major,
+            GREATER_EQUAL => shown_major >= major,
             _ => return None,
         },
+        MINOR => match condition_of(mask, 0) {
+            0 => minor == shown_minor,
+            _ => return None,
+        },
+        SP_MAJOR => match condition_of(mask, 5) {
+            0 => sp_major == shown_sp_major,
+            GREATER_EQUAL => shown_sp_major >= sp_major,
+            _ => return None,
+        },
+        // ビルド番号とプラットフォームの条件 0 は、値によらず成り立たない。
         BUILD => match condition_of(mask, 2) {
+            0 => false,
             GREATER_EQUAL => shown_build >= build,
             _ => return None,
         },
         PLATFORM => match condition_of(mask, 3) {
+            0 => false,
             EQUAL => platform == shown_platform,
             _ => return None,
         },
