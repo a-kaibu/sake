@@ -4286,6 +4286,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "concalls"
+about = "コンソールの入力の関数と付け外しのゲスト (`guest/concalls.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "contitle"
 about = "コンソールの題名、サイクル数、時刻の調整のゲスト (`guest/contitle.c`)。"
 golden = true
