@@ -40,6 +40,10 @@ impl Tree {
         if let Body::Namespace(_) = self.node(source.node)?.body {
             return Err(Failure::Unmeasured(crate::Case::Processes));
         }
+        // (起動のときからある `/proc` などは、繋ぎの表に無い。中に含む所を写すと、Linux と違う見え方になる)
+        if self.holds_built_volumes(source.node)? {
+            return Err(Failure::Unmeasured(crate::Case::Processes));
+        }
         if self.is_directory(source.node)? != self.is_directory(point.node)? {
             return Err(Refusal::NotDirectory.into());
         }
@@ -80,6 +84,18 @@ impl Tree {
             }
         }
         Ok(found)
+    }
+
+    /// `top` の下に、起動のときからある別の置き場所があるか。
+    fn holds_built_volumes(&self, top: NodeId) -> Answer<bool> {
+        for (&id, node) in &self.nodes {
+            let Body::Directory(directory) = &node.body else { continue };
+            let parent = directory.parent;
+            if id != top && parent != id && crate::Mounted::holding(node) != crate::Mounted::holding(self.node(parent)?) && self.lies_under(id, top)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// `node` が、同じ置き場所の中で `top` かその下にあるか。

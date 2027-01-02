@@ -2,7 +2,7 @@ use proptest::prelude::*;
 
 use crate::placed::tests::{OWNER, files, succeeded};
 use crate::store::Store;
-use crate::{Detaching, Files, Hosted, Identity, Links, Locking, MountFlags, Path, Process, Recursion, Refusal, Replace, Stamp, Temporary};
+use crate::{Detaching, Failure, Files, Hosted, Identity, Links, Locking, MountFlags, Path, Process, Recursion, Refusal, Replace, Stamp, Temporary};
 
 fn temporary() -> Temporary {
     Temporary { owner: Identity { user: 0, group: 0 }, mode: 0o1777, flags: MountFlags::default() }
@@ -127,4 +127,14 @@ fn a_bound_directory_shows_the_same_files() {
         assert!(!there(&mut files, b"/to/under/made"));
         files.audit().expect("合っている");
     }
+}
+
+/// 起動のときからある別の置き場所を中に含む所は、まだ写せない。
+#[test]
+fn a_tree_holding_built_volumes_is_not_bound() {
+    let mut files = files();
+    files.show_processes(Identity { user: 0, group: 0 }).expect("置ける");
+    files.make_directory(Path::here(b"/to"), 0o755).expect("作れる");
+    let refused = files.bind_mount(Path::here(b"/"), Path::here(b"/to"), Recursion::Recursive);
+    assert!(matches!(refused, Err(Failure::Unmeasured(_))), "{refused:?}");
 }
