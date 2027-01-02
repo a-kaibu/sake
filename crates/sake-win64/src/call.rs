@@ -115,6 +115,26 @@ pub fn entry_frame(entry: Entry, args: &[u64]) -> (u64, Vec<u64>) {
     ((rsp.wrapping_sub(bytes) & !15).wrapping_sub(8), words)
 }
 
+/// 見張りの構造体を置く場所と中身の元。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Observing {
+    /// 置く所の上の番地。
+    pub top: u64,
+    /// 手続きの引数 (hwnd・message・wParam・lParam)。
+    pub arguments: [u64; 4],
+}
+
+/// 手続きの前の見張り (WH_CALLWNDPROC) に渡す構造体 (CWPSTRUCT: lParam・wParam・message・hwnd) を、手続きの引数
+/// (hwnd・message・wParam・lParam) から作り、`top` の下の 16 の倍数の番地に置く。番地と中身を返す。置けなければ `None`。
+///
+/// # 契約
+/// - 後: 番地は 16 の倍数で、中身の終わりは `top` 以下。message の上の 32 ビットは 0 @test(sake-win64::call tests::an_observed_block_reverses_the_arguments_below_the_top)
+#[must_use]
+pub fn observed(Observing { top, arguments: [hwnd, message, wparam, lparam] }: Observing) -> Option<(u64, [u64; 4])> {
+    let at = top.checked_sub(32)? & !15;
+    Some((at, [lparam, wparam, message & u64::from(u32::MAX), hwnd]))
+}
+
 /// 32 ビットの関数の答え (EAX と EDX) を、RAX の値にする。
 ///
 /// # 契約

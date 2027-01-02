@@ -3,10 +3,19 @@
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
-    use sake_win64::call::{Arity, Entry, Form, REGISTERS, Returned, answer, entry_frame, integer_values, joined, slot_words, stacked};
+    use sake_win64::call::{Arity, Entry, Form, REGISTERS, Returned, answer, entry_frame, integer_values, joined, Observing, observed, slot_words, stacked};
     use sake_win64::types::{Count, Direction, Kind, Pointed, Value};
 
     proptest! {
+        #[test]
+        fn an_observed_block_reverses_the_arguments_below_the_top(top in 0x1_0000_u64..0x7FFF_0000, args: [u64; 4]) {
+            let (at, words) = observed(Observing { top, arguments: args }).unwrap();
+            prop_assert_eq!(at % 16, 0);
+            prop_assert!(at.checked_add(32).is_some_and(|end| end <= top && top.wrapping_sub(end) < 16));
+            let [hwnd, message, wparam, lparam] = args;
+            prop_assert_eq!(words, [lparam, wparam, message & 0xFFFF_FFFF, hwnd]);
+        }
+
         #[test]
         fn the_frame_of_a_callback_is_aligned_and_keeps_the_spilled_arguments(rsp in 0x1_0000_u64..0x7FFF_0000, back: u64, args in prop::collection::vec(any::<u64>(), 0..12)) {
             let (entry, words) = entry_frame(Entry { rsp, back }, &args);

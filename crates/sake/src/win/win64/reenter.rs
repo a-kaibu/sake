@@ -6,7 +6,7 @@ use sake_kernel32_core::memory::regions::Region;
 use kome::ThreadId;
 use sake_cpu::exec::MemFault;
 use sake_save::Save;
-use sake_win64::call::{Entry, entry_frame};
+use sake_win64::call::{Entry, Observing, entry_frame, observed};
 use sake_win64::message;
 use sake_win64::types::Kind;
 use sake_x64::{Cpu, Reg, XmmReg};
@@ -52,12 +52,6 @@ pub(in crate::win) struct WideFrame {
     doubles: Vec<(u8, u64)>,
     /// 手続きの答えが 32 ビットに収まるか確かめるか。
     signed: bool,
-}
-
-/// 手続きの引数 (hwnd・message・wParam・lParam) を後ろから並べた構造体 (x64 の CWPSTRUCT)。message は 32 ビット。
-fn observed_words(values: &[u64]) -> Result<Vec<u8>, End> {
-    let [hwnd, message, wparam, lparam] = *values else { return Err(state("見張りは引数が四つの手続きに掛ける")) };
-    Ok([lparam, wparam, message & u64::from(u32::MAX), hwnd].iter().flat_map(|word| word.to_le_bytes()).collect())
 }
 
 impl Windows {
@@ -151,9 +145,9 @@ impl Windows {
     pub(in crate::win) fn lay_observed(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: &WideFrame) -> Result<Result<WideFrame, MemFault>, End> {
         let process = self.core.process;
         let rip = self.task_wide(thread)?.cpu.rip;
-        let bytes = observed_words(&frame.values)?;
-        let length = u64::try_from(bytes.len()).map_err(|_| state("見張りの構造体の長さ"))?;
-        let top = frame.top.checked_sub(length).ok_or(state("見張りの構造体を置くスタック"))? & !15;
+        let [hwnd, message, wparam, lparam] = frame.values[..] else { return Err(state("見張りは引数が四つの手続きに掛ける")) };
+        let (top, words) = observed(Observing { top: frame.top, arguments: [hwnd, message, wparam, lparam] }).ok_or(state("見張りの構造体を置くスタック"))?;
+        let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
         if let Err(fault) = abi::write_bytes(process, env, Va::new(near(rip, top)?), &bytes).or_fault()? {
             return Ok(Err(fault));
         }
