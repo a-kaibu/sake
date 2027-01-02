@@ -84,6 +84,12 @@ proptest! {
         let got = Quality::from_fraction(fraction).map(Quality::get);
         prop_assert_eq!(got, expected);
     }
+
+    #[test]
+    fn an_integer_quality_is_clamped(value in any::<i32>()) {
+        let expected = (1..=100).rev().find(|&whole| whole <= value).unwrap_or(1);
+        prop_assert_eq!(i32::from(Quality::from_value(value).get()), expected);
+    }
 }
 
 #[test]

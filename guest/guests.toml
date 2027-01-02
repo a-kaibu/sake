@@ -1317,6 +1317,12 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "gdipjpg"
+about = "GDI+ の絵の JPEG の保存 (GdipSaveImageToStream と GdipSaveImageToFile) で書かれるファイルと失敗を測るゲスト (`guest/gdipjpg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
