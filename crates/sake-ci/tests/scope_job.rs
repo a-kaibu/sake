@@ -36,3 +36,21 @@ fn nothing_kept_for_the_next_run_holds_microsoft_fonts() {
     let (before, _) = keep.split_once("actions/cache/save").unwrap();
     assert!(before.contains(&format!("run: rm -rf {}\n", sake_guestbuild::fonts::FOLDER)), "残す前に消す");
 }
+
+/// 道具の鍵は、作るものに入るファイルを全て持つ。`include_str!` で取り込む源も。
+#[test]
+fn the_tools_are_keyed_by_what_goes_into_them() {
+    let tools = include_str!("../../../.github/actions/tools/action.yml");
+    for input in ["steps.outside.outputs.sum", "'crates/sake-ci/src/**'", "'crates/sake-guestbuild/src/**'", "'crates/sake-lint/src/**'"] {
+        assert!(tools.contains(input), "{input}");
+    }
+    assert!(tools.contains(&format!("'{}'", sake_ci::broken::ALU)), "取り込む源");
+}
+
+/// Windows の照合は、道具を作り直さないなら Rust の版を取り寄せない。
+#[test]
+fn the_windows_job_prepares_llvm_with_the_preinstalled_compiler() {
+    let job = WORKFLOW.split_once("\n  windows:\n").unwrap().1;
+    let (before, _) = job.split_once("RUSTUP_HOME=").unwrap();
+    assert!(before.contains("uses: ./.github/actions/llvm\n        env:\n          RUSTUP_TOOLCHAIN: stable\n"));
+}
