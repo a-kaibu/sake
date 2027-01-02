@@ -7,6 +7,7 @@ use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_comctl32_core::imagelist::ink::{Bitmap, Cmd, Colors, Glyph, Request, Shape, Survey, Target, Told, speckle};
+use sake_comctl32_core::imagelist::loading::{Loaded, Loader};
 use sake_comctl32_core::layout::frame;
 use sake_comctl32_core::pixels::{Cell, Hidden};
 use sake_gdi32::Hgdi;
@@ -138,6 +139,19 @@ pub(super) fn perform(ctx: &mut Ctx<'_, '_, Comctl32>, request: Request) -> Resu
         Request::Insert(list) => Told::Handle(ctx.dll_mut().insert_list(list).ok_or(End::Limit(kome::Resource::Objects))?),
         Request::Icon { api, icon } => Told::Icon(needs::icon_planes(ctx, api, Hcursor(icon))?.map(glyph)),
     })
+}
+
+impl Carry<Comctl32> for Loader {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Comctl32>, keep: Keep<N>) -> Result<Carried<Loaded, N>, End> {
+        Ok(match self {
+            Self::Load { wide, args } => needs::call_user32(ctx, if wide { "LoadBitmapW" } else { "LoadBitmapA" }, args, keep)?,
+            Self::Ink(request) => Carried::Now(Loaded::Ink(perform(ctx, request)?), keep),
+        })
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<Loaded, End> {
+        Ok(Loaded::Value(needs::invoked(arrived)?.value))
+    }
 }
 
 impl Carry<Comctl32> for Request {
