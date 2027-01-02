@@ -13,11 +13,13 @@ use crate::decoder::state::Tap;
 use crate::refusal::Refusal;
 
 mod asking;
+pub mod bag;
 pub mod bmp;
 pub mod calls;
 mod chosen;
 pub mod frame;
 pub mod jpeg;
+pub mod options;
 pub mod pixel;
 pub mod png;
 pub mod sourcing;

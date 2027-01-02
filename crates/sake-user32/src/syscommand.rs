@@ -17,7 +17,7 @@ use crate::menu::tracking::BarStart;
 use sake::win::ctx::Ctx;
 
 /// WM_SYSCOMMAND。
-pub(super) const WM_SYSCOMMAND: u32 = 0x0112;
+pub(super) use sake_user32_core::wm::WM_SYSCOMMAND;
 /// SC_CLOSE。
 const SC_CLOSE: u32 = 0xF060;
 /// SC_MOUSEMENU の下位の 4 ビットに HTMENU を足した番号 (guest/menubar.golden)。

@@ -13,7 +13,7 @@ use super::{def_window_proc_row_a, def_window_proc_row_w};
 use crate::{Family, Hwnd, User};
 
 /// WM_NEXTMENU。DefWindowProc は 0 を返す (guest/mdiproc.golden)。
-pub(super) const WM_NEXTMENU: u32 = 0x0213;
+pub(super) use sake_user32_core::wm::WM_NEXTMENU;
 
 /// 関数の表。
 pub static APIS: [Api; 4] = [

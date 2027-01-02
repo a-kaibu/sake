@@ -25,7 +25,7 @@ use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use super::Hwnd;
 
 /// WM_NCPAINT。
-const WM_NCPAINT: u32 = 0x0085;
+use sake_user32_core::wm::WM_NCPAINT;
 /// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE。
 const SWP_ZORDER_QUIET: u32 = 0x0013;
 /// 前へ出した WM_WINDOWPOSCHANGED の旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE)。

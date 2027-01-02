@@ -52,13 +52,13 @@ use sake_gdi32::Hgdi;
 use sake::win::{Reply, state};
 
 /// WM_SETFOCUS。
-pub const WM_SETFOCUS: u32 = 0x0007;
+pub use sake_user32_core::wm::WM_SETFOCUS;
 /// WM_KILLFOCUS。
-pub const WM_KILLFOCUS: u32 = 0x0008;
+pub use sake_user32_core::wm::WM_KILLFOCUS;
 /// WM_IME_NOTIFY。
-pub const WM_IME_NOTIFY: u32 = 0x0282;
+pub use sake_user32_core::wm::WM_IME_NOTIFY;
 /// WM_IME_SETCONTEXT。
-pub const WM_IME_SETCONTEXT: u32 = 0x0281;
+pub use sake_user32_core::wm::WM_IME_SETCONTEXT;
 /// WM_IME_SETCONTEXT の lParam (ISC_SHOWUIALL)。
 pub const ISC_SHOWUIALL: u32 = 0xC000_000F;
 

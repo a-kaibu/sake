@@ -6,7 +6,8 @@ use sake_save::Save;
 
 use crate::refusal::Refusal;
 
-use super::Chosen;
+use super::{Chosen, Pixel};
+use super::options::Settings;
 
 /// 行を受け取りながらファイルにする書き手。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -34,6 +35,8 @@ impl Coder {
 /// 作っている途中の絵。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Draft {
+    /// Initialize で読み取った設定。
+    pub settings: Settings,
     /// SetSize の大きさ。
     pub size: Option<Size>,
     /// SetPixelFormat で決まった画素の形式。
@@ -63,6 +66,18 @@ pub enum Stage {
 }
 
 impl Stage {
+    /// Initialize の前か。
+    ///
+    /// # Errors
+    ///
+    /// Initialize した後は WRONGSTATE。
+    ///
+    /// # 契約
+    /// - 後: Initialize の前なら `Ok` @test(calls_are_refused_out_of_order)
+    pub const fn blank(&self) -> Result<(), Refusal> {
+        if matches!(self, Stage::Blank) { Ok(()) } else { Err(Refusal::WrongState) }
+    }
+
     /// Initialize。
     ///
     /// # Errors
@@ -71,11 +86,9 @@ impl Stage {
     ///
     /// # 契約
     /// - 後: 空の絵を受け取り始める @test(calls_are_refused_out_of_order)
-    pub fn open(&mut self) -> Result<(), Refusal> {
-        if !matches!(self, Stage::Blank) {
-            return Err(Refusal::WrongState);
-        }
-        *self = Stage::Open(Draft::default());
+    pub fn open(&mut self, settings: Settings) -> Result<(), Refusal> {
+        self.blank()?;
+        *self = Stage::Open(Draft { settings, ..Draft::default() });
         Ok(())
     }
 
@@ -114,6 +127,15 @@ impl Stage {
 }
 
 impl Draft {
+    /// V5 の見出しを頼んだ 32bppBGRA の BMP か。
+    ///
+    /// # 契約
+    /// - 後: 設定と形式の両方がそろう時だけ真 @test(only_a_bgra_bitmap_widens_its_header)
+    #[must_use]
+    pub const fn widened(&self) -> bool {
+        self.settings.v5 && matches!(self.pixel, Some(Chosen::Bmp(Pixel::Bgra32)))
+    }
+
     /// 次の行が、PNG の書き始めか。書き始めは最後のエラーを変える。
     ///
     /// # 契約

@@ -38,13 +38,13 @@ use sake::win::error::WinError;
 use sake::win::{Reply, access_violation, state};
 
 /// WM_NCHITTEST。
-pub const WM_NCHITTEST: u32 = 0x0084;
+pub use sake_user32_core::wm::WM_NCHITTEST;
 /// WM_MOUSEACTIVATE。
-pub const WM_MOUSEACTIVATE: u32 = 0x0021;
+pub use sake_user32_core::wm::WM_MOUSEACTIVATE;
 /// `WM_MOUSEACTIVATE` の答え。窓を手前に出し、マウスの通知も捨てない。
 pub const MA_ACTIVATE: u32 = 1;
 /// WM_SETCURSOR。
-pub const WM_SETCURSOR: u32 = 0x0020;
+pub use sake_user32_core::wm::WM_SETCURSOR;
 pub use super::hit::HTCLIENT;
 /// CS_DBLCLKS。
 const CS_DBLCLKS: u32 = 0x0008;

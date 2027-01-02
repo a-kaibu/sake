@@ -598,6 +598,7 @@
 ## 描画の旗 D3DDP_* (guest/d3d7dpflags.golden・d3d6draw.golden、CI の Windows Server 2025)
 
 - Direct3D 7 の DrawPrimitive・索引・strided・頂点バッファの描画と、Direct3D 5・6 の DrawPrimitive は、旗のどの値 (知らない桁も) でも DD_OK で同じに描く。D3DDP_DONOTCLIP と DONOTUPDATEEXTENTS はクリップの状態と範囲の記録だけを変える。
+- Direct3D 5・6 の Begin・BeginIndexed も、旗のどの値でも DD_OK で同じに描く (d3d6draw.golden の begin flags)。
 - HAL の装置は画面の座標の頂点バッファも DrawPrimitive と同じに描く。
 - CI の Windows は、視点の座標の索引の描画の後の、画面の座標の索引の描画で壊れた絵を描く。sake は正しく描くので、guest は画面の座標の描画を先に測る。
 - 装置は最後に描いた頂点バッファの参照を持ち続けることがあるので、描画の後のバッファの Release の答えは比べていない (sake は持たない。測っていない)。
