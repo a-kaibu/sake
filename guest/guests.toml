@@ -13801,6 +13801,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "charplace"
+about = "GetCharacterPlacementW のゲスト (`guest/charplace.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "cryptdec"
 about = "crypt32: CryptStringToBinaryA・W に、手で選んだ文字列と書いた文字列を全ての書式で読ませるゲスト (`guest/cryptdec.c`)。"
 golden = true
