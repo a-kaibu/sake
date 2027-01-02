@@ -104,7 +104,7 @@ static void protection_keys(void) {
 
 static void fork_advise(const char *what, word at, word length, int advice) { number(what, six(CALL_MADVISE, at, length, (word)advice, 0, 0, 0)); }
 
-// `at` から `length` に掛かる範囲の `VmFlags` の行。
+// `at` から `length` に掛かる範囲の `VmFlags` の行。カーネルの設定で替わる旗 sd は書かない。
 static void vm_flags(word at, word length) {
     static char all[262144];
     sword fd = call4(CALL_OPENAT, (word)-100, (word) "/proc/self/smaps", 0, 0);
@@ -118,7 +118,15 @@ static void vm_flags(word at, word length) {
         word start = 0, i = line;
         for (; i < end && ((all[i] >= '0' && all[i] <= '9') || (all[i] >= 'a' && all[i] <= 'f')); i++) start = start * 16 + (word)(all[i] <= '9' ? all[i] - '0' : all[i] - 'a' + 10);
         if (i < end && all[i] == '-') within = start >= at && start < at + length;
-        else if (within && all[line] == 'V') put(all + line, end + 1 - line);
+        else if (within && all[line] == 'V') {
+            word from = line;
+            for (word k = line; k + 3 <= end; k++)
+                if (all[k] == 's' && all[k + 1] == 'd' && all[k + 2] == ' ') {
+                    put(all + from, k - from);
+                    from = k + 3;
+                }
+            put(all + from, end + 1 - from);
+        }
         line = end + 1;
     }
 }
