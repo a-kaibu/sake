@@ -104,7 +104,7 @@ fn draw_on(state: &mut State<'_>, held: &Graphics, image: u32, place: Place) -> 
         Ok(checked) => checked,
         Err(status) => return Ok(Painted::Done(status)),
     };
-    match lay(checked, held, place.adjust)? {
+    match lay(checked, (held.interpolation, held.shifted()), place.adjust)? {
         Ok((canvas, ink, area)) => cover_ink(state, &canvas, &ink, area),
         Err(status) => Ok(Painted::Done(status)),
     }
@@ -190,7 +190,7 @@ fn check(state: &State<'_>, held: &Graphics, image: u32, Place { at: (x, y), siz
 }
 
 /// 画素の置き方と届く範囲を決める。描くものが無ければ Ok の Status。
-fn lay(Checked { canvas, plane, colors, target, taken, placing, natural }: Checked, held: &Graphics, adjust: Option<Adjust>) -> Result<Result<(Canvas, Ink, Reach), Status>, Halt> {
+fn lay(Checked { canvas, plane, colors, target, taken, placing, natural }: Checked, (interpolation, shifted): (u32, bool), adjust: Option<Adjust>) -> Result<Result<(Canvas, Ink, Reach), Status>, Halt> {
     let (origin, extent) = ([taken.x, taken.y], [taken.width.unsigned_abs(), taken.height.unsigned_abs()]);
     let backward = taken.width < 0 || taken.height < 0;
     if let Some([at, drawn]) = natural {
@@ -198,7 +198,7 @@ fn lay(Checked { canvas, plane, colors, target, taken, placing, natural }: Check
             return Err(Halt::Refused(GdiplusCase::ImageDpi.into()));
         }
         let source = Size { width: plane.width, height: plane.height };
-        let (mapped, sampling, Boxed { x, y, width, height }) = Natural { at, drawn, source, interpolation: held.interpolation }.lay().map_err(|case| Halt::Refused(case.into()))?;
+        let (mapped, sampling, Boxed { x, y, width, height }) = Natural { at, drawn, source, interpolation: interpolation }.lay().map_err(|case| Halt::Refused(case.into()))?;
         let area = reach([x, y, width, height].map(Real::from_int), ROUGH, canvas.size);
         let ink = Ink::Image(Placed { plane, colors, laying: Laying::Resampled(mapped), sampling, adjust: None });
         return Ok(Ok((canvas, ink, area)));
@@ -206,7 +206,7 @@ fn lay(Checked { canvas, plane, colors, target, taken, placing, natural }: Check
     let straight = target.straight(&placing).filter(|_| !backward);
     let spans = match straight {
         Some([along, upright]) => {
-            let span = if held.shifted() { Span::centred } else { Span::new };
+            let span = if shifted { Span::centred } else { Span::new };
             let across = span(along, Taken { origin: origin[0], length: extent[0] });
             let down = span(upright, Taken { origin: origin[1], length: extent[1] });
             let (Some(across), Some(down)) = (across, down) else { return Err(Halt::Refused(GdiplusCase::TransformedDrawing.into())) };
@@ -215,7 +215,7 @@ fn lay(Checked { canvas, plane, colors, target, taken, placing, natural }: Check
         // 回転や傾きや反転は、描く画素ごとに元の画素を引く (guest/gdiprt.golden)。
         None => None,
     };
-    if held.shifted() && spans.is_none() {
+    if shifted && spans.is_none() {
         return Err(Halt::Refused(GdiplusCase::ShiftedPixels.into()));
     }
     // 双三次と高品質の補間は、変換後の位置と大きさが整数で、色の行列とキーの無い形を測った。
@@ -225,7 +225,7 @@ fn lay(Checked { canvas, plane, colors, target, taken, placing, natural }: Check
     let plain = device.is_some() && (placing.is_identity() || whole && adjust.is_none()) && adjust.is_none_or(|adjust| adjust.only_wraps());
     let wrap = adjust.and_then(|adjust| adjust.wrap());
     // 同じ大きさで整数の位置なら、どの指定でも画素をそのまま写す。
-    let sampling = match held.interpolation {
+    let sampling = match interpolation {
         _ if spans.is_some_and(|(across, down)| across.copies() && down.copies()) => Sampling::Nearest,
         NEAREST => Sampling::Nearest,
         BILINEAR => Sampling::Bilinear,
