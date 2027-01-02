@@ -10626,6 +10626,17 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "hostname"
+about = "ws2_32 の gethostname・GetHostNameW のゲスト (`guest/hostname.c`)。"
+golden = true
+
+[[guest]]
+name = "x64hostname"
+about = "x64 の ws2_32 の gethostname のゲスト (`guest/x64hostname.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "guidtext"
 about = "ole32 の GUID の文字列 (StringFromGUID2・StringFromCLSID・StringFromIID・IIDFromString)・IsEqualGUID・CoTaskMemRealloc を問うゲスト (`guest/guidtext.c`)。"
 golden = true
