@@ -26,7 +26,7 @@ pub static APIS: [Api; 23] = [
     row!(User32, "GetPointerPenInfoHistory", pure(nothing) pointer::no_pointer_3),
     row!(User32, "GetPointerTouchpadInfo", pure(nothing) pointer::no_touchpad_2),
     row!(User32, "GetPointerTouchpadInfoHistory", pure(nothing) pointer::no_touchpad_3),
-    row!(User32, "GetPointerInputTransform", pure(nothing) pointer::no_pointer_3),
+    row!(User32, "GetPointerInputTransform", pure(nothing) pointer::get_pointer_input_transform),
     row!(User32, "SkipPointerFrameMessages", pure(nothing) pointer::skip_pointer_frame_messages),
     row!(User32, "GetRawPointerDeviceData", pure(nothing) pointer::get_raw_pointer_device_data),
     row!(User32, "GetPointerDeviceProperties", pure(nothing) pointer::get_pointer_device_properties),
@@ -43,5 +43,5 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
     let (user, _, _, env) = ctx.layers();
     let screen = user.desktop.screen().size();
     let strays = Strays { combo: &user.inherited, ime: &user.ime_windows };
-    View { windows: &user.windows, strays, screen, rotation: &mut user.rotation, guest: Caller::new(env, process) }
+    View { windows: &user.windows, strays, screen, rotation: &mut user.digitizer.rotation, guest: Caller::new(env, process) }
 }

@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 
 use sake_winapi::args::{Hwnd, Number};
-use sake_winapi::guest::Va;
+use sake_winapi::guest::Ptr;
 
 use super::{Config, Seen, set_gesture_config};
 use crate::gesture::{Rotation, View};
@@ -43,7 +43,7 @@ proptest! {
         let mut rotation = Rotation::default();
         let view = View { windows: &windows, strays: no_strays(), screen: (1024, 768), rotation: &mut rotation, guest: guest_of(&mut memory) };
         let asked = if known { hwnd } else { Hwnd(2) };
-        let answer = set_gesture_config(view, (asked, Number(0), Number(1), Va::new(0x100), Number(12)));
+        let answer = set_gesture_config(view, (asked, Number(0), Number(1), Ptr::new(0x100), Number(12)));
         let taken = known && (1..8).contains(&id);
         prop_assert!(matches!(answer, Ok(answer) if answer.value == u32::from(taken)));
     }

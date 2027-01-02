@@ -3,7 +3,8 @@
 use proptest::prelude::*;
 use sake_winapi::args::{Handle, Number};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::Va;
+use sake_winapi::guest::{Ptr, Va};
+use sake_winapi::portable::{GestureInfoAt, TouchInputsAt};
 use sake_winapi::step::Answer;
 use sake_winapi::word::{FALSE, TRUE};
 
@@ -25,7 +26,7 @@ proptest! {
     fn no_handle_is_open(handle in any::<u32>(), count in any::<u32>(), size in 0..64u32) {
         let closed = close_input_handle((), (Handle(handle),));
         prop_assert!(matches!(closed, Ok(answer) if answer.value == FALSE));
-        let read = get_touch_input_info((), (Handle(handle), Number(count), Va::new(1), Number(size)));
+        let read = get_touch_input_info((), (Handle(handle), Number(count), TouchInputsAt::narrow(Va::new(1)), Number(size)));
         prop_assert!(matches!(read, Ok(answer) if answer.value == FALSE));
     }
 
@@ -42,7 +43,7 @@ proptest! {
     #[test]
     fn gesture_info_checks_its_size(size in 40..56u32) {
         let mut memory = memory_at(0x100, &[size]);
-        let answer = get_gesture_info(guest_of(&mut memory), (Handle(0), Va::new(0x100)));
+        let answer = get_gesture_info(guest_of(&mut memory), (Handle(0), GestureInfoAt::narrow(Va::new(0x100))));
         let want = if size == 48 { WinError::INVALID_HANDLE } else { WinError::INVALID_PARAMETER };
         prop_assert!(matches!(answer, Ok(answer) if answer.error == Some(want)));
     }
@@ -54,7 +55,7 @@ proptest! {
         let mut rotation = Rotation::default();
         let mut memory = memory_at(0x100, &[0; 8]);
         let view = View { windows: &windows, strays: no_strays(), screen: (width, 768), rotation: &mut rotation, guest: guest_of(&mut memory) };
-        let answer = get_pointer_device_rects(view, (Handle(device), Va::new(0x100), Va::new(0x110)));
+        let answer = get_pointer_device_rects(view, (Handle(device), Ptr::new(0x100), Ptr::new(0x110)));
         let primary = device == u32::MAX;
         prop_assert!(matches!(answer, Ok(answer) if answer.value == u32::from(primary)));
         let written = memory.get(&0x118).copied();
@@ -72,10 +73,10 @@ proptest! {
             prop_assert!(set_rotation_preferences(view, (Number(value),)).is_ok());
         }
         let view = View { windows: &windows, strays: no_strays(), screen: (1, 1), rotation: &mut rotation, guest: guest_of(&mut memory) };
-        prop_assert!(get_rotation_preferences(view, (Va::new(0x100),)) == Ok(Answer::new(TRUE)));
+        prop_assert!(get_rotation_preferences(view, (Ptr::new(0x100),)) == Ok(Answer::new(TRUE)));
         let kept = if second < 16 { second } else { first };
         prop_assert_eq!(memory.get(&0x100).copied(), Some(kept.to_le_bytes()[0]));
-        prop_assert!(get_auto_rotation_state(guest_of(&mut memory), (Va::new(0x104),)) == Ok(Answer::new(TRUE)));
+        prop_assert!(get_auto_rotation_state(guest_of(&mut memory), (Ptr::new(0x104),)) == Ok(Answer::new(TRUE)));
         prop_assert_eq!(memory.get(&0x104).copied(), Some(0x10));
     }
 }

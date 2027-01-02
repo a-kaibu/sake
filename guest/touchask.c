@@ -21,6 +21,9 @@ IMPORT BOOL WINAPI GetAutoRotationState(DWORD *state);
 IMPORT HWND WINAPI GetDesktopWindow(void);
 
 #define MARK 1234
+/* TOUCHINPUT と GESTUREINFO の大きさは番地の幅で違う。 */
+#define TOUCH_SIZE ((int)(sizeof(void *) == 4 ? 40 : 48))
+#define GESTURE_SIZE ((UINT)(sizeof(void *) == 4 ? 48 : 56))
 
 IMPORT BOOL WINAPI GetPointerFrameInfo(DWORD id, DWORD *count, void *info);
 IMPORT BOOL WINAPI GetPointerFrameInfoHistory(DWORD id, DWORD *entries, DWORD *count, void *info);
@@ -62,15 +65,15 @@ void entry(void) {
     RegisterClassA(&wc);
     hwnd = CreateWindowExA(0, "touchask", "t", 0x00CF0000u, 10, 10, 100, 80, NULL, NULL, GetModuleHandleA(NULL), NULL);
     for (i = 0; i < 3; i++) {
-        line("handle", (DWORD)HANDLES[i]);
+        line("handle", (DWORD)(__SIZE_TYPE__)HANDLES[i]);
         ASK(" touch.close", CloseTouchInputHandle(HANDLES[i]));
-        ASK(" touch.get", GetTouchInputInfo(HANDLES[i], 1, buffer, 40));
-        ASK(" touch.get.size", GetTouchInputInfo(HANDLES[i], 1, buffer, 39));
-        ASK(" touch.get.none", GetTouchInputInfo(HANDLES[i], 0, NULL, 40));
+        ASK(" touch.get", GetTouchInputInfo(HANDLES[i], 1, buffer, TOUCH_SIZE));
+        ASK(" touch.get.size", GetTouchInputInfo(HANDLES[i], 1, buffer, TOUCH_SIZE - 1));
+        ASK(" touch.get.none", GetTouchInputInfo(HANDLES[i], 0, NULL, TOUCH_SIZE));
         ASK(" gesture.close", CloseGestureInfoHandle(HANDLES[i]));
-        *(UINT *)buffer = 48;
+        *(UINT *)buffer = GESTURE_SIZE;
         ASK(" gesture.get", GetGestureInfo(HANDLES[i], buffer));
-        *(UINT *)buffer = 44;
+        *(UINT *)buffer = GESTURE_SIZE - 4;
         ASK(" gesture.get.size", GetGestureInfo(HANDLES[i], buffer));
         ASK(" gesture.get.null", GetGestureInfo(HANDLES[i], NULL));
     }
@@ -122,7 +125,7 @@ void entry(void) {
     {
         static const HANDLE DEVICES[4] = {NULL, (HANDLE)0x1234, (HANDLE)-1, (HANDLE)1};
         for (i = 0; i < 4; i++) {
-            line("properties", (DWORD)DEVICES[i]);
+            line("properties", (DWORD)(__SIZE_TYPE__)DEVICES[i]);
             count = 0;
             ASK(" ask", GetPointerDeviceProperties(DEVICES[i], &count, NULL));
             line(" count", count);
@@ -130,7 +133,7 @@ void entry(void) {
         }
     }
     for (i = 0; i < 3; i++) {
-        line("device", (DWORD)HANDLES[i]);
+        line("device", (DWORD)(__SIZE_TYPE__)HANDLES[i]);
         ASK(" rects", GetPointerDeviceRects(HANDLES[i], &one, &two));
         line(" left", (DWORD)one.left);
         ASK(" rects.null", GetPointerDeviceRects(HANDLES[i], NULL, NULL));
@@ -139,7 +142,7 @@ void entry(void) {
         static const HANDLE MORE[4] = {(HANDLE)-1, (HANDLE)-2, (HANDLE)1, (HANDLE)0x10001};
         for (i = 0; i < 4; i++) {
             RECT a = {9, 9, 9, 9}, b = {9, 9, 9, 9};
-            line("device.more", (DWORD)MORE[i]);
+            line("device.more", (DWORD)(__SIZE_TYPE__)MORE[i]);
             ASK(" rects", GetPointerDeviceRects(MORE[i], &a, &b));
             line(" a", (DWORD)a.left);
             line(" a.top", (DWORD)a.top);
@@ -200,7 +203,7 @@ void entry(void) {
                     ASK(" result", SetGestureConfig(hwnd, 0, 2, pairs[id], 12));
                 }
             }
-            ASK("touch.get.buffer", GetTouchInputInfo((HANDLE)0x1234, 1, NULL, 40));
+            ASK("touch.get.buffer", GetTouchInputInfo((HANDLE)0x1234, 1, NULL, TOUCH_SIZE));
         }
         config[0] = 0;
         config[1] = 0;

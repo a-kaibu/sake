@@ -16089,6 +16089,13 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "x64touchask"
+about = "touchask を x64 で動かすゲスト (`guest/x64touchask.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "drawcaption"
 about = "DrawFrameControl のキャプションのボタンを描くゲスト (`guest/drawcaption.c`)。"
 golden = true

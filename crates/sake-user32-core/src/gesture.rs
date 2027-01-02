@@ -11,17 +11,37 @@ mod tests;
 use sake_save::Save;
 use sake_winapi::args::{Handle, Number};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::{Guest, Ptr, Va};
+use sake_winapi::portable::{GestureInfoAt, TouchInputsAt};
 use sake_winapi::step::{Answer, Halt};
-use sake_winapi::word::{FALSE, TRUE};
+use sake_winapi::word::{FALSE, TRUE, Word};
+use sake_core::end::Case;
 
+use crate::ask::AskCase;
 use crate::stray::Strays;
 use crate::windows::Windows;
 
 /// TOUCHINPUT の大きさ。
-const TOUCH_INPUT_SIZE: u32 = 40;
+///
+/// # 契約
+/// - 後: 32 ビットは 40、x64 は 48 @test(sake::guests x64touchask::the_default_host_matches_windows)
+const fn touch_input_size(width: Word) -> u32 {
+    match width {
+        Word::Narrow => 40,
+        Word::Wide => 48,
+    }
+}
+
 /// GESTUREINFO の大きさ。
-const GESTURE_INFO_SIZE: u32 = 48;
+///
+/// # 契約
+/// - 後: 32 ビットは 48、x64 は 56 @test(sake::guests x64touchask::the_default_host_matches_windows)
+const fn gesture_info_size(width: Word) -> u32 {
+    match width {
+        Word::Narrow => 48,
+        Word::Wide => 56,
+    }
+}
 /// GESTURECONFIG の大きさ。
 const CONFIG_SIZE: u32 = 12;
 /// 回転の好みとして受ける値の上の端 (向きの 4 ビット)。
@@ -70,6 +90,15 @@ const fn invalid() -> Answer {
     Answer::fail(WinError::INVALID_PARAMETER, FALSE)
 }
 
+/// 引数の番地を読み書きする番地にする。
+///
+/// # 契約
+/// - 拒む: 4 GiB から先の番地は `Halt`
+/// - 後: 同じ数値の番地 @test(a_preference_is_read_back)
+fn near(ptr: Ptr) -> Result<Va, Halt> {
+    ptr.near().ok_or(Halt::Refused(Case::from(AskCase::FarPointer)))
+}
+
 /// 閉じるハンドルが一つも無いときの CloseTouchInputHandle と CloseGestureInfoHandle。
 ///
 /// # 契約
@@ -81,9 +110,9 @@ pub const fn close_input_handle((): (), (handle,): (Handle,)) -> Result<Answer, 
 /// GetTouchInputInfo。
 ///
 /// # 契約
-/// - 後: 大きさが 40 でないか、数が 0 か、入れ物が NULL なら ERROR_INVALID_PARAMETER、他は ERROR_INVALID_HANDLE で FALSE @test(no_handle_is_open) @test(sake::guests touchask::the_default_host_matches_windows)
-pub const fn get_touch_input_info((): (), (_handle, count, inputs, size): (Handle, Number, Va, Number)) -> Result<Answer, Halt> {
-    if size.0 != TOUCH_INPUT_SIZE || count.0 == 0 || inputs.get() == 0 {
+/// - 後: 大きさが TOUCHINPUT の大きさでないか、数が 0 か、入れ物が NULL なら ERROR_INVALID_PARAMETER、他は ERROR_INVALID_HANDLE で FALSE @test(no_handle_is_open) @test(sake::guests touchask::the_default_host_matches_windows)
+pub const fn get_touch_input_info((): (), (_handle, count, inputs, size): (Handle, Number, TouchInputsAt, Number)) -> Result<Answer, Halt> {
+    if size.0 != touch_input_size(inputs.width()) || count.0 == 0 || inputs.at().get() == 0 {
         Ok(invalid())
     } else {
         Ok(Answer::fail(WinError::INVALID_HANDLE, FALSE))
@@ -94,9 +123,9 @@ pub const fn get_touch_input_info((): (), (_handle, count, inputs, size): (Handl
 ///
 /// # 契約
 /// - 拒む: 読めない番地は `Halt`
-/// - 後: NULL か大きさの欄が 48 でないものは ERROR_INVALID_PARAMETER、他は ERROR_INVALID_HANDLE で FALSE @test(no_handle_is_open) @test(sake::guests touchask::the_default_host_matches_windows)
-pub fn get_gesture_info(mut guest: Guest<'_>, (_handle, info): (Handle, Va)) -> Result<Answer, Halt> {
-    if info.get() == 0 || guest.words::<1>(info)? != [GESTURE_INFO_SIZE] {
+/// - 後: NULL か大きさの欄が GESTUREINFO の大きさでないものは ERROR_INVALID_PARAMETER、他は ERROR_INVALID_HANDLE で FALSE @test(no_handle_is_open) @test(sake::guests touchask::the_default_host_matches_windows)
+pub fn get_gesture_info(mut guest: Guest<'_>, (_handle, info): (Handle, GestureInfoAt)) -> Result<Answer, Halt> {
+    if info.at().get() == 0 || guest.words::<1>(info.at())? != [gesture_info_size(info.width())] {
         return Ok(invalid());
     }
     Ok(Answer::fail(WinError::INVALID_HANDLE, FALSE))
@@ -107,13 +136,13 @@ pub fn get_gesture_info(mut guest: Guest<'_>, (_handle, info): (Handle, Va)) -> 
 /// # 契約
 /// - 拒む: 書けない番地は `Halt`
 /// - 後: INVALID_HANDLE_VALUE と二つの入れ物は、画面の HIMETRIC (96 DPI) と画素の長方形を書いて TRUE。他は ERROR_INVALID_PARAMETER で FALSE (何も書かない) @test(only_the_primary_device_has_rects) @test(sake::guests touchask::the_default_host_matches_windows)
-pub fn get_pointer_device_rects(mut view: View<'_>, (device, himetric, pixels): (Handle, Va, Va)) -> Result<Answer, Halt> {
-    if device.0 != PRIMARY_DEVICE || himetric.get() == 0 || pixels.get() == 0 {
+pub fn get_pointer_device_rects(mut view: View<'_>, (device, himetric, pixels): (Handle, Ptr, Ptr)) -> Result<Answer, Halt> {
+    if device.0 != PRIMARY_DEVICE || himetric == Ptr::new(0) || pixels == Ptr::new(0) {
         return Ok(invalid());
     }
     let (width, height) = view.screen;
-    view.guest.write(himetric, &rect_bytes(himetric_of(width), himetric_of(height)))?;
-    view.guest.write(pixels, &rect_bytes(width, height))?;
+    view.guest.write(near(himetric)?, &rect_bytes(himetric_of(width), himetric_of(height)))?;
+    view.guest.write(near(pixels)?, &rect_bytes(width, height))?;
     Ok(Answer::new(TRUE))
 }
 
@@ -141,11 +170,11 @@ const fn rect_bytes(right: i32, bottom: i32) -> [u8; 16] {
 /// # 契約
 /// - 拒む: 書けない番地は `Halt`
 /// - 後: NULL は ERROR_INVALID_PARAMETER で FALSE、他は今の好みを書いて TRUE @test(a_preference_is_read_back) @test(sake::guests touchask::the_default_host_matches_windows)
-pub fn get_rotation_preferences(mut view: View<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
-    if out.get() == 0 {
+pub fn get_rotation_preferences(mut view: View<'_>, (out,): (Ptr,)) -> Result<Answer, Halt> {
+    if out == Ptr::new(0) {
         return Ok(invalid());
     }
-    view.guest.write(out, &view.rotation.bits().to_le_bytes())?;
+    view.guest.write(near(out)?, &view.rotation.bits().to_le_bytes())?;
     Ok(Answer::new(TRUE))
 }
 
@@ -164,10 +193,10 @@ pub const fn set_rotation_preferences(view: View<'_>, (value,): (Number,)) -> Re
 /// # 契約
 /// - 拒む: 書けない番地は `Halt`
 /// - 後: NULL は ERROR_INVALID_PARAMETER で FALSE、他は AR_NOSENSOR を書いて TRUE @test(sake::guests touchask::the_default_host_matches_windows)
-pub fn get_auto_rotation_state(mut guest: Guest<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
-    if out.get() == 0 {
+pub fn get_auto_rotation_state(mut guest: Guest<'_>, (out,): (Ptr,)) -> Result<Answer, Halt> {
+    if out == Ptr::new(0) {
         return Ok(invalid());
     }
-    guest.write(out, &NO_SENSOR.to_le_bytes())?;
+    guest.write(near(out)?, &NO_SENSOR.to_le_bytes())?;
     Ok(Answer::new(TRUE))
 }

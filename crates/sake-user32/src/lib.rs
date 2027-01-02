@@ -108,7 +108,6 @@ pub(crate) mod bytemap;
 mod notices;
 mod rawinput;
 mod touch;
-mod gesture;
 pub(crate) mod charstep;
 pub(crate) mod chartype;
 pub(crate) mod inherited;
@@ -257,10 +256,8 @@ pub struct User {
     pub exposed: BTreeMap<Hwnd, sake_gdi32::surface::Region>,
     /// CreateCursor のカーソルと、スレッドごとの今のカーソル。
     pub cursors: cursor::Cursors,
-    /// タッチの入力を受けるウィンドウと、登録の旗 (RegisterTouchWindow)。
-    pub touches: BTreeMap<Hwnd, u32>,
-    /// 画面の回転の好み。
-    pub rotation: sake_user32_core::gesture::Rotation,
+    /// 触れる装置への指定 (RegisterTouchWindow・回転の好み)。
+    pub digitizer: sake_user32_core::touch::Digitizer,
     /// システムのクラスを引き継いだゲストのクラスのウィンドウの、元の手続きの状態。
     pub inherited: BTreeMap<Hwnd, inherited::Inherited>,
     /// アクセラレータの表。
@@ -437,7 +434,7 @@ impl User {
         });
         self.dcs.forget(hwnd);
         self.iconics.forget(hwnd);
-        self.touches.remove(&hwnd);
+        self.digitizer.touches.remove(&hwnd);
         self.words.forget(hwnd);
         self.marks.forget(hwnd);
         self.flashes.forget(hwnd);

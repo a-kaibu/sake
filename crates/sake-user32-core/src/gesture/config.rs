@@ -7,11 +7,11 @@
 mod tests;
 
 use sake_winapi::args::{Hwnd, Number};
-use sake_winapi::guest::Va;
+use sake_winapi::guest::Ptr;
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::{FALSE, TRUE};
 
-use super::{CONFIG_SIZE, View, invalid};
+use super::{CONFIG_SIZE, View, invalid, near};
 use crate::stray::missing;
 
 /// 一つの設定 (GESTURECONFIG)。
@@ -72,15 +72,15 @@ impl Seen {
 /// # 契約
 /// - 拒む: [`missing`] の拒むハンドルと、読めない番地は `Halt`
 /// - 後: 表に無いウィンドウは ERROR_INVALID_WINDOW_HANDLE、大きさが 12 でないか、数が 0 か、番地が NULL か、[`Seen::with`] の受けない設定があれば ERROR_INVALID_PARAMETER で FALSE。他は TRUE @test(a_config_list_is_answered_from_memory) @test(sake::guests touchask::the_default_host_matches_windows)
-pub fn set_gesture_config(mut view: View<'_>, (hwnd, _reserved, count, configs, size): (Hwnd, Number, Number, Va, Number)) -> Result<Answer, Halt> {
+pub fn set_gesture_config(mut view: View<'_>, (hwnd, _reserved, count, configs, size): (Hwnd, Number, Number, Ptr, Number)) -> Result<Answer, Halt> {
     if !view.windows.contains_key(&hwnd) {
         return missing(&view.strays, hwnd, FALSE);
     }
-    if size.0 != CONFIG_SIZE || count.0 == 0 || configs.get() == 0 {
+    if size.0 != CONFIG_SIZE || count.0 == 0 || configs == Ptr::new(0) {
         return Ok(invalid());
     }
     let mut seen = Seen::default();
-    let mut at = configs;
+    let mut at = near(configs)?;
     for _ in 0..count.0 {
         let [id, want, block] = view.guest.words::<3>(at)?;
         let Some(next) = seen.with(Config { id, want, block }, count.0) else { return Ok(invalid()) };

@@ -7,7 +7,7 @@ mod tests;
 use sake_winapi::args::{Handle, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::step::{Answer, Halt};
-use sake_winapi::guest::Va;
+use sake_winapi::guest::Ptr;
 use sake_winapi::word::FALSE;
 
 use super::invalid;
@@ -16,7 +16,7 @@ use super::invalid;
 ///
 /// # 契約
 /// - 後: ERROR_INVALID_PARAMETER で FALSE @test(no_pointer_is_found)
-pub const fn no_pointer_2((): (), _: (Number, Va)) -> Result<Answer, Halt> {
+pub const fn no_pointer_2((): (), _: (Number, Ptr)) -> Result<Answer, Halt> {
     Ok(invalid())
 }
 
@@ -24,7 +24,7 @@ pub const fn no_pointer_2((): (), _: (Number, Va)) -> Result<Answer, Halt> {
 ///
 /// # 契約
 /// - 後: [`no_pointer_2`] と同じ @test(no_pointer_is_found)
-pub const fn no_pointer_3((): (), _: (Number, Va, Va)) -> Result<Answer, Halt> {
+pub const fn no_pointer_3((): (), _: (Number, Ptr, Ptr)) -> Result<Answer, Halt> {
     Ok(invalid())
 }
 
@@ -32,7 +32,15 @@ pub const fn no_pointer_3((): (), _: (Number, Va, Va)) -> Result<Answer, Halt> {
 ///
 /// # 契約
 /// - 後: [`no_pointer_2`] と同じ @test(no_pointer_is_found)
-pub const fn no_pointer_4((): (), _: (Number, Va, Va, Va)) -> Result<Answer, Halt> {
+pub const fn no_pointer_4((): (), _: (Number, Ptr, Ptr, Ptr)) -> Result<Answer, Halt> {
+    Ok(invalid())
+}
+
+/// GetPointerInputTransform。
+///
+/// # 契約
+/// - 後: [`no_pointer_2`] と同じ @test(no_pointer_is_found)
+pub const fn get_pointer_input_transform((): (), _: (Number, Number, Ptr)) -> Result<Answer, Halt> {
     Ok(invalid())
 }
 
@@ -40,7 +48,7 @@ pub const fn no_pointer_4((): (), _: (Number, Va, Va, Va)) -> Result<Answer, Hal
 ///
 /// # 契約
 /// - 後: [`no_pointer_2`] と同じ @test(no_pointer_is_found)
-pub const fn get_raw_pointer_device_data((): (), _: (Number, Number, Number, Va, Va)) -> Result<Answer, Halt> {
+pub const fn get_raw_pointer_device_data((): (), _: (Number, Number, Number, Ptr, Ptr)) -> Result<Answer, Halt> {
     Ok(invalid())
 }
 
@@ -48,7 +56,7 @@ pub const fn get_raw_pointer_device_data((): (), _: (Number, Number, Number, Va,
 ///
 /// # 契約
 /// - 後: ERROR_NOT_SUPPORTED で FALSE @test(no_pointer_is_found)
-pub const fn no_touchpad_2((): (), _: (Number, Va)) -> Result<Answer, Halt> {
+pub const fn no_touchpad_2((): (), _: (Number, Ptr)) -> Result<Answer, Halt> {
     Ok(Answer::fail(WinError::NOT_SUPPORTED, FALSE))
 }
 
@@ -56,7 +64,7 @@ pub const fn no_touchpad_2((): (), _: (Number, Va)) -> Result<Answer, Halt> {
 ///
 /// # 契約
 /// - 後: [`no_touchpad_2`] と同じ @test(no_pointer_is_found)
-pub const fn no_touchpad_3((): (), _: (Number, Va, Va)) -> Result<Answer, Halt> {
+pub const fn no_touchpad_3((): (), _: (Number, Ptr, Ptr)) -> Result<Answer, Halt> {
     Ok(Answer::fail(WinError::NOT_SUPPORTED, FALSE))
 }
 
@@ -72,8 +80,8 @@ pub const fn skip_pointer_frame_messages((): (), (id,): (Number,)) -> Result<Ans
 ///
 /// # 契約
 /// - 後: 数の受け取り先か装置が NULL なら ERROR_INVALID_PARAMETER、他は ERROR_INVALID_HANDLE で FALSE @test(properties_need_a_device_and_a_count) @test(sake::guests touchask::the_default_host_matches_windows)
-pub const fn get_pointer_device_properties((): (), (device, count, _properties): (Handle, Va, Va)) -> Result<Answer, Halt> {
-    if count.get() == 0 || device.0 == 0 {
+pub fn get_pointer_device_properties((): (), (device, count, _properties): (Handle, Ptr, Ptr)) -> Result<Answer, Halt> {
+    if matches!(count.near(), Some(at) if at.get() == 0) || device.0 == 0 {
         Ok(invalid())
     } else {
         Ok(Answer::fail(WinError::INVALID_HANDLE, FALSE))
