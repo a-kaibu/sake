@@ -291,3 +291,5 @@ guest/services・x64services (32bit と x64 で同じ)。昇格していない�
 - サービスのハンドルを受ける関数にマネージャーや違うハンドルを渡すと 6。`CloseHandle` はマネージャーを閉じない (6)。
 - サービスでないプロセスでは、`StartServiceCtrlDispatcher` は初め 1063、後は 1056。`RegisterServiceCtrlHandler` は 0 で、最後のエラーは起動の受け付けを呼ぶ前は 0xC0000005、後は変えない。
 - 0 でないハンドルの `SetServiceStatus` と、NULL の引数の `RegisterServiceCtrlHandler` はプロセスが落ちる。
+
+設定と記述子の関数 (guest/svcconfig・x64svcconfig): `QueryServiceConfigA`・`W`、`QueryServiceConfig2W`、`ChangeServiceConfigA`・`W`、`ChangeServiceConfig2A`・`W`、`QueryServiceObjectSecurity`、`SetServiceObjectSecurity` は、マネージャーと NULL のハンドルでは 0 と 6 で、何も書かない。

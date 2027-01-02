@@ -81,6 +81,19 @@ proptest! {
     }
 
     #[test]
+    fn prop_configuration_functions_take_no_handle(handle in any::<u32>(), number in any::<u32>()) {
+        let mut world = World::<Services>::new();
+        let none = Answer::fail(WinError::INVALID_HANDLE, 0);
+        let (at, out, full, n) = (given(handle), Va::new(OUT), Ptr::new(OUT.into()), Number(number));
+        prop_assert_eq!(call(&mut world, |state| query_service_config(state, (at, full, n, out))).expect("止まらない"), none);
+        prop_assert_eq!(call(&mut world, |state| query_service_detail(state, (at, n, full, n, out))).expect("止まらない"), none);
+        prop_assert_eq!(call(&mut world, |state| change_service_config(state, (at, n, n, n, out, out, out, out, out, out, out))).expect("止まらない"), none);
+        prop_assert_eq!(call(&mut world, |state| change_service_detail(state, (at, n, full))).expect("止まらない"), none);
+        prop_assert_eq!(call(&mut world, |state| query_service_object_security(state, (at, n, at, n, out))).expect("止まらない"), none);
+        prop_assert_eq!(call(&mut world, |state| set_service_object_security(state, (at, n, at))).expect("止まらない"), none);
+    }
+
+    #[test]
     fn prop_the_dispatcher_needs_a_table(first in any::<u32>()) {
         let mut world = World::<Services>::new();
         world.put(NAME, &first.to_le_bytes());

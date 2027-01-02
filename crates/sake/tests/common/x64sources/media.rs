@@ -84,4 +84,5 @@ const X64_MEDIA_SOURCES: &[&str] = &[
     include_str!("../../../../../guest/services.c"),
     include_str!("../../../../../guest/trayicon.c"),
     include_str!("../../../../../guest/appmodel.c"),
+    include_str!("../../../../../guest/svcconfig.c"),
 ];
