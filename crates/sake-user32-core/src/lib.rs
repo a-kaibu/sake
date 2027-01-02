@@ -189,6 +189,7 @@ pub mod timers;
 pub mod translating;
 pub mod typing;
 pub mod unparent;
+pub mod wm;
 pub mod wow;
 pub mod spi;
 pub mod station;

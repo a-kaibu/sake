@@ -21,7 +21,7 @@ use crate::display::pixels;
 use crate::family::listed;
 
 /// WM_DISPLAYCHANGE。
-pub(crate) const WM_DISPLAYCHANGE: u32 = 0x007E;
+pub(crate) use sake_user32_core::wm::WM_DISPLAYCHANGE;
 
 impl Monitor for User {
     fn screens(&self) -> Screens {

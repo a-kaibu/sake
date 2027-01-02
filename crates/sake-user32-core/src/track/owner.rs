@@ -4,25 +4,25 @@ use sake_num::{Absent, OrAbsent};
 use super::{Chosen, Effect};
 
 /// WM_COMMAND。
-const WM_COMMAND: u32 = 0x0111;
+use crate::wm::WM_COMMAND;
 /// WM_SYSCOMMAND。
-const WM_SYSCOMMAND: u32 = 0x0112;
+use crate::wm::WM_SYSCOMMAND;
 /// WM_INITMENU。
-const WM_INITMENU: u32 = 0x0116;
+use crate::wm::WM_INITMENU;
 /// WM_INITMENUPOPUP。
-const WM_INITMENUPOPUP: u32 = 0x0117;
+use crate::wm::WM_INITMENUPOPUP;
 /// WM_MENUSELECT。
-const WM_MENUSELECT: u32 = 0x011F;
+use crate::wm::WM_MENUSELECT;
 /// WM_MENUCHAR。
-const WM_MENUCHAR: u32 = 0x0120;
+use crate::wm::WM_MENUCHAR;
 /// WM_UNINITMENUPOPUP。
-const WM_UNINITMENUPOPUP: u32 = 0x0125;
+use crate::wm::WM_UNINITMENUPOPUP;
 /// WM_ENTERMENULOOP。
-const WM_ENTERMENULOOP: u32 = 0x0211;
+use crate::wm::WM_ENTERMENULOOP;
 /// WM_EXITMENULOOP。
-const WM_EXITMENULOOP: u32 = 0x0212;
+use crate::wm::WM_EXITMENULOOP;
 /// WM_CAPTURECHANGED。
-const WM_CAPTURECHANGED: u32 = 0x0215;
+use crate::wm::WM_CAPTURECHANGED;
 /// WM_UNINITMENUPOPUP の lParam の、システムメニューの印 (上位の語の MF_SYSMENU)。
 const UNINIT_SYSTEM: u32 = 0x2000_0000;
 
