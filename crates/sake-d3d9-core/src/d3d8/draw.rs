@@ -2,6 +2,7 @@
 //!
 //! 画素の規則は状態の組ごとに Windows 実機 (guest/d3d8scene.golden・d3d8draw.golden) で測ったものだけを持ち、他の組は [`Refusal`] で拒む。
 
+use smallvec::SmallVec;
 use super::pipeline::{pipeline, stages_on};
 use super::update::Layout as Kind;
 use super::state::{Key, SOFTWARE_VERTICES, State, STAGE_COUNT};
@@ -254,7 +255,7 @@ impl Plan {
         let made = pipeline(scene, Some(layout), scene.palette.absent(Absent::Unset, Default::default()))?;
         // 頂点の間が頂点より狭ければ、隣の頂点と重なるバイトを読む。
         let starts = (0..vertices.len()).step_by(host_len(reach.stride.max(1)));
-        let vertices: Vec<&[u8]> = starts.map_while(|start| vertices.get(start..)?.get(..host_len(layout.bytes()))).collect();
+        let vertices: SmallVec<[&[u8]; 8]> = starts.map_while(|start| vertices.get(start..)?.get(..host_len(layout.bytes()))).collect();
         made.draw(target, layout, self.kind, (&vertices, &reach.order)).ok_or(Refusal::Vertex)
     }
 
@@ -284,12 +285,15 @@ fn lacks_palette(scene: &Scene<'_>) -> bool {
     scene.palette.is_none() && scene.textures.iter().flatten().any(|held| Format::of(held.format).is_some_and(Format::is_indexed))
 }
 
+/// 段ごとに一つずつの並び。段の数 ([`STAGE_COUNT`] の 8) までしか無いので、ヒープに置かない。
+pub(super) type Bound<T> = SmallVec<[T; 8]>;
+
 /// 状態 `state` の使う段ごとの、据えたテクスチャのオブジェクト (0 は無い)。
 ///
 /// # 契約
 /// - 後: 段の順のオブジェクト @test(sake::guests d3d8scene::the_default_host_matches_windows)
 #[must_use]
-pub fn bound(state: &State) -> Vec<u32> {
+pub fn bound(state: &State) -> Bound<u32> {
     // 画素シェーダーは段の演算を読まず、どの段のテクスチャも標本できる。
     let used = if state.word(Key::PixelShader, 0) == 0 { stages_on(state) } else { STAGE_COUNT };
     (0..used).map(|stage| state.word(Key::Texture(stage), 0)).collect()

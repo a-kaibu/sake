@@ -7,6 +7,7 @@ mod values;
 
 pub(super) use self::values::Values;
 
+use smallvec::SmallVec;
 use sake_num::{Absent, OrAbsent as _};
 
 use super::clip::{Corner, DEPTHS, SIDES, Side};
@@ -16,6 +17,9 @@ use super::layout::{Layout, Raw};
 use super::space::{Frames, Seat, Space};
 use super::stage::{STAGES, Stage};
 use super::texgen::{Read, Seen, Stray};
+
+/// ヒープに置かずに持つ頂点の語の数。位置・重み・法線・色と、4 成分の座標 8 組が収まる。
+const LARGEST_WORDS: usize = 48;
 
 /// 点の大きさ。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -210,7 +214,7 @@ impl<'a> Placer<'a> {
     /// - 拒む: 頂点のバイトが足りなければ `None`
     /// - 後: 画面に置いた頂点。無い色は白、無い反射の色は 0 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     pub(super) fn vertex(&self, raw: &[u8]) -> Option<Vertex> {
-        let words: Vec<u32> = raw.as_chunks::<4>().0.iter().map(|bytes| u32::from_le_bytes(*bytes)).collect();
+        let words: SmallVec<[u32; LARGEST_WORDS]> = raw.as_chunks::<4>().0.iter().map(|bytes| u32::from_le_bytes(*bytes)).collect();
         let Raw { place, rhw, weights, normal, size, diffuse, specular, sets } = self.layout.read(&words)?;
         let ([x, y, z], size) = (place.map(f32::from_bits), size.map(f32::from_bits));
         let (diffuse, specular) = (color(diffuse.absent(Absent::Omitted, u32::MAX)), color(specular.absent(Absent::Omitted, 0)));

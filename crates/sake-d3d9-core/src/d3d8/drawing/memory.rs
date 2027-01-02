@@ -11,7 +11,7 @@ use sake_winapi::step::Halt;
 use super::{Drawn, refused, sight, va};
 use crate::common::table::Table;
 use crate::d3d8::cases::D3d8Case;
-use crate::d3d8::draw::{Held, bound};
+use crate::d3d8::draw::{Bound, Held, bound};
 use crate::d3d8::image::Shape;
 use crate::d3d8::lock::spot::{Spot, latch, spot};
 use crate::d3d8::pixels::load;
@@ -73,9 +73,9 @@ pub(super) struct Set {
 /// # 契約
 /// - 拒む: 装置でないか、据えた物がテクスチャでなければ止まる
 /// - 後: 段の順の形 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-pub(super) fn shapes<K: Drawn>(objects: &mut Table<K>, this: u32) -> Result<Vec<Option<Set>>, Halt> {
+pub(super) fn shapes<K: Drawn>(objects: &mut Table<K>, this: u32) -> Result<Bound<Option<Set>>, Halt> {
     let used = bound(sight(objects, this)?.state);
-    let mut stages = Vec::new();
+    let mut stages = Bound::new();
     for texture in used {
         stages.push(if texture == 0 {
             None
@@ -114,8 +114,8 @@ fn slices(shape: Shape, texels: &[u8]) -> Option<Vec<Level<'_>>> {
 /// # 契約
 /// - 拒む: 段の無いテクスチャなら止まる
 /// - 後: 段の順のテクスチャ。画素の無い段は `None` @test(super::tests::a_drawn_texture_is_copied) @test(sake::guests d3d8mip::the_default_host_matches_windows) @test(sake::guests d3d8volume::the_default_host_matches_windows)
-pub(super) fn held<'a, K: Drawn>(objects: &'a Table<K>, shapes: &[Option<Set>]) -> Result<Vec<Option<Held<'a>>>, Halt> {
-    let mut stages = Vec::new();
+pub(super) fn held<'a, K: Drawn>(objects: &'a Table<K>, shapes: &[Option<Set>]) -> Result<Bound<Option<Held<'a>>>, Halt> {
+    let mut stages = Bound::new();
     for set in shapes {
         stages.push(match set {
             None => None,
