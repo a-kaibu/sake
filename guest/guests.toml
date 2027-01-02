@@ -4317,6 +4317,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "lcorder"
+about = "利用者の既定でない地域の CompareStringA・W と並べ方のキーのゲスト (`guest/lcorder.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sortkey"
 about = "並べ方の重み (LCMapStringA の LCMAP_SORTKEY) のゲスト (`guest/sortkey.c`)。"
 golden = true
