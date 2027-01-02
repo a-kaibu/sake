@@ -122,16 +122,18 @@ fn ask_text(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, text: &Wide, pairs: usize) -> R
 /// コントロール `hwnd` の WM_PAINT の始め: ウィンドウ全体の領域と、消去を求められていれば自分へ WM_ERASEBKGND を送る段。
 ///
 /// # 契約
-/// - 拒む: 全体でない更新の領域なら `End`
+/// - 拒む: 全体でも空でもない更新の領域なら `End`
 /// - 後: 領域と段 @test(sake::guests japan::wizrich::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<(Region, Vec<Step>), End>)]
 pub(crate) fn begin(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Region, Vec<Step>), End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
     let paint = ctx.dll().paints.get(hwnd).ok_or(state("描くコントロールが無い"))?;
-    if !paint.update.areas().iter().fold(whole.clone(), |left, part| left.without(*part)).is_empty() {
+    // 縮めて空になった領域の WM_PAINT は、何も描けない DC になる。
+    let shrunk_away = paint.update.areas().is_empty();
+    if !shrunk_away && !paint.update.areas().iter().fold(whole.clone(), |left, part| left.without(*part)).is_empty() {
         return Err(unsupported(API, User32Case::UnmeasuredControlFace));
     }
-    Ok((whole, crate::seq::outgoing::erasing(hwnd, paint.erase)))
+    Ok((if shrunk_away { Region::default() } else { whole }, crate::seq::outgoing::erasing(hwnd, paint.erase)))
 }
 
 /// ボタン `hwnd` の WM_PAINT。

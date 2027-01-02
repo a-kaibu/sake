@@ -70,3 +70,16 @@ proptest! {
         prop_assert_eq!(barred(&windows, CHILD, painter), open && bars);
     }
 }
+
+proptest! {
+    #[test]
+    fn bar_strips_widen_the_update_bounds(left in 0i64..50, top in 0i64..50, vertical: bool, horizontal: bool) {
+        let bounds = sake_raster::gdi::region::Area { left, top, right: 60, bottom: 60 };
+        let style = if vertical { WS_VSCROLL } else { 0 } | if horizontal { WS_HSCROLL } else { 0 };
+        let got = super::with_bars(bounds, style, sake_geom::Size { width: 223, height: 79 });
+        prop_assert_eq!(got.left, if horizontal { 0 } else { left });
+        prop_assert_eq!(got.top, if vertical { 0 } else { top });
+        let widened = vertical || horizontal;
+        prop_assert_eq!((got.right, got.bottom), if widened { (223, 79) } else { (60, 60) });
+    }
+}

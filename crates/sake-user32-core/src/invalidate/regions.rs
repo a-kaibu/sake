@@ -176,11 +176,7 @@ impl Operation for GetUpdateRgn {
         }
         let update = if view.windows.shown(hwnd) {
             let paint = view.paints.get(hwnd).ok_or(Halt::Broken(Broken::State("ウィンドウが無い")))?;
-            // WS_CLIPCHILDREN のウィンドウは子の下を領域に含めない (GetUpdateRect は含める。guest/listscroll.golden)。
-            match view.windows.visible_part(hwnd) {
-                Some(part) => combine_scanline(paint.update.areas(), part.areas(), Mode::And),
-                None => combine_scanline(paint.update.areas(), &[], Mode::Or),
-            }
+            combine_scanline(paint.update.areas(), &[], Mode::Or)
         } else {
             Region::default()
         };

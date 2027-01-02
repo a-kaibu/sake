@@ -57,7 +57,7 @@ pub(in crate::inherited::listview) fn placed(ctx: &mut Ctx<'_, '_, User>, args: 
     };
     // 見せた一覧は、スクロールバーの範囲を今の中身に合わせる。
     if flags & SWP_SHOWWINDOW != 0 {
-        let steps = super::super::bars::placing_steps(list).to_vec();
+        let steps = vec![super::super::bars::placing_step(list)];
         return seq::answering(ctx, steps, 0);
     }
     let head = match ctx.dll().inherited.get(&list) {

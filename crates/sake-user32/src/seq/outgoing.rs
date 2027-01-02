@@ -100,9 +100,12 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 lent = Some(Lent::Dc(handle));
                 Arg::Block(crate::menu::measure_message(ctx, hwnd, None, flags)?.bytes(handle).0)
             }
-            Param::StripDc([left, top, right, bottom]) => {
-                let area = sake_gdi32::surface::Area { left: i64::from(left), top: i64::from(top), right: i64::from(right), bottom: i64::from(bottom) };
-                let handle = crate::needs::window_dc(ctx, send.hwnd, Some(Region::rect(area)))?;
+            Param::ParentDc { area, hole } => {
+                let [area, hole] = [area, hole].map(|sides| {
+                    let [left, top, right, bottom] = sides.map(i64::from);
+                    sake_gdi32::surface::Area { left, top, right, bottom }
+                });
+                let handle = crate::needs::window_dc(ctx, send.hwnd, Some(Region::rect(area).without(hole)))?;
                 lent = Some(Lent::Dc(handle));
                 Arg::Value(handle.0)
             }

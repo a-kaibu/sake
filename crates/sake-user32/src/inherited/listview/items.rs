@@ -130,7 +130,7 @@ pub(super) fn insert(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (lparam, encoding)
         let plans = model::inserted(&list.states(), item, wanted, list.single).ok_or(unsupported(API, User32Case::ListItemForm))?;
         steps.extend(plans.into_iter().map(|plan| then(hwnd, Act::Start { plan, counts: false })));
     }
-    steps.extend(super::bars::placing_steps(hwnd));
+    steps.push(super::bars::placing_step(hwnd));
     steps.push(then(hwnd, Act::Inserted(item)));
     seq::answering(ctx, steps, item)
 }

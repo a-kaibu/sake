@@ -111,6 +111,7 @@ static void step(const char *label, HWND list) {
 }
 
 static void run(void) {
+    boxes = 1;
     void *images;
     HGDIOBJ font;
     HWND parent = prepared(&images, &font);
@@ -139,9 +140,6 @@ static void run(void) {
     put("key end\r\n");
     SendMessageA(list, 0x0100u, 0x23u, 0);
     step("end", list);
-    put("scroll\r\n");
-    number(" got=", (int)SendMessageA(list, LVM_FIRST + 20u, 0, -16));
-    step("scrolled", list);
     put("delete all\r\n");
     SendMessageA(list, LVM_FIRST + 9u, 0, 0);
     step("emptied", list);

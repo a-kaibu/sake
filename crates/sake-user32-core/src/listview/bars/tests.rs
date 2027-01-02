@@ -25,12 +25,33 @@ proptest! {
     }
 }
 
-#[test]
-fn a_strip_is_the_room_the_bar_takes() {
-    let client = sake_geom::Rect { left: 10, top: 20, right: 250, bottom: 116 };
-    let down = super::strip(client, 0x0020_0000).map(|area| (area.left, area.top, area.right, area.bottom));
-    assert_eq!(down, Some((233, 20, 250, 116)));
-    let across = super::strip(client, 0x0010_0000).map(|area| (area.left, area.top, area.right, area.bottom));
-    assert_eq!(across, Some((10, 99, 250, 116)));
-    assert!(super::strip(client, 0).is_none());
+proptest! {
+    #[test]
+    fn the_parent_erases_the_list_window(left in -50i32..50, top in -50i32..50, width in 20i32..400, height in 20i32..400, appeared: bool) {
+        let window = sake_geom::Rect { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
+        let placed = super::Placed { window, client: window, parent: window };
+        let styles = if appeared { 0x0030_0000 } else { 0 };
+        let got = super::parent_erase(placed, styles);
+        let short = |value: i32| i16::try_from(value).ok();
+        prop_assert_eq!(got.area.map(Some), [Some(0), Some(0), short(width), short(height)]);
+        let hole = if appeared { [Some(0), Some(0), short(width.saturating_sub(17)), short(height.saturating_sub(17))] } else { [Some(0); 4] };
+        prop_assert_eq!(got.hole.map(Some), hole);
+        prop_assert_eq!(super::changed(styles), if appeared { 2 } else { 0 });
+    }
+
+    #[test]
+    fn bar_changes_split_by_direction(before: u32, after: u32) {
+        let got = super::changes(super::Restyled { before, after });
+        prop_assert_eq!(got.appeared & before, 0);
+        prop_assert_eq!(got.vanished & after, 0);
+        prop_assert_eq!(super::changed(got.appeared | got.vanished), ((before ^ after) & 0x0030_0000).count_ones());
+    }
+
+    #[test]
+    fn the_list_ranges_follow_its_content(top in 0u32..8, width in 40u32..500, height in 40u32..500) {
+        let list = crate::listview::state::ListView { top: Some(top), header: 17, line: 17, ..Default::default() };
+        let full = Size { width, height };
+        let got = super::list_ranges(&list, full);
+        prop_assert_eq!(got, Some(ranges(Content { rows: 0, row: 17, head: 17, columns: 0, top }, full)));
+    }
 }

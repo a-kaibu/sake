@@ -77,37 +77,57 @@ pub fn resumed(stale: Vec<Stale>, waiting: Waiting) -> Result<Resumed, User32Cas
     if rows { Ok(Resumed { stale, paint: true }) } else { Err(User32Case::VisibleControlRepaint) }
 }
 
-/// LVM_ENSUREVISIBLE の問い。
+/// 項目を見えるようにした結果。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shift {
+    /// 無い項目で、何も変えない。
+    Missing,
+    /// 先頭の行は変わらない。何も描き直さない (guest/listensure.golden)。
+    Kept,
+    /// 先頭の行が `from` から変わる。中身を動かすか描き直して、縦のバーを置き直す (guest/listscroll.golden)。
+    Moved {
+        /// 前の先頭の行。
+        from: u32,
+    },
+}
+
+/// 見えるようにする項目。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Ensuring {
     /// 項目の番号。
     pub item: u32,
     /// クライアントの高さ。
     pub height: u32,
-    /// 一覧が画面に出ているか。
-    pub visible: bool,
-    /// 描き直しを止めて全体の描き直しを待っているか。
-    pub deferring: bool,
 }
 
 impl ListView {
-    /// 項目が見えるように先頭の行を置いて真。無い項目は何も変えず偽。画面に出した一覧は、後でまとめて描くのを待つのでなければ、動かさなくて済む項目なら
-    /// 何も描き直さない (guest/listensure.golden)。
+    /// クライアントの高さ `height` の一覧で、項目が見えるように先頭の行を置く。
     ///
     /// # 契約
-    /// - 拒む: 画面に出して後でまとめて描くのを待たない一覧の、先頭の行を動かすものは `VisibleControlRepaint`
-    /// - 後: 項目が見える先頭の行 @test(a_shown_list_never_scrolls)
-    pub fn ensure(&mut self, Ensuring { item, height, visible, deferring }: Ensuring) -> Result<bool, User32Case> {
+    /// - 後: 項目が見える先頭の行と、上の結果 @test(ensuring_moves_only_when_the_item_is_outside)
+    pub fn ensure(&mut self, Ensuring { item, height }: Ensuring) -> Shift {
         if self.row(item).is_none() {
-            return Ok(false);
+            return Shift::Missing;
         }
         let view = self.view(height);
         let top = view.shown(item);
-        if visible && !deferring && top != view.top {
-            return Err(User32Case::VisibleControlRepaint);
-        }
         self.top = Some(top);
-        Ok(true)
+        if top == view.top { Shift::Kept } else { Shift::Moved { from: view.top } }
+    }
+
+    /// 先頭の行を `from` から今の行に変えた大きさ `client` の一覧で、画素を動かす行の所と動かす量。動く行が一度に見える行より多ければ `None` (全体を描き直す)。
+    ///
+    /// # 契約
+    /// - 後: 行の所は見出しの下の全体、量は行の高さの整数倍 @test(only_a_short_move_shifts_the_rows)
+    #[must_use]
+    pub fn shifted(&self, client: Size<u32>, from: u32) -> Option<(Area, i64)> {
+        let view = self.view(client.height);
+        let rows = i64::from(from).saturating_sub(i64::from(view.top));
+        if rows.unsigned_abs() >= u64::from(view.page) {
+            return None;
+        }
+        let part = Area { left: 0, top: i64::from(self.rows_top()), right: i64::from(client.width), bottom: i64::from(client.height) };
+        Some((part, rows.saturating_mul(i64::from(self.line))))
     }
 }
 

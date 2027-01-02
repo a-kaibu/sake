@@ -251,7 +251,7 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
         LVM_SETEXTENDEDLISTVIEWSTYLE => images::set_extended(ctx, hwnd, ExChange { mask: wparam.0, value: lparam.0 }),
         LVM_GETEXTENDEDLISTVIEWSTYLE => Ok(Reply::Return(state_of(ctx.dll_mut(), hwnd)?.extended.flags)),
         LVM_DELETEITEM => delete(ctx, hwnd, wparam.0),
-        LVM_DELETEALLITEMS => seq::answering(ctx, vec![then(hwnd, Act::DeleteAll)], TRUE),
+        LVM_DELETEALLITEMS => seq::answering(ctx, bars::clearing_steps(hwnd), TRUE),
         _ if application(message.0) => fallback(ctx, (hwnd, message, wparam, lparam)),
         number => queried(ctx, hwnd, query::Query { message: number, wparam: wparam.0, lparam: lparam.0 }),
     }

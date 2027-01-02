@@ -70,8 +70,12 @@ proptest! {
     }
 }
 
-#[test]
-fn bars_give_their_room_back() {
-    let full = super::unbarred(sake_geom::Size { width: 223, height: 79 }, 0x0030_0000);
-    assert_eq!((full.width, full.height), (240, 96));
+proptest! {
+    #[test]
+    fn bars_give_their_room_back(width in 0u32..1000, height in 0u32..1000, vertical: bool, horizontal: bool) {
+        let style = if vertical { 0x0020_0000 } else { 0 } | if horizontal { 0x0010_0000 } else { 0 };
+        let full = super::unbarred(sake_geom::Size { width, height }, style);
+        prop_assert_eq!(full.width, width.saturating_add(if vertical { 17 } else { 0 }));
+        prop_assert_eq!(full.height, height.saturating_add(if horizontal { 17 } else { 0 }));
+    }
 }

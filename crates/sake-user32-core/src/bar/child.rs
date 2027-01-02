@@ -2,7 +2,7 @@
 
 use sake_raster::gdi::region::Area;
 
-use super::{ARROW, ARROWS, Extent, Fill, Inks, SM_CXVSCROLL, TRACK, bordered_fills, lying_placed, placed_fills};
+use super::{ARROW, ARROWS, Extent, Fill, Inks, SM_CXVSCROLL, TRACK, bordered_fills, lying_placed, placed_fills, within_border};
 use crate::scroll::{Memory, Range, Ranges};
 use crate::styles::{WS_BORDER, WS_HSCROLL, WS_VSCROLL};
 
@@ -14,8 +14,7 @@ use crate::styles::{WS_BORDER, WS_HSCROLL, WS_VSCROLL};
 #[must_use]
 fn cornered_fills(whole: Area, across: Option<(Extent, u32)>, down: (Extent, u32), inks: Inks) -> Option<Vec<Fill>> {
     let mut fills = bordered_fills(whole, None, inks)?;
-    let inside = Area { left: whole.left.saturating_add(1), top: whole.top.saturating_add(1), right: whole.right.saturating_sub(1), bottom: whole.bottom.saturating_sub(1) };
-    fills.extend(inner_bars(inside, across, down, inks)?);
+    fills.extend(inner_bars(within_border(whole), across, down, inks)?);
     Some(fills)
 }
 

@@ -16,7 +16,6 @@ use super::notice::{HDN_ITEMCHANGED, Note};
 use super::rows::{Column, Row};
 use super::{Change, FOCUSED, Plan, SELECTED, Target, Wanted as Wish, edits, protocol, set_state};
 use crate::cases::User32Case;
-use crate::scroll::Side;
 
 /// 親の答えを待って進める段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -106,7 +105,9 @@ pub enum Act {
     /// 項目を足した後の LVN_INSERTITEM。
     Inserted(u32),
     /// 中身に合わせてスクロールバーの範囲を置く。
-    Bars(Side),
+    Bars,
+    /// 枠が変わった後のクライアントに合わせて、見出し (ハンドル) を置き直す。
+    Relay(u32),
     /// LVN_KEYDOWN の答えを受けた。親が 0 を返せばキーの動きをする。
     Pressed {
         /// 仮想キー。
@@ -258,6 +259,6 @@ pub fn advance(table: Table<'_>, act: Act, answer: u32) -> Option<Result<Vec<Tod
             let Some(plans) = keys::follow(&states(rows), follow, single) else { return Some(Err(Stuck::State("移る先の項目が無い"))) };
             starts(plans)
         }
-        Act::Edit { .. } | Act::Copy { .. } | Act::Pressed { .. } | Act::Show(_) | Act::Press(_) | Act::Typing(_) | Act::Lay(_) | Act::DrawHeader(_) | Act::Bars(_) | Act::Cell { .. } => return None,
+        Act::Edit { .. } | Act::Copy { .. } | Act::Pressed { .. } | Act::Show(_) | Act::Press(_) | Act::Typing(_) | Act::Lay(_) | Act::DrawHeader(_) | Act::Bars | Act::Relay(_) | Act::Cell { .. } => return None,
     }))
 }

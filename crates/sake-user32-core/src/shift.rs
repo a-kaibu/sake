@@ -5,7 +5,7 @@
 //! - 更新の領域の点は、写さず (元にあっても)、書かない (先にあっても)。
 //! - 描き直しの要る所は、元と、部分の長方形をずらして切り抜きに狭めた所のうち、写した画素が入らなかった点。動かす量が 0 なら何も無い。
 
-use sake_num::{Absent, OrAbsent};
+use sake_num::{Absent, Clamped, OrAbsent};
 use sake_geom::Rect;
 use sake_raster::geom::Point;
 use sake_raster::gdi::region::{Area, Mode, Region, combine_scanline};
@@ -69,6 +69,17 @@ pub fn scrolled(visible: &Region, part: Option<Area>, clip: Option<Area>, by: Po
     let touched = combine_scanline(source.areas(), moved.areas(), Mode::Or);
     let changed = combine_scanline(touched.areas(), copy.areas(), Mode::Diff);
     Scrolled { copy, changed }
+}
+
+/// 画面の座標の `client` の中の、クライアントの座標の所 `part` を画面の座標にする。
+///
+/// # 契約
+/// - 後: 左上を足した長方形 @test(a_part_moves_with_its_client)
+#[must_use]
+pub fn part_on_screen(client: Rect<i32>, part: Area) -> Rect<i32> {
+    let across = |x: i64| client.left.saturating_add(i32::clamped(x));
+    let down = |y: i64| client.top.saturating_add(i32::clamped(y));
+    Rect { left: across(part.left), top: down(part.top), right: across(part.right), bottom: down(part.bottom) }
 }
 
 /// 32 ビットの画素の面の幅 (画素)。
