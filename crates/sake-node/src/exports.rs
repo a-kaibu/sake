@@ -45,6 +45,7 @@ mod measured;
 mod saving;
 use saving::Beside;
 mod tracing;
+mod driven;
 mod program;
 mod unix;
 mod mounting;
@@ -86,6 +87,10 @@ thread_local! {
     static TRACE: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     /// 次の sake_record か sake_replay を計測するか (sake_metered が置く)。
     static METER: Cell<tracing::Metering> = const { Cell::new(tracing::Metering::Off) };
+    /// 次の実行の入力の台本 (sake_script が置く)。空なら台本は無い。
+    static SCRIPT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// 次の実行の時計を仮想にするか (sake_virtual_clock が置く)。
+    static VIRTUAL_CLOCK: Cell<bool> = const { Cell::new(false) };
     /// 次の sake_run_profiled で引数を記録する API の型と、一つの API ごとの回数 (sake_capture が置く)。
     static CAPTURE: RefCell<(Vec<u8>, u32)> = const { RefCell::new((Vec::new(), 0)) };
 }

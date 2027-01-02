@@ -1,5 +1,6 @@
 //! 実行と計測の窓口。
 
+use super::driven::driven;
 use super::program::{applied, placed, refused};
 use super::*;
 
@@ -79,7 +80,8 @@ pub(super) fn metered<X: Executor, R>(executor: X, every: Option<NonZeroU64>, ru
 fn execute(translate: u32, step_limit: u64, speakers: u32, bench: u32, code_page: u32, record: Record) -> u32 {
     MEMORY_CALLS.with(|calls| calls.set(0));
     HELPER_CALLS.with(|calls| calls.set(0));
-    let mut host = if bench != 0 { JsHost::with_bench() } else { JsHost::default() };
+    let host = settled(driven(bench).map_err(refused));
+    let Some(mut host) = host else { return u32::MAX };
     let chosen = options(step_limit, speakers, code_page).and_then(|options| Ok((options, target(translate)?)));
     let Some((options, profile)) = settled(chosen) else { return u32::MAX };
     let translator = profile.map(translator).transpose();

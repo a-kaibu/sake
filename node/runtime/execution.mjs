@@ -117,12 +117,15 @@ export class Execution extends Jit {
   // 実行ファイル `exe` を実行する。`translate` なら翻訳したブロックを V8 で動かす (`baseline` なら最適化の段へ
   // 上げず、全てのブロックを baseline で訳す。演算の import と受け口を試すため)。
   // `codepage` は ANSI コードページの番号 (932 か 1252)。
-  // `bench` なら、ゲストの標準出力の BENCH-WAIT の行に答えてクリックする (sake::host::bench)。
+  // `bench` なら、ゲストの標準出力の BENCH-WAIT の行に答えてクリックする (sake::host::bench)。`script` は時刻を決めた入力の台本
+  // (sake の記録の input の行) で、`virtualClock` なら時刻は 0 から、した仕事と眠りでだけ進む。
   // `record` なら、プロファイラーの記録 ("sake-prof 2" の形の文字列) を結果の `record` に返す。`every` は
   // ゲストの呼び出しの連なりの標本の間隔 (命令の数。0n なら取らない)。`args` (`モジュール!名前` を `,` で
   // 区切った型) に合う API は、一つにつき `argsLimit` 回まで引数と戻り値も記録する。
-  run(exe, { translate = true, baseline = false, stepLimit = 1_000_000_000n, speakers = "virtual", codepage = 932, bench = false, record = false, every = 10_000n, args = "", argsLimit = 16, given } = {}) {
+  run(exe, { translate = true, baseline = false, stepLimit = 1_000_000_000n, speakers = "virtual", codepage = 932, bench = false, record = false, every = 10_000n, args = "", argsLimit = 16, given, script, virtualClock = false } = {}) {
     if (given !== undefined) this.give(given);
+    if (script !== undefined) this.bytes(this.exports.sake_script(script.length), script.length).set(script);
+    if (virtualClock) this.exports.sake_virtual_clock();
     if (record) {
       const patterns = new TextEncoder().encode(args);
       this.bytes(this.exports.sake_capture(patterns.length, argsLimit), patterns.length).set(patterns);
