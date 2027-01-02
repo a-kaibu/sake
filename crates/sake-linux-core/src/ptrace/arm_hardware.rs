@@ -232,14 +232,28 @@ impl ArmHardware {
     /// - 後: 向きの合う有効な監視点の選んだバイトと重なれば、その一番下の番地 @test(sake-linux-core ptrace::arm_hardware::tests::accesses_hit_the_selected_bytes)
     #[must_use]
     pub fn watched(&self, touch: Touch, span: Span) -> Option<u64> {
-        self.watches.iter().flatten().filter(|point| point.enabled && point.watches.sees(touch)).filter_map(|point| first_selected(*point, Bank::Watch, span)).min()
+        let mut lowest: Option<u64> = None;
+        for point in self.watches.iter().flatten() {
+            if point.enabled && point.watches.sees(touch) && let Some(at) = first_selected(*point, Bank::Watch, span) {
+                lowest = Some(lowest.map_or(at, |other| other.min(at)));
+            }
+        }
+        lowest
     }
 }
 
 /// `span` の中の、`point` の選んだ一番下のバイトの番地。
 fn first_selected(point: Point, bank: Bank, span: Span) -> Option<u64> {
-    let chosen = (0..8_u8).filter(|byte| 1_u8.checked_shl(u32::from(*byte)).is_some_and(|bit| point.selected & bit != 0));
-    chosen.map(|byte| point.aligned(bank).saturating_add(u64::from(byte))).find(|address| *address >= span.at && *address < span.at.saturating_add(span.length))
+    let mut address = point.aligned(bank);
+    let mut rest = point.selected;
+    while rest != 0 {
+        if rest & 1 != 0 && address >= span.at && address < span.at.saturating_add(span.length) {
+            return Some(address);
+        }
+        address = address.saturating_add(1);
+        rest >>= 1;
+    }
+    None
 }
 
 #[cfg(test)]

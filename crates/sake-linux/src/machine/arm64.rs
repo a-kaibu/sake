@@ -171,15 +171,8 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
             } else {
                 executor.advance(cpu, memory, budget).map_err(Broken::Executor)?
             };
-            let why = match exit {
-                // (当たりの停止は、処理を待つ。監視点の当たりはメモリの失敗の形で出る)
-                _ if hit.is_some() => Why::Trap,
-                // (一命令を終えた停止も、失敗と同じく処理してから戻る)
-                Exit::Budget if stepping => Why::Trap,
-                Exit::Budget => Why::Budget,
-                Exit::Fault(_) => Why::Fault,
-                Exit::Gate(_) | Exit::Trap(_) | Exit::SupervisorCall(_) | Exit::Counter(_) | Exit::InvalidateCode(_) => Why::Trap,
-            };
+            // (当たりの停止は、処理を待つ。監視点の当たりはメモリの失敗の形で出る)
+            let why = if hit.is_some() { Why::Trap } else { why_ran(&exit, stepping) };
             Ok(Ran { exit, why, steps })
         })?;
         host.ran(Work::steps(ran.steps));
@@ -261,5 +254,16 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
     fn returned(state: &mut State) {
         // 戻る命令 (ERET) が、排他の印を消す。
         state.cpu.reservation = None;
+    }
+}
+
+/// 実行器の止まった理由の、スレッドの区切り。
+const fn why_ran(exit: &Exit, stepping: bool) -> Why {
+    match exit {
+        // (一命令を終えた停止も、失敗と同じく処理してから戻る)
+        Exit::Budget if stepping => Why::Trap,
+        Exit::Budget => Why::Budget,
+        Exit::Fault(_) => Why::Fault,
+        Exit::Gate(_) | Exit::Trap(_) | Exit::SupervisorCall(_) | Exit::Counter(_) | Exit::InvalidateCode(_) => Why::Trap,
     }
 }
