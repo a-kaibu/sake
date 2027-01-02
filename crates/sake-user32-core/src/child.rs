@@ -1,7 +1,9 @@
 //! 子のウィンドウの置き方と、親への知らせの語。
 
+pub mod parent;
 #[cfg(kani)]
 mod proofs;
+pub mod showing;
 #[cfg(test)]
 mod tests;
 
