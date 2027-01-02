@@ -8,7 +8,13 @@ use crate::lower::code::Cell;
 /// - 後: 非正規化数でない値は変わらない @test(flushing_keeps_normal_words)
 #[flux_rs::spec(fn(Vec<Cell>[@n]) -> Vec<Cell>)]
 pub(in crate::lower) fn operands(cells: Vec<Cell>) -> Vec<Cell> {
-    cells.into_iter().map(|cell| cell.as_real().filter(|value| value.is_subnormal()).map_or(cell, |value| Cell::real(0.0_f32.copysign(value)))).collect()
+    cells
+        .into_iter()
+        .map(|cell| match cell.as_real() {
+            Some(value) if value.is_subnormal() => Cell::real(0.0_f32.copysign(value)),
+            Some(_) | None => cell,
+        })
+        .collect()
 }
 
 /// 小数の値を一つにまとめた式の値。全部が定数なら畳まれ、0 と非正規化数は正の 0 になる。定数でない成分があれば、ビットを残す。
