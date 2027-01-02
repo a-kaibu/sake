@@ -1,0 +1,9 @@
+allocator 1
+version 5026.60
+tag public.filename-extension
+conforms UTTypeConformsTo
+description UTTypeDescription
+entitlements entitlements-dict
+zone 1 1 1 1
+clock 1 1
+dictionary value 1

@@ -13,3 +13,4 @@ pub mod path;
 pub mod preferences;
 pub mod search;
 pub mod string;
+pub mod time;
