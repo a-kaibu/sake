@@ -99,7 +99,8 @@ void entry(void) {
     for (i = 0; i < 7; i++) {
         value("flags", depths[i]);
         newline();
-        written("depth", filled(depths[i], 2, 2));
+        /* 8 ビットの帯は、色表に無い色を足さずに空の並びを書く。 */
+        written("depth", depths[i] == 0x09u ? ImageList_Create(CX, CY, depths[i], 2, 2) : filled(depths[i], 2, 2));
     }
     list = ImageList_Create(CX, CY, 0x20u, 2, 1);
     {

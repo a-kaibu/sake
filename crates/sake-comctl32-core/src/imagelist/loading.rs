@@ -183,7 +183,7 @@ fn striped(wanted: Wanted, bitmap: u32, shape: Shape) -> Result<Step<Loader, Sta
     let masked = wanted.color != CLR_NONE;
     let mut script = Script::default();
     strips(&mut script, grain, masked, size, capacity.saturating_add(SPARE));
-    let list = List { size, count: 0, capacity, grow, grain, background: CLR_NONE, image: Hgdi(0), mask: masked.then_some(Hgdi(0)), untouched: true, overlays: BTreeMap::new(), blend: None };
+    let list = List { flags: None, size, count: 0, capacity, grow, grain, background: CLR_NONE, image: Hgdi(0), mask: masked.then_some(Hgdi(0)), untouched: true, overlays: BTreeMap::new(), blend: None };
     Ok(Step::Ask(Loader::Ink(script.run("ImageList_LoadImage")), Stage::Striped(wanted, bitmap, Box::new(list))))
 }
 

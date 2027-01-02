@@ -68,6 +68,15 @@ pub const fn shape_of(flags: u32) -> Option<(Grain, bool)> {
     Some((grain, flags & ILC_MASK != 0))
 }
 
+/// 作った並びが覚える印 `flags`。色の形を指さない印は 4 ビット (ILC_COLOR4) になる (Windows 実機 guest/imagewrite.golden)。
+///
+/// # 契約
+/// - 後: 色の形が 0 なら 4 を足し、他はそのまま @test(sake::guests imagewrite::the_default_host_matches_windows)
+#[must_use]
+pub const fn stored_flags(flags: u32) -> u32 {
+    if colour_bits(flags) == 0 { flags | 4 } else { flags }
+}
+
 /// 形 `grain` で画像 `cells` 枚の枠のある色の帯と、`masked` ならマスクの帯を作る手順。
 pub fn strips(script: &mut Script, grain: Grain, masked: bool, size: [u32; 2], cells: u32) -> Strips {
     let (width, height) = expanse(size.into(), cells);
@@ -224,7 +233,7 @@ impl Begin for Create {
         let Capacity { initial: capacity, grow } = capacities(Capacity { initial: initial.0, grow: grow.0 });
         let mut script = Script::default();
         strips(&mut script, grain, masked, size, capacity.saturating_add(SPARE));
-        let list = List { size, count: 0, capacity, grow, grain, background: CLR_NONE, image: Hgdi(0), mask: masked.then_some(Hgdi(0)), untouched: grain != Grain::Screen, overlays: BTreeMap::new(), blend: None };
+        let list = List { flags: Some(stored_flags(flags.0)), size, count: 0, capacity, grow, grain, background: CLR_NONE, image: Hgdi(0), mask: masked.then_some(Hgdi(0)), untouched: grain != Grain::Screen, overlays: BTreeMap::new(), blend: None };
         Ok(Step::Ask(script.run("ImageList_Create"), Next::Created(Box::new(list))))
     }
 }

@@ -119,5 +119,5 @@ impl World {
 
 /// 画像 `count` 枚の、16 の大きさで背景の色の無い、帯を持つ並び。
 pub fn listed(count: u32, grain: Grain, mask: bool) -> List {
-    List { size: [16, 16], count, capacity: count.saturating_add(2), grow: 3, grain, background: CLR_NONE, image: Hgdi(1), mask: mask.then_some(Hgdi(2)), untouched: false, overlays: BTreeMap::new(), blend: None }
+    List { flags: Some(0x21), size: [16, 16], count, capacity: count.saturating_add(2), grow: 3, grain, background: CLR_NONE, image: Hgdi(1), mask: mask.then_some(Hgdi(2)), untouched: false, overlays: BTreeMap::new(), blend: None }
 }

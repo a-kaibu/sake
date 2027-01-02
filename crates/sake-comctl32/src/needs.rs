@@ -232,6 +232,15 @@ pub(super) fn strip_size(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bit
     draw::strip_size(&ctx.on::<Gdi>(), api, bitmap)
 }
 
+/// [`draw::strip_palette`] を頼む。
+///
+/// # 契約
+/// - 拒む: ビットマップでないハンドルは `End`
+/// - 後: 色表のバイト @test(sake::guests imagewrite::the_default_host_matches_windows)
+pub(super) fn strip_palette(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bitmap: Hgdi) -> Result<Vec<u8>, End> {
+    draw::strip_palette(&ctx.on::<Gdi>(), api, bitmap)
+}
+
 /// [`draw::strip_depth`] を頼む。
 ///
 /// # 契約

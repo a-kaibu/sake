@@ -29,7 +29,7 @@ use sake_raster::geom::Size;
 use crate::windowed::Pane;
 use crate::mapping::Mapped as _;
 pub use self::pixel::draw_bitmap;
-pub use self::strip::{Copied, Grain, Place, Share, Side, Stamp, copied_bitmap, edit_strip, holds_color, make_strip, mix_strip, stamp_strip, strip_depth, strip_pixels, strip_size, tint_strip};
+pub use self::strip::{Copied, Grain, Place, Share, Side, Stamp, copied_bitmap, edit_strip, holds_color, make_strip, mix_strip, stamp_strip, strip_depth, strip_palette, strip_pixels, strip_size, tint_strip};
 pub use self::rect::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
 
 use crate::colorref::ColorRef;

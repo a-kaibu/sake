@@ -18,7 +18,7 @@ const OUT: u32 = 0x1000;
 
 fn list() -> impl Strategy<Value = List> {
     ((1..64_u32, 1..64_u32), 0..40_u32, any::<u32>(), proptest::option::of(1..100_u32)).prop_map(|((width, height), count, background, mask)| List {
-        size: [width, height],
+        flags: None, size: [width, height],
         count,
         capacity: count,
         grow: 4,
