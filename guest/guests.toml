@@ -1262,6 +1262,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipapa"
+about = "GDI+ の GdipAddPathString の揃え"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -20930,3 +20936,10 @@ codepage = 1252
 name = "d3d9line"
 about = "Direct3D 9 の点と線の画素のゲスト (`guest/d3d9line.c`)。"
 golden = true
+
+[[guest]]
+name = "wicencidx"
+about = "WriteSource のパレットの形式の源"
+golden = true
+exit = 42
+codepage = 1252
