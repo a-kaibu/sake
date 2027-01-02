@@ -20,8 +20,8 @@ const FIRST_HANDLE: u32 = 0xF000_0000;
 /// 作ったブロック。
 #[derive(Clone, Debug, Save)]
 pub struct Block {
-    handle: u32,
-    records: Vec<Record>,
+    pub(super) handle: u32,
+    pub(super) records: Vec<Record>,
 }
 
 /// テクスチャを置くのに呼ぶもの (呼ぶ順)。
