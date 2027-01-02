@@ -85,7 +85,7 @@ static void locales(void) {
         "en-Latn-GB", "en-Latn", "zh-Hant-TW", "zh-Hans-CN", "zh-Hans-HK", "sr-Cyrl-ME", "sr-RS", "sr-ME", "az-AZ",
         "de-ZZ_phoneb", "ja-JP_radstr", "zh-CN_stroke", "en_", "-en", "en--US", "en-US-x", "en-001", "es-419", "en-150",
         "iv", "und", "x-y", "i", "abc", "en.US", "en US", "en*", " en", "en\t", "en-GB-oed", "qps-ploc",
-        "en-US-u-co-phonebk", "aaaaaaaaa", "ja-abcdefghij", "en-U", "en-USA", "en-US-US", "fil", "fil-PH", "haw",
+        "en--GB", "zh--TW", "en-Latn-GB-x", "en-GB-Latn", "ja-Latn-US", "en-US!", "english-US", "en-US-u-co-phonebk", "aaaaaaaaa", "ja-abcdefghij", "en-U", "en-USA", "en-US-US", "fil", "fil-PH", "haw",
     };
     DWORD i;
     DWORD count = sizeof(names) / sizeof(names[0]);
@@ -203,6 +203,10 @@ static void queries(void) {
     shutdown_set(3, 0x500u, 0);
     shutdown_set(4, 0x280u, 2);
     shutdown_set(5, 0x3FFu, 0xFFFFFFFFu);
+    shutdown_set(6, 0x1000u, 0);
+    shutdown_set(7, 0x10000u, 1);
+    shutdown_set(8, 0xFFFFFFFFu, 0);
+    shutdown_set(9, 0x280u, 0);
     got = GetProcessShutdownParameters(NULL, &flags);
     head("null", 0, (DWORD)got);
     field("flags", flags);
