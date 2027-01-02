@@ -110,7 +110,7 @@ static void mark(HDC dc, HBRUSH ground, UINT state, int width, int height) {
 
 void entry(void) {
     static const UINT STATES[] = {0, 1, 2, 4};
-    static const UINT MORE[] = {0x100, 0x400, 0x101, 0x401, 0x201, 0x1001, 0x4001, 0x8001};
+    static const UINT MORE[] = {0x100, 0x200, 0x400, 0x1000, 0x2000, 0x4000, 0x8000};
     static const int SIZES[][2] = {{13, 9}, {9, 13}, {16, 12}, {0, 0}, {-3, 4}};
     HDC screen, dc;
     HBRUSH ground;
@@ -140,8 +140,10 @@ void entry(void) {
             put("\r\n");
         }
     }
-    for (i = 0; i < 8; i++) {
-        one(dc, ground, 2, MORE[i], 1, 13, 13);
+    for (i = 0; i < 4; i++) {
+        for (j = 0; j < 7; j++) {
+            one(dc, ground, 2, STATES[i] | MORE[j], 1, 13, 13);
+        }
     }
     for (i = 0; i < 4; i++) {
         colored(dc, ground, STATES[i]);
