@@ -73,6 +73,13 @@ pub(super) fn machine_extension(bytes: &[u8]) -> bool {
     matches!(opcode.copied().take(3).collect::<Vec<_>>()[..], [0x0F, 0x01, 0xC0..=0xFF] | [0x0F, 0x78 | 0x79, ..])
 }
 
+/// 定義されていない表を指す VEX の命令のうち、15 バイトの上限に届きうるもの (接頭辞が 5 つ以上)。定義の無い表の命令の長さは
+/// CPU ごとに違い (手元の Intel は表の番号の下の 2 ビットが 3 なら即値を数えて #GP)、#UD か #GP かが決まらない。
+pub(super) fn reserved_vex_at_limit(bytes: &[u8]) -> bool {
+    let prefixes = bytes.iter().take_while(|byte| matches!(byte, 0x26 | 0x2E | 0x36 | 0x3E | 0x40..=0x4F | 0x64..=0x67 | 0xF0 | 0xF2 | 0xF3)).count();
+    prefixes >= 5 && matches!(bytes.get(prefixes..), Some([0xC4, map, ..]) if !(1..=3).contains(&(map & 0x1F)))
+}
+
 /// セグメントの接頭辞の付いた、0F 00 か 0F 01 のメモリの形か。#GP を肩代わりする Linux の接頭辞の扱いは版で替わり、
 /// 7.0 は CS の接頭辞でカーネルから戻らなくなる (CVE-2026-99186) ので、実 CPU では動かさない。
 pub(super) fn segment_prefixed_system(bytes: &[u8]) -> bool {

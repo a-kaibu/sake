@@ -1,5 +1,6 @@
-//! BMI1・BMI2・LZCNT・POPCNT の実行。
+//! BMI1・BMI2・LZCNT・POPCNT・CRC32 の実行。
 
+use sake_cpu::alu::low32;
 use sake_isa::{Addr64, Bus, Operands};
 
 use super::{Ctx, Done, Exit};
@@ -32,6 +33,11 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             Bmi::Shrx { count } => (bmi::shift_right(width, Operands { a: value, b: other(self, count) }), None),
             Bmi::Sarx { count } => (bmi::shift_arithmetic(width, Operands { a: value, b: other(self, count) }), None),
             Bmi::Rorx { count } => (bmi::rotate_right(width, value, count), None),
+            // CRC32 の結果は、読む幅に依らず 32 ビット。
+            Bmi::Crc32 => {
+                let crc = bmi::crc32c(width, low32(self.old.reg(dst)), value);
+                return self.put(Width::W32, Place::Reg(low(dst)), u64::from(crc));
+            }
             Bmi::Mulx { low: second } => {
                 let (high, bottom) = bmi::multiply(width, Operands { a: other(self, Reg::Rdx), b: value });
                 // 同じレジスタなら、後に書く上が残る。
