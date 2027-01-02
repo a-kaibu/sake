@@ -1,4 +1,6 @@
 use crate::held::Backing;
+use proptest::prelude::*;
+use sake_vector::real::Real;
 use crate::lists::{List, Lists};
 use crate::References;
 use crate::cases::E_INVALIDARG;
@@ -70,6 +72,10 @@ impl Surfaces for World {
 
     fn source(&mut self, _device: u32) -> Result<Option<Id>, NotDevice> {
         Ok(Some(self.source))
+    }
+
+    fn original(&self, _at: u32) -> Option<super::Original> {
+        None
     }
 
     fn bitmap_at(&self, at: u32) -> Option<Backing<Shared>> {
@@ -158,4 +164,21 @@ fn a_context_is_made_on_a_surface() {
     assert_eq!((made.maker, made.dots, made.shown.map(|(_, options)| options)), (None, [DPI; 2], Some(TARGET)));
     let other = CreateSurfaceTarget::start(surfacing(&mut world, &mut memory), (ComObject(1), ComObject(5), Va::new(0x100), Va::new(0x180)));
     assert!(other.is_err());
+}
+
+proptest! {
+    /// 記述の判断を、欄ごとに並べた表と比べる。
+    #[test]
+    fn sharing_descriptions_are_judged(code in prop::sample::select(vec![0_u32, 87, 28]), alpha in 0..4_u32, across in prop::sample::select(vec![0.0_f32, 192.0]), down in prop::sample::select(vec![0.0_f32, 96.0])) {
+        let answer = super::wished(Format { code: 87, alpha: 1 }, super::Described { format: sake_vector::form::Requested { code, alpha }, across: across.to_bits(), down: down.to_bits() });
+        let expected = match (code, alpha, across > 0.0, down > 0.0) {
+            (28, ..) => Some(super::Wish::Turned(Refused::Argument)),
+            (_, 2, ..) => Some(super::Wish::Turned(Refused::PixelFormat)),
+            (_, 3, ..) => None,
+            (_, _, false, false) => Some(super::Wish::Dots(None)),
+            (_, _, true, true) => Some(super::Wish::Dots(Some([Real::of(across), Real::of(down)]))),
+            _ => Some(super::Wish::Turned(Refused::Argument)),
+        };
+        prop_assert_eq!(answer, expected);
+    }
 }

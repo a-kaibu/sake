@@ -606,3 +606,8 @@
 ## Direct3D 7 の HAL の装置の、座標の変換と光 (guest/d3d7halxf.golden、CI の Windows Server 2025)
 
 - HAL の装置は、変換する頂点 (D3DFVF_XYZ) の三角形・線・点を、CI の Windows と同じに描く。33 回の描画の約 3,090 画素のうち 3 画素だけ違う (交わる線、テクスチャの三角形、頂点のフォグの各 1 画素。丸めの境目)。違う場所と両方の値は guest/d3d7halxf.apart に固定し、値が変わる・増える・無くなると試験が落ちる (こた 2027-01-02 がこの 3 画素に限って認めた)。
+
+## Clear の知らない旗 (guest/d3d7draw.golden・ddzdraw.golden・d3d6odd.golden、CI の Windows Server 2025)
+
+- IDirect3DDevice7::Clear と IDirect3DViewport3::Clear2 は、TARGET (1)・ZBUFFER (2)・STENCIL (4) のどれも無ければ E_INVALIDARG で、ほかの桁は無視する。深度の面が無いのに 2 か 4 があれば D3DERR_ZBUFFER_NOTPRESENT、ステンシルの無い面に 4 があれば D3DERR_STENCILBUFFER_NOTPRESENT で、描画先も塗らない。
+- IDirect3DViewport の Clear は 1 と 2 だけを見る。どちらも無ければ E_INVALIDARG。深度の面が無い時、2 だけなら DD_OK で何も塗らず、2 と知らない桁 (4 を含む) の組は E_INVALIDARG。

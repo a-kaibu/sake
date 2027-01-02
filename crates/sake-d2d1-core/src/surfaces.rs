@@ -22,12 +22,14 @@ use crate::{Refused, made::S_OK};
 
 mod making;
 mod retargeting;
+mod sharing;
 mod straight;
 #[cfg(test)]
 mod tests;
 
 pub use making::{CreateBitmapFromSurface, CreateOwnBitmap, GetSurface};
 pub use retargeting::SetTarget;
+pub use sharing::{CreateSharedBitmap, Described, Original, Wish, wished};
 pub use straight::{CreateContextAlone, CreateSurfaceTarget};
 
 
@@ -46,6 +48,8 @@ pub trait Surfaces: Targets + Factories + Lists + References {
     fn source(&mut self, device: u32) -> Result<Option<Id>, NotDevice>;
     /// ビットマップ `at`。ビットマップでなければ `None`。
     fn bitmap_at(&self, at: u32) -> Option<Backing<Shared>>;
+    /// 面を持たないビットマップ `at` の値。
+    fn original(&self, at: u32) -> Option<Original>;
 }
 
 /// 面の方法の借りる状態。
@@ -87,6 +91,15 @@ pub struct Straight {
 /// ホストへの頼み。答えの無い頼みの答えは [`Replied::Word`] の 0。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Wanting {
+    /// ビットマップ `data` と画素を分け合うビットマップを、物 `maker` と同じ装置に作る。
+    Share {
+        /// 物。
+        maker: u32,
+        /// 元のビットマップ。
+        data: u32,
+        /// 横と縦の一インチの点の数。
+        dots: [Real; 2],
+    },
     /// IDXGISurface `surface` の資源を調べる。`source` は装置の元の Direct3D 11 の装置。
     Find {
         /// IDXGISurface。
@@ -167,6 +180,13 @@ impl Ask for Wanting {
 /// 頼みの後の続き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Surfaced {
+    /// 分け合う面の資源を調べている。
+    Sharing {
+        /// 描画先。
+        this: u32,
+        /// 出力先。
+        out: u32,
+    },
     /// 面の資源を調べた後。
     Finding {
         /// 描画先。

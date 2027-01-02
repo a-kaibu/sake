@@ -22,6 +22,7 @@ use sake_winapi::word::{FALSE, TRUE};
 
 use crate::border::Border;
 use crate::cases::User32Case;
+use crate::childframe;
 use crate::mapping::wide_difference;
 use crate::paints::{Paint, Paints};
 use crate::stray::{Strays, missing};
@@ -270,7 +271,14 @@ pub fn get_update_rect(mut view: View<'_>, (hwnd, rect, erase): (Hwnd, Va, Bool3
     if erase.0 != 0 {
         return Err(refused(User32Case::UpdateRectErase));
     }
-    let bounds = view.paints.get(hwnd).ok_or(Halt::Broken(broken("ウィンドウが無い")))?.update.bounds();
+    let paint = view.paints.get(hwnd).ok_or(Halt::Broken(broken("ウィンドウが無い")))?;
+    let (mut bounds, pending) = (paint.update.bounds(), paint.border == Border::Unpainted);
+    let window = view.windows.get(&hwnd).ok_or(Halt::Broken(broken("ウィンドウが無い")))?;
+    if pending && childframe::barred_window(window) {
+        let (width, height) = window.client().size();
+        let size = Size { width, height };
+        bounds = bounds.map(|bounds| childframe::with_bars(bounds, window.style, size));
+    }
     if rect.get() != 0 {
         let sides = update_sides(bounds).ok_or(Halt::Broken(broken("更新の領域の座標")))?;
         let bytes: Vec<u8> = sides.iter().flat_map(|side| side.to_le_bytes()).collect();

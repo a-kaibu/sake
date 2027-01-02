@@ -63,7 +63,7 @@ impl Operation for SetTarget {
             Surfaced::Settled { this, image } if image != 0 && retained(&mut surfacing, image) => Ok(Step::Ask(Wanting::Retain(image), Surfaced::Retained { this, image })),
             Surfaced::Settled { this, image } | Surfaced::Retained { this, image } => swap(&mut surfacing, this, image),
             Surfaced::Released => done(0),
-            Surfaced::Finding { .. } | Surfaced::Owning { .. } | Surfaced::Writing { .. } | Surfaced::Sourcing { .. } | Surfaced::Opening { .. } => Err(refused(D2d1Case::NotObject)),
+            Surfaced::Sharing { .. } | Surfaced::Finding { .. } | Surfaced::Owning { .. } | Surfaced::Writing { .. } | Surfaced::Sourcing { .. } | Surfaced::Opening { .. } => Err(refused(D2d1Case::NotObject)),
         }
     }
 }

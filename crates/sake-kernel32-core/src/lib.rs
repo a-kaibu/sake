@@ -32,6 +32,7 @@ pub mod dep;
 pub mod files;
 pub mod geo;
 pub mod package;
+pub mod power;
 pub mod region;
 pub mod handles;
 pub mod interlocked;

@@ -13,7 +13,7 @@ use crate::ir::{Effect, EffectId, Float, Input, LazyOp, NoVector, Span, State, U
 
 use crate::smt::float_code;
 
-use super::{Action, Entry, Isa, LazyFlags, Operands, Read, Seen, Statepoint, Word};
+use super::{Action, Entry, Isa, LazyFlags, Operands, Read, Seen, Statepoint, Wide, Word, Written};
 
 /// 32 ビットの x86。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,6 +100,29 @@ impl Action for Effect {
             Effect::Load { width, addr } => Some(Read { addr, bytes: width.bytes() }),
             // 広い読み出しは除かない (欄の読み出しが続く)。
             Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Mxcsr | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) => None,
+        }
+    }
+
+    fn written(self) -> Option<Written> {
+        match self {
+            Effect::Store { width, addr, value } => Some(Written { addr, bytes: width.bytes(), lanes: [value, Value(0), Value(0), Value(0)] }),
+            Effect::StoreWide { addr, chunk } => {
+                let mut lanes = [Value(0); 4];
+                for (slot, value) in lanes.iter_mut().zip(chunk.lanes()) {
+                    *slot = *value;
+                }
+                Some(Written { addr, bytes: chunk.span().bytes(), lanes })
+            }
+            // x87 の命令の書き込みは、書く値が命令の計算の後で決まるので転送に使えない。
+            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Mxcsr | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) => None,
+        }
+    }
+
+    fn wide_read(self) -> Option<Wide> {
+        match self {
+            Effect::LoadWide { addr, span } => Some(Wide::Load { addr, bytes: span.bytes() }),
+            Effect::LoadLane { of, lane } => Some(Wide::Lane { of, lane }),
+            Effect::Load { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Mxcsr | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) => None,
         }
     }
 

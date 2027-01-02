@@ -1,7 +1,9 @@
 //! 画素シェーダー (ps_1_x) の実行する形。版の語の読み取りと受ける形の検査は装置の側が持ち、ここは解いた命令を一画素ずつ計算する。
 
+mod held;
 mod machine;
 
+pub(super) use self::held::Held;
 use self::machine::Machine;
 
 mod code;
@@ -184,20 +186,12 @@ impl PixelProgram {
         !self.fetches.iter().chain(&self.later.fetches).any(|fetch| matches!(*fetch, Fetch::Dependent { stage: read, .. } if read == stage))
     }
 
-    /// 頂点の色 `colors`、定数 `constants`、段の値 `inputs` の画素の色。
+    /// 頂点の色 `colors`、定数 `held`、段の値 `inputs` の画素の色。
     ///
     /// # 契約
     /// - 後: 命令を順に計算した r0 を 0 から 1 で止めた値。texkill の捨てる画素は `None` @test(sake::guests d3d8ps::the_default_host_matches_windows) @test(sake::guests d3d8psco::the_default_host_matches_windows)
-    pub(super) fn run(&self, colors: [Rgba; 2], constants: &[Rgba; CONSTANTS], inputs: &impl Inputs) -> Option<Shade> {
-        let mut held = *constants;
-        for (index, value) in &self.defined {
-            if let Some(slot) = held.get_mut(*index) {
-                *slot = *value;
-            }
-        }
-        // 定数は -1 から 1 で読む。一時の値は止めない。
-        let held = held.map(|constant| constant.map(|part| part.clamp(-1.0, 1.0)));
-        let mut machine = Machine { temps: [[0.0; 4]; TEMPS], textures: [[0.0; 4]; SAMPLERS], colors, constants: &held, depth: None };
+    pub(super) fn run(&self, colors: [Rgba; 2], Held(held): &Held, inputs: &impl Inputs) -> Option<Shade> {
+        let mut machine = Machine { temps: [[0.0; 4]; TEMPS], textures: [[0.0; 4]; SAMPLERS], colors, constants: held, depth: None };
         if !machine.phase(0, &self.fetches, &self.steps, inputs) || !machine.phase(1, &self.later.fetches, &self.later.steps, inputs) {
             return None;
         }

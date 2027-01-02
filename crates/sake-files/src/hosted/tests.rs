@@ -48,3 +48,23 @@ fn a_guest_sends_a_host_more_than_the_budget() {
     }
     assert!(got == sent);
 }
+
+proptest::proptest! {
+    #![proptest_config(proptest::test_runner::Config::with_cases(32))]
+
+    // `O_ASYNC` のソケットの持ち主には、ホストの送った内容があるときだけ、読める知らせが届く。読んで待つ間に止める
+    // ソケットは流れのソケットで、知らせを送れるのはソケットだけ。
+    #[test]
+    fn a_host_sending_alerts_the_owner(data in proptest::collection::vec(proptest::prelude::any::<u8>(), 0..64)) {
+        let (mut files, listener, fd) = connected();
+        let socket = files.host_accept(&listener).unwrap().unwrap();
+        files.set_status(fd, Status::ASYNC).unwrap();
+        files.set_owner_of_signals(fd, crate::Aim::Process(2), 0).unwrap();
+        let (read, _) = files.pipe().unwrap();
+        proptest::prop_assert!(files.signals_socket(fd) && !files.signals_socket(read));
+        proptest::prop_assert!(files.hushing_reader(fd).is_some() && files.hushing_reader(read).is_none());
+        files.host_send(&socket, &data).unwrap();
+        let alerted = files.take_raised().iter().any(|raised| matches!(raised.signal, crate::Raise::Ready { ready: crate::Waking::Input, .. }));
+        proptest::prop_assert_eq!(alerted, !data.is_empty());
+    }
+}

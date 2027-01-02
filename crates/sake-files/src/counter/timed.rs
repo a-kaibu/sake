@@ -1,5 +1,7 @@
 //! 時刻の口の操作。
 
+use core::cell::LazyCell;
+
 use super::{Alarm, Arming, Counter, Moment, Remaining, Timeline};
 use crate::interest::Side;
 use crate::store::Store;
@@ -47,11 +49,13 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 後: 時刻の過ぎた口は読める @test(descriptor_timers_match_linux)
-    pub fn pass_alarms(&mut self, now: Moment) -> bool {
+    /// - 後: 時刻の口が無ければ、時計を読まない @test(a_clock_is_read_only_for_timer_descriptors)
+    pub fn pass_alarms<F: FnOnce() -> Moment>(&mut self, clock: F) -> bool {
+        let now = LazyCell::new(clock);
         let mut passed = Vec::new();
         for (id, counter) in &mut self.table.counters {
             if let Counter::Alarm(alarm) = counter
-                && alarm.pass(now)
+                && alarm.pass(*now)
             {
                 passed.push(*id);
             }
@@ -67,12 +71,14 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 後: 掛かっている口が無ければ `None` @test(descriptor_timers_match_linux)
+    /// - 後: 時刻の口が無ければ、時計を読まない @test(a_clock_is_read_only_for_timer_descriptors)
     #[must_use]
-    pub fn next_alarm(&self, now: Moment) -> Option<u64> {
+    pub fn next_alarm<F: FnOnce() -> Moment>(&self, clock: F) -> Option<u64> {
+        let now = LazyCell::new(clock);
         let mut next: Option<u64> = None;
         for counter in self.table.counters.values() {
             if let Counter::Alarm(alarm) = counter
-                && let Some(at) = alarm.deadline(now)
+                && let Some(at) = alarm.deadline(*now)
             {
                 next = match next {
                     Some(earlier) if earlier <= at => Some(earlier),

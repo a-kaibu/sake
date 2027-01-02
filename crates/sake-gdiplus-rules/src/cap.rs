@@ -11,7 +11,9 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::Point;
 use crate::path::Path;
-use sake_vector::real::Real;
+use sake_vector::real::{Lowered, Real, Single};
+
+use crate::arithmetic::Arithmetic;
 use crate::status::Status;
 
 /// 0 とみなす大きさの境 (2^-23)。
@@ -145,16 +147,16 @@ pub struct Cap {
 ///
 /// # 契約
 /// - 後: `closed` なら終わりの点から始めの点への辺も数え、横の幅が 2^-23 より小さい辺は数えない。軸の下で交わる辺が無ければ -0 @test(sake::guests gdipcap::the_default_host_matches_windows)
-fn depth(points: &[Point], closed: bool) -> Real {
+fn depth<SingleNumber: Single>(points: &[Point], closed: bool) -> Real {
     let mut lowest = Real::ZERO;
     let (Some(first), Some(last)) = (points.first(), points.last()) else { return lowest.minus() };
     let mut before = if closed { *last } else { *first };
     for now in points {
-        let (across, up) = (before.x - now.x, before.y - now.y);
+        let (across, up) = ((SingleNumber::of(before.x) - SingleNumber::of(now.x)).real(), (SingleNumber::of(before.y) - SingleNumber::of(now.y)).real());
         if !across.abs().below(SMALL) {
-            let part = now.x.minus() / across;
-            if !part.below(SMALL.minus()) && !SMALL.below(part - Real::ONE) {
-                let at = up * part + now.y;
+            let part = (SingleNumber::of(now.x.minus()) / SingleNumber::of(across)).real();
+            if !part.below(SMALL.minus()) && !SMALL.below((SingleNumber::of(part) - SingleNumber::of(Real::ONE)).real()) {
+                let at = (SingleNumber::of(up) * SingleNumber::of(part) + SingleNumber::of(now.y)).real();
                 if at.below(lowest) {
                     lowest = at;
                 }
@@ -165,18 +167,26 @@ fn depth(points: &[Point], closed: bool) -> Real {
     lowest.minus()
 }
 
+/// 丸めの向き `arithmetic` の [`depth`]。
+fn length(points: &[Point], closed: bool, arithmetic: Arithmetic) -> Real {
+    match arithmetic {
+        Arithmetic::Nearest => depth::<Real>(points, closed),
+        Arithmetic::Lowered => depth::<Lowered>(points, closed),
+    }
+}
+
 /// 塗りの道 `fill` と線の道 `stroke` から端を作れるか。
 ///
 /// # 契約
 /// - 拒む: 塗りの道が一点か二点なら InvalidParameter、三点以上で塗りの長さが 2^-23 より小さければ NotImplemented、線の道が一点なら InvalidParameter (この順に確かめる)
 /// - 後: 他は Ok。点の無い道は無いのと同じ @test(sake::guests gdipcap::the_default_host_matches_windows)
-pub fn fits(fill: &Path, stroke: &Path) -> Result<(), Status> {
+pub fn fits(fill: &Path, stroke: &Path, arithmetic: Arithmetic) -> Result<(), Status> {
     let points = fill.points();
     match points.len() {
         0 => {}
         1 | 2 => return Err(Status::InvalidParameter),
         _ => {
-            if depth(&points, fill.is_closed()).below(SMALL) {
+            if length(&points, fill.is_closed(), arithmetic).below(SMALL) {
                 return Err(Status::NotImplemented);
             }
         }
@@ -205,28 +215,37 @@ impl Arrow {
     ///
     /// # 契約
     /// - 後: 幅が 0 なら 0、他は高さを幅で割った数 @test(sake::guests gdipcap::the_default_host_matches_windows)
-    fn inset(self) -> Real {
-        if self.width.equals(Real::ZERO) { Real::ZERO } else { self.height / self.width }
+    fn inset(self, arithmetic: Arithmetic) -> Real {
+        if self.width.equals(Real::ZERO) { Real::ZERO } else { arithmetic.quotient(self.height, self.width) }
+    }
+
+    /// 塗る矢じりの閉じた道の長さ ([`depth`]) を数 `SingleNumber` で出す。
+    fn reach<SingleNumber: Single>(self) -> Real {
+        let bottom = self.height.minus();
+        let half = |width: Real| (SingleNumber::of(width) * SingleNumber::of(Real::HALF)).real();
+        let corners = [
+            Point { x: half(self.width), y: bottom },
+            Point { x: Real::ZERO, y: Real::ZERO },
+            Point { x: half(self.width.minus()), y: bottom },
+            Point { x: Real::ZERO, y: (SingleNumber::of(self.middle) - SingleNumber::of(self.height)).real() },
+        ];
+        let [right, tip, left, _] = corners;
+        if self.middle.equals(Real::ZERO) { depth::<SingleNumber>(&[right, tip, left], true) } else { depth::<SingleNumber>(&corners, true) }
     }
 
     /// 塗る形が端として成り立つか。
     ///
     /// # 契約
     /// - 後: 塗らない矢じりは真。塗る矢じりは、右の角・先・左の角と、切れ込みが 0 でなければ底の中央を結ぶ閉じた道の長さ ([`depth`]) が 2^-23 より小さくなければ真 @test(the_arrow_copies_match_the_windows_grid)
-    fn stands(self) -> bool {
+    fn stands(self, arithmetic: Arithmetic) -> bool {
         if self.filled == 0 {
             return true;
         }
-        let bottom = self.height.minus();
-        let corners = [
-            Point { x: self.width * Real::HALF, y: bottom },
-            Point { x: Real::ZERO, y: Real::ZERO },
-            Point { x: self.width.minus() * Real::HALF, y: bottom },
-            Point { x: Real::ZERO, y: self.middle - self.height },
-        ];
-        let [right, tip, left, _] = corners;
-        let length = if self.middle.equals(Real::ZERO) { depth(&[right, tip, left], true) } else { depth(&corners, true) };
-        !length.below(SMALL)
+        let reach = match arithmetic {
+            Arithmetic::Nearest => self.reach::<Real>(),
+            Arithmetic::Lowered => self.reach::<Lowered>(),
+        };
+        !reach.below(SMALL)
     }
 }
 
@@ -246,9 +265,9 @@ impl Cap {
     /// # 契約
     /// - 後: [`Cap::reshape`] の底と、[`Cap::plain`] の倍率・つなぎ・線の端 @test(sake::guests gdipcap::the_default_host_matches_windows)
     #[must_use]
-    pub fn arrow(arrow: Arrow) -> Cap {
+    pub fn arrow(arrow: Arrow, arithmetic: Arithmetic) -> Cap {
         let mut cap = Cap::plain(0, Real::ZERO);
-        cap.reshape(arrow);
+        cap.reshape(arrow, arithmetic);
         cap
     }
 
@@ -256,9 +275,9 @@ impl Cap {
     ///
     /// # 契約
     /// - 後: 底の端は LineCapTriangle、底の引っ込みは [`Arrow::inset`] になり、倍率・つなぎ・線の端は変わらない @test(sake::guests gdipcap::the_default_host_matches_windows)
-    pub fn reshape(&mut self, arrow: Arrow) {
+    pub fn reshape(&mut self, arrow: Arrow, arithmetic: Arithmetic) {
         self.base = LineCap::Triangle;
-        self.inset = arrow.inset();
+        self.inset = arrow.inset(arithmetic);
         self.shape = Shape::Arrow(arrow);
     }
 
@@ -268,12 +287,12 @@ impl Cap {
     /// - 拒む: 塗る形の成り立たない矢じり ([`Arrow::stands`]) は `None`
     /// - 後: 道から作った端は同じ端。矢じりは、底の端と底の引っ込みを矢じりのものに戻した端 @test(sake::guests gdipcap::the_default_host_matches_windows)
     #[must_use]
-    pub fn copied(mut self) -> Option<Cap> {
+    pub fn copied(mut self, arithmetic: Arithmetic) -> Option<Cap> {
         if let Shape::Arrow(arrow) = self.shape {
-            if !arrow.stands() {
+            if !arrow.stands(arithmetic) {
                 return None;
             }
-            self.reshape(arrow);
+            self.reshape(arrow, arithmetic);
         }
         Some(self)
     }

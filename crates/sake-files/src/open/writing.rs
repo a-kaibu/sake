@@ -68,6 +68,7 @@ impl<S: Store> Files<S> {
                 // (何も送らなければ、相手は起きない)
                 if !data.is_empty() {
                     self.table.stir_peer(id, READABLE_NOW);
+                    self.table.alert_peer(id, crate::terminal::Waking::Input);
                 }
             }
             Target::Socket(_) => return Err(self.outside(Refusal::NotConnected)),

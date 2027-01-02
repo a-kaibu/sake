@@ -3,7 +3,7 @@
 mod notices;
 mod open;
 use self::notices::announce;
-pub(super) use self::notices::serve;
+pub(super) use self::notices::{callback_args, perform, serve};
 use sake_winmm_core::wave::control::{BreakLoop, Close, Pause, Playing, Reset, Restart};
 use sake_winmm_core::wave::headers::{UnprepareHeader, Write, wave_out_prepare_header};
 use sake_winmm_core::wave::open::WaveOutOpen;

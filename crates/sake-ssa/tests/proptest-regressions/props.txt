@@ -6,3 +6,4 @@
 # everyone who runs the test benefits from these saved cases.
 cc ba7892ae7569822f2ee213a87ca201bb657b9372a67090a2b00bcaf58ac415b8 # shrinks to op = LazyOp { kind: Add, width: W8, keeps_carry: false }, code = 19, a = 0, b = 0, prior = 0
 cc 1b8492bf04b06d5d56177142b35110b7dc08b29f48b0842dbf1f656d6c009f38 # shrinks to seed = 10202689956873869200
+cc 9417a516b6a84c8c5799ac9a1273cc8da44e06e7cd3274896d0fe462479303dd # shrinks to plan = (Stack, 4222831728323075586, 1), junk = 0

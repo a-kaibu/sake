@@ -102,7 +102,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 // (読めた後の ECONNRESET は、次の読みに残る)
                 Err(sake_files::Failure::Refused(Refusal::WouldBlock | Refusal::ConnectionReset)) if done > 0 => return Ok((done, Carried::default())),
                 Err(sake_files::Failure::Refused(Refusal::WouldBlock)) if nonblocking => return Err(Errno::Again.into()),
-                Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => return Err(self.blocked(fd, 0)?),
+                Err(sake_files::Failure::Refused(Refusal::WouldBlock)) => return Err(self.blocked_receiving(fd, 0)?),
                 Err(sake_files::Failure::Refused(Refusal::ConnectionReset)) => {
                     self.disk.files.read(fd, &mut page).map_err(failure)?;
                     return Err(state("切られたソケットから読めた").into());
