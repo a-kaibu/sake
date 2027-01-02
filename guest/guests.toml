@@ -16908,8 +16908,23 @@ name = "x64power"
 about = "power を x64 で動かすゲスト (`guest/x64power.c`)。"
 golden = true
 exit = 42
-machine = "x64"
 codepage = 1252
+machine = "x64"
+
+[[guest]]
+name = "dwmget"
+about = "dwmapi の枠と合成の関数を読むゲスト (`guest/dwmget.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dwmget"
+about = "dwmget を x64 で動かすゲスト (`guest/x64dwmget.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "appask"

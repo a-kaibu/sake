@@ -267,7 +267,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/lpix.c"),
     include_str!("../../../../guest/x64draw.c"),
     include_str!("../../../../guest/dpisys.c"),
-    include_str!("../../../../guest/dwmattr.c"),
+    include_str!("../../../../guest/dwmattr.c"), include_str!("../../../../guest/dwmget.c"),
     include_str!("../../../../guest/dwmonitor.c"),
     include_str!("../../../../guest/dwfmtwide.c"),
     include_str!("../../../../guest/dwlayoutwide.c"),
