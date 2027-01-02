@@ -6,6 +6,7 @@ mod follow;
 mod links;
 pub use follow::Links;
 
+use crate::Kind;
 use crate::tree::mounts::Spot;
 use crate::{Answer, Case, Failure, Files, Manner, Refusal};
 use crate::descriptors::Unnamed;
@@ -140,10 +141,21 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, Path, u16) -> Result<(), Failure>)]
     pub fn may(&mut self, path: Path<'_>, want: u16) -> Answer<()> {
         match self.existing(path, Links::Follow) {
-            Ok(spot) => self.tree.permit(spot.node, self.own, want),
+            Ok(spot) => self.may_through(spot, want),
             Err(Failure::Unnamed(what)) => self.permit_unnamed(what, want),
             Err(other) => Err(other),
         }
+    }
+
+    /// `spot` を通った繋ぎの旗も合わせて、`want` の全てをしてよいか。
+    fn may_through(&self, spot: Spot, want: u16) -> Answer<()> {
+        let flags = self.tree.mounts.flags(spot.mount);
+        let kind = self.tree.kind(spot.node)?;
+        if want & SEARCH != 0 && kind == Kind::File && flags.noexec {
+            return Err(Refusal::Denied.into());
+        }
+        self.tree.permit(spot.node, self.own, want)?;
+        if want & WRITE != 0 && matches!(kind, Kind::File | Kind::Directory | Kind::Link) { self.tree.writable(spot.mount) } else { Ok(()) }
     }
 
     /// 名前のものの示すもの。`stat` と違い、`/proc/<番号>/fd` のリンクの指すパイプや外の口も示す。
@@ -230,6 +242,7 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, &Reached, u16) -> Result<(), Failure>)]
     pub(crate) fn change_mode(&mut self, reached: &Reached, mode: u16) -> Answer<()> {
         let id = reached.node;
+        self.tree.writable(reached.mount)?;
         if self.immutable(id)? {
             return Err(Refusal::NotPermitted.into());
         }

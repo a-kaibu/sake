@@ -198,6 +198,7 @@ impl<S: Store> Files<S> {
     pub fn set_attribute(&mut self, of: &Carrier, name: &[u8], value: &[u8], placing: Placing) -> Answer<()> {
         let Carrier(reached) = of;
         let id = reached.node;
+        self.tree.writable(reached.mount)?;
         if self.immutable(id)? {
             return Err(Refusal::NotPermitted.into());
         }
@@ -261,6 +262,7 @@ impl<S: Store> Files<S> {
     pub fn remove_attribute(&mut self, of: &Carrier, name: &[u8]) -> Answer<()> {
         let Carrier(reached) = of;
         let id = reached.node;
+        self.tree.writable(reached.mount)?;
         if self.immutable(id)? {
             return Err(Refusal::NotPermitted.into());
         }

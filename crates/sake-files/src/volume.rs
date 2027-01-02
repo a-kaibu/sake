@@ -1,5 +1,6 @@
 //! 繋がっている所ごとの大きさ (`statfs`)。
 
+use crate::MountFlags;
 use crate::Links;
 use crate::Case;
 use crate::store::{PAGE, Store};
@@ -37,6 +38,8 @@ pub enum Mounted {
 pub struct Counts {
     /// 所。
     pub mounted: Mounted,
+    /// 通った繋ぎの旗。
+    pub flags: MountFlags,
     /// 全ての塊の数。
     pub blocks: u64,
     /// 空いた塊の数。
@@ -72,8 +75,8 @@ impl<S: Store> Files<S> {
     /// - 後: `/proc` は全て 0、他は置き場所の大きさと残り @test(files_match_linux)
     /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ
     pub fn volume(&mut self, path: Path<'_>) -> Answer<Counts> {
-        let id = self.existing(path, Links::Follow)?.node;
-        self.counted(id)
+        let spot = self.existing(path, Links::Follow)?;
+        Ok(Counts { flags: self.tree.mounts.flags(spot.mount), ..self.counted(spot.node)? })
     }
 
     /// 記述子の指すものの置かれている所の大きさ。
@@ -86,16 +89,20 @@ impl<S: Store> Files<S> {
         if let Target::Outside(_) = target {
             return Err(Failure::Unmeasured(Case::Outside));
         }
-        self.volume_of(target)
+        let counts = self.volume_of(target)?;
+        Ok(match target {
+            Target::Node(node) | Target::Fifo { node, .. } | Target::Terminal { node, .. } => Counts { flags: self.tree.mounts.flags(self.tree.mounts.opened_at(self.table.description_id(fd)?, node).mount), ..counts },
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Listener(_) => counts,
+        })
     }
 
     /// 開いたものの指す先 `target` のある所の大きさ。外の口はパイプの所。
     pub(crate) fn volume_of(&self, target: Target) -> Answer<Counts> {
         match target {
             Target::Node(id) | Target::Fifo { node: id, .. } | Target::Terminal { node: id, .. } => self.counted(id),
-            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Outside(_) => Ok(Counts { mounted: Mounted::Pipes, blocks: 0, free: 0, files: 0, free_files: 0 }),
-            Target::Socket(_) | Target::Inet(_) | Target::Route(_) => Ok(Counts { mounted: Mounted::Sockets, blocks: 0, free: 0, files: 0, free_files: 0 }),
-            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Listener(_) => Ok(Counts { mounted: Mounted::Anonymous, blocks: 0, free: 0, files: 0, free_files: 0 }),
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Outside(_) => Ok(Counts { mounted: Mounted::Pipes, blocks: 0, free: 0, files: 0, free_files: 0, flags: MountFlags::default() }),
+            Target::Socket(_) | Target::Inet(_) | Target::Route(_) => Ok(Counts { mounted: Mounted::Sockets, blocks: 0, free: 0, files: 0, free_files: 0, flags: MountFlags::default() }),
+            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Listener(_) => Ok(Counts { mounted: Mounted::Anonymous, blocks: 0, free: 0, files: 0, free_files: 0, flags: MountFlags::default() }),
         }
     }
 
@@ -128,6 +135,6 @@ impl<S: Store> Files<S> {
             Mounted::Processes | Mounted::Pipes | Mounted::Sockets | Mounted::Anonymous | Mounted::Namespaces | Mounted::System => 0,
             Mounted::Root | Mounted::Devices | Mounted::Shared | Mounted::Temporary(_) => self.tree.count(),
         };
-        Ok(Counts { mounted, blocks, free, files: blocks, free_files: blocks.saturating_sub(used) })
+        Ok(Counts { mounted, blocks, free, files: blocks, free_files: blocks.saturating_sub(used), flags: MountFlags::default() })
     }
 }

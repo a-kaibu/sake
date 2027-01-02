@@ -92,6 +92,40 @@ pub struct Volume {
     pub files: u64,
     /// 後いくつ持てるか。
     pub free_files: u64,
+    /// 通った繋ぎの設定。
+    pub settings: Settings,
+}
+
+/// 繋ぎごとの設定。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Settings {
+    /// `MS_RDONLY`。
+    pub read_only: bool,
+    /// `MS_NOSUID`。
+    pub nosuid: bool,
+    /// `MS_NODEV`。
+    pub nodev: bool,
+    /// `MS_NOEXEC`。
+    pub noexec: bool,
+}
+
+impl Settings {
+    /// `f_flags` の旗 (`ST_RDONLY`・`ST_NOSUID`・`ST_NODEV`・`ST_NOEXEC`)。
+    const fn flags(self) -> u64 {
+        (if self.read_only { 1 } else { 0 }) | (if self.nosuid { 2 } else { 0 }) | (if self.nodev { 4 } else { 0 }) | (if self.noexec { 8 } else { 0 })
+    }
+
+    /// `/proc/<番号>/mounts` と `mountinfo` の、繋ぎごとの設定の欄。
+    pub(crate) fn options(self) -> String {
+        let mut options = String::from(if self.read_only { "ro" } else { "rw" });
+        for (set, name) in [(self.nosuid, ",nosuid"), (self.nodev, ",nodev"), (self.noexec, ",noexec")] {
+            if set {
+                options.push_str(name);
+            }
+        }
+        options.push_str(",relatime");
+        options
+    }
 }
 
 /// 構造体の並び。
@@ -127,10 +161,10 @@ impl Record {
 ///
 /// 欄に収まらなければ [`Errno::Overflow`]。
 pub fn record(volume: Volume, record: Record) -> Result<Vec<u8>, Errno> {
-    let Volume { mount, blocks, free, files, free_files } = volume;
+    let Volume { mount, blocks, free, files, free_files, settings } = volume;
     // (空きはどの利用者にも同じ。f_fsid は二つの 32 ビットの語)
     let counts = [blocks, free, free, files, free_files];
-    let tail = [NAME_LIMIT, BLOCK, mount.flags()];
+    let tail = [NAME_LIMIT, BLOCK, mount.flags() | settings.flags()];
     let (word, count) = match record {
         Record::Narrow => (4, 4),
         Record::Wide => (4, 8),
