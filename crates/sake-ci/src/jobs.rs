@@ -189,7 +189,7 @@ pub fn plan(change: Option<&Change>, selected: &Selected, ci: &str) -> BTreeMap<
     wanted.insert("oracle", oracle);
     let mut plan: BTreeMap<&'static str, String> = wanted.into_iter().map(|(name, on)| (name, (on || everything || edited.contains(name)).to_string())).collect();
     let count = match selected.tests {
-        Choice::All => ALL_TESTS * selected.reach.tests_per_job(),
+        Choice::All => ALL_TESTS.saturating_mul(selected.reach.tests_per_job()),
         Choice::Some(count) => count,
     };
     plan.insert("test-shares", shares(count, selected.reach.tests_per_job()));
