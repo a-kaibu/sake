@@ -9,6 +9,7 @@
 mod proofs;
 #[cfg(test)]
 mod tests;
+pub mod wide;
 
 use kome::ThreadId;
 use sake_core::end::{Broken, Case};
@@ -230,6 +231,14 @@ fn fitted_name(name: &[u8], room: usize) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
+/// 登録した形式 `format` の名前。登録した形式の番号でなければ ERROR_INVALID_PARAMETER、登録していなければ ERROR_INVALID_HANDLE で 0 の答え。
+fn registered(atoms: &Atoms, format: u32) -> Result<&[u8], Answer> {
+    if format < FIRST_REGISTERED {
+        return Err(Answer::fail(WinError::INVALID_PARAMETER, 0));
+    }
+    atoms.name_of(format).ok_or(Answer::fail(WinError::INVALID_HANDLE, 0))
+}
+
 /// `GetClipboardFormatNameA`。
 ///
 /// # Errors
@@ -239,10 +248,10 @@ fn fitted_name(name: &[u8], room: usize) -> Option<Vec<u8>> {
 /// # 契約
 /// - 後: 登録した形式でない番号は ERROR_INVALID_PARAMETER、登録していない番号は ERROR_INVALID_HANDLE、2 より小さい大きさは ERROR_INSUFFICIENT_BUFFER で 0 (何も書かない)。他は登録したときの名前を大きさに収まるだけ 0 を付けて書き、書いた字の数を返す (最後のエラーは変えない) @test(a_format_name_is_cut_to_the_buffer) @test(sake::guests clipboard::the_default_host_matches_windows)
 pub fn format_name_a(mut view: NameView<'_>, (format, buffer, size): (ClipboardFormat, Va, DataLength)) -> Result<Answer, Halt> {
-    if format.0 < FIRST_REGISTERED {
-        return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0));
-    }
-    let Some(name) = view.atoms.name_of(format.0) else { return Ok(Answer::fail(WinError::INVALID_HANDLE, 0)) };
+    let name = match registered(view.atoms, format.0) {
+        Ok(name) => name,
+        Err(answer) => return Ok(answer),
+    };
     let room = usize::try_from(size.0.cast_signed()).map_err(|_| Halt::Refused(Case::from(User32Case::BufferNonPositiveCount)))?;
     let Some(bytes) = fitted_name(name, room) else { return Ok(Answer::fail(WinError::INSUFFICIENT_BUFFER, 0)) };
     let written = sake_num::len32(bytes.len().saturating_sub(1)).ok_or(Halt::Broken(Broken::State("形式の名前の長さが 32 ビットを超えた")))?;

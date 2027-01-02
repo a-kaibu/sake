@@ -44,7 +44,7 @@ pub(crate) type Board = core_board::Board<ThreadId, Hwnd>;
 pub type Notice = core_board::Notice<Hwnd>;
 
 /// クリップボードの関数。
-pub static APIS: [Api; 18] = [
+pub static APIS: [Api; 19] = [
     row!(User32, "OpenClipboard", pure(asked::opening) clipask::open),
     row!(User32, "CloseClipboard", step(asked::clip) CloseClipboard),
     row!(User32, "EmptyClipboard", step(asked::clip) EmptyClipboard),
@@ -55,6 +55,7 @@ pub static APIS: [Api; 18] = [
     row!(User32, "EnumClipboardFormats", narrow pure(asked::board) clipask::enum_formats, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "GetPriorityClipboardFormat", narrow pure(asked::list) clipask::priority_format, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "GetClipboardFormatNameA", narrow pure(asked::names) clipask::format_name_a, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "GetClipboardFormatNameW", pure(asked::names) clipask::wide::format_name_w),
     row!(User32, "GetClipboardSequenceNumber", narrow pure(asked::board) clipask::sequence_number, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "GetClipboardOwner", narrow pure(asked::board) clipask::owner, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "GetOpenClipboardWindow", narrow pure(asked::board) clipask::open_window, crate::frame::FirstUse::UNMEASURED),
