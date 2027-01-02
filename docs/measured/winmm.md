@@ -211,3 +211,18 @@
   同じセッションの GUID のクライアントは値を分け合い、クライアントを全て手放しても残る。
 - IAudioStreamVolume はチャンネルごと。番号の外と、数の違う SetAllVolumes・GetAllVolumes は E_INVALIDARG、NULL は E_POINTER。SetAllVolumes は
   一つでも範囲の外があれば何も変えない。
+
+## PlaySound と sndPlaySound (guest/playsound.golden、CI の Windows Server 2025)
+
+- 一つのプロセスで鳴る音は一つ。次の音が読めたときに前の音が止まる。読めない名前、空の名前 ""、知らないビットの指定は前の音を止めない。
+  NULL の名前は止める。SND_NOSTOP は鳴っていれば何もせず FALSE (NULL の名前でも止めない)。
+- 成功の最後のエラーは、winmm が同じ音を覚えているかで変わる。ファイルが無いときは 2。待たない呼び出しは、ファイルが無くても TRUE。
+- SND_NODEFAULT で無いファイルは FALSE (2)、WAVE でないファイルは FALSE (0)。SND_MEMORY の WAVE でないものは最後のエラーを変えず FALSE。
+  無い資源は 0x716、SND_ALIAS_ID の知らない番号も 0x716。
+- 拡張子の無い名前は、そのままで読めなければ ".wav" を付けて読む。SND_LOOP は SND_ASYNC が無ければ一度だけ鳴らす。
+- 音の割り当て (HKCU\AppEvents\Schemes\Apps\<アプリ>\<別名>\.Current) を替えて測った (ゲストには無い。PR 3909 の CI の記録):
+  - 別名は指定が無いときと SND_ALIAS で引き、ファイルより先。SND_FILENAME は引かない。大文字と小文字は区別しない。相対の名前は今の
+    ディレクトリから。SND_APPLICATION でも .Default の割り当てが使われる。
+  - 値が空の別名は、SND_NODEFAULT なら FALSE (0x57)、でなければ既定の音 (.Default) を鳴らす。読めない音は SND_NODEFAULT が無ければ既定の音で TRUE。
+  - 既定の音も空か無いとき (サウンドの設定「サウンドなし」): 待つ呼び出しは FALSE (2)、待たない呼び出しは TRUE (2)。鳴っている音は止めない。
+- sake のレジストリは HKCU\AppEvents の下を作れないので割り当てが無く、「サウンドなし」と同じに答える。
