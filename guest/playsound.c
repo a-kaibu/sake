@@ -2,6 +2,7 @@
  * winmm の PlaySoundA/W と sndPlaySoundA/W の答え・最後のエラー・戻るまでの時間・鳴っている間の扱いを測るゲスト。
  *
  * 時間は、音の長さ (0.5 秒) を待ったか (400 ms 以上) だけを書く。
+ * 成功した呼び出しの最後のエラーは、winmm が同じ音を覚えているかで変わるので、ファイルが無いことを表す 2 の他は書かない。
  */
 #include "winmm.h"
 #include "out.h"
@@ -35,8 +36,11 @@ IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD ms);
 
 #define MARK 1234u
 #define FRAMES 4000u
+/* 鳴っている間を測る音 (4 秒)。 */
+#define LONG_FRAMES 32000u
 
 static BYTE wave[44 + FRAMES];
+static BYTE longer[44 + LONG_FRAMES];
 
 static void word32(BYTE *to, DWORD value) {
     int i;
@@ -63,6 +67,26 @@ static void build(void) {
     }
 }
 
+/* 長い音の見出しと中身を、短い音から作る。 */
+static void stretch(void) {
+    DWORD i;
+    for (i = 0; i < 44; i++) {
+        longer[i] = wave[i];
+    }
+    word32(longer + 4, 36 + LONG_FRAMES);
+    word32(longer + 40, LONG_FRAMES);
+    for (i = 0; i < LONG_FRAMES; i++) {
+        longer[44 + i] = wave[44 + i % FRAMES];
+    }
+}
+
+static void save_long(const char *name) {
+    DWORD done = 0;
+    HANDLE file = CreateFileA(name, 0x40000000u, 0, NULL, 2, 0x80, NULL);
+    WriteFile(file, longer, sizeof longer, &done, NULL);
+    CloseHandle(file);
+}
+
 static void save(const char *name) {
     DWORD done = 0;
     HANDLE file = CreateFileA(name, 0x40000000u, 0, NULL, 2, 0x80, NULL);
@@ -83,8 +107,10 @@ static void report(BOOL got) {
     DWORD elapsed = GetTickCount() - started;
     put(" result=");
     put_hex((DWORD)got);
-    put(" error=");
-    put_hex(error);
+    if (!got || error == 2) {
+        put(" error=");
+        put_hex(error);
+    }
     put(elapsed >= 400 ? " waited\r\n" : " at-once\r\n");
 }
 
@@ -104,13 +130,19 @@ static void files(const char *label, const char *name, DWORD flags) {
 }
 
 /* 鳴らしている間と、鳴り終わった後の SND_NOSTOP。 */
-static void playing(const char *label, DWORD flags) {
-    CASE(label, PlaySoundA("short.wav", NULL, flags));
-    CASE("  nostop-while", PlaySoundA("short.wav", NULL, SND_FILENAME | SND_ASYNC | SND_NOSTOP));
-    CASE("  nostop-missing-while", PlaySoundA("none.wav", NULL, SND_FILENAME | SND_ASYNC | SND_NOSTOP | SND_NODEFAULT));
-    Sleep(3000);
-    CASE("  nostop-after", PlaySoundA("short.wav", NULL, SND_FILENAME | SND_ASYNC | SND_NOSTOP));
+static void nostop(const char *label) {
+    CASE(label, PlaySoundA("long.wav", NULL, SND_FILENAME | SND_ASYNC | SND_NOSTOP));
+}
+
+/* 鳴らして少し待った後と、`then` の呼び出しの後の SND_NOSTOP。 */
+static void playing(const char *label, DWORD flags, const char *then, DWORD then_flags) {
+    CASE(label, PlaySoundA("long.wav", NULL, flags));
+    Sleep(500);
+    CASE("  then", PlaySoundA(then, NULL, then_flags));
+    Sleep(500);
+    nostop("  nostop");
     quiet();
+    Sleep(500);
 }
 
 static DWORD WINAPI looping(void *unused) {
@@ -127,6 +159,8 @@ void entry(void) {
     DWORD id = 0;
     out = GetStdHandle((DWORD)-11);
     build();
+    stretch();
+    save_long("long.wav");
     save("short.wav");
     save("plain");
     wave[36] = '.';
@@ -184,16 +218,23 @@ void entry(void) {
     CASE("snd-a-memory", sndPlaySoundA((const char *)wave, SND_MEMORY));
     CASE("snd-a-stop", sndPlaySoundA(NULL, 0));
 
-    playing("async-file", SND_FILENAME | SND_ASYNC);
-    playing("loop", SND_FILENAME | SND_ASYNC | SND_LOOP);
+    playing("async-nostop", SND_FILENAME | SND_ASYNC, "long.wav", SND_FILENAME | SND_ASYNC | SND_NOSTOP);
+    playing("async-nostop-missing", SND_FILENAME | SND_ASYNC, "none.wav", SND_FILENAME | SND_ASYNC | SND_NOSTOP | SND_NODEFAULT);
+    playing("async-missing-nodefault", SND_FILENAME | SND_ASYNC, "none.wav", SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
+    playing("async-missing-nodefault-sync", SND_FILENAME | SND_ASYNC, "none.wav", SND_FILENAME | SND_NODEFAULT);
+    playing("async-nodata", SND_FILENAME | SND_ASYNC, "nodata.wav", SND_FILENAME | SND_NODEFAULT);
+    playing("async-unknown-flag", SND_FILENAME | SND_ASYNC, "long.wav", SND_FILENAME | 0x80000000u);
+    playing("async-empty", SND_FILENAME | SND_ASYNC, "", SND_NODEFAULT);
+    playing("async-short-sync", SND_FILENAME | SND_ASYNC, "short.wav", SND_FILENAME);
+    playing("loop", SND_FILENAME | SND_ASYNC | SND_LOOP, "long.wav", SND_FILENAME | SND_ASYNC | SND_NOSTOP);
 
-    CASE("replace-first", PlaySoundA("short.wav", NULL, SND_FILENAME | SND_ASYNC));
-    CASE("replace-second-sync", PlaySoundA("short.wav", NULL, SND_FILENAME));
-    CASE("replace-missing-first", PlaySoundA("short.wav", NULL, SND_FILENAME | SND_ASYNC));
-    CASE("replace-missing-second", PlaySoundA("none.wav", NULL, SND_FILENAME | SND_NODEFAULT | SND_ASYNC));
-    CASE("  nostop-after-missing", PlaySoundA("short.wav", NULL, SND_FILENAME | SND_ASYNC | SND_NOSTOP));
+    CASE("sync-long", PlaySoundA("long.wav", NULL, SND_FILENAME));
+    nostop("  nostop-after-sync");
     quiet();
-    CASE("  nostop-after-stop", PlaySoundA("short.wav", NULL, SND_FILENAME | SND_ASYNC | SND_NOSTOP));
+    Sleep(500);
+    CASE("long-async", PlaySoundA("long.wav", NULL, SND_FILENAME | SND_ASYNC));
+    Sleep(6000);
+    nostop("  nostop-after-end");
     quiet();
 
     thread = CreateThread(NULL, 0, looping, NULL, 0, &id);
@@ -203,6 +244,7 @@ void entry(void) {
 
     DeleteFileA("short.wav");
     DeleteFileA("plain");
+    DeleteFileA("long.wav");
     DeleteFileA("nodata.wav");
     ExitProcess(0);
 }
