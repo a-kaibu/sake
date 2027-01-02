@@ -3,6 +3,7 @@
 use sake_save::Save;
 
 use super::messages::{PSN_APPLIED, PSN_HELP, PSN_APPLY, PSN_KILLACTIVE, PSN_QUERYCANCEL, PSN_RESET, PSN_WIZBACK, PSN_WIZFINISH, PSN_WIZNEXT, PSH_WIZARD};
+use super::modeless::Held;
 use crate::sheet::layout;
 
 /// PROPSHEETHEADERA の、後で使う欄。
@@ -176,6 +177,8 @@ pub struct Open {
     pub asked: bool,
     /// ページのアイコンを並べた画像の並び。シートの WM_DESTROY で壊す。無ければ 0。
     pub images: u32,
+    /// モードレスのシートなら、WM_NCDESTROY で返すブロック。
+    pub modeless: Option<Held>,
 }
 
 impl Open {

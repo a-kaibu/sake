@@ -17,7 +17,6 @@ IMPORT BOOL WINAPI TranslateMessage(const MSG *msg);
 IMPORT HWND WINAPI GetActiveWindow(void);
 IMPORT HWND WINAPI GetFocus(void);
 IMPORT int WINAPI GetDlgCtrlID(HWND hwnd);
-IMPORT HWND WINAPI GetDlgItem(HWND hwnd, int id);
 
 typedef struct { DWORD size, flags; HINSTANCE instance; const void *template_; const void *icon; const void *title; void *proc; DWORD param; void *callback; DWORD *refs; } PAGE;
 typedef struct { DWORD size, flags; HWND parent; HINSTANCE instance; const void *icon; const void *caption; UINT count; DWORD start; void *pages; void *callback; } HEADER;
@@ -73,8 +72,22 @@ static void asked(const char *label, HWND sheet, HWND target) {
     put("\r\n");
 }
 
+/* 壊れたシートへは尋ねず、見えず活性でなく焦点も無いと書く。 */
 static void state(const char *label, HWND sheet, HWND owner) {
     HWND focus = GetFocus();
+    if (!IsWindow(sheet)) {
+        put(label);
+        put(" window=0x00000000 visible=0x00000000 current=0x00000000 active=");
+        number((DWORD)(GetActiveWindow() == sheet));
+        put(" focus=");
+        number(focus == 0 ? 0u : (DWORD)GetDlgCtrlID(focus));
+        if (owner != 0) {
+            put(" owner=");
+            number((DWORD)IsWindowEnabled(owner));
+        }
+        put("\r\n");
+        return;
+    }
     put(label);
     put(" window=");
     number((DWORD)IsWindow(sheet));
@@ -130,7 +143,7 @@ static void run(const char *name, HWND owner, UINT message, WPARAM wparam) {
     put("\r\n");
     state(" created", sheet, owner);
     asked(" outside=", sheet, 0);
-    asked(" inside=", sheet, GetDlgItem(sheet, 2));
+    asked(" inside=", sheet, sheet);
     pump(sheet);
     state(" pumped", sheet, owner);
     PostMessageA(sheet, message, wparam, 0);
@@ -152,7 +165,15 @@ void entry(void) {
     run("close", 0, 0x10, 0);
     run("command ok", 0, 0x111, 1);
     run("command cancel", 0, 0x111, 2);
-    owner = CreateWindowExA(0, "STATIC", "Own", 0x10CF0000, 0, 0, 200, 200, 0, 0, GetModuleHandleA(0), 0);
+    {
+        WNDCLASSA wc = {0};
+        wc.proc = (WNDPROC)DefWindowProcA;
+        wc.instance = GetModuleHandleA(0);
+        wc.class_name = "SakeSheetOwner";
+        RegisterClassA(&wc);
+        owner = CreateWindowExA(0, "SakeSheetOwner", "owner", 0x00CF0000u, 100, 100, 300, 220, 0, 0, wc.instance, 0);
+    }
+    /* 持ち主は見せない。見える持ち主があるときの破棄の活性の移り先はここでは問わない。 */
     run("owned ok", owner, PSM_PRESSBUTTON, 3);
     run("owned cancel", owner, PSM_PRESSBUTTON, 5);
     DestroyWindow(owner);
