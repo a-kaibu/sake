@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 
 use crate::placed::tests::{OWNER, files};
-use crate::{Hosted, Path, Stamp};
+use crate::{Hosted, Links, Path, Stamp};
 
 fn succeeded<T>(answer: crate::Answer<T>) -> Result<T, TestCaseError> {
     answer.map_err(|failure| TestCaseError::fail(format!("{failure:?}")))
@@ -22,8 +22,8 @@ proptest! {
         if allowed {
             let joined = [steps.join("/").as_str(), "/secret"].concat();
             let name = if absolute { format!("/{joined}") } else { joined.trim_start_matches('/').to_owned() };
-            prop_assert!(files.stat(Path::here(name.as_bytes()), true).is_err());
-            let inside = succeeded(files.stat(Path::here(b"/in/here"), true))?;
+            prop_assert!(files.stat(Path::here(name.as_bytes()), Links::Follow).is_err());
+            let inside = succeeded(files.stat(Path::here(b"/in/here"), Links::Follow))?;
             prop_assert_eq!(inside.size, 2);
         }
     }

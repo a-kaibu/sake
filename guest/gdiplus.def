@@ -481,3 +481,4 @@ GdipGetPropertyItem@16
 GdipSetPenMode@8
 GdipGetPenMode@8
 GdipDrawEllipseI@24
+GdipAddPathString@32

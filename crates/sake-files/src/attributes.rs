@@ -4,6 +4,7 @@
 
 mod acl;
 
+use crate::Links;
 use self::acl::AccessList;
 use crate::store::Store;
 use crate::table::Target;
@@ -69,8 +70,8 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 拒む: 無いか、たどれなければ `Refusal`
-    /// - 後: 名前のもの。`follow` でなければ、最後のシンボリックリンクそのもの @test(processes_behave_like_linux)
-    pub fn carrier(&mut self, path: crate::Path<'_>, follow: bool) -> Answer<Carrier> {
+    /// - 後: 名前のもの。`follow` が `Keep` なら、最後のシンボリックリンクそのもの @test(processes_behave_like_linux)
+    pub fn carrier(&mut self, path: crate::Path<'_>, follow: Links) -> Answer<Carrier> {
         self.reach(path, follow).map(Carrier)
     }
 
@@ -90,7 +91,7 @@ impl<S: Store> Files<S> {
     fn keeps_attributes(&self, id: NodeId) -> Answer<bool> {
         Ok(match self.tree.node(id)?.origin {
             Origin::User | Origin::Shared | Origin::Devices => true,
-            Origin::Processes | Origin::Settings | Origin::Descriptors(_) | Origin::Details(_) | Origin::NamespaceLinks | Origin::Namespaces | Origin::Threads | Origin::Thread => false,
+            Origin::Processes | Origin::Settings | Origin::Descriptors(_) | Origin::Details(_) | Origin::NamespaceLinks | Origin::Namespaces | Origin::Threads | Origin::Thread | Origin::System => false,
         })
     }
 

@@ -4,6 +4,7 @@
 mod buffers;
 mod chain;
 mod expect;
+mod guarding;
 mod enter;
 mod perform;
 mod pbuf;

@@ -44,7 +44,7 @@ pub static APIS: [Api; 23] = [
 /// 暗号のサービスの関数が借りるもの。
 fn crypto<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>) -> Crypto<'a> {
     let process = ctx.process();
-    let wide = ctx.view().is_wide();
+    let word = ctx.view().word();
     let (advapi, _, _, env) = ctx.layers();
-    Crypto { guest: Guest::new(env, process), state: &mut advapi.crypt, wide }
+    Crypto { guest: Guest::new(env, process), state: &mut advapi.crypt, word }
 }

@@ -134,7 +134,7 @@ pub struct Painter<'a> {
 const DONE: Result<Answer, Halt> = Ok(Answer::new(0));
 
 /// 番地 `this` の描画先。
-fn target<T: Targets + ?Sized>(targets: &mut T, this: u32) -> Result<&mut Target, D2d1Case> {
+pub(crate) fn target<T: Targets + ?Sized>(targets: &mut T, this: u32) -> Result<&mut Target, D2d1Case> {
     targets.drawn(this).ok_or(D2d1Case::NotObject)
 }
 

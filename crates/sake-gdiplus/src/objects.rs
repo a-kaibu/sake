@@ -49,6 +49,8 @@ pub(super) struct Objects {
     matrices: BTreeMap<u32, Matrix>,
     /// 道。
     paths: BTreeMap<u32, Path>,
+    /// 輪郭を道にしたことのある機械の族の名前。
+    outlined: Vec<Vec<u16>>,
     /// 筆。
     brushes: BTreeMap<u32, Brush>,
     /// 線の端。
@@ -116,6 +118,11 @@ impl Objects {
 
     pub(super) const fn path_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Path>) {
         (&mut self.made, &mut self.paths)
+    }
+
+    /// 文章の輪郭を道へ足す関数の借りる表: 道と並べ方と族。
+    pub(super) const fn string_shelf(&mut self) -> (&mut BTreeMap<u32, Path>, &BTreeMap<u32, Format>, &mut BTreeMap<u32, Family>, &mut Vec<Vec<u16>>) {
+        (&mut self.paths, &self.formats, &mut self.families, &mut self.outlined)
     }
 
     /// 絵の関数が使う表: これまでに渡した物の数、絵の表。

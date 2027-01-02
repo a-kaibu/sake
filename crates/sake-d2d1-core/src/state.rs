@@ -15,6 +15,44 @@ pub const LAST_SMOOTHING: u32 = 1;
 /// 最後の文字の滑らかさ (D2D1_TEXT_ANTIALIAS_MODE_ALIASED)。
 const LAST_TEXT: u32 = 3;
 
+/// 描画の状態の控え: D2D1_DRAWING_STATE_DESCRIPTION の 12 語と、記述 1 の混ぜ方と長さの単位。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Block {
+    /// 記述の語。
+    pub words: [u32; 12],
+    /// 混ぜ方と長さの単位の番号。
+    pub modes: [u32; 2],
+}
+
+impl Block {
+    /// 記述 `words` の控え。混ぜ方と単位は作った直後の値。
+    #[must_use]
+    pub const fn of(words: [u32; 12]) -> Block {
+        Block { words, modes: Modes::PLAIN.numbers() }
+    }
+
+    /// 記述 1 の 14 語。
+    ///
+    /// # 契約
+    /// - 後: 記述の語の後に混ぜ方と単位 @test(sake_d2d1_core::state::tests::a_block_keeps_its_description)
+    #[must_use]
+    pub const fn described(self) -> [u32; 14] {
+        let [a, b, c, d, e, f, g, h, i, j, k, l] = self.words;
+        let [blend, unit] = self.modes;
+        [a, b, c, d, e, f, g, h, i, j, k, l, blend, unit]
+    }
+
+    /// 記述 1 の 14 語の控え。
+    ///
+    /// # 契約
+    /// - 後: [`Block::described`] の逆 @test(sake_d2d1_core::state::tests::a_block_keeps_its_description)
+    #[must_use]
+    pub const fn read(words: [u32; 14]) -> Block {
+        let [a, b, c, d, e, f, g, h, i, j, k, l, blend, unit] = words;
+        Block { words: [a, b, c, d, e, f, g, h, i, j, k, l], modes: [blend, unit] }
+    }
+}
+
 /// 描画の状態 (D2D1_DRAWING_STATE_DESCRIPTION)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct State {

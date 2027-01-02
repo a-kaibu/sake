@@ -4,6 +4,7 @@ use sake_num::low_word;
 
 use super::{LARGEST, MOST_SEGMENTS, PAGE, Segment, Segments};
 use crate::errno::Errno;
+use crate::pidns;
 use crate::userns::View;
 use crate::ipc::record::put;
 use crate::ipc::{Caller, Entry, Layout, Want};
@@ -78,8 +79,9 @@ fn positive(value: u64) -> u32 {
 }
 
 /// 組の様子の構造体。
-fn state(layout: Layout, entry: &Entry<Segment>, reader: View) -> Vec<u8> {
+fn state(layout: Layout, entry: &Entry<Segment>, reader: View, pids: pidns::View<'_>) -> Vec<u8> {
     let Entry { permission, object: segment } = entry;
+    let (maker, last) = (pids.shown(segment.maker).number(), pids.shown(segment.last).number());
     let mut shown = *permission;
     shown.mode |= segment.flags & super::MARKS;
     let mut record = vec![0; size(layout)];
@@ -92,7 +94,7 @@ fn state(layout: Layout, entry: &Entry<Segment>, reader: View) -> Vec<u8> {
             for (at, value) in [20, 24, 28].into_iter().zip(times) {
                 put(to, at, &low_word(value).to_le_bytes());
             }
-            for (at, value) in [(32, segment.maker.into()), (34, segment.last.into()), (36, segment.attached)] {
+            for (at, value) in [(32, maker.into()), (34, last.into()), (36, segment.attached)] {
                 put(to, at, &short(value).to_le_bytes());
             }
         }
@@ -101,7 +103,7 @@ fn state(layout: Layout, entry: &Entry<Segment>, reader: View) -> Vec<u8> {
             for (at, value) in [40, 48, 56].into_iter().zip(times) {
                 put(to, at, &value.to_le_bytes());
             }
-            for (at, value) in [(64, segment.maker), (68, segment.last), (72, low_word(segment.attached))] {
+            for (at, value) in [(64, maker), (68, last), (72, low_word(segment.attached))] {
                 put(to, at, &value.to_le_bytes());
             }
         }
@@ -110,7 +112,7 @@ fn state(layout: Layout, entry: &Entry<Segment>, reader: View) -> Vec<u8> {
             for (at, value) in [56, 64, 72].into_iter().zip(times) {
                 put(to, at, &value.to_le_bytes());
             }
-            for (at, value) in [(80, segment.maker), (84, segment.last)] {
+            for (at, value) in [(80, maker), (84, last)] {
                 put(to, at, &value.to_le_bytes());
             }
             put(to, 88, &segment.attached.to_le_bytes());
@@ -125,7 +127,7 @@ impl Segments {
     /// # 契約
     /// - 拒む: 無ければ EINVAL、`AnyByPlace` の他は読めなければ EACCES
     /// - 後: `Stat` は 0、場所で引けば番号と、構造体 @test(sake-linux-core ipc::shm::control::tests::states_round_trip_through_every_layout)
-    pub fn described(&self, id: u32, command: Command, layout: Layout, caller: Caller, reader: View) -> Result<(u32, Vec<u8>), Errno> {
+    pub fn described(&self, id: u32, command: Command, layout: Layout, caller: Caller, reader: View, pids: pidns::View<'_>) -> Result<(u32, Vec<u8>), Errno> {
         let (answer, entry) = match command {
             Command::Stat => (0, self.table.get(id)?),
             Command::ByPlace | Command::AnyByPlace => self.table.at(id)?,
@@ -134,7 +136,7 @@ impl Segments {
         if command != Command::AnyByPlace {
             entry.permission.check(caller, Want::Read)?;
         }
-        Ok((answer, state(layout, entry, reader)))
+        Ok((answer, state(layout, entry, reader, pids)))
     }
 
     /// `IPC_INFO` の `shminfo` と、答え (使っている一番後ろの場所)。

@@ -1,5 +1,6 @@
 //! `GdipFillEllipse`・`GdipFillEllipseI`。
 
+use sake_geom::FillRule;
 use sake_gdiplus_rules::path::ellipse_points;
 use sake_gdiplus_rules::stroke::figures;
 use sake_save::Save;
@@ -25,7 +26,7 @@ impl Ellipse {
     pub(super) fn run(&self, state: &mut State<'_>) -> Result<Drawn, Halt> {
         shaped(state, (self.graphics, self.brush), |world, dots, smoothing| {
             let nodes = ellipse_points(self.rect).into_iter().enumerate().map(|(index, at)| (device(world, dots, at), if index == 0 { 0 } else { 3 }));
-            figures(&nodes.collect::<Vec<_>>(), true, smoothing)
+            figures(&nodes.collect::<Vec<_>>(), FillRule::Alternate, smoothing)
         })
     }
 }

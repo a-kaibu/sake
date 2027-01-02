@@ -5,7 +5,7 @@
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::uring::{Completion, Expect, Operation, Schedule, Verdict, broken};
+use sake_linux_core::uring::{Completion, Expect, Guard, Guarding, Operation, Schedule, Verdict, Watch, broken};
 use sake_process::abort::Abort;
 
 use super::perform::{Performed, negative};
@@ -24,6 +24,18 @@ pub(super) struct Link {
     pub(super) schedule: Option<Schedule>,
     /// 次は、これが失敗しても行う。
     pub(super) hard: bool,
+    /// 連結の時間切れ。
+    pub(super) guard: Guarding,
+}
+
+impl Link {
+    /// 見張り。
+    const fn watched(&self) -> Option<Guard> {
+        match self.guard {
+            Guarding::Guarded(guard) => Some(guard),
+            Guarding::Bare | Guarding::Stray => None,
+        }
+    }
 }
 
 /// 行っている要求の後ろに残る鎖。
@@ -37,6 +49,8 @@ pub(super) struct Chain {
     silent: bool,
     /// 受け付けたスレッド。
     pub(super) thread: u32,
+    /// 行っている要求の見張り。
+    pub(super) watch: Option<Watch>,
 }
 
 /// 鎖の次にすること。
@@ -102,13 +116,19 @@ const fn tagged(verdict: &Verdict) -> (u64, bool) {
 
 /// 受け付けに失敗した要求のある鎖の、先頭の答えと、後で置く残りの答え。
 pub(super) fn broken_chain(links: &[Link]) -> (Option<Completion>, Vec<Completion>) {
-    let refused: Vec<Option<i32>> = links.iter().map(refusal).collect();
+    // (見張りは、見張る要求の後ろの要求として答える)
+    let mut entries = Vec::with_capacity(links.len());
+    for link in links {
+        entries.push((tagged(&link.verdict).0, refusal(link)));
+        entries.extend(link.watched().map(|guard| (guard.user_data, None)));
+    }
+    let refused: Vec<Option<i32>> = entries.iter().map(|&(_, refused)| refused).collect();
     // (先頭が成功の答えを置かない指定なら、取り消す後ろの答えは置かない)
     let silent = links.first().is_some_and(|head| tagged(&head.verdict).1);
-    let mut answers = Vec::with_capacity(links.len());
-    for (link, result) in links.iter().zip(broken(&refused)) {
+    let mut answers = Vec::with_capacity(entries.len());
+    for ((user_data, _), result) in entries.into_iter().zip(broken(&refused)) {
         let hidden = silent && !answers.is_empty();
-        answers.push(Completion { user_data: tagged(&link.verdict).0, result, flags: 0, chain: None, hidden });
+        answers.push(Completion { user_data, result, flags: 0, chain: None, hidden });
     }
     let mut answers = answers.into_iter();
     (answers.next(), answers.collect())
@@ -141,7 +161,11 @@ impl Instance {
 
     /// 行った要求の答え `result` の分だけ、鎖を進める。
     fn advance(&mut self, chain: Chain, result: i32) {
-        let Chain { rest, expect, hard, silent, thread } = chain;
+        let Chain { rest, expect, hard, silent, thread, watch } = chain;
+        // (見張りの答えは、後ろの要求より先に置く)
+        if let Some(watch) = watch {
+            self.ready.push_back(Step::Post(vec![watch.dismissed()]));
+        }
         if rest.is_empty() {
             return;
         }
@@ -195,7 +219,13 @@ impl Instance {
 
 /// 取り消した要求の答え。`silent` なら置かない。
 fn canceled(links: &[Link], silent: bool) -> Vec<Completion> {
-    links.iter().map(|link| Completion { user_data: tagged(&link.verdict).0, result: negative(Errno::Canceled), flags: 0, chain: None, hidden: silent }).collect()
+    let answer = |user_data| Completion { user_data, result: negative(Errno::Canceled), flags: 0, chain: None, hidden: silent };
+    let mut answers = Vec::with_capacity(links.len());
+    for link in links {
+        answers.push(answer(tagged(&link.verdict).0));
+        answers.extend(link.watched().map(|guard| answer(guard.user_data)));
+    }
+    answers
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
@@ -206,15 +236,17 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: すぐに出た答えと後の答え。後で終わる要求は鎖の番号を持つ @test(uring::rings_link_requests_like_linux)
     pub(super) fn ring_link(&mut self, number: u64, link: Link, rest: Vec<Link>) -> Result<Issued, Failure> {
         let (user_data, quiet) = tagged(&link.verdict);
-        let chain = if rest.is_empty() {
+        let guard = link.watched();
+        let chain = if rest.is_empty() && guard.is_none() {
             None
         } else {
             let expect = self.ring_expect(&link.verdict)?;
             let thread = self.number;
+            let watch = guard.map(|guard| self.ring_watched(guard, user_data));
             let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
             instance.chain_number = instance.chain_number.saturating_add(1);
             let chain = instance.chain_number;
-            instance.chains.insert(chain, Chain { rest, expect, hard: link.hard, silent: quiet, thread });
+            instance.chains.insert(chain, Chain { rest, expect, hard: link.hard, silent: quiet, thread, watch });
             Some(chain)
         };
         let tag = Tag { user_data, quiet, chain };

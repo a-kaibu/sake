@@ -49,3 +49,13 @@ CI の実機では `runModal` がパネルのサービスの起動に失敗し�
 - 辞書の鍵、標準の設定の値、`copy` は書き換えられる文字列の写しを持ち、配列は同じ物を持つ。
 
 止める (測っていない) 形: 1・2・4・8 の他の検索の指定、`NSLiteralSearch` でない検索で結合する文字などを含む文字列、大文字と小文字が一文字どうしで対にならない文字を区別せず探すこと、2^20 を超える長さへの書き換え。
+
+## 定数の文字列と矩形の関数
+
+実機の記録は `guest/mac/golden/appkit-constants.stdout` (kikizake の `mac/objc/appkit-constants.m`)。
+
+- 定数の文字列の中身は名前と同じとは限らない (`NSFontAttributeName` は `NSFont`、`NSWorkspaceRecycleOperation` は `recycle`)。
+- `NSIntersectsRect` はどちらかに面積が無ければ偽。`NSPointInRect` は小さい側の辺を含み、大きい側の辺を含まない。
+- `NSDivideRect` は辺の長さまでを切り取る。負の量はそのまま引く。
+
+この定数で名指しできる窓と文字の知らせは、送る所を測っていないので、通知センターへの登録は止める。

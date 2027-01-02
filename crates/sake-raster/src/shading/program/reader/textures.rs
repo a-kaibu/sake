@@ -1,6 +1,7 @@
 //! テクスチャを読む命令を読む。
 
 use super::*;
+use super::super::super::element::Class;
 use super::super::{Answer, Form, Layout, Gather, Sample, Shift, SizeAsk, TexelLoad};
 
 impl Reader {
@@ -13,13 +14,22 @@ impl Reader {
         Some((view, self.code.form(u32::try_from(view).ok()?)))
     }
 
+    /// 標本する命令の指す資源の口と次元。
+    ///
+    /// # 契約
+    /// - 拒む: 整数の口は番地で読むだけなので `None`
+    /// - 後: 口の番号と宣言の次元 @test(gathered_views_are_not_lines)
+    fn sampled(&self, resource: &Operand) -> Option<(usize, Form)> {
+        self.pictured(resource).filter(|(view, _)| u32::try_from(*view).is_ok_and(|slot| self.code.class(slot) == Class::Float))
+    }
+
     /// まとめ読みの指す資源の口と次元。
     ///
     /// # 契約
     /// - 拒む: 1D の口はまとめ読みを持たないので `None`
     /// - 後: 口の番号と宣言の次元 @test(gathered_views_are_not_lines)
     fn planar(&self, resource: &Operand) -> Option<(usize, Form)> {
-        self.pictured(resource).filter(|(_, form)| !form.is_line())
+        self.sampled(resource).filter(|(_, form)| !form.is_line())
     }
 
     /// 頭の語 `token` のテクスチャを読む命令。
@@ -66,7 +76,7 @@ impl Reader {
                 let at = read(words)?;
                 let resource = Operand::read(words)?;
                 let sampler = Operand::read(words)?.slot()?;
-                let (view, form) = self.pictured(&resource)?;
+                let (view, form) = self.sampled(&resource)?;
                 let (lod, reference) = match opcode {
                     69 => (Lod::Slopes, None),
                     70 => (Lod::Slopes, Some(read(words)?)),
@@ -102,13 +112,13 @@ impl Reader {
 mod tests {
     use proptest::prelude::*;
 
-    use super::{Form, Operand, Reader, Recipe, Stage, Tokens};
+    use super::{Class, Form, Operand, Reader, Recipe, Stage, Tokens};
 
     proptest! {
         #[test]
         fn gathered_views_are_not_lines(slot in 0u32..128, form in prop_oneof![Just(Form::Line), Just(Form::Lines), Just(Form::Plane), Just(Form::Planes), Just(Form::Volume), Just(Form::Cube)]) {
             let mut code = Recipe::nothing(Stage::Pixel);
-            code.forms = vec![(slot, form)];
+            code.forms = vec![(slot, (form, Class::Float))];
             let reader = Reader { code, open: Vec::new(), offsets: [0; 3] };
             // 読む資源の口 `t` の引数 (四つの要素の並べ替えで、番号は一つ)。
             let words = [0x0010_7E46, slot];

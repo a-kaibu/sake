@@ -3,6 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_geom::FillRule;
 use sake_num::{Absent, OrAbsent as _};
 use std::ops::Range;
 
@@ -76,8 +77,8 @@ pub struct Shape {
     edges: Vec<Edge>,
     /// 画素の横と縦の標本の数。
     per: (i32, i32),
-    /// 回る向きの和でなく、交わりの数の偶奇で内を決めるか。
-    alternate: bool,
+    /// 塗り方。
+    rule: FillRule,
 }
 
 impl Shape {
@@ -90,7 +91,7 @@ impl Shape {
         let per = density(smoothing);
         let placed: Vec<Spot> = corners.iter().map(|(x, y)| (sample_place(*x, per.0), sample_place(*y, per.1))).collect();
         let next = placed.iter().skip(1).chain(placed.first());
-        Shape { edges: placed.iter().zip(next).map(|(from, to)| Edge::between(*from, *to)).collect(), per, alternate: false }
+        Shape { edges: placed.iter().zip(next).map(|(from, to)| Edge::between(*from, *to)).collect(), per, rule: FillRule::Winding }
     }
 
     /// 角の並び `contours` をそれぞれ順に結んで閉じた形を合わせた形。
@@ -111,13 +112,13 @@ impl Shape {
         self.edges.extend(other.edges);
     }
 
-    /// 同じ辺で、交わりの数が奇数の所を内とする形 (`FillModeAlternate`)。
+    /// 同じ辺で、塗り方 `rule` の形。
     ///
     /// # 契約
     /// - 後: 上の形 @test(sake::guests gdippoly::the_default_host_matches_windows)
     #[must_use]
-    pub fn alternating(self) -> Shape {
-        Shape { alternate: true, ..self }
+    pub fn ruled(self, rule: FillRule) -> Shape {
+        Shape { rule, ..self }
     }
 
     /// 線分 `from`-`to` の上を、半径半画素の菱形が動いた跡。
@@ -199,18 +200,7 @@ impl Shape {
     fn inside(&self, row: i32) -> Vec<Samples> {
         let mut crossings: Vec<(i32, i32)> = self.edges.iter().filter_map(|edge| edge.crossing(row).map(|at| (at, edge.turn))).collect();
         crossings.sort_unstable();
-        let mut inside = Vec::new();
-        let (mut around, mut start) = (0i32, 0);
-        for (at, turn) in crossings {
-            if around == 0 {
-                start = at;
-            }
-            around = if self.alternate { around ^ 1 } else { around.wrapping_add(turn) };
-            if around == 0 {
-                inside.push(Samples { start, end: at, per: self.per.0 });
-            }
-        }
-        inside
+        self.rule.spans(crossings).into_iter().map(|(start, end)| Samples { start, end, per: self.per.0 }).collect()
     }
 
     /// 行の塗り。

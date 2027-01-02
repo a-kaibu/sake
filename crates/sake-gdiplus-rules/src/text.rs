@@ -5,6 +5,7 @@ pub mod fit;
 pub mod kinds;
 pub mod layout;
 pub mod measure;
+pub mod outline;
 pub mod pace;
 pub mod place;
 #[cfg(kani)]

@@ -71,6 +71,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Operation::Poll { descriptor, events, repeating } => return self.ring_poll(number, Awaiting { descriptor, events, repeating }, tag),
             Operation::PollRemove { target, update } => return self.ring_poll_remove(number, target, update),
             Operation::Cancel(criteria) => return self.ring_cancel(number, criteria),
+            // (受け付けで、直前の要求の見張りになる)
+            Operation::LinkTimeout(_) => return Err(state("単独の連結の時間切れ").into()),
             Operation::Timeout(request) => {
                 return match self.ring_timeout(number, request, (tag, schedule)) {
                     Ok(()) => Ok(Performed::Armed),

@@ -4,7 +4,7 @@
 mod system;
 
 use sake_user32_core::template::Styles;
-use sake_user32_core::ancestry;
+use sake_user32_core::creating::{After, Parentage, SizeMove, after, owner_of, parentage};
 use sake::guest::Va;
 use sake::win::args::{Coord, Flags, Hinstance, Hmenu, Param};
 use super::api::{SIZE_RESTORED, SYSTEM_CLASSES, WM_CREATE, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_SIZE, send};
@@ -20,24 +20,8 @@ use sake::win::error::WinError;
 use crate::User;
 use sake::win::{Reply, state};
 use kome::ThreadId;
-use sake_save::Save;
 
-/// CreateWindowExA が送るメッセージ (送る順)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum CreateStep {
-    /// WM_GETMINMAXINFO (重なるウィンドウだけ。WM_NCCREATE の前に送る)。
-    MinMax,
-    /// WM_NCCREATE。
-    NcCreate,
-    /// WM_NCCALCSIZE。
-    NcCalcSize,
-    /// WM_CREATE。
-    Create,
-    /// WM_SIZE。
-    Size,
-    /// WM_MOVE。
-    Move,
-}
+pub(super) use sake_user32_core::creating::CreateStep;
 
 /// CreateWindowExA・CreateWindowExW の引数 (拡張の様式・クラス・題名・様式・x・y・幅・高さ・親・メニュー・モジュール・渡す値)。
 type Creation = (Flags, Va, Va, Flags, Coord, Coord, Coord, Coord, Hwnd, Hmenu, Hinstance, Param);
@@ -87,7 +71,7 @@ fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (ex_style, 
     super::msg::ensure_queue_in(ctx, at.thread)?;
     let args = [ex_style.0, class.get(), title.get(), style.0, x.0.cast_unsigned(), y.0.cast_unsigned(), cx.0.cast_unsigned(), cy.0.cast_unsigned(), parent.0, menu.0, instance.0, param.0];
     let [_, class_name, _, style, _, _, _, _, parent, _, instance, _] = args;
-    if parent != 0 && !(parent == super::desktop::DESKTOP && style & (super::frame::WS_POPUP | super::family::WS_CHILD) == 0) {
+    if parentage(Hwnd(parent), style) == Parentage::Parented {
         if encoding == Encoding::Wide {
             return system::wide_child(ctx, args);
         }
@@ -100,7 +84,7 @@ fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (ex_style, 
             return super::richedit::create_child(ctx, args, class);
         }
         if style & super::family::WS_CHILD == 0 {
-            let owner = owner_of(ctx.dll(), at.thread, parent).map_err(|case| unsupported(api, case))?;
+            let owner = owner_of(&ctx.dll().windows, at.thread, Hwnd(parent)).map_err(|case| unsupported(api, case))?;
             return create_top(ctx, encoding, args, super::Family::Owned { owner });
         }
         if system.as_deref() == Some(super::inherited::tab::CLASS_KEY) && super::needs::comctl32_loaded(ctx) {
@@ -169,24 +153,6 @@ pub(super) fn enlist(user: &mut User, atom: u16) -> Result<(Hwnd, u32, u32), End
     let (proc_addr, extra) = (class.proc_addr, class.window_extra);
     let hwnd = user.take_hwnd().ok_or(End::Limit(kome::Resource::HostMemory))?;
     Ok((hwnd, proc_addr, extra))
-}
-
-/// CreateWindowExA に渡した持ち主 `parent` (0 でない) の、持ち主になるウィンドウ。
-///
-/// # 契約
-/// - 拒む: 無いウィンドウ・デスクトップ・メッセージだけのウィンドウの親 (HWND_MESSAGE)・別のスレッドのウィンドウ・WM_NCCREATE の前か破棄の途中のウィンドウ (Windows で測っていない) ならその場合
-/// - 後: 呼んだスレッドの生きた (WM_CREATE の中の作成の途中も。guest/themepop.golden) 親の無いウィンドウ。子を渡されれば一番上のウィンドウ @test(sake::guests childowner::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @test(sake::guests themepop::the_default_host_matches_windows)
-fn owner_of(user: &User, thread: ThreadId, parent: u32) -> Result<Hwnd, User32Case> {
-    let window = user.window(parent).ok_or(User32Case::MissingOwner)?;
-    if window.thread != thread {
-        return Err(User32Case::OtherThreadOwner);
-    }
-    let owner = ancestry::root(&user.windows, Hwnd(parent));
-    let root = user.window(owner.0).ok_or(User32Case::MissingOwner)?;
-    match (window.life, root.life) {
-        (Life::Alive | Life::Creating, Life::Alive | Life::Creating) => Ok(owner),
-        (Life::Unborn | Life::Destroying | Life::Freeing, _) | (_, Life::Unborn | Life::Destroying | Life::Freeing) => Err(User32Case::OwnerNotAlive),
-    }
 }
 
 /// 親の無いウィンドウを家族の位置 `family` (持ち主の無いものか、あるもの) に作る。
@@ -303,18 +269,28 @@ fn entry_error(ctx: &mut Ctx<'_, '_, User>, api: &'static str, atom: u16) -> Res
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, CreateStep, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(super) fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: CreateStep, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let args = *ctx.dll().creating.get(&hwnd).ok_or(state("作成の途中のウィンドウの引数が無い"))?;
+    let size_move = if ctx.dll().marks.size_pending(hwnd) { SizeMove::Pending } else { SizeMove::Sent };
+    let send_next = match after(step, result, size_move) {
+        After::Send(next) => next,
+        After::Refused => return super::child::refused(ctx, hwnd, step),
+        After::Finished => {
+            let window = ctx.dll().window(hwnd.0).ok_or(state("作成の途中のウィンドウが無い"))?;
+            return match window.family {
+                super::Family::Child { parent, id } if step == CreateStep::Move => super::child::created(ctx, thread, hwnd, parent, id),
+                super::Family::Child { .. } | super::Family::Top | super::Family::Owned { .. } => created_window(ctx, thread, hwnd),
+            };
+        }
+    };
     let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作成の途中のウィンドウが無い"))?;
-    let next = |step| UserThen::Create { hwnd, step }.then();
-    match step {
-        CreateStep::MinMax => {
+    let next = UserThen::Create { hwnd, step: send_next }.then();
+    match send_next {
+        CreateStep::MinMax => Err(state("WM_GETMINMAXINFO は最初にだけ送る")),
+        CreateStep::NcCreate => {
             let rect = contents.first().and_then(|info| super::frame::track(window.window, info)).ok_or(state("WM_GETMINMAXINFO の MINMAXINFO"))?;
             window.window = rect;
-            send(ctx, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(&args)), next(CreateStep::NcCreate))
+            send(ctx, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(&args)), next)
         }
-        CreateStep::NcCreate => {
-            if result == 0 {
-                return super::child::refused(ctx, hwnd, CreateStep::NcCreate);
-            }
+        CreateStep::NcCalcSize => {
             let rect = window.window.bytes().to_vec();
             window.life = Life::Creating;
             // スレッドの最初のウィンドウ (WM_NCCREATE の戻った他のウィンドウが無い) は、WM_NCCREATE の後、WM_NCCALCSIZE の前に最後の
@@ -324,35 +300,25 @@ pub(super) fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: H
             if alone {
                 ctx.set_last_error(WinError::SUCCESS)?;
             }
-            send(ctx, hwnd, WM_NCCALCSIZE, Arg::Value(0), Arg::Block(rect), next(CreateStep::NcCalcSize))
+            send(ctx, hwnd, WM_NCCALCSIZE, Arg::Value(0), Arg::Block(rect), next)
         }
-        CreateStep::NcCalcSize => {
+        CreateStep::Create => {
             let bytes: [u8; 16] = contents.first().and_then(|bytes| bytes.as_slice().try_into().ok()).ok_or(state("WM_NCCALCSIZE の長方形"))?;
             let (outer, client) = (window.window, Rect::from_bytes(bytes));
             let (user, surfaces, _) = super::needs::surfaces(ctx);
             user.windows.settle(surfaces, hwnd, outer, client).ok_or(state("作るウィンドウが無い"))?;
-            send(ctx, hwnd, WM_CREATE, Arg::Value(0), Arg::Block(create_struct(&args)), next(CreateStep::Create))
-        }
-        CreateStep::Create => {
-            if result == u32::MAX {
-                return super::child::refused(ctx, hwnd, CreateStep::Create);
-            }
-            let (width, height) = window.client().size();
-            if ctx.dll().marks.size_pending(hwnd) {
-                return created_window(ctx, thread, hwnd);
-            }
-            let size = sake_user32_core::control::calc::size_word(sake_geom::Size { width, height });
-            send(ctx, hwnd, WM_SIZE, Arg::Value(SIZE_RESTORED), Arg::Value(size), next(CreateStep::Size))
+            send(ctx, hwnd, WM_CREATE, Arg::Value(0), Arg::Block(create_struct(&args)), next)
         }
         CreateStep::Size => {
+            let (width, height) = window.client().size();
+            let size = sake_user32_core::control::calc::size_word(sake_geom::Size { width, height });
+            send(ctx, hwnd, WM_SIZE, Arg::Value(SIZE_RESTORED), Arg::Value(size), next)
+        }
+        CreateStep::Move => {
             let (family, client) = (window.family, window.client());
             let origin = super::input::point_lparam(super::family::relative(ctx.dll(), family, client).ok_or(state("子の親が無い"))?);
-            send(ctx, hwnd, WM_MOVE, Arg::Value(0), Arg::Value(origin), next(CreateStep::Move))
+            send(ctx, hwnd, WM_MOVE, Arg::Value(0), Arg::Value(origin), next)
         }
-        CreateStep::Move => match window.family {
-            super::Family::Child { parent, id } => super::child::created(ctx, thread, hwnd, parent, id),
-            super::Family::Top | super::Family::Owned { .. } => created_window(ctx, thread, hwnd),
-        },
     }
 }
 

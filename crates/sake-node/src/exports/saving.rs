@@ -95,12 +95,20 @@ pub(super) struct Beside {
 }
 
 impl Beside {
+    /// 機械のフォントか (偽なら DLL)。
+    ///
+    /// # 契約
+    /// - 後: 足したときに機械のフォントとされたか @test(a_scene_program_on_node_reports_the_same_as_the_native_host)
+    pub(super) const fn is_font(&self) -> bool {
+        self.font
+    }
+
     /// 名前と中身。
     ///
     /// # 契約
     /// - 拒む: 名前が UTF-8 でなければ `None`
     /// - 後: 名前と、その後ろの中身 @test(a_scene_program_on_node_reports_the_same_as_the_native_host)
-    fn parts(&self) -> Option<(&str, &[u8])> {
+    pub(super) fn parts(&self) -> Option<(&str, &[u8])> {
         let (name, bytes) = self.bytes.split_at_checked(self.name)?;
         Some((core::str::from_utf8(name).ok()?, bytes))
     }

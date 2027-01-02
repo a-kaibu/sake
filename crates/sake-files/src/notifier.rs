@@ -1,5 +1,6 @@
 //! ファイルの見張り (inotify) の記述子。知らせの列は OS の層が持ち、ここは読めるかと、見張る相手を引く。
 
+use crate::Links;
 use crate::path::Path;
 use crate::store::Store;
 use crate::table::{Status, Target};
@@ -19,7 +20,7 @@ pub struct Filled {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sought {
     /// 最後のシンボリックリンクをたどる。
-    pub follow: bool,
+    pub follow: Links,
     /// ディレクトリでなければ断る。
     pub only_directory: bool,
 }

@@ -7,6 +7,7 @@ mod owned;
 #[cfg(kani)]
 mod proofs;
 mod area;
+mod covered;
 mod shape;
 #[cfg(test)]
 mod tests;
@@ -20,6 +21,7 @@ use sake_winapi::args::Hwnd;
 
 use crate::styles::{WS_CLIPCHILDREN, WS_VISIBLE};
 use crate::window::{Family, NewWindow, Window};
+use crate::winframe::WS_EX_LAYERED;
 
 /// ウィンドウの表。読むのは普通の表と同じ。
 #[derive(Debug, Default, Save)]
@@ -90,6 +92,7 @@ impl Windows {
             Family::Top | Family::Owned { .. } => None,
         };
         surfaces.open(hwnd, parent, window.client(), if window.visible() { Reach::Shown } else { Reach::Hidden });
+        surfaces.layer(hwnd, window.ex_style & WS_EX_LAYERED != 0);
         self.0.insert(hwnd, window);
         self.see_family(surfaces, hwnd);
     }

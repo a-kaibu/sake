@@ -1,6 +1,7 @@
 //! 画像の付け外しと、付けた画像で決まること。
 
-use super::{Asked, Attach, Attaching, COLOR, DEPTH, Framebuffer, Framebuffers, RENDERBUFFER, STENCIL, Status, Way, target};
+use super::{Asked, Attach, Attaching, COLOR, DEPTH, DEPTH_STENCIL, Framebuffer, Framebuffers, RENDERBUFFER, STENCIL, Status, Way, target};
+use super::renderbuffer::Renderbuffer;
 use crate::error::GlError;
 use crate::frame::clear::Buffers;
 use crate::image::PixelFormat;
@@ -68,12 +69,13 @@ impl Framebuffers {
     ///
     /// # 契約
     /// - 拒む: ウィンドウを結んでいれば [`GlError::InvalidOperation`]。知らない相手と所は [`GlError::InvalidEnum`]、無いレンダーバッファーは
-    ///   [`GlError::InvalidOperation`]
+    ///   [`GlError::InvalidOperation`]、GL_DEPTH_STENCIL_ATTACHMENT への色のレンダーバッファーも [`GlError::InvalidOperation`]
     /// - 後: 名前が 0 なら外す @test(sake-gl framebuffer::tests::attachments_are_kept_at_their_points)
     pub fn attach_renderbuffer(&mut self, shared: &Shared, at: Attaching) -> Result<(), GlError> {
         self.attach(at, || match (at.kind == RENDERBUFFER, shared.renderbuffers.holds(at.name)) {
             (false, _) => Err(GlError::InvalidEnum),
             (true, false) => Err(GlError::InvalidOperation),
+            (true, true) if at.point == DEPTH_STENCIL && shared.renderbuffers.get(at.name).is_some_and(Renderbuffer::colored) => Err(GlError::InvalidOperation),
             (true, true) => Ok(Attach::Renderbuffer(at.name)),
         })
     }

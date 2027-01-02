@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Info, Row, header, row_bytes};
+use super::{Info, Row, header, row_bytes, Alpha, v5_header};
 
 proptest! {
     #[test]
@@ -15,6 +15,10 @@ proptest! {
         let offset = bytes.get(10..14).and_then(|bytes| bytes.try_into().ok()).map(u32::from_le_bytes);
         prop_assert_eq!(total, u32::try_from(bytes.len()).ok().and_then(|head| head.checked_add(pixels)));
         prop_assert_eq!(offset, u32::try_from(bytes.len()).ok());
+        let wide = v5_header(&info, Alpha(0xff00_0000), pixels).ok_or_else(|| TestCaseError::fail("V5 の頭"))?;
+        let offset = wide.get(10..14).and_then(|bytes| bytes.try_into().ok()).map(u32::from_le_bytes);
+        prop_assert_eq!(offset, u32::try_from(wide.len()).ok());
+        prop_assert_eq!(wide.len(), masks.len().saturating_mul(4).saturating_add(138));
     }
 
     #[test]

@@ -39,6 +39,10 @@ impl Context {
     /// - 後: 何もしないか、表の外に書くか、表の中の始まり @test(sake-gl texture::palette::tests::parts_of_tables_are_checked) @test(sake::guests glcoltab::the_default_host_matches_windows)
     pub fn table_part(&self, shared: &Shared, word: u32, Run { start, count }: Run, elements: Elements) -> Result<Rewrite, GlError> {
         self.outside()?;
+        // ドライバーは色の表を持たない (guest/gl2callbuffer.golden)。
+        if self.groups.exact {
+            return Err(GlError::InvalidOperation);
+        }
         let target = Target::new(word).ok_or(GlError::InvalidEnum)?;
         let image = colored(elements)?;
         let width = self.table_shape(shared, target).width;

@@ -79,6 +79,7 @@ sake_core::cases! {
         CredentialBlobOver16m = "16 MiB を超える資格情報のバイトの並び",
         FreedNotBlock = "読めるがヒープのブロックの先頭でない番地の CredFree",
         SizelessOut = "大きさの無い受け取り先",
+        SddlForm = "実機で測っていない形の SDDL の文字列",
         UnmeasuredMembership = "所属を測っていない SID (組み込みの Administrators・Users・Power Users の他)",
         UnmeasuredTokenInformation = "種類・水準・昇格の種類・昇格したか・整合性の水準の他の種類の問い",
         UnreadableArgs = "読めない引数",

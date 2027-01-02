@@ -6,7 +6,7 @@ use sake_core::host::{Clock, Console, WallClock};
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
-use sake_files::{Files, Path, Refusal, Replace, Shown, Time};
+use sake_files::{Files, Links, Path, Refusal, Replace, Shown, Time};
 use sake_guestmem::region::Region;
 use sake_mac_core::objc;
 use sake_mac_core::libsystem::PAGE;
@@ -213,7 +213,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 Ok(signed(self.files.open(Path::here(&path), how)?.into()))
             }
             6 | 399 => Ok(self.files.close(int(a)).map(|()| DONE)?),
-            9 => self.pair(a, b, |files, from, to| files.link(Path::here(from), true, Path::here(to))),
+            9 => self.pair(a, b, |files, from, to| files.link(Path::here(from), Links::Follow, Path::here(to))),
             10 => self.named(a, Files::unlink),
             12 => self.named(a, Files::enter),
             13 => Ok(self.files.enter_open(int(a)).map(|()| DONE)?),
@@ -271,16 +271,16 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             201 => Ok(self.files.resize_open(int(a), b.cast_signed()).map(|()| DONE)?),
             138 => {
                 let touch = self.wanted(b)?;
-                self.named(a, |files, path| files.touch(path, true, touch))
+                self.named(a, |files, path| files.touch(path, Links::Follow, touch))
             }
             139 => {
                 let touch = self.wanted(b)?;
                 Ok(self.files.touch_open(int(a), touch).map(|()| DONE)?)
             }
             202 => self.sysctl((a, b), (c, d), e),
-            338 => self.stat(a, b, true),
+            338 => self.stat(a, b, Links::Follow),
             339 => self.stat_open(int(a), b),
-            340 => self.stat(a, b, false),
+            340 => self.stat(a, b, Links::Keep),
             344 => self.entries(int(a), b, c, d),
             _ => Err(Stop::End(End::Unsupported(Unsupported::Call(number.saturating_add(BSD))))),
         }

@@ -49,6 +49,24 @@ pub struct Info<'a> {
     pub colors: &'a [[u8; 4]],
 }
 
+/// BITMAPFILEHEADER の大きさの欄まで (大きさ `total`)。
+fn filed(total: u32) -> Vec<u8> {
+    let mut bytes = Vec::from(*b"BM");
+    bytes.extend(total.to_le_bytes());
+    bytes.extend(0_u32.to_le_bytes());
+    bytes
+}
+
+/// 見出しの biPlanes から biClrImportant まで。
+fn described(bytes: &mut Vec<u8>, info: &Info<'_>) {
+    bytes.extend(1_u16.to_le_bytes());
+    bytes.extend(info.bits.to_le_bytes());
+    let [across, down] = info.per_meter;
+    for word in [info.compression, info.image_size, across, down, info.used, info.important] {
+        bytes.extend(word.to_le_bytes());
+    }
+}
+
 /// 画素 `pixels` バイトのファイルの、画素の前のバイト。ファイルの大きさが 32 ビットを超えれば `None`。
 ///
 /// # 契約
@@ -57,24 +75,49 @@ pub struct Info<'a> {
 pub fn header(info: &Info<'_>, pixels: u32) -> Option<Vec<u8>> {
     let table = u32::try_from(info.masks.len()).ok()?.checked_add(u32::try_from(info.colors.len()).ok()?)?.checked_mul(4)?;
     let offset = HEADERS.checked_add(table)?;
-    let total = offset.checked_add(pixels)?;
-    let mut bytes = Vec::from(*b"BM");
-    bytes.extend(total.to_le_bytes());
-    bytes.extend(0_u32.to_le_bytes());
+    let mut bytes = filed(offset.checked_add(pixels)?);
     for word in [offset, 40, info.width, info.height] {
         bytes.extend(word.to_le_bytes());
     }
-    bytes.extend(1_u16.to_le_bytes());
-    bytes.extend(info.bits.to_le_bytes());
-    let [across, down] = info.per_meter;
-    for word in [info.compression, info.image_size, across, down, info.used, info.important] {
-        bytes.extend(word.to_le_bytes());
-    }
+    described(&mut bytes, info);
     for mask in info.masks {
         bytes.extend(mask.to_le_bytes());
     }
     for color in info.colors {
         bytes.extend(color);
+    }
+    Some(bytes)
+}
+
+/// BITMAPV5HEADER の大きさ。
+const V5: u32 = 124;
+/// LCS_WINDOWS_COLOR_SPACE ('Win ')。
+const WINDOWS_SPACE: u32 = 0x5769_6E20;
+
+/// 不透明度の色の覆い。
+#[derive(Clone, Copy, Debug)]
+pub struct Alpha(pub u32);
+
+/// [`header`] の代わりに BITMAPV5HEADER を書く。色の覆いは見出しの中に並び、後にも逆の順に並ぶ、色空間は Windows のもので、残りは 0。
+/// パレットは持たない。ファイルの大きさが 32 ビットを超えれば `None`。
+///
+/// # 契約
+/// - 後: bfOffBits は返すバイトの数、bfSize はそれと `pixels` の和 @test(sake_image::bmp_write::tests::the_header_tells_the_size_of_the_file)
+#[must_use]
+pub fn v5_header(info: &Info<'_>, Alpha(alpha): Alpha, pixels: u32) -> Option<Vec<u8>> {
+    let table = u32::try_from(info.masks.len()).ok()?.checked_mul(4)?;
+    let offset = 14_u32.checked_add(V5)?.checked_add(table)?;
+    let mut bytes = filed(offset.checked_add(pixels)?);
+    for word in [offset, V5, info.width, info.height] {
+        bytes.extend(word.to_le_bytes());
+    }
+    described(&mut bytes, info);
+    for word in info.masks.iter().copied().chain([alpha, WINDOWS_SPACE]) {
+        bytes.extend(word.to_le_bytes());
+    }
+    bytes.resize(usize::try_from(14_u32.checked_add(V5)?).ok()?, 0);
+    for mask in info.masks.iter().rev() {
+        bytes.extend(mask.to_le_bytes());
     }
     Some(bytes)
 }

@@ -65,3 +65,9 @@ fn user_defaults_answer_as_recorded() {
 fn mutable_strings_answer_as_recorded() {
     answers_as_recorded("appkit-string");
 }
+
+/// 定数の文字列と矩形の関数 (kikizake の `mac/objc/appkit-constants.m` と同じ源)。
+#[test]
+fn constants_and_rects_answer_as_recorded() {
+    answers_as_recorded("appkit-constants");
+}

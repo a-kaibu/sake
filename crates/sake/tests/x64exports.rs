@@ -21,6 +21,11 @@ fn listed() -> Result<BTreeMap<&'static str, BTreeSet<&'static str>>, std::str::
     Ok(dlls)
 }
 
+/// wglGetProcAddress だけが番地を返す拡張の関数は export の名前に無い (番地の有無は guest/gl2call*.golden)。
+fn looked_up(dll: Dll, name: &str) -> bool {
+    dll == Dll::Opengl32 && sake_opengl32::ENTRIES.iter().any(|api| api.name == name)
+}
+
 /// 名前の無い序数の関数は export の名前に無い (有る無しは guest/x64proc.golden の ordinal.*)。
 fn nameless(dll: Dll, name: &str) -> bool {
     ORDINALS.iter().any(|(of, _, listed)| *of == dll && *listed == name)
@@ -34,7 +39,7 @@ fn every_function_an_x64_program_calls_directly_is_exported_by_the_x64_dlls() {
     for &dll in Dll::ALL {
         for api in sake_windows::SHELF.apis(dll).into_iter().filter(|api| api.widths != Widths::Narrow) {
             // sake の DLL は Windows に無い (測った export の名前も無い)。
-            assert!(matches!(dll, Dll::Sake | Dll::Sakeuser32 | Dll::Sakeshell32) || nameless(dll, api.name) || dlls.get(dll.name()).is_some_and(|names| names.contains(api.name)), "x64 の {}.dll は {} を export しない", dll.name(), api.name);
+            assert!(matches!(dll, Dll::Sake | Dll::Sakeuser32 | Dll::Sakeshell32) || nameless(dll, api.name) || looked_up(dll, api.name) || dlls.get(dll.name()).is_some_and(|names| names.contains(api.name)), "x64 の {}.dll は {} を export しない", dll.name(), api.name);
         }
     }
 }
