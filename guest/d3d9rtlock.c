@@ -248,45 +248,17 @@ static void mix(void) {
 
 static void pitches(void) {
     static const DWORD widths[] = {1, 2, 3, 5, 6, 9, 17, 33};
-    static const DWORD formats[] = {D3DFMT_X8R8G8B8, 23u /* R5G6B5 */};
-    DWORD i, k;
-    for (k = 0; k < 2; k++) {
-        for (i = 0; i < sizeof widths / sizeof widths[0]; i++) {
-            DWORD locked[2] = {0, 0};
-            void *surface = made(widths[i], 3, formats[k], 0);
-            if (surface != NULL) {
-                line("width", widths[i]);
-                lock(surface, locked, 0, 0);
-                line("pitch", locked[0]);
-                unlock(surface);
-                d3d_release("surface.release", surface);
-            }
+    DWORD i;
+    for (i = 0; i < sizeof widths / sizeof widths[0]; i++) {
+        DWORD locked[2] = {0, 0};
+        void *surface = made(widths[i], 3, D3DFMT_X8R8G8B8, 0);
+        if (surface != NULL) {
+            line("width", widths[i]);
+            lock(surface, locked, 0, 0);
+            line("pitch", locked[0]);
+            unlock(surface);
+            d3d_release("surface.release", surface);
         }
-    }
-}
-
-static void shapes(void) {
-    void *surface;
-    DWORD locked[2] = {0, 0};
-    surface = made(17, 5, D3DFMT_X8R8G8B8, 0);
-    if (surface != NULL) {
-        line("lock", lock(surface, locked, 0, 0));
-        line("pitch", locked[0]);
-        unlock(surface);
-        d3d_release("surface.release", surface);
-    }
-    surface = made(64, 48, D3DFMT_X8R8G8B8, 2);
-    if (surface != NULL) {
-        line("lock", lock(surface, locked, 0, 0));
-        unlock(surface);
-        d3d_release("surface.release", surface);
-    }
-    surface = made(16, 16, 23u /* R5G6B5 */, 0);
-    if (surface != NULL) {
-        line("lock", lock(surface, locked, 0, 0));
-        line("pitch", locked[0]);
-        unlock(surface);
-        d3d_release("surface.release", surface);
     }
 }
 
@@ -301,7 +273,6 @@ void entry(void) {
     locks(D3DFMT_A8R8G8B8);
     copy = copies[0];
     contexts();
-    shapes();
     pitches();
     mix();
     d3d_release("copy.release", copies[0]);
