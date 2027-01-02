@@ -43,7 +43,13 @@ IMPORT DWORD WINAPI EventActivityIdControl(DWORD code, void *activity);
 static const PROVIDER probe = {0x5a1c0de5, 0x1111, 0x2222, {1, 2, 3, 4, 5, 6, 7, 8}};
 static const DESCRIPTOR event = {1, 0, 0, 4, 0, 0, 0};
 static PROVIDER activity;
-static unsigned char traits[8] = {8, 0, 's', 'a', 'k', 'e', 0, 0};
+static unsigned char traits[8] = {7, 0, 's', 'a', 'k', 'e', 0, 0};
+static unsigned char short_traits[2] = {2, 0};
+static unsigned char empty_name[3] = {3, 0, 0};
+static unsigned char unterminated[6] = {6, 0, 's', 'a', 'k', 'e'};
+static PROVIDER pattern = {0x11223344, 0x5566, 0x7788, {9, 10, 11, 12, 13, 14, 15, 16}};
+static PROVIDER other_id = {0x0badf00d, 1, 2, {3, 4, 5, 6, 7, 8, 9, 10}};
+static PROVIDER got;
 
 static void status(const char *label, unsigned long answer) {
     unsigned long error = GetLastError();
@@ -65,6 +71,88 @@ static void handle_value(const char *label, REGHANDLE handle) {
 }
 
 #define CALL(label, expression) do { SetLastError(MARK); status(label, (unsigned long)(expression)); } while (0)
+
+static int same(const PROVIDER *a, const PROVIDER *b) {
+    const unsigned char *x = (const unsigned char *)a;
+    const unsigned char *y = (const unsigned char *)b;
+    DWORD i;
+    for (i = 0; i < sizeof(PROVIDER); i++) {
+        if (x[i] != y[i]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void flag(const char *label, int value) {
+    put(label);
+    put("=");
+    put_hex((DWORD)value);
+    put("\r\n");
+}
+
+static void copy(PROVIDER *to, const PROVIDER *from) {
+    unsigned char *x = (unsigned char *)to;
+    const unsigned char *y = (const unsigned char *)from;
+    DWORD i;
+    for (i = 0; i < sizeof(PROVIDER); i++) {
+        x[i] = y[i];
+    }
+}
+
+/* 記述子・情報・ハンドルの確かめの順と、活動の番号の操作。 */
+static void more(void) {
+    REGHANDLE handle = 5;
+    REGHANDLE fresh = 5;
+    PROVIDER buffer;
+    CALL("null_guid_again", EventRegister(NULL, NULL, NULL, &handle));
+    flag("null_guid_kept", handle == 5);
+    CALL("null_out", EventRegister(&probe, NULL, NULL, NULL));
+    CALL("null_both", EventRegister(NULL, NULL, NULL, NULL));
+    CALL("fresh", EventRegister(&probe, NULL, NULL, &handle));
+    CALL("traits_short_length", EventSetInformation(handle, 2, traits, 6));
+    CALL("traits_long_length", EventSetInformation(handle, 2, traits, 8));
+    CALL("traits_only_size", EventSetInformation(handle, 2, short_traits, 2));
+    CALL("traits_empty_name", EventSetInformation(handle, 2, empty_name, 3));
+    CALL("traits_again", EventSetInformation(handle, 2, traits, 7));
+    CALL("fresh_two", EventRegister(&probe, NULL, NULL, &fresh));
+    CALL("traits_unterminated", EventSetInformation(fresh, 2, unterminated, 6));
+    CALL("traits_valid", EventSetInformation(fresh, 2, traits, 7));
+    CALL("traits_valid_again", EventSetInformation(fresh, 2, traits, 7));
+    CALL("traits_null", EventSetInformation(fresh, 2, NULL, 7));
+    CALL("binary_data", EventSetInformation(fresh, 0, traits, 7));
+    CALL("closed_class7", EventSetInformation(0, 7, NULL, 0));
+    CALL("closed_class2_null", EventSetInformation(0, 2, NULL, 0));
+    CALL("write_bad_null_descriptor", EventWrite(0, NULL, 0, NULL));
+    CALL("write_string_null", EventWriteString(handle, 4, 0, NULL));
+    CALL("write_string_zero", EventWriteString(0, 4, 0, NULL));
+    CALL("write_transfer_zero", EventWriteTransfer(0, &event, NULL, NULL, 0, NULL));
+    CALL("write_ex_zero", EventWriteEx(0, &event, 0, 0, NULL, NULL, 0, NULL));
+    CALL("unregister_fresh", EventUnregister(handle));
+    CALL("set_closed", EventSetInformation(handle, 2, traits, 7));
+    CALL("enabled_closed", EventEnabled(handle, &event));
+    CALL("enabled_null_descriptor", EventEnabled(fresh, NULL));
+    CALL("register_third", EventRegister(&probe, NULL, NULL, &handle));
+    CALL("unregister_third", EventUnregister(handle));
+
+    copy(&buffer, &pattern);
+    CALL("activity_set", EventActivityIdControl(2, &buffer));
+    flag("set_kept", same(&buffer, &pattern));
+    CALL("activity_read", EventActivityIdControl(1, &got));
+    flag("read_pattern", same(&got, &pattern));
+    copy(&buffer, &other_id);
+    CALL("activity_swap", EventActivityIdControl(4, &buffer));
+    flag("swap_gave_pattern", same(&buffer, &pattern));
+    CALL("activity_read_swapped", EventActivityIdControl(1, &got));
+    flag("read_other", same(&got, &other_id));
+    CALL("activity_create_swap", EventActivityIdControl(5, &buffer));
+    flag("create_gave_other", same(&buffer, &other_id));
+    CALL("activity_read_created", EventActivityIdControl(1, &got));
+    flag("created_differs", !same(&got, &other_id) && !same(&got, &pattern));
+    copy(&buffer, &pattern);
+    CALL("activity_create_only", EventActivityIdControl(3, &buffer));
+    flag("create_differs", !same(&buffer, &pattern) && !same(&buffer, &got));
+}
 
 void entry(void) {
     static const WCHAR text[] = {'h', 'i', 0};
@@ -118,6 +206,7 @@ void entry(void) {
     CALL("write_closed", EventWrite(first, &event, 0, NULL));
     CALL("unregister_zero", EventUnregister(0));
     CALL("unregister_second", EventUnregister(second));
+    more();
     put("etwprov: exit\r\n");
     ExitProcess(42);
 }
