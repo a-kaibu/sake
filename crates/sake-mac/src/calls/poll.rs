@@ -104,7 +104,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// 持ち越した期限。まだ無ければ `now` から `limit` の後 (限りが無ければ無い)。
-    fn deadline(&self, now: u64, limit: Option<u64>) -> Option<u64> {
+    const fn deadline(&self, now: u64, limit: Option<u64>) -> Option<u64> {
         if let Some(at) = self.pending.until {
             return Some(at.nanos());
         }
