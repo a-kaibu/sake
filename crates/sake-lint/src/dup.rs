@@ -22,16 +22,17 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use syn::visit::Visit;
-
 use crate::{Repo, Report};
 
+mod key;
 mod units;
 
 #[cfg(test)]
 mod tests;
 
-use units::{Collect, Kind};
+pub(crate) use units::{Unit, units};
+use key::Key;
+use units::Kind;
 
 /// 意図した写しの表。
 pub(crate) const KNOWN: &str = "docs/dup-known.tsv";
@@ -56,32 +57,17 @@ type Group = (Kind, Sites);
 
 /// リポジトリの重複の組。
 fn groups(repo: &Repo, report: &mut Report) -> Vec<Group> {
-    let mut units = Vec::new();
-    for (path, text) in repo.rust().filter(|(path, _)| *path != GENERATED) {
-        match syn::parse_file(text) {
-            Ok(file) => {
-                let mut collect = Collect { path, owner: Vec::new(), units: Vec::new() };
-                collect.visit_file(&file);
-                units.append(&mut collect.units);
-            }
-            Err(error) => report.add(path, error.span().start().line, format!("Rust として読めない: {error}")),
+    let mut same: BTreeMap<(Kind, Key), Sites> = BTreeMap::new();
+    for (path, _) in repo.rust().filter(|(path, _)| *path != GENERATED) {
+        let Some(facts) = repo.facts(path, report) else { continue };
+        for unit in &facts.copies {
+            same.entry((unit.kind, unit.key)).or_default().push((format!("{path}#{}", unit.name), unit.line));
         }
     }
-    let mut same: BTreeMap<(Kind, Vec<String>), Sites> = BTreeMap::new();
-    for unit in units {
-        same.entry((unit.kind, unit.key)).or_default().push((unit.site, unit.line));
-    }
-    let mut found: Vec<Group> = Vec::new();
-    for ((kind, _), sites) in same {
-        if sites.len() < 2 {
-            continue;
-        }
-        // 一つの長い同じ並びは多くの窓で見つかるので、同じ関数の組は一つにまとめる。
-        if matches!(kind, Kind::Fragment | Kind::Shaped) && found.iter().any(|(known, known_sites)| *known == kind && names(known_sites) == names(&sites)) {
-            continue;
-        }
-        found.push((kind, sites));
-    }
+    let mut found: Vec<Group> = same.into_iter().filter(|(_, sites)| sites.len() > 1).map(|((kind, _), sites)| (kind, sites)).collect();
+    found.sort_by_cached_key(|(kind, sites)| (*kind, names(sites), sites.clone()));
+    // 一つの長い同じ並びは多くの窓で見つかるので、同じ関数の組は一つにまとめる。
+    found.dedup_by(|(kind, sites), (known, known_sites)| matches!(kind, Kind::Fragment | Kind::Shaped) && known == kind && names(known_sites) == names(sites));
     // 同じ場所の組が関数として見つかったなら、renamed・fragment では数えない。
     let of = |wanted: &[Kind]| -> BTreeSet<Vec<String>> { found.iter().filter(|(kind, _)| wanted.contains(kind)).map(|(_, sites)| dedup(names(sites))).collect() };
     let exact = of(&[Kind::Exact]);
@@ -93,7 +79,6 @@ fn groups(repo: &Repo, report: &mut Report) -> Vec<Group> {
         Kind::Shaped => !whole.contains(&dedup(names(sites))) && !fragment.contains(&dedup(names(sites))),
         Kind::Exact | Kind::Table => true,
     });
-    found.sort_by_key(|(kind, sites)| (*kind, names(sites)));
     found
 }
 

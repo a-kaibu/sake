@@ -14,12 +14,14 @@ use weezl::{BitOrder, LzwStatus};
 mod lines;
 mod sections;
 mod frames;
+mod stage;
 
 use lines::{Lines, rows};
 pub(super) use sections::{Extension, Section};
 use sections::{GifBytes};
 pub(super) use frames::{Layout, loops};
 use frames::{picture, shown};
+pub use stage::{Shown, Stage, stage};
 
 /// 絵を置く順の、始まりの行と間隔。
 const LACED: [(u32, usize); 4] = [(0, 8), (4, 8), (2, 4), (1, 2)];

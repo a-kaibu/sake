@@ -1,11 +1,12 @@
 //! シェーダーが宣言した資源の口の形と、命令が指す口。
 use super::*;
+use super::super::element::Class;
 
 /// 計算の段の読み書きするバッファの、要素の並べ方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Layout {
-    /// 型のある、符号の無い 32 ビットの整数の要素。
-    Typed,
+    /// 型のある要素。宣言の答えの型を持つ (順番の無い見え方と計算の段は符号の無い整数)。
+    Typed(Class),
     /// 番地で引くバイトの並び。
     Raw,
     /// 大きさの決まった構造の並び。

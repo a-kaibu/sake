@@ -225,6 +225,9 @@ impl Operation for WriteSource {
                 draft.density = density(container, told.resolution);
             }
             (draft.size, draft.pixel) = (Some(size), Some(pixel));
+            if draft.settings.turned || draft.widened() {
+                return Err(Halt::Refused(WindowscodecsCase::UnmeasuredOption.into()).into());
+            }
             let Some(part) = placed(asked, told.size, size.width)? else { return Err(unmeasured().into()) };
             let rows = part.size.height.min(size.height.saturating_sub(draft.written));
             // BMP は最初の行を読む前に見出しを書く。PNG と JPEG の書き出しは、行がそろった区切りごと。

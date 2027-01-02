@@ -21,6 +21,7 @@ pub mod cred;
 pub mod crypt;
 pub mod descriptor;
 pub mod entries;
+pub mod eventlog;
 pub mod handle;
 pub mod inherit;
 pub mod key;

@@ -27,6 +27,7 @@ pub use self::jpeg::consume::{Consumed, Plan, Planned, Reached};
 pub use self::jpeg::{Groups, Reading, Shrink, Thumb, thumbnail};
 pub use self::inflate::Tally;
 pub use self::png::{Stream, Needed, Partial};
+pub use self::gif::{Shown, Stage, stage as gif_stage};
 pub use self::meta::{Answer, Block, Entry, Found, GifPart, Item, Kind, Label, Meta, Miss, Name, Place, Value};
 pub use self::colors::{Color, colors};
 pub use self::reach::{Close, Ending, Extras, Profiles, Reads, Scan};

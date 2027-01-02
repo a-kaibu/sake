@@ -70,6 +70,8 @@ pub(in crate::shading) enum Step {
     Fetch(Write, Source, Read, [usize; PARTS]),
     /// 口の隠れた数えを一つ足して前の値を書くか、一つ引いて後の値を書く。
     Count(Write, u32, bool),
+    /// 口の要素の数を読んで書く (bufinfo)。
+    Length(Write, Source),
     /// 組の全ての糸がここに着くまで待つ。
     Meet,
     /// 語を読み、演算した値を書く (他の糸は間に入らない)。前の値を `to` に書き、番地は構造の番号と中の位置。

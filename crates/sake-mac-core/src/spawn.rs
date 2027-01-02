@@ -158,6 +158,12 @@ impl Children {
         }
     }
 
+    /// まだ受け取っていない子か。
+    #[must_use]
+    pub fn holds(&self, child: u32) -> bool {
+        self.0.iter().any(|(known, _)| *known == child)
+    }
+
     /// `child` の番号の子 (`None` はどの子でも) を一つ受け取る。
     ///
     /// # 契約

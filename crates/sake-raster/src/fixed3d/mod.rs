@@ -30,6 +30,7 @@ mod program;
 mod segment;
 mod shape;
 mod space;
+mod span;
 mod stage;
 mod texgen;
 mod texture;
