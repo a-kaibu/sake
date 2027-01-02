@@ -115,7 +115,8 @@ impl ListView {
         if top == view.top { Shift::Kept } else { Shift::Moved { from: view.top } }
     }
 
-    /// 先頭の行を `from` から今の行に変えた大きさ `client` の一覧で、画素を動かす行の所と動かす量。動く行が一度に見える行より多ければ `None` (全体を描き直す)。
+    /// 先頭の行を `from` から今の行に変えた大きさ `client` の一覧で、画素を動かす行の所と動かす量。動かす量がクライアントの高さ以上なら `None` (全体を描き直す。
+    /// guest/listscroll.golden の end と guest/listedge.golden の end が境を挟む)。
     ///
     /// # 契約
     /// - 後: 行の所は見出しの下の全体、量は行の高さの整数倍 @test(only_a_short_move_shifts_the_rows)
@@ -123,11 +124,12 @@ impl ListView {
     pub fn shifted(&self, client: Size<u32>, from: u32) -> Option<(Area, i64)> {
         let view = self.view(client.height);
         let rows = i64::from(from).saturating_sub(i64::from(view.top));
-        if rows.unsigned_abs() >= u64::from(view.page) {
+        let by = rows.saturating_mul(i64::from(self.line));
+        if by.unsigned_abs() >= u64::from(client.height) {
             return None;
         }
         let part = Area { left: 0, top: i64::from(self.rows_top()), right: i64::from(client.width), bottom: i64::from(client.height) };
-        Some((part, rows.saturating_mul(i64::from(self.line))))
+        Some((part, by))
     }
 }
 

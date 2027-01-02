@@ -7,7 +7,9 @@ use crate::control::Mouse;
 use crate::family::WS_DISABLED;
 use crate::{Hwnd, Point, Role, User};
 
-use super::{INPUT, MK_LBUTTON, MK_MBUTTON, MK_RBUTTON};
+use sake_user32_core::input::{MK_LBUTTON, MK_MBUTTON, MK_RBUTTON};
+
+use super::INPUT;
 
 /// マウスのボタン。
 const BUTTONS: u32 = MK_LBUTTON | MK_RBUTTON | MK_MBUTTON;

@@ -6,12 +6,9 @@ use sake_vector::real::Real;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
-use super::{State, change, tell};
+use super::{State, array, change, tell};
 use crate::cases::GdiplusCase;
 use crate::objects::{answer, held, held_mut};
-
-/// 受け取る点線の長さの数の最大。
-const MOST_DASHES: u32 = 0x1_0000;
 
 /// `GdipSetPenDashStyle(ペン, 形)`。
 ///
@@ -70,17 +67,10 @@ pub fn set_dash_offset(state: State<'_>, (pen, offset): (GpPen, Real)) -> Result
 /// - 拒む: 知らないポインタは `UnknownObject`、65536 を超える数は `ManyPoints`、読めなければ access violation
 /// - 後: ペンか並びが NULL、数が 0 以下、0 以下の長さがあれば InvalidParameter で変えない。他は形を 5 にして Ok @test(sake::guests gdipdash::the_default_host_matches_windows)
 pub fn set_dash_array(mut state: State<'_>, (pen, lengths, count): (GpPen, Va, EnumNumber)) -> Result<Answer, Halt> {
-    if let Err(status) = held(state.pens, pen.0)? {
-        return Ok(answer(status));
-    }
-    if lengths.get() == 0 || count.0.cast_signed() <= 0 {
-        return Ok(answer(Status::InvalidParameter));
-    }
-    if count.0 > MOST_DASHES {
-        return Err(Halt::Refused(GdiplusCase::ManyPoints.into()));
-    }
-    let bytes = state.guest.read_vec(lengths, usize::try_from(count.0.saturating_mul(4)).map_err(|_| Halt::Refused(GdiplusCase::ManyPoints.into()))?)?;
-    let values = bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
+    let values = match array(&mut state, pen, (lengths, count))? {
+        Ok(values) => values,
+        Err(status) => return Ok(answer(status)),
+    };
     let pen = match held_mut(state.pens, pen.0)? {
         Ok(found) => found,
         Err(status) => return Ok(answer(status)),

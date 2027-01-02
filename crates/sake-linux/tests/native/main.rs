@@ -188,6 +188,7 @@ fn processes_do_not_depend_on_where_the_turns_change() {
     scenes.push((&["shared_files"], b""));
     scenes.push((&["descriptor_timers"], b""));
     scenes.push((&["signal_descriptors"], b""));
+    scenes.push((&["signal_waits"], b""));
     for (arguments, input) in scenes {
         agrees_across_turns(&process, arguments, input).unwrap();
     }

@@ -116,3 +116,17 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    /// 行間は、残る em の単位を大きさに比べた値に最も近い画素の数。
+    #[test]
+    fn the_external_leading_is_the_rounded_rest_of_the_line_gap(gap in 0i16..4000, over in -500i16..500, tall in 1u32..200) {
+        let mut files = msgothic();
+        let face = &mut files[0].faces[0];
+        face.outline.mac = [1800, -400, gap];
+        face.win_line = u32::try_from(i32::from(over).saturating_add(2200)).unwrap();
+        let found = super::answers::external_leading(face, sake_font::bytecode::Ppem { wide: tall, tall }).unwrap();
+        let exact = f64::from(i32::from(gap).saturating_sub(i32::from(over)).max(0)) * f64::from(tall) / f64::from(face.upm);
+        prop_assert!((f64::from(found) - exact).abs() <= 0.5);
+    }
+}

@@ -270,3 +270,28 @@ proptest! {
         prop_assert_eq!(stack.enters(alternate, pointer), alternate && size != 0 && !on_it);
     }
 }
+
+proptest! {
+    #[test]
+    fn awaited_signals_are_left_to_the_wait(set in set(), posted in prop::collection::vec((signal(), queue()), 0..6)) {
+        let (mut handlers, mut signals) = (ProcessSignals::default(), Signals::default());
+        signals.block(Change::Block, u64::MAX);
+        for (signal, queue) in posted {
+            signals.post(&mut handlers, signal, CAUSE, queue);
+        }
+        signals.block(Change::Replace, 0);
+        signals.await_set(set);
+        let awaited = signals.awaited();
+        prop_assert_eq!(awaited, set & !KERNEL_ONLY);
+        let mut left = signals.clone();
+        let mut held = handlers.clone();
+        while let Some(due) = left.due(&mut held) {
+            let (Due::Ends(signal) | Due::Catch(signal, _) | Due::Reports(signal, _) | Due::Stops(signal) | Due::Traps(signal)) = due;
+            prop_assert_eq!(awaited & signal.bit(), 0);
+        }
+        prop_assert_eq!(left.interrupting(&held), None);
+        prop_assert_eq!(left.raised(&held) & !awaited, 0);
+        signals.stop_awaiting();
+        prop_assert_eq!(signals.awaited(), 0);
+    }
+}
