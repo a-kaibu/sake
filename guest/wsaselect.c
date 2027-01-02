@@ -225,6 +225,80 @@ static void streams(void) {
     WSACloseEvent(serving);
 }
 
+/* つながった後の初めての選択、選び直し、受け付けたソケットの引き継ぎ、閉じた後の選択、送りが詰まった後の書ける記録。 */
+static void joined(void) {
+    SOCKET listener = tcp();
+    SOCKET client = tcp();
+    SOCKET late = tcp();
+    SOCKET served;
+    SOCKET third;
+    HANDLE first = WSACreateEvent();
+    HANDLE second = WSACreateEvent();
+    Internet name = bound(listener);
+    DWORD on = 1;
+    int i;
+    listen(listener, 5);
+    connect(client, &name, sizeof name);
+    Sleep(100);
+    WSASetLastError(MARK);
+    asked("select pending", (DWORD)WSAEventSelect(listener, first, ALL));
+    enumerated("pending listener", listener, first);
+    served = accept(listener, 0, 0);
+    asked("accept", served != NOTHING);
+    Sleep(100);
+    enumerated("child inherited", served, first);
+    asked("child recv", (DWORD)recv(served, buffer, 16, 0));
+    asked("select joined", (DWORD)WSAEventSelect(client, second, ALL));
+    enumerated("joined client", client, second);
+    asked("select again", (DWORD)WSAEventSelect(client, second, ALL));
+    enumerated("joined again", client, second);
+    asked("select other event", (DWORD)WSAEventSelect(client, first, ALL));
+    enumerated("joined other", client, first);
+    asked("cancel", (DWORD)WSAEventSelect(client, 0, 0));
+    asked("select after cancel", (DWORD)WSAEventSelect(client, second, ALL));
+    enumerated("after cancel", client, second);
+    asked("send", (DWORD)send(served, "data", 4, 0));
+    Sleep(100);
+    asked("select with data", (DWORD)WSAEventSelect(client, first, ALL));
+    enumerated("with data", client, first);
+    closesocket(served);
+    Sleep(100);
+    enumerated("closed with data", client, second);
+    asked("partial", (DWORD)recv(client, buffer, 1, 0));
+    enumerated("partial after close", client, first);
+    asked("select closed", (DWORD)WSAEventSelect(client, second, ALL));
+    enumerated("selected closed", client, second);
+    closesocket(client);
+    connect(late, &name, sizeof name);
+    Sleep(100);
+    third = accept(listener, 0, 0);
+    asked("accept late", third != NOTHING);
+    enumerated("late child", third, first);
+    ioctlsocket(late, FIONBIO, &on);
+    for (i = 0; i < 1000 && send(late, buffer, sizeof buffer, 0) > 0; i++) {
+    }
+    asked("filled", i < 1000);
+    asked("select full", (DWORD)WSAEventSelect(late, second, FD_WRITE));
+    Sleep(100);
+    enumerated("full", late, second);
+    asked("send full", (DWORD)send(late, buffer, sizeof buffer, 0));
+    for (i = 0; i < 100000; i++) {
+        int got = recv(third, buffer, sizeof buffer, 0);
+        if (got <= 0) {
+            if (WSAWaitForMultipleEvents(1, &second, 0, 200, 0) == 0) {
+                break;
+            }
+            Sleep(10);
+        }
+    }
+    enumerated("drained", late, second);
+    closesocket(third);
+    closesocket(late);
+    closesocket(listener);
+    WSACloseEvent(first);
+    WSACloseEvent(second);
+}
+
 static void refused(void) {
     SOCKET holder = tcp();
     SOCKET client = tcp();
@@ -282,6 +356,7 @@ void entry(void) {
     streams();
     refused();
     datagrams();
+    joined();
     WSACleanup();
     ExitProcess(42);
 }
