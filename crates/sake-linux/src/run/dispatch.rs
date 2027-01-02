@@ -52,7 +52,7 @@ impl<M: Machine> Processes<M> {
         self.seconds = calls::since_1970(host.wall()).seconds;
         self.load.advance(Passed { now, active });
         // (記述子のタイマーは、呼び出しの見る前に時刻を数える)
-        disk.files.pass_alarms(moment(host));
+        disk.files.pass_alarms(|| moment(host));
         // (シグナルの口が読めるかは、呼んだスレッドに残るシグナルで決まる)
         disk.files.notice_signals(task.signals.raised(&task.process.handlers));
         disk.files.enter_thread(task.thread);

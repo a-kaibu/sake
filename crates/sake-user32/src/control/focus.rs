@@ -25,12 +25,8 @@ use sake::win::{Reply, state};
 
 use super::Kind;
 
-/// 中の Edit がフォーカスを失ったことを ComboBox へ知らせる、システムの中だけの番号。
-pub(super) const CB_KILLCOMBOFOCUS: u32 = 0x0167;
-/// EM_SETSEL。
-pub(crate) const EM_SETSEL: u32 = 0x00B1;
-/// EM_GETPASSWORDCHAR。
-pub(super) const EM_GETPASSWORDCHAR: u32 = 0x00D2;
+pub(super) use sake_user32_core::control::messages::{CB_KILLCOMBOFOCUS, EM_GETPASSWORDCHAR};
+pub(crate) use sake_user32_core::control::messages::EM_SETSEL;
 /// 全体を選ぶ EM_SETSEL の終わり。
 const WHOLE_TEXT: u32 = 0x7FFF_FFFF;
 /// EN_SETFOCUS。

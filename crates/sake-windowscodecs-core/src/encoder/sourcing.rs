@@ -151,7 +151,10 @@ fn sourced(state: &mut State<'_>, job: Job, read: &[u8]) -> Stepped {
         }
         Chosen::Png(_) | Chosen::Jpeg(_) => {
             let out = turning::rows(job, from, convert, (size.width, pixel.row(size.width).ok_or_else(mismatched)?), read)?;
-            let bytes = pixel.fed(draft, out)?;
+            let bytes = match pixel.fed(draft, out)? {
+                Ok(bytes) => bytes,
+                Err(refusal) => return settled(Err(Stop::Refused(refusal))).map(Step::Done),
+            };
             if bytes.is_empty() {
                 return advanced(state, job);
             }

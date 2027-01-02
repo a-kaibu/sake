@@ -226,3 +226,15 @@
   - 値が空の別名は、SND_NODEFAULT なら FALSE (0x57)、でなければ既定の音 (.Default) を鳴らす。読めない音は SND_NODEFAULT が無ければ既定の音で TRUE。
   - 既定の音も空か無いとき (サウンドの設定「サウンドなし」): 待つ呼び出しは FALSE (2)、待たない呼び出しは TRUE (2)。鳴っている音は止めない。
 - sake のレジストリは HKCU\AppEvents の下を作れないので割り当てが無く、「サウンドなし」と同じに答える。
+
+## midiOut (guest/midiout.golden、CI の Windows Server 2025)
+
+- 装置は「Microsoft GS Wavetable Synth」の一つと MIDI マッパー。一度に開けるのは一つで、装置とマッパーのどちらを開いていても次は
+  MMSYSERR_ALLOCATED。
+- 手続きの通知は呼んだスレッドで、関数が戻る前に届く (MOM_OPEN・MOM_DONE・MOM_CLOSE)。midiOutLongMsg は戻るときには WHDR_DONE。
+- midiOutShortMsg はどの語も 0。準備していないヘッダの midiOutLongMsg は、装置を確かめる前に MIDIERR_UNPREPARED。
+- 合成器の音量は左右を持たず下の語が両方になる。マッパーは左右をそのまま覚える。閉じた装置の音量は MMSYSERR_BADDEVICEID、NULL は
+  MMSYSERR_NODRIVER。
+- 名前の後ろのバイトは Windows では毎回違う (sake は 0)。
+- sake は音を合成せず、送られたメッセージを流れごとにホストへ渡す (`Sound::Midi`)。合成はホストの仕事で、音色は合成器の音源によるので
+  Windows の合成器と同じにはならない。

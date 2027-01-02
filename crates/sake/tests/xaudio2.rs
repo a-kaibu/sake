@@ -76,7 +76,7 @@ mod xaudio2 {
                         groups.push(std::mem::take(&mut pieces));
                     }
                 }
-                Sound::Music { .. } | Sound::Volume { .. } | Sound::Loudness { .. } => panic!("XAudio2 は使わない"),
+                Sound::Music { .. } | Sound::Volume { .. } | Sound::Loudness { .. } | Sound::Midi { .. } | Sound::Gain { .. } => panic!("XAudio2 は使わない"),
             }
         }
         assert!(open.is_empty(), "終わりには全て閉じている");

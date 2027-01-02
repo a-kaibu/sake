@@ -159,7 +159,10 @@ fn streamed_lines(state: &mut State<'_>, encoder: u32, lines: Lines, pixels: Va)
     };
     let rows = read(&mut state.guest, pixels, lines, row)?.concat();
     let draft = state.encoding(encoder)?.stage().and_then(|stage| stage.draft()).map_err(|_| mismatched())?;
-    let bytes = pixel.fed(draft, rows)?;
+    let bytes = match pixel.fed(draft, rows)? {
+        Ok(bytes) => bytes,
+        Err(refusal) => return settled(Err(Stop::Refused(refusal))).map(Step::Done),
+    };
     if bytes.is_empty() {
         draft.written = draft.written.saturating_add(lines.count);
         return Ok(finished());

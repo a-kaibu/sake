@@ -32,16 +32,7 @@ use sake_user32_core::selection::Selection;
 use super::focus::{EM_GETPASSWORDCHAR, EM_SETSEL, notice};
 use super::{Control, Kind};
 
-/// EM_GETSEL。
-pub(crate) const EM_GETSEL: u32 = 0x00B0;
-/// EM_SETMARGINS。
-pub(crate) const EM_SETMARGINS: u32 = 0x00D3;
-/// EM_GETMARGINS。
-pub(crate) const EM_GETMARGINS: u32 = 0x00D4;
-/// EM_POSFROMCHAR。
-pub(crate) const EM_POSFROMCHAR: u32 = 0x00D6;
-/// EM_GETLIMITTEXT。
-pub(crate) const EM_GETLIMITTEXT: u32 = 0x00D5;
+pub(crate) use sake_user32_core::control::messages::{EM_GETSEL, EM_GETLIMITTEXT};
 /// ES_PASSWORD。
 const ES_PASSWORD: u32 = 0x0020;
 /// EN_CHANGE。

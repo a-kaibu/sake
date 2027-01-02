@@ -1,0 +1,476 @@
+NSApplicationDidUpdateNotification [NSApplicationDidUpdateNotification]
+NSControlTextDidBeginEditingNotification [NSControlTextDidBeginEditingNotification]
+NSControlTextDidEndEditingNotification [NSControlTextDidEndEditingNotification]
+NSDeviceRGBColorSpace [NSDeviceRGBColorSpace]
+NSEventTrackingRunLoopMode [NSEventTrackingRunLoopMode]
+NSFileSystemFileNumber [NSFileSystemFileNumber]
+NSFilenamesPboardType [NSFilenamesPboardType]
+NSFontAttributeName [NSFont]
+NSLocalizedDescriptionKey [NSLocalizedDescription]
+NSModalPanelRunLoopMode [NSModalPanelRunLoopMode]
+NSStringPboardType [NSStringPboardType]
+NSTextDidBeginEditingNotification [NSTextDidBeginEditingNotification]
+NSTextDidEndEditingNotification [NSTextDidEndEditingNotification]
+NSToolbarFlexibleSpaceItemIdentifier [NSToolbarFlexibleSpaceItem]
+NSToolbarSeparatorItemIdentifier [NSToolbarSeparatorItem]
+NSToolbarSpaceItemIdentifier [NSToolbarSpaceItem]
+NSURLContentAccessDateKey [NSURLContentAccessDateKey]
+NSURLContentModificationDateKey [NSURLContentModificationDateKey]
+NSURLCreationDateKey [NSURLCreationDateKey]
+NSURLIsDirectoryKey [NSURLIsDirectoryKey]
+NSURLIsPackageKey [NSURLIsPackageKey]
+NSURLLinkCountKey [NSURLLinkCountKey]
+NSURLNameKey [NSURLNameKey]
+NSURLParentDirectoryURLKey [NSURLParentDirectoryURLKey]
+NSURLTotalFileAllocatedSizeKey [NSURLTotalFileAllocatedSizeKey]
+NSURLTotalFileSizeKey [NSURLTotalFileSizeKey]
+NSURLVolumeAvailableCapacityKey [NSURLVolumeAvailableCapacityKey]
+NSURLVolumeTotalCapacityKey [NSURLVolumeTotalCapacityKey]
+NSURLVolumeURLKey [NSURLVolumeURLKey]
+NSWindowDidBecomeKeyNotification [NSWindowDidBecomeKeyNotification]
+NSWindowDidBecomeMainNotification [NSWindowDidBecomeMainNotification]
+NSWindowDidResignKeyNotification [NSWindowDidResignKeyNotification]
+NSWindowDidResignMainNotification [NSWindowDidResignMainNotification]
+NSWindowWillCloseNotification [NSWindowWillCloseNotification]
+NSWorkspaceRecycleOperation [recycle]
+zero 0 0 {0 0 0 0}
+pair 0 0 1 1 1
+pair 0 1 0 1 1
+pair 0 2 0 0 0
+pair 0 3 0 1 0
+pair 0 4 0 0 0
+pair 0 5 0 0 0
+pair 0 6 0 0 0
+pair 0 7 0 0 0
+pair 0 8 0 0 0
+pair 0 9 0 1 0
+pair 0 10 0 0 0
+inside 0 0 1
+inside 0 1 0
+inside 0 2 0
+inside 0 3 0
+inside 0 4 1
+inside 0 5 0
+inside 0 6 1
+inside 0 7 1
+inside 0 8 0
+divide 0 0 0 {0 0 0 10} {0 0 10 10}
+divide 0 0 1 {0 0 10 0} {0 0 10 10}
+divide 0 0 2 {10 0 0 10} {0 0 10 10}
+divide 0 0 3 {0 10 10 0} {0 0 10 10}
+divide 0 1 0 {0 0 3 10} {3 0 7 10}
+divide 0 1 1 {0 0 10 3} {0 3 10 7}
+divide 0 1 2 {7 0 3 10} {0 0 7 10}
+divide 0 1 3 {0 7 10 3} {0 0 10 7}
+divide 0 2 0 {0 0 10 10} {10 0 0 10}
+divide 0 2 1 {0 0 10 10} {0 10 10 0}
+divide 0 2 2 {0 0 10 10} {0 0 0 10}
+divide 0 2 3 {0 0 10 10} {0 0 10 0}
+divide 0 3 0 {0 0 10 10} {10 0 0 10}
+divide 0 3 1 {0 0 10 10} {0 10 10 0}
+divide 0 3 2 {0 0 10 10} {0 0 0 10}
+divide 0 3 3 {0 0 10 10} {0 0 10 0}
+divide 0 4 0 {0 0 -1 10} {-1 0 11 10}
+divide 0 4 1 {0 0 10 -1} {0 -1 10 11}
+divide 0 4 2 {11 0 -1 10} {0 0 11 10}
+divide 0 4 3 {0 11 10 -1} {0 0 10 11}
+pair 1 0 0 1 1
+pair 1 1 1 1 1
+pair 1 2 0 0 0
+pair 1 3 0 0 0
+pair 1 4 0 0 0
+pair 1 5 0 0 0
+pair 1 6 0 0 0
+pair 1 7 0 0 0
+pair 1 8 0 0 0
+pair 1 9 0 1 0
+pair 1 10 0 0 0
+inside 1 0 0
+inside 1 1 1
+inside 1 2 1
+inside 1 3 1
+inside 1 4 1
+inside 1 5 0
+inside 1 6 1
+inside 1 7 0
+inside 1 8 0
+divide 1 0 0 {5 5 0 10} {5 5 10 10}
+divide 1 0 1 {5 5 10 0} {5 5 10 10}
+divide 1 0 2 {15 5 0 10} {5 5 10 10}
+divide 1 0 3 {5 15 10 0} {5 5 10 10}
+divide 1 1 0 {5 5 3 10} {8 5 7 10}
+divide 1 1 1 {5 5 10 3} {5 8 10 7}
+divide 1 1 2 {12 5 3 10} {5 5 7 10}
+divide 1 1 3 {5 12 10 3} {5 5 10 7}
+divide 1 2 0 {5 5 10 10} {15 5 0 10}
+divide 1 2 1 {5 5 10 10} {5 15 10 0}
+divide 1 2 2 {5 5 10 10} {5 5 0 10}
+divide 1 2 3 {5 5 10 10} {5 5 10 0}
+divide 1 3 0 {5 5 10 10} {15 5 0 10}
+divide 1 3 1 {5 5 10 10} {5 15 10 0}
+divide 1 3 2 {5 5 10 10} {5 5 0 10}
+divide 1 3 3 {5 5 10 10} {5 5 10 0}
+divide 1 4 0 {5 5 -1 10} {4 5 11 10}
+divide 1 4 1 {5 5 10 -1} {5 4 10 11}
+divide 1 4 2 {16 5 -1 10} {5 5 11 10}
+divide 1 4 3 {5 16 10 -1} {5 5 10 11}
+pair 2 0 0 0 0
+pair 2 1 0 0 0
+pair 2 2 1 1 1
+pair 2 3 0 0 0
+pair 2 4 0 0 0
+pair 2 5 0 0 0
+pair 2 6 0 0 1
+pair 2 7 0 0 0
+pair 2 8 0 0 0
+pair 2 9 0 0 0
+pair 2 10 0 0 0
+inside 2 0 0
+inside 2 1 0
+inside 2 2 0
+inside 2 3 0
+inside 2 4 0
+inside 2 5 0
+inside 2 6 0
+inside 2 7 0
+inside 2 8 0
+divide 2 0 0 {10 0 0 5} {10 0 5 5}
+divide 2 0 1 {10 0 5 0} {10 0 5 5}
+divide 2 0 2 {15 0 0 5} {10 0 5 5}
+divide 2 0 3 {10 5 5 0} {10 0 5 5}
+divide 2 1 0 {10 0 3 5} {13 0 2 5}
+divide 2 1 1 {10 0 5 3} {10 3 5 2}
+divide 2 1 2 {12 0 3 5} {10 0 2 5}
+divide 2 1 3 {10 2 5 3} {10 0 5 2}
+divide 2 2 0 {10 0 5 5} {15 0 0 5}
+divide 2 2 1 {10 0 5 5} {10 5 5 0}
+divide 2 2 2 {10 0 5 5} {10 0 0 5}
+divide 2 2 3 {10 0 5 5} {10 0 5 0}
+divide 2 3 0 {10 0 5 5} {15 0 0 5}
+divide 2 3 1 {10 0 5 5} {10 5 5 0}
+divide 2 3 2 {10 0 5 5} {10 0 0 5}
+divide 2 3 3 {10 0 5 5} {10 0 5 0}
+divide 2 4 0 {10 0 -1 5} {9 0 6 5}
+divide 2 4 1 {10 0 5 -1} {10 -1 5 6}
+divide 2 4 2 {16 0 -1 5} {10 0 6 5}
+divide 2 4 3 {10 6 5 -1} {10 0 5 6}
+pair 3 0 0 1 0
+pair 3 1 0 0 0
+pair 3 2 0 0 0
+pair 3 3 1 1 1
+pair 3 4 0 0 0
+pair 3 5 0 0 0
+pair 3 6 0 0 0
+pair 3 7 0 0 0
+pair 3 8 0 0 0
+pair 3 9 0 0 0
+pair 3 10 0 0 0
+inside 3 0 0
+inside 3 1 0
+inside 3 2 0
+inside 3 3 0
+inside 3 4 0
+inside 3 5 0
+inside 3 6 0
+inside 3 7 0
+inside 3 8 0
+divide 3 0 0 {2 2 0 3} {2 2 3 3}
+divide 3 0 1 {2 2 3 0} {2 2 3 3}
+divide 3 0 2 {5 2 0 3} {2 2 3 3}
+divide 3 0 3 {2 5 3 0} {2 2 3 3}
+divide 3 1 0 {2 2 3 3} {5 2 0 3}
+divide 3 1 1 {2 2 3 3} {2 5 3 0}
+divide 3 1 2 {2 2 3 3} {2 2 0 3}
+divide 3 1 3 {2 2 3 3} {2 2 3 0}
+divide 3 2 0 {2 2 3 3} {5 2 0 3}
+divide 3 2 1 {2 2 3 3} {2 5 3 0}
+divide 3 2 2 {2 2 3 3} {2 2 0 3}
+divide 3 2 3 {2 2 3 3} {2 2 3 0}
+divide 3 3 0 {2 2 3 3} {5 2 0 3}
+divide 3 3 1 {2 2 3 3} {2 5 3 0}
+divide 3 3 2 {2 2 3 3} {2 2 0 3}
+divide 3 3 3 {2 2 3 3} {2 2 3 0}
+divide 3 4 0 {2 2 -1 3} {1 2 4 3}
+divide 3 4 1 {2 2 3 -1} {2 1 3 4}
+divide 3 4 2 {6 2 -1 3} {2 2 4 3}
+divide 3 4 3 {2 6 3 -1} {2 2 3 4}
+pair 4 0 0 0 0
+pair 4 1 0 0 0
+pair 4 2 0 0 0
+pair 4 3 0 0 0
+pair 4 4 1 0 1
+pair 4 5 0 0 0
+pair 4 6 0 0 0
+pair 4 7 0 0 0
+pair 4 8 0 0 0
+pair 4 9 0 0 0
+pair 4 10 0 0 0
+inside 4 0 0
+inside 4 1 0
+inside 4 2 0
+inside 4 3 0
+inside 4 4 0
+inside 4 5 0
+inside 4 6 0
+inside 4 7 0
+inside 4 8 0
+divide 4 0 0 {0 0 0 10} {0 0 0 10}
+divide 4 0 1 {0 0 0 0} {0 0 0 10}
+divide 4 0 2 {0 0 0 10} {0 0 0 10}
+divide 4 0 3 {0 10 0 0} {0 0 0 10}
+divide 4 1 0 {0 0 0 10} {0 0 0 10}
+divide 4 1 1 {0 0 0 3} {0 3 0 7}
+divide 4 1 2 {0 0 0 10} {0 0 0 10}
+divide 4 1 3 {0 7 0 3} {0 0 0 7}
+divide 4 2 0 {0 0 0 10} {0 0 0 10}
+divide 4 2 1 {0 0 0 10} {0 10 0 0}
+divide 4 2 2 {0 0 0 10} {0 0 0 10}
+divide 4 2 3 {0 0 0 10} {0 0 0 0}
+divide 4 3 0 {0 0 0 10} {0 0 0 10}
+divide 4 3 1 {0 0 0 10} {0 10 0 0}
+divide 4 3 2 {0 0 0 10} {0 0 0 10}
+divide 4 3 3 {0 0 0 10} {0 0 0 0}
+divide 4 4 0 {0 0 -1 10} {-1 0 1 10}
+divide 4 4 1 {0 0 0 -1} {0 -1 0 11}
+divide 4 4 2 {1 0 -1 10} {0 0 1 10}
+divide 4 4 3 {0 11 0 -1} {0 0 0 11}
+pair 5 0 0 0 0
+pair 5 1 0 0 0
+pair 5 2 0 0 0
+pair 5 3 0 0 0
+pair 5 4 0 0 0
+pair 5 5 1 0 1
+pair 5 6 0 0 0
+pair 5 7 0 0 0
+pair 5 8 0 0 0
+pair 5 9 0 0 0
+pair 5 10 0 0 0
+inside 5 0 0
+inside 5 1 0
+inside 5 2 0
+inside 5 3 0
+inside 5 4 0
+inside 5 5 0
+inside 5 6 0
+inside 5 7 0
+inside 5 8 0
+divide 5 0 0 {0 0 -4 10} {-4 0 0 10}
+divide 5 0 1 {0 0 -4 0} {0 0 -4 10}
+divide 5 0 2 {0 0 -4 10} {0 0 0 10}
+divide 5 0 3 {0 10 -4 0} {0 0 -4 10}
+divide 5 1 0 {0 0 -4 10} {-4 0 0 10}
+divide 5 1 1 {0 0 -4 3} {0 3 -4 7}
+divide 5 1 2 {0 0 -4 10} {0 0 0 10}
+divide 5 1 3 {0 7 -4 3} {0 0 -4 7}
+divide 5 2 0 {0 0 -4 10} {-4 0 0 10}
+divide 5 2 1 {0 0 -4 10} {0 10 -4 0}
+divide 5 2 2 {0 0 -4 10} {0 0 0 10}
+divide 5 2 3 {0 0 -4 10} {0 0 -4 0}
+divide 5 3 0 {0 0 -4 10} {-4 0 0 10}
+divide 5 3 1 {0 0 -4 10} {0 10 -4 0}
+divide 5 3 2 {0 0 -4 10} {0 0 0 10}
+divide 5 3 3 {0 0 -4 10} {0 0 -4 0}
+divide 5 4 0 {0 0 -4 10} {-4 0 0 10}
+divide 5 4 1 {0 0 -4 -1} {0 -1 -4 11}
+divide 5 4 2 {0 0 -4 10} {0 0 0 10}
+divide 5 4 3 {0 11 -4 -1} {0 0 -4 11}
+pair 6 0 0 0 0
+pair 6 1 0 0 0
+pair 6 2 0 0 1
+pair 6 3 0 0 0
+pair 6 4 0 0 0
+pair 6 5 0 0 0
+pair 6 6 1 1 1
+pair 6 7 0 0 0
+pair 6 8 0 0 0
+pair 6 9 0 0 0
+pair 6 10 0 0 0
+inside 6 0 0
+inside 6 1 0
+inside 6 2 0
+inside 6 3 0
+inside 6 4 0
+inside 6 5 0
+inside 6 6 0
+inside 6 7 0
+inside 6 8 0
+divide 6 0 0 {-5 -5 0 5} {-5 -5 5 5}
+divide 6 0 1 {-5 -5 5 0} {-5 -5 5 5}
+divide 6 0 2 {0 -5 0 5} {-5 -5 5 5}
+divide 6 0 3 {-5 0 5 0} {-5 -5 5 5}
+divide 6 1 0 {-5 -5 3 5} {-2 -5 2 5}
+divide 6 1 1 {-5 -5 5 3} {-5 -2 5 2}
+divide 6 1 2 {-3 -5 3 5} {-5 -5 2 5}
+divide 6 1 3 {-5 -3 5 3} {-5 -5 5 2}
+divide 6 2 0 {-5 -5 5 5} {0 -5 0 5}
+divide 6 2 1 {-5 -5 5 5} {-5 0 5 0}
+divide 6 2 2 {-5 -5 5 5} {-5 -5 0 5}
+divide 6 2 3 {-5 -5 5 5} {-5 -5 5 0}
+divide 6 3 0 {-5 -5 5 5} {0 -5 0 5}
+divide 6 3 1 {-5 -5 5 5} {-5 0 5 0}
+divide 6 3 2 {-5 -5 5 5} {-5 -5 0 5}
+divide 6 3 3 {-5 -5 5 5} {-5 -5 5 0}
+divide 6 4 0 {-5 -5 -1 5} {-6 -5 6 5}
+divide 6 4 1 {-5 -5 5 -1} {-5 -6 5 6}
+divide 6 4 2 {1 -5 -1 5} {-5 -5 6 5}
+divide 6 4 3 {-5 1 5 -1} {-5 -5 5 6}
+pair 7 0 0 0 0
+pair 7 1 0 0 0
+pair 7 2 0 0 0
+pair 7 3 0 0 0
+pair 7 4 0 0 0
+pair 7 5 0 0 0
+pair 7 6 0 0 0
+pair 7 7 1 0 1
+pair 7 8 0 0 1
+pair 7 9 0 0 0
+pair 7 10 0 0 0
+inside 7 0 0
+inside 7 1 0
+inside 7 2 0
+inside 7 3 0
+inside 7 4 0
+inside 7 5 0
+inside 7 6 0
+inside 7 7 0
+inside 7 8 0
+divide 7 0 0 {0 0 0 0} {0 0 0 0}
+divide 7 0 1 {0 0 0 0} {0 0 0 0}
+divide 7 0 2 {0 0 0 0} {0 0 0 0}
+divide 7 0 3 {0 0 0 0} {0 0 0 0}
+divide 7 1 0 {0 0 0 0} {0 0 0 0}
+divide 7 1 1 {0 0 0 0} {0 0 0 0}
+divide 7 1 2 {0 0 0 0} {0 0 0 0}
+divide 7 1 3 {0 0 0 0} {0 0 0 0}
+divide 7 2 0 {0 0 0 0} {0 0 0 0}
+divide 7 2 1 {0 0 0 0} {0 0 0 0}
+divide 7 2 2 {0 0 0 0} {0 0 0 0}
+divide 7 2 3 {0 0 0 0} {0 0 0 0}
+divide 7 3 0 {0 0 0 0} {0 0 0 0}
+divide 7 3 1 {0 0 0 0} {0 0 0 0}
+divide 7 3 2 {0 0 0 0} {0 0 0 0}
+divide 7 3 3 {0 0 0 0} {0 0 0 0}
+divide 7 4 0 {0 0 -1 0} {-1 0 1 0}
+divide 7 4 1 {0 0 0 -1} {0 -1 0 1}
+divide 7 4 2 {1 0 -1 0} {0 0 1 0}
+divide 7 4 3 {0 1 0 -1} {0 0 0 1}
+pair 8 0 0 0 0
+pair 8 1 0 0 0
+pair 8 2 0 0 0
+pair 8 3 0 0 0
+pair 8 4 0 0 0
+pair 8 5 0 0 0
+pair 8 6 0 0 0
+pair 8 7 0 0 1
+pair 8 8 1 0 1
+pair 8 9 0 0 0
+pair 8 10 0 0 0
+inside 8 0 0
+inside 8 1 0
+inside 8 2 0
+inside 8 3 0
+inside 8 4 0
+inside 8 5 0
+inside 8 6 0
+inside 8 7 0
+inside 8 8 0
+divide 8 0 0 {1 1 0 0} {1 1 0 0}
+divide 8 0 1 {1 1 0 0} {1 1 0 0}
+divide 8 0 2 {1 1 0 0} {1 1 0 0}
+divide 8 0 3 {1 1 0 0} {1 1 0 0}
+divide 8 1 0 {1 1 0 0} {1 1 0 0}
+divide 8 1 1 {1 1 0 0} {1 1 0 0}
+divide 8 1 2 {1 1 0 0} {1 1 0 0}
+divide 8 1 3 {1 1 0 0} {1 1 0 0}
+divide 8 2 0 {1 1 0 0} {1 1 0 0}
+divide 8 2 1 {1 1 0 0} {1 1 0 0}
+divide 8 2 2 {1 1 0 0} {1 1 0 0}
+divide 8 2 3 {1 1 0 0} {1 1 0 0}
+divide 8 3 0 {1 1 0 0} {1 1 0 0}
+divide 8 3 1 {1 1 0 0} {1 1 0 0}
+divide 8 3 2 {1 1 0 0} {1 1 0 0}
+divide 8 3 3 {1 1 0 0} {1 1 0 0}
+divide 8 4 0 {1 1 -1 0} {0 1 1 0}
+divide 8 4 1 {1 1 0 -1} {1 0 0 1}
+divide 8 4 2 {2 1 -1 0} {1 1 1 0}
+divide 8 4 3 {1 2 0 -1} {1 1 0 1}
+pair 9 0 0 1 0
+pair 9 1 0 1 0
+pair 9 2 0 0 0
+pair 9 3 0 0 0
+pair 9 4 0 0 0
+pair 9 5 0 0 0
+pair 9 6 0 0 0
+pair 9 7 0 0 0
+pair 9 8 0 0 0
+pair 9 9 1 1 1
+pair 9 10 0 0 0
+inside 9 0 0
+inside 9 1 1
+inside 9 2 0
+inside 9 3 0
+inside 9 4 1
+inside 9 5 0
+inside 9 6 0
+inside 9 7 0
+inside 9 8 0
+divide 9 0 0 {9.5 9.5 0 1} {9.5 9.5 1 1}
+divide 9 0 1 {9.5 9.5 1 0} {9.5 9.5 1 1}
+divide 9 0 2 {10.5 9.5 0 1} {9.5 9.5 1 1}
+divide 9 0 3 {9.5 10.5 1 0} {9.5 9.5 1 1}
+divide 9 1 0 {9.5 9.5 1 1} {10.5 9.5 0 1}
+divide 9 1 1 {9.5 9.5 1 1} {9.5 10.5 1 0}
+divide 9 1 2 {9.5 9.5 1 1} {9.5 9.5 0 1}
+divide 9 1 3 {9.5 9.5 1 1} {9.5 9.5 1 0}
+divide 9 2 0 {9.5 9.5 1 1} {10.5 9.5 0 1}
+divide 9 2 1 {9.5 9.5 1 1} {9.5 10.5 1 0}
+divide 9 2 2 {9.5 9.5 1 1} {9.5 9.5 0 1}
+divide 9 2 3 {9.5 9.5 1 1} {9.5 9.5 1 0}
+divide 9 3 0 {9.5 9.5 1 1} {10.5 9.5 0 1}
+divide 9 3 1 {9.5 9.5 1 1} {9.5 10.5 1 0}
+divide 9 3 2 {9.5 9.5 1 1} {9.5 9.5 0 1}
+divide 9 3 3 {9.5 9.5 1 1} {9.5 9.5 1 0}
+divide 9 4 0 {9.5 9.5 -1 1} {8.5 9.5 2 1}
+divide 9 4 1 {9.5 9.5 1 -1} {9.5 8.5 1 2}
+divide 9 4 2 {11.5 9.5 -1 1} {9.5 9.5 2 1}
+divide 9 4 3 {9.5 11.5 1 -1} {9.5 9.5 1 2}
+pair 10 0 0 0 0
+pair 10 1 0 0 0
+pair 10 2 0 0 0
+pair 10 3 0 0 0
+pair 10 4 0 0 0
+pair 10 5 0 0 0
+pair 10 6 0 0 0
+pair 10 7 0 0 0
+pair 10 8 0 0 0
+pair 10 9 0 0 0
+pair 10 10 1 0 1
+inside 10 0 0
+inside 10 1 0
+inside 10 2 0
+inside 10 3 0
+inside 10 4 0
+inside 10 5 0
+inside 10 6 0
+inside 10 7 0
+inside 10 8 0
+divide 10 0 0 {10 10 -5 -5} {5 10 0 -5}
+divide 10 0 1 {10 10 -5 -5} {10 5 -5 0}
+divide 10 0 2 {10 10 -5 -5} {10 10 0 -5}
+divide 10 0 3 {10 10 -5 -5} {10 10 -5 0}
+divide 10 1 0 {10 10 -5 -5} {5 10 0 -5}
+divide 10 1 1 {10 10 -5 -5} {10 5 -5 0}
+divide 10 1 2 {10 10 -5 -5} {10 10 0 -5}
+divide 10 1 3 {10 10 -5 -5} {10 10 -5 0}
+divide 10 2 0 {10 10 -5 -5} {5 10 0 -5}
+divide 10 2 1 {10 10 -5 -5} {10 5 -5 0}
+divide 10 2 2 {10 10 -5 -5} {10 10 0 -5}
+divide 10 2 3 {10 10 -5 -5} {10 10 -5 0}
+divide 10 3 0 {10 10 -5 -5} {5 10 0 -5}
+divide 10 3 1 {10 10 -5 -5} {10 5 -5 0}
+divide 10 3 2 {10 10 -5 -5} {10 10 0 -5}
+divide 10 3 3 {10 10 -5 -5} {10 10 -5 0}
+divide 10 4 0 {10 10 -5 -5} {5 10 0 -5}
+divide 10 4 1 {10 10 -5 -5} {10 5 -5 0}
+divide 10 4 2 {10 10 -5 -5} {10 10 0 -5}
+divide 10 4 3 {10 10 -5 -5} {10 10 -5 0}

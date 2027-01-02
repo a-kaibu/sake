@@ -141,7 +141,8 @@ export class Sake extends Execution {
   }
 
   // 実行ファイル `exe` を `at` 個の命令まで実行し、そこの実行の全体の保存 (Buffer) を返す。指定は run と同じ。保存する前に終われば投げる。
-  save(exe, at, { translate = true, stepLimit = 1_000_000_000n, speakers = "virtual", codepage = 932 } = {}) {
+  save(exe, at, { translate = true, stepLimit = 1_000_000_000n, speakers = "virtual", codepage = 932, given } = {}) {
+    if (given !== undefined) this.give(given);
     this.bytes(this.exports.sake_input(exe.length), exe.length).set(exe);
     this.resetRunMetrics();
     const status = this.exports.sake_save(translate ? 1 : 0, stepLimit, speakers === "none" ? 1 : 0, codepage, at) >>> 0;
@@ -158,7 +159,10 @@ export class Sake extends Execution {
   // 時計で動かし、台本の報告を結果の `report` に返す。`libraries` と `fonts` は、同じディレクトリの DLL と機械のフォントの [名前, 中身] の並び。
   // 台本か指定が使えなければ、その理由を投げる。画面の絵は返さない。
   runScenes(exe, { name, codepage, screen, program, libraries, fonts, stepLimit = (1n << 63n) - 1n }) {
-    this.place(exe, libraries, fonts, [name, String(codepage), screen, program]);
+    this.beside(libraries, fonts);
+    const words = new TextEncoder().encode([name, String(codepage), screen, program].join("\0"));
+    this.bytes(this.exports.sake_arguments(words.length), words.length).set(words);
+    this.bytes(this.exports.sake_input(exe.length), exe.length).set(exe);
     this.resetRunMetrics();
     const status = this.exports.sake_run_scenes(stepLimit) >>> 0;
     const report = this.output();
@@ -166,26 +170,11 @@ export class Sake extends Execution {
     return { report };
   }
 
-  // 実行ファイル `exe`、添える DLL と機械のフォント (どちらも [名前, 中身] の並び)、指定の語を Wasm の領域に置く。
-  place(exe, libraries, fonts, words) {
-    for (const [font, files] of [[0, libraries], [1, fonts]]) {
-      for (const [file, contents] of files) {
-        const label = Buffer.from(file);
-        const at = this.exports.sake_beside(font, label.length, contents.length);
-        this.bytes(at, label.length).set(label);
-        this.bytes(at + label.length, contents.length).set(contents);
-      }
-    }
-    const text = Buffer.from(words.join("\0"));
-    this.bytes(this.exports.sake_arguments(text.length), text.length).set(text);
-    this.bytes(this.exports.sake_input(exe.length), exe.length).set(exe);
-  }
-
-  // 記録・再生・縮小の実行するもの `given` ({ name, libraries, fonts, stdin, words }) と、読む記録 `recorded` を置いて `start` を呼び、
+  // 記録・再生・縮小の実行するもの `given` (give の形) と、読む記録 `recorded` を置いて `start` を呼び、
   // 終了コード `code` と標準エラーに書く文 `message` を返す。
-  traced(exe, { name, libraries, fonts, stdin = new Uint8Array(0), words }, recorded, start) {
-    this.place(exe, libraries, fonts, [name, ...words]);
-    this.bytes(this.exports.sake_standard_input(stdin.length), stdin.length).set(stdin);
+  traced(exe, given, recorded, start) {
+    this.give(given);
+    this.bytes(this.exports.sake_input(exe.length), exe.length).set(exe);
     if (recorded !== undefined) this.bytes(this.exports.sake_recorded(recorded.length), recorded.length).set(recorded);
     this.resetRunMetrics();
     const code = start() >>> 0;

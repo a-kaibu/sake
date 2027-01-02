@@ -129,6 +129,29 @@ process.stdout.write(`${translated > 500} ${sake.liveBlocks()} ${sake.linkedSlot
         }
     }
 
+    /// `--cache` の実行が残した翻訳で、次の実行は訳し直さずに同じ出力になる。壊れた保存は読まずに訳し直す (64 ビットだけ)。
+    #[test]
+    fn translations_kept_by_a_run_serve_the_next_run() {
+        let dir = empty("linux-cached");
+        for (name, exe) in [("arm64", arm64::SORT), ("x64", x64::SORT)] {
+            std::fs::write(dir.join(name), exe).unwrap();
+            let cache = dir.join(format!("{name}.translations"));
+            std::fs::remove_file(&cache).ok();
+            std::fs::write(dir.join("input"), numbers()).unwrap();
+            let metrics = dir.join(format!("{name}.json"));
+            let run = || {
+                let output = Command::new("node").arg(repository().join("node/run.mjs")).arg(wasm()).arg(dir.join(name)).arg(&dir).arg("--cache").arg(&cache).arg("--linux")
+                    .env("SAKE_METRICS", &metrics).stdin(Stdio::from(std::fs::File::open(dir.join("input")).unwrap())).output().unwrap();
+                (output.status.code(), output.stdout, number(&std::fs::read_to_string(&metrics).unwrap(), "translated"))
+            };
+            let first = run();
+            assert!(first.2 > 0, "{name}: {first:?}");
+            assert_eq!(run(), (first.0, first.1.clone(), 0), "{name}");
+            std::fs::write(&cache, b"broken").unwrap();
+            assert_eq!(run(), first, "{name}");
+        }
+    }
+
     /// 機械語 `code` だけの Arm64 の実行ファイル。
     fn arm64_program(code: &[u32]) -> Vec<u8> {
         const AT: u64 = 0x1_0000;

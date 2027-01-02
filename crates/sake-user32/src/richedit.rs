@@ -36,36 +36,9 @@ const MEASURED_STYLE: u32 = 0x4000_0000 | 0x1000_0000 | 0x0080_0000 | 0x0020_000
 const WS_VSCROLL: u32 = 0x0020_0000;
 /// 作った RICHEDIT の文字の数の上限 (guest/richedit.golden の rich.font の limit)。
 const DEFAULT_LIMIT: u32 = 0x7FFF;
-/// WM_CREATE (WM_PARENTNOTIFY の wParam の下の語)。
-use sake_user32_core::wm::WM_CREATE;
-/// WM_GETTEXTLENGTH。
-use sake_user32_core::wm::WM_GETTEXTLENGTH;
-/// WM_DESTROY。
-use sake_user32_core::wm::WM_DESTROY;
-/// WM_NCDESTROY。
-use sake_user32_core::wm::WM_NCDESTROY;
-/// EM_GETLIMITTEXT。
-const EM_GETLIMITTEXT: u32 = 0x00D5;
-/// EM_GETLINECOUNT。
-const EM_GETLINECOUNT: u32 = 0x00BA;
-/// EM_LINEINDEX。
-const EM_LINEINDEX: u32 = 0x00BB;
-/// EM_REPLACESEL。
-const EM_REPLACESEL: u32 = 0x00C2;
-/// EM_GETFIRSTVISIBLELINE。
-const EM_GETFIRSTVISIBLELINE: u32 = 0x00CE;
-/// EM_POSFROMCHAR。
-const EM_POSFROMCHAR: u32 = 0x00D6;
-/// WM_PRINTCLIENT。
-use sake_user32_core::wm::WM_PRINTCLIENT;
-/// EM_GETCHARFORMAT。
-const EM_GETCHARFORMAT: u32 = 0x043A;
-/// EM_GETEVENTMASK。
-const EM_GETEVENTMASK: u32 = 0x043B;
-/// EM_SETCHARFORMAT。
-const EM_SETCHARFORMAT: u32 = 0x0444;
-/// EM_EXLIMITTEXT。
-pub(super) const EM_EXLIMITTEXT: u32 = 0x0435;
+use sake_user32_core::wm::{WM_CREATE, WM_GETTEXTLENGTH, WM_DESTROY, WM_NCDESTROY, WM_PRINTCLIENT};
+use sake_user32_core::control::messages::{EM_GETLIMITTEXT, EM_GETLINECOUNT, EM_LINEINDEX, EM_REPLACESEL, EM_GETFIRSTVISIBLELINE, EM_POSFROMCHAR, EM_GETCHARFORMAT, EM_GETEVENTMASK, EM_SETCHARFORMAT};
+pub(super) use sake_user32_core::control::messages::EM_EXLIMITTEXT;
 
 /// 大文字にしたクラスの名前 `key` の RichEdit のクラス。
 ///

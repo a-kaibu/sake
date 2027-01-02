@@ -5,13 +5,13 @@
 
 use sake_geom::{Depth, FillRule};
 use sake_geom::Point;
-use sake_raster::geom::Size;
+use sake_geom::Size;
 use sake_num::{Absent, AtLeastOne as _, OrAbsent as _};
 use sake_save::Save;
 use super::flat::Mark;
 use super::image::Area;
 use sake_mem::guest::host_len;
-use sake_raster::division::{ceil_div, low32};
+use sake_geom::division::{ceil_div, low32};
 
 #[cfg(kani)]
 mod proofs;

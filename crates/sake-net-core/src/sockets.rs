@@ -8,6 +8,7 @@ pub mod blocking;
 pub mod bound;
 pub mod connect;
 pub mod datagram;
+pub mod events;
 pub mod free;
 pub mod halting;
 pub mod listed;

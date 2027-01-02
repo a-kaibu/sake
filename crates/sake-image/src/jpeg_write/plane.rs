@@ -4,7 +4,7 @@ use sake_num::{Absent, Clamped, OrAbsent as _, host_len};
 
 use super::dct::{Block, forward};
 use super::tables::Quantizer;
-use super::{Header, Pixels};
+use super::{Custom, Header, Pixels, Quality};
 
 /// ブロックの位置。
 #[derive(Clone, Copy, Debug)]
@@ -134,45 +134,89 @@ fn reduced(full: &[u8], stride: usize, [across, down]: [u32; 2]) -> Vec<u8> {
     out
 }
 
-/// 灰色は一つ、色は Y・Cb・Cr の三つの面。
-pub(super) fn components(header: &Header, rows: &[u8]) -> Vec<Component> {
-    let (width, height) = (host_len(header.width), host_len(header.height));
-    let blocks = [header.width.div_ceil(8), header.height.div_ceil(8)];
-    let padded = |side: u32, to: u32| host_len(side.div_ceil(to).saturating_mul(to));
-    let quality = header.quality;
-    let plane = move |samples, stride, blocks, (quantizer, factors): (Quantizer, [u32; 2])| Component { stride, blocks, samples, quantizer, factors, steps: quantizer.steps(quality) };
+/// YCCK の色の成分にする青・緑・赤。Windows は CMYK の値を全て 255 から引いて libjpeg に渡し、libjpeg はシアン・マゼンタ・
+/// 黄をもう一度引いて色にするので、元の値がそのまま赤・緑・青になり、黒だけが反転して残る。
+const fn tints([cyan, magenta, yellow, _]: [u8; 4]) -> [u8; 3] {
+    [yellow, magenta, cyan]
+}
+
+/// 色の絵の大きさと色差の間引き。
+#[derive(Clone, Copy)]
+struct Frame<'a> {
+    width: u32,
+    height: u32,
+    factors: [u32; 2],
+    quality: Quality,
+    custom: &'a Custom,
+}
+
+impl Frame<'_> {
+    fn padded(side: u32, to: u32) -> usize {
+        host_len(side.div_ceil(to).saturating_mul(to))
+    }
+
+    fn plane(self, (stride, blocks): (usize, [u32; 2]), samples: Vec<u8>, (quantizer, factors): (Quantizer, [u32; 2])) -> Component {
+        Component { stride, blocks, samples, quantizer, factors, steps: self.custom.steps(quantizer, self.quality) }
+    }
+
+    /// 間引かない面の横のバイト数。
+    fn stride(self) -> usize {
+        let [across, _] = self.factors;
+        Self::padded(self.width, across.saturating_mul(8))
+    }
+
+    /// 明るさと同じ細かさの面。`values` は絵の画素の順の値。
+    fn full(self, values: impl Iterator<Item = u8>) -> Component {
+        let [_, down] = self.factors;
+        let stride = self.stride();
+        let samples = widened(values, host_len(self.width), stride, Self::padded(self.height, down.saturating_mul(8)));
+        let blocks = [self.width.div_ceil(8), self.height.div_ceil(8)];
+        self.plane((stride, blocks), samples, (Quantizer::Luma, self.factors))
+    }
+
+    /// 間引いた色差の面。
+    fn chroma(self, values: impl Iterator<Item = u8>) -> Component {
+        let [across, down] = self.factors;
+        let stride = self.stride();
+        // 色差の下の端は、間引いた後の行を複写する。
+        let filled = widened(values, host_len(self.width), stride, Self::padded(self.height, down));
+        let narrow = stride >> across.trailing_zeros();
+        let lines = Self::padded(self.height, down.saturating_mul(8)) >> down.trailing_zeros();
+        let samples = deepened(reduced(&filled, stride, self.factors), narrow, lines);
+        let blocks = [self.width.div_ceil(across).div_ceil(8), self.height.div_ceil(down).div_ceil(8)];
+        self.plane((narrow, blocks), samples, (Quantizer::Chroma, [1, 1]))
+    }
+
+    /// Y・Cb・Cr の三つの面。`pixels` は色を変えた後の画素。
+    fn colors(self, pixels: &[[u8; 3]]) -> Vec<Component> {
+        let channel = |index: usize| {
+            pixels.iter().map(move |&[y, cb, cr]| match index {
+                0 => y,
+                1 => cb,
+                _ => cr,
+            })
+        };
+        vec![self.full(channel(0)), self.chroma(channel(1)), self.chroma(channel(2))]
+    }
+}
+
+/// 灰色は一つ、色は Y・Cb・Cr の三つ、CMYK は黒を加えた四つの面。
+pub(super) fn components(header: &Header, custom: &Custom, rows: &[u8]) -> Vec<Component> {
+    let Header { width, height, quality, .. } = *header;
+    let frame = Frame { width, height, factors: header.mcu(), quality, custom };
+    let count = host_len(width).saturating_mul(host_len(height));
     match header.pixels {
-        Pixels::Gray => {
-            let stride = padded(header.width, 8);
-            let samples = widened(rows.iter().copied(), width, stride, padded(header.height, 8));
-            vec![plane(samples, stride, blocks, (Quantizer::Luma, [1, 1]))]
-        }
+        Pixels::Gray => vec![frame.full(rows.iter().copied())],
         Pixels::Bgr => {
-            let (pixels, _) = rows.as_chunks::<3>();
-            let factors @ [across, down] = header.sampling.factors();
-            let stride = padded(header.width, across.saturating_mul(8));
-            let lines = padded(header.height, down.saturating_mul(8));
-            // 色差の下の端は、間引いた後の行を複写する。
-            let filled = padded(header.height, down);
-            let half = [header.width.div_ceil(across).div_ceil(8), header.height.div_ceil(down).div_ceil(8)];
-            let channel = |index: usize| {
-                let values = pixels.iter().take(width.saturating_mul(height)).map(move |&pixel| {
-                    let [y, cb, cr] = converted(pixel);
-                    match index {
-                        0 => y,
-                        1 => cb,
-                        _ => cr,
-                    }
-                });
-                widened(values, width, stride, if index == 0 { lines } else { filled })
-            };
-            let narrow = stride >> across.trailing_zeros();
-            let chroma = |index| deepened(reduced(&channel(index), stride, factors), narrow, lines >> down.trailing_zeros());
-            vec![
-                plane(channel(0), stride, blocks, (Quantizer::Luma, factors)),
-                plane(chroma(1), narrow, half, (Quantizer::Chroma, [1, 1])),
-                plane(chroma(2), narrow, half, (Quantizer::Chroma, [1, 1])),
-            ]
+            let ycc: Vec<[u8; 3]> = rows.as_chunks::<3>().0.iter().take(count).map(|&pixel| converted(pixel)).collect();
+            frame.colors(&ycc)
+        }
+        Pixels::Cmyk => {
+            let pixels = rows.as_chunks::<4>().0.iter().take(count);
+            let ycc: Vec<[u8; 3]> = pixels.clone().map(|&pixel| converted(tints(pixel))).collect();
+            let mut parts = frame.colors(&ycc);
+            parts.push(frame.full(pixels.map(|&[_, _, _, black]| !black)));
+            parts
         }
     }
 }

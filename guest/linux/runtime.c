@@ -82,7 +82,32 @@ static void names(void) {
     hex("capability", (word)call3(SYS_prctl, 23, 0, 0));
     hex("capability-past", (word)call3(SYS_prctl, 23, 41, 0));
     hex("capability-far", (word)call3(SYS_prctl, 23, 64, 0));
+    // PR_SET_THP_DISABLE・PR_GET_THP_DISABLE: 使わない欄が 0 でなければ断り、立てた旗は写した子が継ぐ。
+    hex("huge", (word)call5(SYS_prctl, 42, 0, 0, 0, 0));
+    for (u32 i = 0; i < 4; i++)
+        hex("huge-get-extra", (word)call5(SYS_prctl, 42, i == 0, i == 1, i == 2, i == 3));
+    for (u32 i = 0; i < 3; i++)
+        hex("huge-set-extra", (word)call5(SYS_prctl, 41, 1, i == 0, i == 1, i == 2));
+    hex("huge-clear-extra", (word)call5(SYS_prctl, 41, 0, 1, 0, 0));
+    hex("huge", (word)call5(SYS_prctl, 42, 0, 0, 0, 0));
+    hex("huge-disable", (word)call5(SYS_prctl, 41, 7, 0, 0, 0));
+    hex("huge", (word)call5(SYS_prctl, 42, 0, 0, 0, 0));
+    static int status;
+    sword child = call5(SYS_clone, 17, 0, 0, 0, 0);
+    if (child == 0) call3(SYS_exit_group, (word)call5(SYS_prctl, 42, 0, 0, 0, 0), 0, 0);
+    call4(SYS_wait4, (word)child, (word)&status, 0, 0);
+    hex("huge-child", (word)status);
+    hex("huge-enable", (word)call5(SYS_prctl, 41, 0, 0, 0, 0));
+    hex("huge", (word)call5(SYS_prctl, 42, 0, 0, 0, 0));
     bytes("last", name, 20);
+    // setfsuid・setfsgid: 答えは替える前の番号で、特権が無ければ今の番号の他へは替わらない。
+    for (u32 i = 0; i < 2; i++) {
+        word number = i ? SYS_setfsgid32 : SYS_setfsuid32, own = (word)call3(i ? SYS_getgid32 : SYS_getuid32, 0, 0, 0);
+        hex("file-own", (word)call3(number, own, 0, 0) == own);
+        hex("file-none", (word)call3(number, (word)-1, 0, 0) == own);
+        hex("file-other", (word)call3(number, own + 1, 0, 0) == own);
+        hex("file-after", (word)call3(number, (word)-1, 0, 0) == own);
+    }
 }
 
 static void restartable(void) {

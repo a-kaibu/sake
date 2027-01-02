@@ -98,6 +98,8 @@ pub enum UserThen {
     Destroy(Box<Destruction>),
     /// ウィンドウのフックの関数の戻り ([`super::hook::returned`])。
     Hook(Taken),
+    /// 手続きの前の WH_CALLWNDPROC のフックの戻り ([`super::hook::seen`])。
+    Watched,
     /// 開いたメニューの追跡の輪が送ったメッセージの戻り ([`super::menu::tracking::advance`])。
     MenuLoop,
     /// ボタンが離れるのを待つ一覧の輪が配ったメッセージの戻り。
@@ -132,6 +134,7 @@ impl Continues for User {
             UserThen::Retrieve(retrieve) => super::retrieve::returned(ctx, thread, retrieve, result),
             UserThen::Dialog { hwnd, step } => super::dialog::step(ctx, thread, hwnd, step, result),
             UserThen::Hook(taken) => super::hook::returned(ctx, thread, taken),
+            UserThen::Watched => Ok(super::hook::seen(ctx, thread)),
             UserThen::MenuLoop => super::menu::tracking::advance(ctx, thread),
             UserThen::PressLoop(hwnd) => super::control::pressing::awaiting(ctx, thread, hwnd),
             UserThen::ListImages(then) => super::inherited::listview::images_returned(ctx, then, result),
