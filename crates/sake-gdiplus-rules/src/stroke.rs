@@ -195,6 +195,28 @@ pub fn banded(ends: [Point; 2], nib: Nib, (bands, smoothing): (&[[Real; 2]], u32
     }
 }
 
+/// 線 `ends` を矢じり `heads` の三角を重ねて塗ると届く所。本体の線は `body` へ短くし、1.5 画素以下の太さでも太さの長方形で
+/// 塗る (guest/gdipcua.golden)。
+///
+/// # 契約
+/// - 前: 絵の幅と高さは 2^31 より小さい (絵を作る関数が負の大きさを拒む) @caller
+/// - 後: 線を塗らない時はその答え、塗る時は本体と三角を順に並べる @test(sake::guests gdipcua::the_default_host_matches_windows)
+#[must_use]
+pub fn capped(ends: [Point; 2], body: [Point; 2], nib: Nib, (heads, smoothing): (&[[Point; 3]], u32), size: Size<u32>) -> Vec<Reach> {
+    match stroke(ends, nib, (Real::ONE, smoothing), size) {
+        Reach::Touches(Some(_)) => {
+            let half = nib.thickness * Real::HALF;
+            let shaft = outline(body, [half, half - nib.thickness], Real::ONE).map(|corners| Shape::of(&corners.map(spot), smoothing));
+            shaft
+                .into_iter()
+                .chain(heads.iter().map(|head| Shape::of(&head.map(spot), smoothing)))
+                .map(|shape| Reach::Touches(Some(Cover::Shape(shape))))
+                .collect()
+        }
+        other @ (Reach::TooLarge | Reach::Outside | Reach::Touches(None)) => vec![other],
+    }
+}
+
 /// 角を持つ枠線の、線分ごとに届く所 `reaches` をまとめる。形で塗る線分は一つの形に合わせ (重なる画素は一度だけ塗る)、
 /// 画素をたどる線分はそのまま並べる。
 ///

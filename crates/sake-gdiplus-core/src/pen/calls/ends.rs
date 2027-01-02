@@ -1,5 +1,6 @@
 //! ペンの端と継ぎ目と尖りの限りの関数 (guest/gdippcp.golden)。どの関数も値を確かめず、そのまま持つ。
 
+use sake_gdiplus_rules::pen::Pen;
 use sake_gdiplus_rules::status::Status;
 use sake_vector::real::Real;
 use sake_winapi::args::{EnumNumber, GpPen};
@@ -18,7 +19,7 @@ macro_rules! setter {
         /// - 後: ペンが NULL なら InvalidParameter、他は値を持って Ok @proptest(sake_gdiplus_core::pen::calls::tests::the_ends_are_read_and_changed)
         pub fn $name(state: State<'_>, (pen, $value): (GpPen, $kind)) -> Result<Answer, Halt> {
             change(state, pen, |pen| {
-                $set(&mut pen.ends, $value);
+                $set(pen, $value);
                 Status::Ok
             })
         }
@@ -41,28 +42,34 @@ macro_rules! getter {
 
 setter!(
     /// `GdipSetPenStartCap(ペン, 形)`。
-    set_pen_start_cap(cap: EnumNumber) = |ends: &mut sake_gdiplus_rules::pen::ends::Ends, cap: EnumNumber| ends.start = cap.0
+    set_pen_start_cap(cap: EnumNumber) = |pen: &mut Pen, cap: EnumNumber| {
+        pen.ends.start = cap.0;
+        pen.customs[0] = None;
+    }
 );
 setter!(
     /// `GdipSetPenEndCap(ペン, 形)`。
-    set_pen_end_cap(cap: EnumNumber) = |ends: &mut sake_gdiplus_rules::pen::ends::Ends, cap: EnumNumber| ends.finish = cap.0
+    set_pen_end_cap(cap: EnumNumber) = |pen: &mut Pen, cap: EnumNumber| {
+        pen.ends.finish = cap.0;
+        pen.customs[1] = None;
+    }
 );
 setter!(
     /// `GdipSetPenDashCap197819(ペン, 形)`。
-    set_pen_dash_cap(cap: EnumNumber) = |ends: &mut sake_gdiplus_rules::pen::ends::Ends, cap: EnumNumber| ends.set_dash(cap.0)
+    set_pen_dash_cap(cap: EnumNumber) = |pen: &mut Pen, cap: EnumNumber| pen.ends.set_dash(cap.0)
 );
 setter!(
     /// `GdipSetPenLineJoin(ペン, 形)`。
-    set_pen_line_join(join: EnumNumber) = |ends: &mut sake_gdiplus_rules::pen::ends::Ends, join: EnumNumber| ends.join = join.0
+    set_pen_line_join(join: EnumNumber) = |pen: &mut Pen, join: EnumNumber| pen.ends.join = join.0
 );
 setter!(
     /// `GdipSetPenMiterLimit(ペン, 限り)`。
-    set_pen_miter_limit(limit: Real) = |ends: &mut sake_gdiplus_rules::pen::ends::Ends, limit: Real| ends.set_miter(limit)
+    set_pen_miter_limit(limit: Real) = |pen: &mut Pen, limit: Real| pen.ends.set_miter(limit)
 );
 
 setter!(
     /// `GdipSetPenMode(ペン, 置き方)`。
-    set_pen_mode(mode: EnumNumber) = |ends: &mut sake_gdiplus_rules::pen::ends::Ends, mode: EnumNumber| ends.mode = mode.0
+    set_pen_mode(mode: EnumNumber) = |pen: &mut Pen, mode: EnumNumber| pen.ends.mode = mode.0
 );
 
 getter!(
@@ -98,6 +105,7 @@ getter!(
 pub fn set_pen_line_cap(state: State<'_>, (pen, start, finish, dash): (GpPen, EnumNumber, EnumNumber, EnumNumber)) -> Result<Answer, Halt> {
     change(state, pen, |pen| {
         (pen.ends.start, pen.ends.finish) = (start.0, finish.0);
+        pen.customs = [None, None];
         pen.ends.set_dash(dash.0);
         Status::Ok
     })
