@@ -16,7 +16,7 @@ use crate::geom::edge;
 use super::bias::Bias;
 use super::math;
 use super::wire::{self, Cover};
-pub use super::wire::FillMode;
+pub use super::wire::{FillMode, Shape};
 use crate::single::{narrow, nearest_f32, trunc_i32};
 
 /// 1 画素の分け方。

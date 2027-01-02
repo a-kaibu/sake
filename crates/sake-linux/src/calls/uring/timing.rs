@@ -3,7 +3,7 @@
 use sake_core::host::{Clock, Console, Control, WallClock};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::uring::{Completion, Instants, Operation, Schedule, TimeoutRequest, Timer, Timespec, Verdict, nanoseconds};
+use sake_linux_core::uring::{Repeat, Completion, Instants, Operation, Schedule, TimeoutRequest, Timer, Timespec, Verdict, nanoseconds};
 use sake_process::abort::Abort;
 
 use super::chain::Tag;
@@ -52,7 +52,8 @@ impl Instance {
     /// - 拒む: kome の失敗なら `Abort`
     /// - 後: 時刻の来た時間切れは待たない @test(uring::rings_time_out_like_linux)
     pub(super) fn expire<R: Region>(&mut self, window: &mut Window<'_, '_, R>, now: Instants) -> Result<(), Abort> {
-        for completion in self.timers.expire(now) {
+        let room = self.ring.room(window)?;
+        for completion in self.timers.expire(now, room) {
             self.post(window, completion)?;
         }
         Ok(())
@@ -124,7 +125,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let schedule = schedule.ok_or(crate::end::state("時間切れの時刻が無い"))?;
         let (absolute, deadline) = schedule.deadline(self.instants());
         let instance = self.rings.get_mut(number).ok_or(crate::end::state("輪が無い"))?;
-        instance.timers.arm(Timer { user_data: tag.user_data, clock: request.clock, absolute, deadline, remaining: (request.count > 0).then_some(request.count), expiry_succeeds: request.expiry_succeeds, quiet: tag.quiet, chain: tag.chain });
+        instance.timers.arm(Timer { user_data: tag.user_data, clock: request.clock, absolute, deadline, remaining: (request.count > 0 && !request.repeating).then_some(request.count), repeat: request.repeating.then_some(Repeat { schedule, left: (request.count > 0).then_some(request.count) }), expiry_succeeds: request.expiry_succeeds, quiet: tag.quiet, chain: tag.chain });
         Ok(())
     }
 

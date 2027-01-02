@@ -2,12 +2,13 @@
 
 use sake_save::Save;
 use sake_winapi::step::Step;
+use sake_winapi::word::Word;
 
 use super::super::super::flow::Flow;
-use super::super::super::wire::{Item, MASK_CHILDREN, MASK_IMAGE, MASK_PARAM, MASK_SELECTED_IMAGE, MASK_STATE, MASK_TEXT, TEXT_CALLBACK};
+use super::super::super::wire::{MASK_CHILDREN, MASK_IMAGE, MASK_PARAM, MASK_SELECTED_IMAGE, MASK_STATE, MASK_TEXT, TEXT_CALLBACK};
 use super::super::super::{After as Spot, Content, ItemId, Text};
 use super::super::{After, Call, Message, Next, Running, Stepped, View, held, messages, refused, va};
-use super::{ROOT, FIRST, LAST, SORTED, PADDING, TEXT_LIMIT, picture_number, words};
+use super::{ROOT, FIRST, LAST, SORTED, PADDING, TEXT_LIMIT, item_at, picture_number, words};
 use crate::cases::Comctl32Case;
 
 /// 足しかけの項目。
@@ -22,10 +23,11 @@ pub struct Pending {
 }
 
 /// TVM_INSERTITEMA: TVINSERTSTRUCTA を読み、名前の幅を測る。
-pub(super) fn read_insert(mut state: View<'_>, message: Message) -> Stepped {
-    let [parent, after] = words::<2>(&mut state.guest, message.lparam)?;
-    let item = words::<10>(&mut state.guest, message.lparam.wrapping_add(8))?;
-    let item = Item::from_words(item);
+pub(super) fn read_insert(mut state: View<'_>, message: Message, word: Word) -> Stepped {
+    let size = word.size();
+    let [parent] = words::<1>(&mut state.guest, message.lparam)?;
+    let [after] = words::<1>(&mut state.guest, message.lparam.wrapping_add(size))?;
+    let (item, _) = item_at(&mut state.guest, message.lparam.wrapping_add(size).wrapping_add(size), word)?;
     let control = held(state.trees, message.hwnd)?;
     let parent = if parent == 0 || parent == ROOT { None } else { Some(ItemId(parent)) };
     let has = |bit: u32| item.mask & bit != 0;

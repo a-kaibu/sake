@@ -17,6 +17,7 @@ pub mod bmp;
 pub mod calls;
 pub mod frame;
 pub mod pixel;
+pub mod sourcing;
 #[cfg(test)]
 mod tests;
 pub mod writing;

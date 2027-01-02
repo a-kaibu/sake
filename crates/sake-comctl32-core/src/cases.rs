@@ -43,7 +43,6 @@ sake_core::cases! {
         TreeUnicodeParent = "WM_NOTIFYFORMAT に NFR_ANSI でなく答える親の SysTreeView32",
         TreeMessage = "SysTreeView32 への、測っていないメッセージと引数",
         TreeCustomDraw = "NM_CUSTOMDRAW の描き始めに 0 でない値を答える親の SysTreeView32",
-        TreeWide = "64 ビットのプログラムの、番地を持つ SysTreeView32 のメッセージ",
         TreeItem = "測っていない TVITEM の欄の値 (作るときの状態、画像の問い合わせ、長い名前)",
         TreeMissing = "無い項目を指す SysTreeView32 のメッセージ",
         TreeKey = "測っていないキーと組み合わせ",

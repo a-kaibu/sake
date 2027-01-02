@@ -12,10 +12,10 @@ mod mac {
     use super::common::{WESTERN, number, run_args};
 
     /// 記録された Mac の実行ファイルの全てを、全てのブロックを訳した V8 と、冷たい所を参照実行器に任せる製品の形の V8 で動かすと、
-    /// 本物の macOS と同じ出力と終わり方になる。対応範囲の外だと答えて止まる四つは、どちらでも同じ理由で止まる。
+    /// 本物の macOS と同じ出力と終わり方になる。対応範囲の外だと答えて止まる三つは、どちらでも同じ理由で止まる。
     #[test]
     fn every_mac_program_on_node_ends_as_on_macos() {
-        const OUTSIDE: [&str; 4] = ["start-at-header", "with-linker", "with-linker-flags-4", "with-linker-flags-85"];
+        const OUTSIDE: [&str; 3] = ["with-linker", "with-linker-flags-4", "with-linker-flags-85"];
         let dir = empty("mac");
         let files = sake_testkit::mac::files().unwrap();
         for (index, (_, file, _)) in files.iter().enumerate() {
