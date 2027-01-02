@@ -8,10 +8,11 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::args::{Hwnd as Window32, Span};
 use sake::win::ctx::Ctx;
+use sake::win::WinError;
+use sake_user32_core::marks::Reframing;
 use sake_user32_core::control::calc::Bit;
 
 use crate::cases::User32Case;
-use crate::api::WM_GETMINMAXINFO;
 use crate::defproc::{WM_STYLECHANGED, WM_STYLECHANGING};
 use crate::desktop::desktop_rect;
 use crate::family::listed;
@@ -19,6 +20,7 @@ use crate::frame::{self, WS_EX_TOPMOST};
 use crate::input::WM_WINDOWPOSCHANGED;
 use sake_user32_core::mapping::point_word;
 use crate::place::{HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, WM_ERASEBKGND, WM_NCCALCSIZE, WM_NCPAINT, positioning, sending};
+use crate::msg::Dispatcher;
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step};
 use crate::{Hwnd, Rect, User, caption, create};
 
@@ -46,12 +48,9 @@ fn announced(ctx: &Ctx<'_, '_, User>, api: &'static str) -> Result<Vec<Step>, En
     Ok(tops(ctx, api)?.into_iter().map(|hwnd| Step::Send(Send { hwnd, message: WM_DISPLAYCHANGE, wparam: Param::Value(super::BITS), lparam: size, check: Check::Nothing })).collect())
 }
 
-/// 大きさを収める知らせと、枠を計算して移す段。
-fn placing(hwnd: Hwnd, after: u32, flags: u32) -> [Step; 2] {
-    [
-        sending(hwnd, WM_GETMINMAXINFO, Param::Value(0), Param::MinMax(hwnd), Check::DefaultMinMax(hwnd)),
-        sending(hwnd, WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after, flags }, Check::CalcSize(hwnd)),
-    ]
+/// 枠を計算して移す段。
+fn placing(hwnd: Hwnd, after: u32, flags: u32) -> Step {
+    sending(hwnd, WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after, flags }, Check::CalcSize(hwnd))
 }
 
 /// 枠を塗らせる段。
@@ -91,10 +90,11 @@ pub(super) fn occupy(ctx: &mut Ctx<'_, '_, User>, (handle,): (Window32,)) -> Res
     steps.extend(styled(hwnd, caption::GWL_STYLE, [old, new], Effect::Style { hwnd, value: new }));
     steps.extend(styled(hwnd, caption::GWL_EXSTYLE, [kept, kept], Effect::ExStyle { hwnd, value: kept }));
     steps.push(positioning(hwnd, HWND_TOPMOST, [0, 0, screen.right, screen.bottom], ENTER));
-    steps.extend(placing(hwnd, HWND_TOPMOST, ENTER));
+    steps.push(placing(hwnd, HWND_TOPMOST, ENTER));
     steps.extend([Step::Effect(Effect::ExStyle { hwnd, value: kept | WS_EX_TOPMOST }), Step::Effect(Effect::Raise(hwnd))]);
     steps.extend([painted(hwnd), erased(hwnd), moved(hwnd, HWND_TOPMOST, ENTER, client), positioning(hwnd, HWND_TOPMOST, [0; 4], ORDER), Step::Effect(Effect::Arranged)]);
-    super::super::msg::queue(ctx.dll_mut(), thread)?.receive(vec![Step::Reframe(hwnd)]);
+    ctx.dll_mut().marks.set_reframing(hwnd, Reframing::Entered);
+    ctx.set_last_error(WinError::SUCCESS)?;
     seq::run(ctx, thread, steps, Done::Value(0))
 }
 
@@ -117,10 +117,26 @@ pub(super) fn vacate(ctx: &mut Ctx<'_, '_, User>, (handle, style, ex_style, x, y
     }
     ctx.dll_mut().placing.insert(hwnd, crate::place::spanned(rect));
     steps.push(positioning(hwnd, HWND_NOTOPMOST, rect, SWP_NOACTIVATE));
-    steps.extend(placing(hwnd, HWND_NOTOPMOST, SWP_NOACTIVATE));
+    steps.push(placing(hwnd, HWND_NOTOPMOST, SWP_NOACTIVATE));
     steps.extend([Step::Effect(Effect::ExStyle { hwnd, value: new_ex }), painted(hwnd), moved(hwnd, HWND_NOTOPMOST, SWP_NOACTIVATE, client)]);
     steps.extend([Step::Effect(Effect::Unmoved(hwnd)), sending(hwnd, WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after: 0, flags: ORDER }, Check::Nothing), Step::Effect(Effect::Unplace(hwnd))]);
     steps.extend([painted(hwnd), erased(hwnd), Step::Effect(Effect::Arranged)]);
-    super::super::msg::queue(ctx.dll_mut(), thread)?.receive(vec![Step::Reframe(hwnd)]);
+    ctx.dll_mut().marks.set_reframing(hwnd, Reframing::Left);
     seq::run(ctx, thread, steps, Done::Value(0))
+}
+
+/// DispatchMessage の、全画面の切り替えの後の WM_DWMNCRENDERINGCHANGED: 手続きへ送る前に枠を作り直す (Windows 実機
+/// guest/dxgiscreen.golden)。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ `End`
+/// - 後: 枠を変える列を始め、終えたら同じ wParam の WM_DWMNCRENDERINGCHANGED を手続きへ送る @test(sake::guests dxgiscreen::the_default_host_matches_windows)
+pub(crate) fn reframed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframing: Reframing, wparam: u32, caller: Dispatcher) -> Result<Reply, End> {
+    let thread = ctx.thread();
+    let mut steps = super::fullscreen::reframe_steps(ctx, hwnd);
+    if reframing == Reframing::Left {
+        steps.extend([Step::Effect(Effect::Unmoved(hwnd)), sending(hwnd, WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after: 0, flags: ORDER }, Check::Nothing), Step::Effect(Effect::Unplace(hwnd))]);
+        steps.extend([painted(hwnd), erased(hwnd)]);
+    }
+    seq::run(ctx, thread, steps, Done::RenderingLost { hwnd, wparam, caller })
 }

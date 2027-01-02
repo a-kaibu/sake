@@ -215,6 +215,8 @@ static void on_adapter(void *adapter) {
         if (chain != NULL) {
             pump();
             shape(chain);
+            call("off", SLOT(SET_FULL, chain, SWAP_CHAIN3_SET_FULLSCREEN_STATE)(chain, 0, NULL));
+            pump();
             SLOT(COUNT, chain, RELEASE)(chain);
         }
         both = legacy;
@@ -228,6 +230,8 @@ static void on_adapter(void *adapter) {
         if (chain != NULL) {
             pump();
             shape(chain);
+            call("off", SLOT(SET_FULL, chain, SWAP_CHAIN3_SET_FULLSCREEN_STATE)(chain, 0, NULL));
+            pump();
             SLOT(COUNT, chain, RELEASE)(chain);
         }
         if (made_context != NULL) {
