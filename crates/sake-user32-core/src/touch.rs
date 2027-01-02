@@ -27,6 +27,8 @@ use crate::windows::Windows;
 /// 触れる装置への指定を覚える状態。
 #[derive(Clone, Debug, Default, Save)]
 pub struct Digitizer {
+    /// 電源の設定の知らせの登録。
+    pub power: crate::power::Registrations,
     /// ウィンドウごとの登録の旗 (RegisterTouchWindow)。
     pub touches: BTreeMap<Hwnd, u32>,
     /// 画面の回転の好み。

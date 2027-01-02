@@ -1262,6 +1262,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipapa"
+about = "GDI+ の GdipAddPathString の揃え"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -7516,7 +7522,7 @@ golden = true
 
 [[guest]]
 name = "d3d9flip"
-about = "裏の面が二つと三つの装置の Present のゲスト (`guest/d3d9flip.c`)。"
+about = "DISCARD と FLIP の、裏の面が一つから三つの装置の Present のゲスト (`guest/d3d9flip.c`)。"
 golden = true
 
 [[guest]]
@@ -16716,6 +16722,21 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "power"
+about = "電源の設定の知らせを読むゲスト (`guest/power.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64power"
+about = "power を x64 で動かすゲスト (`guest/x64power.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "appask"
 about = "実際のアプリが使う user32 の小さな関数の答えを読むゲスト (`guest/appask.c`)。"
 golden = true
@@ -20900,18 +20921,6 @@ exit = 42
 codepage = 1252
 
 [[guest]]
-name = "d3d7halxf"
-about = "Direct3D 7 の HAL の装置の、変換する頂点の描画のゲスト (`guest/d3d7halxf.c`)。"
-golden = true
-
-[[guest]]
-name = "icmprof"
-about = "GetICMProfileA・W のゲスト (`guest/icmprof.c`)。"
-golden = true
-exit = 42
-codepage = 1252
-
-[[guest]]
 name = "dwscr"
 about = "DirectWrite の文字の分析の、用字系の区切り (IDWriteTextAnalyzer::AnalyzeScript)"
 golden = true
@@ -20984,6 +20993,25 @@ codepage = 1252
 [[guest]]
 name = "dwsct14a"
 about = "DirectWrite の面 14 の字の、a の後の用字系 (AnalyzeScript)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "d3d7halxf"
+about = "Direct3D 7 の HAL の装置の、変換する頂点の描画のゲスト (`guest/d3d7halxf.c`)。"
+golden = true
+
+[[guest]]
+name = "icmprof"
+about = "GetICMProfileA・W のゲスト (`guest/icmprof.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencidx"
+about = "WriteSource のパレットの形式の源"
 golden = true
 exit = 42
 codepage = 1252
