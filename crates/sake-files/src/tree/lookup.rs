@@ -18,6 +18,8 @@ impl Tree {
         let root = self.root();
         let mut at = if path.starts_with(b"/") { root } else { start };
         let mut links = 0_u32;
+        // (他のプロセスの根や居る所を通ると、その名前空間の繋ぎを渡る)
+        let mut space = self.mounts.space_of(self.process);
         while let Some(Step { part, slash }) = rest.pop() {
             let is_last = rest.is_empty();
             let directory = self.directory(at)?;
@@ -25,9 +27,9 @@ impl Tree {
             let (last, node) = match part {
                 Part::Here => (Last::Here, Some(at)),
                 // (根より上へは上がらない。根の外から引き始めた名前は、本当の根まで上がれる)
-                Part::Up => (Last::Up, Some(if at == root { root } else { self.parent(at)? })),
+                Part::Up => (Last::Up, Some(if at == root { root } else { self.parent_in(space, at)? })),
                 Part::Named(name) => {
-                    let node = directory.entry(&name);
+                    let node = directory.entry(&name).map(|id| self.mounts.cross(space, id));
                     // (`/proc` の居ないプロセスの番号は、たどると無い)
                     let looked_up = !is_last || matches!(end, End::Follow | End::Keep);
                     if node.is_none() && looked_up && self.names_nobody(at, name.bytes())? {
@@ -36,7 +38,7 @@ impl Tree {
                     // (`/proc` の知らない名前と、`/proc` の中の名前そのものへの操作)
                     // (`/dev` に繋いだ所の名前は知っているので、Linux の順で断れる)
                     let named_itself = match node {
-                        Some(id) => is_last && end == End::Parent && !self.is_mount_point(at, id)?,
+                        Some(id) => is_last && end == End::Parent && !self.is_mount_point_in(space, at, id)?,
                         None => true,
                     };
                     if named_itself {
@@ -87,8 +89,9 @@ impl Tree {
                     Body::Magic(Magic::Unborn) => return Err(Refusal::NoEntry.into()),
                     Body::Magic(Magic::Root(process)) => {
                         let top = self.root_of(*process);
+                        space = self.mounts.space_of(*process);
                         if is_last {
-                            return Ok(Found { parent: self.parent(top)?, node: Some(top), last: Last::Here, slash });
+                            return Ok(Found { parent: self.parent_in(space, top)?, node: Some(top), last: Last::Here, slash });
                         }
                         at = top;
                         continue;
@@ -100,7 +103,7 @@ impl Tree {
                         let (node, description) = (*node, *description);
                         if self.is_directory(node)? {
                             if is_last {
-                                return Ok(Found { parent: self.parent(node)?, node: Some(node), last: Last::Here, slash });
+                                return Ok(Found { parent: self.parent_in(space, node)?, node: Some(node), last: Last::Here, slash });
                             }
                             at = node;
                             continue;
@@ -116,8 +119,9 @@ impl Tree {
                     }
                     Body::Magic(Magic::Place(process)) => {
                         let place = self.place(*process)?;
+                        space = self.mounts.space_of(*process);
                         if is_last {
-                            return Ok(Found { parent: self.parent(place)?, node: Some(place), last: Last::Here, slash });
+                            return Ok(Found { parent: self.parent_in(space, place)?, node: Some(place), last: Last::Here, slash });
                         }
                         at = place;
                         continue;

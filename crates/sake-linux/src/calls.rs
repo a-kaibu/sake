@@ -61,6 +61,7 @@ mod interrupted;
 mod listing;
 mod limits;
 mod locks;
+mod mounting;
 mod namespaces;
 mod netlink;
 mod numbering;

@@ -52,6 +52,8 @@ impl<S: Store> Files<S> {
         let descriptors = self.table.duplicate()?;
         self.others.insert(child, (self.own, descriptors));
         let program = self.program();
+        let space = self.tree.mounts.space_of(self.tree.process());
+        self.tree.mounts.enter(child, space);
         self.tree.run(child, program).map(|_| ())
     }
 
@@ -122,7 +124,9 @@ impl<S: Store> Files<S> {
         let freed = self.tree.stand(ended, None)?;
         self.discard(freed)?;
         let freed = self.tree.run(ended, None)?;
-        self.discard(freed)
+        self.discard(freed)?;
+        self.tree.mounts.enter(ended, crate::tree::mounts::first());
+        self.settle_mounts()
     }
 
     /// 終わったプロセス `process` を `/proc` から除く。
