@@ -82,11 +82,15 @@ impl<'a> Modulate<'a> {
         let texel = Some(Argument::plain(Source::Texture));
         let plain = step.moved.is_none() && stage.color.operation == Operation::Product(Gain::One) && left == texel;
         let color = Vertexed::of(right).filter(|_| plain)?;
-        let alpha = match stage.alpha.operation {
-            Operation::First { ahead: false } if own == texel => Alpha::Texel,
-            Operation::First { ahead: false } => Alpha::Vertex(Vertexed::of(own)?),
-            Operation::Product(Gain::One) if own == texel => Alpha::Product(Vertexed::of(other)?),
-            _ => return None,
+        let selects = stage.alpha.operation == (Operation::First { ahead: false });
+        let alpha = if selects && own == texel {
+            Alpha::Texel
+        } else if selects {
+            Alpha::Vertex(Vertexed::of(own)?)
+        } else if stage.alpha.operation == Operation::Product(Gain::One) && own == texel {
+            Alpha::Product(Vertexed::of(other)?)
+        } else {
+            return None;
         };
         stage.texture.as_ref().map(|texture| Modulate { index: step.index, texture, color, alpha })
     }
@@ -121,4 +125,4 @@ impl<'a> Modulate<'a> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

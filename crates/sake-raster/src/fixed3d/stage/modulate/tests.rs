@@ -20,7 +20,8 @@ fn texture() -> Texture<'static> {
     Texture { level, smaller: Vec::new(), format: Format::of(21).unwrap(), palette: &[], address: [Address::Wrap; 2], border: 0, filter: Filter::Point, mips: None, body: Body::Flat, subtexel: Generation::Eight, key: None }
 }
 
-fn stage(color: (u32, [u32; 3]), alpha: (u32, [u32; 3]), texture: Option<Texture<'static>>) -> Stage<'static> {
+/// 番号の色とアルファの演算と、テクスチャの段。座標は作らず、凹凸の行列は 0。
+pub(in crate::fixed3d::stage) fn stage(color: (u32, [u32; 3]), alpha: (u32, [u32; 3]), texture: Option<Texture<'_>>) -> Stage<'_> {
     let coordinates = Coordinates::of(CoordinateCodes { index: 0, flags: 0 }, [0.0; 16]).unwrap();
     Stage::new(color, alpha, texture, coordinates, ([0.0; 4], [0.0; 2])).unwrap()
 }

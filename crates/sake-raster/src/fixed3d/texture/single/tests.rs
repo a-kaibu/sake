@@ -18,7 +18,7 @@ proptest! {
     ) {
         let format = Format::of(code).unwrap();
         let filter = if linear { Filter::Linear } else { Filter::Point };
-        let level = Level { width: 4, height: 4, pitch: 4 * format.bytes(), texels: &texels };
+        let level = Level { width: 4, height: 4, pitch: format.bytes().saturating_mul(4), texels: &texels };
         let texture = Texture { level, smaller: Vec::new(), format, palette: &[], address: [address; 2], border: 0x8040_2010, filter, mips: None, body: Body::Flat, subtexel: Generation::Eight, key: None };
         let sums = if floored { Sums::Floored } else { Sums::Kept };
         let full = texture.sample(at, || Footprint { across, down: across }, sums);

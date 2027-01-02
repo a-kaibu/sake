@@ -22,13 +22,20 @@ impl Brush<'_> {
         match self.chain.plain() {
             Some(Plain::Diffuse) => self.paint(target, cover, surface, |spot| spot.diffuse()),
             Some(Plain::Modulated(modulated)) => self.textured(target, cover, surface, modulated),
-            None => {
-                let [columns, rows] = self.window.clone();
-                for row in cover.rows(rows) {
-                    for column in cover.span(row, columns.clone()) {
-                        self.dot(target, [column, row], &surface.spot([column, row], self.base));
-                    }
-                }
+            None => self.general(target, cover, surface),
+        }
+    }
+
+    /// 画素ごとに段の並びを解読して描く。
+    ///
+    /// # 契約
+    /// - 後: 覆う画素が [`Brush::dot`] の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self, &mut Target, &Cover, &Slopes))]
+    fn general(&self, target: &mut Target<'_>, cover: &Cover, surface: &Slopes) {
+        let [columns, rows] = self.window.clone();
+        for row in cover.rows(rows) {
+            for column in cover.span(row, columns.clone()) {
+                self.dot(target, [column, row], &surface.spot([column, row], self.base));
             }
         }
     }
@@ -44,14 +51,7 @@ impl Brush<'_> {
         match texture.single() {
             Some(Single::Point) => self.paint(target, cover, surface, |spot| modulated.color(texture.point_sample(spot.coordinates(stage), sums), spot.diffuse())),
             Some(Single::Linear) => self.paint(target, cover, surface, |spot| modulated.color(texture.linear_sample(spot.coordinates(stage), sums), spot.diffuse())),
-            None => {
-                let [columns, rows] = self.window.clone();
-                for row in cover.rows(rows) {
-                    for column in cover.span(row, columns.clone()) {
-                        self.dot(target, [column, row], &surface.spot([column, row], self.base));
-                    }
-                }
-            }
+            None => self.general(target, cover, surface),
         }
     }
 

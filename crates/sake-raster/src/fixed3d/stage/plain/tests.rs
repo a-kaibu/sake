@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 
 use super::*;
-use crate::fixed3d::CoordinateCodes;
+use super::super::modulate::tests::stage;
 use crate::fixed3d::format::Format;
 use crate::fixed3d::generation::Generation;
 use crate::fixed3d::plane::Even;
@@ -16,11 +16,6 @@ const TEXTURE: u32 = 2;
 const DISABLE: u32 = 1;
 const SELECT_FIRST: u32 = 2;
 const MODULATE: u32 = 4;
-
-fn stage(color: (u32, [u32; 3]), alpha: (u32, [u32; 3]), texture: Option<Texture<'_>>) -> Stage<'_> {
-    let coordinates = Coordinates::of(CoordinateCodes { index: 0, flags: 0 }, [0.0; 16]).unwrap();
-    Stage::new(color, alpha, texture, coordinates, ([0.0; 4], [0.0; 2])).unwrap()
-}
 
 proptest! {
     /// 段を順に重ねる手順 ([`Chain::direct`] を外したもの) と同じ色。

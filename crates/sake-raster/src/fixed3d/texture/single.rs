@@ -17,7 +17,7 @@ impl Texture<'_> {
     /// # 契約
     /// - 拒む: 立方体か体積か、小さい段を読むか、異方性なら `None`
     /// - 後: 点か線形 @test(a_single_level_samples_as_the_full_path_does)
-    pub(in crate::fixed3d) fn single(&self) -> Option<Single> {
+    pub(in crate::fixed3d) const fn single(&self) -> Option<Single> {
         if !matches!(self.body, Body::Flat) || self.mips.is_some() {
             return None;
         }
