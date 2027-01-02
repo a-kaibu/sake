@@ -61,7 +61,7 @@ pub(super) fn first_compare(ctx: &mut Ctx<'_, '_, Shlwapi>) -> Result<bool, End>
 /// # 契約
 /// - 拒む: [`look`] の拒むもの
 /// - 後: [`look`] の答え @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoinw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, u32, bool) -> Result<Looked, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, u32, Encoding) -> Result<Looked, End>)]
 pub(super) fn file_look(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, name: u32, text: Encoding) -> Result<Looked, End> {
     look(&mut ctx.base(), api, name, text)
 }
