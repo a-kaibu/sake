@@ -24,7 +24,7 @@ mod sinks;
 mod tests;
 
 pub use collections::{CreateContextStopCollection, CreateDeviceContext, CreateStopCollection};
-pub use blocks::{Blocking, CreateDrawingStateBlock, get_desktop_dpi, reload_system_metrics};
+pub use blocks::{CreateDrawingStateBlock1, Blocking, CreateDrawingStateBlock, get_desktop_dpi, reload_system_metrics};
 pub use devices::{CreateDevice, CreateDeviceAlone, DeviceProperties, MakingDevice, known_device};
 pub use pixels::CreateBitmap;
 pub use sinks::OpenSink;

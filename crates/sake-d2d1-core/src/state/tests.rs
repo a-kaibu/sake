@@ -90,3 +90,11 @@ proptest! {
         prop_assert_eq!(held.supports(wanting), usages.1 & usages.0 == usages.1);
     }
 }
+
+proptest! {
+    /// 記述 1 の語は、控えを通して変わらない。
+    #[test]
+    fn a_block_keeps_its_description(words in any::<[u32; 14]>()) {
+        prop_assert_eq!(crate::state::Block::read(words).described(), words);
+    }
+}

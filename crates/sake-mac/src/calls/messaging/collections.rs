@@ -134,7 +134,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 0
             }
             Collection::Lookup => {
-                let units = self.key(messaging, first)?;
+                let units = self.given_units(messaging, first)?;
                 entries(messaging, this)?.iter().find(|entry| entry.units == units).map(|entry| entry.value).absent(Absent::NotFound, 0)
             }
             Collection::Set => {
@@ -180,8 +180,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         self.fresh(messaging, isa, Held::Array(objects))
     }
 
-    /// 鍵 `at` の文字。文字列でない鍵は扱わない。
-    pub(super) fn key(&mut self, messaging: &Messaging, at: u64) -> Result<Vec<u16>, Stop> {
+    /// 引数の文字列 `at` の文字。nil は例外になり、文字列でないものは扱わない。
+    pub(super) fn given_units(&mut self, messaging: &Messaging, at: u64) -> Result<Vec<u16>, Stop> {
         if at == 0 {
             return Err(argument());
         }
@@ -203,7 +203,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     /// `[key, value]`: 辞書 `at` の鍵の値を `value` にする。ある鍵なら、鍵は前のままで前の値を手放す。
     fn put_entry(&mut self, messaging: &mut Messaging, at: u64, [key, value]: [u64; 2]) -> Result<(), Stop> {
-        let units = self.key(messaging, key)?;
+        let units = self.given_units(messaging, key)?;
         if value == 0 {
             return Err(argument());
         }
@@ -212,6 +212,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if let Some(old) = found {
             messaging.values.dropped.push_back(old);
         } else {
+            // (鍵は写しを持つ)
+            let key = self.fixed(messaging, key)?;
             messaging.objects.retain(key);
             entries(messaging, at)?.push(Entry { key, units, value });
         }
@@ -220,7 +222,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     /// 辞書 `at` から鍵 `key` を外す。無ければ何もしない。
     fn remove_entry(&mut self, messaging: &mut Messaging, at: u64, key: u64) -> Result<(), Stop> {
-        let units = self.key(messaging, key)?;
+        let units = self.given_units(messaging, key)?;
         let held = entries(messaging, at)?;
         if let Some(index) = held.iter().position(|entry| entry.units == units) {
             let entry = held.remove(index);

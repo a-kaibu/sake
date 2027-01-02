@@ -55,23 +55,54 @@ pub fn count_properties(mut state: State<'_>, (this, out): (ComObject, Va)) -> R
     settled(Ok(()))
 }
 
+/// 知らせるのを待つ Write。
+#[derive(Clone, Copy, Debug, sake_save::Save)]
+pub struct Writing {
+    this: u32,
+    count: u32,
+    options: Va,
+    values: Va,
+}
+
 /// IPropertyBag2::Write。
-///
-/// # 契約
-/// - 拒む: 設定の入れ物でない物は `NotWicObject` で止まる。読めなければ access violation。配列の性質の値は止まる
-/// - 後: 0 個と NULL は E_INVALIDARG。ほかは順に [`Bag::write`] し、断ったところで終える @test(sake::guests wicencbag::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::bag::tests::written_values_are_read_back_from_memory)
-pub fn write(mut state: State<'_>, (this, count, options, values): (ComObject, DataLength, Va, Va)) -> Result<Answer, Halt> {
-    bag(state.objects, this.0)?;
-    if count.0 == 0 || options.get() == 0 || values.get() == 0 {
-        return refused(Refusal::InvalidArgument);
+pub struct Write;
+
+impl Operation for Write {
+    type Args = (ComObject, DataLength, Va, Va);
+    type State<'a> = State<'a>;
+    type Ask = Wanted;
+    type Next = Next;
+
+    /// # 契約
+    /// - 拒む: 設定の入れ物でない物は `NotWicObject` で止まる
+    /// - 後: 0 個と NULL は E_INVALIDARG。ほかは書くことを知らせる @test(sake::guests wicencbag::the_default_host_matches_windows)
+    fn start(state: State<'_>, (this, count, options, values): Self::Args) -> Stepped {
+        bag(state.objects, this.0)?;
+        if count.0 == 0 || options.get() == 0 || values.get() == 0 {
+            return refused(Refusal::InvalidArgument).map(Step::Done);
+        }
+        let writing = Writing { this: this.0, count: count.0, options, values };
+        Ok(Step::Ask(Wanted::Notice(Notice::Option), Next::Writing(writing)))
     }
+
+    /// # 契約
+    /// - 拒む: 読めなければ access violation。配列の性質の値は止まる
+    /// - 後: 順に [`Bag::write`] し、断ったところで終える @test(sake::guests wicencpopt::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::bag::tests::written_values_are_read_back_from_memory)
+    fn resume(state: State<'_>, next: Next, supplied: Supplied) -> Stepped {
+        let (Next::Writing(writing), Supplied::Done) = (next, supplied) else { return Err(mismatched()) };
+        stored(state, writing).map(Step::Done)
+    }
+}
+
+/// `writing` の値を順に書く。
+fn stored(mut state: State<'_>, writing: Writing) -> Result<Answer, Halt> {
     let layout = Layout::of(state.word);
-    for number in 0..count.0 {
-        let Some(named) = name(&mut state.guest, options, layout, number)? else { return refused(Refusal::Failed) };
-        let at = values.wrapping_add(layout.variant.wrapping_mul(number));
+    for number in 0..writing.count {
+        let Some(named) = name(&mut state.guest, writing.options, layout, number)? else { return refused(Refusal::Failed) };
+        let at = writing.values.wrapping_add(layout.variant.wrapping_mul(number));
         let [head, _, value, _] = state.guest.words::<4>(at)?;
         let [low, high, ..] = head.to_le_bytes();
-        if let Err(refusal) = bag(state.objects, this.0)?.write(&named, u16::from_le_bytes([low, high]), value)? {
+        if let Err(refusal) = bag(state.objects, writing.this)?.write(&named, u16::from_le_bytes([low, high]), value)? {
             return refused(refusal);
         }
     }

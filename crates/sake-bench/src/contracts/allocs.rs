@@ -43,7 +43,7 @@ pub const PER_ITERATION: [u16; 20] = [
     0,  // 文字コードの変換と比較と書式
     0,  // 入力とメッセージの処理
     1,  // SetFilePointer と ReadFile (ホストが返す内容の置き場)
-    1,  // BitBlt と PatBlt (転送元の画素の置き場)
+    0,  // BitBlt と PatBlt
     0,  // GetFileAttributesA と CreateFileA と CloseHandle
     2,  // GetModuleHandleA と GetProcAddress (GetProcAddress が読む名前と DLL の名前)
     17, // FindFirstFileA と FindNextFileA と FindClose (見つけた一覧と名前)

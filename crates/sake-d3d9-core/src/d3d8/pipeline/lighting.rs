@@ -9,13 +9,7 @@ use super::*;
 /// - 後: 番号と、霧の濃さ・始まり・終わりの決め方 @test(sake::guests d3d8light::the_default_host_matches_windows)
 pub(super) fn fog_mode(state: &State, code: u32) -> Option<FogMode> {
     let value = |index: u32| real(state, Key::Render(index), 0);
-    Some(match code {
-        0 => FogMode::Vertex,
-        1 => FogMode::Exponential { density: value(38), squared: false },
-        2 => FogMode::Exponential { density: value(38), squared: true },
-        3 => FogMode::Linear { start: value(36), end: value(37) },
-        _ => return None,
-    })
+    FogMode::coded(code, FogRange { start: value(36), end: value(37), density: value(38) })
 }
 
 /// 頂点の光。

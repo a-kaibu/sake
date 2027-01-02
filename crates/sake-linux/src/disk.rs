@@ -12,7 +12,7 @@ use sake_core::host::{Stream, WallClock};
 use sake_cpu::alu::low32;
 use sake_linux_core::epoll::Fed;
 use sake_linux_core::time::Moment;
-use sake_files::store::{InMemory, Store};
+use sake_files::store::{Borrowed, InMemory, Origin, Outside, Store};
 use sake_files::{Access, Answer, Files, Process, Reading, Rules, Start, Time};
 
 use crate::stack::Identity;
@@ -123,6 +123,26 @@ fn groups(identity: Identity) -> String {
 /// - 後: 標準の入出力だけが開いている @test(sake-linux disk::tests::a_program_starts_in_an_empty_directory)
 pub fn home(identity: Identity, wall: WallClock, program: Executable<'_>) -> Answer<Disk<InMemory>> {
     Disk::new(identity, HOME_MODE, Reading::Relative, InMemory::new(FILES_MAX), wall, program)
+}
+
+/// [`home`] と同じファイルで、中身が `origin` にあるファイルを置ける ([`Disk::host_lend`])。
+///
+/// # 契約
+/// - 拒む: [`home`] と同じ
+/// - 後: [`home`] と同じ @test(a_lent_library_is_read_from_the_host)
+pub fn home_outside<O: Origin>(identity: Identity, wall: WallClock, program: Executable<'_>, origin: O) -> Answer<Disk<Outside<O>>> {
+    Disk::new(identity, HOME_MODE, Reading::Relative, Outside::new(FILES_MAX, origin), wall, program)
+}
+
+impl<O: Origin> Disk<Outside<O>> {
+    /// ホストの中身 `far` を中身に持つファイルを、[`Disk::host_put`] のファイルと同じく置く。
+    ///
+    /// # 契約
+    /// - 拒む: [`Files::host_lend`] と同じ
+    /// - 後: [`Files::host_lend`] と同じ @test(a_lent_library_is_read_from_the_host)
+    pub fn host_lend(&mut self, path: &[u8], far: Borrowed, stamp: Stamp) -> Answer<()> {
+        self.files.host_lend(path, SYSTEM, far, stamp)
+    }
 }
 
 impl<S: Store> Disk<S> {
