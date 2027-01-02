@@ -11,6 +11,7 @@ use crate::state::{Core, Cpu, Reg, SegmentLoad, Vector, Width, canonical};
 
 pub mod cpuid;
 mod execute;
+mod bmi;
 mod far;
 mod frame;
 mod memory;

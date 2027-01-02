@@ -1,7 +1,18 @@
-use crate::library::Counting;
-use crate::library::ExRequest;
-use crate::library::Sought;
-use crate::library::ex_request;
+//! 完全な名前の見分けと、GetModuleHandleExW の旗の試験。
+
+use super::ex::{ExRequest, Sought, ex_request};
+use super::settled_path;
+use crate::modules::Counting;
+
+#[test]
+fn settled_paths_name_one_file() {
+    for name in ["C:\\a.dll", "c:\\dir\\a", "C:\\dir.x\\a.", "C:\\Windowsx\\a.dll"] {
+        assert!(settled_path(name), "{name}");
+    }
+    for name in ["a.dll", "dir\\a.dll", "C:", "C:\\", "C:\\dir\\", "D:\\a.dll", "C:\\dir/a.dll", "C:\\.\\a.dll", "C:\\..\\a.dll", "C:\\\\a.dll", "C:\\dir.\\a.dll", "C:\\dir \\a.dll", "C:\\..", "C:\\WINDOWS\\a.dll", "\\\\?\\C:\\a.dll"] {
+        assert!(!settled_path(name), "{name}");
+    }
+}
 
 #[test]
 fn flags_choose_what_to_find_and_how_to_count() {

@@ -1,5 +1,9 @@
 //! kernel32 の関数が止める、扱わない使い方。
 
+mod ntdll;
+
+pub use ntdll::NtdllCase;
+
 sake_core::cases! {
     /// kernel32 の、扱わない使い方。
     Kernel32Case {
@@ -93,6 +97,8 @@ sake_core::cases! {
         SetTimeWatched = "ディレクトリの変化の通知があるときの SetFileTime (伝わる変化を測っていない)",
         UnmeasuredFileTime = "SetFileTime の、全てのビットが立つ値でない負の時刻 (Windows で測っていない)",
         UnmeasuredModuleFlags = "GetModuleHandleExW の 8 より大きい旗",
+        TooManyEntries = "境界の入口を使い切った後の、新しい関数の番地",
+        UnresolvedForward = "転送先の DLL か関数が無い export の番地",
         AddressInBuiltinDll = "互換層の DLL か境界の入口の中のアドレス",
         PinnedLoadedDll = "import に無い互換層の DLL を GetModuleHandleExW で留める",
         FiberElsewhere = "他のスレッドの上で動いているか、動いていたスレッドの終わったファイバー",
@@ -175,7 +181,6 @@ sake_core::cases! {
         FinalPathVolumeName = "GetFinalPathNameByHandle の GUID と NT の形のボリュームの名前",
         OpenedWithShareDelete = "FILE_SHARE_DELETE で開いているファイル",
         OrdinalNotInBuiltinTable = "互換層が作る DLL の表に無い序数",
-        OverlappedPipe = "FILE_FLAG_OVERLAPPED の名前付きのパイプと、OVERLAPPED を渡すつなぎ・往復",
         PipeUserName = "GetNamedPipeHandleStateA でパイプの相手の利用者の名前を求める",
         MessagePipeAfterBytes = "バイトのパイプの名前に、メッセージのパイプを足す",
         OtherAccess = "GENERIC_READ と GENERIC_WRITE 以外のアクセス",
@@ -390,14 +395,5 @@ sake_core::cases! {
         WithoutQueryLimitedInformation = "PROCESS_QUERY_LIMITED_INFORMATION の無い自分のプロセスのハンドル",
         Wow64NotProcess = "IsWow64Process に渡したプロセスでないハンドル・無いハンドル",
         ZeroingNameQuery = "最後のエラーを 0 にする名前の、長さだけの問い合わせ・足りない場所・数での問い合わせ",
-    }
-}
-
-sake_core::cases! {
-    /// ntdll の、扱わない使い方。
-    NtdllCase {
-        OtherInformationClass = "FileBasicInformation の他の種類の NtSetInformationFile",
-        AsynchronousTransfer = "イベント・APC・ByteOffset・Key を渡す NtReadFile・NtWriteFile",
-        UnknownStatus = "対応するエラーを測っていない NTSTATUS",
     }
 }
