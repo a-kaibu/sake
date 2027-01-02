@@ -82,6 +82,56 @@ static void fill(void) {
     header.buffer_length = sizeof buffer;
 }
 
+/* 文字列の終わりの後は Windows の側の作業域の残りで、毎回違う。 */
+static void mask_name(DWORD start, DWORD end, DWORD width) {
+    DWORD i, ended = 0;
+    for (i = start; i + width <= end; i += width) {
+        if (ended && caps[i] != 0xCC) {
+            caps[i] = 0xAA;
+            if (width == 2 && caps[i + 1] != 0xCC) {
+                caps[i + 1] = 0xAA;
+            }
+        }
+        if (caps[i] == 0 && caps[i + width - 1] == 0) {
+            ended = 1;
+        }
+    }
+}
+
+static void mask_reserved(DWORD at) {
+    if (caps[at] != 0xCC) {
+        caps[at] = 0xAA;
+        caps[at + 1] = 0xAA;
+    }
+}
+
+static void variants(void) {
+    static const DWORD ids[] = {0, 0xFFFFFFFFu};
+    HIN handle;
+    DWORD i;
+    for (i = 0; i < 2; i++) {
+        line("variant.id", ids[i]);
+        handle = (HIN)(DWORD_PTR)0x55;
+        CALL("  wave.query.null-out", waveInOpen(NULL, ids[i], &format, 0, 0, 1));
+        CALL("  wave.query.null-format", waveInOpen(&handle, ids[i], NULL, 0, 0, 1));
+        line("  handle", (DWORD)(DWORD_PTR)handle);
+        CALL("  wave.flags.200", waveInOpen(&handle, ids[i], &format, 0, 0, 0x200u));
+        CALL("  wave.flags.mapped", waveInOpen(&handle, ids[i], &format, 0, 0, 4));
+        CALL("  wave.event", waveInOpen(&handle, ids[i], &format, 0x7777, 0, CALLBACK_EVENT));
+        CALL("  wave.null-out.null-format", waveInOpen(NULL, ids[i], NULL, 0, 0, 0));
+        CALL("  wave.bad-window.null-format", waveInOpen(&handle, ids[i], NULL, 0x7777, 0, CALLBACK_WINDOW));
+        handle = (HIN)(DWORD_PTR)0x55;
+        CALL("  wave.query", waveInOpen(&handle, ids[i], &format, 0, 0, 1));
+        line("  handle", (DWORD)(DWORD_PTR)handle);
+        handle = (HIN)(DWORD_PTR)0x55;
+        CALL("  wave.bad-window", waveInOpen(&handle, ids[i], &format, 0x7777, 0, CALLBACK_WINDOW));
+        line("  handle", (DWORD)(DWORD_PTR)handle);
+        CALL("  midi.flags.200", midiInOpen(&handle, ids[i], 0, 0, 0x200u));
+        CALL("  midi.event", midiInOpen(&handle, ids[i], 0x7777, 0, CALLBACK_EVENT));
+        CALL("  midi.io-status", midiInOpen(&handle, ids[i], 0, 0, 0x20u));
+    }
+}
+
 static void dump(const char *label, DWORD size) {
     DWORD i;
     put(label);
@@ -100,9 +150,13 @@ static void mapper(void) {
         line("size", sizes[i]);
         fill();
         CALL("  wave.a", waveInGetDevCapsA(0xFFFFFFFFu, caps, sizes[i]));
+        mask_name(8, 40, 1);
+        mask_reserved(46);
         dump("  a", 104);
         fill();
         CALL("  wave.w", waveInGetDevCapsW(0xFFFFFFFFu, caps, sizes[i]));
+        mask_name(8, 72, 2);
+        mask_reserved(78);
         dump("  w", 104);
     }
     CALL("mapper.null.a", waveInGetDevCapsA(0xFFFFFFFFu, NULL, 48));
@@ -243,5 +297,6 @@ void entry(void) {
     handles();
     mapper();
     prepared();
+    variants();
     ExitProcess(42);
 }
