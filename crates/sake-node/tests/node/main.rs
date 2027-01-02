@@ -17,6 +17,7 @@ mod tools;
 mod saving;
 #[cfg(test)]
 mod blocks;
+mod cached;
 #[cfg(test)]
 mod scenarios;
 #[cfg(test)]

@@ -758,6 +758,10 @@ XMP を持つアプリの拡張 (名前が `XMP DataXMP`、ゲスト wicstreamgi
 - パレットの要らない形式どうし (bgr555・bgr565・bgr24・rgb24・bgr32・bgra・pbgra の源) は読み替えて書く。索引の形式へは、
   Windows は使われた色でパレットを作る。
 
+灰色の源 (guest/wicencgray.golden): 白黒と 2・4・8・16 ビットの灰色は、24bppBGR・32bppBGRA へは形式の変換器と同じ画素で、JPEG は
+形式を決めていなければ 8bppGray で書く。形式を決めていない BMP は、使われた色を現れた順に並べたパレットの索引で書く (16 ビットの
+灰色は 64bppBGRAFixedPoint)。
+
 索引の形式の源 (guest/wicencidx.golden):
 
 - 形式を決めていなければ BMP と PNG は同じ深さの索引で、JPEG は 24bppBGR で書く。番号はそのまま写し、パレットは SetPalette で

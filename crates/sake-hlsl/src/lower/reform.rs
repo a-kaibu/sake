@@ -1,5 +1,6 @@
 //! 命令の組を、別の命令の組にまとめ直す。
 
+use crate::lower::flush::marked;
 use crate::lower::algebra::{equals, fixed, wide};
 use crate::lower::build::Builder;
 use crate::lower::code::{Cell, Op};
@@ -261,6 +262,6 @@ impl Builder {
     /// - 後: 差。同じ値どうしなら 0 @test(sake::guests d3dcompile::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, &[Cell], &[Cell]) -> Vec<Cell>)]
     pub(super) fn less(&mut self, left: &[Cell], right: &[Cell]) -> Vec<Cell> {
-        if left == right && !self.exact { vec![ZERO; left.len()] } else { self.each(Op::ADD, &[left, &minus(right)]) }
+        if left == right && !self.exact { marked(Op::ADD, &[left, right], vec![ZERO; left.len()]) } else { self.each(Op::ADD, &[left, &minus(right)]) }
     }
 }
