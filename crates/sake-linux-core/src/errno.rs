@@ -29,6 +29,8 @@ pub enum Errno {
     BadAddress,
     /// EBUSY: 既に届けてある。
     Busy,
+    /// 読み取り専用 (`EROFS`)。
+    ReadOnly,
     /// EEXIST: 既にある。
     Exists,
     /// EXDEV: 別の置き場所にまたがる。
@@ -158,6 +160,7 @@ impl Errno {
             Errno::Access => 13,
             Errno::BadAddress => 14,
             Errno::Busy => 16,
+            Errno::ReadOnly => 30,
             Errno::Exists => 17,
             Errno::CrossDevice => 18,
             Errno::NoDevice => 19,

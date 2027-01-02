@@ -7,6 +7,7 @@ use sake_ci::change::{Change, File};
 use sake_ci::guests::compared;
 use sake_ci::map::Map;
 use sake_ci::pick::Choice;
+use sake_ci::reach::Reach;
 use sake_ci::repo::Repo;
 use sake_ci::suite::{Part, select};
 use sake_guestbuild::tool::walk;
@@ -38,7 +39,7 @@ fn shared_bitmap_and_guest_inputs_reach_their_comparisons() {
     let change = Change { files: files.into() };
     let Choice::Some(native) = compared(&change, &repo).unwrap().native else { panic!("Windows の全件を選んだ") };
     // dialog400 は dialog.rc を経て同じ画像を使う。
-    let Choice::Some(picked) = select(&change, Some(&Map::default()), &repo).unwrap() else { panic!("全件を選んだ") };
+    let Choice::Some(picked) = select(&change, Some(&Map::default()), &repo, Reach::Main).unwrap() else { panic!("全件を選んだ") };
     for name in ["dialog", "dialog400", "loadbitmap", "loadbitmapw", "oncedialog", "headless"] {
         assert!(native.contains(name), "実機の {name} が無い");
         assert_eq!(picked.fresh.contains(&("sake::guests".to_owned(), Part::Module(name.to_owned()))), name != "headless", "偽のホストの {name}");

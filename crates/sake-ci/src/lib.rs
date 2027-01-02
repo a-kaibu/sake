@@ -18,6 +18,7 @@ pub mod map;
 pub mod pick;
 pub mod proof;
 pub mod recorded;
+pub mod reach;
 pub mod reds;
 pub mod repo;
 pub mod rustc;

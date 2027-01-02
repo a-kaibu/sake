@@ -111,7 +111,7 @@ pub fn tests(base: Option<&str>, share: Share) -> Result<bool, String> {
             if documents.iter().any(|name| name == "--package=sake") {
                 documents.push("--features=sake/unit".to_owned());
             }
-            (Again::parsed(&std::env::var("SAKE_AGAIN").unwrap_or_default()).tests_added(suite::select(&change, map()?.as_ref(), &git::repo()?)?), documents)
+            (Again::parsed(&std::env::var("SAKE_AGAIN").unwrap_or_default()).tests_added(suite::select(&change, map()?.as_ref(), &git::repo()?, sake_ci::reach::Reach::of(&std::env::var("GITHUB_EVENT_NAME").unwrap_or_default()))?), documents)
         }
     };
     let batches = match &chosen {
