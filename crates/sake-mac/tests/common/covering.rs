@@ -47,3 +47,9 @@ fn the_collections_answer_as_on_macos() {
 fn numbers_answer_as_recorded() {
     answers_as_recorded("appkit-number");
 }
+
+/// 集合の物の比べ方と手放し方 (kikizake の `mac/objc/appkit-set.m` と同じ源)。
+#[test]
+fn the_sets_answer_as_on_macos() {
+    answers_as_recorded("appkit-set");
+}

@@ -92,6 +92,11 @@ fn dropping(code: &mut Code, collection: Collection, release: u64) {
     // mov r10, rcx
     code.put(&[0x49, 0x89, 0xCA]);
     code.host(Call::Collection(collection));
+    dropping_all(code, release);
+}
+
+/// ホストが外したものを、全て手放す。
+pub(super) fn dropping_all(code: &mut Code, release: u64) {
     // 次: 外したものを聞く ; test rax, rax ; jz 終わり ; mov rdi, rax ; call release ; jmp 次
     code.host(Call::Collection(Collection::Dropped));
     code.put(&[0x48, 0x85, 0xC0, 0x74, 0x12, 0x48, 0x89, 0xC7]);
@@ -101,7 +106,7 @@ fn dropping(code: &mut Code, collection: Collection, release: u64) {
 }
 
 /// 外すメソッド: ホストに外させて、外したものを手放して戻る。
-fn removing(code: &mut Code, collection: Collection, release: u64) -> u64 {
+pub(super) fn removing(code: &mut Code, collection: Collection, release: u64) -> u64 {
     let at = code.begin();
     // push rbx
     code.put(&[0x53]);
@@ -112,7 +117,7 @@ fn removing(code: &mut Code, collection: Collection, release: u64) -> u64 {
 }
 
 /// `-dealloc`: 中身を手放して、`NSObject` の `-dealloc` に続ける。
-fn ending(code: &mut Code, releasing: Releasing) -> u64 {
+pub(super) fn ending(code: &mut Code, releasing: Releasing) -> u64 {
     let at = code.begin();
     // push rbx ; mov rbx, rdi
     code.put(&[0x53, 0x48, 0x89, 0xFB]);
