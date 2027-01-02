@@ -2,14 +2,14 @@
 
 use proptest::prelude::*;
 
-use crate::uring::{Completion, Entry, Instants, Operation, Schedule, Timebase, TimeoutRequest, Timer, Timers, Timespec, Update, Verdict, judge, nanoseconds};
+use crate::uring::{Completion, Entry, Instants, Operation, Repeat, Schedule, Timebase, TimeoutRequest, Timer, Timers, Timespec, Update, Verdict, judge, nanoseconds};
 
 fn done(user_data: u64, result: i32) -> Completion {
     Completion { user_data, result, flags: 0, chain: None, hidden: false }
 }
 
 fn timer(user_data: u64, deadline: u64, remaining: Option<u32>, (expiry_succeeds, quiet): (bool, bool)) -> Timer {
-    Timer { user_data, clock: Timebase::Monotonic, absolute: false, deadline, remaining, expiry_succeeds, quiet, chain: None }
+    Timer { user_data, clock: Timebase::Monotonic, absolute: false, deadline, remaining, repeat: None, expiry_succeeds, quiet, chain: None }
 }
 
 proptest! {
@@ -31,10 +31,8 @@ proptest! {
         let entry = Entry { opcode: 11, flags: 0, priority: 0, descriptor: -1, offset, address: 64, length, operation_flags: flags, user_data: 9, buffer_index, personality: 0, file_index };
         let refused = Verdict::Refused(done(9, -22));
         let perform = |operation| Verdict::Perform { operation, user_data: 9, quiet: false, fixed: false };
-        let expected = if buffer_index != 0 || file_index != 0 || length != 1 || flags & !0x6D != 0 || flags & 0x0C == 0x0C {
+        let expected = if buffer_index != 0 || file_index != 0 || length != 1 || flags & !0x6D != 0 || flags & 0x0C == 0x0C || (flags & 0x40 != 0 && flags & 1 != 0) {
             refused
-        } else if flags & 0x40 != 0 {
-            Verdict::Unheld(11)
         } else {
             perform(Operation::Timeout(TimeoutRequest {
                 address: 64,
@@ -42,6 +40,7 @@ proptest! {
                 clock: if flags & 0x08 != 0 { Timebase::Real } else { Timebase::Monotonic },
                 absolute: flags & 1 != 0,
                 expiry_succeeds: flags & 0x20 != 0,
+                repeating: flags & 0x40 != 0,
             }))
         };
         prop_assert_eq!(judge(&entry), expected);
@@ -66,7 +65,7 @@ proptest! {
         timers.arm(timer(1, later, None, (succeeds, quiet)));
         timers.arm(timer(2, first, Some(count), (succeeds, quiet)));
         prop_assert_eq!(timers.soonest(now(0)), Some(first));
-        prop_assert_eq!(timers.expire(now(first.saturating_sub(1))), Vec::new());
+        prop_assert_eq!(timers.expire(now(first.saturating_sub(1)), 8), Vec::new());
         // 数が満ちれば成功で終わる。
         let mut counted = timers.clone();
         prop_assert_eq!(counted.counted(count.saturating_sub(1)), Vec::new());
@@ -75,7 +74,7 @@ proptest! {
         // 時刻が来れば、早い順に ETIME。
         let mut expired = timers.clone();
         let answers = if quiet && succeeds { Vec::new() } else { vec![done(2, -62), done(1, -62)] };
-        prop_assert_eq!(expired.expire(now(later)), answers);
+        prop_assert_eq!(expired.expire(now(later), 8), answers);
         prop_assert_eq!((expired.ended(), expired.is_empty(), expired.soonest(now(0))), (2, true, None));
         // 取り消しは数えない。
         let mut removed = timers.clone();
@@ -89,5 +88,39 @@ proptest! {
         prop_assert!(!moved.rearm(3, Schedule::After(later), now(0)));
         prop_assert_eq!(moved.counted(count), Vec::new());
         prop_assert_eq!(moved.soonest(now(first)), Some(gap));
+    }
+
+    #[test]
+    fn repeating_timers_end_by_count_or_room(period in 1_u64..1000, times in 1_u32..5, room in 0_u32..3) {
+        let now = |monotonic| Instants { monotonic, real: 0 };
+        let repeating = |left| Timer { repeat: Some(Repeat { schedule: Schedule::After(period), left }), ..timer(1, period, None, (false, true)) };
+        let more = Completion { flags: 2, ..done(1, -62) };
+        let mut timers = Timers::default();
+        timers.arm(repeating(Some(times)));
+        // 空きがあれば、回数の残る間は続きのある答え。最後の回は続きが無い。
+        let mut at = period;
+        for _ in 1..times {
+            prop_assert_eq!(timers.expire(now(at), 1), vec![more]);
+            prop_assert_eq!(timers.soonest(now(at)), Some(period));
+            at = at.saturating_add(period);
+        }
+        prop_assert_eq!(timers.expire(now(at), 1), vec![done(1, -62)]);
+        prop_assert_eq!((timers.is_empty(), timers.ended()), (true, times));
+        // 空きが無ければ、そこで終わる。
+        let mut endless = Timers::default();
+        endless.arm(repeating(None));
+        // 遅れて調べれば、過ぎた回の分だけ置く。
+        let mut late = endless.clone();
+        let answers = late.expire(now(period.saturating_mul(3)), 8);
+        prop_assert_eq!(answers, vec![more; 3]);
+        let answers = endless.expire(now(period), room);
+        prop_assert_eq!(&answers, &vec![if room == 0 { done(1, -62) } else { more }]);
+        prop_assert_eq!(endless.is_empty(), room == 0);
+        // 付け直せば、次からもその長さ。
+        if endless.rearm(1, Schedule::After(times.into()), now(period)) {
+            let end = period.saturating_add(times.into());
+            prop_assert_eq!(endless.expire(now(end), 1), vec![more]);
+            prop_assert_eq!(endless.soonest(now(end)), Some(times.into()));
+        }
     }
 }

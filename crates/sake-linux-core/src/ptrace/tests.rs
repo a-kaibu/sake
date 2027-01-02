@@ -39,7 +39,7 @@ proptest! {
 
     #[test]
     fn only_a_seized_tracee_listens(stop in stop(), seized: bool) {
-        let options = Options { marks_calls: true, kills_on_exit: false, events: Events::NONE };
+        let options = Options { marks_calls: true, kills_on_exit: false, events: Events::NONE, suspends_seccomp: false };
         let mut tracee = if seized { Tracee::seize(3, options) } else { Tracee::new(3) };
         prop_assert_eq!((tracee.tracer(), tracee.seized(), tracee.stopped(), tracee.listening()), (3, seized, None, false));
         prop_assert_eq!(tracee.listen(), Err(Errno::Io));
@@ -97,6 +97,10 @@ proptest! {
         let call = matches!(stop, Stop::Entry | Stop::Exit);
         prop_assert_eq!(number & 0x80 != 0, call && marked);
         prop_assert_eq!(stop.word(marked) & 0xFF, 0x7F);
+        prop_assert_eq!(stop.filtered(), match stop {
+            Stop::Happened(Event::Seccomp, data) => Some(data),
+            Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) | Stop::Happened(..) => None,
+        });
         let event = match stop {
             Stop::Event(_) => 128,
             Stop::Happened(event, _) => event.number(),
@@ -125,7 +129,7 @@ proptest! {
         for (event, bit) in [(Event::Fork, 2), (Event::Vfork, 4), (Event::Clone, 8), (Event::Exec, 0x10), (Event::VforkDone, 0x20), (Event::Exit, 0x40)] {
             prop_assert_eq!((events.wants(event), event.option()), (bits & bit != 0, bit));
         }
-        let options = Options { marks_calls: false, kills_on_exit: true, events };
+        let options = Options { marks_calls: false, kills_on_exit: true, events, suspends_seccomp: false };
         let following = options.follows(Birth { thread, vfork, untraced, asks });
         let event = match (vfork, thread) {
             (true, _) => Event::Vfork,
@@ -188,6 +192,10 @@ proptest! {
         prop_assert_eq!((exit[0], exit.len()), (2, 33));
         prop_assert_eq!(&exit[24..32], value.to_le_bytes());
         prop_assert_eq!(exit[32], u8::from((-4095..0).contains(&value)));
+        let seccomp = described(place, Called::Seccomp { number, arguments, data: 7 });
+        prop_assert_eq!((seccomp[0], seccomp.len()), (3, 84));
+        prop_assert_eq!(&seccomp[24..80], &entry[24..]);
+        prop_assert_eq!(&seccomp[80..], 7_u32.to_le_bytes());
     }
 
     #[test]
@@ -195,8 +203,7 @@ proptest! {
         let known = bits & !0x30_00FF == 0;
         match Options::parsed(bits) {
             Err(errno) => prop_assert_eq!((errno, known), (Errno::Invalid, false)),
-            Ok(Asked::Unmeasured) => prop_assert!(known && bits & !0x10_007F != 0),
-            Ok(Asked::Options(options)) => prop_assert_eq!((u64::from(options.marks_calls) | u64::from(options.kills_on_exit) << 20, options.events), (bits & 0x10_0001, Events::among(bits))),
+                        Ok(options) => prop_assert_eq!((u64::from(options.marks_calls) | u64::from(options.kills_on_exit) << 20 | u64::from(options.suspends_seccomp) << 21, options.events), (bits & 0x30_0001, Events::among(bits))),
         }
     }
 

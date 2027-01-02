@@ -23,7 +23,7 @@ impl Shader3 {
                     return Some(Vec::new());
                 }
                 let (plural, list) = (plural(missing), starred(NAMES, missing));
-                (opcode == MOV).then(|| vec![Fault::new(0x2BF, format!("Attempt to read undeclared component{plural} of input register v{index} (*): {list}. Components of v# registers to be read must be declared by a dcl statement."))])
+                matches!(opcode, MOV | 0x5F).then(|| vec![Fault::new(0x2BF, format!("Attempt to read undeclared component{plural} of input register v{index} (*): {list}. Components of v# registers to be read must be declared by a dcl statement."))])
             }
             File::Temp | File::Input | File::Address | File::Raster | File::Color | File::Texcoord | File::Integer | File::Pixel | File::Depth | File::Sampler | File::Boolean | File::Misc => None,
         }
@@ -39,7 +39,7 @@ impl Shader3 {
             let text = format!("Invalid reg num: {index} for second source param. Max allowed for this type is 3.");
             return Some(vec![Fault::new(0x2AB, text.clone()), Fault::new(0x2AF, text)]);
         }
-        if self.samplers >> index & 1 == 0 {
+        if !self.samplers.has(index) {
             return Some(vec![Fault::new(0x241, format!("Sampler register s{index} has not been declared."))]);
         }
         Some(Vec::new())

@@ -16,6 +16,7 @@ sake-ordered.workspace = true
 sake-save.workspace = true
 kome.workspace = true
 sake-core.workspace = true
+sake-kernel32-core.workspace = true
 sake-winapi.workspace = true
 
 [dev-dependencies]

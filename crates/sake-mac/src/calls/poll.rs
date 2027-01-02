@@ -1,8 +1,8 @@
 //! `poll` (xnu の 230) と `select` (93)。起きたことと待ち方の決め方は [`sake_mac_core::poll`] が持ち、ここは記述子の様子を
 //! 調べて待つ。
 //!
-//! この一つのプロセスの中で、待つ記述子の様子を変えられるのは、標準入力と機械の外の相手だけ。どちらも無い待ちは、時間が
-//! 限られていれば過ぎるまで眠り、限りが無ければ確かめていない使い方として止める。
+//! 他のプロセスが居なければ、待つ記述子の様子を変えられるのは標準入力と機械の外の相手だけ。どちらも無い待ちは、時間が
+//! 限られていれば過ぎるまで眠り、限りが無ければ確かめていない使い方として止める。他のプロセスが居れば、順番を譲って調べ直す。
 
 use kome::Instant;
 use sake_core::host::{Clock, Console};
@@ -79,6 +79,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             if watch.happened != 0 {
                 break self.over(watch.happened);
             }
+            if self.libc.kin.company && limit != Some(0) {
+                return self.shared(limit, watch);
+            }
             let idle = Idle { now: self.host.now().nanos(), until: self.pending.until.map(Instant::nanos), limit, input: watch.input, outside: watch.outside };
             match poll::next(idle) {
                 Next::Over => break self.over(0),
@@ -98,6 +101,32 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 Next::Endless => return Err(UNKNOWN),
             }
         }
+    }
+
+    /// 持ち越した期限。まだ無ければ `now` から `limit` の後 (限りが無ければ無い)。
+    const fn deadline(&self, now: u64, limit: Option<u64>) -> Option<u64> {
+        if let Some(at) = self.pending.until {
+            return Some(at.nanos());
+        }
+        if let Some(limit) = limit {
+            return Some(now.saturating_add(limit));
+        }
+        None
+    }
+
+    /// 他のプロセスが居るときの待ち: 記述子の様子は他のプロセスが変えうるので、順番を譲ってから調べ直す。
+    fn shared(&mut self, limit: Option<u64>, watch: Watch) -> Result<u64, Stop> {
+        let now = self.host.now().nanos();
+        let until = self.deadline(now, limit);
+        if until.is_some_and(|until| now >= until) {
+            return self.over(0);
+        }
+        self.pending.until = until.map(Instant::from_nanos);
+        Err(match until {
+            _ if watch.input || watch.outside => Stop::Wait,
+            Some(until) => Stop::Sleeping(until.saturating_add(super::BOOTED)),
+            None => Stop::Blocked,
+        })
     }
 
     /// 待ち終えて、持ち越した期限を忘れる。

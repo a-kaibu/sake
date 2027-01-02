@@ -3,6 +3,7 @@
 use sake_winapi::word::Word;
 
 use crate::object::Version;
+use crate::result::{DS_NO_VIRTUALIZATION, DS_OK};
 
 /// 版 `version` の装置の、一次バッファか `primary` のバッファが IDirectSoundBuffer8 か。
 ///
@@ -145,27 +146,69 @@ pub const fn algorithm_of(guid: &[u8; 16]) -> Algorithm {
     }
 }
 
+/// DSBCAPS_CTRL3D
+const CTRL3D: u32 = 0x10;
+/// DSBCAPS_LOCDEFER
+const LOCDEFER: u32 = 0x4_0000;
+
+/// 作ったバッファが、頼まれた HRTF を使えないことをどこで知らせるか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
+pub enum Fallback {
+    /// 知らせない (HRTF を頼まれていない)。
+    Silent,
+    /// CreateSoundBuffer の答えで知らせる。
+    AtCreation,
+    /// 置き場所を後で決めるバッファ (LOCDEFER) は、Play の答えで毎回知らせる。
+    AtPlay,
+}
+
+impl Fallback {
+    /// CreateSoundBuffer の成功の答え。
+    #[must_use]
+    pub const fn created(self) -> u32 {
+        match self {
+            Self::AtCreation => DS_NO_VIRTUALIZATION,
+            Self::Silent | Self::AtPlay => DS_OK,
+        }
+    }
+
+    /// Play の成功の答え。
+    #[must_use]
+    pub const fn played(self) -> u32 {
+        match self {
+            Self::AtPlay => DS_NO_VIRTUALIZATION,
+            Self::Silent | Self::AtCreation => DS_OK,
+        }
+    }
+}
+
 /// CreateSoundBuffer が算法をどう扱うか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verdict {
-    /// 算法に依らずバッファを作る。
-    Accept,
+    /// バッファを作る。
+    Accept(Fallback),
     /// E_INVALIDARG。
     Invalid,
-    /// Windows で測っていない組。
-    Unmeasured,
 }
 
-/// 版 `version` の装置の CreateSoundBuffer が、DSBCAPS_CTRL3D の有無 `positional` と算法 `algorithm` をどう扱うか。
+/// DSBCAPS の旗 `flags` のバッファに算法 `algorithm` を頼んだときの扱い。7 と 8 の装置で同じ。
 ///
 /// # 契約
-/// - 後: 既定の算法はいつも受ける。7 の装置は知られていない GUID を読み捨て、DS3DALG_NO_VIRTUALIZATION は DSBCAPS_CTRL3D のあるときだけ受ける (Windows 実機 guest/dsoundseven.golden)。8 の装置は DSBCAPS_CTRL3D の無い算法を拒む (guest/dsound8.golden)。7 の装置の HRTF の算法と 8 の装置の DSBCAPS_CTRL3D の算法は測っていない @kani(dsound_algorithm_verdicts) @test(sake::guests dsoundseven::the_default_host_matches_windows) @test(sake::guests dsound8::the_default_host_matches_windows)
+/// - 後: 既定と知られていない GUID はいつも受ける。DS3DALG_* は、DSBCAPS_CTRL3D のある二次バッファだけが受け、他は E_INVALIDARG。HRTF は仮想化なしになり、LOCDEFER でなければ作成で、LOCDEFER なら Play で知らせる (Windows 実機 guest/dsoundalg.golden) @kani(dsound_algorithm_verdicts) @test(sake::guests dsoundalg::the_default_host_matches_windows)
 #[must_use]
-pub const fn verdict(version: Version, positional: bool, algorithm: Algorithm) -> Verdict {
-    match (version, algorithm) {
-        (Version::Seven | Version::Eight, Algorithm::Default) | (Version::Seven, Algorithm::Unknown) => Verdict::Accept,
-        (Version::Seven, Algorithm::Hrtf) => Verdict::Unmeasured,
-        (Version::Seven, Algorithm::NoVirtualization) => if positional { Verdict::Accept } else { Verdict::Invalid },
-        (Version::Eight, Algorithm::NoVirtualization | Algorithm::Hrtf | Algorithm::Unknown) => if positional { Verdict::Unmeasured } else { Verdict::Invalid },
+pub const fn verdict(flags: u32, algorithm: Algorithm) -> Verdict {
+    let spatial = flags & PRIMARYBUFFER == 0 && flags & CTRL3D != 0;
+    match algorithm {
+        Algorithm::Default | Algorithm::Unknown => Verdict::Accept(Fallback::Silent),
+        Algorithm::NoVirtualization => if spatial { Verdict::Accept(Fallback::Silent) } else { Verdict::Invalid },
+        Algorithm::Hrtf => {
+            if !spatial {
+                Verdict::Invalid
+            } else if flags & LOCDEFER != 0 {
+                Verdict::Accept(Fallback::AtPlay)
+            } else {
+                Verdict::Accept(Fallback::AtCreation)
+            }
+        }
     }
 }

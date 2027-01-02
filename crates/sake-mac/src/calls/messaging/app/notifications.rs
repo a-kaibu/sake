@@ -23,7 +23,7 @@ struct Note {
 }
 
 /// 通知の状態。
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct Notifying {
     /// `defaultCenter` のオブジェクト。
     shared: Option<u64>,

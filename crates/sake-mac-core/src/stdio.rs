@@ -7,7 +7,7 @@ use core::num::NonZeroUsize;
 
 mod function;
 
-pub use function::{Function, Unwind};
+pub use function::{Function, Spawning, Unwind};
 
 /// ホストの呼び出しの種類の印 (RAX の上の 8 ビット)。XNU のどの種類でもない。libSystem の頁の外の `syscall` では意味を持たない。
 pub const CLASS: u32 = 0x7F00_0000;
@@ -45,7 +45,7 @@ pub fn assertion(failed: Assertion<'_>) -> Vec<u8> {
 }
 
 /// ストリームの、まだ書いていない分。溜める長さはパイプなら [`BUFFER`]、ファイルなら [`BLOCK`]。
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Buffer {
     held: Vec<u8>,
     size: NonZeroUsize,

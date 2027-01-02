@@ -265,7 +265,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Some(Setting::Error) => match self.files.socket_fault(fd).map_err(refused)? {
                 Some(refusal) => match Stop::from(refusal) {
                     Stop::Errno(error) => error.into(),
-                    Stop::Wait | Stop::Unmeasured(_) | Stop::End(_) => return Err(UNKNOWN),
+                    Stop::Wait | Stop::Blocked | Stop::Sleeping(_) | Stop::Unmeasured(_) | Stop::End(_) => return Err(UNKNOWN),
                 },
                 None => 0,
             },

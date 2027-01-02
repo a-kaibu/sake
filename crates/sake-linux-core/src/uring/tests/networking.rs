@@ -35,14 +35,10 @@ proptest! {
 
     #[test]
     fn accepts_connects_and_shutdowns_read_their_fields(priority in 0_u16..3, offset in 0_u32..40, flags in prop_oneof![Just(0_u32), Just(1), Just(0o4000), Just(0o2_000_000)]) {
-        let accepted = if priority > 1 {
-            refused()
-        } else if priority == 1 {
-            Verdict::Unheld(13)
-        } else if flags == 1 {
+        let accepted = if priority > 1 || flags == 1 {
             refused()
         } else {
-            perform(Operation::Accept { descriptor: 5, at: 0x1000, size: offset.into(), flags })
+            perform(Operation::Accept { descriptor: 5, at: 0x1000, size: offset.into(), flags, repeating: priority == 1 })
         };
         prop_assert_eq!(judge(&entry(13, priority, [offset, 0], flags)), accepted);
         let connected = if priority != 0 || flags != 0 { refused() } else { perform(Operation::Connect { descriptor: 5, at: 0x1000, length: offset }) };

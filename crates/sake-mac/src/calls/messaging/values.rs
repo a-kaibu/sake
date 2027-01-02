@@ -15,7 +15,7 @@ use crate::calls::{Service, Stop};
 use crate::end;
 
 /// 一つの値の中身。持っているオブジェクトは、値を手放すときに手放す。
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 enum Held {
     /// 鍵と値の組。
     Dictionary(Vec<[u64; 2]>),
@@ -24,7 +24,7 @@ enum Held {
 }
 
 /// 作った値。番地はオブジェクトの番地。
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct Values(BTreeMap<u64, Held>);
 
 impl Values {

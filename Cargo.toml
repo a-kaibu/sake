@@ -157,6 +157,7 @@ sake-windowscodecs = { path = "crates/sake-windowscodecs" }
 sake-windowscodecs-core = { path = "crates/sake-windowscodecs-core" }
 sake-winfiles = { path = "crates/sake-winfiles" }
 sake-wininet-core = { path = "crates/sake-wininet-core" }
+sake-winload = { path = "crates/sake-winload" }
 sake-winmm = { path = "crates/sake-winmm" }
 sake-winmm-core = { path = "crates/sake-winmm-core" }
 sake-wow = { path = "crates/sake-wow" }
@@ -214,6 +215,8 @@ p384 = { version = "0.13", default-features = false, features = ["ecdh", "ecdsa"
 p521 = { version = "0.13", default-features = false, features = ["ecdh", "ecdsa"] }
 sha2 = { version = "0.10", default-features = false }
 md-5 = { version = "0.10", default-features = false }
+# CryptoAPI の AES の鍵の塊の暗号 (連鎖と詰め物は sake-advapi32-core が持つ)。
+aes = { version = "0.8", default-features = false }
 # baseline コンパイラの Wasm の符号化と、試験での検証・実行。
 wasm-encoder = { version = "0.263", default-features = false }
 wasmparser = { version = "0.263", default-features = false, features = ["std", "validate", "features", "simd"] }

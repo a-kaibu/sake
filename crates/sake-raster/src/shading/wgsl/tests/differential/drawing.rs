@@ -8,7 +8,7 @@ use proptest::strategy::ValueTree;
 use proptest::test_runner::TestRunner;
 
 use super::super::super::super::contents::{Contents, Painter};
-use super::super::super::super::mesh::{Cull, FillMode, Viewport};
+use super::super::super::super::mesh::{Cull, FillMode, Shape, Viewport};
 use super::super::super::super::output::Depths;
 use super::super::super::super::paint::{Coloring, Draw, Element, Field, Pixels, Program, Slab, Stream};
 use super::super::super::super::program::{Binary, Lod, Place, Recipe, Sample, Stage, Step, System, Unary};
@@ -126,7 +126,7 @@ pub(super) fn drawn(runner: &mut TestRunner, at: usize) -> String {
         view: Viewport { corner: [f32::from(corner_x), f32::from(corner_y)], size: [f32::from(width), f32::from(height)], depths: depth_range },
         bounds,
         cull,
-        fill: FillMode::Solid,
+        shape: Shape::Triangles(FillMode::Solid),
         counter,
         clips,
         bias: pick(runner, prop_oneof![Just(Bias::default()), Just(Bias { units: 1000, clamp: 0.0, slope: 1.5, step: Unit::Floating })]),
