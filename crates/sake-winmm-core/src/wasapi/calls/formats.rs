@@ -3,11 +3,12 @@
 use sake_winapi::args::{ComObject, ValueType};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
 
 use super::enumeration::done;
 use super::pending::{operation, Pending, resumed};
-use super::{AudioCase, Block, E_INVALIDARG, E_POINTER, Endpoints, S_OK, Wanting, put, refused, thing};
+use super::{AudioCase, Block, E_INVALIDARG, E_POINTER, Endpoints, S_OK, Wanting, give, put, refused, thing};
 use crate::wasapi::format::{EXTRA_LEN, PLAIN_LEN, Shape, Verdict, mix};
 use crate::wasapi::objects::Thing;
 
@@ -24,11 +25,11 @@ const PERIOD: u64 = 100_000;
 
 operation!(
     /// IAudioClient::IsFormatSupported。
-    IsFormatSupported, (ComObject, ValueType, Va, Va), is_format_supported
+    IsFormatSupported, (ComObject, ValueType, Va, WordOut), is_format_supported
 );
 operation!(
     /// IAudioClient::GetMixFormat。
-    GetMixFormat, (ComObject, Va), get_mix_format
+    GetMixFormat, (ComObject, WordOut), get_mix_format
 );
 operation!(
     /// IAudioClient::GetDevicePeriod。
@@ -63,9 +64,9 @@ pub fn read_format(guest: &mut Guest<'_>, at: Va) -> Result<Shape, Halt> {
     Shape::read(&plain, extended.then_some(&extra)).ok_or(Halt::Refused(AudioCase::Format.into()))
 }
 
-fn is_format_supported(mut state: Endpoints<'_>, (this, mode, format, closest): (ComObject, ValueType, Va, Va)) -> Result<Step<Wanting, Pending>, Halt> {
+fn is_format_supported(mut state: Endpoints<'_>, (this, mode, format, closest): (ComObject, ValueType, Va, WordOut)) -> Result<Step<Wanting, Pending>, Halt> {
     client(&state, this.0)?;
-    if closest.get() == 0 {
+    if closest.at().get() == 0 {
         return Ok(done(E_POINTER));
     }
     if format.get() == 0 {
@@ -79,21 +80,21 @@ fn is_format_supported(mut state: Endpoints<'_>, (this, mode, format, closest): 
     match read_format(&mut state.guest, format)?.verdict().map_err(|_| Halt::Refused(AudioCase::Format.into()))? {
         Verdict::Accepted(_) => Ok(done(refused(&mut state.guest, closest, S_OK)?)),
         Verdict::Broken => Ok(done(refused(&mut state.guest, closest, E_INVALIDARG)?)),
-        Verdict::Different => Ok(Step::Ask(Wanting::Block { bytes: mix(), of: Block::Closest }, Pending::Closest { out: closest.get() })),
+        Verdict::Different => Ok(Step::Ask(Wanting::Block { bytes: mix(), of: Block::Closest }, Pending::Closest { out: closest })),
     }
 }
 
-fn get_mix_format(state: Endpoints<'_>, (this, out): (ComObject, Va)) -> Result<Step<Wanting, Pending>, Halt> {
+fn get_mix_format(state: Endpoints<'_>, (this, out): (ComObject, WordOut)) -> Result<Step<Wanting, Pending>, Halt> {
     client(&state, this.0)?;
-    if out.get() == 0 {
+    if out.at().get() == 0 {
         return Ok(done(E_POINTER));
     }
-    Ok(Step::Ask(Wanting::Block { bytes: mix(), of: Block::Mix }, Pending::Mix { out: out.get() }))
+    Ok(Step::Ask(Wanting::Block { bytes: mix(), of: Block::Mix }, Pending::Mix { out }))
 }
 
 /// 混ぜる形式の写しの番地 `address` を `out` へ書く。プロセスで初めの問い合わせなら最後のエラーは 0。
-pub(super) fn mixed(mut state: Endpoints<'_>, out: Va, address: u32) -> Result<Step<Wanting, Pending>, Halt> {
-    put(&mut state.guest, out, &address.to_le_bytes())?;
+pub(super) fn mixed(mut state: Endpoints<'_>, out: WordOut, address: u32) -> Result<Step<Wanting, Pending>, Halt> {
+    give(&mut state.guest, out, address)?;
     Ok(Step::Done(if core::mem::replace(&mut state.audio.mixed, true) { Answer::new(S_OK) } else { Answer::fail(WinError::SUCCESS, S_OK) }))
 }
 

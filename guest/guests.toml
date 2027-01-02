@@ -6417,6 +6417,78 @@ about = "IAudioClient の、変換の要る形式の受け方と区画の大き�
 golden = true
 
 [[guest]]
+name = "x64wasapidev"
+about = "x64 の WASAPI のゲスト (`guest/x64wasapidev.c`、wasapidev と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64wasapiclient"
+about = "x64 の WASAPI のゲスト (`guest/x64wasapiclient.c`、wasapiclient と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64wasapinone"
+about = "x64 の WASAPI のゲスト (`guest/x64wasapinone.c`、wasapinone と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64wasapirender"
+about = "x64 の WASAPI のゲスト (`guest/x64wasapirender.c`、wasapirender と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64wasapiface"
+about = "x64 の WASAPI のゲスト (`guest/x64wasapiface.c`、wasapiface と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64wasapiflags"
+about = "x64 の WASAPI のゲスト (`guest/x64wasapiflags.c`、wasapiflags と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64wasapiservice"
+about = "x64 の WASAPI のゲスト (`guest/x64wasapiservice.c`、wasapiservice と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64wasapiclient3"
+about = "x64 の WASAPI のゲスト (`guest/x64wasapiclient3.c`、wasapiclient3 と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64wasapiconvert"
+about = "x64 の WASAPI のゲスト (`guest/x64wasapiconvert.c`、wasapiconvert と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64wasapiwidth"
+about = "x64 の WASAPI のポインタの出力先と PROPVARIANT の大きさのゲスト (`guest/x64wasapiwidth.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "concode"
 about = "コンソールのプログラムの、コンソールのコードページのゲスト (`guest/concode.c`、体験版 35b2 の mono)。"
 golden = true
