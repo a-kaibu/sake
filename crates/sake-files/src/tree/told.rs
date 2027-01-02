@@ -27,6 +27,8 @@ pub enum Identifier {
 pub enum Told {
     /// プロセスのメモリの対応の並び (`/proc/<番号>/maps`)。
     Maps(Process),
+    /// 対応ごとの量と旗 (`/proc/<番号>/smaps`)。
+    Smaps(Process),
     /// `/proc/locks`。
     Locks,
     /// `/proc/sys/kernel/random` の `boot_id` と `uuid`。

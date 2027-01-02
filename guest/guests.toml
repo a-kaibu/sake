@@ -21294,3 +21294,10 @@ about = "WriteSource の灰色の源の索引の BMP"
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "wicencdeep"
+about = "WriteSource の不透明度や深い色の形式の源"
+golden = true
+exit = 42
+codepage = 1252
