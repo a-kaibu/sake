@@ -26,6 +26,22 @@ typedef struct {
     unsigned char tmFirstChar, tmLastChar, tmDefaultChar, tmBreakChar, tmItalic, tmUnderlined, tmStruckOut, tmPitchAndFamily, tmCharSet;
 } TEXTMETRICA;
 
+typedef struct {
+    DWORD size;
+    LONG width;
+    LONG height;
+    WORD planes;
+    WORD bit_count;
+    DWORD compression;
+    DWORD size_image;
+    LONG x_per_meter;
+    LONG y_per_meter;
+    DWORD used;
+    DWORD important;
+    DWORD colors[1];
+} BITMAPINFO1;
+
+IMPORT HGDIOBJ WINAPI CreateDIBSection(HDC dc, const void *info, UINT usage, void **bits, HANDLE section, DWORD offset);
 IMPORT int WINAPI DrawTextA(HDC dc, const char *text, int count, RECT *rect, UINT flags);
 IMPORT HGDIOBJ WINAPI CreateFontA(int height, int width, int escapement, int orientation, int weight, DWORD italic,
                                   DWORD underline, DWORD strike, DWORD charset, DWORD outprec, DWORD clipprec,
@@ -75,12 +91,16 @@ static void widths(int first, int last) {
 }
 
 void entry(void) {
+    BITMAPINFO1 info = {40, 64, -32, 1, 32, 0, 0, 0, 0, 0, 0, {0}};
+    DWORD *bits;
     TEXTMETRICA metrics;
     HDC screen;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("timesmetrics: start\r\n");
     screen = GetDC(NULL);
     memory = CreateCompatibleDC(screen);
+    /* ClearType は 32 ビットの面を選んだ DC でだけ測られる (1 ビットの面では白黒の幅になる)。 */
+    SelectObject(memory, CreateDIBSection(NULL, &info, 0, (void **)&bits, NULL, 0));
     SelectObject(memory, CreateFontA(-12, 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0x12, "Times New Roman"));
     GetTextMetricsA(memory, &metrics);
     put_value("height", (DWORD)metrics.tmHeight);
