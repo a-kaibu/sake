@@ -40,16 +40,16 @@ pub fn export_name(index: usize) -> String {
 }
 
 impl Batch {
-    /// 同じ頭 (型と import の section) を持つブロックの module `modules` を、その順の関数を持つ一つの module にまとめる。
+    /// 同じ頭 (型・import の section と関数 `chain`) を持つブロックの module `modules` を、その順の関数を持つ一つの module にまとめる。
     ///
     /// # 契約
-    /// - 拒む: 空、どれかがブロックの module の形 (型・import・関数一つ・export 一つ・code 一つ) でない、頭か関数の型が違えば `None`
-    /// - 後: 型と import の section は同じ、関数 `i` は `modules[i]` の本体 (局所変数の宣言を含む) で export_name(i) の名前で export する module。一つだけなら元のバイト列と同じ @test(one_block_batches_to_its_own_module) @test(a_batch_runs_each_block_like_its_own_module) @test(blocks_with_other_heads_do_not_batch) @test(every_part_of_the_head_must_match_to_batch)
+    /// - 拒む: 空、どれかがブロックの module の形 (型・import・関数二つ・export 一つ・code 二つ) でない、頭か関数の型が違えば `None`
+    /// - 後: 型と import の section と関数 `chain` は同じ、`chain` の後の関数 `i` は `modules[i]` の本体 (局所変数の宣言を含む) で export_name(i) の名前で export する module。一つだけなら元のバイト列と同じ @test(one_block_batches_to_its_own_module) @test(a_batch_runs_each_block_like_its_own_module) @test(blocks_with_other_heads_do_not_batch) @test(every_part_of_the_head_must_match_to_batch)
     #[must_use]
     pub fn of(modules: &[&[u8]]) -> Option<Batch> {
         let parts: Vec<Parts<'_>> = modules.iter().map(|module| Parts::of(module)).collect::<Option<_>>()?;
         let first = parts.first()?;
-        if parts.iter().any(|part| part.types != first.types || part.imports != first.imports || part.ty != first.ty || part.run != first.run) {
+        if parts.iter().any(|part| part.types != first.types || part.imports != first.imports || part.ty != first.ty || part.run != first.run || part.follow_ty != first.follow_ty || part.follow != first.follow) {
             return None;
         }
         let count = parts.len();
@@ -59,10 +59,12 @@ impl Batch {
         // 関数・export・コードの節は、どれも要素の数で始まる。
         let [mut functions, mut exports] = [(); 2].map(|()| Vec::new());
         let elements = u64::try_from(count).ok()?;
-        for section in [&mut functions, &mut exports] {
-            unsigned(section, elements);
-        }
+        // 関数は、全てのブロックが分け合う `chain` と、ブロックごとの `run`。
+        let defined = elements.checked_add(1)?;
+        unsigned(&mut functions, defined);
         let count_len = functions.len();
+        unsigned(&mut exports, elements);
+        unsigned(&mut functions, first.follow_ty);
         for index in 0..count {
             unsigned(&mut functions, first.ty);
             let name = export_name(index);
@@ -81,10 +83,11 @@ impl Batch {
         // The code section has the same element-count prefix as the
         // function section. Its size is that prefix plus all validated
         // function bodies, which can be copied directly into the module.
-        let code_len = parts.iter().try_fold(count_len, |size, part| size.checked_add(part.body.len()))?;
+        let code_len = parts.iter().try_fold(count_len.checked_add(first.follow.len())?, |size, part| size.checked_add(part.body.len()))?;
         bytes.push(CODE);
         unsigned(&mut bytes, u64::try_from(code_len).ok()?);
-        unsigned(&mut bytes, elements);
+        unsigned(&mut bytes, defined);
+        bytes.extend_from_slice(first.follow);
         for part in &parts {
             bytes.extend_from_slice(part.body);
         }
@@ -136,8 +139,12 @@ struct Parts<'a> {
     imports: &'a [u8],
     /// 関数 `run` の型の番号。
     ty: u64,
-    /// 関数 `run` の番号 (import した関数の数)。
+    /// 関数 `run` の番号 (import した関数と `chain` の数)。
     run: u64,
+    /// 関数 `chain` の型の番号。
+    follow_ty: u64,
+    /// code section の関数 `chain` (大きさと、局所変数の宣言と本体)。
+    follow: &'a [u8],
     /// code section の一つの関数 (大きさと、局所変数の宣言と本体)。
     body: &'a [u8],
 }
@@ -146,8 +153,8 @@ impl<'a> Parts<'a> {
     /// ブロックの module `module` を分ける。
     ///
     /// # 契約
-    /// - 拒む: 型・import・関数一つ・export 一つ (関数)・code 一つの section をこの順に持つ module でなければ `None` @test(modules_with_extra_bytes_or_other_exports_do_not_batch)
-    /// - 後: 型と import の section の中身、関数の型の番号、export した関数の番号、code section の関数 @test(one_block_batches_to_its_own_module)
+    /// - 拒む: 型・import・関数二つ・export 一つ (関数)・code 二つの section をこの順に持つ module でなければ `None` @test(modules_with_extra_bytes_or_other_exports_do_not_batch)
+    /// - 後: 型と import の section の中身、二つの関数の型の番号、export した関数の番号、code section の二つの関数 @test(one_block_batches_to_its_own_module)
     fn of(module: &'a [u8]) -> Option<Parts<'a>> {
         let mut sections = Reader(module.strip_prefix(&MAGIC)?);
         let types = sections.section(TYPES)?;
@@ -155,9 +162,10 @@ impl<'a> Parts<'a> {
         let mut functions = Reader(sections.section(FUNCTIONS)?);
         let mut exports = Reader(sections.section(EXPORTS)?);
         let mut code = Reader(sections.section(CODE)?);
-        if !sections.0.is_empty() || functions.unsigned()? != 1 || exports.unsigned()? != 1 || code.unsigned()? != 1 {
+        if !sections.0.is_empty() || functions.unsigned()? != 2 || exports.unsigned()? != 1 || code.unsigned()? != 2 {
             return None;
         }
+        let follow_ty = functions.unsigned()?;
         let ty = functions.unsigned()?;
         let name = usize::try_from(exports.unsigned()?).ok()?;
         exports.0 = exports.0.get(name..)?;
@@ -165,7 +173,11 @@ impl<'a> Parts<'a> {
         exports.0 = after;
         let run = exports.unsigned()?;
         let functions_done = functions.0.is_empty() && exports.0.is_empty() && kind == FUNC_EXPORT;
-        functions_done.then_some(Parts { types, imports, ty, run, body: code.0 })
+        let entries = code.0;
+        let size = usize::try_from(code.unsigned()?).ok()?;
+        code.0 = code.0.get(size..)?;
+        let follow = entries.get(..entries.len().checked_sub(code.0.len())?)?;
+        functions_done.then_some(Parts { types, imports, ty, run, follow_ty, follow, body: code.0 })
     }
 }
 
