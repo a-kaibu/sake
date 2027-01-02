@@ -37,10 +37,10 @@ pub(super) fn icon_planes(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, ic
 ///
 /// # 契約
 /// - 拒む: ハンドルが尽きれば `None`
-/// - 後: [`sake_user32::icon_of_faces`] @test(sake::guests imagereplace::the_default_host_matches_windows)
-pub(super) fn icon_of_faces(ctx: &mut Ctx<'_, '_, Comctl32>, faces: sake_user32::Faces) -> Option<u32> {
+/// - 後: [`sake_user32::iconmake::icon_of_faces`] @test(sake::guests imagereplace::the_default_host_matches_windows)
+pub(super) fn icon_of_faces(ctx: &mut Ctx<'_, '_, Comctl32>, faces: sake_user32::iconmake::Faces) -> Option<u32> {
     let (_, under, ..) = ctx.layers();
-    sake_user32::icon_of_faces(&mut under.user, faces)
+    sake_user32::iconmake::icon_of_faces(&mut under.user, faces)
 }
 
 /// user32 に、プロセスで一度だけの準備の前置きとして測っていないウィンドウの手続きを呼んだと伝える。

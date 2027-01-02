@@ -14,7 +14,7 @@ use sake_gdi32::draw::{Place, Side, Stamp};
 use sake_save::Save;
 use sake_user32::cursor::Hcursor;
 use sake_user32::iconinfo::Planes;
-use sake_user32::{Faces, Plane};
+use sake_user32::iconmake::{Faces, Plane};
 
 use crate::{Comctl32, needs};
 

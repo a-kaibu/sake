@@ -74,6 +74,10 @@ impl World {
                 self.ran.push(commands);
                 Told::Ran(made)
             }
+            Request::Faces { commands, .. } => {
+                self.ran.push(commands);
+                Told::Made(HANDLE)
+            }
             Request::Probe { .. } => Told::Shape(self.shape),
             Request::Survey { .. } => Told::Surveyed(self.survey),
             Request::Insert(list) => {
