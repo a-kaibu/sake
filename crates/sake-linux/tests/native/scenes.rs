@@ -40,20 +40,20 @@ fn lane(arguments: &[&str]) -> Lane {
 }
 
 /// 特権の利用者で動かしているか。
-fn superuser() -> bool {
-    std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").unwrap()) == 0
+fn superuser() -> Tried<bool> {
+    Ok(std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self")?) == 0)
 }
 
 /// 比べる場面の呼び方の全て。特権の利用者の execve は、sake が本物の答えを確かめていない使い方として止まる。
-fn calls() -> Vec<Call> {
+fn calls() -> Tried<Vec<Call>> {
     let plain = |arguments| Call { arguments, input: b"" };
     let mut calls: Vec<Call> = FIRST_SCENES.iter().map(|scene| plain(std::slice::from_ref(scene))).collect();
-    if !superuser() {
+    if !superuser()? {
         calls.extend(["exec", "borrowed"].iter().chain(&SCENES).map(|scene| plain(std::slice::from_ref(scene))));
         calls.push(plain(&["arguments", "one", "two words", ""]));
     }
     calls.push(Call { arguments: &["fed"], input: b"abcde" });
-    calls
+    Ok(calls)
 }
 
 /// `calls` を組ごとの糸で比べ、違った場面を全て集めて失敗にする。
@@ -73,7 +73,7 @@ fn compare_all(calls: &[Call], compare: impl Fn(Call) -> Tried<()> + Sync) {
                 failed
             })
         });
-        lanes.into_iter().flat_map(|lane| lane.join().unwrap()).collect()
+        lanes.into_iter().flat_map(|lane| lane.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))).collect()
     });
     assert!(failed.is_empty(), "{failed:#?}");
 }
@@ -82,7 +82,7 @@ fn compare_all(calls: &[Call], compare: impl Fn(Call) -> Tried<()> + Sync) {
 fn processes_behave_like_linux() {
     let _alone = SCENES_ON_LINUX.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let process = place(linux::PROCESS).unwrap();
-    let mut calls = calls();
+    let mut calls = calls().unwrap();
     calls.push(Call { arguments: &["old"], input: b"" });
     compare_all(&calls, |call| process.compare(call.arguments, call.input).map(drop));
 }
@@ -92,5 +92,5 @@ fn processes_behave_like_linux() {
 fn x86_64_processes_behave_like_linux() {
     let _alone = SCENES_ON_LINUX.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let process = place(guests::PROCESS).unwrap();
-    compare_all(&calls(), |call| process.compare64(call.arguments, call.input).map(drop));
+    compare_all(&calls().unwrap(), |call| process.compare64(call.arguments, call.input).map(drop));
 }
