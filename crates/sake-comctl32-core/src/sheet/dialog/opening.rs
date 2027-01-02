@@ -5,6 +5,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 
 use super::messages::{PSCB_INITIALIZED, PSCB_PRECREATE, PSH_PROPTITLE, PSP_USECALLBACK, PSPCB_CREATE, RESOURCE_ERROR, TAB_CLASS, TCM_SETCURSEL, WM_GETFONT, WM_SETFONT, WS_EX_NOPARENTNOTIFY};
+use super::discard;
 use super::{
     After, Export, Frame, Open, Procedure, Returns, Sheet, Sheets, Target, Told, allocate, call, call_after, closing, guest_call, page_fields, paging, placing, refused, value, words,
 };
@@ -62,6 +63,8 @@ pub enum Stage {
     Initialized { sheet: Sheet, hwnd: u32 },
     /// 0 でない始めのページのタブを TCM_SETCURSEL で選んだ。
     Picked { sheet: Sheet, hwnd: u32 },
+    /// 作れなかった始めのページを除いた後、残りの先頭のタブを選ぶ。
+    Retried { sheet: Sheet, hwnd: u32 },
     /// ページの PSPCB_CREATE が戻った。
     Allowed { sheet: Sheet, hwnd: u32 },
     /// CreateDialogIndirectParam がページを作った。
@@ -85,7 +88,8 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         Stage::Unnoted { sheet, hwnd } => return Ok(sake_winapi::step::Step::Ask(super::Request::SetError(RESOURCE_ERROR), Stage::Noted { sheet, hwnd }.into())),
         Stage::Noted { sheet, hwnd } => return announce(Vec::new(), sheet, hwnd),
         Stage::Owned { sheet, block } => return prepared(state, sheet, block),
-        Stage::Framed { .. } | Stage::Composed { .. } | Stage::Retitled { .. } | Stage::Precreated { .. } | Stage::Cookie { .. } | Stage::Procedured { .. } | Stage::Titled { .. } | Stage::Sized { .. } | Stage::Mapped { .. } | Stage::Classed { .. } | Stage::Tabbed { .. } | Stage::Fonted { .. } | Stage::Ready { .. } | Stage::Itemized { .. } | Stage::Inserted { .. } | Stage::Initialized { .. } | Stage::Adopted { .. } | Stage::Held { .. } | Stage::Picked { .. } | Stage::Allowed { .. } | Stage::Created { .. } | Stage::Scratched { .. } => {}
+        Stage::Retried { sheet, hwnd } => return retried(sheet, hwnd),
+        Stage::Framed { .. } | Stage::Composed { .. } | Stage::Retitled { .. } | Stage::Precreated { .. } | Stage::Cookie { .. } | Stage::Procedured { .. } | Stage::Titled { .. } | Stage::Sized { .. } | Stage::Mapped { .. } | Stage::Classed { .. } | Stage::Tabbed { .. } | Stage::Fonted { .. } | Stage::Ready { .. } | Stage::Itemized { .. } | Stage::Inserted { .. } | Stage::Initialized { .. } | Stage::Adopted { .. } | Stage::Held { .. } | Stage::Retried { .. } | Stage::Picked { .. } | Stage::Allowed { .. } | Stage::Created { .. } | Stage::Scratched { .. } => {}
     }
     let result = value(reply)?;
     match stage {
@@ -94,6 +98,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         Stage::Framed { sheet } => prepared(state, sheet, result),
         // 値の無い答えの段は上で振り分ける。
         Stage::Owned { sheet, block } => prepared(state, sheet, block),
+        Stage::Retried { sheet, hwnd } => retried(sheet, hwnd),
         Stage::Precreated { sheet, block } => precreated(state, sheet, block),
         Stage::Cookie { sheet, block } => Ok(sake_winapi::step::Step::Ask(super::Request::Procedure, Stage::Procedured { sheet, block, cookie: result }.into())),
         Stage::Procedured { sheet, block, cookie } => {
@@ -149,10 +154,10 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         Stage::Picked { sheet, hwnd } => allow(state, sheet, hwnd),
         Stage::Allowed { sheet, hwnd } => {
             if result == 0 {
-                return Err(refused(Comctl32Case::SheetRefusedPage));
+                return discard::start(state, sheet, hwnd);
             }
             {
-                let [address, _] = paging::found(state, sheet.templates, sheet.start)?;
+                let [address, _] = paging::found(state, sheet.templates, sheet.first())?;
                 paging::create_page(state, sheet, hwnd, address, Stage::Created { sheet, hwnd })
             }
         }
@@ -174,6 +179,11 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             call(Export::WindowRect, vec![page, result], placing::Stage::PageMeasured { frame })
         }
     }
+}
+
+/// 作れなかった始めのページを除いた後は、残りの先頭のタブを選び直す (guest/sheetrefused.golden の selected 0)。
+fn retried(sheet: Sheet, hwnd: u32) -> Procedure {
+    call(Export::SendItem { wide: sheet.wide }, vec![hwnd, template::TAB_ID, TCM_SETCURSEL, 0, 0], Stage::Picked { sheet, hwnd })
 }
 
 /// シート `hwnd` に題名を付ける。PSH_PROPTITLE の題名は pszCaption の後に ` Properties` を付けたもの (guest/sheethelp.golden)。
@@ -267,7 +277,7 @@ fn initialized(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32) -> Procedure {
 fn allow(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32) -> Procedure {
     let [_, flags, _, _, _, _, _, _, callback, _] = page_fields(&mut state.guest, sheet.page)?;
     if flags & PSP_USECALLBACK == 0 {
-        let [address, _] = paging::found(state, sheet.templates, sheet.start)?;
+        let [address, _] = paging::found(state, sheet.templates, sheet.first())?;
         return paging::create_page(state, sheet, hwnd, address, Stage::Created { sheet, hwnd });
     }
     guest_call(callback, vec![0, PSPCB_CREATE, sheet.page], Stage::Allowed { sheet, hwnd })

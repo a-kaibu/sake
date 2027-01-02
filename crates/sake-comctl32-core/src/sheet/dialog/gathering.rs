@@ -213,7 +213,7 @@ fn sized(state: &mut Sheets<'_>, Place { given, owned, block, resources, helped 
     let larger = if largest == size { 0 } else { largest };
     let all = handles(&mut state.guest, list, pages)?;
     let (page, _) = paging::page_at(state, &all, start)?;
-    let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide, apply, owned, templates: block, resources, parent, options, help, icon, images: 0 };
+    let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide, apply, owned, templates: block, resources, parent, options, help, icon, images: 0, dropped: None };
     let frame = if sheet.wizard() { template::wizard() } else { template::frame(options & PSH_NOCONTEXTHELP == 0) };
     allocate(Vec::new(), frame, opening::Stage::Framed { sheet })
 }

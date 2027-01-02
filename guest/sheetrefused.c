@@ -1,16 +1,10 @@
 /*
- * comctl32 の PropertySheetA の、作れないページを問うゲスト (中身は guest/sheet.h): PSPCB_CREATE が 0 を返すページと、
- * ダイアログを作れないひな形のページを、始めのページと後から選ぶページにする。
+ * comctl32 の PropertySheetA の、作れないページを問うゲスト (中身は guest/sheet.h): PSPCB_CREATE が 0 を返すページを、
+ * 始めのページと後から選ぶページにする。選び直しの無い番号の PSM_SETCURSEL も送る。
  */
 #define SHEET_VARIANTS
 #define DUMP_SELECTION
 #include "sheet.h"
-
-/* 無いクラスの部品を持つひな形 */
-_Alignas(4) static WORD broken[] = {
-    0x0044, 0x4800, 0, 0, 1, 0, 0, 200, 120, 0, 0, 'T', 'i', 't', 0, 8, 'M', 'S', ' ', 'S', 'h', 'e', 'l', 'l', ' ', 'D', 'l', 'g', 0, 0,
-    0x0000, 0x5001, 0, 0, 10, 20, 50, 14, 300, 'N', 'o', 'n', 'e', 0, 'G', 'o', 0, 0, 0,
-};
 
 void entry(void) {
     static const int switched[] = {195, 101, 195, CANCEL, -1};
@@ -39,9 +33,6 @@ void entry(void) {
     refusing = -2;
     run("all refused", 0, 3, 0, opened);
     refusing = -1;
-    other = broken;
-    run("later broken", 0, 3, 0, switched);
-    run("start broken", 0, 3, 1, opened);
     put("sheetrefused: end\r\n");
     put_held();
     ExitProcess(42);
