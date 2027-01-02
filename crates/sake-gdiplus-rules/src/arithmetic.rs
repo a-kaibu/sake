@@ -39,6 +39,15 @@ impl Arithmetic {
         }
     }
 
+    /// `a` と `b` の積。
+    #[must_use]
+    pub fn product(self, a: Real, b: Real) -> Real {
+        match self {
+            Arithmetic::Nearest => a * b,
+            Arithmetic::Lowered => (Lowered::of(a) * Lowered::of(b)).real(),
+        }
+    }
+
     /// `a` を `b` で割った数。
     #[must_use]
     pub fn quotient(self, a: Real, b: Real) -> Real {
@@ -56,6 +65,13 @@ mod tests {
     use super::*;
 
     proptest! {
+        #[test]
+        fn the_lowered_product_is_not_above_the_exact_one(a in -1.0e6_f32..1.0e6, b in -1.0e6_f32..1.0e6) {
+            let made = Arithmetic::Lowered.product(Real::from_bits(a.to_bits()), Real::from_bits(b.to_bits()));
+            let exact = f64::from(a) * f64::from(b);
+            prop_assert!(f64::from(f32::from_bits(made.bits())) <= exact);
+        }
+
         #[test]
         fn the_lowered_sum_is_not_above_the_exact_one(a in -1.0e6_f32..1.0e6, b in -1.0e6_f32..1.0e6) {
             let exact = f64::from(a) + f64::from(b);

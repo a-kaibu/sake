@@ -6,6 +6,7 @@
 //! - 足した画像の、マスクが白い画素は 0 (背景の色があればその色) になる。マスクの NULL は全て黒と同じ。
 //! - 背景の実の色を決めると、帯の左上の画素に色を置いて戻すので、その画素の上の 8 ビットが 0 になる。
 
+use sake_ordered::BTreeMap;
 use core::marker::PhantomData;
 
 use sake_core::end::Broken;
@@ -26,10 +27,12 @@ use crate::pixels::{CLR_NONE, Key, colour_bits, under};
 
 mod editing;
 mod next;
+mod overlay;
 #[cfg(test)]
 mod tests;
 
 pub use editing::{Remove, Replace, SetBkColor, SetIconSize};
+pub use overlay::{SetImageCount, SetOverlayImage};
 pub use next::{Next, Noted, Stored};
 pub(crate) use next::resume;
 
@@ -101,6 +104,11 @@ pub fn make_room(script: &mut Script, list: &mut List, more: u32) -> Option<Stri
     if capacity == list.capacity {
         return None;
     }
+    Some(regrow(script, list, capacity))
+}
+
+/// 帯を持てる数 `capacity` のものに写し替える手順。
+fn regrow(script: &mut Script, list: &mut List, capacity: u32) -> Strips {
     let old = Strips::of(list);
     let new = strips(script, list.grain, list.mask.is_some(), list.size, capacity.saturating_add(SPARE));
     for (onto, source) in new.bitmaps().into_iter().zip(old.bitmaps()) {
@@ -108,7 +116,7 @@ pub fn make_room(script: &mut Script, list: &mut List, more: u32) -> Option<Stri
         script.push(Cmd::Delete(source));
     }
     list.capacity = capacity;
-    Some(new)
+    new
 }
 
 /// 画像を足す先の並び。NULL の並びかビットマップなら `None`。
@@ -216,7 +224,7 @@ impl Begin for Create {
         let Capacity { initial: capacity, grow } = capacities(Capacity { initial: initial.0, grow: grow.0 });
         let mut script = Script::default();
         strips(&mut script, grain, masked, size, capacity.saturating_add(SPARE));
-        let list = List { size, count: 0, capacity, grow, grain, background: CLR_NONE, image: Hgdi(0), mask: masked.then_some(Hgdi(0)), untouched: grain != Grain::Screen, blend: None };
+        let list = List { size, count: 0, capacity, grow, grain, background: CLR_NONE, image: Hgdi(0), mask: masked.then_some(Hgdi(0)), untouched: grain != Grain::Screen, overlays: BTreeMap::new(), blend: None };
         Ok(Step::Ask(script.run("ImageList_Create"), Next::Created(Box::new(list))))
     }
 }

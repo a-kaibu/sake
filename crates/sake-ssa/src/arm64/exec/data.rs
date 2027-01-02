@@ -64,22 +64,22 @@ impl ArmExec<'_> {
                 let value = self.shift(shift, size, value, amount);
                 self.set(rd, size, value);
             }
-            Data::Divide { signed, size, rd, rn, rm } => self.divide(signed, size, rd, rn, rm),
+            Data::Divide { sign, size, rd, rn, rm } => self.divide(sign, size, rd, rn, rm),
             Data::Crc { poly, width, rd, rn, rm } => self.crc(poly, width, rd, rn, rm),
             Data::Unary { op, size, rd, rn } => self.unary(op, size, rd, rn),
             Data::MultiplyAdd { op, size, rd, rn, rm, ra } => {
                 let (x, y) = (self.reg(rn), self.reg(rm));
                 self.multiply_add(op, size, rd, ra, x, y);
             }
-            Data::MultiplyAddLong { op, signed, rd, rn, rm, ra } => {
-                let kind = if signed { Extend::Sxtw } else { Extend::Uxtw };
+            Data::MultiplyAddLong { op, sign, rd, rn, rm, ra } => {
+                let kind = if sign.is_signed() { Extend::Sxtw } else { Extend::Uxtw };
                 let (x, y) = (self.reg(rn), self.reg(rm));
                 let (x, y) = (self.extend(kind, x, 0), self.extend(kind, y, 0));
                 self.multiply_add(op, Size::X, rd, ra, x, y);
             }
-            Data::MultiplyHigh { signed, rd, rn, rm } => {
+            Data::MultiplyHigh { sign, rd, rn, rm } => {
                 let (x, y) = (self.reg(rn), self.reg(rm));
-                let high = self.b.bin(if signed { Bin::MulHigh } else { Bin::MulHighU }, x, y);
+                let high = self.b.bin(if sign.is_signed() { Bin::MulHigh } else { Bin::MulHighU }, x, y);
                 self.set(rd, Size::X, high);
             }
             Data::Select { otherwise, size, cond, rd, rn, rm } => {

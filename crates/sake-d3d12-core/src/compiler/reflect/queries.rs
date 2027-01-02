@@ -190,7 +190,7 @@ pub fn get_patch_constant_parameter_desc(state: State<'_>, args: (ComObject, Ind
 ///
 /// # Errors
 /// 反映でないポインタと、反映の情報の無いシェーダー ([`D3dcompilerCase::SlotsWithoutResources`])。
-pub fn get_num_interface_slots(reflections: &mut Reflections, (this,): (ComObject,)) -> Result<Answer, Halt> {
+pub fn get_num_interface_slots(reflections: &Reflections, (this,): (ComObject,)) -> Result<Answer, Halt> {
     let found = reflections.held(this.0)?.read.resources.as_ref().ok_or(Halt::Refused(D3dcompilerCase::SlotsWithoutResources.into()))?;
     Ok(Answer::new(found.slots))
 }
@@ -238,7 +238,7 @@ pub fn get_thread_group_size(mut state: State<'_>, (this, x, y, z): (ComObject, 
 ///
 /// # Errors
 /// 反映でないポインタ。
-pub fn get_requires_flags(reflections: &mut Reflections, (this,): (ComObject,)) -> Result<Answer, Halt> {
+pub fn get_requires_flags(reflections: &Reflections, (this,): (ComObject,)) -> Result<Answer, Halt> {
     Ok(Answer::wide(None, u64::from(reflections.held(this.0)?.read.needs)))
 }
 

@@ -91,7 +91,7 @@ impl Arena<'_> {
     ///
     /// # Errors
     /// このヒープのブロックでない番地は [`Halt::Refused`]。
-    pub fn heap_size(&mut self, target: Target, block: u32) -> Result<Answer, Halt> {
+    pub fn heap_size(&self, target: Target, block: u32) -> Result<Answer, Halt> {
         let which = self.heaps.which(target)?;
         self.heaps.size(which, block).map(Answer::new).ok_or(refused(Kernel32Case::NotThisHeapBlock))
     }
@@ -115,7 +115,7 @@ impl Arena<'_> {
     ///
     /// # Errors
     /// 測っていない使い方は [`Halt::Refused`]。
-    pub fn heap_validate(&mut self, target: Target, block: u32) -> Result<Answer, Halt> {
+    pub fn heap_validate(&self, target: Target, block: u32) -> Result<Answer, Halt> {
         let which = self.heaps.which(target)?;
         let sound = block == 0 || self.heaps.size(which, block).is_some();
         Ok(Answer::new(if sound { TRUE } else { FALSE }))
@@ -129,7 +129,7 @@ impl Arena<'_> {
     ///
     /// # Errors
     /// 測っていない使い方は [`Halt::Refused`]。
-    pub fn heap_compact(&mut self, Target { heap, flags }: Target) -> Result<Answer, Halt> {
+    pub fn heap_compact(&self, Target { heap, flags }: Target) -> Result<Answer, Halt> {
         if flags & !COMPACT_FLAGS != 0 {
             return Err(refused(Kernel32Case::OtherHeapFlags));
         }

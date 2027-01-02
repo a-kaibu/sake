@@ -1,5 +1,6 @@
 //! SSE・SSE2 の移す命令のうち、欄の一部を移すもの・選んだバイトを書くもの・状態を読み込むもの。
 
+use sake_isa::Alignment;
 use crate::ieee::Size;
 use crate::inst::sse::{Half, Lane, Xmm};
 use crate::inst::{MemRef, Trap};
@@ -38,12 +39,12 @@ impl<B: Bus> Ctx<'_, B> {
                 Ok(self.write_xmm(dst, value))
             }
             (Xmm::Reg(dst), Xmm::Mem(_)) => {
-                let value = self.xmm(src, bytes, false)?;
+                let value = self.xmm(src, bytes, Alignment::Any)?;
                 Ok(self.write_xmm(dst, value))
             }
             (Xmm::Mem(mem), _) => {
-                let value = self.xmm(src, 16, false)?;
-                Ok(Done::store(Some(self.simd_store(mem, value, bytes, false)?)))
+                let value = self.xmm(src, 16, Alignment::Any)?;
+                Ok(Done::store(Some(self.simd_store(mem, value, bytes, Alignment::Any)?)))
             }
         }
     }
@@ -55,7 +56,7 @@ impl<B: Bus> Ctx<'_, B> {
             Half::LoadLow | Half::LoadHigh => {
                 // メモリからは 64 ビット、レジスタからは MOVHLPS が上位を、MOVLHPS が下位を読む。
                 let source = match other {
-                    Xmm::Mem(_) => lane(self.xmm(other, 8, false)?, Lane::Q, 0),
+                    Xmm::Mem(_) => lane(self.xmm(other, 8, Alignment::Any)?, Lane::Q, 0),
                     Xmm::Reg(reg) => lane(self.old.sse.reg(reg), Lane::Q, u32::from(half == Half::LoadLow)),
                 };
                 Ok(self.write_xmm(xmm, with_lane(old, Lane::Q, u32::from(half == Half::LoadHigh), source)))
@@ -63,7 +64,7 @@ impl<B: Bus> Ctx<'_, B> {
             Half::StoreLow | Half::StoreHigh => match other {
                 Xmm::Mem(mem) => {
                     let value = lane(old, Lane::Q, u32::from(half == Half::StoreHigh));
-                    Ok(Done::store(Some(self.simd_store(mem, u128::from(value), 8, false)?)))
+                    Ok(Done::store(Some(self.simd_store(mem, u128::from(value), 8, Alignment::Any)?)))
                 }
                 Xmm::Reg(_) => Err(Exit::Trap(Trap::InvalidOpcode)),
             },
@@ -80,7 +81,7 @@ impl<B: Bus> Ctx<'_, B> {
 
     /// FXRSTOR: 512 バイトの像から x87・MXCSR・XMM を読み込む。
     pub(super) fn restore_all(&mut self, mem: MemRef) -> Result<Done, Exit> {
-        let addr = self.simd_address(mem, true)?;
+        let addr = self.simd_address(mem, Alignment::Sixteen)?;
         let image = self.load_array::<{ crate::context::FX_BYTES }>(addr)?;
         let (mut fpu, mut sse) = (self.old.fpu, self.old.sse);
         crate::context::fx_restore(&mut fpu, &mut sse, &image).map_err(|_| Exit::Trap(Trap::Protection))?;

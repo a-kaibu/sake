@@ -58,8 +58,8 @@ struct Sliced {
     names: &'static [&'static str],
 }
 
-/// 欧米のメッセージの書体 (Segoe UI)・ダイアログの書体 (Microsoft Sans Serif、en-US の "MS Shell Dlg")・アプリが名指しする Verdana (と、それぞれの太字・斜体などの書体)・欧米の版の DirectWrite が日本語の字に選ぶ Yu Gothic UI (YuGothM.ttc と太字の YuGothB.ttc)。Windows PE には無いので、CI の Windows と同じ版の Windows Server 2025 の評価版の
-/// ISO の sources/install.wim から取る。取り寄せるのは WIM の見出し・索引・ファイルの表と、このフォントの所だけ (約 47 MB)。
+/// 欧米のメッセージの書体 (Segoe UI)・ダイアログの書体 (Microsoft Sans Serif、en-US の "MS Shell Dlg")・アプリが名指しする Verdana と Times New Roman (と、それぞれの太字・斜体などの書体)・欧米の版の DirectWrite が日本語の字に選ぶ Yu Gothic UI (YuGothM.ttc と太字の YuGothB.ttc)。Windows PE には無いので、CI の Windows と同じ版の Windows Server 2025 の評価版の
+/// ISO の sources/install.wim から取る。取り寄せるのは WIM の見出し・索引・ファイルの表と、このフォントの所だけ (約 49 MB)。
 const WESTERN: Sliced = Sliced {
     url: "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26100.1742.240906-0331.ge_release_svc_refresh_SERVER_EVAL_x64FRE_en-us.iso",
     len: 5_189_163_060,
@@ -84,6 +84,10 @@ const WESTERN: Sliced = Sliced {
         (4_052_147_656, 3_477_097_928, 531_550),
         (4_054_877_744, 3_479_828_016, 279_080),
         (4_148_792_320, 3_573_742_592, 8_442_656),
+        (1_142_305_171, 567_255_443, 647_226),
+        (1_144_010_167, 568_960_439, 639_330),
+        (1_146_732_583, 571_682_855, 562_414),
+        (1_141_787_525, 566_737_797, 517_646),
     ],
     folder: "4/Windows/Fonts/",
     names: &[
@@ -106,6 +110,10 @@ const WESTERN: Sliced = Sliced {
         "verdanai.ttf",
         "verdanaz.ttf",
         "YuGothB.ttc",
+        "times.ttf",
+        "timesbd.ttf",
+        "timesi.ttf",
+        "timesbi.ttf",
     ],
 };
 

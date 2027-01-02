@@ -44,7 +44,7 @@ pub trait Table {
 /// # Errors
 ///
 /// 測っていない番号。
-pub fn get_stock_object(table: &mut dyn Table, (index,): (Index,)) -> Result<Answer, Halt> {
+pub fn get_stock_object(table: &dyn Table, (index,): (Index,)) -> Result<Answer, Halt> {
     if table.absent_stock(index.0) {
         return Ok(Answer::new(0));
     }
@@ -61,7 +61,7 @@ pub fn get_stock_object(table: &mut dyn Table, (index,): (Index,)) -> Result<Ans
 /// # Errors
 ///
 /// NULL でも DC でもないハンドルと、ビットマップの無い DC のビットマップ。
-pub fn get_current_object(table: &mut dyn Table, (dc, kind): (Hdc, ValueType)) -> Result<Answer, Halt> {
+pub fn get_current_object(table: &dyn Table, (dc, kind): (Hdc, ValueType)) -> Result<Answer, Halt> {
     if dc.0 == 0 {
         return Ok(Answer::fail(WinError::INVALID_HANDLE, 0));
     }

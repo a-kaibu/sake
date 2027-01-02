@@ -28,6 +28,8 @@ pub enum Mounted {
     Namespaces,
     /// `/sys` (sysfs)。
     System,
+    /// `mount` で繋いだ tmpfs と、その番号。
+    Temporary(u32),
 }
 
 /// 一つの所の大きさ。塊は 4096 バイト。
@@ -57,6 +59,7 @@ impl Mounted {
             Origin::Processes | Origin::Settings | Origin::Descriptors(_) | Origin::Details(_) | Origin::NamespaceLinks | Origin::Threads | Origin::Thread => Mounted::Processes,
             Origin::Namespaces => Mounted::Namespaces,
             Origin::System => Mounted::System,
+            Origin::Temporary(number) => Mounted::Temporary(number),
         }
     }
 }
@@ -69,7 +72,7 @@ impl<S: Store> Files<S> {
     /// - 後: `/proc` は全て 0、他は置き場所の大きさと残り @test(files_match_linux)
     /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ
     pub fn volume(&mut self, path: Path<'_>) -> Answer<Counts> {
-        let id = self.existing(path, Links::Follow)?;
+        let id = self.existing(path, Links::Follow)?.node;
         self.counted(id)
     }
 
@@ -115,7 +118,7 @@ impl<S: Store> Files<S> {
         let mounted = Mounted::holding(node);
         let (blocks, free) = match mounted {
             Mounted::Processes | Mounted::Pipes | Mounted::Sockets | Mounted::Anonymous | Mounted::Namespaces | Mounted::System => (0, 0),
-            Mounted::Root | Mounted::Devices | Mounted::Shared => {
+            Mounted::Root | Mounted::Devices | Mounted::Shared | Mounted::Temporary(_) => {
                 let space = self.store.space();
                 (space.total / PAGE, space.free / PAGE)
             }
@@ -123,7 +126,7 @@ impl<S: Store> Files<S> {
         // (tmpfs の既定と同じく、持てるものの数は塊の数)
         let used = match mounted {
             Mounted::Processes | Mounted::Pipes | Mounted::Sockets | Mounted::Anonymous | Mounted::Namespaces | Mounted::System => 0,
-            Mounted::Root | Mounted::Devices | Mounted::Shared => self.tree.count(),
+            Mounted::Root | Mounted::Devices | Mounted::Shared | Mounted::Temporary(_) => self.tree.count(),
         };
         Ok(Counts { mounted, blocks, free, files: blocks, free_files: blocks.saturating_sub(used) })
     }

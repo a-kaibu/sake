@@ -1,7 +1,7 @@
 //! 棒 (スクロールバー) の絵の形: つまみの長さと、地とつまみと矢印の塗り。大きさと色は Windows 実機 (wizard の golden) で測った。
 
 mod child;
-pub use child::child_fills;
+pub use child::{child_fills, edged_fills};
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

@@ -1,5 +1,6 @@
 //! 親の答えを待って進める段 ([`super`])。
 
+use sake_user32_core::listview::bars::Occasion;
 use sake_user32_core::listview::state::ListView;
 use crate::User;
 use crate::cases::User32Case;
@@ -58,7 +59,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
         Act::Cell { item, column, lent } => cells::draw(ctx, hwnd, answer, Cell { item, column }, lent)?,
         Act::Lay(buffer) => header::placing::moved(ctx, hwnd, buffer)?,
         Act::DrawHeader(head) => header::draw(ctx, Hwnd(head))?,
-        Act::Bars => super::bars::place(ctx, hwnd)?,
+        Act::Bars(occasion) => super::bars::place(ctx, hwnd, occasion)?,
         Act::Relay(head) => header::placing::relaying(ctx, hwnd, Hwnd(head))?,
         Act::Pressed { vk, held } => pressed_key(state_of(ctx.dll_mut(), hwnd)?, hwnd, Keyed { vk, held, taken: answer != 0, height }),
         // 親がフォーカスを手放すのを拒んで移らなかった項目は、見えるようにしない。
@@ -69,7 +70,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
             let shift = if focused { super::view::reveal(ctx, hwnd, item, visible)? } else { Shift::Kept };
             let mut steps = Vec::new();
             if visible && matches!(shift, Shift::Moved { .. }) {
-                steps.push(then(hwnd, Act::Bars));
+                steps.push(then(hwnd, Act::Bars(Occasion::Changed)));
             }
             // キーの手順は、変わった所をその場で描いて終える (guest/listscroll.golden の pagedown)。
             if visible {

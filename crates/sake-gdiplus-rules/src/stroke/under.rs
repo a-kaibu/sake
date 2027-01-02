@@ -45,10 +45,10 @@ pub fn under(ends: [Point; 2], nib: Nib, by: &Matrix, (dots, smoothing): (Real, 
     }
     if thickness.at_most(Real::ONE) {
         let device = moved.map(|end| Point { x: end.x * dots, y: end.y * dots });
-        let Some(corners) = outline(device, Real::ONE, Real::ONE) else { return (Reach::Outside, Block::covering([Real::ZERO; 4])) };
+        let Some(corners) = outline(device, [Real::HALF, -Real::HALF], Real::ONE) else { return (Reach::Outside, Block::covering([Real::ZERO; 4])) };
         return (Reach::Touches(Some(Cover::Shape(Shape::of(&corners.map(spot), smoothing)))), super::reached(moved, nib, dots));
     }
-    let Some(corners) = outline(ends, nib.width, Real::ONE).filter(|_| nib.widens) else { return (Reach::Touches(None), Block::covering([Real::ZERO; 4])) };
+    let Some(corners) = outline(ends, [nib.width * Real::HALF, nib.width * Real::HALF - nib.width], Real::ONE).filter(|_| nib.widens) else { return (Reach::Touches(None), Block::covering([Real::ZERO; 4])) };
     let corners = corners.map(|corner| {
         let Point { x, y } = by.point(corner);
         Point { x: x * dots, y: y * dots }

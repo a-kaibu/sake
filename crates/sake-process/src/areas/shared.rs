@@ -18,6 +18,58 @@ pub enum SharedObject {
     File(View),
 }
 
+/// 分け合う内容そのもの。置いた番地が違っても、同じ内容なら同じ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Content {
+    /// 無名の内容。
+    Anonymous {
+        /// 作ったアドレス空間の通し番号。
+        maker: u32,
+        /// その空間の中の番号。
+        number: u32,
+    },
+    /// System V の共有メモリの内容。
+    Segment(u64),
+    /// 輪の部分。
+    Queue {
+        /// 輪の番号。
+        number: u64,
+        /// 輪の中の部分。
+        part: u32,
+    },
+    /// ファイルの内容を持つもの。
+    File(u32),
+}
+
+impl SharedObject {
+    /// 番地 `at` に置いた内容と、内容の中の位置。
+    ///
+    /// # 契約
+    /// - 後: 内容と、置いた番地を引いた位置 (無名の内容は、分け合う全てが同じ番地に置くので番地のまま) @test(sake-process areas::tests::shared_content_ignores_where_it_was_placed)
+    #[must_use]
+    pub const fn content(self, at: u64) -> (Content, u64) {
+        match self {
+            SharedObject::Anonymous { maker, number } => (Content::Anonymous { maker, number }, at),
+            SharedObject::Segment(Attachment { content, base, .. }) => (Content::Segment(content), at.wrapping_sub(base)),
+            SharedObject::Queue(Queued { number, part, base, .. }) => (Content::Queue { number, part }, at.wrapping_sub(base)),
+            SharedObject::File(View { object, base, .. }) => (Content::File(object), at.wrapping_sub(base)),
+        }
+    }
+
+    /// この対応づけを通して書けるようにできるか。読むだけで開いたものは、できない。
+    ///
+    /// # 契約
+    /// - 後: 読むだけで置いた共有メモリと、読むだけで開いたファイルは偽 @test(sake-process areas::tests::shared_content_ignores_where_it_was_placed)
+    #[must_use]
+    pub const fn may_write(self) -> bool {
+        match self {
+            SharedObject::Anonymous { .. } | SharedObject::Queue(_) => true,
+            SharedObject::Segment(attached) => attached.writable,
+            SharedObject::File(view) => view.writable,
+        }
+    }
+}
+
 /// ファイルの内容を一度対応づけたもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct View {

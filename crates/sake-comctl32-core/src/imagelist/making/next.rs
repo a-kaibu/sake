@@ -6,6 +6,7 @@ use sake_winapi::args::ImageList;
 use sake_winapi::error::WinError;
 use sake_winapi::step::{Answer, Halt, Step};
 
+use super::overlay::overlaid;
 use super::{NOT_ADDED, add, add_masked, broken};
 use crate::imagelist::ink::{Request, Told};
 use crate::imagelist::{List, Lists};
@@ -64,6 +65,15 @@ pub enum Next {
         /// 番号。
         index: u32,
     },
+    /// 重ねを置く画像のマスクを読んだ。
+    Overlaid {
+        /// 並び。
+        handle: u32,
+        /// 画像の番号。
+        image: u32,
+        /// 重ねの番号。
+        number: u32,
+    },
     /// 手順が済んだ。並びを覚えて答える。
     Store(u32, Stored),
     /// 手順が済んだ。画像は足せなかった。
@@ -104,6 +114,7 @@ pub(crate) fn resume(state: Lists<'_>, rest: Next, told: Told) -> Result<Step<Re
                 None => Answer::new(stored.value),
             }))
         }
+        (Next::Overlaid { handle, image, number }, Told::Pixels(mask)) => overlaid(state, (handle, image, number), &mask),
         (Next::Refused, Told::Ran(_)) => Ok(Step::Done(Answer::new(NOT_ADDED))),
         _ => Err(broken("画像の並びの続きと答え")),
     }

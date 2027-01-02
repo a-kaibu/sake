@@ -1,12 +1,13 @@
 //! 128 ビットの値の演算: 実行の値が、欄を整数の列にして書いた定義と同じで、問いの式の意味が実行と同じであり、簡約が値を変えず、
 //! 一語の値と取り違えたブロックは約束に合わない。
 
+use sake_isa::Sign;
 use sake_cpu::ieee::Size;
 use sake_cpu::inst::sse::{Lane, Shift};
 use sake_harness::wide::{floats, vector};
 use sake_harness::Rng;
 use sake_ssa::eval::wide::eval_watched;
-use sake_ssa::ir::vector::{Datum, Folded, Half, Lanes, Packed, Sign, VectorBin, VectorUn};
+use sake_ssa::ir::vector::{Datum, Folded, Half, Lanes, Packed, VectorBin, VectorUn};
 use sake_ssa::ir::{Bin, Block, Node, NodeOf, Step, Stop, V128, Value};
 use sake_ssa::simplify::simplify;
 use sake_ssa::smt::{equivalence, interpreted};

@@ -19,19 +19,19 @@ const SHARED_DEVICE: u32 = 1;
 const ANONYMOUS_DEVICE: u32 = 0x10;
 
 /// `/proc/<番号>/maps` の一行になる範囲。
-struct Entry {
-    area: Area,
-    start: u64,
-    end: u64,
-    rights: Rights,
-    backing: Option<Backing>,
+pub(super) struct Entry {
+    pub(super) area: Area,
+    pub(super) start: u64,
+    pub(super) end: u64,
+    pub(super) rights: Rights,
+    pub(super) backing: Option<Backing>,
 }
 
 impl Entry {
-    /// `after` が、同じ権限で同じファイルの続きを写した所か。内容の無いページで分けた範囲は、Linux では一行。
+    /// `after` が、同じ権限と記録で同じファイルの続きを写した所か。内容の無いページで分けた範囲は、Linux では一行。
     fn continued_by(&self, after: &Entry) -> bool {
         match (self.backing, after.backing) {
-            (Some(from), Some(backing)) => self.end == after.start && self.rights == after.rights && from.file == backing.file && from.offset.saturating_add(self.end.saturating_sub(self.start)) == backing.offset,
+            (Some(from), Some(backing)) => self.end == after.start && self.rights == after.rights && self.area.marks == after.area.marks && self.area.locked == after.area.locked && from.file == backing.file && from.offset.saturating_add(self.end.saturating_sub(self.start)) == backing.offset,
             (Some(_) | None, Some(_) | None) => false,
         }
     }
@@ -39,7 +39,7 @@ impl Entry {
 
 impl Layout {
     /// 対応の並びの、行になる範囲。
-    fn entries(&self) -> Vec<Entry> {
+    pub(super) fn entries(&self) -> Vec<Entry> {
         let mut entries: Vec<Entry> = Vec::new();
         for area in self.areas.as_slice() {
             for piece in self.backings.split(&(area.start..area.end)) {
@@ -61,22 +61,27 @@ impl Layout {
     /// - 後: 番地の順に、範囲ごと (写したファイルの違う所は分ける) の一行 @test(processes_behave_like_linux) @test(file_mappings_match_linux)
     pub(crate) fn listed(&self, mut file: impl FnMut(u32) -> Result<Mapped, End>) -> Result<Vec<u8>, End> {
         let mut text = Vec::new();
-        for Entry { area, start, end, rights, backing } in self.entries() {
-            let range = start..end.max(start);
-            let line = match backing {
-                Some(backing) => {
-                    let found = file(backing.file)?;
-                    Line { range, rights, offset: backing.offset, device: DEVICE, inode: inode_of(found.inode), name: &found.name }.text()
-                }
-                None => self.anonymous(&area, range, rights),
-            };
-            text.extend(line);
+        for entry in self.entries() {
+            text.extend(self.line(&entry, &mut file)?);
         }
         // (x86-64 のプロセスには、決まった番地の呼び出しのページが最後にある。読めず、実行だけできる)
         if self.abi == Abi::X64 {
-            text.extend(Line { range: vsyscall::PAGE..vsyscall::PAGE.saturating_add(vsyscall::LEN), rights: Rights { read: false, write: false, execute: true, shared: false }, offset: 0, device: 0, inode: 0, name: b"[vsyscall]" }.text());
+            text.extend(vsyscall_line());
         }
         Ok(text)
+    }
+
+    /// 範囲 `entry` の一行。
+    pub(super) fn line(&self, entry: &Entry, file: &mut impl FnMut(u32) -> Result<Mapped, End>) -> Result<Vec<u8>, End> {
+        let &Entry { area, start, end, rights, backing } = entry;
+        let range = start..end.max(start);
+        Ok(match backing {
+            Some(backing) => {
+                let found = file(backing.file)?;
+                Line { range, rights, offset: backing.offset, device: DEVICE, inode: inode_of(found.inode), name: &found.name }.text()
+            }
+            None => self.anonymous(&area, range, rights),
+        })
     }
 
     /// ファイルの無い範囲 `range` (`area` の中) の一行。
@@ -90,6 +95,11 @@ impl Layout {
             Kind::Private | Kind::Unreserved | Kind::Object(_) | Kind::Absent(_) | Kind::Shown(_) => unbacked(range, rights, b""),
         }
     }
+}
+
+/// x86-64 の、決まった番地の呼び出しのページの一行。
+pub(super) fn vsyscall_line() -> Vec<u8> {
+    Line { range: vsyscall::PAGE..vsyscall::PAGE.saturating_add(vsyscall::LEN), rights: Rights { read: false, write: false, execute: true, shared: false }, offset: 0, device: 0, inode: 0, name: b"[vsyscall]" }.text()
 }
 
 /// ファイルも inode も無い範囲の一行。

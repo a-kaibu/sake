@@ -1,6 +1,7 @@
 //! 128 ビットの値の、値だけで決まる演算: 欄の幅・符号・半分の種類と、二項・単項の演算の値。
 
 
+use sake_isa::Sign;
 use sake_cpu::inst::sse::Lane;
 use super::float::{Change, FloatBin, FloatUn};
 use sake_cpu::ieee::Size;
@@ -118,15 +119,6 @@ impl Middle {
             Middle::D => Lane::W,
         }
     }
-}
-
-/// 整数を符号つきと見るか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Sign {
-    /// 符号つき。
-    Signed,
-    /// 符号なし。
-    Unsigned,
 }
 
 /// 二つの 128 ビットの値の演算。

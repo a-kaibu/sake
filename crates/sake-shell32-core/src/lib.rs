@@ -7,6 +7,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod appid;
 pub mod argv;
 pub mod browse;
 pub mod cases;
@@ -21,6 +22,7 @@ pub mod folders;
 pub mod item;
 pub mod itemlist;
 pub mod mkdir;
+pub mod notify;
 pub mod objects;
 pub mod prepare;
 pub mod shell;

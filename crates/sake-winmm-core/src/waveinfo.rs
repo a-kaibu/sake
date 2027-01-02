@@ -13,7 +13,7 @@ pub use self::messages::wave_out_message;
 use crate::volume::{Louder, Loudness, Volume};
 use crate::wave::open::Route;
 
-mod capabilities;
+pub(crate) mod capabilities;
 mod messages;
 #[cfg(kani)]
 mod proofs;

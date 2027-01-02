@@ -148,8 +148,8 @@ fn a_debugger_is_never_present() {
 fn a_thread_names_its_process() {
     let mut fake = Fake::new();
     fake.objects.insert(0x40, Object::Thread(ThreadRef { id: 8, access: 0x40 }));
-    assert_eq!(get_process_id_of_thread(&mut fake, (Handle(0x40),)).unwrap().value, 4);
-    assert_eq!(get_process_id_of_thread(&mut fake, (Handle(0x44),)).unwrap().error, Some(WinError::INVALID_HANDLE));
+    assert_eq!(get_process_id_of_thread(&fake, (Handle(0x40),)).unwrap().value, 4);
+    assert_eq!(get_process_id_of_thread(&fake, (Handle(0x44),)).unwrap().error, Some(WinError::INVALID_HANDLE));
 }
 
 proptest! {
@@ -182,7 +182,7 @@ proptest! {
     fn a_thread_handle_needs_a_query_right(access in any::<u32>()) {
         let mut fake = Fake::new();
         fake.objects.insert(0x40, Object::Thread(ThreadRef { id: 8, access }));
-        let answer = get_process_id_of_thread(&mut fake, (Handle(0x40),)).unwrap();
+        let answer = get_process_id_of_thread(&fake, (Handle(0x40),)).unwrap();
         prop_assert_eq!(answer.value, if access & QUERY_ANY != 0 { 4 } else { 0 });
     }
 }

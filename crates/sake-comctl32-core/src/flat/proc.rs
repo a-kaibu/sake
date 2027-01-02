@@ -50,7 +50,7 @@ impl Operation for FlatProc {
 
     fn start(mut state: Flats<'_>, (hwnd, message, wparam, lparam): Self::Args) -> Result<Step<Request, Self::Next>, Halt> {
         let (wparam, lparam) = (wparam.0, lparam.value);
-        let Flat { old, adjusted, active: _ } = state.windows.get(&hwnd).copied().ok_or(Halt::Broken(sake_core::end::Broken::State("平らなスクロールバーの元の手続きが無い")))?;
+        let Flat { old, adjusted, active: _, props: _ } = state.windows.get(&hwnd).copied().ok_or(Halt::Broken(sake_core::end::Broken::State("平らなスクロールバーの元の手続きが無い")))?;
         // WM_NCCALCSIZE の wParam は真偽で、32 ビットに収まらない値は 1 でないので扱わない。
         let sent = Sent { message: message.0, wparam: match u32::try_from(wparam) {
             Ok(word) => word,

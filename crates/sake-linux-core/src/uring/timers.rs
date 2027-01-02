@@ -1,6 +1,7 @@
 //! 待っている時間切れと、その終わり方。時刻はナノ秒。
 
 use super::completion::{Completion, MORE};
+use super::schedule::Schedule;
 use crate::errno::Errno;
 
 /// ゲストの時刻の上限 (`KTIME_MAX`)。
@@ -60,29 +61,6 @@ pub fn nanoseconds(time: Timespec) -> Option<u64> {
     Some(seconds.saturating_mul(SECOND).saturating_add(nanos).min(LAST_TIME))
 }
 
-/// 要求の時刻。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Schedule {
-    /// 今からの長さ。
-    After(u64),
-    /// 時計の指す時刻。
-    At(u64),
-}
-
-impl Schedule {
-    /// 時計の時刻かと、終わる時刻。
-    ///
-    /// # 契約
-    /// - 後: 長さは起きてからの時刻に足し、上限を超えない @test(sake-linux-core uring::tests::timing::timers_end_by_time_count_or_removal)
-    #[must_use]
-    pub const fn deadline(self, now: Instants) -> (bool, u64) {
-        match self {
-            Schedule::After(length) => (false, now.monotonic.saturating_add(length)),
-            Schedule::At(time) => (true, time),
-        }
-    }
-}
-
 /// 繰り返す時間切れの、次の時刻の決め方と残りの回数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Repeat {
@@ -113,6 +91,8 @@ pub struct Timer {
     pub quiet: bool,
     /// 終われば先へ進む鎖の番号。
     pub chain: Option<u64>,
+    /// 出したスレッド。
+    pub thread: u32,
 }
 
 impl Timer {
@@ -135,6 +115,7 @@ const fn failed(errno: Errno) -> i32 {
 pub struct Timers {
     pending: Vec<Timer>,
     ended: u32,
+    woken: Vec<u32>,
 }
 
 impl Timers {
@@ -150,6 +131,14 @@ impl Timers {
     #[must_use]
     pub const fn ended(&self) -> u32 {
         self.ended
+    }
+
+    /// 前に尋ねた後で、時刻か数で答えを置いた時間切れを出したスレッド。Linux ではそのスレッドの task_work が置く。
+    ///
+    /// # 契約
+    /// - 後: 返したものは、次に答えを置くまで返らない @test(sake-linux-core uring::tests::timing::timers_name_the_threads_they_wake)
+    pub fn take_woken(&mut self) -> Vec<u32> {
+        std::mem::take(&mut self.woken)
     }
 
     /// 待っているものが無いか。
@@ -207,6 +196,7 @@ impl Timers {
                 Some(Repeat { schedule, left }) if left != Some(1) && room > 0 => {
                     room = room.saturating_sub(1);
                     self.ended = self.ended.wrapping_add(1);
+                    self.woken.push(timer.thread);
                     answers.push(Completion { user_data: timer.user_data, result: expired, flags: MORE, chain: None, hidden: false });
                     // (次の長さは、来るはずだった時刻から数える。処理が遅れた分の回も置く)
                     (timer.absolute, timer.deadline) = schedule.deadline(Instants { monotonic: timer.deadline, real: timer.deadline });
@@ -240,6 +230,7 @@ impl Timers {
         let mut answers = Vec::new();
         for (timer, result) in done {
             self.ended = self.ended.wrapping_add(1);
+            self.woken.push(timer.thread);
             let hidden = timer.quiet && (result == 0 || timer.expiry_succeeds);
             if !hidden || timer.chain.is_some() {
                 answers.push(Completion { hidden, ..timer.answer(result) });

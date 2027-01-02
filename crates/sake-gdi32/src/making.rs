@@ -28,7 +28,7 @@ fn making<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Making<'a> {
 
 impl Table for Gdi {
     fn default_bitmap(&self) -> Hgdi {
-        Gdi::default_bitmap(self)
+        Gdi::default_bitmap()
     }
 
     fn surface(&self, dc: Hgdi) -> Option<Surface> {
@@ -75,7 +75,7 @@ impl Selected for Gdi {
     }
 
     fn add_memory_dc(&mut self) -> Option<Hgdi> {
-        let state = self.new_dc(Surface::Bitmap(self.default_bitmap()), None);
+        let state = Gdi::new_dc(Surface::Bitmap(Gdi::default_bitmap()), None);
         self.insert(Object::Dc(state))
     }
 }

@@ -1,5 +1,6 @@
 //! 128 ビットの値の演算の、SMT-LIB2 の式 (QF_BV)。欄ごとに切り出して計算し、上の欄から順につなぐ。
 
+use sake_isa::Sign;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -8,7 +9,7 @@ use sake_cpu::ieee::Size;
 use sake_cpu::inst::sse::{Lane, Shift};
 
 use sake_num::{Absent, OrAbsent as _};
-use crate::ir::vector::{Change, FloatBin, Half, Packed, Sign, VectorBin, VectorUn, lane_of};
+use crate::ir::vector::{Change, FloatBin, Half, Packed, VectorBin, VectorUn, lane_of};
 use crate::ir::Value;
 
 use super::float;

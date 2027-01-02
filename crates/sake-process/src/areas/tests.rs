@@ -1,6 +1,6 @@
 //! 使われている範囲の表を、ページごとの表 (一ページずつ書き換えるだけのもの) と比べる。
 
-use super::{Wanted, Area, Areas, Kind, highest_gap, lowest_gap};
+use super::{Wanted, Area, Areas, Dumping, Kind, Marking, Marks, SharedObject, View, highest_gap, lowest_gap};
 use crate::areas::KernelPage;
 use kome::Prot;
 use proptest::prelude::*;
@@ -67,7 +67,7 @@ fn follow(steps: Vec<Step>) -> (Areas, Model) {
             Step::Insert(start, end, prot, kind) => {
                 assert_eq!(areas.overlaps(&(at(start)..at(end))), model[start..end].iter().any(Option::is_some));
                 if !areas.overlaps(&(at(start)..at(end))) {
-                    areas.insert(Area { start: at(start), end: at(end), prot, kind, locked: false });
+                    areas.insert(Area { start: at(start), end: at(end), prot, kind, locked: false, marks: Marks::default() });
                     model[start..end].fill(Some((prot, kind, false)));
                 }
             }
@@ -110,7 +110,7 @@ fn follow(steps: Vec<Step>) -> (Areas, Model) {
 /// 無ければ、伸びる範囲から隙間だけ離れる。
 #[test]
 fn only_the_nearest_area_above_keeps_its_gap() {
-    let area = |start, end, kind| Area { start: at(start), end: at(end), prot: Prot::READ, kind, locked: false };
+    let area = |start, end, kind| Area { start: at(start), end: at(end), prot: Prot::READ, kind, locked: false, marks: Marks::default() };
     let stack = area(20, 24, Kind::Stack);
     let object = area(16, 17, Kind::Object(1));
     for (areas, end) in [(&[stack][..], 12), (&[object, stack][..], 16)] {
@@ -157,5 +157,42 @@ proptest! {
     fn kernel_pages_are_listed_by_their_names(page in prop::sample::select(vec![KernelPage::Code, KernelPage::Data])) {
         let expected: &[u8] = if page == KernelPage::Code { b"[vdso]" } else { b"[vvar]" };
         prop_assert_eq!(page.listed_name(), expected);
+    }
+}
+
+#[test]
+fn written_private_areas_stay_accounted() {
+    let mut areas = Areas::default();
+    let area = |start, kind, prot| Area { start: at(start), end: at(start + 1), prot, kind, locked: false, marks: Marks::default() };
+    areas.insert(area(0, Kind::Private, Prot::READ));
+    areas.insert(area(2, Kind::Private, Prot::READ_WRITE));
+    areas.insert(area(4, Kind::Unreserved, Prot::READ_WRITE));
+    let accounted = |areas: &Areas| areas.as_slice().iter().map(|area| area.marks.accounted).collect::<Vec<_>>();
+    assert_eq!(accounted(&areas), [false, true, false]);
+    areas.protect(&(at(0)..at(3)), Prot::NONE);
+    assert_eq!(accounted(&areas), [false, true, false]);
+}
+
+proptest! {
+    #[test]
+    fn marking_changes_only_the_asked_range(start in 0..8usize, len in 1..4usize) {
+        let mut areas = Areas::default();
+        areas.insert(Area { start: at(0), end: at(12), prot: Prot::READ, kind: Kind::Private, locked: false, marks: Marks::default() });
+        areas.mark(&(at(start)..at(start.saturating_add(len))), Marking::Dumping(Dumping::Left));
+        for page in 0..12 {
+            let asked = page >= start && page < start.saturating_add(len);
+            let found = areas.at_or_above(at(page)).unwrap().marks.dumping;
+            prop_assert_eq!(found, if asked { Dumping::Left } else { Dumping::Kept });
+        }
+        areas.mark(&(at(0)..at(12)), Marking::Dumping(Dumping::Kept));
+        prop_assert_eq!(areas.count(), 1);
+    }
+
+    #[test]
+    fn shared_content_ignores_where_it_was_placed(base in 0..64usize, other in 0..64usize, offset in 0..64usize, writable: bool) {
+        let view = |base, writable| SharedObject::File(View { object: 7, base, writable });
+        let first = view(at(base), writable);
+        prop_assert_eq!(first.content(at(base.saturating_add(offset))), view(at(other), false).content(at(other.saturating_add(offset))));
+        prop_assert_eq!(first.may_write(), writable);
     }
 }

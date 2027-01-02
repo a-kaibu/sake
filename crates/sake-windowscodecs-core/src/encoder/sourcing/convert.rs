@@ -5,12 +5,13 @@ use sake_winapi::step::Halt;
 
 use crate::cases::WindowscodecsCase;
 use crate::encoder::Chosen;
+use crate::encoder::sourcing::grays::{Grays, Numbering, numbering};
 use crate::format::format_of;
 use crate::source::Objects;
 use crate::source::palettes::{Found, found};
 
 /// 測っていない源の形式の止まり方。
-fn unmeasured() -> Halt {
+pub(super) fn unmeasured() -> Halt {
     Halt::Refused(WindowscodecsCase::EncoderSource.into())
 }
 
@@ -30,15 +31,19 @@ pub(super) enum Convert {
     Same,
     /// 読み替える。
     By(Conversion),
+    /// 灰色の値をパレットの番号にする。
+    Numbered(Numbering),
 }
 
 impl Convert {
     /// 幅 `width` の一行 `line` を、`out` にする。
-    pub(super) fn row(&self, width: u32, line: &[u8], out: &mut [u8]) {
+    pub(super) fn row(&self, width: u32, line: &[u8], out: &mut [u8]) -> Result<(), Halt> {
         match self {
             Convert::Same => out.iter_mut().zip(line).for_each(|(to, &from)| *to = from),
             Convert::By(conversion) => conversion.row(width, line, out),
+            Convert::Numbered(numbering) => return numbering.row(width, line, out),
         }
+        Ok(())
     }
 }
 
@@ -82,8 +87,22 @@ const fn colored(to: Chosen, to_format: Format) -> bool {
     matches!((to, to_format), (_, Format::Bgr24) | (Chosen::Bmp(_) | Chosen::Png(_), Format::Bgra32) | (Chosen::Png(_), Format::Gray8))
 }
 
-/// 源の形式 `from` の画素を、書き出す形式 `to` にする方法。`source` は索引の源のパレット。
-pub(super) fn conversion(from: Format, source: Option<&Palette>, to: Chosen) -> Result<Convert, Halt> {
+/// 24bppBGR と 32bppBGRA への出力を測った、不透明度か単独の不透明度や深い色の形式か。
+const fn rich(format: Format) -> bool {
+    matches!(format, Format::Rgb32 | Format::Rgba32 | Format::Prgba32 | Format::Alpha8 | Format::Rgb48 | Format::Rgba64)
+}
+
+/// [`rich`] の源 `from` を読み替える書き出す形式か。アルファだけの源の JPEG は灰色。
+const fn widened(from: Format, to: Chosen, to_format: Format) -> bool {
+    matches!((to, to_format), (_, Format::Bgr24) | (Chosen::Bmp(_) | Chosen::Png(_), Format::Bgra32))
+        || matches!((from, to, to_format), (Format::Alpha8, Chosen::Jpeg(_), Format::Gray8))
+}
+
+/// 源の形式 `from` の画素を、書き出す形式 `to` にする方法。`source` は索引の源のパレット、`grays` は灰色の源を調べた値。
+pub(super) fn conversion(from: Format, (source, grays): (Option<&Palette>, Option<&Grays>), to: Chosen) -> Result<Convert, Halt> {
+    if let Some(numbered) = numbering(from, to, grays) {
+        return numbered;
+    }
     let to_format = format_of(to.guid()).ok_or_else(unmeasured)?;
     if matches!(from, Format::Index(_)) {
         return looked_up(from, source, to, to_format);
@@ -91,7 +110,7 @@ pub(super) fn conversion(from: Format, source: Option<&Palette>, to: Chosen) -> 
     if matches!(to, Chosen::Png(_) | Chosen::Jpeg(_)) && from == to_format {
         return Ok(Convert::Same);
     }
-    if gray(from) && colored(to, to_format) {
+    if (gray(from) && colored(to, to_format)) || (rich(from) && widened(from, to, to_format)) {
         return Conversion::new(from, None, to_format, None).map(Convert::By).map_err(|_| unmeasured());
     }
     if let Chosen::Jpeg(kind) = to {

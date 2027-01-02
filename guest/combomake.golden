@@ -1,0 +1,99 @@
+combomake: start
+class=0x00000001
+== ansi
+create.call
+  proc=parent msg=0x00000210 error=0x00000000 wparam=0x000a0001 window=other
+  ret=parent msg=0x00000210 result=0x00000000
+create result=0x00000001 error=0x00000000
+made=0x00000001 class=ComboBox
+combo parent=parent:=0x000004d2 owner=0:=0x000004d2 child=other:=0x000004d2 long_parent=parent:=0x000004d2 id=0x0000000a style=0x50000202 ex_style=0x00000000 visible=0x00000000 window=0x00000076,0x00000063,0x000000ee,0x0000007b client=0x00000000,0x00000000,0x00000078,0x00000018
+height.field.call
+height.field result=0x00000012 error=0x000004d2
+height.item.call
+height.item result=0x00000010 error=0x000004d2
+dropped.call
+dropped result=0x00000001 error=0x000004d2
+dropped=0x00000076,0x00000063,0x000000ee,0x000000bd
+inner=Edit id=0x000003e9
+inner parent=combo:=0x000004d2 owner=0:=0x000004d2 child=0:=0x000004d2 long_parent=combo:=0x000004d2 id=0x000003e9 style=0x50000300 ex_style=0x00000000 visible=0x00000000 window=0x00000079,0x00000066,0x000000da,0x00000078 client=0x00000000,0x00000000,0x00000061,0x00000012
+font.get.call
+font.get result=0x00000000 error=0x000004d2
+text=
+add.one.call
+add.one result=0x00000000 error=0x000004d2
+add.two.call
+add.two result=0x00000001 error=0x000004d2
+select.call
+select result=0x00000001 error=0x00000000
+count.call
+count result=0x00000002 error=0x000004d2
+text=two
+font.set.call
+font.set result=0x00000001 error=0x00000005
+combo parent=parent:=0x000004d2 owner=0:=0x000004d2 child=other:=0x000004d2 long_parent=parent:=0x000004d2 id=0x0000000a style=0x50000202 ex_style=0x00000000 visible=0x00000000 window=0x00000076,0x00000063,0x000000ee,0x00000078 client=0x00000000,0x00000000,0x00000078,0x00000015
+height.field.call
+height.field result=0x0000000f error=0x000004d2
+height.item.call
+height.item result=0x0000000d error=0x000004d2
+dropped.call
+dropped result=0x00000001 error=0x000004d2
+dropped=0x00000076,0x00000063,0x000000ee,0x000000ba
+inner=Edit id=0x000003e9
+inner parent=combo:=0x000004d2 owner=0:=0x000004d2 child=0:=0x000004d2 long_parent=combo:=0x000004d2 id=0x000003e9 style=0x50000300 ex_style=0x00000000 visible=0x00000000 window=0x00000079,0x00000066,0x000000da,0x00000075 client=0x00000000,0x00000000,0x00000061,0x0000000f
+font.get.call
+font.get result=0x00000001 error=0x000004d2
+text=two
+destroy.call
+  proc=parent msg=0x00000210 error=0x000004d2 wparam=0x000a0002 window=combo
+  ret=parent msg=0x00000210 result=0x00000000
+destroy result=0x00000001 error=0x00000000
+ansi.end
+== wide
+create.call
+  proc=parent msg=0x00000210 error=0x00000000 wparam=0x000b0001 window=other
+  ret=parent msg=0x00000210 result=0x00000000
+create result=0x00000001 error=0x00000000
+made=0x00000001 class=ComboBox
+combo parent=parent:=0x000004d2 owner=0:=0x000004d2 child=other:=0x000004d2 long_parent=parent:=0x000004d2 id=0x0000000b style=0x50000202 ex_style=0x00000000 visible=0x00000000 window=0x00000076,0x00000063,0x000000ee,0x0000007b client=0x00000000,0x00000000,0x00000078,0x00000018
+height.field.call
+height.field result=0x00000012 error=0x000004d2
+height.item.call
+height.item result=0x00000010 error=0x000004d2
+dropped.call
+dropped result=0x00000001 error=0x000004d2
+dropped=0x00000076,0x00000063,0x000000ee,0x000000bd
+inner=Edit id=0x000003e9
+inner parent=combo:=0x000004d2 owner=0:=0x000004d2 child=0:=0x000004d2 long_parent=combo:=0x000004d2 id=0x000003e9 style=0x50000300 ex_style=0x00000000 visible=0x00000000 window=0x00000079,0x00000066,0x000000da,0x00000078 client=0x00000000,0x00000000,0x00000061,0x00000012
+font.get.call
+font.get result=0x00000000 error=0x000004d2
+text=
+add.one.call
+add.one result=0x00000000 error=0x000004d2
+add.two.call
+add.two result=0x00000001 error=0x000004d2
+select.call
+select result=0x00000001 error=0x00000000
+count.call
+count result=0x00000002 error=0x000004d2
+text=two
+font.set.call
+font.set result=0x00000001 error=0x00000005
+combo parent=parent:=0x000004d2 owner=0:=0x000004d2 child=other:=0x000004d2 long_parent=parent:=0x000004d2 id=0x0000000b style=0x50000202 ex_style=0x00000000 visible=0x00000000 window=0x00000076,0x00000063,0x000000ee,0x00000078 client=0x00000000,0x00000000,0x00000078,0x00000015
+height.field.call
+height.field result=0x0000000f error=0x000004d2
+height.item.call
+height.item result=0x0000000d error=0x000004d2
+dropped.call
+dropped result=0x00000001 error=0x000004d2
+dropped=0x00000076,0x00000063,0x000000ee,0x000000ba
+inner=Edit id=0x000003e9
+inner parent=combo:=0x000004d2 owner=0:=0x000004d2 child=0:=0x000004d2 long_parent=combo:=0x000004d2 id=0x000003e9 style=0x50000300 ex_style=0x00000000 visible=0x00000000 window=0x00000079,0x00000066,0x000000da,0x00000075 client=0x00000000,0x00000000,0x00000061,0x0000000f
+font.get.call
+font.get result=0x00000001 error=0x000004d2
+text=two
+destroy.call
+  proc=parent msg=0x00000210 error=0x000004d2 wparam=0x000b0002 window=combo
+  ret=parent msg=0x00000210 result=0x00000000
+destroy result=0x00000001 error=0x00000000
+wide.end
+combomake: end

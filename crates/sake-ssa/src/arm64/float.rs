@@ -18,7 +18,7 @@ use crate::ir::{Bin, Node, V128, Value};
 
 use super::Effect;
 use super::exec::ArmExec;
-use super::vector::{sign, small};
+use super::vector::small;
 
 mod arithmetic;
 mod convert;
@@ -231,7 +231,7 @@ impl ArmExec<'_> {
                 let form = Form::new(precision, 1)?;
                 let n = self.v(rn);
                 let whole = self.fixed(form, n, to, rounding)?;
-                let value = self.b.intern(Node::Packed(Packed::ToWord(sign(to.signed), form.size, whole)));
+                let value = self.b.intern(Node::Packed(Packed::ToWord(to.sign, form.size, whole)));
                 self.set(rd, to.size, value);
             }
             Float::FromGpr { precision, from, rd, rn } => {

@@ -1,5 +1,6 @@
 //! 加減乗除と論理の演算と、そのフラグ。
 
+use sake_isa::Sign;
 use sake_cpu::Flags;
 use crate::ir::{Bin, Node, Value, Wide};
 use crate::isa::{Isa, Word};
@@ -45,24 +46,24 @@ impl<M: Isa> Builder<M> {
     /// # 契約
     /// - 後: sake-cpu の alu::imul_truncating と同じ (幅 `width` の切った積, STATUS のフラグの値) @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference)
     pub(crate) fn imul(&mut self, width: impl Breadth, a: Value, b: Value) -> (Value, Value) {
-        let (low, _, flags) = self.widening(true, width, a, b);
+        let (low, _, flags) = self.widening(Sign::Signed, width, a, b);
         (low, flags)
     }
 
-    /// `alu::mul`・`alu::imul` (`signed`) の幅の 2 倍の積: 下位、上位 (どちらも幅に切った値) と STATUS のフラグの値。
+    /// `alu::mul`・`alu::imul` (`sign` が `Signed`) の幅の 2 倍の積: 下位、上位 (どちらも幅に切った値) と STATUS のフラグの値。
     /// CF・OF は積が下位に収まらない (符号なしは上位が 0 でない、符号つきは下位を符号拡張した値と積が違う) ときに
     /// 立ち、他の状態フラグ (未定義) は参照実行器と同じく 0。`a`・`b` は幅 `width` の値 (0 で広げた)。
     ///
     /// # 契約
     /// - 前: `a`・`b` は幅 `width` の値 @caller
     /// - 後: sake-cpu の alu::mul・alu::imul と同じ (積の下位, 積の上位, STATUS のフラグの値)。32 ビットの上位は上位の積 (MulHighU・MulHigh)、狭い幅は 32 ビットの積を幅だけずらす @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference)
-    pub(crate) fn widening(&mut self, signed: bool, width: impl Breadth, a: Value, b: Value) -> (Value, Value, Value) {
-        let (a, b) = if signed { (self.sign_extend(width, a), self.sign_extend(width, b)) } else { (a, b) };
+    pub(crate) fn widening(&mut self, sign: Sign, width: impl Breadth, a: Value, b: Value) -> (Value, Value, Value) {
+        let (a, b) = if sign.is_signed() { (self.sign_extend(width, a), self.sign_extend(width, b)) } else { (a, b) };
         let product = self.bin(Bin::Mul, a, b);
         let (high, over) = if width.fills::<M::Word>() {
-            let high = self.bin(if signed { Bin::MulHigh } else { Bin::MulHighU }, a, b);
+            let high = self.bin(if sign.is_signed() { Bin::MulHigh } else { Bin::MulHighU }, a, b);
             // 符号つきは上位が下位の符号の続きなら収まる。
-            let fits = if signed {
+            let fits = if sign.is_signed() {
                 let sign = self.bin_n(Bin::Sar, product, M::Word::BITS.wrapping_sub(1));
                 self.bin(Bin::Eq, high, sign)
         } else {
@@ -74,7 +75,7 @@ impl<M: Isa> Builder<M> {
             let shifted = self.bin_n(Bin::Shr, product, width.bits());
             let high = self.bin_c(Bin::And, shifted, width.cover());
             let low = self.bin_c(Bin::And, product, width.cover());
-            let back = if signed { self.sign_extend(width, low) } else { low };
+            let back = if sign.is_signed() { self.sign_extend(width, low) } else { low };
             let fits = self.bin(Bin::Eq, back, product);
             (high, self.not1(fits))
         };
@@ -83,7 +84,7 @@ impl<M: Isa> Builder<M> {
         (low, high, flags)
     }
 
-    /// `alu::div`・`alu::idiv` (`signed`): 商と余り (#DE の入力では意味の無い値) と、0 で割るか (0 か 1) と、商が
+    /// `alu::div`・`alu::idiv` (`sign` が `Signed`): 商と余り (#DE の入力では意味の無い値) と、0 で割るか (0 か 1) と、商が
     /// 幅に収まらないか (0 か 1)。`low`・`high`・`divisor` は幅 `width` の値 (0 で広げた)。32 ビットは 64 ビットを
     /// 32 ビットで割る演算 ([`Wide`]) で、狭い幅は被除数が 32 ビットに収まるので 32 ビットの割り算の後で商が幅に
     /// 収まるかを確かめる。
@@ -91,17 +92,17 @@ impl<M: Isa> Builder<M> {
     /// # 契約
     /// - 前: `low`・`high`・`divisor` は幅 `width` の値 @caller
     /// - 後: sake-cpu の alu::div・alu::idiv と同じ (#DE にならない入力の商と余りを幅に切った値, 除数が 0 なら 1, 商が幅に収まらなければ 1) @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference)
-    pub(crate) fn divide(&mut self, signed: bool, width: impl Breadth, low: Value, high: Value, divisor: Value) -> Divided {
+    pub(crate) fn divide(&mut self, sign: Sign, width: impl Breadth, low: Value, high: Value, divisor: Value) -> Divided {
         let zero = self.bin_n(Bin::Eq, divisor, 0);
-        let (div, rem, over) = if signed { (Wide::DivS, Wide::RemS, Wide::OverS) } else { (Wide::DivU, Wide::RemU, Wide::OverU) };
-        let (hi, lo, by) = match (width.fills::<M::Word>(), signed) {
+        let (div, rem, over) = if sign.is_signed() { (Wide::DivS, Wide::RemS, Wide::OverS) } else { (Wide::DivU, Wide::RemU, Wide::OverU) };
+        let (hi, lo, by) = match (width.fills::<M::Word>(), sign) {
             (true, _) => (high, low, divisor),
-            (false, false) => {
+            (false, Sign::Unsigned) => {
                 let up = self.bin_n(Bin::Shl, high, width.bits());
                 let joined = self.bin(Bin::Or, up, low);
                 (self.c(M::Word::from(0)), joined, divisor)
             }
-            (false, true) => {
+            (false, Sign::Signed) => {
                 let up = self.bin_n(Bin::Shl, high, width.bits());
                 let joined = self.bin(Bin::Or, up, low);
                 // 被除数は幅の 2 倍の符号つき整数 (8 ビットなら 16 ビット)。
@@ -114,15 +115,15 @@ impl<M: Isa> Builder<M> {
         let quotient = self.intern(Node::Wide(div, hi, lo, by));
         let remainder = self.intern(Node::Wide(rem, hi, lo, by));
         let wide_over = self.intern(Node::Wide(over, hi, lo, by));
-        let over = match (width.fills::<M::Word>(), signed) {
+        let over = match (width.fills::<M::Word>(), sign) {
             (true, _) => wide_over,
             // 符号なしの狭い幅は 32 ビットでは溢れない。商が幅の最大を超えれば収まらない。
-            (false, false) => {
+            (false, Sign::Unsigned) => {
                 let mask = self.c(width.cover());
                 self.bin(Bin::Ult, mask, quotient)
             }
             // 符号つきの狭い幅: 32 ビットで溢れる (-2^31 / -1) か、商を幅で切って符号を広げ直すと変わる。
-            (false, true) => {
+            (false, Sign::Signed) => {
                 let back = self.sign_extend(width, quotient);
                 let fits = self.bin(Bin::Eq, back, quotient);
                 let narrow = self.not1(fits);

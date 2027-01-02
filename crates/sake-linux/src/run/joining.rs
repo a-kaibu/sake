@@ -111,7 +111,8 @@ impl<M: Machine> Processes<M> {
                         Kind::Time => made(namespace).and_then(|number| disk.times.owner_numbered(number)),
                         Kind::Cgroup => made(namespace).and_then(|number| disk.cgroups.owner_numbered(number)),
                         Kind::Pid => made(namespace).and_then(|number| self.pids.owner_numbered(number)),
-                        Kind::User | Kind::Mount | Kind::Network => None,
+                        Kind::Mount => made(namespace).and_then(|number| disk.mounts.owner_numbered(number)),
+                        Kind::User | Kind::Network => None,
                     };
                     // (作っていない名前空間は、始めの利用者の名前空間のもの)
                     let owner = held.absent(Absent::NotFound, Place::INITIAL);
@@ -155,7 +156,8 @@ impl<M: Machine> Processes<M> {
             Space::Time => disk.times.number(process),
             Space::Cgroup => disk.cgroups.number(process),
             Space::Pid => self.pids.number(process),
-            Space::Mount | Space::Network => None,
+            Space::Mount => disk.mounts.number(process),
+            Space::Network => None,
         };
         match number {
             Some(number) => Namespace { space, number },
@@ -205,8 +207,14 @@ impl<M: Machine> Processes<M> {
                         disk.settle_pid(pid, &self.pids).map_err(broken)?;
                     }
                 }
+                // (繋いだ所の名前空間は、スレッドが他に無いプロセスだけが移れる)
+                Kind::Mount => {
+                    disk.mounts.join(pid, made(namespace));
+                    disk.files.join_mounts(sake_files::Process(pid), made(namespace)).map_err(broken)?;
+                    disk.settle_mounts_link(pid).map_err(broken)?;
+                }
                 // (始めの名前空間だけがあり、入っても何も変わらない)
-                Kind::Mount | Kind::Network => {}
+                Kind::Network => {}
             }
         }
         Ok(())

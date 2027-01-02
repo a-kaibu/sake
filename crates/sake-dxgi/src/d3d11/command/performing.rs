@@ -75,7 +75,7 @@ pub(super) fn fill(dxgi: &mut Dxgi, id: Id, sheets: &[Sheet], apart: bool, (pixe
     let (surfaces, painted) = surfaces(sheets, bytes).ok_or_else(odd)?;
     let Memory::Host(old) = &mut dxgi.resource_mut(id)?.memory else { return Err(odd()) };
     let covers = apart && painted == sake::guest::len64(old.size()) && mask.iter().all(|bits| *bits == 0xFF);
-    let painted = Contents::painted(vec![core::mem::take(old)], &[covers], Action::Fill(0, Rc::new(Fill { surfaces, pixel, mask })));
+    let painted = Contents::painted(smallvec::smallvec![core::mem::take(old)], &[covers], Action::Fill(0, Rc::new(Fill { surfaces, pixel, mask })));
     *old = painted.into_iter().next().ok_or_else(odd)?;
     Ok(())
 }

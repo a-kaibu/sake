@@ -7,6 +7,7 @@ use crate::ciphers::{Aes as _, Carryless as _, Ciphers, UNROWS};
 use crate::exact::Floats;
 use crate::ir::vector::{Half, Packed, VectorBin};
 use crate::ir::{Bin, Value, V128};
+use sake_isa::Alignment;
 use sake_num::{Absent, OrAbsent as _};
 
 use super::super::exec::Exec;
@@ -31,7 +32,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: 参照実行器と同じ値 @test(x64_blocks_and_their_rewrites_match_the_reference)
     pub(super) fn aes_round(&mut self, decrypting: bool, last: bool, dst: XmmReg, src: Xmm) {
-        let key = self.whole(src, true);
+        let key = self.whole(src, Alignment::Sixteen);
         let state = self.xmm(dst);
         let zero = self.vector(Packed::Const([0, 0]));
         let substituted = self.substitute_round(decrypting, state, zero);
@@ -49,7 +50,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: 参照実行器と同じ値 @test(x64_blocks_and_their_rewrites_match_the_reference)
     pub(super) fn aes_inverse_mix(&mut self, dst: XmmReg, src: Xmm) {
-        let source = self.whole(src, true);
+        let source = self.whole(src, Alignment::Sixteen);
         let value = self.unmix_columns(source);
         self.set_xmm(dst, value);
     }
@@ -59,7 +60,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: 参照実行器と同じ値 @test(x64_blocks_and_their_rewrites_match_the_reference)
     pub(super) fn aes_key_assist(&mut self, constant: u8, dst: XmmReg, src: Xmm) {
-        let source = self.whole(src, true);
+        let source = self.whole(src, Alignment::Sixteen);
         // 置き換えの段は行を移すので、先に逆に移しておくと置き換えだけになる。
         let zero = self.vector(Packed::Const([0, 0]));
         let arranged = self.moved(source, |at| UNROWS.get(usize::from(at)).copied().absent(Absent::PastEnd, at));
@@ -77,7 +78,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: 参照実行器と同じ値 @test(x64_blocks_and_their_rewrites_match_the_reference)
     pub(super) fn carryless_multiply(&mut self, select: u8, dst: XmmReg, src: Xmm) {
-        let second = self.whole(src, true);
+        let second = self.whole(src, Alignment::Sixteen);
         let first = self.xmm(dst);
         let a = self.half(first, if select & 1 == 0 { Half::Low } else { Half::High });
         let b = self.half(second, if select & 0x10 == 0 { Half::Low } else { Half::High });

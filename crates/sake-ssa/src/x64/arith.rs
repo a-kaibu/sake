@@ -71,10 +71,10 @@ impl Exec<'_> {
         let high = if width == Width::W8 { AH } else { DATA };
         let a = self.part(width, ACC);
         let (low_result, high_result, flags) = match op {
-            MulDiv::Mul | MulDiv::Imul => self.b.widening(op == MulDiv::Imul, width, a, value),
+            MulDiv::Mul | MulDiv::Imul => self.b.widening(op.sign(), width, a, value),
             MulDiv::Div | MulDiv::Idiv => {
                 let d = self.part(width, high);
-                let divided = self.b.divide(op == MulDiv::Idiv, width, a, d, value);
+                let divided = self.b.divide(op.sign(), width, a, d, value);
                 let when = self.b.bin(Bin::Or, divided.zero, divided.over);
                 self.b.effect(Effect::Leave { when });
                 // 状態フラグは全て未定義で、参照実行器は 0 にする。

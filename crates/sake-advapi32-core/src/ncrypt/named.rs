@@ -1,5 +1,6 @@
 //! 名前の付いた鍵の関数。答えは [`sake_cng_core::ncrypt::named`]。
 
+use sake_cng_core::ncrypt::named::NotWalking;
 use sake_cng_core::Placed;
 use sake_cng_core::ncrypt::Opening;
 use sake_cng_core::ncrypt::named::{Lookup, NO_MORE_ITEMS, Walking, walk_refusal};
@@ -71,9 +72,9 @@ fn empty(cng: &mut Cng<'_>, out: WordOut, status: u32) -> Result<Flow, Halt> {
 
 /// 一覧 `walking` の次の鍵の名前を置くヒープを頼む。終わりは `out` に NULL を書く。
 fn next(view: View<'_>, walking: u32, out: WordOut) -> Result<Flow, Halt> {
-    let found = view.state.keys.next_name(walking).ok_or_else(|| refused(NcryptCase::UnknownWalk))?;
+    let found = view.state.keys.next_name(walking).map_err(|NotWalking| refused(NcryptCase::UnknownWalk))?;
     let Some(found) = found else {
-        view.state.keys.walk(walking);
+        view.state.keys.walk(walking).map_err(|NotWalking| refused(NcryptCase::UnknownWalk))?;
         return empty(&mut Cng::new(view.guest, NcryptCase::UnwritableOutput.into()), out, NO_MORE_ITEMS);
     };
     let exhausted = || refused(NcryptCase::HeapExhausted);
@@ -126,7 +127,7 @@ impl Operation for EnumKeys {
             }
             Walked::Name { walking, out } => {
                 let (mut cng, state) = view.parts(NcryptCase::UnwritableOutput);
-                let found = state.keys.walk(walking).flatten().ok_or_else(|| refused(NcryptCase::UnknownWalk))?;
+                let found = state.keys.walk(walking).ok().flatten().ok_or_else(|| refused(NcryptCase::UnknownWalk))?;
                 let bytes = found.block(Placed { base: block, pointers: pointers(out.width()) }).ok_or_else(exhausted)?;
                 cng.write(Va::new(block), &bytes)?;
                 cng.write(out.at(), &out.encoded(block))?;

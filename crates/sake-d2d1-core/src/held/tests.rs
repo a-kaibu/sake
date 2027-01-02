@@ -24,10 +24,10 @@ impl Owners for Objects {
         (at == 2).then_some(self.value)
     }
 
-    fn bitmap_options(&self, at: u32) -> Option<Option<u32>> {
+    fn bitmap_options(&self, at: u32) -> Option<Backing<u32>> {
         match at {
-            1 => Some(None),
-            2 => Some(self.options),
+            1 => Some(Backing::Own),
+            2 => Some(self.options.map_or(Backing::Own, Backing::Surface)),
             _ => None,
         }
     }

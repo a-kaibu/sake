@@ -12,7 +12,7 @@ use super::target::{FRAMED_UNMOVED, Seen, placing, put_child};
 use super::{Range, Side, put, refused};
 use crate::cases::User32Case;
 use crate::seq::{Check, Done, Effect, Param, Send, Step};
-use sake_user32_core::listview::bars::{self, Bars};
+use sake_user32_core::listview::bars::{self, Bars, Occasion};
 use sake_user32_core::styles::{WS_HSCROLL, WS_VSCROLL};
 use sake_user32_core::invalidate::Change;
 use sake_gdi32::surface::Area;
@@ -64,8 +64,32 @@ pub(super) fn shown_child_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, 
     }
     let Some((scroll, style)) = placing(ctx, api, hwnd, Seen::Child)? else { return crate::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0)) };
     let range = given.fitted().ok_or(unsupported(api, User32Case::ScrollReversedRange))?;
-    let settled = scroll.settle(How::Child, side, range, style).map_err(|case| unsupported(api, refused(case)))?;
-    put_child(ctx, api, hwnd, (settled, style, How::Child), redraw, Done::Value(range.pos.cast_unsigned()))
+    settle_child(ctx, api, hwnd, Placed { scroll, style, how: How::Child, side, range }, (redraw, range.pos.cast_unsigned()))
+}
+
+/// 子のウィンドウに置く範囲。
+pub(super) struct Placed {
+    /// 置く前の覚え。
+    pub scroll: super::Scroll,
+    /// 置く前の様式。
+    pub style: u32,
+    /// 置き方。
+    pub how: How,
+    /// 置くバー。
+    pub side: Side,
+    /// 置く範囲。
+    pub range: Range,
+}
+
+/// `change` を覚えに置き、子のウィンドウに出して、`answer` を返す。
+///
+/// # 契約
+/// - 拒む: [`Scroll::settle`] と [`target::put_child`] の拒むもの
+/// - 後: 覚えと様式を替えた答え `answer` @test(sake::guests childinfo::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, Placed, (bool, u32)) -> Result<Reply, End>)]
+pub(super) fn settle_child(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, Placed { scroll, style, how, side, range }: Placed, (redraw, answer): (bool, u32)) -> Result<Reply, End> {
+    let settled = scroll.settle(how, side, range, style).map_err(|case| unsupported(api, refused(case)))?;
+    put_child(ctx, api, hwnd, (settled, style, how), redraw, Done::Value(answer))
 }
 
 /// 二つのバーの様式。
@@ -88,7 +112,7 @@ pub(crate) enum Client {
 /// - 拒む: [`Scroll::settle`] の拒むものなら `End`
 /// - 後: 範囲を覚え、様式が変われば枠を変え、出入りしたバーごとに親へ消去を送る段。バーが変われば描き直す段。無いウィンドウは段なし @test(sake::guests listscroll::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 範囲を覚えた後で止まる
-pub(crate) fn list_ranges(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, ranges: Bars) -> Result<(Client, Vec<Step>), End> {
+pub(crate) fn list_ranges(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, ranges: Bars, occasion: Occasion) -> Result<(Client, Vec<Step>), End> {
     const API: &str = "ListViewScroll";
     let Some(style) = ctx.dll().window(hwnd.0).map(|window| window.style) else { return Ok((Client::Kept, Vec::new())) };
     let scrolled = ctx.dll().scrolls.of(hwnd);
@@ -111,7 +135,7 @@ pub(crate) fn list_ranges(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, ranges: Bars)
     }
     let mut steps = crate::menu::set::kept_steps(ctx, hwnd)?;
     // 親は、出入りしたバーごとに一度、一覧の窓のうち現れたときは新しいクライアントを除いた所を消す。
-    if let crate::Family::Child { parent, .. } = family {
+    if let (Occasion::Changed, crate::Family::Child { parent, .. }) = (occasion, family) {
         let window = ctx.dll().window(hwnd.0).ok_or(sake::win::state("範囲を置くウィンドウが無い"))?;
         let origin = ctx.dll().window(parent.0).ok_or(sake::win::state("範囲を置くウィンドウの親が無い"))?.client();
         let erase = bars::parent_erase(bars::Placed { window: window.window, client: window.client(), parent: origin }, if vanished == 0 { appeared } else { 0 });

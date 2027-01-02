@@ -160,16 +160,19 @@ pub fn scan(list: &ListView, at: Cursor) -> Option<Scan> {
     Some(Scan::Missed)
 }
 
-/// 探す順の `at.rank` 番目の項目が、親の答えた文字 `text` で合えばその項目。項目の数が 32 ビットを超えたら `None`。
+/// 項目の数が 32 ビットを超えた。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TooMany;
+
+/// 探す順の `at.rank` 番目の項目が、親の答えた文字 `text` で合えばその項目。
 ///
 /// # 契約
 /// - 後: 文字が打った字で始まるときだけ項目 @test(a_scan_stops_at_a_match_or_a_missing_text)
-#[must_use]
-pub fn matched(list: &ListView, at: Cursor, text: &[u16]) -> Option<Option<u32>> {
+pub fn matched(list: &ListView, at: Cursor, text: &[u16]) -> Result<Option<u32>, TooMany> {
     let query = list.search.query();
-    let order = order(list, at.focus, query.after)?;
+    let order = order(list, at.focus, query.after).ok_or(TooMany)?;
     let item = usize::try_from(at.rank).ok().and_then(|rank| order.get(rank).copied());
-    Some(item.filter(|_| search::starts(text, &query.needle)))
+    Ok(item.filter(|_| search::starts(text, &query.needle)))
 }
 
 /// 探す順の項目の並び。

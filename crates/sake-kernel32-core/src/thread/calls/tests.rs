@@ -111,10 +111,10 @@ proptest! {
     fn a_query_needs_its_right(access in any::<u32>()) {
         let mut state = state();
         state.handles.push(Object::Process(access));
-        let process = value(get_process_id(&mut state, (Handle(0),)));
+        let process = value(get_process_id(&state, (Handle(0),)));
         prop_assert_eq!(process, Some(if access & 0x1400 != 0 { PID } else { 0 }));
-        prop_assert_eq!(value(get_process_id(&mut state, (CURRENT_PROCESS,))), Some(PID));
-        prop_assert_eq!(value(get_thread_id(&mut state, (CURRENT_THREAD,))), Some(CALLER));
+        prop_assert_eq!(value(get_process_id(&state, (CURRENT_PROCESS,))), Some(PID));
+        prop_assert_eq!(value(get_thread_id(&state, (CURRENT_THREAD,))), Some(CALLER));
     }
 
     #[test]

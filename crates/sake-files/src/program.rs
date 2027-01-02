@@ -3,6 +3,7 @@
 mod run;
 mod namespaces;
 mod memory;
+mod own;
 pub use self::memory::AddressSpace;
 mod reveal;
 mod system;
@@ -14,6 +15,7 @@ use crate::{Answer, Files, Identity, Manner};
 use crate::name::Name;
 use crate::open::stored;
 use crate::processes::Process;
+use crate::tree::mounts::Spot;
 use crate::shown::{Device, Kind, Shown};
 use crate::store::Store;
 use crate::tree::Listing;
@@ -43,9 +45,9 @@ const LOG_RIGHTS: u16 = 0o644;
 /// 実行するファイルと、それを引いた名前。名前を付け替えれば追い、外せば最後の名前を覚えている。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Program {
-    pub(crate) node: NodeId,
+    pub(crate) node: Spot,
     /// 名前のあるディレクトリ。
-    pub(crate) parent: NodeId,
+    pub(crate) parent: Spot,
     pub(crate) name: Name,
     /// 名前が外れたか。
     pub(crate) gone: bool,
@@ -54,12 +56,12 @@ pub struct Program {
 impl Program {
     /// `parent` の中の `name` で引いたものか。
     pub(crate) fn is(&self, parent: NodeId, name: &Name) -> bool {
-        !self.gone && self.parent == parent && self.name == *name
+        !self.gone && self.parent.node == parent && self.name == *name
     }
 
     /// 動いている間、木の中の使っているもの。
     pub(crate) const fn uses(&self) -> [NodeId; 2] {
-        [self.node, self.parent]
+        [self.node.node, self.parent.node]
     }
 }
 
@@ -98,7 +100,7 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, &[u8], Identity, &[u8]) -> Result<(), Failure>)]
     pub fn install(&mut self, path: &[u8], owner: Identity, contents: &[u8]) -> Answer<()> {
         let program = self.tree.plant(&self.rules, path, NewBody::File, owner, owner, OPEN_DIRECTORY)?;
-        let content = program.node.content();
+        let content = program.node.node.content();
         self.store.create(content).map_err(stored)?;
         self.store.write(content, 0, contents).map_err(stored)?;
         self.run(program)
@@ -123,7 +125,7 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self — 名前を作った後で断る
     pub(crate) fn supply_empty(&mut self, path: &[u8], owner: Identity, mode: u16) -> Answer<ContentId> {
         let planted = self.tree.plant(&self.rules, path, NewBody::File, owner, owner, mode)?;
-        let content = planted.node.content();
+        let content = planted.node.node.content();
         self.store.create(content).map_err(stored)?;
         Ok(content)
     }
@@ -194,6 +196,7 @@ impl<S: Store> Files<S> {
             (b"/proc/sys/kernel/hostname", Fixed::NodeName, SETTING_RIGHTS),
             (b"/proc/sys/kernel/domainname", Fixed::DomainName, SETTING_RIGHTS),
             (b"/proc/sys/kernel/dmesg_restrict", Fixed::LogRestriction, SETTING_RIGHTS),
+            (b"/proc/sys/kernel/cap_last_cap", Fixed::LastCapability, TOLD_RIGHTS),
         ] {
             self.expose(name, NewBody::Told(Told::Fixed(fixed)), (system, rights), system)?;
         }
@@ -267,7 +270,7 @@ impl<S: Store> Files<S> {
         } else {
             Origin::Devices
         };
-        self.tree.belong_to_system(planted.node, origin)
+        self.tree.belong_to_system(planted.node.node, origin)
     }
 
 }

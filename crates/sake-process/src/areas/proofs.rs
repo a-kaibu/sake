@@ -1,6 +1,6 @@
 //! 空きの探し方の性質。
 
-use super::{Area, Kind, Wanted, highest_gap};
+use super::{Area, Kind, Marks, Wanted, highest_gap};
 use kome::Prot;
 
 /// 二つまでの任意の範囲の間で、見つけた先頭は、範囲の中で、どの使われている範囲とも、すぐ上のスタックの隙間とも重ならず、任意の別の置ける先頭より低くない。
@@ -10,7 +10,7 @@ use kome::Prot;
 fn linux_highest_gap() {
     let (first, middle, second, last): (u32, u32, u32, u32) = kani::any();
     kani::assume(first < middle && middle <= second && second < last);
-    let area = |start: u32, end: u32| Area { start: u64::from(start), end: u64::from(end), prot: Prot::NONE, kind: if kani::any() { Kind::Stack } else { Kind::Private }, locked: false };
+    let area = |start: u32, end: u32| Area { start: u64::from(start), end: u64::from(end), prot: Prot::NONE, kind: if kani::any() { Kind::Stack } else { Kind::Private }, locked: false, marks: Marks::default() };
     let held = [area(first, middle), area(second, last)];
     let count: usize = kani::any();
     kani::assume(count <= held.len());

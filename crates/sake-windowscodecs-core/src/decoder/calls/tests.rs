@@ -44,8 +44,8 @@ impl Decoders for One {
         (at == THIS.0).then_some(FORMAT)
     }
 
-    fn palette(&self, at: u32) -> Option<Option<Palette>> {
-        (at == THIS.0).then(|| self.palette.clone())
+    fn palette(&self, at: u32) -> Result<Option<Palette>, NotDecoder> {
+        if at == THIS.0 { Ok(self.palette.clone()) } else { Err(NotDecoder) }
     }
 
     fn fill(&mut self, at: u32, palette: Palette) -> bool {

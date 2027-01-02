@@ -13,9 +13,11 @@ mod address;
 mod key;
 mod filter;
 mod solid;
+mod four;
 mod quad;
 mod single;
 pub(super) use self::single::Single;
+pub(super) use self::four::Four;
 
 pub use self::address::Address;
 pub use self::filter::{Filter, FilterCodes};

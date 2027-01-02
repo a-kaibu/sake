@@ -1,6 +1,8 @@
-// sake を Node (V8) で計測して動かす: node node/prof.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [-o <記録>] [--every N|--no-guest] [--reference] [--speakers none] [--codepage 932|1252] [--steps N] [--bench] [--args <モジュール!名前,…>] [--args-limit N]
-//        [--fonts <ディレクトリ>] [--stdin <ファイル|->] [--screen <大きさ>] [--compat <互換設定>] [--measured-font-list] [-- 引数…]
+// sake を Node (V8) で計測して動かす: node node/prof.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [-o <記録>] [--every N|--no-guest] [--reference|--baseline] [--speakers none] [--codepage 932|1252] [--steps N] [--bench] [--args <モジュール!名前,…>] [--args-limit N]
+//        [--fonts <ディレクトリ>] [--stdin <ファイル|->] [--screen <大きさ>] [--compat <互換設定>] [--measured-font-list] [--input <台本>] [--virtual-clock] [-- 引数…]
 // 同じディレクトリの DLL を添えて、ファイルの名前で動かす。
+// --input <台本> は時刻を決めた入力 (sake の記録の input の行) を届け、--virtual-clock は時刻を仕事と眠りでだけ進める。
+// --baseline は最適化の段へ上げない翻訳 (ネイティブの --engine baseline)。
 // --record <記録> はホストとのやり取りも記録する。--replay <記録> [--cross] は実行の代わりに記録を再生して計測する (記録と違えば終了コード 3。
 // --cross は sake record や --reference の記録を、違う実行器で再生する)。
 //
@@ -14,7 +16,7 @@ import fs from "node:fs";
 import { PROGRAM_FLAGS, PROGRAM_VALUED, chosen, given, read, refuse } from "./program.mjs";
 import { Sake } from "./sake.mjs";
 
-const usage = "使い方: node node/prof.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [-o <記録>] [--every N|--no-guest] [--reference] [--speakers none] [--codepage 932|1252] [--steps N] [--bench] [--args <モジュール!名前,…>] [--args-limit N]\n";
+const usage = "使い方: node node/prof.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [-o <記録>] [--every N|--no-guest] [--reference|--baseline] [--speakers none] [--codepage 932|1252] [--steps N] [--bench] [--args <モジュール!名前,…>] [--args-limit N]\n";
 const [wasm, exe, root, ...words] = process.argv.slice(2);
 // ゲストの引数は -- の後。
 const dashes = words.indexOf("--");
@@ -47,16 +49,23 @@ if (named.has("--compat") && rest.includes("--speakers")) refuse("--compat と -
 const image = fs.readFileSync(exe);
 const program = given(exe, named, guestWords);
 const translate = !rest.includes("--reference");
+const baseline = rest.includes("--baseline");
+if (baseline && !translate) refuse("--reference と --baseline は一緒に使えない");
 const meter = { every, args: value("--args") ?? "", argsLimit };
 const traced = value("--record") ?? value("--replay");
 if (rest.includes("--record") && rest.includes("--replay")) refuse("--record と --replay は一緒に使えない");
 if (rest.includes("--cross") && !rest.includes("--replay")) refuse("--cross は --replay と一緒に使う");
 if ((rest.includes("--record") || rest.includes("--replay")) && traced === undefined) refuse("--record と --replay には記録のファイルが要る");
+const inputs = value("--input");
+const virtualClock = rest.includes("--virtual-clock");
+if (rest.includes("--input") && (inputs === undefined || rest.includes("--bench"))) refuse("--input には入力の台本のファイルが要り、--bench と一緒には使えない");
+if (rest.includes("--replay") && (inputs !== undefined || virtualClock)) refuse("--input と --virtual-clock は --replay と一緒には使えない (記録の入力と時刻で動く)");
+const script = inputs === undefined ? undefined : read(inputs);
 if (traced !== undefined) {
   const recording = rest.includes("--record");
   const done = recording
-    ? sake.record(image, program, { translate, speakers: value("--speakers") ?? "virtual", codepage: Number(value("--codepage") ?? 932), stepLimit, bench: rest.includes("--bench"), meter })
-    : sake.replay(image, program, read(traced), { translate, cross: rest.includes("--cross"), meter });
+    ? sake.record(image, program, { translate, baseline, script, virtualClock, speakers: value("--speakers") ?? "virtual", codepage: Number(value("--codepage") ?? 932), stepLimit, bench: rest.includes("--bench"), meter })
+    : sake.replay(image, program, read(traced), { translate, baseline, cross: rest.includes("--cross"), meter });
   process.stderr.write(done.message);
   // 指定が使えなかったか、記録と違ったら、計測の記録は書かない (違えば終了コード 3)。
   if (done.code === 2 || (!recording && done.code !== 0)) process.exit(done.code === 2 ? 2 : 3);
@@ -67,7 +76,10 @@ if (traced !== undefined) {
 }
 const result = sake.run(image, {
   given: program,
+  script,
+  virtualClock,
   translate,
+  baseline,
   speakers: value("--speakers") ?? "virtual",
   codepage: Number(value("--codepage") ?? 932),
   stepLimit,

@@ -18,6 +18,9 @@ use sake_x64::{Cpu, Reg};
 
 use super::{Outcome, Service, Stop, stamp};
 mod agent;
+mod added;
+mod blobs;
+mod faults;
 mod app;
 mod collections;
 mod editing;
@@ -46,6 +49,7 @@ pub struct Messaging {
     weak: sake_mac_core::objc::weak::Weak,
     /// `Method` の値と、指すメソッド。
     handles: reflect::Handles,
+    held: added::Held,
     selectors: BTreeMap<&'static [u8], Place>,
     /// 実行ファイルのセレクタの名前から、欄。
     used: BTreeMap<Vec<u8>, u64>,
@@ -87,14 +91,14 @@ impl Messaging {
     /// `runtime` のクラスを持ち、オブジェクトの無い状態。`used` は実行ファイルのセレクタの名前と欄。
     pub(crate) fn new(runtime: Runtime, used: Vec<(Vec<u8>, u64)>, library: &Library, foundation: Option<&Framework>, appkit: Option<&AppKit>) -> Messaging {
         let mut selectors = BTreeMap::new();
-        let classes = foundation.iter().flat_map(|page| &page.classes).chain(appkit.iter().flat_map(|page| &page.classes));
+        let classes = foundation.iter().flat_map(|page| &page.classes).chain(foundation.iter().flat_map(|page| &page.bare)).chain(appkit.iter().flat_map(|page| &page.classes));
         let framework = classes.flat_map(|class| [class.at, class.meta]).collect();
         for (named, at) in &library.selectors {
             let slot = used.iter().find(|(name, _)| name == named.name()).map(|(_, slot)| Place::Slot(*slot));
             selectors.insert(named.name(), slot.absent(Absent::NotFound, Place::Literal(*at)));
         }
         let used = used.into_iter().collect();
-        Messaging { runtime, objects: Objects::default(), weak: sake_mac_core::objc::weak::Weak::default(), handles: reflect::Handles::default(), selectors, used, written: BTreeMap::new(), back: library.back, kept: library.kept, released: library.released, receivers: library.receivers, handed: None, object: library.object, strings: BTreeMap::new(), values: values::Values::default(), text: foundation.map(text::Classes::new), app: appkit.map(app::App::new), framework, shared: info::Shared::default(), preferences: preferences::Standard::default() }
+        Messaging { runtime, objects: Objects::default(), weak: sake_mac_core::objc::weak::Weak::default(), handles: reflect::Handles::default(), held: added::Held::default(), selectors, used, written: BTreeMap::new(), back: library.back, kept: library.kept, released: library.released, receivers: library.receivers, handed: None, object: library.object, strings: BTreeMap::new(), values: values::Values::default(), text: foundation.map(text::Classes::new), app: appkit.map(app::App::new), framework, shared: info::Shared::default(), preferences: preferences::Standard::default() }
     }
 }
 
@@ -138,15 +142,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             return Err(unhandled(end::Messaging::Receiver));
         }
         Ok(u64::from_le_bytes(word))
-    }
-
-    /// 決まったセレクタの番地。
-    fn selector(&mut self, messaging: &Messaging, named: Named) -> Result<u64, Stop> {
-        match messaging.selectors.get(named.name()) {
-            Some(Place::Slot(slot)) => self.pointer(*slot),
-            Some(Place::Literal(at)) => Ok(*at),
-            None => Err(Stop::End(crate::end::state("決まったセレクタが表に無い"))),
-        }
     }
 
     /// `found` の実装。無ければ objc4 の `_objc_fatal` と同じく、標準エラーへ一行書いて SIGABRT で終わる (stdio に溜めた分は書かない)。
@@ -286,6 +281,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Call::Preference(method) => self.preference_call(messaging, cpu, method)?,
             Call::Editing(method) => self.editing_call(messaging, cpu, method)?,
             Call::Geometry(function) => self.geometry_call(cpu, function)?,
+            Call::Added(method) => self.added_call(messaging, cpu, method)?,
             Call::Reflect(function) => self.reflect_call(messaging, cpu, function)?,
             Call::App(method) => self.app_call(messaging, cpu, method)?,
             Call::Free => self.free_object(messaging, first)?,

@@ -9,6 +9,9 @@ use crate::userns::table::Fork;
 /// cgroup の名前空間。sake の制御グループは根の一つだけで、`/proc/<番号>/cgroup` はどの名前空間からも `/`。
 pub type Cgroups = Owned<0xF000_C000>;
 
+/// 繋いだ所の名前空間の持ち主。繋ぎそのものはファイルの層が持つ。
+pub type MountOwners = Owned<0xF000_D000>;
+
 /// 一つの種類の名前空間の表。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Owned<const FIRST: u32> {

@@ -1,9 +1,12 @@
 //! node/run.mjs が Windows の実行ファイルに添えるもの (同じディレクトリの DLL、引数、標準入力)。
 
+use std::process::Command;
+
+use sake::run::Reference;
 use sake_testkit::{DLLBASE, DLLMOD, HEADLESS_EXIT};
 
-use crate::common::{WESTERN, repository, run_args};
-use crate::tools::guests;
+use crate::common::{WESTERN, repository, run_args, wasm};
+use crate::tools::{benchclick, guests, scripted};
 
 /// 同じディレクトリの DLL を読むゲストは、Node でも Windows 実機の記録と同じ出力になる。
 #[test]
@@ -34,4 +37,34 @@ fn a_run_on_node_takes_the_arguments_and_input() {
         assert_eq!(ran.code, Some(i32::try_from(HEADLESS_EXIT).unwrap()));
         assert_eq!(String::from_utf8_lossy(&ran.stdout), String::from_utf8_lossy(&golden));
     }
+}
+
+/// 仮想の時計の上で入力の台本を届ける Node の実行は、ネイティブのホストと同じ出力と命令の数になる。
+#[test]
+fn a_script_on_the_virtual_clock_runs_on_node_as_on_the_native_host() {
+    const SCRIPT: &str = "input 1000000000 move 640 600\ninput 1000000000 button left down\ninput 1100000000 button left up\n";
+    const LIMIT: u64 = 3_000_000;
+    let dir = guests("script");
+    let script = dir.join("inputs.txt");
+    std::fs::write(&script, SCRIPT).unwrap();
+    let profile = dir.join("script.sakeprof");
+    let output = Command::new("node")
+        .arg(repository().join("node/prof.mjs"))
+        .arg(wasm())
+        .arg(dir.join("benchclick.exe"))
+        .arg(&dir)
+        .arg("-o")
+        .arg(&profile)
+        .args(["--codepage", "1252", "--no-guest", "--virtual-clock", "--steps", &LIMIT.to_string(), "--input"])
+        .arg(&script)
+        .output()
+        .unwrap();
+
+    let bytes = std::fs::read(dir.join("benchclick.exe")).unwrap();
+    let (program, options) = benchclick(&bytes, LIMIT);
+    let native = sake_windows::run_program(&mut scripted(&dir, SCRIPT), &mut Reference, program, options);
+    let said = String::from_utf8_lossy(&output.stderr);
+    assert!(said.contains(&format!("({} 命令、{:?})", native.steps, native.end)), "{said} / {native:?}");
+    let printed = String::from_utf8_lossy(&output.stdout);
+    assert!(printed.contains("benchclick: done"), "{printed}");
 }

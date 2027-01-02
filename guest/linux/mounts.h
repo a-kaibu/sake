@@ -1,0 +1,175 @@
+// 繋いだ所の名前空間の場面。process.c が pidns.h の後に取り込む。番号は機械で替わるので、比べた結果だけを書く。
+
+enum { MOUNT_NOSUID = 2, MOUNT_NODEV = 4, MOUNT_REC = 16384, MOUNT_PRIVATE = 1 << 18, LAZY = 2 };
+
+#define MOUNTS_DIRECTORY "/tmp/mounts-test"
+
+static word mounts_stat_words[64];
+
+static sword mounts_statx(const char *path) { return call5(CALL_STATX, (word)-100, (word)path, 0, 0x7ff, (word)mounts_stat_words); }
+
+// 名前の指すものの置かれた装置の番号 (`statx` の `stx_dev_minor`)。
+static word mounts_device(const char *path) {
+    mounts_statx(path);
+    return ((const unsigned int *)mounts_stat_words)[35];
+}
+
+static void mounts_there(const char *title, const char *path) {
+    sword got = mounts_statx(path);
+    number(title, got);
+}
+
+static void mounts_shape(const char *path) {
+    mounts_statx(path);
+    const unsigned int *fields = (const unsigned int *)mounts_stat_words;
+    number("links", fields[4]);
+    number("owner", fields[5]);
+    number("mode", fields[7] & 0xffff);
+}
+
+static void mounts_make(const char *path) { call3(CALL_CLOSE, (word)userns_open(path, 0101), 0, 0); }
+
+static sword mounts_tmpfs(const char *source, const char *target, word flags, const char *data) {
+    return call5(CALL_MOUNT, (word)source, (word)target, (word)"tmpfs", flags, (word)data);
+}
+
+static sword mounts_unmount(const char *target, word flags) { return call3(CALL_UMOUNT2, (word)target, flags, 0); }
+
+// `mountinfo` のうち、`point` の行の、先の名前・設定・種類・元。番号と装置は機械で替わる。
+static void mounts_listed(const char *point) {
+    static char room[16384];
+    sword fd = userns_open("/proc/self/mountinfo", 0);
+    word used = 0;
+    for (sword got; used < sizeof room && (got = call3(CALL_READ, (word)fd, (word)room + used, sizeof room - used)) > 0;) used += (word)got;
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+    for (word start = 0, at = 0; at < used; at++) {
+        if (room[at] != '\n') continue;
+        word field[12], ends[12], fields = 0;
+        for (word from = start, to = start; to <= at && fields < 12; to++) {
+            if (to == at || room[to] == ' ') {
+                field[fields] = from;
+                ends[fields] = to;
+                fields++;
+                from = to + 1;
+            }
+        }
+        word size = length(point);
+        int here = fields > 9 && ends[4] - field[4] == size;
+        for (word index = 0; here && index < size; index++) here = room[field[4] + index] == point[index];
+        if (here) {
+            put(room + field[4], ends[5] - field[4]);
+            put(" ", 1);
+            put(room + field[6], ends[8] - field[6]);
+            put("\n", 1);
+        }
+        start = at + 1;
+    }
+}
+
+static void mounts_basic(void) {
+    const char *at = MOUNTS_DIRECTORY;
+    word outer = mounts_device("/tmp");
+    number("private root", call5(CALL_MOUNT, 0, (word)"/", 0, MOUNT_REC | MOUNT_PRIVATE, 0));
+    number("private directory", call5(CALL_MOUNT, 0, (word)at, 0, MOUNT_PRIVATE, 0));
+    number("unknown type", call5(CALL_MOUNT, (word)"none", (word)at, (word)"nosuchfs", 0, 0));
+    number("unknown option", mounts_tmpfs("none", at, 0, "nonsense"));
+    number("on a file", mounts_tmpfs("none", MOUNTS_DIRECTORY "/under", 0, 0));
+    number("unmounted", mounts_unmount(at, 0));
+    number("unmount proc", mounts_unmount("/proc", 0));
+    number("mount", mounts_tmpfs("demo disk", at, MOUNT_NOSUID | MOUNT_NODEV, 0));
+    mounts_listed(at);
+    mounts_there("hidden", MOUNTS_DIRECTORY "/under");
+    mounts_shape(at);
+    number("other device", mounts_device(at) != outer);
+    mounts_make(MOUNTS_DIRECTORY "/inside");
+    mounts_there("made", MOUNTS_DIRECTORY "/inside");
+    mounts_there("above", MOUNTS_DIRECTORY "/..");
+    number("same above", mounts_device(MOUNTS_DIRECTORY "/..") == outer);
+    number("link out", call5(CALL_LINKAT, (word)-100, (word)(MOUNTS_DIRECTORY "/inside"), (word)-100, (word) "/tmp/mounts-link", 0));
+    number("remove point", call3(CALL_UNLINKAT, (word)-100, (word)at, 0x200));
+    number("enter", call3(CALL_CHDIR, (word)at, 0, 0));
+    chroot_cwd();
+    number("busy place", mounts_unmount(at, 0));
+    call3(CALL_CHDIR, (word) "/", 0, 0);
+    sword fd = userns_open(MOUNTS_DIRECTORY "/inside", 0);
+    number("busy file", mounts_unmount(at, 0));
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+    number("unmount", mounts_unmount(at, 0));
+    mounts_there("shown again", MOUNTS_DIRECTORY "/under");
+    mounts_there("gone", MOUNTS_DIRECTORY "/inside");
+    mounts_listed(at);
+}
+
+static void mounts_stacked(void) {
+    const char *at = MOUNTS_DIRECTORY;
+    number("first", mounts_tmpfs("one", at, 0, "mode=700"));
+    mounts_shape(at);
+    mounts_make(MOUNTS_DIRECTORY "/a");
+    number("second", mounts_tmpfs("two", at, 0, 0));
+    mounts_there("a under two", MOUNTS_DIRECTORY "/a");
+    mounts_listed(at);
+    number("off", mounts_unmount(at, 0));
+    mounts_there("a again", MOUNTS_DIRECTORY "/a");
+    number("enter", call3(CALL_CHDIR, (word)at, 0, 0));
+    number("detach", mounts_unmount(at, LAZY));
+    mounts_there("from inside", "a");
+    mounts_there("from outside", MOUNTS_DIRECTORY "/a");
+    mounts_there("under from outside", MOUNTS_DIRECTORY "/under");
+    call3(CALL_CHDIR, (word) "/", 0, 0);
+    mounts_listed(at);
+}
+
+static void mounts_apart(void) {
+    const char *at = MOUNTS_DIRECTORY;
+    number("mount", mounts_tmpfs("shared", at, 0, 0));
+    sword pid = fork_process();
+    if (pid == 0) {
+        mounts_make(MOUNTS_DIRECTORY "/child");
+        number("unshare", call3(CALL_UNSHARE, NEW_MOUNT, 0, 0));
+        mounts_there("copied", MOUNTS_DIRECTORY "/child");
+        number("child unmount", mounts_unmount(at, 0));
+        mounts_there("child sees under", MOUNTS_DIRECTORY "/under");
+        number("child mount", mounts_tmpfs("own", at, 0, 0));
+        mounts_make(MOUNTS_DIRECTORY "/own");
+        leave(0);
+    }
+    reap(pid);
+    mounts_there("parent keeps", MOUNTS_DIRECTORY "/child");
+    mounts_there("parent apart", MOUNTS_DIRECTORY "/own");
+    number("unmount", mounts_unmount(at, 0));
+}
+
+static void mounts_inside(void) {
+    sword uid = call3(CALL_GETUID, 0, 0, 0);
+    sword gid = call3(CALL_GETEGID, 0, 0, 0);
+    static char first[64], after[64];
+    timens_link("/proc/self/ns/mnt", first);
+    number("unprivileged", mounts_tmpfs("none", MOUNTS_DIRECTORY, 0, 0));
+    number("no privilege", call3(CALL_UNSHARE, NEW_MOUNT, 0, 0));
+    number("unshare", call3(CALL_UNSHARE, NEW_USER | NEW_MOUNT, 0, 0));
+    timens_link("/proc/self/ns/mnt", after);
+    number("new namespace", !same(first, after));
+    userns_write("setgroups", "/proc/self/setgroups", "deny");
+    static char line[64];
+    userns_line(line, 0, (unsigned)uid, 1);
+    userns_write("uid map", "/proc/self/uid_map", line);
+    userns_line(line, 0, (unsigned)gid, 1);
+    userns_write("gid map", "/proc/self/gid_map", line);
+    mounts_basic();
+    mounts_stacked();
+    mounts_apart();
+}
+
+static void mounts_scene(void) {
+    call3(CALL_MKDIRAT, (word)-100, (word)MOUNTS_DIRECTORY, 0755);
+    mounts_make(MOUNTS_DIRECTORY "/under");
+    sword pid = fork_process();
+    if (pid == 0) {
+        mounts_inside();
+        leave(0);
+    }
+    reap(pid);
+    mounts_there("outside untouched", MOUNTS_DIRECTORY "/under");
+    call3(CALL_UNLINKAT, (word)-100, (word)(MOUNTS_DIRECTORY "/under"), 0);
+    call3(CALL_UNLINKAT, (word)-100, (word)MOUNTS_DIRECTORY, 0x200);
+}

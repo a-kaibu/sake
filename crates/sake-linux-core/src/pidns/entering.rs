@@ -1,6 +1,7 @@
 //! 名前空間を作ること、入ること、辿ること。
 
 use crate::errno::Errno;
+use crate::namespace::PidSpace;
 use crate::userns::places::Place;
 use crate::userns::table::Fork;
 
@@ -100,13 +101,16 @@ impl Spaces {
         Ok(())
     }
 
-    /// 番号 `number` の名前空間の親を、`reader` に見せるなら、その番号 (`None` は始めのもの)。
+    /// 番号 `number` の名前空間の親を、`reader` に見せるなら返す。
     ///
     /// # 契約
     /// - 後: 親が `reader` の居る名前空間かその子孫のときだけ見せる @test(sake-linux-core pidns::tests::a_cloned_namespace_leaves_the_parent_alone)
     #[must_use]
-    pub fn parent_seen(&self, ParentAsked { reader, number }: ParentAsked) -> Option<Option<u32>> {
+    pub fn parent_seen(&self, ParentAsked { reader, number }: ParentAsked) -> Option<PidSpace> {
         let parent = self.made(Some(self.at(number)?))?.parent;
-        self.descends(parent, self.here(reader)).then(|| self.made(parent).map(|made| made.number))
+        self.descends(parent, self.here(reader)).then(|| match self.made(parent) {
+            Some(made) => PidSpace::Made(made.number),
+            None => PidSpace::Initial,
+        })
     }
 }

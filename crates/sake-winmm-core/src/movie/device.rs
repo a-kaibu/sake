@@ -9,7 +9,7 @@ use sake_mpeg1::Broken;
 use sake_save::Save;
 use sake_winapi::args::Hwnd;
 
-use super::Movie;
+use super::{ClockEnd, Movie};
 use super::motion::{Motion, Replay, Waiting};
 use super::query::TimeFormat;
 use crate::effect::{Effect, Effects};
@@ -125,14 +125,14 @@ impl Device {
         }
         let mut wake = step.wake(at, now);
         // 再生を始めた時刻には終わらない。終わりの位置から始めた再生は、時刻が進むまで再生の状態 (guest/mcipause.golden)。
-        if wake.is_none() && self.motion.just_started(now) {
-            wake = Some(now.checked_add(STARTED_TICK));
+        if wake == Ok(None) && self.motion.just_started(now) {
+            wake = now.checked_add(STARTED_TICK).map(Some).ok_or(ClockEnd);
         }
         if self.sounding && !step.sound.is_empty() {
             effects.0.push(Effect::Sound(Sound::Play { stream: stream(self.id), at: now, bytes: step.sound }));
         }
-        if let Some(wake) = wake {
-            return wake.map(Some).ok_or(Stuck::ClockEnd);
+        if let Some(wake) = wake.map_err(|ClockEnd| Stuck::ClockEnd)? {
+            return Ok(Some(wake));
         }
         self.motion = Motion::Stopped { at: self.movie.stop_at(self.ends) };
         self.silence(effects);

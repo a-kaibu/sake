@@ -13,7 +13,8 @@ use sake_winapi::step::Halt;
 use crate::cases::GdiplusCase;
 use crate::objects::{Listed, held, rows};
 use crate::paint::calls::{Order, drawing};
-use crate::paint::outlines::{Stroking, lay, stroking};
+use crate::paint::outlines::lay;
+use crate::paint::stroking::{Stroking, stroking};
 use crate::paint::shaped::device;
 use crate::paint::{Drawn, State};
 

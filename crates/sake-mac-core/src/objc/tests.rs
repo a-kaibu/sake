@@ -200,8 +200,8 @@ proptest! {
             let plan_name = format!("C{number}");
             prop_assert_eq!(runtime.class_name(meta), Some(plan_name.as_bytes()));
             prop_assert_eq!(runtime.class_name(class), runtime.class_name(meta));
-            prop_assert_eq!(runtime.superclass(class), Some(parent(&plan, number).map(at)));
-            prop_assert_eq!(runtime.superclass(meta), Some(Some(parent(&plan, number).map_or(class, self::meta))));
+            prop_assert_eq!(runtime.superclass(class), Ok(parent(&plan, number).map(at)));
+            prop_assert_eq!(runtime.superclass(meta), Ok(Some(parent(&plan, number).map_or(class, self::meta))));
             prop_assert_eq!(runtime.isa(class), Some(meta));
             prop_assert_eq!(runtime.isa(meta), Some(self::meta(0)));
             let size = u64::from(runtime.instance_size(class).unwrap()).next_multiple_of(8);
@@ -228,9 +228,9 @@ proptest! {
         prop_assert!(documented_by_root(b"description"));
         let place = Declared { class: at(0), side: Side::Instance };
         let before = runtime.declared_at(place, b"run");
-        prop_assert_eq!(runtime.replace(place, b"run", 5), Some(before));
+        prop_assert_eq!(runtime.replace(place, b"run", 5), Ok(before));
         prop_assert_eq!(runtime.declared_at(place, b"run"), Some(5));
-        prop_assert_eq!(runtime.replace(Declared { class: 1, side: Side::Class }, b"run", 5), None);
+        prop_assert_eq!(runtime.replace(Declared { class: 1, side: Side::Class }, b"run", 5), Err(super::Unregistered));
     }
 }
 

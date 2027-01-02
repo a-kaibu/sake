@@ -61,6 +61,7 @@ mod interrupted;
 mod listing;
 mod limits;
 mod locks;
+mod mounting;
 mod namespaces;
 mod netlink;
 mod numbering;
@@ -104,7 +105,6 @@ pub use self::uring::RingCall;
 pub(crate) use self::uring::{Rings, instants, settle as settle_rings};
 mod transfer;
 mod terminal;
-
 pub use self::execute::Loaded;
 pub use self::numbers::FileCall;
 use self::attributes::{Extended, Subject};

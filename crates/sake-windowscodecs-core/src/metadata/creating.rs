@@ -109,7 +109,7 @@ impl State<'_> {
         self.objects.add_ref(owner, foreign())?;
         // GIF は読み手を作るだけで塊の読み手を作る。
         if meta.container == Container::Gif {
-            *self.sniffing = self.sniffing.read();
+            *self.sniffing = Sniffing::read();
         }
         Ok(Object::Reader(MetaReader { source: Source { owner, picture, meta, place: Place::Whole }, path: Vec::new() }))
     }

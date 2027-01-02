@@ -16,7 +16,7 @@ fn png(kinds: &[&[u8; 4]]) -> Vec<u8> {
 #[test]
 fn the_length_follows_the_readers() {
     assert_eq!(ALL.map(Sniffing::sniffed), [Some(24), Some(33), None]);
-    assert_eq!(ALL.map(Sniffing::read), [Sniffing::Long; 3]);
+    assert_eq!(Sniffing::read(), Sniffing::Long);
     assert_eq!(ALL.map(Sniffing::unloaded), [Sniffing::Short, Sniffing::Unsure, Sniffing::Unsure]);
 }
 
