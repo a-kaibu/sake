@@ -9,6 +9,7 @@
 
 IMPORT BOOL WINAPI EnableWindow(HWND hwnd, BOOL enable);
 IMPORT BOOL WINAPI IsWindow(HWND hwnd);
+IMPORT BOOL WINAPI SetForegroundWindow(HWND hwnd);
 
 static HWND popup;
 
@@ -50,6 +51,10 @@ static void round_trip(const char *name, HWND window, HWND child, HINSTANCE modu
 
 static void popup_over_zoomed(HWND window, HINSTANCE module) {
     HWND child;
+    /* 前面のアプリでの形を測る (前面でなければ WM_NCACTIVATE の wparam が 0 になる)。 */
+    take_last_input();
+    SetForegroundWindow(window);
+    drain();
     name_next(1, "child");
     child = CreateWindowExA(0, "SakeShowMax", "", 0x56000000u, 0, 0, 200, 150, window, NULL, module, NULL);
     watch(1, child, "child");
