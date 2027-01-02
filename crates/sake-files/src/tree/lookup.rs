@@ -25,7 +25,7 @@ impl Tree {
             let (last, node) = match part {
                 Part::Here => (Last::Here, Some(at)),
                 // (根より上へは上がらない。根の外から引き始めた名前は、本当の根まで上がれる)
-                Part::Up => (Last::Up, Some(if at == root { root } else { directory.parent })),
+                Part::Up => (Last::Up, Some(if at == root { root } else { self.parent(at)? })),
                 Part::Named(name) => {
                     let node = directory.entry(&name);
                     // (`/proc` の居ないプロセスの番号は、たどると無い)
@@ -73,6 +73,7 @@ impl Tree {
                 match &self.node(id)?.body {
                     Body::Link(to) => Some(Cow::Borrowed(to.as_ref())),
                     Body::Magic(Magic::Current) => Some(Cow::Owned(self.process.name())),
+                    Body::Magic(magic @ Magic::CurrentThread) => Some(Cow::Owned(self.pointed(*magic)?)),
                     Body::Magic(Magic::Program(process)) => {
                         let program = self.program(*process)?.clone();
                         // (指すのは、いつも普通のファイル)
@@ -85,7 +86,7 @@ impl Tree {
                     Body::Magic(Magic::Root(process)) => {
                         let top = self.root_of(*process);
                         if is_last {
-                            return Ok(Found { parent: self.directory(top)?.parent, node: Some(top), last: Last::Here, slash });
+                            return Ok(Found { parent: self.parent(top)?, node: Some(top), last: Last::Here, slash });
                         }
                         at = top;
                         continue;
@@ -97,7 +98,7 @@ impl Tree {
                         let (node, description) = (*node, *description);
                         if self.is_directory(node)? {
                             if is_last {
-                                return Ok(Found { parent: self.directory(node)?.parent, node: Some(node), last: Last::Here, slash });
+                                return Ok(Found { parent: self.parent(node)?, node: Some(node), last: Last::Here, slash });
                             }
                             at = node;
                             continue;
@@ -114,7 +115,7 @@ impl Tree {
                     Body::Magic(Magic::Place(process)) => {
                         let place = self.place(*process)?;
                         if is_last {
-                            return Ok(Found { parent: self.directory(place)?.parent, node: Some(place), last: Last::Here, slash });
+                            return Ok(Found { parent: self.parent(place)?, node: Some(place), last: Last::Here, slash });
                         }
                         at = place;
                         continue;

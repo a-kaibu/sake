@@ -2,6 +2,7 @@
 
 mod run;
 mod namespaces;
+mod reveal;
 
 #[cfg(flux)]
 use crate::Failure;
@@ -11,7 +12,7 @@ use crate::open::stored;
 use crate::processes::Process;
 use crate::shown::{Device, Kind, Shown};
 use crate::store::Store;
-use crate::tree::{Fixed, IdFile, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, RIGHTS, MountList, Told};
+use crate::tree::{Fixed, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, RIGHTS, Told};
 
 /// `/proc/<番号>` の `cmdline` と `stat` の権限 (誰でも読める)。
 const TOLD_RIGHTS: u16 = 0o444;
@@ -128,6 +129,7 @@ impl<S: Store> Files<S> {
         self.expose(b"/proc", NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
         self.reveal(self.tree.process(), system)?;
         self.expose(b"/proc/self", NewBody::Magic(Magic::Current), (system, RIGHTS), system)?;
+        self.expose(b"/proc/thread-self", NewBody::Magic(Magic::CurrentThread), (system, RIGHTS), system)?;
         for (name, told) in [(&b"/proc/meminfo"[..], Told::Memory), (b"/proc/uptime", Told::Uptime), (b"/proc/cpuinfo", Told::Processors), (b"/proc/loadavg", Told::Load), (b"/proc/stat", Told::Statistics), (b"/proc/modules", Told::Fixed(Fixed::Modules)), (b"/proc/version", Told::Fixed(Fixed::Version)), (b"/proc/filesystems", Told::Fixed(Fixed::Filesystems)), (b"/proc/partitions", Told::Fixed(Fixed::Partitions))] {
             self.expose(name, NewBody::Told(told), (system, TOLD_RIGHTS), system)?;
         }
@@ -206,55 +208,14 @@ impl<S: Store> Files<S> {
         }
     }
 
-    /// `/proc` でプロセス `process` を見せる。持ち主は今のプロセスの利用者。[`Files::show_processes`] の後に使う。
-    ///
-    /// # 契約
-    /// - 拒む: もう在れば `Refusal`
-    /// - 後: `/proc/<番号>/exe` は、そのプロセスの動かしているプログラムを指す @test(running_programs_match_linux) @test(processes_share_what_was_open)
-    pub fn reveal(&mut self, process: Process, system: Identity) -> Answer<()> {
-        let inner = [b"/proc/", process.name().as_slice()].concat();
-        self.expose(&inner, NewBody::Directory, (self.own.identity, PROCESS_DIRECTORY), system)?;
-        // (並びは付けたのが新しい順なので、Linux の順と逆に置く)
-        for (name, told, rights) in [
-            (&b"/mountinfo"[..], Told::Mounts(process, MountList::Info), TOLD_RIGHTS),
-            (b"/mounts", Told::Mounts(process, MountList::Table), TOLD_RIGHTS),
-        ] {
-            self.expose(&[&inner, name].concat(), NewBody::Told(told), (self.own.identity, rights), system)?;
-        }
-        self.expose(&[&inner, b"/exe".as_slice()].concat(), NewBody::Magic(Magic::Program(process)), (self.own.identity, RIGHTS), system)?;
-        self.expose(&[&inner, b"/root".as_slice()].concat(), NewBody::Magic(Magic::Root(process)), (self.own.identity, RIGHTS), system)?;
-        self.expose(&[&inner, b"/cwd".as_slice()].concat(), NewBody::Magic(Magic::Place(process)), (self.own.identity, RIGHTS), system)?;
-        for (name, told, rights) in [
-            (&b"/maps"[..], Told::Maps(process), TOLD_RIGHTS),
-            (b"/stat", Told::Status(process), TOLD_RIGHTS),
-            (b"/cmdline", Told::Arguments(process), TOLD_RIGHTS),
-            (b"/comm", Told::Name(process), SETTING_RIGHTS),
-            (b"/uid_map", Told::IdMap(process, IdFile::Users), SETTING_RIGHTS),
-            (b"/gid_map", Told::IdMap(process, IdFile::Groups), SETTING_RIGHTS),
-            (b"/setgroups", Told::IdMap(process, IdFile::Setgroups), SETTING_RIGHTS),
-            (b"/status", Told::Report(process), TOLD_RIGHTS),
-            (b"/environ", Told::Environment(process), SECRET_RIGHTS),
-        ] {
-            self.expose(&[&inner, name].concat(), NewBody::Told(told), (self.own.identity, rights), system)?;
-        }
-        let network = [&inner, b"/net".as_slice()].concat();
-        self.expose(&network, NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
-        for (name, told) in [(&b"/route"[..], Told::Fixed(Fixed::Routes)), (b"/unix", Told::LocalSockets), (b"/udp", Told::Fixed(Fixed::Udp)), (b"/tcp", Told::Fixed(Fixed::Tcp)), (b"/raw", Told::Fixed(Fixed::Raw)), (b"/dev", Told::Fixed(Fixed::Devices))] {
-            self.expose(&[&network, name].concat(), NewBody::Told(told), (system, TOLD_RIGHTS), system)?;
-        }
-        self.expose_namespaces(&[&inner, b"/ns".as_slice()].concat(), system)?;
-        let descriptors = [&inner, b"/fd".as_slice()].concat();
-        self.expose_descriptors(&descriptors, process, system)
-    }
-
     /// `/proc` の下に、プロセス `process` の `fd` のディレクトリを置く。
-    fn expose_descriptors(&mut self, path: &[u8], process: Process, system: Identity) -> Answer<()> {
+    pub(super) fn expose_descriptors(&mut self, path: &[u8], process: Process, system: Identity) -> Answer<()> {
         let owner = self.own.identity;
         self.tree.plant_descriptors(&self.rules, path, process, system, owner)
     }
 
     /// `/proc` の下に一つ置く。
-    fn expose(&mut self, path: &[u8], body: NewBody, own: (Identity, u16), system: Identity) -> Answer<()> {
+    pub(super) fn expose(&mut self, path: &[u8], body: NewBody, own: (Identity, u16), system: Identity) -> Answer<()> {
         let planted = self.tree.plant(&self.rules, path, body, system, own.0, own.1)?;
         let origin = if path == b"/dev/shm" {
             Origin::Shared

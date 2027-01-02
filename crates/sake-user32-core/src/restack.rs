@@ -8,10 +8,12 @@
 //!   組の一番前のウィンドウから見た後ろの窓は IME のウィンドウ (ゲストの窓ではない) になる。
 
 mod lineage;
+mod tree;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use lineage::lineage;
+pub(crate) use tree::tree;
 
 /// 行き先。`W` はウィンドウの名前。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

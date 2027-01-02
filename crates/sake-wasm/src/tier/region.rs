@@ -64,7 +64,8 @@ struct Finish {
     way: Way<u32>,
     count: u32,
     carried: Carried,
-    guarded: bool,
+    /// このブロックの復帰が照合して移る継続先。
+    resume: Option<Resume<u32>>,
     order: Order,
 }
 
@@ -74,11 +75,19 @@ struct Finish {
 /// - 前: `blocks` の最初が入口で、先頭は昇順 @caller
 /// - 拒む: module にできないブロックがあれば `None`
 /// - 後: どのブロックから出ても、一つずつの module をつないだときと同じ状態・実行数・理由になる module @test(joined_programs_match_the_reference) @test(a_region_stops_at_every_budget) @test(a_region_that_rewrites_its_later_block_runs_the_new_code)
-pub(super) fn module(head: &Head, blocks: &[Block], continuation: Option<&crate::region::Continuation>, compact_exits: bool, native: Size) -> Option<Vec<u8>> {
+pub(super) fn module(head: &Head, blocks: &[Block], continuation: Option<&crate::region::Continuation>, inlined: Option<&crate::region::Inlined>, compact_exits: bool, native: Size) -> Option<Vec<u8>> {
     let form = x87::Form::of(head, native);
     let ways: Vec<Way<u32>> = blocks.iter().map(Way::of).collect::<Option<_>>()?;
     // 値を確かめて移る継続先も、要るビットの伝播では行き先として扱う。
-    let guarded = |block: &Block| continuation.filter(|plan| plan.returns.contains(&block.start())).and_then(|plan| blocks.binary_search_by_key(&plan.target, Block::start).ok());
+    // ブロックごとの、復帰が照合して移る先の番号。
+    let resumes: Vec<Option<usize>> = match inlined {
+        Some(inlined) => inlined.resume.clone(),
+        None => blocks.iter().map(|block| continuation.filter(|plan| plan.returns.contains(&block.start())).and_then(|plan| blocks.binary_search_by_key(&plan.target, Block::start).ok())).collect(),
+    };
+    if resumes.len() != blocks.len() {
+        return None;
+    }
+    let guarded = |block: &Block| blocks.iter().position(|other| core::ptr::eq(other, block)).and_then(|at| resumes.get(at).copied().flatten());
     let through = flags_through(blocks, &ways, sake_cpu::Flags::STATUS, entry_need, guarded);
     // 成功すればブロックごとに一つの見通しを使う。Option の collect で大きな Sketch の列を何度も伸ばさない。
     let mut sketches = Vec::with_capacity(blocks.len());
@@ -135,8 +144,15 @@ pub(super) fn module(head: &Head, blocks: &[Block], continuation: Option<&crate:
             tier.op(Instruction::End);
         }
         tier.part(shared, count, &times)?;
-        let guarded = continuation.is_some_and(|plan| plan.returns.contains(&tier.block.start()));
-        tier.part_end(shared, blocks, index, Finish { way, count, carried, guarded, order });
+        let to = resumes.get(index).copied().flatten();
+        let resume = match inlined {
+            Some(_) => match to {
+                Some(to) => Some(Resume { target: blocks.get(to)?.start(), label: ways::level(blocks.len(), to, order), local: None }),
+                None => None,
+            },
+            None => shared.resume.filter(|_| to.is_some()),
+        };
+        tier.part_end(shared, blocks, index, Finish { way, count, carried, resume, order });
         code = core::mem::take(&mut tier.code);
         if emitted.checked_add(1) == Some(blocks.len()) {
             tier.code = code;

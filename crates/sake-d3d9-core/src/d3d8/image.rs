@@ -7,6 +7,7 @@ mod tests;
 pub use self::shape::Shape;
 
 use sake_num::{Absent, OrAbsent as _};
+use super::texture::USAGE_DYNAMIC;
 use sake_raster::geom::{Point, Rect};
 use sake_save::Save;
 
@@ -50,14 +51,14 @@ pub struct Packing {
 ///
 /// # 契約
 /// - 拒む: Lock できる並びの無い形式 (深度) と無い形式なら `None`
-/// - 後: 実機の行の幅から決まる塊の大きさ @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_packings)
+/// - 後: 実機の行の幅から決まる塊の大きさ @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake::guests d3d8formless::the_default_host_matches_windows) @kani(d3d8_packings)
 #[must_use]
 pub const fn packing(format: u32) -> Option<Packing> {
     let (side, bytes) = match format {
-        27 | 28 | 41 | 50 | 52 => (1, 1),
-        23..=26 | 29 | 30 | 40 | 51 | 60 | 61 | 70 | 81 | 111 | 0x3259_5559 | 0x5956_5955 => (1, 2),
+        27 | 28 | 41 | 50 | 52 | 92 => (1, 1),
+        23..=26 | 29 | 30 | 40 | 51 | 60 | 61 | 70 | 81 | 91 | 111 | 0x3259_5559 | 0x5956_5955 => (1, 2),
         20 => (1, 3),
-        21 | 22 | 31..=35 | 62..=65 | 67 | 112 | 114 => (1, 4),
+        21 | 22 | 31..=35 | 62..=65 | 67 | 112 | 114 | 0x5655_5941 => (1, 4),
         36 | 110 | 113 | 115 => (1, 8),
         116 => (1, 16),
         0x3154_5844 => (4, 8),
@@ -82,17 +83,35 @@ pub enum Manner {
 #[derive(Clone, Copy, Debug)]
 pub struct LockFlags(pub u32);
 
-/// 旗 `flags` を置き場所 `pool` の面が受けるか。
+/// Lock するものが何の中にあるか。`first` は初めの面の段 0 か。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Held {
+    /// 自分の中身を持つ面。
+    Own,
+    /// 平らなテクスチャの段。
+    Flat {
+        /// 段 0 か。
+        first: bool,
+    },
+    /// 立方体の面の段と、立体の段。
+    Solid {
+        /// 初めの面の段 0 か。
+        first: bool,
+    },
+}
+
+/// 旗 `flags` を、`held` の中の形 `shape` が受けるか。
 ///
 /// # 契約
-/// - 後: 平らか立方体のテクスチャで DEFAULT でなければいつも真。他は知られた旗だけで、DISCARD は動的なテクスチャの読むだけでない Lock、NOOVERWRITE は DISCARD と一緒のときだけ真 @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_lock_flags)
+/// - 後: 平らなテクスチャで DEFAULT でなければいつも真。他は READONLY・NOSYSLOCK・NO_DIRTY_UPDATE の組か、初めの段への DISCARD と READONLY でない旗の組 (立方体と立体は動的なものだけ) なら真 @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake::guests d3d8newtex::the_default_host_matches_windows) @kani(d3d8_lock_flags)
 #[must_use]
-pub const fn takes_flags(manner: Manner, pool: u32, LockFlags(flags): LockFlags) -> bool {
-    let common = LOCK_READONLY | LOCK_NOSYSLOCK | LOCK_NO_DIRTY_UPDATE;
-    match (manner, pool, flags & LOCK_DISCARD) {
-        (Manner::Loose, POOL_MANAGED.., _) => true,
-        (Manner::Loose | Manner::Boxed, POOL_DEFAULT, LOCK_DISCARD) => flags & !(LOCK_NOSYSLOCK | LOCK_NO_DIRTY_UPDATE | LOCK_NOOVERWRITE | LOCK_DISCARD) == 0,
-        (Manner::Loose | Manner::Boxed | Manner::Strict, _, _) => flags & !common == 0,
+pub const fn takes_flags(held: Held, shape: Shape, LockFlags(flags): LockFlags) -> bool {
+    let plain = flags & !(LOCK_READONLY | LOCK_NOSYSLOCK | LOCK_NO_DIRTY_UPDATE) == 0;
+    let discards = flags & LOCK_DISCARD != 0 && flags & LOCK_READONLY == 0;
+    match held {
+        Held::Own => plain,
+        Held::Flat { first } => shape.pool != POOL_DEFAULT || plain || (first && discards),
+        Held::Solid { first } => plain || (first && discards && shape.usage & USAGE_DYNAMIC != 0),
     }
 }
 

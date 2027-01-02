@@ -1,5 +1,6 @@
 //! 絵の処理と状態。
 
+pub mod area;
 pub mod calls;
 pub mod create;
 pub mod file;
@@ -10,7 +11,9 @@ pub mod handle;
 pub mod leave;
 pub mod lock;
 pub mod pixel;
+pub mod raw;
 pub mod rotate;
+pub mod save;
 pub mod sole;
 pub mod turn;
 pub mod sheets;

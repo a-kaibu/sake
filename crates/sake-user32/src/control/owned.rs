@@ -12,7 +12,10 @@ use super::{Control, Kind};
 /// コントロールのフォントを覚える。
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<(), End>)]
 pub(crate) fn set_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<(), End> {
-    ctx.dll_mut().control_mut(hwnd).ok_or(state("フォントを覚えるコントロールが無い"))?.font = font;
+    let control = ctx.dll_mut().control_mut(hwnd).ok_or(state("フォントを覚えるコントロールが無い"))?;
+    control.font = font;
+    // フォントを持たせると、余白はフォントから決まる値に戻る。
+    control.margins = None;
     Ok(())
 }
 

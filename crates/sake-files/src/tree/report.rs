@@ -6,7 +6,7 @@ use sake_ordered::BTreeMap;
 use crate::{Answer, DirectoryLinks, Failure, Mounted, Rules};
 use crate::shown::Stat;
 
-use super::{count, LINK_PAGE, NodeId, PROCESS_LINKS, Tree};
+use super::{count, LINK_PAGE, NodeId, PROCESS_LINKS, THREAD_LINKS, Tree};
 use super::node::{Body, Origin};
 
 impl Tree {
@@ -34,8 +34,11 @@ impl Tree {
                 if shows_processes {
                     let links = match node.origin {
                         Origin::Settings => 1,
-                        Origin::Processes if directory.parent == Tree::ROOT => directory.directories.saturating_add(2),
+                        // (並ばないスレッドのディレクトリは数えない)
+                        Origin::Processes if directory.parent == Tree::ROOT => directory.directories.saturating_add(2).saturating_sub(self.thread_count()),
                         Origin::Descriptors(_) | Origin::NamespaceLinks => 2,
+                        Origin::Threads => self.directory(id)?.directories.saturating_add(2),
+                        Origin::Thread => THREAD_LINKS,
                         Origin::User | Origin::Shared | Origin::Devices | Origin::Processes | Origin::Namespaces => PROCESS_LINKS,
                     };
                     return Ok(Stat { number: id.0, kind, mode: node.mode, links, owner: node.owner, size: 0, held: 0, times: node.times, mounted });

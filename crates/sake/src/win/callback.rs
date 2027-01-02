@@ -51,7 +51,7 @@ pub struct Callback {
 
 /// 呼び出し中の手続きの記録。
 #[derive(Clone, Debug, Save)]
-pub(super) struct Saved {
+pub struct Saved {
     then: Then,
     /// 元の関数から戻るときの枠。
     frame: Frame,

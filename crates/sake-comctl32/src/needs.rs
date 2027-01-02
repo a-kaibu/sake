@@ -8,7 +8,6 @@ use sake_winapi::guest::Guest;
 use sake_user32::User;
 use sake_user32::cursor::Hcursor;
 use sake_user32::iconinfo::Planes;
-use sake::win::api::unsupported;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -27,10 +26,11 @@ use super::Comctl32;
 /// user32 のアイコンかカーソル `icon` の面の写し。
 ///
 /// # 契約
-/// - 拒む: [`sake_user32::iconinfo::copied`] の拒むハンドルは `api` の `Unsupported`
-/// - 後: 面。無いハンドルなら `None` @test(sake::guests iconlist::the_default_host_matches_windows)
-pub(super) fn icon_planes(ctx: &Ctx<'_, '_, Comctl32>, api: &'static str, icon: Hcursor) -> Result<Option<Planes>, End> {
-    sake_user32::iconinfo::listed(&ctx.under().user, icon).map_err(|case| unsupported(api, case))
+/// - 拒む: [`sake_user32::iconinfo::listed_loaded`] の拒むハンドルは `api` の `Unsupported`
+/// - 後: 面。無いハンドルなら `None` @test(sake::guests iconlist::the_default_host_matches_windows) @test(sake::guests listresicon::the_default_host_matches_windows)
+pub(super) fn icon_planes(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, icon: Hcursor) -> Result<Option<Planes>, End> {
+    let (_, under, core, env) = ctx.layers();
+    sake_user32::iconinfo::listed_loaded(core, env, &under.user, api, icon)
 }
 
 /// user32 に、プロセスで一度だけの準備の前置きとして測っていないウィンドウの手続きを呼んだと伝える。

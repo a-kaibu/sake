@@ -3,14 +3,17 @@
 #[cfg(test)]
 mod tests;
 
+use kome::ThreadId;
 use sake_core::end::Case;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::Hwnd;
 use sake_winapi::error::WinError;
 use sake_winapi::step::{Answer, Halt};
+use sake_winapi::word::FALSE;
 
 use crate::cases::User32Case;
-use crate::window::SHELL;
+use crate::window::{SHELL, Window};
+use crate::windows::Windows;
 
 /// ウィンドウの表に無くても、Windows では本当のウィンドウである番号。
 pub trait Handles {
@@ -71,6 +74,19 @@ impl Handles for Strays<'_> {
 pub fn missing(handles: &(impl Handles + ?Sized), hwnd: Hwnd, value: u32) -> Result<Answer, Halt> {
     let error = absent(handles, hwnd).map_err(|case| Halt::Refused(Case::from(case)))?;
     Ok(Answer::fail(error, value))
+}
+
+/// 呼んだスレッド `thread` のウィンドウ `hwnd`。無いウィンドウは `Err` の答え (ERROR_INVALID_WINDOW_HANDLE で FALSE)。
+///
+/// # 契約
+/// - 拒む: 別のスレッドのウィンドウと、[`absent`] の拒むハンドル
+/// - 後: 上の通り @test(only_the_calling_threads_window_is_own)
+pub fn own_window<'a>(windows: &'a Windows, handles: &(impl Handles + ?Sized), (hwnd, thread): (Hwnd, ThreadId)) -> Result<Result<&'a Window, Answer>, Halt> {
+    let Some(window) = windows.get(&hwnd) else { return missing(handles, hwnd, FALSE).map(Err) };
+    if window.thread != thread {
+        return Err(Halt::Refused(Case::from(User32Case::OtherThreadsWindow)));
+    }
+    Ok(Ok(window))
 }
 
 /// ゲストの作ったウィンドウの表に無いハンドル `hwnd` の最後のエラー。ERROR_INVALID_WINDOW_HANDLE を作るのはここだけ。

@@ -10,9 +10,11 @@ use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use crate::cases::DwriteCase;
 use crate::collections::{self, rows};
-use crate::fonts::{Collections, FaceKey, FamilyRow, Look, Texts};
+use crate::fonts::{Collections, FaceKey, FamilyRow, FontRow, Look, Texts};
 
 pub mod calls;
+pub mod faces;
+pub mod factory;
 #[cfg(test)]
 mod tests;
 
@@ -72,6 +74,17 @@ pub enum Wanted {
         /// 書体。
         look: Look,
     },
+    /// 工場が書体のファイルから作る、種類 `kind` の実体。鍵と種類の同じ実体が生きていればそれ。
+    Made {
+        /// 工場。
+        factory: u32,
+        /// 呼び出し元の書体のファイル。
+        file: u32,
+        /// 書体。
+        look: Look,
+        /// 実体の種類 (DWRITE_FONT_FACE_TYPE)。
+        kind: u32,
+    },
     /// プロセスで一つの、書体のファイルの読み手。
     Loader,
 }
@@ -95,6 +108,10 @@ pub trait Table: collections::Table {
     fn face_file(&self, this: ComObject) -> Option<u32>;
     /// ポインタ `this` が書体のファイルか。
     fn holds_file(&self, this: ComObject) -> bool;
+    /// ポインタ `this` が工場か。
+    fn holds_factory(&self, this: ComObject) -> bool;
+    /// ポインタ `this` の書体のファイルの行。
+    fn file_row(&self, this: ComObject) -> Option<&'static FontRow>;
 }
 
 /// 方法が借りる、オブジェクトの表と呼び出し元のメモリと機械の書体。

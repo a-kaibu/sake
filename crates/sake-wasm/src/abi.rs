@@ -42,7 +42,7 @@ mod transfer;
 use self::transfer::{word_at, long_at};
 pub use self::transfer::{encode, encode_simd, Returned, decode, decode_simd};
 mod span;
-pub use self::span::{Span, Watch, Running};
+pub use self::span::{CALLEES_MOST, PAGES_MOST, Span, Spans, Watch, Running};
 
 mod import;
 pub use self::import::{Import};

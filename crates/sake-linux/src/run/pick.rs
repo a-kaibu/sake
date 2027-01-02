@@ -3,6 +3,7 @@
 use crate::stack::Identity;
 use std::ffi::CString;
 use kome::Instant;
+use crate::calls::timer::ringing;
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use crate::calls::{since_1970, Interruption, Loaded};
@@ -104,15 +105,16 @@ impl<M: Machine> Processes<M> {
                 }
             }
             if !moved {
+                let alarm = ringing(host, &disk.files);
                 // (ホストの相手がいれば、呼ぶ側が答えるまで進めないことがある)
                 // (外との接続は、時刻を待つ呼び出しがあっても、呼ぶ側が内容を運ばないと進まない)
-                if options.yields && (self.starved(input)? || (disk.files.hosting() && self.answerable()) || (disk.files.networking() && self.tasks.blocked())) {
+                if options.yields && (self.starved(input, alarm)? || (disk.files.hosting() && self.answerable(alarm)) || (disk.files.networking() && self.tasks.blocked())) {
                     return Ok(Progress::Waiting);
                 }
-                if options.yields && let Some(until) = self.dozing(disk) {
+                if options.yields && let Some(until) = self.dozing(disk, alarm) {
                     return Ok(Progress::Dozing(until));
                 }
-                if !self.idle(host, input)? {
+                if !self.idle(host, input, alarm)? {
                     break;
                 }
                 // (待っていた間は、どれも動いていない)
@@ -138,13 +140,13 @@ impl<M: Machine> Processes<M> {
     }
 
     /// ホストの相手が答えれば進めうるか: 途中で待つ呼び出しがあり、時刻を待つものは無い。
-    pub(super) fn answerable(&self) -> bool {
-        matches!(self.tasks.awaited(), Idle::Input(None) | Idle::Never) && self.tasks.blocked()
+    pub(super) fn answerable(&self, alarm: Option<Instant>) -> bool {
+        matches!(self.tasks.awaited(alarm), Idle::Input(None) | Idle::Never) && self.tasks.blocked()
     }
 
     /// ホストの相手がいて、途中で待つ呼び出しがあり、それらが時刻を待つなら、一番早い時刻。
-    pub(super) fn dozing<S: Store>(&self, disk: &Disk<S>) -> Option<Instant> {
-        match self.tasks.awaited() {
+    pub(super) fn dozing<S: Store>(&self, disk: &Disk<S>, alarm: Option<Instant>) -> Option<Instant> {
+        match self.tasks.awaited(alarm) {
             Idle::Until(until) if disk.files.hosting() && self.tasks.blocked() => Some(until),
             Idle::Until(_) | Idle::Input(_) | Idle::Never => None,
         }
@@ -155,8 +157,8 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 拒む: ホストが読めなければ `End::Host`
     /// - 後: 呼ぶ側が入力を用意するまで進めなければ真
-    pub(super) fn starved<I: Input>(&self, input: &mut I) -> Result<bool, End> {
-        Ok(match self.tasks.awaited() {
+    pub(super) fn starved<I: Input>(&self, input: &mut I, alarm: Option<Instant>) -> Result<bool, End> {
+        Ok(match self.tasks.awaited(alarm) {
             Idle::Input(None) => input.wait(Some(Span::from_nanos(0))).map_err(End::Host)? == crate::input::Arrival::Nothing,
             Idle::Input(Some(_)) | Idle::Until(_) | Idle::Never => false,
         })
@@ -167,8 +169,8 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 拒む: ホストが読めなければ `End::Host`
     /// - 後: 一番早い時刻になったか、入力を待つものがあれば届いた @test(processes_behave_like_linux) @test(polling_waits_for_the_input)
-    pub(super) fn idle<H: Clock, I: Input>(&self, host: &mut H, input: &mut I) -> Result<bool, End> {
-        match self.tasks.awaited() {
+    pub(super) fn idle<H: Clock, I: Input>(&self, host: &mut H, input: &mut I, alarm: Option<Instant>) -> Result<bool, End> {
+        match self.tasks.awaited(alarm) {
             Idle::Input(until) => {
                 let limit = until.map(|until| Span::from_nanos(until.nanos().saturating_sub(host.now().nanos())));
                 input.wait(limit).map_err(End::Host)?;
@@ -194,6 +196,7 @@ impl<M: Machine> Processes<M> {
         self.mourn_siblings(task, &End::Exited(0))?;
         self.dismiss(memories, task)?;
         let number = task.process.number();
+        disk.files.end_threads(sake_files::Process(number)).map_err(broken)?;
         if self.running == task.thread {
             self.running = number;
         }

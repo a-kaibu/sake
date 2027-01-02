@@ -9,7 +9,7 @@ use super::super::registers::Target;
 /// texkill。
 const TEXKILL: u32 = 0x41;
 /// texld (投影と偏りを含む)。
-const TEXLD: u32 = 0x42;
+pub(super) const TEXLD: u32 = 0x42;
 /// cmp。
 const CMP: u32 = 0x58;
 
@@ -111,6 +111,7 @@ impl Shader3 {
             let places = if shape.reading == arithmetic::Reading::Same { target.mask } else { 15 };
             let mut read = match at {
                 1 if matches!(opcode, TEXLD | 0x5D | 0x5F) => self.sampler(reading)?,
+                _ if matches!(opcode, TEXLD | 0x5D | 0x5F) => self.sample_source(head, at, reading, held.get(1)?.register.index)?,
                 _ => self.source(opcode, at, reading, places)?,
             };
             if !read.is_empty() && reading.operand.register.file == File::Misc {
@@ -204,7 +205,7 @@ impl Shader3 {
         if index > 15 {
             return Some(vec![Fault::new(0x214, format!("(second source param) Invalid register number: {index}.  Max allowed for this type is 15."))]);
         }
-        if self.samplers >> index & 1 == 0 {
+        if !self.samplers.has(index) {
             return Some(vec![Fault::new(0x240, format!("Sampler register s{index} has not been declared."))]);
         }
         Some(Vec::new())

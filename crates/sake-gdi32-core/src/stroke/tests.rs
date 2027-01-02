@@ -165,3 +165,22 @@ proptest! {
         prop_assert_eq!(mapped_tip(&map, Shaped { style: 0x0001_0100, width, ext: true }), None);
     }
 }
+
+proptest! {
+    /// 横を伸ばさない写像では、太さ 1 の CreatePen は縦の伸びに依らず画素の線。他の太さは [`mapped_tip`] と同じ。
+    #[test]
+    fn a_one_wide_pen_stays_cosmetic_unless_stretched_across(down in 1i32..9, across in 1i32..9, width in 0u32..9) {
+        let mut map = Mapping::INITIAL;
+        map.set_mode(Mode::Anisotropic, Size { width: 1024, height: 768 });
+        let window = map.set_extent(Side::Window, Size { width: 4, height: 4 }).is_ok();
+        let viewport = map.set_extent(Side::Viewport, Size { width: across, height: down }).is_ok();
+        prop_assert!(window && viewport);
+        let pen = Shaped { style: 0, width, ext: false };
+        let found = line_tip(&map, pen);
+        if width == 1 && !map.stretches_across() {
+            prop_assert_eq!(found, None);
+        } else {
+            prop_assert_eq!(found, mapped_tip(&map, pen));
+        }
+    }
+}

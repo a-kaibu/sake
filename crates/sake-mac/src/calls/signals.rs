@@ -32,6 +32,13 @@ pub struct Signals {
     pub(crate) spread: Option<Spread>,
 }
 
+impl Signals {
+    /// `fork` した子の状態: 動作と、呼んだスレッドのマスクとスタックを継ぎ、届いて待つものは持たない。
+    pub(crate) fn forked(&self) -> Signals {
+        Signals { actions: self.actions, thread: Threaded { mask: self.thread.mask, stack: self.thread.stack, ..Threaded::default() }, trampoline: self.trampoline, abort: self.abort, crash: self.crash, spread: None }
+    }
+}
+
 /// 他のスレッドにも及ぶ変更。
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Spread {

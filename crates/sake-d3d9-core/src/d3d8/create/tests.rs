@@ -55,6 +55,13 @@ proptest! {
         let volume = (DEVICE, Number(4096), Number(4), Number(4), Number(0), Flags(0), D3dFormat(A8R8G8B8), D3dPool(0), OUT);
         let refused = Create::<Thing, Volume>::start(queried(&mut world), volume);
         prop_assert!(matches!(refused, Err(Halt::Refused(_))));
+        let deep = (DEVICE, Number(4), Number(4), Number(1), Flags(2), D3dFormat(91), D3dPool(0), OUT);
+        let depth_texture = Create::<Thing, Flat>::start(queried(&mut world), deep);
+        prop_assert!(matches!(depth_texture, Err(Halt::Refused(_))));
+        let sampled = (DEVICE, Number(4), Number(4), Number(1), Flags(0), D3dFormat(91), D3dPool(0), OUT);
+        prop_assert_eq!(judged::<Flat>(&mut world, sampled), (true, [7]));
+        let lone = (DEVICE, Number(4), Number(4), D3dFormat(91), OUT);
+        prop_assert_eq!(judged::<ImageSurface>(&mut world, lone), (false, [0]));
     }
 
     #[test]

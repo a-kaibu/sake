@@ -9,18 +9,20 @@ use crate::d3d8::adapter::Tables;
 use crate::common::queries::Wanted;
 use crate::d3d8::cases::D3d8Case;
 use crate::d3d8::held::Queried;
-use crate::d3d8::image::{POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Shape, USAGE_RENDERTARGET, packing};
+use crate::d3d8::image::{POOL_DEFAULT, POOL_SCRATCH, POOL_SYSTEMMEM, Shape, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, packing};
 use crate::d3d8::texture::{Form, USAGE_DYNAMIC};
 use crate::d3d8::update::Layout;
 
 /// 立体のテクスチャの、測った一辺の限り。
 const VOLUME_EXTENT: u32 = 2049;
+/// D3DUSAGE_RENDERTARGET と D3DUSAGE_DEPTHSTENCIL の両方。
+const DRAWN_DEPTH: u32 = USAGE_RENDERTARGET | USAGE_DEPTHSTENCIL;
 
 /// 使い道と置き場所と形式で作れるか。
 ///
 /// # 契約
-/// - 拒む: 測っていない組なら止まる
-/// - 後: 描く先は DEFAULT だけ、動的は MANAGED と SCRATCH でなく、描く先で動的のものは作れず、立体は描く先にならず、形式は CheckDeviceFormat の受けるもの。A2R10G10B10・A16B16G16R16・L16 と 110 から 116 の形式は、CheckDeviceFormat が受けても DEFAULT だけ。平らな SCRATCH は画素の並びのある形式の全て @test(super::tests::only_a_makeable_thing_is_asked_for)
+/// - 拒む: 測っていない組と、実機の作る深度の使い道の組なら止まる
+/// - 後: 描く先は DEFAULT だけ、動的は MANAGED と SCRATCH でなく、描く先で動的のものは作れず、立体は描く先にならず、形式は CheckDeviceFormat の受けるもの。A2R10G10B10・A16B16G16R16・L16・91・92 と 110 から 116 の形式は、CheckDeviceFormat が受けても DEFAULT だけ。SCRATCH は画素の並びのある形式の全て @test(super::tests::only_a_makeable_thing_is_asked_for) @test(sake::guests d3d8formless::the_default_host_matches_windows)
 fn allowed(tables: &Tables, form: Form) -> Result<bool, Halt> {
     let Shape { format, usage, pool, width, height, depth, .. } = form.shape;
     let unmeasured = || Halt::Refused(D3d8Case::TextureShape.into());
@@ -32,8 +34,11 @@ fn allowed(tables: &Tables, form: Form) -> Result<bool, Halt> {
         (USAGE_RENDERTARGET, POOL_DEFAULT) => form.layout != Layout::Volume,
         _ => false,
     };
-    let flat = form.layout == Layout::Flat;
-    if matches!(format, 35 | 36 | 81 | 110..=116) && (flat || (placed, pool) == (true, POOL_MANAGED)) {
+    if matches!(format, 35 | 36 | 81 | 91 | 92 | 110..=116) {
+        // 実機はこれらを深度の使い道でも作る。その深度の面の振る舞いは測っていない。
+        if pool == POOL_DEFAULT && matches!(usage, USAGE_DEPTHSTENCIL | DRAWN_DEPTH) && form.layout != Layout::Volume {
+            return Err(unmeasured());
+        }
         return Ok(placed && pool == POOL_DEFAULT);
     }
     let known = tables.creatable(Wanted { usage: form.rendered(), resource: form.layout.resource(), format });
@@ -44,8 +49,8 @@ fn allowed(tables: &Tables, form: Form) -> Result<bool, Halt> {
     match (known, pool) {
         (true, _) => Ok(true),
         (false, POOL_DEFAULT..=POOL_SYSTEMMEM) => Ok(false),
-        // 自分のメモリの平らなテクスチャは、アダプタの作れない形式でも、画素の並びがあれば作れる。
-        (false, POOL_SCRATCH) if flat => Ok(packing(format).is_some()),
+        // 自分のメモリのテクスチャは、アダプタの作れない形式でも、画素の並びがあれば作れる (D3D8.CREATE.SCRATCH)。
+        (false, POOL_SCRATCH) => Ok(packing(format).is_some()),
         (false, _) => Err(unmeasured()),
     }
 }

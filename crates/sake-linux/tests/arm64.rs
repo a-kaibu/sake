@@ -19,6 +19,7 @@ mod arm64 {
     use proptest::test_runner::TestRunner;
     use sake_core::host::Clock as _;
     use sake_host_fake::{Behavior, FakeHost};
+    use kome::Duration;
     use sake_linux::disk::{Executable, home};
     use sake_linux::end::End;
     use sake_linux::input::Whole;
@@ -92,7 +93,8 @@ mod arm64 {
         let environment = ENVIRONMENT.map(|(name, value)| owned(&format!("{name}={value}")));
         let environment = environment.each_ref().map(CString::as_c_str);
         let contents = Contents { path: words[0], arguments: &words, environment: &environment, identity };
-        let mut host = FakeHost::new(Behavior::default());
+        // (命令の時間を進める。本物の機械では、起動からの時間は 0 にならない)
+        let mut host = FakeHost::new(Behavior { step_cost: Duration::from_nanos(10), ..Behavior::default() });
         let mut disk = home(identity, host.wall(), Executable { name: contents.path, contents: case.exe }).unwrap();
         let outcome = run(&mut host, &mut Whole(&case.input), &mut disk, Arm64::new(executor), contents, Options { step_limit: STEPS, ..Options::default() });
         (outcome.end, outcome.steps, host.stdout().to_vec(), host.stderr().to_vec())
@@ -162,6 +164,9 @@ mod arm64 {
         }
         for scene in ["calls", "rewritten", "requests", "writes", "stepped", "interrupted", "events"] {
             cases.push(case("ptracearm", guests::PTRACE, &[scene], b""));
+        }
+        for scene in ["queries", "errors", "data", "traps", "pointer", "killing", "strict", "threads", "unprivileged", "executing", "traced", "suspended"] {
+            cases.push(case("seccomp", guests::SECCOMP, &[scene], b""));
         }
         let mut runner = TestRunner::deterministic();
         for at in 0..60 {

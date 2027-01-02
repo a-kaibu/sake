@@ -80,7 +80,7 @@ impl Tree {
 
     /// `..` の指すディレクトリ。
     pub(crate) fn parent(&self, id: NodeId) -> Answer<NodeId> {
-        Ok(self.directory(id)?.parent)
+        Ok(self.own_directory(id)?.parent)
     }
 
     /// 根からディレクトリ `id` までの名前。大文字と小文字を区別しない所でも、書かれた綴り。
@@ -94,9 +94,8 @@ impl Tree {
         // (根の下なら根からの名前、外なら本当の根からの名前)
         let root = self.root();
         while at != root && at != Tree::ROOT {
-            let directory = self.directory(at)?;
-            let parent = directory.parent;
-            let name = self.directory(parent)?.name_of(at).or(directory.lost.as_ref().filter(|_| lost));
+            let parent = self.parent(at)?;
+            let name = self.directory(parent)?.name_of(at).or(self.directory(at)?.lost.as_ref().filter(|_| lost));
             names.push(name.ok_or(Failure::Refused(Refusal::NoEntry))?);
             at = parent;
         }

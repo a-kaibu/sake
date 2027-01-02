@@ -68,6 +68,8 @@ pub enum Operation {
         descriptor: i32,
         /// 待つこと (`POLL*`)。
         events: u16,
+        /// 起こされるたびに答える (`IORING_POLL_ADD_MULTI`)。
+        repeating: bool,
     },
     /// 待つのを取り消すか付け直す。
     PollRemove {
@@ -95,6 +97,8 @@ pub enum Operation {
     },
     /// accept4。
     Accept {
+        /// 接続のたびに答えを置いて待ち続ける (`IORING_ACCEPT_MULTISHOT`)。
+        repeating: bool,
         /// 待ち受ける記述子。
         descriptor: i32,
         /// 相手の番地を書く番地。

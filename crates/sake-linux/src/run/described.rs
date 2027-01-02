@@ -40,6 +40,28 @@ impl<M: Machine> Processes<M> {
         Some((entry.view(&task.process, threads), entry.activity()))
     }
 
+    /// 番号 `number` がプロセスでない (長でないスレッドの) 番号なら、そのスレッドの様子。
+    pub(super) fn lesser<'a>(&'a self, task: &'a Task<M::Cpu>, number: u32) -> Option<(View<'a, M::Cpu>, Activity)> {
+        let own = task.process.number();
+        if number == own || self.tasks.get(number).is_some() {
+            return None;
+        }
+        let threads = self.tasks.population(own).saturating_add(1);
+        if number == task.thread {
+            return Some((task.view(threads), Activity::Running));
+        }
+        if let Some(entry) = self.tasks.sibling(own, number) {
+            return Some((entry.view(&task.process, threads), entry.activity()));
+        }
+        let (state, entry) = self.tasks.thread(number)?;
+        Some((entry.view(state, self.tasks.population(state.number())), entry.activity()))
+    }
+
+    /// 番号 `number` の属するプロセス。居なければ `number`。
+    pub(super) fn process_behind(&self, task: &Task<M::Cpu>, number: u32) -> u32 {
+        self.owner(task, number).absent(Absent::NotFound, number)
+    }
+
     /// プロセス `process` の `/proc/<番号>/maps` の内容。居なければ `None`。
     pub(super) fn maps<S: Store>(&self, memories: &Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &Disk<S>, process: u32) -> Result<Option<Vec<u8>>, End> {
         let space = if process == task.process.number() {
@@ -62,8 +84,10 @@ impl<M: Machine> Processes<M> {
 
     /// プロセス `process` の `/proc/<番号>/comm` の内容。居なければ `None`。
     pub(super) fn name(&self, task: &Task<M::Cpu>, process: u32) -> Option<Vec<u8>> {
-        let name = if process == task.process.number() {
-            match (self.leading(task), task.process.departed) {
+        let name = if let Some((view, _)) = self.lesser(task, process) {
+            view.own.name()
+        } else if process == task.process.number() {
+            match (self.leading(task), &task.process.departed) {
                 (Some((view, _)), _) => view.own.name(),
                 (None, Some(departed)) => departed.name(),
                 (None, None) => task.own.name(),
@@ -71,7 +95,7 @@ impl<M: Machine> Processes<M> {
         } else {
             match self.tasks.get(process)? {
                 Slot::Zombie(zombie) => zombie.own.name(),
-                Slot::Live(live) if let Some(departed) = live.state.departed => departed.name(),
+                Slot::Live(live) if let Some(departed) = &live.state.departed => departed.name(),
                 Slot::Live(_) | Slot::Lent(_) => self.tasks.thread(self.tasks.leader(process)?)?.1.strand.own.name(),
             }
         };

@@ -193,6 +193,8 @@ pub struct Effect {
     pub declared: Option<u32>,
     /// パラメーターブロック (作った順)。
     pub parameter_blocks: Vec<operation::block::Block>,
+    /// 状態マネージャー (0 は無い)。
+    pub manager: u32,
     /// 呼ぶもの (次に呼ぶ順の逆)。
     pub script: Vec<operation::script::Item>,
 }

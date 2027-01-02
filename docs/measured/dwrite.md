@@ -255,3 +255,25 @@ guest/dwgdilay.golden で測った。MS ゴシックと MS P ゴシック。
 - 日本語版の設定では、日本語版 Windows で測った表 (guest/dwgdiname.ja-golden) を引く。lfFaceName は日本語の名前がある家族ではその名前になる。
 - CreateFontFaceFromHdc は DC に選んだ GDI の書体の実体を渡す (guest/dwhdc.golden)。太字の模倣は lfWeight 600 以上 (550 はそのまま)、斜体の模倣は lfItalic で、家族に本物の書体があればそれを選ぶ。NULL の DC は E_INVALIDARG、DC でないハンドルは E_FAIL、ビットマップの書体は DWRITE_E_FILEFORMAT。書体を引いた呼び出しは最後のエラーを 0 にする。
 - IDWriteGdiInterop1 の CreateFontFromLOGFONT は NULL の集まりをシステムの集まりとして同じように引く。GetFontSignature は書体の OS/2 の表の ulUnicodeRange1〜4 と ulCodePageRange1・2 を書き、模倣の有無で変わらない。NULL の引数は 24 バイトを 0 にして E_INVALIDARG (guest/dwgdi1.golden)。
+
+## 新しい版のインターフェイス (guest/dwnewer)
+
+- 新しい版の呼び出し (Collection1・2 の GetFontFamily、Family1 と FontList1 の GetFont、Font3 の CreateFontFace) は、古い版と同じオブジェクトと結果 (並びの外は E_FAIL) を返す。Font3::CreateFontFace は CreateFontFace と同じ実体。
+- DWRITE_FONT_METRICS1 の 10 語の後は、head の箱 (左・上・右・下)、OS/2 の下付きと上付きの位置と大きさ (下付きの縦は ySubscriptYOffset の符号を返す)、活字の寸法を持つか (fsSelection の bit 7)。斜体の模倣は、箱の左は下端の高さ、右は上端の高さ、添字の横は添字の縦の 87/256 (切り下げ) だけずらす。太字の模倣は変えない。
+- 模倣した実体の書体の名前は、書体の名前と同じ作り (en-us だけの "Bold" や "Oblique")。家族の名前は模倣の前と同じ。
+- IsMonospacedFont は post の isFixedPitch と PANOSE の字幅の型が同じことを言う書体だけを測った (機械の全ての面で同じ)。
+
+## IDWriteFontFace1 の送り幅と字詰め (guest/dwadvance)
+
+- GetKerningPairAdjustments と HasKerningPairs は、GPOS の kern の特徴でなく kern の表を読む (Segoe UI の組は GPOS と違う値、kern の表の無い Yu Gothic UI は詰める組を持たない)。レイアウトの詰め幅 (guest/dwkern) とは別。
+- GetDesignGlyphAdvances と GetKerningPairAdjustments は、数が 0 なら何もせず S_OK。番号の並びが NULL なら書き出し先を 0 にして E_INVALIDARG。
+- 太字の模倣は、輪郭の無い字 (空白など) の送りと箱を広げない。
+- 斜体の模倣を縦に寝かせて組むと (isSideways)、箱の横はそのままで、上端は左端の位置の 87/256、下端は右端の位置の 87/256 (どちらも切り捨て) だけ下がり、原点は送りの 87/512 下がる。
+- vmtx の無い書体 (Segoe UI・Verdana) の縦の送りは OS/2 の sTypoAscender − sTypoDescender、原点は sTypoAscender。
+- 送りと寸法の呼び出しの最後のエラーは Windows の書体の読み込みの順で変わるので、ゲストは比べない。
+
+## IDWriteFactory::CreateFontFace (guest/dwfiles)
+
+- 模倣が 3 より大きい、ファイルの数が 1 でない、種類が BITMAP か 8 以上、番号がファイルに無いと E_INVALIDARG。集まりでないファイルに COLLECTION、集まりに CFF か TRUETYPE を頼むと DWRITE_E_FILEFORMAT。実体の種類は頼んだもの (UNKNOWN はファイルのもの)。
+- 工場が作る実体は、書体から引く実体とは別に分け合う。同じ引数なら生きている間は同じポインタ。実体は渡されたファイルのオブジェクトと工場の参照を一つずつ持ち、GetFiles はそのファイルを返す。
+- 太字の模倣は太さ 700、斜体の模倣は傾き OBLIQUE (1) を答える。太い書体に太字の模倣を頼んでも模倣は 1 のまま。

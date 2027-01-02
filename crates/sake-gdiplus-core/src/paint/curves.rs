@@ -29,7 +29,7 @@ pub struct Curve {
 impl Curve {
     /// 道全体を一つの形として引く。
     pub(super) fn run(&self, state: &mut State<'_>) -> Result<Drawn, Halt> {
-        let Stroking { smoothing, color, nib, world, dots, canvas } = match stroking(state, (self.graphics, self.pen), true)? {
+        let Stroking { smoothing, color, nib, world, dots, canvas, .. } = match stroking(state, (self.graphics, self.pen), true)? {
             Ok(found) => found,
             Err(status) => return Ok(Drawn::Done(status)),
         };

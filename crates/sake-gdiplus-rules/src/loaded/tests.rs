@@ -1,3 +1,4 @@
+use crate::loaded::RawFormat;
 use proptest::prelude::*;
 
 use super::Resolution;
@@ -58,6 +59,13 @@ proptest! {
         prop_assert!(close);
         let tiny = Resolution::of_dots([sake_vector::real::Real::of(0.5); 2]);
         prop_assert_eq!(tiny.drawn_size(pixels), None);
+    }
+
+    #[test]
+    fn each_raw_format_has_its_own_guid(first in 0_usize..5, second in 0_usize..5) {
+        let all = [RawFormat::Memory, RawFormat::Bmp, RawFormat::Jpeg, RawFormat::Png, RawFormat::Gif];
+        let pair = all.get(first).zip(all.get(second));
+        prop_assert!(pair.is_some_and(|(a, b)| (a.guid() == b.guid()) == (first == second)));
     }
 
     #[test]

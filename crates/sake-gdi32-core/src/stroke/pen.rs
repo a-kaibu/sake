@@ -68,7 +68,7 @@ pub fn pen_draw(canvas: &mut dyn Canvas, dc: Hgdi, target: &Target) -> Result<Pe
     };
     let color = raw(canvas, target, pen.color)?;
     let map = target.dc.place().map();
-    let tip = mapped_tip(map, Pen { style: pen.style, width: pen.width, ext: pen.ext });
+    let tip = line_tip(map, Pen { style: pen.style, width: pen.width, ext: pen.ext });
     // 装置の太さが 1 画素になる CreatePen の実線のペンは、太らせた形でなく画素の線を引く (guest/scaledraw.golden)。
     if !pen.ext && tip == Some(Tip::Width(1)) && matches!(style_kind(pen.style), 0 | 6) {
         return Ok(PenDraw { color, style: pen.style, width: 1, ext: false, user: pen.user, magnified: false, tip: None });
@@ -89,6 +89,17 @@ pub struct Pen {
     pub width: u32,
     /// ExtCreatePen で作ったか。
     pub ext: bool,
+}
+
+/// 線を引くときのペン `pen` の装置の先。太さ 1 の CreatePen は、横を 3/2 倍以上に伸ばさない写像では縦の伸びに依らず画素の線
+/// (kikizake の xform の記録)。WidenPath はこの場合も装置の先 ([`mapped_tip`]) で太らせる (guest/scaledraw.golden)。
+///
+/// # 契約
+/// - 後: 横を伸ばさない写像の太さ 1 の CreatePen は `None`、他は [`mapped_tip`] @test(a_one_wide_pen_stays_cosmetic_unless_stretched_across)
+#[must_use]
+pub fn line_tip(map: &Mapping, pen: Pen) -> Option<Tip> {
+    let thin = !pen.ext && pen.width == 1 && !map.stretches_across();
+    mapped_tip(map, pen).filter(|_| !thin)
 }
 
 /// 伸縮する写像の下の太いペン `pen` の装置の先。平行移動だけの写像と、測っていないペンや写像なら `None`。

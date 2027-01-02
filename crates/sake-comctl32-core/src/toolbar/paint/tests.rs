@@ -35,3 +35,19 @@ proptest::proptest! {
         }
     }
 }
+
+proptest::proptest! {
+    /// Windows の画像の帯は、上のフォルダーへの画像だけを自前の絵で描き、有効なら色で、無効なら影の色にする。
+    #[test]
+    fn a_windows_strip_draws_own_art(bitmap in -1i32..12, strip in proptest::sample::select(vec![0u32, 4]), enabled in proptest::bool::ANY, version6 in proptest::bool::ANY) {
+        let button = Button { bitmap, command: 100, state: if enabled { 4 } else { 0 }, style: 0, data: 0, label: None };
+        let bar = Toolbar { buttons: vec![button], system: Some(strip), version6, ..Toolbar::default() };
+        let drawn = bar.paint(0x5000_8945, Size { width: 24, height: 22 }, Ground::Parent);
+        proptest::prop_assert_eq!(drawn.is_some(), (strip, bitmap) == (4, 8));
+        if let Some(drawn) = drawn {
+            proptest::prop_assert!(!drawn.is_empty());
+            let own = drawn.iter().filter(|draw| matches!(draw, Draw::Own(..))).count();
+            proptest::prop_assert_eq!(own, if enabled { drawn.len() } else { 0 });
+        }
+    }
+}

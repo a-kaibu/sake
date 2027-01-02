@@ -262,6 +262,7 @@ impl GdiLine {
 }
 
 mod axis;
+mod slant;
 pub(crate) use axis::snapped;
 #[cfg(kani)]
 mod proofs;

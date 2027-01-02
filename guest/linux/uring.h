@@ -281,7 +281,10 @@ static void ring_put(struct ring_view *ring, const struct ring_request *asked) {
     entry[1] = (u32)asked->fd;
     entry[2] = (u32)asked->offset;
     entry[3] = (u32)asked->offset_high;
-    entry[4] = (u32)asked->address;
+    // 64 ビットの CPU では、番地の上の半分が次の語に入る。
+    unsigned long long address = asked->address;
+    entry[4] = (u32)address;
+    entry[5] = (u32)(address >> 32);
     entry[6] = asked->length;
     entry[7] = asked->operation_flags;
     entry[10] = asked->buffer_index;

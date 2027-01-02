@@ -6,6 +6,37 @@ use super::{Libc, Spawned, streams};
 use crate::calls::Messaging;
 
 impl Libc {
+    /// `fork` した子の状態。親子の帳簿は空。
+    pub(crate) fn forked(&self) -> Libc {
+        Libc {
+            heap: self.heap.clone(),
+            held: self.held.clone(),
+            standard: self.standard.clone(),
+            made: self.made,
+            streams: self.streams,
+            opened: self.opened.clone(),
+            input: self.input,
+            handlers: self.handlers.clone(),
+            local: self.local.clone(),
+            loaded: self.loaded.clone(),
+            listings: self.listings.clone(),
+            threads: self.threads.clone(),
+            executable: self.executable.clone(),
+            semaphores: self.semaphores.clone(),
+            keys: self.keys.clone(),
+            locale: self.locale,
+            localized: self.localized,
+            random: self.random,
+            described: self.described,
+            logged: self.logged,
+            zone: self.zone,
+            parent: self.parent,
+            template: self.template,
+            kin: self.kin.forked(),
+            messaging: self.messaging.clone(),
+        }
+    }
+
     /// Objective-C のランタイムの状態。
     pub(crate) const fn messaging(&self) -> Option<&Messaging> {
         self.messaging.as_ref()
@@ -36,6 +67,10 @@ pub(super) enum Done {
     Trap,
     /// スレッドを作る。
     Spawn(Spawned),
+    /// 子のプロセスを作る ([`super::Libc::kin`] の頼み)。
+    Launch,
+    /// 今のプロセスを写す (`fork`)。
+    Fork,
     /// 待つスレッドが終わっていない。
     Blocked,
     /// 起こされるか、この時刻 (起動からのナノ秒) になるまで待つ。

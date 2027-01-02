@@ -42,6 +42,8 @@ pub(crate) enum Body {
 pub(crate) enum Magic {
     /// 今のプロセスの番号 (`/proc/self`)。
     Current,
+    /// 今のスレッドのディレクトリ (`/proc/thread-self`)。
+    CurrentThread,
     /// プロセスの動かしているプログラム (`/proc/<番号>/exe`)。名前を通らずに、ファイルそのものを指す。
     Program(Process),
     /// プロセスの今のディレクトリ (`/proc/<番号>/cwd`)。名前を通らずに、ディレクトリそのものを指す。
@@ -83,6 +85,10 @@ pub(crate) enum Origin {
     Shared,
     /// プロセスの記述子のディレクトリ (`/proc/<番号>/fd`)。在る記述子の番号だけがある。
     Descriptors(Process),
+    /// プロセスのスレッドのディレクトリ (`/proc/<番号>/task`)。在るスレッドの番号だけがある。
+    Threads,
+    /// 一つのスレッドのディレクトリ (`/proc/<番号>/task/<番号>`)。
+    Thread,
     /// プロセスの名前空間のディレクトリ (`/proc/<番号>/ns`)。並ぶ名前の他は無い。
     NamespaceLinks,
     /// 名前空間そのものを置く所 (nsfs)。

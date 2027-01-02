@@ -4,6 +4,7 @@
 pub(crate) mod codecs;
 pub(crate) mod file;
 pub(crate) mod load;
+pub(crate) mod save;
 pub(super) mod lock;
 pub(super) mod pixel;
 pub(super) mod resource;
@@ -17,7 +18,7 @@ use crate::Gdiplus;
 
 use sake::win::step::Guest;
 use sake_gdiplus_core::image::rotate;
-use sake_gdiplus_core::image::{calls, create, pixel as image_pixel};
+use sake_gdiplus_core::image::{area, calls, create, pixel as image_pixel, raw};
 
 
 /// 絵の関数が借りる状態。
@@ -30,8 +31,10 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
 }
 
 /// 絵の関数。
-pub static APIS: [Api; 16] = [
+pub static APIS: [Api; 19] = [
     api!(Gdiplus, "GdipBitmapSetResolution", narrow pure(view) calls::set_resolution),
+    api!(Gdiplus, "GdipCloneBitmapArea", narrow step(view) area::CloneArea),
+    api!(Gdiplus, "GdipCloneBitmapAreaI", narrow step(view) area::CloneAreaI),
     api!(Gdiplus, "GdipCloneImage", narrow pure(view) calls::clone_image),
     api!(Gdiplus, "GdipCreateBitmapFromScan0", narrow step(view) create::Create),
     api!(Gdiplus, "GdipDisposeImage", narrow step(view) create::Dispose),
@@ -39,6 +42,7 @@ pub static APIS: [Api; 16] = [
     api!(Gdiplus, "GdipGetImageFlags", narrow pure(view) calls::get_image_flags),
     api!(Gdiplus, "GdipGetImageHeight", narrow pure(view) calls::get_image_height),
     api!(Gdiplus, "GdipGetImageHorizontalResolution", narrow pure(view) calls::get_horizontal_resolution),
+    api!(Gdiplus, "GdipGetImageRawFormat", narrow pure(view) raw::get_raw_format),
     api!(Gdiplus, "GdipGetImagePalette", narrow pure(view) calls::get_image_palette),
     api!(Gdiplus, "GdipGetImagePaletteSize", narrow pure(view) calls::get_image_palette_size),
     api!(Gdiplus, "GdipGetImagePixelFormat", narrow pure(view) calls::get_image_pixel_format),

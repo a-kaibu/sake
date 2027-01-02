@@ -50,13 +50,14 @@ pub(super) fn steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>
     let size = if unicode { wide_bytes(ROOM).ok_or(unsupported(API, User32Case::ListItemForm))? } else { ROOM };
     let mut steps = Vec::new();
     for (&Cell { item, column }, missing) in cells.iter().zip(missing) {
+        // 問う知らせの答えは次の段が受け取るので、像は問う前に描く。
+        steps.extend(picture(ctx, hwnd, Cell { item, column }, shown)?);
         let lent = if missing { ctx.heap_alloc_zeroed(size)?.ok_or(unsupported(API, User32Case::ListItemForm))? } else { 0 };
         if missing {
             let ask = Ask { item, subitem: column, buffer: lent, room: ROOM, text: true, image: 0, number: NO_IMAGE };
             let lparam = Param::ListAsk { list: hwnd, ask };
             steps.push(Step::Send(Send { hwnd: parent, message: WM_NOTIFY, wparam: Param::Value(id), lparam, check: Check::ListText(0, true) }));
         }
-        steps.extend(picture(ctx, hwnd, Cell { item, column }, shown)?);
         steps.push(then(hwnd, Act::Cell { item, column, lent }));
     }
     Ok(steps)

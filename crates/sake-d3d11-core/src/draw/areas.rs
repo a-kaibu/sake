@@ -123,20 +123,28 @@ pub struct Faces {
     pub scissored: bool,
     /// 深さの偏りの整数・上限・傾き。刻みは深さの面で決まる。
     pub bias: Bias,
+    /// 面を塗るか、辺の線だけを描くか。
+    pub fill: FillMode,
 }
 
 /// 塗り方の状態の語と深さの面の形 (深さが無ければ単精度) から、面の扱い。
 ///
 /// # 契約
-/// - 拒む: 線だけの塗り方・滑らかな線・保守的な塗り方・標本の数を強いる塗り方なら `None`
+/// - 拒む: 滑らかな線・保守的な塗り方・標本の数を強いる塗り方・深さの偏りのある線だけの塗り方なら `None`
 /// - 後: 状態が無ければ、時計回りを表として裏を消し、手前と奥の外を切る。多重標本の印 (語 8) は、標本が一つの描く先では線の描き方だけを変えるので見ない @test(sake::guests d3d11draw::the_default_host_matches_windows)
 #[must_use]
 pub fn faces(words: Option<&[u32]>, depths: Depths) -> Option<Faces> {
     let words = words.absent(Absent::Unset, &[3, 3, 0, 0, 0, 0, 1, 0, 0, 0, 0]);
     let at = |at: usize| word(words, at);
-    if words.len() > 11 || at(10) != 0 || at(0) != 3 || at(9) != 0 {
+    if words.len() > 11 || at(10) != 0 || at(9) != 0 {
         return None;
     }
+    // D3D11_FILL_WIREFRAME と D3D11_FILL_SOLID。線に偏りを足す答えは確かめていない。
+    let fill = match at(0) {
+        2 => FillMode::Edges,
+        3 => FillMode::Solid,
+        _ => return None,
+    };
     let counter = at(2) != 0;
     let cull = match (at(1), counter) {
         (1, _) => Cull::None,
@@ -148,7 +156,25 @@ pub fn faces(words: Option<&[u32]>, depths: Depths) -> Option<Faces> {
         Depths::Short => Step::Coarse,
         Depths::Single | Depths::Plain => Step::Floating,
     } };
-    Some(Faces { cull, counter, clips: at(6) != 0, scissored: at(7) != 0, bias })
+    if fill == FillMode::Edges && (bias.units != 0 || bias.slope != 0.0) {
+        return None;
+    }
+    Some(Faces { cull, counter, clips: at(6) != 0, scissored: at(7) != 0, bias, fill })
+}
+
+/// 組んだ図形 `assembly` を、面の扱い `faces` で描く形。
+///
+/// # 契約
+/// - 拒む: 深さの偏りのある線と点は `None` (答えを確かめていない)
+/// - 後: 三角形は状態の塗り方、線と点はそのまま @test(a_raster_state_becomes_faces)
+#[must_use]
+pub fn shape(assembly: Assembly, faces: &Faces) -> Option<Shape> {
+    let flat = faces.bias.units == 0 && faces.bias.slope == 0.0;
+    match assembly {
+        Assembly::Triangles => Some(Shape::Triangles(faces.fill)),
+        Assembly::Lines => flat.then_some(Shape::Lines),
+        Assembly::Points => flat.then_some(Shape::Points),
+    }
 }
 
 /// 標本の命令に合わないもの。

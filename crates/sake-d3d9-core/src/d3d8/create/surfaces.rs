@@ -14,6 +14,8 @@ use crate::d3d8::image::{D16_LOCKABLE, POOL_DEFAULT, POOL_SYSTEMMEM, Shape, USAG
 
 /// D3DRTYPE_SURFACE。
 const SURFACE: u32 = 1;
+/// D3DFMT の AYUV。
+const AYUV: u32 = 0x5655_5941;
 
 /// 使い道が `shape.usage` の面を、標本の数 `shape.samples` で作れるか。
 ///
@@ -22,6 +24,12 @@ const SURFACE: u32 = 1;
 /// - 後: 大きさが 0 でなく、CheckDeviceFormat と CheckDeviceMultiSampleType が受ければ真。描く先の標本の数 2 はどの描ける形式でも受ける @test(super::tests::only_a_makeable_thing_is_asked_for)
 fn plain_creatable(tables: &Tables, shape: Shape) -> Result<bool, Halt> {
     let unmeasured = || Halt::Refused(D3d8Case::SurfaceShape.into());
+    if shape.format == AYUV && shape.usage == USAGE_RENDERTARGET {
+        return Ok(false);
+    }
+    if matches!(shape.format, 91 | 92 | AYUV) {
+        return Err(unmeasured());
+    }
     let known = tables.creatable(Wanted { usage: shape.usage, resource: SURFACE, format: shape.format }).ok_or_else(unmeasured)?;
     if !known || shape.width == 0 || shape.height == 0 {
         return Ok(false);
@@ -39,7 +47,8 @@ impl Requested for ImageSurface {
     type Args = (ComObject, Number, Number, D3dFormat, Va);
 
     fn judge<K>(_: &Queried<'_, K>, (this, width, height, format, out): Self::Args) -> Result<(ComObject, Va, Verdict), Halt> {
-        let fits = packing(format.0).is_some_and(|packing| width.0.is_multiple_of(packing.side) && height.0.is_multiple_of(packing.side));
+        // 91 と 92 はテクスチャには作れて、独りの面には作れない (D3D8.CREATE.SCRATCH)。
+        let fits = !matches!(format.0, 91 | 92) && packing(format.0).is_some_and(|packing| width.0.is_multiple_of(packing.side) && height.0.is_multiple_of(packing.side));
         let verdict = if fits && width.0 != 0 && height.0 != 0 {
             let shape = Shape { format: format.0, usage: 0, pool: POOL_SYSTEMMEM, samples: 0, width: width.0, height: height.0, depth: 1 };
             Verdict::Make(Made::Surface { shape, storage: Storage::Guest })

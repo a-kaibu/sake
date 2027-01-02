@@ -6,6 +6,7 @@ use sake_files::{Access, Whence};
 use sake_guestmem::region::Region;
 use sake_linux_core::uring::{Buffer, Completion, Direction, Offset, Operation, Schedule, TransferFlags};
 
+use super::polling::Awaiting;
 use super::chain::Tag;
 
 use crate::calls::{Failure, Service};
@@ -66,7 +67,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Operation::Transfer { descriptor, .. } | Operation::Message { descriptor, .. } | Operation::Accept { descriptor, .. } | Operation::Connect { descriptor, .. } | Operation::Shutdown { descriptor, .. } => return self.ring_attempt(number, operation, descriptor, tag),
             Operation::Sync { descriptor, ranged } => self.ring_sync(descriptor, ranged),
             Operation::Close { descriptor } => self.ring_close(descriptor),
-            Operation::Poll { descriptor, events } => return self.ring_poll(number, descriptor, events, tag),
+            Operation::Poll { descriptor, events, repeating } => return self.ring_poll(number, Awaiting { descriptor, events, repeating }, tag),
             Operation::PollRemove { target, update } => return self.ring_poll_remove(number, target, update),
             Operation::Cancel(criteria) => return self.ring_cancel(number, criteria),
             Operation::Timeout(request) => {

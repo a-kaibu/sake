@@ -35,7 +35,7 @@ impl<S: Store> Files<S> {
             Target::Socket(id) if self.table.mail().holds(id) => Ok(self.table.mail().ready(id)?),
             Target::Socket(id) if self.table.pairs().holds(id) => Ok(self.table.pairs().ready(id)?),
             Target::Route(id) => Ok(Ready { read: self.table.datagrams().front(id).is_some(), write: true, ended: false, unread: false, banded: true, shut: false, urgent: false }),
-            Target::Counter(id) => Ok(self.table.counter_state(id)?.ready()),
+            Target::Counter(id) => Ok(self.table.counter_state(id)?.ready(self.table.pending_signals)),
             Target::Notifier(id) => self.table.notifier_ready(id),
             Target::Process(id) => self.table.watched_ready(id),
             Target::Inet(id) if self.table.internet_kind(id)? == SocketKind::Datagram => {
@@ -110,6 +110,20 @@ impl<S: Store> Files<S> {
             self.close(to)?;
         }
         self.table.share(fd, to, false)
+    }
+
+    /// `keep` の番号の他の、開いている記述子を全て閉じる。
+    ///
+    /// # 契約
+    /// - 後: 残るのは `keep` の番号だけ @test(keeping_only_closes_the_rest)
+    /// - 失敗: 変えうる self.store, self.table, self.tree — 置き場所の失敗か、内部の食い違いのときだけ
+    pub fn keep_only(&mut self, keep: impl Fn(i32) -> bool) -> Answer<()> {
+        for fd in self.table.numbers() {
+            if !keep(fd) {
+                self.close(fd)?;
+            }
+        }
+        Ok(())
     }
 
     /// `exec` で閉じるか。
@@ -265,3 +279,6 @@ impl<S: Store> Files<S> {
         self.table.pipe(self.tree.now())
     }
 }
+
+#[cfg(test)]
+mod tests;
