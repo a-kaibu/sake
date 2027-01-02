@@ -7,7 +7,7 @@
 //! 932 の ASCII でない文字の主の重みの表 (`sortkey932_table.rs`) は guest/sortkey932.txt (808 の日本語の Windows) から作る。
 //!
 //! 文字の種類と大文字・小文字の写しの表 (`ctype_table.rs`、build/ctype.rs) は guest/ctype.golden と guest/casemap.golden、地域の名前と
-//! 値の表 (build/localenames.rs) は guest/localesex.golden など、地域の番号の表と 8.3 の名前の OEM の大文字の表 (build/localeids.rs) は
+//! 値の表 (build/localenames.rs) は guest/localesex.golden・guest/sysq.golden など、地域の番号の表と 8.3 の名前の OEM の大文字の表 (build/localeids.rs) は
 //! guest/localetab.golden などから作る。
 
 #[path = "build/bestfit.rs"]
@@ -31,6 +31,7 @@ use sake_tablegen::{Done, emit, pair};
 fn locale_tables(guest: &Path, out: &Path) -> Done {
     emit(out, &guest.join("localesex.golden"), "locale_names_table.rs", localenames::generate)?;
     emit(out, &guest.join("localealt.golden"), "locale_alternates_table.rs", localenames::alternates)?;
+    emit(out, &guest.join("sysq.golden"), "locale_neutrals_table.rs", localenames::neutrals)?;
     emit(out, &guest.join("localedef.golden"), "locale_defaults_table.rs", localenames::defaults)?;
     emit(out, &guest.join("localetab.golden"), "locale_ids_table.rs", localeids::generate)?;
     emit(out, &guest.join("localeids.golden"), "oem_upper_table.rs", localeids::oem_upper)?;

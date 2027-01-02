@@ -10,6 +10,7 @@ pub mod formats;
 pub mod installed;
 pub mod names;
 pub mod preferred;
+pub mod resolve;
 
 use sake_ordered::BTreeSet;
 use sake_save::Save;

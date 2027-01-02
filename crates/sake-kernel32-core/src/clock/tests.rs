@@ -33,3 +33,19 @@ proptest! {
         prop_assert_eq!(from_fields(&fields), Some(ticks.saturating_sub(ticks % 10_000)));
     }
 }
+
+proptest! {
+    /// 経過時間は 100 ナノ秒の単位で書く。NULL の出力先は ERROR_INVALID_PARAMETER。
+    #[test]
+    fn the_unbiased_time_counts_tenths(millis in 0_u64..1_u64 << 40, null in any::<bool>()) {
+        let mut memory = crate::testing::Bytes::default();
+        let out = sake_winapi::guest::Va::new(if null { 0 } else { 0x1000 });
+        let state = super::calls::Unbiased { millis, guest: sake_winapi::guest::Guest::sole(&mut memory) };
+        let answer = super::calls::query_unbiased_interrupt_time(state, (out,))?;
+        prop_assert_eq!(answer.value, u32::from(!null));
+        if !null {
+            let read = sake_winapi::guest::Guest::sole(&mut memory).read::<8>(out).map(u64::from_le_bytes)?;
+            prop_assert_eq!(read, millis.saturating_mul(10_000));
+        }
+    }
+}

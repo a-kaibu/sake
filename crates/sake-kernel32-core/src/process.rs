@@ -3,6 +3,7 @@
 pub mod choices;
 pub mod info;
 pub mod restart;
+pub mod shutdown;
 pub mod toolhelp;
 pub mod working;
 pub mod wow64;

@@ -18,13 +18,13 @@ pub use sake_kernel32_core::ticks::performance_count;
 use sake_kernel32_core::clock::calls::{
     Clocked, Counting, Wall, compare_file_time, file_time_to_local_file_time, file_time_to_system_time, get_local_time,
     get_system_time, get_system_time_as_file_time, get_tick_count, get_tick_count64, get_time_zone_information, local_file_time_to_file_time,
-    query_performance_counter, query_performance_frequency,
+    query_performance_counter, query_performance_frequency, Unbiased, query_unbiased_interrupt_time,
 };
 
 use crate::memory_of as memory;
 
 /// 時計の関数。
-pub static APIS: [Api; 12] = [
+pub static APIS: [Api; 13] = [
     api!(Kernel32, "GetSystemTimeAsFileTime", pure(clocked) get_system_time_as_file_time),
     api!(Kernel32, "GetSystemTime", pure(clocked) get_system_time),
     api!(Kernel32, "GetLocalTime", pure(clocked) get_local_time),
@@ -35,6 +35,7 @@ pub static APIS: [Api; 12] = [
     api!(Kernel32, "CompareFileTime", pure(memory) compare_file_time),
     api!(Kernel32, "GetTickCount", wide pure(uptime) get_tick_count),
     api!(Kernel32, "GetTickCount64", pure(uptime) get_tick_count64),
+    api!(Kernel32, "QueryUnbiasedInterruptTime", narrow pure(unbiased) query_unbiased_interrupt_time),
     api!(Kernel32, "QueryPerformanceFrequency", pure(memory) query_performance_frequency),
     api!(Kernel32, "QueryPerformanceCounter", pure(counting) query_performance_counter),
 ];
@@ -66,4 +67,10 @@ fn counting<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> Counting<'a> {
 pub fn today(env: &mut Env<'_>) -> (u64, u64, u64) {
     let wall = env.host.wall();
     sake_kernel32_core::clock::today(wall.utc, wall.bias)
+}
+
+/// 止まっていた時間を除く経過時間の関数の借りる状態。
+fn unbiased<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> Unbiased<'a> {
+    let millis = uptime(ctx).millis();
+    Unbiased { millis, guest: memory(ctx) }
 }

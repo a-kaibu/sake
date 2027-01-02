@@ -4,12 +4,14 @@ use sake::win::api::{Api, Widths, api};
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::{Kernel32, needs};
 use sake::win::step::Guest;
+use sake_kernel32_core::processor::xstate::get_enabled_xstate_features;
 use sake_kernel32_core::processor::calls::{
     Processors, USER_LIMIT, current_processor_number_ex, get_logical_processor_information, get_logical_processor_information_ex, get_native_system_info, get_system_info, highest_node_number, is_processor_feature_present, is_wow64_process, is_wow64_process2, large_page_minimum, node_processor_mask, node_processor_mask_ex, processor_group_count, processors_in_group, zero_without_changes,
 };
 
 /// 処理器の関数。
-pub static APIS: [Api; 18] = [
+pub static APIS: [Api; 19] = [
+    api!(Kernel32, "GetEnabledXStateFeatures", narrow pure(nothing) get_enabled_xstate_features),
     api!(Kernel32, "GetLargePageMinimum", pure(processors) large_page_minimum),
     api!(Kernel32, "IsProcessorFeaturePresent", pure(processors) is_processor_feature_present),
     api!(Kernel32, "GetSystemInfo", pure(processors) get_system_info),
@@ -39,3 +41,5 @@ fn processors<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> Processors<'a> {
     let (_, core, env) = ctx.parts();
     Processors { handles: &core.handles, guest: Guest::new(env, process), word }
 }
+
+const fn nothing(_: &mut Ctx<'_, '_, Kernel32>) {}

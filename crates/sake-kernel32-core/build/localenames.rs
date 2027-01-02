@@ -12,6 +12,9 @@
 //! guest/localealt.golden の行 (書き方は guest/localealt.c) から並べ方だけが違う地域の表 (`OUT_DIR/locale_alternates_table.rs`):
 //! - `0x00000004 <名前> flags=0x00000004`: LOCALE_ALTERNATE_SORTS の列挙の順の地域。
 //!
+//! guest/sysq.golden の行 (書き方は guest/sysq.c) から、国の無い名前の解決先の表 (`OUT_DIR/locale_neutrals_table.rs`):
+//! - `own.<名前>><解決先>` と `code.<二文字>><解決先>`: ResolveLocaleName の解決先が名前と違うもの。
+//!
 //! 表は実機の出力だけから作る。旗が 0x11・0x21 でないか、値が 9 つでないか、値が誤り (`!`) なら、ビルドを失敗させる。
 
 use sake_tablegen::{Lines, unescape};
@@ -112,5 +115,21 @@ pub fn defaults(golden: &str) -> Result<String, String> {
     }
     let mut out = String::new();
     out.item("guest/localedef.golden の既定の地域の全ての種類。", format_args!("pub static DEFAULTS: [Defaulted; {count}] = [\n{rows}];"));
+    Ok(out)
+}
+
+/// guest/sysq.golden から `NEUTRALS` (国の無い名前と、ResolveLocaleName の解決先) を作る。
+pub fn neutrals(golden: &str) -> Result<String, String> {
+    let mut rows = String::new();
+    let mut count = 0usize;
+    for line in golden.lines() {
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        let Some(rest) = line.strip_prefix("own.").or_else(|| line.strip_prefix("code.")) else { continue };
+        let (name, target) = rest.split_once('>').ok_or_else(|| format!("> の無い行: {line}"))?;
+        rows.line(format_args!("    ({name:?}, {target:?}),"));
+        count = count.saturating_add(1);
+    }
+    let mut out = String::new();
+    out.item("guest/sysq.golden の国の無い名前と解決先。", format_args!("pub static NEUTRALS: [(&str, &str); {count}] = [\n{rows}];"));
     Ok(out)
 }

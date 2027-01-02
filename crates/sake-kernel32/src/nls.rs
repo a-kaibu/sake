@@ -4,12 +4,13 @@ use sake::win::api::{Api, Widths, api};
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
 use sake::win::step::Guest;
+use sake_kernel32_core::locale::resolve::resolve_locale_name;
 use sake_kernel32_core::callbacks::Lists;
 use sake_kernel32_core::locale::calls::{Localed, info, named, numbers, threads};
 use sake_kernel32_core::locale::enumerate::{EnumSystemLocalesA, EnumSystemLocalesEx, EnumSystemLocalesW};
 
 /// 地域の関数。
-pub static APIS: [Api; 20] = [
+pub static APIS: [Api; 21] = [
     api!(Kernel32, "EnumSystemLocalesA", narrow step(nothing) Lists<EnumSystemLocalesA>),
     api!(Kernel32, "EnumSystemLocalesEx", narrow step(nothing) Lists<EnumSystemLocalesEx>),
     api!(Kernel32, "EnumSystemLocalesW", narrow step(nothing) Lists<EnumSystemLocalesW>),
@@ -28,6 +29,7 @@ pub static APIS: [Api; 20] = [
     Api { widths: Widths::Narrow, ..api!(Kernel32, "LCIDToLocaleName", pure(localed) numbers::lcid_to_locale_name) },
     Api { widths: Widths::Narrow, ..api!(Kernel32, "LocaleNameToLCID", pure(localed) numbers::locale_name_to_lcid) },
     Api { widths: Widths::Narrow, ..api!(Kernel32, "GetUserDefaultLocaleName", pure(localed) named::get_user_default_locale_name) },
+    api!(Kernel32, "ResolveLocaleName", narrow pure(localed) resolve_locale_name),
     api!(Kernel32, "GetLocaleInfoEx", pure(localed) named::get_locale_info_ex),
     api!(Kernel32, "GetLocaleInfoW", pure(localed) named::get_locale_info_w),
 ];
