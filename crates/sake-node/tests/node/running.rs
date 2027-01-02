@@ -2,12 +2,11 @@
 
 use std::process::Command;
 
-use sake::run::{Options, Program, Reference};
-use sake_host_native::NativeHost;
+use sake::run::Reference;
 use sake_testkit::{DLLBASE, DLLMOD, HEADLESS_EXIT};
 
 use crate::common::{WESTERN, repository, run_args, wasm};
-use crate::tools::guests;
+use crate::tools::{benchclick, guests, scripted};
 
 /// 同じディレクトリの DLL を読むゲストは、Node でも Windows 実機の記録と同じ出力になる。
 #[test]
@@ -62,12 +61,21 @@ fn a_script_on_the_virtual_clock_runs_on_node_as_on_the_native_host() {
         .unwrap();
 
     let bytes = std::fs::read(dir.join("benchclick.exe")).unwrap();
-    let mut host = NativeHost::new(dir.clone()).with_virtual_clock().with_script(sake_trace::text::inputs(SCRIPT).unwrap()).with_output_to(std::rc::Rc::default());
-    let program = Program::exe(&bytes).named(sake::run::ExeName::new("benchclick.exe").unwrap());
-    let options = Options { code_page: sake::run::CodePage::Western, step_limit: LIMIT, ..Options::default() };
-    let native = sake_windows::run_program(&mut host, &mut Reference, program, options);
+    let (program, options) = benchclick(&bytes, LIMIT);
+    let native = sake_windows::run_program(&mut scripted(&dir, SCRIPT), &mut Reference, program, options);
     let said = String::from_utf8_lossy(&output.stderr);
     assert!(said.contains(&format!("({} 命令、{:?})", native.steps, native.end)), "{said} / {native:?}");
     let printed = String::from_utf8_lossy(&output.stdout);
     assert!(printed.contains("benchclick: done"), "{printed}");
+}
+
+/// sake_node.wasm を読み込んだ後の入口は process.exit を呼ばない: Node 24 は process.exit で裏の Sparkplug の翻訳を
+/// isolate を片付けずに待ち、その翻訳が GC を待っていると終わらない。数千回に一度しか起きないので、形で確かめる。
+#[test]
+fn entries_end_without_process_exit_after_loading_wasm() {
+    for entry in ["node/run.mjs", "node/trace.mjs"] {
+        let source = std::fs::read_to_string(repository().join(entry)).unwrap();
+        let (_, loaded) = source.split_once("await sake.load(").unwrap();
+        assert!(!loaded.contains("process.exit("), "{entry}: process.exitCode に置いて module の終わりまで進む");
+    }
 }

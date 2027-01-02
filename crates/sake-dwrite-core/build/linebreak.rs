@@ -34,10 +34,7 @@ pub fn generate(source: &str) -> Result<String, String> {
         if *class == "Al" {
             continue;
         }
-        match ranges.last_mut() {
-            Some((_, end, known)) if known == class && end.checked_add(1) == Some(first) => *end = last,
-            Some(_) | None => ranges.push((first, last, class)),
-        }
+        ucd::join(&mut ranges, (first, last, class));
     }
     if ranges.is_empty() {
         return Err("範囲が無い".to_owned());

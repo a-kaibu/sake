@@ -1,5 +1,6 @@
 //! 表の行の型。
 
+use sake_winapi::encoding::Letters;
 use std::marker::PhantomData;
 
 use sake_winapi::args::{Hdc, RecordableDc};
@@ -16,78 +17,96 @@ pub trait Row {
     /// 引数の組。
     type Args: PortableArgs;
 
-    /// 呼ばれたとき。`flag` は作る行では UTF-16 の名前、閉じる行と消す行では拡張メタファイル。
+    /// 呼ばれたとき。
     ///
     /// # Errors
     ///
     /// 答えずに止まる訳。
-    fn begin(state: Making<'_>, args: Self::Args, flag: bool) -> Result<Step<Wanted, Next>, Halt>;
+    fn begin(state: Making<'_>, args: Self::Args) -> Result<Step<Wanted, Next>, Halt>;
 }
 
 /// `CreateMetaFileA`・`CreateMetaFileW`。
 #[derive(Debug)]
-pub struct Creating;
+pub struct Creating<L>(PhantomData<L>);
 
 /// `CreateEnhMetaFileA`・`CreateEnhMetaFileW`。
 #[derive(Debug)]
-pub struct CreatingEnhanced;
+pub struct CreatingEnhanced<L>(PhantomData<L>);
 
 /// `CloseMetaFile`・`CloseEnhMetaFile`。
 #[derive(Debug)]
-pub struct Closing;
+pub struct Closing<F>(PhantomData<F>);
 
 /// `DeleteMetaFile`・`DeleteEnhMetaFile`。
 #[derive(Debug)]
-pub struct Deleting;
+pub struct Deleting<F>(PhantomData<F>);
 
-const fn format_of(enhanced: bool) -> Format {
-    if enhanced { Format::Enhanced } else { Format::Windows }
+/// 閉じる行と消す行の、メタファイルの形の印。
+pub trait Form: 'static {
+    /// 形。
+    const FORMAT: Format;
 }
 
-impl Row for Creating {
+/// Windows のメタファイル (WMF)。
+#[derive(Debug)]
+pub struct Windows;
+
+/// 拡張メタファイル (EMF)。
+#[derive(Debug)]
+pub struct Enhanced;
+
+impl Form for Windows {
+    const FORMAT: Format = Format::Windows;
+}
+
+impl Form for Enhanced {
+    const FORMAT: Format = Format::Enhanced;
+}
+
+impl<L: Letters> Row for Creating<L> {
     type Args = (Va,);
 
-    fn begin(mut state: Making<'_>, (name,): Self::Args, wide: bool) -> Result<Step<Wanted, Next>, Halt> {
-        creating::windows(&mut state, (name, wide))
+    fn begin(mut state: Making<'_>, (name,): Self::Args) -> Result<Step<Wanted, Next>, Halt> {
+        creating::windows(&mut state, (name, L::ENCODING))
     }
 }
 
-impl Row for CreatingEnhanced {
+impl<L: Letters> Row for CreatingEnhanced<L> {
     type Args = (Hdc, Va, Va, Va);
 
-    fn begin(mut state: Making<'_>, args: Self::Args, wide: bool) -> Result<Step<Wanted, Next>, Halt> {
-        creating::enhanced(&mut state, args, wide)
+    fn begin(mut state: Making<'_>, args: Self::Args) -> Result<Step<Wanted, Next>, Halt> {
+        creating::enhanced(&mut state, args, L::ENCODING)
     }
 }
 
-impl Row for Closing {
+impl<F: Form> Row for Closing<F> {
     type Args = (RecordableDc,);
 
-    fn begin(mut state: Making<'_>, (dc,): Self::Args, enhanced: bool) -> Result<Step<Wanted, Next>, Halt> {
-        close(&mut state, Hgdi(dc.0), format_of(enhanced))
+    fn begin(mut state: Making<'_>, (dc,): Self::Args) -> Result<Step<Wanted, Next>, Halt> {
+        close(&mut state, Hgdi(dc.0), F::FORMAT)
     }
 }
 
-impl Row for Deleting {
+impl<F: Form> Row for Deleting<F> {
     type Args = (Hgdi,);
 
-    fn begin(mut state: Making<'_>, (handle,): Self::Args, enhanced: bool) -> Result<Step<Wanted, Next>, Halt> {
-        Ok(delete(&mut state, handle, format_of(enhanced)))
+    fn begin(mut state: Making<'_>, (handle,): Self::Args) -> Result<Step<Wanted, Next>, Halt> {
+        Ok(delete(&mut state, handle, F::FORMAT))
     }
 }
 
 /// 行 `R` の関数。
 #[derive(Debug)]
-pub struct FileRow<R, const FLAG: bool>(PhantomData<R>);
+pub struct FileRow<R>(PhantomData<R>);
 
-impl<R: Row, const FLAG: bool> Operation for FileRow<R, FLAG> {
+impl<R: Row> Operation for FileRow<R> {
     type Args = R::Args;
     type State<'a> = Making<'a>;
     type Ask = Wanted;
     type Next = Next;
 
     fn start(state: Making<'_>, args: R::Args) -> Result<Step<Wanted, Next>, Halt> {
-        R::begin(state, args, FLAG)
+        R::begin(state, args)
     }
 
     fn resume(state: Making<'_>, next: Next, got: Got) -> Result<Step<Wanted, Next>, Halt> {
@@ -95,11 +114,11 @@ impl<R: Row, const FLAG: bool> Operation for FileRow<R, FLAG> {
     }
 }
 
-/// `CreateMetaFileA`・`CreateMetaFileW`。`WIDE` なら名前は UTF-16。
-pub type CreateMetaFile<const WIDE: bool> = FileRow<Creating, WIDE>;
+/// `CreateMetaFileA`・`CreateMetaFileW`。
+pub type CreateMetaFile<L> = FileRow<Creating<L>>;
 /// `CreateEnhMetaFileA`・`CreateEnhMetaFileW`。
-pub type CreateEnhMetaFile<const WIDE: bool> = FileRow<CreatingEnhanced, WIDE>;
-/// `CloseMetaFile`・`CloseEnhMetaFile`。`ENHANCED` なら拡張メタファイル。
-pub type Close<const ENHANCED: bool> = FileRow<Closing, ENHANCED>;
+pub type CreateEnhMetaFile<L> = FileRow<CreatingEnhanced<L>>;
+/// `CloseMetaFile`・`CloseEnhMetaFile`。
+pub type Close<F> = FileRow<Closing<F>>;
 /// `DeleteMetaFile`・`DeleteEnhMetaFile`。
-pub type Delete<const ENHANCED: bool> = FileRow<Deleting, ENHANCED>;
+pub type Delete<F> = FileRow<Deleting<F>>;

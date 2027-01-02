@@ -43,6 +43,7 @@ pub(super) fn errno(refusal: Refusal) -> u8 {
         Refusal::WouldBlock => 35,
         Refusal::TooManyLinks => 62,
         Refusal::TooLong => 63,
+        Refusal::IllegalSequence => 92,
         Refusal::NotEmpty => 66,
         Refusal::NotSupported => 45,
         Refusal::Overflow => 84,

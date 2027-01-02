@@ -1,8 +1,8 @@
-//! `mount` と `umount2`。
+//! `mount` と `umount2` と `pivot_root`。
 
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
-use sake_files::{Detaching, Links, MountFlags, Path, Temporary};
+use sake_files::{Detaching, Links, MountFlags, Path, Recursion, Temporary};
 use sake_guestmem::region::Region;
 use sake_linux_core::mounting::{self, Declined, Detach, Wanted};
 use sake_linux_core::userns::places::Place;
@@ -47,7 +47,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 拒む: 名前が引けなければその理由、権限が無ければ EPERM、他は [`mounting::wanted`] と [`mounting::temporary`] の通り
-    /// - 後: 新しい tmpfs が繋がる @test(namespaces_look_like_linux)
+    /// - 後: 新しい tmpfs が繋がるか、在る所が置く先にも繋がる @test(namespaces_look_like_linux)
     pub(super) fn mount(&mut self, [source, target, kind, flags, data]: [u64; 5]) -> Result<u64, Failure> {
         // (型、元、設定の順に写してから、置く先をたどる)
         let kind = self.mount_text(kind)?;
@@ -68,6 +68,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Wanted::Isolate => {
                 return if self.disk.files.is_mount_root(Path::here(&name)).map_err(failure)? { Ok(0) } else { Err(Errno::Invalid.into()) };
             }
+            Wanted::Bind { recursive } => return self.bind_over(source.as_deref(), &name, if recursive { Recursion::Recursive } else { Recursion::Single }),
             Wanted::New { nosuid, nodev } => (nosuid, nodev),
         };
         mounting::temporary(kind.as_deref()).map_err(declined)?;
@@ -81,6 +82,27 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let temporary = Temporary { owner: sake_files::Identity { user: identity.user.number(), group: identity.group.number() }, mode, flags: MountFlags { nosuid, nodev } };
         let source = source.absent(Absent::Omitted, Vec::new());
         self.disk.files.mount_temporary(Path::here(&name), &source, temporary).map_err(failure)?;
+        Ok(0)
+    }
+
+    /// `source` の指すものを `target` にも繋ぐ (`MS_BIND`)。
+    fn bind_over(&mut self, source: Option<&[u8]>, target: &[u8], recursion: Recursion) -> Result<u64, Failure> {
+        let source = source.filter(|source| !source.is_empty()).ok_or(Errno::Invalid)?;
+        self.disk.files.bind_mount(Path::here(source), Path::here(target), recursion).map_err(failure)?;
+        Ok(0)
+    }
+
+    /// `pivot_root(2)`。引数は順に、新しい根、今の根を移す先。
+    ///
+    /// # 契約
+    /// - 拒む: 権限が無ければ EPERM (名前より先。版 6.8)、名前が引けなければその理由、他は [`sake_files::Files::pivot_root`] の通り
+    /// - 後: 名前空間の根が替わる @test(namespaces_look_like_linux)
+    pub(super) fn pivot_root(&mut self, new: u64, old: u64) -> Result<u64, Failure> {
+        self.may_mount()?;
+        let new = self.name_at(new)?;
+        self.disk.files.stat(Path::here(&new), Links::Follow).map_err(failure)?;
+        let old = self.name_at(old)?;
+        self.disk.files.pivot_root(Path::here(&new), Path::here(&old)).map_err(failure)?;
         Ok(0)
     }
 

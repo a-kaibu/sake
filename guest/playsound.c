@@ -5,7 +5,9 @@
  * ここでは呼ばない。割り当てを替えて測った結果は docs/measured/winmm.md。
  *
  * 時間は、待つ呼び出し (SND_ASYNC の無い呼び出し) が音の長さ (0.5 秒) を待ったか (400 ms 以上) だけを書く。待たない呼び出しの時間は、
- * ファイルを読むホストの速さで変わるので書かない。鳴っている間の扱いは、読む時間の無いメモリの上の長い音で測る。
+ * ファイルを読むホストの速さで変わるので書かない。音の無いファイル (nodata.wav) を待つ呼び出しも、時間は見出しを読む速さだけで
+ * 決まるので書かない (待たないことはメモリの上の memory-nodata が確かめる)。
+ *鳴っている間の扱いは、読む時間の無いメモリの上の長い音で測る。
  * 成功した呼び出しの最後のエラーは、winmm が同じ音を覚えているかで変わるので、ファイルが無いことを表す 2 の他は書かない。
  */
 #include "winmm.h"
@@ -38,6 +40,8 @@ IMPORT void WINAPI Sleep(DWORD ms);
 IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD ms);
 
 #define MARK 1234u
+/* 見出しだけのファイルの名前。 */
+static const char NODATA[] = "nodata.wav";
 #define FRAMES 4000u
 /* 鳴っている間を測る音 (4 秒)。 */
 #define LONG_FRAMES 32000u
@@ -138,7 +142,7 @@ static void quiet(void) {
 }
 
 static void files(const char *label, const char *name, DWORD flags) {
-    TIMED_CASE(label, PlaySoundA(name, NULL, flags), (flags & SND_ASYNC) != 0);
+    TIMED_CASE(label, PlaySoundA(name, NULL, flags), (flags & SND_ASYNC) != 0 || name == NODATA);
     quiet();
 }
 
@@ -155,7 +159,7 @@ static void nostop(const char *label) {
 static void playing(const char *label, DWORD flags, const char *then, DWORD then_flags) {
     ASYNC_CASE(label, PlaySoundA(long_sound(), NULL, SND_MEMORY | flags));
     Sleep(500);
-    TIMED_CASE("  then", PlaySoundA(then, NULL, then_flags), (then_flags & SND_ASYNC) != 0);
+    TIMED_CASE("  then", PlaySoundA(then, NULL, then_flags), (then_flags & SND_ASYNC) != 0 || then == NODATA);
     Sleep(500);
     nostop("  nostop");
     quiet();
@@ -180,7 +184,7 @@ void entry(void) {
     save("short.wav");
     save("plain");
     wave[36] = '.';
-    save_head("nodata.wav");
+    save_head(NODATA);
     wave[36] = 'd';
     line("devices", waveOutGetNumDevs() != 0);
 
@@ -195,7 +199,7 @@ void entry(void) {
     files("missing-nodefault", "none.wav", SND_FILENAME | SND_NODEFAULT);
     files("missing-nodefault-async", "none.wav", SND_FILENAME | SND_NODEFAULT | SND_ASYNC);
     files("noflag-missing-nodefault", "none.wav", SND_NODEFAULT);
-    files("nodata-nodefault", "nodata.wav", SND_FILENAME | SND_NODEFAULT);
+    files("nodata-nodefault", NODATA, SND_FILENAME | SND_NODEFAULT);
     files("empty-name", "", SND_NODEFAULT);
     files("alias-unknown-nodefault", "NoSuchAlias", SND_ALIAS | SND_NODEFAULT);
     files("alias-id-unknown", (const char *)0x5A5Au, SND_ALIAS_ID | SND_ASYNC | SND_NODEFAULT);
@@ -236,7 +240,7 @@ void entry(void) {
     ASYNC_CASE("short-async", PlaySoundA("short.wav", NULL, SND_FILENAME | SND_ASYNC));
     Sleep(2000);
     CASE("missing-after-end", PlaySoundA("none.wav", NULL, SND_FILENAME | SND_NODEFAULT));
-    playing("async-nodata", SND_ASYNC, "nodata.wav", SND_FILENAME | SND_NODEFAULT);
+    playing("async-nodata", SND_ASYNC, NODATA, SND_FILENAME | SND_NODEFAULT);
     playing("async-unknown-flag", SND_ASYNC, long_sound(), SND_MEMORY | 0x80000000u);
     playing("async-empty", SND_ASYNC, "", SND_NODEFAULT);
     playing("async-short-sync", SND_ASYNC, "short.wav", SND_FILENAME);

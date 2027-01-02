@@ -2,7 +2,7 @@ use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::handles::FileKey;
 use sake_ordered::{BTreeMap, BTreeSet};
-use sake_winapi::args::{Hdc, RecordableDc};
+use sake_winapi::args::{Hdc, RecordableDc, Ansi, Wide};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
@@ -97,38 +97,38 @@ fn done(step: Result<Step<Wanted, Next>, Halt>) -> Answer {
 #[test]
 fn a_metafile_without_a_name_is_kept_in_memory() {
     let mut world = World::default();
-    let dc = done(CreateMetaFile::<false>::start(world.making(), (Va::new(0),))).value;
+    let dc = done(CreateMetaFile::<Ansi>::start(world.making(), (Va::new(0),))).value;
     assert!(world.recording.contains(&dc));
-    let metafile = done(Close::<false>::start(world.making(), (RecordableDc(dc),))).value;
+    let metafile = done(Close::<Windows>::start(world.making(), (RecordableDc(dc),))).value;
     assert!(world.recording.is_empty());
-    assert_eq!(done(Delete::<true>::start(world.making(), (Hgdi(metafile),))), Answer::fail(WinError::INVALID_HANDLE, 0));
-    assert_eq!(done(Delete::<false>::start(world.making(), (Hgdi(metafile),))), Answer::new(1));
-    assert_eq!(done(Delete::<false>::start(world.making(), (Hgdi(metafile),))), Answer::fail(WinError::INVALID_HANDLE, 0));
+    assert_eq!(done(Delete::<Enhanced>::start(world.making(), (Hgdi(metafile),))), Answer::fail(WinError::INVALID_HANDLE, 0));
+    assert_eq!(done(Delete::<Windows>::start(world.making(), (Hgdi(metafile),))), Answer::new(1));
+    assert_eq!(done(Delete::<Windows>::start(world.making(), (Hgdi(metafile),))), Answer::fail(WinError::INVALID_HANDLE, 0));
 }
 
 #[test]
 fn a_named_metafile_is_written_when_closed_and_released_when_deleted() {
     let mut world = World::default();
     put(&mut world.memory, NAME, b"a.wmf\0");
-    let Ok(Step::Ask(Wanted::Open { .. }, next)) = CreateMetaFile::<false>::start(world.making(), (Va::new(NAME),)) else { panic!("開かない") };
-    let dc = done(CreateMetaFile::<false>::resume(world.making(), next, Got::Opened(file()))).value;
-    let Ok(Step::Ask(Wanted::Write { file: written, bytes }, next)) = Close::<false>::start(world.making(), (RecordableDc(dc),)) else { panic!("書かない") };
+    let Ok(Step::Ask(Wanted::Open { .. }, next)) = CreateMetaFile::<Ansi>::start(world.making(), (Va::new(NAME),)) else { panic!("開かない") };
+    let dc = done(CreateMetaFile::<Ansi>::resume(world.making(), next, Got::Opened(file()))).value;
+    let Ok(Step::Ask(Wanted::Write { file: written, bytes }, next)) = Close::<Windows>::start(world.making(), (RecordableDc(dc),)) else { panic!("書かない") };
     assert_eq!((written, bytes.is_empty()), (file(), false));
-    let answer = done(Close::<false>::resume(world.making(), next, Got::Written(file())));
+    let answer = done(Close::<Windows>::resume(world.making(), next, Got::Written(file())));
     assert_eq!(answer, Answer::fail(WinError::SUCCESS, answer.value));
-    let Ok(Step::Ask(Wanted::Release(released), next)) = Delete::<false>::start(world.making(), (Hgdi(answer.value),)) else { panic!("閉じない") };
+    let Ok(Step::Ask(Wanted::Release(released), next)) = Delete::<Windows>::start(world.making(), (Hgdi(answer.value),)) else { panic!("閉じない") };
     assert_eq!(released, file());
-    assert_eq!(done(Delete::<false>::resume(world.making(), next, Got::Released)), Answer::new(1));
+    assert_eq!(done(Delete::<Windows>::resume(world.making(), next, Got::Released)), Answer::new(1));
 }
 
 #[test]
 fn an_empty_name_and_a_file_that_cannot_be_made_give_no_dc() {
     let mut world = World::default();
     put(&mut world.memory, NAME, &[0, 0]);
-    assert_eq!(done(CreateMetaFile::<true>::start(world.making(), (Va::new(NAME),))), Answer::fail(WinError::INVALID_NAME, 0));
+    assert_eq!(done(CreateMetaFile::<Wide>::start(world.making(), (Va::new(NAME),))), Answer::fail(WinError::INVALID_NAME, 0));
     put(&mut world.memory, NAME, b"a\0");
-    let Ok(Step::Ask(_, next)) = CreateMetaFile::<false>::start(world.making(), (Va::new(NAME),)) else { panic!("開かない") };
-    assert_eq!(done(CreateMetaFile::<false>::resume(world.making(), next, Got::Failed)), Answer::new(0));
+    let Ok(Step::Ask(_, next)) = CreateMetaFile::<Ansi>::start(world.making(), (Va::new(NAME),)) else { panic!("開かない") };
+    assert_eq!(done(CreateMetaFile::<Ansi>::resume(world.making(), next, Got::Failed)), Answer::new(0));
     assert!(world.table.dcs.is_empty());
 }
 
@@ -136,7 +136,7 @@ fn an_empty_name_and_a_file_that_cannot_be_made_give_no_dc() {
 fn a_reference_that_is_no_dc_gives_no_enhanced_dc() {
     let mut world = World::default();
     let args = (Hdc(0x55), Va::new(0), Va::new(0), Va::new(0));
-    assert_eq!(done(CreateEnhMetaFile::<false>::start(world.making(), args)), Answer::new(0));
+    assert_eq!(done(CreateEnhMetaFile::<Ansi>::start(world.making(), args)), Answer::new(0));
 }
 
 proptest! {
@@ -146,7 +146,7 @@ proptest! {
         let mut world = World::default();
         let bytes: Vec<u8> = edges.iter().flat_map(|edge| edge.to_le_bytes()).collect();
         put(&mut world.memory, NAME, &bytes);
-        let answer = done(CreateEnhMetaFile::<true>::start(world.making(), (Hdc(0x100), Va::new(0), Va::new(NAME), Va::new(0))));
+        let answer = done(CreateEnhMetaFile::<Wide>::start(world.making(), (Hdc(0x100), Va::new(0), Va::new(NAME), Va::new(0))));
         let [left, top, right, bottom] = edges;
         if crate::metafile::accepts(sake_geom::Rect { left, top, right, bottom }) {
             prop_assert!(world.recording.contains(&answer.value));

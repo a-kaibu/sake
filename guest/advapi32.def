@@ -211,3 +211,12 @@ CreateServiceW@52
 StartServiceW@12
 StartServiceCtrlDispatcherW@4
 RegisterServiceCtrlHandlerW@8
+QueryServiceConfigA@16
+QueryServiceConfigW@16
+QueryServiceConfig2W@20
+ChangeServiceConfigA@44
+ChangeServiceConfigW@44
+ChangeServiceConfig2A@12
+ChangeServiceConfig2W@12
+QueryServiceObjectSecurity@20
+SetServiceObjectSecurity@12

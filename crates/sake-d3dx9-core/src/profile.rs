@@ -2,6 +2,8 @@
 //!
 //! 規則は、好きな D3DCAPS9 を返す装置を d3dx9_35 に渡して測った (guest/d3dxprofile.golden)。
 
+use sake_shader::validate::Stage;
+
 /// D3DCAPS9 の語の数。
 pub const CAPS_WORDS: usize = 76;
 
@@ -94,15 +96,6 @@ impl Profile {
     }
 }
 
-/// どちらのシェーダーの名前を問うか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    /// 頂点シェーダー。
-    Vertex,
-    /// 画素シェーダー。
-    Pixel,
-}
-
 /// D3DCAPS9 の語のうち、名前を決めるもの。2.0 の能力の欄は INT なので符号つきで比べる。
 struct Read {
     /// シェーダーの版の下の 16 ビット (主と副の版)。上の種類の印は見られない。
@@ -115,10 +108,10 @@ struct Read {
     temps: i32,
 }
 
-const fn read(caps: &[u32; CAPS_WORDS], kind: Kind) -> Read {
+const fn read(caps: &[u32; CAPS_WORDS], kind: Stage) -> Read {
     match kind {
-        Kind::Vertex => Read { version: caps[49] & 0xFFFF, flags: caps[62], dynamic: caps[63].cast_signed(), temps: caps[64].cast_signed() },
-        Kind::Pixel => Read { version: caps[51] & 0xFFFF, flags: caps[66], dynamic: 0, temps: caps[68].cast_signed() },
+        Stage::Vertex => Read { version: caps[49] & 0xFFFF, flags: caps[62], dynamic: caps[63].cast_signed(), temps: caps[64].cast_signed() },
+        Stage::Pixel => Read { version: caps[51] & 0xFFFF, flags: caps[66], dynamic: 0, temps: caps[68].cast_signed() },
     }
 }
 
@@ -127,10 +120,10 @@ const fn read(caps: &[u32; CAPS_WORDS], kind: Kind) -> Read {
 /// # 契約
 /// - 後: 版と 2.0 の能力で決まる名前 @test(sake::guests d3dxprofile::the_default_host_matches_windows) @test(only_the_listed_words_decide_the_name)
 #[must_use]
-pub const fn profile(caps: &[u32; CAPS_WORDS], kind: Kind) -> Option<Profile> {
+pub const fn profile(caps: &[u32; CAPS_WORDS], kind: Stage) -> Option<Profile> {
     let Read { version, flags, dynamic, temps } = read(caps, kind);
     match kind {
-        Kind::Vertex => match version {
+        Stage::Vertex => match version {
             0x0101 => Some(Profile::Vs11),
             0x0200..=0x02FF => {
                 let extended = flags & 1 != 0 && dynamic >= 24 && temps >= 13;
@@ -139,7 +132,7 @@ pub const fn profile(caps: &[u32; CAPS_WORDS], kind: Kind) -> Option<Profile> {
             0x0300.. => Some(Profile::Vs30),
             _ => None,
         },
-        Kind::Pixel => match version {
+        Stage::Pixel => match version {
             0x0101 => Some(Profile::Ps11),
             0x0102 => Some(Profile::Ps12),
             0x0103 => Some(Profile::Ps13),

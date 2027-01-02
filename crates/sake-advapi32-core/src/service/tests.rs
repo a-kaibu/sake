@@ -4,7 +4,7 @@ use proptest::prelude::*;
 use sake_winapi::error::WinError;
 use sake_winapi::step::Answer;
 
-use super::{Services, database_error, denial, open_error};
+use super::{Services, database_error, denial, open_error, reads_descriptor};
 use crate::cases::ServiceCase;
 
 /// 昇格していない利用者で測った、求めたアクセスと失敗の番号。
@@ -28,6 +28,12 @@ proptest! {
         let access = bits.iter().fold(0, |mask, bit| mask | (1_u32 << bit));
         let inside = bits.iter().all(|bit| [0, 2, 4, 17].contains(bit));
         prop_assert_eq!(denial(access), Ok((!inside).then_some(WinError::ACCESS_DENIED)));
+    }
+
+    #[test]
+    fn prop_only_read_control_reads_the_descriptor(bits in proptest::collection::btree_set(0_u32..24, 0..5)) {
+        let access = bits.iter().fold(0, |mask, bit| mask | (1_u32 << bit));
+        prop_assert_eq!(reads_descriptor(access), bits.contains(&17));
     }
 
     #[test]

@@ -53,5 +53,5 @@ pub(super) fn read(words: &mut Words<'_>) -> Result<Event, ReplayError> {
         "err" => Err(words.error()?),
         _ => return Err(words.bad("ok か err")),
     };
-    Ok(Event::Relocate { from, to, how: Relocation { how, replace }, result })
+    Ok(Event::Relocate { from: Box::new(from), to: Box::new(to), how: Relocation { how, replace }, result })
 }

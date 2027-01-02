@@ -10,6 +10,7 @@ use sake_winapi::args::{GpImage, Hdc, Hwnd};
 use sake_winapi::device::{DeviceContexts, Windowing};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::HandleOut;
 use sake_winapi::step::Halt;
 
 use super::*;
@@ -82,15 +83,15 @@ proptest! {
         let asleep = Ok(answer(Status::NotInitialized));
         let invalid = Ok(answer(Status::InvalidParameter));
         let null = if running { invalid } else { asleep };
-        prop_assert_eq!(create_from_dc(world.state(&mut memory), (Hdc(dc), Va::new(0))), null);
-        prop_assert_eq!(create_from_window(world.state(&mut memory), (Hwnd(window), Va::new(0))), null);
-        prop_assert_eq!(get_image_graphics_context(world.state(&mut memory), (GpImage(1), Va::new(0))), invalid);
-        prop_assert_eq!(get_image_graphics_context(world.state(&mut memory), (GpImage(0), OUT)), invalid);
+        prop_assert_eq!(create_from_dc(world.state(&mut memory), (Hdc(dc), HandleOut::narrow(Va::new(0)))), null);
+        prop_assert_eq!(create_from_window(world.state(&mut memory), (Hwnd(window), HandleOut::narrow(Va::new(0)))), null);
+        prop_assert_eq!(get_image_graphics_context(world.state(&mut memory), (GpImage(1), HandleOut::narrow(Va::new(0)))), invalid);
+        prop_assert_eq!(get_image_graphics_context(world.state(&mut memory), (GpImage(0), HandleOut::narrow(OUT))), invalid);
 
-        let from_dc = create_from_dc(world.state(&mut memory), (Hdc(dc), OUT)).unwrap();
+        let from_dc = create_from_dc(world.state(&mut memory), (Hdc(dc), HandleOut::narrow(OUT))).unwrap();
         if !running {
             prop_assert_eq!(Ok::<_, Halt>(from_dc), asleep);
-            prop_assert_eq!(create_from_window(world.state(&mut memory), (Hwnd(window), OUT)), asleep);
+            prop_assert_eq!(create_from_window(world.state(&mut memory), (Hwnd(window), HandleOut::narrow(OUT))), asleep);
             prop_assert!(world.graphics.is_empty());
             return Ok(());
         }
@@ -106,7 +107,7 @@ proptest! {
             }
         }
 
-        let from_window = create_from_window(world.state(&mut memory), (Hwnd(window), OUT));
+        let from_window = create_from_window(world.state(&mut memory), (Hwnd(window), HandleOut::narrow(OUT)));
         match window {
             0 | 0x30 => {
                 prop_assert_eq!(from_window, Ok(answer(Status::Ok)));
@@ -121,13 +122,13 @@ proptest! {
 
         let sheet = world.sheets.add(Plane { format, width: 1, height: 1, stride: 8, scan0: 0 }, Palette::of(format), true).unwrap();
         world.images.insert(1, Image::of(sheet));
-        let from_image = get_image_graphics_context(world.state(&mut memory), (GpImage(1), OUT));
+        let from_image = get_image_graphics_context(world.state(&mut memory), (GpImage(1), HandleOut::narrow(OUT)));
         if format.paints() {
             prop_assert_eq!(from_image, Ok(answer(Status::Ok)));
             prop_assert_eq!(world.graphics.get(&told(&memory)).map(Graphics::settings), Some(Graphics::on(Target::Image(1)).settings()));
         } else {
             prop_assert_eq!((from_image, told(&memory)), (Ok(answer(Status::OutOfMemory)), 0));
         }
-        prop_assert_eq!(get_image_graphics_context(world.state(&mut memory), (GpImage(1), Va::new(1))), Err(fault()));
+        prop_assert_eq!(get_image_graphics_context(world.state(&mut memory), (GpImage(1), HandleOut::narrow(Va::new(1)))), Err(fault()));
     }
 }

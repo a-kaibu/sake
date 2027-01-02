@@ -42,7 +42,7 @@ impl<H: Namespace> Namespace for Recorder<H> {
     /// - 失敗: 変えうる self.events, self.host — 失敗の答えも記録する
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
         let result = self.host.open(path, how);
-        self.events.push(Event::Open { path: path.clone(), how, result });
+        self.events.push(Event::Open { path: Box::new(path.clone()), how, result });
         result
     }
 
@@ -52,7 +52,7 @@ impl<H: Namespace> Namespace for Recorder<H> {
     /// - 失敗: 変えうる self.events, self.host — 失敗の答えも記録する
     fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {
         let result = self.host.change(path, change);
-        self.events.push(Event::Change { path: path.clone(), change, result });
+        self.events.push(Event::Change { path: Box::new(path.clone()), change, result });
         result
     }
 
@@ -63,7 +63,7 @@ impl<H: Namespace> Namespace for Recorder<H> {
     #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
         let result = self.host.relocate(from, to, how);
-        self.events.push(Event::Relocate { from: from.clone(), to: to.clone(), how, result });
+        self.events.push(Event::Relocate { from: Box::new(from.clone()), to: Box::new(to.clone()), how, result });
         result
     }
 
@@ -73,7 +73,7 @@ impl<H: Namespace> Namespace for Recorder<H> {
     /// - 失敗: 変えうる self.events, self.host — 失敗の答えも記録する
     fn link(&mut self, existing: &HostPath, name: &HostPath) -> Result<(), StorageError> {
         let result = self.host.link(existing, name);
-        self.events.push(Event::Link { existing: existing.clone(), name: name.clone(), result });
+        self.events.push(Event::Link { existing: Box::new(existing.clone()), name: Box::new(name.clone()), result });
         result
     }
 
@@ -83,7 +83,7 @@ impl<H: Namespace> Namespace for Recorder<H> {
     /// - 失敗: 変えうる self.events, self.host — 失敗の答えも記録する
     fn identify(&mut self, path: &HostPath) -> Result<Option<FileIdentity>, StorageError> {
         let result = self.host.identify(path);
-        self.events.push(Event::Identify { path: path.clone(), result });
+        self.events.push(Event::Identify { path: Box::new(path.clone()), result });
         result
     }
 
@@ -93,7 +93,7 @@ impl<H: Namespace> Namespace for Recorder<H> {
     /// - 失敗: 変えうる self.events, self.host — 失敗の答えも記録する
     fn list(&mut self, path: &HostPath) -> Result<Vec<Listed>, StorageError> {
         let result = self.host.list(path);
-        self.events.push(Event::List { path: path.clone(), result: result.clone() });
+        self.events.push(Event::List { path: Box::new(path.clone()), result: result.clone() });
         result
     }
 
@@ -109,7 +109,7 @@ impl<H: Transfers> Transfers for Recorder<H> {
     /// # 契約
     /// - 後: 要求を、包んだホストへ渡す前に `Submit` を記録の終わりに足す @test(any_recorded_run_replays_the_same)
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, now: Instant) {
-        self.events.push(Event::Submit { ticket: ticket_key(ticket), transfer: transfer.clone(), now });
+        self.events.push(Event::Submit { ticket: ticket_key(ticket), transfer: Box::new(transfer.clone()), now });
         self.host.submit(ticket, transfer, now);
     }
 
@@ -126,10 +126,12 @@ impl<H: Transfers> Transfers for Recorder<H> {
     /// - 失敗: 変えうる self.events, self.host — 無いという答えも記録する
     fn poll(&mut self, now: Instant) -> Option<Finished> {
         let finished = self.host.poll(now);
-        let polled = finished.as_ref().map(|finished| Polled {
-            ticket: ticket_key(finished.ticket),
-            outcome: finished.outcome,
-            data: finished.data.clone(),
+        let polled = finished.as_ref().map(|finished| {
+            Box::new(Polled {
+                ticket: ticket_key(finished.ticket),
+                outcome: finished.outcome,
+                data: finished.data.clone(),
+            })
         });
         self.events.push(Event::Poll { now, finished: polled });
         finished
@@ -201,14 +203,14 @@ impl<H: Screen> Screen for Recorder<H> {
     /// # 契約
     /// - 後: 画面の記録の形 (位置・大きさ・時刻・画素の SHA-256) を記録の終わりに足してから、包んだホストへ渡す @test(a_changed_frame_or_sound_is_found)
     fn frame(&mut self, frame: Frame) {
-        self.events.push(Event::Frame(FrameKey::of(&frame)));
+        self.events.push(Event::Frame(Box::new(FrameKey::of(&frame))));
         self.host.frame(frame);
     }
 
     /// # 契約
     /// - 後: 枠の記録の形を記録の終わりに足してから、包んだホストへ渡す @test(a_changed_frame_or_sound_is_found)
     fn border(&mut self, border: Border) {
-        self.events.push(Event::Border(FrameKey::of_border(&border)));
+        self.events.push(Event::Border(Box::new(FrameKey::of_border(&border))));
         self.host.border(border);
     }
 }
@@ -217,7 +219,7 @@ impl<H: Speaker> Speaker for Recorder<H> {
     /// # 契約
     /// - 後: 音の記録の形 (流れ・時刻・PCM の SHA-256) を記録の終わりに足してから、包んだホストへ渡す @test(a_changed_frame_or_sound_is_found)
     fn sound(&mut self, sound: Sound) {
-        self.events.push(Event::Sound(SoundKey::of(&sound)));
+        self.events.push(Event::Sound(Box::new(SoundKey::of(&sound))));
         self.host.sound(sound);
     }
 }
@@ -226,7 +228,7 @@ impl<H: Browser> Browser for Recorder<H> {
     /// # 契約
     /// - 後: HTML の部品の記録の形 (部品・場所・時刻・文書の SHA-256) を記録の終わりに足してから、包んだホストへ渡す @test(a_changed_page_is_found)
     fn page(&mut self, page: Page) {
-        self.events.push(Event::Page(PageKey::of(&page)));
+        self.events.push(Event::Page(Box::new(PageKey::of(&page))));
         self.host.page(page);
     }
 }

@@ -8,12 +8,12 @@ use sake_guestmem::region::Region;
 use sake_linux_core::uring::{Completion, Expect, Guard, Guarding, Operation, Verdict, Watch, broken};
 use sake_process::abort::Abort;
 
+use super::abandoning::canceled;
 use super::naming::Fetched;
-use super::perform::{Performed, negative};
+use super::perform::Performed;
 use super::state::{Instance, Window};
 use crate::calls::{Failure, Service};
 use crate::end::{Case, Signal, state};
-use crate::errno::Errno;
 use crate::input::Input;
 
 /// 受け付けた要求の一つ。
@@ -31,7 +31,7 @@ pub(super) struct Link {
 
 impl Link {
     /// 見張り。
-    const fn watched(&self) -> Option<Guard> {
+    pub(super) const fn watched(&self) -> Option<Guard> {
         match self.guard {
             Guarding::Guarded(guard) => Some(guard),
             Guarding::Bare | Guarding::Stray => None,
@@ -106,7 +106,7 @@ const fn refusal(link: &Link) -> Option<i32> {
 }
 
 /// 要求の `user_data` と、成功の答えを置かないか。
-const fn tagged(verdict: &Verdict) -> (u64, bool) {
+pub(super) const fn tagged(verdict: &Verdict) -> (u64, bool) {
     match *verdict {
         Verdict::Done { completion, quiet } => (completion.user_data, quiet),
         Verdict::Perform { user_data, quiet, .. } => (user_data, quiet),
@@ -190,20 +190,6 @@ impl Instance {
         Ok(())
     }
 
-    /// 終わったスレッドの鎖の残りは、取り消した答えにする。
-    pub(super) fn abandon(&mut self, alive: &impl Fn(u32) -> bool) -> bool {
-        let mut left = false;
-        for step in &mut self.ready {
-            if let Step::Run { links, thread } = step
-                && !alive(*thread)
-            {
-                *step = Step::Post(canceled(links, false));
-                left = true;
-            }
-        }
-        left
-    }
-
     /// 残りの鎖の要求が指す操作。
     pub(super) fn chained(&self) -> impl Iterator<Item = &Operation> {
         let waiting = self.chains.values().map(|chain| &chain.rest);
@@ -211,22 +197,11 @@ impl Instance {
             Step::Run { links, .. } => Some(links),
             Step::Post(_) => None,
         });
-        waiting.chain(ready).flatten().filter_map(|link| match &link.verdict {
+        waiting.chain(ready).chain(self.held.iter().map(|held| &held.links)).flatten().filter_map(|link| match &link.verdict {
             Verdict::Perform { operation, .. } => Some(operation),
             Verdict::Done { .. } | Verdict::Refused(_) | Verdict::Unheld(_) => None,
         })
     }
-}
-
-/// 取り消した要求の答え。`silent` なら置かない。
-fn canceled(links: &[Link], silent: bool) -> Vec<Completion> {
-    let answer = |user_data| Completion { user_data, result: negative(Errno::Canceled), flags: 0, chain: None, hidden: silent };
-    let mut answers = Vec::with_capacity(links.len());
-    for link in links {
-        answers.push(answer(tagged(&link.verdict).0));
-        answers.extend(link.watched().map(|guard| answer(guard.user_data)));
-    }
-    answers
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
@@ -278,6 +253,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             let mut next = None;
             for (number, instance) in self.rings.instances_mut() {
                 instance.flush_posts(&mut Window { space: &mut self.memory.space, number })?;
+                moved |= instance.release_held();
                 let found = instance.ready.iter().position(|step| matches!(step, Step::Run { thread: owner, .. } if *owner == thread));
                 if let Some(Step::Run { links, .. }) = found.and_then(|at| instance.ready.remove(at)) {
                     next = Some((number, links));

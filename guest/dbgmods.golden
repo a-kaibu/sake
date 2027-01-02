@@ -1,0 +1,32 @@
+ansi
+ call=0x00000001 exe context=0x00000001 size=0x00000001 path=0x00000001 name=dbgmods.exe
+ call=0x00000000 kernel32 context=0x00000001 size=0x00000001 path=0x00000001 name=kernel32.dll
+ answer=0x00000001 error=0xdeadbeef many=0x00000001
+wide
+ call=0x00000001 exe context=0x00000001 size=0x00000001 path=0x00000001 name=dbgmods.exe
+ call=0x00000000 kernel32 context=0x00000001 size=0x00000001 path=0x00000001 name=kernel32.dll
+ answer=0x00000001 error=0xdeadbeef many=0x00000001
+ex
+ call=0x00000001 exe context=0x00000001 size=0x00000001 path=0x00000001 name=dbgmods.exe
+ call=0x00000000 kernel32 context=0x00000001 size=0x00000001 path=0x00000001 name=kernel32.dll
+ answer=0x00000001 error=0xdeadbeef many=0x00000001
+stop.first
+ call=0x00000001 exe context=0x00000001 size=0x00000001 path=0x00000001 name=dbgmods.exe
+ answer=0x00000001 error=0xdeadbeef many=0x00000001
+stop.second
+ call=0x00000001 exe context=0x00000001 size=0x00000001 path=0x00000001 name=dbgmods.exe
+ answer=0x00000001 error=0xdeadbeef many=0x00000002
+path ntdll.dll C:\Windows\SYSTEM32\ntdll.dll
+path kernel32.dll C:\Windows\System32\KERNEL32.DLL
+path kernelbase.dll C:\Windows\System32\KERNELBASE.dll
+path dbghelp.dll C:\Windows\SYSTEM32\dbghelp.dll
+path ucrtbase.dll C:\Windows\System32\ucrtbase.dll
+path msvcp_win.dll C:\Windows\System32\msvcp_win.dll
+path combase.dll C:\Windows\System32\combase.dll
+path oleaut32.dll C:\Windows\System32\OLEAUT32.dll
+path rpcrt4.dll C:\Windows\System32\RPCRT4.dll
+null.process
+ answer=0x00000000 error=0xc0000008 many=0x00000000
+null.callback
+ answer=0x00000000 error=0xc0000005 many=0x00000000
+dbgmods: end

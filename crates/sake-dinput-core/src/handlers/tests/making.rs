@@ -1,5 +1,6 @@
 //! 作る、参照を数える、面を照会する。
 
+use sake_winapi::encoding::Encoding;
 use sake_winapi::portable::WordOut;
 use proptest::prelude::*;
 use sake_winapi::args::{ComObject, Hinstance, Revision};
@@ -9,7 +10,7 @@ use sake_winapi::step::{Operation as _, Step};
 use super::super::com::Com;
 use super::super::factory::{Create, DirectInput8Create};
 use super::super::unknown::{E_NOINTERFACE, QueryInterface, Release, add_ref};
-use super::super::{Desks, same_face};
+use super::super::{Desks, encoding_of};
 use super::{FakeDesk, OUT, THIS, World, value};
 use crate::device::DI_OK;
 use crate::object::{Face, Gear, Kind};
@@ -65,7 +66,7 @@ proptest! {
             let answered = QueryInterface::<FakeDesks>::resume(world.view(), added, 0x700);
             let answered = matches!(answered, Ok(Step::Done(answer)) if answer.value == DI_OK);
             prop_assert!(answered);
-            prop_assert_eq!(same_face(&world.objects, 0x700), Face::Ansi);
+            prop_assert_eq!(encoding_of(&world.objects, 0x700), Encoding::Ansi);
             prop_assert_eq!(world.objects.face(THIS.0, Face::Unknown), Some(0x700));
         } else {
             let refused = matches!(asked, Ok(Step::Done(answer)) if answer.value == E_NOINTERFACE);

@@ -19,8 +19,16 @@ pub(crate) struct Form {
 }
 
 impl Form {
-    const fn some(kind: Kind, projected: bool, levelled: bool) -> Option<Self> {
-        Some(Self { kind, projected, levelled })
+    const fn of(kind: Kind) -> Self {
+        Self { kind, projected: false, levelled: false }
+    }
+
+    const fn projected(self) -> Self {
+        Self { projected: true, ..self }
+    }
+
+    const fn levelled(self) -> Self {
+        Self { levelled: true, ..self }
     }
 }
 
@@ -30,14 +38,14 @@ impl Form {
 /// - 後: 他の名前は `None` @test(samplers_are_told_apart)
 pub(crate) const fn lookup(word: &[u8]) -> Option<Form> {
     match word {
-        b"texture1D" => Form::some(Kind::Sampler1D, false, false),
-        b"texture1DProj" => Form::some(Kind::Sampler1D, true, false),
-        b"texture1DLod" => Form::some(Kind::Sampler1D, false, true),
-        b"texture1DProjLod" => Form::some(Kind::Sampler1D, true, true),
-        b"texture2D" => Form::some(Kind::Sampler2D, false, false),
-        b"texture2DProj" => Form::some(Kind::Sampler2D, true, false),
-        b"texture2DLod" => Form::some(Kind::Sampler2D, false, true),
-        b"texture2DProjLod" => Form::some(Kind::Sampler2D, true, true),
+        b"texture1D" => Some(Form::of(Kind::Sampler1D)),
+        b"texture1DProj" => Some(Form::of(Kind::Sampler1D).projected()),
+        b"texture1DLod" => Some(Form::of(Kind::Sampler1D).levelled()),
+        b"texture1DProjLod" => Some(Form::of(Kind::Sampler1D).projected().levelled()),
+        b"texture2D" => Some(Form::of(Kind::Sampler2D)),
+        b"texture2DProj" => Some(Form::of(Kind::Sampler2D).projected()),
+        b"texture2DLod" => Some(Form::of(Kind::Sampler2D).levelled()),
+        b"texture2DProjLod" => Some(Form::of(Kind::Sampler2D).projected().levelled()),
         _ => None,
     }
 }

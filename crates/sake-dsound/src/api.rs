@@ -17,8 +17,8 @@ use sake_dsound_core::endpoint::enumerate;
 
 /// 実装している dsound の関数。
 pub static APIS: [Api; 3] = [
-    api!(Dsound, "DirectSoundCreate", step(view) creation::DirectSoundCreate<false>, loads SoundDevice),
-    api!(Dsound, "DirectSoundCreate8", step(view) creation::DirectSoundCreate<true>, loads SoundDevice),
+    api!(Dsound, "DirectSoundCreate", step(view) creation::Create, loads SoundDevice),
+    api!(Dsound, "DirectSoundCreate8", step(view) creation::Create8, loads SoundDevice),
     api!(Dsound, "DirectSoundEnumerateA", step(view) enumerate::Enumerate, loads Unmeasured),
 ];
 

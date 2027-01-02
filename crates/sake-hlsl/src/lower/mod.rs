@@ -53,7 +53,7 @@ use self::call::Called;
 use self::code::{Cell, Copies, Fetch, Op};
 use self::flow::{Env, Frame, Path};
 pub(super) use self::entry::{Ask, Failed, lower};
-pub(super) use self::signature::{Stage, Target};
+pub(super) use self::signature::Target;
 use self::lack::{Lack, Wrote};
 use self::precise::Precise;
 use self::signature::Element;

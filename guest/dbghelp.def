@@ -16,3 +16,6 @@ SymGetSearchPathW@12
 SymSetSearchPath@8
 SymSetSearchPathW@8
 StackWalkEx@40
+EnumerateLoadedModules64@12
+EnumerateLoadedModulesW64@12
+EnumerateLoadedModulesEx@12

@@ -35,7 +35,7 @@ impl Tree {
                     let links = match node.origin {
                         Origin::Settings => 1,
                         // (並ばないスレッドのディレクトリは数えない)
-                        Origin::Processes if directory.parent == Tree::ROOT => directory.directories.saturating_add(2).saturating_sub(self.thread_count()),
+                        Origin::Processes if directory.parent == id => directory.directories.saturating_add(2).saturating_sub(self.thread_count()),
                         Origin::Descriptors(_) | Origin::Details(_) | Origin::NamespaceLinks => 2,
                         Origin::Threads | Origin::System => self.directory(id)?.directories.saturating_add(2),
                         Origin::Thread => THREAD_LINKS,
@@ -67,7 +67,12 @@ impl Tree {
             count(&mut holds, *id);
         }
         for attached in self.mounts.all() {
-            count(&mut holds, attached.point.node);
+            if let Some(point) = attached.point.on() {
+                count(&mut holds, point.node);
+            }
+        }
+        for root in self.mounts.roots() {
+            count(&mut holds, root);
         }
         for (at, node) in &self.nodes {
             let Body::Directory(directory) = &node.body else { continue };
@@ -82,7 +87,7 @@ impl Tree {
             if inner != directory.directories {
                 return Err(Failure::Broken("中のディレクトリの数"));
             }
-            if *at != Tree::ROOT && !self.mounts.roots_at(*at) {
+            if *at != Tree::ROOT && !self.is_new_root(*at) {
                 count(&mut holds, directory.parent);
             }
             if node.names == 0 && !directory.is_empty() {

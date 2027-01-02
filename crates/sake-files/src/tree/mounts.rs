@@ -1,6 +1,6 @@
 //! 繋いだ所の表。名前空間ごとの並びと、プロセスの属する名前空間。
 //!
-//! 起動のときからある所 (`/proc`、`/dev` など) は木にそのまま置いてあり、ここには後から繋いだ所だけがある。
+//! どの名前空間の並びにも根の繋ぎ ([`Point::Top`]) が一つあり、他はどこかの上 ([`Point::On`]) に繋いである。
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
@@ -8,38 +8,8 @@ use sake_ordered::BTreeMap;
 use crate::namespace::{Namespace, Space};
 use crate::processes::Process;
 
-use super::{NodeId, Tree};
-
-/// 繋ぎの番号。二度と使い回さない。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct MountId(u32);
-
-impl MountId {
-    /// 起動のときからある木の繋ぎ。どの名前空間にもある。
-    pub(crate) const BUILT: MountId = MountId(0);
-}
-
-/// 木の中の所。同じものでも、どの繋ぎを通って着いたかで `..` と名前が変わる。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Spot {
-    pub(crate) mount: MountId,
-    pub(crate) node: NodeId,
-}
-
-impl Spot {
-    /// 木の根。
-    pub(crate) const ROOT: Spot = Spot::built(Tree::ROOT);
-
-    /// 起動のときからある木の中のもの。
-    pub(crate) const fn built(node: NodeId) -> Spot {
-        Spot { mount: MountId::BUILT, node }
-    }
-
-    /// 同じ繋ぎの中の `node`。
-    pub(crate) const fn at(self, node: NodeId) -> Spot {
-        Spot { mount: self.mount, node }
-    }
-}
+use super::NodeId;
+pub(crate) use super::spot::{MountId, Point, Spot};
 
 /// 一つの繋ぎ。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,7 +17,7 @@ pub(crate) struct Attached {
     /// 繋ぎの番号。
     pub(crate) id: MountId,
     /// 繋いだ先。
-    pub(crate) point: Spot,
+    pub(crate) point: Point,
     /// 繋いだ所の根。
     pub(crate) root: NodeId,
     /// `mount` の呼び出しが渡した、繋いだものの名前。
@@ -77,7 +47,7 @@ pub enum Locking {
 }
 
 /// 繋いだ所の表。
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Mounts {
     /// 名前空間ごとの、繋いだ順の並び。
     spaces: BTreeMap<u32, Vec<Attached>>,
@@ -97,6 +67,11 @@ pub(crate) const fn first() -> u32 {
 }
 
 impl Mounts {
+    /// 始めの名前空間に根の繋ぎ `top` だけがある表。
+    pub(crate) fn new(top: Attached) -> Mounts {
+        Mounts { spaces: BTreeMap::from([(first(), vec![top])]), members: BTreeMap::new(), openings: BTreeMap::new(), doomed: Vec::new(), made: 0 }
+    }
+
     /// プロセス `process` の名前空間。
     pub(crate) fn space_of(&self, process: Process) -> u32 {
         match self.members.get(&process) {
@@ -122,25 +97,30 @@ impl Mounts {
     /// `at` に重ねて繋いだ所を上まで渡る。何も繋いでいなければ `at`。
     pub(crate) fn cross(&self, space: u32, at: Spot) -> Spot {
         let mut at = at;
-        while let Some(attached) = self.table(space).iter().rev().find(|attached| attached.point == at) {
+        while let Some(attached) = self.table(space).iter().rev().find(|attached| attached.point == Point::On(at)) {
             at = Spot { mount: attached.id, node: attached.root };
         }
         at
     }
 
-    /// `at` が後から繋いだ所の根なら、繋いだ先。
+    /// `at` がどこかの上に繋いだ所の根なら、繋いだ先。
     pub(crate) fn covered(&self, at: Spot) -> Option<Spot> {
-        self.spaces.values().flatten().find(|attached| attached.id == at.mount && attached.root == at.node).map(|attached| attached.point)
+        self.rooted_at(at).and_then(|attached| attached.point.on())
     }
 
-    /// `at` が、後から繋いだ所か、外されて使う者を待つ所の根か。
+    /// `at` を根とする繋ぎ。名前空間をまたいで探す (繋ぎの番号は一つずつ違う)。
+    fn rooted_at(&self, at: Spot) -> Option<&Attached> {
+        self.spaces.values().flatten().find(|attached| attached.id == at.mount && attached.root == at.node)
+    }
+
+    /// `at` が、繋いだ所か、外されて使う者を待つ所の根か。
     pub(crate) fn is_root(&self, at: Spot) -> bool {
-        self.covered(at).is_some() || self.doomed.contains(&(at.mount, at.node))
+        self.rooted_at(at).is_some() || self.doomed.contains(&(at.mount, at.node))
     }
 
-    /// `node` が、どれかの繋ぎの根か。
-    pub(crate) fn roots_at(&self, node: NodeId) -> bool {
-        self.doomed.iter().any(|&(_, root)| root == node) || self.spaces.values().flatten().any(|attached| attached.root == node)
+    /// 全ての繋ぎと、外して使う者を待つ繋ぎの根。
+    pub(crate) fn roots(&self) -> impl Iterator<Item = NodeId> {
+        self.spaces.values().flatten().map(|attached| attached.root).chain(self.doomed.iter().map(|&(_, root)| root))
     }
 
     /// 次の tmpfs の番号。
@@ -152,6 +132,13 @@ impl Mounts {
     /// 次の繋ぎの番号。
     pub(crate) const fn mount_id(&mut self) -> MountId {
         MountId(self.number())
+    }
+
+    /// `space` の繋ぎ `id` を `point` に移し、外せない印を `locked` にする。
+    pub(crate) fn move_to(&mut self, space: u32, id: MountId, point: Point, locked: bool) {
+        if let Some(attached) = self.spaces.get_mut(&space).into_iter().flatten().find(|attached| attached.id == id) {
+            (attached.point, attached.locked) = (point, locked);
+        }
     }
 
     /// `space` に繋ぎを足す。
@@ -166,7 +153,7 @@ impl Mounts {
         let mut gone = vec![id];
         let mut index = 0;
         while let Some(attached) = table.get(index) {
-            if gone.contains(&attached.id) || gone.contains(&attached.point.mount) {
+            if gone.contains(&attached.id) || attached.point.on().is_some_and(|point| gone.contains(&point.mount)) {
                 gone.push(attached.id);
                 removed.push(table.remove(index));
                 // (中に繋いだ繋ぎが、前に並んでいることがある)
@@ -183,7 +170,7 @@ impl Mounts {
         let mut found = Vec::new();
         for (&space, table) in &self.spaces {
             for attached in table {
-                if attached.point.node == point {
+                if attached.point.on().is_some_and(|spot| spot.node == point) {
                     found.push((space, attached.id));
                 }
             }
@@ -228,9 +215,7 @@ impl Mounts {
         }
         for attached in &mut table {
             for &(old, new) in &renamed {
-                if attached.point.mount == old {
-                    attached.point.mount = new;
-                }
+                attached.point.renamed(old, new);
             }
         }
         self.spaces.insert(to, table);
@@ -257,8 +242,13 @@ impl Mounts {
         &self.doomed
     }
 
-    /// 根が `root` の、外した繋ぎを忘れる。
-    pub(crate) fn buried(&mut self, root: NodeId) {
+    /// 外した繋ぎ `id` を忘れる。
+    pub(crate) fn buried(&mut self, id: MountId) {
+        self.doomed.retain(|&(waiting, _)| waiting != id);
+    }
+
+    /// 根が `root` の、外した繋ぎを全て忘れる (根を除いた)。
+    pub(crate) fn razed(&mut self, root: NodeId) {
         self.doomed.retain(|&(_, waiting)| waiting != root);
     }
 

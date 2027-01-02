@@ -1,6 +1,5 @@
 //! 置き場所に書かれた綴りを聞く。大文字と小文字を区別しない置き場所では、引いた綴りと違うことがある。
 
-use crate::tree::mounts::Spot;
 use crate::path::Path;
 use crate::store::Store;
 use crate::tree::{End, Last};
@@ -16,6 +15,7 @@ impl<S: Store> Files<S> {
         let found = self.find(path, End::Keep)?;
         match found.last {
             Last::Named(name) => self.tree.directory(found.parent.node)?.spelled(&name).map(<[u8]>::to_vec).ok_or(Failure::Refused(Refusal::NoEntry)),
+            Last::Unusable => Err(Failure::Refused(Refusal::NoEntry)),
             Last::Here | Last::Up | Last::Root | Last::Long(_) | Last::Program(_) | Last::Opened(_) => Err(Failure::Unmeasured(Case::NameBytes)),
         }
     }
@@ -26,6 +26,6 @@ impl<S: Store> Files<S> {
     /// - 拒む: 消されたディレクトリなら `Refusal::NoEntry` @test(sake-files::spelled the_disk_keeps_the_spelling)
     /// - 後: `/` で始まる @test(sake-files::spelled the_disk_keeps_the_spelling)
     pub fn current_spelling(&self) -> Answer<Vec<u8>> {
-        Ok(self.tree.way_in(Spot::ROOT, self.tree.current()?, false)?.path)
+        Ok(self.tree.way_in(self.tree.mounts.top(self.tree.mounts.space_of(self.tree.process())), self.tree.current()?, false)?.path)
     }
 }

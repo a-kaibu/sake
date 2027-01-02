@@ -143,7 +143,7 @@ pub(super) fn set_item(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (lparam, encodin
         Err(reply) => return Ok(reply),
     };
     requests::settable(requests::Fields { mask, subitem }).map_err(|case| unsupported(API, case))?;
-    edit(ctx, hwnd, Act::Edit { item, mask, subitem, text, param, image, wide: encoding == Encoding::Wide })
+    edit(ctx, hwnd, Act::Edit { item, mask, subitem, text, param, image, encoding })
 }
 
 /// LVM_SETITEMTEXTA: LVITEMA の副項目と文字で、番号 `item` の項目の文字を替える。
@@ -153,7 +153,7 @@ pub(super) fn set_text(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, (lpar
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
-    edit(ctx, hwnd, Act::Edit { item, mask: LVIF_TEXT, subitem, text, param: 0, image: 0, wide: encoding == Encoding::Wide })
+    edit(ctx, hwnd, Act::Edit { item, mask: LVIF_TEXT, subitem, text, param: 0, image: 0, encoding })
 }
 
 /// 文字か利用者の値を替える。項目そのもの (副項目 0) は親に CHANGING を問うてから。無い項目と列は FALSE。

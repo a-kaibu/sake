@@ -66,6 +66,17 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-apfs-names]
+about = "APFS の名前の同じさと、断る名前。文字の表と計算だけ"
+dependencies = ["unicode-normalization"]
+optional = ["proptest", "sake-ordered"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-arm64]
 about = "Arm64 (AArch64、EL0) の命令の意味と参照実行器。OS・ホスト・kome を知らない"
 dependencies = ["sake-num", "flux-rs", "sake-isa", "sake-ordered"]
@@ -464,7 +475,7 @@ process_globals = []
 
 [component.sake-files]
 about = "Unix のファイルの意味: 名前の探し方、リンク、権限、開いたファイルと記述子の表。番号を持たず、OS ごとの違いは型の付いた規則で受け取る"
-dependencies = ["flux-rs", "sake-guestmem", "sake-net-core", "sake-num", "sake-ordered", "sake-tty-core"]
+dependencies = ["flux-rs", "sake-apfs-names", "sake-guestmem", "sake-net-core", "sake-num", "sake-ordered", "sake-tty-core"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -538,7 +549,7 @@ process_globals = []
 
 [component.sake-gdiplus-rules]
 about = "GDI+ の位置と寸法の計算。ゲストの状態もメモリも知らない"
-dependencies = ["flux-rs", "sake-geom", "sake-image", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-vector", "sake-ordered"]
+dependencies = ["flux-rs", "libm", "sake-geom", "sake-image", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-vector", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1105,7 +1116,7 @@ process_globals = []
 
 [component.sake-raster]
 about = "画素と 3D の描画の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["smallvec", "flux-rs", "libm", "num-traits", "sake-cpu", "sake-geom", "sake-mem", "sake-num", "sake-save", "sake-ordered"]
+dependencies = ["smallvec", "flux-rs", "libm", "num-traits", "sake-cpu", "sake-geom", "sake-mem", "sake-num", "sake-save", "sake-ordered", "wide"]
 optional = ["proptest"]
 unsafe = false
 # GPU と比べる命令の並びは、試験が標準出力へ出して sake-ci gpu が受け取る。本体は I/O に触れない。

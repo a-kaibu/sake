@@ -15,7 +15,7 @@ use sake_core::end::Case;
 use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
-use sake_winapi::args::Hinstance;
+use sake_winapi::args::{Hinstance, Wide};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step, refuse_fault};
@@ -93,7 +93,7 @@ impl View<'_> {
         if instance.0 == 0 || instance.0 != self.image_base || name.get() >> 16 == 0 {
             return Err(refused(User32Case::OtherClassQuery));
         }
-        let Ok(mut key) = class_name::<true>(&mut self.guest, name)? else { return Err(refused(User32Case::OtherClassQuery)) };
+        let Ok(mut key) = class_name::<Wide>(&mut self.guest, name)? else { return Err(refused(User32Case::OtherClassQuery)) };
         key.make_ascii_uppercase();
         if key.is_empty() || SYSTEM_CLASSES.contains(&key.as_slice()) {
             return Err(refused(User32Case::EmptyNameOrSystemClass));
@@ -128,6 +128,11 @@ impl View<'_> {
 /// - 拒む: 実行ファイル以外のモジュール、アトム、システムか空の名前、測っていない形のクラス、DLL の持つ名前、書けない構造体と 48 でない cbSize は止まる
 /// - 後: 見つければ構造体を書いてアトムを返し最後のエラーは変えない。無ければ書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 @test(a_found_class_is_described) @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests wideclass::the_default_host_matches_windows) @test(sake::guests noclass::the_default_host_matches_windows)
 pub struct GetClassInfoWide<const EX: bool>(PhantomData<()>);
+
+/// GetClassInfoW。
+pub type GetClassInfoW = GetClassInfoWide<false>;
+/// GetClassInfoExW。
+pub type GetClassInfoExW = GetClassInfoWide<true>;
 
 impl<const EX: bool> Operation for GetClassInfoWide<EX> {
     type Args = (Hinstance, Va, Va);

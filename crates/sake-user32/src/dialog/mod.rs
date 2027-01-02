@@ -285,7 +285,7 @@ fn template_font(ctx: &mut Ctx<'_, '_, User>, template: &Template) -> Result<(u3
 /// - 失敗: 変えうる ctx — 入口を足した後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<(), End>)]
 pub(crate) fn adopt_wide_proc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
-    let gate = super::control::dialog_proc_gate(ctx, true)?;
+    let gate = super::control::dialog_proc_gate(ctx, Encoding::Wide)?;
     ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作ったダイアログが無い"))?.proc_addr = gate;
     Ok(())
 }
@@ -334,8 +334,8 @@ pub(crate) const fn font_case(error: BaseUnitsError) -> User32Case {
 /// - 失敗: 変えうる ctx — フォントを作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, &Opening) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> {
-    let Opening { instance, template, owner, dlgproc, param, width: caller, mode, wide } = opening;
-    let (instance, dlgproc, param, caller, mode, wide) = (*instance, *dlgproc, *param, *caller, *mode, *wide);
+    let Opening { instance, template, owner, dlgproc, param, width: caller, mode, encoding } = opening;
+    let (instance, dlgproc, param, caller, mode, encoding) = (*instance, *dlgproc, *param, *caller, *mode, *encoding);
     const API: &str = "DialogBoxParamA";
     let style = template.style;
     if style & super::family::WS_CHILD != 0 {
@@ -376,14 +376,14 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
         Mode::Modal | Mode::Sheet => *owner,
         Mode::Modeless => None,
     };
-    let modal = Modal { font: handle, units, def_id: 0, def_chosen: false, focus: None, ended: None, owner: disabled, mode, wide, idle_told: false };
+    let modal = Modal { font: handle, units, def_id: 0, def_chosen: false, focus: None, ended: None, owner: disabled, mode, encoding, idle_told: false };
     let shape = Shape {
         class: SystemClass::Dialog, style: made.style, ex_style: made.ex_style, window, client, text: Wide::new(template.title.clone()),
         family: owner.map(|owner| Family::Owned { owner }).absent(Absent::Omitted, Family::Top), role: Role::Dialog(modal),
     };
     let hwnd = insert(ctx, instance, shape)?;
     put_word(ctx.dll_mut().words.extra_mut(hwnd), dlgproc_offset(caller), dlgproc);
-    if wide {
+    if encoding == Encoding::Wide {
         adopt_wide_proc(ctx, hwnd)?;
     }
     modal::register(ctx, hwnd, template.clone(), param)?;

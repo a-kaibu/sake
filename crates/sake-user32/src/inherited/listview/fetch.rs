@@ -64,7 +64,7 @@ pub(super) fn fetch(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, ask: Ask, (wanted, 
         abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &[0, 0]).or_unsupported(API, User32Case::UnreadableWritableMemory)?;
     }
     let send = Step::Send(Send { hwnd: parent, message: WM_NOTIFY, wparam: Param::Value(id), lparam: Param::ListAsk { list: hwnd, ask: Ask { buffer: asked, ..ask } }, check: Check::ListText(image, true) });
-    seq::answering(ctx, vec![send, then(hwnd, Act::Copy { buffer, room, wanted, wide: encoding == Encoding::Wide, lent })], 0)
+    seq::answering(ctx, vec![send, then(hwnd, Act::Copy { buffer, room, wanted, encoding, lent })], 0)
 }
 
 /// 像の番号だけを親に問い、答えを呼び出し側の欄に書いて TRUE を返す。
@@ -98,10 +98,10 @@ pub(crate) fn received(ctx: &mut Ctx<'_, '_, User>, block: Option<&[u8]>, (image
 /// # 契約
 /// - 拒む: 文字を読めないか書けないか、A で既定の ANSI コードページにできない文字なら `End`
 /// - 後: 頭の決まりのとおりに写すか番地を書く @test(sake::guests listwide::the_default_host_matches_windows)
-pub(super) fn deliver(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, given: u32, (buffer, room, wanted, wide, lent): (u32, u32, Wanted, bool, u32)) -> Result<u32, End> {
+pub(super) fn deliver(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, given: u32, (buffer, room, wanted, encoding, lent): (u32, u32, Wanted, Encoding, u32)) -> Result<u32, End> {
     // 親の指した文字は、知らせの形式の文字。
-    let source = if state_of(ctx.dll_mut(), hwnd)?.unicode { Encoding::Wide } else { Encoding::Ansi };
-    let direct = wide && source == Encoding::Wide;
+    let source = state_of(ctx.dll_mut(), hwnd)?.encoding;
+    let direct = encoding == Encoding::Wide && source == Encoding::Wide;
     if direct && let Wanted::Item(field) = wanted {
         abi::write_bytes(ctx.core().process, ctx.env(), Va::new(field), &le_bytes(&[given])).or_unsupported(API, User32Case::UnreadableWritableMemory)?;
         return Ok(TRUE);
@@ -112,7 +112,7 @@ pub(super) fn deliver(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, given: u32, (buff
     let length = if direct {
         text::write(ctx, &units, buffer, room, Encoding::Wide)?;
         units.len()
-    } else if wide {
+    } else if encoding == Encoding::Wide {
         let bytes: Vec<u8> = head(&units, room)?.iter().flat_map(|unit| unit.to_le_bytes()).collect();
         abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &bytes).or_unsupported(API, User32Case::UnreadableWritableMemory)?;
         units.len().min(sake::guest::host_len(room))

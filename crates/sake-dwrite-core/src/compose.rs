@@ -9,6 +9,7 @@ mod frame;
 #[cfg(test)]
 mod tests;
 
+use sake_kernel32_core::codepage::CodePage;
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::step::Halt;
 
@@ -16,7 +17,7 @@ use crate::cases::DwriteCase;
 use crate::format::{Choice, Trimming};
 use crate::grains::{Grain, grains};
 use crate::ink::is_bare;
-use crate::justify::{Page, Seat, justified, stretch_of};
+use crate::justify::{Seat, justified, stretch_of};
 use crate::layout::state::Layout;
 use crate::levels::{is_backward, turned};
 use crate::place::{Across, Rise, Row, top_of};
@@ -91,8 +92,8 @@ const fn trim_of(trimming: Trimming) -> Trim {
 /// # 契約
 /// - 拒む: 広がり方の決まりに合わない文字なら拒む
 /// - 後: 最後のタブより後ろのまとまりの縁へ余りを分けた幅。分ける縁を返す @test(sake::guests dwjustcl::the_default_host_matches_windows)
-#[flux_rs::spec(fn(Page, &mut [Piece], f32) -> Result<(), Halt>)]
-fn stretched(page: Page, pieces: &mut [Piece], slack: f32) -> Result<(), Halt> {
+#[flux_rs::spec(fn(CodePage, &mut [Piece], f32) -> Result<(), Halt>)]
+fn stretched(page: CodePage, pieces: &mut [Piece], slack: f32) -> Result<(), Halt> {
     let end = inked(pieces.iter().map(|piece| &piece.cluster));
     let first = pieces.iter().take(end).rposition(|piece| piece.cluster.role == Role::Tab).map(|tab| tab.saturating_add(1)).absent(Absent::NotFound, 0);
     let Some(row) = pieces.get_mut(first..end) else { return Ok(()) };

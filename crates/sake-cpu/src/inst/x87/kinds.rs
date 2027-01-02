@@ -16,7 +16,7 @@ impl X87 {
             X87::Load(src) => X87::Load(src.at_address(addr)),
             X87::Store { dst, pop, fraction } => X87::Store { dst: dst.at_address(addr), pop, fraction },
             X87::Arith { op, src } => X87::Arith { op, src: src.at_address(addr) },
-            X87::Compare { src, pops, unordered } => X87::Compare { src: src.at_address(addr), pops, unordered },
+            X87::Compare { src, pops, quiet } => X87::Compare { src: src.at_address(addr), pops, quiet },
             X87::StoreStatus(StatusTo::Mem(_)) => X87::StoreStatus(StatusTo::Mem(mem)),
             X87::StoreControl(_) => X87::StoreControl(mem),
             X87::LoadControl(_) => X87::LoadControl(mem),

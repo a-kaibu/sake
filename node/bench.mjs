@@ -340,9 +340,9 @@ if (process.argv[2] === "--ab") {
   process.exit(0);
 }
 
-// シナリオを別の Node のプロセスで一度動かしたときの最大の RSS と V8 のヒープ。
+// 別の Node のプロセスで一度動かした最大の RSS と V8 のヒープ。子は process.exit で終わるので裏の翻訳を止める (run.mjs)。
 function probe(scenario) {
-  const out = execFileSync(process.execPath, [new URL(import.meta.url).pathname, "--probe", wasm, dir, scenario.exe, scenario.translate ? "1" : "0"], { encoding: "utf8" });
+  const out = execFileSync(process.execPath, ["--no-concurrent-sparkplug", new URL(import.meta.url).pathname, "--probe", wasm, dir, scenario.exe, scenario.translate ? "1" : "0"], { encoding: "utf8" });
   return JSON.parse(out.trim().split("\n").pop());
 }
 

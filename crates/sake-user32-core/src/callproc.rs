@@ -4,11 +4,11 @@
 
 use core::marker::PhantomData;
 
-use sake_winapi::encoding::Encoding;
+use sake_winapi::encoding::{Encoding, Letters};
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 use sake_core::end::Broken;
-use sake_winapi::args::{Hwnd, MessageNumber};
+use sake_winapi::args::{Hwnd, MessageNumber, Ansi, Wide};
 use sake_winapi::guest::Va;
 use sake_winapi::portable::{MessageLparam, MessageWparam};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
@@ -55,16 +55,16 @@ impl Ask for Call {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Calling;
 
-/// CallWindowProcA が呼ぶ番地: 手続き `proc` (`wide` は W で登録したクラスの手続きか)。
+/// CallWindowProcA が呼ぶ番地: 手続き `proc` (`wide_class` は W で登録したクラスの手続きか)。
 ///
 /// # 契約
 /// - 拒む: NULL は `NullWindowProc`、W のクラスの手続きは `WideClass` (どちらも Windows で測っていない) @test(only_a_narrow_procedure_is_called)
 /// - 後: 他は `proc` そのもの @test(sake::guests ovlstatic::the_default_host_matches_windows) @test(only_a_narrow_procedure_is_called)
-pub(crate) const fn ansi_target(proc: u32, wide: bool) -> Result<u32, User32Case> {
+pub(crate) const fn ansi_target(proc: u32, wide_class: bool) -> Result<u32, User32Case> {
     if proc == 0 {
         return Err(User32Case::NullWindowProc);
     }
-    if wide {
+    if wide_class {
         return Err(User32Case::WideClass);
     }
     Ok(proc)
@@ -85,14 +85,14 @@ fn aware_of_wide(view: &CallView<'_>, hwnd: Hwnd, proc: u32) -> bool {
     matches!(view.roles.encoding(hwnd), Some(Encoding::Wide)) && class.is_some_and(|class| class.proc_addr == proc)
 }
 
-/// CallWindowProcA と CallWindowProcW の呼ぶ先 (`WIDE` は W 版)。
+/// CallWindowProcA と CallWindowProcW の呼ぶ先 (`L` は W 版)。
 ///
 /// # 契約
 /// - 拒む: NULL の手続き。A は W で登録したクラスの手続き (文字の変換を測っていない)。W は中身の変わるメッセージ ([`converts`]) を A で
 ///   登録したクラスの手続き ([`aware_of_wide`] のものの他) へ渡すもの
 /// - 後: 手続き `proc` をそのまま呼ぶ @test(sake::guests wideclass::the_default_host_matches_windows) @test(sake::guests sheetwide::the_default_host_matches_windows)
-fn target(view: &CallView<'_>, wide: bool, (proc, hwnd, message, wparam): (u32, Hwnd, MessageNumber, u32)) -> Result<u32, User32Case> {
-    if !wide {
+fn target(view: &CallView<'_>, encoding: Encoding, (proc, hwnd, message, wparam): (u32, Hwnd, MessageNumber, u32)) -> Result<u32, User32Case> {
+    if encoding == Encoding::Ansi {
         return ansi_target(proc, registered(view, proc, Encoding::Wide));
     }
     if proc == 0 {
@@ -109,14 +109,14 @@ fn word(value: u64) -> Result<u32, Halt> {
     narrow(value).map_err(|_| Halt::Broken(Broken::State("32 ビットの呼び出しの引数が語に収まらない")))
 }
 
-/// CallWindowProcA (`WIDE` が偽) と CallWindowProcW。
-pub struct CallWindowProc<const WIDE: bool>(PhantomData<()>);
+/// CallWindowProcA (`L` が [`Ansi`](sake_winapi::args::Ansi)) と CallWindowProcW。
+pub struct CallWindowProc<L>(PhantomData<L>);
 /// CallWindowProcA。
-pub type CallWindowProcA = CallWindowProc<false>;
+pub type CallWindowProcA = CallWindowProc<Ansi>;
 /// CallWindowProcW。
-pub type CallWindowProcW = CallWindowProc<true>;
+pub type CallWindowProcW = CallWindowProc<Wide>;
 
-impl<const WIDE: bool> Operation for CallWindowProc<WIDE> {
+impl<L: Letters> Operation for CallWindowProc<L> {
     type Args = (Va, Hwnd, MessageNumber, MessageWparam, MessageLparam);
     type State<'a> = CallView<'a>;
     type Ask = Call;
@@ -124,7 +124,7 @@ impl<const WIDE: bool> Operation for CallWindowProc<WIDE> {
 
     fn start(view: CallView<'_>, (proc, hwnd, message, wparam, lparam): Self::Args) -> Result<Step<Call, Calling>, Halt> {
         let (wparam, lparam) = (word(wparam.0)?, word(lparam.0)?);
-        let target = target(&view, WIDE, (proc.get(), hwnd, message, wparam)).map_err(|case| Halt::Refused(case.into()))?;
+        let target = target(&view, L::ENCODING, (proc.get(), hwnd, message, wparam)).map_err(|case| Halt::Refused(case.into()))?;
         Ok(Step::Ask(Call { target, hwnd, message: message.0, wparam, lparam }, Calling))
     }
 

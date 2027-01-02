@@ -8,6 +8,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::encoding::{Encoding, Letters};
 use sake_core::end::{Broken, Case};
 use sake_host::fold_unit;
 use sake_kernel32_core::codepage::{CodePage, cp932::Invalid, widen};
@@ -109,8 +110,8 @@ const fn search_start(after_at: Option<usize>) -> Option<usize> {
 
 impl View<'_> {
     /// クラスの引数。
-    fn class<const WIDE: bool>(&mut self, at: Va) -> Result<ClassWanted, Halt> {
-        let name = names::class_name::<WIDE>(&mut self.guest, at)?;
+    fn class<L: Letters>(&mut self, at: Va) -> Result<ClassWanted, Halt> {
+        let name = names::class_name::<L>(&mut self.guest, at)?;
         Ok(match name {
             Ok(mut text) => {
                 text.make_ascii_uppercase();
@@ -133,8 +134,8 @@ impl View<'_> {
     }
 
     /// 題の引数の畳んだ単位。NULL は `None`。
-    fn title<const WIDE: bool>(&mut self, at: Va) -> Result<Option<Vec<u16>>, Halt> {
-        if WIDE && at.get() >> 16 != 0 {
+    fn title<L: Letters>(&mut self, at: Va) -> Result<Option<Vec<u16>>, Halt> {
+        if L::ENCODING == Encoding::Wide && at.get() >> 16 != 0 {
             let units = self.guest.wide_string(at, NAME_LIMIT)?.ok_or(refused(User32Case::NameOver256Bytes))?;
             return Ok(Some(folded(&units)));
         }
@@ -169,9 +170,9 @@ impl View<'_> {
 ///
 /// # 契約
 /// - 後: このプロセスの最上位のウィンドウのうちクラス (名前は大文字と小文字を区別しない、アトム、NULL は全て) と題 (NULL は全て、他は畳んだ単位の全体が等しい) の当たる最も新しいものを返し、無ければシェルのウィンドウが当たればそれ、他は 0。最後のエラーは変えない @test(the_newest_match_is_found) @test(sake::guests findwin::the_default_host_matches_windows) @test(sake::guests msgwide::the_default_host_matches_windows)
-pub fn find_window<const WIDE: bool>(mut view: View<'_>, (class_name, window_name): (Va, Va)) -> Result<Answer, Halt> {
-    let class = view.class::<WIDE>(class_name)?;
-    let title = view.title::<WIDE>(window_name)?;
+pub fn find_window<L: Letters>(mut view: View<'_>, (class_name, window_name): (Va, Va)) -> Result<Answer, Halt> {
+    let class = view.class::<L>(class_name)?;
+    let title = view.title::<L>(window_name)?;
     let mut found = None;
     // ハンドルは作った順に大きくなるので、後ろから見ると新しい順。
     for (hwnd, window) in view.windows.iter().rev() {
@@ -199,9 +200,9 @@ pub fn find_window<const WIDE: bool>(mut view: View<'_>, (class_name, window_nam
 ///
 /// # 契約
 /// - 後: 親の直の子のうち `after` の後 (NULL なら最初) からクラスと題の当たる最初の子を返し、無ければ 0。最後のエラーは変えない @test(the_next_child_after_is_found) @test(sake::guests comboedit::the_default_host_matches_windows) @test(sake::guests dlgtextw::the_default_host_matches_windows)
-pub fn find_window_ex<const WIDE: bool>(mut view: View<'_>, (parent, after, class_name, window_name): (Hwnd, Hwnd, Va, Va)) -> Result<Answer, Halt> {
-    let class = view.class::<WIDE>(class_name)?;
-    let title = view.title::<WIDE>(window_name)?;
+pub fn find_window_ex<L: Letters>(mut view: View<'_>, (parent, after, class_name, window_name): (Hwnd, Hwnd, Va, Va)) -> Result<Answer, Halt> {
+    let class = view.class::<L>(class_name)?;
+    let title = view.title::<L>(window_name)?;
     if let ClassWanted::Key(key) = &class
         && !view.facts.registered(key)
         && !SYSTEM_CLASSES.contains(&key.as_slice())

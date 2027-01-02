@@ -15,7 +15,7 @@ pub enum Kind {
     Helper,
     /// 遅延したフラグを作る `env.flags` の呼び出し。
     Flags,
-    /// つなぎ (`env.chain` の末尾呼び出し)。
+    /// つなぎ (`chain` の末尾呼び出し)。
     Chain,
     /// 局所変数の読み書き。
     Local,

@@ -123,7 +123,7 @@ proptest! {
             let before = model.clone();
             model.apply(step, page);
             match step {
-                Step::Import(stem) => ledger.import(stem),
+                Step::Import(stem) => ledger.import(stem, &format!("{stem}.dll")),
                 Step::Count(stem) => prop_assert_eq!(ledger.count(stem, Some(String::from("path"))), Ok(())),
                 Step::Release(stem) => match ledger.release(stem, Deeds::NONE) {
                     Ok(Released::Missing) => prop_assert!(!before.loaded(stem)),
@@ -160,7 +160,7 @@ proptest! {
         for step in steps {
             model.apply(step, 0);
             if let Step::Import(stem) = step {
-                ledger.import(stem);
+                ledger.import(stem, &format!("{stem}.dll"));
             }
         }
         let before = ledger.clone();
@@ -184,12 +184,12 @@ proptest! {
     fn imports_of_a_guest_dll_can_be_dropped(first in proptest::sample::subsequence(&STEMS[..], 0..6), later in proptest::sample::subsequence(&STEMS[..], 0..6)) {
         let mut ledger = Ledger::default();
         for stem in &first {
-            ledger.import(stem);
+            ledger.import(stem, &format!("{stem}.dll"));
         }
         let before = ledger.imported();
         prop_assert!(before.iter().all(|stem| ledger.pinned(stem)));
         for stem in &later {
-            ledger.import(stem);
+            ledger.import(stem, &format!("{stem}.dll"));
         }
         let dropped = ledger.release_imports(&before);
         prop_assert!(dropped.iter().all(|stem| ledger.loaded(stem) && !ledger.pinned(stem) && !before.contains(stem)));

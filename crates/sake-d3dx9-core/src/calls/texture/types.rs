@@ -147,31 +147,6 @@ pub enum Step {
     },
 }
 
-/// 作るテクスチャの形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Shape {
-    /// 平面。
-    Flat,
-    /// キューブ。
-    Cube,
-    /// 立体。
-    Volume,
-}
-
-impl Shape {
-    /// 規則の形。
-    ///
-    /// # 契約
-    /// - 後: 同じ形 @test(sake::guests d3dxcube::the_default_host_matches_windows)
-    pub(in crate::calls) const fn kind(self) -> Kind {
-        match self {
-            Shape::Flat => Kind::Flat,
-            Shape::Cube => Kind::Cube,
-            Shape::Volume => Kind::Volume,
-        }
-    }
-}
-
 /// 方法を呼んで待つ間の続き。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Job {
@@ -184,5 +159,5 @@ pub struct Job {
     /// 待っている方法。
     pub(super) step: Step,
     /// テクスチャの形。
-    pub(super) shape: Shape,
+    pub(super) shape: Kind,
 }

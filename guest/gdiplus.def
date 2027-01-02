@@ -1,5 +1,11 @@
 LIBRARY gdiplus.dll
 EXPORTS
+    GdipBitmapApplyEffect@24
+    GdipSetEffectParameters@12
+    GdipGetEffectParameters@12
+    GdipGetEffectParameterSize@8
+    GdipDeleteEffect@4
+    GdipCreateEffect@20
     GdipCreateBitmapFromFile@8
     GdipCreateBitmapFromFileICM@8
     GdipLoadImageFromFile@8
@@ -485,3 +491,7 @@ GdipAddPathString@32
     GdipSetPenCompoundArray@12
     GdipGetPenCompoundCount@8
     GdipGetPenCompoundArray@12
+    GdipSetPenCustomStartCap@8
+    GdipSetPenCustomEndCap@8
+    GdipGetPenCustomStartCap@8
+    GdipGetPenCustomEndCap@8

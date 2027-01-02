@@ -1,11 +1,11 @@
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
-use sake_winapi::args::Hinstance;
+use sake_winapi::args::{Hinstance, Ansi, Wide};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Operation, Step};
 
-use super::{BitmapAsk, BitmapReply, LoadBitmap, Loading, Next};
+use super::{BitmapAsk, BitmapReply, LoadBitmap, Loading, Next, Wish};
 use crate::testing::guest_of;
 
 /// 資源の中身の番地。
@@ -35,7 +35,7 @@ proptest! {
     #[test]
     fn the_found_resource_decides_the_bitmap(width in 1_i32..6, height in 1_i32..6, fill in any::<u8>(), top_down in any::<bool>()) {
         let mut memory = dib(width, if top_down { height.saturating_neg() } else { height }, fill);
-        let found = LoadBitmap::<false>::resume(loading(&mut memory), Next::Read, BitmapReply::Found(Some(AT)));
+        let found = LoadBitmap::<Ansi>::resume(loading(&mut memory), Next::Read(Wish::default()), BitmapReply::Found(Some(AT)));
         match found {
             Ok(Step::Done(answer)) => prop_assert!(top_down && answer.value == 0 && answer.error.is_none()),
             Ok(Step::Ask(BitmapAsk::Make { width: wide, height: tall, pixels }, Next::Return)) => {
@@ -46,7 +46,7 @@ proptest! {
             }
             _ => return Err(TestCaseError::fail("思わぬ歩み")),
         }
-        let missing = LoadBitmap::<false>::resume(loading(&mut memory), Next::Read, BitmapReply::Found(None));
+        let missing = LoadBitmap::<Ansi>::resume(loading(&mut memory), Next::Read(Wish::default()), BitmapReply::Found(None));
         let Ok(Step::Done(answer)) = missing else { return Err(TestCaseError::fail("尋ねた")) };
         prop_assert_eq!((answer.value, answer.error), (0, Some(WinError::RESOURCE_NAME_NOT_FOUND)));
     }
@@ -55,10 +55,10 @@ proptest! {
     #[test]
     fn a_null_module_asks_for_the_system_bitmap(id in 1_u32..0x1_0000, module in 1_u32..) {
         let mut memory = BTreeMap::new();
-        let system = LoadBitmap::<true>::start(loading(&mut memory), (Hinstance(0), Va::new(id)));
+        let system = LoadBitmap::<Wide>::start(loading(&mut memory), (Hinstance(0), Va::new(id)));
         prop_assert!(matches!(system, Ok(Step::Ask(BitmapAsk::System(name), Next::Return)) if name == id));
-        let resource = LoadBitmap::<true>::start(loading(&mut memory), (Hinstance(module), Va::new(id)));
-        let Ok(Step::Ask(BitmapAsk::Find { module: asked, key }, Next::Read)) = resource else { return Err(TestCaseError::fail("引かない")) };
+        let resource = LoadBitmap::<Wide>::start(loading(&mut memory), (Hinstance(module), Va::new(id)));
+        let Ok(Step::Ask(BitmapAsk::Find { module: asked, key }, Next::Read(_))) = resource else { return Err(TestCaseError::fail("引かない")) };
         prop_assert_eq!((asked, key), (module, sake_pe::Key::Id(u16::try_from(id).map_err(|_| TestCaseError::fail("番号"))?)));
     }
 }

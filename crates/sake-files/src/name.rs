@@ -1,5 +1,7 @@
 //! 名前の区切りと比べ方。
 
+use sake_apfs_names::Unusable;
+
 use crate::{Answer, Case, Failure, Manner, Refusal, Rules};
 
 /// 名前の比べ方。
@@ -7,7 +9,7 @@ use crate::{Answer, Case, Failure, Manner, Refusal, Rules};
 pub enum Names {
     /// バイト列のまま比べる。
     Exact,
-    /// 大文字と小文字を区別しない (ASCII の名前だけ)。
+    /// macOS の APFS の通り、正準分解と大文字小文字の畳み込みをした形で比べる ([`sake_apfs_names`])。
     FoldCase,
 }
 
@@ -73,6 +75,8 @@ pub(crate) enum Part {
     Up,
     /// 長さの上限を超える名前。
     Long,
+    /// 作れない名前 (UTF-8 でないか、割り当ての無い番号を含む)。
+    Unusable,
 }
 
 /// 名前の一区切りと、後ろに `/` があったか。
@@ -89,16 +93,21 @@ fn part(rules: &Rules, bytes: &[u8]) -> Answer<Part> {
         b".." => return Ok(Part::Up),
         _ => {}
     }
-    if bytes.len() > rules.name_max {
-        return match rules.manner {
-            Manner::Xnu => Err(Failure::Unmeasured(Case::LongName)),
-            Manner::Linux => Ok(Part::Long),
-        };
+    // (APFS は UTF-16 の単位で数え、tmpfs はバイトで数える)
+    let long = match rules.names {
+        Names::Exact => bytes.len() > rules.name_max,
+        Names::FoldCase => sake_apfs_names::too_long(bytes),
+    };
+    if long {
+        return Ok(Part::Long);
     }
     let name: Box<[u8]> = match rules.names {
         Names::Exact => bytes.into(),
-        Names::FoldCase if bytes.is_ascii() => bytes.to_ascii_lowercase().into(),
-        Names::FoldCase => return Err(Failure::Unmeasured(Case::NameBytes)),
+        Names::FoldCase => match sake_apfs_names::key(bytes) {
+            Ok(key) => key.into(),
+            Err(Unusable::Illegal) => return Ok(Part::Unusable),
+            Err(Unusable::Unmeasured) => return Err(Failure::Unmeasured(Case::NameBytes)),
+        },
     };
     Ok(Part::Named(Name { key: name, spelled: bytes.into() }))
 }

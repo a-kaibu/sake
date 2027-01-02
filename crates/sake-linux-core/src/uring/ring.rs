@@ -1,8 +1,9 @@
 //! 二つの輪の進め方。ゲストが書いた末尾と先頭を読み、要求を取り出し、答えを置く。
 
+use super::draining::Finished;
 use std::collections::VecDeque;
 
-use super::completion::Completion;
+use super::completion::{Completion, MORE};
 use super::entry::Entry;
 use super::layout::{
     CQ_ENTRIES, CQ_FLAGS, CQ_HEAD, CQ_MASK, CQ_TAIL, CQES, EVENTFD_DISABLED, Layout, OVERFLOWED, Part, SQ_DROPPED, SQ_ENTRIES, SQ_FLAGS, SQ_HEAD, SQ_MASK, SQ_TAIL,
@@ -47,13 +48,15 @@ pub struct Ring {
     announced: u32,
     /// 完了の輪に入らなかった答え。
     overflow: VecDeque<Completion>,
+    /// 置いた答えのうち、要求の終わりの数。
+    finished: Finished,
 }
 
 impl Ring {
     /// 形 `layout` の、空の組。
     #[must_use]
     pub const fn new(layout: Layout) -> Ring {
-        Ring { layout, head: 0, tail: 0, announced: 0, overflow: VecDeque::new() }
+        Ring { layout, head: 0, tail: 0, announced: 0, overflow: VecDeque::new(), finished: Finished::NONE }
     }
 
     /// 形。
@@ -143,6 +146,12 @@ impl Ring {
         self.tail
     }
 
+    /// 置いた答えのうち、要求の終わりの数 (続きのある答えは数えない)。折り返す。
+    #[must_use]
+    pub const fn finished(&self) -> Finished {
+        self.finished
+    }
+
     /// 取っておかずに置ける答えの数。
     ///
     /// # 契約
@@ -203,6 +212,9 @@ impl Ring {
     }
 
     fn place<M: Shared>(&mut self, memory: &mut M, completion: Completion) -> Result<(), M::Failure> {
+        if completion.flags & MORE == 0 {
+            self.finished = self.finished.another();
+        }
         let slot = self.tail & self.layout.completions().wrapping_sub(1);
         let at = u64::from(CQES).saturating_add(u64::from(slot).saturating_mul(u64::from(self.layout.completion_size())));
         let mut bytes = completion.bytes().to_vec();

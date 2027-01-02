@@ -13,6 +13,7 @@ mod asks;
 #[cfg(kani)]
 mod proofs;
 
+use sake_winapi::encoding::Encoding;
 pub use asks::{After, DefAsk, Letter, Proceeding, Procedures};
 
 use kome::ThreadId;
@@ -134,7 +135,7 @@ fn own_class(Proceeding { thread, state }: Proceeding<'_>, letter: Letter) -> Tu
         WM_ACTIVATE if left => Err(refused(User32Case::DialogReactivated)),
         WM_ACTIVATE | WM_GETFONT | WM_GETDLGCODE | WM_PARENTNOTIFY | DM_GETDEFID => done(0),
         WM_ERASEBKGND => ask(DefAsk::Erase { hwnd, dc: wparam }, After::Answered),
-        _ if same_as_window(message) => ask(DefAsk::Window { wide: false, letter, font: None }, After::Answered),
+        _ if same_as_window(message) => ask(DefAsk::Window { encoding: Encoding::Ansi, letter, font: None }, After::Answered),
         _ => Err(refused(User32Case::OwnClassDialogMessage)),
     }
 }
@@ -150,12 +151,12 @@ fn refocus(state: &dyn Procedures, thread: ThreadId, saved: Hwnd) -> Vec<Act> {
 }
 
 /// ダイアログの既定の処理。
-fn default(Proceeding { thread, state }: Proceeding<'_>, wide: bool, letter: Letter) -> Turn {
+fn default(Proceeding { thread, state }: Proceeding<'_>, encoding: Encoding, letter: Letter) -> Turn {
     let Letter { hwnd, message, .. } = letter;
     let wparam = word(letter.wparam)?;
     let modal = *state.modal(hwnd).ok_or(refused(User32Case::DefDlgNonDialog))?;
     let activates = wparam & 0xFFFF != 0;
-    let window = |font| ask(DefAsk::Window { wide, letter, font }, After::Answered);
+    let window = |font| ask(DefAsk::Window { encoding, letter, font }, After::Answered);
     match message {
         WM_SETFONT | WM_INITDIALOG | WM_PARENTNOTIFY => done(0),
         WM_GETFONT => done(modal.font),
@@ -198,15 +199,15 @@ fn default(Proceeding { thread, state }: Proceeding<'_>, wide: bool, letter: Let
 }
 
 /// MessageBox の箱でなければ既定の処理、箱なら箱の手続きに先に渡す。
-fn defaulted(state: Proceeding<'_>, wide: bool, letter: Letter) -> Turn {
+fn defaulted(state: Proceeding<'_>, encoding: Encoding, letter: Letter) -> Turn {
     if state.state.message_box(letter.hwnd) {
-        return ask(DefAsk::MessageBox(letter), After::Boxed { wide, letter });
+        return ask(DefAsk::MessageBox(letter), After::Boxed { encoding, letter });
     }
-    default(state, wide, letter)
+    default(state, encoding, letter)
 }
 
 /// 引数を受けてダイアログの手続きを呼ぶか、既定の処理をする。
-fn start(state: Proceeding<'_>, wide: bool, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, MessageWparam, ProcedureLparam)) -> Turn {
+fn start(state: Proceeding<'_>, encoding: Encoding, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, MessageWparam, ProcedureLparam)) -> Turn {
     let letter = Letter { hwnd, message: message.0, wparam: wparam.0, lparam };
     if state.state.modal(hwnd).is_none() {
         return own_class(state, letter);
@@ -214,23 +215,23 @@ fn start(state: Proceeding<'_>, wide: bool, (hwnd, message, wparam, lparam): (Hw
     state.state.clear_result(hwnd, lparam.width);
     let target = state.state.dlgproc(hwnd, lparam.width);
     if target == 0 {
-        return defaulted(state, wide, letter);
+        return defaulted(state, encoding, letter);
     }
-    ask(DefAsk::Call { target, letter }, After::Called { wide, letter })
+    ask(DefAsk::Call { target, letter }, After::Called { encoding, letter })
 }
 
 /// 頼みの答え `reply` を受ける。
 fn resumed(state: Proceeding<'_>, after: After, reply: Option<MessageAnswer>) -> Turn {
     match after {
         After::Answered => answered(reply.ok_or(refused(User32Case::DefDlgNonDialog))?),
-        After::Boxed { wide, letter } => default(state, wide, letter),
-        After::Called { wide, letter } => {
+        After::Boxed { encoding, letter } => default(state, encoding, letter),
+        After::Called { encoding, letter } => {
             let result = reply.ok_or(refused(User32Case::DefDlgNonDialog))?;
             if !state.state.windows().contains_key(&letter.hwnd) {
                 return answered(result);
             }
             if result.0 == 0 {
-                return defaulted(state, wide, letter);
+                return defaulted(state, encoding, letter);
             }
             if direct_result(letter.message) {
                 return answered(result);
@@ -241,7 +242,7 @@ fn resumed(state: Proceeding<'_>, after: After, reply: Option<MessageAnswer>) ->
 }
 
 macro_rules! procedure {
-    ($($(#[$doc:meta])* $name:ident = $wide:literal;)+) => {$(
+    ($($(#[$doc:meta])* $name:ident = $encoding:path;)+) => {$(
         $(#[$doc])*
         pub struct $name;
 
@@ -252,7 +253,7 @@ macro_rules! procedure {
             type Next = After;
 
             fn start(state: Proceeding<'_>, args: Self::Args) -> Turn {
-                start(state, $wide, args)
+                start(state, $encoding, args)
             }
 
             fn resume(state: Proceeding<'_>, after: After, reply: Option<MessageAnswer>) -> Turn {
@@ -269,10 +270,10 @@ procedure! {
     /// - 拒む: ダイアログの欄の無いウィンドウ、ダイアログの欄だけのウィンドウで測っていないメッセージ、TAB の行き先の無い WM_SETFOCUS
     /// - 後: ダイアログは DWLP_MSGRESULT を 0 にして DWLP_DLGPROC の手続きを呼び、0 なら既定の処理、0 でなければ [`direct_result`] の
     ///   メッセージは手続きの答え、他は DWLP_MSGRESULT @test(sake::guests dialog::the_default_host_matches_windows)
-    DefDlgProcA = false;
+    DefDlgProcA = Encoding::Ansi;
     /// `DefDlgProcW(hwnd, message, wparam, lparam)`。
     ///
     /// # 契約
     /// - 後: [`DefDlgProcA`] の、既定の処理が DefWindowProcW のもの @test(sake::guests dlgwide::the_default_host_matches_windows)
-    DefDlgProcW = true;
+    DefDlgProcW = Encoding::Wide;
 }

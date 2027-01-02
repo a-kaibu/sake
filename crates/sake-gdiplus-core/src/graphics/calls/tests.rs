@@ -4,6 +4,7 @@
 use proptest::prelude::*;
 
 use super::*;
+use sake_gdiplus_rules::arithmetic::Arithmetic;
 use sake_gdiplus_rules::graphics::Target;
 use sake_gdiplus_rules::loaded::Resolution;
 use sake_gdiplus_rules::matrix::Order;
@@ -34,7 +35,7 @@ impl World {
     }
 
     fn state(&mut self) -> State<'_> {
-        State { running: true, graphics: &mut self.graphics, matrices: &mut self.matrices, states: &mut self.states, guest: self.memory.guest() }
+        State { running: true, graphics: &mut self.graphics, matrices: &mut self.matrices, states: &mut self.states, arithmetic: Arithmetic::Nearest, guest: self.memory.guest() }
     }
 
     fn word(&self, at: u32) -> u32 {

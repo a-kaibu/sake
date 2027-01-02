@@ -3,7 +3,6 @@
 //! 置き場所は、番地の無作為化を切った Linux (`setarch -R`) と同じ決め方をする: 新しいマッピングは [`Abi::mmap_base`] (実行を始めた時のスタックの上限で決まる) から下へ、
 //! 入る最も高い空きに置き、無ければ [`Abi::bottom_up_base`] から上へ探す。
 
-use sake_num::{Absent, OrAbsent as _};
 use sake_linux_core::limits::{MemoryLimit, StackLimit};
 use sake_linux_core::memory_lock::Allowance;
 use sake_linux_core::maps::Backings;
@@ -13,6 +12,7 @@ use sake_guestmem::region::Region;
 use sake_process::areas::{Area, Areas, Kind, SharedObject};
 use sake_linux_core::ipc::shm::{Backing, Change};
 mod attach;
+pub(crate) use smaps::Mappers;
 pub(crate) use attach::{Placement, QueueView, Segment as SharedSegment};
 use sake_process::space::{PAGE_BYTES, Space, Allowed, granting};
 
@@ -28,9 +28,11 @@ mod tests;
 mod force;
 mod observe;
 mod change;
+mod naming;
 mod limited;
 mod map;
 mod listed;
+mod smaps;
 mod request;
 mod place;
 mod views;
@@ -78,6 +80,7 @@ const MAP_ANONYMOUS: u32 = 0x20;
 const MAP_GROWSDOWN: u32 = 0x100;
 const MAP_LOCKED: u32 = 0x2000;
 const MAP_NORESERVE: u32 = 0x4000;
+const MAP_STACK: u32 = 0x2_0000;
 const MAP_HUGETLB: u32 = 0x4_0000;
 const MAP_FIXED_NOREPLACE: u32 = 0x10_0000;
 
@@ -149,11 +152,6 @@ pub struct Layout {
     changes: Vec<(Backing, Change)>,
     /// 写したファイルが外れたかもしれない (空間の始まりを含む)。
     unmapped: bool,
-}
-
-/// `at` を `align` の境へ下げる (`align` が 0 ならそのまま)。
-fn align_down(at: u64, align: u64) -> u64 {
-    at.checked_rem(align).map(|over| at.saturating_sub(over)).absent(Absent::Omitted, at)
 }
 
 /// 権限の旗 `bits` の権限。

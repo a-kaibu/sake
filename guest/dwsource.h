@@ -17,6 +17,8 @@ static HRESULT source_failing, locale_failing;
 /* 文字列の答えが失敗し始める位置と、地域の答える長さの上限と、尋ねられた IID を全て書くか。 */
 static DWORD source_fails_from, locale_most = 0xFFFFFFFFu;
 static BOOL source_whole_iid;
+/* GetParagraphReadingDirection の答え。 */
+static DWORD source_reading;
 
 static HRESULT WINAPI source_query(void *self, const GUID *iid, void **got) {
     (void)self;
@@ -72,7 +74,7 @@ static HRESULT WINAPI source_before(void *self, DWORD position, const WCHAR **te
 static DWORD WINAPI source_direction(void *self) {
     (void)self;
     source_asked("direction", 0);
-    return 0;
+    return source_reading;
 }
 static HRESULT WINAPI source_named(void *self, DWORD position, DWORD *length, const WCHAR **locale) {
     (void)self;
