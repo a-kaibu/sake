@@ -1,4 +1,4 @@
-// sake を Node で動かす: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--fonts <ディレクトリ>] [--stdin <ファイル|->] [--screen <大きさ>] [--compat <互換設定>] [--measured-font-list] [--undrawn-menus] [--opengl-driver] [-- 引数…] [--reference] [--baseline] [--speakers none] [--codepage 932|1252] [--repeat N] [--steps N] [--bench] [--first <実行ファイル> <命令の数>]
+// sake を Node で動かす: node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--fonts <ディレクトリ>] [--stdin <ファイル|->] [--screen <大きさ>] [--compat <互換設定>] [--measured-font-list] [--undrawn-menus] [--opengl-driver] [-- 引数…] [--reference] [--baseline] [--speakers none] [--codepage 932|1252] [--repeat N] [--steps N] [--bench] [--cache ファイル] [--first <実行ファイル> <命令の数>]
 // Windows の実行ファイルは、同じディレクトリの DLL を添えて、ファイルの名前で動かす。
 //      node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--speakers none] [--codepage 932|1252] [--steps N] --save <保存のファイル> <命令の数>
 //      node node/run.mjs <sake_node.wasm> <保存のファイル> <記憶域の根> [--reference] --open
@@ -8,7 +8,7 @@
 // ゲストの標準出力はそのまま標準出力へ出す。終了コードはゲストの終了コード (終了しなかったら 1)。
 // --mac なら Mac のコマンド (静的リンクの x86-64) として、--linux なら Linux のコマンド (i386・x86-64・Arm64) として、残りの引数を
 // 渡して動かす。--mount はホストのファイルかディレクトリをゲストの木に写し (動的リンカと共有ライブラリなど。何度でも指定できる)、
-// --env はゲストの環境変数を足す (どちらも Linux だけ)。--cache F は翻訳の結果を F に保存し、次の実行で使う (Linux の 64 ビットだけ)。Linux のコマンドの標準入力は、このコマンドの標準入力の全て。--eager は初めて実行するときから訳す。
+// --env はゲストの環境変数を足す (どちらも Linux だけ)。--cache F (Windows と Linux) は翻訳の結果を F に保存し、次の実行で使う。Linux のコマンドの標準入力は、このコマンドの標準入力の全て。--eager は初めて実行するときから訳す。
 // --save F N は、N 命令まで実行した所の実行の全体をファイル F に保存して、そこで止める。--open はその保存の続きを終わるまで動かす。
 // 環境変数 SAKE_METRICS にファイルの名前があれば、測った値 (起動・実行の時間、翻訳の量、
 // 記憶の大きさ) を JSON で書く。--repeat N なら同じ実行を同じ Sake で N 回繰り返し (翻訳した
@@ -65,14 +65,18 @@ if (words[command] === "--linux") {
 const [cache] = values("--cache");
 const build = cache === undefined ? undefined : createHash("sha256").update(fs.readFileSync(wasm)).digest();
 const mounts = values("--mount").map(parseMount);
-const start = () => {
-  if (rest.includes("--open")) return sake.resume(image, { translate });
-  if (command === -1) return sake.run(image, { translate, baseline, speakers, codepage, stepLimit, bench, given: program });
-  if (words[command] === "--mac") return sake.runMac(image, [exe, ...guestWords], commandOptions);
+// --cache のファイルがあれば、その翻訳を持たせて `call` を呼び、今の翻訳を書き戻す。
+const cached = (call) => {
   const translations = cache === undefined ? undefined : { build, saved: fs.existsSync(cache) ? fs.readFileSync(cache) : undefined };
-  const result = sake.runLinux(image, [exe, ...guestWords], { ...commandOptions, mounts: entries(mounts), translations });
+  const result = call(translations);
   if (result.translations?.length) fs.writeFileSync(cache, result.translations);
   return result;
+};
+const start = () => {
+  if (rest.includes("--open")) return sake.resume(image, { translate });
+  if (command === -1) return cached((translations) => sake.run(image, { translate, baseline, speakers, codepage, stepLimit, bench, given: program, translations }));
+  if (words[command] === "--mac") return sake.runMac(image, [exe, ...guestWords], commandOptions);
+  return cached((translations) => sake.runLinux(image, [exe, ...guestWords], { ...commandOptions, mounts: entries(mounts), translations }));
 };
 if (rest.includes("--first")) {
   const at = rest.indexOf("--first");

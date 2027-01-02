@@ -65,6 +65,7 @@ mod region;
 #[cfg(test)]
 mod rewrite;
 mod saved;
+mod saved_narrow;
 #[cfg(test)]
 mod tier;
 #[cfg(test)]
