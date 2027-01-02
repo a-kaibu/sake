@@ -215,6 +215,9 @@ fn dotted(pipeline: Pipeline, point: Option<Dot>, corners: &[Corner], points: &[
     Ok(drawn)
 }
 
+#[cfg(kani)]
+mod proofs;
+
 #[cfg(test)]
 mod tests;
 
