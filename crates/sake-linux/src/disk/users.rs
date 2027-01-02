@@ -51,6 +51,7 @@ impl<S: Store> Disk<S> {
         self.hosts.forget(process);
         self.times.forget(process);
         self.cgroups.forget(process);
+        self.pids.forget(process);
         self.files.forget(Process(process))
     }
 
