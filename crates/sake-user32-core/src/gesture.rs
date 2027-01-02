@@ -95,7 +95,7 @@ const fn invalid() -> Answer {
 /// # 契約
 /// - 拒む: 4 GiB から先の番地は `Halt`
 /// - 後: 同じ数値の番地 @test(a_preference_is_read_back)
-fn near(ptr: Ptr) -> Result<Va, Halt> {
+pub(crate) fn near(ptr: Ptr) -> Result<Va, Halt> {
     ptr.near().ok_or(Halt::Refused(Case::from(AskCase::FarPointer)))
 }
 

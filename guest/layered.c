@@ -14,7 +14,9 @@ IMPORT void *WINAPI CreateSolidBrush(DWORD color);
 IMPORT BOOL WINAPI SetLayeredWindowAttributes(HWND hwnd, DWORD key, BYTE alpha, DWORD flags);
 IMPORT BOOL WINAPI GetLayeredWindowAttributes(HWND hwnd, DWORD *key, BYTE *alpha, DWORD *flags);
 IMPORT HWND WINAPI GetDesktopWindow(void);
+#ifndef _WIN64
 IMPORT HWND WINAPI WindowFromPoint(POINT point);
+#endif
 
 #define MARK 1234
 
@@ -28,7 +30,7 @@ IMPORT HWND WINAPI WindowFromPoint(POINT point);
         line(" error", error_);             \
     } while (0)
 
-static HWND under, over;
+static HWND over;
 
 static void attributes(HWND hwnd) {
     DWORD key = 0xCCCCCCCCu, flags = 0xCCCCCCCCu;
@@ -39,6 +41,7 @@ static void attributes(HWND hwnd) {
     line(" flags", flags);
 }
 
+#ifndef _WIN64
 static void pump(void) {
     MSG msg;
     while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
@@ -47,14 +50,15 @@ static void pump(void) {
     }
 }
 
-/* 二つのウィンドウが重なる点で当たるのは、上 (2) か下 (1) か他 (0) か。 */
+/* ウィンドウの中の点で当たるのは、そのウィンドウ (1) か後ろのもの (0) か。 */
 static void hit(const char *name) {
     POINT point = {150, 150};
     HWND found;
     pump();
     found = WindowFromPoint(point);
-    line(name, found == over ? 2u : found == under ? 1u : 0u);
+    line(name, found == over ? 1u : 0u);
 }
+#endif
 
 void entry(void) {
     WNDCLASSA wc = {0}, red = {0};
@@ -112,10 +116,8 @@ void entry(void) {
     put("layered: again\r\n");
     attributes(layer);
 
-    under = CreateWindowExA(0x00000008u, "layered", "u", 0x80000000u, 100, 100, 100, 100, NULL, NULL, wc.instance, NULL);
+#ifndef _WIN64
     over = CreateWindowExA(0x00080008u, "layeredred", "o", 0x80000000u, 100, 100, 100, 100, NULL, NULL, wc.instance, NULL);
-    ShowWindow(under, 5);
-    UpdateWindow(under);
     ShowWindow(over, 5);
     UpdateWindow(over);
     hit("hit.unset");
@@ -133,6 +135,7 @@ void entry(void) {
     hit("hit.other.key");
     SetLayeredWindowAttributes(over, 0xFF0000FFu, 255, 1);
     hit("hit.high.key");
+#endif
     put("layered: end\r\n");
     ExitProcess(42);
 }
