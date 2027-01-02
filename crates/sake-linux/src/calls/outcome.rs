@@ -1,5 +1,6 @@
 //! システムコールの答えと、実行の側へ渡す頼み。
 
+use sake_linux_core::capability::Version;
 use sake_linux_core::groups::Recipient;
 use sake_linux_core::uring::Direction;
 
@@ -17,6 +18,15 @@ pub enum Outcome {
     },
     /// 順番と CPU の呼び出しを、全てのプロセスを持つ側が行う。
     Schedule(SchedulerCall),
+    /// 指すスレッドの権限を `data` へ書く。
+    Capabilities {
+        /// 相手のスレッドの番号。
+        thread: u32,
+        /// 頼まれた版。
+        version: Version,
+        /// 書き先の番地。
+        data: u64,
+    },
     /// 同じプロセスの他のスレッドの名前を変えてから、答えを戻す。
     Renamed {
         /// 名前を変えるスレッドと、新しい名前。

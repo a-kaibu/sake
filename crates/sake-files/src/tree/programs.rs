@@ -87,7 +87,7 @@ impl Tree {
         if self.node(id)?.origin == Origin::Settings {
             return Ok(matches!(text, b"crypto" | b"mqueue"));
         }
-        if self.node(id)?.origin == Origin::Processes && matches!(text, b"tcp6" | b"udp6" | b"raw6" | b"if_inet6" | b"ctty" | b"attr" | b"sysinfo" | b"device-tree" | b"xen" | b"efi" | b"iSeries" | b"vz" | b"pci" | b"nfs") {
+        if self.node(id)?.origin == Origin::Processes && matches!(text, b"version_signature" | b"tcp6" | b"udp6" | b"raw6" | b"if_inet6" | b"ctty" | b"attr" | b"sysinfo" | b"device-tree" | b"xen" | b"efi" | b"iSeries" | b"vz" | b"pci" | b"nfs") {
             return Ok(true);
         }
         let numbered = !text.is_empty() && text.iter().all(u8::is_ascii_digit);
