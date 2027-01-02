@@ -29,7 +29,7 @@ proptest! {
         let get = Get { key: PRIVATE, flags: 0o600, most: MOST_SEGMENTS };
         let id = segments.open(Opening { get, size, memory: 1 << 30, backing: crate::ipc::shm::Backing(0) }, caller, Visit { process: 9, time: 3 }).unwrap();
         for layout in [Layout::Old, Layout::Narrow, Layout::Wide, Layout::Padded] {
-            let (answer, record) = segments.described(id, Command::Stat, layout, caller, View::INITIAL).unwrap();
+            let (answer, record) = segments.described(id, Command::Stat, layout, caller, View::INITIAL, crate::pidns::View::INITIAL).unwrap();
             prop_assert_eq!(answer, 0);
             prop_assert_eq!(record.len(), self::size(layout));
             let at = match layout {
@@ -46,6 +46,6 @@ proptest! {
         let grown = Change { opened: 1, closed: 0 };
         let destroyed = segments.changed(id, grown, Visit { process: 9, time: 5 });
         prop_assert!(!destroyed);
-        prop_assert_eq!(segments.described(id, Command::ByPlace, Layout::Wide, caller, View::INITIAL).unwrap().0, id);
+        prop_assert_eq!(segments.described(id, Command::ByPlace, Layout::Wide, caller, View::INITIAL, crate::pidns::View::INITIAL).unwrap().0, id);
     }
 }

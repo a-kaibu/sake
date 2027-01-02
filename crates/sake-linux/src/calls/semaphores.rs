@@ -168,7 +168,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 self.write_all(argument, &record)?;
                 return Ok(answer.into());
             }
-            Command::Process | Command::Value | Command::Waiting | Command::WaitingZero => return Ok(self.ipc.of_mut(self.number).semaphores.one(Member { set, number }, command, by.caller)?.into()),
+            Command::Process | Command::Value | Command::Waiting | Command::WaitingZero => return Ok(self.ipc.of_mut(self.number).semaphores.one(Member { set, number }, command, by.caller, self.pids.view(self.number))?.into()),
             Command::Values => {
                 let record = self.ipc.of_mut(self.number).semaphores.values(set, by.caller)?;
                 self.write_all(argument, &record)?;
