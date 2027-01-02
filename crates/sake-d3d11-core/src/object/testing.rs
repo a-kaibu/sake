@@ -1,5 +1,6 @@
 //! 尋ねる方法の試験が使う、表とゲストのメモリ。
 
+use crate::object::chain::pacing::Queue;
 use sake_winapi::args::Hwnd;
 use crate::describe::buffer;
 use crate::object::parts::Memory;
@@ -89,7 +90,7 @@ pub(super) fn a_swap_chain([width, height]: [u32; 2]) -> Objects<Kind> {
     let desc = [width, height, 0x1C, 0, 1, 0, 0x20, 1, 0, 0, 0, 0];
     let mut objects = Objects::default();
     let device = objects.place(a_device(), Vec::new(), Vec::new()).expect("装置");
-    let chain = Kind::SwapChain(Box::new(crate::object::Chain { window: Hwnd(7), desc, full: [0, 1, 0, 0, 1], presents: 0 }));
+    let chain = Kind::SwapChain(Box::new(crate::object::Chain { window: Hwnd(7), desc, full: [0, 1, 0, 0, 1], presents: 0, queued: Queue::default() }));
     let chain = objects.place(chain, vec![device], Vec::new()).expect("鎖");
     objects.show(chain, Face::Main, THIS).expect("面");
     let resource = crate::object::chain::founding::chain_buffer(crate::object::chain::founding::Backing { size: [width, height], format: 0x1C, bind: 0x20, samples: 1 }).expect("裏の面");

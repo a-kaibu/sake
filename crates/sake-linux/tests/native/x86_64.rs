@@ -244,3 +244,12 @@ fn x86_64_ptrace_behaves_like_linux() {
         guest.compare64(&["edge"], &[]).unwrap();
     }
 }
+
+/// ハードウェアのブレークポイントと監視点の場面を、64 ビットのプロセスと x86-64 の機械で比べる。
+#[test]
+fn x86_64_watchpoints_behave_like_linux() {
+    let guest = place(guests::WATCHPOINT).unwrap();
+    for scene in super::watchpoint::SCENES {
+        guest.compare64(&[scene], &[]).unwrap();
+    }
+}

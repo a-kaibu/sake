@@ -52,6 +52,9 @@ pub fn grayed(found: &system::Sized<'_>, glyph: u16, shade: Shade, lines: LineBo
 pub(super) fn drawn(files: &[FontFile], face: SystemFace, logical: &Font, code: Code, shade: Shade) -> Result<(Option<Form>, i32), SystemError> {
     let metrics = system::metrics(files, face, logical)?;
     let found = system::sized(files, face, logical)?;
+    if system::styles::unpainted(found.face) {
+        return Err(SystemError::Unmeasured);
+    }
     let lines = LineBox::from(Rows { ascent: metrics.ascent, descent: metrics.descent });
     let gray = logical.quality() == ANTIALIASED_QUALITY && shade != Shade::Bit;
     if !gray && !is_measured(shade, found.size) {

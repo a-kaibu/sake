@@ -40,6 +40,12 @@ impl SectionKey {
     pub const fn new(number: u32) -> SectionKey {
         SectionKey(number)
     }
+
+    /// 鍵の番号。
+    #[must_use]
+    pub const fn number(self) -> u32 {
+        self.0
+    }
 }
 
 /// NT ハンドルで共有する資源の鍵 (ハンドルを作るたびの番号)。

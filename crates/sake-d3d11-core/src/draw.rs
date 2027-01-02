@@ -220,18 +220,28 @@ pub const fn width(format: u32) -> Option<Width> {
     }
 }
 
-/// 番号のバッファから読んだ `bytes` の `count` 個の番号に、`more` を足したもの。
+/// 番号のバッファから読んだ `bytes` の `count` 個の番号を、切れ目の番号で区切り、`more` を足したもの。
 ///
 /// # 契約
-/// - 後: 読めなかった番号は 0 として足す @test(sake::guests d3d11draw::the_default_host_matches_windows)
+/// - 後: 読めなかった番号は 0。全てのビットが 1 の番号は、足す前に比べて区切りにし、列に入れない @test(sake::guests d3d11restart::the_default_host_matches_windows) @test(listed_indices_are_cut_at_all_ones)
 #[must_use]
-pub fn listed(width: Width, bytes: &[u8], count: usize, more: u32) -> Vec<u32> {
+pub fn listed(width: Width, bytes: &[u8], count: usize, more: u32) -> Vec<Vec<u32>> {
     let mut found = width.numbers(bytes);
     found.resize(count, 0);
-    for index in &mut found {
-        *index = index.wrapping_add(more);
+    let cut = match width {
+        Width::Short => u32::from(u16::MAX),
+        Width::Long => u32::MAX,
+    };
+    let (mut runs, mut run) = (Vec::new(), Vec::new());
+    for index in found {
+        if index == cut {
+            runs.push(core::mem::take(&mut run));
+        } else {
+            run.push(index.wrapping_add(more));
+        }
     }
-    found
+    runs.push(run);
+    runs
 }
 
 /// 番号 `listed` を、一番小さい番号から数え直す。

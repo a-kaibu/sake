@@ -1,0 +1,141 @@
+imageview: start
+image:
+  mapping=0x00000001 error=0x00000000
+  view=0x00000001 error=0x000004d2
+  magic=0x00005a4d error=0x000004d2
+  machine=0x0000014c error=0x000004d2
+  sections=0x00000004 error=0x000004d2
+  image_size=0x00005000 error=0x000004d2
+  headers_size=0x00000400 error=0x000004d2
+  image_base_is_view=0x00000001 error=0x000004d2
+  file_size=0x00000c00 error=0x000004d2
+  nt_header=0x00000078 error=0x000004d2
+  headers_differ=0x00000000 error=0x000004d2
+section .text:
+  rva=0x00001000 error=0x000004d2
+  different=0x00000000 error=0x000004d2
+  tail_nonzero=0x00000000 error=0x000004d2
+region:
+  query=0x00000001 error=0x000004d2
+  base=0x00001000 error=0x000004d2
+  allocation=0x00000000 error=0x000004d2
+  allocation_protect=0x00000080 error=0x000004d2
+  size=0x00001000 error=0x000004d2
+  state=0x00001000 error=0x000004d2
+  protect=0x00000020 error=0x000004d2
+  type=0x01000000 error=0x000004d2
+section .rdata:
+  rva=0x00002000 error=0x000004d2
+  different=0x00000000 error=0x000004d2
+  tail_nonzero=0x00000000 error=0x000004d2
+region:
+  query=0x00000001 error=0x000004d2
+  base=0x00002000 error=0x000004d2
+  allocation=0x00000000 error=0x000004d2
+  allocation_protect=0x00000080 error=0x000004d2
+  size=0x00001000 error=0x000004d2
+  state=0x00001000 error=0x000004d2
+  protect=0x00000002 error=0x000004d2
+  type=0x01000000 error=0x000004d2
+section .data:
+  rva=0x00003000 error=0x000004d2
+  different=0x00000000 error=0x000004d2
+  tail_nonzero=0x00000000 error=0x000004d2
+region:
+  query=0x00000001 error=0x000004d2
+  base=0x00003000 error=0x000004d2
+  allocation=0x00000000 error=0x000004d2
+  allocation_protect=0x00000080 error=0x000004d2
+  size=0x00001000 error=0x000004d2
+  state=0x00001000 error=0x000004d2
+  protect=0x00000008 error=0x000004d2
+  type=0x01000000 error=0x000004d2
+section .reloc:
+  rva=0x00004000 error=0x000004d2
+  different=0x00000000 error=0x000004d2
+  tail_nonzero=0x00000000 error=0x000004d2
+region:
+  query=0x00000001 error=0x000004d2
+  base=0x00004000 error=0x000004d2
+  allocation=0x00000000 error=0x000004d2
+  allocation_protect=0x00000080 error=0x000004d2
+  size=0x00001000 error=0x000004d2
+  state=0x00001000 error=0x000004d2
+  protect=0x00000002 error=0x000004d2
+  type=0x01000000 error=0x000004d2
+headers:
+  query=0x00000001 error=0x000004d2
+  base=0x00000000 error=0x000004d2
+  allocation=0x00000000 error=0x000004d2
+  allocation_protect=0x00000080 error=0x000004d2
+  size=0x00001000 error=0x000004d2
+  state=0x00001000 error=0x000004d2
+  protect=0x00000002 error=0x000004d2
+  type=0x01000000 error=0x000004d2
+  module=0x00000000 error=0x0000007e
+  relocations=0x00000004 error=0x000004d2
+  moved=0x00000004 error=0x000004d2
+  kept=0x00000000 error=0x000004d2
+  write_open=0x00000000 error=0x00000020
+  deleted=0x00000000 error=0x00000005
+  second=0x00000001 error=0x000004d2
+  second_same=0x00000000 error=0x000004d2
+  second_image_base_is_view=0x00000000 error=0x000004d2
+  relocations=0x00000004 error=0x000004d2
+  moved=0x00000000 error=0x000004d2
+  kept=0x00000000 error=0x000004d2
+  second_unmapped=0x00000001 error=0x000004d2
+  write_view=0x00000000 error=0x00000005
+  written=0x00000001 error=0x000004d2
+written_region:
+  query=0x00000001 error=0x000004d2
+  base=0x00003000 error=0x000004d2
+  allocation=0x00000000 error=0x000004d2
+  allocation_protect=0x00000080 error=0x000004d2
+  size=0x00001000 error=0x000004d2
+  state=0x00001000 error=0x000004d2
+  protect=0x00000004 error=0x000004d2
+  type=0x01000000 error=0x000004d2
+offset:
+  view=0x00000000 error=0x00000005
+too_long:
+  view=0x00000000 error=0x00000005
+copy:
+  view=0x00000001 error=0x000004d2
+start:
+  query=0x00000001 error=0x000004d2
+  base=0x00000000 error=0x000004d2
+  allocation=0x00000000 error=0x000004d2
+  allocation_protect=0x00000080 error=0x000004d2
+  size=0x00001000 error=0x000004d2
+  state=0x00001000 error=0x000004d2
+  protect=0x00000002 error=0x000004d2
+  type=0x01000000 error=0x000004d2
+  unmapped=0x00000001 error=0x000004d2
+execute:
+  view=0x00000000 error=0x00000005
+  closed=0x00000001 error=0x000004d2
+  magic_after_close=0x00005a4d error=0x000004d2
+  unmapped=0x00000001 error=0x000004d2
+  mapping=0x00000001 error=0x00000000
+  remapped_same=0x00000001 error=0x000004d2
+  remapped_image_base_is_view=0x00000001 error=0x000004d2
+  remapped_unmapped=0x00000001 error=0x000004d2
+  mapping=0x00000001 error=0x00000000
+  other_same=0x00000001 error=0x000004d2
+  other_image_base_is_view=0x00000001 error=0x000004d2
+  other_unmapped=0x00000001 error=0x000004d2
+  other_closed=0x00000001 error=0x000004d2
+  first_closed=0x00000001 error=0x000004d2
+  write_open=0x00000001 error=0x00000000
+  write_closed=0x00000001 error=0x000004d2
+  deleted=0x00000001 error=0x000004d2
+headers:
+  null=0x00000000 error=0x000000c1
+  zeros=0x00000000 error=0x000000c1
+  no_signature=0x00000000 error=0x000000c1
+  signature=0x00000080 error=0x000004d2
+  far=0x00000000 error=0x000000c1
+text:
+  mapping=0x00000000 error=0x000000c1
+imageview: end

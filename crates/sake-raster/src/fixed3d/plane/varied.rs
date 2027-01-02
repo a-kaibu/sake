@@ -50,6 +50,10 @@ impl Varied for Spot<'_> {
         self.surface.third(stage, self.center)
     }
 
+    fn divisor(&self, stage: usize) -> f32 {
+        self.surface.divisor(stage, self.center)
+    }
+
     fn fourth(&self, stage: usize) -> f32 {
         self.surface.fourth(stage, self.center)
     }
@@ -58,7 +62,7 @@ impl Varied for Spot<'_> {
         let [left, top] = self.first;
         [[left, top], [left + 1.0, top], [left, top + 1.0]].map(|place| {
             let [u, v] = self.surface.coordinates(stage, place).map(narrow);
-            [u, v, self.surface.third(stage, place)]
+            [u, v, self.surface.third(stage, place) / self.surface.divisor(stage, place)]
         })
     }
 
@@ -103,6 +107,11 @@ impl Varied for Even {
         self.0.third_of(stage)
     }
 
+    fn divisor(&self, stage: usize) -> f32 {
+        let [_, _, q] = self.0.coordinates_of(stage);
+        q
+    }
+
     fn fourth(&self, stage: usize) -> f32 {
         self.0.fourth_of(stage)
     }
@@ -113,7 +122,7 @@ impl Varied for Even {
 
     fn around(&self, stage: usize) -> [[f32; 3]; 3] {
         let [u, v] = self.coordinates(stage).map(narrow);
-        [[u, v, self.third(stage)]; 3]
+        [[u, v, self.depthwise(stage)]; 3]
     }
 }
 
@@ -157,14 +166,20 @@ impl Varied for Run {
         self.values.third_of(stage)
     }
 
+    fn divisor(&self, stage: usize) -> f32 {
+        let [_, _, q] = self.values.coordinates_of(stage);
+        q
+    }
+
     fn fourth(&self, stage: usize) -> f32 {
         self.values.fourth_of(stage)
     }
 
     fn around(&self, stage: usize) -> [[f32; 3]; 3] {
         let [here, next] = self.pair.map(|values| {
+            let [_, _, q] = values.coordinates_of(stage);
             let [u, v] = divided(values.coordinates_of(stage)).map(narrow);
-            [u, v, values.third_of(stage)]
+            [u, v, values.third_of(stage) / q]
         });
         if self.tall { [here, here, next] } else { [here, next, here] }
     }

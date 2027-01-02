@@ -46,9 +46,10 @@ pub mod clock;
 pub mod close;
 pub mod duplicating;
 pub mod dynamic;
+pub mod creating;
+pub mod endings;
 pub mod env_copies;
 pub mod environ;
-pub mod exception;
 pub mod file;
 pub mod find;
 pub mod handle_facts;
@@ -58,7 +59,6 @@ pub mod look;
 pub mod heap;
 pub mod library;
 pub mod notice;
-pub mod lstr;
 pub mod manifest;
 pub mod mapping;
 pub mod relocate;
@@ -263,10 +263,8 @@ impl Default for Kernel32 {
     }
 }
 
-/// この DLL の関数の表。win/kernel32/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
-    &seh::APIS,
-];
+/// この DLL の関数の表。全て `sake-kernel32` にある。
+pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[];
 
 impl crate::win::ctx::SetsLastError for Kernel32 {}
 

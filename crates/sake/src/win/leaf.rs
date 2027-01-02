@@ -18,7 +18,6 @@ use super::companions::Deed;
 use super::callback::{After, Arg, Callback, Then};
 use super::kernel32::Kernel32;
 use super::kernel32::apc::Delivered;
-use super::kernel32::copyex::Job;
 use super::ole32::com::Interface;
 mod shelf;
 pub use shelf::Shelf;

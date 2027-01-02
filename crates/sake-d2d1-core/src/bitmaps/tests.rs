@@ -2,7 +2,10 @@ use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_vector::form::Format;
 
+use super::copying::{CopyFromBitmap, CopyFromMemory};
 use super::*;
+use crate::surfaces::{Replied, Wanting};
+use sake_winapi::step::{Operation, Step};
 use crate::cases::D2d1Case;
 use crate::tests::{put, words};
 
@@ -24,6 +27,12 @@ impl Bitmaps for Two {
         }
         self.images.get_mut(usize::try_from(at.wrapping_sub(1)).unwrap()).ok_or(Halt::Refused(D2d1Case::NotObject.into()))
     }
+
+    fn surfaced(&self, at: u32) -> Result<bool, Halt> {
+        Ok(at == 3)
+    }
+
+    fn forget(&mut self) {}
 }
 
 struct World {
@@ -48,6 +57,22 @@ impl World {
 }
 
 proptest! {
+    #[test]
+    fn surfaces_are_loaded_and_stored(pitch in 0u32..16) {
+        let mut world = world(1);
+        let call = (ComObject(3), Va::new(0), Va::new(0x100), DataLength(pitch));
+        let Ok(Step::Ask(Wanting::Snapshot(3), next)) = CopyFromMemory::start(world.held(), call) else { panic!("面を読む") };
+        // 模型は面の画素を持たないので、読んだ後の写しは断る。
+        prop_assert!(CopyFromMemory::resume(world.held(), next, Replied::Word(0)).is_err());
+        let null = Va::new(0);
+        let itself = CopyFromBitmap::start(world.held(), (ComObject(3), null, ComObject(3), null));
+        prop_assert!(matches!(itself, Ok(Step::Done(answer)) if answer == Answer::new(E_INVALIDARG)));
+        let Ok(Step::Ask(Wanting::Snapshot(3), next)) = CopyFromBitmap::start(world.held(), (ComObject(1), null, ComObject(3), null)) else { panic!("元を読む") };
+        prop_assert!(CopyFromBitmap::resume(world.held(), next, Replied::Word(0)).is_err());
+        let plain = CopyFromBitmap::start(world.held(), (ComObject(1), null, ComObject(2), null));
+        prop_assert!(matches!(plain, Ok(Step::Done(answer)) if answer == Answer::new(0)));
+    }
+
     #[test]
     fn memory_rows_are_copied(pixels in any::<[u32; 4]>(), this in 1u32..3) {
         let mut world = world(1);

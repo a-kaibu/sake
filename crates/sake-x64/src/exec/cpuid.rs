@@ -19,7 +19,7 @@ const EXTENDED_MAX: u32 = 0x8000_0008;
 const SIGNATURE: u32 = 0x0000_0600;
 /// 番号 1 の EBX: CLFLUSH の行の大きさ (8 語)。
 const CLFLUSH_LINE: u32 = 8 << 8;
-/// 番号 1 の ECX: SSE3・PCLMULQDQ・SSSE3・CX16・POPCNT・AES。
+/// 番号 1 の ECX: SSE3・PCLMULQDQ・SSSE3・CX16・POPCNT・AES。SSE4.1・SSE4.2 の命令は実行できるが、翻訳に載るまで名乗らない。
 const FEATURES_C: u32 = 1 | 1 << 1 | 1 << 9 | 1 << 13 | 1 << 23 | 1 << 25;
 /// 番号 1 の EDX: FPU・TSC・CX8・CMOV・CLFSH・MMX・FXSR・SSE・SSE2。
 const FEATURES_D: u32 = 1 | 1 << 4 | 1 << 8 | 1 << 15 | 1 << 19 | 0xF << 23;

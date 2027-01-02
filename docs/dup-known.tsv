@@ -46,6 +46,6 @@ exact	crates/sake-ole32-core/src/taskbar.rs#Release::resume crates/sake-ole32-co
 exact	crates/sake-ole32-core/src/wmi/calls.rs#ConnectServer::resume crates/sake-ole32-core/src/wmi/calls.rs#CreateInstanceEnum::resume	作った区画を渡すだけの続き。中身は Handed::hand_out への 1 行の委譲で、Operation の実装ごとに書く
 exact	crates/sake-windowscodecs-core/src/incoming/copying.rs#Copying::reserved crates/sake-windowscodecs-core/src/incoming/creating.rs#Making::reserved	置き場を取る頼みと続きを組むだけの一行で、頼みと続きの型が写しとデコーダー作りで別。意図した写し
 shaped	crates/sake-ssa/src/ir/lazy.rs#LazyOp::code crates/sake-ssa/src/x64.rs#LazyOp<Width>::code	遅延した演算の番号は、同じ種類の並びを幅ごとの歩幅 (x86 は 3 幅で 6、x64 は 4 幅で 8) で稠密に並べる。歩幅と幅の型が違うので形が並行するだけ。意図した写し
-fragment	crates/sake-linux/src/machine/x64.rs#X64<'_,X>::turn crates/sake-mac/src/run.rs#Process::execute	x86-64 の実行一回分で、CPU の止まり方を sake-process の Why にする数行だけが同じ。Why は CPU を知らない crate、Exit は空間を知らない sake-x64 にあり、Linux と Mac の crate は互いに依存しない。意図した写し
 renamed	crates/sake-linux/src/machine/arm64.rs#Arm64<'_,X>::deliver crates/sake-linux/src/machine/x64.rs#X64<'_,X>::deliver	Machine の trait の実装で、それぞれの CPU の delivery モジュールへ渡すだけの 1 行。中身は CPU の枠ごとに別
-exact	crates/sake-windowscodecs/src/encoder.rs#Wanted::carry crates/sake-windowscodecs/src/stream/transfer.rs#Wanted::carry	頼みごとの型に書く Carry の決まった形 (その場で運んで、後からは届かない)。違いは止まるときの言葉だけ
+fragment	crates/sake-linux/src/machine/x64.rs#X64<'_,X>::turn crates/sake-mac/src/run.rs#Process::execute	x86-64 の実行一回分で、CPU の止まり方を sake-process の Why にする数行だけが同じ。Why は CPU を知らない crate、Exit は空間を知らない sake-x64 にあり、Linux と Mac の crate は互いに依存しない。意図した写し
+fragment	crates/sake-linux/src/machine/i386.rs#I386<'_,X>::turn crates/sake-linux/src/machine/x64.rs#X64<'_,X>::turn	見張る実行と #DB の判断は machine/watching.rs に抽出済み。残るのはそれを呼んで結果を返す数行で、CPU・止まった理由・例外の記録の型が違う。意図した写し

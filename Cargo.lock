@@ -1880,6 +1880,7 @@ dependencies = [
  "sake-text",
  "sake-user32-core",
  "sake-winapi",
+ "smallvec",
 ]
 
 [[package]]
@@ -3151,6 +3152,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "smallvec",
 ]
 
 [[package]]

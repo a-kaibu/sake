@@ -1,5 +1,5 @@
 //! ファイバーごとの記憶域の番号の確保と、値の読み書き (`FlsAlloc`・`FlsGetValue`・`FlsGetValue2`・`FlsSetValue`)。
-//! `FlsFree` は後始末の関数を呼ぶので、呼び出しの側にある。
+//! `FlsFree` は [`super::freeing`]。
 
 #[cfg(test)]
 mod tests;

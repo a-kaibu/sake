@@ -82,8 +82,9 @@ pub fn named(files: &[FontFile], want: &[u16]) -> Option<(usize, usize)> {
 pub fn find(files: &[FontFile], face: &[u8], asked: Asked, code_page: CodePage) -> Option<SystemFace> {
     let name = face.split(|&byte| byte == 0).next().absent_default(Absent::Empty);
     let want: Vec<u16> = wide(name, code_page)?.into_iter().map(upper).collect();
+    let style = styles::Style { weight: asked.weight, italic: asked.italic };
     if let Some(face) = held(files, &want, code_page) {
-        return Some(face);
+        return Some(styles::restyled(files, face, style));
     }
     match code_page {
         CodePage::Western => None,
@@ -92,7 +93,7 @@ pub fn find(files: &[FontFile], face: &[u8], asked: Asked, code_page: CodePage) 
                 return None;
             }
             let (file, face) = named(files, &units(super::substitute::stand_in(asked.pitch_and_family)?.name()))?;
-            Some(SystemFace { file, face, code_page, choice: Choice::Mapped })
+            Some(styles::restyled(files, SystemFace { file, face, code_page, choice: Choice::Mapped }, style))
         }
     }
 }
@@ -163,6 +164,8 @@ pub struct Metrics {
     pub pitch_and_family: u8,
     /// tmCharSet ([`charset`])。
     pub charset: u8,
+    /// tmItalic (斜体の面なら 0xFF)。
+    pub italic: u8,
     /// tmFirstChar などの出所。
     pub chars: Chars,
 }
@@ -240,22 +243,6 @@ pub(crate) fn face_of(files: &[FontFile], face: SystemFace) -> Result<&Face, Sys
     files.get(face.file).and_then(|file| file.faces.get(face.face)).ok_or(SystemError::NoFace)
 }
 
-/// 論理フォントの太さ `weight` (lfWeight) は、太さ 400 の面で太字を合成するか。
-///
-/// Windows (guest/textsys.golden の weight): 100 から 550 は面のまま、600 から 900 は太字の合成。
-///
-/// # 契約
-/// - 拒む: 551 から 599 は測っていないので `None`
-/// - 後: 550 以下は偽、600 以上は真 @kani(gdi_system_bold) @test(sake::guests textsys::the_default_host_matches_windows)
-#[must_use]
-pub const fn bold(weight: u32) -> Option<bool> {
-    match weight {
-        0..=550 => Some(false),
-        551..=599 => None,
-        600.. => Some(true),
-    }
-}
-
 pub use crate::smooth::CLEARTYPE_QUALITIES;
 
 pub mod answers;
@@ -268,6 +255,7 @@ mod chars;
 pub mod japanese;
 mod letter;
 mod shell;
+pub mod styles;
 
 #[cfg(test)]
 pub(crate) mod tests;

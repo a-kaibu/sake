@@ -6,10 +6,12 @@
 
 use crate::libsystem::PAGE;
 mod collections;
+mod number;
 mod pool;
 mod values;
 
 pub use collections::{Collection, Releasing};
+pub use number::{Kind, Number};
 pub use pool::Pools;
 pub use values::Value;
 pub use crate::objc::library::Root;
@@ -94,7 +96,9 @@ const MUTABLE_ARRAY: usize = ARRAY_META + STRUCT;
 const MUTABLE_ARRAY_META: usize = MUTABLE_ARRAY + STRUCT;
 const MUTABLE_DICTIONARY: usize = MUTABLE_ARRAY_META + STRUCT;
 const MUTABLE_DICTIONARY_META: usize = MUTABLE_DICTIONARY + STRUCT;
-const CACHE: usize = MUTABLE_DICTIONARY_META + STRUCT;
+const NUMBER: usize = MUTABLE_DICTIONARY_META + STRUCT;
+const NUMBER_META: usize = NUMBER + STRUCT;
+const CACHE: usize = NUMBER_META + STRUCT;
 const END: usize = CACHE + 16;
 
 /// Foundation の機械語が呼ぶ libobjc の関数。
@@ -116,8 +120,8 @@ pub struct Framework {
     /// 取り込める名前と、番地。
     pub symbols: Vec<(&'static [u8], u64)>,
     /// 登録するクラス (`NSString`、定数の文字列のクラス、`NSProcessInfo`、`NSBundle`、`NSAutoreleasePool`、`NSDictionary`、
-    /// `NSAttributedString`、`NSArray`、`NSMutableArray`、`NSMutableDictionary`)。
-    pub classes: [Definition; 10],
+    /// `NSAttributedString`、`NSArray`、`NSMutableArray`、`NSMutableDictionary`、`NSNumber`)。
+    pub classes: [Definition; 11],
 }
 
 impl Framework {
@@ -161,7 +165,7 @@ pub fn framework(base: u64, object: Root, runtime: Functions) -> Framework {
     let [process_info, process_name, main_bundle] = [Info::ProcessInfo, Info::ProcessName, Info::MainBundle].map(|info| code.ask(Call::Info(info)));
     let mut data = Vec::new();
     // クラス: isa はメタクラス。上のクラスは表 (`classes`) で決めるので、ここでは 0
-    for meta in [place(STRING_META), place(STRING_META), place(CONSTANT_META), place(STRING_META), place(PROCESS_META), place(STRING_META), place(BUNDLE_META), place(STRING_META), place(POOL_META), place(STRING_META), place(DICTIONARY_META), place(STRING_META), place(ATTRIBUTED_META), place(STRING_META), place(ARRAY_META), place(STRING_META), place(MUTABLE_ARRAY_META), place(STRING_META), place(MUTABLE_DICTIONARY_META), place(STRING_META)] {
+    for meta in [place(STRING_META), place(STRING_META), place(CONSTANT_META), place(STRING_META), place(PROCESS_META), place(STRING_META), place(BUNDLE_META), place(STRING_META), place(POOL_META), place(STRING_META), place(DICTIONARY_META), place(STRING_META), place(ATTRIBUTED_META), place(STRING_META), place(ARRAY_META), place(STRING_META), place(MUTABLE_ARRAY_META), place(STRING_META), place(MUTABLE_DICTIONARY_META), place(STRING_META), place(NUMBER_META), place(STRING_META)] {
         for word in [meta, 0, place(CACHE), 0, 0] {
             data.extend_from_slice(&word.to_le_bytes());
         }
@@ -201,6 +205,8 @@ pub fn framework(base: u64, object: Root, runtime: Functions) -> Framework {
     let mutable_array = Definition { superclass: Some(place(ARRAY)), ..valued(MUTABLE_ARRAY, MUTABLE_ARRAY_META, b"NSMutableArray", tables.mutable_array, Methods::new()) };
     let mutable_dictionary = Definition { superclass: Some(place(DICTIONARY)), ..valued(MUTABLE_DICTIONARY, MUTABLE_DICTIONARY_META, b"NSMutableDictionary", tables.mutable_dictionary, Methods::new()) };
     let attributed = valued(ATTRIBUTED, ATTRIBUTED_META, b"NSAttributedString", attributed_methods, Methods::new());
+    let (methods, class_methods) = number::tables(&mut code);
+    let numbers = valued(NUMBER, NUMBER_META, b"NSNumber", methods, class_methods);
     let symbols: Vec<(&'static [u8], u64)> = vec![
         (b"_NSLog", logged),
         (b"_OBJC_CLASS_$_NSProcessInfo", place(PROCESS)),
@@ -222,8 +228,10 @@ pub fn framework(base: u64, object: Root, runtime: Functions) -> Framework {
         (b"_OBJC_METACLASS_$_NSMutableArray", place(MUTABLE_ARRAY_META)),
         (b"_OBJC_CLASS_$_NSMutableDictionary", place(MUTABLE_DICTIONARY)),
         (b"_OBJC_METACLASS_$_NSMutableDictionary", place(MUTABLE_DICTIONARY_META)),
+        (b"_OBJC_CLASS_$_NSNumber", place(NUMBER)),
+        (b"_OBJC_METACLASS_$_NSNumber", place(NUMBER_META)),
     ];
-    Framework { code: code.bytes, data, symbols, classes: [string, constant, process, bundle, pool, dictionary, attributed, array, mutable_array, mutable_dictionary] }
+    Framework { code: code.bytes, data, symbols, classes: [string, constant, process, bundle, pool, dictionary, attributed, array, mutable_array, mutable_dictionary, numbers] }
 }
 
 #[cfg(test)]

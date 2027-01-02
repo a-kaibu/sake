@@ -37,6 +37,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn device_control(&mut self, descriptor: u32, command: u32, at: u64) -> Result<Outcome, Failure> {
         let fd = descriptor.cast_signed();
         self.disk.files.opened(fd).map_err(failure)?;
+        // (FIONCLEX・FIOCLEX・FIONBIO・FIOASYNC はどの記述子でも同じ)
+        if !matches!(command, 0x5421 | 0x5450..=0x5452)
+            && let Ok(listener) = self.disk.files.listener_of(fd)
+        {
+            return self.listener_control(listener, command, at);
+        }
         if let Some((number, end)) = self.disk.files.terminal_of(fd).map_err(failure)?
             && !matches!(command, 0x5421 | 0x5450..=0x5452)
         {
@@ -162,8 +168,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     Shown::Node(stat) => (false, stat.owner.user != self.identity().user.number()),
                     Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. } => (true, false),
                 };
-                let outside = matches!(self.disk.port(fd.cast_unsigned()).map_err(failure)?, Some(Port::Input | Port::Output(_)));
-                let strange = value & DIRECT != 0 || (pipe && value & ASYNC != 0) || (outside && value & (NONBLOCK | NOATIME) != 0);
+                // (ホストへの出力は待たせないので、待たない印を付けても書き込みは変わらない。入力には、届いていないことがある)
+                let input = matches!(self.disk.port(fd.cast_unsigned()).map_err(failure)?, Some(Port::Input));
+                let strange = value & DIRECT != 0 || (pipe && value & ASYNC != 0) || (input && value & (NONBLOCK | NOATIME) != 0);
                 if strange {
                     return Err(Failure::Unsupported(Case::OpenFlags));
                 }

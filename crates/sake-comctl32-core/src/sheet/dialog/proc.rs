@@ -6,9 +6,9 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::Operation;
 
 use super::messages::{
-    ID_PSREBOOTSYSTEM, ID_PSRESTARTWINDOWS, IDCANCEL, IDHELP, IDOK, PSBTN_APPLYNOW, PSBTN_BACK, PSBTN_CANCEL, PSBTN_FINISH, PSBTN_NEXT, PSBTN_OK, PSM_SETWIZBUTTONS, PSM_ADDPAGE, PSM_APPLY, PSM_INSERTPAGE, PSM_REMOVEPAGE, PSM_CANCELTOCLOSE, PSM_CHANGED, PSM_GETTABCONTROL, PSM_QUERYSIBLINGS, PSM_REBOOTSYSTEM, PSM_RESTARTWINDOWS, PSM_SETCURSELID, PSM_SETFINISHTEXTA, PSM_SETFINISHTEXTW, PSM_SETTITLEA, PSM_SETTITLEW, PSM_UNCHANGED, PSM_FIRST, PSM_GETCURRENTPAGEHWND, PSM_HWNDTOINDEX, PSM_LAST, PSM_PRESSBUTTON, PSM_SETCURSEL, WM_ACTIVATE, WM_COMMAND, WM_DESTROY, WM_ERASEBKGND, WM_INITDIALOG, WM_PAINT,
+    ID_PSREBOOTSYSTEM, ID_PSRESTARTWINDOWS, IDCANCEL, IDHELP, IDOK, PSBTN_APPLYNOW, PSBTN_BACK, PSBTN_CANCEL, PSBTN_FINISH, PSBTN_NEXT, PSBTN_OK, PSM_SETWIZBUTTONS, PSM_ADDPAGE, PSM_APPLY, PSM_INSERTPAGE, PSM_REMOVEPAGE, PSM_CANCELTOCLOSE, PSM_CHANGED, PSM_GETTABCONTROL, PSM_QUERYSIBLINGS, PSM_REBOOTSYSTEM, PSM_RESTARTWINDOWS, PSM_SETCURSELID, PSM_SETFINISHTEXTA, PSM_SETFINISHTEXTW, PSM_SETTITLEA, PSM_SETTITLEW, PSM_UNCHANGED, PSM_FIRST, PSM_GETCURRENTPAGEHWND, PSM_HWNDTOINDEX, PSM_ISDIALOGMESSAGE, PSM_LAST, PSM_PRESSBUTTON, PSM_SETCURSEL, WM_ACTIVATE, WM_CLOSE, WM_COMMAND, WM_DESTROY, WM_ERASEBKGND, WM_INITDIALOG, WM_NCDESTROY, WM_PAINT,
 };
-use super::{Export, Next, Procedure, Request, Sheet, Sheets, Told, activation, apply, call, closing, done, gathering, open_of, opening, icon, pagelist, placing, posted, premature, refused, stepping, switching, tabicon, words};
+use super::{Export, Next, Procedure, Request, Sheet, Sheets, Told, activation, apply, call, closing, done, gathering, modeless, open_of, opening, icon, pagelist, placing, posted, premature, refused, stepping, switching, tabicon, words};
 use crate::cases::Comctl32Case;
 use crate::sheet::wizard::{BACK_ID, FINISH_ID, NEXT_ID};
 
@@ -39,7 +39,12 @@ impl Operation for SheetProc {
                 Some(images) => call(Export::ImageListDestroy, vec![images], closing::Stage::Ended),
             },
             // シートの非活性の知らせは今のページへ送り (活性の知らせは送らない)、続きは DefDlgProc に任せる (guest/sheetowned.golden の page1 0x00000006)。
-            WM_ACTIVATE if value == 0 => match state.sheets.get(&hwnd).map(|open| open.page) {
+            // モードレスのシートのページは、シートの全ての子が壊れた後に解く。
+            WM_NCDESTROY => match state.sheets.get(&hwnd).and_then(|open| open.modeless) {
+                Some(held) => closing::unwound(&mut state, hwnd, Vec::new(), held, 0),
+                None => done(0),
+            },
+            WM_ACTIVATE if value == 0 => match state.sheets.get(&hwnd).map(|open| open.page).filter(|&page| page != 0) {
                 Some(page) => call(Export::Send, vec![page, WM_ACTIVATE, value, pointer], activation::Stage::Forwarded),
                 None => done(0),
             },
@@ -72,6 +77,8 @@ impl Operation for SheetProc {
             PSM_REMOVEPAGE => pagelist::remove(&mut state, hwnd, value, pointer),
             PSM_SETCURSELID if value == 0 => posted::select_id(&mut state, hwnd, pointer),
             PSM_GETCURRENTPAGEHWND => apply::current(&state, hwnd),
+            WM_CLOSE => modeless::close_asked(hwnd),
+            PSM_ISDIALOGMESSAGE => modeless::judge(&mut state, hwnd, pointer),
             PSM_HWNDTOINDEX => apply::index_of(&state, hwnd, value),
             PSM_FIRST..=PSM_LAST => Err(refused(Comctl32Case::SheetMessage)),
             // ボタンの BN_CLICKED は、同じボタンの PSM_PRESSBUTTON と同じ順で閉じる。
@@ -123,5 +130,6 @@ pub(super) fn resumed(mut state: Sheets<'_>, next: Next, reply: Told) -> Procedu
         Next::Pages(stage) => pagelist::resumed(&mut state, stage, reply),
         Next::Icon(stage) => icon::resumed(&mut state, stage, reply),
         Next::PageIcon(stage) => tabicon::resumed(stage, reply),
+        Next::Modeless(stage) => modeless::resumed(stage, reply),
     }
 }

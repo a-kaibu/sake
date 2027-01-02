@@ -29,6 +29,7 @@ pub mod order;
 pub mod press;
 pub mod protocol;
 pub mod query;
+pub mod repaint;
 pub mod requests;
 pub mod rows;
 pub mod scroll;

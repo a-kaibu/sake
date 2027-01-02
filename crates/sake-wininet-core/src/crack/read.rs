@@ -1,6 +1,7 @@
 //! URL_COMPONENTS と URL の読み取り。
 
 use sake_text::{CodePoint, Wtf8};
+use sake_winapi::encoding::Encoding;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Halt;
 use sake_winapi::word::Word;
@@ -121,11 +122,11 @@ impl Parts {
 
     /// 付け足しを道と別に求めているか。A の関数は長さが 0 のバッファを求めていないものとする。
     #[must_use]
-    pub(super) const fn extra_wanted(&self, wide: bool) -> bool {
+    pub(super) const fn extra_wanted(&self, kind: Encoding) -> bool {
         let [.., extra] = self.slots;
         match extra {
             Slot::Skip => false,
-            Slot::Buffer(_, 0) => wide,
+            Slot::Buffer(_, 0) => matches!(kind, Encoding::Wide),
             Slot::Pointer | Slot::Buffer(..) => true,
         }
     }
@@ -156,12 +157,12 @@ pub(super) const fn field(at: Va, offset: u32) -> Va {
 /// # Errors
 ///
 /// 読めない番地。
-pub(super) fn url(guest: &mut Guest<'_>, call: Call, wide: bool) -> Result<Vec<u8>, Halt> {
+pub(super) fn url(guest: &mut Guest<'_>, call: Call) -> Result<Vec<u8>, Halt> {
     let limit = match call.length {
         0 | u32::MAX => usize::MAX,
         length => sake_num::host_len(length),
     };
-    if wide {
+    if call.kind == Encoding::Wide {
         let units = match guest.wide_string(call.url, limit)? {
             Some(units) => units,
             None => units_at(guest, call.url, limit)?,

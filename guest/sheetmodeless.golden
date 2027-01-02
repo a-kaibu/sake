@@ -1,0 +1,160 @@
+sheetmodeless: start
+ok
+  callback 0x00000002
+  page 0x00000110
+  notify 0xffffff38
+  notify 0xffffff2b
+ returned 0x00000001 error=0x00000000
+ created window=0x00000001 visible=0x00000001 current=0x00000001 active=0x00000001 focus=0x0000012c
+ outside=0x00000000
+ inside=0x00000001
+ pumped window=0x00000001 visible=0x00000001 current=0x00000001 active=0x00000001 focus=0x0000012c
+  notify 0xffffff37
+  notify 0xffffff36
+  notify 0xffffff2d
+ pressed window=0x00000001 visible=0x00000001 current=0x00000000 active=0x00000001 focus=0x0000012c
+ destroy=  page 0x00000002
+  page 0x00000082
+  callback 0x00000001
+  callback 0x00000001
+0x00000001
+ destroyed window=0x00000000 visible=0x00000000 current=0x00000000 active=0x00000000 focus=0x00000000
+cancel
+  callback 0x00000002
+  page 0x00000110
+  notify 0xffffff38
+  notify 0xffffff2b
+ returned 0x00000001 error=0x00000000
+ created window=0x00000001 visible=0x00000001 current=0x00000001 active=0x00000001 focus=0x0000012c
+ outside=0x00000000
+ inside=0x00000001
+ pumped window=0x00000001 visible=0x00000001 current=0x00000001 active=0x00000001 focus=0x0000012c
+  notify 0xffffff2f
+  notify 0xffffff35
+ pressed window=0x00000001 visible=0x00000001 current=0x00000000 active=0x00000001 focus=0x0000012c
+ destroy=  page 0x00000002
+  page 0x00000082
+  callback 0x00000001
+  callback 0x00000001
+0x00000001
+ destroyed window=0x00000000 visible=0x00000000 current=0x00000000 active=0x00000000 focus=0x00000000
+apply
+  callback 0x00000002
+  page 0x00000110
+  notify 0xffffff38
+  notify 0xffffff2b
+ returned 0x00000001 error=0x00000000
+ created window=0x00000001 visible=0x00000001 current=0x00000001 active=0x00000001 focus=0x0000012c
+ outside=0x00000000
+ inside=0x00000001
+ pumped window=0x00000001 visible=0x00000001 current=0x00000001 active=0x00000001 focus=0x0000012c
+  notify 0xffffff37
+  notify 0xffffff36
+  notify 0xffffff38
+  notify 0xffffff2b
+  notify 0xffffff2d
+ pressed window=0x00000001 visible=0x00000001 current=0x00000001 active=0x00000001 focus=0x0000012c
+ destroy=  page 0x00000002
+  page 0x00000082
+  callback 0x00000001
+  callback 0x00000001
+0x00000001
+ destroyed window=0x00000000 visible=0x00000000 current=0x00000000 active=0x00000000 focus=0x00000000
+close
+  callback 0x00000002
+  page 0x00000110
+  notify 0xffffff38
+  notify 0xffffff2b
+ returned 0x00000001 error=0x00000000
+ created window=0x00000001 visible=0x00000001 current=0x00000001 active=0x00000001 focus=0x0000012c
+ outside=0x00000000
+ inside=0x00000001
+ pumped window=0x00000001 visible=0x00000001 current=0x00000001 active=0x00000001 focus=0x0000012c
+  notify 0xffffff2f
+  notify 0xffffff35
+ pressed window=0x00000001 visible=0x00000001 current=0x00000000 active=0x00000001 focus=0x0000012c
+ destroy=  page 0x00000002
+  page 0x00000082
+  callback 0x00000001
+  callback 0x00000001
+0x00000001
+ destroyed window=0x00000000 visible=0x00000000 current=0x00000000 active=0x00000000 focus=0x00000000
+command ok
+  callback 0x00000002
+  page 0x00000110
+  notify 0xffffff38
+  notify 0xffffff2b
+ returned 0x00000001 error=0x00000000
+ created window=0x00000001 visible=0x00000001 current=0x00000001 active=0x00000001 focus=0x0000012c
+ outside=0x00000000
+ inside=0x00000001
+ pumped window=0x00000001 visible=0x00000001 current=0x00000001 active=0x00000001 focus=0x0000012c
+  notify 0xffffff37
+  notify 0xffffff36
+  notify 0xffffff2d
+ pressed window=0x00000001 visible=0x00000001 current=0x00000000 active=0x00000001 focus=0x0000012c
+ destroy=  page 0x00000002
+  page 0x00000082
+  callback 0x00000001
+  callback 0x00000001
+0x00000001
+ destroyed window=0x00000000 visible=0x00000000 current=0x00000000 active=0x00000000 focus=0x00000000
+command cancel
+  callback 0x00000002
+  page 0x00000110
+  notify 0xffffff38
+  notify 0xffffff2b
+ returned 0x00000001 error=0x00000000
+ created window=0x00000001 visible=0x00000001 current=0x00000001 active=0x00000001 focus=0x0000012c
+ outside=0x00000000
+ inside=0x00000001
+ pumped window=0x00000001 visible=0x00000001 current=0x00000001 active=0x00000001 focus=0x0000012c
+  notify 0xffffff2f
+  notify 0xffffff35
+ pressed window=0x00000001 visible=0x00000001 current=0x00000000 active=0x00000001 focus=0x0000012c
+ destroy=  page 0x00000002
+  page 0x00000082
+  callback 0x00000001
+  callback 0x00000001
+0x00000001
+ destroyed window=0x00000000 visible=0x00000000 current=0x00000000 active=0x00000000 focus=0x00000000
+owned ok
+  callback 0x00000002
+  page 0x00000110
+  notify 0xffffff38
+  notify 0xffffff2b
+ returned 0x00000001 error=0x00000000
+ created window=0x00000001 visible=0x00000001 current=0x00000001 active=0x00000001 focus=0x0000012c owner=0x00000001
+ outside=0x00000000
+ inside=0x00000001
+ pumped window=0x00000001 visible=0x00000001 current=0x00000001 active=0x00000001 focus=0x0000012c owner=0x00000001
+  notify 0xffffff37
+  notify 0xffffff36
+  notify 0xffffff2d
+ pressed window=0x00000001 visible=0x00000001 current=0x00000000 active=0x00000001 focus=0x0000012c owner=0x00000001
+ destroy=  page 0x00000002
+  page 0x00000082
+  callback 0x00000001
+  callback 0x00000001
+0x00000001
+ destroyed window=0x00000000 visible=0x00000000 current=0x00000000 active=0x00000000 focus=0x00000000 owner=0x00000001
+owned cancel
+  callback 0x00000002
+  page 0x00000110
+  notify 0xffffff38
+  notify 0xffffff2b
+ returned 0x00000001 error=0x00000000
+ created window=0x00000001 visible=0x00000001 current=0x00000001 active=0x00000001 focus=0x0000012c owner=0x00000001
+ outside=0x00000000
+ inside=0x00000001
+ pumped window=0x00000001 visible=0x00000001 current=0x00000001 active=0x00000001 focus=0x0000012c owner=0x00000001
+  notify 0xffffff2f
+  notify 0xffffff35
+ pressed window=0x00000001 visible=0x00000001 current=0x00000000 active=0x00000001 focus=0x0000012c owner=0x00000001
+ destroy=  page 0x00000002
+  page 0x00000082
+  callback 0x00000001
+  callback 0x00000001
+0x00000001
+ destroyed window=0x00000000 visible=0x00000000 current=0x00000000 active=0x00000000 focus=0x00000000 owner=0x00000001
+sheetmodeless: end

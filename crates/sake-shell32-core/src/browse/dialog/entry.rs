@@ -1,7 +1,7 @@
 //! `SHBrowseForFolderA` と `W` の入口: テンプレートを書き、手続きの番地を得て、箱を開いて閉じるのを待つ。
 
 use sake_save::Save;
-use sake_winapi::guest::Va;
+use sake_winapi::portable::BrowseInfoAt;
 use sake_winapi::step::{Operation, Step};
 
 use super::{BrowseCase, Boxes, Export, Next, Request, Told, Turn, allocate, call, done, info_at, path, refused, value};
@@ -27,13 +27,14 @@ pub enum Stage {
 pub struct Browse<const WIDE: bool>;
 
 impl<const WIDE: bool> Operation for Browse<WIDE> {
-    type Args = (Va,);
+    type Args = (BrowseInfoAt,);
     type State<'a> = Boxes<'a>;
     type Ask = Request;
     type Next = Next;
 
-    fn start(mut state: Boxes<'_>, (address,): (Va,)) -> Turn {
-        let (info, box_) = info_at(&mut state.guest, address.get())?;
+    fn start(mut state: Boxes<'_>, (argument,): (BrowseInfoAt,)) -> Turn {
+        let address = argument.at();
+        let (info, box_) = info_at(&mut state.guest, address.get(), state.word)?;
         if info.root == 0 {
             return Err(refused(BrowseCase::DesktopRoot));
         }

@@ -138,7 +138,7 @@ optional = ["proptest", "rcgen"]
 unsafe = false
 host_io = ["build.rs", "src/linux.rs", "src/agent.rs", "src/agent/linux.rs", "src/agent/linux/advance.rs", "src/agent/mac.rs", "src/input.rs", "src/mac.rs", "src/main.rs", "src/mount.rs", "src/program.rs", "src/screen.rs", "src/net.rs", "src/net/link.rs", "src/net/names.rs", "src/net/peer.rs", "src/net/resolver.rs", "src/net/resolver/tests.rs", "src/net/talk.rs", "src/net/tests.rs", "src/net/tls.rs", "src/net/tls/tests.rs", "src/net/windows.rs", "src/net/windows/tests.rs", "src/pipe.rs", "src/pipe/gui.rs", "src/pipe/stage.rs", "src/pipe/stage/gui.rs", "src/pipe/stage/linux.rs", "src/pipe/stage/mac.rs", "src/pipe/stage/source.rs", "src/pipe/stage/windows.rs", "tests/prof.rs"]
 io_paths = []
-real_time = ["src/input.rs", "src/net.rs", "src/net/tls/tests.rs"]
+real_time = ["src/input.rs", "src/mount.rs", "src/net.rs", "src/net/tls/tests.rs"]
 thread_locals = []
 process_globals = ["src/main.rs"]
 executable = true
@@ -286,7 +286,7 @@ process_globals = []
 
 [component.sake-d3d9-core]
 about = "Direct3D 8 と 9 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "kome", "libm", "sake-core", "sake-gdi32-core", "sake-num", "sake-raster", "sake-save", "sake-shader", "sake-tablegen", "sake-ordered", "sake-winapi", "sake-user32-core", "sake-host"]
+dependencies = ["smallvec", "flux-rs", "kome", "libm", "sake-core", "sake-gdi32-core", "sake-num", "sake-raster", "sake-save", "sake-shader", "sake-tablegen", "sake-ordered", "sake-winapi", "sake-user32-core", "sake-host"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -1105,7 +1105,7 @@ process_globals = []
 
 [component.sake-raster]
 about = "画素と 3D の描画の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "libm", "sake-cpu", "sake-geom", "sake-mem", "sake-num", "sake-save", "sake-ordered"]
+dependencies = ["smallvec", "flux-rs", "libm", "sake-cpu", "sake-geom", "sake-mem", "sake-num", "sake-save", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
 # GPU と比べる命令の並びは、試験が標準出力へ出して sake-ci gpu が受け取る。本体は I/O に触れない。

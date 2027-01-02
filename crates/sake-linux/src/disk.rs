@@ -51,7 +51,7 @@ pub struct Executable<'a> {
     pub contents: &'a [u8],
 }
 
-pub use sake_files::Hosted;
+pub use sake_files::{Hosted, Stamp};
 
 /// Linux の規則で動く、標準の入出力の開いたファイルの表と木。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -215,8 +215,10 @@ impl<S: Store> Disk<S> {
         files.supply(b"/etc/group", SYSTEM, ACCOUNTS_MODE, groups(identity).as_bytes())?;
         files.supply(b"/etc/hosts", SYSTEM, ACCOUNTS_MODE, HOSTS)?;
         files.show_processes(SYSTEM)?;
-        // (番号 1 と始めの親は実行の外に居る)
-        files.overlook(Process(1));
+        // (番号 1 の init と始めの親は実行の外に居る)
+        if identity.process != 1 {
+            files.reveal_init(SYSTEM)?;
+        }
         files.overlook(Process(identity.parent));
         files.show_devices(SYSTEM)?;
         let Executable { name, contents } = program;

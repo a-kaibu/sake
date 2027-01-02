@@ -20,13 +20,14 @@ use crate::processes::{Own, Process};
 use crate::program::Program;
 use crate::shown::{Device, Kind};
 use crate::store::PAGE;
-use crate::times::{Time, Times};
+use crate::times::{Time, Times, Touch};
 
 mod names;
 mod unnamed;
 mod descriptors;
 mod mapped;
 mod programs;
+mod root;
 mod told;
 mod namespaces;
 mod notices;
@@ -84,6 +85,8 @@ pub(crate) struct Tree {
     process: Process,
     /// プロセスの今のディレクトリ。
     places: BTreeMap<Process, NodeId>,
+    /// `chroot` したプロセスの根。無いプロセスの根は [`Tree::ROOT`]。
+    roots: BTreeMap<Process, NodeId>,
     /// プロセスの動かしているプログラム。
     programs: BTreeMap<Process, Program>,
     /// `/proc` に見せないが、居ないとも答えないプロセス。
@@ -96,6 +99,8 @@ pub(crate) struct Tree {
     aliases: BTreeMap<NodeId, NodeId>,
     /// 今のスレッドの番号。`/proc/thread-self` が指す。
     thread: u32,
+    /// 権限の列によらず、他の利用者が開けないもの。
+    guarded: Vec<NodeId>,
     /// 開いたものを引いた名前。名前の付け外しを追う。
     openings: BTreeMap<u64, Program>,
     /// `fd` のディレクトリを作ったときの、記述子の表の変更の数。
@@ -116,7 +121,7 @@ impl Tree {
     pub(crate) fn new(owner: Identity, mode: u16, now: Time, process: Process) -> Tree {
         let body = Body::Directory(Box::new(Directory::new(Tree::ROOT)));
         let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, adoptable: false, origin: Origin::User, unnoted: false, attributes: BTreeMap::new() };
-        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), threads: BTreeMap::new(), aliases: BTreeMap::new(), thread: process.0, openings: BTreeMap::new(), settled: None, notices: None, cookie: 0, namespaces: BTreeMap::new() }
+        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), roots: BTreeMap::new(), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), threads: BTreeMap::new(), aliases: BTreeMap::new(), thread: process.0, guarded: Vec::new(), openings: BTreeMap::new(), settled: None, notices: None, cookie: 0, namespaces: BTreeMap::new() }
     }
 
     /// 番号のもの。
@@ -130,6 +135,13 @@ impl Tree {
     }
 
     /// 番号のものを変えるために借りる。
+    /// 番号のものの時刻を `touch` の通りにする (ホストが置く時。権限は確かめず、知らせない)。
+    pub(crate) fn set_times(&mut self, id: NodeId, touch: Touch) -> Answer<()> {
+        let now = self.now();
+        self.node_mut(id)?.times.touch(touch, now);
+        Ok(())
+    }
+
     fn node_mut(&mut self, id: NodeId) -> Answer<&mut Node> {
         self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))
     }
@@ -190,6 +202,9 @@ impl Tree {
         let who = caller.identity;
         if who.user == 0 {
             return Err(Failure::Unmeasured(Case::Superuser));
+        }
+        if self.guarded.contains(&id) {
+            return Err(Refusal::Denied.into());
         }
         let node = self.node(id)?;
         // (名前空間は書き換えられない印を持ち、権限より先に断る)

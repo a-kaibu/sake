@@ -1,7 +1,5 @@
 //! システムコールとスケジューラの呼び出し。
 
-use sake_num::{Absent, OrAbsent as _};
-use sake_linux_core::userns::Global;
 use crate::thread::Departure;
 use sake_core::host::{Clock, Console, Control};
 use sake_mem::guest::len64;
@@ -14,17 +12,17 @@ use crate::disk::Disk;
 use sake_linux_core::system::Passed;
 use crate::groups;
 use sake_linux_core::affinity;
-use sake_linux_core::priority::{self, Niceness, Which};
-use sake_linux_core::ioprio::{self, IoPriority};
+use sake_linux_core::{ioprio::{self, IoPriority}, priority::{self, Niceness, Which}};
 use crate::end::{End, Unsupported, state};
 use crate::input::Input;
 use crate::machine::Machine;
 use crate::mman::Waits;
 use crate::errno::Errno;
+use super::joining;
 use super::options::{Options, clocks, Memories, Step};
 use crate::run::table::{Pending, Task};
-use super::scheduling::{Asked, Setting};
-use super::{Processes, failure, broken};
+use super::scheduling::{Asked, Setting, named_user, PRIO_USER, IOPRIO_WHO_USER};
+use super::{Processes, confined::Admitted, failure, broken};
 
 impl<M: Machine> Processes<M> {
     /// `task` のシステムコール `request` を処理する。`resumed` は、待っていた呼び出しを続けるときの、待った理由。
@@ -34,10 +32,10 @@ impl<M: Machine> Processes<M> {
     /// - 後: 呼び出しの結果に従う、次の一歩 @test(processes_behave_like_linux)
     /// - 失敗: 変えうる self, task, host, input, disk — 途中まで処理して止まる (実行は終わる)
     pub(super) fn call<H: Clock + Console + Control, I: Input, S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, host: &mut H, input: &mut I, disk: &mut Disk<S>, (options, request, resumed): (Options, Request, Option<Waits>)) -> Result<Step, End> {
-        // (seccomp の縛りは、呼び出しを始めるときに一度だけ調べる。番号は restart_syscall に置き替える前のもの)
-        if resumed.is_none() && let Some(step) = Self::confined(memories, task, &request)? {
-            return Ok(step);
-        }
+        let resumed = match self.admitted(memories, task, disk, (request, resumed))? {
+            Admitted::Goes(goes) => goes,
+            Admitted::Stops(step) => return Ok(step),
+        };
         // (追われて中断した時間の待ちは、restart_syscall で元の呼び出しを続ける)
         let (request, resumed) = match (request.number, task.own.resumable) {
             (number, Some((original, waits))) if number == M::RESTART_CALL => (original, Some(waits)),
@@ -73,12 +71,14 @@ impl<M: Machine> Processes<M> {
         self.recount(task);
         let user = task.own.user();
         let outcome = match M::own_call(&mut task.placed.cpu, &mut memory, &request) {
-            Ok(None) => Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed, space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, pages: &mut self.pages, notify: &mut self.notify, rings: &mut self.rings, others, sole, renamed: &mut None }.call(&request)?,
+            Ok(None) => Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed, space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, pages: &mut self.pages, notify: &mut self.notify, rings: &mut self.rings, listeners: &mut self.listeners, others, sole, renamed: &mut None }.call(&request)?,
             Ok(Some(value)) => calls::Outcome::Answer(value),
             Err(failure) => calls::settle(request.number, Err(failure))?,
         };
         self.deliver_raised(Some(task), disk);
         self.switched(task, user);
+        // (呼び出しが記述子を閉じるか名前空間を移ると、使われなくなる名前空間がある)
+        self.reap_namespaces(memories, disk)?;
         if !others {
             self.load.advance(Passed { now: host.now().nanos(), active: 0 });
         }
@@ -132,6 +132,11 @@ impl<M: Machine> Processes<M> {
                 Ok(value) => return Self::answer(memories, task, value),
                 Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
             },
+            calls::Outcome::Join { fd, flags } => {
+                let now = self.seconds;
+                let value = self.join_namespaces(task, disk, joining::Joining { fd, flags, alone: sole }, now)?;
+                return Self::answer(memories, task, value);
+            }
             calls::Outcome::OpenProcess { process, nonblocking } => {
                 let value = self.open_process(task, disk, (process, nonblocking))?;
                 return Self::answer(memories, task, value);
@@ -140,8 +145,12 @@ impl<M: Machine> Processes<M> {
                 Ok(value) => return Self::answer(memories, task, value),
                 Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
             },
+            calls::Outcome::Inject(injecting) => {
+                let value = self.inject(disk, injecting)?;
+                return Self::answer(memories, task, value);
+            }
             calls::Outcome::Confine(confining) => {
-                let value = self.confine(task, confining);
+                let value = self.confine(task, disk, confining)?;
                 return Self::answer(memories, task, value);
             }
             calls::Outcome::Trace(asked) => match self.ptrace(memories, task, asked, &disk.users)? {
@@ -169,7 +178,7 @@ impl<M: Machine> Processes<M> {
             calls::Outcome::Block(waits) => {
                 let Some(restarts) = task.signals.interrupting(&task.process.handlers) else { return Ok(Step::Block(Pending { request, waits })) };
                 let memory = memories.of(task.placed.process)?;
-                let otherwise = Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed: Some(waits), space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, pages: &mut self.pages, notify: &mut self.notify, rings: &mut self.rings, others, sole, renamed: &mut None }.interrupted(&request)?;
+                let otherwise = Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed: Some(waits), space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, pages: &mut self.pages, notify: &mut self.notify, rings: &mut self.rings, listeners: &mut self.listeners, others, sole, renamed: &mut None }.interrupted(&request)?;
                 if task.own.trace.is_some() && otherwise == Interruption::Sleeping {
                     task.own.resumable = Some((request, waits));
                 }
@@ -282,18 +291,4 @@ impl<M: Machine> Processes<M> {
             }
         })
     }
-}
-
-/// `PRIO_USER`。
-const PRIO_USER: u32 = 2;
-/// `IOPRIO_WHO_USER`。
-const IOPRIO_WHO_USER: u32 = 3;
-
-/// `setpriority` などの相手の番号。利用者を指すなら、呼んだプロセス `process` の名前空間の番号を始めの番号にする
-/// (対応の無い番号は、どの利用者も指さない)。
-fn named_user<S: Store>(disk: &Disk<S>, process: u32, user: bool, who: u32) -> u32 {
-    if !user || who == 0 {
-        return who;
-    }
-    disk.users.view(process).users.global(who).map(Global::number).absent(Absent::NotFound, u32::MAX)
 }
