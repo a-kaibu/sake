@@ -149,7 +149,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// sigsuspend(2) と pause(2): 止めるシグナルを `set` にして、シグナルを待つ。
     pub(super) const fn suspend_until_signal(&mut self, set: u64) -> Failure {
         self.signals.suspend(set);
-        Failure::Waits(Waits { case: Case::EndlessSignal, done: 0, until: None, input: false, opened: None, queued: 0 })
+        Failure::Waits(Waits { case: Case::EndlessSignal, done: 0, until: None, input: false, opened: None, queued: 0, reading: None })
     }
 
     /// rt_sigpending(2)。

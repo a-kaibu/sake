@@ -34,6 +34,8 @@ pub const SECCOMP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-secco
 pub const WATCHPOINT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-watchpoint.elf"));
 /// 引数の名前の `/proc/<番号>/mem` の場面を動かす (guest/linux/procmem.c)。
 pub const PROC_MEMORY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-procmem.elf"));
+/// 引数の名前の `O_ASYNC` の知らせの場面を動かす (guest/linux/sigio.c)。
+pub const ASYNC_SIGNALS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-sigio.elf"));
 /// 引数の名前の ptrace の場面を動かす (guest/linux/ptrace.c)。
 pub const PTRACE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-ptrace.elf"));
 /// 引数の名前の、シグナルを関数で受ける場面を動かす (guest/linux/caught.c)。
@@ -119,6 +121,8 @@ pub mod x64 {
     pub const SECCOMP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-seccomp.elf"));
     /// [`super::PROC_MEMORY`] の x86-64 の実行ファイル。
     pub const PROC_MEMORY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-procmem.elf"));
+    /// [`super::ASYNC_SIGNALS`] の x86-64 の実行ファイル。
+    pub const ASYNC_SIGNALS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-sigio.elf"));
     /// [`super::WATCHPOINT`] の x86-64 の実行ファイル。
     pub const WATCHPOINT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-watchpoint.elf"));
     /// 引数の名前の ptrace の場面を動かす (guest/linux/ptrace.c)。
