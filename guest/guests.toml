@@ -20938,3 +20938,10 @@ about = "WriteSource のパレットの形式の源"
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "wicencgray"
+about = "WriteSource の灰色の源"
+golden = true
+exit = 42
+codepage = 1252
