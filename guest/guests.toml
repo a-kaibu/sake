@@ -8186,6 +8186,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "childinfo"
+about = "見える、枠線だけの子への SetScrollInfo と SetScrollPos のゲスト (`guest/childinfo.c`)。"
+exit = 42
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "childframe"
 about = "縁と縦横のスクロールバーのある子のウィンドウを描くゲスト (`guest/childframe.c`)。"
 golden = true

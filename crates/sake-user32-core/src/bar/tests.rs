@@ -70,10 +70,23 @@ proptest! {
     fn the_resting_thumb_touches_an_arrow(top in -500i64..500, height in 0i64..600, max in 0u32..2000, page in 0u32..2000) {
         let inside = Area { left: 0, top, right: 40, bottom: top.saturating_add(height) };
         let at = |pos| placed_fills(inside, Extent { max, page }, pos, WINDOW);
-        let (Some(high), Some(low)) = (at(0), at(max)) else { return Ok(()) };
+        let (Some(high), Some(low)) = (at(0), at(max.saturating_sub(page.saturating_sub(1)))) else { return Ok(()) };
         let edge = |fills: &[super::Fill]| fills.get(2).map(|&(area, _)| (area.top, area.bottom));
         prop_assert_eq!(edge(&high).map(|(found, _)| found), Some(top.saturating_add(i64::from(ARROW))));
         prop_assert_eq!(edge(&low).map(|(_, found)| found), Some(inside.bottom.saturating_sub(i64::from(ARROW))));
+    }
+
+    /// ページがあるつまみは、最大からページの分を引いた位置で下の矢印に着き、それより先の位置は置けない。
+    #[test]
+    fn the_thumb_slides_over_the_reachable_positions(height in 0u32..600, max in 1u32..2000, page in 2u32..2000) {
+        let inside = Area { left: 0, top: 0, right: 40, bottom: i64::from(height) };
+        let reach = max.saturating_sub(page.saturating_sub(1));
+        let at = |pos| placed_fills(inside, Extent { max, page }, pos, WINDOW);
+        let Some(low) = at(reach) else { return Ok(()) };
+        if reach > 0 {
+            prop_assert_eq!(low.get(2).map(|&(area, _)| area.bottom), Some(inside.bottom.saturating_sub(i64::from(ARROW))));
+        }
+        prop_assert!(at(reach.saturating_add(1)).is_none());
     }
 
     /// 位置が進むとつまみは下がり続け、最大で下の矢印に着く。
