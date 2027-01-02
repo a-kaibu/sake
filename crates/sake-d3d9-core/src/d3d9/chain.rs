@@ -10,11 +10,11 @@ use super::present::Present;
 pub struct Backs {
     /// 0 番の裏の面。Present が表へ出す。
     pub first: u32,
-    /// Present で画素を回す連なり。裏の面が一つなら無い。
+    /// Present で画素を回す連なり。FLIP でなく裏の面が一つなら無い。
     pub flip: Option<Flip>,
 }
 
-/// 裏の面が二つ以上の連なりの、0 番の後。
+/// Present で画素を回す連なりの、0 番の後の裏の面と表の面。
 #[derive(Debug, Save)]
 pub struct Flip {
     /// 1 番からの裏の面。

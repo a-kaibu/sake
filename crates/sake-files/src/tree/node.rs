@@ -56,6 +56,8 @@ pub(crate) enum Magic {
     Descriptor(Held),
     /// プロセスの属する名前空間 (`/proc/<番号>/ns/<種類>`)。
     Namespace(Namespace),
+    /// まだ何も指していないリンク (番号 1 の生まれていない `ns/pid_for_children`)。
+    Unborn,
 }
 
 /// 記述子の開いた先。

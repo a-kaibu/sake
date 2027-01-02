@@ -21,7 +21,7 @@ pub(super) fn written(surfacing: &mut Surfacing<'_>, out: u32, word: u32) -> Ste
 }
 
 /// 描画先の装置の、元の Direct3D 11 の装置。
-fn source_of(surfacing: &mut Surfacing<'_>, this: u32) -> Result<Option<Id>, Halt> {
+pub(super) fn source_of(surfacing: &mut Surfacing<'_>, this: u32) -> Result<Option<Id>, Halt> {
     let device = surfacing.objects.maker(this).ok_or_else(|| refused(D2d1Case::NotObject))?;
     surfacing.objects.source(device).ok_or_else(|| refused(D2d1Case::NotObject))
 }

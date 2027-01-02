@@ -1,0 +1,918 @@
+pair 003c 0338 0 0: e2 89 ae
+pair 003d 0338 0 0: e2 89 a0
+pair 003e 0338 0 0: e2 89 af
+pair 0041 0300 0 0: c3 80
+pair 0041 0301 0 0: c3 81
+pair 0041 0302 0 0: c3 82
+pair 0041 0303 0 0: c3 83
+pair 0041 0304 0 0: c4 80
+pair 0041 0306 0 0: c4 82
+pair 0041 0307 0 0: c8 a6
+pair 0041 0308 0 0: c3 84
+pair 0041 0309 0 0: e1 ba a2
+pair 0041 030a 0 0: c3 85
+pair 0041 030c 0 0: c7 8d
+pair 0041 030f 0 0: c8 80
+pair 0041 0311 0 0: c8 82
+pair 0041 0323 0 0: e1 ba a0
+pair 0041 0325 0 0: e1 b8 80
+pair 0041 0328 0 0: c4 84
+pair 0042 0307 0 0: e1 b8 82
+pair 0042 0323 0 0: e1 b8 84
+pair 0042 0331 0 0: e1 b8 86
+pair 0043 0301 0 0: c4 86
+pair 0043 0302 0 0: c4 88
+pair 0043 0307 0 0: c4 8a
+pair 0043 030c 0 0: c4 8c
+pair 0043 0327 0 0: c3 87
+pair 0044 0307 0 0: e1 b8 8a
+pair 0044 030c 0 0: c4 8e
+pair 0044 0323 0 0: e1 b8 8c
+pair 0044 0327 0 0: e1 b8 90
+pair 0044 032d 0 0: e1 b8 92
+pair 0044 0331 0 0: e1 b8 8e
+pair 0045 0300 0 0: c3 88
+pair 0045 0301 0 0: c3 89
+pair 0045 0302 0 0: c3 8a
+pair 0045 0303 0 0: e1 ba bc
+pair 0045 0304 0 0: c4 92
+pair 0045 0306 0 0: c4 94
+pair 0045 0307 0 0: c4 96
+pair 0045 0308 0 0: c3 8b
+pair 0045 0309 0 0: e1 ba ba
+pair 0045 030c 0 0: c4 9a
+pair 0045 030f 0 0: c8 84
+pair 0045 0311 0 0: c8 86
+pair 0045 0323 0 0: e1 ba b8
+pair 0045 0327 0 0: c8 a8
+pair 0045 0328 0 0: c4 98
+pair 0045 032d 0 0: e1 b8 98
+pair 0045 0330 0 0: e1 b8 9a
+pair 0046 0307 0 0: e1 b8 9e
+pair 0047 0301 0 0: c7 b4
+pair 0047 0302 0 0: c4 9c
+pair 0047 0304 0 0: e1 b8 a0
+pair 0047 0306 0 0: c4 9e
+pair 0047 0307 0 0: c4 a0
+pair 0047 030c 0 0: c7 a6
+pair 0047 0327 0 0: c4 a2
+pair 0048 0302 0 0: c4 a4
+pair 0048 0307 0 0: e1 b8 a2
+pair 0048 0308 0 0: e1 b8 a6
+pair 0048 030c 0 0: c8 9e
+pair 0048 0323 0 0: e1 b8 a4
+pair 0048 0327 0 0: e1 b8 a8
+pair 0048 032e 0 0: e1 b8 aa
+pair 0049 0300 0 0: c3 8c
+pair 0049 0301 0 0: c3 8d
+pair 0049 0302 0 0: c3 8e
+pair 0049 0303 0 0: c4 a8
+pair 0049 0304 0 0: c4 aa
+pair 0049 0306 0 0: c4 ac
+pair 0049 0307 0 0: c4 b0
+pair 0049 0308 0 0: c3 8f
+pair 0049 0309 0 0: e1 bb 88
+pair 0049 030c 0 0: c7 8f
+pair 0049 030f 0 0: c8 88
+pair 0049 0311 0 0: c8 8a
+pair 0049 0323 0 0: e1 bb 8a
+pair 0049 0328 0 0: c4 ae
+pair 0049 0330 0 0: e1 b8 ac
+pair 004a 0302 0 0: c4 b4
+pair 004b 0301 0 0: e1 b8 b0
+pair 004b 030c 0 0: c7 a8
+pair 004b 0323 0 0: e1 b8 b2
+pair 004b 0327 0 0: c4 b6
+pair 004b 0331 0 0: e1 b8 b4
+pair 004c 0301 0 0: c4 b9
+pair 004c 030c 0 0: c4 bd
+pair 004c 0323 0 0: e1 b8 b6
+pair 004c 0327 0 0: c4 bb
+pair 004c 032d 0 0: e1 b8 bc
+pair 004c 0331 0 0: e1 b8 ba
+pair 004d 0301 0 0: e1 b8 be
+pair 004d 0307 0 0: e1 b9 80
+pair 004d 0323 0 0: e1 b9 82
+pair 004e 0300 0 0: c7 b8
+pair 004e 0301 0 0: c5 83
+pair 004e 0303 0 0: c3 91
+pair 004e 0307 0 0: e1 b9 84
+pair 004e 030c 0 0: c5 87
+pair 004e 0323 0 0: e1 b9 86
+pair 004e 0327 0 0: c5 85
+pair 004e 032d 0 0: e1 b9 8a
+pair 004e 0331 0 0: e1 b9 88
+pair 004f 0300 0 0: c3 92
+pair 004f 0301 0 0: c3 93
+pair 004f 0302 0 0: c3 94
+pair 004f 0303 0 0: c3 95
+pair 004f 0304 0 0: c5 8c
+pair 004f 0306 0 0: c5 8e
+pair 004f 0307 0 0: c8 ae
+pair 004f 0308 0 0: c3 96
+pair 004f 0309 0 0: e1 bb 8e
+pair 004f 030b 0 0: c5 90
+pair 004f 030c 0 0: c7 91
+pair 004f 030f 0 0: c8 8c
+pair 004f 0311 0 0: c8 8e
+pair 004f 031b 0 0: c6 a0
+pair 004f 0323 0 0: e1 bb 8c
+pair 004f 0328 0 0: c7 aa
+pair 0050 0301 0 0: e1 b9 94
+pair 0050 0307 0 0: e1 b9 96
+pair 0052 0301 0 0: c5 94
+pair 0052 0307 0 0: e1 b9 98
+pair 0052 030c 0 0: c5 98
+pair 0052 030f 0 0: c8 90
+pair 0052 0311 0 0: c8 92
+pair 0052 0323 0 0: e1 b9 9a
+pair 0052 0327 0 0: c5 96
+pair 0052 0331 0 0: e1 b9 9e
+pair 0053 0301 0 0: c5 9a
+pair 0053 0302 0 0: c5 9c
+pair 0053 0307 0 0: e1 b9 a0
+pair 0053 030c 0 0: c5 a0
+pair 0053 0323 0 0: e1 b9 a2
+pair 0053 0326 0 0: c8 98
+pair 0053 0327 0 0: c5 9e
+pair 0054 0307 0 0: e1 b9 aa
+pair 0054 030c 0 0: c5 a4
+pair 0054 0323 0 0: e1 b9 ac
+pair 0054 0326 0 0: c8 9a
+pair 0054 0327 0 0: c5 a2
+pair 0054 032d 0 0: e1 b9 b0
+pair 0054 0331 0 0: e1 b9 ae
+pair 0055 0300 0 0: c3 99
+pair 0055 0301 0 0: c3 9a
+pair 0055 0302 0 0: c3 9b
+pair 0055 0303 0 0: c5 a8
+pair 0055 0304 0 0: c5 aa
+pair 0055 0306 0 0: c5 ac
+pair 0055 0308 0 0: c3 9c
+pair 0055 0309 0 0: e1 bb a6
+pair 0055 030a 0 0: c5 ae
+pair 0055 030b 0 0: c5 b0
+pair 0055 030c 0 0: c7 93
+pair 0055 030f 0 0: c8 94
+pair 0055 0311 0 0: c8 96
+pair 0055 031b 0 0: c6 af
+pair 0055 0323 0 0: e1 bb a4
+pair 0055 0324 0 0: e1 b9 b2
+pair 0055 0328 0 0: c5 b2
+pair 0055 032d 0 0: e1 b9 b6
+pair 0055 0330 0 0: e1 b9 b4
+pair 0056 0303 0 0: e1 b9 bc
+pair 0056 0323 0 0: e1 b9 be
+pair 0057 0300 0 0: e1 ba 80
+pair 0057 0301 0 0: e1 ba 82
+pair 0057 0302 0 0: c5 b4
+pair 0057 0307 0 0: e1 ba 86
+pair 0057 0308 0 0: e1 ba 84
+pair 0057 0323 0 0: e1 ba 88
+pair 0058 0307 0 0: e1 ba 8a
+pair 0058 0308 0 0: e1 ba 8c
+pair 0059 0300 0 0: e1 bb b2
+pair 0059 0301 0 0: c3 9d
+pair 0059 0302 0 0: c5 b6
+pair 0059 0303 0 0: e1 bb b8
+pair 0059 0304 0 0: c8 b2
+pair 0059 0307 0 0: e1 ba 8e
+pair 0059 0308 0 0: c5 b8
+pair 0059 0309 0 0: e1 bb b6
+pair 0059 0323 0 0: e1 bb b4
+pair 005a 0301 0 0: c5 b9
+pair 005a 0302 0 0: e1 ba 90
+pair 005a 0307 0 0: c5 bb
+pair 005a 030c 0 0: c5 bd
+pair 005a 0323 0 0: e1 ba 92
+pair 005a 0331 0 0: e1 ba 94
+pair 0061 0300 0 0: c3 a0
+pair 0061 0301 0 0: c3 a1
+pair 0061 0302 0 0: c3 a2
+pair 0061 0303 0 0: c3 a3
+pair 0061 0304 0 0: c4 81
+pair 0061 0306 0 0: c4 83
+pair 0061 0307 0 0: c8 a7
+pair 0061 0308 0 0: c3 a4
+pair 0061 0309 0 0: e1 ba a3
+pair 0061 030a 0 0: c3 a5
+pair 0061 030c 0 0: c7 8e
+pair 0061 030f 0 0: c8 81
+pair 0061 0311 0 0: c8 83
+pair 0061 0323 0 0: e1 ba a1
+pair 0061 0325 0 0: e1 b8 81
+pair 0061 0328 0 0: c4 85
+pair 0062 0307 0 0: e1 b8 83
+pair 0062 0323 0 0: e1 b8 85
+pair 0062 0331 0 0: e1 b8 87
+pair 0063 0301 0 0: c4 87
+pair 0063 0302 0 0: c4 89
+pair 0063 0307 0 0: c4 8b
+pair 0063 030c 0 0: c4 8d
+pair 0063 0327 0 0: c3 a7
+pair 0064 0307 0 0: e1 b8 8b
+pair 0064 030c 0 0: c4 8f
+pair 0064 0323 0 0: e1 b8 8d
+pair 0064 0327 0 0: e1 b8 91
+pair 0064 032d 0 0: e1 b8 93
+pair 0064 0331 0 0: e1 b8 8f
+pair 0065 0300 0 0: c3 a8
+pair 0065 0301 0 0: c3 a9
+pair 0065 0302 0 0: c3 aa
+pair 0065 0303 0 0: e1 ba bd
+pair 0065 0304 0 0: c4 93
+pair 0065 0306 0 0: c4 95
+pair 0065 0307 0 0: c4 97
+pair 0065 0308 0 0: c3 ab
+pair 0065 0309 0 0: e1 ba bb
+pair 0065 030c 0 0: c4 9b
+pair 0065 030f 0 0: c8 85
+pair 0065 0311 0 0: c8 87
+pair 0065 0323 0 0: e1 ba b9
+pair 0065 0327 0 0: c8 a9
+pair 0065 0328 0 0: c4 99
+pair 0065 032d 0 0: e1 b8 99
+pair 0065 0330 0 0: e1 b8 9b
+pair 0066 0307 0 0: e1 b8 9f
+pair 0067 0301 0 0: c7 b5
+pair 0067 0302 0 0: c4 9d
+pair 0067 0304 0 0: e1 b8 a1
+pair 0067 0306 0 0: c4 9f
+pair 0067 0307 0 0: c4 a1
+pair 0067 030c 0 0: c7 a7
+pair 0067 0327 0 0: c4 a3
+pair 0068 0302 0 0: c4 a5
+pair 0068 0307 0 0: e1 b8 a3
+pair 0068 0308 0 0: e1 b8 a7
+pair 0068 030c 0 0: c8 9f
+pair 0068 0323 0 0: e1 b8 a5
+pair 0068 0327 0 0: e1 b8 a9
+pair 0068 032e 0 0: e1 b8 ab
+pair 0068 0331 0 0: e1 ba 96
+pair 0069 0300 0 0: c3 ac
+pair 0069 0301 0 0: c3 ad
+pair 0069 0302 0 0: c3 ae
+pair 0069 0303 0 0: c4 a9
+pair 0069 0304 0 0: c4 ab
+pair 0069 0306 0 0: c4 ad
+pair 0069 0308 0 0: c3 af
+pair 0069 0309 0 0: e1 bb 89
+pair 0069 030c 0 0: c7 90
+pair 0069 030f 0 0: c8 89
+pair 0069 0311 0 0: c8 8b
+pair 0069 0323 0 0: e1 bb 8b
+pair 0069 0328 0 0: c4 af
+pair 0069 0330 0 0: e1 b8 ad
+pair 006a 0302 0 0: c4 b5
+pair 006a 030c 0 0: c7 b0
+pair 006b 0301 0 0: e1 b8 b1
+pair 006b 030c 0 0: c7 a9
+pair 006b 0323 0 0: e1 b8 b3
+pair 006b 0327 0 0: c4 b7
+pair 006b 0331 0 0: e1 b8 b5
+pair 006c 0301 0 0: c4 ba
+pair 006c 030c 0 0: c4 be
+pair 006c 0323 0 0: e1 b8 b7
+pair 006c 0327 0 0: c4 bc
+pair 006c 032d 0 0: e1 b8 bd
+pair 006c 0331 0 0: e1 b8 bb
+pair 006d 0301 0 0: e1 b8 bf
+pair 006d 0307 0 0: e1 b9 81
+pair 006d 0323 0 0: e1 b9 83
+pair 006e 0300 0 0: c7 b9
+pair 006e 0301 0 0: c5 84
+pair 006e 0303 0 0: c3 b1
+pair 006e 0307 0 0: e1 b9 85
+pair 006e 030c 0 0: c5 88
+pair 006e 0323 0 0: e1 b9 87
+pair 006e 0327 0 0: c5 86
+pair 006e 032d 0 0: e1 b9 8b
+pair 006e 0331 0 0: e1 b9 89
+pair 006f 0300 0 0: c3 b2
+pair 006f 0301 0 0: c3 b3
+pair 006f 0302 0 0: c3 b4
+pair 006f 0303 0 0: c3 b5
+pair 006f 0304 0 0: c5 8d
+pair 006f 0306 0 0: c5 8f
+pair 006f 0307 0 0: c8 af
+pair 006f 0308 0 0: c3 b6
+pair 006f 0309 0 0: e1 bb 8f
+pair 006f 030b 0 0: c5 91
+pair 006f 030c 0 0: c7 92
+pair 006f 030f 0 0: c8 8d
+pair 006f 0311 0 0: c8 8f
+pair 006f 031b 0 0: c6 a1
+pair 006f 0323 0 0: e1 bb 8d
+pair 006f 0328 0 0: c7 ab
+pair 0070 0301 0 0: e1 b9 95
+pair 0070 0307 0 0: e1 b9 97
+pair 0072 0301 0 0: c5 95
+pair 0072 0307 0 0: e1 b9 99
+pair 0072 030c 0 0: c5 99
+pair 0072 030f 0 0: c8 91
+pair 0072 0311 0 0: c8 93
+pair 0072 0323 0 0: e1 b9 9b
+pair 0072 0327 0 0: c5 97
+pair 0072 0331 0 0: e1 b9 9f
+pair 0073 0301 0 0: c5 9b
+pair 0073 0302 0 0: c5 9d
+pair 0073 0307 0 0: e1 b9 a1
+pair 0073 030c 0 0: c5 a1
+pair 0073 0323 0 0: e1 b9 a3
+pair 0073 0326 0 0: c8 99
+pair 0073 0327 0 0: c5 9f
+pair 0074 0307 0 0: e1 b9 ab
+pair 0074 0308 0 0: e1 ba 97
+pair 0074 030c 0 0: c5 a5
+pair 0074 0323 0 0: e1 b9 ad
+pair 0074 0326 0 0: c8 9b
+pair 0074 0327 0 0: c5 a3
+pair 0074 032d 0 0: e1 b9 b1
+pair 0074 0331 0 0: e1 b9 af
+pair 0075 0300 0 0: c3 b9
+pair 0075 0301 0 0: c3 ba
+pair 0075 0302 0 0: c3 bb
+pair 0075 0303 0 0: c5 a9
+pair 0075 0304 0 0: c5 ab
+pair 0075 0306 0 0: c5 ad
+pair 0075 0308 0 0: c3 bc
+pair 0075 0309 0 0: e1 bb a7
+pair 0075 030a 0 0: c5 af
+pair 0075 030b 0 0: c5 b1
+pair 0075 030c 0 0: c7 94
+pair 0075 030f 0 0: c8 95
+pair 0075 0311 0 0: c8 97
+pair 0075 031b 0 0: c6 b0
+pair 0075 0323 0 0: e1 bb a5
+pair 0075 0324 0 0: e1 b9 b3
+pair 0075 0328 0 0: c5 b3
+pair 0075 032d 0 0: e1 b9 b7
+pair 0075 0330 0 0: e1 b9 b5
+pair 0076 0303 0 0: e1 b9 bd
+pair 0076 0323 0 0: e1 b9 bf
+pair 0077 0300 0 0: e1 ba 81
+pair 0077 0301 0 0: e1 ba 83
+pair 0077 0302 0 0: c5 b5
+pair 0077 0307 0 0: e1 ba 87
+pair 0077 0308 0 0: e1 ba 85
+pair 0077 030a 0 0: e1 ba 98
+pair 0077 0323 0 0: e1 ba 89
+pair 0078 0307 0 0: e1 ba 8b
+pair 0078 0308 0 0: e1 ba 8d
+pair 0079 0300 0 0: e1 bb b3
+pair 0079 0301 0 0: c3 bd
+pair 0079 0302 0 0: c5 b7
+pair 0079 0303 0 0: e1 bb b9
+pair 0079 0304 0 0: c8 b3
+pair 0079 0307 0 0: e1 ba 8f
+pair 0079 0308 0 0: c3 bf
+pair 0079 0309 0 0: e1 bb b7
+pair 0079 030a 0 0: e1 ba 99
+pair 0079 0323 0 0: e1 bb b5
+pair 007a 0301 0 0: c5 ba
+pair 007a 0302 0 0: e1 ba 91
+pair 007a 0307 0 0: c5 bc
+pair 007a 030c 0 0: c5 be
+pair 007a 0323 0 0: e1 ba 93
+pair 007a 0331 0 0: e1 ba 95
+pair 00a8 0300 0 0: e1 bf ad
+pair 00a8 0301 0 0: ce 85
+pair 00a8 0342 0 0: e1 bf 81
+pair 00c2 0300 0 0: e1 ba a6
+pair 00c2 0301 0 0: e1 ba a4
+pair 00c2 0303 0 0: e1 ba aa
+pair 00c2 0309 0 0: e1 ba a8
+pair 00c4 0304 0 0: c7 9e
+pair 00c5 0301 0 0: c7 ba
+pair 00c6 0301 0 0: c7 bc
+pair 00c6 0304 0 0: c7 a2
+pair 00c7 0301 0 0: e1 b8 88
+pair 00ca 0300 0 0: e1 bb 80
+pair 00ca 0301 0 0: e1 ba be
+pair 00ca 0303 0 0: e1 bb 84
+pair 00ca 0309 0 0: e1 bb 82
+pair 00cf 0301 0 0: e1 b8 ae
+pair 00d4 0300 0 0: e1 bb 92
+pair 00d4 0301 0 0: e1 bb 90
+pair 00d4 0303 0 0: e1 bb 96
+pair 00d4 0309 0 0: e1 bb 94
+pair 00d5 0301 0 0: e1 b9 8c
+pair 00d5 0304 0 0: c8 ac
+pair 00d5 0308 0 0: e1 b9 8e
+pair 00d6 0304 0 0: c8 aa
+pair 00d8 0301 0 0: c7 be
+pair 00dc 0300 0 0: c7 9b
+pair 00dc 0301 0 0: c7 97
+pair 00dc 0304 0 0: c7 95
+pair 00dc 030c 0 0: c7 99
+pair 00e2 0300 0 0: e1 ba a7
+pair 00e2 0301 0 0: e1 ba a5
+pair 00e2 0303 0 0: e1 ba ab
+pair 00e2 0309 0 0: e1 ba a9
+pair 00e4 0304 0 0: c7 9f
+pair 00e5 0301 0 0: c7 bb
+pair 00e6 0301 0 0: c7 bd
+pair 00e6 0304 0 0: c7 a3
+pair 00e7 0301 0 0: e1 b8 89
+pair 00ea 0300 0 0: e1 bb 81
+pair 00ea 0301 0 0: e1 ba bf
+pair 00ea 0303 0 0: e1 bb 85
+pair 00ea 0309 0 0: e1 bb 83
+pair 00ef 0301 0 0: e1 b8 af
+pair 00f4 0300 0 0: e1 bb 93
+pair 00f4 0301 0 0: e1 bb 91
+pair 00f4 0303 0 0: e1 bb 97
+pair 00f4 0309 0 0: e1 bb 95
+pair 00f5 0301 0 0: e1 b9 8d
+pair 00f5 0304 0 0: c8 ad
+pair 00f5 0308 0 0: e1 b9 8f
+pair 00f6 0304 0 0: c8 ab
+pair 00f8 0301 0 0: c7 bf
+pair 00fc 0300 0 0: c7 9c
+pair 00fc 0301 0 0: c7 98
+pair 00fc 0304 0 0: c7 96
+pair 00fc 030c 0 0: c7 9a
+pair 0102 0300 0 0: e1 ba b0
+pair 0102 0301 0 0: e1 ba ae
+pair 0102 0303 0 0: e1 ba b4
+pair 0102 0309 0 0: e1 ba b2
+pair 0103 0300 0 0: e1 ba b1
+pair 0103 0301 0 0: e1 ba af
+pair 0103 0303 0 0: e1 ba b5
+pair 0103 0309 0 0: e1 ba b3
+pair 0112 0300 0 0: e1 b8 94
+pair 0112 0301 0 0: e1 b8 96
+pair 0113 0300 0 0: e1 b8 95
+pair 0113 0301 0 0: e1 b8 97
+pair 014c 0300 0 0: e1 b9 90
+pair 014c 0301 0 0: e1 b9 92
+pair 014d 0300 0 0: e1 b9 91
+pair 014d 0301 0 0: e1 b9 93
+pair 015a 0307 0 0: e1 b9 a4
+pair 015b 0307 0 0: e1 b9 a5
+pair 0160 0307 0 0: e1 b9 a6
+pair 0161 0307 0 0: e1 b9 a7
+pair 0168 0301 0 0: e1 b9 b8
+pair 0169 0301 0 0: e1 b9 b9
+pair 016a 0308 0 0: e1 b9 ba
+pair 016b 0308 0 0: e1 b9 bb
+pair 017f 0307 0 0: e1 ba 9b
+pair 01a0 0300 0 0: e1 bb 9c
+pair 01a0 0301 0 0: e1 bb 9a
+pair 01a0 0303 0 0: e1 bb a0
+pair 01a0 0309 0 0: e1 bb 9e
+pair 01a0 0323 0 0: e1 bb a2
+pair 01a1 0300 0 0: e1 bb 9d
+pair 01a1 0301 0 0: e1 bb 9b
+pair 01a1 0303 0 0: e1 bb a1
+pair 01a1 0309 0 0: e1 bb 9f
+pair 01a1 0323 0 0: e1 bb a3
+pair 01af 0300 0 0: e1 bb aa
+pair 01af 0301 0 0: e1 bb a8
+pair 01af 0303 0 0: e1 bb ae
+pair 01af 0309 0 0: e1 bb ac
+pair 01af 0323 0 0: e1 bb b0
+pair 01b0 0300 0 0: e1 bb ab
+pair 01b0 0301 0 0: e1 bb a9
+pair 01b0 0303 0 0: e1 bb af
+pair 01b0 0309 0 0: e1 bb ad
+pair 01b0 0323 0 0: e1 bb b1
+pair 01b7 030c 0 0: c7 ae
+pair 01ea 0304 0 0: c7 ac
+pair 01eb 0304 0 0: c7 ad
+pair 0226 0304 0 0: c7 a0
+pair 0227 0304 0 0: c7 a1
+pair 0228 0306 0 0: e1 b8 9c
+pair 0229 0306 0 0: e1 b8 9d
+pair 022e 0304 0 0: c8 b0
+pair 022f 0304 0 0: c8 b1
+pair 0292 030c 0 0: c7 af
+pair 0391 0300 0 0: e1 be ba
+pair 0391 0301 0 0: ce 86
+pair 0391 0304 0 0: e1 be b9
+pair 0391 0306 0 0: e1 be b8
+pair 0391 0313 0 0: e1 bc 88
+pair 0391 0314 0 0: e1 bc 89
+pair 0391 0345 0 0: e1 be bc
+pair 0395 0300 0 0: e1 bf 88
+pair 0395 0301 0 0: ce 88
+pair 0395 0313 0 0: e1 bc 98
+pair 0395 0314 0 0: e1 bc 99
+pair 0397 0300 0 0: e1 bf 8a
+pair 0397 0301 0 0: ce 89
+pair 0397 0313 0 0: e1 bc a8
+pair 0397 0314 0 0: e1 bc a9
+pair 0397 0345 0 0: e1 bf 8c
+pair 0399 0300 0 0: e1 bf 9a
+pair 0399 0301 0 0: ce 8a
+pair 0399 0304 0 0: e1 bf 99
+pair 0399 0306 0 0: e1 bf 98
+pair 0399 0308 0 0: ce aa
+pair 0399 0313 0 0: e1 bc b8
+pair 0399 0314 0 0: e1 bc b9
+pair 039f 0300 0 0: e1 bf b8
+pair 039f 0301 0 0: ce 8c
+pair 039f 0313 0 0: e1 bd 88
+pair 039f 0314 0 0: e1 bd 89
+pair 03a1 0314 0 0: e1 bf ac
+pair 03a5 0300 0 0: e1 bf aa
+pair 03a5 0301 0 0: ce 8e
+pair 03a5 0304 0 0: e1 bf a9
+pair 03a5 0306 0 0: e1 bf a8
+pair 03a5 0308 0 0: ce ab
+pair 03a5 0314 0 0: e1 bd 99
+pair 03a9 0300 0 0: e1 bf ba
+pair 03a9 0301 0 0: ce 8f
+pair 03a9 0313 0 0: e1 bd a8
+pair 03a9 0314 0 0: e1 bd a9
+pair 03a9 0345 0 0: e1 bf bc
+pair 03ac 0345 0 0: e1 be b4
+pair 03ae 0345 0 0: e1 bf 84
+pair 03b1 0300 0 0: e1 bd b0
+pair 03b1 0301 0 0: ce ac
+pair 03b1 0304 0 0: e1 be b1
+pair 03b1 0306 0 0: e1 be b0
+pair 03b1 0313 0 0: e1 bc 80
+pair 03b1 0314 0 0: e1 bc 81
+pair 03b1 0342 0 0: e1 be b6
+pair 03b1 0345 0 0: e1 be b3
+pair 03b5 0300 0 0: e1 bd b2
+pair 03b5 0301 0 0: ce ad
+pair 03b5 0313 0 0: e1 bc 90
+pair 03b5 0314 0 0: e1 bc 91
+pair 03b7 0300 0 0: e1 bd b4
+pair 03b7 0301 0 0: ce ae
+pair 03b7 0313 0 0: e1 bc a0
+pair 03b7 0314 0 0: e1 bc a1
+pair 03b7 0342 0 0: e1 bf 86
+pair 03b7 0345 0 0: e1 bf 83
+pair 03b9 0300 0 0: e1 bd b6
+pair 03b9 0301 0 0: ce af
+pair 03b9 0304 0 0: e1 bf 91
+pair 03b9 0306 0 0: e1 bf 90
+pair 03b9 0308 0 0: cf 8a
+pair 03b9 0313 0 0: e1 bc b0
+pair 03b9 0314 0 0: e1 bc b1
+pair 03b9 0342 0 0: e1 bf 96
+pair 03bf 0300 0 0: e1 bd b8
+pair 03bf 0301 0 0: cf 8c
+pair 03bf 0313 0 0: e1 bd 80
+pair 03bf 0314 0 0: e1 bd 81
+pair 03c1 0313 0 0: e1 bf a4
+pair 03c1 0314 0 0: e1 bf a5
+pair 03c5 0300 0 0: e1 bd ba
+pair 03c5 0301 0 0: cf 8d
+pair 03c5 0304 0 0: e1 bf a1
+pair 03c5 0306 0 0: e1 bf a0
+pair 03c5 0308 0 0: cf 8b
+pair 03c5 0313 0 0: e1 bd 90
+pair 03c5 0314 0 0: e1 bd 91
+pair 03c5 0342 0 0: e1 bf a6
+pair 03c9 0300 0 0: e1 bd bc
+pair 03c9 0301 0 0: cf 8e
+pair 03c9 0313 0 0: e1 bd a0
+pair 03c9 0314 0 0: e1 bd a1
+pair 03c9 0342 0 0: e1 bf b6
+pair 03c9 0345 0 0: e1 bf b3
+pair 03ca 0300 0 0: e1 bf 92
+pair 03ca 0301 0 0: ce 90
+pair 03ca 0342 0 0: e1 bf 97
+pair 03cb 0300 0 0: e1 bf a2
+pair 03cb 0301 0 0: ce b0
+pair 03cb 0342 0 0: e1 bf a7
+pair 03ce 0345 0 0: e1 bf b4
+pair 03d2 0301 0 0: cf 93
+pair 03d2 0308 0 0: cf 94
+pair 0406 0308 0 0: d0 87
+pair 0410 0306 0 0: d3 90
+pair 0410 0308 0 0: d3 92
+pair 0413 0301 0 0: d0 83
+pair 0415 0300 0 0: d0 80
+pair 0415 0306 0 0: d3 96
+pair 0415 0308 0 0: d0 81
+pair 0416 0306 0 0: d3 81
+pair 0416 0308 0 0: d3 9c
+pair 0417 0308 0 0: d3 9e
+pair 0418 0300 0 0: d0 8d
+pair 0418 0304 0 0: d3 a2
+pair 0418 0306 0 0: d0 99
+pair 0418 0308 0 0: d3 a4
+pair 041a 0301 0 0: d0 8c
+pair 041e 0308 0 0: d3 a6
+pair 0423 0304 0 0: d3 ae
+pair 0423 0306 0 0: d0 8e
+pair 0423 0308 0 0: d3 b0
+pair 0423 030b 0 0: d3 b2
+pair 0427 0308 0 0: d3 b4
+pair 042b 0308 0 0: d3 b8
+pair 042d 0308 0 0: d3 ac
+pair 0430 0306 0 0: d3 91
+pair 0430 0308 0 0: d3 93
+pair 0433 0301 0 0: d1 93
+pair 0435 0300 0 0: d1 90
+pair 0435 0306 0 0: d3 97
+pair 0435 0308 0 0: d1 91
+pair 0436 0306 0 0: d3 82
+pair 0436 0308 0 0: d3 9d
+pair 0437 0308 0 0: d3 9f
+pair 0438 0300 0 0: d1 9d
+pair 0438 0304 0 0: d3 a3
+pair 0438 0306 0 0: d0 b9
+pair 0438 0308 0 0: d3 a5
+pair 043a 0301 0 0: d1 9c
+pair 043e 0308 0 0: d3 a7
+pair 0443 0304 0 0: d3 af
+pair 0443 0306 0 0: d1 9e
+pair 0443 0308 0 0: d3 b1
+pair 0443 030b 0 0: d3 b3
+pair 0447 0308 0 0: d3 b5
+pair 044b 0308 0 0: d3 b9
+pair 044d 0308 0 0: d3 ad
+pair 0456 0308 0 0: d1 97
+pair 0474 030f 0 0: d1 b6
+pair 0475 030f 0 0: d1 b7
+pair 04d8 0308 0 0: d3 9a
+pair 04d9 0308 0 0: d3 9b
+pair 04e8 0308 0 0: d3 aa
+pair 04e9 0308 0 0: d3 ab
+pair 0627 0653 0 0: d8 a2
+pair 0627 0654 0 0: d8 a3
+pair 0627 0655 0 0: d8 a5
+pair 0648 0654 0 0: d8 a4
+pair 064a 0654 0 0: d8 a6
+pair 06c1 0654 0 0: db 82
+pair 06d2 0654 0 0: db 93
+pair 06d5 0654 0 0: db 80
+pair 0928 093c 0 0: e0 a4 a9
+pair 0930 093c 0 0: e0 a4 b1
+pair 0933 093c 0 0: e0 a4 b4
+pair 09c7 09be 0 0: e0 a7 8b
+pair 09c7 09d7 0 0: e0 a7 8c
+pair 0b47 0b3e 0 0: e0 ad 8b
+pair 0b47 0b56 0 0: e0 ad 88
+pair 0b47 0b57 0 0: e0 ad 8c
+pair 0b92 0bd7 0 0: e0 ae 94
+pair 0bc6 0bbe 0 0: e0 af 8a
+pair 0bc6 0bd7 0 0: e0 af 8c
+pair 0bc7 0bbe 0 0: e0 af 8b
+pair 0c46 0c56 0 0: e0 b1 88
+pair 0cbf 0cd5 0 0: e0 b3 80
+pair 0cc6 0cc2 0 0: e0 b3 8a
+pair 0cc6 0cd5 0 0: e0 b3 87
+pair 0cc6 0cd6 0 0: e0 b3 88
+pair 0cca 0cd5 0 0: e0 b3 8b
+pair 0d46 0d3e 0 0: e0 b5 8a
+pair 0d46 0d57 0 0: e0 b5 8c
+pair 0d47 0d3e 0 0: e0 b5 8b
+pair 0dd9 0dca 0 0: e0 b7 9a
+pair 0dd9 0dcf 0 0: e0 b7 9c
+pair 0dd9 0ddf 0 0: e0 b7 9e
+pair 0ddc 0dca 0 0: e0 b7 9d
+pair 1025 102e 0 0: e1 80 a6
+pair 1e36 0304 0 0: e1 b8 b8
+pair 1e37 0304 0 0: e1 b8 b9
+pair 1e5a 0304 0 0: e1 b9 9c
+pair 1e5b 0304 0 0: e1 b9 9d
+pair 1e62 0307 0 0: e1 b9 a8
+pair 1e63 0307 0 0: e1 b9 a9
+pair 1ea0 0302 0 0: e1 ba ac
+pair 1ea0 0306 0 0: e1 ba b6
+pair 1ea1 0302 0 0: e1 ba ad
+pair 1ea1 0306 0 0: e1 ba b7
+pair 1eb8 0302 0 0: e1 bb 86
+pair 1eb9 0302 0 0: e1 bb 87
+pair 1ecc 0302 0 0: e1 bb 98
+pair 1ecd 0302 0 0: e1 bb 99
+pair 1f00 0300 0 0: e1 bc 82
+pair 1f00 0301 0 0: e1 bc 84
+pair 1f00 0342 0 0: e1 bc 86
+pair 1f00 0345 0 0: e1 be 80
+pair 1f01 0300 0 0: e1 bc 83
+pair 1f01 0301 0 0: e1 bc 85
+pair 1f01 0342 0 0: e1 bc 87
+pair 1f01 0345 0 0: e1 be 81
+pair 1f02 0345 0 0: e1 be 82
+pair 1f03 0345 0 0: e1 be 83
+pair 1f04 0345 0 0: e1 be 84
+pair 1f05 0345 0 0: e1 be 85
+pair 1f06 0345 0 0: e1 be 86
+pair 1f07 0345 0 0: e1 be 87
+pair 1f08 0300 0 0: e1 bc 8a
+pair 1f08 0301 0 0: e1 bc 8c
+pair 1f08 0342 0 0: e1 bc 8e
+pair 1f08 0345 0 0: e1 be 88
+pair 1f09 0300 0 0: e1 bc 8b
+pair 1f09 0301 0 0: e1 bc 8d
+pair 1f09 0342 0 0: e1 bc 8f
+pair 1f09 0345 0 0: e1 be 89
+pair 1f0a 0345 0 0: e1 be 8a
+pair 1f0b 0345 0 0: e1 be 8b
+pair 1f0c 0345 0 0: e1 be 8c
+pair 1f0d 0345 0 0: e1 be 8d
+pair 1f0e 0345 0 0: e1 be 8e
+pair 1f0f 0345 0 0: e1 be 8f
+pair 1f10 0300 0 0: e1 bc 92
+pair 1f10 0301 0 0: e1 bc 94
+pair 1f11 0300 0 0: e1 bc 93
+pair 1f11 0301 0 0: e1 bc 95
+pair 1f18 0300 0 0: e1 bc 9a
+pair 1f18 0301 0 0: e1 bc 9c
+pair 1f19 0300 0 0: e1 bc 9b
+pair 1f19 0301 0 0: e1 bc 9d
+pair 1f20 0300 0 0: e1 bc a2
+pair 1f20 0301 0 0: e1 bc a4
+pair 1f20 0342 0 0: e1 bc a6
+pair 1f20 0345 0 0: e1 be 90
+pair 1f21 0300 0 0: e1 bc a3
+pair 1f21 0301 0 0: e1 bc a5
+pair 1f21 0342 0 0: e1 bc a7
+pair 1f21 0345 0 0: e1 be 91
+pair 1f22 0345 0 0: e1 be 92
+pair 1f23 0345 0 0: e1 be 93
+pair 1f24 0345 0 0: e1 be 94
+pair 1f25 0345 0 0: e1 be 95
+pair 1f26 0345 0 0: e1 be 96
+pair 1f27 0345 0 0: e1 be 97
+pair 1f28 0300 0 0: e1 bc aa
+pair 1f28 0301 0 0: e1 bc ac
+pair 1f28 0342 0 0: e1 bc ae
+pair 1f28 0345 0 0: e1 be 98
+pair 1f29 0300 0 0: e1 bc ab
+pair 1f29 0301 0 0: e1 bc ad
+pair 1f29 0342 0 0: e1 bc af
+pair 1f29 0345 0 0: e1 be 99
+pair 1f2a 0345 0 0: e1 be 9a
+pair 1f2b 0345 0 0: e1 be 9b
+pair 1f2c 0345 0 0: e1 be 9c
+pair 1f2d 0345 0 0: e1 be 9d
+pair 1f2e 0345 0 0: e1 be 9e
+pair 1f2f 0345 0 0: e1 be 9f
+pair 1f30 0300 0 0: e1 bc b2
+pair 1f30 0301 0 0: e1 bc b4
+pair 1f30 0342 0 0: e1 bc b6
+pair 1f31 0300 0 0: e1 bc b3
+pair 1f31 0301 0 0: e1 bc b5
+pair 1f31 0342 0 0: e1 bc b7
+pair 1f38 0300 0 0: e1 bc ba
+pair 1f38 0301 0 0: e1 bc bc
+pair 1f38 0342 0 0: e1 bc be
+pair 1f39 0300 0 0: e1 bc bb
+pair 1f39 0301 0 0: e1 bc bd
+pair 1f39 0342 0 0: e1 bc bf
+pair 1f40 0300 0 0: e1 bd 82
+pair 1f40 0301 0 0: e1 bd 84
+pair 1f41 0300 0 0: e1 bd 83
+pair 1f41 0301 0 0: e1 bd 85
+pair 1f48 0300 0 0: e1 bd 8a
+pair 1f48 0301 0 0: e1 bd 8c
+pair 1f49 0300 0 0: e1 bd 8b
+pair 1f49 0301 0 0: e1 bd 8d
+pair 1f50 0300 0 0: e1 bd 92
+pair 1f50 0301 0 0: e1 bd 94
+pair 1f50 0342 0 0: e1 bd 96
+pair 1f51 0300 0 0: e1 bd 93
+pair 1f51 0301 0 0: e1 bd 95
+pair 1f51 0342 0 0: e1 bd 97
+pair 1f59 0300 0 0: e1 bd 9b
+pair 1f59 0301 0 0: e1 bd 9d
+pair 1f59 0342 0 0: e1 bd 9f
+pair 1f60 0300 0 0: e1 bd a2
+pair 1f60 0301 0 0: e1 bd a4
+pair 1f60 0342 0 0: e1 bd a6
+pair 1f60 0345 0 0: e1 be a0
+pair 1f61 0300 0 0: e1 bd a3
+pair 1f61 0301 0 0: e1 bd a5
+pair 1f61 0342 0 0: e1 bd a7
+pair 1f61 0345 0 0: e1 be a1
+pair 1f62 0345 0 0: e1 be a2
+pair 1f63 0345 0 0: e1 be a3
+pair 1f64 0345 0 0: e1 be a4
+pair 1f65 0345 0 0: e1 be a5
+pair 1f66 0345 0 0: e1 be a6
+pair 1f67 0345 0 0: e1 be a7
+pair 1f68 0300 0 0: e1 bd aa
+pair 1f68 0301 0 0: e1 bd ac
+pair 1f68 0342 0 0: e1 bd ae
+pair 1f68 0345 0 0: e1 be a8
+pair 1f69 0300 0 0: e1 bd ab
+pair 1f69 0301 0 0: e1 bd ad
+pair 1f69 0342 0 0: e1 bd af
+pair 1f69 0345 0 0: e1 be a9
+pair 1f6a 0345 0 0: e1 be aa
+pair 1f6b 0345 0 0: e1 be ab
+pair 1f6c 0345 0 0: e1 be ac
+pair 1f6d 0345 0 0: e1 be ad
+pair 1f6e 0345 0 0: e1 be ae
+pair 1f6f 0345 0 0: e1 be af
+pair 1f70 0345 0 0: e1 be b2
+pair 1f74 0345 0 0: e1 bf 82
+pair 1f7c 0345 0 0: e1 bf b2
+pair 1fb6 0345 0 0: e1 be b7
+pair 1fbf 0300 0 0: e1 bf 8d
+pair 1fbf 0301 0 0: e1 bf 8e
+pair 1fbf 0342 0 0: e1 bf 8f
+pair 1fc6 0345 0 0: e1 bf 87
+pair 1ff6 0345 0 0: e1 bf b7
+pair 1ffe 0300 0 0: e1 bf 9d
+pair 1ffe 0301 0 0: e1 bf 9e
+pair 1ffe 0342 0 0: e1 bf 9f
+pair 2190 0338 0 0: e2 86 9a
+pair 2192 0338 0 0: e2 86 9b
+pair 2194 0338 0 0: e2 86 ae
+pair 21d0 0338 0 0: e2 87 8d
+pair 21d2 0338 0 0: e2 87 8f
+pair 21d4 0338 0 0: e2 87 8e
+pair 2203 0338 0 0: e2 88 84
+pair 2208 0338 0 0: e2 88 89
+pair 220b 0338 0 0: e2 88 8c
+pair 2223 0338 0 0: e2 88 a4
+pair 2225 0338 0 0: e2 88 a6
+pair 223c 0338 0 0: e2 89 81
+pair 2243 0338 0 0: e2 89 84
+pair 2245 0338 0 0: e2 89 87
+pair 2248 0338 0 0: e2 89 89
+pair 224d 0338 0 0: e2 89 ad
+pair 2261 0338 0 0: e2 89 a2
+pair 2264 0338 0 0: e2 89 b0
+pair 2265 0338 0 0: e2 89 b1
+pair 2272 0338 0 0: e2 89 b4
+pair 2273 0338 0 0: e2 89 b5
+pair 2276 0338 0 0: e2 89 b8
+pair 2277 0338 0 0: e2 89 b9
+pair 227a 0338 0 0: e2 8a 80
+pair 227b 0338 0 0: e2 8a 81
+pair 227c 0338 0 0: e2 8b a0
+pair 227d 0338 0 0: e2 8b a1
+pair 2282 0338 0 0: e2 8a 84
+pair 2283 0338 0 0: e2 8a 85
+pair 2286 0338 0 0: e2 8a 88
+pair 2287 0338 0 0: e2 8a 89
+pair 2291 0338 0 0: e2 8b a2
+pair 2292 0338 0 0: e2 8b a3
+pair 22a2 0338 0 0: e2 8a ac
+pair 22a8 0338 0 0: e2 8a ad
+pair 22a9 0338 0 0: e2 8a ae
+pair 22ab 0338 0 0: e2 8a af
+pair 22b2 0338 0 0: e2 8b aa
+pair 22b3 0338 0 0: e2 8b ab
+pair 22b4 0338 0 0: e2 8b ac
+pair 22b5 0338 0 0: e2 8b ad
+pair 3046 3099 0 0: e3 82 94
+pair 304b 3099 0 0: e3 81 8c
+pair 304d 3099 0 0: e3 81 8e
+pair 304f 3099 0 0: e3 81 90
+pair 3051 3099 0 0: e3 81 92
+pair 3053 3099 0 0: e3 81 94
+pair 3055 3099 0 0: e3 81 96
+pair 3057 3099 0 0: e3 81 98
+pair 3059 3099 0 0: e3 81 9a
+pair 305b 3099 0 0: e3 81 9c
+pair 305d 3099 0 0: e3 81 9e
+pair 305f 3099 0 0: e3 81 a0
+pair 3061 3099 0 0: e3 81 a2
+pair 3064 3099 0 0: e3 81 a5
+pair 3066 3099 0 0: e3 81 a7
+pair 3068 3099 0 0: e3 81 a9
+pair 306f 3099 0 0: e3 81 b0
+pair 306f 309a 0 0: e3 81 b1
+pair 3072 3099 0 0: e3 81 b3
+pair 3072 309a 0 0: e3 81 b4
+pair 3075 3099 0 0: e3 81 b6
+pair 3075 309a 0 0: e3 81 b7
+pair 3078 3099 0 0: e3 81 b9
+pair 3078 309a 0 0: e3 81 ba
+pair 307b 3099 0 0: e3 81 bc
+pair 307b 309a 0 0: e3 81 bd
+pair 309d 3099 0 0: e3 82 9e
+pair 30a6 3099 0 0: e3 83 b4
+pair 30ab 3099 0 0: e3 82 ac
+pair 30ad 3099 0 0: e3 82 ae
+pair 30af 3099 0 0: e3 82 b0
+pair 30b1 3099 0 0: e3 82 b2
+pair 30b3 3099 0 0: e3 82 b4
+pair 30b5 3099 0 0: e3 82 b6
+pair 30b7 3099 0 0: e3 82 b8
+pair 30b9 3099 0 0: e3 82 ba
+pair 30bb 3099 0 0: e3 82 bc
+pair 30bd 3099 0 0: e3 82 be
+pair 30bf 3099 0 0: e3 83 80
+pair 30c1 3099 0 0: e3 83 82
+pair 30c4 3099 0 0: e3 83 85
+pair 30c6 3099 0 0: e3 83 87
+pair 30c8 3099 0 0: e3 83 89
+pair 30cf 3099 0 0: e3 83 90
+pair 30cf 309a 0 0: e3 83 91
+pair 30d2 3099 0 0: e3 83 93
+pair 30d2 309a 0 0: e3 83 94
+pair 30d5 3099 0 0: e3 83 96
+pair 30d5 309a 0 0: e3 83 97
+pair 30d8 3099 0 0: e3 83 99
+pair 30d8 309a 0 0: e3 83 9a
+pair 30db 3099 0 0: e3 83 9c
+pair 30db 309a 0 0: e3 83 9d
+pair 30ef 3099 0 0: e3 83 b7
+pair 30f0 3099 0 0: e3 83 b8
+pair 30f1 3099 0 0: e3 83 b9
+pair 30f2 3099 0 0: e3 83 ba
+pair 30fd 3099 0 0: e3 83 be
+syllables 11172

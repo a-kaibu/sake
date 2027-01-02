@@ -24,6 +24,9 @@ const X64_MEDIA_SOURCES: &[&str] = &[
     include_str!("../../../../../guest/gdippn2.c"),
     include_str!("../../../../../guest/gdippmd.c"),
     include_str!("../../../../../guest/gdippen-imports.h"),
+    include_str!("../../../../../guest/gdipcap.c"),
+    include_str!("../../../../../guest/gdipcap-imports.h"),
+    include_str!("../../../../../guest/gdippathrg.c"),
     include_str!("../../../../../guest/gdiplus.h"),
     include_str!("../../../../../guest/errinfo.c"),
     include_str!("../../../../../guest/errgive.c"),
@@ -69,4 +72,5 @@ const X64_MEDIA_SOURCES: &[&str] = &[
     include_str!("../../../../../guest/eventsrc.c"),
     include_str!("../../../../../guest/etwprov.c"),
     include_str!("../../../../../guest/sddlconv.c"),
+    include_str!("../../../../../guest/services.c"),
 ];

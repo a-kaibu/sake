@@ -5,9 +5,10 @@
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::uring::{Completion, Expect, Guard, Guarding, Operation, Schedule, Verdict, Watch, broken};
+use sake_linux_core::uring::{Completion, Expect, Guard, Guarding, Operation, Verdict, Watch, broken};
 use sake_process::abort::Abort;
 
+use super::naming::Fetched;
 use super::perform::{Performed, negative};
 use super::state::{Instance, Window};
 use crate::calls::{Failure, Service};
@@ -16,12 +17,12 @@ use crate::errno::Errno;
 use crate::input::Input;
 
 /// 受け付けた要求の一つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Link {
     /// 行うこと。
     pub(super) verdict: Verdict,
-    /// 時間切れの時刻と付け直す時刻。Linux と同じく受け付けで読む。
-    pub(super) schedule: Option<Schedule>,
+    /// Linux と同じく受け付けで読んだもの。
+    pub(super) fetched: Fetched,
     /// 次は、これが失敗しても行う。
     pub(super) hard: bool,
     /// 連結の時間切れ。
@@ -255,7 +256,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Verdict::Refused(completion) => Issued { completion: Some(Completion { chain, ..completion }), ..Issued::default() },
             Verdict::Unheld(opcode) => return Err(Failure::Unsupported(Case::RingOperation(opcode))),
             Verdict::Perform { operation, fixed, .. } => {
-                let performed = if fixed { self.ring_fixed(number, operation, (tag, link.schedule))? } else { self.ring_perform(number, operation, (tag, link.schedule))? };
+                let performed = if fixed { self.ring_fixed(number, operation, (tag, &link.fetched))? } else { self.ring_perform(number, operation, (tag, &link.fetched))? };
                 match performed {
                     Performed::Done { result, flags, later, killed } => Issued { completion: Some(tag.answer(result, flags)), later, killed },
                     Performed::Refused(result) => Issued { completion: Some(tag.answer(result, 0)), ..Issued::default() },

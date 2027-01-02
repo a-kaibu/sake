@@ -30,7 +30,7 @@ use crate::frame::{WS_CLIPCHILDREN, captioned};
 use crate::input::api::{OTHER_APP_WINDOW, WAS_VISIBLE, WM_ERASEBKGND, WM_NCPAINT};
 use crate::input::{self, Focused, OTHER_APP_THREAD, Place, WM_ACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, deactivation_steps};
 use crate::place::WM_NCCALCSIZE;
-use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
+use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos, Expect};
 use crate::{Hwnd, Rect, User};
 use asks::iconizing;
 use sake_user32_core::iconic::operations::{CloseWindow, OpenIcon};
@@ -210,7 +210,7 @@ pub(crate) fn restore(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd
     };
     let [changing, calc, changed] = moved_steps(hwnd, normal, restore_flags(order));
     let mut steps = vec![
-        Step::Send(Send { hwnd, message: WM_QUERYOPEN, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Opens }),
+        Step::Send(Send { hwnd, message: WM_QUERYOPEN, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Expect(Expect::Opening) }),
         Step::Effect(Effect::Unpark(hwnd)),
         changing,
         calc,

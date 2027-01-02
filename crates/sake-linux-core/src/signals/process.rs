@@ -118,7 +118,7 @@ impl ProcessSignals {
     pub fn refuses(&self, signal: Signal, cause: Cause) -> bool {
         let inside = match cause {
             Cause::Sent { process, .. } | Cause::Directed { process, .. } => process.number() != 0,
-            Cause::Kernel | Cause::Trapped { .. } | Cause::Child { .. } | Cause::Fault { .. } | Cause::Syscall { .. } | Cause::Rewritten { .. } | Cause::Timer { .. } => false,
+            Cause::Kernel | Cause::Trapped { .. } | Cause::Child { .. } | Cause::Fault { .. } | Cause::Syscall { .. } | Cause::Rewritten { .. } | Cause::Timer { .. } | Cause::Ready { .. } => false,
         };
         self.unkillable && self.defaults(signal) && (KERNEL_ONLY & signal.bit() == 0 || inside)
     }

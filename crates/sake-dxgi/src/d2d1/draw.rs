@@ -141,7 +141,7 @@ pub(super) fn settle(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) 
     let mut queue = core::mem::replace(&mut change(ctx, api, this)?.queue, Queue::new());
     match shared {
         Some(shared) => super::surface::run(ctx, api, shared, &mut queue)?,
-        None => queue.run(&mut super::bitmap::change(ctx, api, bitmap)?.image),
+        None => queue.run(super::bitmap::pixels_mut(ctx, api, bitmap)?),
     }
     change(ctx, api, this)?.queue = queue;
     Ok(())

@@ -1,6 +1,6 @@
 //! 書き出し方の選び方: 画質と色差の間引き。
 
-use sake_num::Clamped as _;
+use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use sake_save::Save;
 
 use crate::linear::whole;
@@ -21,6 +21,12 @@ impl Quality {
     #[must_use]
     pub const fn get(self) -> u8 {
         self.0
+    }
+
+    /// 表の値に掛ける百分率 (IJG の jpeg_quality_scaling): 画質 50 より下は 5000/画質、上は 200-2*画質。
+    pub(super) fn percent(self) -> i32 {
+        let quality = i32::from(self.0);
+        if quality < 50 { 5000_i32.checked_div(quality).absent(Absent::Unset, 5000) } else { 200_i32.saturating_sub(quality.saturating_mul(2)) }
     }
 
     /// WIC の ImageQuality (0 から 1) の画質。単精度で 100 倍して切り捨て、1 に足りなければ 1。非数は 1。範囲の外は `None`。

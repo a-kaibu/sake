@@ -4,13 +4,15 @@ use sake_gdiplus_rules::cap::{Arrow, Cap, LineCap, Part, fits};
 use sake_gdiplus_rules::path::Path;
 use sake_gdiplus_rules::status::Status;
 use sake_ordered::BTreeMap;
+use sake_gdiplus_rules::arithmetic::Arithmetic;
 use sake_vector::real::Real;
 use sake_winapi::args::{Bool32, EnumNumber, GpCap, GpPath};
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::GdiplusCase;
-use crate::objects::{Shelf, answer, give, give_nothing, held, held_mut, refused};
+use crate::objects::{Shelf, answer, give_to, give_nothing_to, held, held_mut, refused};
 
 mod arrow;
 mod custom;
@@ -40,14 +42,16 @@ pub struct State<'a> {
     pub caps: &'a mut BTreeMap<u32, Cap>,
     /// 道の表。
     pub paths: &'a BTreeMap<u32, Path>,
+    /// 単精度の計算の丸めの向き。
+    pub arithmetic: Arithmetic,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
 }
 
 impl State<'_> {
     /// 端を渡す。
-    fn give(&mut self, cap: Cap, out: Va) -> Result<Answer, Halt> {
-        give(Shelf { made: &mut *self.made, table: &mut *self.caps }, &mut self.guest, cap, out)
+    fn give(&mut self, cap: Cap, out: HandleOut) -> Result<Answer, Halt> {
+        give_to(Shelf { made: &mut *self.made, table: &mut *self.caps }, &mut self.guest, cap, out)
     }
 
     /// 端についての 32 ビットの答え `ask` を `out` へ書く。

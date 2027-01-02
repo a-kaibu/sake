@@ -3,6 +3,7 @@
 //!
 //! 色は YCbCr (CMYK は Adobe の YCCK)、ハフマン表は JPEG の附属書 K のもの、DCT は整数の正確な方。画質と色差の間引きは選べる (既定は IJG の 90 と縦横半分)。
 
+mod custom;
 mod dct;
 mod entropy;
 mod options;
@@ -17,11 +18,12 @@ use sake_save::Save;
 
 use crate::linear::whole;
 
+pub use self::custom::{Chosen, Coding, Custom, Quant};
 pub use self::options::{Quality, Sampling};
-pub use self::writer::Writer;
+pub use self::writer::{Fault, Writer};
 
 use self::plane::Component;
-use self::tables::{CHROMA_AC, CHROMA_DC, Huffman, LUMA_AC, LUMA_DC, Quantizer};
+use self::tables::{Class, Quantizer, zigzag};
 
 /// 渡す画素の並び。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -108,7 +110,7 @@ fn segment(out: &mut Vec<u8>, marker: u8, data: &[u8]) -> Option<()> {
 const ADOBE: &[u8] = b"Adobe\x00\x64\x00\x00\x00\x00\x02";
 
 /// 画素の前のバイト: SOI・JFIF か Adobe・量子化の表・大きさと色差の比・ハフマン表・走査の見出し。
-fn prelude(header: &Header, parts: &[Component]) -> Option<Vec<u8>> {
+fn prelude(header: &Header, custom: &Custom, parts: &[Component]) -> Option<Vec<u8>> {
     let mut out = vec![0xff, 0xd8];
     if header.pixels == Pixels::Cmyk {
         segment(&mut out, 0xee, ADOBE)?;
@@ -121,7 +123,7 @@ fn prelude(header: &Header, parts: &[Component]) -> Option<Vec<u8>> {
     let quantizers: &[Quantizer] = if color { &[Quantizer::Luma, Quantizer::Chroma] } else { &[Quantizer::Luma] };
     for (id, quantizer) in (0_u8..).zip(quantizers) {
         let mut data = vec![id];
-        data.extend(quantizer.zigzag(header.quality));
+        data.extend(zigzag(custom.steps(*quantizer, header.quality)));
         segment(&mut out, 0xdb, &data)?;
     }
     let mut frame = vec![8];
@@ -133,9 +135,10 @@ fn prelude(header: &Header, parts: &[Component]) -> Option<Vec<u8>> {
         frame.extend([id, part.sampling(), part.quantizer.id()]);
     }
     segment(&mut out, 0xc0, &frame)?;
-    let tables: &[(u8, &Huffman)] = if color { &[(0x00, &LUMA_DC), (0x10, &LUMA_AC), (0x01, &CHROMA_DC), (0x11, &CHROMA_AC)] } else { &[(0x00, &LUMA_DC), (0x10, &LUMA_AC)] };
-    for &(class, table) in tables {
-        let mut data = vec![class];
+    let tables = [(0x00, Class::Dc, Quantizer::Luma), (0x10, Class::Ac, Quantizer::Luma), (0x01, Class::Dc, Quantizer::Chroma), (0x11, Class::Ac, Quantizer::Chroma)];
+    for &(id, class, quantizer) in tables.iter().take(if color { 4 } else { 2 }) {
+        let table = custom.huffman(class, quantizer);
+        let mut data = vec![id];
         data.extend_from_slice(&table.counts);
         data.extend_from_slice(table.values);
         segment(&mut out, 0xc4, &data)?;
@@ -149,14 +152,17 @@ fn prelude(header: &Header, parts: &[Component]) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// `rows` (上の行から、行の間は詰めたもの) の JPEG のファイル。大きさが 0 か 65535 を越えるか、`rows` の長さが合わなければ `None`。
+/// 表 `custom` で `rows` (上の行から、行の間は詰めたもの) を書いた JPEG のファイル。
+///
+/// # Errors
+///
+/// 大きさが 0 か 65535 を越えるか、`rows` の長さが合わなければ [`Fault::Shape`]。表を使えなければ [`Fault::Table`]。
 ///
 /// # 契約
-/// - 後: Windows の WIC が同じ画素から書くファイルと同じ @test(sake_image::jpeg_write::tests::windows_files_are_reproduced)
-#[must_use]
-pub fn file(header: &Header, rows: &[u8]) -> Option<Vec<u8>> {
-    let mut writer = Writer::new(header)?;
+/// - 後: Windows の WIC が同じ画素と表から書くファイルと同じ @test(sake_image::jpeg_write::tests::windows_files_are_reproduced)
+pub fn file(header: &Header, custom: &Custom, rows: &[u8]) -> Result<Vec<u8>, Fault> {
+    let mut writer = Writer::new(header, custom)?;
     let mut out = writer.rows(rows)?;
     out.extend(writer.finish()?);
-    Some(out)
+    Ok(out)
 }

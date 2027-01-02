@@ -39,6 +39,7 @@ impl Tree {
     pub(crate) fn pointed(&self, magic: Magic) -> Answer<Vec<u8>> {
         match magic {
             Magic::Guarded => Err(Refusal::Denied.into()),
+            Magic::Unborn => Err(Refusal::NoEntry.into()),
             Magic::Current => Ok(self.process.name()),
             Magic::CurrentThread => Ok([self.process.name(), b"/task/".to_vec(), Process(self.thread).name()].concat()),
             Magic::Program(process) => self.program_path(process),

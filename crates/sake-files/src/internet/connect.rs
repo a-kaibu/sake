@@ -87,6 +87,7 @@ impl<S: Store> Files<S> {
         // (断られても、つないだ側の見張りは起きる。つながった時は列に入れる所で起こす)
         if matches!(attempt, Attempt::Failed { .. }) {
             self.table.stir(id, u32::MAX);
+            self.table.alert_refused(id);
         }
         if nonblocking {
             self.table.attempts_mut().set(id, attempt);
