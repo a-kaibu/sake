@@ -32,6 +32,9 @@ cargo test --locked -p <触れた crate>           # 触れた API のゲスト�
 
 マージの直前に最新の main を合わせ、上の初めの二つをもう一度通す。
 
+PR の CI は 5 分で終わる分だけを走らせる (`crates/sake-ci/src/reach.rs`)。体験版、Windows の実ホスト、Node で Wasm を動かす試験、標本に入らないゲストは、
+マージ後に main の毎時の run が確かめる。マージしたら Issue `main-full` に自分の変更の赤が無いかを見て、あれば直す。
+
 ## ツールチェーン (動作検証済み)
 
 Visual Studio が無くても **gnullvm ターゲット + llvm-mingw** でビルドできる (hello world の実行まで確認済み):
