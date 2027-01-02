@@ -19699,3 +19699,24 @@ about = "書くだけに開いた WIC のファイルの流れと、そこへの
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "wicencpng"
+about = "IWICBitmapEncoder の PNG のゲスト (`guest/wicencpng.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencpngsrc"
+about = "IWICBitmapFrameEncode::WriteSource の PNG のゲスト (`guest/wicencpngsrc.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencpngbig"
+about = "IWICBitmapEncoder の PNG の大きい絵のゲスト (`guest/wicencpngbig.c`)。"
+golden = true
+exit = 42
+codepage = 1252

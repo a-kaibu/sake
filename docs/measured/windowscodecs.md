@@ -762,13 +762,28 @@ XMP を持つアプリの拡張 (名前が `XMP DataXMP`、ゲスト wicstreamgi
 
 32 ビットのプロセスで、メモリの流れの PNG のエンコーダーに WritePixels で渡して書いたファイル。
 
-- チャンクは IHDR、sRGB (0)、gAMA (45455)、SetResolution していれば pHYs (dpi / 0.0254 の切り捨て)、パレットの形式なら PLTE と tRNS、IDAT、IEND。
+- チャンクは IHDR、sRGB (0)、gAMA (45455)、パレットの形式なら PLTE と tRNS、SetResolution していれば pHYs (dpi / 0.0254 の切り捨て)、IDAT、IEND。
   ファイルは先頭から 64KiB の区切りごとに流れへ書く。小さい絵は IWICBitmapEncoder::Commit まで何も書かない。圧縮した中身は、
   IDAT の中身が次の区切りでちょうど終わる長さだけ集まると一つの IDAT になる (前のチャンクが無ければ 65466、後の IDAT は
   65524 バイト)。区切りに達した分は WritePixels の中で書き、zlib の流れを閉じて残りを書くのは Commit (フレームの Commit では
   位置は動かない)。
-- フィルターは 8 ビット未満とパレットでは掛けない。他は None・Sub・Up・Average のうち、差を符号付きと見た絶対値の和が一番小さいもの
-  (同じなら番号の小さいもの)。Paeth は使わない。
+- フィルターは 8 ビット未満とパレットでは掛けない。他は None・Sub・Up・Average・Paeth のうち、差を符号付きと見た絶対値の和が一番
+  小さいもの (同じなら番号の小さいもの)。Paeth の和にだけ、一行のバイト数の 4 倍を足して比べる (WritePixels も WriteSource も同じ)。
 - 圧縮は zlib の trees.c と deflate_slow で、ハッシュが CRC32C。塊は 32767 記号ごと (memLevel 9)。
   8 ビット以上は段 4 (4 バイトのハッシュ、パレットの他は Z_FILTERED)、8 ビット未満は段 7 (3 バイトのハッシュ)。
 - zlib の見出しの窓は、フィルター後の大きさが 16384 以下なら libpng と同じに縮める (下限 512)。
+
+## PNG のエンコーダー (guest wicencpng・wicencpngbig・wicencpngsrc)
+
+呼び出しの順の答えと流れの扱いは BMP のエンコーダーと同じで、違いは次の通り。
+
+- SetPixelFormat は、索引の 4 形式、白黒と灰色 (1・2・4・8・16 ビット)、24・32・48・64 ビットの BGR(A) と RGB(A) を受ける。知らない形式は
+  32bppBGRA になる。
+- SetResolution は単精度にして 0.0254 で割って切り捨てる。単精度の最小の正の差より小さい値と負の値は E_INVALIDARG。
+- SetSize の一辺が 65535 を越えると 0x88982f51。
+- 大きさを決めずにフレームを確定しなかったエンコーダーの Commit は、IEND だけを書く。
+- 番号の形式の PLTE は、パレットの色を全て持つ。色の不透明度は、不透明でない最後の色まで tRNS になる。色の形式にパレットを渡すと PLTE
+  だけを書き、灰色はパレットを無視する。
+- 流れへの書き出しが失敗すると 0x88982f71。その後の WritePixels も同じで、行は数えない。Commit の書き出しの失敗も、呼び直すと同じ答え。
+- プロセスで初めて PNG の行を書き始める呼び出しは、部品の表を読んだ後でも最後のエラーを 0 にする。
+- WriteSource は、源の解像度が 0 でなければ pHYs にする。
