@@ -104,20 +104,47 @@ static void one(HDC dc, const char *face, int height, int weight, int italic) {
     DeleteObject(made);
 }
 
+/* 選んだ書体の印。前の太さの印と違うときだけ書く。 */
+static DWORD picked(HDC dc, const char *face, int weight, int italic) {
+    static LogFont font;
+    static Metrics metrics;
+    HGDIOBJ made, old;
+    Size size = {0, 0};
+    DWORD data;
+    int n;
+    for (n = 0; face[n] != 0; n++) {
+        font.face[n] = (WCHAR)face[n];
+    }
+    font.face[n] = 0;
+    font.height = -16;
+    font.weight = weight;
+    font.italic = (unsigned char)italic;
+    font.charset = 1;
+    made = CreateFontIndirectW(&font);
+    old = SelectObject(dc, made);
+    GetTextMetricsW(dc, &metrics);
+    data = GetFontData(dc, 0, 0, NULL, 0);
+    GetTextExtentPoint32W(dc, SAMPLE, sizeof SAMPLE / sizeof SAMPLE[0] - 1, &size);
+    SelectObject(dc, old);
+    DeleteObject(made);
+    return data * 31u + (DWORD)metrics.weight * 7u + (DWORD)size.cx * 3u + metrics.italic;
+}
+
 void entry(void) {
-    static const char *const FACES[] = {"Segoe UI", "Verdana", "Segoe UI Light", "Segoe UI Semilight", "Segoe UI Semibold", "Segoe UI Black", "Yu Gothic"};
-    static const int WEIGHTS[] = {0, 100, 200, 300, 350, 400, 500, 550, 600, 650, 700, 800, 900};
-    static const int HEIGHTS[] = {-12, -16};
+    static const char *const FACES[] = {"Segoe UI", "Verdana", "Segoe UI Light", "Segoe UI Semilight", "Segoe UI Semibold", "Segoe UI Black", "Yu Gothic", "Meiryo"};
     HDC dc;
-    int f, h, w, italic;
+    int f, w, italic;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     dc = CreateCompatibleDC(NULL);
     SelectObject(dc, CreateCompatibleBitmap(GetDC(NULL), 8, 8));
-    for (f = 0; f < 7; f++) {
-        for (h = 0; h < 2; h++) {
-            for (w = 0; w < 13; w++) {
-                for (italic = 0; italic < 2; italic++) {
-                    one(dc, FACES[f], HEIGHTS[h], WEIGHTS[w], italic);
+    for (f = 0; f < 8; f++) {
+        for (italic = 0; italic < 2; italic++) {
+            DWORD last = 0;
+            for (w = 0; w <= 1000; w++) {
+                DWORD found = picked(dc, FACES[f], w, italic);
+                if (found != last) {
+                    last = found;
+                    one(dc, FACES[f], -16, w, italic);
                 }
             }
         }
