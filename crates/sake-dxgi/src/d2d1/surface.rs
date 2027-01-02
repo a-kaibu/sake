@@ -13,6 +13,7 @@ use sake_d2d1_core::paints::Painting as _;
 use sake_d2d1_core::surface::CANNOT_DRAW;
 use sake_d2d1_core::surfaces::{Found, Replied, Surfaces, Surfacing, Wanting};
 use sake_d3d11_core::lives::Id;
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 use super::D2d1;
@@ -150,13 +151,18 @@ impl Carry<D2d1> for Wanting {
                 snapshot(ctx, bitmap)?;
                 Replied::Word(0)
             }
+            Self::Allocate(size) => Replied::Word(ctx.heap_alloc(size)?.absent(Absent::Empty, 0)),
+            Self::Free(block) => {
+                ctx.heap_return(block, "Map の区画")?;
+                Replied::Word(0)
+            }
             Self::Store(bitmap) => {
                 store(ctx, bitmap)?;
                 Replied::Word(0)
             }
-            Self::Plain { maker, image, dots } => {
+            Self::Plain { maker, image, dots, options } => {
                 let device = thing(ctx.dll(), API, maker)?.0;
-                let bitmap = Bitmap { options: Some(0), ..Bitmap::plain(image, dots) };
+                let bitmap = Bitmap { options: Some(options), ..Bitmap::plain(image, dots) };
                 Replied::Word(create(ctx, API, Object::Owned(device, Thing::Bitmap(bitmap)))?)
             }
             Self::Source(surface) => Replied::Source(needs::surface_source(ctx, API, ComObject(surface))?),

@@ -11,7 +11,13 @@ cargo run -q -p sake-progress -- report . target/progress "$(date -u +%Y-%m-%dT%
 
 ## 数え方
 
-- Windows の関数: 実機の DLL が公開する名前 (`guest/exports*.golden`) のうち、sake の関数の表かゲストの中の DLL が持つもの。
+- 主な数は、実際のアプリが使う関数。許可された体験版と普通のアプリの一覧 (`docs/app-imports`、体験版は短い番号だけ) の関数のうち、
+  sake にあるもの。多くのアプリが使う関数ほど重い。まだ無いものは使うアプリの多い順に並ぶ。アプリを足すときは、展開した置き場を
+  `sake-progress imports . 置き場 docs/app-imports/名前.tsv` に読ませる (読むだけで動かさない)。GetProcAddress で引く名前は、
+  ファイルに書かれた大文字を含む名前から拾うので、呼ばない名前も混じることがある。
+- 次の数は、公開の説明がある関数 (`docs/documented-exports.tsv`、windows-sys の宣言)。CRT の DLL は含まない。
+- 参考: 実機の DLL が公開する名前の全て (`guest/exports*.golden`)。内部用の名前も入る。
+- 「sake にある」は、関数の表かゲストの中の DLL が持つこと。
 - COM の方法: sake の表にあるインターフェイスの方法のうち、中身があるもの。表に無いインターフェイスは分母に入らない。
 - Linux: 実装しているシステムコールの番号の数。
 - Mac: libSystem・libobjc・Foundation・AppKit の名前の数 (本物の一覧を持たないので割合は出さない)。

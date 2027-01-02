@@ -7,6 +7,7 @@ pub use addressed::Borrowed;
 mod create;
 pub use create::Create;
 pub mod block;
+pub mod lost;
 pub mod clone;
 pub mod manager;
 pub mod objects;

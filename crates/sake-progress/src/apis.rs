@@ -3,11 +3,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use sake::win::IN_GUEST;
 use sake::win::api::{Dll, Widths};
+use sake::win::exports::{Exported, by_ordinal};
 use sake::win::ole32::com::Slot;
 use sake_linux::abi::Abi;
 use sake_mac_core::{appkit, foundation, libsystem, objc};
 use sake_progress_core::api::{self, Functions, Methods};
+use sake_progress_core::apps::{self, Names, Used};
 use sake_progress_core::page::Count;
 use sake_windows::SHELF;
 
@@ -15,7 +18,7 @@ use crate::read;
 use crate::tree::files;
 
 /// guest/exports*.golden の公開する名前 (32 ビットの DLL。x64 の記録は名前が違う)。
-fn exported(root: &Path) -> Result<BTreeMap<String, BTreeSet<String>>, String> {
+pub(crate) fn exported(root: &Path) -> Result<BTreeMap<String, BTreeSet<String>>, String> {
     let mut found = BTreeMap::new();
     for path in files(&root.join("guest"))? {
         let name = path.file_name().and_then(|name| name.to_str());
@@ -58,8 +61,58 @@ pub(crate) fn windows(root: &Path) -> Result<(Vec<Functions>, Vec<Methods>), Str
     for (dll, def) in GUEST_DLLS {
         tables.entry(dll.to_owned()).or_default().0.extend(api::definitions(&read(&root.join(def))?));
     }
+    // kernelbase.dll の中で動く関数は、別の DLL の名前で import されるものもある。x64 からも呼べる。
+    for (dll, name) in IN_GUEST {
+        let (ours, wide) = tables.entry(dll.name().to_owned()).or_default();
+        ours.insert(name.to_owned());
+        wide.insert(name.to_owned());
+    }
     let functions = tables.iter().map(|(dll, (ours, wide))| api::functions(dll, ours, wide, exported.get(dll))).collect();
     Ok((functions, methods))
+}
+
+/// sake が持つ DLL の関数 (32 ビットから呼べる名前)。
+fn ours(root: &Path) -> Result<Names, String> {
+    let mut ours = Names::new();
+    for &dll in Dll::ALL {
+        ours.entry(dll.name().to_owned()).or_default().extend(SHELF.apis(dll).iter().map(|one| one.name.to_owned()));
+    }
+    for (dll, def) in GUEST_DLLS {
+        ours.entry(dll.to_owned()).or_default().extend(api::definitions(&read(&root.join(def))?));
+    }
+    for (dll, name) in IN_GUEST {
+        ours.entry(dll.name().to_owned()).or_default().insert(name.to_owned());
+    }
+    Ok(ours)
+}
+
+/// `#序数` で import した関数を、実機で測った序数の名前にする。名前の無い序数はそのまま。
+fn named(functions: Names) -> Names {
+    functions
+        .into_iter()
+        .map(|(dll, names)| {
+            let names = names.into_iter().map(|name| match name.strip_prefix('#').and_then(|number| number.parse().ok()).and_then(|number| by_ordinal(&dll, number)) {
+                Some(Exported::Named(found)) => found.to_owned(),
+                Some(Exported::Nameless | Exported::Absent) | None => name,
+            });
+            let names = names.collect();
+            (dll, names)
+        })
+        .collect()
+}
+
+/// docs/app-imports のアプリが使う関数を、sake の持つ関数と公開の一覧に照らす。
+pub(crate) fn apps(root: &Path) -> Result<Used, String> {
+    let ours = ours(root)?;
+    let mut listed = Vec::new();
+    for path in files(&root.join("docs/app-imports"))? {
+        let name = path.file_stem().and_then(|name| name.to_str()).ok_or_else(|| format!("{}: 名前が読めない", path.display()))?.to_owned();
+        listed.push((name, named(apps::names(&read(&path)?)?)));
+    }
+    let documented = apps::names(&read(&root.join("docs/documented-exports.tsv"))?)?;
+    let mut used = apps::used(&listed, &ours);
+    (used.documented_have, used.documented_of) = apps::covered(exported(root)?.keys(), &documented, &ours);
+    Ok(used)
 }
 
 /// Linux の i386 のシステムコールの番号の数 (Linux 6.8 の arch/x86/entry/syscalls/syscall_32.tbl から作る asm/unistd_32.h の `__NR_` の数)。

@@ -3,6 +3,7 @@
 use sake_save::Save;
 
 use crate::effect::apply::calls::Call;
+use crate::effect::operation::lost::Holder;
 use crate::effect::operation::saving::{Action, Slot};
 use crate::effect::operation::validate::{Check, Declared};
 
@@ -59,6 +60,13 @@ pub enum Item {
     Block(Slot, Action),
     /// テクニックを確かめる時の呼び出しと手順。
     Check(Check),
+    /// テクスチャの GetLevelDesc を聞き、D3DPOOL_DEFAULT なら手放す。
+    Inspect {
+        /// 参照を持つ場所。
+        holder: Holder,
+        /// テクスチャ。
+        object: u32,
+    },
     /// 文字列の写しを値の語に置く。
     Keep {
         /// 写しを持つ効果 (`None` は呼ぶものを並べた効果)。
@@ -85,4 +93,11 @@ pub enum Made {
     Managed,
     /// 記録の中の BeginStateBlock。
     Nest,
+    /// テクスチャの GetLevelDesc。
+    Inspected {
+        /// 参照を持つ場所。
+        holder: Holder,
+        /// テクスチャ。
+        object: u32,
+    },
 }

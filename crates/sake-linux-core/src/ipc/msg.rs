@@ -52,8 +52,8 @@ pub struct Last {
 /// 列一つ。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Queue {
-    messages: VecDeque<Message>,
-    bytes: u64,
+    pub(in crate::ipc) messages: VecDeque<Message>,
+    pub(in crate::ipc) bytes: u64,
     /// 持てる長さ (`msg_qbytes`)。
     pub capacity: u64,
     /// 最後の送り。
