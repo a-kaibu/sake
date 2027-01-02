@@ -28,7 +28,12 @@ impl Live {
             }
             0xB0 if key == 0x7B || key == 0x78 => {
                 let sounding = 0x90 | channel;
-                let keys: Vec<(u8, u8)> = self.kept.keys().copied().filter(|&(status, _)| status == sounding).collect();
+                let mut keys = Vec::new();
+                for &(status, key) in self.kept.keys() {
+                    if status == sounding {
+                        keys.push((status, key));
+                    }
+                }
                 for key in keys {
                     self.kept.remove(&key);
                 }
@@ -44,9 +49,18 @@ impl Live {
     }
 
     /// 覚えているメッセージ: 操作子と音色を先に、音を後に。
-    pub(super) fn messages(&self) -> impl Iterator<Item = &Vec<u8>> {
-        let sounding = |status: u8| status & 0xF0 == 0x90;
-        self.kept.iter().filter(move |((status, _), _)| !sounding(*status)).chain(self.kept.iter().filter(move |((status, _), _)| sounding(*status))).map(|(_, bytes)| bytes)
+    pub(super) fn messages(&self) -> Vec<Vec<u8>> {
+        let mut first = Vec::new();
+        let mut last = Vec::new();
+        for (&(status, _), bytes) in &self.kept {
+            if status & 0xF0 == 0x90 {
+                last.push(bytes.clone());
+            } else {
+                first.push(bytes.clone());
+            }
+        }
+        first.append(&mut last);
+        first
     }
 }
 
@@ -61,7 +75,6 @@ mod tests {
             live.note(&message);
         }
         live.note(&[0xC0, 5]);
-        let kept: Vec<Vec<u8>> = live.messages().cloned().collect();
-        assert_eq!(kept, vec![vec![0xC0, 5], vec![0x90, 62, 9]]);
+        assert_eq!(live.messages(), vec![vec![0xC0, 5], vec![0x90, 62, 9]]);
     }
 }

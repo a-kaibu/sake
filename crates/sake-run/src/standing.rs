@@ -109,7 +109,9 @@ impl Standing {
         for (&stream, playing) in &self.streams {
             match playing {
                 Stream::Midi(live) => {
-                    outputs.extend(live.messages().map(|bytes| Output::Sound(Sound::Midi { stream, at: now, bytes: bytes.clone() })));
+                    for bytes in live.messages() {
+                        outputs.push(Output::Sound(Sound::Midi { stream, at: now, bytes }));
+                    }
                 }
                 Stream::Samples(format, speed) => {
                     outputs.push(Output::Sound(Sound::Open { stream, format: *format }));
