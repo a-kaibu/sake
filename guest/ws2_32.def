@@ -31,3 +31,12 @@ ntohl@4
 ntohs@4
 setsockopt@20
 socket@12
+accept@12
+bind@12
+connect@12
+listen@8
+recv@16
+recvfrom@24
+send@16
+sendto@24
+shutdown@8
