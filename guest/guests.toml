@@ -14055,7 +14055,7 @@ about = "dbghelp の番地からの問いのゲスト (`guest/dbgaddr.c`)。"
 golden = true
 exit = 42
 codepage = 1252
-exports = ["/export:marker_one", "/export:marker_two"]
+exports = ["/export:marker_one", "/export:marker_two", "/export:zz_first", "/export:data_word,DATA", "/export:alias_one=marker_one", "/export:forwarded=KERNEL32.GetLastError"]
 
 [[guest]]
 name = "x64dbgaddr"
@@ -14064,7 +14064,7 @@ golden = true
 exit = 42
 codepage = 1252
 machine = "x64"
-exports = ["/export:marker_one", "/export:marker_two"]
+exports = ["/export:marker_one", "/export:marker_two", "/export:zz_first", "/export:data_word,DATA", "/export:alias_one=marker_one", "/export:forwarded=KERNEL32.GetLastError"]
 
 [[guest]]
 name = "dbgsym"

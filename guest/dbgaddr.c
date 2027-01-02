@@ -41,6 +41,13 @@ IMPORT HANDLE WINAPI GetModuleHandleA(LPCSTR name);
 IMPORT DWORD WINAPI GetLastError(void);
 IMPORT void WINAPI SetLastError(DWORD error);
 
+int data_word = 7;
+
+void zz_first(void) {
+    put("");
+    put("z");
+}
+
 void marker_one(void) {
     put("");
 }
@@ -137,6 +144,9 @@ static void asked(HANDLE self) {
     named("one", self, one, 88, 32);
     named("one.inside", self, one + 3, 88, 32);
     named("two", self, (SIZE_T)marker_two, 88, 32);
+    named("first", self, (SIZE_T)zz_first, 88, 32);
+    named("data", self, (SIZE_T)&data_word, 88, 32);
+    named("after.data", self, (SIZE_T)&data_word + 0x40, 88, 32);
     named("after.last", self, (SIZE_T)marker_two + 0x400, 88, 32);
     named("exact", self, one, 88, 10);
     named("header", self, (SIZE_T)exe + 0x40, 88, 32);
