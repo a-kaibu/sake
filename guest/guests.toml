@@ -8175,6 +8175,14 @@ exit = 42
 golden = true
 
 [[guest]]
+name = "maxmenu"
+about = "最大化したウィンドウのメニューの行の項目を押す (`guest/maxmenu.c`、Castle of the Winds)。"
+exit = 42
+golden = true
+codepage = 1252
+undrawn_menus = true
+
+[[guest]]
 name = "showkids"
 about = "見える子のあるポップアップを ShowWindow で見せる (`guest/showkids.c`、Castle of the Winds)。"
 exit = 42
