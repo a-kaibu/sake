@@ -4,9 +4,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use proptest::prelude::*;
 
-use crate::apps::{Names, covered, documented, names, used, write_names};
+use crate::apps::{Groups, Names, covered, documented, names, share_of, used, write_names};
 use crate::apps_page::{html, markdown};
-use crate::scan::{home, mentions, preferred, strings};
+use crate::scan::{home, mentioned, preferred, strings, without_exports};
 
 fn table() -> impl Strategy<Value = Names> {
     proptest::collection::btree_map("[a-c]{1,2}", proptest::collection::btree_set("[A-Da-d]{1,3}", 1..4), 0..4)
@@ -33,7 +33,9 @@ proptest! {
         prop_assert_eq!(counted.have.saturating_add(counted.missing.len()), counted.of);
         let ordered = counted.missing.is_sorted_by(|a, b| a.apps.len() >= b.apps.len());
         prop_assert!(ordered);
-        let text = markdown(&counted);
+        let share = share_of(&apps, &ours);
+        prop_assert_eq!((share.apps, share.have, share.of), (counted.apps, counted.weighted_have, counted.weighted_of));
+        let text = markdown(&counted, &Groups { fixed: share, unseen: share });
         prop_assert!(text.contains("実際のアプリが使う関数"));
         prop_assert!(!html(&counted, str::to_owned).is_empty());
     }
@@ -48,9 +50,11 @@ proptest! {
     fn terminated_names_are_found(name in "[A-Z][a-z]{3,8}") {
         let bytes = format!("\u{1}{name}\0x\0lower\0");
         prop_assert_eq!(strings(bytes.as_bytes()), BTreeSet::from([name.clone()]));
-        prop_assert!(mentions(bytes.to_ascii_lowercase().as_bytes(), &name.to_ascii_lowercase()));
-        let wide: Vec<u8> = name.bytes().flat_map(|byte| [byte.to_ascii_lowercase(), 0]).collect();
-        prop_assert!(mentions(&wide, &name.to_ascii_lowercase()));
+        let dll = name.to_ascii_lowercase();
+        let narrow = format!("\u{1}{name}.DLL\0");
+        prop_assert!(mentioned(narrow.as_bytes()).contains(&dll));
+        let wide: Vec<u8> = name.bytes().flat_map(|byte| [byte, 0]).collect();
+        prop_assert!(mentioned(&wide).contains(&dll));
     }
 
     #[test]
@@ -60,6 +64,24 @@ proptest! {
             prop_assert!(has);
         }
         prop_assert_eq!(home("zz", &name, &exports), "zz");
+    }
+}
+
+proptest! {
+    #[test]
+    fn only_the_export_directory_is_cleared(bytes in proptest::collection::vec(any::<u8>(), 0..400), wide in any::<bool>()) {
+        let mut file = bytes;
+        file.resize(400, 7);
+        let magic: u16 = if wide { 0x20B } else { 0x10B };
+        for (at, part) in [(0x3C, 0x40_u32.to_le_bytes().as_slice()), (0x58, magic.to_le_bytes().as_slice())] {
+            for (to, byte) in file.iter_mut().skip(at).zip(part) {
+                *to = *byte;
+            }
+        }
+        let copy = without_exports(&file);
+        let changed = copy.as_ref().map(|copy| copy.iter().zip(&file).filter(|(a, b)| a != b).count());
+        prop_assert!(changed.is_some_and(|count| count <= 8));
+        prop_assert_eq!(without_exports(b"MZ"), None);
     }
 }
 

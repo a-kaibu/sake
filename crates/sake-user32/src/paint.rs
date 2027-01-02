@@ -5,7 +5,6 @@ pub use sake_user32_core::styles::CS_OWNDC;
 pub(super) use sake_user32_core::styles::CS_CLASSDC;
 use sake_user32_core::invalidate;
 use sake_user32_core::stray::Strays;
-use sake_num::{Absent, OrAbsent};
 use sake_user32_core::dcwindow::{DcAim, Lookup};
 use sake_user32_core::updatewindow::{Flush, Updating};
 use sake_user32_core::windowdc::{Draw, Drawn, Frame, Framed, Framing, KeptDcs};
@@ -14,7 +13,7 @@ use sake_user32_core::releasedc::{Worked, Facts, Origin, ReleaseDcs, Releasing, 
 use sake_save::Save;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use core::fmt::Debug;
-use sake_num::Clamped;
+use sake_user32_core::beginpaint::{Beginning, Beginnings, Erased, Erasing, NcPaint, head, paint_rect};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
@@ -208,9 +207,6 @@ impl Carry<User> for Lookup {
     }
 }
 
-/// PAINTSTRUCT の、sake が書く部分の長さ (hdc・fErase・rcPaint・fRestore・fIncUpdate)。
-const PAINTSTRUCT_HEAD: usize = 32;
-
 /// 途中の BeginPaint: WM_ERASEBKGND を送った後に PAINTSTRUCT を書く。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Painting {
@@ -236,61 +232,55 @@ pub(super) fn own(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Resu
     Ok(())
 }
 
-/// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでなければ `End`。DC を作れなければ `Limit(Objects)`
-/// - 後: 更新の領域を空にしてその領域 (WS_CLIPCHILDREN なら見える子の下を除く) だけへ描く DC を作り、見せてから枠を描いていない子なら WM_NCPAINT を、消去を求められていれば WM_ERASEBKGND を送ってから PAINTSTRUCT を書く列を始める @test(sake::guests childshow::the_default_host_matches_windows)。描く所が残らなければ消去は済んだことにして送らない @test(sake::guests clipchild::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 更新の領域を取り出した後で DC を作れずに止まる
-/// - 順序: WM_ERASEBKGND を送り終えてから PAINTSTRUCT を書く
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, PaintStructAt)) -> Result<Reply, End>)]
-pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (Hwnd, PaintStructAt)) -> Result<Reply, End> {
-    let at = ctx.at();
-    const API: &str = "BeginPaint";
-    own(ctx, API, hwnd.0)?;
-    let handle = hwnd;
-    let paint = ctx.dll_mut().paints.get_mut(handle).ok_or(state("ウィンドウが無い"))?;
-    // 更新の領域は BeginPaint で空になり、DC はその領域だけへ描く (Windows 実機: 離れた二つの
-    // 矩形の間は描かれない)。
-    let update = paint.update.take();
-    let erase = paint.erase;
-    let unframed = paint.border.painted();
-    let update = ctx.dll().windows.uncovered(handle, update);
-    let covered = erase && update.is_empty();
-    // 子の下に隠れて描く所の残らないウィンドウは、消去を済んだことにする (Windows 実機 guest/clipchild.golden の inside.erase)。
-    if covered {
-        let paint = ctx.dll_mut().paints.get_mut(handle).ok_or(state("ウィンドウが無い"))?;
-        paint.erase = false;
-        paint.unerased = false;
+/// BeginPaint の借りる状態。
+pub(crate) fn beginning<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Beginning<'a> {
+    let thread = ctx.thread();
+    let User { windows, paints, .. } = ctx.dll_mut();
+    Beginning { windows, paints, thread }
+}
+
+impl Carry<User> for Beginnings {
+    /// # 契約
+    /// - 拒む: DC を作れなければ `Limit(Objects)`
+    /// - 後: 描く所だけへ描く DC を作り、枠と消去を送ってから PAINTSTRUCT を書く列を始める
+    /// - 順序: WM_ERASEBKGND を送り終えてから PAINTSTRUCT を書く
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, _: Keep<N>) -> Result<Carried<(), N>, End> {
+        let at = ctx.at();
+        let Beginnings { hwnd, out, update, frame, erase } = self;
+        let update = super::needs::surfaces(ctx).1.on_screen(hwnd, &update);
+        let rect = paint_rect(&update);
+        let frame = match frame {
+            NcPaint::Unpainted => Some(super::exposure::frame_region(ctx, hwnd, &update)?),
+            NcPaint::Painted => None,
+        };
+        let dc = if let Some(kept) = kept_dc(ctx, "BeginPaint", hwnd, Some(update.clone()))? {
+            kept
+        } else {
+            let dc = super::needs::window_dc(ctx, hwnd, Some(update))?;
+            ctx.dll_mut().dcs.give(dc, WindowDc { hwnd, kind: DcKind::Paint });
+            dc
+        };
+        let painting = Painting { hwnd, dc, out, rect, eip: at.eip };
+        let mut steps = Vec::new();
+        if let Some(region) = frame {
+            steps.push(super::child::frame_step(hwnd, region));
+        }
+        if erase == Erasing::Send {
+            steps.push(Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Value(dc.0), lparam: Param::Value(0), check: Check::Erase(hwnd) }));
+        }
+        seq::run(ctx, at.thread, steps, Done::BeginPaint(painting)).map(Carried::Later)
     }
-    let update = super::needs::surfaces(ctx).1.on_screen(handle, &update);
-    let rect = update.bounds().map(|area| {
-        let side = |value: i64| i32::clamped(value);
-        Rect { left: side(area.left), top: side(area.top), right: side(area.right), bottom: side(area.bottom) }
-    }).absent_default(Absent::Empty);
-    let frame = if unframed { Some(super::exposure::frame_region(ctx, handle, &update)?) } else { None };
-    let dc = if let Some(kept) = kept_dc(ctx, "BeginPaint", handle, Some(update.clone()))? { kept } else {
-        let dc = super::needs::window_dc(ctx, handle, Some(update))?;
-        ctx.dll_mut().dcs.give(dc, WindowDc { hwnd: handle, kind: DcKind::Paint });
-        dc
-    };
-    let painting = Painting { hwnd: handle, dc, out, rect, eip: at.eip };
-    let mut steps = Vec::new();
-    if let Some(region) = frame {
-        steps.push(super::child::frame_step(handle, region));
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("BeginPaint は頼みから戻らない"))
     }
-    if erase && !covered {
-        steps.push(Step::Send(Send { hwnd: handle, message: WM_ERASEBKGND, wparam: Param::Value(dc.0), lparam: Param::Value(0), check: Check::Erase(handle) }));
-    }
-    seq::run(ctx, at.thread, steps, Done::BeginPaint(painting))
 }
 
 /// BeginPaint の終わり: PAINTSTRUCT を書いて DC を返す。
 pub(super) fn begin_paint_done(ctx: &mut Ctx<'_, '_, User>, painting: Painting) -> Result<Reply, End> {
     let unerased = ctx.dll().paints.get(painting.hwnd).is_some_and(|paint| paint.unerased);
-    let mut bytes = Vec::with_capacity(PAINTSTRUCT_HEAD);
-    bytes.extend_from_slice(&painting.dc.0.to_le_bytes());
-    bytes.extend_from_slice(&u32::from(unerased).to_le_bytes());
-    bytes.extend_from_slice(&painting.rect.bytes());
-    bytes.extend_from_slice(&[0; 8]);
+    let erased = if unerased { Erased::Left } else { Erased::Done };
+    let bytes = head(painting.dc.0, erased, painting.rect);
     let bytes = painting.out.encoded(&bytes).map_err(|lost| End::Unsupported(Unsupported::Wide { api: "BeginPaint", lost }))?;
     if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), painting.out.at(), &bytes).or_fault()? {
         return Ok(Reply::Raise(access_violation(painting.eip, fault)));

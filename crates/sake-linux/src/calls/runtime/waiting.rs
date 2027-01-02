@@ -1,5 +1,6 @@
 //! futex(2) と、待ちの列。
 
+use sake_linux_core::timens;
 use sake_process::areas::SharedObject;
 use kome::ProcessId;
 use sake_core::host::{Clock, Console, Control};
@@ -80,8 +81,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 }
                 let length = asked.map(|asked| match deadline {
                     Deadline::Length => asked,
-                    Deadline::Monotonic => self.ahead(asked, false),
-                    Deadline::Realtime => self.ahead(asked, true),
+                    Deadline::Monotonic => self.ahead(asked, Some(timens::Clock::Monotonic)),
+                    Deadline::Realtime => self.ahead(asked, None),
                 });
                 let now = self.host.now().nanos();
                 let until = match length {
