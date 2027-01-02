@@ -105,12 +105,16 @@ pub enum Flag {
     Sequential,
     /// ばらばらに読む。
     Random,
+    /// fork で子へ写さない。
+    DontCopy,
     /// 広げられない。
     Fixed,
     /// 量を数えた。
     Accounted,
     /// 量を数えない。
     Unreserved,
+    /// fork した子では 0。
+    WipeOnFork,
     /// コアに書かない。
     Undumped,
     /// 大きなページを使う。
@@ -139,9 +143,11 @@ impl Flag {
             Flag::Device => "io",
             Flag::Sequential => "sr",
             Flag::Random => "rr",
+            Flag::DontCopy => "dc",
             Flag::Fixed => "de",
             Flag::Accounted => "ac",
             Flag::Unreserved => "nr",
+            Flag::WipeOnFork => "wf",
             Flag::Undumped => "dd",
             Flag::HugeWanted => "hg",
             Flag::HugeUnwanted => "nh",

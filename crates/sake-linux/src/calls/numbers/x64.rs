@@ -1,7 +1,7 @@
 //! x86-64 の番号の表。
 
 use crate::calls::SignalCall;
-use crate::calls::{Call, IdentityCall, MessageCall, NotifyCall, RingCall, SegmentCall, SemaphoreCall};
+use crate::calls::{Call, IdentityCall, KeyCall, MessageCall, NotifyCall, RingCall, SegmentCall, SemaphoreCall};
 use crate::calls::time::Shape;
 use crate::calls::timer::TimerCall;
 use sake_linux_core::adjtime::Layout;
@@ -26,6 +26,9 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         7 => Call::Poll,
         9 => Call::MapBytes,
         10 => Call::Protect,
+        329 => Call::ProtectionKey(KeyCall::Protect),
+        330 => Call::ProtectionKey(KeyCall::Allocate),
+        331 => Call::ProtectionKey(KeyCall::Free),
         11 => Call::Unmap,
         12 => Call::Break,
         13 => Call::Signal(SignalCall::Action),
