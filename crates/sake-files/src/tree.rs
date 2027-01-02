@@ -7,6 +7,7 @@ pub(crate) mod mounts;
 mod mounting;
 pub use mounting::Temporary;
 mod binding;
+pub(crate) mod volumes;
 pub use binding::Recursion;
 use self::mounts::Spot;
 
@@ -125,8 +126,10 @@ pub(crate) struct Tree {
     cookie: u32,
     /// 名前空間の節。名前を持たず、木が使い続ける。
     namespaces: BTreeMap<Namespace, NodeId>,
-    /// 後から繋いだ所。
+    /// 繋いだ所。
     pub(crate) mounts: mounts::Mounts,
+    /// 起動のときからある別の置き場所。作った順。
+    volumes: Vec<volumes::Volume>,
 }
 
 impl Tree {
@@ -137,7 +140,7 @@ impl Tree {
     pub(crate) fn new(owner: Identity, mode: u16, now: Time, process: Process) -> Tree {
         let body = Body::Directory(Box::new(Directory::new(Tree::ROOT)));
         let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, adoptable: false, origin: Origin::User, unnoted: false, attributes: BTreeMap::new() };
-        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Spot::ROOT)]), roots: BTreeMap::new(), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), threads: BTreeMap::new(), aliases: BTreeMap::new(), thread: process.0, guarded: Vec::new(), openings: BTreeMap::new(), settled: None, notices: None, cookie: 0, namespaces: BTreeMap::new(), mounts: mounts::Mounts::default() }
+        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Spot::ROOT)]), roots: BTreeMap::new(), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), threads: BTreeMap::new(), aliases: BTreeMap::new(), thread: process.0, guarded: Vec::new(), openings: BTreeMap::new(), settled: None, notices: None, cookie: 0, namespaces: BTreeMap::new(), mounts: mounts::Mounts::default(), volumes: Vec::new() }
     }
 
     /// 番号のもの。

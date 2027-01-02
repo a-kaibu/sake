@@ -123,11 +123,11 @@ pub use crate::descriptors::Unnamed;
 pub use crate::program::AddressSpace;
 pub use crate::mapped::Mapped;
 pub use crate::owner::{Ownership, owned};
-pub use crate::details::{Detail, Details};
+pub use crate::details::{Detail, Details, Holder};
 pub use crate::tree::{Fixed, IdFile, Ipc, IpcLimit, MountList, Told};
 pub use crate::watched::Watched;
 pub use crate::volume::{Counts, Mounted};
-pub use crate::mounting::{Attachment, Detaching, MountedUnder, AttachedVolume, BuiltPart};
+pub use crate::mounting::{Attachment, Detaching, AttachedVolume, BuiltPart};
 pub use crate::tree::mounts::{Locking, MountFlags};
 pub use crate::tree::{Recursion, Temporary};
 

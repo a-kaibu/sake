@@ -35,7 +35,7 @@ impl Tree {
                     let links = match node.origin {
                         Origin::Settings => 1,
                         // (並ばないスレッドのディレクトリは数えない)
-                        Origin::Processes if directory.parent == Tree::ROOT => directory.directories.saturating_add(2).saturating_sub(self.thread_count()),
+                        Origin::Processes if directory.parent == id => directory.directories.saturating_add(2).saturating_sub(self.thread_count()),
                         Origin::Descriptors(_) | Origin::Details(_) | Origin::NamespaceLinks => 2,
                         Origin::Threads | Origin::System => self.directory(id)?.directories.saturating_add(2),
                         Origin::Thread => THREAD_LINKS,
