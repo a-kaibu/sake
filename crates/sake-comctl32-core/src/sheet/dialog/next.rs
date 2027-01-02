@@ -2,7 +2,7 @@
 
 use sake_save::Save;
 
-use super::{activation, apply, closing, gathering, icon, modeless, opening, placing, pagelist, posted, premature, stepping, switching, tabicon};
+use super::{activation, apply, closing, discard, gathering, icon, modeless, opening, placing, pagelist, posted, premature, stepping, switching, tabicon};
 
 /// 途中の続き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -29,6 +29,8 @@ pub enum Next {
     Posted(posted::Stage),
     /// [`pagelist`] の段。
     Pages(pagelist::Stage),
+    /// [`discard`] の段。
+    Discard(discard::Stage),
     /// [`icon`] の段。
     Icon(icon::Stage),
     /// [`tabicon`] の段。
@@ -47,4 +49,4 @@ macro_rules! from_stage {
     )+};
 }
 
-from_stage!(Gathering(gathering::Stage), Opening(opening::Stage), Placing(placing::Stage), Activation(activation::Stage), Closing(closing::Stage), Apply(apply::Stage), Switching(switching::Stage), Stepping(stepping::Stage), Premature(premature::Stage), Posted(posted::Stage), Pages(pagelist::Stage), Icon(icon::Stage), PageIcon(tabicon::Stage), Modeless(modeless::Stage));
+from_stage!(Gathering(gathering::Stage), Opening(opening::Stage), Placing(placing::Stage), Activation(activation::Stage), Closing(closing::Stage), Apply(apply::Stage), Switching(switching::Stage), Stepping(stepping::Stage), Premature(premature::Stage), Posted(posted::Stage), Pages(pagelist::Stage), Discard(discard::Stage), Icon(icon::Stage), PageIcon(tabicon::Stage), Modeless(modeless::Stage));

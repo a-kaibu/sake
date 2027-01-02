@@ -2,6 +2,7 @@
 
 use sake_raster::gdi::map::Tip;
 use sake_raster::gdi::figure::{Figure, Spot};
+use sake_raster::gdi::wide::Diameter;
 use sake_raster::gdi::wide::{Nib, Uncut};
 use sake_raster::gdi::{Rows, scan};
 use sake_winapi::step::Halt;
@@ -43,6 +44,26 @@ pub fn pen_frame(canvas: &mut dyn Canvas, dc: Hgdi, target: &Target) -> Result<O
     }
     let nib = nib(target, &pen)?;
     Ok(Some(Tracer { pen, nib }))
+}
+
+/// 太い PS_INSIDEFRAME のペン `frame` の、装置の上の直径 (1/16 画素)。ほかのペンと細いペンは `None`。丸い図形はこの半分だけ
+/// 内の箱で引く (guest/insideell.golden)。
+///
+/// # Errors
+///
+/// 丸める向きの分からない直径と、測っていない直径 (縦横で違うか、1/16 画素の奇数)。
+///
+/// # 契約
+/// - 後: 伸縮する写像の下でも、画素に丸める前の直径 @test(only_a_wide_inside_frame_pen_has_an_inside_diameter)
+pub fn inside_diameter(frame: Option<&Tracer>) -> Result<Option<Diameter>, Halt> {
+    let inside = frame.filter(|frame| frame.nib.is_some() && style_kind(frame.pen.style) == 6);
+    inside.map(|frame| frame.pen.spread.filter(|spread| measured(*spread)).ok_or(refused(Gdi32Case::InsideFrameShape))).transpose()
+}
+
+/// 丸い図形を内へ寄せる規則を測った直径か。縦横が同じで半分が 1/16 画素の整数になる直径だけを測った
+/// (guest/insideell.golden)。縦横で違う直径は、半分だけ寄せた形が実機と合わない。
+const fn measured(spread: Diameter) -> bool {
+    spread.across == spread.down && spread.across.is_multiple_of(2)
 }
 
 /// 箱を持つ図形の輪郭をなぞるペン ([`pen_frame`])。太い PS_INSIDEFRAME は箱を縮めるので拒む。

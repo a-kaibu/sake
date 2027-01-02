@@ -2,6 +2,7 @@
 
 use crate::errno::Errno;
 use super::Layout;
+use super::arm_hardware::IMAGE_BYTES;
 
 /// 一般のレジスタの組 (NT_PRSTATUS)。
 const GENERAL: u32 = 1;
@@ -50,6 +51,10 @@ pub enum Regset {
     ThreadLocal,
     /// Arm64 の呼び出しの番号。
     CallNumber,
+    /// Arm64 のハードウェアのブレークポイントの組。
+    Breakpoints,
+    /// Arm64 のハードウェアの監視点の組。
+    Watchpoints,
     /// Linux にはあるが、sake の読み書きしない組。
     Unmeasured,
 }
@@ -72,7 +77,9 @@ pub fn register_set(layout: Layout, wanted: Range, general: usize) -> Result<(Re
     let Range { kind, length } = wanted;
     let Ok(kind) = u32::try_from(kind) else { return Err(Errno::Invalid) };
     let (set, size, slot) = match (layout, kind) {
-        (Layout::I386, THREAD_LOCAL | PORTS) | (Layout::Arm64, ARM_BREAKPOINTS | ARM_WATCHPOINTS) => return Ok((Regset::Unmeasured, 0)),
+        (Layout::I386, THREAD_LOCAL | PORTS) => return Ok((Regset::Unmeasured, 0)),
+        (Layout::Arm64, ARM_BREAKPOINTS) => (Regset::Breakpoints, IMAGE_BYTES, SLOT),
+        (Layout::Arm64, ARM_WATCHPOINTS) => (Regset::Watchpoints, IMAGE_BYTES, SLOT),
         // (入出力の許可を持つプロセスは無い)
         (Layout::X64, PORTS) => return Err(Errno::NothingThere),
         (Layout::I386, GENERAL) => (Regset::General, general, SLOT),

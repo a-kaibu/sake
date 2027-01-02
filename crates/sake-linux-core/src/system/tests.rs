@@ -2,6 +2,7 @@ use proptest::prelude::*;
 
 use super::*;
 use crate::little::read;
+use crate::timens::{Clock, Offsets};
 
 fn system() -> impl Strategy<Value = System> {
     let amount = || prop_oneof![0..0x1_0000_0000_u64, 0x1_0000_0000..1_u64 << 40];
@@ -72,7 +73,7 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     #[test]
-    fn the_texts_can_be_read_back(total in 0..1_u64 << 44, committed in any::<u64>(), up in 0..1_u64 << 60, busy in 0..1_u64 << 60, loads in [0..1_u64 << 30, 0..1 << 30, 0..1 << 30]) {
+    fn the_texts_can_be_read_back(total in 0..1_u64 << 44, committed in any::<u64>(), up in 0..1_u64 << 60, busy in 0..1_u64 << 60, boot in 0..1_u64 << 60, loads in [0..1_u64 << 30, 0..1 << 30, 0..1 << 30]) {
         let usage = Usage { total, free: total / 3, shared: 4096, private: 8192, mapped: 12288, committed, locked: 0 };
         let text = String::from_utf8(usage.meminfo()).unwrap();
         let field = |name: &str| text.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix(':')?.strip_suffix(" kB")?.trim().parse::<u64>().ok());
@@ -92,9 +93,10 @@ proptest! {
             assert_eq!(part.len(), 2);
             whole.parse::<u64>().unwrap().saturating_mul(100).saturating_add(part.parse::<u64>().unwrap())
         };
-        let text = String::from_utf8(uptime(Ran { uptime: up, busy })).unwrap();
+        let shift = Offsets { monotonic: 0, boottime: boot.cast_signed() }.of(Clock::Boottime);
+        let text = String::from_utf8(uptime(Ran { uptime: up, busy, shift })).unwrap();
         let words: Vec<_> = text.split_whitespace().map(seconds).collect();
-        prop_assert_eq!(words, vec![up / 10_000_000, up.saturating_sub(busy) / 10_000_000]);
+        prop_assert_eq!(words, vec![up.saturating_add(boot) / 10_000_000, up.saturating_sub(busy) / 10_000_000]);
 
         let text = String::from_utf8(loadavg(loads, Tasks { runnable: 2, total: 5, last: 9 })).unwrap();
         let words: Vec<_> = text.split_whitespace().collect();

@@ -45,12 +45,23 @@ pub struct Sheet {
     pub icon: u32,
     /// ページのアイコンを並べた画像の並び。無ければ 0。
     pub images: u32,
+    /// 開く時に作れず除いた始めのページの番号。
+    pub dropped: Option<u32>,
 }
 
 impl Sheet {
     /// ウィザード形式か。
     pub(super) const fn wizard(&self) -> bool {
         self.options & PSH_WIZARD != 0
+    }
+
+    /// 始めのページの、呼び出し側の並びでの番号。作れなかったページを除いた後は、残りの先頭 (除いた番号が 0 なら 1)。
+    pub(super) const fn first(&self) -> u32 {
+        match self.dropped {
+            None => self.start,
+            Some(0) => 1,
+            Some(_) => 0,
+        }
     }
 }
 
@@ -101,6 +112,8 @@ pub enum After {
 pub enum Asked {
     /// PSM_SETCURSEL。TRUE を答える。
     Selection,
+    /// 無い番号の PSM_SETCURSEL。今のページを見せ直して 0 を答える (guest/sheetrefused.golden の tick 102)。
+    Missing,
     /// ウィザードの戻る。0 を答える。
     Back,
     /// ウィザードの次へ。0 を答える。
@@ -182,6 +195,11 @@ pub struct Open {
 }
 
 impl Open {
+    /// ページを一つも見せずに終えるシート。`images` はページのアイコンの並び。
+    pub(super) const fn closing(pages: Vec<Slot>, images: u32) -> Self {
+        Self { page: 0, shown: None, applied: false, pages, active: 0, switching: false, hidden: 0, restart: 0, asked: false, images, modeless: None }
+    }
+
     /// `active` 番目の作ったページのウィンドウ。作っていないか番号にページが無ければ 0 で、知らせは送らない。
     pub(super) fn notified(&self) -> u32 {
         match self.pages.get(sake_num::host_len(self.active)) {

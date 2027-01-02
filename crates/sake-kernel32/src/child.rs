@@ -22,7 +22,7 @@ mod dirs;
 mod shown;
 
 use dirs::search_dirs;
-pub use dirs::{standard_dirs, system_dirs};
+pub use dirs::standard_dirs;
 pub use shown::{Shown, shell_launch};
 
 use core::fmt::Debug;

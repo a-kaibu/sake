@@ -86,6 +86,9 @@ pub trait Debuggee {
     /// x86 のデバッグレジスタ。持たない CPU は `None`。
     fn hardware(&mut self) -> Option<&mut Hardware>;
 
+    /// ハードウェアのブレークポイントと監視点を捨てる (作った子は持たない)。
+    fn forget_hardware(&mut self);
+
     /// 行わない呼び出しのレジスタを、呼ぶ前の値に戻す (Linux の `syscall_rollback`)。
     fn rollback(&mut self);
 
