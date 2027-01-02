@@ -81,6 +81,8 @@ impl Msg {
     pub const NARROW_LEN: usize = 28;
     /// 64 ビットの MSG の大きさ (欄を 8 バイトに揃える)。
     pub const WIDE_LEN: usize = 48;
+    /// どちらの幅の MSG も入る大きさ。
+    pub const LONGEST: usize = Self::WIDE_LEN;
 
     /// 幅 `width` の MSG の大きさ。
     #[must_use]

@@ -643,7 +643,7 @@ err ""
 case watchpoint ["leaving"]
 identity 1001 118 3000 2999
 end exit 0
-out "waited 1\nstatus 4991\nset 0\nresume 0\nwaited 1\nstatus 4479\nsiginfo 0\nsignal 17\ncode 1\nerror 0\nresume 0\ngrandchild 0\nwaited 1\nstatus 0\nwaited 1\nstatus 4991\nset 0\ndetach 0\nwaited 1\nstatus 5\n"
+out "waited 1\nstatus 4991\nset 0\nresume 0\nwaited 1\nstatus 4479\nsiginfo 0\nsignal 17\ncode 1\nerror 0\nresume 0\nwaited 1\nstatus 0\nwaited 1\nstatus 4991\nset 0\ndetach 0\nwaited 1\nstatus 5\n"
 err ""
 
 case memory 0

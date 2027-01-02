@@ -20,7 +20,7 @@ fn pens<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
 }
 
 /// ペンの関数。
-pub static APIS: [Api; 29] = [
+pub static APIS: [Api; 31] = [
     api!(Gdiplus, "GdipCreatePen1", narrow pure(pens) calls::create_pen),
     api!(Gdiplus, "GdipCreatePen2", narrow pure(pens) calls::create_pen_from_brush),
     api!(Gdiplus, "GdipDeletePen", narrow pure(pens) calls::delete_pen),
@@ -38,6 +38,8 @@ pub static APIS: [Api; 29] = [
     api!(Gdiplus, "GdipSetPenLineCap197819", narrow pure(pens) ends::set_pen_line_cap),
     api!(Gdiplus, "GdipSetPenLineJoin", narrow pure(pens) ends::set_pen_line_join),
     api!(Gdiplus, "GdipSetPenMiterLimit", narrow pure(pens) ends::set_pen_miter_limit),
+    api!(Gdiplus, "GdipSetPenMode", narrow pure(pens) ends::set_pen_mode),
+    api!(Gdiplus, "GdipGetPenMode", narrow pure(pens) ends::get_pen_mode),
     api!(Gdiplus, "GdipGetPenStartCap", narrow pure(pens) ends::get_pen_start_cap),
     api!(Gdiplus, "GdipGetPenEndCap", narrow pure(pens) ends::get_pen_end_cap),
     api!(Gdiplus, "GdipGetPenDashCap197819", narrow pure(pens) ends::get_pen_dash_cap),

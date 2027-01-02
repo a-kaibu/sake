@@ -140,21 +140,26 @@ struct Slide {
     max: u32,
 }
 
+/// つまみが末尾に着く位置: 最大からページの分 (1 を超える分) を引いたもの (Windows 実機 guest/childinfo.golden)。
+///
+/// # 契約
+/// - 後: ページが 1 以下なら最大、他は最大 - ページ + 1 (0 で止まる) @test(the_thumb_slides_over_the_reachable_positions)
+const fn reach(range: Extent) -> u32 {
+    range.max.saturating_sub(range.page.saturating_sub(1))
+}
+
 /// 内側の矩形 `inside` の右端に置く、位置 `pos` につまみがある棒の塗り ([`track_fills`] のつまみを下げたもの)。
 ///
 /// # 契約
-/// - 拒む: [`track_fills`] の拒むものと、頭でない位置でページが 0 でないもの (測っていない) と、最大を超える位置は `None`
-/// - 後: 位置が 0 なら [`track_fills`] と同じ。他はつまみと両端の点を [`slid`] の画素数だけ下げる @test(the_resting_thumb_touches_an_arrow) @test(sake::guests childframe::the_default_host_matches_windows) @test(sake::guests paneshown::the_default_host_matches_windows)
+/// - 拒む: [`track_fills`] の拒むものと、[`reach`] を超える位置は `None`
+/// - 後: 位置が 0 なら [`track_fills`] と同じ。他はつまみと両端の点を [`slid`] の画素数だけ下げる @test(the_resting_thumb_touches_an_arrow) @test(sake::guests childframe::the_default_host_matches_windows) @test(sake::guests paneshown::the_default_host_matches_windows) @test(sake::guests childinfo::the_default_host_matches_windows)
 #[must_use]
 pub fn placed_fills(inside: Area, range: Extent, pos: u32, window: Rgb) -> Option<Vec<Fill>> {
     let mut fills = track_fills(inside, range, window)?;
     if pos != 0 {
-        if range.page != 0 {
-            return None;
-        }
         let height = u32::try_from(inside.bottom.saturating_sub(inside.top)).ok()?;
         let room = height.checked_sub(ARROWS)?.checked_sub(thumb(height, range)?)?;
-        let down = i64::from(slid(Slide { room, pos, max: range.max })?);
+        let down = i64::from(slid(Slide { room, pos, max: reach(range) })?);
         for (area, _) in fills.iter_mut().skip(2) {
             area.top = area.top.saturating_add(down);
             area.bottom = area.bottom.saturating_add(down);
@@ -186,18 +191,15 @@ pub fn lying_fills(inside: Area, range: Extent, window: Rgb) -> Option<Vec<Fill>
 /// [`lying_fills`] のつまみと両端の点を、位置 `pos` の分だけ右へ下げた塗り。
 ///
 /// # 契約
-/// - 拒む: [`lying_fills`] の拒むものと、頭でない位置でページが 0 でないもの (測っていない) と、最大を超える位置は `None`
+/// - 拒む: [`lying_fills`] の拒むものと、[`reach`] を超える位置は `None`
 /// - 後: 位置が 0 なら [`lying_fills`] と同じ。他はつまみと両端の点を [`slid`] の画素数だけ右へ下げる @test(the_lying_thumb_slides_in_proportion) @test(sake::guests childpan::the_default_host_matches_windows)
 #[must_use]
 pub fn lying_placed(inside: Area, range: Extent, pos: u32, window: Rgb) -> Option<Vec<Fill>> {
     let mut fills = lying_fills(inside, range, window)?;
     if pos != 0 {
-        if range.page != 0 {
-            return None;
-        }
         let width = u32::try_from(inside.right.saturating_sub(inside.left)).ok()?;
         let room = width.checked_sub(ARROWS)?.checked_sub(thumb(width, range)?)?;
-        let along = i64::from(slid(Slide { room, pos, max: range.max })?);
+        let along = i64::from(slid(Slide { room, pos, max: reach(range) })?);
         for (area, _) in fills.iter_mut().skip(2) {
             area.left = area.left.saturating_add(along);
             area.right = area.right.saturating_add(along);

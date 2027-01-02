@@ -162,9 +162,9 @@ impl<M: Machine> Processes<M> {
 }
 
 /// `PRIO_USER`。
-pub(super) const PRIO_USER: u32 = 2;
+pub(crate) const PRIO_USER: u32 = 2;
 /// `IOPRIO_WHO_USER`。
-pub(super) const IOPRIO_WHO_USER: u32 = 3;
+pub(crate) const IOPRIO_WHO_USER: u32 = 3;
 
 /// `setpriority` などの相手の番号。利用者を指すなら、呼んだプロセス `process` の名前空間の番号を始めの番号にする
 /// (対応の無い番号は、どの利用者も指さない)。

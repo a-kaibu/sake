@@ -7,7 +7,7 @@
 //! ERROR_INVALID_ACCEL_HANDLE で 0。
 
 pub use sake_user32_core::accel::Accels;
-pub(crate) use sake_user32_core::accel::route::{Route, Stage, WM_COMMAND, WM_INITMENU, WM_INITMENUPOPUP, WM_UNINITMENUPOPUP};
+pub(crate) use sake_user32_core::accel::route::{Route, Stage, WM_COMMAND};
 use crate::User;
 use crate::cases::User32Case;
 use crate::seq::{self, Done, Send, Step, Words};

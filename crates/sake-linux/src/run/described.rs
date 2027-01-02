@@ -13,6 +13,7 @@ use super::{Memories, Processes, broken};
 use crate::disk::Disk;
 use crate::end::{End, state};
 use crate::machine::Machine;
+use crate::mman::Layout;
 
 /// 番号の指すものの持つメモリ。
 enum Holding {
@@ -103,15 +104,24 @@ impl<M: Machine> Processes<M> {
         Ok(Holding::Space(entry.strand.placed.process))
     }
 
-    /// プロセス `process` の `/proc/<番号>/maps` の内容。居なければ `None`。
-    pub(super) fn maps<S: Store>(&self, memories: &Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &Disk<S>, process: u32) -> Result<Option<Vec<u8>>, End> {
+    /// プロセス `process` の番地の使い方から `show` の作る内容。居なければ `None`、メモリを持たなければ空。
+    fn laid(&self, memories: &Memories<'_, M::Region>, task: &Task<M::Cpu>, process: u32, show: impl FnOnce(&Layout) -> Result<Vec<u8>, End>) -> Result<Option<Vec<u8>>, End> {
         let space = match self.holding(task, process)? {
             Holding::Nobody => return Ok(None),
             Holding::Nothing => return Ok(Some(Vec::new())),
             Holding::Space(space) => space,
         };
-        let layout = memories.layouts.get(&space).ok_or(state("番地の使い方の無いプロセス"))?;
-        layout.listed(|file| disk.files.mapped(file).map_err(broken)).map(Some)
+        show(memories.layouts.get(&space).ok_or(state("番地の使い方の無いプロセス"))?).map(Some)
+    }
+
+    /// プロセス `process` の `/proc/<番号>/maps` の内容。居なければ `None`。
+    pub(super) fn maps<S: Store>(&self, memories: &Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &Disk<S>, process: u32) -> Result<Option<Vec<u8>>, End> {
+        self.laid(memories, task, process, |layout| layout.listed(|file| disk.files.mapped(file).map_err(broken)))
+    }
+
+    /// プロセス `process` の `/proc/<番号>/auxv` の内容。居なければ `None`。
+    pub(super) fn auxiliary(&self, memories: &Memories<'_, M::Region>, task: &Task<M::Cpu>, process: u32) -> Result<Option<Vec<u8>>, End> {
+        self.laid(memories, task, process, |layout| Ok(layout.auxiliary().to_vec()))
     }
 
     /// プロセス `process` の `/proc/<番号>/statm` の内容。居なければ `None`。

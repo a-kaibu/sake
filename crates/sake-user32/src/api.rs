@@ -27,6 +27,7 @@ use sake_user32_core::callproc::{CallWindowProcA, CallWindowProcW};
 use super::msg::{sending, dispatch_message_a};
 use super::{Hwnd, Window};
 use sake::end::End;
+use sake::win::callback::Args;
 use sake::guest::Va;
 use sake::win::api::{Api, At, TRUE, unsupported};
 use sake_user32_core::unregister::unregister_class;
@@ -101,29 +102,29 @@ pub static APIS: [Api; 61] = [
 ];
 
 /// WM_NULL。
-pub const WM_NULL: u32 = 0x0000;
+pub use sake_user32_core::wm::WM_NULL;
 /// WM_CREATE。
-pub const WM_CREATE: u32 = 0x0001;
+pub use sake_user32_core::wm::WM_CREATE;
 /// WM_DESTROY。
-pub const WM_DESTROY: u32 = 0x0002;
+pub use sake_user32_core::wm::WM_DESTROY;
 /// WM_MOVE。
-pub const WM_MOVE: u32 = 0x0003;
+pub use sake_user32_core::wm::WM_MOVE;
 /// WM_SIZE。
-pub const WM_SIZE: u32 = 0x0005;
+pub use sake_user32_core::wm::WM_SIZE;
 /// WM_CLOSE。
-pub const WM_CLOSE: u32 = 0x0010;
+pub use sake_user32_core::wm::WM_CLOSE;
 /// WM_NCCREATE。
-pub const WM_NCCREATE: u32 = 0x0081;
+pub use sake_user32_core::wm::WM_NCCREATE;
 /// WM_NCDESTROY。
-pub const WM_NCDESTROY: u32 = 0x0082;
+pub use sake_user32_core::wm::WM_NCDESTROY;
 /// WM_NCCALCSIZE。
-pub const WM_NCCALCSIZE: u32 = 0x0083;
+pub use sake_user32_core::wm::WM_NCCALCSIZE;
 /// WM_GETMINMAXINFO。
-pub const WM_GETMINMAXINFO: u32 = 0x0024;
+pub use sake_user32_core::wm::WM_GETMINMAXINFO;
 /// WM_UAHDESTROYWINDOW (文書に無い番号。Windows 実機は DestroyWindow の最初に送る)。
-pub const WM_UAHDESTROYWINDOW: u32 = 0x0090;
+pub use sake_user32_core::wm::WM_UAHDESTROYWINDOW;
 /// WM_USER。
-pub const WM_USER: u32 = 0x0400;
+pub use sake_user32_core::wm::WM_USER;
 
 /// WS_VISIBLE。
 pub const WS_VISIBLE: u32 = 0x1000_0000;
@@ -176,12 +177,15 @@ pub(super) fn send(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: Ar
 }
 
 /// ウィンドウの手続きの引数。LPARAM は符号つきの番地の幅の値なので、語で渡すなら [`Arg::Signed`] にする。手続きの呼び出しは全てここを通る。
-pub(super) fn procedure_args(hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg) -> Vec<Arg> {
+pub(super) fn procedure_args(hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg) -> Args {
     let lparam = match lparam {
         Arg::Value(value) => Arg::Signed(value),
         other @ (Arg::Pointer(_) | Arg::Double(_) | Arg::Block(_) | Arg::Record(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Signed(_) | Arg::Exact(_) | Arg::Shaped { .. }) => other,
     };
-    super::theme::widened(message, vec![Arg::Value(hwnd.0), Arg::Value(message), wparam, lparam])
+    match (&wparam, &lparam) {
+        (&Arg::Value(wparam), &Arg::Signed(lparam)) if !super::theme::rewritten(message) => Args::Window([hwnd.0, message, wparam, lparam]),
+        _ => Args::Listed(super::theme::widened(message, vec![Arg::Value(hwnd.0), Arg::Value(message), wparam, lparam])),
+    }
 }
 
 /// モジュール `instance` に登録した名前 `key` (大文字にした名前) のゲストのクラスのアトム。

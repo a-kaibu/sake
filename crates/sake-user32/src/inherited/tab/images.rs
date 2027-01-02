@@ -48,7 +48,7 @@ pub(super) fn set(ctx: &mut Ctx<'_, '_, User>, holder: Holder, handle: u32) -> R
     let args = vec![Arg::Value(handle), Arg::Value(buffer), Arg::Value(buffer.wrapping_add(4))];
     let target = needs::api_gate(ctx, Dll::Comctl32, "ImageList_GetIconSize")?;
     let then = TabImages { tab: holder.hwnd, buffer, old };
-    Ok(Reply::Call(Callback { target, args, then: UserThen::TabImages(then).then() }))
+    Ok(Reply::Call(Callback { target, args: args.into(), then: UserThen::TabImages(then).then() }))
 }
 
 /// comctl32 から戻った: 像の大きさを覚えて寸法を決め直し、前の像の一覧を答える。

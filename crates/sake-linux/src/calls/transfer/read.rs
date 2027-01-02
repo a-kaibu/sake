@@ -30,7 +30,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let fd = descriptor.cast_signed();
         let (told, from) = self.disk.files.told_read(fd)?;
-        Some(ToldRead { fd, told, from, at, count })
+        Some(ToldRead { fd, told, from, at, count, advances: true })
     }
 
     /// readv・writev の `count` 個の並びを `at` から読む。

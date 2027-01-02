@@ -3,6 +3,7 @@
 use std::borrow::Cow;
 
 use super::{Create, LastLink, Open};
+use crate::Device;
 use crate::store::Store;
 use crate::table::{Access, Opened, Target};
 use crate::tree::{Body, NodeId, READ, WRITE};
@@ -25,6 +26,10 @@ impl<S: Store> Files<S> {
         }
         let read = if how.access.reads() { READ } else { 0 };
         self.tree.permit(id, self.own, if write { read | WRITE } else { read })?;
+        // (`dmesg_restrict` は 1: 権限の bit が許しても、読むのは特権の利用者だけ)
+        if how.access.reads() && self.tree.kind(id)? == Kind::Device(Device::KernelLog) {
+            return Err(Refusal::NotPermitted.into());
+        }
         if write { self.idle(id) } else { Ok(()) }
     }
 

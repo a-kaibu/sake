@@ -251,6 +251,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             Op::Str { op, width, rep, seg, addr } => self.string(op, width, rep, seg, addr),
             Op::Nop => Ok(Done::NOTHING),
             Op::Sse(op) => self.sse(op),
+            Op::Avx(op) => self.avx(op),
             Op::X87 { op, mem } => self.x87(op, mem),
             Op::Mmx { op, mem, other } => self.mmx(op, mem, other),
             Op::Cpuid => {

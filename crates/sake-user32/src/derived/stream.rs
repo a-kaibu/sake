@@ -187,7 +187,7 @@ fn ask(streaming: Streaming) -> Reply {
         Arg::Value(size),
         Arg::Block(UNWRITTEN.to_le_bytes().to_vec()),
     ];
-    Reply::Call(Callback { target: streaming.callback, args, then: UserThen::Stream(streaming).then() })
+    Reply::Call(Callback { target: streaming.callback, args: args.into(), then: UserThen::Stream(streaming).then() })
 }
 
 /// 呼び返しが戻った。

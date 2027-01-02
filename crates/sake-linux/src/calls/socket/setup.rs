@@ -198,7 +198,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     fn read_peer(&mut self, fd: i32, (value, size): Piece, room: i32) -> Result<u64, Failure> {
         let peer = self.disk.files.peer_credentials(fd).map_err(failure)?;
         let view = self.view();
-        let record = socket::peer_record(peer.map(|peer| (peer.process, view.users.seen(Global::new(peer.identity.user)), view.groups.seen(Global::new(peer.identity.group)))));
+        let pids = self.pids();
+        let record = socket::peer_record(peer.map(|peer| (pids.shown(peer.process).number(), view.users.seen(Global::new(peer.identity.user)), view.groups.seen(Global::new(peer.identity.group)))));
         let length = socket::peer_length(room)?;
         self.answer_setting((value, size), record.get(..length).ok_or_else(|| state("資格の長さ"))?)
     }

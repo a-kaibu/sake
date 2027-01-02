@@ -22,6 +22,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if let Some(access) = self.remote_access(call, request.arguments)? {
             return Ok(Outcome::Remote(access));
         }
+        if let Some(read) = self.positioned_told(call, request.arguments)? {
+            return Ok(Outcome::Told(read));
+        }
         match call {
             Call::Exit => {
                 let [code, ..] = first32.to_le_bytes();
@@ -39,16 +42,16 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::Segment(call) => self.segments(call, request.arguments),
             Call::Notify(call) => self.inotify(call, request.arguments),
             Call::Ring(call) => self.ring(call, request.arguments),
-            Call::Priority => return Ok(Outcome::Schedule(SchedulerCall::Priority { which: first32, who: second32 })),
-            Call::SetPriority => return Ok(Outcome::Schedule(SchedulerCall::SetPriority { which: first32, who: second32, value: third32.cast_signed() })),
-            Call::IoPriority => return Ok(Outcome::Schedule(SchedulerCall::IoPriority { which: first32, who: second32 })),
-            Call::SetIoPriority => return Ok(Outcome::Schedule(SchedulerCall::SetIoPriority { which: first32, who: second32, value: third32 })),
-            Call::Affinity => return Ok(Outcome::Schedule(SchedulerCall::Affinity { process: first32, length: second32, at: third })),
-            Call::SetAffinity => return Ok(Outcome::Schedule(SchedulerCall::SetAffinity { process: first32, length: second32, at: third })),
-            Call::SchedulingAttributes => return Ok(Outcome::Schedule(SchedulerCall::Attributes(Reading { process: first32, at: second, length: third32, flags: fourth32 }))),
-            Call::SetSchedulingAttributes => return Ok(Outcome::Schedule(SchedulerCall::SetAttributes { process: first32, at: second, flags: third32 })),
-            Call::Scheduling(query) => return Ok(Outcome::Schedule(SchedulerCall::Policy { query, first: first32, second, third })),
-            Call::Yield => return Ok(Outcome::Schedule(SchedulerCall::Yield)),
+            Call::Priority => return Ok(Outcome::Schedule(self.aimed(SchedulerCall::Priority { which: first32, who: second32 }))),
+            Call::SetPriority => return Ok(Outcome::Schedule(self.aimed(SchedulerCall::SetPriority { which: first32, who: second32, value: third32.cast_signed() }))),
+            Call::IoPriority => return Ok(Outcome::Schedule(self.aimed(SchedulerCall::IoPriority { which: first32, who: second32 }))),
+            Call::SetIoPriority => return Ok(Outcome::Schedule(self.aimed(SchedulerCall::SetIoPriority { which: first32, who: second32, value: third32 }))),
+            Call::Affinity => return Ok(Outcome::Schedule(self.aimed(SchedulerCall::Affinity { process: first32, length: second32, at: third }))),
+            Call::SetAffinity => return Ok(Outcome::Schedule(self.aimed(SchedulerCall::SetAffinity { process: first32, length: second32, at: third }))),
+            Call::SchedulingAttributes => return Ok(Outcome::Schedule(self.aimed(SchedulerCall::Attributes(Reading { process: first32, at: second, length: third32, flags: fourth32 })))),
+            Call::SetSchedulingAttributes => return Ok(Outcome::Schedule(self.aimed(SchedulerCall::SetAttributes { process: first32, at: second, flags: third32 }))),
+            Call::Scheduling(query) => return Ok(Outcome::Schedule(self.aimed(SchedulerCall::Policy { query, first: first32, second, third }))),
+            Call::Yield => return Ok(Outcome::Schedule(self.aimed(SchedulerCall::Yield))),
             Call::Fork => return Ok(Outcome::Spawn(Spawn::forking(Sharing::Copy))),
             Call::VirtualFork => return Ok(Outcome::Spawn(Spawn::forking(Sharing::Borrow))),
             Call::Clone => {
@@ -164,7 +167,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::Usage => self.usage(first32, second),
             Call::Times => self.times(first),
             Call::Privileged(wanted) => self.privileged(wanted, request),
-            Call::Trace => return Ok(Outcome::Trace(Tracing { request: first32, thread: second32, address: third, data: fourth })),
+            Call::Trace => return Ok(Outcome::Trace(Tracing { request: first32, thread: self.target(second32), address: third, data: fourth })),
             Call::PeerRead => return self.peers(request, false),
             Call::PeerWrite => return self.peers(request, true),
             Call::Kill => return kill(self.pids(), first32, second32),

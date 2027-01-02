@@ -141,6 +141,7 @@ impl Exec<'_> {
             | Op::Str { .. }
             | Op::X87 { .. }
             | Op::Mmx { .. }
+            | Op::Avx(_)
             | Op::Trap(_)
             | Op::Syscall
             | Op::Cpuid

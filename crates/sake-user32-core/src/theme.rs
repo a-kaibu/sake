@@ -45,7 +45,7 @@ const E_HANDLE: u32 = 0x8007_0006;
 const S_OK: u32 = 0;
 
 /// `WM_THEMECHANGED`。
-pub const WM_THEMECHANGED: u32 = 0x031A;
+pub use crate::wm::WM_THEMECHANGED;
 /// `WM_THEMECHANGED` の wParam と lParam。
 pub const CHANGED: (u32, u32) = (0xFFFF_FFFF, 0x8000_0001);
 

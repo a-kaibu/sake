@@ -21,6 +21,8 @@ pub struct Ends {
     pub join: u32,
     /// 尖りの限り。1 より小さい数は 1 になる。
     pub miter: Real,
+    /// 太さを置く側 (`PenAlignment`)。0 は線を中心に、1 は内側。確かめないので、ほかの数もある。
+    pub mode: u32,
 }
 
 impl Default for Ends {
@@ -31,7 +33,7 @@ impl Default for Ends {
 
 impl Ends {
     /// 作ったペンの端と継ぎ目。
-    pub const INITIAL: Ends = Ends { start: 0, finish: 0, dash: 0, join: 0, miter: MITER };
+    pub const INITIAL: Ends = Ends { start: 0, finish: 0, dash: 0, join: 0, miter: MITER, mode: 0 };
 
     /// 破線の端の形を `cap` にする。丸と三角のほかは平らになる。
     ///
@@ -52,10 +54,10 @@ impl Ends {
     /// この端と継ぎ目の線を描けるか。一画素の線 (`thin`) は、太さの外へ伸びない形と継ぎ目なら何でも同じ画素になる。
     ///
     /// # 契約
-    /// - 後: 初めの値か、一画素の線で形と継ぎ目が 4 より小さければ真 @proptest(sake_gdiplus_rules::pen::tests::the_ends_keep_what_is_set)
+    /// - 後: 中心に置くペンで、初めの値か、一画素の線で形と継ぎ目が 4 より小さければ真 @proptest(sake_gdiplus_rules::pen::tests::the_ends_keep_what_is_set)
     #[must_use]
     pub const fn drawable(&self, thin: bool) -> bool {
         let plain = self.start == 0 && self.finish == 0 && self.join == 0 && self.miter.equals(MITER);
-        plain || thin && self.start < SHAPES && self.finish < SHAPES && self.join < SHAPES
+        self.mode == 0 && (plain || thin && self.start < SHAPES && self.finish < SHAPES && self.join < SHAPES)
     }
 }

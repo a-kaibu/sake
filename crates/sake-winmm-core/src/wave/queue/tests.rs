@@ -124,7 +124,7 @@ proptest! {
                     }
                     let returned = device.reset();
                     let expected: Vec<u32> = std::mem::take(&mut queue).into_iter().map(|(header, _)| header).collect();
-                    prop_assert_eq!(returned, expected);
+                    prop_assert_eq!(returned.as_slice(), expected.as_slice());
                     prop_assert_eq!(device.position(now), 0);
                     written = 0;
                     last = 0;
