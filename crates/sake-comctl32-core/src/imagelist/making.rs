@@ -23,7 +23,7 @@ use crate::cases::Comctl32Case;
 use crate::imagelist::ink::{Bitmap, Cmd, Request, Script, Shape, Strips, Target, Told};
 use crate::imagelist::{List, Lists};
 use crate::layout::{Adding, Capacity, Cut, Images, capacities, expanse, frame, room};
-use crate::pixels::{CLR_NONE, Key, colour_bits, under};
+use crate::pixels::{CLR_NONE, Key, colour_bits, stored_flags, under};
 
 mod editing;
 mod next;
@@ -66,15 +66,6 @@ pub const fn shape_of(flags: u32) -> Option<(Grain, bool)> {
         _ => return None,
     };
     Some((grain, flags & ILC_MASK != 0))
-}
-
-/// 作った並びが覚える印 `flags`。色の形を指さない印は 4 ビット (ILC_COLOR4) になる (Windows 実機 guest/imagewrite.golden)。
-///
-/// # 契約
-/// - 後: 色の形が 0 なら 4 を足し、他はそのまま @test(sake::guests imagewrite::the_default_host_matches_windows)
-#[must_use]
-pub const fn stored_flags(flags: u32) -> u32 {
-    if colour_bits(flags) == 0 { flags | 4 } else { flags }
 }
 
 /// 形 `grain` で画像 `cells` 枚の枠のある色の帯と、`masked` ならマスクの帯を作る手順。

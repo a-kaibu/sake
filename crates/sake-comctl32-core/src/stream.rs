@@ -92,6 +92,21 @@ pub enum Kind {
     Section,
 }
 
+impl Kind {
+    /// 読んだ並びを `ImageList_Write` が書くときの ILC_* の印。
+    ///
+    /// # 契約
+    /// - 後: 装置の形は 0x10FF、マスクのある DIB セクションは 0x1021、マスクの無いものは 0x20 @test(sake-comctl32-core::stream tests::read_lists_write_their_flags)
+    #[must_use]
+    pub const fn written_flags(self) -> u32 {
+        match self {
+            Self::Device => 0x10FF,
+            Self::SectionMasked => 0x1021,
+            Self::Section => 0x0020,
+        }
+    }
+}
+
 /// 帯。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Strip {

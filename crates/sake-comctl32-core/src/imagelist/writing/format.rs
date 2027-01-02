@@ -3,6 +3,7 @@
 use sake_num::{Absent, OrAbsent};
 
 use crate::imagelist::List;
+use crate::imagelist::making::SPARE;
 
 /// 重ねの番号のうち、見出しに書く数。
 const SAVED_OVERLAYS: u32 = 4;
@@ -26,7 +27,8 @@ pub fn head(list: &List, flags: u32) -> [u8; 28] {
     let fields = [
         OPENING.as_slice(),
         &half(list.count),
-        &half(list.capacity),
+        // 見出しの持てる数は、混ぜる画像の枠を含む。
+        &half(list.capacity.saturating_add(SPARE)),
         &half(list.grow),
         &half(width),
         &half(height),
@@ -85,7 +87,7 @@ pub fn dib(Dib { size: (width, height), depth, palette, pixels }: Dib) -> [Vec<u
         bits.resize(end, 0);
     }
     let offset = FILE_LEN.saturating_add(INFO_LEN).saturating_add(sake_num::len32(palette.len()).absent(Absent::OutOfRange, u32::MAX)).to_le_bytes();
-    let file = [[b'B', b'M'].as_slice(), &offset, &[0; 4], &offset].concat();
+    let file = [b"BM".as_slice(), &offset, &[0; 4], &offset].concat();
     let sizes = [INFO_LEN, width, height].map(u32::to_le_bytes).concat();
     let planes = [half(1), half(depth)].concat();
     let image = [0, sake_num::len32(bits.len()).absent(Absent::OutOfRange, u32::MAX), 0, 0, 0, 0].map(u32::to_le_bytes).concat();

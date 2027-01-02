@@ -289,6 +289,6 @@ fn advance(state: &mut Reader<'_>, mut reading: Box<Reading>, indexed: bool) -> 
         Kind::SectionMasked | Kind::Section => Grain::Section(Depth::Rgb32),
     };
     let Capacity { initial: capacity, grow } = read_capacities(Capacity { initial: head.capacity, grow: head.grow });
-    let list = List { flags: None, size: head.size, count: head.count, capacity, grow, grain, background: head.background, image, mask: reading.mask, untouched: false, overlays: BTreeMap::new(), blend: None };
+    let list = List { flags: Some(head.kind.written_flags()), size: head.size, count: head.count, capacity, grow, grain, background: head.background, image, mask: reading.mask, untouched: false, overlays: BTreeMap::new(), blend: None };
     Ok(Step::Ask(Request::Insert(list), Next::Inserted))
 }

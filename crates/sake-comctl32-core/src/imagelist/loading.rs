@@ -169,6 +169,15 @@ fn drop_bitmap(bitmap: u32, answered: Answered) -> Step<Loader, Stage> {
     Step::Ask(Loader::Ink(script.run("ImageList_LoadImage")), Stage::Done(answered))
 }
 
+/// 資源から作った並びが覚える ILC_* の印: 帯の画素のビット数 (DIB セクションのままでなければ 4) と、マスクがあれば ILC_MASK。
+fn loaded_flags(section: Option<Held>, masked: bool) -> u32 {
+    let bits = match section.map(Held::grain) {
+        Some(Grain::Section(depth)) => u32::from(depth.bits()),
+        Some(Grain::Screen | Grain::Mono) | None => 4,
+    };
+    bits | u32::from(masked)
+}
+
 /// LoadImage の後の帯を作る手順。
 fn striped(wanted: Wanted, bitmap: u32, shape: Shape) -> Result<Step<Loader, Stage>, Halt> {
     let (width, height) = shape.size;
@@ -183,7 +192,7 @@ fn striped(wanted: Wanted, bitmap: u32, shape: Shape) -> Result<Step<Loader, Sta
     let masked = wanted.color != CLR_NONE;
     let mut script = Script::default();
     strips(&mut script, grain, masked, size, capacity.saturating_add(SPARE));
-    let list = List { flags: None, size, count: 0, capacity, grow, grain, background: CLR_NONE, image: Hgdi(0), mask: masked.then_some(Hgdi(0)), untouched: true, overlays: BTreeMap::new(), blend: None };
+    let list = List { flags: Some(loaded_flags(wanted.section, masked)), size, count: 0, capacity, grow, grain, background: CLR_NONE, image: Hgdi(0), mask: masked.then_some(Hgdi(0)), untouched: true, overlays: BTreeMap::new(), blend: None };
     Ok(Step::Ask(Loader::Ink(script.run("ImageList_LoadImage")), Stage::Striped(wanted, bitmap, Box::new(list))))
 }
 

@@ -2,9 +2,10 @@
 //!
 //! 日本語版の Windows 実機 (comctl32 5.82、guest/imagewrite.golden) で測った決まり:
 //! - IStream の Write を、書いた数の出力先を NULL にして順に呼ぶ: 見出し 28、色の帯の BITMAPFILEHEADER 14、BITMAPINFOHEADER と色表、
-//!   画素、マスクがあればマスクの帯の同じ三つ。帯は下の行からの無圧縮の DIB で、持てる数を 4 枚ずつ並べた高さ (混ぜる画像の枠は含まない)。
+//!   画素、マスクがあればマスクの帯の同じ三つ。帯は下の行からの無圧縮の DIB で、持てる数と混ぜる画像の枠を 4 枚ずつ並べた高さ。
 //! - 見出しの Write の失敗は見ない。他の Write が失敗 (負の HRESULT) を返せばそこで FALSE。書いた数は確かめない。最後のエラーは変えない。
 //! - 装置のビットマップの色の帯は 32 ビットで書く。
+//! - 見出しの印に 0x1000 のある並び (流れから読んだ、マスクのある並び) は、終わりに 0 の 22 バイトも書く。
 
 use sake_gdi32_core::dc::Hgdi;
 use sake_gdi32_core::strip::Grain;
@@ -19,6 +20,8 @@ use super::{FALSE, List, Lists, TRUE};
 use crate::cases::Comctl32Case;
 use crate::imagelist::reading::broken;
 use crate::layout::expanse;
+use crate::imagelist::making::SPARE;
+use crate::stream::TAIL_LEN;
 
 mod format;
 #[cfg(test)]
@@ -28,6 +31,8 @@ pub use format::{Dib, dib, head};
 
 /// IStream の表の中の Write の番号。
 const WRITE: u32 = 4;
+/// この印のある並びは、終わりの 22 バイトも書く。
+const TAILED: u32 = 0x1000;
 
 /// 途中の続き。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -55,6 +60,8 @@ pub struct Writing {
     pub depth: u32,
     /// まだ画素を尋ねていないマスクの帯。
     pub mask: Option<Hgdi>,
+    /// 終わりの 22 バイトを書くか。
+    pub tailed: bool,
 }
 
 /// 外への頼み。
@@ -94,9 +101,9 @@ impl Ask for Request {
 }
 
 /// 帯の画素のビット数。
-const fn depth_of(grain: Grain) -> u32 {
+fn depth_of(grain: Grain) -> u32 {
     match grain {
-        Grain::Section(depth) => depth.bits() as u32,
+        Grain::Section(depth) => u32::from(depth.bits()),
         Grain::Screen => 32,
         Grain::Mono => 1,
     }
@@ -114,10 +121,10 @@ fn write_next(guest: &mut Guest<'_>, mut writing: Writing) -> Result<Step<Reques
 /// 書き始め: 色の帯の画素を尋ねる。
 fn begin(list: &List, stream: Va) -> Result<Step<Request, Next>, Halt> {
     let flags = list.flags.ok_or(Halt::Refused(Comctl32Case::ListWrite.into()))?;
-    let (width, height) = expanse(list.size.into(), list.capacity);
+    let (width, height) = expanse(list.size.into(), list.capacity.saturating_add(SPARE));
     let depth = depth_of(list.grain);
     let parts = vec![head(list, flags).to_vec()];
-    let writing = Writing { stream: stream.get(), parts, heading: true, size: (width, height), depth, mask: list.mask };
+    let writing = Writing { stream: stream.get(), parts, heading: true, size: (width, height), depth, mask: list.mask, tailed: flags & TAILED != 0 };
     Ok(Step::Ask(Request::Strip { bitmap: list.image, size: (width, height) }, Next::Colored(writing)))
 }
 
@@ -126,6 +133,15 @@ fn gathered(writing: &mut Writing, depth: u32, read: Read) {
     let palette = if depth == 1 { vec![0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0] } else { read.palette };
     let pixels: Vec<u32> = read.pixels.into_iter().flatten().collect();
     writing.parts.extend(dib(Dib { size: writing.size, depth, palette, pixels }));
+}
+
+/// 読み終えた部分を書き始める。
+fn written(guest: &mut Guest<'_>, mut writing: Writing) -> Result<Step<Request, Next>, Halt> {
+    if writing.tailed {
+        writing.parts.push(vec![0; sake_num::host_len(TAIL_LEN)]);
+    }
+    writing.parts.reverse();
+    write_next(guest, writing)
 }
 
 /// `ImageList_Write(並び, IStream)`。
@@ -155,13 +171,11 @@ impl Operation for Write {
                 if let Some(mask) = writing.mask {
                     return Ok(Step::Ask(Request::Strip { bitmap: mask, size: writing.size }, Next::Masked(writing)));
                 }
-                writing.parts.reverse();
-                write_next(&mut state.guest, writing)
+                written(&mut state.guest, writing)
             }
             (Next::Masked(mut writing), Told::Strip(read)) => {
                 gathered(&mut writing, 1, read);
-                writing.parts.reverse();
-                write_next(&mut state.guest, writing)
+                written(&mut state.guest, writing)
             }
             (Next::Wrote(mut writing), Told::Returned(returned)) => {
                 if !writing.heading && returned.value.cast_signed() < 0 {

@@ -64,6 +64,15 @@ proptest! {
         prop_assert_eq!(read == Opening::Unmeasured, capacity == 0 || width == 0 || height == 0);
     }
 
+    /// 読んだ並びの書く印は、読むときの印の下の 8 ビットと同じ色とマスクを指す。
+    #[test]
+    fn read_lists_write_their_flags(at in 0..3_usize) {
+        let kind = [Kind::Device, Kind::SectionMasked, Kind::Section][at];
+        let flags = kind.written_flags();
+        prop_assert_eq!(flags & 1 == 1, kind != Kind::Section);
+        prop_assert_eq!(flags & 0xFE == 0xFE, kind == Kind::Device);
+    }
+
     #[test]
     fn a_row_is_the_share_of_one_line(row in 0u32..10_000, rows in 0u32..10_000) {
         let len = row.saturating_mul(rows);

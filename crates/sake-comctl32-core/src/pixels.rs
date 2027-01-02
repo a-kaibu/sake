@@ -77,6 +77,15 @@ pub const fn colour_bits(flags: u32) -> u32 {
     flags & 0xFE
 }
 
+/// 作った並びが覚える印 `flags`。色の形を指さない印は 4 ビット (ILC_COLOR4) になる (Windows 実機 guest/imagewrite.golden)。
+///
+/// # 契約
+/// - 後: 色の形が 0 なら 4 を足し、他はそのまま @test(sake::guests imagewrite::the_default_host_matches_windows)
+#[must_use]
+pub const fn stored_flags(flags: u32) -> u32 {
+    if colour_bits(flags) == 0 { flags | 4 } else { flags }
+}
+
 /// ImageList_AddMasked の、左上の画素の色を透かす指定。
 pub const CLR_DEFAULT: u32 = 0xFF00_0000;
 
