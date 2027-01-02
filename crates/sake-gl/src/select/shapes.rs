@@ -5,7 +5,7 @@ use crate::names::Primitive;
 use crate::shape::camera::Vertex;
 use crate::shape::corner::{Corner, Corners, cut, within_planes, within_view};
 use crate::shape::grid::Window;
-use crate::shape::pieces::{Piece, pieces};
+use crate::shape::pieces::{Pieces, Run, pieces};
 use crate::shape::polygon::shown;
 use crate::state::Groups;
 
@@ -13,26 +13,64 @@ use crate::state::Groups;
 ///
 /// # 契約
 /// - 後: 点は見える範囲の中の点、線は切って残る両端、多角形は描かない面でなければ切って残る角の奥行き @test(shapes_hit_where_they_remain)
-pub(crate) fn hits(groups: &Groups, primitive: Primitive, vertices: &[Vertex], mut hit: impl FnMut(u32)) {
-    let window = Window::new(&groups.viewport, 0);
-    let mut at = |corner: &Corner| {
-        let [_, _, z] = Window::divide(corner.clip);
-        hit(super::recorded(window.depth(z)));
-    };
-    let culling = groups.enables.has(Cap::CullFace);
-    let area = |corners: Corners, at: &mut dyn FnMut(&Corner)| {
-        if shown(&groups.polygon, culling, &corners).is_some() {
-            cut(&corners).corners.iter().for_each(at);
+pub(crate) fn hits(groups: &Groups, primitive: Primitive, vertices: &[Vertex], hit: impl FnMut(u32)) {
+    let mut sought = Sought { groups, window: Window::new(&groups.viewport, 0), hit };
+    pieces(primitive, vertices, &mut sought);
+}
+
+/// 当たりを調べるもの。
+struct Sought<'a, F> {
+    groups: &'a Groups,
+    window: Window,
+    hit: F,
+}
+
+impl<F: FnMut(u32)> Sought<'_, F> {
+    /// 残った角 `corners` が当たる。
+    fn keep(&mut self, corners: &[Corner]) {
+        for corner in corners {
+            let [_, _, z] = Window::divide(corner.clip);
+            (self.hit)(super::recorded(self.window.depth(z)));
         }
-    };
-    pieces(primitive, vertices, |piece| match piece {
-        Piece::Point(vertex) => Some(&vertex.corner).filter(|corner| corner.seen()).into_iter().for_each(&mut at),
-        Piece::Line { ends, .. } => within_planes(ends.map(|vertex| vertex.corner)).and_then(within_view).iter().flatten().for_each(&mut at),
-        Piece::Triangle(corners) => area(corners.iter().map(|vertex| vertex.corner).collect(), &mut at),
-        Piece::Banded(corners) => area(corners.iter().map(|vertex| vertex.corner).collect(), &mut at),
-        Piece::Quad(corners) => area(corners.iter().map(|vertex| vertex.corner).collect(), &mut at),
-        Piece::Polygon(corners) => area(corners.iter().map(|vertex| vertex.corner).collect(), &mut at),
-    });
+    }
+
+    /// 多角形 `vertices` が当たる。描かない面は当たらない。
+    fn area(&mut self, vertices: &[Vertex]) {
+        let corners: Corners = vertices.iter().map(|vertex| vertex.corner).collect();
+        if shown(&self.groups.polygon, self.groups.enables.has(Cap::CullFace), &corners).is_some() {
+            self.keep(&cut(&corners).corners);
+        }
+    }
+}
+
+impl<F: FnMut(u32)> Pieces for Sought<'_, F> {
+    fn on_point(&mut self, vertex: &Vertex) {
+        if vertex.corner.seen() {
+            self.keep(&[vertex.corner]);
+        }
+    }
+
+    fn on_line(&mut self, ends: [Corner; 2], _: Run) {
+        if let Some(ends) = within_planes(ends).and_then(within_view) {
+            self.keep(&ends);
+        }
+    }
+
+    fn on_triangle(&mut self, corners: &[Vertex; 3]) {
+        self.area(corners);
+    }
+
+    fn on_banded(&mut self, corners: &[Vertex; 4]) {
+        self.area(corners);
+    }
+
+    fn on_quad(&mut self, corners: &[Vertex; 4]) {
+        self.area(corners);
+    }
+
+    fn on_polygon(&mut self, corners: &[Vertex]) {
+        self.area(corners);
+    }
 }
 
 #[cfg(test)]

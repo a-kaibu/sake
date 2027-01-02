@@ -176,12 +176,18 @@ impl Job {
 
     /// 選択の間に扱わない仕事を止める。当たりを測っていないもの。
     fn selectable(&self, program: u32) -> Result<(), Refusal> {
-        let case = match self {
-            Job::Accum(..) | Job::Blit(_) => GlCase::SelectedImage,
-            Job::Rectangle(_) | Job::Shape(..) if program != 0 => GlCase::SelectedProgram,
-            Job::Raster(_) | Job::Rectangle(_) | Job::Shape(..) | Job::Clear(_) | Job::Copy { .. } | Job::Pixels(..) | Job::Bits(..) | Job::Read(_) | Job::Whole(..) | Job::Part(..) => return Ok(()),
+        let (unmeasured, shape) = match self {
+            Job::Accum(..) | Job::Blit(_) => (true, false),
+            Job::Rectangle(_) | Job::Shape(..) => (false, true),
+            Job::Raster(_) | Job::Clear(_) | Job::Copy { .. } | Job::Pixels(..) | Job::Bits(..) | Job::Read(_) | Job::Whole(..) | Job::Part(..) => (false, false),
         };
-        Err(refusal(self.api(), Halt::Refused(case.into())))
+        if unmeasured {
+            return Err(refusal(self.api(), Halt::Refused(GlCase::SelectedImage.into())));
+        }
+        if shape && program != 0 {
+            return Err(refusal(self.api(), Halt::Refused(GlCase::SelectedProgram.into())));
+        }
+        Ok(())
     }
 
     /// 面に触れる関数の名前。

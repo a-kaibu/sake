@@ -2,80 +2,113 @@
 
 use crate::names::Primitive;
 use crate::shape::camera::Vertex;
+use crate::shape::corner::Corner;
 
-/// 分けた一つ。
-#[derive(Debug)]
-pub(crate) enum Piece<'a> {
+/// 線が、前の線につながるか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Run {
+    /// 前の線と離れた一本 (GL_LINES)。
+    Apart,
+    /// つながった線の初めの一本。
+    First,
+    /// 前の線の続き。
+    Next,
+}
+
+/// 分けた形を受け取るもの。
+pub(crate) trait Pieces {
     /// 点。
-    Point(&'a Vertex),
+    fn on_point(&mut self, vertex: &Vertex);
     /// 線。
-    Line {
-        /// 両端。
-        ends: [&'a Vertex; 2],
-        /// 破線を始めから数えるか。
-        fresh: bool,
-        /// 前の線と離れているか (GL_LINES の一本)。
-        apart: bool,
-    },
+    fn on_line(&mut self, ends: [Corner; 2], run: Run);
     /// 三角形。
-    Triangle([&'a Vertex; 3]),
+    fn on_triangle(&mut self, corners: &[Vertex; 3]);
     /// 四角形の帯の一つ。
-    Banded([&'a Vertex; 4]),
+    fn on_banded(&mut self, corners: &[Vertex; 4]);
     /// 四角形 (GL_QUADS) の一つ。
-    Quad(&'a [Vertex; 4]),
+    fn on_quad(&mut self, corners: &[Vertex; 4]);
     /// 多角形 (GL_POLYGON)。
-    Polygon(&'a [Vertex]),
+    fn on_polygon(&mut self, corners: &[Vertex]);
 }
 
 /// 形 `primitive` の頂点 `vertices` を分けて、順に `take` へ渡す。
 ///
 /// # 契約
 /// - 後: 仕様の並びの順。足りない頂点の形は無い @test(pieces_join_the_vertices) @test(sake-gl shape::tests::shapes_join_their_vertices)
-pub(crate) fn pieces<'a>(primitive: Primitive, vertices: &'a [Vertex], mut take: impl FnMut(Piece<'a>)) {
-    let line = |ends: [&'a Vertex; 2], fresh: bool| Piece::Line { ends, fresh, apart: false };
+pub(crate) fn pieces(primitive: Primitive, vertices: &[Vertex], take: &mut impl Pieces) {
     match primitive {
-        Primitive::Points => vertices.iter().for_each(|vertex| take(Piece::Point(vertex))),
-        Primitive::Lines => {
-            for [from, to] in vertices.as_chunks::<2>().0 {
-                take(Piece::Line { ends: [from, to], fresh: true, apart: true });
+        Primitive::Points => {
+            for vertex in vertices {
+                take.on_point(vertex);
             }
         }
-        Primitive::LineStrip => {
-            for (at, (from, to)) in vertices.iter().zip(vertices.iter().skip(1)).enumerate() {
-                take(line([from, to], at == 0));
+        Primitive::Lines | Primitive::LineStrip | Primitive::LineLoop => lines(primitive, vertices, take),
+        Primitive::Triangles | Primitive::TriangleStrip | Primitive::TriangleFan => triangles(primitive, vertices, take),
+        Primitive::Quads => {
+            for corners in vertices.as_chunks::<4>().0 {
+                take.on_quad(corners);
             }
         }
-        Primitive::LineLoop if vertices.len() >= 2 => {
-            for (at, (from, to)) in vertices.iter().zip(vertices.iter().cycle().skip(1)).enumerate() {
-                take(line([from, to], at == 0));
-            }
-        }
-        Primitive::LineLoop => {}
-        Primitive::Triangles => vertices.as_chunks::<3>().0.iter().for_each(|corners| take(Piece::Triangle(corners.each_ref()))),
-        Primitive::TriangleStrip => {
-            for (corners, turned) in vertices.array_windows::<3>().zip([false, true].into_iter().cycle()) {
-                let [a, b, c] = corners.each_ref();
-                take(Piece::Triangle(if turned { [b, a, c] } else { [a, b, c] }));
-            }
-        }
-        Primitive::TriangleFan => {
-            if let Some((first, rest)) = vertices.split_first() {
-                for [b, c] in rest.array_windows::<2>() {
-                    take(Piece::Triangle([first, b, c]));
-                }
-            }
-        }
-        Primitive::Quads => vertices.as_chunks::<4>().0.iter().for_each(|corners| take(Piece::Quad(corners))),
-        Primitive::QuadStrip => {
-            for [a, b, c, d] in vertices.array_windows::<4>().step_by(2) {
-                take(Piece::Banded([a, b, d, c]));
-            }
-        }
+        Primitive::QuadStrip => banded(vertices, take),
         Primitive::Polygon => {
             if vertices.len() >= 3 {
-                take(Piece::Polygon(vertices));
+                take.on_polygon(vertices);
             }
         }
+    }
+}
+
+/// 線の形 (GL_LINES・GL_LINE_STRIP・GL_LINE_LOOP)。
+fn lines(primitive: Primitive, vertices: &[Vertex], take: &mut impl Pieces) {
+    if primitive == Primitive::Lines {
+        for [from, to] in vertices.as_chunks::<2>().0 {
+            take.on_line([from.corner, to.corner], Run::Apart);
+        }
+        return;
+    }
+    let mut run = Run::First;
+    for [from, to] in vertices.array_windows::<2>() {
+        take.on_line([from.corner, to.corner], run);
+        run = Run::Next;
+    }
+    // GL_LINE_LOOP は終わりから初めへの線を足す。
+    if primitive == Primitive::LineLoop
+        && vertices.len() >= 2
+        && let (Some(last), Some(first)) = (vertices.last(), vertices.first())
+    {
+        take.on_line([last.corner, first.corner], run);
+    }
+}
+
+/// 三角形の形 (GL_TRIANGLES・GL_TRIANGLE_STRIP・GL_TRIANGLE_FAN)。
+fn triangles(primitive: Primitive, vertices: &[Vertex], take: &mut impl Pieces) {
+    if primitive == Primitive::Triangles {
+        for corners in vertices.as_chunks::<3>().0 {
+            take.on_triangle(corners);
+        }
+    } else if primitive == Primitive::TriangleStrip {
+        let mut turned = false;
+        for [a, b, c] in vertices.array_windows::<3>() {
+            // 帯の奇数番の三角形は、初めの二つを入れ替えて回る向きを揃える。
+            let (first, second) = if turned { (b, a) } else { (a, b) };
+            take.on_triangle(&[*first, *second, *c]);
+            turned = !turned;
+        }
+    } else if let Some((first, rest)) = vertices.split_first() {
+        for [b, c] in rest.array_windows::<2>() {
+            take.on_triangle(&[*first, *b, *c]);
+        }
+    }
+}
+
+/// 四角形の帯。四角形は二つの頂点ごとに始まる。
+fn banded(vertices: &[Vertex], take: &mut impl Pieces) {
+    let mut starts = true;
+    for [a, b, c, d] in vertices.array_windows::<4>() {
+        if starts {
+            take.on_banded(&[*a, *b, *d, *c]);
+        }
+        starts = !starts;
     }
 }
 
@@ -83,7 +116,7 @@ pub(crate) fn pieces<'a>(primitive: Primitive, vertices: &'a [Vertex], mut take:
 mod tests {
     use proptest::prelude::*;
 
-    use super::{Piece, pieces};
+    use super::{Pieces, Run, pieces};
     use crate::names::Primitive;
     use crate::shape::camera::Vertex;
     use crate::shape::corner::{Corner, PLANES};
@@ -96,6 +129,36 @@ mod tests {
         (0..count).map(vertex).collect()
     }
 
+    /// 三角形・線・点に分けたときの数。
+    #[derive(Default)]
+    struct Counts(usize);
+
+    impl Pieces for Counts {
+        fn on_point(&mut self, _: &Vertex) {
+            self.0 = self.0.saturating_add(1);
+        }
+
+        fn on_line(&mut self, _: [Corner; 2], _: Run) {
+            self.0 = self.0.saturating_add(1);
+        }
+
+        fn on_triangle(&mut self, _: &[Vertex; 3]) {
+            self.0 = self.0.saturating_add(1);
+        }
+
+        fn on_banded(&mut self, _: &[Vertex; 4]) {
+            self.0 = self.0.saturating_add(2);
+        }
+
+        fn on_quad(&mut self, _: &[Vertex; 4]) {
+            self.0 = self.0.saturating_add(2);
+        }
+
+        fn on_polygon(&mut self, corners: &[Vertex]) {
+            self.0 = self.0.saturating_add(corners.len().saturating_sub(2));
+        }
+    }
+
     proptest! {
         /// 分けた数は、三角形に分ける別の道 ([`parts`]) の数と合う。
         #[test]
@@ -103,14 +166,10 @@ mod tests {
             use Primitive as P;
             for primitive in [P::Points, P::Lines, P::LineStrip, P::LineLoop, P::Triangles, P::TriangleStrip, P::TriangleFan, P::Quads, P::QuadStrip, P::Polygon] {
                 let vertices = numbered(count);
-                let (mut halves, mut wholes) = (0usize, 0usize);
-                pieces(primitive, &vertices, |piece| match piece {
-                    Piece::Point(_) | Piece::Line { .. } | Piece::Triangle(_) => wholes = wholes.saturating_add(1),
-                    Piece::Banded(_) | Piece::Quad(_) => halves = halves.saturating_add(2),
-                    Piece::Polygon(corners) => halves = halves.saturating_add(corners.len().saturating_sub(2)),
-                });
+                let mut counts = Counts::default();
+                pieces(primitive, &vertices, &mut counts);
                 let counted = parts(primitive, vertices.len()).into_iter().filter(|part| matches!(part, Part::Point(_) | Part::Line { .. } | Part::Triangle { .. })).count();
-                prop_assert_eq!(halves.saturating_add(wholes), counted);
+                prop_assert_eq!(counts.0, counted);
             }
         }
     }

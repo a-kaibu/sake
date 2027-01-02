@@ -12,7 +12,7 @@ use crate::frame::pen::{Distance, Fragment, Pen, Rounding, Figure};
 use crate::frame::{Bounds, Frame, indexed};
 use crate::names::{Primitive, Shade};
 use crate::shape::loom::Sheeted;
-use crate::shape::pieces::{Piece, pieces};
+use crate::shape::pieces::{Pieces, Run, pieces};
 use crate::shape::camera::Vertex;
 use crate::shape::corner::Corner;
 use crate::shape::dot::{Disc, Square};
@@ -147,28 +147,7 @@ impl<'a> Painter<'a> {
         if self.split_as_the_driver_does(primitive, vertices) {
             return;
         }
-        pieces(primitive, vertices, |piece| self.piece(piece));
-    }
-
-    /// 分けた一つを描く。
-    ///
-    /// # 契約
-    /// - 後: 点は見えるものだけ、多角形は平らな色を決める頂点の色 @test(sake-gl shape::tests::shapes_join_their_vertices)
-    fn piece(&mut self, piece: Piece<'_>) {
-        match piece {
-            Piece::Point(vertex) if vertex.corner.seen() => self.point(&Corner { color: self.fogged(&vertex.corner), ..vertex.corner }, 0.0),
-            Piece::Point(_) => {}
-            Piece::Line { ends, fresh, apart } => {
-                if apart {
-                    self.counted = 0;
-                }
-                self.segment(ends.map(|vertex| vertex.corner), fresh, 0.0);
-            }
-            Piece::Triangle(corners) => self.polygon(&corners.map(|vertex| *vertex), 2),
-            Piece::Banded(corners) => self.polygon(&corners.map(|vertex| *vertex), 2),
-            Piece::Quad(corners) => self.quad(corners),
-            Piece::Polygon(corners) => self.polygon(corners, 0),
-        }
+        pieces(primitive, vertices, self);
     }
 
     /// ドライバーのある機械の、塗る四角形と多角形。互換パックは三角形に分けて塗る ([`parts`])。分けたら真。
@@ -263,5 +242,37 @@ impl<'a> Painter<'a> {
                 self.pen.put_on(&Fragment { x, y, color: corner.color, distance, rounding, figure: Figure::Point }, Some(&worn));
             }
         }
+    }
+}
+
+/// 点は見えるものだけ、多角形は平らな色を決める頂点の色で描く。
+impl Pieces for Painter<'_> {
+    fn on_point(&mut self, vertex: &Vertex) {
+        if vertex.corner.seen() {
+            self.point(&Corner { color: self.fogged(&vertex.corner), ..vertex.corner }, 0.0);
+        }
+    }
+
+    fn on_line(&mut self, ends: [Corner; 2], run: Run) {
+        if run == Run::Apart {
+            self.counted = 0;
+        }
+        self.segment(ends, run != Run::Next, 0.0);
+    }
+
+    fn on_triangle(&mut self, corners: &[Vertex; 3]) {
+        self.polygon(corners, 2);
+    }
+
+    fn on_banded(&mut self, corners: &[Vertex; 4]) {
+        self.polygon(corners, 2);
+    }
+
+    fn on_quad(&mut self, corners: &[Vertex; 4]) {
+        self.quad(corners);
+    }
+
+    fn on_polygon(&mut self, corners: &[Vertex]) {
+        self.polygon(corners, 0);
     }
 }
