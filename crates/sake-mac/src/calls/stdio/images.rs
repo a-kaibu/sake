@@ -5,7 +5,8 @@
 use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_mac_core::accounts::{self, Lookup, Room};
+use sake_mac_core::groups;
+use sake_mac_core::accounts::{self, Lookup, Room, Runner};
 use sake_mac_core::identity;
 use sake_process::input::Input;
 
@@ -52,6 +53,36 @@ impl Image {
     }
 }
 
+/// 名前か番号の引き当ての結果。
+enum Found {
+    /// 構造体と、それの指す文字列。
+    Written { record: Vec<u8>, strings: Vec<u8> },
+    /// 入れ物が小さい。
+    Small,
+    /// 居ない。
+    Missing,
+}
+
+impl Found {
+    /// 番号か名前で引いた利用者を `room` に置く形にする。
+    fn account(found: Option<accounts::Account>, room: Room) -> Self {
+        let Some(account) = found else { return Self::Missing };
+        match accounts::written(&account, room) {
+            Some(done) => Self::Written { record: done.entry, strings: done.strings },
+            None => Self::Small,
+        }
+    }
+
+    /// 名前で引いたグループを `room` に置く形にする。
+    fn group(found: Option<groups::Group>, room: Room) -> Self {
+        let Some(group) = found else { return Self::Missing };
+        match groups::written(&group, room) {
+            Some(done) => Self::Written { record: done.entry, strings: done.strings },
+            None => Self::Small,
+        }
+    }
+}
+
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
     /// `_dyld_get_image_name(index)`。
     pub(super) fn image_name(&mut self, index: u64) -> Result<u64, Stop> {
@@ -91,22 +122,45 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     /// `getpwuid_r(uid, pwd, buffer, size, result)`: 利用者が居なければ `result` に 0 を置いて 0 を返し、入れ物が
     /// 小さければ ERANGE を返す。
-    pub(super) fn password_entry(&mut self, uid: u64, (entry, buffer): (u64, u64), (size, result): (u64, u64)) -> Result<u64, Stop> {
+    pub(super) fn password_entry(&mut self, uid: u64, into: (u64, u64), room: (u64, u64)) -> Result<u64, Stop> {
         let identity = self.files.identity();
         let found = accounts::account(Lookup { asked: sake_num::Clamped::clamped(uid & 0xFFFF_FFFF), user: identity.user, group: identity.group });
-        let written = found.map(|account| accounts::written(&account, Room { at: buffer, size }));
-        match written {
-            Some(Some(done)) => {
-                self.store(buffer, &done.strings)?;
-                self.store(entry, &done.entry)?;
+        self.account_answered(found, into, room)
+    }
+
+    /// `getpwnam_r(name, pwd, buffer, size, result)`。
+    pub(super) fn password_named(&mut self, name: u64, into: (u64, u64), room: (u64, u64)) -> Result<u64, Stop> {
+        let identity = self.files.identity();
+        let name = self.text(name)?;
+        let found = accounts::named(&name, Runner { user: identity.user, group: identity.group });
+        self.account_answered(found, into, room)
+    }
+
+    /// 引き当てた利用者を `struct passwd` にして書く。
+    fn account_answered(&mut self, found: Option<accounts::Account>, (entry, buffer): (u64, u64), (size, result): (u64, u64)) -> Result<u64, Stop> {
+        self.answered(Found::account(found, Room { at: buffer, size }), (entry, buffer), result)
+    }
+
+    /// `getgrnam_r(name, grp, buffer, size, result)`。
+    pub(super) fn group_named(&mut self, name: u64, (entry, buffer): (u64, u64), (size, result): (u64, u64)) -> Result<u64, Stop> {
+        let name = self.text(name)?;
+        self.answered(Found::group(groups::group(&name), Room { at: buffer, size }), (entry, buffer), result)
+    }
+
+    /// 引き当ての答えを書く。居なければ `None`、入れ物が小さければ `Some(None)`、書くのは (構造体, 文字列)。
+    fn answered(&mut self, found: Found, (entry, buffer): (u64, u64), result: u64) -> Result<u64, Stop> {
+        match found {
+            Found::Written { record, strings } => {
+                self.store(buffer, &strings)?;
+                self.store(entry, &record)?;
                 self.store(result, &entry.to_le_bytes())?;
                 Ok(0)
             }
-            Some(None) => {
+            Found::Small => {
                 self.store(result, &0u64.to_le_bytes())?;
                 Ok(accounts::TOO_SMALL.into())
             }
-            None => {
+            Found::Missing => {
                 self.store(result, &0u64.to_le_bytes())?;
                 Ok(0)
             }

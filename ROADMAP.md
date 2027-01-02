@@ -11,9 +11,10 @@ cargo run -q -p sake-progress -- report . target/progress "$(date -u +%Y-%m-%dT%
 
 ## 数え方
 
-- 主な数は、実際のアプリが使う関数。許可された体験版と普通のアプリの一覧 (`docs/app-imports`、体験版は短い番号だけ) の関数のうち、
-  sake にあるもの。多くのアプリが使う関数ほど重い。まだ無いものは使うアプリの多い順に並ぶ。アプリを足すときは、展開した置き場を
-  `sake-progress imports . 置き場 docs/app-imports/名前.tsv` に読ませる (読むだけで動かさない)。GetProcAddress で引く名前は、
+- 主な数は、実際のアプリが使う関数のうち sake にあるもの。一覧は `docs/app-imports` で、動かすために直してきた体験版と普通のアプリ
+  (`fixed`、体験版は短い番号だけ) と、足した時に手を入れていなかったアプリ (`unseen`、公式の配布元から取りハッシュか署名を確かめた
+  32 ビット版) に分けて出す。多くのアプリが使う関数ほど重い。まだ無いものは使うアプリの多い順に並ぶ。アプリを足すときは、展開した置き場を
+  `sake-progress imports . 置き場 docs/app-imports/unseen/名前.tsv` に読ませる (読むだけで動かさない)。GetProcAddress で引く名前は、
   ファイルに書かれた大文字を含む名前から拾うので、呼ばない名前も混じることがある。
 - 次の数は、公開の説明がある関数 (`docs/documented-exports.tsv`、windows-sys の宣言)。CRT の DLL は含まない。
 - 参考: 実機の DLL が公開する名前の全て (`guest/exports*.golden`)。内部用の名前も入る。

@@ -1,102 +1,87 @@
 //! 前面のウィンドウの関数: SetForegroundWindow と GetForegroundWindow。
 
-#[cfg(kani)]
-mod proofs;
-
-use super::api::{OTHER_APP_WINDOW, own_window, take_activation};
-use super::{Focused, Place, Raise, activated_steps, SWP_ZORDER, SWP_ZORDER_CHANGED, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, activation_steps, deliver, deactivation_steps, OTHER_APP_THREAD};
+use super::api::{OTHER_APP_WINDOW, take_activation};
+use super::{Focused, Place, Raise as Moved, activated_steps, SWP_ZORDER, SWP_ZORDER_CHANGED, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, activation_steps, deliver, deactivation_steps, OTHER_APP_THREAD};
 use sake::end::End;
-use sake::win::Reply;
-use sake::win::api::{TRUE, unsupported};
-use crate::cases::User32Case;
+use sake::win::{Reply, state};
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use core::fmt::Debug;
+use kome::ThreadId;
+use sake_save::Save;
+use sake_user32_core::setforeground::{Activity, Bring, Fronting, HostFocus, PlainWindows, Raise, Rank};
+use sake::win::api::TRUE;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::defproc::{WM_ERASEBKGND, WM_NCPAINT};
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::{Hwnd, User};
 
-/// 呼んだスレッドのウィンドウを前面にする形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Bring {
-    /// もう活性で前面: 何も送らない。
-    Already,
-    /// 活性だが前面でない: 前面にする列だけ。
-    Foreground,
-    /// 別のウィンドウが活性: 活性化の列。
-    Activate,
-    /// 活性のウィンドウが無い: 前へ出して描いてから活性にする列。
-    Claim,
+/// SetForegroundWindow の借りる状態。
+pub(crate) fn fronting<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Fronting<'a> {
+    let (thread, user) = (ctx.thread(), ctx.dll());
+    let activation = &user.desktop.activation;
+    let activity = Activity {
+        focus: if activation.focused() { HostFocus::Held } else { HostFocus::Lost },
+        rank: if activation.behind() { Rank::Behind } else { Rank::Front },
+        active: activation.active(),
+    };
+    Fronting { windows: &user.windows, plain: user, thread, activity }
 }
 
-/// 見えるか `visible`、ホストのフォーカス `focused`、活性のウィンドウ `active` とそれが前面でないか `behind` から、`hwnd` を前面にする形。
-///
-/// # 契約
-/// - 拒む: 前面でない隠れたウィンドウ、他のアプリが前面、の順に見た最初の違い @kani(user_foreground_bring)
-/// - 後: `hwnd` が活性なら前面かどうかで [`Bring::Already`] か [`Bring::Foreground`]、他が活性なら [`Bring::Activate`]、活性のウィンドウが無ければ [`Bring::Claim`] @test(sake::translated guest::sdlwindow::the_translated_run_matches_windows) @kani(user_foreground_bring)
-const fn bring_case(visible: bool, focused: bool, behind: bool, active: Option<Hwnd>, hwnd: Hwnd) -> Result<Bring, User32Case> {
-    // もう前面なら、隠れていても何も送らない (guest/dlgstart.golden)。
-    let front = !behind && matches!(active, Some(active) if active.0 == hwnd.0);
-    if !visible && !front {
-        return Err(User32Case::HiddenWindow);
-    }
-    if !focused {
-        return Err(User32Case::ForegroundElsewhere);
-    }
-    match active {
-        None => Ok(Bring::Claim),
-        Some(active) if active.0 != hwnd.0 => Ok(Bring::Activate),
-        Some(_) if behind => Ok(Bring::Foreground),
-        Some(_) => Ok(Bring::Already),
+impl PlainWindows for User {
+    fn plainly_captioned(&self, hwnd: Hwnd) -> bool {
+        self.window(hwnd.0).is_some_and(|window| crate::place::fit::plainly_captioned(window, self.bars.has(hwnd)))
     }
 }
 
-/// # 契約
-/// - 拒む: 別のスレッドのウィンドウの [`crate::across::set_foreground`] の拒むもの、前面でない隠れたウィンドウ、他のアプリが前面のとき、活性のウィンドウが無くて題名の欄のある重なるウィンドウでないかメニューのあるときなら `End`
-/// - 後: もう前面なら (隠れていても) TRUE @test(sake::guests dlgstart::the_default_host_matches_windows)。活性のウィンドウが無ければ [`claim_steps`] の列を始めて TRUE、最後のエラーは 0 @test(sake::guests unitywin::the_default_host_matches_windows)。他は前の活性を外し、活性化の列を始めて TRUE を返す
-/// - 順序: 前の活性を外してから活性化の列を送る
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
-pub(crate) fn set_foreground_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    let at = ctx.at();
+impl Carry<User> for Raise {
+    /// # 契約
+    /// - 拒む: 別のスレッドのウィンドウの [`crate::across::set_foreground`] の拒むものなら `End`
+    /// - 後: 形の列を始めて TRUE。活性のウィンドウが無ければ [`claim_steps`] の列で最後のエラーは 0 @test(sake::guests unitywin::the_default_host_matches_windows)。他は前の活性を外し、活性化の列を始めて TRUE を返す
+    /// - 順序: 前の活性を外してから活性化の列を送る
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, _: Keep<N>) -> Result<Carried<(), N>, End> {
+        let thread = ctx.at().thread;
+        let reply = match self {
+            Raise::Desktop { active } => to_desktop(ctx, active)?,
+            Raise::Across { owner, hwnd } => crate::across::set_foreground(ctx, owner, hwnd)?,
+            Raise::Bring { hwnd, how } => bring(ctx, thread, hwnd, how)?,
+        };
+        Ok(Carried::Later(reply))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("SetForegroundWindow は頼みから戻らない"))
+    }
+}
+
+/// 呼んだスレッドのウィンドウ `hwnd` を `how` の形で前面にする。
+fn bring(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, how: Bring) -> Result<Reply, End> {
     const API: &str = "SetForegroundWindow";
-    if hwnd.0 == crate::desktop::DESKTOP {
-        return to_desktop(ctx);
-    }
-    let owner = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?.thread;
-    if owner != at.thread {
-        return crate::across::set_foreground(ctx, owner, hwnd);
-    }
-    let window = own_window(ctx, API, hwnd.0)?;
-    let handle = hwnd;
-    let activation = &ctx.dll().desktop.activation;
-    match bring_case(window.visible(), activation.focused(), activation.behind(), activation.active(), handle).map_err(|case| unsupported(API, case))? {
-        Bring::Foreground => return seq::run(ctx, at.thread, foreground_steps(ctx.dll(), handle), Done::Value(TRUE)),
-        Bring::Already => return Ok(Reply::Return(TRUE)),
+    match how {
+        Bring::Foreground => seq::run(ctx, thread, foreground_steps(ctx.dll(), hwnd), Done::Value(TRUE)),
+        Bring::Already => Err(state("もう前面のウィンドウは頼まれない")),
         Bring::Claim => {
-            if !crate::place::fit::plainly_captioned(window, ctx.dll().bars.has(handle)) {
-                return Err(unsupported(API, User32Case::NoActiveWindow));
-            }
-            take_activation(ctx, API, handle)?;
+            take_activation(ctx, API, hwnd)?;
             ctx.set_last_error(WinError::SUCCESS)?;
             // 次にメッセージを取り出すときに、最後のエラーが 0 になる (Windows 実機 guest/unitywin.golden の pump・unityswap.golden)。
             let (user, _, env) = ctx.parts();
-            deliver(user, env, handle, vec![Step::Succeed])?;
-            return seq::run(ctx, at.thread, claim_steps(handle), Done::Value(TRUE));
+            deliver(user, env, hwnd, vec![Step::Succeed])?;
+            seq::run(ctx, thread, claim_steps(hwnd), Done::Value(TRUE))
         }
-        Bring::Activate => {}
+        Bring::Activate => {
+            let previous = take_activation(ctx, API, hwnd)?;
+            let steps = activation_steps(ctx.dll(), hwnd, previous, Moved::Moved)?;
+            seq::run(ctx, thread, steps, Done::Value(TRUE))
+        }
     }
-    let previous = take_activation(ctx, API, handle)?;
-    let steps = activation_steps(ctx.dll(), handle, previous, Raise::Moved)?;
-    seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }
 
-/// デスクトップを前面にする。前面の活性のウィンドウは非活性になる (Windows 実機 guest/flashmore.golden の background)。
+/// デスクトップを前面にする。前面の活性のウィンドウ `active` は非活性になる (Windows 実機 guest/flashmore.golden の background)。
 ///
 /// # 契約
-/// - 後: 前面の活性のウィンドウがあれば活性を外して非活性化の知らせを送り TRUE。無ければ何も送らず TRUE @test(sake::guests flashmore::the_default_host_matches_windows)
-fn to_desktop(ctx: &mut Ctx<'_, '_, User>) -> Result<Reply, End> {
+/// - 後: 活性を外して非活性化の知らせを送り TRUE @test(sake::guests flashmore::the_default_host_matches_windows)
+fn to_desktop(ctx: &mut Ctx<'_, '_, User>, active: Hwnd) -> Result<Reply, End> {
     let thread = ctx.at().thread;
-    let activation = &ctx.dll().desktop.activation;
-    let Some(active) = activation.active().filter(|_| activation.focused() && !activation.behind()) else { return Ok(Reply::Return(TRUE)) };
     let mut steps = vec![Step::Effect(Effect::Deactivate)];
     steps.extend(deactivation_steps(active, OTHER_APP_THREAD));
     seq::run(ctx, thread, steps, Done::Value(TRUE))

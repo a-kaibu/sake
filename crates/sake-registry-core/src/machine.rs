@@ -1,11 +1,14 @@
 //! 初めの形: 予め決まったキーと、その下の Windows の持つキー (lib.rs の先頭の説明)。
 
+mod defaults;
 pub(crate) mod listed;
 mod windows;
 #[cfg(test)]
 mod tests;
 
 use sake_kernel32_core::handles::key::KeyId;
+
+use defaults::Width;
 
 pub(crate) use windows::SESSION_MANAGER;
 
@@ -81,7 +84,9 @@ fn plant(registry: &mut Registry, processor: Processor) {
     windows::add_cryptography(registry, microsoft);
     registry.share(MACHINE_ROOT, MACHINE_ROOT_64, &units("SYSTEM"));
 
-    for machine in [MACHINE_ROOT, MACHINE_ROOT_64] {
+    for (machine, width) in [(MACHINE_ROOT, Width::Narrow), (MACHINE_ROOT_64, Width::Wide)] {
+        let classes = registry.path(machine, &["Software", "Classes"]);
+        defaults::add(registry, classes, width);
         describe(registry, machine, processor);
     }
 }

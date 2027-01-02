@@ -1114,3 +1114,12 @@ NUL を書く。容量 2 以上では両方とも先頭から戻り値の長さ�
 - STATUS_FILE_LOCK_CONFLICT (0xC0000054) で戻る同期の読みは、IO_STATUS_BLOCK に状態と 0 を書くことも、何も書かないことも
   ある (同じ image で、記録を取ったときは書き、全件を分けて走らせた run では書かなかった)。失敗した呼び出しの
   IO_STATUS_BLOCK は当てにならないので、ゲストはどちらも同じ行にする。
+
+## 指定の地域の並べ方 (guest/lcorder.golden、CI の Windows、2027-01-02)
+
+- 入っている全ての地域・並べ方の指定・中立の地域について、BMP の一文字ずつと英字の二文字・三文字の組の
+  LCMapStringW(LCMAP_SORTKEY) のキーを、不変の地域 (0x7F) と日本語の地域 (0x411) のキーと比べた。
+  不変と全て同じ地域 131、ASCII と英字の組だけ同じ地域 106、日本語と同じは 0x411 と中立の 0x11、ASCII の組が違う地域 42。
+  sake は初めの二つと日本語の地域を答え、他は止める (`compare/locale.rs` の表)。
+- 0x411 と 0x7F で一文字のキーが違うのは 0x5C、U+2015、U+3192 からの囲み文字・単位の記号、漢字など。仮名と 、。「」 は同じ。
+- 無い地域 (0x7777・0xFFFF・0x10411) は CompareStringA・W が 0、LCMapStringA が 0 で、ERROR_INVALID_PARAMETER。

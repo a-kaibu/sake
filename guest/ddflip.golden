@@ -30,6 +30,38 @@ after.back lock=0x00000000 hash=0x5f0f9045 unlock=0x00000000
 flip.again=0x00000000
 twice.front lock=0x00000000 hash=0x5f0f9045 unlock=0x00000000
 flip.back=0x88760246
+back.bit=0x00000000 flip=0x88760246
+back.bit=0x00000001 flip=0x80070057
+back.bit=0x00000002 flip=0x80070057
+back.bit=0x00000003 flip=0x88760246
+back.bit=0x00000004 flip=0x80070057
+back.bit=0x00000005 flip=0x88760246
+back.bit=0x00000006 flip=0x80070057
+back.bit=0x00000007 flip=0x80070057
+back.bit=0x00000008 flip=0x80070057
+back.bit=0x00000009 flip=0x80070057
+back.bit=0x0000000a flip=0x80070057
+back.bit=0x0000000b flip=0x80070057
+back.bit=0x0000000c flip=0x80070057
+back.bit=0x0000000d flip=0x80070057
+back.bit=0x0000000e flip=0x80070057
+back.bit=0x0000000f flip=0x80070057
+back.bit=0x00000010 flip=0x80070057
+back.bit=0x00000011 flip=0x80070057
+back.bit=0x00000012 flip=0x80070057
+back.bit=0x00000013 flip=0x80070057
+back.bit=0x00000014 flip=0x80070057
+back.bit=0x00000015 flip=0x80070057
+back.bit=0x00000016 flip=0x80070057
+back.bit=0x00000017 flip=0x80070057
+back.bit=0x00000018 flip=0x88760246
+back.bit=0x00000019 flip=0x88760246
+back.bit=0x0000001a flip=0x88760246
+back.bit=0x0000001b flip=0x80070057
+back.bit=0x0000001c flip=0x80070057
+back.bit=0x0000001d flip=0x80070057
+back.bit=0x0000001e flip=0x80070057
+back.bit=0x0000001f flip=0x80070057
 release.back=0x00000001
 release.back2=0x00000000
 release.front=0x00000001
@@ -52,13 +84,105 @@ rot.back2 lock=0x00000000 hash=0xed8dc6c5 unlock=0x00000000
 flip.target=0x00000000
 target.front lock=0x00000000 hash=0xed8dc6c5 unlock=0x00000000
 flip.self=0x88760246
+flags=0x00000002 flip=0x80070057
+flags.front lock=0x00000000 hash=0xed8dc6c5 unlock=0x00000000
+flags=0x00000004 flip=0x80070057
+flags.front lock=0x00000000 hash=0xed8dc6c5 unlock=0x00000000
+flags=0x00000008 flip=0x00000000
+flags.front lock=0x00000000 hash=0x61dca8c5 unlock=0x00000000
+flags=0x00000010 flip=0x80070057
+flags.front lock=0x00000000 hash=0x61dca8c5 unlock=0x00000000
+flags=0x00000020 flip=0x00000000
+flags.front lock=0x00000000 hash=0x1c0419c5 unlock=0x00000000
+flags=0x00000021 flip=0x00000000
+flags.front lock=0x00000000 hash=0xed8dc6c5 unlock=0x00000000
+flags=0x00000028 flip=0x00000000
+flags.front lock=0x00000000 hash=0x61dca8c5 unlock=0x00000000
+flags=0x00000040 flip=0x80070057
+flags.front lock=0x00000000 hash=0x61dca8c5 unlock=0x00000000
+flags=0x00000080 flip=0x80070057
+flags.front lock=0x00000000 hash=0x61dca8c5 unlock=0x00000000
+flags=0x00000100 flip=0x80070057
+flags.front lock=0x00000000 hash=0x61dca8c5 unlock=0x00000000
+flags=0x01000000 flip=0x00000000
+flags.front lock=0x00000000 hash=0x1c0419c5 unlock=0x00000000
+flags=0x02000000 flip=0x00000000
+flags.front lock=0x00000000 hash=0xed8dc6c5 unlock=0x00000000
+flags=0x03000000 flip=0x00000000
+flags.front lock=0x00000000 hash=0x61dca8c5 unlock=0x00000000
+flags=0x04000000 flip=0x00000000
+flags.front lock=0x00000000 hash=0x1c0419c5 unlock=0x00000000
+flags=0x05000000 flip=0x00000000
+flags.front lock=0x00000000 hash=0xed8dc6c5 unlock=0x00000000
+flags=0x06000000 flip=0x00000000
+flags.front lock=0x00000000 hash=0x61dca8c5 unlock=0x00000000
+flags=0x07000000 flip=0x00000000
+flags.front lock=0x00000000 hash=0x1c0419c5 unlock=0x00000000
+flags=0x08000000 flip=0x80070057
+flags.front lock=0x00000000 hash=0x1c0419c5 unlock=0x00000000
+flags=0x80000000 flip=0x80070057
+flags.front lock=0x00000000 hash=0x1c0419c5 unlock=0x00000000
 release2.back2=0x00000001
 release2.back2b=0x00000000
 release2.back1=0x00000001
 release2.back1b=0x00000000
 release2.front=0x00000000
+chain3=0x00000000
+next3=0x00000000
+next3.got=0x00000001
+next3=0x00000000
+next3.got=0x00000001
+next3=0x00000000
+next3.got=0x00000001
+paint3=0x00000000
+paint.unlock=0x00000000
+paint3=0x00000000
+paint.unlock=0x00000000
+paint3=0x00000000
+paint.unlock=0x00000000
+paint3=0x00000000
+paint.unlock=0x00000000
+target3=0x00000001 flip=0x00000000
+target3 lock=0x00000000 hash=0x1c0419c5 unlock=0x00000000
+target3 lock=0x00000000 hash=0xed8dc6c5 unlock=0x00000000
+target3 lock=0x00000000 hash=0x61dca8c5 unlock=0x00000000
+target3 lock=0x00000000 hash=0xbf1773c5 unlock=0x00000000
+paint3=0x00000000
+paint.unlock=0x00000000
+paint3=0x00000000
+paint.unlock=0x00000000
+paint3=0x00000000
+paint.unlock=0x00000000
+paint3=0x00000000
+paint.unlock=0x00000000
+target3=0x00000002 flip=0x00000000
+target3 lock=0x00000000 hash=0x61dca8c5 unlock=0x00000000
+target3 lock=0x00000000 hash=0x1c0419c5 unlock=0x00000000
+target3 lock=0x00000000 hash=0xed8dc6c5 unlock=0x00000000
+target3 lock=0x00000000 hash=0xbf1773c5 unlock=0x00000000
+paint3=0x00000000
+paint.unlock=0x00000000
+paint3=0x00000000
+paint.unlock=0x00000000
+paint3=0x00000000
+paint.unlock=0x00000000
+paint3=0x00000000
+paint.unlock=0x00000000
+target3=0x00000003 flip=0x00000000
+target3 lock=0x00000000 hash=0xbf1773c5 unlock=0x00000000
+target3 lock=0x00000000 hash=0x1c0419c5 unlock=0x00000000
+target3 lock=0x00000000 hash=0x61dca8c5 unlock=0x00000000
+target3 lock=0x00000000 hash=0xed8dc6c5 unlock=0x00000000
+release3.back=0x00000001
+release3.backb=0x00000000
+release3.back=0x00000001
+release3.backb=0x00000000
+release3.back=0x00000001
+release3.backb=0x00000000
+release3.front=0x00000000
 plain.create=0x00000000
 plain.flip=0x88760246
+plain.flip.unknown=0x80070057
 plain.release=0x00000000
 chain.notype=0x88760064
 chain.3donly=0x88760064
@@ -74,6 +198,11 @@ paint.unlock=0x00000000
 pexcl.front lock=0x00000000 unlock=0x00000000
 flip.primary=0x00000000
 pexcl.flipped lock=0x00000000 unlock=0x00000000
+primary.flags=0x00000010 flip=0x80070057
+primary.flags=0x00000020 flip=0x00000000
+primary.flags=0x00000040 flip=0x80070057
+primary.flags=0x03000000 flip=0x00000000
+primary.flags=0x04000000 flip=0x00000000
 pexcl.back lock=0x00000000 unlock=0x00000000
 release.pback=0x00000001
 release.pback2=0x00000000

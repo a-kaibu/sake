@@ -4,7 +4,7 @@ use sake_winapi::step::{Operation as _, Step};
 
 use super::{SetPaletteEntries, SetSurfacePalette};
 use crate::borrow::bench::{DATA, THIS, memory, run, surface, table};
-use crate::effects::freeing;
+use crate::effects::{Effects, freeing};
 use crate::faces::SurfaceVersion;
 use crate::objects::Kind;
 use crate::release::Free;
@@ -19,7 +19,7 @@ proptest! {
         prop_assert!(answered);
         let entries = run(&mut table, memory, |state| SetPaletteEntries::start(state, (THIS, Flags(0), Index(0), DataLength(1), DATA)));
         prop_assert!(entries.is_err());
-        let mut effects = Vec::new();
+        let mut effects = Effects::new();
         freeing(Vec::new(), &mut effects);
         freeing(vec![Free::Pages(at)], &mut effects);
         prop_assert_eq!(effects.len(), 1);

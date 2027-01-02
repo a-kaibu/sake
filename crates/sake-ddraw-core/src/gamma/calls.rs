@@ -8,7 +8,7 @@ use super::{RAMP_LEN, identity};
 use crate::borrow::Surfaces;
 use crate::codes::{DD_OK, E_INVALIDARG};
 use crate::creation::DDSCAPS_PRIMARYSURFACE;
-use crate::effects::{Effect, Effecting};
+use crate::effects::{Effect, Effecting, Effects};
 use crate::objects::Table;
 
 impl Table {
@@ -50,7 +50,7 @@ pub struct SetGammaRamp;
 impl Effecting for SetGammaRamp {
     type Args = (ComObject, Flags, Va);
 
-    fn run(mut state: Surfaces<'_>, (this, flags, ramp): Self::Args, effects: &mut Vec<Effect>) -> Result<u32, Halt> {
+    fn run(mut state: Surfaces<'_>, (this, flags, ramp): Self::Args, effects: &mut Effects) -> Result<u32, Halt> {
         if !state.table.gamma_adjustable(this, flags)? {
             return Ok(E_INVALIDARG);
         }

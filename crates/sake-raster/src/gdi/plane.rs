@@ -9,6 +9,8 @@ use super::map::{Bits, Graphics, Mapping};
 use super::region::Area;
 use crate::geom::{Point, Size};
 
+mod inside;
+
 /// 点の写し方。
 #[derive(Clone, Copy, Debug)]
 pub enum Plane {
@@ -42,8 +44,19 @@ pub struct Frame {
     pub(super) edges: ArcBox,
     /// 曲線の図形の装置の箱。
     pub(super) oval: ArcBox,
-    /// 画素の箱 (GM_COMPATIBLE) なら、その矩形と取り方と向き。
-    pub(super) pixels: Option<(Area, Reach, Turn)>,
+    /// 箱の取り方。楕円の点の出し方が変わる。
+    pub(super) boxing: Boxing,
+}
+
+/// 装置の箱の取り方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Boxing {
+    /// 写像の平行四辺形。
+    Mapped,
+    /// 画素の箱 (GM_COMPATIBLE) の矩形と取り方と向き。
+    Pixels(Area, Reach, Turn),
+    /// 太い PS_INSIDEFRAME のペンの中心線が通る、28.4 の `[左, 上, 右, 下]` と向き。
+    Inside([i32; 4], Turn),
 }
 
 /// 時計回りなら上下を入れ替えた矩形。
@@ -74,16 +87,16 @@ impl Frame {
             return None;
         }
         let boxed = |reach| ArcBox::new(reach, [area.left, area.top, area.right, area.bottom], turn);
-        Some(Frame { rect: turned(rect, turn), edges: boxed(Reach::Framed), oval: boxed(reach), pixels: Some((area, reach, turn)) })
+        Some(Frame { rect: turned(rect, turn), edges: boxed(Reach::Framed), oval: boxed(reach), boxing: Boxing::Pixels(area, reach, turn) })
     }
 }
 
 impl Frame {
     /// 枠を引かない曲線の図形の箱が、幅か高さが 1 画素で裏返るか。その図形は何も記録しない (guest/pathbare.golden)。
     pub(super) const fn inverted(&self) -> bool {
-        match self.pixels {
-            Some((area, Reach::Filled, _)) => area.right.saturating_sub(area.left) == 1 || area.bottom.saturating_sub(area.top) == 1,
-            Some((_, Reach::Framed, _)) | None => false,
+        match self.boxing {
+            Boxing::Pixels(area, Reach::Filled, _) => area.right.saturating_sub(area.left) == 1 || area.bottom.saturating_sub(area.top) == 1,
+            Boxing::Pixels(_, Reach::Framed, _) | Boxing::Inside(..) | Boxing::Mapped => false,
         }
     }
 }
@@ -144,7 +157,7 @@ impl Plane {
                 Reach::Framed => edges,
                 Reach::Filled => edges.grown(),
             };
-            return Some(Frame { rect, edges, oval, pixels: None });
+            return Some(Frame { rect, edges, oval, boxing: Boxing::Mapped });
         }
         let Corners(one, other) = corners;
         let (from, to) = (self.pixel(one), self.pixel(other));

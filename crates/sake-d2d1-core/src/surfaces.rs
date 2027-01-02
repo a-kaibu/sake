@@ -93,6 +93,8 @@ pub enum Wanting {
         pixels: [u32; 2],
         /// DXGI_FORMAT。
         format: u32,
+        /// 面の始めの画素。無ければ中身は 0。
+        seed: Option<Image>,
     },
     /// 面のビットマップの今の画素を、描く源として読む。
     Snapshot(u32),

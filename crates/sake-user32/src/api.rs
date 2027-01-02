@@ -16,11 +16,9 @@ use super::input::send::send_input;
 use super::input::api::show_window;
 use sake_user32_core::translating::TranslateMessage;
 use super::input::focus::{keyboard, set_focus};
-use super::input::foreground::set_foreground_window;
 use crate::input::api::asked as inputask;
 use sake_user32_core::inputask as ask;
 use super::input::cursor::set_cursor_pos;
-use super::paint::begin_paint;
 use super::timers::timing;
 use super::imewnd::Known;
 use super::seq::Step;
@@ -72,7 +70,7 @@ pub static APIS: [Api; 61] = [
     row!(User32, "ShowOwnedPopups", step(crate::family::owned::popups) crate::family::owned::ShowOwnedPopups),
     row!(User32, "ShowWindow", portable show_window),
     row!(User32, "ShowWindowAsync", step(super::input::posting::posting) sake_user32_core::showasync::ShowWindowAsync),
-    row!(User32, "SetForegroundWindow", portable set_foreground_window),
+    row!(User32, "SetForegroundWindow", step(crate::input::foreground::fronting) sake_user32_core::setforeground::SetForegroundWindow),
     row!(User32, "GetForegroundWindow", pure(inputask::foreground) ask::get_foreground_window),
     row!(User32, "SetActiveWindow", set_active_window),
     row!(User32, "SetFocus", portable set_focus),
@@ -91,7 +89,7 @@ pub static APIS: [Api; 61] = [
     row!(User32, "GetDCEx", step(crate::paint::dcex::cutting) sake_user32_core::getdcex::GetDcEx, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "ReleaseDC", step(super::paint::releasing) sake_user32_core::releasedc::ReleaseDc, crate::frame::FirstUse::BOTH),
     row!(User32, "GetWindowDC", step(super::paint::framing) sake_user32_core::windowdc::GetWindowDc, crate::frame::FirstUse::BOTH),
-    row!(User32, "BeginPaint", portable begin_paint),
+    row!(User32, "BeginPaint", step(super::paint::beginning) sake_user32_core::beginpaint::BeginPaint),
     row!(User32, "EndPaint", step(super::paint::ending) sake_user32_core::endpaint::EndPaint),
     row!(User32, "InvalidateRect", pure(super::paint::update_view) sake_user32_core::invalidate::invalidate_rect, crate::frame::FirstUse::SIZED),
     row!(User32, "RedrawWindow", pure(super::paint::update_view) sake_user32_core::invalidate::redraw_window),
