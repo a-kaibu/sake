@@ -49,10 +49,13 @@ impl Texture {
         let first = |part: f32, size: u16| floor((part * f32::from(size) - 0.5) * 256.0) >> 8;
         let (column, row) = (first(u, width).saturating_add(over), first(v, height).saturating_add(under));
         let edge = wide::filled(self.texels.present(), sampler.border);
-        ORDER.map(|(aside, below)| {
+        let texel = |(aside, below): (i32, i32)| {
             let found = sheet::place(sideways.index(column.saturating_add(aside), width), downward.index(row.saturating_add(below), height));
             found.map(|(x, y)| self.channels(&sheet, x, y)).absent(Absent::Omitted, edge)
-        })
+        };
+        // 画素ごとに走るので、配列の `map` を使わず書き下す。
+        let [first, second, third, fourth] = ORDER;
+        [texel(first), texel(second), texel(third), texel(fourth)]
     }
 }
 
@@ -68,7 +71,7 @@ fn corners(bytes: &[u8], (kind, faces, face): (Octets, &[Vec<Slab>; 6], Face), [
     let (column, row) = (first(s), first(t));
     let outside = |index: i32| index < 0 || index >= edge;
     let inside = |index: i32| index.max(0).min(edge.saturating_sub(1));
-    [(0, 1), (1, 1), (1, 0), (0, 0)].map(|(aside, below)| {
+    let around = |(aside, below): (i32, i32)| {
         let (column, row) = (column.saturating_add(aside), row.saturating_add(below));
         let texel = match (outside(column), outside(row)) {
             (false, false) => level.texel(face, column, row),
@@ -78,8 +81,11 @@ fn corners(bytes: &[u8], (kind, faces, face): (Octets, &[Vec<Slab>; 6], Face), [
                 level.texel(next, column, row)
             }
         };
-        texel.map(|part| f32::from(part) / 255.0)
-    })
+        let [red, green, blue, alpha] = texel;
+        [f32::from(red) / 255.0, f32::from(green) / 255.0, f32::from(blue) / 255.0, f32::from(alpha) / 255.0]
+    };
+    let [first, second, third, fourth] = ORDER;
+    [around(first), around(second), around(third), around(fourth)]
 }
 
 #[cfg(test)]
