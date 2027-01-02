@@ -131,17 +131,6 @@ impl Table {
         self.descriptions.get(&id).copied().ok_or(Failure::Broken("記述子の指すものが無い"))
     }
 
-    /// `held` の表 (無ければ今のプロセスの表) の記述子 `fd` の、開いたものと、exec で閉じる印。開いていなければ `None`。
-    pub(crate) fn entry(&self, held: Option<&Descriptors>, fd: i32) -> Answer<Option<(Description, bool)>> {
-        let held = match held {
-            Some(held) => held,
-            None => &self.descriptors,
-        };
-        let Some(descriptor) = held.0.get(&fd) else { return Ok(None) };
-        let description = self.descriptions.get(&descriptor.description).copied().ok_or(Failure::Broken("記述子の指すものが無い"))?;
-        Ok(Some((description, descriptor.close_on_exec)))
-    }
-
     /// 記述子の指す、開いたものの番号。
     pub(crate) fn description_id(&self, fd: i32) -> Answer<u64> {
         Ok(self.descriptor(fd)?.description)

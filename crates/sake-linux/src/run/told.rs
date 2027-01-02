@@ -78,7 +78,7 @@ impl<M: Machine> Processes<M> {
             Told::Name(process) => self.name(task, process.0),
             Told::Status(process) => self.line(memories, task, disk, process.0)?,
             Told::Report(process) => self.report_on(memories, task, disk, process.0)?,
-            Told::Descriptor(process, fd) => self.descriptor(disk, sake_files::Process(self.process_behind(task, process.0)), fd)?,
+            Told::Descriptor(process, fd) => Self::descriptor(disk, sake_files::Process(self.process_behind(task, process.0)), fd)?,
             Told::Maps(process) => self.maps(memories, task, disk, self.process_behind(task, process.0))?,
             Told::Sizes(process) => self.statm(memories, task, self.process_behind(task, process.0))?,
             Told::Mounts(_, list) => {
@@ -238,7 +238,7 @@ fn id_file<S: Store>(disk: &Disk<S>, touching: Touching, file: IdFile) -> Vec<u8
 
 impl<M: Machine> Processes<M> {
     /// プロセス `process` の記述子 `fd` の `fdinfo`。開いていなければ `None`。
-    fn descriptor<S: Store>(&self, disk: &Disk<S>, process: sake_files::Process, fd: i32) -> Result<Option<Vec<u8>>, End> {
+    fn descriptor<S: Store>(disk: &Disk<S>, process: sake_files::Process, fd: i32) -> Result<Option<Vec<u8>>, End> {
         let details = match disk.files.detail(process, fd).map_err(broken)? {
             Detail::Closed => return Ok(None),
             Detail::Untold => return Err(End::Unsupported(Unsupported::DescriptorDetails)),

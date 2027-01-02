@@ -2,6 +2,9 @@
 //!
 //! 機械の様子の欄は、CPU が一つで、節が一つで、大きいページを使わず、命令の投機の弱さを持たない機械のもの。
 
+mod descriptor;
+pub use self::descriptor::{Opening, fdinfo};
+
 use std::ops::Range;
 use sake_num::{Absent, OrAbsent};
 
@@ -166,28 +169,6 @@ pub struct Report<'a> {
     pub no_new_privileges: bool,
     /// seccomp の縛りの番号 (0・1・2) と、重ねた濾過の数。
     pub seccomp: (u32, usize),
-}
-
-/// `/proc/<番号>/fdinfo/<記述子>` の内容。旗は 8 進で、前に 0 を付ける。
-///
-/// # 契約
-/// - 後: 位置、旗、所の番号、inode の番号の四行 @test(descriptor_details_match_linux)
-#[must_use]
-pub fn fdinfo(Opening { position, flags, mount, inode }: Opening) -> Vec<u8> {
-    format!("pos:\t{position}\nflags:\t0{flags:o}\nmnt_id:\t{mount}\nino:\t{inode}\n").into_bytes()
-}
-
-/// `fdinfo` の四つの欄。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Opening {
-    /// 位置。
-    pub position: i64,
-    /// 開いた旗。
-    pub flags: u32,
-    /// ある所の番号。
-    pub mount: usize,
-    /// inode の番号。
-    pub inode: u64,
 }
 
 /// `/proc/<番号>/statm` の内容。ページの数で、大きさ、置いた量、そのうち分け合う量、実行できる所、0、データとスタック、0。

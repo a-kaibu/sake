@@ -32,7 +32,7 @@ pub(crate) enum Listing {
 
 impl Listing {
     /// 番号 `fd` の名前の中身と権限。
-    fn entry(self, process: Process, (fd, held, access): (i32, Held, Access)) -> (Body, u16) {
+    const fn entry(self, process: Process, (fd, held, access): (i32, Held, Access)) -> (Body, u16) {
         match self {
             Listing::Links => (Body::Magic(Magic::Descriptor(held)), link_mode(access)),
             Listing::Details => (Body::Told(Told::Descriptor(process, fd)), DETAILS_FILE),
