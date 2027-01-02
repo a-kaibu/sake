@@ -160,7 +160,7 @@ pub(super) fn build(plan: &Plan) -> (Vec<u8>, Objc<'_>) {
     if let Some(first) = answer.classes.first().filter(|_| plan.loads) {
         let slot = out.section("__objc_nlclslist", 8);
         out.point(slot, usize::try_from(first.at.saturating_sub(address(0))).unwrap());
-        answer.loads.push(first.at);
+        answer.loads.push(crate::objc::Load::Class(first.at));
     }
     let file = out.file();
     // 1 バイトの文字列は、ファイルの中身をそのまま指す

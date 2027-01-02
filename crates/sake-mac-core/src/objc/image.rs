@@ -1,5 +1,7 @@
 //! 実行ファイルの Objective-C の表 (ファイルの番地) から、置いた後の番地で登録するクラスとカテゴリを作る。
 
+mod loading;
+
 use sake_macho::{Class, Method, Objc, Target};
 
 use super::{Definition, Extension, Ivar, Methods};
@@ -55,6 +57,8 @@ pub fn definitions(objc: &Objc<'_>, slide: u64, import: impl Fn(usize) -> Option
     }
     Ok((classes, extensions))
 }
+
+pub use loading::{Loading, load_methods};
 
 #[cfg(test)]
 mod tests;

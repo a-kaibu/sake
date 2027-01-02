@@ -163,9 +163,9 @@ pub(super) fn tables(code: &mut Code, releasing: Releasing) -> Tables {
     Tables {
         array: methods(&[(b"init", array_init), (b"count", count), (b"objectAtIndex:", object_at), (b"objectAtIndexedSubscript:", object_at), (b"firstObject", first), (b"lastObject", last), (b"enumerateObjectsUsingBlock:", enumerated), (b"dealloc", dealloc)]),
         array_class: methods(&[(b"array", array_new), (b"arrayWithObject:", with_one), (b"arrayWithObjects:", with_many)]),
-        mutable_array: methods(&[(b"addObject:", add), (b"insertObject:atIndex:", insert), (b"replaceObjectAtIndex:withObject:", replace), (b"setObject:atIndexedSubscript:", set_at), (b"removeObjectAtIndex:", remove_at), (b"removeLastObject", remove_last), (b"removeAllObjects", remove_all)]),
+        mutable_array: methods(&[(b"initWithCapacity:", array_init), (b"addObject:", add), (b"insertObject:atIndex:", insert), (b"replaceObjectAtIndex:withObject:", replace), (b"setObject:atIndexedSubscript:", set_at), (b"removeObjectAtIndex:", remove_at), (b"removeLastObject", remove_last), (b"removeAllObjects", remove_all)]),
         dictionary: methods(&[(b"init", dictionary_init), (b"count", count), (b"objectForKey:", lookup), (b"objectForKeyedSubscript:", lookup), (b"dealloc", dealloc)]),
         dictionary_class: methods(&[(b"dictionary", dictionary_new), (b"dictionaryWithObject:forKey:", with_pair)]),
-        mutable_dictionary: methods(&[(b"setObject:forKey:", set), (b"setObject:forKeyedSubscript:", set_keyed), (b"removeObjectForKey:", remove_key), (b"removeAllObjects", remove_all)]),
+        mutable_dictionary: methods(&[(b"initWithCapacity:", dictionary_init), (b"setObject:forKey:", set), (b"setObject:forKeyedSubscript:", set_keyed), (b"removeObjectForKey:", remove_key), (b"removeAllObjects", remove_all)]),
     }
 }

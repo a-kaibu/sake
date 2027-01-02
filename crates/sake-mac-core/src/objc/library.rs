@@ -12,6 +12,7 @@ use crate::libsystem::PAGE;
 use data::data;
 
 pub use calls::{CLASS, Call, Named, Returns, Root};
+pub use loading::{Startup, startup_table};
 pub use reflect::Reflect;
 pub(crate) use code::Code;
 
@@ -51,6 +52,8 @@ pub struct Library {
     pub released: u64,
     /// 戻り値を手渡しで受け取る関数 (`objc_retainAutoreleasedReturnValue` と `objc_unsafeClaimAutoreleasedReturnValue`) の番地。
     pub receivers: [u64; 2],
+    /// `+load` を呼んでから入口へ移る呼び口 ([`startup_table`])。
+    pub loader: u64,
 }
 
 impl Library {
@@ -141,6 +144,7 @@ pub fn library(base: u64) -> Library {
         code.host(Call::Free);
     });
 
+    let loader = loading::loader(&mut code);
     let taken = blocks::assembled(&mut code, retain, release);
     let mut symbols: Vec<(&'static [u8], u64)> = vec![
         (b"_objc_msgSend", send),
@@ -181,11 +185,12 @@ pub fn library(base: u64) -> Library {
         (Named::Dealloc.name(), method_dealloc),
     ];
     let class_methods = vec![(Named::Alloc.name(), method_alloc), (Named::New.name(), method_new), (b"class".as_slice(), method_class)];
-    Library { code: code.bytes, data, symbols, object: place(OBJECT), meta: place(META), methods, class_methods, selectors, back, kept: keep, released, receivers: [retain_returned, claim_returned] }
+    Library { code: code.bytes, data, symbols, object: place(OBJECT), meta: place(META), methods, class_methods, selectors, back, kept: keep, released, receivers: [retain_returned, claim_returned], loader }
 }
 
 #[cfg(test)]
 mod tests;
 mod blocks;
+mod loading;
 mod data;
 mod numbers;

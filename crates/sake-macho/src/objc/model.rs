@@ -45,7 +45,7 @@ pub struct Ivar<'a> {
 }
 
 /// このファイルが定めるクラス。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Class<'a> {
     /// クラスの構造体の番地。
     pub at: u64,
@@ -116,6 +116,15 @@ pub struct Constant<'a> {
     pub text: Text<'a>,
 }
 
+/// `+load` を持つ、後回しにしないクラスかカテゴリ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Load {
+    /// クラスの番地。
+    Class(u64),
+    /// [`Objc::categories`] の番号。
+    Category(usize),
+}
+
 /// 実行ファイルの Objective-C の表。どれもファイルの順。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Objc<'a> {
@@ -132,7 +141,7 @@ pub struct Objc<'a> {
     /// 文字列の定数。
     pub constants: Vec<Constant<'a>>,
     /// 始める前に `+load` を呼ぶクラスとカテゴリの番地。
-    pub loads: Vec<u64>,
+    pub loads: Vec<Load>,
 }
 
 /// 読めない理由。番地は読めなかった所。

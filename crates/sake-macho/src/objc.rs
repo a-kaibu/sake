@@ -13,7 +13,7 @@ use core::num::NonZeroU64;
 use crate::linking::{Linking, Section, open, resolve};
 use memory::{CONSTANT, Memory, POINTER, after};
 
-pub use model::{Category, Class, Constant, Ivar, Method, Objc, Reference, Selector, Target, Text, Unreadable};
+pub use model::{Category, Class, Constant, Ivar, Load, Method, Objc, Reference, Selector, Target, Text, Unreadable};
 
 /// `name` という名前のセクションの、`step` バイトごとの要素の番地。
 fn entries(memory: &Memory<'_>, sections: &[Section], name: &[u8], step: NonZeroU64) -> Result<Vec<u64>, Unreadable> {
@@ -54,8 +54,11 @@ pub fn objc(file: &[u8]) -> Result<Objc<'_>, Unreadable> {
     for slot in listed(b"__objc_classlist", POINTER)? {
         objc.classes.push(memory.class(memory.local(slot)?)?);
     }
+    let mut categories = Vec::new();
     for slot in listed(b"__objc_catlist", POINTER)? {
-        objc.categories.push(memory.category(memory.local(slot)?)?);
+        let at = memory.local(slot)?;
+        categories.push(at);
+        objc.categories.push(memory.category(at)?);
     }
     for at in listed(b"__objc_selrefs", POINTER)? {
         objc.selectors.push(Selector { at, name: memory.text(memory.local(at)?)? });
@@ -69,10 +72,13 @@ pub fn objc(file: &[u8]) -> Result<Objc<'_>, Unreadable> {
     for at in listed(b"__cfstring", CONSTANT)? {
         objc.constants.push(memory.constant(at)?);
     }
-    for name in [b"__objc_nlclslist".as_slice(), b"__objc_nlcatlist"] {
-        for slot in listed(name, POINTER)? {
-            objc.loads.push(memory.local(slot)?);
-        }
+    for slot in listed(b"__objc_nlclslist", POINTER)? {
+        objc.loads.push(Load::Class(memory.local(slot)?));
+    }
+    for slot in listed(b"__objc_nlcatlist", POINTER)? {
+        let at = memory.local(slot)?;
+        let number = categories.iter().position(|category| *category == at).ok_or(Unreadable::List(slot))?;
+        objc.loads.push(Load::Category(number));
     }
     Ok(objc)
 }

@@ -1,5 +1,8 @@
 //! 画面を覆う窓を作るアプリの呼び出し (`guest/mac/screen.m`)。
 
+#[path = "starting.rs"]
+mod starting;
+
 use std::path::Path;
 
 use sake_mac::end::{End, Messaging, Name, Unsupported};
