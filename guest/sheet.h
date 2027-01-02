@@ -46,6 +46,8 @@ static HWND sheet, pages[5];
 static int skipper = -1, chooser = -1, chosen_id;
 /* PSP_USEREFPARENT のページが数える参照の数 */
 static DWORD counted;
+/* PSPCB_CREATE に 0 を返すページの番号 (無ければ -1) */
+static int refusing = -1;
 static LONG skip_with;
 #ifdef SHEET_VARIANTS
 /* ヘッダーの変種: 持ち主、呼び返しの無い形、PSH_PROPSHEETPAGE の配列 */
@@ -412,7 +414,7 @@ static UINT CALLBACK page_call(HWND hwnd, UINT message, const PAGE *page) {
     put(" ");
     what((DWORD)hwnd);
     error();
-    return 1;
+    return message == 2 && (int)page->param == refusing ? 0 : 1;
 }
 
 #ifdef WATCH_SELECTION
