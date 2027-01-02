@@ -8,6 +8,7 @@
 //! - 見出しは、最初の行を読む前に書く。
 
 use sake_image::bmp_write::{Row, row_bytes};
+use sake_image::png_write::{self, row_length};
 use sake_image::{Conversion, Format, Rect, Size};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
@@ -22,9 +23,8 @@ use crate::refusal::Refusal;
 use crate::source::{facts, reads_guest};
 
 use super::asking::{Next, Notice, State, Stepped, Supplied, Wanted, finished, mismatched, unmeasured};
-use super::bmp::{headed, per_metre};
-use super::pixel::{Pixel, negotiated};
-use super::Draft;
+use super::bmp::{self, headed};
+use super::{Chosen, Container, Draft, png};
 
 #[cfg(test)]
 mod tests;
@@ -63,19 +63,49 @@ fn measured(format: Format) -> Result<Format, Halt> {
     }
 }
 
-/// 源の形式 `from` の画素を、書き出す形式 `to` にする変換。
-fn conversion(from: Format, to: Pixel) -> Result<Conversion, Halt> {
+/// 源の画素から、書き出す形式の画素にする方法。
+enum Convert {
+    /// 同じ形式なので、そのまま。
+    Same,
+    /// 読み替える。
+    By(Conversion),
+}
+
+impl Convert {
+    /// 幅 `width` の一行 `line` を、`out` にする。
+    fn row(&self, width: u32, line: &[u8], out: &mut [u8]) {
+        match self {
+            Convert::Same => out.iter_mut().zip(line).for_each(|(to, &from)| *to = from),
+            Convert::By(conversion) => conversion.row(width, line, out),
+        }
+    }
+}
+
+/// パレットの無い形式。PNG は、同じ形式ならどれもそのまま書く。
+const fn plain(format: Format) -> bool {
+    !matches!(format, Format::Index(_))
+}
+
+/// 源の形式 `from` の画素を、書き出す形式 `to` にする方法。
+fn conversion(from: Format, to: Chosen) -> Result<Convert, Halt> {
     let unmeasured = || Halt::Refused(WindowscodecsCase::EncoderSource.into());
-    let to = measured(format_of(to.guid()).ok_or_else(unmeasured)?)?;
-    Conversion::new(measured(from)?, None, to, None).map_err(|_| unmeasured())
+    let to_format = format_of(to.guid()).ok_or_else(unmeasured)?;
+    if matches!(to, Chosen::Png(_)) && from == to_format && plain(from) {
+        return Ok(Convert::Same);
+    }
+    let to_format = measured(to_format)?;
+    Conversion::new(measured(from)?, None, to_format, None).map(Convert::By).map_err(|_| unmeasured())
 }
 
 /// 書き出す画素の形式。決めていなければ源の形式 `from` から決まる形式。
-fn chosen(set: Option<Pixel>, from: Format) -> Result<Pixel, Halt> {
+fn chosen(container: Container, set: Option<Chosen>, from: Format) -> Result<Chosen, Halt> {
     if let Some(pixel) = set {
         return Ok(pixel);
     }
-    Ok(negotiated(guid_of(measured(from)?)))
+    if !plain(from) {
+        return Err(Halt::Refused(WindowscodecsCase::EncoderSource.into()));
+    }
+    Ok(Chosen::negotiated(container, guid_of(from)))
 }
 
 /// 絵の大きさ。決めていなければ呼び出しの矩形の大きさ。
@@ -87,11 +117,17 @@ fn sized(set: Option<Size>, asked: Asked) -> Result<Size, Halt> {
     Ok(Size { width: length(asked.width)?, height: length(asked.height)? })
 }
 
-/// 解像度の double の二語を、1 メートルの画素数にする。
-fn density(low: u32, high: u32) -> u32 {
-    let [a, b, c, d] = low.to_le_bytes();
-    let [e, f, g, h] = high.to_le_bytes();
-    per_metre(f64::from_le_bytes([a, b, c, d, e, f, g, h])).absent(Absent::Omitted, 0)
+/// 源の解像度の double の二語ずつを、`container` の 1 メートルの画素数にする。書かないなら `None`。
+fn density(container: Container, [x_low, x_high, y_low, y_high]: [u32; 4]) -> Option<[u32; 2]> {
+    let [x, y] = [(x_low, x_high), (y_low, y_high)].map(|(low, high)| {
+        let [a, b, c, d] = low.to_le_bytes();
+        let [e, f, g, h] = high.to_le_bytes();
+        f64::from_le_bytes([a, b, c, d, e, f, g, h])
+    });
+    match container {
+        Container::Bmp => Some([x, y].map(|per_inch| bmp::per_metre(per_inch).absent(Absent::Omitted, 0))),
+        Container::Png => Some([png_write::per_metre(x)?, png_write::per_metre(y)?]),
+    }
 }
 
 /// 幅 `width` の絵に、源の大きさ `source` の矩形 `asked` を書くときの、源の左端と上端と行の数。
@@ -117,12 +153,54 @@ fn placed(asked: Asked, source: Size, width: u32) -> Result<Option<Rect>, Refusa
 fn next_row(state: &mut State<'_>, job: Job) -> Stepped {
     // 形式を初めて決める呼び出しの最後のエラーは、SetPixelFormat と同じく 0。
     if job.rows == 0 {
-        return Ok(Step::Ask(Wanted::Notice(Notice::Format), Next::Noticed));
+        let png = state.encoding(job.encoder)?.container == Container::Png;
+        return Ok(Step::Ask(Wanted::Notice(Notice::Format), Next::Noticed(png.then_some(Notice::Rows))));
     }
     let draft = state.encoding(job.encoder)?.stage().and_then(|stage| stage.draft()).map_err(|_| mismatched())?;
     let width = draft.size.ok_or_else(mismatched)?.width;
     let rect = Rect { x: job.left, y: job.top, size: Size { width, height: 1 } };
     Ok(Step::Ask(Wanted::Row { source: job.source, rect }, Next::Read(job)))
+}
+
+/// 源から読んだ一行 `line` を、書き出す形式にして書く。
+fn sourced(state: &mut State<'_>, job: Job, line: &[u8]) -> Stepped {
+    let from = facts(state.objects, job.source).map_err(|_| mismatched())?.format;
+    let encoding = state.encoding(job.encoder)?;
+    let tap = encoding.sink().map_err(|_| mismatched())?;
+    let draft = encoding.stage().and_then(|stage| stage.draft()).map_err(|_| mismatched())?;
+    let (Some(size), Some(pixel)) = (draft.size, draft.pixel) else { return Err(mismatched()) };
+    let convert = conversion(from, pixel)?;
+    match pixel {
+        Chosen::Bmp(pixel) => {
+            let (layout, _) = headed(size, pixel, draft.density.absent(Absent::Unset, [0, 0]), &draft.colors).map_err(|_| mismatched())?;
+            let pitch = row_bytes(Row { width: size.width, bits: u32::from(pixel.bits()) }).ok_or_else(mismatched)?;
+            let mut out = vec![0; sake_num::host_len(layout.row)];
+            convert.row(size.width, line, &mut out);
+            pixel.store(&mut out);
+            out.resize(sake_num::host_len(pitch), 0);
+            let below = u64::from(size.height.saturating_sub(draft.written).saturating_sub(1));
+            let at = below.saturating_mul(u64::from(pitch)).saturating_add(u64::from(layout.offset));
+            Ok(Step::Ask(Wanted::Emit { tap, header: Vec::new(), at, bytes: out }, Next::Sourced(job)))
+        }
+        Chosen::Png(kind) => {
+            let mut out = vec![0; row_length(size.width, kind.sample()).ok_or_else(mismatched)?];
+            convert.row(size.width, line, &mut out);
+            let bytes = png::fed(draft, kind, out)?;
+            if bytes.is_empty() {
+                return advanced(state, job);
+            }
+            draft.failed = true;
+            Ok(Step::Ask(Wanted::Append { tap, bytes }, Next::Sourced(job)))
+        }
+    }
+}
+
+/// 一行を書いた後、次の行へ進む。
+fn advanced(state: &mut State<'_>, job: Job) -> Stepped {
+    let draft = state.encoding(job.encoder)?.stage().and_then(|stage| stage.draft()).map_err(|_| mismatched())?;
+    draft.failed = false;
+    draft.written = draft.written.saturating_add(1);
+    next_row(state, Job { top: job.top.saturating_add(1), rows: job.rows.saturating_sub(1), ..job })
 }
 
 /// IWICBitmapFrameEncode::WriteSource。
@@ -171,28 +249,38 @@ impl Operation for WriteSource {
             Asked { x: 0, y: 0, width: whole(told.size.width)?, height: whole(told.size.height)? }
         };
         let (_, encoding) = state.owner(this.0)?;
+        let container = encoding.container;
         let tap = encoding.sink();
         let planned = tap.map_err(Stop::Refused).and_then(|tap| {
             let draft: &mut Draft = encoding.stage()?.draft()?;
-            let pixel = chosen(draft.pixel, told.format)?;
+            if draft.failed {
+                return Err(Refusal::StreamWrite.into());
+            }
+            let pixel = chosen(container, draft.pixel, told.format)?;
             conversion(told.format, pixel)?;
             let size = sized(draft.size, asked)?;
-            if draft.written == 0 && draft.density == [0, 0] {
-                let [x_low, x_high, y_low, y_high] = told.resolution;
-                draft.density = [density(x_low, x_high), density(y_low, y_high)];
+            if container == Container::Png && size.width.max(size.height) > u32::from(u16::MAX) {
+                return Err(unmeasured().into());
+            }
+            if draft.written == 0 && draft.density.is_none() {
+                draft.density = density(container, told.resolution);
             }
             (draft.size, draft.pixel) = (Some(size), Some(pixel));
             let Some(part) = placed(asked, told.size, size.width)? else { return Err(unmeasured().into()) };
             let rows = part.size.height.min(size.height.saturating_sub(draft.written));
-            let (layout, head) = headed(size, pixel, draft.density, &draft.colors)?;
-            let head = if draft.written == 0 && rows != 0 { head } else { Vec::new() };
-            Ok((tap, Job { encoder, source: source.0, left: part.x, top: part.y, rows }, layout.offset, head))
+            // BMP は最初の行を読む前に見出しを書く。PNG の書き出しは、行がそろった区切りごと。
+            let head = match pixel {
+                Chosen::Bmp(pixel) => {
+                    let (layout, head) = headed(size, pixel, draft.density.absent(Absent::Unset, [0, 0]), &draft.colors)?;
+                    (draft.written == 0 && rows != 0).then_some((u64::from(layout.offset), head))
+                }
+                Chosen::Png(_) => None,
+            };
+            Ok((tap, Job { encoder, source: source.0, left: part.x, top: part.y, rows }, head))
         });
-        stepped(planned.and_then(|(tap, job, offset, head)| {
-            if head.is_empty() {
-                return Ok(next_row(&mut state, job)?);
-            }
-            Ok(Step::Ask(Wanted::Emit { tap, header: head, at: u64::from(offset), bytes: Vec::new() }, Next::Headed(job)))
+        stepped(planned.and_then(|(tap, job, head)| {
+            let Some((at, header)) = head else { return Ok(next_row(&mut state, job)?) };
+            Ok(Step::Ask(Wanted::Emit { tap, header, at, bytes: Vec::new() }, Next::Headed(job)))
         }))
     }
 
@@ -201,28 +289,10 @@ impl Operation for WriteSource {
     fn resume(mut state: State<'_>, next: Next, supplied: Supplied) -> Stepped {
         match (next, supplied) {
             (Next::Headed(job), Supplied::Done) => next_row(&mut state, job),
-            (Next::Read(job), Supplied::Row(line)) => {
-                let from = facts(state.objects, job.source).map_err(|_| mismatched())?.format;
-                let encoding = state.encoding(job.encoder)?;
-                let tap = encoding.sink().map_err(|_| mismatched())?;
-                let draft = encoding.stage().and_then(|stage| stage.draft()).map_err(|_| mismatched())?;
-                let (Some(size), Some(pixel)) = (draft.size, draft.pixel) else { return Err(mismatched()) };
-                let (layout, _) = headed(size, pixel, draft.density, &draft.colors).map_err(|_| mismatched())?;
-                let pitch = row_bytes(Row { width: size.width, bits: u32::from(pixel.bits()) }).ok_or_else(mismatched)?;
-                let mut out = vec![0; sake_num::host_len(layout.row)];
-                conversion(from, pixel)?.row(size.width, &line, &mut out);
-                pixel.store(&mut out);
-                out.resize(sake_num::host_len(pitch), 0);
-                let below = u64::from(size.height.saturating_sub(draft.written).saturating_sub(1));
-                let at = below.saturating_mul(u64::from(pitch)).saturating_add(u64::from(layout.offset));
-                Ok(Step::Ask(Wanted::Emit { tap, header: Vec::new(), at, bytes: out }, Next::Sourced(job)))
-            }
-            (Next::Sourced(job), Supplied::Done) => {
-                let draft = state.encoding(job.encoder)?.stage().and_then(|stage| stage.draft()).map_err(|_| mismatched())?;
-                draft.written = draft.written.saturating_add(1);
-                next_row(&mut state, Job { top: job.top.saturating_add(1), rows: job.rows.saturating_sub(1), ..job })
-            }
-            (Next::Noticed, Supplied::Done) => Ok(finished()),
+            (Next::Read(job), Supplied::Row(line)) => sourced(&mut state, job, &line),
+            (Next::Sourced(job), Supplied::Done) => advanced(&mut state, job),
+            (Next::Noticed(None), Supplied::Done) => Ok(finished()),
+            (Next::Noticed(Some(notice)), Supplied::Done) => Ok(Step::Ask(Wanted::Notice(notice), Next::Noticed(None))),
             _ => Err(mismatched()),
         }
     }

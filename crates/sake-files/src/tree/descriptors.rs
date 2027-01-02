@@ -1,4 +1,4 @@
-//! 木の中の `/proc/<番号>/fd` と、開いたものを引いた名前。
+//! 木の中の `/proc/<番号>/fd` と `fdinfo` と、開いたものを引いた名前。
 
 use sake_ordered::BTreeMap;
 
@@ -6,7 +6,7 @@ use crate::name::Name;
 use crate::processes::Process;
 use crate::program::Program;
 use crate::table::Access;
-use crate::tree::{Body, Held, Magic, NewBody, NodeId, Origin, Tree};
+use crate::tree::{Body, Held, Magic, NewBody, NodeId, Origin, Told, Tree};
 use crate::{Answer, Failure, Identity, Rules};
 
 /// 記述子の番号 `fd` の列挙の位置は `fd + FIRST_DESCRIPTOR` (Linux の `proc_readfd`)。
@@ -17,6 +17,28 @@ const DIRECTORY: u16 = 0o500;
 const READS: u16 = 0o500;
 /// 書ける向きのリンクの権限。
 const WRITES: u16 = 0o300;
+/// `fdinfo` のディレクトリと、その中のファイルの権限。
+const DETAILS_DIRECTORY: u16 = 0o555;
+const DETAILS_FILE: u16 = 0o444;
+
+/// 記述子を並べるディレクトリの中身。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Listing {
+    /// `fd`: 開いたものへのリンク。
+    Links,
+    /// `fdinfo`: 開いたものの様子のファイル。
+    Details,
+}
+
+impl Listing {
+    /// 番号 `fd` の名前の中身と権限。
+    const fn entry(self, process: Process, (fd, held, access): (i32, Held, Access)) -> (Body, u16) {
+        match self {
+            Listing::Links => (Body::Magic(Magic::Descriptor(held)), link_mode(access)),
+            Listing::Details => (Body::Told(Told::Descriptor(process, fd)), DETAILS_FILE),
+        }
+    }
+}
 
 /// `fd` のディレクトリの名前の並べ方。
 pub(super) fn place_of_descriptor(text: &[u8]) -> Answer<i64> {
@@ -32,13 +54,17 @@ const fn link_mode(access: Access) -> u16 {
 }
 
 impl Tree {
-    /// 名前 `path` に、`process` の空の `fd` のディレクトリを置く。
-    pub(crate) fn plant_descriptors(&mut self, rules: &Rules, path: &[u8], process: Process, system: Identity, owner: Identity) -> Answer<()> {
-        let directory = self.plant(rules, path, NewBody::Directory, system, owner, DIRECTORY)?.node;
-        self.node_mut(directory)?.origin = Origin::Descriptors(process);
+    /// 名前 `path` に、`process` の空の `fd` か `fdinfo` のディレクトリを置く。
+    pub(crate) fn plant_descriptors(&mut self, rules: &Rules, path: &[u8], (process, listing): (Process, Listing), system: Identity, owner: Identity) -> Answer<NodeId> {
+        let (mode, origin) = match listing {
+            Listing::Links => (DIRECTORY, Origin::Descriptors(process)),
+            Listing::Details => (DETAILS_DIRECTORY, Origin::Details(process)),
+        };
+        let directory = self.plant(rules, path, NewBody::Directory, system, owner, mode)?.node;
+        self.node_mut(directory)?.origin = origin;
         self.descriptor_directories.insert(directory, process);
         self.settled = None;
-        Ok(())
+        Ok(directory)
     }
 
     /// `fd` のディレクトリ `directory` を忘れる。先に [`Tree::fill_descriptors`] か [`Tree::fill_directory`] で空にする。
@@ -84,10 +110,17 @@ impl Tree {
 
     /// `fd` のディレクトリ `directory` を、記述子の並び `list` に合わせる。変わらないリンクは残す。
     pub(crate) fn fill_directory(&mut self, rules: &Rules, directory: NodeId, owner: Identity, list: &[(i32, Held, Access)]) -> Answer<()> {
+        let (listing, process) = match self.node(directory)?.origin {
+            Origin::Descriptors(process) => (Listing::Links, process),
+            Origin::Details(process) => (Listing::Details, process),
+            Origin::User | Origin::Shared | Origin::Devices | Origin::Processes | Origin::Settings | Origin::NamespaceLinks | Origin::Namespaces | Origin::Threads | Origin::Thread => {
+                return Err(Failure::Broken("記述子を並べないディレクトリ"));
+            }
+        };
         self.node_mut(directory)?.owner = owner;
         let mut wanted = BTreeMap::new();
         for &(fd, held, access) in list {
-            wanted.insert(Name::decimal(fd), (held, link_mode(access)));
+            wanted.insert(Name::decimal(fd), listing.entry(process, (fd, held, access)));
         }
         let mut present = Vec::new();
         for ((_, name), node) in self.directory(directory)?.hashed() {
@@ -95,15 +128,20 @@ impl Tree {
         }
         for (name, node) in present {
             let there = self.node(node)?;
-            let same = wanted.get(&name).is_some_and(|&(held, mode)| there.body == Body::Magic(Magic::Descriptor(held)) && there.mode == mode);
+            let same = wanted.get(&name).is_some_and(|(body, mode)| there.body == *body && there.mode == *mode);
             if same {
                 wanted.remove(&name);
             } else {
                 self.unname(directory, &name, rules.reading)?;
             }
         }
-        for (name, (held, mode)) in wanted {
-            let node = self.add((directory, name), NewBody::Magic(Magic::Descriptor(held)), owner, mode)?;
+        for (name, (body, mode)) in wanted {
+            let new = match body {
+                Body::Magic(magic) => NewBody::Magic(magic),
+                Body::Told(told) => NewBody::Told(told),
+                Body::File | Body::Directory(_) | Body::Link(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Namespace(_) => return Err(Failure::Broken("記述子の名前でない中身")),
+            };
+            let node = self.add((directory, name), new, owner, mode)?;
             self.node_mut(node)?.origin = Origin::Processes;
         }
         Ok(())

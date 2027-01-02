@@ -17,6 +17,7 @@ use sake_winfiles::searching::sole::SoleTree;
 use sake_winfiles::whole::{ReadWhole, Unread};
 
 use super::otherfile::{info_of, signed};
+use super::shrink::{Shrunk, shrink};
 use super::{Ask, Files, Info, Own, OwnInfo, Query, Size};
 use crate::answers::full_size;
 use crate::tree::tests::measured_tree;
@@ -177,11 +178,25 @@ proptest! {
             let mut copied = measured_tree();
             copied.extend_from_slice(&SIGNATURE);
             expected.splice(..copied.len(), copied);
-        } else if size <= 64 {
-            prop_assert_eq!(done(answer), Answer::fail(WinError::INSUFFICIENT_BUFFER, 0));
         } else {
-            let case = if size < tree_len() { VersionCase::TruncatingBuffer } else { VersionCase::BufferSizeMismatch };
-            prop_assert!(matches!(answer, Err(halt) if halt == refusal(case)));
+            let mut resource = measured_tree();
+            if size > full_size(tree_len()) {
+                prop_assert_eq!(done(answer), Answer::fail(WinError::SUCCESS, 1));
+                resource.extend_from_slice(&SIGNATURE);
+                expected.splice(..resource.len(), resource);
+            } else {
+                match shrink(&resource, size).expect("固定情報がある") {
+                    Shrunk::Short => prop_assert_eq!(done(answer), Answer::fail(WinError::INSUFFICIENT_BUFFER, 0)),
+                    Shrunk::Cut(written) => {
+                        prop_assert_eq!(done(answer), Answer::fail(WinError::INVALID_DATA, 0));
+                        expected.splice(..written.len(), written);
+                    }
+                    Shrunk::Fitted(written) => {
+                        prop_assert_eq!(done(answer), Answer::fail(WinError::SUCCESS, 1));
+                        expected.splice(..written.len(), written);
+                    }
+                }
+            }
         }
         prop_assert_eq!(world.bytes(DATA, 0x1000), expected);
     }

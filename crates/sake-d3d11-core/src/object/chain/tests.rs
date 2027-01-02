@@ -93,9 +93,9 @@ proptest! {
         let Ok(Step::Ask(Screen::Face(_), next)) = asked else { return Err(TestCaseError::fail("窓を尋ねない")) };
         let seen = Seen::Window { visible, size: [wide, 2] };
         let shown = Present::resume(presenter(&mut objects, &mut bytes), next, seen);
-        prop_assert_eq!(shown.is_err(), visible && wide != 2);
+        prop_assert!(shown.is_ok());
         let showing = matches!(shown, Ok(Step::Ask(Screen::Show { .. }, Presenting::Showing { .. })));
-        prop_assert_eq!(showing, visible && wide == 2);
+        prop_assert_eq!(showing, visible);
         let target = ResizeTarget::start(watching(&mut objects, &mut bytes), (ComObject(THIS), Va::new(0)));
         prop_assert!(matches!(target, Ok(Step::Done(_))));
     }

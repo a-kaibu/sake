@@ -1431,6 +1431,7 @@ dependencies = [
  "sake-host",
  "sake-kernel32-core",
  "sake-num",
+ "sake-ordered",
  "sake-pe",
  "sake-save",
  "sake-text",
@@ -2372,6 +2373,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
+ "libm",
  "sake-core",
  "sake-host",
  "sake-kernel32-core",
