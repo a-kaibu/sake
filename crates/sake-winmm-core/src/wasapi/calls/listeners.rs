@@ -8,8 +8,8 @@ use sake_save::Save;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::{Argument, Invoke, Slot};
+use sake_winapi::portable::InterfaceAt;
 use sake_winapi::step::{Halt, Operation, Step};
-use sake_winapi::word::Word;
 
 use super::endpoint::{Once, context_of, first, volume};
 use super::services::answered;
@@ -28,7 +28,7 @@ const ON_NOTIFY: Slot = Slot(3);
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Notification {
     /// 呼ぶ相手。
-    pub listener: u32,
+    pub listener: InterfaceAt,
     /// 中身。
     pub data: Vec<u8>,
     /// 呼ぶ時刻。
@@ -55,7 +55,7 @@ pub fn data(context: [u8; 16], volume: Volume) -> Vec<u8> {
 ///
 /// 相手の仮想関数の表を読めなければ access violation。
 pub fn delivery(guest: &mut Guest<'_>, Notification { listener, data, .. }: Notification) -> Result<Invoke, Halt> {
-    Invoke::method(guest, (ComObject(listener), Word::Narrow), ON_NOTIFY, vec![Argument::Block(data)])
+    Invoke::method(guest, (ComObject(listener.at().get()), listener.width()), ON_NOTIFY, vec![Argument::Block(data)])
 }
 
 /// `after` を音量にして、ホストへ大きさを伝え、登録があれば知らせを並べる。`code` を答える。
@@ -81,23 +81,22 @@ pub(super) fn loudened(state: &Endpoints<'_>, code: u32) -> Step<Wanting, Pendin
 
 operation!(
     /// IAudioEndpointVolume::RegisterControlChangeNotify。
-    RegisterControlChangeNotify, (ComObject, Va), register
+    RegisterControlChangeNotify, (ComObject, InterfaceAt), register
 );
 operation!(
     /// IAudioEndpointVolume::UnregisterControlChangeNotify。
-    UnregisterControlChangeNotify, (ComObject, Va), unregister
+    UnregisterControlChangeNotify, (ComObject, InterfaceAt), unregister
 );
 
 /// 相手の AddRef か Release。
-pub(super) fn counted(guest: &mut Guest<'_>, listener: u32, slot: Slot) -> Result<Wanting, Halt> {
-    Ok(Wanting::Call(Invoke::method(guest, (ComObject(listener), Word::Narrow), slot, Vec::new())?))
+pub(super) fn counted(guest: &mut Guest<'_>, listener: InterfaceAt, slot: Slot) -> Result<Wanting, Halt> {
+    Ok(Wanting::Call(Invoke::method(guest, (ComObject(listener.at().get()), listener.width()), slot, Vec::new())?))
 }
 
-fn register(mut state: Endpoints<'_>, (this, listener): (ComObject, Va)) -> Result<Step<Wanting, Pending>, Halt> {
+fn register(mut state: Endpoints<'_>, (this, listener): (ComObject, InterfaceAt)) -> Result<Step<Wanting, Pending>, Halt> {
     volume(&state, this.0)?;
     let clears = first(&mut state, Once::Listen);
-    let listener = listener.get();
-    if listener == 0 {
+    if listener.at().get() == 0 {
         return Ok(answered(E_INVALIDARG, clears));
     }
     let call = counted(&mut state.guest, listener, Slot::ADD_REF)?;
@@ -114,18 +113,17 @@ pub(super) fn listened(state: Endpoints<'_>, held: Listener, clears: bool) -> St
     Step::Ask(Wanting::Notifier, Pending::Notifying { clears })
 }
 
-fn unregister(mut state: Endpoints<'_>, (this, listener): (ComObject, Va)) -> Result<Step<Wanting, Pending>, Halt> {
+fn unregister(mut state: Endpoints<'_>, (this, listener): (ComObject, InterfaceAt)) -> Result<Step<Wanting, Pending>, Halt> {
     volume(&state, this.0)?;
-    let listener = listener.get();
-    if listener == 0 {
+    if listener.at().get() == 0 {
         return Ok(done(E_INVALIDARG));
     }
-    let removed = withdraw(state.audio, |held| held.object == this.0 && held.listener == listener);
+    let removed = withdraw(state.audio, |held| held.object == this.0 && held.listener.at() == listener.at());
     released(&mut state, removed)
 }
 
 /// `gone` に当てはまる登録と、その相手への届いていない知らせを外して、外した相手を返す。
-pub(super) fn withdraw(audio: &mut Audio, gone: impl Fn(&Listener) -> bool) -> Vec<u32> {
+pub(super) fn withdraw(audio: &mut Audio, gone: impl Fn(&Listener) -> bool) -> Vec<InterfaceAt> {
     let speaker = &mut audio.speaker;
     let mut removed = Vec::new();
     let mut kept = Vec::new();
@@ -142,7 +140,7 @@ pub(super) fn withdraw(audio: &mut Audio, gone: impl Fn(&Listener) -> bool) -> V
 }
 
 /// 相手を一つずつ Release する。
-pub(super) fn released(state: &mut Endpoints<'_>, mut left: Vec<u32>) -> Result<Step<Wanting, Pending>, Halt> {
+pub(super) fn released(state: &mut Endpoints<'_>, mut left: Vec<InterfaceAt>) -> Result<Step<Wanting, Pending>, Halt> {
     let Some(listener) = left.pop() else { return Ok(done(S_OK)) };
     let call = counted(&mut state.guest, listener, Slot::RELEASE)?;
     Ok(Step::Ask(call, Pending::Unlistened { left }))

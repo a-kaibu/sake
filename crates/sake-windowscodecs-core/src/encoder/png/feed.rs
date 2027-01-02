@@ -1,6 +1,6 @@
 //! 受け取った行を、絵の PNG の書き手に足す。書き手は最初の行で作る。
 
-use sake_image::png_write::{Header, Writer};
+use sake_image::png_write::{Header, Writer, Filtering};
 use sake_winapi::step::Halt;
 
 use crate::cases::WindowscodecsCase;
@@ -26,7 +26,7 @@ pub(in crate::encoder) fn fed(draft: &mut Draft, kind: Kind, mut rows: Vec<u8>) 
             return Err(Halt::Refused(WindowscodecsCase::UnmeasuredEncoder.into()));
         }
         let colors = kind.palette(&draft.colors);
-        let header = Header { width: size.width, height: size.height, sample: kind.sample(), per_metre: draft.density, colors: &colors };
+        let header = Header { width: size.width, height: size.height, sample: kind.sample(), per_metre: draft.density, colors: &colors, filtering: Filtering::Adaptive };
         draft.writer = Some(Box::new(Writer::new(&header).ok_or_else(mismatched)?));
     }
     let Some(writer) = draft.writer.as_deref_mut() else { return Err(mismatched()) };

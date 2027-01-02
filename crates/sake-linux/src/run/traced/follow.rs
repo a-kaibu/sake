@@ -23,12 +23,12 @@ impl<M: Machine> Processes<M> {
     ///
     /// # 契約
     /// - 後: 旗の知らせがあれば親は出来事で止まり、vfork なら子がメモリを手放すまで待つ @test(ptrace_behaves_like_linux)
-    pub(in crate::run) fn follow(task: &mut Task<M::Cpu>, spawn: Spawn, child: u32) -> Result<Step, End> {
+    pub(in crate::run) fn follow(task: &mut Task<M::Cpu>, spawn: Spawn, (child, seen): (u32, u32)) -> Result<Step, End> {
         let Some(tracee) = task.own.trace else { return Err(crate::end::state("追われていないスレッドの子を追う")) };
         let birth = birth(spawn);
         // (出来事で止まる間のレジスタは、まだ呼び出しの中)
         Self::debuggee(&mut task.placed.cpu)?.enter_call();
-        task.own.answering = Some(Answering { value: child.into(), vfork: birth.vfork, suspended: true });
+        task.own.answering = Some(Answering { value: seen.into(), vfork: birth.vfork, suspended: true });
         match tracee.options().follows(birth).report {
             Some(event) => Self::trace_stop(task, Stop::Happened(event, child)),
             None => Ok(Step::Again),

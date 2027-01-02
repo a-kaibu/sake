@@ -58,6 +58,7 @@ sake_core::cases! {
         UnreadablePage = "読めない PROPSHEETPAGE の欄か文字列",
         UnknownList = "NULL の並びの ImageList_GetImageInfo と、並びでないハンドル",
         IconArtwork = "Windows の絵のアイコンの ImageList_ReplaceIcon",
+        IconStyle = "ILD_NORMAL と ILD_TRANSPARENT の他の印の ImageList_GetIcon",
         AlphaIconOnPalette = "16 色の並びへの、上の 8 ビットのあるアイコンの ImageList_ReplaceIcon (Windows はディザをかける)",
         FlatList = "幅か高さが 0 以下の画像の並びへ足すか描くとき",
         MaskColor = "ImageList_AddMasked の、上の 8 ビットのある CLR_DEFAULT と CLR_NONE の他の色",

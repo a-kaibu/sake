@@ -4,6 +4,7 @@ use sake_save::Save;
 use sake_winapi::args::ComObject;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::services::serve;
@@ -77,7 +78,7 @@ pub enum Then {
         /// IID の番地。
         iid: u32,
         /// 出力先。
-        out: u32,
+        out: WordOut,
     },
     /// クライアント `client` の区画を貸す。
     Lend {
@@ -86,7 +87,7 @@ pub enum Then {
         /// 借りるフレームの数。
         frames: u32,
         /// 出力先。
-        out: u32,
+        out: WordOut,
     },
     /// クライアント `client` の区画を返す。
     Return {
@@ -166,8 +167,8 @@ pub(super) fn after(mut state: Endpoints<'_>, then: Then) -> Result<Step<Wanting
         Then::Start { client } => Ok(begin(state, client)),
         Then::Stop { client } => Ok(halt(state, client)),
         Then::Prepare { client, request } => prepare(state, client, request),
-        Then::Service { client, iid, out } => serve(state, client, Va::new(iid), Va::new(out)),
-        Then::Lend { client, frames, out } => lend(state, client, frames, Va::new(out)),
+        Then::Service { client, iid, out } => serve(state, client, Va::new(iid), out),
+        Then::Lend { client, frames, out } => lend(state, client, frames, out),
         Then::Return { client, frames, flags } => give_back(state, client, frames, flags),
     }
 }

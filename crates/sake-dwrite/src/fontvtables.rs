@@ -17,6 +17,7 @@ use sake_dwrite_core::collections::{find_family_name, get_font_family_count, get
 use sake_dwrite_core::outline::calls::GetGlyphRunOutline;
 use sake_dwrite_core::newer::glyphs::{get_design_glyph_advances, get_kerning_pair_adjustments, has_kerning_pairs};
 use sake_dwrite_core::newer::calls::{get_metrics1, get_panose, has_character_now, is_monospaced};
+use sake_dwrite_core::newer::compatible::{get_gdi_compatible_glyph_advances, get_gdi_compatible_metrics1};
 use sake_dwrite_core::newer::coverage::{are_characters_local, are_glyphs_local, get_caret_metrics, get_color_palette_count, get_locality, get_palette_entry_count, get_unicode_ranges, has_vertical_glyph_variants, is_color_font, is_glyph_local};
 use sake::win::api::{Dll, api};
 use sake::win::ole32::com::{Interface, Slot};
@@ -142,12 +143,12 @@ pub static IDWRITEFONTFACE7: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteFontFace::GetGdiCompatibleMetrics", pure(glyphs) get_gdi_compatible_metrics)),
         Slot::Missing("IDWriteFontFace::GetGdiCompatibleGlyphMetrics"),
         Slot::Api(api!(Dwrite, "IDWriteFontFace1::GetMetrics", pure(glyphs) get_metrics1)),
-        Slot::Missing("IDWriteFontFace1::GetGdiCompatibleMetrics"),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace1::GetGdiCompatibleMetrics", pure(glyphs) get_gdi_compatible_metrics1)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace1::GetCaretMetrics", pure(glyphs) get_caret_metrics)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace1::GetUnicodeRanges", pure(glyphs) get_unicode_ranges)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace1::IsMonospacedFont", pure(glyphs) is_monospaced)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace1::GetDesignGlyphAdvances", pure(glyphs) get_design_glyph_advances)),
-        Slot::Missing("IDWriteFontFace1::GetGdiCompatibleGlyphAdvances"),
+        Slot::Api(api!(Dwrite, "IDWriteFontFace1::GetGdiCompatibleGlyphAdvances", pure(glyphs) get_gdi_compatible_glyph_advances)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace1::GetKerningPairAdjustments", pure(glyphs) get_kerning_pair_adjustments)),
         Slot::Api(api!(Dwrite, "IDWriteFontFace1::HasKerningPairs", pure(glyphs) has_kerning_pairs)),
         Slot::Missing("IDWriteFontFace1::GetRecommendedRenderingMode"),

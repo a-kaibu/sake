@@ -1,7 +1,7 @@
 //! 出力の終端の音量 (IAudioEndpointVolume・IAudioEndpointVolumeEx) の方法 (Windows 実機 guest/wasapivolume.golden)。
 
 use sake_num::{Absent, OrAbsent as _};
-use sake_winapi::args::{ComObject, Index, ValueType};
+use sake_winapi::args::{ComObject, Index, SingleBits, ValueType};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Halt, Operation, Step, refuse_fault};
 
@@ -67,11 +67,11 @@ operation!(
 );
 operation!(
     /// IAudioEndpointVolume::SetMasterVolumeLevel。
-    SetMasterVolumeLevel, (ComObject, ValueType, Va), set_master_level
+    SetMasterVolumeLevel, (ComObject, SingleBits, Va), set_master_level
 );
 operation!(
     /// IAudioEndpointVolume::SetMasterVolumeLevelScalar。
-    SetMasterVolumeLevelScalar, (ComObject, ValueType, Va), set_master_scalar
+    SetMasterVolumeLevelScalar, (ComObject, SingleBits, Va), set_master_scalar
 );
 operation!(
     /// IAudioEndpointVolume::GetMasterVolumeLevel。
@@ -83,11 +83,11 @@ operation!(
 );
 operation!(
     /// IAudioEndpointVolume::SetChannelVolumeLevel。
-    SetChannelVolumeLevel, (ComObject, Index, ValueType, Va), set_channel_level
+    SetChannelVolumeLevel, (ComObject, Index, SingleBits, Va), set_channel_level
 );
 operation!(
     /// IAudioEndpointVolume::SetChannelVolumeLevelScalar。
-    SetChannelVolumeLevelScalar, (ComObject, Index, ValueType, Va), set_channel_scalar
+    SetChannelVolumeLevelScalar, (ComObject, Index, SingleBits, Va), set_channel_scalar
 );
 operation!(
     /// IAudioEndpointVolume::GetChannelVolumeLevel。
@@ -147,24 +147,24 @@ fn change_master(state: Endpoints<'_>, before: Volume, decibels: f32, context: V
 }
 
 /// デシベルの引数。範囲の外は `None`。
-fn given(level: ValueType) -> Option<f32> {
+fn given(level: SingleBits) -> Option<f32> {
     let decibels = f32::from_bits(level.0);
     endpoint::taken(decibels, LOWEST, 0.0).then_some(decibels)
 }
 
 /// 段の値の引数のデシベル。範囲の外は `None`。
-fn given_scalar(level: ValueType) -> Option<f32> {
+fn given_scalar(level: SingleBits) -> Option<f32> {
     let scalar = f32::from_bits(level.0);
     endpoint::taken(scalar, 0.0, 1.0).then(|| endpoint::decibels_of_taken(scalar))
 }
 
-fn set_master_level(mut state: Endpoints<'_>, (this, level, context): (ComObject, ValueType, Va)) -> Result<Step<Wanting, Pending>, Halt> {
+fn set_master_level(mut state: Endpoints<'_>, (this, level, context): (ComObject, SingleBits, Va)) -> Result<Step<Wanting, Pending>, Halt> {
     let before = volume(&state, this.0)?;
     let Some(decibels) = given(level) else { return Ok(refusal(&mut state)) };
     change_master(state, before, decibels, context)
 }
 
-fn set_master_scalar(mut state: Endpoints<'_>, (this, level, context): (ComObject, ValueType, Va)) -> Result<Step<Wanting, Pending>, Halt> {
+fn set_master_scalar(mut state: Endpoints<'_>, (this, level, context): (ComObject, SingleBits, Va)) -> Result<Step<Wanting, Pending>, Halt> {
     let before = volume(&state, this.0)?;
     let Some(decibels) = given_scalar(level) else { return Ok(refusal(&mut state)) };
     change_master(state, before, decibels, context)
@@ -189,13 +189,13 @@ fn change_channel(state: Endpoints<'_>, before: Volume, (channel, decibels): (u3
     announced(state, after, context, S_OK)
 }
 
-fn set_channel_level(mut state: Endpoints<'_>, (this, channel, level, context): (ComObject, Index, ValueType, Va)) -> Result<Step<Wanting, Pending>, Halt> {
+fn set_channel_level(mut state: Endpoints<'_>, (this, channel, level, context): (ComObject, Index, SingleBits, Va)) -> Result<Step<Wanting, Pending>, Halt> {
     let before = volume(&state, this.0)?;
     let Some(decibels) = given(level) else { return Ok(refusal(&mut state)) };
     change_channel(state, before, (channel.0, decibels), context)
 }
 
-fn set_channel_scalar(mut state: Endpoints<'_>, (this, channel, level, context): (ComObject, Index, ValueType, Va)) -> Result<Step<Wanting, Pending>, Halt> {
+fn set_channel_scalar(mut state: Endpoints<'_>, (this, channel, level, context): (ComObject, Index, SingleBits, Va)) -> Result<Step<Wanting, Pending>, Halt> {
     let before = volume(&state, this.0)?;
     let Some(decibels) = given_scalar(level) else { return Ok(refusal(&mut state)) };
     change_channel(state, before, (channel.0, decibels), context)
