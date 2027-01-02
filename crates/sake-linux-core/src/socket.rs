@@ -7,6 +7,8 @@ pub use self::tcp::TcpSetting;
 pub use self::control::{ancillary, control_length, descriptors_fitting, rights, Ancillary, Sender, MOST_CARRIED};
 pub use self::address::{internet_binding, internet_peer, internet_destination, unspecified, internet_address};
 mod names;
+mod setting;
+pub use self::setting::{Setting, setting};
 pub use self::names::{Name, Peer, peer, Accepting, accepting, Message, message, Receiving, receiving, binding, name};
 use crate::errno::Errno;
 use sake_num::{Absent, OrAbsent as _};
@@ -177,55 +179,6 @@ pub const fn foreign_level(kind: Kind, number: u32) -> bool {
         Kind::Packet => return false,
     };
     number != 0 && number != 1 && number != own
-}
-
-/// 値を聞ける設定。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Setting {
-    /// `SO_ERROR`。
-    Error,
-    /// `SO_TYPE`。
-    Kind,
-    /// `SO_DOMAIN`。
-    Domain,
-    /// `SO_PROTOCOL`。
-    Protocol,
-    /// `SO_ACCEPTCONN`。
-    Listening,
-    /// `SO_REUSEADDR`。
-    Reuse,
-    /// `SO_KEEPALIVE`。
-    KeepAlive,
-    /// `IP_RECVERR`: 届かなかった知らせを、相手を決めていなくても受ける。
-    Reports,
-    /// `SO_PEERCRED`。
-    Peer,
-    /// TCP の階層の設定。
-    Tcp(TcpSetting),
-}
-
-/// 設定の番号の意味。扱わない番号は `None`。
-///
-/// # 契約
-/// - 後: 名前の番号は `SO_*` と `IP_*` の値 @test(sake-linux-core socket::tests::only_known_settings_are_read)
-#[must_use]
-pub const fn setting(level: Level, name: u32) -> Option<Setting> {
-    match (level, name) {
-        (Level::Socket, 2) => Some(Setting::Reuse),
-        (Level::Socket, 9) => Some(Setting::KeepAlive),
-        (Level::Socket, 17) => Some(Setting::Peer),
-        (Level::Socket, 3) => Some(Setting::Kind),
-        (Level::Socket, 4) => Some(Setting::Error),
-        (Level::Socket, 30) => Some(Setting::Listening),
-        (Level::Socket, 38) => Some(Setting::Protocol),
-        (Level::Socket, 39) => Some(Setting::Domain),
-        (Level::Internet, 11) => Some(Setting::Reports),
-        (Level::Tcp, _) => match TcpSetting::named(name) {
-            Some(setting) => Some(Setting::Tcp(setting)),
-            None => None,
-        },
-        _ => None,
-    }
 }
 
 /// 相手の資格 `struct ucred` のバイト列。`process`・`user`・`group` の順で、相手が無ければ番号 0 と、無い利用者とグループ (-1)。

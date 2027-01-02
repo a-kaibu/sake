@@ -94,7 +94,7 @@ impl<S: Store> Files<S> {
         let system = self.tree.node(node)?.owner;
         let path = [b"/dev/pts/".as_slice(), number.to_string().as_bytes()].concat();
         let name = self.tree.plant(&self.rules, &path, NewBody::Device(Device::Terminal(number)), system, self.own.identity, SLAVE_RIGHTS)?;
-        self.tree.tell_entry(name.parent, &name.name, false, Entry::Created);
+        self.tree.tell_entry(name.parent.node, &name.name, false, Entry::Created);
         let object = self.table.fresh()?;
         self.table.terminals.insert(number, Terminal { pseudo: Pseudo::default(), object, name: Some(name) });
         Ok(Target::Terminal { node, number, end: End::Master })
@@ -116,8 +116,8 @@ impl<S: Store> Files<S> {
     /// 元側が閉じた端末の、従属側の名前を外す。
     pub(crate) fn discard_unplugged(&mut self) -> Answer<()> {
         for name in std::mem::take(&mut self.table.unplugged) {
-            if self.tree.directory(name.parent)?.entry(&name.name) == Some(name.node) {
-                self.remove_entry(name.parent, &name.name)?;
+            if self.tree.directory(name.parent.node)?.entry(&name.name) == Some(name.node.node) {
+                self.remove_entry(name.parent.node, &name.name)?;
             }
         }
         Ok(())

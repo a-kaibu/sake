@@ -12,13 +12,13 @@ impl<S: Store> Files<S> {
     /// `path` に、今の利用者の持つ名前空間の並びを置く。どのプロセスも、始めの名前空間に居る。
     pub(super) fn expose_namespaces(&mut self, path: &[u8], (system, owner): (Identity, Identity)) -> Answer<()> {
         let directory = self.tree.plant(&self.rules, path, NewBody::Directory, system, owner, LINKS_DIRECTORY)?;
-        self.tree.belong_to_system(directory.node, Origin::NamespaceLinks)?;
+        self.tree.belong_to_system(directory.node.node, Origin::NamespaceLinks)?;
         // (並びは付けたのが新しい順なので、Linux の順と逆に置く)
         for (name, space) in LINKS.iter().rev() {
             let namespace = Namespace::initial(*space);
             self.tree.found_namespace(namespace, system)?;
             let link = self.tree.plant(&self.rules, &[path, b"/", name].concat(), NewBody::Magic(Magic::Namespace(namespace)), system, owner, RIGHTS)?;
-            self.tree.belong_to_system(link.node, Origin::Processes)?;
+            self.tree.belong_to_system(link.node.node, Origin::Processes)?;
         }
         Ok(())
     }

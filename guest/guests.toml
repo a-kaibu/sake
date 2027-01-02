@@ -1282,6 +1282,20 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "gdipcua"
+about = "GDI+ のペンの矢じりの端"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64gdipcua"
+about = "gdipcua.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -2969,6 +2983,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64procgroups"
+about = "CPU の組と組の CPU の数を尋ねる x64 のゲスト (`guest/x64procgroups.c`、7-Zip)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "largepage"
 about = "大きいページの最小の大きさ (GetLargePageMinimum) のゲスト (`guest/largepage.c`、7-Zip)。"
 golden = true
@@ -4236,6 +4257,12 @@ codepage = 1252
 [[guest]]
 name = "profnames"
 about = "初期化ファイルの節の名前の一覧のゲスト (`guest/profnames.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "contitle"
+about = "コンソールの題名、サイクル数、時刻の調整のゲスト (`guest/contitle.c`)。"
 golden = true
 codepage = 1252
 
@@ -6603,6 +6630,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "flatinfo"
+about = "版 5.82 の平らなスクロールバーの GetScrollInfo などのゲスト (`guest/flatinfo.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "flatinfo6"
+about = "コモンコントロール版 6 の平らなスクロールバーの GetScrollInfo などのゲスト (`guest/flatinfo6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "flatuninit"
 about = "コモンコントロール版 5.82 の UninitializeFlatSB のゲスト (`guest/flatuninit.c`)。"
 golden = true
@@ -6683,6 +6722,13 @@ golden = true
 name = "wasapiservice"
 about = "IAudioClient::GetService の時計と音量のゲスト (`guest/wasapiservice.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "recording"
+about = "録音の装置 (waveIn・midiIn) の無い機械のゲスト (`guest/recording.c`)。"
+golden = true
+exit = 42
 codepage = 1252
 
 [[guest]]
@@ -16876,8 +16922,23 @@ name = "x64power"
 about = "power を x64 で動かすゲスト (`guest/x64power.c`)。"
 golden = true
 exit = 42
-machine = "x64"
 codepage = 1252
+machine = "x64"
+
+[[guest]]
+name = "dwmget"
+about = "dwmapi の枠と合成の関数を読むゲスト (`guest/dwmget.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dwmget"
+about = "dwmget を x64 で動かすゲスト (`guest/x64dwmget.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "appask"
@@ -17962,6 +18023,12 @@ codepage = 1252
 [[guest]]
 name = "imageresload"
 about = "ImageList_LoadImageA と ImageList_LoadImageW を確かめるゲスト (`guest/imageresload.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "imagecount"
+about = "ImageList_SetImageCount と ImageList_SetOverlayImage のゲスト (`guest/imagecount.c`)。"
 golden = true
 codepage = 1252
 
@@ -20163,6 +20230,11 @@ about = "整数の形のテクスチャを番地で読む (ld) と大きさの�
 golden = true
 
 [[guest]]
+name = "dxginoscreen"
+about = "画面の出力の無いアダプタの鎖の全画面の切り替えのゲスト (`guest/dxginoscreen.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -20483,6 +20555,21 @@ codepage = 1252
 [[guest]]
 name = "x64trayicon"
 about = "guest/trayicon.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
+name = "appmodel"
+about = "AppUserModelID の shell32 の関数のゲスト (`guest/appmodel.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64appmodel"
+about = "guest/appmodel.c の x64 版。"
 golden = true
 exit = 42
 codepage = 1252

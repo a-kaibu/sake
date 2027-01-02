@@ -21,6 +21,17 @@ ImageList_GetBkColor@4
 ImageList_GetIconSize@12
 ImageList_GetIcon@12
 ImageList_Replace@16
+ImageList_SetImageCount@8
+ImageList_SetOverlayImage@12
+FlatSB_EnableScrollBar@12
+FlatSB_GetScrollInfo@12
+FlatSB_GetScrollProp@12
+FlatSB_GetScrollRange@16
+FlatSB_SetScrollPos@16
+FlatSB_SetScrollRange@20
+FlatSB_ShowScrollBar@12
+FlatSB_GetScrollPos@8
+FlatSB_SetScrollProp@16
 ImageList_LoadImageA@28
 ImageList_LoadImageW@28
 ImageList_GetImageCount@4

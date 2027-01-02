@@ -1,6 +1,6 @@
 //! 開いた物の中身の型。
 
-use sake_net_core::inet::Endpoint;
+use sake_net_core::inet::{Endpoint, Group};
 use sake_net_core::local::Shut;
 
 use crate::route::RouteKind;
@@ -49,6 +49,8 @@ pub(crate) struct Socket {
     pub(crate) shut: Shut,
     /// 番地の使い回しを頼んだ (`SO_REUSEADDR`)。
     pub(crate) reuse: bool,
+    /// port を分け合う組の頼み。
+    pub(crate) group: Group,
     /// 相手が居るかの確かめを頼んだ (`SO_KEEPALIVE`)。ループバックの相手は消えずに居なくならないので、観察できるのはこの値だけ。
     pub(crate) keepalive: bool,
     /// 届かなかった知らせを、相手を決めていなくても受ける (`IP_RECVERR`)。
@@ -62,7 +64,7 @@ pub(crate) struct Socket {
 impl Socket {
     /// 作ったばかりの `kind` のソケット。
     pub(super) fn new(kind: SocketKind) -> Socket {
-        Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default(), reuse: false, keepalive: false, reports: false, peer: None, tcp: TcpOptions::default() }
+        Socket { kind, mode: SOCKET_MODE, times: Times::new(Time::default()), shut: Shut::default(), reuse: false, group: Group::Alone, keepalive: false, reports: false, peer: None, tcp: TcpOptions::default() }
     }
 }
 
