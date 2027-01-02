@@ -64,6 +64,16 @@ static LRESULT CALLBACK push_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpa
         put("\r\n");
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
+    if (msg == 0x0111u && logging) {
+        /* WM_COMMAND の lParam はボタンのハンドルなので名前で書く。 */
+        indent();
+        put_window("proc", hwnd);
+        put_value(" msg", msg);
+        put_value(" wparam", wparam);
+        put_window(" window", (HWND)lparam);
+        put("\r\n");
+        return DefWindowProcA(hwnd, msg, wparam, lparam);
+    }
     if (msg != 0x0021u || !logging) {
         return log_proc(hwnd, msg, wparam, lparam);
     }
@@ -83,6 +93,9 @@ static void button(DWORD flags) {
     static MOUSE_INPUT input;
     input.flags = flags;
     SendInput(1, &input, sizeof input);
+    Sleep(50);
+    drain();
+    /* 離した後の WM_MOUSEMOVE は遅れて来る。 */
     Sleep(50);
     drain();
 }
