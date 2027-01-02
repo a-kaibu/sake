@@ -89,15 +89,29 @@ static LRESULT CALLBACK push_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpa
     return result;
 }
 
+/* 列が空になるまで配る (離した後の WM_MOUSEMOVE が来る回は実行ごとに違うので、区切りは書かない)。 */
+static void pump(void) {
+    MSG msg;
+    while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
+        if (is_watched(msg.hwnd) && logging) {
+            put_window("peek", msg.hwnd);
+            put_value(" msg", msg.message);
+            put_value(" wparam", msg.wparam);
+            put_value(" lparam", (DWORD)msg.lparam);
+            put("\r\n");
+        }
+        DispatchMessageA(&msg);
+    }
+}
+
 static void button(DWORD flags) {
     static MOUSE_INPUT input;
     input.flags = flags;
     SendInput(1, &input, sizeof input);
     Sleep(50);
-    drain();
-    /* 離した後の WM_MOUSEMOVE は遅れて来る。 */
+    pump();
     Sleep(50);
-    drain();
+    pump();
 }
 
 static void state(const char *label, HWND target) {
