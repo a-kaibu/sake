@@ -59,13 +59,13 @@ pub(super) fn surfaced(ctx: &mut Ctx<'_, '_, Opengl32>, asked: Surfacing) -> Res
         Surfacing::Aim(dc) => Surfaced::Aim(needs::target(ctx, dc).ok()),
         Surfacing::Read { api, dc, rows } => Surfaced::Rows(needs::target_rows(ctx, api, dc, rows)?),
         Surfacing::Write { api, dc, first, rows } => {
-            needs::put_target_rows(ctx, api, dc, first, &rows)?;
-            Surfaced::Written
+            needs::put_target_rows(ctx, api, dc, first, rows.rows())?;
+            Surfaced::Written(rows.pixels)
         }
         Surfacing::Cells { dc, format } => Surfaced::Cells(needs::cells(ctx, dc, format)),
         Surfacing::Fail(error) => {
             ctx.set_last_error(error)?;
-            Surfaced::Written
+            Surfaced::Written(Vec::new())
         }
     })
 }
