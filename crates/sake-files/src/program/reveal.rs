@@ -151,6 +151,7 @@ impl<S: Store> Files<S> {
             (b"/uid_map", Told::IdMap(told_of, IdFile::Users), SETTING_RIGHTS),
             (b"/gid_map", Told::IdMap(told_of, IdFile::Groups), SETTING_RIGHTS),
             (b"/setgroups", Told::IdMap(told_of, IdFile::Setgroups), SETTING_RIGHTS),
+            (b"/timens_offsets", Told::TimeOffsets(told_of), SETTING_RIGHTS),
             (b"/status", Told::Report(told_of), TOLD_RIGHTS),
             (b"/environ", Told::Environment(told_of), SECRET_RIGHTS),
         ] {
@@ -232,7 +233,7 @@ impl Tree {
             self.drop_descriptors(listed);
             self.unname(directory, &descriptors, rules.reading)?;
         }
-        for file in FILES.into_iter().chain([&b"setgroups"[..]]) {
+        for file in FILES.into_iter().chain([&b"setgroups"[..], &b"timens_offsets"[..]]) {
             self.unname(directory, &named(rules, file)?, rules.reading)?;
         }
         self.drop_namespaces(rules, directory)?;

@@ -1,5 +1,6 @@
 //! コマンド行の名前の規則の性質。Windows 実機との照合は guest/childproc.c の縦断試験。
 
+use super::shell::Outcome;
 use super::{Extras, measured_arguments, name_ends_at, quoted_end, with_extension};
 
 /// 測った引数の形は五つがどれも 0 のときだけ。
@@ -67,4 +68,12 @@ fn child_with_extension() {
     } else {
         assert!(out.len() == 7 && &out[3..] == b".exe");
     }
+}
+
+/// 起こせば hInstApp 0x2A とハンドル、起こせなければ 0。cbSize が違えば hProcess を書かない。
+#[kani::proof]
+fn shell_execute_answer() {
+    let handle: u32 = kani::any();
+    let answers = [Outcome::Started(handle), Outcome::Missing, Outcome::Unassociated, Outcome::Denied].map(|outcome| (outcome.instance(), outcome.process()));
+    assert_eq!(answers, [(0x2A, Some(handle)), (2, Some(0)), (31, Some(0)), (5, None)]);
 }

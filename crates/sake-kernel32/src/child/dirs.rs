@@ -22,12 +22,3 @@ pub(super) fn search_dirs(ctx: &Ctx<'_, '_, Kernel32>, name: &[u8]) -> Result<Ve
 pub fn standard_dirs(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<Vec<HostPath>, End> {
     search_paths::standard_dirs(ctx).map_err(|halt| sake::win::step::ended(api, halt))
 }
-
-/// システムのディレクトリと `PATH` のディレクトリ (32 ビットのシステム、16 ビットのシステム、Windows、`PATH` の順)。
-///
-/// # 契約
-/// - 拒む: [`search_paths::system_dirs`] の拒むものは `api` の誤り
-/// - 後: ディレクトリの列 @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests shellrun::the_default_host_matches_windows)
-pub fn system_dirs(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<Vec<HostPath>, End> {
-    search_paths::system_dirs(ctx).map_err(|halt| sake::win::step::ended(api, halt))
-}

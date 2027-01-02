@@ -5,7 +5,7 @@ use sake_winfiles::relocating::Relocating;
 
 use crate::host::{FileIdentity, FoldedPath, HostPath, Relocation, StorageError};
 use crate::svc::files::{Obstacle, Opening};
-use crate::win::ctx::Ctx;
+use crate::win::ctx::{Ctx, DllState};
 use crate::win::kernel32::look::{Kind, obstacle_at};
 use crate::win::kernel32::mapping::shell::{follow_move, held, held_below};
 use crate::win::kernel32::{Kernel32, notify};
@@ -17,7 +17,7 @@ pub fn relocating<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Relocat
     ctx
 }
 
-impl Relocating for Ctx<'_, '_, Kernel32> {
+impl<D: DllState> Relocating for Ctx<'_, '_, D> {
     fn shift(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
         self.env().host.relocate(from, to, how)
     }
@@ -47,7 +47,7 @@ impl Relocating for Ctx<'_, '_, Kernel32> {
     }
 
     fn moved_mapping(&mut self, from: &FoldedPath, to: &FoldedPath) {
-        follow_move(self, from, Some(to));
+        follow_move(&mut self.base(), from, Some(to));
     }
 
     fn told_move(&mut self, names: (&FoldedPath, &FoldedPath), kind: Kind, replaced: bool, archived: bool) -> Result<(), Halt> {

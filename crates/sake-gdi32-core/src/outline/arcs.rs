@@ -1,6 +1,7 @@
 //! 弧: `Arc`・`ArcTo`・`AngleArc`・`Chord`・`Pie` (28.4 の固定小数点の走査、guest/gdiarc.golden)。
 
 use sake_raster::gdi::arc::Reach;
+use sake_raster::gdi::plane::Frame;
 use sake_raster::gdi::figure::{Between, Figure, Segment, Slice, Sweep};
 use sake_raster::geom::Point;
 use sake_winapi::args::{Coord, Hdc, Number, SingleBits};
@@ -16,7 +17,7 @@ use crate::dash::Phase;
 use crate::dc::Hgdi;
 use crate::drawing::{Drawing, device_point};
 use crate::figures::{arc_fits, device_position};
-use crate::stroke::{inside_rows, shape_frame};
+use crate::stroke::{inside_diameter, inside_rows, pen_frame, shape_frame};
 
 /// 選んだペンでの図形の箱の取り方。ペンが無ければ、記録の途中でも枠を引かない図形の箱から作る (guest/pathfill.golden の unframed)。
 pub(super) fn reach(table: &dyn Table, sink: &Sink) -> Reach {
@@ -24,26 +25,41 @@ pub(super) fn reach(table: &dyn Table, sink: &Sink) -> Reach {
 }
 
 /// 図形の行き先と、外接の矩形・始点・終点 (論理の座標) の弧の輪郭。DC が NULL なら FALSE、矩形の幅か高さが 0 画素なら何もせず TRUE が図形の答え。
-fn arc_figure(lent: &Drawing<'_>, dc: Hdc, [left, top, right, bottom, sx, sy, ex, ey]: [Coord; 8], slice: Slice) -> Result<Result<(Sink, Figure), Answer>, Halt> {
+fn arc_figure(lent: &Drawing<'_>, dc: Hdc, [left, top, right, bottom, sx, sy, ex, ey]: [Coord; 8], slice: Slice) -> Result<Result<(Sink, Arced), Answer>, Halt> {
     if dc.0 == 0 {
         return Ok(Err(Answer::new(FALSE)));
     }
     let sink = sink(lent.table, lent.bits, dc)?;
     let frame = sink.plane()?.frame(opposite(left, top, right, bottom), reach(lent.table, &sink), sink.turn());
-    let figure = frame.and_then(|frame| Figure::arc(&frame, Between { start: Point { x: sx.0, y: sy.0 }, end: Point { x: ex.0, y: ey.0 } }, slice));
-    Ok(figure.map(|figure| (sink, figure)).ok_or(Answer::new(TRUE)))
+    let between = Between { start: Point { x: sx.0, y: sy.0 }, end: Point { x: ex.0, y: ey.0 } };
+    let found = frame.and_then(|frame| Some(Arced { figure: Figure::arc(&frame, between, slice)?, frame, between }));
+    Ok(found.map(|arced| (sink, arced)).ok_or(Answer::new(TRUE)))
+}
+
+/// 弧の図形と、それを作った箱と径の点。
+struct Arced {
+    /// 図形の箱。
+    frame: Frame,
+    /// 弧の両端を決める点。
+    between: Between,
+    /// 箱の弧の輪郭。
+    figure: Figure,
 }
 
 /// `Arc`・`Chord`・`Pie` の共通部。描いて TRUE。記録の途中ならパスへ足して TRUE。
 fn draw_arc_shape(mut lent: Drawing<'_>, dc: Hdc, corners: [Coord; 8], slice: Slice) -> Result<Answer, Halt> {
-    let (sink, figure) = match arc_figure(&lent, dc, corners, slice)? {
+    let (sink, Arced { frame: boxed_in, between, figure }) = match arc_figure(&lent, dc, corners, slice)? {
         Ok(found) => found,
         Err(answer) => return Ok(answer),
     };
     match &sink {
         Sink::Path(tape) => tape.record(lent.table, |path| path.add(Some(figure)))?,
         Sink::Paper(paper) => {
-            let frame = shape_frame(lent.table, paper.dc(), paper.target())?;
+            let frame = pen_frame(lent.table, paper.dc(), paper.target())?;
+            let figure = match inside_diameter(frame.as_ref())? {
+                Some(pen) => boxed_in.inside(pen).and_then(|inner| Figure::arc(&inner, between, slice)).ok_or(refused(Gdi32Case::InsideFrameShape))?,
+                None => figure,
+            };
             if figure.closed {
                 let rows = inside_rows(paper.target(), &figure);
                 on(lent.table, &mut lent.guest, paper, |board| board.enclose(frame.as_ref(), Phase::Framed, &[figure], &rows))?;
@@ -120,7 +136,7 @@ fn follow(lent: &mut Drawing<'_>, dc: Hdc, sink: &Sink, figure: Figure) -> Resul
 ///
 /// DC でないハンドル、測っていないペン、描けない面。
 pub fn arc_to(mut lent: Drawing<'_>, (dc, left, top, right, bottom, sx, sy, ex, ey): ArcArgs) -> Result<Answer, Halt> {
-    let (sink, figure) = match arc_figure(&lent, dc, [left, top, right, bottom, sx, sy, ex, ey], Slice::Arc)? {
+    let (sink, Arced { figure, .. }) = match arc_figure(&lent, dc, [left, top, right, bottom, sx, sy, ex, ey], Slice::Arc)? {
         Ok(found) => found,
         Err(answer) => return Ok(answer),
     };
