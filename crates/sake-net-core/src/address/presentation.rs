@@ -87,13 +87,19 @@ pub fn four(text: &[u16]) -> Parsed {
 /// IPv6 の住所を読んでいる途中。
 struct Reading<'a> {
     text: &'a [u16],
-    /// 書いたバイト。`::` は 0 の組を一つ書いておき、終わりに広げる。
+    /// 書いたバイト。先頭の `::` は 0 の組を一つ書き、途中の `::` は位置だけを覚える (実機の書き方)。終わりに広げる。
     written: Vec<u8>,
-    /// `::` の 0 の組の位置。
+    /// `::` の位置。
     gap: Option<usize>,
 }
 
 impl Reading<'_> {
+    /// 住所の長さのうち使ったバイト: 書いたものと、途中の `::` が表す 0 の組の一つ分。
+    fn used(&self) -> usize {
+        let reserved = if self.gap.is_some_and(|gap| gap > 0) { 2 } else { 0 };
+        self.written.len().saturating_add(reserved)
+    }
+
     /// `::` より後の組を末尾へ寄せて、住所を終える。`end` は読み終えた位置。
     fn closed(mut self, end: usize) -> Parsed {
         if let Some(gap) = self.gap {
@@ -113,7 +119,7 @@ impl Reading<'_> {
             at = end.saturating_add(1);
         }
         let Some((value, end)) = octet(self.text, at, true) else { return Parsed::refused(self.written) };
-        if self.gap.is_none() && self.written.len() != 15 {
+        if self.gap.is_none() && self.written.len() != 15 || self.used() >= 16 {
             return Parsed::refused(self.written);
         }
         self.written.push(value);
@@ -131,7 +137,7 @@ impl Reading<'_> {
                 return Parsed::refused(self.written);
             };
             let end = at.saturating_add(count);
-            if is(self.text, end, b'.') && self.written.len() <= 12 {
+            if is(self.text, end, b'.') && self.used() <= 12 {
                 return self.tail(at);
             }
             let more = is(self.text, end, b':');
@@ -140,16 +146,15 @@ impl Reading<'_> {
             }
             self.written.extend(value.to_be_bytes());
             let second = more && is(self.text, end.saturating_add(1), b':');
-            if self.written.len() >= 16 || !more || (second && self.gap.is_some()) {
+            if self.used() >= 16 || !more || (second && self.gap.is_some()) {
                 return self.closed(end);
             }
             at = end.saturating_add(1);
             after_gap = second;
             if second {
                 self.gap = Some(self.written.len());
-                self.written.extend([0, 0]);
                 at = at.saturating_add(1);
-                if self.written.len() >= 16 {
+                if self.used() >= 16 {
                     return self.closed(at);
                 }
             }
