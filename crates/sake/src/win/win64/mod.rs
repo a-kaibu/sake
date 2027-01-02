@@ -24,7 +24,7 @@ mod load;
 mod reenter;
 mod single;
 mod variadic;
-pub(super) use reenter::Placed;
+pub(super) use reenter::{Placed, WideFrame};
 mod threads;
 mod unwinder;
 

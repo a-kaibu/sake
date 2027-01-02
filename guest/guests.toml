@@ -12090,6 +12090,34 @@ about = "自分のスレッドに掛けるウィンドウのフックのゲス�
 golden = true
 
 [[guest]]
+name = "hookstatus"
+about = "WH_CALLWNDPROC を掛けたまま状態の帯を作るゲスト (`guest/hookstatus.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64hookstatus"
+about = "WH_CALLWNDPROC を掛けたまま状態の帯を作る x64 のゲスト (`guest/x64hookstatus.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
+name = "callsend"
+about = "WH_CALLWNDPROC のフックと送るメッセージ (`guest/callsend.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64callsend"
+about = "guest/callsend.c の x64 版。"
+machine = "x64"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "hookchain"
 about = "WH_GETMESSAGE のフックの連なり (`guest/hookchain.c`)。"
 golden = true

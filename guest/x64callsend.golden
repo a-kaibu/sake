@@ -1,0 +1,40 @@
+hooked=0x00000001
+[create]
+  create hooked=0x00000001 same=0x00000000 params=0x00000000
+[app]
+second code=0x00000000 mine=0x00000000 other message=0x00008001 wparam=0x00000003
+first code=0x00000000 mine=0x00000000 other message=0x00008001 wparam=0x00000003
+  proc message=0x00008001 wparam=0x00000003
+  result=0x00000005
+[changed by the hook]
+second code=0x00000000 mine=0x00000000 other message=0x00008002 wparam=0x00000003
+first code=0x00000000 mine=0x00000000 other message=0x00008009 wparam=0x00000063
+  proc message=0x00008002 wparam=0x00000003
+  result=0x00000005
+[button]
+second code=0x00000000 mine=0x00000000 button message=0x000000f0 wparam=0x00000000
+first code=0x00000000 mine=0x00000000 button message=0x000000f0 wparam=0x00000000
+  result=0x00000000
+[text]
+second code=0x00000000 mine=0x00000000 other message=0x0000000c wparam=0x00000000
+first code=0x00000000 mine=0x00000000 other message=0x0000000c wparam=0x00000000
+  proc message=0x0000000c wparam=0x00000000 same=0x00000001
+  result=0x00000001
+[set window text]
+second code=0x00000000 mine=0x00000000 other message=0x0000000c wparam=0x00000000
+first code=0x00000000 mine=0x00000000 other message=0x0000000c wparam=0x00000000
+  proc message=0x0000000c wparam=0x00000000 same=0x00000001
+[second keeps it]
+second code=0x00000000 mine=0x00000000 other message=0x00008003 wparam=0x00000000
+  proc message=0x00008003 wparam=0x00000000
+  result=0x00000005
+[posted]
+  proc message=0x00008004 wparam=0x00000000
+removed=0x00000001
+[one left]
+first code=0x00000000 mine=0x00000000 other message=0x00008006 wparam=0x00000000
+  proc message=0x00008006 wparam=0x00000000
+  result=0x00000005
+[none left]
+  proc message=0x00008007 wparam=0x00000000
+  result=0x00000005
