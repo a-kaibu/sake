@@ -206,5 +206,5 @@ StartServiceA@12
 SetServiceStatus@8
 StartServiceCtrlDispatcherA@4
 RegisterServiceCtrlHandlerA@8
-CreateRestrictedToken@36
 ImpersonateLoggedOnUser@4
+EnumServicesStatusA@32

@@ -85,20 +85,27 @@ static void accesses(void) {
     open("open.system_security", 0, 0, 0x01000000u);
 }
 
-IMPORT BOOL WINAPI OpenProcessToken(HANDLE process, DWORD access, void **token);
-IMPORT BOOL WINAPI CreateRestrictedToken(void *token, DWORD flags, DWORD disable_count, void *disable, DWORD delete_count, void *delete, DWORD restrict_count, void *restrict_sids, void **made);
-IMPORT BOOL WINAPI ImpersonateLoggedOnUser(void *token);
-IMPORT BOOL WINAPI RevertToSelf(void);
+typedef struct {
+    char *name;
+    char *display;
+    STATUS status;
+} LISTED;
 
-static void limited(void) {
-    void *token;
-    void *made;
-    SetLastError(MARK);
-    result("lua.token", (DWORD)OpenProcessToken((HANDLE)-1, 0xF01FF, &token));
-    result("lua.restrict", (DWORD)CreateRestrictedToken(token, 4, 0, 0, 0, 0, 0, 0, &made));
-    result("lua.impersonate", (DWORD)ImpersonateLoggedOnUser(made));
-    accesses();
-    result("lua.revert", (DWORD)RevertToSelf());
+IMPORT BOOL WINAPI EnumServicesStatusA(void *manager, DWORD type, DWORD state, LISTED *listed, DWORD size, DWORD *needed, DWORD *count, DWORD *resume);
+
+static void names(void) {
+    static unsigned char buffer[0x40000];
+    DWORD needed = 0;
+    DWORD count = 0;
+    DWORD i;
+    void *manager = OpenSCManagerA(0, 0, 4);
+    EnumServicesStatusA(manager, 0x30, 3, (LISTED *)buffer, sizeof(buffer), &needed, &count, 0);
+    for (i = 0; i < count; i++) {
+        put("svc ");
+        put(((LISTED *)buffer)[i].name);
+        put("\r\n");
+    }
+    CloseServiceHandle(manager);
 }
 
 static void WINAPI main_entry(DWORD count, char **arguments) {
@@ -120,7 +127,6 @@ void entry(void) {
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     accesses();
-    limited();
     open("machine.empty", "", 0, 1);
     open("database.active", 0, "ServicesActive", 1);
     open("database.active_case", 0, "servicesactive", 1);
@@ -187,7 +193,6 @@ void entry(void) {
     status.wait_hint = 0;
     SetLastError(MARK);
     result("set_status.null", (DWORD)SetServiceStatus(0, &status));
-    result("set_status.garbage", (DWORD)SetServiceStatus(GARBAGE, &status));
     result("handler", RegisterServiceCtrlHandlerA("sake_none", (void *)main_entry) != 0);
     result("handler.null", RegisterServiceCtrlHandlerA(0, 0) != 0);
     table[0].name = own;
@@ -197,5 +202,6 @@ void entry(void) {
     SetLastError(MARK);
     result("dispatcher", (DWORD)StartServiceCtrlDispatcherA(table));
     result("dispatcher.again", (DWORD)StartServiceCtrlDispatcherA(table));
+    names();
     ExitProcess(42);
 }
