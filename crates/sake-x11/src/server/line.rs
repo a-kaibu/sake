@@ -12,6 +12,7 @@ pub(super) use self::dash::Dashes;
 use self::dash::{Ink, Runs, dashed};
 
 mod dash;
+mod wide;
 use crate::wire::Fields;
 
 /// GC の、線の形を決める属性。
@@ -22,11 +23,13 @@ pub(super) struct Line {
     pub(super) style: u32,
     /// cap-style。0 (`NotLast`) は終わりの点を描かない。
     pub(super) cap: u32,
+    /// join-style。0 が直角 (`Miter`)。
+    pub(super) join: u32,
 }
 
 impl Default for Line {
     fn default() -> Line {
-        Line { width: 0, style: 0, cap: 1 }
+        Line { width: 0, style: 0, cap: 1, join: 0 }
     }
 }
 
@@ -93,7 +96,12 @@ fn joined(rects: &mut Vec<Rect<i32>>, at: Point<i32>) {
 impl Server {
     pub(super) fn poly_segment(&mut self, fields: &mut Fields<'_>) -> Result<(), Fail> {
         const POLY_SEGMENT: u8 = 66;
-        let asked = self.lined(fields, POLY_SEGMENT, |fields| Ok((fields.point()?, fields.point()?)))?;
+        let (drawable, id, items) = shapes(fields, 8, |fields| Ok((fields.point()?, fields.point()?)))?;
+        let (target, context) = self.drawing(drawable, id)?;
+        if context.line.width != 0 {
+            return self.wide_segments(&Lined { target, drawable, context, items }, POLY_SEGMENT);
+        }
+        let asked = Lined { target, drawable, context, items };
         let last = asked.context.line.cap != 0;
         let paths: Vec<Vec<Step>> = asked.items.iter().map(|&(from, to)| vec![Step { from, to, last }]).collect();
         self.stroke(&asked, &paths, POLY_SEGMENT)
@@ -112,22 +120,52 @@ impl Server {
 
     pub(super) fn poly_rectangle(&mut self, fields: &mut Fields<'_>) -> Result<(), Fail> {
         const POLY_RECTANGLE: u8 = 67;
-        let asked = self.lined(fields, POLY_RECTANGLE, |fields| {
+        let (drawable, id, items) = shapes(fields, 8, |fields| {
             let (left, top) = (fields.i16()?, fields.i16()?);
             let (width, height) = (fields.u16()?, fields.u16()?);
             Ok(Rect { left, top, right: left.saturating_add_unsigned(width), bottom: top.saturating_add_unsigned(height) })
         })?;
+        let (target, context) = self.drawing(drawable, id)?;
+        let asked = Lined { target, drawable, context, items };
+        if asked.context.line.width != 0 {
+            return self.wide_rectangles(&asked, POLY_RECTANGLE);
+        }
         let capped = asked.context.line.cap != 0;
         let fast = self.fast_clip(asked.target, asked.drawable, &asked.context);
         let paths: Vec<Vec<Step>> = asked.items.iter().map(|&outline| outlined(outline, capped, fast)).collect();
         self.stroke(&asked, &paths, POLY_RECTANGLE)
     }
 
-    /// 線を描く要求の、描く先と GC と、8 バイトずつの図形の並びを読む。
-    fn lined<T>(&self, fields: &mut Fields<'_>, opcode: u8, read: fn(&mut Fields<'_>) -> Result<T, Fail>) -> Result<Lined<T>, Fail> {
-        let (drawable, id, items) = shapes(fields, 8, read)?;
-        let (target, context) = self.stroking(drawable, id, opcode)?;
-        Ok(Lined { target, drawable, context, items })
+    /// 幅のある実線の線分。重なる所は線分ごとに塗る。丸い端と破線は画素の決まりが別。
+    fn wide_segments(&mut self, asked: &Lined<(Point<i32>, Point<i32>)>, opcode: u8) -> Result<(), Fail> {
+        let Lined { target, drawable, ref context, ref items } = *asked;
+        let Line { width, style, cap, .. } = context.line;
+        if style != 0 || cap == 2 {
+            return Err(Fail::Unsupported(Unsupported::Argument(opcode)));
+        }
+        let areas: Vec<Rect<i32>> = items.iter().flat_map(|&(from, to)| wide::segment(width, wide::Segment { from, to }, cap == 3)).collect();
+        self.paint(target, drawable, context, &areas, opcode)
+    }
+
+    /// 幅のある実線で継ぎ目が直角の長方形。他の継ぎ目と破線は折れ線として描くので画素の決まりが別。
+    fn wide_rectangles(&mut self, asked: &Lined<Rect<i16>>, opcode: u8) -> Result<(), Fail> {
+        let Lined { target, drawable, ref context, ref items } = *asked;
+        let Line { width, style, cap, join } = context.line;
+        let empty = |rect: &Rect<i16>| rect.left == rect.right && rect.top == rect.bottom;
+        if style != 0 || join != 0 || (cap == 2 && items.iter().any(empty)) {
+            return Err(Fail::Unsupported(Unsupported::Argument(opcode)));
+        }
+        let mut areas = Vec::new();
+        for rect in items {
+            if empty(rect) {
+                // 長さ 0 の線分。Xorg はここまでの長方形より先に描く。
+                let at = Point { x: i32::from(rect.left), y: i32::from(rect.top) };
+                self.paint(target, drawable, context, &wide::segment(width, wide::Segment { from: at, to: at }, cap == 3), opcode)?;
+            } else {
+                areas.extend(wide::outline(width, *rect));
+            }
+        }
+        self.paint(target, drawable, context, &areas, opcode)
     }
 
     /// 一続きの線の並び `paths` を、GC の line-style で描く。破線は一続きごとに並びの始めから数える。

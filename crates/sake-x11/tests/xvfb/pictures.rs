@@ -164,6 +164,12 @@ pub(super) fn canvas<const N: usize>(talk: &mut Talk<'_>, mask: u32, inks: [[u32
     (first, contexts)
 }
 
+/// GC の属性の番号 `bit` を `value` にする。
+pub(super) fn change(talk: &mut Talk<'_>, context: u32, bit: u32, value: u32) {
+    let request = talk.request(56, 0).u32(context).u32(1 << bit).u32(value);
+    talk.send(request);
+}
+
 fn segments(talk: &mut Talk<'_>) {
     // 白の地の GC、xor の線の GC (cap-style は Butt と NotLast)。
     let (first, [blank, butt, open]) = canvas(talk, 0x45, [[3, 0, 1], [6, 0x00FF_00FF, 1], [6, 0x0000_FF00, 0]]);

@@ -1,6 +1,7 @@
 //! プロセスのハンドルを取る関数の相手の選び方と、プロセスの CPU の割り当て (kernel32 の `GetProcessAffinityMask`・
 //! `SetProcessAffinityMask`)。
 
+pub mod ending;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

@@ -18,7 +18,7 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::List;
 use crate::cases::Comctl32Case;
-use crate::layout::expanse;
+use crate::layout::{Capacity, expanse, read_capacities};
 use crate::stream::{Bits, FILE_LEN, HEAD_LEN, Head, INFO_LEN, Kind, Opening, Part, Progress, Strip, TAIL_LEN, Unread, after, chunk, opening};
 
 mod asks;
@@ -287,6 +287,7 @@ fn advance(state: &mut Reader<'_>, mut reading: Box<Reading>, indexed: bool) -> 
         Kind::Device => Grain::Screen,
         Kind::SectionMasked | Kind::Section => Grain::Section(Depth::Rgb32),
     };
-    let list = List { size: head.size, count: head.count, capacity: head.capacity, grow: None, grain, background: head.background, image, mask: reading.mask, untouched: false, blend: None };
+    let Capacity { initial: capacity, grow } = read_capacities(Capacity { initial: head.capacity, grow: head.grow });
+    let list = List { size: head.size, count: head.count, capacity, grow, grain, background: head.background, image, mask: reading.mask, untouched: false, blend: None };
     Ok(Step::Ask(Request::Insert(list), Next::Inserted))
 }
