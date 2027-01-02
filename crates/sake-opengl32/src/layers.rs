@@ -9,10 +9,10 @@ use super::contexts::wgl;
 
 /// 重ねの面の関数。
 pub static APIS: [Api; 6] = [
-    api!(Opengl32, "wglCreateLayerContext", narrow step(wgl) Aimed<pixel::CreateLayerContext>),
-    api!(Opengl32, "wglDescribeLayerPlane", narrow step(wgl) Aimed<pixel::DescribeLayerPlane>),
-    api!(Opengl32, "wglGetLayerPaletteEntries", narrow step(wgl) Aimed<pixel::LayerPaletteEntries>),
-    api!(Opengl32, "wglRealizeLayerPalette", narrow step(wgl) Aimed<pixel::RealizeLayerPalette>),
-    api!(Opengl32, "wglSetLayerPaletteEntries", narrow step(wgl) Aimed<pixel::LayerPaletteEntries>),
-    api!(Opengl32, "wglSwapLayerBuffers", narrow step(wgl) Swap<swap::Layers>),
+    api!(Opengl32, "wglCreateLayerContext", step(wgl) Aimed<pixel::CreateLayerContext>),
+    api!(Opengl32, "wglDescribeLayerPlane", step(wgl) Aimed<pixel::DescribeLayerPlane>),
+    api!(Opengl32, "wglGetLayerPaletteEntries", step(wgl) Aimed<pixel::LayerPaletteEntries>),
+    api!(Opengl32, "wglRealizeLayerPalette", step(wgl) Aimed<pixel::RealizeLayerPalette>),
+    api!(Opengl32, "wglSetLayerPaletteEntries", step(wgl) Aimed<pixel::LayerPaletteEntries>),
+    api!(Opengl32, "wglSwapLayerBuffers", step(wgl) Swap<swap::Layers>),
 ];

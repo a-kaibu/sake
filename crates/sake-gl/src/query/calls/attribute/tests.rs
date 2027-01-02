@@ -43,7 +43,7 @@ proptest! {
     fn places_are_written_only_when_asked_right(index in 0u32..32, name in prop_oneof![Just(POINTER), 0x8640u32..0x8650]) {
         let mut host = Host::new();
         host.place(AT, &UNTOUCHED.to_le_bytes());
-        get_vertex_attrib_pointer(host.view(), (GlEnum(index), GlEnum(name), AT)).unwrap();
+        get_vertex_attrib_pointer(host.view(), (GlEnum(index), GlEnum(name), WordOut::narrow(AT))).unwrap();
         let fine = index < 16 && name == POINTER;
         prop_assert_eq!(host.word(AT), if fine { 0 } else { UNTOUCHED });
         prop_assert_eq!(host.context.ask_error().is_none(), fine);
