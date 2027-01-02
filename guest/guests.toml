@@ -6896,6 +6896,14 @@ safeseh = false
 codepage = 1252
 
 [[guest]]
+name = "d3dxfxgrow"
+about = "Begin の中で状態のブロックが広がる効果のゲスト (`guest/d3dxfxgrow.c`)。"
+golden = true
+behaviors = "none"
+safeseh = false
+codepage = 1252
+
+[[guest]]
 name = "d3dxfxscope"
 about = "状態を保存する ID3DXEffect の Begin の後の End が戻す装置の値のゲスト (`guest/d3dxfxscope.c`)。"
 golden = true
@@ -7051,6 +7059,11 @@ golden = true
 [[guest]]
 name = "d3d9ps3"
 about = "3.0 のピクセルシェーダーを、検査と CreatePixelShader に渡すゲスト (`guest/d3d9ps3.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9ps3coord"
+about = "ps_3_0 の標本の命令が座標のどの成分の宣言を求めるかを測るゲスト (`guest/d3d9ps3coord.c`)。"
 golden = true
 
 [[guest]]
@@ -18541,6 +18554,14 @@ safeseh = false
 [[guest]]
 name = "d3dxfxapply"
 about = "状態を保存しない Begin の後の BeginPass と CommitChanges を呼ぶゲスト (`guest/d3dxfxapply.c`)。"
+golden = true
+behaviors = "none"
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxfxmanager"
+about = "ID3DXEffect の状態マネージャーを調べるゲスト (`guest/d3dxfxmanager.c`)。"
 golden = true
 behaviors = "none"
 codepage = 1252

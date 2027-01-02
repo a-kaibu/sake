@@ -86,10 +86,10 @@ impl Shader3 {
         if index > 15 {
             return Step::fault(Fault::new(0x12C, format!("Invalid register number: {index}. Max allowed for s# register is 15.")));
         }
-        if self.samplers >> index & 1 != 0 {
+        if self.samplers.has(index) {
             return Step::fault(Fault::new(0x301, format!("Sampler s{index} already declared. ")));
         }
-        self.samplers |= 1 << index;
+        self.samplers.declare(index, usage);
         Step::fits(true)
     }
 
