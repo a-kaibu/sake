@@ -11043,6 +11043,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2doffeffect"
+about = "Direct2D の TARGET のビットマップをエフェクトの入力にするゲスト (`guest/d2doffeffect.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dmake1"
 about = "Direct2D の CreateBitmap1 のゲスト (`guest/d2dmake1.c`)。"
 golden = true
