@@ -11,15 +11,19 @@ static sword flock_on(sword fd, word operation) { return call3(CALL_FLOCK, (word
 
 static sword opened_at(const char *path, word flags) { return call4(CALL_OPENAT, (word)-100, (word)path, flags, 0600); }
 
-// 子が取った鍵を親が待つ。子が終わって記述子が閉じれば、取れる。
+// 子が取った鍵を親が待つ。子が終わって記述子が閉じれば、取れる。子は、親が取れないことを確かめて
+// `go` に書くまで鍵を持ったまま待つので、親子の書く順は走る速さで変わらない。
 static void lock_waits(const char *path) {
-    int ready[2];
+    int ready[2], go[2];
     call3(CALL_PIPE, (word)ready, 0, 0);
+    call3(CALL_PIPE, (word)go, 0, 0);
     sword child = fork_process();
     if (child == 0) {
         sword fd = opened_at(path, 2);
         flock_on(fd, EXCLUSIVE_LOCK);
         call3(CALL_WRITE, (word)ready[1], (word) "x", 1);
+        char asked;
+        call3(CALL_READ, (word)go[0], (word)&asked, 1);
         for (int i = 0; i < 100; i++) call3(CALL_YIELD, 0, 0, 0);
         number("child holds still", flock_on(fd, EXCLUSIVE_LOCK | AT_ONCE));
         leave(0);
@@ -28,11 +32,14 @@ static void lock_waits(const char *path) {
     call3(CALL_READ, (word)ready[0], (word)&byte, 1);
     sword fd = opened_at(path, 0);
     number("busy", flock_on(fd, SHARED_LOCK | AT_ONCE));
+    call3(CALL_WRITE, (word)go[1], (word) "x", 1);
     number("waited", flock_on(fd, SHARED_LOCK));
     reap(child);
     call3(CALL_CLOSE, (word)fd, 0, 0);
     call3(CALL_CLOSE, (word)ready[0], 0, 0);
     call3(CALL_CLOSE, (word)ready[1], 0, 0);
+    call3(CALL_CLOSE, (word)go[0], 0, 0);
+    call3(CALL_CLOSE, (word)go[1], 0, 0);
 }
 
 #ifndef __aarch64__
