@@ -19,6 +19,7 @@
 //! - 進み具合の棒 (PBS_SMOOTH) は [`static_edge`] の中に [`progress_ops`]。
 
 mod check;
+mod draw;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -33,6 +34,8 @@ use sake_raster::gdi::region::Area;
 
 use crate::bar::SM_CXVSCROLL;
 use crate::color::Color;
+
+pub use draw::Draw;
 
 /// Static の文字の揃え方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -150,23 +153,6 @@ pub enum Ink {
     System(Color),
     /// 与えられた色。
     Given(Rgb),
-}
-
-/// 描くもの。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Draw<B> {
-    /// 矩形を色で塗る。
-    Fill(Area, Ink),
-    /// 矩形をブラシで塗る。
-    Brush(Area, B),
-    /// フォーカスの点線の矩形。
-    Dots(Area, Ink),
-    /// 左上の点からビットマップの全体を写す。
-    Bitmap(Point<i64>, B),
-    /// 左上の点と、文字のバイトと、色と、画素の決め方。
-    Text(Point<i64>, Vec<u8>, Ink, Smoothing),
-    /// これより後の全てを、矩形の中だけに描く。
-    Within(Area),
 }
 
 /// 箱の辺。

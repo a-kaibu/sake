@@ -15,7 +15,7 @@ proptest! {
         let kept = shown.len().saturating_sub(3);
         prop_assert_eq!(&shown[..kept], &units[..kept]);
         prop_assert!(shown[kept..].iter().all(|&dot| dot == 46));
-        prop_assert!(kept >= unit && kept % unit == 0);
+        prop_assert!(kept >= unit && kept.checked_rem(unit) == Some(0));
         prop_assert!(kept == unit || width(&shown).unwrap() <= room);
         let longer = kept.saturating_add(unit);
         if longer <= units.len() {
