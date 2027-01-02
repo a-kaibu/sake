@@ -6,6 +6,7 @@ mod memory;
 pub use self::memory::AddressSpace;
 mod reveal;
 
+use crate::store::ContentId;
 #[cfg(flux)]
 use crate::Failure;
 use crate::{Answer, Files, Identity, Manner};
@@ -107,10 +108,21 @@ impl<S: Store> Files<S> {
     /// - 後: `path` は `contents` の内容の、権限 `mode` のファイル @test(sake-linux disk::tests::the_users_are_named)
     /// - 失敗: 変えうる self — 名前を作った後で断る
     pub fn supply(&mut self, path: &[u8], owner: Identity, mode: u16, contents: &[u8]) -> Answer<()> {
+        let content = self.supply_empty(path, owner, mode)?;
+        self.store.write(content, 0, contents).map_err(stored)
+    }
+
+    /// 始めから在る空のファイルを、権限を確かめずに置き、その内容の番号を返す。途中に無いディレクトリは、誰でもたどれるものを作る。
+    ///
+    /// # 契約
+    /// - 拒む: もう在れば `Refusal`、内容を作れなければその理由
+    /// - 後: `path` は権限 `mode` の空のファイルで、返すのはその内容の番号 @test(sake-linux disk::tests::the_users_are_named)
+    /// - 失敗: 変えうる self — 名前を作った後で断る
+    pub(crate) fn supply_empty(&mut self, path: &[u8], owner: Identity, mode: u16) -> Answer<ContentId> {
         let planted = self.tree.plant(&self.rules, path, NewBody::File, owner, owner, mode)?;
         let content = planted.node.content();
         self.store.create(content).map_err(stored)?;
-        self.store.write(content, 0, contents).map_err(stored)
+        Ok(content)
     }
 
     /// 始めから在る、`to` を指すシンボリックリンクを、権限を確かめずに置く。途中に無いディレクトリは、誰でもたどれるものを作る。

@@ -2,11 +2,12 @@
 //      node node/run.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [--reference] [--speakers none] [--codepage 932|1252] [--steps N] --save <保存のファイル> <命令の数>
 //      node node/run.mjs <sake_node.wasm> <保存のファイル> <記憶域の根> [--reference] --open
 //      node node/run.mjs <sake_node.wasm> <Mac の実行ファイル> <記憶域の根> [--reference] [--eager] [--steps N] --mac [引数…]
-//      node node/run.mjs <sake_node.wasm> <Linux の実行ファイル> <記憶域の根> [--reference] [--eager] [--steps N] --linux [引数…]
+//      node node/run.mjs <sake_node.wasm> <Linux の実行ファイル> <記憶域の根> [--reference] [--eager] [--steps N] [--env 名前=値] [--mount ゲストの名前=ホストの名前] --linux [引数…]
 //
 // ゲストの標準出力はそのまま標準出力へ出す。終了コードはゲストの終了コード (終了しなかったら 1)。
-// --mac なら Mac のコマンド (静的リンクの x86-64) として、--linux なら Linux のコマンド (静的リンクの i386 か Arm64) として、残りの引数を
-// 渡して動かす。Linux のコマンドの標準入力は、このコマンドの標準入力の全て。--eager は初めて実行するときから訳す。
+// --mac なら Mac のコマンド (静的リンクの x86-64) として、--linux なら Linux のコマンド (i386・x86-64・Arm64) として、残りの引数を
+// 渡して動かす。--mount はホストのファイルかディレクトリをゲストの木に写し (動的リンカと共有ライブラリなど。何度でも指定できる)、
+// --env はゲストの環境変数を足す (どちらも Linux だけ)。Linux のコマンドの標準入力は、このコマンドの標準入力の全て。--eager は初めて実行するときから訳す。
 // --save F N は、N 命令まで実行した所の実行の全体をファイル F に保存して、そこで止める。--open はその保存の続きを終わるまで動かす。
 // 環境変数 SAKE_METRICS にファイルの名前があれば、測った値 (起動・実行の時間、翻訳の量、
 // 記憶の大きさ) を JSON で書く。--repeat N なら同じ実行を同じ Sake で N 回繰り返し (翻訳した
@@ -16,6 +17,7 @@
 
 import fs from "node:fs";
 
+import { entries, parseMount } from "./mount.mjs";
 import { Sake } from "./sake.mjs";
 
 const [wasm, exe, root, ...words] = process.argv.slice(2);
@@ -44,12 +46,18 @@ if (rest.includes("--save")) {
   process.exit(0);
 }
 const commandOptions = { translate, eager: rest.includes("--eager"), stepLimit };
-if (words[command] === "--linux") commandOptions.input = fs.readFileSync(0);
+// 繰り返せる選択肢 `name` の値。
+const values = (name) => rest.flatMap((word, at) => (word === name ? [rest[at + 1]] : []));
+if (words[command] === "--linux") {
+  commandOptions.input = fs.readFileSync(0);
+  commandOptions.environment = values("--env");
+}
+const mounts = values("--mount").map(parseMount);
 const start = () => {
   if (rest.includes("--open")) return sake.resume(image, { translate });
   if (command === -1) return sake.run(image, { translate, baseline, speakers, codepage, stepLimit, bench });
   if (words[command] === "--mac") return sake.runMac(image, [exe, ...guestWords], commandOptions);
-  return sake.runLinux(image, [exe, ...guestWords], commandOptions);
+  return sake.runLinux(image, [exe, ...guestWords], { ...commandOptions, mounts: entries(mounts) });
 };
 if (rest.includes("--first")) {
   const at = rest.indexOf("--first");
