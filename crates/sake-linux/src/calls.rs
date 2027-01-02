@@ -21,9 +21,8 @@ use sake_linux_core::remap::{Asked, Stretch};
 use sake_linux_core::robust;
 use sake_linux_core::ipc::spaces::Spaces;
 use sake_linux_core::clone::{self, Cloning, Refused};
-pub use sake_linux_core::clone::Kind;
+pub use sake_linux_core::clone::{Kind, Sharing};
 use sake_linux_core::waiting::{self, Wanting};
-pub use sake_linux_core::clone::Sharing;
 use crate::abi::Abi;
 pub use self::runtime::Futexes;
 use crate::disk::Disk;
@@ -45,7 +44,7 @@ mod outcome;
 mod perform;
 mod process;
 pub use self::call::{Call, Request, SchedulerCall};
-pub use self::outcome::{Outcome, ToldRead, JobCall, Sending, Tracing, Await, Information, PeerMemory};
+pub use self::outcome::{Outcome, Renaming, ToldRead, JobCall, Sending, Tracing, Await, Information, PeerMemory};
 pub use self::process::Spawn;
 use self::process::{kill, thread_kill, spawned, unmade, await_child};
 use self::values::{answer, narrow, transfer, widen};
@@ -155,9 +154,9 @@ pub(crate) struct Service<'a, R, H, I, S> {
     pub number: u32,
     /// スレッドが自分について持つもの。
     pub thread: &'a mut Thread,
-    /// シグナルの設定。
     /// プロセスのシグナルの動作。
     pub process: &'a mut ProcessState,
+    /// シグナルの設定。
     pub signals: &'a mut Signals,
     /// 待っていた呼び出しを続けるときの、待った理由。始めての呼び出しは `None`。
     pub resumed: Option<Waits>,
@@ -177,6 +176,8 @@ pub(crate) struct Service<'a, R, H, I, S> {
     pub others: bool,
     /// 呼んだスレッドが、そのプロセスのただ一つのスレッドか。
     pub(crate) sole: bool,
+    /// 呼び出しが名前を変える、他のスレッド。
+    pub(crate) renamed: &'a mut Option<Renaming>,
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
@@ -194,7 +195,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let outcome = settle(number, self.perform(call, request));
         self.settle_segments()?;
         self.notify.settle(&mut self.disk.files);
-        outcome
+        outcome.map(|outcome| outcome.renaming(self.renamed.take()))
     }
 
     /// clone3(2)。引数は `at` の `size` バイトの `struct clone_args`。

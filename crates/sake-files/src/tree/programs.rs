@@ -29,6 +29,8 @@ const PARTITIONS_PLACE: i64 = 12;
 const FILESYSTEMS_PLACE: i64 = 13;
 /// `/proc` の列挙の中の、`self` の位置 (Linux の FIRST_PROCESS_ENTRY)。
 const SELF_PLACE: i64 = 256;
+/// `thread-self` の位置。
+const THREAD_SELF_PLACE: i64 = 257;
 /// 番号 0 のプロセスの位置 (Linux の TGID_OFFSET)。
 const PROCESS_PLACE: i64 = 258;
 
@@ -43,6 +45,9 @@ pub(crate) struct ProcessName {
 fn place_in_processes(text: &[u8]) -> Answer<i64> {
     if text == b"self" {
         return Ok(SELF_PLACE);
+    }
+    if text == b"thread-self" {
+        return Ok(THREAD_SELF_PLACE);
     }
     // (プロセスでない名前は、Linux では `self` より前に並ぶ)
     match text {
@@ -121,8 +126,12 @@ impl Tree {
     /// `id` の中の名前 `text` が、この機械に無いと分かっている名前か: どのプロセスのものでもない番号と、動いていない syslog の
     /// 口 `/dev/log` と、FIPS を持たないカーネルに無い `/proc/sys/crypto` と、無い IPv6 の表 (`/proc/<番号>/net` の `tcp6`・`udp6`・`raw6`・`if_inet6`)。`id` が `/proc` の下か `/dev` でなければ偽。名前が `id` に無いときに呼ぶ。
     pub(crate) fn names_nobody(&self, id: NodeId, text: &[u8]) -> Answer<bool> {
-        if matches!(self.node(id)?.origin, Origin::Descriptors(_) | Origin::NamespaceLinks) {
+        if matches!(self.node(id)?.origin, Origin::Descriptors(_) | Origin::NamespaceLinks | Origin::Threads) {
             return Ok(true);
+        }
+        // (`task/<番号>` の中に `task` は無い)
+        if self.node(id)?.origin == Origin::Thread {
+            return Ok(text == b"task");
         }
         if self.node(id)?.origin == Origin::Devices {
             return Ok(text == b"log");
@@ -140,7 +149,7 @@ impl Tree {
 
     /// 名前が番号の順に並ぶディレクトリ (`/proc` と `fd`) か。
     pub(crate) fn numbered(&self, id: NodeId) -> Answer<bool> {
-        Ok(matches!(self.node(id)?.origin, Origin::Descriptors(_)) || self.lists_processes(id)?)
+        Ok(matches!(self.node(id)?.origin, Origin::Descriptors(_) | Origin::Threads) || self.lists_processes(id)?)
     }
 
     /// `/proc` か `fd` を列挙するときの、位置が `at` 以上の初めの名前。位置は Linux の通りで、`/proc` は `self` の後にプロセスが番号の小さい順に並び、`fd` は記述子の番号の順。
@@ -149,8 +158,13 @@ impl Tree {
         let mut first = None;
         let mut before = i64::MAX;
         let mut index = 0;
+        let processes = self.lists_processes(id)?;
         while let Some(((_, name), _)) = entries.get(index) {
-            let place = if matches!(self.node(id)?.origin, Origin::Descriptors(_)) { place_of_descriptor(name.bytes())? } else { place_in_processes(name.bytes())? };
+            if processes && self.is_thread_name(name.bytes()) {
+                index = index.saturating_add(1);
+                continue;
+            }
+            let place = if matches!(self.node(id)?.origin, Origin::Descriptors(_) | Origin::Threads) { place_of_descriptor(name.bytes())? } else { place_in_processes(name.bytes())? };
             if place >= at && place < before {
                 before = place;
                 first = Some(index);
@@ -169,7 +183,7 @@ impl Tree {
     /// 並びを答えるディレクトリか確かめる。`/proc` と `/dev` の下は、値を持つ名前だけを並べる。
     pub(crate) fn listable(&self, id: NodeId) -> Answer<()> {
         match self.node(id)?.origin {
-            Origin::User | Origin::Shared | Origin::Devices | Origin::Processes | Origin::Settings | Origin::NamespaceLinks | Origin::Namespaces => Ok(()),
+            Origin::User | Origin::Shared | Origin::Devices | Origin::Processes | Origin::Settings | Origin::NamespaceLinks | Origin::Namespaces | Origin::Threads | Origin::Thread => Ok(()),
             Origin::Descriptors(_) => Err(Failure::Unmeasured(Case::Processes)),
         }
     }
