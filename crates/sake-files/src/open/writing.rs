@@ -5,7 +5,7 @@ use crate::counter::COUNT_LEN;
 use crate::pipe::Room;
 use crate::shown::SocketKind;
 use crate::store::Store;
-use crate::table::{READABLE_NOW, Status, Target};
+use crate::table::{Status, Target};
 
 use super::{after, place, stored};
 
@@ -63,12 +63,10 @@ impl<S: Store> Files<S> {
             Target::Terminal { .. } | Target::Ring(_) => return Err(Refusal::Invalid.into()),
             Target::Outside(_) => return Err(Failure::Unmeasured(Case::Outside)),
             Target::Socket(id) if self.table.mail().holds(id) => return self.send_message(fd, None, data),
-            Target::Socket(id) if self.table.paired(fd).is_some() => {
-                self.table.pairs_mut().send(id, data)?;
-                // (何も送らなければ、相手は起きない)
-                if !data.is_empty() {
-                    self.table.stir_peer(id, READABLE_NOW);
-                    self.table.alert_peer(id, crate::terminal::Waking::Input);
+            // (入り切らない書き込みは、OS の層が `socket_send` で分けて書く)
+            Target::Socket(_) if self.table.paired(fd).is_some() => {
+                if self.socket_send(fd, data)? < data.len() {
+                    return Err(Failure::Unmeasured(Case::FullSocket));
                 }
             }
             Target::Socket(_) => return Err(self.outside(Refusal::NotConnected)),
