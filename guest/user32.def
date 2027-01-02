@@ -522,6 +522,7 @@ GetClipboardFormatNameW@12
 GetKeyboardLayoutNameW@4
 NotifyWinEvent@16
 SetLayeredWindowAttributes@16
+UpdateLayeredWindow@36
 GetLayeredWindowAttributes@16
 RegisterPowerSettingNotification@12
 UnregisterPowerSettingNotification@4
