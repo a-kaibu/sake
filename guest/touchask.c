@@ -154,6 +154,15 @@ void entry(void) {
             ASK("config.same.twice", SetGestureConfig(hwnd, 0, 2, two, 12));
             two[0] = 0;
             ASK("config.all.and.one", SetGestureConfig(hwnd, 0, 2, two, 12));
+            {
+                static DWORD pairs[6][6] = {
+                    {3, 1, 0, 4, 1, 0}, {3, 1, 0, 3, 1, 0}, {4, 1, 2, 5, 0, 1}, {3, 0, 0, 3, 0, 0}, {1, 0, 0, 2, 0, 0}, {4, 1, 0, 0, 1, 0},
+                };
+                for (id = 0; id < 6; id++) {
+                    line("pair", id);
+                    ASK(" result", SetGestureConfig(hwnd, 0, 2, pairs[id], 12));
+                }
+            }
             ASK("touch.get.buffer", GetTouchInputInfo((HANDLE)0x1234, 1, NULL, 40));
         }
         config[0] = 0;
