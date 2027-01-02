@@ -1,5 +1,6 @@
 //! 絵の筆の写しと削除と、筆の絵の取り出し。
 
+use sake_winapi::portable::HandleOut;
 use sake_gdiplus_rules::brush::{Brush, Hatch, Image, Texture};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdiplus_rules::pixel::palette::Palette;
@@ -37,16 +38,16 @@ proptest! {
         let texture = GpBrush(900);
         let out = Va::new(BASE);
 
-        prop_assert_eq!(clone_brush(state(&mut world, &mut images, &mut sheets, &mut pixels), (texture, Va::new(0))), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(clone_brush(state(&mut world, &mut images, &mut sheets, &mut pixels), (texture, HandleOut::narrow(Va::new(0)))), Ok(status(Status::InvalidParameter)));
         prop_assert_eq!(get_texture_image(state(&mut world, &mut images, &mut sheets, &mut pixels), (texture, Va::new(0))), Ok(status(Status::InvalidParameter)));
-        prop_assert_eq!(clone_brush(state(&mut world, &mut images, &mut sheets, &mut pixels), (GpBrush(0), out)), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(clone_brush(state(&mut world, &mut images, &mut sheets, &mut pixels), (GpBrush(0), HandleOut::narrow(out))), Ok(status(Status::InvalidParameter)));
         for other in [GpBrush(901), GpBrush(902)] {
             let refused = get_texture_image(state(&mut world, &mut images, &mut sheets, &mut pixels), (other, out));
             prop_assert_eq!(refused, Err(Halt::Refused(GdiplusCase::AnotherBrush.into())));
         }
         prop_assert_eq!(sheets.held.get(&sheet).map(|held| held.users), Some(1));
 
-        prop_assert_eq!(clone_brush(state(&mut world, &mut images, &mut sheets, &mut pixels), (texture, out)), Ok(status(Status::Ok)));
+        prop_assert_eq!(clone_brush(state(&mut world, &mut images, &mut sheets, &mut pixels), (texture, HandleOut::narrow(out))), Ok(status(Status::Ok)));
         let copy = GpBrush(world.told(BASE));
         prop_assert_eq!(world.brush(copy), world.brush(texture));
         prop_assert_eq!(get_texture_image(state(&mut world, &mut images, &mut sheets, &mut pixels), (texture, out)), Ok(status(Status::Ok)));

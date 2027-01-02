@@ -131,13 +131,23 @@ export class Execution extends Jit {
 
   // Linux の実行ファイル `exe` (i386・x86-64・Arm64) を、runMac と同じ引数と、標準入力 `input`、環境変数
   // (`名前=値` の並び) `environment` で実行する。`mounts` はゲストの木に置く物の並び (node/mount.mjs の entries の形)。
-  runLinux(exe, args, { input = new Uint8Array(0), environment = [], mounts = [], ...options } = {}) {
+  // `translations` ({ build, saved }) を渡すと、前の実行の保存 saved (無ければ空) の翻訳を使い、今の保存を結果の
+  // translations に返す (64 ビットだけ。作らなければ空)。build は sake_node.wasm の SHA-256。
+  runLinux(exe, args, { input = new Uint8Array(0), environment = [], mounts = [], translations, ...options } = {}) {
     this.bytes(this.exports.sake_standard_input(input.length), input.length).set(input);
     const words = new TextEncoder().encode(environment.join("\0"));
     this.bytes(this.exports.sake_environment(words.length), words.length).set(words);
     this.mount(mounts);
+    if (translations) {
+      const { build, saved = new Uint8Array(0) } = translations;
+      const given = this.bytes(this.exports.sake_translations(build.length + saved.length), build.length + saved.length);
+      given.set(build);
+      given.set(saved, build.length);
+    }
     try {
-      return this.command(this.exports.sake_run_linux, exe, args, options);
+      const result = this.command(this.exports.sake_run_linux, exe, args, options);
+      if (translations) result.translations = this.bytes(this.exports.sake_kept(), this.exports.sake_kept_len()).slice();
+      return result;
     } finally {
       for (const source of this.lent) source.close?.();
       this.lent = [];

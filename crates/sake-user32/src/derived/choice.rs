@@ -35,10 +35,7 @@ const WS_VSCROLL: u32 = 0x0020_0000;
 const MEASURED_EX_STYLE: u32 = 0x0000_0200;
 /// 開く一覧の番号。
 const LIST_ID: u32 = 1000;
-/// CB_LIMITTEXT。
-const CB_LIMITTEXT: u32 = 0x0141;
-/// CB_GETDROPPEDSTATE。
-const CB_GETDROPPEDSTATE: u32 = 0x0157;
+use sake_user32_core::control::messages::{CB_LIMITTEXT, CB_GETDROPPEDSTATE};
 
 /// 欄の状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]

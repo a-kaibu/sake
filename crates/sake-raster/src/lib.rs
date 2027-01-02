@@ -6,7 +6,7 @@ extern crate flux_core;
 
 pub mod color;
 pub mod dither;
-pub mod division;
+pub use sake_geom::division;
 pub mod drawing;
 pub mod fixed3d;
 pub mod gdi;

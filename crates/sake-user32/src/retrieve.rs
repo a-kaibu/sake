@@ -8,7 +8,6 @@
 //! 変える (Windows 実機: guest/input.golden)。
 
 pub use sake_user32_core::dispatching::WM_PAINT;
-use crate::api::procedure_args;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::cases::User32Case;
@@ -34,7 +33,7 @@ use super::{Filter, Hwnd, Message, TickCount, WM_QUIT};
 use sake::end::{End, or_limit};
 use sake::win::api::{TRUE, unsupported};
 use crate::then::UserThen;
-use sake::win::callback::{Arg, Callback};
+use sake::win::callback::Arg;
 use sake::win::error::WinError;
 use sake::win::{Reply, access_violation, state};
 
@@ -210,10 +209,8 @@ pub(super) fn taken(ctx: &mut Ctx<'_, '_, User>, message: u32, get: bool, remove
 }
 
 /// 手続きを呼ぶ (取り出しの続きとして)。
-fn call(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32, then: Retrieve) -> Result<Reply, End> {
-    let window = ctx.dll().window(hwnd.0).ok_or(state("送り先のウィンドウが無い"))?;
-    let args = procedure_args(hwnd, message, Arg::Value(wparam), Arg::Value(lparam));
-    Ok(Reply::Call(Callback { target: window.proc_addr, args, then: UserThen::Retrieve(then).then() }))
+fn call(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32, then: Retrieve) -> Result<Reply, End> {
+    super::api::send(ctx, hwnd, message, Arg::Value(wparam), Arg::Value(lparam), UserThen::Retrieve(then).then())
 }
 
 /// 取り出す。
@@ -458,7 +455,7 @@ fn press_steps(user: &User, entry: &Queued, hit: Hit) -> Result<Vec<Step>, End> 
 /// # 契約
 /// - 拒む: 送り先のウィンドウが無ければ `End`
 /// - 後: 手続きを、カーソルを決める段の続きとして呼ぶ答え @test(the_input_scenario_matches_windows)
-fn set_cursor(ctx: &Ctx<'_, '_, User>, retrieve: Retrieve, entry: &Queued, hit: Hit) -> Result<Reply, End> {
+fn set_cursor(ctx: &mut Ctx<'_, '_, User>, retrieve: Retrieve, entry: &Queued, hit: Hit) -> Result<Reply, End> {
     let hwnd = Hwnd(entry.message.hwnd);
     call(ctx, hwnd, WM_SETCURSOR, hwnd.0, pointed(entry, hit), retrieve.at(Stage::Cursoring { serial: entry.serial, hit }))
 }

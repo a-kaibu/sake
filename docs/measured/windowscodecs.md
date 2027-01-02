@@ -811,6 +811,15 @@ XMP を持つアプリの拡張 (名前が `XMP DataXMP`、ゲスト wicstreamgi
   何度でも INTERNALERROR。Commit で書く残りを失っても S_OK。
 - WriteSource は、白黒と灰色の源を 8bppGray へ、色の源を 24bppBGR へ、形式の変換器と同じ画素で読み替える。
 
+### CMYK の JPEG (guest/wicenccmyk.golden)
+
+- JFIF でなく Adobe の APP14 (版 100、旗 0、色の変換 2 = YCCK) を書く。SOF0 の成分は 4 つで、標本化は 2x2・1x1・1x1・2x2、量子化の表は
+  明るさ・色差・色差・明るさ。ハフマン表も同じ組。
+- 画素の CMYK の値は全て 255 から引いて libjpeg に渡す。その YCCK への変換はシアン・マゼンタ・黄をもう一度引くので、Y・Cb・Cr は
+  (赤, 緑, 青) = (C, M, Y) のままの値の変換で、K の面は 255-K になる。
+- JpegYCrCbSubsampling、SuppressApp0、SetResolution はファイルを変えない。ImageQuality は他の形式と同じ。
+- CMYK の源の WriteSource と BitmapTransform は、他の同じ形式の源と同じ。
+
 ## 絵の設定の IPropertyBag2 (guest/wicencbag)
 
 - 性質は順に、JPEG が Luminance・Chrominance・ImageQuality・BitmapTransform・SuppressApp0・JpegYCrCbSubsampling・ハフマン表の 4 つ、
