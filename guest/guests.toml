@@ -16078,6 +16078,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "drawcaption"
+about = "DrawFrameControl のキャプションのボタンを描くゲスト (`guest/drawcaption.c`)。"
+golden = true
+exit = 42
+behaviors = "none"
+codepage = 1252
+
+[[guest]]
 name = "drawmenu"
 about = "DrawFrameControl のメニューの印を描くゲスト (`guest/drawmenu.c`)。"
 golden = true
@@ -19491,6 +19499,14 @@ codepage = 1252
 [[guest]]
 name = "d3dxfxblock"
 about = "ID3DXEffect のパラメーターブロックのゲスト (`guest/d3dxfxblock.c`)。"
+golden = true
+behaviors = "none"
+safeseh = false
+codepage = 1252
+
+[[guest]]
+name = "d3dxfxlost"
+about = "ID3DXEffect の OnLostDevice のテクスチャのゲスト (`guest/d3dxfxlost.c`)。"
 golden = true
 behaviors = "none"
 safeseh = false
