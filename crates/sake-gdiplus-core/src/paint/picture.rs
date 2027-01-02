@@ -198,7 +198,7 @@ fn lay(Checked { canvas, plane, colors, target, taken, placing, natural }: Check
             return Err(Halt::Refused(GdiplusCase::ImageDpi.into()));
         }
         let source = Size { width: plane.width, height: plane.height };
-        let (mapped, sampling, Boxed { x, y, width, height }) = Natural { at, drawn, source, interpolation: interpolation }.lay().map_err(|case| Halt::Refused(case.into()))?;
+        let (mapped, sampling, Boxed { x, y, width, height }) = Natural { at, drawn, source, interpolation }.lay().map_err(|case| Halt::Refused(case.into()))?;
         let area = reach([x, y, width, height].map(Real::from_int), ROUGH, canvas.size);
         let ink = Ink::Image(Placed { plane, colors, laying: Laying::Resampled(mapped), sampling, adjust: None });
         return Ok(Ok((canvas, ink, area)));
