@@ -3603,7 +3603,6 @@ dependencies = [
  "sake-geom",
  "sake-mem",
  "sake-num",
- "sake-raster",
  "sake-save",
 ]
 

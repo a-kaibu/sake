@@ -1427,7 +1427,7 @@ process_globals = []
 
 [component.sake-vector]
 about = "Direct2D の図形の計算と実数の演算。状態も OS も知らない"
-dependencies = ["sake-num", "flux-rs", "libm", "sake-cpu", "sake-geom", "sake-mem", "sake-raster", "sake-save"]
+dependencies = ["sake-num", "flux-rs", "libm", "sake-cpu", "sake-geom", "sake-mem", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

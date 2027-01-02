@@ -2,7 +2,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_geom::Point;
-use sake_raster::geom::Size;
+use sake_geom::Size;
 use sake_save::Save;
 use super::blend::{Blend, blended, laid, over, scaled, softened};
 use super::cover::{Cover, Edges, bounds, moved, raised, upright};
