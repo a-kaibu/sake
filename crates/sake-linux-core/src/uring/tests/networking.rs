@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use crate::uring::{Completion, Entry, Manner, Operation, Poll, Polls, Sending, Then, Verdict, Woke, judge};
+use crate::uring::{Choice, Completion, Entry, Manner, Operation, Poll, Polls, Sending, Then, Verdict, Woke, judge};
 
 fn entry(opcode: u8, priority: u16, [offset, file_index]: [u32; 2], operation_flags: u32) -> Entry {
     Entry { opcode, flags: 0, priority, descriptor: 5, offset: offset.into(), address: 0x1000, length: 0, operation_flags, user_data: 9, buffer_index: 0, personality: 0, file_index }
@@ -27,8 +27,8 @@ proptest! {
         } else {
             let flags = if receives { flags } else { flags | 0x4000 };
             let sending = if receives { Sending::Receive } else { Sending::Send { to: offset.into(), to_length: u16::try_from(file_index).unwrap() } };
-            let manner = Manner { poll_first: priority & 1 != 0, dont_wait: flags & 0x40 != 0, wait_all: flags & 0x100 != 0 };
-            perform(Operation::Message { sending, descriptor: 5, address: 0x1000, length: 0, flags, manner })
+            let manner = Manner { poll_first: priority & 1 != 0, dont_wait: flags & 0x40 != 0, wait_all: flags & 0x100 != 0, repeating: false };
+            perform(Operation::Message { sending, descriptor: 5, address: 0x1000, length: 0, flags, manner, choice: Choice::Address })
         };
         prop_assert_eq!(judge(&entry(opcode, priority, [offset, file_index], flags)), expected);
     }
@@ -58,7 +58,7 @@ proptest! {
         }
         let first = polls.newest_first().next().copied();
         if let Some(first) = first {
-            polls.advance(&first, done);
+            polls.advance(&first, Then { done, ..first.then.unwrap() });
             let advanced = polls.newest_first().next().copied().unwrap();
             prop_assert_eq!(advanced.then, Some(Then { operation, done }));
             prop_assert_eq!(advanced.opcode(), 34);

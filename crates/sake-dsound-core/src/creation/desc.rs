@@ -43,9 +43,9 @@ pub enum Desc {
 /// # 契約
 /// - 後: 32 ビットは [`desc_shape`]、x64 は 0x18 が `Short`、0x28 が `WithAlgorithm`、他は `Unmeasured` @test(a_wide_description_has_the_two_sizes)
 #[must_use]
-pub const fn desc_shape_at(version: Version, width: Word, size: u32) -> Desc {
+pub const fn desc_shape_at(width: Word, size: u32) -> Desc {
     match (width, size) {
-        (Word::Narrow, _) => desc_shape(version, size),
+        (Word::Narrow, _) => desc_shape(size),
         (Word::Wide, 0x18) => Desc::Taken(DescShape::Short),
         (Word::Wide, 0x28) => Desc::Taken(DescShape::WithAlgorithm),
         (Word::Wide, _) => Desc::Unmeasured,
@@ -61,58 +61,21 @@ pub const fn algorithm_place(width: Word) -> u32 {
     }
 }
 
-/// CreateSoundBuffer が受ける DSBUFFERDESC の大きさ `size` の形 (装置の版で違うのは断る大きさ)。
+/// CreateSoundBuffer が受ける DSBUFFERDESC の大きさ `size` の形。
 ///
 /// # 契約
-/// - 後: 0x14 と 0x24 は `Taken` の `Short` と `WithAlgorithm` (Windows 実機 guest/dsound8.golden の primary-14・primary-24・second-14・second-24、guest/dsdesc.golden の uncoop.second、 guest/dsdesc7.golden の second.14・second.24、guest/dsoundseven.golden の second.short・second.zero)、7 の装置の 0x20 と 0x28 は `Refused` (guest/dsdesc7.golden の second.20・second.28)、他は `Unmeasured` @test(sake::guests dsound8::the_default_host_matches_windows) @test(sake::guests dsdesc7::the_default_host_matches_windows) @test(sake::guests dsoundseven::the_default_host_matches_windows) @kani(dsound_desc_shape)
+/// - 後: 0x14 と 0x24 は `Taken` の `Short` と `WithAlgorithm`、他は `Refused`。7 と 8 の装置で同じ (Windows 実機 guest/dsoundrest.golden の size、guest/dsdesc7.golden の second.20・second.28) @test(sake::guests dsoundrest::the_default_host_matches_windows) @test(sake::guests dsound8::the_default_host_matches_windows) @test(sake::guests dsdesc7::the_default_host_matches_windows) @test(sake::guests dsoundseven::the_default_host_matches_windows) @kani(dsound_desc_shape)
 #[must_use]
-pub const fn desc_shape(version: Version, size: u32) -> Desc {
-    match (version, size) {
-        (Version::Seven | Version::Eight, 0x14) => Desc::Taken(DescShape::Short),
-        (Version::Seven | Version::Eight, 0x24) => Desc::Taken(DescShape::WithAlgorithm),
-        (Version::Seven, 0x20 | 0x28) => Desc::Refused,
-        (Version::Seven | Version::Eight, _) => Desc::Unmeasured,
+pub const fn desc_shape(size: u32) -> Desc {
+    match size {
+        0x14 => Desc::Taken(DescShape::Short),
+        0x24 => Desc::Taken(DescShape::WithAlgorithm),
+        _ => Desc::Refused,
     }
 }
 
 /// DSBCAPS_PRIMARYBUFFER
 pub const PRIMARYBUFFER: u32 = 0x1;
-
-/// 一次バッファの旗の組への答え。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PrimaryFlags {
-    /// 作れる。
-    Made,
-    /// 出力先に触れずに E_INVALIDARG。
-    Refused,
-    /// Windows で測っていない旗。
-    Unmeasured,
-}
-
-/// 一次バッファで拒む旗: DSBCAPS_STATIC 0x2・CTRLFREQUENCY 0x20・CTRLPOSITIONNOTIFY 0x100・CTRLFX 0x200・GLOBALFOCUS 0x8000。
-const PRIMARY_REFUSED: u32 = 0x8322;
-/// 一次バッファで受ける旗: PRIMARYBUFFER 0x1・LOCHARDWARE 0x4・LOCSOFTWARE 0x8・CTRL3D 0x10・CTRLPAN 0x40・CTRLVOLUME 0x80・
-/// STICKYFOCUS 0x4000・GETCURRENTPOSITION2 0x10000。
-const PRIMARY_TAKEN: u32 = 0x1_40DD;
-/// 0x24 バイトの形のときだけ受ける旗: LOCDEFER 0x40000。
-const PRIMARY_WITH_ALGORITHM: u32 = 0x4_0000;
-
-/// 一次バッファ (DSBCAPS_PRIMARYBUFFER) の旗 `flags` を形 `shape` で渡したときの答え。
-///
-/// # 契約
-/// - 拒む: 測っていない旗があれば [`PrimaryFlags::Unmeasured`]
-/// - 後: 拒む旗が一つでもあるか、0x14 バイトの形で LOCDEFER なら `Refused`、他の測った旗だけなら `Made` (Windows 実機 guest/dsdesc.golden の primary の行と guest/dsdesc7.golden の primary.*) @test(sake::guests dsdesc::the_default_host_matches_windows) @kani(dsound_primary_flags)
-#[must_use]
-pub const fn primary_flags(shape: DescShape, flags: u32) -> PrimaryFlags {
-    if flags & !(PRIMARY_REFUSED | PRIMARY_TAKEN | PRIMARY_WITH_ALGORITHM) != 0 {
-        return PrimaryFlags::Unmeasured;
-    }
-    let deferred = match shape {
-        DescShape::Short => flags & PRIMARY_WITH_ALGORITHM != 0,
-        DescShape::WithAlgorithm => false,
-    };
-    if flags & PRIMARY_REFUSED != 0 || deferred { PrimaryFlags::Refused } else { PrimaryFlags::Made }
-}
 
 /// guid3DAlgorithm の中身。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

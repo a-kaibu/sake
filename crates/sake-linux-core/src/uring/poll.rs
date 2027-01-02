@@ -185,6 +185,6 @@ impl Poll {
             Some(Then { done: done @ 1.., .. }) => done.cast_signed(),
             Some(_) | None => Errno::Canceled.number().cast_signed().wrapping_neg(),
         };
-        Completion { user_data: self.user_data, result, flags: 0, chain: self.chain, hidden: false }
+        Completion { user_data: self.user_data, result, flags: match self.then { Some(then) => then.operation.held_flags(), None => 0 }, chain: self.chain, hidden: false }
     }
 }

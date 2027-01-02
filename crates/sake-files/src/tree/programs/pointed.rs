@@ -48,7 +48,7 @@ impl Tree {
                 }
                 Ok(path)
             }
-            Magic::Root => Ok(b"/".to_vec()),
+            Magic::Root(process) => self.way(self.root_of(process), true),
             Magic::Namespace(namespace) => Ok(namespace.text()),
             Magic::Descriptor(Held::Unnamed(Unnamed::Pipe(id))) => Ok(format!("pipe:[{}]", pipe_number(id)).into_bytes()),
             Magic::Descriptor(Held::Unnamed(Unnamed::Outside { number, .. })) => Ok(format!("pipe:[{}]", outside_number(number)).into_bytes()),
@@ -60,6 +60,7 @@ impl Tree {
             Magic::Descriptor(Held::Unnamed(Unnamed::Notifier)) => Ok(b"anon_inode:inotify".to_vec()),
             Magic::Descriptor(Held::Unnamed(Unnamed::Ring(_))) => Ok(b"anon_inode:[io_uring]".to_vec()),
             Magic::Descriptor(Held::Unnamed(Unnamed::Process)) => Ok(b"anon_inode:[pidfd]".to_vec()),
+            Magic::Descriptor(Held::Unnamed(Unnamed::Listener)) => Ok(b"anon_inode:seccomp notify".to_vec()),
             Magic::Descriptor(Held::Node { node, description }) => {
                 if let Body::Namespace(namespace) = self.node(node)?.body {
                     return Ok(namespace.text());

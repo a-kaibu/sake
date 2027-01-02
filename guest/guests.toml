@@ -1164,6 +1164,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipbnd"
+about = "GDI+ の道と絵の範囲"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiptp"
+about = "GdipTransformPoints(I) between coordinate spaces"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -3035,6 +3047,14 @@ about = "SHBrowseForFolderA の窓と木とコールバックのゲスト (`gues
 golden = true
 
 [[guest]]
+name = "x64shbrowse"
+about = "shbrowse.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "knownfolders"
 about = "特別なフォルダーの道筋と最後のエラーの覚えを問うゲスト (`guest/knownfolders.c`)。"
 golden = true
@@ -4738,6 +4758,12 @@ codepage = 1252
 [[guest]]
 name = "dsoundalg"
 about = "DSBUFFERDESC の 3D の算法の GUID と DSBCAPS_CTRL3D の組のゲスト (`guest/dsoundalg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dsoundrest"
+about = "DirectSound の旗・記述の大きさ・GetCaps の大きさ・facade の照会のゲスト (`guest/dsoundrest.c`)。"
 golden = true
 codepage = 1252
 
@@ -6675,6 +6701,11 @@ golden = true
 [[guest]]
 name = "d3d8formless"
 about = "テクスチャを作る呼び出しの通す組を測る Direct3D 8 のゲスト (`guest/d3d8formless.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8vsreads"
+about = "一部だけ書いた色を読まない頂点シェーダーの描画を測る Direct3D 8 のゲスト (`guest/d3d8vsreads.c`)。"
 golden = true
 
 [[guest]]
@@ -17082,6 +17113,17 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "crtmbchar"
+about = "msvcrt の多バイトの文字の分類と変換 (_ismbb*・_ismbc*・_mbc*) のゲスト (`guest/crtmbchar.c`)。"
+golden = true
+
+[[guest]]
+name = "x64crtmbchar"
+about = "x64 の msvcrt の多バイトの文字の分類と変換のゲスト (`guest/x64crtmbchar.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "crtmbstr"
 about = "msvcrt の多バイトの文字列 (_mbs*) のゲスト (`guest/crtmbstr.c`)。"
 golden = true
@@ -18924,6 +18966,11 @@ about = "Direct3D 11 の点と線の向きと塗り方の状態と画素の位�
 golden = true
 
 [[guest]]
+name = "d3d11restart"
+about = "Direct3D 11 の番号のバッファから描く帯と切れ目の番号"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -19507,6 +19554,13 @@ codepage = 1252
 [[guest]]
 name = "dwfiles"
 about = "DirectWrite: 書体のファイルから作る実体と、書体から引く実体との同じさ (`guest/dwfiles.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicfilew"
+about = "書くだけに開いた WIC のファイルの流れと、そこへの BMP の書き出し"
 golden = true
 exit = 42
 codepage = 1252
