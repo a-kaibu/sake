@@ -2,14 +2,14 @@
 
 use sake_font::sysface::FontFile;
 use sake_num::{Absent, OrAbsent as _};
-use sake_shape::{Glyph, substituted};
+use sake_shape::Glyph;
 use sake_winapi::step::Halt;
 
 use super::rules::{Held, Traits, attaches, glyph_holding, glyph_word, mirrored, unit_words, white, widthless};
 use crate::compositions::composed;
 use crate::faces::calls::broken;
 use crate::marks::is_mark;
-use crate::shaping::{follow, text_points};
+use crate::shaping::{reshaped, text_points};
 use crate::units::is_selector;
 
 /// 空白のグリフになる字の代わりに引く字。
@@ -113,16 +113,12 @@ fn described(file: &FontFile, face: usize, points: &[u32], run: &[Glyph], held: 
 /// 書体 `file` の `face` 番目の書体で組んだ、文章 `text`。`rtl` は右から左の並び。
 ///
 /// # 契約
-/// - 拒む: 読めない書体のファイルと、[`substituted`] の組み立てられない並び
+/// - 拒む: 読めない書体のファイルと、[`reshaped`] の組み立てられない並び
 /// - 後: 単位の数の `clusters` と `units`、グリフの数の `glyphs` と `traits` @test(sake::guests dwglyphs::the_default_host_matches_windows)
 pub fn shaped(file: &FontFile, face: usize, text: &[u16], rtl: bool) -> Result<Shaped, Halt> {
     let points = text_points(text);
     let Looked { glyphs, followers } = looked(file, face, &points, rtl)?;
-    let mut run = match file.table(face, *b"GSUB") {
-        Some(table) => substituted(table, file.table(face, *b"GDEF"), &glyphs).ok_or_else(broken)?,
-        None => glyphs.iter().map(|glyph| Glyph { glyph: *glyph, points: 1 }).collect(),
-    };
-    follow(run.iter_mut().map(|glyph| &mut glyph.points), &followers);
+    let run = reshaped(file, face, &glyphs, &followers).ok_or_else(broken)?;
     let held = held(&run);
     let Described { traits, last, glyph } = described(file, face, &points, &run, &held)?;
     let mut clusters = Vec::with_capacity(text.len());

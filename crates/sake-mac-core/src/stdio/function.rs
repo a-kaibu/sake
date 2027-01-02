@@ -201,6 +201,12 @@ pub enum Function {
     GetSpecific,
     /// `pthread_key_delete`
     KeyDelete,
+    /// `hash_create`・`hash_search` の一つ。
+    Hashing(Hashing),
+    /// `asprintf`
+    Asprintf,
+    /// `arc4random_uniform`
+    ArcUniform,
     /// `rand`
     Rand,
     /// `strerror`
@@ -279,12 +285,14 @@ pub enum Function {
 
 mod all;
 mod codec;
+mod hashing;
 mod locking;
 mod spawning;
 mod unwind;
 mod zone;
 mod numbered;
 pub use codec::Codec;
+pub use hashing::Hashing;
 pub use spawning::Spawning;
 pub use unwind::Unwind;
 pub use locking::Locking;

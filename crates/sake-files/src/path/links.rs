@@ -137,6 +137,7 @@ impl<S: Store> Files<S> {
         if self.tree.is_directory(id)? {
             return Err(Refusal::IsDirectory.into());
         }
+        self.tree.writable(reached.mount)?;
         self.tree.permit(id, self.own, WRITE)?;
         self.idle(id)?;
         // (Linux の tmpfs は、名前で呼ばれて長さが同じなら、捨てる内容を置いていなければ時刻を残さない)

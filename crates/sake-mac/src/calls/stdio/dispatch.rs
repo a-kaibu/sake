@@ -7,7 +7,7 @@ use sake_files::Refusal;
 use sake_guestmem::region::Region;
 use sake_mac_core::number::Number;
 use sake_mac_core::thread::Key;
-use sake_mac_core::stdio::{Function, Locking};
+use sake_mac_core::stdio::{Function, Hashing, Locking};
 use sake_mem::guest::len64;
 use sake_num::{Absent, OrAbsent as _};
 use sake_process::input::Input;
@@ -32,6 +32,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let [first, second, third, fourth] = [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10].map(|reg| cpu.reg(reg));
         if let Function::Sort | Function::Sorted = function {
             return if function == Function::Sort { self.sort_start(first, second, third, fourth) } else { self.sort_next(first) };
+        }
+        if function == Function::Hashing(Hashing::Find) {
+            return self.hash_find(first, second, third, fourth);
         }
         if function == Function::Assert {
             return self.assertion(first, second, third, fourth);
@@ -128,6 +131,12 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::Setlocale => self.set_locale(first, second),
             Function::Pathconf => self.path_limit(first, second),
             Function::Realpath => self.real_path(first, second),
+            Function::Hashing(Hashing::Create) => self.hash_create(first),
+            Function::Hashing(Hashing::Store) => self.hash_store(),
+            // (上で返している)
+            Function::Hashing(Hashing::Find) => Err(Stop::End(crate::end::state("hash_search の呼び出し"))),
+            Function::Asprintf => self.allocated_format(cpu, first, second),
+            Function::ArcUniform => self.uniform(first),
             Function::Sprintf => self.formatted_into(cpu, first, u64::MAX, second, &[Reg::Rdx, Reg::R10, Reg::R8, Reg::R9]),
             Function::Strtol => self.converted(first, Some(second), base(third), Number::signed),
             Function::Strtoul => self.converted(first, Some(second), base(third), Number::unsigned),

@@ -12,7 +12,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use super::get::{script_of, units_of};
 use super::rules::last_units;
-use super::{Asked, E_INVALIDARG, S_OK, tag_of};
+use super::{Asked, E_INVALIDARG, Opened, S_OK, opened, tag_of};
 use crate::cases::DwriteCase;
 use crate::faces::calls::{Glyphs, broken, file_of, known_glyph};
 use crate::fonts::Look;
@@ -92,13 +92,7 @@ pub fn joined(units: &[u16], text: &[u32], composed: &[u16], positions: &[Placed
 /// - 後: 文章か書体か用字系が NULL なら E_INVALIDARG。他はグリフの数の送り幅とずれを書き、単位の性質を直して S_OK @test(sake::guests dwglyphs::the_default_host_matches_windows)
 pub fn get_glyph_placements(mut glyphs: Glyphs<'_>, args: Args) -> Result<Answer, Halt> {
     let (_, text, _, units, DataLength(length), indices, kinds, DataLength(count), face, SingleBits(size), sideways, rtl, script, _, features, _, DataLength(ranges), advances, offsets) = args;
-    if text.get() == 0 || face.0 == 0 || script.get() == 0 {
-        return Ok(Answer::new(E_INVALIDARG));
-    }
-    let look = glyphs.table.face(face).ok_or_else(|| refused(DwriteCase::NotObject))?;
-    if sideways.0 != 0 {
-        return Err(refused(DwriteCase::SidewaysGlyphs));
-    }
+    let Some(look) = opened(&glyphs, Opened { text, face, script, sideways: sideways.0 != 0 })? else { return Ok(Answer::new(E_INVALIDARG)) };
     let script = script_of(&mut glyphs, Asked { script, features, ranges })?;
     let found: Vec<u16> = units_of(&mut glyphs, indices, count)?.into_iter().map(|glyph| known_glyph(glyph, look.row.glyphs)).collect();
     let traits = units_of(&mut glyphs, kinds, count)?;

@@ -2,7 +2,13 @@
 //!
 //! 受け手を呼ばない処理で、結果は呼び出し元の並びに書く。規則は [`rules`]、書体の読み方は [`shape`] と [`place`] にある。
 
+use sake_winapi::args::ComObject;
 use sake_winapi::guest::Va;
+use sake_winapi::step::Halt;
+
+use crate::cases::DwriteCase;
+use crate::faces::calls::Glyphs;
+use crate::fonts::Look;
 
 pub mod get;
 pub mod place;
@@ -43,4 +49,29 @@ pub struct Asked {
     pub features: Va,
     /// 活字の特徴の範囲の数。
     pub ranges: u32,
+}
+
+/// 二つの方法の、NULL を渡せない引数と書体の実体と向き。
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Opened {
+    /// 文章。
+    pub text: Va,
+    /// 書体の実体。
+    pub face: ComObject,
+    /// 用字系の分析。
+    pub script: Va,
+    /// 横向きか。
+    pub sideways: bool,
+}
+
+/// 文章か書体か用字系が NULL なら `None`。他は書体の実体の見た目。実体でないポインタと横向きは止める。
+pub(crate) fn opened(glyphs: &Glyphs<'_>, Opened { text, face, script, sideways }: Opened) -> Result<Option<Look>, Halt> {
+    if text.get() == 0 || face.0 == 0 || script.get() == 0 {
+        return Ok(None);
+    }
+    let look = glyphs.table.face(face).ok_or_else(|| Halt::Refused(DwriteCase::NotObject.into()))?;
+    if sideways {
+        return Err(Halt::Refused(DwriteCase::SidewaysGlyphs.into()));
+    }
+    Ok(Some(look))
 }

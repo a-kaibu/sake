@@ -2,7 +2,7 @@
 
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
-use sake_files::{AttachedVolume, Attachment, BuiltPart, Counts, Holder, MountList, Mounted, Path};
+use sake_files::{AttachedVolume, Attachment, BuiltPart, Counts, Holder, MountFlags, MountList, Mounted, Path};
 use sake_guestmem::region::Region;
 use sake_linux_core::volume::{self, Mount, Record, Unlisted, Volume};
 
@@ -29,6 +29,12 @@ pub(crate) const fn mount(mounted: Mounted) -> Mount {
     }
 }
 
+/// ファイルの層の繋ぎの旗を、Linux の設定にする。
+const fn settings(flags: MountFlags) -> volume::Settings {
+    let MountFlags { nosuid, nodev, noexec, read_only } = flags;
+    volume::Settings { read_only, nosuid, nodev, noexec }
+}
+
 /// 開いたものを持つ繋ぎの、`fdinfo` の番号。
 pub(crate) const fn mount_number(holder: Holder) -> u32 {
     match holder {
@@ -42,8 +48,8 @@ pub(crate) const fn mount_number(holder: Holder) -> u32 {
 
 /// ファイルの層の大きさを、欄に書く値にする。
 const fn measured(counts: Counts) -> Volume {
-    let Counts { mounted, blocks, free, files, free_files } = counts;
-    Volume { mount: mount(mounted), blocks, free, files, free_files }
+    let Counts { mounted, blocks, free, files, free_files, flags } = counts;
+    Volume { mount: mount(mounted), blocks, free, files, free_files, settings: settings(flags) }
 }
 
 /// 繋がっている所の並びを `list` の形で。`root` は根の木の大きさ。
@@ -63,7 +69,7 @@ fn added(attachment: &Attachment) -> volume::Added<'_> {
         AttachedVolume::Temporary { instance, ref source, mode, owner } => volume::Contents::Temporary { instance, source, mode, user: owner.user, group: owner.group },
         AttachedVolume::Built(part) => volume::Contents::Built(builtin(part)),
     };
-    volume::Added { id, under, contents, root, point, nosuid: flags.nosuid, nodev: flags.nodev }
+    volume::Added { id, under, contents, root, point, settings: settings(flags) }
 }
 
 /// 起動のときからある所を繋いだものの行。

@@ -1,0 +1,54 @@
+key 0 16 place 0 found 1
+key 0 20 place 0 found 1
+key 0 24 place 0 found 1
+key 0 25 place 49 found 1
+key 0 26 place 72 found 1
+key 0 27 place 68 found 1
+key 0 28 place 89 found 1
+key 0 40 place 66 found 1
+key 0 64 place 0 found 1
+key 0 100 place 66 found 1
+key 1 16 place 66 found 1
+key 1 20 place 65 found 1
+key 1 24 place 35 found 1
+key 1 25 place 96 found 1
+key 1 26 place 95 found 1
+key 1 27 place 94 found 1
+key 1 28 place 89 found 1
+key 1 40 place 17 found 1
+key 1 64 place 0 found 1
+key 1 100 place 69 found 1
+key 2 16 place 18 found 1
+key 2 20 place 80 found 1
+key 2 24 place 22 found 1
+key 2 25 place 27 found 1
+key 2 26 place 38 found 1
+key 2 27 place 20 found 1
+key 2 28 place 10 found 1
+key 2 40 place 88 found 1
+key 2 64 place 49 found 1
+key 2 100 place 73 found 1
+asprintf 1 room 128
+asprintf 15 room 128
+asprintf 16 room 128
+asprintf 126 room 128
+asprintf 127 room 128
+asprintf 128 room 272
+asprintf 129 room 272
+asprintf 200 room 272
+asprintf 255 room 272
+asprintf 256 room 272
+asprintf 300 room 416
+asprintf 500 room 560
+asprintf 1000 room 1536
+asprintf 1007 room 1536
+asprintf 1008 room 1536
+asprintf 1009 room 1536
+asprintf 2000 room 2560
+asprintf 3000 room 3584
+asprintf 4095 room 4608
+asprintf 4096 room 4608
+asprintf 10000 room 10240
+asprintf 32768 room 36864
+asprintf 70000 room 73728
+asprintf 200000 room 200704

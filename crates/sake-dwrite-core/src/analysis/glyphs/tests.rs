@@ -1,8 +1,21 @@
 use super::rules::{Held, Traits, attaches, glyph_holding, glyph_word, last_units, mirrored, unit_words, white, widthless};
 use super::place::joined;
-use super::tag_of;
+use super::{E_INVALIDARG, tag_of};
+use super::get::get_glyphs;
+use super::place::get_glyph_placements;
+use crate::collections::tests::every_font;
+use crate::faces::calls::tests::{Held as Face, OUT, glyphs, memory};
+use crate::fonts::Look;
+use sake_winapi::args::{Bool32, ComObject, DataLength, SingleBits};
+use sake_winapi::guest::Va;
+use sake_winapi::step::Answer;
 use proptest::prelude::*;
 use sake_shape::Placed;
+
+fn held_segoe() -> Face {
+    let row = every_font().into_iter().find(|row| row.simulations == 0 && row.path.to_ascii_lowercase().ends_with("segoeui.ttf")).unwrap();
+    Face(Look { row, added: 0 })
+}
 
 #[test]
 fn marks_and_the_joiner_attach() {
@@ -29,12 +42,6 @@ fn brackets_are_mirrored() {
 }
 
 #[test]
-fn only_the_measured_scripts_have_tags() {
-    assert_eq!([tag_of(0), tag_of(30), tag_of(22)], [Some(*b"Latn"), Some(*b"Grek"), Some(*b"Cyrl")]);
-    assert_eq!([tag_of(3), tag_of(36)], [None, None]);
-}
-
-#[test]
 fn a_positioned_glyph_cannot_be_broken_after() {
     let none = Placed { kern: 0, right: 0, up: 0 };
     let kerned = Placed { kern: -40, ..none };
@@ -44,6 +51,29 @@ fn a_positioned_glyph_cannot_be_broken_after() {
 }
 
 proptest! {
+    #[test]
+    fn only_the_measured_scripts_have_tags(script: u16) {
+        let tag = tag_of(script);
+        prop_assert_eq!(tag.is_some(), [0, 1, 22, 30, 33, 37, 44, 49].contains(&script));
+    }
+
+    #[test]
+    fn marks_attach_only_past_the_ascii_range(point in 0_u32..0x80) {
+        prop_assert!(!attaches(point));
+        prop_assert_eq!(mirrored(mirrored(point)), point);
+    }
+
+    #[test]
+    fn a_missing_text_or_script_is_invalid(face in 1_u32..8, sideways: bool) {
+        let table = held_segoe();
+        let mut memory = memory();
+        let none = Va::new(0);
+        let get = (ComObject(1), none, DataLength(1), ComObject(face), Bool32(u32::from(sideways)), Bool32(0), Va::new(OUT), none, ComObject(0), none, none, DataLength(0), DataLength(1), none, none, none, none, Va::new(OUT));
+        prop_assert_eq!(get_glyphs(glyphs(&table, &[], &mut memory), get), Ok(Answer::new(E_INVALIDARG)));
+        let place = (ComObject(1), Va::new(OUT), none, none, DataLength(1), none, none, DataLength(0), ComObject(face), SingleBits(0), Bool32(u32::from(sideways)), Bool32(0), none, none, none, none, DataLength(0), none, none);
+        prop_assert_eq!(get_glyph_placements(glyphs(&table, &[], &mut memory), place), Ok(Answer::new(E_INVALIDARG)));
+    }
+
     #[test]
     fn the_glyph_word_follows_the_traits(starts: bool, widthless: bool, mark: bool, white: bool, composed in 0_u16..8) {
         let word = glyph_word(Traits { starts, widthless, mark, white, composed });

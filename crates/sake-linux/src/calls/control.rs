@@ -114,7 +114,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 if self.memory.copy_out(at, &unsent.to_le_bytes())? < 4 { Err(Errno::BadAddress.into()) } else { Ok(0) }
             }
             // FIONBIO。
-            0x5421 if !outside => {
+            0x5421 => {
                 let mut on = [0; 4];
                 if self.memory.copy_in(at, &mut on)? < on.len() {
                     return Err(Errno::BadAddress.into());
@@ -126,7 +126,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             // FIOASYNC。知らせを送れないファイルは、印を替える頼みだけを断る。
             0x5452 if !outside => self.asynchronous(fd, at),
-            0x541B | 0x5421 | 0x5452 => Err(Failure::Unsupported(Case::PipeControl)),
+            0x541B | 0x5452 => Err(Failure::Unsupported(Case::PipeControl)),
             // 端末の命令の組 (TCGETS から)。
             0x5401..=0x545F => Err(Errno::NotTerminal.into()),
             _ => Err(Failure::Unsupported(Case::PipeControl)),

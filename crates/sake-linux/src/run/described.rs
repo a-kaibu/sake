@@ -6,7 +6,9 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use kome::ProcessId;
 use sake_num::{Absent, OrAbsent as _};
+use crate::thread::Thread;
 use sake_linux_core::limits::Limits;
+use sake_linux_core::persona::Persona;
 use sake_linux_core::stat::Activity;
 use sake_linux_core::status::{self, Sizes};
 
@@ -169,24 +171,42 @@ impl<M: Machine> Processes<M> {
         })
     }
 
+    /// 番号 `number` の見るスレッドが自分について持つもの。長の番号には、先に終わった長のものが残る。表に居なければ無い。
+    fn thread_numbered<'a>(&'a self, task: &'a Task<M::Cpu>, number: u32) -> Option<&'a Thread> {
+        if let Some((view, _)) = self.lesser(task, number) {
+            return Some(view.own);
+        }
+        if number == task.process.number() {
+            return Some(match (self.leading(task), &task.process.departed) {
+                (Some((view, _)), _) => view.own,
+                (None, Some(departed)) => departed,
+                (None, None) => &task.own,
+            });
+        }
+        Some(match self.tasks.get(number)? {
+            Slot::Zombie(zombie) => &zombie.own,
+            Slot::Live(live) if let Some(departed) = &live.state.departed => departed,
+            Slot::Live(_) | Slot::Lent(_) => &self.tasks.thread(self.tasks.leader(number)?)?.1.strand.own,
+        })
+    }
+
+    /// `/proc/<番号>/personality` の一行。
+    pub(super) fn persona_of(&self, task: &Task<M::Cpu>, number: u32) -> Option<Vec<u8>> {
+        // (init は旗を替えていない)
+        let persona = match self.thread_numbered(task, number) {
+            Some(thread) => thread.persona,
+            None if number == init::INIT => Persona::default(),
+            None => return None,
+        };
+        Some(format!("{:08x}\n", persona.value()).into_bytes())
+    }
+
     /// プロセス `process` の `/proc/<番号>/comm` の内容。居なければ `None`。
     pub(super) fn name(&self, task: &Task<M::Cpu>, process: u32) -> Option<Vec<u8>> {
-        let name = if let Some((view, _)) = self.lesser(task, process) {
-            view.own.name()
-        } else if process == task.process.number() {
-            match (self.leading(task), &task.process.departed) {
-                (Some((view, _)), _) => view.own.name(),
-                (None, Some(departed)) => departed.name(),
-                (None, None) => task.own.name(),
-            }
-        } else if process == init::INIT && self.tasks.get(process).is_none() {
-            return Some(init::NAMED.to_vec());
-        } else {
-            match self.tasks.get(process)? {
-                Slot::Zombie(zombie) => zombie.own.name(),
-                Slot::Live(live) if let Some(departed) = &live.state.departed => departed.name(),
-                Slot::Live(_) | Slot::Lent(_) => self.tasks.thread(self.tasks.leader(process)?)?.1.strand.own.name(),
-            }
+        let name = match self.thread_numbered(task, process) {
+            Some(thread) => thread.name(),
+            None if process == init::INIT => return Some(init::NAMED.to_vec()),
+            None => return None,
         };
         let mut text = name.split(|byte| *byte == 0).next().absent_default(Absent::Empty).to_vec();
         text.push(b'\n');

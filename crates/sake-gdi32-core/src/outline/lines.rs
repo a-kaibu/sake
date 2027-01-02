@@ -10,6 +10,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::sink::{Paper, Sink, sink};
+use super::world::worldly;
 use super::{Drawn, FALSE, Lay, TRUE, broken, lay, logical_points, on, placed, reach_point, readable_spots, refused, spots};
 use crate::cases::Gdi32Case;
 use crate::clipping::Table;
@@ -81,10 +82,15 @@ pub fn line_to(mut lent: Recording<'_>, (dc, x, y): (RecordableDc, Coord, Coord)
             tape.extend(lent.table, from, [Segment::Line(to)])?;
         }
         Sink::Paper(paper) => {
-            let pen = pen_draw(lent.table, paper.dc(), paper.target())?;
-            let lay = lay(paper, lent.bits, Drawn::Line(&pen))?;
-            let from = started(sink.dc(), &pen, &lay);
-            connect(lent.table, &mut lent.guest, paper, (pen, Phase::Onward), &[from, whole(lay.point(x.0, y.0))])?;
+            if let Some(world) = worldly(lent.table, paper, lent.bits)? {
+                let from = sink.position_by(|| Ok(world.plane))?;
+                connect(lent.table, &mut lent.guest, paper, (world.pen, Phase::Onward), &[world.line_end(from), world.line_end(world.plane.spot(to))])?;
+            } else {
+                let pen = pen_draw(lent.table, paper.dc(), paper.target())?;
+                let lay = lay(paper, lent.bits, Drawn::Line(&pen))?;
+                let from = started(sink.dc(), &pen, &lay);
+                connect(lent.table, &mut lent.guest, paper, (pen, Phase::Onward), &[from, whole(lay.point(x.0, y.0))])?;
+            }
         }
     }
     // 位置を終点に (装置の座標ではなく論理のまま)。
@@ -107,6 +113,12 @@ fn join(lent: &mut Drawing<'_>, dc: Hdc, (points, count): (Va, u32), onward: boo
             } else {
                 tape.record(lent.table, |path| path.add(Figure::polyline(&read, false)))?;
             }
+        }
+        Sink::Paper(paper) if let Some(world) = worldly(lent.table, paper, lent.bits)? => {
+            let Some(read) = readable_spots(&mut lent.guest, &world.plane, points, count)? else { return Ok(false) };
+            let from = if onward { Some(sink.position_by(|| Ok(world.plane))?) } else { None };
+            let all: Vec<Spot> = from.into_iter().chain(read).collect();
+            connect(lent.table, &mut lent.guest, paper, (world.pen, if onward { Phase::Onward } else { Phase::Afresh }), &all)?;
         }
         Sink::Paper(paper) => {
             let Some(logical) = logical_points(&mut lent.guest, points, count)? else { return Ok(false) };

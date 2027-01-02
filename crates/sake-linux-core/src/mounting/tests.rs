@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 
 use super::{Declined, Detach, Wanted, detach, root_mode, temporary, wanted};
+use crate::volume::Settings;
 use crate::errno::Errno;
 
 proptest! {
@@ -17,14 +18,16 @@ proptest! {
             Err(Declined::Unsupported)
         };
         prop_assert_eq!(wanted(flags), expected);
-        prop_assert_eq!(wanted(0xC0ED_0000 | 4), Ok(Wanted::New { nosuid: false, nodev: true }));
+        prop_assert_eq!(wanted(0xC0ED_0000 | 4), Ok(Wanted::New { nosuid: false, nodev: true, noexec: false }));
     }
 
     /// `MS_BIND` は `MS_REC` の他の旗を見ず、`MS_REMOUNT` とは別の使い方。
     #[test]
     fn binding_ignores_the_other_flags(rest: u32) {
         let flags = rest & 0x001F_DFDF | 4096;
-        let expected = if flags & 32 != 0 { Err(Declined::Unsupported) } else { Ok(Wanted::Bind { recursive: flags & 16384 != 0 }) };
+        // (付け直しは、下の性質が見る)
+        prop_assume!(flags & 32 == 0);
+        let expected = { Ok(Wanted::Bind { recursive: flags & 16384 != 0 }) };
         prop_assert_eq!(wanted(flags), expected);
     }
 
@@ -51,5 +54,16 @@ proptest! {
         prop_assert_eq!(detach(flags), expected);
         prop_assert_eq!(temporary(Some(b"tmpfs")), Ok(()));
         prop_assert_eq!(temporary(Some(b"nosuchfs")), Err(Declined::Errno(Errno::NoDevice)));
+    }
+}
+
+proptest! {
+    /// `MS_REMOUNT|MS_BIND` は、読み取り専用と nosuid・nodev・noexec の旗をそのまま設定にする。
+    #[test]
+    fn a_bind_remount_takes_the_settings(bits in proptest::array::uniform4(any::<bool>()), quiet in any::<bool>()) {
+        let [read_only, nosuid, nodev, noexec] = bits;
+        let flags = [(read_only, 1), (nosuid, 2), (nodev, 4), (noexec, 8), (quiet, 32768)].iter().filter(|(set, _)| *set).fold(32 | 4096, |flags, (_, bit)| flags | bit);
+        prop_assert_eq!(wanted(flags), Ok(Wanted::Remount(Settings { read_only, nosuid, nodev, noexec })));
+        prop_assert_eq!(wanted(flags & !4096), Err(Declined::Unsupported));
     }
 }

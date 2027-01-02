@@ -3775,6 +3775,13 @@ static void device_commands(void) {
         for (word command = 0; command < sizeof commands / sizeof commands[0]; command++) number("told", call3(SYS_ioctl, (word)fd, commands[command], (word)room));
         call3(SYS_close, (word)fd, 0, 0);
     }
+    // (始めから開いている出力も、待たない印を ioctl で付け外しできる)
+    for (int asked = 1; asked >= 0; asked--) {
+        static int value;
+        value = asked;
+        number("nonblocking", call3(SYS_ioctl, 1, 0x5421, (word)&value));
+        number("flag", (call3(CALL_FCNTL, 1, 3, 0) & 04000) != 0);
+    }
     call3(CALL_PIPE, (word)ends, 0, 0);
     int local = (int)call3(CALL_SOCKET, 1, 1, 0);
     int internet = (int)call3(CALL_SOCKET, 2, 1, 0);
@@ -5558,6 +5565,7 @@ static void path_opens(void) {
 #include "sigwait.h"
 #include "proclimits.h"
 #include "random.h"
+#include "procvalues.h"
 #include "timens.h"
 #include "cgroupns.h"
 #include "pidns.h"
@@ -5632,6 +5640,7 @@ int start(word *stack) {
     else if (same(scene, "signal_waits")) signal_waits();
     else if (same(scene, "process_limits")) process_limits();
     else if (same(scene, "random_settings")) random_settings();
+    else if (same(scene, "process_values")) process_values();
     else if (same(scene, "process_counts")) process_counts();
     else if (same(scene, "process_counts_as_root")) process_counts_as_root();
     else if (same(scene, "placed")) placed();
@@ -5683,6 +5692,8 @@ int start(word *stack) {
     else if (same(scene, "internet_reuse")) internet_reuse();
     else if (same(scene, "internet_balance")) internet_balance();
     else if (same(scene, "memory_names")) memory_names();
+    else if (same(scene, "fork_advices")) fork_advices();
+    else if (same(scene, "protection_keys")) protection_keys();
     else if (same(scene, "internet_udp")) internet_udp();
     else if (same(scene, "internet_table")) internet_table();
     else if (same(scene, "internet_names")) internet_names();

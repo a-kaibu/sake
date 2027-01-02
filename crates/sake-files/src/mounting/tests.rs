@@ -194,3 +194,26 @@ proptest! {
         succeeded(files.audit())?;
     }
 }
+
+proptest! {
+    /// 読み取り専用に付け直した繋ぎの中は、どの書き換えも断られ、中身は変わらない。外すと書ける。
+    #[test]
+    fn a_read_only_mount_refuses_changes(name in "[a-h]{1,4}", mode in 0_u16..0o777) {
+        let mut files = files();
+        put(&mut files, b"/over")?;
+        succeeded(files.mount_temporary(Path::here(b"/over"), b"over", temporary()))?;
+        let (kept, made) = (format!("/over/{name}"), format!("/over/{name}-new"));
+        put(&mut files, kept.as_bytes())?;
+        let read_only = MountFlags { read_only: true, ..MountFlags::default() };
+        succeeded(files.remount(Path::here(b"/over"), read_only))?;
+        let refused = Err(Refusal::ReadOnly.into());
+        prop_assert_eq!(files.make_directory(Path::here(made.as_bytes()), 0o755), refused);
+        prop_assert_eq!(files.remove_directory(Path::here(kept.as_bytes())), refused);
+        prop_assert_eq!(files.rename(Path::here(kept.as_bytes()), Path::here(made.as_bytes()), Replace::Over), refused);
+        prop_assert_eq!(files.set_mode(Path::here(kept.as_bytes()), mode), refused);
+        prop_assert!(there(&mut files, kept.as_bytes()) && !there(&mut files, made.as_bytes()));
+        succeeded(files.audit())?;
+        succeeded(files.remount(Path::here(b"/over"), MountFlags::default()))?;
+        put(&mut files, made.as_bytes())?;
+    }
+}

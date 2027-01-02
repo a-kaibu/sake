@@ -9,8 +9,7 @@ use crate::ucd;
 /// # Errors
 /// [`ucd::ranges`] の読めない行。
 pub fn marks(source: &str) -> Result<String, String> {
-    let mut listed = ucd::ranges(source)?.into_iter().filter(|(_, _, category)| category.starts_with('M')).collect::<Vec<_>>();
-    listed.sort_unstable_by_key(|(first, _, _)| *first);
+    let listed = ucd::categories(source, 'M')?;
     let mut ranges: Vec<(u32, u32, &str)> = Vec::new();
     for (first, last, _) in listed {
         ucd::join(&mut ranges, (first, last, "M"));

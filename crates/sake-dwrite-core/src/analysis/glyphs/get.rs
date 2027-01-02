@@ -5,7 +5,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
 use super::shape::{Shaped, shaped};
-use super::{Asked, E_INVALIDARG, INSUFFICIENT, S_OK, tag_of};
+use super::{Asked, E_INVALIDARG, INSUFFICIENT, Opened, S_OK, opened, tag_of};
 use crate::analysis::numbers::rules::Digits;
 use crate::cases::DwriteCase;
 use crate::faces::calls::{Glyphs, broken, file_of, sized};
@@ -49,13 +49,7 @@ pub type Args = (ComObject, Va, DataLength, ComObject, Bool32, Bool32, Va, Va, C
 /// - 後: 文章か書体か用字系が NULL なら E_INVALIDARG。上限が単位の数より少なければ数に 0 を書いて E_NOT_SUFFICIENT_BUFFER。他は並びと数を書いて S_OK @test(sake::guests dwglyphs::the_default_host_matches_windows)
 pub fn get_glyphs(mut glyphs: Glyphs<'_>, args: Args) -> Result<Answer, Halt> {
     let (_, text, DataLength(length), face, sideways, rtl, script, _, numbers, features, _, DataLength(ranges), DataLength(max), clusters, units, indices, traits, count) = args;
-    if text.get() == 0 || face.0 == 0 || script.get() == 0 {
-        return Ok(Answer::new(E_INVALIDARG));
-    }
-    let look = glyphs.table.face(face).ok_or_else(|| refused(DwriteCase::NotObject))?;
-    if sideways.0 != 0 {
-        return Err(refused(DwriteCase::SidewaysGlyphs));
-    }
+    let Some(look) = opened(&glyphs, Opened { text, face, script, sideways: sideways.0 != 0 })? else { return Ok(Answer::new(E_INVALIDARG)) };
     if numbers.0 != 0 && glyphs.table.digits(numbers).ok_or_else(|| refused(DwriteCase::NotObject))? != Digits::Keep {
         return Err(refused(DwriteCase::ShapedDigits));
     }

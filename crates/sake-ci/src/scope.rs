@@ -8,6 +8,7 @@ use sake_ci::flux;
 use sake_ci::guests::{Compared, compared};
 use sake_ci::jobs::{BUSY, CI, Selected, plan};
 use sake_ci::pick::Choice;
+use sake_ci::reach::Reach;
 use sake_ci::recorded::SUITES;
 use sake_ci::{hourly, length, proof, reds, suite, touched};
 use sake_guestbuild::tool::{output, read, tell};
@@ -176,7 +177,8 @@ pub fn said_reds() -> Result<bool, String> {
         }
         return Ok(true);
     }
-    let Some(body) = reds::said(&red(before)?, &red_now, &at, &format!("{repo}/compare/{from_sha}...{sha}")) else { return Ok(true) };
+    let titles = api(&format!("compare/{from_sha}...{sha}"), r#".commits[].commit.message | split("\n")[0]"#)?;
+    let Some(body) = reds::said(&red(before)?, &red_now, &at, &format!("{repo}/compare/{from_sha}...{sha}"), &titles) else { return Ok(true) };
     let body = format!("body={body}");
     if open.is_empty() {
         post(&[&issues, "-f", "title=main の全件の検査で赤が増えた", "-f", &body, "-f", "labels[]=main-full"])?;
@@ -216,7 +218,7 @@ pub fn write() -> Result<bool, String> {
     let every = proof::proofs(&repo).len();
     let tests = match &change {
         None => Choice::All,
-        Some(change) => again.tests_added(suite::select(change, run::map()?.as_ref(), &repo)?),
+        Some(change) => again.tests_added(suite::select(change, run::map()?.as_ref(), &repo, Reach::of(&event))?),
     };
     let node = run::node::needed(&tests);
     let selected = match &change {
@@ -251,6 +253,7 @@ pub fn write() -> Result<bool, String> {
         let older = bench_base.as_deref().map(git::change).transpose()?;
         hold_bench(&mut planned, &plan(older.as_ref(), &selected, &ci));
     }
+    Reach::of(&event).leave(&mut planned);
     let mut text = format!("base={}\nbench-base={}\nready={heavy}\nchecked={light}\ntest-node={node}\nagain={}\n", base.unwrap_or_default(), bench_base.unwrap_or_default(), again.written());
     let windows = sake_ci::guests::windows::matrix(&selected.guests.native, &repo, event == "pull_request")?;
     text.push_str(&format!("windows-groups={windows}\n"));

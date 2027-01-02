@@ -3,7 +3,7 @@
 use sake_cpu::inst::{Alu, Count, MemRef, Place, Unary, Value as Operand};
 use sake_cpu::{Flags, Reg, RegRef, Width};
 use crate::build::Shift3;
-use crate::ir::{Bin, Chunk, Effect};
+use crate::ir::{Bin, Chunk, Effect, Value};
 use super::{Exec};
 
 impl Exec<'_> {
@@ -103,15 +103,31 @@ impl Exec<'_> {
         self.write(width, dst, result);
     }
 
+    /// シフトと回転の回数 (即値か CL を 32 で割った余り)。
+    fn turns(&mut self, count: Count) -> Value {
+        match count {
+            Count::Imm(imm) => self.b.c(u32::from(imm) % 32),
+            Count::Cl => self.b.bin_c(Bin::And, self.old.get(Reg::Ecx), 31),
+        }
+    }
+
+    /// # 契約
+    /// - 後: 参照実行器と同じ 32 ビットの SHLD・SHRD。回数は 32 で割った余りで、0 ならフラグを変えない @test(lifted_double_shifts_match_the_reference_for_every_count)
+    pub(super) fn double_shift(&mut self, left: bool, dst: Place, src: RegRef, count: Count) {
+        let a = self.read(Width::W32, dst);
+        let b = self.old_part(src);
+        let count = self.turns(count);
+        let (result, flags) = self.b.double_shift(left, Width::W32, a, b, count);
+        self.flags.set_if_counted(self.b, Flags::STATUS, flags, count);
+        self.write(Width::W32, dst, result);
+    }
+
     /// # 契約
     /// - 後: 参照実行器と同じ ROL・ROR。回数は 32 で割った余りで、0 ならフラグを変えない。フラグは CF と OF だけを変える @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(rotates_match_the_reference_for_every_count)
     pub(super) fn rotate(&mut self, left: bool, width: Width, dst: Place, count: Count) {
         let a = self.read(width, dst);
         let a = self.b.bin_c(Bin::And, a, width.mask());
-        let count = match count {
-            Count::Imm(imm) => self.b.c(u32::from(imm) % 32),
-            Count::Cl => self.b.bin_c(Bin::And, self.old.get(Reg::Ecx), 31),
-        };
+        let count = self.turns(count);
         let (result, flags) = self.b.rotate(left, width, a, count);
         self.flags.set_if_counted(self.b, Flags::CF | Flags::OF, flags, count);
         self.write(width, dst, result);

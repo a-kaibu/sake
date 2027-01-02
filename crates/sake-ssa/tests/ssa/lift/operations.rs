@@ -47,18 +47,54 @@ pub(super) fn rotates_match_the_reference_for_every_count() {
             for bytes in forms {
                 for value in [0u32, 1, 0x8000_0000, 0x1234_5678, 0x8000_8081, u32::MAX] {
                     for flags in [0u32, Flags::CF | Flags::OF | Flags::ZF] {
-                        let mut ram = Ram::new(false);
-                        ram.code_mut().fill(0xF4);
-                        ram.bytes[..bytes.len()].copy_from_slice(&bytes);
+                        let ram = halting(&bytes);
                         let mut cpu = Cpu::new(CODE);
                         cpu.set_reg(Reg::Eax, value);
                         cpu.set_reg(Reg::Ecx, u32::from(count));
                         cpu.flags = Flags::from_bits(flags);
-                        let block = lift(&mut ram.clone(), CODE, None, BlockLimit::MAX);
-                        assert_eq!(block.steps.len(), 1, "{bytes:02X?}");
-                        matches_after_lifting_and_simplifying(&block, ram, cpu, &format!("{bytes:02X?} {value:#x}"));
+                        one_step_matches(&bytes, ram, cpu, &format!("{value:#x}"));
                     }
                 }
+            }
+        }
+    }
+}
+
+/// `bytes` の後を HLT で埋めたメモリ。
+fn halting(bytes: &[u8]) -> Ram {
+    let mut ram = Ram::new(false);
+    ram.code_mut().fill(0xF4);
+    ram.bytes[..bytes.len()].copy_from_slice(bytes);
+    ram
+}
+
+/// 持ち上げた一命令のブロックが、参照実行器と同じに動く。
+fn one_step_matches(bytes: &[u8], ram: Ram, cpu: sake_cpu::Cpu, what: &str) {
+    let block = lift(&mut ram.clone(), CODE, None, BlockLimit::MAX);
+    assert_eq!(block.steps.len(), 1, "{bytes:02X?}");
+    matches_after_lifting_and_simplifying(&block, ram, cpu, &format!("{bytes:02X?} {what}"));
+}
+
+/// 32 ビットの SHLD・SHRD を回数 0 から 40 まで (即値と CL)、レジスタとメモリの宛先で持ち上げたブロックは、参照実行器と同じに
+/// 動く: 回数は 32 で割った余りで、0 ならフラグを変えない。
+#[test]
+pub(super) fn lifted_double_shifts_match_the_reference_for_every_count() {
+    use sake_cpu::{Cpu, Flags};
+    // 0F A4 / A5 は SHLD、AC / AD は SHRD (偶数は即値、奇数は CL)。ModRM D0 は EAX と EDX、16 は [ESI] と EDX。
+    for (opcode, modrm, count) in [0xA4u8, 0xA5, 0xAC, 0xAD].into_iter().flat_map(|opcode| [0xD0u8, 0x16].into_iter().flat_map(move |modrm| (0..=40u8).map(move |count| (opcode, modrm, count)))) {
+        let bytes: Vec<u8> = if opcode & 1 == 0 { vec![0x0F, opcode, modrm, count] } else { vec![0x0F, opcode, modrm] };
+        for [value, filler] in [[0u32, u32::MAX], [1, 0x8000_0000], [0x8000_0001, 1], [0x1234_5678, 0x9ABC_DEF0], [u32::MAX, 0]] {
+            for flags in [0u32, Flags::CF | Flags::OF | Flags::ZF | Flags::AF] {
+                let mut ram = halting(&bytes);
+                let data = CODE.wrapping_add(u32::try_from(ram.bytes.len()).unwrap() / 2);
+                ram.bytes[usize::try_from(data.wrapping_sub(CODE)).unwrap()..][..4].copy_from_slice(&value.to_le_bytes());
+                let mut cpu = Cpu::new(CODE);
+                cpu.set_reg(Reg::Eax, value);
+                cpu.set_reg(Reg::Edx, filler);
+                cpu.set_reg(Reg::Esi, data);
+                cpu.set_reg(Reg::Ecx, u32::from(count));
+                cpu.flags = Flags::from_bits(flags);
+                one_step_matches(&bytes, ram, cpu, &format!("{value:#x} {filler:#x}"));
             }
         }
     }

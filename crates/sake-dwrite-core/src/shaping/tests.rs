@@ -1,6 +1,7 @@
+use sake_font::sysface::FontFile;
 use crate::grains::Grain;
 use crate::wrap::Role;
-use super::{Edges, Em, Outline, ahead, drawn_units, follow, gathered, grains_within, rise, spread, text_points, units_in};
+use super::{Edges, Em, Outline, ahead, drawn_units, follow, gathered, grains_within, reshaped, rise, spread, text_points, units_in};
 use crate::grains::grains;
 use crate::ink::is_bare;
 use proptest::prelude::*;
@@ -43,6 +44,15 @@ proptest! {
     }
 
     /// 前のグリフに入る文字は、その位置の文字を持つグリフにだけ足る。
+    #[test]
+    fn a_font_without_substitutions_keeps_one_character_per_glyph(glyphs in proptest::collection::vec(0..200_u16, 0..6)) {
+        let bytes = sake_testkit::machine_font("msgothic.ttc").unwrap();
+        let mut file = FontFile::parse(bytes).unwrap();
+        file.faces.truncate(1);
+        let run = reshaped(&file, 0, &glyphs, &[]).unwrap();
+        prop_assert_eq!(run.iter().map(|glyph| glyph.points).sum::<usize>(), glyphs.len());
+    }
+
     #[test]
     fn followers_join_the_glyph_that_holds_them(counts in proptest::collection::vec(1..4_usize, 0..6), followers in proptest::collection::vec(1..12_usize, 0..4)) {
         let mut made = counts.clone();
