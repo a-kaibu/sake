@@ -16,6 +16,7 @@ use crate::cases::Comctl32Case;
 use crate::layout::cell;
 
 pub mod drawing;
+pub mod extract;
 pub mod icons;
 pub mod ink;
 pub mod making;
@@ -77,6 +78,8 @@ pub struct Lists<'a> {
     pub destroyed: &'a mut BTreeSet<u32>,
     /// 全ての並びが分け合う作業用のビットマップの大きさ。
     pub bench: &'a mut [i32; 2],
+    /// ImageList_GetIcon でアイコンを作ったことがあるか。
+    pub extracted: &'a mut bool,
     /// システムのイメージ一覧 (絵の一辺の画素の数ごとのハンドル)。
     pub system: &'a mut BTreeMap<u32, u32>,
 }

@@ -4,7 +4,7 @@ use sake_num::{Absent, OrAbsent as _};
 
 use super::numbers::every;
 use crate::appkit::library::Method;
-use crate::foundation::library::{Collection, Info, Number, Text, Value};
+use crate::foundation::library::{Collection, Info, Number, SetCall, Text, Value};
 
 /// ホストの呼び出しの種類の印 (RAX の上の 8 ビット)。
 pub const CLASS: u32 = 0x7E00_0000;
@@ -28,11 +28,15 @@ pub enum Named {
     Dealloc,
     /// `.cxx_destruct` (ARC のクラスの、インスタンス変数の片付け)
     Destruct,
+    /// `hash`
+    Hash,
+    /// `isEqual:`
+    IsEqual,
 }
 
 impl Named {
     /// 全て。並びはデータの頁の名前の順。
-    pub const ALL: [Self; 8] = [Self::Alloc, Self::Init, Self::New, Self::Retain, Self::Release, Self::Autorelease, Self::Dealloc, Self::Destruct];
+    pub const ALL: [Self; 10] = [Self::Alloc, Self::Init, Self::New, Self::Retain, Self::Release, Self::Autorelease, Self::Dealloc, Self::Destruct, Self::Hash, Self::IsEqual];
 
     /// セレクタの名前。
     #[must_use]
@@ -46,6 +50,8 @@ impl Named {
             Self::Autorelease => b"autorelease",
             Self::Dealloc => b"dealloc",
             Self::Destruct => b".cxx_destruct",
+            Self::Hash => b"hash",
+            Self::IsEqual => b"isEqual:",
         }
     }
 }
@@ -106,6 +112,8 @@ pub enum Call {
     Collection(Collection),
     /// `NSNumber` のメソッド。
     Number(Number),
+    /// 集合。
+    Set(SetCall),
     /// AppKit のメソッド。
     App(Method),
 }

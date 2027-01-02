@@ -142,6 +142,16 @@ pub fn get_recommended_rendering_mode(mut glyphs: Glyphs<'_>, (this, em, ratio, 
     Ok(Answer::new(S_OK))
 }
 
+/// ゲストの `at` の DWRITE_MATRIX の 6 語。
+pub(crate) fn matrix_at(glyphs: &mut Glyphs<'_>, at: Va) -> Result<[u32; 6], Halt> {
+    let read = glyphs.guest.read::<24>(at)?;
+    let mut matrix = [0; 6];
+    for (into, word) in matrix.iter_mut().zip(read.as_chunks().0) {
+        *into = u32::from_le_bytes(*word);
+    }
+    Ok(matrix)
+}
+
 /// IDWriteFontFace::GetGdiCompatibleMetrics。
 ///
 /// # Errors
@@ -154,11 +164,7 @@ pub fn get_gdi_compatible_metrics(mut glyphs: Glyphs<'_>, (this, em, ratio, tran
     let stretch = if transform.get() == 0 {
         Some(1.0)
     } else {
-        let read = glyphs.guest.read::<24>(transform)?;
-        let mut matrix = [0; 6];
-        for (into, word) in matrix.iter_mut().zip(read.as_chunks().0) {
-            *into = u32::from_le_bytes(*word);
-        }
+        let matrix = matrix_at(&mut glyphs, transform)?;
         stretched(matrix)
     };
     let metrics = match stretch {

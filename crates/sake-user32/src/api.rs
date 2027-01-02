@@ -15,7 +15,7 @@ use super::defproc::{def_window_proc_row_a, def_window_proc_row_w};
 use super::input::send::send_input;
 use super::input::api::show_window;
 use sake_user32_core::translating::TranslateMessage;
-use super::input::focus::{keyboard, set_focus};
+use super::input::focus::keyboard;
 use crate::input::api::asked as inputask;
 use sake_user32_core::inputask as ask;
 use super::input::cursor::set_cursor_pos;
@@ -24,7 +24,7 @@ use super::imewnd::Known;
 use super::seq::Step;
 use sake_user32_core::timers::calls::{kill_timer, set_timer};
 use sake_user32_core::callproc::{CallWindowProcA, CallWindowProcW};
-use super::msg::{sending, dispatch_message_a, get_message_a};
+use super::msg::{sending, dispatch_message_a};
 use super::{Hwnd, Window};
 use sake::end::End;
 use sake::guest::Va;
@@ -58,7 +58,7 @@ pub static APIS: [Api; 61] = [
     row!(User32, "CallWindowProcA", narrow step(crate::longs::calling) CallWindowProcA, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "PostMessageA", step(crate::msg::queued::postal) sake_user32_core::posting::PostMessage<false, crate::seq::Step>),
     row!(User32, "PostThreadMessageA", narrow step(crate::msg::queued::postal) sake_user32_core::posting::PostThreadMessage<false, crate::seq::Step>, crate::frame::FirstUse::UNMEASURED),
-    row!(User32, "GetMessageA", portable get_message_a),
+    row!(User32, "GetMessageA", step(super::msg::looking) sake_user32_core::retrieving::GetMessage),
     row!(User32, "DispatchMessageA", portable dispatch_message_a),
     row!(User32, "PostQuitMessage", step(crate::msg::queued::queuing) sake_user32_core::queued::PostQuitMessage<crate::seq::Step>),
     row!(User32, "SetTimer", address_answer pure(timing) set_timer::<Step, Known<'_>>),
@@ -73,7 +73,7 @@ pub static APIS: [Api; 61] = [
     row!(User32, "SetForegroundWindow", step(crate::input::foreground::fronting) sake_user32_core::setforeground::SetForegroundWindow),
     row!(User32, "GetForegroundWindow", pure(inputask::foreground) ask::get_foreground_window),
     row!(User32, "SetActiveWindow", set_active_window),
-    row!(User32, "SetFocus", portable set_focus),
+    row!(User32, "SetFocus", step(crate::input::focus::focusing) sake_user32_core::setfocus::SetFocus),
     row!(User32, "GetFocus", pure(keyboard) sake_user32_core::focus::get_focus),
     row!(User32, "GetActiveWindow", pure(inputask::active) ask::get_active_window),
     row!(User32, "SetCursorPos", set_cursor_pos, crate::frame::FirstUse::CALLED),

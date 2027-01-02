@@ -10,7 +10,7 @@ use sake_winapi::word::{FALSE, TRUE};
 use super::{Benches, ParkWait, park_enter, park_matching, park_wake};
 use crate::testing::process;
 use crate::ticks::Periods;
-use crate::wait::calls::Clock;
+use crate::wait::calls::{Clock, Started};
 use crate::wait::parking::Parking;
 
 /// 語と比べる値を置く番地。
@@ -70,8 +70,8 @@ impl Benches for Bench {
         Guest::new(&mut self.memory, self.ids.0)
     }
 
-    fn clock(&self) -> Clock<'_> {
-        Clock { periods: &self.periods, now: Instant::ZERO }
+    fn clock(&mut self) -> Clock<'_> {
+        Clock { periods: &self.periods, now: Started(Instant::ZERO) }
     }
 }
 

@@ -2,6 +2,8 @@
 //!
 //! 比較の答えは、初めに違うバイトを符号の無い数として引いた差。
 
+mod case;
+
 const MEMCPY: &[u8] = &[
     0x48, 0x89, 0xF8, // mov rax, rdi
     0x48, 0x89, 0xD1, // mov rcx, rdx
@@ -228,10 +230,10 @@ const MEMSET_PATTERN16: &[u8] = &[
 ];
 
 /// 書く長さが行き先の大きさを超えたら abort する形 (`__memcpy_chk` など、大きさは四つめの引数) の名前と、元の関数。
-pub(crate) const CHECKED: [(&[u8], &[u8]); 3] = [(b"___memcpy_chk", b"_memcpy"), (b"___memmove_chk", b"_memmove"), (b"___memset_chk", b"_memset")];
+pub(crate) const CHECKED: [(&[u8], &[u8]); 4] = [(b"___memcpy_chk", b"_memcpy"), (b"___memmove_chk", b"_memmove"), (b"___memset_chk", b"_memset"), (b"___strncpy_chk", b"_strncpy")];
 
 /// 名前と機械語。`_bzero` と `___bzero` は同じもの。
-pub(crate) const FUNCTIONS: [(&[u8], &[u8]); 18] = [
+pub(crate) const FUNCTIONS: [(&[u8], &[u8]); 20] = [
     (b"_memcpy", MEMCPY),
     (b"_memmove", MEMMOVE),
     (b"_memset", MEMSET),
@@ -250,4 +252,6 @@ pub(crate) const FUNCTIONS: [(&[u8], &[u8]); 18] = [
     (b"_memchr", MEMCHR),
     (b"_memmem", MEMMEM),
     (b"_memset_pattern16", MEMSET_PATTERN16),
+    (b"_strcasecmp", case::STRCASECMP),
+    (b"_strncasecmp", case::STRNCASECMP),
 ];

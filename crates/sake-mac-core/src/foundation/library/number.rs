@@ -41,6 +41,8 @@ pub enum Number {
     Compare,
     /// `-stringValue`
     StringValue,
+    /// `-hash`
+    Hash,
 }
 
 /// 型ごとの、作るメソッドと読むメソッドの名前。
@@ -57,7 +59,7 @@ const KINDS: [(Kind, &[u8], &[u8]); 9] = [
 ];
 
 /// 作るのと読むの他のメソッドの名前。
-const OTHERS: [(Number, &[u8]); 4] = [(Number::IsEqual, b"isEqual:"), (Number::IsEqualToNumber, b"isEqualToNumber:"), (Number::Compare, b"compare:"), (Number::StringValue, b"stringValue")];
+const OTHERS: [(Number, &[u8]); 5] = [(Number::IsEqual, b"isEqual:"), (Number::IsEqualToNumber, b"isEqualToNumber:"), (Number::Compare, b"compare:"), (Number::StringValue, b"stringValue"), (Number::Hash, b"hash")];
 
 impl Number {
     /// 全て (番号の順)。

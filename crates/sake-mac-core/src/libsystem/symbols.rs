@@ -69,6 +69,9 @@ pub(super) const SPAWNING: [(&[u8], Function); 13] = [
     (b"_execvp", Function::Spawning(Spawning::Execute)),
 ];
 
+/// Security の暗号の乱数のホストの関数。
+pub(super) const RANDOM: [(&[u8], Function); 1] = [(b"_SecRandomCopyBytes", Function::SecRandomCopyBytes)];
+
 /// CoreFoundation の時間帯の名前を引くホストの関数。
 pub(super) const TIME_ZONE: [(&[u8], Function); 6] = [
     (b"_CFTimeZoneCopySystem", Function::Zone(Zone::CopySystem)),
@@ -80,7 +83,7 @@ pub(super) const TIME_ZONE: [(&[u8], Function); 6] = [
 ];
 
 /// ホストを呼ぶ関数の名前と、呼び出し。
-pub(super) const HOSTED: [(&[u8], Function); 137] = [
+pub(super) const HOSTED: [(&[u8], Function); 140] = [
     (b"_dispatch_semaphore_create", Function::SemaphoreCreate),
     (b"_dispatch_semaphore_signal", Function::SemaphoreSignal),
     (b"_dispatch_semaphore_wait", Function::SemaphoreWait),
@@ -95,6 +98,7 @@ pub(super) const HOSTED: [(&[u8], Function); 137] = [
     (b"_sigaddset", Function::SigAddSet),
     (b"_strerror_r", Function::StrerrorR),
     (b"___tolower", Function::ToLower),
+    (b"___toupper", Function::ToUpper),
     (b"__NSGetExecutablePath", Function::ExecutablePath),
     (b"_pthread_attr_init", Function::ThreadAttrInit),
     (b"_pthread_attr_destroy", Function::ThreadAttrDestroy),
@@ -215,6 +219,8 @@ pub(super) const HOSTED: [(&[u8], Function); 137] = [
     (b"_nexttoward", Function::Nexttoward),
     (b"_fdim", Function::Fdim),
     (b"_logb", Function::Logb),
+    (b"_floor", Function::Floor),
+    (b"_trunc", Function::Trunc),
     (b"_setlocale", Function::Setlocale),
     (b"_pathconf", Function::Pathconf),
     (b"_vsnprintf", Function::Vsnprintf),

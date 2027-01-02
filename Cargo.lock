@@ -1527,6 +1527,7 @@ dependencies = [
 name = "sake-atspi"
 version = "0.1.0"
 dependencies = [
+ "proptest",
  "sake-dbus",
  "sake-num",
  "sake-ordered",
@@ -2053,6 +2054,7 @@ dependencies = [
  "sake-ordered",
  "sake-save",
  "sake-winapi",
+ "smallvec",
 ]
 
 [[package]]
@@ -3148,6 +3150,7 @@ dependencies = [
  "flux-rs",
  "libm",
  "naga",
+ "num-traits",
  "proptest",
  "sake-cpu",
  "sake-geom",

@@ -14,7 +14,7 @@ use sake_ordered::BTreeSet;
 
 use super::*;
 use crate::cases::GdiplusCase;
-use crate::image::create::{Create, CreateFromGraphics, Dispose, Discarded};
+use crate::image::create::{Create, CreateFromGraphics, Dispose, Discarded, create_from_gdi_dib};
 use crate::image::leave::{Discard, leave, share};
 use crate::image::raw::{get_image_bounds, get_raw_format};
 use crate::image::sheets::Source;
@@ -230,6 +230,24 @@ proptest! {
 type Ask = fn(State<'_>, (GpImage, Va)) -> Result<Answer, Halt>;
 
 proptest! {
+    #[test]
+    fn a_dib_without_a_side_makes_nothing(width in 0_u32..3, height in 0_u32..3, running: bool) {
+        let mut header: Vec<u8> = [40, width, height, 0x0018_0001].into_iter().flat_map(u32::to_le_bytes).collect();
+        header.resize(PLACES, 0);
+        let mut world = World { graphics: BTreeMap::new(), running, pixels: BTreeSet::new(), made: 0, images: BTreeMap::new(), sheets: Sheets::default(), memory: Mapped::new(&header) };
+        let out = Va::new(BASE.wrapping_add(0x40));
+        let answered = create_from_gdi_dib(world.state(), (Va::new(BASE), Va::new(0x4000), out));
+        let expected = if !running {
+            Status::NotInitialized
+        } else if width == 0 || height == 0 {
+            Status::InvalidParameter
+        } else {
+            Status::Ok
+        };
+        prop_assert_eq!(answered, Ok(status(expected)));
+        prop_assert_eq!(world.sheets.held.len(), usize::from(expected == Status::Ok));
+    }
+
     #[test]
     fn a_resolution_is_kept_only_when_both_sides_are_positive(across in any::<u32>(), down in any::<u32>()) {
         let mut world = World::new();

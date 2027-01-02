@@ -61,6 +61,7 @@ pub mod memory_lock;
 pub mod namespace;
 pub mod netlink;
 pub mod persona;
+pub mod owned;
 pub mod pidns;
 pub mod posix_timer;
 pub mod priority;

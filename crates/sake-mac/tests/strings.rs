@@ -33,6 +33,8 @@ mod strings {
         Length { at: usize },
         CompareText { a: usize, b: usize },
         CompareTexts { a: usize, b: usize, length: usize },
+        CompareCases { a: usize, b: usize },
+        CompareManyCases { a: usize, b: usize, length: usize },
         Find { at: usize, byte: u8 },
         CopyText { to: usize, from: usize },
         CopyTexts { to: usize, from: usize, length: usize },
@@ -57,6 +59,8 @@ mod strings {
             Call::Length { .. } => "_strlen",
             Call::CompareText { .. } => "_strcmp",
             Call::CompareTexts { .. } => "_strncmp",
+            Call::CompareCases { .. } => "_strcasecmp",
+            Call::CompareManyCases { .. } => "_strncasecmp",
             Call::Find { .. } => "_strchr",
             Call::CopyText { .. } => "_strcpy",
             Call::CopyTexts { .. } => "_strncpy",
@@ -132,13 +136,13 @@ mod strings {
                 main.buffer(RDI, to);
                 main.number(RSI, length);
             }
-            Call::Compare { a, b, length } | Call::CompareTexts { a, b, length } => {
+            Call::Compare { a, b, length } | Call::CompareTexts { a, b, length } | Call::CompareManyCases { a, b, length } => {
                 main.buffer(RDI, a);
                 main.buffer(RSI, b);
                 main.number(RDX, length);
             }
             Call::Length { at } => main.buffer(RDI, at),
-            Call::CompareText { a, b } => {
+            Call::CompareText { a, b } | Call::CompareCases { a, b } => {
                 main.buffer(RDI, a);
                 main.buffer(RSI, b);
             }
@@ -227,6 +231,8 @@ mod strings {
             (0..SIZE).prop_map(|at| Call::Length { at }),
             (0..SIZE, 0..SIZE).prop_map(|(a, b)| Call::CompareText { a, b }),
             (0..SIZE, 0..SIZE, 0..=24_usize).prop_map(|(a, b, length)| Call::CompareTexts { a, b, length }),
+            (0..SIZE, 0..SIZE).prop_map(|(a, b)| Call::CompareCases { a, b }),
+            (0..SIZE, 0..SIZE, 0..=24_usize).prop_map(|(a, b, length)| Call::CompareManyCases { a, b, length }),
             (0..SIZE, byte.clone()).prop_map(|(at, byte)| Call::Find { at, byte }),
             (0..SIZE, byte.clone()).prop_map(|(at, byte)| Call::FindLast { at, byte }),
             // (写し元は後ろの半分、行き先は前の半分。文字列は必ず 0 で終わる)
@@ -243,7 +249,7 @@ mod strings {
 
     /// 同じバイトが長く続く (比べる二つが長さの上限まで等しくなる) 中身。終わりは必ず 0。
     fn text() -> impl Strategy<Value = [u8; SIZE]> {
-        prop::collection::vec(prop_oneof![12 => Just(b'a'), 1 => prop::sample::select(vec![0_u8, 1, b'b', 0x80, 0xFF])], SIZE - 1).prop_map(|bytes| {
+        prop::collection::vec(prop_oneof![12 => Just(b'a'), 1 => prop::sample::select(vec![0_u8, 1, b'b', b'A', b'B', b'@', b'[', 0x80, 0xC1, 0xE1, 0xFF])], SIZE - 1).prop_map(|bytes| {
             let mut text = [0; SIZE];
             text.iter_mut().zip(bytes).for_each(|(to, byte)| *to = byte);
             text

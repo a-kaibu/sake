@@ -5,7 +5,7 @@
 
 mod channels;
 
-use self::channels::{Lane, Channel, Shape, lane, signed, BGR, BGRA, FIVES, FOURS, little, Lanes, filled};
+use self::channels::{Lane, Channel, Shape, lane, signed, FIVES, FOURS, little, Lanes, filled};
 
 use sake_num::{Absent, OrAbsent as _};
 use super::block::{Block, texel};
@@ -45,9 +45,9 @@ impl Format {
     #[must_use]
     pub const fn of(code: u32) -> Option<Self> {
         let (shape, bytes, unused) = match code {
-            20 => (Shape::Bytes(BGR), 3, None),
-            21 => (Shape::Bytes(BGRA), 4, None),
-            22 => (Shape::Bytes(BGR), 4, Some(lane(Alpha, 24, 8))),
+            20 => (Shape::Colors(false), 3, None),
+            21 => (Shape::Colors(true), 4, None),
+            22 => (Shape::Colors(false), 4, Some(lane(Alpha, 24, 8))),
             23 => (Shape::Packed(const { &[lane(Blue, 0, 5), lane(Green, 5, 6), lane(Red, 11, 5)] }), 2, None),
             24 => (Shape::Packed(FIVES), 2, Some(lane(Alpha, 15, 1))),
             25 => (Shape::Packed(const { &[lane(Blue, 0, 5), lane(Green, 5, 5), lane(Red, 10, 5), lane(Alpha, 15, 1)] }), 2, None),
@@ -98,6 +98,14 @@ impl Format {
         if matches!(self.shape, Shape::Block(_)) { 4 } else { 1 }
     }
 
+    /// 番号 `at` の画素の、塊の番号と塊の中の番号。塊の一辺は 1 か 4 なので、テクセルごとの割り算をせずに桁で分ける。
+    ///
+    /// # 契約
+    /// - 後: [`Self::side`] で割った商と余り @test(a_texel_splits_into_its_block_and_offset)
+    pub(super) const fn split(self, at: usize) -> (usize, usize) {
+        if matches!(self.shape, Shape::Block(_)) { (at >> 2, at & 3) } else { (at, 0) }
+    }
+
     /// パレットの番号の形式か。
     ///
     /// # 契約
@@ -112,7 +120,7 @@ impl Format {
     /// # 契約
     /// - 後: パレットの形式も真。標本は整数の計算になる @test(sake::guests d3d8scene::the_default_host_matches_windows)
     pub(super) const fn is_whole(self) -> bool {
-        matches!(self.shape, Shape::Bytes(_) | Shape::Palette(_))
+        matches!(self.shape, Shape::Colors(_) | Shape::Bytes(_) | Shape::Palette(_))
     }
 
     /// 描く先のとき、混ぜが整数の計算になる形式か。
@@ -120,7 +128,11 @@ impl Format {
     /// # 契約
     /// - 後: 段がどれも 8 ビットで、明るさの段が無ければ真 (D3D9.BLEND.FORMAT) @test(sake::guests d3d8scene::the_default_host_matches_windows)
     pub(super) fn mixes_whole(self) -> bool {
-        matches!(self.shape, Shape::Bytes(channels) if channels.iter().all(|channel| channel.lane != Lane::Luminance))
+        match self.shape {
+            Shape::Colors(_) => true,
+            Shape::Bytes(channels) => channels.iter().all(|channel| channel.lane != Lane::Luminance),
+            Shape::Packed(_) | Shape::Block(_) | Shape::Palette(_) => false,
+        }
     }
 
     /// 線形の標本が整数の計算になる形式か。
@@ -146,6 +158,11 @@ impl Format {
     /// - 後: 段の値。無い段は [`filled`] の値。パレットの形式は番号の色で、アルファは P8 なら色の、A8P8 なら自分のもの @test(sake::guests d3d8scene::the_default_host_matches_windows)
     pub(super) fn whole(self, raw: &[u8], palette: &[Rgba<u8>]) -> Rgba<u8> {
         match self.shape {
+            Shape::Colors(alpha) => match raw {
+                &[blue, green, red, top] if alpha => [red, green, blue, top],
+                &[blue, green, red] | &[blue, green, red, _] => [red, green, blue, u8::MAX],
+                _ => [0; 4],
+            },
             Shape::Bytes(channels) => {
                 let mut lanes = Lanes::default();
                 for (value, channel) in raw.iter().zip(channels) {
@@ -168,7 +185,11 @@ impl Format {
     /// - 後: 段の値。無い段は [`filled`] の値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     pub(super) fn real(self, raw: &[u8], at: u32, palette: &[Rgba<u8>]) -> Rgba {
         match self.shape {
-            Shape::Bytes(_) | Shape::Palette(_) => self.whole(raw, palette).map(share),
+            Shape::Colors(_) | Shape::Bytes(_) | Shape::Palette(_) => {
+                // 配列の `map` は wasm で呼び出しが残るので、一つずつ書く。
+                let [red, green, blue, alpha] = self.whole(raw, palette);
+                [share(red), share(green), share(blue), share(alpha)]
+            }
             Shape::Block(kind) => texel(kind, raw, at).absent_default(Absent::PastEnd).map(share),
             Shape::Packed(channels) => {
                 let word = little(raw);
@@ -228,6 +249,15 @@ impl Format {
     /// - 後: 段ごとに丸めた値で、他の桁は 0。塊とパレットの形式は変えない @test(sake::guests d3d8scene::the_default_host_matches_windows)
     #[flux_rs::spec(fn(Self, [f32; _], Option<Channel>, &mut [u8]))]
     fn pack(self, [red, green, blue, alpha]: Rgba, unused: Option<Channel>, raw: &mut [u8]) {
+        if let Shape::Colors(has_alpha) = self.shape {
+            let top = if has_alpha || unused.is_some() { byte(alpha) } else { 0 };
+            let made = [byte(blue), byte(green), byte(red), top];
+            match <&mut [u8; 4]>::try_from(&mut *raw) {
+                Ok(four) => *four = made,
+                Err(_) => raw.iter_mut().zip(made).for_each(|(byte, value)| *byte = value),
+            }
+            return;
+        }
         let (Shape::Bytes(channels) | Shape::Packed(channels)) = self.shape else { return };
         let mut word = 0u64;
         for channel in channels.iter().chain(unused.as_ref()) {

@@ -24,6 +24,7 @@ use crate::codepage::{CodePage, cp932_bytes, wide};
 use crate::dates::flags::{Call, DateFlags, USE_DEFAULT_CODE_PAGE, date_flags, time_flags};
 use crate::dates::render::{Clock, Date, Language, Omit, Time};
 
+pub mod named;
 #[cfg(test)]
 mod tests;
 

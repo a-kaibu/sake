@@ -4,12 +4,23 @@ use sake_arm64::Vreg;
 use sake_arm64::inst::{AesOp, Crypto, Sha, ShaPair};
 
 use super::exec::ArmExec;
+use crate::ciphers::{Aes as _, Ciphers};
+use crate::ir::{Bin, Value};
 use crate::ir::V128;
 
-mod aes;
 mod poly;
 mod schedule;
 mod sha;
+
+impl Ciphers for ArmExec<'_> {
+    fn number(&mut self, value: u64) -> Value {
+        self.b.c(value)
+    }
+
+    fn word(&mut self, op: Bin, a: Value, b: Value) -> Value {
+        self.b.bin(op, a, b)
+    }
+}
 
 impl ArmExec<'_> {
     /// 暗号の命令を持ち上げる。

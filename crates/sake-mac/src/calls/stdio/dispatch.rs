@@ -149,6 +149,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::NextHandler => Ok(self.libc.handlers.pop().absent(Absent::Empty, 0)),
             Function::Sysconf => self.configured(first),
             Function::Getentropy => self.entropy(first, second),
+            Function::SecRandomCopyBytes => self.secure_random(first, second, third),
             Function::PthreadSelf => Ok(self.current_thread()),
             Function::StackAddress => self.stack_top(first),
             Function::StackBytes => self.stack_bytes(first),
@@ -170,6 +171,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::SigAddSet => self.set_added(first, second),
             Function::StrerrorR => self.described_into(first, second, third),
             Function::ToLower => Ok(Self::lower(first)),
+            Function::ToUpper => Ok(Self::upper(first)),
             Function::ExecutablePath => self.executable_path(first, second),
             Function::ThreadAttrInit => self.thread_attributes_made(first),
             Function::ThreadAttrDestroy => self.thread_attributes_gone(first),
@@ -241,6 +243,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::Nexttoward => return self.math(cpu, Libm::Nexttoward),
             Function::Fdim => return self.math(cpu, Libm::Fdim),
             Function::Logb => return self.math(cpu, Libm::Logb),
+            Function::Floor => return self.math(cpu, Libm::Floor),
+            Function::Trunc => return self.math(cpu, Libm::Trunc),
             Function::UnidentifiedMath => return Err(Stop::Unmeasured(Case::Math)),
         }?;
         Ok(Done::Value(value))

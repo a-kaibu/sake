@@ -54,6 +54,42 @@ pub fn add_path_rectangle_i(state: State<'_>, (path, x, y, width, height): (GpPa
     add_shape(state, path, [x.0, y.0, width.0, height.0].map(Real::from_int), Path::add_rectangle)
 }
 
+/// `count` 個の長方形 (左、上、幅、高さ) を読んで、順に道に足す。
+fn add_rectangles(mut state: State<'_>, (path, rects, count): (GpPath, Va, DataLength), real: fn(u32) -> Real) -> Result<Answer, Halt> {
+    let Some(count) = usize::try_from(count.0.cast_signed()).ok().filter(|count| *count > 0 && path.0 != 0 && rects.get() != 0) else { return Ok(answer(Status::InvalidParameter)) };
+    let corners = state.points((rects, count.saturating_mul(2)), real)?;
+    match held_mut(state.paths, path.0)? {
+        Ok(path) => {
+            for &[at, size] in corners.as_chunks::<2>().0 {
+                let status = path.add_rectangle([at.x, at.y, size.x, size.y]);
+                if status != Status::Ok {
+                    return Ok(answer(status));
+                }
+            }
+            Ok(answer(Status::Ok))
+        }
+        Err(status) => Ok(answer(status)),
+    }
+}
+
+/// `GdipAddPathRectangles(道, REAL の長方形, 数)`。
+///
+/// # 契約
+/// - 拒む: 知らないポインタは `UnknownObject`、点が多過ぎれば `ManyPoints`、読めなければ access violation で道は変わらない
+/// - 後: 道か長方形が NULL か数が 1 より少なければ InvalidParameter、他は長方形を順に足して Ok ([`Path::add_rectangle`]) @test(sake::guests gdiprd::the_default_host_matches_windows)
+pub fn add_path_rectangles(state: State<'_>, args: (GpPath, Va, DataLength)) -> Result<Answer, Halt> {
+    add_rectangles(state, args, Real::from_bits)
+}
+
+/// `GdipAddPathRectanglesI(道, INT の長方形, 数)`。
+///
+/// # 契約
+/// - 拒む: [`add_path_rectangles`] の拒むもの
+/// - 後: [`add_path_rectangles`] と同じで、整数は最も近い REAL に直す @test(sake::guests gdiprd::the_default_host_matches_windows)
+pub fn add_path_rectangles_i(state: State<'_>, args: (GpPath, Va, DataLength)) -> Result<Answer, Halt> {
+    add_rectangles(state, args, whole)
+}
+
 /// 読んだ点の多角形を道に足す。
 fn add_points(mut state: State<'_>, path: GpPath, points: (Va, usize), real: fn(u32) -> Real) -> Result<Answer, Halt> {
     let points = state.points(points, real)?;

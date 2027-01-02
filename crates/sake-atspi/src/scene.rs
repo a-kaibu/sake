@@ -6,7 +6,7 @@
 use sake_scene::{Check, Element, Id, Kind, Point, Reach, Scene, Text};
 
 use super::Accessibility;
-use super::tree::{Extents, Node, State, States};
+use super::tree::{Extents, Node, Presence, State, States};
 
 /// AT-SPI の役割の番号ごとの名 (`atspi_role_get_name`)。
 const ROLES: [&str; 130] = [
@@ -111,14 +111,14 @@ fn reach(node: &Node, window: Option<Id>, top_at: &impl Fn(Point) -> Option<Id>)
 
 impl Accessibility {
     /// 見えている部品 `id` とその子孫。`window` はその部品を描く X の最上位のウィンドウ。
-    fn element(&self, id: Id, window: Option<Id>, top_at: &impl Fn(Point) -> Option<Id>) -> Option<Element> {
+    fn element(&self, id: Id, window: Option<Id>, top_at: &impl Fn(Point) -> Option<Id>, presence: Presence) -> Option<Element> {
         let node = self.walk.node(id)?;
-        if !node.states.has(State::SHOWING) {
+        if !presence.shows(node.states) {
             return None;
         }
         let kind = kind(node);
         let name = shown_name(&kind, &node.name, node.text.as_deref());
-        let children = node.children.iter().filter_map(|&child| self.element(child, window, top_at)).collect();
+        let children = node.children.iter().filter_map(|&child| self.element(child, window, top_at, presence)).collect();
         Some(Element { id, kind, name, reach: reach(node, window, top_at), focused: node.states.has(State::FOCUSED), menu: Vec::new(), children })
     }
 
@@ -128,19 +128,22 @@ impl Accessibility {
         let mut windows = shown.windows;
         let mut taken = vec![false; windows.len()];
         let mut extra = Vec::new();
-        let tops = self.walk.roots().iter().filter_map(|&root| self.walk.node(root)).flat_map(|application| application.children.iter());
-        for &top in tops {
+        let tops = self.walk.roots().iter().filter_map(|&root| self.walk.node(root)).flat_map(|application| {
+            let presence = Presence::of(&application.toolkit, &application.version);
+            application.children.iter().map(move |&top| (top, presence))
+        });
+        for (top, presence) in tops {
             let Some(node) = self.walk.node(top) else { continue };
             let title = text(&node.name);
             let same = windows.iter_mut().zip(&mut taken).find(|(window, taken)| !**taken && window.name == title);
             match same {
                 Some((window, taken)) => {
-                    if let Some(found) = self.element(top, Some(window.id), &top_at) {
+                    if let Some(found) = self.element(top, Some(window.id), &top_at, presence) {
                         *window = found;
                         *taken = true;
                     }
                 }
-                None => extra.extend(self.element(top, None, &top_at)),
+                None => extra.extend(self.element(top, None, &top_at, presence)),
             }
         }
         windows.extend(extra);
