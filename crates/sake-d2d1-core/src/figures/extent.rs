@@ -17,7 +17,6 @@ use sake_vector::scene::WRONG_STATE;
 ///
 /// # 契約
 /// - 拒む: 図形でないか、NULL の出力か、計算の順が分からない曲線と有限でない点
-/// - 変える: 閉じた図形なら出力の 4 語
 /// - 後: 行列 (NULL なら何もしない行列) で移した塗る図を囲む長方形を書いて 0、閉じていない道は D2DERR_WRONG_STATE @test(sake_d2d1_core::figures::tests::bounds_are_written) @test(sake::guests d2dgeombox::the_default_host_matches_windows)
 pub fn get_bounds(mut figures: Figures<'_>, (this, world, out): (ComObject, Va, Va)) -> Result<Answer, Halt> {
     given(&[out])?;
