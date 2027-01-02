@@ -48,6 +48,8 @@ pub mod socket;
 pub mod sysconf;
 pub mod sort;
 pub mod spawn;
+pub mod iconv;
+pub mod zlib;
 pub mod stdio;
 mod strings;
 pub mod thread;

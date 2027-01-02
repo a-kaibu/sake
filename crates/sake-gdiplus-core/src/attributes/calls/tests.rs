@@ -3,6 +3,7 @@
 use proptest::prelude::*;
 
 use super::*;
+use sake_winapi::portable::HandleOut;
 use crate::testing::{BASE, Mapped, PLACES, fault};
 
 const OUT: u32 = BASE;
@@ -50,18 +51,18 @@ proptest! {
     #[test]
     fn attributes_are_made_copied_and_disposed(mode in 0_u32..6, color: u32) {
         let mut world = World::new();
-        prop_assert_eq!(create_image_attributes(world.state(false), (Va::new(OUT),)), Ok(status(Status::NotInitialized)));
-        prop_assert_eq!(create_image_attributes(world.state(true), (Va::new(0),)), Ok(status(Status::InvalidParameter)));
-        prop_assert_eq!(create_image_attributes(world.state(true), (Va::new(1),)), Err(fault()));
+        prop_assert_eq!(create_image_attributes(world.state(false), (HandleOut::narrow(Va::new(OUT)),)), Ok(status(Status::NotInitialized)));
+        prop_assert_eq!(create_image_attributes(world.state(true), (HandleOut::narrow(Va::new(0)),)), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(create_image_attributes(world.state(true), (HandleOut::narrow(Va::new(1)),)), Err(fault()));
         prop_assert!(world.attributes.len() == 1 && world.made == 0);
-        prop_assert_eq!(create_image_attributes(world.state(true), (Va::new(OUT),)), Ok(status(Status::Ok)));
+        prop_assert_eq!(create_image_attributes(world.state(true), (HandleOut::narrow(Va::new(OUT)),)), Ok(status(Status::Ok)));
         let made = world.memory.read(OUT).unwrap_or(0);
         prop_assert_eq!(world.held(made), Some(format!("{:?}", Attributes::default())));
 
         prop_assert_eq!(set_image_attributes_wrap_mode(world.state(true), (HELD, EnumNumber(mode), Color(color), Bool32(1))), Ok(status(Status::Ok)));
-        prop_assert_eq!(clone_image_attributes(world.state(true), (HELD, Va::new(0))), Ok(status(Status::InvalidParameter)));
-        prop_assert_eq!(clone_image_attributes(world.state(true), (GpAttributes(0), Va::new(OUT))), Ok(status(Status::InvalidParameter)));
-        prop_assert_eq!(clone_image_attributes(world.state(true), (HELD, Va::new(OUT))), Ok(status(Status::Ok)));
+        prop_assert_eq!(clone_image_attributes(world.state(true), (HELD, HandleOut::narrow(Va::new(0)))), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(clone_image_attributes(world.state(true), (GpAttributes(0), HandleOut::narrow(Va::new(OUT)))), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(clone_image_attributes(world.state(true), (HELD, HandleOut::narrow(Va::new(OUT)))), Ok(status(Status::Ok)));
         let copy = world.memory.read(OUT).unwrap_or(0);
         prop_assert_ne!(copy, made);
         prop_assert_eq!(world.held(copy), world.held(HELD.0));

@@ -7,7 +7,7 @@ use super::api::{aimed, owners};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{Dll, api};
-use sake::win::callback::{Arg, Callback};
+use sake::win::callback::{Arg, Args, Callback};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, Slot};
 use sake::win::step::{Arrived, Carried, Carry, Keep};
@@ -68,7 +68,7 @@ impl Carry<Dwrite> for Wanted {
             Ok(aimed) => aimed,
             Err(reply) => return Ok(Carried::Later(reply)),
         };
-        Ok(Carried::Later(Reply::Call(Callback { target, args, then: keep.then() })))
+        Ok(Carried::Later(Reply::Call(Callback { target, args: Args::Listed(args), then: keep.then() })))
     }
 
     fn received(arrived: Arrived<'_>) -> Result<Answered, End> {
