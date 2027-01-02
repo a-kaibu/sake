@@ -197,7 +197,8 @@ pub fn get_surface_desc(mut state: Surfaces<'_>, (this, desc): (ComObject, Va)) 
     if state.word(desc)? != form.size() {
         return Ok(Answer::new(E_INVALIDARG));
     }
-    let bytes = describe(state.table.surface(this.0)?, 0, form).bytes_of(form);
+    let described = describe(state.table.surface(this.0)?, 0, form);
+    let bytes = described.bytes_of(form);
     state.put(desc, &bytes)?;
     Ok(Answer::new(DD_OK))
 }

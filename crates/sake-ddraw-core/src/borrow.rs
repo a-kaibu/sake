@@ -68,6 +68,15 @@ impl Surfaces<'_> {
         refuse_fault(self.guest.read_vec(at, len), DdrawCase::UnreadableArgs)
     }
 
+    /// ゲストの `at` から `N` バイトを読む。確保しない。
+    ///
+    /// # Errors
+    ///
+    /// 読めなければ扱わない使い方。
+    pub fn array<const N: usize>(&mut self, at: Va) -> Result<[u8; N], Halt> {
+        refuse_fault(self.guest.read(at), DdrawCase::UnreadableArgs)
+    }
+
     /// ゲストの語を読む。
     ///
     /// # Errors
@@ -86,7 +95,7 @@ impl Surfaces<'_> {
         if at.get() == 0 {
             return Ok(None);
         }
-        let bytes = self.read(at, 16)?.try_into().map_err(|_| broken("RECT の長さ"))?;
+        let bytes = self.array(at)?;
         Ok(Some(Rect::from_bytes(bytes)))
     }
 

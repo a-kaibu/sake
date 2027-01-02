@@ -30,6 +30,7 @@ pub fn fill(bytes: &mut [u8], plane: Plane, rect: Rect, raw: u32) -> Option<()> 
     let texel = word.get(..pixel)?;
     let (starts, length) = rows_of(plane, rect)?;
     for at in starts {
+        let at = at?;
         for cell in bytes.get_mut(at..at.checked_add(length)?)?.chunks_mut(pixel) {
             cell.copy_from_slice(texel);
         }
@@ -37,18 +38,15 @@ pub fn fill(bytes: &mut [u8], plane: Plane, rect: Rect, raw: u32) -> Option<()> 
     Some(())
 }
 
-/// 面の中の矩形 `rect` の行ごとの始まりの位置と、行のバイト数。矩形が空か面の外にはみ出すなら `None`。
-fn rows_of(plane: Plane, rect: Rect) -> Option<(Vec<usize>, usize)> {
+/// 面の中の矩形 `rect` の行ごとの始まりの位置 (位置を求められない行は `None`) と、行のバイト数。矩形が空か面の外にはみ出すなら `None`。
+pub fn rows_of(plane: Plane, rect: Rect) -> Option<(impl Iterator<Item = Option<usize>>, usize)> {
     if !plane.contains(rect) {
         return None;
     }
     let length = usize::try_from(rect.width()?.checked_mul(plane.format().bytes())?).ok()?;
     let left = u32::try_from(rect.left).ok()?;
-    let mut starts = Vec::new();
-    for y in u32::try_from(rect.top).ok()?..u32::try_from(rect.bottom).ok()? {
-        starts.push(usize::try_from(plane.offset(Point { x: left, y })?).ok()?);
-    }
-    Some((starts, length))
+    let rows = u32::try_from(rect.top).ok()?..u32::try_from(rect.bottom).ok()?;
+    Some((rows.map(move |y| usize::try_from(plane.offset(Point { x: left, y })?).ok()), length))
 }
 
 /// 画素に書く値と、書く桁。
@@ -70,6 +68,7 @@ pub fn fill_masked(bytes: &mut [u8], plane: Plane, rect: Rect, with: Masked) -> 
     let pixel = usize::try_from(plane.format().bytes()).ok()?;
     let (starts, length) = rows_of(plane, rect)?;
     for at in starts {
+        let at = at?;
         for (index, old) in bytes.get_mut(at..at.checked_add(length)?)?.iter_mut().enumerate() {
             let place = index.checked_rem(pixel)?;
             let (value, mask) = (*value.get(place)?, *mask.get(place)?);

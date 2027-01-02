@@ -5,9 +5,10 @@ use sake_raster::geom::Point;
 use sake_raster::surface::blit::{self, Means, Mirror, Transfer, Within};
 use sake_raster::surface::plane::Rect;
 use sake_raster::surface::tint::Key;
+use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
-use super::band::{self, pixels_of, read_origin};
+use super::band::{self, Band, pixels_of, read_origin};
 use super::clip::Clip;
 use super::window::{Drawing, Job, Seen, shown};
 use super::{BlitAsk, Outcome};
@@ -87,15 +88,37 @@ fn paint(state: &mut Surfaces<'_>, this: u32, to: Rect, value: u32, (clip, seen)
     }
     let plane = state.table.surface(this)?.plane;
     let Some(area) = to.overlap(plane.bounds()) else { return Ok(Outcome::of(DD_OK)) };
-    let mut band = band::read(state, this, area)?;
     let whole = [area];
     for rect in clip.rects().absent(Absent::Unset, &whole) {
         let Some(part) = area.overlap(*rect) else { continue };
-        let part = part.moved_back(Point { x: 0, y: area.top }).ok_or(broken("帯の中の矩形"))?;
-        blit::fill(&mut band.bytes, band.plane, part, value).ok_or(broken("確かめた塗りつぶしができない"))?;
+        spread(state, this, part, value)?;
     }
-    band::write(state, &band)?;
     Ok(Outcome { value: DD_OK, ask: Some(BlitAsk::Present(this)) })
+}
+
+/// 一度に書く塗りのバイト数 (どの画素の大きさでも割り切れる)。
+const STRIP: usize = 240;
+
+/// 面 `this` の矩形 `part` の画素を `value` にする。帯を読まず、塗りの並びを行ごとに書くので確保しない。
+fn spread(state: &mut Surfaces<'_>, this: u32, part: Rect, value: u32) -> Result<(), Halt> {
+    let band = Band::locate((this, state.table.surface(this)?), part)?;
+    let pixel = usize::try_from(band.plane.format().bytes()).map_err(|_| broken("画素の大きさ"))?;
+    let word = value.to_le_bytes();
+    let texel = word.get(..pixel).ok_or(broken("画素の大きさ"))?;
+    let mut strip = [0; STRIP];
+    strip.chunks_exact_mut(pixel).for_each(|cell| cell.copy_from_slice(texel));
+    let (starts, length) = blit::rows_of(band.plane, band.rect).ok_or(broken("確かめた塗りつぶしができない"))?;
+    for at in starts {
+        let mut from = at.and_then(|at| u32::try_from(at).ok()).and_then(|at| band.addr.checked_add(at)).ok_or(broken("帯の中の行"))?;
+        let mut left = length;
+        while left > 0 {
+            let piece = strip.get(..left.min(STRIP)).ok_or(broken("塗りの並び"))?;
+            state.guest.write(Va::new(from), piece).map_err(|_| broken("面の画素へ書けない"))?;
+            from = from.wrapping_add(u32::try_from(piece.len()).map_err(|_| broken("塗りの並び"))?);
+            left = left.saturating_sub(piece.len());
+        }
+    }
+    Ok(())
 }
 
 /// 画素のまとまりのバイトを、矩形 `from` から同じ大きさの矩形 `to` へ写す。

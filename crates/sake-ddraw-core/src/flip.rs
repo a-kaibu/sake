@@ -11,7 +11,7 @@ use crate::cases::DdrawCase;
 use crate::codes::{DD_OK, DDERR_NOEXCLUSIVEMODE, DDERR_NOTFLIPPABLE};
 use crate::creation::DDSCAPS_PRIMARYSURFACE;
 use crate::device7::broken;
-use crate::effects::{Effect, Effecting};
+use crate::effects::{Effect, Effecting, Effects};
 use crate::objects::Table;
 use crate::planes::Chain;
 use crate::sizes::turned;
@@ -64,7 +64,7 @@ pub struct Flip;
 impl Effecting for Flip {
     type Args = (ComObject, ComObject, Flags);
 
-    fn run(state: Surfaces<'_>, (this, target, flags): Self::Args, effects: &mut Vec<Effect>) -> Result<u32, Halt> {
+    fn run(state: Surfaces<'_>, (this, target, flags): Self::Args, effects: &mut Effects) -> Result<u32, Halt> {
         // 実機: DDFLIP_* の組み合わせは待ちや同期の制御で、描画の意味は変わらない。
         if flags.0 & !(DDFLIP_WAIT | DDFLIP_EVEN | DDFLIP_ODD | DDFLIP_NOVSYNC | DDFLIP_INTERVAL2) != 0 {
             return Err(Halt::Refused(DdrawCase::OtherFlipFlags.into()));
