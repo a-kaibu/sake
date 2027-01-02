@@ -592,6 +592,47 @@ static void arrays(void) {
     glDisableClientState(0x8074u);
 }
 
+static void odd(void) {
+    static const BYTE white[4] = {0xFF, 0xFF, 0xFF, 0xFF};
+    static const float at[4][2] = {{1.5f, 0.3f}, {1.7f, 0.6f}, {0.31f, -0.27f}, {-0.43f, 0.59f}};
+    static const double plane[4] = {0.0, -1.0, 0.0, 0.1};
+    int i;
+    int mode;
+    glRasterPos2f(-0.3f, 0.3f);
+    start(WORDS, MODE_2D);
+    glBitmap(0, 0, 0, 0, 0.3f, 0.3f, white);
+    glBitmap(8, 1, 0, 0, 0, 0, white);
+    glRasterPos2f(0.17f, -0.77f);
+    glDrawPixels(1, 1, 0x1908u, 0x1401u, white);
+    glCopyPixels(0, 0, 0, 0, 0x1800u);
+    finish("odd.raster");
+    for (mode = 1; mode <= 3; mode++) {
+        start(WORDS, MODE_2D);
+        glBegin((DWORD)mode);
+        for (i = 0; i < 4; i++) {
+            glVertex2f(at[i][0], at[i][1]);
+        }
+        glEnd();
+        finish("odd.lines");
+    }
+    glClipPlane(CLIP_PLANE0, plane);
+    glEnable(CLIP_PLANE0);
+    glPolygonMode(FRONT_AND_BACK, LINE_MODE);
+    start(WORDS, MODE_2D);
+    shape(9, 5);
+    finish("odd.outline");
+    glPolygonMode(FRONT_AND_BACK, FILL_MODE);
+    glDisable(CLIP_PLANE0);
+    start(WORDS, MODE_2D);
+    glBegin(9);
+    glVertex2f(-0.5f, -0.5f);
+    glVertex2f(0.5f, -0.5f);
+    glVertex2f(0.5f, 0.5f);
+    glVertex2f(-0.5f, 0.5f);
+    glEnd();
+    finish("odd.square");
+}
+
 static void scenes(void) {
     states();
     types();
@@ -604,6 +645,7 @@ static void scenes(void) {
     twice_all();
     cuts();
     arrays();
+    odd();
 }
 
 #endif
