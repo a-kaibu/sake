@@ -152,6 +152,7 @@ pub mod iconic;
 pub mod inquiry;
 pub mod insets;
 pub mod showowned;
+pub mod creating;
 pub mod dcwindow;
 pub mod windowpos;
 pub mod windowdc;
