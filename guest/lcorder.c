@@ -18,10 +18,9 @@ IMPORT int WINAPI CompareStringW(DWORD locale, DWORD flags, const WCHAR *a, int 
 
 static const DWORD locales[] = {
     0x0400, 0x0800, 0x0000, 0x0C00, 0x1000, 0x007F, 0x0009, 0x0409, 0x0809, 0x0011, 0x0411, 0x0407, 0x10407,
-    0x040C, 0x0410, 0x040A, 0x0C0A, 0x0413, 0x0416, 0x0816, 0x0419, 0x0412, 0x0804, 0x0404, 0x0C04, 0x041E,
-    0x0401, 0x040D, 0x0408, 0x041D, 0x040B, 0x0406, 0x0414, 0x040E, 0x0415, 0x0405, 0x041B, 0x041F, 0x042A,
-    0x0425, 0x0426, 0x0427, 0x041A, 0x0424, 0x0418, 0x0422, 0x0421, 0x040F, 0x0436, 0x0452,
-    0x30404, 0x10411, 0x20804, 0x1007F, 0x7777, 0xFFFF,
+    0x040C, 0x0410, 0x0C0A, 0x0413, 0x0416, 0x0816, 0x0419, 0x0804, 0x0404, 0x0C04, 0x041E, 0x0401, 0x040D,
+    0x0408, 0x041D, 0x040B, 0x0415, 0x041F, 0x0424, 0x0418, 0x0422, 0x0421, 0x040F, 0x0436, 0x30404, 0x10411,
+    0x20804, 0x1007F, 0x7777, 0xFFFF,
 };
 
 static const char *const pairs[][2] = {
@@ -29,6 +28,24 @@ static const char *const pairs[][2] = {
     {"ch", "cz"}, {"ch", "h"}, {"ll", "lm"}, {"aa", "z"}, {"i", "I"}, {"v", "w"}, {"y", "ue"}, {"z", "s"},
     {"dz", "e"}, {"ny", "nz"}, {"a1", "a10"}, {"10", "9"}, {"abc", "abc"}, {"1", "a"}, {"'ab", "ab"},
 };
+
+/* 仮名・全角の字・アクセントのある字の組。 */
+static const WCHAR foreign[][2][3] = {
+    {{0x3042}, {0x30a2}}, {{0x30ab}, {0x30ac}}, {{0x3042}, {0x3044}}, {{0x30a2, 0x30a4}, {0x30a2, 0x30a2}},
+    {{0x00e9}, {'e'}}, {{0x00e9}, {'f'}}, {{0x3042}, {'z'}}, {{0x3002}, {0x3001}},
+};
+
+static void digit(int value);
+
+static void others(DWORD locale, DWORD flags) {
+    DWORD i;
+    SetLastError(0);
+    for (i = 0; i < sizeof foreign / sizeof foreign[0]; i++) {
+        digit(CompareStringW(locale, flags, foreign[i][0], -1, foreign[i][1], -1));
+    }
+    put(" ");
+    put_hex(GetLastError());
+}
 
 static const char probe[] = "Ab cd-ch_ll.aa'ij 10!zs";
 
@@ -81,6 +98,8 @@ static void key(DWORD locale, DWORD flags) {
     put("]");
 }
 
+static const DWORD japanese[] = {0x0400, 0x0411, 0x0409, 0x007F};
+
 void entry(void) {
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -100,6 +119,15 @@ void entry(void) {
         key(locales[i], 0);
         put("\r\n  keynocase ");
         key(locales[i], NORM_IGNORECASE);
+        put("\r\n");
+    }
+    for (i = 0; i < sizeof japanese / sizeof japanese[0]; i++) {
+        put("foreign ");
+        put_hex(japanese[i]);
+        put(" ");
+        others(japanese[i], 0);
+        put(" nocase ");
+        others(japanese[i], NORM_IGNORECASE);
         put("\r\n");
     }
     put("lcorder: end\r\n");

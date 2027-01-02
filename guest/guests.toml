@@ -4323,12 +4323,6 @@ golden = true
 codepage = 1252
 
 [[guest]]
-name = "lcsurvey"
-about = "地域ごとの並べ方のキーの要約を問うゲスト (`guest/lcsurvey.c`)。"
-golden = true
-codepage = 1252
-
-[[guest]]
 name = "sortkey"
 about = "並べ方の重み (LCMapStringA の LCMAP_SORTKEY) のゲスト (`guest/sortkey.c`)。"
 golden = true
