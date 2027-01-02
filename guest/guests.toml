@@ -8052,6 +8052,12 @@ exit = 42
 golden = true
 
 [[guest]]
+name = "nestpush"
+about = "子の子の押しボタンをマウスで押す (`guest/nestpush.c`、Castle of the Winds)。"
+exit = 42
+golden = true
+
+[[guest]]
 name = "showkids"
 about = "見える子のあるポップアップを ShowWindow で見せる (`guest/showkids.c`、Castle of the Winds)。"
 exit = 42
