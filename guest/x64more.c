@@ -60,13 +60,13 @@ typedef struct {
     int cy;
     int from_x;
     int from_y;
-    COLORREF back;
-    COLORREF fore;
+    DWORD back;
+    DWORD fore;
     UINT style;
     DWORD rop;
     DWORD state;
     DWORD frame;
-    COLORREF effect;
+    DWORD effect;
 } IMAGELISTDRAWPARAMS;
 IMPORT BOOL WINAPI ImageList_DrawIndirect(IMAGELISTDRAWPARAMS *params);
 

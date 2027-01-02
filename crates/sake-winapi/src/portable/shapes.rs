@@ -7,8 +7,7 @@ use sake_mem::guest::Va;
 use sake_win64::types::structure;
 
 use super::{Class, Lost, Portable};
-use crate::args::FromArg;
-use crate::word::Word;
+use crate::{args::FromArg, word::Word};
 
 /// 指す先の形が番地の幅で違う引数の型を作る。番地と幅を持ち、32 ビットの呼び出しは `narrow` で作る。
 macro_rules! width_shaped {
