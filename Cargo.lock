@@ -3086,6 +3086,7 @@ dependencies = [
  "sake-guestbuild",
  "sake-linux",
  "sake-mac-core",
+ "sake-pe",
  "sake-progress-core",
  "sake-windows",
  "serde_json",

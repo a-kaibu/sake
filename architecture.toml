@@ -1060,9 +1060,9 @@ process_globals = ["src/alloc.rs"]
 
 [component.sake-progress]
 about = "進み具合を数えて報告を書く開発の道具: 組み上がった関数の表と、ソースと architecture.toml を読む"
-dependencies = ["sake", "sake-guestbuild", "sake-linux", "sake-mac-core", "sake-progress-core", "sake-windows", "serde_json"]
+dependencies = ["sake", "sake-guestbuild", "sake-linux", "sake-mac-core", "sake-pe", "sake-progress-core", "sake-windows", "serde_json"]
 unsafe = false
-host_io = ["src/main.rs", "src/tree.rs", "src/apis.rs"]
+host_io = ["src/main.rs", "src/tree.rs", "src/apis.rs", "src/collect.rs"]
 io_paths = []
 real_time = []
 thread_locals = []
