@@ -3,7 +3,7 @@
 use std::num::TryFromIntError;
 use super::completion::Completion;
 use super::operation::{self, Operation, Unprepared};
-use super::{network, open, poll, provided, timeout};
+use super::{naming, network, open, poll, provided, timeout};
 use crate::errno::Errno;
 
 /// `IORING_OP_NOP`。
@@ -160,7 +160,7 @@ pub fn judge(entry: &Entry) -> Verdict {
 /// - 後: NOP・読み書き・fsync・close・ソケット・時間切れ・使えるのを待つことと、それらの取り消し @test(sake-linux-core uring::tests::judging::entries_are_judged_as_linux_does)
 #[must_use]
 pub const fn supported(opcode: u8) -> bool {
-    matches!(opcode, NOP | operation::READ | operation::WRITE | operation::READ_FIXED | operation::WRITE_FIXED | operation::READ_VECTOR | operation::WRITE_VECTOR | operation::SYNC | operation::CLOSE | open::OPEN | open::STATUS | timeout::TIMEOUT | timeout::REMOVE | timeout::LINK_TIMEOUT | poll::ADD | poll::REMOVE | poll::CANCEL | network::SEND | network::RECEIVE | network::SEND_MESSAGE | network::RECEIVE_MESSAGE | network::ACCEPT | network::CONNECT | network::SHUTDOWN | provided::PROVIDE | provided::REMOVE)
+    matches!(opcode, NOP | operation::READ | operation::WRITE | operation::READ_FIXED | operation::WRITE_FIXED | operation::READ_VECTOR | operation::WRITE_VECTOR | operation::SYNC | operation::CLOSE | open::OPEN | open::STATUS | open::CONTROL | naming::RENAME | naming::UNLINK | naming::DIRECTORY | naming::SYMLINK | naming::LINK | timeout::TIMEOUT | timeout::REMOVE | timeout::LINK_TIMEOUT | poll::ADD | poll::REMOVE | poll::CANCEL | network::SEND | network::RECEIVE | network::SEND_MESSAGE | network::RECEIVE_MESSAGE | network::ACCEPT | network::CONNECT | network::SHUTDOWN | provided::PROVIDE | provided::REMOVE)
 }
 
 /// `IORING_REGISTER_PROBE` の答え。`struct io_uring_probe` の先頭 16 バイトと、続く 8 バイトずつの `wanted` 個までの操作。

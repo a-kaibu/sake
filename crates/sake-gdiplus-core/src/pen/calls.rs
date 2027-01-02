@@ -1,6 +1,7 @@
 //! ペンを作る・写す・消す関数と、色・太さ・単位を読み書きする関数。どの関数も最後のエラーを変えない (guest/gdippen.golden)。
 
 use sake_gdiplus_rules::brush::Brush;
+use sake_gdiplus_rules::cap::Cap;
 use sake_gdiplus_rules::pen::{Pen, Spec};
 use sake_gdiplus_rules::status::Status;
 use sake_ordered::BTreeMap;
@@ -13,6 +14,8 @@ use sake_winapi::step::{Answer, Halt};
 use crate::cases::GdiplusCase;
 use crate::objects::{Shelf, answer, give_to, held, held_mut, refused};
 
+pub mod compound;
+pub mod custom;
 pub mod dash;
 pub mod ends;
 #[cfg(test)]
@@ -28,6 +31,8 @@ pub struct State<'a> {
     pub pens: &'a mut BTreeMap<u32, Pen>,
     /// 筆の表。
     pub brushes: &'a BTreeMap<u32, Brush>,
+    /// 線の端の表。
+    pub caps: &'a mut BTreeMap<u32, Cap>,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
 }
@@ -102,6 +107,24 @@ fn change(state: State<'_>, pen: GpPen, change: impl FnOnce(&mut Pen) -> Status)
         Ok(found) => Ok(answer(change(found))),
         Err(status) => Ok(answer(status)),
     }
+}
+
+/// 並びを受け取る関数の、受け取る数の最大。
+const MOST_ITEMS: u32 = 0x1_0000;
+
+/// ペン `pen` へ渡す `count` 個の 4 バイトの並び `at` を読む。ペンか並びが NULL か、数が 0 以下なら InvalidParameter。
+fn array(state: &mut State<'_>, pen: GpPen, (at, count): (Va, EnumNumber)) -> Result<Result<Vec<u32>, Status>, Halt> {
+    if let Err(status) = held(state.pens, pen.0)? {
+        return Ok(Err(status));
+    }
+    if at.get() == 0 || count.0.cast_signed() <= 0 {
+        return Ok(Err(Status::InvalidParameter));
+    }
+    if count.0 > MOST_ITEMS {
+        return Err(Halt::Refused(GdiplusCase::ManyPoints.into()));
+    }
+    let bytes = state.guest.read_vec(at, usize::try_from(count.0.saturating_mul(4)).map_err(|_| Halt::Refused(GdiplusCase::ManyPoints.into()))?)?;
+    Ok(Ok(bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect()))
 }
 
 /// ペン `pen` の `value` を `out` に書く。

@@ -2,7 +2,7 @@
 
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
-use sake_files::{Counts, MountList, Mounted, Path};
+use sake_files::{Attachment, Counts, MountList, MountedUnder, Mounted, Path};
 use sake_guestmem::region::Region;
 use sake_linux_core::volume::{self, Mount, Record, Volume};
 
@@ -25,6 +25,7 @@ pub(crate) const fn mount(mounted: Mounted) -> Mount {
         Mounted::Sockets => Mount::Sockets,
         Mounted::Anonymous => Mount::Anonymous,
         Mounted::Namespaces => Mount::Namespaces,
+        Mounted::Temporary(number) => Mount::Temporary(number),
     }
 }
 
@@ -35,12 +36,23 @@ const fn measured(counts: Counts) -> Volume {
 }
 
 /// 繋がっている所の並びを `list` の形で。`root` は根の木の大きさ。
-pub(crate) fn listed(list: MountList, root: Counts) -> Vec<u8> {
+pub(crate) fn listed(list: MountList, root: Counts, attached: &[Attachment]) -> Vec<u8> {
     let room = volume::Room { blocks: root.blocks, files: root.files };
+    let attached: Vec<volume::Added<'_>> = attached.iter().map(added).collect();
     match list {
-        MountList::Table => volume::mounts(room),
-        MountList::Info => volume::mount_info(room),
+        MountList::Table => volume::mounts(room, &attached),
+        MountList::Info => volume::mount_info(room, &attached),
     }
+}
+
+/// ファイルの層の繋ぎを、並びの一行にする。
+fn added(attachment: &Attachment) -> volume::Added<'_> {
+    let Attachment { under, point, instance, source, flags, mode, owner } = attachment;
+    let parent = match *under {
+        MountedUnder::Attached(number) => volume::Parent::Added(number),
+        MountedUnder::Built(mounted) => volume::Parent::Built(mount(mounted)),
+    };
+    volume::Added { parent, mount: Mount::Temporary(*instance), point, source, nosuid: flags.nosuid, nodev: flags.nodev, mode: *mode, user: owner.user, group: owner.group }
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {

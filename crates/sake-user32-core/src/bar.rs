@@ -1,7 +1,7 @@
 //! 棒 (スクロールバー) の絵の形: つまみの長さと、地とつまみと矢印の塗り。大きさと色は Windows 実機 (wizard の golden) で測った。
 
 mod child;
-pub use child::child_fills;
+pub use child::{child_fills, edged_fills};
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -217,6 +217,11 @@ pub struct Inks {
     pub window: Rgb,
 }
 
+/// 矩形 `whole` の 1 画素の縁の内側。
+const fn within_border(whole: Area) -> Area {
+    Area { left: whole.left.saturating_add(1), top: whole.top.saturating_add(1), right: whole.right.saturating_sub(1), bottom: whole.bottom.saturating_sub(1) }
+}
+
 /// WS_BORDER を持つ子の、ウィンドウの矩形 `whole` の非クライアントの塗り: 1 画素の縁と、横の範囲と位置 `across` があれば縁の内側の下の
 /// 横の棒 ([`lying_placed`])。
 ///
@@ -225,7 +230,7 @@ pub struct Inks {
 /// - 後: 上下左右の縁と、横の棒の並び @test(the_border_and_the_lying_bar_stay_inside) @test(sake::guests childframe::the_default_host_matches_windows)
 #[must_use]
 pub fn bordered_fills(whole: Area, across: Option<(Extent, u32)>, inks: Inks) -> Option<Vec<Fill>> {
-    let inside = Area { left: whole.left.saturating_add(1), top: whole.top.saturating_add(1), right: whole.right.saturating_sub(1), bottom: whole.bottom.saturating_sub(1) };
+    let inside = within_border(whole);
     let mut fills = vec![
         (Area { bottom: inside.top, ..whole }, inks.frame),
         (Area { top: inside.bottom, ..whole }, inks.frame),

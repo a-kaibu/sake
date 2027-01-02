@@ -56,7 +56,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Verdict::Refused => Err(Errno::Io.into()),
             Verdict::Signal => {
                 self.disk.files.raise_group(caller.group, if access == Access::Read { sake_files::Raise::TtyInput } else { sake_files::Raise::TtyOutput });
-                Err(Failure::Waits(Waits { case: Case::ControllingTerminal, done: self.done(), until: None, input: false, opened: None, queued: 0 }))
+                Err(Failure::Waits(Waits { case: Case::ControllingTerminal, done: self.done(), until: None, input: false, opened: None, queued: 0, reading: None }))
             }
         }
     }

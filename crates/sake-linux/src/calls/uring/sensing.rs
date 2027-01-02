@@ -43,14 +43,20 @@ pub(super) fn sense<R: Region, S: Store, I: Input>(rings: &Rings, (space, disk, 
             Port::Output(_) => seen(Seen::Output, nothing, true),
         },
         // (輪は、答えがあれば読め、要求の列に空きがあれば書ける)
-        Holding::Ring(number) => {
-            let instance = rings.get(number).ok_or(state("待たれている輪が無い"))?;
-            let mut window = Window { space, number };
-            let ready = Ready { read: instance.ring.ready(&mut window)? > 0, write: instance.ring.waiting(&mut window)? < instance.ring.layout().requests(), ended: false, unread: false, banded: false, shut: false, urgent: false };
-            seen(Seen::File(ready), nothing, true)
-        }
+        Holding::Ring(number) => seen(Seen::File(ring_readiness(rings, space, number)?), nothing, true),
         Holding::Epoll => None,
     })
+}
+
+/// 輪 `number` の様子。答えがあれば読め、要求の列に空きがあれば書ける。
+///
+/// # 契約
+/// - 拒む: 輪が無いか、分け合うメモリに触れられなければ `End`
+/// - 後: 列の頭と尾から決まる @test(uring::rings_are_waited_on_like_linux)
+pub(in crate::calls) fn ring_readiness<R: Region>(rings: &Rings, space: &mut Space<'_, R>, number: u64) -> Result<Ready, End> {
+    let instance = rings.get(number).ok_or(state("待たれている輪が無い"))?;
+    let mut window = Window { space, number };
+    Ok(Ready { read: instance.ring.ready(&mut window)? > 0, write: instance.ring.waiting(&mut window)? < instance.ring.layout().requests(), ended: false, unread: false, banded: false, shut: false, urgent: false })
 }
 
 /// 全ての輪の、時刻の来た時間切れと、使えるようになった要求の答えを置く。
@@ -60,12 +66,16 @@ pub(super) fn sense<R: Region, S: Store, I: Input>(rings: &Rings, (space, disk, 
 /// - 後: 終わったものは待たない。終わったものがあれば `true` @test(uring::rings_time_out_like_linux) @test(uring::rings_poll_like_linux)
 pub(crate) fn settle<R: Region, S: Store, I: Input>(rings: &mut Rings, (space, disk, input): (&mut Space<'_, R>, &mut Disk<S>, &mut I), now: Instants) -> Result<bool, End> {
     let mut progressed = false;
+    let mut woken = Vec::new();
     for (number, instance) in rings.instances_mut() {
         let before = instance.timers.ended();
         progressed |= instance.expire((&mut Window { space: &mut *space, number }, &mut *disk), now)?;
         instance.flush_posts(&mut Window { space: &mut *space, number })?;
         progressed |= instance.timers.ended() != before;
+        woken.append(&mut instance.woken);
+        woken.extend(instance.timers.take_woken());
     }
+    rings.note(woken);
     if rings.instances().any(|(_, instance)| instance.polls.newest_first().any(|poll| poll.repeating.is_some() && on_input(disk, poll))) {
         crate::calls::epoll::hear(disk, input)?;
     }
@@ -136,6 +146,7 @@ fn look<R: Region, S: Store, I: Input>(rings: &mut Rings, (space, disk, input): 
 /// 起きた要求の答えを置き、終えた要求の見張りと開いたものを放す。何かが起きれば `true`。
 fn answer<R: Region, S: Store>(rings: &mut Rings, (space, disk): (&mut Space<'_, R>, &mut Disk<S>), happened: &[Seeing]) -> Result<bool, End> {
     let mut moved = false;
+    let mut woken = Vec::new();
     for (number, instance) in rings.instances_mut() {
         let room = instance.ring.room(&mut Window { space: &mut *space, number })?;
         let fired = instance.polls.fire(room, |poll| Ok::<_, End>(happened.iter().find(|(key, _)| *key == (number, poll.description, poll.events, poll.repeating)).map(|(_, woke)| *woke)))?;
@@ -143,6 +154,9 @@ fn answer<R: Region, S: Store>(rings: &mut Rings, (space, disk): (&mut Space<'_,
         let answers: Vec<Completion> = fired.iter().filter_map(|fired| fired.answer).collect();
         instance.publish(&mut Window { space: &mut *space, number }, &answers, &[])?;
         instance.flush_posts(&mut Window { space: &mut *space, number })?;
+        woken.extend(instance.timers.take_woken());
+        // (起こされた要求は、答えを置くものも行い直すものも、出したスレッドの task_work になる)
+        woken.extend(fired.iter().map(|fired| fired.poll.thread));
         for Fired { poll, ended, .. } in fired {
             if !ended {
                 continue;
@@ -153,6 +167,7 @@ fn answer<R: Region, S: Store>(rings: &mut Rings, (space, disk): (&mut Space<'_,
             }
         }
     }
+    rings.note(woken);
     Ok(moved)
 }
 

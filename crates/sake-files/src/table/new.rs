@@ -6,7 +6,7 @@ use sake_net_core::inet::attempts::Attempts;
 use sake_net_core::inet::datagrams::Datagrams;
 use sake_net_core::inet::streams::Streams;
 use sake_net_core::local::{Listeners, Mail, Pairs};
-use sake_ordered::BTreeMap;
+use sake_ordered::{BTreeMap, BTreeSet};
 
 use crate::{Answer, Failure, Refusal};
 use crate::counter::Counter;
@@ -23,7 +23,7 @@ use super::status::{Access, Status};
 impl Table {
     /// 開いたものの無い表。
     pub(crate) const fn new(limit: i32) -> Table {
-        Table { raised: Vec::new(), mappings: mapped::Mappings::empty(), descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0, 0, limit), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), datagrams: Datagrams::new(), owners: BTreeMap::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), routes: BTreeMap::new(), counters: BTreeMap::new(), pending_signals: 0, notifiers: BTreeMap::new(), held: Vec::new(), rings: BTreeMap::new(), watched_processes: BTreeMap::new(), listening: BTreeMap::new(), terminals: BTreeMap::new(), unplugged: Vec::new(), watchers: BTreeMap::new(), networked: None, remote: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), orphaned: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, changes: 0, locks: crate::lock::Locks::new(), records: crate::lock::Records::new(), noted: crate::lock::Noted::new() }
+        Table { raised: Vec::new(), notifications: BTreeMap::new(), starved: BTreeSet::new(), mappings: mapped::Mappings::empty(), descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0, 0, limit), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), datagrams: Datagrams::new(), owners: BTreeMap::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), routes: BTreeMap::new(), counters: BTreeMap::new(), pending_signals: 0, notifiers: BTreeMap::new(), held: Vec::new(), rings: BTreeMap::new(), watched_processes: BTreeMap::new(), listening: BTreeMap::new(), terminals: BTreeMap::new(), unplugged: Vec::new(), watchers: BTreeMap::new(), networked: None, remote: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), orphaned: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, changes: 0, locks: crate::lock::Locks::new(), records: crate::lock::Records::new(), noted: crate::lock::Noted::new() }
     }
 
     /// 記述子の番号の上限か (その番号は使えない)。
@@ -176,6 +176,12 @@ impl Table {
         let taken = self.streams.take(id, out)?;
         if full && self.streams.peer(id).is_some_and(|peer| self.streams.ready(peer).is_ok_and(|ready| ready.write)) {
             self.stir_far(id, WRITTEN_OUT);
+        }
+        if taken > 0
+            && let Some(peer) = self.streams.peer(id)
+            && self.streams.ready(peer).is_ok_and(|ready| ready.write)
+        {
+            self.supplied(peer);
         }
         Ok(taken)
     }

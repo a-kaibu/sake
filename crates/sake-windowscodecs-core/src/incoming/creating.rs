@@ -111,7 +111,7 @@ fn advanced(state: &mut State<'_>, mut making: Making, answer: &Answer) -> Stepp
     let next = making.opening.step(answer);
     // GIF の名乗りで読み手ができる。読めないファイルでも同じ。
     if making.opening.made_gif_reader() {
-        *state.sniffing = state.sniffing.read();
+        *state.sniffing = Sniffing::read();
     }
     match next {
         Opened::Ask(ask) => asked(&mut state.guest, state.word, making, ask),

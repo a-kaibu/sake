@@ -758,6 +758,18 @@ XMP を持つアプリの拡張 (名前が `XMP DataXMP`、ゲスト wicstreamgi
 - パレットの要らない形式どうし (bgr555・bgr565・bgr24・rgb24・bgr32・bgra・pbgra の源) は読み替えて書く。索引の形式へは、
   Windows は使われた色でパレットを作る。
 
+灰色の源 (guest/wicencgray.golden): 白黒と 2・4・8・16 ビットの灰色は、24bppBGR・32bppBGRA へは形式の変換器と同じ画素で、JPEG は
+形式を決めていなければ 8bppGray で書く。形式を決めていない BMP は、使われた色を現れた順に並べたパレットの索引で書く (16 ビットの
+灰色は 64bppBGRAFixedPoint)。パレットは矩形の外も含む源の全体から作る (guest/wicencgraybmp.golden)。8 ビットの灰色は、
+画素の番号が現れた順の番号と違うことがある (0x19 が 0x10 の番号になる) ので、選び方は分かっていない。
+
+索引の形式の源 (guest/wicencidx.golden):
+
+- 形式を決めていなければ BMP と PNG は同じ深さの索引で、JPEG は 24bppBGR で書く。番号はそのまま写し、パレットは SetPalette で
+  決めていればそれ、いなければ源のもの (不透明度も残る)。
+- 24bppBGR と 32bppBGRA へはパレットの色にする。パレットの数より大きい番号は黒になる。
+- 深さの違う索引へ (2bpp の源の BMP は 4bpp になる) は、絵に現れた順の不透明な色と透明な一色でパレットを作り直す。
+
 ## PNG の書き出し (sake_image::png_write の試験の記録)
 
 32 ビットのプロセスで、メモリの流れの PNG のエンコーダーに WritePixels で渡して書いたファイル。

@@ -1,7 +1,9 @@
 //! 色空間の表の行と、Gdi の表の結び付け。規則と処理は [`sake_gdi32_core::colorspace`]。
 
 use sake_gdi32_core::colorspace::calls::{self, Colors, Selection, Spaces};
+use sake_gdi32_core::colorspace::profile;
 pub(crate) use sake_gdi32_core::colorspace::{ColorSpace, Transform};
+use sake_gdi32_core::metafile::Format;
 use sake_gdi32_core::objects::Deletion;
 use super::dcattr::default_color_space;
 use super::{Gdi, Hgdi, Life, Object};
@@ -10,7 +12,7 @@ use sake::win::ctx::Ctx;
 use sake::win::step::{Guest};
 
 /// 色空間の関数。
-pub static APIS: [Api; 7] = [
+pub static APIS: [Api; 9] = [
     api!(Gdi32, "CreateColorSpaceA", narrow pure(colors) calls::create_color_space_a),
     api!(Gdi32, "CreateColorSpaceW", narrow pure(colors) calls::create_color_space_w),
     api!(Gdi32, "GetColorSpace", narrow pure(colors) calls::get_color_space),
@@ -18,6 +20,8 @@ pub static APIS: [Api; 7] = [
     api!(Gdi32, "GetLogColorSpaceA", narrow pure(colors) calls::get_log_color_space_a),
     api!(Gdi32, "GetLogColorSpaceW", narrow pure(colors) calls::get_log_color_space_w),
     api!(Gdi32, "DeleteColorSpace", narrow pure(colors) calls::delete_color_space),
+    api!(Gdi32, "GetICMProfileA", narrow pure(colors) profile::get_icm_profile_a),
+    api!(Gdi32, "GetICMProfileW", narrow pure(colors) profile::get_icm_profile_w),
 ];
 
 /// 色空間の関数の借りる状態。
@@ -46,6 +50,13 @@ impl Spaces for Gdi {
 
     fn chosen(&self, dc: Hgdi) -> Option<Hgdi> {
         self.dc_ref(dc).map(|state| state.attributes.color_space())
+    }
+
+    fn has_profile(&self, handle: Hgdi) -> bool {
+        match crate::metafile::recording_format(self, handle.0) {
+            Some(format) => format == Format::Enhanced,
+            None => self.dc_ref(handle).is_some(),
+        }
     }
 
     fn swap(&mut self, Selection { dc, space }: Selection) -> Option<Hgdi> {

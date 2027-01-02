@@ -89,11 +89,27 @@ static void answered(DWORD *words) {
     if (words[3] & 2u) words[10] = words[4] & 1u;
 }
 
+__declspec(dllimport) int WINAPI GetClipBox(HDC dc, RECT *box);
+
+/* 開く一覧の拡張の様式。 */
+static DWORD list_ex;
+
+/* 親の背景の消去の範囲も書くか。 */
+static int boxes;
+
 static LRESULT WINAPI parent_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (unicode && msg == 0x0055u) return 2;
     if (watching && (msg == 0x004Eu || msg == 0x0014u || msg == 0x000Fu || msg == 0x0138u)) {
         put("  parent msg=");
         put_hex(msg);
+        if (boxes && msg == 0x0014u) {
+            RECT box;
+            number(" kind=", GetClipBox((HDC)wparam, &box));
+            number(" left=", box.left);
+            number(" top=", box.top);
+            number(" right=", box.right);
+            number(" bottom=", box.bottom);
+        }
         if (msg == 0x004Eu) {
             notified((const DWORD *)lparam);
         }
@@ -236,7 +252,7 @@ static HWND opened(const char *name, HWND parent, DWORD style, void *images, HGD
     put("== ");
     put(name);
     put("\r\n");
-    list = CreateWindowExA(0, "SysListView32", "", style, 0, 0, WIDTH, HEIGHT, parent, NULL, GetModuleHandleA(NULL), NULL);
+    list = CreateWindowExA(list_ex, "SysListView32", "", style, 0, 0, WIDTH, HEIGHT, parent, NULL, GetModuleHandleA(NULL), NULL);
     ShowWindow(list, 0);
     SendMessageA(list, LVM_FIRST + 54u, 0, 0x10);
     SendMessageA(list, 0x0030u, (WPARAM)font, 0);

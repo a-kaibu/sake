@@ -14,17 +14,12 @@ pub mod calls;
 #[cfg(test)]
 mod tests;
 
-use sake_ordered::BTreeSet;
 use sake_num::len64;
-use sake_save::Save;
 use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
-use sake_winapi::step::Answer;
 
 /// 初めのハンドル。
 const FIRST: u32 = 0x00E0_0008;
-/// ハンドルの間隔。
-const STEP: u32 = 8;
 /// 一つの報告の文字列の数の上限。
 const MOST_STRINGS: u32 = 256;
 /// 一つの報告のデータのバイト数の上限。
@@ -33,42 +28,6 @@ const MOST_DATA: u32 = 61440;
 const MOST_RECORD: u64 = 65464;
 /// RPC の大きさの欄があふれる W の文字列の字数。
 const OVERFLOWING: usize = 32767;
-
-/// 開いた登録。
-#[derive(Debug, Default, Save)]
-pub struct Sources {
-    /// 解いていないハンドル。
-    open: BTreeSet<u32>,
-    /// これまでに成った登録の数。
-    made: u32,
-}
-
-impl Sources {
-    /// 新しい登録のハンドルと、それが最初の登録か。数が尽きれば `None`。
-    ///
-    /// # 契約
-    /// - 後: ハンドルは 0 でなく、開いている他のハンドルと違う @test(prop_handles_are_distinct_until_closed)
-    pub fn register(&mut self) -> Option<(u32, bool)> {
-        let handle = self.made.checked_mul(STEP)?.checked_add(FIRST)?;
-        self.made = self.made.checked_add(1)?;
-        self.open.insert(handle);
-        Some((handle, self.made == 1))
-    }
-
-    /// `handle` が開いた登録か。
-    #[must_use]
-    pub fn is_open(&self, handle: u32) -> bool {
-        self.open.contains(&handle)
-    }
-
-    /// `handle` の登録を解いた答え。
-    ///
-    /// # 契約
-    /// - 後: 開いた登録なら解いて TRUE (最後のエラーは変えない)、他は FALSE と ERROR_INVALID_HANDLE @test(prop_handles_are_distinct_until_closed)
-    pub fn close(&mut self, handle: u32) -> Answer {
-        if self.open.remove(&handle) { Answer::new(1) } else { Answer::fail(WinError::INVALID_HANDLE, 0) }
-    }
-}
 
 /// 報告の文字列の大きさ。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

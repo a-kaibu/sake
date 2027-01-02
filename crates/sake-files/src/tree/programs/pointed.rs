@@ -39,13 +39,14 @@ impl Tree {
     pub(crate) fn pointed(&self, magic: Magic) -> Answer<Vec<u8>> {
         match magic {
             Magic::Guarded => Err(Refusal::Denied.into()),
+            Magic::Unborn => Err(Refusal::NoEntry.into()),
             Magic::Current => Ok(self.process.name()),
             Magic::CurrentThread => Ok([self.process.name(), b"/task/".to_vec(), Process(self.thread).name()].concat()),
             Magic::Program(process) => self.program_path(process),
             Magic::Place(process) => {
                 let place = self.place(process)?;
                 let mut path = self.way(place, true)?;
-                if self.is_nameless(place)? {
+                if self.is_nameless(place.node)? {
                     path.extend_from_slice(b" (deleted)");
                 }
                 Ok(path)
@@ -64,11 +65,12 @@ impl Tree {
             Magic::Descriptor(Held::Unnamed(Unnamed::Process)) => Ok(b"anon_inode:[pidfd]".to_vec()),
             Magic::Descriptor(Held::Unnamed(Unnamed::Listener)) => Ok(b"anon_inode:seccomp notify".to_vec()),
             Magic::Descriptor(Held::Node { node, description }) => {
+                let spot = self.mounts.opened_at(description, node);
                 if let Body::Namespace(namespace) = self.node(node)?.body {
                     return Ok(namespace.text());
                 }
                 if self.is_directory(node)? {
-                    let mut path = self.way(node, true)?;
+                    let mut path = self.way(spot, true)?;
                     if self.is_nameless(node)? {
                         path.extend_from_slice(b" (deleted)");
                     }

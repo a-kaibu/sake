@@ -2,12 +2,13 @@
 //! 1.5 画素以下のペンの枠線は、辺ごとの線を順に引いた画素になる。
 
 use sake_gdiplus_rules::Point;
+use sake_gdiplus_rules::cap::Arrow;
+use sake_gdiplus_rules::cap::head::headed;
 use sake_gdiplus_rules::clip::Block;
-use sake_gdiplus_rules::matrix::Matrix;
 use sake_gdiplus_rules::paint::area::Reach;
-use sake_gdiplus_rules::pen::dash::Dash;
 use sake_gdiplus_rules::status::Status;
-use sake_gdiplus_rules::stroke::{Nib, cosmetic, moved_ends, outlined, reached, stroke, under};
+use sake_gdiplus_rules::stroke::{Nib, banded, capped, moved_ends, outlined, reached, stroke, under};
+use sake_geom::Size;
 use sake_save::Save;
 use sake_vector::real::Real;
 use sake_winapi::args::{Coord, DataLength, Extent, GpGraphics, GpPen};
@@ -15,49 +16,12 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
 use crate::cases::GdiplusCase;
-use crate::objects::{held, rows};
+use crate::objects::rows;
 use crate::paint::calls::{Order, drawing};
-use crate::paint::dashes::{dashed, dashing};
-use crate::paint::{Canvas, Drawn, State, canvas_of, cover_with};
+use crate::paint::dashes::dashed;
+use crate::paint::stroking::{Stroking, stroking};
+use crate::paint::{Canvas, Drawn, State, cover_with};
 use sake_gdiplus_rules::brush::Brush;
-
-/// 枠線を引く描く先とペン。
-pub(super) struct Stroking {
-    pub(super) smoothing: u32,
-    pub(super) color: u32,
-    pub(super) nib: Nib,
-    pub(super) world: Matrix,
-    pub(super) dots: Real,
-    pub(super) canvas: Canvas,
-    /// 点線と太さ (点線のペンだけ)。
-    pub(super) dashes: Option<(Dash, Real)>,
-}
-
-/// 描く先とペンのハンドルを引き、描く絵を用意する。角のある枠線 (`cornered`) は一画素のペンだけを受け取る。
-pub(super) fn stroking(state: &State<'_>, (graphics, pen): (u32, u32), cornered: bool) -> Result<Result<Stroking, Status>, Halt> {
-    let graphics = match held(state.image.graphics, graphics)? {
-        Ok(found) => found.clone(),
-        Err(status) => return Ok(Err(status)),
-    };
-    let pen = match held(state.pens, pen)? {
-        Ok(found) => found.clone(),
-        Err(status) => return Ok(Err(status)),
-    };
-    let (world, dots) = (graphics.drawing(), graphics.page.dots());
-    let nib = pen.nib(dots);
-    if cornered && !cosmetic(nib, &world) {
-        return Err(Halt::Refused(GdiplusCase::WidePath.into()));
-    }
-    if !pen.ends.drawable(cosmetic(nib, &world)) {
-        return Err(Halt::Refused(GdiplusCase::PenEnds.into()));
-    }
-    let canvas = match canvas_of(state, &graphics)? {
-        Ok(canvas) => canvas,
-        Err(status) => return Ok(Err(status)),
-    };
-    let dashes = dashing(&pen, (nib, &world, dots), graphics.smoothing)?;
-    Ok(Ok(Stroking { smoothing: graphics.smoothing, color: pen.color(), nib, world, dots, canvas, dashes }))
-}
 
 /// 一つの図形の線分の届く所 `places` を、重なる画素を一度だけ塗って引く。
 pub(super) fn lay(state: &mut State<'_>, canvas: &Canvas, color: u32, places: Vec<(Reach, Block)>) -> Result<Drawn, Halt> {
@@ -88,7 +52,7 @@ pub struct Lines {
 impl Lines {
     /// 線分を順に引く。
     pub(super) fn run(&self, state: &mut State<'_>) -> Result<Drawn, Halt> {
-        let Stroking { smoothing, color, nib, world, dots, canvas, dashes } = match stroking(state, (self.graphics, self.pen), self.figures.iter().flatten().count() > 1)? {
+        let Stroking { smoothing, color, nib, world, dots, canvas, dashes, bands, heads } = match stroking(state, (self.graphics, self.pen), self.figures.iter().flatten().count() > 1)? {
             Ok(found) => found,
             Err(status) => return Ok(Drawn::Done(status)),
         };
@@ -99,17 +63,23 @@ impl Lines {
                 Some((dash, width)) => dashed(segments, dash, *width)?,
                 None => segments.clone(),
             };
-            let places = segments.iter().map(|&[x1, y1, x2, y2]| {
+            let places = segments.iter().flat_map(|&[x1, y1, x2, y2]| {
                 let ends = [Point { x: x1, y: y1 }, Point { x: x2, y: y2 }];
+                if let Some(heads) = &heads {
+                    return headed_line(ends, nib, heads, (smoothing, canvas.size));
+                }
+                if let Some(bands) = &bands {
+                    return vec![(banded(ends, nib, (bands, smoothing), canvas.size), reached(ends, nib, dots))];
+                }
                 // 縦横が同じ拡大の下の線は、端を移して太さを拡大したペンの線と同じ画素になる (guest/gdipzoom.golden)
-                match world.uniform() {
+                vec![match world.uniform() {
                     Some((scale, shift)) => {
                         let ends = moved_ends(ends, (scale, shift));
                         let nib = nib.magnified(scale);
                         (stroke(ends, nib, how, canvas.size), reached(ends, nib, dots))
                     }
                     None => under(ends, nib, &world, how, canvas.size),
-                }
+                }]
             });
             match lay(state, &canvas, color, places.collect())? {
                 Drawn::Done(Status::Ok) => {}
@@ -118,6 +88,26 @@ impl Lines {
         }
         Ok(Drawn::Done(Status::Ok))
     }
+}
+
+/// 線 `ends` を始めと終わりの矢じり `heads` を付けて引くと届く所。長さの無い線は、矢じりも引かない。
+fn headed_line(ends: [Point; 2], nib: Nib, heads: &[Option<Arrow>; 2], (smoothing, size): (u32, Size<u32>)) -> Vec<(Reach, Block)> {
+    let [from, to] = ends;
+    let mut body = ends;
+    let mut triangles = Vec::new();
+    let mut bounds = [from.x.smaller(to.x), from.y.smaller(to.y), from.x.larger(to.x), from.y.larger(to.y)];
+    for (side, (head, back)) in heads.iter().zip([[to, from], [from, to]]).enumerate() {
+        let Some((triangle, end)) = head.and_then(|arrow| headed(arrow, nib.thickness, back)) else { continue };
+        bounds = triangle.iter().fold(bounds, |[left, top, right, bottom], corner| [left.smaller(corner.x), top.smaller(corner.y), right.larger(corner.x), bottom.larger(corner.y)]);
+        triangles.push(triangle);
+        if let Some(point) = body.get_mut(side) {
+            *point = end;
+        }
+    }
+    let margin = nib.thickness.larger(Real::ONE);
+    let [left, top, right, bottom] = bounds;
+    let block = Block::covering([left - margin, top - margin, right + margin, bottom + margin]);
+    capped(ends, body, nib, (&triangles, smoothing), size).into_iter().map(|reach| (reach, block)).collect()
 }
 
 /// 点の並びを結ぶ線分。`closed` なら終わりから始めへも結ぶ (点が 2 つなら 1 本)。

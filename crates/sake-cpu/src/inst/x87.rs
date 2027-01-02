@@ -3,6 +3,7 @@
 //! レジスタの番号 `i` は、スタックの先頭 ST(0) からの相対 (ST(i))。物理的なレジスタは
 //! [`crate::fpu::Fpu`] がスタックの先頭 (TOP) から引く。
 
+use sake_isa::Fraction;
 use crate::f80::{Function, Math};
 use crate::inst::MemRef;
 use crate::state::RegBits;
@@ -18,7 +19,7 @@ pub enum X87 {
     Load(Operand),
     /// 定数を積む。
     Constant(Constant),
-    /// FST・FSTP (ST(i) かメモリの浮動小数点数) と FIST・FISTP・FISTTP (メモリの整数)。`truncate` は
+    /// FST・FSTP (ST(i) かメモリの浮動小数点数) と FIST・FISTP・FISTTP (メモリの整数)。`fraction` は
     /// 0 へ向けて丸める (FISTTP)。
     Store {
         /// 書く先 (`Operand::St`・`Real`・`Int`)。
@@ -26,7 +27,7 @@ pub enum X87 {
         /// 書いた後に下ろす。
         pop: bool,
         /// 制御語によらず 0 へ向けて丸める (FISTTP)。
-        truncate: bool,
+        fraction: Fraction,
     },
     /// D9 D8+i (FSTPNCE): FSTP ST(i) と同じだが、ST(0) が空きなら下位桁あふれにせず、ST(i) を変えずに
     /// 下ろす (実機で確かめた。checks/x86-oracle)。

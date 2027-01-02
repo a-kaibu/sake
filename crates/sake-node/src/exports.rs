@@ -45,6 +45,7 @@ mod measured;
 mod saving;
 use saving::Beside;
 mod tracing;
+mod driven;
 mod program;
 mod unix;
 mod mounting;
@@ -70,7 +71,7 @@ thread_local! {
     static ENVIRONMENT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     /// ホストが置いた、翻訳器の印と前の実行の保存 (sake_translations が置く)。
     static GIVEN: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
-    /// 直前の実行の後の翻訳の保存 (頼まれていないか、64 ビットの翻訳でなければ空)。
+    /// 直前の実行の後の翻訳の保存 (頼まれていないか、翻訳器を使わなければ空)。
     static KEPT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     /// 次の sake_mount の名前 (sake_mount_name が置く)。
     static MOUNT_NAME: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
@@ -84,6 +85,12 @@ thread_local! {
     static BESIDE: RefCell<Vec<Beside>> = const { RefCell::new(Vec::new()) };
     /// 次の sake_replay と sake_minimize が読む記録 (sake_recorded が置く) と、sake_record と sake_minimize の書いた記録 (sake_trace が移す)。
     static TRACE: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// 次の sake_record か sake_replay を計測するか (sake_metered が置く)。
+    static METER: Cell<tracing::Metering> = const { Cell::new(tracing::Metering::Off) };
+    /// 次の実行の入力の台本 (sake_script が置く)。空なら台本は無い。
+    static SCRIPT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// 次の実行の時計を仮想にするか (sake_virtual_clock が置く)。
+    static VIRTUAL_CLOCK: Cell<bool> = const { Cell::new(false) };
     /// 次の sake_run_profiled で引数を記録する API の型と、一つの API ごとの回数 (sake_capture が置く)。
     static CAPTURE: RefCell<(Vec<u8>, u32)> = const { RefCell::new((Vec::new(), 0)) };
 }

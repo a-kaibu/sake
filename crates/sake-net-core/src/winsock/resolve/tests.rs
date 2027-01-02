@@ -3,8 +3,8 @@
 use sake_winapi::word::Word;
 use proptest::prelude::*;
 
-use super::services::SERVICES;
-use super::{Address, Entry, Failure, Found, INET, INET6, Place, Question, Shape, Stop, Uses, encoded, resolve};
+use super::{Address, Entry, Failure, Found, INET, INET6, Place, Question, Shape, Stop, encoded, resolve};
+use crate::netdb::{SERVICES, Uses};
 
 fn asked<'a>(node: Option<&'a [u8]>, service: Option<&'a [u8]>, family: u32) -> Question<'a> {
     Question { node, service, hints: [0, family, 0, 0, 0, 0, 0, 0] }

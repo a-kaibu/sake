@@ -229,3 +229,21 @@
 - IGNOREFILENAME (4) は最後の `\` より後を除いてから扱い、ドライブの根の `\` は残す。DIRCREATE (1) は無いフォルダーを途中も作る。NOWRITECHECK (8) と持ち主は答えを変えない。
 - 空は S_OK と ERROR_PATH_NOT_FOUND、在るフォルダーと作ったフォルダーは S_OK と ERROR_INVALID_PARAMETER、ファイルは 0x8007010b、使えない名前は 0x8007007b。
 - 無い道筋と相対の道筋は 0x80070003 (作らない)。プロセスで最初のその失敗だけ最後のエラーが 0。
+
+## 通知領域のアイコン
+
+guest/trayicon・x64trayicon。`Shell_NotifyIconA`・`W` と `Shell_NotifyIconGetRect`。
+
+- アイコンは `NIF_GUID` があれば GUID、無ければウィンドウと番号で区別する。GUID で登録したアイコンは番号では引けない。
+- `NIM_ADD` は在るウィンドウ (デスクトップと他のウィンドウも) と登録の無い鍵で成る。`NIM_MODIFY`・`NIM_DELETE`・`NIM_SETFOCUS`・`NIM_SETVERSION` は登録した鍵で成り、ウィンドウを壊した後も残る。
+- 版は 0・3・4 が成り、9 は失敗。指図 5 は失敗。大きさの欄は 0・1・5000 でも受ける。
+- 成ると最後のエラーは 0、失敗は 0x80004005。データが NULL なら 87。
+- `Shell_NotifyIconGetRect` は HRESULT を返して最後のエラーを変えない: NULL の識別子は 0x80004003、大きさ 0 は 0x80070057、登録の無いアイコンは 0x80004005。
+
+## プロセスの AppUserModelID
+
+guest/appmodel・x64appmodel。
+
+- `SetCurrentProcessExplicitAppUserModelID` は 127 字までを受け、NULL と 128 字以上は 0x80070057。空の文字列は決めていない状態にする。
+- `GetCurrentProcessExplicitAppUserModelID` は決めた ID をタスクのメモリに写して S_OK、決めていなければ NULL を書いて 0x80004005。出力先が NULL ならプロセスが落ちる。
+- どちらも最後のエラーを変えない。

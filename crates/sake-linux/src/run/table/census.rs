@@ -150,7 +150,7 @@ impl<C> Table<C> {
     }
 
     /// 止まり方 `wanted` に当たるスレッドの数。
-    pub(in crate::run) fn count(&self, wanted: fn(Run, bool) -> bool) -> u64 {
+    pub(in crate::run) fn count(&self, wanted: impl Fn(Run, bool) -> bool) -> u64 {
         let mut count = 0_u64;
         for slot in self.0.values() {
             // (順番の来ているプロセスは、止まっていない)

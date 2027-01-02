@@ -21,6 +21,7 @@ use crate::stack::Identity;
 mod answering;
 mod identity;
 pub(crate) use identity::{Crowding, file_owner};
+pub use identity::IdWidth;
 mod process;
 
 pub(crate) use self::process::{Living, ProcessState};
@@ -87,6 +88,8 @@ pub(crate) struct Thread {
     pub(crate) parting: Option<Parting>,
     /// set-user-ID などで権限を増やさない (PR_SET_NO_NEW_PRIVS)。一度立てたら下ろせず、子と execve に引き継ぐ。
     pub(crate) no_new_privileges: bool,
+    /// 利用者の番号を替えても権限を残す (PR_SET_KEEPCAPS)。execve で下りる。
+    pub(crate) keeps_capabilities: bool,
     /// seccomp の縛り。子と execve に引き継ぐ。
     pub(crate) confinement: Confinement,
 }
@@ -110,7 +113,7 @@ impl Thread {
     /// - 後: 名前は `path` の最後の `/` の後ろ @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
     pub(crate) fn new(path: &CStr, identity: Identity) -> Thread {
         let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, &[]);
-        Thread { user: Global::new(identity.user), group: Global::new(identity.group), dumpable: true, name: field(last), restartable: None, cleared_at: 0, robust: 0, crowding: Crowding::default(), niceness: Niceness::default(), io: IoPriority::default(), persona: Persona::default(), used: Usage::default(), trace: None, onward: None, interrupted: false, stepped: false, entered: false, rechecking: false, awaiting: None, resumable: None, answering: None, parting: None, no_new_privileges: false, confinement: Confinement::Open }
+        Thread { user: Global::new(identity.user), group: Global::new(identity.group), dumpable: true, name: field(last), restartable: None, cleared_at: 0, robust: 0, crowding: Crowding::default(), niceness: Niceness::default(), io: IoPriority::default(), persona: Persona::default(), used: Usage::default(), trace: None, onward: None, interrupted: false, stepped: false, entered: false, rechecking: false, awaiting: None, resumable: None, answering: None, parting: None, no_new_privileges: false, keeps_capabilities: false, confinement: Confinement::Open }
     }
 
     /// 実行ファイル `path` に入れ替わる。
@@ -122,6 +125,7 @@ impl Thread {
         self.name = field(last);
         self.restartable = None;
         self.dumpable = true;
+        self.keeps_capabilities = false;
     }
 
     /// ユーザーの番号。

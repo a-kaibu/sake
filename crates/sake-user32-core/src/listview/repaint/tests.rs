@@ -1,8 +1,8 @@
 use proptest::prelude::*;
-use sake_geom::Size;
 use sake_raster::gdi::region::Area;
 
-use super::{Cell, Ensuring, Redraw, ListView, Painting, Resumed, Stale, Waiting, changed, resumed};
+use sake_geom::Size;
+use super::{Cell, Ensuring, ListView, Painting, Resumed, Shift, Stale, Waiting, changed, resumed};
 use crate::listview::rows::{Column, Row};
 
 /// 高さ 17 の行の一覧。
@@ -72,25 +72,33 @@ proptest! {
     }
 
     #[test]
-    fn a_shown_list_never_scrolls(top in 0_u32..8, item in 0_u32..12, height in 20_u32..200, visible: bool, drawing: bool, whole: bool) {
+    fn ensuring_moves_only_when_the_item_is_outside(top in 0_u32..8, item in 0_u32..12, height in 20_u32..200) {
         let mut list = list(10);
         list.top = Some(top);
-        if !drawing {
-            list.redraw = Redraw::Off(Vec::new());
-        }
         let view = list.view(height);
-        let deferring = !drawing && whole;
-        let got = list.ensure(Ensuring { item, height, visible, deferring });
-        let moves = view.shown(item) != view.top;
+        let got = list.ensure(Ensuring { item, height });
         if item >= 10 {
-            prop_assert_eq!(got, Ok(false));
-            prop_assert_eq!(list.top, Some(top));
-        } else if visible && !deferring && moves {
-            prop_assert!(got.is_err());
+            prop_assert_eq!(got, Shift::Missing);
             prop_assert_eq!(list.top, Some(top));
         } else {
-            prop_assert_eq!(got, Ok(true));
+            prop_assert_eq!(got, if view.shown(item) == view.top { Shift::Kept } else { Shift::Moved { from: view.top } });
             prop_assert_eq!(list.top, Some(view.shown(item)));
+        }
+    }
+
+    #[test]
+    fn only_a_short_move_shifts_the_rows(from in 0_u32..10, top in 0_u32..10, height in 20_u32..200) {
+        let mut list = list(10);
+        list.top = Some(top);
+        let view = list.view(height);
+        let rows = i64::from(from).saturating_sub(i64::from(view.top));
+        match list.shifted(Size { width: 100, height }, from) {
+            Some((part, by)) => {
+                prop_assert!(rows.unsigned_abs().saturating_mul(u64::from(list.line)) < u64::from(height));
+                prop_assert_eq!(part.top, i64::from(list.rows_top()));
+                prop_assert_eq!(by, rows.saturating_mul(i64::from(list.line)));
+            }
+            None => prop_assert!(rows.unsigned_abs().saturating_mul(u64::from(list.line)) >= u64::from(height)),
         }
     }
 }

@@ -1,5 +1,6 @@
 //! 覚えた並びを尋ねて壊す。
 
+use sake_ordered::BTreeMap;
 use sake_winapi::args::FromArg;
 use sake_winapi::portable::ImageInfoAt;
 use proptest::prelude::*;
@@ -26,6 +27,7 @@ fn list() -> impl Strategy<Value = List> {
         image: Hgdi(200),
         mask: mask.map(Hgdi),
         untouched: false,
+        overlays: BTreeMap::new(),
         blend: None,
     })
 }

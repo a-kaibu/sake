@@ -70,7 +70,7 @@ pub fn told(values: &[i32], screen: Size<i32>, index: i32) -> i32 {
 /// # Errors
 ///
 /// DC でない GDI のオブジェクト、測った範囲の外の番号。
-pub fn get_device_caps(table: &mut dyn Table, (dc, index): (Hdc, Index)) -> Result<Answer, Halt> {
+pub fn get_device_caps(table: &dyn Table, (dc, index): (Hdc, Index)) -> Result<Answer, Halt> {
     let measured = table.measured();
     match table.is_dc(Hgdi(dc.0)) {
         Some(false) => return Err(Halt::Refused(Gdi32Case::NonDcGdiObject.into())),

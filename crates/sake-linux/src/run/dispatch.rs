@@ -1,5 +1,7 @@
 //! システムコールとスケジューラの呼び出し。
 
+use super::capability::Asking;
+use super::blocking::Blocking;
 use crate::thread::Departure;
 use sake_core::host::{Clock, Console, Control};
 use sake_mem::guest::len64;
@@ -20,7 +22,7 @@ use crate::mman::Waits;
 use crate::errno::Errno;
 use super::joining;
 use super::options::{Options, clocks, Memories, Step};
-use crate::run::table::{Pending, Task};
+use crate::run::table::Task;
 use super::scheduling::{Asked, Setting, named_user, PRIO_USER, IOPRIO_WHO_USER};
 use super::{Processes, confined::Admitted, failure, broken};
 
@@ -46,7 +48,7 @@ impl<M: Machine> Processes<M> {
         }
         // (呼んでいるプロセスは、表から外れている。残っているシグナルがあれば、ホストでは待たずに中断を調べる)
         // (タイマーが掛かっていれば、待つ呼び出しは SIGALRM で中断できるように外で待つ)
-        let others = self.tasks.alive().is_some() || task.signals.any_pending(&task.process.handlers) || task.process.timer.deadline().is_some() || ringing(host, &disk.files).is_some() || options.yields;
+        let others = self.tasks.alive().is_some() || task.signals.any_pending(&task.process.handlers) || task.process.timer.deadline().is_some() || ringing(host, &disk.files).is_some() || self.rings.alarm(calls::instants(host.now().nanos(), host.wall())).is_some() || options.yields;
         // (呼び出しの中でホストの時刻を待つのは、他に進むプロセスの無いときだけ。その前までは、呼んだプロセスも動いていた)
         let (now, active) = (host.now().nanos(), self.active().saturating_add(1));
         self.seconds = calls::since_1970(host.wall()).seconds;
@@ -177,19 +179,15 @@ impl<M: Machine> Processes<M> {
                 let value = self.system(memories, task, disk, host.now().nanos(), at)?;
                 return Self::answer(memories, task, value);
             }
+            calls::Outcome::Capabilities { thread, version, data } => {
+                let value = self.capabilities(memories, task, disk, Asking { thread, version, data })?;
+                return Self::answer(memories, task, value);
+            }
             calls::Outcome::Schedule(wanted) => {
                 let value = self.scheduler(memories, task, disk, (wanted, request.number))?;
                 return Self::answer(memories, task, value);
             }
-            calls::Outcome::Block(waits) => {
-                let Some(restarts) = task.signals.interrupting(&task.process.handlers) else { return Ok(Step::Block(Pending { request, waits })) };
-                let memory = memories.of(task.placed.process)?;
-                let otherwise = Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed: Some(waits), space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, pids: &mut self.pids, pages: &mut self.pages, notify: &mut self.notify, rings: &mut self.rings, listeners: &mut self.listeners, others, sole, renamed: &mut None }.interrupted(&request)?;
-                if task.own.trace.is_some() && otherwise == Interruption::Sleeping {
-                    task.own.resumable = Some((request, waits));
-                }
-                return Self::interrupted(memories, task, restarts, otherwise);
-            }
+            calls::Outcome::Block(waits) => return self.blocked(memories, task, host, input, disk, Blocking { request, waits, others, sole }),
         };
         Ok(Step::Over(end))
     }

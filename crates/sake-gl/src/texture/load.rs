@@ -74,7 +74,7 @@ impl Context {
     /// # Errors
     ///
     /// 番号の面の文脈で、番号からの画像を作る。
-    pub fn colored(&mut self, image: Option<&Image>, Size { width, height }: Size<u32>) -> Result<(), Halt> {
+    pub fn colored(&self, image: Option<&Image>, Size { width, height }: Size<u32>) -> Result<(), Halt> {
         if width != 0 && height != 0 && self.takes_numbers(image) {
             return Err(Halt::Refused(GlCase::NumberedTexels.into()));
         }

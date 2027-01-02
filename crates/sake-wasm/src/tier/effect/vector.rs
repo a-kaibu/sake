@@ -3,6 +3,7 @@
 //! 整数の演算とシフトは例外を起こさず MXCSR を読まないので、必ず計算する。変換は、例外のフラグを変えうる入力なら
 //! 命令の前の状態で参照実行器へ抜ける ([`super::guard`])。
 
+use sake_isa::Fraction;
 use sake_cpu::ieee::Size;
 use sake_cpu::inst::sse::{Convert, Int, Lane, Mix, Shift};
 use sake_num::{Absent, OrAbsent as _};
@@ -137,20 +138,20 @@ impl Tier<'_> {
                 self.op(I::LocalGet(r));
                 self.set_vector(dst, Some(from.other()));
             }
-            Convert::SinglesToInts(truncate) => {
+            Convert::SinglesToInts(fraction) => {
                 self.require_fast_mxcsr(before, step);
                 self.op(I::LocalGet(b));
-                self.op(if truncate { I::F32x4Trunc } else { I::F32x4Nearest });
+                self.op(if fraction == Fraction::Cut { I::F32x4Trunc } else { I::F32x4Nearest });
                 self.op(I::LocalSet(r));
                 self.int_range_guard(Size::Single, r, before, step);
                 self.op(I::LocalGet(r));
                 self.op(I::I32x4TruncSatF32x4S);
                 self.set_vector(dst, None);
             }
-            Convert::DoublesToInts(truncate) => {
+            Convert::DoublesToInts(fraction) => {
                 self.require_fast_mxcsr(before, step);
                 self.op(I::LocalGet(b));
-                self.op(if truncate { I::F64x2Trunc } else { I::F64x2Nearest });
+                self.op(if fraction == Fraction::Cut { I::F64x2Trunc } else { I::F64x2Nearest });
                 self.op(I::LocalSet(r));
                 self.int_range_guard(Size::Double, r, before, step);
                 self.op(I::LocalGet(r));

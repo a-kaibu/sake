@@ -209,7 +209,7 @@ impl Operation for Release {
 ///
 /// # Errors
 /// ID3DBlob でないポインタ。
-pub fn get_buffer_pointer(blobs: &mut Blobs, (this,): (ComObject,)) -> Result<Answer, Halt> {
+pub fn get_buffer_pointer(blobs: &Blobs, (this,): (ComObject,)) -> Result<Answer, Halt> {
     Ok(Answer::new(blobs.blob(this.0)?.data))
 }
 
@@ -220,6 +220,6 @@ pub fn get_buffer_pointer(blobs: &mut Blobs, (this,): (ComObject,)) -> Result<An
 ///
 /// # Errors
 /// ID3DBlob でないポインタ。
-pub fn get_buffer_size(blobs: &mut Blobs, (this,): (ComObject,)) -> Result<Answer, Halt> {
+pub fn get_buffer_size(blobs: &Blobs, (this,): (ComObject,)) -> Result<Answer, Halt> {
     Ok(Answer::new(blobs.blob(this.0)?.size))
 }

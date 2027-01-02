@@ -22,10 +22,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 Sending::SendMessage | Sending::ReceiveMessage | Sending::ReceiveFramed(_) => self.ring_message_total(descriptor, address)?,
             },
             Operation::Sync { .. } => Expect::Sync,
-            Operation::Stat { .. } => Expect::Never,
+            Operation::Stat { .. } | Operation::Names(_) => Expect::Never,
             Operation::Timeout(request) => Expect::Timeout { expiry_succeeds: request.expiry_succeeds },
             // (`Listed` は受け付けるときに `Selected` になる)
-            Operation::Transfer { buffer: Buffer::Listed { .. }, .. } | Operation::Message { .. } | Operation::Close { .. } | Operation::Open { .. } | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => Expect::Success,
+            Operation::Transfer { buffer: Buffer::Listed { .. }, .. } | Operation::Message { .. } | Operation::Close { .. } | Operation::Open { .. } | Operation::EpollControl { .. } | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => Expect::Success,
         })
     }
 

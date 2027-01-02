@@ -1,7 +1,11 @@
 //! フォント・行の高さ・当たり判定・見える行 ([`super`])。
 
-use sake_user32_core::listview::repaint::Ensuring;
-use super::redraw;
+use sake_user32_core::listview::bars::Occasion;
+use sake_user32_core::listview::repaint::{Ensuring, Redraw, Shift, Stale};
+use sake_user32_core::invalidate::Change;
+use super::{redraw, then};
+use super::state::sized_list;
+use sake_user32_core::listview::act::Act;
 use sake_user32_core::listview::state::ListView;
 use sake::win::abi::Guest;
 use crate::User;
@@ -81,11 +85,42 @@ pub(super) fn height_of(user: &User, hwnd: Hwnd) -> Result<u32, End> {
 
 /// LVM_ENSUREVISIBLE。無い項目は FALSE。一部だけ見える行を許す指定は、レポート表示では効かない。
 pub(super) fn ensure_visible(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (item, visible): (u32, bool)) -> Result<Reply, End> {
-    let height = height_of(ctx.dll(), hwnd)?;
-    let deferring = visible && redraw::deferring(ctx, hwnd)?;
-    let list = state_of(ctx.dll_mut(), hwnd)?;
-    let ensured = list.ensure(Ensuring { item, height, visible, deferring }).map_err(|case| unsupported(API, case))?;
-    Ok(Reply::Return(u32::from(ensured)))
+    let off = state_of(ctx.dll_mut(), hwnd)?.redraw != Redraw::On;
+    // 描き直しを止めた画面の一覧の先頭を動かすのは、全体の描き直しを待つ間だけ測った。
+    if visible && off && !redraw::deferring(ctx, hwnd)? {
+        return Err(unsupported(API, User32Case::VisibleControlRepaint));
+    }
+    let shift = reveal(ctx, hwnd, item, visible && !off)?;
+    let answer = u32::from(shift != Shift::Missing);
+    if !visible || !matches!(shift, Shift::Moved { .. }) {
+        return Ok(Reply::Return(answer));
+    }
+    let steps = vec![then(hwnd, Act::Bars(Occasion::Changed))];
+    crate::seq::answering(ctx, steps, answer)
+}
+
+/// 項目 `item` が見えるように先頭の行を置く。`shown` の一覧は、動く行が少なければ画素を動かして現れた行だけを、多ければ全体を描き直しに回す
+/// (Windows 実機 guest/listscroll.golden)。
+///
+/// # 契約
+/// - 拒む: 一覧が無い、[`crate::shift::move_pixels`] の拒むウィンドウなら `End`
+/// - 後: 上の通り @test(sake::guests listscroll::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 先頭の行を置いた後で止まる
+pub(super) fn reveal(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, shown: bool) -> Result<Shift, End> {
+    let (client, list) = sized_list(ctx, hwnd)?;
+    let shift = list.ensure(Ensuring { item, height: client.height });
+    let Shift::Moved { from } = shift else { return Ok(shift) };
+    if !shown {
+        return Ok(shift);
+    }
+    match list.shifted(client, from) {
+        Some((part, by)) => {
+            let done = crate::shift::move_pixels(ctx, API, hwnd, (0, by), Some(part), Some(part))?;
+            crate::validate::change(ctx, hwnd, done.changed.areas(), Change::Add { erase: true })?;
+        }
+        None => redraw::stale(ctx, hwnd, Stale::All)?,
+    }
+    Ok(shift)
 }
 
 /// 列 0 を左端から動かした一覧の項目の位置は測っていない。

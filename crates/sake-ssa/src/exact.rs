@@ -8,9 +8,10 @@
 //! 条件も 128 ビットの値の演算で書く。同じ値の条件を二度確かめないよう、確かめた値を [`Settled`] に覚える。
 
 
+use sake_isa::Sign;
 use sake_cpu::ieee::Size;
 
-use crate::ir::vector::{FloatBin, FloatUn, Half, Order, Packed, Sign, VectorBin, VectorUn, lane_of};
+use crate::ir::vector::{FloatBin, FloatUn, Half, Order, Packed, VectorBin, VectorUn, lane_of};
 use crate::ir::{V128, Value};
 
 pub(crate) mod fused;

@@ -59,3 +59,26 @@ CI の実機では `runModal` がパネルのサービスの起動に失敗し�
 - `NSDivideRect` は辺の長さまでを切り取る。負の量はそのまま引く。
 
 この定数で名指しできる窓と文字の知らせは、送る所を測っていないので、通知センターへの登録は止める。
+
+## 実行時の関数と弱い参照 (kikizake `mac/objc/appkit-runtime.m`)
+
+- `class_getName(nil)` は "nil"、`class_getInstanceSize(0)` は 0、`object_getClass(nil)` と `NSStringFromSelector(0)` は nil。
+- 根のメタクラスの上は根のクラス、根のクラスの上は nil、メタクラスの `object_getClass` は根のメタクラス。
+- `class_addMethod` は自分の表に無ければ足して YES、あれば NO で何も変えない。`class_replaceMethod` は無かったら足して NULL を返す。
+- インスタンス変数の位置は 8 から詰める (`id` 二つと `int`・`char` の例で 8・20・24)。
+- `objc_storeWeak` の後にオブジェクトを返すと変数は 0 になる。`objc_destroyWeak` した変数は書き換えない。
+
+止める使い方 (測っていない): 実装の無いシステムのクラスやメソッドを「無い」と答えることになる問い合わせ、ARC の変数への `object_setIvar`、
+片付けている途中のオブジェクトへの弱い参照、`retain` を定め直したオブジェクトの `objc_loadWeak`、`objc_getRequiredClass` の無い名前、nil のセレクタの `sel_getName`。
+
+## データ・誤り・番号の集合・ロック (kikizake `mac/objc/appkit-data.m`)
+
+- `dataUsingEncoding:` は表せない文字があると nil (ASCII・Latin-1)。`NSUnicodeStringEncoding` は先頭に `ff fe` を付け、UTF-16 の LE・BE の指定は付けない。
+- 正しくない UTF-8 の `initWithBytes:length:encoding:` は nil。
+- 無いファイルの `dataWithContentsOfFile:` は nil で、誤りは `NSCocoaErrorDomain` の 260。
+- `userInfo` を渡さずに作った `NSError` は空の辞書を返し、`localizedDescription` は領域と番号を入れた一文になる。
+- 空の `NSIndexSet` の `firstIndex` と `lastIndex` は `NSNotFound`。
+- 持たれているロックの `tryLock` は NO。条件の違う `tryLockWhenCondition:` は NO。
+
+止める使い方 (測っていない): 待ち続けるロックの呼び方と持っていないロックの `unlock`、UTF-8 以外の読み込み、システムの領域の誤りの説明、
+無いファイルのほかの読み書きの失敗、無いファイルの誤りの `userInfo`。

@@ -1,13 +1,15 @@
 //! シグナルの設定のシステムコール。
 
 mod descriptor;
+mod wait;
 
 use sake_core::host::{Clock, Console, Control};
+use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 
 use crate::abi::Abi;
-use crate::calls::Service;
+use crate::calls::{Request, Service, SignalCall};
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::end::{Case, state};
@@ -149,7 +151,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// sigsuspend(2) と pause(2): 止めるシグナルを `set` にして、シグナルを待つ。
     pub(super) const fn suspend_until_signal(&mut self, set: u64) -> Failure {
         self.signals.suspend(set);
-        Failure::Waits(Waits { case: Case::EndlessSignal, done: 0, until: None, input: false, opened: None, queued: 0 })
+        Failure::Waits(Waits { case: Case::EndlessSignal, done: 0, until: None, input: false, opened: None, queued: 0, reading: None })
     }
 
     /// rt_sigpending(2)。
@@ -162,5 +164,20 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let set = self.signals.pending(&self.process.handlers).to_le_bytes();
         let part = set.get(..len).ok_or_else(|| state("シグナルの集まりの長さ"))?;
         if self.memory.copy_out(at, part)? < part.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
+    }
+
+    /// シグナルの呼び出し `wanted` を行う。
+    pub(super) fn signal_call(&mut self, wanted: SignalCall, request: &Request) -> Result<u64, Failure> {
+        let [first, second, third, fourth, ..] = request.arguments;
+        match wanted {
+            SignalCall::Action => self.signal_action(low32(first), second, third, fourth),
+            SignalCall::Mask => self.signal_mask(low32(first), second, third, fourth),
+            SignalCall::Stack => self.signal_stack(request.pointer, first, second),
+            SignalCall::Suspend => self.signal_suspend(first, second),
+            SignalCall::OldSuspend => Err(self.suspend_until_signal(u64::from(low32(third)))),
+            SignalCall::Pause => Err(self.suspend_until_signal(self.signals.blocked())),
+            SignalCall::Wait(shape) => self.signal_wait((first, fourth), second, (third, shape)),
+            SignalCall::Pending => self.signal_pending(first, second),
+        }
     }
 }

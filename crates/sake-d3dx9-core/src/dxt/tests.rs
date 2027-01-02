@@ -85,7 +85,7 @@ fn codes_round_trip() {
 #[test]
 fn sizes_count_whole_blocks() {
     assert_eq!(Codec::Dxt1.row_bytes(1), 8);
-    assert_eq!(Codec::Dxt1.rows(5), 2);
+    assert_eq!(Codec::rows(5), 2);
     assert_eq!(Codec::Dxt5.row_bytes(6), 32);
     assert_eq!(Codec::Dxt1.level_bytes(size(12, 6)), 48);
     assert_eq!(Codec::Dxt3.block_bytes(), 16);
@@ -96,7 +96,7 @@ proptest! {
     fn codes_and_sizes_follow_the_blocks(codec in proptest::sample::select(&Codec::ALL[..]), width in 0u32..64, height in 0u32..64) {
         prop_assert_eq!(Codec::from_code(codec.code()), Some(codec));
         prop_assert_eq!(codec.row_bytes(width), width.div_ceil(SIDE).max(1).saturating_mul(codec.block_bytes()));
-        prop_assert_eq!(codec.rows(height), height.div_ceil(SIDE).max(1));
+        prop_assert_eq!(Codec::rows(height), height.div_ceil(SIDE).max(1));
         prop_assert_eq!(codec.level_bytes(size(width, height)), u64::from(height.div_ceil(SIDE).max(1)).saturating_mul(u64::from(codec.row_bytes(width))));
     }
 

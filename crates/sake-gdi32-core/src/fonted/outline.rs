@@ -1,6 +1,6 @@
 //! 埋め込みのビットマップを使わない字の、輪郭の左端と右端。
 //!
-//! 欧文の書体 (Verdana・Segoe UI) は命令を実行して測る (Windows 実機 guest/abcwest.golden)。
+//! 欧文の書体 (Verdana・Segoe UI・em が 12 画素の Times New Roman) は命令を実行して測る (Windows 実機 guest/abcwest.golden・guest/timesmetrics.golden)。
 
 use sake_font::bytecode::Ppem;
 use sake_font::cleartype;
@@ -40,22 +40,25 @@ pub(super) fn extent(found: &Sized<'_>, glyph: u16, smooth: Smooth, size: Ppem) 
 /// 測った書体・大きさ・字なら、命令を実行した輪郭の左端と右端。測っていなければ `None`。
 ///
 /// 測ったのは、合成でない通常の太さの Verdana と Segoe UI の、em が 8 から 24 と 32 画素の ASCII の字で、描き方は白黒と ClearType。
+/// Times New Roman は em が 12 画素の ClearType だけを測った。
 /// ClearType で命令を合わせない大きさ ([`sake_font::sysface::Face::draws_plain_outlines`]) はここでは測らない。
 ///
 /// # 契約
 /// - 拒む: 命令を実行できなければ `Undrawable`
-/// - 後: 測った字なら輪郭の左端と右端 @test(sake::guests abcwest::the_default_host_matches_windows)
+/// - 後: 測った字なら輪郭の左端と右端 @test(sake::guests abcwest::the_default_host_matches_windows) @test(sake::guests timesmetrics::the_default_host_matches_windows)
 fn western(found: &Sized<'_>, glyph: u16, smooth: Smooth) -> Result<Option<Extent>, SystemError> {
     let Some(ppem) = found.size.square().filter(|ppem| !found.bold && matches!(ppem, 8..=24 | 32)) else { return Ok(None) };
     let is = |name: &str| found.face.english.iter().copied().eq(name.encode_utf16());
     let unmatched: &[u8] = match (smooth, ppem) {
+        (Smooth::Bilevel, _) if is("Times New Roman") => return Ok(None),
         (Smooth::Bilevel, _) => b"",
         (Smooth::Gray, _) => return Ok(None),
         (Smooth::Clear, _) if found.face.draws_plain_outlines(ppem) => return Ok(None),
         (Smooth::Clear, _) if is("Verdana") => unmatched_verdana(ppem),
+        (Smooth::Clear, 12) if is("Times New Roman") => b"N|",
         (Smooth::Clear, _) => unmatched_segoe(ppem),
     };
-    if !is("Verdana") && !is("Segoe UI") {
+    if !(is("Verdana") || is("Segoe UI") || is("Times New Roman") && ppem == 12) {
         return Ok(None);
     }
     let shown = |byte: &u8| found.face.glyph_of(u32::from(*byte)) == Some(glyph);

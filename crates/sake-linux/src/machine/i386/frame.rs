@@ -172,7 +172,7 @@ pub(super) struct Frame {
 }
 
 /// siginfo の並び。
-pub(super) fn info(number: u8, cause: Cause, users: Ids) -> Vec<u8> {
+pub(in crate::machine) fn info(number: u8, cause: Cause, users: Ids) -> Vec<u8> {
     // (kill の形は番号と利用者、子の形はそれに終了の値と使った時間、命令の失敗の形は番地)
     let (code, fields) = match cause {
         Cause::Sent { process, user } => (0, [process.number(), users.seen(user), 0, 0, 0]),
@@ -188,6 +188,7 @@ pub(super) fn info(number: u8, cause: Cause, users: Ids) -> Vec<u8> {
         Cause::Syscall { address, number: call, architecture, .. } => (1, [low32(address), call, architecture, 0, 0]),
         // (SI_TIMER は -2)
         Cause::Timer { stamp, value, overrun } => (2_u32.wrapping_neg(), [stamp.id, overrun, low32(value), 0, 0]),
+        Cause::Ready { code, band, fd } => (code, [band, fd.cast_unsigned(), 0, 0, 0]),
     };
     let mut out = bytes(&[number.into(), cause.errno().into(), code]);
     out.extend(bytes(&fields));

@@ -5,7 +5,9 @@ use sake_linux_core::userns::{Global, Ids};
 use sake_linux_core::ptrace::{Layout, Regset, Stop};
 use sake_linux_core::signals::siginfo;
 
+use crate::abi::Abi;
 use crate::errno::Errno;
+use super::i386;
 
 use crate::calls::Request;
 use crate::signals::Cause;
@@ -76,6 +78,14 @@ pub(crate) fn each_changed<T: PartialEq>(words: impl Iterator<Item = (T, T)>, mu
 pub(crate) fn asm_generic_information(number: u32, cause: Cause, users: Ids) -> Vec<u8> {
     let [low, ..] = number.to_le_bytes();
     siginfo::info(low, cause, users).to_vec()
+}
+
+/// 実行ファイルの種類 `abi` の `siginfo` の並び。
+pub(crate) fn information(abi: Abi, number: u8, cause: Cause, users: Ids) -> Vec<u8> {
+    match abi {
+        Abi::I386 => i386::information(number, cause, users),
+        Abi::Arm64 | Abi::X64 => siginfo::info(number, cause, users).to_vec(),
+    }
 }
 
 /// 追う側が扱える CPU の状態。

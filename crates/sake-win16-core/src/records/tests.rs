@@ -89,7 +89,7 @@ proptest! {
     #[test]
     fn an_extent_packs_into_a_long(width: u16, height: u16) {
         let size: [u8; 8] = filled(&[&bytes(&[u32::from(width), u32::from(height)])]);
-        prop_assert_eq!(extent(&size).to_le_bytes().to_vec(), [width.to_le_bytes(), height.to_le_bytes()].concat());
+        prop_assert_eq!(extent(size).to_le_bytes().to_vec(), [width.to_le_bytes(), height.to_le_bytes()].concat());
     }
 
     /// 欄の並びは WNDCLASS16: 語、番地、語が七つ、番地が二つ。

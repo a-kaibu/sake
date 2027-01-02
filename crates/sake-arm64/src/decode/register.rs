@@ -1,5 +1,6 @@
 //! レジスタどうしのデータ処理の解読。
 
+use sake_isa::Sign;
 use super::immediate::{logic_kind, set_flags};
 use super::{cond, mem_size, reg, reg_or_sp, shift_kind, size};
 use crate::bits::{field, flag, wide};
@@ -126,8 +127,8 @@ const fn binary(word: u32) -> Option<Data> {
     }
     let (size, rd, rn, rm) = (size(word), reg(word, 0), reg(word, 5), reg(word, 16));
     match field(word, 10, 6) {
-        0b00_0010 => Some(Data::Divide { signed: false, size, rd, rn, rm }),
-        0b00_0011 => Some(Data::Divide { signed: true, size, rd, rn, rm }),
+        0b00_0010 => Some(Data::Divide { sign: Sign::Unsigned, size, rd, rn, rm }),
+        0b00_0011 => Some(Data::Divide { sign: Sign::Signed, size, rd, rn, rm }),
         0b00_1000..=0b00_1011 => Some(Data::ShiftBy { shift: shift_kind(field(word, 10, 2)), size, rd, rn, rm }),
         0b01_0000..=0b01_0111 if (field(word, 10, 2) == 3) == flag(word, 31) => Some(Data::Crc {
             poly: if flag(word, 12) { CrcPoly::Castagnoli } else { CrcPoly::Ieee },
@@ -165,11 +166,11 @@ const fn multiply(word: u32) -> Option<Data> {
     }
     let (rd, rn, rm, ra) = (reg(word, 0), reg(word, 5), reg(word, 16), reg(word, 10));
     let op = if flag(word, 15) { AddSub::Sub } else { AddSub::Add };
-    let signed = !flag(word, 23);
+    let sign = Sign::from_unsigned_bit(flag(word, 23));
     match (field(word, 21, 2), flag(word, 23), size(word), op) {
         (0, false, size, _) => Some(Data::MultiplyAdd { op, size, rd, rn, rm, ra }),
-        (1, _, Size::X, _) => Some(Data::MultiplyAddLong { op, signed, rd, rn, rm, ra }),
-        (2, _, Size::X, AddSub::Add) if field(word, 10, 5) == 31 => Some(Data::MultiplyHigh { signed, rd, rn, rm }),
+        (1, _, Size::X, _) => Some(Data::MultiplyAddLong { op, sign, rd, rn, rm, ra }),
+        (2, _, Size::X, AddSub::Add) if field(word, 10, 5) == 31 => Some(Data::MultiplyHigh { sign, rd, rn, rm }),
         _ => None,
     }
 }

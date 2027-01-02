@@ -10,7 +10,7 @@
 
 use sake_image::bmp_write::{Row, row_bytes};
 use sake_image::Turn;
-use sake_image::{Format, Rect, Size, jpeg_write, png_write};
+use sake_image::{Format, Rect, Size};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_winapi::args::ComObject;
@@ -24,15 +24,20 @@ use crate::refusal::Refusal;
 use crate::source::{facts, reads_guest};
 
 use super::asking::{Next, Notice, State, Stepped, Supplied, Wanted, finished, mismatched, unmeasured};
-use super::bmp::{self, headed};
+use super::bmp::headed;
 use super::{Chosen, Container, Draft};
 
 #[cfg(test)]
 mod tests;
 mod convert;
+mod grays;
+mod placing;
 mod turning;
 
-use self::convert::{conversion, plain};
+use self::convert::{colors_of, conversion};
+pub use self::grays::Grays;
+use self::grays::{survey, surveyed, surveys};
+use self::placing::{density, placed};
 
 /// 書いている途中の呼び出し。
 #[derive(Clone, Copy, Debug, Save)]
@@ -67,9 +72,6 @@ fn chosen(container: Container, set: Option<Chosen>, from: Format) -> Result<Cho
     if let Some(pixel) = set {
         return Ok(pixel);
     }
-    if !plain(from) {
-        return Err(Halt::Refused(WindowscodecsCase::EncoderSource.into()));
-    }
     Ok(Chosen::negotiated(container, guid_of(from)))
 }
 
@@ -80,39 +82,6 @@ fn sized(set: Option<Size>, asked: Asked) -> Result<Size, Halt> {
     }
     let length = |side: i32| u32::try_from(side).map_err(|_| unmeasured());
     Ok(Size { width: length(asked.width)?, height: length(asked.height)? })
-}
-
-/// 源の解像度の double の二語ずつを、`container` が覚える解像度にする。書かないなら `None`。
-fn density(container: Container, [x_low, x_high, y_low, y_high]: [u32; 4]) -> Option<[u32; 2]> {
-    let [x, y] = [(x_low, x_high), (y_low, y_high)].map(|(low, high)| {
-        let [a, b, c, d] = low.to_le_bytes();
-        let [e, f, g, h] = high.to_le_bytes();
-        f64::from_le_bytes([a, b, c, d, e, f, g, h])
-    });
-    match container {
-        Container::Bmp => Some([x, y].map(|per_inch| bmp::per_metre(per_inch).absent(Absent::Omitted, 0))),
-        Container::Png => Some([png_write::per_metre(x)?, png_write::per_metre(y)?]),
-        Container::Jpeg => Some([jpeg_write::density(x)?.into(), jpeg_write::density(y)?.into()]),
-    }
-}
-
-/// 幅 `width` の絵に、源の大きさ `source` の矩形 `asked` を書くときの、源の左端と上端と行の数。
-///
-/// # 契約
-/// - 拒む: 幅が絵の幅に足りないか源からはみ出せば SOURCERECTDOESNOTMATCHDIMENSIONS。源の下の端から下の矩形は `None`
-/// - 後: 行の数は矩形の高さと源の残りの高さの小さいほう @test(a_rectangle_is_cut_to_the_picture)
-fn placed(asked: Asked, source: Size, width: u32) -> Result<Option<Rect>, Refusal> {
-    let mismatch = Refusal::SourceRectMismatch;
-    let (x, y) = (u32::try_from(asked.x).map_err(|_| mismatch)?, u32::try_from(asked.y).map_err(|_| mismatch)?);
-    let taken = u32::try_from(asked.width).map_err(|_| mismatch)?.min(width);
-    if taken != width || x.checked_add(taken).is_none_or(|end| end > source.width) {
-        return Err(mismatch);
-    }
-    let Ok(height) = u32::try_from(asked.height) else { return Ok(None) };
-    if y >= source.height {
-        return Ok(None);
-    }
-    Ok(Some(Rect { x, y, size: Size { width, height: height.min(source.height.saturating_sub(y)) } }))
 }
 
 /// `job` の次の行を頼むか、残りが無ければ終える。
@@ -132,17 +101,18 @@ fn next_row(state: &mut State<'_>, job: Job) -> Stepped {
 /// 源から読んだ行 `read` を、向きを変えて書き出す形式にして書く。
 fn sourced(state: &mut State<'_>, job: Job, read: &[u8]) -> Stepped {
     let from = facts(state.objects, job.source).map_err(|_| mismatched())?.format;
+    let palette = colors_of(state.objects, job.source, from, job.turn)?;
     let encoding = state.encoding(job.encoder)?;
     let tap = encoding.sink().map_err(|_| mismatched())?;
     let draft = encoding.stage().and_then(|stage| stage.draft()).map_err(|_| mismatched())?;
     let (Some(size), Some(pixel)) = (draft.size, draft.pixel) else { return Err(mismatched()) };
-    let convert = conversion(from, pixel)?;
+    let convert = conversion(from, (palette.as_ref(), draft.grays.as_ref()), pixel)?;
     match pixel {
         Chosen::Bmp(pixel) => {
             let (layout, _) = headed(size, pixel, (draft.density.absent(Absent::Unset, [0, 0]), draft.heading()), &draft.colors).map_err(|_| mismatched())?;
             let pitch = row_bytes(Row { width: size.width, bits: u32::from(pixel.bits()) }).ok_or_else(mismatched)?;
             let mut out = vec![0; sake_num::host_len(layout.row)];
-            convert.row(size.width, read, &mut out);
+            convert.row(size.width, read, &mut out)?;
             pixel.store(&mut out);
             out.resize(sake_num::host_len(pitch), 0);
             let below = u64::from(size.height.saturating_sub(draft.written).saturating_sub(1));
@@ -212,6 +182,7 @@ impl Operation for WriteSource {
             Ok(told) => told,
             Err(unread) => return settled(Err(Stop::from(unread))).map(Step::Done),
         };
+        let palette = colors_of(state.objects, source.0, told.format, turn)?;
         let view = turning::view(turn, asked.is_some(), told.size)?;
         let asked = if let Some(asked) = asked {
             asked
@@ -221,6 +192,12 @@ impl Operation for WriteSource {
         };
         let (_, encoding) = state.owner(this.0)?;
         let container = encoding.container;
+        // 灰色の源から索引の BMP を書くなら、源の全体の値を先に調べる。
+        if let Ok(draft) = encoding.stage().and_then(|stage| stage.draft())
+            && surveys(draft, (source.0, told.format), chosen(container, draft.pixel, told.format)?, turn.is_some())?
+        {
+            return survey(source.0, Rect { x: 0, y: 0, size: told.size }, Next::Surveyed { this: this.0, source: source.0, rect });
+        }
         let tap = encoding.sink();
         let planned = tap.map_err(Stop::Refused).and_then(|tap| {
             let draft: &mut Draft = encoding.stage()?.draft()?;
@@ -228,7 +205,20 @@ impl Operation for WriteSource {
                 return Err(Refusal::StreamWrite.into());
             }
             let pixel = chosen(container, draft.pixel, told.format)?;
-            conversion(told.format, pixel)?;
+            if let Some(grays) = &draft.grays
+                && pixel.indexed()
+                && draft.colors.is_empty()
+            {
+                draft.colors = grays.colors();
+            }
+            conversion(told.format, (palette.as_ref(), draft.grays.as_ref()), pixel)?;
+            // 索引で書くのにパレットが決まっていなければ、源のパレットを使う。
+            if let Some(palette) = &palette
+                && pixel.indexed()
+                && draft.colors.is_empty()
+            {
+                draft.colors = palette.colors().to_vec();
+            }
             let size = turning::sized(turn, draft.size, asked)?;
             if size.width.max(size.height) > container.largest_side() {
                 return Err(unmeasured().into());
@@ -259,6 +249,13 @@ impl Operation for WriteSource {
     /// - 後: 読んだ行を読み替えて下から置き、書いた行を数えて次の行へ進む @test(sake::guests wicencsrc::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::sourcing::tests::a_bitmap_source_is_written_row_by_row)
     fn resume(mut state: State<'_>, next: Next, supplied: Supplied) -> Stepped {
         match (next, supplied) {
+            (Next::Surveyed { this, source, rect }, Supplied::Row(data)) => {
+                let (this, source) = (ComObject(this), ComObject(source));
+                let (encoder, _) = state.owner(this.0)?;
+                let told = facts(state.objects, source.0).map_err(|_| mismatched())?;
+                surveyed(&mut state, (encoder, source.0), (told.format, (told.size.width, told.size.height)), &data)?;
+                Self::start(state, (this, source, rect))
+            }
             (Next::Headed(job), Supplied::Done) => next_row(&mut state, job),
             (Next::Read(job), Supplied::Row(line)) => sourced(&mut state, job, &line),
             (Next::Sourced(job), Supplied::Done) => advanced(&mut state, job),

@@ -1,5 +1,6 @@
 //! 待っている呼び出しを、シグナルが中断したときの答え。
 
+use crate::calls::SignalCall;
 use sake_num::{Absent, OrAbsent as _};
 use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
@@ -26,7 +27,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let interrupted = Interruption::Answer(answer(Err(Errno::Interrupted)));
         // (追う側が居なければ、下の二つはどちらも EINTR)
         let (unhandled, sleeping) = (Interruption::Unhandled, Interruption::Sleeping);
-        let waits = self.resumed.absent(Absent::Unset, Waits { case: Case::EndlessSignal, done: 0, until: None, input: false, opened: None, queued: 0 });
+        let waits = self.resumed.absent(Absent::Unset, Waits { case: Case::EndlessSignal, done: 0, until: None, input: false, opened: None, queued: 0, reading: None });
         let left = waits.until.map(|until| until.nanos().saturating_sub(self.host.now().nanos())).absent(Absent::Omitted, 0);
         let pair = [left / SECOND, left % SECOND];
         let rest = if waits.done > 0 { Interruption::Answer(waits.done) } else { Interruption::Restartable };
@@ -42,6 +43,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         // (範囲の鍵の待ちをやめたので、行き詰まりを探すときに通らない)
         self.disk.files.stop_waiting();
+        // (rt_sigtimedwait は、動作が何であってもやり直さない)
+        if matches!(call, Call::Signal(SignalCall::Wait(_))) {
+            self.signals.stop_awaiting();
+            return Ok(interrupted);
+        }
         // (System V IPC の呼び出しは、動作が何であってもやり直さない)
         if matches!(call, Call::Message(_) | Call::Semaphore(_)) {
             self.ipc.of_mut(self.number).forget(self.number);
@@ -72,7 +78,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             if waits.until.is_some() && request.arguments[4] != 0 {
                 self.memory.copy_out(request.arguments[4], &form.remaining(left))?;
             }
-        } else if !matches!(call, Call::SignalSuspend | Call::OldSignalSuspend | Call::Pause | Call::EpollWait | Call::EpollPwait) {
+        } else if !matches!(call, Call::Signal(SignalCall::Suspend | SignalCall::OldSuspend | SignalCall::Pause) | Call::EpollWait | Call::EpollPwait) {
             return Ok(rest);
         }
         let relative = matches!(call, Call::SleepClock | Call::SleepClock64) && low32(second) & sleep::UNTIL == 0;

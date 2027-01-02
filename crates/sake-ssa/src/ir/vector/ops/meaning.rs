@@ -1,11 +1,11 @@
 //! 整数の要素ごとの演算が値に対して行うこと。
 
-use sake_isa::Operands;
+use sake_isa::{Operands, Sign};
 use core::num::TryFromIntError;
 use sake_cpu::inst::sse::{Int, Lane};
 use crate::ir::vector::float::{Change, FloatBin, FloatUn, SIZES, lane_of};
 use sake_cpu::sse::lanes::{count, int, lane, lanewise, signed, with_lane};
-use super::{Half, Middle, Short, Sign, Tiny, VectorBin, VectorUn, WIDTHS};
+use super::{Half, Middle, Short, Tiny, VectorBin, VectorUn, WIDTHS};
 
 /// 欄ごとに `each(欄の番号)` を置いた値。
 pub(in crate::ir::vector) fn build<F: Fn(u32) -> u64>(width: Lane, each: F) -> u128 {

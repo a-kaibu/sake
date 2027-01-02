@@ -4,6 +4,8 @@ use sake_num::{Absent, OrAbsent as _};
 
 use super::numbers::every;
 use crate::appkit::library::Method;
+use super::Reflect;
+use crate::foundation::library::Added;
 use crate::foundation::library::{Collection, Editing, Geometry, Info, Number, Preference, SetCall, Text, Value};
 
 /// ホストの呼び出しの種類の印 (RAX の上の 8 ビット)。
@@ -32,11 +34,15 @@ pub enum Named {
     Hash,
     /// `isEqual:`
     IsEqual,
+    /// `copyWithZone:`
+    CopyWithZone,
+    /// `mutableCopyWithZone:`
+    MutableCopyWithZone,
 }
 
 impl Named {
     /// 全て。並びはデータの頁の名前の順。
-    pub const ALL: [Self; 10] = [Self::Alloc, Self::Init, Self::New, Self::Retain, Self::Release, Self::Autorelease, Self::Dealloc, Self::Destruct, Self::Hash, Self::IsEqual];
+    pub const ALL: [Self; 12] = [Self::Alloc, Self::Init, Self::New, Self::Retain, Self::Release, Self::Autorelease, Self::Dealloc, Self::Destruct, Self::Hash, Self::IsEqual, Self::CopyWithZone, Self::MutableCopyWithZone];
 
     /// セレクタの名前。
     #[must_use]
@@ -52,6 +58,8 @@ impl Named {
             Self::Destruct => b".cxx_destruct",
             Self::Hash => b"hash",
             Self::IsEqual => b"isEqual:",
+            Self::CopyWithZone => b"copyWithZone:",
+            Self::MutableCopyWithZone => b"mutableCopyWithZone:",
         }
     }
 }
@@ -120,6 +128,10 @@ pub enum Call {
     Editing(Editing),
     /// Foundation の矩形の関数。
     Geometry(Geometry),
+    /// `NSIndexSet` とロックのメソッド。レジスタはメソッドの呼び出しのままで、RCX は R10 に移す。
+    Added(Added),
+    /// ランタイムの関数。
+    Reflect(Reflect),
     /// AppKit のメソッド。
     App(Method),
 }

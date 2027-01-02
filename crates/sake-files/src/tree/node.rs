@@ -13,6 +13,7 @@ use crate::shown::Device;
 use crate::times::Times;
 
 use super::{NodeId, Told};
+use super::mounts::Spot;
 
 /// ものの中身。ファイルの内容は置き場所が持つ。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -56,6 +57,8 @@ pub(crate) enum Magic {
     Descriptor(Held),
     /// プロセスの属する名前空間 (`/proc/<番号>/ns/<種類>`)。
     Namespace(Namespace),
+    /// まだ何も指していないリンク (番号 1 の生まれていない `ns/pid_for_children`)。
+    Unborn,
 }
 
 /// 記述子の開いた先。
@@ -99,6 +102,8 @@ pub(crate) enum Origin {
     Namespaces,
     /// カーネルが機械の様子を見せるために作ったもの (`/sys` の下)。
     System,
+    /// `mount` で繋いだ tmpfs と、その番号。
+    Temporary(u32),
 }
 
 /// 木の中の一つのもの。
@@ -160,11 +165,11 @@ pub(crate) enum End {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Found {
     /// 最後の区切りを探したディレクトリ。
-    pub(crate) parent: NodeId,
+    pub(crate) parent: Spot,
     /// 最後の区切り。
     pub(crate) last: Last,
     /// その指すもの。
-    pub(crate) node: Option<NodeId>,
+    pub(crate) node: Option<Spot>,
     /// 名前が `/` で終わったか。
     pub(crate) slash: bool,
 }

@@ -2,14 +2,13 @@
 //! ウィンドウの面をホストへ見せること。
 
 pub use sake_user32_core::styles::CS_OWNDC;
-pub(super) use sake_user32_core::styles::CS_CLASSDC;
 use sake_user32_core::invalidate;
 use sake_user32_core::stray::Strays;
 use sake_user32_core::dcwindow::{DcAim, Lookup};
 use sake_user32_core::updatewindow::{Flush, Updating};
 use sake_user32_core::windowdc::{Draw, Drawn, Frame, Framed, Framing, KeptDcs};
-use sake_user32_core::endpaint::{Ending, Finish, Held, PaintDcs};
-use sake_user32_core::releasedc::{Worked, Facts, Origin, ReleaseDcs, Releasing, Work};
+use sake_user32_core::endpaint::{Ending, Finish};
+use sake_user32_core::releasedc::{Worked, Facts, Releasing, Work};
 use sake_save::Save;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use core::fmt::Debug;
@@ -18,7 +17,6 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
 use sake::win::abi::{self, Guest};
-use sake_ordered::BTreeMap;
 
 use super::defproc::WM_ERASEBKGND;
 use super::msg::Dispatcher;
@@ -34,38 +32,8 @@ use sake_gdi32::surface::Region;
 use sake::win::{Reply, access_violation, state};
 
 pub(crate) mod dcex;
-#[cfg(kani)]
-mod proofs;
-
-/// ウィンドウの DC の出どころ (返す関数が違う)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum DcKind {
-    /// GetDC と GetWindowDC (ReleaseDC で返す)。
-    Get,
-    /// BeginPaint (EndPaint で返す)。
-    Paint,
-    /// CS_OWNDC のクラスのウィンドウが持つ DC (GetDC と BeginPaint が同じ DC を返し、ReleaseDC と
-    /// EndPaint は消さない。選んだものと原点は残る)。
-    Own,
-    /// CS_CLASSDC のクラス (アトム) のウィンドウが分け合う一つの DC (GetDC と BeginPaint は同じ DC の描く先をそのウィンドウへ
-    /// 移して返し、ReleaseDC と EndPaint は何も変えず、ウィンドウを壊しても残る。Windows 実機 guest/classdc.golden)。
-    Class(u16),
-}
-
-impl DcKind {
-    /// 様式 `style` のクラス `atom` のウィンドウが、消さずに使い続ける DC の種類。
-    ///
-    /// # 契約
-    /// - 拒む: CS_OWNDC も CS_CLASSDC も無いか、両方あれば (登録が拒む) `None`
-    /// - 後: CS_OWNDC だけなら `Own`、CS_CLASSDC だけなら `Class(atom)` @kani(user_kept_dc_kind)
-    pub(crate) const fn kept(style: u32, atom: u16) -> Option<DcKind> {
-        match (style & CS_OWNDC != 0, style & CS_CLASSDC != 0) {
-            (true, false) => Some(DcKind::Own),
-            (false, true) => Some(DcKind::Class(atom)),
-            (false, false) | (true, true) => None,
-        }
-    }
-}
+pub use sake_user32_core::dctable::{DcKind, Dcs, WindowDc};
+use sake_user32_core::dctable::{Left, erase_left};
 
 /// ウィンドウ `hwnd` のクラスの、使い続ける DC の種類 ([`DcKind::kept`])。
 ///
@@ -104,86 +72,6 @@ fn kept_dc(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, system: O
     Ok(Some(handle))
 }
 
-/// 渡したウィンドウの DC。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct WindowDc {
-    /// ウィンドウ。
-    pub hwnd: Hwnd,
-    /// 出どころ。
-    pub kind: DcKind,
-}
-
-/// 渡したウィンドウの DC の表。返した DC は [`Dcs::release`] だけが外し、最後に返したものを覚える。
-#[derive(Debug, Default, Save)]
-pub struct Dcs {
-    /// まだ返していない DC。
-    given: BTreeMap<Hgdi, WindowDc>,
-    /// 最後に返した DC と、そのウィンドウ (Windows は返した DC を次に渡すまで取っておくので、返した後の DC を NULL や
-    /// 知らない値と区別する。guest/endstray.golden の twice・got)。
-    released: Option<(Hgdi, Hwnd)>,
-}
-
-impl Dcs {
-    /// まだ返していない DC。
-    ///
-    /// # 契約
-    /// - 拒む: 渡していないか、もう返した `dc` は `None`
-    /// - 後: 渡して返していない `dc` のウィンドウと出どころ @test(sake::guests endstray::the_default_host_matches_windows)
-    #[must_use]
-    pub fn get(&self, dc: Hgdi) -> Option<WindowDc> {
-        self.given.get(&dc).copied()
-    }
-
-    /// ウィンドウ `hwnd` へ渡したままの DC があるか。
-    ///
-    /// # 契約
-    /// - 後: 渡して返していない `hwnd` の DC があれば真 @test(a_resized_form_keeps_its_pixels)
-    pub(super) fn any_of(&self, hwnd: Hwnd) -> bool {
-        self.given.values().any(|dc| dc.hwnd == hwnd)
-    }
-
-    /// 渡した DC を覚える。
-    ///
-    /// # 契約
-    /// - 後: `dc` は `window` の DC @test(sake::guests endstray::the_default_host_matches_windows)
-    pub fn give(&mut self, dc: Hgdi, window: WindowDc) {
-        self.given.insert(dc, window);
-    }
-
-    /// 種類 `kind` の使い続ける DC と、その描く先のウィンドウ。
-    ///
-    /// # 契約
-    /// - 拒む: まだ渡していなければ `None`
-    /// - 後: クラスの分け合う DC は描く先に依らず、ウィンドウの持つ DC は `hwnd` のもの @test(sake::guests classdc::the_default_host_matches_windows) @test(sake::guests owndc::the_default_host_matches_windows)
-    fn kept(&self, kind: DcKind, hwnd: Hwnd) -> Option<(Hgdi, Hwnd)> {
-        let shared = matches!(kind, DcKind::Class(_));
-        self.given.iter().find(|(_, dc)| dc.kind == kind && (shared || dc.hwnd == hwnd)).map(|(handle, dc)| (*handle, dc.hwnd))
-    }
-
-    /// DC を返す。
-    fn release(&mut self, dc: Hgdi) {
-        if let Some(window) = self.given.remove(&dc) {
-            self.released = Some((dc, window.hwnd));
-        }
-    }
-
-    /// `dc` がウィンドウ `hwnd` の、最後に返した DC か。
-    fn released(&self, dc: Hgdi, hwnd: Hwnd) -> bool {
-        self.released == Some((dc, hwnd))
-    }
-
-    /// 壊したウィンドウ `hwnd` の DC を忘れる。クラスの分け合う DC は残る (Windows 実機 guest/classdc.golden)。
-    ///
-    /// # 契約
-    /// - 後: `hwnd` の、クラスの分け合う DC の他の DC は無い @test(the_gui_scenario_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows)
-    pub fn forget(&mut self, hwnd: Hwnd) {
-        self.given.retain(|_, dc| dc.hwnd != hwnd || matches!(dc.kind, DcKind::Class(_)));
-        if self.released.is_some_and(|(_, released)| released == hwnd) {
-            self.released = None;
-        }
-    }
-}
-
 /// WindowFromDC の借りる状態 (何も借りず、DC の描く先は [`Lookup`] で調べる)。
 pub(crate) const fn dc_lookup(_: &mut Ctx<'_, '_, User>) {}
 
@@ -219,8 +107,7 @@ pub struct Painting {
     /// rcPaint (更新の領域を囲む矩形。空なら 0)。
     pub rect: Rect,
     /// 呼んだ命令の位置 (書けない PAINTSTRUCT の例外)。
-    pub eip: u32,
-}
+    pub eip: u32}
 
 /// 呼んだスレッドのウィンドウ。
 pub(super) fn own(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<(), End> {
@@ -251,8 +138,7 @@ impl Carry<User> for Beginnings {
         let rect = paint_rect(&update);
         let frame = match frame {
             NcPaint::Unpainted => Some(super::exposure::frame_region(ctx, hwnd, &update)?),
-            NcPaint::Painted => None,
-        };
+            NcPaint::Painted => None};
         let dc = if let Some(kept) = kept_dc(ctx, "BeginPaint", hwnd, Some(update.clone()))? {
             kept
         } else {
@@ -294,16 +180,7 @@ pub enum PaintSender {
     /// UpdateWindow。答えは TRUE。
     Update,
     /// 取り出したメッセージを配った者。
-    Dispatch(Dispatcher),
-}
-
-/// WM_PAINT の手続きが戻ったウィンドウに、Windows が消去を送るか。
-///
-/// # 契約
-/// - 後: 見えていて (`visible`)、消去を求められたままで (`erase`)、更新の領域が残っている (`empty` でない) なら真 @test(sake::guests enddisp::the_default_host_matches_windows) @kani(user_paint_erase_left)
-pub(super) const fn erase_left(visible: bool, erase: bool, empty: bool) -> bool {
-    visible && erase && !empty
-}
+    Dispatch(Dispatcher)}
 
 /// WM_PAINT の手続きが戻った後: 手続きが描き直しを済ませずに消去が残っていれば、Windows が WM_ERASEBKGND を送る
 /// (Windows 実機 guest/enddisp.golden: 更新の領域は残って次の WM_PAINT が来るが、消去は一度だけで、手続きが 0 を返したら次の
@@ -317,8 +194,7 @@ pub(super) const fn erase_left(visible: bool, erase: bool, empty: bool) -> bool 
 pub(super) fn painted(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sender: PaintSender, result: u32) -> Result<Reply, End> {
     let done = match sender {
         PaintSender::Update => Done::Value(TRUE),
-        PaintSender::Dispatch(dispatcher) => dispatcher.done(result),
-    };
+        PaintSender::Dispatch(dispatcher) => dispatcher.done(result)};
     let thread = ctx.at().thread;
     seq::run(ctx, thread, erase_step(ctx.dll(), hwnd).into_iter().collect(), done)
 }
@@ -329,7 +205,7 @@ pub(super) fn painted(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sender: PaintSend
 /// - 拒む: 送る消去が残っていなければ `None`
 /// - 後: 消去の答えを覚える WM_ERASEBKGND の段 @test(sake::guests enddisp::the_default_host_matches_windows) @test(sake::guests paintkids::the_default_host_matches_windows)
 pub(super) fn erase_step(user: &User, hwnd: Hwnd) -> Option<Step> {
-    let left = user.paints.get(hwnd).is_some_and(|paint| erase_left(user.windows.shown(hwnd), paint.erase, paint.update.is_empty()));
+    let left = user.paints.get(hwnd).is_some_and(|paint| erase_left(Left { visible: user.windows.shown(hwnd), erase: paint.erase, empty: paint.update.is_empty() }));
     left.then_some(Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) }))
 }
 
@@ -350,8 +226,7 @@ impl Carry<User> for Flush {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, _: Keep<N>) -> Result<Carried<(), N>, End> {
         let reply = match self {
             Flush::Tree(windows) => seq::run(ctx, ctx.at().thread, windows.into_iter().map(Step::Paint).collect(), Done::Value(TRUE))?,
-            Flush::One(hwnd) => super::api::send(ctx, hwnd, WM_PAINT, Arg::Value(0), Arg::Value(0), UserThen::Painted { hwnd, sender: PaintSender::Update }.then())?,
-        };
+            Flush::One(hwnd) => super::api::send(ctx, hwnd, WM_PAINT, Arg::Value(0), Arg::Value(0), UserThen::Painted { hwnd, sender: PaintSender::Update }.then())?};
         Ok(Carried::Later(reply))
     }
 
@@ -431,21 +306,6 @@ pub(crate) fn ending<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Ending<'a> {
     Ending { windows: &user.windows, dcs: &user.dcs, thread, guest: sake::win::step::Guest::new(env, process) }
 }
 
-impl PaintDcs for Dcs {
-    fn held(&self, dc: u32, hwnd: Hwnd) -> Option<Held> {
-        let given = self.get(Hgdi(dc))?;
-        Some(match given.kind {
-            _ if given.hwnd != hwnd => Held::Other,
-            DcKind::Paint | DcKind::Get => Held::Temporary,
-            DcKind::Own | DcKind::Class(_) => Held::Kept,
-        })
-    }
-
-    fn released(&self, dc: u32, hwnd: Hwnd) -> bool {
-        Dcs::released(self, Hgdi(dc), hwnd)
-    }
-}
-
 impl Carry<User> for Finish {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
         match self {
@@ -469,22 +329,6 @@ impl Carry<User> for Finish {
 pub(crate) fn releasing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Releasing<'a> {
     let user = ctx.dll();
     Releasing { windows: &user.windows, dcs: &user.dcs }
-}
-
-impl ReleaseDcs for Dcs {
-    fn given(&self, dc: u32) -> Option<(Hwnd, Origin)> {
-        let given = self.get(Hgdi(dc))?;
-        Some((given.hwnd, match given.kind {
-            DcKind::Get => Origin::Get,
-            DcKind::Paint => Origin::Paint,
-            DcKind::Own => Origin::Own,
-            DcKind::Class(atom) => Origin::Class(atom),
-        }))
-    }
-
-    fn released(&self, dc: u32, hwnd: Hwnd) -> bool {
-        Dcs::released(self, Hgdi(dc), hwnd)
-    }
 }
 
 impl Carry<User> for Work {
@@ -541,11 +385,5 @@ pub(crate) fn update_view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> invalidate::Vie
 impl invalidate::Screens for crate::roles::Roles {
     fn is_screen(&self, hwnd: Hwnd) -> bool {
         *self.of(hwnd) == super::Role::Screen
-    }
-}
-
-impl sake_user32_core::unregister::SharedDcs for Dcs {
-    fn shares(&self, atom: u16) -> bool {
-        self.given.values().any(|dc| dc.kind == DcKind::Class(atom))
     }
 }

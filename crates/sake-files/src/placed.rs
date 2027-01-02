@@ -78,6 +78,11 @@ pub(crate) mod tests {
 
     pub(crate) const OWNER: Identity = Identity { user: 7, group: 8 };
 
+    /// 性質の中で、断られない操作の答えを取り出す。
+    pub(crate) fn succeeded<T>(answer: crate::Answer<T>) -> Result<T, TestCaseError> {
+        answer.map_err(|failure| TestCaseError::fail(format!("{failure:?}")))
+    }
+
     pub(crate) fn files() -> Files<InMemory> {
         let start = Start { process: Process(2), identity: OWNER, root: OWNER, mode: 0o755, mask: 0o022, descriptors: 8, now: Time { seconds: 0, nanos: 0 } };
         Files::new(Rules::LINUX, start, InMemory::new(1 << 20))

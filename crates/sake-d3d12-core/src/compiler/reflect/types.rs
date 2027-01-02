@@ -142,7 +142,7 @@ fn related(held: &Held, number: Option<usize>) -> u32 {
 ///
 /// # Errors
 /// 型のオブジェクトでないポインタ。
-pub fn get_sub_type(reflections: &mut Reflections, (this,): (ComObject,)) -> Result<Answer, Halt> {
+pub fn get_sub_type(reflections: &Reflections, (this,): (ComObject,)) -> Result<Answer, Halt> {
     let found = reflections.kind(this.0)?;
     Ok(Answer::new(found.map(|(held, _, found)| related(held, found.under)).absent(Absent::Omitted, this.0)))
 }
@@ -154,7 +154,7 @@ pub fn get_sub_type(reflections: &mut Reflections, (this,): (ComObject,)) -> Res
 ///
 /// # Errors
 /// 型のオブジェクトでないポインタ。
-pub fn get_base_class(reflections: &mut Reflections, (this,): (ComObject,)) -> Result<Answer, Halt> {
+pub fn get_base_class(reflections: &Reflections, (this,): (ComObject,)) -> Result<Answer, Halt> {
     let found = reflections.kind(this.0)?;
     Ok(Answer::new(found.map(|(held, _, found)| related(held, found.base)).absent(Absent::Omitted, this.0)))
 }
@@ -166,7 +166,7 @@ pub fn get_base_class(reflections: &mut Reflections, (this,): (ComObject,)) -> R
 ///
 /// # Errors
 /// 型のオブジェクトでないポインタ。
-pub fn get_num_interfaces(reflections: &mut Reflections, (this,): (ComObject,)) -> Result<Answer, Halt> {
+pub fn get_num_interfaces(reflections: &Reflections, (this,): (ComObject,)) -> Result<Answer, Halt> {
     let found = reflections.kind(this.0)?;
     Ok(Answer::new(found.map(|(_, _, found)| found.interface_count).absent(Absent::Omitted, 0)))
 }

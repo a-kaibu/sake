@@ -278,7 +278,6 @@ sake_core::cases! {
         ProfileReadFailed = "初期化ファイルの読み込みの失敗か取消",
         ProfileSectionNameUnmeasured = "空か ] を含む節の名前",
         ProfileSectionUnclosed = "] で終わらない節の行",
-        ProfileSectionsOfMissingFile = "無い初期化ファイルの節の一覧",
         ProfileSignWithoutDigits = "符号の後に数字の無い数",
         ProfileSignedHex = "符号の付いた 0x の数",
         ProfileTruncatedNonAscii = "932 で ASCII でない文字を含む初期化ファイルの答えを入れ物の大きさで切る",

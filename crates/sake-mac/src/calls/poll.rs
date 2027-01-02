@@ -137,7 +137,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     /// poll(2)。`at` から `count` 個の pollfd、`timeout` は待つミリ秒 (-1 は限りなし)。
     pub(super) fn poll(&mut self, at: u64, count: u64, timeout: i32) -> Answer {
-        let Some(limit) = poll::milliseconds(timeout) else { return Err(UNKNOWN) };
+        let Ok(limit) = poll::milliseconds(timeout) else { return Err(UNKNOWN) };
         if count > MOST {
             return Err(UNKNOWN);
         }

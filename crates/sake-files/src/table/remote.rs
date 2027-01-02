@@ -1,6 +1,7 @@
 //! 待ち受けと、外の相手とつなぐ側。
 
-use sake_net_core::inet::{Claim as PortClaim, Endpoint, Ports, Transport};
+use crate::terminal::Waking;
+use sake_net_core::inet::{Claim as PortClaim, Endpoint, Group, Ports, Transport};
 use sake_net_core::inet::attempts::{Attempt, Unreached};
 use sake_net_core::inet::datagrams::Datagram;
 use sake_net_core::inet::streams::{Arrived, Parting};
@@ -26,8 +27,8 @@ impl Table {
         }
         let end = self.fresh()?;
         // (受けた側は、待ち受ける側の設定を引き継ぐ)
-        let (reuse, keepalive, tcp) = self.internet.get(&server).map(|socket| (socket.reuse, socket.keepalive, socket.tcp)).absent(Absent::NotFound, (false, false, TcpOptions::default()));
-        self.internet.insert(end, Socket { reuse, keepalive, tcp, ..Socket::new(SocketKind::Stream) });
+        let (reuse, group, keepalive, tcp) = self.internet.get(&server).map(|socket| (socket.reuse, socket.group, socket.keepalive, socket.tcp)).absent(Absent::NotFound, (false, Group::Alone, false, TcpOptions::default()));
+        self.internet.insert(end, Socket { reuse, group, keepalive, tcp, ..Socket::new(SocketKind::Stream) });
         // (ループバックへの接続の送り元は 127.0.0.1)
         let local = Endpoint { address: [127, 0, 0, 1], port: self.ports.endpoint(client).port };
         self.linked.insert(client, Linked { local, remote: to });
@@ -35,12 +36,14 @@ impl Table {
         if let Some(&owner) = self.owners.get(&server) {
             self.owners.insert(end, owner);
         }
-        self.ports.adopt(end, PortClaim { transport: Transport::Stream, wanted: to, reuse });
+        self.ports.adopt(end, PortClaim { transport: Transport::Stream, wanted: to, reuse, group });
         self.streams.join(Ends { first: client, second: end });
         self.listeners.push(Arrival { server, end })?;
         // (つないだ側が先につながり、待ち受ける側の列には後で入る)
         self.stir(client, u32::MAX);
         self.stir(server, READABLE_NOW);
+        self.alert_socket(client, Waking::Output);
+        self.alert_socket(server, Waking::Input);
         self.touch();
         Ok(true)
     }
@@ -98,6 +101,7 @@ impl Table {
     pub(crate) fn datagram_arrived(&mut self, id: u64, datagram: Datagram) {
         self.datagrams.arrive(id, datagram);
         self.stir(id, READABLE_NOW);
+        self.alert_socket(id, Waking::Input);
         self.touch();
     }
 
@@ -105,6 +109,7 @@ impl Table {
     pub(crate) fn datagram_bounced(&mut self, id: u64, why: Unreached) {
         self.datagrams.bounce(id, why);
         self.stir(id, u32::MAX);
+        self.alert_socket(id, Waking::Error);
         self.touch();
     }
 
@@ -122,6 +127,7 @@ impl Table {
         self.attempts.set(client, Attempt::Connected);
         self.remote.push(end);
         self.stir(client, u32::MAX);
+        self.alert_socket(client, Waking::Output);
         self.touch();
         Ok(Some(end))
     }
@@ -131,6 +137,7 @@ impl Table {
         if matches!(self.attempts.of(client), Some(Attempt::Dialing { .. })) {
             self.attempts.set(client, Attempt::Failed { why, told: false });
             self.stir(client, u32::MAX);
+            self.alert_refused(client);
             self.touch();
         }
     }
@@ -143,10 +150,7 @@ impl Table {
             if !finished_before || matches!(arrived, Arrived::Reset) {
                 self.stir(peer, u32::MAX);
             }
-            match arrived {
-                Arrived::End => self.finish_arrived(peer),
-                Arrived::Reset => self.ports.forget_remnant(peer),
-            }
+            self.far_parted(peer, arrived, finished_before);
         }
         self.touch();
     }
@@ -155,6 +159,7 @@ impl Table {
     pub(crate) fn remote_abort(&mut self, end: u64) {
         self.remote.retain(|held| *held != end);
         self.stir_far(end, u32::MAX);
+        self.alert_far(end, Waking::Error);
         self.streams.abort(end);
         self.touch();
     }

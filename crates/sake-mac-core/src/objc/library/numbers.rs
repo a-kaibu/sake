@@ -1,11 +1,12 @@
 //! ホストの呼び出しの番号の順。
 
-use super::{Call, Named, Returns};
+use super::{Call, Named, Reflect, Returns};
+use crate::foundation::library::Added;
 use crate::appkit::library::Method;
 use crate::foundation::library::{Collection, Editing, Geometry, Info, Number, Preference, SetCall, Text, Value};
 
 /// 番号の順。
-pub(super) const CALLS: [Call; 67] = [
+pub(super) const CALLS: [Call; 69] = [
     Call::Send(Returns::Registers),
     Call::SendSuper(Returns::Registers),
     Call::Send(Returns::Memory),
@@ -40,6 +41,8 @@ pub(super) const CALLS: [Call; 67] = [
     Call::Text(Text::Hash),
     Call::SendNamed(Named::Hash),
     Call::SendNamed(Named::IsEqual),
+    Call::SendNamed(Named::CopyWithZone),
+    Call::SendNamed(Named::MutableCopyWithZone),
     Call::BlockField,
     Call::RetainCount,
     Call::Info(Info::Log),
@@ -77,5 +80,5 @@ pub(super) const CALLS: [Call; 67] = [
 
 /// 全ての呼び出し (番号の順): libobjc と Foundation の後に AppKit。
 pub(super) fn every() -> impl Iterator<Item = Call> {
-    CALLS.into_iter().chain(Number::every().map(Call::Number)).chain(SetCall::ALL.into_iter().map(Call::Set)).chain(Preference::every().map(Call::Preference)).chain(Editing::every().map(Call::Editing)).chain(Geometry::every().map(Call::Geometry)).chain(Method::ALL.into_iter().map(Call::App))
+    CALLS.into_iter().chain(Number::every().map(Call::Number)).chain(SetCall::ALL.into_iter().map(Call::Set)).chain(Preference::every().map(Call::Preference)).chain(Editing::every().map(Call::Editing)).chain(Geometry::every().map(Call::Geometry)).chain(Reflect::every().map(Call::Reflect)).chain(Added::every().map(Call::Added)).chain(Method::ALL.into_iter().map(Call::App))
 }

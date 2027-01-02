@@ -1,5 +1,6 @@
 //! `AF_INET` の伝文のソケット (UDP) の操作。受け口の規則は `sake_net_core::inet::datagrams` が持つ。
 
+use crate::terminal::Waking;
 use sake_net_core::inet::datagrams::{Datagram, LARGEST, Outgoing};
 use sake_net_core::inet::{ANY, Endpoint};
 use sake_net_core::local::Shut;
@@ -108,14 +109,22 @@ impl<S: Store> Files<S> {
         let mine = self.table.ports().endpoint(id);
         let from = if mine.address == ANY { Endpoint { address: LOOPBACK, ..mine } } else { mine };
         let holders = self.table.ports().datagram_holders(to.port);
-        match self.table.datagrams().receiver(&holders, to.address, from) {
+        let found = self.table.datagrams().receiver(&holders, to.address, from);
+        // (相手を決めた受け口が先。決めていなければ、組で分け合う)
+        let found = found.map(|first| match self.table.datagrams().peer(first) {
+            Some(_) => first,
+            None => self.table.ports().spread(first, from, |member| self.table.datagrams().peer(member).is_none()),
+        });
+        match found {
             Some(receiver) => {
                 self.table.datagrams_mut().deliver(receiver, Datagram { from, data: data.to_vec() });
                 self.table.stir(receiver, READABLE_NOW);
+                self.table.alert_socket(receiver, Waking::Input);
             }
             None if peer == Some(to) || self.table.reports(id) => {
                 self.table.datagrams_mut().refuse(id);
                 self.table.stir(id, u32::MAX);
+                self.table.alert_socket(id, Waking::Error);
             }
             None => {}
         }

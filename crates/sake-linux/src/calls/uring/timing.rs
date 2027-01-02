@@ -120,7 +120,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Operation::Timeout(request) => (request.address, request.absolute),
             Operation::LinkTimeout(request) => (request.address, request.absolute),
             Operation::TimeoutRemove { update: Some(update), .. } => (update.address, update.absolute),
-            Operation::Transfer { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::TimeoutRemove { update: None, .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => return Ok((verdict, None)),
+            Operation::Transfer { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) | Operation::TimeoutRemove { update: None, .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => return Ok((verdict, None)),
         };
         match self.ring_schedule(asked.0, asked.1) {
             Ok(schedule) => Ok((verdict, Some(schedule))),
@@ -138,7 +138,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let schedule = schedule.ok_or(crate::end::state("時間切れの時刻が無い"))?;
         let (absolute, deadline) = self.ring_host(schedule, request.clock).deadline(self.instants());
         let instance = self.rings.get_mut(number).ok_or(crate::end::state("輪が無い"))?;
-        instance.timers.arm(Timer { user_data: tag.user_data, clock: request.clock, absolute, deadline, remaining: (request.count > 0 && !request.repeating).then_some(request.count), repeat: request.repeating.then_some(Repeat { schedule, left: (request.count > 0).then_some(request.count) }), expiry_succeeds: request.expiry_succeeds, quiet: tag.quiet, chain: tag.chain });
+        instance.timers.arm(Timer { user_data: tag.user_data, clock: request.clock, absolute, deadline, remaining: (request.count > 0 && !request.repeating).then_some(request.count), repeat: request.repeating.then_some(Repeat { schedule, left: (request.count > 0).then_some(request.count) }), expiry_succeeds: request.expiry_succeeds, quiet: tag.quiet, chain: tag.chain, thread: self.number });
         Ok(())
     }
 

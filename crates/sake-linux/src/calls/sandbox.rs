@@ -3,6 +3,7 @@
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
+use sake_linux_core::capability;
 use sake_linux_core::seccomp::{Instruction, Program, Verdict, MOST_INSTRUCTIONS};
 use sake_linux_core::status::HugePages;
 use sake_linux_core::userns::places::Asker;
@@ -16,8 +17,6 @@ use crate::thread::NAME;
 
 /// prctl の PR_SET_PTRACER の番号。
 const PTRACER: u32 = 0x5961_6d61;
-/// 一番大きい権限の番号 (CAP_CHECKPOINT_RESTORE)。
-const LAST_CAPABILITY: u64 = 40;
 
 /// seccomp(2) の命令。
 const STRICT: u32 = 0;
@@ -53,6 +52,24 @@ pub enum Unsynchronized {
     Thread,
     /// ESRCH (SECCOMP_FILTER_FLAG_TSYNC_ESRCH)。
     Missing,
+}
+
+/// PR_CAP_AMBIENT の命令 `operation` を、権限 `capability` と余りの引数 `rest` で行う。
+///
+/// # 契約
+/// - 拒む: 余った引数、無い権限の番号、無い命令は EINVAL、周りの権限を立てる命令は EPERM (引き継ぐ権限が無い)
+/// - 後: 調べる命令と下ろす命令は 0 @test(runtime_calls_match_linux)
+fn ambient(operation: u64, capability: u64, rest: [u64; 2]) -> Result<u64, Failure> {
+    // (PR_CAP_AMBIENT_IS_SET・RAISE・LOWER・CLEAR_ALL)
+    let known = match operation {
+        1..=3 => capability <= capability::LAST,
+        4 => capability == 0,
+        _ => false,
+    };
+    if !known || rest != [0; 2] {
+        return Err(Errno::Invalid.into());
+    }
+    if operation == 2 { Err(Errno::NotPermitted.into()) } else { Ok(0) }
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
@@ -108,11 +125,25 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             },
             // PR_CAPBSET_READ。普通のプロセスの境界の集まりには全ての権限があり、無い番号は EINVAL (libcap が始めに調べる)。
             23 => {
-                if at > LAST_CAPABILITY {
+                if at > capability::LAST {
                     return Err(Errno::Invalid.into());
                 }
                 1
             }
+            // PR_GET_KEEPCAPS。
+            7 => u64::from(self.thread.keeps_capabilities),
+            // PR_SET_KEEPCAPS。0 と 1 だけを受ける。
+            8 => match at {
+                0 | 1 => {
+                    self.thread.keeps_capabilities = at == 1;
+                    0
+                }
+                _ => return Err(Errno::Invalid.into()),
+            },
+            // PR_GET_SECUREBITS。立てた旗は無い。
+            27 => 0,
+            // PR_CAP_AMBIENT。引き継ぐ権限の集まりは空なので、周りの権限は一つも立たない。
+            47 => ambient(at, third, [fourth, fifth])?,
             // PR_SET_NO_NEW_PRIVS。
             38 => {
                 if at != 1 || [third, fourth, fifth] != [0; 3] {

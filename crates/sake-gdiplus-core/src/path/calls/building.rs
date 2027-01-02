@@ -9,7 +9,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
 use super::State;
-use crate::objects::{answer, held_mut, whole};
+use crate::objects::{answer, held_mut};
 
 /// 道 `path` を `change` で変える。
 pub(super) fn edit(state: State<'_>, path: GpPath, change: impl FnOnce(&mut Path) -> Status) -> Result<Answer, Halt> {
@@ -28,10 +28,11 @@ pub(super) fn counted(path: GpPath, count: DataLength) -> Result<usize, Status> 
     Ok(count)
 }
 
-/// ゲストの点の並びを足す。
-fn listed(mut state: State<'_>, path: GpPath, (at, count): (Va, DataLength), real: fn(u32) -> Real, add: fn(&mut Path, &[Point]) -> Status) -> Result<Answer, Halt> {
+/// ゲストの点の並びを足す。数が負のときは、道が NULL でなければ `negative` を答える (REAL の版と整数の版で違う)。
+fn listed(mut state: State<'_>, path: GpPath, (at, count): (Va, DataLength), negative: Status, real: impl Fn(u32) -> Real, add: fn(&mut Path, &[Point]) -> Status) -> Result<Answer, Halt> {
     let count = match counted(path, count) {
         Ok(count) => count,
+        Err(Status::OutOfMemory) => return Ok(answer(negative)),
         Err(status) => return Ok(answer(status)),
     };
     let points = state.points((at, count), real)?;
@@ -84,7 +85,7 @@ pub fn add_path_line(state: State<'_>, (path, x1, y1, x2, y2): (GpPath, Real, Re
 /// # 契約
 /// - 後: 整数の二点の [`Path::add_lines`] @test(sake::guests gdippthb::the_default_host_matches_windows)
 pub fn add_path_line_i(state: State<'_>, (path, x1, y1, x2, y2): (GpPath, Coord, Coord, Coord, Coord)) -> Result<Answer, Halt> {
-    let [x1, y1, x2, y2] = [x1.0, y1.0, x2.0, y2.0].map(Real::from_int);
+    let [x1, y1, x2, y2] = [x1.0, y1.0, x2.0, y2.0].map(|value| state.arithmetic.whole(value));
     add_path_line(state, (path, x1, y1, x2, y2))
 }
 
@@ -101,38 +102,40 @@ pub fn add_path_bezier(state: State<'_>, (path, x1, y1, x2, y2, x3, y3, x4, y4):
 /// # 契約
 /// - 後: 整数の四点の [`Path::add_beziers`] @test(sake::guests gdippthb::the_default_host_matches_windows)
 pub fn add_path_bezier_i(state: State<'_>, (path, x1, y1, x2, y2, x3, y3, x4, y4): (GpPath, Coord, Coord, Coord, Coord, Coord, Coord, Coord, Coord)) -> Result<Answer, Halt> {
-    let [x1, y1, x2, y2, x3, y3, x4, y4] = [x1.0, y1.0, x2.0, y2.0, x3.0, y3.0, x4.0, y4.0].map(Real::from_int);
+    let [x1, y1, x2, y2, x3, y3, x4, y4] = [x1.0, y1.0, x2.0, y2.0, x3.0, y3.0, x4.0, y4.0].map(|value| state.arithmetic.whole(value));
     add_path_bezier(state, (path, x1, y1, x2, y2, x3, y3, x4, y4))
 }
 
 /// `GdipAddPathLine2(道, 点, 数)`。
 ///
 /// # 契約
-/// - 後: 道が NULL か数が 0 なら InvalidParameter、数が負なら OutOfMemory、他は [`Path::add_lines`] @test(sake::guests gdippthb::the_default_host_matches_windows)
+/// - 後: 道が NULL か数が 0 以下なら InvalidParameter、他は [`Path::add_lines`] @test(sake::guests gdippthb::the_default_host_matches_windows)
 pub fn add_path_line2(state: State<'_>, (path, at, count): (GpPath, Va, DataLength)) -> Result<Answer, Halt> {
-    listed(state, path, (at, count), Real::from_bits, Path::add_lines)
+    listed(state, path, (at, count), Status::InvalidParameter, Real::from_bits, Path::add_lines)
 }
 
 /// `GdipAddPathLine2I`。[`add_path_line2`] の整数の版。
 ///
 /// # 契約
-/// - 後: 整数の点の [`add_path_line2`] @test(sake::guests gdippthb::the_default_host_matches_windows)
+/// - 後: 数が負なら OutOfMemory、他は整数の点の [`add_path_line2`] @test(sake::guests gdippthb::the_default_host_matches_windows)
 pub fn add_path_line2_i(state: State<'_>, (path, at, count): (GpPath, Va, DataLength)) -> Result<Answer, Halt> {
-    listed(state, path, (at, count), whole, Path::add_lines)
+    let arithmetic = state.arithmetic;
+    listed(state, path, (at, count), Status::OutOfMemory, |value| arithmetic.whole(value.cast_signed()), Path::add_lines)
 }
 
 /// `GdipAddPathBeziers(道, 点, 数)`。
 ///
 /// # 契約
-/// - 後: 道が NULL か数が 0 なら InvalidParameter、数が負なら OutOfMemory、他は [`Path::add_beziers`] @test(sake::guests gdippthb::the_default_host_matches_windows)
+/// - 後: 道が NULL か数が 0 以下なら InvalidParameter、他は [`Path::add_beziers`] @test(sake::guests gdippthb::the_default_host_matches_windows)
 pub fn add_path_beziers(state: State<'_>, (path, at, count): (GpPath, Va, DataLength)) -> Result<Answer, Halt> {
-    listed(state, path, (at, count), Real::from_bits, Path::add_beziers)
+    listed(state, path, (at, count), Status::InvalidParameter, Real::from_bits, Path::add_beziers)
 }
 
 /// `GdipAddPathBeziersI`。[`add_path_beziers`] の整数の版。
 ///
 /// # 契約
-/// - 後: 整数の点の [`add_path_beziers`] @test(sake::guests gdippthb::the_default_host_matches_windows)
+/// - 後: 数が負なら OutOfMemory、他は整数の点の [`add_path_beziers`] @test(sake::guests gdippthb::the_default_host_matches_windows)
 pub fn add_path_beziers_i(state: State<'_>, (path, at, count): (GpPath, Va, DataLength)) -> Result<Answer, Halt> {
-    listed(state, path, (at, count), whole, Path::add_beziers)
+    let arithmetic = state.arithmetic;
+    listed(state, path, (at, count), Status::OutOfMemory, |value| arithmetic.whole(value.cast_signed()), Path::add_beziers)
 }

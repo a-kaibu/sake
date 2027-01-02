@@ -103,7 +103,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if self.disk.files.partnered(fd).map_err(failure)? {
             Ok(shown(fd))
         } else {
-            Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: 0, until: None, input: false, opened: Some(fd), queued: 0 }))
+            Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: 0, until: None, input: false, opened: Some(fd), queued: 0, reading: None }))
         }
     }
 

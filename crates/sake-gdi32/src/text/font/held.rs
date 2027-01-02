@@ -30,8 +30,8 @@ impl Gdi {
         let mut made = wide_font(logfont, DESIGN_STAMP, page).ok()?;
         made.bound = super::bind(self, &made, page);
         let font = self.insert(Object::Font(Box::new(made), Life::Live))?;
-        let surface = Surface::Bitmap(self.default_bitmap());
-        let mut state = self.new_dc(surface, None);
+        let surface = Surface::Bitmap(Gdi::default_bitmap());
+        let mut state = Gdi::new_dc(surface, None);
         state.state_mut().font = state.state().font.chosen(font);
         let Some(dc) = self.insert(Object::Dc(state)) else {
             self.remove(font);

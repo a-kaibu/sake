@@ -100,7 +100,7 @@ impl<S: crate::store::Store> Files<S> {
                     self.unlink(path)?;
                     return Err(Refusal::Invalid.into());
                 }
-                let node = self.existing(path, Links::Keep)?;
+                let node = self.existing(path, Links::Keep)?.node;
                 self.tree.hold(node);
                 let mut shown = name.to_vec();
                 shown.push(0);
@@ -134,7 +134,7 @@ impl<S: crate::store::Store> Files<S> {
         }
         let found = match name {
             SocketName::File(name) => {
-                let node = self.existing(Path::here(name), Links::Follow)?;
+                let node = self.existing(Path::here(name), Links::Follow)?.node;
                 self.tree.permit(node, self.own, crate::tree::WRITE)?;
                 self.table.at(node)
             }
@@ -204,6 +204,7 @@ impl<S: crate::store::Store> Files<S> {
         self.table.mail_mut().send(Route { from: id, to }, data)?;
         if let Some(receiver) = to.or_else(|| self.table.mail().peer(id)) {
             self.table.stir(receiver, READABLE_NOW);
+            self.table.alert_socket(receiver, crate::terminal::Waking::Input);
         }
         Ok(())
     }
@@ -287,6 +288,7 @@ impl<S: crate::store::Store> Files<S> {
         } else if self.table.pairs().holds(id) {
             self.table.pairs_mut().shutdown(id, shut)?;
             self.table.stir_peer(id, u32::MAX);
+            self.table.alert_shutdown(id, shut);
         } else {
             let socket = self.table.socket_mut(id)?;
             socket.shut = socket.shut.and(shut);

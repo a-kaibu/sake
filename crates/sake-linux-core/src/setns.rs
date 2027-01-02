@@ -61,10 +61,12 @@ pub struct Entry {
 /// `kind` の名前空間に入ってよいか。`alone` はプロセスにスレッドが他に無い。
 ///
 /// # 契約
-/// - 拒む: 時刻の名前空間はスレッドが他にあれば EUSERS、二つの権限のどちらかが無ければ EPERM
+/// - 拒む: 時刻の名前空間はスレッドが他にあれば EUSERS、繋いだ所の名前空間は EINVAL、二つの権限のどちらかが無ければ EPERM
 pub fn owned(kind: Kind, alone: bool, entry: Entry) -> Result<(), Errno> {
     if kind == Kind::Time && !alone {
         Err(Errno::TooManyUsers)
+    } else if kind == Kind::Mount && !alone {
+        Err(Errno::Invalid)
     } else if !(entry.over_target && entry.over_own) {
         Err(Errno::NotPermitted)
     } else {

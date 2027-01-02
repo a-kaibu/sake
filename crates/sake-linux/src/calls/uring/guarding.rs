@@ -68,6 +68,7 @@ impl Instance {
     /// `user_data` の値の、待っている要求か時間切れを一つ取り消し、その答えを返す。
     fn cancel_watched<S: Store>(&mut self, disk: &mut Disk<S>, number: u64, user_data: u64) -> Result<Option<Completion>, End> {
         let Some(poll) = self.polls.take(|poll| poll.user_data == user_data) else { return Ok(self.timers.cancel(Some(user_data))) };
+        self.woken.push(poll.thread);
         let (answer, held) = dropped(disk, number, &poll);
         if let Some(description) = held {
             disk.files.unhold(description).map_err(crate::run::broken)?;

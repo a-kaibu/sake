@@ -105,7 +105,7 @@ impl<M: Machine> Processes<M> {
                 }
             }
             if !moved {
-                let alarm = ringing(host, &disk.files);
+                let alarm = ringing(host, &disk.files).into_iter().chain(self.rings.alarm(crate::calls::instants(host.now().nanos(), host.wall()))).min();
                 // (ホストの相手がいれば、呼ぶ側が答えるまで進めないことがある)
                 // (外との接続は、時刻を待つ呼び出しがあっても、呼ぶ側が内容を運ばないと進まない)
                 if options.yields && (self.starved(input, alarm)? || (disk.files.hosting() && self.answerable(alarm)) || (disk.files.networking() && self.tasks.blocked())) {
@@ -210,6 +210,7 @@ impl<M: Machine> Processes<M> {
         disk.cgroups.renumber(threads);
         self.pids.renumber(threads);
         disk.settle_cgroup(number).map_err(broken)?;
+        disk.settle_pid(number, &self.pids).map_err(broken)?;
         // (`execve` したスレッドは、子の時刻の名前空間に移る)
         disk.times.execute(number);
         disk.settle_time(number).map_err(broken)?;

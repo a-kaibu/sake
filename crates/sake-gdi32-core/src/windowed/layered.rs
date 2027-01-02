@@ -110,7 +110,8 @@ pub fn overlap(first: &[Rect<i32>], second: &[Rect<i32>]) -> Vec<Rect<i32>> {
 pub(super) struct Layers(BTreeMap<Hwnd, Option<Blend>>);
 
 /// 画面に出す形。
-pub(super) enum Seen {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Seen {
     /// 重ねるウィンドウでない。
     Plain,
     /// 指定の前なので出さない。
@@ -150,10 +151,10 @@ impl WindowSurfaces {
         self.redraw_same(hwnd);
     }
 
-    /// 重ねるウィンドウ `hwnd` の指定。重ねるウィンドウでなければ `None`、指定の前なら中が `None`。
+    /// ウィンドウ `hwnd` を画面に出す形。
     #[must_use]
-    pub fn layering(&self, hwnd: Hwnd) -> Option<Option<Blend>> {
-        self.layers.0.get(&hwnd).copied()
+    pub fn layering(&self, hwnd: Hwnd) -> Seen {
+        self.layers.seen(hwnd)
     }
 
     /// 重ねるウィンドウ `hwnd` の指定に `asked` を渡し、描いてある画素をもう一度見せる印を付ける。

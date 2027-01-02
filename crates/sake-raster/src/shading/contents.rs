@@ -4,6 +4,7 @@
 //! 誰かがバイトを読むときに初めて塗る。命令が標本する資源も、その時の中身の写し (分け持つだけ) を持つので、後で変わらない。
 //! 描く先の全てを塗り替える命令は前の中身を手放すので、見えなくなった画面は塗らずに消える。
 
+use smallvec::SmallVec;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use std::rc::Rc;
@@ -24,6 +25,12 @@ pub struct Contents {
     ready: Rc<Vec<u8>>,
 }
 
+/// 描く先の中身の列。たいていは色と深さの二つ。
+pub type Targets = SmallVec<[Contents; 2]>;
+
+/// 描く先ごとの塗ったバイト。
+type Planes = SmallVec<[Rc<Vec<u8>>; 2]>;
+
 /// 塗る前の描く先。
 #[derive(Clone, Debug, Save)]
 enum Under {
@@ -39,16 +46,16 @@ struct Pass {
     /// 続けて要る、塗っていない列の数。
     depth: usize,
     /// 塗る前の描く先。
-    under: Vec<Under>,
+    under: SmallVec<[Under; 2]>,
     /// 塗る命令。
-    actions: Vec<Action>,
+    actions: SmallVec<[Action; 4]>,
 }
 
 /// 一度の読み出しで塗った列。二つ以上の命令が標本する列も、一度しか塗らない。
 #[derive(Debug, Default)]
 pub(super) struct Painter {
     /// 塗った列と、描く先ごとのバイト。
-    done: Vec<(Rc<Pass>, Vec<Rc<Vec<u8>>>)>,
+    done: SmallVec<[(Rc<Pass>, Planes); 2]>,
 }
 
 impl Contents {
@@ -113,7 +120,7 @@ impl Contents {
     /// # 契約
     /// - 後: 読むと、前の中身に `action` を塗ったバイト。塗り替える描く先の前の中身は手放す @test(passes_paint_only_what_is_read) @test(long_chains_are_painted)
     #[must_use]
-    pub fn painted(targets: Vec<Contents>, covers: &[bool], action: Action) -> Vec<Contents> {
+    pub fn painted(targets: Targets, covers: &[bool], action: Action) -> Targets {
         let count = targets.len();
         let pass = match if covers.contains(&false) { Pass::extended(targets, action) } else { Err((targets, action)) } {
             Ok(pass) => pass,
@@ -121,7 +128,7 @@ impl Contents {
         };
         let deep = pass.depth > DEEPEST;
         let pass = Rc::new(pass);
-        let mut made = Vec::new();
+        let mut made = Targets::new();
         for at in 0..count {
             made.push(Contents { pending: Some((Rc::clone(&pass), at)), ready: Rc::default() });
         }
@@ -153,9 +160,9 @@ impl Pass {
     ///
     /// # 契約
     /// - 後: `covers` の描く先は前の中身を持たない。深さは要る列の一つ上 @test(passes_paint_only_what_is_read) @test(long_chains_are_painted)
-    fn new(targets: Vec<Contents>, covers: &[bool], action: Action) -> Self {
+    fn new(targets: Targets, covers: &[bool], action: Action) -> Self {
         let mut depth = action.depth();
-        let mut under = Vec::new();
+        let mut under = SmallVec::new();
         for (target, covers) in targets.into_iter().zip(covers) {
             if *covers {
                 under.push(Under::Gone(target.size()));
@@ -164,7 +171,7 @@ impl Pass {
                 under.push(Under::Old(target));
             }
         }
-        Pass { depth: depth.saturating_add(1), under, actions: vec![action] }
+        Pass { depth: depth.saturating_add(1), under, actions: smallvec::smallvec![action] }
     }
 
     /// 描く先 `targets` がちょうど一つの列の全ての描く先で、他に写しが無ければ、その列に命令 `action` を足した列。
@@ -172,7 +179,7 @@ impl Pass {
     /// # 契約
     /// - 拒む: 描く先が一つの列の全てでないか、写しがあるか、命令が列より深いか、列が長ければ、渡した物を返す
     /// - 後: 足した列は前の中身と命令を受け継ぐ @test(passes_paint_only_what_is_read)
-    fn extended(mut targets: Vec<Contents>, action: Action) -> Result<Self, (Vec<Contents>, Action)> {
+    fn extended(mut targets: Targets, action: Action) -> Result<Self, (Targets, Action)> {
         let Some((pass, _)) = targets.first().and_then(|target| target.pending.clone()) else { return Err((targets, action)) };
         let mut own = targets.len() == pass.under.len();
         for (at, target) in targets.iter().enumerate() {
@@ -201,7 +208,7 @@ impl Painter {
                 return planes.get(*at).map_or_default(Rc::clone);
             }
         }
-        let mut planes = Vec::new();
+        let mut planes: SmallVec<[Vec<u8>; 2]> = SmallVec::new();
         for under in &pass.under {
             planes.push(match under {
                 Under::Gone(size) => vec![0; *size],
@@ -211,7 +218,7 @@ impl Painter {
         for action in &pass.actions {
             action.paint(self, &mut planes);
         }
-        let planes: Vec<Rc<Vec<u8>>> = planes.into_iter().map(Rc::new).collect();
+        let planes: Planes = planes.into_iter().map(Rc::new).collect();
         let made = planes.get(*at).map_or_default(Rc::clone);
         self.done.push((Rc::clone(pass), planes));
         made

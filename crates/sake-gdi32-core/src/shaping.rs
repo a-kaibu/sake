@@ -113,7 +113,7 @@ pub fn kerns(fonts: &dyn Lettering, logical: &Font, glyphs: &[u16]) -> Result<Ve
 }
 
 /// DrawText が字の組を詰める書体の家族 (guest/facepick.golden)。
-const KERNED: [&str; 6] = ["Segoe UI", "Verdana", "Segoe UI Light", "Segoe UI Semilight", "Segoe UI Semibold", "Segoe UI Black"];
+const KERNED: [&str; 7] = ["Segoe UI", "Verdana", "Times New Roman", "Segoe UI Light", "Segoe UI Semilight", "Segoe UI Semibold", "Segoe UI Black"];
 
 /// DC `dc` の書体で、DrawText が文字の並び `letters` の字ごとの送り幅へ足す詰め幅 (画素)。字と同じ数。
 ///

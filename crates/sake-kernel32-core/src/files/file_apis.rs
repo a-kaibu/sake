@@ -17,7 +17,7 @@ mod tests;
 ///
 /// # Errors
 /// 止まらない。
-pub const fn are_file_apis_ansi(kind: &mut NameKind, (): ()) -> Result<Answer, Halt> {
+pub const fn are_file_apis_ansi(kind: &NameKind, (): ()) -> Result<Answer, Halt> {
     Ok(Answer::new(kind.answer()))
 }
 

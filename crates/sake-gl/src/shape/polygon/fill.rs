@@ -3,6 +3,7 @@
 use crate::shape::grid::{Spot, Sub};
 use crate::state::unit_coords;
 use super::*;
+use crate::shape::corner::Corners;
 
 impl Painter<'_> {
     /// 一つの奥行き `depth` の多角形の、ずれを足した奥行き。
@@ -173,7 +174,7 @@ impl Painter<'_> {
             return;
         }
         let (scales, thick) = (self.scales(), self.groups.line.width != 1.0 || self.has(Cap::LineSmooth));
-        let seen = cut(&if thick { scaled(corners, scales) } else { corners.to_vec() });
+        let seen = cut(&if thick { scaled(corners, scales) } else { Corners::from_slice(corners) });
         let lifts = self.lifts(&seen.corners, Cap::PolygonOffsetLine);
         let looped = thick && !seen.changed && seen.corners.iter().all(|corner| corner.edge);
         let edges = if looped { corners } else { &seen.corners };

@@ -1,5 +1,6 @@
 //! 解読した一つの命令の形と、その大きさの上限。
 
+use sake_isa::Sign;
 use crate::alu::{Cond, Shift};
 use crate::state::{Reg, RegRef, Width};
 use crate::inst::mmx;
@@ -48,7 +49,7 @@ pub enum Op {
     /// 狭い値を広げて代入する。
     MovExtend {
         /// 符号拡張か (そうでなければ 0 拡張)。
-        signed: bool,
+        sign: Sign,
         /// 宛先の幅。
         width: Width,
         /// 値の幅。

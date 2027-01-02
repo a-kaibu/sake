@@ -1,5 +1,6 @@
 //! 値を計算する命令 (レジスタとフラグだけを読み書きする)。
 
+use sake_isa::Sign;
 use super::{AddSub, Cond, CrcPoly, FieldFill, Logic, MemSize, MoveWide, Operand, SetFlags, Shift};
 use crate::state::{Gpr, Nzcv, Size};
 
@@ -158,7 +159,7 @@ pub enum Data {
     /// 割り算。
     Divide {
         /// 符号つきか。
-        signed: bool,
+        sign: Sign,
         /// 幅。
         size: Size,
         /// 書き込み先。
@@ -212,7 +213,7 @@ pub enum Data {
         /// 足すか引くか。
         op: AddSub,
         /// 因数を符号つきで広げるか。
-        signed: bool,
+        sign: Sign,
         /// 書き込み先 (X)。
         rd: Gpr,
         /// 因数 (W)。
@@ -225,7 +226,7 @@ pub enum Data {
     /// 64 ビットの積の上位 (SMULH・UMULH)。
     MultiplyHigh {
         /// 符号つきか。
-        signed: bool,
+        sign: Sign,
         /// 書き込み先 (X)。
         rd: Gpr,
         /// 因数 (X)。

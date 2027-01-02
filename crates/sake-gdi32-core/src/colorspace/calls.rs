@@ -44,6 +44,9 @@ pub trait Spaces {
     /// DC の選んでいる色空間。DC でなければ `None`。
     fn chosen(&self, dc: Hgdi) -> Option<Hgdi>;
 
+    /// `handle` がプロファイルのパスを持つ DC (画面・窓・メモリ・拡張メタファイル) なら真。
+    fn has_profile(&self, handle: Hgdi) -> bool;
+
     /// DC の色空間を替えて前のものを返す。DC でなければ `None`。
     fn swap(&mut self, selection: Selection) -> Option<Hgdi>;
 

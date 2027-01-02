@@ -21,8 +21,10 @@ pub(super) fn prepared(chosen: &Choice<Picked>) -> Result<Option<PathBuf>, Strin
     let dir = if let Some(dir) = std::env::var_os("SAKE_TEST_WASM_DIR").filter(|value| !value.is_empty()) {
         PathBuf::from(dir)
     } else {
-        run(&mut cargo(&["build", "-p", NODE, "--target", "wasm32-unknown-unknown", "--release", "--locked"]))?;
-        PathBuf::from("target/wasm32-unknown-unknown/release")
+        // CI は、main の残した wasm の途中結果のある置き場に作る (.github/actions/restore の `node`)。手元は試験と同じ target。
+        let target = std::env::var("SAKE_NODE_TARGET_DIR").ok().filter(|value| !value.is_empty()).unwrap_or_else(|| "target".to_owned());
+        run(&mut cargo(&["build", "-p", NODE, "--target", "wasm32-unknown-unknown", "--release", "--locked", "--target-dir", &target]))?;
+        PathBuf::from(target).join("wasm32-unknown-unknown/release")
     };
     let path = dir.join("sake_node.wasm");
     path.canonicalize().map(Some).map_err(|error| format!("{}: {error}", path.display()))

@@ -3,7 +3,14 @@
 use crate::tree::Origin;
 use crate::name::Name;
 use crate::tree::{Collected, NodeId, Tree};
+use crate::tree::mounts::Spot;
 use crate::{Answer, Failure, Reading, Refusal};
+
+/// 名前と、それが根の下にあるか。
+pub(crate) struct Way {
+    pub(crate) path: Vec<u8>,
+    pub(crate) inside: bool,
+}
 
 impl Tree {
     /// `parent` の中の名前を外し、使われなくなれば放す。
@@ -26,6 +33,7 @@ impl Tree {
             self.altered(id)?;
         }
         self.written(parent)?;
+        self.uncover(id)?;
         if self.is_directory(id)? {
             self.count_out(parent)?;
             self.directory_mut(id)?.lost = Some(name.clone());
@@ -67,7 +75,7 @@ impl Tree {
         let mut moved = 0_usize;
         for program in self.programs.values_mut().chain(self.openings.values_mut()) {
             if program.is(from.0, from.1) {
-                (program.parent, program.name) = (to.0, to.1.clone());
+                (program.parent.node, program.name) = (to.0, to.1.clone());
                 moved = moved.saturating_add(1);
             }
         }
@@ -89,26 +97,52 @@ impl Tree {
         Ok(())
     }
 
-    /// `..` の指すディレクトリ。
-    pub(crate) fn parent(&self, id: NodeId) -> Answer<NodeId> {
-        Ok(self.own_directory(id)?.parent)
+    /// 今の名前空間で `..` の指すディレクトリ。
+    pub(crate) fn parent(&self, at: Spot) -> Answer<Spot> {
+        self.parent_in(self.mounts.space_of(self.process), at)
     }
 
-    /// 根からディレクトリ `id` までの名前。大文字と小文字を区別しない所でも、書かれた綴り。
-    pub(crate) fn path(&self, id: NodeId) -> Answer<Vec<u8>> {
-        self.way(id, false)
+    /// 名前空間 `space` で `..` の指すディレクトリ。繋いだ所の根の上は、繋いだ先の上。外した所の根の上は、その根。
+    pub(crate) fn parent_in(&self, space: u32, from: Spot) -> Answer<Spot> {
+        let mut at = from;
+        while let Some(point) = self.mounts.covered(at) {
+            at = point;
+        }
+        if self.mounts.is_root(at) {
+            return Ok(at);
+        }
+        Ok(self.mounts.cross(space, at.at(self.own_directory(at.node)?.parent)))
     }
 
-    /// 根からディレクトリ `id` までの名前。`lost` なら、消されたディレクトリは消したときの名前で示す。
-    pub(super) fn way(&self, id: NodeId, lost: bool) -> Answer<Vec<u8>> {
-        let (mut at, mut names) = (id, Vec::new());
+    /// 根からディレクトリ `at` までの名前。大文字と小文字を区別しない所でも、書かれた綴り。
+    pub(crate) fn path(&self, at: Spot) -> Answer<Vec<u8>> {
+        self.way(at, false)
+    }
+
+    /// 根からディレクトリ `at` までの名前。`lost` なら、消されたディレクトリは消したときの名前で示す。
+    pub(super) fn way(&self, at: Spot, lost: bool) -> Answer<Vec<u8>> {
+        let names = self.way_in(self.root(), at, lost)?;
+        Ok(names.path)
+    }
+
+    /// 根が `root` のプロセスから見た `from` の名前。
+    pub(crate) fn way_in(&self, root: Spot, from: Spot, lost: bool) -> Answer<Way> {
+        let (mut at, mut names) = (from, Vec::new());
         // (根の下なら根からの名前、外なら本当の根からの名前)
-        let root = self.root();
-        while at != root && at != Tree::ROOT {
-            let parent = self.parent(at)?;
-            let name = self.directory(parent)?.name_of(at).or(self.directory(at)?.lost.as_ref().filter(|_| lost));
+        while at != root && at != Spot::ROOT {
+            // (繋いだ所の根は、繋いだ先の名前で呼ぶ)
+            if let Some(point) = self.mounts.covered(at) {
+                at = point;
+                continue;
+            }
+            // (外した所の根より上の名前は無い)
+            if self.mounts.is_root(at) {
+                break;
+            }
+            let parent = self.own_directory(at.node)?.parent;
+            let name = self.directory(parent)?.name_of(at.node).or(self.directory(at.node)?.lost.as_ref().filter(|_| lost));
             names.push(name.ok_or(Failure::Refused(Refusal::NoEntry))?);
-            at = parent;
+            at = at.at(parent);
         }
         let mut path = Vec::new();
         for name in names.iter().rev() {
@@ -118,14 +152,27 @@ impl Tree {
         if path.is_empty() {
             path.push(b'/');
         }
-        Ok(path)
+        Ok(Way { path, inside: at == root })
     }
 
-    /// ディレクトリ `id` が、`top` かその下にあるか。
-    pub(crate) fn within(&self, id: NodeId, top: NodeId) -> Answer<bool> {
-        let mut at = id;
+    /// ディレクトリ `at` が、`top` かその下にあるか。
+    pub(crate) fn within(&self, from: Spot, top: Spot) -> Answer<bool> {
+        let mut at = from;
         while at != top {
             let parent = self.parent(at)?;
+            if parent == at {
+                return Ok(false);
+            }
+            at = parent;
+        }
+        Ok(true)
+    }
+
+    /// ディレクトリ `id` が、繋ぎによらず木の上で `top` かその下にあるか (付け替えの輪の判断)。
+    pub(crate) fn descends(&self, id: NodeId, top: NodeId) -> Answer<bool> {
+        let mut at = id;
+        while at != top {
+            let parent = self.own_directory(at)?.parent;
             if parent == at {
                 return Ok(false);
             }
@@ -138,7 +185,7 @@ impl Tree {
     pub(crate) fn on_proc(&self, id: NodeId) -> Answer<bool> {
         Ok(match self.node(id)?.origin {
             Origin::Processes | Origin::Settings | Origin::Descriptors(_) | Origin::Details(_) | Origin::NamespaceLinks | Origin::Namespaces | Origin::Threads | Origin::Thread => true,
-            Origin::User | Origin::Shared | Origin::Devices | Origin::System => false,
+            Origin::User | Origin::Shared | Origin::Devices | Origin::System | Origin::Temporary(_) => false,
         })
     }
 }

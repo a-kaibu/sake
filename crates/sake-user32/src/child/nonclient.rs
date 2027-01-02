@@ -6,6 +6,8 @@ pub(crate) use sake_user32_core::childframe::captioned_child;
 use sake_user32_core::childframe::{self, Painter, insets};
 pub(crate) use sake_user32_core::childframe::frame_style;
 
+use sake_user32_core::bar::edged_fills;
+use sake_user32_core::control::style::WS_EX_CLIENTEDGE;
 use sake_user32_core::order::remeasure_flags;
 use crate::api::{WM_GETMINMAXINFO, WM_NCCALCSIZE};
 
@@ -126,6 +128,13 @@ fn paint_frame(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Re
         let mut ops = Vec::new();
         crate::control::look::sunken(&mut ops, whole);
         ops
+    } else if window.ex_style == WS_EX_CLIENTEDGE && barred_list(ctx.dll(), hwnd, window) {
+        let mut ops = Vec::new();
+        let inside = crate::control::look::sunken(&mut ops, whole);
+        let inks = Inks { frame: rgb(Color::WindowFrame), window: rgb(Color::Window) };
+        let fills = edged_fills(window.style, ctx.dll().scrolls.of(hwnd).memory, inside, inks).ok_or(unsupported(api, User32Case::UnmeasuredStyleFrame))?;
+        ops.extend(fills.into_iter().map(|(area, color)| Op::Fill(area, color)));
+        ops
     } else {
         let inks = Inks { frame: rgb(Color::WindowFrame), window: rgb(Color::Window) };
         let fills = child_fills(window.style, ctx.dll().scrolls.of(hwnd).memory, whole, inks).ok_or(unsupported(api, User32Case::UnmeasuredStyleFrame))?;
@@ -143,7 +152,12 @@ fn paint_frame(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Re
 /// # 契約
 /// - 後: どちらかがあれば真 @test(sake::guests childframe::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows)
 pub(crate) fn paints(user: &User, hwnd: u32) -> bool {
-    user.window(hwnd).is_some_and(|window| window.visible() && crate::menu::init::has_row(user, Hwnd(hwnd)) || childframe::framed_itself(window, painter(user.roles.of(Hwnd(hwnd)))) || edged_field(window, user.roles.of(Hwnd(hwnd))))
+    user.window(hwnd).is_some_and(|window| window.visible() && crate::menu::init::has_row(user, Hwnd(hwnd)) || childframe::framed_itself(window, painter(user.roles.of(Hwnd(hwnd)))) || barred_list(user, Hwnd(hwnd), window) || edged_field(window, user.roles.of(Hwnd(hwnd))))
+}
+
+/// 見えるスクロールバーのある SysListView32 の子か。一覧の WM_NCPAINT の既定の処理はバーを描く (guest/listscroll.golden)。
+fn barred_list(user: &User, hwnd: Hwnd, window: &Window) -> bool {
+    matches!(user.inherited.get(&hwnd), Some(crate::inherited::Inherited::List(_))) && childframe::barred_window(window)
 }
 
 /// [`paints`] の窓の WM_NCPAINT の既定の処理: 子は自分の縁と棒、ほかはメニューの行。
@@ -152,7 +166,7 @@ pub(crate) fn paints(user: &User, hwnd: u32) -> bool {
 /// - 拒む: [`paint_frame`] と [`crate::defproc::nc_paint_menu`] の拒むもの
 /// - 後: 描いて 0 @test(sake::guests childframe::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows)
 pub(crate) fn paint(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, region: u32) -> Result<Reply, End> {
-    let frames = |window| childframe::framed_itself(window, painter(ctx.dll().roles.of(hwnd))) || edged_field(window, ctx.dll().roles.of(hwnd));
+    let frames = |window| childframe::framed_itself(window, painter(ctx.dll().roles.of(hwnd))) || barred_list(ctx.dll(), hwnd, window) || edged_field(window, ctx.dll().roles.of(hwnd));
     if ctx.dll().window(hwnd.0).is_some_and(frames) { paint_frame(ctx, api, hwnd) } else { crate::defproc::nc_paint_menu(ctx, api, hwnd, region) }
 }
 

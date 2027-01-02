@@ -21,7 +21,7 @@ use sake::win::Reply;
 use super::defproc::WM_ERASEBKGND;
 use super::input::api::{OTHER_APP_WINDOW, own_window};
 use super::input::{SWP_ZORDER, WM_ACTIVATE, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
-use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
+use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos, Expect};
 use super::Hwnd;
 
 /// WM_NCPAINT。
@@ -132,7 +132,7 @@ pub(super) fn paint_steps(user: &User, hwnd: Hwnd) -> Vec<Step> {
 /// - 後: WM_NCACTIVATE (0。0 の答えは扱わない) と WM_ACTIVATE (0) @test(sake::guests wizshow::the_default_host_matches_windows)
 #[flux_rs::spec(fn(Hwnd, Hwnd) -> [Step; 2])]
 pub(super) const fn yield_steps(from: Hwnd, to: Hwnd) -> [Step; 2] {
-    let send = Send { hwnd: from, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(to.0), check: Check::ZeroUnsupported };
+    let send = Send { hwnd: from, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(to.0), check: Check::Expect(Expect::Activation) };
     [Step::Send(send), Step::Send(Send::values(from, Words { message: WM_ACTIVATE, wparam: 0, lparam: to.0 }))]
 }
 

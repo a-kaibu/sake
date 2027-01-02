@@ -9,10 +9,25 @@ fn done(user_data: u64, result: i32) -> Completion {
 }
 
 fn timer(user_data: u64, deadline: u64, remaining: Option<u32>, (expiry_succeeds, quiet): (bool, bool)) -> Timer {
-    Timer { user_data, clock: Timebase::Monotonic, absolute: false, deadline, remaining, repeat: None, expiry_succeeds, quiet, chain: None }
+    Timer { user_data, clock: Timebase::Monotonic, absolute: false, deadline, remaining, repeat: None, expiry_succeeds, quiet, chain: None, thread: 7 }
 }
 
 proptest! {
+    #[test]
+    fn timers_name_the_threads_they_wake(deadlines in proptest::collection::vec((0_u64..20, 1_u32..5), 0..6), now in 0_u64..20) {
+        let mut timers = Timers::default();
+        for &(deadline, thread) in &deadlines {
+            timers.arm(Timer { thread, ..timer(1, deadline, None, (false, false)) });
+        }
+        timers.expire(Instants { monotonic: now, real: now }, 16);
+        // 手本: 時刻の早い順 (同じなら出した順) に、時刻の来たものを出したスレッド。
+        let mut due: Vec<(u64, u32)> = deadlines.iter().copied().filter(|&(deadline, _)| deadline <= now).collect();
+        due.sort_by_key(|&(deadline, _)| deadline);
+        let woken: Vec<u32> = due.into_iter().map(|(_, thread)| thread).collect();
+        prop_assert_eq!(timers.take_woken(), woken);
+        prop_assert_eq!(timers.take_woken(), Vec::<u32>::new());
+    }
+
     #[test]
     fn a_time_is_read_from_seconds_and_nanoseconds(seconds in any::<i64>(), nanos in any::<i64>()) {
         let exact = i128::from(seconds).checked_mul(1_000_000_000).and_then(|whole| whole.checked_add(i128::from(nanos))).unwrap();

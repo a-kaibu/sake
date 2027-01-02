@@ -1,6 +1,6 @@
 //! ゲストのメモリの範囲から、記述子へ書く。
 
-use sake_files::{SocketKind, Process, Told, Access, Device, Refusal, Room, Status};
+use sake_files::{SocketKind, Told, Access, Device, Fixed, Refusal, Room, Status};
 use sake_linux_core::socket::Message;
 use sake_num::{Absent, OrAbsent as _};
 use sake_mem::guest::{host_len, len64};
@@ -37,7 +37,18 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 待たない印があれば EAGAIN、無ければ他のプロセスが進むのを待つ @test(pipes_match_linux) @test(processes_behave_like_linux)
     pub(in crate::calls) fn blocked(&self, fd: i32, done: u64) -> Result<Failure, Failure> {
         let status = self.disk.files.opened(fd).map_err(failure)?.status;
-        Ok(if status.has(Status::NONBLOCK) { Errno::Again.into() } else { Failure::Waits(Waits { case: Case::EndlessPipe, done, until: None, input: false, opened: None, queued: 0 }) })
+        Ok(if status.has(Status::NONBLOCK) { Errno::Again.into() } else { Failure::Waits(Waits { case: Case::EndlessPipe, done, until: None, input: false, opened: None, queued: 0, reading: None }) })
+    }
+
+    /// `fd` を読むのを待つ。[`Service::blocked`] と同じで、つながった流れのソケットなら、待つ間の読める知らせを止める。
+    ///
+    /// # 契約
+    /// - 後: 待たない印があれば EAGAIN @test(asynchronous_signals_match_linux)
+    pub(in crate::calls) fn blocked_receiving(&self, fd: i32, done: u64) -> Result<Failure, Failure> {
+        Ok(match self.blocked(fd, done)? {
+            Failure::Waits(waits) => Failure::Waits(Waits { reading: self.disk.files.hushing_reader(fd), ..waits }),
+            other @ (Failure::Errno(_) | Failure::Unsupported(_) | Failure::End(_) | Failure::Killed(_)) => other,
+        })
     }
 
     /// `pieces` の内容を、`limit` バイトまで順に集める。
@@ -90,42 +101,17 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     Some(Told::Name(process)) => Ok(Sink::Name(process)),
                     Some(Told::IdMap(process, file)) => Ok(Sink::IdMap(process, file)),
                     Some(Told::TimeOffsets(process)) => Ok(Sink::TimeOffsets(process)),
+                    // (ログインした利用者の番号を決めると、読む内容が替わる)
+                    Some(Told::Fixed(Fixed::LoginUid)) => Err(Failure::Unsupported(Case::LoginUser)),
                     // (`mem` への書き込みは先に頼みにするので、ここに来るのは `sendfile` の写す先だけ)
                     Some(Told::AddressSpace(_)) => Err(Errno::Invalid.into()),
                     // (他の OS の層が作るファイルは、特権の利用者だけが書ける向きで開ける。内容を書く使い方はまだ扱わない)
-                    Some(Told::Arguments(_) | Told::Environment(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(..) | Told::Maps(_) | Told::AuxiliaryVector(_) | Told::Locks | Told::Descriptor(..) | Told::Listed(_) | Told::Paging | Told::Sizes(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_)) | None => {
+                    Some(Told::Arguments(_) | Told::Environment(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(..) | Told::Maps(_) | Told::AuxiliaryVector(_) | Told::Locks | Told::Descriptor(..) | Told::Listed(_) | Told::Paging | Told::Sizes(_) | Told::Limits(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_)) | None => {
                         Ok(self.disk.files.device(fd).map_err(failure)?.map(Sink::Device).absent(Absent::NotFound, Sink::File))
                     }
                 }
             }
         }
-    }
-
-    /// プロセス `process` の `comm` へ `pieces` を書く。塊ごとに一度の書き込みで、名前は最後の塊になる (Linux の `comm_write`)。
-    ///
-    /// # 契約
-    /// - 拒む: 持ち主がもう居なければ ESRCH、呼んだプロセスでなければ EINVAL、一つ目の塊を読めなければ EFAULT
-    /// - 後: 名前は塊の先頭の 15 バイトまで。書いた長さは塊の長さの合計で、位置は変わらない @test(processes_behave_like_linux)
-    /// - 失敗: 変えうる self.thread, self.memory, self.disk — 読めない塊の手前まで書いて止まる
-    #[flux_rs::spec(fn(&mut Self, Process, &[Piece]) -> Result<u64, Failure>)]
-    pub(super) fn write_name(&mut self, process: Process, pieces: &[Piece]) -> Result<u64, Failure> {
-        self.may_rename(process.0)?;
-        let mut total = 0_u64;
-        for &(at, len) in pieces {
-            let mut text = [0_u8; 15];
-            let wanted = transfer(len).min(text.len());
-            let room = text.get_mut(..wanted).ok_or_else(|| state("名前の長さ"))?;
-            if self.memory.copy_in(at, room)? < wanted {
-                if total > 0 {
-                    break;
-                }
-                return Err(Errno::BadAddress.into());
-            }
-            self.rename_thread(process.0, text.get(..wanted).ok_or_else(|| state("名前の長さ"))?);
-            total = total.saturating_add(len64(transfer(len)));
-        }
-        // (Linux の `comm` への書き込みは、位置を進めない)
-        Ok(total)
     }
 
     /// `pieces` を記述子 `descriptor` へ書く。

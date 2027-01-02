@@ -69,6 +69,15 @@ pub const fn query(command: u32) -> Option<Query> {
     }
 }
 
+/// PID の名前空間の一つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PidSpace {
+    /// 始めのもの。
+    Initial,
+    /// この番号の、後から作ったもの。
+    Made(u32),
+}
+
 /// 問いの答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reply {
@@ -76,6 +85,8 @@ pub enum Reply {
     Value(u32),
     /// 持ち主の利用者の名前空間を開いた記述子を返す。
     OpenOwner,
+    /// この PID の名前空間を開いた記述子を返す。
+    OpenPids(PidSpace),
     /// この利用者の番号を、引数の番地へ書く。
     WriteUser(u32),
 }
@@ -87,18 +98,23 @@ pub struct Relation {
     pub visible: bool,
     /// 利用者の名前空間を作った利用者の、呼んだプロセスから見た番号。
     pub owner_user: u32,
+    /// PID の名前空間の親。呼んだプロセスの名前空間でもその中でもなければ `None`。
+    pub parent_pids: Option<PidSpace>,
 }
 
 /// `kind` の名前空間への問い `query` の答え。
 ///
 /// # 契約
-/// - 拒む: 見せられない持ち主と親は EPERM。親は、利用者と PID の名前空間だけが持ち (PID は始めのものだけなので EPERM)、他は EINVAL。
+/// - 拒む: 見せられない持ち主と親は EPERM。親は、利用者と PID の名前空間だけが持ち、他は EINVAL。
 ///   持ち主の番号は利用者の名前空間だけが答え、他は EINVAL
 /// - 後: 種類は `clone` の旗、持ち主の番号は `related` のもの @test(sake-linux-core namespace::tests::each_kind_answers_as_linux_did)
 pub const fn answer(query: Query, kind: Kind, related: Relation) -> Result<Reply, Errno> {
     match (query, kind) {
         (Query::Kind, _) => Ok(Reply::Value(kind.flag())),
-        (Query::Parent, Kind::Pid) => Err(Errno::NotPermitted),
+        (Query::Parent, Kind::Pid) => match related.parent_pids {
+            Some(parent) => Ok(Reply::OpenPids(parent)),
+            None => Err(Errno::NotPermitted),
+        },
         (Query::Owner, _) | (Query::Parent, Kind::User) => {
             if related.visible {
                 Ok(Reply::OpenOwner)

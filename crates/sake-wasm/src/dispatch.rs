@@ -32,13 +32,14 @@ use crate::abi::{Running, Span, Spans};
 use sake_num::{Absent, OrAbsent as _};
 pub use crate::cache::Limits;
 use crate::shelf::{Placed, Shelf};
-pub use crate::shelf::Loader;
+pub use crate::shelf::{Build, Loader, Refused};
 use crate::compiler::Shape;
 use crate::emit::TargetProfile;
 use crate::translate::Block;
 use sake_guestmem::backing::Backing;
 use sake_guestmem::Page;
 
+mod keep;
 mod load;
 pub use self::load::BATCH_MOST;
 mod coverage;

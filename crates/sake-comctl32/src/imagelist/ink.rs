@@ -7,7 +7,7 @@ use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_comctl32_core::imagelist::ink::{Bitmap, Cmd, Colors, Glyph, Request, Shape, Survey, Target, Told, speckle};
-use sake_comctl32_core::imagelist::loading::{Loaded, Loader};
+use sake_comctl32_core::imagelist::loading::{Export, Loaded, Loader};
 use sake_comctl32_core::layout::frame;
 use sake_comctl32_core::pixels::{Cell, Hidden};
 use sake_gdi32::Hgdi;
@@ -137,14 +137,28 @@ pub(super) fn perform(ctx: &mut Ctx<'_, '_, Comctl32>, request: Request) -> Resu
             Told::Surveyed(Survey { image: size, mask: masked, holds: needs::holds_color(ctx, api, image, color)?, highlight: needs::system_color(HIGHLIGHT) })
         }
         Request::Insert(list) => Told::Handle(ctx.dll_mut().insert_list(list).ok_or(End::Limit(kome::Resource::Objects))?),
+        Request::Pixels { api, bitmap, area } => Told::Pixels(needs::strip_pixels(ctx, api, bitmap, area)?),
         Request::Icon { api, icon } => Told::Icon(needs::icon_planes(ctx, api, Hcursor(icon))?.map(glyph)),
     })
+}
+
+/// 呼ぶ関数のある DLL と名前。
+const fn named(export: Export) -> (sake::win::api::Dll, &'static str) {
+    use sake::win::api::Dll;
+    match export {
+        Export::Find { wide: true } => (Dll::Kernel32, "FindResourceW"),
+        Export::Find { wide: false } => (Dll::Kernel32, "FindResourceA"),
+        Export::Resource => (Dll::Kernel32, "LoadResource"),
+        Export::Lock => (Dll::Kernel32, "LockResource"),
+        Export::Bitmap { wide: true } => (Dll::User32, "LoadBitmapW"),
+        Export::Bitmap { wide: false } => (Dll::User32, "LoadBitmapA"),
+    }
 }
 
 impl Carry<Comctl32> for Loader {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Comctl32>, keep: Keep<N>) -> Result<Carried<Loaded, N>, End> {
         Ok(match self {
-            Self::Load { wide, args } => needs::call_user32(ctx, if wide { "LoadBitmapW" } else { "LoadBitmapA" }, args, keep)?,
+            Self::Call { export, args } => needs::call(ctx, named(export), args, keep)?,
             Self::Ink(request) => Carried::Now(Loaded::Ink(perform(ctx, request)?), keep),
         })
     }

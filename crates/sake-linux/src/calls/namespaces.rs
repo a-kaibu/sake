@@ -5,7 +5,8 @@ use sake_files::store::Store;
 use sake_files::{Namespace, Space};
 use sake_guestmem::region::Region;
 use sake_num::{Absent, OrAbsent as _};
-use sake_linux_core::namespace::{self, Kind, Relation, Reply};
+use sake_linux_core::pidns::ParentAsked;
+use sake_linux_core::namespace::{self, Kind, PidSpace, Relation, Reply};
 use sake_linux_core::userns::places::Place;
 
 use crate::calls::Service;
@@ -46,6 +47,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 };
                 shown(self.disk.files.open_namespace(user, true).map_err(failure)?)
             }
+            Reply::OpenPids(parent) => {
+                let parent = match parent {
+                    PidSpace::Made(number) => Namespace { space: Space::Pid, number },
+                    PidSpace::Initial => Namespace::initial(Space::Pid),
+                };
+                shown(self.disk.files.open_namespace(parent, true).map_err(failure)?)
+            }
             Reply::WriteUser(user) => {
                 if self.memory.copy_out(at, &user.to_le_bytes())? < 4 {
                     return Err(Errno::BadAddress.into());
@@ -63,12 +71,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Space::User => held.and_then(|place| users.parent(place)),
             Space::Uts => Some(self.disk.hosts.owner_numbered(of.number).absent(Absent::NotFound, Place::INITIAL)),
             Space::Ipc => Some(self.ipc.owner_numbered(of.number).absent(Absent::NotFound, Place::INITIAL)),
-            Space::Cgroup | Space::Mount | Space::Network | Space::Pid | Space::Time => Some(Place::INITIAL),
+            Space::Pid => Some(self.pids.owner_numbered(of.number).absent(Absent::NotFound, Place::INITIAL)),
+            Space::Cgroup | Space::Mount | Space::Network | Space::Time => Some(Place::INITIAL),
         };
         let caller = users.place(self.process.number());
         let visible = owner.is_some_and(|owner| users.within(owner, caller));
         let made_by = users.owner_of(held.absent(Absent::NotFound, Place::INITIAL));
-        let related = Relation { visible, owner_user: self.view().users.seen(made_by) };
+        let parent_pids = if of.space == Space::Pid { self.pids.parent_seen(ParentAsked { reader: self.number, number: of.number }) } else { None };
+        let related = Relation { visible, owner_user: self.view().users.seen(made_by), parent_pids };
         (owner.absent(Absent::NotFound, Place::INITIAL), related)
     }
 }
