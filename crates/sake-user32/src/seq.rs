@@ -27,7 +27,7 @@ pub use outgoing::Words;
 pub(super) use self::coords::{needs_paint, window_bounds};
 pub(super) use self::focus::{focus_after_activation, refocus, release};
 pub use self::effect::{Effect, Hold};
-pub use self::place::{SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, WindowPos};
+pub use self::place::{SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE};
 pub use sake_user32_core::focus::Focus;
 pub use self::step::{Done, Picture, Step};
 use self::param::Lent;
@@ -35,7 +35,7 @@ use sake_user32_core::longs::sign_extended;
 use sake_save::Save;
 use sake_num::{Absent, OrAbsent};
 use self::focus::{drop_focus, focus, focus_if_none, settle, settled, unfocus};
-pub use self::outgoing::position;
+pub use sake_user32_core::windowpos::{WindowPos, position};
 use self::outgoing::send_now;
 use crate::{User, cases::User32Case};
 use sake::win::callback::Arg;
@@ -286,12 +286,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
                 *answer = result;
             }
         }
-        Check::ListText(image, text) => {
-            let text = super::inherited::listview::received(ctx, first, (image, text))?;
-            if let Some(Step::List { answer, .. }) = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).and_then(|top| top.steps.front_mut()) {
-                *answer = text;
-            }
-        }
+        Check::ListText(image, wanted) => answers::listed(ctx, thread, first, (image, wanted))?,
         Check::DefaultMinMax(hwnd) => {
             let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
             let era = crate::frame::era(API, ctx.core())?;

@@ -11,7 +11,7 @@ use self::chain::Registers;
 
 mod step;
 
-use self::step::{Work, Step};
+use self::step::{Work, Step, Opacity};
 
 mod varied;
 
@@ -24,9 +24,11 @@ use self::argument::{Source, Destination, Argument, Combine};
 
 mod operation;
 
-use self::operation::{Operation, Share, Part};
+use self::operation::{Operation, Share, Part, Gain};
 
 mod live;
+mod modulate;
+use self::modulate::Modulate;
 mod read;
 
 use self::read::{placed, read};

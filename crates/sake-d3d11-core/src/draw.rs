@@ -7,11 +7,13 @@ use sake_raster::fixed3d::Block;
 use sake_raster::shading::bias::{Bias, Step};
 use sake_raster::shading::indices::Width;
 use sake_raster::shading::math::short;
-use sake_raster::shading::mesh::{Cull, Viewport};
+use sake_raster::shading::mesh::{Cull, FillMode, Shape, Viewport};
 use sake_raster::shading::output::{Compare, Depths, Join, Keep, LogicOp, Merge, Mix, Side, Stencil, Test, Weight};
 use sake_raster::shading::paint::{Field, Pixels, Slab};
 use sake_raster::shading::texture::{Octets, Reach, Reduction, Sampler, Texels, Wide};
 use sake_raster::single::trunc_i32;
+mod assembly;
+pub use assembly::{Assembly, assembled};
 mod areas;
 mod coverage;
 pub use self::coverage::alpha_to_coverage;
@@ -230,30 +232,6 @@ pub fn listed(width: Width, bytes: &[u8], count: usize, more: u32) -> Vec<u32> {
         *index = index.wrapping_add(more);
     }
     found
-}
-
-/// つなぎ方 `topology` で並ぶ頂点の番号 `listed` を、三つずつの三角形にする。
-///
-/// # 契約
-/// - 拒む: 三角形の並び (4) と帯 (5) でないつなぎ方と、番号のバッファから来る (`indexed`) 帯は `None`
-/// - 後: 並びは三つに足りない終わりを捨てる。帯の奇数番目の三角形は後の二つを入れ替える @test(sake::guests d3d11draw::the_default_host_matches_windows)
-#[must_use]
-pub fn triangles(topology: u32, indexed: bool, mut listed: Vec<u32>) -> Option<Vec<u32>> {
-    match topology {
-        4 => {
-            listed.truncate(listed.as_chunks::<3>().0.as_flattened().len());
-            Some(listed)
-        }
-        5 if !indexed => {
-            let turned = |(at, corners): (usize, &[u32])| match *corners {
-                [a, b, c] if at.is_multiple_of(2) => [a, b, c],
-                [a, b, c] => [a, c, b],
-                _ => [0; 3],
-            };
-            Some(listed.windows(3).enumerate().flat_map(turned).collect())
-        }
-        _ => None,
-    }
 }
 
 /// 番号 `listed` を、一番小さい番号から数え直す。

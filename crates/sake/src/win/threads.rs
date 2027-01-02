@@ -9,6 +9,7 @@ use sake_kernel32_core::handles::Handles;
 use sake_kernel32_core::thread::layout::{Entry, Stack, Template, at_first_frame};
 use super::leaf::{Departing, Departure, Loans};
 use crate::win::word::Word;
+use sake_kernel32_core::thread::fiber::{NOT_A_FIBER, TEB_FIBER};
 use crate::win::callback::{After, Arg, Callback, Ending, FlsCleanup, FlsDone, Then};
 mod notify;
 mod end;
@@ -164,7 +165,7 @@ impl Windows {
             (teb.wrapping_add(TEB_EXCEPTION_LIST), bottom.get()),
             (teb.wrapping_add(TEB_STACK_BASE), top.get()),
             (teb.wrapping_add(TEB_STACK_LIMIT), stack_base.get()),
-            (teb.wrapping_add(super::kernel32::fiber::TEB_FIBER), super::kernel32::fiber::NOT_A_FIBER),
+            (teb.wrapping_add(TEB_FIBER), NOT_A_FIBER),
             (teb.wrapping_add(TEB_SELF), teb.get()),
             (teb.wrapping_add(TEB_PROCESS_ID), self.core.pid),
             (teb.wrapping_add(TEB_THREAD_ID), id),

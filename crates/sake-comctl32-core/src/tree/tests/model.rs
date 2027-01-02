@@ -97,7 +97,7 @@ fn apply(tree: &mut Tree, call: &Call) {
                 1 => After::Last,
                 _ => After::Sorted,
             };
-            tree.insert(parent, after, content("x", u32::from(place))).expect("足せる");
+            tree.insert(parent, after, content("x", u64::from(place))).expect("足せる");
             return;
         }
         Call::Fold(at, open, keyed) => {

@@ -3,6 +3,7 @@
 mod held;
 pub use held::Kept;
 pub mod block;
+pub mod manager;
 pub mod objects;
 pub mod parameters;
 pub mod queries;
@@ -180,7 +181,7 @@ fn advance(screen: &mut Screen<'_>, next: Next) -> Stepped {
             if next.publish != 0 {
                 screen.guest.write(Va::new(next.publish), &address.to_le_bytes())?;
             }
-            Step::Done(Answer::new(next.answer))
+            Step::Done(Answer::new(manager::concluded(screen.effects, ComObject(address), next.answer)))
         }
     })
 }
@@ -249,7 +250,7 @@ impl Operation for Create {
         let handles = table.items().ok_or(refused(EffectCase::BrokenEffect))?;
         let script = script::created(&table.creation).ok_or(refused(EffectCase::BrokenEffect))?;
         let created = vec![0; table.shaders.len()];
-        let effect = Effect { overwritten: sake_ordered::BTreeSet::new(), table, block: 0, image: offsets, handles: 0, device: device.0, references: 1, validation: None, probe: None, declared: None, coverage: BTreeMap::new(), blocks: BTreeMap::new(), created, script, values: written::Values::default(), technique: 0, copies: BTreeMap::new(), run: run::Run::default(), parameter_blocks: Vec::new() };
+        let effect = Effect { overwritten: sake_ordered::BTreeSet::new(), table, block: 0, image: offsets, handles: 0, device: device.0, references: 1, validation: None, probe: None, declared: None, coverage: BTreeMap::new(), blocks: BTreeMap::new(), created, script, values: written::Values::default(), technique: 0, copies: BTreeMap::new(), run: run::Run::default(), parameter_blocks: Vec::new(), manager: 0 };
         let created = Created { effect, block, handles };
         Ok(Step::Ask(Request::Create(Box::new(created)), Next { effect: 0, publish: out.get(), answer: 0, made: None }))
     }
@@ -285,9 +286,11 @@ impl Function for Release {
         if left != 0 {
             return Ok(Begun::Answer(left));
         }
-        let mut first = block::released(effect);
-        first.extend(saving::dropped(&effect.blocks));
-        effect.script = script::released(effect.created.len(), &effect.held_objects(), first).ok_or(refused(EffectCase::BrokenEffect))?;
+        let saving::Dropped { state, mut probe } = saving::dropped(&effect.blocks);
+        let mut before = block::released(effect);
+        before.extend(state);
+        probe.extend((effect.manager != 0).then_some(script::Item::Unhold(effect.manager)));
+        effect.script = script::released(effect.created.len(), &effect.held_objects(), script::Around { before, after: probe }).ok_or(refused(EffectCase::BrokenEffect))?;
         Ok(Begun::Run { effect: this.0, answer: 0 })
     }
 }

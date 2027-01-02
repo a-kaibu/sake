@@ -5,7 +5,7 @@ use super::super::flow::{Action, Flow, Fold};
 use super::super::images::{Images, SizeWord};
 use super::super::metrics::hit;
 use super::super::order::Side;
-use super::super::wire;
+use super::super::wire::{self, Item, ItemLayout};
 use super::super::{ItemId, Tree};
 use super::{After, Call, Facts, Message, Next, Running, count, Stepped, View, done, held, measured, messages, notify, refused, va};
 use crate::cases::Comctl32Case;
@@ -13,6 +13,7 @@ use sake_geom::Point;
 use sake_winapi::guest::Guest;
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::step::{Halt, Step};
+use sake_winapi::word::Word;
 
 pub(super) mod insert;
 mod write;
@@ -36,6 +37,15 @@ pub(super) fn put(guest: &mut Guest<'_>, at: u32, words: &[u32]) -> Result<(), H
         bytes.extend_from_slice(&word.to_le_bytes());
     }
     guest.write(va(at), &bytes)
+}
+
+/// `at` の TVITEMA を読み、元のバイトと共に返す。
+pub(super) fn item_at(guest: &mut Guest<'_>, at: u32, word: Word) -> Result<(Item, Vec<u8>), Halt> {
+    let raw = match word {
+        Word::Narrow => guest.read::<40>(va(at))?.to_vec(),
+        Word::Wide => guest.read::<56>(va(at))?.to_vec(),
+    };
+    Ok((ItemLayout::of(word).read(&raw), raw))
 }
 
 /// TVM_*。
@@ -142,22 +152,14 @@ fn run(state: View<'_>, message: Message, facts: Facts, flow: Flow) -> Stepped {
     notify::advance(state, Running { hwnd: message.hwnd, flow, after: After::Flow }, facts, 0)
 }
 
-/// 番地を持つメッセージか。
-const fn pointed(message: u32) -> bool {
-    matches!(message, tvm::INSERT | tvm::SET_ITEM | tvm::GET_RECT | tvm::GET_ITEM | tvm::HIT_TEST | tvm::GET_SEARCH)
-}
-
 /// TVM_* を扱う。
 pub(super) fn message(mut state: View<'_>, message: Message, facts: Facts) -> Stepped {
-    let Message { hwnd, message: number, wparam, lparam, wide } = message;
-    if wide && pointed(number) {
-        return refused(Comctl32Case::TreeWide);
-    }
+    let Message { hwnd, message: number, wparam, lparam, .. } = message;
     if number == tvm::INSERT {
-        return read_insert(state, message);
+        return read_insert(state, message, facts.word);
     }
     if number == tvm::SET_ITEM {
-        return write::set(state, message);
+        return write::set(state, message, facts.word);
     }
     let control = held(state.trees, hwnd)?;
     let client = messages::area(facts);
@@ -279,7 +281,13 @@ pub(super) fn message(mut state: View<'_>, message: Message, facts: Facts) -> St
                 return refused(Comctl32Case::TreeMessage);
             };
             let flags = if found.flags == hit::ABOVE { hit::ABOVE } else { found.flags };
-            put(&mut state.guest, lparam.wrapping_add(8), &[flags, wire::handle(found.item)])?;
+            put(&mut state.guest, lparam.wrapping_add(8), &[flags])?;
+            // TVHITTESTINFO の hItem は、番地の幅の境目に置く。
+            let (item_at, words) = match facts.word {
+                Word::Narrow => (12, vec![wire::handle(found.item)]),
+                Word::Wide => (16, vec![wire::handle(found.item), 0]),
+            };
+            put(&mut state.guest, lparam.wrapping_add(item_at), &words)?;
             return done(wire::handle(found.item));
         }
         tvm::GET_ITEM => return get(state, message, facts),

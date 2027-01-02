@@ -144,7 +144,12 @@ impl Debuggee for State {
             number: low32(self.original),
             arguments: self.arguments(),
             pointer: self.cpu.reg(Reg::Rsp),
+            counter: self.cpu.rip,
         })
+    }
+
+    fn rollback(&mut self) {
+        self.cpu.set_reg(Reg::Rax, self.original);
     }
 
     fn enter_call(&mut self) {

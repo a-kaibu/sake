@@ -114,3 +114,53 @@ proptest::proptest! {
         proptest::prop_assert_eq!(got, want);
     }
 }
+
+/// 画素 (`x`, `y`) の菱形の決まりを、線分の上の折れる点を全て調べて確かめる (Direct3D の向き、1/256 画素)。
+fn covers([x0, y0]: [i64; 2], [x1, y1]: [i64; 2], [x, y]: [i64; 2]) -> bool {
+    let (dx, dy) = (x1.saturating_sub(x0), y1.saturating_sub(y0));
+    let (cx, cy) = (x.saturating_mul(256).saturating_add(128), y.saturating_mul(256).saturating_add(128));
+    // 線分の上の、割合 `of / by` の点の中心からの縦と横の長さの和が半画素より小さいか。
+    let near = |of: i64, by: i64| {
+        let (of, by) = if by < 0 { (of.saturating_neg(), by.saturating_neg()) } else { (of, by) };
+        let far = |from: i64, step: i64, center: i64| from.saturating_sub(center).saturating_mul(by).saturating_add(step.saturating_mul(of)).saturating_abs();
+        (0..=by).contains(&of) && far(x0, dx, cx).saturating_add(far(y0, dy, cy)) < by.saturating_mul(128)
+    };
+    let across = dx.saturating_abs() >= dy.saturating_abs();
+    if !near(1, 1) {
+        return near(0, 1) || near(cx.saturating_sub(x0), dx) || near(cy.saturating_sub(y0), dy);
+    }
+    // 短い向きの中心を横切る所。
+    let (of, by, off) = if across {
+        let of = cy.saturating_sub(y0);
+        (of, dy, x0.saturating_sub(cx).saturating_mul(dy).saturating_add(dx.saturating_mul(of)).saturating_mul(dx.signum()))
+    } else {
+        let of = cx.saturating_sub(x0);
+        (of, dx, y0.saturating_sub(cy).saturating_mul(dx).saturating_add(dy.saturating_mul(of)).saturating_mul(dy.signum()))
+    };
+    let off = off.saturating_mul(by.signum());
+    off < 0 && off > by.saturating_abs().saturating_mul(-128) && of.saturating_mul(by.signum()) >= 0
+}
+
+proptest::proptest! {
+    #[test]
+    fn slanted_lines_leave_their_diamonds(from in proptest::array::uniform2(0i64..2048), to in proptest::array::uniform2(0i64..2048), flipped: bool) {
+        let [[x0, y0], [x1, y1]] = [from, to];
+        let Some(stroke) = Stroke::slanted(spot(x0, y0), spot(x1, y1), flipped) else { return Ok(()) };
+        let mut got: Vec<[i64; 2]> = stroke.steps(-8..16).map(|at| stroke.run(at)).map(|run| {
+            assert_eq!(run.end, run.first.saturating_add(1));
+            if stroke.upright { [run.first, run.at] } else { [run.at, run.first] }
+        }).collect();
+        got.sort_unstable();
+        let turned = |[x, y]: [i64; 2]| [x, if flipped { y.saturating_neg() } else { y }];
+        let row = |y: i64| if flipped { y.saturating_neg().saturating_sub(1) } else { y };
+        let mut want = Vec::new();
+        for x in -2..10 {
+            for y in -2..10 {
+                if covers(turned(from), turned(to), [x, row(y)]) {
+                    want.push([x, y]);
+                }
+            }
+        }
+        proptest::prop_assert_eq!(got, want);
+    }
+}

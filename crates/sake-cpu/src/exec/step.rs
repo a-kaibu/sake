@@ -7,7 +7,7 @@ use crate::segment::Selectors;
 use crate::state::{Cpu, Flags};
 use sake_isa::{Bus, MemFault};
 use crate::exec::x87;
-use super::{Ctx, Exit, Saved, Stepped, StoreFault, Unsupported};
+use super::{Ctx, Exit, Gate, Ran, Saved, Stepped, StoreFault, Unsupported, completed};
 
 /// EIP の命令を、読める範囲で読む。読めた数と、途中で失敗したならその失敗を返す。
 #[flux_rs::spec(fn(&mut B, u32) -> ([u8; 15], u8, Option<MemFault>))]
@@ -39,14 +39,20 @@ pub(crate) fn fetch<B: Bus>(bus: &mut B, eip: u32) -> ([u8; 15], u8, Option<MemF
 #[flux_rs::spec(fn(&mut B, u32) -> Result<crate::inst::Inst, Exit>)]
 pub fn fetch_decode<B: Bus>(bus: &mut B, eip: u32) -> Result<crate::inst::Inst, Exit> {
     let (bytes, len, fault) = fetch(bus, eip);
-    match decode(bytes.get(..usize::from(len)).absent(Absent::PastEnd, &bytes), eip) {
+    decoded(&bytes, (len, fault), eip).inst
+}
+
+/// `eip` から読めた `len` バイトの `bytes` の解読。`fault` は続きを読めなかった理由。
+pub(super) fn decoded(bytes: &[u8; 15], (len, fault): (u8, Option<MemFault>), eip: u32) -> Decoded {
+    let inst = match decode(bytes.get(..usize::from(len)).absent(Absent::PastEnd, bytes), eip) {
         Ok(inst) => Ok(inst),
         // 15 バイト読めていれば `Short` にはならない。読めなかった理由が必ずある。
         Err(DecodeError::Short) => Err(fault.map(Exit::Fault).absent(Absent::Omitted, Exit::Trap(Trap::TooLong))),
-        Err(DecodeError::Unsupported) => Err(Exit::Unsupported(Unsupported { eip, bytes, len })),
+        Err(DecodeError::Unsupported) => Err(Exit::Unsupported(Unsupported { eip, bytes: *bytes, len })),
         Err(DecodeError::Invalid) => Err(Exit::Trap(Trap::InvalidOpcode)),
         Err(DecodeError::TooLong) => Err(Exit::Trap(Trap::TooLong)),
-    }
+    };
+    Decoded { eip, inst }
 }
 
 /// `eip` の命令の実行で起きたメモリアクセスの失敗 `fault` を報せる形 (翻訳した実行が、参照実行器と同じ失敗を報せるために使う)。
@@ -248,4 +254,22 @@ pub fn step_inst<B: Bus>(cpu: &mut Cpu, bus: &mut B, inst: crate::inst::Inst) ->
         return Err(Exit::Trap(Trap::SingleStep));
     }
     Ok(Stepped { undefined })
+}
+
+/// 境界 `gate` に入るか、`budget` 個の命令を完了するか、命令が止まるまで、`decode` で解読して実行する。
+pub(super) fn run_decoding<B: Bus>(cpu: &mut Cpu, bus: &mut B, (gate, budget): (Option<Gate>, u64), mut decode: impl FnMut(&mut B, u32) -> Decoded) -> Ran {
+    let mut steps = 0u64;
+    loop {
+        if gate.is_some_and(|gate| gate.contains(cpu.eip)) {
+            return Ran { exit: Exit::Gate(cpu.eip), steps };
+        }
+        if steps >= budget {
+            return Ran { exit: Exit::Budget, steps };
+        }
+        let decoded = decode(bus, cpu.eip);
+        match step_decoded(cpu, bus, decoded) {
+            Ok(_) => steps = steps.saturating_add(1),
+            Err(exit) => return Ran { exit, steps: steps.saturating_add(completed(exit)) },
+        }
+    }
 }

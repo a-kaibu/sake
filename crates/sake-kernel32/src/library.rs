@@ -24,6 +24,7 @@ use sake::guest::Va;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::{Kernel32, needs};
 use crate::dynamic::counts::count_found;
+use sake_winload::modules::Counting;
 
 /// モジュールのハンドルの関数。
 pub static APIS: [Api; 3] = [
@@ -47,18 +48,18 @@ fn get_module_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Resul
     if name.get() == 0 {
         return Ok(Reply::Return(ctx.core().image_base));
     }
-    let text = match abi::read_c_string(ctx.process(), ctx.env(), name, MAX_NAME.saturating_add(1)).or_fault()? {
+    let text = match abi::read_short_c_string(ctx.process(), ctx.env(), name, MAX_NAME.saturating_add(1)).or_fault()? {
         Ok(Some(text)) => text,
         Ok(None) => return Err(unsupported(API, Kernel32Case::NameOver260Bytes)),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
-    let Ok(text) = String::from_utf8(text) else {
+    let Ok(text) = core::str::from_utf8(&text) else {
         return Err(unsupported(API, Kernel32Case::NonAsciiName));
     };
     if !text.is_ascii() {
         return Err(unsupported(API, Kernel32Case::NonAsciiName));
     }
-    let found = needs::module_named(ctx, API, &text)?;
+    let found = needs::module_named(ctx, API, text)?;
     needs::module_reply(ctx, found)
 }
 
@@ -107,17 +108,6 @@ const FROM_ADDRESS: u32 = 4;
 
 /// 測った最大の旗。
 const LAST_MEASURED_FLAGS: u32 = 8;
-
-/// 見つけたモジュールの読み込んだ数の扱い。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Counting {
-    /// 一つ増やす (旗 0)。
-    Added,
-    /// プロセスの終わりまで放さない (GET_MODULE_HANDLE_EX_FLAG_PIN)。
-    Pinned,
-    /// 変えない (GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT)。
-    Unchanged,
-}
 
 /// GetModuleHandleExW が引く物。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

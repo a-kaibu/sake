@@ -82,6 +82,9 @@ pub trait Debuggee {
     /// 呼び出しの入りで止まるときの状態 (答えのレジスタは -ENOSYS) にする。
     fn enter_call(&mut self);
 
+    /// 行わない呼び出しのレジスタを、呼ぶ前の値に戻す (Linux の `syscall_rollback`)。
+    fn rollback(&mut self);
+
     /// `PTRACE_GETREGS` の並び (`struct user_regs_struct`)。
     fn registers(&self) -> Vec<u8>;
 

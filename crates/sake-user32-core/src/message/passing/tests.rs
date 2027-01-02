@@ -47,4 +47,11 @@ proptest! {
         let expected = if listed { Pointee::Same } else { pointee(Receiver::Other, raw) };
         prop_assert_eq!(pointee(Receiver::StatusBar, raw), expected);
     }
+
+    #[test]
+    fn tree_views_take_their_own_numbers(message in 0x1100u32..0x1180, wparam in 0u64..8, lparam in 1u64..) {
+        let raw = Raw { message, wparam, lparam };
+        let expected = if message <= 0x1140 { Pointee::Same } else { pointee(Receiver::Other, raw) };
+        prop_assert_eq!(pointee(Receiver::TreeView, raw), expected);
+    }
 }

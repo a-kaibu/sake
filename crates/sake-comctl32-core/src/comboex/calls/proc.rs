@@ -11,6 +11,11 @@ use crate::cases::Comctl32Case;
 
 const WM_CREATE: u32 = 0x0001;
 const WM_DESTROY: u32 = 0x0002;
+const WM_SETFONT: u32 = 0x0030;
+const WM_GETFONT: u32 = 0x0031;
+const EM_SETMARGINS: u32 = 0x00D3;
+/// EC_LEFTMARGIN | EC_RIGHTMARGIN。
+const BOTH_MARGINS: u32 = 3;
 const WM_MOVE: u32 = 0x0003;
 const WM_SIZE: u32 = 0x0005;
 const WM_SETTEXT: u32 = 0x000C;
@@ -75,9 +80,14 @@ impl Operation for ComboExProc {
                 held(state.combos, hwnd)?;
                 ask(Request::Window(hwnd), Next::Measuring(hwnd, Sizing::Moved(number, value, pointer)))
             }
-            WM_DESTROY | WM_MOVE | WM_SIZE | WM_CHILDACTIVATE | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_NOTIFYFORMAT | WM_STYLECHANGING | WM_STYLECHANGED | WM_NCCALCSIZE | WM_UAHDESTROYWINDOW | WM_PARENTNOTIFY | WM_NCPAINT | WM_ERASEBKGND | WM_PAINT | WM_CTLCOLOREDIT => {
+            WM_MOVE | WM_SIZE | WM_CHILDACTIVATE | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_NOTIFYFORMAT | WM_STYLECHANGING | WM_STYLECHANGED | WM_NCCALCSIZE | WM_UAHDESTROYWINDOW | WM_PARENTNOTIFY | WM_NCPAINT | WM_ERASEBKGND | WM_PAINT | WM_CTLCOLOREDIT => {
                 default(hwnd, number, value, pointer)
             }
+            WM_DESTROY => {
+                let font = held(state.combos, hwnd)?.font;
+                ask(Request::DeleteFont(font), Next::Unfonted(hwnd, value, pointer))
+            }
+            WM_GETFONT => done(held(state.combos, hwnd)?.font),
             WM_SETTEXT | WM_GETTEXT | WM_GETTEXTLENGTH => {
                 let edit = held(state.combos, hwnd)?.edit;
                 ask(Request::Call(Function::Send, vec![edit, number, value, pointer]), Next::Defaulted)
@@ -123,10 +133,31 @@ impl Operation for ComboExProc {
             }
             (Next::Versioned(hwnd, parent), Told::Yes(version6)) => ask(Request::Inner(hwnd), Next::Inned(hwnd, parent, version6)),
             (Next::Inned(hwnd, parent, version6), Told::Inner { combo, edit }) => {
-                let held = Held { items: Items::default(), edited: Edited::default(), version6, combo, edit, images: 0, extended: 0 };
+                let held = Held { items: Items::default(), edited: Edited::default(), version6, combo, edit, font: 0, images: 0, extended: 0 };
                 state.combos.insert(hwnd.0, held);
-                ask(Request::Call(Function::Send, vec![parent.0, WM_NOTIFYFORMAT, hwnd.0, NF_QUERY]), Next::Notified(hwnd))
+                ask(Request::Font, Next::Fonted(hwnd, parent))
             }
+            (Next::Fonted(hwnd, parent), Told::Value(font)) => {
+                let held = held(state.combos, hwnd)?;
+                held.font = font;
+                ask(Request::Call(Function::Send, vec![held.combo, WM_SETFONT, font, 0]), Next::ComboFonted(hwnd, parent))
+            }
+            // Edit の無いコンボボックス (CBS_DROPDOWNLIST) は、親への問いに進む。
+            (Next::ComboFonted(hwnd, parent), Told::Value(_)) => {
+                let held = held(state.combos, hwnd)?;
+                if held.edit == 0 {
+                    ask(Request::Call(Function::Send, vec![parent.0, WM_NOTIFYFORMAT, hwnd.0, NF_QUERY]), Next::Notified(hwnd))
+                } else {
+                    ask(Request::Call(Function::Send, vec![held.edit, WM_SETFONT, held.font, 0]), Next::EditFonted(hwnd, parent))
+                }
+            }
+            // 中の Edit の左右の余白は 0 (Windows 実機 guest/comboex.golden の margins)。
+            (Next::EditFonted(hwnd, parent), Told::Value(_)) => {
+                let edit = held(state.combos, hwnd)?.edit;
+                ask(Request::Call(Function::Send, vec![edit, EM_SETMARGINS, BOTH_MARGINS, 0]), Next::EditSpaced(hwnd, parent))
+            }
+            (Next::EditSpaced(hwnd, parent), Told::Value(_)) => ask(Request::Call(Function::Send, vec![parent.0, WM_NOTIFYFORMAT, hwnd.0, NF_QUERY]), Next::Notified(hwnd)),
+            (Next::Unfonted(hwnd, value, pointer), Told::Done) => default(hwnd, WM_DESTROY, value, pointer),
             (Next::Notified(hwnd), Told::Value(_)) => ask(Request::Window(hwnd), Next::Measuring(hwnd, Sizing::Created)),
             (Next::Measuring(hwnd, why), Told::Window(window)) => sizing::measured(state.combos, hwnd, why, window),
             (Next::Sized(hwnd, why), Told::Value(_)) => sizing::sized(hwnd, why),

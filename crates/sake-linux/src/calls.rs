@@ -37,9 +37,12 @@ use crate::thread::{ProcessState, Thread};
 
 mod call;
 mod userns;
+mod sandbox;
+pub use self::sandbox::{Confining, Unsynchronized};
 mod uts;
 mod values;
 mod outcome;
+mod persona;
 mod perform;
 mod process;
 pub use self::call::{Call, Request, SchedulerCall};
@@ -244,18 +247,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: `pieces` のどれも利用者の番地に収まる @test(sake-linux::arm64 arm64::programs_end_like_linux)
     fn reach(&self, pieces: &[Piece]) -> Result<(), Errno> {
         if pieces.iter().all(|(start, len)| self.abi.reaches(*start, *len)) { Ok(()) } else { Err(Errno::BadAddress) }
-    }
-
-    /// personality(2)。
-    ///
-    /// # 契約
-    /// - 拒む: uname の答えや番地の割り当てを変える旗は扱わない使い方
-    /// - 後: 呼ぶ前の旗。尋ねる値でなければ、旗は `asked` @test(processes_behave_like_linux)
-    #[flux_rs::spec(fn(&mut Self, u32) -> Result<u64, Failure>)]
-    fn personality(&mut self, asked: u32) -> Result<u64, Failure> {
-        let before = self.thread.persona;
-        self.thread.persona = before.asked(asked).ok_or(Failure::Unsupported(Case::Personality))?;
-        Ok(before.value().into())
     }
 
     /// uname(2)。機械の名前は AT_PLATFORM と同じ (i386 では `setarch i386` と同じく i686)。

@@ -24,7 +24,7 @@ pub enum Reply {
     /// 例外を配るか巻き戻す (RaiseException・RtlUnwind)。
     Seh(sake_kernel32_core::exception::requests::Request),
     /// この記録のファイバーへ切り替える (SwitchToFiber)。
-    Fiber(u32),
+    Fiber(crate::guest::Va),
 }
 
 impl Reply {

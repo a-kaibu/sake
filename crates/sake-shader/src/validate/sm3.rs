@@ -16,6 +16,8 @@ mod pixel;
 mod vertex;
 mod declare;
 mod operand;
+mod samplers;
+mod coordinate;
 
 /// 述語を持つ命令の印。
 const PREDICATED: u32 = 0x1000_0000;
@@ -74,7 +76,7 @@ pub struct Shader3 {
     /// 点の大きさ (psize) の出力のレジスタの集まり。
     sizes: u32,
     /// 宣言した標本の集まり。
-    samplers: u32,
+    samplers: samplers::Samplers,
     /// def で決めた定数。
     constants: Vec<u32>,
     /// defi の集まり。
@@ -105,7 +107,7 @@ impl Shader3 {
     /// # 契約
     /// - 後: 何も書いても宣言してもいない @test(sake::guests d3d9sm3::the_default_host_matches_windows)
     pub const fn new(stage: Stage) -> Shader3 {
-        Shader3 { stage, inputs: Declared::new(), outputs: Declared::new(), sizes: 0, samplers: 0, constants: Vec::new(), integers: 0, booleans: 0, body: false, doubtful: false, moves: 0, others: 0, wide: false, blocks: Blocks::new(match stage {
+        Shader3 { stage, inputs: Declared::new(), outputs: Declared::new(), sizes: 0, samplers: samplers::Samplers::new(), constants: Vec::new(), integers: 0, booleans: 0, body: false, doubtful: false, moves: 0, others: 0, wide: false, blocks: Blocks::new(match stage {
             Stage::Vertex => Dialect::Vertex3,
             Stage::Pixel => Dialect::Pixel3,
         }), vpos: 0, vface: false }

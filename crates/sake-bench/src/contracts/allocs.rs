@@ -8,7 +8,7 @@ use super::{Check, Contract, Expect, Verdict, nudge, value};
 use crate::synth::CALLS;
 
 /// 繰り返しの組 (一回と二回)。
-pub(super) const LOOPS: [(&str, &str); 13] = [
+pub(super) const LOOPS: [(&str, &str); 14] = [
     ("apiloop.1x.optimizing", "apiloop.2x.optimizing"),
     ("peekloop.1x.optimizing", "peekloop.2x.optimizing"),
     ("gateloop.1x.optimizing", "gateloop.2x.optimizing"),
@@ -22,10 +22,11 @@ pub(super) const LOOPS: [(&str, &str); 13] = [
     ("blitloop.1x.optimizing", "blitloop.2x.optimizing"),
     ("openloop.1x.optimizing", "openloop.2x.optimizing"),
     ("moduleloop.1x.optimizing", "moduleloop.2x.optimizing"),
+    ("findloop.1x.optimizing", "findloop.2x.optimizing"),
 ];
 
 /// [`LOOPS`] の同じ順の、繰り返し一回ごとの確保の回数。
-pub const PER_ITERATION: [u16; 13] = [
+pub const PER_ITERATION: [u16; 14] = [
     0,  // 状態を読むだけの API 二つ
     0,  // 空の列を覗く PeekMessageA 二つ
     0,  // 互換層を通る API
@@ -38,7 +39,8 @@ pub const PER_ITERATION: [u16; 13] = [
     1,  // SetFilePointer と ReadFile (ホストが返す内容の置き場)
     1,  // BitBlt と PatBlt (転送元の画素の置き場)
     0,  // GetFileAttributesA と CreateFileA と CloseHandle
-    4,  // GetModuleHandleA と GetProcAddress (名前の読み出し 2、比べる名前、DLL の名前)
+    2,  // GetModuleHandleA と GetProcAddress (GetProcAddress が読む名前と DLL の名前)
+    17, // FindFirstFileA と FindNextFileA と FindClose (見つけた一覧と名前)
 ];
 
 /// 回数とともに増える確保のうち、回数によらないと見なす数 (表や列が伸びるときの取り直し)。一回ごとに一つ

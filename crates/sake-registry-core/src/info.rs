@@ -15,7 +15,7 @@ use crate::answers::{Buffer, Reading, read_as};
 use crate::cases::RegistryCase;
 use crate::class::{Class, Queried, Written, queried};
 use crate::create::{CHILD_MUST_BE_VOLATILE, Path, create_path};
-use crate::keys::{Form, Keys, Opened, Stop, finish, len32, lost, refused};
+use crate::keys::{Form, Keys, Need, Opened, Stop, finish, len32, lost, refused};
 use crate::tree::{Data, Lasting, Node, REG_SZ, TextKind};
 use crate::values::found;
 
@@ -64,20 +64,20 @@ fn query_info(keys: &mut Keys<'_>, chars: Encoding, (key, class, class_len, rese
         return Err(refused(RegistryCase::SecurityDescriptorSize).into());
     }
     let counted = [children, longest_key, longest_class, values, longest_value, longest_data];
-    let Some(Opened { id, rights }) = keys.resolve(key)? else {
-        if key.0 != 0 {
-            keys.put(class_len, 0)?;
-            for receiver in counted {
-                keys.put(receiver, 0)?;
+    let Opened { id, .. } = match keys.lookup(key, Need::Query)? {
+        Ok(opened) => opened,
+        Err(unusable) => {
+            if key.0 != 0 {
+                keys.put(class_len, 0)?;
+                for receiver in counted {
+                    keys.put(receiver, 0)?;
+                }
+                keys.put_time(time, Some(0))?;
             }
-            keys.put_time(time, Some(0))?;
+            return Err(Stop::Told(unusable.error()));
         }
-        return Err(Stop::Told(WinError::INVALID_HANDLE));
     };
     let node = keys.whole(id)?;
-    if !rights.query() {
-        return Err(Stop::Told(WinError::ACCESS_DENIED));
-    }
     let written = node.written;
     let totals = totals(node)?;
     let units = node.class.units().to_vec();
@@ -132,11 +132,15 @@ fn query_default(keys: &mut Keys<'_>, (key, name, data, size): (Hkey, Va, Va, Va
         return Err(Stop::Told(WinError::INVALID_PARAMETER));
     }
     let name = keys.name(Encoding::Ansi, name)?;
-    let Some(opened) = keys.resolve(key)? else {
-        if data.get() == 0 {
-            keys.put(size, 0)?;
+    let need = if name.is_empty() { Need::Query } else { Need::Nothing };
+    let opened = match keys.lookup(key, need)? {
+        Ok(opened) => opened,
+        Err(unusable) => {
+            if data.get() == 0 {
+                keys.put(size, 0)?;
+            }
+            return Err(Stop::Told(unusable.error()));
         }
-        return Err(Stop::Told(WinError::INVALID_HANDLE));
     };
     let (Reading { bytes, under, .. }, done) = match found(keys.below(opened, &name)?, &[])? {
         None => (Reading { kind: REG_SZ, bytes: vec![0], under: None }, Ok(())),
@@ -178,10 +182,8 @@ fn set_default(keys: &mut Keys<'_>, (key, name, kind, data, _size): (Hkey, Va, V
     let name = keys.name(Encoding::Ansi, name)?;
     let text = refuse_fault(keys.guest.c_string(data, LONGEST), RegistryCase::UnreadableArgs)?.ok_or_else(|| refused(RegistryCase::UnreadableArgs))?;
     let text = codepage::wide(&text, keys.code_page).ok_or_else(|| refused(RegistryCase::UnconvertibleString))?;
-    let Opened { id: from, rights } = keys.opened(key)?;
-    if name.is_empty() && !rights.set() {
-        return Err(Stop::Told(WinError::ACCESS_DENIED));
-    }
+    let need = if name.is_empty() { Need::Set } else { Need::Nothing };
+    let from = keys.opened(key, need)?.id;
     let at = if name.is_empty() {
         from
     } else {

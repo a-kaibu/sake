@@ -252,7 +252,7 @@ pub fn escape<D: Desk>(mut view: View<'_, D>, (this, request): (ComObject, Va)) 
         return Ok(Answer::new(E_POINTER));
     }
     let size = u32::from_le_bytes(view.guest.read::<4>(request)?);
-    Ok(Answer::new(force::escape(size)))
+    Ok(Answer::new(force::escape(super::format::sizes(view.word), size)))
 }
 
 /// IDirectInputDevice8::SendDeviceData — 装置は出力を持たない。

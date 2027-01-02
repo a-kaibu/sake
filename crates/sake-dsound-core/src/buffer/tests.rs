@@ -43,6 +43,7 @@ fn plain(flags: u32, bytes: u32) -> Buffer {
         bytes: FrameLen::covering(bytes, 1).unwrap(),
         wave: Wave::pcm(Pcm { rate: 8000, channels: 1, bits: 8 }),
         memory: None,
+        fallback: crate::creation::desc::Fallback::Silent,
         volume: -100,
         pan: 200,
         freq: 0,

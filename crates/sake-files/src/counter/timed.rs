@@ -1,0 +1,84 @@
+//! 時刻の口の操作。
+
+use super::{Alarm, Arming, Counter, Moment, Remaining, Timeline};
+use crate::interest::Side;
+use crate::store::Store;
+use crate::table::{Status, Target};
+use crate::{Answer, Files, Refusal};
+
+impl<S: Store> Files<S> {
+    /// 掛かっていない時刻の口を、空いている記述子に開く。
+    ///
+    /// # 契約
+    /// - 拒む: 空いた記述子が無ければ `Refusal::TooManyOpen`
+    /// - 後: 掛かっていない口の記述子 @test(descriptor_timers_match_linux)
+    pub fn alarm(&mut self, clock: Timeline, status: Status, close_on_exec: bool) -> Answer<i32> {
+        self.table.counter(Counter::Alarm(Alarm::new(clock)), status, close_on_exec)
+    }
+
+    /// 時刻の口を掛け直して、前の残りを返す。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていなければ `Refusal::BadDescriptor`、時刻の口でなければ `Refusal::Invalid`
+    /// - 後: 掛け方の通りで、読まれていない数は無い @test(descriptor_timers_match_linux)
+    pub fn arm(&mut self, fd: i32, now: Moment, arming: Arming) -> Answer<Remaining> {
+        Ok(self.alarm_mut(fd)?.arm(now, arming))
+    }
+
+    /// 時刻の口の、次の時刻までの残り。
+    ///
+    /// # 契約
+    /// - 拒む: [`Files::arm`] と同じ
+    /// - 後: 残りと間隔 @test(descriptor_timers_match_linux)
+    pub fn remaining(&mut self, fd: i32, now: Moment) -> Answer<Remaining> {
+        Ok(self.alarm_mut(fd)?.remaining(now))
+    }
+
+    /// 全ての時刻の口の、来た時刻を数える。数の増えた口があれば、見張る epoll を起こして真。
+    ///
+    /// # 契約
+    /// - 後: 時刻の過ぎた口は読める @test(descriptor_timers_match_linux)
+    pub fn pass_alarms(&mut self, now: Moment) -> bool {
+        let mut passed = Vec::new();
+        for (id, counter) in &mut self.table.counters {
+            if let Counter::Alarm(alarm) = counter
+                && alarm.pass(now)
+            {
+                passed.push(*id);
+            }
+        }
+        let any = !passed.is_empty();
+        for id in passed {
+            self.table.wake(id, Side::Both, 0x1);
+        }
+        any
+    }
+
+    /// 掛かっている時刻の口の、一番早い時刻 (戻らない時計の読み)。
+    ///
+    /// # 契約
+    /// - 後: 掛かっている口が無ければ `None` @test(descriptor_timers_match_linux)
+    #[must_use]
+    pub fn next_alarm(&self, now: Moment) -> Option<u64> {
+        let mut next: Option<u64> = None;
+        for counter in self.table.counters.values() {
+            if let Counter::Alarm(alarm) = counter
+                && let Some(at) = alarm.deadline(now)
+            {
+                next = match next {
+                    Some(earlier) if earlier <= at => Some(earlier),
+                    Some(_) | None => Some(at),
+                };
+            }
+        }
+        next
+    }
+
+    fn alarm_mut(&mut self, fd: i32) -> Answer<&mut Alarm> {
+        let Target::Counter(id) = self.table.description(fd)?.target else { return Err(Refusal::Invalid.into()) };
+        match self.table.counter_mut(id)? {
+            Counter::Alarm(alarm) => Ok(alarm),
+            Counter::Event { .. } | Counter::Signals { .. } => Err(Refusal::Invalid.into()),
+        }
+    }
+}

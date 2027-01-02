@@ -17,6 +17,8 @@ pub enum Event {
     VforkDone,
     /// スレッドの終わり。
     Exit,
+    /// seccomp の濾過が SECCOMP_RET_TRACE を返した。
+    Seccomp,
 }
 
 impl Event {
@@ -30,6 +32,7 @@ impl Event {
             Event::Exec => 4,
             Event::VforkDone => 5,
             Event::Exit => 6,
+            Event::Seccomp => 7,
         }
     }
 
@@ -54,7 +57,7 @@ impl Events {
     /// - 後: 出来事の旗だけ @test(sake-linux-core ptrace::tests::events_follow_the_options)
     #[must_use]
     pub const fn among(bits: u64) -> Events {
-        Events(bits & (Event::Fork.option() | Event::Vfork.option() | Event::Clone.option() | Event::Exec.option() | Event::VforkDone.option() | Event::Exit.option()))
+        Events(bits & (Event::Fork.option() | Event::Vfork.option() | Event::Clone.option() | Event::Exec.option() | Event::VforkDone.option() | Event::Exit.option() | Event::Seccomp.option()))
     }
 
     /// `event` の知らせを頼まれているか。

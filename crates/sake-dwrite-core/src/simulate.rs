@@ -43,12 +43,34 @@ fn leaned(edge: i16, high: i16) -> i16 {
     i16::clamped(moved)
 }
 
+/// 縦に寝かせた字の斜体の模倣が、横の位置 `across` の分下げた高さ (em の単位、下げる長さは切り捨て)。
+fn lowered(high: i16, across: i16) -> i16 {
+    let moved = i32::from(high).saturating_sub(i32::from(across).saturating_mul(SLANT).div_euclid(256));
+    i16::clamped(moved)
+}
+
+/// 模倣する書体と組み方。
+#[derive(Clone, Copy, Debug)]
+pub struct Simulated {
+    /// DWRITE_FONT_SIMULATIONS。
+    pub simulations: u32,
+    /// em の設計の単位の数。
+    pub unit: u16,
+    /// 縦に寝かせて組むか。
+    pub sideways: bool,
+}
+
 /// em を `unit` に分ける書体の、模倣 `simulations` をした字の寸法。
 ///
 /// # 契約
-/// - 後: 太字は送り・高さ・箱の右と上を広げ、続けて斜体は箱の左右を下と上の端の高さの分ずらす @test(sake_dwrite_core::simulate::tests::simulations_move_only_their_edges) @test(sake::guests dwsimoutline::the_default_host_matches_windows)
+/// - 後: 太字は、輪郭のあるグリフの送り・高さ・箱の右と上を広げる。続けて斜体は、横向きに組むなら箱の左右を下と上の端の高さの分ずらし、縦に寝かせるなら (`sideways`) 箱の上下を左右の端の位置の分下げて、原点も送りの半分の分下げる @test(sake_dwrite_core::simulate::tests::simulations_move_only_their_edges) @test(sake::guests dwsimoutline::the_default_host_matches_windows)
 #[must_use]
-pub fn extent(mut of: Extent, simulations: u32, unit: u16) -> Extent {
+pub fn extent(mut of: Extent, Simulated { simulations, unit, sideways }: Simulated) -> Extent {
+    let [left, low, right, high] = of.bounds;
+    let empty = left == right && low == high;
+    if empty {
+        return of;
+    }
     if simulations & BOLD != 0 {
         let wider = widening(unit);
         let [left, low, right, high] = of.bounds;
@@ -58,7 +80,14 @@ pub fn extent(mut of: Extent, simulations: u32, unit: u16) -> Extent {
     }
     if simulations & OBLIQUE != 0 {
         let [left, low, right, high] = of.bounds;
-        of.bounds = [leaned(left, low), low, leaned(right, high), high];
+        if sideways {
+            let [low, high] = [lowered(low, right), lowered(high, left)];
+            let origin = i32::from(of.top).saturating_add(i32::from(of.bounds[3])).saturating_sub(i32::from(of.width).saturating_mul(SLANT) >> 9);
+            of.top = i16::clamped(origin.saturating_sub(i32::from(high)));
+            of.bounds = [left, low, right, high];
+        } else {
+            of.bounds = [leaned(left, low), low, leaned(right, high), high];
+        }
     }
     of
 }
