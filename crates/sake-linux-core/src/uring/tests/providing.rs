@@ -109,6 +109,23 @@ proptest! {
     }
 
     #[test]
+    fn repeating_requests_go_on_while_they_move(multishot in any::<bool>(), selects in any::<bool>(), wait_all in any::<bool>(), length in 0_u32..2, result in -2_i32..3) {
+        let entry = Entry { opcode: 27, flags: if selects { 0x20 } else { 0 }, priority: if multishot { 2 } else { 0 }, descriptor: 4, offset: 0, address: 0, length, operation_flags: if wait_all { 0x100 } else { 0 }, user_data: 1, buffer_index: 5, personality: 0, file_index: 0 };
+        let valid = !multishot || (selects && !wait_all && length == 0);
+        match judge(&entry) {
+            Verdict::Perform { operation, .. } => {
+                prop_assert!(valid);
+                prop_assert_eq!(operation.repeating(), multishot);
+                prop_assert_eq!(operation.goes_on(result), multishot && result > 0);
+            }
+            verdict @ (Verdict::Done { .. } | Verdict::Refused(_) | Verdict::Unheld(_)) => {
+                let refused = Verdict::Refused(Completion { user_data: 1, result: -22, flags: 0, chain: None, hidden: false });
+                prop_assert_eq!((valid, verdict), (false, refused));
+            }
+        }
+    }
+
+    #[test]
     fn buffer_changes_are_checked_as_linux_does(
         removes in any::<bool>(),
         count in prop_oneof![Just(0_i32), Just(-1), Just(65536), Just(65537), 1_i32..4],

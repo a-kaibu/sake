@@ -125,6 +125,60 @@ static void ring_receiving_chosen(struct ring_view *ring) {
     call3(CALL_CLOSE, (word)ends[0], 0, 0);
 }
 
+// 残りがあるかの旗 (SOCK_NONEMPTY) は、unix のソケットでは版で違うので除いて読む。
+static void ring_drain_unflagged(struct ring_view *ring) {
+    u32 head = ring_word(ring, ring->cq[O_HEAD]), tail = ring_word(ring, ring->cq[O_TAIL]);
+    number("completions", (sword)(tail - head));
+    for (; head != tail; head++) {
+        volatile u32 *done = ring->rings + ring->cq[CQ_O_CQES] / 4 + (head & (ring->cq_entries - 1)) * 4;
+        number("data", done[0]);
+        number("result", (sword)(int)done[2]);
+        number("flags", done[3] & ~4u);
+    }
+    ring->rings[ring->cq[O_HEAD] / 4] = head;
+}
+
+// 受け取るたびに答える受け取り。
+static void ring_receiving_repeatedly(struct ring_view *ring) {
+    int ends[2];
+    call4(CALL_SOCKETPAIR, 1, 1, 0, (word)ends);
+    ring_pool_clear();
+    struct ring_request repeated = ring_selecting(REQUEST(OP_RECV, .fd = ends[0], .priority = 2), 6);
+    struct ring_request asked = repeated;
+    asked.flags = 0;
+    ring_now("without a group", ring, asked, 671);
+    asked = repeated;
+    asked.operation_flags = 0x100;
+    ring_now("waiting for all", ring, asked, 673);
+    ring_now("for repeats", ring, ring_provide_of(ring_pool[0], 4, 4, 90, 6), 674);
+    call3(CALL_WRITE, (word)ends[1], (word) "abcdefgh", 8);
+    struct ring_request batch[2] = {repeated, ring_nothing_to_do()};
+    for (u32 i = 0; i < 2; i++) {
+        u32 slot = ring_word(ring, ring->sq[O_TAIL]) & (ring->sq_entries - 1);
+        ring_put(ring, &batch[i]);
+        ring->entries[slot * 16 + 8] = 675 + i;
+    }
+    number("data already there", ring_enter(ring->fd, 2, 3, RING_GETEVENTS));
+    ring_drain_unflagged(ring);
+    ring_pool_shown(0);
+    call3(CALL_WRITE, (word)ends[1], (word) "ij", 2);
+    number("arrived", ring_enter(ring->fd, 0, 1, RING_GETEVENTS));
+    ring_drain_unflagged(ring);
+    // 組が空になれば ENOBUFS で終わる。
+    call3(CALL_WRITE, (word)ends[1], (word) "klmnop", 6);
+    number("ran out", ring_enter(ring->fd, 0, 2, RING_GETEVENTS));
+    ring_drain_unflagged(ring);
+    ring_now("refill repeats", ring, ring_provide_of(ring_pool[0], 4, 4, 100, 6), 677);
+    ring_now("again", ring, repeated, 678);
+    ring_now("cancel", ring, ring_cancel_of(678, -1, 0), 679);
+    ring_now("again to the end", ring, repeated, 680);
+    call3(CALL_CLOSE, (word)ends[1], 0, 0);
+    number("closed", ring_enter(ring->fd, 0, 1, RING_GETEVENTS));
+    ring_drain_unflagged(ring);
+    ring_now("left over", ring, ring_unprovide_of(100, 6), 681);
+    call3(CALL_CLOSE, (word)ends[0], 0, 0);
+}
+
 static void ring_provided(void) {
     struct ring_view ring;
     ring_open_view(&ring, 8, 0);
@@ -132,5 +186,6 @@ static void ring_provided(void) {
     ring_choosing(&ring);
     ring_receiving_chosen(&ring);
     ring_linked_chosen(&ring);
+    ring_receiving_repeatedly(&ring);
     call3(CALL_CLOSE, (word)ring.fd, 0, 0);
 }

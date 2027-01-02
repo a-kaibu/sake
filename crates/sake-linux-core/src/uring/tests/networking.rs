@@ -27,7 +27,7 @@ proptest! {
         } else {
             let flags = if receives { flags } else { flags | 0x4000 };
             let sending = if receives { Sending::Receive } else { Sending::Send { to: offset.into(), to_length: u16::try_from(file_index).unwrap() } };
-            let manner = Manner { poll_first: priority & 1 != 0, dont_wait: flags & 0x40 != 0, wait_all: flags & 0x100 != 0 };
+            let manner = Manner { poll_first: priority & 1 != 0, dont_wait: flags & 0x40 != 0, wait_all: flags & 0x100 != 0, repeating: false };
             perform(Operation::Message { sending, descriptor: 5, address: 0x1000, length: 0, flags, manner, choice: Choice::Address })
         };
         prop_assert_eq!(judge(&entry(opcode, priority, [offset, file_index], flags)), expected);

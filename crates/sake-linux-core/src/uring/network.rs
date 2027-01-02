@@ -86,6 +86,8 @@ pub struct Manner {
     pub dont_wait: bool,
     /// 全て移すまで待つ (`MSG_WAITALL`)。
     pub wait_all: bool,
+    /// 受け取るたびに答えを置いて待ち続ける (`IORING_RECV_MULTISHOT`)。
+    pub repeating: bool,
 }
 
 /// 送受信の欄を確かめる。
@@ -96,16 +98,17 @@ const fn transfer(entry: &Entry, sending: Sending) -> Result<Operation, Unprepar
         return Err(Unprepared::Invalid);
     }
     let selects = entry.flags & SELECT != 0;
-    // (緩衝の組を使わない MULTISHOT は EINVAL。組を使う MULTISHOT は sake が持たない)
-    if flags & MULTISHOT != 0 {
-        return Err(if selects { Unprepared::Unheld } else { Unprepared::Invalid });
+    // (繰り返す受け取りは組から選び、長さは指さず、全てを待たない)
+    let repeating = flags & MULTISHOT != 0;
+    if repeating && (!selects || entry.operation_flags & WAIT_ALL != 0 || entry.length != 0) {
+        return Err(Unprepared::Invalid);
     }
     if flags & FIXED_BUFFER != 0 {
         return Err(Unprepared::Unheld);
     }
     // (送る向きは MSG_NOSIGNAL を足すので、SIGPIPE は送られない)
     let message_flags = if sending.receives() { entry.operation_flags } else { entry.operation_flags | NO_SIGNAL };
-    let manner = Manner { poll_first: flags & POLL_FIRST != 0, dont_wait: message_flags & DONT_WAIT != 0, wait_all: message_flags & WAIT_ALL != 0 };
+    let manner = Manner { poll_first: flags & POLL_FIRST != 0, dont_wait: message_flags & DONT_WAIT != 0, wait_all: message_flags & WAIT_ALL != 0, repeating };
     let choice = if selects { Choice::Group(entry.buffer_index) } else { Choice::Address };
     Ok(Operation::Message { sending, descriptor: entry.descriptor, address: entry.address, length: entry.length, flags: message_flags, manner, choice })
 }

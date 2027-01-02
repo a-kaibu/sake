@@ -107,7 +107,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         // (TCP の接続は、Linux ではすぐに成っても後で終わる。受け付けの側が先に起きる)
         let connecting = matches!(operation, Operation::Connect { .. }) && self.internet_stream(fd);
-        let (attempt, next) = self.ring_try(number, operation, Trying { fd, resumed: None, chain: tag.chain })?;
+        let (attempt, next) = self.ring_issue(number, operation, Trying { fd, resumed: None, chain: tag.chain }, tag.user_data)?;
         Ok(match attempt {
             Attempt::Done { result: 0, .. } if connecting => return self.ring_arm(number, next, (fd, 0), tag),
             Attempt::Done { result, flags, killed } => Performed::Done { result, flags, later: Vec::new(), killed },
@@ -193,7 +193,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             if sensed.ok_or(Failure::Unsupported(Case::RingOperation(poll.opcode())))?.happened == 0 {
                 continue;
             }
-            let (attempt, next) = if matches!(then.operation, Operation::Accept { repeating: true, .. }) { (self.ring_accepts(number, &poll, then)?, then.operation) } else { self.ring_borrowing(number, &poll, then)? };
+            let (attempt, next) = self.ring_borrowing(number, &poll, then)?;
             let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
             match attempt {
                 Attempt::Blocked(done) => {
@@ -215,24 +215,30 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         Ok((moved || advanced, killed.or(signal)))
     }
 
-    /// 繰り返す受け付けは、接続のある間、続きのある答えを置いて次を受け付ける。待つか、誤りか、答えの置き場が無くなれば返る。
-    fn ring_accepts(&mut self, number: u64, poll: &Poll, then: Then) -> Result<Attempt, Failure> {
+    /// `operation` を行ってみる。繰り返す要求は、続けられる間、続きのある答えを置いて次を行う。待つか、終わるか、答えの置き場が
+    /// 無くなれば返る。
+    fn ring_issue(&mut self, number: u64, operation: Operation, trying: Trying, user_data: u64) -> Result<(Attempt, Operation), Failure> {
         loop {
-            let (attempt, _) = self.ring_borrowing(number, poll, then)?;
-            let Attempt::Done { result, flags, killed: None } = attempt else { return Ok(attempt) };
+            let (attempt, next) = self.ring_try(number, operation, trying)?;
+            // (繰り返す要求は、次も頼まれたとおりに選ぶ)
+            let next = if operation.repeating() { operation } else { next };
+            let Attempt::Done { result, flags, killed: None } = attempt else { return Ok((attempt, next)) };
+            if !operation.goes_on(result) {
+                return Ok((attempt, next));
+            }
             let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
             let mut window = Window { space: &mut self.memory.space, number };
-            if result < 0 || instance.ring.room(&mut window)? == 0 {
-                return Ok(attempt);
+            if instance.ring.room(&mut window)? == 0 {
+                return Ok((attempt, next));
             }
-            instance.publish(&mut window, &[Completion { user_data: poll.user_data, result, flags: flags | MORE, chain: None, hidden: false }], &[])?;
+            instance.publish(&mut window, &[Completion { user_data, result, flags: flags | MORE, chain: None, hidden: false }], &[])?;
         }
     }
 
     /// 要求の持つ開いたものを指す記述子を借りて、行い直す。
     fn ring_borrowing(&mut self, number: u64, poll: &Poll, then: Then) -> Result<(Attempt, Operation), Failure> {
         let fd = self.disk.files.lend(poll.description).map_err(crate::calls::files::failure)?;
-        let attempt = self.ring_try(number, then.operation, Trying { fd, resumed: Some(then.done), chain: poll.chain });
+        let attempt = self.ring_issue(number, then.operation, Trying { fd, resumed: Some(then.done), chain: poll.chain }, poll.user_data);
         self.disk.files.unlend().map_err(crate::calls::files::failure)?;
         attempt
     }
