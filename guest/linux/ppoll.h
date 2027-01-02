@@ -2,6 +2,8 @@
 
 #ifdef __aarch64__
 enum { POLL_LONG = CALL_PPOLL };
+#elif defined(__x86_64__)
+enum { POLL_LONG = CALL_PPOLL };
 #else
 enum { POLL_LONG = 309, POLL_WIDE = 414 };
 #endif
@@ -46,14 +48,19 @@ static void timed_polls(void) {
     call3(CALL_WRITE, (word)full[1], (word) "x", 1);
     timed_polls_of(POLL_LONG, (int)sizeof(long) == 8 ? 8 : 4, full[0], empty[0]);
 #ifndef __aarch64__
+#ifdef __i386__
     timed_polls_of(POLL_WIDE, 8, full[0], empty[0]);
+    const word interrupted_call = POLL_WIDE;
+#else
+    const word interrupted_call = POLL_LONG;
+#endif
     // 待っている間のシグナルは EINTR で、残りの時間を書く。
     int ready[2];
     call3(CALL_PIPE, (word)ready, 0, 0);
     sword child = fork_process();
     if (child == 0) {
         catch_interrupts(ready[1]);
-        timed_poll(POLL_WIDE, 8, "interrupted", empty[0], 100, 0, 0);
+        timed_poll(interrupted_call, 8, "interrupted", empty[0], 100, 0, 0);
         leave(0);
     }
     interrupt_until_done(child, ready);

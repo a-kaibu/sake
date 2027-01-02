@@ -189,6 +189,8 @@ impl Process {
                 self.resume(spaces)?
             }
             Called::Yield => {
+                let own = &mut self.libc.kin.account.own;
+                own.voluntary = own.voluntary.saturating_add(1);
                 self.resume(spaces)?;
                 self.rotate(spaces, files)?;
                 Progress::Ran

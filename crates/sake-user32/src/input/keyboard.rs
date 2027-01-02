@@ -27,9 +27,10 @@ fn loading<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Guest<'a> {
 }
 
 /// キーボードの配列の関数。
-pub static APIS: [Api; 22] = [
+pub static APIS: [Api; 23] = [
     row!(User32, "GetKeyboardLayout", pure(keyboard) calls::layout, FirstUse::BOTH),
     row!(User32, "GetKeyboardLayoutNameA", pure(keyboard) calls::layout_name),
+    row!(User32, "GetKeyboardLayoutNameW", pure(keyboard) calls::layout_name_w),
     row!(User32, "GetKeyboardState", pure(keyboard) calls::keyboard_state),
     row!(User32, "MapVirtualKeyExA", pure(keyboard) calls::map_key_ex, FirstUse::CALLED),
     row!(User32, "MapVirtualKeyA", pure(keyboard) calls::map_key, FirstUse::CALLED),

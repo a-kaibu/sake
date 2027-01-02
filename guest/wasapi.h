@@ -29,7 +29,7 @@ typedef struct {
 
 /* オブジェクト `object` の `slot` 番目の方法を型 `type` で。 */
 #define SLOT(type, object, slot) ((type)(*(void ***)(object))[slot])
-#define KEPT ((void *)0xCCCCCCCCu)
+#define KEPT ((void *)(~(__UINTPTR_TYPE__)0 / 5 * 4))
 #define U(text) ((const unsigned short *)L##text)
 
 typedef DWORD(WINAPI *QUERY)(void *object, const GUID *iid, void **out);

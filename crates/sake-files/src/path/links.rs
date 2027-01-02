@@ -139,7 +139,7 @@ impl<S: Store> Files<S> {
         self.tree.permit(id, self.own, WRITE)?;
         self.idle(id)?;
         // (Linux の tmpfs は、名前で呼ばれて長さが同じなら、捨てる内容を置いていなければ時刻を残さない)
-        let kept = self.store.size(id.get()).map_err(stored)? == size && self.store.held(id.get()).map_err(stored)? == 0;
+        let kept = self.store.size(id.content()).map_err(stored)? == size && self.store.held(id.content()).map_err(stored)? == 0;
         if self.rules.manner == Manner::Linux && kept {
             self.disown(id)?;
             self.tree.tell(&reached, Change::Modified)

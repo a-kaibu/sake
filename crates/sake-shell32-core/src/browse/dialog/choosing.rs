@@ -1,6 +1,7 @@
 //! 選びの知らせ、道筋を辿って選ぶこと、OK と Cancel の答え。
 
 use sake_save::Save;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::guest::Va;
 use sake_winapi::step::Step;
 
@@ -124,17 +125,16 @@ pub(super) fn accept(state: &Boxes<'_>, hwnd: u32) -> Turn {
 /// 表示名の欄に `name` を書く。
 fn display(state: &mut Boxes<'_>, hwnd: u32, name: &[u16]) -> Result<(), sake_winapi::step::Halt> {
     let open = open_at(state.open, hwnd)?;
-    let (address, wide) = (open.info, open.wide);
+    let (address, encoding) = (open.info, open.encoding);
     let (info, _) = info_at(&mut state.guest, address, state.word)?;
     if info.display == 0 {
         return Ok(());
     }
     let mut bytes = Vec::new();
     for &unit in name.iter().chain(&[0]) {
-        if wide {
-            bytes.extend_from_slice(&unit.to_le_bytes());
-        } else {
-            bytes.push(u8::try_from(unit).ok().filter(u8::is_ascii).ok_or_else(|| refused(BrowseCase::Name))?);
+        match encoding {
+            Encoding::Wide => bytes.extend_from_slice(&unit.to_le_bytes()),
+            Encoding::Ansi => bytes.push(u8::try_from(unit).ok().filter(u8::is_ascii).ok_or_else(|| refused(BrowseCase::Name))?),
         }
     }
     state.guest.write(Va::new(info.display), &bytes)

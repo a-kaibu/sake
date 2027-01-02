@@ -27,9 +27,10 @@ mod tests;
 const BMP: [u8; 16] = guid(0x0AF1D87E_FCFE_4188_BDEB_A7906471CBE3);
 /// GUID_ContainerFormatPng。
 const PNG: [u8; 16] = guid(0x1B7CFAF4_713F_473C_BBCD_6137425FAEAF);
-/// 書き手が在りうる、ほかの入れ物 (JPEG・GIF・TIFF・ICO・WMP・DDS・HEIF・WebP)。
-const OTHER_CONTAINERS: [[u8; 16]; 8] = [
-    guid(0x19E4A5AA_5662_4FC5_A0C0_1758028E1057),
+/// GUID_ContainerFormatJpeg。
+const JPEG: [u8; 16] = guid(0x19E4A5AA_5662_4FC5_A0C0_1758028E1057);
+/// 書き手が在りうる、ほかの入れ物 (GIF・TIFF・ICO・WMP・DDS・HEIF・WebP)。
+const OTHER_CONTAINERS: [[u8; 16]; 7] = [
     guid(0x1F8A5601_7D4D_4CBD_9C82_1BC8D4EEB9A5),
     guid(0x163BCC30_E2E9_4F0B_961D_A3E9FDB788A3),
     guid(0xA3A860C4_338F_4C17_919A_FBA4B5628F21),
@@ -49,7 +50,7 @@ impl Operation for CreateEncoder {
     type Next = Next;
 
     /// # 契約
-    /// - 拒む: 工場でない物は `NotWicObject`、BMP と PNG のほかの書き手の在りうる入れ物は `UnmeasuredEncoder` で止まる
+    /// - 拒む: 工場でない物は `NotWicObject`、BMP・PNG・JPEG のほかの書き手の在りうる入れ物は `UnmeasuredEncoder` で止まる
     /// - 後: 出力先と入れ物の NULL は E_INVALIDARG、知らない入れ物は COMPONENTNOTFOUND。作り手の指定は選ぶのに使わない @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::only_the_bitmap_container_gets_an_encoder)
     fn start(mut state: State<'_>, (this, container, _vendor, out): Self::Args) -> Stepped {
         if !matches!(state.objects.kind_ref(this.0), Some(Object::Factory)) {
@@ -65,6 +66,7 @@ impl Operation for CreateEncoder {
         let container = match container {
             BMP => Container::Bmp,
             PNG => Container::Png,
+            JPEG => Container::Jpeg,
             _ => return settled(Err(Stop::Refused(Refusal::ComponentNotFound))).map(Step::Done),
         };
         Ok(Step::Ask(Wanted::Notice(Notice::Encoder), Next::Making(container, out)))
@@ -164,14 +166,18 @@ impl Operation for Commit {
 
     /// # 契約
     /// - 拒む: エンコーダーでない物は `NotWicObject` で止まる
-    /// - 後: [`Encoding::commit`] の答え。PNG は残りのファイルを書くことを頼む @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake::guests wicencpng::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::plain_answers)
+    /// - 後: [`Encoding::commit`] の答え。PNG と JPEG は残りのファイルを書くことを頼む @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake::guests wicencpng::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::plain_answers)
     fn start(mut state: State<'_>, (this,): Self::Args) -> Stepped {
         let encoding = state.encoding(this.0)?;
         match encoding.commit() {
             Ok(None) => Ok(finished()),
             Ok(Some(bytes)) => {
                 let tap = encoding.sink().map_err(|_| mismatched())?;
-                Ok(Step::Ask(Wanted::Append { tap, bytes }, Next::Closed(this.0)))
+                let wanted = match encoding.container {
+                    Container::Jpeg => Wanted::Offer { tap, bytes },
+                    Container::Bmp | Container::Png => Wanted::Append { tap, bytes },
+                };
+                Ok(Step::Ask(wanted, Next::Closed(this.0)))
             }
             Err(refusal) => settled(Err(Stop::Refused(refusal))).map(Step::Done),
         }
@@ -180,7 +186,8 @@ impl Operation for Commit {
     /// # 契約
     /// - 後: Commit 済みにして S_OK @test(sake::guests wicencpng::the_default_host_matches_windows)
     fn resume(mut state: State<'_>, next: Next, supplied: Supplied) -> Stepped {
-        let (Next::Closed(this), Supplied::Done) = (next, supplied) else { return Err(mismatched()) };
+        // JPEG は、最後の書き込みを流れが受け取らなくても S_OK。
+        let (Next::Closed(this), Supplied::Done | Supplied::Lost) = (next, supplied) else { return Err(mismatched()) };
         state.encoding(this)?.closed();
         Ok(finished())
     }
@@ -195,6 +202,7 @@ pub fn get_container_format(mut state: State<'_>, (this, out): (ComObject, Va)) 
     let guid = match state.encoding(this.0)?.container {
         Container::Bmp => BMP,
         Container::Png => PNG,
+        Container::Jpeg => JPEG,
     };
     settled(put(&mut state.guest, out, &guid))
 }

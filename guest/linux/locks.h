@@ -2,6 +2,8 @@
 
 #ifdef __aarch64__
 enum { CALL_FLOCK = 32 };
+#elif defined(__x86_64__)
+enum { CALL_FLOCK = 73 };
 #else
 enum { CALL_FLOCK = 143 };
 #endif
@@ -11,15 +13,19 @@ static sword flock_on(sword fd, word operation) { return call3(CALL_FLOCK, (word
 
 static sword opened_at(const char *path, word flags) { return call4(CALL_OPENAT, (word)-100, (word)path, flags, 0600); }
 
-// 子が取った鍵を親が待つ。子が終わって記述子が閉じれば、取れる。
+// 子が取った鍵を親が待つ。子が終わって記述子が閉じれば、取れる。子は、親が取れないことを確かめて
+// `go` に書くまで鍵を持ったまま待つので、親子の書く順は走る速さで変わらない。
 static void lock_waits(const char *path) {
-    int ready[2];
+    int ready[2], go[2];
     call3(CALL_PIPE, (word)ready, 0, 0);
+    call3(CALL_PIPE, (word)go, 0, 0);
     sword child = fork_process();
     if (child == 0) {
         sword fd = opened_at(path, 2);
         flock_on(fd, EXCLUSIVE_LOCK);
         call3(CALL_WRITE, (word)ready[1], (word) "x", 1);
+        char asked;
+        call3(CALL_READ, (word)go[0], (word)&asked, 1);
         for (int i = 0; i < 100; i++) call3(CALL_YIELD, 0, 0, 0);
         number("child holds still", flock_on(fd, EXCLUSIVE_LOCK | AT_ONCE));
         leave(0);
@@ -28,11 +34,14 @@ static void lock_waits(const char *path) {
     call3(CALL_READ, (word)ready[0], (word)&byte, 1);
     sword fd = opened_at(path, 0);
     number("busy", flock_on(fd, SHARED_LOCK | AT_ONCE));
+    call3(CALL_WRITE, (word)go[1], (word) "x", 1);
     number("waited", flock_on(fd, SHARED_LOCK));
     reap(child);
     call3(CALL_CLOSE, (word)fd, 0, 0);
     call3(CALL_CLOSE, (word)ready[0], 0, 0);
     call3(CALL_CLOSE, (word)ready[1], 0, 0);
+    call3(CALL_CLOSE, (word)go[0], 0, 0);
+    call3(CALL_CLOSE, (word)go[1], 0, 0);
 }
 
 #ifndef __aarch64__
@@ -142,13 +151,15 @@ static void file_locks(void) {
 // 範囲の鍵 (fcntl)。欄は struct flock (arm64) と struct flock64 (i386) の並び。
 #ifdef __aarch64__
 enum { ASK_LOCK = 5, TRY_LOCK = 6, WAIT_LOCK = 7, OPEN_ASK = 36, OPEN_TRY = 37, OPEN_WAIT = 38 };
+#elif defined(__x86_64__)
+enum { ASK_LOCK = 5, TRY_LOCK = 6, WAIT_LOCK = 7, OPEN_ASK = 36, OPEN_TRY = 37, OPEN_WAIT = 38 };
 #else
 enum { ASK_LOCK = 12, TRY_LOCK = 13, WAIT_LOCK = 14, OPEN_ASK = 36, OPEN_TRY = 37, OPEN_WAIT = 38 };
 #endif
 enum { READ_LOCK = 0, WRITE_LOCK = 1, NO_LOCK = 2 };
 struct range_lock { short type, whence; long long start, length; int pid; } __attribute__((aligned(4)));
 
-#ifdef __aarch64__
+#ifndef __i386__
 #define CALL_RECORD CALL_FCNTL
 #else
 enum { CALL_RECORD = 221 };
@@ -197,7 +208,7 @@ static void record_arguments(const char *path) {
     number("open with pid", call3(CALL_RECORD, (word)both, OPEN_TRY, (word)&lock));
     number("open ask with pid", call3(CALL_RECORD, (word)both, OPEN_ASK, (word)&lock));
     number("process with pid", call3(CALL_RECORD, (word)both, TRY_LOCK, (word)&lock));
-#ifndef __aarch64__
+#ifdef __i386__
     static struct { short type, whence; int start, length, pid; } narrow;
     narrow.type = WRITE_LOCK, narrow.whence = 0, narrow.start = 0, narrow.length = 1;
     number("narrow", call3(CALL_FCNTL, (word)both, 6, (word)&narrow));

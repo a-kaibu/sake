@@ -178,7 +178,7 @@ fn constant_false_traps_do_not_emit_an_exit() {
         start.set_reg(Reg::Ecx, 9);
         for budget in [full.checked_sub(1).unwrap(), full] {
             let (mut got, mut memory) = (start, ram.clone());
-            let called = engine.call(&module, &mut got, &mut memory, Run { budget, sync: Sync::INTEGER }, running, &Chain::default()).unwrap();
+            let called = engine.call(&module, &mut got, &mut memory, Run { budget, sync: Sync::INTEGER }, running.clone(), &Chain::default()).unwrap();
             assert_eq!((called.fault, called.unlinked), (None, false));
             if budget < full {
                 assert_eq!((called.code, called.steps, called.optimized_steps), (Code::Short.number(), 0, 0));
@@ -241,7 +241,7 @@ fn lazy_flag_statepoints_ignore_an_entry_flags_placeholder() {
         let wasm = sake_wasm::tier::module(&sake_wasm::head::Head::new(sake_wasm::head::Imports::Memory), block).unwrap();
         let (mut engine, module, running) = direct_tier(&wasm, &ram, 2);
         let (mut got, mut memory) = (start, ram.clone());
-        let called = engine.call(&module, &mut got, &mut memory, Run { budget: 1, sync: Sync::INTEGER }, running, &Chain::default()).unwrap();
+        let called = engine.call(&module, &mut got, &mut memory, Run { budget: 1, sync: Sync::INTEGER }, running.clone(), &Chain::default()).unwrap();
         assert_eq!((called.code, called.steps, called.optimized_steps), (Code::Next.number(), 1, 1));
         assert_eq!((got, memory), (expected, reference_ram.clone()));
         engine.release(module);

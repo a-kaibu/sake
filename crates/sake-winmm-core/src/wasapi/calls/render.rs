@@ -4,12 +4,13 @@ use sake_core::end::Broken;
 use sake_num::host_len;
 use sake_winapi::args::{ComObject, DataLength, Flags};
 use sake_winapi::guest::Va;
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Halt, Operation, Step, refuse_fault};
 
 use super::enumeration::done;
 use super::pending::{operation, Pending, resumed};
 use super::streaming::{Then, caught};
-use super::{AudioCase, E_INVALIDARG, E_POINTER, Endpoints, S_OK, Wanting, put, refused, thing};
+use super::{AudioCase, E_INVALIDARG, E_POINTER, Endpoints, S_OK, Wanting, give, refused, thing};
 use crate::wasapi::objects::Thing;
 use crate::wasapi::stream::{Lent, Returned, Stream};
 
@@ -26,7 +27,7 @@ const BAD_FLAG: u32 = 4;
 
 operation!(
     /// IAudioRenderClient::GetBuffer。
-    GetBuffer, (ComObject, DataLength, Va), get_buffer
+    GetBuffer, (ComObject, DataLength, WordOut), get_buffer
 );
 operation!(
     /// IAudioRenderClient::ReleaseBuffer。
@@ -41,12 +42,12 @@ fn rendered(state: &Endpoints<'_>, this: u32) -> Result<u32, Halt> {
     }
 }
 
-fn get_buffer(state: Endpoints<'_>, (this, frames, out): (ComObject, DataLength, Va)) -> Result<Step<Wanting, Pending>, Halt> {
+fn get_buffer(state: Endpoints<'_>, (this, frames, out): (ComObject, DataLength, WordOut)) -> Result<Step<Wanting, Pending>, Halt> {
     let client = rendered(&state, this.0)?;
-    if out.get() == 0 {
+    if out.at().get() == 0 {
         return Ok(done(E_POINTER));
     }
-    caught(state, client, Then::Lend { client, frames: frames.0, out: out.get() })
+    caught(state, client, Then::Lend { client, frames: frames.0, out })
 }
 
 fn release_buffer(state: Endpoints<'_>, (this, frames, flags): (ComObject, DataLength, Flags)) -> Result<Step<Wanting, Pending>, Halt> {
@@ -63,7 +64,7 @@ fn lending<'a>(state: &'a mut Endpoints<'_>, client: u32) -> Result<&'a mut Stre
 }
 
 /// 区画を `frames` フレーム貸して、先頭を `out` へ書く。
-pub(super) fn lend(mut state: Endpoints<'_>, client: u32, frames: u32, out: Va) -> Result<Step<Wanting, Pending>, Halt> {
+pub(super) fn lend(mut state: Endpoints<'_>, client: u32, frames: u32, out: WordOut) -> Result<Step<Wanting, Pending>, Halt> {
     let stream = lending(&mut state, client)?;
     let base = stream.base;
     let answer = match stream.borrow(frames) {
@@ -71,7 +72,7 @@ pub(super) fn lend(mut state: Endpoints<'_>, client: u32, frames: u32, out: Va) 
         Lent::Nothing => S_OK,
         Lent::TooMany => BUFFER_TOO_LARGE,
         Lent::Whole => {
-            put(&mut state.guest, out, &base.to_le_bytes())?;
+            give(&mut state.guest, out, base)?;
             return Ok(done(S_OK));
         }
     };

@@ -86,4 +86,17 @@ proptest! {
         spaces.forget(200);
         prop_assert_eq!(spaces.number(200), None);
     }
+
+    /// 0 と負が番号でない引数は、正の番号だけを訳す。
+    #[test]
+    fn special_numbers_pass_through(special in i32::MIN..=0_i32, child in 3_u32..100) {
+        let mut spaces = Spaces::default();
+        prop_assert_eq!(spaces.create(2, Place::INITIAL), Ok(()));
+        spaces.fork(Fork { parent: 2, child });
+        let view = spaces.view(child);
+        let special = special.cast_unsigned();
+        prop_assert_eq!(view.global_or_special(Named::new(special)), Some(special));
+        prop_assert_eq!(view.global_or_special(Named::new(1)), Some(child));
+        prop_assert_eq!(view.global_or_special(Named::new(2)), None);
+    }
 }

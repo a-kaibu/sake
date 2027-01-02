@@ -2,6 +2,8 @@
 
 #ifdef __aarch64__
 enum { CALL_READ_LIMIT = 261 };
+#elif defined(__x86_64__)
+enum { CALL_READ_LIMIT = 302 };
 #else
 enum { CALL_READ_LIMIT = 261, CALL_READ_LIMIT32 = 340 };
 #endif
@@ -9,7 +11,7 @@ enum { CALL_READ_LIMIT = 261, CALL_READ_LIMIT32 = 340 };
 struct cpu_limit { unsigned long long soft, hard; };
 
 static void own_cpu_limit(struct cpu_limit *limit) {
-#ifdef __aarch64__
+#ifndef __i386__
     call4(CALL_READ_LIMIT, 0, 0, 0, (word)limit);
 #else
     call4(CALL_READ_LIMIT32, 0, 0, 0, (word)limit);
@@ -25,12 +27,12 @@ static void warned(int signal) {
 }
 
 static void catch_warnings(void) {
-#ifdef __aarch64__
-    static unsigned long long action[4];
-    action[0] = (word)warned;
-#else
+#if defined(__i386__) || defined(__x86_64__)
     static word action[5];
     action[0] = (word)warned, action[1] = 0x04000000, action[2] = (word)queue_restore;
+#else
+    static unsigned long long action[4];
+    action[0] = (word)warned;
 #endif
     call4(CALL_SIGACTION, 24, (word)action, 0, 8);
 }

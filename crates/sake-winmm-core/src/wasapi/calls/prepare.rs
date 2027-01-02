@@ -2,9 +2,10 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
-use sake_winapi::args::{ComObject, Flags, Offset, ValueType};
+use sake_winapi::args::{ComObject, Flags, ValueType};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::LargeInteger;
 use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
 
 use super::enumeration::done;
@@ -61,12 +62,13 @@ pub struct Plan {
 
 operation!(
     /// IAudioClient::Initialize。
-    Initialize, (ComObject, ValueType, Flags, Offset, Offset, Offset, Offset, Va, Va), initialize
+    Initialize, (ComObject, ValueType, Flags, LargeInteger, LargeInteger, Va, Va), initialize
 );
 
-fn initialize(state: Endpoints<'_>, (this, mode, flags, length_low, length_high, _, _, format, session): (ComObject, ValueType, Flags, Offset, Offset, Offset, Offset, Va, Va)) -> Result<Step<Wanting, Pending>, Halt> {
+fn initialize(state: Endpoints<'_>, (this, mode, flags, length, _, format, session): (ComObject, ValueType, Flags, LargeInteger, LargeInteger, Va, Va)) -> Result<Step<Wanting, Pending>, Halt> {
     let client = client(&state, this.0)?;
-    let request = Request { mode: mode.0, flags: flags.0, length_low: length_low.0, length_high: length_high.0, format: format.get(), session: session.get() };
+    let Halves { low: length_low, high: length_high } = Halves::of(length.0);
+    let request = Request { mode: mode.0, flags: flags.0, length_low, length_high, format: format.get(), session: session.get() };
     caught(state, client, Then::Prepare { client, request })
 }
 

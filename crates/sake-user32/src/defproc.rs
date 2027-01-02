@@ -6,6 +6,7 @@
 //! WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送り、
 //! WM_RBUTTONUP は WM_CONTEXTMENU を送り、WM_PAINT は描き直しを済ませる。
 
+pub(super) use sake_user32_core::dispatching::WM_DWMNCRENDERINGCHANGED;
 use crate::seq::Words;
 use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
@@ -131,8 +132,6 @@ pub(super) const WM_NOTIFYFORMAT: u32 = 0x0055;
 pub(super) const NF_QUERY: u32 = 3;
 pub(super) const NFR_ANSI: u32 = 1;
 pub(super) const WM_STYLECHANGED: u32 = 0x007D;
-/// WM_DWMNCRENDERINGCHANGED (枠つきのウィンドウを見せた後に届く)。
-pub(super) const WM_DWMNCRENDERINGCHANGED: u32 = 0x031F;
 /// WINDOWPOS の flags の位置 (7 番目の語)。
 const WINDOWPOS_WORDS: usize = 7;
 

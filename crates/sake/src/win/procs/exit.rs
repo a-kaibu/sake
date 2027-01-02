@@ -18,7 +18,7 @@ impl Windows {
             if let Object::Pipe(end) = object {
                 super::super::kernel32::pipe::close(&mut self.own.kernel32, self.core.process, env, end)?;
             }
-            match exit_count(&object) {
+            match object.counted() {
                 Some(Shared::Mutex(key)) => match self.own.kernel32.objects.closed(Shared::Mutex(key)).map_err(state)? {
                     Closed::Open => {}
                     Closed::Last => self.own.kernel32.mutexes.remove(key),
@@ -40,7 +40,7 @@ impl Windows {
             }
         }
         let parked = &self.procs.parked;
-        let holder = |shared: Shared| parked.iter().find(|(_, other)| other.core.handles.holds(|object| exit_count(object) == Some(shared))).map(|(process, _)| *process);
+        let holder = |shared: Shared| parked.iter().find(|(_, other)| other.core.handles.holds(|object| object.counted() == Some(shared))).map(|(process, _)| *process);
         self.own.kernel32.waitables.owner_ended(&mut self.core.cycles, env.kernel, self.core.process, |object| holder(Shared::Timer(object)))?;
         super::super::kernel32::mutex::owner_ended(&mut self.own.kernel32.mutexes, env.kernel, |key| holder(Shared::Mutex(key)))?;
         for section in self.own.kernel32.space.allocations.values().filter_map(|allocation| allocation.section()) {
@@ -102,36 +102,5 @@ impl Windows {
             Some(code) => Ok(Some(code)),
             None => self.process_exit_code(process),
         }
-    }
-}
-
-/// 終わる子のプロセスのハンドルの中身 `object` のうち、システム全体の名前空間に数えたもの。
-///
-/// # 契約
-/// - 拒む: 名前空間に数えないものは `None` @kani(procs_exit_count)
-/// - 後: イベント・セマフォ・mutex・待機可能タイマ・写像はその名前空間の項目 @kani(procs_exit_count) @test(sake::guests childproc::the_default_host_matches_windows)
-pub(in crate::win) const fn exit_count(object: &Object) -> Option<Shared> {
-    match *object {
-        Object::Event(event) => Some(Shared::Event(event.object)),
-        Object::Semaphore(semaphore) => Some(Shared::Semaphore(semaphore.object)),
-        Object::Timer(timer) => Some(Shared::Timer(timer.object)),
-        Object::Mutex(mutex) => Some(Shared::Mutex(mutex.key)),
-        Object::Section(key, _) => Some(Shared::Section(key)),
-        Object::Shared(shared) => Some(Shared::Resource(shared.key)),
-        Object::Null
-        | Object::Pipe(_)
-        | Object::ConsoleOutput(_)
-        | Object::File(_)
-        | Object::Thread(_)
-        | Object::Key(..)
-        | Object::Desktop
-        | Object::Station
-        | Object::Process(_)
-        | Object::Change(_) | Object::Port(_)
-        | Object::ChildProcess(_)
-        | Object::ChildThread(_)
-        | Object::Token(..)
-        | Object::Socket(_)
-        | Object::Snapshot(_) | Object::Directory(_) => None,
     }
 }

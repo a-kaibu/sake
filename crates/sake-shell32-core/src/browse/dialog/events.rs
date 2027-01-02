@@ -2,6 +2,7 @@
 
 use sake_num::low_word;
 use sake_save::Save;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::{Hwnd, MessageNumber};
 use sake_winapi::portable::{MessageWparam, ProcedureLparam};
 use sake_winapi::step::{Operation, Step};
@@ -35,7 +36,7 @@ pub enum Stage {
     /// WM_NOTIFYFORMAT の答えを置いた。
     Formatted,
     /// 欄を引いて、その文字を置く。
-    Status { lparam: u32, wide: bool },
+    Status { lparam: u32, encoding: Encoding },
     /// OK を引いて、使えるかを変える。
     Enabling { on: u32 },
     /// OK を引いて、文字を変える。
@@ -115,15 +116,15 @@ fn ordered(state: &mut Boxes<'_>, hwnd: u32, (message, wparam, lparam): (u32, u3
         return done(0);
     }
     match order {
-        Order::StatusText { wide } => call(Export::Item, vec![hwnd, u32::from(STATUS_ID)], Stage::Status { lparam, wide }),
+        Order::StatusText { encoding } => call(Export::Item, vec![hwnd, u32::from(STATUS_ID)], Stage::Status { lparam, encoding }),
         Order::EnableOk => call(Export::Item, vec![hwnd, OK], Stage::Enabling { on: u32::from(lparam != 0) }),
         Order::OkText => call(Export::Item, vec![hwnd, OK], Stage::Labelling { lparam }),
         Order::Expand => done(0),
-        Order::Select { wide } => {
+        Order::Select { encoding } => {
             let target = if wparam == 0 {
                 path::parts_in(&mut state.guest, lparam)?
             } else {
-                let units = path::text_at(&mut state.guest, lparam, wide)?;
+                let units = path::text_at(&mut state.guest, lparam, encoding)?;
                 let bytes: Option<Vec<u8>> = units.iter().map(|&unit| u8::try_from(unit).ok()).collect();
                 let Some(target) = bytes.and_then(|bytes| path::parts_of(&bytes)) else { return done(0) };
                 target
@@ -134,12 +135,13 @@ fn ordered(state: &mut Boxes<'_>, hwnd: u32, (message, wparam, lparam): (u32, u3
 }
 
 /// `to` の文字を `text` の文字列にする。木の窓は ANSI なので、W の文字列は ANSI に直して置く。
-fn write(state: &mut Boxes<'_>, to: u32, text: u32, wide: bool) -> Turn {
-    if wide {
-        let units = path::text_at(&mut state.guest, text, true)?;
-        Ok(Step::Ask(Request::Ansi(units), Next::from(Stage::Converted { to })))
-    } else {
-        call(Export::SetText, vec![to, text], Stage::Changed)
+fn write(state: &mut Boxes<'_>, to: u32, text: u32, encoding: Encoding) -> Turn {
+    match encoding {
+        Encoding::Wide => {
+            let units = path::text_at(&mut state.guest, text, encoding)?;
+            Ok(Step::Ask(Request::Ansi(units), Next::from(Stage::Converted { to })))
+        }
+        Encoding::Ansi => call(Export::SetText, vec![to, text], Stage::Changed),
     }
 }
 
@@ -147,9 +149,9 @@ fn write(state: &mut Boxes<'_>, to: u32, text: u32, wide: bool) -> Turn {
 pub(super) fn resumed(state: &mut Boxes<'_>, stage: Stage, reply: &Told) -> Turn {
     match stage {
         Stage::Formatted => done(ANSI),
-        Stage::Status { lparam, wide } => write(state, value(reply)?, lparam, wide),
+        Stage::Status { lparam, encoding } => write(state, value(reply)?, lparam, encoding),
         Stage::Enabling { on } => call(Export::Enable, vec![value(reply)?, on], Stage::Changed),
-        Stage::Labelling { lparam } => write(state, value(reply)?, lparam, true),
+        Stage::Labelling { lparam } => write(state, value(reply)?, lparam, Encoding::Wide),
         Stage::Converted { to } => {
             let block = value(reply)?;
             call(Export::SetText, vec![to, block], Stage::Shown { block })

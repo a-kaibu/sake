@@ -3,6 +3,11 @@
 #[cfg(test)]
 mod tests;
 
+use sake_host::HostPath;
+
+/// 一覧の DLL のうち、システムのディレクトリでなく `C:\Windows` にあるもの (TWAIN のデータソースの管理者)。
+const IN_WINDOWS: &str = "twain_32.dll";
+
 /// KnownDLLs (32 ビットのプロセス): 実行ファイルと同じ所に同じ名前の DLL があっても、OS のものを使う。
 const KNOWN_DLLS: [&str; 34] = [
     "advapi32.dll", "clbcatq.dll", "combase.dll", "comdlg32.dll", "coml2.dll", "difxapi.dll", "gdi32.dll", "gdi32full.dll",
@@ -44,6 +49,20 @@ pub fn known(name: &str) -> bool {
 #[must_use]
 pub fn present(name: &str) -> bool {
     SYSTEM_DLLS.lines().chain(SYSTEM_MODULES.lines()).any(|line| line.eq_ignore_ascii_case(name))
+}
+
+/// 道筋 `path` が、Windows 実機のシステムのディレクトリに在る DLL ([`present`]) か。
+///
+/// # 契約
+/// - 後: `C:\Windows\System32` か `C:\Windows\SysWOW64` のすぐ下の、[`IN_WINDOWS`] でない一覧の名前か、`C:\Windows` のすぐ下の [`IN_WINDOWS`] なら真 (どれも大文字と小文字を区別しない) @test(sake::guests searchpath::the_default_host_matches_windows) @test(system_dlls_live_in_their_directories)
+#[must_use]
+pub fn placed(path: &HostPath) -> bool {
+    let Some(parts) = path.parts().iter().map(|part| part.as_str().map(str::to_ascii_lowercase)).collect::<Option<Vec<String>>>() else { return false };
+    match parts.iter().map(String::as_str).collect::<Vec<&str>>().as_slice() {
+        ["windows", file] => *file == IN_WINDOWS,
+        ["windows", "system32" | "syswow64", file] => *file != IN_WINDOWS && present(file),
+        _ => false,
+    }
 }
 
 /// 名前 (大文字と小文字を区別しない) の DLL が Windows 実機のシステムのディレクトリに無いことの証。

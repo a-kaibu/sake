@@ -29,3 +29,16 @@ proptest! {
         }
     }
 }
+
+/// 区画の丸めは、あり得る全ての和で、割合にしてから最も近いバイトにしたものと同じ。
+#[test]
+fn the_lanes_round_like_the_shares() {
+    for eighths in 0..=u16::from(u8::MAX) * 128 {
+        let want = nearest_byte(mixed_share(eighths));
+        // 区画の隣に最大の値があっても変わらない。
+        let full = u64::from(u8::MAX) * 1024;
+        let sum = u64::from(eighths) * 8 + 7;
+        assert_eq!(bytes(sum | full << LANE | sum << (2 * LANE)), [want, u8::MAX, want, 0], "{eighths}");
+        assert_eq!(bytes(full | sum << LANE), [u8::MAX, want, 0, 0], "{eighths}");
+    }
+}

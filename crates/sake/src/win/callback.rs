@@ -12,6 +12,7 @@ mod steps;
 
 pub use arg::{Arg, Args};
 
+use sake_kernel32_core::exception::trap;
 use sake_kernel32_core::exception::guard::guard_at;
 use sake_kernel32_core::counts::Since;
 use sake_kernel32_core::memory::regions::At as Displaced;
@@ -207,7 +208,7 @@ impl Windows {
             Some(Ok(bits)) => bits,
             Some(Err(sake_cpu::exec::Exit::Trap(trap))) => {
                 let (eip, mxcsr) = (entry.cpu.eip, entry.cpu.sse.mxcsr());
-                return self.raise(env, thread, crate::run::exception(eip, trap, mxcsr)?);
+                return self.raise(env, thread, crate::run::exception(trap::Stopped { eip, trap, mxcsr })?);
             }
             Some(Err(sake_cpu::exec::Exit::Budget | sake_cpu::exec::Exit::Gate(_) | sake_cpu::exec::Exit::Fault(_) | sake_cpu::exec::Exit::Unsupported(_) | sake_cpu::exec::Exit::TimeStamp | sake_cpu::exec::Exit::LoadSegment(_))) => return Err(state("戻り値を取り出せない")),
         };

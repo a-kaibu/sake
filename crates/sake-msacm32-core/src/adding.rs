@@ -1,8 +1,10 @@
 //! 駆動部を足すことと外すこと (acmDriverAddA/W・acmDriverRemove)。知らせは駆動部の手順を頼む。決まりは Windows 実機
 //! (guest/acmuser.golden) で測った。
 
-use sake_winapi::encoding::Encoding;
-use sake_winapi::args::{AcmHandle, Flags, Hinstance, Number};
+use std::marker::PhantomData;
+
+use sake_winapi::encoding::Form;
+use sake_winapi::args::{AcmHandle, Ansi, Flags, Hinstance, Number, Wide};
 use sake_winapi::error::WinError;
 use sake_winapi::portable::{HandleOut, LongPtr};
 use sake_winapi::step::{Answer, Halt, Step};
@@ -39,18 +41,18 @@ const fn quiet(value: u32) -> Result<Turn, Halt> {
 ///
 /// # 契約
 /// - 後: 出力先が NULL なら MMSYSERR_INVALPARAM、知らない旗は MMSYSERR_INVALFLAG (どちらも他を変えない)。他は出力先を NULL に、最後のエラーを 0 にし、NULL の名前は MMSYSERR_NODRIVER、NULL のウィンドウは MMSYSERR_INVALHANDLE、手続きか HINSTANCE が NULL か順位が 0 でなければ MMSYSERR_INVALPARAM、同じ手続きを既に足していれば MMSYSERR_ERROR、他は足す手順を頼む。名前で足すこと、ウィンドウへの知らせ、決まりの無い種類の 2、三つ目の全てのプロセスの駆動部は扱わない @test(prop_the_driver_additions_answer_for_any_arguments) @test(sake::guests acmuser::the_default_host_matches_windows)
-pub type AddA = Driven<AddCall<false>>;
+pub type AddA = Driven<AddCall<Ansi>>;
 
 /// acmDriverAddW。
 ///
 /// # 契約
 /// - 後: [`AddA`] と同じ @test(prop_the_driver_additions_answer_for_any_arguments) @test(sake::guests acmuser::the_default_host_matches_windows)
-pub type AddW = Driven<AddCall<true>>;
+pub type AddW = Driven<AddCall<Wide>>;
 
-/// [`AddA`] と [`AddW`] の中身。`WIDE` は UTF-16 の関数。
-pub enum AddCall<const WIDE: bool> {}
+/// [`AddA`] と [`AddW`] の中身。`F` は関数の文字種。
+pub struct AddCall<F>(PhantomData<F>);
 
-impl<const WIDE: bool> Call for AddCall<WIDE> {
+impl<F: Form> Call for AddCall<F> {
     type State<'a> = View<'a>;
     type Args = (HandleOut, Hinstance, LongPtr, Number, Flags);
 
@@ -85,7 +87,7 @@ impl<const WIDE: bool> Call for AddCall<WIDE> {
         let module = Object::Module.handle(serial).ok_or(Halt::Refused(Msacm32Case::DriversRunOut.into()))?;
         handles.adds = serial.saturating_add(1);
         let whom = Whom { procedure, module, owner: instance.0, instance: 0, width: out.width() };
-        let kind = if WIDE { Encoding::Wide } else { Encoding::Ansi };
+        let kind = F::ENCODING;
         Ok(Step::Ask(Drive(drivers::Operation::Add { serial, whom, global, others, out, kind }), ()))
     }
 }

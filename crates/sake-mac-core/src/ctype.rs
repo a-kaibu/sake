@@ -74,5 +74,17 @@ pub const fn lowered(c: i32) -> i32 {
     }
 }
 
+/// `__toupper(c)` (C の地域): 英小文字だけ大文字にする。
+///
+/// # 契約
+/// - 後: `a` から `z` は大文字、ほか (負の値と 127 より大きい値も) はそのまま @test(only_small_letters_are_raised)
+#[must_use]
+pub const fn raised(c: i32) -> i32 {
+    match c {
+        97..=122 => c.wrapping_sub(32),
+        _ => c,
+    }
+}
+
 #[cfg(test)]
 mod tests;

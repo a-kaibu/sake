@@ -286,8 +286,11 @@ static void elements(void) {
     glDisableClientState(0x8079);
     glEnableClientState(0x8076);
     glColorPointer(3, 0x1401, 0, (const BYTE *)source + 64);
+#ifndef _WIN64
+    /* x64 の Windows は、負の番号の要素を読むと落ちる。 */
     glArrayElement(-2);
     current("element.negative");
+#endif
     glEnableClientState(0x8074);
     glVertexPointer(2, GL_FLOAT, 0, source);
     glArrayElement(0);

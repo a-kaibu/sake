@@ -10,7 +10,7 @@ use sake::win::word::Word;
 use sake_dinput_core::device::Front;
 use sake_dinput_core::handlers::{Desk, Desks, Listener as Heard, Listening, View};
 use sake_dinput_core::object::{Edition, Gear};
-use sake_input_core::dinput::queue::{Buffer, Read};
+use sake_input_core::dinput::queue::{Buffer, Read, Taking};
 use sake_user32::input::feeds::{Alarm, Listener, Watch};
 use sake_user32::{Travel, User};
 
@@ -184,8 +184,8 @@ impl Desk for UserDesk<'_> {
         number
     }
 
-    fn read(&mut self, feed: u32, want: u32, peek: bool) -> Option<Read> {
-        self.user.desktop.feeds.get_mut(feed).map(|watch| watch.feed.buffer_mut().read(want, peek))
+    fn read(&mut self, feed: u32, taking: Taking) -> Option<Read> {
+        self.user.desktop.feeds.get_mut(feed).map(|watch| watch.feed.buffer_mut().read(taking))
     }
 
     fn image_of(&self, at: u32) -> Option<u32> {

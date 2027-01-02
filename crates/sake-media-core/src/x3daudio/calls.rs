@@ -38,12 +38,12 @@ struct Lent<'a, 'b>(&'a mut Guest<'b>);
 impl Memory for Lent<'_, '_> {
     type Fault = Halt;
 
-    fn read<const N: usize>(&mut self, at: u32) -> Result<[u32; N], Halt> {
-        self.0.words(Va::new(at))
+    fn read<const N: usize>(&mut self, at: Va) -> Result<[u32; N], Halt> {
+        self.0.words(at)
     }
 
-    fn write(&mut self, at: u32, word: u32) -> Result<(), Halt> {
-        self.0.write_words(Va::new(at), &[word])
+    fn write(&mut self, at: Va, word: u32) -> Result<(), Halt> {
+        self.0.write_words(at, &[word])
     }
 }
 

@@ -12,6 +12,7 @@ mod devmode;
 #[cfg(test)]
 mod tests;
 
+use sake_geom::Size;
 use sake_core::end::Case;
 use sake_winapi::args::{Flags, Index};
 use sake_winapi::encoding::Encoding;
@@ -77,9 +78,9 @@ fn refused(case: ScreenModeCase) -> Halt {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Screens {
     /// 今の画面の大きさ。
-    pub now: (u32, u32),
+    pub now: Size<u32>,
     /// 始めの画面の大きさ。
-    pub home: (u32, u32),
+    pub home: Size<u32>,
 }
 
 /// 列挙が読むもの。

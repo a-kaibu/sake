@@ -1,19 +1,21 @@
 //! コールバックが箱へ送る BFFM_* のメッセージ。
 
+use sake_winapi::encoding::Encoding;
+
 /// 箱への指図。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Request {
-    /// 状態の欄の文字 (lParam の文字列。wide は UTF-16)。
+    /// 状態の欄の文字 (lParam の文字列)。
     StatusText {
-        /// UTF-16。
-        wide: bool,
+        /// 文字列の文字種。
+        encoding: Encoding,
     },
     /// OK を使えるか (lParam が 0 でなければ使える)。
     EnableOk,
     /// 選ぶ項目 (wParam が 0 なら lParam は項目の一覧、他は道筋)。
     Select {
-        /// UTF-16 の道筋。
-        wide: bool,
+        /// 道筋の文字種。
+        encoding: Encoding,
     },
     /// OK の文字 (lParam の UTF-16 の文字列)。
     OkText,
@@ -29,11 +31,11 @@ pub enum Request {
 #[must_use]
 pub const fn request(message: u32) -> Option<Request> {
     Some(match message {
-        0x0464 => Request::StatusText { wide: false },
+        0x0464 => Request::StatusText { encoding: Encoding::Ansi },
         0x0465 => Request::EnableOk,
-        0x0466 => Request::Select { wide: false },
-        0x0467 => Request::Select { wide: true },
-        0x0468 => Request::StatusText { wide: true },
+        0x0466 => Request::Select { encoding: Encoding::Ansi },
+        0x0467 => Request::Select { encoding: Encoding::Wide },
+        0x0468 => Request::StatusText { encoding: Encoding::Wide },
         0x0469 => Request::OkText,
         0x046A => Request::Expand,
         _ => return None,

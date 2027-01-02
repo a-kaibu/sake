@@ -19,7 +19,7 @@ use sake_process::space::{Ran, Why};
 use crate::abi::Abi;
 use crate::calls::Request;
 use crate::end::{End, Signal, Unsupported, state as broken};
-use crate::machine::{Debuggee, Delivered, Machine, Resumed, Return, Stop};
+use crate::machine::{Beginning, Debuggee, Delivered, Machine, Resumed, Return, Stop};
 use crate::mman::{Failure, ProcessMemory};
 use crate::signals::{Caught, Cause};
 
@@ -127,8 +127,8 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
         Processor::Arm { features: FEATURES }
     }
 
-    #[flux_rs::spec(fn(u64, u64) -> Result<State, End>)]
-    fn start(entry: u64, pointer: u64) -> Result<State, End> {
+    #[flux_rs::spec(fn(Beginning) -> Result<State, End>)]
+    fn start(Beginning { entry, pointer }: Beginning) -> Result<State, End> {
         let mut cpu = Cpu::new(entry);
         cpu.sp = pointer;
         Ok(State { cpu, fault: Fault::default(), code: 0, at: 0, trace: seen::Seen::default(), hardware: ArmHardware::default() })
