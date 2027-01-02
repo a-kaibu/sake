@@ -76,6 +76,18 @@ impl Loaded {
         Ok(count)
     }
 
+    /// 機械の種類、時刻の印、CheckSum。
+    ///
+    /// # Errors
+    ///
+    /// 見出しを読めない。
+    pub fn stamp(&self, guest: &mut Guest<'_>) -> Result<(u32, u32, u32), Halt> {
+        let [machine] = guest.words(self.nt.wrapping_add(4))?;
+        let [time] = guest.words(self.nt.wrapping_add(8))?;
+        let [checksum] = guest.words(self.nt.wrapping_add(24 + 64))?;
+        Ok((machine & 0xFFFF, time, checksum))
+    }
+
     /// 番地 `rva` の指す所。
     #[must_use]
     pub const fn place(&self, rva: u32) -> Va {

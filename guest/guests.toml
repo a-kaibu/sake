@@ -14870,6 +14870,23 @@ exports = ["/export:marker_one", "/export:marker_two", "/export:zz_first", "/exp
 machine = "x64"
 
 [[guest]]
+name = "dbgmodinfo"
+about = "dbghelp の SymLoadModule64 と SymGetModuleInfo64 のゲスト (`guest/dbgmodinfo.c`、Firefox・Node.js)。"
+golden = true
+exit = 42
+codepage = 1252
+exports = ["/export:marker_one"]
+
+[[guest]]
+name = "x64dbgmodinfo"
+about = "dbgmodinfo の x64 版 (`guest/x64dbgmodinfo.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+exports = ["/export:marker_one"]
+machine = "x64"
+
+[[guest]]
 name = "stackframe"
 about = "StackWalk64 の作ったフレームの鎖のゲスト (`guest/stackframe.c`)。"
 golden = true

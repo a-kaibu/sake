@@ -10,6 +10,7 @@ use sake::win::word::Word;
 use sake_imagehlp_core::addresses::{sym_from_addr, sym_function_table_access, sym_get_line_from_addr, sym_get_sym_from_addr64};
 use sake_imagehlp_core::undname::api::undecorate_symbol_name;
 use sake_imagehlp_core::cases::ImagehlpCase;
+use sake_imagehlp_core::modinfo::{sym_get_module_info64, sym_load_module64};
 use sake_imagehlp_core::modules::{Ansi, EnumerateLoadedModules, Listed, Listing, Wide};
 use sake_kernel32_core::codepage::CodePage;
 use sake_imagehlp_core::nt_header::image_nt_header;
@@ -36,7 +37,7 @@ impl sake::win::ctx::SetsLastError for Dbghelp {}
 static TABLES: &[&[Api]] = &[&APIS];
 
 /// この DLL の関数。処理は sake-imagehlp-core。
-static APIS: [Api; 21] = [
+static APIS: [Api; 23] = [
     api!(Dbghelp, "StackWalk64", step(walking) StackWalk64<Modules>),
     api!(Dbghelp, "StackWalkEx", step(walking) StackWalkEx<Modules>),
     api!(Dbghelp, "EnumerateLoadedModules64", step(listing) EnumerateLoadedModules<Listings, Ansi>),
@@ -56,6 +57,8 @@ static APIS: [Api; 21] = [
     api!(Dbghelp, "SymFromAddr", pure(view) sym_from_addr::<View>),
     api!(Dbghelp, "SymGetSymFromAddr64", pure(view) sym_get_sym_from_addr64::<View>),
     api!(Dbghelp, "UnDecorateSymbolName", pure(guest) undecorate_symbol_name),
+    api!(Dbghelp, "SymLoadModule64", pure(view) sym_load_module64::<View>),
+    api!(Dbghelp, "SymGetModuleInfo64", pure(view) sym_get_module_info64::<View>),
     api!(Dbghelp, "SymGetLineFromAddr64", pure(view) sym_get_line_from_addr::<View>),
     api!(Dbghelp, "SymFunctionTableAccess64", pure(view) sym_function_table_access::<View>),
 ];
@@ -122,6 +125,16 @@ impl Debugging for View<'_, '_, '_> {
 
     fn environment(&mut self, name: &[u8]) -> Result<Option<Vec<u8>>, Halt> {
         self.0.environment_value(name)
+    }
+
+    fn module_path(&mut self, base: u32) -> Option<Vec<u8>> {
+        self.0.module_path_of(base)
+    }
+
+    fn file_exists(&mut self, path: &[u8]) -> Result<bool, Halt> {
+        let Ok(text) = String::from_utf8(path.to_vec()) else { return Err(Halt::Refused(ImagehlpCase::SymbolFile.into())) };
+        let units: Vec<u16> = text.encode_utf16().collect();
+        Ok(attributes(self.0, &units)?.is_ok())
     }
 }
 

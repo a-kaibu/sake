@@ -2,7 +2,7 @@
 
 mod symbol64;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub use symbol64::sym_get_sym_from_addr64;
 
@@ -51,7 +51,7 @@ fn nearest(exports: &[Export], rva: u32) -> Option<Nearest> {
 }
 
 /// 像にシンボルのファイルがあれば断る。export だけからは、その答えを作れない。
-fn exports_only(state: &mut impl Debugging, image: Loaded, search: &[u8]) -> Result<(), Halt> {
+pub(crate) fn exports_only(state: &mut impl Debugging, image: Loaded, search: &[u8]) -> Result<(), Halt> {
     let mut memory = guest(state);
     if image.coff_symbols(&mut memory)? != 0 {
         return Err(Halt::Refused(ImagehlpCase::CoffSymbols.into()));

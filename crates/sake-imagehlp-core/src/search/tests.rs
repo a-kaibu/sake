@@ -48,6 +48,14 @@ impl Debugging for &mut Fake {
     fn environment(&mut self, _name: &[u8]) -> Result<Option<Vec<u8>>, Halt> {
         Ok(self.variable.clone())
     }
+
+    fn module_path(&mut self, _base: u32) -> Option<Vec<u8>> {
+        None
+    }
+
+    fn file_exists(&mut self, _path: &[u8]) -> Result<bool, Halt> {
+        Ok(false)
+    }
 }
 
 /// 道を置く。
