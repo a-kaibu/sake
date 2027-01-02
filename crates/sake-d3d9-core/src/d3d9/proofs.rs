@@ -8,7 +8,7 @@ use super::sizes::{known_version, texture_memory_left};
 use super::surface::Shape;
 use super::present::{Defaults, Present};
 use super::bits::{DepthFormat, clear_flags, full_chain, level_size, lock_part, Mip, lockable, single_control};
-use super::draw::Primitive;
+use super::draw::{Figure, Lines, Primitive};
 use sake_raster::geom::Size;
 use super::reset::{Passed, clears_last_error, failed_words, refuses, used_interval_one};
 use super::state::{Key, Layout};
@@ -163,6 +163,10 @@ fn d3d9_primitive_corners() {
     assert!(c == index + 2 && a + b == 2 * index + 1 && (a < b) == (index % 2 == 0) && a < c && b < c);
     let [a, b, c] = Primitive::Fan.numbers(index);
     assert!(a == 0 && b == index + 1 && c == index + 2);
+    let [a, b] = Lines::List.numbers(index);
+    assert!(a == index * 2 && b == a + 1);
+    let [a, b] = Lines::Strip.numbers(index);
+    assert!(a == index && b == index + 1);
 }
 
 /// インデックスの形式は INDEX16 と INDEX32 だけで、幅は 2 と 4 バイト。
@@ -176,15 +180,17 @@ fn d3d9_index_widths() {
     }
 }
 
-/// 図形の頂点の数は、並びなら個数の三倍、帯と扇なら個数に二を足した数で、32 ビットに収まらないときだけ拒む。
+/// 図形の頂点の数は、三角形の並びなら個数の三倍、帯と扇なら個数に二を足した数、線の並びなら二倍、帯なら一を足した数で、32 ビットに収まらないときだけ拒む。
 #[kani::proof]
 #[kani::unwind(1)]
 fn d3d9_vertex_counts() {
     let count: u32 = kani::any();
-    let (kind, wanted) = match kani::any::<u8>() % 3 {
-        0 => (Primitive::List, u64::from(count) * 3),
-        1 => (Primitive::Strip, u64::from(count) + 2),
-        _ => (Primitive::Fan, u64::from(count) + 2),
+    let (kind, wanted) = match kani::any::<u8>() % 5 {
+        0 => (Figure::Triangles(Primitive::List), u64::from(count) * 3),
+        1 => (Figure::Triangles(Primitive::Strip), u64::from(count) + 2),
+        2 => (Figure::Triangles(Primitive::Fan), u64::from(count) + 2),
+        3 => (Figure::Lines(Lines::List), u64::from(count) * 2),
+        _ => (Figure::Lines(Lines::Strip), u64::from(count) + 1),
     };
     match kind.vertices(count) {
         Some(vertices) => assert_eq!(u64::from(vertices), wanted),
