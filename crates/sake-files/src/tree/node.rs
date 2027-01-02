@@ -40,6 +40,8 @@ pub(crate) enum Body {
 /// 動いているプロセスで指す先の決まるリンク。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Magic {
+    /// 呼んだ利用者がたどれも読めもしない、他の利用者のプロセスのリンク。
+    Guarded,
     /// 今のプロセスの番号 (`/proc/self`)。
     Current,
     /// 今のスレッドのディレクトリ (`/proc/thread-self`)。
