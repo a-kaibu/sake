@@ -6,7 +6,7 @@ use sake::win::Reply;
 use sake::win::api::{Api, Dll, FALSE, Widths, api, unsupported};
 use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::dynamic::plug::shown;
+use sake_winload::spelling::shown;
 use core::fmt::Debug;
 use sake::win::step::{Arrived, Ask, Carried, Carry, Guest, Keep};
 use sake_save::Save;

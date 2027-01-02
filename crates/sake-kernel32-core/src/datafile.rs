@@ -1,6 +1,25 @@
 //! データとして読み込んだモジュール (LOAD_LIBRARY_AS_DATAFILE) のハンドル: ファイルを置いた基底に、下の位の印 1 を足す
 //! (Windows 実機 guest/datafile.golden の low)。
 
+use sake_core::end::Broken;
+use sake_geom::Span;
+use sake_winapi::args::Handle;
+use sake_winapi::step::Halt;
+
+use crate::mapping::{Sections, calls};
+use crate::sync::SectionKey;
+
+/// 中身を入れた写像 (ハンドル `mapping`、鍵 `key`) の `len` バイトの見え方を置き、写像のハンドルを閉じる。答えは見え方の基底で、置けなければ `None`。
+///
+/// # Errors
+/// 見え方の置き方の失敗、登録の無い写像。
+pub fn place(space: &mut dyn Sections, (mapping, key): (Handle, SectionKey), len: u32) -> Result<Option<u32>, Halt> {
+    let Ok(base) = calls::read_view(space, mapping, Span { start: 0, len })? else { return Ok(None) };
+    space.handles().remove(mapping).ok_or(Halt::Broken(Broken::State("作った写像のハンドルが無い")))?;
+    calls::close(space, key)?;
+    Ok(Some(base))
+}
+
 /// データファイルの印。
 const MARK: u32 = 1;
 /// ハンドルの下の位で印に使う部分。

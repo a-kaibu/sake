@@ -38,8 +38,6 @@ pub enum Then {
         /// 呼び終えた後。
         after: After,
     },
-    /// 実行中に読み込むか放すゲストの DLL の DllMain の戻り ([`crate::win::kernel32::dynamic`])。
-    Library,
     /// FLS の後始末の関数を順に呼ぶ ([`crate::win::kernel32::fls`])。
     Fls {
         /// 残りの関数と値。
@@ -70,7 +68,6 @@ impl Then {
             | Then::Apcs(_)
             | Then::CopyProgress(_)
             | Then::Notify { .. }
-            | Then::Library
             | Then::Fls { .. } => false,
         }
     }

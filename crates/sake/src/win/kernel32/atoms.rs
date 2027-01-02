@@ -6,10 +6,10 @@ use sake_kernel32_core::atoms::calls::Scope;
 use sake_kernel32_core::codepage::CodePage;
 use sake_winapi::guest::Guest;
 use sake_winapi::step::Halt;
+use sake_winload::finding::module_named;
 
 use crate::win::ctx::Ctx;
-use crate::win::kernel32::{Kernel32, needs};
-use crate::win::step::stopped;
+use crate::win::kernel32::Kernel32;
 
 /// 表の行が処理の関数に渡す状態。
 pub fn desk<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Desk {
@@ -26,7 +26,7 @@ impl Desk for Ctx<'_, '_, Kernel32> {
     }
 
     fn connected(&mut self) -> Result<bool, Halt> {
-        Ok(needs::module_named(self, "GlobalFindAtomW", "user32.dll").map_err(stopped)?.is_some())
+        Ok(module_named(self, "user32.dll")?.is_some())
     }
 
     fn code_page(&self) -> CodePage {
