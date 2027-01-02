@@ -1,6 +1,7 @@
 // sake を Node (V8) で計測して動かす: node node/prof.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [-o <記録>] [--every N|--no-guest] [--reference] [--speakers none] [--codepage 932|1252] [--steps N] [--bench] [--args <モジュール!名前,…>] [--args-limit N]
-//        [--fonts <ディレクトリ>] [--stdin <ファイル|->] [--screen <大きさ>] [--compat <互換設定>] [--measured-font-list] [-- 引数…]
+//        [--fonts <ディレクトリ>] [--stdin <ファイル|->] [--screen <大きさ>] [--compat <互換設定>] [--measured-font-list] [--input <台本>] [--virtual-clock] [-- 引数…]
 // 同じディレクトリの DLL を添えて、ファイルの名前で動かす。
+// --input <台本> は時刻を決めた入力 (sake の記録の input の行) を届け、--virtual-clock は時刻を仕事と眠りでだけ進める。
 // --record <記録> はホストとのやり取りも記録する。--replay <記録> [--cross] は実行の代わりに記録を再生して計測する (記録と違えば終了コード 3。
 // --cross は sake record や --reference の記録を、違う実行器で再生する)。
 //
@@ -52,6 +53,10 @@ const traced = value("--record") ?? value("--replay");
 if (rest.includes("--record") && rest.includes("--replay")) refuse("--record と --replay は一緒に使えない");
 if (rest.includes("--cross") && !rest.includes("--replay")) refuse("--cross は --replay と一緒に使う");
 if ((rest.includes("--record") || rest.includes("--replay")) && traced === undefined) refuse("--record と --replay には記録のファイルが要る");
+const inputs = value("--input");
+const virtualClock = rest.includes("--virtual-clock");
+if (rest.includes("--input") && (inputs === undefined || rest.includes("--bench"))) refuse("--input には入力の台本のファイルが要り、--bench と一緒には使えない");
+if (traced !== undefined && (inputs !== undefined || virtualClock)) refuse("--input と --virtual-clock は --record・--replay と一緒には使えない");
 if (traced !== undefined) {
   const recording = rest.includes("--record");
   const done = recording
@@ -67,6 +72,8 @@ if (traced !== undefined) {
 }
 const result = sake.run(image, {
   given: program,
+  script: inputs === undefined ? undefined : read(inputs),
+  virtualClock,
   translate,
   speakers: value("--speakers") ?? "virtual",
   codepage: Number(value("--codepage") ?? 932),
