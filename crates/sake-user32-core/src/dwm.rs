@@ -64,7 +64,7 @@ pub struct Framed<'a> {
     /// 合成の指定。
     pub composition: &'a mut Composition,
     /// ウィンドウの表。
-    pub windows: &'a Windows,
+    pub windows: &'a mut Windows,
     /// 呼んだプログラムのメモリ。
     pub guest: Guest<'a>,
 }
@@ -191,7 +191,11 @@ pub fn set_window_attribute(mut view: Framed<'_>, (hwnd, attribute, value, size)
         Target::Desktop | Target::Child | Target::Missing => Some(refusal_without_window(attribute.0, target)),
     };
     if answer.is_none() && target == Target::TopLevel {
-        view.composition.attributes.insert((hwnd, attribute.0), given);
+        if attribute.0 == CLOAK {
+            view.windows.set_cloaked(hwnd, given != 0);
+        } else {
+            view.composition.attributes.insert((hwnd, attribute.0), given);
+        }
     }
     Ok(match answer {
         None => Answer::new(S_OK),

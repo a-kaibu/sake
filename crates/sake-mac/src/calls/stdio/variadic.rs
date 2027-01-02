@@ -211,6 +211,19 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         self.cut_into(buffer, size, out)
     }
 
+    /// `asprintf(result, format, ...)`: 書いた文字列の塊を確保して `result` に置く。
+    pub(super) fn allocated_format(&mut self, cpu: &Cpu, result: u64, at: u64) -> Result<u64, Stop> {
+        let out = self.rendered(Call::frame(cpu, &[Reg::Rdx, Reg::R10, Reg::R8, Reg::R9], None), at)?;
+        let length = len64(out.bytes.len());
+        let block = self.allocate(length.saturating_add(1))?;
+        if block == 0 {
+            return Err(Stop::Unmeasured(Case::Heap));
+        }
+        self.cut_into(block, length.saturating_add(1), out)?;
+        self.store(result, &block.to_le_bytes())?;
+        Ok(length)
+    }
+
     /// `vsnprintf`: 引数はゲストの `va_list` から読み、読んだ分だけ `va_list` を進める。
     pub(super) fn listed_into(&mut self, buffer: u64, size: u64, at: u64, list: u64) -> Result<u64, Stop> {
         let held = self.take(list, 24)?;

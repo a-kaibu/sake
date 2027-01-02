@@ -120,3 +120,8 @@ pub(crate) fn guest_of(memory: &mut BTreeMap<u32, u8>) -> Guest<'_> {
 pub(crate) fn editing<'a>(menus: &'a mut Menus, bars: &'a WindowMenus, memory: &'a mut BTreeMap<u32, u8>) -> Editing<'a> {
     Editing { menus, bars, guest: guest_of(memory), code_page: CodePage::Western }
 }
+
+/// 長方形 (左, 上, 幅, 高さ)。
+pub(crate) const fn rect(left: i32, top: i32, width: i32, height: i32) -> Rect<i32> {
+    Rect { left: 0, top: 0, right: width, bottom: height }.wrapped(Point { x: left, y: top })
+}

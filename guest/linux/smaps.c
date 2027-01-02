@@ -145,6 +145,30 @@ static void shared(void) {
     show("alone", at, 1);
 }
 
+// 三つの持ち主が分け合うページ。`Pss` はページごとに切り捨てて足す。
+static void thirds(void) {
+    word at = apart(3, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, (word)-1);
+    written(at, 3);
+    int ready[2], done[2];
+    call3(CALL_PIPE2, (word)ready, 0, 0);
+    call3(CALL_PIPE2, (word)done, 0, 0);
+    char byte = 0;
+    sword children[2];
+    for (word i = 0; i < 2; i++) {
+        children[i] = call3(CALL_FORK, 0, 0, 0);
+        if (children[i] == 0) {
+            written(at, 3);
+            call3(SYS_write, (word)ready[1], (word)&byte, 1);
+            call3(SYS_read, (word)done[0], (word)&byte, 1);
+            leave(0);
+        }
+        call3(SYS_read, (word)ready[0], (word)&byte, 1);
+    }
+    show("three", at, 1);
+    for (word i = 0; i < 2; i++) call3(SYS_write, (word)done[1], (word)&byte, 1);
+    for (word i = 0; i < 2; i++) call4(SYS_wait4, (word)children[i], 0, 0, 0);
+}
+
 static void files(void) {
     static char bytes[PAGE * 2];
     sword writing = call4(CALL_OPENAT, (word)CURRENT, (word)"smapsfile", CREATE, 0644);
@@ -162,6 +186,7 @@ int start(word *stack) {
     if (scene[0] == 'a' && scene[1] == 'n') anonymous();
     else if (scene[0] == 'a') advised();
     else if (scene[0] == 's') shared();
+    else if (scene[0] == 't') thirds();
     else files();
     return 0;
 }

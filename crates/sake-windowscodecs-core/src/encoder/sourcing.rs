@@ -104,7 +104,7 @@ fn sourced(state: &mut State<'_>, job: Job, read: &[u8]) -> Stepped {
     let palette = colors_of(state.objects, job.source, from, job.turn)?;
     let encoding = state.encoding(job.encoder)?;
     let tap = encoding.sink().map_err(|_| mismatched())?;
-    let draft = encoding.stage().and_then(|stage| stage.draft()).map_err(|_| mismatched())?;
+    let (draft, book) = encoding.feeding().map_err(|_| mismatched())?;
     let (Some(size), Some(pixel)) = (draft.size, draft.pixel) else { return Err(mismatched()) };
     let convert = conversion(from, (palette.as_ref(), draft.grays.as_ref()), pixel)?;
     match pixel {
@@ -119,9 +119,10 @@ fn sourced(state: &mut State<'_>, job: Job, read: &[u8]) -> Stepped {
             let at = below.saturating_mul(u64::from(pitch)).saturating_add(u64::from(layout.offset));
             Ok(Step::Ask(Wanted::Emit { tap, header: Vec::new(), at, bytes: out }, Next::Sourced(job)))
         }
+        Chosen::Gif => Err(mismatched()),
         Chosen::Png(_) | Chosen::Jpeg(_) => {
             let out = turning::rows(job, from, convert, (size.width, pixel.row(size.width).ok_or_else(mismatched)?), read)?;
-            let bytes = match pixel.fed(draft, out)? {
+            let bytes = match pixel.fed(draft, book, out)? {
                 Ok(bytes) => bytes,
                 Err(refusal) => return settled(Err(Stop::Refused(refusal))).map(Step::Done),
             };
@@ -157,8 +158,9 @@ impl Operation for WriteSource {
     /// - 後: Initialize の前は NOTINITIALIZED、Commit の後は WRONGSTATE、源の NULL と空の矩形は E_INVALIDARG、源の拒みはその答え
     ///   (この順)。ほかはモジュールの通り、行を一つずつ頼む @test(sake::guests wicencsrc::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::sourcing::tests::a_bitmap_source_is_written_row_by_row)
     fn start(mut state: State<'_>, (this, source, rect): Self::Args) -> Stepped {
-        let (encoder, encoding) = state.owner(this.0)?;
-        let open = encoding.stage().and_then(|stage| stage.draft().map(|draft| draft.settings.turn));
+        let mut owned = state.owner(this.0)?;
+        let (encoder, container) = (owned.encoder, owned.encoding.container);
+        let open = owned.stage().and_then(|stage| stage.draft().map(|draft| draft.settings.turn));
         let turn = match open.and_then(|turn| given(source.0).map(|()| turn)) {
             Ok(turn) => turn,
             Err(refusal) => return settled(Err(Stop::Refused(refusal))).map(Step::Done),
@@ -175,6 +177,10 @@ impl Operation for WriteSource {
             }
             Some(Asked { x, y, width, height })
         };
+        // GIF は源の色からパレットを作る (測っていない)。
+        if container == Container::Gif {
+            return Err(Halt::Refused(WindowscodecsCase::UnmeasuredEncoder.into()));
+        }
         if reads_guest(state.objects, source.0) {
             return Err(Halt::Refused(WindowscodecsCase::ForeignSource.into()));
         }
@@ -190,8 +196,7 @@ impl Operation for WriteSource {
             let whole = |length: u32| i32::try_from(length).map_err(|_| unmeasured());
             Asked { x: 0, y: 0, width: whole(view.width)?, height: whole(view.height)? }
         };
-        let (_, encoding) = state.owner(this.0)?;
-        let container = encoding.container;
+        let encoding = state.encoding(encoder)?;
         // 灰色の源から索引の BMP を書くなら、源の全体の値を先に調べる。
         if let Ok(draft) = encoding.stage().and_then(|stage| stage.draft())
             && surveys(draft, (source.0, told.format), chosen(container, draft.pixel, told.format)?, turn.is_some())?
@@ -235,7 +240,7 @@ impl Operation for WriteSource {
                     let (layout, head) = headed(size, pixel, (draft.density.absent(Absent::Unset, [0, 0]), draft.heading()), &draft.colors)?;
                     (draft.written == 0 && rows != 0).then_some((u64::from(layout.offset), head))
                 }
-                Chosen::Png(_) | Chosen::Jpeg(_) => None,
+                Chosen::Png(_) | Chosen::Jpeg(_) | Chosen::Gif => None,
             };
             Ok((tap, Job { encoder, source: source.0, left: part.x, top: part.y, rows, lines, turn }, head))
         });
@@ -251,7 +256,7 @@ impl Operation for WriteSource {
         match (next, supplied) {
             (Next::Surveyed { this, source, rect }, Supplied::Row(data)) => {
                 let (this, source) = (ComObject(this), ComObject(source));
-                let (encoder, _) = state.owner(this.0)?;
+                let encoder = state.owner(this.0)?.encoder;
                 let told = facts(state.objects, source.0).map_err(|_| mismatched())?;
                 surveyed(&mut state, (encoder, source.0), (told.format, (told.size.width, told.size.height)), &data)?;
                 Self::start(state, (this, source, rect))

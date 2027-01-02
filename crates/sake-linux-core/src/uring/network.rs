@@ -1,5 +1,6 @@
 //! ソケットの要求 (受け付け・接続・送受信・shutdown) の欄の確かめ。欄の扱いは Linux 6.8 の `io_uring/net.c` による。
 
+use super::slots::Destination;
 use super::entry::{Entry, SELECT};
 use super::framed::Framing;
 use super::operation::{Operation, Unprepared};
@@ -156,13 +157,13 @@ pub(super) const fn accept(entry: &Entry) -> Result<Operation, Unprepared> {
         return Err(Unprepared::Invalid);
     }
     // (登録した枠に開く指定は、CLOEXEC と一緒には使えない)
-    if entry.file_index != 0 {
-        return Err(if flags & CLOSE_ON_EXEC != 0 { Unprepared::Invalid } else { Unprepared::Unheld });
+    if entry.file_index != 0 && flags & CLOSE_ON_EXEC != 0 {
+        return Err(Unprepared::Invalid);
     }
     if flags & !(CLOSE_ON_EXEC | NONBLOCK) != 0 {
         return Err(Unprepared::Invalid);
     }
-    Ok(Operation::Accept { descriptor: entry.descriptor, at: entry.address, size: entry.offset, flags, repeating })
+    Ok(Operation::Accept { descriptor: entry.descriptor, at: entry.address, size: entry.offset, flags, repeating, into: Destination::named(entry.file_index) })
 }
 
 /// connect の欄を確かめる。番地の長さは `addr2` の下の 32 ビット。

@@ -97,6 +97,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             Call::Unmap => self.memory.unmap(first, second),
             Call::Protect => self.memory.protect(first, second, third),
+            Call::ProtectionKey(call) => self.protection_key(call, [first, second, third, fourth]),
             Call::LockMemory => self.lock_memory(first, second, 0),
             Call::LockMemoryWith => self.lock_memory(first, second, third32),
             Call::UnlockMemory => self.unlock_memory(first, second),

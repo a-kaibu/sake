@@ -23,6 +23,16 @@ pub(super) enum Entry {
     },
 }
 
+/// 送った伝文が届かなかった知らせを受け口に並べるか (`SIO_UDP_CONNRESET`)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub enum Unreachables {
+    /// 並べる (作ったとき)。
+    #[default]
+    Told,
+    /// 並べない。
+    Ignored,
+}
+
 /// UDP のソケット一つの受け口。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub(crate) struct Mailbox {
@@ -35,6 +45,8 @@ pub(crate) struct Mailbox {
     pub(super) refused: bool,
     /// 機械の外へ送ったことがある (返事が来うる)。
     pub(super) outside: bool,
+    /// 届かなかった知らせを受けるか。
+    pub(super) unreachables: Unreachables,
 }
 
 impl Mailbox {
@@ -60,7 +72,8 @@ impl Mailbox {
 
     /// `to` へ送った伝文が届かなかった。
     pub(super) fn fail(&mut self, to: Endpoint) {
-        if self.count(|entry| matches!(entry, Entry::Failed { .. })) < FAILURES {
+        let room = self.count(|entry| matches!(entry, Entry::Failed { .. })) < FAILURES;
+        if self.unreachables == Unreachables::Told && room {
             self.queue.push_back(Entry::Failed { to });
         }
     }

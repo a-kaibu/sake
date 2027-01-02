@@ -11,6 +11,7 @@ use sake_winapi::guest::Guest;
 use sake_winapi::step::{Answer, Halt};
 
 use super::*;
+use super::options::Settings;
 use crate::object::{Face, Object};
 use crate::refusal::code;
 use crate::source::Objects;
@@ -27,7 +28,7 @@ pub(super) fn table(encoding: Encoding) -> Objects {
     let mut objects = Objects::default();
     objects.insert(Face::Factory, FACTORY, Object::Factory);
     objects.insert(Face::Encoder, ENCODER, Object::Encoder(Box::new(encoding)));
-    objects.insert(Face::EncodeFrame, FRAME, Object::EncodeFrame(ENCODER));
+    objects.insert(Face::EncodeFrame, FRAME, Object::EncodeFrame(FrameId { encoder: ENCODER, number: 0 }));
     objects
 }
 
@@ -143,14 +144,40 @@ proptest::proptest! {
 }
 
 proptest::proptest! {
-    /// 書き手の無い PNG の絵だけが、書き始めを知らせる。
+    /// 書き手の無い PNG と GIF の絵だけが、書き始めを知らせる。
     #[test]
     fn only_a_new_png_announces_its_rows(asked: [u8; 16]) {
-        for container in [Container::Bmp, Container::Png, Container::Jpeg] {
+        let told = [(Container::Bmp, None), (Container::Png, Some(asking::Notice::Rows)), (Container::Jpeg, None), (Container::Gif, Some(asking::Notice::GifRows))];
+        for (container, notice) in told {
             let draft = Draft { pixel: Some(Chosen::negotiated(container, asked)), ..Draft::default() };
-            proptest::prop_assert_eq!(draft.announces(), container == Container::Png);
+            proptest::prop_assert_eq!(draft.announces(), notice);
         }
-        proptest::prop_assert!(!Draft::default().announces());
+        proptest::prop_assert_eq!(Draft::default().announces(), None);
+    }
+
+    /// GIF は Commit した絵の後に何枚でも絵を作れ、エンコーダーの Commit は見出しを書いた時だけ終わりの印を返し、その後も絵を作れる。
+    #[test]
+    fn a_gif_takes_frame_after_frame(count in 1_u32..5, headed: bool) {
+        let mut encoding = Encoding { container: Container::Gif, ..writing(None) };
+        for number in 1..=count {
+            proptest::prop_assert_eq!(encoding.room_for_frame(), Ok(()));
+            proptest::prop_assert_eq!(encoding.adopt(), number);
+            proptest::prop_assert_eq!(encoding.room_for_frame(), Err(Refusal::WrongState));
+            proptest::prop_assert!(encoding.feeding().is_err());
+            proptest::prop_assert_eq!(encoding.stage().and_then(|stage| stage.open(Settings::default(), jpeg_write::Custom::default())), Ok(()));
+            proptest::prop_assert!(encoding.feeding().is_ok());
+            proptest::prop_assert_eq!(encoding.stage().and_then(Stage::commit), Ok(()));
+            proptest::prop_assert_eq!(encoding.pixels(), None);
+        }
+        if headed {
+            let mut draft = Draft { size: Some(Size { width: 1, height: 1 }), colors: vec![0, 1], ..Draft::default() };
+            proptest::prop_assert!(gif::fed(&mut draft, &mut encoding.gif, &[0]).is_ok());
+        }
+        proptest::prop_assert_eq!(encoding.commit(), Ok(headed.then(|| vec![sake_image::gif_write::TRAILER])));
+        encoding.closed();
+        proptest::prop_assert_eq!(encoding.commit(), Err(Refusal::WrongState));
+        proptest::prop_assert_eq!(encoding.room_for_frame(), Ok(()));
+        proptest::prop_assert!(encoding.stage().is_ok());
     }
 }
 
@@ -164,5 +191,18 @@ proptest::proptest! {
         let head = bmp::headed(Size { width: 1, height: 1 }, pixel, ([0, 0], draft.heading()), &[]).ok().map(|(layout, _)| layout.offset);
         let wide = v5 && pixel == Pixel::Bgra32;
         proptest::prop_assert_eq!(head.is_some_and(|offset| offset == 150), wide);
+    }
+}
+
+proptest::proptest! {
+    /// 最後に作った絵だけが、エンコーダーの絵の段階を持つ。後の絵を作られた絵は WRONGSTATE。
+    #[test]
+    fn only_the_last_frame_is_open(frames in 0_u32..5) {
+        let mut objects = table(Encoding { frames, ..writing(Some(Stage::Blank)) });
+        let mut memory = BTreeMap::new();
+        let mut state = lent(&mut objects, &mut memory);
+        let mut owned = state.owner(FRAME).map_err(|_| TestCaseError::fail("frame"))?;
+        proptest::prop_assert_eq!(owned.stale(), frames != 0);
+        proptest::prop_assert_eq!(owned.stage().map(|_| ()), if frames == 0 { Ok(()) } else { Err(Refusal::WrongState) });
     }
 }

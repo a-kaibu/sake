@@ -8,7 +8,7 @@ use sake_save::Save;
 use crate::bitmap::{Bitmap, Lock};
 use crate::converting::Converter;
 use crate::decoder::state::Decoding;
-use crate::encoder::Encoding;
+use crate::encoder::{Encoding, FrameId};
 use crate::foreign::{self, Direct, Lazy, Scaled};
 use crate::holds::Kind;
 use crate::metadata::state::{Listing, MetaReader};
@@ -109,8 +109,8 @@ pub enum Object {
     GuestDirectScaler(Direct),
     /// 絵のファイルのエンコーダー。
     Encoder(Box<Encoding>),
-    /// エンコーダー (番地) の作る絵。
-    EncodeFrame(u32),
+    /// エンコーダーの作る絵。
+    EncodeFrame(FrameId),
     /// 絵の設定の入れ物。
     Options(Bag),
 }
@@ -172,7 +172,7 @@ impl Object {
         match self {
             // ゲストの作った源への参照は、Release がゲストを呼んで返す (DLL の Release)。
             Object::Factory | Object::Palette(_) | Object::Stream(_) | Object::Decoder(_) | Object::Info(_) | Object::ColorContext(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) | Object::Encoder(_) | Object::Options(_) => Vec::new(),
-            Object::EncodeFrame(encoder) => vec![*encoder],
+            Object::EncodeFrame(frame) => vec![frame.encoder],
             Object::Bitmap(bitmap) => bitmap.holds(),
             Object::Lock(lock) => vec![lock.bitmap()],
             Object::Converter(converter) => converter.holds(),

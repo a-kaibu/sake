@@ -180,7 +180,28 @@ pub fn load(data: &[u8]) -> Result<Loaded, Refusal> {
     if offset.is_some_and(|offset| usize::try_from(offset).is_ok_and(|offset| data.len() < offset)) {
         return Err(Refusal::Invalid);
     }
-    let file = File::read(data).map_err(|unread| match unread {
+    // ICO は目録の最後の絵だけを読む。他の絵も読めるものだけを受け取る。
+    let chosen = match icon::entries(data) {
+        Some(icons) => {
+            let icons = icons?;
+            for one in &icons {
+                let Some(Ok(read)) = File::decoded_alone(one) else { return Err(Refusal::Unmeasured) };
+                read.pictures.first().filter(|picture| picture.pixels.is_ok()).ok_or(Refusal::Unmeasured)?;
+            }
+            icons.into_iter().next_back()
+        }
+        None => None,
+    };
+    let data = match &chosen {
+        Some(one) => one.as_slice(),
+        None => data,
+    };
+    // `File::read` は ICO を読まない。
+    let read = match &chosen {
+        Some(one) => File::decoded_alone(one).ok_or(Refusal::Unmeasured)?,
+        None => File::read(data),
+    };
+    let file = read.map_err(|unread| match unread {
         Unread::Fault(_) => Refusal::Invalid,
         Unread::Unmeasured => Refusal::Unmeasured,
     })?;
@@ -201,7 +222,8 @@ pub fn load(data: &[u8]) -> Result<Loaded, Refusal> {
             size = screen;
             kept
         }
-        // GDI+ のアイコンと TIFF の読み方は別の決まりで、測っていない。
+        Container::Ico if chosen.is_some() => Kept::direct(Shape::Argb32, rows(picture, copy)?),
+        // CUR と、GDI+ の TIFF の読み方は測っていない。
         Container::Ico | Container::Tiff => return Err(Refusal::Unmeasured),
     };
     let raw = match container {
@@ -209,7 +231,8 @@ pub fn load(data: &[u8]) -> Result<Loaded, Refusal> {
         Container::Bmp => RawFormat::Bmp,
         Container::Jpeg => RawFormat::Jpeg,
         Container::Gif => RawFormat::Gif,
-        Container::Ico | Container::Tiff => return Err(Refusal::Unmeasured),
+        Container::Ico => RawFormat::Icon,
+        Container::Tiff => return Err(Refusal::Unmeasured),
     };
     let alpha = match shape {
         Shape::Argb32 if container == Container::Gif => palette_has_alpha(picture),
@@ -241,6 +264,9 @@ mod tests;
 
 mod formats;
 mod exif;
+mod icon;
+mod raw;
 
 use formats::{chunk, density, Density, png, bmp, jpeg, gif};
-pub use formats::{RawFormat, Resolution};
+pub use formats::Resolution;
+pub use raw::RawFormat;

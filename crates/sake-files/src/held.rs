@@ -84,6 +84,24 @@ impl<S: Store> Files<S> {
         self.discard_orphaned()
     }
 
+    /// 次に開くものは、ゲストの記述子の番号を使わずに置く。記述子の数の上限にもかからない。
+    ///
+    /// # 契約
+    /// - 後: [`Files::claim`] するまでに開いたものは、記述子として見えない @test(uring::rings_open_into_slots_like_linux)
+    pub const fn divert(&mut self) {
+        self.table.divert();
+    }
+
+    /// [`Files::divert`] を終える。開いたものがあれば、持って番号を返す (放すのは [`Files::unhold`])。
+    ///
+    /// # 契約
+    /// - 後: 開いたものを指す記述子は無い @test(uring::rings_open_into_slots_like_linux)
+    pub fn claim(&mut self) -> Answer<Option<u64>> {
+        let claimed = self.table.claim()?;
+        self.discard_orphaned()?;
+        Ok(claimed)
+    }
+
     /// 持っている開いたもの `id` の今の様子。
     ///
     /// # 契約

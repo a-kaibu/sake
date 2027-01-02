@@ -36,8 +36,8 @@ const FINE: u32 = 12;
 /// 内容の中の範囲 `own` を置いた対応づけの量。`all` はその内容を置いた全ての対応づけの範囲で、`own` の持ち主のものも含む。
 ///
 /// # 契約
-/// - 前: 一つの対応づけの範囲は互いに重ならない @caller
-/// - 後: `own` の番地ごとに、覆う `all` の範囲の数で分けて数えた量 @test(sake-linux-core smaps::tests::shares_match_counting_every_page)
+/// - 前: 範囲の端はページの境で、一つの対応づけの範囲は互いに重ならない @caller
+/// - 後: `own` のページごとに、覆う `all` の範囲の数で分けて数えた量 @test(sake-linux-core smaps::tests::shares_match_counting_every_page)
 #[must_use]
 pub fn shared_among(own: &[Range<u64>], all: &[Range<u64>]) -> Share {
     let mut cuts: Vec<u64> = own.iter().chain(all).flat_map(|range| [range.start, range.end]).collect();
@@ -57,7 +57,9 @@ pub fn shared_among(own: &[Range<u64>], all: &[Range<u64>]) -> Share {
         } else {
             share.own = share.own.saturating_add(length);
         }
-        fine = fine.saturating_add((length << FINE) / holders);
+        // (端数はページごとに切り捨てる。まとめて割ると、本物より大きくなる)
+        let page = (PAGE << FINE) / holders;
+        fine = fine.saturating_add(page.saturating_mul(length / PAGE));
     }
     share.proportional = fine >> FINE;
     share
@@ -105,12 +107,16 @@ pub enum Flag {
     Sequential,
     /// ばらばらに読む。
     Random,
+    /// fork で子へ写さない。
+    DontCopy,
     /// 広げられない。
     Fixed,
     /// 量を数えた。
     Accounted,
     /// 量を数えない。
     Unreserved,
+    /// fork した子では 0。
+    WipeOnFork,
     /// コアに書かない。
     Undumped,
     /// 大きなページを使う。
@@ -139,9 +145,11 @@ impl Flag {
             Flag::Device => "io",
             Flag::Sequential => "sr",
             Flag::Random => "rr",
+            Flag::DontCopy => "dc",
             Flag::Fixed => "de",
             Flag::Accounted => "ac",
             Flag::Unreserved => "nr",
+            Flag::WipeOnFork => "wf",
             Flag::Undumped => "dd",
             Flag::HugeWanted => "hg",
             Flag::HugeUnwanted => "nh",

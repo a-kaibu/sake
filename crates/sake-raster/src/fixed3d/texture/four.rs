@@ -1,6 +1,6 @@
 //! 四つの画素の線形の標本を一度に取る。一画素ずつの [`Texture::linear_sample`] と同じ値。
 
-use wide::{f32x4, f64x4, u32x4};
+use wide::{f32x4, f64x4, i32x4};
 
 use super::*;
 use sake_num::{Absent, OrAbsent as _};
@@ -46,8 +46,8 @@ impl Four<'_, '_> {
             (whole.to_array().map(floor_i32), part.to_array().map(floor_i32))
         };
         let ((columns, right), (rows, below)) = (split(u, width), split(v, height));
-        let mut texels = [[0u32; 4]; 4];
-        let mut weights = [[0u32; 4]; 4];
+        let mut texels = [[0i32; 4]; 4];
+        let mut weights = [[0i32; 4]; 4];
         for lane in 0..4 {
             let at = |all: [i32; 4]| all.get(lane).copied().absent(Absent::PastEnd, 0);
             let (left, far, top, low) = (at(columns), at(right).unsigned_abs(), at(rows), at(below).unsigned_abs());
@@ -63,22 +63,24 @@ impl Four<'_, '_> {
             let weight = [near.saturating_mul(above), far.saturating_mul(above), near.saturating_mul(low), far.saturating_mul(low)];
             for ((texels, weights), (value, by)) in texels.iter_mut().zip(weights.iter_mut()).zip(four.into_iter().zip(weight)) {
                 if let (Some(texel), Some(slot)) = (texels.get_mut(lane), weights.get_mut(lane)) {
-                    (*texel, *slot) = (value, by);
+                    // 語は符号付きで持つ。下の桁を取り出す前のシフトで符号が広がっても、マスクで落ちる。重みは 1024 以下。
+                    (*texel, *slot) = (value.cast_signed(), by.cast_signed());
                 }
             }
         }
-        let [a, b, c, d] = texels.map(u32x4::from);
-        let [wa, wb, wc, wd] = weights.map(u32x4::from);
-        let byte = u32x4::splat(0xFF);
-        let channel = |shift: u32| {
+        let [a, b, c, d] = texels.map(i32x4::from);
+        let [wa, wb, wc, wd] = weights.map(i32x4::from);
+        let byte = i32x4::splat(0xFF);
+        let channel = |shift: i32| {
             let sum = ((a >> shift) & byte) * wa + ((b >> shift) & byte) * wb + ((c >> shift) & byte) * wc + ((d >> shift) & byte) * wd;
             // 全ての重みは 1024。[`Sums::share`] と同じ切り捨て。
             let (kept, unit) = match sums {
-                Sums::Floored => (sum >> 10u32, 1.0),
-                Sums::Kept => (sum >> 3u32, 128.0),
+                Sums::Floored => (sum >> 10_i32, 1.0),
+                Sums::Kept => (sum >> 3_i32, 128.0),
             };
-            let [p, q, r, s] = kept.to_array().map(|value| crate::single::narrow(f64::from(value)));
-            f32x4::from([p, q, r, s]) / f32x4::splat(unit) / f32x4::splat(255.0)
+            // 和は 255 × 1024 以下なので、単精度への変換はそのままの値。符号無しの変換は、opt-level 1 の wasm で
+            // LLVM が命令を選べずに落ちる (profile collate のビルド)。
+            kept.round_float() / f32x4::splat(unit) / f32x4::splat(255.0)
         };
         [channel(16), channel(8), channel(0), channel(24)]
     }

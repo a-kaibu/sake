@@ -106,7 +106,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     // (`mem` への書き込みは先に頼みにするので、ここに来るのは `sendfile` の写す先だけ)
                     Some(Told::AddressSpace(_)) => Err(Errno::Invalid.into()),
                     // (他の OS の層が作るファイルは、特権の利用者だけが書ける向きで開ける。内容を書く使い方はまだ扱わない)
-                    Some(Told::Arguments(_) | Told::Environment(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(..) | Told::Maps(_) | Told::Smaps(_) | Told::AuxiliaryVector(_) | Told::Locks | Told::Identifier(_) | Told::Descriptor(..) | Told::Listed(_) | Told::Paging | Told::Sizes(_) | Told::Limits(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_)) | None => {
+                    Some(Told::Arguments(_) | Told::Environment(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(..) | Told::Maps(_) | Told::Smaps(_) | Told::AuxiliaryVector(_) | Told::Locks | Told::Identifier(_) | Told::Descriptor(..) | Told::Listed(_) | Told::Paging | Told::Sizes(_) | Told::Limits(_) | Told::Personality(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_)) | None => {
                         Ok(self.disk.files.device(fd).map_err(failure)?.map(Sink::Device).absent(Absent::NotFound, Sink::File))
                     }
                 }
@@ -146,6 +146,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return self.send_internet(descriptor.cast_signed(), pieces, Message::default());
         }
         let Gathered { mut data, whole } = self.gather(pieces)?;
+        if sink == Sink::File
+            && let Some(piece) = self.disk.files.socket_piece(descriptor.cast_signed())
+        {
+            return self.send_pieces(descriptor.cast_signed(), Gathered { data, whole }, piece, Message::default());
+        }
         let asked = transfer(asked(pieces));
         // (待っていた書き込みは、写し終えた分の後ろから)
         let written = host_len(u32::try_from(self.done()).map_err(|_| state("写し終えた長さ"))?);
@@ -165,11 +170,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 }
                 Err(other) => return Err(failure(other)),
             }
-        }
-        if sink == Sink::File
-            && let Some(piece) = self.disk.files.socket_piece(descriptor.cast_signed())
-        {
-            return self.send_pieces(descriptor.cast_signed(), Gathered { data, whole }, piece, false);
         }
         if !whole {
             if let Sink::Host(_) = sink {
@@ -209,33 +209,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
         }
         if done == 0 { Err(Errno::BadAddress.into()) } else { Ok(done) }
-    }
-
-    /// 組のソケットへ、集めた内容を `piece` バイトの塊で送る。受けない相手なら EPIPE で、`quiet` でなければ SIGPIPE も送る。
-    ///
-    /// # 契約
-    /// - 拒む: 送る向きが閉じていれば EPIPE、一つ目の塊も読めなければ EFAULT
-    /// - 後: 送った長さ。読めない番地に当たった塊は送らない @test(processes_behave_like_linux)
-    /// - 失敗: 変えうる self.disk — SIGPIPE を送る
-    #[flux_rs::spec(fn(&mut Self, i32, Gathered, usize, bool) -> Result<u64, Failure>)]
-    pub(in crate::calls) fn send_pieces(&mut self, fd: i32, gathered: Gathered, piece: usize, quiet: bool) -> Result<u64, Failure> {
-        let data = self.sendable(fd, gathered, piece, quiet)?;
-        self.send(fd, &data, quiet)?;
-        Ok(len64(data.len()))
-    }
-
-    /// 集めた内容のうち、流れのソケット `fd` へ送るもの。読めない番地に当たった塊は送らない。
-    pub(in crate::calls) fn sendable(&mut self, fd: i32, gathered: Gathered, piece: usize, quiet: bool) -> Result<Vec<u8>, Failure> {
-        let Gathered { mut data, whole } = gathered;
-        // (相手が受けないことは、内容を読むより先に分かる)
-        self.send(fd, &[], quiet)?;
-        if !whole {
-            data.truncate(data.len().checked_div(piece).absent(Absent::Empty, 0).saturating_mul(piece));
-            if data.is_empty() {
-                return Err(Errno::BadAddress.into());
-            }
-        }
-        Ok(data)
     }
 
     pub(in crate::calls) fn send(&mut self, fd: i32, data: &[u8], quiet: bool) -> Result<(), Failure> {

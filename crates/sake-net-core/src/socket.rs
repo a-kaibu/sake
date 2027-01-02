@@ -12,12 +12,15 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 
 mod choose;
+pub mod ioctl;
 pub use choose::{Refusal, Kind, Family, Choice, Asked, choose, Inheritance, flagged, OVERLAPPED, SocketOption, Named, option_of, Got, got};
 
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
 mod flag_tests;
+#[cfg(test)]
+mod ioctl_tests;
 #[cfg(test)]
 mod tests;
 

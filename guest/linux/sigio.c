@@ -362,9 +362,71 @@ static void internet(void) {
     arrived("while reading", accepted);
 }
 
+// `end` に待たずに書けるか。
+static int writable(sword end) {
+    struct { int fd; short events, revents; } asked = { (int)end, 4, 0 };
+    call3(SYS_poll, (word)&asked, 1, 0);
+    return (asked.revents & 4) != 0;
+}
+
+static char big[1 << 19];
+
+// `UNIX` の流れが一杯になる所と、その後の知らせと、分けて書く書き込み。
+static void full(void) {
+    watch();
+    int ends[2];
+    static const word sizes[] = { 1, 193, 961, 2000, 3777, 8000, 16000, 36544, 300000 };
+    for (word i = 0; i < sizeof sizes / sizeof *sizes; i++) {
+        call4(CALL_SOCKETPAIR, AF_UNIX, STREAM, 0, (word)ends);
+        control(ends[0], F_SETFL, O_NONBLOCK);
+        number("size", (sword)sizes[i]);
+        sword taken, count = 0, unwritable = -1;
+        for (;;) {
+            if (unwritable < 0 && !writable(ends[0])) unwritable = count;
+            taken = call3(CALL_WRITE, (word)ends[0], (word)big, sizes[i]);
+            if (taken < 0) break;
+            count++;
+        }
+        int queued = 0;
+        call3(CALL_IOCTL, (word)ends[0], 0x5411, (word)&queued);
+        number("writes", count);
+        number("refused", taken);
+        number("queued", queued);
+        number("unwritable after", unwritable);
+        finish(ends[0]);
+        finish(ends[1]);
+    }
+    // 詰まった後に空くと、`POLL_OUT` が届く
+    call4(CALL_SOCKETPAIR, AF_UNIX, STREAM, 0, (word)ends);
+    armed(ends[0], REAL);
+    while (call3(CALL_WRITE, (word)ends[0], (word)big, 8000) > 0) {}
+    arrived("filled", ends[0]);
+    sword got = 0;
+    while (got < 192000) got += call3(CALL_READ, (word)ends[1], (word)big, sizeof big);
+    arrived("drained", ends[0]);
+    finish(ends[0]);
+    finish(ends[1]);
+    // 待つ書き込みは、読む側が読むにつれて全てが入る
+    call4(CALL_SOCKETPAIR, AF_UNIX, STREAM, 0, (word)ends);
+    sword child = call3(CALL_FORK, 0, 0, 0);
+    if (child == 0) {
+        finish(ends[0]);
+        sword total = 0, count;
+        while ((count = call3(CALL_READ, (word)ends[1], (word)big, sizeof big)) > 0) total += count;
+        number("child read", total);
+        leave(0);
+    }
+    finish(ends[1]);
+    number("wrote", call3(CALL_WRITE, (word)ends[0], (word)big, sizeof big));
+    number("wrote again", call3(CALL_WRITE, (word)ends[0], (word)big, sizeof big));
+    finish(ends[0]);
+    call4(CALL_WAIT4, (word)child, 0, 0, 0);
+}
+
 int start(word *stack) {
     const char *scene = (const char *)stack[2];
     if (scene[0] == 'p') pipes();
+    else if (scene[0] == 'f') full();
     else if (scene[0] == 'l') local();
     else if (scene[0] == 'i') internet();
     else if (scene[0] == 's') socket_owners();

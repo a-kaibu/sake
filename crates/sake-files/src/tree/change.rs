@@ -21,6 +21,7 @@ impl Tree {
         if parent.names == 0 {
             return Err(Refusal::NoEntry.into());
         }
+        self.writable(at.parent.mount)?;
         let (group, mode) = self.inherited(rules, who.identity, at.parent.node, (&body, mode))?;
         self.permit(at.parent.node, who, WRITE)?;
         let (parent, directory) = (at.parent.node, matches!(body, NewBody::Directory));

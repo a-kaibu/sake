@@ -7,7 +7,8 @@ use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
 use sake::win::Core;
 use sake::win::word::Word;
-use sake_imagehlp_core::addresses::{sym_from_addr, sym_function_table_access, sym_get_line_from_addr};
+use sake_imagehlp_core::addresses::{sym_from_addr, sym_function_table_access, sym_get_line_from_addr, sym_get_sym_from_addr64};
+use sake_imagehlp_core::undname::api::undecorate_symbol_name;
 use sake_imagehlp_core::cases::ImagehlpCase;
 use sake_imagehlp_core::modules::{Ansi, EnumerateLoadedModules, Listed, Listing, Wide};
 use sake_kernel32_core::codepage::CodePage;
@@ -35,7 +36,7 @@ impl sake::win::ctx::SetsLastError for Dbghelp {}
 static TABLES: &[&[Api]] = &[&APIS];
 
 /// この DLL の関数。処理は sake-imagehlp-core。
-static APIS: [Api; 19] = [
+static APIS: [Api; 21] = [
     api!(Dbghelp, "StackWalk64", step(walking) StackWalk64<Modules>),
     api!(Dbghelp, "StackWalkEx", step(walking) StackWalkEx<Modules>),
     api!(Dbghelp, "EnumerateLoadedModules64", step(listing) EnumerateLoadedModules<Listings, Ansi>),
@@ -53,6 +54,8 @@ static APIS: [Api; 19] = [
     api!(Dbghelp, "SymSetSearchPathW", pure(view) sym_set_search_path_w::<View>),
     api!(Dbghelp, "SymGetModuleBase64", pure(view) sym_get_module_base::<View>),
     api!(Dbghelp, "SymFromAddr", pure(view) sym_from_addr::<View>),
+    api!(Dbghelp, "SymGetSymFromAddr64", pure(view) sym_get_sym_from_addr64::<View>),
+    api!(Dbghelp, "UnDecorateSymbolName", pure(guest) undecorate_symbol_name),
     api!(Dbghelp, "SymGetLineFromAddr64", pure(view) sym_get_line_from_addr::<View>),
     api!(Dbghelp, "SymFunctionTableAccess64", pure(view) sym_function_table_access::<View>),
 ];

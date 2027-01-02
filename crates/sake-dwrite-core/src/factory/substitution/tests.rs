@@ -15,7 +15,7 @@ proptest! {
         let asked_for = asked(CreateNumberSubstitution::start(makers(&mut table, &mut memory), args));
         let expected = match (method_of(method), found) {
             (None, _) => Wanted::Thrown(None),
-            (Some(Method::Keep), _) | (Some(_), Found::Exact | Found::Shortened) => Wanted::Substitution,
+            (Some(Method::Keep), _) | (Some(_), Found::Exact | Found::Shortened) => Wanted::Substitution(crate::analysis::numbers::rules::Digits::Keep),
             (Some(_), Found::Unknown) => Wanted::Thrown(Some(WinError::INVALID_PARAMETER)),
         };
         prop_assert_eq!(asked_for, Ok(expected));

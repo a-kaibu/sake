@@ -36,6 +36,7 @@ impl<S: Store> Files<S> {
             }
             Manner::Linux => {
                 let found = self.vacant_name(to)?;
+                self.tree.writable(found.parent.mount)?;
                 if from.mount != found.parent.mount || self.tree.is_shared(id)? != self.tree.is_shared(found.parent.node)? || self.tree.instance(id)? != self.tree.instance(found.parent.node)? {
                     return Err(Refusal::CrossDevice.into());
                 }

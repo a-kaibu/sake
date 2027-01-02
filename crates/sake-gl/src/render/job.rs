@@ -3,8 +3,10 @@
 use sake_geom::{Point, Size};
 use sake_mem::guest::Va;
 use sake_save::Save;
+use sake_winapi::step::Halt;
 
 use super::{Refusal, checked, refusal};
+use crate::cases::GlCase;
 use crate::context::Context;
 use crate::error::GlError;
 use crate::frame::blit::Blit;
@@ -139,6 +141,9 @@ impl Job {
 
     /// 呼び出しの時の確かめ。引数の誤りは文脈に残して `None`。
     pub(super) fn check(mut self, context: &mut Context, shared: &Shared) -> Result<Option<Job>, Refusal> {
+        if context.selection.is_selecting() {
+            self.selectable(context.program)?;
+        }
         let passed = match &mut self {
             Job::Raster(_) | Job::Rectangle(_) | Job::Shape(..) => checked(context, |_| Ok(())),
             Job::Clear(bits) => checked(context, |_| Buffers::new(*bits).map(drop)),
@@ -167,6 +172,22 @@ impl Job {
             Job::Part(old, _) => part(context, shared, *old)?,
         };
         Ok(passed.map(|()| self))
+    }
+
+    /// 選択の間に扱わない仕事を止める。当たりを測っていないもの。
+    fn selectable(&self, program: u32) -> Result<(), Refusal> {
+        let (unmeasured, shape) = match self {
+            Job::Accum(..) | Job::Blit(_) => (true, false),
+            Job::Rectangle(_) | Job::Shape(..) => (false, true),
+            Job::Raster(_) | Job::Clear(_) | Job::Copy { .. } | Job::Pixels(..) | Job::Bits(..) | Job::Read(_) | Job::Whole(..) | Job::Part(..) => (false, false),
+        };
+        if unmeasured {
+            return Err(refusal(self.api(), Halt::Refused(GlCase::SelectedImage.into())));
+        }
+        if shape && program != 0 {
+            return Err(refusal(self.api(), Halt::Refused(GlCase::SelectedProgram.into())));
+        }
+        Ok(())
     }
 
     /// 面に触れる関数の名前。

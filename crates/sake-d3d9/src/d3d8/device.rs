@@ -7,7 +7,7 @@ use core::fmt::Debug;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::Dll;
-use sake::win::callback::{Arg, Callback};
+use sake::win::callback::call_entry;
 use sake::win::ctx::Ctx;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_d3d9_core::d3d8::create::Storage;
@@ -75,8 +75,7 @@ fn entry(call: ScreenCall) -> (&'static str, Vec<u32>) {
 /// - 後: 入口の呼び出し @test(sake::guests d3d8full::the_default_host_matches_windows)
 pub(super) fn switch<N: Save + Clone + Debug + 'static>(ctx: &mut Ctx<'_, '_, D3d8>, call: ScreenCall, keep: Keep<N>) -> Result<Reply, End> {
     let (name, args) = entry(call);
-    let target = ctx.entry_address(Dll::User32, name)?;
-    Ok(Reply::Call(Callback { target, args: args.into_iter().map(Arg::Value).collect(), then: keep.then() }))
+    call_entry(ctx, Dll::User32, name, args, keep.then())
 }
 
 /// 装置と共にある、参照 0 で留めが一つの面を作る。

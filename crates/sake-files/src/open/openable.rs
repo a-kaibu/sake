@@ -1,5 +1,6 @@
 //! 在るものを開いてよいかの確かめと、名前の指す所だけを開いた記述子に答えること。
 
+use crate::tree::mounts::Spot;
 use std::borrow::Cow;
 
 use super::{Create, LastLink, Open};
@@ -31,6 +32,22 @@ impl<S: Store> Files<S> {
             return Err(Refusal::NotPermitted.into());
         }
         if write { self.idle(id) } else { Ok(()) }
+    }
+
+    /// `spot` を通った繋ぎの旗も合わせて、`how` で開いてよいか。装置と FIFO とソケットは、読み取り専用でも書ける。
+    pub(crate) fn openable_through(&self, spot: Spot, how: Open) -> Answer<()> {
+        let flags = self.tree.mounts.flags(spot.mount);
+        let kind = self.tree.kind(spot.node)?;
+        // (内容を捨てる開き方は権限より先に、書くだけの開き方は権限の後で断る)
+        let writes = kind == Kind::File && flags.read_only && how.access != Access::Path;
+        if writes && how.truncate {
+            return Err(Refusal::ReadOnly.into());
+        }
+        if flags.nodev && matches!(kind, Kind::Device(_)) && how.access != Access::Path {
+            return Err(Refusal::Denied.into());
+        }
+        self.openable(spot.node, how)?;
+        if writes && how.access.writes() { Err(Refusal::ReadOnly.into()) } else { Ok(()) }
     }
 
     /// 記述子の向きと状態の旗。名前の指す所だけを開いた記述子も答える。
