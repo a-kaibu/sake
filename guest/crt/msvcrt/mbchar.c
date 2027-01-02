@@ -25,48 +25,52 @@ static int kana_kind(unsigned int c) {
     return c >= 0xA1 && c <= 0xA5 ? MP : 0;
 }
 
+/* _ismbb* は下位 8 ビットを見て、0 か 1 を返す。 */
 int _ismbbkana(unsigned int c) {
     return kana_kind(c) != 0;
 }
 
 int _ismbbkalnum(unsigned int c) {
-    return kana_kind(c) & MS;
+    return (kana_kind(c) & MS) != 0;
 }
 
 int _ismbbkpunct(unsigned int c) {
-    return kana_kind(c) & MP;
+    return (kana_kind(c) & MP) != 0;
 }
 
 int _ismbbkprint(unsigned int c) {
-    return kana_kind(c) & (MS | MP);
+    return kana_kind(c) != 0;
 }
 
 static int ascii_alpha(unsigned int c) {
     return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
 }
 
-static int ascii_punct(unsigned int c) {
-    return c > ' ' && c < 0x7F && !ascii_alpha(c) && !(c >= '0' && c <= '9');
+static int ascii_digit(unsigned int c) {
+    return c >= '0' && c <= '9';
 }
 
 int _ismbbalpha(unsigned int c) {
-    return ascii_alpha(c) || (kana_kind(c) & MS) != 0;
+    return ascii_alpha(c & 0xFFu) || (kana_kind(c) & MS) != 0;
 }
 
 int _ismbbalnum(unsigned int c) {
-    return _ismbbalpha(c) || (c >= '0' && c <= '9');
+    return _ismbbalpha(c) || ascii_digit(c & 0xFFu);
 }
 
 int _ismbbpunct(unsigned int c) {
-    return ascii_punct(c) || (kana_kind(c) & MP) != 0;
+    unsigned int byte = c & 0xFFu;
+    return (byte > ' ' && byte < 0x7F && !ascii_alpha(byte) && !ascii_digit(byte)) || (kana_kind(c) & MP) != 0;
 }
 
 int _ismbbgraph(unsigned int c) {
-    return (c > ' ' && c < 0x7F) || kana_kind(c) != 0;
+    unsigned int byte = c & 0xFFu;
+    return (byte > ' ' && byte < 0x7F) || kana_kind(c) != 0;
 }
 
 int _ismbbprint(unsigned int c) {
-    return (c >= ' ' && c < 0x7F) || kana_kind(c) != 0;
+    unsigned int byte = c & 0xFFu;
+    return (byte >= ' ' && byte < 0x7F) || kana_kind(c) != 0;
 }
 
 /* 二バイト目に使えるバイト。 */
@@ -105,6 +109,10 @@ int _mbsbtype(const mbchar *s, size_t at) {
     if (s == NULL) {
         invalid_parameter();
         return MBC_ILLEGAL;
+    }
+    /* 一バイトだけのコードページでは、終わりの 0 の位置も一バイトの字。 */
+    if (_getmbcp() == 0) {
+        return MBC_SINGLE;
     }
     for (i = 0; i <= at; i++) {
         if (s[i] == 0) {

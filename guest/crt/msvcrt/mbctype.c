@@ -23,6 +23,8 @@ IMPORT BOOL WINAPI GetCPInfo(DWORD cp, CPINFO *info);
 #define MB_CP_LOCALE (-4)
 
 static int mb_code_page;
+/* 一バイトだけのコードページでは mb_code_page は 0 で、大文字小文字は元のページ (mb_page) で決まる。 */
+static int mb_page;
 static unsigned char mb_lead[256];
 
 int _setmbcp(int code_page) {
@@ -39,6 +41,7 @@ int _setmbcp(int code_page) {
     if (code_page == MB_CP_SBCS) {
         memset(mb_lead, 0, sizeof mb_lead);
         mb_code_page = MB_CP_SBCS;
+        mb_page = MB_CP_SBCS;
     } else if (!IsValidCodePage((DWORD)code_page) || !GetCPInfo((DWORD)code_page, &info)) {
         set_errno(EINVAL);
         result = -1;
@@ -51,6 +54,7 @@ int _setmbcp(int code_page) {
             }
         }
         mb_code_page = info.max_char_size > 1 ? code_page : MB_CP_SBCS;
+        mb_page = code_page;
     }
     unlock_number(MB_CP_LOCK);
     return result;
