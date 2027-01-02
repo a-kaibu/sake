@@ -6686,6 +6686,11 @@ about = "テクスチャを作る呼び出しの通す組を測る Direct3D 8 �
 golden = true
 
 [[guest]]
+name = "d3d8vsreads"
+about = "一部だけ書いた色を読まない頂点シェーダーの描画を測る Direct3D 8 のゲスト (`guest/d3d8vsreads.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -18923,6 +18928,11 @@ golden = true
 [[guest]]
 name = "d3d11topology2"
 about = "Direct3D 11 の点と線の向きと塗り方の状態と画素の位置"
+golden = true
+
+[[guest]]
+name = "d3d11restart"
+about = "Direct3D 11 の番号のバッファから描く帯と切れ目の番号"
 golden = true
 
 [[guest]]
