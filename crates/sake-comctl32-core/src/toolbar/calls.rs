@@ -10,6 +10,7 @@ use sake_save::Save;
 use sake_winapi::args::Hwnd;
 use sake_winapi::guest::Guest;
 use sake_winapi::step::{Answer, Halt, Step};
+use sake_winapi::word::Word;
 
 use super::paint::Ground;
 use super::{Button, Counted, Toolbar};
@@ -49,6 +50,8 @@ pub struct Bars<'a> {
     pub guest: Guest<'a>,
     /// ウィンドウごとの帯。
     pub bars: &'a mut BTreeMap<u32, Bar>,
+    /// 呼んだプロセスの番地の幅。
+    pub word: Word,
 }
 
 /// 何のために描くか。

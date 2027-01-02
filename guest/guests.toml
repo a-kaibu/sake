@@ -6478,6 +6478,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64toolbar"
+about = "コモンコントロール版 5.82 の ToolbarWindow32 の x64 のゲスト (`guest/x64toolbar.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "toolbar"
 about = "コモンコントロール版 5.82 の ToolbarWindow32 のゲスト (`guest/toolbar.c`、7-Zip File Manager)。"
 golden = true

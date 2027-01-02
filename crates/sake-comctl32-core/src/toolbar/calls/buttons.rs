@@ -4,9 +4,10 @@ use sake_num::host_len;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::Hwnd;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::word::Word;
 
 use super::{Adding, Bar, Bars, Next, Procedure, Request, Seen, ask, done, held, lacking, message, refused, settling};
-use super::super::{Button, Counted, Label, Read, Slot, button_at, flat, framed, read, words};
+use super::super::{Button, Counted, Label, Read, Slot, button_at, flat, framed, read, read_wide, words};
 use crate::cases::Comctl32Case;
 
 /// iString がこれより小さければ文字の番号。
@@ -39,12 +40,15 @@ pub(super) fn next(state: &mut Bars<'_>, mut adding: Adding) -> Procedure {
             held(state.bars, adding.hwnd)?.state.buttons.extend(adding.added);
             return settling::settle(adding.hwnd, Counted::Images, 1);
         }
-        let taken = state.guest.words::<5>(Va::new(button_at(Slot { list: adding.list, index })))?;
-        let Read { button, string } = read(&taken);
-        match string {
+        let at = Va::new(button_at(Slot { list: adding.list, index }, state.word));
+        let Read { button, string } = match state.word {
+            Word::Narrow => read(&state.guest.words::<5>(at)?),
+            Word::Wide => read_wide(&state.guest.words::<8>(at)?),
+        };
+        match u32::try_from(string).map_err(|_| message())? {
             0 => adding.added.push(Button { label: None, ..button }),
             1..STRING_INDEX_LIMIT => return Err(message()),
-            _ => {
+            string => {
                 let font = held(state.bars, adding.hwnd)?.font;
                 let units = state.guest.wide_string(Va::new(string), LIMIT)?.ok_or_else(message)?;
                 return ask(Request::Measure { font, units }, Next::Measured(adding, button));
@@ -113,9 +117,9 @@ pub(super) fn item(state: &mut Bars<'_>, hwnd: Hwnd, (index, out): (u32, u32), s
 ///
 /// # 契約
 /// - 拒む: 状態の無い帯、範囲の外、文字のあるボタン、書けない番地
-/// - 後: 5 語を書いて TRUE @test(sake::guests toolbarex::the_default_host_matches_windows)
+/// - 後: 呼んだ幅の TBBUTTON を書いて TRUE @test(sake::guests toolbarex::the_default_host_matches_windows)
 pub(super) fn button(state: &mut Bars<'_>, hwnd: Hwnd, index: u32, out: u32) -> Procedure {
-    let found = held(state.bars, hwnd)?.state.buttons.get(host_len(index)).and_then(words);
+    let found = held(state.bars, hwnd)?.state.buttons.get(host_len(index)).and_then(|button| words(button, state.word));
     state.guest.write_words(Va::new(out), &found.ok_or_else(message)?).map_err(|_| message())?;
     done(1)
 }

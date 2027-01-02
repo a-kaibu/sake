@@ -14,6 +14,7 @@ use sake_save::Save;
 use sake_user32::User;
 use sake_winapi::args::Hwnd;
 use sake_winapi::guest::Guest;
+use sake_winapi::word::Word;
 
 use crate::{Comctl32, needs};
 
@@ -27,8 +28,9 @@ pub(crate) static APIS: [Api; 1] = [api!(Comctl32, "CreateToolbarEx", narrow ste
 /// 手続きの借りるもの。
 pub(crate) fn bars<'a>(ctx: &'a mut Ctx<'_, '_, Comctl32>) -> Bars<'a> {
     let process = ctx.process();
+    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
     let (own, _, _, env) = ctx.layers();
-    Bars { guest: Guest::new(env, process), bars: &mut own.toolbars }
+    Bars { guest: Guest::new(env, process), bars: &mut own.toolbars, word }
 }
 
 /// ウィンドウ `hwnd` の様子。
