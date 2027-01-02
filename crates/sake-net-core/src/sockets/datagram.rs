@@ -182,6 +182,7 @@ pub(super) fn receiving(state: &mut Blocking<'_>, key: SocketKey, attempt: Attem
     }
     if !keep {
         state.winsock.machine.datagram_consume(owner);
+        state.winsock.machine.event_read(owner);
     }
     let answer = match bytes {
         None => failed(WinError::WSA_CONNECTION_RESET),

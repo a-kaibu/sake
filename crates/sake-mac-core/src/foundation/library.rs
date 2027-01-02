@@ -9,6 +9,7 @@ mod branches;
 mod collections;
 mod defaults;
 mod editing;
+mod geometry;
 mod number;
 mod pool;
 mod sets;
@@ -17,6 +18,7 @@ mod values;
 pub use collections::{Collection, Releasing};
 pub use defaults::Preference;
 pub use editing::Editing;
+pub use geometry::Geometry;
 pub use number::{Kind, Number};
 pub use pool::Pools;
 pub use sets::SetCall;
@@ -116,7 +118,10 @@ const DEFAULTS: usize = MUTABLE_SET_META + STRUCT;
 const DEFAULTS_META: usize = DEFAULTS + STRUCT;
 const MUTABLE_STRING: usize = DEFAULTS_META + STRUCT;
 const MUTABLE_STRING_META: usize = MUTABLE_STRING + STRUCT;
-const CACHE: usize = MUTABLE_STRING_META + STRUCT;
+/// `NSZeroPoint` (16 バイト) と `NSZeroRect` (32 バイト)。中身は 0 のまま。
+const ZERO_POINT: usize = MUTABLE_STRING_META + STRUCT;
+const ZERO_RECT: usize = ZERO_POINT + 16;
+const CACHE: usize = ZERO_RECT + 32;
 const END: usize = CACHE + 16;
 
 /// Foundation の機械語が呼ぶ libobjc の関数。
@@ -240,7 +245,9 @@ pub fn framework(base: u64, object: Root, runtime: Functions) -> Framework {
         class.methods.push((b"isEqual:".to_vec(), holding.same));
         class
     });
-    let symbols: Vec<(&'static [u8], u64)> = vec![
+    let mut symbols: Vec<(&'static [u8], u64)> = vec![
+        (b"_NSZeroPoint", place(ZERO_POINT)),
+        (b"_NSZeroRect", place(ZERO_RECT)),
         (b"_NSLog", logged),
         (b"_OBJC_CLASS_$_NSProcessInfo", place(PROCESS)),
         (b"_OBJC_METACLASS_$_NSProcessInfo", place(PROCESS_META)),
@@ -272,6 +279,7 @@ pub fn framework(base: u64, object: Root, runtime: Functions) -> Framework {
         (b"_OBJC_CLASS_$_NSMutableString", place(MUTABLE_STRING)),
         (b"_OBJC_METACLASS_$_NSMutableString", place(MUTABLE_STRING_META)),
     ];
+    symbols.extend(geometry::functions(&mut code));
     Framework { code: code.bytes, data, symbols, classes: [string, constant, process, bundle, pool, dictionary, attributed, array, mutable_array, mutable_dictionary, numbers, set, mutable_set, defaults, mutable_string] }
 }
 

@@ -19,6 +19,7 @@ pub mod drawing;
 pub mod extract;
 pub mod icons;
 pub mod ink;
+pub mod loading;
 pub mod making;
 pub mod reading;
 pub mod system;

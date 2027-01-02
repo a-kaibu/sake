@@ -51,7 +51,7 @@ fn naming<'a>(ctx: &'a mut Ctx<'_, '_, Ws2_32>) -> Naming<'a> {
 
 /// 設定の関数が借りる状態。
 fn options<'a>(ctx: &'a mut Ctx<'_, '_, Ws2_32>) -> Options<'a> {
-    let now = ctx.now().nanos();
+    let now = ctx.env().started().0.nanos();
     let (winsock, _, guest) = lent(ctx);
     Options { winsock, guest, now }
 }
@@ -77,7 +77,8 @@ impl Live for Calling<'_, '_, '_> {
     }
 
     fn changed(&mut self) -> Result<(), Halt> {
-        let bells = self.0.beside().dll().bells();
+        crate::ws2_32::notices::settle(self.0)?;
+        let bells = self.0.beside().dll_mut().bells();
         self.ring(bells)
     }
 }
