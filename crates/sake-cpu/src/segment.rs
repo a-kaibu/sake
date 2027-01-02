@@ -166,8 +166,10 @@ const fn returned(selector: u16) -> u16 {
 /// セレクタが空の (触れると #GP になる) セグメント。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Empty {
-    fs: bool,
-    gs: bool,
+    /// FS のセレクタが空。
+    pub fs: bool,
+    /// GS のセレクタが空。
+    pub gs: bool,
 }
 
 impl Empty {

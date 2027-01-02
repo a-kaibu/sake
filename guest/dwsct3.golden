@@ -1,0 +1,8 @@
+dwsct3: start
+factory=0x00000000
+collection=0x00000000
+analyzer=0x00000000
+table alone
+030000-03134a=33/0 03134b-03134f=0/0 031350-0323af=33/0 0323b0-03ffff=0/0 
+analyzer-release=0x00000000
+dwsct3: done
