@@ -206,5 +206,5 @@ pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, posted: Message, caller: Dis
         return super::menu::set::rendering_lost(ctx, api, Hwnd(hwnd), caller);
     }
     let then = if message == super::retrieve::WM_PAINT { UserThen::Painted { hwnd: Hwnd(hwnd), sender: PaintSender::Dispatch(caller) }.then() } else { caller.then() };
-    send(ctx, Hwnd(hwnd), message, carried, Arg::Value(lparam), then)
+    super::api::deliver(ctx, Hwnd(hwnd), message, carried, Arg::Value(lparam), then)
 }

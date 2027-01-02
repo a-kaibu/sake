@@ -68,7 +68,7 @@ pub(crate) fn own_dialog(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Opti
 /// # 契約
 /// - 拒む: [`crate::api::send`] の拒むもの
 /// - 後: [`send_dialog`] と同じで、lParam の値を保つ @test(sake::guests x64dlgproc::the_default_host_matches_windows)
-pub(crate) fn send_dialog_exact(ctx: &Ctx<'_, '_, User>, dialog: OwnDialog, message: u32, wparam: u32, lparam: u64, then: Then) -> Result<Reply, End> {
+pub(crate) fn send_dialog_exact(ctx: &mut Ctx<'_, '_, User>, dialog: OwnDialog, message: u32, wparam: u32, lparam: u64, then: Then) -> Result<Reply, End> {
     crate::api::send(ctx, dialog.hwnd(), message, Arg::Value(wparam), Arg::Exact(lparam), then)
 }
 
@@ -77,7 +77,7 @@ pub(crate) fn send_dialog_exact(ctx: &Ctx<'_, '_, User>, dialog: OwnDialog, mess
 /// # 契約
 /// - 拒む: [`crate::api::send`] の拒むもの
 /// - 後: DefDlgProcA を (hwnd, message, wparam, lparam) で呼び、戻れば `then` へ続ける答え @test(sake::guests dialog::the_default_host_matches_windows)
-pub(crate) fn send_dialog(ctx: &Ctx<'_, '_, User>, dialog: OwnDialog, message: u32, wparam: u32, lparam: u32, then: Then) -> Result<Reply, End> {
+pub(crate) fn send_dialog(ctx: &mut Ctx<'_, '_, User>, dialog: OwnDialog, message: u32, wparam: u32, lparam: u32, then: Then) -> Result<Reply, End> {
     crate::api::send(ctx, dialog.hwnd(), message, Arg::Value(wparam), Arg::Value(lparam), then)
 }
 

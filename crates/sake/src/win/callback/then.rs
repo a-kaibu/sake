@@ -36,6 +36,8 @@ pub enum Then {
         /// 呼び終えた後。
         after: After,
     },
+    /// 見張りに引数を見せてから手続きを呼ぶ。呼び出しの記録には [`Observed::leave`] と [`Observed::then`] に解いて積む。
+    Observed(Box<Observed>),
     /// FLS の後始末の関数を順に呼ぶ ([`crate::win::kernel32::fls`])。
     Fls {
         /// 残りの関数と値。
@@ -43,6 +45,19 @@ pub enum Then {
         /// 呼び終えた後。
         ending: Ending,
     },
+}
+
+/// 手続きを呼ぶ前に、その引数を見張りの関数に見せる呼び出し (WH_CALLWNDPROC)。
+///
+/// 見張りは `(0, 0, 引数を後ろから並べた構造体の番地)` で呼ぶ。手続きの引数が指す中身は、見張りと手続きで同じ番地にある。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub struct Observed {
+    /// 見張りの関数の番地。
+    pub observer: u32,
+    /// 見張りが戻った後の続き ([`crate::win::Reply::Return`] を返せば手続きを呼ぶ)。
+    pub leave: Then,
+    /// 手続きが戻った後の続き。
+    pub then: Then,
 }
 
 /// 続き一つの大きさの上限 (バイト)。手続きを呼ぶたびに続きを一つ積むので、一つの腕の欄が増えると全ての呼び出しの確保が増える
@@ -54,6 +69,7 @@ impl Then {
     pub(super) const fn guards(&self) -> bool {
         match self {
             Then::Calls(calls) => calls.guarded(),
+            Then::Observed(observed) => observed.then.guards(),
             Then::Result
             | Then::Value(_)
             | Then::Methods(_)

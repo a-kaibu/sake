@@ -13,12 +13,8 @@ mod steps;
 pub use arg::Arg;
 
 use sake_kernel32_core::exception::guard::guard_at;
-use sake_kernel32_core::counts::Since;
-use sake_kernel32_core::memory::regions::At as Displaced;
-use sake_kernel32_core::boundary::{Below, Entry, below, entry_below, fixed_gate, padded};
 use sake_save::Save;
 use sake_win64::types::Kind;
-use sake_num::{Absent, Clamped, OrAbsent as _};
 use crate::win::leaf::Loans;
 use crate::end::Violation;
 use crate::win::abi::{self, Guest};
@@ -27,10 +23,13 @@ use crate::win::ctx::Ctx;
 use super::*;
 
 mod ending;
+mod enter;
+
+use enter::Held;
 
 pub use ending::{After, Ending};
 mod then;
-pub use then::Then;
+pub use then::{Observed, Then};
 use then::THEN_BYTES;
 
 /// 手続きから戻ってくる境界の入口の番号 (`GateTarget::CallbackReturn`)。
@@ -61,22 +60,8 @@ pub struct Saved {
     blocks: Vec<(Va, usize)>,
     /// x64 の手続きへ渡した中身の形 (引数の順)。あれば `blocks` は x64 の形の場所と長さで、戻ったら 32 ビットの形にして続きへ渡す。
     shapes: Vec<Kind>,
-}
-
-/// ゲストの関数を呼ぶ枠をスタックへ書く: 引数の中身を置き、`entry` に戻り先、その上に値を順に書く。
-/// (閉包の中で `?` を続けて書くと Flux が止まるので、名前のある関数にする。)
-#[flux_rs::spec(fn(&mut abi::Batch, &[(Va, Vec<u8>)], Va, u32, &[u32]) -> Result<(), MemFault>)]
-fn push_frame(mem: &mut abi::Batch<'_, '_>, placed: &[(Va, Vec<u8>)], entry: Va, return_gate: u32, values: &[u32]) -> Result<(), MemFault> {
-    for (at, bytes) in placed {
-        mem.write(*at, bytes)?;
-    }
-    mem.write_u32(entry, return_gate)?;
-    let mut at = entry;
-    for value in values {
-        at = at.wrapping_add(4);
-        mem.write_u32(at, *value)?;
-    }
-    Ok(())
+    /// この呼び出しが手続きの前の見張り ([`Then::Observed`]) なら、戻った後に呼ぶ手続き。
+    held: Option<Box<Held>>,
 }
 
 impl Windows {
@@ -100,88 +85,6 @@ impl Windows {
             Reply::Seh(request) => self.seh(env, thread, frame, request),
             Reply::Fiber(record) => self.switch_fiber(env, thread, frame, record),
         }
-    }
-
-    /// ゲストの関数を呼ぶ。
-    fn call_guest(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, callback: Callback) -> Result<(), End> {
-        let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
-        let esp = cpu.reg(Reg::Esp);
-        if self.wide_code(callback.target) {
-            let crate::win::win64::Placed { blocks, shapes } = match self.enter_wide(env, thread, callback.target, &callback.args)? {
-                Ok(placed) => placed,
-                Err(fault) => return self.raise(env, thread, access_violation(cpu.eip, fault)),
-            };
-            let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
-            entry.callbacks.push(Saved { then: callback.then, frame, esp, blocks, shapes });
-            env.kernel.continue_thread(thread)?;
-            return Ok(());
-        }
-        let guard = callback.then.guards().then(|| guard_at(esp));
-        let mut top = Va::new(guard.absent(Absent::Omitted, esp));
-        let mut blocks = Vec::new();
-        let mut values = Vec::new();
-        for arg in &callback.args {
-            match arg {
-                Arg::Value(value) | Arg::Signed(value) => values.push(*value),
-                Arg::Pointer(value) => values.push(crate::win::ticks::return_words_64(*value).0),
-                Arg::Double(value) => {
-                    let (low, high) = crate::win::ticks::return_words_64(*value);
-                    values.extend([low, high]);
-                }
-                Arg::Exact(value) => values.push(sake_win64::message::narrow(*value).map_err(|_| state("32 ビットの手続きへ渡せない 64 ビットの値"))?),
-                Arg::Shaped { narrow: None, .. } => return Err(state("32 ビットの手続きへ渡せない形の中身")),
-                Arg::Frame(bytes) => top = Va::new(below(Below { top: top.get(), bytes: *bytes })),
-                Arg::Cleared { .. } => {}
-                Arg::Block(bytes) | Arg::Record(bytes) | Arg::Linked { bytes, .. } | Arg::Shaped { narrow: Some(bytes), .. } => {
-                    top = Va::new(below(Below { top: top.get(), bytes: padded(bytes.len()).ok_or(state("引数の中身が大きすぎる"))? }));
-                    blocks.push((top, bytes.len()));
-                    values.push(top.get());
-                }
-            }
-        }
-        let mut placed = Vec::new();
-        let mut block_at = blocks.iter();
-        for arg in &callback.args {
-            let (bytes, link) = match arg {
-                Arg::Value(_) | Arg::Signed(_) | Arg::Pointer(_) | Arg::Double(_) | Arg::Exact(_) | Arg::Shaped { narrow: None, .. } | Arg::Frame(_) | Arg::Cleared { .. } => continue,
-                Arg::Block(bytes) | Arg::Record(bytes) | Arg::Shaped { narrow: Some(bytes), .. } => (bytes.clone(), None),
-                Arg::Linked { bytes, pointer, target } => (bytes.clone(), Some((*pointer, *target))),
-            };
-            let (at, _) = *block_at.next().ok_or(state("引数の中身の置き場所"))?;
-            let mut bytes = bytes;
-            if let Some((pointer, target)) = link {
-                let offset = u32::try_from(target).map_err(|_| state("引数の中身の中の位置"))?;
-                *bytes.get_mut(pointer..).and_then(<[u8]>::first_chunk_mut::<4>).ok_or(state("引数の中身の中の位置"))? = Displaced { base: at.get(), offset }.address().to_le_bytes();
-            }
-            placed.push((at, bytes));
-        }
-        let return_gate = fixed_gate(u32::clamped(CALLBACK_RETURN));
-        let count = u32::try_from(values.len()).map_err(|_| state("引数の数"))?;
-        let entry = Va::new(entry_below(Entry { top: top.get(), words: count }));
-        for arg in &callback.args {
-            if let Arg::Cleared { far, near } = arg {
-                let len = usize::try_from(Since { from: u64::from(*near), to: u64::from(*far) }.passed()).map_err(|_| state("消す所の長さ"))?;
-                placed.push((Va::new(below(Below { top: entry.get(), bytes: *far })), vec![0; len]));
-            }
-        }
-        if let Some(reg) = guard {
-            let handler = self.gate_address(GateTarget::GuardHandler).ok_or(End::Unsupported(Unsupported::TooManyImports))?;
-            let next = self.exception_list(env, thread)?;
-            placed.push((Va::new(reg), crate::guest::le_bytes(&[next, handler])));
-        }
-        let written = abi::batch(self.core.process, env, |mem| push_frame(mem, &placed, entry, return_gate, &values))?;
-        if let Err(fault) = written {
-            return self.raise(env, thread, access_violation(cpu.eip, fault));
-        }
-        let entry_state = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
-        entry_state.callbacks.push(Saved { then: callback.then, frame, esp, blocks, shapes: Vec::new() });
-        entry_state.cpu.set_reg(Reg::Esp, entry.get());
-        entry_state.cpu.eip = callback.target;
-        if let Some(reg) = guard {
-            self.set_exception_list(env, thread, reg)?;
-        }
-        env.kernel.continue_thread(thread)?;
-        Ok(())
     }
 
     /// ゲストの手続きが境界の入口 [`CALLBACK_RETURN`] へ戻ってきた。
@@ -225,7 +128,10 @@ impl Windows {
             Some(long) => self.then_long(loans, env, thread, saved.then, (long, &contents))?,
             None => self.then(loans, env, thread, saved.then, (result, &contents))?,
         };
-        self.reply(env, thread, saved.frame, reply)
+        match (saved.held, reply) {
+            (Some(held), Reply::Return(_)) => self.enter_held(env, thread, (saved.frame, saved.esp), *held),
+            (_, reply) => self.reply(env, thread, saved.frame, reply),
+        }
     }
 
     /// 手続きが 32 ビットに収まらない答え `long` で戻った後の続き `then`。答えをそのまま呼んだ側へ渡せる続きだけを進める。
@@ -244,6 +150,7 @@ impl Windows {
             | Then::Service
             | Then::Apcs(_)
             | Then::CopyProgress(_)
+            | Then::Observed(_)
             | Then::Notify { .. } => Err(state("x64 の手続きの 32 ビットに収まらない答え")),
         }
     }
@@ -262,6 +169,7 @@ impl Windows {
             Then::Leaf(resume) | Then::LeafSingle(resume) => resume.run(loans, (self, env), at, returned),
             Then::Step(called) | Then::StepSingle(called) => called.returned(loans, (self, env), at, returned),
             Then::Service => self.serve(loans, env, thread),
+            Then::Observed(_) => Err(state("見張りは手続きを呼ぶときに解く")),
             Then::Notify { reason, next, after } => self.notified(loans, env, thread, (reason, next, after), result),
             Then::Fls { pending, ending } => kernel32::fls::returned(loans, (self, env), thread, pending, ending),
         }

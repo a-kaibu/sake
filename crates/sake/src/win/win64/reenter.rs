@@ -5,6 +5,7 @@
 use sake_kernel32_core::memory::regions::Region;
 use kome::ThreadId;
 use sake_cpu::exec::MemFault;
+use sake_save::Save;
 use sake_win64::call::{Entry, entry_frame};
 use sake_win64::message;
 use sake_win64::types::Kind;
@@ -40,6 +41,25 @@ pub(in crate::win) struct Placed {
     pub(in crate::win) shapes: Vec<Kind>,
 }
 
+/// 中身を置いた後の、x64 の手続きへ移すのに要るもの。
+#[derive(Clone, Debug, Save)]
+pub(in crate::win) struct WideFrame {
+    /// 中身の下のスタックの先頭。
+    pub(in crate::win) top: u64,
+    /// 引数 (左から)。
+    pub(in crate::win) values: Vec<u64>,
+    /// XMM にも置く倍精度の引数 (引数の番号とビット列)。
+    doubles: Vec<(u8, u64)>,
+    /// 手続きの答えが 32 ビットに収まるか確かめるか。
+    signed: bool,
+}
+
+/// 手続きの引数 (hwnd・message・wParam・lParam) を後ろから並べた構造体 (x64 の CWPSTRUCT)。message は 32 ビット。
+fn observed_words(values: &[u64]) -> Result<Vec<u8>, End> {
+    let [hwnd, message, wparam, lparam] = *values else { return Err(state("見張りは引数が四つの手続きに掛ける")) };
+    Ok([lparam, wparam, message & u64::from(u32::MAX), hwnd].iter().flat_map(|word| word.to_le_bytes()).collect())
+}
+
 impl Windows {
     /// `target` が x64 の手続きか: x64 のプログラムの中で、32 ビットの DLL の中でも、32 ビットの関数の入口でもない番地。
     ///
@@ -63,21 +83,40 @@ impl Windows {
     /// - 後: 引数は RCX・RDX・R8・R9 とスタック、戻り先は手続きの戻り先の入口。中身は x64 の形にしてスタックに置き、置いた場所と長さと形を返す。[`Arg::Signed`] は符号を広げる。最後のエラーは 32 ビットの側の値 @test(sake::guests x64fls::the_default_host_matches_windows) @test(sake::guests x64window::the_default_host_matches_windows) @test(sake::guests x64gui::the_default_host_matches_windows)
     /// - 失敗: 変えうる env — スタックへ書いた後で止まる
     pub(in crate::win) fn enter_wide(&mut self, env: &mut Env<'_>, thread: ThreadId, target: u32, args: &[Arg]) -> Result<Result<Placed, MemFault>, End> {
+        let (frame, placed) = match self.lay_wide(env, thread, args)? {
+            Ok(laid) => laid,
+            Err(fault) => return Ok(Err(fault)),
+        };
+        Ok(self.jump_wide(env, thread, target, &frame)?.map(|()| placed))
+    }
+
+    /// 引数 `args` の中身を x64 のスタックの下に置く。
+    ///
+    /// # 契約
+    /// - 拒む: [`Windows::enter_wide`] と同じ
+    /// - 後: 中身は x64 の形で置き、引数の値を並べる @test(sake::guests x64window::the_default_host_matches_windows)
+    /// - 失敗: 変えうる env — スタックへ書いた後で止まる
+    pub(in crate::win) fn lay_wide(&mut self, env: &mut Env<'_>, thread: ThreadId, args: &[Arg]) -> Result<Result<(WideFrame, Placed), MemFault>, End> {
         let process = self.core.process;
-        let back = self.gate_address(GateTarget::CallbackReturn).ok_or(state("手続きの戻り先の入口"))?;
-        let narrow_teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         let task = self.task_wide(thread)?;
-        let (rip, rsp, teb) = (task.cpu.rip, task.cpu.reg(Reg::Rsp), task.teb);
-        let mut top = rsp;
+        let (rip, mut top) = (task.cpu.rip, task.cpu.reg(Reg::Rsp));
         let mut values = Vec::new();
         let (mut blocks, mut shapes) = (Vec::new(), Vec::new());
+        let mut doubles = Vec::new();
+        let mut number = 0_u8;
         for arg in args {
             match arg {
                 Arg::Value(value) => values.push(u64::from(*value)),
                 Arg::Signed(value) => values.push(i64::from(value.cast_signed()).cast_unsigned()),
-                Arg::Pointer(value) | Arg::Exact(value) | Arg::Double(value) => values.push(*value),
+                Arg::Pointer(value) | Arg::Exact(value) => values.push(*value),
+                Arg::Double(bits) => {
+                    if number < 4 {
+                        doubles.push((number, *bits));
+                    }
+                    values.push(*bits);
+                }
                 Arg::Shaped { wide, .. } => values.push(*wide),
-                Arg::Frame(_) | Arg::Cleared { .. } => {}
+                Arg::Frame(_) | Arg::Cleared { .. } => continue,
                 Arg::Block(bytes) | Arg::Record(bytes) | Arg::Linked { bytes, .. } => {
                     // 長さの違う中身を繋いで持つのは、wParam が 0 でない WM_NCCALCSIZE の NCCALCSIZE_PARAMS と WINDOWPOS。
                     let content = if matches!(arg, Arg::Linked { .. }) {
@@ -98,31 +137,57 @@ impl Windows {
                     shapes.push(laid.shape);
                 }
             }
+            number = number.saturating_add(1);
         }
-        let (entry, words) = entry_frame(Entry { rsp: top, back: u64::from(back) }, &values);
+        let signed = args.iter().any(|arg| matches!(arg, Arg::Signed(_) | Arg::Exact(_) | Arg::Shaped { .. }));
+        Ok(Ok((WideFrame { top, values, doubles, signed }, Placed { blocks, shapes })))
+    }
+
+    /// [`Windows::lay_wide`] の後の見張りの引数の構造体 (引数を後ろから並べたもの) を置き、見張りを呼ぶ枠を返す。
+    ///
+    /// # 契約
+    /// - 後: 構造体は `frame` の中身の下で、値は `(0, 0, 番地)` @test(sake::guests x64callsend::the_default_host_matches_windows)
+    /// - 失敗: 変えうる env — スタックへ書いた後で止まる
+    pub(in crate::win) fn lay_observed(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: &WideFrame) -> Result<Result<WideFrame, MemFault>, End> {
+        let process = self.core.process;
+        let rip = self.task_wide(thread)?.cpu.rip;
+        let bytes = observed_words(&frame.values)?;
+        let length = u64::try_from(bytes.len()).map_err(|_| state("見張りの構造体の長さ"))?;
+        let top = frame.top.checked_sub(length).ok_or(state("見張りの構造体を置くスタック"))? & !15;
+        if let Err(fault) = abi::write_bytes(process, env, Va::new(near(rip, top)?), &bytes).or_fault()? {
+            return Ok(Err(fault));
+        }
+        Ok(Ok(WideFrame { top, values: vec![0, 0, top], doubles: Vec::new(), signed: false }))
+    }
+
+    /// 置き終えた枠 `frame` で x64 の手続き `target` の初めへ移す。
+    ///
+    /// # 契約
+    /// - 後: [`Windows::enter_wide`] と同じ @test(sake::guests x64window::the_default_host_matches_windows)
+    /// - 失敗: 変えうる env — スタックへ書いた後で止まる
+    pub(in crate::win) fn jump_wide(&mut self, env: &mut Env<'_>, thread: ThreadId, target: u32, frame: &WideFrame) -> Result<Result<(), MemFault>, End> {
+        let process = self.core.process;
+        let back = self.gate_address(GateTarget::CallbackReturn).ok_or(state("手続きの戻り先の入口"))?;
+        let narrow_teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
+        let task = self.task_wide(thread)?;
+        let (rip, rsp, teb) = (task.cpu.rip, task.cpu.reg(Reg::Rsp), task.teb);
+        let (entry, words) = entry_frame(Entry { rsp: frame.top, back: u64::from(back) }, &frame.values);
         let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
         if let Err(fault) = abi::write_bytes(process, env, Va::new(near(rip, entry)?), &bytes).or_fault()? {
             return Ok(Err(fault));
         }
         copy_word(process, env, narrow_teb.wrapping_add(TEB_LAST_ERROR), teb.wrapping_add(TEB64_LAST_ERROR))?;
         let task = self.task_wide(thread)?;
-        for (reg, value) in [Reg::Rcx, Reg::Rdx, Reg::R8, Reg::R9].into_iter().zip(values) {
-            task.cpu.set_reg(reg, value);
+        for (reg, value) in [Reg::Rcx, Reg::Rdx, Reg::R8, Reg::R9].into_iter().zip(&frame.values) {
+            task.cpu.set_reg(reg, *value);
         }
-        let mut number = 0_u8;
-        for arg in args {
-            match arg {
-                Arg::Frame(_) | Arg::Cleared { .. } => continue,
-                Arg::Double(bits) if number < 4 => task.cpu.set_xmm(XmmReg::from_bits(number), u128::from(*bits)),
-                Arg::Value(_) | Arg::Signed(_) | Arg::Pointer(_) | Arg::Double(_) | Arg::Exact(_) | Arg::Shaped { .. } | Arg::Block(_) | Arg::Record(_) | Arg::Linked { .. } => {}
-            }
-            number = number.saturating_add(1);
+        for (number, bits) in &frame.doubles {
+            task.cpu.set_xmm(XmmReg::from_bits(*number), u128::from(*bits));
         }
         task.cpu.set_reg(Reg::Rsp, entry);
         task.cpu.rip = u64::from(target);
-        let signed = args.iter().any(|arg| matches!(arg, Arg::Signed(_) | Arg::Exact(_) | Arg::Shaped { .. }));
-        task.levels.push(Level::Called { rip, rsp, signed });
-        Ok(Ok(Placed { blocks, shapes }))
+        task.levels.push(Level::Called { rip, rsp, signed: frame.signed });
+        Ok(Ok(()))
     }
 
     /// x64 のコードが手続きの戻り先の入口に来た。呼んだ手続きの中なら、その外側の止まった所へ戻す。

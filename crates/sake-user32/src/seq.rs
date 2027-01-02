@@ -593,7 +593,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<R
         Done::Menu => super::menu::tracking::advance(ctx, thread),
         Done::Press(hwnd) => super::control::pressing::awaiting(ctx, thread, hwnd),
         Done::OpenDialog => super::dialog::owner::open(ctx, thread),
-        Done::RenderingLost { hwnd, caller } => super::api::send(ctx, hwnd, super::defproc::WM_DWMNCRENDERINGCHANGED, Arg::Value(0), Arg::Value(0), caller.then()),
+        Done::RenderingLost { hwnd, caller } => super::api::deliver(ctx, hwnd, super::defproc::WM_DWMNCRENDERINGCHANGED, Arg::Value(0), Arg::Value(0), caller.then()),
         Done::MenuRect(relaying) => super::menu::rect::relaid(ctx, relaying),
     }
 }
