@@ -14697,6 +14697,21 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "dbgmods"
+about = "dbghelp のモジュールの列挙のゲスト (`guest/dbgmods.c`、ripgrep・Firefox)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dbgmods"
+about = "dbgmods の x64 版 (`guest/x64dbgmods.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "stackwalk"
 about = "dbghelp の StackWalk64 のゲスト (`guest/stackwalk.c`)。"
 golden = true
