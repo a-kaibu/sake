@@ -20027,3 +20027,24 @@ about = "DirectWrite: IDWriteFontFace1 の GDI に合わせた送り幅と書体
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "wicencjpg"
+about = "IWICBitmapEncoder の JPEG のゲスト (`guest/wicencjpg.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencjpgsrc"
+about = "IWICBitmapFrameEncode::WriteSource の JPEG のゲスト (`guest/wicencjpgsrc.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencjpgbig"
+about = "IWICBitmapEncoder の JPEG の大きい絵のゲスト (`guest/wicencjpgbig.c`)。"
+golden = true
+exit = 42
+codepage = 1252

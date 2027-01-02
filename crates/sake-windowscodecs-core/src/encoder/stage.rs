@@ -1,12 +1,35 @@
 //! 作っている途中の絵と、その段階。
 
 use sake_image::Size;
-use sake_image::png_write::Writer;
+use sake_image::{jpeg_write, png_write};
 use sake_save::Save;
 
 use crate::refusal::Refusal;
 
 use super::Chosen;
+
+/// 行を受け取りながらファイルにする書き手。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub enum Coder {
+    /// PNG の書き手。
+    Png(Box<png_write::Writer>),
+    /// JPEG の書き手。
+    Jpeg(Box<jpeg_write::Writer>),
+}
+
+impl Coder {
+    /// 残りのバイト。行が足りなければ `None`。
+    ///
+    /// # 契約
+    /// - 後: 書き手の残りのファイル @test(sake::guests wicencpng::the_default_host_matches_windows) @test(sake::guests wicencjpg::the_default_host_matches_windows)
+    #[must_use]
+    pub fn finish(self) -> Option<Vec<u8>> {
+        match self {
+            Coder::Png(writer) => writer.finish(),
+            Coder::Jpeg(writer) => writer.finish(),
+        }
+    }
+}
 
 /// 作っている途中の絵。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
@@ -21,8 +44,8 @@ pub struct Draft {
     pub colors: Vec<u32>,
     /// 書いた行の数。
     pub written: u32,
-    /// 書き始めた PNG。
-    pub writer: Option<Box<Writer>>,
+    /// 書き始めたファイル。
+    pub writer: Option<Coder>,
     /// 行の書き出しに失敗したか。
     pub failed: bool,
 }
@@ -35,8 +58,8 @@ pub enum Stage {
     Blank,
     /// 大きさや画素を受け取る。
     Open(Draft),
-    /// Commit の後。PNG は、エンコーダーの Commit で終える書きかけを持つ。
-    Done(Option<Box<Writer>>),
+    /// Commit の後。PNG と JPEG は、エンコーダーの Commit で終える書きかけを持つ。
+    Done(Option<Coder>),
 }
 
 impl Stage {

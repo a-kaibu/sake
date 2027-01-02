@@ -8,8 +8,7 @@
 //! - 見出しは、最初の行を読む前に書く。
 
 use sake_image::bmp_write::{Row, row_bytes};
-use sake_image::png_write::{self, row_length};
-use sake_image::{Conversion, Format, Rect, Size};
+use sake_image::{Conversion, Format, Rect, Size, jpeg_write, png_write};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_winapi::args::ComObject;
@@ -24,7 +23,7 @@ use crate::source::{facts, reads_guest};
 
 use super::asking::{Next, Notice, State, Stepped, Supplied, Wanted, finished, mismatched, unmeasured};
 use super::bmp::{self, headed};
-use super::{Chosen, Container, Draft, png};
+use super::{Chosen, Container, Draft};
 
 #[cfg(test)]
 mod tests;
@@ -86,12 +85,27 @@ const fn plain(format: Format) -> bool {
     !matches!(format, Format::Index(_))
 }
 
+/// JPEG の書き手への読み替えのうち、Windows の出力を測ったもの。
+const fn jpeg_measured(from: Format, to: Format) -> bool {
+    match to {
+        Format::Gray8 => matches!(from, Format::BlackWhite | Format::Gray2 | Format::Gray4 | Format::Gray8 | Format::Gray16),
+        Format::Bgr24 => matches!(from, Format::Bgr555 | Format::Bgr565 | Format::Bgr24 | Format::Rgb24 | Format::Bgr32 | Format::Bgra32 | Format::Pbgra32 | Format::Rgb48 | Format::Rgba64),
+        _ => false,
+    }
+}
+
 /// 源の形式 `from` の画素を、書き出す形式 `to` にする方法。
 fn conversion(from: Format, to: Chosen) -> Result<Convert, Halt> {
     let unmeasured = || Halt::Refused(WindowscodecsCase::EncoderSource.into());
     let to_format = format_of(to.guid()).ok_or_else(unmeasured)?;
-    if matches!(to, Chosen::Png(_)) && from == to_format && plain(from) {
+    if matches!(to, Chosen::Png(_) | Chosen::Jpeg(_)) && from == to_format && plain(from) {
         return Ok(Convert::Same);
+    }
+    if matches!(to, Chosen::Jpeg(_)) {
+        if !jpeg_measured(from, to_format) {
+            return Err(unmeasured());
+        }
+        return Conversion::new(from, None, to_format, None).map(Convert::By).map_err(|_| unmeasured());
     }
     let to_format = measured(to_format)?;
     Conversion::new(measured(from)?, None, to_format, None).map(Convert::By).map_err(|_| unmeasured())
@@ -117,7 +131,7 @@ fn sized(set: Option<Size>, asked: Asked) -> Result<Size, Halt> {
     Ok(Size { width: length(asked.width)?, height: length(asked.height)? })
 }
 
-/// 源の解像度の double の二語ずつを、`container` の 1 メートルの画素数にする。書かないなら `None`。
+/// 源の解像度の double の二語ずつを、`container` が覚える解像度にする。書かないなら `None`。
 fn density(container: Container, [x_low, x_high, y_low, y_high]: [u32; 4]) -> Option<[u32; 2]> {
     let [x, y] = [(x_low, x_high), (y_low, y_high)].map(|(low, high)| {
         let [a, b, c, d] = low.to_le_bytes();
@@ -127,6 +141,7 @@ fn density(container: Container, [x_low, x_high, y_low, y_high]: [u32; 4]) -> Op
     match container {
         Container::Bmp => Some([x, y].map(|per_inch| bmp::per_metre(per_inch).absent(Absent::Omitted, 0))),
         Container::Png => Some([png_write::per_metre(x)?, png_write::per_metre(y)?]),
+        Container::Jpeg => Some([jpeg_write::density(x)?.into(), jpeg_write::density(y)?.into()]),
     }
 }
 
@@ -182,15 +197,15 @@ fn sourced(state: &mut State<'_>, job: Job, line: &[u8]) -> Stepped {
             let at = below.saturating_mul(u64::from(pitch)).saturating_add(u64::from(layout.offset));
             Ok(Step::Ask(Wanted::Emit { tap, header: Vec::new(), at, bytes: out }, Next::Sourced(job)))
         }
-        Chosen::Png(kind) => {
-            let mut out = vec![0; row_length(size.width, kind.sample()).ok_or_else(mismatched)?];
+        Chosen::Png(_) | Chosen::Jpeg(_) => {
+            let mut out = vec![0; pixel.row(size.width).ok_or_else(mismatched)?];
             convert.row(size.width, line, &mut out);
-            let bytes = png::fed(draft, kind, out)?;
+            let bytes = pixel.fed(draft, out)?;
             if bytes.is_empty() {
                 return advanced(state, job);
             }
-            draft.failed = true;
-            Ok(Step::Ask(Wanted::Append { tap, bytes }, Next::Sourced(job)))
+            let wanted = pixel.sent(draft, tap, bytes);
+            Ok(Step::Ask(wanted, Next::Sourced(job)))
         }
     }
 }
@@ -259,7 +274,7 @@ impl Operation for WriteSource {
             let pixel = chosen(container, draft.pixel, told.format)?;
             conversion(told.format, pixel)?;
             let size = sized(draft.size, asked)?;
-            if container == Container::Png && size.width.max(size.height) > u32::from(u16::MAX) {
+            if size.width.max(size.height) > container.largest_side() {
                 return Err(unmeasured().into());
             }
             if draft.written == 0 && draft.density.is_none() {
@@ -268,13 +283,13 @@ impl Operation for WriteSource {
             (draft.size, draft.pixel) = (Some(size), Some(pixel));
             let Some(part) = placed(asked, told.size, size.width)? else { return Err(unmeasured().into()) };
             let rows = part.size.height.min(size.height.saturating_sub(draft.written));
-            // BMP は最初の行を読む前に見出しを書く。PNG の書き出しは、行がそろった区切りごと。
+            // BMP は最初の行を読む前に見出しを書く。PNG と JPEG の書き出しは、行がそろった区切りごと。
             let head = match pixel {
                 Chosen::Bmp(pixel) => {
                     let (layout, head) = headed(size, pixel, draft.density.absent(Absent::Unset, [0, 0]), &draft.colors)?;
                     (draft.written == 0 && rows != 0).then_some((u64::from(layout.offset), head))
                 }
-                Chosen::Png(_) => None,
+                Chosen::Png(_) | Chosen::Jpeg(_) => None,
             };
             Ok((tap, Job { encoder, source: source.0, left: part.x, top: part.y, rows }, head))
         });
@@ -291,6 +306,10 @@ impl Operation for WriteSource {
             (Next::Headed(job), Supplied::Done) => next_row(&mut state, job),
             (Next::Read(job), Supplied::Row(line)) => sourced(&mut state, job, &line),
             (Next::Sourced(job), Supplied::Done) => advanced(&mut state, job),
+            (Next::Sourced(job), Supplied::Lost) => {
+                state.encoding(job.encoder)?.lost = true;
+                advanced(&mut state, job)
+            }
             (Next::Noticed(None), Supplied::Done) => Ok(finished()),
             (Next::Noticed(Some(notice)), Supplied::Done) => Ok(Step::Ask(Wanted::Notice(notice), Next::Noticed(None))),
             _ => Err(mismatched()),

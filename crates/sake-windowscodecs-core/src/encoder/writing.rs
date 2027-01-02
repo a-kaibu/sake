@@ -1,7 +1,6 @@
 //! IWICBitmapFrameEncode::WritePixels。画素はゲストのメモリから読み、流れへ書くのは殻に頼む。
 
 use sake_image::Size;
-use sake_image::png_write::row_length;
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::{ComObject, DataLength};
 use sake_winapi::guest::{Guest, Va};
@@ -10,9 +9,8 @@ use sake_winapi::step::{Halt, Operation, Step};
 use crate::answering::{Stop, given, settled};
 use crate::refusal::Refusal;
 
-use super::{Chosen, Container, Draft, Pixel, Tap, png};
+use super::{Chosen, Container, Draft, Pixel, Tap};
 use super::asking::{Next, Notice, State, Stepped, Supplied, Wanted, finished, mismatched};
-use super::png::Kind;
 use super::bmp::{Layout, headed};
 
 #[cfg(test)]
@@ -125,50 +123,49 @@ fn bitmap(state: &mut State<'_>, encoder: u32, lines: Lines, pixels: Va) -> Step
     Ok(Step::Ask(Wanted::Emit { tap, header: head, at: placing.at, bytes: rows.concat() }, Next::Wrote { encoder, lines: lines.count }))
 }
 
-/// `draft` の PNG に行 `lines` を足すときの、書き出し先と形式と、一行のバイト数。
-fn planned(state: &mut State<'_>, encoder: u32, lines: Lines) -> Result<Result<(Tap, Kind, u32), Refusal>, Halt> {
+/// `draft` の PNG か JPEG に行 `lines` を足すときの、書き出し先と形式と、一行のバイト数。
+fn planned(state: &mut State<'_>, encoder: u32, lines: Lines) -> Result<Result<(Tap, Chosen, u32), Refusal>, Halt> {
     let encoding = state.encoding(encoder)?;
     Ok(encoding.sink().and_then(|tap| {
         let draft = encoding.stage()?.draft()?;
         if draft.failed {
             return Err(Refusal::StreamWrite);
         }
-        let (size, Chosen::Png(kind), _) = accepted(draft, lines)? else { return Err(Refusal::NotInitialized) };
-        let row = row_length(size.width, kind.sample()).and_then(|row| u32::try_from(row).ok()).ok_or(Refusal::ValueOverflow)?;
+        let (size, pixel, _) = accepted(draft, lines)?;
+        let row = pixel.row(size.width).and_then(|row| u32::try_from(row).ok()).ok_or(Refusal::ValueOverflow)?;
         fits(lines, row)?;
-        Ok((tap, kind, row))
+        Ok((tap, pixel, row))
     }))
 }
 
 /// PNG の最初の行は、書き始めることを知らせてから足す。
-fn png_start(state: &mut State<'_>, encoder: u32, lines: Lines, pixels: Va) -> Stepped {
+fn streamed_start(state: &mut State<'_>, encoder: u32, lines: Lines, pixels: Va) -> Stepped {
     if let Err(refusal) = planned(state, encoder, lines)? {
         return settled(Err(Stop::Refused(refusal))).map(Step::Done);
     }
     let draft = state.encoding(encoder)?.stage().and_then(|stage| stage.draft()).map_err(|_| mismatched())?;
-    if draft.writer.is_none() {
+    if draft.writer.is_none() && matches!(draft.pixel, Some(Chosen::Png(_))) {
         let next = Next::Starting { encoder, count: lines.count, stride: lines.stride, size: lines.size, pixels };
         return Ok(Step::Ask(Wanted::Notice(Notice::Rows), next));
     }
-    png_lines(state, encoder, lines, pixels)
+    streamed_lines(state, encoder, lines, pixels)
 }
 
-/// PNG の行は上から書き手に足し、書き出せる分ができたら書く。
-fn png_lines(state: &mut State<'_>, encoder: u32, lines: Lines, pixels: Va) -> Stepped {
-    let (tap, kind, row) = match planned(state, encoder, lines)? {
+/// PNG と JPEG の行は上から書き手に足し、書き出せる分ができたら書く。
+fn streamed_lines(state: &mut State<'_>, encoder: u32, lines: Lines, pixels: Va) -> Stepped {
+    let (tap, pixel, row) = match planned(state, encoder, lines)? {
         Ok(planned) => planned,
         Err(refusal) => return settled(Err(Stop::Refused(refusal))).map(Step::Done),
     };
     let rows = read(&mut state.guest, pixels, lines, row)?.concat();
     let draft = state.encoding(encoder)?.stage().and_then(|stage| stage.draft()).map_err(|_| mismatched())?;
-    let bytes = png::fed(draft, kind, rows)?;
+    let bytes = pixel.fed(draft, rows)?;
     if bytes.is_empty() {
         draft.written = draft.written.saturating_add(lines.count);
         return Ok(finished());
     }
-    // 書けたと知らされるまでは、失敗したことにしておく。
-    draft.failed = true;
-    Ok(Step::Ask(Wanted::Append { tap, bytes }, Next::Wrote { encoder, lines: lines.count }))
+    let wanted = pixel.sent(draft, tap, bytes);
+    Ok(Step::Ask(wanted, Next::Wrote { encoder, lines: lines.count }))
 }
 
 /// IWICBitmapFrameEncode::WritePixels。
@@ -183,7 +180,7 @@ impl Operation for WritePixels {
     /// # 契約
     /// - 拒む: 絵でない物は `NotWicObject` で止まる。読めなければ access violation
     /// - 後: 置き場の NULL は E_INVALIDARG。BMP は [`placing`] の拒みの答えか、行を下から並べて書くことを頼む。行ごとに stride と
-    ///   pitch の小さいほうを読み、置き場の大きさを越えても読む。PNG は行を書き手に足し、書き出せる分があれば書くことを頼む
+    ///   pitch の小さいほうを読み、置き場の大きさを越えても読む。PNG と JPEG は行を書き手に足し、書き出せる分があれば書くことを頼む
     ///   @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake::guests wicencpng::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::writing::tests::rows_are_written_bottom_up)
     fn start(mut state: State<'_>, (this, count, stride, size, pixels): Self::Args) -> Stepped {
         let (encoder, encoding) = state.owner(this.0)?;
@@ -194,7 +191,7 @@ impl Operation for WritePixels {
         let lines = Lines { count: count.0, stride: stride.0, size: size.0 };
         match container {
             Container::Bmp => bitmap(&mut state, encoder, lines, pixels),
-            Container::Png => png_start(&mut state, encoder, lines, pixels),
+            Container::Png | Container::Jpeg => streamed_start(&mut state, encoder, lines, pixels),
         }
     }
 
@@ -203,8 +200,12 @@ impl Operation for WritePixels {
     fn resume(mut state: State<'_>, next: Next, supplied: Supplied) -> Stepped {
         let (encoder, lines) = match (next, supplied) {
             (Next::Wrote { encoder, lines }, Supplied::Done) => (encoder, lines),
+            (Next::Wrote { encoder, lines }, Supplied::Lost) => {
+                state.encoding(encoder)?.lost = true;
+                (encoder, lines)
+            }
             (Next::Starting { encoder, count, stride, size, pixels }, Supplied::Done) => {
-                return png_lines(&mut state, encoder, Lines { count, stride, size }, pixels);
+                return streamed_lines(&mut state, encoder, Lines { count, stride, size }, pixels);
             }
             _ => return Err(mismatched()),
         };
