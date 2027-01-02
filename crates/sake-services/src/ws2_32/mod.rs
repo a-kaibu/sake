@@ -3,6 +3,7 @@
 pub mod address;
 mod blocking;
 mod events;
+mod netdb;
 mod notices;
 mod waits;
 pub mod cases;
@@ -19,6 +20,7 @@ use sake::win::ctx::Ctx;
 use sake::win::step::{Guest, Halt};
 
 use sake_net_core::address::calls::Texts;
+use sake_net_core::netdb::calls::Blocks;
 
 use crate::sakenet::Sakenet;
 
@@ -31,6 +33,8 @@ pub struct Ws2_32 {
     sockets: sake_net_core::sockets::Table,
     /// inet_ntoa の入れ物。
     texts: Texts,
+    /// gethostbyname などの答えの入れ物。
+    blocks: Blocks,
     /// 止まったことのあるスレッドごとの鈴。スレッドの終わりに返す。
     bells: BTreeMap<ThreadId, ObjectId>,
     /// 名前の答えを呼ぶ側に待っているスレッドの、問いの番号。
@@ -45,6 +49,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &blocking::APIS,
     &events::APIS,
     &sockets::APIS,
+    &netdb::APIS,
     &address::APIS,
     &startup::APIS,
 ];

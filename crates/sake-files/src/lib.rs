@@ -40,6 +40,7 @@ mod linux;
 mod lock;
 mod listing;
 mod mapped;
+mod mounting;
 mod name;
 mod namespace;
 mod notice;
@@ -126,6 +127,9 @@ pub use crate::details::{Detail, Details};
 pub use crate::tree::{Fixed, IdFile, Ipc, IpcLimit, MountList, Told};
 pub use crate::watched::Watched;
 pub use crate::volume::{Counts, Mounted};
+pub use crate::mounting::{Attachment, Detaching, MountedUnder};
+pub use crate::tree::mounts::{Locking, MountFlags};
+pub use crate::tree::Temporary;
 
 use sake_ordered::BTreeMap;
 

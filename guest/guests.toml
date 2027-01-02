@@ -1268,6 +1268,20 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdippca"
+about = "GDI+ のペンの線の分け方"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64gdippca"
+about = "gdippca.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -6511,6 +6525,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "listedge"
+about = "縁を持つ SysListView32 のスクロールバーを問うゲスト (`guest/listedge.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listscroll"
 about = "画面に出した SysListView32 の入りきらない項目のスクロールバーと描き直しを問うゲスト (`guest/listscroll.c`、7-Zip File Manager)。"
 golden = true
@@ -10904,6 +10924,28 @@ golden = true
 [[guest]]
 name = "x64hostname"
 about = "x64 の ws2_32 の gethostname のゲスト (`guest/x64hostname.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "hostent"
+about = "ws2_32 の gethostbyname・gethostbyaddr のゲスト (`guest/hostent.c`)。"
+golden = true
+
+[[guest]]
+name = "x64hostent"
+about = "x64 の ws2_32 の gethostbyname・gethostbyaddr のゲスト (`guest/x64hostent.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "netservices"
+about = "ws2_32 の getservby*・getprotoby* のゲスト (`guest/netservices.c`)。"
+golden = true
+
+[[guest]]
+name = "x64netservices"
+about = "x64 の ws2_32 の getservby*・getprotoby* のゲスト (`guest/x64netservices.c`)。"
 golden = true
 machine = "x64"
 

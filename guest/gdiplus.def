@@ -482,3 +482,6 @@ GdipSetPenMode@8
 GdipGetPenMode@8
 GdipDrawEllipseI@24
 GdipAddPathString@32
+    GdipSetPenCompoundArray@12
+    GdipGetPenCompoundCount@8
+    GdipGetPenCompoundArray@12

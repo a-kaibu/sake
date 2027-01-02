@@ -1,5 +1,6 @@
 //! 見える一覧の大きさが替わったときの見出しの置き直し (HDM_LAYOUT と SetWindowPos。guest/listgrow.golden)。
 
+use sake_user32_core::listview::bars::Occasion;
 use sake::end::End;
 use sake::guest::{Va, le_bytes};
 use sake::win::Reply;
@@ -57,7 +58,7 @@ pub(in crate::inherited::listview) fn placed(ctx: &mut Ctx<'_, '_, User>, args: 
     };
     // 見せた一覧は、スクロールバーの範囲を今の中身に合わせる。
     if flags & SWP_SHOWWINDOW != 0 {
-        let steps = vec![super::super::bars::placing_step(list)];
+        let steps = vec![then(list, Act::Bars(Occasion::Shown))];
         return seq::answering(ctx, steps, 0);
     }
     let head = match ctx.dll().inherited.get(&list) {

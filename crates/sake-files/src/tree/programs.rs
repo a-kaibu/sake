@@ -132,13 +132,13 @@ impl Tree {
 
     /// カーネルがプロセスを見せるために作ったものでないことを確かめる。
     pub(crate) fn plain(&self, id: NodeId) -> Answer<()> {
-        if matches!(self.node(id)?.origin, Origin::User | Origin::Shared) { Ok(()) } else { Err(Failure::Unmeasured(Case::Processes)) }
+        if matches!(self.node(id)?.origin, Origin::User | Origin::Shared | Origin::Temporary(_)) { Ok(()) } else { Err(Failure::Unmeasured(Case::Processes)) }
     }
 
     /// 並びを答えるディレクトリか確かめる。`/proc` と `/dev` の下は、値を持つ名前だけを並べる。
     pub(crate) fn listable(&self, id: NodeId) -> Answer<()> {
         match self.node(id)?.origin {
-            Origin::User | Origin::Shared | Origin::Devices | Origin::Processes | Origin::Settings | Origin::NamespaceLinks | Origin::Namespaces | Origin::Threads | Origin::Thread | Origin::System => Ok(()),
+            Origin::User | Origin::Shared | Origin::Devices | Origin::Processes | Origin::Settings | Origin::NamespaceLinks | Origin::Namespaces | Origin::Threads | Origin::Thread | Origin::System | Origin::Temporary(_) => Ok(()),
             Origin::Descriptors(_) | Origin::Details(_) => Err(Failure::Unmeasured(Case::Processes)),
         }
     }
@@ -148,9 +148,14 @@ impl Tree {
         Ok(self.node(id)?.origin == Origin::Shared)
     }
 
-    /// `id` が、`parent` の下に繋いだ所の根か。
+    /// `id` が、今の名前空間で `parent` の下に繋いだ所の根か。
     pub(crate) fn is_mount_point(&self, parent: NodeId, id: NodeId) -> Answer<bool> {
-        Ok(self.is_shared(id)? && !self.is_shared(parent)?)
+        self.is_mount_point_in(self.mounts.space_of(self.process), parent, id)
+    }
+
+    /// `id` が、名前空間 `space` で `parent` の下に繋いだ所の根か。
+    pub(crate) fn is_mount_point_in(&self, space: u32, parent: NodeId, id: NodeId) -> Answer<bool> {
+        Ok(self.mounts.covered(space, id).is_some() || (self.is_shared(id)? && !self.is_shared(parent)?))
     }
 
     /// 今のスレッド。
