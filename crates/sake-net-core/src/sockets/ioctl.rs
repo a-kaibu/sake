@@ -141,11 +141,10 @@ fn unmeasured_command() -> Halt {
     Halt::Refused(Ws2_32Case::UnmeasuredSocketCommand.into())
 }
 
-/// `SIO_UDP_CONNRESET` の入力の BOOL。4 バイトに足りなければある分で読む。
+/// `SIO_UDP_CONNRESET` の入力は先頭の 1 バイトだけを読む (0x100 は偽)。
 fn connection_reset(state: &mut Options<'_>, input: Input) -> Result<Unreachables, Halt> {
-    let length = usize::from(u8::try_from(input.len.min(4)).map_err(|_| unmeasured_command())?);
-    let bytes = refuse_fault(state.guest.read_vec(input.at, length), Ws2_32Case::SocketBadPointer)?;
-    Ok(if bytes.iter().all(|&byte| byte == 0) { Unreachables::Ignored } else { Unreachables::Told })
+    let [first] = refuse_fault(state.guest.read::<1>(input.at), Ws2_32Case::SocketBadPointer)?;
+    Ok(if first == 0 { Unreachables::Ignored } else { Unreachables::Told })
 }
 
 /// `SIO_ROUTING_INTERFACE_QUERY`。自分の機械の中の IPv4 の宛先へは 127.0.0.1 から送る。
