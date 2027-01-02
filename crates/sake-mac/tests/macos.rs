@@ -92,7 +92,7 @@ mod macos {
                 End::Refused(Refusal::NotExecutable) => "errno 8".to_owned(),
                 End::Refused(Refusal::OtherProcessor) => "errno 86".to_owned(),
                 End::Refused(Refusal::BadTable) => "errno 88".to_owned(),
-                // 動的リンカから始まる三つと、IRETQ (0xCF) から始まる一つは、対応範囲の外だと答えて止まる。
+                // 動的リンカから始まる三つは、対応範囲の外だと答えて止まる。
                 End::Unsupported(_) => {
                     outside.push((name, format!("{end:?}")));
                     continue;
@@ -106,7 +106,6 @@ mod macos {
         }
         let ends: Vec<_> = outside.iter().map(|(name, end)| (*name, end.split_once(" {").map_or(end.as_str(), |(kind, _)| kind))).collect();
         assert_eq!(ends, [
-            ("start-at-header", "Unsupported(Descriptor)"),
             ("with-linker", "Unsupported(Linker)"),
             ("with-linker-flags-4", "Unsupported(Linker)"),
             ("with-linker-flags-85", "Unsupported(Linker)"),

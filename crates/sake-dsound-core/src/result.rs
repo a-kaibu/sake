@@ -1,5 +1,7 @@
 //! dsound の関数が返す HRESULT。
 
+/// DS_NO_VIRTUALIZATION: 頼んだ算法を使わずに仮想化なしで扱う成功の答え。
+pub const DS_NO_VIRTUALIZATION: u32 = 0x0878_000A;
 /// HRESULT の DS_OK。
 pub const DS_OK: u32 = 0;
 /// HRESULT の E_INVALIDARG。

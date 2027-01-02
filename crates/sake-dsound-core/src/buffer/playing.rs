@@ -26,14 +26,17 @@ pub enum Started {
         looping: bool,
     },
     /// 出力を始めた。
-    Done,
+    Done {
+        /// Play の答え。
+        answer: u32,
+    },
 }
 
 /// `Play` — 状態のビット 1 (ループなら 4 も)。位置は時計に錨を下ろして進む。
 ///
 /// # 契約
 /// - 拒む: バッファでないオブジェクトと、LOCDEFER のバッファの測っていない旗の組 @test(prop_playing_asks_for_the_output)
-/// - 後: 一次バッファのループしない再生は E_INVALIDARG @test(sake::guests dsprimary::the_default_host_matches_windows)。他は再生の錨を現在時刻に据えて DS_OK。ループのビットを覚える @test(prop_playing_asks_for_the_output) @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 後: HRTF を LOCDEFER で頼んだバッファは、最初の再生と Stop の後の再生が DS_NO_VIRTUALIZATION、他の再生は DS_OK @test(sake::guests dsoundalg::the_default_host_matches_windows)。一次バッファのループしない再生は E_INVALIDARG @test(sake::guests dsprimary::the_default_host_matches_windows)。他は再生の錨を現在時刻に据えて DS_OK。ループのビットを覚える @test(prop_playing_asks_for_the_output) @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 pub struct Play;
 
 impl Operation for Play {
@@ -62,9 +65,15 @@ impl Operation for Play {
     }
 
     fn resume(view: Buffers<'_>, next: Started, (): ()) -> Result<Step<Playback, Started>, Halt> {
-        let Started::Synced { target, looping } = next else { return Ok(Step::Done(Answer::new(DS_OK))) };
+        let (target, looping) = match next {
+            Started::Synced { target, looping } => (target, looping),
+            Started::Done { answer } => return Ok(Step::Done(Answer::new(answer))),
+        };
         let now = view.now;
         let buffer = buffer_mut(view.objects, target)?;
+        // 置き場所を決めるのは最初の再生と Stop の後の再生。鳴っている間と、鳴り終わって Stop していない間は知らせない
+        // (guest/dsoundalg.golden)。
+        let answer = if buffer.playing.is_none() { buffer.fallback.played() } else { DS_OK };
         if buffer.is_playing(now) {
             if looping == buffer.is_looping() {
                 return Ok(Step::Done(Answer::new(DS_OK)));
@@ -77,7 +86,7 @@ impl Operation for Play {
         buffer.notify_total = u64::from(buffer.pos);
         buffer.playing = Some(Playing { anchor: now, base: buffer.pos, looping });
         buffer.seek_output();
-        Ok(Step::Ask(Playback::Started(target), Started::Done))
+        Ok(Step::Ask(Playback::Started(target), Started::Done { answer }))
     }
 }
 

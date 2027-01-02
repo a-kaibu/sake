@@ -253,6 +253,7 @@ impl Process {
         let cpu = &mut self.cpu;
         let ran = spaces.of(self.process).turn(self.thread, left, X::base, |memory, budget| {
             let (exit, steps) = executor.advance(cpu, memory, budget).map_err(Broken::Executor)?;
+            let exit = cpu.settle_untabled_far(memory, exit);
             let why = match exit {
                 Exit::Budget => Why::Budget,
                 Exit::Fault(_) => Why::Fault,

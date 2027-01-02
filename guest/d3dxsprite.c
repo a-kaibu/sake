@@ -19,6 +19,10 @@ static void fx_shader(DWORD slot, const DWORD *code, void **out);
 /* d3dxfxpass.c の書く、呼び出しの指す中身。 */
 static void fx_data(DWORD slot, const DWORD *a);
 #endif
+#ifdef D3DXFXMANAGER
+/* d3dxfxmanager.c の選ぶ、書く引数。 */
+static const char *recorded_kinds(DWORD slot, const char *kinds);
+#endif
 #ifdef D3DXFXVALID
 /* d3dxfxvalid.c の選ぶ、書かない呼び出しと、装置の呼び出しの戻り値。 */
 static DWORD fx_hidden(DWORD slot);
@@ -64,7 +68,13 @@ typedef struct {
 
 #define BUFFERS 2
 static Object device = {device_table, 0};
-static Object blocks[8];
+/* 状態のブロックの入れ物。使い回すと別の番号の物になるので、多く持つ試験は数を増やす。 */
+#ifdef D3DXFXMANAGER
+#define STATE_BLOCKS 256
+#else
+#define STATE_BLOCKS 8
+#endif
+static Object blocks[STATE_BLOCKS];
 static DWORD block_made;
 static DWORD quiet;
 static Object factory = {factory_table, 0};
@@ -220,7 +230,7 @@ static void caps(DWORD *to) {
 }
 
 static Object *new_block(void) {
-    Object *made = &blocks[block_made % 8];
+    Object *made = &blocks[block_made % STATE_BLOCKS];
     made->table = block_table;
     made->number = ++block_made;
 #ifdef D3DXFXVALID
@@ -238,6 +248,9 @@ static DWORD called_device(void *self, DWORD slot, const char *name, const char 
     (void)self;
 #ifdef D3DXFXVALID
     quiet = fx_hidden(slot);
+#endif
+#ifdef D3DXFXMANAGER
+    kinds = recorded_kinds(slot, kinds);
 #endif
     traced("", 0, name, kinds, a);
 #ifdef D3DXFXVALID
