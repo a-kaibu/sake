@@ -153,5 +153,16 @@ void entry(void) {
         ANSWER("paint.white", PaintRgn(c.dc, area));
         shown(&c);
     }
+    for (box = 4; box < 10; box++) {
+        static const int THIN[6][4] = {{4, 4, 4, 4}, {4, 4, 4, 8}, {4, 4, 8, 4}, {4, 4, 5, 5}, {4, 4, 5, 8}, {4, 4, 6, 6}};
+        const int *at = THIN[box - 4];
+        RECT rect;
+        SetRect(&rect, at[0], at[1], at[2], at[3]);
+        begin(&c, 6, 5);
+        SetGraphicsMode(c.dc, 1);
+        line("thin", (DWORD)box);
+        ANSWER("frame.thin", FrameRect(c.dc, &rect, GetStockObject(0)));
+        shown(&c);
+    }
     ExitProcess(42);
 }
