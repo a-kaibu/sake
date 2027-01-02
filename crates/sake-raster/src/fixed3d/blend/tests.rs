@@ -6,8 +6,7 @@ use super::*;
 fn share_of(code: u32, source: [f32; 4], target: [f32; 4], at: usize) -> f32 {
     let (own, other, alpha, cover) = (source[at], target[at], source[3], target[3]);
     match code {
-        1 => 0.0,
-        2 => 1.0,
+        2 | 14 => 1.0,
         3 => own,
         4 => 1.0 - own,
         5 => alpha,
@@ -18,7 +17,6 @@ fn share_of(code: u32, source: [f32; 4], target: [f32; 4], at: usize) -> f32 {
         10 => 1.0 - other,
         11 if at == 3 => 1.0,
         11 => alpha.min(1.0 - cover),
-        14 => 1.0,
         _ => 0.0,
     }
 }
@@ -41,18 +39,24 @@ proptest! {
             prop_assert_eq!(blend.real(source, target)[at].to_bits(), real.to_bits());
 
             // 8 ビット: 割合も 8 ビットで、1 から引くのは 255 から引くこと。
-            let byte = |code: u32| {
-                let of = |lanes: [u8; 4]| lanes.map(|byte| f32::from(byte));
-                let (own, other) = (of(first), of(second));
-                match code {
-                    1 => 0, 2 => 255, 3 => first[at], 4 => 255 - first[at], 5 => first[3], 6 => 255 - first[3], 7 => second[3], 8 => 255 - second[3],
-                    9 => second[at], 10 => 255 - second[at], 11 if at == 3 => 255, 11 => own[3].min(255.0 - other[3]) as u8, 14 => 255, _ => 0,
-                }
+            let byte = |code: u32| match code {
+                2 | 14 => 255,
+                3 => first[at],
+                4 => !first[at],
+                5 => first[3],
+                6 => !first[3],
+                7 => second[3],
+                8 => !second[3],
+                9 => second[at],
+                10 => !second[at],
+                11 if at == 3 => 255,
+                11 => first[3].min(!second[3]),
+                _ => 0,
             };
-            let weighed = |value: u8, code: u32| if code == 2 { i32::from(value) * 256 } else { (i32::from(value) * i32::from(byte(code)) * 257) >> 8 };
+            let weighed = |value: u8, code: u32| if code == 2 { i32::from(value).wrapping_mul(256) } else { i32::from(value).wrapping_mul(i32::from(byte(code))).wrapping_mul(257) >> 8 };
             let (one, two) = (weighed(first[at], from), weighed(second[at], to));
-            let rounded = |sum: i32| u8::try_from((sum.max(0) + 128) / 256).unwrap_or(255);
-            let whole = match mix { 1 => rounded(one + two), 2 => rounded(one - two), 3 => rounded(two - one), 4 => first[at].min(second[at]), _ => first[at].max(second[at]) };
+            let rounded = |sum: i32| u8::try_from(sum.max(0).wrapping_add(128) / 256).unwrap_or(255);
+            let whole = match mix { 1 => rounded(one.wrapping_add(two)), 2 => rounded(one.wrapping_sub(two)), 3 => rounded(two.wrapping_sub(one)), 4 => first[at].min(second[at]), _ => first[at].max(second[at]) };
             prop_assert_eq!(blend.whole(first, second)[at], whole);
         }
     }
