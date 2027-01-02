@@ -21376,6 +21376,20 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "dwnum"
+about = "DirectWrite の文字の分析の、数字の置き換え (IDWriteTextAnalyzer::AnalyzeNumberSubstitution)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwnuml"
+about = "DirectWrite の数字の置き換えの、地域ごとの置き換え方"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dwbdi"
 about = "DirectWrite の文字の分析の、双方向の階層 (IDWriteTextAnalyzer::AnalyzeBidi)"
 golden = true
