@@ -11,6 +11,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::RegistryCase;
 use crate::class::Class;
+use crate::classes::Made;
 use crate::keys::{Form, Keys, Need, Unusable, PREDEFINED_FIRST, Stop, finish, refused};
 use crate::names::{Spelling, child, parts};
 use crate::tree::{Known, Lasting, Registry};
@@ -106,7 +107,7 @@ fn create_ex(keys: &mut Keys<'_>, chars: Encoding, (key, name, reserved, class, 
     }
     let name = keys.name(chars, name)?;
     let from = match keys.lookup(key, Need::Nothing)? {
-        Ok(opened) => opened.id,
+        Ok(opened) => opened.at,
         Err(refusal @ Unusable::Refused(_)) => return Err(keys.cleared(result, refusal.error())),
         Err(Unusable::NotAKey) => return Err(Stop::Told(WinError::INVALID_HANDLE)),
     };
@@ -115,17 +116,17 @@ fn create_ex(keys: &mut Keys<'_>, chars: Encoding, (key, name, reserved, class, 
         Err(error) => return Err(keys.cleared(result, error)),
     };
     // 空の名前は親のキーそのものを、新しいハンドルで開く。
-    let path = if name.is_empty() { Path::Reached(from, false) } else { create_path(keys.registry, from, &name, (keys.now, lasting, &class))? };
-    let (at, created) = match path {
-        Path::Reached(at, created) => (at, created),
-        Path::ChildMustBeVolatile { traversed } => {
+    let made = if name.is_empty() { Made::Reached(from, false) } else { keys.create(from, &name, (keys.now, lasting, &class))? };
+    let (at, created) = match made {
+        Made::Reached(at, created) => (at, created),
+        Made::ChildMustBeVolatile { traversed } => {
             if traversed {
                 keys.put(disposition, OPENED_EXISTING_KEY)?;
             }
             return Err(keys.cleared(result, CHILD_MUST_BE_VOLATILE));
         }
     };
-    let handle = keys.hand_out(at, access, result)?;
+    let handle = keys.hand_out(at.id(), access, result)?;
     keys.handles.set_inherited(handle, inherit);
     Ok(keys.put(disposition, if created { CREATED_NEW_KEY } else { OPENED_EXISTING_KEY })?)
 }
@@ -150,10 +151,10 @@ fn create(keys: &mut Keys<'_>, chars: Encoding, (key, name, result): (Hkey, Va, 
     if name.is_empty() && keys.is_key(key)? {
         return if key.0 < PREDEFINED_FIRST { Err(Stop::Told(BAD_KEY)) } else { Ok(keys.put_handle(result, key.0)?) };
     }
-    let from = keys.opened_into(key, result)?.id;
-    let Path::Reached(at, _) = create_path(keys.registry, from, &name, (keys.now, Lasting::Kept, &Class::default()))? else {
+    let from = keys.opened_into(key, result)?.at;
+    let Made::Reached(at, _) = keys.create(from, &name, (keys.now, Lasting::Kept, &Class::default()))? else {
         return Err(keys.cleared(result, CHILD_MUST_BE_VOLATILE));
     };
-    keys.hand_out(at, AccessMask(MAXIMUM_ALLOWED), result)?;
+    keys.hand_out(at.id(), AccessMask(MAXIMUM_ALLOWED), result)?;
     Ok(())
 }

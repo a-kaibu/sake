@@ -217,6 +217,17 @@ impl Object {
         }
     }
 
+    /// 消えるときに返す、Map 中の画素の区画。
+    ///
+    /// # 契約
+    /// - 後: Map 中のビットマップだけが区画を持つ @test(sake::guests d2dmap::the_default_host_matches_windows)
+    pub(super) const fn block(&self) -> Option<u32> {
+        match self {
+            Object::Owned(_, Thing::Bitmap(bitmap)) => bitmap.mapped,
+            Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Device(_) | Object::Owned(..) | Object::Renderer(_) => None,
+        }
+    }
+
     /// 参照を持つ dxgi のオブジェクトと、持つ参照の数。
     ///
     /// # 契約

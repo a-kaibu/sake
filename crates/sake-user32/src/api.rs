@@ -88,7 +88,7 @@ pub static APIS: [Api; 61] = [
     row!(User32, "TranslateMessage", step(crate::msg::queued::translating) TranslateMessage<crate::seq::Step>),
     row!(User32, "WindowFromDC", step(super::paint::dc_lookup) sake_user32_core::dcwindow::WindowFromDc),
     row!(User32, "GetDC", step(super::paint::framing) sake_user32_core::windowdc::GetDc, crate::frame::FirstUse::BOTH),
-    row!(User32, "GetDCEx", portable crate::paint::dcex::get_dc_ex, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "GetDCEx", step(crate::paint::dcex::cutting) sake_user32_core::getdcex::GetDcEx, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "ReleaseDC", step(super::paint::releasing) sake_user32_core::releasedc::ReleaseDc, crate::frame::FirstUse::BOTH),
     row!(User32, "GetWindowDC", step(super::paint::framing) sake_user32_core::windowdc::GetWindowDc, crate::frame::FirstUse::BOTH),
     row!(User32, "BeginPaint", portable begin_paint),

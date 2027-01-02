@@ -66,8 +66,9 @@ pub(crate) fn child(registry: &Registry, parent: KeyId, name: &[u16]) -> Result<
         (Some(id), _) => Ok(Some(id)),
         (None, Known::Partial) if node.missing.iter().any(|missing| folded(&units(missing)) == folded(name)) => Ok(None),
         (None, Known::All | Known::Names) => Ok(None),
+        (None, Known::Listed(list)) if !list.holds(&folded(name)) => Ok(None),
         (None, Known::Installed) if name.ends_with(&INNO_KEY) => Ok(None),
-        (None, Known::Values | Known::Partial | Known::Installed) => Err(refused(RegistryCase::UnmeasuredWindowsSubkey)),
+        (None, Known::Values | Known::Partial | Known::Listed(_) | Known::Installed) => Err(refused(RegistryCase::UnmeasuredWindowsSubkey)),
     }
 }
 
@@ -85,6 +86,6 @@ pub(crate) fn walk(registry: &Registry, from: KeyId, name: &[u16], spelling: Spe
     }
     match registry.node(at).ok_or(lost())?.known {
         Known::Installed => Err(refused(RegistryCase::UnmeasuredWindowsSubkey)),
-        Known::All | Known::Values | Known::Names | Known::Partial => Ok(Some(at)),
+        Known::All | Known::Values | Known::Names | Known::Partial | Known::Listed(_) => Ok(Some(at)),
     }
 }

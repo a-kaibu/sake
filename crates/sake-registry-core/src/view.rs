@@ -1,12 +1,12 @@
 //! WOW64 の見え方の印 (KEY_WOW64_32KEY・KEY_WOW64_64KEY) で、名前をたどり始めるキーを選ぶ。
 
-use sake_kernel32_core::handles::key::KeyId;
 use sake_winapi::args::{AccessMask, Hkey};
 use sake_winapi::error::WinError;
 use sake_winapi::step::Halt;
 
 use crate::answers::{KEY_WOW64_32KEY, KEY_WOW64_64KEY, View, view_of};
 use crate::cases::RegistryCase;
+use crate::classes::Target;
 use crate::keys::{Keys, refused};
 use crate::names::BACKSLASH;
 use crate::tree::{Root, folded, units};
@@ -27,11 +27,13 @@ impl Keys<'_> {
     /// # Errors
     ///
     /// 上の拒むもの。
-    pub(crate) fn view_start(&mut self, key: Hkey, from: KeyId, (name, access): (&[u16], AccessMask)) -> Result<Result<KeyId, WinError>, Halt> {
+    pub(crate) fn view_start(&mut self, key: Hkey, at: Target, (name, access): (&[u16], AccessMask)) -> Result<Result<Target, WinError>, Halt> {
         let (wide, narrow) = (access.0 & KEY_WOW64_64KEY != 0, access.0 & KEY_WOW64_32KEY != 0);
         if !wide && !narrow {
-            return Ok(Ok(from));
+            return Ok(Ok(at));
         }
+        // 重ねたキーの WOW64 の見え方は測っていない。
+        let Target::Key(from) = at else { return Err(refused(RegistryCase::Wow64KeyView)) };
         let user = self.root(Root::User);
         let below_user = self.registry.path_from(user, from);
         let view = match (view_of(key, access), &below_user) {
@@ -54,6 +56,6 @@ impl Keys<'_> {
                 return Err(refused(RegistryCase::Wow64KeyView));
             }
         }
-        Ok(self.viewed(view, from))
+        Ok(self.viewed(view, from).map(Target::Key))
     }
 }

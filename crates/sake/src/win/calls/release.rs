@@ -64,9 +64,8 @@ impl Windows {
         self.core.records.clear();
         self.own.kernel32.space.allocations.clear();
         // 読み込みの途中の写像の表はシステム全体なので、このプロセスの要求の分だけを外す。
-        for io in self.core.transfers.keys() {
-            self.own.kernel32.section_reads.remove(io);
-        }
+        let transfers = &self.core.transfers;
+        self.own.kernel32.section_reads.retain(|_, read| !transfers.contains_key(&read.io));
         self.core.transfers.clear();
         let bells = loans.forget(self.core.process);
         ring(env, &bells)?;

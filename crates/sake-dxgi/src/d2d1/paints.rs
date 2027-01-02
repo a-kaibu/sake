@@ -96,6 +96,10 @@ impl Painting for D2d1 {
         }
     }
 
+    fn undrawable(&self, bitmap: u32) -> bool {
+        matches!(self.objects.kind_ref(bitmap), Some(Object::Owned(_, Thing::Bitmap(held))) if held.options == Some(sake_d2d1_core::surface::READBACK))
+    }
+
     fn pictured(&self, bitmap: u32) -> Result<(&Image, [Real; 2]), D2d1Case> {
         let held = super::bitmap::drawn_from(self, bitmap)?;
         Ok((&held.image, held.scale))
