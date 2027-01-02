@@ -142,3 +142,71 @@ impl Operation for GetWindowDc {
         }
     }
 }
+
+/// GetDC の DLL への頼み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Draw {
+    /// 画面の DC を作る。
+    Screen,
+    /// 持ち主のスレッド `owner` が呼んだプロセスのものか確かめる。別のプロセスなら DLL が止める。
+    SameProcess {
+        /// ウィンドウの持ち主のスレッド。
+        owner: ThreadId,
+    },
+    /// ウィンドウのクライアントの全体へ描く DC (使い続けるクラスならその DC) を返す。
+    Window {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+    },
+}
+
+/// [`Draw`] の答え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Drawn {
+    /// 同じプロセス。
+    Checked,
+    /// 渡す DC。
+    Dc(u32),
+}
+
+impl Ask for Draw {
+    type Reply = Drawn;
+}
+
+/// `GetDC(hwnd)`。
+///
+/// # 契約
+/// - 拒む: 無いウィンドウ、別のプロセスのウィンドウ、別のスレッドの CS_OWNDC か CS_CLASSDC のウィンドウなら `End`
+/// - 後: NULL とデスクトップのウィンドウは画面の DC、他は (別のスレッドのウィンドウでも、持ち主に何も送らずに) ウィンドウの DC を返す @test(a_window_dc_is_asked_for_the_window) @test(sake::guests screen::the_default_host_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows) @test(sake::guests owndc::the_default_host_matches_windows)
+pub struct GetDc;
+
+impl Operation for GetDc {
+    type Args = (Hwnd,);
+    type State<'a> = Framing<'a>;
+    type Ask = Draw;
+    type Next = Next;
+
+    fn start(view: Framing<'_>, (hwnd,): Self::Args) -> Result<Step<Draw, Next>, Halt> {
+        if screen_window(hwnd.0) {
+            return Ok(Step::Ask(Draw::Screen, Next::Making));
+        }
+        let owner = view.window(hwnd)?.thread;
+        if owner != view.thread {
+            return Ok(Step::Ask(Draw::SameProcess { owner }, Next::Checking(hwnd)));
+        }
+        Ok(Step::Ask(Draw::Window { hwnd }, Next::Making))
+    }
+
+    fn resume(view: Framing<'_>, next: Next, reply: Drawn) -> Result<Step<Draw, Next>, Halt> {
+        match (next, reply) {
+            (Next::Checking(hwnd), Drawn::Checked) => {
+                if view.kept.keeps_dc(hwnd) {
+                    return Err(refused(User32Case::OtherThreadsOwnDc));
+                }
+                Ok(Step::Ask(Draw::Window { hwnd }, Next::Making))
+            }
+            (Next::Making, Drawn::Dc(dc)) => Ok(Step::Done(Answer::new(dc))),
+            (Next::Checking(_), Drawn::Dc(_)) | (Next::Making, Drawn::Checked) => Err(Halt::Broken(sake_core::end::Broken::State("GetDC の頼みの答えが合わない"))),
+        }
+    }
+}
