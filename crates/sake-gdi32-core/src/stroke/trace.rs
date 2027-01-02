@@ -1,5 +1,6 @@
 //! 図形の輪郭をペンでなぞる。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_raster::gdi::map::Tip;
 use sake_raster::gdi::figure::{Figure, Spot};
 use sake_raster::gdi::wide::Diameter;
@@ -141,8 +142,10 @@ impl Board<'_, '_> {
             let trail = trail(nib, self.target, figures)?;
             return self.fill_rows(&trail, &Inside::pen(tracer.pen.color), Mixing::Alone);
         }
+        // 描ける領域の外の画素は、数えるだけで並べない。
+        let window = self.target.clip.bounds().absent(Absent::Empty, Area { left: 0, top: 0, right: 0, bottom: 0 });
         for figure in figures {
-            self.stroke(&tracer.pen, phase, &line::path(&figure.outline()).ok_or(broken("線の範囲"))?)?;
+            self.stroke(&tracer.pen, phase, &line::path(&figure.outline(), window).ok_or(broken("線の範囲"))?)?;
         }
         Ok(())
     }

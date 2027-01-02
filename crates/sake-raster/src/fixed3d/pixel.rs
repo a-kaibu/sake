@@ -11,6 +11,7 @@ use sake_num::{Absent, OrAbsent as _};
 use super::blend::Blend;
 use super::color::{Rgba, bounded, color, share};
 use super::format::Format;
+use super::program::Shade;
 use super::stage::{Chain, Varied};
 use sake_mem::guest::host_len;
 use crate::single::{floor_i32, narrow};
@@ -195,7 +196,16 @@ impl Output {
     /// # 契約
     /// - 後: 試験を通れば、混ぜて段を選んだ色。描く先の外なら何もしない @test(sake::guests d3d8scene::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self, &mut Target, [u16; _], &Chain, &V))]
-    pub(super) fn draw<V: Varied>(&self, target: &mut Target<'_>, [x, y]: [u16; 2], chain: &Chain<'_>, input: &V) {
+    pub(super) fn draw<V: Varied>(&self, target: &mut Target<'_>, pixel: [u16; 2], chain: &Chain<'_>, input: &V) {
+        self.put(target, pixel, input, chain.kills() || chain.deepens(), || chain.color(input));
+    }
+
+    /// 描く先の画素 (`x`, `y`) に、`made` の作る色を試して書く。`discards` は `made` が画素を捨てるか奥行を書くことがあるか。
+    ///
+    /// # 契約
+    /// - 後: [`Self::draw`] の色を `made` が作った色にしたもの @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self, &mut Target, [u16; _], &V, bool, F))]
+    pub(super) fn put<V: Varied, F: Fn() -> Option<Shade>>(&self, target: &mut Target<'_>, [x, y]: [u16; 2], input: &V, discards: bool, made: F) {
         if x >= target.width || y >= target.height {
             return;
         }
@@ -216,9 +226,9 @@ impl Output {
             stored.is_some_and(|stored| self.passes(stored, new))
         };
         // アルファの試験と捨てる画素と奥行の書き込みが無ければ、隠れた画素の色は求めない。
-        let made = if self.alpha.is_some() || chain.kills() || chain.deepens() {
+        let made = if self.alpha.is_some() || discards {
             // 捨てる画素は、深度とステンシルを書かない。
-            let Some(shade) = chain.color(input) else { return };
+            let Some(shade) = made() else { return };
             let made = self.finished(shade.color, input);
             let [_, _, _, alpha] = made;
             if self.alpha.is_some_and(|test| !test.compare.holds(alpha, share(test.reference))) || !tested(shade.depth) {
@@ -229,7 +239,7 @@ impl Output {
             if !tested(None) {
                 return;
             }
-            let Some(shade) = chain.color(input) else { return };
+            let Some(shade) = made() else { return };
             self.finished(shade.color, input)
         };
         let all = self.lanes & 0xF == 0xF;

@@ -165,6 +165,12 @@ impl WinError {
     pub const NOT_CONNECTED: WinError = WinError(2250);
     /// STATUS_INTEGER_DIVIDE_BY_ZERO を写した答え (番号のまま。guest/ntio.golden・guest/enumres.golden の dividing-proc)。
     pub const INTEGER_DIVIDE: WinError = WinError(0xC000_0094);
+    /// ERROR_CRC (ReportEvent が知らない種類に返す)。
+    pub const CRC: WinError = WinError(23);
+    /// RPC_S_INVALID_BOUND。
+    pub const INVALID_BOUND: WinError = WinError(1734);
+    /// RPC が受け渡せないデータに返す番号 (winerror.h の 1783)。
+    pub const BAD_STUB_DATA: WinError = WinError(1783);
     /// ERROR_RESOURCE_DATA_NOT_FOUND (資源のディレクトリが無い)。
     pub const RESOURCE_DATA_NOT_FOUND: WinError = WinError(1812);
     /// ERROR_RESOURCE_TYPE_NOT_FOUND (その種類の資源が無い)。

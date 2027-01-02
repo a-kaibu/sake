@@ -11,7 +11,7 @@ fn user_measured_system_menu_style() {
     let hidden = style & 0x00C0_0000 == 0x00C0_0000 && style & !0x86CF_0000 == 0;
     let popup = style & !0x1200_0000 == 0x8000_0000 | 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0400_0000;
     let form = style & !0x0200_0000 == 0x14CA_0000;
-    let overlapped = style & !0x0600_0000 == 0x10CF_0000;
+    let overlapped = style & !0x0700_0000 == 0x10CF_0000;
     let child = style & !0x1620_0000 == 0x40CC_0000;
     let expected = if style & 0x0008_0000 == 0 { SystemMenu::Absent } else { SystemMenu::Standard };
     assert!(system_menu(style) == (hidden || popup || form || overlapped || child).then_some(expected));

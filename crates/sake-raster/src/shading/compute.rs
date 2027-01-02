@@ -3,13 +3,15 @@
 //! 組の糸は分け持つ記憶を読み書きし、待ち合わせでは全てのまとまりがそこに着くまで先のまとまりを進めない。
 
 use sake_num::{Absent, OrAbsent as _};
+use sake_save::Save;
 
+use super::element::Element;
 use super::paint::Program;
-use super::program::{PARTS, Recipe, Source, Space, System};
+use super::program::{Layout, PARTS, Recipe, Source, Space, System};
 use super::run::{LANES, Machine, NONE, Pause};
 
 /// 一つの口のバッファの、見せる範囲のバイト。
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Window {
     /// 口の番号。
     pub slot: u32,
@@ -17,6 +19,10 @@ pub struct Window {
     pub bytes: Vec<u8>,
     /// 順番の無い見え方の隠れた数え。
     pub count: u32,
+    /// 型のある口の要素の形。
+    pub element: Element,
+    /// 宣言の並べ方。
+    pub layout: Layout,
 }
 
 /// 計算の段の読み書きするバッファの全て。結び付いていない口は無い。
@@ -31,27 +37,54 @@ pub struct Bank {
 }
 
 impl Bank {
+    /// `source` の口のバッファ。結び付いていなければ `None`。
+    fn window(&self, source: &Source) -> Option<&Window> {
+        let windows = match source.space {
+            Space::Read => &self.read,
+            Space::Written => &self.written,
+            Space::Shared => &self.shared,
+        };
+        windows.iter().find(|window| window.slot == source.slot)
+    }
+
     /// `source` の口の、位置 `at` からの 4 バイト。
     ///
     /// # 契約
     /// - 拒む: 結び付いていないか、範囲の外なら `None`
     /// - 後: その語 @test(a_compute_shader_is_read)
     fn word(&self, source: &Source, at: u32) -> Option<u32> {
-        let windows = match source.space {
-            Space::Read => &self.read,
-            Space::Written => &self.written,
-            Space::Shared => &self.shared,
-        };
-        let bytes = &windows.iter().find(|window| window.slot == source.slot)?.bytes;
+        let bytes = &self.window(source)?.bytes;
         bytes.get(sake_num::host_len(at)..)?.first_chunk().copied().map(u32::from_le_bytes)
     }
 
-    /// 位置の語がバッファに在るか。
+    /// 型のある口の `index` 番の要素の四つの語。
     ///
     /// # 契約
-    /// - 後: 結び付いた口の範囲の中なら真 @test(a_compute_shader_is_read)
-    pub(super) fn holds(&self, source: &Source, at: u32) -> bool {
-        self.word(source, at).is_some()
+    /// - 後: 結び付いていない口は全て 0。範囲の外は、読むだけの口では持つ要素が 0 で持たないアルファが 1、順番の無い見え方では全て 0 @test(a_compute_shader_is_read) @test(sake::guests d3d11bufread::the_default_host_matches_windows)
+    pub(super) fn element(&self, source: &Source, index: u32) -> [u32; PARTS] {
+        let Some(window) = self.window(source) else { return [0; PARTS] };
+        let size = sake_num::host_len(window.element.size());
+        let found = sake_num::host_len(index).checked_mul(size).and_then(|at| window.bytes.get(at..at.checked_add(size)?));
+        match (found, source.space) {
+            (Some(bytes), _) => window.element.read(bytes),
+            (None, Space::Read) => window.element.read(&[]),
+            (None, Space::Written | Space::Shared) => [0; PARTS],
+        }
+    }
+
+    /// 口の要素の数。生の並びはバイト数。
+    ///
+    /// # 契約
+    /// - 後: 結び付いていない口は 0 @test(sake::guests d3d11bufread::the_default_host_matches_windows)
+    pub(super) fn length(&self, source: &Source) -> u32 {
+        let Some(window) = self.window(source) else { return 0 };
+        let bytes = sake_num::len32(window.bytes.len()).absent(Absent::PastEnd, u32::MAX);
+        let size = match window.layout {
+            Layout::Typed(_) => window.element.size(),
+            Layout::Raw => 1,
+            Layout::Structured(size) => size,
+        };
+        bytes.checked_div(size).absent(Absent::DividedByZero, 0)
     }
 
     /// 位置の語。
@@ -110,7 +143,7 @@ pub fn group(program: &Program, group: [u32; 3], bank: &mut Bank) {
     let (code, constants) = program.parts();
     let [width, height, depth] = code.group;
     let threads = width.saturating_mul(height).saturating_mul(depth);
-    bank.shared = code.shared.iter().map(|shared| Window { slot: shared.slot, bytes: vec![0; sake_num::host_len(shared.bytes)], count: 0 }).collect();
+    bank.shared = code.shared.iter().map(|shared| Window { slot: shared.slot, bytes: vec![0; sake_num::host_len(shared.bytes)], count: 0, element: Element::WORD, layout: shared.layout }).collect();
     let mut waiting: Vec<Machine<'_>> = Vec::new();
     for start in (0..threads).step_by(LANES) {
         let mut machine = lanes(code, constants, group, start);

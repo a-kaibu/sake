@@ -1,4 +1,5 @@
 //! 宣言の命令を読む。
+use super::super::super::element::Class;
 use super::*;
 use crate::shading::program::Form;
 
@@ -66,13 +67,16 @@ impl Declared {
                 };
                 Self::View(slot, form)
             }
-            // 計算の段の読む資源は、型のある符号の無い整数のバッファ (次元 1) と、構造の並びと、生の並び。
-            88 if bits(token, 11, 5) == 1 && stage == Stage::Compute => {
+            // 読むバッファは、型のあるもの (次元 1。計算の段は符号の無い整数) と、構造の並びと、生の並び。
+            88 if bits(token, 11, 5) == 1 => {
                 let slot = Operand::read(words)?.slot()?;
-                if words.next()? != 0x4444 {
-                    return None;
-                }
-                Self::Bound(false, slot, Layout::Typed)
+                let class = match words.next()? {
+                    0x5555 if stage != Stage::Compute => Class::Float,
+                    0x4444 => Class::Uint,
+                    0x3333 if stage != Stage::Compute => Class::Sint,
+                    _ => return None,
+                };
+                Self::Bound(false, slot, Layout::Typed(class))
             }
             // dcl_tgsm_raw はバイト数、dcl_tgsm_structured は構造のバイト数と数。
             159 if stage == Stage::Compute => {
@@ -84,8 +88,9 @@ impl Declared {
                 let (stride, count) = (words.next()?, words.next()?);
                 Self::Shared(slot, Layout::Structured(stride), stride.checked_mul(count)?)
             }
-            157 | 161 if stage == Stage::Compute => Self::Bound(token & 0x7FF == 157, Operand::read(words)?.slot()?, Layout::Raw),
-            158 | 162 if stage == Stage::Compute => {
+            161 => Self::Bound(false, Operand::read(words)?.slot()?, Layout::Raw),
+            157 if stage == Stage::Compute => Self::Bound(true, Operand::read(words)?.slot()?, Layout::Raw),
+            158 | 162 if token & 0x7FF == 162 || stage == Stage::Compute => {
                 let slot = Operand::read(words)?.slot()?;
                 Self::Bound(token & 0x7FF == 158, slot, Layout::Structured(words.next()?))
             }
