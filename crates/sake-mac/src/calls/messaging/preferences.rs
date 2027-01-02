@@ -193,10 +193,12 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     fn preferred_number(&mut self, messaging: &Messaging, key: u64, kind: Kind) -> Result<Numeral, Stop> {
         let zero = Numeral::Signed(0);
         let value = self.preferred(messaging, key)?;
+        if value == 0 {
+            return Ok(zero);
+        }
         match messaging.values.held.get(&value) {
             Some(Held::Number(number)) => return Ok(*number),
             Some(Held::Array(_) | Held::Dictionary(_) | Held::Attributed { .. } | Held::Set(_)) => return Ok(zero),
-            None if value == 0 => return Ok(zero),
             None => {}
         }
         let units = self.units(messaging, value)?;

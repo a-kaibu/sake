@@ -66,11 +66,10 @@ fn skipped(rest: &[u8], blank: fn(u8) -> bool) -> Option<&[u8]> {
 }
 
 /// 符号を除く。
-const fn signed(rest: &[u8]) -> (bool, &[u8]) {
-    match rest {
-        [b'-', rest @ ..] => (true, rest),
-        [b'+', rest @ ..] => (false, rest),
-        _ => (false, rest),
+fn signed(rest: &[u8]) -> (bool, &[u8]) {
+    match rest.strip_prefix(b"-") {
+        Some(after) => (true, after),
+        None => (false, rest.strip_prefix(b"+").absent(Absent::NotFound, rest)),
     }
 }
 
