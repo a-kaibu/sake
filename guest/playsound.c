@@ -30,6 +30,7 @@ IMPORT BOOL WINAPI CloseHandle(HANDLE handle);
 IMPORT BOOL WINAPI DeleteFileA(const char *name);
 IMPORT HANDLE WINAPI GetModuleHandleA(const char *name);
 IMPORT DWORD WINAPI GetTickCount(void);
+IMPORT DWORD WINAPI GetModuleFileNameA(HANDLE module, char *name, DWORD size);
 IMPORT DWORD WINAPI GetFullPathNameA(const char *name, DWORD size, char *full, char **file);
 IMPORT LONG WINAPI RegCreateKeyExA(HANDLE key, const char *path, DWORD reserved, char *type, DWORD options, DWORD access, void *security, HANDLE *result, DWORD *disposition);
 IMPORT LONG WINAPI RegOpenKeyExA(HANDLE key, const char *path, DWORD options, DWORD access, HANDLE *result);
@@ -197,7 +198,45 @@ static void put_back(const Saved *saved) {
 }
 
 /* 鳴らす音の登録を、試験のために一時的に書き換えて測る。 */
+static void end_line(void) {
+    put("\r\n");
+}
+
+/* 実行ファイルの名前から拡張子を除いたもの。 */
+static void module_stem(char *stem) {
+    static char full[300];
+    const char *tail = full;
+    const char *next;
+    char *dot = NULL;
+    GetModuleFileNameA(NULL, full, sizeof full);
+    for (next = full; *next != 0; next++) {
+        if (*next == '\\') {
+            tail = next + 1;
+        }
+    }
+    while (*tail != 0) {
+        if (*tail == '.') {
+            dot = stem;
+        }
+        *stem++ = *tail++;
+    }
+    *(dot != NULL ? dot : stem) = 0;
+}
+
+static void join(char *to, const char *a, const char *b, const char *c) {
+    const char *parts[3] = {a, b, c};
+    int i;
+    for (i = 0; i < 3; i++) {
+        const char *from = parts[i];
+        while (*from != 0) {
+            *to++ = *from++;
+        }
+    }
+    *to = 0;
+}
+
 static void schemes(void) {
+    static char stem[100], path[300];
     static Saved fallback, asterisk;
     static char full[300];
     keep(&fallback, SCHEMES ".Default\\.Default\\.Current");
@@ -247,6 +286,30 @@ static void schemes(void) {
     Sleep(500);
     nostop("  nostop-after-stop");
     quiet();
+
+    RegDeleteKeyA(HKCU, SCHEMES ".Default\\.Default\\.Current");
+    RegDeleteKeyA(HKCU, SCHEMES ".Default\\SystemAsterisk\\.Current");
+    files("absent-missing", "none.wav", SND_FILENAME);
+    files("absent-missing-async", "none.wav", SND_FILENAME | SND_ASYNC);
+    files("absent-unknown-alias", "NoSuchAlias", SND_ALIAS);
+    files("absent-asterisk", "SystemAsterisk", SND_ALIAS);
+    files("absent-asterisk-nodefault", "SystemAsterisk", SND_ALIAS | SND_NODEFAULT);
+    files("absent-empty-alias", "SakeNone", SND_ALIAS);
+
+    /* 実行ファイルの名前 (拡張子を除く) の登録を、SND_APPLICATION が先に引くか。 */
+    module_stem(stem);
+    put("module=");
+    put(stem);
+    end_line();
+    join(path, SCHEMES, stem, "\\SakeSound\\.Current");
+    set_sound(path, "short.wav");
+    files("application-stem", "SakeSound", SND_ALIAS | SND_APPLICATION | SND_NODEFAULT);
+    files("application-stem-noflag", "SakeSound", SND_APPLICATION | SND_NODEFAULT);
+    RegDeleteKeyA(HKCU, path);
+    join(path, SCHEMES, stem, "\\SakeSound");
+    RegDeleteKeyA(HKCU, path);
+    join(path, SCHEMES, stem, "");
+    RegDeleteKeyA(HKCU, path);
 
     put_back(&fallback);
     put_back(&asterisk);
