@@ -1,6 +1,7 @@
 //! 三角形を描く方法 (Draw・DrawIndexed と、インスタンスと間接の描画)。文脈に結び付けた物を [`paint::Draw`](sake_raster::shading::paint::Draw) に写し、描く先の中身へ溜める。
 
 pub(crate) use sake_d3d11_core::object::commands::Order;
+use smallvec::SmallVec;
 use sake_d3d11_core::draw::{Elements, Run};
 use sake_d3d11_core::resource::Subresource;
 use sake_d3d11_core::address::Slots;
@@ -26,7 +27,7 @@ use crate::dxgi::Dxgi;
 use crate::dxgi::object::Kind;
 use sake_d3d11_core::lives::Id;
 use sake_d3d11_core::draw::{MOST_VERTICES, Span, bounds, unfit_volume, unfit_reach, depths, faces, field, listed, rebased, sampler, surface, test, texels, assembled, Assembly, shape, unfit, Unfit, viewport, width};
-use sake_raster::shading::contents::Contents;
+use sake_raster::shading::contents::{Contents, Targets};
 use sake_raster::shading::output::Depths;
 use sake_raster::shading::program::Form;
 use sake_raster::shading::texture::{Surfaces, Texels};
@@ -201,10 +202,10 @@ fn render_instance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, 
     // 深さだけの描画は、画素シェーダーが無くてもよい。
     let pixel = if colored.colors.is_empty() && pipeline.at(Slot::Shader(Stage::Pixel)).is_none() { Rc::new(Recipe::nothing(sake_raster::shading::program::Stage::Pixel)) } else { code(dxgi, api, pipeline, Stage::Pixel)? };
     // 描く先は色の中身の順、在れば深さ。
-    let ids: Vec<Id> = colored.planes.iter().copied().chain(deep.map(|(id, _, _)| id)).collect();
+    let ids: SmallVec<[Id; 2]> = colored.planes.iter().copied().chain(deep.map(|(id, _, _)| id)).collect();
     // 描画が覆えるのは一つの面だけの資源。
-    let alone = colored.planes.iter().map(|id| whole(dxgi, *id)).collect::<Result<Vec<_>, _>>()?;
-    let targets = ids.iter().map(|id| held(dxgi, api, *id)).collect::<Result<Vec<_>, _>>()?;
+    let alone = colored.planes.iter().map(|id| whole(dxgi, *id)).collect::<Result<SmallVec<[bool; 2]>, _>>()?;
+    let targets = ids.iter().map(|id| held(dxgi, api, *id)).collect::<Result<Targets, _>>()?;
     let (indices, assembly) = indices(ctx, api, context, count, order)?;
     let shape = shape(assembly, &faces).ok_or_else(|| unsupported(api, D3d11Case::DrawState))?;
     if indices.0.is_empty() || bounds.iter().any(Range::is_empty) {
@@ -230,7 +231,7 @@ fn render_instance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, 
         alpha_coverage: colored.alpha_coverage,
         deep: deep.map(|(_, surface, _)| (surface, test)),
     };
-    let covers: Vec<bool> = (0..ids.len()).map(|at| alone.get(at).copied().absent(Absent::PastEnd, false) && action.covers(at)).collect();
+    let covers: SmallVec<[bool; 2]> = (0..ids.len()).map(|at| alone.get(at).copied().absent(Absent::PastEnd, false) && action.covers(at)).collect();
     // 描く先を先に手放すと、同じ描く先への次の命令は同じ列に続く。
     for id in &ids {
         store::replace(ctx.dll_mut(), *id, Contents::default())?;

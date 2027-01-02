@@ -1,0 +1,35 @@
+empty 1 0
+three 1 3 61 62 63
+equal 1 1 1 0
+range bcz
+utf8 1 6 68 c3 a9 e3 81 82
+ascii 0 0
+latin1 0 0
+latin1 ok 1 2 68 e9
+utf16 1 8 ff fe 68 00 e9 00 42 30
+utf16le 1 6 68 00 e9 00 42 30
+utf16be 1 6 00 68 00 e9 30 42
+none 1 0
+decoded hé 1
+from data abc
+missing 1 1
+missing NSCocoaErrorDomain 260 The file “appkit-data.bin” couldn’t be opened because there is no such file.
+written 1
+read 1 3 61 62 63
+mapped 1 3 61 62 63
+plain Demo 5 The operation couldn’t be completed. (Demo error 5.)
+plain info 1 0
+told Demo -2 It broke.
+told info It broke.
+error equal 1 0
+none 0 9223372036854775807 9223372036854775807 0
+one 1 7 7 1 0
+four 4 3 6 4 9223372036854775807 3 9223372036854775807
+set equal 1 0 1
+held 0
+free 1
+condition 2 0 1
+held 0 0
+after 3
+kept 3
+default 0

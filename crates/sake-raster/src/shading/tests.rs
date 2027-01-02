@@ -111,7 +111,7 @@ fn square(pixel: Recipe, textures: Vec<(u32, Texture)>, constants: Vec<(u32, Vec
 
 /// 一つの描く先への命令を溜めた中身。
 fn over(target: Contents, covers: bool, action: Action) -> Contents {
-    Contents::painted(vec![target], &[covers], action).remove(0)
+    Contents::painted(smallvec::smallvec![target], &[covers], action).remove(0)
 }
 
 /// 全てのバイトを `value` で塗る命令。
@@ -191,7 +191,7 @@ fn a_drawn_square_samples_an_unpainted_target() {
     let mut hidden = Rc::try_unwrap(copy).unwrap_or_else(|_| square(passes(), Vec::new(), Vec::new(), [4, 2]));
     hidden.deep = Some((Slab { row: 32, ..surface(4, 2) }, Test { depths: Depths::Single, depth: Some((Compare::Greater, true)), stencil: None }));
     assert!(!hidden.covers(0));
-    let targets = Contents::painted(vec![Contents::of(vec![3; 32]), Contents::of(vec![0; 64])], &[false; 2], Action::Draw(Rc::new(hidden)));
+    let targets = Contents::painted(smallvec::smallvec![Contents::of(vec![3; 32]), Contents::of(vec![0; 64])], &[false; 2], Action::Draw(Rc::new(hidden)));
     assert!(targets[0].bytes().iter().all(|byte| *byte == 3) && targets[1].bytes().iter().all(|byte| *byte == 0));
 }
 
