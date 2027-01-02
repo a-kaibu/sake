@@ -31,15 +31,41 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: つながった流れのソケットでなければ `Failure::Unmeasured`、開いていない記述子があれば `Refusal::BadDescriptor`、
     ///   送れなければ [`Files::write`] と同じ
-    /// - 後: 受け手が読むときに、同じ開いたものを指す記述子を受け取れる @test(processes_behave_like_linux)
-    pub fn send_carrying(&mut self, fd: i32, data: &[u8], fds: &[i32]) -> Answer<()> {
+    ///   返すのは入った長さ ([`Files::socket_send`] と同じ) @test(processes_behave_like_linux)
+    pub fn send_carrying(&mut self, fd: i32, data: &[u8], fds: &[i32]) -> Answer<usize> {
         let id = self.table.paired(fd).ok_or(Failure::Unmeasured(Case::MessagePeer))?;
-        self.table.send_carrying(id, data, fds)?;
-        if !data.is_empty() {
+        let sent = self.table.send_carrying(id, data, fds);
+        self.sent_to_peer(id, data.len(), sent)
+    }
+
+    /// つながった流れのソケット `fd` から相手へ送り、入った長さを返す。
+    ///
+    /// # 契約
+    /// - 拒む: つながった流れのソケットでなければ `Failure::Unmeasured`、送る向きが閉じているか相手が受けなければ
+    ///   `Refusal::NoReader`、内容があって一つも入らなければ `Refusal::WouldBlock`
+    /// - 後: 相手が読める @test(processes_behave_like_linux)
+    pub fn socket_send(&mut self, fd: i32, data: &[u8]) -> Answer<usize> {
+        let id = self.table.paired(fd).ok_or(Failure::Unmeasured(Case::MessagePeer))?;
+        let sent = self.table.pairs_mut().send(id, data).map_err(Failure::from);
+        let sent = self.sent_to_peer(id, data.len(), sent)?;
+        if sent > 0 {
+            self.table.description_mut(fd)?.opened.written = true;
+        }
+        Ok(sent)
+    }
+
+    /// 流れのソケット `id` が `asked` バイトを送った結果 `sent` を、相手に知らせる。入り切らなければ、空きができた時に知らせる。
+    fn sent_to_peer(&mut self, id: u64, asked: usize, sent: Answer<usize>) -> Answer<usize> {
+        if !matches!(sent, Ok(count) if count == asked) {
+            self.table.starve(id);
+        }
+        let sent = sent?;
+        // (何も送らなければ、相手は起きない)
+        if sent > 0 {
             self.table.stir_peer(id, crate::table::READABLE_NOW);
             self.table.alert_peer(id, crate::terminal::Waking::Input);
         }
-        Ok(())
+        Ok(sent)
     }
 
     /// つながった流れのソケット `fd` から読み、添えて届いた開いたものも受け取る。

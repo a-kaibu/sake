@@ -8,7 +8,7 @@ use crate::dxgi::views::locking;
 use sake_d3d11_core::object::sharing::{get_shared_handle};
 use sake_d3d11_core::object::sharing::nt::CreateSharedHandle;
 use crate::dxgi::views::sharing;
-use sake_d3d11_core::object::presenting::{GetContainingOutput, chain_desc, chain_desc1, chain_full_desc, chain_window, get_frame_statistics, get_fullscreen_state, get_last_present_count, set_fullscreen_state};
+use sake_d3d11_core::object::presenting::{GetContainingOutput, chain_desc, chain_desc1, chain_full_desc, chain_window, get_frame_statistics, get_last_present_count};
 use sake_d3d11_core::object::watching::{MakeWindowAssociation, RegisterOcclusionEvent, RegisterOcclusionWindow, RegisterStereoEvent, RegisterStereoWindow, unregister_occlusion, unregister_stereo};
 use crate::dxgi::views::{presenting, watching};
 use sake_d3d11_core::object::machine::{EnumAdapters, EnumOutputs, GetAdapter, check_interface_support, get_desc, get_desc1, get_desc2, get_display_mode_list, output_desc};
@@ -30,6 +30,7 @@ use sake_d3d11_core::object::resources::{get_usage, set_eviction_priority, write
 use sake_d3d11_core::object::unknown::GetSurfaceResource;
 use sake_d3d11_core::object::watching::EnqueueSetEvent;
 use sake_d3d11_core::object::chain::founding::{CreateSwapChain, CreateSwapChainForHwnd};
+use sake_d3d11_core::object::chain::fullscreen::{GetFullscreenState, SetFullscreenState};
 use sake_d3d11_core::object::chain::resizing::ResizeBuffers;
 use sake_d3d11_core::object::chain::showing::{Present, ResizeTarget};
 use sake_d3d11_core::object::unknown::GetSwapChainBuffer;
@@ -131,8 +132,8 @@ pub static IDXGISWAPCHAIN3: Interface = Interface {
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetDevice", narrow step(unknown) GetOwner)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::Present", narrow step(presenting) Present)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetBuffer", narrow step(unknown) GetSwapChainBuffer)),
-        Slot::Api(api!(Dxgi, "IDXGISwapChain3::SetFullscreenState", narrow pure(machine) set_fullscreen_state)),
-        Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetFullscreenState", narrow pure(machine) get_fullscreen_state)),
+        Slot::Api(api!(Dxgi, "IDXGISwapChain3::SetFullscreenState", narrow step(watching) SetFullscreenState)),
+        Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetFullscreenState", narrow step(machine) GetFullscreenState)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::GetDesc", narrow pure(machine) chain_desc)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::ResizeBuffers", narrow step(watching) ResizeBuffers)),
         Slot::Api(api!(Dxgi, "IDXGISwapChain3::ResizeTarget", narrow step(watching) ResizeTarget)),

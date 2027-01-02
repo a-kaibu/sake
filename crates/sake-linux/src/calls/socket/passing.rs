@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::end::state;
-use sake_files::{Carried, Family, Refusal, SocketKind};
+use sake_files::{Carried, Family, SocketKind};
 use sake_linux_core::errno::Errno;
 use sake_linux_core::socket::{self, Message};
 use crate::calls::files::failure;
@@ -47,11 +47,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let Some(piece) = self.disk.files.socket_piece(fd) else { return Err(Errno::NotConnected.into()) };
         let gathered = self.gather(&header.pieces)?;
         let data = self.sendable(fd, gathered, piece, message.quiet)?;
-        match self.disk.files.send_carrying(fd, &data, fds) {
-            Err(sake_files::Failure::Refused(Refusal::NoReader)) if message.quiet => Err(Errno::NoReader.into()),
-            Err(sake_files::Failure::Refused(Refusal::NoReader)) => Err(self.unread()),
-            other => other.map(|()| sake_mem::guest::len64(data.len())).map_err(failure),
-        }
+        self.send_flow(fd, &data, fds, message)
     }
 
     /// 届いた記述子を置き場に入るだけ開いて、補助の内容を書く。書いた長さと、入り切らなかったか。

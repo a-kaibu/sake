@@ -13,6 +13,7 @@ use sake_files::store::Store;
 use sake_linux_core::{net, cmdline, cpuinfo};
 use crate::calls::{self, ToldRead};
 use crate::disk::Disk;
+use crate::input::Input;
 use super::init;
 use sake_linux_core::system::{self, Counted};
 use sake_linux_core::stat::{Activity, Life};
@@ -49,7 +50,7 @@ impl<M: Machine> Processes<M> {
     /// - 拒む: 持ち主がもう居なければ ESRCH、書く先に触れられなければ EFAULT
     /// - 後: 写した長さ。終わって受け取られていないプロセスの引数の並びは 0 @test(processes_behave_like_linux)
     /// - 失敗: 変えうる self, disk, task — 写した後で止まる
-    pub(super) fn tell<S: Store>(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &mut Disk<S>, read: ToldRead, clocks: Clocks) -> Result<u64, End> {
+    pub(super) fn tell<I: Input, S: Store>(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &mut Disk<S>, input: &mut I, (read, clocks): (ToldRead, Clocks)) -> Result<u64, End> {
         let ToldRead { fd, told, from, at, count, advances } = read;
         if !M::ABI.reaches(at, count) {
             return Ok(failure(Errno::BadAddress));
@@ -65,9 +66,9 @@ impl<M: Machine> Processes<M> {
                 let Some((area, arguments)) = self.arguments(memories, task, self.process_behind(task, process.0))? else { return Ok(failure(Errno::NoProcess)) };
                 cmdline::environment(&area, arguments, asked).to_vec()
             }
-            Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(..) | Told::Maps(_) | Told::Smaps(_) | Told::AuxiliaryVector(_) | Told::Descriptor(..) | Told::Sizes(_) | Told::Limits(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Listed(_) | Told::Paging | Told::Locks | Told::LocalSockets | Told::IdMap(..) | Told::TimeOffsets(_) | Told::Fixed(_) => {
+            Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(..) | Told::Maps(_) | Told::Smaps(_) | Told::AuxiliaryVector(_) | Told::Descriptor(..) | Told::Sizes(_) | Told::Limits(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Listed(_) | Told::Paging | Told::Locks | Told::Identifier(_) | Told::LocalSockets | Told::IdMap(..) | Told::TimeOffsets(_) | Told::Fixed(_) => {
                 if from == 0 || disk.files.kept(fd).is_none() {
-                    let Some(line) = self.text(memories, task, disk, told, clocks)? else { return Ok(failure(Errno::NoProcess)) };
+                    let Some(line) = self.text(memories, task, disk, input, (told, clocks))? else { return Ok(failure(Errno::NoProcess)) };
                     disk.files.keep(fd, line).map_err(broken)?;
                 }
                 let Some(text) = disk.files.kept(fd) else { return Err(state("写したはずの内容が無い")) };
@@ -86,7 +87,7 @@ impl<M: Machine> Processes<M> {
     }
 
     /// 読むときに内容の全体を作るファイルの内容。居ないプロセスのものは `None`。
-    pub(super) fn text<S: Store>(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &mut Disk<S>, told: Told, clocks: Clocks) -> Result<Option<Vec<u8>>, End> {
+    pub(super) fn text<I: Input, S: Store>(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &mut Disk<S>, input: &mut I, (told, clocks): (Told, Clocks)) -> Result<Option<Vec<u8>>, End> {
         Ok(match told {
             Told::Arguments(_) | Told::Environment(_) | Told::AddressSpace(_) => return Err(state("引数と環境の並びと mem は全体を作らない")),
             Told::Name(process) => self.name(task, process.0),
@@ -108,6 +109,7 @@ impl<M: Machine> Processes<M> {
             Told::Processors => Some(cpuinfo::cpuinfo(&self.machine.processor())),
             Told::Memory => Some(self.usage(memories, task, disk)?.meminfo()),
             Told::Locks => Some(locklist::proc_locks(disk)?),
+            Told::Identifier(which) => Some(fixed::identified(which, disk, input)?),
             Told::Paging => Some(self.usage(memories, task, disk)?.vmstat()),
             Told::Listed(list) => Some(self.listed(memories, task, disk, list)?),
             Told::Uptime => Some(system::uptime(system::Ran { uptime: clocks.uptime, busy: self.busy, shift: boot_shift(disk, task.thread) })),

@@ -72,6 +72,8 @@ pub struct Disk<S> {
     /// cgroup の名前空間。
     pub(crate) cgroups: Cgroups,
     pub(crate) mounts: MountOwners,
+    /// `/proc/sys/kernel/random/boot_id` の元の乱数。始めに読んだときに決まる。
+    pub(crate) boot_id: Option<[u8; 16]>,
 }
 
 /// メモリの中のファイルの内容の大きさの上限 (バイト)。
@@ -256,7 +258,7 @@ impl<S: Store> Disk<S> {
         files.attach(0, INPUT, Access::Read)?;
         files.attach(1, OUTPUT, Access::Write)?;
         files.attach(2, ERROR, Access::Write)?;
-        Ok(Disk { files, started: now, fed: Fed::default(), users: Users::default(), hosts: Hosts::default(), times: timens::Spaces::default(), cgroups: Cgroups::default(), mounts: MountOwners::default() })
+        Ok(Disk { files, started: now, fed: Fed::default(), users: Users::default(), hosts: Hosts::default(), times: timens::Spaces::default(), cgroups: Cgroups::default(), mounts: MountOwners::default(), boot_id: None })
     }
 
     /// 名前解決の設定 (`/etc/resolv.conf`) を置く。外への口を引き受ける呼ぶ側が、その内容を持つ。

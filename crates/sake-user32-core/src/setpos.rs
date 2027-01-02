@@ -2,8 +2,11 @@
 
 #[cfg(kani)]
 mod proofs;
+mod route;
 #[cfg(test)]
 mod tests;
+
+pub use route::{Activation, Asked, Framing, Raising, Route, Seen, Shown, Surface, route};
 
 use crate::cases::User32Case;
 use crate::styles::{WS_CAPTION, WS_POPUP, hidden, is_captioned_popup};
@@ -35,6 +38,52 @@ pub const MOVE_FLAGS: u32 = SWP_NOZORDER | SWP_NOACTIVATE;
 pub const MOVED_HIDDEN: u32 = MOVE_FLAGS | SWP_NOREDRAW;
 /// 活性にせずに見せる SetWindowPos の旗。
 pub const SHOW_QUIET: u32 = SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW;
+
+/// SWP_NOZORDER | SWP_DRAWFRAME の形 (枠を描き直して置く)。
+pub const PLACE_FRAMED: u32 = SWP_NOZORDER | 0x0020;
+/// 大きさを見ない [`MOVE_FLAGS`] (位置だけを変える)。
+pub const SPOT_FLAGS: u32 = MOVE_FLAGS | SWP_NOSIZE;
+/// 位置を見ない [`MOVE_FLAGS`] (大きさだけを変える)。
+pub const SIZE_FLAGS: u32 = MOVE_FLAGS | SWP_NOMOVE;
+/// 位置も大きさも変えない [`SIZE_FLAGS`]。
+pub const STAY_FLAGS: u32 = SIZE_FLAGS | SWP_NOSIZE;
+/// 大きさを変えずに隠れたウィンドウを滑らせる旗 (Unity 5.6。guest/unitywin.golden)。
+pub const SLIDE_FLAGS: u32 = MOVE_FLAGS | SWP_NOSIZE | SWP_NOREDRAW;
+/// 隠れたウィンドウを見せる旗。
+pub const REVEAL_FLAGS: u32 = SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOCOPYBITS;
+/// 位置も大きさも活性も変えない旗。
+pub const SWP_ORDER_ONLY: u32 = SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE;
+/// HWND_TOP。
+pub const HWND_TOP: u32 = 0;
+/// HWND_TOPMOST。
+pub const HWND_TOPMOST: u32 = 0xFFFF_FFFF;
+/// HWND_NOTOPMOST。
+pub const HWND_NOTOPMOST: u32 = 0xFFFF_FFFE;
+
+/// 旗 0 の SetWindowPos の後ろの窓。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Order {
+    /// HWND_NOTOPMOST。
+    NoTopmost,
+    /// HWND_TOPMOST。
+    Topmost,
+}
+
+impl Order {
+    /// 後ろの窓 `after` の並べ方。
+    ///
+    /// # 契約
+    /// - 拒む: HWND_NOTOPMOST と HWND_TOPMOST の他は `None`
+    /// - 後: HWND_NOTOPMOST と HWND_TOPMOST はその並べ方 @kani(user_hidden_order)
+    #[must_use]
+    pub const fn of(after: u32) -> Option<Self> {
+        match after {
+            HWND_NOTOPMOST => Some(Self::NoTopmost),
+            HWND_TOPMOST => Some(Self::Topmost),
+            _ => None,
+        }
+    }
+}
 
 /// ウィンドウが見えるか、見えて活性か。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

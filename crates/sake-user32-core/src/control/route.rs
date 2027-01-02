@@ -199,7 +199,8 @@ pub fn act(control: Control<'_>, received: Received) -> Result<Act, User32Case> 
         WM_SETCURSOR | WM_MOUSEACTIVATE | WM_NCPAINT => Act::DefaultProc,
         // ボタンの背景は描くときに全て塗るので、消したと答えるだけ (guest/dlgspy.golden の 0x14 の答え 1)。
         WM_ERASEBKGND if matches!(kind, Kind::OwnerButton) => Act::OwnerErase,
-        WM_ERASEBKGND if button => Act::Agree,
+        // コンボボックスは全体を描き直すので、消したと答えるだけ (guest/comboshow.golden の combo got=0x14)。
+        WM_ERASEBKGND if button || combo => Act::Agree,
         WM_CAPTURECHANGED | BM_SETDONTCLICK if button => Act::Nothing,
         WM_SETFOCUS | WM_KILLFOCUS | BM_GETCHECK | BM_SETCHECK | BM_CLICK | BM_GETSTATE | BM_SETSTATE | BM_SETSTYLE | WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_KEYDOWN | WM_KEYUP
             if button =>
