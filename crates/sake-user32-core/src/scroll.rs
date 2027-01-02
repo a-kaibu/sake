@@ -8,7 +8,6 @@ pub use arrows::Arrows;
 pub use child::merged;
 pub use store::{Scroll, Scrolls};
 
-mod appear;
 mod arrows;
 mod child;
 #[cfg(kani)]
