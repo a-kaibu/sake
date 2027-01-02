@@ -84,8 +84,7 @@ pub fn locales(source: &str) -> Result<String, String> {
 /// # Errors
 /// [`ucd::ranges`] の読めない行。
 pub fn strong(categories: &str, scripts: &str) -> Result<String, String> {
-    let mut letters = ucd::ranges(categories)?.into_iter().filter(|(_, _, category)| category.starts_with('L')).collect::<Vec<_>>();
-    letters.sort_unstable_by_key(|(first, _, _)| *first);
+    let letters = ucd::categories(categories, 'L')?;
     let mut named = ucd::ranges(scripts)?;
     named.sort_unstable_by_key(|(first, _, _)| *first);
     let mut ranges: Vec<(u32, u32, &str)> = Vec::new();

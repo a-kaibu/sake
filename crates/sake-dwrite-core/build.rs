@@ -12,6 +12,8 @@ mod dwbidi;
 mod dwnumbers;
 #[path = "build/dwgdi.rs"]
 mod dwgdi;
+#[path = "build/dwglyphs.rs"]
+mod dwglyphs;
 #[path = "build/dwscripts.rs"]
 mod dwscripts;
 #[path = "build/linebreak.rs"]
@@ -83,6 +85,8 @@ fn main() -> Done {
     emit(&out, &guest.join("dwnuml.golden"), "number_locale_table.rs", dwnumbers::locales)?;
     write(&out, "number_strong_table.rs", &dwnumbers::strong(&read(&guest.join("ucd/GeneralCategory.txt"))?, &read(&guest.join("ucd/Scripts.txt"))?)?)?;
     emit(&out, &guest.join("ucd/BidiBrackets.txt"), "bidi_bracket_table.rs", dwbidi::brackets)?;
+    emit(&out, &guest.join("ucd/GeneralCategory.txt"), "mark_table.rs", dwglyphs::marks)?;
+    emit(&out, &guest.join("ucd/BidiMirroring.txt"), "mirror_table.rs", dwglyphs::mirrors)?;
     for (machine, extension) in [("WESTERN", "golden"), ("JAPANESE", "ja-golden")] {
         let golden = format!("dwjustset.{extension}");
         let stretches = of(&golden, stretch::generate(&read(&guest.join(&golden))?))?;

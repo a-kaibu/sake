@@ -35,8 +35,8 @@ use sake_mem::guest::Va;
 
 pub use names::*;
 
-/// 引数の数の上限 (gluLookAt の倍精度の数 9 個の 18)。表は表の行ごとに、引数の数がこれを超えないことをコンパイルで確かめる。
-pub const MAX_ARGS: usize = 18;
+/// 引数の数の上限 (IDWriteTextAnalyzer::GetGlyphPlacements の this を含めた 19)。表は表の行ごとに、引数の数がこれを超えないことをコンパイルで確かめる。
+pub const MAX_ARGS: usize = 19;
 // 表の行の引数の数 ([`arg_byte`]) は数の下位のバイトを数とする。
 const _: () = assert!(MAX_ARGS <= 0xFF, "MAX_ARGS が u8 に収まらない");
 

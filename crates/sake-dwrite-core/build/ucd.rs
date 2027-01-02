@@ -35,3 +35,13 @@ pub fn join<'a>(ranges: &mut Vec<(u32, u32, &'a str)>, next: (u32, u32, &'a str)
         Some(_) | None => ranges.push(next),
     }
 }
+
+/// GeneralCategory.txt の中身 `source` の、分類の名前が `initial` で始まる範囲の、文字の順の並び。
+///
+/// # Errors
+/// [`ranges`] の読めない行。
+pub fn categories(source: &str, initial: char) -> Result<Vec<(u32, u32, &str)>, String> {
+    let mut listed: Vec<_> = ranges(source)?.into_iter().filter(|(_, _, category)| category.starts_with(initial)).collect();
+    listed.sort_unstable_by_key(|(first, _, _)| *first);
+    Ok(listed)
+}

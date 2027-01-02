@@ -124,6 +124,8 @@ tuple_args!(17; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A
 
 tuple_args!(18; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A10 w10, A11 w11, A12 w12, A13 w13, A14 w14, A15 w15, A16 w16, A17 w17, A18 w18);
 
+tuple_args!(19; A1 w1, A2 w2, A3 w3, A4 w4, A5 w5, A6 w6, A7 w7, A8 w8, A9 w9, A10 w10, A11 w11, A12 w12, A13 w13, A14 w14, A15 w15, A16 w16, A17 w17, A18 w18, A19 w19);
+
 /// 処理の関数の引数の数 (表の行の `args`)。
 #[must_use]
 pub const fn args_of<M, H: Handle<M>>(_: &H) -> u8 {

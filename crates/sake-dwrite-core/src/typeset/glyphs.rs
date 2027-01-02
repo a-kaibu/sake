@@ -2,7 +2,7 @@
 
 use sake_font::sysface::FontFile;
 use sake_num::{Absent, OrAbsent as _};
-use sake_shape::{Glyph, substituted};
+use sake_shape::Glyph;
 use sake_winapi::step::Halt;
 
 use super::fit::Fit;
@@ -13,7 +13,7 @@ use crate::faces::calls::file_of;
 use crate::grains::{Grain, NON_JOINER};
 use crate::marks::is_mark;
 use crate::matching::BOLD;
-use crate::shaping::{Drawn, Edges, Em, Outline, follow};
+use crate::shaping::{Drawn, Edges, Em, Outline, reshaped};
 use crate::units::is_selector;
 
 /// 並び `strip` の文字のまとまり `grains` の、組み替えたグリフと送り幅。`usize` は元の文字の数。
@@ -45,11 +45,7 @@ pub(super) fn drawn(files: &[FontFile], strip: &Strip<'_>, fit: Option<&Fit<'_>>
         }
     }
     let joiner = file.glyph(face, SPACE).ok_or_else(broken)?;
-    let mut run = match file.table(face, *b"GSUB") {
-        Some(table) => substituted(table, file.table(face, *b"GDEF"), &glyphs).ok_or_else(broken)?,
-        None => glyphs.iter().map(|glyph| Glyph { glyph: *glyph, points: 1 }).collect(),
-    };
-    follow(run.iter_mut().map(|glyph| &mut glyph.points), &followers);
+    let run = reshaped(file, face, &glyphs, &followers).ok_or_else(broken)?;
     let [unit, ..] = strip.look.row.metrics;
     let em = Em { unit, bold: strip.look.simulations() & BOLD != 0 };
     let mut made = Vec::with_capacity(run.len());

@@ -5,6 +5,8 @@ use crate::ink::is_bare;
 use crate::place::Rise;
 use crate::units::character;
 use core::ops::Range;
+use sake_font::sysface::FontFile;
+use sake_shape::{Glyph, substituted};
 use sake_num::{Absent, OrAbsent as _};
 
 /// 描く一つのグリフ。
@@ -95,6 +97,21 @@ pub fn follow<'a>(counts: impl IntoIterator<Item = &'a mut usize>, followers: &[
         *count = count.saturating_add(followers.iter().filter(|at| seen < **at && **at <= end).count());
         seen = end;
     }
+}
+
+/// 一つの文字ずつのグリフの並び `glyphs` を、書体の GSUB で組み替え、前のグリフに入る文字 `followers` の数を足した並び。
+///
+/// # 契約
+/// - 拒む: [`substituted`] が組み立てられなければ `None`
+/// - 後: 元の文字の数の和は `glyphs` と `followers` の数の和 @test(followers_join_the_glyph_that_holds_them) @test(sake::guests dwglyphs::the_default_host_matches_windows)
+#[must_use]
+pub fn reshaped(file: &FontFile, face: usize, glyphs: &[u16], followers: &[usize]) -> Option<Vec<Glyph>> {
+    let mut run = match file.table(face, *b"GSUB") {
+        Some(table) => substituted(table, file.table(face, *b"GDEF"), glyphs)?,
+        None => glyphs.iter().map(|glyph| Glyph { glyph: *glyph, points: 1 }).collect(),
+    };
+    follow(run.iter_mut().map(|glyph| &mut glyph.points), followers);
+    Some(run)
 }
 
 /// 文字列 `text` の文字の並び。
