@@ -103,7 +103,7 @@ impl Painting for D2d1 {
 
     fn pictured(&self, bitmap: u32) -> Result<(&Image, [Real; 2]), D2d1Case> {
         let held = super::bitmap::drawn_from(self, bitmap)?;
-        Ok((&held.image, held.scale))
+        Ok((super::bitmap::pixels_of(self, held)?, held.scale))
     }
 
     fn colored(&self, brush: u32) -> Result<Pixel, D2d1Case> {

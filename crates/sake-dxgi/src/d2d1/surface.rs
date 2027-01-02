@@ -205,7 +205,7 @@ fn store(ctx: &mut Ctx<'_, '_, D2d1>, at: u32) -> Result<(), End> {
     let loaded = core::mem::take(&mut ctx.dll_mut().snapshot);
     let Some(held) = shared(ctx.dll(), at) else { return Ok(()) };
     match loaded.iter().find(|(bitmap, _)| *bitmap == at) {
-        Some((_, bitmap)) => needs::store_pixels(ctx, held.surface, &bitmap.image),
+        Some((_, bitmap)) => needs::store_pixels(ctx, held.surface, bitmap.image.own().ok_or_else(|| stranger(API))?),
         None => Ok(()),
     }
 }
