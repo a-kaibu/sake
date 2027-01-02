@@ -13,9 +13,11 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 use sake_winapi::wait::Woken;
 
 use super::many::{WaitForMultipleObjects, WaitForMultipleObjectsEx};
+use super::pool::{refusal, wait_refusal};
 use super::single::{SignalObjectAndWait, Sleep, SleepEx, WaitForSingleObject, WaitForSingleObjectEx, release_mutex};
 use super::{Clock, Started, deadline_after};
 use crate::cases::Kernel32Case;
+use crate::wait::handles::{Unwaitable, Waitable};
 use rule::{Caller, Thing};
 use world::{Ran, World, said};
 
@@ -163,4 +165,44 @@ proptest! {
         let step = WaitForMultipleObjects::start(world.gatherer(), (Number(count), HandlesIn::narrow(Va::new(LIST)), Bool32(0), Millis(0)));
         prop_assert_eq!(step, Err(Halt::Refused(Kernel32Case::UnreadableWaitHandles.into())));
     }
+}
+
+/// もの `thing` を、スレッドの置き場の待ちに置けない状態 (0 なら置ける)。
+const fn pool_status(thing: Thing) -> u32 {
+    match thing {
+        Thing::Event { .. } | Thing::Semaphore { .. } => 0,
+        Thing::Mutex { .. } => 0xC000_00F1,
+        Thing::Section => 0xC000_0022,
+        Thing::Missing => 0xC000_0008,
+    }
+}
+
+/// 開いているハンドルの指すもの。
+fn thing() -> impl Strategy<Value = Thing> {
+    prop_oneof![
+        Just(Thing::Mutex { owner: None, depth: 0, abandoned: false }),
+        any::<bool>().prop_map(|set| Thing::Event { set }),
+        (0..3u32).prop_map(|count| Thing::Semaphore { count }),
+        Just(Thing::Section),
+    ]
+}
+
+proptest! {
+    /// スレッドの置き場の待ちは、ハンドルの種類ごとに別の状態で断り、合図の有無では変わらない。
+    #[test]
+    fn a_pool_wait_tells_every_handle_apart(things in prop::collection::vec(thing(), 1..6)) {
+        let mut world = World::new(&things);
+        for (place, thing) in (1..).zip(things.into_iter().chain([Thing::Missing])) {
+            prop_assert_eq!(wait_refusal(world.waiter().lookup, (value(place),)), Ok(Answer::new(pool_status(thing))));
+        }
+        prop_assert_eq!(wait_refusal(world.waiter().lookup, (value(OURSELVES),)), Err(Halt::Refused(Kernel32Case::PseudoHandle.into())));
+    }
+}
+
+/// 権利の無いハンドルは写像と同じ状態で断り、扱わない使い方はそのまま知らせる。
+#[test]
+fn a_pool_wait_names_what_it_refuses() {
+    assert_eq!(refusal(Waitable::Failed(Unwaitable::Forbidden)), Ok(0xC000_0022));
+    assert_eq!(refusal(Waitable::Ourselves), Err(Kernel32Case::WaitProcess));
+    assert_eq!(refusal(Waitable::Refused(Kernel32Case::WaitToken)), Err(Kernel32Case::WaitToken));
 }

@@ -85,7 +85,7 @@ impl Context {
 
     fn camera_with(&mut self, turned: bool, raw: bool) -> Camera {
         let modelview = self.matrices.modelview.top();
-        let normals = if turned { self.matrices.modelview.inverse_transposed() } else { Matrix::IDENTITY };
+        let normals = if turned { self.matrices.modelview.inverse_transposed(self.groups.exact) } else { Matrix::IDENTITY };
         Camera { modelview, through: self.matrices.projection.top().times(&modelview), normals, texture: core::array::from_fn(|unit| self.matrix_of(unit)), raw }
     }
 

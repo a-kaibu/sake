@@ -10,7 +10,7 @@ use crate::tree::{Fixed, IdFile, Magic, MountList, NewBody, NodeId, Origin, RIGH
 use super::{PROCESS_DIRECTORY, SECRET_RIGHTS, SETTING_RIGHTS, TOLD_RIGHTS};
 
 /// `/proc/<番号>` の中の、ディレクトリでない名前。
-const FILES: [&[u8]; 13] = [b"exe", b"cwd", b"root", b"cmdline", b"stat", b"mounts", b"mountinfo", b"comm", b"environ", b"status", b"maps", b"uid_map", b"gid_map"];
+const FILES: [&[u8]; 15] = [b"cgroup", b"statm", b"exe", b"cwd", b"root", b"cmdline", b"stat", b"mounts", b"mountinfo", b"comm", b"environ", b"status", b"maps", b"uid_map", b"gid_map"];
 /// `net` の中の名前。
 const NETWORK_FILES: [&[u8]; 6] = [b"tcp", b"udp", b"raw", b"unix", b"route", b"dev"];
 
@@ -143,12 +143,15 @@ impl<S: Store> Files<S> {
         }
         for (name, told, rights) in [
             (&b"/maps"[..], Told::Maps(told_of), TOLD_RIGHTS),
+            (b"/statm", Told::Sizes(told_of), TOLD_RIGHTS),
+            (b"/cgroup", Told::Fixed(Fixed::ControlGroups), TOLD_RIGHTS),
             (b"/stat", Told::Status(told_of), TOLD_RIGHTS),
             (b"/cmdline", Told::Arguments(told_of), TOLD_RIGHTS),
             (b"/comm", Told::Name(told_of), SETTING_RIGHTS),
             (b"/uid_map", Told::IdMap(told_of, IdFile::Users), SETTING_RIGHTS),
             (b"/gid_map", Told::IdMap(told_of, IdFile::Groups), SETTING_RIGHTS),
             (b"/setgroups", Told::IdMap(told_of, IdFile::Setgroups), SETTING_RIGHTS),
+            (b"/timens_offsets", Told::TimeOffsets(told_of), SETTING_RIGHTS),
             (b"/status", Told::Report(told_of), TOLD_RIGHTS),
             (b"/environ", Told::Environment(told_of), SECRET_RIGHTS),
         ] {
@@ -225,7 +228,7 @@ impl Tree {
         self.fill_directory(rules, listed, Identity { user: 0, group: 0 }, &[])?;
         self.drop_descriptors(listed);
         self.unname(directory, &descriptors, rules.reading)?;
-        for file in FILES.into_iter().chain([&b"setgroups"[..]]) {
+        for file in FILES.into_iter().chain([&b"setgroups"[..], &b"timens_offsets"[..]]) {
             self.unname(directory, &named(rules, file)?, rules.reading)?;
         }
         self.drop_namespaces(rules, directory)?;

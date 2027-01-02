@@ -589,3 +589,8 @@
 - 実機の線形の補間は、重みのあるテクセルがどれか一つでもキーなら描かない。sake は CI の Windows に合わせる。
 - 実機は A8R8G8B8 でキー c0ff00ff を、アルファも含めて一致する画素で透けさせる。CI の Windows は透けさせない。sake は止める。
 - 実機の R5G6B5 から 8 ビットへの広げ方は、CI の Windows と 1 違う値がある。sake は CI の Windows に合わせる。
+
+## IDirectDrawSurface::Flip の旗と目標 (guest/ddflip.golden、CI の Windows Server 2025)
+
+- 受け付ける旗は WAIT・NOVSYNC・DONOTWAIT と、間隔の欄 (0x07000000)。ほかの桁は DDERR_INVALIDPARAMS で、面が Flip できるかを見る前に断る。DDFLIP_EVEN・ODD もオーバレイでない面では DDERR_INVALIDPARAMS (オーバレイの面は測っていないので止める)。
+- 目標の面を指定した Flip は、先頭と目標の画素だけを入れ換え、ほかの裏の面は変えない。目標が無ければ連鎖を一つ回す。

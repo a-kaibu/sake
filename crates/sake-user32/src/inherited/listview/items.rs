@@ -81,14 +81,15 @@ pub(super) fn insert_column(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32,
     let list = state_of(ctx.dll_mut(), hwnd)?;
     let at = sake::guest::host_len(index).min(list.columns.len());
     let place = u32::try_from(at).map_err(|_| sake::win::state("列の番号が 32 ビットを超えた"))?;
-    let format = column::inserted_format(column::Asked { mask, format, subitem }, place).ok_or(unsupported(API, User32Case::ListItemForm))?;
+    let asked = column::Asked { mask, format, subitem };
+    let format = column::inserted_format(asked, place).ok_or(unsupported(API, User32Case::ListItemForm))?;
     // 項目のある一覧の途中に列を足すと副項目の文字がずれるが、その並びは Windows で測っていない。
     if at < list.columns.len() && !list.rows.is_empty() {
         return Err(unsupported(API, User32Case::ListItemForm));
     }
-    list.columns.insert(at, Column { text, width, format });
+    list.columns.insert(at, Column { text, width, format, subitem: column::kept_subitem(asked) });
     list.order.add(Added { column: place, position });
-    header::relaid(ctx, hwnd)?;
+    header::recolumned(ctx, hwnd)?;
     Ok(Reply::Return(place))
 }
 
@@ -121,7 +122,7 @@ pub(super) fn insert(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (lparam, encoding)
     list.rows.insert(at, Row { cells: vec![cell], state: 0, param, image });
     list.mark = model::mark_inserted(list.mark, item);
     header::relaid(ctx, hwnd)?;
-    super::act::stale(ctx, hwnd, Stale::From(item))?;
+    super::redraw::stale(ctx, hwnd, Stale::From(item))?;
     let list = state_of(ctx.dll_mut(), hwnd)?;
     let mut steps = Vec::new();
     let initial = requests::initial_state(mask, Wanted { mask: state_mask, bits }).map_err(|case| unsupported(API, case))?;

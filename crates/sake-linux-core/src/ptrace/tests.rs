@@ -168,7 +168,8 @@ proptest! {
             1 => bounded(8, Regset::General, general),
             2 => bounded(4, Regset::Float, 528),
             0x401 => bounded(8, Regset::ThreadLocal, 16),
-            0x402 | 0x403 => Ok((Regset::Unmeasured, 0)),
+            0x402 => bounded(4, Regset::Breakpoints, 264),
+            0x403 => bounded(4, Regset::Watchpoints, 264),
             0x404 => bounded(4, Regset::CallNumber, 4),
             _ => Err(Errno::Invalid),
         };

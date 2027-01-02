@@ -5,6 +5,7 @@
 //! guest/apcwait.golden)。手続きを呼ぶのは頼みを運ぶ側 ([`Wait`]) で、ここは解け方だけを見る。
 
 pub mod many;
+pub mod pool;
 pub mod single;
 #[cfg(test)]
 mod tests;

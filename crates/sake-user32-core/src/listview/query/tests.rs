@@ -37,7 +37,7 @@ proptest! {
 
     #[test]
     fn a_width_past_the_end_is_the_last(widths in proptest::collection::vec(1u32..500, 1..5), past in 5u32..100) {
-        let columns: Vec<Column> = widths.iter().map(|&width| Column { text: Vec::new(), width, format: 0 }).collect();
+        let columns: Vec<Column> = widths.iter().map(|&width| Column { text: Vec::new(), width, format: 0, subitem: 0 }).collect();
         prop_assert_eq!(ask(&columns, &[], &mut None, 0x101D, past, 0), Some(Ok(*widths.last().ok_or_else(|| TestCaseError::fail("列が無い"))?)));
         prop_assert_eq!(ask(&[], &[], &mut None, 0x101D, 0, 0), Some(Err(User32Case::ListItemForm)));
         prop_assert_eq!(ask(&columns, &[], &mut None, 0x9999, 0, 0), None);

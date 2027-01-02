@@ -5,6 +5,9 @@ use core::ops::Range;
 
 use sake_save::Save;
 
+mod loan;
+pub use loan::Loan;
+
 /// 値の語の一つの書き換え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Patch {
@@ -103,13 +106,6 @@ pub enum Placed {
     Same,
     /// 入れ替えて、前のもの (0 は NULL) を返した。
     Swapped(u32),
-}
-
-/// 別の効果から書く間、しまっておく記録の状態。
-#[derive(Debug, Save)]
-pub struct Loan {
-    recording: bool,
-    records: Vec<Record>,
 }
 
 /// 値の語。
@@ -212,22 +208,6 @@ impl Values {
         None
     }
 
-    /// 別の効果から書く間、記録するかを呼んだ効果の `recording` にする。
-    ///
-    /// @test(effect::written::tests::a_loan_keeps_what_the_caller_would_record)
-    #[must_use]
-    pub fn lend(&mut self, recording: bool) -> Loan {
-        Loan { recording: core::mem::replace(&mut self.recording, recording), records: core::mem::take(&mut self.records) }
-    }
-
-    /// [`Self::lend`] の前に戻し、その間に記録した呼び出しを返す。
-    ///
-    /// @test(effect::written::tests::a_loan_keeps_what_the_caller_would_record)
-    pub fn give_back(&mut self, Loan { recording, records }: Loan) -> Vec<Record> {
-        self.recording = recording;
-        core::mem::replace(&mut self.records, records)
-    }
-
     /// 記録中か。
     ///
     /// @test(effect::written::tests::nothing_changes_while_recording)
@@ -270,6 +250,17 @@ impl Values {
     #[must_use]
     pub fn records(&self) -> &[Record] {
         &self.records
+    }
+
+    /// [`Self::records`] の中身を書き換える。
+    pub(crate) fn records_mut(&mut self) -> &mut [Record] {
+        &mut self.records
+    }
+
+    /// テクスチャの値の語 `at` を NULL にする。書いた語にしない (OnLostDevice の後の CommitChanges は送り直さない)。
+    pub(crate) fn forget(&mut self, at: u32) -> Option<()> {
+        *self.words.get_mut(sake_num::host_len(at))? = 0;
+        Some(())
     }
 
     /// 書いた語の場所 (最初に書いた順)。

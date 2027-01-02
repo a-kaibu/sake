@@ -75,6 +75,17 @@ impl Mapping {
         self.graphics == Graphics::Compatible && self.world == IDENTITY && self.effective() == self.for_points()
     }
 
+    /// 太さ `width` のペンの、装置の上の直径 (1/16 画素)。先を画素に丸める前の大きさで、PS_INSIDEFRAME の図形はこの半分だけ内に
+    /// 引く (guest/insideell.golden)。真ん中の直径は丸める向きが分からないので `None`。
+    ///
+    /// # 契約
+    /// - 後: 整数倍の拡大なら太さの 16 倍の倍率倍 @test(a_magnified_tip_is_the_multiplied_width)
+    #[must_use]
+    pub fn pen_diameter(&self, width: u32) -> Option<Diameter> {
+        let [low, high] = self.diameters(width)?;
+        (low == high).then_some(low)
+    }
+
     /// GM_COMPATIBLE で世界の変換の無い伸縮の写像の下の、CreatePen の太さ `width` のペンの先 (CI の Windows の guest/scalepen.golden)。
     /// 縦横の直径が同じで 6.25 画素までなら画素に丸めた太さのペン、ほかは直径を 1/16 画素に丸めた円か楕円。測っていない
     /// 大きさ (丸め方で先の変わる真ん中、6.25 画素より大きく 6.5 画素より小さい円) は `None`。
@@ -83,15 +94,21 @@ impl Mapping {
     /// - 後: 整数倍の拡大なら [`Tip::Width`] は太さの倍率倍 @test(a_magnified_tip_is_the_multiplied_width)
     #[must_use]
     pub fn pen_tip(&self, width: u32) -> Option<Tip> {
+        // 真ん中の直径は、どちらへ丸めても同じ先になるときだけ決まる。
+        let [low, high] = self.diameters(width)?;
+        let low = tip(low)?;
+        (Some(low) == tip(high)).then_some(low)
+    }
+
+    /// 太さ `width` のペンの直径 (1/16 画素) を、真ん中を下と上へ丸めた二つ。点の写せない写像は `None`。
+    fn diameters(&self, width: u32) -> Option<[Diameter; 2]> {
         if !self.maps_corners() {
             return None;
         }
         let (viewport_across, viewport_down) = self.for_points();
         let (low_across, high_across) = diameter(width, (viewport_across, self.window_ext.0))?;
         let (low_down, high_down) = diameter(width, (viewport_down, self.window_ext.1))?;
-        // 真ん中の直径は、どちらへ丸めても同じ先になるときだけ決まる。
-        let low = tip(Diameter { across: low_across, down: low_down })?;
-        (Some(low) == tip(Diameter { across: high_across, down: high_down })).then_some(low)
+        Some([Diameter { across: low_across, down: low_down }, Diameter { across: high_across, down: high_down }])
     }
 }
 
@@ -130,6 +147,7 @@ mod tests {
             prop_assert!(window && viewport);
             let wide = width.saturating_mul(u32::clamped(times));
             prop_assert_eq!(map.pen_tip(width), Some(Tip::Width(wide)));
+            prop_assert_eq!(map.pen_diameter(width).map(|found| (found.across, found.down)), Some((wide.saturating_mul(16), wide.saturating_mul(16))));
         }
 
         /// 整数倍の拡大と答える写像では、二つの点の差が倍率倍になる。

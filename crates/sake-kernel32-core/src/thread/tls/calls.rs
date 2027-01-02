@@ -6,6 +6,7 @@
 #[cfg(test)]
 mod tests;
 
+use kome::Resource;
 use sake_winapi::args::Index;
 use sake_winapi::error::WinError;
 use sake_winapi::step::{Answer, Halt};
@@ -23,6 +24,12 @@ pub trait SlotOwner {
     /// # Errors
     /// スレッド環境へ書けない内部の障害。
     fn clear_everywhere(&mut self, index: u32) -> Result<(), Halt>;
+
+    /// 呼んだスレッドの追加の欄 (全て 0) を取り、スレッド環境から指す。取れなければ何も変えず `Err(資源)`。
+    ///
+    /// # Errors
+    /// スレッド環境へ書けない内部の障害。
+    fn expand(&mut self) -> Result<Result<(), Resource>, Halt>;
 }
 
 /// `TlsAlloc` の失敗 (TLS_OUT_OF_INDEXES)。
@@ -56,4 +63,19 @@ pub fn tls_free(state: &mut dyn SlotOwner, (index,): (Index,)) -> Result<Answer,
     }
     state.clear_everywhere(index.0)?;
     Ok(Answer::new(TRUE))
+}
+
+/// `TlsExpand()`: ゲストの TlsSetValue (sake の kernelbase.dll) が、このスレッドで初めて追加の番号 (64 から 1087) へ
+/// 書く前に呼ぶ。欄を取ってスレッド環境の TlsExpansionSlots から指す (値はゲストが書く)。
+///
+/// # 契約
+/// - 後: 呼んだスレッドの追加の欄を取って TRUE。取れなければ NOT_ENOUGH_MEMORY で FALSE @test(expansion_answers_by_memory) @test(sake::guests slots::the_default_host_matches_windows)
+///
+/// # Errors
+/// スレッド環境へ書けない内部の障害。
+pub fn tls_expand(state: &mut dyn SlotOwner, (): ()) -> Result<Answer, Halt> {
+    Ok(match state.expand()? {
+        Ok(()) => Answer::new(TRUE),
+        Err(_) => Answer::fail(WinError::NOT_ENOUGH_MEMORY, FALSE),
+    })
 }
