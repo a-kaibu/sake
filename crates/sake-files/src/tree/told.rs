@@ -150,6 +150,8 @@ pub enum Fixed {
     GroupLimit,
     /// `/proc/<番号>/cgroup`。制御グループの根に居る。
     ControlGroups,
+    /// カーネルの知っている権限の一番大きい番号 (`/proc/sys/kernel/cap_last_cap`)。
+    LastCapability,
     /// `/proc/sys/kernel/pid_max`。
     MostProcesses,
     /// inotify の列に積める知らせの数 (`/proc/sys/fs/inotify/max_queued_events`)。

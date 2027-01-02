@@ -5267,10 +5267,25 @@ static void mapped_files(void) {
     call3(CALL_UNLINKAT, (word)-100, (word) "mapped-view-other", 0);
 
     static char limit[32];
-    int fd = (int)call4(CALL_OPENAT, (word)-100, (word) "/proc/sys/kernel/ngroups_max", 0, 0);
-    sword length = call3(CALL_READ, (word)fd, (word)limit, sizeof limit);
-    put(limit, length > 0 ? (word)length : 0);
-    call3(CALL_CLOSE, (word)fd, 0, 0);
+    static const char *const numbers[] = {"/proc/sys/kernel/ngroups_max", "/proc/sys/kernel/cap_last_cap"};
+    for (word i = 0; i < 2; i++) {
+        int fd = (int)call4(CALL_OPENAT, (word)-100, (word)numbers[i], 0, 0);
+        sword length = call3(CALL_READ, (word)fd, (word)limit, sizeof limit);
+        put(limit, length > 0 ? (word)length : 0);
+        call3(CALL_CLOSE, (word)fd, 0, 0);
+    }
+    // PR_GET_KEEPCAPS (7)・PR_SET_KEEPCAPS (8)・PR_GET_SECUREBITS (27)・PR_CAP_AMBIENT (47)。
+    static const int asked[][3] = { {27, 0, 0}, {7, 0, 0}, {8, 2, 0}, {8, 1, 0}, {7, 0, 0}, {8, 0, 0}, {7, 0, 0},
+        {47, 1, 0}, {47, 1, 40}, {47, 1, 41}, {47, 2, 0}, {47, 3, 0}, {47, 3, 99}, {47, 4, 0}, {47, 4, 1}, {47, 5, 0}, {47, 0, 0} };
+    for (word i = 0; i < sizeof asked / sizeof *asked; i++) {
+        number("prctl", call5(CALL_PRCTL, (word)asked[i][0], (word)asked[i][1], (word)asked[i][2], 0, 0));
+    }
+    // FS_IOC_FIEMAP は、置き場所を答えないファイルシステムでは EOPNOTSUPP。
+    static char extents[64];
+    int null_device = (int)call4(CALL_OPENAT, (word)-100, (word) "/dev/null", 0, 0);
+    number("fiemap", call3(CALL_IOCTL, (word)null_device, 0xC020660B, (word)extents));
+    number("fiemap address", call3(CALL_IOCTL, (word)null_device, 0xC020660B, 0));
+    call3(CALL_CLOSE, (word)null_device, 0, 0);
 }
 
 static void system_files(void) {
