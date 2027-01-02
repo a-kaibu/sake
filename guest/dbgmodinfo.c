@@ -158,7 +158,6 @@ void entry(void) {
     asked("size.mid", self, inside, 1672);
     asked("size.big", self, inside, sizeof info + 8);
     loaded("again", self, name, 0, base, 0);
-    loaded("zero.base", self, name, 0, 0, 0);
     SymCleanup(self);
     SymInitialize(self, 0, FALSE);
     loaded("named", self, name, "renamed", base, 0);

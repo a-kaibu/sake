@@ -43,6 +43,13 @@ impl Debugging for &mut Fake {
         Ok(None)
     }
 
+    fn module_path(&mut self, _base: u32) -> Option<Vec<u8>> {
+        None
+    }
+
+    fn file_exists(&mut self, _path: &[u8]) -> Result<bool, Halt> {
+        Ok(false)
+    }
 }
 
 /// 操作。

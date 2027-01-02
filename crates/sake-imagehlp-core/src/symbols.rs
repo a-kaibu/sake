@@ -44,6 +44,8 @@ pub(crate) struct Session {
     pub(crate) references: u32,
     /// シンボルを探す道 (`;` 区切り、UTF-16)。
     pub(crate) search: Vec<u16>,
+    /// SymLoadModule64 で加えたモジュール: 基底と、渡した像のパス (ANSI)。
+    pub(crate) added: BTreeMap<u32, Vec<u8>>,
 }
 
 /// プロセスの dbghelp の状態。
@@ -98,6 +100,14 @@ pub trait Debugging {
     ///
     /// 扱わない名前の環境変数。
     fn environment(&mut self, name: &[u8]) -> Result<Option<Vec<u8>>, Halt>;
+    /// 基底 `base` の実行ファイルかゲストの DLL の、Windows が覚えているパス (ANSI)。像の基底でなければ `None`。
+    fn module_path(&mut self, base: u32) -> Option<Vec<u8>>;
+    /// ANSI のパス `path` のファイルがあるか。
+    ///
+    /// # Errors
+    ///
+    /// 扱わない形のパス。
+    fn file_exists(&mut self, path: &[u8]) -> Result<bool, Halt>;
 }
 
 /// `state` の呼んだプロセスのメモリ。
@@ -131,9 +141,14 @@ pub(crate) fn locate(state: &mut impl Debugging, process: Handle, address: Large
     let process = own(process)?;
     let Some(session) = state.sessions().opened.get(&process) else { return Ok(Located::Unopened) };
     // 32 ビットに収まらない番地にはモジュールが無い。
-    let (Invaded::Loaded, Ok(at)) = (session.invaded, u32::try_from(address.0)) else { return Ok(Located::Nowhere) };
-    let search = session.search.clone();
-    match state.base_at(at) {
+    let Ok(at) = u32::try_from(address.0) else { return Ok(Located::Nowhere) };
+    let (invaded, search) = (session.invaded, session.search.clone());
+    let added: Vec<u32> = session.added.keys().copied().collect();
+    let base = state.base_at(at).filter(|base| invaded == Invaded::Loaded || added.contains(base));
+    if base.is_none() && invaded == Invaded::Nothing {
+        return Ok(Located::Nowhere);
+    }
+    match base {
         Some(base) => Ok(Located::Module { at, base, search }),
         None if address.0 > USER_LAST => Err(Halt::Refused(ImagehlpCase::BuiltinImage.into())),
         None => Ok(Located::Nowhere),
