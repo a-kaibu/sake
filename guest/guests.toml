@@ -10908,6 +10908,28 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "hostent"
+about = "ws2_32 の gethostbyname・gethostbyaddr のゲスト (`guest/hostent.c`)。"
+golden = true
+
+[[guest]]
+name = "x64hostent"
+about = "x64 の ws2_32 の gethostbyname・gethostbyaddr のゲスト (`guest/x64hostent.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "netservices"
+about = "ws2_32 の getservby*・getprotoby* のゲスト (`guest/netservices.c`)。"
+golden = true
+
+[[guest]]
+name = "x64netservices"
+about = "x64 の ws2_32 の getservby*・getprotoby* のゲスト (`guest/x64netservices.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "wsaevent"
 about = "ws2_32 のイベントの作成・合図・待ちのゲスト (`guest/wsaevent.c`)。"
 golden = true
