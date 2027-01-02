@@ -1,4 +1,6 @@
-//! VEX の SIMD の命令の作用。整数の演算は 128 ビットずつの欄に SSE の演算を当てる。
+//! VEX の SIMD の命令の作用。演算は 128 ビットずつの欄に SSE の演算を当てる。
+
+mod other;
 
 use sake_isa::{Addr64, Bus, Operands};
 use sake_cpu::inst::sse::Binary;
@@ -51,6 +53,16 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
                 }
             }
             Avx::Lanewise { op, length, dst, first, src } => self.lanewise(op, length, dst, first, src),
+            Avx::Float { op, lanes, length, dst, first, src } => self.float(op, lanes, length, dst, first, src),
+            Avx::Shuffle { kind, order, length, dst, src } => self.shuffle(Binary::Shuffle(kind, order), length, dst, src),
+            Avx::ShiftImmediate { op, lane, length, dst, src, count } => self.shift_immediate(Binary::Shift(op, lane), length, dst, src, count),
+            Avx::ShiftBytes { left, length, dst, src, count } => Ok(self.shift_bytes_halves(left, length, dst, src, count)),
+            Avx::FromInt { width, dst, src } => self.vector_from_int(width, dst, src),
+            Avx::ToInt { width, dst, src } => self.vector_to_int(width, dst, src),
+            Avx::MoveQuad { way, reg, other } => self.move_quad(way, reg, other),
+            Avx::MoveScalarMemory { size, way, reg, mem } => self.move_scalar_memory(size, way, reg, mem),
+            Avx::MoveScalar { size, dst, first, low } => Ok(self.merge_scalar(size, dst, first, low)),
+            Avx::MoveMask { lane, length, dst, src } => Ok(self.mask_halves(lane, length, dst, src)),
             Avx::ZeroUpper => {
                 self.vector.of(self.old).zero_upper();
                 Ok(Done::NOTHING)

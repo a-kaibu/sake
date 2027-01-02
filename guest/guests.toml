@@ -1605,6 +1605,11 @@ golden = true
 translated = "Japanese"
 
 [[guest]]
+name = "x87extended"
+about = "64 ビットの精度の x87 の足し算・引き算・掛け算の丸めの端と指数の両端のゲスト (`guest/x87extended.c`)。"
+golden = true
+
+[[guest]]
 name = "crt"
 about = "C のランタイムの縦断シナリオのゲスト (`guest/crt.c`)。"
 golden = true
@@ -7762,6 +7767,14 @@ codepage = 1252
 name = "gdipfmt"
 about = "GDI+ の文字の並べ方 (GpStringFormat) の 22 個の関数を、番号の境・タブの位置・測る範囲の数の格子に通すゲスト (`guest/gdipfmt.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64gdipfmt"
+about = "gdipfmt.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]
@@ -19933,6 +19946,21 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "etwprov"
+about = "ETW の提供者の advapi32 の関数のゲスト (`guest/etwprov.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64etwprov"
+about = "guest/etwprov.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true
@@ -20460,6 +20488,13 @@ codepage = 1252
 [[guest]]
 name = "wicencturn"
 about = "BitmapTransform を書いた JPEG の絵への WriteSource のゲスト (`guest/wicencturn.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwlbr"
+about = "DirectWrite の文字の分析の、行の折り返し位置 (IDWriteTextAnalyzer::AnalyzeLineBreakpoints)"
 golden = true
 exit = 42
 codepage = 1252
