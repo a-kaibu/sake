@@ -167,8 +167,9 @@ pub(super) fn dot(at: &Corner<'_>, view: &Viewport, clips: bool, clockwise: bool
         return None;
     }
     let spot = Spot::of(&point, view);
-    let pixel = spot.grid.map(|at| u16::try_from(trunc_i32((at / 256.0).ceil()).saturating_sub(1)));
-    let [Ok(x), Ok(y)] = pixel else { return None };
+    let [across, down] = spot.grid.map(|at| trunc_i32((at / 256.0).ceil()).saturating_sub(1));
+    let Ok(x) = u16::try_from(across) else { return None };
+    let Ok(y) = u16::try_from(down) else { return None };
     let flat = |value: f32| Plane::new([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]], 1.0, [value; 3]);
     Some(Face {
         outline: Cover::Dot([x, y]),
