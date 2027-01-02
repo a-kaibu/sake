@@ -289,6 +289,40 @@ static void ring_listing(struct ring_view *ring) {
     call3(CALL_CLOSE, (word)ends[1], 0, 0);
 }
 
+// カーネルが取った輪 (IOU_PBUF_RING_MMAP) を mmap して選ぶ組。
+static void ring_kernel_registering(struct ring_view *ring, const char *name, u32 group, u32 entries) {
+    struct { u32 address, high, entries; unsigned short group, flags; u32 reserved[6]; } asked = {0, 0, entries, (unsigned short)group, 1, {0}};
+    number(name, call4(CALL_RING_REGISTER, (word)ring->fd, 22, (word)&asked, 1));
+}
+
+static void ring_from_the_kernel(struct ring_view *ring) {
+    enum { BUFFER_RINGS_AT = 0x80000000 };
+    int ends[2];
+    ring_pipe(ends);
+    ring_pool_clear();
+    ring_kernel_registering(ring, "kernel ring", 12, 4);
+    ring_kernel_registering(ring, "kernel ring again", 12, 4);
+    ring_registering(ring, "given over kernel", 22, 12, 4, 0);
+    ring_status(ring, "status of kernel ring", 12);
+    struct ring_element *shared = (struct ring_element *)ring_mapped(ring->fd, 4096, 3, BUFFER_RINGS_AT + (12u << 16));
+    number("mapped", (word)shared < (word)-4096);
+    call3(CALL_WRITE, (word)ends[1], (word) "mnopqr", 6);
+    struct ring_request asked = ring_selecting(REQUEST(OP_READ, .fd = ends[0], .length = 4, .offset = -1), 12);
+    ring_now("empty kernel ring", ring, asked, 901);
+    for (u32 i = 0; i < 2; i++) shared[i].address = (word)ring_pool[i], shared[i].length = 16, shared[i].id = (unsigned short)(20 + i);
+    __atomic_store_n(&shared[0].tail, 2, __ATOMIC_RELEASE);
+    ring_now("kernel first", ring, asked, 902);
+    ring_pool_shown(0);
+    ring_now("kernel second", ring, asked, 903);
+    ring_pool_shown(1);
+    ring_status(ring, "status after kernel", 12);
+    ring_registering(ring, "unregister kernel", 23, 12, 0, 0);
+    number("kept id", shared[0].id);
+    ring_kernel_registering(ring, "kernel for the end", 14, 8);
+    call3(CALL_CLOSE, (word)ends[0], 0, 0);
+    call3(CALL_CLOSE, (word)ends[1], 0, 0);
+}
+
 static void ring_provided(void) {
     struct ring_view ring;
     ring_open_view(&ring, 8, 0);
@@ -299,5 +333,6 @@ static void ring_provided(void) {
     ring_receiving_repeatedly(&ring);
     ring_from_a_ring(&ring);
     ring_listing(&ring);
+    ring_from_the_kernel(&ring);
     call3(CALL_CLOSE, (word)ring.fd, 0, 0);
 }
