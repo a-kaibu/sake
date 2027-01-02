@@ -145,6 +145,48 @@ static void memory(void *adapter, DWORD segment) {
     done();
 }
 
+typedef struct {
+    DWORD width, height, format, stereo, samples, quality, usage, buffers, scaling, effect, alpha, flags;
+} CHAIN;
+typedef DWORD(WINAPI *CREATE_FOR_HWND)(void *factory, void *device, HWND hwnd, const CHAIN *desc, const void *full, void *output, void **chain);
+typedef DWORD(WINAPI *PRESENT)(void *chain, DWORD interval, DWORD flags);
+typedef DWORD(WINAPI *RESIZE)(void *chain, DWORD buffers, DWORD width, DWORD height, DWORD format, DWORD flags);
+
+IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
+
+static void presented(void *chain, DWORD interval, DWORD flags) {
+    DWORD answer = SLOT(PRESENT, chain, SWAP_CHAIN3_PRESENT)(chain, interval, flags);
+    put("present");
+    put_value("interval", interval);
+    put_value("flags", flags);
+    put_value("hr", answer);
+    done();
+}
+
+/* 出し方 `effect` と旗 `flags` の鎖を作り、旗を付けた Present と ResizeBuffers を尋ねる。 */
+static void tearing_chain(void *factory, HWND window, DWORD effect, DWORD flags) {
+    static const DWORD kinds[][2] = {{0, 0}, {0, 0x200}, {1, 0x200}, {0, 0x201}};
+    CHAIN desc = {0, 0, 0x1C, 0, 1, 0, 0x20, 2, 0, effect, 0, flags};
+    void *chain = NULL;
+    DWORD i, answer = SLOT(CREATE_FOR_HWND, factory, FACTORY2_CREATE_SWAP_CHAIN_FOR_HWND)(factory, device, window, &desc, NULL, NULL, &chain);
+    put("chain");
+    put_value("effect", effect);
+    put_value("flags", flags);
+    put_value("hr", answer);
+    done();
+    if (answer != 0) {
+        return;
+    }
+    for (i = 0; i < 4; i++) {
+        presented(chain, kinds[i][0], kinds[i][1]);
+    }
+    line("resize.same", SLOT(RESIZE, chain, SWAP_CHAIN3_RESIZE_BUFFERS)(chain, 0, 0, 0, 0, flags));
+    line("resize.without", SLOT(RESIZE, chain, SWAP_CHAIN3_RESIZE_BUFFERS)(chain, 0, 0, 0, 0, 0));
+    line("resize.with", SLOT(RESIZE, chain, SWAP_CHAIN3_RESIZE_BUFFERS)(chain, 0, 0, 0, 0, 0x800));
+    presented(chain, 0, 0x200);
+    release(chain);
+}
+
 void entry(void) {
     void *factory = NULL, *adapter = NULL, *found = NULL;
     static DWORD desc[80];
@@ -219,6 +261,21 @@ void entry(void) {
                 break;
             }
         }
+    }
+    {
+        static WNDCLASSA wc;
+        HWND window;
+        wc.proc = DefWindowProcA;
+        wc.instance = GetModuleHandleA(NULL);
+        wc.class_name = "later";
+        RegisterClassA(&wc);
+        window = CreateWindowExA(0, "later", "later", 0x00CF0000u, 10, 10, 206, 109, NULL, NULL, GetModuleHandleA(NULL), NULL);
+        ShowWindow(window, 5);
+        open_device();
+        tearing_chain(factory, window, 4, 0x800);
+        tearing_chain(factory, window, 3, 0x800);
+        tearing_chain(factory, window, 0, 0x800);
+        tearing_chain(factory, window, 4, 0);
     }
     release(factory);
     ExitProcess(42);
