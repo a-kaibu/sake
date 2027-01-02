@@ -52,6 +52,7 @@ pub(crate) mod curfile;
 mod setcursor;
 pub mod iconinfo;
 mod iconmake;
+pub use iconmake::{Faces, Plane, icon_of_faces};
 pub mod icons;
 pub mod scaledicon;
 pub mod host;

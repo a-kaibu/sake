@@ -125,6 +125,22 @@ static void nothing(UINT flags) {
     ImageList_Destroy(list);
 }
 
+static void recolored(UINT flags) {
+    HANDLE list = made(flags, CX, 0);
+    HBITMAP image = colors(CX, CY, 7, 0);
+    HBITMAP mask = inverted(CX, CY);
+    put("recolored");
+    value("flags", flags);
+    newline();
+    ImageList_SetBkColor(list, CLR_BACK);
+    SetLastError(MARK);
+    answer(" replace", (DWORD)ImageList_Replace(list, 1, image, mask));
+    strips_of(list);
+    DeleteObject(image);
+    DeleteObject(mask);
+    ImageList_Destroy(list);
+}
+
 static void backed(UINT flags) {
     HANDLE list = made(flags, CX, 0);
     put("backed");
@@ -181,6 +197,8 @@ void entry(void) {
     nothing(0x20u);
     backed(0x21u);
     backed(0x01u);
+    recolored(0x21u);
+    recolored(0x01u);
     SetLastError(MARK);
     answer("null_icon", ImageList_GetIcon(NULL, 0, 0) != NULL);
     put("imagereplace: end\r\n");

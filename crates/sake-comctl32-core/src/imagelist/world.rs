@@ -22,6 +22,8 @@ pub struct World {
     pub lists: BTreeMap<u32, List>,
     pub destroyed: BTreeSet<u32>,
     pub bench: [i32; 2],
+    /// アイコンを作ったことがあるか。
+    pub extracted: bool,
     system: BTreeMap<u32, u32>,
     /// 尋ねられた手順 (頼みごと)。
     pub ran: Vec<Vec<Cmd>>,
@@ -41,6 +43,7 @@ impl Default for World {
             lists: BTreeMap::default(),
             destroyed: BTreeSet::default(),
             bench: [0, 0],
+            extracted: false,
             system: BTreeMap::default(),
             ran: Vec::new(),
             shape: Shape { size: (0, 0), depth: Depth::Rgb32 },
@@ -54,7 +57,7 @@ impl Default for World {
 impl World {
     /// 借りるもの。
     pub fn view(&mut self) -> Lists<'_> {
-        Lists { guest: Guest::sole(&mut self.memory), lists: &mut self.lists, destroyed: &mut self.destroyed, bench: &mut self.bench, system: &mut self.system }
+        Lists { guest: Guest::sole(&mut self.memory), lists: &mut self.lists, destroyed: &mut self.destroyed, bench: &mut self.bench, extracted: &mut self.extracted, system: &mut self.system }
     }
 
     /// 頼みに答える。

@@ -14,6 +14,7 @@ use sake_gdi32::draw::{Place, Side, Stamp};
 use sake_save::Save;
 use sake_user32::cursor::Hcursor;
 use sake_user32::iconinfo::Planes;
+use sake_user32::{Faces, Plane};
 
 use crate::{Comctl32, needs};
 
@@ -104,6 +105,23 @@ pub(super) fn perform(ctx: &mut Ctx<'_, '_, Comctl32>, request: Request) -> Resu
                 step(ctx, api, &mut made, command)?;
             }
             Told::Ran(made.0)
+        }
+        Request::Faces { api, commands, size, color, mask } => {
+            let mut made = Made(Vec::new());
+            for command in commands {
+                step(ctx, api, &mut made, command)?;
+            }
+            let area = [0, 0, size.0.cast_signed(), size.1.cast_signed()];
+            let plane = |ctx: &mut Ctx<'_, '_, Comctl32>, bitmap| -> Result<Plane, End> {
+                let pixels = needs::strip_pixels(ctx, api, made.of(bitmap)?, area)?;
+                Ok(Plane { width: size.0, height: size.1, pixels: pixels.into_iter().map(|pixel| pixel.ok_or_else(|| state("面の画素"))).collect::<Result<_, End>>()? })
+            };
+            let faces = Faces { mask: plane(ctx, mask)?, color: plane(ctx, color)? };
+            let icon = needs::icon_of_faces(ctx, faces).ok_or(End::Limit(kome::Resource::Objects))?;
+            for handle in made.0 {
+                needs::delete_bitmap(ctx, handle)?;
+            }
+            Told::Made(icon)
         }
         Request::Probe { api, bitmap } => {
             let depth = needs::strip_depth(ctx, api, bitmap)?;
