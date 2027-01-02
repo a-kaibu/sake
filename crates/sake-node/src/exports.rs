@@ -46,6 +46,7 @@ mod saving;
 use saving::Beside;
 mod unix;
 mod mounting;
+mod translations;
 use unix::{fresh, taken, wide_translator, wide_counts, settled};
 
 /// 数 `calls` を一つ増やす。
@@ -65,6 +66,10 @@ thread_local! {
     static STANDARD_INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     /// 次の sake_run_linux の環境変数 (0 で区切る。sake_environment が置く)。
     static ENVIRONMENT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// ホストが置いた、翻訳器の印と前の実行の保存 (sake_translations が置く)。
+    static GIVEN: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// 直前の実行の後の翻訳の保存 (頼まれていないか、64 ビットの翻訳でなければ空)。
+    static KEPT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     /// 次の sake_mount の名前 (sake_mount_name が置く)。
     static MOUNT_NAME: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     /// 次の sake_run_linux の木に置く物 (sake_mount が足す)。

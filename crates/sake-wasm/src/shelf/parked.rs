@@ -12,7 +12,7 @@ use sake_ordered::BTreeMap;
 
 use crate::abi::Spans;
 use super::Placed;
-pub(crate) use self::pages::{Image, Pages};
+pub(crate) use self::pages::{Image, PAGE_LEN, Pages};
 
 /// 一つの入口に置くブロックの数の上限 (同じ番地に違う命令を置くプログラム: シェルと、そこから起こすコマンド)。
 pub(crate) const VARIANTS: usize = 4;
@@ -45,6 +45,11 @@ impl<A: Address, M, T: Placed<A>> Parked<A, M, T> {
     /// 置いているブロックの数。
     pub(crate) const fn len(&self) -> usize {
         self.len
+    }
+
+    /// 置いているブロック (入口の番地の順)。
+    pub(crate) fn iter(&self) -> impl Iterator<Item = &Kept<A, M, T>> {
+        self.at.values().flatten()
     }
 
     /// 入口 `start` のブロックを置く。同じ境界と頁の内容のものか、[`VARIANTS`] を超える一番古いものは外して module を返す。
