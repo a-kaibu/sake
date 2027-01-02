@@ -122,3 +122,14 @@ proptest! {
         prop_assert_eq!(everything.met(&held).bounds(), held.bounds());
     }
 }
+
+proptest! {
+    #[test]
+    fn an_area_is_reached_at_its_pixels(x in -20_i32..20, y in -20_i32..20, quarter in 0_u32..4) {
+        let area = Area::of(Block { left: 0, top: 0, right: 10, bottom: 10 });
+        let offset = Real::from_int(quarter.cast_signed()) / Real::from_int(4);
+        let at = Point { x: Real::from_int(x) + offset, y: Real::from_int(y) };
+        let column = if quarter < 2 { x } else { x.saturating_add(1) };
+        prop_assert_eq!(area.reaches(Block::under(at)), (0..10).contains(&column) && (0..10).contains(&y));
+    }
+}

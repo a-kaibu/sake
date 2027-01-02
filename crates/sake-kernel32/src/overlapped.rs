@@ -21,7 +21,6 @@ use sake::win::ctx::Ctx;
 use sake_kernel32_core::ports::attach;
 use sake::win::error::{WinError, Side};
 use sake::win::kernel32::{Kernel32, needs};
-pub(super) use sake::win::kernel32::opening::made_overlapped as opened;
 use sake::win::kernel32::ports::{post, Binding, Packet};
 use sake_kernel32_core::files::overlapped::{Asked, Cursor, fits, offset_of, pending, start_of};
 use sake_kernel32_core::status::Status;
