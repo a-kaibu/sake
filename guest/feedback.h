@@ -535,6 +535,63 @@ static void twice_all(void) {
     colour("twice.left", 0xB00u);
 }
 
+static void cut(const char *name, DWORD mode, int count) {
+    static const float at[6][2] = {{-1.6f, -0.6f}, {0.3f, -0.5f}, {0.55f, 1.4f}, {-0.2f, 0.65f}, {-0.6f, 0.1f}, {1.7f, 0.15f}};
+    int i;
+    start(WORDS, MODE_COLOR);
+    glBegin(mode);
+    for (i = 0; i < count; i++) {
+        glColor4f(i & 1 ? 0.2f : 0.9f, i & 2 ? 0.35f : 0.65f, 0.1f * (float)i, 1.0f);
+        glVertex2f(at[i][0], at[i][1]);
+    }
+    glEnd();
+    finish(name);
+}
+
+/* 切った四角形と多角形の三角形への分け方。 */
+static void cuts(void) {
+    static const double plane[4] = {1.0, 1.0, 0.0, 0.5};
+    cut("cut.strip", 5, 4);
+    cut("cut.fan", 6, 4);
+    cut("cut.quad", 7, 4);
+    cut("cut.quads", 8, 4);
+    cut("cut.polygon", 9, 5);
+    glShadeModel(FLAT);
+    cut("cut.flat.quad", 7, 4);
+    cut("cut.flat.polygon", 9, 5);
+    glShadeModel(SMOOTH);
+    glClipPlane(CLIP_PLANE0, plane);
+    glEnable(CLIP_PLANE0);
+    cut("cut.plane.quad", 7, 4);
+    glDisable(CLIP_PLANE0);
+    start(WORDS, MODE_2D);
+    glRectf(-1.5f, -0.25f, 0.25f, 1.5f);
+    finish("cut.rect");
+    glPolygonMode(FRONT_AND_BACK, LINE_MODE);
+    cut("cut.lines.quad", 7, 4);
+    cut("cut.lines.strip", 5, 4);
+    glPolygonMode(FRONT_AND_BACK, POINT_MODE);
+    cut("cut.points.quad", 7, 4);
+    glPolygonMode(FRONT_AND_BACK, FILL_MODE);
+}
+
+static void arrays(void) {
+    static const float at[3][2] = {{-0.5f, -0.5f}, {0.5f, -0.5f}, {0.0f, 0.5f}};
+    glEnableClientState(0x8074u);
+    glVertexPointer(2, 0x1406u, 0, at);
+    fresh();
+    glDrawArrays(4, 0, 3);
+    glDrawArrays(4, 0, 3);
+    glDrawArrays(4, 0, 3);
+    colour("arrays.drawn", 0xB00u);
+    fresh();
+    shape(4, 3);
+    glDrawArrays(4, 0, 3);
+    shape(4, 3);
+    colour("arrays.mixed", 0xB00u);
+    glDisableClientState(0x8074u);
+}
+
 static void scenes(void) {
     states();
     types();
@@ -545,6 +602,8 @@ static void scenes(void) {
     drift();
     extras();
     twice_all();
+    cuts();
+    arrays();
 }
 
 #endif
