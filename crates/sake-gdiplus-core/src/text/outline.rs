@@ -5,7 +5,7 @@ use sake_gdiplus_rules::Point;
 use sake_gdiplus_rules::format::{Format, Generic};
 use sake_gdiplus_rules::path::{Node, Path};
 use sake_gdiplus_rules::status::Status;
-use sake_gdiplus_rules::text::outline::{Corner, Spread, Stand, glyph, kerns, padding, plain};
+use sake_gdiplus_rules::text::outline::{BOTTOM, Corner, Room, Spread, Stand, UNITS, glyph, kerns, padding, plain};
 use sake_ordered::BTreeMap;
 use sake_vector::real::Real;
 use sake_winapi::args::{DataLength, EnumNumber, GpFamily, GpFormat, GpPath};
@@ -70,20 +70,27 @@ fn regular<'a>(families: &'a BTreeMap<u32, Family>, files: &'a [FontFile], handl
     found.ok_or_else(|| refused(GdiplusCase::UnloadedFace))
 }
 
-/// 並べ方が余白を空けないか。測った並べ方 (NULL・既定・活字) の他は断る。
-fn bare(formats: &BTreeMap<u32, Format>, format: GpFormat) -> Result<Result<bool, Status>, Halt> {
+/// 道にする文章の並べ方。
+#[derive(Clone, Copy)]
+struct Set {
+    typographic: bool,
+    align: u32,
+    line_align: u32,
+}
+
+/// 並べ方を読む。測った並べ方 (NULL・既定・活字と、それらの揃えを替えたもの) の他は断る。
+fn arranged(formats: &BTreeMap<u32, Format>, format: GpFormat) -> Result<Result<Set, Status>, Halt> {
     if format.0 == 0 {
-        return Ok(Ok(false));
+        return Ok(Ok(Set { typographic: false, align: 0, line_align: 0 }));
     }
     let found = match held(formats, format.0)? {
         Ok(found) => found,
         Err(status) => return Ok(Err(status)),
     };
-    if *found == Format::shared(Generic::Typographic) {
-        return Ok(Ok(true));
-    }
-    if *found == Format::new(0) || *found == Format::shared(Generic::Default) {
-        return Ok(Ok(false));
+    let plain = Format { align: 0, line_align: 0, ..found.clone() };
+    let typographic = plain == Format::shared(Generic::Typographic);
+    if typographic || plain == Format::new(0) || plain == Format::shared(Generic::Default) {
+        return Ok(Ok(Set { typographic, align: found.align, line_align: found.line_align }));
     }
     Err(refused(GdiplusCase::UnmeasuredPathText))
 }
@@ -118,29 +125,36 @@ impl Type<'_> {
 }
 
 /// 呼び元の長方形 `rect` (左上と幅と高さ) に文章 `units` を並べた道の点。長方形に入り切らない折り返しと切り落としは測っていない。
-fn laid(kind: &Type<'_>, units: &[u16], [x, y, width, height]: [Real; 4], size: Real, typographic: bool) -> Result<Vec<Node>, Halt> {
-    let pad = if typographic { Real::ZERO } else { padding(kind.em) };
+fn laid(kind: &Type<'_>, units: &[u16], [x, y, width, height]: [Real; 4], size: Real, set: Set) -> Result<Vec<Node>, Halt> {
     let scale = size / Real::from_int(i32::from(kind.em));
+    let em = Real::from_int(i32::from(kind.em));
+    let pad = if set.typographic { Real::ZERO } else { padding(kind.em) };
+    let lines = units.split(|&unit| unit == NEW_LINE).map(|line| kind.glyphs(line)).collect::<Result<Vec<_>, _>>()?;
+    let spread = Spread { em: kind.em, typographic: set.typographic };
+    let count = Real::from_int(i32::try_from(lines.len()).map_err(|_| refused(GdiplusCase::OversizedText))?);
+    let bottom = if set.typographic { Real::ZERO } else { BOTTOM };
+    let tall = count * Real::from_int(i32::from(kind.line)) * UNITS / em + bottom;
+    let down = Room::of(height, size, tall).shift(set.line_align) * em / UNITS;
+    let ascent = Real::from_int(i32::from(kind.ascent));
+    let per = em / size;
+    let mut base = ascent + down;
     let mut nodes = Vec::new();
-    let mut base = Real::from_int(i32::from(kind.ascent));
-    let mut bottom = Real::ZERO;
-    for line in units.split(|&unit| unit == NEW_LINE) {
-        let mut pen = pad;
-        for (index, across) in kind.glyphs(line)? {
-            let stand = Stand { origin: Point { x, y }, pen: Point { x: pen, y: base }, scale };
-            nodes.extend(glyph(&kind.contours(index)?, stand).ok_or(refused(GdiplusCase::UnmeasuredPathText))?);
-            pen = pen + Spread { em: kind.em, typographic }.advance(across);
-        }
-        base = base + Real::from_int(i32::from(kind.line));
-        bottom = bottom + Real::from_int(i32::from(kind.line));
+    for line in lines {
+        let along = line.iter().fold(Real::ZERO, |total, &(_, across)| total + spread.advance(across));
+        let used = (along + pad + pad) * UNITS / em;
         // 右の余白の他に em の 1/8 の余りが無い幅は、折り返すかを測っていない。
-        let room = (pen + pad + Real::from_int(i32::from(kind.em / 8))) * scale;
-        if !width.is_zero() && width.below(room) {
+        if !width.is_zero() && width.below((used + BOTTOM) / UNITS * size) {
             return Err(refused(GdiplusCase::UnmeasuredPathText));
         }
+        let mut pen = pad + Room::of(width, size, used).shift(set.align) * em / UNITS;
+        for (index, across) in line {
+            let stand = Stand { origin: Point { x, y }, pen: Point { x: pen, y: base }, scale, per };
+            nodes.extend(glyph(&kind.contours(index)?, stand).ok_or(refused(GdiplusCase::UnmeasuredPathText))?);
+            pen = pen + spread.advance(across);
+        }
+        base = base + Real::from_int(i32::from(kind.line));
     }
-    let tall = (bottom + Real::from_int(i32::from(kind.em / 8))) * scale;
-    if !height.is_zero() && height.below(tall) {
+    if !height.is_zero() && height.below(tall / UNITS * size) {
         return Err(refused(GdiplusCase::UnmeasuredPathText));
     }
     Ok(nodes)
@@ -166,8 +180,8 @@ pub fn add_path_string(mut state: State<'_>, (path, text, length, family, style,
     if path.0 == 0 || text.get() == 0 || family.0 == 0 || rect.get() == 0 {
         return Ok(answer(Status::InvalidParameter));
     }
-    let typographic = match bare(state.formats, format)? {
-        Ok(typographic) => typographic,
+    let set = match arranged(state.formats, format)? {
+        Ok(set) => set,
         Err(status) => return Ok(answer(status)),
     };
     let (cells, error) = match use_cells(state.families, family.0)? {
@@ -182,7 +196,7 @@ pub fn add_path_string(mut state: State<'_>, (path, text, length, family, style,
     let (file, face) = regular(state.families, state.files, family.0)?;
     let index = file.faces.iter().position(|one| std::ptr::eq(one, face)).ok_or(refused(GdiplusCase::UnloadedFace))?;
     let kind = Type { file, face, index, em: cells.em, ascent: cells.ascent, line: cells.line };
-    let nodes = laid(&kind, &units, rect, size, typographic)?;
+    let nodes = laid(&kind, &units, rect, size, set)?;
     let found = match held_mut(state.paths, path.0)? {
         Ok(found) => found,
         Err(status) => return Ok(answer(status)),
