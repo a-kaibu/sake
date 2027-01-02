@@ -4159,6 +4159,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "region"
+about = "国と表示言語、GetTempPath2、パッケージ、DEP の方針を調べる関数のゲスト (`guest/region.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "profile"
 about = "初期化ファイルを読むゲスト (`guest/profile.c`)。"
 golden = true
