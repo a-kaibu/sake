@@ -29,6 +29,9 @@ use self::operation::{Operation, Share, Part, Gain};
 mod live;
 mod modulate;
 use self::modulate::Modulate;
+mod plain;
+pub(super) use self::plain::{Plain, Modulated};
+
 mod read;
 
 use self::read::{placed, read};

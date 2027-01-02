@@ -17,11 +17,11 @@ use super::super::{Family, Hwnd};
 use sake_user32_core::marks::Cues;
 
 /// WM_CHANGEUISTATE。
-pub(crate) const WM_CHANGEUISTATE: u32 = 0x0127;
+pub(crate) use sake_user32_core::wm::WM_CHANGEUISTATE;
 /// WM_UPDATEUISTATE。
-pub(crate) const WM_UPDATEUISTATE: u32 = 0x0128;
+pub(crate) use sake_user32_core::wm::WM_UPDATEUISTATE;
 /// WM_QUERYUISTATE。
-pub(crate) const WM_QUERYUISTATE: u32 = 0x0129;
+pub(crate) use sake_user32_core::wm::WM_QUERYUISTATE;
 /// UIS_INITIALIZE (WM_CHANGEUISTATE の wParam の下の語)。
 pub(crate) const UIS_INITIALIZE: u32 = 3;
 /// UISF_HIDEFOCUS | UISF_HIDEACCEL を UIS_SET で立てる wParam。

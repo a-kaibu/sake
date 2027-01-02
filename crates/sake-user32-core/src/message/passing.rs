@@ -7,7 +7,7 @@ use sake_win64::types::{Kind, Lost};
 mod tests;
 
 /// 既定の処理が中身に大きさを書くメッセージ。
-const WM_UAHMEASUREMENUITEM: u32 = 0x0094;
+use crate::wm::WM_UAHMEASUREMENUITEM;
 
 /// LPARAM の指す物。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

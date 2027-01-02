@@ -53,3 +53,9 @@ fn numbers_answer_as_recorded() {
 fn the_sets_answer_as_on_macos() {
     answers_as_recorded("appkit-set");
 }
+
+/// 標準の設定の値と、型ごとの読み方 (kikizake の `mac/objc/appkit-defaults.m` と同じ源)。
+#[test]
+fn user_defaults_answer_as_recorded() {
+    answers_as_recorded("appkit-defaults");
+}

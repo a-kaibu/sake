@@ -124,7 +124,8 @@ pub(super) fn fed(draft: &mut Draft, kind: Kind, rows: &[u8]) -> Result<Vec<u8>,
         let Size { width, height } = draft.size.ok_or_else(mismatched)?;
         let [x, y] = draft.density.absent(Absent::Unset, [0, 0]).map(u16::try_from);
         let (Ok(x), Ok(y)) = (x, y) else { return Err(mismatched()) };
-        let header = Header { width, height, pixels, density: [x, y] };
+        let jfif = (!draft.settings.bare).then_some([x, y]);
+        let header = Header { width, height, pixels, jfif, quality: draft.settings.quality, sampling: draft.settings.sampling };
         draft.writer = Some(Coder::Jpeg(Box::new(Writer::new(&header).ok_or_else(mismatched)?)));
     }
     let Some(Coder::Jpeg(writer)) = &mut draft.writer else { return Err(mismatched()) };

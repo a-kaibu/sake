@@ -87,7 +87,7 @@ pub fn found(objects: &Objects, at: u32) -> Result<Found, Halt> {
             Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => {
                 return Err(Halt::Refused(WindowscodecsCase::ForeignSource.into()));
             }
-            Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) | Object::Encoder(_) | Object::EncodeFrame(_) | Object::Options => return Err(foreign()),
+            Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) | Object::Encoder(_) | Object::EncodeFrame(_) | Object::Options(_) => return Err(foreign()),
         };
     }
 }
@@ -119,7 +119,7 @@ fn route(objects: &Objects, this: u32) -> Result<Route, Halt> {
         Object::GuestDirect(direct) | Object::GuestDirectScaler(direct) => forward(direct.source, true),
         Object::GuestBitmap(lazy) => Route::Fill(lazy.source),
         Object::GuestScaler(_) => Route::Unavailable,
-        Object::Factory | Object::Bitmap(_) | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) | Object::Encoder(_) | Object::EncodeFrame(_) | Object::Options => Route::Own,
+        Object::Factory | Object::Bitmap(_) | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) | Object::Encoder(_) | Object::EncodeFrame(_) | Object::Options(_) => Route::Own,
     })
 }
 

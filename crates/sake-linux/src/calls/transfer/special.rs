@@ -30,6 +30,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Device::Random | Device::Urandom => true,
             // (端末の記述子の読みは、装置の読みより先に扱う)
             Device::Ptmx | Device::Tty | Device::Terminal(_) => return Err(state("端末を装置として読んだ").into()),
+            Device::KernelLog => return Err(state("読むために開けない装置を読んだ").into()),
         };
         let mut left = transfer(u64::MAX);
         let mut done = 0u64;
@@ -67,6 +68,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Device::Null | Device::Zero => Ok(len64(transfer(asked(pieces)))),
             Device::Full => Err(Errno::NoSpace.into()),
             Device::Ptmx | Device::Tty | Device::Terminal(_) => Err(state("端末を装置として書いた").into()),
+            Device::KernelLog => Err(state("書くために開けない装置へ書いた").into()),
             Device::Random | Device::Urandom => {
                 let Gathered { data, whole } = self.gather(pieces)?;
                 if data.is_empty() && !whole { Err(Errno::BadAddress.into()) } else { Ok(len64(data.len())) }
@@ -208,7 +210,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn write_to_device(&mut self, fd: i32, device: Device, pieces: &[Piece]) -> Result<u64, Failure> {
         let written = match device {
             Device::Ptmx | Device::Tty | Device::Terminal(_) => self.terminal_write(fd, pieces)?,
-            Device::Null | Device::Zero | Device::Full | Device::Random | Device::Urandom => self.write_device(device, pieces)?,
+            Device::Null | Device::Zero | Device::Full | Device::Random | Device::Urandom | Device::KernelLog => self.write_device(device, pieces)?,
         };
         if written > 0 {
             self.disk.files.written_through(fd).map_err(failure)?;

@@ -81,7 +81,7 @@ impl<S: Store> Files<S> {
             Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Notifier(_) | Target::Process(_) | Target::Listener(_) | Target::Socket(_) | Target::Inet(_) | Target::Outside(_) | Target::Terminal { .. } => Watchable::Yes,
             Target::Node(id) => match self.tree.node(id)?.body {
                 Body::File | Body::Directory(_) | Body::Device(Device::Null | Device::Zero | Device::Full) | Body::Namespace(_) => Watchable::Never,
-                Body::Link(_) | Body::Magic(_) | Body::Device(Device::Random | Device::Urandom | Device::Ptmx | Device::Tty | Device::Terminal(_)) | Body::Fifo | Body::Socket | Body::Told(_) => Watchable::Unheld,
+                Body::Link(_) | Body::Magic(_) | Body::Device(Device::Random | Device::Urandom | Device::Ptmx | Device::Tty | Device::Terminal(_) | Device::KernelLog) | Body::Fifo | Body::Socket | Body::Told(_) => Watchable::Unheld,
             },
             Target::Route(_) | Target::Watcher(_) | Target::Ring(_) => Watchable::Unheld,
         })

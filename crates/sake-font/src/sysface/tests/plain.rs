@@ -6,7 +6,7 @@ use super::*;
 #[test]
 fn the_fonts_of_windows_turn_their_programs_off_below_9_pixels() {
     let off = |name: &str, ppem: u16| {
-        let file = FontFile::parse(&sake_testkit::machine_font(name).unwrap()).unwrap();
+        let file = FontFile::parse(sake_testkit::machine_font(name).unwrap()).unwrap();
         file.inhibits_instructions(&file.faces[0], ppem).unwrap()
     };
     for name in ["segoeui.ttf", "micross.ttf", "meiryo.ttc"] {
@@ -17,7 +17,7 @@ fn the_fonts_of_windows_turn_their_programs_off_below_9_pixels() {
 
 #[test]
 fn glyphs_without_instructions_are_plain() {
-    let file = FontFile::parse(&sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
+    let file = FontFile::parse(sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
     let face = &file.faces[0];
     assert_eq!(file.is_plain_glyph(face, glyph(&file, 0, ' ')), Some(true));
     assert_eq!(file.is_plain_glyph(face, glyph(&file, 0, 'o')), Some(false));
@@ -29,7 +29,7 @@ proptest! {
     /// Segoe UI のどのグリフも調べられ、命令の無いグリフは命令を実行しても送り幅が比例の値を丸めたまま。
     #[test]
     fn a_plain_glyph_keeps_the_rounded_advance(glyph in 0u16..600, ppem in 9u16..=40) {
-        let file = FontFile::parse(&sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
+        let file = FontFile::parse(sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
         let face = &file.faces[0];
         prop_assert_eq!(file.inhibits_instructions(face, ppem), Some(false));
         if file.is_plain_glyph(face, glyph) == Some(true) {
@@ -49,7 +49,7 @@ proptest! {
     /// ClearType の実行の送り幅は白黒の描画の送り幅で、輪郭は送り幅の始まりから送り幅の近くまでに収まる。
     #[test]
     fn a_cleartype_glyph_keeps_the_instructed_advance(code in 0x21u32..=0x7E, ppem in prop_oneof![Just(11u32), Just(13), Just(16), Just(19)]) {
-        let file = FontFile::parse(&sake_testkit::machine_font("micross.ttf").unwrap()).unwrap();
+        let file = FontFile::parse(sake_testkit::machine_font("micross.ttf").unwrap()).unwrap();
         let face = &file.faces[0];
         let (_, glyph) = *face.cmap.iter().find(|(known, _)| *known == code).unwrap();
         let size = Ppem { wide: ppem, tall: ppem };

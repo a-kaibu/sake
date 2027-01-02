@@ -25,9 +25,9 @@ use super::family::WS_CHILD;
 use super::{Hwnd, Point, Role, family, frame};
 
 /// WM_SHOWWINDOW・WM_NCPAINT・WM_ERASEBKGND。
-const WM_SHOWWINDOW: u32 = 0x0018;
-const WM_NCPAINT: u32 = 0x0085;
-const WM_ERASEBKGND: u32 = 0x0014;
+use sake_user32_core::wm::WM_SHOWWINDOW;
+use sake_user32_core::wm::WM_NCPAINT;
+use sake_user32_core::wm::WM_ERASEBKGND;
 /// 見せる WM_WINDOWPOSCHANGING の旗 (SWP_SHOWWINDOW | SWP_NOSIZE | SWP_NOMOVE)。
 const SWP_SHOW: u32 = 0x0043;
 /// 持ち主を並べ替える WM_WINDOWPOSCHANGING の旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE)。

@@ -384,16 +384,16 @@ pub(crate) fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, kind: Kind, messa
 }
 
 /// WM_SYSKEYDOWN。
-const WM_SYSKEYDOWN: u32 = 0x0104;
+use sake_user32_core::wm::WM_SYSKEYDOWN;
 /// WM_SYSKEYUP。
-const WM_SYSKEYUP: u32 = 0x0105;
+use sake_user32_core::wm::WM_SYSKEYUP;
 /// WM_SYSCHAR。
 const WM_SYSCHAR: u32 = 0x0106;
 /// IDCANCEL。
 const IDCANCEL: u32 = 2;
 
 /// WM_CTLCOLORSTATIC。
-const WM_CTLCOLORSTATIC: u32 = 0x0138;
+use sake_user32_core::wm::WM_CTLCOLORSTATIC;
 
 /// 本文の Static `hwnd` を DC `dc` に、色のブラシ `brush` の上に描く。
 ///

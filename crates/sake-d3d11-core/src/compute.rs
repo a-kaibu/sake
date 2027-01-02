@@ -3,6 +3,7 @@
 use crate::draw::Span;
 use crate::resource::{MISC_INDIRECT, MISC_STRUCTURED, Shape};
 use crate::view::{Dimension, View};
+use sake_raster::shading::element::{Element, Number, Pack};
 use sake_raster::shading::program::Layout;
 
 /// 組の数が、どの向きも 65535 までか。
@@ -72,8 +73,6 @@ impl Destination {
     }
 }
 
-/// DXGI_FORMAT_R32_UINT。
-const R32_UINT: u32 = 0x2A;
 /// DXGI_FORMAT_R32_TYPELESS。
 const R32_TYPELESS: u32 = 0x27;
 /// 生の見え方の旗 (D3D11_BUFFEREX_SRV_FLAG_RAW・D3D11_BUFFER_UAV_FLAG_RAW)。
@@ -91,17 +90,77 @@ pub struct Expected {
 /// 見え方 `view` が計算の段に見せる、資源の中のバイトの範囲。`shape` は見る資源の形。
 ///
 /// # 契約
-/// - 拒む: バッファでないか、宣言の並べ方と違う見え方 (型のある口は R32_UINT、生の口は R32_TYPELESS と生の旗、構造の口は同じ大きさの構造で、旗は追記か数えだけ) なら `None`
+/// - 拒む: バッファでないか、宣言の並べ方と違う見え方 (型のある口は宣言の型の要素の形、生の口は R32_TYPELESS と生の旗、構造の口は同じ大きさの構造で、旗は追記か数えだけ) なら `None`
 /// - 後: 最初の要素と数に要素のバイト数を掛けた範囲 @test(tests::a_window_is_the_viewed_elements) @test(sake::guests d3d11compute::the_default_host_matches_windows)
 #[must_use]
-pub fn window<R: PartialEq>(view: &View<R>, shape: Shape, Expected { layout, structure }: Expected) -> Option<Span> {
-    let unit = match layout {
-        Layout::Typed => (view.format == R32_UINT && view.dimension == Dimension::Elements && view.flags() == 0).then_some(4),
-        Layout::Raw => (view.format == R32_TYPELESS && view.flags() == RAW).then_some(4),
-        Layout::Structured(size) => (view.format == 0 && (view.flags() == 0 || view.counted()) && structure == Some(size)).then_some(size),
-    }?;
+pub fn window<R: PartialEq>(view: &View<R>, shape: Shape, Expected { layout, structure }: Expected) -> Option<(Span, Element)> {
+    let (unit, element) = match layout {
+        Layout::Typed(class) => {
+            let element = element(view.format).filter(|element| element.class() == class)?;
+            (view.dimension == Dimension::Elements && view.flags() == 0).then_some((element.size(), element))?
+        }
+        Layout::Raw => (view.format == R32_TYPELESS && view.flags() == RAW).then_some((4, Element::WORD))?,
+        Layout::Structured(size) => (view.format == 0 && (view.flags() == 0 || view.counted()) && structure == Some(size)).then_some((size, Element::WORD))?,
+    };
     (shape == Shape::Buffer).then_some(())?;
-    elements(view.range.slices, unit)
+    Some((elements(view.range.slices, unit)?, element))
+}
+
+/// 型のあるバッファの見え方の形 `format` (DXGI_FORMAT) の要素。
+///
+/// # 契約
+/// - 拒む: 測っていない形なら `None`
+/// - 後: 形の並べ方と数の読み方 @test(tests::a_form_keeps_its_element_size) @test(sake::guests d3d11bufread::the_default_host_matches_windows)
+#[must_use]
+pub const fn element(format: u32) -> Option<Element> {
+    use Number::{Float, Sint, Snorm, Uint, Unorm};
+    let (pack, number) = match format {
+        2 => (Pack::Longs(4), Float),
+        3 => (Pack::Longs(4), Uint),
+        4 => (Pack::Longs(4), Sint),
+        6 => (Pack::Longs(3), Float),
+        7 => (Pack::Longs(3), Uint),
+        8 => (Pack::Longs(3), Sint),
+        10 => (Pack::Words(4), Float),
+        11 => (Pack::Words(4), Unorm),
+        12 => (Pack::Words(4), Uint),
+        13 => (Pack::Words(4), Snorm),
+        14 => (Pack::Words(4), Sint),
+        16 => (Pack::Longs(2), Float),
+        17 => (Pack::Longs(2), Uint),
+        18 => (Pack::Longs(2), Sint),
+        24 => (Pack::Ten, Unorm),
+        25 => (Pack::Ten, Uint),
+        26 => (Pack::Eleven, Float),
+        28 => (Pack::Bytes(4), Unorm),
+        30 => (Pack::Bytes(4), Uint),
+        31 => (Pack::Bytes(4), Snorm),
+        32 => (Pack::Bytes(4), Sint),
+        34 => (Pack::Words(2), Float),
+        35 => (Pack::Words(2), Unorm),
+        36 => (Pack::Words(2), Uint),
+        37 => (Pack::Words(2), Snorm),
+        38 => (Pack::Words(2), Sint),
+        41 => (Pack::Longs(1), Float),
+        42 => (Pack::Longs(1), Uint),
+        43 => (Pack::Longs(1), Sint),
+        49 => (Pack::Bytes(2), Unorm),
+        50 => (Pack::Bytes(2), Uint),
+        51 => (Pack::Bytes(2), Snorm),
+        52 => (Pack::Bytes(2), Sint),
+        54 => (Pack::Words(1), Float),
+        56 => (Pack::Words(1), Unorm),
+        57 => (Pack::Words(1), Uint),
+        58 => (Pack::Words(1), Snorm),
+        59 => (Pack::Words(1), Sint),
+        61 => (Pack::Bytes(1), Unorm),
+        62 => (Pack::Bytes(1), Uint),
+        63 => (Pack::Bytes(1), Snorm),
+        64 => (Pack::Bytes(1), Sint),
+        87 => (Pack::Bgra, Unorm),
+        _ => return None,
+    };
+    Some(Element { pack, number })
 }
 
 /// `first` 番から `count` 個の、`unit` バイトの要素の範囲。
@@ -119,6 +178,12 @@ mod tests {
     use proptest::prelude::{any, prop_assert_eq, proptest};
 
     proptest! {
+        #[test]
+        fn a_form_keeps_its_element_size(format in 0..120u32) {
+            let size = super::element(format).map(super::Element::size);
+            prop_assert_eq!(size.is_some_and(|size| !(1..=16).contains(&size)), false);
+        }
+
         #[test]
         fn a_count_lands_in_aligned_words_of_plain_buffers(misc in any::<u32>(), size in any::<u32>(), offset in any::<u32>()) {
             let takes = misc & 0x40 == 0 && offset % 4 == 0 && u64::from(offset) + 4 <= u64::from(size);

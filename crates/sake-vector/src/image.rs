@@ -183,5 +183,6 @@ impl Image {
     }
 }
 
+mod coverage;
 #[cfg(test)]
 mod tests;

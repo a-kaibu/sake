@@ -5,6 +5,7 @@ use sake_cpu::segmented::SegReg;
 use sake_x64::Cpu;
 
 use crate::errno::Errno;
+use crate::machine::arch_common;
 use crate::mman::{Failure, ProcessMemory};
 
 /// ARCH_SET_GS。
@@ -15,10 +16,6 @@ const SET_FS: u32 = 0x1002;
 const GET_FS: u32 = 0x1003;
 /// ARCH_GET_GS。
 const GET_GS: u32 = 0x1004;
-/// ARCH_GET_CPUID。
-const GET_CPUID: u32 = 0x1011;
-/// ARCH_SET_CPUID。
-const SET_CPUID: u32 = 0x1012;
 /// 利用者の番地の終わり (TASK_SIZE_MAX)。
 const TASK_END: u64 = 0x7FFF_FFFF_F000;
 
@@ -49,9 +46,7 @@ pub(super) fn prctl<R: Region>(cpu: &mut Cpu, memory: &mut ProcessMemory<'_, R>,
         }
         GET_FS => cpu.fs_base,
         GET_GS => cpu.gs_base,
-        GET_CPUID => return Ok(1),
-        SET_CPUID => return Err(Errno::NoDevice.into()),
-        _ => return Err(Errno::Invalid.into()),
+        _ => return arch_common::prctl(code),
     };
     let bytes = held.to_le_bytes();
     if memory.copy_out(at, &bytes)? < bytes.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }

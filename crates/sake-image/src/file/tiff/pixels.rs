@@ -1,8 +1,10 @@
 //! ページの画素。
 
+use sake_num::Endian;
+
 use sake_num::{Absent, OrAbsent as _};
 
-use super::ifd::{Order, Page};
+use super::ifd::Page;
 use super::packed::Compression;
 use super::pieces::{Arrangement, Coding, Shape, lines};
 use super::widen::widened;
@@ -115,7 +117,7 @@ fn layout(page: &Page) -> Result<Layout, Unread> {
         _ => return Err(Unread::Unmeasured),
     };
     // 16 ビットの値の大きい桁からの並びは測っていない。
-    if bits == 16 && page.order == Order::Big {
+    if bits == 16 && page.order == Endian::Big {
         return Err(Unread::Unmeasured);
     }
     let widened = (bits == 2).then_some(if format == Format::Gray4 { 5 } else { 1 });

@@ -47,7 +47,7 @@ pub static APIS: [Api; 2] = [
 ];
 
 /// WM_NCCALCSIZE。
-const WM_NCCALCSIZE: u32 = 0x0083;
+use sake_user32_core::wm::WM_NCCALCSIZE;
 /// 枠を変える SetWindowPos の旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED)。
 pub(crate) const SWP_FRAME: u32 = 0x0037;
 /// SWP_NOZORDER。

@@ -198,11 +198,6 @@ impl Brush<'_> {
     #[flux_rs::spec(fn(&Self, &mut Target, [Point<i32>; _], &Slopes))]
     fn fill(&self, target: &mut Target<'_>, corners: [Point<i32>; 3], surface: &Slopes) {
         let Some(cover) = Cover::new(corners) else { return };
-        let [columns, rows] = self.window.clone();
-        for row in cover.rows(rows) {
-            for column in cover.span(row, columns.clone()) {
-                self.dot(target, [column, row], &surface.spot([column, row], self.base));
-            }
-        }
+        self.cover(target, &cover, surface);
     }
 }
