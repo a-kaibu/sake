@@ -74,12 +74,20 @@ pub fn is_composition_enabled(mut view: Framed<'_>, (enabled,): (Va,)) -> Result
 /// - 拒む: 置いた描き方が「窓の様式に従う」と「描かない」の他、見出しの無い太い枠の窓
 /// - 後: 描かないと置いていなければ、見出しがあるとき @test(the_frame_follows_the_style)
 fn rendered(composition: &Composition, hwnd: Hwnd, window: &Window) -> Result<bool, Halt> {
-    match composition.attribute(hwnd, NC_POLICY) {
-        None | Some(POLICY_STYLE) if window.style & WS_CAPTION == WS_CAPTION => Ok(true),
-        None | Some(POLICY_STYLE) if window.style & WS_THICKFRAME != 0 => Err(refused(DwmapiCase::UnmeasuredFrame)),
-        None | Some(POLICY_STYLE | POLICY_DISABLED) => Ok(false),
-        Some(_) => Err(refused(DwmapiCase::UnmeasuredPolicy)),
+    let policy = composition.attribute(hwnd, NC_POLICY).absent(Absent::Omitted, POLICY_STYLE);
+    if policy == POLICY_DISABLED {
+        return Ok(false);
     }
+    if policy != POLICY_STYLE {
+        return Err(refused(DwmapiCase::UnmeasuredPolicy));
+    }
+    if window.style & WS_CAPTION == WS_CAPTION {
+        return Ok(true);
+    }
+    if window.style & WS_THICKFRAME != 0 {
+        return Err(refused(DwmapiCase::UnmeasuredFrame));
+    }
+    Ok(false)
 }
 
 /// 見出しのボタンの並ぶ所 (ウィンドウの左上が原点)。
