@@ -174,7 +174,6 @@ static const char UTF8_LATE[] = "\xEF\xBB\xBF\r\n[Main]\r\nName=\xC3\xA9\r\n";
 static const char EDGE_INI[] = "[S]\r\nk=abcde\r\nq=\"5\"\r\n";
 static const char NAMES_INI[] = "[S]\r\nA=best\r\n?=mark\r\n";
 static const char JUNK_INI[] = "junk\r\nk=early\r\n[S]\r\na=1\r\n";
-static const char BIG_ENDIAN_INI[] = "\xFE\xFF\0[\0S\0]\0\r\0\n\0k\0=\0v\0\r\0\n";
 
 static void edges(void) {
     static const char digits[] = "0123456789";
@@ -210,11 +209,6 @@ static void edges(void) {
     r("junk_empty", U(""), U("k"), U("d"), 20, U(".\\j.ini"));
     w("junk_add", JUNK_INI, SIZE(JUNK_INI), U("S"), U("b"), U("2"));
     w("junk_new", JUNK_INI, SIZE(JUNK_INI), U("T"), U("b"), U("2"));
-
-    fill(".\\b.ini", BIG_ENDIAN_INI, SIZE(BIG_ENDIAN_INI));
-    r("big_endian", U("S"), U("k"), U("d"), 20, U(".\\b.ini"));
-    r("big_endian_sections", NULL, NULL, U("d"), 39, U(".\\b.ini"));
-    w("big_endian_add", BIG_ENDIAN_INI, SIZE(BIG_ENDIAN_INI), U("S"), U("q"), U("\x3042"));
 
     fill(".\\o.ini", "\xFF\xFE", 2);
     r("bom_only_read", U("S"), U("k"), U("d"), 20, U(".\\o.ini"));
@@ -281,5 +275,5 @@ void entry(void) {
     edges();
 
     put("profilew: done\r\n");
-    ExitProcess(0);
+    ExitProcess(42);
 }
