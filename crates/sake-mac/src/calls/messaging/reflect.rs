@@ -142,7 +142,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if at == 0 {
             return Err(Stop::Errno(crate::calls::NO_MEMORY));
         }
-        messaging.handles.at.insert((method.0, method.1.to_vec()), at);
+        messaging.handles.at.insert((method.0, method.1.clone()), at);
         messaging.handles.method.insert(at, method);
         Ok(at)
     }
