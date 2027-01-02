@@ -4,6 +4,7 @@ use sake_num::low_word;
 
 use super::{Command, Member, state};
 use crate::errno::Errno;
+use crate::pidns;
 use crate::userns::View;
 use crate::ipc::sem::queues::{Actor, Queues, Waiting};
 use crate::ipc::sem::{LARGEST, MOST_IN_SET, MOST_OPERATIONS, MOST_SEMAPHORES, MOST_SETS, Semaphore, Tried};
@@ -49,13 +50,13 @@ impl Queues {
     /// # 契約
     /// - 拒む: 無い組と番号は EINVAL、読めなければ EACCES
     /// - 後: 値、最後のプロセス、増えるのを待つ数か 0 を待つ数 @test(sake-linux-core ipc::sem::control::tests::waiters_are_counted_where_they_block)
-    pub fn one(&self, Member { set: id, number }: Member, command: Command, caller: Caller) -> Result<u32, Errno> {
+    pub fn one(&self, Member { set: id, number }: Member, command: Command, caller: Caller, pids: pidns::View<'_>) -> Result<u32, Errno> {
         let entry = self.table.get(id)?;
         entry.permission.check(caller, Want::Read)?;
         let semaphore = entry.object.semaphores.get(sake_num::host_len(number)).ok_or(Errno::Invalid)?;
         Ok(match command {
             Command::Value => semaphore.value.into(),
-            Command::Process => semaphore.process,
+            Command::Process => pids.shown(semaphore.process).number(),
             Command::Waiting => self.blocked(id, number, false),
             Command::WaitingZero => self.blocked(id, number, true),
             Command::Remove | Command::Set(_) | Command::Stat(_) | Command::ByPlace(_) | Command::AnyByPlace(_) | Command::Limits | Command::Usage | Command::Values | Command::Assign | Command::AssignAll => return Err(Errno::Invalid),

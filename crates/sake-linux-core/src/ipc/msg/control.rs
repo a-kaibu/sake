@@ -5,6 +5,7 @@ use sake_num::low_word;
 use super::queues::Queues;
 use super::{CAPACITY, LARGEST, MOST_QUEUES, Queue};
 use crate::errno::Errno;
+use crate::pidns;
 use crate::userns::View;
 use crate::ipc::record::{put, take};
 use crate::ipc::{Caller, Entry, Layout, Ownership, Want};
@@ -125,8 +126,9 @@ pub fn settings(layout: Layout, record: &[u8]) -> Result<Settings, Errno> {
 /// # 契約
 /// - 後: 長さは [`size`]。古い並びに入らない番号は 65534、長さと数は 65535 @test(sake-linux-core ipc::msg::control::tests::settings_round_trip_through_every_layout)
 #[must_use]
-pub fn state(layout: Layout, entry: &Entry<Queue>, reader: View) -> Vec<u8> {
+pub fn state(layout: Layout, entry: &Entry<Queue>, reader: View, pids: pidns::View<'_>) -> Vec<u8> {
     let Entry { permission, object: queue } = entry;
+    let (sender, receiver) = (pids.shown(queue.sent.process).number(), pids.shown(queue.received.process).number());
     let (bytes, count, capacity) = (queue.bytes(), sake_num::len64(queue.count()), queue.capacity);
     let mut record = vec![0; size(layout)];
     let to = record.as_mut_slice();
@@ -136,7 +138,7 @@ pub fn state(layout: Layout, entry: &Entry<Queue>, reader: View) -> Vec<u8> {
             for (at, value) in [(24, queue.sent.time), (28, queue.received.time), (32, queue.changed)] {
                 put(to, at, &low_word(value).to_le_bytes());
             }
-            for (at, value) in [(44, bytes), (46, count), (48, capacity), (50, queue.sent.process.into()), (52, queue.received.process.into())] {
+            for (at, value) in [(44, bytes), (46, count), (48, capacity), (50, sender.into()), (52, receiver.into())] {
                 put(to, at, &short(value).to_le_bytes());
             }
         }
@@ -152,7 +154,7 @@ pub fn state(layout: Layout, entry: &Entry<Queue>, reader: View) -> Vec<u8> {
                     put(to, at, &value.to_le_bytes());
                 }
             }
-            for (at, value) in processes.into_iter().zip([queue.sent.process, queue.received.process]) {
+            for (at, value) in processes.into_iter().zip([sender, receiver]) {
                 put(to, at, &value.to_le_bytes());
             }
         }
@@ -166,7 +168,7 @@ impl Queues {
     /// # 契約
     /// - 拒む: 無ければ EINVAL、`AnyByPlace` の他は読めなければ EACCES
     /// - 後: `Stat` は 0、場所で引けば番号と、構造体 @test(sake-linux-core ipc::msg::control::tests::commands_follow_the_way)
-    pub fn described(&self, id: u32, command: Command, caller: Caller, reader: View) -> Result<(u32, Vec<u8>), Errno> {
+    pub fn described(&self, id: u32, command: Command, caller: Caller, reader: View, pids: pidns::View<'_>) -> Result<(u32, Vec<u8>), Errno> {
         let (answer, entry, layout) = match command {
             Command::Stat(layout) => (0, self.table.get(id)?, layout),
             Command::ByPlace(layout) | Command::AnyByPlace(layout) => {
@@ -178,7 +180,7 @@ impl Queues {
         if !matches!(command, Command::AnyByPlace(_)) {
             entry.permission.check(caller, Want::Read)?;
         }
-        Ok((answer, state(layout, entry, reader)))
+        Ok((answer, state(layout, entry, reader, pids)))
     }
 
     /// `IPC_SET`。
