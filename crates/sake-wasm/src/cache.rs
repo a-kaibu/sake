@@ -60,7 +60,7 @@ impl<A: Copy, P: Copy, M, T: Placed<A>> Entry<A, P, M, T> {
     /// # 契約
     /// - 後: 中身の占めるバイトと、置いたときの頁と世代 @test(a_write_through_an_alias_rewrites_the_running_block)
     pub(crate) fn running(&self) -> Running<A, P> {
-        Running { span: self.content.spans(), watch: self.watch }
+        Running { span: self.content.spans(), watch: self.watch.clone() }
     }
 
     /// 入口から呼ぶ印を付け、初めての呼び出しなら `true`。
@@ -74,7 +74,7 @@ impl<A: Copy, P: Copy, M, T: Placed<A>> Entry<A, P, M, T> {
 }
 
 /// `spans` の命令が占める頁と、今の世代 (同じ頁は一度)。一つの範囲が三頁以上に掛かれば `None`。
-fn pages_of<A: Address, P: PageOf<A>, B: Backing<A, P>>(bus: &B, spans: Spans<A>) -> Option<Vec<(P, Generation)>> {
+fn pages_of<A: Address, P: PageOf<A>, B: Backing<A, P>>(bus: &B, spans: &Spans<A>) -> Option<Vec<(P, Generation)>> {
     let mut pages: Vec<(P, Generation)> = Vec::new();
     for span in spans.iter() {
         let first = P::holding(span.start);
@@ -94,7 +94,7 @@ fn pages_of<A: Address, P: PageOf<A>, B: Backing<A, P>>(bus: &B, spans: Spans<A>
 /// `spans` の命令が占める頁をコードの頁にし (速い経路で書かせない: 以後の書き込みは全て遅い経路を通り、世代を進める。保護は
 /// 世代を変えない)、置くブロックの命令とする。
 pub(crate) fn guarded<A: Address, P: PageOf<A>, B: Backing<A, P>>(bus: &mut B, spans: Spans<A>) -> Option<Running<A, P>> {
-    let pages = pages_of(bus, spans)?;
+    let pages = pages_of(bus, &spans)?;
     let protected = pages.iter().all(|(page, _)| bus.protect_code(*page));
     let watch = Watch::new(&pages).filter(|_| protected)?;
     Some(Running { span: spans, watch })

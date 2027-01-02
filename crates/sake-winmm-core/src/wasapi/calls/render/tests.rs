@@ -4,6 +4,7 @@ use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{ComObject, DataLength, Flags};
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Operation, Step};
 
 use super::super::tests::view;
@@ -27,7 +28,7 @@ proptest! {
         audio.things.insert(RENDERER, Thing::Render(CLIENT));
         audio.streams.insert(CLIENT, Stream::new(Layout::mixed(Sample::Float), Area { frames: 8, base: BASE }));
         let mut memory = (OUT..OUT + 4).chain(BASE..BASE + 64).map(|at| (at, 0u8)).collect::<BTreeMap<_, _>>();
-        let lent = GetBuffer::start(view(&mut memory, &mut audio), (ComObject(RENDERER), DataLength(wanted), Va::new(OUT))).expect("renderer");
+        let lent = GetBuffer::start(view(&mut memory, &mut audio), (ComObject(RENDERER), DataLength(wanted), WordOut::narrow(Va::new(OUT)))).expect("renderer");
         let fits = wanted <= 8;
         let answered = matches!(lent, Step::Done(answer) if (answer.value == S_OK) == fits);
         prop_assert!(answered);
