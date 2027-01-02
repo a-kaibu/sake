@@ -95,7 +95,7 @@ static void paint(const char *name, SURFACE *surface, DWORD color) {
 
 /* Flip の旗を一つずつ渡し、答えと、回った後の先頭の面の画素を書く。 */
 static void flip_flags(SURFACE *front) {
-    static const DWORD FLAGS[] = {0x10u, 0x20u, 0x21u, 0x28u, 0x40u, 0x80u, 0x100u, 0x01000000u, 0x02000000u, 0x03000000u, 0x04000000u, 0x05000000u, 0x08000000u, 0x80000000u};
+    static const DWORD FLAGS[] = {0x10u, 0x20u, 0x21u, 0x28u, 0x40u, 0x80u, 0x100u, 0x01000000u, 0x02000000u, 0x03000000u, 0x04000000u, 0x05000000u, 0x06000000u, 0x07000000u, 0x08000000u, 0x80000000u};
     DWORD i;
     for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
         put("flags=");
@@ -230,6 +230,7 @@ void entry(void) {
         /* 裏の面での Flip は失敗する。 */
         if (back1 != NULL) {
             line("flip.back", (DWORD)back1->vtbl->flip(back1, NULL, 0));
+            line("flip.back.unknown", (DWORD)back1->vtbl->flip(back1, NULL, 0x40u));
             line("release.back", (DWORD)back1->vtbl->release(back1));
             /* 列挙で増えた参照をもう一度解放する。 */
             line("release.back2", (DWORD)back1->vtbl->release(back1));
@@ -292,6 +293,7 @@ void entry(void) {
     line("plain.create", (DWORD)dd->vtbl->create_surface(dd, &d, &plain, NULL));
     if (plain != NULL) {
         line("plain.flip", (DWORD)plain->vtbl->flip(plain, NULL, 0));
+        line("plain.flip.unknown", (DWORD)plain->vtbl->flip(plain, NULL, 0x40u));
         line("plain.release", (DWORD)plain->vtbl->release(plain));
     }
 
