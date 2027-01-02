@@ -5,6 +5,7 @@
 //! クラス) になる。
 
 use crate::libsystem::PAGE;
+mod added;
 mod branches;
 mod collections;
 mod defaults;
@@ -15,6 +16,7 @@ mod pool;
 mod sets;
 mod values;
 
+pub use added::Added;
 pub use collections::{Collection, Releasing};
 pub use defaults::Preference;
 pub use editing::Editing;
@@ -144,8 +146,8 @@ pub struct Framework {
     /// 取り込める名前と、番地。
     pub symbols: Vec<(&'static [u8], u64)>,
     /// 登録するクラス (`NSString`、定数の文字列のクラス、`NSProcessInfo`、`NSBundle`、`NSAutoreleasePool`、`NSDictionary`、
-    /// `NSAttributedString`、`NSArray`、`NSMutableArray`、`NSMutableDictionary`、`NSNumber`、`NSSet`、`NSMutableSet`、`NSUserDefaults`、`NSMutableString`)。
-    pub classes: [Definition; 15],
+    /// `NSAttributedString`、`NSArray`、`NSMutableArray`、`NSMutableDictionary`、`NSNumber`、`NSSet`、`NSMutableSet`、`NSUserDefaults`、`NSMutableString`、`NSIndexSet`、`NSLock`、`NSConditionLock`、`NSData`、`NSError`)。
+    pub classes: [Definition; 20],
 }
 
 impl Framework {
@@ -282,7 +284,13 @@ pub fn framework(base: u64, object: Root, runtime: Functions) -> Framework {
     ];
     symbols.extend(geometry::functions(&mut code));
     symbols.push((b"_NSStringFromSelector", code.ask(Call::Reflect(Reflect::SelectorString))));
-    Framework { code: code.bytes, data, symbols, classes: [string, constant, process, bundle, pool, dictionary, attributed, array, mutable_array, mutable_dictionary, numbers, set, mutable_set, defaults, mutable_string] }
+    let added = added::classes(&mut code, &added::Place { at: place(END), object: object.0, meta: place(STRING_META), cache: place(CACHE) });
+    data.extend(added.data);
+    symbols.extend(added.symbols);
+    let [indexes, lock, condition_lock, bytes, error] = added.classes;
+    let string = Definition { methods: string.methods.iter().cloned().chain(added.text).collect(), ..string };
+    let classes = [string, constant, process, bundle, pool, dictionary, attributed, array, mutable_array, mutable_dictionary, numbers, set, mutable_set, defaults, mutable_string, indexes, lock, condition_lock, bytes, error];
+    Framework { code: code.bytes, data, symbols, classes }
 }
 
 #[cfg(test)]
