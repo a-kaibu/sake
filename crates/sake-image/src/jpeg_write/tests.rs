@@ -1,0 +1,87 @@
+use proptest::prelude::*;
+
+use super::dct::transform;
+use super::*;
+
+/// 測ったプログラム (wicjpga) の画素: 0 は 0x80、1 は位置の式、2 は線形合同法の乱数。
+fn pixels(pattern: u32, stride: u32, height: u32) -> Vec<u8> {
+    let mut seed = 1_u32;
+    let mut out = Vec::new();
+    for y in 0..height {
+        for x in 0..stride {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
+            out.push(match pattern {
+                0 => 0x80,
+                1 => x.wrapping_mul(7).wrapping_add(y.wrapping_mul(13)).to_le_bytes()[0],
+                _ => seed.to_le_bytes()[2],
+            });
+        }
+    }
+    out
+}
+
+/// 画素の並び・幅・高さ・画素の決まりと、Windows の書いたファイルの長さと CRC-32。
+const MEASURED: &[(Pixels, u32, u32, u32, usize, u32)] = &[
+    (Pixels::Bgr, 8, 8, 0, 629, 0x8111_7b93),
+    (Pixels::Bgr, 16, 16, 0, 629, 0x8096_53fa),
+    (Pixels::Gray, 8, 8, 0, 331, 0x09fe_57b2),
+    (Pixels::Bgr, 8, 8, 1, 643, 0xf4b4_e6b1),
+    (Pixels::Bgr, 16, 16, 1, 791, 0x688e_f520),
+    (Pixels::Gray, 8, 8, 1, 343, 0x8e77_6572),
+    (Pixels::Bgr, 8, 8, 2, 718, 0x5402_9868),
+    (Pixels::Bgr, 16, 16, 2, 855, 0x0810_0de6),
+    (Pixels::Gray, 8, 8, 2, 380, 0x1b83_3aa8),
+    (Pixels::Bgr, 1, 1, 2, 632, 0x9ed6_1cea),
+    (Pixels::Bgr, 17, 9, 2, 845, 0x6f36_4514),
+    (Pixels::Bgr, 64, 40, 2, 3030, 0x6892_6eab),
+    (Pixels::Gray, 17, 9, 2, 483, 0x5cd5_2d5f),
+];
+
+#[test]
+fn windows_files_are_reproduced() {
+    let mut wrong = Vec::new();
+    for (index, &(kind, width, height, pattern, length, crc)) in MEASURED.iter().enumerate() {
+        let rows = pixels(pattern, width.saturating_mul(kind.bytes()), height);
+        let made = file(&Header { width, height, pixels: kind }, &rows).expect("書き出せる絵");
+        if (made.len(), zlib_rs::crc32::crc32(0, &made)) != (length, crc) {
+            wrong.push((index, made.len()));
+        }
+    }
+    assert_eq!(wrong, Vec::new());
+}
+
+proptest! {
+    /// 整数の DCT は、実数の DCT の 8 倍と丸めの分しか違わない。
+    #[test]
+    fn the_transform_follows_the_definition(samples in prop::collection::vec(any::<u8>(), 64)) {
+        let mut block = [0; 64];
+        block.copy_from_slice(&samples);
+        let made = transform(&block);
+        let basis = |at: u32, frequency: u32| {
+            let scale = if frequency == 0 { core::f64::consts::FRAC_1_SQRT_2 } else { 1.0 };
+            scale * libm::cos(f64::from(at.saturating_mul(2).saturating_add(1)) * f64::from(frequency) * core::f64::consts::PI / 16.0) / 2.0
+        };
+        for v in 0..8_u32 {
+            for u in 0..8_u32 {
+                let mut sum = 0.0;
+                for (place, &sample) in (0_u32..).zip(&block) {
+                    sum += (f64::from(sample) - 128.0) * basis(place % 8, u) * basis(place / 8, v);
+                }
+                let got = made.get(usize::try_from(v.saturating_mul(8).saturating_add(u)).expect("番号")).copied().expect("係数");
+                prop_assert!((f64::from(got) - sum * 8.0).abs() < 2.0, "{got} {sum}");
+            }
+        }
+    }
+
+    /// 別の解読器で読めて、大きさと成分の数が合い、なめらかな絵は元の画素に近い。
+    #[test]
+    fn another_decoder_reads_the_picture_back(width in 1_u32..40, height in 1_u32..40, color: bool, base in 0_u8..200) {
+        let kind = if color { Pixels::Bgr } else { Pixels::Gray };
+        let count = usize::try_from(width.saturating_mul(height).saturating_mul(kind.bytes())).expect("長さ");
+        let rows = vec![base; count];
+        let made = file(&Header { width, height, pixels: kind }, &rows).expect("書き出せる絵");
+        let mut decoder = zune_jpeg::JpegDecoder::new(zune_jpeg::zune_core::bytestream::ZCursor::new(&made));
+        let decoded = decoder.decode().expect("読める");
+        prop_assert!(decoded.iter().all(|&value| value.abs_diff(base) <= 2));
+    }
+}
