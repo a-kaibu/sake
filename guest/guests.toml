@@ -1605,6 +1605,11 @@ golden = true
 translated = "Japanese"
 
 [[guest]]
+name = "x87extended"
+about = "64 ビットの精度の x87 の足し算・引き算・掛け算の丸めの端と指数の両端のゲスト (`guest/x87extended.c`)。"
+golden = true
+
+[[guest]]
 name = "crt"
 about = "C のランタイムの縦断シナリオのゲスト (`guest/crt.c`)。"
 golden = true
@@ -19935,6 +19940,21 @@ codepage = 1252
 [[guest]]
 name = "x64eventsrc"
 about = "guest/eventsrc.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
+name = "etwprov"
+about = "ETW の提供者の advapi32 の関数のゲスト (`guest/etwprov.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64etwprov"
+about = "guest/etwprov.c の x64 版。"
 golden = true
 exit = 42
 codepage = 1252

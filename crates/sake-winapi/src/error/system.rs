@@ -165,6 +165,8 @@ impl WinError {
     pub const NOT_CONNECTED: WinError = WinError(2250);
     /// STATUS_INTEGER_DIVIDE_BY_ZERO を写した答え (番号のまま。guest/ntio.golden・guest/enumres.golden の dividing-proc)。
     pub const INTEGER_DIVIDE: WinError = WinError(0xC000_0094);
+    /// ERROR_FILE_CORRUPT。
+    pub const FILE_CORRUPT: WinError = WinError(1392);
     /// ERROR_CRC (ReportEvent が知らない種類に返す)。
     pub const CRC: WinError = WinError(23);
     /// RPC_S_INVALID_BOUND。
