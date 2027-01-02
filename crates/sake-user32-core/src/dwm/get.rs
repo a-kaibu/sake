@@ -12,11 +12,10 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt, refuse_fault};
 use sake_winapi::word::TRUE;
 
-use super::{CLOAK, Composition, DwmapiCase, E_HANDLE, E_INVALIDARG, Framed, NC_POLICY, S_OK, TOO_SMALL, Target, VALUE_SIZE, once, refused, target};
+use super::{Composition, DwmapiCase, E_HANDLE, E_INVALIDARG, Framed, NC_POLICY, S_OK, TOO_SMALL, Target, VALUE_SIZE, once, refused, target};
 use crate::styles::{WS_CAPTION, WS_MAXIMIZE, WS_MAXIMIZEBOX, WS_MINIMIZE, WS_MINIMIZEBOX, WS_SYSMENU, WS_THICKFRAME};
-use crate::window::{Family, Window};
+use crate::window::Window;
 use crate::winframe::WS_EX_TOOLWINDOW;
-use crate::windows::Windows;
 
 /// DWMWA_NCRENDERING_ENABLED。
 const NC_ENABLED: u32 = 1;
@@ -129,33 +128,6 @@ fn frame_bounds(window: &Window) -> Result<Rect<i32>, Halt> {
     Ok(Rect { left: left.saturating_add(inset), top, right: right.saturating_sub(inset), bottom: bottom.saturating_sub(inset) })
 }
 
-/// 隠す指定の値。子は先祖の指定を受け継ぐ。
-///
-/// # 契約
-/// - 拒む: 隠した持ち主を持つ窓
-/// - 後: 自分の指定は 1、先祖の指定は 4 を足す @test(a_cloak_is_inherited)
-fn cloak(composition: &Composition, windows: &Windows, hwnd: Hwnd) -> Result<u32, Halt> {
-    let cloaked = |at: Hwnd| composition.attribute(at, CLOAK).is_some_and(|value| value != 0);
-    let mut value = if cloaked(hwnd) { CLOAKED_APP } else { 0 };
-    let mut next = hwnd;
-    while let Some(window) = windows.get(&next) {
-        next = match window.family {
-            Family::Child { parent, .. } => parent,
-            Family::Top => break,
-            Family::Owned { owner, .. } => {
-                if cloaked(owner) {
-                    return Err(refused(DwmapiCase::UnmeasuredFrame));
-                }
-                break;
-            }
-        };
-        if cloaked(next) {
-            value = value | CLOAKED_APP | CLOAKED_INHERITED;
-        }
-    }
-    Ok(value)
-}
-
 /// `DwmGetWindowAttribute(ウィンドウ, 番号, 受け取り先, 大きさ)`。
 ///
 /// # 契約
@@ -197,8 +169,10 @@ pub fn get_window_attribute(mut view: Framed<'_>, (hwnd, attribute, value, size)
         return if kind == Target::Child || size.0 != VALUE_SIZE { Ok(Answer::new(E_INVALIDARG)) } else { write(&mut view.guest, value, &[1]) };
     }
     if attribute == CLOAKED {
-        let cloaked = cloak(view.composition, view.windows, hwnd)?;
-        return write(&mut view.guest, value, &[cloaked]);
+        // 持ち主に隠された持ち物は自分の指定と同じ値で、子は受け継いだ値も足す (guest/cloak.golden)。
+        let own = if view.windows.veiled(hwnd) { CLOAKED_APP } else { 0 };
+        let inherited = if own != 0 && kind == Target::Child { CLOAKED_INHERITED } else { 0 };
+        return write(&mut view.guest, value, &[own | inherited]);
     }
     let Some(window) = view.windows.get(&hwnd).filter(|_| kind == Target::TopLevel) else { return Ok(NO_WINDOW) };
     if matches!(attribute, BUTTONS | FRAME_BOUNDS) {

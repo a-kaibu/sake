@@ -4,7 +4,7 @@ use proptest::prelude::*;
 use sake_gdi32_core::surface::{Area, Region};
 use sake_gdi32_core::windowed::{Pane, Reach, WindowSurfaces};
 use sake_geom::{Point, Rect, Size};
-use sake_host::screen::Screen;
+use sake_host::screen::{Screen, Viewer};
 use sake_text::Wide;
 use sake_winapi::args::Hwnd;
 
@@ -241,6 +241,31 @@ proptest! {
         prop_assert!(!windows.covers(named(0), at));
         windows.set_clear(named(0), false);
         prop_assert_eq!(windows.covers(named(0), at), (100..150).contains(&x) && (100..140).contains(&y));
+    }
+}
+
+proptest! {
+    /// 隠した最上位のウィンドウは、子と持ち物も当たらず隠れ、戻すと当たる。
+    #[test]
+    fn a_cloaked_window_veils_its_children_and_owned(cloaked in 0..3u32, x in 0..50i32, y in 0..40i32) {
+        let (mut windows, mut surfaces) = (Windows::default(), WindowSurfaces::new(Screen::default()));
+        let area = || rect(100, 100, 50, 40);
+        windows.open(&mut surfaces, named(0), window(area(), true, Family::Top, Vec::new()));
+        windows.open(&mut surfaces, named(1), window(area(), true, Family::Child { parent: named(0), id: 0 }, Vec::new()));
+        windows.open(&mut surfaces, named(2), window(area(), true, Family::Owned { owner: named(0) }, Vec::new()));
+        windows.set_cloaked(named(cloaked), true);
+        let at = Point { x: x.saturating_add(100), y: y.saturating_add(100) };
+        for each in 0..3 {
+            let veiled = cloaked == 0 || cloaked == each;
+            prop_assert_eq!(windows.veiled(named(each)), veiled);
+            prop_assert_eq!(windows.covers(named(each), at), !veiled);
+        }
+        let mut outputs = Vec::new();
+        windows.show_veils(&mut surfaces, &mut Viewer { now: kome::Instant::ZERO, outputs: &mut outputs });
+        prop_assert_eq!(surfaces.veil(named(0), windows.veiled(named(0))), false);
+        prop_assert_eq!(surfaces.veil(named(2), windows.veiled(named(2))), false);
+        windows.set_cloaked(named(cloaked), false);
+        prop_assert!((0..3).all(|each| windows.covers(named(each), at)));
     }
 }
 
