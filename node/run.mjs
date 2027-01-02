@@ -50,87 +50,99 @@ const image = fs.readFileSync(exe);
 const named = chosen(rest, PROGRAM_VALUED, PROGRAM_FLAGS);
 if (named.has("--compat") && rest.includes("--speakers")) refuse("--compat と --speakers は一緒に使えない (互換設定が音の装置を決める)");
 const program = command === -1 && !rest.includes("--open") ? given(exe, named, guestWords) : undefined;
+// 終了コードは process.exitCode に置き、module の終わりまで進んで終える。process.exit で終わると、Node 24 は裏の仕事の
+// thread を isolate を片付けずに待つので、Sparkplug の翻訳が GC を待っていると終わらない (参照実行器だけの run も数千回に
+// 一度止まった)。
+function execute() {
+  const commandOptions = { translate, eager: rest.includes("--eager"), stepLimit };
+  // 繰り返せる選択肢 `name` の値。
+  const values = (name) => rest.flatMap((word, at) => (word === name ? [rest[at + 1]] : []));
+  if (words[command] === "--linux") {
+    commandOptions.input = fs.readFileSync(0);
+    commandOptions.environment = values("--env");
+  }
+  const [cache] = values("--cache");
+  const build = cache === undefined ? undefined : createHash("sha256").update(fs.readFileSync(wasm)).digest();
+  const mounts = values("--mount").map(parseMount);
+  // --cache のファイルがあれば、その翻訳を持たせて `call` を呼び、今の翻訳を書き戻す。
+  const cached = (call) => {
+    const translations = cache === undefined ? undefined : { build, saved: fs.existsSync(cache) ? fs.readFileSync(cache) : undefined };
+    const result = call(translations);
+    if (result.translations?.length) fs.writeFileSync(cache, result.translations);
+    return result;
+  };
+  const start = () => {
+    if (rest.includes("--open")) return sake.resume(image, { translate });
+    if (command === -1) return cached((translations) => sake.run(image, { translate, baseline, speakers, codepage, stepLimit, bench, given: program, translations }));
+    if (words[command] === "--mac") return sake.runMac(image, [exe, ...guestWords], commandOptions);
+    return cached((translations) => sake.runLinux(image, [exe, ...guestWords], { ...commandOptions, mounts: entries(mounts), translations }));
+  };
+  if (rest.includes("--first")) {
+    const at = rest.indexOf("--first");
+    sake.run(fs.readFileSync(rest[at + 1]), { translate, speakers, codepage, stepLimit: BigInt(rest[at + 2]) });
+  }
+  let result = start();
+  for (let more = 1; more < repeat; more += 1) result = start();
+  return result;
+}
+
+// 実行の結果を書き、終了コードを返す。
+function report(result) {
+  if (process.env.SAKE_METRICS) {
+    const milliseconds = (nanos) => Number(nanos) / 1e6;
+    const metrics = {
+      translate,
+      end: result.report.end,
+      steps: Number(result.report.steps),
+      time_ns: Number(result.report.time ?? 0),
+      load_ms: milliseconds(result.loadNanos),
+      run_ms: milliseconds(result.runNanos),
+      instantiate_ms: milliseconds(result.instantiateNanos),
+      block_compile_ms: milliseconds(result.blockCompileNanos),
+      block_instance_ms: milliseconds(result.blockInstanceNanos),
+      link_ms: milliseconds(result.linkNanos),
+      module_count: result.moduleCount,
+      link_writes: result.linkWrites,
+      load_read_ms: milliseconds(result.loadReadNanos),
+      load_compile_ms: milliseconds(result.loadCompileNanos),
+      load_instance_ms: milliseconds(result.loadInstanceNanos),
+      load_adapters_ms: milliseconds(result.loadAdaptersNanos),
+      first_call_ms: milliseconds(result.firstCallNanos),
+      first_calls: result.firstCalls,
+      sake_memory_bytes: result.memoryBytes,
+      rss_bytes: process.memoryUsage().rss,
+      compiled: Number(result.report.compiled ?? 0),
+      interpreted: Number(result.report.interpreted ?? 0),
+      translated: Number(result.report.translated ?? 0),
+      invalidated: Number(result.report.invalidated ?? 0),
+      fused: Number(result.report.fused ?? 0),
+      blocks: Number(result.report.blocks ?? 0),
+      wasm_bytes: Number(result.report.wasm_bytes ?? 0),
+      peak_guest_bytes: Number(result.report.peak_guest_bytes ?? 0),
+      memory_calls: result.counts.memory,
+      helper_calls: result.counts.helper,
+      block_calls: result.counts.call,
+      live_blocks: sake.liveBlocks(),
+      linked_slots: sake.linkedSlots(),
+      block_slots: sake.blocks.length,
+    };
+    fs.writeFileSync(process.env.SAKE_METRICS, `${JSON.stringify(metrics, null, 2)}\n`);
+  }
+  // ベンチは台本の終わり (BENCH-END) でホストが止める (Halted)。それは成功。
+  if (bench && result.report.end === "Halted") {
+    process.stderr.write(`sake: ベンチの台本が終わった (${result.report.steps} 命令)\n`);
+    return 0;
+  }
+  if (!/^(Exited|Signaled)/.test(result.report.end)) {
+    process.stderr.write(`sake: ${result.report.end ?? `error ${result.report.error}`}\n`);
+    return 1;
+  }
+  return result.code;
+}
+
 if (rest.includes("--save")) {
   const at = rest.indexOf("--save");
   fs.writeFileSync(rest[at + 1], sake.save(image, BigInt(rest[at + 2]), { translate, speakers, codepage, stepLimit, given: program }));
-  process.exit(0);
+} else {
+  process.exitCode = report(execute());
 }
-const commandOptions = { translate, eager: rest.includes("--eager"), stepLimit };
-// 繰り返せる選択肢 `name` の値。
-const values = (name) => rest.flatMap((word, at) => (word === name ? [rest[at + 1]] : []));
-if (words[command] === "--linux") {
-  commandOptions.input = fs.readFileSync(0);
-  commandOptions.environment = values("--env");
-}
-const [cache] = values("--cache");
-const build = cache === undefined ? undefined : createHash("sha256").update(fs.readFileSync(wasm)).digest();
-const mounts = values("--mount").map(parseMount);
-// --cache のファイルがあれば、その翻訳を持たせて `call` を呼び、今の翻訳を書き戻す。
-const cached = (call) => {
-  const translations = cache === undefined ? undefined : { build, saved: fs.existsSync(cache) ? fs.readFileSync(cache) : undefined };
-  const result = call(translations);
-  if (result.translations?.length) fs.writeFileSync(cache, result.translations);
-  return result;
-};
-const start = () => {
-  if (rest.includes("--open")) return sake.resume(image, { translate });
-  if (command === -1) return cached((translations) => sake.run(image, { translate, baseline, speakers, codepage, stepLimit, bench, given: program, translations }));
-  if (words[command] === "--mac") return sake.runMac(image, [exe, ...guestWords], commandOptions);
-  return cached((translations) => sake.runLinux(image, [exe, ...guestWords], { ...commandOptions, mounts: entries(mounts), translations }));
-};
-if (rest.includes("--first")) {
-  const at = rest.indexOf("--first");
-  sake.run(fs.readFileSync(rest[at + 1]), { translate, speakers, codepage, stepLimit: BigInt(rest[at + 2]) });
-}
-let result = start();
-for (let more = 1; more < repeat; more += 1) result = start();
-if (process.env.SAKE_METRICS) {
-  const milliseconds = (nanos) => Number(nanos) / 1e6;
-  const metrics = {
-    translate,
-    end: result.report.end,
-    steps: Number(result.report.steps),
-    time_ns: Number(result.report.time ?? 0),
-    load_ms: milliseconds(result.loadNanos),
-    run_ms: milliseconds(result.runNanos),
-    instantiate_ms: milliseconds(result.instantiateNanos),
-    block_compile_ms: milliseconds(result.blockCompileNanos),
-    block_instance_ms: milliseconds(result.blockInstanceNanos),
-    link_ms: milliseconds(result.linkNanos),
-    module_count: result.moduleCount,
-    link_writes: result.linkWrites,
-    load_read_ms: milliseconds(result.loadReadNanos),
-    load_compile_ms: milliseconds(result.loadCompileNanos),
-    load_instance_ms: milliseconds(result.loadInstanceNanos),
-    load_adapters_ms: milliseconds(result.loadAdaptersNanos),
-    first_call_ms: milliseconds(result.firstCallNanos),
-    first_calls: result.firstCalls,
-    sake_memory_bytes: result.memoryBytes,
-    rss_bytes: process.memoryUsage().rss,
-    compiled: Number(result.report.compiled ?? 0),
-    interpreted: Number(result.report.interpreted ?? 0),
-    translated: Number(result.report.translated ?? 0),
-    invalidated: Number(result.report.invalidated ?? 0),
-    fused: Number(result.report.fused ?? 0),
-    blocks: Number(result.report.blocks ?? 0),
-    wasm_bytes: Number(result.report.wasm_bytes ?? 0),
-    peak_guest_bytes: Number(result.report.peak_guest_bytes ?? 0),
-    memory_calls: result.counts.memory,
-    helper_calls: result.counts.helper,
-    block_calls: result.counts.call,
-    live_blocks: sake.liveBlocks(),
-    linked_slots: sake.linkedSlots(),
-    block_slots: sake.blocks.length,
-  };
-  fs.writeFileSync(process.env.SAKE_METRICS, `${JSON.stringify(metrics, null, 2)}\n`);
-}
-// ベンチは台本の終わり (BENCH-END) でホストが止める (Halted)。それは成功。
-if (bench && result.report.end === "Halted") {
-  process.stderr.write(`sake: ベンチの台本が終わった (${result.report.steps} 命令)\n`);
-  process.exit(0);
-}
-if (!/^(Exited|Signaled)/.test(result.report.end)) {
-  process.stderr.write(`sake: ${result.report.end ?? `error ${result.report.error}`}\n`);
-  process.exit(1);
-}
-process.exit(result.code);
