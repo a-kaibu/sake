@@ -269,3 +269,13 @@ fn what_was_selected_runs_its_jobs() {
     assert_eq!(plan.iter().filter(|(_, value)| *value == "true").map(|(name, _)| *name).collect::<Vec<_>>(), ["flux", "kani", "sake-windows", "test", "windows"]);
     assert_eq!([plan.get("test-shares").map(String::as_str), plan.get("native-guests").map(String::as_str)], [Some("[1,2]"), Some("b c")]);
 }
+
+#[test]
+fn pull_requests_leave_the_long_jobs_to_main() {
+    let all = || ON_MAIN.iter().chain(&["lint", "clippy"]).map(|name| (*name, "true".to_owned())).collect::<BTreeMap<_, _>>();
+    let mut planned = all();
+    left_to_main(&mut planned, "push");
+    assert_eq!(planned, all());
+    left_to_main(&mut planned, "pull_request");
+    assert_eq!(planned.iter().filter(|(_, on)| *on == "true").map(|(name, _)| *name).collect::<Vec<_>>(), ["clippy", "lint"]);
+}

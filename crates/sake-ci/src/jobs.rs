@@ -144,6 +144,18 @@ pub struct Selected {
     pub kikizake: BTreeSet<&'static str>,
 }
 
+/// 一つで 5 分を超えるジョブ。PR では走らせず、main の毎時の run が前に通った所からの変更をまとめて確かめる。
+pub const ON_MAIN: [&str; 3] = ["trials", "stages", "sake-windows"];
+
+/// PR の run から、main で確かめるジョブを外す。
+pub fn left_to_main(planned: &mut BTreeMap<&'static str, String>, event: &str) {
+    if event == "pull_request" {
+        for name in ON_MAIN {
+            planned.insert(name, "false".to_owned());
+        }
+    }
+}
+
 /// ジョブの名前と、走らせるか (`true`・`false`) か、そのジョブへ渡す値。`change` が無ければ全て。`ci` は今の ci.yml。
 #[must_use]
 pub fn plan(change: Option<&Change>, selected: &Selected, ci: &str) -> BTreeMap<&'static str, String> {
