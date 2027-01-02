@@ -57,22 +57,18 @@ static void ask(const char *label, DWORD size, BOOL unicode) {
 }
 
 
-static void dump(const char *label, DWORD count) {
-    static const char digits[] = "0123456789abcdef";
-    char line[65];
-    DWORD i, at = 0;
-    for (i = 0; i < count; i++) {
-        line[at++] = digits[block[i] >> 4];
-        line[at++] = digits[block[i] & 15];
-        if (at == 64 || i + 1 == count) {
-            line[at] = 0;
-            put(label);
-            put(" ");
-            put(line);
-            put("\r\n");
-            at = 0;
-        }
-    }
+static void sizes(BOOL unicode) {
+    DWORD len = (full - 4) / 2;
+    ask("len", len, unicode);
+    ask("len_1", len + 1, unicode);
+    ask("len_2", len + 2, unicode);
+    ask("len_4", len + 4, unicode);
+    ask("len_5", len + 5, unicode);
+    ask("less", full - 1, unicode);
+    ask("full", full, unicode);
+    ask("more", full + 1, unicode);
+    ask("much", full + 100, unicode);
+    ask("page", 4096, unicode);
 }
 
 static void query(const char *label, const char *sub) {
@@ -147,10 +143,6 @@ void entry(void) {
     put(" size.w=");
     put_hex(GetFileVersionInfoSizeW(wide, &handle));
     put("\r\n");
-    for (i = 0; i < ROOM; i++) {
-        whole[i] = 0xCC;
-    }
-    GetFileVersionInfoA(path, 0, full, whole);
     sizes(FALSE);
     sizes(TRUE);
     queries("s0", 0);
