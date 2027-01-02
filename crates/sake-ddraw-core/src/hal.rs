@@ -8,7 +8,7 @@ pub mod space;
 
 use sake_num::{Absent, OrAbsent as _};
 use crate::depth::{HalDepth, stencil_of};
-use sake_raster::fixed3d::{Address, AlphaTest, Blend, BlendCodes, Body, Compare, CoordinateCodes, Coordinates, Cull, Depth, Fill, Filter, FilterCodes, Fog, FogMode, Format, Generation, Key, Level, Output, Pipeline, PointRule, Shape, Space, Stage, Texture, View};
+use sake_raster::fixed3d::{Address, AlphaTest, Blend, BlendCodes, Body, Compare, CoordinateCodes, Coordinates, Cull, Depth, Fill, Filter, FilterCodes, Fog, Format, Generation, Key, Level, Output, Pipeline, PointRule, Shape, Space, Stage, Texture, View};
 
 use crate::devices::Rasterizer;
 use crate::states::state_default;
@@ -17,7 +17,7 @@ use crate::texels::texstate_default;
 /// 値を測ったレンダーステートと、測った値。一覧に無いステートは既定でなければ描かない。
 const fn state_is_measured(index: usize, value: u32) -> bool {
     match index {
-        4 | 7 | 14 | 15 | 26..=29 | 41 | 52 => value <= 1,
+        4 | 7 | 14 | 15 | 26..=29 | 41 | 48 | 52 | 137 | 141..=143 => value <= 1,
         8 => matches!(value, 2 | 3),
         9 => matches!(value, 1 | 2),
         19 | 20 => matches!(value, 1..=11),
@@ -26,7 +26,6 @@ const fn state_is_measured(index: usize, value: u32) -> bool {
         24 | 57 => value <= 0xff,
         34 | 36..=38 | 58..=60 | 139 => true,
         35 | 140 => value <= 3,
-        48 | 137 | 141..=143 => value <= 1,
         145..=148 => value <= 2,
         _ => false,
     }
