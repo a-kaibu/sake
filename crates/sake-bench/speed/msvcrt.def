@@ -1,0 +1,16 @@
+LIBRARY msvcrt.dll
+EXPORTS
+printf
+_snprintf
+fflush
+exit
+qsort
+malloc
+free
+memset
+memcpy
+strlen
+strstr
+strchr
+strcmp
+__getmainargs

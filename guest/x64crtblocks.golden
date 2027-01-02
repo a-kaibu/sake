@@ -1,0 +1,14 @@
+memcpy.different=0x00000000
+memcpy.summary=0x49194eb0
+memmove.different=0x00000000
+memmove.summary=0x49194eb0
+memset.different=0x00000000
+memset.summary=0x070a9f18
+scans.different=0x00000000
+scans.summary=0xd32afac1
+compare.different=0x00000000
+compare.summary=0x858339c3
+strstr.different=0x00000000
+strstr.summary=0x41d0e793
+page_end.different=0x00000000
+page_end.summary=0x45cffe18

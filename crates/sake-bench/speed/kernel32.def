@@ -1,0 +1,11 @@
+LIBRARY kernel32.dll
+EXPORTS
+GetCurrentProcessId@0
+QueryPerformanceCounter@4
+QueryPerformanceFrequency@4
+CreateFileA@28
+ReadFile@20
+WriteFile@20
+SetFilePointer@16
+CloseHandle@4
+DeleteFileA@4

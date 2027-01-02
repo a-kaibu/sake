@@ -8,30 +8,12 @@
  * 探す・写す・区切る規則は二つの型で同じ (guest/crttext.golden と guest/wcstext.golden の同じ名前の行)。
  */
 
-size_t LEN(const UNIT *s) {
-    const UNIT *end = s;
-    while (*end != 0) {
-        end++;
-    }
-    return (size_t)(end - s);
-}
-
 size_t NLEN(const UNIT *s, size_t most) {
     size_t n = 0;
     while (n < most && s[n] != 0) {
         n++;
     }
     return n;
-}
-
-int CMP(const UNIT *a, const UNIT *b) {
-    const PLAIN *x = (const PLAIN *)a;
-    const PLAIN *y = (const PLAIN *)b;
-    while (*x != 0 && *x == *y) {
-        x++;
-        y++;
-    }
-    return *x == *y ? 0 : (*x < *y ? -1 : 1);
 }
 
 int NCMP(const UNIT *a, const UNIT *b, size_t n) {
@@ -112,17 +94,6 @@ UNIT *NCAT(UNIT *to, const UNIT *from, size_t n) {
     return to;
 }
 
-UNIT *CHR(const UNIT *s, CHARACTER c) {
-    for (;; s++) {
-        if (*s == (UNIT)c) {
-            return (UNIT *)s;
-        }
-        if (*s == 0) {
-            return NULL;
-        }
-    }
-}
-
 UNIT *RCHR(const UNIT *s, CHARACTER c) {
     const UNIT *last = NULL;
     for (;; s++) {
@@ -133,19 +104,6 @@ UNIT *RCHR(const UNIT *s, CHARACTER c) {
             return (UNIT *)last;
         }
     }
-}
-
-UNIT *STR(const UNIT *haystack, const UNIT *needle) {
-    size_t n = LEN(needle);
-    if (n == 0) {
-        return (UNIT *)haystack;
-    }
-    for (; *haystack != 0; haystack++) {
-        if (*haystack == *needle && NCMP(haystack, needle, n) == 0) {
-            return (UNIT *)haystack;
-        }
-    }
-    return NULL;
 }
 
 /* 集合に入るか (終わりの 0 は入らない)。Windows と同じく、文字列が空でも集合を読む。 */

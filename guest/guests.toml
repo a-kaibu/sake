@@ -1705,6 +1705,17 @@ golden = true
 translated = "Japanese"
 
 [[guest]]
+name = "crtblocks"
+about = "msvcrt のまとめて読み書きする関数を、番地の揃え方と長さを変えて呼ぶゲスト (`guest/crtblocks.c`)。"
+golden = true
+
+[[guest]]
+name = "x64crtblocks"
+about = "x64 の msvcrt のまとめて読み書きする関数のゲスト (`guest/x64crtblocks.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "slots"
 about = "スレッドごとの記憶域の番号の縦断シナリオのゲスト (`guest/slots.c`)。"
 golden = true

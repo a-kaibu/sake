@@ -1,5 +1,28 @@
 /* 同じ処理を本物と sake で走らせて、1 回の時間を比べる (README.md)。引数は項目の名前 (無ければ全部)。
  * 出力は「名前 1回のナノ秒の中央値 最小 最大」。 */
+#ifdef _WIN32
+/* CRT のヘッダーと起動の処理を使わず、msvcrt.dll を直に呼ぶ (README.md の作り方)。 */
+#include <stdint.h>
+#include <stddef.h>
+#define IMPORT __declspec(dllimport)
+IMPORT unsigned __stdcall GetCurrentProcessId(void); IMPORT int __stdcall QueryPerformanceCounter(long long *); IMPORT int __stdcall QueryPerformanceFrequency(long long *);
+IMPORT int printf(const char *, ...); IMPORT int _snprintf(char *, size_t, const char *, ...); IMPORT int fflush(void *);
+IMPORT void exit(int); IMPORT void qsort(void *, size_t, size_t, int (*)(const void *, const void *)); IMPORT void *malloc(size_t); IMPORT void free(void *);
+IMPORT void *memset(void *, int, size_t); IMPORT void *memcpy(void *, const void *, size_t); IMPORT size_t strlen(const char *);
+IMPORT char *strstr(const char *, const char *); IMPORT char *strchr(const char *, int); IMPORT int strcmp(const char *, const char *);
+IMPORT void *__stdcall CreateFileA(const char *, unsigned long, unsigned long, void *, unsigned long, unsigned long, void *);
+IMPORT int __stdcall ReadFile(void *, void *, unsigned long, unsigned long *, void *); IMPORT int __stdcall WriteFile(void *, const void *, unsigned long, unsigned long *, void *);
+IMPORT unsigned long __stdcall SetFilePointer(void *, long, long *, unsigned long); IMPORT int __stdcall CloseHandle(void *); IMPORT int __stdcall DeleteFileA(const char *);
+IMPORT int __getmainargs(int *, char ***, char ***, int, int *);
+#define snprintf _snprintf
+#define unlink DeleteFileA
+#define SYS_getpid 0
+#define syscall(number) GetCurrentProcessId()
+#define stdout NULL
+#define perror(what) ((void)(what))
+int _fltused = 0;
+void __main(void) {}
+#else
 #define _GNU_SOURCE
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,6 +32,8 @@
 #include <fcntl.h>
 #include <sys/syscall.h>
 #include <time.h>
+
+#endif
 
 static uint32_t rng = 12345;
 static uint32_t next(void) { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return rng; }
@@ -64,17 +89,36 @@ static uint32_t heap(long n) {
     return sum;
 }
 static uint32_t systemcall(long n) { uint32_t sum = 0; while (n--) sum += syscall(SYS_getpid) > 0; return sum; }
+#ifdef _WIN32
+static uint32_t file(long n) {
+    static char block[4096]; uint32_t sum = 0;
+    while (n--) {
+        void *handle = CreateFileA("speed.tmp", 0xC0000000u /* GENERIC_READ | GENERIC_WRITE */, 0, NULL, 2 /* CREATE_ALWAYS */, 0x80, NULL); unsigned long moved;
+        if (handle == (void *)-1) { exit(1); }
+        for (int i = 0; i < 16; i++) { WriteFile(handle, block, 4096, &moved, NULL); sum += moved; }
+        SetFilePointer(handle, 0, NULL, 0);
+        for (int i = 0; i < 16; i++) { ReadFile(handle, block, 4096, &moved, NULL); sum += moved; }
+        CloseHandle(handle);
+    }
+    return sum;
+}
+#else
 static uint32_t file(long n) {
     static char block[4096]; uint32_t sum = 0;
     while (n--) { int fd = open("speed.tmp", O_RDWR | O_CREAT | O_TRUNC, 0644); if (fd < 0) { perror("open"); exit(1); } for (int i = 0; i < 16; i++) sum += write(fd, block, 4096); lseek(fd, 0, SEEK_SET); for (int i = 0; i < 16; i++) sum += read(fd, block, 4096); close(fd); }
     return sum;
 }
+#endif
 
 static const struct { const char *name; uint32_t (*run)(long); } kernels[] = {
     {"integer", integer}, {"sort", sort}, {"calls", calls}, {"copy", copy}, {"string", string}, {"format", format},
     {"float", floating}, {"chase", chase}, {"heap", heap}, {"syscall", systemcall}, {"file", file},
 };
+#ifdef _WIN32
+static double now(void) { long long at, rate; QueryPerformanceCounter(&at); QueryPerformanceFrequency(&rate); return (double)at / rate; }
+#else
 static double now(void) { struct timespec at; clock_gettime(CLOCK_MONOTONIC, &at); return at.tv_sec + at.tv_nsec * 1e-9; }
+#endif
 static volatile uint32_t sink;
 static double once(uint32_t (*run)(long), long n) { double start = now(); sink += run(n); return now() - start; }
 static int order(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return (x > y) - (x < y); }
@@ -98,3 +142,11 @@ int main(int argc, char **argv) {
     }
     return 0;
 }
+
+#ifdef _WIN32
+void entry(void) {
+    int argc, mode = 0; char **argv, **env;
+    __getmainargs(&argc, &argv, &env, 0, &mode);
+    exit(main(argc, argv));
+}
+#endif

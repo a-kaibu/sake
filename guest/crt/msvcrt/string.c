@@ -1,33 +1,6 @@
 #include "internal.h"
 
-/* ---- メモリと文字列 ------------------------------------------------------------------------ */
-
-void *memcpy(void *to, const void *from, size_t n) {
-    unsigned char *d = (unsigned char *)to;
-    const unsigned char *s = (const unsigned char *)from;
-    while (n-- != 0) {
-        *d++ = *s++;
-    }
-    return to;
-}
-
-void *memmove(void *to, const void *from, size_t n) {
-    unsigned char *d = (unsigned char *)to;
-    const unsigned char *s = (const unsigned char *)from;
-    /* 書き先が元の中から始まるときだけ、後ろから写す。 */
-    if ((size_t)d - (size_t)s >= n) {
-        while (n-- != 0) {
-            *d++ = *s++;
-        }
-    } else {
-        d += n;
-        s += n;
-        while (n-- != 0) {
-            *--d = *--s;
-        }
-    }
-    return to;
-}
+/* ---- 安全版の写し -------------------------------------------------------------------------- */
 
 /* 入らなければ to の size バイトを 0 で埋めて断る。数が 0 なら他の引数を見ない。 */
 int memcpy_s(void *to, size_t size, const void *from, size_t count) {
@@ -62,35 +35,6 @@ int memmove_s(void *to, size_t size, const void *from, size_t count) {
     return 0;
 }
 
-void *memset(void *to, int value, size_t n) {
-    unsigned char *d = (unsigned char *)to;
-    while (n-- != 0) {
-        *d++ = (unsigned char)value;
-    }
-    return to;
-}
-
-int memcmp(const void *a, const void *b, size_t n) {
-    const unsigned char *x = (const unsigned char *)a;
-    const unsigned char *y = (const unsigned char *)b;
-    for (; n != 0; n--, x++, y++) {
-        if (*x != *y) {
-            return *x < *y ? -1 : 1;
-        }
-    }
-    return 0;
-}
-
-void *memchr(const void *p, int value, size_t n) {
-    const unsigned char *s = (const unsigned char *)p;
-    for (; n != 0; n--, s++) {
-        if (*s == (unsigned char)value) {
-            return (void *)s;
-        }
-    }
-    return NULL;
-}
-
 /* ---- 0 で終わる文字列 ---------------------------------------------------------------------- */
 
 /* 大文字と小文字を区別しない比較を、引数の誤りで行わなかった答え (msvcrt の _NLSCMPERROR)。 */
@@ -106,6 +50,7 @@ void *memchr(const void *p, int value, size_t n) {
 #include "unnamed.h"
 
 #include "units.h"
+#include "scans.h"
 #include "text.h"
 #include "edit.h"
 #include "unnamed.h"
