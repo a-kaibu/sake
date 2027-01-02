@@ -15,8 +15,16 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use crate::cases::GdiplusCase;
 use crate::image::calls::State;
+use crate::image::dib::{Dib, dib_plane};
 use crate::image::leave::{Discard, leave};
-use crate::objects::{Shelf, answer, give, give_nothing, held, refused};
+use crate::objects::{Shelf, answer, give, give_nothing, held, refused, words};
+
+/// `BI_BITFIELDS`。
+const BITFIELDS: u32 = 3;
+
+/// DIB を指す絵の `GdipGetImageFlags`。番号の色なら [`INDEXED_DIB_FLAGS`]。
+const DIB_FLAGS: u32 = 0x0005_2010;
+const INDEXED_DIB_FLAGS: u32 = 0x0005_2012;
 
 /// GDI+ が画素を持つ絵の、幅と高さの最大。
 pub const MOST_SIDE: u32 = 0x01ff_ffff;
@@ -44,6 +52,51 @@ pub(crate) fn owned_size(format: PixelFormat, size: Size<u32>) -> Option<(u32, u
 fn add_image(state: State<'_>, plane: Plane, owned: bool, out: Va) -> Result<Answer, Halt> {
     let State { made, images, sheets, mut guest, .. } = state;
     let Some(sheet) = sheets.add(plane, Palette::of(plane.format), owned) else { return Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())) };
+    give(Shelf { made, table: images }, &mut guest, Image::of(sheet), out)
+}
+
+/// `GdipCreateBitmapFromGdiDib(BITMAPINFO, 画素, 出力先)`。画素は呼び元のものを使う (guest/gdiprd.golden)。
+///
+/// # 契約
+/// - 拒む: 40 バイトの見出しでないか、負の幅か、圧縮した画素 (BITFIELDS を除く) か、パレットの数が多すぎれば `UnmeasuredDib`、番号が尽きれば `ObjectsRunOut`、読めないか書けなければ access violation
+/// - 後: 起きていなければ GdiplusNotInitialized。どれかが NULL か、幅か高さが 0 か、1 画素のビット数が 1、4、8、16、24、32 でないか、BITFIELDS なら InvalidParameter で出力先に触れない。他は画素を指す絵を渡して Ok @test(sake::guests gdiprd::the_default_host_matches_windows)
+pub fn create_from_gdi_dib(mut state: State<'_>, (info, bits, out): (Va, Va, Va)) -> Result<Answer, Halt> {
+    if !state.running {
+        return Ok(answer(Status::NotInitialized));
+    }
+    if info.get() == 0 || bits.get() == 0 || out.get() == 0 {
+        return Ok(answer(Status::InvalidParameter));
+    }
+    let refused = || Halt::Refused(GdiplusCase::UnmeasuredDib.into());
+    let [size, width, height, planes_bits, compression] = words::<5>(&mut state.guest, info)?;
+    let [used] = words::<1>(&mut state.guest, info.wrapping_add(32))?;
+    if size != 40 || width.cast_signed() < 0 {
+        return Err(refused());
+    }
+    let Some((plane, colors)) = dib_plane(Dib { width, height: height.cast_signed(), bits: planes_bits >> 16, at: bits.get() }) else { return Ok(answer(Status::InvalidParameter)) };
+    if compression == BITFIELDS {
+        return Ok(answer(Status::InvalidParameter));
+    }
+    if compression != 0 || used > colors {
+        return Err(refused());
+    }
+    let mut palette = Palette::of(plane.format);
+    if colors > 0 {
+        let count = if used == 0 { colors } else { used };
+        let mut read = Vec::new();
+        let mut at = info.wrapping_add(40);
+        for _ in 0..count {
+            let [quad] = words::<1>(&mut state.guest, at)?;
+            read.push(quad | 0xff00_0000);
+            at = at.wrapping_add(4);
+        }
+        (palette.flags, palette.colors) = (0, read);
+    }
+    let State { made, images, sheets, mut guest, .. } = state;
+    let Some(sheet) = sheets.add(plane, palette, false) else { return Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())) };
+    if let Some(sheet) = sheets.held.get_mut(&sheet) {
+        sheet.flags = if colors > 0 { INDEXED_DIB_FLAGS } else { DIB_FLAGS };
+    }
     give(Shelf { made, table: images }, &mut guest, Image::of(sheet), out)
 }
 
