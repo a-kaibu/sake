@@ -12,4 +12,4 @@ sake::win::leaf::leaf!(Sakeshell32);
 static TABLES: &[&[Api]] = &[&APIS];
 
 /// shell32 の手続き。
-static APIS: [Api; 1] = [api!(Sakeshell32, "BrowseDlgProc", narrow step(boxes) BrowseProc)];
+static APIS: [Api; 1] = [api!(Sakeshell32, "BrowseDlgProc", step(boxes) BrowseProc)];
