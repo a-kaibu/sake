@@ -290,9 +290,9 @@ static void queries(void *ds, void *primary, void *second) {
 static void orphan(void *ds, HWND window) {
     BYTE wfx[18];
     void *primary;
-    void *first = NULL;
-    void *second = NULL;
-    DWORD one = 0, two = 0, status = 0;
+    void *first = (void *)0x1111;
+    void *second = (void *)0x1212;
+    DWORD one = 0x2222, two = 0x3333, status = 0x4444;
     line("level", (DWORD)((COOP)(*(void ***)ds)[6])(ds, window, 2));
     primary = make(ds, "orphan", 0x24, 1, 0, NULL, NULL);
     line("device-release", ((RELF)(*(void ***)ds)[2])(ds));
@@ -304,6 +304,11 @@ static void orphan(void *ds, HWND window) {
     format_row(primary, "orphan-format");
     line("orphan-lock", (DWORD)((LOCK)(*(void ***)primary)[11])(primary, 0, 16, &first, &one, &second, &two, 0));
     line("orphan-status", (DWORD)((GETDWORD)(*(void ***)primary)[9])(primary, &status));
+    line("  first", (DWORD)first);
+    line("  one", one);
+    line("  second", (DWORD)second);
+    line("  two", two);
+    line("  status", status);
     line("orphan-release", ((RELF)(*(void ***)primary)[2])(primary));
 }
 
