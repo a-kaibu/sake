@@ -9,6 +9,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use super::lines::too_few;
 use super::sink::{Paper, Sink, sink};
+use super::world::worldly;
 use super::{FALSE, TRUE, broken, on, reach_point, readable_spots, refused, spots};
 use crate::cases::Gdi32Case;
 use crate::dash::Phase;
@@ -56,8 +57,16 @@ pub fn polygon(mut lent: Drawing<'_>, (dc, points, count): (Hdc, Va, DataLength)
         return Ok(answer);
     }
     let sink = sink(lent.table, lent.bits, dc)?;
+    let world = match &sink {
+        Sink::Paper(paper) => worldly(lent.table, paper, lent.bits)?,
+        Sink::Path(_) => None,
+    };
+    let plane = match world {
+        Some(world) => world.plane,
+        None => sink.corner_plane()?,
+    };
     // 読めない点の列はエラーを変えずに FALSE (guest/gdibadptr.golden の poly)。
-    let Some(verts) = readable_spots(&mut lent.guest, &sink.corner_plane()?, points, count.0)? else { return Ok(Answer::new(FALSE)) };
+    let Some(verts) = readable_spots(&mut lent.guest, &plane, points, count.0)? else { return Ok(Answer::new(FALSE)) };
     put_loops(&mut lent, &sink, &[verts])?;
     Ok(Answer::new(TRUE))
 }

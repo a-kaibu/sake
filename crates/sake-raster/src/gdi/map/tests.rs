@@ -117,6 +117,18 @@ proptest! {
         let moved = map.to_device(point.into(), Bits::Narrow);
         prop_assert_eq!((i64::from(moved.x), i64::from(moved.y)), (i64::from(point[0]).saturating_add(dx), i64::from(point[1]).saturating_add(dy)));
     }
+
+    #[test]
+    fn a_page_with_equal_extents_is_unscaled(window in [1..500_i32, 1..500], viewport in [1..500_i32, 1..500], origin in [-1000..1000, -1000..1000]) {
+        let mut map = Mapping::INITIAL;
+        map.set_mode(Mode::Anisotropic, SCREEN);
+        let window_set = map.set_extent(Side::Window, Size { width: window[0], height: window[1] });
+        prop_assert!(window_set.is_ok());
+        let viewport_set = map.set_extent(Side::Viewport, Size { width: viewport[0], height: viewport[1] });
+        prop_assert!(viewport_set.is_ok());
+        map.set_origin(Side::Viewport, origin.into());
+        prop_assert_eq!(map.page_unscaled(), window == viewport);
+    }
 }
 
 #[test]
