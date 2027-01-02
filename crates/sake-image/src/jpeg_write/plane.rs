@@ -121,9 +121,9 @@ fn reduced(full: &[u8], stride: usize, [across, down]: [u32; 2]) -> Vec<u8> {
     };
     let (across, down) = (host_len(across), host_len(down));
     let shift = across.saturating_mul(down).trailing_zeros();
-    let mut out = Vec::with_capacity(full.len() / across.saturating_mul(down).max(1));
+    let mut out = Vec::with_capacity(full.len() >> shift);
     for band in full.chunks_exact(stride.saturating_mul(down)) {
-        let mut sums: Vec<u16> = biases.into_iter().cycle().take(stride / across.max(1)).collect();
+        let mut sums: Vec<u16> = biases.into_iter().cycle().take(stride >> across.trailing_zeros()).collect();
         for row in band.chunks_exact(stride) {
             for (sum, group) in sums.iter_mut().zip(row.chunks_exact(across)) {
                 *sum = group.iter().fold(*sum, |sum, &value| sum.saturating_add(u16::from(value)));
@@ -166,8 +166,8 @@ pub(super) fn components(header: &Header, rows: &[u8]) -> Vec<Component> {
                 });
                 widened(values, width, stride, if index == 0 { lines } else { filled })
             };
-            let narrow = stride / host_len(across).max(1);
-            let chroma = |index| deepened(reduced(&channel(index), stride, factors), narrow, lines / host_len(down).max(1));
+            let narrow = stride >> across.trailing_zeros();
+            let chroma = |index| deepened(reduced(&channel(index), stride, factors), narrow, lines >> down.trailing_zeros());
             vec![
                 plane(channel(0), stride, blocks, (Quantizer::Luma, factors)),
                 plane(chroma(1), narrow, half, (Quantizer::Chroma, [1, 1])),

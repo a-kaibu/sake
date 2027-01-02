@@ -39,7 +39,7 @@ pub(super) fn writing(frame: Option<Stage>) -> Encoding {
 /// 試験のプロセスから見た `memory` と物の表を貸す状態。
 pub(super) fn lent<'a>(objects: &'a mut Objects, memory: &'a mut BTreeMap<u32, u8>) -> calls::State<'a> {
     let guest = Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)));
-    calls::State { objects, guest }
+    calls::State { objects, guest, word: sake_winapi::word::Word::Narrow }
 }
 
 /// `at` からの `len` バイトを 0xcc で埋めたメモリ。
@@ -74,8 +74,8 @@ proptest! {
         let stage = kept(encoding.stage())?;
         prop_assert_eq!(stage.draft().map(|_| ()), Err(Refusal::NotInitialized));
         prop_assert_eq!(stage.commit(), Err(Refusal::WrongState));
-        prop_assert_eq!(stage.open(), Ok(()));
-        prop_assert_eq!(stage.open(), Err(Refusal::WrongState));
+        prop_assert_eq!(stage.open(options::Settings::default()), Ok(()));
+        prop_assert_eq!(stage.open(options::Settings::default()), Err(Refusal::WrongState));
         kept(stage.draft())?.size = Some(Size { width, height });
         kept(stage.draft())?.written = height;
         prop_assert_eq!(stage.commit(), Ok(()));
@@ -151,5 +151,18 @@ proptest::proptest! {
             proptest::prop_assert_eq!(draft.announces(), container == Container::Png);
         }
         proptest::prop_assert!(!Draft::default().announces());
+    }
+}
+
+proptest::proptest! {
+    /// V5 の見出しを頼んだ 32bppBGRA の BMP だけが、見出しを広げる。
+    #[test]
+    fn only_a_bgra_bitmap_widens_its_header(asked: [u8; 16], v5: bool) {
+        let settings = options::Settings { v5, ..options::Settings::default() };
+        for container in [Container::Bmp, Container::Png, Container::Jpeg] {
+            let pixel = Chosen::negotiated(container, asked);
+            let draft = Draft { settings, pixel: Some(pixel), ..Draft::default() };
+            proptest::prop_assert_eq!(draft.widened(), v5 && pixel == Chosen::Bmp(Pixel::Bgra32));
+        }
     }
 }

@@ -192,6 +192,20 @@ fn pieces_leave_when_windows_writes_them() {
 }
 
 proptest! {
+    /// SOF0 の明るさの成分は、間引きの倍率を持つ。
+    #[test]
+    fn the_luma_carries_the_sampling_factors(width in 1_u32..20, height in 1_u32..20, which in 0_usize..4) {
+        let (sampling, byte) = [(Sampling::Quarter, 0x22), (Sampling::HalfWidth, 0x21), (Sampling::Full, 0x11), (Sampling::HalfHeight, 0x12)][which];
+        let [wide, high] = sampling.factors();
+        prop_assert_eq!(wide * 16 + high, byte);
+        let header = Header { width, height, pixels: Pixels::Bgr, jfif: None, quality: Quality::default(), sampling };
+        let mut writer = Writer::new(&header).ok_or_else(|| TestCaseError::fail("no writer"))?;
+        let mut file = writer.rows(&pixels(3, width * 3, height)).ok_or_else(|| TestCaseError::fail("no rows"))?;
+        file.extend(writer.finish().ok_or_else(|| TestCaseError::fail("short"))?);
+        let start = file.windows(2).position(|pair| pair == [0xFF, 0xC0]).ok_or_else(|| TestCaseError::fail("no frame"))?;
+        prop_assert_eq!(file.get(start + 11).copied(), u8::try_from(byte).ok());
+    }
+
     /// 解像度は 0.5 を足して切り捨て、65535 で止める。単精度の ε に足りない値は持たない。
     #[test]
     fn density_rounds_half_up(per_inch in prop_oneof![-10.0_f64..100_000.0, 0.0_f64..2.5e-7, any::<f64>()]) {
