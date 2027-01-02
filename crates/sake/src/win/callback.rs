@@ -245,7 +245,6 @@ impl Windows {
             | Then::Apcs(_)
             | Then::CopyProgress(_)
             | Then::Notify { .. }
-            | Then::Library
             | Then::Fls { .. } => Err(state("x64 の手続きの 32 ビットに収まらない答え")),
         }
     }
@@ -266,7 +265,6 @@ impl Windows {
             Then::Step(called) | Then::StepSingle(called) => called.returned(loans, (self, env), at, returned),
             Then::Service => self.serve(loans, env, thread),
             Then::Notify { reason, next, after } => self.notified(loans, env, thread, (reason, next, after), result),
-            Then::Library => kernel32::dynamic::returned(&mut Ctx::new(self, env, at), result),
             Then::Fls { pending, done } => kernel32::fls::returned(loans, (self, env), thread, pending, done),
         }
     }

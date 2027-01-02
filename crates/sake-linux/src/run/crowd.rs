@@ -2,9 +2,12 @@
 
 use sake_linux_core::userns::Global;
 
+use crate::calls::Renaming;
+use crate::end::End;
 use crate::machine::Machine;
 use crate::thread::Crowding;
 
+use super::options::{Memories, Step};
 use super::Processes;
 use super::table::Task;
 
@@ -45,5 +48,21 @@ impl<M: Machine> Processes<M> {
         if user != before && !task.process.identity(&task.own).superuser() && self.owned(task, user).saturating_sub(1) > task.process.limits.processes() {
             task.own.crowding = Crowding::Flagged { over: true };
         }
+    }
+
+    /// 呼んだスレッド `task` の、同じプロセスの他のスレッドの名前を変える。
+    pub(super) fn rename_sibling(&mut self, task: &mut Task<M::Cpu>, renaming: &Renaming) {
+        let own = task.process.number();
+        if let Some(entry) = self.tasks.sibling_mut(own, renaming.thread) {
+            entry.strand.own.rename(&renaming.name);
+        } else if renaming.thread == own && let Some(departed) = &mut task.process.departed {
+            departed.rename(&renaming.name);
+        }
+    }
+
+    /// 他のスレッドの名前を変えてから、答え `value` を戻す。
+    pub(super) fn renamed(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, (renaming, value): (&Renaming, u64)) -> Result<Step, End> {
+        self.rename_sibling(task, renaming);
+        Self::answer(memories, task, value)
     }
 }

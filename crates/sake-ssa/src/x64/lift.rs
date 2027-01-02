@@ -58,7 +58,7 @@ pub const fn reach(op: Op) -> Reach {
         Op::Branch(Branch::Call { target: Target::Indirect(_) } | Branch::Jmp { target: Target::Indirect(_) } | Branch::Ret { .. }) => Reach::Last,
         Op::Shift { op: Shift::Rcl | Shift::Rcr, .. }
         | Op::DoubleShift { width: Width::W8 | Width::W16, .. }
-        | Op::Popcnt { .. }
+        | Op::Bits(..)
         | Op::CmpxchgPair { .. }
         | Op::Stack(Stack::Pushf { .. } | Stack::Popf { .. } | Stack::Enter { .. } | Stack::PushSelector { .. } | Stack::PopSelector { .. })
         | Op::Selector(_)

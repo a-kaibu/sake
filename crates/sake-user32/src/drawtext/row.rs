@@ -12,7 +12,7 @@ use sake_geom::{Point, Size};
 use super::super::User;
 use super::super::needs;
 use super::caption::{API, lines, picture, read};
-use sake_user32_core::drawtext::{Align, Metrics};
+use sake_user32_core::drawtext::{Align, Metrics, Tabs};
 use super::{NO_PREFIX, settle, text_cell};
 use sake::end::End;
 use sake::win::Reply;
@@ -73,7 +73,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, style: Style, (dc, text, count, 
     let Ok([left, top, right, _]) = read_rect_16(ctx.core().process, ctx.env(), at, rect)? else { return Err(refused(User32Case::UnreadableRect)) };
     let room = width_between(sake_geom::Point { x: left, y: right }).filter(|room| *room > 0 && !units.is_empty()).ok_or(refused(User32Case::UnmeasuredDrawTextRoom))?;
     if style.calculate {
-        return settle(ctx, (dc, rect), (left, top), (&units, style.marks), Some(room));
+        return settle(ctx, (dc, rect), (left, top), (&units, (style.marks, Tabs::Expanded)), Some(room));
     }
     let (mut lines, height) = lines(ctx, dc, &units, style.marks)?;
     let ([line], false) = (lines.as_mut_slice(), units.contains(&0x09)) else { return Err(refused(User32Case::UnmeasuredDrawTextRoom)) };

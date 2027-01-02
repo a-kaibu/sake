@@ -196,6 +196,7 @@ impl<M: Machine> Processes<M> {
         self.mourn_siblings(task, &End::Exited(0))?;
         self.dismiss(memories, task)?;
         let number = task.process.number();
+        disk.files.end_threads(sake_files::Process(number)).map_err(broken)?;
         if self.running == task.thread {
             self.running = number;
         }

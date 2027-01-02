@@ -59,6 +59,8 @@ macro_rules! width_shaped {
 width_shaped! {
     /// SHELLEXECUTEINFO を指す引数。文字列とハンドルの欄が番地の幅で、後の欄の場所もずれる。
     ShellExecuteAt,
+    /// BROWSEINFO を指す引数。番地とハンドルと lParam が番地の幅で、後ろの欄の場所もずれる。
+    BrowseInfoAt,
     /// IMAGEINFO を指す引数。二つのビットマップのハンドルが番地の幅で、枠の位置は幅で決まる。
     ImageInfoAt,
     /// MMIOINFO を指す引数。pIOProc・htask・入れ物の番地と hmmio が番地の幅。

@@ -36,21 +36,23 @@ impl Tree {
     pub(crate) fn plant_descriptors(&mut self, rules: &Rules, path: &[u8], process: Process, system: Identity, owner: Identity) -> Answer<()> {
         let directory = self.plant(rules, path, NewBody::Directory, system, owner, DIRECTORY)?.node;
         self.node_mut(directory)?.origin = Origin::Descriptors(process);
-        self.descriptor_directories.insert(process, directory);
+        self.descriptor_directories.insert(directory, process);
         self.settled = None;
         Ok(())
     }
 
-    /// `process` の `fd` のディレクトリを忘れる。先に [`Tree::fill_descriptors`] で空にする。
-    pub(crate) fn drop_descriptors(&mut self, process: Process) {
-        self.descriptor_directories.remove(&process);
+    /// `fd` のディレクトリ `directory` を忘れる。先に [`Tree::fill_descriptors`] か [`Tree::fill_directory`] で空にする。
+    pub(crate) fn drop_descriptors(&mut self, directory: NodeId) {
+        self.descriptor_directories.remove(&directory);
     }
 
     /// `fd` のディレクトリを持つプロセス。
     pub(crate) fn descriptor_processes(&self) -> Vec<Process> {
         let mut processes = Vec::new();
-        for process in self.descriptor_directories.keys() {
-            processes.push(*process);
+        for process in self.descriptor_directories.values() {
+            if !processes.contains(process) {
+                processes.push(*process);
+            }
         }
         processes
     }
@@ -66,9 +68,22 @@ impl Tree {
         self.settled = Some(changes);
     }
 
-    /// `process` の `fd` のディレクトリを、記述子の並び `list` に合わせる。変わらないリンクは残す。
+    /// `process` の全ての `fd` のディレクトリを、記述子の並び `list` に合わせる。
     pub(crate) fn fill_descriptors(&mut self, rules: &Rules, process: Process, owner: Identity, list: &[(i32, Held, Access)]) -> Answer<()> {
-        let Some(&directory) = self.descriptor_directories.get(&process) else { return Ok(()) };
+        let mut directories = Vec::new();
+        for (directory, holder) in &self.descriptor_directories {
+            if *holder == process {
+                directories.push(*directory);
+            }
+        }
+        for directory in directories {
+            self.fill_directory(rules, directory, owner, list)?;
+        }
+        Ok(())
+    }
+
+    /// `fd` のディレクトリ `directory` を、記述子の並び `list` に合わせる。変わらないリンクは残す。
+    pub(crate) fn fill_directory(&mut self, rules: &Rules, directory: NodeId, owner: Identity, list: &[(i32, Held, Access)]) -> Answer<()> {
         self.node_mut(directory)?.owner = owner;
         let mut wanted = BTreeMap::new();
         for &(fd, held, access) in list {

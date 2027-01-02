@@ -253,12 +253,12 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ri
         0x06 | 0x07 | 0x0E | 0x16 | 0x17 | 0x1E | 0x1F | 0x27 | 0x2F | 0x37 | 0x3F | 0x60 | 0x61 | 0x82 | 0x9A | 0xCE | 0xD4 | 0xD5 | 0xD6 | 0xEA => {
             return Err(DecodeError::Invalid);
         }
-        // EVEX・VEX の接頭辞、遠い復帰、IRET。
+        // EVEX の接頭辞、遠い復帰、IRET。
         0xCA => Op::Far(FarOp::Return { release: cur.u16()?, width: prefixes.wide() }),
         0xCB => Op::Far(FarOp::Return { release: 0, width: prefixes.wide() }),
         0xCF => Op::Far(FarOp::InterruptReturn { width: prefixes.wide() }),
-        0x62 | 0xC4 | 0xC5 => return Err(DecodeError::Unsupported),
+        0x62 => return Err(DecodeError::Unsupported),
         // 接頭辞と 2 バイト命令の先頭は、ここへ来る前に読み終えている。
-        0x0F | 0x26 | 0x2E | 0x36 | 0x3E | 0x40..=0x4F | 0x64..=0x67 | 0xF0 | 0xF2 | 0xF3 => return Err(DecodeError::Invalid),
+        0x0F | 0x26 | 0x2E | 0x36 | 0x3E | 0x40..=0x4F | 0x64..=0x67 | 0xC4 | 0xC5 | 0xF0 | 0xF2 | 0xF3 => return Err(DecodeError::Invalid),
     })
 }

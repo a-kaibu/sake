@@ -1,6 +1,6 @@
 //! 絵の画素の持ち方。画素はゲストのメモリにあり、写し (GdipCloneImage) は同じ画素を分け合う (guest/gdipshare.golden)。
 
-use sake_gdiplus_rules::loaded::Resolution;
+use sake_gdiplus_rules::loaded::{RawFormat, Resolution};
 use sake_gdiplus_rules::pixel::palette::Palette;
 use sake_gdiplus_rules::pixel::plane::Plane;
 use sake_gdiplus_rules::status::Status;
@@ -51,6 +51,10 @@ pub struct Sheet {
     pub source: Option<Source>,
     /// 大きさを指定せずに描くと、画素の数と違う大きさになる解像度か。
     pub resolution: Resolution,
+    /// `GdipGetImageRawFormat` の答え。
+    pub raw: RawFormat,
+    /// 画素かパレットを書いたか。読んだ絵の写しの印が変わる。
+    pub written: bool,
 }
 
 /// 番号ごとの [`Sheet`]。
@@ -71,7 +75,7 @@ impl Sheets {
     pub fn add(&mut self, plane: Plane, palette: Palette, owned: bool) -> Option<u32> {
         let key = self.made;
         self.made = key.checked_add(1)?;
-        self.held.insert(key, Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, block: owned.then_some(plane.scan0), flags: plane.format.image_flags(), source: None, resolution: Resolution::SCREEN });
+        self.held.insert(key, Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, block: owned.then_some(plane.scan0), flags: plane.format.image_flags(), source: None, resolution: Resolution::SCREEN, raw: RawFormat::Memory, written: false });
         Some(key)
     }
 

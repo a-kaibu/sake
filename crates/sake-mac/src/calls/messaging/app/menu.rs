@@ -38,9 +38,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             }
             MenuMethod::Items => {
                 let items = Self::menu(messaging, this)?.items.clone();
-                let array = self.instance(messaging, Class::Array)?;
-                app(messaging)?.arrays.insert(array, items);
-                array
+                self.array(messaging, items)?
             }
             MenuMethod::Count => len64(Self::menu(messaging, this)?.items.len()),
             MenuMethod::Autoenables => {

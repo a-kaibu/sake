@@ -13,7 +13,8 @@ use sake_winapi::word::Word;
 use sake_gdi32::Hgdi;
 use sake_gdi32::surface::Region;
 use crate::grow::Repaint;
-use crate::{Hwnd, Rect, User, moving};
+use sake_user32_core::windowpos::{CALC_POS, CalcSize, inactive_wparam, position};
+use crate::{Hwnd, User, moving};
 use sake::win::{Reply, state};
 
 /// 値の引数で送るメッセージの語。
@@ -76,8 +77,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 }
             }
             Param::Inactive(hwnd) => {
-                let minimized = if ctx.dll().iconics.minimized(hwnd) { ACTIVATE_MINIMIZED } else { 0 };
-                Arg::Value(crate::input::WA_INACTIVE | minimized)
+                Arg::Value(inactive_wparam(ctx.dll().iconics.minimized(hwnd)))
             }
             Param::MinMax(hwnd) => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
@@ -89,9 +89,8 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
                 let told = |rect| moving::told(ctx.dll(), window.family, rect);
                 let rect = told(ctx.dll().placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?)?;
-                let mut bytes: Vec<u8> = [rect, told(window.window)?, told(window.client())?].iter().flat_map(|rect| rect.bytes()).collect();
-                bytes.extend_from_slice(&0u32.to_le_bytes());
-                bytes.extend_from_slice(&WindowPos { hwnd, after, rect: position(rect), flags }.bytes());
+                let calc = CalcSize { proposed: rect, window: told(window.window)?, client: told(window.client())? };
+                let bytes = calc.bytes(WindowPos { hwnd, after, rect: position(rect), flags });
                 Arg::Linked { bytes, pointer: CALC_POS, target: CALC_POS.saturating_add(4) }
             }
             Param::MenuInit(hwnd) => {
@@ -206,17 +205,3 @@ pub(super) fn picture(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, picture: Pi
 const TRANSPARENT: u32 = 1;
 /// ILD_SELECTED。
 const SELECTED: u32 = 4;
-
-/// WM_ACTIVATE の wParam の、最小化したウィンドウの印 (Windows 実機 guest/minimize.golden)。
-const ACTIVATE_MINIMIZED: u32 = 0x0020_0000;
-/// NCCALCSIZE_PARAMS の lppos の位置 (三つの RECT の後)。
-const CALC_POS: usize = 48;
-
-/// 長方形の WINDOWPOS の位置と大きさ (x、y、cx、cy)。
-///
-/// # 契約
-/// - 後: 左上と幅と高さ (飽和する) @test(sake::translated guest::sdlwindow::the_translated_run_matches_windows)
-#[must_use]
-pub const fn position(rect: Rect) -> [i32; 4] {
-    [rect.left, rect.top, sake_user32_core::masks::Less { from: rect.right, by: rect.left }.value(), sake_user32_core::masks::Less { from: rect.bottom, by: rect.top }.value()]
-}

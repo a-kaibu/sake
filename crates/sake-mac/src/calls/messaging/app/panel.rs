@@ -14,7 +14,7 @@ use super::{Message, app, argument, receiver, yes};
 use crate::calls::{Messaging, Service, Stop};
 
 /// 窓の地の色。
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct Painting {
     /// `windowBackgroundColor` のオブジェクト。
     window_color: Option<u64>,

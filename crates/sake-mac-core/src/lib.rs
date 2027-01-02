@@ -40,6 +40,7 @@ pub mod reader;
 pub mod socket;
 pub mod sysconf;
 pub mod sort;
+pub mod spawn;
 pub mod stdio;
 mod strings;
 pub mod thread;

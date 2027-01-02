@@ -9,6 +9,7 @@ use sake::win::ctx::Ctx;
 use sake::win::leaf::Finished;
 use sake::win::step::{Arrived, Carried, Carry, Keep, Resume};
 use sake::win::{Answered, Pending, Reply, Whole, state};
+use sake_gdiplus_core::image::save::stream::{Done, Put, SaveImageStream};
 use sake_gdiplus_core::image::save::{SaveAsk, SaveImageFile, Saved};
 use sake_kernel32::folders::Chars;
 use sake_kernel32::output::{self, Created};
@@ -19,9 +20,11 @@ use sake_winapi::error::WinError;
 use crate::Gdiplus;
 use crate::cases::GdiplusCase;
 use crate::image::view;
+use crate::needs;
 
-/// 絵をファイルに書く関数。
-pub static APIS: [Api; 1] = [
+/// 絵をファイルか流れに書く関数。
+pub static APIS: [Api; 2] = [
+    api!(Gdiplus, "GdipSaveImageToStream", narrow step(view) SaveImageStream),
     api!(Gdiplus, "GdipSaveImageToFile", narrow step(view) SaveImageFile),
 ];
 
@@ -77,6 +80,25 @@ impl Carry<Gdiplus> for SaveAsk {
         let Arrived::Returned(_, blocks) = arrived else { return Err(wrong()) };
         let first = sake_save::read(blocks.first().ok_or_else(wrong)?).map_err(|_| state("初めての保存かが読めない"))?;
         Ok(Saved::Written { first })
+    }
+}
+
+impl Carry<Gdiplus> for Put {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Gdiplus>, keep: Keep<N>) -> Result<Carried<Done, N>, End> {
+        let api = keep.api();
+        let Put { stream, head, rest } = self;
+        if needs::stream_position(ctx, api, stream)?.is_none() {
+            return Ok(Carried::Now(Done::Foreign, keep));
+        }
+        let at = sake_num::Clamped::clamped(head.len());
+        needs::write_stream(ctx, api, stream, head)?;
+        needs::seek_stream(ctx, api, stream, at)?;
+        needs::write_stream(ctx, api, stream, rest)?;
+        Ok(Carried::Now(Done::Written { first: first_use(ctx) }, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Done, End> {
+        Err(state("その場で済む流れへの書き込みに、後からの知らせが届いた"))
     }
 }
 
