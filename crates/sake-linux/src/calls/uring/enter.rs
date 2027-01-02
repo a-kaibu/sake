@@ -148,12 +148,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     fn ring_prepare(&mut self, number: u64, entry: &Entry, linkage: Linkage) -> Result<Link, Failure> {
         let verdict = self.ring_resolve(number, judge(entry))?;
         let (verdict, schedule) = self.ring_scheduled(verdict)?;
-        let (verdict, name) = self.ring_named(verdict)?;
+        let (verdict, fetched) = self.ring_fetched(verdict)?;
         if let Verdict::Unheld(opcode) = verdict {
             return Err(Failure::Unsupported(Case::RingOperation(opcode)));
         }
         let guard = if entry.opcode == LINK_TIMEOUT { Guarding::Stray } else { Guarding::Bare };
-        Ok(Link { verdict, fetched: Fetched { schedule, name }, hard: linkage == Linkage::Hard, guard })
+        Ok(Link { verdict, fetched: Fetched { schedule, ..fetched }, hard: linkage == Linkage::Hard, guard })
     }
 
     /// 受け付けた鎖を始める。受け付けに失敗した要求があれば、鎖の全てを行わない。

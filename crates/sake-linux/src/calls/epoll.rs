@@ -67,17 +67,34 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// epoll_ctl(2)。
     ///
     /// # 契約
-    /// - 拒む: Linux の順に、EFAULT・EBADF・EPERM・EINVAL・EEXIST・ENOENT。netlink のソケットや端末などの見張りは扱わない使い方
+    /// - 拒む: [`Self::epoll_asked`] と [`Self::epoll_apply`] の通り
     /// - 後: 登録を足すか、替えるか、解く @test(processes_behave_like_linux)
     pub(super) fn epoll_control(&mut self, Controlled { watch, operation, event }: Controlled) -> Result<u64, Failure> {
-        let change = epoll::change(operation);
+        let asked = self.epoll_asked(operation, event)?;
+        self.epoll_apply(watch, operation, asked)
+    }
+
+    /// `epoll_ctl` の操作 `operation` の事象。消す操作は読まない。
+    ///
+    /// # 契約
+    /// - 拒む: 読めなければ EFAULT
+    /// - 後: 番地 `event` の事象 @test(processes_behave_like_linux)
+    pub(super) fn epoll_asked(&mut self, operation: u32, event: u64) -> Result<Option<Event>, Failure> {
+        if epoll::change(operation) == Some(Change::Delete) {
+            return Ok(None);
+        }
         let shape = self.abi.events();
-        let asked = if change == Some(Change::Delete) {
-            None
-        } else {
-            let bytes = self.given(event, epoll::size(shape))?.ok_or(Errno::BadAddress)?;
-            Some(epoll::read(&bytes, shape)?)
-        };
+        let bytes = self.given(event, epoll::size(shape))?.ok_or(Errno::BadAddress)?;
+        Ok(Some(epoll::read(&bytes, shape)?))
+    }
+
+    /// 読んだ事象 `asked` で登録を変える。
+    ///
+    /// # 契約
+    /// - 拒む: Linux の順に、EBADF・EPERM・EINVAL・EEXIST・ENOENT。netlink のソケットや端末などの見張りは扱わない使い方
+    /// - 後: 登録を足すか、替えるか、解く @test(processes_behave_like_linux) @test(uring::rings_control_epoll_like_linux)
+    pub(super) fn epoll_apply(&mut self, watch: Watch, operation: u32, asked: Option<Event>) -> Result<u64, Failure> {
+        let change = epoll::change(operation);
         let Watch { epoll, fd } = watch;
         let itself = self.disk.files.is_epoll(epoll).map_err(failure)?;
         let watchable = self.disk.files.watchable(fd).map_err(failure)?;

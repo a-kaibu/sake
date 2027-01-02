@@ -96,6 +96,12 @@ fn rings_open_and_stat_files_like_linux() {
     both("ring_openings").unwrap();
 }
 
+/// epoll の登録の要求。
+#[test]
+fn rings_control_epoll_like_linux() {
+    both("ring_epoll_control").unwrap();
+}
+
 /// 何度も答える要求 (時間切れと受け付け)。
 #[test]
 fn rings_answer_repeatedly_like_linux() {
