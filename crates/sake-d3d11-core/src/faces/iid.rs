@@ -16,12 +16,24 @@ pub enum Iid {
     DxgiFactory1,
     /// IDXGIFactory2。
     DxgiFactory2,
+    /// IDXGIFactory3。
+    DxgiFactory3,
+    /// IDXGIFactory4。
+    DxgiFactory4,
+    /// IDXGIFactory5。
+    DxgiFactory5,
+    /// IDXGIFactory6。
+    DxgiFactory6,
     /// IDXGIAdapter。
     DxgiAdapter,
     /// IDXGIAdapter1。
     DxgiAdapter1,
     /// IDXGIAdapter2。
     DxgiAdapter2,
+    /// IDXGIAdapter3。
+    DxgiAdapter3,
+    /// IDXGIAdapter4。
+    DxgiAdapter4,
     /// IDXGIOutput。
     DxgiOutput,
     /// IDXGISwapChain。

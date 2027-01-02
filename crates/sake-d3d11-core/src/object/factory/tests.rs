@@ -1,7 +1,7 @@
 //! 工場の方法の性質の試験。
 
 use proptest::prelude::*;
-use sake_winapi::args::{ComObject, Handle};
+use sake_winapi::args::{Capacity, ComObject, Handle};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Operation, Step};
 
@@ -54,5 +54,19 @@ proptest! {
         let marked = Founding::Marked { first, iid: 0x2000, out: OUT };
         let step = CreateDxgiFactory::resume(described(&objects, &mut memory), marked, 0);
         prop_assert_eq!(matches!(step, Ok(Step::Ask(Marking::Show(_), _))), first);
+    }
+}
+
+proptest! {
+    #[test]
+    fn only_tearing_is_a_feature(feature in 0u32..3, size in 0u32..9) {
+        let objects = a_factory();
+        let mut memory = memory(0);
+        prop_assert_eq!(creation_flags(described(&objects, &mut memory), (ComObject(THIS),)), Ok(Answer::new(0)));
+        let args = (ComObject(THIS), Feature(feature), Va::new(OUT), Capacity(size));
+        let answer = check_feature_support(described(&objects, &mut memory), args);
+        let known = feature == 0 && size == 4;
+        prop_assert_eq!(answer, Ok(Answer::new(if known { 0 } else { 0x887A_0001 })));
+        prop_assert_eq!(words(&memory), if known { vec![1] } else { Vec::new() });
     }
 }

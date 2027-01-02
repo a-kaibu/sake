@@ -1,5 +1,6 @@
 //! 尋ねる方法の試験が使う、表とゲストのメモリ。
 
+use crate::watches::Watches;
 use crate::object::chain::pacing::Queue;
 use sake_winapi::args::Hwnd;
 use crate::describe::buffer;
@@ -107,7 +108,7 @@ pub(super) fn watching<'a>(objects: &'a mut Objects<Kind>, memory: &'a mut BTree
 /// 番号 `index` のアダプタの装置の、面 [`THIS`] の鎖の表。`windowed` は全画面の説明の Windowed。
 pub(super) fn a_chain_on(index: usize, windowed: u32, presents: u32) -> Objects<Kind> {
     let mut objects = Objects::default();
-    let adapter = objects.place(Kind::Adapter { index }, Vec::new(), Vec::new()).expect("アダプタ");
+    let adapter = objects.place(Kind::Adapter { index, watches: Watches::default() }, Vec::new(), Vec::new()).expect("アダプタ");
     let device = objects.place(a_device(), vec![adapter], Vec::new()).expect("装置");
     let chain = crate::object::Chain { window: Hwnd(5), desc: [640, 480, 28, 0, 1, 0, 32, 2, 0, 3, 0, 9], full: [60, 1, 0, 0, windowed], presents, queued: Queue::default(), restore: None };
     let chain = objects.place(Kind::SwapChain(Box::new(chain)), vec![device], Vec::new()).expect("鎖");

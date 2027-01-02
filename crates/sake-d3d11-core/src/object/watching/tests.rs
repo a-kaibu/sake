@@ -68,3 +68,23 @@ proptest! {
         prop_assert_eq!(matches!(step, Ok(Step::Ask(Notice::Raise(5), _))), found == EVENT);
     }
 }
+
+proptest! {
+    #[test]
+    fn an_adapter_keeps_its_own_events(event in 1u32..100) {
+        let mut objects = table(Kind::Adapter { index: 0, watches: Watches::default() });
+        let mut bytes = memory(0);
+        let args = (ComObject(THIS), Handle(event), Va::new(OUT));
+        let Ok(Step::Ask(Notice::Named(_), next)) = RegisterBudgetEvent::start(watching(&mut objects, &mut bytes), args) else { return Err(TestCaseError::fail("ハンドルを尋ねない")) };
+        let told = RegisterBudgetEvent::resume(watching(&mut objects, &mut bytes), next, EVENT);
+        prop_assert!(matches!(told, Ok(Step::Ask(Notice::Raise(raised), _)) if raised == event));
+        let Ok(Step::Ask(Notice::Named(_), next)) = RegisterProtectionEvent::start(watching(&mut objects, &mut bytes), args) else { return Err(TestCaseError::fail("ハンドルを尋ねない")) };
+        let quiet = RegisterProtectionEvent::resume(watching(&mut objects, &mut bytes), next, EVENT);
+        prop_assert_eq!(quiet, Ok(Step::Done(Answer::new(0))));
+        let closed = RegisterProtectionEvent::resume(watching(&mut objects, &mut bytes), next, NOTHING);
+        prop_assert_eq!(closed, Ok(Step::Done(Answer::fail(WinError::INVALID_HANDLE, 0x8007_000E))));
+        prop_assert!(unregister_budget(watching(&mut objects, &mut bytes), (ComObject(THIS), Param(1))).is_ok());
+        prop_assert!(unregister_protection(watching(&mut objects, &mut bytes), (ComObject(THIS), Param(1))).is_ok());
+        prop_assert!(unregister_stereo(watching(&mut objects, &mut bytes), (ComObject(THIS), Param(1))).is_err());
+    }
+}

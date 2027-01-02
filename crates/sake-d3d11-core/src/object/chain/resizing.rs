@@ -5,7 +5,7 @@ use sake_winapi::args::{ComObject, DxgiFormat, Flags, Number, Span};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::founding::back;
-use super::spec::{DISPLAY, MODE_SWITCH, MOST_BUFFERS, order};
+use super::spec::{ALLOW_TEARING, DISPLAY, MODE_SWITCH, MOST_BUFFERS, order};
 use super::{E_INVALIDARG, INVALID_CALL, Screen, Seen, buffer_of, chain_mut, chain_of, window};
 use crate::cases::D3d11CoreCase;
 use crate::formats::support;
@@ -48,7 +48,7 @@ fn outstanding(objects: &Objects<Kind>, buffer: Id) -> Result<bool, Halt> {
 ///
 /// # 契約
 /// - 拒む: 鎖でない、測っていない旗か裏の面の数か形、寸法が 0 でウィンドウの中も 0
-/// - 後: ゲストが裏の面か見え方を持てば DXGI_ERROR_INVALID_CALL、画面へ出せない形は E_INVALIDARG で、どちらも変えない。他は文脈に結び付いた見え方を外し、中身が 0 の新しい裏の面にして S_OK。0 の数と形は前のまま、0 の寸法はウィンドウの中の寸法。最後のエラーは変えない @test(sake_d3d11_core::object::chain::tests::resizing_keeps_zero_words) @test(sake::guests d3d11swap::the_default_host_matches_windows)
+/// - 後: ゲストが裏の面か見え方を持てば DXGI_ERROR_INVALID_CALL、画面へ出せない形と DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING の有無を変える旗は E_INVALIDARG で、どれも変えない。他は文脈に結び付いた見え方を外し、中身が 0 の新しい裏の面にして S_OK。0 の数と形は前のまま、0 の寸法はウィンドウの中の寸法。最後のエラーは変えない @test(sake_d3d11_core::object::chain::tests::resizing_keeps_zero_words) @test(sake::guests d3d11swap::the_default_host_matches_windows) @test(sake::guests dxgilater::the_default_host_matches_windows)
 /// - 順序: 新しい裏の面を持たせてから前の面を手放す
 pub struct ResizeBuffers;
 
@@ -65,8 +65,12 @@ impl Operation for ResizeBuffers {
         if outstanding(state.objects, old)? {
             return Ok(Step::Done(Answer::new(INVALID_CALL)));
         }
-        if count.0 > MOST_BUFFERS || flags.0 & !MODE_SWITCH != 0 {
+        if count.0 > MOST_BUFFERS || flags.0 & !(MODE_SWITCH | ALLOW_TEARING) != 0 {
             return Err(Halt::Refused(D3d11CoreCase::ResizeFlags.into()));
+        }
+        // 裂けを許すかは、鎖を作った時のまま変えられない。
+        if (flags.0 ^ desc[11]) & ALLOW_TEARING != 0 {
+            return Ok(Step::Done(Answer::new(E_INVALIDARG)));
         }
         if format.0 != 0 {
             if support(format.0) & DISPLAY == 0 {

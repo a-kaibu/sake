@@ -17,7 +17,9 @@ use crate::lives::{Id, Objects};
 use crate::modes::{Listed, Listing, Rate, Unmeasured, descriptions, listing, written};
 
 mod handing;
-pub use handing::{EnumAdapters, EnumOutputs, GetAdapter, Handing};
+pub use handing::{EnumAdapterByGpuPreference, EnumAdapterByLuid, EnumAdapters, EnumOutputs, EnumWarpAdapter, GetAdapter, Handing};
+mod memory;
+pub use memory::{get_desc3, query_video_memory, set_video_memory_reservation};
 #[cfg(test)]
 mod tests;
 
@@ -101,7 +103,7 @@ fn wide(text: &str, units: usize) -> Vec<u8> {
 /// 番号 `id` がアダプタなら、その列挙の番号。
 fn index_of(objects: &Objects<Kind>, id: Id) -> Result<Option<usize>, Halt> {
     Ok(match lookup::object_of(objects, id)?.kind {
-        Kind::Adapter { index } => Some(index),
+        Kind::Adapter { index, .. } => Some(index),
         Kind::Child(_) | Kind::Factory { .. } | Kind::Output | Kind::Device(_) | Kind::SwapChain(_) => None,
     })
 }

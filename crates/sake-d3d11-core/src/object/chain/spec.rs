@@ -52,6 +52,8 @@ pub const ALPHA_UNSPECIFIED: u32 = 0;
 pub const ALPHA_IGNORE: u32 = 3;
 /// DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH。
 pub const MODE_SWITCH: u32 = 2;
+/// DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING。順に入れ替える出し方の鎖だけが持てる。
+pub const ALLOW_TEARING: u32 = 0x800;
 
 /// 古い形の説明の鎖。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -109,8 +111,11 @@ pub fn check(desc: [u32; 12], alpha: u32) -> Result<(), Flaw> {
         (3 | 4, 0) if buffers >= 2 && samples == 1 => {}
         _ => return Err(Flaw::Unmeasured(D3d11CoreCase::ChainDesc)),
     }
+    if flags & ALLOW_TEARING != 0 && !flips(effect) {
+        return Err(Flaw::Early(INVALID_CALL));
+    }
     let known = USE_SHADER | USE_TARGET | USE_SHARED | USE_UNORDERED;
-    if stereo != 0 || quality != 0 || usage & !known != 0 || blend != alpha || flags & !MODE_SWITCH != 0 || !matches!(samples, 0 | 1 | 4) {
+    if stereo != 0 || quality != 0 || usage & !known != 0 || blend != alpha || flags & !(MODE_SWITCH | ALLOW_TEARING) != 0 || !matches!(samples, 0 | 1 | 4) {
         return Err(Flaw::Unmeasured(D3d11CoreCase::ChainDesc));
     }
     if samples == 0 {

@@ -172,8 +172,8 @@ const fn interface(kind: &Kind, face: Face) -> &'static Interface {
         Face::Device10 => &d3d11::ID3D10DEVICE1,
         Face::Multithread => &d3d11::ID3D10MULTITHREAD,
         Face::Main => match kind {
-            Kind::Factory { .. } => &vtables::IDXGIFACTORY2,
-            Kind::Adapter { .. } => &vtables::IDXGIADAPTER2,
+            Kind::Factory { .. } => &vtables::IDXGIFACTORY6,
+            Kind::Adapter { .. } => &vtables::IDXGIADAPTER4,
             Kind::Output => &vtables::IDXGIOUTPUT,
             Kind::SwapChain(_) => &vtables::IDXGISWAPCHAIN3,
             Kind::Device(_) => &d3d11::ID3D11DEVICE3,

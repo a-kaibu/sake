@@ -61,3 +61,13 @@ CI のランナーとの違いは `guest/windows-2025/<名前>.diff` に置く�
 
 - 写す出し方 (DISCARD・SEQUENTIAL) は、窓の画素の中心が当たる裏の面の一番近い画素 (ちょうど境目は後の画素)。
 - 順に入れ替える出し方 (FLIP_SEQUENTIAL・FLIP_DISCARD、伸ばし方 STRETCH) は線形の補間。読む座標は 1/256 に丸め、縁は一番外の画素。先に縦の二組を混ぜて 8 ビットに丸め、次に横に混ぜて丸める。
+
+## IDXGIFactory3 から 6、IDXGIAdapter3・4、裂けを許す鎖 (guest/dxgilater.golden、CI の Windows)
+
+- 工場は IDXGIFactory3 から 6 の照会に同じ面で答える (CreateDXGIFactory の工場も)。アダプタは IDXGIAdapter3・4 に同じ面で答える。
+- GetCreationFlags は 0。CheckFeatureSupport の DXGI_FEATURE_PRESENT_ALLOW_TEARING は 4 バイトで TRUE。他の番号と長さは DXGI_ERROR_INVALID_CALL で何も書かない。
+- EnumAdapterByLuid・EnumWarpAdapter・EnumAdapterByGpuPreference は毎回新しいアダプタを渡す。好みの値で順は変わらない。無い LUID と番号は DXGI_ERROR_NOT_FOUND、出力先が NULL なら DXGI_ERROR_INVALID_CALL、アダプタの答えない IID は E_NOINTERFACE。
+- QueryVideoMemoryInfo は節 0 だけを受け、LOCAL は使ってよい量と予約できる量が 0 でなく、NON_LOCAL はすべて 0。使っている量は 256 MiB のテクスチャを作っても 0。量は機械で変わる。SetVideoMemoryReservation は 0 を含むどの量も E_INVALIDARG。
+- 知らせの登録の番号は種類ごとに 1 から。保護の知らせはイベントを立てず、メモリの量の知らせは登録した時に立つ。同じイベントの二度目、NULL のイベントか番号の置き場は DXGI_ERROR_INVALID_CALL。開いていないハンドルは最後のエラー 6 で、保護は E_OUTOFMEMORY、メモリの量は DXGI_ERROR_INVALID_CALL。
+- GetDesc3 は GetDesc2 の欄で、旗に 0x2C が足される。
+- DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING (0x800) は順に入れ替える出し方の鎖だけ (他は DXGI_ERROR_INVALID_CALL)。ResizeBuffers はこの旗の有無を変えられない (E_INVALIDARG)。DXGI_PRESENT_ALLOW_TEARING (0x200) はその旗の鎖で間隔 0、DXGI_PRESENT_TEST が無い時だけで、他は DXGI_ERROR_INVALID_CALL。

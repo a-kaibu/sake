@@ -51,17 +51,19 @@ use device::Device;
 /// オブジェクトの種類と状態。
 #[derive(Debug, Save)]
 pub enum Kind {
-    /// IDXGIFactory2。
+    /// IDXGIFactory6。
     Factory {
         /// CreateDXGIFactory1 の工場か (CreateDXGIFactory の工場は IDXGIFactory1 に答えない)。
         first: bool,
         /// 画面の状態の知らせの登録。
         watches: Watches,
     },
-    /// IDXGIAdapter2。
+    /// IDXGIAdapter4。
     Adapter {
         /// 列挙の番号。
         index: usize,
+        /// IDXGIAdapter3 の知らせの登録。
+        watches: Watches,
     },
     /// IDXGIOutput。
     Output,

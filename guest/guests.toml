@@ -20418,6 +20418,11 @@ about = "画面の出力のあるアダプタの鎖の全画面の切り替え�
 golden = true
 
 [[guest]]
+name = "dxgilater"
+about = "Windows 10 で足された DXGI のインターフェイスの照会と方法のゲスト (`guest/dxgilater.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true

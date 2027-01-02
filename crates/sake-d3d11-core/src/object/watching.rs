@@ -17,7 +17,7 @@ use crate::watches::{Watch, Watches};
 mod events;
 mod registering;
 pub use events::{EnqueueSetEvent, Setting};
-pub use registering::{RegisterOcclusionEvent, RegisterOcclusionWindow, RegisterStereoEvent, RegisterStereoWindow};
+pub use registering::{RegisterBudgetEvent, RegisterOcclusionEvent, RegisterOcclusionWindow, RegisterProtectionEvent, RegisterStereoEvent, RegisterStereoWindow};
 #[cfg(test)]
 mod tests;
 
@@ -61,6 +61,23 @@ impl Ask for Notice {
     type Reply = u32;
 }
 
+/// 面 `this` の、知らせ `watch` を登録する相手 (画面の知らせは工場、アダプタの知らせはアダプタ) の番号。
+fn holder(objects: &Objects<Kind>, watch: Watch, this: ComObject) -> Result<Id, Halt> {
+    match watch {
+        Watch::Stereo | Watch::Occlusion => factory(objects, this),
+        Watch::Protection | Watch::Budget => adapter(objects, this),
+    }
+}
+
+/// 面 `this` のアダプタの番号。
+fn adapter(objects: &Objects<Kind>, this: ComObject) -> Result<Id, Halt> {
+    let id = objects.id(this.0).ok_or_else(|| Halt::Refused(D3d11CoreCase::NotObject.into()))?;
+    match lookup::object_of(objects, id)?.kind {
+        Kind::Adapter { .. } => Ok(id),
+        Kind::Factory { .. } | Kind::Output | Kind::SwapChain(_) | Kind::Device(_) | Kind::Child(_) => Err(Halt::Refused(D3d11CoreCase::NotAdapter.into())),
+    }
+}
+
 /// 面 `this` の工場の番号。
 fn factory(objects: &Objects<Kind>, this: ComObject) -> Result<Id, Halt> {
     let id = objects.id(this.0).ok_or_else(|| Halt::Refused(D3d11CoreCase::NotObject.into()))?;
@@ -70,17 +87,17 @@ fn factory(objects: &Objects<Kind>, this: ComObject) -> Result<Id, Halt> {
     }
 }
 
-/// 工場 `id` の知らせの登録。
+/// 工場かアダプタ `id` の知らせの登録。
 fn watches(objects: &mut Objects<Kind>, id: Id) -> Result<&mut Watches, Halt> {
     match &mut objects.get_mut(id).ok_or_else(|| missing("DXGI のオブジェクトが無い"))?.kind {
-        Kind::Factory { watches, .. } => Ok(watches),
-        Kind::Adapter { .. } | Kind::Output | Kind::SwapChain(_) | Kind::Device(_) | Kind::Child(_) => Err(missing("工場でないオブジェクト")),
+        Kind::Factory { watches, .. } | Kind::Adapter { watches, .. } => Ok(watches),
+        Kind::Output | Kind::SwapChain(_) | Kind::Device(_) | Kind::Child(_) => Err(missing("知らせを登録できないオブジェクト")),
     }
 }
 
 /// 番号 `cookie` の `watch` の登録を消す。
 fn unregister(state: Watching<'_>, watch: Watch, (this, cookie): (ComObject, Param)) -> Result<Answer, Halt> {
-    let id = factory(state.objects, this)?;
+    let id = holder(state.objects, watch, this)?;
     watches(state.objects, id)?.remove(watch, cookie.0);
     Ok(Answer::new(0))
 }
@@ -109,6 +126,32 @@ pub fn unregister_stereo(state: Watching<'_>, args: (ComObject, Param)) -> Resul
 /// 工場でなければ `Halt`。
 pub fn unregister_occlusion(state: Watching<'_>, args: (ComObject, Param)) -> Result<Answer, Halt> {
     unregister(state, Watch::Occlusion, args)
+}
+
+/// IDXGIAdapter3::UnregisterHardwareContentProtectionTeardownStatus。
+///
+/// # 契約
+/// - 拒む: アダプタでない
+/// - 後: 番号の登録が無い (無い番号は何もしない) @test(sake_d3d11_core::object::watching::tests::an_adapter_keeps_its_own_events) @test(sake::guests dxgilater::the_default_host_matches_windows)
+///
+/// # Errors
+///
+/// アダプタでなければ `Halt`。
+pub fn unregister_protection(state: Watching<'_>, args: (ComObject, Param)) -> Result<Answer, Halt> {
+    unregister(state, Watch::Protection, args)
+}
+
+/// IDXGIAdapter3::UnregisterVideoMemoryBudgetChangeNotification。
+///
+/// # 契約
+/// - 拒む: アダプタでない
+/// - 後: 番号の登録が無い (無い番号は何もしない) @test(sake_d3d11_core::object::watching::tests::an_adapter_keeps_its_own_events) @test(sake::guests dxgilater::the_default_host_matches_windows)
+///
+/// # Errors
+///
+/// アダプタでなければ `Halt`。
+pub fn unregister_budget(state: Watching<'_>, args: (ComObject, Param)) -> Result<Answer, Halt> {
+    unregister(state, Watch::Budget, args)
 }
 
 /// IDXGIFactory::MakeWindowAssociation。

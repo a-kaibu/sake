@@ -13,7 +13,7 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 use sake_winapi::wait::{Signals, Wait};
 
 use super::pacing::Frame;
-use super::spec::{flips, order};
+use super::spec::{ALLOW_TEARING, flips, order};
 use super::{INVALID_CALL, Screen, Seen, buffer_of, chain_mut, chain_of, window};
 use crate::cases::D3d11CoreCase;
 use crate::lives::{Id, Objects};
@@ -24,6 +24,8 @@ use crate::object::Kind;
 
 /// DXGI_PRESENT_TEST。
 const TEST: u32 = 1;
+/// DXGI_PRESENT_ALLOW_TEARING。
+const TEARING: u32 = 0x200;
 /// 待つ垂直の帰線の数の上限。
 const MOST_INTERVAL: u32 = 4;
 
@@ -104,7 +106,7 @@ const fn done() -> Step<Screen, Presenting> {
 ///
 /// # 契約
 /// - 拒む: 鎖でない、測っていない旗、MaximumFrameLatency が 0 の装置の順に入れ替える鎖で帰線を待つ、ウィンドウが無い
-/// - 後: 待つ数が 4 より大きければ DXGI_ERROR_INVALID_CALL、DXGI_PRESENT_TEST は何もせず S_OK (どちらも最後のエラーを変えない)。他は見えるウィンドウなら裏の面の画素を見せ (中の寸法が違えば [`Stretch`] で伸ばす)、出した数を一つ増やし、[`super::pacing`] の時刻まで待って S_OK、最後のエラーは 0。裏の面の中身と結び付けは残る @test(sake_d3d11_core::object::chain::tests::only_a_fitting_window_is_shown) @test(sake_d3d11_core::object::chain::tests::a_present_waits_for_the_retrace) @test(sake::guests d3d11swap::the_default_host_matches_windows) @test(sake::guests d3d11vsync::the_default_host_matches_windows) @test(sake::guests d3d11stretch::the_default_host_matches_windows)
+/// - 後: 待つ数が 4 より大きければ DXGI_ERROR_INVALID_CALL、DXGI_PRESENT_TEST は何もせず S_OK (どちらも最後のエラーを変えない)。DXGI_PRESENT_ALLOW_TEARING は、その旗で作った鎖が帰線を待たず試しでもない時だけで、他は DXGI_ERROR_INVALID_CALL。他は見えるウィンドウなら裏の面の画素を見せ (中の寸法が違えば [`Stretch`] で伸ばす)、出した数を一つ増やし、[`super::pacing`] の時刻まで待って S_OK、最後のエラーは 0。裏の面の中身と結び付けは残る @test(sake_d3d11_core::object::chain::tests::only_a_fitting_window_is_shown) @test(sake_d3d11_core::object::chain::tests::a_present_waits_for_the_retrace) @test(sake::guests d3d11swap::the_default_host_matches_windows) @test(sake::guests d3d11vsync::the_default_host_matches_windows) @test(sake::guests d3d11stretch::the_default_host_matches_windows)
 pub struct Present;
 
 impl Operation for Present {
@@ -116,8 +118,17 @@ impl Operation for Present {
     fn start(state: Presenter<'_>, (this, interval, flags): Self::Args) -> Presented {
         let objects = &*state.watching.objects;
         let (id, chain) = chain_of(objects, this)?;
-        if flags.0 & !TEST != 0 {
+        if flags.0 & !(TEST | TEARING) != 0 {
             return Err(Halt::Refused(D3d11CoreCase::PresentFlags.into()));
+        }
+        if flags.0 & TEARING != 0 {
+            // 裂けを許して出せるのは、その旗の鎖が帰線を待たずに窓へ出す時だけ。
+            if flags.0 != TEARING || interval.0 != 0 || chain.desc[11] & ALLOW_TEARING == 0 {
+                return Ok(Step::Done(Answer::new(INVALID_CALL)));
+            }
+            if chain.restore.is_some() || chain.full[4] == 0 {
+                return Err(Halt::Refused(D3d11CoreCase::PresentFlags.into()));
+            }
         }
         if interval.0 > MOST_INTERVAL {
             return Ok(Step::Done(Answer::new(INVALID_CALL)));
