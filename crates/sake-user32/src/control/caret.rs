@@ -3,6 +3,7 @@
 //! Windows 実機 (guest/dlgstart.golden の pixels): 幅 1、行の高さの、色の反転。Edit を描き直すと点き、GetCaretBlinkTime の既定の
 //! 530 ミリ秒ごとに反転する。点滅はシステムのタイマーの WM_SYSTIMER で、スレッドが取り出して配ると進む。
 
+use sake_user32_core::dispatching::{BLINK_ID, BLINK_PROC, WM_SYSTIMER};
 use sake_save::Save;
 use kome::{Instant, ThreadId};
 
@@ -19,12 +20,6 @@ use super::{Kind, look, paint};
 
 /// 点滅の間隔 (ナノ秒)。
 const BLINK: u64 = 530_000_000;
-/// WM_SYSTIMER。
-const WM_SYSTIMER: u32 = 0x0118;
-/// 点滅の WM_SYSTIMER の wParam (タイマーの番号)。
-const BLINK_ID: u32 = 0xFFFF;
-/// 点滅の WM_SYSTIMER の lParam: 点滅を行う、ゲストから呼べないカーネルの手続きの番地 (実機でも起動ごとに変わる)。
-const BLINK_PROC: u32 = 0x8000_0118;
 /// 関数の名前 (扱わない使い方の報告)。
 const API: &str = "ControlProc";
 
@@ -189,15 +184,6 @@ pub(crate) fn take_blink(user: &mut User, thread: ThreadId, filter: Filter, remo
         caret.due = after(now);
     }
     Some(Message { hwnd: caret.hwnd.0, message: WM_SYSTIMER, wparam: u64::from(BLINK_ID), lparam: sake_user32_core::message::signed(BLINK_PROC), time: TickCount::at(now), pt })
-}
-
-/// 配られた `message` がキャレットの点滅か ([`take_blink`] の作ったもの)。
-///
-/// # 契約
-/// - 後: 番号・wParam・lParam が [`take_blink`] のものなら真 @kani(user_caret_blink_message)
-#[must_use]
-pub(crate) const fn blinks(message: u32, wparam: u32, lparam: u32) -> bool {
-    message == WM_SYSTIMER && wparam == BLINK_ID && lparam == BLINK_PROC
 }
 
 /// 配られた点滅で、`edit` の持つキャレットを反転し、ホストへ見せる。
