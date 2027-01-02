@@ -88,7 +88,7 @@ static void window_pixels(const char *name, DWORD w) {
     }
     ReleaseDC(window, dc);
     covered(pixels);
-    if (is_named(name, "source wide") || is_named(name, "both out") || is_named(name, "both under")) {
+    if (is_named(name, "source wide") || is_named(name, "both out") || is_named(name, "both under") || is_named(name, "past row")) {
         stripes(pixels);
     }
     /* 100×30 の裏の面の、両方の軸が縮んで切り落とす矩形は全ての行を書く。 */
@@ -126,6 +126,9 @@ static void device(DWORD swap, DWORD w, DWORD h) {
     static const RECT turned = {20, 20, 10, 10}, outside = {100, 100, 120, 120};
     /* 端の切り落としが割り切れない矩形と、両方が外へ出る矩形。 */
     static const RECT left = {-7, -5, 24, 16}, wide = {-7, -5, 70, 55}, far = {-3, 0, 13, 48}, big = {-5, -7, 70, 60};
+    /* 窓の始めと裏の面の終わりで切り、強く縮めるので、残った窓の区間を戻すと裏の面を越える矩形。 */
+    static const RECT deep = {0, -10, 100, 90}, dot = {-1, -1, 2, 2}, tall = {0, -10, 64, 90}, strip = {0, -1, 64, 2};
+    static const RECT broad = {0, 0, 90, 70}, patch = {-5, -5, 13, 9};
     static const REGION none = {32, 1, 0, 0, {0, 0, 0, 0}, {{0, 0, 0, 0}, {0, 0, 0, 0}}};
     static const REGION spill = {32, 1, 1, 16, {-10, -10, 200, 12}, {{-10, -10, 200, 12}, {0, 0, 0, 0}}};
     static const REGION one = {32, 1, 1, 16, {2, 2, 20, 20}, {{2, 2, 20, 20}, {0, 0, 0, 0}}};
@@ -175,6 +178,9 @@ static void device(DWORD swap, DWORD w, DWORD h) {
     present("region cut", w, h, &cut, NULL, &one);
     present("region place", w, h, NULL, &place, &one);
     present("region moved", w, h, &same, &small, &one);
+    present("past dot", w, h, &deep, &dot, NULL);
+    present("past row", w, h, &tall, &strip, NULL);
+    present("past patch", w, h, &broad, &patch, NULL);
     d3d_release("dev.release", dev);
     dev = NULL;
 }
