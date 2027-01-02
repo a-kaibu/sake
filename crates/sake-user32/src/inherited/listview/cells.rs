@@ -8,7 +8,8 @@ use sake::win::kernel32::codepage;
 use sake_gdi32::Hgdi;
 use sake_user32_core::listview::act::Act;
 use sake_geom::Size;
-use sake_user32_core::listview::items_face::{self, Cell, Mark, Painting};
+use sake_user32_core::listview::cut;
+use sake_user32_core::listview::items_face::{Shown, self, Cell, Mark, Painting};
 use sake_user32_core::listview::notice::Ask;
 use sake_user32_core::listview::rows::wide_bytes;
 
@@ -84,6 +85,13 @@ fn picture(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, cell: Cell, shown: Painting)
     Ok(Some(Step::Image(Picture { window: hwnd, images, index, x, y, selected })))
 }
 
+/// `units` の ANSI のバイトと、一覧のフォントでの大きさ。
+fn sized(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, units: &[u16]) -> Result<(Vec<u8>, Size<u32>), End> {
+    let bytes = codepage::ansi(units, ctx.core().code_page).ok_or(unsupported(API, User32Case::VisibleControlRepaint))?;
+    let (width, height) = measure(ctx, hwnd, &bytes)?;
+    Ok((bytes, Size { width: width.unsigned_abs(), height: height.unsigned_abs() }))
+}
+
 /// 枡 `cell` を描く。`lent` が 0 でなければ文字は親の指した `given`、他は一覧の持つ文字。無くなった項目は描かない。
 ///
 /// # 契約
@@ -110,10 +118,16 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, given: u32, cell: Ce
     let (Some(units), Some(place)) = (units, place) else {
         return Ok(Vec::new());
     };
-    let bytes = codepage::ansi(&units, ctx.core().code_page).ok_or(unsupported(API, User32Case::VisibleControlRepaint))?;
-    let (width, height) = measure(ctx, hwnd, &bytes)?;
-    let extent = Size { width: width.unsigned_abs(), height: height.unsigned_abs() };
-    let draws = items_face::cell_ops::<Hgdi>(place, bytes, extent).map_err(|case| unsupported(API, case))?;
+    let (bytes, extent) = sized(ctx, hwnd, &units)?;
+    let room = items_face::room(place);
+    let shown = if i64::from(extent.width) > room {
+        let units = cut::cut(&units, room, |start| Ok::<i64, End>(i64::from(sized(ctx, hwnd, start)?.1.width)))?;
+        let (bytes, cut) = sized(ctx, hwnd, &units)?;
+        Shown { bytes, extent: cut, whole: extent.width }
+    } else {
+        Shown { bytes, extent, whole: extent.width }
+    };
+    let draws = items_face::cell_ops::<Hgdi>(place, shown).map_err(|case| unsupported(API, case))?;
     super::view::drawn(ctx, hwnd, hwnd, draws)?;
     Ok(Vec::new())
 }

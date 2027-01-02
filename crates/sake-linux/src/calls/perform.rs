@@ -18,6 +18,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if matches!(call, Call::Break | Call::Map | Call::MapBytes | Call::Unmap | Call::Execute | Call::ExecuteAt) {
             self.observe()?;
         }
+        if let Some(access) = self.remote_access(call, request.arguments)? {
+            return Ok(Outcome::Remote(access));
+        }
         match call {
             Call::Exit => {
                 let [code, ..] = first32.to_le_bytes();
@@ -116,14 +119,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::RemoveAttribute => self.attributes(Extended::Remove, Subject::Followed(first), [second, third, fourth, fifth]),
             Call::RemoveLinkAttribute => self.attributes(Extended::Remove, Subject::Link(first), [second, third, fourth, fifth]),
             Call::RemoveOpenAttribute => self.attributes(Extended::Remove, Subject::Open(first32.cast_signed()), [second, third, fourth, fifth]),
-            Call::Process => Ok(self.identity().process.into()),
-            Call::ThreadNumber => Ok(self.number.into()),
+            Call::Process => Ok(self.own_number(self.identity().process)),
+            Call::ThreadNumber => Ok(self.own_number(self.number)),
             // set_tid_address の答えもスレッドの番号。覚えた番地には、このメモリを手放すときに 0 を書く。
             Call::ThreadAddress => {
                 self.thread.clear_at(first);
-                Ok(self.number.into())
+                Ok(self.own_number(self.number))
             }
-            Call::Parent => Ok(self.identity().parent.into()),
+            Call::Parent => Ok(self.own_number(self.identity().parent)),
             Call::User16 => Ok(narrow(self.view().users.seen(self.identity().user)).into()),
             Call::Group16 => Ok(narrow(self.view().groups.seen(self.identity().group)).into()),
             Call::User => Ok(self.view().users.seen(self.identity().user).into()),

@@ -121,6 +121,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if direction == Direction::Read && self.disk.files.told_read(fd).is_some() {
             return Err(Failure::Unsupported(Case::RingBlocked));
         }
+        // (`mem` の読み書きは全てのプロセスを持つ側が行うので、環からは扱わない)
+        if self.disk.files.address_space(fd).is_some() {
+            return Err(Failure::Unsupported(Case::RingBlocked));
+        }
         let pieces = match buffer {
             Buffer::One { address, length } => vec![(address, u64::from(length))],
             Buffer::Vector { address, count } => self.pieces(descriptor, address, u64::from(count))?,

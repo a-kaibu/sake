@@ -141,7 +141,7 @@ fn windows_files_are_reproduced() {
         let stride = (width * bits).div_ceil(8);
         let rows = arranged(pixels(case.pattern, stride, height), case.sample, bits);
         let colors = colors(case.palette.0, case.palette.1);
-        let made = file(&Header { width, height, sample: case.sample, per_metre: case.per_metre, colors: &colors }, &rows).expect("書き出せる絵");
+        let made = file(&Header { width, height, sample: case.sample, per_metre: case.per_metre, colors: &colors, filtering: Filtering::Adaptive }, &rows).expect("書き出せる絵");
         if (made.len(), zlib_rs::crc32::crc32(0, &made)) != case.file {
             wrong.push((index, made.len()));
         }
@@ -182,7 +182,7 @@ proptest! {
         let row = row_length(20, sample).expect("行の長さ");
         let rows = data.chunks_exact(row).flatten().copied().collect::<Vec<u8>>();
         let height = u32::try_from(rows.len().checked_div(row).expect("行")).expect("高さ");
-        let made = file(&Header { width: 20, height, sample, per_metre: None, colors: &[] }, &rows).expect("書き出せる絵");
+        let made = file(&Header { width: 20, height, sample, per_metre: None, colors: &[], filtering: Filtering::Adaptive }, &rows).expect("書き出せる絵");
         prop_assert_eq!(unfiltered(&made, row), rows);
     }
 }
@@ -195,7 +195,7 @@ fn large_pictures_leave_in_pieces_as_windows_writes_them() {
         let stride = width.saturating_mul(sample.bits()).div_ceil(8);
         let rows = arranged(pixels(Noise, stride, height), sample, sample.bits());
         let colors = colors(colors_count, true);
-        let mut writer = Writer::new(&Header { width, height, sample, per_metre, colors: &colors }).expect("書き出せる絵");
+        let mut writer = Writer::new(&Header { width, height, sample, per_metre, colors: &colors, filtering: Filtering::Adaptive }).expect("書き出せる絵");
         let (mut made, mut after) = (Vec::new(), Vec::new());
         for (line, row) in (1..).zip(rows.chunks_exact(usize::try_from(stride).expect("長さ"))) {
             let piece = writer.rows(row).expect("行");
@@ -240,7 +240,7 @@ proptest! {
         let row = row_length(16, sample).expect("行の長さ");
         let rows = data.chunks_exact(row).flatten().copied().collect::<Vec<u8>>();
         prop_assume!(!rows.is_empty());
-        let header = Header { width: 16, height: u32::try_from(rows.len().checked_div(row).expect("行")).expect("高さ"), sample, per_metre: None, colors: &[] };
+        let header = Header { width: 16, height: u32::try_from(rows.len().checked_div(row).expect("行")).expect("高さ"), sample, per_metre: None, colors: &[], filtering: Filtering::Adaptive };
         let mut writer = Writer::new(&header).expect("書き出せる絵");
         let mut made = Vec::new();
         for part in rows.chunks(row.saturating_mul(portion)) {
@@ -290,6 +290,6 @@ fn unfiltered(file: &[u8], row: usize) -> Vec<u8> {
 fn paeth_rows_are_written_as_windows_writes_them() {
     let pixels = (0..80_u32).map(|i| i.wrapping_mul(53).wrapping_add(7).to_le_bytes()[0]).collect();
     let rows = arranged(pixels, Rgba8, 32);
-    let made = file(&Header { width: 5, height: 4, sample: Rgba8, per_metre: None, colors: &[] }, &rows).expect("書き出せる絵");
+    let made = file(&Header { width: 5, height: 4, sample: Rgba8, per_metre: None, colors: &[], filtering: Filtering::Adaptive }, &rows).expect("書き出せる絵");
     assert_eq!((made.len(), zlib_rs::crc32::crc32(0, &made)), (144, 0x33bd_5f7d));
 }

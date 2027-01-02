@@ -10,7 +10,7 @@ use sake_winapi::args::GpImage;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Halt, Operation, Step};
 
-use super::{BMP, Source, encoded, file_of, source};
+use super::{PNG, png_of, png_writes, BMP, Source, encoded, file_of, source};
 use crate::cases::GdiplusCase;
 use crate::image::calls::State;
 use crate::objects::answer;
@@ -44,7 +44,7 @@ impl sake_winapi::step::Ask for Put {
 
 /// 書くのを待つ保存。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Writing;
+pub struct Writing(bool);
 
 /// `GdipSaveImageToStream(絵, 流れ, 符号化器, 引数)`。
 ///
@@ -65,6 +65,13 @@ impl Operation for SaveImageStream {
             Err(told) => return Ok(Step::Done(told)),
         };
         let unmeasured = || Halt::Refused(GdiplusCase::UnmeasuredSave.into());
+        if chosen == PNG {
+            if !png_writes(&state, image.0, params)? {
+                return Err(unmeasured());
+            }
+            let head = png_of(&mut state, image.0)?;
+            return Ok(Step::Ask(Put { stream: stream.get(), head, rest: Vec::new() }, Writing(true)));
+        }
         if chosen != BMP {
             return Ok(Step::Done(answer(Status::FileNotFound)));
         }
@@ -75,13 +82,13 @@ impl Operation for SaveImageStream {
         // 見出しの長さは、ファイルの 10 バイト目からの画素の始まり。
         let start = head.get(10..14).and_then(|at| at.try_into().ok()).map(u32::from_le_bytes).and_then(|at| usize::try_from(at).ok()).filter(|&at| at <= head.len()).ok_or_else(unmeasured)?;
         let rest = head.split_off(start);
-        Ok(Step::Ask(Put { stream: stream.get(), head, rest }, Writing))
+        Ok(Step::Ask(Put { stream: stream.get(), head, rest }, Writing(false)))
     }
 
-    fn resume(_: State<'_>, Writing: Writing, reply: Done) -> Result<Step<Put, Writing>, Halt> {
+    fn resume(_: State<'_>, Writing(png): Writing, reply: Done) -> Result<Step<Put, Writing>, Halt> {
         match reply {
             Done::Foreign => Err(Halt::Refused(GdiplusCase::ForeignImageStream.into())),
-            Done::Written { first } => Ok(Step::Done(encoded(Status::Ok, first))),
+            Done::Written { first } => Ok(Step::Done(encoded(Status::Ok, first && !png))),
         }
     }
 }

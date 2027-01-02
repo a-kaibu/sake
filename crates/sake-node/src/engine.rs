@@ -223,7 +223,7 @@ impl Engine for JsEngine<u32> {
             x87.copy_from_slice(&abi::encode_x87(cpu));
         }
         FAULT.with(|cell| cell.set(None));
-        let lent = Lent { bus: core::ptr::from_mut(bus).cast::<()>(), access: access::<u32, Page, B>, code, chain: core::ptr::from_ref(chain), compute: |_, _| None };
+        let lent = Lent { bus: core::ptr::from_mut(bus).cast::<()>(), access: access::<u32, Page, B>, code: core::ptr::from_ref(&code), chain: core::ptr::from_ref(chain), compute: |_, _| None };
         let (number, unlinked) = enter(&LENT, lent, *module, &mut state, run.budget)?;
         let (integer, rest) = state.split_at(abi::INTEGER_LEN);
         let (simd, x87) = rest.split_at(abi::SIMD_LEN);
@@ -255,7 +255,7 @@ impl<I: Arch> WideEngine<I> for JsEngine<Addr64> {
             self.never.as_ptr().addr()
         };
         let mut state = I::encode(cpu, bases(bus, never)?);
-        let lent = Lent { bus: core::ptr::from_mut(bus).cast::<()>(), access: access::<Addr64, WidePage, B>, code, chain: core::ptr::from_ref(chain), compute: sake_wasm::wide::answer::<I> };
+        let lent = Lent { bus: core::ptr::from_mut(bus).cast::<()>(), access: access::<Addr64, WidePage, B>, code: core::ptr::from_ref(&code), chain: core::ptr::from_ref(chain), compute: sake_wasm::wide::answer::<I> };
         let (number, unlinked) = enter(&WIDE_LENT, lent, *module, state.as_mut(), budget)?;
         let steps = I::decode_state(&state, cpu).ok_or("ブロックの状態の記憶が読めない")?;
         Ok(WideCalled { code: number, steps, unlinked })

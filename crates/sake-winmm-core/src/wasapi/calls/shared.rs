@@ -3,6 +3,7 @@
 
 use sake_winapi::args::{ComObject, Flags, ValueType};
 use sake_winapi::guest::Va;
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Halt, Operation, Step, refuse_fault};
 
 use super::enumeration::done;
@@ -10,7 +11,7 @@ use super::formats::{UNSUPPORTED_FORMAT, client, read_format};
 use super::pending::{Pending, operation, resumed};
 use super::prepare::Request;
 use super::streaming::{Then, caught};
-use super::{AudioCase, Block, E_INVALIDARG, E_POINTER, Endpoints, S_OK, Wanting, put};
+use super::{AudioCase, Block, E_INVALIDARG, E_POINTER, Endpoints, S_OK, Wanting, give, put};
 use crate::wasapi::audio::Chosen;
 use crate::wasapi::format::{Verdict, mix};
 use crate::wasapi::request::{self, LAST_CATEGORY, PERIOD_FRAMES, Properties};
@@ -40,7 +41,7 @@ operation!(
 );
 operation!(
     /// IAudioClient3::GetCurrentSharedModeEnginePeriod。
-    GetCurrentSharedModeEnginePeriod, (ComObject, Va, Va), get_current_shared_mode_engine_period
+    GetCurrentSharedModeEnginePeriod, (ComObject, WordOut, Va), get_current_shared_mode_engine_period
 );
 operation!(
     /// IAudioClient3::InitializeSharedAudioStream。
@@ -108,17 +109,17 @@ fn get_shared_mode_engine_period(mut state: Endpoints<'_>, (this, format, usual,
     Ok(done(if accepted { S_OK } else { UNSUPPORTED_FORMAT }))
 }
 
-fn get_current_shared_mode_engine_period(state: Endpoints<'_>, (this, format, frames): (ComObject, Va, Va)) -> Result<Step<Wanting, Pending>, Halt> {
+fn get_current_shared_mode_engine_period(state: Endpoints<'_>, (this, format, frames): (ComObject, WordOut, Va)) -> Result<Step<Wanting, Pending>, Halt> {
     client(&state, this.0)?;
-    if format.get() == 0 || frames.get() == 0 {
+    if format.at().get() == 0 || frames.get() == 0 {
         return Ok(done(E_POINTER));
     }
-    Ok(Step::Ask(Wanting::Block { bytes: mix(), of: Block::Mix }, Pending::Current { format: format.get(), frames: frames.get() }))
+    Ok(Step::Ask(Wanting::Block { bytes: mix(), of: Block::Mix }, Pending::Current { format, frames: frames.get() }))
 }
 
 /// 混ぜる形式の写しの番地 `address` と周期のフレームの数を書く。
-pub(super) fn current(mut state: Endpoints<'_>, [format, frames]: [u32; 2], address: u32) -> Result<Step<Wanting, Pending>, Halt> {
-    put(&mut state.guest, Va::new(format), &address.to_le_bytes())?;
+pub(super) fn current(mut state: Endpoints<'_>, (format, frames): (WordOut, u32), address: u32) -> Result<Step<Wanting, Pending>, Halt> {
+    give(&mut state.guest, format, address)?;
     put(&mut state.guest, Va::new(frames), &PERIOD_FRAMES.to_le_bytes())?;
     Ok(done(S_OK))
 }

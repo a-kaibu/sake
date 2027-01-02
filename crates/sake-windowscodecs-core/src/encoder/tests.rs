@@ -124,7 +124,7 @@ proptest::proptest! {
     /// 辺の上限いっぱいの絵を、その入れ物の書き手が受け取る。
     #[test]
     fn the_largest_side_is_taken_by_the_writer(short in 1_u32..4) {
-        let png = png_write::Header { width: Container::Png.largest_side(), height: short, sample: png_write::Sample::Gray8, per_metre: None, colors: &[] };
+        let png = png_write::Header { width: Container::Png.largest_side(), height: short, sample: png_write::Sample::Gray8, per_metre: None, colors: &[], filtering: png_write::Filtering::Adaptive };
         proptest::prop_assert!(png_write::Writer::new(&png).is_some());
         let jpeg = jpeg_write::Header { width: Container::Jpeg.largest_side(), height: short, pixels: jpeg_write::Pixels::Gray, density: [0, 0] };
         proptest::prop_assert!(jpeg_write::Writer::new(&jpeg).is_some());
