@@ -60,8 +60,7 @@ proptest! {
 
 proptest! {
     #[test]
-    fn a_check_box_paints_a_square_no_wider_than_the_side(left in -50i32..50, top in -50i32..50, width in 0i32..25, height in 0i32..25, checked: bool, third: bool) {
-        let shape = if third { 8 } else { 0 };
+    fn a_button_mark_paints_a_square_near_the_side(left in -50i32..50, top in -50i32..50, width in 0i32..25, height in 0i32..25, checked: bool, shape in prop::sample::select(vec![0u32, 4, 8])) {
         let control = read(Asked { kind: 4, state: shape | if checked { CHECKED } else { 0 } }).unwrap();
         let rect = [left, top, left.saturating_add(width), top.saturating_add(height)];
         let side = width.min(height);
@@ -69,8 +68,8 @@ proptest! {
             None => prop_assert!(side > 19),
             Some(drawn) => {
                 prop_assert_eq!(drawn.done, side > 0);
-                // 一辺 1 の箱は 2 画素。
-                let reach = side.max(2);
+                // 小さいラジオボタンは一辺より 2 画素まで外へ出る。
+                let reach = side.saturating_add(2);
                 for (fill, _) in &drawn.fills {
                     prop_assert!(fill[2].saturating_sub(fill[0]) <= reach && fill[3].saturating_sub(fill[1]) <= reach);
                 }

@@ -1,4 +1,4 @@
-//! DrawFrameControl の押しボタン (DFC_BUTTON の DFCS_BUTTONPUSH)、チェックボックス ([`check`])、スクロールの矢印 (DFC_SCROLL の上下左右) と大きさを変える
+//! DrawFrameControl の押しボタン (DFC_BUTTON の DFCS_BUTTONPUSH)、チェックボックス ([`check`])、ラジオボタン ([`radio`])、スクロールの矢印 (DFC_SCROLL の上下左右) と大きさを変える
 //! つまみ ([`grip`]) が塗るもの
 //! (Windows 実機 guest/drawframe.golden)。色はシステムの色の番号。
 //!
@@ -13,6 +13,8 @@
 mod check;
 mod draw;
 mod grip;
+mod radio;
+mod radios;
 pub use self::draw::{DrawFrameControl, Picture};
 pub use self::grip::grip;
 
@@ -32,6 +34,8 @@ const DFC_SCROLL: u32 = 3;
 const DFC_BUTTON: u32 = 4;
 /// DFCS_BUTTONCHECK。
 const BUTTON_CHECK: u32 = 0x00;
+/// DFCS_BUTTONRADIO。
+const BUTTON_RADIO: u32 = 0x04;
 /// DFCS_BUTTON3STATE。
 const BUTTON_3STATE: u32 = 0x08;
 /// DFCS_BUTTONPUSH。
@@ -86,6 +90,8 @@ pub enum Kind {
     },
     /// スクロールの矢印。
     Arrow(Toward),
+    /// ラジオボタン。
+    Radio,
     /// 大きさを変えるつまみ。`left` は左下の角へ向くもの。
     Grip {
         /// 左向き。
@@ -118,10 +124,10 @@ impl Control {
         self.flags & ADJUSTRECT != 0
     }
 
-    /// 描けたときに LastError を 0 にする (DFC_SCROLL とチェックボックス)。
+    /// 描けたときに LastError を 0 にする (DFC_SCROLL とチェックボックスとラジオボタン)。
     #[must_use]
     pub const fn clears_error(self) -> bool {
-        matches!(self.kind, Kind::Arrow(_) | Kind::Grip { .. } | Kind::Check { .. })
+        matches!(self.kind, Kind::Arrow(_) | Kind::Grip { .. } | Kind::Check { .. } | Kind::Radio)
     }
 }
 
@@ -133,6 +139,7 @@ pub fn read(asked: Asked) -> Option<Control> {
     let common = INACTIVE | PUSHED | HOT | ADJUSTRECT | FLAT_STATE | MONO_STATE;
     let (kind, known) = match (asked.kind, shape) {
         (DFC_BUTTON, BUTTON_CHECK) if CHECK_STATES.contains(&flags) => (Kind::Check { third: false }, flags),
+        (DFC_BUTTON, BUTTON_RADIO) if CHECK_STATES.contains(&flags) => (Kind::Radio, flags),
         (DFC_BUTTON, BUTTON_3STATE) if THIRD_STATES.contains(&flags) => (Kind::Check { third: true }, flags),
         (DFC_BUTTON, BUTTON_PUSH) => (Kind::Push, common | CHECKED),
         (DFC_SCROLL, 0) => (Kind::Arrow(Toward::Up), common),
@@ -174,6 +181,9 @@ pub fn frame(control: Control, rect: [i32; 4]) -> Option<Frame> {
     if let Kind::Check { third } = kind {
         return check::frame(flags, third, rect);
     }
+    if kind == Kind::Radio {
+        return radio::frame(flags, rect);
+    }
     let style = if flags & MONO_STATE != 0 {
         MONO
     } else if flags & FLAT_STATE != 0 {
@@ -195,7 +205,7 @@ pub fn frame(control: Control, rect: [i32; 4]) -> Option<Frame> {
         checker = checked.then_some(middle.0);
     }
     let glyphs = match kind {
-        Kind::Push | Kind::Grip { .. } | Kind::Check { .. } => Vec::new(),
+        Kind::Push | Kind::Grip { .. } | Kind::Check { .. } | Kind::Radio => Vec::new(),
         Kind::Arrow(toward) => arrow(toward, flags, rect)?,
     };
     Some(Frame { fills: face.fills, checker, glyphs, rect: face.rect, done })

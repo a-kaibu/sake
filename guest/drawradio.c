@@ -1,5 +1,5 @@
 /*
- * DrawFrameControl のラジオボタン (DFC_BUTTON の形 1・2・4) の画素と戻り値と長方形。書き方は
+ * DrawFrameControl のラジオボタン (DFC_BUTTON の形 4) の画素と戻り値と長方形。書き方は
  * guest/drawedge.h と同じで、画像は 24x24、長方形の左上は (1, 1)。
  */
 #include "out.h"
@@ -28,9 +28,6 @@ static char letter(DWORD color) {
     return color == 0x00FF00FFu ? '.' : '?';
 }
 
-IMPORT void *WINAPI GetProcAddress(HANDLE module, const char *name);
-IMPORT HANDLE WINAPI LoadLibraryA(const char *name);
-typedef BOOL(WINAPI *SetColors)(int count, const int *indices, const DWORD *values);
 
 static void one(HDC dc, HBRUSH ground, UINT type, UINT state, int left, int width, int height) {
     RECT all = {0, 0, SIDE, SIDE};
@@ -62,7 +59,7 @@ static void one(HDC dc, HBRUSH ground, UINT type, UINT state, int left, int widt
 }
 
 void entry(void) {
-    static const UINT STATES[] = {4, 0x404, 0x204, 0x104, 0x504, 0x4004, 0x4404, 0x8404, 0x1004, 1, 0x401, 2, 0x402};
+    static const UINT STATES[] = {4, 0x404, 0x4004, 0x204, 0x104, 0x504, 0x4404, 0x8004, 0x8404, 0x1004, 0x604};
     static const int SIZES[][2] = {{13, 9}, {9, 13}, {16, 12}, {0, 0}, {-3, 4}};
     HDC screen, dc;
     HBRUSH ground;
@@ -72,19 +69,15 @@ void entry(void) {
     dc = CreateCompatibleDC(screen);
     SelectObject(dc, CreateCompatibleBitmap(screen, SIDE, SIDE));
     ground = CreateSolidBrush(0x00FF00FFu);
-    {
-        static const DWORD OWN[9] = {0x000000C0, 0x0000C000, 0x00C00000, 0x0000C0C0, 0x00C000C0, 0x00C0C000, 0x00404080, 0x00408040, 0x00804040};
-        ((SetColors)GetProcAddress(LoadLibraryA("user32.dll"), "SetSysColors"))(9, INDICES, OWN);
-    }
     for (i = 0; i < 9; i++) {
         colors[i] = GetSysColor(INDICES[i]);
         put_value("color", (DWORD)INDICES[i]);
         put_value(" is", colors[i]);
         put("\r\n");
     }
-    for (i = 0; i < 13; i++) {
+    for (i = 0; i < 11; i++) {
         for (j = 1; j <= 19; j++) {
-            if (i < 2 || j == 13 || j == 6 || (i == 5 && j < 13)) {
+            if (i < 2 || j == 13 || j == 6 || (i == 2 && j < 13)) {
                 one(dc, ground, 4, STATES[i], 1, j, j);
             }
         }
