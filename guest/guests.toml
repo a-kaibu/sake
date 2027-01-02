@@ -7905,6 +7905,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "childowner"
+about = "子のウィンドウを持ち主にして作るウィンドウ (`guest/childowner.c`、Castle of the Winds)。"
+exit = 42
+golden = true
+
+[[guest]]
 name = "childpan"
 about = "子の横のスクロールバーのつまみの位置のゲスト (`guest/childpan.c`、Castle of the Winds)。"
 golden = true
