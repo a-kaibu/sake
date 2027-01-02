@@ -7289,6 +7289,11 @@ about = "Lock か GetDC をしている面の写しと塗りの Direct3D 9 の�
 golden = true
 
 [[guest]]
+name = "d3d9present"
+about = "矩形や領域を渡す Present と、裏の面と大きさの違う窓への Present のゲスト (`guest/d3d9present.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d9rtlock"
 about = "Lock できる描く先の面の Lock と GetDC の Direct3D 9 のゲスト (`guest/d3d9rtlock.c`)。"
 golden = true
