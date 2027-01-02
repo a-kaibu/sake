@@ -5,6 +5,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
+use sake_winapi::word::Word;
 
 use super::enumeration::done;
 use super::pending::{operation, Pending, resumed};
@@ -64,6 +65,17 @@ pub fn read_format(guest: &mut Guest<'_>, at: Va) -> Result<Shape, Halt> {
     Shape::read(&plain, extended.then_some(&extra)).ok_or(Halt::Refused(AudioCase::Format.into()))
 }
 
+/// 欄の食い違う形式への IsFormatSupported の答え (Windows 実機 guest/wasapiclient.golden・guest/x64wasapiclient.golden)。
+///
+/// # 契約
+/// - 後: 32 ビットは E_INVALIDARG、x64 は AUDCLNT_E_UNSUPPORTED_FORMAT @test(a_broken_format_is_answered_by_width)
+const fn broken_answer(width: Word) -> u32 {
+    match width {
+        Word::Narrow => E_INVALIDARG,
+        Word::Wide => UNSUPPORTED_FORMAT,
+    }
+}
+
 fn is_format_supported(mut state: Endpoints<'_>, (this, mode, format, closest): (ComObject, ValueType, Va, WordOut)) -> Result<Step<Wanting, Pending>, Halt> {
     client(&state, this.0)?;
     if closest.at().get() == 0 {
@@ -79,7 +91,7 @@ fn is_format_supported(mut state: Endpoints<'_>, (this, mode, format, closest): 
     }
     match read_format(&mut state.guest, format)?.verdict().map_err(|_| Halt::Refused(AudioCase::Format.into()))? {
         Verdict::Accepted(_) => Ok(done(refused(&mut state.guest, closest, S_OK)?)),
-        Verdict::Broken => Ok(done(refused(&mut state.guest, closest, E_INVALIDARG)?)),
+        Verdict::Broken => Ok(done(refused(&mut state.guest, closest, broken_answer(closest.width()))?)),
         Verdict::Different => Ok(Step::Ask(Wanting::Block { bytes: mix(), of: Block::Closest }, Pending::Closest { out: closest })),
     }
 }
