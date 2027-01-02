@@ -65,7 +65,12 @@ impl<S: Store> Files<S> {
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
     /// - 後: 木の中のものならその `stat`、パイプなら入っている量、外の口ならその番号 @test(every_case_answers_as_macos_did)
     pub fn stat_open(&self, fd: i32) -> Answer<Shown> {
-        match self.table.located(fd)?.target {
+        self.shown_target(self.table.located(fd)?.target)
+    }
+
+    /// 開いたものの指す先 `target` の `fstat`。
+    pub(crate) fn shown_target(&self, target: Target) -> Answer<Shown> {
+        match target {
             Target::Node(id) | Target::Fifo { node: id, .. } | Target::Terminal { node: id, .. } => Ok(Shown::Node(self.show(id)?)),
             Target::PipeRead(id) | Target::PipeWrite(id) => self.table.pipe_state(id),
             Target::Outside(outside) => Ok(Shown::Outside(outside)),
