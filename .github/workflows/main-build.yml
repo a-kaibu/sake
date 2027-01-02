@@ -22,7 +22,7 @@ jobs:
   build:
     name: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     permissions:
       contents: read
       actions: read
@@ -35,7 +35,7 @@ jobs:
           # (合流から結果までの中央値が 432 秒から 258 秒、2027-01-01 の 100 run で見積もった)。
           ref: ${{ github.ref }}
       - uses: ./.github/actions/rust
-      - uses: ./.github/actions/test-tools
+      - uses: ./.github/actions/llvm
       - uses: ./.github/actions/tools
       # PR の clippy が戻す途中結果を、ここで合流のたびに残す。毎時の main の run の残すものは一時間以上古く、その間の下の crate の変更で、
       # PR は毎回ほとんどの crate を調べ直していた (153 のうち 149、145 秒。2027-01-02)。clippy は cargo check の見つける壊れを全て見つける。
@@ -44,7 +44,6 @@ jobs:
           name: clippy
           base: ${{ github.event.before }}
       - name: build
-        id: build
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - uses: ./.github/actions/keep
         # 保存の失敗をビルドの失敗として報告しない。
@@ -60,22 +59,3 @@ jobs:
           note: >-
             直す担当は、この Issue に初めに「直す: (名前かスレッドの題)」とコメントした人。壊した PR の持ち主が書く。
             担当がいれば、ほかの人は直さず、知らせない。
-      # PR の試験が戻す途中結果も、ここで合流のたびに残す。壊れの知らせを遅らせないよう、知らせの後に作る。clippy の分とは混ぜない (両方が膨らむ)。
-      - run: rm -rf target
-        if: "!cancelled() && steps.build.outcome == 'success'"
-      - uses: ./.github/actions/restore
-        if: "!cancelled() && steps.build.outcome == 'success'"
-        with:
-          name: test
-          base: ${{ github.event.before }}
-      - name: 試験を作る
-        if: "!cancelled() && steps.build.outcome == 'success'"
-        # 試験の壊れは main の CI が試験の名前で知らせる。
-        continue-on-error: true
-        run: sake-ci test-build
-      - uses: ./.github/actions/keep
-        if: "!cancelled() && steps.build.outcome == 'success'"
-        continue-on-error: true
-        with:
-          name: test
-          host: true

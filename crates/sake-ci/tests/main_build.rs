@@ -35,22 +35,31 @@ fn the_tip_of_main_is_checked_and_reported() {
     assert!(report.contains("sha=\"$(git rev-parse HEAD)\"") && !report.contains("$GITHUB_SHA"));
 }
 
-/// `made` の後で main build が途中結果 `name` を残し、ci.yml の同じ名前のジョブは残さない。毎時の run も残すと、古いコミットのものが新しい名前で勝つ。
-fn only_the_merge_leaves(name: &str, made: &str, next_job: &str) -> Option<bool> {
-    let (before, after) = WORKFLOW.split_once(made)?;
+/// `workflow` が `made` の前に途中結果 `name` を戻し、後で残すか。
+fn leaves(workflow: &str, name: &str, made: &str) -> Option<bool> {
+    let (before, after) = workflow.split_once(made)?;
     let cache = format!("name: {name}\n");
-    let ci = include_str!("../../../.github/workflows/ci.yml");
-    let job = ci.split_once(&format!("\n  {name}:\n"))?.1.split_once(next_job)?.0;
-    Some([(before, "uses: ./.github/actions/restore"), (before, cache.as_str()), (after, "uses: ./.github/actions/keep"), (after, cache.as_str()), (job, cache.as_str())]
-        .iter()
-        .all(|(text, part)| text.contains(part))
-        && !job.contains("actions/keep"))
+    Some([(before, "uses: ./.github/actions/restore"), (before, cache.as_str()), (after, "uses: ./.github/actions/keep"), (after, cache.as_str())].iter().all(|(text, part)| text.contains(part)))
 }
 
+/// ci.yml のジョブ `name` (次のジョブ `next` の前まで) が、途中結果を残さないか。毎時の run も残すと、古いコミットのものが新しい名前で勝つ。
+fn only_restores(name: &str, next: &str) -> Option<bool> {
+    let ci = include_str!("../../../.github/workflows/ci.yml");
+    let job = ci.split_once(&format!("\n  {name}:\n"))?.1.split_once(next)?.0;
+    Some(job.contains(&format!("name: {name}\n")) && !job.contains("actions/keep"))
+}
+
+/// PR の戻す途中結果を、合流のたびに残す: clippy は main build、test・wasm・flux は warm。
 #[test]
 fn every_merge_leaves_the_results_pull_requests_restore() {
-    assert_eq!(only_the_merge_leaves("clippy", "run: cargo clippy --workspace --all-targets --locked -- -D warnings", "\n  test-wasm:\n"), Some(true));
-    assert_eq!(only_the_merge_leaves("test", "run: sake-ci test-build", "\n  bench:\n"), Some(true));
+    let warm = include_str!("../../../.github/workflows/warm.yml");
+    assert_eq!(leaves(WORKFLOW, "clippy", "run: cargo clippy --workspace --all-targets --locked -- -D warnings"), Some(true));
+    assert_eq!(leaves(warm, "wasm", "cargo clippy -p sake-node --target wasm32-unknown-unknown"), Some(true));
+    assert_eq!(leaves(warm, "test", "run: sake-ci test-build"), Some(true));
+    assert_eq!(leaves(warm, "flux", "run: sake-ci flux"), Some(true));
+    assert_eq!(leaves(WORKFLOW, "test", "run: sake-ci test-build"), None);
+    assert_eq!(only_restores("clippy", "\n  test-wasm:\n"), Some(true));
+    assert_eq!(only_restores("test", "\n  bench:\n"), Some(true));
     let cleanup = include_str!("../../../.github/workflows/caches.yml");
-    assert!(cleanup.contains("workflows: [CI, main build]"));
+    assert!(cleanup.contains("workflows: [CI, main build, warm]"));
 }

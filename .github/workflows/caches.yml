@@ -1,10 +1,10 @@
-# main の CI と合流後のビルドが終わるたびに、途中結果の置き場 (全部で 10 GB) から古い世代を消す。
+# main の CI と合流後のビルドと warm が終わるたびに、途中結果の置き場 (全部で 10 GB) から古い世代を消す。
 # ci.yml のジョブにしない: 消す権限 (actions: write) を、PR のソースを走らせる run にも、ci.yml を呼ぶ毎朝の run にも渡さない。
 name: caches
 
 on:
   workflow_run:
-    workflows: [CI, main build]
+    workflows: [CI, main build, warm]
     types: [completed]
     branches: [main]
 
