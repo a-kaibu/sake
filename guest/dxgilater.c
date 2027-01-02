@@ -295,6 +295,29 @@ void entry(void) {
         done();
         release(old);
     }
+    for (i = 0; SLOT(ENUM, factory, FACTORY2_ENUM_ADAPTERS1)(factory, i, &adapter) == 0; i++) {
+        unsigned __int64 info[4];
+        DWORD kind, cookie;
+        HANDLE event = CreateEventA(NULL, TRUE, FALSE, NULL);
+        line("node1.memory", SLOT(VIDEO_MEMORY, adapter, ADAPTER3_QUERY_MEMORY)(adapter, 1, 0, info));
+        for (kind = 0; kind < 2; kind++) {
+            static const DWORD slots[2] = {ADAPTER3_PROTECT_EVENT, ADAPTER3_BUDGET_EVENT};
+            DWORD turn;
+            for (turn = 0; turn < 3; turn++) {
+                cookie = 0x77;
+                value = SLOT(REGISTER, adapter, slots[kind])(adapter, turn == 2 ? (HANDLE)0x1234 : event, &cookie);
+                put("again");
+                put_value("kind", kind);
+                put_value("hr", value);
+                put_value("cookie", cookie);
+                put_value("signaled", WaitForSingleObject(event, 0) == 0);
+                done();
+                ResetEvent(event);
+            }
+        }
+        CloseHandle(event);
+        release(adapter);
+    }
     release(factory);
     ExitProcess(42);
 }
