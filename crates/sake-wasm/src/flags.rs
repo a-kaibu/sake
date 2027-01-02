@@ -42,9 +42,15 @@ pub struct Formula {
 #[must_use]
 pub fn formula(op: sake_ssa::ir::LazyOp) -> Option<Formula> {
     let block = sake_ssa::lazy::materialize(op);
-    let result = block.steps.last()?.after().flags;
-    let slots = crate::ops::placement(&block.nodes, result)?;
+    let (result, slots) = placed(&block)?;
     Some(Formula { block, slots, result })
+}
+
+/// 式のブロック `block` の最後の statepoint の EFLAGS の値と、値の置き方 ([`crate::ops::placement`])。
+/// ([`formula`] が持っているブロックの欄を直接読むと Flux が止まるので、借りて読む。)
+fn placed(block: &Block) -> Option<(Value, Vec<Option<u32>>)> {
+    let result = block.steps.last()?.after().flags;
+    Some((result, crate::ops::placement(&block.nodes, result)?))
 }
 
 /// `flags(op, a, b, prior)`: 演算の番号 `op` ごとに [`formula`] の式を計算する。0 と知らない番号は `prior` を

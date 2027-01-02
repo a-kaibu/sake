@@ -61,7 +61,12 @@ pub fn function() -> Function {
 
 /// 演算の番号 `code` の式を計算して、値を積む。知らない番号なら何も積まずに `false`。
 fn case(body: &mut Function, code: u32) -> bool {
-    let Some(block) = sake_ssa::x64::lazy::materialize_code(code) else { return false };
+    sake_ssa::x64::lazy::materialize_code(code).is_some_and(|block| emit(body, &block))
+}
+
+/// 式のブロック `block` の statepoint の RFLAGS を計算して、値を積む。置けない式なら何も積まずに `false`。
+/// ([`case`] が持っているブロックの欄を直接読むと Flux が止まるので、借りて読む。)
+fn emit(body: &mut Function, block: &Block) -> bool {
     let Some(result) = block.steps.last().map(|step| step.after().flags) else { return false };
     let Some(slots) = crate::ops::placement(&block.nodes, result) else { return false };
     if u32::clamped(slots.iter().flatten().count()) > MAX_VALUES {
@@ -69,11 +74,11 @@ fn case(body: &mut Function, code: u32) -> bool {
     }
     for (at, slot) in (0u32..).zip(&slots) {
         if let Some(slot) = slot {
-            expression(body, &block, &slots, Value(at), true);
+            expression(body, block, &slots, Value(at), true);
             body.instruction(&Instruction::LocalSet(VALUES.saturating_add(*slot)));
         }
     }
-    expression(body, &block, &slots, result, true);
+    expression(body, block, &slots, result, true);
     true
 }
 
