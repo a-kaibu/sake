@@ -1123,3 +1123,11 @@ NUL を書く。容量 2 以上では両方とも先頭から戻り値の長さ�
   sake は初めの二つと日本語の地域を答え、他は止める (`compare/locale.rs` の表)。
 - 0x411 と 0x7F で一文字のキーが違うのは 0x5C、U+2015、U+3192 からの囲み文字・単位の記号、漢字など。仮名と 、。「」 は同じ。
 - 無い地域 (0x7777・0xFFFF・0x10411) は CompareStringA・W が 0、LCMapStringA が 0 で、ERROR_INVALID_PARAMETER。
+
+## 名前で地域を渡す関数 (guest/locex.golden・x64locex.golden、CI の Windows、2027-01-02)
+
+- EnumSystemLocalesW は旗 0・1・2・4 で A 版と同じ地域を呼び戻す。0x100 は ERROR_INVALID_FLAGS、NULL の呼び戻しは 87。
+- IsValidLocaleName は空の名前・en_US・表に無い正しい形の名前 (xx-ZZ・zz) が TRUE、NULL・!x-sys-default-locale・english・
+  末尾に空白のある名前が FALSE で、最後のエラーは変えない。
+- CompareStringEx は名前の形でない名前と 0 でないハンドルが 87。予約の引数は見ない。
+- GetDateFormatEx・GetTimeFormatEx は空の名前と表に無い正しい形の名前が不変の地域の書式。暦の名前に空の文字列を渡すと 87。
