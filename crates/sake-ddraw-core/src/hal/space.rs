@@ -3,7 +3,7 @@
 //! 状態の番号と意味は Direct3D 8 の装置と同じ。実機 (guest/d3d7halxf.golden)。
 
 use sake_num::{Absent, OrAbsent as _};
-use sake_raster::fixed3d::{FogMode, Haze, Layout, Light, Lighting, Source, Space};
+use sake_raster::fixed3d::{FogMode, FogRange, Haze, Layout, Light, Lighting, Source, Space};
 
 use crate::lamps::Lamp;
 
@@ -26,13 +26,7 @@ pub struct Rig<'a> {
 #[must_use]
 pub fn fog_mode(states: &[u32], code: u32) -> Option<FogMode> {
     let value = |index: usize| f32::from_bits(states.get(index).copied().absent(Absent::PastEnd, 0));
-    Some(match code {
-        0 => FogMode::Vertex,
-        1 => FogMode::Exponential { density: value(38), squared: false },
-        2 => FogMode::Exponential { density: value(38), squared: true },
-        3 => FogMode::Linear { start: value(36), end: value(37) },
-        _ => return None,
-    })
+    FogMode::coded(code, FogRange { start: value(36), end: value(37), density: value(38) })
 }
 
 /// レンダーステート `states` と `rig` から、形 `layout` の頂点の変換する空間を組む。
