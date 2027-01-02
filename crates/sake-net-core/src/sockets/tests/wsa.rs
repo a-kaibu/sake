@@ -26,6 +26,7 @@ proptest! {
     ) {
         let mut world = World::default();
         let mut bytes = memory(INFO, 0x100);
+        bytes.extend((0x24..0x28).map(|offset| (INFO | offset, 0)));
         let info = Va::new(if told { INFO } else { 0 });
         let answer = {
             let World { table, handles, machine, made } = &mut world;
