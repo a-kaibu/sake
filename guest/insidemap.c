@@ -1,8 +1,13 @@
 /*
- * 伸縮する写像の下の太い PS_INSIDEFRAME のペンの楕円と矩形。行は「図形.写像.太さ.箱.線の種類=画素をまとめた値」。
+ * 伸縮する写像の下の太い PS_INSIDEFRAME のペンの楕円 (SHAPE 0) と矩形 (SHAPE 1、insidemaprect.c)。行は
+ * 「図形.写像.太さ.箱.線の種類=画素をまとめた値」。図形を分けるのは、試験で繰り返す命令の数を収めるため。
  * 箱は写像の先の画素で (4,4)-(40,34) などになる論理の矩形。
  */
 #include "widen.h"
+
+#ifndef SHAPE
+#define SHAPE 0
+#endif
 
 IMPORT HGDIOBJ WINAPI GetStockObject(int index);
 
@@ -57,24 +62,22 @@ static void drawn(HDC dc, int shape, int m, int w, int b, int style) {
 
 void entry(void) {
     HDC dc;
-    int shape, m, w, b, style;
+    int m, w, b, style;
     out = GetStdHandle((DWORD)-11);
     dc = canvas(32);
-    for (shape = 0; shape < 2; shape++) {
-        for (m = 0; m < 11; m++) {
-            for (w = 0; w < 4; w++) {
-                for (b = 0; b < 3; b++) {
-                    for (style = 0; style <= 6; style += 6) {
-                        /* 8/5 倍の太さ 4 は、先の形を測っていない直径 (6.4 画素)。 */
-                        if (m == 10 && w == 1) {
-                            continue;
-                        }
-                        /* 箱より大きい内側の枠のペンは、Windows がペンより細く描く形の規則が分かっていない。 */
-                        if ((m == 6 || m == 7) && w == 3 && b == 2 && style == 6) {
-                            continue;
-                        }
-                        drawn(dc, shape, m, widths[w], b, style);
+    for (m = 0; m < 11; m++) {
+        for (w = 0; w < 4; w++) {
+            for (b = 0; b < 3; b++) {
+                for (style = 0; style <= 6; style += 6) {
+                    /* 8/5 倍の太さ 4 は、先の形を測っていない直径 (6.4 画素)。 */
+                    if (m == 10 && w == 1) {
+                        continue;
                     }
+                    /* 箱より大きい内側の枠のペンは、Windows がペンより細く描く形の規則が分かっていない。 */
+                    if ((m == 6 || m == 7) && w == 3 && b == 2 && style == 6) {
+                        continue;
+                    }
+                    drawn(dc, SHAPE, m, widths[w], b, style);
                 }
             }
         }

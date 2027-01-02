@@ -83,7 +83,7 @@ fn draw_rectangle(lent: &mut Drawing<'_>, paper: &Paper, turn: Turn, corners: Co
     let inset = pen.style & 0xF == 6 && stroke::nib(target, &pen)?.is_some();
     let Some(area) = boxed(placed, corners, if inset { Edges::Excluded } else { paper.edges() }) else { return Ok(()) };
     let Some(figure) = Frame::of_pixels(area, Reach::Framed, turn).map(|frame| Figure::rectangle(&frame)) else { return Ok(()) };
-    // 整数倍でない写像の太い PS_INSIDEFRAME の矩形は、内へ寄せた箱を太いペンでなぞる (guest/insidepath.golden・insidemap.golden)。
+    // 整数倍でない写像の太い PS_INSIDEFRAME の矩形は、内へ寄せた箱を太いペンでなぞる (guest/insidepath.golden・insidemaprect.golden)。
     let within = pen.frames_inside() && pen.tip.is_some() && !pen.magnified;
     // ExtCreatePen の楕円の先の矩形の枠は測っていない。
     if matches!(pen.tip, Some(Tip::Oval(_))) && pen.ext {
@@ -104,7 +104,7 @@ fn draw_rectangle(lent: &mut Drawing<'_>, paper: &Paper, turn: Turn, corners: Co
         && !pen.ext
     {
         let miter = target.dc.attributes.miter().value();
-        // 縦横で直径の違う先も、角は尖る (guest/insidemap.golden)。
+        // 縦横で直径の違う先も、角は尖る (guest/insidemaprect.golden)。
         *nib = match pen.tip {
             Some(Tip::Oval(_)) => nib.clone().mitered(miter),
             Some(Tip::Width(_)) | None => rectangle_nib(pen.width, miter),
