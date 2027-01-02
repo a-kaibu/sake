@@ -16083,6 +16083,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "touchask"
+about = "触れる装置の無い機械でのタッチ・ジェスチャー・ペン・回転の関数のゲスト (`guest/touchask.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "drawcaption"
 about = "DrawFrameControl のキャプションのボタンを描くゲスト (`guest/drawcaption.c`)。"
 golden = true

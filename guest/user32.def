@@ -495,3 +495,16 @@ EnumDisplaySettingsExW@16
 ChangeDisplaySettingsW@8
 ChangeDisplaySettingsExA@20
 ChangeDisplaySettingsExW@20
+CloseTouchInputHandle@4
+GetTouchInputInfo@16
+CloseGestureInfoHandle@4
+GetGestureInfo@8
+SetGestureConfig@20
+GetPointerPenInfo@8
+GetPointerTouchInfo@8
+GetPointerFrameTouchInfo@12
+GetPointerFrameTouchInfoHistory@16
+GetPointerDeviceRects@12
+GetDisplayAutoRotationPreferences@4
+SetDisplayAutoRotationPreferences@4
+GetAutoRotationState@4
