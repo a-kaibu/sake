@@ -58,30 +58,30 @@ pub(super) const KEYS: [Symbols; 124] = [
     symbols([1, 0, 0, 0], 1, 2, &[0x2e, 0x3e]), // 60
     symbols([1, 0, 0, 0], 1, 2, &[0x2f, 0x3f]), // 61
     symbols([0, 0, 0, 0], 1, 1, &[0xffe2]), // 62
-    symbols([7, 0, 0, 0], 1, 5, &[0xffaa, 0xffaa, 0xffaa, 0xffaa, 0x1008fe21]), // 63
+    symbols([7, 0, 0, 0], 1, 5, &[0xffaa, 0xffaa, 0xffaa, 0xffaa, 0x1008_fe21]), // 63
     symbols([1, 0, 0, 0], 1, 2, &[0xffe9, 0xffe7]), // 64
     symbols([0, 0, 0, 0], 1, 1, &[0x20]), // 65
     symbols([0, 0, 0, 0], 1, 1, &[0xffe5]), // 66
-    symbols([7, 0, 0, 0], 1, 5, &[0xffbe, 0xffbe, 0xffbe, 0xffbe, 0x1008fe01]), // 67
-    symbols([7, 0, 0, 0], 1, 5, &[0xffbf, 0xffbf, 0xffbf, 0xffbf, 0x1008fe02]), // 68
-    symbols([7, 0, 0, 0], 1, 5, &[0xffc0, 0xffc0, 0xffc0, 0xffc0, 0x1008fe03]), // 69
-    symbols([7, 0, 0, 0], 1, 5, &[0xffc1, 0xffc1, 0xffc1, 0xffc1, 0x1008fe04]), // 70
-    symbols([7, 0, 0, 0], 1, 5, &[0xffc2, 0xffc2, 0xffc2, 0xffc2, 0x1008fe05]), // 71
-    symbols([7, 0, 0, 0], 1, 5, &[0xffc3, 0xffc3, 0xffc3, 0xffc3, 0x1008fe06]), // 72
-    symbols([7, 0, 0, 0], 1, 5, &[0xffc4, 0xffc4, 0xffc4, 0xffc4, 0x1008fe07]), // 73
-    symbols([7, 0, 0, 0], 1, 5, &[0xffc5, 0xffc5, 0xffc5, 0xffc5, 0x1008fe08]), // 74
-    symbols([7, 0, 0, 0], 1, 5, &[0xffc6, 0xffc6, 0xffc6, 0xffc6, 0x1008fe09]), // 75
-    symbols([7, 0, 0, 0], 1, 5, &[0xffc7, 0xffc7, 0xffc7, 0xffc7, 0x1008fe0a]), // 76
+    symbols([7, 0, 0, 0], 1, 5, &[0xffbe, 0xffbe, 0xffbe, 0xffbe, 0x1008_fe01]), // 67
+    symbols([7, 0, 0, 0], 1, 5, &[0xffbf, 0xffbf, 0xffbf, 0xffbf, 0x1008_fe02]), // 68
+    symbols([7, 0, 0, 0], 1, 5, &[0xffc0, 0xffc0, 0xffc0, 0xffc0, 0x1008_fe03]), // 69
+    symbols([7, 0, 0, 0], 1, 5, &[0xffc1, 0xffc1, 0xffc1, 0xffc1, 0x1008_fe04]), // 70
+    symbols([7, 0, 0, 0], 1, 5, &[0xffc2, 0xffc2, 0xffc2, 0xffc2, 0x1008_fe05]), // 71
+    symbols([7, 0, 0, 0], 1, 5, &[0xffc3, 0xffc3, 0xffc3, 0xffc3, 0x1008_fe06]), // 72
+    symbols([7, 0, 0, 0], 1, 5, &[0xffc4, 0xffc4, 0xffc4, 0xffc4, 0x1008_fe07]), // 73
+    symbols([7, 0, 0, 0], 1, 5, &[0xffc5, 0xffc5, 0xffc5, 0xffc5, 0x1008_fe08]), // 74
+    symbols([7, 0, 0, 0], 1, 5, &[0xffc6, 0xffc6, 0xffc6, 0xffc6, 0x1008_fe09]), // 75
+    symbols([7, 0, 0, 0], 1, 5, &[0xffc7, 0xffc7, 0xffc7, 0xffc7, 0x1008_fe0a]), // 76
     symbols([0, 0, 0, 0], 1, 1, &[0xff7f]), // 77
     symbols([0, 0, 0, 0], 1, 1, &[0xff14]), // 78
     symbols([3, 0, 0, 0], 1, 2, &[0xff95, 0xffb7]), // 79
     symbols([3, 0, 0, 0], 1, 2, &[0xff97, 0xffb8]), // 80
     symbols([3, 0, 0, 0], 1, 2, &[0xff9a, 0xffb9]), // 81
-    symbols([7, 0, 0, 0], 1, 5, &[0xffad, 0xffad, 0xffad, 0xffad, 0x1008fe23]), // 82
+    symbols([7, 0, 0, 0], 1, 5, &[0xffad, 0xffad, 0xffad, 0xffad, 0x1008_fe23]), // 82
     symbols([3, 0, 0, 0], 1, 2, &[0xff96, 0xffb4]), // 83
     symbols([3, 0, 0, 0], 1, 2, &[0xff9d, 0xffb5]), // 84
     symbols([3, 0, 0, 0], 1, 2, &[0xff98, 0xffb6]), // 85
-    symbols([7, 0, 0, 0], 1, 5, &[0xffab, 0xffab, 0xffab, 0xffab, 0x1008fe22]), // 86
+    symbols([7, 0, 0, 0], 1, 5, &[0xffab, 0xffab, 0xffab, 0xffab, 0x1008_fe22]), // 86
     symbols([3, 0, 0, 0], 1, 2, &[0xff9c, 0xffb1]), // 87
     symbols([3, 0, 0, 0], 1, 2, &[0xff99, 0xffb2]), // 88
     symbols([3, 0, 0, 0], 1, 2, &[0xff9b, 0xffb3]), // 89
@@ -90,8 +90,8 @@ pub(super) const KEYS: [Symbols; 124] = [
     symbols([0, 0, 0, 0], 1, 1, &[0xfe03]), // 92
     symbols([0, 0, 0, 0], 0, 0, &[]), // 93
     symbols([9, 0, 0, 0], 1, 4, &[0x3c, 0x3e, 0x7c, 0xa6]), // 94
-    symbols([7, 0, 0, 0], 1, 5, &[0xffc8, 0xffc8, 0xffc8, 0xffc8, 0x1008fe0b]), // 95
-    symbols([7, 0, 0, 0], 1, 5, &[0xffc9, 0xffc9, 0xffc9, 0xffc9, 0x1008fe0c]), // 96
+    symbols([7, 0, 0, 0], 1, 5, &[0xffc8, 0xffc8, 0xffc8, 0xffc8, 0x1008_fe0b]), // 95
+    symbols([7, 0, 0, 0], 1, 5, &[0xffc9, 0xffc9, 0xffc9, 0xffc9, 0x1008_fe0c]), // 96
     symbols([0, 0, 0, 0], 0, 0, &[]), // 97
     symbols([0, 0, 0, 0], 1, 1, &[0xff26]), // 98
     symbols([0, 0, 0, 0], 1, 1, &[0xff25]), // 99
@@ -101,7 +101,7 @@ pub(super) const KEYS: [Symbols; 124] = [
     symbols([0, 0, 0, 0], 0, 0, &[]), // 103
     symbols([0, 0, 0, 0], 1, 1, &[0xff8d]), // 104
     symbols([0, 0, 0, 0], 1, 1, &[0xffe4]), // 105
-    symbols([7, 0, 0, 0], 1, 5, &[0xffaf, 0xffaf, 0xffaf, 0xffaf, 0x1008fe20]), // 106
+    symbols([7, 0, 0, 0], 1, 5, &[0xffaf, 0xffaf, 0xffaf, 0xffaf, 0x1008_fe20]), // 106
     symbols([4, 0, 0, 0], 1, 2, &[0xff61, 0xff15]), // 107
     symbols([1, 0, 0, 0], 1, 2, &[0xffea, 0xffe8]), // 108
     symbols([0, 0, 0, 0], 1, 1, &[0xff0a]), // 109
@@ -116,14 +116,14 @@ pub(super) const KEYS: [Symbols; 124] = [
     symbols([0, 0, 0, 0], 1, 1, &[0xff63]), // 118
     symbols([0, 0, 0, 0], 1, 1, &[0xffff]), // 119
     symbols([0, 0, 0, 0], 0, 0, &[]), // 120
-    symbols([0, 0, 0, 0], 1, 1, &[0x1008ff12]), // 121
-    symbols([0, 0, 0, 0], 1, 1, &[0x1008ff11]), // 122
-    symbols([0, 0, 0, 0], 1, 1, &[0x1008ff13]), // 123
-    symbols([0, 0, 0, 0], 1, 1, &[0x1008ff2a]), // 124
+    symbols([0, 0, 0, 0], 1, 1, &[0x1008_ff12]), // 121
+    symbols([0, 0, 0, 0], 1, 1, &[0x1008_ff11]), // 122
+    symbols([0, 0, 0, 0], 1, 1, &[0x1008_ff13]), // 123
+    symbols([0, 0, 0, 0], 1, 1, &[0x1008_ff2a]), // 124
     symbols([0, 0, 0, 0], 1, 1, &[0xffbd]), // 125
     symbols([0, 0, 0, 0], 1, 1, &[0xb1]), // 126
     symbols([6, 0, 0, 0], 1, 2, &[0xff13, 0xff6b]), // 127
-    symbols([0, 0, 0, 0], 1, 1, &[0x1008ff4a]), // 128
+    symbols([0, 0, 0, 0], 1, 1, &[0x1008_ff4a]), // 128
     symbols([3, 0, 0, 0], 1, 2, &[0xffae, 0xffae]), // 129
     symbols([0, 0, 0, 0], 1, 1, &[0xff31]), // 130
     symbols([0, 0, 0, 0], 1, 1, &[0xff34]), // 131

@@ -138,7 +138,7 @@ mod tests {
         #[test]
         fn every_key_fills_its_groups(code in MIN_KEY..=MAX_KEY) {
             let keys = key_symbols(code).unwrap();
-            prop_assert_eq!(keys.syms.len(), usize::from(keys.group_info & 0x0F) * usize::from(keys.width));
+            prop_assert_eq!(keys.syms.len(), usize::from(keys.group_info & 0x0F).saturating_mul(usize::from(keys.width)));
             for group in 0..(keys.group_info & 0x0F) {
                 let named = key_type(keys.types[usize::from(group)]).unwrap();
                 prop_assert!(named.levels <= keys.width);
