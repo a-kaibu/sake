@@ -263,6 +263,33 @@ static void block_orders(void) {
     line("count 4", pooled[4].count);
 }
 
+/* 消した後のブロックの並びを、手放さないプールのテクスチャを持つ四つで見る。 */
+static void block_list(void) {
+    static const int kept[5] = {1, 2, 3, 7, 1};
+    D3DXHANDLE made[5];
+    int i;
+    if (!created(MORE_EFFECT, sizeof MORE_EFFECT)) {
+        return;
+    }
+    for (i = 0; i < 4; i++) {
+        line("record", i);
+        said("BeginParameterBlock", METHOD(effect, 73, EFFECT_PLAIN)(effect));
+        set("t", &pooled[kept[i]]);
+        made[i] = METHOD(effect, 74, ENDED)(effect);
+    }
+    lost("lost with four");
+    said("DeleteParameterBlock 1", METHOD(effect, 76, BLOCK)(effect, made[1]));
+    lost("lost after delete 1");
+    said("BeginParameterBlock", METHOD(effect, 73, EFFECT_PLAIN)(effect));
+    set("t", &pooled[kept[4]]);
+    set("t", &pooled[2]);
+    made[4] = METHOD(effect, 74, ENDED)(effect);
+    lost("lost after another");
+    said("DeleteParameterBlock 0", METHOD(effect, 76, BLOCK)(effect, made[0]));
+    lost("lost after delete 0");
+    released();
+}
+
 /* パラメーターブロックの持つテクスチャと、記録中の OnLostDevice。 */
 static void blocks_of(void) {
     D3DXHANDLE block;
@@ -301,6 +328,7 @@ void entry(void) {
     inside_pass();
     blocks_of();
     block_orders();
+    block_list();
     put("d3dxfxlost: end\r\n");
     ExitProcess(42);
 }
