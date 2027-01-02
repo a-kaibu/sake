@@ -8,7 +8,7 @@ use sake_save::Save;
 
 use super::flight::InFlight;
 use super::standing::Standing;
-use crate::host::{Drawn, InputEvent};
+use crate::host::{Uncounted, InputEvent};
 use crate::win::Outgoing;
 
 /// 実行統括の状態。どの欄も保存する ([`super::saved`])。ホスト、実行器、計測のように実行ごとに作り直すものは [`super::Runtime`] が持つ。
@@ -21,7 +21,7 @@ pub(super) struct State {
     /// 接続から渡され、まだ互換層へ渡していない入力 (届く時刻の順)。
     pub(super) inputs: VecDeque<(Instant, InputEvent)>,
     /// 互換層が写して、まだホストへ知らせていない画素の数。
-    pub(super) drawn: Drawn,
+    pub(super) drawn: Uncounted,
     /// 実行した命令の数。
     pub(super) steps: u64,
     /// 実行する命令の数の上限 ([`super::Options::step_limit`])。
@@ -41,7 +41,7 @@ impl State {
             outgoing: BTreeMap::new(),
             in_flight: BTreeMap::new(),
             inputs: VecDeque::new(),
-            drawn: Drawn::default(),
+            drawn: Uncounted::default(),
             steps: 0,
             step_limit,
             clock_steps: 0,

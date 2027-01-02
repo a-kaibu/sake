@@ -77,6 +77,8 @@ mod wide_arm64;
 #[cfg(test)]
 mod wide_calls;
 #[cfg(test)]
+mod wide_lazy;
+#[cfg(test)]
 mod wide_module;
 #[cfg(test)]
 mod wide_pair;

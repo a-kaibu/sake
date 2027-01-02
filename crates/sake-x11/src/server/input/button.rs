@@ -2,6 +2,7 @@
 
 use sake_geom::Point;
 
+use crate::keyboard::Motion;
 use super::{Delivery, Device, Origin, Reached, held};
 use crate::server::crossing::{Crossing, Mode};
 use crate::server::grab::Source;
@@ -30,9 +31,14 @@ impl Server {
         }
         // 装置の出来事は、中核の装置の前に、押しと離しのそれぞれで送る。
         let slave = self.slave_press(target, button);
+        // Xvfb は、ボタンの状態を装置の出来事と中核の出来事のそれぞれで知らせる。
+        self.xkb_buttons(Motion::Down, button, held(button));
         let pressed = self.press(target, button);
+        self.xkb_buttons_again(Motion::Down, button);
         self.slave_release(target, button, slave);
+        self.xkb_buttons(Motion::Up, button, 0);
         self.release(pressed, target, button);
+        self.xkb_buttons_again(Motion::Up, button);
         Ok(())
     }
 

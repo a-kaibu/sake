@@ -8,6 +8,7 @@ mod configure;
 mod dashes;
 mod wide;
 mod xinput;
+mod xkb;
 mod controls;
 mod measure;
 mod normal;

@@ -7289,6 +7289,11 @@ about = "Lock か GetDC をしている面の写しと塗りの Direct3D 9 の�
 golden = true
 
 [[guest]]
+name = "d3d9rtlock"
+about = "Lock できる描く先の面の Lock と GetDC の Direct3D 9 のゲスト (`guest/d3d9rtlock.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d9tex"
 about = "Direct3D 9 の面の DC (GetDC・ReleaseDC) とテクスチャの更新 (AddDirtyRect・UpdateTexture)のゲスト (`guest/d3d9tex.c`、体験版 47d8)。"
 golden = true
@@ -8668,6 +8673,12 @@ golden = true
 name = "oncemenutext"
 about = "メニューを作って変える関数がプロセスで最初の GetSystemMetrics の準備を済ませないことを確かめるゲスト (`guest/oncemenutext.c`、体験版 a3fd)。"
 golden = true
+
+[[guest]]
+name = "blitclock"
+about = "描画と小さな API の呼び出しを繰り返す間も QueryPerformanceCounter が進むことを問うゲスト (`guest/blitclock.c`、`crates/sake/tests/blitclock.rs`)。命令ごとに時刻の進むホストで動かす。"
+golden = true
+own = true
 
 [[guest]]
 name = "bltedge"

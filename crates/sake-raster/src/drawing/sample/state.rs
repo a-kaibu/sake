@@ -1,9 +1,10 @@
 //! 標本の取り方と、テクスチャの面。
 
+use sake_save::Save;
 use super::*;
 
 /// テクスチャの外の座標の扱い (D3DTEXTUREADDRESS)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Address {
     /// 繰り返す。
     Wrap,
@@ -30,7 +31,7 @@ impl Address {
 }
 
 /// 標本の取り方 (D3DTEXTUREFILTERTYPE)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Filter {
     /// 一番近いテクセル。
     Point,
@@ -39,7 +40,7 @@ pub enum Filter {
 }
 
 /// 線形の標本の混ぜ方。元の形式で決まる。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Mixing {
     /// 32 ビットの色: 1/128 より小さい端数を捨てる。
     Fine,
@@ -50,7 +51,7 @@ pub enum Mixing {
 }
 
 /// 描く命令が持つテクスチャ: その時の画素と、標本の取り方。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub struct Sheet {
     /// 幅。
     pub width: u16,

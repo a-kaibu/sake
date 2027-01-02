@@ -23,12 +23,15 @@ pub(super) enum Code {
     Name,
     Length,
     Device,
+    /// XKB の `BadKeyboard`。
+    Keyboard,
 }
 
 impl Code {
     pub(super) const fn number(self) -> u8 {
         match self {
             Code::Request => 1,
+            Code::Keyboard => 137,
             Code::Value => 2,
             Code::Window => 3,
             Code::Pixmap => 4,

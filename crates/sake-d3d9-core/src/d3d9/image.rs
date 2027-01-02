@@ -9,7 +9,10 @@ use sake_raster::geom::Size;
 use sake_save::Save;
 use sake_winapi::guest::Va;
 
+use self::window::Opening;
 use super::surface::Shape;
+
+pub mod window;
 
 /// D3DPOOL_DEFAULT。
 pub const POOL_DEFAULT: u32 = 0;
@@ -70,8 +73,8 @@ pub struct Image {
     pub hold: Hold,
     /// 描く命令に最後に渡した、ゲストのメモリの画素の写し。
     pub sent: Option<Rc<Vec<u8>>>,
-    /// CPU が Lock できる描く先の面として作ったか (CreateRenderTarget の引数)。
-    pub lockable: bool,
+    /// CPU が面の画素に届く方法。
+    pub opening: Opening,
 }
 
 /// 面の画素を CPU に貸している形。一度に一つだけ。
@@ -90,7 +93,7 @@ impl Image {
     /// 画素 `pixels` を持つ、貸していない面。
     #[must_use]
     pub const fn new(shape: Shape, pixels: Pixels) -> Self {
-        Image { shape, pixels, hold: Hold::Free, sent: None, lockable: false }
+        Image { shape, pixels, hold: Hold::Free, sent: None, opening: Opening::Shut }
     }
 
     /// D3DSURFACE_DESC の八語。
@@ -147,6 +150,18 @@ impl Image {
         match self.pixels {
             Pixels::Guest(base) => Some(base),
             Pixels::Host(_) | Pixels::Depth(_) => None,
+        }
+    }
+
+    /// 面の持つゲストのメモリの領域の先頭: 画素を置く領域か、画素を見せる窓。
+    ///
+    /// # 契約
+    /// - 後: 面が消えるときに返す領域 @test(sake::guests d3d9rtlock::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn region(&self) -> Option<Va> {
+        match (self.memory(), self.opening) {
+            (Some(base), _) | (None, Opening::Window(base)) => Some(base),
+            (None, Opening::Shut | Opening::Depth) => None,
         }
     }
 

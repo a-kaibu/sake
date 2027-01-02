@@ -40,6 +40,8 @@ pub enum Wanted {
     Indices(Buffered),
     /// 画素をゲストのメモリに置く面。
     Plain(Shape),
+    /// CPU が Lock できる色の描く先の面。画素を見せる窓をゲストのメモリに取る。
+    Windowed(Shape),
     /// テクスチャ。
     Textured {
         /// 求め。
@@ -55,7 +57,7 @@ impl Wanted {
     pub(crate) fn ready(self) -> Kind {
         match self {
             Wanted::Ready(kind) => kind,
-            Wanted::Vertices(_) | Wanted::Indices(_) | Wanted::Plain(_) | Wanted::Textured { .. } => panic!("領域の要る物"),
+            Wanted::Vertices(_) | Wanted::Indices(_) | Wanted::Plain(_) | Wanted::Windowed(_) | Wanted::Textured { .. } => panic!("領域の要る物"),
         }
     }
 }

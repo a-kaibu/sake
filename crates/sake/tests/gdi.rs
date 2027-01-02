@@ -44,7 +44,7 @@ use sake::win::{Env, Reply, Windows};
         let mut backings = Backings::new(&mut kernel, options.limits.backing_bytes()).expect("実体");
         let mut region = VecRegion::default();
         let mut outgoing = BTreeMap::new();
-        let mut drawn = sake::host::Drawn::default();
+        let mut drawn = sake::host::Uncounted::default();
         let mut outputs = Vec::new();
         let mut env = Env::new(&mut kernel, &mut backings, &mut region, &mut host, &mut outgoing, &mut drawn, &mut outputs);
         let program = Program::exe(sake_testkit::GDITEXTZERO);

@@ -225,6 +225,8 @@ pub(crate) struct Table {
     mappings: mapped::Mappings,
     pub(crate) locks: crate::lock::Locks,
     pub(crate) records: crate::lock::Records,
+    /// 鍵を取った順とプロセスと、待っているスレッド。
+    pub(crate) noted: crate::lock::Noted,
 }
 
 /// パイプに内容が入ったときの起こしの旗 (`EPOLLIN | EPOLLRDNORM`)。

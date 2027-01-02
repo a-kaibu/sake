@@ -42,11 +42,11 @@ fn load(guest: &mut Guest<'_>, from: u32, into: &mut [u8]) -> Result<(), Halt> {
     guest.read_into(Va::new(from), into).map_err(|_| refused(D3d9Case::UnreadableArgs))
 }
 
-fn load_vec(guest: &mut Guest<'_>, from: u32, len: u32) -> Result<Vec<u8>, Halt> {
+pub(super) fn load_vec(guest: &mut Guest<'_>, from: u32, len: u32) -> Result<Vec<u8>, Halt> {
     guest.read_vec(Va::new(from), host_len(len)).map_err(|_| refused(D3d9Case::UnreadableArgs))
 }
 
-fn store(guest: &mut Guest<'_>, into: u32, bytes: &[u8]) -> Result<(), Halt> {
+pub(super) fn store(guest: &mut Guest<'_>, into: u32, bytes: &[u8]) -> Result<(), Halt> {
     guest.write(Va::new(into), bytes).map_err(|_| refused(D3d9Case::UnwritableOut))
 }
 
