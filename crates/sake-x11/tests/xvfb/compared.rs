@@ -10,6 +10,7 @@ mod wide;
 mod xinput;
 mod controls;
 mod measure;
+mod normal;
 mod movement;
 mod events;
 mod focus;

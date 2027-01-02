@@ -163,3 +163,106 @@ fn xinput_selections_and_properties_match_xvfb() {
         compare(order, properties);
     }
 }
+
+/// 装置の入力を、選んだ形ごとに比べる。`devices` を選んだウィンドウ (`root` なら根) に、`core` の中核の出来事も選ぶ。
+fn watched(talk: &mut Talk<'_>, device: u16, on_root: bool, core: u32) {
+    version(talk, 2, 4);
+    opened(talk, &[(1, 0, 10, 10, 100, 100, 0, core), (2, 1, 20, 20, 30, 30, 0, 0)], &[1, 2]);
+    // 装置の変化・キー・ボタン・動き・出入り・焦点。
+    let events: &[u8] = &[0xFE, 0x07, 0, 0];
+    let window = if on_root { talk.root } else { talk.id(1) };
+    select(talk, window, &[(device, events)]);
+    talk.sync();
+}
+
+fn pointed(talk: &mut Talk<'_>) {
+    for at in [(20, 20), (40, 40), (500, 500), (60, 60)] {
+        talk.click(at.0, at.1);
+    }
+}
+
+#[test]
+fn xinput_pointer_events_match_xvfb() {
+    for order in [Order::Little, Order::Big] {
+        for (device, on_root, core) in [(0, false, 0), (1, false, 0), (1, false, 0x0020_007F), (0, true, 0)] {
+            compare(order, |talk| {
+                watched(talk, device, on_root, core);
+                pointed(talk);
+            });
+        }
+    }
+}
+
+fn typed(talk: &mut Talk<'_>) {
+    talk.click(40, 40);
+    talk.type_text("aB");
+    talk.press(&["ctrl+a", "Enter"]);
+}
+
+/// `SetInputFocus` と `WarpPointer`。
+fn focused(talk: &mut Talk<'_>) {
+    for (revert, target) in [(1_u8, talk.id(1)), (2, talk.id(2)), (0, talk.root), (0, 1)] {
+        let request = talk.request(42, revert).u32(target).u32(0);
+        talk.send(request);
+        talk.sync();
+        talk.type_text("x");
+    }
+    for (x, y) in [(40, 40), (45, 45), (500, 500)] {
+        let request = talk.request(41, 0).u32(0).u32(talk.root).i16(0).i16(0).u16(0).u16(0).i16(x).i16(y);
+        talk.send(request);
+        talk.sync();
+    }
+}
+
+#[test]
+fn xinput_key_and_focus_events_match_xvfb() {
+    for order in [Order::Little, Order::Big] {
+        for (device, on_root, core) in [(0, false, 0), (1, false, 0), (1, false, 0x0020_007F), (0, true, 0)] {
+            compare(order, |talk| {
+                watched(talk, device, on_root, core);
+                typed(talk);
+            });
+            compare(order, |talk| {
+                watched(talk, device, on_root, core);
+                focused(talk);
+            });
+        }
+    }
+}
+
+/// ボタンを受け身で掴んだ時と、ポインタを能動で掴んだ時は、中核の出来事だけが掴んだ接続に届く。
+fn grabbed(talk: &mut Talk<'_>) {
+    let own = talk.id(1);
+    let request = talk.request(28, 0).u32(own).u16(0x000C).u8(1).u8(1).u32(0).u32(0).u8(1).u8(0).u16(0x8000);
+    talk.send(request);
+    // 入力は別の接続から送るので、要求が済むのを待つ。
+    talk.sync();
+    talk.click(40, 40);
+    let request = talk.request(29, 1).u32(own).u16(0x8000).u16(0);
+    talk.send(request);
+    // 入力は別の接続から送るので、要求が済むのを待つ。
+    talk.sync();
+    let request = talk.request(26, 0).u32(own).u16(0x007C).u8(1).u8(1).u32(0).u32(0).u32(0);
+    talk.send(request);
+    // 入力は別の接続から送るので、要求が済むのを待つ。
+    talk.sync();
+    talk.click(60, 60);
+    talk.click(500, 500);
+    let request = talk.request(27, 0).u32(0);
+    talk.send(request);
+    // 入力は別の接続から送るので、要求が済むのを待つ。
+    talk.sync();
+    talk.click(40, 40);
+}
+
+#[test]
+fn xinput_events_under_grabs_match_xvfb() {
+    for order in [Order::Little, Order::Big] {
+        for (device, core) in [(0, 0), (1, 0x7F)] {
+            compare(order, |talk| {
+                watched(talk, device, false, core);
+                grabbed(talk);
+            });
+        }
+    }
+}

@@ -1,13 +1,17 @@
 //! XInput2 の拡張の要求。
 
-use super::{Client, Code, Connection, Fail, Server, Unsupported, WindowId, owner};
+use super::{Client, Code, Connection, Fail, Phase, Server, Unsupported, WindowId, owner};
 use crate::wire::Fields;
 
+mod deliver;
 mod devices;
+pub(super) mod events;
+mod focus;
 mod properties;
 mod query;
 mod select;
 
+pub(super) use deliver::Switched;
 pub(super) use select::Selections;
 
 /// XInput の要求の番号 (Xvfb と同じ)。
@@ -51,6 +55,14 @@ impl Version {
 }
 
 impl Connection {
+    /// 開いた接続のバイトの順。
+    pub(super) const fn order(&self) -> Option<crate::wire::Order> {
+        match self.phase {
+            Phase::Open(order) => Some(order),
+            Phase::Greeting => None,
+        }
+    }
+
     /// 中核の出来事か誤りを送る。Xorg は送る前に、その接続の使う鍵盤を決める (`XkbFilterEvents`)。
     pub(super) fn core_message(&mut self, bytes: impl IntoIterator<Item = u8>) {
         self.input.picked = true;

@@ -3,12 +3,12 @@
 use sake_geom::Point;
 use sake_num::{Absent, OrAbsent as _};
 
+use super::events;
 use crate::server::input::Pointer;
 use crate::server::{Client, Code, Fail, Server};
 use crate::wire::{Fields, Writer};
 
-/// 中核のポインタの番号。
-pub(super) const POINTER: u16 = 2;
+pub(super) use super::events::POINTER;
 
 /// 装置の役。
 #[derive(Clone, Copy)]
@@ -83,6 +83,18 @@ struct Labels {
 }
 
 impl Server {
+    /// 中核の装置 `master` の持つものが、XTEST の装置のものに変わった。
+    pub(super) fn xi_changed(&mut self, client: Client, master: u16) {
+        let Some(device) = DEVICES.iter().find(|device| device.id == master) else { return };
+        let source = if master == events::POINTER { events::XTEST_POINTER } else { events::XTEST_KEYBOARD };
+        let labels = self.labels();
+        let pointer = self.pointer;
+        self.generic(client, (events::CHANGED, master), |out| {
+            // 理由は装置の切り替え (`XISlaveSwitch`)。
+            classes(out.u16(class_count(device)).u16(source).u8(1).zeros(11), device, source, &labels, pointer, ValueOrder::Server)
+        });
+    }
+
     fn labels(&self) -> Labels {
         let number = |name: &str| self.atoms.find(name.as_bytes()).map_or(0, |atom| atom.0);
         Labels { buttons: BUTTONS.map(number), axes: ["Rel X", "Rel Y"].map(number) }
@@ -124,21 +136,36 @@ fn length(bytes: usize) -> u16 {
 
 /// 装置一つ分の `xXIDeviceInfo` と、その持つものの並び。
 fn described(out: Writer, device: &Device, labels: &Labels, pointer: Pointer) -> Writer {
-    let classes: u16 = match device.has {
+    let name = sake_num::Clamped::clamped(device.name.len());
+    let out = out.u16(device.id).u16(device.role.number()).u16(device.attached).u16(class_count(device)).u16(name).u8(1).u8(0).padded(device.name.as_bytes());
+    classes(out, device, device.id, labels, pointer, ValueOrder::Client)
+}
+
+const fn class_count(device: &Device) -> u16 {
+    match device.has {
         Has::Buttons { .. } => 3,
         Has::Keys => 1,
-    };
-    let name = sake_num::Clamped::clamped(device.name.len());
-    let out = out.u16(device.id).u16(device.role.number()).u16(device.attached).u16(classes).u16(name).u8(1).u8(0).padded(device.name.as_bytes());
+    }
+}
+
+/// 軸の今の値を書くバイトの順。Xorg は `DeviceChanged` の値の欄だけを、相手の順に直さず自分の順 (小さい方が先) で送る。
+#[derive(Clone, Copy)]
+enum ValueOrder {
+    Client,
+    Server,
+}
+
+/// 装置の持つものの並び。`source` は持つものを出した装置。
+fn classes(out: Writer, device: &Device, source: u16, labels: &Labels, pointer: Pointer, order: ValueOrder) -> Writer {
     match device.has {
-        Has::Keys => keys(out, device.id),
+        Has::Keys => keys(out, source),
         Has::Buttons { count, axes } => {
             let at = match axes {
                 Axes::Pointer => pointer.at,
                 Axes::Touched => pointer.touched,
                 Axes::Still => Point { x: 0, y: 0 },
             };
-            valuators(buttons(out, device.id, count, labels), device.id, at, labels)
+            valuators(buttons(out, source, count, labels), source, (at, order), labels)
         }
     }
 }
@@ -166,12 +193,17 @@ fn buttons(out: Writer, device: u16, count: u16, labels: &Labels) -> Writer {
 }
 
 /// x と y の軸。値は FP3232 で、下限と上限は -1。
-fn valuators(mut out: Writer, device: u16, at: Point<i32>, labels: &Labels) -> Writer {
+fn valuators(mut out: Writer, device: u16, (at, order): (Point<i32>, ValueOrder), labels: &Labels) -> Writer {
     for (number, (label, value)) in (0_u16..).zip(labels.axes.into_iter().zip([at.x, at.y])) {
         out = out.u16(2).u16(11).u16(device).u16(number).u32(label);
-        for whole in [-1, -1, value] {
+        for whole in [-1, -1] {
             out = out.u32(i32::cast_unsigned(whole)).u32(0);
         }
+        out = match order {
+            ValueOrder::Client => out.u32(i32::cast_unsigned(value)),
+            ValueOrder::Server => out.raw(&value.to_le_bytes()),
+        }
+        .u32(0);
         out = out.u32(0).u8(0).zeros(3);
     }
     out
