@@ -36,7 +36,11 @@ pub fn get_unicode_ranges(mut glyphs: Glyphs<'_>, (this, DataLength(max), out, c
     let all = u32::try_from(ranges.len()).map_err(|_| broken())?;
     glyphs.guest.write(count, &all.to_le_bytes())?;
     let kept = usize::try_from(max).map_err(|_| broken())?;
-    let bytes: Vec<u8> = ranges.iter().take(kept).flat_map(|&(first, last)| [first.to_le_bytes(), last.to_le_bytes()]).flatten().collect();
+    let mut bytes = Vec::new();
+    for (first, last) in ranges.into_iter().take(kept) {
+        bytes.extend_from_slice(&first.to_le_bytes());
+        bytes.extend_from_slice(&last.to_le_bytes());
+    }
     glyphs.guest.write(out, &bytes)?;
     Ok(Answer::new(if max < all { E_NOT_SUFFICIENT_BUFFER } else { S_OK }))
 }
@@ -177,8 +181,13 @@ pub fn are_characters_local(glyphs: Glyphs<'_>, (this, items, DataLength(count),
         let size = usize::try_from(count).ok().and_then(|count| count.checked_mul(4)).ok_or_else(broken)?;
         let read = glyphs.guest.read_vec(items, size)?;
         let (file, face) = file_of(glyphs.files, look)?;
-        let mut points = read.as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)).filter(|&point| point <= 0x10_FFFF);
-        points.try_fold(true, |all, point| Ok(all && file.glyph(face, point).ok_or_else(broken)? != 0))
+        for word in read.as_chunks().0 {
+            let point = u32::from_le_bytes(*word);
+            if point <= 0x10_FFFF && file.glyph(face, point).ok_or_else(broken)? == 0 {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     })
 }
 
