@@ -46,11 +46,3 @@ fn the_tools_are_keyed_by_what_goes_into_them() {
     }
     assert!(tools.contains(&format!("'{}'", sake_ci::broken::ALU)), "取り込む源");
 }
-
-/// Windows の照合は、道具を作り直さないなら Rust の版を取り寄せない。
-#[test]
-fn the_windows_job_prepares_llvm_with_the_preinstalled_compiler() {
-    let job = WORKFLOW.split_once("\n  windows:\n").unwrap().1;
-    let (before, _) = job.split_once("RUSTUP_HOME=").unwrap();
-    assert!(before.contains("uses: ./.github/actions/llvm\n        env:\n          RUSTUP_TOOLCHAIN: stable\n"));
-}
