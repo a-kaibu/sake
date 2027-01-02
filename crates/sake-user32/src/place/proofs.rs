@@ -128,19 +128,19 @@ fn user_client_grows() {
     assert_eq!(crate::place::visible::client_grows(old, new), expected);
 }
 
-/// SetWindowLongA の GWL_EXSTYLE は、WS_EX_ACCEPTFILES (0x10) と WS_EX_WINDOWEDGE (0x100、外す向きだけ) だけの変化か、WS_EX_TOPMOST (8) だけを
-/// 足す値を受ける。ウィンドウの拡張様式で変わるのは WS_EX_ACCEPTFILES だけで、知らせる値は足せない WS_EX_TOPMOST の他は渡した値。任意の様式。
+/// SetWindowLongA の GWL_EXSTYLE は、WS_EX_ACCEPTFILES (0x10) と WS_EX_LAYERED (0x80000) と WS_EX_WINDOWEDGE (0x100、外す向きだけ) だけの変化か、WS_EX_TOPMOST (8) だけを
+/// 足す値を受ける。ウィンドウの拡張様式で変わるのは WS_EX_ACCEPTFILES と WS_EX_LAYERED だけで、知らせる値は足せない WS_EX_TOPMOST の他は渡した値。任意の様式。
 #[kani::proof]
 #[kani::unwind(5)]
 fn user_ex_style_rewrite() {
     let [old, value]: [u32; 2] = kani::any();
     let topmost = value ^ old == 8 && old & 8 == 0;
-    let written = (old ^ value) & !0x110 == 0 && (old & 0x100 != 0 || value & 0x100 == 0);
+    let written = (old ^ value) & !0x8_0110 == 0 && (old & 0x100 != 0 || value & 0x100 == 0);
     match sake_user32_core::restyle::ex_style_rewrite(sake_user32_core::restyle::Change { old, new: value }) {
         Some(styles) => {
             assert!(topmost || written);
-            assert_eq!(styles.stored & !0x10, old & !0x10);
-            assert_eq!(styles.stored & 0x10, value & 0x10);
+            assert_eq!(styles.stored & !0x8_0010, old & !0x8_0010);
+            assert_eq!(styles.stored & 0x8_0010, value & 0x8_0010);
             assert_eq!(styles.told, if topmost { old } else { value });
         }
         None => assert!(!topmost && !written),
