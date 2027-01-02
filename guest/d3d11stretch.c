@@ -1,4 +1,4 @@
-/* 裏の面と寸法の違うウィンドウへの Present が、窓にどの画素を出すかを測る。 */
+/* 裏の面と寸法の違うウィンドウへの Present が、窓にどの画素を出すか。 */
 #include "user.h"
 #include "d3d11.h"
 #include "gdi.h"
@@ -86,7 +86,10 @@ void entry(void) {
     wc.instance = GetModuleHandleA(NULL);
     wc.class_name = "stretch";
     RegisterClassA(&wc);
-    for (effect = 0; effect <= 4; effect += 4) {
+    for (effect = 0; effect <= 4; effect++) {
+        if (effect == 2) {
+            continue;
+        }
         try(effect, 4, 3, 16, 12, 0);
         try(effect, 4, 3, 10, 7, 0);
         try(effect, 5, 4, 13, 11, 1);
