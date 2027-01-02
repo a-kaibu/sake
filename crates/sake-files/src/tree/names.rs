@@ -1,5 +1,6 @@
 //! 木の中の名前の付け外しと、名前の探し方。
 
+use crate::tree::Origin;
 use crate::name::Name;
 use crate::tree::{Collected, NodeId, Tree};
 use crate::{Answer, Failure, Reading, Refusal};
@@ -131,5 +132,13 @@ impl Tree {
             at = parent;
         }
         Ok(true)
+    }
+
+    /// `id` が `/proc` と、カーネルが見せる名前空間の中のものか。
+    pub(crate) fn on_proc(&self, id: NodeId) -> Answer<bool> {
+        Ok(match self.node(id)?.origin {
+            Origin::Processes | Origin::Settings | Origin::Descriptors(_) | Origin::Details(_) | Origin::NamespaceLinks | Origin::Namespaces | Origin::Threads | Origin::Thread => true,
+            Origin::User | Origin::Shared | Origin::Devices => false,
+        })
     }
 }
