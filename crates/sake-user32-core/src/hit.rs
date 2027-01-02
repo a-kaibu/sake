@@ -1,5 +1,6 @@
 //! 枠 (クライアントの外) の点の当たりの規則。WindowFromPoint が手続きに尋ねるかと、WM_NCHITTEST の既定の答え。
 
+pub mod answer;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

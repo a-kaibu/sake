@@ -1,7 +1,7 @@
 //! 機械の様子を見せる `/sys`。CPU が一つ、記憶の固まり (ノード) が一つの機械。
 
 use crate::store::Store;
-use crate::tree::{Fixed, NewBody, Told};
+use crate::tree::{Fixed, NewBody, Origin, Told};
 use crate::{Answer, Files, Identity};
 
 /// `/sys` そのものの権限。
@@ -53,7 +53,7 @@ impl<S: Store> Files<S> {
     /// - 後: `/sys/devices/system/cpu` に CPU が一つ @test(system_tree_matches_linux)
     /// - 失敗: 変えうる self.tree — 前の名前を置いた後で断る
     pub(super) fn show_system(&mut self, system: Identity) -> Answer<()> {
-        self.expose(b"/sys", NewBody::Directory, (system, TOP_RIGHTS), system)?;
+        self.found_volume(b"/sys", (system, TOP_RIGHTS), Origin::System)?;
         for directory in DIRECTORIES {
             self.expose(directory, NewBody::Directory, (system, DIRECTORY_RIGHTS), system)?;
         }

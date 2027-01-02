@@ -3,6 +3,7 @@
 use proptest::prelude::*;
 
 use super::{Canvas, Channels, Corner, Trace};
+use crate::drawing::raster::recorded::words;
 use crate::drawing::{DrawWords, Pipeline};
 use crate::geom::Size;
 
@@ -32,13 +33,9 @@ fn drawn(ends: &[[Corner; 2]]) -> Vec<(u32, u32)> {
 fn measured(name: &str) -> Vec<(u32, u32)> {
     let golden = include_str!("../../../../../../guest/d3d9line.golden");
     let mut lines = golden.lines().skip_while(|line| *line != format!("{name}=0x00000000")).skip(1);
-    let mut words = || -> Vec<u32> {
-        let line = lines.next().unwrap();
-        let list = line.split(' ').nth(2).unwrap_or_default();
-        list.split(',').filter(|word| !word.is_empty()).map(|word| u32::from_str_radix(word.trim_start_matches("0x"), 16).unwrap()).collect()
-    };
-    let places = words();
-    let colors = words();
+    let mut next = || words(lines.next().unwrap());
+    let places = next();
+    let colors = next();
     places.into_iter().zip(colors).collect()
 }
 

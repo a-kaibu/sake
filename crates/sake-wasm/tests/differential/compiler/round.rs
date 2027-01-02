@@ -32,7 +32,8 @@ fn the_last_round_counts_toward_the_budget_before_chaining() {
             assert_eq!(word(abi::EIP), &next.to_le_bytes());
             let counter = usize::try_from(abi::OPTIMIZED_STEPS).unwrap();
             assert_eq!(&snapshot[counter..][..8], &(42 + used).to_le_bytes());
-            let chain = (reason == Code::Next).then_some(((budget - used).cast_signed(), next.cast_signed()));
+            // 実行量が残っていなければ、次のブロックは呼ばない。
+            let chain = (reason == Code::Next && budget > used).then_some(((budget - used).cast_signed(), next.cast_signed()));
             assert_eq!(*raw.store.data(), (0, chain));
         }
     }
@@ -42,14 +43,13 @@ fn the_last_round_counts_toward_the_budget_before_chaining() {
 /// 下位ビットだけが 0 の入力と値全体が 0 の入力を、参照実行器と比べる。
 #[test]
 fn a_zero_branch_selects_on_the_tested_word() {
-    use wasmparser::{Operator, Parser, Payload};
+    use wasmparser::Operator;
     let mut engine = Wasmi::new().unwrap();
     for jump in [0x74, 0x75] { // test eax,eax; jz/jnz +16
         let bytes = [0x85, 0xC0, jump, 0x10];
         let compiler = Compiler::default();
         let block = compiler.compile(CODE, &bytes, None).unwrap().block;
-        for payload in Parser::new(0).parse_all(&block.wasm) {
-            let Payload::CodeSectionEntry(body) = payload.unwrap() else { continue };
+        for body in crate::harness::run_bodies(&block.wasm) {
             for op in body.get_operators_reader().unwrap() {
                 assert!(!matches!(op.unwrap(), Operator::I32Eqz | Operator::I32Xor));
             }

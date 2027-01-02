@@ -13,6 +13,7 @@ pub mod brush;
 pub mod cap;
 pub mod cases;
 pub mod clip;
+pub mod effect;
 pub mod codecs;
 pub mod font;
 pub mod format;

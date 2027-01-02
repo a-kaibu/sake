@@ -1302,6 +1302,21 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "gdipfx"
+about = "GDI+ の画像の効果 (ぼかし)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64gdipfx"
+about = "gdipfx.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -4454,6 +4469,19 @@ name = "floatlib"
 about = "浮動小数点数の小さな関数 (msvcrt の floor・ceil・ldexp・frexp・_ftol・_CIpow・_adjust_fdiv) を確かめるゲスト (`guest/floatlib.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "loadmapped"
+about = "資源のビットマップを旗つきで読むゲスト (`guest/loadmapped.c`、資源は `guest/loadmapped.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64loadmapped"
+about = "資源のビットマップを旗つきで読む x64 のゲスト (`guest/x64loadmapped.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "loadbitmap"
@@ -21388,6 +21416,11 @@ about = "Direct3D 9 の線の画素のゲスト (`guest/d3d9line.c`)。"
 golden = true
 
 [[guest]]
+name = "d3d9dots"
+about = "Direct3D 9 の点の画素のゲスト (`guest/d3d9dots.c`)。"
+golden = true
+
+[[guest]]
 name = "wicencidx"
 about = "WriteSource のパレットの形式の源"
 golden = true
@@ -21421,3 +21454,8 @@ about = "GM_ADVANCED の図形のゲスト (`guest/gmadv.c`)。"
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "ddupattach"
+about = "付いた面のある面の DuplicateSurface のゲスト (`guest/ddupattach.c`)。"
+golden = true

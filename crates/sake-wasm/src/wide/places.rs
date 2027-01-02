@@ -100,7 +100,7 @@ impl Room {
     pub(super) fn wrap<M: Target>(&self, head: &Head, code: &Body) -> Option<Vec<u8>> {
         let entries = u32::try_from(self.vectors.iter().filter(|held| **held).count()).ok()?;
         let words = M::WORDS.checked_add(REGION_WORDS)?.checked_add(self.values.0)?;
-        Some(crate::emit::wrap_with(head.bytes(), code, WORDS, false, (words, entries.checked_add(self.values.1)?), (0, 0)))
+        Some(crate::emit::wrap_with((head.bytes(), head.follow()), code, WORDS, false, (words, entries.checked_add(self.values.1)?), (0, 0)))
     }
 }
 

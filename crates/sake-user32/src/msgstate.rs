@@ -23,8 +23,6 @@ use sake::win::api::Api;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 
-#[cfg(kani)]
-mod proofs;
 
 /// 関数の表。
 pub static APIS: [Api; 8] = [

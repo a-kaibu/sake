@@ -52,18 +52,9 @@ fn one_block_batches_to_its_own_module() {
     let batch = Batch::of(&repeated).unwrap();
     assert_eq!(batch.count(), repeated.len());
     wasmparser::Validator::new().validate_all(batch.bytes()).unwrap();
-    let expected = wasmparser::Parser::new(0)
-        .parse_all(&block.wasm)
-        .find_map(|payload| {
-            let wasmparser::Payload::CodeSectionEntry(body) = payload.unwrap() else { return None };
-            Some(body.as_bytes())
-        }).unwrap();
-    let bodies: Vec<_> = wasmparser::Parser::new(0)
-        .parse_all(batch.bytes())
-        .filter_map(|payload| {
-            let wasmparser::Payload::CodeSectionEntry(body) = payload.unwrap() else { return None };
-            Some(body.as_bytes())
-        }).collect();
+    let expected = super::harness::run_bodies(&block.wasm).next().unwrap().as_bytes();
+    // `chain` は一つだけで、その後に 128 個の `run` が並ぶ。
+    let bodies: Vec<_> = super::harness::run_bodies(batch.bytes()).map(|body| body.as_bytes()).collect();
     assert_eq!(bodies, vec![expected; 128]);
 }
 
@@ -223,10 +214,10 @@ fn a_batch_holds_at_most_batch_most_blocks() {
     assert_eq!((stats.translated, loads.functions, loads.largest, loads.loads), (u64::from(STEPS) + 1, usize::from(STEPS) + 1, BATCH_MOST, 2), "{stats:?}");
 }
 
-/// 型 `types`・import `imports`・関数 `functions`・export `exports` の section を持ち、本体が空の関数一つの code を持つ module。
+/// 型 `types`・import `imports`・関数 `functions`・export `exports` の section を持ち、本体が空の関数二つの code を持つ module。
 fn sections(types: &[u8], imports: &[u8], functions: &[u8], exports: &[u8]) -> Vec<u8> {
     let mut module = b"\0asm\x01\0\0\0".to_vec();
-    for (id, body) in [(1u8, types), (2, imports), (3, functions), (7, exports), (10, &[1, 2, 0, 0x0B])] {
+    for (id, body) in [(1u8, types), (2, imports), (3, functions), (7, exports), (10, &[2, 2, 0, 0x0B, 2, 0, 0x0B])] {
         module.push(id);
         module.push(u8::try_from(body.len()).unwrap());
         module.extend_from_slice(body);
@@ -236,17 +227,17 @@ fn sections(types: &[u8], imports: &[u8], functions: &[u8], exports: &[u8]) -> V
 
 /// 型 `types`・import `imports`・関数の型 `ty`・関数の番号 `run` を持つ、本体が空のブロックの形の module。
 fn shaped(types: &[u8], imports: &[u8], ty: u8, run: u8) -> Vec<u8> {
-    sections(types, imports, &[1, ty], &[1, 3, b'r', b'u', b'n', 0, run])
+    sections(types, imports, &[2, 0, ty], &[1, 3, b'r', b'u', b'n', 0, run])
 }
 
 #[test]
 fn modules_with_extra_bytes_or_other_exports_do_not_batch() {
     let types = [1, 0x60, 0, 0];
-    assert!(Batch::of(&[&sections(&types, &[0], &[1, 0], &[1, 3, b'r', b'u', b'n', 0, 0])]).is_some());
+    assert!(Batch::of(&[&sections(&types, &[0], &[2, 0, 0], &[1, 3, b'r', b'u', b'n', 0, 0])]).is_some());
     for broken in [
-        sections(&types, &[0], &[1, 0, 0], &[1, 3, b'r', b'u', b'n', 0, 0]),
-        sections(&types, &[0], &[1, 0], &[1, 3, b'r', b'u', b'n', 0, 0, 0]),
-        sections(&types, &[0], &[1, 0], &[1, 3, b'r', b'u', b'n', 1, 0]),
+        sections(&types, &[0], &[2, 0, 0, 0], &[1, 3, b'r', b'u', b'n', 0, 0]),
+        sections(&types, &[0], &[2, 0, 0], &[1, 3, b'r', b'u', b'n', 0, 0, 0]),
+        sections(&types, &[0], &[2, 0, 0], &[1, 3, b'r', b'u', b'n', 1, 0]),
     ] {
         assert_eq!(Batch::of(&[&broken]), None);
     }

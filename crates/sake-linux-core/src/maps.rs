@@ -4,8 +4,11 @@ use std::ops::Range;
 
 use sake_ordered::BTreeMap;
 
+mod names;
 #[cfg(test)]
 mod tests;
+
+pub use self::names::{AnonName, NAME_LIMIT};
 
 /// 写したファイル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,21 +26,25 @@ pub struct Piece {
     pub range: Range<u64>,
     /// 写したファイル (無名の所なら無い)。
     pub backing: Option<Backing>,
+    /// 付けた名前。
+    pub name: Option<AnonName>,
 }
 
-/// ファイルを写した範囲の表。先頭の番地の昇順で、重ならない。
+/// ファイルを写した範囲と、名前を付けた範囲の表。先頭の番地の昇順で、重ならない。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Backings {
     /// 先頭の番地ごとの、終わりと写したファイル。
     ranges: BTreeMap<u64, (u64, Backing)>,
+    names: names::Names,
 }
 
 impl Backings {
-    /// `range` に写したファイルを忘れる。一部だけなら、残りは覚えたままにする。
+    /// `range` に写したファイルと名前を忘れる。一部だけなら、残りは覚えたままにする。
     ///
     /// # 契約
     /// - 後: `range` の番地は無名で、外の番地は前のまま @test(sake-linux-core maps::tests::backings_match_a_table_of_every_address)
     pub fn clear(&mut self, range: &Range<u64>) {
+        self.names.set(range, None);
         let mut cut = Vec::new();
         for (&start, &(end, backing)) in self.ranges.range(..range.end) {
             if end > range.start {
@@ -76,12 +83,44 @@ impl Backings {
         self.ranges.values().map(|&(_, backing)| backing.file)
     }
 
-    /// `range` を、写したファイルの境で分ける。
+    /// `range` の名前を `name` に替える (`None` は外す)。
+    ///
+    /// # 契約
+    /// - 後: `range` の番地は `name` で、外の番地は前のまま @test(sake-linux-core maps::names::tests::names_match_a_table_of_every_address)
+    pub fn name(&mut self, range: &Range<u64>, name: Option<AnonName>) {
+        self.names.set(range, name);
+    }
+
+    /// `range` 全体の名前の様子。
+    ///
+    /// # 契約
+    /// - 後: 名前の境をまたぐ範囲は `Mixed` @test(sake-linux-core maps::tests::a_range_has_one_name_or_none)
+    #[must_use]
+    pub fn naming(&self, range: &Range<u64>) -> Naming {
+        match self.names.split(range).as_slice() {
+            [] => Naming::Uniform(None),
+            [(_, name)] => Naming::Uniform(name.clone()),
+            [_, _, ..] => Naming::Mixed,
+        }
+    }
+
+    /// `range` を、写したファイルと名前の境で分ける。
     ///
     /// # 契約
     /// - 後: 返す範囲は `range` を隙間なく順に覆い、それぞれの位置は範囲の先頭に当たる @test(sake-linux-core maps::tests::backings_match_a_table_of_every_address)
     #[must_use]
     pub fn split(&self, range: &Range<u64>) -> Vec<Piece> {
+        let mut pieces = Vec::new();
+        for (named, name) in self.names.split(range) {
+            for (range, backing) in self.split_files(&named) {
+                pieces.push(Piece { range, backing, name: name.clone() });
+            }
+        }
+        pieces
+    }
+
+    /// `range` を、写したファイルの境で分ける。
+    fn split_files(&self, range: &Range<u64>) -> Vec<(Range<u64>, Option<Backing>)> {
         let mut pieces = Vec::new();
         let mut at = range.start;
         for (&start, &(end, backing)) in self.ranges.range(..range.end) {
@@ -89,19 +128,28 @@ impl Backings {
                 continue;
             }
             if start > at {
-                pieces.push(Piece { range: at..start, backing: None });
+                pieces.push((at..start, None));
                 at = start;
             }
             let offset = backing.offset.saturating_add(at.saturating_sub(start));
             let to = end.min(range.end);
-            pieces.push(Piece { range: at..to, backing: Some(Backing { offset, ..backing }) });
+            pieces.push((at..to, Some(Backing { offset, ..backing })));
             at = to;
         }
         if at < range.end {
-            pieces.push(Piece { range: at..range.end, backing: None });
+            pieces.push((at..range.end, None));
         }
         pieces
     }
+}
+
+/// 範囲の名前の様子。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Naming {
+    /// 全体が同じ名前 (無いのも一つ)。
+    Uniform(Option<AnonName>),
+    /// 名前の境をまたぐ。
+    Mixed,
 }
 
 /// 範囲の権限。

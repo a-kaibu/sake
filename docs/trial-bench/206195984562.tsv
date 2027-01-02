@@ -50,7 +50,7 @@ stat.fallback.short	4845
 stat.fallback.unplaced	0
 stat.jit.calls	10024
 stat.jit.compiled	599916717
-stat.jit.deduped	32
+stat.jit.deduped	66
 stat.jit.flushes	0
 stat.jit.fused	0
 stat.jit.interpreted	83283

@@ -10,7 +10,7 @@ use sake_linux_core::ipc::listing;
 use sake_process::space::Object;
 use sake_linux_core::userns::table::{Side, Touching};
 use sake_files::store::Store;
-use sake_linux_core::{net, cmdline, cpuinfo, volume};
+use sake_linux_core::{net, cmdline, cpuinfo};
 use crate::calls::{self, ToldRead};
 use crate::disk::Disk;
 use super::init;
@@ -246,7 +246,7 @@ impl<M: Machine> Processes<M> {
         let inode = shown_inode(&details.shown);
         let close = if details.close_on_exec { CLOSE_ON_EXEC } else { 0 };
         let flags = calls::status_word(M::ABI, details.opened) | close;
-        let mount = volume::mount_number(calls::volume::mount(details.mounted));
+        let mount = calls::volume::mount_number(details.holder);
         Ok(Some(status::fdinfo(status::Opening { position: details.offset, flags, mount, inode })))
     }
 
