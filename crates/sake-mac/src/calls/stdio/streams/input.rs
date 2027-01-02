@@ -32,7 +32,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     /// 記述子から次のブロックを読む。
     pub(in crate::calls::stdio) fn block(&mut self, fd: i32) -> Result<Vec<u8>, Stop> {
         let mut block = vec![0; BLOCK];
-        let got = self.files.read(fd, &mut block)?;
+        let got = self.read_here(fd, &mut block)?;
         block.truncate(got);
         Ok(block)
     }
@@ -64,9 +64,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 let next = if self.outside(fd)? == Some(INPUT) { self.piped(slot) } else { self.block(fd) };
                 let block = match next {
                     // (待つ前に、ここまでの分をストリームに戻す)
-                    Err(Stop::Wait) => {
+                    Err(stop @ (Stop::Wait | Stop::Blocked)) => {
                         self.opened_at(slot)?.reader.filled(out);
-                        return Err(Stop::Wait);
+                        return Err(stop);
                     }
                     block => block?,
                 };

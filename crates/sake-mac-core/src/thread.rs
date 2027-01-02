@@ -14,13 +14,13 @@ const ROUNDS: u32 = 4;
 pub struct Key(pub u64);
 
 /// 作った鍵の、後始末の関数の番地 (0 は無し)。
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Keys {
     destructors: Vec<u64>,
 }
 
 /// 一つのスレッドの、鍵ごとの値と、後始末の進み。
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Specific {
     values: Vec<u64>,
     next: usize,
