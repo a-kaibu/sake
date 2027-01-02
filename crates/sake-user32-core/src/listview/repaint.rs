@@ -67,12 +67,14 @@ pub struct Resumed {
 /// - 後: 何も古くなければ何もしない。全体を待っていれば後の WM_PAINT に任せる。何も待っていなければ古い行をその場で描く @test(resuming_paints_only_changed_rows) @test(sake::guests listredraw::the_default_host_matches_windows)
 pub fn resumed(stale: Vec<Stale>, waiting: Waiting) -> Result<Resumed, User32Case> {
     let nothing = Resumed { stale: Vec::new(), paint: false };
-    match waiting {
-        _ if stale.is_empty() => Ok(nothing),
-        Waiting::Whole => Ok(nothing),
-        Waiting::Nothing if stale.iter().all(|part| matches!(part, Stale::Row(_) | Stale::Cell(_))) => Ok(Resumed { stale, paint: true }),
-        Waiting::Nothing | Waiting::Part => Err(User32Case::VisibleControlRepaint),
+    if stale.is_empty() || waiting == Waiting::Whole {
+        return Ok(nothing);
     }
+    let mut rows = waiting == Waiting::Nothing;
+    for part in &stale {
+        rows = rows && matches!(part, Stale::Row(_) | Stale::Cell(_));
+    }
+    if rows { Ok(Resumed { stale, paint: true }) } else { Err(User32Case::VisibleControlRepaint) }
 }
 
 /// 描き直しを止めて全体の描き直しを待つ一覧なら、後でまとめて描くので受けるメッセージ: LVM_ENSUREVISIBLE、LVM_DELETECOLUMN、
