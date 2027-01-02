@@ -1,0 +1,220 @@
+dwhdcb: start
+factory=0x00000000
+collection=0x00000000
+Segoe UI 100 0 hr=0 simulations=0 weight=400 style=0 glyphs=5394
+Segoe UI 400 0 hr=0 simulations=0 weight=400 style=0 glyphs=5394
+Segoe UI 450 0 hr=0 simulations=0 weight=400 style=0 glyphs=5394
+Segoe UI 451 0 hr=0 simulations=0 weight=400 style=0 glyphs=5394
+Segoe UI 500 0 hr=0 simulations=0 weight=400 style=0 glyphs=5394
+Segoe UI 501 0 hr=0 simulations=0 weight=400 style=0 glyphs=5394
+Segoe UI 549 0 hr=0 simulations=0 weight=400 style=0 glyphs=5394
+Segoe UI 550 0 hr=0 simulations=0 weight=400 style=0 glyphs=5394
+Segoe UI 551 0 hr=0 simulations=1 weight=700 style=0 glyphs=5394
+Segoe UI 600 0 hr=0 simulations=1 weight=700 style=0 glyphs=5394
+Segoe UI 608 0 hr=0 simulations=1 weight=700 style=0 glyphs=5394
+Segoe UI 609 0 hr=0 simulations=1 weight=700 style=0 glyphs=5394
+Segoe UI 611 0 hr=0 simulations=1 weight=700 style=0 glyphs=5394
+Segoe UI 612 0 hr=0 simulations=0 weight=700 style=0 glyphs=5320
+Segoe UI 700 0 hr=0 simulations=0 weight=700 style=0 glyphs=5320
+Segoe UI 750 0 hr=0 simulations=0 weight=700 style=0 glyphs=5320
+Segoe UI 751 0 hr=0 simulations=0 weight=700 style=0 glyphs=5320
+Segoe UI 900 0 hr=0 simulations=0 weight=700 style=0 glyphs=5320
+Segoe UI 100 1 hr=0 simulations=0 weight=400 style=2 glyphs=3474
+Segoe UI 400 1 hr=0 simulations=0 weight=400 style=2 glyphs=3474
+Segoe UI 450 1 hr=0 simulations=0 weight=400 style=2 glyphs=3474
+Segoe UI 451 1 hr=0 simulations=0 weight=400 style=2 glyphs=3474
+Segoe UI 500 1 hr=0 simulations=0 weight=400 style=2 glyphs=3474
+Segoe UI 501 1 hr=0 simulations=0 weight=400 style=2 glyphs=3474
+Segoe UI 549 1 hr=0 simulations=0 weight=400 style=2 glyphs=3474
+Segoe UI 550 1 hr=0 simulations=0 weight=700 style=2 glyphs=3474
+Segoe UI 551 1 hr=0 simulations=1 weight=700 style=2 glyphs=3474
+Segoe UI 600 1 hr=0 simulations=1 weight=700 style=2 glyphs=3474
+Segoe UI 608 1 hr=0 simulations=1 weight=700 style=2 glyphs=3474
+Segoe UI 609 1 hr=0 simulations=0 weight=700 style=2 glyphs=3474
+Segoe UI 611 1 hr=0 simulations=0 weight=700 style=2 glyphs=3474
+Segoe UI 612 1 hr=0 simulations=0 weight=700 style=2 glyphs=3474
+Segoe UI 700 1 hr=0 simulations=0 weight=700 style=2 glyphs=3474
+Segoe UI 750 1 hr=0 simulations=0 weight=700 style=2 glyphs=3474
+Segoe UI 751 1 hr=0 simulations=0 weight=700 style=2 glyphs=3474
+Segoe UI 900 1 hr=0 simulations=0 weight=700 style=2 glyphs=3474
+Verdana 100 0 hr=0 simulations=0 weight=400 style=0 glyphs=1397
+Verdana 400 0 hr=0 simulations=0 weight=400 style=0 glyphs=1397
+Verdana 450 0 hr=0 simulations=0 weight=400 style=0 glyphs=1397
+Verdana 451 0 hr=0 simulations=0 weight=400 style=0 glyphs=1397
+Verdana 500 0 hr=0 simulations=0 weight=400 style=0 glyphs=1397
+Verdana 501 0 hr=0 simulations=0 weight=400 style=0 glyphs=1397
+Verdana 549 0 hr=0 simulations=0 weight=400 style=0 glyphs=1397
+Verdana 550 0 hr=0 simulations=0 weight=400 style=0 glyphs=1397
+Verdana 551 0 hr=0 simulations=1 weight=700 style=0 glyphs=1397
+Verdana 600 0 hr=0 simulations=1 weight=700 style=0 glyphs=1397
+Verdana 608 0 hr=0 simulations=1 weight=700 style=0 glyphs=1397
+Verdana 609 0 hr=0 simulations=1 weight=700 style=0 glyphs=1397
+Verdana 611 0 hr=0 simulations=1 weight=700 style=0 glyphs=1397
+Verdana 612 0 hr=0 simulations=0 weight=700 style=0 glyphs=1397
+Verdana 700 0 hr=0 simulations=0 weight=700 style=0 glyphs=1397
+Verdana 750 0 hr=0 simulations=0 weight=700 style=0 glyphs=1397
+Verdana 751 0 hr=0 simulations=0 weight=700 style=0 glyphs=1397
+Verdana 900 0 hr=0 simulations=0 weight=700 style=0 glyphs=1397
+Verdana 100 1 hr=0 simulations=0 weight=400 style=2 glyphs=1397
+Verdana 400 1 hr=0 simulations=0 weight=400 style=2 glyphs=1397
+Verdana 450 1 hr=0 simulations=0 weight=400 style=2 glyphs=1397
+Verdana 451 1 hr=0 simulations=0 weight=400 style=2 glyphs=1397
+Verdana 500 1 hr=0 simulations=0 weight=400 style=2 glyphs=1397
+Verdana 501 1 hr=0 simulations=0 weight=400 style=2 glyphs=1397
+Verdana 549 1 hr=0 simulations=0 weight=400 style=2 glyphs=1397
+Verdana 550 1 hr=0 simulations=0 weight=700 style=2 glyphs=1397
+Verdana 551 1 hr=0 simulations=1 weight=700 style=2 glyphs=1397
+Verdana 600 1 hr=0 simulations=1 weight=700 style=2 glyphs=1397
+Verdana 608 1 hr=0 simulations=1 weight=700 style=2 glyphs=1397
+Verdana 609 1 hr=0 simulations=0 weight=700 style=2 glyphs=1397
+Verdana 611 1 hr=0 simulations=0 weight=700 style=2 glyphs=1397
+Verdana 612 1 hr=0 simulations=0 weight=700 style=2 glyphs=1397
+Verdana 700 1 hr=0 simulations=0 weight=700 style=2 glyphs=1397
+Verdana 750 1 hr=0 simulations=0 weight=700 style=2 glyphs=1397
+Verdana 751 1 hr=0 simulations=0 weight=700 style=2 glyphs=1397
+Verdana 900 1 hr=0 simulations=0 weight=700 style=2 glyphs=1397
+Segoe UI Light 100 0 hr=0 simulations=0 weight=300 style=0 glyphs=5332
+Segoe UI Light 400 0 hr=0 simulations=0 weight=300 style=0 glyphs=5332
+Segoe UI Light 450 0 hr=0 simulations=0 weight=300 style=0 glyphs=5332
+Segoe UI Light 451 0 hr=0 simulations=1 weight=700 style=0 glyphs=5332
+Segoe UI Light 500 0 hr=0 simulations=1 weight=700 style=0 glyphs=5332
+Segoe UI Light 501 0 hr=0 simulations=1 weight=700 style=0 glyphs=5332
+Segoe UI Light 549 0 hr=0 simulations=1 weight=700 style=0 glyphs=5332
+Segoe UI Light 550 0 hr=0 simulations=1 weight=700 style=0 glyphs=5332
+Segoe UI Light 551 0 hr=0 simulations=1 weight=700 style=0 glyphs=5332
+Segoe UI Light 600 0 hr=0 simulations=1 weight=700 style=0 glyphs=5332
+Segoe UI Light 608 0 hr=0 simulations=1 weight=700 style=0 glyphs=5332
+Segoe UI Light 609 0 hr=0 simulations=1 weight=700 style=0 glyphs=5332
+Segoe UI Light 611 0 hr=0 simulations=1 weight=700 style=0 glyphs=5332
+Segoe UI Light 612 0 hr=0 simulations=1 weight=700 style=0 glyphs=5332
+Segoe UI Light 700 0 hr=0 simulations=1 weight=700 style=0 glyphs=5332
+Segoe UI Light 750 0 hr=0 simulations=1 weight=700 style=0 glyphs=5332
+Segoe UI Light 751 0 hr=0 simulations=1 weight=700 style=0 glyphs=5332
+Segoe UI Light 900 0 hr=0 simulations=1 weight=700 style=0 glyphs=5332
+Segoe UI Light 100 1 hr=0 simulations=0 weight=300 style=2 glyphs=3486
+Segoe UI Light 400 1 hr=0 simulations=0 weight=300 style=2 glyphs=3486
+Segoe UI Light 450 1 hr=0 simulations=0 weight=300 style=2 glyphs=3486
+Segoe UI Light 451 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Light 500 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Light 501 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Light 549 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Light 550 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Light 551 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Light 600 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Light 608 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Light 609 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Light 611 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Light 612 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Light 700 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Light 750 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Light 751 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Light 900 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Semilight 100 0 hr=0 simulations=0 weight=350 style=0 glyphs=5269
+Segoe UI Semilight 400 0 hr=0 simulations=0 weight=350 style=0 glyphs=5269
+Segoe UI Semilight 450 0 hr=0 simulations=0 weight=350 style=0 glyphs=5269
+Segoe UI Semilight 451 0 hr=0 simulations=0 weight=350 style=0 glyphs=5269
+Segoe UI Semilight 500 0 hr=0 simulations=0 weight=350 style=0 glyphs=5269
+Segoe UI Semilight 501 0 hr=0 simulations=1 weight=700 style=0 glyphs=5269
+Segoe UI Semilight 549 0 hr=0 simulations=1 weight=700 style=0 glyphs=5269
+Segoe UI Semilight 550 0 hr=0 simulations=1 weight=700 style=0 glyphs=5269
+Segoe UI Semilight 551 0 hr=0 simulations=1 weight=700 style=0 glyphs=5269
+Segoe UI Semilight 600 0 hr=0 simulations=1 weight=700 style=0 glyphs=5269
+Segoe UI Semilight 608 0 hr=0 simulations=1 weight=700 style=0 glyphs=5269
+Segoe UI Semilight 609 0 hr=0 simulations=1 weight=700 style=0 glyphs=5269
+Segoe UI Semilight 611 0 hr=0 simulations=1 weight=700 style=0 glyphs=5269
+Segoe UI Semilight 612 0 hr=0 simulations=1 weight=700 style=0 glyphs=5269
+Segoe UI Semilight 700 0 hr=0 simulations=1 weight=700 style=0 glyphs=5269
+Segoe UI Semilight 750 0 hr=0 simulations=1 weight=700 style=0 glyphs=5269
+Segoe UI Semilight 751 0 hr=0 simulations=1 weight=700 style=0 glyphs=5269
+Segoe UI Semilight 900 0 hr=0 simulations=1 weight=700 style=0 glyphs=5269
+Segoe UI Semilight 100 1 hr=0 simulations=0 weight=350 style=2 glyphs=3486
+Segoe UI Semilight 400 1 hr=0 simulations=0 weight=350 style=2 glyphs=3486
+Segoe UI Semilight 450 1 hr=0 simulations=0 weight=350 style=2 glyphs=3486
+Segoe UI Semilight 451 1 hr=0 simulations=0 weight=350 style=2 glyphs=3486
+Segoe UI Semilight 500 1 hr=0 simulations=0 weight=350 style=2 glyphs=3486
+Segoe UI Semilight 501 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Semilight 549 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Semilight 550 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Semilight 551 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Semilight 600 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Semilight 608 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Semilight 609 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Semilight 611 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Semilight 612 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Semilight 700 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Semilight 750 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Semilight 751 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Semilight 900 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Semibold 100 0 hr=0 simulations=0 weight=600 style=0 glyphs=5321
+Segoe UI Semibold 400 0 hr=0 simulations=0 weight=600 style=0 glyphs=5321
+Segoe UI Semibold 450 0 hr=0 simulations=0 weight=600 style=0 glyphs=5321
+Segoe UI Semibold 451 0 hr=0 simulations=0 weight=600 style=0 glyphs=5321
+Segoe UI Semibold 500 0 hr=0 simulations=0 weight=600 style=0 glyphs=5321
+Segoe UI Semibold 501 0 hr=0 simulations=0 weight=600 style=0 glyphs=5321
+Segoe UI Semibold 549 0 hr=0 simulations=0 weight=600 style=0 glyphs=5321
+Segoe UI Semibold 550 0 hr=0 simulations=0 weight=600 style=0 glyphs=5321
+Segoe UI Semibold 551 0 hr=0 simulations=0 weight=600 style=0 glyphs=5321
+Segoe UI Semibold 600 0 hr=0 simulations=0 weight=600 style=0 glyphs=5321
+Segoe UI Semibold 608 0 hr=0 simulations=0 weight=600 style=0 glyphs=5321
+Segoe UI Semibold 609 0 hr=0 simulations=0 weight=600 style=0 glyphs=5321
+Segoe UI Semibold 611 0 hr=0 simulations=0 weight=600 style=0 glyphs=5321
+Segoe UI Semibold 612 0 hr=0 simulations=0 weight=600 style=0 glyphs=5321
+Segoe UI Semibold 700 0 hr=0 simulations=0 weight=600 style=0 glyphs=5321
+Segoe UI Semibold 750 0 hr=0 simulations=0 weight=600 style=0 glyphs=5321
+Segoe UI Semibold 751 0 hr=0 simulations=1 weight=700 style=0 glyphs=5321
+Segoe UI Semibold 900 0 hr=0 simulations=1 weight=700 style=0 glyphs=5321
+Segoe UI Semibold 100 1 hr=0 simulations=0 weight=600 style=2 glyphs=3486
+Segoe UI Semibold 400 1 hr=0 simulations=0 weight=600 style=2 glyphs=3486
+Segoe UI Semibold 450 1 hr=0 simulations=0 weight=600 style=2 glyphs=3486
+Segoe UI Semibold 451 1 hr=0 simulations=0 weight=600 style=2 glyphs=3486
+Segoe UI Semibold 500 1 hr=0 simulations=0 weight=600 style=2 glyphs=3486
+Segoe UI Semibold 501 1 hr=0 simulations=0 weight=600 style=2 glyphs=3486
+Segoe UI Semibold 549 1 hr=0 simulations=0 weight=600 style=2 glyphs=3486
+Segoe UI Semibold 550 1 hr=0 simulations=0 weight=600 style=2 glyphs=3486
+Segoe UI Semibold 551 1 hr=0 simulations=0 weight=600 style=2 glyphs=3486
+Segoe UI Semibold 600 1 hr=0 simulations=0 weight=600 style=2 glyphs=3486
+Segoe UI Semibold 608 1 hr=0 simulations=0 weight=600 style=2 glyphs=3486
+Segoe UI Semibold 609 1 hr=0 simulations=0 weight=600 style=2 glyphs=3486
+Segoe UI Semibold 611 1 hr=0 simulations=0 weight=600 style=2 glyphs=3486
+Segoe UI Semibold 612 1 hr=0 simulations=0 weight=600 style=2 glyphs=3486
+Segoe UI Semibold 700 1 hr=0 simulations=0 weight=600 style=2 glyphs=3486
+Segoe UI Semibold 750 1 hr=0 simulations=0 weight=600 style=2 glyphs=3486
+Segoe UI Semibold 751 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Semibold 900 1 hr=0 simulations=1 weight=700 style=2 glyphs=3486
+Segoe UI Black 100 0 hr=0 simulations=0 weight=900 style=0 glyphs=2445
+Segoe UI Black 400 0 hr=0 simulations=0 weight=900 style=0 glyphs=2445
+Segoe UI Black 450 0 hr=0 simulations=0 weight=900 style=0 glyphs=2445
+Segoe UI Black 451 0 hr=0 simulations=0 weight=900 style=0 glyphs=2445
+Segoe UI Black 500 0 hr=0 simulations=0 weight=900 style=0 glyphs=2445
+Segoe UI Black 501 0 hr=0 simulations=0 weight=900 style=0 glyphs=2445
+Segoe UI Black 549 0 hr=0 simulations=0 weight=900 style=0 glyphs=2445
+Segoe UI Black 550 0 hr=0 simulations=0 weight=900 style=0 glyphs=2445
+Segoe UI Black 551 0 hr=0 simulations=0 weight=900 style=0 glyphs=2445
+Segoe UI Black 600 0 hr=0 simulations=0 weight=900 style=0 glyphs=2445
+Segoe UI Black 608 0 hr=0 simulations=0 weight=900 style=0 glyphs=2445
+Segoe UI Black 609 0 hr=0 simulations=0 weight=900 style=0 glyphs=2445
+Segoe UI Black 611 0 hr=0 simulations=0 weight=900 style=0 glyphs=2445
+Segoe UI Black 612 0 hr=0 simulations=0 weight=900 style=0 glyphs=2445
+Segoe UI Black 700 0 hr=0 simulations=0 weight=900 style=0 glyphs=2445
+Segoe UI Black 750 0 hr=0 simulations=0 weight=900 style=0 glyphs=2445
+Segoe UI Black 751 0 hr=0 simulations=0 weight=900 style=0 glyphs=2445
+Segoe UI Black 900 0 hr=0 simulations=0 weight=900 style=0 glyphs=2445
+Segoe UI Black 100 1 hr=0 simulations=0 weight=900 style=2 glyphs=2546
+Segoe UI Black 400 1 hr=0 simulations=0 weight=900 style=2 glyphs=2546
+Segoe UI Black 450 1 hr=0 simulations=0 weight=900 style=2 glyphs=2546
+Segoe UI Black 451 1 hr=0 simulations=0 weight=900 style=2 glyphs=2546
+Segoe UI Black 500 1 hr=0 simulations=0 weight=900 style=2 glyphs=2546
+Segoe UI Black 501 1 hr=0 simulations=0 weight=900 style=2 glyphs=2546
+Segoe UI Black 549 1 hr=0 simulations=0 weight=900 style=2 glyphs=2546
+Segoe UI Black 550 1 hr=0 simulations=0 weight=900 style=2 glyphs=2546
+Segoe UI Black 551 1 hr=0 simulations=0 weight=900 style=2 glyphs=2546
+Segoe UI Black 600 1 hr=0 simulations=0 weight=900 style=2 glyphs=2546
+Segoe UI Black 608 1 hr=0 simulations=0 weight=900 style=2 glyphs=2546
+Segoe UI Black 609 1 hr=0 simulations=0 weight=900 style=2 glyphs=2546
+Segoe UI Black 611 1 hr=0 simulations=0 weight=900 style=2 glyphs=2546
+Segoe UI Black 612 1 hr=0 simulations=0 weight=900 style=2 glyphs=2546
+Segoe UI Black 700 1 hr=0 simulations=0 weight=900 style=2 glyphs=2546
+Segoe UI Black 750 1 hr=0 simulations=0 weight=900 style=2 glyphs=2546
+Segoe UI Black 751 1 hr=0 simulations=0 weight=900 style=2 glyphs=2546
+Segoe UI Black 900 1 hr=0 simulations=0 weight=900 style=2 glyphs=2546
+dwhdcb: done
