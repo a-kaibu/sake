@@ -109,6 +109,7 @@ impl<S: Store> Files<S> {
 
     fn change_owner(&mut self, reached: &Reached, wanted: Ownership) -> Answer<()> {
         let id = reached.node;
+        self.tree.writable(reached.mount)?;
         // (名前空間の持ち主は変えられない。何も変えない頼みは成功する)
         if self.immutable(id)? {
             return if wanted == (Ownership { user: None, group: None }) { Ok(()) } else { Err(Refusal::NotPermitted.into()) };

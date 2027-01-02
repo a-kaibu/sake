@@ -2,7 +2,7 @@ use proptest::prelude::*;
 use weezl::BitOrder;
 use weezl::decode::Decoder;
 
-use super::{Colors, TRAILER, Table, data, header, image};
+use super::{TRAILER, Table, data, header, image};
 use crate::Size;
 use crate::file::{Container, File};
 
@@ -24,13 +24,20 @@ fn stripes(size: Size, colors: u32, step: u32) -> Vec<u8> {
     (0..size.width.checked_mul(size.height).unwrap()).map(|at| u8::try_from(at.checked_mul(step).unwrap().div_euclid(3).checked_rem(colors).unwrap()).unwrap()).collect()
 }
 
-/// 絵ごとに決めた色と番号で、ファイルを書く。
+/// 絵ごとに決めた色と番号で、エンコーダーと同じく前の絵の局所の表と透過色を引き継いでファイルを書く。
 fn written(size: Size, global: Option<&[u32]>, frames: &[(Option<&[u32]>, Vec<u8>)]) -> Vec<u8> {
-    let mut out = header(size, global.and_then(Table::new)).unwrap();
+    let whole = global.and_then(Table::new);
+    let mut out = header(size, whole).unwrap();
+    let mut local = None;
+    let mut transparent = whole.and_then(Table::transparent);
     for (own, indices) in frames {
-        let picked = Colors::new(own.and_then(Table::new), global.and_then(Table::new)).unwrap();
-        out.extend(image(size, picked).unwrap());
-        out.extend(data(indices, picked).unwrap());
+        let palette = own.and_then(Table::new);
+        if let Some(palette) = palette {
+            local = Some(palette).filter(|palette| palette.differs(whole));
+            transparent = palette.transparent().or(transparent);
+        }
+        out.extend(image(size, palette, local, transparent).unwrap());
+        out.extend(data(indices, palette).unwrap());
     }
     out.push(TRAILER);
     out
@@ -121,8 +128,8 @@ proptest! {
         (colors, indices) in (1usize..=256).prop_flat_map(|count| (Just(vec![0xff10_2030_u32; count]), proptest::collection::vec(0..=u8::try_from(count.checked_sub(1).unwrap()).unwrap(), 1..6000))),
     ) {
         let size = Size { width: u32::try_from(indices.len()).unwrap(), height: 1 };
-        let picked = Colors::new(Table::new(&colors), None).unwrap();
-        let picture = data(&indices, picked).unwrap();
+        let palette = Table::new(&colors);
+        let picture = data(&indices, palette).unwrap();
         let mut blocks = picture.as_slice();
         let mut joined = Vec::new();
         while let Some((&length, rest)) = blocks.split_first() {
@@ -130,7 +137,7 @@ proptest! {
             joined.extend_from_slice(block);
             blocks = rest;
         }
-        let bits = *image(size, picked).unwrap().last().unwrap();
+        let bits = *image(size, palette, palette, None).unwrap().last().unwrap();
         let decoded = Decoder::new(BitOrder::Lsb, bits).decode(&joined).unwrap();
         prop_assert_eq!(&decoded, &indices);
         let file = written(size, None, &[(Some(&colors), indices)]);

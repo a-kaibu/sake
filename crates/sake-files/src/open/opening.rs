@@ -68,7 +68,7 @@ impl<S: Store> Files<S> {
             (Some(_), Create::New(_)) => return Err(Refusal::Exists.into()),
             (Some(spot), Create::No | Create::Missing(_)) => {
                 let id = spot.node;
-                self.openable(id, how)?;
+                self.openable_through(spot, how)?;
                 // (内容を捨てる前の大きさで断る)
                 if let Some(largest) = how.largest
                     && self.tree.node(id)?.body == Body::File

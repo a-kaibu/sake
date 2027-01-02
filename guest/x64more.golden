@@ -33,6 +33,7 @@ size=0x00000001
 size_value=0x00002020
 icon=0x00000001
 replace=0x00000001
+indirect=0x00000110
 remove=0x00000001
 resize=0x00000001
 overlay=0x00000000

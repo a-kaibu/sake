@@ -18,7 +18,7 @@ fn ask(hwnd: u32, attribute: u32, value: u32, at: u32, size: u32) -> Result<Answ
     let mut windows = windows_of(&[(Hwnd(TOP), 1), (Hwnd(CHILD), 1)]);
     windows.get_mut(Hwnd(CHILD)).unwrap().style = WS_CHILD;
     let mut memory = memory_at(VALUE, &[value]);
-    set_window_attribute(Framed { composition: &mut Composition::default(), windows: &windows, guest: guest_of(&mut memory) }, (Hwnd(hwnd), EnumNumber(attribute), Va::new(at), DataLength(size)))
+    set_window_attribute(Framed { composition: &mut Composition::default(), windows: &mut windows, guest: guest_of(&mut memory) }, (Hwnd(hwnd), EnumNumber(attribute), Va::new(at), DataLength(size)))
 }
 
 fn hwnds() -> impl Strategy<Value = u32> {

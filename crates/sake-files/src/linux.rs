@@ -33,6 +33,7 @@ impl<S: Store> Files<S> {
     pub(crate) fn unlinked_by_linux(&mut self, path: Path<'_>) -> Answer<(NodeId, Name)> {
         let found = self.find(path, End::Parent)?;
         let name = plain(found.last, Refusal::IsDirectory)??;
+        self.tree.writable(found.parent.mount)?;
         let id = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
         let directory = self.tree.is_directory(id.node)?;
         if found.slash {
@@ -57,6 +58,7 @@ impl<S: Store> Files<S> {
             Last::Unusable => return Err(Refusal::IllegalSequence.into()),
             Last::Program(_) | Last::Opened(_) => return Err(Failure::Unmeasured(Case::Processes)),
         };
+        self.tree.writable(found.parent.mount)?;
         let id = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
         self.tree.removable(found.parent.node, id.node, self.own)?;
         if self.tree.is_mount_point(found.parent, id)? {
@@ -72,6 +74,7 @@ impl<S: Store> Files<S> {
         if source.parent.mount != target.parent.mount || Mounted::holding(self.tree.node(source.parent.node)?) != Mounted::holding(self.tree.node(target.parent.node)?) {
             return Err(Refusal::CrossDevice.into());
         }
+        self.tree.writable(target.parent.mount)?;
         let old = plain(source.last, Refusal::Busy)?;
         let new = plain(target.last, match replace {
             Replace::Over => Refusal::Busy,

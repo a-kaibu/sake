@@ -76,18 +76,23 @@ impl Operation for SetInput {
     type Next = Owed;
 
     /// # 契約
-    /// - 拒む: 入力を持つエフェクトでないか、その数を超える番号か、同じ装置のビットマップでも二つ目の入力の Flood の出力でもない物
-    /// - 後: 新しい入力の参照を一つ持ち、前の入力の参照を返す @test(sake_d2d1_core::release::rebinding::tests::effect_inputs_are_held_once) @test(sake::guests d2deffect::the_default_host_matches_windows)
+    /// - 拒む: エフェクトでないか、同じ装置のビットマップでも二つ目の入力の Flood の出力でも NULL でもない物
+    /// - 後: 入力の数を超える番号は何もしない。他は新しい入力 (NULL は無し) の参照を一つ持ち、前の入力の参照を返す @test(sake_d2d1_core::release::rebinding::tests::effect_inputs_are_held_once) @test(sake::guests d2dinputs::the_default_host_matches_windows)
     fn start(swapping: Swapping<'_>, (this, index, held, _invalidate): Self::Args) -> Cleaned {
         let not_object = || refused(D2d1Case::NotObject);
-        let device = swapping.objects.owner(this.0).ok_or_else(not_object)?;
-        // Flood の出力は、Composite の上の入力だけを測った (guest/d2dcompose.golden)。
-        let painted = index.0 == 1 && swapping.objects.flooded(held.0) && swapping.objects.owner(held.0) == Some(device);
-        let slotted = swapping.objects.effect(this.0).copied().is_some_and(|mut effect| effect.slot(index.0).is_some());
-        if !slotted || (swapping.objects.bitmap_owner(held.0) != Some(device) && !painted) {
-            return Err(refused(D2d1Case::UnmeasuredEffect));
+        let mut effect = swapping.objects.effect(this.0).copied().ok_or_else(not_object)?;
+        if effect.slot(index.0).is_none() {
+            return Ok::<_, Halt>(Step::Done(Answer::new(0)));
         }
-        swapping.objects.add_ref(held.0)?;
+        if held.0 != 0 {
+            let device = swapping.objects.owner(this.0).ok_or_else(not_object)?;
+            // Flood の出力は、Composite の上の入力だけを測った (guest/d2dcompose.golden)。
+            let painted = index.0 == 1 && swapping.objects.flooded(held.0) && swapping.objects.owner(held.0) == Some(device);
+            if swapping.objects.bitmap_owner(held.0) != Some(device) && !painted {
+                return Err(refused(D2d1Case::UnmeasuredEffect));
+            }
+            swapping.objects.add_ref(held.0)?;
+        }
         let input = swapping.objects.effect(this.0).and_then(|effect| effect.slot(index.0)).ok_or_else(|| refused(D2d1Case::UnmeasuredEffect))?;
         let old = core::mem::replace(input, held.0);
         if old == 0 {

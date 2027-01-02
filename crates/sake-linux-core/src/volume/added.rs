@@ -1,6 +1,6 @@
 //! 根の木の上に繋いだ所の、`/proc/<番号>/mounts` と `mountinfo` の行。
 
-use super::{LISTED, Listed, Mount, Room, listed_number, settings};
+use super::{LISTED, Listed, Mount, Room, Settings, listed_number, settings};
 
 /// 名前空間の根の繋ぎの親の番号。
 const HIDDEN_PARENT: u32 = 1;
@@ -69,10 +69,8 @@ pub struct Added<'a> {
     pub root: &'a [u8],
     /// 繋いだ先の名前。
     pub point: &'a [u8],
-    /// `MS_NOSUID`。
-    pub nosuid: bool,
-    /// `MS_NODEV`。
-    pub nodev: bool,
+    /// 繋ぎごとの設定。
+    pub settings: Settings,
 }
 
 /// 名前の中の空白・タブ・改行・`\` を、8 進の 3 桁にする (Linux の `mangle`)。
@@ -101,11 +99,6 @@ fn temporary_settings(mode: u16, user: u32, group: u32) -> String {
 }
 
 impl Added<'_> {
-    /// 繋ぎごとの設定。
-    fn options(&self) -> String {
-        format!("rw{}{},relatime", if self.nosuid { ",nosuid" } else { "" }, if self.nodev { ",nodev" } else { "" })
-    }
-
     /// ファイルシステムの種類と、その側の設定と、繋いだものの名前と、装置の番号。
     fn filesystem(&self, room: Room) -> (&'static str, String, &[u8], u32) {
         match self.contents {
@@ -122,7 +115,7 @@ impl Added<'_> {
         mangle(source, out);
         out.push(b' ');
         mangle(self.point, out);
-        out.extend_from_slice(format!(" {kind} {}{settings} 0 0\n", self.options()).as_bytes());
+        out.extend_from_slice(format!(" {kind} {}{settings} 0 0\n", self.settings.options()).as_bytes());
     }
 
     pub(super) fn info_line(&self, room: Room, out: &mut Vec<u8>) {
@@ -136,7 +129,7 @@ impl Added<'_> {
         mangle(self.root, out);
         out.push(b' ');
         mangle(self.point, out);
-        out.extend_from_slice(format!(" {} - {kind} ", self.options()).as_bytes());
+        out.extend_from_slice(format!(" {} - {kind} ", self.settings.options()).as_bytes());
         mangle(source, out);
         out.extend_from_slice(format!(" rw{settings}\n").as_bytes());
     }

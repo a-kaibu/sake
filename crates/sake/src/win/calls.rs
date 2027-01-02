@@ -46,14 +46,19 @@ pub const fn time_stamp_count(now: kome::Instant) -> u64 {
 const FRAME_WORDS: usize = api::MAX_ARGS * 2 + 1;
 
 impl Windows {
-    /// 葉の DLL の裏のスレッド (音の通知・時計) を一件進める。
+    /// 裏のスレッドとして止まっていた `thread` を一件進める。
     pub(in crate::win) fn serve(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId) -> Result<Reply, End> {
+        self.served(loans, env, thread)?.ok_or(state("どの葉の DLL のものでもない裏のスレッド"))
+    }
+
+    /// 葉の DLL の裏のスレッド (音の通知・時計) を一件進める。`thread` がどの葉の DLL の裏のスレッドでもなければ `None`。
+    fn served(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId) -> Result<Option<Reply>, End> {
         for serve in self.core.leaves.hooks().filter_map(|hooks| hooks.serve) {
             if let Some(reply) = serve(loans, (&mut *self, &mut *env), thread)? {
-                return Ok(reply);
+                return Ok(Some(reply));
             }
         }
-        Err(state("どの葉の DLL のものでもない裏のスレッド"))
+        Ok(None)
     }
 
     /// 実行器が境界の `addr` で止まった。関数を処理するか、スレッドを終わらせる。
@@ -84,10 +89,14 @@ impl Windows {
             GateTarget::Attach => {
                 // スレッドの初め: 知らせる関数を順に呼び、呼び終えたら開始関数へ移る (ESP は開始関数の
                 // 戻り先と引数を指したまま)。
+                let Some((start, reason)) = self.core.threads.get(&thread).and_then(|entry| entry.attach) else {
+                    // ゲストがこの番地へ飛んだ (壊れた戻り番地など)。そこに命令は無い。
+                    return self.raise(env, thread, violation(addr, Violation { addr, access: Touch::Execute }));
+                };
                 if let Some(reply) = self.loader_enter(env, thread, LoaderResume::Entry)? {
                     return self.reply(env, thread, Frame { ret: addr, esp: cpu.reg(Reg::Esp) }, reply);
                 }
-                let (start, reason) = self.core.threads.get_mut(&thread).and_then(|entry| entry.attach.take()).ok_or(state("知らせの入口から始まらないスレッド"))?;
+                self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.attach = None;
                 let frame = Frame { ret: start, esp: cpu.reg(Reg::Esp) };
                 let reply = self.notify(loans, env, thread, (reason, 0, After::Start))?;
                 return self.reply(env, thread, frame, reply);
@@ -101,7 +110,9 @@ impl Windows {
             GateTarget::WaveService | GateTarget::TimerService => {
                 // 戻る所の無いスレッド。待ちが解けたらまた入口から処理する。
                 let frame = Frame { ret: addr, esp: cpu.reg(Reg::Esp) };
-                let reply = self.serve(loans, env, thread)?;
+                let Some(reply) = self.served(loans, env, thread)? else {
+                    return self.raise(env, thread, violation(addr, Violation { addr, access: Touch::Execute }));
+                };
                 return self.reply(env, thread, frame, reply);
             }
             GateTarget::Segmented => return self.resume16(env, api::At { thread, eip: addr }, cpu.reg(Reg::Eax)),

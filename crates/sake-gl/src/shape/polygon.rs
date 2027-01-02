@@ -13,6 +13,7 @@ use crate::shape::corner::{Corner, Corners, area, cut, zip};
 use crate::shape::fill::{Lift, Post, Sheet, Slant, Tilt, triangle};
 use crate::shape::grid::Window;
 use crate::shape::painter::Painter;
+use crate::state::Polygon;
 use crate::shape::smooth::{Level, Place, by_row, covered_index, flat, patches};
 use crate::shape::thread::End;
 use crate::shape::loom::Loom;
@@ -23,14 +24,6 @@ mod quad;
 mod soft;
 
 impl Painter<'_> {
-    /// w で割った座標での、角 `corners` の多角形が表か。
-    ///
-    /// # 契約
-    /// - 後: 面積の符号が glFrontFace の回りなら真 @test(sake-gl shape::tests::polygons_know_their_face)
-    fn is_front(&self, corners: &[Corner]) -> bool {
-        (area(corners) > 0.0) == (self.groups.polygon.front == Winding::Ccw)
-    }
-
     /// 頂点 `vertices` の、見せる面の色の角と、表か。
     ///
     /// # 契約
@@ -38,27 +31,7 @@ impl Painter<'_> {
     /// - 後: 裏なら、あれば裏の色 @test(sake-gl shape::tests::polygons_know_their_face)
     fn faced(&self, vertices: &[Vertex]) -> Option<(Corners, bool)> {
         let corners: Corners = vertices.iter().map(|vertex| vertex.corner).collect();
-        let behind = corners.iter().any(|corner| {
-            let [_, _, _, w] = corner.clip;
-            w <= 0.0
-        });
-        let front = if behind {
-            let seen = cut(&corners).corners;
-            if seen.len() < 3 {
-                return None;
-            }
-            self.is_front(&seen)
-        } else {
-            self.is_front(&corners)
-        };
-        let hidden = match self.groups.polygon.cull {
-            Face::Front => front,
-            Face::Back => !front,
-            Face::FrontAndBack => true,
-        };
-        if hidden && self.has(Cap::CullFace) {
-            return None;
-        }
+        let front = shown(&self.groups.polygon, self.has(Cap::CullFace), &corners)?;
         Some((if front { corners } else { vertices.iter().map(|vertex| Corner { color: vertex.back.absent(Absent::Unset, vertex.corner.color), ..vertex.corner }).collect() }, front))
     }
 
@@ -134,6 +107,35 @@ impl Painter<'_> {
             PolygonMode::Point => self.dots(&fogged),
         }
     }
+}
+
+/// w で割った座標で、角 `corners` の多角形の見せる面。表なら真。`culling` は GL_CULL_FACE の入り切り。
+///
+/// # 契約
+/// - 拒む: GL_CULL_FACE が描かない面と、目の後ろに角があって何も残らない多角形は `None`
+/// - 後: 面積の符号が glFrontFace の回りなら真 @test(sake-gl shape::tests::polygons_know_their_face)
+#[must_use]
+pub(crate) fn shown(polygon: &Polygon, culling: bool, corners: &[Corner]) -> Option<bool> {
+    let behind = corners.iter().any(|corner| {
+        let [_, _, _, w] = corner.clip;
+        w <= 0.0
+    });
+    let turned = |corners: &[Corner]| (area(corners) > 0.0) == (polygon.front == Winding::Ccw);
+    let front = if behind {
+        let seen = cut(corners).corners;
+        if seen.len() < 3 {
+            return None;
+        }
+        turned(&seen)
+    } else {
+        turned(corners)
+    };
+    let hidden = match polygon.cull {
+        Face::Front => front,
+        Face::Back => !front,
+        Face::FrontAndBack => true,
+    };
+    (!(hidden && culling)).then_some(front)
 }
 
 /// 色に成分の倍率 `scales` を掛けた角 `corners`。

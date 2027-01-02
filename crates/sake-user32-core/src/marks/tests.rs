@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 use sake_winapi::args::Hwnd;
 
-use super::{Cues, WindowMarks};
+use super::{Cues, Reframing, WindowMarks};
 use crate::pointer::{Moves, Travel};
 
 /// 表への一つの操作。
@@ -95,5 +95,18 @@ proptest! {
                 prop_assert_eq!((table.deactivations(hwnd), table.left(hwnd).all.x), (window.losses, window.x));
             }
         }
+    }
+}
+
+proptest! {
+    /// 覚えた作り直しは、そのウィンドウから一度だけ取り出せる。
+    #[test]
+    fn the_reframing_is_taken_once(hwnd in 0u32..4, left in any::<bool>()) {
+        let mut marks = WindowMarks::default();
+        let form = if left { Reframing::Left } else { Reframing::Entered };
+        marks.set_reframing(Hwnd(hwnd), form);
+        prop_assert_eq!(marks.take_reframing(Hwnd(hwnd.wrapping_add(1))), None);
+        prop_assert_eq!(marks.take_reframing(Hwnd(hwnd)), Some(form));
+        prop_assert_eq!(marks.take_reframing(Hwnd(hwnd)), None);
     }
 }

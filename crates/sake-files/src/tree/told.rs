@@ -75,6 +75,8 @@ pub enum Told {
     LocalSockets,
     /// 利用者の名前空間の番号の対応 (`/proc/<番号>/uid_map` など)。先頭から読むときに作り、書くと対応が決まる。
     IdMap(Process, IdFile),
+    /// `/proc/<番号>/personality`。
+    Personality(Process),
     /// `/proc/<番号>/timens_offsets`。
     TimeOffsets(Process),
     /// 動いている間は変わらないもの。
@@ -123,6 +125,12 @@ pub enum IpcLimit {
 /// `/proc` の、内容の変わらないファイル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fixed {
+    /// 一つのプロセスの開ける記述子の数の上限 (`/proc/sys/fs/nr_open`)。
+    MostDescriptors,
+    /// 待ち受けの列の長さの上限 (`/proc/sys/net/core/somaxconn`)。
+    MostWaiting,
+    /// 交換領域へ追い出す傾き (`/proc/sys/vm/swappiness`)。
+    Swappiness,
     /// 乱数の溜めにある量 (`random/entropy_avail`)。
     Entropy,
     /// 乱数の溜めの大きさ (`random/poolsize`)。

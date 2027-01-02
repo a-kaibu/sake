@@ -40,10 +40,10 @@ fn a_full_run_takes_few_runners() {
     assert_eq!(fan_out("    needs: gate\n    strategy:\n      matrix:\n        a: 1\n    needs: gate\n    strategy:\n      max-parallel: 2\n      matrix:\n"), (1, 2));
 }
 
-/// `workflow` の組に分けるジョブ (`matrix.share`) のうち、main の毎時の run で二つずつに絞っていないもの。
+/// `workflow` の組に分けるジョブ (`matrix.share`) のうち、main の毎時の run と枝で手で起動した run で二つずつに絞っていないもの。
 fn crowding(workflow: &str) -> usize {
     workflow.split("      matrix:\n        share: ").collect::<Vec<_>>().split_last().map_or(0, |(_, heads)| {
-        heads.iter().filter(|head| !head.lines().last().is_some_and(|line| line.trim_start().starts_with("max-parallel: ${{ (github.event_name == 'push' || github.event.schedule == '7 * * * *') && 2 || "))).count()
+        heads.iter().filter(|head| !head.lines().last().is_some_and(|line| line.trim_start().starts_with("max-parallel: ${{ (github.event_name == 'push' || github.event.schedule == '7 * * * *' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')) && 2 || "))).count()
     })
 }
 
@@ -59,7 +59,7 @@ fn a_run_on_main_leaves_runners_for_pull_requests() {
     assert!(!ci.contains("event_name == 'schedule'"), "毎朝の run も schedule で知らされる");
     assert_eq!(crowding(include_str!("../../../../.github/workflows/ci.yml")), 0);
     let free = "    strategy:\n      fail-fast: false\n      matrix:\n        share: x\n";
-    let capped = "    strategy:\n      max-parallel: ${{ (github.event_name == 'push' || github.event.schedule == '7 * * * *') && 2 || 6 }}\n      matrix:\n        share: x\n";
+    let capped = "    strategy:\n      max-parallel: ${{ (github.event_name == 'push' || github.event.schedule == '7 * * * *' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')) && 2 || 6 }}\n      matrix:\n        share: x\n";
     assert_eq!(crowding(&format!("{capped}{free}")), 1);
 }
 

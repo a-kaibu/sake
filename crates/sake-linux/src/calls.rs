@@ -45,7 +45,7 @@ mod outcome;
 mod persona;
 mod perform;
 mod process;
-pub use self::call::{Call, IdentityCall, Request, SchedulerCall, SignalCall};
+pub use self::call::{Call, IdentityCall, KeyCall, Request, SchedulerCall, SignalCall};
 pub use self::outcome::{Outcome, Renaming, ToldRead, RemoteAccess, JobCall, Sending, Tracing, Await, Information, PeerMemory};
 pub use self::process::Spawn;
 use self::process::{kill, thread_kill, spawned, unmade, await_child};

@@ -36,7 +36,8 @@ proptest! {
         prop_assert!(refuses(&set_color_contexts(lent(&mut objects, &mut memory), (this, DataLength(0), Va::new(0))), Refusal::InvalidArgument));
         prop_assert!(refuses(&set_thumbnail(lent(&mut objects, &mut memory), (this, ComObject(0))), Refusal::InvalidArgument));
         prop_assert!(refuses(&get_metadata_query_writer(lent(&mut objects, &mut memory), (this, FORMAT)), Refusal::UnsupportedOperation));
-        prop_assert!(refuses(&commit(lent(&mut objects, &mut memory), (this,)), Refusal::UnexpectedSize));
+        let committed = Commit::start(lent(&mut objects, &mut memory), (this,));
+        prop_assert!(matches!(committed, Ok(Step::Done(answer)) if answer == Answer::new(crate::refusal::code(Refusal::UnexpectedSize))));
     }
 
     #[test]

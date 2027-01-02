@@ -50,7 +50,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 選んだバッファは、使って旗で知らせるか、組へ戻すか、要求が持つ @test(uring::rings_choose_provided_buffers_like_linux)
     pub(super) fn ring_try(&mut self, number: u64, operation: Operation, trying: Trying) -> Result<(Attempt, Operation), Failure> {
         let Some(selecting) = operation.selecting() else {
-            let mut attempt = self.ring_tried(operation, trying.fd, trying.resumed)?;
+            let mut attempt = self.ring_tried(number, operation, trying.fd, trying.resumed)?;
             if let Attempt::Done { flags, .. } = &mut attempt {
                 *flags |= operation.held_flags();
             }
@@ -64,7 +64,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
         instance.resize(trying.chain, length);
         let chosen = operation.with_buffer(buffer);
-        let mut attempt = self.ring_tried(chosen, trying.fd, trying.resumed)?;
+        let mut attempt = self.ring_tried(number, chosen, trying.fd, trying.resumed)?;
         let outcome = match attempt {
             Attempt::Done { result, .. } => Ok(result),
             Attempt::Blocked(done) => Err(done),

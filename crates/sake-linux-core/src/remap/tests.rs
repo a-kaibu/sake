@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{advice, advised, remapped, synced, Advice, Asked, Bounds, Place, Stretch};
+use super::{Growth, protecting, advice, advised, remapped, synced, Advice, Asked, Bounds, Place, Stretch};
 use crate::robust::Width;
 use crate::errno::Errno;
 
@@ -54,6 +54,30 @@ proptest! {
             let overlapping = fixed && to < at.saturating_add(old.wrapping_add(4095) & !4095) && at < to.saturating_add(length);
             let misplaced = (fixed || keep) && (!to.is_multiple_of(4096) || beyond || overlapping);
             prop_assert!(misplaced || length.checked_next_multiple_of(4096).is_none());
+        }
+    }
+}
+
+proptest! {
+    #[test]
+    fn protections_are_checked_in_order(at in places(), length in places(), rights in prop_oneof![0_u64..16, Just(0x0100_0001), Just(0x0300_0000), Just(16), Just(1 << 32)]) {
+        let found = protecting(Stretch { at, length }, rights);
+        // 別の数え方: 128 ビットで終わりを出す。
+        let low = rights % (1 << 32);
+        let end = u128::from(length).div_ceil(4096).saturating_mul(4096).saturating_add(u128::from(at));
+        let both = low & 0x0300_0000 == 0x0300_0000;
+        if both || at % 4096 != 0 {
+            prop_assert_eq!(found, Err(Errno::Invalid));
+        } else if length == 0 {
+            prop_assert_eq!(found, Ok(None));
+        } else if end > u128::from(u64::MAX) {
+            prop_assert_eq!(found, Err(Errno::NoMemory));
+        } else if rights >= 1 << 32 || (low & !0x0300_0000) >= 16 {
+            prop_assert_eq!(found, Err(Errno::Invalid));
+        } else {
+            let found = found.map(|found| found.map(|found| (found.range, u64::from(found.rights), found.growth)));
+            let growth = if low >= 0x0100_0000 { Growth::Grows } else { Growth::Stays };
+            prop_assert_eq!(found, Ok(Some((at..u64::try_from(end).unwrap(), low % 16, growth))));
         }
     }
 }

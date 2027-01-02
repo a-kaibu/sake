@@ -26,6 +26,7 @@ use crate::interfaces::{Class, Face};
 use crate::unknown::{Faces, Showing};
 
 mod classes;
+mod inputs;
 mod neighbors;
 mod noises;
 #[cfg(test)]
@@ -171,6 +172,8 @@ pub trait Effects {
     /// 番地 `at` が Flood の出力の画像のポインタか。
     fn flooded(&mut self, at: u32) -> bool;
 }
+
+pub use inputs::{get_input, get_input_count, set_input_count};
 
 /// SetValue の借りる状態。
 pub struct Tuning<'a> {

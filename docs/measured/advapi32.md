@@ -293,3 +293,5 @@ guest/services・x64services (32bit と x64 で同じ)。昇格していない�
 - 0 でないハンドルの `SetServiceStatus` と、NULL の引数の `RegisterServiceCtrlHandler` はプロセスが落ちる。
 
 設定と記述子の関数 (guest/svcconfig・x64svcconfig): `QueryServiceConfigA`・`W`、`QueryServiceConfig2W`、`ChangeServiceConfigA`・`W`、`ChangeServiceConfig2A`・`W`、`QueryServiceObjectSecurity`、`SetServiceObjectSecurity` は、NULL のハンドルでは 0 と 6 で、何も書かない。マネージャーを渡すと、`QueryServiceObjectSecurity` は読み取り制御の無いハンドルで 5、`SetServiceObjectSecurity` は版が 1 でない記述子で 87、昇格していない利用者の正しい記述子で 5、他の関数は 6。
+
+`BuildTrusteeWith{Sid,Name}` は TRUSTEE の 5 欄を書き (MultipleTrustee と操作と種類は 0、形は SID が 0、名前が 1)、x64 の詰め物には触れない。`BuildExplicitAccessWithName` は権利・仕方・継承の 3 語の後に名前の形の TRUSTEE を書く。どれも最後のエラーを変えない (`guest/trustee.c`)。

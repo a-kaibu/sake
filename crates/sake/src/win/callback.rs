@@ -33,6 +33,16 @@ mod then;
 pub use then::{Observed, Then};
 use then::THEN_BYTES;
 
+/// DLL `module` の export しない入口 `name` を `args` で呼び、戻ったら `then` の続きをする。
+///
+/// # 契約
+/// - 拒む: 入口を呼べなければ `End`
+/// - 後: 入口の呼び出し @test(sake::guests d3d8full::the_default_host_matches_windows) @test(sake::guests dxgiscreen::the_default_host_matches_windows)
+pub fn call_entry<D: crate::win::ctx::DllState>(ctx: &mut Ctx<'_, '_, D>, module: Dll, name: &'static str, args: Vec<u32>, then: Then) -> Result<super::Reply, End> {
+    let target = ctx.entry_address(module, name)?;
+    Ok(super::Reply::Call(Callback { target, args: args.into_iter().map(Arg::Value).collect(), then }))
+}
+
 /// 手続きから戻ってくる境界の入口の番号 (`GateTarget::CallbackReturn`)。
 pub const CALLBACK_RETURN: usize = 1;
 

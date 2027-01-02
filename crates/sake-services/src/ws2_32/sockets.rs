@@ -3,6 +3,7 @@
 use sake::win::api::{Api, api};
 use sake::win::companions::{Deed, Deeds};
 use sake::win::ctx::Ctx;
+use sake_winapi::word::Word;
 use sake::win::step::{Guest, Halt};
 use sake_net_core::sockets::free::FreeAddrInfo;
 use sake_net_core::sockets::halting::shutdown;
@@ -10,12 +11,13 @@ use sake_net_core::sockets::listed::is_set;
 use sake_net_core::sockets::{Live, Winsock};
 use sake_net_core::sockets::bound::{Naming, bind, getpeername, getsockname, listen};
 use sake_net_core::sockets::make::{Making, Marks, closesocket, socket, wsa_socket};
+use sake_net_core::sockets::ioctl::wsa_ioctl;
 use sake_net_core::sockets::options::{Options, getsockopt, ioctlsocket, setsockopt};
 
 use crate::ws2_32::{Calling, Ringing as _, Ws2_32, calling, guest};
 
 /// その場で答えの出るソケットの関数。
-pub static APIS: [Api; 14] = [
+pub static APIS: [Api; 15] = [
     api!(Ws2_32, "__WSAFDIsSet", pure(guest) is_set),
     api!(Ws2_32, "freeaddrinfo", step(guest) FreeAddrInfo),
     api!(Ws2_32, "getpeername", pure(naming) getpeername),
@@ -25,6 +27,7 @@ pub static APIS: [Api; 14] = [
     api!(Ws2_32, "getsockname", pure(naming) getsockname),
     api!(Ws2_32, "getsockopt", pure(options) getsockopt),
     api!(Ws2_32, "ioctlsocket", pure(options) ioctlsocket),
+    api!(Ws2_32, "WSAIoctl", pure(ioctl) wsa_ioctl),
     api!(Ws2_32, "listen", pure(winsock) listen),
     api!(Ws2_32, "setsockopt", pure(options) setsockopt),
     api!(Ws2_32, "socket", pure(making) socket::<Made>),
@@ -56,6 +59,12 @@ fn options<'a>(ctx: &'a mut Ctx<'_, '_, Ws2_32>) -> Options<'a> {
     let now = ctx.env().started().0.nanos();
     let (winsock, _, guest) = lent(ctx);
     Options { winsock, guest, now }
+}
+
+/// `WSAIoctl` の借りる状態と、呼んだプロセスのポインタの幅。
+fn ioctl<'a>(ctx: &'a mut Ctx<'_, '_, Ws2_32>) -> (Options<'a>, Word) {
+    let width = ctx.view().word();
+    (options(ctx), width)
 }
 
 /// プログラムがソケットを作った覚えを、動作の覚えに付ける。

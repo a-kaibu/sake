@@ -31,6 +31,7 @@ impl<S: Store> Files<S> {
         let found = self.find(path, if how.link == LastLink::Follow { End::Follow } else { End::Keep })?;
         let spot = found.node.ok_or(Refusal::NoEntry)?;
         let directory = spot.node;
+        self.tree.writable(spot.mount)?;
         let fd = self.table.lowest(0)?;
         let mode = mode & (RIGHTS | SET_USER | SET_GROUP | STICKY) & !self.own.mask;
         let id = self.tree.create_unnamed(&self.rules, self.own, directory, (mode, adoptable))?;

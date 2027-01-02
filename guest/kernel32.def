@@ -158,12 +158,14 @@ FreeResource@4
 GetACP@0
 GetActiveProcessorCount@4
 GetActiveProcessorGroupCount@0
+GetApplicationRestartSettings@16
 GetAtomNameA@12
 GetAtomNameW@12
 GetCPInfo@8
 GetCommandLineA@0
 GetCommandLineW@0
 GetComputerNameA@8
+GetComputerNameExA@12
 GetComputerNameExW@12
 GetComputerNameW@8
 GetConsoleCP@0
@@ -178,6 +180,7 @@ GetCurrencyFormatEx@24
 GetCurrencyFormatW@24
 GetCurrentDirectoryA@8
 GetCurrentDirectoryW@8
+GetCurrentPackageFamilyName@8
 GetCurrentPackageFullName@8
 GetCurrentPackageId@8
 GetCurrentProcess@0
@@ -309,6 +312,7 @@ GetTempPathW@8
 GetThreadContext@8
 GetThreadDescription@8
 GetThreadErrorMode@0
+GetThreadGroupAffinity@8
 GetThreadId@4
 GetThreadLocale@0
 GetThreadPreferredUILanguages@16
@@ -344,6 +348,8 @@ GlobalDeleteAtom@4
 GlobalFindAtomA@4
 GlobalFindAtomW@4
 GlobalFlags@4
+HeapQueryInformation@20
+IsProcessInJob@12
 IsValidLocaleName@4
 PeekConsoleInputA@16
 PeekConsoleInputW@16
@@ -352,14 +358,17 @@ QueryFullProcessImageNameA@16
 QueryFullProcessImageNameW@16
 QueryProcessCycleTime@8
 QueryThreadCycleTime@8
+RaiseFailFastException@12
 ReadConsoleInputA@16
 ReadConsoleInputW@16
+RegisterApplicationRestart@8
 SetConsoleCursorInfo@8
 SetConsoleTitleA@4
 SetConsoleTitleW@4
 SetProcessDEPPolicy@4
 SetProcessWorkingSetSize@12
 SetThreadPreferredUILanguages@12
+UnregisterApplicationRestart@0
 VerifyVersionInfoA@16
 WTSGetActiveConsoleSessionId@0
 VerLanguageNameA@12
@@ -619,6 +628,9 @@ WakeAllConditionVariable@4
 WakeConditionVariable@4
 WideCharToMultiByte@32
 WinExec@8
+Wow64DisableWow64FsRedirection@4
+Wow64EnableWow64FsRedirection@4
+Wow64RevertWow64FsRedirection@4
 WriteConsoleA@20
 WriteConsoleInputA@16
 WriteConsoleInputW@16
