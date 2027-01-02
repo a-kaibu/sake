@@ -3,7 +3,7 @@
 //! 指定の前の重ねるウィンドウは画面に出ない。抜く色の画素は画面に在る所 ([`sake_host::Frame::shape`]) から除くので、後ろが見える。
 
 use sake_geom::{Rect, Size};
-use sake_num::{Absent, Clamped as _, OrAbsent as _};
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 use sake_winapi::args::Hwnd;
@@ -69,13 +69,20 @@ pub fn unkeyed(size: Size<u32>, pixels: &[u8], key: [u8; 3]) -> Vec<Rect<i32>> {
     let across = sake_num::host_len(size.width).max(1);
     let mut rows = Vec::new();
     for (line, top) in pixels.as_chunks::<4>().0.chunks(across).zip(0..size.height.cast_signed()) {
-        let mut left = 0;
-        for run in line.chunk_by(|[b, g, r, _], [blue, green, red, _]| ([*b, *g, *r] == key) == ([*blue, *green, *red] == key)) {
-            let right = i32::clamped(run.len()).saturating_add(left);
-            if run.first().is_some_and(|[b, g, r, _]| [*b, *g, *r] != key) {
-                rows.push(Rect { left, top, right, bottom: top.saturating_add(1) });
+        let mut start = None;
+        let mut end = 0;
+        for (&[blue, green, red, _], at) in line.iter().zip(0..) {
+            let keyed = [blue, green, red] == key;
+            if !keyed && start.is_none() {
+                start = Some(at);
             }
-            left = right;
+            if keyed && let Some(left) = start.take() {
+                rows.push(Rect { left, top, right: at, bottom: top.saturating_add(1) });
+            }
+            end = at.saturating_add(1);
+        }
+        if let Some(left) = start {
+            rows.push(Rect { left, top, right: end, bottom: top.saturating_add(1) });
         }
     }
     rows
