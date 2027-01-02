@@ -8,15 +8,14 @@ use sake::win::leaf::Requests;
 use sake::win::api::{Api, api};
 use sake::win::Reply;
 use sake::end::End;
-use sake::win::args::{ExitNumber, Hinstance};
+use sake::win::args::ExitNumber;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::needs;
 
 /// スレッドを終える関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 1] = [
     api!(Kernel32, "ExitThread", portable exit_thread),
-    api!(Kernel32, "FreeLibraryAndExitThread", portable free_library_and_exit_thread),
 ];
 
 /// 呼んだスレッドを `code` で終える。
@@ -26,20 +25,6 @@ pub static APIS: [Api; 2] = [
 /// - 後: 他にスレッドがあれば呼んだスレッドだけを終え、無ければプロセスを `code` で終える。どちらも呼び出し元へは戻らない @test(sake::guests threadexit::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 他のスレッドを終えた後か、知らせる関数を探した後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, (ExitNumber,)) -> Result<Reply, End>)]
-fn exit_thread(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, (code,): (ExitNumber,)) -> Result<Reply, End> {
-    needs::end_thread(ctx, requests, code.0)
-}
-
-/// モジュールを放してから、呼んだスレッドを `code` で終える (UCRT の `_endthreadex`)。
-///
-/// # 契約
-/// - 拒む: 測っていないクラスだけの DLL の手放し ([`dynamic::release`]) か、[`exit_thread`] の拒むもの
-/// - 後: 読み込んだモジュールなら読み込んだ数を一つ減らし (読み込んでいないハンドルと NULL は無視する)、ExitThread と同じく終える @test(sake::guests crtthread::the_default_host_matches_windows)
-/// - 順序: モジュールを放してからスレッドを終える
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, (Hinstance, ExitNumber)) -> Result<Reply, End>)]
-fn free_library_and_exit_thread(ctx: &mut Ctx<'_, '_, Kernel32>, mut requests: Requests<'_, '_>, (module, code): (Hinstance, ExitNumber)) -> Result<Reply, End> {
-    if let Some(reply) = crate::dynamic::counts::release(ctx, &mut requests, "FreeLibraryAndExitThread", module.0)? {
-        return Ok(reply);
-    }
-    exit_thread(ctx, requests, (code,))
+fn exit_thread(ctx: &mut Ctx<'_, '_, Kernel32>, mut requests: Requests<'_, '_>, (code,): (ExitNumber,)) -> Result<Reply, End> {
+    needs::end_thread(ctx, &mut requests, code.0)
 }

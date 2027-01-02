@@ -141,7 +141,7 @@ fn a_call_is_a_whole_name() {
 }
 
 /// export しない入口と、それをウィンドウの手続きに置く関数。入口は名前で呼べないので、置く関数を呼ぶ x64 のゲストが通る。
-const INSTALLED_BY: [(Dll, &str, &str); 2] = [(Dll::Comctl32, "FlatProc", "InitializeFlatSB"), (Dll::Comctl32, "SubclassProc", "SetWindowSubclass")];
+const INSTALLED_BY: [(Dll, &str, &str); 3] = [(Dll::Sakeshell32, "BrowseDlgProc", "SHBrowseForFolderA"), (Dll::Comctl32, "FlatProc", "InitializeFlatSB"), (Dll::Comctl32, "SubclassProc", "SetWindowSubclass")];
 
 /// 両方の幅の引数を受ける関数は、x64 のゲストが呼ぶ (x64 の呼び出しの道を、実機の記録と比べる試験が通る)。
 #[test]

@@ -54,12 +54,16 @@ impl Canvas<'_> {
             (Source::Texture { dye, .. }, Some(floor)) => Some(passing(*dye, floor)),
             (Source::Texture { .. } | Source::Diffuse(_) | Source::Flat(_), _) => None,
         };
+        let opaque = source.opaque(blend, self.alpha);
         let rows = inside(triangle.outline().rows(i64::from(self.height)), clip.top, clip.bottom);
         let stride = host_len(u32::from(self.width));
         let lines = self.pixels.chunks_mut(stride.max(1)).zip(0..self.height);
         for (line, y) in lines.skip(rows.start).take(rows.len()) {
             let span = inside(triangle.outline().span(i64::from(y), i64::from(self.width)), clip.left, clip.right);
             let texels = source.line(y);
+            if texels.is_none() && let (Some(opaque), Some(pixels)) = (opaque, line.get_mut(span.clone())) && opaque.paint(y, span.start, pixels) {
+                continue;
+            }
             // 端数の無いテクセルだけの初めの所は、まとめて混ぜる。
             let whole = texels.zip(line.get_mut(span.clone())).map(|(texels, pixels)| texels.paint(span.start, blend, self.alpha, drawn.as_ref(), pixels)).absent(Absent::NotFound, 0);
             // アルファのある描く先は、元の色を先に 8 ビットにする。

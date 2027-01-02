@@ -79,6 +79,8 @@ pub struct Loaded {
     pub rows: Vec<Vec<u8>>,
     /// 大きさを指定せずに描くときの解像度。
     pub resolution: Resolution,
+    /// 読んだファイルの形式。
+    pub raw: RawFormat,
 }
 
 /// 流れの初めのバイトが PNG の署名か (読めないときの流れの位置が終わりになる)。
@@ -190,6 +192,13 @@ pub fn load(data: &[u8]) -> Result<Loaded, Refusal> {
         // GDI+ のアイコンと TIFF の読み方は別の決まりで、測っていない。
         Container::Ico | Container::Tiff => return Err(Refusal::Unmeasured),
     };
+    let raw = match container {
+        Container::Png => RawFormat::Png,
+        Container::Bmp => RawFormat::Bmp,
+        Container::Jpeg => RawFormat::Jpeg,
+        Container::Gif => RawFormat::Gif,
+        Container::Ico | Container::Tiff => return Err(Refusal::Unmeasured),
+    };
     let alpha = match shape {
         Shape::Argb32 if container == Container::Gif => palette_has_alpha(picture),
         Shape::Argb32 => true,
@@ -207,7 +216,7 @@ pub fn load(data: &[u8]) -> Result<Loaded, Refusal> {
     let dpi = if stated { REAL_DPI } else { 0 };
     let header_only = if container == Container::Bmp { file.rest } else { None };
     let holds = if container == Container::Png { 2 } else { 3 };
-    Ok(Loaded { shape, size: (picture.size.width, picture.size.height), palette, flags: BASE | space | alpha_flag | dpi, holds, header_only, rows, resolution })
+    Ok(Loaded { shape, size: (picture.size.width, picture.size.height), palette, flags: BASE | space | alpha_flag | dpi, holds, header_only, rows, resolution, raw })
 }
 
 /// 絵のパレットに透明な色があるか。
@@ -222,4 +231,4 @@ mod formats;
 mod exif;
 
 use formats::{chunk, density, Density, png, bmp, jpeg, gif};
-pub use formats::Resolution;
+pub use formats::{RawFormat, Resolution};

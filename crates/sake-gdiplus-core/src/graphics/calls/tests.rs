@@ -5,6 +5,7 @@ use proptest::prelude::*;
 
 use super::*;
 use sake_gdiplus_rules::graphics::Target;
+use sake_gdiplus_rules::loaded::Resolution;
 use sake_gdiplus_rules::matrix::Order;
 use sake_vector::real::Real;
 use sake_winapi::args::{Coord, GpMatrix, Number};
@@ -64,6 +65,20 @@ const GETTERS: [Get; 7] =
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn the_dpi_of_a_graphics_is_told(x in 1_i32..2000, y in 1_i32..2000) {
+        let mut world = World::new(0);
+        let dots = [Real::from_int(x), Real::from_int(y)];
+        let mut held = world.held();
+        held.dpi = Resolution::of_dots(dots);
+        world.graphics.insert(GRAPHICS.0, held);
+        prop_assert_eq!(get_dpi_x(world.state(), (GRAPHICS, Va::new(OUT))), Ok(status(Status::Ok)));
+        prop_assert_eq!(get_dpi_y(world.state(), (GRAPHICS, Va::new(SECOND))), Ok(status(Status::Ok)));
+        prop_assert_eq!([world.word(OUT), world.word(SECOND)], dots.map(Real::bits));
+        prop_assert_eq!(get_dpi_x(world.state(), (GRAPHICS, Va::new(0))), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(get_dpi_y(world.state(), (GpGraphics(0), Va::new(OUT))), Ok(status(Status::InvalidParameter)));
+    }
 
     #[test]
     fn a_setting_written_is_read_back(value in 0_u32..16, x: i32, y: i32) {

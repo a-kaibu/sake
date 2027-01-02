@@ -37,18 +37,23 @@ impl Tree {
         self.namespaces.values().copied()
     }
 
-    /// `/proc/<番号>/ns` の `namespace` の種類のリンクの指すものを `namespace` にする。`/proc` に見せていないプロセスは何もしない。
+    /// `/proc/<番号>/ns` と、そのスレッドの `ns` の、`namespace` の種類のリンクの指すものを `namespace` にする。
+    /// `/proc` に見せていないプロセスは何もしない。
     pub(crate) fn move_namespace(&mut self, rules: &Rules, process: Process, namespace: Namespace) -> Answer<()> {
         let number = process.name();
         let (link, _) = LINKS.iter().find(|(_, space)| *space == namespace.space).ok_or(Failure::Broken("名前空間の種類が無い"))?;
-        let mut at = Tree::ROOT;
-        for text in [&b"proc"[..], &number, b"ns", link] {
-            let Some(Step { part: Part::Named(name), .. }) = parts(rules, text)?.pop() else { return Err(Refusal::Invalid.into()) };
-            let Some(next) = self.directory(at)?.entry(&name) else { return Ok(()) };
-            at = next;
+        let base = [b"/proc/".as_slice(), &number].concat();
+        let mut directories = vec![base.clone()];
+        directories.push([base.as_slice(), b"/task/", &number].concat());
+        for thread in self.threads_of(process) {
+            let name = Process(thread).name();
+            directories.push([b"/proc/".as_slice(), &name].concat());
+            directories.push([base.as_slice(), b"/task/", &name].concat());
         }
-        let node = self.nodes.get_mut(&at).ok_or(Failure::Broken("名前空間のリンクが無い"))?;
-        node.body = Body::Magic(Magic::Namespace(namespace));
+        for directory in directories {
+            let Some(at) = self.planted(rules, &[directory.as_slice(), b"/ns/", link].concat())? else { continue };
+            self.node_mut(at)?.body = Body::Magic(Magic::Namespace(namespace));
+        }
         Ok(())
     }
 

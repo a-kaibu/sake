@@ -2,7 +2,9 @@ use proptest::prelude::*;
 use sake_winapi::args::{AlgorithmId, Bool32, Capacity, Flags, Hcrypt, InfoClass};
 use sake_winapi::error::WinError;
 
-use super::{crypt_decrypt, crypt_derive_key, crypt_encrypt, crypt_get_key_param};
+use super::{crypt_decrypt, crypt_encrypt};
+use crate::crypt::derive::crypt_derive_key;
+use crate::crypt::params::crypt_get_key_param;
 use crate::crypt::hashes::crypt_get_hash_param;
 use crate::crypt::testing::{CLEARED, DATA, DONE, MD5, Machine, NONE, NULL, OTHER, PLAIN, SHA1, SIZE, out, stopped, told};
 

@@ -8,11 +8,13 @@
 
 static int scenario;
 static int ticks;
+static LPARAM expected;
 
 static int WINAPI callback(HWND hwnd, UINT msg, LPARAM lparam, LPARAM param) {
     put("callback");
     number("msg", msg);
     number("param", (DWORD)param);
+    number("same", param == expected);
     if (msg == 2) {
         char path[260];
         BOOL ok;
@@ -32,7 +34,7 @@ static int WINAPI callback(HWND hwnd, UINT msg, LPARAM lparam, LPARAM param) {
     return 0;
 }
 
-static void WINAPI tick(HWND hwnd, UINT msg, UINT id, DWORD time) {
+static void WINAPI tick(HWND hwnd, UINT msg, UINT_PTR id, DWORD time) {
     HWND shown = dialog;
     (void)hwnd;
     (void)msg;
@@ -66,7 +68,7 @@ static void WINAPI tick(HWND hwnd, UINT msg, UINT id, DWORD time) {
     PostMessageA(shown, WM_COMMAND, scenario == 2 ? 2 : 1, 0);
 }
 
-static void run(const char *label, const void *root, UINT flags, int how) {
+static void run(const char *label, const void *root, UINT flags, int how, BOOL wide, LPARAM param) {
     BrowseInfo info = {0, 0, 0, 0, 0, 0, 0, 0};
     char display[260];
     char path[260];
@@ -79,10 +81,11 @@ static void run(const char *label, const void *root, UINT flags, int how) {
     display[0] = 0;
     info.root = root;
     info.display = display;
-    info.title = "pick a folder";
+    info.title = wide ? (const char *)L"pick wide" : "pick a folder";
     info.flags = flags;
     info.callback = callback;
-    info.param = 0x1234;
+    info.param = param;
+    expected = param;
     info.image = -7;
     dialog = NULL;
     ticks = 0;
@@ -90,7 +93,7 @@ static void run(const char *label, const void *root, UINT flags, int how) {
     timer = SetTimer(NULL, 0, 700, tick);
     line("timer", timer != 0);
     SetLastError(0x5151u);
-    got = SHBrowseForFolderA(&info);
+    got = wide ? SHBrowseForFolderW(&info) : SHBrowseForFolderA(&info);
     line("last_error", GetLastError());
     put("result");
     number("got", got != NULL);
@@ -123,8 +126,9 @@ void entry(void) {
     CloseHandle(file);
     line("ole", (DWORD)OleInitialize(NULL));
     line("parse", (DWORD)SHParseDisplayName(L"C:\\sakebr", NULL, &root, 0, &written_flags));
-    run("rooted", root, 0x0001u, 1);
-    run("rooted cancel", root, 0x0004u, 2);
+    run("rooted", root, 0x0001u, 1, 0, 0x1234);
+    run("rooted cancel", root, 0x0004u, 2, 0, -2);
+    run("wide cancel", root, 0x0001u, 2, 1, -3);
     CoTaskMemFree(root);
     DeleteFileA("C:\\sakebr\\file.txt");
     RemoveDirectoryA("C:\\sakebr\\two\\deep");

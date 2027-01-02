@@ -251,15 +251,6 @@ pub enum Flag {
     Bezeled,
 }
 
-/// `NSArray` のメソッド。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Array {
-    /// `-count`
-    Count,
-    /// `-objectAtIndex:`
-    ObjectAt,
-}
-
 /// 部品を作るクラスのメソッド。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Factory {

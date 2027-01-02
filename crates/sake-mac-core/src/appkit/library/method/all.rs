@@ -2,11 +2,11 @@
 
 use super::Method;
 use crate::appkit::fonts::Channel;
-use crate::appkit::library::{AlertMethod, Application, Array, ButtonSetting, FieldSetting, Flag, Setting, TextMethod, CenterMethod, ColorMethod, ComboMethod, DateMethod, DecorMethod, EventMethod, Factory, FileMethod, FontMethod, Manager, MenuMethod, Named, NibMethod, NoteMethod, PanelMethod, Range, ScreenMethod, Sending, TabMethod, TimerMethod, View, Window};
+use crate::appkit::library::{AlertMethod, Application, ButtonSetting, FieldSetting, Flag, Setting, TextMethod, CenterMethod, ColorMethod, ComboMethod, DateMethod, DecorMethod, EventMethod, Factory, FileMethod, FontMethod, Manager, MenuMethod, Named, NibMethod, NoteMethod, PanelMethod, Range, ScreenMethod, Sending, TabMethod, TimerMethod, View, Window};
 
 impl Method {
     /// 全ての呼び出し (番号の順)。
-    pub const ALL: [Self; 239] = [
+    pub const ALL: [Self; 235] = [
         Self::Events(EventMethod::Next),
         Self::Events(EventMethod::UpdateWindows),
         Self::Events(EventMethod::Type),
@@ -111,8 +111,6 @@ impl Method {
         Self::Menu(MenuMethod::Assign),
         Self::Menu(MenuMethod::About),
         Self::Sending(Sending::PerformItem),
-        Self::Array(Array::Count),
-        Self::Array(Array::ObjectAt),
         Self::Screen(ScreenMethod::Screens),
         Self::Screen(ScreenMethod::Main),
         Self::Screen(ScreenMethod::Frame),
@@ -239,8 +237,6 @@ impl Method {
         Self::Files(FileMethod::Urls),
         Self::Files(FileMethod::Path),
         Self::Files(FileMethod::FileUrl),
-        Self::Files(FileMethod::FirstObject),
-        Self::Files(FileMethod::ArrayWithObjects),
         Self::Files(FileMethod::SearchPaths),
         Self::Sending(Sending::Modal),
         Self::Nib(NibMethod::Load),

@@ -18,15 +18,6 @@ pub struct Image {
     pub(in crate::win) handlers: crate::pe::Handlers,
 }
 
-/// 実行中に読んだゲストの DLL: ゲストから見えるパスと中身。
-#[derive(Debug, Save)]
-pub struct Plug {
-    /// ゲストから見えるパス (大文字と小文字は元のまま)。
-    pub(in crate::win) path: String,
-    /// ファイルの中身。
-    pub(in crate::win) bytes: std::rc::Rc<[u8]>,
-}
-
 /// 読み込める DLL の中身 (名前は小文字、拡張子つき)。
 pub(in crate::win) type Libraries = BTreeMap<String, Library>;
 

@@ -14,7 +14,8 @@
 //! 測った行き先の DLL (kernelbase・kernel.appcore・combase を含む) として読み込み、行き先が初めて読み込まれた
 //! ときの最後のエラーも測ったとおりにする (guest/loadexw.golden・guest/winrtinit.golden)。
 
-use sake_kernel32_core::ledger::names::{compared, module_stem};
+use sake_kernel32_core::ledger::names::module_stem;
+use sake_kernel32_core::modules::names::owned;
 use sake_kernel32_core::ledger::present::{Entry, STAYS};
 use sake_winapi::args::Hinstance;
 
@@ -28,7 +29,7 @@ impl Windows {
     /// - 後: 互換層が作る DLL `module` は (表に関数が一つも無くても) 読み込んだものになる。Windows は import した DLL を
     ///   全て読み込むので、GetModuleHandleA がハンドルを返す (guest/delphiapp.golden の module.comctl32・module.ole32)。決まりは [`sake_kernel32_core::ledger::Ledger::import`] @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests delphiapp::the_default_host_matches_windows)
     pub(in crate::win) fn imported_table(&mut self, module: &str) {
-        self.own.kernel32.ledger.import(module_stem(&compared(module)));
+        self.own.kernel32.ledger.import(module_stem(&owned(module)));
     }
 
     /// 表の DLL `stem` を import したか読み込んだままか (ページは置かない)。
@@ -38,20 +39,6 @@ impl Windows {
     #[must_use]
     pub fn table_loaded(&self, stem: &str) -> bool {
         self.own.kernel32.ledger.loaded(stem)
-    }
-
-    /// 読み込んだ表の DLL のハンドル (初めてならページを置く)。読み込んでいなければ `None`。
-    ///
-    /// # 契約
-    /// - 前: `stem` は互換層が作る DLL の名前 @caller
-    /// - 拒む: ページを置けなければ `Resource` の失敗
-    /// - 後: import に書かれたか、読み込まれたままなら、その DLL のハンドル @test(sake::guests dynamic::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, &str) -> Result<Option<u32>, End>)]
-    pub(in crate::win) fn table_handle(&mut self, env: &mut Env<'_>, stem: &str) -> Result<Option<u32>, End> {
-        if !self.table_loaded(stem) {
-            return Ok(None);
-        }
-        self.table_page(env, stem).map(Some)
     }
 
     /// 表の DLL `stem` のページ (初めてなら置く。読み込んだ数は変えない)。
@@ -88,8 +75,8 @@ impl Windows {
 }
 
 pub(in crate::win) mod lock;
-pub mod plug;
-pub(in crate::win) use self::plug::{Loader, resumed, returned, settled};
+mod exports;
+mod loads;
 
 #[cfg(kani)]
 mod proofs;

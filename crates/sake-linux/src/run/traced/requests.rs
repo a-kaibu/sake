@@ -2,7 +2,7 @@
 
 use sake_linux_core::userns::places::Asker;
 use sake_linux_core::userns::table::Users;
-use sake_linux_core::ptrace::{Mode, Options, Asked, Request, Stop, Tracee};
+use sake_linux_core::ptrace::{Mode, Options, Request, Stop, Tracee};
 use sake_mem::guest::len64;
 use sake_num::{Absent, OrAbsent as _};
 
@@ -61,6 +61,7 @@ impl<M: Machine> Processes<M> {
         let caller = task.process.number();
         // (番号の意味は、呼んだプロセスの CPU の形で決まる)
         let wanted = Request::numbered(M::ABI.layout(), request);
+        let may_suspend = Self::may_suspend(task, spaces);
         if wanted == Some(Request::TraceMe) {
             return Ok(self.trace_me(task, spaces));
         }
@@ -99,7 +100,7 @@ impl<M: Machine> Processes<M> {
             Request::SetRegisters => self.set_registers(memories, task, asking)?,
             Request::PeekUser => self.peek_user(memories, task, asking)?,
             Request::PokeUser => self.poke_user(asking)?,
-            Request::SetOptions => self.set_options(asking),
+            Request::SetOptions => self.set_options(asking, may_suspend),
             Request::EventMessage => Self::event_message(memories, task, asking)?,
             Request::Information => self.information_of(memories, task, asking, spaces.view(caller).users)?,
             Request::SetInformation => self.set_information(memories, task, asking)?,
@@ -175,18 +176,25 @@ impl<M: Machine> Processes<M> {
     }
 
     /// PTRACE_SETOPTIONS。
-    fn set_options(&mut self, asking: Asking) -> Result<u64, Refusal> {
-        match Options::parsed(asking.data)? {
-            Asked::Options(options) => {
-                let mut changed = asking.tracee;
-                changed.set_options(options);
-                if let Some(held) = self.tasks.thread_mut(asking.thread) {
-                    held.entry.strand.own.trace = Some(changed);
-                }
-                Ok(0)
-            }
-            Asked::Unmeasured => Err(Refusal::Case(Case::Trace)),
+    fn set_options(&mut self, asking: Asking, may_suspend: bool) -> Result<u64, Refusal> {
+        let options = Options::parsed(asking.data)?;
+        if options.suspends_seccomp && !may_suspend {
+            return Err(Errno::NotPermitted.into());
         }
+        let mut changed = asking.tracee;
+        changed.set_options(options);
+        if let Some(held) = self.tasks.thread_mut(asking.thread) {
+            held.entry.strand.own.trace = Some(changed);
+        }
+        Ok(0)
+    }
+
+    /// `task` が、追う相手の seccomp を止められるか (PTRACE_O_SUSPEND_SECCOMP)。始めの名前空間の CAP_SYS_ADMIN を持ち、自分は縛られず、
+    /// 自分の seccomp を止められてもいないときだけ。
+    pub(super) fn may_suspend(task: &Task<M::Cpu>, users: &Users) -> bool {
+        let privileged = task.own.user().number() == 0 && users.number(task.process.number()).is_none();
+        let suspended = task.own.trace.is_some_and(|tracee| tracee.options().suspends_seccomp);
+        privileged && task.own.confinement.mode() == 0 && !suspended
     }
 
     /// PTRACE_GETEVENTMSG。

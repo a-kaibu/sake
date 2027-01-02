@@ -51,7 +51,7 @@ impl Mounted {
             Origin::User => Mounted::Root,
             Origin::Shared => Mounted::Shared,
             Origin::Devices => Mounted::Devices,
-            Origin::Processes | Origin::Settings | Origin::Descriptors(_) | Origin::NamespaceLinks => Mounted::Processes,
+            Origin::Processes | Origin::Settings | Origin::Descriptors(_) | Origin::NamespaceLinks | Origin::Threads | Origin::Thread => Mounted::Processes,
             Origin::Namespaces => Mounted::Namespaces,
         }
     }
@@ -93,7 +93,7 @@ impl<S: Store> Files<S> {
         let Target::Node(id) = self.table.description(fd)?.target else { return Ok(false) };
         let node = self.tree.node(id)?;
         Ok(match node.body {
-            Body::File | Body::Directory(_) => !matches!(node.origin, Origin::Processes | Origin::Settings | Origin::Descriptors(_) | Origin::NamespaceLinks),
+            Body::File | Body::Directory(_) => !matches!(node.origin, Origin::Processes | Origin::Settings | Origin::Descriptors(_) | Origin::NamespaceLinks | Origin::Threads | Origin::Thread),
             Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(_) | Body::Namespace(_) => false,
         })
     }

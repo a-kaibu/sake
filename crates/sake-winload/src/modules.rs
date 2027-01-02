@@ -4,17 +4,21 @@ use core::ops::Deref;
 
 use sake_core::end::Broken;
 use sake_kernel32_core::cases::Kernel32Case;
+use sake_kernel32_core::ledger::names::module_stem;
 use sake_kernel32_core::ledger::present::STAYS;
 use sake_save::Save;
 use sake_winapi::args::Hinstance;
 use sake_winapi::step::Halt;
 
+mod counting;
 pub mod leaving;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
 mod tests;
 
+pub use counting::Counting;
+use counting::counted;
 use leaving::{Leaving, leaving};
 
 /// 置いた DLL。
@@ -96,33 +100,6 @@ impl<I> Module<I> {
     }
 }
 
-/// 見つけたモジュールの読み込んだ数の扱い。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Counting {
-    /// 一つ増やす。
-    Added,
-    /// プロセスの終わりまで放さない (GET_MODULE_HANDLE_EX_FLAG_PIN)。
-    Pinned,
-    /// 変えない (GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT)。
-    Unchanged,
-}
-
-/// 数え方 `counting` の後の (読み込んだ数, 放しても外れないか)。
-///
-/// # 契約
-/// - 拒む: 数があふれれば `None`
-/// - 後: [`Counting::Added`] は外れない DLL の他の数を一つ増やし、[`Counting::Pinned`] は外れない印を付け、[`Counting::Unchanged`] は何も変えない @kani(plug_counts)
-const fn counted(loads: u32, pinned: bool, counting: Counting) -> Option<(u32, bool)> {
-    match (counting, pinned) {
-        (Counting::Unchanged, _) | (Counting::Added, true) => Some((loads, pinned)),
-        (Counting::Pinned, _) => Some((loads, true)),
-        (Counting::Added, false) => match loads.checked_add(1) {
-            Some(loads) => Some((loads, false)),
-            None => None,
-        },
-    }
-}
-
 /// 読み込んだ DLL の並び (初期化の順)。
 #[derive(Debug, Save)]
 pub struct Modules<I>(Vec<Module<I>>);
@@ -151,6 +128,18 @@ impl<I> Modules<I> {
     #[must_use]
     pub fn named(&self, name: &str) -> Option<&Module<I>> {
         self.iter().find(|module| module.name == name)
+    }
+
+    /// ゲストから見えるパスが、大文字と小文字を区別せずに `path` の DLL。
+    #[must_use]
+    pub fn pathed(&self, path: &str) -> Option<&Module<I>> {
+        self.0.iter().find(|module| module.path.eq_ignore_ascii_case(path))
+    }
+
+    /// ".dll" を外した名前が `stem` の DLL。
+    #[must_use]
+    pub fn stemmed(&self, stem: &str) -> Option<&Module<I>> {
+        self.0.iter().find(|module| module_stem(&module.name) == stem)
     }
 
     /// 基底 `base` の DLL。

@@ -16,7 +16,7 @@ const MODULATE: u32 = 4;
 
 fn texture() -> Texture<'static> {
     let level = Level { width: 1, height: 1, pitch: 4, texels: &[0, 0, 0, 0] };
-    Texture { level, smaller: Vec::new(), format: Format::of(21).unwrap(), palette: &[], address: [Address::Wrap; 2], border: 0, filter: Filter::Point, mips: None, body: Body::Flat, subtexel: Generation::Eight }
+    Texture { level, smaller: Vec::new(), format: Format::of(21).unwrap(), palette: &[], address: [Address::Wrap; 2], border: 0, filter: Filter::Point, mips: None, body: Body::Flat, subtexel: Generation::Eight, key: None }
 }
 
 fn stage(color: (u32, [u32; 3]), alpha: (u32, [u32; 3]), texture: Option<Texture<'static>>) -> Stage<'static> {

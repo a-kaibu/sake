@@ -163,11 +163,7 @@ jobs:
               (cd "$dir" && cargo clippy --all-targets --locked -- -D warnings)
             fi
           done
-      - uses: ./.github/actions/keep
-        if: "!cancelled() && github.ref == 'refs/heads/main'"
-        with:
-          name: clippy
-          host: true
+      # 途中結果は残さない: 合流のたびの main build が残す。ここで残すと、古いコミットのものが一番新しい名前になる。
 
   test-wasm:
     # host の途中結果に wasm32 は無い。試験の組ごとに一から作らず、main の wasm の途中結果から一度だけ作る。組が一つなら、試験のジョブが

@@ -96,7 +96,7 @@ pub fn raise(ctx: &mut Ctx<'_, '_, Win16>, exception: Exception) -> Result<(), E
 /// - 拒む: スレッドを終えられなければ `End`
 /// - 後: 32 ビットのスレッドの終わりの仕事 (DLL の知らせ) が続く @test(sake::win16 a_task_starts_with_its_registers)
 #[flux_rs::spec(fn(&mut Ctx<Win16>, Requests, u32) -> Result<(), End>)]
-pub fn end_task(ctx: &mut Ctx<'_, '_, Win16>, requests: Requests<'_, '_>, code: u32) -> Result<(), End> {
+pub fn end_task(ctx: &mut Ctx<'_, '_, Win16>, mut requests: Requests<'_, '_>, code: u32) -> Result<(), End> {
     let thread = ctx.thread();
     let (win, env): (&mut Windows, &mut Env<'_>) = ctx.whole();
     let reply = requests.end_thread((win, env), thread, code)?;

@@ -1,0 +1,77 @@
+sheetstart: start
+third
+  init 0x00000002
+  active 0x00000001
+  current 0x00000002
+ returned 0x00000000
+second
+  init 0x00000001
+  active 0x00000001
+  current 0x00000001
+ returned 0x00000000
+first
+  init 0x00000000
+  active 0x00000001
+  current 0x00000000
+ returned 0x00000000
+other case
+  init 0x00000002
+  active 0x00000001
+  current 0x00000002
+ returned 0x00000000
+missing
+  init 0x00000000
+  active 0x00000001
+  current 0x00000000
+ returned 0x00000000
+prefix
+  init 0x00000000
+  active 0x00000001
+  current 0x00000000
+ returned 0x00000000
+empty
+  init 0x00000000
+  active 0x00000001
+  current 0x00000000
+ returned 0x00000000
+null
+  init 0x00000000
+  active 0x00000001
+  current 0x00000000
+ returned 0x00000000
+template title
+  init 0x00000000
+  active 0x00000001
+  current 0x00000000
+ returned 0x00000000
+twice
+  init 0x00000002
+  active 0x00000001
+  current 0x00000002
+ returned 0x00000000
+wide third
+  init 0x00000002
+  active 0x00000001
+  current 0x00000002
+ returned 0x00000000
+wide missing
+  init 0x00000000
+  active 0x00000001
+  current 0x00000000
+ returned 0x00000000
+template title last
+  init 0x00000002
+  active 0x00000001
+  current 0x00000002
+ returned 0x00000000
+first two
+  init 0x00000001
+  active 0x00000001
+  current 0x00000001
+ returned 0x00000000
+wide template title
+  init 0x00000002
+  active 0x00000001
+  current 0x00000002
+ returned 0x00000000
+sheetstart: end

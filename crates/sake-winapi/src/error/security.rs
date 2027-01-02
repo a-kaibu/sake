@@ -9,6 +9,8 @@ impl WinError {
     pub const INVALID_SID: WinError = WinError(1337);
     /// ERROR_PRIVILEGE_NOT_HELD
     pub const PRIVILEGE_NOT_HELD: WinError = WinError(1314);
+    /// NTE_BAD_UID (他の種類の提供者のハッシュの CryptDeriveKey、guest/cryptaes.golden)
+    pub const BAD_UID: WinError = WinError(0x8009_0001);
     /// NTE_BAD_LEN (大きさ 0 の最後の塊の CryptDecrypt、guest/cryptrc4.golden)
     pub const BAD_LEN: WinError = WinError(0x8009_0004);
     /// NTE_BAD_ALGID (鍵のアルゴリズムでない番号、guest/cryptrc4.golden)
