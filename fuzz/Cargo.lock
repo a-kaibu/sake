@@ -961,6 +961,7 @@ dependencies = [
  "sake-tablegen",
  "sake-user32-core",
  "sake-winapi",
+ "smallvec",
 ]
 
 [[package]]
