@@ -180,8 +180,6 @@ static void timens_waits(void) {
     timens_timer(7);
     timens_descriptor(1);
     timens_descriptor(7);
-    timens_ring(1, 1);
-    timens_ring(7, 1 | 4);
 }
 
 static void timens_executed(void) {
@@ -306,6 +304,19 @@ static void timens_cloned(void) {
     }
     reap(pid);
     timens_links("parent");
+}
+
+// `io_uring` の時刻を指した待ちは、2026 年 5 月より前の Linux が時刻の名前空間のずれを引かないので、本物と並べて走らせる場面とは分ける。
+static void timens_ring_scene(void) {
+    number("unshare", call3(CALL_UNSHARE, NEW_USER | NEW_TIME, 0, 0));
+    timens_write("monotonic 1000000 0\nboottime 3000000 0\n");
+    sword pid = fork_process();
+    if (pid == 0) {
+        timens_ring(1, 1);
+        timens_ring(7, 1 | 4);
+        leave(0);
+    }
+    reap(pid);
 }
 
 static void timens_scene(char *const *words) {

@@ -5542,6 +5542,7 @@ int start(word *stack) {
     else if (same(scene, "setns")) setns_scene();
     else if (same(scene, "timens")) timens_scene(words);
     else if (same(scene, "timens_executed")) timens_executed();
+    else if (same(scene, "timens_ring")) timens_ring_scene();
     else if (same(scene, "shared_volume")) shared_volume();
     else if (same(scene, "file_locks")) file_locks();
     else if (same(scene, "record_locks")) record_locks();
