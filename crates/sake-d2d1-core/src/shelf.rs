@@ -109,7 +109,7 @@ impl Shelf {
 
 /// 指している物が一つ減った後の場所。誰も指さなければ空。
 fn lessened(kept: Option<Kept>) -> Option<Kept> {
-    let Some(Kept { users, image }) = kept else { return None };
+    let Kept { users, image } = kept?;
     if users <= 1 {
         return None;
     }
