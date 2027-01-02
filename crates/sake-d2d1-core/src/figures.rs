@@ -17,12 +17,14 @@ use crate::places::Table;
 
 mod contains;
 mod extent;
+mod measure;
 mod stroke;
 #[cfg(test)]
 mod tests;
 
 pub use contains::fill_contains_point;
 pub use extent::get_bounds;
+pub use measure::{compute_area, compute_length};
 pub use stroke::{get_dash_cap, get_dash_offset, get_dash_style, get_dashes, get_dashes_count, get_end_cap, get_line_join, get_miter_limit, get_start_cap, get_transform_type};
 
 /// 工場の作った物の、読む値。
