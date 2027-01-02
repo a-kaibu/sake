@@ -1,1 +1,64 @@
-dummy
+alone:
+  x64plug reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  0 loaded error=0x00007373
+    sub\x64plug.dll
+  x64plug reason=0x00000000 reserved=0x00000000 error=0x00000000
+  x64plug reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  8 loaded error=0x00007373
+    sub\x64plug.dll
+  x64plug reason=0x00000000 reserved=0x00000000 error=0x00000000
+  x64plug reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  100 loaded error=0x00007373
+    sub\x64plug.dll
+  x64plug reason=0x00000000 reserved=0x00000000 error=0x00000000
+  x64plug reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  200 loaded error=0x00007373
+    sub\x64plug.dll
+  x64plug reason=0x00000000 reserved=0x00000000 error=0x00000000
+  x64plug reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  400 loaded error=0x00007373
+    sub\x64plug.dll
+  x64plug reason=0x00000000 reserved=0x00000000 error=0x00000000
+  x64plug reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  800 loaded error=0x00007373
+    sub\x64plug.dll
+  x64plug reason=0x00000000 reserved=0x00000000 error=0x00000000
+  x64plug reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  1000 loaded error=0x00007373
+    sub\x64plug.dll
+  x64plug reason=0x00000000 reserved=0x00000000 error=0x00000000
+  x64plug reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  1100 loaded error=0x00007373
+    sub\x64plug.dll
+  x64plug reason=0x00000000 reserved=0x00000000 error=0x00000000
+  x64plug reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  300 loaded error=0x00007373
+    sub\x64plug.dll
+  x64plug reason=0x00000000 reserved=0x00000000 error=0x00000000
+  x64plug reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  900 loaded error=0x00007373
+    sub\x64plug.dll
+  x64plug reason=0x00000000 reserved=0x00000000 error=0x00000000
+refused:
+  x64plug reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  108 loaded error=0x00007373
+    sub\x64plug.dll
+  x64plug reason=0x00000000 reserved=0x00000000 error=0x00000000
+  x64plug reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  1008 loaded error=0x00007373
+    sub\x64plug.dll
+  x64plug reason=0x00000000 reserved=0x00000000 error=0x00000000
+  missing 1100 null error=0x0000007e
+  no directory 1100 null error=0x0000007e
+  relative 100 null error=0x00000057
+  x64plug reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  relative 1000 loaded error=0x00007373
+    sub\x64plug.dll
+  x64plug reason=0x00000000 reserved=0x00000000 error=0x00000000
+  relative 1100 null error=0x00000057
+  name 100 null error=0x00000057
+ansi:
+  x64plug reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  1100 loaded error=0x00007373
+    sub\x64plug.dll
+  x64plug reason=0x00000000 reserved=0x00000000 error=0x00000000

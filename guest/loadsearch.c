@@ -180,6 +180,21 @@ void entry(void) {
     load_name("relative 1100", "sub\\" TOP, DLL_DIR | DEFAULT_DIRS);
     load_name("name 100", TOP, DLL_DIR);
 
+#ifndef _WIN64
+    put("combined flags:\r\n");
+    load("108 no imports", "sub\\plugbase.dll", DLL_DIR | ALTERED);
+    load("1008 no imports", "sub\\plugbase.dll", DEFAULT_DIRS | ALTERED);
+    load("108 missing", "sub\\none.dll", DLL_DIR | ALTERED);
+    load_name("relative 108", "sub\\plugbase.dll", DLL_DIR | ALTERED);
+    load_name("relative 1008", "sub\\plugbase.dll", DEFAULT_DIRS | ALTERED);
+    got = LoadLibraryExA(under("sub\\plugbase.dll"), NULL, 0);
+    load("108 dependency loaded", "sub\\plugtop.dll", DLL_DIR | ALTERED);
+    FreeLibrary(got);
+    got = LoadLibraryExA(under("sub\\plugtop.dll"), NULL, 0);
+    load("108 already loaded", "sub\\plugtop.dll", DLL_DIR | ALTERED);
+    FreeLibrary(got);
+#endif
+
     put("ansi:\r\n");
     SetLastError(MARK);
     got = LoadLibraryExA(under("sub\\" TOP), NULL, DLL_DIR | DEFAULT_DIRS);
