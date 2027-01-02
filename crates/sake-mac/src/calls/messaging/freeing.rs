@@ -16,15 +16,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         for object in owned {
             messaging.objects.autorelease(object);
         }
-        if let Some(buffer) = buffer
-            && !self.libc.heap.release(buffer)
-        {
-            return Err(Stop::End(crate::end::state("データのメモリが確保の帳簿に無い")));
-        }
+        self.release_buffer(buffer)?;
         messaging.values.forget(at, &mut messaging.objects);
-        if let Some(app) = &mut messaging.app {
-            app.forget(at)?;
-        }
+        forget_app(messaging, at)?;
         for place in messaging.weak.cleared(at) {
             self.give(place, &0_u64.to_le_bytes())?;
         }
@@ -32,5 +26,19 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             return Err(Stop::End(crate::end::state("オブジェクトのメモリが確保の帳簿に無い")));
         }
         Ok(())
+    }
+
+    /// 中身の置き場所を返す。
+    fn release_buffer(&mut self, buffer: Option<u64>) -> Result<(), Stop> {
+        let Some(buffer) = buffer else { return Ok(()) };
+        if self.libc.heap.release(buffer) { Ok(()) } else { Err(Stop::End(crate::end::state("データのメモリが確保の帳簿に無い"))) }
+    }
+}
+
+/// AppKit の持つ中身を忘れる。
+fn forget_app(messaging: &mut Messaging, at: u64) -> Result<(), Stop> {
+    match &mut messaging.app {
+        Some(app) => app.forget(at),
+        None => Ok(()),
     }
 }

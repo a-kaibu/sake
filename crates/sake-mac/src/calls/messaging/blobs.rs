@@ -145,7 +145,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 if error != 0 {
                     let name = path.rsplit(|&byte| byte == b'/').next().absent(Absent::Empty, &[]);
                     let name = std::str::from_utf8(name).map_err(|_| argument())?;
-                    let fault = self.autoreleased(messaging, messaging.runtime.named(b"NSError").ok_or_else(argument)?, &[])?;
+                    let isa = messaging.runtime.named(b"NSError").ok_or_else(argument)?;
+                    let fault = self.autoreleased(messaging, isa, &[])?;
                     messaging.held.errors.insert(fault, Fault::file(errors::missing_file(name)));
                     self.give(error, &fault.to_le_bytes())?;
                 }

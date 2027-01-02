@@ -211,7 +211,15 @@ pub(super) fn classes(code: &mut Code, place: &Place) -> Classes {
         code.put(&[0xC3]);
         (name, at, table)
     });
-    let of = |wanted: Table| methods.iter().filter(|(_, _, table)| *table == wanted).map(|(name, at, _)| (name.to_vec(), *at)).collect::<Vec<_>>();
+    let of = |wanted: Table| {
+        let mut found = Vec::new();
+        for (name, at, table) in &methods {
+            if *table == wanted {
+                found.push((name.to_vec(), *at));
+            }
+        }
+        found
+    };
     let tables = [(of(Table::Indexes), of(Table::IndexesClass)), (of(Table::Lock), Vec::new()), (of(Table::ConditionLock), Vec::new()), (of(Table::Data), of(Table::DataClass)), (of(Table::Error), of(Table::ErrorClass))];
     let text = of(Table::Text);
     let mut data = Vec::new();
