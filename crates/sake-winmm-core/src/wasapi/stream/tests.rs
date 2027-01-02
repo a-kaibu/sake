@@ -15,7 +15,7 @@ fn filled(frames: u32) -> Stream {
     let mut stream = Stream::new(Layout::mixed(Sample::Float), Area { frames: 4800, base: 0x1000 });
     assert_eq!(stream.borrow(frames), Lent::Whole);
     assert_eq!(stream.finish(frames, true), Returned::Taken(frames));
-    stream.append(frames, None);
+    stream.append(millis(0), frames, None);
     stream
 }
 
@@ -24,19 +24,22 @@ fn filled(frames: u32) -> Stream {
 fn the_device_takes_a_period_at_each_grid_line() {
     let mut stream = filled(1000);
     assert_eq!(stream.settle(millis(50)), None);
-    assert!(!stream.stop());
+    assert!(!stream.stop(millis(50)));
     assert!(stream.start(millis(57)) && !stream.start(millis(57)) && stream.is_running());
     assert_eq!(stream.settle(millis(59)), None);
     assert_eq!(stream.settle(millis(60)).map(|bytes| bytes.len()), Some(480 * 4));
     assert_eq!(stream.queued(), 520);
     assert_eq!(stream.settle(millis(99)).map(|bytes| bytes.len()), Some(520 * 4));
     assert_eq!((stream.queued(), stream.settle(millis(500))), (0, None));
-    stream.append(700, None);
+    stream.append(millis(500), 700, None);
     assert_eq!(stream.settle(millis(505)), None);
-    assert!(stream.stop());
+    assert!(stream.stop(millis(505)));
     assert_eq!((stream.settle(millis(900)), stream.queued(), stream.is_running()), (None, 700, false));
+    // 装置の位置は鳴っていた周期の数で、Reset で戻らない。再生の位置は戻る。
+    assert_eq!(stream.device_position(millis(900)), 45 * 480);
+    assert_eq!(stream.position(millis(900)), 1240);
     stream.clear();
-    assert_eq!(stream.queued(), 0);
+    assert_eq!((stream.queued(), stream.position(millis(900)), stream.device_position(millis(900)), stream.rate()), (0, 0, 45 * 480, 48_000));
 }
 
 /// 借りた数より少なく返すと、返した分だけが溜まり、貸し借りが終わる。
@@ -49,7 +52,7 @@ fn a_returned_part_is_queued_and_ends_the_loan() {
     assert_eq!(stream.borrow(1), Lent::Already);
     assert_eq!(stream.finish(801, true), Returned::TooMany);
     assert_eq!(stream.finish(1, true), Returned::Taken(1));
-    stream.append(1, Some(&[0, 0, 0, 0x3F, 0, 0, 0, 0xBF]));
+    stream.append(millis(0), 1, Some(&[0, 0, 0, 0x3F, 0, 0, 0, 0xBF]));
     assert!(!stream.is_lent());
     assert_eq!((stream.queued(), stream.finish(1, false)), (4001, Returned::NotLent));
     assert_eq!(stream.queue.iter().rev().take(4).copied().collect::<Vec<u8>>(), [0xC0, 0, 0x40, 0]);
@@ -79,14 +82,14 @@ proptest! {
                 }
                 1 => {
                     if let Returned::Taken(taken) = stream.finish(frames, true) {
-                        stream.append(taken, None);
+                        stream.append(millis(time), taken, None);
                     }
                 }
                 2 => {
                     let _ = stream.start(millis(time));
                 }
                 3 => {
-                    let _ = stream.stop();
+                    let _ = stream.stop(millis(time));
                 }
                 4 => {
                     let before = stream.queued();
@@ -96,6 +99,7 @@ proptest! {
                 _ => stream.clear(),
             }
             prop_assert!(stream.queued() <= 4800);
+            prop_assert_eq!(stream.device_position(millis(time)) % 480, 0);
             prop_assert_eq!(stream.queue.len(), host(stream.queued()));
         }
     }

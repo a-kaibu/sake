@@ -33,10 +33,8 @@ const X8R8G8B8: u32 = 22;
 const R5G6B5: u32 = 23;
 /// D3DPRESENT_INTERVAL_IMMEDIATE。
 const IMMEDIATE: u32 = 0x8000_0000;
-/// 値の無い間隔 (Windows 実機は拒む)。
-const UNKNOWN_INTERVAL: u32 = 5;
 /// 画面の一覧の更新の速さ。
-const MODE_REFRESH: u32 = 0x40;
+pub(super) const MODE_REFRESH: u32 = 0x40;
 
 /// 何を作るための検査か。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,7 +103,8 @@ pub fn settle(tables: &Tables, words: [u32; PRESENT], purpose: Purpose) -> Resul
         return Err(D3d8Case::PresentFlip);
     }
     let odd = match purpose {
-        Purpose::Device | Purpose::Reset if full => flags > 1 || interval == UNKNOWN_INTERVAL,
+        Purpose::Device if full => flags > 1 || !matches!(interval, 0 | 1 | 2 | 4 | 8 | IMMEDIATE),
+        Purpose::Reset if full => flags > 1,
         Purpose::Device => flags > 1 || refresh != 0 || interval != 0,
         Purpose::Reset if flags > RESET_FLAGS => return Err(D3d8Case::PresentFlip),
         Purpose::Reset | Purpose::Chain => false,
@@ -117,7 +116,7 @@ pub fn settle(tables: &Tables, words: [u32; PRESENT], purpose: Purpose) -> Resul
         return Ok(Verdict::Corrected(asked));
     };
     let format = replaced_format(words).absent(Absent::Declined, format);
-    let moded = if full { moded(tables, (width, height), format, refresh, interval)? } else { true };
+    let moded = if full { moded(tables, (width, height), format, refresh)? } else { true };
     if !moded {
         return Ok(Verdict::Unmoded);
     }
@@ -125,6 +124,16 @@ pub fn settle(tables: &Tables, words: [u32; PRESENT], purpose: Purpose) -> Resul
     let sampled = count_of_samples == 0 || (swap == DISCARD && tables.samples(SampleQuery { device: DeviceType(1), format, windowed: true, count: count_of_samples }).ok_or(D3d8Case::SurfaceShape)? == Answer::Ok);
     let fits = (asked == count || (asked, count) == (0, 1)) && matches!(format, 21 | 22) && matches!(made.depth, None | Some(70 | 75 | 77 | 80));
     Ok(if sampled && fits { Verdict::Accepted(made) } else { Verdict::Corrected(count) })
+}
+
+/// 全画面の頼みの語 `words` の更新の速さ。0 は画面の一覧の速さ。
+///
+/// # 契約
+/// - 後: 0 なら 64、他は頼みの値 @test(tests::a_zero_refresh_is_the_listed_one)
+#[must_use]
+pub const fn mode_refresh(words: [u32; PRESENT]) -> u32 {
+    let [.., refresh, _] = words;
+    if refresh == 0 { MODE_REFRESH } else { refresh }
 }
 
 /// 全画面の R5G6B5 の頼みは X8R8G8B8 に置き換える (Windows 実機は頼みの語へも書き戻す。画面の設定が無くて拒むときも)。
@@ -140,14 +149,14 @@ pub const fn replaced_format(words: [u32; PRESENT]) -> Option<u32> {
 /// 全画面の頼みの画面の設定があるか。
 ///
 /// # 契約
-/// - 拒む: 画面の一覧にあるが sake の画面の大きさでないもの、測っていない間隔なら理由
-/// - 後: 画面の一覧に大きさがあり、形式が画面の形式 (X8R8G8B8 とアルファ付き) で更新の速さが 0 か一覧のものなら真、大きさか形式か更新の速さが無ければ偽 @test(sake::guests d3d8full::the_default_host_matches_windows)
-fn moded(tables: &Tables, size: (u32, u32), format: u32, refresh: u32, interval: u32) -> Result<bool, D3d8Case> {
-    if !tables.mode_sizes().any(|mode| mode == size) || (refresh != 0 && refresh != MODE_REFRESH) || !matches!(format, 21 | 22) {
+/// - 拒む: 画面の一覧にあるが sake の画面の大きさでないものなら理由
+/// - 後: 画面の一覧に大きさがあり、形式が画面の形式 (X8R8G8B8 とアルファ付き) で更新の速さが 0 か一覧の速さ以上なら真、大きさか形式が無いか速さが足りなければ偽 @test(sake::guests d3d8full::the_default_host_matches_windows)
+fn moded(tables: &Tables, size: (u32, u32), format: u32, refresh: u32) -> Result<bool, D3d8Case> {
+    if !tables.mode_sizes().any(|mode| mode == size) || (refresh != 0 && refresh < MODE_REFRESH) || !matches!(format, 21 | 22) {
         return Ok(false);
     }
     let shown = Screen::sized(sake_raster::geom::Size { width: size.0, height: size.1 }).is_some();
-    if !shown || !matches!(interval, 0 | 1 | IMMEDIATE) {
+    if !shown {
         return Err(D3d8Case::SurfaceShape);
     }
     Ok(true)

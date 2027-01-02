@@ -19,6 +19,8 @@ pub(in crate::fixed3d) struct Chain<'a> {
     pub(super) shader: Option<(&'a PixelProgram, &'a [Rgba; CONSTANTS], &'a [Stage<'a>; STAGES])>,
     /// 画素シェーダーの、phase と段ごとの刻みで持つ成分。
     pub(super) kept: [[u8; SAMPLERS]; 2],
+    /// 段の並びが [`Modulate`] の形なら、その段。
+    direct: Option<Modulate<'a>>,
 }
 
 /// 一つの画素の、演算の読む色。
@@ -76,7 +78,8 @@ impl<'a> Chain<'a> {
             }
         }
         let sums = live::sums(&steps);
-        Chain { steps, sums, shines, bounded_from: if shines && added { usize::MAX } else { 0 }, factor, shader: None, kept: [[0; SAMPLERS]; 2] }
+        let direct = Modulate::of(&steps);
+        Chain { direct, steps, sums, shines, bounded_from: if shines && added { usize::MAX } else { 0 }, factor, shader: None, kept: [[0; SAMPLERS]; 2] }
     }
 
     /// 段の並び `stages` のテクスチャと座標で、画素シェーダー `program` を定数 `constants` で計算する手順。
@@ -84,7 +87,7 @@ impl<'a> Chain<'a> {
     /// # 契約
     /// - 後: 段の演算を持たない手順 @test(sake::guests d3d8ps::the_default_host_matches_windows)
     pub(in crate::fixed3d) fn shaded(stages: &'a [Stage<'a>; STAGES], program: &'a PixelProgram, constants: &'a [Rgba; CONSTANTS]) -> Self {
-        Chain { steps: Vec::new(), sums: Sums::Kept, shines: true, bounded_from: 0, factor: [0.0; 4], shader: Some((program, constants, stages)), kept: program.kept() }
+        Chain { direct: None, steps: Vec::new(), sums: Sums::Kept, shines: true, bounded_from: 0, factor: [0.0; 4], shader: Some((program, constants, stages)), kept: program.kept() }
     }
 
     /// 描く先の形式 `format` に書く手順。
@@ -122,6 +125,9 @@ impl<'a> Chain<'a> {
         let diffuse = input.diffuse();
         if let Some((program, constants, stages)) = self.shader {
             return program.run([diffuse, input.specular()], constants, &Pixel { input, stages, sums: self.sums, kept: self.kept });
+        }
+        if let Some(direct) = self.direct {
+            return Some(Shade { color: direct.color(input, self.bounded_from == 0, self.sums), depth: None });
         }
         let mut registers = Registers { diffuse, specular: input.specular(), shines: self.shines, current: diffuse, temp: [0.0; 4], texel: None, factor: self.factor };
         // 画素に出る答え。最後の段の答えは、置き場に依らず画素に出る。

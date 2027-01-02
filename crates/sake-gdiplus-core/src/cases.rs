@@ -20,6 +20,8 @@ sake_core::cases! {
         ForeignImageStream = "CreateStreamOnHGlobal と SHCreateMemStream の流れでない流れからの絵の読み込み",
         UnmeasuredSave = "BMP の他の符号化器、個数が 0 でない引数、測っていない色の並びの絵の GdipSaveImageToFile",
         ImageNotWritten = "絵のファイルへの書き込みの失敗",
+        DashedPen = "点線のペンで線を引くこと",
+        NegativeCount = "負の数の点線の長さの読み出し (Windows は落ちる)",
         SaveDevice = "ディスクのファイルでない名前への GdipSaveImageToFile",
         UnmeasuredImage = "読み方を測っていない作りの絵のファイル",
         StoppedCodecs = "起きていないときの、画像の形式の一覧の要求 (Windows は落ちる)",

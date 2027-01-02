@@ -179,6 +179,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             return Ok(read);
         }
+        if let Some(mask) = self.disk.files.signal_mask(fd) {
+            return self.read_signals(fd, mask, pieces);
+        }
         if self.disk.files.counts(fd) {
             return self.read_counter(fd, pieces);
         }

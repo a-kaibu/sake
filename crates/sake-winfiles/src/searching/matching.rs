@@ -1,6 +1,6 @@
 //! 型紙に合う名前を集める。
 
-use sake_host::{FoldedPath, HostPath, ListedKind, StorageError};
+use sake_host::{FoldedPath, HostPath, ListedKind, Parts, StorageError};
 use sake_kernel32_core::cases::Kernel32Case;
 use sake_kernel32_core::files::chars::Chars;
 use sake_num::{Absent, OrAbsent as _};
@@ -17,13 +17,13 @@ use crate::path::{MAX_PATH_CHARS, PathError, matches, ntfs_order, search, search
 /// 見つけた名前 `entry` の属性を覚えている道筋 (`.` はディレクトリ `dir` そのもの、`..` はその親。根の親は根)。
 #[must_use]
 pub fn marked_path(dir: &HostPath, entry: &Wtf8) -> FoldedPath {
-    let mut parts = dir.parts().to_vec();
+    let mut parts = Parts::from(dir.parts());
     if *entry == Wtf8::from("..") {
         parts.pop();
     } else if *entry != Wtf8::from(".") {
         parts.push(entry.clone());
     }
-    HostPath::new(parts).folded()
+    HostPath::of(parts).folded()
 }
 
 /// 探すディレクトリの中で型紙に合うもの (根でなければ `.`・`..` を先に、後は NTFS の名前の順)。無いディレクトリと名前の
@@ -39,7 +39,7 @@ pub(super) fn matching(state: &mut dyn Searching, chars: Chars, name: Va) -> Res
     let too_long = || refused(Kernel32Case::NameOverMaxPath);
     let wanted = match chars {
         Chars::Ansi => {
-            let text = state.guest().c_string(name, limit)?.ok_or_else(too_long)?;
+            let text = state.guest().short_c_string(name, limit)?.ok_or_else(too_long)?;
             search(&text, state.name_page(), state.current_dir())
         }
         Chars::Wide => {
@@ -64,10 +64,8 @@ pub(super) fn matching(state: &mut dyn Searching, chars: Chars, name: Va) -> Res
     // のどれも、C:\Windows\*.* と違って一つも返さない)。
     let now = state.clock();
     let mut found = Vec::new();
-    let mut all = Vec::with_capacity(listed.len().saturating_add(2));
-    all.extend(dots.into_iter().take(dot_entries(wanted.dir.parts().is_empty())));
-    all.extend(listed.into_iter().map(|entry| (entry.name, entry.kind)));
-    for (entry, kind) in all {
+    let dots = dots.into_iter().take(dot_entries(wanted.dir.parts().is_empty()));
+    for (entry, kind) in dots.chain(listed.into_iter().map(|entry| (entry.name, entry.kind))) {
         if !matches(&wanted.pattern, &entry) {
             continue;
         }

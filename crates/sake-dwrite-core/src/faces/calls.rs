@@ -20,7 +20,7 @@ use crate::fonts::Look;
 use crate::measure::{Asked, Sizing, Unsnapped, design_metrics, gdi_metrics, recommended, stretched};
 use crate::rendering;
 use crate::shelf::bytes;
-use crate::simulate;
+use crate::simulate::{self, Simulated};
 
 /// S_OK。
 const S_OK: u32 = 0;
@@ -220,7 +220,7 @@ impl Operation for GetDesignGlyphMetrics {
 
     /// # 契約
     /// - 後: 寸法を求めて、設計の寸法の準備を頼む @test(tests::no_glyph_numbers_zero_the_metrics) @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwfirstface::the_default_host_matches_windows) @test(sake::guests dwfirsttable::the_default_host_matches_windows)
-    fn start(mut glyphs: Glyphs<'_>, (this, numbers, count, out, _sideways): Self::Args) -> Result<Step<Needed, Measured>, Halt> {
+    fn start(mut glyphs: Glyphs<'_>, (this, numbers, count, out, sideways): Self::Args) -> Result<Step<Needed, Measured>, Halt> {
         let look = look_of(glyphs.table, this)?;
         if numbers.get() == 0 {
             glyphs.guest.write(out, &vec![0; sized(count.0, GLYPH_BYTES)?])?;
@@ -233,7 +233,8 @@ impl Operation for GetDesignGlyphMetrics {
         for pair in read.as_chunks().0 {
             let glyph = known_glyph(u16::from_le_bytes(*pair), look.row.glyphs);
             let extent = file.extent(face, glyph).ok_or_else(broken)?;
-            words.extend(design_metrics(simulate::extent(extent, look.simulations(), unit)).map(i32::cast_unsigned));
+            let simulated = Simulated { simulations: look.simulations(), unit, sideways: sideways.0 != 0 };
+            words.extend(design_metrics(simulate::extent(extent, simulated)).map(i32::cast_unsigned));
         }
         Ok(Step::Ask(Needed::Works(Work::Design), Measured { out, words }))
     }

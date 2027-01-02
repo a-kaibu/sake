@@ -800,7 +800,7 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - ファイルは一度しか結べず、結んだポートを閉じた後でも 87。ファイルを閉じても、済んだ知らせは残る。
 - 待つ間にポートを閉じると、GetQueuedCompletionStatus は FALSE と 735 で、値に 0、OVERLAPPED の番地に NULL を書き、転送量は触らない。
 
-## 実在する DLL の一覧 (crates/sake/src/win/system_dlls.txt)
+## 実在する DLL の一覧 (crates/sake-winload/src/system_dlls.txt)
 
 - 808 (Windows 11 26300) の C:\Windows\SysWOW64 と C:\Windows の `*.dll` を小文字にした 2364 個 (2026-12-20)。PowerShell が
   名前を改行でつないだ ASCII の SHA-256 は `3303d6eb7b3083cbf8c99c8e36a10d00befb8de62fe5898f20e38594ddf0f873` (試験

@@ -73,7 +73,7 @@ impl Core {
             tls: None,
             libraries,
             leaves,
-            modules: Vec::new(),
+            modules: sake_winload::modules::Modules::default(),
             periods: ticks::Periods::default(),
             clock_shown: None,
             start,
@@ -195,12 +195,11 @@ impl Windows {
         self.own.kernel32.console.begin(image.subsystem, &mut self.own.kernel32.consoles, self.core.code_page.oem());
         self.core.image_exports = core::mem::take(&mut image.exports);
         // ユーザーモードだけで済む kernel32 の関数を持つ DLL は、どの import を結ぶより先に読む。
-        self.core.modules.reserve_exact(needed.len().saturating_add(1));
         self.load_library(env, userland::USERLAND, &mut Vec::new())?;
         for module in needed {
             self.load_library(env, module, &mut Vec::new())?;
         }
-        self.number_placed(std::iter::once(userland::USERLAND).chain(needed.iter().map(String::as_str)))?;
+        self.core.modules.number_from(core::iter::once(userland::USERLAND.to_owned()).chain(needed.iter().cloned()).collect()).map_err(|halt| crate::win::step::ended("LoadLibraryA", halt))?;
         let base = self.place_image(env, image, bind)?.base;
         self.core.image_base = base.get();
         let Some(tls) = tls else { return Ok((base, None)) };

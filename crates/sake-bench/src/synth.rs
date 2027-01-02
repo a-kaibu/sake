@@ -166,6 +166,27 @@ pub fn read_loop<const TIMES: u32>() -> Vec<u8> {
     )
 }
 
+/// `C:\\*.txt` を名前の型で探し、次を一度調べて閉じるのを `TIMES` 回繰り返す実行ファイル。
+///
+/// # 契約
+/// - 後: 三つの API の呼び出しを TIMES 回繰り返す実行ファイル @test(the_scenarios_of_shard_0_exit)
+#[must_use]
+pub fn find_loop<const TIMES: u32>() -> Vec<u8> {
+    // 名前の型 (16 バイトに揃える) と、その後ろに 320 バイトの WIN32_FIND_DATAA。
+    let mut data = b"C:\\*.txt\0\0\0\0\0\0\0\0".to_vec();
+    data.resize(336, 0);
+    program_prepared(
+        0,
+        &[
+            call("FindFirstFileA", &[Arg::Data(0), Arg::Data(16)]),
+            call("FindNextFileA", &[Arg::Result(0), Arg::Data(16)]),
+            call("FindClose", &[Arg::Result(0)]),
+        ],
+        &data,
+        times::<TIMES>(),
+    )
+}
+
 /// 読み込み済みの DLL を名前で調べ、その関数の番地を調べるのを `TIMES` 回繰り返す実行ファイル。
 ///
 /// # 契約
