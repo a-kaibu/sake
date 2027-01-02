@@ -74,15 +74,15 @@ proptest! {
     }
 
     #[test]
-    fn prop_the_device_reports_its_caps(size in 0x60_u32..0x200) {
+    fn prop_the_device_reports_its_caps(size in (0_u32..0x200).prop_filter("DSCAPS の大きさでない", |size| *size != 0x60)) {
         let mut all = objects(Stage::Ready);
         let mut memory = memory();
         Guest::sole(&mut memory).write_words(Va::new(OUT), &[size]).unwrap();
+        prop_assert_eq!(get_caps(view(&mut memory, &mut all), (ComObject(DEVICE), Va::new(OUT))).unwrap().value, E_INVALIDARG);
+        Guest::sole(&mut memory).write_words(Va::new(OUT), &[0x60]).unwrap();
         prop_assert_eq!(get_caps(view(&mut memory, &mut all), (ComObject(DEVICE), Va::new(OUT))).unwrap().value, DS_OK);
         let words: [u32; 5] = Guest::sole(&mut memory).words(Va::new(OUT)).unwrap();
         prop_assert_eq!(words, [0x60, 0xf1f, 100, 200_000, 0]);
-        Guest::sole(&mut memory).write_words(Va::new(OUT), &[0x5F]).unwrap();
-        prop_assert!(get_caps(view(&mut memory, &mut all), (ComObject(DEVICE), Va::new(OUT))).is_err());
     }
 
     #[test]

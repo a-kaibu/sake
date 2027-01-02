@@ -12,6 +12,7 @@ pub mod buffer;
 pub mod desc;
 pub mod device;
 pub mod duplicate;
+pub mod flags;
 #[cfg(test)]
 mod tests;
 
