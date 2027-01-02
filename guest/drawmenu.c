@@ -62,6 +62,35 @@ static void one(HDC dc, HBRUSH ground, UINT type, UINT state, int left, int widt
     put("\r\n");
 }
 
+#define GRID 22
+
+static void mark(HDC dc, HBRUSH ground, UINT state, int width, int height) {
+    RECT all = {0, 0, SIDE, SIDE};
+    RECT rect = {1, 1, 1 + width, 1 + height};
+    DWORD hash = 2166136261u;
+    int x, y, count = 0, left = SIDE, top = SIDE;
+    FillRect(dc, &all, ground);
+    DrawFrameControl(dc, &rect, 2, state);
+    for (y = 0; y < SIDE; y++) {
+        for (x = 0; x < SIDE; x++) {
+            char seen = '.';
+            if (x <= width + 2 && y <= height + 2) {
+                seen = letter(GetPixel(dc, x, y));
+            }
+            hash = (hash ^ (DWORD)seen) * 16777619u;
+            if (seen == 'B') {
+                count++;
+                left = x < left ? x : left;
+                top = y < top ? y : top;
+            }
+        }
+    }
+    put_value(" x", (DWORD)left);
+    put_value(" y", (DWORD)top);
+    put_value(" n", (DWORD)count);
+    put_value(" k", hash);
+}
+
 void entry(void) {
     static const UINT STATES[] = {0, 1, 2, 4};
     static const UINT MORE[] = {0x100, 0x400, 0x101, 0x401, 0x201, 0x1001, 0x4001, 0x8001};
@@ -92,15 +121,16 @@ void entry(void) {
             one(dc, ground, 2, STATES[i], 1, SIZES[j][0], SIZES[j][1]);
         }
     }
-    /* 縦横が違う大きさ: 短い辺を 9・12・13 にして、長い辺を一つずつ延ばす。 */
-    for (i = 0; i < 4; i++) {
-        static const int SHORT[] = {9, 12, 13};
-        int k, longer;
-        for (k = 0; k < 3; k++) {
-            for (longer = SHORT[k] + 1; longer <= 19; longer++) {
-                one(dc, ground, 2, STATES[i], 1, longer, SHORT[k]);
-                one(dc, ground, 2, STATES[i], 1, SHORT[k], longer);
+    /* 縦横が違う大きさをすべて: 印の左上、黒い画素の数、画素の並びの要約を書く。 */
+    for (j = 1; j <= GRID; j++) {
+        int width;
+        for (width = 1; width <= GRID; width++) {
+            put_value("w", (DWORD)width);
+            put_value(" h", (DWORD)j);
+            for (i = 0; i < 4; i++) {
+                mark(dc, ground, STATES[i], width, j);
             }
+            put("\r\n");
         }
     }
     for (i = 0; i < 8; i++) {
