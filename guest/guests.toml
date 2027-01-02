@@ -1152,6 +1152,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipdsd"
+about = "GDI+ の太いペンの点線の画素を測るゲスト (`guest/gdipdsd.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdash"
 about = "GDI+ のペンの点線の形・長さの並び・始めの位置の設定と読み出しを測るゲスト (`guest/gdipdash.c`)。"
 golden = true
@@ -2991,6 +2997,12 @@ golden = true
 name = "treeimage"
 about = "画像の一覧を付けた SysTreeView32 を測るゲスト (`guest/treeimage.c`)。"
 golden = true
+
+[[guest]]
+name = "x64treeimage"
+about = "x64 の SysTreeView32 のゲスト (`guest/x64treeimage.c`、場面は treeimage と同じ)。"
+golden = true
+machine = "x64"
 
 [[guest]]
 name = "parsename"
@@ -10003,10 +10015,24 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "x64treeview"
+about = "x64 の SysTreeView32 のゲスト (`guest/x64treeview.c`、場面は treeview と同じ)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "treepaint"
 about = "SysTreeView32 が何を描くかを問うゲスト (`guest/treepaint.c`)。"
 golden = true
 exit = 42
+
+[[guest]]
+name = "x64treepaint"
+about = "x64 の SysTreeView32 のゲスト (`guest/x64treepaint.c`、場面は treepaint と同じ)。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "treemouse"
@@ -10221,6 +10247,13 @@ codepage = 1252
 name = "cryptrc4"
 about = "暗号のサービスの RC4 の鍵 (CryptDeriveKey・CryptEncrypt など) を確かめるゲスト (`guest/cryptrc4.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "cryptaes"
+about = "暗号のサービスの AES の鍵 (`guest/cryptaes.c`)。"
+golden = true
+exit = 42
 codepage = 1252
 
 [[guest]]
@@ -10940,6 +10973,12 @@ exit = 42
 [[guest]]
 name = "d2doff"
 about = "Direct2D の TARGET のビットマップに描いて別の描く先へ描くゲスト (`guest/d2doff.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2doffimage"
+about = "Direct2D の TARGET のビットマップを DrawImage で描くゲスト (`guest/d2doffimage.c`)。"
 golden = true
 exit = 42
 
@@ -19335,8 +19374,8 @@ exit = 42
 codepage = 1252
 
 [[guest]]
-name = "cryptaes"
-about = "暗号のサービスの AES の鍵 (`guest/cryptaes.c`)。"
+name = "wicencsrc"
+about = "IWICBitmapFrameEncode::WriteSource のゲスト (`guest/wicencsrc.c`)。"
 golden = true
 exit = 42
 codepage = 1252

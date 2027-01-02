@@ -739,3 +739,12 @@ XMP を持つアプリの拡張 (名前が `XMP DataXMP`、ゲスト wicstreamgi
 - 最後のエラー: CreateEncoder と SetPixelFormat は初めの一回だけ 0 にし (部品の表を全て読んだ後なら何もしない)、
   CreateNewFrame は初めの一回だけ 0xCB にする。
 - 呼び順と引数の誤りの HRESULT は guest/wicencbmp.golden。
+
+### WriteSource (guest/wicencsrc.golden)
+
+- 決めていない大きさは矩形 (無ければ源) の大きさ、形式は源の形式、解像度は源の解像度になる。この三つは矩形を断るときも残る。
+- 矩形の幅は絵の幅に切り詰め、絵の幅に足りないか源の幅を越えれば 0x88982F49。幅か高さが 0 の矩形は E_INVALIDARG。
+- 書く行は、矩形の高さ・源の残りの高さ・絵の残りの行の一番小さい数。残りが無ければ S_OK。見出しは最初の行を読む前に書く。
+- 源の画素は一行ずつ読む。行の余りは 0。
+- パレットの要らない形式どうし (bgr555・bgr565・bgr24・rgb24・bgr32・bgra・pbgra の源) は読み替えて書く。索引の形式へは、
+  Windows は使われた色でパレットを作る。

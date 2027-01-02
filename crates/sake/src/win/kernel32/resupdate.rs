@@ -38,7 +38,7 @@ impl Rewriting for Ctx<'_, '_, Kernel32> {
 
     fn running(&self, path: &FoldedPath) -> bool {
         let mut paths = vec![self.dll().process_text.exe_units()];
-        for module in needs::modules(self) {
+        for module in needs::modules(self).iter() {
             paths.push(module.path.encode_utf16().collect());
         }
         let current = &self.dll().current_dir;

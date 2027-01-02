@@ -14,7 +14,7 @@ use super::{After, Content, Declared, EXPANDED, EXPANDEDONCE, ItemId, SELECTED, 
 /// guest/treeview.c の木の見える所の大きさ (高さ 100、縦のスクロールバーを除いた幅)。
 const CLIENT: Client = Client { width: 183, height: 100 };
 
-fn content(name: &str, param: u32) -> Content {
+fn content(name: &str, param: u64) -> Content {
     Content { text: Text::Held(name.as_bytes().to_vec()), image: 0, selected_image: 0, children: Declared::Counted, param, width: 30 }
 }
 
@@ -23,7 +23,7 @@ fn filled() -> Tree {
     let mut tree = Tree::default();
     let rows = [(None, "cherry"), (None, "apple"), (None, "banana"), (Some(1), "date"), (Some(1), "elder"), (Some(1), "fig"), (Some(5), "grape"), (Some(3), "kiwi")];
     for (param, (parent, name)) in (1_u32..).zip(rows) {
-        assert_eq!(tree.insert(parent.map(ItemId), After::Last, content(name, param)), Ok(ItemId(param)));
+        assert_eq!(tree.insert(parent.map(ItemId), After::Last, content(name, u64::from(param))), Ok(ItemId(param)));
     }
     tree
 }
