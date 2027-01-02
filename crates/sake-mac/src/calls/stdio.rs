@@ -27,6 +27,7 @@ mod dispatch;
 mod heap;
 mod math;
 mod sorting;
+mod strhash;
 mod threads;
 mod unwinding;
 pub use threads::{Local, Spawned};

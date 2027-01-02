@@ -1,6 +1,6 @@
 //! libSystem が出す名前の表: システムコールをそのまま呼ぶ関数と、ホストを呼ぶ関数。
 
-use crate::stdio::{Codec, Function, Locking, Spawning, Unwind, Zone};
+use crate::stdio::{Codec, Function, Hashing, Locking, Spawning, Unwind, Zone};
 
 mod wrappers;
 
@@ -67,6 +67,7 @@ pub(super) const UNWINDING: [(&[u8], Function); 4] = [
 
 /// `qsort` の名前。
 pub(super) const SORT: &[u8] = b"_qsort";
+pub(super) const HASH_SEARCH: &[u8] = b"_hash_search";
 
 /// 古い形の表の実行ファイルが取り込む、遅い束縛をする関数の名前。
 pub(super) const BINDER: &[u8] = b"dyld_stub_binder";
@@ -102,7 +103,7 @@ pub(super) const TIME_ZONE: [(&[u8], Function); 6] = [
 ];
 
 /// ホストを呼ぶ関数の名前と、呼び出し。
-pub(super) const HOSTED: [(&[u8], Function); 151] = [
+pub(super) const HOSTED: [(&[u8], Function); 154] = [
     (b"_dispatch_semaphore_create", Function::SemaphoreCreate),
     (b"_dispatch_semaphore_signal", Function::SemaphoreSignal),
     (b"_dispatch_semaphore_wait", Function::SemaphoreWait),
@@ -165,6 +166,9 @@ pub(super) const HOSTED: [(&[u8], Function); 151] = [
     (b"_free", Function::Free),
     (b"_snprintf", Function::Snprintf),
     (b"_sprintf", Function::Sprintf),
+    (b"_asprintf", Function::Asprintf),
+    (b"_arc4random_uniform", Function::ArcUniform),
+    (b"_hash_create", Function::Hashing(Hashing::Create)),
     (b"_strtol", Function::Strtol),
     (b"_strtoul", Function::Strtoul),
     (b"_atoi", Function::Atoi),
