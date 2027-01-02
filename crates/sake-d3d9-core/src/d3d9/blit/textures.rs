@@ -7,6 +7,8 @@
 //! 実機 (guest/d3d9pal.golden): MANAGED のテクスチャは、描くときに書き換えた所だけを装置の写しへ移す。
 //!
 //! 実機 (guest/d3d9volume.golden): 立体は下の段に縮めた直方体を写す。
+//!
+//! 実機 (guest/d3d9held.golden): UpdateTexture は、Lock か GetDC をしている段も写す。
 
 use std::rc::Rc;
 
@@ -69,7 +71,7 @@ fn update_volume(state: Calling<'_>, (from, to): (u32, u32), shapes: &[Shape]) -
 /// IDirect3DDevice9::UpdateTexture — SYSTEMMEM のテクスチャの書き換えた所を DEFAULT のテクスチャへ写す。
 ///
 /// # 契約
-/// - 拒む: 装置でない、テクスチャでない、読めない画素なら止まる。書き換えた所が在って、形か段の数か大きさか形式の違う組、段が幾つもあるときの一部だけの矩形、Lock か GetDC をしている組なら止まる
+/// - 拒む: 装置でない、テクスチャでない、読めない画素なら止まる。書き換えた所が在って、形か段の数か大きさか形式の違う組、段が幾つもあるときの一部だけの矩形なら止まる
 /// - 後: 元が SYSTEMMEM で先が DEFAULT なら、書き換えた面の全ての段の、書き換えた所の画素を写して記録を空にし D3D_OK。他の置き場所なら INVALIDCALL で何も変わらない @test(tests::only_the_soiled_part_is_updated)
 /// - 失敗: 変えうる objects — 記録を空にし、幾つかの段を写した後で止まる
 pub fn update_texture(state: Calling<'_>, (this, from, to): (ComObject, ComObject, ComObject)) -> Result<Answer, Halt> {
@@ -93,9 +95,6 @@ pub fn update_texture(state: Calling<'_>, (this, from, to): (ComObject, ComObjec
     let parted = shapes.len() > 1 && dirty.iter().any(|(_, part)| Some(*part) != whole);
     if sizes(&shapes) != sizes(&target.shapes()) || (!volumes && (source.form != target.form || parted)) {
         return Err(refused(D3d9Case::UpdateShape));
-    }
-    if !source.images().into_iter().chain(target.images()).all(Image::idle) {
-        return Err(refused(D3d9Case::CopyHeld));
     }
     if volumes {
         update_volume(Calling { objects, guest }, (from.0, to.0), &shapes)?;

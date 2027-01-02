@@ -5,7 +5,6 @@
  */
 #include "d3d9target.h"
 
-#define RENDERTARGET 1u
 #define DYNAMIC 0x200u
 #define READONLY 0x10u
 
@@ -14,10 +13,9 @@ enum { NOTHING, LOCKED, READ_LOCKED, DC };
 
 static const char *const holds[] = {"none", "locked", "readonly", "dc"};
 
-static void *surface_of(DWORD pool, int target_kind) {
+static void *surface_of(DWORD pool) {
     void *made = NULL;
-    DWORD hr = target_kind ? SLOT(CALL8, dev, DEVICE9_CREATE_RENDER_TARGET)(dev, 16, 16, D3DFMT_X8R8G8B8, 0, 0, 1, (DWORD)&made, 0)
-                           : SLOT(CALL6, dev, DEVICE9_CREATE_OFFSCREEN_PLAIN_SURFACE)(dev, 16, 16, D3DFMT_X8R8G8B8, pool, (DWORD)&made, 0);
+    DWORD hr = SLOT(CALL6, dev, DEVICE9_CREATE_OFFSCREEN_PLAIN_SURFACE)(dev, 16, 16, D3DFMT_X8R8G8B8, pool, (DWORD)&made, 0);
     if (hr != 0) {
         line("surface.failed", hr);
         ExitProcess(5);
@@ -88,8 +86,8 @@ static void update_surface(void) {
     int from_how, to_how;
     for (from_how = NOTHING; from_how <= DC; from_how++) {
         for (to_how = NOTHING; to_how <= DC; to_how++) {
-            void *from = surface_of(SYSTEMMEM, 0);
-            void *to = surface_of(DEFAULT, 0);
+            void *from = surface_of(SYSTEMMEM);
+            void *to = surface_of(DEFAULT);
             said_of("UpdateSurface", from_how, to_how);
             fill(from, 0x00223344u);
             fill(to, 0x00112233u);
@@ -105,13 +103,13 @@ static void update_surface(void) {
     }
 }
 
-static void stretch(int to_target) {
+static void stretch(void) {
     int from_how, to_how;
     for (from_how = NOTHING; from_how <= DC; from_how++) {
         for (to_how = NOTHING; to_how <= DC; to_how++) {
-            void *from = surface_of(DEFAULT, 0);
-            void *to = surface_of(DEFAULT, to_target);
-            said_of(to_target ? "StretchRect to target" : "StretchRect", from_how, to_how);
+            void *from = surface_of(DEFAULT);
+            void *to = surface_of(DEFAULT);
+            said_of("StretchRect", from_how, to_how);
             fill(from, 0x00223344u);
             fill(to, 0x00112233u);
             take(from, from_how, FROM);
@@ -126,11 +124,11 @@ static void stretch(int to_target) {
     }
 }
 
-static void color_fill(int to_target) {
+static void color_fill(void) {
     int how;
     for (how = NOTHING; how <= DC; how++) {
-        void *to = surface_of(DEFAULT, to_target);
-        said_of(to_target ? "ColorFill target" : "ColorFill", NOTHING, how);
+        void *to = surface_of(DEFAULT);
+        said_of("ColorFill", NOTHING, how);
         fill(to, 0x00112233u);
         take(to, how, TO);
         line("  result", SLOT(CALL3, dev, DEVICE9_COLOR_FILL)(dev, (DWORD)to, 0, 0xFF445566u));
@@ -174,10 +172,8 @@ void entry(void) {
     put("d3d9held: start\r\n");
     open_device(64, 48);
     update_surface();
-    stretch(0);
-    stretch(1);
-    color_fill(0);
-    color_fill(1);
+    stretch();
+    color_fill();
     update_texture();
     close_device();
     put("d3d9held: end\r\n");

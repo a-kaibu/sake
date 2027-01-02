@@ -23,7 +23,7 @@ fn targets() -> World {
 
 /// 面 `this` の初めの画素の語。
 fn pixel(world: &mut World, this: u32) -> u32 {
-    let (_, pixels) = texels(world.lent(), Spot::Surface(this), D3d9Case::CopyHeld).expect("読める面");
+    let (_, pixels) = texels(world.lent(), Spot::Surface(this), D3d9Case::HeldTexels).expect("読める面");
     u32::from_le_bytes(pixels[..4].try_into().expect("4 バイト"))
 }
 
