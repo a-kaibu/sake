@@ -63,3 +63,25 @@ proptest! {
         prop_assert_eq!(values.all(), &[wanted][..]);
     }
 }
+
+proptest! {
+    #[test]
+    fn a_loan_keeps_what_the_caller_would_record(own: bool, caller: bool, word in 0u32..3, bits: u32) {
+        let mut values = Values::new(vec![1, 2, 3]);
+        if own {
+            prop_assert!(values.record().is_some());
+        }
+        let patch = Patch { word, bits, ..Patch::WHOLE };
+        let loan = values.lend(caller);
+        prop_assert_eq!(values.store(0..3, vec![patch]), Some(()));
+        let made = values.give_back(loan);
+        // 記録と値は呼んだ効果の記録中かだけで決まり、持ち主の記録は変わらない。
+        prop_assert_eq!(made, caller.then(|| Record::Words { start: 0, end: 3, patches: vec![patch] }).into_iter().collect::<Vec<_>>());
+        let mut expected = [1, 2, 3];
+        if !caller {
+            expected[usize::try_from(word).unwrap()] = bits;
+        }
+        prop_assert_eq!(values.all(), &expected[..]);
+        prop_assert_eq!((values.recording(), values.records().len()), (own, 0));
+    }
+}
