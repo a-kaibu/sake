@@ -141,6 +141,27 @@ void entry(void) {
     scene("popup.disabled_child", 0x92400000u, &lone, 1);
     SetFocus(child);
     drain();
+    /* 持ち主の本体が最大化しているとき (Castle of the Winds は本体を最大化して遊ぶ)。後は、本体を無効にして開き、有効に戻してから壊す形。 */
+    ShowWindow(top, 3);
+    drain();
+    SetFocus(child);
+    drain();
+    scene("popup.maximized", 0x92400000u, &child, 1);
+    SetFocus(child);
+    drain();
+    put("modal.maximized\r\n");
+    logging = 1;
+    EnableWindow(top, FALSE);
+    make("create", 0x92400000u, child);
+    EnableWindow(top, TRUE);
+    state("after");
+    drop("destroy", popup);
+    logging = 0;
+    state("gone");
+    ShowWindow(top, 9);
+    drain();
+    SetFocus(child);
+    drain();
     /* 持ち主の本体にメニューがあるとき (Castle of the Winds の本体の窓)。 */
     {
         HMENU menu = CreateMenu();
