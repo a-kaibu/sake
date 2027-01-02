@@ -89,7 +89,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         Stage::Noted { sheet, hwnd } => return announce(Vec::new(), sheet, hwnd),
         Stage::Owned { sheet, block } => return prepared(state, sheet, block),
         Stage::Retried { sheet, hwnd } => return retried(sheet, hwnd),
-        Stage::Framed { .. } | Stage::Composed { .. } | Stage::Retitled { .. } | Stage::Precreated { .. } | Stage::Cookie { .. } | Stage::Procedured { .. } | Stage::Titled { .. } | Stage::Sized { .. } | Stage::Mapped { .. } | Stage::Classed { .. } | Stage::Tabbed { .. } | Stage::Fonted { .. } | Stage::Ready { .. } | Stage::Itemized { .. } | Stage::Inserted { .. } | Stage::Initialized { .. } | Stage::Adopted { .. } | Stage::Held { .. } | Stage::Retried { .. } | Stage::Picked { .. } | Stage::Allowed { .. } | Stage::Created { .. } | Stage::Scratched { .. } => {}
+        Stage::Framed { .. } | Stage::Composed { .. } | Stage::Retitled { .. } | Stage::Precreated { .. } | Stage::Cookie { .. } | Stage::Procedured { .. } | Stage::Titled { .. } | Stage::Sized { .. } | Stage::Mapped { .. } | Stage::Classed { .. } | Stage::Tabbed { .. } | Stage::Fonted { .. } | Stage::Ready { .. } | Stage::Itemized { .. } | Stage::Inserted { .. } | Stage::Initialized { .. } | Stage::Adopted { .. } | Stage::Held { .. } | Stage::Picked { .. } | Stage::Allowed { .. } | Stage::Created { .. } | Stage::Scratched { .. } => {}
     }
     let result = value(reply)?;
     match stage {

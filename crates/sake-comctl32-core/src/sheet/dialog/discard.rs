@@ -1,10 +1,10 @@
 //! PSPCB_CREATE が 0 を返したページを除く (guest/sheetrefused.golden)。
 
 use sake_save::Save;
-use sake_winapi::step::{Halt, Step};
+use sake_winapi::step::Step;
 
 use super::{
-    Export, Next, Open, Procedure, Request, Returns, Sheet, Sheets, Slot, Target, Told, Turn, After, Asked, closing, open_of, opening, pagelist, paging, refused, switching, value,
+    Export, Open, Procedure, Request, Returns, Sheet, Sheets, Slot, Target, Told, Turn, After, Asked, closing, open_of, opening, pagelist, paging, refused, switching, value,
 };
 use crate::cases::Comctl32Case;
 
