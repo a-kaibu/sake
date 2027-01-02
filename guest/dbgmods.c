@@ -49,10 +49,37 @@ static void shape(const char *text) {
 
 static char context_mark;
 
+/* 道を書く DLL。並びは走らせるたびに変わるので、集めてから決まった順に書く。 */
+static const char *const wanted[] = { "ntdll.dll", "kernel32.dll", "kernelbase.dll", "dbghelp.dll", "ucrtbase.dll", "msvcp_win.dll", "combase.dll", "oleaut32.dll", "rpcrt4.dll" };
+#define WANTED (sizeof wanted / sizeof wanted[0])
+static char paths[WANTED][512];
+
+static void collect(const void *name, int wide_name) {
+    char text[512];
+    const char *base, *p;
+    unsigned i, j;
+    for (i = 0; i < 511; i++) {
+        unsigned c = wide_name ? ((const WCHAR *)name)[i] : ((const unsigned char *)name)[i];
+        if (!c) break;
+        text[i] = (char)c;
+    }
+    text[i] = 0;
+    base = text;
+    for (p = text; *p; p++)
+        if (*p == '\\') base = p + 1;
+    for (i = 0; i < WANTED; i++) {
+        const char *w = wanted[i];
+        for (j = 0; base[j] && (base[j] | 32) == (w[j] | 32); j++) {}
+        if (!base[j] && !w[j])
+            for (j = 0; j < 512; j++) paths[i][j] = text[j < 511 ? j : 511];
+    }
+}
+
 static BOOL WINAPI seen(const void *name, U64 base, DWORD size, void *context, int wide) {
     char lower[512];
     narrow(name, wide, lower);
     calls++;
+    collect(name, wide);
     if (base == exe || base == kernel) {
         number("call", calls == 1);
         put(base == exe ? " exe" : " kernel32");
@@ -97,6 +124,13 @@ void entry(void) {
     stop_after = 2;
     walk("stop.second", EnumerateLoadedModulesW64, GetCurrentProcess(), wide);
     stop_after = 0;
+    for (DWORD i = 0; i < WANTED; i++) {
+        put("path ");
+        put(wanted[i]);
+        put(" ");
+        put(paths[i]);
+        put("\r\n");
+    }
     walk("null.process", EnumerateLoadedModules64, 0, ansi);
     walk("null.callback", EnumerateLoadedModules64, GetCurrentProcess(), 0);
     put("dbgmods: end\r\n");

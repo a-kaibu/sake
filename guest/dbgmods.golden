@@ -1,0 +1,23 @@
+ansi
+ call=0x00000001 exe context=0x00000001 size=0x00000001 path=0x00000001 name=dbgmods.exe
+ call=0x00000000 kernel32 context=0x00000001 size=0x00000001 path=0x00000001 name=kernel32.dll
+ answer=0x00000001 error=0xdeadbeef many=0x00000001
+wide
+ call=0x00000001 exe context=0x00000001 size=0x00000001 path=0x00000001 name=dbgmods.exe
+ call=0x00000000 kernel32 context=0x00000001 size=0x00000001 path=0x00000001 name=kernel32.dll
+ answer=0x00000001 error=0xdeadbeef many=0x00000001
+ex
+ call=0x00000001 exe context=0x00000001 size=0x00000001 path=0x00000001 name=dbgmods.exe
+ call=0x00000000 kernel32 context=0x00000001 size=0x00000001 path=0x00000001 name=kernel32.dll
+ answer=0x00000001 error=0xdeadbeef many=0x00000001
+stop.first
+ call=0x00000001 exe context=0x00000001 size=0x00000001 path=0x00000001 name=dbgmods.exe
+ answer=0x00000001 error=0xdeadbeef many=0x00000001
+stop.second
+ call=0x00000001 exe context=0x00000001 size=0x00000001 path=0x00000001 name=dbgmods.exe
+ answer=0x00000001 error=0xdeadbeef many=0x00000002
+null.process
+ answer=0x00000000 error=0xc0000008 many=0x00000000
+null.callback
+ answer=0x00000000 error=0xc0000005 many=0x00000000
+dbgmods: end
