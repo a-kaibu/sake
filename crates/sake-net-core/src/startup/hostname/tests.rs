@@ -19,7 +19,7 @@ proptest! {
         if started == 0 {
             prop_assert_eq!(answer, Ok(Answer::fail(WinError::WSA_NOT_INITIALISED, SOCKET_ERROR)));
         } else if i32::try_from(length).is_ok_and(|length| length > 4) {
-            prop_assert_eq!(answer, Ok(Answer::new(0)));
+            prop_assert_eq!(answer, Ok(Answer::fail(WinError::SUCCESS, 0)));
             prop_assert_eq!(written, [Some(b'S'), Some(if wide { 0 } else { b'A' }), Some(if wide { b'A' } else { b'K' })]);
             return Ok(());
         } else {

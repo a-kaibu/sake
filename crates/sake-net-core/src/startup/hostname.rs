@@ -1,6 +1,6 @@
 //! `gethostname`・`GetHostNameW`: この機械の名前 (kernel32 の GetComputerName と同じ名前)。
 //!
-//! Windows 実機 (guest/hostname.golden) で測った。
+//! Windows 実機 (guest/hostname.golden) で測った。成功は最後のエラーを 0 にする。
 
 #[cfg(test)]
 mod tests;
@@ -42,7 +42,7 @@ fn named(mut state: Asking<'_>, wide: bool, (buffer, length): (Va, Number)) -> R
         }
     }
     refuse_fault(state.guest.write(buffer, &bytes), Ws2_32Case::TextBufferFreed)?;
-    Ok(Answer::new(0))
+    Ok(Answer::fail(WinError::SUCCESS, 0))
 }
 
 /// `gethostname(name, namelen)`。
