@@ -82,22 +82,16 @@ impl Collator {
     /// - 後: 同じ列と ASCII の列はいつも決まる @test(ascii_is_ordered_in_every_collator)
     pub(super) fn wide(self, first: &[u16], second: &[u16], system: CodePage) -> Option<CodePage> {
         let every = |test: fn(u16) -> bool| first.iter().chain(second).all(|unit| test(*unit));
-        let western = |units: &[u16]| {
-            ansi(units, CodePage::Western)
-                .is_some_and(|bytes| wide(&bytes, CodePage::Western).as_deref() == Some(units))
-        };
+        let western = |units: &[u16]| ansi(units, CodePage::Western).is_some_and(|bytes| wide(&bytes, CodePage::Western).as_deref() == Some(units));
         match self {
-            Self::Default => Some(system),
+            // 既定の地域は、コードページが 1252 の機械 (英語 (米国)) では不変の地域と同じ並び。
+            Self::Default if system == CodePage::Japanese => Some(system),
             Self::Japanese => Some(CodePage::Japanese),
-            Self::Invariant if western(first) && western(second) => Some(CodePage::Western),
+            Self::Default | Self::Invariant if western(first) && western(second) => Some(CodePage::Western),
             // 仮名と記号は、不変の地域でも日本語の地域と同じキーになる (漢字と U+2015 と円記号は違う)。
-            Self::Invariant if every(|unit| unit < 0x3190 && unit != 0x2015 && unit != 0x5C) => {
-                Some(CodePage::Japanese)
-            }
-            Self::AsciiInvariant if first == second || every(|unit| unit < 0x80) => {
-                Some(CodePage::Western)
-            }
-            Self::Invariant | Self::AsciiInvariant | Self::Invalid => None,
+            Self::Default | Self::Invariant if every(|unit| unit < 0x3190 && unit != 0x2015 && unit != 0x5C) => Some(CodePage::Japanese),
+            Self::AsciiInvariant if first == second || every(|unit| unit < 0x80) => Some(CodePage::Western),
+            Self::Default | Self::Invariant | Self::AsciiInvariant | Self::Invalid => None,
         }
     }
 
