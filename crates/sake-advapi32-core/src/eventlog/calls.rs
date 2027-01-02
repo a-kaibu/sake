@@ -8,8 +8,9 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::PointerList;
 use sake_winapi::step::{Answer, Halt, refuse_fault};
 
-use super::{Report, Sources, Texts};
+use super::{FIRST, Report, Texts};
 use crate::cases::EventLogCase;
+use crate::opened::Opened;
 
 /// 読む文字列の上限 (終わりの 0 を含む文字数)。この字数より長い文字列は大きさの合計の上限を超える。
 const TEXT_LIMIT: usize = 32769;
@@ -17,7 +18,7 @@ const TEXT_LIMIT: usize = 32769;
 /// 関数の借りる状態。
 pub struct Logging<'a> {
     /// 開いた登録。
-    pub sources: &'a mut Sources,
+    pub sources: &'a mut Opened,
     /// 呼んだプロセスのメモリ。
     pub guest: Guest<'a>,
 }
@@ -60,7 +61,7 @@ fn register(state: Logging<'_>, (server, source): (Va, Va), encoding: Encoding) 
     if !named {
         return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0));
     }
-    let (handle, first) = state.sources.register().ok_or(case(EventLogCase::HandlesExhausted))?;
+    let (handle, first) = state.sources.add(FIRST).ok_or(case(EventLogCase::HandlesExhausted))?;
     Ok(if first { Answer::fail(WinError::SUCCESS, handle) } else { Answer::new(handle) })
 }
 

@@ -9,7 +9,9 @@ use crate::errno::Errno;
 use crate::userns::places::{Place, Renumbering, renumber};
 use crate::userns::table::Fork;
 
+mod entering;
 mod view;
+pub use self::entering::ParentAsked;
 pub use self::view::{Named, Shown, View};
 
 /// 作った名前空間の、初めの nsfs の inode の番号。
@@ -79,29 +81,6 @@ impl Spaces {
     #[must_use]
     pub fn view(&self, reader: u32) -> View<'_> {
         View(self.made(self.here(reader)))
-    }
-
-    /// `unshare(CLONE_NEWPID)`: `thread` の後の子を、持ち主が `owner` の新しい名前空間に入れる。
-    ///
-    /// # 契約
-    /// - 拒む: 子の名前空間が居る所と違えば EINVAL、深さが上限なら ENOSPC
-    /// - 後: 呼んだスレッドの居る所は変わらない @test(sake-linux-core pidns::tests::numbers_are_counted_in_every_ancestor)
-    pub fn create(&mut self, thread: u32, owner: Place) -> Result<(), Errno> {
-        if self.of_children(thread) != self.here(thread) {
-            return Err(Errno::Invalid);
-        }
-        let parent = self.here(thread);
-        let level = match self.made(parent) {
-            Some(made) => made.level.saturating_add(1),
-            None => 1,
-        };
-        if level > DEEPEST {
-            return Err(Errno::NoSpace);
-        }
-        let number = FIRST_NUMBER.saturating_add(u32::try_from(self.made.len()).map_err(|_| Errno::NoSpace)?);
-        self.children.insert(thread, self.made.len());
-        self.made.push(Made { parent, level, owner, number, ..Made::default() });
-        Ok(())
     }
 
     /// `thread` が新しいプロセスを作れるか。
@@ -209,29 +188,6 @@ impl Spaces {
     #[must_use]
     pub fn owner_numbered(&self, number: u32) -> Option<Place> {
         self.made(self.at(number)).map(|made| made.owner)
-    }
-
-    /// `setns`: `thread` の子の名前空間を、番号 `number` のもの (`None` は始めのもの) にする。
-    ///
-    /// # 契約
-    /// - 拒む: 居る名前空間かその子孫でなければ EINVAL
-    pub fn join(&mut self, thread: u32, number: Option<u32>) -> Result<(), Errno> {
-        let at = match number {
-            Some(number) => Some(self.at(number).ok_or(Errno::Invalid)?),
-            None => None,
-        };
-        if !self.descends(at, self.here(thread)) {
-            return Err(Errno::Invalid);
-        }
-        match at {
-            Some(at) if self.here(thread) != Some(at) => {
-                self.children.insert(thread, at);
-            }
-            Some(_) | None => {
-                self.children.remove(&thread);
-            }
-        }
-        Ok(())
     }
 
     /// スレッドが無くなった。番号の対応は、グループやセッションの番号として残る。

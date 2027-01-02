@@ -53,7 +53,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if !self.others {
             self.host.sleep_until(until);
         } else if self.host.now() < until {
-            return Err(Failure::Waits(Waits { case: Case::EndlessPoll, done: 0, until: Some(until), input: false, opened: None, queued: 0 }));
+            return Err(Failure::Waits(Waits { case: Case::EndlessPoll, done: 0, until: Some(until), input: false, opened: None, queued: 0, reading: None }));
         }
         Ok(0)
     }

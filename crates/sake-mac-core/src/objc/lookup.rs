@@ -59,7 +59,7 @@ impl Runtime {
         let mut next = Some(isa);
         while let Some(at) = next {
             let class = self.classes.get(&at)?;
-            if let Some(offset) = class.ivars.get(name) {
+            if let Some((offset, _)) = class.ivars.get(name) {
                 return Some(*offset);
             }
             next = class.superclass;

@@ -1,5 +1,6 @@
 //! 規則を Windows 実機の格子 (guest/gdippath.golden) と照らす。
 
+use crate::arithmetic::Arithmetic;
 use super::spline::{Spline, Stretch};
 use super::{CLOSE, KIND, Node, Path, START, admits, ellipse_points};
 use crate::Point;
@@ -78,7 +79,7 @@ fn the_shapes_match_the_windows_grid() {
         let place = place.map(|word| if name.ends_with("_i") { Real::from_int(hex(word).cast_signed()) } else { Real::from_bits(hex(word)) });
         let mut path = Path::new(0);
         let status = match name.trim_end_matches("_i") {
-            "rectangle" => path.add_rectangle(place),
+            "rectangle" => path.add_rectangle(place, Arithmetic::Nearest),
             "ellipse" => path.add_ellipse(place),
             _ => continue,
         };

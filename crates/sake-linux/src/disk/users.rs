@@ -4,6 +4,7 @@ use sake_files::store::Store;
 use sake_files::{Answer, Namespace, Process, Space};
 use sake_linux_core::clone::{Entering, Sharing};
 use sake_linux_core::ipc::spaces::Spaces;
+use sake_linux_core::pidns;
 use sake_linux_core::userns::table::{Credentials, Fork};
 use sake_linux_core::uts::Names;
 
@@ -142,6 +143,21 @@ impl<S: Store> Disk<S> {
             None => Namespace::initial(Space::Cgroup),
         };
         self.files.join_namespace(Process(process), space, SYSTEM)
+    }
+
+    /// PID の名前空間の表の通りに、`/proc/<番号>/ns` の `pid` と `pid_for_children` を合わせる。長のスレッドのものを指す。
+    pub(crate) fn settle_pid(&mut self, process: u32, pids: &pidns::Spaces) -> Answer<()> {
+        let named = |number: Option<u32>| match number {
+            Some(number) => Namespace { space: Space::Pid, number },
+            None => Namespace::initial(Space::Pid),
+        };
+        self.files.join_namespace(Process(process), named(pids.number(process)), SYSTEM)?;
+        // (番号 1 の生まれていない名前空間は、指すものが無い)
+        let born = match pids.number_for_children(process) {
+            Ok(number) => Some(named(number)),
+            Err(_) => None,
+        };
+        self.files.join_pid_for_children(Process(process), born, SYSTEM)
     }
 
     /// IPC の名前空間の表の通りに、`/proc/<番号>/ns/ipc` を合わせる。長のスレッドの名前空間を指す。

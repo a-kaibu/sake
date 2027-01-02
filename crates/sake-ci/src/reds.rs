@@ -4,6 +4,21 @@ use std::collections::BTreeSet;
 
 use crate::again::failed_tests;
 
+/// 完走した main の run を新しい順に尋ねる先。終わり方ごとに尋ねる: 完了 (`completed`) でまとめて尋ねると、合流のたびに取り消される run が一度の答えを
+/// 埋め、比べる二つが答えに入らない。
+pub const FINISHED: [&str; 2] = ["actions/workflows/ci.yml/runs?branch=main&status=success&per_page=2", "actions/workflows/ci.yml/runs?branch=main&status=failure&per_page=2"];
+
+/// [`FINISHED`] の答え (一行が「番号\tコミット」) のうち、新しい二つ。比べる二つが揃わなければ無い。
+#[must_use]
+pub fn newest_two(answers: &str) -> Option<[(u64, &str); 2]> {
+    let mut runs: Vec<(u64, &str)> = answers.lines().filter_map(|line| line.split_once('\t')).filter_map(|(id, sha)| Some((id.parse().ok()?, sha))).collect();
+    runs.sort_unstable_by_key(|&(id, _)| std::cmp::Reverse(id));
+    match runs[..] {
+        [now, before, ..] => Some([now, before]),
+        _ => None,
+    }
+}
+
 /// 落ちたジョブ `job` の記録 `log` の赤。試験のジョブは落ちた試験の名前、ほかは (組の番号を除いた) ジョブの名前。
 #[must_use]
 pub fn items(job: &str, log: &str) -> BTreeSet<String> {
@@ -32,6 +47,13 @@ mod tests {
         assert_eq!(items("test (13)", "error: could not compile"), BTreeSet::from(["test".to_owned()]));
         assert_eq!(items("bench (node)", LOG), BTreeSet::from(["bench (node)".to_owned()]));
         assert_eq!(items("kani (2)", LOG), BTreeSet::from(["kani".to_owned()]));
+    }
+
+    #[test]
+    fn the_two_newest_finished_runs_are_compared_however_many_runs_were_cancelled() {
+        assert_eq!(newest_two("3\tc\n1\ta\n5\te\n2\tb"), Some([(5, "e"), (3, "c")]));
+        assert_eq!(newest_two("3\tc"), None);
+        assert!(FINISHED.iter().all(|query| !query.contains("status=completed")));
     }
 
     #[test]

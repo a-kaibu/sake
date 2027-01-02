@@ -1,6 +1,7 @@
 //! プログラム (GL 2.0 のシェーダー) で形を描く。頂点の段を通した頂点を三角形・線・点に分け、画素の段の値は
 //! 角の重みの平面から作る。画素を拾う規則は固定の描き方と同じ。測ったことは guest/gl2draw.golden。
 
+use crate::texture::Cloths;
 use crate::state::unit_coords;
 use crate::state::UNITS;
 use crate::shape::two_side::Setting;
@@ -142,7 +143,7 @@ impl Context {
         let level = if built.fronted && groups.shade == Shade::Flat { linkage.read_from(FRONT).iter().chain(&back).map(|&(at, _)| at).collect() } else { Vec::new() };
         let groups = unfixed(groups);
         let offscreen = self.framebuffers.current(Way::Draw).is_some();
-        let mut painter = Painter::new(frame, self.format, &groups, Vec::new(), &mut self.slopes).onto(offscreen);
+        let mut painter = Painter::new(frame, self.format, &groups, Cloths::new(), &mut self.slopes).onto(offscreen);
         let (located, sided, turned) = (filled(built.located), filled(built.sided), filled(built.turned));
         let rows = if offscreen { Rows::Ascending } else { Rows::Flipped { height: painter.pen.height() } };
         painter.pen.program(Programmed::new(built, constants, pictures, varyings).flattened(level).backed(picks).windowed(located, sided).sloped(turned, rows));

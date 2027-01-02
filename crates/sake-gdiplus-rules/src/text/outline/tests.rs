@@ -10,7 +10,7 @@ proptest! {
     #[test]
     fn a_glyph_is_closed_figures_ending_in_a_marker(points in proptest::collection::vec(proptest::collection::vec((any::<i16>(), any::<i16>(), any::<bool>()), 1..8), 1..4), size in 1u16..512) {
         let contours: Vec<Vec<Corner>> = points.iter().map(|contour| contour.iter().map(|&(x, y, on)| Corner { at: point(x, y), on }).collect()).collect();
-        let stand = Stand { origin: point(0, 0), pen: point(1, 2), scale: Real::from_int(i32::from(size)) };
+        let stand = Stand { origin: point(0, 0), pen: point(1, 2), scale: Real::from_int(i32::from(size)), per: Real::ONE / Real::from_int(i32::from(size)) };
         let loose = contours.iter().any(|contour| contour.first().is_some_and(|corner| !corner.on) && contour.last().is_some_and(|corner| !corner.on));
         let found = glyph(&contours, stand);
         prop_assert_eq!(found.is_none(), loose);
@@ -40,6 +40,16 @@ proptest! {
         prop_assert!(plain.equals(Real::from_int(i32::from(width))));
         let spread = Spread { em, typographic: false }.advance(width) + Real::from_int(8);
         prop_assert!(plain.at_most(spread));
+    }
+
+    #[test]
+    fn the_shift_stays_inside_the_spare(given in -20000i32..20000, used in -20000i32..20000) {
+        let room = Room { given: Real::from_int(given), used: Real::from_int(used) };
+        let spare = given.saturating_sub(used);
+        prop_assert!(room.shift(0).is_zero());
+        prop_assert_eq!(Room::of(Real::from_int(given), UNITS, Real::from_int(used)), room);
+        prop_assert!(room.shift(1).equals(Real::from_int(spare / 2)));
+        prop_assert!(room.shift(2).equals(Real::from_int(spare)));
     }
 
     #[test]

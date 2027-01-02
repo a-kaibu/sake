@@ -55,7 +55,7 @@ pub(super) enum Base {
 }
 
 /// 1つの成分。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug)]
 pub(super) struct Cell {
     /// 元。
     pub(super) base: Base,
@@ -63,7 +63,10 @@ pub(super) struct Cell {
     pub(super) negative: bool,
     /// 絶対値を取る。符号を変える前に取る。
     pub(super) absolute: bool,
+    /// 実行時の値を使う小数の計算を畳んでできた定数。Windows は後の段で畳むので、読み直しではまだ定数でない (`guest/d3dcasfloat.c`)。
+    pub(super) late: bool,
 }
+mod identity;
 
 /// 書き先。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -212,7 +215,7 @@ impl Cell {
     /// - 後: 元 `base` そのまま @test(sake::guests d3dcompile::the_default_host_matches_windows)
     #[flux_rs::spec(fn(Base) -> Self)]
     pub(super) const fn new(base: Base) -> Self {
-        Self { base, negative: false, absolute: false }
+        Self { base, negative: false, absolute: false, late: false }
     }
 
     /// 書かれた値。

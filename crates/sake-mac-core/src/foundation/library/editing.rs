@@ -47,7 +47,7 @@ pub enum Editing {
 }
 
 /// メソッドの名前と、することと、載る表。
-const METHODS: [(&[u8], Editing, Table); 21] = [
+const METHODS: [(&[u8], Editing, Table); 23] = [
     (b"string", Editing::New, Table::Class),
     (b"stringWithCapacity:", Editing::New, Table::Class),
     (b"stringWithString:", Editing::WithString, Table::Class),
@@ -56,6 +56,9 @@ const METHODS: [(&[u8], Editing, Table); 21] = [
     (b"initWithString:", Editing::InitWithString, Table::Instance),
     (b"copy", Editing::Copy, Table::Instance),
     (b"mutableCopy", Editing::MutableCopy, Table::Instance),
+    // (zone は使わない)
+    (b"copyWithZone:", Editing::Copy, Table::Instance),
+    (b"mutableCopyWithZone:", Editing::MutableCopy, Table::Instance),
     (b"substringWithRange:", Editing::Substring, Table::Instance),
     (b"substringFromIndex:", Editing::From, Table::Instance),
     (b"substringToIndex:", Editing::To, Table::Instance),

@@ -167,7 +167,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FileCall::SocketPair => self.socket_pair(Asked { domain: first32, kind: second32, protocol: third32 }, fourth),
             FileCall::DescriptorControl => match record_command(self.abi, second32) {
                 Some(command) => self.record_lock(fd, command, third),
-                None => self.descriptor_control(fd, second32, third32),
+                None => match self.signaling_control(fd, second32, third)? {
+                    Some(answer) => Ok(answer),
+                    None => self.descriptor_control(fd, second32, third32),
+                },
             },
             FileCall::Mask => Ok(self.disk.files.umask(low_half(first32)).into()),
             FileCall::MakeLink => self.make_link(first, AT_CURRENT, second),

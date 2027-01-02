@@ -1,5 +1,6 @@
 //! 道と、線の跡と、線の端。
 
+use sake_gdiplus_rules::arithmetic::Arithmetic;
 use proptest::prelude::*;
 use sake_gdiplus_rules::Point;
 use sake_gdiplus_rules::cap::fits;
@@ -20,7 +21,7 @@ proptest! {
     fn a_rectangle_adds_its_four_corners(at in (small(), small()), size in (-8_i32..64, -8_i32..64), before in prop::collection::vec((small(), small()), 0..4)) {
         let mut path = open(&before);
         let [x, y, width, height] = [at.0, at.1, size.0, size.1];
-        prop_assert_eq!(path.add_rectangle([x, y, width, height].map(real)), Status::Ok);
+        prop_assert_eq!(path.add_rectangle([x, y, width, height].map(real), Arithmetic::Nearest), Status::Ok);
         let (right, bottom) = (x.saturating_add(width), y.saturating_add(height));
         let mut wanted = before.clone();
         if width > 0 && height > 0 {
@@ -60,12 +61,12 @@ proptest! {
         let none = Path::new(0);
         let stroke = open(&line);
         let whole = if line.len() == 1 { Err(Status::InvalidParameter) } else { Ok(()) };
-        prop_assert_eq!(fits(&none, &stroke), whole);
-        prop_assert_eq!(fits(&open(&fill), &stroke), Err(Status::InvalidParameter));
+        prop_assert_eq!(fits(&none, &stroke, Arithmetic::Nearest), whole);
+        prop_assert_eq!(fits(&open(&fill), &stroke, Arithmetic::Nearest), Err(Status::InvalidParameter));
         let left = wide.wrapping_neg();
         let below = open(&[(left, deep.wrapping_neg()), (wide, deep.wrapping_neg()), (0, deep)]);
-        prop_assert_eq!(fits(&below, &stroke), whole);
+        prop_assert_eq!(fits(&below, &stroke, Arithmetic::Nearest), whole);
         let above = open(&[(left, deep), (wide, deep), (0, deep.saturating_mul(2))]);
-        prop_assert_eq!(fits(&above, &stroke), Err(Status::NotImplemented));
+        prop_assert_eq!(fits(&above, &stroke, Arithmetic::Nearest), Err(Status::NotImplemented));
     }
 }
