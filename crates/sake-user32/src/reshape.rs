@@ -29,7 +29,8 @@ use children::{children_case, zoomed_over_children};
 
 use super::defproc::WM_ERASEBKGND;
 use super::grow::area;
-use super::place::{HWND_TOP, MOVE_FLAGS, Relocation, SWP_NOMOVE, SWP_NOSIZE, WM_NCCALCSIZE, WM_NCPAINT, placed, positioning, relocation};
+use sake_user32_core::setpos::{Relocation, Rewrite, relocation};
+use super::place::{HWND_TOP, MOVE_FLAGS, SWP_NOMOVE, SWP_NOSIZE, WM_NCCALCSIZE, WM_NCPAINT, placed, positioning};
 use super::input::WM_WINDOWPOSCHANGED;
 use super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::{Hwnd, Rect, User, Window};
@@ -156,7 +157,7 @@ pub(super) fn reshape(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, given: [i32; 4], f
     }
     ctx.dll_mut().placing.insert(handle, target);
     let mut steps = vec![positioning(handle, HWND_TOP, given, flags)];
-    match relocation(MOVE_FLAGS, (now.left, now.top) != (left, top), now.size() != target.size()) {
+    match relocation(Rewrite { base: MOVE_FLAGS, moved: (now.left, now.top) != (left, top), sized: now.size() != target.size() }) {
         Relocation::Same => {
             steps.push(Step::Effect(Effect::Unplace(handle)));
             return seq::run(ctx, thread, steps, Done::Value(TRUE));

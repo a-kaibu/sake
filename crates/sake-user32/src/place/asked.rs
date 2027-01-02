@@ -1,6 +1,7 @@
 //! ウィンドウを動かす前に WM_WINDOWPOSCHANGING で手続きに尋ね、手続きの残した WINDOWPOS に従う段。
 
-use super::{HWND_TOP, MOVE_FLAGS, MOVED_HIDDEN, Relocation, SWP_NOACTIVATE, SWP_NOCOPYBITS, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WM_NCCALCSIZE, placed, relocation, sending, spanned};
+use sake_user32_core::setpos::{Relocation, Rewrite, relocation};
+use super::{HWND_TOP, MOVE_FLAGS, MOVED_HIDDEN, SWP_NOACTIVATE, SWP_NOCOPYBITS, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WM_NCCALCSIZE, placed, sending, spanned};
 use sake::end::End;
 use sake_num::{Absent, OrAbsent};
 use sake::win::api::unsupported;
@@ -91,7 +92,7 @@ pub(crate) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sent: &[u8], as
     ctx.dll_mut().placing.insert(hwnd, target);
     // 見える子は描き直すので、SWP_NOREDRAW が付かない (Windows 実機 guest/formstay.golden の align)。
     let base = if shown { MOVE_FLAGS } else { MOVED_HIDDEN };
-    let mut steps = match relocation(base, (now.left, now.top) != (left, top), now.size() != target.size()) {
+    let mut steps = match relocation(Rewrite { base, moved: (now.left, now.top) != (left, top), sized: now.size() != target.size() }) {
         Relocation::Same if child && activates(*flags) => return Ok(vec![sending(hwnd, WM_CHILDACTIVATE, Param::Value(0), Param::Value(0), Check::Nothing), Step::Effect(Effect::Unplace(hwnd))]),
         Relocation::Same => return Ok(vec![Step::Effect(Effect::Unplace(hwnd))]),
         Relocation::Moved { placed: flags } => {
