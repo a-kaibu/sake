@@ -6,8 +6,8 @@ pub use operand::Xmm;
 pub use strings::{Lengths, StringCompare, StringOutput};
 
 use sake_cpu::ieee::Size;
-use sake_isa::{Alignment, Fraction};
-pub use sake_cpu::inst::sse::{Binary, Blend, Choice, Combine, Element, Extended, Half, Lane, Lanes, Pair, Shift, Way, Widening};
+use sake_isa::{Alignment, Fraction, QuietNan};
+pub use sake_cpu::inst::sse::{AesRound, Binary, Blend, Choice, Combine, Element, Extended, Half, Lane, Lanes, Pair, Shift, Way, Widening};
 
 use crate::inst::{MemRef, Place};
 use crate::state::{Reg, Width, XmmReg};
@@ -111,12 +111,12 @@ pub enum Sse {
         /// バイト数 (16 以上は全て 0)。
         count: u8,
     },
-    /// COMISS・COMISD (`signaling`)・UCOMISS・UCOMISD: 最下位の欄を比べて ZF・PF・CF を書く (OF・SF・AF は 0)。
+    /// COMISS・COMISD・UCOMISS・UCOMISD: 最下位の欄を比べて ZF・PF・CF を書く (OF・SF・AF は 0)。
     CompareFlags {
         /// 大きさ。
         size: Size,
         /// 静かな NaN でも無効な演算 (COMIS)。
-        signaling: bool,
+        quiet: QuietNan,
         /// 一つ目。
         a: XmmReg,
         /// 二つ目。

@@ -10,7 +10,7 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 use sake::win::args::Hwnd;
 
-use crate::{Encoding, Family, Role, User, Window, inherited};
+use crate::{Encoding, Family, Role, User, Window};
 
 /// 作るウィンドウの、窓の表の外に覚えるもの。
 #[derive(Debug)]
@@ -141,7 +141,7 @@ impl User {
     #[must_use]
     pub fn encoding(&self, hwnd: Hwnd) -> Option<Encoding> {
         let window = self.windows.get(&hwnd)?;
-        if self.in_wide_dialog(hwnd, window) || self.inherited.get(&hwnd).is_some_and(inherited::Inherited::made_wide) {
+        if self.in_wide_dialog(hwnd, window) || self.inherited.get(&hwnd).is_some_and(|control| control.made() == Encoding::Wide) {
             return Some(Encoding::Wide);
         }
         self.local.classes.get(&window.atom).map(|class| class.encoding)
@@ -154,7 +154,7 @@ impl User {
     fn in_wide_dialog(&self, hwnd: Hwnd, window: &Window) -> bool {
         match (self.roles.of(hwnd), window.family) {
             (Role::Control(crate::control::Control { extended: true, .. }), _) => true,
-            (Role::Dialog(modal), _) => modal.wide,
+            (Role::Dialog(modal), _) => modal.encoding == Encoding::Wide,
             (Role::Control(_), Family::Child { parent, .. }) => self.windows.get(&parent).is_some_and(|window| self.in_wide_dialog(parent, window)),
             _ => false,
         }

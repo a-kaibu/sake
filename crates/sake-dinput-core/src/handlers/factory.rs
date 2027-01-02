@@ -9,7 +9,7 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::com::Com;
 use super::unknown::E_NOINTERFACE;
-use super::{Desk, Desks, E_POINTER, View, same_face};
+use super::{Desk, Desks, E_POINTER, View, encoding_of};
 use crate::cases::Dinput8Case;
 use crate::create::version_failure;
 use crate::device::{DI_OK, DIERR_INVALIDPARAM, Device};
@@ -219,7 +219,7 @@ impl Method for CreateDevice {
             return Ok(Plan::Done(Answer::new(E_POINTER)));
         }
         let wanted = requested(view, device, outer)?;
-        let face = same_face(view.objects, this.0);
+        let face = encoding_of(view.objects, this.0).pick(Face::Ansi, Face::Wide);
         new_device(view, wanted, (edition, face, out))
     }
 }

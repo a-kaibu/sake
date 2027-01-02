@@ -1,6 +1,6 @@
 //! 領域: 入口を回るループのブロックを、一つの Wasm の関数にする (先頭へ戻る一つのブロックもこの形)。
 //!
-//! 一つのブロックの module は、終わりで状態を記憶へ書き、`env.chain` で次のブロックへ移り、次のブロックが読み直す。
+//! 一つのブロックの module は、終わりで状態を記憶へ書き、`chain` で次のブロックへ移り、次のブロックが読み直す。
 //! 領域では、レジスタ (128 ビットのものも) とフラグを局所変数に置いたまま `br` で移る。関数の形は [`crate::ways`] にある。
 //!
 //! ブロックごとの約束は一つのブロックの module と同じ: 入口で命令の分の実行量を確かめ、無ければそのブロックの入口の状態で
@@ -33,7 +33,7 @@ use crate::emit::at;
 use crate::plan::{count_steps, short_of};
 use self::guards::{guarded, stays};
 use crate::region::Continuation;
-use crate::ways::{self, Branches, Exit, Order, Resume, Way, flags_through, inside};
+use crate::ways::{self, Branches, Exit, Order, Resume, Way, inside};
 
 /// 領域の全てのブロックについて分かっていること。
 #[derive(Debug)]
@@ -68,19 +68,19 @@ fn changed_slots<M: Target>(blocks: &[Block<M>]) -> BTreeSet<u32> {
 /// - 拒む: module にできないブロックがあるか、ブロックが無ければ `None`
 /// - 後: どのブロックから出ても、一つずつの module をつないだときと同じ状態・実行数・理由になる module @test(x64_runs_match_the_reference_at_every_budget) @test(arm64_runs_match_the_reference_at_every_budget) @test(an_x64_region_stops_at_every_budget)
 pub(super) fn module<M: Target>(head: &super::head::Head, blocks: &[Block<M>], ways: &[Way<M::Word>], continuation: Option<&Continuation<Addr64>>, guards: &[(Addr64, Addr64)], path: super::MemoryPath) -> Option<Vec<u8>> {
-    module_with_need(head, blocks, ways, continuation, guards, path, flags::need)
+    module_with_need(head, blocks, ways, continuation, guards, path, flags::reads)
 }
 
-fn module_with_need<M: Target, N: Fn(&Block<M>, bool) -> u32>(head: &super::head::Head, blocks: &[Block<M>], ways: &[Way<M::Word>], continuation: Option<&Continuation<Addr64>>, guards: &[(Addr64, Addr64)], path: super::MemoryPath, need: N) -> Option<Vec<u8>> {
+fn module_with_need<M: Target, N: Fn(&Block<M>) -> bool>(head: &super::head::Head, blocks: &[Block<M>], ways: &[Way<M::Word>], continuation: Option<&Continuation<Addr64>>, guards: &[(Addr64, Addr64)], path: super::MemoryPath, need: N) -> Option<Vec<u8>> {
     // 継続先のブロックの番号。
     let resume_at = continuation.and_then(|plan| blocks.iter().position(|block| block.start().long() == plan.target.get())).filter(|at| *at != 0);
     let returns = |block: &Block<M>| continuation.is_some_and(|plan| plan.returns.iter().any(|start| start.get() == block.start().long()));
-    // フラグの値は一つのまとまりとして読むので、要るビットは 0 か 1。
-    let through = flags_through(blocks, ways, 1, need, |block| resume_at.filter(|_| returns(block)).into_iter().chain(guarded(blocks, guards, block).into_iter().map(|(_, at)| at)).collect::<Vec<_>>());
+    // フラグは遅延した形のままブロックの境を越え、値を読むブロックが入口で作る (読まない道では作らない)。
+    let reads: Vec<bool> = blocks.iter().map(need).collect();
     let shared = Shared::of(blocks);
-    let mut sketches: Vec<Sketch<'_, M>> = blocks.iter().zip(ways).zip(&through).map(|((block, way), through)| Sketch::new(block, way.chooser(), through.full, None)).collect::<Option<_>>()?;
-    let reads_flags = through.first()?.need != 0;
-    let needs = |input: M::Input| if input == M::Input::FLAGS { shared.flags || reads_flags } else { shared.changed.contains(&input) || sketches.iter().any(|sketch| sketch.reads(input)) };
+    let mut sketches: Vec<Sketch<'_, M>> = blocks.iter().zip(ways).map(|(block, way)| Sketch::new(block, way.chooser(), None)).collect::<Option<_>>()?;
+    let lazy_flags = shared.flags || reads.contains(&true);
+    let needs = |input: M::Input| if input == M::Input::FLAGS { lazy_flags } else { shared.changed.contains(&input) || sketches.iter().any(|sketch| sketch.reads(input)) };
     let entries: Vec<M::Input> = M::Input::all().filter(|input| needs(*input)).collect();
     let room = sketches.iter().fold(Room::new::<M>(needs), |room, sketch| room.with(sketch.values));
     let memory = blocks.iter().any(|block| !block.effects.is_empty());
@@ -102,12 +102,12 @@ fn module_with_need<M: Target, N: Fn(&Block<M>, bool) -> u32>(head: &super::head
     };
     for (emitted, sketch) in sketches.into_iter().enumerate() {
         let index = order.original(emitted, blocks.len());
-        let (way, through) = (ways.get(index)?, through.get(index)?);
+        let (way, reads) = (ways.get(index)?, *reads.get(index)?);
         let (block, count) = (sketch.block, sketch.count);
         let mut writer = sketch.draw(&room, code, Some(&shared), path)?;
         if emitted == 0 {
             writer.begin(memory, &entries);
-            writer.region_entry(&shared, reads_flags);
+            writer.region_entry(lazy_flags);
             ways::open(&mut writer, blocks.len());
             if let Some(Resume { local: Some(local), label, .. }) = resume {
                 writer.op(Instruction::LocalGet(local));
@@ -129,6 +129,9 @@ fn module_with_need<M: Target, N: Fn(&Block<M>, bool) -> u32>(head: &super::head
         writer.op(Instruction::If(BlockType::Empty));
         writer.exit(None, 0, Code::Short);
         writer.op(Instruction::End);
+        if reads {
+            writer.materialize_carried();
+        }
         writer.steps()?;
         let mut branches = Branches::of(blocks, index, *way, order);
         if let Some(depth) = again {
@@ -139,7 +142,7 @@ fn module_with_need<M: Target, N: Fn(&Block<M>, bool) -> u32>(head: &super::head
             Way::Fork(value, _, _) => writer.truth(value),
             Way::Anywhere(value) => writer.value(value),
         }
-        writer.carry(block.steps.last()?, through.full);
+        writer.carry(block.steps.last()?);
         count_steps(&mut writer, count);
         if matches!(way, Way::Anywhere(_)) {
             guards::compare(&mut writer, &guarded(blocks, guards, block), blocks.len(), order);
@@ -157,15 +160,13 @@ fn module_with_need<M: Target, N: Fn(&Block<M>, bool) -> u32>(head: &super::head
 }
 
 impl<M: Target> Writer<'_, M> {
-    /// 領域の入口: フラグの遅延した形を局所変数へ読む。`reads_flags` なら値そのものを作る。
+    /// 領域の入口: `lazy_flags` なら、記憶のフラグの遅延した形を局所変数へ読む。
     ///
     /// # 契約
     /// - 前: 入口の状態は局所変数へ読んである @caller
-    /// - 後: `reads_flags` なら入口のフラグの局所変数が今の値になり、他はブロックがフラグを書くなら遅延した形の局所変数が記憶と同じになる命令を足す
-    fn region_entry(&mut self, shared: &Shared<M>, reads_flags: bool) {
-        if reads_flags {
-            self.materialize_flags();
-        } else if shared.flags {
+    /// - 後: 遅延した形の局所変数が記憶と同じになる命令を足す
+    fn region_entry(&mut self, lazy_flags: bool) {
+        if lazy_flags {
             self.op(Instruction::I32Const(0));
             self.op(Instruction::I32Load(at(abi::LAZY_OP, 2)));
             self.op(Instruction::LocalSet(LAZY_OP));
@@ -177,12 +178,12 @@ impl<M: Target> Writer<'_, M> {
         }
     }
 
-    /// 命令 `step` の後の状態を、ブロックの境の局所変数へ移す。`full` ならフラグは値そのものにする。
+    /// 命令 `step` の後の状態を、ブロックの境の局所変数へ移す。フラグは遅延した形のまま移す。
     ///
     /// # 契約
     /// - 前: 状態を書くのに要る値は計算してある @caller
     /// - 後: 変わる欄の入口の局所変数と、フラグを書く命令なら入口のフラグと遅延したフラグの局所変数を、命令の後の値にする命令を足す (全て読んでから書く) @test(x64_runs_match_the_reference_at_every_budget)
-    fn carry(&mut self, step: &Step<M>, full: bool) {
+    fn carry(&mut self, step: &Step<M>) {
         let block = self.block;
         // 値は別の欄の入口の局所変数のこともある (XCHG など) ので、全て積んでから逆の順に写す。
         let mut moves: Vec<(Value, u32)> = changes(block, step).into_iter().map(|(input, value)| (value, self.entry_local(input))).collect();
@@ -190,34 +191,20 @@ impl<M: Target> Writer<'_, M> {
         let write = flags_write(block, step);
         let op = match write {
             FlagsWrite::Unchanged => None,
-            FlagsWrite::Lazy(form) if !full => {
+            FlagsWrite::Lazy(form) => {
                 moves.extend([form.a, form.b].into_iter().zip(lazy::<M>()));
                 if writes_prior(block, form) {
                     moves.push((form.prior, flags));
                 }
                 Some(form.op.code())
             }
-            FlagsWrite::Lazy(_) | FlagsWrite::Value(_) => {
+            FlagsWrite::Value(_) => {
                 moves.push((step.after().flags(), flags));
                 Some(0)
             }
         };
-        // full で遅延した形のとき、欄の値は形を env.compute で作ったもの (形の値は statepoint の値でないので、積む順の位置だけ合わせる)。
-        let reconstruct = match write {
-            FlagsWrite::Lazy(form) if full => Some(form),
-            FlagsWrite::Lazy(_) | FlagsWrite::Unchanged | FlagsWrite::Value(_) => None,
-        };
-        for (at, (value, _)) in moves.iter().enumerate() {
-            match reconstruct.filter(|_| at == moves.len().saturating_sub(1)) {
-                Some(form) => {
-                    self.op(Instruction::I32Const(form.op.code().saturating_add(super::far::FLAGS).cast_signed()));
-                    self.value(form.a);
-                    self.value(form.b);
-                    self.value(form.prior);
-                    self.op(Instruction::Call(super::writer::COMPUTE));
-                }
-                None => self.value(*value),
-            }
+        for (value, _) in &moves {
+            self.value(*value);
         }
         for (_, local) in moves.iter().rev() {
             self.op(Instruction::LocalSet(*local));
@@ -239,7 +226,7 @@ impl<M: Target> Writer<'_, M> {
             Some(step) => {
                 self.settle(step, steps);
                 self.value(step.after().next());
-                self.carry(step, false);
+                self.carry(step);
             }
             None => self.op(Instruction::I64Const(self.block.start().long().cast_signed())),
         }

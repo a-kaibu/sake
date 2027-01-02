@@ -11,6 +11,7 @@
 //! SoftFloat が計算し、x87 は無効な演算にするので外す (f80 の試験が別に確かめる)。
 //!
 //! TF_LEVEL=2 で TestFloat の level 2 (ずっと長い)。
+use sake_cpu::QuietNan;
 use sake_cpu::f80::{Class, Exceptions, F80, Integer, Precision, Rounding};
 use std::cmp::Ordering;
 use std::io::{BufRead, BufReader};
@@ -218,21 +219,21 @@ fn conversions() {
 fn compares() {
     let mut run = Run::new();
     // (関数、静かな NaN も無効な演算か、結果が真になる順序)
-    let functions: [(&str, bool, &[Ordering]); 6] = [
-        ("extF80_eq", false, &[Ordering::Equal]),
-        ("extF80_lt_quiet", false, &[Ordering::Less]),
-        ("extF80_le_quiet", false, &[Ordering::Less, Ordering::Equal]),
-        ("extF80_eq_signaling", true, &[Ordering::Equal]),
-        ("extF80_lt", true, &[Ordering::Less]),
-        ("extF80_le", true, &[Ordering::Less, Ordering::Equal]),
+    let functions: [(&str, QuietNan, &[Ordering]); 6] = [
+        ("extF80_eq", QuietNan::Passes, &[Ordering::Equal]),
+        ("extF80_lt_quiet", QuietNan::Passes, &[Ordering::Less]),
+        ("extF80_le_quiet", QuietNan::Passes, &[Ordering::Less, Ordering::Equal]),
+        ("extF80_eq_signaling", QuietNan::Raises, &[Ordering::Equal]),
+        ("extF80_lt", QuietNan::Raises, &[Ordering::Less]),
+        ("extF80_le", QuietNan::Raises, &[Ordering::Less, Ordering::Equal]),
     ];
-    for (function, signaling, holds) in functions {
+    for (function, quiet, holds) in functions {
         run.cases(function, &[], |t, flags| {
             let (a, b) = (f80(t[0]), f80(t[1]));
             if rejected(a) || rejected(b) {
                 return None;
             }
-            let (order, raised) = a.compare(b, signaling);
+            let (order, raised) = a.compare(b, quiet);
             let raised = without_denormal(raised);
             let truth = order.is_some_and(|order| holds.contains(&order));
             Some((truth == (t[2] != 0) && raised == flags, format!("{order:?} {:#x}", raised.bits())))

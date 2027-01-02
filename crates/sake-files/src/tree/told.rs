@@ -13,6 +13,15 @@ pub enum Ipc {
     Segments,
 }
 
+/// 乱数の識別子の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Identifier {
+    /// 起動してから変わらないもの (`boot_id`)。
+    Boot,
+    /// 先頭から読むたびに新しいもの (`uuid`)。
+    Fresh,
+}
+
 /// `/proc` の、OS の層が内容を作るファイル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Told {
@@ -22,6 +31,8 @@ pub enum Told {
     Smaps(Process),
     /// `/proc/locks`。
     Locks,
+    /// `/proc/sys/kernel/random` の `boot_id` と `uuid`。
+    Identifier(Identifier),
     /// `/proc/<番号>/fdinfo/<記述子>`。
     Descriptor(Process, i32),
     /// 始めのスタックに置いた補助ベクトル (`/proc/<番号>/auxv`)。
@@ -110,6 +121,14 @@ pub enum IpcLimit {
 /// `/proc` の、内容の変わらないファイル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fixed {
+    /// 乱数の溜めにある量 (`random/entropy_avail`)。
+    Entropy,
+    /// 乱数の溜めの大きさ (`random/poolsize`)。
+    PoolSize,
+    /// 乱数の種を入れ直すまでの秒 (`random/urandom_min_reseed_secs`)。
+    ReseedSeconds,
+    /// 書き手を起こす乱数の量 (`random/write_wakeup_threshold`)。
+    WakeupThreshold,
     /// TCP のソケットの並び (`/proc/<番号>/net/tcp`)。
     Tcp,
     /// UDP のソケットの並び (`/proc/<番号>/net/udp`)。

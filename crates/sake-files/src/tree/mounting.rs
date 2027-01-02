@@ -5,9 +5,9 @@ use sake_ordered::BTreeMap;
 use crate::directory::Directory;
 use crate::notice::Change;
 use crate::times::Times;
-use crate::{Answer, Failure, Identity, Mounted, Reading, Refusal};
+use crate::{Answer, Failure, Identity, Reading, Refusal};
 
-use super::mounts::{Attached, MountFlags, MountId, Spot};
+use super::mounts::{Attached, MountFlags, MountId, Point, Spot};
 use crate::processes::Process;
 use super::node::{Body, Node, Origin};
 use super::{NodeId, Tree};
@@ -34,7 +34,7 @@ impl Tree {
         self.nodes.insert(root, node);
         let space = self.mounts.space_of(self.process);
         let id = self.mounts.mount_id();
-        self.attach(space, Attached { id, point, root, source: source.into(), flags: temporary.flags, locked: false });
+        self.attach(space, Attached { id, point: Point::On(point), root, source: source.into(), flags: temporary.flags, locked: false });
         Ok(())
     }
 
@@ -57,21 +57,15 @@ impl Tree {
     }
 
     /// `at` が、繋いだ所の根か。
-    pub(crate) fn is_mount_root(&self, at: Spot) -> Answer<bool> {
-        if at == Spot::ROOT || self.mounts.covered(at).is_some() {
-            return Ok(true);
-        }
-        // (起動のときからある所は、作った者の分けが親と違う)
-        let node = self.node(at.node)?;
-        let Body::Directory(directory) = &node.body else { return Ok(false) };
-        Ok(directory.parent != at.node && Mounted::holding(node) != Mounted::holding(self.node(directory.parent)?))
+    pub(crate) fn is_mount_root(&self, at: Spot) -> bool {
+        self.mounts.is_root(at)
     }
 
     /// 今の名前空間で `at` を根とする繋ぎを外せるか。`lazy` でなければ、使う者が居れば外せない。
     pub(crate) fn detachable(&self, at: Spot, lazy: bool) -> Answer<()> {
         let space = self.mounts.space_of(self.process);
         let attached = self.mounts.table(space).iter().find(|attached| attached.id == at.mount && attached.root == at.node).ok_or(Failure::Refused(Refusal::Invalid))?;
-        if attached.locked {
+        if attached.locked || attached.point == Point::Top {
             return Err(Refusal::Invalid.into());
         }
         if !lazy && self.busy(space, at.mount) {
@@ -89,7 +83,9 @@ impl Tree {
     /// 外した繋ぎの繋いだ先を使い終え、繋ぎを片付ける者に覚える。
     pub(crate) fn forsake(&mut self, removed: Vec<Attached>) -> Answer<()> {
         for attached in removed {
-            self.release(attached.point.node)?;
+            if let Some(point) = attached.point.on() {
+                self.release(point.node)?;
+            }
             self.mounts.doom(attached.id, attached.root);
         }
         Ok(())
@@ -116,7 +112,7 @@ impl Tree {
 
     /// 繋ぎ `mount` を使う者が居るか: 居る所、根、動かすプログラム、開いたもの、中に繋いだ所。
     fn busy(&self, space: u32, mount: MountId) -> bool {
-        self.passes(mount) || self.mounts.table(space).iter().any(|attached| attached.point.mount == mount)
+        self.passes(mount) || self.mounts.table(space).iter().any(|attached| attached.point.on().is_some_and(|point| point.mount == mount))
     }
 
     /// 繋ぎ `mount` を通って着いた者が居るか。
@@ -184,7 +180,7 @@ impl Tree {
     /// 繋いだ tmpfs の根の全て (名前の代わりに、繋ぎの表が持つ)。
     pub(super) fn mounted_roots(&self) -> Vec<NodeId> {
         let mut roots = Vec::new();
-        for root in self.mounts.roots() {
+        for root in self.mounts.roots().chain(self.volume_roots()) {
             if self.is_new_root(root) && !roots.contains(&root) {
                 roots.push(root);
             }

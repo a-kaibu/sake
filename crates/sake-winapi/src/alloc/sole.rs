@@ -7,7 +7,7 @@ use sake_ordered::BTreeMap;
 
 use super::{Blocks, Dated};
 use crate::error::WinError;
-use crate::guest::{Guest, ProcessId, Va, sole_process};
+use crate::guest::{Cells, Guest, ProcessId, Va, sole_process};
 use crate::step::Halt;
 
 /// ヒープの先頭。
@@ -21,7 +21,7 @@ const GAP: u32 = 16;
 #[derive(Clone, Debug)]
 pub struct SoleHeap {
     /// 番地ごとのバイト。
-    pub memory: BTreeMap<u32, u8>,
+    pub memory: Cells,
     /// 取って放していないブロックの大きさ。
     pub blocks: BTreeMap<u32, u32>,
     next: u32,
@@ -39,7 +39,7 @@ impl SoleHeap {
     /// 0x10 から 0x8000 までを読み書きできて、ブロックの無いもの。
     #[must_use]
     pub fn new() -> Self {
-        SoleHeap { memory: (GAP..END).map(|at| (at, 0xCC)).collect(), blocks: BTreeMap::default(), next: HEAP, error: None }
+        SoleHeap { memory: Cells::filled(GAP..END, 0xCC), blocks: BTreeMap::default(), next: HEAP, error: None }
     }
 
     /// 処理の関数へ貸すメモリ。

@@ -6,7 +6,7 @@ use crate::namespace::Space;
 use crate::store::Store;
 use crate::tree::mounts::{Locking, Spot};
 use crate::processes::Process;
-use crate::{Answer, Failure, Files, Identity, Links, MountFlags, Mounted, Path, Recursion, Temporary};
+use crate::{Refusal, Answer, Failure, Files, Identity, Links, MountFlags, Mounted, Path, Recursion, Temporary};
 
 /// 使う者の居る所を外すか (`MNT_DETACH`)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,8 +22,8 @@ pub enum Detaching {
 pub struct Attachment {
     /// 繋ぎの番号。
     pub id: u32,
-    /// 繋いだ先のある所。
-    pub under: MountedUnder,
+    /// 繋いだ先のある繋ぎの番号。名前空間の根の繋ぎには無い。
+    pub under: Option<u32>,
     /// 繋いだ先の、プロセスの根からの名前。
     pub point: Vec<u8>,
     /// 繋いだもの。
@@ -67,15 +67,6 @@ pub enum BuiltPart {
     Shared,
 }
 
-/// 繋いだ先のある所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MountedUnder {
-    /// 後から繋いだ所と、その繋ぎの番号。
-    Attached(u32),
-    /// 起動のときからある所。
-    Built(Mounted),
-}
-
 /// 繋いだ所の根が、起動のときからある所のどれにあるか。名前の無いものの所は、繋げない。
 const fn built_part(mounted: Mounted) -> Answer<BuiltPart> {
     match mounted {
@@ -117,7 +108,7 @@ impl<S: Store> Files<S> {
     /// - 後: 木の根、起動のときからある所の根、後から繋いだ所の根 @test(namespaces_look_like_linux)
     pub fn is_mount_root(&mut self, path: Path<'_>) -> Answer<bool> {
         let found = self.existing(path, Links::Follow)?;
-        self.tree.is_mount_root(found)
+        Ok(self.tree.is_mount_root(found))
     }
 
     /// 名前の指す繋いだ所を外す (`umount2`)。呼ぶ側が権限を確かめる。
@@ -127,10 +118,36 @@ impl<S: Store> Files<S> {
     /// - 後: 名前は隠していたディレクトリを指し、使う者の居なくなった所は中身ごと消える @test(namespaces_look_like_linux) @test(sake-files::mounting mounting_hides_and_unmounting_shows_again)
     pub fn unmount(&mut self, path: Path<'_>, links: Links, detaching: Detaching) -> Answer<()> {
         let root = self.existing(path, links)?;
-        self.tree.detachable(root, detaching == Detaching::Lazy)?;
         let space = self.tree.mounts.space_of(self.tree.process());
+        // (`.` と `/` は繋ぎを渡らずに引くので、上に重ねた繋ぎをここで渡る。Linux の `LOOKUP_MOUNTPOINT`)
+        let root = self.tree.mounts.cross(space, root);
+        self.tree.detachable(root, detaching == Detaching::Lazy)?;
         self.tree.unmount(space, root.mount)?;
         self.sweep()
+    }
+
+    /// `new` を名前空間の根にして、今までの根を `old` に移す (`pivot_root`)。
+    ///
+    /// # 契約
+    /// - 拒む: ディレクトリでなければ ENOTDIR、消されていれば ENOENT、どちらかが今の根の繋ぎなら EBUSY、
+    ///   繋いだ所の根でないか、`old` が `new` の下に無いか、`new` が今の根の下に無ければ EINVAL
+    /// - 後: 同じ根と居る所のプロセスは新しい根に移る @test(namespaces_look_like_linux)
+    pub fn pivot_root(&mut self, new: Path<'_>, old: Path<'_>) -> Answer<()> {
+        let new = self.directory_at(new)?;
+        let old = self.directory_at(old)?;
+        for freed in self.tree.pivot(new, old)? {
+            self.discard(Some(freed))?;
+        }
+        self.sweep()
+    }
+
+    /// 名前の指すディレクトリ。
+    fn directory_at(&mut self, path: Path<'_>) -> Answer<Spot> {
+        let spot = self.existing(path, Links::Follow)?;
+        if !self.tree.is_directory(spot.node)? {
+            return Err(Refusal::NotDirectory.into());
+        }
+        Ok(spot)
     }
 
     /// プロセス `process` を、その繋ぎの写しの名前空間 `to` に入れる (`CLONE_NEWNS`)。
@@ -141,7 +158,7 @@ impl<S: Store> Files<S> {
         let from = self.tree.mounts.space_of(process);
         let renamed = self.tree.mounts.copy((from, to), locking);
         self.tree.follow_copy(process, &renamed);
-        let used: Vec<_> = self.tree.mounts.table(to).iter().flat_map(|attached| [attached.point.node, attached.root]).collect();
+        let used: Vec<_> = self.tree.mounts.table(to).iter().flat_map(|attached| attached.point.on().map(|point| point.node).into_iter().chain([attached.root])).collect();
         for node in used {
             self.tree.hold(node);
         }
@@ -158,7 +175,7 @@ impl<S: Store> Files<S> {
         self.tree.mounts.enter(process, space);
         let freed = self.tree.root_at(process, None)?;
         self.discard(freed)?;
-        let freed = self.tree.stand(process, Some(Spot::ROOT))?;
+        let freed = self.tree.stand(process, Some(self.tree.mounts.top(space)))?;
         self.discard(freed)?;
         self.settle_mounts()
     }
@@ -184,15 +201,12 @@ impl<S: Store> Files<S> {
         let table = self.tree.mounts.table(space);
         let mut listed = Vec::new();
         for attached in table {
-            let way = self.tree.way_in(root, attached.point, false)?;
+            // (根の繋ぎは、その根の名前で並ぶ)
+            let at = attached.point.on().absent(Absent::Unset, Spot { mount: attached.id, node: attached.root });
+            let way = self.tree.way_in(root, at, false)?;
             if !way.inside {
                 continue;
             }
-            let under = if table.iter().any(|other| other.id == attached.point.mount) {
-                MountedUnder::Attached(attached.point.mount.number())
-            } else {
-                MountedUnder::Built(Mounted::holding(self.tree.node(attached.point.node)?))
-            };
             let volume = match self.tree.instance(attached.root)? {
                 Some(instance) => {
                     let node = self.tree.temporary_root(instance)?;
@@ -200,7 +214,7 @@ impl<S: Store> Files<S> {
                 }
                 None => AttachedVolume::Built(built_part(Mounted::holding(self.tree.node(attached.root)?))?),
             };
-            listed.push(Attachment { id: attached.id.number(), under, point: way.path, volume, root: self.tree.path_in_volume(attached.root)?, flags: attached.flags });
+            listed.push(Attachment { id: attached.id.number(), under: attached.point.on().map(|point| point.mount.number()), point: way.path, volume, root: self.tree.path_in_volume(attached.root)?, flags: attached.flags });
         }
         Ok(listed)
     }

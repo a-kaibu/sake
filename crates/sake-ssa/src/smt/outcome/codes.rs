@@ -39,7 +39,7 @@ pub(crate) fn float_code(float: Float) -> u32 {
         Float::FromInts { dst: _, values: _ } => 0x18,
         Float::ToInt { size: s, fraction, low: _, high: _ } => 0x20 | (u32::from(fraction == Fraction::Cut) << 1) | size(s),
         Float::ToIntPair { fraction, upper, values: _ } => 0x28 | (u32::from(fraction == Fraction::Cut) << 1) | u32::from(upper),
-        Float::CompareFlags { size: s, signaling, a: _, low: _, high: _ } => 0x30 | (u32::from(signaling) << 1) | size(s),
+        Float::CompareFlags { size: s, quiet, a: _, low: _, high: _ } => 0x30 | (u32::from(quiet.raises()) << 1) | size(s),
         Float::Resize { from, dst: _, low: _, high: _ } => 0x38 | size(from),
         Float::Vector { op, dst: _, src: _ } => 0x100 | vector_code(op),
         Float::Shift { op, lane: width, dst: _, count: _ } => 0xA0 | (shift(op) << 2) | lane_code(width),

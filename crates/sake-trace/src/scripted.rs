@@ -94,22 +94,22 @@ impl Scripted {
                     halt_after.get_or_insert(ran.steps);
                 }
                 Event::Ran { work } => ran = ran.and(*work),
-                Event::Open { path, how, result } => opens.push((path.clone(), *how, *result)),
-                Event::Change { path, change, result } => changes.push((path.clone(), *change, *result)),
-                Event::Relocate { from, to, how, result } => relocations.push((from.clone(), to.clone(), *how, *result)),
-                Event::Link { existing, name, result } => linked.push((existing.clone(), name.clone(), *result)),
-                Event::Identify { path, result } => identified.push((path.clone(), *result)),
-                Event::List { path, result } => lists.push((path.clone(), result.clone())),
+                Event::Open { path, how, result } => opens.push(((**path).clone(), *how, *result)),
+                Event::Change { path, change, result } => changes.push(((**path).clone(), *change, *result)),
+                Event::Relocate { from, to, how, result } => relocations.push(((**from).clone(), (**to).clone(), *how, *result)),
+                Event::Link { existing, name, result } => linked.push(((**existing).clone(), (**name).clone(), *result)),
+                Event::Identify { path, result } => identified.push(((**path).clone(), *result)),
+                Event::List { path, result } => lists.push(((**path).clone(), result.clone())),
                 Event::Write { stream, bytes, result } => writes.push((*stream, bytes.clone(), *result)),
                 Event::Submit { ticket, transfer, .. } => {
-                    parts.entry(ticket.io).or_default().push(Part { part: ticket.part, transfer: transfer.clone(), finished: None });
+                    parts.entry(ticket.io).or_default().push(Part { part: ticket.part, transfer: (**transfer).clone(), finished: None });
                 }
                 Event::Poll { finished: Some(polled), .. } => {
                     let part = parts.get_mut(&polled.ticket.io).and_then(|parts| parts.iter_mut().find(|part| part.part == polled.ticket.part));
                     if let Some(part) = part
                         && part.finished.is_none()
                     {
-                        part.finished = Some(polled.clone());
+                        part.finished = Some((**polled).clone());
                     }
                 }
                 Event::Input { now, event: Some(input) } => inputs.add(*now, input.clone()),

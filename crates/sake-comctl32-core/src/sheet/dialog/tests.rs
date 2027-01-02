@@ -1,8 +1,9 @@
 //! プロパティシートの入口と手続きを、ウィンドウとヒープの模型に当てる。
 
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
-use sake_winapi::args::{Hwnd, MessageNumber};
+use sake_winapi::args::{Hwnd, MessageNumber, Ansi};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::{MessageLparam, MessageWparam};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
@@ -135,11 +136,11 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(32))]
 
     #[test]
-    fn exports_of_sakeuser32_are_the_two_of_its_own(pick in 0usize..6, wide in any::<bool>()) {
-        let export = [Export::SetWindowText { wide }, Export::DialogBox { wide }, Export::CreateDialog { wide }, Export::SendItem { wide }, Export::FinishDialog, Export::EraseAgain][pick];
+    fn exports_of_sakeuser32_are_the_two_of_its_own(pick in 0usize..6, encoding in prop_oneof![Just(Encoding::Ansi), Just(Encoding::Wide)]) {
+        let export = [Export::SetWindowText { encoding }, Export::DialogBox { encoding }, Export::CreateDialog { encoding }, Export::SendItem { encoding }, Export::FinishDialog, Export::EraseAgain][pick];
         prop_assert_eq!(export.library() == Library::Sakeuser32, matches!(export.name(), "FinishDialog" | "EraseAgain"));
         if !matches!(export, Export::FinishDialog | Export::EraseAgain) {
-            prop_assert_eq!(export.name().ends_with('W'), wide);
+            prop_assert_eq!(export.name().ends_with('W'), encoding == Encoding::Wide);
         }
     }
 
@@ -148,13 +149,13 @@ proptest! {
         let mut world = World::new();
         // 書き換えた様式のひな形を渡しても同じ。
         world.set(TEMPLATE, &[if kept { template::page_style(PAGE_GIVEN) } else { PAGE_GIVEN }]);
-        let step = PropertySheet::<false>::start(World::state(&mut world.memory, &mut world.pages, &mut world.sheets), (Va::new(HEADER),)).unwrap();
+        let step = PropertySheet::<Ansi>::start(World::state(&mut world.memory, &mut world.pages, &mut world.sheets), (Va::new(HEADER),)).unwrap();
         // DialogBoxIndirectParamA の答えは 1。
         prop_assert_eq!(world.drive(step).unwrap(), 1);
         prop_assert!(world.sheets.is_empty());
         prop_assert!(world.pages.is_empty());
         prop_assert_eq!(world.blocks.len(), 0);
-        prop_assert_eq!(world.calls.first(), Some(&Export::DialogBox { wide: false }));
+        prop_assert_eq!(world.calls.first(), Some(&Export::DialogBox { encoding: Encoding::Ansi }));
         prop_assert_eq!(world.calls.last(), Some(&Export::FinishDialog));
     }
 

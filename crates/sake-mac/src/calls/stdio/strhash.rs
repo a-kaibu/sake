@@ -5,7 +5,7 @@
 use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_mac_core::strhash;
+use sake_mac_core::strhash::{self, Draw};
 use sake_mem::guest::len64;
 use sake_process::input::Input;
 
@@ -119,7 +119,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         loop {
             let mut drawn = [0; 4];
             self.input.random(&mut drawn).map_err(|error| Stop::End(End::Host(error)))?;
-            if let Some(value) = strhash::uniform(bound, u32::from_le_bytes(drawn)) {
+            if let Some(value) = strhash::uniform(Draw { bound, drawn: u32::from_le_bytes(drawn) }) {
                 return Ok(u64::from(value));
             }
         }

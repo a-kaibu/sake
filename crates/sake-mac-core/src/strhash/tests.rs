@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{column, columns, uniform};
+use super::{Draw, column, columns, uniform};
 
 #[test]
 fn a_table_has_the_recorded_sizes() {
@@ -39,10 +39,21 @@ proptest! {
     #[test]
     fn every_answer_comes_from_as_many_draws(bound in 2_u32..2000) {
         // (捨てる数は、残りが `bound` の倍数になる最も小さい数)
-        let spare = (1_u64 << 32) % u64::from(bound);
-        let spare = u32::try_from(spare).unwrap();
-        prop_assert!(spare == 0 || uniform(bound, spare.saturating_sub(1)).is_none());
-        prop_assert_eq!(uniform(bound, spare), Some(spare % bound));
-        prop_assert_eq!(((1_u64 << 32) - u64::from(spare)) % u64::from(bound), 0);
+        let all = 1_u64 << 32;
+        let spare = u32::try_from(all.checked_rem(u64::from(bound)).unwrap()).unwrap();
+        let below = uniform(Draw { bound, drawn: spare.saturating_sub(1) });
+        prop_assert!(spare == 0 || below.is_none());
+        prop_assert_eq!(uniform(Draw { bound, drawn: spare }), spare.checked_rem(bound));
+        prop_assert_eq!(all.saturating_sub(u64::from(spare)).checked_rem(u64::from(bound)), Some(0));
+    }
+
+    #[test]
+    fn a_column_is_inside_the_table(key in proptest::collection::vec(any::<u8>(), 0..80), size in any::<i32>()) {
+        let Some(made) = columns(size) else {
+            prop_assert!(size < 0);
+            return Ok(());
+        };
+        prop_assert!(made > 0 && (size == 0 || u32::try_from(size) == Ok(made)));
+        prop_assert!(column(&key, made).is_some_and(|column| column < made));
     }
 }

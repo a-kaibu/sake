@@ -26,12 +26,21 @@ pub fn column(key: &[u8], columns: u32) -> Option<u32> {
     value.checked_rem(columns)
 }
 
+/// `arc4random_uniform` の上限と、引いた乱数。
+#[derive(Clone, Copy, Debug)]
+pub struct Draw {
+    /// 答えはこの値より小さい。
+    pub bound: u32,
+    /// 引いた 32 ビット。
+    pub drawn: u32,
+}
+
 /// `arc4random_uniform(bound)` が、引いた乱数 `drawn` を使うときの答え。偏らないよう、引き直すなら `None`。
 ///
 /// # 契約
 /// - 後: 2 未満の `bound` では 0。答えはどれも同じ数の `drawn` から出る @test(every_answer_comes_from_as_many_draws)
 #[must_use]
-pub fn uniform(bound: u32, drawn: u32) -> Option<u32> {
+pub fn uniform(Draw { bound, drawn }: Draw) -> Option<u32> {
     if bound < 2 {
         return Some(0);
     }

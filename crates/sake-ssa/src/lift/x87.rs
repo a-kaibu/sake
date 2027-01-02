@@ -49,7 +49,7 @@ const fn operand_lifted(operand: Operand) -> bool {
 #[must_use]
 pub const fn lifted(op: X87) -> bool {
     match op {
-        X87::Load(src) | X87::Arith { op: _, src } | X87::Compare { src, pops: _, unordered: _ } => operand_lifted(src),
+        X87::Load(src) | X87::Arith { op: _, src } | X87::Compare { src, pops: _, quiet: _ } => operand_lifted(src),
         X87::Store { dst, pop: _, fraction: _ } => operand_lifted(dst),
         X87::Constant(_)
         | X87::ArithTo { .. }
@@ -86,7 +86,7 @@ pub const fn lifted(op: X87) -> bool {
 /// 命令 `op` が読むメモリの番地の式と大きさ。
 const fn read_of(op: X87) -> Option<(MemRef, Size)> {
     match op {
-        X87::Load(src) | X87::Arith { op: _, src } | X87::Compare { src, pops: _, unordered: _ } => memory(src),
+        X87::Load(src) | X87::Arith { op: _, src } | X87::Compare { src, pops: _, quiet: _ } => memory(src),
         X87::LoadControl(mem) => Some((mem, Size::Word(Width::W16))),
         X87::Constant(_)
         | X87::Store { .. }

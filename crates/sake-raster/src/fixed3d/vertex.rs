@@ -19,11 +19,11 @@ use super::texgen::{Read, Seen, Stray};
 
 /// 点の大きさ。
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct PointSize {
+pub(crate) struct PointSize {
     /// 範囲で止める前の大きさ (点を捨てるかどうかはこれで決まる)。
-    pub(super) raw: f32,
+    pub(crate) raw: f32,
     /// 描く大きさ。
-    pub(super) drawn: f32,
+    pub(crate) drawn: f32,
 }
 
 /// 画面に置いた頂点。

@@ -1,6 +1,6 @@
 //! 0x0F で始まる SSE・SSE2 の命令。演算の番号の表は sake-cpu のものを使い、ここではオペランドの作り方だけを決める。
 
-use sake_isa::{Alignment, Fraction};
+use sake_isa::{Alignment, Fraction, QuietNan};
 use sake_cpu::decode::Cursor;
 use sake_cpu::decode::sse::{Mandatory, binary, ShiftGroup};
 use sake_cpu::ieee::Size;
@@ -74,7 +74,7 @@ pub(super) fn sse(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, 
         (0xF0, Mandatory::Repne) => Sse::Move { alignment: Alignment::Any, way: Way::Load, xmm, other: Xmm::Mem(modrm.memory()?) },
         (0x2A, Mandatory::Rep | Mandatory::Repne) => Sse::ConvertFromInt { size, width: whole, dst: xmm, src: modrm.place(prefixes, whole) },
         (0x2C | 0x2D, Mandatory::Rep | Mandatory::Repne) => Sse::ConvertToInt { size, fraction: Fraction::rounded_if(opcode == 0x2D), width: whole, dst: modrm.full(), src: other },
-        (0x2E | 0x2F, _) if packed => Sse::CompareFlags { size, signaling: opcode == 0x2F, a: xmm, b: other },
+        (0x2E | 0x2F, _) if packed => Sse::CompareFlags { size, quiet: QuietNan::raises_if(opcode == 0x2F), a: xmm, b: other },
         (0x50, _) if packed => Sse::MoveMask { lane, dst: modrm.full(), src: modrm.xmm_register()? },
         (0x6E, Mandatory::Op) => Sse::FromInt { width: whole, xmm, src: modrm.place(prefixes, whole) },
         (0x6F, Mandatory::Op) => load(Alignment::Sixteen),

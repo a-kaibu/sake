@@ -88,7 +88,7 @@ fn returned(state: &Properties<'_>, walk: Walk, reply: &Returned) -> Result<Step
 }
 
 macro_rules! enumeration {
-    ($(#[$doc:meta])* $name:ident, $encoding:ident, $args:ty, |$bound:ident| $call:expr) => {
+    ($(#[$doc:meta])* $name:ident, $wide:ident, $args:ty, |$bound:ident| $call:expr) => {
         $(#[$doc])*
         pub struct $name;
 
@@ -100,7 +100,7 @@ macro_rules! enumeration {
 
             fn start(state: Properties<'_>, $bound: $args) -> Result<Step<Reporting, Walk>, Halt> {
                 let (window, data) = $call;
-                start(&state, Encoding::$encoding, window, data)
+                start(&state, Encoding::$wide, window, data)
             }
 
             fn resume(state: Properties<'_>, next: Walk, reply: Returned) -> Result<Step<Reporting, Walk>, Halt> {

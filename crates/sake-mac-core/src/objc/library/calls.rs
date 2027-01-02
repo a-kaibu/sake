@@ -6,7 +6,7 @@ use super::numbers::every;
 use crate::appkit::library::Method;
 use super::Reflect;
 use crate::foundation::library::Added;
-use crate::foundation::library::{Collection, Editing, Geometry, Info, Number, Preference, SetCall, Text, Value};
+use crate::foundation::library::{Collection, Editing, Geometry, Info, Number, Preference, SetCall, System, Text, Value};
 
 /// ホストの呼び出しの種類の印 (RAX の上の 8 ビット)。
 pub const CLASS: u32 = 0x7E00_0000;
@@ -128,6 +128,8 @@ pub enum Call {
     Editing(Editing),
     /// Foundation の矩形の関数。
     Geometry(Geometry),
+    /// 時計、辞書、ゾーンの関数を行う。
+    System(System),
     /// `NSIndexSet` とロックのメソッド。レジスタはメソッドの呼び出しのままで、RCX は R10 に移す。
     Added(Added),
     /// ランタイムの関数。

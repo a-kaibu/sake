@@ -1,5 +1,6 @@
 //! 要求の欄の読みと、受け付けるときの判断。
 
+use crate::uring::Closing;
 use proptest::prelude::*;
 
 use super::index;
@@ -7,6 +8,15 @@ use crate::uring::{Buffer, Completion, Direction, Entry, Offset, Operation, Tran
 
 /// 行える操作。
 const HELD: [u8; 32] = [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 21, 22, 23, 26, 27, 29, 31, 32, 34, 35, 36, 37, 38, 39];
+
+/// 乱数で見つかった入力: 成功の答えを置かない指定の付いた、連ねる繰り返しの accept。6.8 の `io_accept_prep` は断らず、
+/// 本物の Linux の答えは場面 `ring_quiet_repeats` で比べる。
+#[test]
+fn a_quiet_repeating_accept_is_performed() {
+    let entry = Entry { opcode: 13, flags: 68, priority: 1, descriptor: -1, offset: 0, address: 0, length: 0, operation_flags: 0, user_data: 5, buffer_index: 0, personality: 0, file_index: 0 };
+    let operation = Operation::Accept { descriptor: -1, at: 0, size: 0, flags: 0, repeating: true, into: None };
+    assert_eq!(judge(&entry), Verdict::Perform { operation, user_data: 5, quiet: true, fixed: false });
+}
 
 proptest! {
     #[test]
@@ -39,8 +49,6 @@ proptest! {
             Some(Verdict::Unheld(opcode))
         } else if flags & 0x20 != 0 && ![1, 10, 22, 27].contains(&opcode) {
             Some(refused(95))
-        } else if flags & 0x02 != 0 {
-            Some(Verdict::Unheld(opcode))
         } else if (!moves && ![9, 10, 13, 26, 27].contains(&opcode) && priority != 0) || personality != 0 {
             Some(refused(22))
         } else if opcode == 0 {
@@ -51,11 +59,7 @@ proptest! {
         } else if opcode == 31 {
             // (記述子の欄の数が -1)
             Some(refused(7))
-        } else if opcode == 32 {
-            Some(refused(22))
-        } else if opcode == 13 && priority != 0 {
-            Some(Verdict::Unheld(opcode))
-        } else if moves && priority != 0 {
+        } else if opcode == 32 || (moves && priority != 0) {
             Some(refused(22))
         } else if opcode == 11 || opcode == 15 || (fixed && opcode == 12) {
             // (長さが 1 でない時間切れと連結の時間切れ、登録した記述子を指す取り消し)
@@ -99,7 +103,7 @@ proptest! {
             3 if priority != 0 || address != 0 || buffer_index != 0 || file_index != 0 || operation_flags > 1 => refused,
             3 => perform(Operation::Sync { descriptor: 7, ranged: offset.cast_signed() >= 0 }),
             19 if priority != 0 || offset != 0 || address != 0 || length != 0 || operation_flags != 0 || buffer_index != 0 || file_index != 0 => refused,
-            19 => perform(Operation::Close { descriptor: 7 }),
+            19 => perform(Operation::Close { target: Closing::Descriptor(7) }),
             _ if priority != 0 && priority < 0x2000 => refused,
             _ if priority != 0 || (operation_flags != 0 && operation_flags < 0x20) => Verdict::Unheld(opcode),
             _ => perform(Operation::Transfer {

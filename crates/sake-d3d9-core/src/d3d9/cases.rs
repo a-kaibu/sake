@@ -16,7 +16,7 @@ sake_core::cases! {
         DeviceBehavior = "測っていない装置の振る舞いの旗",
         DeviceLost = "失われた装置の、振る舞いを測っていない方法",
         DeviceType = "D3DDEVTYPE_HAL でない装置、または 0 番でないアダプター",
-        DrawPrimitiveKind = "点と、使われない形の DrawPrimitive",
+        DrawPrimitiveKind = "インデックスで選ぶ点と、使われない形の DrawPrimitive",
         DrawState = "画素を測っていない組の描画の状態の DrawPrimitive",
         DrawTexture = "画素を測っていない置き場所・段・大きさのテクスチャの DrawPrimitive",
         DrawVertex = "画素を測っていない形・位置・色・座標の頂点、または頂点かインデックスのバッファの外の DrawPrimitive",

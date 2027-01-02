@@ -3,7 +3,6 @@
 use crate::stdio::{Codec, Function, Hashing, Locking, Spawning, Unwind, Zone};
 
 mod wrappers;
-
 pub use wrappers::WRAPPERS;
 
 /// `lseek` は 64 ビットの位置を返す。

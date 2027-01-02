@@ -208,8 +208,8 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      # main の毎時の run は前に通った所からの変更をまとめて調べるので組が多い。二つずつにして、枠 20 を PR に空ける。
-      max-parallel: ${{ (github.event_name == 'push' || github.event.schedule == '7 * * * *') && 2 || 20 }}
+      # main の毎時の run は前に通った所からの変更をまとめて調べるので組が多い。枝で手で起動した全件の run も同じ。二つずつにして、枠 20 を PR に空ける。
+      max-parallel: ${{ (github.event_name == 'push' || github.event.schedule == '7 * * * *' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')) && 2 || 20 }}
       matrix:
         share: ${{ fromJSON(needs.scope.outputs.test-shares) }}
     # 全件の一組は、wasm と試験を作るのに 20 分、走らせるのに 30 分あまりかかる (run 52626878954 の組は 45 分で打ち切られた)。
@@ -649,7 +649,7 @@ jobs:
     strategy:
       fail-fast: false
       # 全ての証明は 19 組になる。一度に走らせると枠 20 の大半を埋め、PR の run が待たされた (run 51851418221)。
-      max-parallel: ${{ (github.event_name == 'push' || github.event.schedule == '7 * * * *') && 2 || 6 }}
+      max-parallel: ${{ (github.event_name == 'push' || github.event.schedule == '7 * * * *' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')) && 2 || 6 }}
       matrix:
         share: ${{ fromJSON(needs.scope.outputs.kani-shares) }}
     timeout-minutes: 30
@@ -793,7 +793,8 @@ jobs:
     # PR は実測時間で区切り、一台の中では一覧の順を守る。毎朝と main は同じデスクトップで全てを通して測る。
     strategy:
       fail-fast: false
-      max-parallel: 13
+      # 枝で手で起動した全件の run は二つずつ: 全部を同時に走らせると枠の半分を一時間占め、PR の job が中央値 9 分待った (run 53298716168、2027-01-02)。
+      max-parallel: ${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && 2 || 13 }}
       matrix:
         include: ${{ fromJSON(needs.scope.outputs.windows-groups) }}
     # 全てを一台で比べると 50 分ほどかかる (run 52626878954 は約 2600 を比べ終わった所で 50 分の打ち切りに当たった)。

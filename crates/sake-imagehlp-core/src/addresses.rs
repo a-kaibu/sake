@@ -1,7 +1,10 @@
-//! 番地からの問い: SymFromAddr、SymGetLineFromAddr64、SymFunctionTableAccess64。動きは guest/dbgaddr.golden。
+//! 番地からの問い: SymFromAddr、SymGetSymFromAddr64、SymGetLineFromAddr64、SymFunctionTableAccess64。動きは guest/dbgaddr.golden。
 
+mod symbol64;
 #[cfg(test)]
 mod tests;
+
+pub use symbol64::sym_get_sym_from_addr64;
 
 use sake_num::{Absent, OrAbsent, host_len, len32};
 use sake_winapi::args::Handle;
@@ -82,6 +85,39 @@ fn module(state: &mut impl Debugging, process: Handle, address: LargeInteger) ->
     Ok(Ok(Place { image, rva: at.wrapping_sub(base) }))
 }
 
+/// 番地を含むシンボル。
+struct Found {
+    /// シンボルの番地。
+    at: u32,
+    /// 次のシンボルまでの大きさ (最後は 0)。
+    size: u32,
+    /// export の表の順の番号。
+    index: u32,
+    name: Vec<u8>,
+}
+
+/// 番地の前の一番近い export。`displacement` が NULL でなければ番地とのずれ (シンボルが無ければ 0) を書く。
+fn found(state: &mut impl Debugging, process: Handle, address: LargeInteger, displacement: Va) -> Result<Result<Found, WinError>, Halt> {
+    let Place { image, rva } = match module(state, process, address)? {
+        Ok(place) => place,
+        Err(error) => return Ok(Err(error)),
+    };
+    let undecorates = state.sessions().undecorates();
+    let mut memory = guest(state);
+    let exports = image.exports(&mut memory)?;
+    let nearest = nearest(&exports, rva);
+    if displacement.get() != 0 {
+        let from = nearest.map(|found| rva.wrapping_sub(found.export.rva)).absent(Absent::NotFound, 0);
+        memory.write(displacement, &u64::from(from).to_le_bytes())?;
+    }
+    let Some(Nearest { export, size }) = nearest else { return Ok(Err(WinError::INVALID_ADDRESS)) };
+    let name = image.name(&mut memory, export.name)?;
+    if undecorates && name.first().is_some_and(|first| matches!(first, b'?' | b'_' | b'@')) {
+        return Err(Halt::Refused(ImagehlpCase::DecoratedExport.into()));
+    }
+    Ok(Ok(Found { at: image.place(export.rva).get(), size, index: export.index, name }))
+}
+
 /// `SymFromAddr(プロセス, 番地, ずれ, SYMBOL_INFO)`: 番地の前の一番近い export のシンボル。
 ///
 /// # 契約
@@ -97,30 +133,17 @@ pub fn sym_from_addr<D: Debugging>(mut state: D, (process, address, displacement
     if size != SYMBOL_SIZE {
         return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0));
     }
-    let Place { image, rva } = match module(&mut state, process, address)? {
-        Ok(place) => place,
+    let Found { at, size, index, name } = match found(&mut state, process, address, displacement)? {
+        Ok(found) => found,
         Err(error) => return Ok(Answer::fail(error, 0)),
     };
-    let undecorates = state.sessions().undecorates();
     let mut memory = guest(&mut state);
-    let exports = image.exports(&mut memory)?;
-    let Some(found) = nearest(&exports, rva) else {
-        if displacement.get() != 0 {
-            memory.write(displacement, &0_u64.to_le_bytes())?;
-        }
-        return Ok(Answer::fail(WinError::INVALID_ADDRESS, 0));
-    };
-    let name = image.name(&mut memory, found.export.name)?;
-    if undecorates && name.first().is_some_and(|first| matches!(first, b'?' | b'_' | b'@')) {
-        return Err(Halt::Refused(ImagehlpCase::DecoratedExport.into()));
-    }
     let [room] = memory.words(symbol.wrapping_add(80))?;
     if room == 0 {
         return Err(Halt::Refused(ImagehlpCase::EmptyNameBuffer.into()));
     }
     let room = host_len(room);
     let given = name.len().min(room);
-    let at = image.place(found.export.rva).get();
     let written = len32(given).ok_or(Halt::Refused(ImagehlpCase::LongExportName.into()))?;
     let fields = [
         0,
@@ -128,8 +151,8 @@ pub fn sym_from_addr<D: Debugging>(mut state: D, (process, address, displacement
         0,
         0,
         0,
-        found.export.index,
-        found.size,
+        index,
+        size,
         0,
         0,
         FLAG_EXPORT,
@@ -147,9 +170,6 @@ pub fn sym_from_addr<D: Debugging>(mut state: D, (process, address, displacement
     memory.write(symbol.wrapping_add(84), name.get(..given).absent(Absent::PastEnd, &[]))?;
     if name.len() < room {
         memory.write(symbol.wrapping_add(84).wrapping_add(written), &[0])?;
-    }
-    if displacement.get() != 0 {
-        memory.write(displacement, &u64::from(rva.wrapping_sub(found.export.rva)).to_le_bytes())?;
     }
     Ok(Answer::fail(WinError::SUCCESS, 1))
 }

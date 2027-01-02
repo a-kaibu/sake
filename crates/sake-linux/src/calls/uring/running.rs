@@ -132,7 +132,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     /// `operation` を記述子 `fd` で行ってみる。`resumed` は、行い直すときの移し終えた長さ。
-    pub(super) fn ring_tried(&mut self, operation: Operation, fd: i32, resumed: Option<u32>) -> Result<Attempt, Failure> {
+    pub(super) fn ring_tried(&mut self, number: u64, operation: Operation, fd: i32, resumed: Option<u32>) -> Result<Attempt, Failure> {
         if let Operation::Message { sending: Sending::ReceiveFramed(framing), flags, length, choice: Choice::Held { buffer, .. }, .. } = operation {
             return match self.receive_framed(fd, Framed { framing, buffer, length }, flags) {
                 Ok(Shot { result, last }) => Ok(Attempt::Done { result: answer(result)?, flags: 0, killed: None, last }),
@@ -142,7 +142,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let done = resumed.absent(Absent::Omitted, 0);
         let before = self.resumed;
         self.resumed = resumed.map(|done| Waits { case: Case::EndlessPipe, done: done.into(), until: None, input: false, opened: None, queued: 0, reading: None });
-        let outcome = self.ring_call(operation, fd);
+        let outcome = self.ring_into(number, operation.destination(), |service| service.ring_call(operation, fd));
         self.resumed = before;
         match outcome {
             // (待たない記述子の受けは短く返るので、新しく受けた分があれば揃うまで続ける)

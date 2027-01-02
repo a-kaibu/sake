@@ -3,7 +3,12 @@
 //! 欄の高さは文字の高さに 8 を足したもの。項目の高さは、番号 -1 の欄が欄の高さから 6 を、一覧の項目が 8 を引いたもの (文字の高さ)。
 //! CB_GETDROPPEDCONTROLRECT は欄の下に、作るときに渡した高さと既定の書体の欄の高さの差の一覧を置いた長方形。
 
-use sake_geom::Rect;
+use sake_geom::{Rect, Size};
+use sake_raster::color::Rgb;
+
+use sake_raster::gdi::region::Area;
+
+use crate::look::{Draw, Ink};
 
 use super::style::COMBO_EXTRA_HEIGHT;
 
@@ -66,6 +71,29 @@ pub struct Drop {
 pub const fn dropped_rect(drop: Drop) -> Rect<i32> {
     let list = drop.requested.saturating_sub(drop.initial);
     Rect { bottom: drop.window.bottom.saturating_add(list), ..drop.window }
+}
+
+/// 中の Edit の文字の行。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Band {
+    /// Edit のクライアントの大きさ。
+    pub size: Size<u32>,
+    /// 行の上。
+    pub top: i64,
+    /// 行の高さ。
+    pub height: i64,
+    /// DC の背景の色。
+    pub color: Rgb,
+}
+
+/// 文字の行をクライアントの幅いっぱいに背景の色で塗る並び (guest/comboshow.golden の画素)。
+///
+/// # 契約
+/// - 後: 左右はクライアントの全体、上下は行 @test(a_band_spans_the_client)
+#[must_use]
+pub fn band_ops<B>(band: Band) -> Vec<Draw<B>> {
+    let area = Area { left: 0, top: band.top, right: i64::from(band.size.width), bottom: band.top.saturating_add(band.height) };
+    vec![Draw::Fill(area, Ink::Given(band.color))]
 }
 
 /// 親の長方形と、その中の子の長方形 (どちらも画面の座標)。

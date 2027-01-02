@@ -84,7 +84,9 @@ pub(crate) fn settle<R: Region, S: Store, I: Input>(rings: &mut Rings, (space, d
         stir_rings(rings, disk);
         let happened = look(rings, (&mut *space, &mut *disk, &mut *input))?;
         let moved = answer(rings, (&mut *space, &mut *disk), &happened)?;
-        progressed |= moved;
+        // (答えが置かれて並びの先頭が始められれば、出したスレッドが行う)
+        let released = rings.instances_mut().fold(false, |released, (_, instance)| instance.release_held() | released);
+        progressed |= moved | released;
         if !moved {
             return Ok(progressed);
         }

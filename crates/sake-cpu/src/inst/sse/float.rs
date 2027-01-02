@@ -1,5 +1,7 @@
 //! 小数の演算の形: 要素の並び、演算、比較の述語。
 
+use sake_isa::QuietNan;
+
 use crate::ieee::Size;
 use crate::inst::MemRef;
 use crate::state::RegBits;
@@ -208,15 +210,15 @@ impl Predicate {
         }
     }
 
-    /// 静かな NaN でも無効な演算になるか。
+    /// 静かな NaN の扱い。
     ///
     /// # 契約
-    /// - 後: 大小を問う述語 (LT・LE・NLT・NLE) なら真 @test(predicates_hold_for_the_orders_of_the_manual)
+    /// - 後: 大小を問う述語 (LT・LE・NLT・NLE) なら無効な演算にする @test(predicates_hold_for_the_orders_of_the_manual)
     #[must_use]
-    pub const fn signaling(self) -> bool {
+    pub const fn quiet(self) -> QuietNan {
         match self {
-            Predicate::Less | Predicate::LessEqual | Predicate::NotLess | Predicate::NotLessEqual => true,
-            Predicate::Equal | Predicate::Unordered | Predicate::NotEqual | Predicate::Ordered => false,
+            Predicate::Less | Predicate::LessEqual | Predicate::NotLess | Predicate::NotLessEqual => QuietNan::Raises,
+            Predicate::Equal | Predicate::Unordered | Predicate::NotEqual | Predicate::Ordered => QuietNan::Passes,
         }
     }
 }

@@ -22,6 +22,7 @@ use super::{Denied, Machine, refused};
 
 mod mailbox;
 pub(crate) use mailbox::{Mailbox};
+pub use mailbox::Unreachables;
 use mailbox::{Entry};
 
 /// 読んでいない中身の長さがこれより少なければ、伝文を積む (`SO_RCVBUF`)。
@@ -221,6 +222,16 @@ impl<O: Copy + Ord> Machine<O> {
     #[must_use]
     pub fn datagram_peer(&self, owner: O) -> Option<Endpoint> {
         self.mailbox(owner).and_then(|mailbox| mailbox.peer)
+    }
+
+    /// これから届かなかった知らせを受け口に並べるかを決める。
+    ///
+    /// # 契約
+    /// - 後: `Ignored` の間の届かない伝文は何も並べない。並んでいる知らせは残る
+    ///   @test(sake-net-core winsock::datagram::tests::ignored_reports_never_queue)
+    pub fn datagram_unreachables(&mut self, owner: O, unreachables: Unreachables) {
+        let number = self.numbered(owner);
+        self.opened(number).unreachables = unreachables;
     }
 
     /// `FIONREAD` の答え。

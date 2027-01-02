@@ -70,6 +70,7 @@ fn looked_up(from: Format, source: Option<&Palette>, to: Chosen, to_format: Form
     let measured = match to {
         Chosen::Jpeg(_) => to_format == Format::Bgr24,
         Chosen::Bmp(_) | Chosen::Png(_) => matches!(to_format, Format::Bgr24 | Format::Bgra32),
+        Chosen::Gif => false,
     };
     if !measured {
         return Err(unmeasured());

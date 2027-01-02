@@ -1,5 +1,6 @@
 //! ページのアイコン (PSP_USEHICON・PSP_USEICONID) を並べた画像の並びを作り、タブの見出しの像にする。
 
+use sake_winapi::encoding::Encoding;
 use sake_save::Save;
 
 use super::messages::{IMAGE_ICON, LR_SHARED, PAGE_ICONS, PSP_USEHICON, SMALL_ICON, TCM_SETIMAGELIST};
@@ -23,7 +24,7 @@ pub struct Pending {
     /// ページの番号。
     pub index: u32,
     /// TCITEMW を使うか。
-    pub wide: bool,
+    pub encoding: Encoding,
     /// 見出しの文字。
     pub title: u32,
 }
@@ -69,7 +70,7 @@ pub(super) fn begin(free: Returns, pending: Pending, flags: u32, icon: u32) -> P
     if given == PSP_USEICONID {
         // 読むのは 16x16 の共有のアイコン (壊さない)。
         let args = vec![pending.sheet.instance, icon, IMAGE_ICON, SMALL_ICON, SMALL_ICON, LR_SHARED];
-        return call_after(free, Target::Export(Export::LoadImage { wide: pending.sheet.wide }), args, Stage::Loaded { pending }.into());
+        return call_after(free, Target::Export(Export::LoadImage { encoding: pending.sheet.encoding }), args, Stage::Loaded { pending }.into());
     }
     if icon == 0 {
         return Err(refused(Comctl32Case::SheetPageShape));
@@ -94,7 +95,7 @@ pub(super) fn resumed(stage: Stage, reply: Told) -> Procedure {
             }
             let pending = Pending { sheet: Sheet { images: result, ..pending.sheet }, ..pending };
             let args = vec![pending.hwnd, TAB_ID, TCM_SETIMAGELIST, 0, result];
-            call(Export::SendItem { wide: pending.wide }, args, Stage::Listed { pending, picture })
+            call(Export::SendItem { encoding: pending.encoding }, args, Stage::Listed { pending, picture })
         }
         Stage::Listed { pending, picture } => add(Returns::new(), pending, picture),
         Stage::Added { pending, picture } => {
@@ -123,6 +124,6 @@ fn add(free: Returns, pending: Pending, picture: Picture) -> Procedure {
 }
 
 /// 見出しの TCITEM を置く。
-fn titled(free: Returns, Pending { sheet, hwnd, index, wide, title }: Pending, image: Option<u32>) -> Procedure {
-    allocate(free, paging::item(title, image), opening::Stage::Itemized { sheet, hwnd, index, wide })
+fn titled(free: Returns, Pending { sheet, hwnd, index, encoding, title }: Pending, image: Option<u32>) -> Procedure {
+    allocate(free, paging::item(title, image), opening::Stage::Itemized { sheet, hwnd, index, encoding })
 }

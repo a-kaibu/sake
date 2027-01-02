@@ -64,7 +64,7 @@ fn filled(lent: &mut Clipping<'_>, target: &Target, areas: &[Area], brush: Brush
     Ok(())
 }
 
-/// 指定したブラシ、指定がなければ選択中のブラシで領域を塗って 1。DC か領域が NULL なら 0。
+/// 指定したブラシ、指定がなければ選択中のブラシで領域を塗って 1。DC か領域が NULL か、中空のブラシで空でない領域なら 0。
 fn painted_region(mut lent: Clipping<'_>, (dc, region): (Hdc, Hrgn), brush: Option<Hgdi>) -> Result<Answer, Halt> {
     let Some(Painted { target, region }) = painted(lent.table, dc, region)? else {
         return Ok(Answer::new(0));
@@ -73,6 +73,10 @@ fn painted_region(mut lent: Clipping<'_>, (dc, region): (Hdc, Hrgn), brush: Opti
         Some(handle) => lent.table.brush_on(&target.dc, handle).ok_or_else(|| refused(Gdi32Case::NotBrush))?,
         None => lent.table.brush_on(&target.dc, target.dc.brush).ok_or(Halt::Broken(Broken::State("DC のブラシが無い")))?,
     };
+    // 中空のブラシは何も塗らず 0 (CI の Windows の guest/gmadv.golden の paint.hollow)。
+    if matches!(brush, Brush::Hollow) && !region.areas().is_empty() {
+        return Ok(Answer::new(0));
+    }
     let areas = device_areas(shift(&target.dc)?, &region)?;
     filled(&mut lent, &target, &areas, brush)?;
     Ok(Answer::new(1))

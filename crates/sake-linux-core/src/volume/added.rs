@@ -1,7 +1,9 @@
-//! 後から繋いだ所の、`/proc/<番号>/mounts` と `mountinfo` の行。
+//! 根の木の上に繋いだ所の、`/proc/<番号>/mounts` と `mountinfo` の行。
 
-use super::{LISTED, Listed, Mount, Room, added_number, mount_number, settings};
+use super::{LISTED, Listed, Mount, Room, listed_number, settings};
 
+/// 名前空間の根の繋ぎの親の番号。
+const HIDDEN_PARENT: u32 = 1;
 /// tmpfs の根の、何も指定しないときの権限。
 const DEFAULT_MODE: u16 = 0o1777;
 
@@ -34,15 +36,6 @@ impl Builtin {
     }
 }
 
-/// 繋いだ先のある所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Parent {
-    /// 後から繋いだ所と、その繋ぎの番号。
-    Added(u32),
-    /// 起動のときからある所。
-    Built(Mount),
-}
-
 /// 繋いだもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Contents<'a> {
@@ -68,8 +61,8 @@ pub enum Contents<'a> {
 pub struct Added<'a> {
     /// 繋ぎの番号。
     pub id: u32,
-    /// 繋いだ先のある所。
-    pub parent: Parent,
+    /// 繋いだ先のある繋ぎの番号。名前空間の根の繋ぎには無い。
+    pub under: Option<u32>,
     /// 繋いだもの。
     pub contents: Contents<'a>,
     /// 置き場所の中の、繋いだ所の根の名前。
@@ -134,11 +127,12 @@ impl Added<'_> {
 
     pub(super) fn info_line(&self, room: Room, out: &mut Vec<u8>) {
         let (kind, settings, source, device) = self.filesystem(room);
-        let parent = match self.parent {
-            Parent::Added(id) => added_number(id),
-            Parent::Built(mount) => mount_number(mount),
+        // (根の繋ぎの親は、見えない番号 1 の繋ぎ)
+        let parent = match self.under {
+            Some(under) => listed_number(under),
+            None => HIDDEN_PARENT,
         };
-        out.extend_from_slice(format!("{} {parent} 0:{device} ", added_number(self.id)).as_bytes());
+        out.extend_from_slice(format!("{} {parent} 0:{device} ", listed_number(self.id)).as_bytes());
         mangle(self.root, out);
         out.push(b' ');
         mangle(self.point, out);
