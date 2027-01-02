@@ -143,3 +143,6 @@ impl Windows {
         inside
     }
 }
+
+#[cfg(test)]
+mod tests;
