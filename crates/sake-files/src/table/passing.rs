@@ -11,7 +11,7 @@ impl Table {
     ///
     /// 渡したものがさらに開いたものを運んでいると、閉じても片付かない輪ができうる (Linux はごみ集めで片付ける) ので、
     /// 相手そのものと、届く途中の開いたものを持つソケットを渡すのは、扱わない使い方。
-    pub(crate) fn send_carrying(&mut self, from: u64, data: &[u8], fds: &[i32]) -> Answer<()> {
+    pub(crate) fn send_carrying(&mut self, from: u64, data: &[u8], fds: &[i32]) -> Answer<usize> {
         let peer = self.pairs.peer(from);
         let mut carried = Vec::with_capacity(fds.len());
         for &fd in fds {
@@ -25,13 +25,13 @@ impl Table {
             carried.push(id);
         }
         // (送れなければ、持つものの数は変わらない)
-        let dropped = self.pairs.send_carrying(from, data, carried.clone())?;
-        if dropped.is_empty() {
+        let sent = self.pairs.send_carrying(from, data, carried.clone())?;
+        if sent.unsent.is_empty() {
             for id in carried {
                 self.add_holder(id)?;
             }
         }
-        Ok(())
+        Ok(sent.length)
     }
 
     /// 開いたもの `id` を持つものが一つ増える。

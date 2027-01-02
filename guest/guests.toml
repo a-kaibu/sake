@@ -1302,6 +1302,21 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "gdipfx"
+about = "GDI+ の画像の効果 (ぼかし)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64gdipfx"
+about = "gdipfx.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -6539,6 +6554,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "comboshow"
+about = "画面に出した ComboBox の色の知らせと画素 (`guest/comboshow.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "combomake"
 about = "ダイアログの外で作る ComboBox を問うゲスト (`guest/combomake.c`)。"
 golden = true
@@ -11057,6 +11078,17 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "wsaioctl"
+about = "ws2_32 の WSAIoctl のゲスト (`guest/wsaioctl.c`)。"
+golden = true
+
+[[guest]]
+name = "x64wsaioctl"
+about = "x64 の ws2_32 の WSAIoctl のゲスト (`guest/x64wsaioctl.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "wsaevent"
 about = "ws2_32 のイベントの作成・合図・待ちのゲスト (`guest/wsaevent.c`)。"
 golden = true
@@ -11925,6 +11957,12 @@ exit = 42
 [[guest]]
 name = "d2dcontains"
 about = "ID2D1Geometry::FillContainsPoint の答えのゲスト。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dmeasure"
+about = "ID2D1Geometry::ComputeArea と ComputeLength の値のゲスト。"
 golden = true
 exit = 42
 
@@ -14784,6 +14822,23 @@ exit = 42
 codepage = 1252
 machine = "x64"
 exports = ["/export:marker_one", "/export:marker_two", "/export:zz_first", "/export:data_word,DATA", "/export:alias_one=marker_one", "/export:forwarded=KERNEL32.GetLastError"]
+
+[[guest]]
+name = "dbgsymaddr"
+about = "dbghelp の SymGetSymFromAddr64 と UnDecorateSymbolName のゲスト (`guest/dbgsymaddr.c`、Node.js)。"
+golden = true
+exit = 42
+codepage = 1252
+exports = ["/export:marker_one", "/export:marker_two", "/export:zz_first", "/export:data_word,DATA"]
+
+[[guest]]
+name = "x64dbgsymaddr"
+about = "dbgsymaddr の x64 版 (`guest/x64dbgsymaddr.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+exports = ["/export:marker_one", "/export:marker_two", "/export:zz_first", "/export:data_word,DATA"]
+machine = "x64"
 
 [[guest]]
 name = "stackframe"
@@ -20310,6 +20365,11 @@ about = "画面の出力の無いアダプタの鎖の全画面の切り替え�
 golden = true
 
 [[guest]]
+name = "dxgiscreen"
+about = "画面の出力のあるアダプタの鎖の全画面の切り替えのゲスト (`guest/dxgiscreen.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -20660,6 +20720,21 @@ codepage = 1252
 [[guest]]
 name = "x64svcconfig"
 about = "guest/svcconfig.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
+name = "trustee"
+about = "TRUSTEE と EXPLICIT_ACCESS を組み立てる advapi32 の関数のゲスト (`guest/trustee.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64trustee"
+about = "guest/trustee.c の x64 版。"
 golden = true
 exit = 42
 codepage = 1252
@@ -21386,6 +21461,11 @@ about = "Direct3D 9 の線の画素のゲスト (`guest/d3d9line.c`)。"
 golden = true
 
 [[guest]]
+name = "d3d9fvf"
+about = "Direct3D 9 の変換した頂点の形のゲスト (`guest/d3d9fvf.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d9dots"
 about = "Direct3D 9 の点の画素のゲスト (`guest/d3d9dots.c`)。"
 golden = true
@@ -21429,3 +21509,31 @@ codepage = 1252
 name = "ddupattach"
 about = "付いた面のある面の DuplicateSurface のゲスト (`guest/ddupattach.c`)。"
 golden = true
+
+[[guest]]
+name = "wicencgif"
+about = "WIC の GIF のエンコーダーの書くバイト"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencgifc"
+about = "WIC の GIF のエンコーダーの呼び出しの順と色の表"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencgifs"
+about = "WIC の GIF のエンコーダーの絵をまたぐ色の表と透過色と画面の大きさ"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencgift"
+about = "WIC の GIF のエンコーダーの色の表と透過色と上限"
+golden = true
+exit = 42
+codepage = 1252

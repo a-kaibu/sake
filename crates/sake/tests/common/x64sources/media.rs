@@ -4,6 +4,8 @@ const X64_MEDIA_SOURCES: &[&str] = &[
     include_str!("../../../../../guest/x64dbgsym.c"),
     include_str!("../../../../../guest/dbgaddr.c"),
     include_str!("../../../../../guest/x64dbgaddr.c"),
+    include_str!("../../../../../guest/dbgsymaddr.c"),
+    include_str!("../../../../../guest/x64dbgsymaddr.c"),
     include_str!("../../../../../guest/stackex.c"),
     include_str!("../../../../../guest/x64stackex.c"),
     include_str!("../../../../../guest/dbgmods.c"),
@@ -31,6 +33,7 @@ const X64_MEDIA_SOURCES: &[&str] = &[
     include_str!("../../../../../guest/gdippmd.c"),
     include_str!("../../../../../guest/gdippca.c"),
     include_str!("../../../../../guest/gdipcua.c"),
+    include_str!("../../../../../guest/gdipfx.c"),
     include_str!("../../../../../guest/gdippen-imports.h"),
     include_str!("../../../../../guest/gdipcap.c"),
     include_str!("../../../../../guest/gdipcap-imports.h"),
@@ -89,4 +92,5 @@ const X64_MEDIA_SOURCES: &[&str] = &[
     include_str!("../../../../../guest/trayicon.c"),
     include_str!("../../../../../guest/appmodel.c"),
     include_str!("../../../../../guest/svcconfig.c"),
+    include_str!("../../../../../guest/trustee.c"),
 ];

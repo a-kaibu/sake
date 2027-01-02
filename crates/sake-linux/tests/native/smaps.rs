@@ -5,7 +5,7 @@ use sake_testkit::linux;
 use super::place;
 
 /// 場面の名前。
-pub(super) const SCENES: [&str; 4] = ["anonymous", "advised", "shared", "files"];
+pub(super) const SCENES: [&str; 5] = ["anonymous", "advised", "shared", "thirds", "files"];
 
 #[test]
 fn smaps_match_linux() {

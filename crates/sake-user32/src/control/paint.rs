@@ -22,7 +22,6 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_gdi32::Hgdi;
 use sake_gdi32::colorref::ColorRef;
-use sake_gdi32::look::TextSize;
 use sake_gdi32::surface::Region;
 use crate::User;
 use sake::win::{Reply, state};
@@ -34,7 +33,9 @@ use super::super::needs;
 use super::super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::super::syscolor::{Color, rgb, system_color};
 use super::super::{Hwnd, Role, Window};
-use super::look::{self, Label, Look, Paints, Shown};
+use super::look::{self, Look, Paints, Shown};
+use super::tinted;
+pub(crate) use super::label::{BLANK, label, shown};
 use super::{Control, Kind, PBS_SMOOTH, SS_NOPREFIX, kind::{self, plain_edit}, statics};
 
 /// 絵を描く処理の名前 (止めたときの文)。
@@ -141,7 +142,7 @@ pub(crate) fn paint_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<R
     let thread = ctx.at().thread;
     let (window, state) = control(ctx.dll(), hwnd)?;
     let (state_kind, style, ex_style, blank) = (state.kind.clone(), window.style, window.ex_style, window.text.units().is_empty());
-    let erases = ctx.dll().paints.get(hwnd).is_some_and(|paint| paint.erase) && matches!(state.kind, Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. });
+    let erases = ctx.dll().paints.get(hwnd).is_some_and(|paint| paint.erase) && matches!(state.kind, Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::ComboBox { .. });
     let erase = Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) };
     let mut steps: Vec<Step> = crate::child::unframed_step(ctx, hwnd)?.into_iter().collect();
     steps.extend(erases.then_some(Step::Send(erase)));
@@ -196,6 +197,9 @@ pub(crate) fn control_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool) 
 /// - 拒む: [`control_dc`] の拒むもの
 /// - 後: 上のフォントの、[`control_dc`] の DC @test(sake::guests editline::the_default_host_matches_windows)
 pub(crate) fn asked_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool, part: Part) -> Result<Hgdi, End> {
+    if let Some(dc) = tinted::retaken(ctx, hwnd, part)? {
+        return Ok(dc);
+    }
     let (window, state) = control(ctx.dll(), hwnd)?;
     if part == Part::Back && plain_edit(&state.kind, Styles { style: window.style, ex_style: window.ex_style }) {
         return selected_dc(ctx, hwnd, update, 0);
@@ -221,60 +225,6 @@ fn selected_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool, font: u32)
     Ok(dc)
 }
 
-/// `byte` は ANSI コードページ `code_page` で二バイトの文字の頭のバイトか。
-///
-/// # 契約
-/// - 後: 932 なら頭のバイトの範囲、1252 なら常に偽 @test(sake::guests japan::wizpaint::the_japanese_host_matches_windows)
-#[must_use]
-#[flux_rs::spec(fn(sake::run::CodePage, u8) -> bool)]
-pub(crate) const fn leads(code_page: sake::run::CodePage, byte: u8) -> bool {
-    match code_page {
-        sake::run::CodePage::Western => false,
-        sake::run::CodePage::Japanese => sake::win::kernel32::codepage::cp932::is_lead(byte),
-    }
-}
-
-/// 文字の無い絵。
-pub(super) const BLANK: Label = Label { text: Vec::new(), size: TextSize { width: 0, height: 0, ascent: 0 }, underline: None };
-
-/// `prefix` なら & を次の文字の下線の印にした、描く文字 ([`look::mnemonic`])。
-///
-/// # 契約
-/// - 後: `prefix` でなければ `text` のままで印なし @test(sake::guests dxmenu::the_default_host_matches_windows)
-pub(super) fn shown(text: &[u8], prefix: bool, code_page: sake::run::CodePage) -> look::Mnemonic {
-    if prefix { look::mnemonic(text, |byte| leads(code_page, byte)) } else { look::Mnemonic { text: text.to_vec(), marked: None } }
-}
-
-/// 描く文字と寸法。
-///
-/// # 契約
-/// - 拒む: 制御文字のある文字なら `ControlTextMarks`、大きさ `room` に収まらない文字なら `ControlTextLargerThanControl`、寸法を引けなければ `End`
-/// - 後: `prefix` なら & を解いた文字と、その寸法と、下線の位置。空の文字は測らずに [`BLANK`] @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests paintkids::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Ctx<User>, Hgdi, &[u8], bool, (i64, i64)) -> Result<Label, End>)]
-pub(crate) fn label(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8], prefix: bool, room: (i64, i64)) -> Result<Label, End> {
-    if text.iter().any(u8::is_ascii_control) {
-        return Err(unsupported(API, User32Case::ControlTextMarks));
-    }
-    let found = shown(text, prefix, ctx.core().code_page);
-    // 空の文字は測らない: 選んだフォントが描けないフォントでも、Windows は空のコントロールを描く (Windows 実機 guest/paintkids.golden)。
-    if found.text.is_empty() {
-        return Ok(BLANK);
-    }
-    let size = needs::text_size(ctx, dc, &found.text)?;
-    if size.width > room.0 || (size.width > 0 && size.height > room.1) {
-        return Err(unsupported(API, User32Case::ControlTextLargerThanControl));
-    }
-    let underline = match found.marked {
-        Some((from, to)) => {
-            let before = found.text.get(..from).ok_or(state("下線の文字の位置"))?;
-            let letter = found.text.get(from..to).ok_or(state("下線の文字の位置"))?;
-            Some((needs::text_size(ctx, dc, before)?.width, needs::text_size(ctx, dc, letter)?.width))
-        }
-        None => None,
-    };
-    Ok(Label { text: found.text, size, underline })
-}
-
 /// 親の答え `brush` を受けて、コントロール `hwnd` の部分 `part` を DC `dc` に描き、画面へ見せる (壊れていれば何もしない)。
 ///
 /// # 契約
@@ -298,10 +248,12 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
     // 押しボタンは親の答えるブラシと DC の色を使わず、面と文字をシステムの色で描く (guest/ctlbrush.golden)。
     let push = matches!(kind, Kind::PushButton { .. });
     let face = needs::system_brush(ctx, back.index());
-    if !push && brush != face {
+    // コンボボックスと中の Edit は、親の返すブラシと色で描く (guest/comboshow.golden)。
+    let custom = tinted::custom(&kind);
+    if !push && !custom && brush != face {
         return Err(refuse(User32Case::ControlColorBrush));
     }
-    if !push && needs::dc_colors(ctx, dc) != Some([Color::WindowText, back].map(|color| ColorRef::of(system_color(color.index()))).into()) {
+    if !push && !custom && needs::dc_colors(ctx, dc) != Some([Color::WindowText, back].map(|color| ColorRef::of(system_color(color.index()))).into()) {
         return Err(refuse(User32Case::ControlColorChanged));
     }
     let brush = if push { face } else { brush };
@@ -348,9 +300,17 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
         Kind::FrameStatic => (framed(style).ok_or(refuse(User32Case::UnmeasuredControlFace))?, BLANK),
         Kind::OwnerButton | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } | Kind::ListBox { .. } | Kind::IconStatic { .. } => return Err(refuse(User32Case::UnmeasuredControlFace)),
     };
-    let paints = Paints { brush: Hgdi(brush), text: rgb(Color::WindowText) };
+    let colors = if custom { Some(tinted::colors(ctx, dc)?) } else { None };
+    let text = match colors {
+        Some(colors) => colors.text,
+        None => rgb(Color::WindowText),
+    };
+    let paints = Paints { brush: Hgdi(brush), text };
     if part == Part::Line {
         needs::draw_look(ctx, dc, &look::ops(Look::EditBack, Size { width, height }, &label, paints))?;
+    }
+    if let (Look::EditText { at: origin, .. }, Some(colors)) = (look, colors) {
+        tinted::band(ctx, dc, (Size { width, height }, origin), colors)?;
     }
     needs::draw_look(ctx, dc, &look::ops(look, Size { width, height }, &label, paints))?;
     if let (Look::EditText { at: origin, .. }, Kind::Edit { selection, .. }) = (look, &shown_kind) {
@@ -374,6 +334,9 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
             super::caret::light(ctx, hwnd)?;
         }
         Part::Whole => {}
+    }
+    if tinted::keeps(&shown_kind, part) {
+        tinted::keep(ctx, hwnd, dc);
     }
     super::super::needs::present(ctx, hwnd);
     Ok(())

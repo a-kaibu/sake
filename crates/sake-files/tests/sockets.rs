@@ -262,7 +262,7 @@ mod sockets {
             prop_assert_eq!(files.socket_name(*fd), Ok(end.shown()));
             prop_assert_eq!(files.peer_name(*fd), told(model.peer_name(*id)));
             prop_assert_eq!(files.socket_piece(*fd), paired.then_some(CHUNK));
-            prop_assert_eq!(files.unsent(*fd), if model.unsent(*id) { Err(Failure::Unmeasured(Case::FullSocket)) } else { Ok(0) });
+            prop_assert_eq!(files.unsent(*fd), model.unsent(*id).ok_or(Failure::Unmeasured(Case::FullSocket)));
         }
         Ok(())
     }

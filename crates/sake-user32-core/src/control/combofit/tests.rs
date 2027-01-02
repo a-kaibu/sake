@@ -1,7 +1,12 @@
 use proptest::prelude::*;
-use sake_geom::Rect;
+use sake_geom::{Rect, Size};
+use sake_raster::color::Rgb;
 
-use super::{Drop, ItemQuery, Nested, dropped_rect, field_height, item_height, placed_from};
+use sake_raster::gdi::region::Area;
+
+use crate::look::{Draw, Ink};
+
+use super::{Band, Drop, ItemQuery, Nested, band_ops, dropped_rect, field_height, item_height, placed_from};
 
 proptest! {
     #[test]
@@ -23,6 +28,14 @@ proptest! {
         let (from, above) = (left.wrapping_add(x), top.wrapping_add(y));
         let inner = Rect { left: from, top: above, right: from.wrapping_add(width), bottom: above.wrapping_add(height) };
         prop_assert_eq!(placed_from(Nested { outer, inner }), [x, y, width, height]);
+    }
+
+    #[test]
+    fn a_band_spans_the_client(width in 1u32..400, height in 1u32..60, top in 0i64..20, line in 1i64..40, level in any::<u8>()) {
+        let color = Rgb { red: level, green: level, blue: level };
+        let ops: Vec<Draw<()>> = band_ops(Band { size: Size { width, height }, top, height: line, color });
+        let area = Area { left: 0, top, right: i64::from(width), bottom: top.wrapping_add(line) };
+        prop_assert_eq!(ops, vec![Draw::Fill(area, Ink::Given(color))]);
     }
 
     #[test]

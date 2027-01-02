@@ -12,6 +12,7 @@ use sake_d3d11_core::lives::Id;
 use sake_d3d11_core::object::Chain;
 use sake_d3d11_core::object::chain::spec::flips;
 use sake_d3d11_core::object::chain::{Opening, Screen, Seen};
+use sake_d3d11_core::object::chain::fullscreen::Entry;
 use sake_d3d11_core::object::device::Device;
 use sake_d3d11_core::watches::Watches;
 use super::SOFTWARE_ADAPTER;
@@ -119,6 +120,20 @@ impl Carry<Dxgi> for Screen {
                 needs::show_on_window(ctx, Hwnd(window.0), *face)?;
                 Seen::Done(0)
             }
+            Screen::Shape(window) => match needs::window_shape(ctx, Hwnd(window.0)) {
+                Some(shape) => Seen::Shape(shape),
+                None => Seen::Missing,
+            },
+            Screen::Enter(window, entry) => return needs::screen_entry(ctx, "sake::Occupy", vec![window.0, u32::from(entry == Entry::Opened)], keep).map(Carried::Later),
+            Screen::Display => {
+                let (width, height) = needs::screen(ctx).size();
+                Seen::Window { visible: true, size: [width, height] }
+            }
+            Screen::Leave { window, restore } => {
+                let [x, y, width, height] = restore.rect.map(i32::cast_unsigned);
+                let args = vec![window.0, restore.style, restore.ex_style, x, y, width, height];
+                return needs::screen_entry(ctx, "sake::Vacate", args, keep).map(Carried::Later);
+            }
             Screen::Resize { window, size } => return needs::resize_window(ctx, keep.api(), Hwnd(window.0), size).map(Carried::Later),
             Screen::Replace { chain, old, buffer } => {
                 let new = place(ctx.dll_mut(), Kind::Child(Child::Resource(buffer)), vec![chain], Vec::new())?;
@@ -130,8 +145,11 @@ impl Carry<Dxgi> for Screen {
         Ok(Carried::Now(seen, keep))
     }
 
-    /// 後から届くのは、待ち ([`Screen::Wait`]) の解けた知らせだけ。
+    /// 後から届くのは、待ち ([`Screen::Wait`]) の解けた知らせと、全画面の切り替えの戻り。
     fn received(arrived: Arrived<'_>) -> Result<Seen, End> {
-        arrived.woken().map(|_| Seen::Done(0))
+        match arrived {
+            Arrived::Woken(_) => Ok(Seen::Done(0)),
+            Arrived::Returned(..) | Arrived::Long(..) | Arrived::Whole(_) => arrived.result().map(Seen::Done),
+        }
     }
 }
