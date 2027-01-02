@@ -102,7 +102,7 @@ static void captured(const char *label, DWORD flags) {
     show("cs", word(0xBC) & 0xFFFF);
     show("ss", word(0xC8) & 0xFFFF);
     put("\r\n after:");
-    show("eax", after_eax);
+    show("eax_is_context", after_eax == (DWORD)(SIZE_T)context);
     show("ebx", after_ebx);
     show("ecx", after_ecx);
     show("edx", after_edx);
