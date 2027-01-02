@@ -9,7 +9,8 @@ IMPORT void WINAPI RtlCaptureContext(void *context);
 #define BYTES 0x2CC
 
 unsigned char context[BYTES];
-static DWORD fake[2] = {0x11223344, 0x55667788};
+DWORD fake[2] = {0x11223344, 0x55667788};
+DWORD wanted_flags;
 DWORD before_esp, before_ds, before_cs, before_ss, before_es, before_fs, before_gs;
 
 static DWORD word(unsigned at) {
@@ -23,8 +24,9 @@ static void show(const char *name, DWORD value) {
     put_hex(value);
 }
 
-/* eflags を決めた形にして RtlCaptureContext を呼ぶ。EBP は枠 frame、他の汎用レジスタは決めた値。 */
-static void call(DWORD *frame, DWORD flags) {
+/* eflags を wanted_flags にして RtlCaptureContext を呼ぶ。EBP は枠 fake、他の汎用レジスタは決めた値。
+ * 呼ぶ間は EBP と ESP が変わるので、値は大域の変数で渡す。 */
+static __declspec(noinline) void call(void) {
     __asm__ volatile(
         "pushl %%ebp\n\t"
         "movl %%cs, %%eax\n\t movl %%eax, _before_cs\n\t"
@@ -33,8 +35,8 @@ static void call(DWORD *frame, DWORD flags) {
         "movl %%es, %%eax\n\t movl %%eax, _before_es\n\t"
         "movl %%fs, %%eax\n\t movl %%eax, _before_fs\n\t"
         "movl %%gs, %%eax\n\t movl %%eax, _before_gs\n\t"
-        "movl %0, %%ebp\n\t"
-        "pushl %1\n\t"
+        "movl $_fake, %%ebp\n\t"
+        "pushl _wanted_flags\n\t"
         "popfl\n\t"
         "movl %%esp, _before_esp\n\t"
         "pushl $_context\n\t"
@@ -48,14 +50,15 @@ static void call(DWORD *frame, DWORD flags) {
         "cld\n\t"
         "popl %%ebp"
         :
-        : "m"(frame), "m"(flags)
+        :
         : "eax", "ebx", "ecx", "edx", "esi", "edi", "memory", "cc");
 }
 
 static void captured(const char *label, DWORD flags) {
     unsigned i, from = BYTES;
     for (i = 0; i < BYTES; i++) context[i] = 0xCC;
-    call(fake, flags);
+    wanted_flags = flags;
+    call();
     put(label);
     put("\r\n written:");
     for (i = 0; i <= BYTES; i++) {
