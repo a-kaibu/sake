@@ -451,3 +451,12 @@ GdipIsVisibleRect@24
 GdipIsVisibleRectI@24
 GdipGetNearestColor@8
 GdipResetPageTransform@4
+GdipGetPathLastPoint@8
+GdipReversePath@4
+GdipAddPathPath@12
+GdipSetEmpty@4
+GdipSetInfinite@4
+GdipAddPathLine@20
+GdipAddPathBezier@36
+GdipStartPathFigure@4
+GdipClosePathFigure@4

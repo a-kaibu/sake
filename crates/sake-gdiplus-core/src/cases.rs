@@ -28,6 +28,7 @@ sake_core::cases! {
         PathBoundsPen = "ペンで引いた道の範囲 (GdipGetPathWorldBounds のペン) ",
         SingularSpace = "逆の無い変換の座標の空間の間で点を移すこと",
         UnmeasuredNearest = "DC かウィンドウの描く先の最も近い色を尋ねること",
+        UnmeasuredMarkedPath = "閉じる印のほかの印のある点を持つ道を逆にすること",
         StoppedCodecs = "起きていないときの、画像の形式の一覧の要求 (Windows は落ちる)",
         StoppedGeneric = "起きていないときの、共有の文字の並べ方の要求 (Windows は落ちる)",
         NegativeStops = "負の数のタブの位置の読み出し (Windows は出力先の外まで書く)",
