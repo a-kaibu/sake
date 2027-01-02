@@ -3,6 +3,9 @@
 
 mod calc;
 mod extended;
+mod multiply;
+mod inline;
+mod add;
 mod widen;
 
 use sake_cpu::Width;

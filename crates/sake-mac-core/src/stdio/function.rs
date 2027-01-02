@@ -89,6 +89,8 @@ pub enum Function {
     StackBytes,
     /// `pthread_setname_np`。
     SetName,
+    /// libz と libiconv の呼び出し。
+    Codec(Codec),
     /// mutex と rwlock の呼び出し。
     Locking(Locking),
     /// `dispatch_semaphore_create`
@@ -276,11 +278,13 @@ pub enum Function {
 }
 
 mod all;
+mod codec;
 mod locking;
 mod spawning;
 mod unwind;
 mod zone;
 mod numbered;
+pub use codec::Codec;
 pub use spawning::Spawning;
 pub use unwind::Unwind;
 pub use locking::Locking;

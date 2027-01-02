@@ -23,6 +23,12 @@ pub(in crate::tier) struct Locals {
     pub(in crate::tier) pe: u32,
     /// 作業用の i32。
     pub(in crate::tier) tmp: [u32; 2],
+    /// Wasm の中の四則で切り上げるか (i32)。
+    pub(in crate::tier) round_up: u32,
+    /// Wasm の中の四則の結果の符号 (i32、ビット 15)。
+    pub(in crate::tier) sign: u32,
+    /// 足し算で小さい方を寄せる桁の数 (i32)。
+    pub(in crate::tier) distance: u32,
     /// RC を置く i32 の最初。
     pub(in crate::tier) rc_first: u32,
     /// 周の入口の C1 の一つ目・二つ目の値 (i64 のビット)。
@@ -31,6 +37,8 @@ pub(in crate::tier) struct Locals {
     pub(in crate::tier) c1_b: u32,
     /// 作業用の i64。
     pub(in crate::tier) wide: [u32; 1],
+    /// Wasm の中の四則の途中の値を置く i64 (初めの二つは正規化した仮数の上位と下位)。
+    pub(in crate::tier) product: [u32; 5],
     /// 相対の欄ごとの周の入口の値 (f64)。入口で読む欄と、周を繰り返すなら周の中で書く欄だけが局所変数を持つ。ほかの欄は
     /// `u32::MAX` (読まない。読めば module の検証で落ちる)。
     pub(in crate::tier) home: [u32; 8],
@@ -41,9 +49,9 @@ pub(in crate::tier) struct Locals {
 }
 
 /// i32 の局所変数の数 (RC を除く)。
-pub(in crate::tier) const I32_LOCALS: u32 = 11;
+pub(in crate::tier) const I32_LOCALS: u32 = 14;
 /// i64 の局所変数の数。
-pub(in crate::tier) const I64_LOCALS: u32 = 3;
+pub(in crate::tier) const I64_LOCALS: u32 = 8;
 
 impl Locals {
     /// i32 を `int` から、i64 を `wide` から、f64 を `real` から並べる (home を持つのは `homes` のビットの欄だけ)。
@@ -70,10 +78,14 @@ impl Locals {
             single_ok: i(7),
             pe: i(8),
             tmp: [i(9), i(10)],
+            round_up: i(11),
+            sign: i(12),
+            distance: i(13),
             rc_first: i(I32_LOCALS),
             c1_a: w(0),
             c1_b: w(1),
             wide: [w(2)],
+            product: [w(3), w(4), w(5), w(6), w(7)],
             home,
             value_first: r(homes.count_ones()),
             companion: i(I32_LOCALS).wrapping_sub(real),

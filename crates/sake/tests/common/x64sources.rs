@@ -88,7 +88,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/waveloop.c"),
     include_str!("../../../../guest/waveinfo.c"),
     include_str!("../../../../guest/waveopen.c"),
-    include_str!("../../../../guest/audio.c"),
+    include_str!("../../../../guest/audio.c"), include_str!("../../../../guest/playsound.c"),
     include_str!("../../../../guest/shdir.c"),
     include_str!("../../../../guest/sysicons.c"),
     include_str!("../../../../guest/shfileop.c"),

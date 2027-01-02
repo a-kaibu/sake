@@ -22,7 +22,7 @@ pub fn objc(source: &Path, made: &Path, name: &str, arc: bool) -> Result<Vec<u8>
     run(compile.arg(source.join(format!("{name}.m"))).arg("-o").arg(&object))?;
     let mut link = Command::new(tool("ld64.lld"));
     link.args(["-arch", "x86_64", "-platform_version", "macos", "13.0", "13.0", "-o"]).arg(&binary).arg(&object);
-    for library in ["libobjc.tbd", "libSystem.tbd", "Foundation.tbd", "CoreFoundation.tbd", "AppKit.tbd", "CoreGraphics.tbd", "Cocoa.tbd", "Security.tbd"] {
+    for library in ["libobjc.tbd", "libSystem.tbd", "Foundation.tbd", "CoreFoundation.tbd", "AppKit.tbd", "CoreGraphics.tbd", "Cocoa.tbd", "Security.tbd", "libz.tbd", "libiconv.tbd"] {
         link.arg(source.join(library));
     }
     run(&mut link)?;
