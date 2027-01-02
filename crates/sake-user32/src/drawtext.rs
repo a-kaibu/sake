@@ -250,7 +250,7 @@ fn calculate(ctx: &mut Ctx<'_, '_, User>, width: Encoding, (dc, text, count, rec
 /// # 契約
 /// - 拒む: [`measure`] と [`measure_wrapped`] の拒むもの、書けない長方形
 /// - 後: 高さ (空なら 1) を返し、長方形の右と下を `left` と `top` に大きさを足した所にする。行の終わりの他の文字があれば最後のエラーは 0 @test(sake::guests japan::drawcalc::the_japanese_host_matches_windows) @test(sake::guests japan::wraptext::the_japanese_host_matches_windows) @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32), (i32, i32), (&[u16], bool), Option<i32>) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32), (i32, i32), (&[u16], (bool, Tabs)), Option<i32>) -> Result<Reply, End>)]
 fn settle(ctx: &mut Ctx<'_, '_, User>, (dc, rect): (u32, u32), (left, top): (i32, i32), (units, reading): (&[u16], (bool, Tabs)), room: Option<i32>) -> Result<Reply, End> {
     let (_, average) = text_cell(ctx, API, dc)?;
     let step = TabStep::of(average).ok_or_else(|| refused(API, Refusal::TooLong))?;
