@@ -2,6 +2,7 @@
 
 use super::{CLOSE, KIND, LINE, Node, Path, START};
 use crate::Point;
+use sake_num::{Absent, OrAbsent as _};
 
 impl Path {
     /// 最後の点。点が無ければ `None`。
@@ -23,17 +24,20 @@ impl Path {
         if self.nodes.iter().any(|node| node.kind & !(KIND | CLOSE) != 0) {
             return None;
         }
-        let figures = self.nodes.chunk_by(|_, next| next.kind & KIND != START);
         let mut nodes = Vec::with_capacity(self.nodes.len());
-        for figure in figures.rev() {
-            let closed = figure.last().is_some_and(|node| node.kind & CLOSE != 0);
-            let mut before = START;
-            for node in figure.iter().rev() {
-                nodes.push(Node { at: node.at, kind: before });
-                before = node.kind & KIND;
+        // 後ろから読むので、図形の最後の点 (閉じる印の持ち主) を先に見て、始まりの点で図形が終わる。
+        let (mut before, mut closed) = (None, false);
+        for node in self.nodes.iter().rev() {
+            if before.is_none() {
+                closed = node.kind & CLOSE != 0;
             }
-            if closed && let Some(last) = nodes.last_mut() {
-                last.kind |= CLOSE;
+            nodes.push(Node { at: node.at, kind: before.absent(Absent::NotFound, START) });
+            before = Some(node.kind & KIND);
+            if node.kind & KIND == START {
+                if closed && let Some(last) = nodes.last_mut() {
+                    last.kind |= CLOSE;
+                }
+                before = None;
             }
         }
         Some(Path { fill: self.fill, nodes, fresh: self.fresh })
@@ -46,7 +50,13 @@ impl Path {
     /// - 後: 塗りの決まりは変わらない。点の数は高々二つの道の和 @proptest(sake_gdiplus_rules::path::tests::an_added_path_keeps_its_points)
     pub fn append(&mut self, added: &Path, connect: bool) {
         let open = |nodes: &[Node]| nodes.last().is_some_and(|node| node.kind & CLOSE == 0);
-        let first_is_open = added.nodes.chunk_by(|_, next| next.kind & KIND != START).next().is_some_and(open);
+        let mut first_is_open = false;
+        for (index, node) in added.nodes.iter().enumerate() {
+            if index > 0 && node.kind & KIND == START {
+                break;
+            }
+            first_is_open = node.kind & CLOSE == 0;
+        }
         let joins = connect && !self.fresh && open(&self.nodes) && first_is_open;
         let mut rest = added.nodes.as_slice();
         if joins && let Some((head, tail)) = rest.split_first() {

@@ -220,3 +220,6 @@ pub fn is_visible_rect(state: State<'_>, (graphics, x, y, width, height, out): (
 pub fn is_visible_rect_i(state: State<'_>, (graphics, x, y, width, height, out): (GpGraphics, Coord, Coord, Extent, Extent, Va)) -> Result<Answer, Halt> {
     rectangle(state, graphics, [x.0, y.0, width.0, height.0].map(Real::from_int), out)
 }
+
+#[cfg(test)]
+mod tests;
