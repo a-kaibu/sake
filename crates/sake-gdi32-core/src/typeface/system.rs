@@ -220,7 +220,7 @@ pub const fn charset(asked: u8, code_page: CodePage) -> Option<u8> {
 ///
 /// # 契約
 /// - 拒む: (2, 11) と等幅の (2, 0) と、1252 の可変の幅の (2, 2) の他は測っていないので `None`
-/// - 後: (2, 11) は等幅なら 0x36、そうでなければ 932 で 0x37・1252 で 0x27。等幅の (2, 0) は 0x06、1252 の可変の幅の (2, 2) は 0x17 (Times New Roman、guest/timesdraw.golden) @kani(gdi_system_pitch_and_family) @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests japan::fontfilew::the_japanese_host_matches_windows) @test(sake::guests japan::outlinetm::the_japanese_host_matches_windows)
+/// - 後: (2, 11) は等幅なら 0x36、そうでなければ 932 で 0x37・1252 で 0x27。等幅の (2, 0) は 0x06、1252 の可変の幅の (2, 2) は 0x17 (Times New Roman、guest/timesmetrics.golden) @kani(gdi_system_pitch_and_family) @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests japan::fontfilew::the_japanese_host_matches_windows) @test(sake::guests japan::outlinetm::the_japanese_host_matches_windows)
 #[must_use]
 pub const fn pitch_and_family(panose: Panose, fixed: bool, code_page: CodePage) -> Option<u8> {
     /// TMPF_FIXED_PITCH (立っていれば可変の幅)。

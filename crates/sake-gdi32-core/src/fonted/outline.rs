@@ -1,6 +1,6 @@
 //! 埋め込みのビットマップを使わない字の、輪郭の左端と右端。
 //!
-//! 欧文の書体 (Verdana・Segoe UI・em が 12 画素の Times New Roman) は命令を実行して測る (Windows 実機 guest/abcwest.golden・guest/timesdraw.golden)。
+//! 欧文の書体 (Verdana・Segoe UI・em が 12 画素の Times New Roman) は命令を実行して測る (Windows 実機 guest/abcwest.golden・guest/timesmetrics.golden)。
 
 use sake_font::bytecode::Ppem;
 use sake_font::cleartype;
@@ -45,7 +45,7 @@ pub(super) fn extent(found: &Sized<'_>, glyph: u16, smooth: Smooth, size: Ppem) 
 ///
 /// # 契約
 /// - 拒む: 命令を実行できなければ `Undrawable`
-/// - 後: 測った字なら輪郭の左端と右端 @test(sake::guests abcwest::the_default_host_matches_windows) @test(sake::guests timesdraw::the_default_host_matches_windows)
+/// - 後: 測った字なら輪郭の左端と右端 @test(sake::guests abcwest::the_default_host_matches_windows) @test(sake::guests timesmetrics::the_default_host_matches_windows)
 fn western(found: &Sized<'_>, glyph: u16, smooth: Smooth) -> Result<Option<Extent>, SystemError> {
     let Some(ppem) = found.size.square().filter(|ppem| !found.bold && matches!(ppem, 8..=24 | 32)) else { return Ok(None) };
     let is = |name: &str| found.face.english.iter().copied().eq(name.encode_utf16());

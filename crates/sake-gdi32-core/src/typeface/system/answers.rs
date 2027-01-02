@@ -88,11 +88,11 @@ pub fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> Result<M
 /// tmExternalLeading: hhea の lineGap から、usWinAscent + usWinDescent が hhea の ascender - descender を超える分を引いた
 /// em の単位の数を大きさ `size` に比べて丸めた画素の数。負なら 0。
 ///
-/// Windows (guest/timesdraw.golden の Times New Roman は lineGap 87・差 0 で 12 画素の em に 1)。
+/// Windows (guest/timesmetrics.golden の Times New Roman は lineGap 87・差 0 で 12 画素の em に 1)。
 ///
 /// # 契約
 /// - 拒む: `upm` が 0 か、32 ビットに収まらなければ `None`
-/// - 後: 上の画素の数 @test(the_external_leading_is_the_rounded_rest_of_the_line_gap) @test(sake::guests timesdraw::the_default_host_matches_windows)
+/// - 後: 上の画素の数 @test(the_external_leading_is_the_rounded_rest_of_the_line_gap) @test(sake::guests timesmetrics::the_default_host_matches_windows)
 #[must_use]
 pub fn external_leading(face: &Face, size: Ppem) -> Option<i32> {
     let [ascender, descender, gap] = face.outline.mac.map(i64::from);
