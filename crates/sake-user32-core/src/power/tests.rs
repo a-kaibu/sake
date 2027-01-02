@@ -60,7 +60,7 @@ proptest! {
         for _ in 0..2 {
             let view = View { registrations: &mut registrations, windows: &windows, guest: guest_of(&mut memory), told: &mut told };
             let answer = register(view, (recipient, Ptr::new(0x100), Number(flags)));
-            prop_assert!(matches!(&answer, Ok(answer) if (answer.value != 0) == (flags == 0) && answer.error == (flags != 0).then_some(WinError::INVALID_PARAMETER)));
+            prop_assert!(matches!(&answer, Ok(answer) if (answer.value != 0) == (flags == 0) && answer.error == Some(if flags == 0 { WinError::SUCCESS } else { WinError::INVALID_PARAMETER })));
             handles.extend(answer.ok().map(|answer| answer.value).filter(|handle| *handle != 0));
         }
         prop_assert!(handles.windows(2).all(|pair| pair.first() != pair.last()));
