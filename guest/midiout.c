@@ -234,8 +234,8 @@ static void posted(const char *label) {
     DWORD found = 0;
     while (PeekMessageA(&msg, NULL, 0x3C0, 0x3CF, 1)) {
         line(label, msg.message);
-        line("  handle", msg.wParam != 0);
-        line("  header", msg.lParam == (LPARAM)&header);
+        line("  handle", msg.wparam != 0);
+        line("  header", msg.lparam == (LPARAM)&header);
         found++;
     }
     line("  posted", found);
