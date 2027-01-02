@@ -68,6 +68,8 @@ pub(crate) enum Call {
     Bring { given: [i32; 4] },
     /// SetActiveWindow。
     Activate,
+    /// 壊す活性の持たれるウィンドウから持ち主へ戻す ([`returning`])。
+    Return,
     /// SetFocus。活性にしてフォーカスを当てた後で、もう一度そのウィンドウ自身からフォーカスを移す。
     Focus,
 }
@@ -149,7 +151,7 @@ pub(crate) fn returning(user: &User, api: &'static str, gone: Hwnd, owner: Hwnd)
     if !usable || !user.window(owner.0).is_some_and(shown_top) {
         return Ok(None);
     }
-    steps(user, api, owner, Call::Activate).map(Some)
+    steps(user, api, owner, Call::Return).map(Some)
 }
 
 /// `root` と、その持たれるウィンドウの全てに、メニューと子が無いか。
@@ -186,11 +188,12 @@ fn steps(user: &User, api: &'static str, hwnd: Hwnd, call: Call) -> Result<Vec<S
     let active = user.desktop.activation.active().ok_or(state("活性のウィンドウが無い"))?;
     let to = match call {
         Call::Order { to, .. } => to,
-        Call::Bring { .. } | Call::Activate | Call::Focus => To::Active,
+        Call::Bring { .. } | Call::Activate | Call::Return | Call::Focus => To::Active,
     };
     let owner = |window: Hwnd| user.windows.get(&window).and_then(|window| crate::family::owner(window.family));
     let desk = Desk { order: user.desktop.stack.front_first(), ime_host: user.desktop.ime_host };
-    let plan: Plan<Hwnd> = fronting::plan(desk, hwnd, to, owner).map_err(|_unmeasured: Unmeasured| unsupported(api, User32Case::OtherZOrder))?;
+    let found = if call == Call::Return { fronting::handed_back(desk, hwnd, owner) } else { fronting::plan(desk, hwnd, to, owner) };
+    let plan: Plan<Hwnd> = found.map_err(|_unmeasured: Unmeasured| unsupported(api, User32Case::OtherZOrder))?;
     let switching = to == To::Active && active != hwnd;
     if to == To::Active && !switching && plan.moved {
         return Err(unsupported(api, User32Case::OtherZOrder));
@@ -198,7 +201,7 @@ fn steps(user: &User, api: &'static str, hwnd: Hwnd, call: Call) -> Result<Vec<S
     // 呼び出しのウィンドウの WM_WINDOWPOSCHANGING は、SWP_NOMOVE・SWP_NOSIZE でも渡した位置と大きさを持つ (guest/qlieform.golden)。
     let given = match call {
         Call::Order { given, .. } | Call::Bring { given } => given,
-        Call::Activate | Call::Focus => [0; 4],
+        Call::Activate | Call::Return | Call::Focus => [0; 4],
     };
     let mut changing = Vec::new();
     for one in &plan.changing {
@@ -218,7 +221,9 @@ fn steps(user: &User, api: &'static str, hwnd: Hwnd, call: Call) -> Result<Vec<S
     for one in &plan.changed {
         let window = user.window(one.window.0).ok_or(state("描き直すウィンドウが無い"))?;
         // 隠れたウィンドウは描き直さないことも知らせる (guest/twotop.golden の destroy.active の a)。
-        let hidden = if window.visible() { 0 } else { SWP_NOREDRAW };
+        // 持ち主へ戻すときの壊す活性のウィンドウは、段を作る時には見えていても、段の中で先に隠す。
+        let leaving = call == Call::Return && one.window == active;
+        let hidden = if window.visible() && !leaving { 0 } else { SWP_NOREDRAW };
         changed.push(placed(&Told { flags: one.flags | hidden, ..*one }));
         // 他の組のウィンドウと重なっていなければ描き直さない (guest/twotop.golden の activate.a、guest/activate.golden の bottom)。
         if !covered(user, &plan.group, one.window) {
@@ -232,7 +237,7 @@ fn steps(user: &User, api: &'static str, hwnd: Hwnd, call: Call) -> Result<Vec<S
     // 活性にする呼び出しと、活性のウィンドウを動かす呼び出しは、最後のエラーを 0 にする。
     let mut steps = if to == To::Active || active == hwnd { vec![Step::Succeed] } else { Vec::new() };
     match (call, switching) {
-        (Call::Activate | Call::Focus, true) => {
+        (Call::Activate | Call::Return | Call::Focus, true) => {
             steps.extend(yield_steps(active, hwnd));
             steps.extend(changing);
             steps.extend(arranged);
@@ -260,7 +265,7 @@ fn steps(user: &User, api: &'static str, hwnd: Hwnd, call: Call) -> Result<Vec<S
             steps.extend(drawn);
             steps.extend(changed);
         }
-        (Call::Order { .. } | Call::Bring { .. } | Call::Activate | Call::Focus, _) => {
+        (Call::Order { .. } | Call::Bring { .. } | Call::Activate | Call::Return | Call::Focus, _) => {
             steps.extend(changing);
             steps.extend(arranged);
             steps.extend(drawn);

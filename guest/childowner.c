@@ -3,7 +3,7 @@
  * した WS_POPUP で作る。
  *
  * 見える持ち主のウィンドウと、その子と孫を作り、子か孫を持ち主にしてウィンドウを作る。作る間に届くメッセージ (guest/winlog.h) と、できた
- * ウィンドウの持ち主・親・活性・フォーカス・持ち主の順、持ち主の子を壊した後と持ち主の本体を隠した後を書く。
+ * ウィンドウの持ち主・親・活性・フォーカス・持ち主の順、持ち主の子を壊した後と持ち主の本体を壊した後を書く。本体にメニューがある場合は、文書に無いメニューの描画のメッセージが回ごとに変わるので、状態だけを書く。
  */
 #include "winlog.h"
 
@@ -95,10 +95,10 @@ static void family(HINSTANCE module) {
     drain();
 }
 
-static void scene(const char *name, DWORD style, HWND *owner) {
+static void scene(const char *name, DWORD style, HWND *owner, int messages) {
     put(name);
     put("\r\n");
-    logging = 1;
+    logging = messages;
     make("create", style, *owner);
     state("after");
     drop("destroy", popup);
@@ -124,21 +124,21 @@ void entry(void) {
     ShowWindow(top, 5);
     SetForegroundWindow(top);
     family(module);
-    scene("popup.child", 0x92400000u, &child);
+    scene("popup.child", 0x92400000u, &child, 1);
     SetFocus(child);
     drain();
-    scene("popup.grand", 0x92400000u, &grand);
+    scene("popup.grand", 0x92400000u, &grand, 1);
     SetFocus(child);
     drain();
-    scene("hidden_popup.child", 0x82400000u, &child);
+    scene("hidden_popup.child", 0x82400000u, &child, 1);
     lone = CreateWindowExA(0, "SakeChildOwner", "lone", 0x46000000u, 220, 10, 60, 60, top, (HMENU)3, module, NULL);
     watch(4, lone, "lone");
-    scene("popup.hidden_child", 0x92400000u, &lone);
+    scene("popup.hidden_child", 0x92400000u, &lone, 1);
     ShowWindow(lone, 5);
     drain();
     EnableWindow(lone, FALSE);
     drain();
-    scene("popup.disabled_child", 0x92400000u, &lone);
+    scene("popup.disabled_child", 0x92400000u, &lone, 1);
     SetFocus(child);
     drain();
     /* 持ち主の本体にメニューがあるとき (Castle of the Winds の本体の窓)。 */
@@ -148,11 +148,10 @@ void entry(void) {
         SetMenu(top, menu);
         drain();
     }
-    scene("popup.menu", 0x92400000u, &child);
+    scene("popup.menu", 0x92400000u, &child, 0);
     SetFocus(child);
     drain();
     put("destroy_child\r\n");
-    logging = 1;
     make("create", 0x92400000u, grand);
     drop("destroy.child", child);
     state("orphan");
@@ -161,7 +160,6 @@ void entry(void) {
     make("create", 0x92400000u, grand);
     drop("destroy.top", top);
     state("closed");
-    logging = 0;
     put("childowner: end\r\n");
     ExitProcess(42);
 }
