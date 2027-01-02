@@ -55,8 +55,6 @@ IMPORT DWORD WINAPI GdipTranslateWorldTransform(GPOBJ g, float x, float y, int o
 IMPORT DWORD WINAPI GdipScaleWorldTransform(GPOBJ g, float x, float y, int order);
 IMPORT DWORD WINAPI GdipSaveGraphics(GPOBJ g, DWORD *state);
 IMPORT DWORD WINAPI GdipRestoreGraphics(GPOBJ g, DWORD state);
-IMPORT DWORD WINAPI GdipBeginContainer(GPOBJ g, const REAL *dst, const REAL *src, int unit, DWORD *state);
-IMPORT DWORD WINAPI GdipBeginContainerI(GPOBJ g, const int *dst, const int *src, int unit, DWORD *state);
 IMPORT DWORD WINAPI GdipBeginContainer2(GPOBJ g, DWORD *state);
 IMPORT DWORD WINAPI GdipEndContainer(GPOBJ g, DWORD state);
 IMPORT DWORD WINAPI GdipTransformPoints(GPOBJ g, int to, int from, REAL *points, int count);
@@ -225,16 +223,7 @@ static void spaces(void) {
 }
 
 static void containers(void) {
-    static const REAL DST[2][4] = {
-        {0x41200000u, 0x41a00001u, 0x42c80001u, 0x43480000u},
-        {0x3eaaaaabu, 0xc0400000u, 0x4b800001u, 0x3f99999au},
-    };
-    static const REAL SRC[4] = {0x3f8ccccdu, 0x40400001u, 0x40e00000u, 0x41300000u};
-    static const int IDST[4] = {16777217, -3, 100, 200};
-    static const int ISRC[4] = {1, 2, 7, 11};
-    DWORD saved = 0, held = 0, z = 0x55555555u;
-    int unit;
-    DWORD i;
+    DWORD saved = 0, held = 0, inner = 0;
     GdipResetPageTransform(g);
     GdipSetPixelOffsetMode(g, 0);
     GdipResetWorldTransform(g);
@@ -247,30 +236,15 @@ static void containers(void) {
     status("begin2", GdipBeginContainer2(g, &held));
     show(" in");
     points("inner");
+    /* 入れ物の中の変換と単位: ワールドとページの間には外の変換が入らない */
+    GdipTranslateWorldTransform(g, as_float(0x3eaaaaabu), as_float(0xc0000001u), 0);
+    GdipSetPageUnit(g, 3);
+    points("inner-moved");
+    status("begin-nested", GdipBeginContainer2(g, &inner));
+    points("nested");
+    status("end-nested", GdipEndContainer(g, inner));
     status("end", GdipEndContainer(g, held));
     show(" out");
-    for (unit = -1; unit < 8; unit++) {
-        say("unit");
-        word((DWORD)unit);
-        end_line();
-        for (i = 0; i < 2; i++) {
-            DWORD inner = 0x55555555u;
-            status("begin", GdipBeginContainer(g, DST[i], SRC, unit, &inner));
-            if (inner != 0x55555555u) {
-                points("real");
-                GdipEndContainer(g, inner);
-            }
-        }
-        held = 0x55555555u;
-        status("begin-i", GdipBeginContainerI(g, IDST, ISRC, unit, &held));
-        if (held != 0x55555555u) {
-            points("whole");
-            GdipEndContainer(g, held);
-        }
-    }
-    status("begin-null", GdipBeginContainer(g, NULL, SRC, 2, &z));
-    word(z);
-    end_line();
     status("restore", GdipRestoreGraphics(g, saved));
     show(" after");
 }

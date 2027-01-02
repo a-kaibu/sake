@@ -265,7 +265,7 @@ proptest::proptest! {
         let power = |exponent: u32| whole(1_i32 << exponent);
         let (dst, src) = ([whole(at.0), whole(at.1), power(size.0), power(size.1)], [whole(at.2), whole(at.3), power(size.2), power(size.3)]);
         let dots = power(shift);
-        let made = Matrix::<Real>::mapping(dst, src, dots).unwrap();
+        let made = Matrix::mapping(dst, src, dots).unwrap();
         for (across, down) in [(Real::ZERO, Real::ZERO), (Real::ONE, Real::ONE)] {
             let from = Point { x: (src[0] + across * src[2]) * dots, y: (src[1] + down * src[3]) * dots };
             let to = made.point(from);

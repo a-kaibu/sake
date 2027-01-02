@@ -51,7 +51,7 @@ impl Graphics {
     /// 空間 `from` の点を空間 `to` へ移す行列。ワールドがかかわれば、ワールドから相手の空間への行列かその逆。逆が無ければ `None`。
     ///
     /// # 契約
-    /// - 後: 同じ空間なら恒等。画素の中心のずれは装置の画素との間のワールドの変換にだけ入る (guest/gdiptp.golden) @proptest(sake_gdiplus_rules::graphics::tests::points_moved_between_spaces)
+    /// - 後: 同じ空間なら恒等。ワールドとページの間は、入れ物の外の変換を含まないワールド変換 (guest/gdipgrd.golden)。画素の中心のずれは装置の画素との間のワールドの変換にだけ入る (guest/gdiptp.golden) @proptest(sake_gdiplus_rules::graphics::tests::points_moved_between_spaces)
     #[must_use]
     pub fn space_transform(&self, from: Space, to: Space, arithmetic: Arithmetic) -> Option<Matrix> {
         match arithmetic {
@@ -76,9 +76,9 @@ impl Graphics {
         let device = |matrix: Matrix<N>| matrix.scaled(dots, dots, Order::Append);
         let found = match spaces {
             (Space::World, Space::World) | (Space::Page, Space::Page) | (Space::Device, Space::Device) => Some(identity),
-            (Space::World, Space::Page) => Some(placing),
+            (Space::World, Space::Page) => Some(self.world.computed_in()),
             (Space::World, Space::Device) => Some(device(drawing())),
-            (Space::Page, Space::World) => placing.inverted(),
+            (Space::Page, Space::World) => self.world.computed_in::<N>().inverted(),
             (Space::Device, Space::World) => device(drawing()).inverted(),
             (Space::Page, Space::Device) => Some(device(identity)),
             (Space::Device, Space::Page) => {
