@@ -6,7 +6,7 @@ use sake_winapi::args::Handle;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Halt;
 
-use super::{Spent, TICK, get_process_times, get_system_times, get_thread_times};
+use super::{Spent, TICK, get_process_times, get_system_time_adjustment, get_system_times, get_thread_times, query_process_cycle_time, query_thread_cycle_time};
 use crate::handles::Object;
 use crate::testing::Bytes;
 use crate::thread::access::{CURRENT_PROCESS, CURRENT_THREAD};
@@ -78,5 +78,30 @@ proptest! {
         let kernel = long(&mut state, OUT).unwrap();
         let user = long(&mut state, OUT.saturating_add(8)).unwrap();
         prop_assert!(kernel.is_multiple_of(TICK) && user.is_multiple_of(TICK));
+    }
+}
+
+proptest! {
+    /// サイクル数はスレッドとプロセスの使ったナノ秒そのもの。
+    #[test]
+    fn cycles_are_the_spent_nanoseconds(spent in any::<u64>(), thread in any::<bool>()) {
+        let mut state = State { memory: Bytes::default(), life: Lifespan { created: 0, exited: 0, spent } };
+        let answer = if thread {
+            query_thread_cycle_time(&mut state, (CURRENT_THREAD, Va::new(OUT)))
+        } else {
+            query_process_cycle_time(&mut state, (CURRENT_PROCESS, Va::new(OUT)))
+        };
+        prop_assert_eq!(answer.map(|answer| answer.value).ok(), Some(1));
+        prop_assert_eq!(long(&mut state, OUT), Some(spent));
+    }
+
+    /// 調整は間隔と同じで、止めていない。
+    #[test]
+    fn the_clock_is_not_adjusted(spent in any::<u64>()) {
+        let mut state = State { memory: Bytes::default(), life: Lifespan { created: 0, exited: 0, spent } };
+        let [first, second, third] = [0_u32, 4, 8].map(|at| Va::new(OUT.saturating_add(at)));
+        prop_assert_eq!(get_system_time_adjustment(&mut state, (first, second, third)).map(|answer| answer.value).ok(), Some(1));
+        prop_assert_eq!(long(&mut state, OUT), Some(TICK | (TICK << 32)));
+        prop_assert_eq!(state.guest().read::<4>(third).ok().map(u32::from_le_bytes), Some(0));
     }
 }

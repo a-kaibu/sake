@@ -164,6 +164,8 @@ GetConsoleCP@0
 GetConsoleMode@8
 GetConsoleOutputCP@0
 GetConsoleScreenBufferInfo@8
+GetConsoleTitleA@8
+GetConsoleTitleW@8
 GetCurrencyFormatA@24
 GetCurrencyFormatEx@24
 GetCurrencyFormatW@24
@@ -283,6 +285,7 @@ GetSystemInfo@4
 GetSystemPowerStatus@4
 GetSystemPreferredUILanguages@16
 GetSystemTime@4
+GetSystemTimeAdjustment@12
 GetSystemTimeAsFileTime@4
 GetSystemTimePreciseAsFileTime@4
 GetSystemTimes@12
@@ -338,6 +341,10 @@ IsValidLocaleName@4
 ProcessIdToSessionId@8
 QueryFullProcessImageNameA@16
 QueryFullProcessImageNameW@16
+QueryProcessCycleTime@8
+QueryThreadCycleTime@8
+SetConsoleTitleA@4
+SetConsoleTitleW@4
 SetProcessDEPPolicy@4
 SetProcessWorkingSetSize@12
 SetThreadPreferredUILanguages@12

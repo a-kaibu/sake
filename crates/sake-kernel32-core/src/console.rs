@@ -1,9 +1,10 @@
-//! コンソールの状態: 制御の知らせの関数の並びと、入力と出力のコードページ。
+//! コンソールの状態: 制御の知らせの関数の並びと、入力と出力のコードページと題名。
 
 #[cfg(kani)]
 mod proofs;
 pub mod calls;
 pub mod control;
+pub mod title;
 
 use sake_save::Save;
 
@@ -28,7 +29,16 @@ struct ConsoleId(usize);
 
 /// 全てのプロセスの使うコンソール (作った順)。
 #[derive(Debug, Default, Save)]
-pub struct Consoles(Vec<ConsolePages>);
+pub struct Consoles(Vec<Screen>);
+
+/// 一つのコンソール。
+#[derive(Debug, Save)]
+pub struct Screen {
+    /// コードページ。
+    pages: ConsolePages,
+    /// 題名。作ったプロセスの実行ファイルのパスか、最後に置いた文字列。
+    title: Option<Vec<u16>>,
+}
 
 /// 一つのコンソールのコードページ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -104,7 +114,7 @@ impl Console {
         self.attached = match (subsystem, self.attached) {
             (CONSOLE_SUBSYSTEM, Some(shared)) => Some(shared),
             (CONSOLE_SUBSYSTEM, None) => {
-                consoles.0.push(ConsolePages::new(oem));
+                consoles.0.push(Screen { pages: ConsolePages::new(oem), title: None });
                 consoles.0.len().checked_sub(1).map(ConsoleId)
             }
             (_, _) => None,
@@ -142,8 +152,26 @@ impl Console {
     /// # 契約
     /// - 後: コンソールを持たなければ `None`、他は [`Console::begin`] で開いたか継いだコンソールの組 @test(children_share_their_parents_pages)
     pub fn pages<'c>(&self, consoles: &'c mut Consoles) -> Option<&'c mut ConsolePages> {
+        Some(&mut self.screen(consoles)?.pages)
+    }
+
+    /// `consoles` の中の、このプロセスのコンソール。
+    ///
+    /// # 契約
+    /// - 後: コンソールを持たなければ `None` @test(titles_are_kept_by_the_console)
+    pub fn screen<'c>(&self, consoles: &'c mut Consoles) -> Option<&'c mut Screen> {
         let ConsoleId(at) = self.attached?;
         consoles.0.get_mut(at)
+    }
+
+    /// 作ったばかりのコンソールに、実行ファイルのパス `path` の題名を付ける。
+    ///
+    /// # 契約
+    /// - 後: 題名の無いコンソールだけが `path` になる (受け継いだコンソールの題名は変わらない) @test(titles_are_kept_by_the_console) @test(sake::guests contitle::the_default_host_matches_windows)
+    pub fn name_fresh(&self, consoles: &mut Consoles, path: &str) {
+        if let Some(screen) = self.screen(consoles) {
+            screen.title.get_or_insert_with(|| path.encode_utf16().collect());
+        }
     }
 }
 

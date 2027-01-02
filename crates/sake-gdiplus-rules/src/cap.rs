@@ -4,6 +4,7 @@
 
 #[cfg(kani)]
 mod proofs;
+pub mod head;
 #[cfg(test)]
 mod tests;
 

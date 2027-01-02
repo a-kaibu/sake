@@ -12,6 +12,7 @@ mod tests;
 use kome::Instant;
 use sake_core::end::Broken;
 use sake_winapi::args::Handle;
+use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
@@ -89,6 +90,44 @@ fn write_life(mut guest: Guest<'_>, [created, exited, kernel, user]: [Va; 4], li
     Ok(Answer::new(TRUE))
 }
 
+/// ハンドル `process` で呼んだプロセスの時刻と時間を読めるか。
+///
+/// # 契約
+/// - 拒む: 子のプロセスのハンドルは扱わない使い方
+/// - 後: 読めれば時刻と時間、使えないハンドルはそのエラー @test(times_are_written_in_whole_ticks)
+fn asked_process(state: &dyn Spent, process: Handle) -> Result<Result<Lifespan, WinError>, Halt> {
+    let held = own_access(process, state.object(process)).map_err(|case| Halt::Refused(case.into()))?;
+    Ok(held.and_then(|held| granted(held, PROCESS_QUERY_ANY)).map(|()| state.process_life()))
+}
+
+/// ハンドル `thread` の指すスレッドの時刻と時間を読めるか。
+///
+/// # 契約
+/// - 拒む: 子のプロセスのスレッドのハンドルは扱わない使い方。スレッドの記録が無ければ内部の障害
+/// - 後: 読めれば時刻と時間、使えないハンドルはそのエラー @test(times_are_written_in_whole_ticks)
+fn asked_thread(state: &dyn Spent, thread: Handle) -> Result<Result<Lifespan, WinError>, Halt> {
+    let asking = Asking { caller: state.caller()?, right: QUERY_ANY };
+    match thread_id(thread, state.object(thread), asking).map_err(|case| Halt::Refused(case.into()))? {
+        Ok(id) => Ok(Ok(state.thread_life(id).ok_or(Halt::Broken(Broken::State("時間を読むスレッドの記録が無い")))?)),
+        Err(error) => Ok(Err(error)),
+    }
+}
+
+/// スレッドかプロセスのサイクル数を書く返事。サイクル数は、時間の刻み (1 GHz) で数えた使った CPU の時間。
+///
+/// # 契約
+/// - 拒む: 書けない出力先はアクセス違反
+/// - 後: 読めた時間のナノ秒を 64 ビットで書いて TRUE。使えないハンドルはそのエラーで FALSE (書かない) @test(cycles_are_the_spent_nanoseconds)
+fn write_cycles(state: &mut dyn Spent, life: Result<Lifespan, WinError>, cycles: Va) -> Result<Answer, Halt> {
+    match life {
+        Ok(life) => {
+            state.guest().write(cycles, &life.spent.to_le_bytes())?;
+            Ok(Answer::new(TRUE))
+        }
+        Err(error) => Ok(Answer::fail(error, FALSE)),
+    }
+}
+
 /// `GetProcessTimes(プロセス, 始まり, 終わり, 核, 利用者)`。
 ///
 /// # 契約
@@ -98,12 +137,10 @@ fn write_life(mut guest: Guest<'_>, [created, exited, kernel, user]: [Va; 4], li
 /// # Errors
 /// 上の拒むもの。
 pub fn get_process_times(state: &mut dyn Spent, (process, created, exited, kernel, user): (Handle, Va, Va, Va, Va)) -> Result<Answer, Halt> {
-    let held = own_access(process, state.object(process)).map_err(|case| Halt::Refused(case.into()))?;
-    if let Err(error) = held.and_then(|held| granted(held, PROCESS_QUERY_ANY)) {
-        return Ok(Answer::fail(error, FALSE));
+    match asked_process(state, process)? {
+        Ok(life) => write_life(state.guest(), [created, exited, kernel, user], life),
+        Err(error) => Ok(Answer::fail(error, FALSE)),
     }
-    let life = state.process_life();
-    write_life(state.guest(), [created, exited, kernel, user], life)
 }
 
 /// `GetThreadTimes(スレッド, 始まり, 終わり, 核, 利用者)`。
@@ -115,13 +152,53 @@ pub fn get_process_times(state: &mut dyn Spent, (process, created, exited, kerne
 /// # Errors
 /// 上の拒むもの。
 pub fn get_thread_times(state: &mut dyn Spent, (thread, created, exited, kernel, user): (Handle, Va, Va, Va, Va)) -> Result<Answer, Halt> {
-    let asking = Asking { caller: state.caller()?, right: QUERY_ANY };
-    let id = match thread_id(thread, state.object(thread), asking).map_err(|case| Halt::Refused(case.into()))? {
-        Ok(id) => id,
-        Err(error) => return Ok(Answer::fail(error, FALSE)),
-    };
-    let life = state.thread_life(id).ok_or(Halt::Broken(Broken::State("時間を読むスレッドの記録が無い")))?;
-    write_life(state.guest(), [created, exited, kernel, user], life)
+    match asked_thread(state, thread)? {
+        Ok(life) => write_life(state.guest(), [created, exited, kernel, user], life),
+        Err(error) => Ok(Answer::fail(error, FALSE)),
+    }
+}
+
+/// `QueryThreadCycleTime(スレッド, サイクル数)`。サイクル数は、時間の刻み (1 GHz) で数えた使った CPU の時間。
+///
+/// # 契約
+/// - 拒む: [`get_thread_times`] の拒むもの
+/// - 後: 使った時間のナノ秒を 64 ビットで書いて TRUE。使えないハンドルはそのエラーで FALSE (書かない) @test(cycles_are_the_spent_nanoseconds) @test(sake::guests contitle::the_default_host_matches_windows)
+///
+/// # Errors
+/// 上の拒むもの。
+pub fn query_thread_cycle_time(state: &mut dyn Spent, (thread, cycles): (Handle, Va)) -> Result<Answer, Halt> {
+    let life = asked_thread(state, thread)?;
+    write_cycles(state, life, cycles)
+}
+
+/// `QueryProcessCycleTime(プロセス, サイクル数)`。
+///
+/// # 契約
+/// - 拒む: [`get_process_times`] の拒むもの
+/// - 後: 使った時間のナノ秒を 64 ビットで書いて TRUE。使えないハンドルはそのエラーで FALSE (書かない) @test(cycles_are_the_spent_nanoseconds) @test(sake::guests contitle::the_default_host_matches_windows)
+///
+/// # Errors
+/// 上の拒むもの。
+pub fn query_process_cycle_time(state: &mut dyn Spent, (process, cycles): (Handle, Va)) -> Result<Answer, Halt> {
+    let life = asked_process(state, process)?;
+    write_cycles(state, life, cycles)
+}
+
+/// `GetSystemTimeAdjustment(調整, 間隔, 止めたか)`。
+///
+/// # 契約
+/// - 拒む: 書けない出力先はアクセス違反
+/// - 後: 調整と間隔に [`TICK`]、止めたかに FALSE を書いて TRUE。時刻の進み方は調整していないので、調整は間隔と同じ @test(the_clock_is_not_adjusted) @test(sake::guests contitle::the_default_host_matches_windows)
+///
+/// # Errors
+/// 上の拒むもの。
+pub fn get_system_time_adjustment(state: &mut dyn Spent, (adjustment, increment, disabled): (Va, Va, Va)) -> Result<Answer, Halt> {
+    let mut guest = state.guest();
+    let tick = u32::try_from(TICK).map_err(|_| Halt::Broken(Broken::State("割り込みの間隔が 32 ビットを超える")))?;
+    for (at, value) in [(adjustment, tick), (increment, tick), (disabled, FALSE)] {
+        guest.write(at, &value.to_le_bytes())?;
+    }
+    Ok(Answer::new(TRUE))
 }
 
 /// `GetSystemTimes(空き, 核, 利用者)`。

@@ -29,14 +29,15 @@ impl<S: Store> Files<S> {
     pub fn open_unnamed(&mut self, path: Path<'_>, how: Open, Tmpfile { mode, adoptable }: Tmpfile) -> Answer<i32> {
         self.table.lowest(0)?;
         let found = self.find(path, if how.link == LastLink::Follow { End::Follow } else { End::Keep })?;
-        let directory = found.node.ok_or(Refusal::NoEntry)?;
+        let spot = found.node.ok_or(Refusal::NoEntry)?;
+        let directory = spot.node;
         let fd = self.table.lowest(0)?;
         let mode = mode & (RIGHTS | SET_USER | SET_GROUP | STICKY) & !self.own.mask;
         let id = self.tree.create_unnamed(&self.rules, self.own, directory, (mode, adoptable))?;
         self.store.create(id.content()).map_err(stored)?;
         self.tree.hold(id);
         let description = self.table.open(fd, Target::Node(id), Opened { access: how.access, status: how.status, written: false, kept: how.kept }, how.close_on_exec)?;
-        self.tree.opened(description, Program { node: id, parent: directory, name: Name::unnamed(id.get()), gone: true });
+        self.tree.opened(description, Program { node: spot.at(id), parent: spot, name: Name::unnamed(id.get()), gone: true });
         Ok(fd)
     }
 }

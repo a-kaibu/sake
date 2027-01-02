@@ -25,13 +25,17 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::{Invoke, Returned};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
-use super::{Init, Installed, Uninit, initialize, uninitialize};
+use super::{Init, Installed, Props, Uninit, initialize, uninitialize};
 use crate::cases::Comctl32Case;
 
+mod delegate;
+mod prop;
 mod scroll;
 #[cfg(test)]
 mod tests;
 
+pub use delegate::{Call, Delegated, EnableScrollBar, GetScrollInfo, GetScrollRange, ScrollCall, SetScrollPos, SetScrollRange, ShowScrollBar};
+pub use prop::{GetScrollProp, Reading};
 pub use scroll::{GetScrollPos, Positioning, Propping, SetScrollInfo, SetScrollProp};
 
 /// Win32 の TRUE。
@@ -51,6 +55,8 @@ pub struct Flat {
     pub adjusted: bool,
     /// `UninitializeFlatSB` で解いていないか (アプリの手続きの下に残る間は偽)。
     pub active: bool,
+    /// `FlatSB_SetScrollProp` で置いた性質。
+    pub props: Props,
 }
 
 /// 平らなスクロールバーの関数の借りるもの。
@@ -96,6 +102,8 @@ pub enum Request {
     SetScrollInfo(ScrollInfo),
     /// この関数の答えを user32 の `GetScrollPos` にする。
     ScrollPos((Hwnd, ScrollBar)),
+    /// この関数の答えを user32 の関数にする。
+    Scroll(ScrollCall),
     /// ゲストの手続きを呼ぶ。答えは [`Told::Returned`]。
     Call(Invoke),
 }
@@ -183,7 +191,7 @@ impl Operation for InitializeFlatSb {
             }
             (Initializing::Replaced(hwnd), Told::Old(old)) => {
                 if let Some(old) = old {
-                    state.windows.insert(hwnd, Flat { old, adjusted: false, active: true });
+                    state.windows.insert(hwnd, Flat { old, adjusted: false, active: true, props: Props::INITIAL });
                 }
                 Ok(Step::Done(Answer::new(TRUE)))
             }

@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::end::state;
-use sake_files::{Endpoint, Family, Refusal, RouteKind, SocketKind, SocketName, Status};
+use sake_files::{Endpoint, Family, Group, Joining, Refusal, RouteKind, SocketKind, SocketName, Status};
 use sake_linux_core::errno::Errno;
 use sake_linux_core::netlink;
 use sake_linux_core::socket::{self, Asked, Kind, Name, Peer, Setting};
@@ -186,6 +186,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Setting::Listening => u32::from(facts.listening),
             Setting::Reuse => u32::from(facts.reuse),
             Setting::KeepAlive => u32::from(facts.keepalive),
+            Setting::ReusePort => u32::from(facts.group != Group::Alone),
             Setting::Reports => u32::from(facts.reports),
             Setting::Tcp(option) => self.tcp_setting(fd, option)?,
         };
@@ -241,6 +242,17 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 }
                 let asked = self.address(value, 4)? != [0; 4];
                 done(self.disk.files.set_keepalive(fd, asked))
+            }
+            Some(Setting::ReusePort) => {
+                if length.cast_signed() < 4 {
+                    return Err(Errno::Invalid.into());
+                }
+                let asked = self.address(value, 4)? != [0; 4];
+                // (組を持てるのは AF_INET だけ。他は、抜ける頼みだけを受ける)
+                if asked && facts.family != Family::Internet {
+                    return Err(Errno::NotSupported.into());
+                }
+                done(self.disk.files.set_port_group(fd, if asked { Joining::Join } else { Joining::Leave }))
             }
             Some(Setting::Reports) => {
                 if length.cast_signed() < 0 {

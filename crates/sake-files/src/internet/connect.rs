@@ -79,7 +79,9 @@ impl<S: Store> Files<S> {
             return Err(if nonblocking { Refusal::InProgress } else { Refusal::WouldBlock }.into());
         }
         self.internet_settle(id)?;
-        let attempt = match self.table.ports().listener(Transport::Stream, to) {
+        let from = self.table.ports().endpoint(id);
+        let listener = self.table.ports().listener(Transport::Stream, to).map(|first| self.table.ports().spread(first, from, |_| true));
+        let attempt = match listener {
             None => Attempt::Failed { why: Unreached::Refused, told: false },
             Some(server) if self.table.internet_queue(id, server, to)? => Attempt::Connected,
             Some(server) => Attempt::Waiting { server, to },

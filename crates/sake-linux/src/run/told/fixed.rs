@@ -3,7 +3,7 @@
 use sake_files::store::Store;
 use sake_files::{Fixed, InternetRow, Transport};
 use sake_linux_core::userns::Global;
-use sake_linux_core::{inotify, limits, net, netlink, system, volume};
+use sake_linux_core::{capability, inotify, limits, net, netlink, system, volume};
 
 use super::ipclimits;
 use crate::calls;
@@ -37,6 +37,7 @@ pub(super) fn fixed<S: Store>(which: Fixed, disk: &Disk<S>, thread: u32, reader:
         Fixed::Build => system::setting(calls::BUILD),
         // (CPU が 32 個までのカーネルの、番号の上限の初めの値)
         Fixed::MostProcesses => b"32768\n".to_vec(),
+        Fixed::LastCapability => format!("{}\n", capability::LAST).into_bytes(),
         Fixed::ControlGroups => b"0::/\n".to_vec(),
         Fixed::GroupLimit => format!("{}\n", limits::SUPPLEMENTARY_GROUPS_MAX).into_bytes(),
         Fixed::MostEvents => format!("{}\n", inotify::MOST_EVENTS).into_bytes(),
