@@ -215,7 +215,7 @@ impl Cell {
     /// - 後: 元 `base` そのまま @test(sake::guests d3dcompile::the_default_host_matches_windows)
     #[flux_rs::spec(fn(Base) -> Self)]
     pub(super) const fn new(base: Base) -> Self {
-        Self { base, negative: false, absolute: false }
+        Self { base, negative: false, absolute: false, late: false }
     }
 
     /// 書かれた値。
