@@ -9,6 +9,7 @@ use sake_kernel32_core::ledger::naming::system32_file;
 use sake_kernel32_core::ledger::routes::{measured_flags, route_of};
 use sake_text::Wide;
 use sake_winapi::args::{ExitNumber, Flags, Handle, Hinstance};
+use sake_winapi::error::WinError;
 use sake_winapi::encoding::Encoding;
 use sake_winapi::guest::{Short, Va};
 use sake_winapi::portable::PortableArgs;
@@ -16,9 +17,10 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 use sake_winfiles::path::reading::read_path;
 use sake_winfiles::whole::Writers;
 
-use super::{Errand, Loading, Next, Reply, Turn, datafile, done, fetch, proceed, refused, tables, tell};
+use super::{Errand, Loading, Next, Reply, Turn, datafile, done, fetch::{self, Search}, proceed, refused, tables, tell};
 use crate::known::known;
 use crate::spelling::{inside, shown, split_file};
+use sake_kernel32_core::library_search::{Asked, From, asked};
 
 /// LOAD_LIBRARY_AS_DATAFILE
 const LOAD_LIBRARY_AS_DATAFILE: u32 = 0x2;
@@ -72,7 +74,7 @@ impl Request for LoadLibraryA {
     type Args = (Va,);
 
     fn request(loads: &mut dyn Loading, (name,): (Va,)) -> Turn {
-        load(loads, (name, Encoding::Ansi), false)
+        load(loads, (name, Encoding::Ansi), From::Standard)
     }
 }
 
@@ -84,7 +86,7 @@ impl Request for LoadLibraryW {
     type Args = (Va,);
 
     fn request(loads: &mut dyn Loading, (name,): (Va,)) -> Turn {
-        load(loads, (name, Encoding::Wide), false)
+        load(loads, (name, Encoding::Wide), From::Standard)
     }
 }
 
@@ -100,13 +102,16 @@ impl Request for LoadLibraryExA {
             return Err(refused(Kernel32Case::NonzeroReservedArg));
         }
         match flags.0 {
-            0 => load(loads, (name, Encoding::Ansi), false),
-            LOAD_WITH_ALTERED_SEARCH_PATH => load(loads, (name, Encoding::Ansi), true),
+            0 => load(loads, (name, Encoding::Ansi), From::Standard),
+            LOAD_WITH_ALTERED_SEARCH_PATH => load(loads, (name, Encoding::Ansi), From::Altered),
             LOAD_LIBRARY_AS_DATAFILE => {
                 let text = read_text(loads, name, Encoding::Ansi)?;
                 datafile::open(loads, &text, (name, Encoding::Ansi), Writers::Allowed)
             }
-            _ => Err(refused(Kernel32Case::OtherLoadFlags)),
+            other => {
+                let text = read_text(loads, name, Encoding::Ansi)?;
+                searched(loads, &text, (name, Encoding::Ansi), other)
+            }
         }
     }
 }
@@ -125,15 +130,15 @@ impl Request for LoadLibraryExW {
         let text = read_text(loads, name, Encoding::Wide)?;
         if text.contains(['\\', '/']) {
             return match flags.0 {
-                0 => load(loads, (name, Encoding::Wide), false),
-                LOAD_WITH_ALTERED_SEARCH_PATH => load(loads, (name, Encoding::Wide), true),
+                0 => load(loads, (name, Encoding::Wide), From::Standard),
+                LOAD_WITH_ALTERED_SEARCH_PATH => load(loads, (name, Encoding::Wide), From::Altered),
                 LOAD_LIBRARY_AS_DATAFILE => datafile::open(loads, &text, (name, Encoding::Wide), Writers::Allowed),
                 LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE => datafile::open(loads, &text, (name, Encoding::Wide), Writers::Refused),
-                _ => Err(refused(Kernel32Case::NameWithPath)),
+                other => searched(loads, &text, (name, Encoding::Wide), other),
             };
         }
         if !measured_flags(flags.0) {
-            return Err(refused(Kernel32Case::OtherLoadFlags));
+            return searched(loads, &text, (name, Encoding::Wide), flags.0);
         }
         let wanted = owned(&text);
         let stem = module_stem(&wanted);
@@ -203,11 +208,22 @@ pub(crate) fn read_text(loads: &mut dyn Loading, name: Va, chars: Encoding) -> R
     plain(&bytes).map(str::to_owned)
 }
 
-/// 名前 `name` の DLL を読み込む。`altered` は LOAD_WITH_ALTERED_SEARCH_PATH。
-fn load(loads: &mut dyn Loading, (name, chars): (Va, Encoding), altered: bool) -> Turn {
+/// 名前 `text` を LOAD_LIBRARY_SEARCH_* の旗で読み込む。[`asked`] の受け付けない組は ERROR_INVALID_PARAMETER。他の旗と、
+/// [`asked`] の受け付けるパスの無い名前とシステムのディレクトリの中の名前は扱わない。
+fn searched(loads: &mut dyn Loading, text: &str, (name, chars): (Va, Encoding), flags: u32) -> Turn {
+    let path = text.contains(['\\', '/']) && system32_file(text).is_none();
+    match asked(flags, text) {
+        Some(Asked::Invalid) => done(Answer::fail(WinError::INVALID_PARAMETER, 0)),
+        Some(Asked::From(from)) if path => load(loads, (name, chars), from),
+        Some(Asked::From(_)) | None => Err(refused(Kernel32Case::OtherLoadFlags)),
+    }
+}
+
+/// 名前 `name` の DLL を読み込む。`from` は依存の DLL を探す所。
+fn load(loads: &mut dyn Loading, (name, chars): (Va, Encoding), from: From) -> Turn {
     let text = read_text(loads, name, chars)?;
     if text.contains(['\\', '/']) {
-        let Some(file) = system32_file(&text) else { return at_path(loads, (name, chars), altered) };
+        let Some(file) = system32_file(&text) else { return at_path(loads, (name, chars), from) };
         let wanted = owned(file);
         return tables::full_name(loads, (module_stem(&wanted), &wanted), &text);
     }
@@ -240,7 +256,7 @@ fn guest_module(loads: &dyn Loading, wanted: &str) -> Result<Option<Step<Errand,
 }
 
 /// パスを含む名前 `name` のゲストの DLL を読み込む。同じファイルを読み込んであれば数を一つ増やす。
-fn at_path(loads: &mut dyn Loading, (name, chars): (Va, Encoding), altered: bool) -> Turn {
+fn at_path(loads: &mut dyn Loading, (name, chars): (Va, Encoding), from: From) -> Turn {
     let path = match read_path(loads, name, chars)? {
         Ok((path, _)) => path,
         Err(error) => return done(Answer::fail(error, 0)),
@@ -252,7 +268,14 @@ fn at_path(loads: &mut dyn Loading, (name, chars): (Va, Encoding), altered: bool
     let next = match loads.placed(&wanted) {
         Some(loaded) if !loaded.path.eq_ignore_ascii_case(&full) => return Err(refused(Kernel32Case::SameNameOtherFile)),
         Some(_) => Next::Again(wanted),
-        None => Next::Open(fetch::at_path(wanted, path, altered.then_some(dir))),
+        None => {
+            let search = match from {
+                From::Standard => Search::Standard,
+                From::Altered => Search::Altered(dir),
+                From::Flagged { dll_dir, exe_dir } => Search::Flagged { dll_dir: dll_dir.then_some(dir), exe_dir },
+            };
+            Next::Open(fetch::at_path(wanted, path, search))
+        }
     };
     Ok(Step::Ask(Errand::Enter, next))
 }

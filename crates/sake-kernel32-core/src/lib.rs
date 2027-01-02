@@ -31,6 +31,7 @@ pub mod files;
 pub mod handles;
 pub mod interlocked;
 pub mod language;
+pub mod library_search;
 pub mod launch;
 pub mod ledger;
 pub mod resources;
