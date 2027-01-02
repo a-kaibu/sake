@@ -200,6 +200,7 @@ GetDiskFreeSpaceW@20
 GetDriveTypeA@4
 GetDriveTypeW@4
 GetDynamicTimeZoneInformation@4
+GetEnabledXStateFeatures@0
 GetEnvironmentStrings@0
 GetEnvironmentStringsA@0
 GetEnvironmentStringsW@0
@@ -272,6 +273,7 @@ GetProcessHeap@0
 GetProcessId@4
 GetProcessIdOfThread@4
 GetProcessPriorityBoost@8
+GetProcessShutdownParameters@8
 GetProcessTimes@20
 GetProcessWorkingSetSize@12
 GetQueuedCompletionStatus@20
@@ -358,14 +360,17 @@ QueryFullProcessImageNameA@16
 QueryFullProcessImageNameW@16
 QueryProcessCycleTime@8
 QueryThreadCycleTime@8
+QueryUnbiasedInterruptTime@4
 RaiseFailFastException@12
 ReadConsoleInputA@16
 ReadConsoleInputW@16
 RegisterApplicationRestart@8
+ResolveLocaleName@12
 SetConsoleCursorInfo@8
 SetConsoleTitleA@4
 SetConsoleTitleW@4
 SetProcessDEPPolicy@4
+SetProcessShutdownParameters@8
 SetProcessWorkingSetSize@12
 SetThreadPreferredUILanguages@12
 UnregisterApplicationRestart@0

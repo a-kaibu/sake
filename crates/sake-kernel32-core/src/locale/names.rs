@@ -27,6 +27,7 @@ pub struct Named {
 
 include!(concat!(env!("OUT_DIR"), "/locale_names_table.rs"));
 include!(concat!(env!("OUT_DIR"), "/locale_alternates_table.rs"));
+include!(concat!(env!("OUT_DIR"), "/locale_neutrals_table.rs"));
 
 /// 既定の地域 (ja-JP・en-US) の一つの種類の GetLocaleInfoEx の答え (guest/localedef.golden から build/localenames.rs が作る)。
 #[derive(Debug)]

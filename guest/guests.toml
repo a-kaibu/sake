@@ -4315,6 +4315,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sysq"
+about = "地域の名前の解決などの問い合わせのゲスト (`guest/sysq.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "contitle"
 about = "コンソールの題名、サイクル数、時刻の調整のゲスト (`guest/contitle.c`)。"
 golden = true

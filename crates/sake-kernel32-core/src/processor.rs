@@ -14,6 +14,7 @@
 pub mod calls;
 mod features;
 pub mod legacy;
+pub mod xstate;
 
 /// CPUID の番号 1 の EAX から、SYSTEM_INFO の wProcessorLevel (表示の系列) と wProcessorRevision
 /// (表示のモデル << 8 | ステッピング)。系列 6 と 15 はモデルに拡張のモデルを足し、15 は系列に拡張の系列を足す。

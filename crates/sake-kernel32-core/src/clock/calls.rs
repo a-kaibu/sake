@@ -228,3 +228,30 @@ pub fn query_performance_counter(mut state: Counting<'_>, (out,): (Va,)) -> Resu
     state.guest.write(out, &state.count.to_le_bytes())?;
     Ok(Answer::new(TRUE))
 }
+
+/// 止まっていた時間を除く経過時間の関数の借りる状態。
+pub struct Unbiased<'a> {
+    /// 時計の割り込みの格子の上の、起動からのミリ秒。
+    pub millis: u64,
+    /// 呼んだプログラムのメモリ。
+    pub guest: Guest<'a>,
+}
+
+/// 1 ミリ秒の 100 ナノ秒の数。
+const TENTHS_PER_MILLI: u64 = 10_000;
+
+/// `QueryUnbiasedInterruptTime(出力先)`。sake は眠らないので、起動からの時間そのもの。
+///
+/// # Errors
+///
+/// 書けない。
+///
+/// # 契約
+/// - 後: NULL の出力先は FALSE と ERROR_INVALID_PARAMETER。他は 100 ナノ秒の単位の経過時間を書いて TRUE で、最後のエラーは変えない @test(the_unbiased_time_counts_tenths) @test(sake::guests sysq::the_default_host_matches_windows)
+pub fn query_unbiased_interrupt_time(mut state: Unbiased<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
+    if out.get() == 0 {
+        return Ok(Answer::fail(WinError::INVALID_PARAMETER, FALSE));
+    }
+    state.guest.write(out, &state.millis.saturating_mul(TENTHS_PER_MILLI).to_le_bytes())?;
+    Ok(Answer::new(TRUE))
+}

@@ -1,0 +1,422 @@
+sysq: start
+resolve.0x00000000=0x00000006 error=0x000004d2 first=0x00000065 text=en-US
+resolve.0x00000001=0x00000006 error=0x000004d2 first=0x00000065 text=en-US
+resolve.0x00000002=0x00000006 error=0x000004d2 first=0x00000065 text=en-US
+resolve.0x00000003=0x00000006 error=0x000004d2 first=0x00000065 text=en-US
+resolve.0x00000004=0x00000006 error=0x000004d2 first=0x0000006a text=ja-JP
+resolve.0x00000005=0x00000006 error=0x000004d2 first=0x0000006a text=ja-JP
+resolve.0x00000006=0x00000006 error=0x000004d2 first=0x0000006a text=ja-JP
+resolve.0x00000007=0x00000006 error=0x000004d2 first=0x00000065 text=en-US
+resolve.0x00000008=0x00000006 error=0x000004d2 first=0x0000006a text=ja-JP
+resolve.0x00000009=0x00000001 error=0x000004d2 first=0x00000000 text=
+resolve.0x0000000a=0x00000001 error=0x000004d2 first=0x00000000 text=
+resolve.0x0000000b=0x00000006 error=0x000004d2 first=0x0000007a text=zh-CN
+resolve.0x0000000c=0x00000006 error=0x000004d2 first=0x0000007a text=zh-CN
+resolve.0x0000000d=0x00000006 error=0x000004d2 first=0x0000007a text=zh-HK
+resolve.0x0000000e=0x00000006 error=0x000004d2 first=0x0000007a text=zh-HK
+resolve.0x0000000f=0x00000006 error=0x000004d2 first=0x00000064 text=de-DE
+resolve.0x00000010=0x00000006 error=0x000004d2 first=0x00000066 text=fr-CA
+resolve.0x00000011=0x0000000b error=0x000004d2 first=0x00000073 text=sr-Latn-RS
+resolve.0x00000012=0x00000001 error=0x000004d2 first=0x00000000 text=
+resolve.0x00000013=0x00000000 error=0x00000057 first=0x00005555 text=
+resolve.0x00000014=0x00000001 error=0x000004d2 first=0x00000000 text=
+resolve.0x00000015=0x00000006 error=0x000004d2 first=0x00000065 text=en-US
+resolve.0x00000016=0x00000006 error=0x000004d2 first=0x00000064 text=de-DE
+resolve.0x00000017=0x00000006 error=0x000004d2 first=0x00000065 text=en-US
+resolve.0x00000018=0x00000006 error=0x000004d2 first=0x00000065 text=en-US
+resolve.0x00000019=0x00000006 error=0x000004d2 first=0x00000064 text=de-DE
+resolve.0x0000001a=0x00000006 error=0x000004d2 first=0x00000070 text=pt-BR
+resolve.0x0000001b=0x00000006 error=0x000004d2 first=0x00000065 text=es-ES
+resolve.0x0000001c=0x00000006 error=0x000004d2 first=0x0000006e text=nb-NO
+resolve.0x0000001d=0x00000006 error=0x000004d2 first=0x0000006e text=nb-NO
+resolve.0x0000001e=0x00000006 error=0x000004d2 first=0x00000065 text=en-GB
+resolve.0x0000001f=0x00000006 error=0x000004d2 first=0x00000065 text=en-US
+resolve.0x00000020=0x00000006 error=0x000004d2 first=0x0000007a text=zh-TW
+resolve.0x00000021=0x00000006 error=0x000004d2 first=0x0000007a text=zh-CN
+resolve.0x00000022=0x0000000b error=0x000004d2 first=0x0000007a text=zh-Hans-HK
+resolve.0x00000023=0x0000000b error=0x000004d2 first=0x00000073 text=sr-Cyrl-ME
+resolve.0x00000024=0x0000000b error=0x000004d2 first=0x00000073 text=sr-Latn-RS
+resolve.0x00000025=0x0000000b error=0x000004d2 first=0x00000073 text=sr-Latn-RS
+resolve.0x00000026=0x0000000b error=0x000004d2 first=0x00000061 text=az-Latn-AZ
+resolve.0x00000027=0x00000006 error=0x000004d2 first=0x00000064 text=de-DE
+resolve.0x00000028=0x00000006 error=0x000004d2 first=0x0000006a text=ja-JP
+resolve.0x00000029=0x00000006 error=0x000004d2 first=0x0000007a text=zh-CN
+resolve.0x0000002a=0x00000006 error=0x000004d2 first=0x00000065 text=en-US
+resolve.0x0000002b=0x00000001 error=0x000004d2 first=0x00000000 text=
+resolve.0x0000002c=0x00000006 error=0x000004d2 first=0x00000065 text=en-US
+resolve.0x0000002d=0x00000006 error=0x000004d2 first=0x00000065 text=en-US
+resolve.0x0000002e=0x00000007 error=0x000004d2 first=0x00000065 text=en-001
+resolve.0x0000002f=0x00000007 error=0x000004d2 first=0x00000065 text=es-419
+resolve.0x00000030=0x00000007 error=0x000004d2 first=0x00000065 text=en-150
+resolve.0x00000031=0x00000001 error=0x000004d2 first=0x00000000 text=
+resolve.0x00000032=0x00000001 error=0x000004d2 first=0x00000000 text=
+resolve.0x00000033=0x00000001 error=0x000004d2 first=0x00000000 text=
+resolve.0x00000034=0x00000001 error=0x000004d2 first=0x00000000 text=
+resolve.0x00000035=0x00000001 error=0x000004d2 first=0x00000000 text=
+resolve.0x00000036=0x00000000 error=0x00000057 first=0x00005555 text=
+resolve.0x00000037=0x00000000 error=0x00000057 first=0x00005555 text=
+resolve.0x00000038=0x00000000 error=0x00000057 first=0x00005555 text=
+resolve.0x00000039=0x00000000 error=0x00000057 first=0x00005555 text=
+resolve.0x0000003a=0x00000000 error=0x00000057 first=0x00005555 text=
+resolve.0x0000003b=0x00000006 error=0x000004d2 first=0x00000065 text=en-GB
+resolve.0x0000003c=0x00000009 error=0x000004d2 first=0x00000071 text=qps-ploc
+resolve.0x0000003d=0x00000006 error=0x000004d2 first=0x00000065 text=en-US
+resolve.0x0000003e=0x00000006 error=0x000004d2 first=0x0000007a text=zh-CN
+resolve.0x0000003f=0x00000006 error=0x000004d2 first=0x00000065 text=en-GB
+resolve.0x00000040=0x00000006 error=0x000004d2 first=0x00000065 text=en-GB
+resolve.0x00000041=0x00000006 error=0x000004d2 first=0x0000006a text=ja-JP
+resolve.0x00000042=0x00000000 error=0x00000057 first=0x00005555 text=
+resolve.0x00000043=0x00000001 error=0x000004d2 first=0x00000000 text=
+resolve.0x00000044=0x00000006 error=0x000004d2 first=0x00000065 text=en-US
+resolve.0x00000045=0x00000001 error=0x000004d2 first=0x00000000 text=
+resolve.0x00000046=0x00000006 error=0x000004d2 first=0x0000006a text=ja-JP
+resolve.0x00000047=0x00000006 error=0x000004d2 first=0x00000065 text=en-US
+resolve.0x00000048=0x00000006 error=0x000004d2 first=0x00000065 text=en-US
+resolve.0x00000049=0x00000006 error=0x000004d2 first=0x00000065 text=en-US
+resolve.0x0000004a=0x00000007 error=0x000004d2 first=0x00000066 text=fil-PH
+resolve.0x0000004b=0x00000007 error=0x000004d2 first=0x00000066 text=fil-PH
+resolve.0x0000004c=0x00000007 error=0x000004d2 first=0x00000068 text=haw-US
+resolve.0x0000004d=0x00000006 error=0x000004d2 first=0x00000065 text=en-US
+resolve.0x0000004e=0x00000001 error=0x000004d2 first=0x00000000 text=
+resolve.0x0000004f=0x00000006 error=0x000004d2 first=0x00005555 text=
+resolve.0x00000050=0x00000006 error=0x000004d2 first=0x00005555 text=
+resolve.0x00000051=0x00000000 error=0x0000007a first=0x00000065 text=en
+resolve.0x00000052=0x00000006 error=0x000004d2 first=0x00000065 text=en-US
+resolve.0x00000053=0x00000000 error=0x0000007a first=0x00000065 text=en-U
+resolve.0x00000054=0x00000006 error=0x000004d2 first=0x00005555 text=
+resolve.0x00000055=0x00000000 error=0x0000007a first=0x00000000 text=
+resolve.0x00000056=0x00000001 error=0x000004d2 first=0x00005555 text=
+get.0x00000000=0x00000001 error=0x000004d2 level=0x00000280 flags=0x00000000
+set.0x00000000=0x00000001 error=0x000004d2
+get.0x00000001=0x00000001 error=0x000004d2 level=0x00000100 flags=0x00000000
+set.0x00000001=0x00000001 error=0x000004d2
+get.0x00000002=0x00000001 error=0x000004d2 level=0x000004ff flags=0x00000001
+set.0x00000002=0x00000001 error=0x000004d2
+get.0x00000003=0x00000001 error=0x000004d2 level=0x00000000 flags=0x00000000
+set.0x00000003=0x00000001 error=0x000004d2
+get.0x00000004=0x00000001 error=0x000004d2 level=0x00000500 flags=0x00000000
+set.0x00000004=0x00000000 error=0x00000281
+get.0x00000005=0x00000001 error=0x000004d2 level=0x00000500 flags=0x00000000
+set.0x00000005=0x00000000 error=0x00000281
+get.0x00000006=0x00000001 error=0x000004d2 level=0x00000500 flags=0x00000000
+set.0x00000006=0x00000001 error=0x000004d2
+get.0x00000007=0x00000001 error=0x000004d2 level=0x00001000 flags=0x00000000
+set.0x00000007=0x00000001 error=0x000004d2
+get.0x00000008=0x00000001 error=0x000004d2 level=0x00010000 flags=0x00000001
+set.0x00000008=0x00000001 error=0x000004d2
+get.0x00000009=0x00000001 error=0x000004d2 level=0xffffffff flags=0x00000000
+set.0x00000009=0x00000001 error=0x000004d2
+get.0x0000000a=0x00000001 error=0x000004d2 level=0x00000280 flags=0x00000000
+null.0x00000000=0x00000000 error=0x000003e6 flags=0x00000055
+null.0x00000001=0x00000000 error=0x000003e6 level=0x00000280
+unbiased.0x00000000=0x00000001 error=0x000004d2 positive=0x00000001
+unbiased.0x00000001=0x00000000 error=0x00000057
+xstate.0x00000000=0x00000003 error=0x000004d2
+own.aa>aa-ET
+own.af>af-ZA
+own.agq>agq-CM
+own.ak>ak-GH
+own.am>am-ET
+own.ar>ar-SA
+own.arn>arn-CL
+own.as>as-IN
+own.asa>asa-TZ
+own.ast>ast-ES
+own.az>az-Latn-AZ
+own.az-Cyrl>az-Cyrl-AZ
+own.az-Latn>az-Latn-AZ
+own.ba>ba-RU
+own.bas>bas-CM
+own.be>be-BY
+own.bem>bem-ZM
+own.bez>bez-TZ
+own.bg>bg-BG
+own.bgc>bgc-Deva-IN
+own.bgc-Deva>bgc-Deva-IN
+own.bho>bho-Deva-IN
+own.bho-Deva>bho-Deva-IN
+own.bin>bin-NG
+own.bm>bm-Latn-ML
+own.bm-Latn>bm-Latn-ML
+own.bn>bn-BD
+own.bo>bo-CN
+own.br>br-FR
+own.brx>brx-IN
+own.bs>bs-Latn-BA
+own.bs-Cyrl>bs-Cyrl-BA
+own.bs-Latn>bs-Latn-BA
+own.byn>byn-ER
+own.ca>ca-ES
+own.ccp>ccp-Cakm-BD
+own.ccp-Cakm>ccp-Cakm-BD
+own.ce>ce-RU
+own.ceb>ceb-Latn-PH
+own.ceb-Latn>ceb-Latn-PH
+own.cgg>cgg-UG
+own.chr>chr-Cher-US
+own.chr-Cher>chr-Cher-US
+own.co>co-FR
+own.cs>cs-CZ
+own.cu>cu-RU
+own.cv>cv-Cyrl-RU
+own.cv-Cyrl>cv-Cyrl-RU
+own.cy>cy-GB
+own.da>da-DK
+own.dav>dav-KE
+own.de>de-DE
+own.dje>dje-NE
+own.doi>doi-Deva-IN
+own.doi-Deva>doi-Deva-IN
+own.dsb>dsb-DE
+own.dua>dua-CM
+own.dv>dv-MV
+own.dyo>dyo-SN
+own.dz>dz-BT
+own.ebu>ebu-KE
+own.ee>ee-GH
+own.el>el-GR
+own.en>en-US
+own.eo>eo-001
+own.es>es-ES
+own.et>et-EE
+own.eu>eu-ES
+own.ewo>ewo-CM
+own.fa>fa-IR
+own.ff>ff-Latn-SN
+own.ff-Adlm>ff-Adlm-GN
+own.ff-Latn>ff-Latn-SN
+own.fi>fi-FI
+own.fil>fil-PH
+own.fo>fo-FO
+own.fr>fr-FR
+own.fur>fur-IT
+own.fy>fy-NL
+own.ga>ga-IE
+own.gd>gd-GB
+own.gl>gl-ES
+own.gn>gn-PY
+own.gsw>gsw-CH
+own.gu>gu-IN
+own.guz>guz-KE
+own.gv>gv-IM
+own.ha>ha-Latn-NG
+own.ha-Latn>ha-Latn-NG
+own.haw>haw-US
+own.he>he-IL
+own.hi>hi-IN
+own.hi-Latn>hi-Latn-IN
+own.hr>hr-HR
+own.hsb>hsb-DE
+own.hu>hu-HU
+own.hy>hy-AM
+own.ia>ia-001
+own.ibb>ibb-NG
+own.id>id-ID
+own.ig>ig-NG
+own.ii>ii-CN
+own.is>is-IS
+own.it>it-IT
+own.iu>iu-Latn-CA
+own.iu-Cans>iu-Cans-CA
+own.iu-Latn>iu-Latn-CA
+own.ja>ja-JP
+own.jgo>jgo-CM
+own.jmc>jmc-TZ
+own.jv>jv-Latn-ID
+own.jv-Java>jv-Java-ID
+own.jv-Latn>jv-Latn-ID
+own.ka>ka-GE
+own.kab>kab-DZ
+own.kam>kam-KE
+own.kde>kde-TZ
+own.kea>kea-CV
+own.kgp>kgp-Latn-BR
+own.kgp-Latn>kgp-Latn-BR
+own.khq>khq-ML
+own.ki>ki-KE
+own.kk>kk-KZ
+own.kkj>kkj-CM
+own.kl>kl-GL
+own.kln>kln-KE
+own.km>km-KH
+own.kn>kn-IN
+own.ko>ko-KR
+own.kok>kok-IN
+own.kr>kr-Latn-NG
+own.kr-Latn>kr-Latn-NG
+own.ks>ks-Arab-IN
+own.ks-Arab>ks-Arab-IN
+own.ks-Deva>ks-Deva-IN
+own.ksb>ksb-TZ
+own.ksf>ksf-CM
+own.ksh>ksh-DE
+own.ku>ku-Arab-IQ
+own.ku-Arab>ku-Arab-IQ
+own.kw>kw-GB
+own.ky>ky-KG
+own.la>la-VA
+own.lag>lag-TZ
+own.lb>lb-LU
+own.lg>lg-UG
+own.lkt>lkt-US
+own.ln>ln-CD
+own.lo>lo-LA
+own.lrc>lrc-IR
+own.lt>lt-LT
+own.lu>lu-CD
+own.luo>luo-KE
+own.luy>luy-KE
+own.lv>lv-LV
+own.mai>mai-IN
+own.mas>mas-KE
+own.mer>mer-KE
+own.mfe>mfe-MU
+own.mg>mg-MG
+own.mgh>mgh-MZ
+own.mgo>mgo-CM
+own.mi>mi-NZ
+own.mk>mk-MK
+own.ml>ml-IN
+own.mn>mn-MN
+own.mn-Cyrl>mn-MN
+own.mn-Mong>mn-Mong-CN
+own.mni>mni-IN
+own.mni-Beng>mni-IN
+own.moh>moh-CA
+own.mr>mr-IN
+own.ms>ms-MY
+own.mt>mt-MT
+own.mua>mua-CM
+own.my>my-MM
+own.mzn>mzn-IR
+own.naq>naq-NA
+own.nb>nb-NO
+own.nd>nd-ZW
+own.nds>nds-DE
+own.ne>ne-NP
+own.nl>nl-NL
+own.nmg>nmg-CM
+own.nn>nn-NO
+own.nnh>nnh-CM
+own.no>nb-NO
+own.nqo>nqo-GN
+own.nr>nr-ZA
+own.nso>nso-ZA
+own.nus>nus-SS
+own.nyn>nyn-UG
+own.oc>oc-FR
+own.om>om-ET
+own.or>or-IN
+own.os>os-GE
+own.pa>pa-IN
+own.pa-Arab>pa-Arab-PK
+own.pa-Guru>pa-IN
+own.pap>pap-029
+own.pcm>pcm-Latn-NG
+own.pcm-Latn>pcm-Latn-NG
+own.pl>pl-PL
+own.prg>prg-001
+own.ps>ps-AF
+own.pt>pt-BR
+own.quc>quc-Latn-GT
+own.quc-Latn>quc-Latn-GT
+own.quz>quz-BO
+own.raj>raj-Deva-IN
+own.raj-Deva>raj-Deva-IN
+own.rm>rm-CH
+own.rn>rn-BI
+own.ro>ro-RO
+own.rof>rof-TZ
+own.ru>ru-RU
+own.rw>rw-RW
+own.rwk>rwk-TZ
+own.sa>sa-IN
+own.sah>sah-RU
+own.saq>saq-KE
+own.sat>sat-Olck-IN
+own.sat-Olck>sat-Olck-IN
+own.sbp>sbp-TZ
+own.sc>sc-Latn-IT
+own.sc-Latn>sc-Latn-IT
+own.sd>sd-Arab-PK
+own.sd-Arab>sd-Arab-PK
+own.sd-Deva>sd-Deva-IN
+own.se>se-NO
+own.seh>seh-MZ
+own.ses>ses-ML
+own.sg>sg-CF
+own.shi>shi-Tfng-MA
+own.shi-Latn>shi-Latn-MA
+own.shi-Tfng>shi-Tfng-MA
+own.si>si-LK
+own.sk>sk-SK
+own.sl>sl-SI
+own.sma>sma-SE
+own.smj>smj-SE
+own.smn>smn-FI
+own.sms>sms-FI
+own.sn>sn-Latn-ZW
+own.sn-Latn>sn-Latn-ZW
+own.so>so-SO
+own.sq>sq-AL
+own.sr>sr-Latn-RS
+own.sr-Cyrl>sr-Cyrl-RS
+own.sr-Latn>sr-Latn-RS
+own.ss>ss-ZA
+own.ssy>ssy-ER
+own.st>st-ZA
+own.su>su-Latn-ID
+own.su-Latn>su-Latn-ID
+own.sv>sv-SE
+own.sw>sw-KE
+own.syr>syr-SY
+own.ta>ta-IN
+own.te>te-IN
+own.teo>teo-UG
+own.tg>tg-Cyrl-TJ
+own.tg-Cyrl>tg-Cyrl-TJ
+own.th>th-TH
+own.ti>ti-ER
+own.tig>tig-ER
+own.tk>tk-TM
+own.tn>tn-ZA
+own.to>to-TO
+own.tr>tr-TR
+own.ts>ts-ZA
+own.tt>tt-RU
+own.twq>twq-NE
+own.tzm>tzm-Latn-DZ
+own.tzm-Arab>tzm-Arab-MA
+own.tzm-Latn>tzm-Latn-DZ
+own.tzm-Tfng>tzm-Tfng-MA
+own.ug>ug-CN
+own.uk>uk-UA
+own.ur>ur-PK
+own.uz>uz-Latn-UZ
+own.uz-Arab>uz-Arab-AF
+own.uz-Cyrl>uz-Cyrl-UZ
+own.uz-Latn>uz-Latn-UZ
+own.vai>vai-Vaii-LR
+own.vai-Latn>vai-Latn-LR
+own.vai-Vaii>vai-Vaii-LR
+own.ve>ve-ZA
+own.vi>vi-VN
+own.vo>vo-001
+own.vun>vun-TZ
+own.wae>wae-CH
+own.wal>wal-ET
+own.wo>wo-SN
+own.xh>xh-ZA
+own.xog>xog-UG
+own.yav>yav-CM
+own.yi>yi-001
+own.yo>yo-NG
+own.yrl>yrl-Latn-BR
+own.yrl-Latn>yrl-Latn-BR
+own.zgh>zgh-Tfng-MA
+own.zgh-Tfng>zgh-Tfng-MA
+own.zh>zh-CN
+own.zh-Hans>zh-CN
+own.zh-Hant>zh-HK
+own.zu>zu-ZA
+code.qu>quz-BO
