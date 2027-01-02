@@ -52,7 +52,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::BadDescriptor.into());
         }
         // (番号は呼んだ側の名前空間のもの。0 は持ち主なし)
-        let pids = self.disk.pids.view(self.number);
+        let pids = self.pids.view(self.number);
         let global = |number: u32| if number == 0 { Ok(0) } else { pids.global(Named::new(number)).ok_or(Errno::NoProcess) };
         let owner = if command == SET_OWNER {
             let wanted = low32(third).cast_signed();
@@ -91,7 +91,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::BadDescriptor.into());
         }
         let signaling = self.disk.files.signaling(fd).map_err(failure)?;
-        let seen = self.disk.pids.view(self.number).shown(signaling.owner.number()).number();
+        let seen = self.pids().shown(signaling.owner.number()).number();
         let answer = match command {
             OWNER => {
                 let number = i64::from(seen);
