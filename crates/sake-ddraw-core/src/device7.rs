@@ -33,7 +33,7 @@ pub(crate) const fn broken(what: &'static str) -> Halt {
 
 /// 装置 `this` の欄 `field` の語を `out` へ写して DD_OK。
 fn copy_out<const N: usize>(mut state: Surfaces<'_>, (this, out): (ComObject, Va), field: fn(&Device7) -> [u32; N]) -> Result<Answer, Halt> {
-    let words = field(state.table.device7(this.0)?);
+    let words = field(state.table.measured7(this.0)?);
     state.put_words(out, &words)?;
     Ok(Answer::new(DD_OK))
 }
@@ -105,6 +105,16 @@ impl Table {
             Rasterizer::Rgb | Rasterizer::Mmx | Rasterizer::Hal => Ok(device),
             Rasterizer::Tnl | Rasterizer::Ramp => Err(other_hardware()),
         }
+    }
+
+    /// [`Table::measured7`] の書き換える形。
+    ///
+    /// # Errors
+    ///
+    /// その装置でなければ扱わない使い方。
+    pub fn measured7_mut(&mut self, this: u32) -> Result<&mut Device7, Halt> {
+        self.measured7(this)?;
+        self.any_device7_mut(this)
     }
 
     /// Direct3D 6 までの装置だけが持つ状態。

@@ -1,4 +1,4 @@
-//! 実機の画素との差 1 を、決めた画素にだけ許す比べ方 ([`sake_guestbuild::apart`]) で実機の出力と比べる。
+//! 実機の画素との差を、決めた画素にだけ許す比べ方 ([`sake_guestbuild::apart`]) で実機の出力と比べる。
 
 use std::path::Path;
 
@@ -11,7 +11,7 @@ pub fn listed(name: &str) -> Result<Option<String>, String> {
     sake_guestbuild::apart::listed(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guest"), name)
 }
 
-/// 一覧の画素の差 1 を許して比べる実機の出力。
+/// 一覧の画素の差を許して比べる実機の出力。
 pub struct Apart {
     /// 実機の出力。
     pub golden: &'static [u8],

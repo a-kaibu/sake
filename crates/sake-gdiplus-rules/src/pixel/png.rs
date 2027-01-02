@@ -1,6 +1,6 @@
 //! GDI+ の PNG の符号化器 (guest/gdippng.golden)。ファイルは [`sake_image::png_write`] の書くものと同じ。
 
-use sake_image::png_write::{self, Filtering, Header, Sample, per_metre, row_length};
+use sake_image::png_write::{self, Filtering, Header, Sample, per_metre, row_length, Scan};
 use sake_vector::real::Real;
 
 use crate::pixel::convert::color_of;
@@ -73,7 +73,7 @@ pub fn file(heading: &Heading<'_>, rows: &[u8]) -> Option<Vec<u8>> {
         let [blue, green, red, alpha] = color.to_le_bytes();
         [red, green, blue, alpha]
     }).collect();
-    let header = Header { width: heading.size.0, height: heading.size.1, sample: heading.sample, per_metre: Some([across?, down?]), colors: &colors, filtering: Filtering::Off };
+    let header = Header { width: heading.size.0, height: heading.size.1, sample: heading.sample, per_metre: Some([across?, down?]), colors: &colors, filtering: Filtering::Off, scan: Scan::Progressive };
     png_write::file(&header, rows)
 }
 

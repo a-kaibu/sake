@@ -17,7 +17,7 @@ use crate::common::shader::{Fault, ps};
 use super::state::{Key, STAGE_COUNT, State};
 use super::update::Layout as Kind;
 use sake_num::{Absent, Clamped, OrAbsent, host_len};
-use sake_raster::fixed3d::{AlphaTest, Blend, BlendCodes, Compare, CoordinateCodes, Coordinates, Cull, Depth, Fill, Fog, FogMode, Generation, Haze, Layout, Light, Lighting, Matrix, Output, Pipeline, PointRule, Process, Source, Space, Stage, Stencil, StencilOp, Texture, View};
+use sake_raster::fixed3d::{AlphaTest, Blend, BlendCodes, Compare, CoordinateCodes, Coordinates, Cull, Depth, Fill, Fog, FogMode, FogRange, Generation, Haze, Layout, Light, Lighting, Matrix, Output, Pipeline, PointRule, Process, Source, Space, Stage, Stencil, StencilOp, Texture, View};
 use sake_raster::single::narrow;
 
 /// 段の色の演算 D3DTOP_DISABLE。

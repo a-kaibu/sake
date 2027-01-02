@@ -1256,6 +1256,12 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "gdipaps"
+about = "GDI+ の GdipAddPathString の点"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -20625,8 +20631,34 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "wicencpopt"
+about = "PNG と BMP の絵の設定で書き出すゲスト (`guest/wicencpopt.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencadam"
+about = "PNG の飛び越しのゲスト (`guest/wicencadam.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencpint"
+about = "PNG の飛び越しと BMP の V5 の見出しのゲスト (`guest/wicencpint.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dwlbr"
 about = "DirectWrite の文字の分析の、行の折り返し位置 (IDWriteTextAnalyzer::AnalyzeLineBreakpoints)"
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "d3d7halxf"
+about = "Direct3D 7 の HAL の装置の、変換する頂点の描画のゲスト (`guest/d3d7halxf.c`)。"
+golden = true
