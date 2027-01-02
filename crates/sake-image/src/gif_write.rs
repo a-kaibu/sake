@@ -68,6 +68,20 @@ impl<'a> Table<'a> {
         }
     }
 
+    /// 全体の表 `global` と書くバイトが違うか。全体の表が無ければ違う。
+    ///
+    /// # 契約
+    /// - 後: 不透明度と、足した 0 で揃う長さは比べない @test(windows_files_are_reproduced)
+    #[must_use]
+    pub fn differs(self, global: Option<Table<'_>>) -> bool {
+        let written = |table: Table<'_>| {
+            let mut out = Vec::new();
+            table.write(&mut out);
+            out
+        };
+        global.is_none_or(|global| written(global) != written(self))
+    }
+
     fn write(self, out: &mut Vec<u8>) {
         for color in self.colors.iter().copied().chain(std::iter::repeat(0)).take(self.entries()) {
             let [blue, green, red, _] = color.to_le_bytes();
@@ -85,8 +99,12 @@ impl<'a> Table<'a> {
     }
 }
 
-/// 大きさを 16 ビットの二つにする。収まらなければ `None`。
-fn sides(size: Size) -> Option<[u8; 4]> {
+/// 画面の大きさの欄 (幅と高さ)。16 ビットに収まらなければ `None`。
+///
+/// # 契約
+/// - 後: 下の桁から並べた幅と高さ @test(windows_files_are_reproduced)
+#[must_use]
+pub fn screen(size: Size) -> Option<[u8; 4]> {
     let [a, b] = u16::try_from(size.width).ok()?.to_le_bytes();
     let [c, d] = u16::try_from(size.height).ok()?.to_le_bytes();
     Some([a, b, c, d])
@@ -99,7 +117,7 @@ fn sides(size: Size) -> Option<[u8; 4]> {
 #[must_use]
 pub fn header(size: Size, global: Option<Table<'_>>) -> Option<Vec<u8>> {
     let mut out = b"GIF89a".to_vec();
-    out.extend_from_slice(&sides(size)?);
+    out.extend_from_slice(&screen(size)?);
     match global {
         Some(table) => {
             out.extend_from_slice(&[0xF0 | table.size(), 0, 0]);
@@ -110,71 +128,36 @@ pub fn header(size: Size, global: Option<Table<'_>>) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// 一枚の絵の色。絵に決めた表と、ファイル全体の表の組。
-#[derive(Clone, Copy, Debug)]
-pub struct Colors<'a> {
-    frame: Option<Table<'a>>,
-    global: Option<Table<'a>>,
-}
-
-impl<'a> Colors<'a> {
-    /// 絵の表 `frame` と全体の表 `global`。どちらも無ければ `None`。
-    ///
-    /// # 契約
-    /// - 後: 少なくとも片方の表を持つ @test(windows_files_are_reproduced)
-    #[must_use]
-    pub const fn new(frame: Option<Table<'a>>, global: Option<Table<'a>>) -> Option<Colors<'a>> {
-        match (frame, global) {
-            (None, None) => None,
-            _ => Some(Colors { frame, global }),
-        }
-    }
-
-    /// 圧縮の最初の符号の長さより 1 短いビット数。絵に表を決めなければ 256 色の長さ。
-    const fn bits(self) -> u8 {
-        match self.frame {
-            Some(table) => table.bits,
-            None => 8,
-        }
-    }
-
-    /// 透過色の番号。絵の表に無ければ全体の表のもの。
-    fn transparent(self) -> Option<u8> {
-        self.frame.and_then(Table::transparent).or_else(|| self.global.and_then(Table::transparent))
-    }
-
-    /// この絵に書く局所の表。全体の表と書くバイトが同じなら書かない。
-    fn local(self) -> Option<Table<'a>> {
-        let written = |table: Table<'_>| {
-            let mut out = Vec::new();
-            table.write(&mut out);
-            out
-        };
-        self.frame.filter(|&frame| self.global.is_none_or(|global| written(global) != written(frame)))
-    }
-}
-
-/// 大きさ `size` の絵の、画素の前の部分。大きすぎれば `None`。
+/// 大きさ `size` の絵の、画素の前の部分。`palette` は絵の表 (圧縮の符号の長さを決める)、`local` はここに書く表、
+/// `transparent` は透過色の番号。大きすぎれば `None`。
 ///
 /// # 契約
 /// - 後: 透過色があれば図形の制御の拡張、絵の記述、局所の表、最初の符号の長さ @test(windows_files_are_reproduced) @test(a_written_picture_is_read_back)
 #[must_use]
-pub fn image(size: Size, colors: Colors<'_>) -> Option<Vec<u8>> {
+pub fn image(size: Size, palette: Option<Table<'_>>, local: Option<Table<'_>>, transparent: Option<u8>) -> Option<Vec<u8>> {
     let mut out = Vec::new();
-    if let Some(transparent) = colors.transparent() {
+    if let Some(transparent) = transparent {
         out.extend_from_slice(&[0x21, 0xF9, 4, 1, 0, 0, transparent, 0]);
     }
     out.extend_from_slice(&[0x2C, 0, 0, 0, 0]);
-    out.extend_from_slice(&sides(size)?);
-    match colors.local() {
+    out.extend_from_slice(&screen(size)?);
+    match local {
         Some(table) => {
             out.push(0x80 | table.size());
             table.write(&mut out);
         }
         None => out.push(0),
     }
-    out.push(colors.bits());
+    out.push(bits(palette));
     Some(out)
+}
+
+/// 圧縮の最初の符号の長さより 1 短いビット数。絵に表を決めなければ 256 色の長さ。
+const fn bits(palette: Option<Table<'_>>) -> u8 {
+    match palette {
+        Some(table) => table.bits,
+        None => 8,
+    }
 }
 
 /// `indices` を、最初の長さが `bits` より 1 長い符号の並びにする。
@@ -219,14 +202,14 @@ fn compressed(indices: &[u8], bits: u8) -> Vec<u8> {
     std::mem::take(codes.output())
 }
 
-/// 色の番号 `indices` (上の行から) の、圧縮して区切りにした画素。番号は下の表のビット数だけを使う。
+/// 色の番号 `indices` (上の行から) の、圧縮して区切りにした画素。番号は絵の表 `palette` のビット数の下の桁だけを使う。
 ///
 /// # 契約
 /// - 後: 長さを先に置いた 255 バイトまでの区切りと、終わりの 0 @test(windows_files_are_reproduced) @test(a_written_picture_is_read_back)
 #[must_use]
-pub fn data(indices: &[u8], colors: Colors<'_>) -> Option<Vec<u8>> {
+pub fn data(indices: &[u8], palette: Option<Table<'_>>) -> Option<Vec<u8>> {
     let mut out = Vec::new();
-    for block in compressed(indices, colors.bits()).chunks(BLOCK) {
+    for block in compressed(indices, bits(palette)).chunks(BLOCK) {
         out.push(u8::try_from(block.len()).ok()?);
         out.extend_from_slice(block);
     }
