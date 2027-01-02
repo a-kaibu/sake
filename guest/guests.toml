@@ -3035,6 +3035,14 @@ about = "SHBrowseForFolderA の窓と木とコールバックのゲスト (`gues
 golden = true
 
 [[guest]]
+name = "x64shbrowse"
+about = "shbrowse.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "knownfolders"
 about = "特別なフォルダーの道筋と最後のエラーの覚えを問うゲスト (`guest/knownfolders.c`)。"
 golden = true
@@ -6690,6 +6698,11 @@ golden = true
 [[guest]]
 name = "d3d8formless"
 about = "テクスチャを作る呼び出しの通す組を測る Direct3D 8 のゲスト (`guest/d3d8formless.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8vsreads"
+about = "一部だけ書いた色を読まない頂点シェーダーの描画を測る Direct3D 8 のゲスト (`guest/d3d8vsreads.c`)。"
 golden = true
 
 [[guest]]
@@ -18930,6 +18943,11 @@ golden = true
 [[guest]]
 name = "d3d11topology2"
 about = "Direct3D 11 の点と線の向きと塗り方の状態と画素の位置"
+golden = true
+
+[[guest]]
+name = "d3d11restart"
+about = "Direct3D 11 の番号のバッファから描く帯と切れ目の番号"
 golden = true
 
 [[guest]]
