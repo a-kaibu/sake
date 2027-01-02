@@ -21613,3 +21613,10 @@ about = "端点が画素の間に来る GM_ADVANCED の化粧線のゲスト (`g
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "playemf"
+about = "拡張メタファイルの再生のゲスト (`guest/playemf.c`)。"
+golden = true
+exit = 42
+codepage = 1252
