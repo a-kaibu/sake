@@ -577,6 +577,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipgrd"
+about = "GDI+ の描く先を DC とウィンドウから作る関数と、設定、ワールド変換、入れ物、点の移し替えを確かめるゲスト (`guest/gdipgrd.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipedge"
 about = "GDI+ の長方形の塗りの端を、位置と大きさ・長さの単位と倍率・縁の滑らかさの格子に通すゲスト (`guest/gdipedge.c`)。"
 golden = true
@@ -7867,6 +7873,14 @@ codepage = 1252
 name = "gdippadd"
 about = "GDI+ の道へ線・ベジエ・多角形・長方形を足す関数を測るゲスト (`guest/gdippadd.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64gdipgrd"
+about = "gdipgrd.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]

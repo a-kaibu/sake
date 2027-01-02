@@ -1,7 +1,6 @@
 //! 保存と復元と、入れ物。
 
 use sake_gdiplus_rules::graphics::Graphics;
-use sake_gdiplus_rules::matrix::Matrix;
 use sake_gdiplus_rules::page::{Page, Unit};
 use sake_gdiplus_rules::states::Kind;
 use sake_gdiplus_rules::status::Status;
@@ -12,7 +11,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use super::State;
 use crate::cases::GdiplusCase;
-use crate::objects::{answer, held, refused, whole, words};
+use crate::objects::{answer, held, refused, words};
 
 /// 描く先 `graphics` の状態を新しい番号で `put` して、番号を `out` へ書く。
 fn stack(state: &mut State<'_>, (graphics, out): (GpGraphics, Va), put: impl FnOnce(&mut Graphics, u32)) -> Result<Answer, Halt> {
@@ -46,11 +45,12 @@ pub fn save_graphics(mut state: State<'_>, (graphics, out): (GpGraphics, Va)) ->
 /// - 拒む: [`save_graphics`] の拒むもの
 /// - 後: [`save_graphics`] と同じで、保存の代わりに入れ物を開ける @test(sake_gdiplus_core::graphics::calls::tests::a_restore_brings_back_what_was_saved)
 pub fn begin_container(mut state: State<'_>, (graphics, out): (GpGraphics, Va)) -> Result<Answer, Halt> {
-    stack(&mut state, (graphics, out), Graphics::open)
+    let arithmetic = state.arithmetic;
+    stack(&mut state, (graphics, out), |held, id| held.open(id, arithmetic))
 }
 
 /// 長方形 `src` (単位 `unit`) を `dst` へ移す入れ物を開ける。引数の長方形は四つの 32 ビットの値で、`real` で数にする。
-fn open_mapped(mut state: State<'_>, (graphics, dst, src, unit, out): (GpGraphics, Va, Va, EnumNumber, Va), real: fn(u32) -> Real) -> Result<Answer, Halt> {
+fn open_mapped(mut state: State<'_>, (graphics, dst, src, unit, out): (GpGraphics, Va, Va, EnumNumber, Va), real: impl Fn(u32) -> Real) -> Result<Answer, Halt> {
     if let Some(status) = refused(state.running, &[out, dst, src]) {
         return Ok(answer(status));
     }
@@ -61,10 +61,10 @@ fn open_mapped(mut state: State<'_>, (graphics, dst, src, unit, out): (GpGraphic
         Ok(held) => held.settings(),
         Err(status) => return Ok(answer(status)),
     };
-    let dst = words::<4>(&mut state.guest, dst)?.map(real);
-    let src = words::<4>(&mut state.guest, src)?.map(real);
-    let Some(mapping) = Matrix::mapping(dst, src, Page { unit, scale: Real::ONE }.dots()) else { return Err(Halt::Refused(GdiplusCase::TransformedDrawing.into())) };
-    let base = mapping.mapped(&settings.world, &settings.base, settings.page.dots());
+    let dst = words::<4>(&mut state.guest, dst)?.map(&real);
+    let src = words::<4>(&mut state.guest, src)?.map(&real);
+    let lengths = [Page { unit, scale: Real::ONE }.dots_in(state.arithmetic), settings.page.dots_in(state.arithmetic)];
+    let Some(base) = state.arithmetic.mapped([dst, src], lengths, &settings.world, &settings.base) else { return Err(Halt::Refused(GdiplusCase::TransformedDrawing.into())) };
     stack(&mut state, (graphics, out), |held, id| held.open_under(id, base))
 }
 
@@ -83,7 +83,8 @@ pub fn begin_rect_container(state: State<'_>, (graphics, dst, src, unit, out): (
 /// - 拒む: [`begin_rect_container`] の拒むもの
 /// - 後: [`begin_rect_container`] と同じで、長方形は整数 @test(sake_gdiplus_core::graphics::calls::tests::a_mapped_container_is_refused_in_order)
 pub fn begin_rect_container_i(state: State<'_>, (graphics, dst, src, unit, out): (GpGraphics, Va, Va, EnumNumber, Va)) -> Result<Answer, Halt> {
-    open_mapped(state, (graphics, dst, src, unit, out), whole)
+    let arithmetic = state.arithmetic;
+    open_mapped(state, (graphics, dst, src, unit, out), move |value| arithmetic.whole(value.cast_signed()))
 }
 
 /// `GdipRestoreGraphics(描く先, 番号)`。

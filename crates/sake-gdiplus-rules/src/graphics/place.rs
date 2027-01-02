@@ -1,8 +1,9 @@
 //! 描くときに使う変換。
 
-use sake_vector::real::Real;
+use sake_vector::real::{Lowered, Real, Single};
 
 use super::{Graphics, Settings};
+use crate::arithmetic::Arithmetic;
 use crate::matrix::{Matrix, Order};
 
 impl Settings {
@@ -52,21 +53,40 @@ impl Graphics {
     /// # 契約
     /// - 後: 同じ空間なら恒等。画素の中心のずれは装置の画素との間のワールドの変換にだけ入る (guest/gdiptp.golden) @proptest(sake_gdiplus_rules::graphics::tests::points_moved_between_spaces)
     #[must_use]
-    pub fn space_transform(&self, from: Space, to: Space) -> Option<Matrix> {
-        let dots = self.page.dots();
-        let device = |matrix: Matrix| matrix.scaled(dots, dots, Order::Append);
-        match (from, to) {
-            (Space::World, Space::World) | (Space::Page, Space::Page) | (Space::Device, Space::Device) => Some(Matrix::IDENTITY),
-            (Space::World, Space::Page) => Some(self.placing()),
-            (Space::World, Space::Device) => Some(device(self.drawing())),
-            (Space::Page, Space::World) => self.placing().inverted(),
-            (Space::Device, Space::World) => device(self.drawing()).inverted(),
-            (Space::Page, Space::Device) => Some(device(Matrix::IDENTITY)),
-            (Space::Device, Space::Page) => {
-                let back = Real::from_int(1) / dots;
-                Some(Matrix::IDENTITY.scaled(back, back, Order::Append))
-            }
+    pub fn space_transform(&self, from: Space, to: Space, arithmetic: Arithmetic) -> Option<Matrix> {
+        match arithmetic {
+            Arithmetic::Nearest => self.between::<Real>((from, to), arithmetic),
+            Arithmetic::Lowered => self.between::<Lowered>((from, to), arithmetic),
         }
+    }
+
+    /// 数 `N` で計算する [`Graphics::space_transform`]。
+    fn between<N: Single>(&self, spaces: (Space, Space), arithmetic: Arithmetic) -> Option<Matrix> {
+        let dots = self.page.dots_in(arithmetic);
+        let identity = Matrix::IDENTITY.computed_in::<N>();
+        let placing = self.world.computed_in::<N>().under(&self.base.computed_in(), dots);
+        let drawing = || {
+            if self.shifted() {
+                let back = arithmetic.quotient(Real::from_bits(0xbf00_0000), dots);
+                placing.translated(back, back, Order::Append)
+            } else {
+                placing
+            }
+        };
+        let device = |matrix: Matrix<N>| matrix.scaled(dots, dots, Order::Append);
+        let found = match spaces {
+            (Space::World, Space::World) | (Space::Page, Space::Page) | (Space::Device, Space::Device) => Some(identity),
+            (Space::World, Space::Page) => Some(placing),
+            (Space::World, Space::Device) => Some(device(drawing())),
+            (Space::Page, Space::World) => placing.inverted(),
+            (Space::Device, Space::World) => device(drawing()).inverted(),
+            (Space::Page, Space::Device) => Some(device(identity)),
+            (Space::Device, Space::Page) => {
+                let back = arithmetic.quotient(Real::ONE, dots);
+                Some(identity.scaled(back, back, Order::Append))
+            }
+        };
+        found.map(|matrix| matrix.computed_in())
     }
 
     /// 描くのに使う変換 (移動は長さの単位)。

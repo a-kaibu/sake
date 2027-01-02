@@ -91,3 +91,34 @@ impl Arithmetic {
         }
     }
 }
+
+/// `world` の入れ物の中のワールド変換を、外の変換 `base` と合わせて、数 `N` で求める。
+fn contained<N: Single>(world: &Matrix, base: &Matrix, dots: Real) -> Matrix {
+    world.computed_in::<N>().contained(&base.computed_in(), dots).computed_in()
+}
+
+/// 長方形版の入れ物の外の変換を数 `N` で求める。
+fn mapped<N: Single>([dst, src]: [[Real; 4]; 2], [src_dots, dots]: [Real; 2], world: &Matrix, base: &Matrix) -> Option<Matrix> {
+    let mapping = Matrix::<N>::mapping(dst, src, src_dots)?;
+    Some(mapping.mapped(&world.computed_in(), &base.computed_in(), dots).computed_in())
+}
+
+impl Arithmetic {
+    /// 外の変換 `base` の中でワールド変換が `world` の時に開く入れ物の外の変換 ([`Matrix::contained`])。
+    #[must_use]
+    pub fn contained(self, world: &Matrix, base: &Matrix, dots: Real) -> Matrix {
+        match self {
+            Arithmetic::Nearest => contained::<Real>(world, base, dots),
+            Arithmetic::Lowered => contained::<Lowered>(world, base, dots),
+        }
+    }
+
+    /// 長方形版の入れ物の外の変換 ([`Matrix::mapping`] と [`Matrix::mapped`])。潰れた移す先は `None`。
+    #[must_use]
+    pub fn mapped(self, rects: [[Real; 4]; 2], lengths: [Real; 2], world: &Matrix, base: &Matrix) -> Option<Matrix> {
+        match self {
+            Arithmetic::Nearest => mapped::<Real>(rects, lengths, world, base),
+            Arithmetic::Lowered => mapped::<Lowered>(rects, lengths, world, base),
+        }
+    }
+}
