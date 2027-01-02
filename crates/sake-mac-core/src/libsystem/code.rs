@@ -1,7 +1,7 @@
 //! libSystem の関数の機械語を組み立てる。
 
 use crate::ctype;
-use crate::stdio::{Function, Unwind};
+use crate::stdio::{Function, Spawning, Unwind};
 use sake_mac_unwind::CONTEXT;
 
 use super::{BSD, PAGE, RUNES};
@@ -102,6 +102,48 @@ pub(super) fn until_none(code: &mut Vec<u8>, next: Function) {
     // 繰り返し: 次の関数を受け取る ; test rax, rax ; jz 抜ける ; call rax ; jmp 繰り返し
     host(code, next);
     code.extend_from_slice(&[0x48, 0x85, 0xC0, 0x74, 0x04, 0xFF, 0xD0, 0xEB, 0xF0]);
+}
+
+/// `fork`: `pthread_atfork` の関数を呼んでから分かれ、親と子でそれぞれの関数を呼ぶ。RBX は呼んだ数、R12 は `fork` の答え。
+#[flux_rs::spec(fn(&mut Vec<u8>))]
+pub(super) fn fork(code: &mut Vec<u8>) {
+    // push rbx ; push r12 ; sub rsp, 8 (呼び出しの時の RSP を 16 の倍数にする)
+    code.extend_from_slice(&[0x53, 0x41, 0x54, 0x48, 0x83, 0xEC, 0x08]);
+    counted(code, Function::Spawning(Spawning::BeforeFork));
+    host(code, Function::Spawning(Spawning::Fork));
+    // mov r12, rax ; test eax, eax ; jz 子
+    code.extend_from_slice(&[0x49, 0x89, 0xC4, 0x85, 0xC0, 0x74, 0x00]);
+    let to_child = code.len();
+    counted(code, Function::Spawning(Spawning::AfterForkParent));
+    // jmp 終わり
+    code.extend_from_slice(&[0xEB, 0x00]);
+    let to_end = code.len();
+    counted(code, Function::Spawning(Spawning::AfterForkChild));
+    for (from, to) in [(to_child, to_end), (to_end, code.len())] {
+        let [distance, ..] = to.saturating_sub(from).to_le_bytes();
+        if let Some(byte) = code.get_mut(from.saturating_sub(1)) {
+            *byte = distance;
+        }
+    }
+    // mov rax, r12 ; add rsp, 8 ; pop r12 ; pop rbx ; ret
+    code.extend_from_slice(&[0x4C, 0x89, 0xE0, 0x48, 0x83, 0xC4, 0x08, 0x41, 0x5C, 0x5B, 0xC3]);
+}
+
+/// ホストの `next` が 0 を返すまで、0 から数えた番号を渡して返した関数を呼び続ける。
+#[flux_rs::spec(fn(&mut Vec<u8>, Function))]
+fn counted(code: &mut Vec<u8>, next: Function) {
+    // xor ebx, ebx
+    code.extend_from_slice(&[0x31, 0xDB]);
+    let top = code.len();
+    // mov edi, ebx
+    code.extend_from_slice(&[0x89, 0xDF]);
+    host(code, next);
+    // test rax, rax ; jz 抜ける ; inc ebx ; call rax ; jmp 繰り返し
+    code.extend_from_slice(&[0x48, 0x85, 0xC0, 0x74, 0x06, 0xFF, 0xC3, 0xFF, 0xD0, 0xEB, 0x00]);
+    let [back, ..] = code.len().saturating_sub(top).to_le_bytes();
+    if let Some(byte) = code.last_mut() {
+        *byte = back.wrapping_neg();
+    }
 }
 
 /// `qsort`: 並べる順と入れ替えは実行の側が持ち、比較関数はここから呼ぶ (RBX は積むだけで、呼び出しの時の RSP を 16 の
