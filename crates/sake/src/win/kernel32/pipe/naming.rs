@@ -1,12 +1,15 @@
 //! パイプを作り開く関数の、呼び出しの文脈との口 ([`sake_winfiles::pipes`])。
 
+use kome::Deadline;
 use sake_host::{FoldedPath, HostPath};
 use sake_kernel32_core::files::names::NamePage;
 use sake_kernel32_core::pipe::naming::Naming;
 use sake_kernel32_core::pipe::naming::names::Parts;
+use sake_kernel32_core::pipe::naming::waits::Awaiting;
 use sake_kernel32_core::pipe::table::types::Lamp;
 use sake_kernel32_core::sync::EndKey;
 use sake_text::Wtf8;
+use sake_winapi::args::Millis;
 use sake_winapi::guest::Guest;
 use sake_winfiles::path::{PathError, decode};
 use sake_winfiles::pipes::PathNaming;
@@ -60,8 +63,18 @@ pub fn naming<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn PathNaming 
     ctx
 }
 
+impl Awaiting<FoldedPath> for Ctx<'_, '_, Kernel32> {
+    fn until(&self, millis: Millis) -> Deadline {
+        self.core().deadline(self.now(), millis.0)
+    }
+}
+
+/// 名前の空きを待つ関数の触る状態を借りる。
+pub fn awaiting<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Awaiting<FoldedPath> {
+    ctx
+}
+
 /// パイプの名前の部分の、大文字と小文字の違いを除いた鍵。
-#[must_use]
-pub fn pipe_key(parts: &Parts) -> FoldedPath {
+fn pipe_key(parts: &Parts) -> FoldedPath {
     HostPath::new(parts.iter().map(|part| Wtf8::from_units(part)).collect()).folded()
 }

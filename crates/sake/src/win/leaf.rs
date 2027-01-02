@@ -22,7 +22,7 @@ use super::ole32::com::Interface;
 mod shelf;
 pub use shelf::Shelf;
 use super::gui::Gui;
-use super::{Answered, Env, Pending, Reply, TlsReason, Whole, Windows, state};
+use super::{Answered, Env, Pending, Reply, TlsReason, Windows, state};
 use crate::end::End;
 use crate::svc::files::FileKey;
 use super::handles::SocketKey;

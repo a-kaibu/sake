@@ -1,6 +1,7 @@
 //! プロセスとモジュールの一覧の写し (`CreateToolhelp32Snapshot`) と、その項目のバイト。
 
 pub mod calls;
+pub mod taking;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
