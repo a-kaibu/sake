@@ -101,7 +101,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 }
                 let key = if private { Key { scope: Scope::Private(self.space), address: at } } else { shared_key(&self.memory, self.space, at) };
                 self.futexes.waiters.wait(key, Waiter { who, bitset });
-                Err(Failure::Waits(Waits { case: Case::EndlessFutex, done: 0, until, input: false, opened: None, queued: 0 }))
+                Err(Failure::Waits(Waits { case: Case::EndlessFutex, done: 0, until, input: false, opened: None, queued: 0, reading: None }))
             }
             Operation::Other => Err(Failure::Unsupported(Case::Futex)),
         }

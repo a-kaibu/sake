@@ -16,15 +16,18 @@ impl Bitmaps for D2d1 {
     fn shape(&self, at: u32) -> Result<Shape, Halt> {
         match self.objects.kind_ref(at) {
             Some(Object::Owned(_, Thing::Shared(shared))) => Ok(Shape { pixels: shared.pixels, format: shared.format, scale: per_dip(shared.dots), dots: shared.dots }),
-            Some(Object::Owned(_, Thing::Bitmap(held))) => Ok(Shape { pixels: held.image.pixels(), format: held.image.format(), scale: held.scale, dots: held.dots }),
+            Some(Object::Owned(_, Thing::Bitmap(held))) => {
+                let image = self.shelf.image(&held.image).ok_or(Halt::Refused(D2d1Case::NotObject.into()))?;
+                Ok(Shape { pixels: image.pixels(), format: image.format(), scale: held.scale, dots: held.dots })
+            }
             _ => Err(Halt::Refused(D2d1Case::NotObject.into())),
         }
     }
 
     fn image(&mut self, at: u32) -> Result<&mut Image, Halt> {
         match self.objects.kind_mut(at) {
-            Some(Object::Owned(_, Thing::Bitmap(held))) => Ok(&mut held.image),
-            Some(Object::Owned(_, Thing::Shared(_))) => self.snapshot.iter_mut().find(|(held, _)| *held == at).map(|(_, held)| &mut held.image).ok_or(Halt::Refused(D2d1Case::SurfacePixels.into())),
+            Some(Object::Owned(_, Thing::Bitmap(held))) => self.shelf.image_mut(&mut held.image).ok_or(Halt::Refused(D2d1Case::NotObject.into())),
+            Some(Object::Owned(_, Thing::Shared(_))) => self.snapshot.iter_mut().find(|(held, _)| *held == at).map(|(_, held)| &mut held.image).and_then(|image| self.shelf.image_mut(image)).ok_or(Halt::Refused(D2d1Case::SurfacePixels.into())),
             _ => Err(Halt::Refused(D2d1Case::NotObject.into())),
         }
     }

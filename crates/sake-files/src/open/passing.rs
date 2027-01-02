@@ -37,6 +37,7 @@ impl<S: Store> Files<S> {
         self.table.send_carrying(id, data, fds)?;
         if !data.is_empty() {
             self.table.stir_peer(id, crate::table::READABLE_NOW);
+            self.table.alert_peer(id, crate::terminal::Waking::Input);
         }
         Ok(())
     }

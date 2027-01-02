@@ -37,7 +37,7 @@ pub(super) fn load(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) ->
         return Ok(());
     }
     let values = needs::read_dc(ctx, api, dc, shared.rows())?;
-    shared.load(&mut super::bitmap::change(ctx, api, bitmap)?.image, &values);
+    shared.load(super::bitmap::pixels_mut(ctx, api, bitmap)?, &values);
     Ok(())
 }
 
@@ -55,6 +55,8 @@ pub(super) fn store(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -
     }
     let mut values = needs::read_dc(ctx, api, dc, shared.rows())?;
     let clips = needs::dc_clip(ctx, api, dc)?;
-    shared.store(&super::bitmap::bitmap(ctx.dll(), api, bitmap)?.image, &mut values, &clips);
+    let held = super::bitmap::bitmap(ctx.dll(), api, bitmap)?;
+    let image = super::bitmap::pixels_of(ctx.dll(), held).map_err(|_| super::object::stranger(api))?;
+    shared.store(image, &mut values, &clips);
     needs::write_dc(ctx, api, dc, shared.rows(), &values)
 }

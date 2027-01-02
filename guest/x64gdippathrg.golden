@@ -1,0 +1,161 @@
+gdippathrg: start
+before_startup
+path=18 unset
+region=18 unset
+path.null_out=18
+listed.null_points=18
+listed.null_types=18
+listed.null_out=18
+whole.null_points=18
+clone.null=2
+delete.null=2
+reset.null=2
+count.null=2
+points.null=2
+types.null=2
+fill.null=2
+fill.set.null=2
+region.null_out=18
+rect.null=18
+rect.null_out=18
+recti.null=18
+recti.null_out=18
+region.delete.null=2
+empty.null=2
+infinite.null=2
+made.unset=1
+value.unset=1
+path=0 made
+look0 000000000 000000000 cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc0 000000cc 000000cc 000000cc 000000cc
+fill.set=0
+look0 000000000 000000010 cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc0 000000cc 000000cc 000000cc 000000cc
+listed=0 made
+whole=0 made
+look0 000000030 000000000 3f800000 40000000 40400000 3fc00000 80000000 7fc00000 cccccccc cccccccc0 00000000 00000001 00000081 000000cc
+copy=0 made
+reset=0
+look0 000000000 000000000 cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc0 000000cc 000000cc 000000cc 000000cc
+look0 000000030 000000000 3f800000 40000000 40400000 3fc00000 80000000 7fc00000 cccccccc cccccccc0 00000000 00000001 00000081 000000cc
+look0 000000030 000000000 3f800000 c0000000 40400000 4effffff cf000000 4b800000 cccccccc cccccccc0 00000000 00000001 00000081 000000cc
+listed=3 null
+whole=3 null
+listed=3 null
+whole=3 unset
+listed=0 made
+whole=0 made
+look0 000000020 000000000 3f800000 40000000 40400000 3fc00000 cccccccc cccccccc cccccccc cccccccc0 00000000 00000001 000000cc 000000cc
+copy=0 made
+reset=0
+look0 000000000 000000000 cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc0 000000cc 000000cc 000000cc 000000cc
+look0 000000020 000000000 3f800000 40000000 40400000 3fc00000 cccccccc cccccccc cccccccc cccccccc0 00000000 00000001 000000cc 000000cc
+look0 000000020 000000000 3f800000 c0000000 40400000 4effffff cccccccc cccccccc cccccccc cccccccc0 00000000 00000001 000000cc 000000cc
+path=0 made
+look0 000000000 000000010 cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc0 000000cc 000000cc 000000cc 000000cc
+fill.set=0
+look0 000000000 000000020 cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc0 000000cc 000000cc 000000cc 000000cc
+listed=0 made
+whole=0 made
+look0 000000030 000000010 3f800000 40000000 40400000 3fc00000 80000000 7fc00000 cccccccc cccccccc0 00000000 00000001 00000081 000000cc
+copy=0 made
+reset=0
+look0 000000000 000000000 cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc0 000000cc 000000cc 000000cc 000000cc
+look0 000000030 000000010 3f800000 40000000 40400000 3fc00000 80000000 7fc00000 cccccccc cccccccc0 00000000 00000001 00000081 000000cc
+look0 000000030 000000010 3f800000 c0000000 40400000 4effffff cf000000 4b800000 cccccccc cccccccc0 00000000 00000001 00000081 000000cc
+listed=3 null
+whole=3 null
+listed=3 null
+whole=3 unset
+listed=0 made
+whole=0 made
+look0 000000020 000000010 3f800000 40000000 40400000 3fc00000 cccccccc cccccccc cccccccc cccccccc0 00000000 00000001 000000cc 000000cc
+copy=0 made
+reset=0
+look0 000000000 000000000 cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc0 000000cc 000000cc 000000cc 000000cc
+look0 000000020 000000010 3f800000 40000000 40400000 3fc00000 cccccccc cccccccc cccccccc cccccccc0 00000000 00000001 000000cc 000000cc
+look0 000000020 000000010 3f800000 c0000000 40400000 4effffff cccccccc cccccccc cccccccc cccccccc0 00000000 00000001 000000cc 000000cc
+path=0 made
+look0 000000000 000000020 cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc0 000000cc 000000cc 000000cc 000000cc
+fill.set=0
+look0 000000000 ffffffff0 cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc0 000000cc 000000cc 000000cc 000000cc
+listed=3 null
+whole=3 null
+listed=3 null
+whole=3 null
+listed=3 null
+whole=3 unset
+listed=3 null
+whole=3 null
+path=0 made
+look0 000000000 ffffffff0 cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc0 000000cc 000000cc 000000cc 000000cc
+fill.set=0
+look0 000000000 000000000 cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc cccccccc0 000000cc 000000cc 000000cc 000000cc
+listed=3 null
+whole=3 null
+listed=3 null
+whole=3 null
+listed=3 null
+whole=3 unset
+listed=3 null
+whole=3 null
+region=0 made
+rect=0 made
+recti=0 made
+empty=0
+infinite=0
+delete=0
+empty=0
+infinite=0
+delete=0
+empty=0
+infinite=0
+delete=0
+path.null_out=2
+listed.null_points=2
+listed.null_types=2
+listed.null_out=2
+whole.null_points=2
+clone.null=2
+delete.null=2
+reset.null=2
+count.null=2
+points.null=2
+types.null=2
+fill.null=2
+fill.set.null=2
+region.null_out=2
+rect.null=2
+rect.null_out=2
+recti.null=2
+recti.null_out=2
+region.delete.null=2
+empty.null=2
+infinite.null=2
+made.unset=1
+value.unset=1
+after_shutdown
+path=18 unset
+region=18 unset
+path.null_out=18
+listed.null_points=18
+listed.null_types=18
+listed.null_out=18
+whole.null_points=18
+clone.null=2
+delete.null=2
+reset.null=2
+count.null=2
+points.null=2
+types.null=2
+fill.null=2
+fill.set.null=2
+region.null_out=18
+rect.null=18
+rect.null_out=18
+recti.null=18
+recti.null_out=18
+region.delete.null=2
+empty.null=2
+infinite.null=2
+made.unset=1
+value.unset=1
+gdippathrg: end

@@ -16,7 +16,7 @@ use sake::win::{Reply, access_violation, state};
 use sake_gdi32::Hgdi;
 use sake_gdi32::regions::complexity;
 use sake_gdi32::surface::Area;
-use sake_user32_core::shift::{Clipping, Scrolled, scrolled, Stride, copy_within};
+use sake_user32_core::shift::{part_on_screen, Clipping, Scrolled, scrolled, Stride, copy_within};
 use sake_gdi32::surface::Region;
 
 use crate::cases::User32Case;
@@ -43,16 +43,22 @@ const SW_ERASE: u32 = 0b100;
 /// 見えるウィンドウの中身を動かして、描き直しの要る所を返す。見えないウィンドウでは何もしない。
 ///
 /// # 契約
-/// - 拒む: 見える子のあるウィンドウ、[`seen`] の拒む子、キャレットを持つウィンドウ、画面の外へ出たウィンドウ、kome の失敗なら `End`
+/// - 拒む: 動かす所に掛かる見える子のあるウィンドウ、[`seen`] の拒む子、キャレットを持つウィンドウ、画面の外へ出たウィンドウ、kome の失敗なら `End`
 /// - 後: クライアントの画素を動かしてホストへ見せ、前の更新の領域と合わせた答え @test(sake::guests scrollwin::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 画素を動かした後で止まる
-fn move_pixels(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, by: (i64, i64), part: Option<Area>, clip: Option<Area>) -> Result<Scrolled, End> {
+pub(crate) fn move_pixels(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, by: (i64, i64), part: Option<Area>, clip: Option<Area>) -> Result<Scrolled, End> {
     let user = ctx.dll();
     if !user.windows.shown(hwnd) {
         return Ok(Scrolled::default());
     }
     let window = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-    let child_shown = window.children.iter().any(|child| user.window(child.0).is_some_and(crate::Window::visible));
+    // 部分を指すと子は動かない。部分に掛かる子の画素の動かし方は測っていない。
+    let client = window.client();
+    let moving = match part {
+        Some(part) => part_on_screen(client, part),
+        None => client,
+    };
+    let child_shown = window.children.iter().any(|child| user.window(child.0).is_some_and(|child| child.visible() && !child.window.intersect(moving).is_empty()));
     if child_shown {
         return Err(unsupported(api, User32Case::ScrollWindowFamily));
     }

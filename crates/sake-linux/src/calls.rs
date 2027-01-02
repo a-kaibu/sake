@@ -79,6 +79,7 @@ pub use ipc::MessageCall;
 mod semaphores;
 pub use semaphores::SemaphoreCall;
 mod shared_memory;
+mod signaling;
 pub use shared_memory::SegmentCall;
 mod inotify;
 mod pidfd;

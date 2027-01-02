@@ -17,6 +17,9 @@ use crate::User;
 use crate::cases::User32Case;
 use crate::seq::{self, Param, Send, Step};
 
+/// WINDOWPOS の SWP_SHOWWINDOW。
+const SWP_SHOWWINDOW: u32 = 0x0040;
+
 /// WINDOWPOS の SWP_NOCLIENTSIZE。
 const SWP_NOCLIENTSIZE: u32 = 0x0800;
 
@@ -52,19 +55,34 @@ pub(in crate::inherited::listview) fn placed(ctx: &mut Ctx<'_, '_, User>, args: 
     let Ok([_, _, _, _, _, _, flags]) = ctx.read_or_raise::<[u32; 7]>(Va::new(args.3.0))? else {
         return Err(unsupported(API, User32Case::UnreadableWritableMemory));
     };
+    // 見せた一覧は、スクロールバーの範囲を今の中身に合わせる。
+    if flags & SWP_SHOWWINDOW != 0 {
+        let steps = vec![super::super::bars::placing_step(list)];
+        return seq::answering(ctx, steps, 0);
+    }
     let head = match ctx.dll().inherited.get(&list) {
         Some(Inherited::List(state)) if state.header != 0 && flags & SWP_NOCLIENTSIZE == 0 => Hwnd(state.head),
         _ => return super::super::fallback(ctx, args),
     };
+    let mut steps = relaying(ctx, list, head)?;
+    let client = ctx.dll().window(list.0).ok_or(sake::win::state("一覧のウィンドウが無い"))?.client();
+    steps.extend(crate::defproc::position_steps(ctx.dll(), list, flags, client)?);
+    seq::answering(ctx, steps, 0)
+}
+
+/// 一覧 `list` の今のクライアントの大きさを見出し `head` へ HDM_LAYOUT で尋ね、その所へ置き直す段。
+///
+/// # 契約
+/// - 拒む: 一覧が無いか、ゲストのメモリが足りなければ `End`
+/// - 後: 入れ物を取り、問いと [`moved`] の段 @test(sake::guests listgrow::the_default_host_matches_windows) @test(sake::guests listscroll::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 入れ物を取った後で止まる
+pub(in crate::inherited::listview) fn relaying(ctx: &mut Ctx<'_, '_, User>, list: Hwnd, head: Hwnd) -> Result<Vec<Step>, End> {
     let (width, height) = ctx.dll().window(list.0).ok_or(sake::win::state("一覧のウィンドウが無い"))?.client().size();
     let buffer = ctx.heap_alloc_zeroed(layout::BYTES)?.ok_or(unsupported(API, User32Case::ListItemForm))?;
     let words = layout::asked(buffer, sake_geom::Size { width, height });
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &le_bytes(&words)).or_unsupported(API, User32Case::UnreadableWritableMemory)?;
     let ask = Step::Send(Send { hwnd: head, message: layout::HDM_LAYOUT, wparam: Param::Value(0), lparam: Param::Value(buffer), check: seq::Check::Nothing });
-    let mut steps = vec![ask, then(list, Act::Lay(buffer))];
-    let client = ctx.dll().window(list.0).ok_or(sake::win::state("一覧のウィンドウが無い"))?.client();
-    steps.extend(crate::defproc::position_steps(ctx.dll(), list, flags, client)?);
-    seq::answering(ctx, steps, 0)
+    Ok(vec![ask, then(list, Act::Lay(buffer))])
 }
 
 /// HDM_LAYOUT の答えの入れ物 `buffer` を返し、見出しをその所へ置き直す段。

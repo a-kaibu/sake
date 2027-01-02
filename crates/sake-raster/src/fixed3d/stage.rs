@@ -38,7 +38,7 @@ use self::read::{placed, read};
 
 use sake_num::{Absent, OrAbsent as _};
 
-use super::program::{CONSTANTS, Inputs, PixelProgram, Place, SAMPLERS, Shade};
+use super::program::{CONSTANTS, Held, Inputs, PixelProgram, Place, SAMPLERS, Shade};
 use super::aniso::Footprint;
 use super::color::Rgba;
 use super::format::Format;

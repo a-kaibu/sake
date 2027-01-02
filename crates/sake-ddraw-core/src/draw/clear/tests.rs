@@ -16,9 +16,10 @@ proptest! {
         let mut memory = memory();
         let mut shown = Shown::default();
         let cleared = run(&mut table, &mut memory, |mut state| DeviceClear::paint(&mut state, (THIS, DataLength(0), Va::new(0), Flags(flags), Color(0), SingleBits(0), Number(0)), &mut shown));
-        match (flags & !7, flags) {
-            (0, 0) => prop_assert_eq!(cleared.ok(), Some(E_INVALIDARG)),
-            _ => prop_assert!(cleared.is_err()),
+        if flags % 8 == 0 {
+            prop_assert_eq!(cleared.ok(), Some(E_INVALIDARG));
+        } else {
+            prop_assert!(cleared.is_err());
         }
         let viewport = run(&mut table, &mut memory, |mut state| ViewportClear::paint(&mut state, (THIS, DataLength(0), DATA, Flags(flags)), &mut shown));
         prop_assert!(viewport.is_err());

@@ -3,6 +3,7 @@
 //! どの OS の層にも依らない。ゲストは自分の OS の呼び出しでつなぎ、ホストは [`HostListener`] と [`HostSocket`] で答える。
 //! ホストの送りは持てる量に数えない (ゲストから見えるのは、届く内容の順番だけ)。
 
+use crate::terminal::Waking;
 use crate::table::READABLE_NOW;
 use crate::bound::SocketName;
 use crate::shown::SocketKind;
@@ -64,6 +65,9 @@ impl<S: Store> Files<S> {
     pub fn host_send(&mut self, socket: &HostSocket, data: &[u8]) -> Answer<()> {
         self.table.pairs_mut().deliver(socket.0, data)?;
         self.table.stir_peer(socket.0, READABLE_NOW);
+        if !data.is_empty() {
+            self.table.alert_peer(socket.0, Waking::Input);
+        }
         Ok(())
     }
 
