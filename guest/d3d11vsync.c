@@ -1,9 +1,10 @@
-/* Present の待ち方を測るための一時的なゲスト。 */
+/* Present が垂直の帰線を待つこと: 間隔 0 はすぐ戻り、間隔 1 と 4 は帰線の分だけ戻らない。写す出し方と順に入れ替える
+ * 出し方、隠れた窓と表示中の窓で、10 回の呼び出しの合計の長さを大まかに比べる (更新の速さと画面の状態で細かい
+ * 長さは変わる)。 */
 #include "user.h"
 #include "d3d11.h"
 
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
-IMPORT void WINAPI Sleep(DWORD milliseconds);
 IMPORT BOOL WINAPI QueryPerformanceCounter(long long *count);
 IMPORT BOOL WINAPI QueryPerformanceFrequency(long long *count);
 IMPORT DWORD WINAPI D3D11CreateDeviceAndSwapChain(void *adapter, DWORD type, HANDLE software, DWORD flags, const DWORD *levels, DWORD count, DWORD sdk, const DWORD *desc, void **chain, void **device, DWORD *level, void **context);
@@ -19,24 +20,14 @@ static DWORD now(void) {
     return (DWORD)count;
 }
 
-static void run(void *chain, DWORD interval, DWORD pause) {
-    DWORD at, last;
-    put_value("interval", interval);
-    put_value("pause", pause);
-    last = now();
+/* 10 回出して、成功した数と、合計のミリ秒を返す。 */
+static DWORD took(void *chain, DWORD interval) {
+    DWORD at, ok = 0, first = now();
     for (at = 0; at < 10; at++) {
-        DWORD answer, next;
-        if (pause) {
-            Sleep(pause);
-            last = now();
-        }
-        answer = SLOT(PRESENT, chain, 8)(chain, interval, 0);
-        next = now();
-        put_value("hr", answer);
-        put_value("us", (next - last) / (frequency / 1000000u));
-        last = next;
+        ok += SLOT(PRESENT, chain, 8)(chain, interval, 0) == 0;
     }
-    done();
+    put_value("ok", ok);
+    return (now() - first) / (frequency / 1000u);
 }
 
 void entry(void) {
@@ -50,8 +41,6 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     QueryPerformanceFrequency(&count);
     frequency = (DWORD)count;
-    put_value("frequency", frequency);
-    done();
     wc.proc = DefWindowProcA;
     wc.instance = GetModuleHandleA(NULL);
     wc.class_name = "vsync";
@@ -73,11 +62,11 @@ void entry(void) {
             put_value("shown", shown);
             put_value("make", D3D11CreateDeviceAndSwapChain(NULL, 5, NULL, 0, LEVELS, 1, 7, words, &chain, &made, NULL, &immediate));
             done();
-            run(chain, 0, 0);
-            run(chain, 1, 0);
-            run(chain, 2, 0);
-            run(chain, 4, 0);
-            run(chain, 1, 40);
+            put_value("at-once", took(chain, 0) < 100);
+            put_value("one", took(chain, 1) > 50);
+            put_value("four", took(chain, 4) > 150);
+            put_value("too-many", SLOT(PRESENT, chain, 8)(chain, 5, 0));
+            done();
             DestroyWindow(window);
         }
     }

@@ -18937,7 +18937,8 @@ golden = true
 
 [[guest]]
 name = "d3d11vsync"
-about = "Direct3D 11 の Present の待ち方"
+about = "Direct3D 11 の Present が垂直の帰線を待つこと"
+golden = true
 
 [[guest]]
 name = "d3d11cube"
