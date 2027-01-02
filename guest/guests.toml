@@ -20584,6 +20584,13 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "wicenccmyk"
+about = "CMYK の JPEG の書き出しのゲスト (`guest/wicenccmyk.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "wicencadam"
 about = "PNG の飛び越しのゲスト (`guest/wicencadam.c`)。"
 golden = true
