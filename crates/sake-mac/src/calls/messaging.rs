@@ -17,7 +17,6 @@ use sake_process::input::Input;
 use sake_x64::{Cpu, Reg};
 
 use super::{Outcome, Service, Stop, stamp};
-
 mod agent;
 mod app;
 mod collections;

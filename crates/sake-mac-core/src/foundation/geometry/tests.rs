@@ -67,7 +67,13 @@ proptest! {
     fn the_parts_cover_the_rect_once(rect in whole(), amount in 0_i8..8, value in 0_u64..4) {
         let [slice, rest] = divide(rect, f64::from(amount), Edge::from_value(value).unwrap());
         for cell in cells() {
-            prop_assert_eq!(usize::from(contains(slice, cell)) + usize::from(contains(rest, cell)), usize::from(contains(rect, cell)));
+            let holding = [slice, rest].into_iter().filter(|part| contains(*part, cell)).count();
+            prop_assert_eq!(holding, usize::from(contains(rect, cell)));
         }
+    }
+
+    #[test]
+    fn sizes_are_equal_as_pairs(a in [0_i8..3, 0_i8..3], b in [0_i8..3, 0_i8..3]) {
+        prop_assert_eq!(equal_sizes(a.map(f64::from), b.map(f64::from)), a == b);
     }
 }
