@@ -21,12 +21,19 @@ pub(super) struct Classes {
     string: [u64; 2],
     /// 定数の文字列のクラスとそのメタクラス。
     constant: [u64; 2],
+    /// `NSArray`。
+    array: u64,
 }
 
 impl Classes {
+    /// `NSArray` のクラス。
+    pub(super) const fn array(&self) -> u64 {
+        self.array
+    }
+
     pub(super) const fn new(framework: &Framework) -> Classes {
-        let [string, constant, ..] = &framework.classes;
-        Classes { string: [string.at, string.meta], constant: [constant.at, constant.meta] }
+        let [string, constant, _, _, _, _, _, array, ..] = &framework.classes;
+        Classes { string: [string.at, string.meta], constant: [constant.at, constant.meta], array: array.at }
     }
 }
 

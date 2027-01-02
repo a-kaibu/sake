@@ -1158,6 +1158,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipsts"
+about = "GdipSaveImageToStream の BMP"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -3027,6 +3033,14 @@ codepage = 1252
 name = "shbrowse"
 about = "SHBrowseForFolderA の窓と木とコールバックのゲスト (`guest/shbrowse.c`)。"
 golden = true
+
+[[guest]]
+name = "x64shbrowse"
+about = "shbrowse.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
 
 [[guest]]
 name = "knownfolders"
@@ -6672,6 +6686,11 @@ about = "テクスチャを作る呼び出しの通す組を測る Direct3D 8 �
 golden = true
 
 [[guest]]
+name = "d3d8vsreads"
+about = "一部だけ書いた色を読まない頂点シェーダーの描画を測る Direct3D 8 のゲスト (`guest/d3d8vsreads.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -9985,6 +10004,11 @@ about = "Direct3D 7 の HAL の装置の明るさとアルファだけのテク�
 golden = true
 
 [[guest]]
+name = "d3d7halkey"
+about = "Direct3D 7 の HAL の装置のカラーキーを付けたテクスチャの描画を確かめるゲスト (`guest/d3d7halkey.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d7haltri"
 about = "Direct3D 7 の HAL の装置の三角形・線・点の描画を確かめるゲスト (`guest/d3d7haltri.c`)。"
 golden = true
@@ -11028,6 +11052,12 @@ exit = 42
 [[guest]]
 name = "d2doffbrush"
 about = "Direct2D の TARGET のビットマップのブラシで塗るゲスト (`guest/d2doffbrush.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2doffeffect"
+about = "Direct2D の TARGET のビットマップをエフェクトの入力にするゲスト (`guest/d2doffeffect.c`)。"
 golden = true
 exit = 42
 
@@ -18898,6 +18928,11 @@ golden = true
 [[guest]]
 name = "d3d11topology2"
 about = "Direct3D 11 の点と線の向きと塗り方の状態と画素の位置"
+golden = true
+
+[[guest]]
+name = "d3d11restart"
+about = "Direct3D 11 の番号のバッファから描く帯と切れ目の番号"
 golden = true
 
 [[guest]]

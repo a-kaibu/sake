@@ -440,3 +440,4 @@ GdipGetDpiX@8
 GdipGetDpiY@8
 GdipCloneBitmapAreaI@28
 GdipCloneBitmapArea@28
+GdipSaveImageToStream@16

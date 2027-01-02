@@ -8,6 +8,7 @@ use sake_user32_core::stray::Strays;
 use sake_num::{Absent, OrAbsent};
 use sake_user32_core::dcwindow::{DcAim, Lookup};
 use sake_user32_core::updatewindow::{Flush, Updating};
+use sake_user32_core::windowdc::{Frame, Framed, Framing, KeptDcs, screen_window};
 use sake_save::Save;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use core::fmt::Debug;
@@ -185,15 +186,6 @@ impl Dcs {
     }
 }
 
-/// GetDC・ReleaseDC で画面の DC を指すウィンドウか: NULL とデスクトップのウィンドウ (Windows 実機 guest/deskdc.golden:
-/// GetDC(GetDesktopWindow()) は画面の DC を返し、ReleaseDC(NULL, その DC) でも返せる)。
-///
-/// # 契約
-/// - 後: `hwnd` が 0 か [`super::desktop::DESKTOP`] なら真 @kani(user_screen_window)
-pub(super) const fn screen_window(hwnd: u32) -> bool {
-    hwnd == 0 || hwnd == super::desktop::DESKTOP
-}
-
 /// # 契約
 /// - 拒む: 無いウィンドウ、別のプロセスのウィンドウ、別のスレッドの CS_OWNDC か CS_CLASSDC のウィンドウなら `End`。DC を作れなければ `Limit(Objects)`
 /// - 後: hWnd が NULL かデスクトップのウィンドウなら画面の DC を作って返す (Windows 実機 guest/deskdc.golden)。他は (別のスレッドのウィンドウでも、持ち主に何も送らずに) クライアントの全体へ描くウィンドウの DC を作って覚え、返す。CS_OWNDC と CS_CLASSDC のクラスなら [`kept_dc`] の DC を返す @test(sake::guests screen::the_default_host_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows) @test(sake::guests owndc::the_default_host_matches_windows)
@@ -217,36 +209,6 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Re
         return Ok(Reply::Return(kept.0));
     }
     let dc = super::needs::window_dc(ctx, hwnd, None)?;
-    ctx.dll_mut().dcs.give(dc, WindowDc { hwnd, kind: DcKind::Get });
-    Ok(Reply::Return(dc.0))
-}
-
-/// # 契約
-/// - 拒む: NULL とデスクトップのウィンドウ、無いウィンドウ、別のプロセスのウィンドウ、子のウィンドウ、WS_CLIPCHILDREN のウィンドウ、CS_OWNDC か CS_CLASSDC のクラスのウィンドウ (どれも Windows で測っていない) なら `End`。DC を作れなければ `Limit(Objects)`
-/// - 後: 枠を含むウィンドウの全体へ描く DC を作って覚え、返す。原点はウィンドウの左上で、ReleaseDC で返す (Windows 実機 guest/windc.golden) @test(sake::guests windc::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 面に枠の層を持たせた後で、DC を作れない
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
-pub(super) fn get_window_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    let at = ctx.at();
-    const API: &str = "GetWindowDC";
-    if screen_window(hwnd.0) {
-        return Err(unsupported(API, User32Case::WindowDcOfScreen));
-    }
-    let window = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    let (owner, style, whole) = (window.thread, window.style, window.window);
-    if owner != at.thread {
-        super::across::same_process(ctx, API, owner)?;
-    }
-    if style & super::frame::WS_CLIPCHILDREN != 0 {
-        return Err(unsupported(API, User32Case::WindowDcClippingChildren));
-    }
-    if kept_kind(ctx.dll(), hwnd).is_some() {
-        return Err(unsupported(API, User32Case::WindowDcOfKeptDc));
-    }
-    if !super::needs::surfaces(ctx).1.frame(hwnd, whole) {
-        return Err(unsupported(API, User32Case::WindowDcOfChild));
-    }
-    let dc = ctx.under_mut().whole_dc(hwnd, None).ok_or(End::Limit(kome::Resource::Objects))?;
     ctx.dll_mut().dcs.give(dc, WindowDc { hwnd, kind: DcKind::Get });
     Ok(Reply::Return(dc.0))
 }
@@ -560,6 +522,43 @@ impl Carry<User> for Flush {
 
     fn received(_: Arrived<'_>) -> Result<(), End> {
         Err(state("WM_PAINT の知らせは、UpdateWindow に戻らない"))
+    }
+}
+
+/// GetWindowDC の借りる状態。
+pub(crate) fn framing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Framing<'a> {
+    let (thread, user) = (ctx.thread(), ctx.dll());
+    Framing { windows: &user.windows, kept: user, thread }
+}
+
+impl KeptDcs for User {
+    fn keeps_dc(&self, hwnd: Hwnd) -> bool {
+        kept_kind(self, hwnd).is_some()
+    }
+}
+
+impl Carry<User> for Frame {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Framed, N>, End> {
+        let reply = match self {
+            Frame::SameProcess { owner } => {
+                super::across::same_process(ctx, "GetWindowDC", owner)?;
+                Framed::Checked
+            }
+            Frame::Whole { hwnd, window } => {
+                if super::needs::surfaces(ctx).1.frame(hwnd, window) {
+                    let dc = ctx.under_mut().whole_dc(hwnd, None).ok_or(End::Limit(kome::Resource::Objects))?;
+                    ctx.dll_mut().dcs.give(dc, WindowDc { hwnd, kind: DcKind::Get });
+                    Framed::Dc(dc.0)
+                } else {
+                    Framed::Child
+                }
+            }
+        };
+        Ok(Carried::Now(reply, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Framed, End> {
+        Err(state("枠の DC の答えは、後から届かない"))
     }
 }
 

@@ -52,7 +52,7 @@ pub use method::Method;
 pub use tabs::TabMethod;
 pub use text::TextMethod;
 pub use sending::Sending;
-pub use methods::{AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Setting, TimerMethod, View, Window};
+pub use methods::{AlertMethod, Application, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Setting, TimerMethod, View, Window};
 
 use crate::appkit::Notice;
 use crate::libsystem::PAGE;
@@ -162,8 +162,6 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let filing = files::tables(&mut assembly);
     let [titled, scroll] = containers::tables(&mut assembly);
     let [mut tabbed, heading] = tabs::tables(&mut assembly);
-    let [count, object_at] = [Array::Count, Array::ObjectAt].map(|method| assembly.ask(Method::Array(method)));
-    let mut array = methods([(b"count", count), (b"objectAtIndex:", object_at), (b"objectAtIndexedSubscript:", object_at), (b"enumerateObjectsUsingBlock:", screen::enumerate(&mut assembly, count, object_at))]);
     let [display, display_class] = screen::tables(&mut assembly);
     let [control, field] = fields::tables(&mut assembly);
     let [text, text_view] = text::tables(&mut assembly);
@@ -180,7 +178,6 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let menus = menus::tables(&mut assembly);
     let application: Methods = application.into_iter().chain(stopping).chain(menus.application.iter().cloned()).chain(events.application.iter().cloned()).collect();
     view.extend(looks.view.iter().cloned());
-    array.extend(filing.array.iter().cloned());
     tabbed.extend(looks.tabbed.iter().cloned());
     color.extend(looks.color.iter().cloned());
     color_class.extend(looks.color_class.iter().cloned());
@@ -211,7 +208,6 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             Class::Application => (&application, &[]),
             Class::Window => (&window, &[]),
             Class::View => (&view, &[]),
-            Class::Array => (&array, &[&filing.array_class]),
             Class::Screen => (&display, &[&display_class]),
             Class::SavePanel => (&filing.save, &[&filing.save_class]),
             Class::OpenPanel => (&filing.open, &[&filing.open_class]),

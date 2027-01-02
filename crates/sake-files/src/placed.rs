@@ -39,16 +39,16 @@ impl<S: Store> Files<S> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use proptest::prelude::*;
 
     use super::*;
     use crate::store::InMemory;
     use crate::{Process, Rules, Start, Time};
 
-    const OWNER: Identity = Identity { user: 7, group: 8 };
+    pub(crate) const OWNER: Identity = Identity { user: 7, group: 8 };
 
-    fn files() -> Files<InMemory> {
+    pub(crate) fn files() -> Files<InMemory> {
         let start = Start { process: Process(2), identity: OWNER, root: OWNER, mode: 0o755, mask: 0o022, descriptors: 8, now: Time { seconds: 0, nanos: 0 } };
         Files::new(Rules::LINUX, start, InMemory::new(1 << 20))
     }

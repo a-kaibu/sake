@@ -10,6 +10,7 @@ mod sums;
 pub(super) use self::sums::{Weighted, Sums};
 
 mod address;
+mod key;
 mod filter;
 mod solid;
 
@@ -17,6 +18,7 @@ pub use self::address::Address;
 pub use self::filter::{Filter, FilterCodes};
 pub use self::solid::Solid;
 
+use core::cmp::Ordering;
 use super::generation::{Generation, STEPS, step};
 use sake_num::{Absent, OrAbsent as _};
 use crate::single::low_f32;
@@ -90,6 +92,17 @@ pub struct Texture<'a> {
     pub body: Body<'a>,
     /// 線形の標本の座標の丸め方の世代。
     pub subtexel: Generation,
+    /// 透けさせる画素 (Direct3D 7 のカラーキー)。
+    pub key: Option<Key>,
+}
+
+/// 透けさせる画素: 生の値の `mask` のビットが `value` の画素。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Key {
+    /// 比べる値。
+    pub value: u32,
+    /// 比べるビット。
+    pub mask: u32,
 }
 
 impl Texture<'_> {
@@ -150,7 +163,8 @@ impl Texture<'_> {
                     }
                 }
             }
-            return Weighted::Whole(sums);
+            let total = near.saturating_add(far).saturating_mul(above.saturating_add(below));
+            return Weighted::Whole(if self.key.is_some() { sums.map(|sum| evened(sum, total)) } else { sums });
         }
         // 縦に二組を混ぜてから、横に混ぜる。
         let [across, down] = [far, below].map(|weight| low_f32(weight) / low_f32(STEPS.unsigned_abs()));
@@ -232,6 +246,22 @@ impl Texture<'_> {
         let filter = self.mips.filter(|_| shrunk).map(|mips| mips.filter).absent(Absent::Omitted, self.filter);
         read(filter, level).mixed((part != 0).then(|| read(filter, level.saturating_add(1))), part, sums)
     }
+}
+
+/// 重みの和 `sum` を、値の刻みの最も近い所へ寄せる。ちょうど中ほどは偶数の側。`total` は全ての重み。
+///
+/// Direct3D 7 の HAL の装置は、カラーキーを使うテクスチャの混ぜをこう丸める。
+///
+/// # 契約
+/// - 後: 最も近い値の `total` 倍 @test(sake::guests d3d7halkey::the_default_host_matches_windows)
+fn evened(sum: u32, total: u32) -> u32 {
+    let (value, rest) = (sum.checked_div(total).absent(Absent::DividedByZero, 0), sum.checked_rem(total).absent(Absent::DividedByZero, 0));
+    let up = match rest.saturating_mul(2).cmp(&total) {
+        Ordering::Greater => 1,
+        Ordering::Equal => value & 1,
+        Ordering::Less => 0,
+    };
+    value.saturating_add(up).saturating_mul(total)
 }
 
 /// 左上・右上・左下・右下の値 `corners` を、縦の二組を重み `down` で混ぜてから、横に重み `across` で混ぜた値。

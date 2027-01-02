@@ -137,7 +137,7 @@ impl<S: Store> Files<S> {
         for (name, told) in [(&b"/mountinfo"[..], Told::Mounts(told_of, MountList::Info)), (b"/mounts", Told::Mounts(told_of, MountList::Table))] {
             self.expose(&[inner, name].concat(), NewBody::Told(told), (own, TOLD_RIGHTS), system)?;
         }
-        for (name, magic) in [(&b"/exe"[..], Magic::Program(process)), (b"/root", Magic::Root), (b"/cwd", Magic::Place(process))] {
+        for (name, magic) in [(&b"/exe"[..], Magic::Program(process)), (b"/root", Magic::Root(process)), (b"/cwd", Magic::Place(process))] {
             let magic = if guarded { Magic::Guarded } else { magic };
             self.expose(&[inner, name].concat(), NewBody::Magic(magic), (own, RIGHTS), system)?;
         }

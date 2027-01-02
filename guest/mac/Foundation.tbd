@@ -5,5 +5,5 @@ install-name: '/System/Library/Frameworks/Foundation.framework/Versions/C/Founda
 exports:
   - targets: [ x86_64-macos ]
     symbols: [ _NSDefaultRunLoopMode, _NSRunLoopCommonModes, _NSLog, _NSWindowDidEnterFullScreenNotification, _NSWindowDidExitFullScreenNotification, _NSWindowDidMoveNotification, _NSWindowDidResizeNotification, _NSWindowDidMiniaturizeNotification, _NSWindowDidDeminiaturizeNotification, _NSSearchPathForDirectoriesInDomains ]
-    objc-classes: [ NSString, NSAutoreleasePool, NSDate, NSTimer, NSRunLoop, NSProcessInfo, NSBundle, NSNotificationCenter, NSArray, NSURL, NSDictionary, NSAttributedString ]
+    objc-classes: [ NSString, NSMutableArray, NSMutableDictionary, NSAutoreleasePool, NSDate, NSTimer, NSRunLoop, NSProcessInfo, NSBundle, NSNotificationCenter, NSArray, NSURL, NSDictionary, NSAttributedString ]
 ...

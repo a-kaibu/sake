@@ -2,11 +2,15 @@
 
 use sake::end::End;
 use sake::win::ctx::Ctx;
+use sake::win::state;
 use sake::win::step::ended;
 use sake_shlwapi_core::memstream::held::{self, Dropped};
+use sake_shlwapi_core::memstream::resize::{self, Resized, Write};
+use sake_shlwapi_core::memstream::want::{Got, Want};
 use sake_winapi::args::ComObject;
+use sake_winapi::step::{Operation, Step};
 
-use crate::{Shlwapi, needs};
+use crate::{Shlwapi, heap, needs};
 
 /// 流れ `this` の位置。SHCreateMemStream の流れでなければ `None`。
 ///
@@ -36,6 +40,24 @@ pub fn seek(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, this: ComObject, 
 /// SHCreateMemStream の流れでないか、中身を読めなければ `End`。
 pub fn rest(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, this: ComObject) -> Result<Vec<u8>, End> {
     held::rest(needs::streams(ctx), this).map_err(|halt| ended(api, halt))
+}
+
+/// 流れ `this` の今の位置に `bytes` を書き、位置を進める。
+///
+/// # 契約
+/// - 後: 流れの IStream::Write と同じ @test(sake::guests gdipsts::the_default_host_matches_windows)
+///
+/// # Errors
+///
+/// SHCreateMemStream の流れでないか、ブロックを取れなければ `End`。
+pub fn write(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, this: ComObject, bytes: Vec<u8>) -> Result<(), End> {
+    let mut step = resize::put(needs::streams(ctx), this, bytes).map_err(|halt| ended(api, halt))?;
+    while let Step::Ask(want, next) = step {
+        let Want::Heap(wanted) = want else { return Err(state("流れへの書き込みがヒープでない頼みを出した")) };
+        let got = Got::Address(heap::served(ctx, wanted)?);
+        step = Resized::<Write>::resume(needs::streams(ctx), next, got).map_err(|halt| ended(api, halt))?;
+    }
+    Ok(())
 }
 
 /// 流れ `this` の参照を一つ増やす。

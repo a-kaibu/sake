@@ -16,6 +16,7 @@ use crate::common::table::Table;
 use crate::d3d8::cases::D3d8Case;
 use crate::d3d8::declared;
 use crate::d3d8::feed::{Feed, Reach, inputs, joined, vertex_end};
+use crate::d3d8::reads::observed;
 use crate::d3d8::shaded::{counts, partial_colors, shaded};
 use crate::d3d8::shading::{Declaration, Element, Fault, parse_declaration, parse_vertex_code};
 use crate::d3d8::state::Key;
@@ -142,14 +143,18 @@ pub(super) fn gathered<K: Drawn>(objects: &Table<K>, guest: &mut Guest<'_>, this
 /// 描画が読む頂点ごとに命令を実行した出力。
 ///
 /// # 契約
-/// - 拒む: 流れの外の頂点か、測っていない出力の形なら止まる
+/// - 拒む: 流れの外の頂点か、測っていない出力の形か、一部だけ書いた色の書かない成分が画素に届きうるなら止まる
 /// - 後: 範囲 `span` の頂点の出力 @test(sake::guests d3d8vsdraw::the_default_host_matches_windows)
 pub(super) fn run<K: Drawn>(objects: &Table<K>, guest: &mut Guest<'_>, this: u32, (declaration, program): &(Declaration, Program), span: (u32, u32), user: Option<Stream>) -> Result<Vec<Shaded>, Halt> {
     let constants = constants(sight(objects, this)?);
     let written = program.written();
     let counts = counts(&written).map_err(unmeasured)?;
     if partial_colors(&written).contains(&true) {
-        return Err(refused(D3d8Case::ShaderToken));
+        // 画素シェーダーの読む成分は調べないので、据えていれば断る。
+        let state = sight(objects, this)?.state;
+        if state.word(Key::PixelShader, 0) != 0 || observed(state, &written) {
+            return Err(refused(D3d8Case::ShaderToken));
+        }
     }
     let feeds = feeds(objects, guest, this, declaration, span, user)?;
     let mut made = Vec::new();

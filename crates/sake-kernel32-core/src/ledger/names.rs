@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use sake_num::{Absent, OrAbsent as _};
 
 /// 拡張子の無いモジュールの名前に足す拡張子。
-const DLL_SUFFIX: &str = ".dll";
+pub const DLL_SUFFIX: &str = ".dll";
 
 /// import に書かれたモジュールの名前を、探すときの名前 (小文字、拡張子が無ければ `.dll`) にする。
 ///
@@ -21,19 +21,6 @@ pub fn file_name(module: &str) -> Cow<'_, str> {
     let mut name = [module, suffix].concat();
     name.make_ascii_lowercase();
     name.into()
-}
-
-/// 名前を、比べるファイルの名前 (小文字) にする。
-///
-/// # 契約
-/// - 後: 終わりが "." ならそれを外した小文字の名前 (拡張子を足さない)、そうでなければ [`file_name`] の名前 @test(sake::guests modules::the_default_host_matches_windows)
-#[must_use]
-pub fn compared(name: &str) -> Cow<'_, str> {
-    match name.strip_suffix('.') {
-        Some(bare) if bare.bytes().any(|byte| byte.is_ascii_uppercase()) => bare.to_ascii_lowercase().into(),
-        Some(bare) => bare.into(),
-        None => file_name(name),
-    }
 }
 
 /// ".dll" を外した名前 (互換層の関数の表の DLL の名前)。

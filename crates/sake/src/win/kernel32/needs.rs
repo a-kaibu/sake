@@ -11,19 +11,18 @@ use crate::win::leaf::Requests;
 use crate::win::ctx::{Ctx, DllState};
 use crate::win::kernel32::vm::Origin;
 use sake_ordered::BTreeMap;
-use crate::pe::Symbol;
 use crate::win::error::WinError;
 use crate::win::kernel32::vm::BasicInfo;
 use crate::win::kernel32::vm::Look;
 use crate::win::word::Word;
-use crate::win::{GateTarget, Lifespan, Reply, Start, ThreadState, TlsReason, state};
+use crate::win::{Lifespan, Reply, Start, ThreadState, TlsReason, state};
 use super::Kernel32;
 use sake_kernel32_core::process::info::TablePath;
 mod pages;
 pub use pages::{allocate, system_block, Reserving, reserve_committing, release, virtual_free, virtual_query, virtual_alloc, virtual_protect, look, readable, hold_pages, allocated_bytes, stack_span};
 mod modules;
-pub use modules::{exe_file_name, beside_exe, companion, left_by_load, table_named, table_present, find_image_export, find_export, guest_entry, wide_entry, Entry, gate_address, loader_enter, loader_leave, module_named, module_reply, module_path, module_bases, module_entry, table_path};
-pub(super) use modules::{place_plugs, remove_plug};
+pub use modules::{exe_file_name, loader_enter, module_path, module_bases, module_entry, table_path};
+pub use modules::{place_plugs, remove_plug};
 mod threads;
 pub use threads::{release_exit, foreign_thread, busy_nanos, running_processes, exit_process, expand_slots, clear_slot, spawn, end_thread, current_thread_id, thread_count, seen_registers, process_life, thread_life, thread_description, describe_thread, count_thread_handle, id_of, own_thread, threads, teb, begin_at_gate, records, records_mut};
 
@@ -34,18 +33,6 @@ pub use threads::{release_exit, foreign_thread, busy_nanos, running_processes, e
 #[must_use]
 pub const fn word(ctx: &Ctx<'_, '_, Kernel32>) -> Word {
     ctx.view().word()
-}
-
-/// 読み込んだ表の DLL のハンドル (初めてならページを置く)。読み込んでいなければ `None`。
-///
-/// # 契約
-/// - 前: `stem` は互換層が作る DLL の名前 @caller
-/// - 拒む: ページを置けなければ `Resource` の失敗
-/// - 後: import に書かれたか読み込まれたままなら、その DLL のハンドル @test(sake::guests dynamic::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str) -> Result<Option<u32>, End>)]
-pub fn table_handle(ctx: &mut Ctx<'_, '_, Kernel32>, stem: &str) -> Result<Option<u32>, End> {
-    let (win, env) = ctx.whole();
-    win.table_handle(env, stem)
 }
 
 /// どの DLL の呼び出しからでも読む、システム全体のパイプの表 (待つハンドルがパイプの端のときの合図)。
@@ -72,11 +59,6 @@ pub fn load_language_names<D: DllState>(ctx: &mut Ctx<'_, '_, D>) -> bool {
 #[must_use]
 pub const fn modules<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> &'a sake_winload::modules::Modules<crate::win::modules::Image> {
     &ctx.core().modules
-}
-
-/// 書き換える読み込んだゲストの DLL。
-pub fn modules_mut<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut sake_winload::modules::Modules<crate::win::modules::Image> {
-    &mut ctx.parts().1.modules
 }
 
 /// 重なった入出力で開いたファイル。

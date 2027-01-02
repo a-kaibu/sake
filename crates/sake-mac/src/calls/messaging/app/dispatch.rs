@@ -1,14 +1,13 @@
 //! AppKit のメソッドの番号から、クラスごとの呼び出しへの振り分け。
 
 use sake_core::host::{Clock, Console};
-use sake_mac_core::appkit::library::{Array, Class, Factory, Method, Range, Sending, ColorMethod, FontMethod};
+use sake_mac_core::appkit::library::{Class, Factory, Method, Range, Sending, ColorMethod, FontMethod};
 use sake_mac_core::appkit::views::{Action, Caret, Click, Ink, Kind, Sends, Style, Target};
 use sake_x64::{Cpu, Reg};
 use super::super::Messaging;
 use crate::calls::{Service, Stop, xmm};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_num::len64;
 use sake_process::input::Input;
 use super::{yes, receiver, argument, send, Number, Next, app};
 use super::application::application;
@@ -87,16 +86,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Method::View(method) => self.view(messaging, this, method, value)?,
             Method::Menu(method) => return self.menu_call(messaging, cpu, method),
             Method::Screen(method) => return self.screen_call(messaging, cpu, method),
-            Method::Array(method) => {
-                let array = app(messaging)?.arrays.get(&this).ok_or_else(receiver)?;
-                match method {
-                    Array::Count => len64(array.len()),
-                    Array::ObjectAt => {
-                        let found = usize::try_from(value).ok().and_then(|index| array.get(index));
-                        found.copied().ok_or_else(argument)?
-                    }
-                }
-            }
             Method::Factory(Factory::Button) => self.button(messaging, cpu)?,
             Method::Factory(Factory::Label) => {
                 if this != app(messaging)?.class(Class::TextField)? {

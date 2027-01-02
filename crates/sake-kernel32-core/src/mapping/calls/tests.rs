@@ -9,6 +9,7 @@ use sake_winapi::portable::ByteSize;
 use sake_winapi::step::{Answer, Halt};
 
 use super::*;
+use crate::datafile::place;
 use crate::handles::Object;
 use crate::mapping::create::{Asked, Made, backed, create_mapping, publish};
 use crate::mapping::{Facts, FileFacts, New, Sections};
@@ -147,6 +148,18 @@ proptest! {
         }
         let direct = viewed(&mut world, (key, rights, ViewKind::Read), Range { start: 0, len: 0 }, Va::new(0));
         prop_assert_eq!(direct.map(|at| at.is_ok()), Ok(true));
+    }
+
+    /// データファイルは写像の全体の見え方だけを残し、ハンドルは残さない。
+    #[test]
+    fn a_data_file_leaves_only_its_view(size in 1_u32..0x40_000) {
+        let mut world = World::default();
+        let mapping = Handle(made(create_mapping(&mut world, page_file(size), Name::Null)).value);
+        let Some(Object::Section(key, _)) = world.handles().get(mapping) else { panic!("写像のハンドルでない") };
+        prop_assert_eq!(place(&mut world, (mapping, key), size), Ok(Some(0x40_0000)));
+        prop_assert!(world.handles().get(mapping).is_none());
+        prop_assert_eq!(&world.mappings.closed, &vec![key]);
+        prop_assert_eq!(place(&mut world, (mapping, key), size), Ok(None));
     }
 
     /// 見え方の番地の外し方と書き出しの答え。

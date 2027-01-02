@@ -8,7 +8,7 @@ use sake_guestmem::region::Region;
 use sake_mac_core::bind::{self, Unbound, Write};
 use sake_mac_core::libsystem::{self, Library};
 use sake_mac_core::appkit::library::{self as appkit, APPKIT, AppKit};
-use sake_mac_core::foundation::library::{self as foundation, COREFOUNDATION, FOUNDATION, Framework, Pools, Root};
+use sake_mac_core::foundation::library::{self as foundation, COREFOUNDATION, FOUNDATION, Framework, Functions, Pools, Releasing, Root};
 use sake_mac_core::objc::{self, Definition, Runtime, Slide};
 use sake_macho::{Image, Linking, Registers, Template};
 use sake_mem::guest::len64;
@@ -118,7 +118,9 @@ pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
     // (Foundation のクラスは `NSObject` の下なので、libobjc も読み込む実行ファイルだけに置く)
     let foundation = runtime.as_ref().filter(|_| frameworks).and_then(|runtime| {
         let pools = Pools { push: runtime.find(b"_objc_autoreleasePoolPush")?, pop: runtime.find(b"_objc_autoreleasePoolPop")? };
-        Some(foundation::framework(FRAMEWORKS, Root(runtime.object), pools))
+        let dealloc = runtime.methods.iter().find(|(name, _)| *name == sake_mac_core::objc::library::Named::Dealloc.name()).map(|(_, at)| *at)?;
+        let releasing = Releasing { release: runtime.find(b"_objc_release")?, dealloc };
+        Some(foundation::framework(FRAMEWORKS, Root(runtime.object), Functions { pools, releasing }))
     });
     let asks = linking.libraries.iter().any(|library| library.name == APPKIT);
     let exit = library.find(b"_exit").map(|at| appkit::Exit(LIBRARY.saturating_add(len64(at))));

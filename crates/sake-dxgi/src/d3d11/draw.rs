@@ -81,17 +81,17 @@ fn indices(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, count: u
     }
     let pipeline = ctx.dll().pipeline(context)?;
     let topology = pipeline.topology;
-    let (listed, indexed) = match order {
-        Order::Run(first) => (Slots { start: first, count }.wrapped(), false),
+    let runs = match order {
+        Order::Run(first) => vec![Slots { start: first, count }.wrapped()],
         Order::Listed(first, more) => {
             let [format, offset] = pipeline.index;
             let id = pipeline.at(Slot::Index).ok_or_else(refused)?;
             let width = width(format).ok_or_else(refused)?;
             let bytes = part(ctx, id, Span::of(Elements { base: offset, size: width.bytes() }, Run { first, count }))?;
-            (listed(width, &bytes, usize::try_from(count).map_err(|_| refused())?, more), true)
+            listed(width, &bytes, usize::try_from(count).map_err(|_| refused())?, more)
         }
     };
-    let (listed, assembly) = assembled(topology, indexed, listed).ok_or_else(refused)?;
+    let (listed, assembly) = assembled(topology, &runs).ok_or_else(refused)?;
     Ok((rebased(listed).ok_or_else(refused)?, assembly))
 }
 

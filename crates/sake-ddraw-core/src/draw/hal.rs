@@ -22,7 +22,7 @@ use crate::depth::HalDepth;
 use crate::device7::broken;
 use crate::devices::Rasterizer;
 use crate::hal::early::seen as early_seen;
-use crate::hal::{PixelMasks, Picture, Scene, is_measured_format, is_whole, pipeline, texture_format};
+use crate::hal::{PixelMasks, Picture, Scene, color_key, is_measured_format, is_whole, pipeline, texture_format};
 use crate::surface::Surface;
 use crate::transfer::band::{self, Band};
 
@@ -91,7 +91,7 @@ pub(super) fn draw(state: &mut Surfaces<'_>, args: Meshed, shown: &mut Shown) ->
             let early = state.table.any_device7(this)?.early.is_some();
             let source = state.table.surface(texture)?;
             let mipped = source.is(DDSCAPS_MIPMAP);
-            if !source.is(DDSCAPS_TEXTURE) || !usable(source) || source.key.is_some() {
+            if !source.is(DDSCAPS_TEXTURE) || !usable(source) {
                 return Err(refused());
             }
             let described = source.described;
@@ -101,7 +101,13 @@ pub(super) fn draw(state: &mut Surfaces<'_>, args: Meshed, shown: &mut Shown) ->
             }
             let format = texture_format(PixelMasks { flags: described.flags, four_cc: described.four_cc, bits: described.bits, masks: described.masks }).ok_or_else(refused)?;
             let size = (u16::try_from(source.plane.width()).map_err(|_| refused())?, u16::try_from(source.plane.height()).map_err(|_| refused())?);
-            Some((whole_band(state, texture)?, size, format, mipped))
+            // カラーキーは IDirect3DDevice7 の、下の段の無い RGB のテクスチャでだけ測った (d3d7halkey.golden)。
+            let key = match source.key {
+                Some(low) if !early && !mipped => Some(color_key(PixelMasks { flags: described.flags, four_cc: described.four_cc, bits: described.bits, masks: described.masks }, low).ok_or_else(refused)?),
+                Some(_) => return Err(refused()),
+                None => None,
+            };
+            Some((whole_band(state, texture)?, size, format, mipped, key))
         }
         None => None,
     };
@@ -139,10 +145,10 @@ pub(super) fn draw(state: &mut Surfaces<'_>, args: Meshed, shown: &mut Shown) ->
         None => (0..usize::clamped(count)).collect(),
     };
     let mut band = whole_band(state, target)?;
-    let picture = held.as_ref().map(|(texels, (width, height), format, _)| Picture { width: *width, height: *height, pitch: usize::clamped(texels.plane.pitch()), texels: &texels.bytes, format: *format });
+    let picture = held.as_ref().map(|(texels, (width, height), format, _, key)| Picture { width: *width, height: *height, pitch: usize::clamped(texels.plane.pitch()), texels: &texels.bytes, format: *format, key: *key });
     let scene = Scene { states: &states, stages: &stages, viewport, depth: zbuffer.map(|(_, form)| form), texture: picture };
     // ミップの段のあるテクスチャは、段を選ばない設定 (D3DTFP_NONE) だけを測った。
-    if held.as_ref().is_some_and(|(_, _, _, mipped)| *mipped && scene.word(18) != 1) {
+    if held.as_ref().is_some_and(|(_, _, _, mipped, _)| *mipped && scene.word(18) != 1) {
         return Err(refused());
     }
     let made = pipeline(&scene).ok_or_else(refused)?;

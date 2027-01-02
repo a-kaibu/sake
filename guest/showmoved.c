@@ -10,6 +10,7 @@
 #include "user.h"
 #define SHOWLOG_IME_VARIES
 #include "showlog.h"
+#include "composed.h"
 
 IMPORT BOOL WINAPI MoveWindow(HWND hwnd, int x, int y, int cx, int cy, BOOL repaint);
 IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
@@ -83,6 +84,7 @@ void entry(void) {
     call("create");
     window = CreateWindowExA(0, "SakeShowMoved", "SakeShowMoved", WS_TRIAL, 0, 0, 0x400, 0x400, NULL, NULL, wc.instance, NULL);
     done("create", window != NULL);
+    composed(window);
     drain("created");
     call("move");
     done("move", (DWORD)MoveWindow(window, 0x68, 0x40, 0x160, 0x13f, 1));
