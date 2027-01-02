@@ -18,7 +18,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         26 => Call::Trace,
         142 => Call::Select(Timeout::Micros32),
         252 => Call::ExitGroup,
-        274..=276 => Call::MemoryPolicy,
+        274..=276 | 444..=446 => Call::Unbuilt,
         2 => Call::Fork,
         190 => Call::VirtualFork,
         7 => Call::WaitPid,

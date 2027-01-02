@@ -156,7 +156,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         179 => Call::System,
         122 => Call::SetAffinity,
         123 => Call::Affinity,
-        235..=237 => Call::MemoryPolicy,
+        235..=237 | 444..=446 => Call::Unbuilt,
         118 => Call::Scheduling(Query::SetParameter),
         121 => Call::Scheduling(Query::Parameter),
         119 => Call::Scheduling(Query::SetScheduler),

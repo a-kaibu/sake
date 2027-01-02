@@ -130,7 +130,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         232 => Call::EpollWait,
         233 => Call::EpollControl,
         234 => Call::ThreadGroupKill,
-        237..=239 => Call::MemoryPolicy,
+        237..=239 | 444..=446 => Call::Unbuilt,
         247 => Call::WaitId,
         424 => Call::SignalDescriptor,
         434 => Call::ProcessDescriptor,
