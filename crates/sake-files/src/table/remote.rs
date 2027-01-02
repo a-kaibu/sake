@@ -1,7 +1,7 @@
 //! 待ち受けと、外の相手とつなぐ側。
 
 use crate::terminal::Waking;
-use sake_net_core::inet::{Claim as PortClaim, Endpoint, Ports, Transport};
+use sake_net_core::inet::{Claim as PortClaim, Endpoint, Group, Ports, Transport};
 use sake_net_core::inet::attempts::{Attempt, Unreached};
 use sake_net_core::inet::datagrams::Datagram;
 use sake_net_core::inet::streams::{Arrived, Parting};
@@ -27,8 +27,8 @@ impl Table {
         }
         let end = self.fresh()?;
         // (受けた側は、待ち受ける側の設定を引き継ぐ)
-        let (reuse, keepalive, tcp) = self.internet.get(&server).map(|socket| (socket.reuse, socket.keepalive, socket.tcp)).absent(Absent::NotFound, (false, false, TcpOptions::default()));
-        self.internet.insert(end, Socket { reuse, keepalive, tcp, ..Socket::new(SocketKind::Stream) });
+        let (reuse, group, keepalive, tcp) = self.internet.get(&server).map(|socket| (socket.reuse, socket.group, socket.keepalive, socket.tcp)).absent(Absent::NotFound, (false, Group::Alone, false, TcpOptions::default()));
+        self.internet.insert(end, Socket { reuse, group, keepalive, tcp, ..Socket::new(SocketKind::Stream) });
         // (ループバックへの接続の送り元は 127.0.0.1)
         let local = Endpoint { address: [127, 0, 0, 1], port: self.ports.endpoint(client).port };
         self.linked.insert(client, Linked { local, remote: to });
@@ -36,7 +36,7 @@ impl Table {
         if let Some(&owner) = self.owners.get(&server) {
             self.owners.insert(end, owner);
         }
-        self.ports.adopt(end, PortClaim { transport: Transport::Stream, wanted: to, reuse });
+        self.ports.adopt(end, PortClaim { transport: Transport::Stream, wanted: to, reuse, group });
         self.streams.join(Ends { first: client, second: end });
         self.listeners.push(Arrival { server, end })?;
         // (つないだ側が先につながり、待ち受ける側の列には後で入る)
