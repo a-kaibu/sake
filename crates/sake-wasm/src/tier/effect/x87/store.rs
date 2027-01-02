@@ -38,9 +38,14 @@ impl Tier<'_> {
     }
 
     /// メモリへ書く値 `bytes` を番地 `addr` へ書く。x87 か MMX の翻訳の途中の状態は、失敗の抜け道の後に
-    /// `done` が命令の後にする。
+    /// `done` が命令の後にする。書いた値が `fwd` に入った 8 バイトなら転送に使えるように番地を記し、
+    /// ほかの書き込みは転送を忘れる (別名の頁で前の番地を変えうる)。
     #[flux_rs::spec(fn<F>(&mut Self, Value, Bytes, Option<Step>, u32, Step, F) -> ())]
     pub(in crate::tier::effect) fn unit_store<F: Fn(&mut Self)>(&mut self, addr: Value, bytes: Bytes, before: Option<Step>, step: u32, after: Step, done: F) {
+        self.forwarded = match bytes {
+            Bytes::Quad(value) if value == self.x87.locals.fwd => Some(addr),
+            Bytes::Word(..) | Bytes::Quad(_) | Bytes::Ten(_) => None,
+        };
         let (access, len) = match bytes {
             Bytes::Word(width, value) => (crate::fast::Access::Store(width, value), width.bytes()),
             Bytes::Quad(value) => (crate::fast::Access::StoreWide(Span::Eight, crate::fast::Wide::Halves([value, value])), 8),
@@ -88,13 +93,14 @@ impl Tier<'_> {
             return self.x87_extended_stored(dst, fraction, value, before, step);
         }
         let l = self.x87.locals;
-        let (word, wide) = (l.tmp[1], l.wide[0]);
+        let (word, wide, fwd) = (l.tmp[1], l.wide[0], l.fwd);
         match dst {
             Operand::Real(_, Real::F64) => {
+                // 書いた値は転送に使えるように fwd へ置く (書き込みが成功した道では、メモリの内容が fwd と同じ)。
                 self.op(Instruction::LocalGet(value));
                 self.op(Instruction::I64ReinterpretF64);
-                self.op(Instruction::LocalSet(wide));
-                Bytes::Quad(wide)
+                self.op(Instruction::LocalSet(fwd));
+                Bytes::Quad(fwd)
             }
             Operand::Real(_, Real::F32) => {
                 self.x87_mode(Mode::Single, before, step);
@@ -130,11 +136,11 @@ impl Tier<'_> {
                 next.c1 = C1::Lazy { op: LazyC1::Int(integer), a: value, b: rc };
                 self.op(Instruction::LocalGet(real));
                 self.op(Instruction::I64TruncF64S);
-                self.op(Instruction::LocalSet(wide));
+                self.op(Instruction::LocalSet(fwd));
                 match integer {
-                    Integer::I64 => Bytes::Quad(wide),
+                    Integer::I64 => Bytes::Quad(fwd),
                     Integer::I16 | Integer::I32 => {
-                        self.op(Instruction::LocalGet(wide));
+                        self.op(Instruction::LocalGet(fwd));
                         self.op(Instruction::I32WrapI64);
                         self.op(Instruction::LocalSet(word));
                         Bytes::Word(if integer == Integer::I16 { Width::W16 } else { Width::W32 }, word)

@@ -49,7 +49,7 @@ impl Room {
         // 値は、倍精度の形なら f64、80 ビットの形なら i64 と i32 の組。どちらも作業用の i64 の後に並ぶ。
         let (reals, wides) = match (x87.any, x87.form) {
             (false, _) => (0, u32::from(mmx.any)),
-            (true, x87::Form::Native(_)) => (x87_values, x87::I64_LOCALS),
+            (true, x87::Form::Native(_)) => (x87_values, x87::I64_LOCALS.saturating_add(u32::from(x87.fwd))),
             (true, x87::Form::Extended(_)) => (0, x87::I64_LOCALS.saturating_add(x87_values)),
         };
         let floats = block.effects.iter().any(|effect| matches!(effect, sake_ssa::ir::Effect::Float(_)));

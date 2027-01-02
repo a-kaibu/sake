@@ -39,6 +39,8 @@ pub(in crate::tier) struct Locals {
     pub(in crate::tier) wide: [u32; 1],
     /// Wasm の中の四則の途中の値を置く i64 (初めの二つは正規化した仮数の上位と下位)。
     pub(in crate::tier) product: [u32; 5],
+    /// メモリへ書いた 8 バイトの値 (転送に使う。書いたときのメモリの内容そのもの)。
+    pub(in crate::tier) fwd: u32,
     /// 相対の欄ごとの周の入口の値 (f64)。入口で読む欄と、周を繰り返すなら周の中で書く欄だけが局所変数を持つ。ほかの欄は
     /// `u32::MAX` (読まない。読めば module の検証で落ちる)。
     pub(in crate::tier) home: [u32; 8],
@@ -50,7 +52,7 @@ pub(in crate::tier) struct Locals {
 
 /// i32 の局所変数の数 (RC を除く)。
 pub(in crate::tier) const I32_LOCALS: u32 = 14;
-/// i64 の局所変数の数。
+/// i64 の局所変数の数 (メモリへ書いた値の転送に使う fwd は、置くブロックではこの一つ後ろ)。
 pub(in crate::tier) const I64_LOCALS: u32 = 8;
 
 impl Locals {
@@ -86,6 +88,7 @@ impl Locals {
             c1_b: w(1),
             wide: [w(2)],
             product: [w(3), w(4), w(5), w(6), w(7)],
+            fwd: w(8),
             home,
             value_first: r(homes.count_ones()),
             companion: i(I32_LOCALS).wrapping_sub(real),
