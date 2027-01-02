@@ -11,6 +11,7 @@ use super::surface::{Shape, Viewport};
 use sake_raster::drawing::{Corner, DrawWords, Filter, Mesh, Pipeline, Shade, Sheet, Stroke};
 use sake_raster::geom::Rect;
 use sake_raster::single::trunc_i32;
+use smallvec::SmallVec;
 
 /// 描かない理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,15 +119,18 @@ impl Primitive {
 ///
 /// # 契約
 /// - 後: 並びの足りる限りの、描く順の三角形 @test(sake::guests d3d9pal::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9copy::the_default_host_matches_windows)
-fn triangles(kind: Primitive, order: &[usize]) -> Vec<[usize; 3]> {
-    let mut made = Vec::new();
-    for index in 0..order.len() {
+fn triangles(kind: Primitive, count: usize, number: impl Fn(usize) -> Option<usize>) -> Triangles {
+    let mut made = Triangles::new();
+    for index in 0..count {
         let [a, b, c] = kind.numbers(index);
-        let (Some(a), Some(b), Some(c)) = (order.get(a), order.get(b), order.get(c)) else { break };
-        made.push([*a, *b, *c]);
+        let (Some(a), Some(b), Some(c)) = (number(a), number(b), number(c)) else { break };
+        made.push([a, b, c]);
     }
     made
 }
+
+/// 描く順の三角形の頂点の番号。小さな描画では確保しない。
+type Triangles = SmallVec<[[usize; 3]; 4]>;
 
 /// 状態と頂点を確かめて組んだ三角形。テクスチャの画素を渡せば、溜める命令になる ([`Plan::strokes`])。
 #[derive(Clone, Debug)]
@@ -134,9 +138,9 @@ pub struct Plan {
     /// 描き方。
     pipeline: Pipeline,
     /// 頂点。
-    corners: Vec<Corner>,
+    corners: SmallVec<[Corner; 6]>,
     /// 描く順の三角形の、頂点の番号。
-    triangles: Vec<[usize; 3]>,
+    triangles: Triangles,
     /// 描いてよい画素の範囲。
     clip: Rect<u32>,
 }
@@ -145,7 +149,7 @@ pub struct Plan {
 #[derive(Clone, Debug, Default)]
 pub struct Drawn {
     /// 描く順の命令。
-    pub strokes: Vec<Stroke>,
+    pub strokes: SmallVec<[Stroke; 2]>,
     /// 三角形ごとの、覆う画素の数の和。
     pub covered: u64,
 }
@@ -162,7 +166,7 @@ impl Plan {
         let viewport = Viewport::of(state).ok_or(Refusal::Broken)?;
         let form = state.layout().ok_or(Refusal::Broken)?.form();
         let vertex = Vertex::from_fvf(form).filter(|vertex| stride >= vertex.bytes()).ok_or(Refusal::Vertex)?;
-        let corners: Vec<Corner> = vertices.chunks_exact(stride).map(|bytes| corner(bytes, vertex)).collect::<Option<_>>().ok_or(Refusal::Vertex)?;
+        let corners: SmallVec<[Corner; 6]> = vertices.chunks_exact(stride).map(|bytes| corner(bytes, vertex)).collect::<Option<_>>().ok_or(Refusal::Vertex)?;
         if depth == Covering::Short {
             return Err(Refusal::Depth);
         }
@@ -177,8 +181,9 @@ impl Plan {
         if pipeline.floor.is_some() && counted {
             return Err(Refusal::CountedAlphaTest);
         }
-        let order: Vec<usize> = (0..corners.len()).collect();
-        Ok(Plan { pipeline, corners, triangles: triangles(kind, &order), clip: viewport.drawn(target) })
+        let count = corners.len();
+        let triangles = triangles(kind, count, |at| (at < count).then_some(at));
+        Ok(Plan { pipeline, corners, triangles, clip: viewport.drawn(target) })
     }
 
     /// 同じ頂点を分け持つ描画: 並びの順の `index` 番が頂点の `order[index]` 番の `kind`。
@@ -189,7 +194,7 @@ impl Plan {
     /// - 後: 並びの足りる限りの三角形で、頂点は番号で分け持つ @test(sake::guests d3d9turn::the_default_host_matches_windows)
     #[must_use]
     pub fn indexed(mut self, kind: Primitive, order: &[usize]) -> Self {
-        self.triangles = triangles(kind, order);
+        self.triangles = triangles(kind, order.len(), |at| order.get(at).copied());
         self
     }
 
@@ -205,7 +210,7 @@ impl Plan {
             None => None,
         };
         let shade = |[a, b, c]: &[usize; 3]| pipeline.shade(&[*corners.get(*a)?, *corners.get(*b)?, *corners.get(*c)?], sheet.as_ref());
-        let shades: Vec<Shade> = triangles.iter().map(shade).collect::<Option<_>>().ok_or(Refusal::Vertex)?;
+        let shades: SmallVec<[Shade; 4]> = triangles.iter().map(shade).collect::<Option<_>>().ok_or(Refusal::Vertex)?;
         let mut drawn = Drawn::default();
         let Some(mut mesh) = Mesh::new(&corners, clip) else { return Ok(drawn) };
         for (numbers, shade) in triangles.into_iter().zip(shades) {

@@ -366,7 +366,6 @@ static void running(void) {
     SLOT(POSITION, second, CLOCK2_GET_DEVICE_POSITION)(second, &frames, &when);
     line("drained.position", (DWORD)at);
     line("device.ahead", frames > 4800);
-    line("device.periods", (DWORD)frames % 480);
     earlier = frames;
     Sleep(100);
     SLOT(POSITION, second, CLOCK2_GET_DEVICE_POSITION)(second, &frames, &when);

@@ -14,10 +14,10 @@ use sake_winapi::step::{Answer, Halt, refuse_fault};
 use crate::answers::{Buffer, Reading, read_as};
 use crate::cases::RegistryCase;
 use crate::class::{Class, Queried, Written, queried};
-use crate::create::{CHILD_MUST_BE_VOLATILE, Path, create_path};
+use crate::create::CHILD_MUST_BE_VOLATILE;
+use crate::classes::Made;
 use crate::keys::{Form, Keys, Need, Opened, Stop, finish, len32, lost, refused};
 use crate::tree::{Data, Lasting, Node, REG_SZ, TextKind};
-use crate::values::found;
 
 /// 既定の値の文字列の長さの上限 (バイト)。
 const LONGEST: usize = 0x1_0000;
@@ -64,7 +64,7 @@ fn query_info(keys: &mut Keys<'_>, chars: Encoding, (key, class, class_len, rese
         return Err(refused(RegistryCase::SecurityDescriptorSize).into());
     }
     let counted = [children, longest_key, longest_class, values, longest_value, longest_data];
-    let Opened { id, .. } = match keys.lookup(key, Need::Query)? {
+    let Opened { at, .. } = match keys.lookup(key, Need::Query)? {
         Ok(opened) => opened,
         Err(unusable) => {
             if key.0 != 0 {
@@ -77,9 +77,9 @@ fn query_info(keys: &mut Keys<'_>, chars: Encoding, (key, class, class_len, rese
             return Err(Stop::Told(unusable.error()));
         }
     };
-    let node = keys.whole(id)?;
+    let node = keys.whole(at)?;
     let written = node.written;
-    let totals = totals(node)?;
+    let totals = totals(&node)?;
     let units = node.class.units().to_vec();
     let length = len32(units.len())?;
     // クラスの入れ物が無ければ、子のクラスの最大を受け取るときだけ長さを返す。
@@ -142,7 +142,8 @@ fn query_default(keys: &mut Keys<'_>, (key, name, data, size): (Hkey, Va, Va, Va
             return Err(Stop::Told(unusable.error()));
         }
     };
-    let (Reading { bytes, under, .. }, done) = match found(keys.below(opened, &name)?, &[])? {
+    let below = keys.below(opened, &name)?;
+    let (Reading { bytes, under, .. }, done) = match keys.value(below, &[])?.cloned() {
         None => (Reading { kind: REG_SZ, bytes: vec![0], under: None }, Ok(())),
         Some(value) => (read_as(Encoding::Ansi, keys.code_page, &value.data)?, if matches!(value.data, Data::Text(..)) { Ok(()) } else { Err(Stop::Told(WinError::INVALID_DATA)) }),
     };
@@ -183,15 +184,16 @@ fn set_default(keys: &mut Keys<'_>, (key, name, kind, data, _size): (Hkey, Va, V
     let text = refuse_fault(keys.guest.c_string(data, LONGEST), RegistryCase::UnreadableArgs)?.ok_or_else(|| refused(RegistryCase::UnreadableArgs))?;
     let text = codepage::wide(&text, keys.code_page).ok_or_else(|| refused(RegistryCase::UnconvertibleString))?;
     let need = if name.is_empty() { Need::Set } else { Need::Nothing };
-    let from = keys.opened(key, need)?.id;
+    let from = keys.opened(key, need)?.at;
     let at = if name.is_empty() {
         from
     } else {
-        let Path::Reached(at, _) = create_path(keys.registry, from, &name, (keys.now, Lasting::Kept, &Class::default()))? else {
+        let Made::Reached(at, _) = keys.create(from, &name, (keys.now, Lasting::Kept, &Class::default()))? else {
             return Err(Stop::Told(CHILD_MUST_BE_VOLATILE));
         };
         at
     };
+    let at = Keys::written_key(at)?;
     let units = text.into_iter().chain([0]).collect();
     keys.registry.node_mut(at).ok_or(lost())?.values.store(Vec::new(), Data::Text(TextKind::Plain, units));
     keys.registry.touch(at, keys.now);

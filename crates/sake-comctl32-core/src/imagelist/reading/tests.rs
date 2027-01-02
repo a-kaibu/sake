@@ -45,7 +45,7 @@ proptest! {
 
     #[test]
     fn a_band_header_of_another_size_is_null(size in any::<u32>().prop_filter("40 の他", |size| *size != 40)) {
-        let head = Head { count: 0, capacity: 1, size: [16, 16], background: 0, kind: Kind::Section };
+        let head = Head { count: 0, capacity: 1, grow: 4, size: [16, 16], background: 0, kind: Kind::Section };
         let mut header = vec![0; 40];
         header[..4].copy_from_slice(&size.to_le_bytes());
         prop_assert_eq!(strip_shape(&header, &head, Strip::Color), Ok(None));

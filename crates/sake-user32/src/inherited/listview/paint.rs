@@ -8,6 +8,7 @@ use sake::win::ctx::Ctx;
 use sake_gdi32::Hgdi;
 use sake_gdi32::look::Op;
 use sake_user32_core::listview::face::{self, Canvas};
+use sake_user32_core::listview::repaint::Redraw;
 use sake::guest::le_bytes;
 use sake_user32_core::listview::notice::{Note, Sender};
 
@@ -51,6 +52,10 @@ pub(super) fn framing(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Ste
 /// - 後: 上の順の列を始めて 0 @test(sake::guests listshow::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 問うたことを覚えた後で止まる
 pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
+    // 描き直しを止めている間の WM_PAINT は測っていない。
+    if state_of(ctx.dll_mut(), hwnd)?.redraw != Redraw::On {
+        return Err(unsupported(API, User32Case::VisibleControlRepaint));
+    }
     let update = ctx.dll().paints.get(hwnd).ok_or(sake::win::state("描く一覧が無い"))?;
     let painted = crate::seq::outgoing::erasing(hwnd, update.erase);
     let cells = super::cells::steps(ctx, hwnd)?;

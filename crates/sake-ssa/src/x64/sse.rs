@@ -206,3 +206,26 @@ impl Exec<'_> {
         true
     }
 }
+
+#[cfg(test)]
+mod advertised {
+    use sake_x64::decode::decode;
+    use sake_x64::exec::cpuid::{Subleaf, leaf};
+    use sake_x64::inst::Op;
+
+    use super::lifted;
+
+    /// CPUID に出した拡張は、配布物が選んで使う。翻訳に載っていない命令は一つごとに参照実行器へ戻り、出さないより遅くなるので、
+    /// SSE4.1 と SSE4.2 は代表の命令が翻訳に載ってから出す。
+    #[test]
+    fn sse4_is_advertised_only_when_it_is_translated() {
+        let [_, _, features, _] = leaf(1, Subleaf(0));
+        // ROUNDSD・PMOVZXBD・PTEST と、PCMPISTRI・PCMPGTQ。
+        let sse41: [&[u8]; 3] = [&[0x66, 0x0F, 0x3A, 0x0B, 0xC1, 0x00], &[0x66, 0x0F, 0x38, 0x31, 0xC1], &[0x66, 0x0F, 0x38, 0x17, 0xC1]];
+        let sse42: [&[u8]; 2] = [&[0x66, 0x0F, 0x3A, 0x63, 0xC1, 0x00], &[0x66, 0x0F, 0x38, 0x37, 0xC1]];
+        for (bit, samples) in [(19, &sse41[..]), (20, &sse42[..])] {
+            let translated = samples.iter().all(|bytes| matches!(decode(bytes, 0).map(|inst| inst.op), Ok(Op::Sse(op)) if lifted(op)));
+            assert!(features >> bit & 1 == 0 || translated, "CPUID の番号 1 の ECX のビット {bit} の命令が翻訳に載っていない");
+        }
+    }
+}

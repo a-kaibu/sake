@@ -7,7 +7,6 @@ use crate::host::FoldedPath;
 
 /// 写像の表 (システム全体で一つ)。
 pub type Mappings = table::Mappings<FoldedPath>;
-pub use table::ImagePages;
 
 /// 使われなくなった写像の実体の参照を、持つプロセスのうち生きているものから放す (終了したプロセスの参照は kome が放した)。
 ///

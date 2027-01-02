@@ -128,6 +128,6 @@ proptest! {
         stamp(&mut script, made.image, made.image, sake_gdi32_core::strip::Place { to: (0, 0), size: (1, 1), from: (0, 0) }, Stamp::Copy);
         prop_assert_eq!(made.mask, Some(Bitmap::Made(1)));
         let fits = list.count.saturating_add(more) <= list.capacity;
-        prop_assert_eq!(make_room(&mut script, &mut list, more).map(|new| new.is_none()), Ok(fits));
+        prop_assert_eq!(make_room(&mut script, &mut list, more).is_none(), fits);
     }
 }

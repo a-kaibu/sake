@@ -19,8 +19,8 @@ const EXTENDED_MAX: u32 = 0x8000_0008;
 const SIGNATURE: u32 = 0x0000_0600;
 /// 番号 1 の EBX: CLFLUSH の行の大きさ (8 語)。
 const CLFLUSH_LINE: u32 = 8 << 8;
-/// 番号 1 の ECX: SSE3・PCLMULQDQ・SSSE3・CX16・SSE4.1・SSE4.2・POPCNT・AES。
-const FEATURES_C: u32 = 1 | 1 << 1 | 1 << 9 | 1 << 13 | 1 << 19 | 1 << 20 | 1 << 23 | 1 << 25;
+/// 番号 1 の ECX: SSE3・PCLMULQDQ・SSSE3・CX16・POPCNT・AES。SSE4.1・SSE4.2 の命令は実行できるが、翻訳に載るまで名乗らない。
+const FEATURES_C: u32 = 1 | 1 << 1 | 1 << 9 | 1 << 13 | 1 << 23 | 1 << 25;
 /// 番号 1 の EDX: FPU・TSC・CX8・CMOV・CLFSH・MMX・FXSR・SSE・SSE2。
 const FEATURES_D: u32 = 1 | 1 << 4 | 1 << 8 | 1 << 15 | 1 << 19 | 0xF << 23;
 /// 番号 0x80000001 の ECX: 64 ビットモードの LAHF・SAHF と LZCNT。
@@ -69,7 +69,7 @@ mod tests {
         // EBX・EDX・ECX の順に読むと製造者の名前になる。
         let word = |name: &[u8; 4]| u32::from_le_bytes(*name);
         assert_eq!(leaf(0, Subleaf(0)), [7, word(b"Genu"), word(b"ntel"), word(b"ineI")]);
-        assert_eq!(leaf(1, Subleaf(0)), [0x600, 0x800, 0x0298_2203, 0x0788_8111]);
+        assert_eq!(leaf(1, Subleaf(0)), [0x600, 0x800, 0x0280_2203, 0x0788_8111]);
         assert_eq!(leaf(2, Subleaf(0)), [0; 4]);
         assert_eq!(leaf(7, Subleaf(0)), [0, 0x108, 0, 0]);
         assert_eq!(leaf(7, Subleaf(1)), [0; 4]);
