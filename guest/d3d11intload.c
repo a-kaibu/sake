@@ -19,7 +19,7 @@ static const char SOURCE[] =
     "float4 level_(IN i) : SV_Target { return asfloat(u.Load(int3(int(i.p.x) - 1, int(i.p.y) - 1, int(i.p.x) / 3))); }\n"
     "float4 signed_(IN i) : SV_Target { return asfloat(s.Load(at(i))); }\n"
     "float4 array_(IN i) : SV_Target { return asfloat(a.Load(int4(int(i.p.x) - 1, int(i.p.y) - 1, int(i.p.x) / 3 - 1, 0))); }\n"
-    "float4 count_(IN i) : SV_Target { uint w, h, n; u.GetDimensions(1, w, h, n); return asfloat(uint4(w, h, n, 5)); }\n";
+    "float4 count_(IN i) : SV_Target { uint w, h, n; u.GetDimensions(1, w, h, n); return asfloat(uint4(w, h, n, w + h)); }\n";
 
 static const char *const PIXELS[] = {"unsigned_", "swizzled_", "level_", "signed_", "array_", "count_"};
 
@@ -83,7 +83,7 @@ void entry(void) {
             use(shaders[at]);
             clear(&into, 9, 9, 9, 9);
             whole(0.5f, -0.31f, -0.17f, 1.29f, 1.43f, 0, 0);
-            show(PIXELS[at], &into, 1);
+            show(PIXELS[at], &into, 0);
         }
     }
     ExitProcess(42);
