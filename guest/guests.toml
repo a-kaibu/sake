@@ -1248,6 +1248,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipaps"
+about = "GDI+ の GdipAddPathString の点"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -16585,6 +16591,21 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "layered"
+about = "重ねるウィンドウの指定と当たりを読むゲスト (`guest/layered.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64layered"
+about = "layered を x64 で動かすゲスト (`guest/x64layered.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "appask"
 about = "実際のアプリが使う user32 の小さな関数の答えを読むゲスト (`guest/appask.c`)。"
 golden = true
@@ -18825,6 +18846,71 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "gl2callcoord"
+about = "glMultiTexCoord の全ての形 を wglGetProcAddress の番地で呼ぶゲスト (`guest/gl2callcoord.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "x64gl2callcoord"
+about = "glMultiTexCoord の全ての形 を x64 で呼ぶゲスト (`guest/x64gl2callcoord.c`)。"
+golden = true
+machine = "x64"
+compat = true
+
+[[guest]]
+name = "gl2callattrib"
+about = "glVertexAttrib の全ての形 を wglGetProcAddress の番地で呼ぶゲスト (`guest/gl2callattrib.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "x64gl2callattrib"
+about = "glVertexAttrib の全ての形 を x64 で呼ぶゲスト (`guest/x64gl2callattrib.c`)。"
+golden = true
+machine = "x64"
+compat = true
+
+[[guest]]
+name = "gl2calluniform"
+about = "glUniform の全ての形 を wglGetProcAddress の番地で呼ぶゲスト (`guest/gl2calluniform.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "x64gl2calluniform"
+about = "glUniform の全ての形 を x64 で呼ぶゲスト (`guest/x64gl2calluniform.c`)。"
+golden = true
+machine = "x64"
+compat = true
+
+[[guest]]
+name = "gl2callshader"
+about = "シェーダーと属性の配列の全ての関数 を wglGetProcAddress の番地で呼ぶゲスト (`guest/gl2callshader.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "x64gl2callshader"
+about = "シェーダーと属性の配列の全ての関数 を x64 で呼ぶゲスト (`guest/x64gl2callshader.c`)。"
+golden = true
+machine = "x64"
+compat = true
+
+[[guest]]
+name = "gl2callbuffer"
+about = "バッファ・フレームバッファ・混ぜ方・色の表の全ての関数 を wglGetProcAddress の番地で呼ぶゲスト (`guest/gl2callbuffer.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "x64gl2callbuffer"
+about = "バッファ・フレームバッファ・混ぜ方・色の表の全ての関数 を x64 で呼ぶゲスト (`guest/x64gl2callbuffer.c`)。"
+golden = true
+machine = "x64"
+compat = true
+
+[[guest]]
 name = "gl2ends"
 about = "縦と横の線の端が画素の角や辺の上にあるときの画素を確かめるゲスト (`guest/gl2ends.c`)。"
 golden = true
@@ -19789,6 +19875,11 @@ golden = true
 [[guest]]
 name = "d3d11inttarget"
 about = "整数の形の描く先への描画 (符号の有無、形より広い値、混ぜ方と書く覆いの指定)"
+golden = true
+
+[[guest]]
+name = "d3d11intload"
+about = "整数の形のテクスチャを番地で読む (ld) と大きさの問い"
 golden = true
 
 [[guest]]

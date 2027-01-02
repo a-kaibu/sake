@@ -19,7 +19,7 @@ mod scenes {
         let program = format!("same 0 0 0\narrive title 64x48 5 500 {}\n", "09".repeat(2304));
         let mut host = host().with_scenes(Scenes::read(&program).unwrap());
         assert_eq!((host.next_input(), host.input(at(0)), host.next_input(), host.halted()), (Some(at(0)), None, Some(at(500)), false));
-        host.frame(Frame { window: 1, left: 0, top: 0, width: 64, height: 48, at: at(3), shown: Shown::Pixels(vec![9; 64 * 48 * 4]), shape: None });
+        host.frame(Frame { window: 1, left: 0, top: 0, width: 64, height: 48, at: at(3), shown: Shown::Pixels(vec![9; 64 * 48 * 4]), shape: None, alpha: 255 });
         assert_eq!((host.input(at(8)), host.halted()), (None, true));
         assert_eq!(host.scenes().map(|scenes| scenes.arrivals().len()), Some(1));
     }

@@ -94,6 +94,10 @@ pub const fn texels(format: u32) -> Option<Texels> {
         0x57 => Texels::Octets(Octets::Bgra),
         0x58 => Texels::Octets(Octets::Bgrx),
         0x5B => Texels::Wide(Wide::SrgbBgra),
+        0x03 | 0x04 | 0x07 | 0x08 | 0x0C | 0x0E | 0x11 | 0x12 | 0x19 | 0x1E | 0x20 | 0x24 | 0x26 | 0x2A | 0x2B | 0x32 | 0x34 | 0x39 | 0x3B | 0x3E | 0x40 => return match element(format) {
+            Some(whole) => Some(Texels::Whole(whole)),
+            None => None,
+        },
         _ => return None,
     })
 }

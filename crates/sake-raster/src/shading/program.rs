@@ -29,6 +29,8 @@ use sake_ordered::BTreeSet;
 
 pub mod reader;
 mod binding;
+mod form;
+pub use self::form::Form;
 pub use binding::{Binding, Layout, Shared, Source, Space};
 
 
@@ -44,37 +46,6 @@ pub enum Stage {
     Pixel,
     /// 計算。
     Compute,
-}
-
-/// 資源の口の宣言した次元。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Form {
-    /// 1D の一枚。
-    Line,
-    /// 1D の枚の並び。
-    Lines,
-    /// 2D の一枚。
-    Plane,
-    /// 2D の枚の並び。
-    Planes,
-    /// 3D。
-    Volume,
-    /// 立方体。
-    Cube,
-}
-
-impl Form {
-    /// 1D のテクスチャかその枚の並びか。
-    ///
-    /// # 契約
-    /// - 後: [`Form::Line`] と [`Form::Lines`] だけが真 @test(a_line_keeps_only_its_column_and_slice)
-    #[must_use]
-    pub const fn is_line(self) -> bool {
-        match self {
-            Form::Line | Form::Lines => true,
-            Form::Plane | Form::Planes | Form::Volume | Form::Cube => false,
-        }
-    }
 }
 
 /// 読んだシェーダー。
@@ -111,7 +82,7 @@ pub struct Recipe {
     /// 2D の資源の口。
     pub(super) views: Vec<u32>,
     /// `views` のうち、2D の枚の並びとして宣言した口。
-    pub(super) forms: Vec<(u32, Form)>,
+    pub(super) forms: Vec<(u32, (Form, Class))>,
     /// 深さを書くか。
     pub(super) depth: bool,
     /// 画素を捨てるか。
@@ -171,7 +142,16 @@ impl Recipe {
     /// - 後: 宣言の次元。宣言の無い口は [`Form::Plane`] @test(sake::guests d3d11volume::the_default_host_matches_windows) @test(sake::guests d3d11sheets::the_default_host_matches_windows)
     #[must_use]
     pub fn form(&self, slot: u32) -> Form {
-        self.forms.iter().find(|(at, _)| *at == slot).map(|(_, form)| *form).absent(Absent::NotFound, Form::Plane)
+        self.forms.iter().find(|(at, _)| *at == slot).map(|(_, (form, _))| *form).absent(Absent::NotFound, Form::Plane)
+    }
+
+    /// 資源の口 `slot` の宣言した答えの型。
+    ///
+    /// # 契約
+    /// - 後: 宣言の型。宣言の無い口は [`Class::Float`] @test(sake::guests d3d11intload::the_default_host_matches_windows)
+    #[must_use]
+    pub fn class(&self, slot: u32) -> Class {
+        self.forms.iter().find(|(at, _)| *at == slot).map(|(_, (_, class))| *class).absent(Absent::NotFound, Class::Float)
     }
 
     /// 標本の結果を、そのまま出力に書くか。座標などの計算はしてよいが、出力に書くのは、標本の命令と、標本の結果の一時の

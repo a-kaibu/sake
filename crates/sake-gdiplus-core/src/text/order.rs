@@ -6,7 +6,7 @@ use sake_gdiplus_rules::numbering::utf16_bytes;
 use sake_gdiplus_rules::page::Zoomed;
 use sake_gdiplus_rules::status::Status;
 use sake_num::host_len;
-use sake_winapi::guest::Va;
+use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Halt;
 use sake_winapi::error::WinError;
 
@@ -23,8 +23,7 @@ use crate::objects::{held, rows};
 /// # 契約
 /// - 拒む: 終わりの 0 が無ければ `OversizedText`、読めなければ access violation
 /// - 後: -1 なら 0 の前まで、他は `length` 単位 @test(sake::guests gdipmeas::the_default_host_matches_windows)
-fn read_text(state: &mut State<'_>, text: Va, length: i32) -> Result<Vec<u16>, Halt> {
-    let guest = &mut state.paint.image.guest;
+pub(super) fn read_text(guest: &mut Guest<'_>, text: Va, length: i32) -> Result<Vec<u16>, Halt> {
     if length == TO_THE_END {
         return guest.wide_string(text, host_len(i32::MAX.cast_unsigned()))?.ok_or(Halt::Refused(GdiplusCase::OversizedText.into()));
     }
@@ -50,7 +49,7 @@ pub(super) struct Set<T> {
 /// # 契約
 /// - 拒む: 知らないポインタは `UnknownObject`、面の無い族は `UnloadedFace`
 /// - 後: ファイルから加えた族はそのファイルの面、機械の族はその名前の面 @test(sake::guests gdipstr::the_default_host_matches_windows)
-fn face_in<'a>(families: &'a BTreeMap<u32, Family>, files: &'a [FontFile], handle: u32) -> Result<(&'a FontFile, &'a Face), Halt> {
+pub(super) fn face_in<'a>(families: &'a BTreeMap<u32, Family>, files: &'a [FontFile], handle: u32) -> Result<(&'a FontFile, &'a Face), Halt> {
     let found = match families.get(&handle).ok_or_else(|| refused(GdiplusCase::UnknownObject))? {
         Family::Given(Given { font, index, .. }) => font.faces.get(*index).map(|face| (&**font, face)),
         Family::Machine(listed) => system_face(files, listed.names.first().map(|name| name.units).absent_default(Absent::Empty)),
@@ -140,7 +139,7 @@ pub(super) fn order_of(state: &mut State<'_>, (graphics, text, length, font, rec
         return Ok(Err(Status::OutOfMemory));
     }
     let rect = rows::<4>(&mut state.paint.image.guest, rect, 1)?.first().copied().absent(Absent::Empty, [0; 4]).map(Real::from_bits);
-    let units = read_text(state, text, length)?;
+    let units = read_text(&mut state.paint.image.guest, text, length)?;
     // 縦横が同じ拡大の下の文章は、フォントと長方形を倍率だけ大きくした文章と同じ画素と寸法になる (guest/gdipzoomtext.golden)
     let Some((zoom, _)) = graphics.placing().uniform() else { return Err(refused(GdiplusCase::TransformedDrawing)) };
     if !graphics.converts(font.unit) {

@@ -1,4 +1,4 @@
-//! ウィンドウの領域 (SetWindowRgn): ウィンドウのうち画面に在る所。ウィンドウの左上を原点にした座標で持つ。
+//! ウィンドウの領域 (SetWindowRgn): ウィンドウのうち画面に在る所。ウィンドウの左上を原点にした座標で持つ。全く透ける重ねるウィンドウも持つ。
 //!
 //! 領域の外は描けず、画面の点も当たらない。子は、自分と全ての先祖の領域の中にだけ在る (Windows 実機 guest/windowrgn.golden)。
 
@@ -11,14 +11,18 @@ use sake_winapi::args::Hwnd;
 use super::Windows;
 use crate::window::Family;
 
-/// 領域を持つウィンドウの領域。
+/// 領域を持つウィンドウの領域と、全く透けて画面の点が当たらないウィンドウ。
 #[derive(Debug, Default, Save)]
-pub(super) struct Shapes(BTreeMap<Hwnd, Region>);
+pub(super) struct Shapes {
+    regions: BTreeMap<Hwnd, Region>,
+    clear: BTreeMap<Hwnd, ()>,
+}
 
 impl Shapes {
     /// 壊したウィンドウ `hwnd` の領域を忘れる。
     pub(super) fn forget(&mut self, hwnd: Hwnd) {
-        self.0.remove(&hwnd);
+        self.regions.remove(&hwnd);
+        self.clear.remove(&hwnd);
     }
 }
 
@@ -32,24 +36,33 @@ impl Windows {
     /// ウィンドウ `hwnd` の領域。
     #[must_use]
     pub fn shape(&self, hwnd: Hwnd) -> Option<&Region> {
-        self.1.0.get(&hwnd)
+        self.1.regions.get(&hwnd)
     }
 
     /// ウィンドウ `hwnd` の領域を `shape` にする (`None` は長方形の全体)。無いウィンドウは何もしない。
     pub fn set_shape(&mut self, hwnd: Hwnd, shape: Option<Region>) {
         match shape.filter(|_| self.0.contains_key(&hwnd)) {
-            Some(shape) => drop(self.1.0.insert(hwnd, shape)),
-            None => self.1.forget(hwnd),
+            Some(shape) => drop(self.1.regions.insert(hwnd, shape)),
+            None => drop(self.1.regions.remove(&hwnd)),
         }
     }
 
-    /// 画面の点 `at` が、ウィンドウ `hwnd` の長方形の中で、領域があればその中か。
+    /// ウィンドウ `hwnd` が全く透けるか (`clear`) を覚える。
+    pub fn set_clear(&mut self, hwnd: Hwnd, clear: bool) {
+        if clear && self.0.contains_key(&hwnd) {
+            self.1.clear.insert(hwnd, ());
+        } else {
+            self.1.clear.remove(&hwnd);
+        }
+    }
+
+    /// 画面の点 `at` が、ウィンドウ `hwnd` の長方形の中で、領域があればその中で、全く透けるウィンドウでないか。
     ///
     /// # 契約
-    /// - 後: 無いウィンドウは偽 @test(a_shaped_window_covers_only_its_region)
+    /// - 後: 無いウィンドウと全く透けるウィンドウは偽 @test(a_shaped_window_covers_only_its_region) @test(a_clear_window_covers_nothing)
     #[must_use]
     pub fn covers(&self, hwnd: Hwnd, at: Point<i32>) -> bool {
-        let Some(window) = self.0.get(&hwnd).filter(|window| window.window.contains(at)) else { return false };
+        let Some(window) = self.0.get(&hwnd).filter(|window| window.window.contains(at) && !self.1.clear.contains_key(&hwnd)) else { return false };
         let origin = Point { x: window.window.left, y: window.window.top };
         self.shape(hwnd).is_none_or(|shape| shape.contains(from_origin(at, origin)))
     }
