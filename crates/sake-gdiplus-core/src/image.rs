@@ -10,6 +10,7 @@ pub mod handle;
 pub mod leave;
 pub mod lock;
 pub mod pixel;
+pub mod raw;
 pub mod rotate;
 pub mod save;
 pub mod sole;

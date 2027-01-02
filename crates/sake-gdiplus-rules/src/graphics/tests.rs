@@ -1,5 +1,6 @@
 //! 設定の受け付ける番号と、保存と入れ物の往復の性質。値の根拠は guest/gdipgfx.golden と guest/gdipstate.golden。
 
+use crate::loaded::Resolution;
 use crate::matrix::Order;
 use proptest::prelude::*;
 
@@ -106,7 +107,7 @@ proptest! {
     #[test]
     fn only_a_physical_unit_needs_the_screen(unit in 0_u32..9, skewed in any::<bool>()) {
         let mut graphics = Graphics::on(Target::Image(1));
-        graphics.skewed = skewed;
+        graphics.dpi = if skewed { Resolution::of_dots([Real::of(192.0); 2]) } else { Resolution::SCREEN };
         prop_assert_eq!(graphics.converts(unit), !skewed || !(3..=6).contains(&unit));
     }
 }

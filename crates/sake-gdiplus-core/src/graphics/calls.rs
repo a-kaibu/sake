@@ -18,7 +18,7 @@ mod tests;
 mod world;
 
 pub use get::{
-    get_compositing_mode, get_compositing_quality, get_interpolation_mode, get_page_scale, get_page_unit, get_rendering_origin,
+    get_compositing_mode, get_compositing_quality, get_dpi_x, get_dpi_y, get_interpolation_mode, get_page_scale, get_page_unit, get_rendering_origin,
     get_pixel_offset_mode, get_smoothing_mode, get_text_contrast, get_text_rendering_hint,
 };
 pub use set::{
