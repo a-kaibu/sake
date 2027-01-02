@@ -43,7 +43,10 @@ impl Bitmaps for D2d1 {
 
     fn mapping(&self, at: u32) -> Result<Mapping, Halt> {
         match self.objects.kind_ref(at) {
-            Some(Object::Owned(_, Thing::Bitmap(held))) if held.options == Some(READBACK) => Ok(held.mapped.map_or(Mapping::Readable, Mapping::Mapped)),
+            Some(Object::Owned(_, Thing::Bitmap(held))) if held.options == Some(READBACK) => Ok(match held.mapped {
+                Some(block) => Mapping::Mapped(block),
+                None => Mapping::Readable,
+            }),
             Some(Object::Owned(_, Thing::Bitmap(_) | Thing::Shared(_))) => Ok(Mapping::Unmappable),
             _ => Err(Halt::Refused(D2d1Case::NotObject.into())),
         }
