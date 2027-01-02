@@ -7144,6 +7144,11 @@ about = "Direct3D 9 の StretchRect の大きさと形式を変える写しの�
 golden = true
 
 [[guest]]
+name = "d3d9held"
+about = "Lock か GetDC をしている面の写しと塗りの Direct3D 9 のゲスト (`guest/d3d9held.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d9tex"
 about = "Direct3D 9 の面の DC (GetDC・ReleaseDC) とテクスチャの更新 (AddDirtyRect・UpdateTexture)のゲスト (`guest/d3d9tex.c`、体験版 47d8)。"
 golden = true
