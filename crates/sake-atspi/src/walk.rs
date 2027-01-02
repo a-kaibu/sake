@@ -15,6 +15,7 @@ const LIMIT: usize = 10_000;
 /// 相手が居なくなった時にバスが返す誤り。
 const GONE: [&str; 2] = ["org.freedesktop.DBus.Error.NoReply", "org.freedesktop.DBus.Error.ServiceUnknown"];
 const ACCESSIBLE: &str = "org.a11y.atspi.Accessible";
+const APPLICATION: &str = "org.a11y.atspi.Application";
 
 /// 返事を待っている呼び出し。
 #[derive(Clone, Copy, Debug)]
@@ -26,6 +27,9 @@ enum Question {
     Children(Id),
     Text(Id),
     Extents(Id),
+    /// アプリの根の `ToolkitName` と `Version`。
+    Toolkit(Id),
+    Version(Id),
     /// 押すか、中身を置き換える。真偽の返事が偽なら、できなかった。
     Act(Id),
 }
@@ -79,6 +83,9 @@ impl Accessibility {
             let id = self.walk.id(Place { bus: application.name, path: application.root })?;
             self.walk.roots.push(id);
             self.visit(id)?;
+            for (property, question) in [("ToolkitName", Question::Toolkit(id)), ("Version", Question::Version(id))] {
+                self.ask(id, "org.freedesktop.DBus.Properties", "Get", vec![string(APPLICATION), string(property)], question)?;
+            }
         }
         self.serve()
     }
@@ -144,6 +151,14 @@ impl Accessibility {
             (Question::Name(id), [Value::Variant(name)]) => {
                 let Value::Atom(Atom::String(name)) = name.as_ref() else { return Err(unreadable()) };
                 self.edit(id, |node| node.name.clone_from(name));
+            }
+            (Question::Toolkit(id), [Value::Variant(value)]) => {
+                let Value::Atom(Atom::String(value)) = value.as_ref() else { return Err(unreadable()) };
+                self.edit(id, |node| node.toolkit.clone_from(value));
+            }
+            (Question::Version(id), [Value::Variant(value)]) => {
+                let Value::Atom(Atom::String(value)) = value.as_ref() else { return Err(unreadable()) };
+                self.edit(id, |node| node.version.clone_from(value));
             }
             (Question::State(id), [Value::Array(words)]) => {
                 let [Value::Atom(Atom::Uint32(low)), Value::Atom(Atom::Uint32(high))] = words.values() else { return Err(unreadable()) };

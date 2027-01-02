@@ -53,10 +53,11 @@ impl Server {
                     connection.discarding = length.saturating_sub(taken);
                     connection.sequence = connection.sequence.wrapping_add(1);
                     let body = request.get(header..).absent(Absent::PastEnd, &[]);
-                    let done = if whole { self.request(client, request::Head { opcode, data }, Fields::new(order, body)) } else { Err(Fail::Error(Code::Length, 0)) };
+                    let head = request::Head { opcode, data };
+                    let done = if whole { self.request(client, head, Fields::new(order, body)) } else { Err(Fail::Error(Code::Length, 0)) };
                     match done {
-                        Ok(()) => {}
-                        Err(Fail::Error(code, value)) => self.error(client, code, value, opcode),
+                        Ok(()) => self.pick(client, opcode),
+                        Err(Fail::Error(code, value)) => self.error(client, code, value, head),
                         Err(Fail::Unsupported(what)) => return Ok(Err(what)),
                     }
                 }
