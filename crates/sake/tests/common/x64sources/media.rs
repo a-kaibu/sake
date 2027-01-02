@@ -23,6 +23,7 @@ const X64_MEDIA_SOURCES: &[&str] = &[
     include_str!("../../../../../guest/gdipdash.c"),
     include_str!("../../../../../guest/gdippn2.c"),
     include_str!("../../../../../guest/gdippmd.c"),
+    include_str!("../../../../../guest/gdippca.c"),
     include_str!("../../../../../guest/gdippen-imports.h"),
     include_str!("../../../../../guest/gdipcap.c"),
     include_str!("../../../../../guest/gdipcap-imports.h"),
