@@ -38,7 +38,7 @@ pub struct Ran {
 pub const WESTERN: [&str; 2] = ["--codepage", "1252"];
 
 pub fn run_args(dir: &Path, exe: &str, reference: bool, args: &[&str]) -> Ran {
-    let metrics = dir.join(format!("{exe}.{}.json", if reference { "reference" } else { "translated" }));
+    let metrics = dir.join(format!("{}.{}.json", exe.replace('/', "-"), if reference { "reference" } else { "translated" }));
     let mut command = Command::new("node");
     command.arg(repository().join("node/run.mjs")).arg(wasm()).arg(dir.join(exe)).arg(dir).env("SAKE_METRICS", &metrics);
     if reference {

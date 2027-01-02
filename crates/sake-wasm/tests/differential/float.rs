@@ -13,6 +13,7 @@ use super::x87::entry;
 mod model;
 use self::model::{memory, reference, number};
 mod wide;
+mod arithmetic;
 
 /// 計算の番号は 0 から並び、番号から同じ計算に戻る。知らない番号は断る。
 #[test]
