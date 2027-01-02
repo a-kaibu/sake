@@ -10,16 +10,18 @@ const ENTRY: usize = 16;
 
 /// 目録の一つ `entry` の指す DIB だけを持つ ICO。PNG の絵と、ファイルに収まらない絵は `Unmeasured`。
 fn alone(data: &[u8], entry: &[u8; ENTRY]) -> Result<Vec<u8>, Refusal> {
-    let [head @ .., l0, l1, l2, l3, s0, s1, s2, s3] = entry;
-    let length = usize::try_from(u32::from_le_bytes([*l0, *l1, *l2, *l3])).map_err(|_| Refusal::Unmeasured)?;
-    let start = usize::try_from(u32::from_le_bytes([*s0, *s1, *s2, *s3])).map_err(|_| Refusal::Unmeasured)?;
+    let (head, place) = entry.split_at(8);
+    let &[length, start] = place.as_chunks::<4>().0 else { return Err(Refusal::Unmeasured) };
+    let (size, start) = (length, usize::try_from(u32::from_le_bytes(start)).map_err(|_| Refusal::Unmeasured)?);
+    let length = usize::try_from(u32::from_le_bytes(size)).map_err(|_| Refusal::Unmeasured)?;
     let body = data.get(start..).and_then(|rest| rest.get(..length)).ok_or(Refusal::Unmeasured)?;
     if super::png_signature(body) {
         return Err(Refusal::Unmeasured);
     }
     let mut made = vec![0, 0, 1, 0, 1, 0];
     made.extend_from_slice(head);
-    made.extend([*l0, *l1, *l2, *l3, 22, 0, 0, 0]);
+    made.extend(size);
+    made.extend([22, 0, 0, 0]);
     made.extend_from_slice(body);
     Ok(made)
 }

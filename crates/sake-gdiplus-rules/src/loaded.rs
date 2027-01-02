@@ -265,6 +265,8 @@ mod tests;
 mod formats;
 mod exif;
 mod icon;
+mod raw;
 
 use formats::{chunk, density, Density, png, bmp, jpeg, gif};
-pub use formats::{RawFormat, Resolution};
+pub use formats::Resolution;
+pub use raw::RawFormat;
