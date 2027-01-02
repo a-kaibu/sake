@@ -8,7 +8,7 @@ use sake_user32_core::stray::Strays;
 use sake_num::{Absent, OrAbsent};
 use sake_user32_core::dcwindow::{DcAim, Lookup};
 use sake_user32_core::updatewindow::{Flush, Updating};
-use sake_user32_core::windowdc::{Frame, Framed, Framing, KeptDcs, screen_window};
+use sake_user32_core::windowdc::{Draw, Drawn, Frame, Framed, Framing, KeptDcs, screen_window};
 use sake_save::Save;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use core::fmt::Debug;
@@ -184,33 +184,6 @@ impl Dcs {
             self.released = None;
         }
     }
-}
-
-/// # 契約
-/// - 拒む: 無いウィンドウ、別のプロセスのウィンドウ、別のスレッドの CS_OWNDC か CS_CLASSDC のウィンドウなら `End`。DC を作れなければ `Limit(Objects)`
-/// - 後: hWnd が NULL かデスクトップのウィンドウなら画面の DC を作って返す (Windows 実機 guest/deskdc.golden)。他は (別のスレッドのウィンドウでも、持ち主に何も送らずに) クライアントの全体へ描くウィンドウの DC を作って覚え、返す。CS_OWNDC と CS_CLASSDC のクラスなら [`kept_dc`] の DC を返す @test(sake::guests screen::the_default_host_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows) @test(sake::guests owndc::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — ウィンドウの持つ DC を作った後で、その状態が無いと分かる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
-pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    let at = ctx.at();
-    const API: &str = "GetDC";
-    if screen_window(hwnd.0) {
-        return Ok(Reply::Return(super::needs::screen_dc(ctx)?.0));
-    }
-    let window = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    let owner = window.thread;
-    if owner != at.thread {
-        super::across::same_process(ctx, API, owner)?;
-        if kept_kind(ctx.dll(), hwnd).is_some() {
-            return Err(unsupported(API, User32Case::OtherThreadsOwnDc));
-        }
-    }
-    if let Some(kept) = kept_dc(ctx, API, hwnd, None)? {
-        return Ok(Reply::Return(kept.0));
-    }
-    let dc = super::needs::window_dc(ctx, hwnd, None)?;
-    ctx.dll_mut().dcs.give(dc, WindowDc { hwnd, kind: DcKind::Get });
-    Ok(Reply::Return(dc.0))
 }
 
 /// # 契約
@@ -534,6 +507,33 @@ pub(crate) fn framing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Framing<'a> {
 impl KeptDcs for User {
     fn keeps_dc(&self, hwnd: Hwnd) -> bool {
         kept_kind(self, hwnd).is_some()
+    }
+}
+
+impl Carry<User> for Draw {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Drawn, N>, End> {
+        const API: &str = "GetDC";
+        let reply = match self {
+            Draw::Screen => Drawn::Dc(super::needs::screen_dc(ctx)?.0),
+            Draw::SameProcess { owner } => {
+                super::across::same_process(ctx, API, owner)?;
+                Drawn::Checked
+            }
+            Draw::Window { hwnd } => {
+                if let Some(kept) = kept_dc(ctx, API, hwnd, None)? {
+                    Drawn::Dc(kept.0)
+                } else {
+                    let dc = super::needs::window_dc(ctx, hwnd, None)?;
+                    ctx.dll_mut().dcs.give(dc, WindowDc { hwnd, kind: DcKind::Get });
+                    Drawn::Dc(dc.0)
+                }
+            }
+        };
+        Ok(Carried::Now(reply, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Drawn, End> {
+        Err(state("DC の答えは、後から届かない"))
     }
 }
 

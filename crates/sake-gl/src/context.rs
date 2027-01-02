@@ -11,7 +11,7 @@ use crate::error::GlError;
 use crate::format::Format;
 use crate::list::Draft;
 use crate::maps::Maps;
-use crate::matrix::Matrix;
+use crate::matrix::{Made, Matrix};
 use crate::names::{MatrixMode, Primitive};
 use crate::number::narrow;
 use crate::pixel::Store;
@@ -203,6 +203,33 @@ impl Context {
             MatrixMode::Modelview => self.matrices.modelview.load(next(&self.matrices.modelview.top())),
             MatrixMode::Projection => self.matrices.projection.load(next(&self.matrices.projection.top())),
             MatrixMode::Texture => self.matrices.texture.load(next(&self.matrices.texture.top())),
+        }
+    }
+
+    /// 今の種類の行列。
+    pub(crate) const fn stack_top(&self) -> Matrix {
+        match self.groups.matrix {
+            MatrixMode::Modelview => self.matrices.modelview.top(),
+            MatrixMode::Projection => self.matrices.projection.top(),
+            MatrixMode::Texture => self.matrices.texture.top(),
+        }
+    }
+
+    /// 今の種類の行列に掛けた呼び出しの種類を覚える。
+    pub(crate) const fn note_kinds(&mut self, made: Made) {
+        match self.groups.matrix {
+            MatrixMode::Modelview => self.matrices.modelview.note(made),
+            MatrixMode::Projection => self.matrices.projection.note(made),
+            MatrixMode::Texture => self.matrices.texture.note(made),
+        }
+    }
+
+    /// 今の種類の行列の種類を、中身から数え直すものにする。
+    pub(crate) const fn forget_kinds(&mut self) {
+        match self.groups.matrix {
+            MatrixMode::Modelview => self.matrices.modelview.forget(),
+            MatrixMode::Projection => self.matrices.projection.forget(),
+            MatrixMode::Texture => self.matrices.texture.forget(),
         }
     }
 

@@ -7,7 +7,7 @@ mod exact;
 use exact::{expansion, padded, rounded};
 use proptest::prelude::*;
 
-use super::{Arguments, Unformatted, format, foundation, mac_roman};
+use super::{Arguments, Unformatted, format, foundation, general, mac_roman};
 
 #[derive(Default)]
 struct Given {
@@ -254,5 +254,12 @@ proptest! {
         let mut given = Given { integers: integers.into_iter().collect(), doubles: [1.5_f64.to_bits()].into(), text: b"abc".to_vec() };
         let out = format(&spec, &mut given);
         prop_assert!(out.map_or(true, |out| out.bytes.len() <= super::LIMIT && out.pieces().concat() == out.bytes));
+    }
+}
+
+#[test]
+fn general_is_percent_g() {
+    for value in [0.0, -0.0, 0.1, -2.5, 1e21, 1e-7, 123_456.789, f64::INFINITY, f64::NEG_INFINITY, f64::NAN] {
+        assert_eq!(general(value, 16), one("%.16g", &[], &[value]).ok());
     }
 }

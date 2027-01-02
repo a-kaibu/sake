@@ -1,5 +1,8 @@
 //! SSE・SSE2・SSSE3・SSE4.1 の命令の意味定義。演算の種類と計算は sake-cpu のものを使い、レジスタの数・番地・汎用レジスタの幅だけが違う。
 
+mod strings;
+pub use strings::{Lengths, StringCompare, StringOutput};
+
 use sake_cpu::ieee::Size;
 pub use sake_cpu::inst::sse::{Binary, Blend, Choice, Combine, Element, Extended, Half, Lane, Lanes, Pair, Shift, Way, Widening};
 
@@ -220,6 +223,8 @@ pub enum Sse {
         /// 二つ目のオペランド。
         src: Xmm,
     },
+    /// PCMPxSTRx。
+    CompareStrings(StringCompare),
     /// PTEST: 二つの論理積と、一つ目の否定との論理積が 0 かでフラグを書く。
     Test {
         /// 一つ目。
@@ -278,6 +283,7 @@ impl Sse {
             | Sse::Round { src: operand, .. }
             | Sse::DotProduct { src: operand, .. }
             | Sse::Test { b: operand, .. }
+            | Sse::CompareStrings(StringCompare { b: operand, .. })
             | Sse::CompareFlags { b: operand, .. }
             | Sse::ConvertToInt { src: operand, .. } => match operand {
                 Xmm::Mem(mem) => Some(mem),

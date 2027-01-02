@@ -13,7 +13,7 @@ use crate::state::{Reg, Width};
 use super::mmx::{mmx, ssse3};
 use super::sse::sse;
 use super::system::{access_or_limit, control_move, group6, group7};
-use super::three_byte::escaped;
+use super::three_byte::{crc32, escaped};
 use super::{DecodeError, Prefixes, Rm, imm32, modrm, relative};
 
 /// 0x0F に続く番号の命令を最後まで読み進め、その作用を返す。
@@ -92,6 +92,7 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, rip: u64) -> R
         }
         0x10..=0x17 | 0x28..=0x2F | 0x50..=0x76 | 0x78..=0x7F | 0xAE | 0xC2 | 0xC4..=0xC6 | 0xD0..=0xFE => Op::Sse(sse(cur, prefixes, prefix, opcode)?),
         0x38 | 0x3A if prefix == Mandatory::None => ssse3(cur, prefixes, opcode)?,
+        0x38 if prefix == Mandatory::Repne => crc32(cur, prefixes)?,
         0x38 | 0x3A => Op::Sse(escaped(cur, prefixes, prefix, opcode)?),
         0xAF => {
             let modrm = modrm(cur, prefixes)?;

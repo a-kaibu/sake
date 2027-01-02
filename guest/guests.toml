@@ -5832,6 +5832,21 @@ codepage = 1252
 
 
 [[guest]]
+name = "imageview"
+about = "DLL を像として写像する CreateFileMappingW (SEC_IMAGE) と dbghelp の ImageNtHeader"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64imageview"
+machine = "x64"
+about = "x64 の DLL の像の写像と ImageNtHeader"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "datafile"
 about = "LoadLibraryExW でデータとして読み込んだモジュールの、ハンドルと資源の引き方と放し方を確かめるゲスト (`guest/datafile.c`、Notepad++)。"
 golden = true
@@ -6240,6 +6255,12 @@ codepage = 1252
 [[guest]]
 name = "statuspaint6"
 about = "コモンコントロール版 6 の msctls_statusbar32 の描画を問うゲスト (`guest/statuspaint6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "listrepaint"
+about = "画面に出した SysListView32 の、キーと項目の書き換えの後の描き直しと親への知らせを問うゲスト (`guest/listrepaint.c`)。"
 golden = true
 codepage = 1252
 
@@ -10337,6 +10358,13 @@ codepage = 1252
 [[guest]]
 name = "cryptaes"
 about = "暗号のサービスの AES の鍵 (`guest/cryptaes.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "cryptleak"
+about = "ハッシュや鍵を閉じないままの CryptReleaseContext (`guest/cryptleak.c`)。"
 golden = true
 exit = 42
 codepage = 1252
@@ -17000,6 +17028,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetmodeless"
+about = "comctl32 の PSH_MODELESS のシートを問うゲスト (`guest/sheetmodeless.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listresicon"
 about = "comctl32 の、資源のアイコンを画像の並びへ足すのを問うゲスト (`guest/listresicon.c`)。"
 golden = true
@@ -18042,6 +18076,18 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2matrices"
+about = "行列の呼び出しの後の GL_MODELVIEW_MATRIX の語を確かめるゲスト (`guest/gl2matrices.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2inverse"
+about = "gl_NormalMatrix の値を行列の作り方ごとに確かめるゲスト (`guest/gl2inverse.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2ends"
 about = "縦と横の線の端が画素の角や辺の上にあるときの画素を確かめるゲスト (`guest/gl2ends.c`)。"
 golden = true
@@ -18704,6 +18750,14 @@ safeseh = false
 [[guest]]
 name = "d3dxfxmanager"
 about = "ID3DXEffect の状態マネージャーを調べるゲスト (`guest/d3dxfxmanager.c`)。"
+golden = true
+behaviors = "none"
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxfxclone"
+about = "ID3DXEffect の CloneEffect を調べるゲスト (`guest/d3dxfxclone.c`)。"
 golden = true
 behaviors = "none"
 codepage = 1252
@@ -19548,6 +19602,22 @@ codepage = 1252
 name = "wicencsrc"
 about = "IWICBitmapFrameEncode::WriteSource のゲスト (`guest/wicencsrc.c`)。"
 golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "facepick"
+about = "太さと斜体で選ぶ書体を書くゲスト (`guest/facepick.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "faceweight"
+about = "太さの境目で選ぶ書体を書くゲスト (`guest/faceweight.c`)。"
+golden = true
+behaviors = "none"
 exit = 42
 codepage = 1252
 

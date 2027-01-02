@@ -46,7 +46,7 @@ proptest! {
 #[test]
 fn a_machine_face_splits_its_advance() {
     let files = msgothic();
-    let face = find(&files, b"MS Gothic", Asked { charset: 0, pitch_and_family: 0 }, CodePage::Japanese).unwrap();
+    let face = find(&files, b"MS Gothic", Asked { charset: 0, pitch_and_family: 0, weight: 0, italic: false }, CodePage::Japanese).unwrap();
     let font = machine(&files, face, &logical(-16)).unwrap();
     assert_eq!(font.height().unwrap(), 16);
     for unit in u32::from(b'!')..=u32::from(b'~') {

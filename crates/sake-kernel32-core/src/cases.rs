@@ -212,7 +212,7 @@ sake_core::cases! {
         FileBackedMapping = "ファイルを裏にする書ける写像 (PAGE_READWRITE の CreateFileMapping)",
         MappingOfOtherHandle = "ファイルでもイベントでもないハンドルを裏にする写像",
         FileMappingReadFailed = "写像の中身のファイルの読み込みの失敗",
-        FileMappingOutOfResources = "中身を置く記憶域か要求の足りないファイルの写像",
+        UnmeasuredImageMapping = "測っていない像の写像 (読む間の書き込み・共有する節・壊れた PE・32 ビットのプロセスの PE32+)", FileMappingOutOfResources = "中身を置く記憶域か要求の足りないファイルの写像",
         CutBehindMapping = "写像の残るファイルを、写像より長い所まで縮める SetEndOfFile",
         MoveAroundMapping = "中のファイルの写像が残るディレクトリの移動",
         MappedFileWriteFailed = "写像の残るファイルへの書き込みの失敗",

@@ -1,6 +1,6 @@
 //! 開いている提供者・ハッシュ・鍵と、開いていないハンドルの答え。
 
-use sake_ordered::BTreeMap;
+use sake_ordered::{BTreeMap, BTreeSet};
 use sake_save::Save;
 use sake_winapi::args::Hcrypt;
 use sake_winapi::error::WinError;
@@ -111,14 +111,17 @@ pub struct Crypt {
     pub(super) randoms: u64,
     /// 提供者のハンドルごとの鍵の入れ物。
     pub(super) containers: BTreeMap<u32, Container>,
+    /// 提供者の解放で閉じたハンドル (提供者と、閉じていなかったハッシュと鍵)。
+    released: BTreeSet<u32>,
 }
 
-/// 開いていないハンドルの終わり方。
+/// 開いていないハンドルの終わり方。`released` は提供者の解放で閉じたハンドル。
 ///
 /// # 契約
-/// - 後: NULL は ERROR_INVALID_PARAMETER の FALSE、他の値は Windows では関係の無いメモリの番地で答えが決まらないので止まる @test(closed_handles_never_answer)
-fn missing(Hcrypt(handle): Hcrypt) -> Stop {
-    if handle == 0 { Stop::Told(WinError::INVALID_PARAMETER) } else { unmeasured(Advapi32Case::ForeignCryptHandle) }
+/// - 後: NULL と提供者の解放で閉じたハンドルは ERROR_INVALID_PARAMETER の FALSE (guest/cryptleak.golden)、他の値は Windows では
+///   関係の無いメモリの番地で答えが決まらないので止まる @test(closed_handles_never_answer)
+fn missing(released: &BTreeSet<u32>, Hcrypt(handle): Hcrypt) -> Stop {
+    if handle == 0 || released.contains(&handle) { Stop::Told(WinError::INVALID_PARAMETER) } else { unmeasured(Advapi32Case::ForeignCryptHandle) }
 }
 
 impl Held {
@@ -136,13 +139,23 @@ impl Crypt {
     pub(super) fn provider(&self, handle: Hcrypt) -> Result<Suite, Stop> {
         match self.held.get(&handle.0) {
             Some(Held::Provider(suite)) => Ok(*suite),
-            Some(Held::Hash { .. } | Held::Key { .. } | Held::PublicKey { .. } | Held::PrivateKey { .. }) | None => Err(missing(handle)),
+            Some(Held::Hash { .. } | Held::Key { .. } | Held::PublicKey { .. } | Held::PrivateKey { .. }) | None => Err(missing(&self.released, handle)),
         }
     }
 
-    /// 提供者 `provider` の作ったものが開いているか。
-    pub(super) fn owns(&self, provider: Hcrypt) -> bool {
-        self.held.values().any(|held| held.owner() == Some(provider.0))
+    /// 開いている提供者 `provider` を、閉じていないハッシュと鍵ごと閉じる。
+    pub(super) fn release(&mut self, provider: Hcrypt) {
+        let mut closed = Vec::new();
+        for (&handle, held) in &self.held {
+            if handle == provider.0 || held.owner() == Some(provider.0) {
+                closed.push(handle);
+            }
+        }
+        for handle in closed {
+            self.held.remove(&handle);
+            self.released.insert(handle);
+        }
+        self.containers.remove(&provider.0);
     }
 
     /// `held` に、今まで渡していない 0 でないハンドルを付ける。番号が尽きれば止まる。
@@ -171,7 +184,7 @@ impl Crypt {
     pub(super) fn hash(&mut self, hash: Hcrypt) -> Result<(Hcrypt, &mut Hashing), Stop> {
         match self.held.get_mut(&hash.0) {
             Some(Held::Hash { provider, hashing }) => Ok((Hcrypt(*provider), hashing)),
-            Some(Held::Provider(_) | Held::Key { .. } | Held::PublicKey { .. } | Held::PrivateKey { .. }) | None => Err(missing(hash)),
+            Some(Held::Provider(_) | Held::Key { .. } | Held::PublicKey { .. } | Held::PrivateKey { .. }) | None => Err(missing(&self.released, hash)),
         }
     }
 
@@ -196,7 +209,7 @@ impl Crypt {
         let suite = self.public_provider(owner)?;
         let maker = match self.held.get(&key.0) {
             Some(Held::Key { provider, .. } | Held::PublicKey { provider, .. } | Held::PrivateKey { provider, .. }) => Hcrypt(*provider),
-            Some(Held::Provider(_) | Held::Hash { .. }) | None => return Err(missing(key)),
+            Some(Held::Provider(_) | Held::Hash { .. }) | None => return Err(missing(&self.released, key)),
         };
         if self.provider(maker)? == suite { Ok(()) } else { Err(unmeasured(Advapi32Case::ProviderKey)) }
     }
@@ -234,12 +247,12 @@ impl Crypt {
     pub(super) fn symmetric(&mut self, key: Hcrypt) -> Result<(Suite, &mut Symmetric), Stop> {
         let owner = match self.held.get(&key.0) {
             Some(Held::Key { provider, .. }) => Hcrypt(*provider),
-            Some(Held::Provider(_) | Held::Hash { .. } | Held::PublicKey { .. } | Held::PrivateKey { .. }) | None => return Err(missing(key)),
+            Some(Held::Provider(_) | Held::Hash { .. } | Held::PublicKey { .. } | Held::PrivateKey { .. }) | None => return Err(missing(&self.released, key)),
         };
         let suite = self.provider(owner)?;
         match self.held.get_mut(&key.0) {
             Some(Held::Key { key, .. }) => Ok((suite, key)),
-            Some(Held::Provider(_) | Held::Hash { .. } | Held::PublicKey { .. } | Held::PrivateKey { .. }) | None => Err(missing(key)),
+            Some(Held::Provider(_) | Held::Hash { .. } | Held::PublicKey { .. } | Held::PrivateKey { .. }) | None => Err(missing(&self.released, key)),
         }
     }
 
@@ -257,7 +270,7 @@ impl Crypt {
             Some(Held::Key { key, .. }) => Ok(AnyKey::Symmetric(key)),
             Some(Held::PublicKey { key, .. }) => Ok(AnyKey::Public(key)),
             Some(Held::PrivateKey { key, .. }) => Ok(AnyKey::Private(key)),
-            Some(Held::Provider(_) | Held::Hash { .. }) | None => Err(missing(key)),
+            Some(Held::Provider(_) | Held::Hash { .. }) | None => Err(missing(&self.released, key)),
         }
     }
 

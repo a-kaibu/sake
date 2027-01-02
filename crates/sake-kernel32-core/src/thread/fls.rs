@@ -6,6 +6,7 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 
 pub mod calls;
+pub mod freeing;
 
 #[cfg(kani)]
 mod proofs;

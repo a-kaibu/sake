@@ -37,19 +37,6 @@ impl Encoding {
         }
     }
 
-    /// 一単位のバイト数。
-    ///
-    /// # 契約
-    /// - 後: A 版は 1、W 版は 2 @kani(lstrcpy_unit_ends)
-    #[must_use]
-    #[flux_rs::spec(fn(Self) -> usize{v: 1 <= v && v <= 2})]
-    pub const fn unit_len(self) -> usize {
-        match self {
-            Encoding::Ansi => 1,
-            Encoding::Wide => 2,
-        }
-    }
-
     /// `units` 単位のバイトの数。
     ///
     /// # 契約
@@ -94,19 +81,6 @@ impl Encoding {
         match self {
             Encoding::Ansi => units.collect(),
             Encoding::Wide => units.flat_map(|byte| u16::from(byte).to_le_bytes()).collect(),
-        }
-    }
-
-    /// 読んだ一単位 `one` (A 版なら先頭の 1 バイトだけを見る) が終わりの 0 か。
-    ///
-    /// # 契約
-    /// - 後: 単位の全てのバイトが 0 なら真 @kani(user_encoding_words)
-    #[must_use]
-    pub const fn ends(self, one: [u8; 2]) -> bool {
-        let [low, high] = one;
-        match self {
-            Encoding::Ansi => low == 0,
-            Encoding::Wide => low == 0 && high == 0,
         }
     }
 

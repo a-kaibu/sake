@@ -12,6 +12,7 @@ mod spec;
 
 use spec::{Flags, Length, Reader, Spec, spec};
 
+pub(crate) use float::general;
 pub use log::without_errno;
 
 /// 書く長さの上限。これより長い欄は扱わない。

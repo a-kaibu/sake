@@ -1,5 +1,6 @@
 //! 分けた URL を URL_COMPONENTS とバッファに書く。
 
+use sake_winapi::encoding::Encoding;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Halt;
 use sake_num::{Absent, OrAbsent as _};
@@ -24,8 +25,8 @@ pub(super) struct Output<'a> {
     pub cracked: &'a Cracked,
     /// フラグの意味。
     pub mode: Mode,
-    /// W の呼び出し。
-    pub wide: bool,
+    /// 文字列の形。
+    pub kind: Encoding,
     /// ポインタを返すときの URL の始まり。
     pub base: Va,
     /// 入らないバッファがあった。
@@ -161,7 +162,7 @@ impl Output<'_> {
 
     /// 部分のポインタと長さ。
     fn place(&self, piece: Piece) -> (u32, u32) {
-        let (at, length) = if self.wide {
+        let (at, length) = if self.kind == Encoding::Wide {
             let mut lossy = false;
             let before = widened(self.text.get(..piece.at).absent(Absent::PastEnd, &[]), &mut lossy).len();
             let raw = self.text.get(piece.at..piece.at.saturating_add(piece.raw)).absent(Absent::PastEnd, &[]);
@@ -178,9 +179,13 @@ impl Output<'_> {
         if index == PATH
             && let Some(source) = &self.cracked.file
         {
-            let units: Vec<u16> = if self.wide { widened(source, &mut self.lossy) } else { source.iter().map(|&byte| u16::from(byte)).collect() };
-            let name = file_name(&units)?;
-            return Some(if self.wide { replaced(&name) } else { name.iter().filter_map(|&unit| u8::try_from(unit).ok()).collect() });
+            return match self.kind {
+                Encoding::Wide => file_name(&widened(source, &mut self.lossy)).map(|name| replaced(&name)),
+                Encoding::Ansi => {
+                    let units: Vec<u16> = source.iter().map(|&byte| u16::from(byte)).collect();
+                    file_name(&units).map(|name| name.iter().filter_map(|&unit| u8::try_from(unit).ok()).collect())
+                }
+            };
         }
         let bytes = piece.and_then(|piece| self.work.get(piece.at..piece.at.saturating_add(piece.len))).absent(Absent::NotFound, &[]);
         let decode = self.mode == Mode::Decode && (index == PATH || index == EXTRA);

@@ -8,6 +8,7 @@ mod tests;
 
 use kome::{BackingId, ProcessId};
 use sake_ordered::{BTreeMap, BTreeSet};
+use sake_pe::PageRights;
 use sake_save::Save;
 
 use super::New;
@@ -34,12 +35,25 @@ pub struct Section<F> {
     handles_open: bool,
     /// 裏のファイルの道筋 (ページファイルの写像は None)。
     pub file: Option<F>,
+    /// 像の写像 (SEC_IMAGE) の置き方。
+    pub image: Option<ImagePages>,
+}
+
+/// 像の写像の置き方。実体はこの基底へ再配置した内容を持つ。
+#[derive(Debug, Save)]
+pub struct ImagePages {
+    /// 再配置した基底 (見え方は、空いていればここへ置く)。
+    pub base: u32,
+    /// ページごとの権限。`None` のページは予約だけ。
+    pub pages: Vec<Option<PageRights>>,
 }
 
 /// 表から外した写像の、放すべき実体の参照 。
 #[derive(Debug)]
 #[must_use]
 pub struct Unused {
+    /// 外した写像の鍵。
+    pub key: SectionKey,
     /// 内容の実体。
     pub backing: BackingId,
     /// 参照を一つずつ持つプロセス。
@@ -53,11 +67,13 @@ pub struct Mappings<F> {
     pub sections: BTreeMap<SectionKey, Section<F>>,
     /// 次の鍵の番号。
     next: u32,
+    /// 像の写像を作ったファイルの基底。同じファイルの像は同じ基底になる (guest/imageview.golden の remapped_same・other_same)。
+    pub image_bases: Vec<(F, u32)>,
 }
 
 impl<F> Default for Mappings<F> {
     fn default() -> Self {
-        Self { sections: BTreeMap::new(), next: 0 }
+        Self { sections: BTreeMap::new(), next: 0, image_bases: Vec::new() }
     }
 }
 
@@ -79,6 +95,18 @@ impl<F: Eq> Mappings<F> {
     /// - 後: その写像 @test(sake::guests filemap2::the_default_host_matches_windows)
     pub fn get_mut(&mut self, key: SectionKey) -> Option<&mut Section<F>> {
         self.sections.get_mut(&key)
+    }
+
+    /// 道筋 `path` のファイルの像を前に置いた基底。
+    #[must_use]
+    pub fn image_base(&self, path: &F) -> Option<u32> {
+        self.image_bases.iter().find(|(held, _)| held == path).map(|(_, base)| *base)
+    }
+
+    /// 道筋 `path` のファイルの像の基底を覚える (前のものがあれば替える)。
+    pub fn remember_base(&mut self, path: F, base: u32) {
+        self.image_bases.retain(|(held, _)| *held != path);
+        self.image_bases.push((path, base));
     }
 
     /// 道筋 `path` のファイルを裏にする写像のうち最も大きいものの大きさ。
@@ -105,7 +133,7 @@ impl<F: Eq> Mappings<F> {
     pub fn insert(&mut self, New { backing, len, protect, reserve }: New, holder: ProcessId, file: Option<F>) -> Result<SectionKey, &'static str> {
         let key = SectionKey::new(self.next);
         self.next = self.next.checked_add(1).ok_or("写像の鍵の番号")?;
-        self.sections.insert(key, Section { backing, holders: BTreeSet::from([holder]), len, protect, reserve, committed: BTreeSet::new(), views: 0, handles_open: true, file });
+        self.sections.insert(key, Section { backing, holders: BTreeSet::from([holder]), len, protect, reserve, committed: BTreeSet::new(), views: 0, handles_open: true, file, image: None });
         Ok(key)
     }
 
@@ -152,6 +180,6 @@ impl<F: Eq> Mappings<F> {
         if !unused {
             return None;
         }
-        self.sections.remove(&key).map(|section| Unused { backing: section.backing, holders: section.holders })
+        self.sections.remove(&key).map(|section| Unused { key, backing: section.backing, holders: section.holders })
     }
 }

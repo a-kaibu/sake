@@ -19,14 +19,6 @@ pub(super) fn loads<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Loadi
 /// 読み込みと解放の頼みの運び手。
 pub(super) struct Errands;
 
-/// 下の運び方 `carried` の答えを、読み込みの答えに包む。
-fn wrapped<R, N>(carried: Carried<R, N>, wrap: impl FnOnce(R) -> Reply) -> Carried<Reply, N> {
-    match carried {
-        Carried::Now(reply, keep) => Carried::Now(wrap(reply), keep),
-        Carried::Later(reply) => Carried::Later(reply),
-    }
-}
-
 impl Port<Kernel32, Errand> for Errands {
     fn carry<N: Save + Clone + Debug + 'static>(errand: Errand, ctx: &mut Ctx<'_, '_, Kernel32>, requests: &mut Requests<'_, '_>, keep: Keep<N>) -> Result<Carried<Reply, N>, End> {
         let reply = match errand {
@@ -35,8 +27,8 @@ impl Port<Kernel32, Errand> for Errands {
                 Some(wait) => return Ok(Carried::Later(wait)),
                 None => Reply::Done,
             },
-            Errand::Read(read) => return Ok(wrapped(read.carry(ctx, keep)?, Reply::Read)),
-            Errand::Tell(invoke) => return Ok(wrapped(invoke.carry(ctx, keep)?, |returned| Reply::Told(returned.value))),
+            Errand::Read(read) => return Ok(read.carry(ctx, keep)?.map(Reply::Read)),
+            Errand::Tell(invoke) => return Ok(invoke.carry(ctx, keep)?.map(|returned| Reply::Told(returned.value))),
             Errand::Place(placing) => Reply::Placed(needs::place_plugs(ctx, placing)?),
             Errand::Remove(names) => {
                 for name in &names {
