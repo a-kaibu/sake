@@ -6768,6 +6768,11 @@ about = "成分の足りない座標の組を割る旗を測る Direct3D 8 の�
 golden = true
 
 [[guest]]
+name = "d3d8voldxt"
+about = "圧縮形式の体積テクスチャを測る Direct3D 8 のゲスト (`guest/d3d8voldxt.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
