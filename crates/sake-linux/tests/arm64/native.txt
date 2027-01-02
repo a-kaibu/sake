@@ -604,6 +604,48 @@ end exit 0
 out "received 0\nthread 1\nflags 0\ncall 1\narch 1\nargument 55\nsent 0\nready 16\nreceived -2\n"
 err ""
 
+case watchpoint ["registers"]
+identity 1001 118 3000 2999
+end pending
+out ""
+err ""
+
+case watchpoint ["watches"]
+identity 1001 118 3000 2999
+end pending
+out ""
+err ""
+
+case watchpoint ["breaks"]
+identity 1001 118 3000 2999
+end pending
+out ""
+err ""
+
+case watchpoint ["watching"]
+identity 1001 118 3000 2999
+end pending
+out ""
+err ""
+
+case watchpoint ["stepping"]
+identity 1001 118 3000 2999
+end pending
+out ""
+err ""
+
+case watchpoint ["breaking"]
+identity 1001 118 3000 2999
+end pending
+out ""
+err ""
+
+case watchpoint ["leaving"]
+identity 1001 118 3000 2999
+end pending
+out ""
+err ""
+
 case memory 0
 identity 1001 1001 24489 24326
 end exit 0
