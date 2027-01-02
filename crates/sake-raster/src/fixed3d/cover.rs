@@ -107,7 +107,7 @@ fn within(range: Range<i64>, limit: Range<u16>) -> Range<u16> {
 ///
 /// # 契約
 /// - 後: 点が範囲の外なら空。他は、大きさの半分だけ手前から先まで (端は最も近い 1/256 画素。手前の端は含む) の番号 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-pub(super) fn point(at: f32, size: PointSize, limit: Range<u16>) -> Range<u16> {
+pub(crate) fn point(at: f32, size: PointSize, limit: Range<u16>) -> Range<u16> {
     if at + size.raw < f32::from(limit.start) || at - size.raw >= f32::from(limit.end) {
         return 0..0;
     }

@@ -8,7 +8,7 @@ use std::rc::Rc;
 use super::bits::{A8R8G8B8, X8R8G8B8};
 use super::state::{Key, STREAMS, State, Z_ENABLE};
 use super::surface::{Shape, Viewport};
-use sake_raster::drawing::{Corner, DrawWords, Filter, Mesh, Pipeline, Shade, Sheet, Stroke, Trace};
+use sake_raster::drawing::{Corner, Dot, DrawWords, Filter, Mesh, Pipeline, Shade, Sheet, Stroke, Trace};
 use sake_raster::geom::{Rect, Size};
 use sake_raster::single::trunc_i32;
 use smallvec::SmallVec;
@@ -16,7 +16,7 @@ use smallvec::SmallVec;
 /// 描かない理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
-    /// 点か、無い図形の種類。
+    /// 無い図形の種類か、インデックスで選ぶ点。
     Primitive,
     /// 画素を測っていない状態の組。
     State,
@@ -69,6 +69,8 @@ pub struct Plan {
     clip: Rect<u32>,
     /// 描く先の大きさ。
     size: Size<u16>,
+    /// 点の大きさ (点を描くとき)。
+    point: Option<Dot>,
 }
 
 /// 溜める命令と、覆う画素の数。
@@ -109,8 +111,8 @@ impl Plan {
         }
         let count = corners.len();
         let clip = viewport.drawn(target);
-        // 線は、描く先の全体の視野で、アルファの無い描く先に、テクスチャも二つ目の色も無い頂点で描いた画素だけを測った。
-        if matches!(kind, Figure::Lines(_)) {
+        // 点と線は、描く先の全体の視野で、アルファの無い描く先に、テクスチャも二つ目の色も無い頂点で描いた画素だけを測った。
+        if matches!(kind, Figure::Lines(_) | Figure::Points) {
             if state.bound(Key::Texture(0)).is_some() {
                 return Err(Refusal::Texture);
             }
@@ -122,8 +124,18 @@ impl Plan {
                 return Err(Refusal::State);
             }
         }
+        // 点の大きさの縮小と、点に貼る絵は測っていない。
+        let point = if kind == Figure::Points {
+            let real = |index: u32| state.word(Key::Render(index)).map(f32::from_bits).ok_or(Refusal::Broken);
+            if [POINTSPRITEENABLE, POINTSCALEENABLE].iter().any(|index| state.word(Key::Render(*index)) != Some(0)) {
+                return Err(Refusal::State);
+            }
+            Some(Dot::new(real(POINTSIZE)?, [real(POINTSIZE_MIN)?, real(POINTSIZE_MAX)?]).ok_or(Refusal::State)?)
+        } else {
+            None
+        };
         let shapes = Shapes::new(kind, count, |at| (at < count).then_some(at));
-        Ok(Plan { pipeline, corners, shapes, clip, size: Size { width: u16::try_from(target.width).map_err(|_| Refusal::State)?, height: u16::try_from(target.height).map_err(|_| Refusal::State)? } })
+        Ok(Plan { point, pipeline, corners, shapes, clip, size: Size { width: u16::try_from(target.width).map_err(|_| Refusal::State)?, height: u16::try_from(target.height).map_err(|_| Refusal::State)? } })
     }
 
     /// 同じ頂点を分け持つ描画: 並びの順の `index` 番が頂点の `order[index]` 番の `kind`。
@@ -131,11 +143,14 @@ impl Plan {
     /// 端で切った三角形が替える頂点の位置は、同じ番号の頂点を使う後の三角形にも効く (guest/d3d9turn.golden)。
     ///
     /// # 契約
+    /// - 拒む: 点は測っていないので [`Refusal::Primitive`]
     /// - 後: 並びの足りる限りの図形で、頂点は番号で分け持つ @test(sake::guests d3d9turn::the_default_host_matches_windows) @test(sake::guests d3d9line::the_default_host_matches_windows)
-    #[must_use]
-    pub fn indexed(mut self, kind: Figure, order: &[usize]) -> Self {
+    pub fn indexed(mut self, kind: Figure, order: &[usize]) -> Result<Self, Refusal> {
+        if kind == Figure::Points {
+            return Err(Refusal::Primitive);
+        }
         self.shapes = Shapes::new(kind, order.len(), |at| order.get(at).copied());
-        self
+        Ok(self)
     }
 
     /// 据えたテクスチャ `texture` (形と画素。無ければ頂点の色) で描く命令。
@@ -144,12 +159,13 @@ impl Plan {
     /// - 拒む: 画素を測っていない大きさのテクスチャか、頂点の色の組なら、その [`Refusal`]
     /// - 後: 画素を覆いうる図形の命令と、覆う画素の数 @test(sake::guests d3d9query::the_default_host_matches_windows) @test(the_count_is_the_number_of_painted_pixels)
     pub fn strokes(self, texture: Option<(Shape, Rc<Vec<u8>>)>) -> Result<Drawn, Refusal> {
-        let Plan { pipeline, corners, shapes, clip, size } = self;
+        let Plan { pipeline, corners, shapes, clip, size, point } = self;
         let sheet = match texture {
             Some((shape, texels)) => Some(sampled(shape, texels, pipeline).ok_or(Refusal::Texture)?),
             None => None,
         };
         let triangles = match shapes {
+            Shapes::Points(points) => return dotted(pipeline, point, &corners, &points, size),
             Shapes::Lines(lines) => return traced(pipeline, &corners, &lines, size),
             Shapes::Triangles(triangles) => triangles,
         };
@@ -182,11 +198,38 @@ fn traced(pipeline: Pipeline, corners: &[Corner], lines: &[[usize; 2]], size: Si
     Ok(drawn)
 }
 
+/// 頂点 `corners` の番号 `points` の点の命令。
+fn dotted(pipeline: Pipeline, point: Option<Dot>, corners: &[Corner], points: &[[usize; 1]], size: Size<u16>) -> Result<Drawn, Refusal> {
+    let dot = point.ok_or(Refusal::Broken)?;
+    let mut drawn = Drawn::default();
+    for [at] in points {
+        let corner = corners.get(*at).ok_or(Refusal::Vertex)?;
+        if !pipeline.traces(&[*corner; 2]) {
+            return Err(Refusal::State);
+        }
+        if let Some(part) = dot.covers(corner.place, size) {
+            let [blue, green, red, _] = corner.color;
+            drawn.strokes.push(Stroke::Fill { part, color: u32::from_le_bytes([blue, green, red, 0]) });
+        }
+    }
+    Ok(drawn)
+}
+
 #[cfg(test)]
 mod tests;
 
 /// D3DRS_ANTIALIASEDLINEENABLE。
 const ANTIALIASEDLINEENABLE: u32 = 176;
+/// D3DRS_POINTSIZE。
+const POINTSIZE: u32 = 154;
+/// D3DRS_POINTSIZE_MIN。
+const POINTSIZE_MIN: u32 = 155;
+/// D3DRS_POINTSPRITEENABLE。
+const POINTSPRITEENABLE: u32 = 156;
+/// D3DRS_POINTSCALEENABLE。
+const POINTSCALEENABLE: u32 = 157;
+/// D3DRS_POINTSIZE_MAX。
+const POINTSIZE_MAX: u32 = 166;
 
 pub mod calls;
 mod figure;
