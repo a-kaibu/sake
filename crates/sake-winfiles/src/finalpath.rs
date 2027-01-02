@@ -24,7 +24,7 @@ use sake_winapi::step::{Answer, Halt};
 use crate::directories::{Out, write_name};
 use crate::files::Files;
 use crate::longname::{LongNames, stored_name};
-use crate::path::{PathError, current_units, encode_units};
+use crate::path::{current_units, encode_units};
 
 /// ディスクの上の名前の関数の触る所。
 pub trait FinalPaths: LongNames {
@@ -104,10 +104,7 @@ fn answer(state: &mut dyn FinalPaths, chars: Chars, (handle, buffer, size, flags
             Ok(Answer { error, ..written })
         }
         Chars::Ansi => {
-            let mut bytes = encode_units(&units, state.code_page()).map_err(|error| match error {
-                PathError::Unsupported(case) => Halt::Refused(case.into()),
-                PathError::Guest(_) => refused(Kernel32Case::InvalidName),
-            })?;
+            let mut bytes = encode_units(&units, state.code_page()).map_err(|error| error.stop(Kernel32Case::InvalidName))?;
             // A 版は収まらなくても名前の長さを返し、何も書かない (guest/finalpath.golden の ansi)。
             let length = bytes.len();
             let returned = length_of(length)?;

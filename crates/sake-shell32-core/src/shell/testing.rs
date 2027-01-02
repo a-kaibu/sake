@@ -4,17 +4,19 @@ use sake_kernel32_core::cases::Kernel32Case;
 use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::memory::heaps::global::Contents;
 use sake_ordered::BTreeMap;
+use sake_pe::Resources;
 use sake_text::Wtf8;
 use sake_winapi::alloc::{Blocks, SoleHeap};
 use sake_winapi::args::{Handle, Hwnd};
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 use sake_winapi::word::Word;
-use sake_winfiles::searching::Searching;
+use sake_winfiles::arranging::Arranging;
 use sake_winfiles::searching::sole::SoleTree;
 
 use super::{Known, Shell, Window};
 use crate::com::Interface;
+use crate::extract::calls::Extracted;
 
 /// 引数の文字列を置く番地 (ヒープの後ろ)。
 pub(crate) const TEXT: u32 = 0x6000;
@@ -39,12 +41,16 @@ pub(crate) struct Alone {
     pub windows: Vec<u32>,
     /// 動かせるブロック (ハンドルと中身)。
     pub blocks: BTreeMap<u32, Contents>,
+    /// 実行ファイルを読み込んだ番地と資源の表。
+    pub resources: Option<(u32, Resources)>,
+    /// 作ったアイコン。ハンドルは並びの番号に 1 を足した数。
+    pub icons: Vec<Extracted>,
 }
 
 impl Alone {
     /// 記憶域が空のもの。
     pub(crate) fn new(word: Word) -> Self {
-        Alone { tree: SoleTree::new(SoleHeap::new()), known: Known::default(), word, com: true, made: Vec::new(), windows: Vec::new(), blocks: BTreeMap::new() }
+        Alone { tree: SoleTree::new(SoleHeap::new()), known: Known::default(), word, com: true, made: Vec::new(), windows: Vec::new(), blocks: BTreeMap::new(), resources: None, icons: Vec::new() }
     }
 
     /// `at` に `bytes` を置く。
@@ -86,7 +92,7 @@ impl Alone {
 }
 
 impl Shell for Alone {
-    fn files(&mut self) -> &mut dyn Searching {
+    fn files(&mut self) -> &mut dyn Arranging {
         &mut self.tree
     }
 
@@ -143,5 +149,14 @@ impl Shell for Alone {
         let place = self.made.iter().position(|made| *made == pointer).unwrap();
         self.made.remove(place);
         Ok(())
+    }
+
+    fn own_resources(&self) -> Option<(u32, Resources)> {
+        self.resources.clone()
+    }
+
+    fn extracted(&mut self, icon: Extracted) -> Option<u32> {
+        self.icons.push(icon);
+        u32::try_from(self.icons.len()).ok()
     }
 }

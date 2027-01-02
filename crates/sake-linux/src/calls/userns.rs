@@ -57,6 +57,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if let Told::IdMap(process, file) = told {
             return Some(if offset == 0 { self.write_ids(process, file, &[piece]) } else { Err(Errno::Invalid.into()) });
         }
+        if let Told::TimeOffsets(process) = told {
+            return Some(if offset == 0 { self.write_offsets(process, &[piece]) } else { Err(Errno::Invalid.into()) });
+        }
         (matches!(told, Told::Name(_)) && offset >= 0).then(|| Err(Errno::NotSeekable.into()))
     }
 
@@ -74,8 +77,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         self.thread.set_group(wanted, ids, capable).map_err(Failure::from)
     }
 
-    /// 一つの塊を書く。
-    fn write_id(&mut self, touching: Touching, own: Credentials, file: IdFile, (at, len): Piece) -> Result<(), Failure> {
+    /// 名前空間の設定のファイルへ書く一つの塊の内容。
+    ///
+    /// # 契約
+    /// - 拒む: ページ以上なら EINVAL、読めなければ EFAULT
+    pub(in crate::calls) fn setting_text(&mut self, (at, len): Piece) -> Result<Vec<u8>, Failure> {
         let wanted = transfer(len);
         if wanted >= MOST_BYTES {
             return Err(Errno::Invalid.into());
@@ -84,6 +90,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if self.memory.copy_in(at, &mut text)? < wanted {
             return Err(Errno::BadAddress.into());
         }
+        Ok(text)
+    }
+
+    /// 一つの塊を書く。
+    fn write_id(&mut self, touching: Touching, own: Credentials, file: IdFile, (at, len): Piece) -> Result<(), Failure> {
+        let text = self.setting_text((at, len))?;
         match file {
             IdFile::Users => self.disk.users.write_map(touching, own, Side::User, &text)?,
             IdFile::Groups => self.disk.users.write_map(touching, own, Side::Group, &text)?,

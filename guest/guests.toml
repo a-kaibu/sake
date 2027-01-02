@@ -4317,6 +4317,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "lcorder"
+about = "利用者の既定でない地域の CompareStringA・W と並べ方のキーのゲスト (`guest/lcorder.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sortkey"
 about = "並べ方の重み (LCMapStringA の LCMAP_SORTKEY) のゲスト (`guest/sortkey.c`)。"
 golden = true
@@ -11188,6 +11194,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dseed"
+about = "Direct2D の元の画素のある TARGET のビットマップのゲスト (`guest/d2dseed.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dmake1"
 about = "Direct2D の CreateBitmap1 のゲスト (`guest/d2dmake1.c`)。"
 golden = true
@@ -17130,6 +17142,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetrefused"
+about = "PropertySheetA の、PSPCB_CREATE が 0 を返すページを確かめるゲスト (`guest/sheetrefused.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listresicon"
 about = "comctl32 の、資源のアイコンを画像の並びへ足すのを問うゲスト (`guest/listresicon.c`)。"
 golden = true
@@ -19829,6 +19847,13 @@ codepage = 1252
 [[guest]]
 name = "dwmore"
 about = "DirectWrite: 書体と実体の、符号位置の範囲・キャレット・縦の字形・色・PANOSE・手元にあるかの呼び出し (`guest/dwmore.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwhdcb"
+about = "DirectWrite: 太さと斜体を変えて DC に選んだ書体の CreateFontFaceFromHdc (`guest/dwhdcb.c`)。"
 golden = true
 exit = 42
 codepage = 1252

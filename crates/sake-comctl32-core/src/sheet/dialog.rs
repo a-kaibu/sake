@@ -17,6 +17,7 @@ mod activation;
 mod apply;
 mod asks;
 mod closing;
+mod discard;
 mod entry;
 mod gathering;
 mod icon;

@@ -18,10 +18,6 @@
 //! 現在のディレクトリから読み、探さず拡張子も足さない。測っていない引数 (セキュリティの属性、作成の旗、環境、ディレクトリ、
 //! STARTUPINFO の他の欄) と、パイプ・コンソール・NUL の他のハンドルの継承は `Unsupported`。
 
-#[cfg(kani)]
-mod proofs;
-pub mod shell;
-
 pub use sake_kernel32_core::handles::{ChildProcess, ChildThread};
 use sake_save::Save;
 use kome::{IoId, ProcessId};
@@ -29,7 +25,7 @@ use kome::{IoId, ProcessId};
 use crate::end::End;
 use sake_winapi::portable::ProcessInformationOut;
 use sake_winapi::word::Word;
-pub use sake_kernel32_core::launch::{Answer, Given, Handover};
+pub use sake_kernel32_core::launch::{Answer, Given, Handover, shell};
 use crate::win::abi::{self, Guest};
 use crate::win::cases::Kernel32Case;
 use crate::win::kernel32::Kernel32;

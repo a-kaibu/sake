@@ -13,6 +13,8 @@ const SECOND: u64 = 1_000_000_000;
 pub enum Timebase {
     /// 起きてからの時刻。
     Monotonic,
+    /// 起きてからの、止まっている間も進む時刻。読みは `Monotonic` と同じで、時刻の名前空間のずれが違う。
+    Boot,
     /// 壁時計。
     Real,
 }
@@ -29,7 +31,7 @@ pub struct Instants {
 impl Instants {
     const fn of(self, clock: Timebase) -> u64 {
         match clock {
-            Timebase::Monotonic => self.monotonic,
+            Timebase::Monotonic | Timebase::Boot => self.monotonic,
             Timebase::Real => self.real,
         }
     }
@@ -245,6 +247,12 @@ impl Timers {
     pub fn cancel(&mut self, user_data: Option<u64>) -> Option<Completion> {
         let at = self.pending.iter().position(|timer| user_data.is_none_or(|wanted| timer.user_data == wanted))?;
         Some(self.pending.remove(at).answer(failed(Errno::Canceled)))
+    }
+
+    /// `user_data` の一番早く出した時間切れの時計。
+    #[must_use]
+    pub fn clock(&self, user_data: u64) -> Option<Timebase> {
+        self.pending.iter().find(|timer| timer.user_data == user_data).map(|timer| timer.clock)
     }
 
     /// `user_data` の一番早く出した時間切れの時刻を付け直す。数での終わりは無くなる。

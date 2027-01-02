@@ -2,6 +2,7 @@
 
 use sake_linux_core::userns::table::Users;
 use sake_linux_core::uts::Hosts;
+use sake_linux_core::timens;
 use sake_files::{HostListener, HostSocket, SocketName, Wire};
 use sake_num::{Absent, OrAbsent as _};
 use std::ffi::CStr;
@@ -65,6 +66,8 @@ pub struct Disk<S> {
     pub(crate) users: Users,
     /// 機械の名前の名前空間。
     pub(crate) hosts: Hosts,
+    /// 時刻の名前空間。
+    pub(crate) times: timens::Spaces,
 }
 
 /// メモリの中のファイルの内容の大きさの上限 (バイト)。
@@ -229,7 +232,7 @@ impl<S: Store> Disk<S> {
         files.attach(0, INPUT, Access::Read)?;
         files.attach(1, OUTPUT, Access::Write)?;
         files.attach(2, ERROR, Access::Write)?;
-        Ok(Disk { files, started: now, fed: Fed::default(), users: Users::default(), hosts: Hosts::default() })
+        Ok(Disk { files, started: now, fed: Fed::default(), users: Users::default(), hosts: Hosts::default(), times: timens::Spaces::default() })
     }
 
     /// 名前解決の設定 (`/etc/resolv.conf`) を置く。外への口を引き受ける呼ぶ側が、その内容を持つ。
