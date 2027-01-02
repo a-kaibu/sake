@@ -213,6 +213,8 @@ pub enum Laid {
     Tab,
     /// 下線の印。
     Mark,
+    /// DT_EXPANDTABS の無いタブ。何も描かず、幅も無い。
+    Gap,
     /// 文字と幅。
     Letter {
         /// 文字。
@@ -245,6 +247,7 @@ impl Lines {
                 self.done.push(core::mem::take(&mut self.line));
                 self.open = false;
             }
+            Laid::Gap => {}
             Laid::Tab => {
                 self.line.width = self.step.after(self.line.width).ok_or(Refusal::TooLong)?;
                 self.open = false;
