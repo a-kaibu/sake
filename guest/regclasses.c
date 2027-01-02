@@ -174,18 +174,19 @@ static void forgotten(void) {
     }
 }
 
-/* 一時の計測: 新しい利用者の HKCU\Software\Classes の子の名前。 */
-static void vendors(void) {
+/* 一時の計測: 二つの側の Software\\Classes の子の名前の全て。 */
+static void names_of(const char *label, HANDLE root) {
     HANDLE key = 0;
-    char name[128];
+    char name[256];
     DWORD i;
-    answered("classes.user.open", RegOpenKeyExA(HKCU, "Software\\Classes", 0, KEY_READ, &key));
-    for (i = 0; i < 64; i++) {
+    answered(label, RegOpenKeyExA(root, "Software\\Classes", 0, KEY_READ, &key));
+    for (i = 0; i < 20000; i++) {
         DWORD size = sizeof(name);
         if (RegEnumKeyExA(key, i, name, &size, 0, 0, 0, 0) != 0) {
             break;
         }
-        put("classes.user ");
+        put(label);
+        put(" ");
         put(name);
         put("\r\n");
     }
@@ -424,7 +425,8 @@ void entry(void) {
     more();
     sides();
     cleared();
-    vendors();
+    names_of("classes.user", HKCU);
+    names_of("classes.machine", HKLM);
     put("regclasses: end\r\n");
     ExitProcess(42);
 }
