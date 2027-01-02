@@ -7,6 +7,8 @@
 
 IMPORT int WINAPI ImageList_AddMasked(HANDLE list, HBITMAP image, COLORREF mask);
 IMPORT HDC WINAPI GetDC(HANDLE window);
+IMPORT COLORREF WINAPI GetNearestColor(HDC dc, COLORREF color);
+IMPORT COLORREF WINAPI SetBkColor(HDC dc, COLORREF color);
 IMPORT HBITMAP WINAPI CreateCompatibleBitmap(HDC dc, int width, int height);
 
 #define WIDE (CX * 2)
@@ -14,6 +16,8 @@ IMPORT HBITMAP WINAPI CreateCompatibleBitmap(HDC dc, int width, int height);
 
 /* 色表の色 (0x00RRGGBB)。2 番と 5 番は同じ色。 */
 static const DWORD TABLE[8] = {0x000000u, 0xFF00FFu, 0x336699u, 0xFFFFFFu, 0x808080u, 0x336699u, 0x00FF00u, 0xFF01FFu};
+
+static const DWORD *table = TABLE;
 
 static HBITMAP indexed(int depth) {
     static BITMAPINFO256 info;
@@ -29,9 +33,9 @@ static HBITMAP indexed(int depth) {
     info.header.bit_count = (WORD)depth;
     info.header.clr_used = (DWORD)colors;
     for (i = 0; i < colors; i++) {
-        info.colors[i].blue = (BYTE)TABLE[i];
-        info.colors[i].green = (BYTE)(TABLE[i] >> 8);
-        info.colors[i].red = (BYTE)(TABLE[i] >> 16);
+        info.colors[i].blue = (BYTE)table[i];
+        info.colors[i].green = (BYTE)(table[i] >> 8);
+        info.colors[i].red = (BYTE)(table[i] >> 16);
         info.colors[i].reserved = 0;
     }
     bitmap = CreateDIBSection(NULL, &info, DIB_RGB_COLORS, (LPVOID *)&bits, NULL, 0);
@@ -87,6 +91,30 @@ static HBITMAP device(void) {
     return bitmap;
 }
 
+/* 色表の DIB を選んだ DC の背景の色を `key` にして、白黒のビットマップへ写す (comctl32 を通さない)。 */
+static void blit(int depth, COLORREF key) {
+    HBITMAP image = indexed(depth);
+    HBITMAP mono = CreateBitmap(WIDE, CY, 1, 1, NULL);
+    HDC from = CreateCompatibleDC(NULL);
+    HDC to = CreateCompatibleDC(NULL);
+    HGDIOBJ source = SelectObject(from, image);
+    HGDIOBJ target = SelectObject(to, mono);
+    put("blit");
+    value("bits", (DWORD)depth);
+    value("key", key);
+    value("near", GetNearestColor(from, key));
+    newline();
+    SetBkColor(from, key);
+    BitBlt(to, 0, 0, WIDE, CY, from, 0, 0, SRCCOPY);
+    SelectObject(to, target);
+    SelectObject(from, source);
+    show_strip("  mono", mono, TRUE);
+    DeleteDC(from);
+    DeleteDC(to);
+    DeleteObject(mono);
+    DeleteObject(image);
+}
+
 static void added(const char *name, HBITMAP image, COLORREF key, UINT flags) {
     HANDLE list = ImageList_Create(CX, CY, flags, 1, 1);
     IMAGEINFO info;
@@ -130,6 +158,20 @@ void entry(void) {
     }
     added("device.list8", indexed(8), MAGENTA, 0x09u);
     added("device.list4", indexed(4), MAGENTA, 0x05u);
+    {
+        static const COLORREF PROBES[8] = {0x00FF00FFu, 0x00996633u, 0x00FFFFFFu, 0x00808080u, 0x0000FF00u, 0x00FF01FFu, 0x00000080u, 0x00563412u};
+        static const DWORD OTHER[8] = {0x123456u, 0x336699u, 0x800000u, 0xFF00FFu, 0x000000u, 0x808080u, 0xFFFFFFu, 0x563412u};
+        for (d = 0; d < 2; d++) {
+            table = d == 0 ? TABLE : OTHER;
+            for (k = 0; k < 8; k++) {
+                value("table", (DWORD)d);
+                newline();
+                blit(8, PROBES[k]);
+                added("probe", indexed(8), PROBES[k], 0x21u);
+                blit(4, PROBES[k]);
+            }
+        }
+    }
     put("imagemaskdepth: end\r\n");
     ExitProcess(42);
 }
