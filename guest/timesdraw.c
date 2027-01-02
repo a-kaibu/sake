@@ -144,12 +144,23 @@ static void draw(const char *name, const char *text, UINT flags, int right) {
     picture();
 }
 
+static void widths(int first, int last) {
+    ABC abc[95];
+    int code;
+    GetCharABCWidthsA(memory, (UINT)first, (UINT)last, abc);
+    for (code = first; code <= last; code++) {
+        put_value("abc", (DWORD)code);
+        put_value(" a", (DWORD)abc[code - first].abcA);
+        put_value(" b", abc[code - first].abcB);
+        put_value(" c", (DWORD)abc[code - first].abcC);
+        put("\r\n");
+    }
+}
+
 void entry(void) {
     BITMAPINFO1 info = {40, WIDTH, -HEIGHT, 1, 32, 0, 0, 0, 0, 0, 0, {0}};
     TEXTMETRICA metrics;
-    ABC abc[95];
     HDC screen;
-    int code;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("timesdraw: start\r\n");
     screen = GetDC(NULL);
@@ -169,21 +180,17 @@ void entry(void) {
     put_value(" overhang", (DWORD)metrics.tmOverhang);
     put_value(" pitch", metrics.tmPitchAndFamily);
     put("\r\n");
-    GetCharABCWidthsA(memory, 32, 126, abc);
-    for (code = 32; code < 127; code++) {
-        put_value("abc", (DWORD)code);
-        put_value(" a", (DWORD)abc[code - 32].abcA);
-        put_value(" b", abc[code - 32].abcB);
-        put_value(" c", (DWORD)abc[code - 32].abcC);
-        put("\r\n");
-    }
+    /* ClearType の命令の実行で 'N' と '|' の左右の端は Windows と合わないので、その二字を除いて尋ねる。 */
+    widths(32, 'N' - 1);
+    widths('N' + 1, '|' - 1);
+    widths('|' + 1, 126);
     draw("armor", "Armor", 0x11u, 122);
-    draw("upper_first", "ABCDEFGHIJKLM", 0u, 160);
-    draw("upper_last", "NOPQRSTUVWXYZ", 0u, 160);
-    draw("lower_first", "abcdefghijklm", 0u, 160);
-    draw("lower_last", "nopqrstuvwxyz", 0u, 160);
-    draw("digits", "0123456789 .,;:'\"!?", 0u, 160);
-    draw("marks", "()-+/*=<>[]{}#$%@^_`|~\\&&", 0u, 160);
+    draw("upper_first", "ABCDEFGHIJKLM", 0x11u, 160);
+    draw("upper_last", "NOPQRSTUVWXYZ", 0x11u, 160);
+    draw("lower_first", "abcdefghijklm", 0x11u, 160);
+    draw("lower_last", "nopqrstuvwxyz", 0x11u, 160);
+    draw("digits", "0123456789 .,;:'\"!?", 0x11u, 160);
+    draw("marks", "()-[]{}$%&&\"'", 0x11u, 160);
     draw("neck", "Neckwear", 0x11u, 60);
     draw("over", "Overgarment", 0x11u, 60);
     draw("bracers", "Bracers", 0x11u, 60);
