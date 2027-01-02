@@ -21,10 +21,28 @@ const FLAG_BYTES: usize = 120 * 1024;
 /// `packages` を検査する Flux の cargo の並列の数。`None` は cargo の既定。
 ///
 /// sake-windows は全ての DLL に依存する。その検査を並べると大きな検査器がいくつも同時に動き (合わせて 14 GB 超、一つの最大は約 10 GB)、
-/// CI の 16 GB の機械が応答しなくなるので、一つずつ検査する。
+/// CI の 16 GB の機械が応答しなくなるので、一つずつ検査する。Flux は依存の crate も検査器で作るので、sake-windows に依存する crate
+/// (sake-cli など) を選んでも同じ (PR 3734 は sake-windows を選ばずに 2 回、実行機ごと落ちた)。
 #[must_use]
-pub fn jobs(packages: &[String]) -> Option<&'static str> {
-    packages.iter().any(|name| name == "sake-windows").then_some("1")
+pub fn jobs(packages: &[String], repo: &Repo) -> Option<&'static str> {
+    let mut seen = BTreeSet::new();
+    let mut left: Vec<String> = packages.to_vec();
+    while let Some(name) = left.pop() {
+        if name == "sake-windows" {
+            return Some("1");
+        }
+        if seen.insert(name.clone()) {
+            left.extend(dependencies(repo, &name));
+        }
+    }
+    None
+}
+
+/// crate `package` のビルドが依存する名前 (OS ごとの表も。外の crate の名前も混じる)。読めなければ空。
+fn dependencies(repo: &Repo, package: &str) -> Vec<String> {
+    let Ok(manifest) = repo.manifest(package) else { return Vec::new() };
+    let targets = manifest.get("target").and_then(toml::Value::as_table).into_iter().flat_map(|targets| targets.values().filter_map(toml::Value::as_table));
+    std::iter::once(&manifest).chain(targets).filter_map(|table| table.get("dependencies")?.as_table()).flat_map(|table| table.keys().cloned()).collect()
 }
 
 /// crate `package` を Flux で検査するか。
@@ -140,9 +158,16 @@ mod tests {
 
     #[test]
     fn a_check_reaching_every_dll_runs_one_at_a_time() {
-        let named = |names: &[&str]| jobs(&names.iter().map(|name| (*name).to_owned()).collect::<Vec<_>>());
+        let repo = repo(&[
+            ("crates/sake-user32/Cargo.toml", "[dependencies]\nsake-core.workspace = true\n"),
+            ("crates/sake-drive/Cargo.toml", "[dependencies]\nsake-windows.workspace = true\n"),
+            ("crates/sake-cli/Cargo.toml", "[target.'cfg(unix)'.dependencies]\nsake-drive.workspace = true\n"),
+            ("crates/sake-core/Cargo.toml", "[dev-dependencies]\nsake-windows.workspace = true\n"),
+        ]);
+        let named = |names: &[&str]| jobs(&names.iter().map(|name| (*name).to_owned()).collect::<Vec<_>>(), &repo);
         assert_eq!(named(&["sake-user32", "sake-windows"]), Some("1"));
-        assert_eq!(named(&["sake-user32"]), None);
+        assert_eq!(named(&["sake-cli"]), Some("1"), "依存の先の sake-windows");
+        assert_eq!(named(&["sake-user32"]), None, "試験だけの依存は検査に作らない");
     }
 
     #[test]
