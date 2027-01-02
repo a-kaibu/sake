@@ -26,6 +26,7 @@ IMPORT HANDLE WINAPI GetCurrentProcess(void);
 IMPORT HANDLE WINAPI GetCurrentThread(void);
 IMPORT HANDLE WINAPI OpenProcess(DWORD access, BOOL inherit, DWORD id);
 IMPORT BOOL WINAPI VerifyVersionInfoA(void *info, DWORD type, unsigned long long condition);
+IMPORT BOOL WINAPI VerifyVersionInfoW(void *info, DWORD type, unsigned long long condition);
 IMPORT unsigned long long WINAPI VerSetConditionMask(unsigned long long mask, DWORD type, unsigned char condition);
 
 #define MARK 1234u
@@ -266,6 +267,49 @@ static void rights(void) {
     }
 }
 
+/* major・minor・build・platform・サービスパックの major を `value` にして、条件 `condition` で A と W の両方を聞く。 */
+static void both(DWORD index, DWORD type, DWORD value, unsigned char condition) {
+    static unsigned char info[284];
+    unsigned long long mask = 0;
+    DWORD bit, wide_, error;
+    BOOL got;
+    for (wide_ = 0; wide_ < 2; wide_++) {
+        for (bit = 0; bit < 284; bit++) {
+            info[bit] = 0;
+        }
+        *(DWORD *)&info[0] = wide_ ? 284u : 156u;
+        *(DWORD *)&info[4] = value;
+        *(DWORD *)&info[8] = value;
+        *(DWORD *)&info[12] = value;
+        *(DWORD *)&info[16] = value;
+        *(unsigned short *)&info[wide_ ? 276 : 148] = (unsigned short)value;
+        mask = 0;
+        for (bit = 1; bit <= 0x80; bit <<= 1) {
+            if (type & bit) {
+                mask = VerSetConditionMask(mask, bit, condition);
+            }
+        }
+        SetLastError(MARK);
+        got = wide_ ? VerifyVersionInfoW(info, type, mask) : VerifyVersionInfoA(info, type, mask);
+        error = GetLastError();
+        head(wide_ ? "bothw" : "botha", index, (DWORD)got, error);
+        put("\r\n");
+    }
+}
+
+static void conditions(void) {
+    static const DWORD types[] = {1u, 2u, 4u, 8u, 0x20u, 3u};
+    static const DWORD values[] = {0u, 2u, 5u, 6u, 99u, 9200u};
+    DWORD i, j;
+    for (i = 0; i < 6; i++) {
+        for (j = 0; j < 6; j++) {
+            both(100 * i + j, types[i], values[j], 0);
+        }
+    }
+    both(900, 0x20u, 0, 3);
+    both(901, 0x20u, 1, 3);
+}
+
 static void power(void) {
     unsigned char status[12];
     int i;
@@ -312,6 +356,7 @@ void entry(void) {
     version(8, 156, 99, 0, 0, 2, 0);
     version(9, 156, 6, 2, 9200, 4, 3);
     version(10, 156, 0, 0, 0, 8, 1);
+    conditions();
     rights();
     power();
     ExitProcess(42);
