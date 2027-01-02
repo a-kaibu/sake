@@ -1,17 +1,18 @@
 //! 追われて止まっているスレッドのメモリとレジスタと `siginfo` を読み書きする。
 
+use sake_linux_core::ptrace::hardware::Poke;
 use sake_linux_core::userns::Ids;
 use sake_linux_core::ptrace::{Origin, Rewritten, Stop};
 use sake_mem::guest::len64;
 
-use crate::end::{Case, End, Signal, state};
+use crate::end::{End, Signal, state};
 use crate::errno::Errno;
 use crate::machine::{Debuggee, Machine, UserField};
 use crate::signals::Cause;
 use super::super::super::options::Memories;
 use super::super::super::table::Task;
 use super::super::super::Processes;
-use super::{Answer, Asking, Refusal};
+use super::{Answer, Asking};
 
 /// `siginfo_t` のバイト数。
 const INFORMATION: usize = 128;
@@ -98,6 +99,12 @@ impl<M: Machine> Processes<M> {
         let word = M::ABI.word();
         let mut bytes = vec![0; word];
         // (レジスタより後ろの欄は、何も使っていなければ 0)
+        if field == UserField::Debug {
+            let debuggee = self.cpu_of(asking.thread)?;
+            let index = debuggee.layout().debug_register(asking.address).ok_or(state("デバッグレジスタの位置"))?;
+            let held = debuggee.hardware().ok_or(state("デバッグレジスタの無い CPU"))?.read(index);
+            bytes.copy_from_slice(M::ABI.encode(&[held]).as_slice());
+        }
         if field == UserField::Register {
             let registers = self.cpu_of(asking.thread)?.registers();
             let Some(held) = usize::try_from(asking.address).ok().and_then(|at| registers.get(at..)?.get(..word)) else { return Err(state("レジスタの位置")) };
@@ -112,9 +119,15 @@ impl<M: Machine> Processes<M> {
             Ok(field) => field,
             Err(errno) => return Ok(Err(errno.into())),
         };
-        // (ハードウェアのブレークポイントは置けない)
-        if field == UserField::Debug && asking.data != 0 {
-            return Ok(Err(Refusal::Case(Case::Trace)));
+        if field == UserField::Debug {
+            let debuggee = self.cpu_of(asking.thread)?;
+            let layout = debuggee.layout();
+            let index = layout.debug_register(asking.address).ok_or(state("デバッグレジスタの位置"))?;
+            let hardware = debuggee.hardware().ok_or(state("デバッグレジスタの無い CPU"))?;
+            return Ok(match hardware.write(Poke { index, value: asking.data }, layout.breakpoint_limit()) {
+                Ok(()) => Ok(0),
+                Err(errno) => Err(errno.into()),
+            });
         }
         if field == UserField::ReadOnly {
             return Ok(Err(Errno::Io.into()));

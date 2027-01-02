@@ -60,7 +60,6 @@ sake_core::cases! {
         IconArtwork = "Windows の絵のアイコンの ImageList_ReplaceIcon",
         AlphaIconOnPalette = "16 色の並びへの、上の 8 ビットのあるアイコンの ImageList_ReplaceIcon (Windows はディザをかける)",
         FlatList = "幅か高さが 0 以下の画像の並びへ足すか描くとき",
-        ReadListGrowth = "ImageList_Read で作った画像の並びへ足すとき",
         MaskColor = "ImageList_AddMasked の、上の 8 ビットのある CLR_DEFAULT と CLR_NONE の他の色",
         MaskSourceDepth = "24 と 32 ビットの他のビットマップの ImageList_AddMasked",
         RepeatedLaterClasses = "ICC_* のビット 8 から 13 の二度目の登録",

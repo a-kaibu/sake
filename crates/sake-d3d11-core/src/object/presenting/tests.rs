@@ -1,5 +1,6 @@
 //! 鎖に尋ねる方法の性質の試験。
 
+use crate::object::chain::pacing::Queue;
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::Hwnd;
@@ -13,7 +14,7 @@ fn a_chain(index: usize, presents: u32) -> Objects<Kind> {
     let mut objects = Objects::default();
     let adapter = objects.place(Kind::Adapter { index }, Vec::new(), Vec::new()).expect("アダプタ");
     let device = objects.place(a_device(), vec![adapter], Vec::new()).expect("装置");
-    let chain = Chain { window: Hwnd(5), desc: [640, 480, 28, 0, 1, 0, 32, 2, 0, 3, 0, 9], full: [60, 1, 0, 0, 1], presents };
+    let chain = Chain { window: Hwnd(5), desc: [640, 480, 28, 0, 1, 0, 32, 2, 0, 3, 0, 9], full: [60, 1, 0, 0, 1], presents, queued: Queue::default() };
     let chain = objects.place(Kind::SwapChain(Box::new(chain)), vec![device], Vec::new()).expect("鎖");
     objects.show(chain, Face::Main, THIS).expect("面");
     objects

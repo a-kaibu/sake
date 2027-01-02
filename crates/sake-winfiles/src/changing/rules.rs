@@ -3,14 +3,9 @@
 use sake_advapi32_core::access::Desired;
 use sake_advapi32_core::inherit::{ADD_FILE, ADD_FOLDER, DELETE, DELETE_CHILD, FILES, Node};
 use sake_host::{Change, FoldedPath, HostPath, StorageError};
-use sake_kernel32_core::cases::Kernel32Case;
 use sake_kernel32_core::counts::Grown;
 use sake_kernel32_core::files::attributes::{Marks, READONLY};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::{Guest, Va};
-use sake_winapi::portable::SecurityIn;
-use sake_winapi::step::Halt;
-use sake_winapi::word::Word;
 
 use crate::files::{Access, Files, Opening, Share};
 
@@ -99,43 +94,3 @@ pub fn too_long_to_create(path: &HostPath) -> bool {
     length >= LONGEST
 }
 
-/// 幅 `width` のセキュリティ属性 `security` の記述子の欄 (lpSecurityDescriptor) の番地と長さ。
-///
-/// # 契約
-/// - 拒む: NULL の属性なら `None`
-/// - 後: 32 ビットは属性の番地 + 4 の 4 バイト、x64 は + 8 の 8 バイト (番地は 2^32 で回る) @kani(directory_security_fields)
-#[must_use]
-pub const fn descriptor_field(security: u32, width: Word) -> Option<(u32, usize)> {
-    match (security, width) {
-        (0, _) => None,
-        (given, Word::Narrow) => Some((given.wrapping_add(4), 4)),
-        (given, Word::Wide) => Some((given.wrapping_add(8), 8)),
-    }
-}
-
-/// 記述子の欄のバイト `descriptor` (短い欄の残りは 0) が NULL の記述子か。
-///
-/// # 契約
-/// - 後: 全て 0 のときだけ真 @kani(directory_security_fields)
-#[must_use]
-pub const fn plain_descriptor(descriptor: [u8; 8]) -> bool {
-    u64::from_le_bytes(descriptor) == 0
-}
-
-/// ディレクトリを作る関数のセキュリティ属性 `security` を確かめる。記述子の無い属性は長さと継ぐ旗に依らず NULL と同じ
-/// (ディレクトリはハンドルを返さないので継ぐ旗は効かない、guest/secdir.golden)。
-///
-/// # Errors
-/// 記述子のある属性 (Windows で測っていない) と、記述子の欄を読めない属性。
-pub fn plain_security(mut guest: Guest<'_>, security: SecurityIn) -> Result<(), Halt> {
-    let Some((field, len)) = descriptor_field(security.at().get(), security.width()) else { return Ok(()) };
-    let refused = |case: Kernel32Case| Halt::Refused(case.into());
-    let mut descriptor = [0; 8];
-    let read = descriptor.get_mut(..len).ok_or_else(|| refused(Kernel32Case::UnreadableSecurityAttributes))?;
-    match guest.read_into(Va::new(field), read) {
-        Ok(()) => {}
-        Err(Halt::Fault(_)) => return Err(refused(Kernel32Case::UnreadableSecurityAttributes)),
-        Err(other @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Storage(_) | Halt::Broken(_))) => return Err(other),
-    }
-    if plain_descriptor(descriptor) { Ok(()) } else { Err(refused(Kernel32Case::SecurityDescriptorGiven)) }
-}

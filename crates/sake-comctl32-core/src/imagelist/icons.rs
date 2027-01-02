@@ -187,7 +187,7 @@ fn replace(state: &Lists<'_>, handle: ImageList, index: u32, icon: &Glyph) -> Re
     let mut slot = None;
     let mut held = Strips::of(&list);
     if at == list.count {
-        if let Some(strips) = make_room(&mut script, &mut list, 1)? {
+        if let Some(strips) = make_room(&mut script, &mut list, 1) {
             held = strips;
             slot = Some(0);
         }

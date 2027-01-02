@@ -6,7 +6,6 @@ use sake::end::End;
 use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_d3d11_core::faces::Face;
 use sake_d3d11_core::lives::Id;
@@ -110,6 +109,12 @@ impl Carry<Dxgi> for Screen {
             },
             Screen::Open(asked) => open(ctx, *asked)?,
             Screen::Found { device, chain, buffer } => Seen::Done(found_chain(ctx, device, chain, buffer)?),
+            Screen::Wait(wait) => {
+                return Ok(match Carry::<Dxgi>::carry(wait, ctx, keep)? {
+                    Carried::Now(_, keep) => Carried::Now(Seen::Done(0), keep),
+                    Carried::Later(reply) => Carried::Later(reply),
+                });
+            }
             Screen::Show { window, face } => {
                 needs::show_on_window(ctx, Hwnd(window.0), *face)?;
                 Seen::Done(0)
@@ -125,7 +130,8 @@ impl Carry<Dxgi> for Screen {
         Ok(Carried::Now(seen, keep))
     }
 
-    fn received(_: Arrived<'_>) -> Result<Seen, End> {
-        Err(state("鎖の頼みは後から届かない"))
+    /// 後から届くのは、待ち ([`Screen::Wait`]) の解けた知らせだけ。
+    fn received(arrived: Arrived<'_>) -> Result<Seen, End> {
+        arrived.woken().map(|_| Seen::Done(0))
     }
 }

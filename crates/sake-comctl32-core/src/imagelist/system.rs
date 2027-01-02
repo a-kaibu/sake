@@ -81,5 +81,5 @@ fn count() -> Result<u32, Halt> {
 /// 一辺 `side` の、全ての絵の入った並び。
 fn listed(side: u32, (image, mask): (Hgdi, Hgdi)) -> Result<List, Halt> {
     let count = count()?;
-    Ok(List { size: [side, side], count, capacity: count, grow: Some(1), grain: Grain::Section(Depth::Rgb32), background: CLR_NONE, image, mask: Some(mask), untouched: false, blend: None })
+    Ok(List { size: [side, side], count, capacity: count, grow: 1, grain: Grain::Section(Depth::Rgb32), background: CLR_NONE, image, mask: Some(mask), untouched: false, blend: None })
 }
