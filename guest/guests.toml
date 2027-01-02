@@ -1282,6 +1282,20 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "gdipcua"
+about = "GDI+ のペンの矢じりの端"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64gdipcua"
+about = "gdipcua.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true

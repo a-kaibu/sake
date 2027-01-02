@@ -1,6 +1,7 @@
 //! ペンを作る・写す・消す関数と、色・太さ・単位を読み書きする関数。どの関数も最後のエラーを変えない (guest/gdippen.golden)。
 
 use sake_gdiplus_rules::brush::Brush;
+use sake_gdiplus_rules::cap::Cap;
 use sake_gdiplus_rules::pen::{Pen, Spec};
 use sake_gdiplus_rules::status::Status;
 use sake_ordered::BTreeMap;
@@ -14,6 +15,7 @@ use crate::cases::GdiplusCase;
 use crate::objects::{Shelf, answer, give_to, held, held_mut, refused};
 
 pub mod compound;
+pub mod custom;
 pub mod dash;
 pub mod ends;
 #[cfg(test)]
@@ -29,6 +31,8 @@ pub struct State<'a> {
     pub pens: &'a mut BTreeMap<u32, Pen>,
     /// 筆の表。
     pub brushes: &'a BTreeMap<u32, Brush>,
+    /// 線の端の表。
+    pub caps: &'a mut BTreeMap<u32, Cap>,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
 }
