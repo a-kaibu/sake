@@ -89,7 +89,16 @@ static void placed(int kind) {
     case 21: glRotatef(90.0f, 1.0f, 0.0f, 0.0f); swell(); break;
     case 22: swell(); shift(); break;
     case 23: turn(); swell(); glPushMatrix(); glPopMatrix(); break;
-    default: glScalef(-2.0f, -2.0f, -2.0f); turn(); break;
+    case 24: glScalef(-2.0f, -2.0f, -2.0f); turn(); break;
+    /* 逆の無い行列。拡大で潰すものと、読み込んだもの。 */
+    case 25: glScalef(0.0f, 1.0f, 2.0f); break;
+    case 26: turn(); glScalef(1.0f, 0.0f, 1.0f); break;
+    default:
+        for (i = 0; i < 16; i++) {
+            ((volatile float *)held)[i] = i % 5 == 0 && i != 5 ? 1.0f : 0.0f;
+        }
+        glLoadMatrixf(held);
+        break;
     }
 }
 
@@ -119,7 +128,7 @@ static void told(const double *plane) {
 
 void entry(void) {
     static const int ORDER[] = {23, 24, 21, 8,  0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15, 16,
-                    17, 18, 19, 20, 21, 22, 23, 24, 8,  7,  15, 8,  7,  19, 8,  7,  20, 8,  7};
+                    17, 18, 19, 20, 21, 22, 23, 24, 8,  7,  15, 8,  7,  19, 8,  7,  20, 8,  7, 25, 26, 27, 6};
     static union {
         double held[4];
         DWORD words[8];
