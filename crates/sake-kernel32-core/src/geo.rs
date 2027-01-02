@@ -13,6 +13,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::Kernel32Case;
+use crate::region::RegionCase;
 use crate::codepage::{CodePage, ansi};
 
 #[cfg(test)]
@@ -50,7 +51,7 @@ pub struct Located<'a> {
     pub guest: Guest<'a>,
 }
 
-fn refused(case: Kernel32Case) -> Halt {
+fn refused(case: RegionCase) -> Halt {
     Halt::Refused(case.into())
 }
 
@@ -68,7 +69,7 @@ pub fn get_user_geo_id(state: Located<'_>, (class,): (Number,)) -> Result<Answer
         (NATION_CLASS, CodePage::Japanese) => Ok(Answer::new(JAPAN)),
         (REGION_CLASS, CodePage::Western) => Ok(Answer::new(AMERICAN_REGION)),
         (0 | 1, _) => Ok(Answer::new(u32::MAX)),
-        _ => Err(refused(Kernel32Case::GeoClassUnmeasured)),
+        _ => Err(refused(RegionCase::GeoClassUnmeasured)),
     }
 }
 
@@ -77,35 +78,35 @@ type InfoArgs = (Number, Number, Va, DataLength, Number);
 
 fn info(mut state: Located<'_>, form: Encoding, (geo, kind, data, size, language): InfoArgs) -> Result<Answer, Halt> {
     if language.0 != 0 {
-        return Err(refused(Kernel32Case::GeoLanguageUnmeasured));
+        return Err(refused(RegionCase::GeoLanguageUnmeasured));
     }
     let values = match geo.0 {
         UNITED_STATES => &AMERICA,
         JAPAN => &NIPPON,
         0 | 99_999 => return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0)),
-        _ => return Err(refused(Kernel32Case::GeoIdUnmeasured)),
+        _ => return Err(refused(RegionCase::GeoIdUnmeasured)),
     };
     let kind = kind.0;
     if kind == 0 || kind == LAST_TYPE.saturating_add(1) {
         return Ok(Answer::fail(WinError::INVALID_FLAGS, 0));
     }
-    let value = usize::try_from(kind).ok().and_then(|kind| values.get(kind.checked_sub(1)?)).ok_or_else(|| refused(Kernel32Case::GeoTypeUnmeasured))?;
+    let value = usize::try_from(kind).ok().and_then(|kind| values.get(kind.checked_sub(1)?)).ok_or_else(|| refused(RegionCase::GeoTypeUnmeasured))?;
     if state.code_page == CodePage::Japanese && BY_LANGUAGE.contains(&kind) {
-        return Err(refused(Kernel32Case::GeoLanguageUnmeasured));
+        return Err(refused(RegionCase::GeoLanguageUnmeasured));
     }
     if value.is_empty() {
         return Ok(Answer::new(0));
     }
-    let size = usize::try_from(size.0.cast_signed()).map_err(|_| refused(Kernel32Case::GeoBufferUnmeasured))?;
+    let size = usize::try_from(size.0.cast_signed()).map_err(|_| refused(RegionCase::GeoBufferUnmeasured))?;
     if (data.get() == 0) != (size == 0) {
-        return Err(refused(Kernel32Case::GeoBufferUnmeasured));
+        return Err(refused(RegionCase::GeoBufferUnmeasured));
     }
     let units: Vec<u16> = value.encode_utf16().chain([0]).collect();
     let bytes = match form {
         Encoding::Wide => units.iter().flat_map(|unit| unit.to_le_bytes()).collect(),
-        Encoding::Ansi => ansi(&units, state.code_page).ok_or_else(|| refused(Kernel32Case::CharNotIn1252))?,
+        Encoding::Ansi => ansi(&units, state.code_page).ok_or_else(|| Halt::Refused(Kernel32Case::CharNotIn1252.into()))?,
     };
-    let needed = u32::try_from(units.len()).map_err(|_| refused(Kernel32Case::GeoBufferUnmeasured))?;
+    let needed = u32::try_from(units.len()).map_err(|_| refused(RegionCase::GeoBufferUnmeasured))?;
     let mut answer = Answer::new(needed);
     if LOCALIZED_NAMES.contains(&kind) && !*state.named {
         *state.named = true;

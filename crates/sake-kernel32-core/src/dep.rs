@@ -9,7 +9,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use crate::cases::Kernel32Case;
+use crate::region::RegionCase;
 
 #[cfg(test)]
 mod tests;
@@ -33,7 +33,7 @@ pub struct Protected<'a> {
     pub guest: Guest<'a>,
 }
 
-fn refused(case: Kernel32Case) -> Halt {
+fn refused(case: RegionCase) -> Halt {
     Halt::Refused(case.into())
 }
 
@@ -42,7 +42,7 @@ fn require_nx(state: &mut Protected<'_>) -> Result<(), Halt> {
     let [header] = state.guest.words(Va::new(state.image.wrapping_add(PE_AT)))?;
     let [word] = state.guest.words(Va::new(state.image.wrapping_add(header).wrapping_add(CHARACTERISTICS_AT)))?;
     if (word >> 16) & NX_COMPAT == 0 {
-        return Err(refused(Kernel32Case::DepWithoutNxCompat));
+        return Err(refused(RegionCase::DepWithoutNxCompat));
     }
     Ok(())
 }
@@ -57,7 +57,7 @@ fn require_nx(state: &mut Protected<'_>) -> Result<(), Halt> {
 /// 上の拒むもの。
 pub fn get_process_dep_policy(mut state: Protected<'_>, (process, flags, permanent): (Handle, Va, Va)) -> Result<Answer, Halt> {
     if process.0 != CURRENT_PROCESS {
-        return Err(refused(Kernel32Case::DepOtherProcess));
+        return Err(refused(RegionCase::DepOtherProcess));
     }
     require_nx(&mut state)?;
     state.guest.write(flags, &PERMANENT_FLAGS.to_le_bytes())?;
