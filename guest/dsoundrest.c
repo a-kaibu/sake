@@ -170,11 +170,11 @@ static void query_row(void *object, const char *name, const GUID *iid) {
 }
 
 static void bit_rows(void *ds) {
-    static const DWORD BITS[] = {0x400, 0x800, 0x1000, 0x2000, 0x20000, 0x80000, 0x100000, 0x80000000};
+    static const DWORD BITS[] = {0x400, 0x800, 0x1000, 0x2000, 0x20000, 0x80000, 0x100000, 0x80000000, 0x200, 0x200000, 0x400000, 0x800000, 0x1000000, 0x2000000, 0x4000000, 0x8000000, 0x10000000, 0x20000000, 0x40000000, 0xc, 0x50, 0x40004, 0x40008, 0x2008, 0x80008, 0xc000, 0x280, 0x2004};
     BYTE wfx[18];
     DWORD i, primary;
     waveformat(wfx, 22050, 1, 16);
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < 28; i++) {
         for (primary = 0; primary < 2; primary++) {
             void *buffer;
             line("bit", BITS[i] | primary);
@@ -245,11 +245,14 @@ static void queries(void *ds, void *primary, void *second) {
 static void orphan(void *ds, HWND window) {
     BYTE wfx[18];
     void *primary;
+    void *kept;
     void *first = NULL;
     void *second = NULL;
     DWORD one = 0, two = 0, status = 0;
     line("level", (DWORD)((COOP)(*(void ***)ds)[6])(ds, window, 2));
     primary = make(ds, "orphan", 0x24, 1, 0, NULL, NULL);
+    waveformat(wfx, 22050, 1, 16);
+    kept = make(ds, "kept", 0x24, 0, 8192, wfx, NULL);
     line("device-release", ((RELF)(*(void ***)ds)[2])(ds));
     if (primary == NULL) {
         return;
@@ -260,6 +263,12 @@ static void orphan(void *ds, HWND window) {
     line("orphan-lock", (DWORD)((LOCK)(*(void ***)primary)[11])(primary, 0, 16, &first, &one, &second, &two, 0));
     line("orphan-status", (DWORD)((GETDWORD)(*(void ***)primary)[9])(primary, &status));
     line("orphan-release", ((RELF)(*(void ***)primary)[2])(primary));
+    if (kept != NULL) {
+        line("kept-play", (DWORD)((PLAY)(*(void ***)kept)[12])(kept, 0, 0, 0));
+        line("kept-status", (DWORD)((GETDWORD)(*(void ***)kept)[9])(kept, &status));
+        line("kept-stop", (DWORD)((STOP)(*(void ***)kept)[18])(kept));
+        line("kept-release", ((RELF)(*(void ***)kept)[2])(kept));
+    }
 }
 
 void entry(void) {
