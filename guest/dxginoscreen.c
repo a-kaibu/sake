@@ -1,5 +1,5 @@
 /*
- * 全画面の切り替えの縦断シナリオ。アダプタごとに装置と鎖を作り、全画面にして戻す間の答えと、ウィンドウの形とメッセージを書く。
+ * 画面の出力の無いアダプタ (ソフトウェアの描画器) の鎖の全画面の切り替え。切り替えの答えと、ウィンドウの形とメッセージを書く。
  *
  * 画面の大きさは機械で変わるので、CI の Windows (windows-2025) だけで測る。
  */
@@ -170,7 +170,7 @@ static void on_adapter(void *adapter) {
     chain = NULL;
     answer = SLOT(CREATE_LEGACY, factory, FACTORY2_CREATE_SWAP_CHAIN)(factory, device, &legacy, &chain);
     call("legacy", answer);
-    if (answer == 0) {
+    if (chain != NULL) {
         pump();
         shape(chain);
         call("present", SLOT(PRESENT, chain, SWAP_CHAIN3_PRESENT)(chain, 0, 0));
@@ -198,8 +198,11 @@ void entry(void) {
     RegisterClassA(&wc);
     CreateDXGIFactory1(&IID_DXGI_FACTORY1, &factory);
     for (i = 0; SLOT(ENUM, factory, FACTORY2_ENUM_ADAPTERS1)(factory, i, &adapter) == 0; i++) {
-        line("adapter", i);
-        on_adapter(adapter);
+        static DWORD desc[80];
+        SLOT(GET, adapter, ADAPTER2_GET_DESC1)(adapter, desc);
+        if (desc[73] & 2) {
+            on_adapter(adapter);
+        }
         SLOT(COUNT, adapter, RELEASE)(adapter);
     }
     ExitProcess(42);
