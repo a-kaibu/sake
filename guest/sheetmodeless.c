@@ -1,6 +1,6 @@
 /*
  * comctl32 (5.82) の、PSH_MODELESS のシートを問うゲスト。PropertySheetA の答えとシートの見え方、持ち主の有効さ、
- * PSM_ISDIALOGMESSAGE の輪、PSM_PRESSBUTTON の後の PSM_GETCURRENTPAGEHWND、ページの知らせと消える順を書く。
+ * PSM_ISDIALOGMESSAGE の輪、PSM_PRESSBUTTON・WM_CLOSE・WM_COMMAND の後の PSM_GETCURRENTPAGEHWND、ページの知らせと消える順を書く。
  */
 #define OUT_HELD 0x10000
 #include "out.h"
@@ -77,7 +77,7 @@ static void pump(HWND sheet) {
     }
 }
 
-static void run(const char *name, HWND owner, WPARAM button) {
+static void run(const char *name, HWND owner, UINT message, WPARAM wparam) {
     PAGE pages[2];
     HEADER header = {sizeof(HEADER), PSH_PROPSHEETPAGE | PSH_MODELESS, 0, 0, 0, "Sheet", 2, 0, 0, 0};
     int i;
@@ -103,7 +103,7 @@ static void run(const char *name, HWND owner, WPARAM button) {
     state(" created", sheet, owner);
     pump(sheet);
     state(" pumped", sheet, owner);
-    PostMessageA(sheet, PSM_PRESSBUTTON, button, 0);
+    PostMessageA(sheet, message, wparam, 0);
     pump(sheet);
     state(" pressed", sheet, owner);
     put(" destroy=");
@@ -116,12 +116,15 @@ void entry(void) {
     HWND owner;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("sheetmodeless: start\r\n");
-    run("ok", 0, 0);
-    run("cancel", 0, 5);
-    run("apply", 0, 4);
+    run("ok", 0, PSM_PRESSBUTTON, 3);
+    run("cancel", 0, PSM_PRESSBUTTON, 5);
+    run("apply", 0, PSM_PRESSBUTTON, 4);
+    run("close", 0, 0x10, 0);
+    run("command ok", 0, 0x111, 1);
+    run("command cancel", 0, 0x111, 2);
     owner = CreateWindowExA(0, "STATIC", "Own", 0x10CF0000, 0, 0, 200, 200, 0, 0, GetModuleHandleA(0), 0);
-    run("owned ok", owner, 0);
-    run("owned cancel", owner, 5);
+    run("owned ok", owner, PSM_PRESSBUTTON, 3);
+    run("owned cancel", owner, PSM_PRESSBUTTON, 5);
     DestroyWindow(owner);
     put("sheetmodeless: end\r\n");
     put_held();
