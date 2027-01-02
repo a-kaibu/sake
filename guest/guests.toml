@@ -20201,6 +20201,11 @@ about = "整数の形のテクスチャを番地で読む (ld) と大きさの�
 golden = true
 
 [[guest]]
+name = "dxginoscreen"
+about = "画面の出力の無いアダプタの鎖の全画面の切り替えのゲスト (`guest/dxginoscreen.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
