@@ -8,6 +8,15 @@ use crate::uring::{Buffer, Completion, Direction, Entry, Offset, Operation, Tran
 /// 行える操作。
 const HELD: [u8; 32] = [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 21, 22, 23, 26, 27, 29, 31, 32, 34, 35, 36, 37, 38, 39];
 
+/// 乱数で見つかった入力: 成功の答えを置かない指定の付いた、連ねる繰り返しの accept。6.8 の `io_accept_prep` は断らず、
+/// 本物の Linux の答えは場面 `ring_quiet_repeats` で比べる。
+#[test]
+fn a_quiet_repeating_accept_is_performed() {
+    let entry = Entry { opcode: 13, flags: 68, priority: 1, descriptor: -1, offset: 0, address: 0, length: 0, operation_flags: 0, user_data: 5, buffer_index: 0, personality: 0, file_index: 0 };
+    let operation = Operation::Accept { descriptor: -1, at: 0, size: 0, flags: 0, repeating: true };
+    assert_eq!(judge(&entry), Verdict::Perform { operation, user_data: 5, quiet: true, fixed: false });
+}
+
 proptest! {
     #[test]
     fn entries_are_read_from_their_fields(bytes in proptest::collection::vec(any::<u8>(), 64)) {
@@ -53,8 +62,6 @@ proptest! {
             Some(refused(7))
         } else if opcode == 32 {
             Some(refused(22))
-        } else if opcode == 13 && priority != 0 {
-            Some(Verdict::Unheld(opcode))
         } else if moves && priority != 0 {
             Some(refused(22))
         } else if opcode == 11 || opcode == 15 || (fixed && opcode == 12) {
