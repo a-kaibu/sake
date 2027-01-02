@@ -110,7 +110,7 @@ const fn memory(op: Op) -> Option<MemRef> {
         | Op::Stack(Stack::Pop { dst, .. })
         | Op::Selector(SelectorMove::Store { dst, .. })
         | Op::Bit { base: dst, .. } => dst,
-        Op::MovExtend { src, .. } | Op::MulDiv { src, .. } | Op::BitScan { src, .. } | Op::Popcnt { src, .. } | Op::Cmov { src, .. } | Op::Selector(SelectorMove::Load { src, .. }) => src,
+        Op::MovExtend { src, .. } | Op::MulDiv { src, .. } | Op::BitScan { src, .. } | Op::Bits(.., src) | Op::Cmov { src, .. } | Op::Selector(SelectorMove::Load { src, .. }) => src,
         Op::Stack(Stack::Push { src: Value::Place(place), .. }) | Op::Branch(Branch::Call { target: Target::Indirect(place) } | Branch::Jmp { target: Target::Indirect(place) }) => place,
         Op::CmpxchgPair { mem, .. } => Place::Mem(mem),
         Op::Sse(op) => return op.memory(),
@@ -191,6 +191,16 @@ pub(super) fn state(rng: &mut Rng, inst: Option<Inst>) -> Cpu {
         Op::Stack(Stack::Enter { .. }) if rng.below(8) != 0 => {
             cpu.set_reg(Reg::Rsp, DATA.at + 0x1000 + rng.below(0x2000));
             cpu.set_reg(Reg::Rbp, DATA.at + 0x1000 + rng.below(0x2000));
+        }
+        // 半分は少ない種類の値の文字列にする。
+        Op::Sse(Sse::CompareStrings(_)) if rng.0.chance() => {
+            for reg in XMM {
+                let value = strings::text(rng);
+                cpu.set_xmm(XmmReg::from_bits(reg), value);
+            }
+            for reg in [Reg::Rax, Reg::Rdx] {
+                cpu.set_reg(reg, strings::length(rng));
+            }
         }
         _ => {}
     }

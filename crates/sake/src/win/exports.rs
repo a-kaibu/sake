@@ -3,6 +3,8 @@
 //! 互換層が関数の表で作る DLL と、Windows に在って互換層が表を持たない DLL (kernelbase・kernel.appcore・combase など) の
 //! `GetProcAddress` は、この表に在る名前だけを在るものとして扱う。
 
+pub use sake_winload::finding::procs::Exported;
+
 include!(concat!(env!("OUT_DIR"), "/exports_table.rs"));
 include!(concat!(env!("OUT_DIR"), "/x64_exports_table.rs"));
 include!(concat!(env!("OUT_DIR"), "/ordinals_table.rs"));
@@ -30,17 +32,6 @@ pub fn exported_wide(stem: &str, name: &str) -> Option<bool> {
         return Some(true);
     }
     Some(exported(stem, name)? && gone.binary_search(&name).is_err())
-}
-
-/// Windows の DLL の一つの序数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Exported {
-    /// 名前のある入口。
-    Named(&'static str),
-    /// 序数だけの入口。
-    Nameless,
-    /// 入口が無い。
-    Absent,
 }
 
 /// Windows の DLL `stem` (".dll" を外した小文字の名前) の序数 `number`。

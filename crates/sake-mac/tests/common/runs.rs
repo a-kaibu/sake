@@ -1,6 +1,6 @@
 //! 動的リンクの実行ファイルを、参照実行器で終わりまで動かす。
 
-use sake_files::{Identity, Path};
+use sake_files::{Hosted, Identity, Path, Stamp};
 use sake_host_fake::{Behavior, FakeHost};
 use sake_mac::Remembering;
 use sake_mac::end::End;
@@ -31,6 +31,8 @@ pub fn execute_both(file: &[u8], path: &[u8], arguments: &[&[u8]], input: &[u8])
         files.make_link(to.as_bytes(), Path::here(at.as_bytes())).unwrap();
     }
     files.show_devices(Identity { user: 0, group: 0 }).unwrap();
+    // (自分を起動し直すプログラムのために、実行ファイルを引ける所に置く)
+    files.host_put(path, Identity { user: 501, group: 20 }, Hosted::Program(file, Stamp::Now)).unwrap();
     let outcome = run(&mut host, &mut Whole(input), &mut Remembering::default(), &mut files, file, contents, Options { step_limit: 40_000_000, ..Options::default() });
     (outcome.end, host.stdout().to_vec(), host.stderr().to_vec())
 }

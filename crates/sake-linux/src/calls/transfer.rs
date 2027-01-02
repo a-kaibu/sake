@@ -52,6 +52,8 @@ enum Sink {
     Name(Process),
     /// `/proc/<番号>/uid_map` などへ。
     IdMap(Process, sake_files::IdFile),
+    /// `/proc/<番号>/timens_offsets` へ。
+    TimeOffsets(Process),
 }
 
 /// 集めたゲストの内容。
@@ -96,7 +98,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if matches!(file, Some(Direction::Regular { .. })) {
             match request.mapping() {
                 Mapping::PrivateFile => return self.map_regular(request),
-                Mapping::SharedFile => return self.map_shown(request),
+                Mapping::SharedFile => return self.map_shared(request),
                 Mapping::Other => {}
             }
         }

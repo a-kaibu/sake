@@ -10,6 +10,7 @@
 //! - 線形の標本の混ぜは元の形式で違う ([`Mixing`]、guest/d3d9format.golden の全ての画素と一致): DXT は重みを掛けた和の 8 ビットより小さい
 //!   端数を捨て、16 ビットの色は段を一番大きい値で割った単精度を、縦の二組を混ぜてから横に混ぜる。
 
+mod row;
 mod state;
 
 pub use self::state::{Address, Filter, Mixing, Sheet};
@@ -163,14 +164,16 @@ impl Texture<'_> {
         }
         let weights = [x, y].map(|next| [STEPS.abs_diff(next), next.unsigned_abs()]);
         let [[near, far], [above, below]] = weights;
+        // 四つとも内なら番号を一度だけ求めて二行から読み、端に掛かる時だけ一つずつ内へ写す。
+        let [one, two, three, four] = self.square(left, top).absent_with(Absent::PastEnd, || [self.texel(left, top), self.texel(right, top), self.texel(left, bottom), self.texel(right, bottom)]);
         let mut parts = [0u32; 4];
-        for (column, row, weight) in [
-            (left, top, near.saturating_mul(above)),
-            (right, top, far.saturating_mul(above)),
-            (left, bottom, near.saturating_mul(below)),
-            (right, bottom, far.saturating_mul(below)),
+        for (texel, weight) in [
+            (one, near.saturating_mul(above)),
+            (two, far.saturating_mul(above)),
+            (three, near.saturating_mul(below)),
+            (four, far.saturating_mul(below)),
         ] {
-            for (part, value) in parts.iter_mut().zip(self.texel(column, row)) {
+            for (part, value) in parts.iter_mut().zip(texel) {
                 *part = part.saturating_add(weight.saturating_mul(u32::from(value)));
             }
         }
@@ -181,6 +184,23 @@ impl Texture<'_> {
             let [low, high, ..] = part.to_le_bytes();
             mixed_share(u16::from_le_bytes([low, high]))
         })
+    }
+
+    /// 番号 (`left`, `top`) を左上の角とする四つのテクセル (左上・右上・左下・右下の順)。
+    ///
+    /// # 契約
+    /// - 拒む: 四つのどれかがテクスチャの外なら `None`
+    /// - 後: 四つの番号の [`Texture::texel`] と同じ値 @test(a_square_inside_the_texture_holds_its_four_texels)
+    fn square(&self, left: i32, top: i32) -> Option<[Channels<u8>; 4]> {
+        let (width, height) = (usize::from(self.width), usize::from(self.height));
+        let (left, top) = (usize::try_from(left).ok()?, usize::try_from(top).ok()?);
+        if left.saturating_add(1) >= width || top.saturating_add(1) >= height {
+            return None;
+        }
+        let at = top.saturating_mul(width).saturating_add(left);
+        let &[one, two] = self.texels.get(at..)?.first_chunk()?;
+        let &[three, four] = self.texels.get(at.saturating_add(width)..)?.first_chunk()?;
+        Some([self.color(one), self.color(two), self.color(three), self.color(four)])
     }
 
     /// 番号 (`column`, `row`) のテクセル。
@@ -202,7 +222,23 @@ mod proofs;
 #[cfg(test)]
 mod tests {
     use super::super::raster::shares;
-    use super::{level, mixed_share};
+    use super::{Address, Filter, Mixing, Texture, level, mixed_share};
+
+    /// 四つとも内の角は、一つずつ読んだ四つと同じ。外に掛かる角は `None`。
+    #[test]
+    fn a_square_inside_the_texture_holds_its_four_texels() {
+        let texels: Vec<[u8; 4]> = (0..12).map(|at| [at, at + 1, at + 2, at + 3]).collect();
+        for alpha in [false, true] {
+            let texture = Texture { width: 4, height: 3, texels: &texels, alpha, address: [Address::Wrap; 2], filter: Filter::Linear, mixing: Mixing::Fine };
+            for left in -2..5 {
+                for top in -2..4 {
+                    let inside = (0..3).contains(&left) && (0..2).contains(&top);
+                    let four = [texture.texel(left, top), texture.texel(left + 1, top), texture.texel(left, top + 1), texture.texel(left + 1, top + 1)];
+                    assert_eq!(texture.square(left, top), inside.then_some(four), "{left},{top}");
+                }
+            }
+        }
+    }
 
     /// 段の値を 8 ビットに広げて戻すと、同じ割合。
     #[test]

@@ -8,9 +8,12 @@ pub mod pending;
 pub mod prepare;
 pub mod properties;
 pub mod render;
+pub mod services;
+pub mod shared;
 pub mod streaming;
 pub mod unknown;
 pub mod values;
+pub mod volumes;
 
 use kome::{Instant, ObjectId};
 use sake_num::{Absent, OrAbsent as _};
@@ -19,7 +22,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Ask, Halt, refuse_fault};
 
 use super::audio::Audio;
-use super::objects::Thing;
+use super::objects::{Face, Thing};
 use super::stream::Stream;
 
 sake_core::cases! {
@@ -36,6 +39,7 @@ sake_core::cases! {
         Initialize = "測っていない旗の組み合わせ・周期・長さの IAudioClient::Initialize",
         Event = "イベントでないハンドルか、知らせを使わないクライアントへの無いハンドルの IAudioClient::SetEventHandle",
         Exclusive = "排他モードの音の流れ",
+        DevicePosition = "周波数を変換する流れの IAudioClock2::GetDevicePosition",
         Format = "測っていない形の WAVEFORMATEX",
         Activation = "CLSCTX_INPROC_SERVER・CLSCTX_LOCAL_SERVER・CLSCTX_ALL の他の文脈か、引数の付いた IMMDevice::Activate",
     }
@@ -69,8 +73,8 @@ pub struct Gone {
     pub wake: Option<ObjectId>,
     /// 終える流れと、そのクライアント。
     pub stream: Option<(u32, Stream)>,
-    /// 空ける、もう一つのポインタの区画。
-    pub second: Option<u32>,
+    /// 空ける、主なポインタの他の区画。
+    pub others: Vec<u32>,
     /// 空ける区画。
     pub main: u32,
 }
@@ -80,8 +84,13 @@ pub struct Gone {
 pub enum Wanting {
     /// `thing` の主なポインタの区画を作る。
     Make(Thing),
-    /// `thing` のもう一つのポインタの区画を作る。
-    MakeSecond(Thing),
+    /// `thing` の主なポインタの他の面 `face` の区画を作る。
+    MakeFace {
+        /// オブジェクト。
+        thing: Thing,
+        /// 面。
+        face: Face,
+    },
     /// CoTaskMemAlloc の新しいブロックに `bytes` を入れる。
     Block {
         /// 中身。
@@ -148,7 +157,7 @@ impl Ask for Wanting {
 ///
 /// 音の終端のオブジェクトでなければ [`Halt::Refused`]。
 pub fn thing(audio: &Audio, this: u32) -> Result<(u32, Thing), Halt> {
-    let main = audio.seconds.get(&this).copied().absent(Absent::NotFound, this);
+    let main = audio.seconds.get(&this).map(|(main, _)| *main).absent(Absent::NotFound, this);
     audio.things.value(main).map(|thing| (main, thing)).ok_or(Halt::Refused(AudioCase::NotObject.into()))
 }
 

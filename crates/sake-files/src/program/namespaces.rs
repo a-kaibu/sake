@@ -10,8 +10,7 @@ const LINKS_DIRECTORY: u16 = 0o511;
 
 impl<S: Store> Files<S> {
     /// `path` に、今の利用者の持つ名前空間の並びを置く。どのプロセスも、始めの名前空間に居る。
-    pub(super) fn expose_namespaces(&mut self, path: &[u8], system: Identity) -> Answer<()> {
-        let owner = self.own.identity;
+    pub(super) fn expose_namespaces(&mut self, path: &[u8], (system, owner): (Identity, Identity)) -> Answer<()> {
         let directory = self.tree.plant(&self.rules, path, NewBody::Directory, system, owner, LINKS_DIRECTORY)?;
         self.tree.belong_to_system(directory.node, Origin::NamespaceLinks)?;
         // (並びは付けたのが新しい順なので、Linux の順と逆に置く)
@@ -44,7 +43,21 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 後: 名前空間の節があり、リンクはそれを指す @test(namespaces_look_like_linux)
     pub fn join_namespace(&mut self, process: Process, namespace: Namespace, system: Identity) -> Answer<()> {
+        let (link, _) = LINKS.iter().find(|(_, space)| *space == namespace.space).ok_or(Failure::Broken("名前空間の種類が無い"))?;
         self.tree.found_namespace(namespace, system)?;
-        self.tree.move_namespace(&self.rules, process, namespace)
+        self.tree.move_namespace(&self.rules, process, link, namespace)
+    }
+
+    /// `/proc/<番号>/ns/time_for_children` の指すものを、番号 `number` の時刻の名前空間 (`None` は始めのもの) にする。
+    ///
+    /// # 契約
+    /// - 後: `ns/time` は変わらない @test(namespaces_look_like_linux)
+    pub fn join_time_for_children(&mut self, process: Process, number: Option<u32>, system: Identity) -> Answer<()> {
+        let namespace = match number {
+            Some(number) => Namespace { space: Space::Time, number },
+            None => Namespace::initial(Space::Time),
+        };
+        self.tree.found_namespace(namespace, system)?;
+        self.tree.move_namespace(&self.rules, process, b"time_for_children", namespace)
     }
 }

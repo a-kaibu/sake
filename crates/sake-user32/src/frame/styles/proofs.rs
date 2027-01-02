@@ -5,7 +5,7 @@ use sake_user32_core::template::Styles;
 use crate::cases::User32Case;
 
 /// WS_VISIBLE で作るポップアップは、WS_POPUP・WS_CLIPCHILDREN・WS_CLIPSIBLINGS の他が題名の欄・システムメニュー・最小化の
-/// ボタンちょうどで大きさ 0 のもの (持ち主無し) と、WS_BORDER ちょうどで幅 0 のもの (持ち主あり) だけが測った形。
+/// ボタンちょうどで大きさ 0 のもの (持ち主無し) と、WS_BORDER ちょうどで幅 0 か WS_DLGFRAME ちょうどのもの (持ち主あり) だけが測った形。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_visible_popup() {
@@ -14,7 +14,7 @@ fn user_visible_popup() {
     let body = style & !(0x8000_0000 | 0x0200_0000 | 0x0400_0000);
     let expected = if body == 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 && size == (Size { width: 0, height: 0 }) {
         Some(crate::frame::VisiblePopup::Unowned)
-    } else if body == 0x0080_0000 && size.width == 0 {
+    } else if body == 0x0080_0000 && size.width == 0 || body == 0x0040_0000 {
         Some(crate::frame::VisiblePopup::Owned)
     } else {
         None
@@ -22,7 +22,7 @@ fn user_visible_popup() {
     assert_eq!(crate::frame::visible_popup(style, size), expected);
 }
 
-/// ポップアップの様式は、枠の無いもの (拡張の様式は 0 か WS_EX_TOPMOST か WS_EX_TOOLWINDOW)、題名の欄だけ、それにシステムメニュー、
+/// ポップアップの様式は、枠の無いもの (拡張の様式は 0 か WS_EX_TOPMOST か WS_EX_TOOLWINDOW)、ダイアログの枠だけ (拡張の様式は 0 か WS_EX_WINDOWEDGE)、題名の欄だけ、それにシステムメニュー、
 /// それに最小化のボタン (ここまでの三つは WS_EX_DLGMODALFRAME も、最後のものは WS_EX_APPWINDOW も)、それに最大化のボタンと大きさを変える枠を
 /// 足したものだけを受ける。道具のウィンドウ (WS_EX_TOOLWINDOW) は題名の欄のあるものと、大きさを変える枠だけのものも受ける。大きさを変える枠のある道具のウィンドウは WS_EX_CONTROLPARENT も受ける。題名の欄があれば WS_EX_WINDOWEDGE を足し、大きさを変える枠があるときだけ WM_GETMINMAXINFO を送る。
 #[kani::proof]
@@ -34,10 +34,10 @@ fn user_popup_frame() {
     let tool = ex_style & !0x100 == 0x80;
     let thick_tool = body == 0x0004_0000 && tool;
     let resizable = body & !0x0001_0000 == 0x00CC_0000;
-    let known = body == 0 || body == 0x0080_0000 || body == 0x00C0_0000 || body == 0x00C8_0000 || full || resizable || thick_tool;
+    let known = body == 0 || body == 0x0040_0000 || body == 0x0080_0000 || body == 0x00C0_0000 || body == 0x00C8_0000 || full || resizable || thick_tool;
     let modal = body & 0x0005_0000 == 0;
     let grouped = resizable && ex_style & !0x100 == 0x1_0080;
-    let accepted = if body == 0 { ex_style & !8 == 0 || ex_style == 0x80 } else if body == 0x0080_0000 { ex_style == 0 } else { ex_style & !0x100 == 0 || tool || grouped || modal && ex_style & !0x100 == 1 || body == 0x00CA_0000 && ex_style == 0x0004_0000 };
+    let accepted = if body == 0 { ex_style & !8 == 0 || ex_style == 0x80 } else if body == 0x0080_0000 { ex_style == 0 } else if body == 0x0040_0000 { ex_style & !0x100 == 0 } else { ex_style & !0x100 == 0 || tool || grouped || modal && ex_style & !0x100 == 1 || body == 0x00CA_0000 && ex_style == 0x0004_0000 };
     match crate::frame::popup_frame(style, ex_style) {
         Ok((edges, min_max)) => {
             assert!(known && accepted);

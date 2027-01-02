@@ -244,11 +244,6 @@ guest/dwgdilay.golden で測った。MS ゴシックと MS P ゴシック。
 - 字の詰めでずれの並びを渡すレイアウトも、用字系ごとに分かれる。
 - 欧米の版で Segoe UI の日本語の字は、Yu Gothic UI (YuGothM.ttc) になる。機械のフォントに置く。
 
-## 機械に置かない書体の持つ文字 (guest/dwcover.golden)
-
-Segoe UI と Verdana の、機械に置かない太さと傾きの書体は、代わりの書体を選ぶときと IDWriteFont::HasCharacter に、全ての文字を
-測った表で答える。
-
 ## GDI との行き来 (guest/dwgdi.golden、guest/dwgdiname.golden と .ja-golden)
 
 - GetGdiInterop は工場ごとに一つのオブジェクトを返す。参照のある間、工場の参照を一つ持つ。IDWriteGdiInterop・IDWriteGdiInterop1・IUnknown は同じポインタで、他は E_NOINTERFACE。
@@ -260,3 +255,35 @@ Segoe UI と Verdana の、機械に置かない太さと傾きの書体は、�
 - 日本語版の設定では、日本語版 Windows で測った表 (guest/dwgdiname.ja-golden) を引く。lfFaceName は日本語の名前がある家族ではその名前になる。
 - CreateFontFaceFromHdc は DC に選んだ GDI の書体の実体を渡す (guest/dwhdc.golden)。太字の模倣は lfWeight 600 以上 (550 はそのまま)、斜体の模倣は lfItalic で、家族に本物の書体があればそれを選ぶ。NULL の DC は E_INVALIDARG、DC でないハンドルは E_FAIL、ビットマップの書体は DWRITE_E_FILEFORMAT。書体を引いた呼び出しは最後のエラーを 0 にする。
 - IDWriteGdiInterop1 の CreateFontFromLOGFONT は NULL の集まりをシステムの集まりとして同じように引く。GetFontSignature は書体の OS/2 の表の ulUnicodeRange1〜4 と ulCodePageRange1・2 を書き、模倣の有無で変わらない。NULL の引数は 24 バイトを 0 にして E_INVALIDARG (guest/dwgdi1.golden)。
+
+## 新しい版のインターフェイス (guest/dwnewer)
+
+- 新しい版の呼び出し (Collection1・2 の GetFontFamily、Family1 と FontList1 の GetFont、Font3 の CreateFontFace) は、古い版と同じオブジェクトと結果 (並びの外は E_FAIL) を返す。Font3::CreateFontFace は CreateFontFace と同じ実体。
+- DWRITE_FONT_METRICS1 の 10 語の後は、head の箱 (左・上・右・下)、OS/2 の下付きと上付きの位置と大きさ (下付きの縦は ySubscriptYOffset の符号を返す)、活字の寸法を持つか (fsSelection の bit 7)。斜体の模倣は、箱の左は下端の高さ、右は上端の高さ、添字の横は添字の縦の 87/256 (切り下げ) だけずらす。太字の模倣は変えない。
+- 模倣した実体の書体の名前は、書体の名前と同じ作り (en-us だけの "Bold" や "Oblique")。家族の名前は模倣の前と同じ。
+- IsMonospacedFont は post の isFixedPitch と PANOSE の字幅の型が同じことを言う書体だけを測った (機械の全ての面で同じ)。
+
+## IDWriteFontFace1 の送り幅と字詰め (guest/dwadvance)
+
+- GetKerningPairAdjustments と HasKerningPairs は、GPOS の kern の特徴でなく kern の表を読む (Segoe UI の組は GPOS と違う値、kern の表の無い Yu Gothic UI は詰める組を持たない)。レイアウトの詰め幅 (guest/dwkern) とは別。
+- GetDesignGlyphAdvances と GetKerningPairAdjustments は、数が 0 なら何もせず S_OK。番号の並びが NULL なら書き出し先を 0 にして E_INVALIDARG。
+- 太字の模倣は、輪郭の無い字 (空白など) の送りと箱を広げない。
+- 斜体の模倣を縦に寝かせて組むと (isSideways)、箱の横はそのままで、上端は左端の位置の 87/256、下端は右端の位置の 87/256 (どちらも切り捨て) だけ下がり、原点は送りの 87/512 下がる。
+- vmtx の無い書体 (Segoe UI・Verdana) の縦の送りは OS/2 の sTypoAscender − sTypoDescender、原点は sTypoAscender。
+- 送りと寸法の呼び出しの最後のエラーは Windows の書体の読み込みの順で変わるので、ゲストは比べない。
+
+## IDWriteFactory::CreateFontFace (guest/dwfiles)
+
+- 模倣が 3 より大きい、ファイルの数が 1 でない、種類が BITMAP か 8 以上、番号がファイルに無いと E_INVALIDARG。集まりでないファイルに COLLECTION、集まりに CFF か TRUETYPE を頼むと DWRITE_E_FILEFORMAT。実体の種類は頼んだもの (UNKNOWN はファイルのもの)。
+- 工場が作る実体は、書体から引く実体とは別に分け合う。同じ引数なら生きている間は同じポインタ。実体は渡されたファイルのオブジェクトと工場の参照を一つずつ持ち、GetFiles はそのファイルを返す。
+- 太字の模倣は太さ 700、斜体の模倣は傾き OBLIQUE (1) を答える。太い書体に太字の模倣を頼んでも模倣は 1 のまま。
+
+## 書体と実体の問い合わせ (guest/dwmore)
+
+- GetUnicodeRanges の範囲は、cmap がグリフ 0 でない番号を割り当てる符号位置を、隣り合うものをまとめた並び。(3, 10) の形式 12 があればその組、無ければ基本の面の対応。Verdana と MS Gothic は全ての範囲の値が一致した。CI の Windows の Segoe UI と Microsoft Sans Serif は sake の書体と版が違い、範囲の数だけが一致した。
+- 範囲の上限が足りないと E_NOT_SUFFICIENT_BUFFER で、数には全ての数、書き出し先には上限までを書く。書き出し先が NULL で上限が 0 でないと、数に 0 を書いて E_INVALIDARG。
+- GetCaretMetrics は hhea の caretSlopeRise・caretSlopeRun・caretOffset。斜体の模倣は rise が unitsPerEm、run が unitsPerEm×87/256 (切り下げ)。
+- HasVerticalGlyphVariants は GSUB に vert の特徴を持つ MS Gothic だけが TRUE。
+- 色の表の無い書体は IsColorFont が FALSE、配色の数も色の数も 0。
+- GetLocality は 2 (手元)。IsGlyphLocal はどの番号も TRUE、AreGlyphsLocal も TRUE。
+- AreCharactersLocal は、U+10FFFF を超える番号を数えず、残りが全て書体にあれば TRUE。番号の並びが NULL で数が 0 でないと、FALSE を書いて E_INVALIDARG (AreGlyphsLocal も同じ)。

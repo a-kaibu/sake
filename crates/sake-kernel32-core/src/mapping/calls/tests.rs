@@ -9,6 +9,7 @@ use sake_winapi::portable::ByteSize;
 use sake_winapi::step::{Answer, Halt};
 
 use super::*;
+use crate::datafile::place;
 use crate::handles::Object;
 use crate::mapping::create::{Asked, Made, backed, create_mapping, publish};
 use crate::mapping::{Facts, FileFacts, New, Sections};
@@ -25,8 +26,12 @@ pub(crate) struct Table {
     next: u32,
     held: BTreeSet<SectionKey>,
     closed: Vec<SectionKey>,
-    filled: Vec<(u64, Vec<u8>)>,
+    pub(crate) filled: Vec<(u64, Vec<u8>)>,
+    /// 読む間に書かれた中身。
+    pub(crate) later: Vec<(u64, Vec<u8>)>,
     placed: Vec<(View, u32)>,
+    /// 像にした中身。
+    pub(crate) images: Vec<Vec<u8>>,
 }
 
 impl Sections for World {
@@ -52,6 +57,22 @@ impl Sections for World {
         self.mappings.next = self.mappings.next.saturating_add(1);
         self.mappings.sections.insert(key, Facts { protect, len, backed: false });
         Ok(key)
+    }
+
+    fn overwritten(&mut self) -> Result<Vec<(u64, Vec<u8>)>, Halt> {
+        Ok(core::mem::take(&mut self.mappings.later))
+    }
+
+    fn settled(&mut self, made: Option<SectionKey>) -> Result<(), Halt> {
+        if let Some(facts) = made.and_then(|key| self.mappings.sections.get_mut(&key)) {
+            facts.backed = true;
+        }
+        Ok(())
+    }
+
+    fn imaged(&mut self, file: &[u8]) -> Result<Answer, Halt> {
+        self.mappings.images.push(file.to_vec());
+        Ok(Answer::fail(WinError::BAD_EXE_FORMAT, 0))
     }
 
     fn hold(&mut self, key: SectionKey) -> Result<(), Halt> {
@@ -147,6 +168,18 @@ proptest! {
         }
         let direct = viewed(&mut world, (key, rights, ViewKind::Read), Range { start: 0, len: 0 }, Va::new(0));
         prop_assert_eq!(direct.map(|at| at.is_ok()), Ok(true));
+    }
+
+    /// データファイルは写像の全体の見え方だけを残し、ハンドルは残さない。
+    #[test]
+    fn a_data_file_leaves_only_its_view(size in 1_u32..0x40_000) {
+        let mut world = World::default();
+        let mapping = Handle(made(create_mapping(&mut world, page_file(size), Name::Null)).value);
+        let Some(Object::Section(key, _)) = world.handles().get(mapping) else { panic!("写像のハンドルでない") };
+        prop_assert_eq!(place(&mut world, (mapping, key), size), Ok(Some(0x40_0000)));
+        prop_assert!(world.handles().get(mapping).is_none());
+        prop_assert_eq!(&world.mappings.closed, &vec![key]);
+        prop_assert_eq!(place(&mut world, (mapping, key), size), Ok(None));
     }
 
     /// 見え方の番地の外し方と書き出しの答え。

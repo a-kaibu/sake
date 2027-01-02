@@ -25,6 +25,8 @@ use kome::IoId;
 
 /// GENERIC_WRITE。
 const GENERIC_WRITE: u32 = 0x4000_0000;
+/// FILE_SHARE_READ と FILE_SHARE_WRITE。
+const SHARE_READ_WRITE: u32 = 3;
 /// CREATE_ALWAYS。
 const CREATE_ALWAYS: u32 = 2;
 /// FILE_ATTRIBUTE_NORMAL。
@@ -50,8 +52,23 @@ pub enum Created {
 /// - 後: [`Created`] の通り @test(sake::guests gdimetafile::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — CreateFileA・W と同じ
 pub fn create_output<D: DllState>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, chars: Chars, name: Va) -> Result<Created, End> {
+    created(ctx, api, (chars, name), Flags(0))
+}
+
+/// [`create_output`] と同じで、ほかの読み手と書き手を許して開く (WIC の書くファイルの流れ)。
+///
+/// # 契約
+/// - 拒む: CreateFileA・W の拒むものは `End`
+/// - 後: [`Created`] の通り @test(sake::guests wicfilew::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — CreateFileA・W と同じ
+pub fn create_shared_output<D: DllState>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, chars: Chars, name: Va) -> Result<Created, End> {
+    created(ctx, api, (chars, name), Flags(SHARE_READ_WRITE))
+}
+
+/// 共有の旗 `share` で作り直して開く。
+fn created<D: DllState>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, (chars, name): (Chars, Va), share: Flags) -> Result<Created, End> {
     let mut ctx = ctx.base::<Kernel32>();
-    let asked = (name, AccessMask(GENERIC_WRITE), Flags(0), SecurityIn::narrow(Va::new(0)), Number(CREATE_ALWAYS), Flags(NORMAL), Handle(0));
+    let asked = (name, AccessMask(GENERIC_WRITE), share, SecurityIn::narrow(Va::new(0)), Number(CREATE_ALWAYS), Flags(NORMAL), Handle(0));
     let handle = match create_file(&mut ctx, api, chars, asked)? {
         Reply::Return(INVALID_HANDLE_VALUE) => return Ok(Created::Failed),
         Reply::Return(handle) => Handle(handle),
@@ -83,9 +100,19 @@ pub fn held_by_reader<D: DllState>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, 
 /// - 後: 要求を出して番号を返す。要求か待機を作れなければ `None` @test(sake::guests gdimetafile::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`issue`] と同じ
 pub fn write_output<D: DllState>(ctx: &mut Ctx<'_, '_, D>, file: FileKey, data: Vec<u8>) -> Result<Option<IoId>, End> {
+    write_output_at(ctx, file, 0, data)
+}
+
+/// 作ったファイル `file` の位置 `at` から `data` を書く要求を出し、呼び出し元のスレッドをその終端の待ちにする。
+///
+/// # 契約
+/// - 拒む: [`write_output`] と同じ
+/// - 後: 要求を出して番号を返す。要求か待機を作れなければ `None` @test(sake::guests wicfilew::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — [`issue`] と同じ
+pub fn write_output_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, file: FileKey, at: u64, data: Vec<u8>) -> Result<Option<IoId>, End> {
     let mut ctx = ctx.base::<Kernel32>();
     let token = ctx.core().files.get(file).ok_or(state("書き出すファイルが表に無い"))?.token();
-    let transfer = writing(&mut ctx, (file, token), 0, sake::host::Payload::new(data))?;
+    let transfer = writing(&mut ctx, (file, token), at, sake::host::Payload::new(data))?;
     issue(&mut ctx, Outgoing::Storage(transfer), Some(file))
 }
 
@@ -99,13 +126,34 @@ pub fn write_output<D: DllState>(ctx: &mut Ctx<'_, '_, D>, file: FileKey, data: 
 pub fn finish_output<D: DllState>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, file: FileKey, len: u64) -> Result<FileKey, End> {
     let mut ctx = ctx.base::<Kernel32>();
     let folded = ctx.core().files.path(file).cloned().ok_or(state("書き終えたファイルが表に無い"))?;
-    let now = file_time(&mut ctx);
+    close_output(&mut ctx, file, len);
     let (_, core, env) = ctx.parts();
-    core.files.finish_writing(file, Length { len, now }, env.host);
     let how = OpenHow { read: true, write: false, create: Create::Never, truncate: false };
     let opened = env.host.open(&folded.clone().into_path(), how).map_err(|_| unsupported(api, Kernel32Case::OutputNotReopened))?;
     let share = Share { read: true, write: false, delete: false };
     Ok(core.files.insert(opened.file, folded, Opening { access: Access::READ, share, vanishes: false }, len))
+}
+
+/// 長さ `len` バイトを書き終えたファイル `file` を閉じる。
+///
+/// # 契約
+/// - 後: 長さと書いた時刻を伝えて、表から外してホストで閉じる。表に無ければ何もしない @test(sake::guests gdipsave::the_default_host_matches_windows)
+pub fn close_output<D: DllState>(ctx: &mut Ctx<'_, '_, D>, file: FileKey, len: u64) {
+    let mut ctx = ctx.base::<Kernel32>();
+    let now = file_time(&mut ctx);
+    let (_, core, env) = ctx.parts();
+    core.files.finish_writing(file, Length { len, now }, env.host);
+}
+
+/// 開いたままのファイル `file` へ `wrote` を書き終えた。
+///
+/// # 契約
+/// - 後: 長さと書いた時刻を伝え、ファイルは開いたまま @test(sake::guests wicfilew::the_default_host_matches_windows)
+pub fn wrote_output<D: DllState>(ctx: &mut Ctx<'_, '_, D>, file: FileKey, wrote: sake_geom::Span<u64>) {
+    let mut ctx = ctx.base::<Kernel32>();
+    let now = file_time(&mut ctx);
+    let (_, core, env) = ctx.parts();
+    core.files.end_at(file, wrote, Some(now), false, env.host);
 }
 
 /// DLL が持っている出力のファイル `file` を閉じる。

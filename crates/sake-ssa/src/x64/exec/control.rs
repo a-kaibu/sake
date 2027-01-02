@@ -59,7 +59,7 @@ impl Exec<'_> {
             | Op::DoubleShift { .. }
             | Op::Bit { .. }
             | Op::BitScan { .. }
-            | Op::Popcnt { .. }
+            | Op::Bits(..)
             | Op::Bswap { .. }
             | Op::Xadd { .. }
             | Op::Cmpxchg { .. }
@@ -69,6 +69,7 @@ impl Exec<'_> {
             | Op::Stack(Stack::Push { .. } | Stack::Pop { .. } | Stack::Pushf { .. } | Stack::Popf { .. } | Stack::Leave { .. } | Stack::Enter { .. } | Stack::PushSelector { .. } | Stack::PopSelector { .. })
             | Op::Selector(_)
             | Op::System(_)
+            | Op::Far(_)
             | Op::Lahf
             | Op::Sahf
             | Op::Flag(_)

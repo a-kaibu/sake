@@ -5,6 +5,7 @@ use sake::win::ctx::Ctx;
 use sake_gdiplus_core::image::create;
 use sake_gdiplus_core::image::from_gdi::{CreateFromBitmap, FromGdi};
 use sake_gdiplus_core::image::from_icon::{CreateFromIcon, FromIcon};
+use sake_gdiplus_core::image::to_icon::{self, ToIcon};
 use sake_gdiplus_core::image::handle::{CreateBitmapHandle, Handles};
 
 use crate::Gdiplus;
@@ -29,10 +30,17 @@ fn from_icon<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> FromIcon<'a> {
     FromIcon { image, icons: sake_user32::iconinfo::reading(user) }
 }
 
+/// `GdipCreateHICONFromBitmap` が借りる状態。
+fn to_icon<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> ToIcon<'a> {
+    let Lent { image, gdi: _, tables: _, system_hint: _, user } = lent(ctx);
+    ToIcon { image, icons: sake_user32::iconinfo::icon_table(user) }
+}
+
 /// 絵とビットマップの関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 5] = [
     api!(Gdiplus, "GdipCreateBitmapFromGraphics", narrow step(view) create::CreateFromGraphics),
     api!(Gdiplus, "GdipCreateHBITMAPFromBitmap", narrow step(handles) CreateBitmapHandle),
     api!(Gdiplus, "GdipCreateBitmapFromHBITMAP", narrow step(from_gdi) CreateFromBitmap),
     api!(Gdiplus, "GdipCreateBitmapFromHICON", narrow step(from_icon) CreateFromIcon),
+    api!(Gdiplus, "GdipCreateHICONFromBitmap", narrow pure(to_icon) to_icon::create),
 ];

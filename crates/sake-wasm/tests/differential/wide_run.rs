@@ -41,12 +41,13 @@ fn blocks(rng: &mut Rng) -> Vec<u8> {
     for _ in 0..3 {
         starts.push(code.len());
         for _ in 0..=rng.below(6) {
+            // 完了しない命令 (分岐、INT3・HLT など) は少しだけにする。割合は、解読できる符号が増えても変わらないように先に決める。
+            let stopping = rng.below(20) == 0;
             let bytes = loop {
                 let bytes = encoding(rng);
                 let mut flat = sake_harness::Flat { base: CODE, read_only: u64::MAX, bytes: bytes.to_vec() };
                 let Ok(inst) = fetch_decode(&mut flat, CODE) else { continue };
-                // 完了しない命令 (INT3・HLT など) は少しだけにする。
-                if matches!(reach(inst.op), Reach::Inside) || rng.below(6) == 0 {
+                if matches!(reach(inst.op), Reach::Inside) != stopping {
                     break bytes[..usize::from(inst.len)].to_vec();
                 }
             };

@@ -8,7 +8,7 @@ use proptest::prelude::*;
 
 use super::compute::{Bank, Window, group};
 use super::contents::Contents;
-use super::mesh::{Cull, Viewport};
+use super::mesh::{Cull, FillMode, Shape, Viewport};
 use super::output::{Compare, Depths, Merge, Test};
 use super::paint::{Action, Coloring, Draw, Element, Field, Fill, Picture, Pixels, Program, Stream, Slab};
 use super::program::reader::parse;
@@ -100,6 +100,7 @@ fn square(pixel: Recipe, textures: Vec<(u32, Texture)>, constants: Vec<(u32, Vec
         view: Viewport { corner: [0.0; 2], size: [f32::from(width), f32::from(height)], depths: [0.0, 1.0] },
         bounds: [0..width, 0..height],
         cull: Cull::None,
+        shape: Shape::Triangles(FillMode::Solid),
         counter: false,
         clips: true, bias: crate::shading::bias::Bias::default(),
         colors: vec![Coloring { register: 0, plane: 0, surface: surface(width, height), pixels: Pixels::Rgba, merge: Merge { mixes: None, factor: [0.0; 4], mask: [true; 4], logic: None } }],
@@ -181,7 +182,7 @@ fn a_drawn_square_samples_an_unpainted_target() {
     assert!(!half.covers(0));
     let source = over(Contents::of(vec![7; 32]), false, Action::Draw(Rc::new(half)));
     let expected = [vec![7; 4], [255, 0, 51, 255].repeat(3), vec![7; 16]].concat();
-    let texture = Texture { memory: source, texels: Texels::Octets(Octets::Rgba), surfaces: Surfaces::Layers(vec![vec![surface(4, 2)]]), truncates: false };
+    let texture = Texture { memory: source, texels: Texels::Octets(Octets::Rgba), surfaces: Surfaces::Layers(vec![vec![surface(4, 2)]]), truncates: false, line: false };
     let copy = Rc::new(square(parse(Stage::Pixel, &words(0, &samples())).unwrap(), vec![(0, texture)], Vec::new(), [4, 2]));
     assert!(copy.covers(0));
     let made = over(Contents::of(vec![0; 32]), copy.covers(0), Action::Draw(Rc::clone(&copy)));

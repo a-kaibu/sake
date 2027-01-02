@@ -1,5 +1,7 @@
 //! プロセスのタイマー (`alarm`・`setitimer`・`timer_create`) のシステムコール。
 
+mod descriptor;
+pub(crate) use descriptor::{moment, ringing};
 mod number;
 
 pub use self::number::TimerCall;
@@ -8,6 +10,7 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_linux_core::posix_timer::{Measured, Notify};
+use sake_linux_core::timens;
 use sake_linux_core::signal::Signal;
 use sake_linux_core::time::{SECOND, span};
 use sake_linux_core::timer::Setting;
@@ -44,6 +47,15 @@ const fn pair(nanos: u64) -> [u64; 2] {
     [nanos / SECOND, nanos % SECOND / MICRO]
 }
 
+/// タイマーの時計が時刻の名前空間のずれを持つなら、その時計。
+const fn shifted(measured: Measured) -> Option<timens::Clock> {
+    match measured {
+        Measured::Steady => Some(timens::Clock::Monotonic),
+        Measured::Boot => Some(timens::Clock::Boottime),
+        Measured::Wall => None,
+    }
+}
+
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// タイマーのシステムコール `call`。
     ///
@@ -54,6 +66,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let id = low32(first);
         match call {
             TimerCall::Alarm => Ok(self.alarm(id)),
+            TimerCall::DescriptorCreate => self.create_descriptor_timer(id, low32(second)),
+            TimerCall::DescriptorSet(shape) => self.arm_descriptor_timer(id.cast_signed(), low32(second), (third, fourth), shape),
+            TimerCall::DescriptorGet(shape) => self.read_descriptor_timer(id.cast_signed(), second, shape),
             TimerCall::GetInterval => self.get_timer(id, second),
             TimerCall::SetInterval => self.set_timer(id, second, third),
             TimerCall::Create => self.create_timer(id, second, third),
@@ -88,7 +103,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let event = self.given(event, EVENT)?;
         let measured = match clock {
             0 | 11 => Measured::Wall,
-            1 | 7 => Measured::Steady,
+            1 => Measured::Steady,
+            7 => Measured::Boot,
             // (調整の無い時計と粗い時計には、タイマーが無い)
             4..=6 => return Err(Errno::NotSupported.into()),
             2 | 3 | 0x8000_0000.. => return Err(Failure::Unsupported(Case::OtherClock)),
@@ -135,17 +151,15 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 新しい値が無いか正しくないか、無いタイマーなら EINVAL、読み書きできない番地なら EFAULT
     /// - 後: タイマーは頼みの通りで、`old` には前の残り @test(processes_behave_like_linux)
     fn arm_timer(&mut self, id: u32, flags: u32, (new, old): (u64, u64), shape: Shape) -> Result<u64, Failure> {
-        let size = shape.size(self.abi);
-        let Some(bytes) = self.given(new, size.saturating_add(size))? else { return Err(Errno::Invalid.into()) };
-        let (every, value) = bytes.split_at_checked(size).ok_or(Errno::BadAddress)?;
-        let every = span(shape.pair(self.abi, every))?;
-        let value = span(shape.pair(self.abi, value))?;
+        let Some(Setting { value, every }) = self.given_spec(new, shape)? else { return Err(Errno::Invalid.into()) };
         let measured = self.process.timer.posix.measured(id).ok_or(Errno::Invalid)?;
         let now = self.host.now().nanos();
         // (時刻で頼まれた鳴る時は、今からの長さにする。過ぎていれば、呼び出しから戻る前に鳴る)
+        let absolute = flags & ABSOLUTE != 0 && value != 0;
+        let value = if absolute { self.host_time(shifted(measured), value) } else { value };
         let (value, late) = match self.reading(measured, now).checked_sub(value) {
-            Some(late) if flags & ABSOLUTE != 0 && value != 0 => (1, Some(late.saturating_add(1))),
-            Some(_) | None if flags & ABSOLUTE != 0 && value != 0 => (value.saturating_sub(self.reading(measured, now)), None),
+            Some(late) if absolute => (1, Some(late.saturating_add(1))),
+            None if absolute => (value.saturating_sub(self.reading(measured, now)), None),
             Some(_) | None => (value, None),
         };
         let before = self.process.timer.posix.set(id, now, Setting { value, every }).ok_or(Errno::Invalid)?;
@@ -160,9 +174,19 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 時計 `measured` の今の読みのナノ秒。`now` は単調な時計の読み。
     fn reading(&mut self, measured: Measured, now: u64) -> u64 {
         match measured {
-            Measured::Steady => now,
+            Measured::Steady | Measured::Boot => now,
             Measured::Wall => since_1970(self.host.wall()).total_nanos(),
         }
+    }
+
+    /// `struct itimerspec` (間隔、次まで) を `at` から読む。番地が 0 なら `None`。
+    fn given_spec(&mut self, at: u64, shape: Shape) -> Result<Option<Setting>, Failure> {
+        let size = shape.size(self.abi);
+        let Some(bytes) = self.given(at, size.saturating_add(size))? else { return Ok(None) };
+        let (every, value) = bytes.split_at_checked(size).ok_or(Errno::BadAddress)?;
+        let every = span(shape.pair(self.abi, every))?;
+        let value = span(shape.pair(self.abi, value))?;
+        Ok(Some(Setting { value, every }))
     }
 
     /// `struct itimerspec` (間隔、次まで) を `at` に書く。

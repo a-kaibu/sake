@@ -3,6 +3,8 @@
 //! 32 ビットまでの幅は [`sake_cpu::alu`] の同じ式を通し (式を二つ持たない)、ここには 64 ビットの式だけを書く。
 //! 値は全て `u64` で、幅より上のビットは読まず、結果では 0 にする。未定義のフラグの扱いも sake-cpu と同じ。
 
+pub mod bmi;
+
 use sake_isa::Operands;
 use sake_cpu::Masked;
 use sake_cpu::Flags;

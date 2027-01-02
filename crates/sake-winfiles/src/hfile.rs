@@ -6,6 +6,9 @@
 #[cfg(test)]
 mod tests;
 
+#[cfg(kani)]
+mod proofs;
+
 use sake_kernel32_core::cases::Kernel32Case;
 use sake_kernel32_core::files::chars::Chars;
 use sake_kernel32_core::files::hfile::{Opening, SHARE_READ, SHARE_WRITE, created_attributes, open_mode};
@@ -17,6 +20,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::opening::Creating;
 use crate::opening::create::create_file;
+use crate::releasing::{Releasing, close_handle};
 use crate::seek::{Seeking, set_file_pointer};
 
 /// FILE_ATTRIBUTE_NORMAL。
@@ -53,4 +57,21 @@ pub fn llseek(state: &mut dyn Seeking, (file, offset, origin): (Hfile, Offset, S
         return Ok(Answer::new(HFILE_ERROR));
     }
     set_file_pointer(state, (Handle(file.0), offset, Va::new(0), origin))
+}
+
+/// CloseHandle の答え `closed` の、`_lclose` の答え。
+///
+/// # 契約
+/// - 後: FALSE は HFILE_ERROR、他は 0 @kani(hfile_closed) @test(sake::guests lfile::the_default_host_matches_windows)
+const fn closed(closed: u32) -> u32 {
+    if closed == 0 { HFILE_ERROR } else { 0 }
+}
+
+/// `_lclose(ファイル)`: CloseHandle で閉じる。閉じれば 0、断れば HFILE_ERROR (最後のエラーは CloseHandle のもの)。
+///
+/// # Errors
+/// [`close_handle`] の拒むもの。
+pub fn lclose(state: &mut dyn Releasing, (file,): (Hfile,)) -> Result<Answer, Halt> {
+    let answer = close_handle(state, (Handle(file.0),))?;
+    Ok(Answer { value: closed(answer.value), ..answer })
 }

@@ -83,6 +83,7 @@ const fn saved(flags: u32, group: Group) -> bool {
 }
 
 /// 一つの効果のブロックの呼び出しを並べる道具。
+#[derive(Clone, Copy)]
 pub struct Saving<'a> {
     /// テクニックの番号。
     pub technique: u32,
@@ -105,13 +106,36 @@ impl Saving<'_> {
         items.push(Item::EndRecord(self.slot(group, role)));
     }
 
-    /// 無いブロックを作り、覚える。
-    fn keep(&self, blocks: &BTreeMap<Slot, u32>, groups: &[Group], items: &mut Vec<Item>) {
+    /// 無いシェーダーとサンプラーのブロックを作る。二つ作って両方で覚え、初めのものを適用して返し、後のものを使う。
+    fn keep_paired(&self, blocks: &BTreeMap<Slot, u32>, groups: &[Group], items: &mut Vec<Item>) {
         for &group in groups {
             if made(self.flags, group) && !blocks.contains_key(&self.slot(group, Role::Kept)) {
+                self.record(group, Role::Scratch, items);
                 self.record(group, Role::Kept, items);
+                let at = |role, action| Item::Block(self.slot(group, role), action);
+                items.extend([at(Role::Scratch, Action::Capture), at(Role::Kept, Action::Capture), at(Role::Scratch, Action::Apply), at(Role::Scratch, Action::Release)]);
             }
         }
+    }
+
+    /// 無い残りの組のブロックを作る。記録の中で、組 `grown` を範囲 `wider` に広げる。広げる呼び出しがあれば `true`。
+    fn keep_rest(&self, blocks: &BTreeMap<Slot, u32>, (wider, grown): (&Coverage, &[Group]), items: &mut Vec<Item>) -> bool {
+        if !made(self.flags, Group::Rest) || blocks.contains_key(&self.slot(Group::Rest, Role::Kept)) {
+            return false;
+        }
+        let mut record = Vec::new();
+        self.record(Group::Rest, Role::Kept, &mut record);
+        let mut growth = Saving { coverage: wider, ..*self }.grow(grown);
+        let nested = if let Some(first) = growth.first_mut() {
+            *first = Item::Nest;
+            growth.push(Item::Nested);
+            true
+        } else {
+            false
+        };
+        record.splice(1..1, growth);
+        items.append(&mut record);
+        nested
     }
 
     fn each(&self, groups: &[Group], action: Action, items: &mut Vec<Item>) {
@@ -122,26 +146,37 @@ impl Saving<'_> {
         }
     }
 
-    /// Begin の呼び出し (呼ぶ順)。
+    /// 無いシェーダーとサンプラーの組を作る呼び出し (呼ぶ順)。Begin の中の BeginPass は、OnLostDevice が返した組を作り直し、
+    /// 残りの組は次の Begin まで作らない (guest/d3dxfxlost.golden)。
     ///
     /// @test(effect::operation::saving::tests::begin_captures_and_end_applies_in_the_measured_order)
     #[must_use]
-    pub fn begin(&self, blocks: &BTreeMap<Slot, u32>) -> Vec<Item> {
+    pub fn keep(&self, blocks: &BTreeMap<Slot, u32>) -> Vec<Item> {
         let mut items = Vec::new();
-        self.keep(blocks, &[Group::Vertex, Group::VertexSamplers, Group::Pixel, Group::PixelSamplers], &mut items);
-        self.each(&[Group::Vertex, Group::Pixel, Group::VertexSamplers, Group::PixelSamplers], Action::Capture, &mut items);
-        self.keep(blocks, &[Group::Rest], &mut items);
-        self.each(&[Group::Rest], Action::Capture, &mut items);
+        self.keep_paired(blocks, &[Group::Vertex, Group::VertexSamplers, Group::Pixel, Group::PixelSamplers], &mut items);
         items
     }
 
-    /// End の呼び出し (呼ぶ順)。
+    /// Begin の呼び出し (呼ぶ順) と、記録の中で組を広げるか。`wider` は全てのパスの書く所までの範囲と、広がる組。
     ///
     /// @test(effect::operation::saving::tests::begin_captures_and_end_applies_in_the_measured_order)
     #[must_use]
-    pub fn end(&self) -> Vec<Item> {
+    pub fn begin(&self, blocks: &BTreeMap<Slot, u32>, wider: (&Coverage, &[Group])) -> (Vec<Item>, bool) {
+        let mut items = self.keep(blocks);
+        self.each(&[Group::Vertex, Group::Pixel, Group::VertexSamplers, Group::PixelSamplers], Action::Capture, &mut items);
+        let nested = self.keep_rest(blocks, wider, &mut items);
+        self.each(&[Group::Rest], Action::Capture, &mut items);
+        (items, nested)
+    }
+
+    /// End の呼び出し (呼ぶ順)。OnLostDevice が返して無くなったブロックは戻さない。
+    ///
+    /// @test(effect::operation::saving::tests::begin_captures_and_end_applies_in_the_measured_order)
+    #[must_use]
+    pub fn end(&self, blocks: &BTreeMap<Slot, u32>) -> Vec<Item> {
         let mut items = Vec::new();
         self.each(&[Group::Rest, Group::PixelSamplers, Group::VertexSamplers, Group::Pixel, Group::Vertex], Action::Apply, &mut items);
+        items.retain(|item| matches!(item, Item::Block(slot, _) if blocks.contains_key(slot)));
         items
     }
 
@@ -150,15 +185,14 @@ impl Saving<'_> {
     ///
     /// @test(effect::operation::saving::tests::a_grown_block_keeps_the_old_values)
     #[must_use]
-    pub fn grow(&self, blocks: &mut BTreeMap<Slot, u32>, grown: &[Group]) -> Vec<Item> {
+    pub fn grow(&self, grown: &[Group]) -> Vec<Item> {
         let mut items = Vec::new();
         for &group in grown {
-            if !saved(self.flags, group) {
+            if !made(self.flags, group) {
                 continue;
             }
-            let Some(old) = blocks.remove(&self.slot(group, Role::Kept)) else { continue };
-            blocks.insert(self.slot(group, Role::Old), old);
             self.record(group, Role::Scratch, &mut items);
+            items.push(Item::Retire(self.slot(group, Role::Kept)));
             self.record(group, Role::Kept, &mut items);
             let at = |role, action| Item::Block(self.slot(group, role), action);
             items.extend([
@@ -174,16 +208,34 @@ impl Saving<'_> {
     }
 }
 
-/// 持っている全てのブロックを返す呼び出し (呼ぶ順)。
+/// 持っている全てのブロックを返す呼び出し。
+pub struct Dropped {
+    /// 状態のブロック。技法ごとに、残りの組、頂点、頂点のサンプラー、画素、画素のサンプラーの順。
+    pub state: Vec<Item>,
+    /// テクニックを確かめる前のブロック。装置を失う時は初めに、効果を忘れる時はテクスチャと宣言の後に返す。
+    pub probe: Vec<Item>,
+}
+
+/// 持っている全てのブロックを返す呼び出し (guest/d3dxfxmanager.golden の順)。
 ///
 /// @test(effect::operation::saving::tests::a_grown_block_keeps_the_old_values)
 #[must_use]
-pub fn dropped(blocks: &BTreeMap<Slot, u32>) -> Vec<Item> {
-    let mut items = Vec::new();
-    for &slot in blocks.keys() {
-        items.push(Item::Block(slot, Action::Release));
+pub fn dropped(blocks: &BTreeMap<Slot, u32>) -> Dropped {
+    const fn rank(group: Group) -> u32 {
+        match group {
+            Group::Rest => 0,
+            Group::Vertex => 1,
+            Group::VertexSamplers => 2,
+            Group::Pixel => 3,
+            Group::PixelSamplers => 4,
+            Group::Probe => 5,
+        }
     }
-    items
+    let mut slots: Vec<Slot> = blocks.keys().copied().collect();
+    slots.sort_by_key(|slot| (slot.technique, rank(slot.group), slot.role));
+    let (probe, state): (Vec<Slot>, Vec<Slot>) = slots.into_iter().partition(|slot| slot.group == Group::Probe);
+    let release = |slots: Vec<Slot>| slots.into_iter().map(|slot| Item::Block(slot, Action::Release)).collect();
+    Dropped { state: release(state), probe: release(probe) }
 }
 
 #[cfg(test)]

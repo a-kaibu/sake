@@ -8,6 +8,7 @@ use sake_winapi::step::Halt;
 
 pub use desc::{GetDesc, GetParameterDesc, GetPassDesc, GetTechniqueDesc};
 
+use super::addressed::Addressed;
 use super::{Begun, EffectCase, Function, LONGEST, Screen, refused};
 use crate::effect::Effect;
 use crate::effect::lookup::{Child, Item, PassAt};
@@ -20,8 +21,9 @@ pub(super) enum Given {
     Text(Vec<u8>),
 }
 
-pub(super) fn given(screen: &mut Screen<'_>, this: ComObject, handle: u32) -> Result<Given, Halt> {
-    let effect = screen.effect(this)?;
+pub(super) fn given(screen: &mut Screen<'_>, at: Addressed) -> Result<Given, Halt> {
+    let handle = at.handle();
+    let effect = screen.effect(at.on())?;
     if handle == 0 {
         return Ok(Given::Null);
     }
@@ -51,12 +53,12 @@ enum Parent {
     Unknown,
 }
 
-fn parameter(screen: &mut Screen<'_>, this: ComObject, handle: u32) -> Result<Parent, Halt> {
-    Ok(match given(screen, this, handle)? {
+fn parameter(screen: &mut Screen<'_>, at: Addressed) -> Result<Parent, Halt> {
+    Ok(match given(screen, at)? {
         Given::Null => Parent::Top,
         Given::Item(Item::Parameter(index)) => Parent::Found(index),
         Given::Item(Item::Technique(_) | Item::Pass(_)) => return Err(refused(EffectCase::UnmeasuredHandle)),
-        Given::Text(text) => match screen.effect(this)?.table.by_name(None, &text) {
+        Given::Text(text) => match screen.effect(at.on())?.table.by_name(None, &text) {
             Some(found) => Parent::Found(found),
             None => Parent::Unknown,
         },
@@ -64,19 +66,19 @@ fn parameter(screen: &mut Screen<'_>, this: ComObject, handle: u32) -> Result<Pa
 }
 
 /// テクニックを指すハンドル (どの名前でもない文字列は `None`)。
-fn technique(screen: &mut Screen<'_>, this: ComObject, handle: u32) -> Result<Option<u32>, Halt> {
-    match given(screen, this, handle)? {
+fn technique(screen: &mut Screen<'_>, at: Addressed) -> Result<Option<u32>, Halt> {
+    match given(screen, at)? {
         Given::Item(Item::Technique(index)) => Ok(Some(index)),
-        Given::Text(text) => Ok(screen.effect(this)?.table.technique_by_name(&text)),
+        Given::Text(text) => Ok(screen.effect(at.on())?.table.technique_by_name(&text)),
         Given::Null | Given::Item(Item::Parameter(_) | Item::Pass(_)) => Err(refused(EffectCase::UnmeasuredHandle)),
     }
 }
 
 /// 注釈を持つもの。
-fn owner(screen: &mut Screen<'_>, this: ComObject, handle: u32) -> Result<Item, Halt> {
-    match given(screen, this, handle)? {
+fn owner(screen: &mut Screen<'_>, at: Addressed) -> Result<Item, Halt> {
+    match given(screen, at)? {
         Given::Item(item) => Ok(item),
-        Given::Text(text) => screen.effect(this)?.table.by_name(None, &text).map(Item::Parameter).ok_or(refused(EffectCase::UnmeasuredHandle)),
+        Given::Text(text) => screen.effect(at.on())?.table.by_name(None, &text).map(Item::Parameter).ok_or(refused(EffectCase::UnmeasuredHandle)),
         Given::Null => Err(refused(EffectCase::UnmeasuredHandle)),
     }
 }
@@ -95,7 +97,9 @@ impl Function for GetParameter {
     type Args = (ComObject, Handle, Index);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(parent), Index(index)): Self::Args) -> Result<Begun, Halt> {
-        let parent = parameter(screen, this, parent)?;
+        let at = screen.addressed(this, parent)?;
+        let this = at.on();
+        let parent = parameter(screen, at)?;
         let effect = screen.effect(this)?;
         let found = match parent {
             Parent::Unknown => None,
@@ -118,7 +122,9 @@ impl Function for GetParameterByName {
     type Args = (ComObject, Handle, Va);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(parent), name): Self::Args) -> Result<Begun, Halt> {
-        let parent = parameter(screen, this, parent)?;
+        let at = screen.addressed(this, parent)?;
+        let this = at.on();
+        let parent = parameter(screen, at)?;
         let name = name_at(screen, name)?;
         let effect = screen.effect(this)?;
         let found = match parent {
@@ -137,7 +143,9 @@ impl Function for GetParameterBySemantic {
     type Args = (ComObject, Handle, Va);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(parent), semantic): Self::Args) -> Result<Begun, Halt> {
-        let parent = parameter(screen, this, parent)?;
+        let at = screen.addressed(this, parent)?;
+        let this = at.on();
+        let parent = parameter(screen, at)?;
         let semantic = name_at(screen, semantic)?;
         let effect = screen.effect(this)?;
         let found = match parent {
@@ -156,7 +164,9 @@ impl Function for GetParameterElement {
     type Args = (ComObject, Handle, Index);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(parent), Index(index)): Self::Args) -> Result<Begun, Halt> {
-        let found = match parameter(screen, this, parent)? {
+        let at = screen.addressed(this, parent)?;
+        let this = at.on();
+        let found = match parameter(screen, at)? {
             Parent::Top => return Err(refused(EffectCase::UnmeasuredArgument)),
             Parent::Unknown => None,
             Parent::Found(parent) => screen.effect(this)?.table.element(Child { of: parent, at: index }),
@@ -200,7 +210,9 @@ impl Function for GetPass {
     type Args = (ComObject, Handle, Index);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(of), Index(index)): Self::Args) -> Result<Begun, Halt> {
-        let of = technique(screen, this, of)?.ok_or(refused(EffectCase::UnmeasuredHandle))?;
+        let at = screen.addressed(this, of)?;
+        let this = at.on();
+        let of = technique(screen, at)?.ok_or(refused(EffectCase::UnmeasuredHandle))?;
         let effect = screen.effect(this)?;
         let passes = effect.table.techniques.get(sake_num::host_len(of)).map(|one| one.passes.len()).ok_or(refused(EffectCase::BrokenEffect))?;
         let found = (sake_num::host_len(index) < passes).then_some(Item::Pass(PassAt { technique: of, pass: index }));
@@ -215,7 +227,9 @@ impl Function for GetPassByName {
     type Args = (ComObject, Handle, Va);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(of), name): Self::Args) -> Result<Begun, Halt> {
-        let of = technique(screen, this, of)?.ok_or(refused(EffectCase::UnmeasuredHandle))?;
+        let at = screen.addressed(this, of)?;
+        let this = at.on();
+        let of = technique(screen, at)?.ok_or(refused(EffectCase::UnmeasuredHandle))?;
         let name = name_at(screen, name)?;
         let effect = screen.effect(this)?;
         let found = effect.table.pass_by_name(of, &name);
@@ -230,7 +244,9 @@ impl Function for GetAnnotation {
     type Args = (ComObject, Handle, Index);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(of), Index(index)): Self::Args) -> Result<Begun, Halt> {
-        let of = owner(screen, this, of)?;
+        let at = screen.addressed(this, of)?;
+        let this = at.on();
+        let of = owner(screen, at)?;
         let effect = screen.effect(this)?;
         handle_of(effect, effect.table.annotation(of, index).map(Item::Parameter))
     }
@@ -243,7 +259,9 @@ impl Function for GetAnnotationByName {
     type Args = (ComObject, Handle, Va);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(of), name): Self::Args) -> Result<Begun, Halt> {
-        let of = owner(screen, this, of)?;
+        let at = screen.addressed(this, of)?;
+        let this = at.on();
+        let of = owner(screen, at)?;
         let name = name_at(screen, name)?;
         let effect = screen.effect(this)?;
         let found = effect.table.annotation_by_name(of, &name);

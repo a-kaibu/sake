@@ -31,7 +31,7 @@ const DESC: u32 = 0x1000;
 const OUT: u32 = 0x2000;
 
 fn objects() -> BTreeMap<u32, Object> {
-    let shape = Shape { version: Version::Seven, flags: 0, bytes: FrameLen::covering(64, 1).unwrap(), wave: Wave::pcm(Pcm { rate: 8000, channels: 1, bits: 8 }), primary: None, memory: Some((0x5000, 64)) };
+    let shape = Shape { version: Version::Seven, flags: 0, bytes: FrameLen::covering(64, 1).unwrap(), wave: Wave::pcm(Pcm { rate: 8000, channels: 1, bits: 8 }), primary: None, memory: Some((0x5000, 64)), fallback: super::desc::Fallback::Silent };
     let mut objects = BTreeMap::new();
     objects.insert(DEVICE, fresh_device(Version::Seven, Stage::Ready));
     let mut buffer = new_buffer(shape);
@@ -98,17 +98,15 @@ proptest! {
     /// x64 の DSBUFFERDESC は 0x18 と 0x28 の二つの大きさだけを受け、32 ビットは [`desc_shape`] と同じ。
     #[test]
     fn a_wide_description_has_the_two_sizes(size in 0_u32..0x40) {
-        for version in [Version::Seven, Version::Eight] {
-            prop_assert_eq!(desc_shape_at(version, Word::Narrow, size), desc_shape(version, size));
-            let expected = match size {
-                0x18 => Desc::Taken(DescShape::Short),
-                0x28 => Desc::Taken(DescShape::WithAlgorithm),
-                _ => Desc::Unmeasured,
-            };
-            prop_assert_eq!(desc_shape_at(version, Word::Wide, size), expected);
-            // guid3DAlgorithm は lpwfxFormat の直後にある。
-            prop_assert_eq!(algorithm_place(Word::Narrow), 16 + 4);
-            prop_assert_eq!(algorithm_place(Word::Wide), 16 + 8);
-        }
+        prop_assert_eq!(desc_shape_at(Word::Narrow, size), desc_shape(size));
+        let expected = match size {
+            0x18 => Desc::Taken(DescShape::Short),
+            0x28 => Desc::Taken(DescShape::WithAlgorithm),
+            _ => Desc::Unmeasured,
+        };
+        prop_assert_eq!(desc_shape_at(Word::Wide, size), expected);
+        // guid3DAlgorithm は lpwfxFormat の直後にある。
+        prop_assert_eq!(algorithm_place(Word::Narrow), 16 + 4);
+        prop_assert_eq!(algorithm_place(Word::Wide), 16 + 8);
     }
 }

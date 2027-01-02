@@ -1,3 +1,4 @@
+use crate::class::Class;
 use proptest::prelude::*;
 
 use super::*;
@@ -23,7 +24,7 @@ proptest! {
                 prop_assert_eq!(node.values.forget(&units(&name)), at.is_some());
                 at.map(|at| model.remove(at));
             }
-            let held: Vec<(Vec<u16>, Data)> = node.values.iter().map(|value| (value.name.clone(), value.data.clone())).collect();
+            let held: Vec<(Vec<u16>, Data)> = node.values.each().map(|value| (value.name.clone(), value.data.clone())).collect();
             let expected: Vec<(Vec<u16>, Data)> = model.iter().map(|(name, byte)| (units(name), Data::Bytes(REG_DWORD, vec![*byte]))).collect();
             prop_assert_eq!(held, expected);
         }
@@ -37,7 +38,7 @@ proptest! {
         let mut made = vec![base];
         for (name, volatile) in steps {
             let lasting = if volatile { Lasting::Volatile } else { Lasting::Kept };
-            if let Path::Reached(at, _) = create_path(&mut registry, base, &units(&name), (0, lasting)).unwrap() {
+            if let Path::Reached(at, _) = create_path(&mut registry, base, &units(&name), (0, lasting, &Class::default())).unwrap() {
                 made.push(at);
             }
         }

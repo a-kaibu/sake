@@ -17,7 +17,7 @@ use crate::signals::{AltStack, Caught, Cause, Record as _};
 use super::State;
 
 /// `x` の番号 `number` のレジスタ。
-fn x(number: u8) -> Option<Gpr> {
+pub(super) fn x(number: u8) -> Option<Gpr> {
     Index::new(number).map(Gpr::X)
 }
 

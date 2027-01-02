@@ -12,7 +12,7 @@ proptest! {
                 let had = flags.checked_shr(bit).is_some_and(|rest| rest % 2 == 1);
                 match bit {
                     2 => had && flags % 2 == 0,
-                    3 => true,
+                    3 => had || flags % 2 == 1 || flags.checked_shr(18).is_some_and(|rest| rest % 2 == 0),
                     _ => had,
                 }
             })

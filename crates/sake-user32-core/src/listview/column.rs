@@ -25,6 +25,15 @@ pub struct Asked {
     pub subitem: u32,
 }
 
+/// 番号 `at` に足した列が覚える iSubItem。
+///
+/// # 契約
+/// - 後: LVCF_SUBITEM があれば欄の値、無ければ 0 @test(the_subitem_flag_changes_nothing_at_its_own_position)
+#[must_use]
+pub const fn kept_subitem(asked: Asked) -> u32 {
+    if asked.mask & SUBITEM != 0 { asked.subitem } else { 0 }
+}
+
 /// 番号 `at` に足す列の書式。測っていない旗の組と、足す位置と違う副項目は `None`。
 #[must_use]
 pub const fn inserted_format(asked: Asked, at: u32) -> Option<u32> {
@@ -181,7 +190,7 @@ pub const fn without_options(rest: u32) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{Asked, BASIC, Content, FORMAT, Fitting, SUBITEM, WidthAsk, auto_width, header_width, inserted_format, rest_width, width_asked, without_options};
+    use super::{Asked, BASIC, Content, FORMAT, Fitting, SUBITEM, WidthAsk, auto_width, header_width, inserted_format, kept_subitem, rest_width, width_asked, without_options};
     use super::{Sizing, Widening, last_rest, widening};
     use crate::cases::User32Case;
     use proptest::prelude::*;
@@ -195,6 +204,8 @@ mod tests {
             prop_assert_eq!(inserted_format(Asked { mask: mask | SUBITEM, format, subitem: at }, at), plain);
             let other = inserted_format(Asked { mask: mask | SUBITEM, format, subitem }, at);
             prop_assert_eq!(other, plain.filter(|_| subitem == at));
+            prop_assert_eq!(kept_subitem(Asked { mask, format, subitem }), 0);
+            prop_assert_eq!(kept_subitem(Asked { mask: mask | SUBITEM, format, subitem }), subitem);
         }
 
         #[test]

@@ -4,7 +4,6 @@ sake_core::cases! {
     /// dsound の、扱わない使い方。
     DsoundCase {
         BufferDescSize = "0x14 でも 0x24 でもない DSBUFFERDESC の大きさ",
-        CapsTooSmall = "DSCAPS より小さい大きさ",
         DuplicateNonBuffer = "バッファでないオブジェクトの複写",
         DeferredPlayFlags = "DSBCAPS_LOCDEFER のバッファの Play の DSBPLAY_LOCHARDWARE と定義のない旗の組",
         LockPrimaryBuffer = "協調レベル 4 (DSSCL_WRITEPRIMARY) の装置の一次バッファの Lock",
@@ -16,13 +15,9 @@ sake_core::cases! {
         NotifyTargetNotBuffer = "バッファでない通知対象",
         NullCertificationOut = "VerifyCertification の出力先 NULL",
         PrimaryAtWriteLevel = "協調レベル 4 (DSSCL_WRITEPRIMARY) の装置の一次バッファの SetFormat",
-        PrimaryBuffer8Query = "IDirectSound8 の一次バッファへの IDirectSoundBuffer8 の照会",
-        PrimaryBufferFlags = "DSBCAPS_CTRLVOLUME・DSBCAPS_STICKYFOCUS・DSBCAPS_GLOBALFOCUS のどれか一つの他を足した一次バッファの旗",
         PrimaryOutlivesDevice = "手放した装置の一次バッファの SetFormat と Lock",
         SoundBufferTooLarge = "大きすぎる音のバッファ",
         TooManyNotifications = "大きすぎる通知の列",
-        UnmeasuredAlgorithm = "Windows で測っていない 3D の算法の GUID",
-        UnmeasuredFacadeQuery = "IUnknown の facade への IDirectSound8・IDirectSoundBuffer8 の照会",
         UnmeasuredFormat = "Windows で測っていない組の音の形式",
         UnmeasuredUnlock = "Unlock の一つめが NULL か錠の先頭でなく、二つめがある組",
         UnplayablePcm = "出力できない PCM 形式",

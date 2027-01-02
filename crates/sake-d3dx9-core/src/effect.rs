@@ -5,6 +5,7 @@
 pub mod apply;
 pub mod expression;
 pub mod image;
+pub mod inherit;
 pub mod lookup;
 pub mod operation;
 pub mod parse;
@@ -191,6 +192,12 @@ pub struct Effect {
     pub probe: Option<u32>,
     /// パスに合わせて作った頂点の宣言。
     pub declared: Option<u32>,
+    /// パラメーターブロック (作った順)。
+    pub parameter_blocks: Vec<operation::block::Block>,
+    /// 複製を作れるか。
+    pub cloning: operation::clone::Cloning,
+    /// 状態マネージャー (0 は無い)。
+    pub manager: u32,
     /// 呼ぶもの (次に呼ぶ順の逆)。
     pub script: Vec<operation::script::Item>,
 }
@@ -202,6 +209,10 @@ pub struct Effects {
     pub each: BTreeMap<u32, Effect>,
     /// 最後に作ったもの。
     pub newest: u32,
+    /// 作ったパラメーターブロックの数 (ハンドルを使い回さない)。
+    pub blocks_made: u32,
+    /// 別の効果の引数を書いている間の借り (一つの呼び出しの中だけ)。
+    pub borrowed: Vec<operation::Borrowed>,
 }
 
 impl Effects {

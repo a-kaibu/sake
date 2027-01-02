@@ -2,6 +2,7 @@
 
 pub mod atoms;
 pub mod relocating;
+pub mod releasing;
 pub mod search_paths;
 pub mod searching;
 mod securing;
@@ -43,10 +44,12 @@ pub mod child;
 pub use sake_kernel32_core::thread::class;
 pub mod clock;
 pub mod close;
+pub mod duplicating;
 pub mod dynamic;
+pub mod creating;
+pub mod endings;
 pub mod env_copies;
 pub mod environ;
-pub mod exception;
 pub mod file;
 pub mod find;
 pub mod handle_facts;
@@ -56,7 +59,6 @@ pub mod look;
 pub mod heap;
 pub mod library;
 pub mod notice;
-pub mod lstr;
 pub mod manifest;
 pub mod mapping;
 pub mod relocate;
@@ -97,6 +99,7 @@ pub mod notify;
 pub use sake_kernel32_core::codepage;
 pub mod seh;
 
+use sake_kernel32_core::exception::vectored::Vectored;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -145,9 +148,9 @@ pub struct Kernel32 {
     /// プロセスの一覧の写し (CreateToolhelp32Snapshot)。
     pub snapshots: sake_kernel32_core::process::toolhelp::Snapshots,
     /// 互換層が関数の表で作る DLL の、読み込みの状態。
-    pub table_modules: dynamic::TableModules,
+    pub ledger: sake_kernel32_core::ledger::Ledger,
     /// 途中の、実行中のゲストの DLL の読み込みと解放。
-    pub loader: dynamic::Loader,
+    pub loader: dynamic::lock::Lock,
     /// `TlsAlloc` の番号。
     pub slots: sake_kernel32_core::thread::tls::Slots,
     /// `FlsAlloc` の番号とスレッドごとの値。
@@ -177,7 +180,7 @@ pub struct Kernel32 {
     /// `SetUnhandledExceptionFilter` で置いた関数 (0 は無し)。
     pub top_filter: u32,
     /// ベクタ化された例外のハンドラと続ける時のハンドラ。
-    pub vectored: seh::vectored::Vectored,
+    pub vectored: Vectored,
     /// プロセスのヒープと `HeapCreate` で作ったヒープ。
     pub heaps: sake_kernel32_core::memory::heaps::Heaps,
     /// ヒープごとの錠 (HeapLock)。
@@ -231,8 +234,8 @@ impl Default for Kernel32 {
             overlaps: BTreeMap::new(),
             mappings: mapping::Mappings::default(),
             snapshots: sake_kernel32_core::process::toolhelp::Snapshots::default(),
-            table_modules: dynamic::resident_modules(),
-            loader: dynamic::Loader::default(),
+            ledger: sake_kernel32_core::ledger::Ledger::default(),
+            loader: dynamic::lock::Lock::default(),
             slots: sake_kernel32_core::thread::tls::Slots::default(),
             fls: fls::Fls::default(),
             fibers: fiber::Fibers::default(),
@@ -247,7 +250,7 @@ impl Default for Kernel32 {
             console: sake_kernel32_core::console::Console::default(),
             consoles: sake_kernel32_core::console::Consoles::default(),
             top_filter: 0,
-            vectored: seh::vectored::Vectored::new(),
+            vectored: Vectored::new(),
             heaps: sake_kernel32_core::memory::heaps::Heaps::default(),
             heap_locks: sake_ordered::BTreeMap::new(),
             globals: sake_kernel32_core::memory::globals::Globals::default(),
@@ -260,10 +263,8 @@ impl Default for Kernel32 {
     }
 }
 
-/// この DLL の関数の表。win/kernel32/ の下の `static APIS` を全て並べる。
-pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
-    &seh::unwind::APIS,
-];
+/// この DLL の関数の表。全て `sake-kernel32` にある。
+pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[];
 
 impl crate::win::ctx::SetsLastError for Kernel32 {}
 

@@ -1,6 +1,6 @@
 //! PTRACE_GETREGSET・PTRACE_SETREGSET・PTRACE_GET_SYSCALL_INFO。
 
-use sake_linux_core::ptrace::{register_set, described, Called, Place, Range, Regset, Stop};
+use sake_linux_core::ptrace::{register_set, described, Called, Layout, Place, Range, Regset, Stop};
 use sake_mem::guest::len64;
 
 use crate::end::Case;
@@ -72,9 +72,13 @@ impl<M: Machine> Processes<M> {
             Ok(vector) => vector,
             Err(refused) => return Ok(Err(refused)),
         };
-        let mut registers = self.image(asking.thread, vector.set)?;
-        // (x87 と SSE の組は、全体を替える)
-        if vector.set != Regset::General && vector.length < registers.len() {
+        // (ハードウェアの組は、渡された長さの分だけを順に置く)
+        let mut registers = match vector.set {
+            Regset::Breakpoints | Regset::Watchpoints => vec![0; vector.length],
+            Regset::General | Regset::Float | Regset::Extended | Regset::ThreadLocal | Regset::CallNumber | Regset::Unmeasured => self.image(asking.thread, vector.set)?,
+        };
+        // (x86 の x87 と SSE の組は、全体を替える。Arm64 の組は先頭だけを替えられる)
+        if self.cpu_of(asking.thread)?.layout() != Layout::Arm64 && vector.set != Regset::General && vector.length < registers.len() {
             return Ok(Err(Errno::Invalid.into()));
         }
         let Some(part) = registers.get_mut(..vector.length) else { return Err(crate::end::state("レジスタの組の長さ")) };
@@ -90,24 +94,19 @@ impl<M: Machine> Processes<M> {
     /// 組 `set` のいまの像。
     fn image(&mut self, thread: u32, set: Regset) -> Result<Vec<u8>, crate::end::End> {
         let debuggee = self.cpu_of(thread)?;
-        match set {
-            Regset::General => Ok(debuggee.registers()),
-            Regset::Float => Ok(debuggee.floats()),
-            Regset::Extended => Ok(debuggee.extended()),
-            Regset::Unmeasured => Err(crate::end::state("読まない組")),
+        if set == Regset::General {
+            return Ok(debuggee.registers());
         }
+        debuggee.image(set).ok_or(crate::end::state("この CPU に無い組を読む"))
     }
 
-    /// 組 `set` を像 `bytes` にする。置けないセレクタは EIO、MXCSR の予約のビットは EINVAL。
+    /// 組 `set` を像 `bytes` にする。置けない値はその失敗。
     fn place_image(&mut self, thread: u32, set: Regset, bytes: &[u8]) -> Result<Result<(), Errno>, crate::end::End> {
         let debuggee = self.cpu_of(thread)?;
-        let (placed, refusal) = match set {
-            Regset::General => (debuggee.set_registers(bytes), Errno::Io),
-            Regset::Float => (debuggee.set_floats(bytes), Errno::Io),
-            Regset::Extended => (debuggee.set_extended(bytes), Errno::Invalid),
-            Regset::Unmeasured => return Err(crate::end::state("書かない組")),
-        };
-        Ok(if placed { Ok(()) } else { Err(refusal) })
+        if set == Regset::General {
+            return Ok(debuggee.set_registers(bytes));
+        }
+        debuggee.set_image(set, bytes).ok_or(crate::end::state("この CPU に無い組を書く"))
     }
 
     /// PTRACE_GETFPREGS と PTRACE_GETFPXREGS。
@@ -135,7 +134,11 @@ impl<M: Machine> Processes<M> {
         let called = match asking.stop {
             Stop::Entry if marked => Called::Entry { number: debuggee.number(), arguments: debuggee.arguments() },
             Stop::Exit if marked => Called::Exit { value: debuggee.result() },
-            Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) | Stop::Happened(..) => Called::None,
+            // (seccomp の知らせは、印を頼んでいなくても様子を答える)
+            Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) | Stop::Happened(..) => match asking.stop.filtered() {
+                Some(data) => Called::Seccomp { number: debuggee.number(), arguments: debuggee.arguments(), data },
+                None => Called::None,
+            },
         };
         let bytes = described(Place { architecture: debuggee.layout().architecture(), instruction: debuggee.pointer(), stack: debuggee.stack() }, called);
         let room = match usize::try_from(asking.address) {

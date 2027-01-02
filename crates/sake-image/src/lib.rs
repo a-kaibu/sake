@@ -15,6 +15,8 @@ mod linear;
 mod palette;
 mod place;
 mod scale;
+pub mod bmp_write;
+pub mod png_write;
 pub mod xmp;
 
 pub use self::convert::{Conversion, Refused};

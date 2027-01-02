@@ -66,7 +66,8 @@ proptest! {
     }
 }
 
-/// 鍵を作る操作は既定の RSA_FULL の提供者でだけ受け、他の提供者とそのハッシュでは止まる。署名の確かめは種類の違う提供者の鍵とハッシュを混ぜない。
+/// 共通の鍵は RSA_FULL か RSA_AES の提供者が自分の種類のハッシュから作り、RSA の鍵の組は RSA_FULL の提供者だけが作る。署名の確かめは
+/// 種類の違う提供者の鍵とハッシュを混ぜない。
 #[test]
 fn key_operations_stop_outside_the_measured_provider() {
     let mut machine = Machine::new();
@@ -74,8 +75,8 @@ fn key_operations_stop_outside_the_measured_provider() {
     assert_eq!(crypt_acquire_context_a(machine.crypto(), (out(), NULL, NULL, ProviderType(24), Flags(0xF000_0000))), CLEARED);
     let aes = machine.handle();
     let weak = machine.hash(aes, crate::crypt::testing::MD5, b"");
-    let derived = |machine: &mut Machine, provider| crate::crypt::cipher::crypt_derive_key(machine.crypto(), (provider, AlgorithmId(0x6801), weak, PLAIN, out()));
-    assert!(stopped(&derived(&mut machine, aes)));
+    let derived = |machine: &mut Machine, provider| crate::crypt::derive::crypt_derive_key(machine.crypto(), (provider, AlgorithmId(0x6801), weak, PLAIN, out()));
+    assert_eq!(derived(&mut machine, aes), DONE);
     assert!(stopped(&derived(&mut machine, strong)));
     assert!(stopped(&crate::crypt::pairs::crypt_gen_key(machine.crypto(), (aes, AlgorithmId(1), PLAIN, out()))));
     assert!(crate::crypt::pairs::crypt_gen_key(machine.crypto(), (strong, AlgorithmId(1), PLAIN, out())).is_ok_and(|answer| answer.value == 1));
@@ -85,14 +86,13 @@ fn key_operations_stop_outside_the_measured_provider() {
 }
 
 #[test]
-fn a_provider_closes_once_and_last() {
+fn a_provider_closes_with_what_it_made() {
     let mut machine = Machine::new();
     let provider = machine.provider();
     let hash = machine.hash(provider, crate::crypt::testing::MD5, b"");
-    assert!(stopped(&crypt_release_context(machine.crypto(), (provider, PLAIN))));
-    assert_eq!(crate::crypt::hashes::crypt_destroy_hash(machine.crypto(), (hash,)), DONE);
     assert!(stopped(&crypt_release_context(machine.crypto(), (provider, Flags(2)))));
     assert_eq!(crypt_release_context(machine.crypto(), (provider, Flags(1))), told(WinError::BAD_FLAGS));
-    assert!(stopped(&crypt_release_context(machine.crypto(), (provider, PLAIN))));
+    assert_eq!(crate::crypt::hashes::crypt_destroy_hash(machine.crypto(), (hash,)), told(WinError::INVALID_PARAMETER));
+    assert_eq!(crypt_release_context(machine.crypto(), (provider, PLAIN)), told(WinError::INVALID_PARAMETER));
     assert_eq!(crypt_release_context(machine.crypto(), (NONE, PLAIN)), told(WinError::INVALID_PARAMETER));
 }

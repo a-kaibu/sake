@@ -48,14 +48,16 @@ const NEW_UTS: u64 = 0x0400_0000;
 const NEW_IPC: u64 = 0x0800_0000;
 /// 子を cgroup に入れる旗 (CLONE_INTO_CGROUP)。
 const INTO_CGROUP: u64 = 0x2_0000_0000;
+/// 後で作る子を新しい時刻の名前空間に入れる旗 (CLONE_NEWTIME)。`clone` では終了のシグナルの欄と重なるので、`clone3` だけが受ける。
+const NEW_TIME: u64 = 0x80;
 /// `clone3` の知っている旗。
 const KNOWN: u64 = 0xFFFF_FFFF | CLEAR_HANDLERS | INTO_CGROUP;
 /// 作るプロセスで扱える旗。
-const HANDLED: u64 = SAME_MEMORY | PARENT_WAITS | PARENT_SETTID | CHILD_CLEARTID | CHILD_SETTID | CLEAR_HANDLERS | TRACED | UNTRACED | NEW_USER | NEW_UTS | NEW_IPC;
+const HANDLED: u64 = SAME_MEMORY | PARENT_WAITS | PARENT_SETTID | CHILD_CLEARTID | CHILD_SETTID | CLEAR_HANDLERS | TRACED | UNTRACED | NEW_USER | NEW_UTS | NEW_IPC | NEW_TIME;
 /// スレッドが分け合うもの。一つでも欠けるスレッドは扱わない使い方。
 const THREAD_SHARES: u64 = SAME_MEMORY | SAME_PLACE | SAME_FILES | SAME_HANDLERS | THREAD | SAME_UNDO;
 /// スレッドで扱える旗。`DETACHED` は `clone` では無視される。
-const THREAD_HANDLED: u64 = THREAD_SHARES | SET_TLS | PARENT_SETTID | CHILD_CLEARTID | CHILD_SETTID | DETACHED | TRACED | UNTRACED;
+const THREAD_HANDLED: u64 = THREAD_SHARES | SET_TLS | PARENT_SETTID | CHILD_CLEARTID | CHILD_SETTID | DETACHED | TRACED | UNTRACED | NEW_UTS | NEW_TIME;
 
 /// `struct clone_args` の、最初の版のバイト数。
 const FIRST_VERSION: u64 = 64;
@@ -100,6 +102,8 @@ pub struct Entering {
     pub uts: bool,
     /// IPC の名前空間。
     pub ipc: bool,
+    /// 時刻の名前空間。
+    pub time: bool,
 }
 
 /// 旗の頼む作り方。
@@ -164,7 +168,7 @@ const fn shape(flags: u64, exit_signal: u64) -> Result<Cloning, Refused> {
         tells_child: flags & CHILD_SETTID != 0,
         clears: flags & CHILD_CLEARTID != 0,
         sets_tls: flags & SET_TLS != 0,
-        entering: Entering { user: flags & NEW_USER != 0, uts: flags & NEW_UTS != 0, ipc: flags & NEW_IPC != 0 },
+        entering: Entering { user: flags & NEW_USER != 0, uts: flags & NEW_UTS != 0, ipc: flags & NEW_IPC != 0, time: flags & NEW_TIME != 0 },
         asks_trace: flags & TRACED != 0,
         untraced: flags & UNTRACED != 0,
     })
@@ -244,7 +248,7 @@ pub fn arguments(text: &[u8], privileged: bool) -> Result<Arguments, Refused> {
     }
     let both_handlers = flags & CLEAR_HANDLERS != 0 && flags & SAME_HANDLERS != 0;
     let signalled_sibling = flags & (THREAD | SAME_PARENT) != 0 && exit_signal != 0;
-    if flags & !KNOWN != 0 || flags & (DETACHED | EXIT_SIGNAL) != 0 || both_handlers || signalled_sibling || (stack == 0) != (stack_size == 0) {
+    if flags & !KNOWN != 0 || flags & (DETACHED | (EXIT_SIGNAL & !NEW_TIME)) != 0 || both_handlers || signalled_sibling || (stack == 0) != (stack_size == 0) {
         return Err(invalid);
     }
     let cloning = shape(flags, exit_signal)?;

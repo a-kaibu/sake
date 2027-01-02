@@ -88,7 +88,7 @@ fn plain() -> BoxedStrategy<Step> {
         (writes(), writes(), reads()).prop_map(|(sine, cosine, from)| Step::SinCos(sine, cosine, from)),
         (2usize..=PARTS, writes(), reads(), reads()).prop_map(|(width, to, a, b)| Step::Dot(width, to, a, b)),
         (writes(), reads(), 0usize..3, parts(), 0usize..3, proptest::option::of(reads())).prop_map(|(to, at, view, parts, sampler, level)| {
-            Step::Sample(Sample { to, at, view, parts, sampler, lod: level.map_or(Lod::Slopes, Lod::Given), reference: None, moved: [0; 3] })
+            Step::Sample(Sample { form: crate::shading::program::Form::Plane, to, at, view, parts, sampler, lod: level.map_or(Lod::Slopes, Lod::Given), reference: None, moved: [0; 3] })
         }),
         (any::<bool>(), reads()).prop_map(|(wanted, test)| Step::Discard(wanted, test)),
     ]

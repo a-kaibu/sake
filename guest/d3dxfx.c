@@ -97,7 +97,19 @@ static void fx_shader(DWORD slot, const DWORD *code, void **out) {
     made_count++;
     line("made shader", made_count);
 #endif
+#ifdef D3DXFXCLONE
+    /* 複製は後で読み戻すので、装置と同じく中身を写して持つ (渡された番地の中身は呼び出しの間だけのもの)。 */
+    {
+        static DWORD codes[32][1024];
+        DWORD *held = codes[made_count % 32], i, words_of = code_bytes(code) / 4;
+        for (i = 0; i < words_of && i < 1024; i++) {
+            held[i] = code[i];
+        }
+        shader->code = held;
+    }
+#else
     shader->code = code;
+#endif
     line("code bytes", code_bytes(code));
     *out = shader;
 }

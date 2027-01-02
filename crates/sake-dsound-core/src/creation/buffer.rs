@@ -10,7 +10,8 @@ use sake_winapi::guest::Va;
 use sake_winapi::portable::{DsBufferDescAt, WordOut};
 use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
 
-use super::desc::{Algorithm, Desc, DescShape, PRIMARYBUFFER, PrimaryFlags, Verdict, algorithm_of, buffer8, algorithm_place, desc_shape_at, primary_flags, verdict};
+use super::desc::{Algorithm, Desc, DescShape, PRIMARYBUFFER, Fallback, Verdict, algorithm_of, buffer8, algorithm_place, desc_shape_at, verdict};
+use super::flags::{Asked, Refusal, Sized, effect_refusal, flag_refusal};
 use super::{Shape, new_buffer, place};
 use crate::buffer::formats::{Primary, described, read_wave};
 use crate::cases::DsoundCase;
@@ -30,9 +31,6 @@ const PRIMARY_CHANNELS: u16 = 2;
 const PRIMARY_BITS: u16 = 8;
 /// 一次バッファの GetCaps の大きさ — 実機は形式に依らず 0x8000 (guest/dsound8.golden の primary-caps)。
 const PRIMARY_BYTES: u32 = 0x8000;
-/// DSBCAPS_CTRL3D。
-const CTRL3D: u32 = 0x10;
-
 /// 扱わない使い方の失敗。
 fn refused(case: DsoundCase) -> Halt {
     Halt::Refused(case.into())
@@ -55,6 +53,8 @@ pub struct Plan {
     pub wave: Wave,
     /// 一次バッファか。
     pub primary: bool,
+    /// 頼まれた算法を使えないことの知らせ方。
+    pub fallback: Fallback,
     /// データの番地 (一次バッファは持たない)。
     pub memory: Option<u32>,
     /// 番地を書く先。
@@ -114,11 +114,22 @@ pub struct Request {
     pub out: WordOut,
 }
 
+/// 旗を断る答えを返し、決まりに従って出力先に NULL を書く。
+fn told(view: &mut Devices<'_>, out: WordOut, refusal: Refusal) -> Result<Result<Plan, u32>, Halt> {
+    match refusal {
+        Refusal::Untouched(answer) => Ok(Err(answer)),
+        Refusal::Cleared(answer) => {
+            give(view, out, 0)?;
+            Ok(Err(answer))
+        }
+    }
+}
+
 /// 記述を読んで作るバッファを決める。答えが決まるものは `Err`。
 ///
 /// # Errors
 ///
-/// 読めない記述、測っていない大きさ・旗・算法・形式、大きすぎるバッファなら拒む。
+/// 読めない記述、測っていない大きさ・形式、大きすぎるバッファなら拒む。
 ///
 /// # 契約
 /// - 後: 実機の行列通りに、作るものか断りの答え @test(prop_descriptions_are_planned_or_refused) @test(sake::guests dsdesc::the_default_host_matches_windows) @test(sake::guests dsdesc7::the_default_host_matches_windows) @test(sake::guests dsformat::the_default_host_matches_windows)
@@ -126,34 +137,29 @@ pub fn plan(view: &mut Devices<'_>, Request { this, device, desc, out }: Request
     let version = version_of(view, device)?;
     let (width, desc) = (desc.width(), desc.at());
     let size = u32::from_le_bytes(refuse_fault(view.guest.read(desc), DsoundCase::UnreadableArgs)?);
-    let shape = match desc_shape_at(version, width, size) {
+    let shape = match desc_shape_at(width, size) {
         Desc::Taken(shape) => shape,
         Desc::Refused => return Ok(Err(E_INVALIDARG)),
         Desc::Unmeasured => return Err(refused(DsoundCase::BufferDescSize)),
     };
+    let [_size, flags, bytes, _reserved, wfx] = refuse_fault(view.guest.words::<5>(desc), DsoundCase::UnreadableArgs)?;
+    if let Some(refusal) = flag_refusal(Asked { version, shape, flags }) {
+        return told(view, out, refusal);
+    }
     let algorithm = match shape {
         DescShape::Short => Algorithm::Default,
         DescShape::WithAlgorithm => algorithm_of(&refuse_fault(view.guest.read(desc.wrapping_add(algorithm_place(width))), DsoundCase::UnreadableArgs)?),
     };
-    let [_size, flags, bytes, _reserved, wfx] = refuse_fault(view.guest.words::<5>(desc), DsoundCase::UnreadableArgs)?;
-    match verdict(version, flags & CTRL3D != 0, algorithm) {
-        Verdict::Accept => {}
-        Verdict::Unmeasured => return Err(refused(DsoundCase::UnmeasuredAlgorithm)),
+    let fallback = match verdict(flags, algorithm) {
+        Verdict::Accept(fallback) => fallback,
         Verdict::Invalid => {
             give(view, out, 0)?;
             return Ok(Err(E_INVALIDARG));
         }
-    }
+    };
     let primary = flags & PRIMARYBUFFER != 0;
     if !described(Primary(primary), bytes, Va::new(wfx)) {
         return Ok(Err(E_INVALIDARG));
-    }
-    if primary {
-        match primary_flags(shape, flags) {
-            PrimaryFlags::Made => {}
-            PrimaryFlags::Refused => return Ok(Err(E_INVALIDARG)),
-            PrimaryFlags::Unmeasured => return Err(refused(DsoundCase::PrimaryBufferFlags)),
-        }
     }
     let wave = if primary {
         Wave::pcm(Pcm { rate: PRIMARY_RATE, channels: PRIMARY_CHANNELS, bits: PRIMARY_BITS })
@@ -163,8 +169,11 @@ pub fn plan(view: &mut Devices<'_>, Request { this, device, desc, out }: Request
             Err(answer) => return Ok(Err(answer)),
         }
     };
+    if !primary && let Some(refusal) = effect_refusal(Sized { flags, bytes, rate: wave.rate, align: wave.align }) {
+        return told(view, out, refusal);
+    }
     let bytes = FrameLen::covering(if primary { PRIMARY_BYTES } else { bytes }, wave.align).ok_or(refused(DsoundCase::SoundBufferTooLarge))?;
-    Ok(Ok(Plan { device, this, version, flags, bytes, wave, primary, memory: None, out }))
+    Ok(Ok(Plan { device, this, version, flags, bytes, wave, primary, fallback, memory: None, out }))
 }
 
 /// 装置 `device` が生きている間の一次バッファ。
@@ -180,7 +189,7 @@ pub(super) const fn face_of(version: Version, primary: bool) -> Face {
 /// 作るものからバッファを組み立てる。装置に残した一次バッファの状態があれば、引き継ぐ。
 fn build(view: &mut Devices<'_>, plan: &Plan) -> Buffer {
     let memory = plan.memory.map(|base| (base, plan.bytes.get()));
-    let shape = Shape { version: plan.version, flags: plan.flags, bytes: plan.bytes, wave: plan.wave.clone(), primary: plan.primary.then_some(plan.device), memory };
+    let shape = Shape { version: plan.version, flags: plan.flags, bytes: plan.bytes, wave: plan.wave.clone(), primary: plan.primary.then_some(plan.device), memory, fallback: plan.fallback };
     let buffer = new_buffer(shape);
     if plan.primary
         && let Some(Object { kind: Kind::Device(owner), .. }) = view.objects.get_mut(&plan.this)
@@ -250,7 +259,7 @@ impl Operation for CreateSoundBuffer {
                 let buffer = build(&mut view, &plan);
                 place(view.objects, address, buffer);
                 give(&mut view, plan.out, address)?;
-                Ok(Step::Done(Answer::new(DS_OK)))
+                Ok(Step::Done(Answer::new(plan.fallback.created())))
             }
         }
     }

@@ -107,6 +107,29 @@ impl Registered {
 }
 
 impl Operation {
+    /// 一度行っても終わらず、答えを置いて続ける要求か (`IORING_ACCEPT_MULTISHOT` と `IORING_RECV_MULTISHOT`)。
+    #[must_use]
+    pub const fn repeating(&self) -> bool {
+        match self {
+            Operation::Accept { repeating, .. } => *repeating,
+            Operation::Message { manner, .. } => manner.repeating,
+            Operation::Transfer { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Connect { .. } | Operation::Shutdown { .. } => false,
+        }
+    }
+
+    /// 繰り返す要求が、答え `result` の後も続けるか。受け付けは成功の間、受け取りは受け取れた間。
+    ///
+    /// # 契約
+    /// - 後: 繰り返す要求だけが続ける @test(sake-linux-core uring::tests::providing::repeating_requests_go_on_while_they_move)
+    #[must_use]
+    pub const fn goes_on(&self, result: i32) -> bool {
+        match self {
+            Operation::Accept { repeating, .. } => *repeating && result >= 0,
+            Operation::Message { manner, .. } => manner.repeating && result > 0,
+            Operation::Transfer { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Connect { .. } | Operation::Shutdown { .. } => false,
+        }
+    }
+
     /// 指す記述子。記述子の指すものに対して行わない操作は `None`。
     ///
     /// # 契約
@@ -115,7 +138,7 @@ impl Operation {
     pub const fn descriptor(&self) -> Option<i32> {
         match self {
             Operation::Transfer { descriptor, .. } | Operation::Sync { descriptor, .. } | Operation::Poll { descriptor, .. } | Operation::Message { descriptor, .. } | Operation::Accept { descriptor, .. } | Operation::Connect { descriptor, .. } | Operation::Shutdown { descriptor, .. } => Some(*descriptor),
-            Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) => None,
+            Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => None,
         }
     }
 
@@ -129,12 +152,12 @@ impl Operation {
         match self {
             Operation::Transfer { direction, descriptor: _, offset, buffer, flags } => Operation::Transfer { direction, descriptor: fd, offset, buffer, flags },
             Operation::Sync { descriptor: _, ranged } => Operation::Sync { descriptor: fd, ranged },
-            Operation::Poll { descriptor: _, events } => Operation::Poll { descriptor: fd, events },
-            Operation::Message { sending, descriptor: _, address, length, flags, manner } => Operation::Message { sending, descriptor: fd, address, length, flags, manner },
-            Operation::Accept { descriptor: _, at, size, flags } => Operation::Accept { descriptor: fd, at, size, flags },
+            Operation::Poll { descriptor: _, events, repeating } => Operation::Poll { descriptor: fd, events, repeating },
+            Operation::Message { sending, descriptor: _, address, length, flags, manner, choice } => Operation::Message { sending, descriptor: fd, address, length, flags, manner, choice },
+            Operation::Accept { descriptor: _, at, size, flags, repeating } => Operation::Accept { descriptor: fd, at, size, flags, repeating },
             Operation::Connect { descriptor: _, at, length } => Operation::Connect { descriptor: fd, at, length },
             Operation::Shutdown { descriptor: _, how } => Operation::Shutdown { descriptor: fd, how },
-            Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) => self,
+            Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => self,
         }
     }
 }

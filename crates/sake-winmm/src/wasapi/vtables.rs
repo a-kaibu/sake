@@ -4,7 +4,7 @@
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::outside::{endpoints, listening};
-use sake_winmm_core::wasapi::calls::{enumeration, properties, unknown, formats, streaming, render, control, prepare, events};
+use sake_winmm_core::wasapi::calls::{enumeration, properties, unknown, formats, streaming, render, control, prepare, events, shared, services, volumes};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -100,6 +100,12 @@ pub static IAUDIOCLIENT: Interface = Interface {
         Slot::Api(api!(Winmm, "IAudioClient::Reset", narrow step(endpoints) streaming::Reset)),
         Slot::Api(api!(Winmm, "IAudioClient::SetEventHandle", narrow step(listening) events::SetEventHandle)),
         Slot::Api(api!(Winmm, "IAudioClient::GetService", narrow step(endpoints) control::GetService)),
+        Slot::Api(api!(Winmm, "IAudioClient::IsOffloadCapable", narrow step(endpoints) shared::IsOffloadCapable)),
+        Slot::Api(api!(Winmm, "IAudioClient::SetClientProperties", narrow step(endpoints) shared::SetClientProperties)),
+        Slot::Api(api!(Winmm, "IAudioClient::GetBufferSizeLimits", narrow step(endpoints) shared::GetBufferSizeLimits)),
+        Slot::Api(api!(Winmm, "IAudioClient::GetSharedModeEnginePeriod", narrow step(endpoints) shared::GetSharedModeEnginePeriod)),
+        Slot::Api(api!(Winmm, "IAudioClient::GetCurrentSharedModeEnginePeriod", narrow step(endpoints) shared::GetCurrentSharedModeEnginePeriod)),
+        Slot::Api(api!(Winmm, "IAudioClient::InitializeSharedAudioStream", narrow step(endpoints) shared::InitializeSharedAudioStream, loads SoundPrepare)),
     ],
 };
 
@@ -116,7 +122,64 @@ pub static IAUDIORENDERCLIENT: Interface = Interface {
     ],
 };
 
-/// クライアントと出力の面の、もう一つのポインタの IUnknown。
+/// IAudioClock。
+pub static IAUDIOCLOCK: Interface = Interface {
+    module: sake::win::api::Dll::Winmm,
+    name: "IAudioClock",
+    slots: &[
+        Slot::Api(api!(Winmm, "IAudioClock::QueryInterface", narrow step(endpoints) unknown::QueryInterface)),
+        Slot::Api(api!(Winmm, "IAudioClock::AddRef", narrow step(endpoints) unknown::AddRef)),
+        Slot::Api(api!(Winmm, "IAudioClock::Release", narrow step(endpoints) unknown::Release)),
+        Slot::Api(api!(Winmm, "IAudioClock::GetFrequency", narrow step(endpoints) services::GetFrequency)),
+        Slot::Api(api!(Winmm, "IAudioClock::GetPosition", narrow step(endpoints) services::GetPosition)),
+        Slot::Api(api!(Winmm, "IAudioClock::GetCharacteristics", narrow step(endpoints) services::GetCharacteristics)),
+    ],
+};
+
+/// IAudioClock2。
+pub static IAUDIOCLOCK2: Interface = Interface {
+    module: sake::win::api::Dll::Winmm,
+    name: "IAudioClock2",
+    slots: &[
+        Slot::Api(api!(Winmm, "IAudioClock2::QueryInterface", narrow step(endpoints) unknown::QueryInterface)),
+        Slot::Api(api!(Winmm, "IAudioClock2::AddRef", narrow step(endpoints) unknown::AddRef)),
+        Slot::Api(api!(Winmm, "IAudioClock2::Release", narrow step(endpoints) unknown::Release)),
+        Slot::Api(api!(Winmm, "IAudioClock2::GetDevicePosition", narrow step(endpoints) services::GetDevicePosition)),
+    ],
+};
+
+/// ISimpleAudioVolume。
+pub static ISIMPLEAUDIOVOLUME: Interface = Interface {
+    module: sake::win::api::Dll::Winmm,
+    name: "ISimpleAudioVolume",
+    slots: &[
+        Slot::Api(api!(Winmm, "ISimpleAudioVolume::QueryInterface", narrow step(endpoints) unknown::QueryInterface)),
+        Slot::Api(api!(Winmm, "ISimpleAudioVolume::AddRef", narrow step(endpoints) unknown::AddRef)),
+        Slot::Api(api!(Winmm, "ISimpleAudioVolume::Release", narrow step(endpoints) unknown::Release)),
+        Slot::Api(api!(Winmm, "ISimpleAudioVolume::SetMasterVolume", narrow step(endpoints) volumes::SetMasterVolume)),
+        Slot::Api(api!(Winmm, "ISimpleAudioVolume::GetMasterVolume", narrow step(endpoints) volumes::GetMasterVolume)),
+        Slot::Api(api!(Winmm, "ISimpleAudioVolume::SetMute", narrow step(endpoints) volumes::SetMute)),
+        Slot::Api(api!(Winmm, "ISimpleAudioVolume::GetMute", narrow step(endpoints) volumes::GetMute)),
+    ],
+};
+
+/// IAudioStreamVolume。
+pub static IAUDIOSTREAMVOLUME: Interface = Interface {
+    module: sake::win::api::Dll::Winmm,
+    name: "IAudioStreamVolume",
+    slots: &[
+        Slot::Api(api!(Winmm, "IAudioStreamVolume::QueryInterface", narrow step(endpoints) unknown::QueryInterface)),
+        Slot::Api(api!(Winmm, "IAudioStreamVolume::AddRef", narrow step(endpoints) unknown::AddRef)),
+        Slot::Api(api!(Winmm, "IAudioStreamVolume::Release", narrow step(endpoints) unknown::Release)),
+        Slot::Api(api!(Winmm, "IAudioStreamVolume::GetChannelCount", narrow step(endpoints) volumes::GetChannelCount)),
+        Slot::Api(api!(Winmm, "IAudioStreamVolume::SetChannelVolume", narrow step(endpoints) volumes::SetChannelVolume)),
+        Slot::Api(api!(Winmm, "IAudioStreamVolume::GetChannelVolume", narrow step(endpoints) volumes::GetChannelVolume)),
+        Slot::Api(api!(Winmm, "IAudioStreamVolume::SetAllVolumes", narrow step(endpoints) volumes::SetAllVolumes)),
+        Slot::Api(api!(Winmm, "IAudioStreamVolume::GetAllVolumes", narrow step(endpoints) volumes::GetAllVolumes)),
+    ],
+};
+
+/// クライアントとそのサービスの、もう一つのポインタの IUnknown。
 pub static IUNKNOWN: Interface = Interface {
     module: sake::win::api::Dll::Winmm,
     name: "IUnknown",
@@ -128,7 +191,7 @@ pub static IUNKNOWN: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 8] = [
+pub static INTERFACES: [&Interface; 12] = [
     &IMMDEVICEENUMERATOR,
     &IMMDEVICECOLLECTION,
     &IMMDEVICE,
@@ -136,6 +199,10 @@ pub static INTERFACES: [&Interface; 8] = [
     &IPROPERTYSTORE,
     &IAUDIOCLIENT,
     &IAUDIORENDERCLIENT,
+    &IAUDIOCLOCK,
+    &IAUDIOCLOCK2,
+    &ISIMPLEAUDIOVOLUME,
+    &IAUDIOSTREAMVOLUME,
     &IUNKNOWN,
 ];
 
@@ -146,7 +213,7 @@ mod tests {
     /// 音の終端のインターフェイスの表は、SDK の宣言を写したゲストのヘッダの順と同じ。
     #[test]
     fn com_vtables() {
-        let tables = [&super::IMMDEVICEENUMERATOR, &super::IMMDEVICECOLLECTION, &super::IMMDEVICE, &super::IMMENDPOINT, &super::IPROPERTYSTORE, &super::IAUDIOCLIENT, &super::IAUDIORENDERCLIENT, &super::IUNKNOWN].map(Interface::methods);
+        let tables = [&super::IMMDEVICEENUMERATOR, &super::IMMDEVICECOLLECTION, &super::IMMDEVICE, &super::IMMENDPOINT, &super::IPROPERTYSTORE, &super::IAUDIOCLIENT, &super::IAUDIORENDERCLIENT, &super::IAUDIOCLOCK, &super::IAUDIOCLOCK2, &super::ISIMPLEAUDIOVOLUME, &super::IAUDIOSTREAMVOLUME, &super::IUNKNOWN].map(Interface::methods);
         sake_testkit::vtable::same_order(include_str!("../../../../guest/wasapi.h"), &tables);
     }
 }

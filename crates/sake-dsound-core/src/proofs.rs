@@ -140,7 +140,8 @@ fn for_blocks(check: impl Fn(u16)) {
 fn dsound_caps_flags() {
     let flags: u32 = kani::any();
     let caps = crate::caps::caps_flags(flags);
-    assert_ne!(caps & 0x8, 0);
+    let deferred = flags & 0x4_0001 == 0x4_0000;
+    assert_eq!(caps & 0x8, if deferred { flags & 0x8 } else { 0x8 });
     assert_eq!(caps & !0xC, flags & !0xC);
     assert_eq!(caps & 0x4, if flags & 1 != 0 { 0 } else { flags & 0x4 });
 }
@@ -220,63 +221,34 @@ fn dsound_device_query() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn dsound_desc_shape() {
-    use crate::object::Version;
     use crate::creation::desc::{Desc, DescShape, desc_shape};
     let size: u32 = kani::any();
-    let eight: bool = kani::any();
-    let version = if eight { Version::Eight } else { Version::Seven };
-    let shape = desc_shape(version, size);
+    let shape = desc_shape(size);
     assert_eq!(shape == Desc::Taken(DescShape::Short), size == 0x14);
     assert_eq!(shape == Desc::Taken(DescShape::WithAlgorithm), size == 0x24);
-    assert_eq!(shape == Desc::Refused, !eight && (size == 0x20 || size == 0x28));
+    assert_eq!(shape == Desc::Refused, size != 0x14 && size != 0x24);
 }
 
-/// 一次バッファの旗: 測った旗の外があれば止め、一つずつの旗の答えの論理和が組の答え。
-#[kani::proof]
-#[kani::unwind(33)]
-fn dsound_primary_flags() {
-    use crate::creation::desc::{DescShape, PrimaryFlags, primary_flags};
-    let flags: u32 = kani::any();
-    let shape = if kani::any() { DescShape::Short } else { DescShape::WithAlgorithm };
-    let mut unmeasured = false;
-    let mut refused = false;
-    for bit in 0..32 {
-        if flags >> bit & 1 != 0 {
-            match bit {
-                0 | 2 | 3 | 4 | 6 | 7 | 14 | 16 => {}
-                1 | 5 | 8 | 9 | 15 => refused = true,
-                18 => refused |= shape == DescShape::Short,
-                _ => unmeasured = true,
-            }
-        }
-    }
-    let answer = primary_flags(shape, flags);
-    assert_eq!(answer == PrimaryFlags::Unmeasured, unmeasured);
-    assert_eq!(answer == PrimaryFlags::Refused, !unmeasured && refused);
-}
-
-/// 既定の算法はいつも受け、他の算法は 8 の装置では DSBCAPS_CTRL3D が無ければ必ず拒み、受けるのは 7 の装置だけ。
+/// 3D の算法の扱いは、指定した算法の種類と、CTRL3D のある二次バッファかで決まる。
 #[kani::proof]
 #[kani::unwind(1)]
 fn dsound_algorithm_verdicts() {
-    use crate::object::Version;
-    use crate::creation::desc::{Algorithm, Verdict, verdict};
-    let (eight, positional): (bool, bool) = (kani::any(), kani::any());
-    let version = if eight { Version::Eight } else { Version::Seven };
+    use crate::creation::desc::{Algorithm, Fallback, Verdict, verdict};
+    let flags: u32 = kani::any();
     let algorithm = match kani::any::<u8>() % 4 {
         0 => Algorithm::Default,
         1 => Algorithm::NoVirtualization,
         2 => Algorithm::Hrtf,
         _ => Algorithm::Unknown,
     };
-    let given = verdict(version, positional, algorithm);
-    if algorithm == Algorithm::Default {
-        assert_eq!(given, Verdict::Accept);
-    } else if eight {
-        assert_eq!(given, if positional { Verdict::Unmeasured } else { Verdict::Invalid });
-    } else {
-        assert_eq!(given == Verdict::Unmeasured, algorithm == Algorithm::Hrtf);
-        assert_eq!(given == Verdict::Invalid, algorithm == Algorithm::NoVirtualization && !positional);
+    let spatial = flags & 0x11 == 0x10;
+    let named = matches!(algorithm, Algorithm::NoVirtualization | Algorithm::Hrtf);
+    let given = verdict(flags, algorithm);
+    assert_eq!(given == Verdict::Invalid, named && !spatial);
+    if let Verdict::Accept(fallback) = given {
+        assert_eq!(fallback != Fallback::Silent, algorithm == Algorithm::Hrtf);
+        assert_eq!(fallback == Fallback::AtPlay, algorithm == Algorithm::Hrtf && flags & 0x4_0000 != 0);
+        assert!(fallback.created() == 0 || fallback.played() == 0);
     }
 }
 

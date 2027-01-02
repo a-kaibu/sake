@@ -4,6 +4,7 @@ use sake_vector::form::{DPI, Format, PREMULTIPLIED};
 use sake_vector::image::Image;
 
 use super::*;
+use crate::bitmaps::mapping::Mapping;
 use crate::bitmaps::Shape;
 use crate::canvases::{Place, Target};
 use crate::cases::D2d1Case;
@@ -22,6 +23,18 @@ impl Targets for World {
 }
 
 impl Bitmaps for World {
+    fn surfaced(&self, _: u32) -> Result<bool, Halt> {
+        Ok(false)
+    }
+
+    fn forget(&mut self) {}
+
+    fn mapping(&self, _: u32) -> Result<Mapping, Halt> {
+        Ok(Mapping::Unmappable)
+    }
+
+    fn set_mapped(&mut self, _: u32, _: Option<u32>) {}
+
     fn shape(&self, _at: u32) -> Result<Shape, Halt> {
         Err(refused(D2d1Case::NotObject))
     }

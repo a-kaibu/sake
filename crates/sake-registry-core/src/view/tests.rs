@@ -1,3 +1,5 @@
+use crate::class::Class;
+use crate::classes::Target;
 use proptest::prelude::*;
 
 use super::*;
@@ -13,15 +15,15 @@ proptest! {
         let mut keys = machine.keys();
         let user = keys.root(Root::User);
         let above = if classes { "Software\\Classes" } else { "Software\\Other" };
-        let made = create_path(keys.registry, user, &units(above), (0, Lasting::Kept)).unwrap();
+        let made = create_path(keys.registry, user, &units(above), (0, Lasting::Kept, &Class::default())).unwrap();
         prop_assert!(matches!(made, Path::Reached(..)));
         let from = keys.registry.child(user, &units("Software")).and_then(|software| keys.registry.child(software, &units(if classes { "Classes" } else { "Other" }))).unwrap();
         let access = AccessMask(if wide { KEY_WOW64_64KEY } else { KEY_WOW64_32KEY });
-        let start = keys.view_start(Hkey(0x100), from, (&units(&name), access));
+        let start = keys.view_start(Hkey(0x100), Target::Key(from), (&units(&name), access));
         let other = keys.wide != wide;
         prop_assert_eq!(start.is_err(), classes && other);
         if let Ok(start) = start {
-            prop_assert_eq!(start, Ok(from));
+            prop_assert_eq!(start, Ok(Target::Key(from)));
         }
     }
 }

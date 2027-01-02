@@ -8,9 +8,9 @@ mod rows;
 mod tests;
 mod trace;
 
-pub use pen::{Pen as Shaped, PenDraw, mapped_tip, pen_draw};
+pub use pen::{Pen as Shaped, PenDraw, line_tip, mapped_tip, pen_draw};
 pub use rows::{Mixing, halved, inside_rows};
-pub use trace::{Tracer, geometric_nib, nib, pen_frame, shape_frame, uncut_case};
+pub use trace::{Tracer, geometric_nib, inside_diameter, nib, pen_frame, shape_frame, uncut_case};
 
 use sake_ordered::BTreeSet;
 use sake_core::end::Broken;

@@ -39,7 +39,7 @@ proptest! {
 
     #[test]
     fn only_a_seized_tracee_listens(stop in stop(), seized: bool) {
-        let options = Options { marks_calls: true, kills_on_exit: false, events: Events::NONE };
+        let options = Options { marks_calls: true, kills_on_exit: false, events: Events::NONE, suspends_seccomp: false };
         let mut tracee = if seized { Tracee::seize(3, options) } else { Tracee::new(3) };
         prop_assert_eq!((tracee.tracer(), tracee.seized(), tracee.stopped(), tracee.listening()), (3, seized, None, false));
         prop_assert_eq!(tracee.listen(), Err(Errno::Io));
@@ -97,6 +97,10 @@ proptest! {
         let call = matches!(stop, Stop::Entry | Stop::Exit);
         prop_assert_eq!(number & 0x80 != 0, call && marked);
         prop_assert_eq!(stop.word(marked) & 0xFF, 0x7F);
+        prop_assert_eq!(stop.filtered(), match stop {
+            Stop::Happened(Event::Seccomp, data) => Some(data),
+            Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) | Stop::Happened(..) => None,
+        });
         let event = match stop {
             Stop::Event(_) => 128,
             Stop::Happened(event, _) => event.number(),
@@ -125,7 +129,7 @@ proptest! {
         for (event, bit) in [(Event::Fork, 2), (Event::Vfork, 4), (Event::Clone, 8), (Event::Exec, 0x10), (Event::VforkDone, 0x20), (Event::Exit, 0x40)] {
             prop_assert_eq!((events.wants(event), event.option()), (bits & bit != 0, bit));
         }
-        let options = Options { marks_calls: false, kills_on_exit: true, events };
+        let options = Options { marks_calls: false, kills_on_exit: true, events, suspends_seccomp: false };
         let following = options.follows(Birth { thread, vfork, untraced, asks });
         let event = match (vfork, thread) {
             (true, _) => Event::Vfork,
@@ -157,6 +161,22 @@ proptest! {
     }
 
     #[test]
+    fn arm_register_sets_are_bounded(kind in prop_oneof![Just(1_u64), Just(2), 0x400_u64..0x410, 0_u64..0x300, any::<u64>()], length in prop_oneof![0_u64..600, any::<u64>()], general in 0_usize..280) {
+        let fits = |size: usize| usize::try_from(length).map_or(size, |length| length.min(size));
+        let bounded = |slot: u64, set: Regset, size: usize| if length.is_multiple_of(slot) { Ok((set, fits(size))) } else { Err(Errno::Invalid) };
+        let expected = match kind {
+            1 => bounded(8, Regset::General, general),
+            2 => bounded(4, Regset::Float, 528),
+            0x401 => bounded(8, Regset::ThreadLocal, 16),
+            0x402 => bounded(4, Regset::Breakpoints, 264),
+            0x403 => bounded(4, Regset::Watchpoints, 264),
+            0x404 => bounded(4, Regset::CallNumber, 4),
+            _ => Err(Errno::Invalid),
+        };
+        prop_assert_eq!(register_set(Layout::Arm64, Range { kind, length }, general), expected);
+    }
+
+    #[test]
     fn calls_are_described(instruction: u64, stack: u64, number: u64, arguments: [u64; 6], value in prop_oneof![-5000_i64..10, any::<i64>()]) {
         let place = Place { architecture: 3, instruction, stack };
         let none = described(place, Called::None);
@@ -173,6 +193,10 @@ proptest! {
         prop_assert_eq!((exit[0], exit.len()), (2, 33));
         prop_assert_eq!(&exit[24..32], value.to_le_bytes());
         prop_assert_eq!(exit[32], u8::from((-4095..0).contains(&value)));
+        let seccomp = described(place, Called::Seccomp { number, arguments, data: 7 });
+        prop_assert_eq!((seccomp[0], seccomp.len()), (3, 84));
+        prop_assert_eq!(&seccomp[24..80], &entry[24..]);
+        prop_assert_eq!(&seccomp[80..], 7_u32.to_le_bytes());
     }
 
     #[test]
@@ -180,20 +204,19 @@ proptest! {
         let known = bits & !0x30_00FF == 0;
         match Options::parsed(bits) {
             Err(errno) => prop_assert_eq!((errno, known), (Errno::Invalid, false)),
-            Ok(Asked::Unmeasured) => prop_assert!(known && bits & !0x10_007F != 0),
-            Ok(Asked::Options(options)) => prop_assert_eq!((u64::from(options.marks_calls) | u64::from(options.kills_on_exit) << 20, options.events), (bits & 0x10_0001, Events::among(bits))),
+                        Ok(options) => prop_assert_eq!((u64::from(options.marks_calls) | u64::from(options.kills_on_exit) << 20 | u64::from(options.suspends_seccomp) << 21, options.events), (bits & 0x30_0001, Events::among(bits))),
         }
     }
 
     #[test]
-    fn only_popf_and_iret_load_the_trap_flag(prefixes in proptest::collection::vec(prop_oneof![Just(0x66_u8), Just(0x67), Just(0xF3), Just(0x2E), Just(0x64), Just(0x40), Just(0x48), Just(0x4F)], 0..5), opcode in any::<u8>().prop_filter("接頭辞でない命令", |byte| !matches!(byte, 0x26 | 0x2E | 0x36 | 0x3E | 0x40..=0x4F | 0x64..=0x67 | 0xF0 | 0xF2 | 0xF3)), rest: Vec<u8>, layout in prop_oneof![Just(Layout::I386), Just(Layout::X64)]) {
+    fn only_popf_and_iret_load_the_trap_flag(prefixes in proptest::collection::vec(prop_oneof![Just(0x66_u8), Just(0x67), Just(0xF3), Just(0x2E), Just(0x64), Just(0x40), Just(0x48), Just(0x4F)], 0..5), opcode in any::<u8>().prop_filter("接頭辞でない命令", |byte| !matches!(byte, 0x26 | 0x2E | 0x36 | 0x3E | 0x40..=0x4F | 0x64..=0x67 | 0xF0 | 0xF2 | 0xF3)), rest: Vec<u8>, layout in prop_oneof![Just(Layout::I386), Just(Layout::X64), Just(Layout::Arm64)]) {
         let mut code = prefixes.clone();
         code.push(opcode);
         code.extend(rest);
         let loads = layout.loads_flags(&code);
         // (32 ビットの 0x40-0x4F は inc と dec の命令)
         let hidden = layout == Layout::I386 && prefixes.iter().any(|byte| (0x40..=0x4F).contains(byte));
-        prop_assert_eq!(loads, !hidden && (opcode == 0x9D || opcode == 0xCF));
+        prop_assert_eq!(loads, layout != Layout::Arm64 && !hidden && (opcode == 0x9D || opcode == 0xCF));
         let cut = layout.loads_flags(&prefixes);
         prop_assert!(!cut);
     }

@@ -78,7 +78,7 @@ pub fn get_text_metrics_a(mut lent: Lettered<'_>, (dc, out): (Hdc, Va)) -> Resul
     if let Some((face, logical)) = system_face(lent.fonts, dc.0) {
         let m = system::metrics(lent.fonts.files(), face, logical).map_err(system_halt)?;
         let [first, last, default, brk] = m.chars.ansi(face.code_page).ok_or_else(|| system_halt(SystemError::Unmeasured))?;
-        let bytes = wire::textmetrica_bytes(longs(system_longs(&m))?, [first, last, default, brk, 0, 0, 0, m.pitch_and_family, m.charset]);
+        let bytes = wire::textmetrica_bytes(longs(system_longs(&m))?, [first, last, default, brk, m.italic, 0, 0, m.pitch_and_family, m.charset]);
         // 登録したフォントの GetTextMetricsA は字の形を決めず、機械のフォントのものは決める (guest/textkeep.golden)。
         lent.fonts.used(Hgdi(dc.0));
         return written_true(&mut lent, out, &bytes);
@@ -134,7 +134,7 @@ pub fn get_text_metrics_w(mut lent: Lettered<'_>, (dc, out): (Hdc, Va)) -> Resul
     if let Some((face, logical)) = system_face(lent.fonts, dc.0) {
         let m = system::metrics(lent.fonts.files(), face, logical).map_err(system_halt)?;
         let chars = m.chars.wide(m.charset, lent.code_page).ok_or_else(unmeasured)?;
-        let bytes = wire::textmetricw_bytes(longs(system_longs(&m))?, chars, [0, 0, 0, m.pitch_and_family, m.charset]);
+        let bytes = wire::textmetricw_bytes(longs(system_longs(&m))?, chars, [m.italic, 0, 0, m.pitch_and_family, m.charset]);
         return written_true(&mut lent, out, &bytes);
     }
     if dc.0 == 0 {

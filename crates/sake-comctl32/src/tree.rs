@@ -14,6 +14,7 @@ use sake_comctl32_core::tree::control::{Call, Facts, Forward, Replied, View};
 use sake_save::Save;
 use sake_user32::{Family, User};
 use sake_winapi::guest::Guest;
+use sake_winapi::word::Word;
 
 use crate::Comctl32;
 
@@ -48,7 +49,8 @@ fn facts(ctx: &Ctx<'_, '_, Comctl32>, hwnd: sake::win::args::Hwnd) -> Option<Fac
         Family::Top | Family::Owned { .. } => (None, 0),
     };
     let size = crate::status::extent(window.client());
-    Some(Facts { parent, id, style: window.style, client: (size.width, size.height), focused: input.focused, control: input.control, time: input.time })
+    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    Some(Facts { word, parent, id, style: window.style, client: (size.width, size.height), focused: input.focused, control: input.control, time: input.time })
 }
 
 /// user32 の関数 `name` を `args` で呼び、戻ったら `then`。

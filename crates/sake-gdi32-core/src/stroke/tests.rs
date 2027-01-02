@@ -5,7 +5,7 @@ use sake_num::Clamped as _;
 use sake_ordered::BTreeMap;
 use sake_raster::gdi::figure::{Figure, Spot};
 use sake_raster::gdi::map::{Mapping, Mode, Side, Tip};
-use sake_raster::gdi::wide::Uncut;
+use sake_raster::gdi::wide::{Cap, Diameter, Join, Nib, Uncut};
 use sake_winapi::guest::Guest;
 use sake_winapi::step::Halt;
 
@@ -163,5 +163,41 @@ proptest! {
         let geometric = Shaped { style: 0x0001_0000, width, ext: true };
         prop_assert_eq!(mapped_tip(&map, geometric), Some(Tip::Width(wide)));
         prop_assert_eq!(mapped_tip(&map, Shaped { style: 0x0001_0100, width, ext: true }), None);
+    }
+}
+
+proptest! {
+    /// 横を伸ばさない写像では、太さ 1 の CreatePen は縦の伸びに依らず画素の線。他の太さは [`mapped_tip`] と同じ。
+    #[test]
+    fn a_one_wide_pen_stays_cosmetic_unless_stretched_across(down in 1i32..9, across in 1i32..9, width in 0u32..9) {
+        let mut map = Mapping::INITIAL;
+        map.set_mode(Mode::Anisotropic, Size { width: 1024, height: 768 });
+        let window = map.set_extent(Side::Window, Size { width: 4, height: 4 }).is_ok();
+        let viewport = map.set_extent(Side::Viewport, Size { width: across, height: down }).is_ok();
+        prop_assert!(window && viewport);
+        let pen = Shaped { style: 0, width, ext: false };
+        let found = line_tip(&map, pen);
+        if width == 1 && !map.stretches_across() {
+            prop_assert_eq!(found, None);
+        } else {
+            prop_assert_eq!(found, mapped_tip(&map, pen));
+        }
+    }
+}
+
+proptest! {
+    /// 丸い図形を内へ寄せる直径は、太い PS_INSIDEFRAME のペンだけが持ち、画素に丸める前の直径をそのまま返す。
+    #[test]
+    fn only_a_wide_inside_frame_pen_has_an_inside_diameter(style in 0u32..7, wide in any::<bool>(), spread in proptest::option::of((1u32..2000, 1u32..2000))) {
+        let spread = spread.map(|(across, down)| Diameter { across, down });
+        let pen = PenDraw { color: 0, style, width: 5, ext: false, user: sake_raster::gdi::styled::UserRuns::NONE, magnified: false, tip: None, spread };
+        let frame = Tracer { pen, nib: wide.then(|| Nib::new(5, Cap::Round, Join::Round)) };
+        let found = inside_diameter(Some(&frame));
+        match (wide && style == 6, spread) {
+            (true, Some(diameter)) => prop_assert!(matches!(found, Ok(Some(given)) if given == diameter)),
+            (true, None) => prop_assert!(found.is_err()),
+            (false, _) => prop_assert!(matches!(found, Ok(None))),
+        }
+        prop_assert!(matches!(inside_diameter(None), Ok(None)));
     }
 }

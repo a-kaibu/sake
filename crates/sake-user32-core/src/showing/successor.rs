@@ -33,7 +33,7 @@ pub(super) fn successor<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, owner
         Some(next) => next,
         None => ahead.ok_or(Unmeasured::Unlisted)?,
     };
-    let members = restack::group(desk.order, next, owner)?;
+    let members = restack::tree(desk.order, next, owner);
     let order = raised(desk.order, &members);
     if order == desk.order {
         return Err(Unmeasured::GroupBehindWindow);
@@ -54,7 +54,7 @@ pub(super) fn successor<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, owner
 /// # Errors
 /// 組の順が変わるなら [`Unmeasured`]。
 fn owned<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, holder: W, owner: &impl Fn(W) -> Option<W>) -> Result<Handoff<W>, Unmeasured> {
-    let members = restack::group(desk.order, holder, owner)?;
+    let members = restack::tree(desk.order, holder, owner);
     if raised(desk.order, &members) != desk.order {
         return Err(Unmeasured::GroupBehindWindow);
     }

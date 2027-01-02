@@ -7,8 +7,8 @@ use super::{Events, Layout, Regset};
 const SYSGOOD: u64 = 1;
 /// 旗: 追う側が終わったら、追われる側を終わらせる。
 const EXITKILL: u64 = 0x10_0000;
-/// 知らせる出来事の旗。
-const EVENTS: u64 = 0x7E;
+/// 旗: 追われる側の seccomp を止める。
+const SUSPEND_SECCOMP: u64 = 0x20_0000;
 /// Linux の知る全ての旗 (PTRACE_O_MASK)。
 const KNOWN: u64 = 0x30_00FF;
 
@@ -21,32 +21,21 @@ pub struct Options {
     pub kills_on_exit: bool,
     /// PTRACE_O_TRACEFORK などの知らせ。
     pub events: Events,
-}
-
-/// 旗の語の読み。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Asked {
-    /// この旗にする。
-    Options(Options),
-    /// Linux にはあるが、sake の知らせない seccomp の旗。
-    Unmeasured,
+    /// PTRACE_O_SUSPEND_SECCOMP。
+    pub suspends_seccomp: bool,
 }
 
 impl Options {
-    /// 旗の語 `bits` を読む。
+    /// 旗の語 `bits` を読む。[`Options::suspends_seccomp`] を頼めるかは、頼む側の権限で決まる。
     ///
     /// # 契約
     /// - 拒む: Linux の知らないビットがあれば EINVAL
-    /// - 後: TRACESYSGOOD、EXITKILL、fork・vfork・clone・exec・vfork の終わり・スレッドの終わりの知らせだけなら旗、他の知るビットがあれば `Unmeasured` @test(sake-linux-core ptrace::tests::unknown_options_are_refused)
-    pub const fn parsed(bits: u64) -> Result<Asked, Errno> {
+    /// - 後: 知らせの旗、TRACESYSGOOD、EXITKILL、SUSPEND_SECCOMP を読んだもの @test(sake-linux-core ptrace::tests::unknown_options_are_refused)
+    pub const fn parsed(bits: u64) -> Result<Options, Errno> {
         if bits & !KNOWN != 0 {
             return Err(Errno::Invalid);
         }
-        let events = Events::among(bits);
-        if bits & !(SYSGOOD | EXITKILL | EVENTS) != 0 {
-            return Ok(Asked::Unmeasured);
-        }
-        Ok(Asked::Options(Options { marks_calls: bits & SYSGOOD != 0, kills_on_exit: bits & EXITKILL != 0, events }))
+        Ok(Options { marks_calls: bits & SYSGOOD != 0, kills_on_exit: bits & EXITKILL != 0, events: Events::among(bits), suspends_seccomp: bits & SUSPEND_SECCOMP != 0 })
     }
 }
 
@@ -109,7 +98,8 @@ pub enum Request {
     Floats(Regset),
     /// PTRACE_SETFPREGS・PTRACE_SETFPXREGS。
     SetFloats(Regset),
-    /// その形のプロセスには無い頼み (x86-64 の PTRACE_GETFPXREGS・PTRACE_SETFPXREGS)。止まっている相手には EIO。
+    /// その形のプロセスには無い頼み (x86-64 の PTRACE_GETFPXREGS・PTRACE_SETFPXREGS、Arm64 の PEEKUSER・GETREGS などの
+    /// x86 だけの頼み)。止まっている相手には EIO。
     Absent,
 }
 
@@ -129,6 +119,10 @@ impl Request {
                 18 | 19 => return Some(Request::Absent),
                 _ => {}
             }
+        }
+        // (Arm64 は arch_ptrace が一般の頼みだけを扱う。レジスタは REGSET で読み書きする)
+        if matches!(layout, Layout::Arm64) && matches!(number, 3 | 6 | 12..=15 | 18 | 19) {
+            return Some(Request::Absent);
         }
         Some(match number {
             0 => Request::TraceMe,

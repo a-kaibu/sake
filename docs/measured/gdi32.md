@@ -801,6 +801,21 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - 太いペンの図形は、装置の点と「伸縮する写像の太いペン」の先で引く。
 - 楕円の先の矩形の枠、太い PS_INSIDEFRAME の矩形、ペン無しの `RoundRect` の角の丸め方は、写した角で引いた絵と合わないので断る。
 
+## DrawText の字の組の詰め (guest/kernpair.golden・kernmore.golden・segwidth の一覧、CI の Windows、2027-01-01)
+
+- DrawText (DT_CALCRECT と描画) は、Segoe UI と Verdana で、字の組に GPOS の kern の特徴の値を足す。GetTextExtentPoint32 と TextOut は足さない。list view の LVM_GETITEMRECT の文字の矩形は詰めた幅、LVM_GETSTRINGWIDTH は詰めない幅。
+- 足す画素は一組ごとの `値 × em の画素 ÷ unitsPerEm` を一番近い整数にしたもので、半分は大きい方 (ScriptPlace と同じ)。Segoe UI の 12 と 24 画素の ASCII の全ての組で一致。
+- & の印をまたいで詰める。SetTextCharacterExtra の値は、詰める書体の DrawText の長方形に入らない (sake は文字の間隔のある機械のフォントを今までどおり断る)。
+- Tahoma・Microsoft Sans Serif・MS Shell Dlg・Courier New は詰めない。Arial・Times New Roman・Calibri は詰める (sake の機械に無い)。
+- 太字・斜体の詰めは測っていない (sake の太字と斜体は詰めない)。部品の中の文字の描画 (list view の欄など) の詰めも測っていない。
+
+## 太さと斜体で選ぶ書体 (guest/facepick.golden・faceweight.golden、CI の Windows、2027-01-02)
+
+- 斜体の面のある家族は、lfItalic で斜体の面を選び、tmItalic は 0xFF。
+- 普通と太字の面のある家族の境目: Segoe UI と Verdana の直立は太さ 550 まで普通の面、551 から 611 は普通の面の太字の合成、612 から太字の面。斜体は 549 まで斜体、550 は太字の斜体、551 から 608 は合成、609 から太字の斜体。Yu Gothic は 549 まで普通、550 は太字の面、551 から 608 は合成、609 から太字の面。
+- 面の太さが一つの家族は、面の太さより 150 を超えて重く頼むと太字を合成する (Light は 451、Semilight は 501、Semibold は 751 から。Black は合成しない)。
+- DrawText の字の組の詰めは、Segoe UI (Light・Semilight・Semibold・Black も) と Verdana の、太字 (面と合成) と斜体でもある。
+
 ## 印刷機でない DC への印刷の関数 (guest/printdc.golden、CI の Windows、2027-01-01)
 
 メモリ DC と画面の DC は同じ答え。「DC でない」は NULL とブラシのハンドル。
@@ -829,3 +844,9 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - 定めの無い番号のレコード、無い番号の選択と削除、表に空きの無いオブジェクトの作成、戻す先の無い `RestoreDC` は何もせずに続ける。
 - 再生の前に積んだ状態を戻した後は、次のレコードを行わず FALSE。そのレコードが終わりなら TRUE。
 - 再生の後は、始めに選んでいたペンとブラシに戻る。写像、色、ROP2、背景の形などはレコードが置いたまま残り、`SaveDC` は積んだまま残る。
+
+## 太い PS_INSIDEFRAME の丸い図形 (guest/insideell・insideround・insidepie・insidechord・insidearc.golden、CI の Windows、2026-12-31)
+- Ellipse・RoundRect・Pie・Chord・Arc の中心線の両端は、画素の箱 [l,r)×[t,b) の端から装置のペンの直径の半分だけ内 (28.4 で 16l+8w … 16r-8w)。塗り方は実線の幾何ペンと同じ。角の丸さと弧の端の角度は元の矩形のまま。
+- 伸縮する写像では、直径は画素に丸める前の値 (太さ 3 を 3/2 倍にすると 4.5 画素)。先の画素の形は丸めた太さのまま。
+- 箱がペンより小さいと、Windows はペンより細い形を描く (8 の太さで幅 7 の箱は幅 6 画素、2 の太さで 1×30 の箱は 1 画素)。形の規則は分かっていないので sake は断る (`InsideFrameShape`)。
+- ArcTo と AngleArc は、現在の位置を測っていないので断る。

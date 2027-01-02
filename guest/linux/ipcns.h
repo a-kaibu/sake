@@ -74,7 +74,19 @@ static void ipc_inside(sword queue, sword set, sword segment, sword at) {
     ipc_find();
 }
 
+// 取り消しの並びの分け合いをやめると、戻す操作はその時に戻る。
+static void ipc_drop_undo(void) {
+    static short operation[3] = {0, 1, SEMAPHORE_UNDO};
+    sword set = set_of(0, 1, IPC_CREATE | 0600);
+    number("operate", call4(CALL_SEMTIMEDOP, (word)set, (word)operation, 1, 0));
+    number("value before", set_control(set, 0, SEMAPHORE_VALUE, 0));
+    number("drop undo", call3(CALL_UNSHARE, SAME_UNDO, 0, 0));
+    number("value after", set_control(set, 0, SEMAPHORE_VALUE, 0));
+    number("remove", set_control(set, 0, IPC_REMOVE, 0));
+}
+
 static void ipcns(void) {
+    ipc_drop_undo();
     number("alone", call3(CALL_UNSHARE, NEW_IPC, 0, 0));
     sword refused = call5(CALL_CLONE, NEW_IPC | SIGCHLD, 0, 0, 0, 0);
     if (refused == 0) leave(0);

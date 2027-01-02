@@ -1,3 +1,4 @@
+use crate::keys::Need;
 use proptest::prelude::*;
 
 use super::*;
@@ -29,14 +30,14 @@ proptest! {
         prop_assert_eq!(disposition, CREATED_NEW_KEY);
         let again = machine.create(base, &name.to_ascii_uppercase(), 0);
         prop_assert_eq!(again.1, OPENED_EXISTING_KEY);
-        let expected = machine.keys().resolve(key).unwrap().unwrap().id;
+        let expected = machine.keys().lookup(key, Need::Nothing).unwrap().unwrap().at.id();
         let mut under = base;
         for part in &path {
             let (done, next) = opened(&mut machine, chars, under, &format!("{}\\", part.to_ascii_uppercase()));
             prop_assert_eq!(done, 0);
             under = next;
         }
-        prop_assert_eq!(machine.keys().resolve(under).unwrap().unwrap().id, expected);
+        prop_assert_eq!(machine.keys().lookup(under, Need::Nothing).unwrap().unwrap().at.id(), expected);
         prop_assert_eq!(opened(&mut machine, chars, key, &other), (WinError::FILE_NOT_FOUND.number(), Hkey(0)));
         prop_assert_eq!(opened(&mut machine, chars, Hkey(3), &name), (WinError::INVALID_HANDLE.number(), Hkey(0)));
         prop_assert_eq!(opened(&mut machine, Encoding::Ansi, key, "\\x"), (WinError::BAD_PATHNAME.number(), Hkey(0)));

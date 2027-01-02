@@ -20,6 +20,15 @@ const TRANSLATED_POLICY: [&str; 4] = [
     "crates/sake-ci/src/suite/fixtures/translated/",
 ];
 
+/// 命令の解読と実行を持つ crate。命令を一つ足すと、遠くの試験の数や終わり方が変わる。
+const TRANSLATORS: [&str; 3] = ["crates/sake-x64/src/", "crates/sake-cpu/src/", "crates/sake-ssa/src/"];
+/// [`TRANSLATORS`] を変えたら全て走らせる実行ファイル: 翻訳を参照実行器と比べるものと、実行ファイルごとの終わり方を記録と比べるもの。
+/// 通る試験が何百もある関数の変更は標本になり、この中の落ちる一本を外す (#3689 は二本を壊したまま緑だった)。手元で合わせて 100 秒ほど。
+const COMPARED: [&str; 4] = ["sake-wasm::differential", "sake-mac::macos", "sake-mac::dynamic", "sake-linux::native"];
+
+/// 試験と実機に渡すフォントの一覧。
+const FONT_LISTS: [&str; 3] = ["crates/sake-ci/src/fonts.rs", "crates/sake-guestbuild/src/fonts.rs", "crates/sake-testkit/src/fonts.rs"];
+
 impl Selection<'_> {
     pub(super) fn fixtures(&mut self, change: &Change) -> Result<(), String> {
         let known = guests::listed(self.repo)?;
@@ -52,9 +61,16 @@ impl Selection<'_> {
 
     /// 試験の表に出ない入力。ビルドで埋め込む実行ファイルや起動時に読む記録は、使う試験のソースから選ぶ。
     fn recorded(&mut self, change: &Change) {
+        if change.touches(&TRANSLATORS) {
+            self.chosen.fresh.extend(COMPARED.map(|binary| (binary.to_owned(), Part::Whole)));
+        }
         // 一覧に加え忘れた源や記録には名前から引ける試験が無い。
         if change.touches(&["guest/"]) || change.touches(&guests::TOOLS) {
             self.chosen.fresh.insert(("sake-guestbuild::records".to_owned(), Part::Whole));
+        }
+        // 試験に渡すフォントを足すと、偽ホストが並べる族が変わる。
+        if change.touches(&FONT_LISTS) {
+            self.chosen.fresh.insert((GUESTS.to_owned(), Part::Module("listed".to_owned())));
         }
         let linux = change.touches(&["guest/linux/", "crates/sake-testkit/src/linux.rs", "crates/sake-guestbuild/src/linux.rs"]);
         if linux {

@@ -14,7 +14,7 @@ pub struct Block {
 }
 
 /// 一つのスレッドの変数。
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Variables {
     block: Option<Block>,
     later: Vec<Destructor>,

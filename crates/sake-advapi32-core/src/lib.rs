@@ -14,6 +14,7 @@ mod fixture;
 pub mod access;
 pub mod account;
 pub mod acl;
+pub mod aes_key;
 pub mod bcrypt;
 pub mod cases;
 pub mod cred;

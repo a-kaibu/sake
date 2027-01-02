@@ -1,20 +1,28 @@
 //! x86-64 のスレッドの、`ptrace` から見た状態 (arch/x86/kernel/ptrace.c の 64 ビットの並び)。
 
-use sake_linux_core::userns::Ids;
+use sake_linux_core::userns::{Global, Ids};
 use sake_cpu::{Flags, Masked};
 use sake_cpu::alu::low32;
 use sake_cpu::segmented::SegReg;
-use sake_linux_core::ptrace::Layout;
-use sake_linux_core::signals::siginfo;
+use sake_linux_core::ptrace::{Layout, Regset, Stop};
+use sake_linux_core::ptrace::hardware::Hardware;
+use sake_x64::Cpu;
 use sake_x64::context::{self, FX_BYTES};
 use sake_x64::Reg;
 
 use crate::calls::Request;
-use crate::machine::{placed, Debuggee, Interrupted, UserField};
+use crate::errno::Errno;
+use crate::run::failure;
+use crate::machine::{asm_generic_information, each_changed, placed, Debuggee, Interrupted, UserField};
 use crate::signals::Cause;
 
 use super::{State, TASK_END};
+use super::exception::Exception;
+use crate::end::Signal;
+use crate::machine::Stop as Halted;
 
+/// `si_code`: 一命令ごとの停止が、システムコールの後 (TRAP_BRKPT)。
+const AFTER_CALL: u32 = 1;
 /// 呼び出しの中に居ないことを示す `orig_rax` (-1)。
 pub(super) const NO_CALL: u64 = u64::MAX;
 /// restart_syscall の番号。
@@ -25,8 +33,6 @@ const EXECVE: u64 = 59;
 const WORDS: usize = 27;
 /// `struct user_regs_struct` のバイト数。
 const REGISTER_BYTES: u64 = 216;
-/// `struct user` の中のデバッグレジスタの位置。
-const DEBUG_REGISTERS: std::ops::Range<u64> = 848..912;
 /// `struct user` のバイト数。
 const USER_BYTES: u64 = 928;
 /// 追う側が替えられるフラグ (CF・PF・AF・ZF・SF・TF・DF・OF・NT・RF・AC)。
@@ -123,6 +129,21 @@ impl State {
         }
         true
     }
+
+    /// x87 と SSE を FXSAVE の形の像にする。像の長さが違うか、MXCSR の予約のビットがあれば、何も変えずに偽。
+    fn set_extended(&mut self, bytes: &[u8]) -> bool {
+        let Ok(image) = <&[u8; FX_BYTES]>::try_from(bytes) else { return false };
+        match context::restore(&mut self.cpu, image, true) {
+            Ok(()) => true,
+            Err(_) => false,
+        }
+    }
+}
+
+/// #DB の例外を `code` の原因で記録して、その停止を返す。
+pub(super) const fn trapped(cpu: &Cpu, exception: &mut Exception, code: u32) -> Halted {
+    *exception = Exception { trap: 1, error: 0, code, at: cpu.rip, faulting: cpu.flags.any(Flags::RF), ..*exception };
+    Halted::Failed(Signal::TRAP)
 }
 
 impl Debuggee for State {
@@ -132,7 +153,12 @@ impl Debuggee for State {
             number: low32(self.original),
             arguments: self.arguments(),
             pointer: self.cpu.reg(Reg::Rsp),
+            counter: self.cpu.rip,
         })
+    }
+
+    fn rollback(&mut self) {
+        self.cpu.set_reg(Reg::Rax, self.original);
     }
 
     fn enter_call(&mut self) {
@@ -144,22 +170,17 @@ impl Debuggee for State {
         self.words().iter().flat_map(|word| word.to_le_bytes()).collect()
     }
 
-    fn set_registers(&mut self, bytes: &[u8]) -> bool {
+    fn set_registers(&mut self, bytes: &[u8]) -> Result<(), Errno> {
         // (欄を順に置き、置けない欄で止まる。手前の欄は替わったまま)
         let now = self.words();
         let wanted = bytes.as_chunks::<8>().0.iter().map(|eight| u64::from_le_bytes(*eight));
-        for (at, (value, held)) in wanted.zip(now).enumerate() {
-            if value != held && !self.put_word(at, value) {
-                return false;
-            }
-        }
-        true
+        each_changed(wanted.zip(now), |at, value| self.put_word(at, value))
     }
 
     fn user_field(&self, offset: u64) -> UserField {
         if offset < REGISTER_BYTES {
             UserField::Register
-        } else if DEBUG_REGISTERS.contains(&offset) {
+        } else if Layout::X64.debug_register(offset).is_some() {
             UserField::Debug
         } else if offset < USER_BYTES {
             UserField::ReadOnly
@@ -172,23 +193,17 @@ impl Debuggee for State {
         self.cpu.rip
     }
 
-    fn floats(&self) -> Vec<u8> {
-        self.extended()
+    fn image(&self, set: Regset) -> Option<Vec<u8>> {
+        match set {
+            Regset::Float | Regset::Extended => Some(context::saved(&self.cpu, true).to_vec()),
+            Regset::General | Regset::ThreadLocal | Regset::CallNumber | Regset::Breakpoints | Regset::Watchpoints | Regset::Unmeasured => None,
+        }
     }
 
-    fn set_floats(&mut self, bytes: &[u8]) -> bool {
-        self.set_extended(bytes)
-    }
-
-    fn extended(&self) -> Vec<u8> {
-        context::saved(&self.cpu, true).to_vec()
-    }
-
-    fn set_extended(&mut self, bytes: &[u8]) -> bool {
-        let Ok(image) = <&[u8; FX_BYTES]>::try_from(bytes) else { return false };
-        match context::restore(&mut self.cpu, image, true) {
-            Ok(()) => true,
-            Err(_) => false,
+    fn set_image(&mut self, set: Regset, bytes: &[u8]) -> Option<Result<(), Errno>> {
+        match set {
+            Regset::Float | Regset::Extended => Some(if self.set_extended(bytes) { Ok(()) } else { Err(Errno::Invalid) }),
+            Regset::General | Regset::ThreadLocal | Regset::CallNumber | Regset::Breakpoints | Regset::Watchpoints | Regset::Unmeasured => None,
         }
     }
 
@@ -241,6 +256,29 @@ impl Debuggee for State {
         self.cpu.rip = self.cpu.rip.wrapping_sub(SYSCALL_LEN);
     }
 
+    fn call_failed(&mut self) {
+        self.cpu.set_reg(Reg::Rax, failure(Errno::Interrupted));
+    }
+
+    fn halting(&mut self, _: Stop) {
+        // (止まっている間は、追う側の頼んだ TF を落とす)
+        self.step(None);
+    }
+
+    fn signalling(&mut self) {}
+
+    fn hardware(&mut self) -> Option<&mut Hardware> {
+        Some(&mut self.hardware)
+    }
+
+    fn forget_hardware(&mut self) {
+        self.hardware = Hardware::default();
+    }
+
+    fn stepped_call(&mut self, thread: u32, user: Global) -> Cause {
+        Cause::Trapped { code: AFTER_CALL, process: thread, user }
+    }
+
     fn executed(&mut self) {
         self.original = EXECVE;
     }
@@ -250,7 +288,6 @@ impl Debuggee for State {
     }
 
     fn information(&self, number: u32, cause: Cause, users: Ids) -> Vec<u8> {
-        let [low, ..] = number.to_le_bytes();
-        siginfo::info(low, cause, users).to_vec()
+        asm_generic_information(number, cause, users)
     }
 }

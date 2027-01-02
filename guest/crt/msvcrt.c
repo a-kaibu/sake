@@ -29,6 +29,7 @@ int _fltused = 0;
 #include "msvcrt/stdio.c"
 #include "msvcrt/widestream.c"
 #include "msvcrt/float.c"
+#include "msvcrt/cvt.c"
 #include "msvcrt/scan.c"
 #include "msvcrt/convert.c"
 #include "msvcrt/sscanf.c"
@@ -51,12 +52,19 @@ int _fltused = 0;
 #include "msvcrt/control.c"
 #include "msvcrt/time.c"
 #include "msvcrt/strftime.c"
+#include "msvcrt/clock.c"
+#include "msvcrt/bytes_moves.c"
 #include "msvcrt/math.c"
 #include "msvcrt/folder.c"
 #include "msvcrt/files.c"
 #include "msvcrt/tmpnam.c"
 #include "msvcrt/process.c"
 #include "msvcrt/mbctype.c"
+#include "msvcrt/mbstring.c"
+#include "msvcrt/mbstring2.c"
+#include "msvcrt/mbchar.c"
+#include "msvcrt/mbwide.c"
+#include "msvcrt/mbwidth.c"
 #include "msvcrt/path.c"
 #include "msvcrt/multibyte.c"
 #include "msvcrt/collate.c"
@@ -77,6 +85,7 @@ BOOL WINAPI DllMain(HANDLE instance, DWORD reason, LPVOID reserved) {
         locks_start();
         mbctype_start();
         lowio_start();
+        clock_start();
         return threads_start() && startup_start() && stdio_start() ? TRUE : FALSE;
     }
     if (reason == DLL_THREAD_ATTACH) {

@@ -8,7 +8,9 @@ use sake_meter::{Meter, Off};
 use sake_guestmem::region::{Region, VecRegion};
 
 use sake_mem::mem::Memory;
+mod cached;
 mod metered;
+pub use self::cached::Cached;
 pub use metered::Metered;
 
 /// 命令を実行するもの: 参照実行器 ([`Reference`]) か、翻訳したコードを動かす統括 (sake-jit の `Jit`。

@@ -18,7 +18,7 @@ mod template;
 #[cfg(test)]
 mod tests;
 
-pub use self::dialog::{Boxes, Browse, BrowseCase, BrowseProc, Export, Next, Open, Request as Ask, Returns, Target, Told};
+pub use self::dialog::{Boxes, Browse, BrowseCase, BrowseProc, Export, Next, Open, Request as Ask, Returns, Told};
 pub use self::flags::{Classic, Refused, classic};
 pub use self::layout::{Controls, Rect, controls};
 pub use self::listing::{Child, Entry, LeftOut, children};

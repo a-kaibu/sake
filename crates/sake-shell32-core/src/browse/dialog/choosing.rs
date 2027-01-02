@@ -5,7 +5,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::Step;
 
 use super::filling::{After, FOLDER_IMAGE};
-use super::{BrowseCase, Boxes, Export, Next, Request, Target, Told, Turn, allocate, call, done, filling, info_at, mismatched, open_at, open_mut, opening, path, refused, value};
+use super::{BrowseCase, Boxes, Export, Next, Request, Told, Turn, allocate, call, done, filling, info_at, mismatched, open_at, open_mut, opening, path, refused, shape, value};
 
 const TVM_SELECTITEM: u32 = 0x110B;
 const TVM_EXPAND: u32 = 0x1102;
@@ -13,8 +13,6 @@ const TVE_EXPAND: u32 = 2;
 const TVGN_CARET: u32 = 9;
 /// 呼び返しの BFFM_SELCHANGED。
 const SELCHANGED: u32 = 2;
-/// BROWSEINFO の iImage の位置。
-const IMAGE_AT: u32 = 28;
 
 /// 知らせた後の続き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -63,7 +61,7 @@ fn selection(state: &Boxes<'_>, hwnd: u32) -> Result<Vec<Vec<u16>>, sake_winapi:
 
 /// 呼び返しに、選んでいる項目を知らせる。呼び返しが無ければ `then` だけ。
 pub(super) fn announce(state: &mut Boxes<'_>, hwnd: u32, then: Then) -> Turn {
-    let (info, _) = info_at(&mut state.guest, open_at(state.open, hwnd)?.info)?;
+    let (info, _) = info_at(&mut state.guest, open_at(state.open, hwnd)?.info, state.word)?;
     if info.callback == 0 {
         return after(state, hwnd, then);
     }
@@ -127,7 +125,7 @@ pub(super) fn accept(state: &Boxes<'_>, hwnd: u32) -> Turn {
 fn display(state: &mut Boxes<'_>, hwnd: u32, name: &[u16]) -> Result<(), sake_winapi::step::Halt> {
     let open = open_at(state.open, hwnd)?;
     let (address, wide) = (open.info, open.wide);
-    let (info, _) = info_at(&mut state.guest, address)?;
+    let (info, _) = info_at(&mut state.guest, address, state.word)?;
     if info.display == 0 {
         return Ok(());
     }
@@ -153,9 +151,9 @@ pub(super) fn resumed(state: &mut Boxes<'_>, stage: Stage, reply: &Told) -> Turn
     match stage {
         Stage::Told { hwnd, then } => {
             let list = value(reply)?;
-            let (info, _) = info_at(&mut state.guest, open_at(state.open, hwnd)?.info)?;
-            let args = vec![hwnd, SELCHANGED, list, info.param];
-            let request = Request::Call { free: Vec::new(), target: Target::Guest(info.callback), args };
+            let (info, _) = info_at(&mut state.guest, open_at(state.open, hwnd)?.info, state.word)?;
+            let args = [u64::from(hwnd), u64::from(SELCHANGED), u64::from(list), info.param];
+            let request = Request::Callback { target: info.callback, args };
             Ok(Step::Ask(request, Next::from(Stage::Announced { hwnd, list, then })))
         }
         Stage::Announced { hwnd, list, then } => {
@@ -170,7 +168,7 @@ pub(super) fn resumed(state: &mut Boxes<'_>, stage: Stage, reply: &Told) -> Turn
             let name = selection(state, hwnd)?.last().cloned().ok_or_else(|| refused(BrowseCase::DriveRoot))?;
             display(state, hwnd, &name)?;
             let address = open_at(state.open, hwnd)?.info;
-            state.guest.write(Va::new(address.wrapping_add(IMAGE_AT)), &FOLDER_IMAGE.to_le_bytes())?;
+            state.guest.write(Va::new(address.wrapping_add(shape::image_at(state.word))), &FOLDER_IMAGE.to_le_bytes())?;
             open_mut(state.open, hwnd)?.quiet = true;
             call(Export::EndDialog, vec![hwnd, list], Stage::Closed { result: 1 })
         }

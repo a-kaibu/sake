@@ -7,15 +7,18 @@ use sake_cpu::inst::mmx::Mmx;
 use sake_cpu::inst::x87::X87;
 pub use sake_cpu::inst::{Alu, Atomicity, BitOp, Count, FlagOp, LoopKind, MulDiv, Rep, Seg, StrOp, Unary};
 
-
+mod bmi;
 mod effects;
+mod far;
 mod flow;
 mod operand;
 mod selector;
 mod system;
 pub mod sse;
 
+pub use bmi::Bmi;
 pub use effects::Inst;
+pub use far::FarOp;
 pub use flow::{Branch, Stack};
 pub use selector::SelectorMove;
 pub use system::{DescriptorQuery, SystemDestination, SystemOp, SystemRegister, TableRegister};
@@ -163,15 +166,8 @@ pub enum Op {
         /// 値。
         src: Place,
     },
-    /// 立っているビットを数える (POPCNT)。
-    Popcnt {
-        /// 幅。
-        width: Width,
-        /// 書くレジスタ。
-        dst: Reg,
-        /// 値。
-        src: Place,
-    },
+    /// BMI1・BMI2・LZCNT・POPCNT: 幅の値を読んで、レジスタに書く。
+    Bits(Bmi, Width, Reg, Place),
     /// バイトの並びを逆にする (BSWAP)。
     Bswap {
         /// 幅 (32 か 64)。
@@ -286,10 +282,12 @@ pub enum Op {
     Trap(Trap),
     /// OS の呼び出し (SYSCALL)。
     Syscall,
-    /// セグメントレジスタのセレクタの読み書き (MOV)。
+    /// セレクタの MOV。
     Selector(SelectorMove),
     /// 記述子の表とシステムのレジスタを調べる命令。
     System(SystemOp),
+    /// コードセグメントをまたいで移る命令。
+    Far(FarOp),
     /// CPU の機能の表。
     Cpuid,
     /// 時刻のカウンター。

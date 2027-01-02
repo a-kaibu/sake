@@ -1,10 +1,10 @@
-//! 機械の名前の名前空間 (UTS) と、どのプロセスがどこに居るかの表。始めのものの名前は起動のときから
+//! 機械の名前の名前空間 (UTS) と、どのスレッドがどこに居るかの表。スレッドごとに移れる。始めのものの名前は起動のときから
 //! 変わらないので持たない。
 
 use sake_ordered::BTreeMap;
 
 use crate::errno::Errno;
-use crate::userns::places::{Place, inherit};
+use crate::userns::places::{Place, Renumbering, inherit, renumber};
 
 /// 一つの名前の長さの上限 (`__NEW_UTS_LEN`)。
 pub const LONGEST: usize = 64;
@@ -56,7 +56,7 @@ pub struct Hosts {
     next: u32,
 }
 
-/// 親のプロセスと、写して作る子のプロセス。
+/// 親のスレッドと、写して作る子のスレッド。
 pub use crate::userns::table::Fork;
 
 /// `sethostname` の長さの欄 `asked`。
@@ -72,20 +72,20 @@ pub fn length(asked: u32) -> Result<usize, Errno> {
 }
 
 impl Hosts {
-    fn space(&self, process: u32) -> Option<&Space> {
-        self.members.get(&process).and_then(|&at| self.spaces.get(at))
+    fn space(&self, thread: u32) -> Option<&Space> {
+        self.members.get(&thread).and_then(|&at| self.spaces.get(at))
     }
 
-    /// プロセス `process` の見る名前。始めの名前空間なら `None`。
+    /// スレッド `thread` の見る名前。始めの名前空間なら `None`。
     #[must_use]
-    pub fn names(&self, process: u32) -> Option<&Names> {
-        self.space(process).map(|space| &space.names)
+    pub fn names(&self, thread: u32) -> Option<&Names> {
+        self.space(thread).map(|space| &space.names)
     }
 
-    /// プロセス `process` の居る名前空間の持ち主の利用者の名前空間。
+    /// スレッド `thread` の居る名前空間の持ち主の利用者の名前空間。
     #[must_use]
-    pub fn owner(&self, process: u32) -> Place {
-        match self.space(process) {
+    pub fn owner(&self, thread: u32) -> Place {
+        match self.space(thread) {
             Some(space) => space.owner,
             None => Place::INITIAL,
         }
@@ -93,8 +93,8 @@ impl Hosts {
 
     /// 作った名前空間に居るなら、その nsfs の inode の番号。
     #[must_use]
-    pub fn number(&self, process: u32) -> Option<u32> {
-        self.space(process).map(|space| space.number)
+    pub fn number(&self, thread: u32) -> Option<u32> {
+        self.space(thread).map(|space| space.number)
     }
 
     /// nsfs の inode の番号が `number` の、作った名前空間の持ち主。
@@ -103,28 +103,28 @@ impl Hosts {
         self.spaces.iter().find(|space| space.number == number).map(|space| space.owner)
     }
 
-    /// `process` を、持ち主が `owner` の新しい名前空間に入れる。名前は、今の名前空間のもの (始めのものなら `initial`) を写す。
+    /// `thread` を、持ち主が `owner` の新しい名前空間に入れる。名前は、今の名前空間のもの (始めのものなら `initial`) を写す。
     ///
     /// # 契約
     /// - 後: 写した名前を持つ新しい名前空間に居る @test(sake-linux-core uts::tests::a_new_space_copies_the_names)
-    pub fn create(&mut self, process: u32, owner: Place, initial: Names) {
-        let names = match self.names(process) {
+    pub fn create(&mut self, thread: u32, owner: Place, initial: Names) {
+        let names = match self.names(thread) {
             Some(names) => names.clone(),
             None => initial,
         };
         let number = FIRST_NUMBER.saturating_add(self.next);
         self.next = self.next.saturating_add(1);
-        self.members.insert(process, self.spaces.len());
+        self.members.insert(thread, self.spaces.len());
         self.spaces.push(Space { owner, names, number });
     }
 
-    /// `process` の名前空間の `field` を `name` にする。
+    /// `thread` の名前空間の `field` を `name` にする。
     ///
     /// # 契約
     /// - 拒む: 始めの名前空間なら EPERM
     /// - 後: 同じ名前空間のプロセスが `name` を見る @test(sake-linux-core uts::tests::a_name_is_shared_by_the_members)
-    pub fn set(&mut self, process: u32, field: Field, name: Vec<u8>) -> Result<(), Errno> {
-        let space = self.members.get(&process).and_then(|&at| self.spaces.get_mut(at)).ok_or(Errno::NotPermitted)?;
+    pub fn set(&mut self, thread: u32, field: Field, name: Vec<u8>) -> Result<(), Errno> {
+        let space = self.members.get(&thread).and_then(|&at| self.spaces.get_mut(at)).ok_or(Errno::NotPermitted)?;
         match field {
             Field::Node => space.names.node = name,
             Field::Domain => space.names.domain = name,
@@ -132,17 +132,40 @@ impl Hosts {
         Ok(())
     }
 
+    /// nsfs の inode の番号が `number` の、作った名前空間に `thread` を入れる。`None` は始めの名前空間。
+    ///
+    /// # 契約
+    /// - 後: 入った名前空間の名前を見る @test(sake-linux-core uts::tests::a_joined_space_shows_its_names)
+    pub fn join(&mut self, thread: u32, number: Option<u32>) {
+        match number.and_then(|number| self.spaces.iter().position(|space| space.number == number)) {
+            Some(at) => {
+                self.members.insert(thread, at);
+            }
+            None => {
+                self.members.remove(&thread);
+            }
+        }
+    }
+
     /// `child` は `parent` の名前空間を継ぐ。
     pub fn fork(&mut self, Fork { parent, child }: Fork) {
         inherit(&mut self.members, Fork { parent, child });
     }
 
-    /// プロセスが無くなった。
-    pub fn forget(&mut self, process: u32) {
-        self.members.remove(&process);
+    /// スレッドが無くなった。
+    pub fn forget(&mut self, thread: u32) {
+        self.members.remove(&thread);
     }
 
-    /// 作った名前空間に居るプロセス。
+    /// `execve` で、スレッドの番号が替わった。
+    ///
+    /// # 契約
+    /// - 後: 名前空間はそのまま @test(sake-linux-core uts::tests::a_renumbered_thread_keeps_its_names)
+    pub fn renumber(&mut self, threads: Renumbering) {
+        renumber(&mut self.members, threads);
+    }
+
+    /// 作った名前空間に居るスレッド。
     pub fn members(&self) -> impl Iterator<Item = u32> {
         self.members.keys().copied()
     }

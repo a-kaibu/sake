@@ -1,5 +1,9 @@
 //! kernel32 の関数が止める、扱わない使い方。
 
+mod ntdll;
+
+pub use ntdll::NtdllCase;
+
 sake_core::cases! {
     /// kernel32 の、扱わない使い方。
     Kernel32Case {
@@ -53,10 +57,11 @@ sake_core::cases! {
         ConversionOver4GiB = "4 GiB を超える変換",
         PseudoHandle = "現在のプロセスまたはスレッドの疑似ハンドル",
         DatafileWithoutPath = "パスの無いデータファイルの名前",
+        DatafileNotImage = "読めない PE のデータファイル",
+        DatafileUnopenable = "開けないか置けないデータファイル",
         DefaultCharLeadByte = "先頭のバイトで始まる既定の文字",
         DeleteCurrentDirectory = "現在のディレクトリを消す",
         DeleteWaitedCriticalSection = "スレッドが待っているクリティカルセクションの削除",
-        DirectoryAsDatafile = "ディレクトリをデータファイルとして読み込む",
         DirectoryHandle = "開いたディレクトリのハンドルでの、測っていない使い方",
         DiscardedMoveableBlock = "捨てた動かせるブロック",
         DebugStringMemory = "ヒープが尽きたときの OutputDebugStringA・OutputDebugStringW の文字列",
@@ -70,7 +75,6 @@ sake_core::cases! {
         ExeNameNotInAnsiTable = "既定の ANSI コードページの表に無い文字を含む実行ファイルの名前",
         ExeWithTlsCallbacks = "TLS の関数を持つ実行ファイル",
         ExhaustedFindHandle = "尽きた検索のハンドル",
-        ExistingFileAsDatafile = "在るファイルをデータファイルとして読み込む",
         ExportsUnmeasured = "export の名前を Windows で測っていない DLL の GetProcAddress",
         FindExOptions = "FindFirstFileEx の絞り込みと測っていない探し方と旗",
         FixedBlockDiscardableOrDdeShare = "固定のブロックの捨てられる印か DDE の共有の印",
@@ -93,6 +97,8 @@ sake_core::cases! {
         SetTimeWatched = "ディレクトリの変化の通知があるときの SetFileTime (伝わる変化を測っていない)",
         UnmeasuredFileTime = "SetFileTime の、全てのビットが立つ値でない負の時刻 (Windows で測っていない)",
         UnmeasuredModuleFlags = "GetModuleHandleExW の 8 より大きい旗",
+        TooManyEntries = "境界の入口を使い切った後の、新しい関数の番地",
+        UnresolvedForward = "転送先の DLL か関数が無い export の番地",
         AddressInBuiltinDll = "互換層の DLL か境界の入口の中のアドレス",
         PinnedLoadedDll = "import に無い互換層の DLL を GetModuleHandleExW で留める",
         FiberElsewhere = "他のスレッドの上で動いているか、動いていたスレッドの終わったファイバー",
@@ -175,7 +181,6 @@ sake_core::cases! {
         FinalPathVolumeName = "GetFinalPathNameByHandle の GUID と NT の形のボリュームの名前",
         OpenedWithShareDelete = "FILE_SHARE_DELETE で開いているファイル",
         OrdinalNotInBuiltinTable = "互換層が作る DLL の表に無い序数",
-        OverlappedPipe = "FILE_FLAG_OVERLAPPED の名前付きのパイプと、OVERLAPPED を渡すつなぎ・往復",
         PipeUserName = "GetNamedPipeHandleStateA でパイプの相手の利用者の名前を求める",
         MessagePipeAfterBytes = "バイトのパイプの名前に、メッセージのパイプを足す",
         OtherAccess = "GENERIC_READ と GENERIC_WRITE 以外のアクセス",
@@ -192,7 +197,7 @@ sake_core::cases! {
         OtherHeapOption = "HEAP_NO_SERIALIZE 以外の選択",
         ExeDirUnsearched = "SetDefaultDllDirectories で実行ファイルと同じ所を外した後の、その所の読み込んでいない DLL",
         OtherLoadFlags = "0・LOAD_LIBRARY_AS_DATAFILE・LOAD_WITH_ALTERED_SEARCH_PATH 以外の旗",
-        OtherLocale = "LOCALE_USER_DEFAULT の他の地域",
+        OtherLocale = "並べ方が不変の地域・日本語の地域と違う地域か、その地域での順を測っていない字",
         OtherMapFlags = "LCMAP_SORTKEY (と NORM_IGNORECASE・SORT_STRINGSORT) の他の LCMapStringA の旗",
         OtherReallocFlags = "動かせる・0 で埋める・変えるだけ・捨てられる・DDE の共有の印 以外の旗",
         OtherRegion = "英語 (米国)・日本語 (日本)・既定・LCID_INSTALLED の表のどれでもない地域",
@@ -207,7 +212,7 @@ sake_core::cases! {
         FileBackedMapping = "ファイルを裏にする書ける写像 (PAGE_READWRITE の CreateFileMapping)",
         MappingOfOtherHandle = "ファイルでもイベントでもないハンドルを裏にする写像",
         FileMappingReadFailed = "写像の中身のファイルの読み込みの失敗",
-        FileMappingOutOfResources = "中身を置く記憶域か要求の足りないファイルの写像",
+        UnmeasuredImageMapping = "測っていない像の写像 (読む間の書き込み・共有する節・壊れた PE・32 ビットのプロセスの PE32+)", FileMappingOutOfResources = "中身を置く記憶域か要求の足りないファイルの写像",
         CutBehindMapping = "写像の残るファイルを、写像より長い所まで縮める SetEndOfFile",
         MoveAroundMapping = "中のファイルの写像が残るディレクトリの移動",
         MappedFileWriteFailed = "写像の残るファイルへの書き込みの失敗",
@@ -305,7 +310,6 @@ sake_core::cases! {
         TextTooLong = "32767 単位を超える文字列 (名前を探す関数と日付・時刻の書式)",
         SearchPathInFile = "ファイルの中を探す道筋",
         SecurityAttributesGiven = "セキュリティ属性の指定",
-        SecurityDescriptorGiven = "セキュリティ記述子のある属性",
         SequenceOver4GiB = "4 GiB を超える列",
         ServedDllByFullName = "完全な名前で読み込む表の DLL",
         SizeOver32Bits = "32 ビットを超える大きさ",
@@ -358,7 +362,6 @@ sake_core::cases! {
         UnreadableName = "読めない名前",
         UnreadablePlace = "読めない場所",
         UnreadableSearchDirectory = "名前を読めない、実行ファイルを探すディレクトリ",
-        UnreadableSecurityAttributes = "記述子の欄を読めないセキュリティ属性",
         UnreadableStartupInfo = "読めない STARTUPINFO",
         UnmeasuredExecuteFile = "ドライブから書いた .exe でない名前か、引数の無い ShellExecuteExA (Windows で測っていない)",
         UnreadableString = "読めない文字列",
@@ -390,14 +393,5 @@ sake_core::cases! {
         WithoutQueryLimitedInformation = "PROCESS_QUERY_LIMITED_INFORMATION の無い自分のプロセスのハンドル",
         Wow64NotProcess = "IsWow64Process に渡したプロセスでないハンドル・無いハンドル",
         ZeroingNameQuery = "最後のエラーを 0 にする名前の、長さだけの問い合わせ・足りない場所・数での問い合わせ",
-    }
-}
-
-sake_core::cases! {
-    /// ntdll の、扱わない使い方。
-    NtdllCase {
-        OtherInformationClass = "FileBasicInformation の他の種類の NtSetInformationFile",
-        AsynchronousTransfer = "イベント・APC・ByteOffset・Key を渡す NtReadFile・NtWriteFile",
-        UnknownStatus = "対応するエラーを測っていない NTSTATUS",
     }
 }

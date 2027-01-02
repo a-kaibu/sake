@@ -21,7 +21,7 @@ fn corner([x, y]: [i32; 2]) -> Corner {
 fn cut(places: [[i32; 2]; 3]) -> Vec<Piece> {
     let [right, bottom] = SIZE.map(u32::from);
     let mut mesh = Mesh::new(&places.map(corner), Rect { left: 0, top: 0, right, bottom }).unwrap();
-    mesh.triangle([0, 1, 2], true).as_ref().map_or_else(Vec::new, pieces)
+    mesh.triangle([0, 1, 2], true).as_ref().map_or_else(Vec::new, |triangle| pieces(triangle).into_vec())
 }
 
 /// 位置 `at` の塗る三角形の頂点。

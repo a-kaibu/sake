@@ -73,8 +73,6 @@ pub enum Stage {
     Cued,
     /// 棒のウィンドウの DC に、棒を描いて画面へ見せ、DC を消す ([`super::progress::draw`])。
     Bar,
-    /// ウィンドウの DC に、タブを描いて画面へ見せ、DC を消す ([`crate::inherited::tab::repainted`])。
-    Tabs,
 }
 
 /// 描くウィンドウと、その BUTTON か STATIC の状態。
@@ -133,8 +131,7 @@ pub(crate) fn begin(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Region, Vec<
     if !paint.update.areas().iter().fold(whole.clone(), |left, part| left.without(*part)).is_empty() {
         return Err(unsupported(API, User32Case::UnmeasuredControlFace));
     }
-    let erase = Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) });
-    Ok((whole, if paint.erase { vec![erase] } else { Vec::new() }))
+    Ok((whole, crate::seq::outgoing::erasing(hwnd, paint.erase)))
 }
 
 /// ボタン `hwnd` の WM_PAINT。
@@ -464,11 +461,6 @@ pub(crate) fn advance(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, stage: 
             if let Some((_, _, Derived::Progress(bar))) = found {
                 super::progress::draw(ctx, hwnd, bar, dc)?;
             }
-            needs::discard_dc(ctx, dc);
-            present(ctx, hwnd);
-        }
-        (Stage::Tabs, _) => {
-            crate::inherited::tab::repainted(ctx, hwnd, dc)?;
             needs::discard_dc(ctx, dc);
             present(ctx, hwnd);
         }

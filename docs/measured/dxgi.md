@@ -49,3 +49,10 @@ CI のランナーとの違いは `guest/windows-2025/<名前>.diff` に置く�
 - 出し方 0・1・3・4 と、標本 1・4 の裏の面を受ける。順に入れ替える出し方は裏の面が 2 以上。プロセスで最初の順に入れ替える出し方の鎖を作ると、最後のエラーが 0 になる。
 - `D3D11CreateDevice` と `D3D11CreateDeviceAndSwapChain` は、装置も文脈も鎖も頼まなければ S_FALSE で、最後のエラーは ERROR_MOD_NOT_FOUND (段は書く)。文脈を頼まなければ、装置の参照は一つ。
 - 鎖の説明が拒まれた `D3D11CreateDeviceAndSwapChain` は、渡した出力先の全てに 0 を書く。
+
+## Present が垂直の帰線を待つ長さ (60 Hz の実機、Microsoft Basic Render Driver と実機の描画器、guest/d3d11vsync.golden)
+
+- 順に入れ替える出し方 (FLIP_DISCARD) は、装置の MaximumFrameLatency (既定 3) の枚数まで待たずに積み、以後は一回ごとに 間隔 × 周期。間隔を 0 に替えても、積んだ分を待つ。Set(0) の後の Get は 0。
+- 写す出し方 (DISCARD) は MaximumFrameLatency に関わらない。間隔 1 は表示中の窓で前の画面が見えるまで (間に 40 ms 眠ればすぐ戻る)、隠れた窓では出した画面が見えるまで。間隔 0 は待たない。
+- 写す出し方の間隔 2 と 4 は一回ごとの長さが揃わない (0.3 ms と 46 ms、31 ms と 46 ms が交互)。sake は間隔のとおりに 間隔 × 周期 で並べる。
+- CI の Windows の仮想の画面では長さが一定しないので、ゲストは 10 回の合計を大まかに比べる。

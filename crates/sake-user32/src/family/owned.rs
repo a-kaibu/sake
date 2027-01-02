@@ -1,47 +1,40 @@
-//! ShowOwnedPopups と、持ち主の都合の WM_SHOWWINDOW の既定の処理 (Windows 実機 guest/showowned.golden)。
-//!
-//! ShowOwnedPopups は、持たれるウィンドウへ前から順に WM_SHOWWINDOW (lParam は SW_PARENTCLOSING か SW_PARENTOPENING) を送る。
-//! 隠すときは見えるものへ、見せるときは持ち主の都合で隠したものへ送る。隠すか見せるのは DefWindowProc。
+//! ShowOwnedPopups の状態の貸し出しと知らせと、持ち主の都合の WM_SHOWWINDOW の既定の処理。規則は [`sake_user32_core::showowned`]。
+
+use core::fmt::Debug;
 
 use sake::end::End;
 use sake::win::api::TRUE;
 use sake::win::ctx::Ctx;
-use sake::win::Reply;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake::win::{Reply, state};
+use sake_save::Save;
+use sake_user32_core::showowned::{Notify, Popups};
+use sake_user32_core::stray::Strays;
 
-use sake::win::args::Bool32;
 use crate::seq::{self, Done, Send, Step, Words};
 use crate::{Hwnd, User};
 
-/// WM_SHOWWINDOW の lParam。
-pub(crate) const SW_PARENTCLOSING: u32 = 1;
-/// WM_SHOWWINDOW の lParam。
-pub(crate) const SW_PARENTOPENING: u32 = 3;
+pub(crate) use sake_user32_core::showowned::{SW_PARENTCLOSING, SW_PARENTOPENING, ShowOwnedPopups};
 
-/// `ShowOwnedPopups(hwnd, show)`。
-///
-/// # 契約
-/// - 後: 無いウィンドウなら ERROR_INVALID_WINDOW_HANDLE で FALSE。他は上の順で送って TRUE @test(sake::guests showowned::the_default_host_matches_windows)
-pub(crate) fn show_owned_popups(ctx: &mut Ctx<'_, '_, User>, (hwnd, show): (Hwnd, Bool32)) -> Result<Reply, End> {
-    const API: &str = "ShowOwnedPopups";
-    if let Err(reply) = crate::api::own_window_or_fail(ctx, API, hwnd.0)? {
-        return Ok(reply);
+/// ShowOwnedPopups の借りる状態。
+pub(crate) fn popups<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Popups<'a> {
+    let (thread, user) = (ctx.thread(), ctx.dll());
+    let strays = Strays { combo: &user.inherited, ime: &user.ime_windows };
+    Popups { windows: &user.windows, strays, order: user.desktop.stack.front_first(), marks: &user.marks, thread }
+}
+
+impl Carry<User> for Notify {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, _: Keep<N>) -> Result<Carried<(), N>, End> {
+        let lparam = if self.opening { SW_PARENTOPENING } else { SW_PARENTCLOSING };
+        let words = Words { message: crate::defproc::WM_SHOWWINDOW, wparam: u32::from(self.opening), lparam };
+        let steps = self.targets.into_iter().map(|target| Step::Send(Send::values(target, words))).collect();
+        let thread = ctx.at().thread;
+        seq::run(ctx, thread, steps, Done::Value(TRUE)).map(Carried::Later)
     }
-    let user = ctx.dll();
-    let owner = |at: Hwnd| user.window(at.0).and_then(|window| crate::family::owner(window.family));
-    let opening = show.0 != 0;
-    let mut steps = Vec::new();
-    for target in sake_user32_core::fronting::owned_by(user.desktop.stack.front_first(), hwnd, owner) {
-        let due = if opening { user.marks.hidden_by_owner(target) } else { user.window(target.0).is_some_and(crate::Window::visible) };
-        if due {
-            let lparam = if opening { SW_PARENTOPENING } else { SW_PARENTCLOSING };
-            steps.push(Step::Send(Send::values(target, Words { message: crate::defproc::WM_SHOWWINDOW, wparam: u32::from(opening), lparam })));
-        }
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("持ち主の都合の知らせの列は、ShowOwnedPopups に戻らない"))
     }
-    if steps.is_empty() {
-        return Ok(Reply::Return(TRUE));
-    }
-    let thread = ctx.at().thread;
-    seq::run(ctx, thread, steps, Done::Value(TRUE))
 }
 
 /// DefWindowProc の、lParam が持ち主の都合の WM_SHOWWINDOW。

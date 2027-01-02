@@ -41,3 +41,12 @@ fn user_update_sides() {
     }
     assert_eq!(update_sides(None), Some([0; 4]));
 }
+
+/// RedrawWindow は隠れたウィンドウの全体への三つの旗だけを通す。任意の旗。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_redraw_hidden() {
+    let (visible, whole, flags): (bool, bool, u32) = (kani::any(), kani::any(), kani::any());
+    let measured = super::redraws_nothing(visible, whole, flags);
+    assert_eq!(measured, !visible && whole && (flags == 5 || flags == 0x485 || flags == 0x585));
+}

@@ -12,7 +12,6 @@ use kome::{
 };
 
 use crate::win::error::{Side, WinError};
-use crate::win::handles::{Handle, Object};
 use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
 use crate::win::report::{Progress, Refusal, Report};
@@ -20,43 +19,17 @@ use crate::win::kernel32::needs;
 use crate::win::{Direction, Outgoing, Pending, Reply, state};
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
-use crate::host::{Create, FileToken, HostPath, OpenHow, Payload, StorageError, Stream, Transfer};
-use crate::svc::files::{self, FileKey, OpenFile, Opening, Share, Span, Usage};
+use crate::host::{Create, FileToken, HostPath, OpenHow, Payload, StorageError, Transfer};
+use crate::svc::files::{self, FileKey, Opening, Share, Span, Usage};
 use sake_cpu::exec::Access;
 use crate::win::ctx::{Ctx, DllState};
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::pipe::EndKey;
 use crate::win::kernel32::mapping::written;
-use request::Request;
+pub use sake_winfiles::transferring::Asked;
 pub use sake_winfiles::whole::Writers;
+use sake_winfiles::transferring::{Plan, planned};
+use crate::win::step::ended;
 
-mod request;
-
-/// 開いたファイル `open` を読む (`reading`) か書くことが許されているか。
-///
-/// # 契約
-/// - 後: 開いたときに得た向きなら真 @test(sake::guests lfile::the_default_host_matches_windows)
-const fn allows(open: &OpenFile, reading: bool) -> bool {
-    if reading { open.readable() } else { open.writable() }
-}
-
-/// FILE_FLAG_OVERLAPPED のファイル `key` の、OVERLAPPED の無い読み書き。今の位置を持たないので拒む (guest/asyncio.golden の
-/// leaves.no_overlapped)。
-///
-/// # 契約
-/// - 拒む: ファイルの状態が無ければ内部の不変条件の違反、kome の失敗なら `End`
-/// - 後: 許されない向きは ERROR_ACCESS_DENIED、読み込みの触れない受け取り先は [`WinError::of_buffer`]、他は ERROR_INVALID_PARAMETER で `report` の失敗の値 @test(sake::guests asyncio::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, FileKey, (u32, u32), bool, Report) -> Result<Reply, End>)]
-fn placeless(ctx: &mut Ctx<'_, '_, Kernel32>, key: FileKey, (buffer, len): (u32, u32), reading: bool, report: Report) -> Result<Reply, End> {
-    let error = if !allows(ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?, reading) {
-        WinError::ACCESS_DENIED
-    } else if reading && let Err(fault) = abi::probe(ctx.process(), ctx.env(), Va::new(buffer), host_len(len), Access::Write).or_fault()? {
-        WinError::of_buffer(fault, Side::Out)
-    } else {
-        WinError::INVALID_PARAMETER
-    };
-    refuse(ctx, "ReadFile", report, error)
-}
 
 /// 開いたファイル `key` を読む (`reading`) か書くことが許されていれば、記憶域の札と今の位置。
 ///
@@ -66,7 +39,7 @@ fn placeless(ctx: &mut Ctx<'_, '_, Kernel32>, key: FileKey, (buffer, len): (u32,
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, FileKey, bool, Report) -> Result<Result<(FileToken, u64), Reply>, End>)]
 pub fn granted(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, key: FileKey, reading: bool, report: Report) -> Result<Result<(FileToken, u64), Reply>, End> {
     let open = ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
-    if !allows(open, reading) {
+    if !(if reading { open.readable() } else { open.writable() }) {
         return refuse(ctx, api, report, WinError::ACCESS_DENIED).map(Err);
     }
     if open.busy() {
@@ -85,49 +58,6 @@ pub fn refuse(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, report: Report
         Refusal::LastError(value) => ctx.fail(error, value),
         Refusal::Status(status) => Ok(Reply::Return(status)),
     }
-}
-
-/// 読み書きできるハンドルの指すもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Channel {
-    /// ファイル。
-    File(FileKey),
-    /// 標準出力か標準エラー。
-    Stream(Stream),
-    /// パイプの端 (向きは [`pipe::transfer`] が確かめる)。
-    Pipe(EndKey),
-    /// NUL の装置。
-    Null,
-}
-
-/// ハンドルの指すもの `object` の、読む (`reading`) か書く先。
-///
-/// # 契約
-/// - 拒む: コンソールの出力からの読み出しと、他の DLL のもの (レジストリのキー・デスクトップ・ウィンドウステーション・ソケット) は Windows で測っていない
-/// - 後: ファイル、パイプの端、NUL、書くときの標準出力と標準エラー。他のものと無いハンドルは `None` (ERROR_INVALID_HANDLE) @kani(transfer_targets) @test(sake::guests stdio::the_default_host_matches_windows)
-const fn channel(object: Option<Object>, reading: bool) -> Result<Option<Channel>, Kernel32Case> {
-    match object {
-        Some(Object::File(key)) => Ok(Some(Channel::File(key))),
-        Some(Object::ConsoleOutput(_)) if reading => Err(Kernel32Case::ReadConsoleOutput),
-        Some(Object::ConsoleOutput(stream)) => Ok(Some(Channel::Stream(stream))),
-        Some(Object::Pipe(end)) => Ok(Some(Channel::Pipe(end))),
-        Some(Object::Null) => Ok(Some(Channel::Null)),
-        Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(Kernel32Case::RegistryKeyHandle),
-        Some(Object::Socket(_)) => Err(Kernel32Case::SocketHandle),
-        Some(Object::Directory(_)) => Err(Kernel32Case::DirectoryHandle),
-        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_) | Object::Shared(_)) | None => Ok(None),
-    }
-}
-
-/// 同期の読み書きの頼み。
-#[derive(Clone, Copy, Debug)]
-pub struct Asked {
-    /// 読み書きするハンドル。
-    pub handle: Handle,
-    /// ゲストのバッファ。
-    pub buffer: Va,
-    /// 読み書きするバイト数。
-    pub len: u32,
 }
 
 /// `NtReadFile` (`buffer_access` が書き込み) と `NtWriteFile` (読み出し)。結果は `block` の IO_STATUS_BLOCK と NTSTATUS。
@@ -150,42 +80,14 @@ pub(in crate::win) fn nt_transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static
 /// # 契約
 /// - 拒む: コンソールの出力からの読み出し、パイプか NUL への `_lread`・`_lwrite`、同じファイルへの同時の同期読み書きなら `End`。ファイルかスレッドの状態が無いか、要求の前に終端が届けば内部の不変条件の違反
 /// - 後: 無いハンドル (疑似ハンドルを含む)・ファイルでないハンドルは ERROR_INVALID_HANDLE、許されない向きは ERROR_ACCESS_DENIED、触れないバッファは [`WinError::of_buffer`]、他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION で失敗の値 (位置は動かさない)。長さ 0 なら 0 バイトの転送の値。他は待機を登録してから要求を出し、ファイルの要求を数えてスレッドを待たせる @test(short_transfers_are_continued_until_the_request_is_whole) @test(sake::guests lfile::the_default_host_matches_windows)
-/// - 順序: ハンドルを確かめ、バッファと錠 (読み出しはバッファが先、書き込みは錠が先) を確かめてから待機を登録し、その後で要求を出す
+/// - 順序: [`planned`] で確かめてから待機を登録し、その後で要求を出す
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Asked, Access, Report) -> Result<Reply, End>)]
 pub fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Asked { handle, buffer, len }: Asked, buffer_access: Access, report: Report) -> Result<Reply, End> {
     let reading = buffer_access == Access::Write;
-    let Some(channel) = channel(ctx.core().handles.get(handle), reading).map_err(|case| unsupported(api, case))? else {
-        return refuse(ctx, api, report, WinError::INVALID_HANDLE);
-    };
-    let (file, stream) = match channel {
-        Channel::File(key) => (Some(key), None),
-        Channel::Stream(stream) => (None, Some(stream)),
-        Channel::Pipe(_) | Channel::Null => return Err(unsupported(api, Kernel32Case::HfileDevice)),
-    };
-    let file_state = match file {
-        Some(key) if ctx.core().asyncs.contains_key(&key) => return placeless(ctx, key, (buffer.get(), len), reading, report),
-        Some(key) => match granted(ctx, api, key, reading, report)? {
-            Ok((token, position)) => Some((key, token, position)),
-            Err(reply) => return Ok(reply),
-        },
-        None => None,
-    };
-    if len == 0 {
-        if let Some((at, bytes)) = report.written(0)
-            && let Err(reply) = ctx.write_or_raise(at, &bytes)?
-        {
-            return Ok(reply);
-        }
-        return Ok(Reply::Return(report.finished(0)));
-    }
-    let barred = file_state.is_some_and(|(key, _, offset)| ctx.core().files.barred(key, Span::within(sake_geom::Span { start: offset, len: u64::from(len) }), if reading { Usage::Read } else { Usage::Write }));
-    // 読み出しは、カーネルが要求を受け付ける前にバッファの全体を確かめてから、錠を見る。書き込みは錠を見てから中身を読む
-    // (guest/filelock.golden の nobuffer)。
-    let request = if reading {
-        if let Err(fault) = abi::probe(ctx.process(), ctx.env(), buffer, host_len(len), Access::Write).or_fault()? {
-            return refuse(ctx, api, report, WinError::of_buffer(fault, Side::Out));
-        }
-        if barred {
+    let plan = planned(ctx, Asked { handle, buffer, len }, reading).map_err(|halt| ended(api, halt))?;
+    let (outgoing, direction, file) = match plan {
+        Plan::Refused(error) => return refuse(ctx, api, report, error),
+        Plan::ReadBarred => {
             if let Some((at, bytes)) = report.written_on_failure(WinError::LOCK_VIOLATION, true)
                 && let Err(reply) = ctx.write_or_raise(at, &bytes)?
             {
@@ -193,27 +95,32 @@ pub fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, Asked { hand
             }
             return refuse(ctx, api, report, WinError::LOCK_VIOLATION);
         }
-        Request::Read { buffer, len }
-    } else {
-        if barred {
-            return refuse(ctx, api, report, WinError::LOCK_VIOLATION);
+        Plan::Empty => {
+            if let Some((at, bytes)) = report.written(0)
+                && let Err(reply) = ctx.write_or_raise(at, &bytes)?
+            {
+                return Ok(reply);
+            }
+            return Ok(Reply::Return(report.finished(0)));
         }
-        match Request::written(ctx.process(), ctx.env(), buffer, host_len(len), file_state.is_some()).or_fault()? {
-            Ok(request) => request,
+        Plan::File { file, offset } => {
+            let token = ctx.core().files.get(file).ok_or(state("ハンドルの指すファイルが無い"))?.token();
+            if reading {
+                (Outgoing::Storage(Transfer::Read { file: token, offset, len }), Direction::Read { buffer }, Some(file))
+            } else {
+                // 内容を読む確保は一度。
+                match abi::read_payload(ctx.process(), ctx.env(), buffer, host_len(len)).or_fault()? {
+                    Ok(data) => (Outgoing::Storage(writing(ctx, (file, token), offset, data)?), Direction::Write, Some(file)),
+                    Err(fault) => return refuse(ctx, api, report, WinError::of_buffer(fault, Side::In)),
+                }
+            }
+        }
+        // ホストは Vec で受けるので、ファイルへ書く形にすると写しが一つ増える。
+        Plan::Console(stream) => match abi::read_vec(ctx.process(), ctx.env(), buffer, host_len(len)).or_fault()? {
+            Ok(data) => (Outgoing::Console { stream, data }, Direction::Write, None),
             Err(fault) => return refuse(ctx, api, report, WinError::of_buffer(fault, Side::In)),
-        }
+        },
     };
-    let (outgoing, direction) = match (request, file_state, stream) {
-        (Request::Read { buffer, len }, Some((_, token, offset)), _) => {
-            (Outgoing::Storage(Transfer::Read { file: token, offset, len }), Direction::Read { buffer })
-        }
-        (Request::Write { data }, Some((key, token, offset)), _) => {
-            (Outgoing::Storage(writing(ctx, (key, token), offset, data)?), Direction::Write)
-        }
-        (Request::Console { data }, None, Some(stream)) => (Outgoing::Console { stream, data }, Direction::Write),
-        (Request::Read { .. } | Request::Write { .. } | Request::Console { .. }, _, _) => return Err(state("転送先の無い要求")),
-    };
-    let file = file_state.map(|(key, _, _)| key);
     let Some(io) = issue(ctx, outgoing, file)? else { return refuse(ctx, api, report, WinError::NO_SYSTEM_RESOURCES) };
     Ok(Reply::Block(Pending::Transfer { io, direction, file, progress: Progress { done: 0, report }, error: None, fault: None, settled: false }))
 }
@@ -335,6 +242,3 @@ pub fn whole_bytes(outcome: IoOutcome, expected: u64, data: &[u8]) -> Result<Opt
     let whole = data.get(..host_len(u32::try_from(transferred).map_err(|_| state("32 ビットに収まらない転送量"))?)).ok_or(state("転送量より短い内容"))?;
     Ok((transferred == expected).then_some(whole))
 }
-
-#[cfg(kani)]
-mod proofs;

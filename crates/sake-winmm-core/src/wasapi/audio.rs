@@ -7,8 +7,9 @@ use sake_save::Save;
 use sake_winapi::step::Halt;
 
 use super::beat::Beat;
-use super::objects::Thing;
+use super::objects::{Face, Thing};
 use super::stream::Stream;
+use super::stream::volume::Master;
 
 /// 参照の数を数える物の表 (区画の番地から、参照の数と種類へ)。区画を作る・空けるのは呼ぶ側。
 #[derive(Debug, Default, Save)]
@@ -87,6 +88,15 @@ impl Table {
     }
 }
 
+/// SetClientProperties で据えた性質。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub struct Chosen {
+    /// AUDIO_STREAM_CATEGORY。
+    pub category: u32,
+    /// AUDCLNT_STREAMOPTIONS。
+    pub options: u32,
+}
+
 /// 一つのクライアントの知らせのスレッド。
 #[derive(Debug, Save)]
 pub struct Pacer {
@@ -117,7 +127,15 @@ pub struct Audio {
     /// 主なポインタからオブジェクトへ。
     pub things: Table,
     /// もう一つのポインタから主なポインタへ。
-    pub seconds: BTreeMap<u32, u32>,
+    pub seconds: BTreeMap<u32, (u32, Face)>,
+    /// クライアントから、SetClientProperties で据えた性質へ (据えていないものは無い)。
+    pub chosen: BTreeMap<u32, Chosen>,
+    /// セッションの GUID から、その音量へ (変えていないものは無い)。
+    pub sessions: BTreeMap<[u8; 16], Master>,
+    /// IAudioClock を尋ねたことがあるか。
+    pub clocked: bool,
+    /// ISimpleAudioVolume を作ったことがあるか。
+    pub leveled: bool,
     /// クライアントから、用意した流れへ。
     pub streams: BTreeMap<u32, Stream>,
     /// 知らせのスレッドから、その知らせへ。

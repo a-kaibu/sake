@@ -1,10 +1,12 @@
 //! 記述子に触れる操作の、受け付けるときの欄の確かめ。行うのは OS の層。
 
-use super::entry::Entry;
+use super::entry::{Entry, SELECT};
 use super::transfer::{Buffer, Direction, Offset, TransferFlags, transfer};
-use super::network::{self, Manner, Sending};
+use super::network::{self, Choice, Manner, Sending};
+use super::provided::{self, Change};
 use super::poll::{self, Criteria, Repoll};
 use super::timeout::{self, TimeoutRequest, Update};
+use crate::errno::Errno;
 
 /// `IORING_OP_READV`。
 pub(super) const READ_VECTOR: u8 = 1;
@@ -68,6 +70,8 @@ pub enum Operation {
         descriptor: i32,
         /// 待つこと (`POLL*`)。
         events: u16,
+        /// 起こされるたびに答える (`IORING_POLL_ADD_MULTI`)。
+        repeating: bool,
     },
     /// 待つのを取り消すか付け直す。
     PollRemove {
@@ -92,9 +96,15 @@ pub enum Operation {
         flags: u32,
         /// 待ち方。
         manner: Manner,
+        /// バッファの指し方。
+        choice: Choice,
     },
+    /// `PROVIDE_BUFFERS` と `REMOVE_BUFFERS`。
+    Buffers(Change),
     /// accept4。
     Accept {
+        /// 接続のたびに答えを置いて待ち続ける (`IORING_ACCEPT_MULTISHOT`)。
+        repeating: bool,
         /// 待ち受ける記述子。
         descriptor: i32,
         /// 相手の番地を書く番地。
@@ -129,8 +139,8 @@ impl Operation {
         match self {
             Operation::Transfer { direction: Direction::Read, buffer: Buffer::Fixed { .. } | Buffer::Pinned { .. }, .. } => READ_FIXED,
             Operation::Transfer { direction: Direction::Write, buffer: Buffer::Fixed { .. } | Buffer::Pinned { .. }, .. } => WRITE_FIXED,
-            Operation::Transfer { direction: Direction::Read, buffer: Buffer::One { .. }, .. } => READ,
-            Operation::Transfer { direction: Direction::Write, buffer: Buffer::One { .. }, .. } => WRITE,
+            Operation::Transfer { direction: Direction::Read, buffer: Buffer::One { .. } | Buffer::Selected { .. }, .. } => READ,
+            Operation::Transfer { direction: Direction::Write, buffer: Buffer::One { .. } | Buffer::Selected { .. }, .. } => WRITE,
             Operation::Transfer { direction: Direction::Read, buffer: Buffer::Vector { .. }, .. } => READ_VECTOR,
             Operation::Transfer { direction: Direction::Write, buffer: Buffer::Vector { .. }, .. } => WRITE_VECTOR,
             Operation::Sync { .. } => SYNC,
@@ -144,6 +154,8 @@ impl Operation {
             Operation::Message { sending: Sending::Receive, .. } => network::RECEIVE,
             Operation::Message { sending: Sending::SendMessage, .. } => network::SEND_MESSAGE,
             Operation::Message { sending: Sending::ReceiveMessage, .. } => network::RECEIVE_MESSAGE,
+            Operation::Buffers(Change::Provide(_)) => provided::PROVIDE,
+            Operation::Buffers(Change::Remove { .. }) => provided::REMOVE,
             Operation::Accept { .. } => network::ACCEPT,
             Operation::Connect { .. } => network::CONNECT,
             Operation::Shutdown { .. } => network::SHUTDOWN,
@@ -155,7 +167,7 @@ impl Operation {
     pub(super) const fn takes_file(&self) -> bool {
         match self {
             Operation::Transfer { .. } | Operation::Sync { .. } | Operation::Poll { .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => true,
-            Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) => false,
+            Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => false,
         }
     }
 }
@@ -169,17 +181,20 @@ pub(super) enum Unprepared {
     BadDescriptor,
     /// Linux は受け付けるが、sake の持たない指定。
     Unheld,
+    /// この誤りで受け付けない。
+    Refused(Errno),
 }
 
 
 
 /// 記述子に触れる要求 `entry` の欄を確かめる。`fixed` は `IOSQE_FIXED_FILE`。持たない操作は `Unheld`。
-pub(super) const fn prepare(entry: &Entry, fixed: bool) -> Result<Operation, Unprepared> {
+pub(super) fn prepare(entry: &Entry, fixed: bool) -> Result<Operation, Unprepared> {
     let one = Buffer::One { address: entry.address, length: entry.length };
     let vector = Buffer::Vector { address: entry.address, count: entry.length };
     match entry.opcode {
         READ_FIXED => transfer(entry, Direction::Read, Buffer::Fixed { address: entry.address, length: entry.length, index: entry.buffer_index }),
         WRITE_FIXED => transfer(entry, Direction::Write, Buffer::Fixed { address: entry.address, length: entry.length, index: entry.buffer_index }),
+        READ if entry.flags & SELECT != 0 => transfer(entry, Direction::Read, Buffer::Selected { group: entry.buffer_index, length: entry.length }),
         READ => transfer(entry, Direction::Read, one),
         WRITE => transfer(entry, Direction::Write, one),
         READ_VECTOR => transfer(entry, Direction::Read, vector),
@@ -203,6 +218,8 @@ pub(super) const fn prepare(entry: &Entry, fixed: bool) -> Result<Operation, Unp
             }
             Ok(Operation::Close { descriptor: entry.descriptor })
         }
+        provided::PROVIDE => provided::provide(entry),
+        provided::REMOVE => provided::removal(entry),
         poll::ADD => poll::add(entry),
         poll::REMOVE => poll::remove(entry),
         poll::CANCEL => poll::cancel(entry, fixed),

@@ -85,13 +85,13 @@ fn set(screen: &mut Screen<'_>, this: ComObject, handle: u32, source: &Source, c
             given.push((element.saturating_mul(size).saturating_add(inner), read(screen, from, outer)?));
         }
     }
-    assign(screen, this, (&found, to), given, Kind::Float)
+    assign(screen, (&found, to), given, Kind::Float)
 }
 
 /// 行列の読み出し。16 語の残りは 0。
-fn get(screen: &mut Screen<'_>, this: ComObject, (found, from): (Target, Kind), source: &Source, count: u32, transposed: bool) -> Result<Begun, Halt> {
+fn get(screen: &mut Screen<'_>, (found, from): (Target, Kind), source: &Source, count: u32, transposed: bool) -> Result<Begun, Halt> {
     let size = found.shape.rows.saturating_mul(found.shape.columns);
-    let values = stored(screen.effect(this)?, &found)?.to_vec();
+    let values = stored(screen, &found)?.to_vec();
     for element in 0..count {
         let out = source.matrix(screen, element)?;
         let mut words = [0; 16];
@@ -154,11 +154,11 @@ impl<W: Way> Function for GetMatrix<W> {
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), out): Self::Args) -> Result<Begun, Halt> {
         let found = target(screen, this, handle)?;
         if let Some(found) = matrices(found, None) {
-            return get(screen, this, found, &Source::Array(out), 1, W::TRANSPOSED);
+            return get(screen, found, &Source::Array(out), 1, W::TRANSPOSED);
         }
         let flat = found.filter(|found| W::TRANSPOSED && found.shape.elements == 0 && !found.shape.matrix());
         match flat.as_ref().and_then(kind) {
-            Some(found) => get(screen, this, found, &Source::Array(out), 1, false),
+            Some(found) => get(screen, found, &Source::Array(out), 1, false),
             None => Ok(invalid()),
         }
     }
@@ -171,7 +171,7 @@ pub struct GetMatrixArray<W>(PhantomData<W>);
 impl<W: Way> Elements for GetMatrixArray<W> {
     fn read(screen: &mut Screen<'_>, (this, Handle(handle), out, Number(count)): Reading) -> Result<Begun, Halt> {
         match matrices(target(screen, this, handle)?, Some(count)) {
-            Some(found) => get(screen, this, found, &Source::Array(out), count, W::TRANSPOSED),
+            Some(found) => get(screen, found, &Source::Array(out), count, W::TRANSPOSED),
             None => Ok(invalid()),
         }
     }
@@ -184,7 +184,7 @@ pub struct GetMatrixPointerArray<W>(PhantomData<W>);
 impl<W: Way> Elements for GetMatrixPointerArray<W> {
     fn read(screen: &mut Screen<'_>, (this, Handle(handle), out, Number(count)): Reading) -> Result<Begun, Halt> {
         match matrices(target(screen, this, handle)?, Some(count)) {
-            Some(found) => get(screen, this, found, &Source::Pointers(out), count, W::TRANSPOSED),
+            Some(found) => get(screen, found, &Source::Pointers(out), count, W::TRANSPOSED),
             None => Ok(invalid()),
         }
     }

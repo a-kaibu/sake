@@ -15,7 +15,12 @@ impl Parser {
         if word == b"struct" || self.record_named(&word).is_some() {
             return self.record_global(storage, &word);
         }
-        let sampler = (word == b"sampler2D" && storage == Storage::Uniform).then_some(Kind::Sampler2D);
+        let sampled = match word.as_slice() {
+            b"sampler2D" => Some(Kind::Sampler2D),
+            b"sampler1D" => Some(Kind::Sampler1D),
+            _ => None,
+        };
+        let sampler = sampled.filter(|_| storage == Storage::Uniform);
         let kind = sampler.or_else(|| Kind::named(&word, self.version)).ok_or_else(|| self.no_type(&word))?;
         // `int` と `bool` は段の間を渡せない。一様変数の呼び出しは読まない。
         if matches!(kind.base(), Kind::Int | Kind::Bool) && matches!(storage, Storage::Attribute | Storage::Varying) {
@@ -38,7 +43,7 @@ impl Parser {
                 Storage::Private | Storage::Varying => self.uninitialized(false)?,
                 Storage::Constant => self.uninitialized(true)?,
                 // 一様変数の初めの値は下で断る。
-                Storage::Uniform if kind == Kind::Sampler2D => return Err(Refused::Type),
+                Storage::Uniform if kind.is_sampler() => return Err(Refused::Type),
                 Storage::Uniform => {}
                 Storage::Attribute => return Err(Refused::Invalid),
             }

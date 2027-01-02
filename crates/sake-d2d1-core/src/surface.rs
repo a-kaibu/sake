@@ -4,7 +4,7 @@ use super::{Refused, Unmeasured};
 use sake_d3d11_core::resource::{BIND_SHADER, BIND_TARGET};
 use sake_d3d11_core::lives::Id;
 use sake_save::Save;
-use sake_vector::form::Format;
+use sake_vector::form::{BGRA, BGRX, Format, RGBA, Requested};
 use sake_vector::real::Real;
 
 /// D2D1_BITMAP_OPTIONS_TARGET。
@@ -13,6 +13,8 @@ pub const TARGET: u32 = 1;
 pub const CANNOT_DRAW: u32 = 2;
 /// D2D1_BITMAP_OPTIONS_CPU_READ。
 const CPU_READ: u32 = 4;
+/// CPU で読むビットマップの選択肢。
+pub const READBACK: u32 = CPU_READ | CANNOT_DRAW;
 /// D2D1_ALPHA_MODE_PREMULTIPLIED。
 pub const PREMULTIPLIED: u32 = 1;
 /// D2D1_ALPHA_MODE_IGNORE。
@@ -86,6 +88,22 @@ pub fn judge(Surface { format, bind }: Surface, asked: Option<Asked>) -> Result<
     };
     if fits { Ok((Format { code: format, alpha }, options)) } else { Err(Refused::PixelFormat) }
 }
+
+/// CreateBitmap1 の選択肢の無いビットマップに、`asked` を頼んだときの形式。
+///
+/// # 契約
+/// - 拒む: 色の形式の透けを掛けない値と指定の無い値と、形式の指定の無いものは `PixelFormat`。他の測っていない組は `Unmeasured`
+/// - 後: 頼んだとおりの組 (guest/d2dmake1.golden) @test(sake_d2d1_core::surface::tests::plain_bitmaps_take_the_measured_formats) @test(sake::guests d2dmake1::the_default_host_matches_windows)
+pub const fn plain_format(Requested { code, alpha }: Requested) -> Result<Format, Refused> {
+    match (code, alpha) {
+        (BGRA | RGBA, PREMULTIPLIED | IGNORE) | (BGRX, IGNORE) | (COVERAGE, PREMULTIPLIED) => Ok(Format { code, alpha }),
+        (BGRA, 0 | STRAIGHT) | (0, 0 | PREMULTIPLIED) => Err(Refused::PixelFormat),
+        _ => Err(Refused::Unmeasured(Unmeasured::Options)),
+    }
+}
+
+/// D2D1_ALPHA_MODE_STRAIGHT。
+const STRAIGHT: u32 = 2;
 
 #[cfg(test)]
 mod tests;

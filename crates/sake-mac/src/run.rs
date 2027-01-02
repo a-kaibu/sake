@@ -18,6 +18,8 @@ pub use sake_x64::Cpu;
 use sake_x64::Reg;
 
 mod load;
+mod processes;
+use processes::Family;
 mod screen;
 mod signals;
 mod trap;
@@ -83,6 +85,9 @@ pub struct Process {
     pending: Pending,
     signals: Signals,
     turns: threads::Turns,
+    /// `files` でのこのプロセスの番号。
+    pid: u32,
+    family: Family,
 }
 
 /// 実行ファイル `exe` を、`contents` の引数と環境で、`executor` で終わるまで実行する。`files` の記述子はプログラムに渡る。
@@ -169,22 +174,25 @@ impl Process {
     /// - 失敗: 変えうる self, spaces, host, input, executor, files — 途中まで処理して止まる
     pub fn step<R: Region, H: Clock + Console + Control, I: Input, X: WideExecutor<Cpu, Region = R, Exit = Exit>, S: Store>(&mut self, spaces: &mut Spaces<R>, host: &mut H, input: &mut I, executor: &mut X, files: &mut Files<S>, options: Options) -> Result<Progress, End> {
         let left = remaining(host, Spent { steps: self.steps, limit: options.step_limit })?;
-        let left = self.turns.sliced(left);
+        let company = !self.family.others.is_empty();
+        let left = self.turns.sliced(left, company);
         if let Some(end) = self.deliver(spaces, files)? {
             return self.finish(spaces, host, files, end);
         }
         let before = self.steps;
         let exit = self.execute(spaces, host, executor, left)?;
-        let over = self.turns.used(self.steps.saturating_sub(before));
+        let over = self.turns.used(self.steps.saturating_sub(before), company);
         let end = match exit {
             Exit::Budget => {
-                self.turns.moved();
+                self.moved();
                 if over {
                     self.rotate(spaces, files)?;
+                    self.yield_process(files)?;
                 }
                 return Ok(Progress::Ran);
             }
             Exit::Syscall => {
+                self.libc.kin.company = company;
                 let mut service = Service { memory: ProcessMemory { space: spaces.of(self.process), layout: &mut self.layout }, files: &mut *files, host, input, pipe: &mut self.pipe, libc: &mut self.libc, pending: &mut self.pending, signals: &mut self.signals };
                 let called = service.call(&mut self.cpu)?;
                 if matches!(called, Called::Sigreturn)
@@ -195,7 +203,7 @@ impl Process {
                 if let Some(end) = self.deliver(spaces, files)? {
                     return self.finish(spaces, host, files, end);
                 }
-                match self.called(spaces, files, host, called, over)? {
+                match self.called(spaces, files, host, (called, over), options)? {
                     Step::Progress(progress) => return Ok(progress),
                     Step::End(end) => end,
                 }
@@ -225,7 +233,7 @@ impl Process {
             },
             Exit::Unsupported(unsupported) => return Err(End::Unsupported(Unsupported::Instruction(unsupported))),
             Exit::LoadSegment(load) => return Err(End::Unsupported(Unsupported::Segment(load.selector()))),
-            Exit::System(_) => return Err(End::Unsupported(Unsupported::Descriptor)),
+            Exit::System(_) | Exit::Far(_) => return Err(End::Unsupported(Unsupported::Descriptor)),
             Exit::Gate(_) => return Err(state("境界の無い実行が境界で止まった")),
         };
         self.finish(spaces, host, files, end)
@@ -236,7 +244,7 @@ impl Process {
         files.set_now(stamp(host.wall()));
         self.memory(spaces).leave(files)?;
         spaces.of(self.process).finish()?;
-        Ok(Progress::Over(end))
+        self.leave(files, host, end)
     }
 
     /// `left` 個までの命令を実行し、数える。
@@ -245,10 +253,11 @@ impl Process {
         let cpu = &mut self.cpu;
         let ran = spaces.of(self.process).turn(self.thread, left, X::base, |memory, budget| {
             let (exit, steps) = executor.advance(cpu, memory, budget).map_err(Broken::Executor)?;
+            let exit = cpu.settle_untabled_far(memory, exit);
             let why = match exit {
                 Exit::Budget => Why::Budget,
                 Exit::Fault(_) => Why::Fault,
-                Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) | Exit::System(_) => Why::Trap,
+                Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) | Exit::System(_) | Exit::Far(_) => Why::Trap,
             };
             Ok(Ran { exit, why, steps })
         })?;

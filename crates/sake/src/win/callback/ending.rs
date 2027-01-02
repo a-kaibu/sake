@@ -2,26 +2,6 @@
 
 use sake_save::Save;
 
-/// FLS の後始末の関数の呼び出し一つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct FlsCleanup {
-    /// 後始末の関数 (`FlsAlloc` に渡したもの)。
-    pub function: u32,
-    /// 渡す値 (スレッドがその番号に置いた 0 でない値)。
-    pub value: u64,
-}
-
-/// FLS の後始末を呼び終えた後。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum FlsDone {
-    /// 関数 (`FlsFree`) の結果としてこの値を返す。
-    Return(u32),
-    /// 眠っているファイバー (記録の番地) を消す続き (`DeleteFiber`)。
-    Fiber(u32),
-    /// スレッドかプロセスの終わりの続き。
-    End(Ending),
-}
-
 /// スレッドかプロセスの終わり (FLS の後始末の後に DLL へ知らせて終える)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Ending {

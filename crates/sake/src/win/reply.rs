@@ -1,7 +1,7 @@
 //! 処理の関数が殻へ返す答え。
 
 use super::pending::Pending;
-use super::{callback, kernel32};
+use super::callback;
 use crate::end::Exception;
 
 /// 関数の処理の結果。
@@ -22,9 +22,9 @@ pub enum Reply {
     /// ゲストの関数を呼び、戻ったら続きを処理する。
     Call(callback::Callback),
     /// 例外を配るか巻き戻す (RaiseException・RtlUnwind)。
-    Seh(kernel32::seh::Request),
+    Seh(sake_kernel32_core::exception::requests::Request),
     /// この記録のファイバーへ切り替える (SwitchToFiber)。
-    Fiber(u32),
+    Fiber(crate::guest::Va),
 }
 
 impl Reply {

@@ -4,7 +4,7 @@ use sake_ordered::BTreeMap;
 
 use super::Namespace;
 use super::shm::{Backing, Change, Visit};
-use crate::userns::places::{Place, inherit};
+use crate::userns::places::{Place, Renumbering, inherit, renumber};
 use crate::userns::table::Fork;
 
 /// 作った名前空間の、初めの nsfs の inode の番号。
@@ -16,15 +16,8 @@ struct Made {
     owner: Place,
     number: u32,
     namespace: Namespace,
-}
-
-/// `execve` で替わるスレッドの番号。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Renumbering {
-    /// 替わる前の番号。
-    pub from: u32,
-    /// 替わった後の番号。
-    pub to: u32,
+    /// 居るスレッドも開いた記述子も無くなって、中のものを消した。
+    retired: bool,
 }
 
 /// IPC の名前空間の表。
@@ -89,17 +82,30 @@ impl Spaces {
         self.made.iter().find(|made| made.number == number).map(|made| made.owner)
     }
 
-    /// `thread` を、持ち主が `owner` の空の新しい名前空間に移す。消えた共有メモリの内容の番号を返す。
+    /// `thread` を、持ち主が `owner` の空の新しい名前空間に移す。
     ///
     /// # 契約
     /// - 後: 鍵も番号も何も無い名前空間に居る @test(sake-linux-core ipc::spaces::tests::a_new_space_is_empty)
-    pub fn create(&mut self, thread: u32, owner: Place) -> Vec<Backing> {
-        let gone = self.leave(thread);
+    pub fn create(&mut self, thread: u32, owner: Place) {
         let number = FIRST_NUMBER.saturating_add(self.next);
         self.next = self.next.saturating_add(1);
         self.members.insert(thread, self.made.len());
-        self.made.push(Made { owner, number, namespace: Namespace::default() });
-        gone
+        self.made.push(Made { owner, number, namespace: Namespace::default(), retired: false });
+    }
+
+    /// nsfs の inode の番号が `number` の、作った名前空間に `thread` を入れる。`None` は始めの名前空間。
+    ///
+    /// # 契約
+    /// - 後: 入った名前空間の鍵が見える @test(sake-linux-core ipc::spaces::tests::an_opened_space_outlives_its_members)
+    pub fn join(&mut self, thread: u32, number: Option<u32>) {
+        match number.and_then(|number| self.made.iter().position(|made| made.number == number && !made.retired)) {
+            Some(at) => {
+                self.members.insert(thread, at);
+            }
+            None => {
+                self.members.remove(&thread);
+            }
+        }
     }
 
     /// 新しいスレッド `child` は `parent` の名前空間に居る。
@@ -108,26 +114,38 @@ impl Spaces {
     }
 
     /// `execve` で、スレッドの番号が替わった。
-    pub fn renumber(&mut self, Renumbering { from, to }: Renumbering) {
-        match self.members.remove(&from) {
-            Some(at) => self.members.insert(to, at),
-            None => self.members.remove(&to),
-        };
+    pub fn renumber(&mut self, threads: Renumbering) {
+        renumber(&mut self.members, threads);
     }
 
-    /// `thread` が名前空間から居なくなる。最後の一つなら名前空間は無くなり、消えた共有メモリの内容の番号を返す。
+    /// `thread` が名前空間から居なくなる。
+    pub fn leave(&mut self, thread: u32) {
+        self.members.remove(&thread);
+    }
+
+    /// 居るスレッドが無く、中のものを消していない名前空間があるか。
+    #[must_use]
+    pub fn orphaned(&self) -> bool {
+        self.made.iter().enumerate().any(|(at, made)| !made.retired && !self.members.values().any(|&other| other == at))
+    }
+
+    /// 居るスレッドが無く、番号が `opened` (開いた記述子の指す番号) にも無い名前空間の中のものを消し、消えた共有メモリの内容の番号を返す。
     ///
     /// # 契約
+    /// - 後: 開いた記述子の指す名前空間は残る @test(sake-linux-core ipc::spaces::tests::an_opened_space_outlives_its_members)
     /// - 後: 対応づけの残る組は、最後に外すまで残る @test(sake-linux-core ipc::spaces::tests::the_last_member_takes_the_segments)
-    pub fn leave(&mut self, thread: u32) -> Vec<Backing> {
-        let Some(at) = self.members.remove(&thread) else { return Vec::new() };
-        if self.members.values().any(|&other| other == at) {
-            return Vec::new();
+    pub fn reap(&mut self, opened: &[u32]) -> Vec<Backing> {
+        let mut gone = Vec::new();
+        for (at, made) in self.made.iter_mut().enumerate() {
+            if made.retired || opened.contains(&made.number) || self.members.values().any(|&other| other == at) {
+                continue;
+            }
+            made.retired = true;
+            made.namespace.messages = super::msg::Queues::default();
+            made.namespace.semaphores = super::sem::Queues::default();
+            gone.extend(made.namespace.segments.retire());
         }
-        let Some(made) = self.made.get_mut(at) else { return Vec::new() };
-        made.namespace.messages = super::msg::Queues::default();
-        made.namespace.semaphores = super::sem::Queues::default();
-        made.namespace.segments.retire()
+        gone
     }
 
     fn all(&mut self) -> impl Iterator<Item = &mut Namespace> {

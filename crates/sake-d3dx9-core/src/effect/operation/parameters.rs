@@ -11,6 +11,8 @@ use super::values::{done, invalid, named, pointed, write};
 use super::{Begun, EffectCase, Function, Screen, refused};
 use crate::effect::lookup;
 use crate::effect::parse::{PIXEL_SHADER, VERTEX_SHADER};
+use crate::effect::Effect;
+use crate::effect::written::{Patch, Record};
 use crate::unknown::{self, E_NOINTERFACE};
 
 /// IID_ID3DXEffect。
@@ -88,9 +90,17 @@ macro_rules! no_function {
 no_function!(GetFunction, Index, "ID3DXEffect::GetFunction。");
 no_function!(GetFunctionByName, Va, "ID3DXEffect::GetFunctionByName。");
 
+/// `handle` の引数の持ち主と番号。
+fn owned(screen: &mut Screen<'_>, this: ComObject, handle: u32) -> Result<Option<(ComObject, u32)>, Halt> {
+    let at = screen.addressed(this, handle)?;
+    Ok(named(screen, at)?.map(|index| (at.on(), index)))
+}
+
 /// `kind` のシェーダー一つの引数が指すシェーダーを、AddRef して返す。
 fn shader(screen: &mut Screen<'_>, this: ComObject, handle: u32, out: Va, kind: u32) -> Result<Begun, Halt> {
-    let index = match given(screen, this, handle)? {
+    let at = screen.addressed(this, handle)?;
+    let this = at.on();
+    let index = match given(screen, at)? {
         Given::Item(lookup::Item::Parameter(index)) => Some(index),
         Given::Null | Given::Item(lookup::Item::Technique(_) | lookup::Item::Pass(_)) => None,
         Given::Text(text) => screen.effect(this)?.table.by_name(None, &text),
@@ -144,13 +154,63 @@ impl Function for SetArrayRange {
     type Args = (ComObject, Handle, Index, Index);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), Index(start), Index(end)): Self::Args) -> Result<Begun, Halt> {
-        let Some(index) = named(screen, this, handle)? else { return Ok(invalid()) };
+        let Some((this, index)) = owned(screen, this, handle)? else { return Ok(invalid()) };
         let found = screen.effect(this)?.table.parameters.get(sake_num::host_len(index)).ok_or(refused(EffectCase::BrokenEffect))?;
         if start > found.elements || end > found.elements {
             return Ok(invalid());
         }
         Ok(done())
     }
+}
+
+/// SetRawValue の位置と長さ。
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Span {
+    /// 引数のレジスターの並びの中の始まりのバイト。
+    pub offset: u32,
+    /// バイトの数。
+    pub bytes: u32,
+}
+
+/// オブジェクトの引数への SetRawValue。実機はその後の使い方で落ちる。
+pub(super) fn overwrite(effect: &mut Effect, owner: u32) {
+    if effect.values.call(Record::Overwritten(owner)).is_some() {
+        effect.overwritten.insert(owner);
+    }
+}
+
+/// 引数 `index` の大きさ (レジスターの並びのバイト)。
+fn size(effect: &Effect, index: u32) -> Option<u32> {
+    sake_num::len32(effect.table.raw_layout(index)?.len())?.checked_mul(4)
+}
+
+/// `data` の呼び出しで使うバイトの数。記録は引数の大きさまで写し、適用は引数の中に収まる分を書く。
+fn taken(effect: &Effect, size: u32, Span { offset, bytes }: Span) -> u32 {
+    bytes.min(if effect.values.recording() { size } else { size.saturating_sub(offset) })
+}
+
+/// 数の引数 `index` の SetRawValue。`data` の足りない分は 0 (実機は写しの後ろのヒープを読む)。
+pub(super) fn raw(effect: &mut Effect, index: u32, span: Span, mut data: Vec<u8>) -> Result<(), Halt> {
+    let size = size(effect, index).ok_or(refused(EffectCase::BrokenEffect))?;
+    data.resize(sake_num::host_len(taken(effect, size, span)), 0);
+    let call = Record::Raw { index, offset: span.offset, bytes: span.bytes, data };
+    let Some(Record::Raw { data, .. }) = effect.values.call(call) else { return Ok(()) };
+    let table = &effect.table;
+    let (Some(layout), Some(found)) = (table.raw_layout(index), table.parameters.get(sake_num::host_len(index))) else {
+        return Err(refused(EffectCase::BrokenEffect));
+    };
+    let start = sake_num::host_len(found.at);
+    let words = start..start.saturating_add(sake_num::host_len(found.bytes / 4));
+    let mut patches = Vec::new();
+    for (at, byte) in (span.offset..).zip(data) {
+        let slot = layout.get(sake_num::host_len(at / 4)).copied().flatten();
+        let Some(slot) = slot else { continue };
+        let shift = (at % 4).saturating_mul(8);
+        let mask = 0xff_u32.checked_shl(shift).ok_or(refused(EffectCase::BrokenEffect))?;
+        let bits = u32::from(byte).checked_shl(shift).ok_or(refused(EffectCase::BrokenEffect))?;
+        patches.push(Patch { word: slot.word, mask, bits, boolean: slot.boolean });
+    }
+    effect.values.store(words, patches).ok_or(refused(EffectCase::BrokenEffect))
 }
 
 /// ID3DXEffect::SetRawValue。
@@ -161,38 +221,19 @@ impl Function for SetRawValue {
     type Args = (ComObject, Handle, Va, Index, Index);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), data, Index(offset), Index(bytes)): Self::Args) -> Result<Begun, Halt> {
-        let Some(index) = named(screen, this, handle)? else { return Ok(invalid()) };
-        let table = &screen.effect(this)?.table;
-        let found = table.parameters.get(sake_num::host_len(index)).ok_or(refused(EffectCase::BrokenEffect))?;
-        let start = sake_num::host_len(found.at);
-        let words = start..start.saturating_add(sake_num::host_len(found.bytes / 4));
-        let Some(layout) = table.raw_layout(index) else {
-            let owner = crate::effect::usage::owner(table, index).ok_or(refused(EffectCase::BrokenEffect))?;
-            screen.effect(this)?.overwritten.insert(owner);
+        let Some((this, index)) = owned(screen, this, handle)? else { return Ok(invalid()) };
+        let effect = screen.effect(this)?;
+        let Some(size) = size(effect, index) else {
+            let owner = crate::effect::usage::owner(&effect.table, index).ok_or(refused(EffectCase::BrokenEffect))?;
+            overwrite(effect, owner);
             return Ok(done());
         };
-        let size = sake_num::len32(layout.len()).and_then(|count| count.checked_mul(4)).ok_or(refused(EffectCase::BrokenEffect))?;
-        let length = bytes.min(size.saturating_sub(offset));
-        let mut read = vec![0; sake_num::host_len(length)];
-        if length != 0 {
+        let span = Span { offset, bytes };
+        let mut read = vec![0; sake_num::host_len(taken(effect, size, span))];
+        if !read.is_empty() {
             screen.guest.read_into(pointed(data)?, &mut read)?;
         }
-        let effect = screen.effect(this)?;
-        let values = effect.values.write(words).ok_or(refused(EffectCase::BrokenEffect))?;
-        for (at, byte) in (offset..).zip(read) {
-            let slot = layout.get(sake_num::host_len(at / 4)).copied().flatten();
-            let Some(slot) = slot else { continue };
-            let local = sake_num::host_len(slot.word).checked_sub(start).ok_or(refused(EffectCase::BrokenEffect))?;
-            let word = values.get_mut(local).ok_or(refused(EffectCase::BrokenEffect))?;
-            let mut parts = word.to_le_bytes();
-            if let Some(part) = parts.get_mut(sake_num::host_len(at % 4)) {
-                *part = byte;
-            }
-            *word = u32::from_le_bytes(parts);
-            if slot.boolean {
-                *word = u32::from(*word != 0);
-            }
-        }
+        raw(screen.effect(this)?, index, span, read)?;
         Ok(done())
     }
 }

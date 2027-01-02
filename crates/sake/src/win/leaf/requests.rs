@@ -58,12 +58,12 @@ impl<'a, 'l> Requests<'a, 'l> {
     }
 
     /// ExitProcess ([`Windows::exit_process`])。
-    pub(in crate::win) fn exit_process(self, (win, env): (&mut Windows, &mut Env<'_>), thread: ThreadId, code: u32) -> Result<Reply, End> {
+    pub(in crate::win) fn exit_process(&mut self, (win, env): (&mut Windows, &mut Env<'_>), thread: ThreadId, code: u32) -> Result<Reply, End> {
         win.exit_process(self.0, env, thread, code)
     }
 
     /// ExitThread ([`Windows::end_thread`])。
-    pub(in crate::win) fn end_thread(self, (win, env): (&mut Windows, &mut Env<'_>), thread: ThreadId, code: u32) -> Result<Reply, End> {
+    pub(in crate::win) fn end_thread(&mut self, (win, env): (&mut Windows, &mut Env<'_>), thread: ThreadId, code: u32) -> Result<Reply, End> {
         win.end_thread(self.0, env, thread, code)
     }
 }

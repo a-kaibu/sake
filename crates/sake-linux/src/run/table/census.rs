@@ -1,5 +1,6 @@
 //! 表の全体を数え、並べる。
 
+use sake_linux_core::seccomp::Confinement;
 use sake_linux_core::userns::Global;
 use sake_linux_core::groups::Waiter;
 use sake_linux_core::jobcontrol::Asked;
@@ -77,6 +78,11 @@ impl<C> Table<C> {
         None
     }
 
+    /// 番号 `listener` の通知の記述子の濾過を持つ、終わっていないスレッドがあるか。
+    pub(in crate::run) fn holds_listener(&self, listener: u64) -> bool {
+        self.0.values().filter_map(Slot::entries).flat_map(BTreeMap::values).any(|entry| matches!(&entry.strand.own.confinement, Confinement::Filtered(filters) if filters.holds(listener)))
+    }
+
     /// 全てのプロセス (終わって受け取られていないものも) の、グループの判断に要るものを `members` に足す。
     pub(in crate::run) fn all_members(&self, members: &mut Vec<Member>) {
         for slot in self.0.values() {
@@ -113,6 +119,24 @@ impl<C> Table<C> {
             }
         }
         queued
+    }
+
+    /// 利用者 `user` のスレッドと、受け取られていないプロセスの数。順番の来ているスレッドは呼ぶ側が数える。
+    pub(in crate::run) fn owned_by(&self, user: Global) -> u64 {
+        let mut owned = 0_u64;
+        for slot in self.0.values() {
+            for entry in slot.entries().into_iter().flat_map(BTreeMap::values) {
+                if entry.strand.own.user() == user {
+                    owned = owned.saturating_add(1);
+                }
+            }
+            if let Slot::Zombie(zombie) = slot
+                && zombie.own.user() == user
+            {
+                owned = owned.saturating_add(1);
+            }
+        }
+        owned
     }
 
     /// まだ終わっていないプロセスの番号の一つ。
@@ -216,9 +240,14 @@ impl<C> Table<C> {
     /// 途中で待っている呼び出しが、待っているもの。止められたプロセスの呼び出しは数えない。
     ///
     /// # 契約
-    /// - 後: 全ての待っている呼び出しから決めた、待つもの @test(processes_behave_like_linux)
-    pub(in crate::run) fn awaited(&self) -> Idle<Instant> {
+    /// - 後: 全ての待っている呼び出しから決めた、待つもの。`alarm` は記述子のタイマーの次の時刻で、呼び出しが何を待っていても起こす @test(processes_behave_like_linux)
+    pub(in crate::run) fn awaited(&self, alarm: Option<Instant>) -> Idle<Instant> {
         let mut waits = Vec::new();
+        if let Some(at) = alarm
+            && self.blocked()
+        {
+            waits.push((Some(at), false));
+        }
         for slot in self.0.values() {
             if let Slot::Live(process) = slot {
                 let halted = process.state.job.halted().is_some();

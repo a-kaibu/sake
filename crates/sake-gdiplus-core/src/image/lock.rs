@@ -32,6 +32,12 @@ use crate::objects::{answer, held};
 const READ: u32 = 1;
 /// 書くための貸し出し (ImageLockModeWrite)。
 const WRITE: u32 = 2;
+
+/// 貸し出しの印 `flags` が、書くための貸し出しか。
+pub(crate) const fn writing(flags: u32) -> bool {
+    flags & WRITE != 0
+}
+
 /// 呼び元の置き場所を使う貸し出し (ImageLockModeUserInputBuf)。
 const MINE: u32 = 4;
 /// 貸し出しの印の最大。これより上のビットは拒む。

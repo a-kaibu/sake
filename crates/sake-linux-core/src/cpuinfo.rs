@@ -32,6 +32,8 @@ pub enum Processor {
         version: [u32; 4],
         /// 番号 0x80000001 の EAX・EBX・ECX・EDX。
         extended: [u32; 4],
+        /// 番号 7 の副番号 0 の EAX・EBX・ECX・EDX。
+        structured: [u32; 4],
         /// CPU の名前 (番号 0x80000002 から)。
         name: [u8; 48],
     },
@@ -114,9 +116,11 @@ const COUNT_FLAGS: [&str; 32] = [
 ];
 /// 番号 0x80000001 の ECX のビットの呼び名 (機能の語 6)。
 const LONG_FLAGS: [&str; 6] = ["lahf_lm", "cmp_legacy", "svm", "extapic", "cr8_legacy", "abm"];
+/// 番号 7 の副番号 0 の EBX のビットの呼び名 (機能の語 9)。
+const STRUCTURED_FLAGS: [&str; 9] = ["fsgsbase", "tsc_adjust", "sgx", "bmi1", "hle", "avx2", "", "smep", "bmi2"];
 
 /// x86-64 の内容。64 ビットのカーネルは、FPU の不具合の欄を出さない。
-fn x64(maker: [u32; 4], version: [u32; 4], extended: [u32; 4], name: &[u8]) -> Vec<u8> {
+fn x64(maker: [u32; 4], version: [u32; 4], [extended, structured]: [[u32; 4]; 2], name: &[u8]) -> Vec<u8> {
     let Named { vendor, family, model, stepping, line } = named(maker, version);
     let [level, ..] = maker;
     let [_, _, counts, features] = version;
@@ -140,6 +144,8 @@ fn x64(maker: [u32; 4], version: [u32; 4], extended: [u32; 4], name: &[u8]) -> V
     listed(&mut out, (added & !features).into(), &EXTENDED_FLAGS);
     listed(&mut out, counts.into(), &COUNT_FLAGS);
     listed(&mut out, long.into(), &LONG_FLAGS);
+    let [_, words, ..] = structured;
+    listed(&mut out, words.into(), &STRUCTURED_FLAGS);
     let bogomips = megahertz.saturating_mul(2);
     out.extend_from_slice(format!("\nbugs\t\t:\nbogomips\t: {bogomips}.00\nclflush size\t: {line}\ncache_alignment\t: {line}\naddress sizes\t: 48 bits physical, 48 bits virtual\npower management:\n\n").as_bytes());
     out
@@ -162,7 +168,7 @@ fn arm(features: u64) -> Vec<u8> {
 pub fn cpuinfo(processor: &Processor) -> Vec<u8> {
     match *processor {
         Processor::X86 { maker, version, name } => x86(maker, version, &name),
-        Processor::X64 { maker, version, extended, name } => x64(maker, version, extended, &name),
+        Processor::X64 { maker, version, extended, structured, name } => x64(maker, version, [extended, structured], &name),
         Processor::Arm { features } => arm(features),
     }
 }

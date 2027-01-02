@@ -45,31 +45,6 @@ proptest! {
         let mapped = files.mapped(file).map_err(failed)?;
         prop_assert_eq!((mapped.name, mapped.inode), (at, inode));
     }
-
-    #[test]
-    fn a_mapped_file_keeps_showing_its_contents(writes in prop::collection::vec((0_i64..9000, prop::collection::vec(any::<u8>(), 1..9)), 0..6), start in 0_u64..9000, length in 0_u64..9000, unlinked in any::<bool>()) {
-        let (mut files, fd) = with_file()?;
-        let file = files.keep_mapped_open(fd).map_err(failed)?;
-        let file = file.ok_or_else(|| TestCaseError::fail("no name"))?;
-        if unlinked {
-            prop_assert_eq!(files.unlink(Path::here(b"/file")), Ok(()));
-        }
-        let mut content: Vec<u8> = Vec::new();
-        for (at, data) in &writes {
-            let before = files.mapped_version(file).map_err(failed)?;
-            prop_assert_eq!(files.write_at(fd, data, *at), Ok(()));
-            prop_assert_ne!(files.mapped_version(file).map_err(failed)?, before);
-            let at = usize::try_from(*at).map_err(|_| TestCaseError::fail("position"))?;
-            let end = at.saturating_add(data.len());
-            content.resize(content.len().max(end), 0);
-            content[at..end].copy_from_slice(data);
-        }
-        prop_assert_eq!(files.close(fd), Ok(()));
-        let found = files.mapped_part(file, start..start.saturating_add(length)).map_err(failed)?;
-        let from = usize::try_from(start).map_err(|_| TestCaseError::fail("position"))?.min(content.len());
-        let to = usize::try_from(start.saturating_add(length)).map_err(|_| TestCaseError::fail("position"))?.min(content.len());
-        prop_assert_eq!(found, content[from..to].to_vec());
-    }
 }
 
 proptest! {

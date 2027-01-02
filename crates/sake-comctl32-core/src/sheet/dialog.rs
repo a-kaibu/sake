@@ -21,6 +21,7 @@ mod entry;
 mod gathering;
 mod icon;
 mod messages;
+mod modeless;
 mod notifying;
 mod next;
 mod opening;
@@ -31,8 +32,10 @@ mod posted;
 mod premature;
 mod proc;
 mod state;
+mod starting;
 mod stepping;
 mod switching;
+mod tabicon;
 #[cfg(test)]
 mod tests;
 

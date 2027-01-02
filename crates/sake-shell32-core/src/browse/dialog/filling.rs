@@ -1,25 +1,16 @@
 //! フォルダーの中身を木の子として入れる。
 
 use sake_save::Save;
-use sake_winapi::guest::Va;
 use sake_winapi::step::Step;
+use sake_winapi::word::Word;
 
 use super::{BrowseCase, Boxes, Export, Next, Node, Request, Returns, Told, Turn, allocate, call, choosing, done, mismatched, open_at, open_mut, opening, refused, value};
+use super::shape::{self, Parent, Record};
 use crate::browse::{Entry, children};
 
 const TVM_INSERTITEM: u32 = 0x1100;
-/// TVI_ROOT。
-const ROOT: u32 = 0xFFFF_0000;
-/// TVI_LAST。
-const LAST: u32 = 0xFFFF_0002;
-/// TVIF_TEXT・IMAGE・PARAM・SELECTEDIMAGE・CHILDREN。
-const MASK: u32 = 0x67;
 /// フォルダーの画像の番号。
 pub const FOLDER_IMAGE: u32 = 3;
-/// TVINSERTSTRUCTA の大きさ。
-const RECORD: u32 = 48;
-/// その中の pszText の位置。
-const TEXT_AT: u32 = 24;
 
 /// 入れ終わった後の続き。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -63,23 +54,24 @@ fn pending(entries: &[Entry]) -> Result<Vec<Pending>, sake_winapi::step::Halt> {
     Ok(listed.into_iter().map(|child| Pending { name: child.name, text: child.text, expandable: child.expandable }).collect())
 }
 
-/// 名前 `text` の項目の TVINSERTSTRUCTA の後に名前を続けたバイト (pszText は後で入れる)。
-fn record(parent: u32, text: &[u16], expandable: bool, node: usize) -> Result<Vec<u8>, sake_winapi::step::Halt> {
+/// 名前 `text` の項目の TVINSERTSTRUCTA の後に名前を続けたバイトと、pszText の位置 (中身は後で入れる)。
+fn record(parent: Parent, text: &[u16], expandable: bool, node: usize, word: Word) -> Result<Record, sake_winapi::step::Halt> {
     let mut name = Vec::with_capacity(text.len());
     for &unit in text {
         name.push(u8::try_from(unit).ok().filter(u8::is_ascii).ok_or_else(|| refused(BrowseCase::Name))?);
     }
     let param = u32::try_from(node).map_err(|_| refused(BrowseCase::Folder))?;
-    let fields = [parent, LAST, MASK, 0, 0, 0, 0, 0, FOLDER_IMAGE, FOLDER_IMAGE, u32::from(expandable), param];
-    let mut bytes: Vec<u8> = fields.iter().flat_map(|word| word.to_le_bytes()).collect();
-    bytes.extend_from_slice(&name);
-    bytes.push(0);
-    Ok(bytes)
+    let mut record = shape::record(parent, FOLDER_IMAGE, expandable, param, word);
+    record.bytes.extend_from_slice(&name);
+    record.bytes.push(0);
+    Ok(record)
 }
 
-/// ブロック `block` の pszText を後ろの名前にする。
+/// ブロック `block` の pszText を、欄の後ろの名前にする。
 fn point_text(state: &mut Boxes<'_>, block: u32) -> Result<(), sake_winapi::step::Halt> {
-    state.guest.write(Va::new(block.wrapping_add(TEXT_AT)), &block.wrapping_add(RECORD).to_le_bytes())
+    let record = shape::record(Parent::Root, FOLDER_IMAGE, false, 0, state.word);
+    let after = u32::try_from(record.bytes.len()).map_err(|_| refused(BrowseCase::Folder))?;
+    shape::write_pointer(&mut state.guest, block.wrapping_add(record.text_at), block.wrapping_add(after), state.word)
 }
 
 fn send(state: &Boxes<'_>, hwnd: u32, block: u32, next: Stage) -> Turn {
@@ -92,7 +84,7 @@ pub(super) fn root(state: &Boxes<'_>, hwnd: u32, entries: &[Entry]) -> Turn {
     let rest = pending(entries)?;
     let parts = &open_at(state.open, hwnd)?.nodes.first().ok_or_else(mismatched)?.parts;
     let name = parts.last().ok_or_else(|| refused(BrowseCase::DriveRoot))?;
-    let bytes = record(ROOT, name, !rest.is_empty(), 0)?;
+    let bytes = record(Parent::Root, name, !rest.is_empty(), 0, state.word)?.bytes;
     allocate(Vec::new(), bytes, Stage::RootBlocked { hwnd, rest })
 }
 
@@ -117,7 +109,7 @@ fn next(state: &mut Boxes<'_>, hwnd: u32, node: usize, mut rest: Vec<Pending>, a
     let handle = parent.handle;
     let index = open.nodes.len();
     open.nodes.push(Node { parts, handle: 0, filled: false });
-    let bytes = record(handle, &child.text, child.expandable, index)?;
+    let bytes = record(Parent::Item(handle), &child.text, child.expandable, index, state.word)?.bytes;
     allocate(free, bytes, Stage::Blocked { hwnd, node, index, rest, after })
 }
 

@@ -1,6 +1,6 @@
 //! ソケットの要求 (受け付け・接続・送受信・shutdown) の欄の確かめ。欄の扱いは Linux 6.8 の `io_uring/net.c` による。
 
-use super::entry::Entry;
+use super::entry::{Entry, SELECT};
 use super::operation::{Operation, Unprepared};
 
 /// `IORING_OP_SENDMSG`。
@@ -61,6 +61,22 @@ impl Sending {
     }
 }
 
+/// 受けるバッファの指し方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Choice {
+    /// 要求の番地。
+    Address,
+    /// 組から選ぶ。
+    Group(u16),
+    /// 組 `group` から選んで使いかけのバッファ (`MSG_WAITALL` の続き)。番地と長さは要求の欄に置く。
+    Held {
+        /// 組。
+        group: u16,
+        /// バッファの番号。
+        id: u16,
+    },
+}
+
 /// 送受信の待ち方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Manner {
@@ -70,6 +86,8 @@ pub struct Manner {
     pub dont_wait: bool,
     /// 全て移すまで待つ (`MSG_WAITALL`)。
     pub wait_all: bool,
+    /// 受け取るたびに答えを置いて待ち続ける (`IORING_RECV_MULTISHOT`)。
+    pub repeating: bool,
 }
 
 /// 送受信の欄を確かめる。
@@ -79,8 +97,10 @@ const fn transfer(entry: &Entry, sending: Sending) -> Result<Operation, Unprepar
     if flags & !allowed != 0 {
         return Err(Unprepared::Invalid);
     }
-    // (緩衝の組を使わない MULTISHOT は EINVAL。組を使う要求は、ここに来ない)
-    if flags & MULTISHOT != 0 {
+    let selects = entry.flags & SELECT != 0;
+    // (繰り返す受け取りは組から選び、長さは指さず、全てを待たない)
+    let repeating = flags & MULTISHOT != 0;
+    if repeating && (!selects || entry.operation_flags & WAIT_ALL != 0 || entry.length != 0) {
         return Err(Unprepared::Invalid);
     }
     if flags & FIXED_BUFFER != 0 {
@@ -88,8 +108,9 @@ const fn transfer(entry: &Entry, sending: Sending) -> Result<Operation, Unprepar
     }
     // (送る向きは MSG_NOSIGNAL を足すので、SIGPIPE は送られない)
     let message_flags = if sending.receives() { entry.operation_flags } else { entry.operation_flags | NO_SIGNAL };
-    let manner = Manner { poll_first: flags & POLL_FIRST != 0, dont_wait: message_flags & DONT_WAIT != 0, wait_all: message_flags & WAIT_ALL != 0 };
-    Ok(Operation::Message { sending, descriptor: entry.descriptor, address: entry.address, length: entry.length, flags: message_flags, manner })
+    let manner = Manner { poll_first: flags & POLL_FIRST != 0, dont_wait: message_flags & DONT_WAIT != 0, wait_all: message_flags & WAIT_ALL != 0, repeating };
+    let choice = if selects { Choice::Group(entry.buffer_index) } else { Choice::Address };
+    Ok(Operation::Message { sending, descriptor: entry.descriptor, address: entry.address, length: entry.length, flags: message_flags, manner, choice })
 }
 
 /// send の欄を確かめる。`addr2` は番地、`addr_len` はその長さで、続く 2 バイトは 0。
@@ -123,8 +144,10 @@ pub(super) const fn accept(entry: &Entry) -> Result<Operation, Unprepared> {
         return Err(Unprepared::Invalid);
     }
     let flags = entry.operation_flags;
-    if entry.priority != 0 {
-        return Err(Unprepared::Unheld);
+    let repeating = entry.priority & ACCEPT_MULTISHOT != 0;
+    // (繰り返し受け付けて登録した枠に開くのは、空きを選ぶ指定だけ)
+    if repeating && entry.file_index != 0 && entry.file_index != u32::MAX {
+        return Err(Unprepared::Invalid);
     }
     // (登録した枠に開く指定は、CLOEXEC と一緒には使えない)
     if entry.file_index != 0 {
@@ -133,7 +156,7 @@ pub(super) const fn accept(entry: &Entry) -> Result<Operation, Unprepared> {
     if flags & !(CLOSE_ON_EXEC | NONBLOCK) != 0 {
         return Err(Unprepared::Invalid);
     }
-    Ok(Operation::Accept { descriptor: entry.descriptor, at: entry.address, size: entry.offset, flags })
+    Ok(Operation::Accept { descriptor: entry.descriptor, at: entry.address, size: entry.offset, flags, repeating })
 }
 
 /// connect の欄を確かめる。番地の長さは `addr2` の下の 32 ビット。

@@ -7,6 +7,7 @@ use sake_save::Save;
 use crate::bitmap::{Bitmap, Lock};
 use crate::converting::Converter;
 use crate::decoder::state::Decoding;
+use crate::encoder::Encoding;
 use crate::foreign::{self, Direct, Lazy, Scaled};
 use crate::holds::Kind;
 use crate::metadata::state::{Listing, MetaReader};
@@ -54,6 +55,12 @@ pub enum Face {
     FormatInfo,
     /// IWICColorContext。
     ColorContext,
+    /// IWICBitmapEncoder。
+    Encoder,
+    /// IWICBitmapFrameEncode。
+    EncodeFrame,
+    /// 絵の設定の IPropertyBag2。
+    Options,
 }
 
 /// WIC の物の種類と状態。
@@ -99,6 +106,12 @@ pub enum Object {
     GuestDirect(Direct),
     /// ゲストの作った源の写しのインターフェイスに任せた大きさの変換。
     GuestDirectScaler(Direct),
+    /// 絵のファイルのエンコーダー。
+    Encoder(Box<Encoding>),
+    /// エンコーダー (番地) の作る絵。
+    EncodeFrame(u32),
+    /// 絵の設定の入れ物。
+    Options,
 }
 
 impl Object {
@@ -123,6 +136,9 @@ impl Object {
             Object::Reader(_) => Face::Reader,
             Object::Names(_) => Face::Names,
             Object::Info(_) => Face::Info,
+            Object::Encoder(_) => Face::Encoder,
+            Object::EncodeFrame(_) => Face::EncodeFrame,
+            Object::Options => Face::Options,
         }
     }
 
@@ -142,7 +158,7 @@ impl Object {
                     Kind::Clipper
                 }
             }
-            Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) => Kind::Filter,
+            Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::Encoder(_) | Object::EncodeFrame(_) | Object::Options => Kind::Filter,
         }
     }
 
@@ -154,7 +170,8 @@ impl Object {
     pub fn holds(&self) -> Vec<u32> {
         match self {
             // ゲストの作った源への参照は、Release がゲストを呼んで返す (DLL の Release)。
-            Object::Factory | Object::Palette(_) | Object::Stream(_) | Object::Decoder(_) | Object::Info(_) | Object::ColorContext(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => Vec::new(),
+            Object::Factory | Object::Palette(_) | Object::Stream(_) | Object::Decoder(_) | Object::Info(_) | Object::ColorContext(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) | Object::Encoder(_) | Object::Options => Vec::new(),
+            Object::EncodeFrame(encoder) => vec![*encoder],
             Object::Bitmap(bitmap) => bitmap.holds(),
             Object::Lock(lock) => vec![lock.bitmap()],
             Object::Converter(converter) => converter.holds(),

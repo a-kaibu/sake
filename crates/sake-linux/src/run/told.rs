@@ -2,7 +2,9 @@
 
 use sake_linux_core::inotify;
 use sake_mem::guest::len64;
-use sake_files::{SocketLink, Fixed, IdFile, Told, Transport};
+use sake_files::{SocketLink, Fixed, IdFile, Ipc, Told, Transport};
+use sake_linux_core::ipc::listing;
+use sake_process::space::Object;
 use sake_files::InternetRow;
 use sake_linux_core::userns::Global;
 use sake_linux_core::userns::table::{Side, Touching};
@@ -10,6 +12,7 @@ use sake_files::store::Store;
 use sake_linux_core::{netlink, limits, net, cmdline, cpuinfo, volume};
 use crate::calls::{self, ToldRead};
 use crate::disk::Disk;
+use super::init;
 use sake_linux_core::system::{self, Counted};
 use sake_linux_core::stat::{Activity, Life};
 use sake_linux_core::status::self;
@@ -19,10 +22,20 @@ use crate::machine::Machine;
 use crate::errno::Errno;
 use crate::signals::Signals;
 use crate::thread::{ProcessState, Thread};
+use sake_linux_core::timens::{self, Shift};
+
 use super::options::{Clocks, Memories};
 use super::report::{report, describe, told_activity, Seen};
 use crate::run::table::{Placed, Run, Slot, Task, View};
 use super::{Processes, exit, failure, broken};
+
+/// 1 秒のナノ秒。
+const SECOND: u64 = 1_000_000_000;
+
+/// スレッド `thread` の見る、起動からの時計のずれ。
+pub(super) fn boot_shift<S: Store>(disk: &Disk<S>, thread: u32) -> Shift {
+    disk.times.offsets(thread).of(timens::Clock::Boottime)
+}
 
 impl<M: Machine> Processes<M> {
     /// `task` の読む `/proc/<番号>` のファイルの内容を写して、戻す答えを返す。引数の並びは読むたびに今のメモリから作り、様子の一行は
@@ -40,14 +53,14 @@ impl<M: Machine> Processes<M> {
         let asked = cmdline::Part { at: from, count };
         let piece = match told {
             Told::Arguments(process) => {
-                let Some((area, arguments)) = self.arguments(memories, task, process.0)? else { return Ok(failure(Errno::NoProcess)) };
+                let Some((area, arguments)) = self.arguments(memories, task, self.process_behind(task, process.0))? else { return Ok(failure(Errno::NoProcess)) };
                 cmdline::piece(&area, arguments, asked).to_vec()
             }
             Told::Environment(process) => {
-                let Some((area, arguments)) = self.arguments(memories, task, process.0)? else { return Ok(failure(Errno::NoProcess)) };
+                let Some((area, arguments)) = self.arguments(memories, task, self.process_behind(task, process.0))? else { return Ok(failure(Errno::NoProcess)) };
                 cmdline::environment(&area, arguments, asked).to_vec()
             }
-            Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(..) | Told::Maps(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::IdMap(..) | Told::Fixed(_) => {
+            Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(..) | Told::Maps(_) | Told::Sizes(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Listed(_) | Told::Paging | Told::LocalSockets | Told::IdMap(..) | Told::TimeOffsets(_) | Told::Fixed(_) => {
                 if from == 0 || disk.files.kept(fd).is_none() {
                     let Some(line) = self.text(memories, task, disk, told, clocks)? else { return Ok(failure(Errno::NoProcess)) };
                     disk.files.keep(fd, line).map_err(broken)?;
@@ -72,22 +85,27 @@ impl<M: Machine> Processes<M> {
             Told::Name(process) => self.name(task, process.0),
             Told::Status(process) => self.line(memories, task, disk, process.0)?,
             Told::Report(process) => self.report_on(memories, task, disk, process.0)?,
-            Told::Maps(process) => self.maps(memories, task, disk, process.0)?,
+            Told::Maps(process) => self.maps(memories, task, disk, self.process_behind(task, process.0))?,
+            Told::Sizes(process) => self.statm(memories, task, self.process_behind(task, process.0))?,
             Told::Mounts(_, list) => {
                 let root = disk.files.volume(sake_files::Path::here(b"/")).map_err(broken)?;
                 Some(calls::volume::listed(list, root))
             }
-            Told::IdMap(process, file) => Some(id_file(disk, Touching { actor: task.process.number(), target: process.0 }, file)),
+            Told::IdMap(process, file) => Some(id_file(disk, Touching { actor: task.process.number(), target: self.process_behind(task, process.0) }, file)),
+            Told::TimeOffsets(process) => Some(disk.times.offsets_for_children(self.process_behind(task, process.0)).listed()),
             Told::Processors => Some(cpuinfo::cpuinfo(&self.machine.processor())),
             Told::Memory => Some(self.usage(memories, task, disk)?.meminfo()),
-            Told::Uptime => Some(system::uptime(system::Ran { uptime: clocks.uptime, busy: self.busy })),
+            Told::Paging => Some(self.usage(memories, task, disk)?.vmstat()),
+            Told::Listed(list) => Some(self.listed(memories, task, disk, list)?),
+            Told::Uptime => Some(system::uptime(system::Ran { uptime: clocks.uptime, busy: self.busy, shift: boot_shift(disk, task.thread) })),
             Told::Statistics => {
                 let waiting = self.tasks.count(|run, _| run == Run::Suspended);
                 let counted = Counted {
                     uptime: clocks.uptime,
                     busy: self.busy,
                     niced: self.niced,
-                    booted: clocks.booted,
+                    // (起動した時刻は、起動からの時計が進んで見える分だけ前)
+                    booted: boot_shift(disk, task.thread).host(clocks.booted.saturating_mul(SECOND)) / SECOND,
                     switches: self.switches,
                     started: self.spawned,
                     running: self.active().saturating_add(1).saturating_sub(waiting),
@@ -119,11 +137,14 @@ impl<M: Machine> Processes<M> {
             // (汚れは無く、記憶の約束しすぎの方針は Linux の始めの値の 0: 目安で判断する)
             Told::Fixed(Fixed::Tainted | Fixed::Overcommit) => Some(b"0\n".to_vec()),
             Told::Fixed(Fixed::LogRestriction) => Some(b"1\n".to_vec()),
-            Told::Fixed(Fixed::NodeName) => Some(system::name_setting(&disk.host_names(task.process.number()).node)),
-            Told::Fixed(Fixed::DomainName) => Some(system::name_setting(&disk.host_names(task.process.number()).domain)),
+            Told::Fixed(Fixed::NodeName) => Some(system::name_setting(&disk.host_names(task.thread).node)),
+            Told::Fixed(Fixed::DomainName) => Some(system::name_setting(&disk.host_names(task.thread).domain)),
             Told::Fixed(Fixed::SystemName) => Some(system::setting(calls::SYSTEM_NAME)),
             Told::Fixed(Fixed::Release) => Some(system::setting(calls::RELEASE)),
             Told::Fixed(Fixed::Build) => Some(system::setting(calls::BUILD)),
+            // (CPU が 32 個までのカーネルの、番号の上限の初めの値)
+            Told::Fixed(Fixed::MostProcesses) => Some(b"32768\n".to_vec()),
+            Told::Fixed(Fixed::ControlGroups) => Some(b"0::/\n".to_vec()),
             Told::Fixed(Fixed::GroupLimit) => Some(format!("{}\n", limits::SUPPLEMENTARY_GROUPS_MAX).into_bytes()),
             Told::Fixed(Fixed::MostEvents) => Some(format!("{}\n", inotify::MOST_EVENTS).into_bytes()),
             Told::Fixed(Fixed::MostInstances) => Some(format!("{}\n", inotify::MOST_INSTANCES).into_bytes()),
@@ -140,21 +161,25 @@ impl<M: Machine> Processes<M> {
     /// プロセス `process` の `/proc/<番号>/stat` の一行。居なければ `None`。
     pub(super) fn line<S: Store>(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &Disk<S>, process: u32) -> Result<Option<Vec<u8>>, End> {
         // (先に終わった長の終了コードは、プロセスが終わるまで親に伝わらない)
-        let ended = |departed: Thread, held: &ProcessState, threads: u64| report(disk, &departed, held, &Signals::default(), Life::Ended(Exit::Code(0)), threads);
+        let seen = (disk, boot_shift(disk, task.thread));
+        let ended = |departed: &Thread, held: &ProcessState, threads: u64| report(seen, (departed, held.number()), held, &Signals::default(), Life::Ended(Exit::Code(0)), threads);
+        if let Some((view, activity)) = self.lesser(task, process) {
+            return Self::living(memories, seen, (&view, process), activity).map(Some);
+        }
         if process == task.process.number() {
             return match self.leading(task) {
-                Some((view, activity)) => Self::living(memories, disk, &view, activity).map(Some),
-                None => Ok(task.process.departed.map(|departed| ended(departed, &task.process, self.tasks.population(process).saturating_add(2)))),
+                Some((view, activity)) => Self::living(memories, seen, (&view, process), activity).map(Some),
+                None => Ok(task.process.departed.as_ref().map(|departed| ended(departed, &task.process, self.tasks.population(process).saturating_add(2)))),
             };
         }
         match self.tasks.get(process) {
-            None => Ok(None),
-            Some(Slot::Zombie(zombie)) => Ok(Some(report(disk, &zombie.own, &zombie.process, &zombie.signals, Life::Ended(exit(&zombie.end)?), 1))),
-            Some(Slot::Live(live)) if let Some(departed) = live.state.departed => Ok(Some(ended(departed, &live.state, self.tasks.population(process)))),
+            None => Ok((process == init::INIT).then(init::line)),
+            Some(Slot::Zombie(zombie)) => Ok(Some(report(seen, (&zombie.own, process), &zombie.process, &zombie.signals, Life::Ended(exit(&zombie.end)?), 1))),
+            Some(Slot::Live(live)) if let Some(departed) = &live.state.departed => Ok(Some(ended(departed, &live.state, self.tasks.population(process)))),
             Some(Slot::Live(_) | Slot::Lent(_)) => {
                 let leader = self.tasks.leader(process).ok_or(state("スレッドの無いプロセス"))?;
                 let (state, entry) = self.tasks.thread(leader).ok_or(crate::end::state("スレッドの無いプロセス"))?;
-                Self::living(memories, disk, &entry.view(state, self.tasks.population(process)), entry.activity()).map(Some)
+                Self::living(memories, seen, (&entry.view(state, self.tasks.population(process)), process), entry.activity()).map(Some)
             }
         }
     }
@@ -165,40 +190,43 @@ impl<M: Machine> Processes<M> {
         let user = task.own.user();
         let mut queued = len64(task.signals.queued(&task.process.handlers));
         queued = queued.saturating_add(self.tasks.queued_by(user));
-        let ended = |departed: Thread, held: &ProcessState, threads: u64| describe(&departed, held, &Signals::default(), status::Life::Ended, (queued, threads), Seen::of(disk, task.process.number(), held.number()));
+        let ended = |departed: &Thread, held: &ProcessState, threads: u64| describe((departed, held.number()), held, &Signals::default(), status::Life::Ended, (queued, threads), Seen::of(disk, task.process.number(), held.number()));
+        if let Some((view, activity)) = self.lesser(task, process) {
+            return Self::reported(memories, (&view, process), disk, told_activity(activity), (queued, task.process.number())).map(Some);
+        }
         if process == task.process.number() {
             return match self.leading(task) {
-                Some((view, activity)) => Self::reported(memories, &view, disk, told_activity(activity), (queued, task.process.number())).map(Some),
-                None => Ok(task.process.departed.map(|departed| ended(departed, &task.process, self.tasks.population(process).saturating_add(2)))),
+                Some((view, activity)) => Self::reported(memories, (&view, process), disk, told_activity(activity), (queued, task.process.number())).map(Some),
+                None => Ok(task.process.departed.as_ref().map(|departed| ended(departed, &task.process, self.tasks.population(process).saturating_add(2)))),
             };
         }
         match self.tasks.get(process) {
-            None => Ok(None),
-            Some(Slot::Zombie(zombie)) => Ok(Some(describe(&zombie.own, &zombie.process, &zombie.signals, status::Life::Ended, (queued, 1), Seen::of(disk, task.process.number(), process)))),
-            Some(Slot::Live(live)) if let Some(departed) = live.state.departed => Ok(Some(ended(departed, &live.state, self.tasks.population(process)))),
+            None => Ok((process == init::INIT).then(init::described)),
+            Some(Slot::Zombie(zombie)) => Ok(Some(describe((&zombie.own, process), &zombie.process, &zombie.signals, status::Life::Ended, (queued, 1), Seen::of(disk, task.process.number(), process)))),
+            Some(Slot::Live(live)) if let Some(departed) = &live.state.departed => Ok(Some(ended(departed, &live.state, self.tasks.population(process)))),
             Some(Slot::Live(_) | Slot::Lent(_)) => {
                 let leader = self.tasks.leader(process).ok_or(state("スレッドの無いプロセス"))?;
                 let (held, entry) = self.tasks.thread(leader).ok_or(state("スレッドの無いプロセス"))?;
-                Self::reported(memories, &entry.view(held, self.tasks.population(process)), disk, told_activity(entry.activity()), (queued, task.process.number())).map(Some)
+                Self::reported(memories, (&entry.view(held, self.tasks.population(process)), process), disk, told_activity(entry.activity()), (queued, task.process.number())).map(Some)
             }
         }
     }
 
     /// 終わっていないプロセス `task` の `status` の内容。
-    pub(super) fn reported<S: Store>(memories: &mut Memories<'_, M::Region>, task: &View<'_, M::Cpu>, disk: &Disk<S>, activity: status::Activity, (queued, reader): (u64, u32)) -> Result<Vec<u8>, End> {
+    pub(super) fn reported<S: Store>(memories: &mut Memories<'_, M::Region>, (task, number): (&View<'_, M::Cpu>, u32), disk: &Disk<S>, activity: status::Activity, (queued, reader): (u64, u32)) -> Result<Vec<u8>, End> {
         let process = task.process.number();
         let Some((umask, descriptors)) = disk.files.holdings(sake_files::Process(process)) else { return Err(state("生きているプロセスの記述子の表が無い")) };
         let (sizes, text) = memories.of(task.placed.process)?.sizes()?;
         let activity = if task.process.job.halted().is_some() { status::Activity::Stopped } else { activity };
         let life = status::Life::Alive { activity, umask, descriptors, sizes, text };
-        Ok(describe(task.own, task.process, task.signals, life, (queued, task.threads), Seen::of(disk, reader, process)))
+        Ok(describe((task.own, number), task.process, task.signals, life, (queued, task.threads), Seen::of(disk, reader, process)))
     }
 
     /// 終わっていないプロセス `task` の一行。
-    pub(super) fn living<S: Store>(memories: &mut Memories<'_, M::Region>, disk: &Disk<S>, task: &View<'_, M::Cpu>, activity: Activity) -> Result<Vec<u8>, End> {
+    pub(super) fn living<S: Store>(memories: &mut Memories<'_, M::Region>, seen: (&Disk<S>, Shift), (task, number): (&View<'_, M::Cpu>, u32), activity: Activity) -> Result<Vec<u8>, End> {
         let memory = memories.of(task.placed.process)?.measures()?;
         let activity = if task.process.job.halted().is_some() { Activity::Stopped } else { activity };
-        Ok(report(disk, task.own, task.process, task.signals, Life::Alive(activity, memory), task.threads))
+        Ok(report(seen, (task.own, number), task.process, task.signals, Life::Alive(activity, memory), task.threads))
     }
 
     /// `placed` の引数の文字列のあった所 ([`ProcessMemory::argument_strings`])。
@@ -214,6 +242,22 @@ fn id_file<S: Store>(disk: &Disk<S>, touching: Touching, file: IdFile) -> Vec<u8
         IdFile::Users => disk.users.read_map(touching, Side::User),
         IdFile::Groups => disk.users.read_map(touching, Side::Group),
         IdFile::Setgroups => if disk.users.allows_setgroups(target) { b"allow\n".to_vec() } else { b"deny\n".to_vec() },
+    }
+}
+
+impl<M: Machine> Processes<M> {
+    /// `/proc/sysvipc` の下の一覧。読むスレッドの IPC の名前空間のもの。
+    fn listed<S: Store>(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &Disk<S>, list: Ipc) -> Result<Vec<u8>, End> {
+        let namespace = self.ipc.of(task.thread);
+        let view = disk.users.view(task.process.number());
+        Ok(match list {
+            Ipc::Messages => listing::messages(&namespace.messages, view),
+            Ipc::Semaphores => listing::semaphores(&namespace.semaphores, view),
+            Ipc::Segments => {
+                let memory = memories.of(task.placed.process)?;
+                listing::segments(&namespace.segments, view, |backing| memory.space.sparse_resident(Object::Segment(backing.0)))
+            }
+        })
     }
 }
 

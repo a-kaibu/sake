@@ -1,0 +1,28 @@
+//! `/proc` に見えるスレッドと、番号 1 のプロセス。
+
+use sake_testkit::linux;
+
+use super::place;
+
+#[test]
+fn thread_directories_match_linux() {
+    let place = place(linux::CAUGHT).unwrap();
+    for scene in ["thread_directories", "thread_directories_ended"] {
+        place.compare(&[scene], &[]).unwrap();
+    }
+}
+
+#[test]
+fn process_one_matches_linux() {
+    place(linux::CAUGHT).unwrap().compare(&["process_one"], &[]).unwrap();
+}
+
+#[test]
+fn process_files_match_linux() {
+    place(linux::CAUGHT).unwrap().compare(&["process_files"], &[]).unwrap();
+}
+
+#[test]
+fn sysv_listings_match_linux() {
+    place(linux::CAUGHT).unwrap().compare(&["listings"], &[]).unwrap();
+}

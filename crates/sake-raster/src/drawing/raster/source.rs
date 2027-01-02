@@ -43,6 +43,19 @@ impl<'a> Source<'a> {
         }
     }
 
+    /// テクスチャの色をそのまま不透明に置く塗りなら、そのテクスチャと座標。
+    ///
+    /// # 契約
+    /// - 拒む: テクスチャの色を変える頂点の色か、元の色で置き換えない混ぜ方か、アルファのある描く先なら `None`
+    /// - 後: 画素がテクスチャの標本の青・緑・赤だけで決まるときの塗り方 @test(an_opaque_texture_paints_what_the_general_path_paints)
+    pub(super) fn opaque(&self, blend: Blend, alpha: bool) -> Option<Opaque<'a>> {
+        let Source::Texture { texture, dye, across, down, .. } = self else { return None };
+        // 掛ける値が 1、足す色が 0 で、アルファは 1。
+        let unchanged = *dye == Dye { tint: [u8::MAX, u8::MAX, u8::MAX, 0], glow: [0, 0, 0, u8::MAX] };
+        // アルファ 1 の Over は元の色そのもの。
+        (unchanged && !alpha && matches!(blend, Blend::Over | Blend::Replace)).then_some(Opaque { texture: *texture, across: *across, down: *down })
+    }
+
     /// 行 `y` の画素が、列ごとに一つのテクセルだけを読むなら、その行のテクセル。
     ///
     /// # 契約
@@ -127,3 +140,31 @@ impl Line<'_> {
         done
     }
 }
+
+/// テクスチャの色をそのまま不透明に置く塗り。
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Opaque<'a> {
+    /// テクスチャ。
+    texture: Texture<'a>,
+    /// テクセルの単位の横の座標。
+    across: Plane,
+    /// テクセルの単位の縦の座標。
+    down: Plane,
+}
+
+impl Opaque<'_> {
+    /// 行 `y` の、列 `start` からの画素 `pixels` を塗る。塗れない行は `false`。
+    ///
+    /// # 契約
+    /// - 後: 塗った画素は一般の経路の値。縦の座標が列で変わる行と、行を読めない行は何も変えない @test(an_opaque_texture_paints_what_the_general_path_paints)
+    pub(super) fn paint(&self, y: u16, start: usize, pixels: &mut [Channels<u8>]) -> bool {
+        let Some(row) = self.down.row(y).and_then(|v| self.texture.row(v)) else { return false };
+        for (x, pixel) in (u16::clamped(start)..).zip(pixels) {
+            *pixel = row.pixel(self.across.at(x, y));
+        }
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests;

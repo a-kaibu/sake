@@ -26,6 +26,13 @@ pub enum Unsupported {
         /// セレクタ。
         selector: u16,
     },
+    /// 遠い分岐か復帰で、64 ビットのプロセスが 32 ビットのコードへ移った。
+    Compatibility {
+        /// 命令のアドレス。
+        pc: u64,
+        /// コードセグメントのセレクタ。
+        selector: u16,
+    },
     /// この CPU か、この形の動作では移れない関数へ、シグナルを配る。
     Handler {
         /// 命令のアドレス。
@@ -77,6 +84,8 @@ pub enum Case {
     EndlessLock,
     /// 送り手の来ない伝文の受け取りか、空きのできない列への送り。
     EndlessMessage,
+    /// 通知を限りなく待つ。
+    EndlessNotification,
     /// ソケット、端末、`/proc`、他の epoll の見張りと、`EPOLLEXCLUSIVE`。
     Watching,
     /// 写しに渡さない指定、ファイルに穴を空ける指定、先にページを置く指定の madvise と、ファイルの内容に戻す `MADV_DONTNEED`。

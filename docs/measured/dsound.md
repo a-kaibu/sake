@@ -35,8 +35,8 @@
 ## DirectSoundCreate の DSBUFFERDESC (guest/dsoundseven.golden、808、2026-12-21、体験版 2199)
 
 - 序数 1 は DirectSoundCreate。
-- DirectSoundCreate の装置は 0x24 の DSBUFFERDESC の guid3DAlgorithm を、DS3DALG_NO_VIRTUALIZATION でなければ読まない: 知らない値でも DSBCAPS_CTRL3D の有無に依らず DS_OK。DirectSoundCreate8 の装置は知らない値を E_INVALIDARG にする (dsound8.golden)。
-- DS3DALG_NO_VIRTUALIZATION は DSBCAPS_CTRL3D が無ければ一次・二次とも E_INVALIDARG (出力先は 0)、あれば DS_OK。
+- 知らない guid3DAlgorithm は読み捨てる (3D の算法の GUID の節)。
+- DS3DALG_NO_VIRTUALIZATION は DSBCAPS_CTRL3D が無ければ E_INVALIDARG (出力先は 0)。
 
 ## DirectSoundCreate の装置の 0x24 バイトの DSBUFFERDESC と一次バッファの旗 (guest/dsdesc7.golden、808 実機、2026-12-21、体験版 0b71)
 
@@ -49,7 +49,7 @@
 - 作成の行列は DirectSoundCreate と同じ: 出力先 NULL は E_INVALIDARG、集約は CLASS_E_NOAGGREGATION (出力先は 0)。
 - 照会: IID_IDirectSound8 と IID_IDirectSound は同じポインタ、IID_IUnknown は別のポインタ、IID_IDirectSoundBuffer は E_NOINTERFACE。
 - VerifyCertification は DS_UNCERTIFIED (1) を書いて DS_OK。
-- DSBUFFERDESC は 0x14 と 0x24 のどちらも受ける。0x24 で guid3DAlgorithm が 0 でないのに DSBCAPS_CTRL3D が無いと、一次・二次とも E_INVALIDARG で出力先は 0。
+- DSBUFFERDESC は 0x14 と 0x24 のどちらも受ける。guid3DAlgorithm の扱いは 3D の算法の GUID の節。
 - 一次バッファの作ったときの形式は 22050 Hz・2 チャンネル・8 ビット (avg 0xac44、align 2)。SetFormat の後は据えた形式。GetCaps は flags 9 (PRIMARY|LOCSOFTWARE)、大きさは形式に依らず 0x8000。
 - 二次バッファ (0x14 でも 0x24 でも) は IID_IDirectSoundBuffer8 を同じポインタで返す。
 
@@ -111,3 +111,29 @@
 - 音量・パン・周波数の制御の旗 (0x80・0x40・0x20) の無いバッファは、読むのも変えるのも DSERR_CONTROLUNAVAIL で、出力先に触れない。
   範囲の外の値と NULL の出力先の E_INVALIDARG が先
 - SetSpeakerConfig は構成 0〜9 (ステレオの 4 は開き 5〜180 度つきも) で DS_OK を返し、値は変えない。他は E_INVALIDARG。CreateSoundBuffer が記述の形式とバイト数の組で断るときは、出力先に触れない (guest/dsoundwidth.golden、32 ビットと x64)。
+
+## 3D の算法の GUID (guest/dsoundalg.golden、CI の Windows、2027-01-01)
+
+DirectSoundCreate と DirectSoundCreate8 の装置は同じ答え。
+
+- 0 と知らない GUID は、一次・二次のどの旗でも DS_OK (読み捨てる)。
+- DS3DALG_NO_VIRTUALIZATION・HRTF_FULL・HRTF_LIGHT は、DSBCAPS_CTRL3D のある二次バッファだけが受ける。一次バッファ
+  (CTRL3D があっても) と CTRL3D の無いバッファは E_INVALIDARG で、出力先は 0。
+- HRTF は使えず仮想化なしになる。LOCDEFER の無いバッファは CreateSoundBuffer が DS_NO_VIRTUALIZATION (0x0878000A) で
+  バッファを作り、Play は DS_OK。LOCDEFER のバッファは作成が DS_OK で、最初の Play と Stop の後の Play が
+  DS_NO_VIRTUALIZATION (複製も同じ)。鳴っている間と、鳴り終わって Stop していない間の Play は DS_OK。
+- LOCDEFER の二次バッファの GetCaps は LOCSOFTWARE を足さず、再生しても変わらない。一次バッファは足す。
+
+## 旗・記述の大きさ・GetCaps の大きさ・照会 (guest/dsoundrest.golden、CI の Windows、2027-01-02)
+
+- DSBUFFERDESC の大きさは 0x14 と 0x24 だけを受け、他は E_INVALIDARG (7 と 8 の装置)。
+- 定義の無い旗、LOCHARDWARE と LOCSOFTWARE の両方、LOCDEFER と置き場所の旗の組は E_INVALIDARG。TRUEPLAYPOSITION は受ける。
+- 8 の装置の二次バッファは CTRL3D と CTRLPAN の組を E_INVALIDARG にする。7 の装置は受ける。
+- 7 の装置は CTRLFX と旗 0x2000 を DSERR_DS8_REQUIRED にする。8 の装置は、CTRLFX のバッファが 150 ミリ秒分
+  (サンプル数は切り捨て) より短ければ DSERR_BUFFERTOOSMALL、LOCHARDWARE と組むと E_NOTIMPL (出力先に NULL)。
+  他の断りは出力先に触れない。
+- 装置の GetCaps は大きさ 0x60 だけ、バッファの GetCaps は 0x14 だけを受け、他は E_INVALIDARG。
+- IUnknown の facade への照会は、本体の照会と同じ答えで本体のポインタを返す。IDirectSound8 と IDirectSoundBuffer8 は
+  8 の装置だけで、一次バッファは IDirectSoundBuffer8 に E_NOINTERFACE。
+- 装置を手放した後の一次バッファは SetFormat・GetFormat・Lock・GetStatus が E_INVALIDARG で出力先に触れない回もあれば、
+  プロセスが落ちる回もある (解放済みのメモリを使っている) ので、ゲストには残していない。

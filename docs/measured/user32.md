@@ -1766,3 +1766,51 @@ guest/windowrgn.c (x64 は guest/x64windowrgn.c) の記録。
 - 持ち主の持たれるウィンドウを活性にしたあと持ち主が活性を受け取っても、IME のウィンドウは持たれるウィンドウのすぐ上に残る。
 - 活性のウィンドウを壊すと、順で前の見えるウィンドウの組で最後に活性だったウィンドウが活性を受け取る。
 - CI の実機は前面を取れず、活性が持ち主へ移らない。golden は前面を取れた 808 のもの (guest/windows-2025/showowned.diff・x64showowned.diff)。
+
+## DrawEdge の対角線の縁 (guest/drawdiag.golden・drawslope.golden、CI の Windows、2027-01-01)
+
+- 辺の指定が左と上だけ、か右と下だけなら左上から右下への線、他は左下から右上への線。線は長い辺を短い辺で割った商の画素を一段とし、短い辺の長さの段を進む (45 度とは限らない)。
+- 外の一重を引くと横を一段の幅、縦を一段の高さだけ縮め、内の一重を引く。上の指定があれば左の辺、無ければ右の辺が動き、右の指定があれば上の辺、無ければ下の辺が動く。BF_ADJUST の返す矩形はこの縮め方だけで決まり、辺の指定の有無によらない。
+- 下の指定があれば影の色、無ければ光の色。辺の指定が無くても戻り値は TRUE。
+- BF_MIDDLE は残った矩形の線の片側を塗る。段の高さが 1 か左上からの線では上の指定が右側、急な線では左の指定が無いのが右側。急な線の左側だけは段の届かない行も幅いっぱいに塗り、他は段の数の行まで塗る。
+- 幅か高さが 0 以下なら何も描かない (対角線でない縁と違い、辺を入れ替えない)。
+
+## DrawFrameControl の大きさを変えるつまみ (guest/drawgrip.golden、CI の Windows)
+
+- DFC_SCROLL の DFCS_SCROLLSIZEGRIP (8) と DFCS_SCROLLSIZEGRIPLEFT (0x10)。矩形の全体を COLOR_3DFACE で塗り、短い辺を一辺にした正方形を右下に置いて斜めの線を描く。TRUE を返し、最後のエラーは 0。幅か高さが 0 以下なら何も描かず FALSE (最後のエラーは変えない)。
+- 線の並びは一辺ごとに違う (一辺 1 から 17 を測った)。一辺 1 と 2 は矩形の外にも描く。左向きは 4 以下で斜めの線にならない。
+
+## 持ち主の持ち主がある組 (guest/showchain.golden、日本語版 Windows 11)
+
+- ShowOwnedPopups は、相手を持ち主に辿る全てへ WM_SHOWWINDOW を送る (直の持ち主でないものも含む)。
+- 組の Z 順の知らせは、持ち主を辿った一番上のウィンドウと、それを辿る全て。前からの順で、一番上の持ち主が終わり。
+- 隠れた持たれるウィンドウを見せると、それを持つ見えるウィンドウと自分が組の中で前へ出て、それらが WM_WINDOWPOSCHANGED を受ける。
+- 持たれるウィンドウを隠しても、持ち主を辿った先は描き直さない。
+- CI の Windows は前面になれず、活性の持たれるウィンドウを隠しても活性が移らない (guest/windows-2025/showchain.diff)。
+
+## DrawFrameControl のチェックボックス (guest/drawcheck.golden、CI の Windows)
+
+- DFC_BUTTON の DFCS_BUTTONCHECK と DFCS_BUTTON3STATE は、矩形の短い辺を一辺にした正方形を中ほどに置く (端数は切り捨て)。TRUE を返し、最後のエラーは 0。幅か高さが 0 以下なら何も描かず FALSE。
+- 箱は、外側の上と左が COLOR_3DSHADOW、下と右が COLOR_3DHILIGHT。内側の左が COLOR_3DDKSHADOW、下が COLOR_3DLIGHT。内側の上の線は一辺 9 から、右の線は一辺 8 から。一辺 1 は一辺 2 の箱。FLAT と MONO は全ての線が COLOR_WINDOWFRAME。
+- 中は COLOR_WINDOW (PUSHED と INACTIVE は COLOR_3DFACE)。印は COLOR_WINDOWTEXT (INACTIVE と三状態は COLOR_3DSHADOW) で、形は一辺ごとに違う (1 から 19 を測った。20 からは箱の中に塗らない画素ができるので扱わない)。
+- 三状態の印のある中は、3DFACE と 3DHILIGHT の市松。色を替えて COLOR_3DHILIGHT が白でないときは市松でなく COLOR_3DHILIGHT の一色になる (sake は色を替えられないので市松だけ)。
+
+## DrawFrameControl のラジオボタン (guest/drawradio.golden、CI の Windows)
+
+- DFC_BUTTON の DFCS_BUTTONRADIO は、チェックボックスと同じ正方形に描く。TRUE を返し、最後のエラーは 0。
+- 丸い縁の色はチェックボックスの箱と同じ層 (3DSHADOW・3DDKSHADOW・3DLIGHT・3DHILIGHT、FLAT と MONO は全て WINDOWFRAME)。中は COLOR_WINDOW (PUSHED と INACTIVE は 3DFACE)、印は COLOR_WINDOWTEXT (INACTIVE は 3DSHADOW)。
+- 形は一辺ごとに違う (1 から 19 を測った)。小さい一辺では正方形の左上の一画素外にも塗る。
+
+## DrawFrameControl のメニューの印 (guest/drawmenu.golden、CI の Windows)
+
+- DFC_MENU の DFCS_MENUARROW・MENUCHECK・MENUBULLET・MENUARROWRIGHT は、矩形を白で塗り、黒で印を置く。システムの色 9 色を替えても、DC の文字と背景の色を替えても、白と黒のまま。TRUE を返し、最後のエラーは 0。幅か高さが 0 以下なら何も描かず FALSE で、最後のエラーは変えない。
+- 状態の旗 (INACTIVE・PUSHED・CHECKED・HOT・ADJUSTRECT・FLAT・MONO) は一つずつ試してどれも絵を変えず、ADJUSTRECT でも矩形は変わらない。旗を二つ以上組んだものは扱わない。
+- 形は短い辺ごとに違う。置く正方形の上端は (高さ - 短い辺) / 2 下、左端は (幅 - 短い辺) / 2 右 (切り捨て) で、短い辺が 12 未満かつ幅が 12 以上なら 1 画素左。一辺 1 と 2 では矩形の外にも黒を置く。
+- 測ったのは幅と高さが 22 まで。それより大きい矩形は扱わない。
+
+## DrawFrameControl のキャプションのボタン (guest/drawcaption.golden、CI の Windows)
+
+- DFC_CAPTION の閉じる・最小化・最大化・元に戻す・ヘルプは、押しボタン (DFCS_BUTTONPUSH) と同じ面を塗ってから COLOR_BTNTEXT で記号を置く。TRUE を返し、最後のエラーは 0。
+- 状態の旗は押しボタンと同じ面になる。記号は、PUSHED で右下へ 1 画素、INACTIVE は 3DHILIGHT を右下に 3DSHADOW を元の位置に、HOT は COLOR_HOTLIGHT (スクロールの矢印と同じ)。CHECKED は記号をずらさない。
+- 記号は短い辺ごとに違う絵を、矩形の中ほどの正方形 (端数は切り捨て) に置く。短い辺が 5 未満なら無い。1x1 の閉じるボタンだけは FALSE でも最後のエラーが 0 になる。
+- 測ったのは幅と高さが 22 まで。それより大きい矩形は扱わない。

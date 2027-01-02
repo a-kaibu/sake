@@ -1,5 +1,7 @@
 //! dsound の関数が返す HRESULT。
 
+/// DS_NO_VIRTUALIZATION: 頼んだ算法を使わずに仮想化なしで扱う成功の答え。
+pub const DS_NO_VIRTUALIZATION: u32 = 0x0878_000A;
 /// HRESULT の DS_OK。
 pub const DS_OK: u32 = 0;
 /// HRESULT の E_INVALIDARG。
@@ -12,6 +14,10 @@ pub const DSERR_PRIOLEVELNEEDED: u32 = 0x8878_0046;
 pub const DSERR_INVALIDCALL: u32 = 0x8878_0032;
 /// DSERR_ALREADYINITIALIZED。
 pub const DSERR_ALREADYINITIALIZED: u32 = 0x8878_0082;
+/// DSERR_DS8_REQUIRED (7 の装置は扱わない旗)。
+pub const DSERR_DS8_REQUIRED: u32 = 0x8878_00BE;
+/// DSERR_BUFFERTOOSMALL。
+pub const DSERR_BUFFERTOOSMALL: u32 = 0x8878_00B4;
 /// DSERR_ALLOCATED。
 pub const DSERR_ALLOCATED: u32 = 0x8878_000A;
 /// DSERR_NODRIVER (音を出す装置を指さない GUID、guest/dsguid.golden)。

@@ -132,8 +132,10 @@ pub struct Report<'a> {
     pub name: &'a [u8],
     /// 生死。
     pub life: Life,
-    /// 番号。
+    /// プロセスの番号。
     pub process: u32,
+    /// 内容にするスレッドの番号。長のスレッドはプロセスの番号と同じ。
+    pub thread: u32,
     /// 親の番号。
     pub parent: u32,
     /// 追っているプロセスの番号 (無ければ 0)。
@@ -160,6 +162,22 @@ pub struct Report<'a> {
     pub switches: [u64; 2],
     /// プロセスのスレッドの数。
     pub threads: u64,
+    /// no_new_privs。
+    pub no_new_privileges: bool,
+    /// seccomp の縛りの番号 (0・1・2) と、重ねた濾過の数。
+    pub seccomp: (u32, usize),
+}
+
+/// `/proc/<番号>/statm` の内容。ページの数で、大きさ、置いた量、そのうち分け合う量、実行できる所、0、データとスタック、0。
+///
+/// # 契約
+/// - 後: 七つの数と改行 @test(sake-linux-core status::tests::the_pages_are_counted)
+#[must_use]
+pub fn statm(sizes: &Sizes) -> Vec<u8> {
+    let pages = |bytes: u64| bytes / PAGE;
+    let resident = sizes.own.saturating_add(sizes.shared);
+    let data = sizes.data.saturating_add(sizes.stack);
+    format!("{} {} {} {} 0 {} 0\n", pages(sizes.size), pages(resident), pages(sizes.shared), pages(sizes.executable), pages(data)).into_bytes()
 }
 
 /// `Name` の欄 (改行と `\` は書き替える)。
@@ -233,10 +251,10 @@ pub fn status(report: &Report<'_>) -> Vec<u8> {
     if let Some(mask) = umask {
         out.extend_from_slice(format!("Umask:\t{mask:04o}\n").as_bytes());
     }
-    let Report { process, parent, tracer, group, session, user, user_group, queued, queue_limit, threads, .. } = *report;
-    out.extend_from_slice(format!("State:\t{state}\nTgid:\t{process}\nNgid:\t0\nPid:\t{process}\nPPid:\t{parent}\nTracerPid:\t{tracer}\n").as_bytes());
+    let Report { process, thread, parent, tracer, group, session, user, user_group, queued, queue_limit, threads, .. } = *report;
+    out.extend_from_slice(format!("State:\t{state}\nTgid:\t{process}\nNgid:\t0\nPid:\t{thread}\nPPid:\t{parent}\nTracerPid:\t{tracer}\n").as_bytes());
     out.extend_from_slice(format!("Uid:\t{user}\t{user}\t{user}\t{user}\nGid:\t{user_group}\t{user_group}\t{user_group}\t{user_group}\n").as_bytes());
-    out.extend_from_slice(format!("FDSize:\t{descriptors}\nGroups:\t \nNStgid:\t{process}\nNSpid:\t{process}\nNSpgid:\t{group}\nNSsid:\t{session}\nKthread:\t0\n").as_bytes());
+    out.extend_from_slice(format!("FDSize:\t{descriptors}\nGroups:\t \nNStgid:\t{process}\nNSpid:\t{thread}\nNSpgid:\t{group}\nNSsid:\t{session}\nKthread:\t0\n").as_bytes());
     if let Some((sizes, text)) = held {
         memory(&mut out, sizes, text);
     }
@@ -248,7 +266,9 @@ pub fn status(report: &Report<'_>) -> Vec<u8> {
     for (label, set) in [("CapInh", 0), ("CapPrm", held), ("CapEff", held), ("CapBnd", EVERY_CAPABILITY), ("CapAmb", 0)] {
         out.extend_from_slice(format!("{label}:\t{set:016x}\n").as_bytes());
     }
-    out.extend_from_slice(b"NoNewPrivs:\t0\nSeccomp:\t0\nSeccomp_filters:\t0\nSpeculation_Store_Bypass:\tnot vulnerable\nSpeculationIndirectBranch:\tnot affected\n");
+    let (mode, filters) = report.seccomp;
+    out.extend_from_slice(format!("NoNewPrivs:\t{}\nSeccomp:\t{mode}\nSeccomp_filters:\t{filters}\n", u8::from(report.no_new_privileges)).as_bytes());
+    out.extend_from_slice(b"Speculation_Store_Bypass:\tnot vulnerable\nSpeculationIndirectBranch:\tnot affected\n");
     out.extend_from_slice(b"Cpus_allowed:\t1\nCpus_allowed_list:\t0\nMems_allowed:\t1\nMems_allowed_list:\t0\n");
     let [voluntary, involuntary] = report.switches;
     out.extend_from_slice(format!("voluntary_ctxt_switches:\t{voluntary}\nnonvoluntary_ctxt_switches:\t{involuntary}\n").as_bytes());

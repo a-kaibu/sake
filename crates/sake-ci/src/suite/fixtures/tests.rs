@@ -27,6 +27,9 @@ fn picked(files: Vec<File>) -> Picked {
         ("crates/sake-mac/Cargo.toml", ""),
         ("crates/sake-mac/tests/messaging.rs", "let path = root.join(\"guest/mac/golden\");"),
         ("crates/sake-mac/tests/macos.rs", "let files = sake_testkit::mac::files();"),
+        ("crates/sake-mac/tests/dynamic.rs", ""),
+        ("crates/sake-wasm/Cargo.toml", ""),
+        ("crates/sake-wasm/tests/differential/main.rs", ""),
         ("crates/sake-mac-core/Cargo.toml", ""),
         ("crates/sake-mac-core/src/lib.rs", ""),
         ("crates/sake-cli/Cargo.toml", ""),
@@ -53,6 +56,15 @@ fn windows_record_and_resource_reach_the_fake_host_and_v8() {
         assert_eq!(whole(&picked), BTreeSet::from(["sake-node::node"]), "{path}");
     }
     assert_eq!(whole(&chosen(&["guest/x64/shape.rc"])), BTreeSet::from(["sake::pe_object"]));
+}
+
+#[test]
+fn a_changed_instruction_runs_every_comparison_of_ends() {
+    for package in ["sake-x64", "sake-cpu", "sake-ssa"] {
+        let picked = chosen(&[&format!("crates/{package}/src/exec.rs")]);
+        assert_eq!(whole(&picked), BTreeSet::from(["sake-linux::native", "sake-mac::dynamic", "sake-mac::macos", "sake-wasm::differential"]), "{package}");
+    }
+    assert!(whole(&chosen(&["crates/sake-x64/tests/iced.rs"])).is_empty());
 }
 
 #[test]
@@ -136,5 +148,13 @@ fn editing_translated_fixture_policy_runs_the_entire_translated_binary() {
         let change = Change { files: vec![edit(path, Some("fn old() {}"), Some("fn new() {}"))] };
         let Ok(Choice::Some(picked)) = select(&change, Some(&map), &repo) else { panic!("試験を選べない") };
         assert_eq!(picked.fresh.contains(&whole), !path.ends_with("scope.rs"), "{path}");
+    }
+}
+
+/// フォントの一覧を変えた PR は、並ぶ族を確かめる試験を走らせる (#3442 の後、main で落ちた)。
+#[test]
+fn a_new_font_reaches_the_family_listing() {
+    for path in ["crates/sake-ci/src/fonts.rs", "crates/sake-guestbuild/src/fonts.rs"] {
+        assert!(chosen(&[path]).fresh.contains(&("sake::guests".to_owned(), Part::Module("listed".to_owned()))), "{path}");
     }
 }

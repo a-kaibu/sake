@@ -4,7 +4,7 @@ use sake_num::{Absent, OrAbsent as _};
 
 use super::numbers::every;
 use crate::appkit::library::Method;
-use crate::foundation::library::{Info, Text};
+use crate::foundation::library::{Collection, Info, Number, Text, Value};
 
 /// ホストの呼び出しの種類の印 (RAX の上の 8 ビット)。
 pub const CLASS: u32 = 0x7E00_0000;
@@ -100,6 +100,12 @@ pub enum Call {
     RetainCount,
     /// `NSLog` と Foundation の情報のメソッド。レジスタはメソッドの呼び出しのままで、RCX は R10 に移す。
     Info(Info),
+    /// `NSDictionary` と `NSAttributedString` のメソッド。レジスタはメソッドの呼び出しのままで、RCX は R10 に移す。
+    Value(Value),
+    /// 配列と辞書。
+    Collection(Collection),
+    /// `NSNumber` のメソッド。
+    Number(Number),
     /// AppKit のメソッド。
     App(Method),
 }

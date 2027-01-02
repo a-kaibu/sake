@@ -6,6 +6,7 @@
 
 use sake_gdi32_core::look::Smoothing;
 use sake_geom::{Point, Rect, Size};
+use sake_num::Clamped;
 
 use crate::color::Color;
 use sake_raster::gdi::region::Area;
@@ -62,9 +63,9 @@ pub const fn keeps_picture(message: u32) -> bool {
             | 0x0215 | 0x0281 | 0x0282
             // LVM_GETIMAGELIST, LVM_GETITEMCOUNT, LVM_GETITEMA, LVM_GETNEXTITEM, LVM_GETITEMRECT, LVM_GETSTRINGWIDTHA, LVM_GETHEADER
             | 0x1002 | 0x1004 | 0x1005 | 0x100C | 0x100E | 0x1011 | 0x101F
-            // LVM_GETITEMSTATE, LVM_GETITEMTEXTA, LVM_GETSELECTEDCOUNT, LVM_GETEXTENDEDLISTVIEWSTYLE,
+            // LVM_GETCOLUMNA, LVM_GETITEMSTATE, LVM_GETITEMTEXTA, LVM_GETSELECTEDCOUNT, LVM_GETEXTENDEDLISTVIEWSTYLE,
             // LVM_GETCOLUMNORDERARRAY, LVM_GETSELECTIONMARK, LVM_GETITEMW, LVM_GETSTRINGWIDTHW, LVM_GETITEMTEXTW
-            | 0x102C | 0x102D | 0x1032 | 0x1037 | 0x103B | 0x1042 | 0x104B | 0x1057 | 0x1073
+            | 0x1019 | 0x102C | 0x102D | 0x1032 | 0x105F | 0x1037 | 0x103B | 0x1042 | 0x104B | 0x1057 | 0x1073
     )
 }
 
@@ -157,16 +158,22 @@ pub struct Canvas {
     pub client: Size<u32>,
     /// 見出しの高さ。
     pub header: u32,
+    /// 更新の領域を囲む長方形。
+    pub update: Area,
 }
 
 /// 項目を描く前の NMLVCUSTOMDRAW。
 ///
 /// # 契約
-/// - 後: 描く前の段と、見出しの下の長方形。項目の欄は 0 @test(a_prepaint_names_the_dc_and_the_area_below_the_header) @test(sake::guests listshow::the_default_host_matches_windows)
+/// - 後: 描く前の段と、更新の領域の見出しの下の長方形。項目の欄は 0 @test(a_prepaint_names_the_dc_and_the_area_below_the_header) @test(sake::guests listshow::the_default_host_matches_windows)
 #[must_use]
 pub fn prepaint_bytes(list: &Sender<'_>, canvas: Canvas) -> Vec<u8> {
-    let Canvas { dc, client, header } = canvas;
-    let mut words = vec![list.hwnd, list.id, NM_CUSTOMDRAW, PREPAINT, dc, 0, header, client.width, client.height];
+    let Canvas { dc, client, header, update } = canvas;
+    let across = |at: i64| u32::clamped(at.max(0).min(i64::from(client.width)));
+    let (left, right) = (across(update.left), across(update.right));
+    let top = u32::clamped(update.top.max(i64::from(header)));
+    let bottom = u32::clamped(update.bottom.min(i64::from(client.height)));
+    let mut words = vec![list.hwnd, list.id, NM_CUSTOMDRAW, PREPAINT, dc, left, top, right, bottom];
     words.resize(CUSTOM_WORDS, 0);
     words.iter().flat_map(|word| word.to_le_bytes()).collect()
 }

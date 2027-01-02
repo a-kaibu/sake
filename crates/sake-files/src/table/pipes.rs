@@ -66,7 +66,7 @@ impl Table {
             // (伝文は先頭の一つの長さ。無ければ 0)
             Target::Inet(id) => (self.internet.get(&id)?.kind == SocketKind::Datagram).then(|| self.datagrams.front(id).map(|datagram| datagram.data.len()).absent(Absent::Empty, 0)),
             Target::Route(id) => Some(self.datagrams.front(id).map(|datagram| datagram.data.len()).absent(Absent::Empty, 0)),
-            Target::Node(_) | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Terminal { .. } => None,
+            Target::Node(_) | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Listener(_) | Target::Terminal { .. } => None,
         }
     }
 
@@ -282,16 +282,5 @@ impl Table {
     /// 今のプロセスの記述子を `descriptors` にし、前のものを返す。
     pub(crate) const fn replace(&mut self, descriptors: Descriptors) -> Descriptors {
         std::mem::replace(&mut self.descriptors, descriptors)
-    }
-
-    /// 実行するファイルを替えるときに閉じる記述子。
-    pub(crate) fn closing(&self) -> Vec<i32> {
-        let mut closing = Vec::new();
-        for (fd, descriptor) in &self.descriptors.0 {
-            if descriptor.close_on_exec {
-                closing.push(*fd);
-            }
-        }
-        closing
     }
 }

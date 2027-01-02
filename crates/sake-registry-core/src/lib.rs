@@ -22,6 +22,8 @@ extern crate flux_core;
 
 mod answers;
 pub mod cases;
+mod class;
+mod classes;
 pub mod create;
 pub mod delete;
 pub mod get;

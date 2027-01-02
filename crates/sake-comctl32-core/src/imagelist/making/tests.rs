@@ -24,18 +24,16 @@ proptest! {
 
     /// 作った並びは、尋ねた帯を持ち、画像が無い。
     #[test]
-    fn creating_keeps_the_made_strips(width in 1..40_i32, height in 1..40_i32, flags in 0..0x100_u32, initial in 0..20_u32) {
+    fn creating_keeps_the_made_strips(width in 1..40_i32, height in 1..40_i32, flags in prop_oneof![0..0x100_u32, any::<u32>()], initial in 0..20_u32) {
         let mut world = World::default();
         let answer = world.drive::<Making<Create>>((Extent(width), Extent(height), Flags(flags), DataLength(initial), DataLength(initial)));
-        match shape_of(flags) {
-            Ok(Some((grain, masked))) => {
-                prop_assert_eq!(answer.map(|answer| answer.value), Ok(HANDLE));
-                let list = world.lists.get(&HANDLE).cloned();
-                prop_assert!(list.is_some_and(|list| list.count == 0 && list.grain == grain && list.mask.is_some() == masked && list.image.0 >= 1000));
-                prop_assert_eq!(world.ran.iter().map(Vec::len).sum::<usize>(), if masked { 2 } else { 1 });
-            }
-            Ok(None) => prop_assert_eq!(answer.map(|answer| answer.value), Ok(0)),
-            Err(_) => prop_assert!(matches!(answer, Err(Halt::Refused(_)))),
+        if let Some((grain, masked)) = shape_of(flags) {
+            prop_assert_eq!(answer.map(|answer| answer.value), Ok(HANDLE));
+            let list = world.lists.get(&HANDLE).cloned();
+            prop_assert!(list.is_some_and(|list| list.count == 0 && list.grain == grain && list.mask.is_some() == masked && list.image.0 >= 1000));
+            prop_assert_eq!(world.ran.iter().map(Vec::len).sum::<usize>(), if masked { 2 } else { 1 });
+        } else {
+            prop_assert_eq!(answer.map(|answer| answer.value), Ok(0));
         }
     }
 
@@ -130,6 +128,6 @@ proptest! {
         stamp(&mut script, made.image, made.image, sake_gdi32_core::strip::Place { to: (0, 0), size: (1, 1), from: (0, 0) }, Stamp::Copy);
         prop_assert_eq!(made.mask, Some(Bitmap::Made(1)));
         let fits = list.count.saturating_add(more) <= list.capacity;
-        prop_assert_eq!(make_room(&mut script, &mut list, more).map(|new| new.is_none()), Ok(fits));
+        prop_assert_eq!(make_room(&mut script, &mut list, more).is_none(), fits);
     }
 }

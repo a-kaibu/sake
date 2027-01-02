@@ -129,7 +129,7 @@ comctl32 5.82 の SysTabControl32 を引き継いだ、隠れた親の中のウ�
 7-Zip File Manager の呼び方 (HINST_COMMCTRL の IDB_VIEW_SMALL_COLOR、一つのボタン、大きさ 0) と IDB_STD_SMALL_COLOR を測った。
 
 - 幅 100・高さ 30 で ToolbarWindow32 を作る。CCS_NORESIZE の帯はこの大きさのまま、他は親の幅と高さ 28 (16x16 の画像 + 6 + 4 + 仕切り線 2) になる。
-- ボタンは 16x16 の画像の大きさ (23x22)。画像の並びには IDB_VIEW_SMALL_COLOR で 12、IDB_STD_SMALL_COLOR で 15 の画像が入り、nBitmaps には依らない。画像の画素は Windows の絵なので、sake は持たず、TB_GETIMAGELIST を拒む。
+- ボタンは 16x16 の画像の大きさ (23x22)。画像の並びには IDB_VIEW_SMALL_COLOR で 12、IDB_STD_SMALL_COLOR で 15 の画像が入り、nBitmaps には依らない。画像の画素は Windows の絵なので、sake は持たず、TB_GETIMAGELIST を拒む。帯に描く絵は、IDB_VIEW_SMALL_COLOR の VIEW_PARENTFOLDER だけを sake の自前の簡単な絵にする (画素は実機と違う。まとめ役の Claude が 2026-12-31 からの一覧の絵の扱いに合わせて決めた。こたの決定ではないので、替えてよい)。他の画像を描くと拒む。
 - TB_GETBUTTON は渡した TBBUTTON を返す。
 
 ## ToolbarWindow32 の描画 (guest/toolbarpaint.golden・toolbarpaint6.golden、CI の Windows Server 2025、2026-12-27)
@@ -153,6 +153,21 @@ WM_PAINT の wParam にメモリの DC を渡して描いた画素。16x16 の�
 - LVM_GETCOLUMNORDERARRAY は数が列の数と同じときだけ TRUE で、左から順の列の番号を書く。違う数は FALSE で何も書かない。
 - LVM_SETCOLUMNORDERARRAY も数が列の数と同じときだけ TRUE で並びを置き換え、違う数は FALSE で変えない。
 - 項目を親に問わない一覧の LVM_SETITEMCOUNT は TRUE で、項目の数は替わらない (少ない数でも 0 でも)。
+
+## 画面に出した SysListView32 の描き直し (guest/listrepaint.golden、CI の windows-2025、2027-01-02)
+
+- 項目の状態が変わると、その行をクライアントの幅の全体で消去して描き直す。文字を替えた枡は、その枡の長方形だけ。
+- 足した項目は、その行から下の全体。全ての項目を消すと、クライアントの全体。
+- 描くときは、更新の領域に掛かる行の全ての枡を描く (持たない文字は枡ごとに LVN_GETDISPINFO で問う)。NM_CUSTOMDRAW の長方形は、
+  更新の領域を囲む長方形の見出しより下の所。
+
+## SysListView32 の列を問うのと消すの (guest/listcolumns.golden、CI の windows-2025、2027-01-02)
+
+- LVM_GETCOLUMN は mask の欄だけを書く。無い列は何も書かず FALSE。fmt には HDF_STRING (0x4000) が付き、iImage は 0、iSubItem は足したときの値 (LVCF_SUBITEM が無ければ 0) のまま。入り切らない文字は NUL を含めて入る分だけ書く。
+- LVM_DELETECOLUMN は後の列と表示の順を詰める。番号 0 でない列なら、項目のその番号の副項目の文字も詰まる。番号 0 の列を消しても項目の文字は変わらない。列の iSubItem は変わらない。
+- 列を全て消した一覧の LVM_GETCOLUMNORDERARRAY は、数 0 の問いに TRUE。
+- 番号が項目の数以上の LVM_GETITEMRECT は何も書かず FALSE。
+- 画面に出した一覧の列を足すか消すと、見出しは全体を描き直す。
 
 ## SysListView32 の項目の像の番号 (guest/listicon.golden)
 

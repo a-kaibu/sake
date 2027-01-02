@@ -67,7 +67,7 @@ fn copy_counted<const N: usize>(guest: &mut Guest<'_>, to: Va, from: Va, count: 
 }
 
 /// 0 で終わる `N` バイトの単位の列の、終わりの 0 を含めない単位の数。
-fn length<const N: usize>(guest: &mut Guest<'_>, text: Va) -> Result<u32, Halt> {
+pub(crate) fn length<const N: usize>(guest: &mut Guest<'_>, text: Va) -> Result<u32, Halt> {
     let mut at = text;
     let mut units = 0u32;
     while guest.read::<N>(at)? != [0; N] {

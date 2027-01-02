@@ -42,6 +42,26 @@ pub(super) const PSP_HASHELP: u32 = 0x0020;
 pub(super) const PSN_HELP: u32 = 0xFFFF_FF33;
 /// IDHELP。
 pub(super) const IDHELP: u32 = 9;
+/// PSH_MODELESS。
+pub(super) const PSH_MODELESS: u32 = 0x0400;
+/// PSM_ISDIALOGMESSAGE。
+pub(super) const PSM_ISDIALOGMESSAGE: u32 = 0x0475;
+/// VK_TAB。
+pub(super) const VK_TAB: u32 = 0x09;
+/// VK_CONTROL。
+pub(super) const VK_CONTROL: u32 = 0x11;
+/// VK_PRIOR。
+pub(super) const VK_PRIOR: u32 = 0x21;
+/// VK_NEXT。
+pub(super) const VK_NEXT: u32 = 0x22;
+/// WM_KEYDOWN。
+pub(super) const WM_KEYDOWN: u32 = 0x0100;
+/// WM_CLOSE。
+pub(super) const WM_CLOSE: u32 = 0x0010;
+/// WM_NCDESTROY。
+pub(super) const WM_NCDESTROY: u32 = 0x0082;
+/// PSH_USEPSTARTPAGE。
+pub(super) const PSH_USEPSTARTPAGE: u32 = 0x0040;
 /// PSH_PROPSHEETPAGE。
 pub(super) const PSH_PROPSHEETPAGE: u32 = 0x0008;
 /// PSH_NOAPPLYNOW。
@@ -62,11 +82,19 @@ pub(super) const WM_GETFONT: u32 = 0x0031;
 pub(super) const WS_EX_NOPARENTNOTIFY: u32 = 0x0004;
 /// PSPCB_CREATE。
 pub(super) const PSPCB_CREATE: u32 = 2;
+/// TCM_SETIMAGELIST。
+pub(super) const TCM_SETIMAGELIST: u32 = 0x1303;
+/// ILC_COLOR32 | ILC_MASK。
+pub(super) const PAGE_ICONS: u32 = 0x0021;
+/// PSP_USEHICON。
+pub(super) const PSP_USEHICON: u32 = 0x0002;
 /// TCM_INSERTITEMA。
 pub(super) const TCM_INSERTITEMA: u32 = 0x1307;
 pub(super) const TCM_INSERTITEMW: u32 = 0x133E;
 /// TCIF_TEXT。
 pub(super) const TCIF_TEXT: u32 = 0x0001;
+/// TCIF_IMAGE。
+pub(super) const TCIF_IMAGE: u32 = 0x0002;
 /// WM_NOTIFY。
 pub(super) const WM_NOTIFY: u32 = 0x004E;
 /// PSN_SETACTIVE。

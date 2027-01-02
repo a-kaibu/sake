@@ -1,7 +1,5 @@
 //! ホストの呼び出しの一覧と番号。
 
-use sake_num::{Absent, OrAbsent as _};
-
 use super::CLASS;
 
 /// ホストの呼び出し。
@@ -171,8 +169,16 @@ pub enum Function {
     ImageSlide,
     /// `dlsym`
     Dlsym,
+    /// `_Unwind_*` の一つ。
+    Unwind(Unwind),
+    /// プロセスを作る呼び出しの一つ。
+    Spawning(Spawning),
     /// `getpwuid_r`
     GetpwuidR,
+    /// `getpwnam_r`
+    GetpwnamR,
+    /// `getgrnam_r`
+    GetgrnamR,
     /// `signal`
     Signal,
     /// `pthread_sigmask`
@@ -272,26 +278,8 @@ pub enum Function {
 }
 
 mod all;
-
-impl Function {
-    /// RAX に置く値。
-    ///
-    /// # 契約
-    /// - 後: [`CLASS`] と番号 @test(numbers_and_functions_match)
-    #[must_use]
-    pub fn number(self) -> u32 {
-        let at = (0..).zip(Function::ALL).find(|(_, function)| *function == self).map(|(at, _)| at).absent(Absent::NotFound, u32::MAX);
-        CLASS | at
-    }
-
-    /// `number` の呼び出し。
-    ///
-    /// # 契約
-    /// - 後: [`Function::number`] の逆。他の値は None @test(numbers_and_functions_match)
-    #[must_use]
-    pub fn from_number(number: u32) -> Option<Function> {
-        // 番号は並びの位置なので、探さずに引く (libSystem の呼び出しのたびに通る)。
-        let at = usize::try_from(number.checked_sub(CLASS)?).ok()?;
-        Function::ALL.get(at).copied()
-    }
-}
+mod spawning;
+mod unwind;
+mod numbered;
+pub use spawning::Spawning;
+pub use unwind::Unwind;

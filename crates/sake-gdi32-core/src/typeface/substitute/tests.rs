@@ -10,7 +10,7 @@ use sake_kernel32_core::ctype::upper;
 #[test]
 fn a_name_missing_on_the_japanese_machine_stands_on_gothic() {
     let files = msgothic();
-    let missing = |charset, pitch_and_family, code_page| find(&files, b"MS ????", Asked { charset, pitch_and_family }, code_page);
+    let missing = |charset, pitch_and_family, code_page| find(&files, b"MS ????", Asked { charset, pitch_and_family, weight: 0, italic: false }, code_page);
     let mapped = |face| Some(SystemFace { file: 0, face, code_page: CodePage::Japanese, choice: Choice::Mapped });
     assert_eq!(missing(0x80, 0, CodePage::Japanese), mapped(2));
     assert_eq!(missing(1, 0, CodePage::Japanese), mapped(2));
@@ -18,7 +18,7 @@ fn a_name_missing_on_the_japanese_machine_stands_on_gothic() {
     assert_eq!(missing(0x80, 0x10, CodePage::Japanese), None);
     assert_eq!(missing(0x80, 0, CodePage::Western), None);
     assert_eq!(missing(0, 0, CodePage::Japanese), None);
-    assert_eq!(find(&files, b"", Asked { charset: 0x80, pitch_and_family: 0 }, CodePage::Japanese), mapped(2));
+    assert_eq!(find(&files, b"", Asked { charset: 0x80, pitch_and_family: 0, weight: 0, italic: false }, CodePage::Japanese), mapped(2));
 }
 
 #[test]
@@ -32,7 +32,7 @@ fn names_on_the_japanese_machine_keep_their_own_face() {
     let names: [&[u8]; 7] = [b"meiryo", &meiryo, &gothic, b"@Meiryo", b"Helv", b"arial ce", b"Terminal"];
     for name in names {
         assert!(known(name), "{name:?}");
-        assert_eq!(find(&files, name, Asked { charset: 0x80, pitch_and_family: 0 }, CodePage::Japanese), None, "{name:?}");
+        assert_eq!(find(&files, name, Asked { charset: 0x80, pitch_and_family: 0, weight: 0, italic: false }, CodePage::Japanese), None, "{name:?}");
     }
     assert!(!known(b""));
     assert!(!known(b"MS ????"));

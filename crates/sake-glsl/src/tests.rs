@@ -259,3 +259,20 @@ proptest! {
 }
 
 mod matrices;
+
+#[test]
+fn samplers_are_told_apart() {
+    assert_eq!([Kind::Sampler1D, Kind::Sampler2D, Kind::Float].map(Kind::is_sampler), [true, true, false]);
+    assert_eq!(crate::textures::lookup(b"texture1DProj"), Some(crate::textures::Form { kind: Kind::Sampler1D, projected: true, levelled: false }));
+    assert_eq!(crate::textures::lookup(b"texture3D"), None);
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(32))]
+
+    /// 標本の型は `sampler1D` と `sampler2D` だけ。
+    #[test]
+    fn only_sampler_types_are_samplers(kind in prop_oneof![Just(Kind::Float), Just(Kind::Vec2), Just(Kind::Vec4), Just(Kind::Mat3), Just(Kind::Sampler1D), Just(Kind::Sampler2D)]) {
+        prop_assert_eq!(kind.is_sampler(), matches!(kind, Kind::Sampler1D | Kind::Sampler2D));
+    }
+}

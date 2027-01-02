@@ -5,7 +5,7 @@ use super::*;
 const SIZES: Sizes = Sizes { size: 0x5000, largest: 0x9000, own: 0x2000, shared: 0x1000, most: 0x1000, data: 0x2000, stack: 0x1000, executable: 0x2000, tables: 3, locked: 0 };
 
 fn report(life: Life) -> Report<'static> {
-    Report { name: b"a\nb\\", life, process: 5, parent: 1, tracer: 0, group: 4, session: 3, user: 1000, user_group: 1001, capable: false, named: false, queued: 2, queue_limit: 16_384, signals: [1, 2, 3, 4, 5], switches: [6, 7], threads: 8 }
+    Report { name: b"a\nb\\", life, process: 5, thread: 5, parent: 1, tracer: 0, group: 4, session: 3, user: 1000, user_group: 1001, no_new_privileges: false, seccomp: (0, 0), capable: false, named: false, queued: 2, queue_limit: 16_384, signals: [1, 2, 3, 4, 5], switches: [6, 7], threads: 8 }
 }
 
 fn text(out: Vec<u8>) -> String {
@@ -101,5 +101,16 @@ proptest! {
         prop_assert_eq!(sizes.size, areas.iter().map(|area| area.length).sum::<u64>());
         prop_assert!(sizes.stack.saturating_add(sizes.executable).saturating_add(sizes.data) <= sizes.size);
         prop_assert_eq!(sizes.stack, areas.iter().filter(|area| area.stack).map(|area| area.length).sum::<u64>());
+    }
+}
+
+proptest! {
+    /// `statm` の欄は、`status` の作るのと同じ量をページで数える。
+    #[test]
+    fn the_pages_are_counted(size in 0_u64..0x1_0000, own in 0_u64..0x1_0000, shared in 0_u64..0x1_0000, data in 0_u64..0x1_0000, stack in 0_u64..0x1_0000) {
+        let page = |pages: u64| pages.saturating_mul(4096);
+        let sizes = Sizes { size: page(size), own: page(own), shared: page(shared), data: page(data), stack: page(stack), ..Sizes::default() };
+        let words: Vec<u64> = String::from_utf8(statm(&sizes)).unwrap().split_whitespace().map(|word| word.parse().unwrap()).collect();
+        prop_assert_eq!(words, vec![size, own.saturating_add(shared), shared, 0, 0, data.saturating_add(stack), 0]);
     }
 }

@@ -1,7 +1,11 @@
 //! `ptrace` が読み書きする、一つのスレッドの CPU。
 
-use sake_linux_core::userns::Ids;
-use sake_linux_core::ptrace::Layout;
+use sake_linux_core::ptrace::hardware::Hardware;
+use sake_linux_core::userns::{Global, Ids};
+use sake_linux_core::ptrace::{Layout, Regset, Stop};
+use sake_linux_core::signals::siginfo;
+
+use crate::errno::Errno;
 
 use crate::calls::Request;
 use crate::signals::Cause;
@@ -55,6 +59,22 @@ pub(crate) fn placed<T: Copy + Default, const N: usize>(entries: impl IntoIterat
     words
 }
 
+/// (置く値, 今の値) の並び `words` のうち替わる欄を順に `put` で置く。置けない欄で EIO (手前の欄は替わったまま)。
+pub(crate) fn each_changed<T: PartialEq>(words: impl Iterator<Item = (T, T)>, mut put: impl FnMut(usize, T) -> bool) -> Result<(), Errno> {
+    for (at, (value, held)) in words.enumerate() {
+        if value != held && !put(at, value) {
+            return Err(Errno::Io);
+        }
+    }
+    Ok(())
+}
+
+/// asm-generic の `siginfo` の並び (x86-64 と Arm64)。
+pub(crate) fn asm_generic_information(number: u32, cause: Cause, users: Ids) -> Vec<u8> {
+    let [low, ..] = number.to_le_bytes();
+    siginfo::info(low, cause, users).to_vec()
+}
+
 /// 追う側が扱える CPU の状態。
 pub trait Debuggee {
     /// レジスタにある、次に行う呼び出し。追う側が番号を -1 にしていれば `None`。
@@ -63,11 +83,21 @@ pub trait Debuggee {
     /// 呼び出しの入りで止まるときの状態 (答えのレジスタは -ENOSYS) にする。
     fn enter_call(&mut self);
 
+    /// x86 のデバッグレジスタ。持たない CPU は `None`。
+    fn hardware(&mut self) -> Option<&mut Hardware>;
+
+    /// ハードウェアのブレークポイントと監視点を捨てる (作った子は持たない)。
+    fn forget_hardware(&mut self);
+
+    /// 行わない呼び出しのレジスタを、呼ぶ前の値に戻す (Linux の `syscall_rollback`)。
+    fn rollback(&mut self);
+
     /// `PTRACE_GETREGS` の並び (`struct user_regs_struct`)。
     fn registers(&self) -> Vec<u8>;
 
-    /// `PTRACE_SETREGS` の並びにする。置けないセレクタがあれば、何も変えずに偽。
-    fn set_registers(&mut self, bytes: &[u8]) -> bool;
+    /// `PTRACE_SETREGS` の並びにする。x86 の置けないセレクタは EIO (手前の欄は替わったまま)、Arm64 の利用者の状態でない
+    /// pstate は何も変えずに EINVAL。
+    fn set_registers(&mut self, bytes: &[u8]) -> Result<(), Errno>;
 
     /// PEEKUSER と POKEUSER の位置 `offset` (語の幅の倍数) にあるもの。
     fn user_field(&self, offset: u64) -> UserField;
@@ -75,17 +105,12 @@ pub trait Debuggee {
     /// 次に実行する命令の番地。
     fn pointer(&self) -> u64;
 
-    /// x87 の FNSAVE の形 (108 バイト)。
-    fn floats(&self) -> Vec<u8>;
+    /// 一般でない組 `set` の像。この CPU に無い組は `None`。
+    fn image(&self, set: Regset) -> Option<Vec<u8>>;
 
-    /// x87 を FNSAVE の形の像にする。像の長さが違えば偽。
-    fn set_floats(&mut self, bytes: &[u8]) -> bool;
-
-    /// x87 と SSE の FXSAVE の形 (512 バイト)。
-    fn extended(&self) -> Vec<u8>;
-
-    /// x87 と SSE を FXSAVE の形の像にする。像の長さが違うか、MXCSR の予約のビットがあれば、何も変えずに偽。
-    fn set_extended(&mut self, bytes: &[u8]) -> bool;
+    /// 一般でない組 `set` を像 `bytes` (長さは `image` と同じ) にする。この CPU に無い組は `None`。置けない値は、何も変えずに
+    /// その失敗。
+    fn set_image(&mut self, set: Regset, bytes: &[u8]) -> Option<Result<(), Errno>>;
 
     /// CPU の形。
     fn layout(&self) -> Layout;
@@ -105,6 +130,15 @@ pub trait Debuggee {
     /// 一命令ごとに止まるかを決める。止まるなら `next` は次の命令の始めのバイト。
     fn step(&mut self, next: Option<&[u8]>);
 
+    /// `stop` の停止に入る。追う側が再開する (`step`) まで、一命令ごとの実行はしない。
+    fn halting(&mut self, stop: Stop);
+
+    /// シグナルの処理 (Linux の `do_signal`) に入る。Arm64 はここで、中断した呼び出しをやり直す状態に戻してから止まる。
+    fn signalling(&mut self);
+
+    /// システムコールの後の一命令ごとの停止に入る。その原因を返す。`thread` は止まるスレッド、`user` はその利用者。
+    fn stepped_call(&mut self, thread: u32, user: Global) -> Cause;
+
     /// 中断した呼び出しの答えがレジスタにあれば、その種類。
     fn interrupted(&self) -> Option<Interrupted>;
 
@@ -113,6 +147,9 @@ pub trait Debuggee {
 
     /// `restart_syscall` を呼ぶ命令に戻る。
     fn call_rest(&mut self);
+
+    /// 中断した呼び出しを、EINTR で終える。
+    fn call_failed(&mut self);
 
     /// 実行するファイルを入れ替えた呼び出しから戻る状態にする。
     fn executed(&mut self);

@@ -32,7 +32,7 @@ impl Tier<'_> {
     /// - 後: XMM・x87・MMX を記憶へ、レジスタと EFLAGS を局所変数へ書き、`count` を数え、行き先が領域の中ならそのブロックへ、外なら出口へ移る命令を足す @test(joined_programs_match_the_reference)
     #[flux_rs::spec(fn(&mut Self, Shared, &[Block], usize, Finish) -> ())]
     pub(super) fn part_end(&mut self, shared: Shared, blocks: &[Block], index: usize, finish: Finish) {
-        let Finish { way, count, carried, guarded, order } = finish;
+        let Finish { way, count, carried, resume, order } = finish;
         let block = self.block;
         let Some(last) = block.steps.last().copied() else { return };
         self.flush_halves();
@@ -49,7 +49,7 @@ impl Tier<'_> {
         };
         self.carry(shared, last, carried);
         count_steps(self, count);
-        ways::go(self, way, branches, ways::Exit { next: shared.next, status: self.status, inverted, resume: shared.resume.filter(|_| guarded) });
+        ways::go(self, way, branches, ways::Exit { next: shared.next, status: self.status, inverted, resume });
     }
 
     /// 命令 `step` の後のレジスタと EFLAGS を、ブロックの境の局所変数へ移す。[`Carried::Value`] なら EFLAGS は値

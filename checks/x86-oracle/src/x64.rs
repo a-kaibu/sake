@@ -18,7 +18,7 @@ use sake_x64::exec::{Exit, step};
 use sake_x64::inst::sse::{Binary, Sse};
 use sake_cpu::segment::loads_in_long_mode;
 use sake_cpu::segmented::SegReg;
-use sake_x64::inst::{AddrSize, Base, Branch, Count, Inst, MemRef, Op, Place, Rep, Seg, SelectorMove, Stack, StrOp, Target, Trap, Value};
+use sake_x64::inst::{AddrSize, Base, Bmi, Branch, Count, Inst, MemRef, Op, Place, Rep, Seg, SelectorMove, Stack, StrOp, Target, Trap, Value};
 use sake_x64::{Cpu, High, Reg, Width, XmmReg, canonical};
 use crate::PAGE;
 use crate::sail::{Sail, Vendor};
@@ -30,10 +30,16 @@ mod model;
 use model::{Model, stop};
 mod cases;
 mod system;
+mod far;
+mod bits;
+mod strings;
+mod agree;
+pub use agree::{agree, agree_bits, agree_strings, agree_far};
 use cases::{XMM, Rng, bytes, PATTERN, x87_state, state};
 mod peer;
 pub use peer::{vendor, Peer};
 use peer::{differs_by_cpu, known};
+use agree::Source;
 
 /// 一つの試験で比べる命令の数。
 const CASES: u64 = 400_000;
@@ -111,7 +117,7 @@ pub const fn beyond_48_bits(want: Stop, got: Stop, rip: u64) -> bool {
 }
 
 /// 一つの種の命令の列を比べ、食い違いを種類ごとに一つずつ返す。`peer` は `traced` の種類。
-fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64, BTreeMap<String, String>) {
+fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64, source: Source) -> (u64, BTreeMap<String, String>) {
     let mut rng = Rng(sake_harness::Rng::new(seed));
     let (mut found, mut compared) = (BTreeMap::new(), 0u64);
     // OS は ptrace で NT と ID を変えさせないので、前の命令 (POPF) が残した値から始める。
@@ -122,12 +128,12 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
         traced.page(index).copy_from_slice(page);
     }
     while compared < cases {
-        let bytes = bytes(&mut rng);
+        let bytes = source(&mut rng);
         let inst = decode(&bytes, CODE.at);
         match inst {
             Err(DecodeError::Unsupported | DecodeError::Short) => continue,
             // sake-x64 が #UD にする拡張の命令は、CPU の機能と仮想機械かどうかで答えが替わる。
-            Err(DecodeError::Invalid) if peer::machine_extension(&bytes) => continue,
+            Err(DecodeError::Invalid) if peer::machine_extension(&bytes) || peer::reserved_vex_at_limit(&bytes) => continue,
             Ok(_) | Err(DecodeError::Invalid | DecodeError::TooLong) if !peer.model() && peer::segment_prefixed_system(&bytes) => continue,
             Ok(_) | Err(DecodeError::Invalid | DecodeError::TooLong) if !peer.intel() && peer::amd_system(&bytes) => continue,
             Ok(inst) if differs_by_cpu(inst.op, &bytes, peer) => continue,
@@ -163,6 +169,7 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
             traced.page(1)[at..at + 8].copy_from_slice(&value);
         }
 
+        far::seed(&mut rng, inst.ok(), &before, &mut model, &mut traced);
         let mut ours = before;
         let answer = step(&mut ours, &mut model);
         let want = match answer {
@@ -176,6 +183,10 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
                 }
             }
             Err(Exit::System(request)) => match system::finish(&mut ours, &mut model, traced.page(0), peer, request) {
+                Some(want) => want,
+                None => continue,
+            },
+            Err(Exit::Far(request)) => match far::finish(inst.ok(), peer, &mut ours, &mut model, request) {
                 Some(want) => want,
                 None => continue,
             },
@@ -253,26 +264,3 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
     }
     (compared, found)
 }
-
-/// 種ごとに別のスレッドと別の相手で比べ、食い違いが無いことを確かめる。
-///
-/// # Panics
-///
-/// 食い違いがあれば、種類ごとに一つずつ見せて。
-pub fn agree<M: Machine>(machine: impl Fn() -> M + Clone + Send + 'static, peer: Peer) {
-    let workers: Vec<_> = (0..4)
-        .map(|seed| {
-            let machine = machine.clone();
-            std::thread::spawn(move || compare(machine(), peer, 0x6436_0000 + seed, CASES))
-        })
-        .collect();
-    let mut found = BTreeMap::new();
-    for worker in workers {
-        let (compared, more) = worker.join().unwrap();
-        assert_eq!(compared, CASES);
-        found.extend(more);
-    }
-    let shown: Vec<String> = found.iter().map(|(kind, message)| format!("{kind}\n  {message}")).collect();
-    assert!(found.is_empty(), "{} 通りの食い違い ({peer:?}):\n{}", found.len(), shown.join("\n"));
-}
-

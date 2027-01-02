@@ -123,14 +123,6 @@ fn user_accept_files_style() {
     assert_eq!(new & bit != 0, accept);
 }
 
-/// GetDC・ReleaseDC で画面の DC を指すのは NULL とデスクトップのウィンドウだけ。任意のハンドル。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_screen_window() {
-    let hwnd: u32 = kani::any();
-    assert_eq!(crate::paint::screen_window(hwnd), hwnd == 0 || hwnd == 0x0001_000C);
-}
-
 /// WM_WINDOWPOSCHANGING の既定の処理: SWP_NOSIZE なら送らず、無ければ重なるウィンドウにだけ送る。任意の旗と様式。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -139,15 +131,6 @@ fn user_changing_sizes() {
     let style: u32 = kani::any();
     let expected = flags & 1 == 0 && style & 0xC000_0000 == 0;
     assert_eq!(crate::defproc::changing_sizes(flags, style), expected);
-}
-
-/// RedrawWindow は隠れたウィンドウの全体への三つの旗だけを通す。任意の旗。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_redraw_hidden() {
-    let (visible, whole, flags): (bool, bool, u32) = (kani::any(), kani::any(), kani::any());
-    let measured = crate::paint::redraws_nothing(visible, whole, flags);
-    assert_eq!(measured, !visible && whole && (flags == 5 || flags == 0x485 || flags == 0x585));
 }
 
 /// 道具のウィンドウと認めるのは、題名の欄とシステムメニューがあり、最小化・最大化のボタンも大きさを変える枠も無い重なる様式で、

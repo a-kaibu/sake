@@ -6,6 +6,7 @@ use sake_num::{Absent, OrAbsent as _};
 
 use super::sysface::{Face, FontFile, spellings};
 use super::ttf::{OutlinePoint, Reader, Tables, glyph_offset, tables_at};
+pub mod coverage;
 mod tables;
 pub use tables::{long_metric, behavior};
 use tables::grouped;
@@ -41,6 +42,13 @@ fn boxed(face: &Face, tables: &Tables<'_>, index: usize, left: i16) -> Option<[i
     Some(if outline.bytes.is_empty() { [left, 0, left, 0] } else { [outline.i16(2)?, outline.i16(4)?, outline.i16(6)?, outline.i16(8)?] })
 }
 
+/// vmtx の無い書体の、箱が `bounds` のグリフの縦の送りと上の余白: OS/2 の sTypoAscender と sTypoDescender から。
+fn typographic(tables: &Tables<'_>, [_, _, _, high]: [i16; 4]) -> Option<(u16, i16)> {
+    let os2 = tables.get(*b"OS/2")?;
+    let (ascender, descender) = (os2.i16(68)?, os2.i16(70)?);
+    Some((u16::try_from(ascender.checked_sub(descender)?).ok()?, ascender.checked_sub(high)?))
+}
+
 /// 表の言語ごとの文字列。
 pub type Localized = Vec<(u16, Vec<u16>)>;
 
@@ -68,15 +76,18 @@ impl FontFile {
     /// `face` 番目の面の、グリフ `glyph` の設計の寸法。
     ///
     /// # 契約
-    /// - 拒む: 面・グリフ・縦の表 (vhea と vmtx) のどれかを読めなければ `None`
-    /// - 後: hmtx と vmtx の送り、glyf の箱、vmtx の余白。長さ 0 のグリフの箱は、左の余白の位置の空 @test(the_extents_follow_the_tables) @test(sake::guests dwface::the_default_host_matches_windows)
+    /// - 拒む: 面かグリフを読めないか、vmtx があって vhea が読めないか、vmtx が無くて OS/2 が読めなければ `None`
+    /// - 後: hmtx と vmtx の送り、glyf の箱、vmtx の余白。vmtx の無い書体の縦の送りは OS/2 の活字の上端と下端の差で、上の余白は上端から箱の上までの長さ。長さ 0 のグリフの箱は、左の余白の位置の空 @test(the_extents_follow_the_tables) @test(a_font_without_vertical_metrics_uses_the_typographic_ones) @test(sake::guests dwface::the_default_host_matches_windows)
     #[must_use]
     pub fn extent(&self, face: usize, glyph: u16) -> Option<Extent> {
         let (face, tables) = self.face_tables(face)?;
         let index = usize::from(glyph);
         let (width, left) = long_metric(tables.get(*b"hmtx")?, Metric { whole: usize::from(tables.get(*b"hhea")?.u16(34)?), index })?;
-        let (height, top) = long_metric(tables.get(*b"vmtx")?, Metric { whole: usize::from(tables.get(*b"vhea")?.u16(34)?), index })?;
         let bounds = boxed(face, &tables, index, left)?;
+        let (height, top) = match tables.get(*b"vmtx") {
+            Some(vertical) => long_metric(vertical, Metric { whole: usize::from(tables.get(*b"vhea")?.u16(34)?), index })?,
+            None => typographic(&tables, bounds)?,
+        };
         Some(Extent { width, bounds, height, top })
     }
 
@@ -221,6 +232,16 @@ mod tests {
             let table: Vec<u8> = words.iter().flat_map(|word| word.to_be_bytes()).collect();
             prop_assert_eq!(behavior(&table, pixels), rows.iter().find(|row| pixels <= row.0).map(|row| row.1));
         }
+    }
+
+    /// vmtx の無い Segoe UI の縦の寸法は、OS/2 の活字の上端と下端から (guest/dwadvance の .notdef と空の字)。
+    #[test]
+    fn a_font_without_vertical_metrics_uses_the_typographic_ones() {
+        let file = FontFile::parse(&sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
+        let notdef = file.extent(0, 0).unwrap();
+        assert_eq!((notdef.height, notdef.top), (1922, 93));
+        let empty = file.extent(0, 1).unwrap();
+        assert_eq!((empty.height, empty.top), (1922, 1491));
     }
 
     /// msgothic.ttc のバイト列。

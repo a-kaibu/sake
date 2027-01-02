@@ -60,24 +60,37 @@ fn begin_captures_and_end_applies_in_the_measured_order() {
     let groups = [Group::Vertex, Group::Pixel, Group::VertexSamplers, Group::PixelSamplers, Group::Rest];
     for (flags, wanted) in [(0, &groups[..]), (2, &groups[2..]), (4, &[Group::Vertex, Group::Pixel, Group::Rest][..]), (6, &groups[4..]), (1, &[][..])] {
         let saving = Saving { technique: 0, flags, coverage: &coverage, rest: &[] };
-        let begun: Vec<Group> = actions(&saving.begin(&blocks)).into_iter().map(|(group, _)| group).collect();
-        assert_eq!(begun, wanted, "{flags}");
-        let mut ended: Vec<Group> = actions(&saving.end()).into_iter().map(|(group, _)| group).collect();
+        // 作った組の一時のブロックを除くと、覚える順は組の順。
+        let (items, nested) = saving.begin(&blocks, (&coverage, &[]));
+        assert!(!nested);
+        let begun: Vec<Group> = actions(&items).into_iter().filter(|(_, action)| *action == Action::Capture).map(|(group, _)| group).collect();
+        assert_eq!(begun.get(begun.len().saturating_sub(wanted.len())..), Some(wanted), "{flags}");
+        // シェーダーとサンプラーの組は、二つ作って初めのものを適用して返す。
+        let released = actions(&items).into_iter().filter(|(_, action)| *action == Action::Release).count();
+        assert_eq!(released, [4, 2, 4, 2].get(sake_num::host_len(flags / 2)).copied().filter(|_| flags != 1).unwrap_or(0), "{flags}");
+        // End は Begin の作ったブロックを戻し、返して無くなったブロックは戻さない。
+        let recorded: BTreeMap<Slot, u32> = items.iter().filter_map(|item| if let Item::EndRecord(slot) = item { Some((*slot, 7)) } else { None }).collect();
+        let mut ended: Vec<Group> = actions(&saving.end(&recorded)).into_iter().map(|(group, _)| group).collect();
         ended.reverse();
         assert_eq!(ended, wanted, "{flags}");
+        assert_eq!(saving.end(&blocks), [], "{flags}");
+        // BeginPass は無い組だけを作り、残りの組は作らない。
+        let kept: BTreeMap<Slot, u32> = saving.keep(&blocks).iter().filter_map(|item| if let Item::EndRecord(slot) = item { Some((*slot, 7)) } else { None }).collect();
+        assert!(kept.keys().all(|slot| slot.group != Group::Rest), "{flags}");
+        assert_eq!(saving.keep(&recorded), [], "{flags}");
     }
 }
 
 #[test]
 fn a_grown_block_keeps_the_old_values() {
     let coverage = Coverage::default();
-    let mut blocks: BTreeMap<Slot, u32> = std::iter::once((kept(1, Group::Pixel), 7)).collect();
+    let blocks: BTreeMap<Slot, u32> = std::iter::once((Slot { technique: 1, group: Group::Pixel, role: Role::Old }, 7)).collect();
     let saving = Saving { technique: 1, flags: 0, coverage: &coverage, rest: &[] };
-    let items = saving.grow(&mut blocks, &[Group::Pixel, Group::Rest]);
+    let items = saving.grow(&[Group::Pixel]);
+    assert!(items.contains(&Item::Retire(kept(1, Group::Pixel))));
     let wanted = [Action::Capture, Action::Apply, Action::Capture, Action::Apply, Action::Release, Action::Release];
     assert_eq!(actions(&items).into_iter().map(|(_, action)| action).collect::<Vec<_>>(), wanted);
-    assert_eq!(blocks.get(&Slot { technique: 1, group: Group::Pixel, role: Role::Old }), Some(&7));
-    assert_eq!(actions(&dropped(&blocks)), [(Group::Pixel, Action::Release)]);
+    assert_eq!(actions(&dropped(&blocks).state), [(Group::Pixel, Action::Release)]);
 }
 
 proptest::proptest! {

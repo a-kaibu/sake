@@ -205,7 +205,7 @@ fn x86_64_memory_calls_match_linux() {
 #[test]
 fn x86_64_handlers_run_like_linux() {
     let caught = place(guests::CAUGHT).unwrap();
-    for scene in ["segmentation", "outside", "arithmetic", "state", "redzone", "nested", "pipe", "overflow", "bare", "broken", "ended", "interrupted", "sent", "threads", "thread_signals", "thread_ends", "futex", "robust", "timers", "posix", "vsyscall", "segments", "system"] {
+    for scene in ["segmentation", "outside", "arithmetic", "state", "redzone", "nested", "pipe", "overflow", "bare", "broken", "ended", "interrupted", "sent", "threads", "thread_signals", "thread_ends", "futex", "robust", "timers", "posix", "vsyscall", "segments", "system", "far"] {
         caught.compare64(&[scene], &[]).unwrap();
     }
 }
@@ -216,6 +216,15 @@ fn x86_64_dynamic_programs_start_like_linux() {
     assert_eq!(dynamic.placed.compare64(&[], b"").unwrap().end, Finish::Exited(42));
     for next in [&dynamic.good, &dynamic.still] {
         dynamic.placed.compare64(&[&dynamic.missing, &dynamic.directory, &dynamic.unreadable, next], b"").unwrap();
+    }
+}
+
+/// seccomp の場面を、64 ビットのプロセスと x86-64 の機械で比べる。
+#[test]
+fn x86_64_seccomp_behaves_like_linux() {
+    let guest = place(guests::SECCOMP).unwrap();
+    for scene in super::seccomp::SCENES {
+        guest.compare64(&[scene], &[]).unwrap();
     }
 }
 
@@ -233,5 +242,14 @@ fn x86_64_ptrace_behaves_like_linux() {
         assert!(seen.out.contains("fs edge -5\n") && seen.out.contains("gs edge -5\n"), "{}", seen.out);
     } else {
         guest.compare64(&["edge"], &[]).unwrap();
+    }
+}
+
+/// ハードウェアのブレークポイントと監視点の場面を、64 ビットのプロセスと x86-64 の機械で比べる。
+#[test]
+fn x86_64_watchpoints_behave_like_linux() {
+    let guest = place(guests::WATCHPOINT).unwrap();
+    for scene in super::watchpoint::SCENES {
+        guest.compare64(&[scene], &[]).unwrap();
     }
 }

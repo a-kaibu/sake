@@ -7,7 +7,6 @@ use crate::cases::User32Case;
 use crate::inherited::text_at;
 use sake::end::End;
 use sake_user32_core::look::Draw;
-use crate::seq;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi;
@@ -101,11 +100,14 @@ pub(super) fn label_of(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32) -> Re
     let column = list.columns.first().map(|column| column.width).ok_or(unsupported(API, User32Case::ListItemForm))?;
     let text = list.row(item).and_then(|row| row.cell(0).cloned()).ok_or(unsupported(API, User32Case::ListItemForm))?;
     let (width, _) = measure_wide(ctx, hwnd, &text)?;
+    // 項目の文字の矩形は DrawText の幅で、詰め幅が入る (CI の Windows、guest/segwidth.golden)。
+    let font = font_of(ctx, hwnd)?;
+    let width = crate::msgbox::measured(ctx, font, |ctx, dc| Ok(crate::drawtext::kerns(ctx, API, dc.0, &text, false)?.total(width)))?;
     let icon = sake_user32_core::listview::images::width(state_of(ctx.dll_mut(), hwnd)?.images);
     Ok(Label { text: width, column, icon })
 }
 
-/// LVM_GETITEMRECT。無い項目の答えは測っていない。
+/// LVM_GETITEMRECT。番号が項目の数以上なら何も書かず FALSE (guest/listcolumns.golden)。番号 -1 の答えは測っていない。
 pub(super) fn item_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, rect: u32) -> Result<Reply, End> {
     let Ok([code, ..]) = ctx.read_or_raise::<[u32; 4]>(Va::new(rect))? else {
         return Err(unsupported(API, User32Case::UnreadableWritableMemory));
@@ -113,7 +115,10 @@ pub(super) fn item_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, rect
     let height = height_of(ctx.dll(), hwnd)?;
     let list = state_of(ctx.dll_mut(), hwnd)?;
     unmoved(list)?;
-    if list.row(item).is_none() || list.columns.is_empty() {
+    if item != NONE && list.row(item).is_none() {
+        return Ok(Reply::Return(0));
+    }
+    if item == NONE || list.columns.is_empty() {
         return Err(unsupported(API, User32Case::ListItemForm));
     }
     let mut widths = Vec::new();
@@ -204,8 +209,8 @@ pub(super) fn set_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Re
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(super) fn drawn(ctx: &mut Ctx<'_, '_, User>, window: Hwnd, list: Hwnd, draws: Vec<Draw<Hgdi>>) -> Result<(), End> {
     let font = font_of(ctx, list)?;
-    let whole = sake_gdi32::surface::Region::rect(seq::window_bounds(ctx, window)?);
-    let dc = crate::needs::window_dc(ctx, window, Some(whole))?;
+    let clip = crate::seq::outgoing::update_or_whole(ctx, window)?;
+    let dc = crate::needs::window_dc(ctx, window, Some(clip))?;
     crate::needs::select_font(ctx, dc, font.0);
     crate::needs::draw_look(ctx, dc, &crate::control::look::all(draws))?;
     crate::needs::discard_dc(ctx, dc);

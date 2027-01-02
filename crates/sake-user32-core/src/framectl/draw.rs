@@ -8,7 +8,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 use sake_winapi::word::{FALSE, TRUE};
 
-use super::{Asked, frame, read};
+use super::{Asked, Stamp, frame, read};
 use crate::cases::User32Case;
 use crate::edge::{Drawing, read_sides, write_sides};
 
@@ -23,6 +23,8 @@ pub struct Picture {
     pub checker: Option<[i32; 4]>,
     /// 矢印の三角の矩形と色の番号。
     pub glyphs: Vec<([i32; 4], u8)>,
+    /// 白の地に黒で置く印。
+    pub stamp: Option<Stamp>,
 }
 
 impl Ask for Picture {
@@ -42,7 +44,7 @@ pub struct Rest {
     pub rect: [i32; 4],
 }
 
-/// `DrawFrameControl(DC, 矩形, 種類, 状態)`。測っていない種類と状態と、大きすぎる矢印は扱わない。
+/// `DrawFrameControl(DC, 矩形, 種類, 状態)`。測っていない種類と状態と、大きすぎる矢印とつまみは扱わない。
 pub struct DrawFrameControl;
 
 impl Operation for DrawFrameControl {
@@ -57,8 +59,8 @@ impl Operation for DrawFrameControl {
         let sides = read_sides(&mut view.guest, at)?;
         let drawn = frame(control, sides).ok_or_else(refused)?;
         let adjust = control.adjusts().then_some(at.get());
-        let rest = Rest { done: drawn.done, clears: drawn.done && control.is_arrow(), adjust, rect: drawn.rect };
-        Ok(Step::Ask(Picture { dc: dc.0, fills: drawn.fills, checker: drawn.checker, glyphs: drawn.glyphs }, rest))
+        let rest = Rest { done: drawn.done, clears: (drawn.done && control.clears_error()) || control.clears_anyway(sides), adjust, rect: drawn.rect };
+        Ok(Step::Ask(Picture { dc: dc.0, fills: drawn.fills, checker: drawn.checker, glyphs: drawn.glyphs, stamp: drawn.stamp }, rest))
     }
 
     fn resume(mut view: Drawing<'_>, rest: Rest, (): ()) -> Result<Step<Picture, Rest>, Halt> {

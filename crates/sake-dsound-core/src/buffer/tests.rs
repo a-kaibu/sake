@@ -43,6 +43,7 @@ fn plain(flags: u32, bytes: u32) -> Buffer {
         bytes: FrameLen::covering(bytes, 1).unwrap(),
         wave: Wave::pcm(Pcm { rate: 8000, channels: 1, bits: 8 }),
         memory: None,
+        fallback: crate::creation::desc::Fallback::Silent,
         volume: -100,
         pan: 200,
         freq: 0,
@@ -181,6 +182,7 @@ proptest! {
         prop_assert_eq!(word(&mut memory, SECOND), write);
         prop_assert_eq!(get_status(view(&mut memory, &mut all, nanos), (ComObject(BUFFER), Va::new(OUT))).unwrap().value, DS_OK);
         prop_assert_eq!(word(&mut memory, OUT), u32::from(on) | if on && looping { 4 } else { 0 });
+        Guest::sole(&mut memory).write_words(Va::new(OUT), &[20]).unwrap();
         prop_assert_eq!(get_caps(view(&mut memory, &mut all, nanos), (ComObject(BUFFER), Va::new(OUT))).unwrap().value, DS_OK);
         let caps: [u32; 3] = Guest::sole(&mut memory).words(Va::new(OUT)).unwrap();
         prop_assert_eq!(caps, [20, crate::caps::caps_flags(flags), bytes]);

@@ -10,6 +10,7 @@ use sake_save::Save;
 pub mod calls;
 pub mod io;
 pub mod laying;
+mod times;
 
 /// 流れの中身と位置。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -40,4 +41,6 @@ pub enum Flow {
     },
     /// ファイル (中身は DLL が持つ)。値は位置。
     File(Spot<u64>),
+    /// 書くだけに開いたファイル (中身はディスクにあり、読めない)。値は位置。
+    Out(u64),
 }

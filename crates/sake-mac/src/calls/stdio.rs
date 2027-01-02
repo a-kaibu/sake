@@ -26,6 +26,7 @@ mod heap;
 mod math;
 mod sorting;
 mod threads;
+mod unwinding;
 pub use threads::{Local, Spawned};
 mod standard;
 mod mutexes;
@@ -35,6 +36,8 @@ mod utility;
 mod directories;
 pub(crate) mod images;
 mod program;
+mod process;
+pub(crate) use process::{Kinship, Launch};
 mod state;
 use state::Done;
 mod streams;
@@ -103,6 +106,8 @@ pub struct Libc {
     parent: u64,
     /// 実行ファイルのスレッドごとの変数の始まりの値。
     template: Option<Template>,
+    /// 親と子の帳簿。
+    pub(crate) kin: Kinship,
     /// libobjc を読み込むコマンドの、Objective-C のランタイムの状態。
     pub(super) messaging: Option<Messaging>,
 }
@@ -144,6 +149,14 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 cpu.set_reg(Reg::Rsi, right);
                 Ok(Outcome::Continue)
             }
+            Ok(Done::Call { at, args }) => {
+                unwinding::call(cpu, at, args);
+                Ok(Outcome::Continue)
+            }
+            Ok(Done::Enter(registers)) => {
+                unwinding::enter(cpu, &registers);
+                Ok(Outcome::Continue)
+            }
             // (libSystem の `abort` から続ける。ハンドラがあれば呼ばれる)
             Ok(Done::Abort) => {
                 cpu.rip = self.signals.abort;
@@ -158,7 +171,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 cpu.set_reg(Reg::Rax, 0);
                 Ok(Outcome::Spawn(spawned))
             }
-            Ok(Done::Blocked) => Ok(Outcome::Blocked),
+            Ok(Done::Blocked) | Err(Stop::Blocked) => Ok(Outcome::Blocked),
+            Ok(Done::Launch) => Ok(Outcome::Launch),
+            Ok(Done::Fork) => Ok(Outcome::Fork),
+            Err(Stop::Sleeping(until)) => Ok(Outcome::Sleeping(until)),
             Ok(Done::Until(deadline)) => Ok(Outcome::Sleeping(deadline)),
             Ok(Done::Over) => Ok(Outcome::Over),
             Ok(Done::Yield) => {
@@ -246,20 +262,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             return Err(Stop::Unmeasured(Case::Address));
         }
         Ok(())
-    }
-
-    /// 最初に標準出力へ書くとき、macOS は記述子の `fstat` で入れ物を決める。閉じていれば errno に EBADF が残る。
-    fn prepare(&mut self) -> Result<(), Stop> {
-        if self.libc.made {
-            return Ok(());
-        }
-        self.libc.made = true;
-        match self.outside(1) {
-            Ok(Some(OUTPUT)) => Ok(()),
-            Ok(_) => Err(Stop::Unmeasured(Case::Buffering)),
-            Err(Stop::Errno(error)) if error == errno(Refusal::BadDescriptor) => self.set_errno(error),
-            Err(other) => Err(other),
-        }
     }
 
     /// 記述子 `fd` の標準のストリームへ `data` (stdio の受け取る一つ分) を書く。標準出力は溜め、標準エラー出力はすぐに書く。

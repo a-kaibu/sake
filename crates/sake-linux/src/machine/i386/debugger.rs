@@ -1,18 +1,27 @@
 //! i386 のスレッドの、`ptrace` から見た状態 (arch/x86/kernel/ptrace.c の 32 ビットの並び)。
 
-use sake_linux_core::userns::Ids;
+use sake_linux_core::userns::{Global, Ids};
 use sake_cpu::alu::low32;
 use sake_cpu::context;
 use sake_cpu::segmented::SegReg;
 use sake_cpu::{Flags, Masked, Reg};
-use sake_linux_core::ptrace::Layout;
+use sake_linux_core::ptrace::{Layout, Regset, Stop};
+use sake_linux_core::ptrace::hardware::Hardware;
+use sake_cpu::Cpu;
 
 use crate::calls::Request;
-use crate::machine::{placed, Debuggee, Interrupted, UserField};
+use crate::errno::Errno;
+use crate::run::failure;
+use crate::machine::{each_changed, placed, Debuggee, Interrupted, UserField};
 use crate::signals::Cause;
 
 use super::{State, frame};
+use super::exception::Exception;
+use crate::end::Signal;
+use crate::machine::Stop as Halted;
 
+/// `si_code`: 一命令ごとの停止が、システムコールの後 (TRAP_BRKPT)。
+const AFTER_CALL: u32 = 1;
 /// 呼び出しの中に居ないことを示す `orig_eax` (-1)。
 pub(super) const NO_CALL: u32 = u32::MAX;
 /// restart_syscall の番号。
@@ -20,7 +29,6 @@ pub(super) const RESTART_SYSCALL: u32 = 0;
 /// execve の番号。
 const EXECVE: u32 = 11;
 /// `struct user32` のレジスタの後ろの欄のうち、デバッグレジスタの位置。
-const DEBUG_REGISTERS: std::ops::Range<u64> = 252..284;
 /// `struct user32` の最後に触れられる位置 (Linux は大きさちょうどの位置も許す)。
 const USER_END: u64 = 284;
 /// `struct user_regs_struct` の語の数。
@@ -81,54 +89,8 @@ impl State {
         }
         true
     }
-}
 
-impl Debuggee for State {
-    fn call(&self) -> Option<Request> {
-        (self.original != NO_CALL).then(|| Request {
-            number: self.original,
-            arguments: self.arguments(),
-            pointer: self.cpu.reg(Reg::Esp).into(),
-        })
-    }
-
-    fn enter_call(&mut self) {
-        // (-ENOSYS)
-        self.cpu.set_reg(Reg::Eax, 38_u32.wrapping_neg());
-    }
-
-    fn registers(&self) -> Vec<u8> {
-        frame::bytes(&self.words())
-    }
-
-    fn set_registers(&mut self, bytes: &[u8]) -> bool {
-        // (欄を順に置き、置けない欄で止まる。手前の欄は替わったまま)
-        let now = self.words();
-        let wanted = bytes.as_chunks::<4>().0.iter().map(|four| u32::from_le_bytes(*four));
-        for (at, (value, held)) in wanted.zip(now).enumerate() {
-            if value != held && !self.put_word(at, value) {
-                return false;
-            }
-        }
-        true
-    }
-
-    fn user_field(&self, offset: u64) -> UserField {
-        if offset < REGISTER_BYTES {
-            UserField::Register
-        } else if DEBUG_REGISTERS.contains(&offset) {
-            UserField::Debug
-        } else if offset <= USER_END {
-            UserField::Unused
-        } else {
-            UserField::Outside
-        }
-    }
-
-    fn pointer(&self) -> u64 {
-        self.cpu.eip.into()
-    }
-
+    /// x87 の FNSAVE の形 (108 バイト)。
     fn floats(&self) -> Vec<u8> {
         let mut header = context::saved(&self.cpu.fpu);
         // (FCS はコードのセレクタ、FDS はデータのセレクタで上の半分は 1)
@@ -143,22 +105,90 @@ impl Debuggee for State {
         header.to_vec()
     }
 
+    /// x87 を FNSAVE の形の像にする。像の長さが違えば偽。
     fn set_floats(&mut self, bytes: &[u8]) -> bool {
         let Ok(image) = <&[u8; context::SAVE_BYTES]>::try_from(bytes) else { return false };
         context::restore(&mut self.cpu.fpu, image);
         true
     }
 
-    fn extended(&self) -> Vec<u8> {
-        context::fx_saved(&self.cpu.fpu, &self.cpu.sse).to_vec()
-    }
-
+    /// x87 と SSE を FXSAVE の形の像にする。像の長さが違うか、MXCSR の予約のビットがあれば、何も変えずに偽。
     fn set_extended(&mut self, bytes: &[u8]) -> bool {
         let Ok(image) = <&[u8; context::FX_BYTES]>::try_from(bytes) else { return false };
         match self.cpu.fx_restore(image) {
             Ok(()) => true,
             Err(_) => false,
         }
+    }
+}
+
+/// #DB の例外を `code` の原因で記録して、その停止を返す。
+pub(super) fn trapped(cpu: &Cpu, exception: &mut Exception, code: u32) -> Halted {
+    *exception = Exception { trap: 1, error: 0, code, at: cpu.eip, faulting: cpu.flags.any(Flags::RF), ..*exception };
+    Halted::Failed(Signal::TRAP)
+}
+
+impl Debuggee for State {
+    fn call(&self) -> Option<Request> {
+        (self.original != NO_CALL).then(|| Request {
+            number: self.original,
+            arguments: self.arguments(),
+            pointer: self.cpu.reg(Reg::Esp).into(),
+            counter: self.cpu.eip.into(),
+        })
+    }
+
+    fn rollback(&mut self) {
+        self.cpu.set_reg(Reg::Eax, self.original);
+    }
+
+    fn enter_call(&mut self) {
+        // (-ENOSYS)
+        self.cpu.set_reg(Reg::Eax, 38_u32.wrapping_neg());
+    }
+
+    fn registers(&self) -> Vec<u8> {
+        frame::bytes(&self.words())
+    }
+
+    fn set_registers(&mut self, bytes: &[u8]) -> Result<(), Errno> {
+        // (欄を順に置き、置けない欄で止まる。手前の欄は替わったまま)
+        let now = self.words();
+        let wanted = bytes.as_chunks::<4>().0.iter().map(|four| u32::from_le_bytes(*four));
+        each_changed(wanted.zip(now), |at, value| self.put_word(at, value))
+    }
+
+    fn user_field(&self, offset: u64) -> UserField {
+        if offset < REGISTER_BYTES {
+            UserField::Register
+        } else if Layout::I386.debug_register(offset).is_some() {
+            UserField::Debug
+        } else if offset <= USER_END {
+            UserField::Unused
+        } else {
+            UserField::Outside
+        }
+    }
+
+    fn pointer(&self) -> u64 {
+        self.cpu.eip.into()
+    }
+
+    fn image(&self, set: Regset) -> Option<Vec<u8>> {
+        match set {
+            Regset::Float => Some(self.floats()),
+            Regset::Extended => Some(context::fx_saved(&self.cpu.fpu, &self.cpu.sse).to_vec()),
+            Regset::General | Regset::ThreadLocal | Regset::CallNumber | Regset::Breakpoints | Regset::Watchpoints | Regset::Unmeasured => None,
+        }
+    }
+
+    fn set_image(&mut self, set: Regset, bytes: &[u8]) -> Option<Result<(), Errno>> {
+        let (placed, refusal) = match set {
+            Regset::Float => (self.set_floats(bytes), Errno::Io),
+            Regset::Extended => (self.set_extended(bytes), Errno::Invalid),
+            Regset::General | Regset::ThreadLocal | Regset::CallNumber | Regset::Breakpoints | Regset::Watchpoints | Regset::Unmeasured => return None,
+        };
+        Some(if placed { Ok(()) } else { Err(refusal) })
     }
 
     fn layout(&self) -> Layout {
@@ -208,6 +238,29 @@ impl Debuggee for State {
     fn call_rest(&mut self) {
         self.cpu.set_reg(Reg::Eax, RESTART_SYSCALL);
         self.cpu.eip = self.cpu.eip.wrapping_sub(INTERRUPT_LEN);
+    }
+
+    fn call_failed(&mut self) {
+        self.cpu.set_reg(Reg::Eax, low32(failure(Errno::Interrupted)));
+    }
+
+    fn halting(&mut self, _: Stop) {
+        // (止まっている間は、追う側の頼んだ TF を落とす)
+        self.step(None);
+    }
+
+    fn hardware(&mut self) -> Option<&mut Hardware> {
+        Some(&mut self.hardware)
+    }
+
+    fn forget_hardware(&mut self) {
+        self.hardware = Hardware::default();
+    }
+
+    fn signalling(&mut self) {}
+
+    fn stepped_call(&mut self, thread: u32, user: Global) -> Cause {
+        Cause::Trapped { code: AFTER_CALL, process: thread, user }
     }
 
     fn executed(&mut self) {

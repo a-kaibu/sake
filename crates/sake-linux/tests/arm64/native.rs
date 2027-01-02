@@ -35,7 +35,7 @@ fn arm64_dynamic_programs_start_like_linux() {
         let program = files.iter().find(|(at, _)| *at == path).unwrap();
         let mut disk = home(identity, host.wall(), Executable { name: words[0], contents: &program.1 }).unwrap();
         for (at, contents) in files.iter().filter(|(at, _)| *at != path) {
-            disk.host_put(at.as_bytes(), sake_linux::disk::Hosted::Program(contents)).unwrap();
+            disk.host_put(at.as_bytes(), sake_linux::disk::Hosted::Program(contents, sake_linux::disk::Stamp::Now)).unwrap();
         }
         let contents = Contents { path: words[0], arguments: &words, environment: &environment, identity };
         let outcome = run(&mut host, &mut Whole(&[]), &mut disk, Arm64::new(&mut Reference), contents, Options { step_limit: STEPS, ..Options::default() });
@@ -86,6 +86,33 @@ fn this_machine_answers_like_sake() {
         let (seen, wanted) = both(case).unwrap();
         if seen != wanted {
             write!(wrong, "sake:\n{seen}Linux:\n{wanted}\n").unwrap();
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong}");
+}
+
+/// guest/linux/process.c の場面。i386 の照合 (tests/native) と同じ並びで、同じ元の Arm64 の実行ファイルを動かす。
+const SCENES: &str = "basic memory files tree many spin killed ids orphan old held vfork piped broken sleepers timed exec borrowed processes process_counts stats volumes \
+    machine reports priorities schedules clock_adjustments io_priorities personas attributes advices memories events socket_events inet_events maps paths mount_table \
+    absent statistics clones waits flushes locks allocations owners fifos stops places titles descriptors devlinks reports_on sockets pairs nodes naming listening \
+    messages datagrams envelopes internet internet_talk internet_waiting internet_reuse internet_udp internet_table internet_names networks privileged device_commands \
+    terminals terminal_jobs message_queues semaphores segments inotify listings rights peer_credentials shared_volume file_locks record_locks timed_polls resource_limits \
+    stack_limit tcp_options pidfds file_size_limit memory_limit unnamed_files shared_files system_files route_tables interface_requests rings ring_times ring_polls \
+    ring_sockets ring_events ring_files ring_buffers ring_links devices";
+
+/// プロセスの場面の全てが、この機械の Linux と同じ出力と終わり方になる。違う場面は、最初に違う行をまとめて知らせる。
+#[test]
+fn processes_behave_like_this_machine() {
+    place("/tmp/sake-arm64/process", guests::PROCESS).unwrap();
+    let mut wrong = String::new();
+    for scene in SCENES.split_whitespace() {
+        let (seen, wanted) = both(&case("process", guests::PROCESS, &[scene], &[])).unwrap();
+        // 識別の行は場面の名前と同じで、違いは出力と終わり方に出る。
+        let differing = seen.replace("\\n", "\n").lines().zip(wanted.replace("\\n", "\n").lines()).enumerate().find(|(_, (a, b))| a != b).map(|(at, (a, b))| format!("{at} 行目: sake `{a}` Linux `{b}`"));
+        match differing {
+            Some(line) => writeln!(wrong, "{scene}: {line}").unwrap(),
+            None if seen != wanted => writeln!(wrong, "{scene}: 行の数が違う").unwrap(),
+            None => {}
         }
     }
     assert!(wrong.is_empty(), "{wrong}");

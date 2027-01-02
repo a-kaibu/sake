@@ -12,7 +12,7 @@ pub(super) const REMOVE: u8 = 12;
 const ABSOLUTE: u32 = 1;
 /// `IORING_TIMEOUT_UPDATE`。
 const UPDATE: u32 = 1 << 1;
-/// `IORING_TIMEOUT_BOOTTIME` (sake の起きてからの時刻は、止まっている間も進む時刻と同じ)。
+/// `IORING_TIMEOUT_BOOTTIME`。
 const BOOT_TIME: u32 = 1 << 2;
 /// `IORING_TIMEOUT_REALTIME`。
 const REAL_TIME: u32 = 1 << 3;
@@ -36,6 +36,8 @@ pub struct TimeoutRequest {
     pub absolute: bool,
     /// 時刻が来たことを成功にする。
     pub expiry_succeeds: bool,
+    /// 時刻が来るたびに答えを置いて待ち続ける (`IORING_TIMEOUT_MULTISHOT`)。`count` はその回数で、0 なら限りなし。
+    pub repeating: bool,
 }
 
 /// 時刻の付け直し。
@@ -58,16 +60,24 @@ pub(super) const fn timeout(entry: &Entry) -> Result<Operation, Unprepared> {
     if flags & !(ABSOLUTE | BOOT_TIME | REAL_TIME | EXPIRY_SUCCEEDS | MULTISHOT) != 0 || flags & (BOOT_TIME | REAL_TIME) == BOOT_TIME | REAL_TIME {
         return Err(Unprepared::Invalid);
     }
-    if flags & MULTISHOT != 0 {
-        return Err(Unprepared::Unheld);
+    // (繰り返しは、長さで待つものだけ)
+    if flags & MULTISHOT != 0 && flags & ABSOLUTE != 0 {
+        return Err(Unprepared::Invalid);
     }
     let [a, b, c, d, ..] = entry.offset.to_le_bytes();
     Ok(Operation::Timeout(TimeoutRequest {
         address: entry.address,
         count: u32::from_le_bytes([a, b, c, d]),
-        clock: if flags & REAL_TIME != 0 { Timebase::Real } else { Timebase::Monotonic },
+        clock: if flags & REAL_TIME != 0 {
+            Timebase::Real
+        } else if flags & BOOT_TIME != 0 {
+            Timebase::Boot
+        } else {
+            Timebase::Monotonic
+        },
         absolute: flags & ABSOLUTE != 0,
         expiry_succeeds: flags & EXPIRY_SUCCEEDS != 0,
+        repeating: flags & MULTISHOT != 0,
     }))
 }
 

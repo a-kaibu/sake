@@ -14,7 +14,7 @@ use super::{Message, app, argument, receiver, yes};
 use crate::calls::{Messaging, Service, Stop};
 
 /// 窓の地の色。
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct Painting {
     /// `windowBackgroundColor` のオブジェクト。
     window_color: Option<u64>,
@@ -203,7 +203,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Some(Named::Red) => return Ok(Rgb { red: 255, green: 0, blue: 0 }),
             Some(Named::Green) => return Ok(Rgb { red: 0, green: 255, blue: 0 }),
             Some(Named::Blue) => return Ok(Rgb { red: 0, green: 0, blue: 255 }),
-            Some(Named::Yellow) | None => {}
+            Some(Named::Yellow | Named::White | Named::Black) | None => {}
         }
         let color: Srgb = state.colors.get(&at).copied().flatten().ok_or_else(argument)?;
         let byte = |channel| color.byte(channel).ok_or_else(argument);

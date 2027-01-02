@@ -8,7 +8,7 @@ use proptest::strategy::ValueTree;
 use proptest::test_runner::TestRunner;
 
 use super::super::super::super::contents::{Contents, Painter};
-use super::super::super::super::mesh::{Cull, Viewport};
+use super::super::super::super::mesh::{Cull, FillMode, Shape, Viewport};
 use super::super::super::super::output::Depths;
 use super::super::super::super::paint::{Coloring, Draw, Element, Field, Pixels, Program, Slab, Stream};
 use super::super::super::super::program::{Binary, Lod, Place, Recipe, Sample, Stage, Step, System, Unary};
@@ -45,7 +45,7 @@ fn pixel(shader: usize) -> Recipe {
         1 => vec![Step::Two(Binary::Mul, out, value, register(Place::Input(2), [3, 2, 3, 2]))],
         2 => vec![Step::Two(Binary::Less, to(Place::Temp(0), all), value, register(Place::Input(1), [1, 2, 3, 0])), Step::Discard(true, register(Place::Temp(0), [0; 4])), copy],
         3 => vec![Step::One(Unary::Move, to(Place::Depth, [true, false, false, false]), register(Place::Input(1), [2; 4])), copy],
-        4 => vec![Step::Sample(Sample { to: out, at: value, view: 0, parts: same, sampler: 0, lod: Lod::Slopes, reference: None, moved: [0; 3] })],
+        4 => vec![Step::Sample(Sample { form: crate::shading::program::Form::Plane, to: out, at: value, view: 0, parts: same, sampler: 0, lod: Lod::Slopes, reference: None, moved: [0; 3] })],
         // 形 0 と 5 は写すだけ。
         _ => vec![copy],
     };
@@ -126,6 +126,7 @@ pub(super) fn drawn(runner: &mut TestRunner, at: usize) -> String {
         view: Viewport { corner: [f32::from(corner_x), f32::from(corner_y)], size: [f32::from(width), f32::from(height)], depths: depth_range },
         bounds,
         cull,
+        shape: Shape::Triangles(FillMode::Solid),
         counter,
         clips,
         bias: pick(runner, prop_oneof![Just(Bias::default()), Just(Bias { units: 1000, clamp: 0.0, slope: 1.5, step: Unit::Floating })]),

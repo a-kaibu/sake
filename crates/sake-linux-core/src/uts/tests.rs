@@ -16,6 +16,17 @@ proptest! {
     }
 
     #[test]
+    fn a_joined_space_shows_its_names(set in proptest::collection::vec(1_u8..=255, 0..=64)) {
+        let mut hosts = Hosts::default();
+        hosts.create(10, Place::INITIAL, initial());
+        hosts.set(10, Field::Node, set.clone()).unwrap();
+        hosts.join(11, hosts.number(10));
+        prop_assert_eq!(hosts.names(11).map(|names| names.get(Field::Node)), Some(set.as_slice()));
+        hosts.join(11, None);
+        prop_assert_eq!(hosts.names(11), None);
+    }
+
+    #[test]
     fn a_new_space_copies_the_names(set in proptest::collection::vec(1_u8..=255, 0..=64), node: bool) {
         let field = if node { Field::Node } else { Field::Domain };
         let mut hosts = Hosts::default();
@@ -42,5 +53,15 @@ proptest! {
         hosts.forget(child);
         prop_assert_eq!(hosts.names(child), None);
         prop_assert_eq!(hosts.members().collect::<Vec<_>>(), vec![10]);
+    }
+
+    #[test]
+    fn a_renumbered_thread_keeps_its_names(former in 3_u32..100) {
+        let mut hosts = Hosts::default();
+        hosts.create(former, Place::INITIAL, Names { node: b"a".to_vec(), domain: b"b".to_vec() });
+        let number = hosts.number(former);
+        hosts.renumber(Renumbering { from: former, to: 2 });
+        prop_assert_eq!(hosts.number(2), number);
+        prop_assert_eq!(hosts.number(former), None);
     }
 }

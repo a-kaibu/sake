@@ -20,10 +20,13 @@ use super::{Outcome, Service, Stop, stamp};
 
 mod agent;
 mod app;
+mod collections;
 mod info;
+mod numbers;
 mod selectors;
 use selectors::Place;
 mod sends;
+mod values;
 mod text;
 use crate::end::{self, Case, End, Name, Signal, Unsupported};
 
@@ -31,6 +34,7 @@ use crate::end::{self, Case, End, Name, Signal, Unsupported};
 const LONGEST: usize = 1024;
 
 /// 一つのプロセスの Objective-C のランタイムの状態。
+#[derive(Clone)]
 pub struct Messaging {
     runtime: Runtime,
     objects: Objects,
@@ -51,6 +55,8 @@ pub struct Messaging {
     object: u64,
     /// 作った文字列の、番地から UTF-16。
     strings: BTreeMap<u64, Vec<u16>>,
+    /// 作った辞書と属性つきの文字列の中身。
+    values: values::Values,
     /// Foundation の `NSString` と定数の文字列のクラス。読み込まなければ `None`。
     text: Option<text::Classes>,
     /// AppKit のアプリ。読み込まなければ `None`。
@@ -78,7 +84,7 @@ impl Messaging {
             selectors.insert(named.name(), slot.absent(Absent::NotFound, Place::Literal(*at)));
         }
         let used = used.into_iter().collect();
-        Messaging { runtime, objects: Objects::default(), selectors, used, written: BTreeMap::new(), back: library.back, kept: library.kept, released: library.released, receivers: library.receivers, handed: None, object: library.object, strings: BTreeMap::new(), text: foundation.map(text::Classes::new), app: appkit.map(app::App::new), framework, shared: info::Shared::default() }
+        Messaging { runtime, objects: Objects::default(), selectors, used, written: BTreeMap::new(), back: library.back, kept: library.kept, released: library.released, receivers: library.receivers, handed: None, object: library.object, strings: BTreeMap::new(), values: values::Values::default(), text: foundation.map(text::Classes::new), app: appkit.map(app::App::new), framework, shared: info::Shared::default() }
     }
 }
 
@@ -110,6 +116,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Err(Stop::Errno(_)) => Err(End::Unsupported(Unsupported::Use(number, Case::Heap))),
             // (`run` が操作を待つ。何も変えていないので、操作の後に同じ呼び出しを行う)
             Err(Stop::Wait) => Ok(Outcome::Wait),
+            Err(Stop::Blocked) => Ok(Outcome::Blocked),
+            Err(Stop::Sleeping(until)) => Ok(Outcome::Sleeping(until)),
         }
     }
 
@@ -261,11 +269,15 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             }
             Call::Text(method) => self.text_call(messaging, cpu, method)?,
             Call::Info(method) => self.info_call(messaging, cpu, method)?,
+            Call::Value(method) => self.value_call(messaging, cpu, method)?,
+            Call::Collection(method) => self.collection_call(messaging, cpu, method)?,
+            Call::Number(method) => self.number_call(messaging, cpu, method)?,
             Call::App(method) => self.app_call(messaging, cpu, method)?,
             Call::Free => {
                 messaging.strings.remove(&first);
+                messaging.values.forget(first, &mut messaging.objects);
                 if let Some(app) = &mut messaging.app {
-                    app.forget(first, &mut messaging.objects)?;
+                    app.forget(first)?;
                 }
                 if messaging.objects.free(first) && !self.libc.heap.release(first) {
                     return Err(Stop::End(crate::end::state("オブジェクトのメモリが確保の帳簿に無い")));

@@ -13,7 +13,8 @@ use crate::d3d8::chain::DEVICELOST;
 use crate::d3d8::equipment::{Framed, equipment, strip};
 use crate::d3d8::lock::Latching;
 use crate::d3d8::release::Full;
-use crate::d3d8::settle::{Frame, PRESENT, Purpose, Verdict, settle};
+use crate::d3d8::settle::{Frame, Purpose, Verdict, mode_refresh, settle};
+use sake_num::{Absent, OrAbsent as _};
 use crate::d3d8::switch::Switch;
 use crate::d3d8::video;
 
@@ -36,17 +37,37 @@ fn held<K: Framed>(objects: &mut Table<K>, this: u32) -> Result<bool, Halt> {
     Ok(owned(Framed::volatile))
 }
 
-/// 拒む Reset の、答えの HRESULT と、書き戻す裏の面の数。
-type Refusal = (u32, Option<u32>);
+/// Reset の頼みの行き先。
+enum Outcome {
+    /// 面を作り直す。
+    Remade(Frame),
+    /// 答えの HRESULT と、書き戻す裏の面の数で拒む。
+    Refused(u32, Option<u32>),
+    /// 画面の設定が無い。画面を戻してから拒む。
+    Unmoded,
+}
 
-/// 頼みの語 `asked` の Reset の答え。
-fn decide<K: Framed>(state: &mut Framing<'_, K>, this: u32, asked: [u32; PRESENT]) -> Result<Result<Frame, Refusal>, Halt> {
-    match settle(state.tables, asked, Purpose::Reset).map_err(refused)? {
-        Verdict::Refused => Ok(Err((invalid().value, None))),
-        Verdict::Corrected(count) => Ok(Err((invalid().value, Some(count)))),
-        Verdict::Unmoded => Err(refused(D3d8Case::FullScreen)),
-        Verdict::Accepted(frame) => Ok(if held(state.objects, this)? { Err((DEVICELOST, None)) } else { Ok(frame) }),
-    }
+/// 判定 `verdict` の Reset の行き先。
+fn decide<K: Framed>(state: &mut Framing<'_, K>, this: u32, verdict: Verdict) -> Result<Outcome, Halt> {
+    Ok(match verdict {
+        Verdict::Refused => Outcome::Refused(invalid().value, None),
+        Verdict::Corrected(count) => Outcome::Refused(invalid().value, Some(count)),
+        Verdict::Unmoded => Outcome::Unmoded,
+        Verdict::Accepted(frame) => {
+            if held(state.objects, this)? {
+                Outcome::Refused(DEVICELOST, None)
+            } else {
+                Outcome::Remade(frame)
+            }
+        }
+    })
+}
+
+/// 画面を戻した後の、画面の設定の無い Reset の拒み。装置は失われる。
+pub(super) fn unreset<K: Framed>(state: Framing<'_, K>, device: u32) -> Stepped {
+    state.full.remove(&device);
+    equipment(state.objects, device)?.lost = true;
+    Ok(Step::Done(invalid()))
 }
 
 /// 前の面を外して、返すものを返す頼み。
@@ -72,7 +93,7 @@ impl<K: Framed + Latching + 'static> Operation for Reset<K> {
     ///
     /// # 契約
     /// - 拒む: IDirect3DDevice8 でない、測っていない頼み、裏の面かスワップチェーンを持ったまま、窓が無い、読めない引数なら止まる
-    /// - 後: 面を作り直し、残る他の状態を初めの値に戻し、状態の塊と MANAGED のテクスチャの描画の写しを捨てて D3D_OK。最後のエラーは変えない。拒む頼みは裏の面の数を直して INVALIDCALL、DEFAULT の資源を持っていれば D3DERR_DEVICELOST で、装置は D3DERR_DEVICENOTRESET になる @test(super::tests::a_reset_with_held_resources_loses_the_device) @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8managed2::the_default_host_matches_windows)
+    /// - 後: 面を作り直し、残る他の状態を初めの値に戻し、状態の塊と MANAGED のテクスチャの描画の写しを捨てて D3D_OK。最後のエラーは変えない。拒む頼みは裏の面の数を直して INVALIDCALL、画面の設定の無い全画面の頼みは全画面の装置の窓と画面を戻して INVALIDCALL、DEFAULT の資源を持っていれば D3DERR_DEVICELOST で、装置は D3DERR_DEVICENOTRESET になる @test(super::tests::a_reset_with_held_resources_loses_the_device) @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8managed2::the_default_host_matches_windows) @test(sake::guests d3d8full::the_default_host_matches_windows)
     /// - 失敗: 変えうる objects — 前の面を消した後で止まる
     fn start(state: Framing<'_, K>, (this, present): (ComObject, Va)) -> Stepped {
         let mut state = state;
@@ -80,9 +101,14 @@ impl<K: Framed + Latching + 'static> Operation for Reset<K> {
         let asked = words(&mut state.guest, present)?;
         let verdict = settle(state.tables, asked, Purpose::Reset).map_err(refused)?;
         put_format(&mut state.guest, present, asked, verdict)?;
-        let frame = match decide(&mut state, this.0, asked)? {
-            Ok(frame) => frame,
-            Err((answer, count)) => {
+        let frame = match decide(&mut state, this.0, verdict)? {
+            Outcome::Remade(frame) => frame,
+            Outcome::Unmoded => {
+                let current = state.full.get(&this.0).copied();
+                let home = current.map(|full| full.home).absent(Absent::Unset, state.screen);
+                return switching(state, Switch::new(current, Some(home), None), Job::Unreset { device: this.0 });
+            }
+            Outcome::Refused(answer, count) => {
                 equipment(state.objects, this.0)?.lost = true;
                 if let Some(count) = count {
                     put_count(&mut state.guest, present, count)?;
@@ -95,8 +121,11 @@ impl<K: Framed + Latching + 'static> Operation for Reset<K> {
         let switch = if frame.full {
             let chain_window = equipment(state.objects, this.0)?.chain.window;
             let window = if frame.window == 0 { chain_window } else { frame.window };
-            let cover = covering(state.windows, state.screen, window, current)?;
-            Switch::new(current, Some([frame.width, frame.height]), Some(cover))
+            let cover = Full { refresh: mode_refresh(asked), ..covering(state.windows, state.screen, window, current)? };
+            // 全画面の装置の画面の大きさと速さが変わらない Reset は、画面を替えず (WM_DISPLAYCHANGE を送らない)、最後のエラーを 0 にする。
+            let mode = [frame.width, frame.height];
+            let changed = current.is_none_or(|full| state.screen != mode || full.refresh != cover.refresh);
+            Switch::new(current, changed.then_some(mode), Some(cover))
         } else {
             Switch::new(current, current.map(|full| full.home), None)
         };

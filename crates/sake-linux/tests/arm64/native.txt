@@ -478,6 +478,174 @@ end exit 0
 out "fffff7ffa000-fffff7ffe000 r--p 00000000 00:00 0                          [vvar]\nfffff7ffe000-fffff8000000 r-xp 00000000 00:00 0                          [vdso]\nfffffffdf000-1000000000000 rw-p 00000000 00:00 0                         [stack]\npage 0000fffff7ff9000\n"
 err ""
 
+case ptracearm ["calls"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 4991\nwaited 1\nstatus 34175\nx0 1000\nx7 0\nx8 57\nsyscallno 57\nabout 80\nop 1\narch 1\nnr 57\narg0 1000\narg1 5\ninformation 0\nsigno 5\ncode 133\nwaited 1\nstatus 34175\nx0 -9\nx7 1\nx8 57\nsyscallno 57\nabout 33\nop 2\narch 1\nrval -9\nerror 1\ninformation 0\nsigno 5\ncode 133\nwaited 1\nstatus 34175\nx0 1\nx7 0\nx8 64\nsyscallno 64\nabout 80\nop 1\narch 1\nnr 64\narg0 1\ninformation 0\nsigno 5\ncode 133\nclose -9\nwaited 1\nstatus 34175\nx0 9\nx7 1\nx8 64\nsyscallno 64\nabout 33\nop 2\narch 1\nrval 9\nerror 0\ninformation 0\nsigno 5\ncode 133\nwaited 1\nstatus 34175\nx0 1\nx7 0\nx8 64\nsyscallno 64\nabout 80\nop 1\narch 1\nnr 64\narg0 1\ninformation 0\nsigno 5\ncode 133\nx7 after 119\nwaited 1\nstatus 34175\nx0 13\nx7 1\nx8 64\nsyscallno 64\nabout 33\nop 2\narch 1\nrval 13\nerror 0\ninformation 0\nsigno 5\ncode 133\nwaited 1\nstatus 34175\nx0 12\nx7 0\nx8 1000\nsyscallno 1000\nabout 80\nop 1\narch 1\nnr 1000\narg0 12\narg1 0\ninformation 0\nsigno 5\ncode 133\nwaited 1\nstatus 34175\nx0 -38\nx7 1\nx8 1000\nsyscallno 1000\nabout 33\nop 2\narch 1\nrval -38\nerror 1\ninformation 0\nsigno 5\ncode 133\nwaited 1\nstatus 34175\nx0 1\nx7 0\nx8 64\nsyscallno 64\nabout 80\nop 1\narch 1\nnr 64\narg0 1\ninformation 0\nsigno 5\ncode 133\nunknown -38\nwaited 1\nstatus 34175\nx0 12\nx7 1\nx8 64\nsyscallno 64\nabout 33\nop 2\narch 1\nrval 12\nerror 0\ninformation 0\nsigno 5\ncode 133\nwaited 1\nstatus 34175\nx0 -38\nx7 0\nx8 -1\nsyscallno -1\nabout 80\nop 1\narch 1\nnr -1\narg0 34\narg1 0\ninformation 0\nsigno 5\ncode 133\nwaited 1\nstatus 34175\nx0 -38\nx7 1\nx8 -1\nsyscallno -1\nabout 33\nop 2\narch 1\nrval -38\nerror 1\ninformation 0\nsigno 5\ncode 133\nwaited 1\nstatus 34175\nx0 1\nx7 0\nx8 64\nsyscallno 64\nabout 80\nop 1\narch 1\nnr 64\narg0 1\ninformation 0\nsigno 5\ncode 133\nminus -38\nwaited 1\nstatus 34175\nx0 10\nx7 1\nx8 64\nsyscallno 64\nabout 33\nop 2\narch 1\nrval 10\nerror 0\ninformation 0\nsigno 5\ncode 133\nwaited 1\nstatus 34175\nx0 3\nx7 0\nx8 94\nsyscallno 94\nabout 80\nop 1\narch 1\nnr 94\narg0 3\narg1 0\ninformation 0\nsigno 5\ncode 133\nwaited 1\nstatus 768\n"
+err ""
+
+case ptracearm ["rewritten"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 4991\nwaited 1\nstatus 34175\nset 0\nx0 -1\nx7 4660\nx8 57\nsyscallno 57\nabout 80\nop 1\narch 1\nnr 57\narg0 -1\narg1 0\nwaited 1\nstatus 34175\nx0 -9\nx7 1\nx8 57\nsyscallno 57\nabout 33\nop 2\narch 1\nrval -9\nerror 1\nwaited 1\nstatus 34175\nchanged argument -9\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nset 0\nset call 0\nx0 55\nx7 0\nx8 57\nsyscallno -1\nabout 80\nop 1\narch 1\nnr -1\narg0 55\narg1 0\nwaited 1\nstatus 34175\nx0 55\nx7 1\nx8 57\nsyscallno -1\nabout 33\nop 2\narch 1\nrval 55\nerror 0\nwaited 1\nstatus 34175\nskipped 55\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nx0 1001\nx7 1\nx8 57\nsyscallno -1\nabout 33\nop 2\narch 1\nrval 1001\nerror 0\nwaited 1\nstatus 34175\nskipped silently 1001\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nis user 1\nwaited 1\nstatus 34175\nother is a user 1\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nset 0\nwaited 1\nstatus 34175\nx0 -9\nx7 1\nx8 174\nsyscallno 57\nabout 33\nop 2\narch 1\nrval -9\nerror 1\nx8 ignored -9\nx7 119\nwaited 1\nstatus 1024\n"
+err ""
+
+case ptracearm ["requests"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 4991\npeek user -5\npoke user -5\nget regs -5\nset regs -5\nget fp -5\nset fp -5\nget fpx -5\nset 1\nasked 600\nget 0\ngot 272\nset 1\nasked 8\nget 0\ngot 8\nset 1\nasked 12\nget -22\ngot 12\nset 2\nasked 600\nget 0\ngot 528\nset 2\nasked 4\nget 0\ngot 4\nset 2\nasked 2\nget -22\ngot 2\nset 1025\nasked 600\nget 0\ngot 16\nset 1025\nasked 8\nget 0\ngot 8\nset 1025\nasked 4\nget -22\ngot 4\nset 1028\nasked 600\nget 0\ngot 4\nset 1028\nasked 2\nget -22\ngot 2\nset 512\nasked 8\nget -22\ngot 8\nset 514\nasked 8\nget -22\ngot 8\nset 99\nasked 8\nget -22\ngot 8\nwaited 1\nstatus 1280\n"
+err ""
+
+case ptracearm ["writes"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 4991\nwaited 1\nstatus 4991\nset -22\nset -22\nunchanged 1\nset 0\nconditions 2684354560\nreserved dropped 1\nget tls 0\ntls 4369\nsecond 0\nset tls 0\ntls 13107\nsecond 0\nget fp 0\nlength 528\nd0 34\nd1 34\nset fp 0\nlength 16\nd0 85\nd1 34\nx19 4321\ntls 13107\nv0 85\nv1 34\nwaited 1\nstatus 1536\n"
+err ""
+
+case ptracearm ["stepped"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 4991\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 2\npc 4\nx9 1\nx8 129\nsyscallno -1\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 2\npc 8\nx9 3\nx8 129\nsyscallno -1\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 2\npc 12\nx9 3\nx8 172\nsyscallno -1\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 0\npc 16\nx9 3\nx8 172\nsyscallno -1\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 2\npc 16\nx9 3\nx8 172\nsyscallno -1\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 2\npc 20\nx9 4\nx8 172\nsyscallno -1\nwaited 1\nstatus 1280\n"
+err ""
+
+case ptracearm ["interrupted"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 4991\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nexit x0 -512\npc 0\nwaited 1\nstatus 2687\nsignal x0 below 16 1\npc -4\nsyscallno -1\ninformation 0\nsigno 10\ncode 0\nwaited 1\nstatus 34175\nx7 0\nx8 63\nsyscallno 63\nwaited 1\nstatus 34175\ndone x0 1\nwaited 1\nstatus 34175\nread 1\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nbyte 113\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nexit x0 -516\npc 0\nwaited 1\nstatus 2687\nsignal x0 below 16 0\npc -4\nsyscallno -1\ninformation 0\nsigno 10\ncode 0\nwaited 1\nstatus 34175\nx7 0\nx8 128\nsyscallno 128\nwaited 1\nstatus 34175\ndone x0 0\nwaited 1\nstatus 34175\nslept 0\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nexit x0 -512\npc 0\nwaited 1\nstatus 3199\nsignal x0 below 16 1\npc -4\nsyscallno -1\ninformation 0\nsigno 12\ncode 0\nread again -4\ncaught 12\nwaited 1\nstatus 512\n"
+err ""
+
+case ptracearm ["events"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 4991\nwaited 1\nstatus 66943\nx0 is flags 1\nx7 0\nsyscallno 220\ninformation 0\nsigno 5\ncode 261\nabout 24\nop 0\narch 1\nwaited 1\nstatus 4991\nborn x0 0\nborn syscallno -1\nwaited 1\nstatus 394623\nborn exit x0 8\nborn syscallno 94\nwaited 1\nstatus 2048\nwaited 1\nstatus 4479\ninformation 0\nsigno 17\ncode 1\nchild status 2048\nwaited 1\nstatus 263551\nx0 0\nx1 0\nx7 0\nx8 0\nsyscallno 221\ninformation 0\nsigno 5\ncode 1029\nwaited 1\nstatus 394623\nx0 7\nx1 0\nx7 0\nx8 94\nsyscallno 94\ninformation 0\nsigno 5\ncode 1541\nwaited 1\nstatus 1792\n"
+err ""
+
+case seccomp ["queries"]
+identity 1001 118 3000 2999
+end exit 0
+out "nnp 0\nmode 0\nget extra -22\nset two -22\nset extra -22\nset extra five -22\nset 0\nnnp 1\navailable 0\navailable 0\navailable 0\navailable 0\navailable 0\navailable 0\navailable 0\navailable 0\navailable -95\navailable -95\navailable flags -22\navailable nowhere -14\nsizes 0\nnotif 80\nresp 24\ndata 64\nsizes flags -22\nsizes nowhere -14\noperation -22\nstrict flags -22\nstrict argument -22\nset mode -22\nset nowhere -14\nfilter flags -22\nfilter nowhere -14\nlistener sync -22\nkillable alone -22\nempty -22\ntoo long -22\ninstructions null -22\ninstructions nowhere -14\nbad -22\nbad -22\nbad -22\nbad -22\nbad -22\nbad -22\nbad -22\nbad -22\nbad -22\nbad -22\nmode 0\n"
+err ""
+
+case seccomp ["errors"]
+identity 1001 118 3000 2999
+end exit 0
+out "NoNewPrivs:\t1\nSeccomp:\t0\nSeccomp_filters:\t0\ninstall 0\nrefused -13\nallowed 1\nlooser 0\nstill -13\nnewer 0\nnewer wins -14\nzero 0\nzero answer 0\nlarge 0\nlarge errno -4095\ninherited -14\nmore 0\nparent -5\nNoNewPrivs:\t1\nSeccomp:\t2\nSeccomp_filters:\t6\nwaited 1\nstatus 0\nNoNewPrivs:\t1\nSeccomp:\t2\nSeccomp_filters:\t5\n"
+err ""
+
+case seccomp ["data"]
+identity 1001 118 3000 2999
+end exit 0
+out "argument 0\nfirst -52\nhigh 0\nsecond high -66\narchitecture 0\nchecked -7\nlength 0\ndivided -1\n"
+err ""
+
+case seccomp ["traps"]
+identity 1001 118 3000 2999
+end exit 0
+out "install 0\nresult 1234\nsignal 31\nsigno 31\nerrno 66\ncode 1\ncall 1\narch 1\naddress 1\nregister 0\n"
+err ""
+
+case seccomp ["pointer"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 0\ninside 1\npointer 0\ncounter -5\n"
+err ""
+
+case seccomp ["killing"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 31\nwaited 1\nstatus 31\nwaited 1\nstatus 31\nwaited 1\nstatus 31\nwaited 1\nstatus 31\nwaited 1\nstatus 31\nwaited 1\nstatus 31\ntrace 0\ntraced -38\nnotify 0\nnotified -38\nlog 0\nlogged 1\nwaited 1\nstatus 0\n"
+err ""
+
+case seccomp ["strict"]
+identity 1001 118 3000 2999
+end exit 0
+out "strict 0\nwrite 1\nwaited 1\nstatus 9\nstrict 0\nwaited 1\nstatus 1024\nwaited 1\nstatus 9\nstrict -22\nprctl strict -22\nmode 2\nwaited 1\nstatus 0\nreturned 10\nwaited 1\nstatus 0\n"
+err ""
+
+case seccomp ["threads"]
+identity 1001 118 3000 2999
+end exit 0
+out "synchronize 0\nsecond refused -13\nsecond nnp 1\nsecond mode 2\nalive 1\nwaited 1\nstatus 0\napart 1\nmissing -3\nmode 0\nsecond refused 0\nsecond nnp 1\nsecond mode 2\nwaited 1\nstatus 0\n"
+err ""
+
+case seccomp ["unprivileged"]
+identity 1001 118 3000 2999
+end exit 0
+out "refused -13\nempty first -22\nstrict 0\nallowed 0\n"
+err ""
+
+case seccomp ["executing"]
+identity 1001 118 3000 2999
+end exit 0
+out "refused -21\nNoNewPrivs:\t1\nSeccomp:\t2\nSeccomp_filters:\t1\n"
+err ""
+
+case seccomp ["traced"]
+identity 1001 118 3000 2999
+end exit 0
+out "status 4991\nunknown option -22\noptions 0\ninstall 0\nstatus 460159\nmessage got 0\nmessage 23\nsigno 5\ncode 1797\ninformation 84\nop 3\ncall 1\nargument 55\ndata 23\nresult register 0\ncontinued 1\nstatus 460159\nrewritten argument 1\nstatus 460159\nskipped with value -5\nstatus 460159\nskipped 55\nstatus 460159\ninto refused -5\nstatus 460159\ninto traced -9\nstatus 460159\nstatus 34175\ninformation 33\nop 2\ntracer 1\nstatus 34175\ninformation 80\nop 1\ncall 0\nargument 1\nstepped 1\nstatus 34175\ninformation 33\nop 2\ntracer 0\nvalue 10\nstatus 34175\ninformation 80\nop 1\ncall 1\nargument 55\nstatus 460159\ninformation 84\nop 3\ncall 1\nargument 55\ndata 23\nstatus 34175\ninformation 33\nop 2\ntracer 1\noptions 0\nby calls 1\nunasked -38\nstatus 0\n"
+err ""
+
+case seccomp ["suspended"]
+identity 1001 118 3000 2999
+end exit 0
+out "status 4991\nstatus 8063\nresult register 55\ntrapped 55\nstatus 0\nstatus 4991\nrefused -5\nstatus 4991\nsuspend -1\nsuspended 0\nstatus 4991\nagain 0\nresumed -5\nstatus 0\nstatus 4991\nsuspend by confined -1\nstatus 0\nwaited 1\nstatus 0\n"
+err ""
+
+case seccomp ["notified"]
+identity 1001 118 3000 2999
+end exit 0
+out "listener 3\nclose on exec 1\nsecond listener -16\nwithout listener 0\nready 0\nnot zero -22\nreceive nowhere -14\nunknown command -22\nsend unknown -2\nsend flags -22\ncontinue with value -22\nsend nowhere -14\nvalid unknown -2\nset flags unknown -22\nset flags 0\nset flags back 0\nread -22\nready 1\nreceived 0\nthread 1\nflags 0\ncall 1\narch 1\nargument 55\nready 4\nvalid 0\nvalue 1234\nsent 0\nreceived 0\nthread 1\nflags 0\ncall 1\narch 1\nargument 55\nerror -13\nsent 0\nreceived 0\nthread 1\nflags 0\ncall 1\narch 1\nargument 55\ncontinued 1\nsent 0\nreceived 0\nthread 1\nflags 0\ncall 2\narch 1\nargument 22\nadd bad source -9\nadd bad flags -22\nadd number without flag -22\nadd unknown -2\nadd short -22\nadded 1\nread 3\nabc\nadded 1\nreceived 0\nthread 1\nflags 0\ncall 2\narch 1\nargument 22\nplaced 100\nplaced 100\nread 3\ndef\ncloexec 1\nsent 0\nreceived 0\nthread 1\nflags 0\ncall 1\narch 1\nargument 55\ninterrupted 1234\nreceived 0\nthread 1\nflags 0\ncall 1\narch 1\nargument 55\ngone -2\nsend gone -2\nreceived 0\nthread 1\nflags 0\ncall 1\narch 1\nargument 55\nrestarted 7\nsent 0\nreceived 0\nthread 1\nflags 0\ncall 1\narch 1\nargument 55\nwaited 1\nstatus 9\nkilled -2\nready 0\nclosed -38\n"
+err ""
+
+case seccomp ["orphaned"]
+identity 1001 118 3000 2999
+end exit 0
+out "received 0\nthread 1\nflags 0\ncall 1\narch 1\nargument 55\nsent 0\nready 16\nreceived -2\n"
+err ""
+
+case watchpoint ["registers"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 4991\nget 0\nlength 264\ninformation 0000000000000804\npad 0000000000000000\naddress 0000000000000000\ncontrol 0000000000000000\nslot pad 0000000000000000\naddress 0000000000000000\ncontrol 0000000000000000\nslot pad 0000000000000000\nlast control 0000000000000000\nget 0\nlength 264\ninformation 0000000000000806\npad 0000000000000000\naddress 0000000000000000\ncontrol 0000000000000000\nslot pad 0000000000000000\naddress 0000000000000000\ncontrol 0000000000000000\nslot pad 0000000000000000\nlast control 0000000000000000\nasked 0\nget 0\nlength 0\nasked 4\nget 0\nlength 4\nasked 8\nget 0\nlength 8\nasked 12\nget 0\nlength 12\nasked 16\nget 0\nlength 16\nasked 20\nget 0\nlength 20\nasked 24\nget 0\nlength 24\nasked 28\nget 0\nlength 28\nasked 32\nget 0\nlength 32\nlong get 0\nlength 264\nwaited 1\nstatus 9\n"
+err ""
+
+case watchpoint ["watches"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 4991\ntry 0000000000001ff5\nset 0\naddress 0000000000000000\ncontrol 0000000000001ff5\ntry 00000000000001ed\nset 0\naddress 0000000000000000\ncontrol 00000000000001ed\ntry 00000000000001f5\nset 0\naddress 0000000000000000\ncontrol 0000000000001e15\ntry 0000000000001e15\nset 0\naddress 0000000000000000\ncontrol 0000000000001e15\ntry 0000000000001fe5\nset -22\naddress 0000000000000000\ncontrol 00000000000001f4\ntry 0000000000000015\nset -22\naddress 0000000000000000\ncontrol 00000000000001f4\ntry 00000000000000b5\nset -22\naddress 0000000000000000\ncontrol 00000000000001f4\ntry 0000000000001ff1\nset 0\naddress 0000000000000000\ncontrol 0000000000001ff5\ntry 0000000000001ff3\nset 0\naddress 0000000000000000\ncontrol 0000000000001ff5\ntry 0000000000001ff7\nset 0\naddress 0000000000000000\ncontrol 0000000000001ff5\ntry 0000000000000035\nset -22\naddress 0000000000000000\ncontrol 0000000000001ff4\ntry 0000000000000075\nset -22\naddress 0000000000000000\ncontrol 0000000000001ff4\ntry 0000000000001ff5\nset -22\naddress 0000000000000000\ncontrol 0000000000001ff4\ntry 0000000000001fe4\nset 0\naddress 0000000000000000\ncontrol 0000000000001ff4\ntry 0000000000000014\nset 0\naddress 0000000000000000\ncontrol 0000000000001ff4\ntry 0000000000000000\nset -22\naddress 0000000000000000\ncontrol 0000000000001ff4\ntry 0000000003001ff5\nset 0\naddress 0000000000000000\ncontrol 0000000000001ff5\ntry 0000000000003ff5\nset 0\naddress 0000000000000000\ncontrol 0000000000001ff5\ntry 0000000080001ff5\nset 0\naddress 0000000000000000\ncontrol 0000000000001ff5\ntry 0000000000001ff5\nset -22\naddress 0000000000000000\ncontrol 0000000000001ff4\ntry 0000000000000000\nset -22\naddress 0000000000000000\ncontrol 0000000000001ff4\nwaited 1\nstatus 9\n"
+err ""
+
+case watchpoint ["breaks"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 4991\ntry 00000000000001e5\nset 0\naddress 0000000000000000\ncontrol 00000000000001e5\ntry 00000000000001e5\nset 0\naddress 0000000000000004\ncontrol 00000000000001e5\ntry 00000000000001e5\nset 0\naddress 0000000000000000\ncontrol 0000000000000785\ntry 0000000000000185\nset 0\naddress 0000000000000004\ncontrol 00000000000001e5\ntry 00000000000001e5\nset 0\naddress 0000000000000000\ncontrol 00000000000003c5\ntry 0000000000000065\nset 0\naddress 0000000000000000\ncontrol 00000000000001e5\ntry 0000000000001fe5\nset 0\naddress 0000000000000000\ncontrol 00000000000001e5\ntry 00000000000001f5\nset -22\naddress 0000000000000000\ncontrol 00000000000001e4\ntry 00000000000001e1\nset 0\naddress 0000000000000000\ncontrol 00000000000001e5\ntry 00000000000001e4\nset 0\naddress 0000000000000000\ncontrol 00000000000001e4\ntry 0000000000000000\nset 0\naddress 0000000000000000\ncontrol 00000000000003c4\nmany 0\nmany 0\nmany 0\nmany 0\nmany 0\nmany 0\nmany -28\nmany -28\nmany -28\nmany -28\nmany -28\nmany -28\nmany -28\nmany -28\nmany -28\nmany -28\naddress only 0\nno slot 0\nheader part 0\nodd -22\nwaited 1\nstatus 9\n"
+err ""
+
+case watchpoint ["watching"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 4991\nset 0\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 8\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 2\nerror 0\naddress 12\nat 12\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 8\nat 16\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 2\nerror 0\naddress 20\nat 20\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 16\nat 24\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 2\nerror 0\naddress 28\nat 28\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 32\nat 28\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 2\nerror 0\naddress 32\nat 32\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 32\nat 32\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 2\nerror 0\naddress 36\nat 36\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 44\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 2\nerror 0\naddress 48\nat 48\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 3\nat 48\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 2\nerror 0\naddress 52\nat 52\nresume 0\nwaited 1\nstatus 0\n"
+err ""
+
+case watchpoint ["stepping"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 4991\nset 0\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 8\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 8\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 8\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 8\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 8\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 8\nwaited 1\nstatus 9\n"
+err ""
+
+case watchpoint ["breaking"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 4991\nset 0\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 0\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 0\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 0\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 0\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 2\nerror 0\naddress 4\nat 4\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 4\nat 4\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 2\nerror 0\naddress 8\nat 8\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 0\nat 0\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 2\nerror 0\naddress 4\nat 4\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 4\nerror 0\naddress 4\nat 4\nresume 0\nwaited 1\nstatus 1407\nsiginfo 0\nsignal 5\ncode 2\nerror 0\naddress 8\nat 8\nresume 0\nwaited 1\nstatus 0\n"
+err ""
+
+case watchpoint ["leaving"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 4991\nset 0\nresume 0\nwaited 1\nstatus 4479\nsiginfo 0\nsignal 17\ncode 1\nerror 0\nresume 0\ngrandchild 0\nwaited 1\nstatus 0\nwaited 1\nstatus 4991\nset 0\ndetach 0\nwaited 1\nstatus 5\n"
+err ""
+
 case memory 0
 identity 1001 1001 24489 24326
 end exit 0

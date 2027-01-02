@@ -12,6 +12,7 @@ pub mod cases;
 pub mod color;
 pub mod converter;
 pub mod decoder;
+pub mod encoder;
 pub mod factory;
 mod file;
 pub mod flat;
@@ -36,6 +37,7 @@ mod source;
 pub mod shorts;
 pub mod stream;
 pub mod transform;
+mod disk;
 
 use sake_save::Save;
 use sake_windowscodecs_core::incoming::sniffing::Sniffing;
@@ -65,6 +67,10 @@ pub struct Windowscodecs {
     held: BTreeMap<u32, flow::Held>,
     /// 読んでいるファイル (要求から)。
     reads: BTreeMap<IoId, file::Purpose>,
+    /// 書くだけのファイルの流れのファイル (流れの番号から)。
+    outputs: BTreeMap<u32, sake::svc::files::FileKey>,
+    /// 書き終えるのを待つ呼び出し (要求から)。
+    writes: BTreeMap<IoId, disk::Writing>,
     /// これまでに探したデコーダー。
     sought: decoder::Sought,
     /// メタデータの塊を読むか、塊の名前を探したことがあるか (windowscodecs が降りても忘れない)。初めては最後のエラーを 0 にする。
@@ -85,17 +91,26 @@ pub struct Windowscodecs {
     greeted: bool,
     /// ゲームの流れの名乗りを読む大きさを決める、これまで。
     sniffing: Sniffing,
+    /// エンコーダーで初めて使うときに最後のエラーを変えるものを、もう使ったか。
+    noticed: sake_windowscodecs_core::encoder::calls::Noticed,
 }
 
 sake::win::leaf::leaf!(Windowscodecs, Windowscodecs, continues Next, reads READS, interfaces &objects::INTERFACES, classes &CLASSES, hooks Hooks { apartments_ended: Some(loads::apartments_ended), ..Hooks::NONE });
 
 /// ファイルの読み込みの続き。
 const READS: Reads = Reads {
-    settled: |loans, process, at, finished| file::read_through(&mut enter(loans, process, at)?, finished),
-    resumed: None,
+    settled: |loans, process, at, finished| {
+        let mut ctx: Ctx<'_, '_, Windowscodecs> = enter(loans, process, at)?;
+        if ctx.dll().writes.contains_key(&finished.io) {
+            return disk::settled(&mut ctx, finished);
+        }
+        file::read_through(&mut ctx, finished)
+    },
+    resumed: Some(disk::resumed),
     forget: |loans, win, io| {
         let (codecs, _, _) = Windowscodecs::lend(loans, win.process()).ok_or(state("windowscodecs の状態"))?;
         codecs.reads.remove(&io);
+        codecs.writes.remove(&io);
         Ok(())
     },
 };

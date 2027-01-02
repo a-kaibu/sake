@@ -2,11 +2,12 @@
 
 use sake_linux_core::userns::View;
 use sake_linux_core::ttyctl;
+use sake_linux_core::timens::Shift;
 
 use super::*;
 
-/// スレッドとシグナルの設定と生死から、`/proc/<番号>/stat` の一行を作る。
-pub(super) fn report<S: Store>(disk: &Disk<S>, own: &Thread, state: &ProcessState, signals: &Signals, life: Life, threads: u64) -> Vec<u8> {
+/// 番号 `thread` のスレッドとシグナルの設定と生死から、`/proc/<番号>/stat` の一行を作る。
+pub(super) fn report<S: Store>((disk, shift): (&Disk<S>, Shift), (own, thread): (&Thread, u32), state: &ProcessState, signals: &Signals, life: Life, threads: u64) -> Vec<u8> {
     let Member { process, parent, group, session, executed } = state.member();
     let name = own.name();
     let name = shown(&name);
@@ -14,9 +15,10 @@ pub(super) fn report<S: Store>(disk: &Disk<S>, own: &Thread, state: &ProcessStat
     let account = state.account;
     let faults = [account.own.faults, account.children.faults];
     let ticks = [account.own.ticks(), account.children.ticks()];
-    let started = state.started / TICK_NANOS;
+    // (始めた時刻は、読む側の時刻の名前空間の起動からの時計で見せる)
+    let started = shift.seen(state.started) / TICK_NANOS;
     let terminal = disk.files.terminal_of_process(sake_files::Process(process)).map(|(number, controlling)| stat::Terminal { device: ttyctl::device_number(number), foreground: controlling.foreground });
-    stat::line(&Status { process, name, life, parent, group, session, terminal, executed, faults, ticks, started, pending, blocked, ignored, caught, nice: own.niceness.value(), threads })
+    stat::line(&Status { process: thread, name, life, parent, group, session, terminal, executed, faults, ticks, started, pending, blocked, ignored, caught, nice: own.niceness.value(), threads })
 }
 
 /// 名前の欄の、終わりの 0 より前。
@@ -50,7 +52,7 @@ impl Seen {
 }
 
 /// `status` の内容を作る。
-pub(super) fn describe(own: &Thread, state: &ProcessState, signals: &Signals, life: status::Life, (queued, threads): (u64, u64), seen: Seen) -> Vec<u8> {
+pub(super) fn describe((own, number): (&Thread, u32), state: &ProcessState, signals: &Signals, life: status::Life, (queued, threads): (u64, u64), seen: Seen) -> Vec<u8> {
     let Member { process, parent, group, session, .. } = state.member();
     let identity = state.identity(own);
     let name = own.name();
@@ -61,6 +63,7 @@ pub(super) fn describe(own: &Thread, state: &ProcessState, signals: &Signals, li
         name,
         life,
         process,
+        thread: number,
         parent,
         tracer: match own.trace {
             Some(tracee) => tracee.tracer(),
@@ -73,6 +76,8 @@ pub(super) fn describe(own: &Thread, state: &ProcessState, signals: &Signals, li
         capable: seen.capable,
         named: seen.named,
         queued,
+        no_new_privileges: own.no_new_privileges,
+        seccomp: (own.confinement.mode(), own.confinement.filters()),
         queue_limit: calls::SIGNAL_QUEUE,
         signals: [thread, state.handlers.queued(), blocked, ignored, caught],
         switches: [used.voluntary, used.involuntary],

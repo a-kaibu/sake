@@ -29,11 +29,15 @@ pub enum Choice {
     Mapped,
 }
 
-/// 名前の無いときに面を選ぶ、論理フォントの欄。
+/// 面を選ぶ、論理フォントの欄。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Asked {
     /// lfCharSet。
     pub charset: u8,
     /// lfPitchAndFamily。
     pub pitch_and_family: u8,
+    /// lfWeight。
+    pub weight: u32,
+    /// lfItalic が 0 でないか。
+    pub italic: bool,
 }

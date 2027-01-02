@@ -12,6 +12,7 @@ use sake::win::error::WinError;
 use sake::win::kernel32::codepage;
 use sake::run::CodePage;
 use sake_geom::{Point, Size};
+use sake_user32_core::drawtext::Tabs;
 use sake_user32_core::drawtextex::{self, DRAWN_AT, SIZE};
 use sake_user32_core::extents::{box_at, width_between};
 
@@ -86,8 +87,8 @@ fn with_params(ctx: &mut Ctx<'_, '_, User>, width: Encoding, (dc, text, count, r
         return Err(unsupported(api, User32Case::UnmeasuredDrawTextFlags));
     }
     let Measured { width: found, height, drawn } = match room {
-        Some(room) => measure_wrapped(ctx, dc, &units, read.marks, (room, step))?,
-        None => measure(ctx, dc, &units, read.marks, step)?,
+        Some(room) => measure_wrapped(ctx, dc, &units, (read.marks, Tabs::Expanded), (room, step))?,
+        None => measure(ctx, dc, &units, (read.marks, Tabs::Expanded), step)?,
     };
     let (height, answer) = if units.is_empty() { (0, 1) } else { (height, if height == 0 { line } else { height }) };
     let size = Size { width: margins.widened(found).ok_or_else(too_long)?, height };

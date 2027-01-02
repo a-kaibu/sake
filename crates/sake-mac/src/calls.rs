@@ -63,9 +63,10 @@ mod poll;
 mod signals;
 mod socket;
 mod stdio;
-pub(crate) use stdio::images::Loaded;
+pub(crate) use stdio::{Launch, images::Loaded};
 mod stop;
 mod xmm;
+mod vectors;
 pub use stdio::{Libc, Local, Spawned};
 pub use outcome::Outcome;
 pub(crate) use stdio::BOOTED;
@@ -80,7 +81,6 @@ pub use sake_mac_core::appkit::views::Refused;
 
 /// RAX と RDX の答え。
 type Answer = Result<(u64, u64), Stop>;
-
 /// 値の無い成功。
 const DONE: (u64, u64) = (0, 0);
 
@@ -183,6 +183,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Ok((first, second)) => (0, first, second),
             // (失敗は RDX を変えない)
             Err(Stop::Wait) => return Ok(Outcome::Wait),
+            Err(Stop::Blocked) => return Ok(Outcome::Blocked),
+            Err(Stop::Sleeping(until)) => return Ok(Outcome::Sleeping(until)),
             Err(Stop::Errno(error)) => (Flags::CF, u64::from(error), cpu.reg(Reg::Rdx)),
             Err(Stop::Unmeasured(case)) => return Err(End::Unsupported(Unsupported::Use(number, case))),
             Err(Stop::End(end)) => return Err(end),
@@ -197,8 +199,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     #[flux_rs::spec(fn(&mut Self, u32, [u64; 6]) -> Result<(u64, u64), Stop>)]
     fn answer(&mut self, number: u32, [a, b, c, d, e, f]: [u64; 6]) -> Answer {
         match number {
-            3 => self.read(int(a), b, c, None),
-            4 => self.write(int(a), b, c, None),
+            3 | 4 | 120 | 121 | 153 | 154 => self.transferred(number, [a, b, c, d]),
             29..=32 | 97 | 98 | 104..=106 | 118 | 133 | 134 => self.socket_call(number, [a, b, c, d, e, f]),
             93 => self.select(int(a), (b, c, d), e),
             230 => self.poll(a, b, int(c)),
@@ -218,11 +219,12 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             15 => self.named(a, |files, path| files.set_mode(path, mode(b))),
             // getpid(2)・getppid(2)・getuid(2)・geteuid(2)・getgid(2)・getegid(2)
             20 => Ok((self.files.process().0.into(), 0)),
-            39 => Ok((PARENT.into(), 0)),
+            39 => Ok((self.libc.kin.parent.absent(Absent::Omitted, PARENT).into(), 0)),
             23 | 80 | 82 | 181 => self.switch(number, low32(a), low32(b)),
             24 | 25 => Ok((self.files.identity().user.into(), 0)),
             43 | 47 => Ok((self.files.identity().group.into(), 0)),
             33 => self.named(a, |files, path| files.may(path, mode(b) & 7)),
+            466 => self.access_at(int(a), b, mode(c), low32(d)),
             37 => self.kill(int(a), int(b)),
             46 => self.sigaction(int(a), b, c),
             48 => self.sigprocmask(int(a), b, c),
@@ -260,9 +262,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             128 => self.pair(a, b, |files, from, to| files.rename(Path::here(from), Path::here(to), Replace::Over)),
             136 => self.named(a, |files, path| files.make_directory(path, mode(b))),
             137 => self.named(a, Files::remove_directory),
-            153 if self.outside(int(a))? == Some(INPUT) => Err(Refusal::NotSeekable.into()),
-            153 => self.read(int(a), b, c, Some(d.cast_signed())),
-            154 => self.write(int(a), b, c, Some(d.cast_signed())),
             MAP => Ok((self.memory.map(self.files, Request { at: a, size: b, protection: low32(c), flags: low32(d), fd: int(e), offset: f })?, 0)),
             199 if self.outside(int(a))?.is_some() => Err(Refusal::NotSeekable.into()),
             199 => self.seek(int(a), b.cast_signed(), int(c)),

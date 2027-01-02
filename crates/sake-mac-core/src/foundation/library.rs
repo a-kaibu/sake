@@ -5,9 +5,15 @@
 //! クラス) になる。
 
 use crate::libsystem::PAGE;
+mod collections;
+mod number;
 mod pool;
+mod values;
 
+pub use collections::{Collection, Releasing};
+pub use number::{Kind, Number};
 pub use pool::Pools;
+pub use values::Value;
 pub use crate::objc::library::Root;
 use crate::objc::library::{named, Call, Code};
 use crate::objc::{Definition, Methods};
@@ -80,8 +86,29 @@ const BUNDLE: usize = PROCESS_META + STRUCT;
 const BUNDLE_META: usize = BUNDLE + STRUCT;
 const POOL: usize = BUNDLE_META + STRUCT;
 const POOL_META: usize = POOL + STRUCT;
-const CACHE: usize = POOL_META + STRUCT;
+const DICTIONARY: usize = POOL_META + STRUCT;
+const DICTIONARY_META: usize = DICTIONARY + STRUCT;
+const ATTRIBUTED: usize = DICTIONARY_META + STRUCT;
+const ATTRIBUTED_META: usize = ATTRIBUTED + STRUCT;
+const ARRAY: usize = ATTRIBUTED_META + STRUCT;
+const ARRAY_META: usize = ARRAY + STRUCT;
+const MUTABLE_ARRAY: usize = ARRAY_META + STRUCT;
+const MUTABLE_ARRAY_META: usize = MUTABLE_ARRAY + STRUCT;
+const MUTABLE_DICTIONARY: usize = MUTABLE_ARRAY_META + STRUCT;
+const MUTABLE_DICTIONARY_META: usize = MUTABLE_DICTIONARY + STRUCT;
+const NUMBER: usize = MUTABLE_DICTIONARY_META + STRUCT;
+const NUMBER_META: usize = NUMBER + STRUCT;
+const CACHE: usize = NUMBER_META + STRUCT;
 const END: usize = CACHE + 16;
+
+/// Foundation の機械語が呼ぶ libobjc の関数。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Functions {
+    /// 自動解放の待ち行列の関数。
+    pub pools: Pools,
+    /// 中身を手放す関数。
+    pub releasing: Releasing,
+}
 
 /// Foundation の頁の中身。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -92,8 +119,9 @@ pub struct Framework {
     pub data: Vec<u8>,
     /// 取り込める名前と、番地。
     pub symbols: Vec<(&'static [u8], u64)>,
-    /// 登録するクラス (`NSString`、定数の文字列のクラス、`NSProcessInfo`、`NSBundle`、`NSAutoreleasePool`)。
-    pub classes: [Definition; 5],
+    /// 登録するクラス (`NSString`、定数の文字列のクラス、`NSProcessInfo`、`NSBundle`、`NSAutoreleasePool`、`NSDictionary`、
+    /// `NSAttributedString`、`NSArray`、`NSMutableArray`、`NSMutableDictionary`、`NSNumber`)。
+    pub classes: [Definition; 11],
 }
 
 impl Framework {
@@ -107,12 +135,12 @@ impl Framework {
     }
 }
 
-/// `base` に置く Foundation。`object` は libobjc の `NSObject` のクラス、`pools` は libobjc の待ち行列の関数。
+/// `base` に置く Foundation。`object` は libobjc の `NSObject` のクラス、ほかは libobjc の関数。
 ///
 /// # 契約
 /// - 後: 取り込める名前と、`NSObject` の下の `NSString` と定数の文字列のクラス @test(sake-mac-core foundation::library::tests::every_name_has_its_place)
 #[must_use]
-pub fn framework(base: u64, object: Root, pools: Pools) -> Framework {
+pub fn framework(base: u64, object: Root, runtime: Functions) -> Framework {
     let mut code = Code { bytes: Vec::new(), base };
     let place = |offset: usize| base.wrapping_add(sake_num::len64(PAGE)).wrapping_add(sake_num::len64(offset));
     let mut methods = Methods::new();
@@ -137,7 +165,7 @@ pub fn framework(base: u64, object: Root, pools: Pools) -> Framework {
     let [process_info, process_name, main_bundle] = [Info::ProcessInfo, Info::ProcessName, Info::MainBundle].map(|info| code.ask(Call::Info(info)));
     let mut data = Vec::new();
     // クラス: isa はメタクラス。上のクラスは表 (`classes`) で決めるので、ここでは 0
-    for meta in [place(STRING_META), place(STRING_META), place(CONSTANT_META), place(STRING_META), place(PROCESS_META), place(STRING_META), place(BUNDLE_META), place(STRING_META), place(POOL_META), place(STRING_META)] {
+    for meta in [place(STRING_META), place(STRING_META), place(CONSTANT_META), place(STRING_META), place(PROCESS_META), place(STRING_META), place(BUNDLE_META), place(STRING_META), place(POOL_META), place(STRING_META), place(DICTIONARY_META), place(STRING_META), place(ATTRIBUTED_META), place(STRING_META), place(ARRAY_META), place(STRING_META), place(MUTABLE_ARRAY_META), place(STRING_META), place(MUTABLE_DICTIONARY_META), place(STRING_META), place(NUMBER_META), place(STRING_META)] {
         for word in [meta, 0, place(CACHE), 0, 0] {
             data.extend_from_slice(&word.to_le_bytes());
         }
@@ -168,7 +196,17 @@ pub fn framework(base: u64, object: Root, pools: Pools) -> Framework {
     };
     let process = plain(PROCESS, PROCESS_META, b"NSProcessInfo", (b"processName", process_name), (b"processInfo", process_info));
     let bundle = plain(BUNDLE, BUNDLE_META, b"NSBundle", (b"localizedStringForKey:value:table:", localized), (b"mainBundle", main_bundle));
-    let pool = Definition { at: place(POOL), meta: place(POOL_META), superclass: Some(object.0), name: b"NSAutoreleasePool".to_vec(), instance_start: 8, instance_size: 16, methods: pool::methods(&mut code, pools), ..Definition::default() };
+    let pool = Definition { at: place(POOL), meta: place(POOL_META), superclass: Some(object.0), name: b"NSAutoreleasePool".to_vec(), instance_start: 8, instance_size: 16, methods: pool::methods(&mut code, runtime.pools), ..Definition::default() };
+    let attributed_methods = values::table(&mut code);
+    let tables = collections::tables(&mut code, runtime.releasing);
+    let valued = |at, meta, name: &[u8], methods, class_methods| Definition { at: place(at), meta: place(meta), superclass: Some(object.0), name: name.to_vec(), instance_start: 8, instance_size: 8, methods, class_methods, ivars: Vec::new() };
+    let dictionary = valued(DICTIONARY, DICTIONARY_META, b"NSDictionary", tables.dictionary, tables.dictionary_class);
+    let array = valued(ARRAY, ARRAY_META, b"NSArray", tables.array, tables.array_class);
+    let mutable_array = Definition { superclass: Some(place(ARRAY)), ..valued(MUTABLE_ARRAY, MUTABLE_ARRAY_META, b"NSMutableArray", tables.mutable_array, Methods::new()) };
+    let mutable_dictionary = Definition { superclass: Some(place(DICTIONARY)), ..valued(MUTABLE_DICTIONARY, MUTABLE_DICTIONARY_META, b"NSMutableDictionary", tables.mutable_dictionary, Methods::new()) };
+    let attributed = valued(ATTRIBUTED, ATTRIBUTED_META, b"NSAttributedString", attributed_methods, Methods::new());
+    let (methods, class_methods) = number::tables(&mut code);
+    let numbers = valued(NUMBER, NUMBER_META, b"NSNumber", methods, class_methods);
     let symbols: Vec<(&'static [u8], u64)> = vec![
         (b"_NSLog", logged),
         (b"_OBJC_CLASS_$_NSProcessInfo", place(PROCESS)),
@@ -180,8 +218,20 @@ pub fn framework(base: u64, object: Root, pools: Pools) -> Framework {
         (b"___CFConstantStringClassReference", place(CONSTANT)),
         (b"_OBJC_CLASS_$_NSAutoreleasePool", place(POOL)),
         (b"_OBJC_METACLASS_$_NSAutoreleasePool", place(POOL_META)),
+        (b"_OBJC_CLASS_$_NSDictionary", place(DICTIONARY)),
+        (b"_OBJC_METACLASS_$_NSDictionary", place(DICTIONARY_META)),
+        (b"_OBJC_CLASS_$_NSAttributedString", place(ATTRIBUTED)),
+        (b"_OBJC_METACLASS_$_NSAttributedString", place(ATTRIBUTED_META)),
+        (b"_OBJC_CLASS_$_NSArray", place(ARRAY)),
+        (b"_OBJC_METACLASS_$_NSArray", place(ARRAY_META)),
+        (b"_OBJC_CLASS_$_NSMutableArray", place(MUTABLE_ARRAY)),
+        (b"_OBJC_METACLASS_$_NSMutableArray", place(MUTABLE_ARRAY_META)),
+        (b"_OBJC_CLASS_$_NSMutableDictionary", place(MUTABLE_DICTIONARY)),
+        (b"_OBJC_METACLASS_$_NSMutableDictionary", place(MUTABLE_DICTIONARY_META)),
+        (b"_OBJC_CLASS_$_NSNumber", place(NUMBER)),
+        (b"_OBJC_METACLASS_$_NSNumber", place(NUMBER_META)),
     ];
-    Framework { code: code.bytes, data, symbols, classes: [string, constant, process, bundle, pool] }
+    Framework { code: code.bytes, data, symbols, classes: [string, constant, process, bundle, pool, dictionary, attributed, array, mutable_array, mutable_dictionary, numbers] }
 }
 
 #[cfg(test)]

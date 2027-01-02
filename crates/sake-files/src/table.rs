@@ -78,6 +78,8 @@ pub(crate) enum Target {
     Ring(u64),
     /// プロセスを指す記述子 (pidfd)。
     Process(u64),
+    /// seccomp の通知の記述子。知らせの列は OS の層が持つ。
+    Listener(u64),
     /// 疑似端末の片側。
     Terminal {
         /// 開いた名前の指すもの。
@@ -181,13 +183,17 @@ pub(crate) struct Table {
     /// 外へのつなぎをホストが引き受けるか。
     /// 問い合わせのソケット。
     routes: BTreeMap<u64, Route>,
-    counters: BTreeMap<u64, Counter>,
+    pub(crate) counters: BTreeMap<u64, Counter>,
+    /// 呼んでいるスレッドに残っているシグナル。シグナルを読む口が読めるかを決める。
+    pub(crate) pending_signals: u64,
     /// ファイルの見張りと、読める知らせがあるか。
     notifiers: BTreeMap<u64, bool>,
     /// 輪の番号と、作った利用者。
     rings: BTreeMap<u64, Identity>,
     /// プロセスを指す記述子の相手。
     pub(crate) watched_processes: BTreeMap<u64, crate::pidfd::Watched>,
+    /// seccomp の通知の記述子の、番号ごとの待たずにできること。
+    pub(crate) listening: BTreeMap<u64, sake_net_core::local::Ready>,
     /// 疑似端末。
     pub(crate) terminals: BTreeMap<u32, Terminal>,
     /// 元側が閉じて、外す従属側の名前。
@@ -229,4 +235,27 @@ pub(crate) const WRITTEN_OUT: u32 = 0x104;
 const BAD: Failure = Failure::Refused(Refusal::BadDescriptor);
 
 impl Table {
+}
+
+impl Table {
+    /// 開いている記述子の番号。
+    pub(crate) fn numbers(&self) -> Vec<i32> {
+        self.matching(false)
+    }
+
+    /// 実行するファイルを替えるときに閉じる記述子。
+    pub(crate) fn closing(&self) -> Vec<i32> {
+        self.matching(true)
+    }
+
+    /// 開いている記述子の番号。`closing` なら、閉じる印のあるものだけ。
+    fn matching(&self, closing: bool) -> Vec<i32> {
+        let mut found = Vec::new();
+        for (fd, descriptor) in &self.descriptors.0 {
+            if descriptor.close_on_exec || !closing {
+                found.push(*fd);
+            }
+        }
+        found
+    }
 }

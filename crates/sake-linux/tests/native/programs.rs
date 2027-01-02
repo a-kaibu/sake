@@ -165,8 +165,22 @@ fn namespaces_look_like_linux() {
     let process = place(linux::PROCESS).unwrap();
     // 特権の利用者がファイルを開くことは、sake が本物の答えを確かめていない使い方として止まる。
     if std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").unwrap()) != 0 {
-        for scene in ["namespaces", "userns", "uts", "ipcns"] {
+        for scene in ["namespaces", "userns", "uts", "ipcns", "chroot", "setns", "timens"] {
             process.compare(&[scene], &[]).unwrap();
         }
+    }
+}
+
+/// 時刻の名前空間の中の `io_uring` の時刻を指した待ち。2026 年 5 月より前の Linux はずれを引かないので、直した Linux 6.18 の
+/// 出力の記録と比べる。
+#[test]
+fn ring_deadlines_follow_the_time_namespace() {
+    const RING: &str = "ring 1\nmapped rings 1\nmapped entries 1\nentered 1\ncompletions 1\ndata 7\nresult -62\nflags 0\nexpired 1\n";
+    let process = place(linux::PROCESS).unwrap();
+    let (_, identity) = process.native(&["basic"], &[]).unwrap();
+    if std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").unwrap()) != 0 {
+        let wanted = format!("unshare 0\nmonotonic 1000000 0\nboottime 3000000 0\n 39\n{RING}{RING}waited 1\nstatus 0\n");
+        let seen = process.sake(sake_core::exec::Reference, identity, &["timens_ring"], &[]).unwrap();
+        assert_eq!((seen.end, seen.out), (Finish::Exited(0), wanted));
     }
 }

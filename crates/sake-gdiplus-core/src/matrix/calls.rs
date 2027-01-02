@@ -7,10 +7,10 @@ use sake_ordered::BTreeMap;
 use sake_vector::real::Real;
 use sake_winapi::args::{DataLength, EnumNumber, GpMatrix};
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Answer, Halt};
 
-use crate::cases::GdiplusCase;
-use crate::objects::{MOST_POINTS, Shelf, answer, give, held, held_mut, refused, whole, words};
+use crate::objects::{Shelf, answer, give_to, held, held_mut, refused, whole, words};
 
 mod change;
 mod create;
@@ -38,8 +38,8 @@ pub struct State<'a> {
 
 impl State<'_> {
     /// 新しい行列 `matrix` を渡す。
-    fn give(&mut self, matrix: Matrix, out: Va) -> Result<Answer, Halt> {
-        give(Shelf { made: &mut *self.made, table: &mut *self.matrices }, &mut self.guest, matrix, out)
+    fn give(&mut self, matrix: Matrix, out: HandleOut) -> Result<Answer, Halt> {
+        give_to(Shelf { made: &mut *self.made, table: &mut *self.matrices }, &mut self.guest, matrix, out)
     }
 
     /// ポインタ `handle` の行列の 32 ビットの答え `ask` を `out` へ書く。

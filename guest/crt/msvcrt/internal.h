@@ -67,6 +67,8 @@ int strncmp(const char *a, const char *b, size_t n);
 size_t strnlen(const char *s, size_t most);
 size_t wcsnlen(const WCHAR *s, size_t most);
 char *strchr(const char *s, int c);
+char *strrchr(const char *s, int c);
+char *strncat(char *to, const char *from, size_t n);
 
 /* 文字の種類 (ctype.c)。 */
 int isspace(int c);
@@ -153,9 +155,15 @@ typedef struct {
     Handler actions[ACTION_COUNT];
     /* gmtime・localtime が書く struct tm (秒・分・時・日・月・年・曜日・年の中の日・夏時間の 9 欄)。 */
     int calendar[9];
+    /* asctime・ctime が返す文 ("Wed Jan 02 02:03:55 1980\n" と終わりの 0) と、_wasctime・_wctime が返す広い字の形。 */
+    char date_text[26];
+    WCHAR date_units[26];
     /* strtok と wcstok の続きの位置。 */
     char *token;
     WCHAR *wide_token;
+    unsigned char *mb_token;
+    /* _ecvt と _fcvt の返す数字の列。 */
+    char cvt[350];
     /* _XcptFilter が関数を呼ぶ間の EXCEPTION_POINTERS (無ければ NULL)。 */
     void *pointers;
     /* 動いている catch の本体 (内側から) と、`throw;` が投げ直す例外の記録 (cxx.c)。 */
@@ -167,6 +175,8 @@ typedef struct {
 #endif
 } ThreadData;
 ThreadData *thread_data(void);
+/* clock が数え始める時刻を控える (DLL を読み込む時)。 */
+void clock_start(void);
 /* strerror と _wcserror の入れ物の字の数。 */
 #define MESSAGE_ROOM 134
 void set_errno(int value);

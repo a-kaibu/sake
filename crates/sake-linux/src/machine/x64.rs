@@ -15,6 +15,7 @@ use sake_linux_core::cpuinfo::Processor;
 use sake_mem::mem::wanted;
 use sake_num::{Absent, OrAbsent as _};
 use sake_process::space::{Ran, Why};
+use sake_x64::exec::cpuid::Subleaf;
 use sake_x64::exec::{Exit, cpuid};
 use sake_x64::{Cpu, Reg};
 use sake_x64::inst::Trap;
@@ -25,10 +26,13 @@ use crate::end::{End, Signal, Unsupported, state};
 use crate::machine::{page_error, Debuggee, Delivered, Machine, Resumed, Return, Stop};
 use crate::mman::{Failure, ProcessMemory};
 use crate::signals::{Caught, Cause};
+use crate::machine::watching;
+use sake_linux_core::ptrace::hardware::{Hardware, Hits};
 
 mod arch;
 mod debugger;
 mod delivery;
+mod far;
 pub(crate) mod vsyscall;
 mod exception;
 mod segment;
@@ -40,6 +44,8 @@ use self::exception::{Exception, recorded, signal};
 const FEATURE_LEAF: u32 = 1;
 /// CPUID の拡張の機能の番号。
 const EXTENDED_LEAF: u32 = 0x8000_0001;
+/// CPUID の拡張の機能の表の番号。
+const STRUCTURED_LEAF: u32 = 7;
 /// CPUID の番号 0x80000002 から 0x80000004 の、CPU の名前。
 const NAME_LEAVES: [u32; 3] = [0x8000_0002, 0x8000_0003, 0x8000_0004];
 /// rt_sigreturn の番号。
@@ -72,7 +78,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> X64<'_, X> {
 /// CPU の名前の欄。
 fn name() -> [u8; 48] {
     let mut name = [0; 48];
-    let words = NAME_LEAVES.iter().flat_map(|leaf| cpuid::leaf(*leaf));
+    let words = NAME_LEAVES.iter().flat_map(|leaf| cpuid::leaf(*leaf, Subleaf(0)));
     name.as_chunks_mut::<4>().0.iter_mut().zip(words).for_each(|(bytes, word)| *bytes = word.to_le_bytes());
     name
 }
@@ -86,6 +92,8 @@ pub struct State {
     original: u64,
     /// TF を追う側が立てた。
     stepping: bool,
+    /// 追う側の置いたハードウェアのブレークポイントと監視点。
+    hardware: Hardware,
 }
 
 impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
@@ -99,12 +107,12 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
     }
 
     fn features(&self) -> u64 {
-        let [.., features] = cpuid::leaf(FEATURE_LEAF);
+        let [.., features] = cpuid::leaf(FEATURE_LEAF, Subleaf(0));
         features.into()
     }
 
     fn processor(&self) -> Processor {
-        Processor::X64 { maker: cpuid::leaf(0), version: cpuid::leaf(FEATURE_LEAF), extended: cpuid::leaf(EXTENDED_LEAF), name: name() }
+        Processor::X64 { maker: cpuid::leaf(0, Subleaf(0)), version: cpuid::leaf(FEATURE_LEAF, Subleaf(0)), extended: cpuid::leaf(EXTENDED_LEAF, Subleaf(0)), structured: cpuid::leaf(STRUCTURED_LEAF, Subleaf(0)), name: name() }
     }
 
     #[flux_rs::spec(fn(u64, u64) -> Result<State, End>)]
@@ -112,7 +120,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
         let mut cpu = Cpu::new(entry);
         cpu.selectors = Selectors::LONG_LINUX;
         cpu.set_reg(Reg::Rsp, pointer);
-        Ok(State { cpu, exception: Exception::default(), original: debugger::NO_CALL, stepping: false })
+        Ok(State { cpu, exception: Exception::default(), original: debugger::NO_CALL, stepping: false, hardware: Hardware::default() })
     }
 
     #[flux_rs::spec(fn(&mut State, u64) -> Result<(), End>)]
@@ -133,19 +141,30 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
 
     #[flux_rs::spec(fn<H>(&mut Self, &mut State, &mut ProcessMemory<X::Region>, ThreadId, &mut H, u64) -> Result<(Stop, u64), End>)]
     fn turn<H: Clock>(&mut self, registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, thread: ThreadId, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
-        let (executor, State { cpu, exception, original, stepping }) = (&mut *self.executor, registers);
+        let (executor, State { cpu, exception, original, stepping, hardware }) = (&mut *self.executor, registers);
         // (命令を実行した後は、呼び出しの外)
         *original = debugger::NO_CALL;
+        let mut far = None;
+        let mut hits = Hits::default();
         let ran = memory.space.turn(thread, left, X::base, |memory, budget| {
-            let (exit, steps) = executor.advance(cpu, memory, budget).map_err(Broken::Executor)?;
+            let watched = watching::advance(cpu, memory, hardware, budget, |cpu, memory, budget| executor.advance(cpu, memory, budget).map_err(Broken::Executor))?;
+            hits = watched.hits;
+            let (exit, steps) = (watched.exit, watched.steps);
+            let (exit, outcome) = far::settle(cpu, memory, exit);
+            far = outcome;
             let why = match exit {
                 Exit::Budget => Why::Budget,
                 Exit::Fault(_) => Why::Fault,
-                Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) | Exit::System(_) => Why::Trap,
+                Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) | Exit::System(_) | Exit::Far(_) => Why::Trap,
             };
+            // (当たりの停止は、処理を待つ)
+            let why = if hits.is_empty() { why } else { Why::Trap };
             Ok(Ran { exit, why, steps })
         })?;
         host.ran(Work::steps(ran.steps));
+        if let Some(code) = watching::debugged::<Cpu>(hardware, &ran.exit, hits) {
+            return Ok((debugger::trapped(cpu, exception, code), ran.steps));
+        }
         let stop = match ran.exit {
             Exit::Budget => Stop::Budget,
             Exit::Syscall => Stop::Call(Request {
@@ -156,6 +175,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
                 },
                 arguments: [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9].map(|reg| cpu.reg(reg)),
                 pointer: cpu.reg(Reg::Rsp),
+                counter: cpu.rip,
             }),
             Exit::Fault(at) if at.access == sake_isa::Access::Execute && at.addr.get().wrapping_sub(vsyscall::PAGE) < vsyscall::LEN => vsyscall::enter(cpu, memory, exception, TASK_END)?,
             Exit::Fault(at) => Stop::Fault { at: at.addr.get(), access: wanted(at.access) },
@@ -173,6 +193,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
                 }
             }
             Exit::LoadSegment(load) => segment::finish(cpu, load, exception),
+            Exit::Far(_) => far::finish(cpu, far, exception)?,
             Exit::System(request) => system::finish(cpu, memory, request, exception)?,
             Exit::Trap(trap) => {
                 let failed = signal(trap, cpu.rip)?;

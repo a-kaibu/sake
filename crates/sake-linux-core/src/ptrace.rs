@@ -8,13 +8,15 @@ use crate::errno::Errno;
 use crate::signal::Signal;
 use crate::signals::Cause;
 
+pub mod arm_hardware;
 mod follow;
+pub mod hardware;
 mod inquiry;
 mod layout;
 mod request;
 mod rewritten;
 mod stop;
-pub use self::request::{Request, Asked, Options};
+pub use self::request::{Request, Options};
 pub use self::stop::{Stop, Origin, Onward};
 pub use self::follow::{Event, Events, Birth, Following};
 pub use self::inquiry::{register_set, described, Regset, Called, Range, Place};
@@ -40,6 +42,8 @@ pub enum Phase {
     Outside,
     /// 入りで止まった。再開したら呼び出しを行う。
     Entered,
+    /// seccomp の知らせで止まった。再開したら濾過をもう一度当てて、呼び出しを行う。
+    Filtered,
     /// 呼び出しを行っている。命令へ戻る前に、頼まれていれば出で止まる。
     Running,
 }
@@ -68,7 +72,7 @@ impl Tracee {
     /// - 後: 止まっておらず、呼び出しの外 @test(sake-linux-core ptrace::tests::a_stop_is_reported_once)
     #[must_use]
     pub const fn new(tracer: u32) -> Tracee {
-        Tracee { tracer, options: Options { marks_calls: false, kills_on_exit: false, events: Events::NONE }, mode: Mode::Run, stop: None, unreported: false, seized: false, listening: false, phase: Phase::Outside, written: None }
+        Tracee { tracer, options: Options { marks_calls: false, kills_on_exit: false, events: Events::NONE, suspends_seccomp: false }, mode: Mode::Run, stop: None, unreported: false, seized: false, listening: false, phase: Phase::Outside, written: None }
     }
 
     /// 番号 `tracer` のプロセスに、PTRACE_SEIZE で旗 `options` と共に追われ始めたスレッド。

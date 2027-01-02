@@ -1,6 +1,6 @@
 //! 帯の中の枠の位置と持てる数の性質。
 
-use super::{Adding, Bench, Capacity, Cut, Images, area, capacities, cell, expanse, frame, holds, inside, next_list, room};
+use super::{Adding, Bench, Capacity, Cut, Images, area, capacities, cell, expanse, frame, holds, inside, next_list, read_capacities, room};
 use sake_raster::geom::{Point, Size};
 use proptest::prelude::{ProptestConfig, Strategy, prop_assert, prop_assert_eq, proptest};
 
@@ -123,5 +123,17 @@ proptest! {
     fn added_images_are_counted(count: u32, more: u32) {
         let exact = u64::from(count).saturating_add(u64::from(more)).min(u64::from(u32::MAX));
         prop_assert_eq!(u64::from(Images(count).after(more)), exact);
+    }
+
+    /// 読んだ並びは、見出しの持てる数を超える直前に帯を伸ばす。
+    #[test]
+    fn a_read_list_grows_when_the_header_room_runs_out(held in 1_u32..1000, asked in proptest::num::u32::ANY, more in 1_u32..100) {
+        let Capacity { initial, grow } = read_capacities(Capacity { initial: held, grow: asked });
+        prop_assert_eq!(initial.checked_add(1), Some(held));
+        let Capacity { grow: made, .. } = capacities(Capacity { initial: 0, grow: asked });
+        prop_assert_eq!(grow, made);
+        let count = initial;
+        let after = room(Adding { capacity: initial, count, more, grow });
+        prop_assert!(after > initial);
     }
 }

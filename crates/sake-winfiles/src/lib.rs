@@ -2,7 +2,9 @@
 
 pub use sake_kernel32_core::files::attributes;
 pub mod changing;
+pub mod copying;
 pub mod directories;
+pub mod duplicating;
 pub mod files;
 pub mod finalpath;
 pub mod hfile;
@@ -16,6 +18,8 @@ pub mod opening;
 pub mod pipes;
 pub mod profile;
 pub mod protection;
+pub mod readwrite;
+pub mod releasing;
 pub mod relocating;
 pub mod resupdate;
 pub mod rework;
@@ -26,6 +30,8 @@ pub mod seek;
 pub mod spelled;
 pub mod stamps;
 pub mod tempnaming;
+pub mod transferring;
+pub mod truncating;
 #[cfg(test)]
 mod testing;
 pub mod volume;

@@ -246,7 +246,8 @@ CreateBitmapFromMemory で作った 2×2 の 8bppGray を左右 1 列ずつロ�
 - 初期化は一度だけ (二度目は WRONGSTATE)。断られた初期化は数えない。メモリは写さず、IStream は参照を一つ持って位置を分け合い、一部の流れは
   自分の位置を持つ。初期化の前の Read・Write・Seek・Stat・Commit は NOTINITIALIZED
 - Revert・LockRegion・UnlockRegion・Clone・CopyTo・SetSize は、初期化の前でも引数が NULL でも E_NOTIMPL。Commit は S_OK。Stat は旗を見ず、
-  種類と大きさだけを書く。ファイルの上の流れだけは時刻も書く
+  種類と大きさだけを書く。ファイルの上の流れだけは時刻も書く (mtime・ctime・atime にファイルの書いた・作った・触れた時刻。一部の流れも同じ。
+  guest/wicsttime.golden)
 - メモリの Seek は、負か 2^32 以上なら 0x80070216、終わりより先なら E_INVALIDARG。一部の流れは、終わりより先なら 0x88982F05
 - 一部の流れの始まりと大きさは、元の流れに在るかを見ずに受け取る。読み書きのたびに元の流れの今の大きさで在る分を計り直す。在る分が頼んだ大きさより
   少ないとき、終わりからの Seek は移動量によらず在る分の終わりへ動く。Write は頼んだ大きさまで書け、元の流れを伸ばす
@@ -254,6 +255,15 @@ CreateBitmapFromMemory で作った 2×2 の 8bppGray を左右 1 列ずつロ�
 - ole32 の流れに重なる流れは、Seek を断るときも今の位置を出力先に書く
 - ファイルは読み合いだけを許して開いたまま持ち、最後の参照で閉じる。負の位置への Seek は 0x80070083 で、最後のエラーは 0x83。書き手が居れば
   0x80070020。アクセスの 0 は、前の最後のエラーの HRESULT を返す
+
+### 書くだけに開いたファイルの流れ (guest/wicfilew.golden)
+
+- InitializeFromFilename に GENERIC_WRITE だけを渡すと CreateFileW の CREATE_ALWAYS と同じで、前からあるファイルは空になり、最後のエラーは 183 (無ければ 0)。読み手と書き手は後から開ける (読むだけの共有の開き方は 32)。
+- 読むか書くかの権利が無いアクセス (GENERIC_ALL など) は、アクセスの 0 と同じで何も開かない。
+- 書いた中身はすぐディスクに現れる。Write は最後のエラーを変えない。終わりより先へ書くと間は 0。0 バイトの書き込みは大きさを変えない。
+- Read は 0x80070005 で最後のエラーは 5。流れからのデコーダーも同じ答え。
+- SetSize・Revert・Clone は E_NOTIMPL、Commit は S_OK。範囲の流れと IStream の上の流れは下のファイルへ書く。
+- BMP のエンコーダーは WritePixels の度にファイルへ書く。
 
 ## 流れのどこまで読むか (wicreach・wicrecount.golden)
 
@@ -714,6 +724,51 @@ XMP を持つアプリの拡張 (名前が `XMP DataXMP`、ゲスト wicstreamgi
 - 解像度: 282 と 283 の両方が 0 でない分数のときだけ使う。単位 (296) が 3 なら 2.54 を掛ける。1 と無しはそのまま。値は単精度に丸める。無ければ 96。
 - 向きの札 (274) は使わない。
 - タイル (322〜325) に分けた画素は左上から行の順に並ぶ。右と下の端のタイルは絵の大きさで切る。差の予測はタイルの行ごと (guest/wictifft.golden)。
+- 面を分けた画素 (284 が 2) は値の順の面がそれぞれの帯に並び、画素ごとに並べた形と同じ絵になる。差の予測は面ごと (guest/wictifp.golden)。
+- 2 ビットの灰色は Gray4 (値は 5 倍)、2 ビットの索引は Indexed4 (値はそのまま、パレットは 4 色)。解釈が 0 の灰色は広げた行を裏返す。
 - 色のコンテキストはページごと (guest/wictifce.golden)。札 34675 が型 UNDEFINED なら中身 (空や壊れた物も) のプロファイルが一つ。
   ほかの型なら無い。次に Exif の目録 (札 34665、型 LONG) の色の空間 (0xa001) が続き、値の読み方は JPEG と同じ。
   指す先が 0 か外か、色の空間の項目が無ければ無い。どちらの札も、XMP・IPTC・GPS などの付け足しの札も画素を変えない。
+
+## BMP を書き出すエンコーダー (2027-01-01、guest/wicencbmp.c)
+
+32 ビットのプロセスで、メモリの流れ (SHCreateMemStream) と、メモリや HGLOBAL の上の IWICStream へ書いた結果。
+
+- ファイルは "BM"、全体の大きさ (まだ書いていない行も数える)、0、画素の始まり、40 バイトの BITMAPINFOHEADER。高さは正
+  (下の行から)、biSizeImage は 0、解像度を決めなければ 0。565 は圧縮の種類 3 と覆い F800・07E0・001F、索引の形式は
+  パレット (B・G・R・A。アルファも書く) と、その色の数 (ビット数を超えても切らない)。
+- 行は 4 バイトの倍数で、一行ごとに呼び出し元の stride と pitch の小さいほうを写す (画素の後の余りのバイトも、置き場の
+  大きさを越えた分も写る)。残りは 0。
+- 64bppRGBAFixedPoint は赤と青を入れ替えて置き、64bppBGRAFixedPoint はそのまま置く。
+- 見出しは最初に書ける WritePixels が流れの今の位置に書き、行は流れの先頭から数えた位置に書く。失敗した呼び出しは何も
+  書かなかったことになる。Commit は何も書かない。
+- SetPixelFormat は、頼んだ形式を書ける 11 種類のどれかに読み替える (対応は sake-windowscodecs-core の encoder/pixel.rs)。
+- Initialize はキャッシュの作り方 2 (NoCache) だけを受け付け、他の値を断ったエンコーダーは、その後の Initialize を全て
+  E_INVALIDARG にする。絵は一つだけで、二つ目は CreateNewFrame が断る。
+- 最後のエラー: CreateEncoder と SetPixelFormat は初めの一回だけ 0 にし (部品の表を全て読んだ後なら何もしない)、
+  CreateNewFrame は初めの一回だけ 0xCB にする。
+- 呼び順と引数の誤りの HRESULT は guest/wicencbmp.golden。
+
+### WriteSource (guest/wicencsrc.golden)
+
+- 決めていない大きさは矩形 (無ければ源) の大きさ、形式は源の形式、解像度は源の解像度になる。この三つは矩形を断るときも残る。
+- 矩形の幅は絵の幅に切り詰め、絵の幅に足りないか源の幅を越えれば 0x88982F49。幅か高さが 0 の矩形は E_INVALIDARG。
+- 書く行は、矩形の高さ・源の残りの高さ・絵の残りの行の一番小さい数。残りが無ければ S_OK。見出しは最初の行を読む前に書く。
+- 源の画素は一行ずつ読む。行の余りは 0。
+- パレットの要らない形式どうし (bgr555・bgr565・bgr24・rgb24・bgr32・bgra・pbgra の源) は読み替えて書く。索引の形式へは、
+  Windows は使われた色でパレットを作る。
+
+## PNG の書き出し (sake_image::png_write の試験の記録)
+
+32 ビットのプロセスで、メモリの流れの PNG のエンコーダーに WritePixels で渡して書いたファイル。
+
+- チャンクは IHDR、sRGB (0)、gAMA (45455)、SetResolution していれば pHYs (dpi / 0.0254 の切り捨て)、パレットの形式なら PLTE と tRNS、IDAT、IEND。
+  ファイルは先頭から 64KiB の区切りごとに流れへ書く。小さい絵は IWICBitmapEncoder::Commit まで何も書かない。圧縮した中身は、
+  IDAT の中身が次の区切りでちょうど終わる長さだけ集まると一つの IDAT になる (前のチャンクが無ければ 65466、後の IDAT は
+  65524 バイト)。区切りに達した分は WritePixels の中で書き、zlib の流れを閉じて残りを書くのは Commit (フレームの Commit では
+  位置は動かない)。
+- フィルターは 8 ビット未満とパレットでは掛けない。他は None・Sub・Up・Average のうち、差を符号付きと見た絶対値の和が一番小さいもの
+  (同じなら番号の小さいもの)。Paeth は使わない。
+- 圧縮は zlib の trees.c と deflate_slow で、ハッシュが CRC32C。塊は 32767 記号ごと (memLevel 9)。
+  8 ビット以上は段 4 (4 バイトのハッシュ、パレットの他は Z_FILTERED)、8 ビット未満は段 7 (3 バイトのハッシュ)。
+- zlib の見出しの窓は、フィルター後の大きさが 16384 以下なら libpng と同じに縮める (下限 512)。

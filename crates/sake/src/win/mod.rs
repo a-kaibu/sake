@@ -56,7 +56,6 @@ pub use self::records::Lifespan;
 pub mod resources;
 pub mod report;
 pub mod security;
-pub mod stack;
 mod teb;
 mod threads;
 mod tls;
@@ -210,6 +209,8 @@ pub struct Core {
     pub(in crate::win) image_exports: crate::pe::Exports,
     /// 実行ファイルに資源のディレクトリがある。
     pub(in crate::win) image_resources: crate::win::resources::ModuleResources,
+    /// データとして読み込んだモジュール (置いた基底ごと)。
+    pub datafiles: BTreeMap<u32, crate::win::resources::Datafile>,
     /// 実行ファイルの、例外のハンドラとして呼んでよい関数 (SafeSEH)。
     pub(in crate::win) image_handlers: crate::pe::Handlers,
     /// 既定の ANSI コードページ。
@@ -223,7 +224,7 @@ pub struct Core {
     /// 実行ファイルと同じ所の DLL の中身。
     pub(in crate::win) libraries: modules::Libraries,
     /// 読み込んだ DLL (初期化の順)。
-    pub(in crate::win) modules: Vec<modules::Module>,
+    pub(in crate::win) modules: sake_winload::modules::Modules<modules::Image>,
     /// 時計の分解能の要求 (待ちが解ける割り込みの間隔を決める)。
     pub periods: ticks::Periods,
     /// スレッド環境に時計の値を最後に置いたスレッドと、その時刻 ([`Windows::show_clock`])。

@@ -107,6 +107,13 @@ impl Server {
     /// 焦点が `from` から `to` へ移ったことを知らせる。
     pub(super) fn focus_change(&mut self, from: Focus, to: Focus, mode: Mode) {
         if from == to {
+            // 掴みの始めと終わりは、焦点と掴むウィンドウが同じでも、出て入ったように知らせる。
+            if let Focus::Window(window) = from
+                && mode != Mode::Normal
+            {
+                self.focus_event(window, (Turn::Out, Detail::Nonlinear), mode);
+                self.focus_event(window, (Turn::In, Detail::Nonlinear), mode);
+            }
             return;
         }
         match (from, to) {

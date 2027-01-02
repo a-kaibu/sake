@@ -1,6 +1,7 @@
 //! 試験で使う値の作り方。
 
 use kome::{InstanceId, ProcessId, ThreadId};
+use proptest::prelude::*;
 use sake_gdi32_core::windowed::WindowSurfaces;
 use sake_geom::{Point, Rect};
 use sake_host::screen::Screen;
@@ -17,9 +18,19 @@ use crate::window::{Family, Life, NewWindow};
 use crate::windowmenu::WindowMenus;
 use crate::windows::Windows;
 
+/// 任意の辺の矩形。
+pub(crate) fn any_rect() -> impl Strategy<Value = Rect<i32>> {
+    (any::<i32>(), any::<i32>(), any::<i32>(), any::<i32>()).prop_map(|(left, top, right, bottom)| Rect { left, top, right, bottom })
+}
+
 /// 番号 `number` のスレッド。
 pub(crate) fn thread_of(number: u32) -> ThreadId {
     ThreadId::saved(number, core::num::NonZeroU32::MIN, InstanceId::new(1))
+}
+
+/// 番号 1 と 2 のスレッドだけがある表。
+pub(crate) fn numbered_thread(id: u32) -> Option<ThreadId> {
+    (id == 1 || id == 2).then(|| thread_of(id))
 }
 
 /// 番号とスレッドの組の、最上位のウィンドウがある表。
@@ -29,11 +40,26 @@ pub(crate) fn windows_of(opened: &[(Hwnd, u32)]) -> Windows {
 
 /// ハンドル、スレッドの番号、家族の位置、子の組のウィンドウがある表。
 pub(crate) fn windows_in(opened: impl IntoIterator<Item = (Hwnd, u32, Family, Vec<Hwnd>)>) -> Windows {
+    windows_styled(opened.into_iter().map(|(hwnd, thread, family, children)| (hwnd, Styled { thread, family, children, style: 0, ex_style: 0, visible: false })))
+}
+
+/// 試験の表に開くウィンドウの、様式と家族。
+pub(crate) struct Styled {
+    pub(crate) thread: u32,
+    pub(crate) family: Family,
+    pub(crate) children: Vec<Hwnd>,
+    pub(crate) style: u32,
+    pub(crate) ex_style: u32,
+    pub(crate) visible: bool,
+}
+
+/// 様式と家族を選んだ、画面の左上の小さいウィンドウがある表。
+pub(crate) fn windows_styled(opened: impl IntoIterator<Item = (Hwnd, Styled)>) -> Windows {
     let mut windows = Windows::default();
     let mut surfaces = WindowSurfaces::new(Screen::Xga);
     let at = Rect { left: 0, top: 0, right: 1, bottom: 1 }.wrapped(Point { x: 0, y: 0 });
-    for (hwnd, thread, family, children) in opened {
-        let new = NewWindow { atom: 0xC001, thread: thread_of(thread), proc_addr: 0, style: 0, ex_style: 0, instance: 0, window: at, client: at, visible: false, text: Wide::default(), life: Life::Alive, family, children };
+    for (hwnd, Styled { thread, family, children, style, ex_style, visible }) in opened {
+        let new = NewWindow { atom: 0xC001, thread: thread_of(thread), proc_addr: 0, style, ex_style, instance: 0, window: at, client: at, visible, text: Wide::default(), life: Life::Alive, family, children };
         windows.open(&mut surfaces, hwnd, new);
     }
     windows

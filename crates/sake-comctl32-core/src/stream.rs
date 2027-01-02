@@ -71,6 +71,8 @@ pub struct Head {
     pub count: u32,
     /// 帯が持てる画像の数。
     pub capacity: u32,
+    /// 帯を伸ばすときに増やす数 (符号を広げた cGrow)。
+    pub grow: u32,
     /// 画像の幅と高さ。
     pub size: [u32; 2],
     /// 背景の色。
@@ -127,6 +129,13 @@ pub enum Opening {
     Unmeasured,
 }
 
+/// 見出しの符号付きの 16 ビットの欄 `half` を 32 ビットへ広げた値。
+const fn signed(half: u32) -> u32 {
+    let [low, high, ..] = half.to_le_bytes();
+    let sign = if high & 0x80 == 0 { 0 } else { 0xFF };
+    u32::from_le_bytes([low, high, sign, sign])
+}
+
 /// 28 バイトの見出し `bytes` の読み方。
 ///
 /// # 契約
@@ -147,7 +156,7 @@ pub fn opening(bytes: &[u8]) -> Opening {
     if capacity == 0 || size.contains(&0) {
         return Opening::Unmeasured;
     }
-    Opening::Head(Head { count: half(4), capacity, size, background: read_le(bytes, 14, 4).absent(Absent::PastEnd, 0), kind })
+    Opening::Head(Head { count: half(4), capacity, grow: signed(half(8)), size, background: read_le(bytes, 14, 4).absent(Absent::PastEnd, 0), kind })
 }
 
 /// 部分 `part` を読み終えた後の部分。

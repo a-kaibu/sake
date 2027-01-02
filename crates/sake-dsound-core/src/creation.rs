@@ -12,6 +12,7 @@ pub mod buffer;
 pub mod desc;
 pub mod device;
 pub mod duplicate;
+pub mod flags;
 #[cfg(test)]
 mod tests;
 
@@ -38,11 +39,13 @@ pub struct Shape {
     pub primary: Option<u32>,
     /// データの番地と確保した長さ。
     pub memory: Option<(u32, u32)>,
+    /// 頼まれた算法を使えないことの知らせ方。
+    pub fallback: desc::Fallback,
 }
 
 /// 再生と通知を持たない先頭位置のバッファ。
 #[must_use]
-pub fn new_buffer(Shape { version, flags, bytes, wave, primary, memory }: Shape) -> Buffer {
+pub fn new_buffer(Shape { version, flags, bytes, wave, primary, memory, fallback }: Shape) -> Buffer {
     Buffer {
         version,
         primary,
@@ -50,6 +53,7 @@ pub fn new_buffer(Shape { version, flags, bytes, wave, primary, memory }: Shape)
         bytes,
         wave,
         memory,
+        fallback,
         volume: 0,
         pan: 0,
         freq: 0,

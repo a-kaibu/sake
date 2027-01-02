@@ -4,6 +4,7 @@
 mod tests;
 
 use sake_kernel32_core::codepage::{self, CodePage};
+use sake_kernel32_core::handles::key::KeyId;
 use sake_winapi::encoding::Encoding;
 use sake_winapi::args::{Capacity, Hkey, Reserved, ValueType};
 use sake_winapi::error::WinError;
@@ -12,7 +13,8 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::answers::{Buffer, Delivery, Reading, delivery, read_as};
 use crate::cases::RegistryCase;
-use crate::keys::{Form, Keys, Opened, Stop, finish, len32, lost, refused};
+use crate::classes::Target;
+use crate::keys::{Need, Unusable, Form, Keys, Opened, Stop, finish, len32, lost, refused};
 use crate::tree::{Data, Node, REG_EXPAND_SZ, REG_MULTI_SZ, REG_SZ, TextKind, Value};
 
 /// 値の種類・中身・大きさの受け取り先。
@@ -87,11 +89,15 @@ fn query(keys: &mut Keys<'_>, chars: Encoding, (key, name): (Hkey, Va), to: Rece
         return Err(refused(RegistryCase::SizelessOut).into());
     }
     let name = keys.name(chars, name)?;
-    let Opened { id, rights } = keys.opened(key)?;
-    if !rights.query() {
-        return Err(refused(RegistryCase::UnmeasuredKeyRights).into());
-    }
-    let Some(value) = found(keys.node(id)?, &name)? else {
+    let Opened { at, .. } = match keys.lookup(key, Need::Query)? {
+        Ok(opened) => opened,
+        Err(refusal @ Unusable::Refused(_)) => {
+            keys.put_absent(to)?;
+            return Err(Stop::Told(refusal.error()));
+        }
+        Err(Unusable::NotAKey) => return Err(Stop::Told(WinError::INVALID_HANDLE)),
+    };
+    let Some(value) = keys.value(at, &name)?.cloned() else {
         keys.put_absent(to)?;
         return Err(Stop::Told(WinError::FILE_NOT_FOUND));
     };
@@ -133,18 +139,19 @@ fn stored_of(chars: Encoding, code_page: CodePage, ValueType(kind): ValueType, b
     Ok(Data::Text(text, text_units(chars, code_page, &bytes)?))
 }
 
-/// `key` の値を書き換えるために借りる。
+/// `key` の値を書き換えるキーを借りる。`named` は消す値の名前 (重ねたキーは、その値を持つ側)。
 ///
 /// # Errors
 ///
 /// キーでないハンドルは ERROR_INVALID_HANDLE、KEY_SET_VALUE の無いハンドルは ERROR_ACCESS_DENIED。Windows の持つキーで止まる。
-fn writable<'a>(keys: &'a mut Keys<'_>, key: Hkey) -> Result<(&'a mut Node, Opened), Stop> {
-    let opened = keys.opened(key)?;
-    keys.whole(opened.id)?;
-    if !opened.rights.set() {
-        return Err(Stop::Told(WinError::ACCESS_DENIED));
-    }
-    Ok((keys.registry.node_mut(opened.id).ok_or(lost())?, opened))
+fn writable<'a>(keys: &'a mut Keys<'_>, key: Hkey, named: Option<&[u16]>) -> Result<(&'a mut Node, KeyId), Stop> {
+    let Opened { at, .. } = keys.opened(key, Need::Set)?;
+    let id = match named {
+        Some(name) => keys.holding(at, name)?,
+        None => Keys::written_key(at)?,
+    };
+    keys.whole(Target::Key(id))?;
+    Ok((keys.registry.node_mut(id).ok_or(lost())?, id))
 }
 
 /// `RegSetValueEx(キー, 名前, reserved, 種類, 中身, 大きさ)`。
@@ -169,7 +176,7 @@ fn set(keys: &mut Keys<'_>, chars: Encoding, (key, name, reserved, kind, data, s
     let name = keys.name(chars, name)?;
     let bytes = keys.bytes(data, size.0)?;
     let stored = stored_of(chars, keys.code_page, kind, bytes)?;
-    let (node, Opened { id, .. }) = writable(keys, key)?;
+    let (node, id) = writable(keys, key, None)?;
     node.values.store(name, stored);
     keys.registry.touch(id, keys.now);
     Ok(())
@@ -192,7 +199,7 @@ pub fn reg_delete_value<F: Form>(mut keys: Keys<'_>, args: (Hkey, Va)) -> Result
 /// [`reg_delete_value`] の中身。
 fn delete(keys: &mut Keys<'_>, chars: Encoding, (key, name): (Hkey, Va)) -> Result<(), Stop> {
     let name = keys.name(chars, name)?;
-    let (node, Opened { id, .. }) = writable(keys, key)?;
+    let (node, id) = writable(keys, key, Some(&name))?;
     if !node.values.forget(&name) {
         return Err(Stop::Told(WinError::FILE_NOT_FOUND));
     }

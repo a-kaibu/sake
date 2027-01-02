@@ -16,6 +16,9 @@ use sake_d3dx9_core::effect::operation::queries::{
     GetPassDesc, GetTechnique, GetTechniqueByName, GetTechniqueDesc,
 };
 use sake_d3dx9_core::effect::operation::run::{Begin, BeginPass, CommitChanges, End as EndEffect, EndPass, OnLostDevice, OnResetDevice};
+use sake_d3dx9_core::effect::operation::clone::CloneEffect;
+use sake_d3dx9_core::effect::operation::manager::{GetStateManager, SetStateManager};
+use sake_d3dx9_core::effect::operation::block::{ApplyParameterBlock, BeginParameterBlock, DeleteParameterBlock, EndParameterBlock};
 use sake_d3dx9_core::effect::operation::parameters::{
     GetFunction, GetFunctionByName, GetFunctionDesc, GetPixelShader, GetPool, GetVertexShader, QueryInterface, SetArrayRange, SetRawValue,
 };
@@ -124,13 +127,13 @@ pub(in crate::d3dx9) static ID3DXEFFECT: Interface = Interface {
         Slot::Api(narrow!("ID3DXEffect::GetDevice", Scripted<GetDevice>)),
         Slot::Api(narrow!("ID3DXEffect::OnLostDevice", Scripted<OnLostDevice>)),
         Slot::Api(narrow!("ID3DXEffect::OnResetDevice", Scripted<OnResetDevice>)),
-        Slot::Missing("ID3DXEffect::SetStateManager"),
-        Slot::Missing("ID3DXEffect::GetStateManager"),
-        Slot::Missing("ID3DXEffect::BeginParameterBlock"),
-        Slot::Missing("ID3DXEffect::EndParameterBlock"),
-        Slot::Missing("ID3DXEffect::ApplyParameterBlock"),
-        Slot::Missing("ID3DXEffect::DeleteParameterBlock"),
-        Slot::Missing("ID3DXEffect::CloneEffect"),
+        Slot::Api(narrow!("ID3DXEffect::SetStateManager", Scripted<SetStateManager>)),
+        Slot::Api(narrow!("ID3DXEffect::GetStateManager", Scripted<GetStateManager>)),
+        Slot::Api(narrow!("ID3DXEffect::BeginParameterBlock", Scripted<BeginParameterBlock>)),
+        Slot::Api(narrow!("ID3DXEffect::EndParameterBlock", Scripted<EndParameterBlock>)),
+        Slot::Api(narrow!("ID3DXEffect::ApplyParameterBlock", Scripted<ApplyParameterBlock>)),
+        Slot::Api(narrow!("ID3DXEffect::DeleteParameterBlock", Scripted<DeleteParameterBlock>)),
+        Slot::Api(narrow!("ID3DXEffect::CloneEffect", CloneEffect)),
         Slot::Api(narrow!("ID3DXEffect::SetRawValue", Scripted<SetRawValue>)),
     ],
 };
@@ -155,11 +158,11 @@ fn kept(ctx: &mut Ctx<'_, '_, D3dx9>, Copied { effect, at, mut text }: Copied) -
 
 /// 新しい効果のブロックを取り、オブジェクトを作って、最初の呼び出しをする。
 fn placed<N: Save + Clone + Debug + 'static>(ctx: &mut Ctx<'_, '_, D3dx9>, keep: Keep<N>, created: Created) -> Result<Carried<Answered, N>, End> {
-    let Created { mut effect, block, handles } = created;
+    let Created { mut effect, block, handles, inherited } = created;
     let full = End::Limit(Resource::BackingBytes);
     let length = sake_num::len32(block.len()).ok_or(state("効果の文字列の長さ"))?;
     let strings = ctx.heap_alloc(length)?.ok_or(full.clone())?;
-    effect.place(Blocks { block: strings, handles: ctx.heap_alloc(handles.max(1))?.ok_or(full)? });
+    effect.place(Blocks { block: strings, handles: ctx.heap_alloc(handles.max(1))?.ok_or(full)? }, &inherited);
     if let Err(reply) = ctx.write_or_raise(Va::new(effect.block), &block)? {
         return Ok(Carried::Later(reply));
     }

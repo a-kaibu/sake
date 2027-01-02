@@ -451,3 +451,63 @@ BeginPass の呼び出しは、確かめない時と次の点が違う。
 - SetArrayRange は、始まりと終わりがどちらも要素の数以下なら S_OK (配列でなければ要素は 0)。送る定数は変わらない。テクニックのハンドルを渡すと実機は落ちる。
 - SetRawValue の並びは定数レジスタと同じ。スカラーとベクトルは 16 バイト、行列は 64 バイトで列ごとに 16 バイト (row_major も同じ)、配列と構造体は中身を順に並べる。並びの外と空きは捨てる。真偽値は非 0 が 1。書かなくても CommitChanges が引数を送り直す。
 - オブジェクトの引数への SetRawValue は S_OK だが、その後の GetString や GetTexture で実機は落ちる。sake はその引数を使う呼び出しを止める。
+
+## ID3DXEffect のパラメーターブロック (guest/d3dxfxblock.golden)
+
+- BeginParameterBlock は記録中と、Begin と End の間では D3DERR_INVALIDCALL。記録中でない EndParameterBlock は NULL。
+- 記録中の Set 系と SetValue、SetString、SetTexture、SetRawValue は S_OK を返して値を変えない。SetTechnique はすぐ変わり、記録されない。
+  引数が違う呼び出しは失敗し、記録されない。
+- 記録するのは書いた語だけ (配列の一部を書けば、その一部)。中身は記録の時に写す。
+- SetTexture は記録の時に AddRef し、DeleteParameterBlock で Release する。同じものを置く適用は何もしない。
+- ID3DXEffect::Begin は記録をやめる。やめた記録の参照は次の BeginParameterBlock で返す。
+- 何も記録していないブロックと NULL と名前の ApplyParameterBlock は D3DERR_INVALIDCALL。記録中の適用は、中身を記録する。
+- 記録した SetRawValue は、位置と長さを入れ替えて呼び直される (位置 8、長さ 32 で記録すると、位置 32 に 8 バイトを書く)。
+  写すのは長さの分だけで、その先は実機ではヒープの中身になる。sake は 0 を書く。
+- Release はブロックと記録の持つ参照、状態のブロック、シェーダー、引数の持つテクスチャの順に返す。
+- 消したブロックのハンドルは、実機では解放した場所を読み、他のブロックの中身になることがある。番地もヒープしだいで使い回される。
+  sake は消したハンドルに D3DERR_INVALIDCALL を返し、ハンドルを使い回さない。消していないブロックの中身は変わらない。
+
+## ID3DXEffect の状態マネージャー (d3dxfxmanager.golden)
+
+- SetStateManager は新しいマネージャーを AddRef してから前のものを Release する (同じ番地でも)。GetStateManager は AddRef して返し、
+  初めは NULL (S_OK)。出力先が NULL なら D3DERR_INVALIDCALL。
+- マネージャーがあると、BeginPass と CommitChanges の状態と定数は装置でなくマネージャーに渡る。状態のブロックの記録と
+  ValidateTechnique は装置を使う。パスの途中で替えると、次の呼び出しから新しいものに渡る。
+- マネージャーの呼び出しが失敗しても残りは呼ぶ。BeginPass は初めの失敗の値を返し、パスは始まらない (EndPass は
+  D3DERR_INVALIDCALL)。S_FALSE は S_OK。CommitChanges は失敗を返さない。
+
+## ID3DXEffect の状態のブロックの作成と解放の順 (d3dxfxmanager.golden)
+
+- 残りの組を記録する Begin は、全てのパスの書く所が初めのブロックより広い組を、残りの組を記録している中で作り直す。
+  記録の中の BeginStateBlock が失敗する装置 (本物の装置) では作り直さず、BeginPass で広げる (d3dxfxgrow.golden)。
+- 定数を書くブロックの順は、実数、真偽、整数。
+- 効果を忘れる時は、状態のブロックを残り、頂点、頂点のサンプラー、画素、画素のサンプラーの順で返し、シェーダー、テクスチャ、
+  頂点の宣言、テクニックを確かめる前のブロック、状態マネージャー、装置の順で Release する。OnLostDevice は確かめる前の
+  ブロックを初めに返す。
+
+## ID3DXEffect の OnLostDevice (guest/d3dxfxlost.golden)
+
+- 状態のブロックを返してから、テクスチャを持っている場所を順に調べる。場所は引数 (番号順、同じテクスチャでも場所ごと)、
+  パラメーターブロックの記録 (ブロックの並びの順、記録の順)、終えていない、かやめた記録。
+- 場所ごとに GetLevelDesc(0) だけを聞く。成功して Pool が D3DPOOL_DEFAULT なら Release してその場所を NULL にする。種類 (GetType) は
+  聞かない。GetLevelDesc が失敗したものと他のプールは持ち続ける。
+- 引数を NULL にしても書いたことにならず、パスの途中の CommitChanges は何も送らない。NULL になった記録は残り、適用は NULL を置く。
+- Begin の中で OnLostDevice を呼ぶと、End はブロックを戻さない。次の BeginPass は頂点、頂点のサンプラー、画素、画素のサンプラーの
+  ブロックを作り直し、残りのブロックは次の Begin で作る。
+- DeleteParameterBlock は、消した場所に末尾のブロックを移す。手放す順と調べる順はこの並びになる。
+
+## ID3DXEffect::CloneEffect (guest/d3dxfxclone.golden)
+
+- 装置か書き先が NULL なら D3DERR_INVALIDCALL。D3DXFX_NOT_CLONEABLE で作った効果は E_FAIL。どちらも書き先は変えない。
+- 同じ装置では装置を AddRef し、シェーダーを作り直さずにパスが指す順 (テクニック、パス、頂点、ピクセル) で AddRef して、
+  それぞれ GetFunction で大きさを聞き、GetDevice、GetFunction、装置の Release を行う。続けてテクスチャを引数の順に AddRef し、
+  シェーダー一つの引数ごとに AddRef と Release を行う。
+- 別の装置では D3DXCreateEffect と同じ順にシェーダーを作り、元のシェーダーを一つ読み戻すごとに作り直す。シェーダー一つの引数は
+  もう一度作り直す。
+- 値は、引数を定数のレジスターに並べた形 (数とベクトルは一つ 4 語、行列は列ごとに 4 語の 16 語) の初めから、引数の値の語の数
+  だけが引き継がれる。残りは効果の初めの値になる。たとえば `float a[5]` は 2 語、`float3x3` は 7 語。
+- テクスチャと SetString の文字列は引き継ぐ。テクニックの選び、状態マネージャー、パラメーターブロック、Begin と記録の状態は
+  引き継がない。
+- 別の効果の引数とパスのハンドルは、持ち主の値を読み書きする。記録するかは呼んだ効果で決まり、呼んだ効果のブロックを
+  当てると持ち主が変わる。持ち主が記録中でも、別の効果からの書き込みはすぐに値を変える。
+- 別の効果のテクニックのハンドルで SetTechnique すると、同じ番号のテクニックを選ぶ (名前が違っても)。

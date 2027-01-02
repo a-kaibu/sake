@@ -5,10 +5,15 @@ pub use sake_user32_core::styles::CS_OWNDC;
 pub(super) use sake_user32_core::styles::CS_CLASSDC;
 use sake_user32_core::invalidate;
 use sake_user32_core::stray::Strays;
-use sake_num::{Absent, OrAbsent};
+use sake_user32_core::dcwindow::{DcAim, Lookup};
+use sake_user32_core::updatewindow::{Flush, Updating};
+use sake_user32_core::windowdc::{Draw, Drawn, Frame, Framed, Framing, KeptDcs};
+use sake_user32_core::endpaint::{Ending, Finish, Held, PaintDcs};
+use sake_user32_core::releasedc::{Worked, Facts, Origin, ReleaseDcs, Releasing, Work};
 use sake_save::Save;
-use sake_num::Clamped;
-use sake::win::args::{Flags, Hdc, Hrgn};
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use core::fmt::Debug;
+use sake_user32_core::beginpaint::{Beginning, Beginnings, Erased, Erasing, NcPaint, head, paint_rect};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
@@ -20,13 +25,11 @@ use super::msg::Dispatcher;
 use super::retrieve::WM_PAINT;
 use super::seq::{self, Check, Done, Param, Send, Step};
 use super::{Hwnd, Rect};
-use sake::{end::{End, Unsupported}, win::portable::PaintStructAt, guest::Va};
+use sake::{end::{End, Unsupported}, win::portable::PaintStructAt};
 use sake::win::api::{TRUE, unsupported};
 use crate::then::UserThen;
 use sake::win::callback::Arg;
 use sake_gdi32::Hgdi;
-use sake_gdi32::display::Release;
-use sake::win::error::WinError;
 use sake_gdi32::surface::Region;
 use sake::win::{Reply, access_violation, state};
 
@@ -181,190 +184,28 @@ impl Dcs {
     }
 }
 
-/// GetDC・ReleaseDC で画面の DC を指すウィンドウか: NULL とデスクトップのウィンドウ (Windows 実機 guest/deskdc.golden:
-/// GetDC(GetDesktopWindow()) は画面の DC を返し、ReleaseDC(NULL, その DC) でも返せる)。
-///
-/// # 契約
-/// - 後: `hwnd` が 0 か [`super::desktop::DESKTOP`] なら真 @kani(user_screen_window)
-pub(super) const fn screen_window(hwnd: u32) -> bool {
-    hwnd == 0 || hwnd == super::desktop::DESKTOP
-}
+/// WindowFromDC の借りる状態 (何も借りず、DC の描く先は [`Lookup`] で調べる)。
+pub(crate) const fn dc_lookup(_: &mut Ctx<'_, '_, User>) {}
 
-/// # 契約
-/// - 拒む: 無いウィンドウ、別のプロセスのウィンドウ、別のスレッドの CS_OWNDC か CS_CLASSDC のウィンドウなら `End`。DC を作れなければ `Limit(Objects)`
-/// - 後: hWnd が NULL かデスクトップのウィンドウなら画面の DC を作って返す (Windows 実機 guest/deskdc.golden)。他は (別のスレッドのウィンドウでも、持ち主に何も送らずに) クライアントの全体へ描くウィンドウの DC を作って覚え、返す。CS_OWNDC と CS_CLASSDC のクラスなら [`kept_dc`] の DC を返す @test(sake::guests screen::the_default_host_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows) @test(sake::guests owndc::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — ウィンドウの持つ DC を作った後で、その状態が無いと分かる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
-pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    let at = ctx.at();
-    const API: &str = "GetDC";
-    if screen_window(hwnd.0) {
-        return Ok(Reply::Return(super::needs::screen_dc(ctx)?.0));
-    }
-    let window = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    let owner = window.thread;
-    if owner != at.thread {
-        super::across::same_process(ctx, API, owner)?;
-        if kept_kind(ctx.dll(), hwnd).is_some() {
-            return Err(unsupported(API, User32Case::OtherThreadsOwnDc));
-        }
-    }
-    if let Some(kept) = kept_dc(ctx, API, hwnd, None)? {
-        return Ok(Reply::Return(kept.0));
-    }
-    let dc = super::needs::window_dc(ctx, hwnd, None)?;
-    ctx.dll_mut().dcs.give(dc, WindowDc { hwnd, kind: DcKind::Get });
-    Ok(Reply::Return(dc.0))
-}
-
-/// # 契約
-/// - 拒む: NULL とデスクトップのウィンドウ、無いウィンドウ、別のプロセスのウィンドウ、子のウィンドウ、WS_CLIPCHILDREN のウィンドウ、CS_OWNDC か CS_CLASSDC のクラスのウィンドウ (どれも Windows で測っていない) なら `End`。DC を作れなければ `Limit(Objects)`
-/// - 後: 枠を含むウィンドウの全体へ描く DC を作って覚え、返す。原点はウィンドウの左上で、ReleaseDC で返す (Windows 実機 guest/windc.golden) @test(sake::guests windc::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 面に枠の層を持たせた後で、DC を作れない
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
-pub(super) fn get_window_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    let at = ctx.at();
-    const API: &str = "GetWindowDC";
-    if screen_window(hwnd.0) {
-        return Err(unsupported(API, User32Case::WindowDcOfScreen));
-    }
-    let window = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    let (owner, style, whole) = (window.thread, window.style, window.window);
-    if owner != at.thread {
-        super::across::same_process(ctx, API, owner)?;
-    }
-    if style & super::frame::WS_CLIPCHILDREN != 0 {
-        return Err(unsupported(API, User32Case::WindowDcClippingChildren));
-    }
-    if kept_kind(ctx.dll(), hwnd).is_some() {
-        return Err(unsupported(API, User32Case::WindowDcOfKeptDc));
-    }
-    if !super::needs::surfaces(ctx).1.frame(hwnd, whole) {
-        return Err(unsupported(API, User32Case::WindowDcOfChild));
-    }
-    let dc = ctx.under_mut().whole_dc(hwnd, None).ok_or(End::Limit(kome::Resource::Objects))?;
-    ctx.dll_mut().dcs.give(dc, WindowDc { hwnd, kind: DcKind::Get });
-    Ok(Reply::Return(dc.0))
-}
-
-/// # 契約
-/// - 拒む: GetDC で得ていない、BeginPaint の、または別のウィンドウの DC、デスクトップのウィンドウへ返す CreateDCA の DC (Windows で測っていない) なら `End`
-/// - 後: CreateDCA の表示の装置の DC (hWnd が NULL) は、作ったままなら残して TRUE、消した後なら 0 と ERROR_DC_NOT_FOUND @test(sake::guests createdc::the_default_host_matches_windows)。画面の DC (hWnd が NULL かデスクトップのウィンドウ) なら消して TRUE。デスクトップのウィンドウへ画面の DC でもウィンドウの DC でもない (返した後の) DC を返すと、最後のエラーを変えずに 0 (guest/deskdc.golden)。ウィンドウへもう返した DC も 0 @test(sake::guests endstray::the_default_host_matches_windows)。他は DC を消し、描いた面をホストへ見せて TRUE。使い続ける DC は消さず、描く先も変えない @test(sake::guests screen::the_default_host_matches_windows) @test(sake::guests owndc::the_default_host_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — DC の覚えを消した後で、DC そのものが無いと分かる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hdc)) -> Result<Reply, End>)]
-pub(super) fn release_dc(ctx: &mut Ctx<'_, '_, User>, (hwnd, dc): (Hwnd, Hdc)) -> Result<Reply, End> {
-    const API: &str = "ReleaseDC";
-    if hwnd.0 == 0 && let Some(display) = super::needs::display_dc(ctx, Hgdi(dc.0)) {
-        return match sake_gdi32::display::release_answer(display) {
-            Release::Keep => {
-                super::needs::release_display_dc(ctx, Hgdi(dc.0));
-                Ok(Reply::Return(TRUE))
-            }
-            Release::Fail(error) => ctx.fail(error, 0),
-            Release::Unmeasured => Err(unsupported(API, User32Case::ReleasedDisplayDc)),
+impl Carry<User> for Lookup {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<DcAim, N>, End> {
+        let handle = Hgdi(self.dc.0);
+        let aim = if let Some(given) = ctx.dll().dcs.get(handle) {
+            DcAim::Window(given.hwnd)
+        } else if self.dc.0 == 0 || super::needs::is_memory_dc(ctx, handle) {
+            DcAim::Nothing
+        } else if super::needs::is_screen_dc(ctx, handle) && super::needs::display_dc(ctx, handle).is_none() {
+            DcAim::Screen
+        } else {
+            DcAim::Other
         };
+        Ok(Carried::Now(aim, keep))
     }
-    let desktop = hwnd.0 == super::desktop::DESKTOP;
-    if screen_window(hwnd.0) && super::needs::is_screen_dc(ctx, Hgdi(dc.0)) {
-        super::needs::discard_dc(ctx, Hgdi(dc.0));
-        return Ok(Reply::Return(TRUE));
-    }
-    if desktop && super::needs::display_dc(ctx, Hgdi(dc.0)).is_some() {
-        return Err(unsupported(API, User32Case::DesktopDisplayDc));
-    }
-    if desktop && ctx.dll().dcs.get(Hgdi(dc.0)).is_none() {
-        return Ok(Reply::Return(0));
-    }
-    let Some(window) = ctx.dll().dcs.get(Hgdi(dc.0)) else {
-        if ctx.dll().dcs.released(Hgdi(dc.0), hwnd) {
-            return Ok(Reply::Return(0));
-        }
-        return Err(unsupported(API, User32Case::DcNotFromGetDc));
-    };
-    let same = window.hwnd.0 == hwnd.0;
-    match window.kind {
-        DcKind::Paint => return Err(unsupported(API, User32Case::BeginPaintDc)),
-        // 分け合う DC が別のウィンドウを指していても、同じクラスのウィンドウからなら返せて、描く先は変わらない。
-        DcKind::Class(atom) if ctx.dll().window(hwnd.0).is_some_and(|window| window.atom == atom) => return Ok(present_kept(ctx, window.hwnd)),
-        DcKind::Own if same => return Ok(present_kept(ctx, window.hwnd)),
-        DcKind::Get if same => {}
-        DcKind::Get | DcKind::Own | DcKind::Class(_) => return Err(unsupported(API, User32Case::OtherWindowDc)),
-    }
-    ctx.dll_mut().dcs.release(Hgdi(dc.0));
-    if !super::needs::remove_dc(ctx, Hgdi(dc.0)) {
-        return Err(state("ウィンドウの DC が無い"));
-    }
-    super::needs::present(ctx, hwnd);
-    Ok(Reply::Return(TRUE))
-}
 
-/// 使い続ける DC を返した: DC は残し、描く先のウィンドウ `owner` の描いた面をホストへ見せる。
-///
-/// # 契約
-/// - 後: 描いた面を見せて TRUE @test(sake::guests owndc::the_default_host_matches_windows)
-fn present_kept(ctx: &mut Ctx<'_, '_, User>, owner: Hwnd) -> Reply {
-    super::needs::present(ctx, owner);
-    Reply::Return(TRUE)
-}
-
-/// DC `dc` の描く先のウィンドウの値 (WindowFromDC の答え)。
-///
-/// # 契約
-/// - 拒む: 表示の装置の DC (CreateDCA)、NULL の他の DC でないハンドルなら `None` (Windows で測っていない)
-/// - 後: ウィンドウの DC は描く先のウィンドウ、GetDC の画面の DC はデスクトップのウィンドウ、メモリの DC と NULL は 0 @test(sake::guests classdc::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
-fn shown_window(ctx: &Ctx<'_, '_, User>, dc: u32) -> Option<u32> {
-    let handle = Hgdi(dc);
-    let aim = if let Some(shown) = ctx.dll().dcs.get(handle) {
-        DcAim::Window(shown.hwnd)
-    } else if dc == 0 || super::needs::is_memory_dc(ctx, handle) {
-        DcAim::Nothing
-    } else if super::needs::is_screen_dc(ctx, handle) && super::needs::display_dc(ctx, handle).is_none() {
-        DcAim::Screen
-    } else {
-        DcAim::Other
-    };
-    aim.shown()
-}
-
-/// DC の描く先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum DcAim {
-    /// ウィンドウの DC。
-    Window(Hwnd),
-    /// メモリの DC と NULL。
-    Nothing,
-    /// GetDC の画面の DC。
-    Screen,
-    /// 表示の装置の DC と、DC でないハンドル。
-    Other,
-}
-
-impl DcAim {
-    /// WindowFromDC の答え。
-    ///
-    /// # 契約
-    /// - 拒む: `Other` なら `None` (Windows で測っていない)
-    /// - 後: ウィンドウの DC はそのウィンドウ、画面の DC はデスクトップのウィンドウ、描く先の無い DC は 0 @test(sake::guests widewin::the_default_host_matches_windows) @kani(user_drawn_window)
-    const fn shown(self) -> Option<u32> {
-        match self {
-            DcAim::Window(hwnd) => Some(hwnd.0),
-            DcAim::Nothing => Some(0),
-            DcAim::Screen => Some(super::desktop::DESKTOP),
-            DcAim::Other => None,
-        }
+    fn received(_: Arrived<'_>) -> Result<DcAim, End> {
+        Err(state("DC の描く先は、後から届かない"))
     }
 }
-
-/// # 契約
-/// - 拒む: [`shown_window`] の答えの無い DC なら `End`
-/// - 後: [`shown_window`] の答え。最後のエラーは変えない @test(sake::guests widewin::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hdc,)) -> Result<Reply, End>)]
-pub(super) fn window_from_dc(ctx: &mut Ctx<'_, '_, User>, (dc,): (Hdc,)) -> Result<Reply, End> {
-    shown_window(ctx, dc.0).map(Reply::Return).ok_or(unsupported("WindowFromDC", User32Case::NotWindowDc))
-}
-
-/// PAINTSTRUCT の、sake が書く部分の長さ (hdc・fErase・rcPaint・fRestore・fIncUpdate)。
-const PAINTSTRUCT_HEAD: usize = 32;
 
 /// 途中の BeginPaint: WM_ERASEBKGND を送った後に PAINTSTRUCT を書く。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -391,164 +232,60 @@ pub(super) fn own(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Resu
     Ok(())
 }
 
-/// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでなければ `End`。DC を作れなければ `Limit(Objects)`
-/// - 後: 更新の領域を空にしてその領域 (WS_CLIPCHILDREN なら見える子の下を除く) だけへ描く DC を作り、見せてから枠を描いていない子なら WM_NCPAINT を、消去を求められていれば WM_ERASEBKGND を送ってから PAINTSTRUCT を書く列を始める @test(sake::guests childshow::the_default_host_matches_windows)。描く所が残らなければ消去は済んだことにして送らない @test(sake::guests clipchild::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 更新の領域を取り出した後で DC を作れずに止まる
-/// - 順序: WM_ERASEBKGND を送り終えてから PAINTSTRUCT を書く
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, PaintStructAt)) -> Result<Reply, End>)]
-pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (Hwnd, PaintStructAt)) -> Result<Reply, End> {
-    let at = ctx.at();
-    const API: &str = "BeginPaint";
-    own(ctx, API, hwnd.0)?;
-    let handle = hwnd;
-    let paint = ctx.dll_mut().paints.get_mut(handle).ok_or(state("ウィンドウが無い"))?;
-    // 更新の領域は BeginPaint で空になり、DC はその領域だけへ描く (Windows 実機: 離れた二つの
-    // 矩形の間は描かれない)。
-    let update = paint.update.take();
-    let erase = paint.erase;
-    let unframed = paint.border.painted();
-    let update = ctx.dll().windows.uncovered(handle, update);
-    let covered = erase && update.is_empty();
-    // 子の下に隠れて描く所の残らないウィンドウは、消去を済んだことにする (Windows 実機 guest/clipchild.golden の inside.erase)。
-    if covered {
-        let paint = ctx.dll_mut().paints.get_mut(handle).ok_or(state("ウィンドウが無い"))?;
-        paint.erase = false;
-        paint.unerased = false;
+/// BeginPaint の借りる状態。
+pub(crate) fn beginning<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Beginning<'a> {
+    let thread = ctx.thread();
+    let User { windows, paints, .. } = ctx.dll_mut();
+    Beginning { windows, paints, thread }
+}
+
+impl Carry<User> for Beginnings {
+    /// # 契約
+    /// - 拒む: DC を作れなければ `Limit(Objects)`
+    /// - 後: 描く所だけへ描く DC を作り、枠と消去を送ってから PAINTSTRUCT を書く列を始める
+    /// - 順序: WM_ERASEBKGND を送り終えてから PAINTSTRUCT を書く
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, _: Keep<N>) -> Result<Carried<(), N>, End> {
+        let at = ctx.at();
+        let Beginnings { hwnd, out, update, frame, erase } = self;
+        let update = super::needs::surfaces(ctx).1.on_screen(hwnd, &update);
+        let rect = paint_rect(&update);
+        let frame = match frame {
+            NcPaint::Unpainted => Some(super::exposure::frame_region(ctx, hwnd, &update)?),
+            NcPaint::Painted => None,
+        };
+        let dc = if let Some(kept) = kept_dc(ctx, "BeginPaint", hwnd, Some(update.clone()))? {
+            kept
+        } else {
+            let dc = super::needs::window_dc(ctx, hwnd, Some(update))?;
+            ctx.dll_mut().dcs.give(dc, WindowDc { hwnd, kind: DcKind::Paint });
+            dc
+        };
+        let painting = Painting { hwnd, dc, out, rect, eip: at.eip };
+        let mut steps = Vec::new();
+        if let Some(region) = frame {
+            steps.push(super::child::frame_step(hwnd, region));
+        }
+        if erase == Erasing::Send {
+            steps.push(Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Value(dc.0), lparam: Param::Value(0), check: Check::Erase(hwnd) }));
+        }
+        seq::run(ctx, at.thread, steps, Done::BeginPaint(painting)).map(Carried::Later)
     }
-    let update = super::needs::surfaces(ctx).1.on_screen(handle, &update);
-    let rect = update.bounds().map(|area| {
-        let side = |value: i64| i32::clamped(value);
-        Rect { left: side(area.left), top: side(area.top), right: side(area.right), bottom: side(area.bottom) }
-    }).absent_default(Absent::Empty);
-    let frame = if unframed { Some(super::exposure::frame_region(ctx, handle, &update)?) } else { None };
-    let dc = if let Some(kept) = kept_dc(ctx, "BeginPaint", handle, Some(update.clone()))? { kept } else {
-        let dc = super::needs::window_dc(ctx, handle, Some(update))?;
-        ctx.dll_mut().dcs.give(dc, WindowDc { hwnd: handle, kind: DcKind::Paint });
-        dc
-    };
-    let painting = Painting { hwnd: handle, dc, out, rect, eip: at.eip };
-    let mut steps = Vec::new();
-    if let Some(region) = frame {
-        steps.push(super::child::frame_step(handle, region));
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("BeginPaint は頼みから戻らない"))
     }
-    if erase && !covered {
-        steps.push(Step::Send(Send { hwnd: handle, message: WM_ERASEBKGND, wparam: Param::Value(dc.0), lparam: Param::Value(0), check: Check::Erase(handle) }));
-    }
-    seq::run(ctx, at.thread, steps, Done::BeginPaint(painting))
 }
 
 /// BeginPaint の終わり: PAINTSTRUCT を書いて DC を返す。
 pub(super) fn begin_paint_done(ctx: &mut Ctx<'_, '_, User>, painting: Painting) -> Result<Reply, End> {
     let unerased = ctx.dll().paints.get(painting.hwnd).is_some_and(|paint| paint.unerased);
-    let mut bytes = Vec::with_capacity(PAINTSTRUCT_HEAD);
-    bytes.extend_from_slice(&painting.dc.0.to_le_bytes());
-    bytes.extend_from_slice(&u32::from(unerased).to_le_bytes());
-    bytes.extend_from_slice(&painting.rect.bytes());
-    bytes.extend_from_slice(&[0; 8]);
+    let erased = if unerased { Erased::Left } else { Erased::Done };
+    let bytes = head(painting.dc.0, erased, painting.rect);
     let bytes = painting.out.encoded(&bytes).map_err(|lost| End::Unsupported(Unsupported::Wide { api: "BeginPaint", lost }))?;
     if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), painting.out.at(), &bytes).or_fault()? {
         return Ok(Reply::Raise(access_violation(painting.eip, fault)));
     }
     Ok(Reply::Return(painting.dc.0))
-}
-
-/// EndPaint が PAINTSTRUCT の DC にすること。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Ended {
-    /// 返して描いた面を見せる。
-    Release,
-    /// 描ける範囲を戻して描いた面を見せる (ウィンドウの持つ DC)。
-    Keep,
-    /// 何もせずに ERROR_DC_NOT_FOUND (NULL の DC)。
-    Missing,
-    /// 何もしない (もう返した DC)。
-    Again,
-    /// Windows で測っていない。
-    Refused(User32Case),
-}
-
-/// EndPaint が PAINTSTRUCT の `dc` にすること。`given` はまだ返していない DC の、EndPaint のウィンドウのものかと出どころ。
-/// `released` は EndPaint のウィンドウの最後に返した DC か (Windows 実機 guest/endstray.golden・owndc.golden)。
-///
-/// # 契約
-/// - 後: EndPaint のウィンドウの DC は BeginPaint のものも GetDC のものも返し、使い続けるもの (CS_OWNDC・CS_CLASSDC) は残す。NULL は `Missing`、もう返した DC は `Again`。別のウィンドウの DC と知らない値は `Refused` @test(sake::guests endstray::the_default_host_matches_windows) @kani(user_end_paint)
-pub(super) const fn ended(dc: Hgdi, given: Option<(bool, DcKind)>, released: bool) -> Ended {
-    let Some((same, kind)) = given else {
-        if dc.0 == 0 {
-            return Ended::Missing;
-        }
-        return if released { Ended::Again } else { Ended::Refused(User32Case::DcNotFromBeginPaint) };
-    };
-    if !same {
-        return Ended::Refused(User32Case::OtherWindowBeginPaintDc);
-    }
-    match kind {
-        DcKind::Paint | DcKind::Get => Ended::Release,
-        DcKind::Own | DcKind::Class(_) => Ended::Keep,
-    }
-}
-
-/// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでない、別のウィンドウの DC、または渡したことのない (最後に返したのでもない) DC なら `End`
-/// - 後: PAINTSTRUCT の DC (BeginPaint のものも GetDC のものも) を消し、描いた面をホストへ見せて TRUE。DC が NULL なら何もせずに ERROR_DC_NOT_FOUND にして TRUE、もう返した DC なら何もせずに TRUE @test(sake::guests endstray::the_default_host_matches_windows)。ウィンドウの持つ DC は消さずに描ける範囲をクライアントの全体へ戻す。読めなければ access violation @test(sake::guests owndc::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — DC の覚えを消した後で、DC そのものが無いと分かる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, PaintStructAt)) -> Result<Reply, End>)]
-pub(super) fn end_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, paint): (Hwnd, PaintStructAt)) -> Result<Reply, End> {
-    const API: &str = "EndPaint";
-    own(ctx, API, hwnd.0)?;
-    let dc = match ctx.read_or_raise::<u32>(paint.at())? {
-        Ok(dc) => Hgdi(dc),
-        Err(reply) => return Ok(reply),
-    };
-    let given = ctx.dll().dcs.get(dc).map(|given| (given.hwnd == hwnd, given.kind));
-    match ended(dc, given, ctx.dll().dcs.released(dc, hwnd)) {
-        Ended::Release => {}
-        Ended::Keep => {
-            super::needs::aim_dc(ctx, dc, hwnd, None)?;
-            return Ok(present_kept(ctx, hwnd));
-        }
-        Ended::Missing => return ctx.fail(WinError::DC_NOT_FOUND, TRUE),
-        Ended::Again => return Ok(Reply::Return(TRUE)),
-        Ended::Refused(case) => return Err(unsupported(API, case)),
-    }
-    ctx.dll_mut().dcs.release(dc);
-    if !super::needs::remove_dc(ctx, dc) {
-        return Err(state("ウィンドウの DC が無い"));
-    }
-    super::needs::present(ctx, hwnd);
-    Ok(Reply::Return(TRUE))
-}
-
-/// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでないか、親の更新の領域が子の下の他にもあるゲストのクラスの子なら `End`
-/// - 後: ウィンドウが見えていて更新の領域のあるゲストのクラスの子なら、親の更新の領域から子の下を除く ([`sake_user32_core::paints::Paint::release`])。ウィンドウと子孫のうち、見えていて更新の領域があるものへ親から順に WM_PAINT を直に送り、それぞれの [`painted`] の後で TRUE @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests paintkids::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — WM_PAINT を送る列を積んだ後で止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
-pub(super) fn update_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    const API: &str = "UpdateWindow";
-    own(ctx, API, hwnd.0)?;
-    // 更新の領域があれば WM_PAINT を直に送り、続けて子孫へも送って TRUE を返す (Windows 実機 guest/bootdlg.golden)。
-    let children = ctx.dll().windows.descendants(hwnd);
-    let own = seq::needs_paint(ctx.dll(), hwnd);
-    if !own && !children.iter().any(|child| seq::needs_paint(ctx.dll(), *child)) {
-        return Ok(Reply::Return(TRUE));
-    }
-    let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-    let rect = window.window;
-    if own && let super::Family::Child { parent, .. } = window.family && ctx.dll().roles.of(hwnd).guest_class() {
-        let client = ctx.dll().window(parent.0).ok_or(state("子の親が無い"))?.client();
-        if !ctx.dll_mut().paints.get_mut(parent).ok_or(state("子の親が無い"))?.release(client, rect) {
-            return Err(unsupported(API, User32Case::UpdateChildOverParent));
-        }
-    }
-    if !children.is_empty() {
-        let steps = core::iter::once(hwnd).chain(children).map(Step::Paint).collect();
-        return seq::run(ctx, ctx.at().thread, steps, Done::Value(TRUE));
-    }
-    // 更新の領域があれば WM_PAINT を直に送り、TRUE を返す (Windows 実機)。
-    let then = UserThen::Painted { hwnd, sender: PaintSender::Update }.then();
-    super::api::send(ctx, hwnd, WM_PAINT, Arg::Value(0), Arg::Value(0), then)
 }
 
 /// WM_PAINT を送った者。
@@ -596,30 +333,200 @@ pub(super) fn erase_step(user: &User, hwnd: Hwnd) -> Option<Step> {
     left.then_some(Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) }))
 }
 
-/// 測った、隠れたウィンドウの全体への RedrawWindow の旗: RDW_INVALIDATE | RDW_ERASE (Windows 実機 guest/qlieconf.golden の redraw) と、
-/// それに RDW_ALLCHILDREN | RDW_FRAME を足したものと、さらに RDW_UPDATENOW を足したもの (guest/flatsb.golden の redraw)。
-const REDRAW_FLAGS: [u32; 3] = [0x0005, 0x0485, 0x0585];
-
-/// RedrawWindow が何もしないと測った形か: 隠れた (`visible` が偽) ウィンドウの全体 (`whole`) への [`REDRAW_FLAGS`]。
-///
-/// # 契約
-/// - 後: 測った形なら真 @test(sake::guests flatsb::the_default_host_matches_windows) @kani(user_redraw_hidden)
-pub(super) const fn redraws_nothing(visible: bool, whole: bool, flags: u32) -> bool {
-    let [client, plain, now] = REDRAW_FLAGS;
-    !visible && whole && (flags == client || flags == plain || flags == now)
+/// UpdateWindow の借りる状態。
+pub(crate) fn updating<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Updating<'a> {
+    let thread = ctx.thread();
+    let User { windows, paints, roles, .. } = ctx.dll_mut();
+    Updating { windows, paints, classes: roles, thread }
 }
 
-/// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでない、[`redraws_nothing`] でない形なら `End`
-/// - 後: 隠れたウィンドウには描き直すものが無いので、何も送らず最後のエラーを変えずに TRUE @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, Hrgn, Flags)) -> Result<Reply, End>)]
-pub(super) fn redraw_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, region, flags): (Hwnd, Va, Hrgn, Flags)) -> Result<Reply, End> {
-    const API: &str = "RedrawWindow";
-    own(ctx, API, hwnd.0)?;
-    if !redraws_nothing(ctx.dll().windows.shown(hwnd), rect.get() == 0 && region.0 == 0, flags.0) {
-        return Err(unsupported(API, User32Case::RedrawForm));
+impl sake_user32_core::updatewindow::GuestClasses for crate::roles::Roles {
+    fn guest_class(&self, hwnd: Hwnd) -> bool {
+        self.of(hwnd).guest_class()
     }
-    Ok(Reply::Return(TRUE))
+}
+
+impl Carry<User> for Flush {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, _: Keep<N>) -> Result<Carried<(), N>, End> {
+        let reply = match self {
+            Flush::Tree(windows) => seq::run(ctx, ctx.at().thread, windows.into_iter().map(Step::Paint).collect(), Done::Value(TRUE))?,
+            Flush::One(hwnd) => super::api::send(ctx, hwnd, WM_PAINT, Arg::Value(0), Arg::Value(0), UserThen::Painted { hwnd, sender: PaintSender::Update }.then())?,
+        };
+        Ok(Carried::Later(reply))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("WM_PAINT の知らせは、UpdateWindow に戻らない"))
+    }
+}
+
+/// GetWindowDC の借りる状態。
+pub(crate) fn framing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Framing<'a> {
+    let (thread, user) = (ctx.thread(), ctx.dll());
+    Framing { windows: &user.windows, kept: user, thread }
+}
+
+impl KeptDcs for User {
+    fn keeps_dc(&self, hwnd: Hwnd) -> bool {
+        kept_kind(self, hwnd).is_some()
+    }
+}
+
+impl Carry<User> for Draw {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Drawn, N>, End> {
+        const API: &str = "GetDC";
+        let reply = match self {
+            Draw::Screen => Drawn::Dc(super::needs::screen_dc(ctx)?.0),
+            Draw::SameProcess { owner } => {
+                super::across::same_process(ctx, API, owner)?;
+                Drawn::Checked
+            }
+            Draw::Window { hwnd } => {
+                if let Some(kept) = kept_dc(ctx, API, hwnd, None)? {
+                    Drawn::Dc(kept.0)
+                } else {
+                    let dc = super::needs::window_dc(ctx, hwnd, None)?;
+                    ctx.dll_mut().dcs.give(dc, WindowDc { hwnd, kind: DcKind::Get });
+                    Drawn::Dc(dc.0)
+                }
+            }
+        };
+        Ok(Carried::Now(reply, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Drawn, End> {
+        Err(state("DC の答えは、後から届かない"))
+    }
+}
+
+impl Carry<User> for Frame {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Framed, N>, End> {
+        let reply = match self {
+            Frame::SameProcess { owner } => {
+                super::across::same_process(ctx, "GetWindowDC", owner)?;
+                Framed::Checked
+            }
+            Frame::Whole { hwnd, window } => {
+                if super::needs::surfaces(ctx).1.frame(hwnd, window) {
+                    let dc = ctx.under_mut().whole_dc(hwnd, None).ok_or(End::Limit(kome::Resource::Objects))?;
+                    ctx.dll_mut().dcs.give(dc, WindowDc { hwnd, kind: DcKind::Get });
+                    Framed::Dc(dc.0)
+                } else {
+                    Framed::Child
+                }
+            }
+        };
+        Ok(Carried::Now(reply, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Framed, End> {
+        Err(state("枠の DC の答えは、後から届かない"))
+    }
+}
+
+/// EndPaint の借りる状態。
+pub(crate) fn ending<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Ending<'a> {
+    let (process, thread) = (ctx.process(), ctx.thread());
+    let (user, _, _, env) = ctx.layers();
+    Ending { windows: &user.windows, dcs: &user.dcs, thread, guest: sake::win::step::Guest::new(env, process) }
+}
+
+impl PaintDcs for Dcs {
+    fn held(&self, dc: u32, hwnd: Hwnd) -> Option<Held> {
+        let given = self.get(Hgdi(dc))?;
+        Some(match given.kind {
+            _ if given.hwnd != hwnd => Held::Other,
+            DcKind::Paint | DcKind::Get => Held::Temporary,
+            DcKind::Own | DcKind::Class(_) => Held::Kept,
+        })
+    }
+
+    fn released(&self, dc: u32, hwnd: Hwnd) -> bool {
+        Dcs::released(self, Hgdi(dc), hwnd)
+    }
+}
+
+impl Carry<User> for Finish {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        match self {
+            Finish::Release { hwnd, dc } => {
+                give_back(ctx, hwnd, Hgdi(dc))?;
+            }
+            Finish::Keep { hwnd, dc } => {
+                super::needs::aim_dc(ctx, Hgdi(dc), hwnd, None)?;
+                super::needs::present(ctx, hwnd);
+            }
+        }
+        Ok(Carried::Now((), keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("EndPaint の後始末の答えは、後から届かない"))
+    }
+}
+
+/// ReleaseDC の借りる状態。
+pub(crate) fn releasing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Releasing<'a> {
+    let user = ctx.dll();
+    Releasing { windows: &user.windows, dcs: &user.dcs }
+}
+
+impl ReleaseDcs for Dcs {
+    fn given(&self, dc: u32) -> Option<(Hwnd, Origin)> {
+        let given = self.get(Hgdi(dc))?;
+        Some((given.hwnd, match given.kind {
+            DcKind::Get => Origin::Get,
+            DcKind::Paint => Origin::Paint,
+            DcKind::Own => Origin::Own,
+            DcKind::Class(atom) => Origin::Class(atom),
+        }))
+    }
+
+    fn released(&self, dc: u32, hwnd: Hwnd) -> bool {
+        Dcs::released(self, Hgdi(dc), hwnd)
+    }
+}
+
+impl Carry<User> for Work {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Worked, N>, End> {
+        let reply = match self {
+            Work::Inspect(dc) => {
+                let dc = Hgdi(dc);
+                Worked::Facts(Facts { display: super::needs::display_dc(ctx, dc), screen: super::needs::is_screen_dc(ctx, dc) })
+            }
+            Work::ReleaseDisplay(dc) => {
+                super::needs::release_display_dc(ctx, Hgdi(dc));
+                Worked::Made
+            }
+            Work::Discard(dc) => {
+                super::needs::discard_dc(ctx, Hgdi(dc));
+                Worked::Made
+            }
+            Work::Present { owner } => {
+                super::needs::present(ctx, owner);
+                Worked::Made
+            }
+            Work::Remove { hwnd, dc } => {
+                give_back(ctx, hwnd, Hgdi(dc))?;
+                Worked::Made
+            }
+        };
+        Ok(Carried::Now(reply, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Worked, End> {
+        Err(state("ReleaseDC の頼みの答えは、後から届かない"))
+    }
+}
+
+/// 一時の DC `dc` を返して消し、`hwnd` の描いた面をホストへ見せる。
+fn give_back(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<(), End> {
+    ctx.dll_mut().dcs.release(dc);
+    if !super::needs::remove_dc(ctx, dc) {
+        return Err(state("ウィンドウの DC が無い"));
+    }
+    super::needs::present(ctx, hwnd);
+    Ok(())
 }
 
 /// 更新の領域の関数の借りる状態。

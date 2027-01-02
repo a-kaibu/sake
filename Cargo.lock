@@ -3,6 +3,17 @@
 version = 4
 
 [[package]]
+name = "aes"
+version = "0.8.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b169f7a6d4742236a0a00c541b845991d0ac43e546831af1249753ab4c3aa3a0"
+dependencies = [
+ "cfg-if",
+ "cipher",
+ "cpufeatures 0.2.17",
+]
+
+[[package]]
 name = "alloc-no-stdlib"
 version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -243,6 +254,16 @@ dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
  "rand_core 0.10.1",
+]
+
+[[package]]
+name = "cipher"
+version = "0.4.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "773f3b9af64447d2ce9850330c473515014aa235e6a783b02db81ff39e4a3dad"
+dependencies = [
+ "crypto-common",
+ "inout",
 ]
 
 [[package]]
@@ -679,6 +700,15 @@ checksum = "cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855"
 dependencies = [
  "equivalent",
  "hashbrown 0.17.2",
+]
+
+[[package]]
+name = "inout"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "879f10e63c20629ecabbb64a8010319738c66a5cd0c29b02d63d272b03751d01"
+dependencies = [
+ "generic-array",
 ]
 
 [[package]]
@@ -1431,6 +1461,7 @@ dependencies = [
  "sake-winapi",
  "sake-windows",
  "sake-winfiles",
+ "sake-winload",
  "sake-winmm",
  "sake-x64",
  "sha2",
@@ -1465,6 +1496,7 @@ dependencies = [
 name = "sake-advapi32-core"
 version = "0.1.0"
 dependencies = [
+ "aes",
  "flux-rs",
  "kome",
  "md-5",
@@ -1848,6 +1880,7 @@ dependencies = [
  "sake-text",
  "sake-user32-core",
  "sake-winapi",
+ "smallvec",
 ]
 
 [[package]]
@@ -2251,6 +2284,7 @@ dependencies = [
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
+ "sake-pe",
  "sake-save",
  "sake-tablegen",
  "sake-testkit",
@@ -2550,6 +2584,7 @@ dependencies = [
  "sake-save",
  "sake-variant",
  "sake-winfiles",
+ "sake-winload",
 ]
 
 [[package]]
@@ -2569,6 +2604,7 @@ dependencies = [
  "sake-save",
  "sake-tablegen",
  "sake-variant",
+ "sake-win64",
  "sake-winapi",
  "smallvec",
 ]
@@ -2647,6 +2683,7 @@ dependencies = [
  "sake-host-fake",
  "sake-jit",
  "sake-mac-core",
+ "sake-mac-unwind",
  "sake-macho",
  "sake-mem",
  "sake-net-core",
@@ -2670,6 +2707,7 @@ dependencies = [
  "libm",
  "proptest",
  "sake-geom",
+ "sake-mac-unwind",
  "sake-macho",
  "sake-nib",
  "sake-num",
@@ -2917,6 +2955,7 @@ dependencies = [
  "proptest",
  "sake-core",
  "sake-geom",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-save",
@@ -3048,6 +3087,7 @@ dependencies = [
  "sake-guestbuild",
  "sake-linux",
  "sake-mac-core",
+ "sake-pe",
  "sake-progress-core",
  "sake-windows",
  "serde_json",
@@ -3113,6 +3153,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "smallvec",
 ]
 
 [[package]]
@@ -3166,6 +3207,7 @@ dependencies = [
  "sake-pe",
  "sake-save",
  "sake-win64",
+ "sake-winapi",
  "sha2",
 ]
 
@@ -3782,6 +3824,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-winload"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-core",
+ "sake-host",
+ "sake-kernel32-core",
+ "sake-num",
+ "sake-ordered",
+ "sake-pe",
+ "sake-save",
+ "sake-text",
+ "sake-winapi",
+ "sake-winfiles",
+]
+
+[[package]]
 name = "sake-winmm"
 version = "0.1.0"
 dependencies = [
@@ -3856,10 +3916,12 @@ name = "sake-x11"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "libm",
  "proptest",
  "sake-geom",
  "sake-num",
  "sake-ordered",
+ "sake-raster",
  "sake-scene",
 ]
 

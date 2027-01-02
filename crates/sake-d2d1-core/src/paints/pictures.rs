@@ -23,6 +23,10 @@ use crate::image::{Asked, Numbers, Placement, aligned, asked, exact_when_aligned
 
 /// D2DERR_BITMAP_BOUND_AS_TARGET。
 const BOUND_AS_TARGET: u32 = 0x8899_0025;
+/// WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。
+const UNSUPPORTED_FORMAT: u32 = 0x8898_2F80;
+/// 色を持たず透けだけのビットマップの形式。DrawBitmap では描けない。
+const COVERAGE: Format = Format { code: 65, alpha: PREMULTIPLIED };
 
 /// 最後の引き方 (D2D1_BITMAP_INTERPOLATION_MODE_LINEAR)。
 const LAST_SAMPLING: u32 = 1;
@@ -58,6 +62,9 @@ struct Shown {
     source: Option<[Real; 4]>,
 }
 
+/// D2DERR_BITMAP_CANNOT_DRAW。
+const CANNOT_BE_DRAWN: u32 = 0x8899_0021;
+
 /// 読み終えた DrawBitmap を描く。
 fn show(painting: &mut dyn Painting, this: u32, shown: Shown) -> Result<Answer, Halt> {
     let Shown { bitmap, place, opacity, sampling, source } = shown;
@@ -73,6 +80,14 @@ fn show(painting: &mut dyn Painting, this: u32, shown: Shown) -> Result<Answer, 
         held.record(BOUND_AS_TARGET);
         return DONE;
     }
+    if painting.undrawable(bitmap) {
+        target(painting, this).map_err(refused)?.record(CANNOT_BE_DRAWN);
+        return DONE;
+    }
+    if painting.pictured(bitmap).map_err(refused)?.0.format() == COVERAGE {
+        target(painting, this).map_err(refused)?.record(UNSUPPORTED_FORMAT);
+        return DONE;
+    }
     paint(painting, this, |painting, canvas| {
         let (image, scale) = painting.pictured(bitmap)?;
         let drawing = Drawing { image: image.clone(), scale, opacity, linear: sampling == LAST_SAMPLING, opaque: false, extend: [Extend::Clamp; 2] };
@@ -85,7 +100,7 @@ fn show(painting: &mut dyn Painting, this: u32, shown: Shown) -> Result<Answer, 
 ///
 /// # 契約
 /// - 拒む: 描画先かビットマップでないか、測っていない使い方
-/// - 後: 知らない引き方は EndDraw の E_INVALIDARG、描き先のビットマップは D2DERR_BITMAP_BOUND_AS_TARGET。他は絵を置く @test(sake_d2d1_core::paints::tests::bitmaps_and_images_queue_steps) @test(sake::guests d2dbitmap::the_default_host_matches_windows)
+/// - 後: 知らない引き方は EndDraw の E_INVALIDARG、描き先のビットマップは D2DERR_BITMAP_BOUND_AS_TARGET、A8 のビットマップは WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT、CPU で読むビットマップは D2DERR_BITMAP_CANNOT_DRAW。他は絵を置く @test(sake::guests d2dmake1::the_default_host_matches_windows) @test(sake_d2d1_core::paints::tests::bitmaps_and_images_queue_steps) @test(sake::guests d2dbitmap::the_default_host_matches_windows)
 pub fn draw_bitmap(mut painter: Painter<'_>, (this, bitmap, place, opacity, sampling, source): (ComObject, ComObject, Va, Real, EnumNumber, Va)) -> Result<Answer, Halt> {
     let place = optional::<4>(&mut painter.guest, place)?;
     let source = optional::<4>(&mut painter.guest, source)?;

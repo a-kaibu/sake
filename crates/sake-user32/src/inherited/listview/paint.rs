@@ -8,6 +8,7 @@ use sake::win::ctx::Ctx;
 use sake_gdi32::Hgdi;
 use sake_gdi32::look::Op;
 use sake_user32_core::listview::face::{self, Canvas};
+use sake_user32_core::listview::repaint::Redraw;
 use sake::guest::le_bytes;
 use sake_user32_core::listview::notice::{Note, Sender};
 
@@ -44,14 +45,19 @@ pub(super) fn framing(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Ste
 
 /// 見える一覧の WM_PAINT: 消去を求められていれば自分へ WM_ERASEBKGND を送り、親に描く前の NM_CUSTOMDRAW を送る。項目の無い一覧は
 /// 初めの描画で LVN_GETEMPTYTEXT も送る。どちらも親は 0 を返す。
-/// 項目のある一覧はその後に枡を描く。
+/// 項目のある一覧はその後に、更新の領域に掛かる行の枡を描く。
 ///
 /// # 契約
-/// - 拒む: [`super::cells::steps`] の拒むもの、[`crate::derived::paint::begin`] の拒むもの、親が 0 でない答えを返せば `End`
+/// - 拒む: [`super::cells::steps`] の拒むもの、親が 0 でない答えを返せば `End`
 /// - 後: 上の順の列を始めて 0 @test(sake::guests listshow::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 問うたことを覚えた後で止まる
 pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
-    let (_, painted) = crate::derived::paint::begin(ctx, hwnd)?;
+    // 描き直しを止めている間の WM_PAINT は測っていない。
+    if state_of(ctx.dll_mut(), hwnd)?.redraw != Redraw::On {
+        return Err(unsupported(API, User32Case::VisibleControlRepaint));
+    }
+    let update = ctx.dll().paints.get(hwnd).ok_or(sake::win::state("描く一覧が無い"))?;
+    let painted = crate::seq::outgoing::erasing(hwnd, update.erase);
     let cells = super::cells::steps(ctx, hwnd)?;
     let list = state_of(ctx.dll_mut(), hwnd)?;
     // 見出しは一覧より先に描く (guest/listgrow.golden の WM_PAINT の中の見出し)。
@@ -88,5 +94,6 @@ pub(crate) fn prepaint_bytes(user: &User, hwnd: Hwnd, dc: Hgdi) -> Result<Vec<u8
         return Ok(le_bytes(&face::header_prepaint(at)));
     };
     let sender = Sender { hwnd: hwnd.0, id: list.id, unicode: list.unicode, rows: &list.rows };
-    Ok(face::prepaint_bytes(&sender, Canvas { dc: dc.0, client: sake_geom::Size { width, height }, header: list.header }))
+    let update = user.paints.get(hwnd).and_then(|paint| paint.update.bounds()).ok_or(unsupported(API, User32Case::DerivedControlState))?;
+    Ok(face::prepaint_bytes(&sender, Canvas { dc: dc.0, client: sake_geom::Size { width, height }, header: list.header, update }))
 }

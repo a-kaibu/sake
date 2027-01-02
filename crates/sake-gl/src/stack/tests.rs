@@ -27,24 +27,24 @@ fn stacks_hold_their_depth() {
 fn singular_matrices_keep_the_last_inverse() {
     let mut stack = Stack::<4>::default();
     stack.load(scale(2.0));
-    assert_eq!(stack.inverse_transposed(), scale(0.5));
+    assert_eq!(stack.inverse_transposed(false), scale(0.5));
     stack.load(scale(0.0));
-    assert_eq!(stack.inverse_transposed(), scale(0.5));
+    assert_eq!(stack.inverse_transposed(false), scale(0.5));
     stack.reset();
     // 使わなかった行列の逆は作られない。
     stack.load(scale(4.0));
     stack.load(scale(0.0));
-    assert_eq!(stack.inverse_transposed(), Matrix::IDENTITY);
+    assert_eq!(stack.inverse_transposed(false), Matrix::IDENTITY);
     stack.load(scale(16.0));
-    assert_eq!(stack.inverse_transposed(), scale(0.0625));
+    assert_eq!(stack.inverse_transposed(false), scale(0.0625));
     stack.push().unwrap();
     stack.load(scale(0.0));
-    assert_eq!(stack.inverse_transposed(), scale(0.0625));
+    assert_eq!(stack.inverse_transposed(false), scale(0.0625));
     stack.load(scale(4.0));
-    assert_eq!(stack.inverse_transposed(), scale(0.25));
+    assert_eq!(stack.inverse_transposed(false), scale(0.25));
     stack.pop().unwrap();
     stack.load(scale(0.0));
-    assert_eq!(stack.inverse_transposed(), scale(0.0625));
+    assert_eq!(stack.inverse_transposed(false), scale(0.0625));
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -117,11 +117,45 @@ proptest! {
                         slot.inverse = by.saturating_neg();
                     }
                     slot.changed = false;
-                    prop_assert_eq!(stack.inverse_transposed(), power(Some(slot.inverse)));
+                    prop_assert_eq!(stack.inverse_transposed(false), power(Some(slot.inverse)));
                 }
             }
             let top = model.len().saturating_sub(1);
             prop_assert_eq!((stack.depth(), stack.top()), (model.len(), power(model[top].by)));
         }
     }
+}
+
+proptest::proptest! {
+    #[test]
+    fn made_kinds_outlive_the_identity(power in 0i8..8) {
+        use crate::matrix::Made;
+        // 2 の冪なら、長さの二乗で割っても丸めが出ない。
+        let by = f32::from(1u16 << power);
+        let mut stack: Stack<2> = Stack::default();
+        stack.load(scale(2.0));
+        stack.forget();
+        stack.analyse();
+        proptest::prop_assert_eq!(stack.normal_matrix().map(|made| made.0[0][0]), Some(0.5));
+        // 単位行列にしても操作の種類は残る。
+        stack.reset();
+        stack.load(scale(by));
+        stack.note(Made::ROTATION);
+        stack.analyse();
+        proptest::prop_assert_eq!(stack.normal_matrix().map(|made| made.0[0][0]), Some(1.0 / by));
+    }
+}
+
+#[test]
+fn singular_matrices_leave_the_general_shape() {
+    use crate::matrix::Made;
+    let mut stack: Stack<2> = Stack::default();
+    stack.load(scale(0.0));
+    stack.forget();
+    stack.analyse();
+    // 逆の無い行列の後は、回転だけを掛けても掃き出し法になり、単位行列の上の転置にならない。
+    stack.reset();
+    stack.load(Matrix::rotation(30.0, 1.0, 2.0, 3.0));
+    stack.note(Made::ROTATION);
+    assert_eq!(stack.inverse_transposed(true), stack.top().normal_matrix().unwrap());
 }

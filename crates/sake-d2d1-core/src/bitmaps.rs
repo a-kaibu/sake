@@ -10,10 +10,16 @@ use sake_winapi::args::{ComObject, DataLength};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use crate::cases::E_INVALIDARG;
+use crate::cases::{D2d1Case, E_INVALIDARG};
 use crate::drawing::{given, put, put_dots, words};
 use crate::places::{First, Line, Pixels, Table};
+use mapping::Mapping;
 
+/// CPU で読むビットマップへの CopyFromMemory の実機の答え (guest/d2dmap.golden)。
+const UNWRITABLE: u32 = 0x8899_000A;
+
+pub mod copying;
+pub mod mapping;
 #[cfg(test)]
 mod tests;
 
@@ -43,8 +49,28 @@ pub trait Bitmaps {
     ///
     /// # Errors
     ///
-    /// ビットマップでなければ `NotObject`、DXGI の面のビットマップなら `SurfacePixels`。
+    /// ビットマップでなければ `NotObject`、画素を読んでいない DXGI の面のビットマップなら `SurfacePixels`。
     fn image(&mut self, at: u32) -> Result<&mut Image, Halt>;
+
+    /// 番地 `at` が、写すのに面の画素を読むビットマップか。
+    ///
+    /// # Errors
+    ///
+    /// 描けない面のビットマップは `SurfacePixels`。
+    fn surfaced(&self, at: u32) -> Result<bool, Halt>;
+
+    /// 読んだ面の画素を捨てる。
+    fn forget(&mut self);
+
+    /// 番地 `at` のビットマップの Map の状態。
+    ///
+    /// # Errors
+    ///
+    /// ビットマップでなければ `NotObject`。
+    fn mapping(&self, at: u32) -> Result<Mapping, Halt>;
+
+    /// CPU で読むビットマップ `at` の、画素を写した区画を覚える。`None` は Map していない。
+    fn set_mapped(&mut self, at: u32, block: Option<u32>);
 }
 
 /// ビットマップの方法の借りる状態。
@@ -135,7 +161,7 @@ pub fn fill_rows(guest: &mut Guest<'_>, image: &mut Image, area: Area, (from, pi
 ///
 /// # 契約
 /// - 拒む: どちらかがビットマップでない
-/// - 後: 元の範囲 (NULL なら全て) を位置 (NULL なら左上) へ写し、どちらかの画素の外は写さずに S_OK。自分自身か、形式の違うビットマップからは E_INVALIDARG @test(sake_d2d1_core::bitmaps::tests::bitmaps_are_copied) @test(sake::guests d2dbitmap::the_default_host_matches_windows) @test(sake::guests d2dpaint::the_default_host_matches_windows)
+/// - 後: 元の範囲 (NULL なら全て) を位置 (NULL なら左上) へ写し、どちらかの画素の外は写さずに S_OK。自分自身か、形式の違うビットマップからは E_INVALIDARG。Map 中の写し先は断る @test(sake_d2d1_core::bitmaps::tests::bitmaps_are_copied) @test(sake::guests d2dbitmap::the_default_host_matches_windows) @test(sake::guests d2dpaint::the_default_host_matches_windows)
 pub fn copy_from_bitmap(held: Held<'_>, (this, point, from, source): (ComObject, Va, ComObject, Va)) -> Result<Answer, Halt> {
     held.bitmaps.image(this.0)?;
     let image = held.bitmaps.image(from.0)?.clone();
@@ -157,6 +183,10 @@ pub fn copy_from_bitmap(held: Held<'_>, (this, point, from, source): (ComObject,
 pub fn copy(mut held: Held<'_>, (this, point): (ComObject, Va), image: &Image, source: Va) -> Result<Answer, Halt> {
     let point = (point.get() != 0).then(|| words::<2>(&mut held.guest, point)).transpose()?.absent(Absent::Omitted, [0, 0]);
     let area = area(&mut held.guest, source, image.pixels())?;
+    // Map 中の区画の画素がいつ変わるかは、実機でも決まらない (guest/d2dmap.c)。
+    if matches!(held.bitmaps.mapping(this.0)?, Mapping::Mapped(_)) {
+        return Err(Halt::Refused(D2d1Case::UnmeasuredOptions.into()));
+    }
     let target = held.bitmaps.image(this.0)?;
     if target.format() != image.format() {
         return Ok(Answer::new(E_INVALIDARG));
@@ -169,9 +199,12 @@ pub fn copy(mut held: Held<'_>, (this, point): (ComObject, Va), image: &Image, s
 ///
 /// # 契約
 /// - 拒む: ビットマップでないか、NULL の画素
-/// - 後: 番地からの画素を範囲 (NULL なら全て) の左上から写し、ビットマップの外は読まずに S_OK @test(sake_d2d1_core::bitmaps::tests::memory_rows_are_copied) @test(sake::guests d2dbitmap::the_default_host_matches_windows) @test(sake::guests d2dpaint::the_default_host_matches_windows)
+/// - 後: 番地からの画素を範囲 (NULL なら全て) の左上から写し、ビットマップの外は読まずに S_OK。CPU で読むビットマップには何も写さず 0x8899000A @test(sake_d2d1_core::bitmaps::tests::memory_rows_are_copied) @test(sake::guests d2dbitmap::the_default_host_matches_windows) @test(sake::guests d2dpaint::the_default_host_matches_windows)
 pub fn copy_from_memory(mut held: Held<'_>, (this, place, from, pitch): (ComObject, Va, Va, DataLength)) -> Result<Answer, Halt> {
     given(&[from])?;
+    if held.bitmaps.mapping(this.0)? != Mapping::Unmappable {
+        return Ok(Answer::new(UNWRITABLE));
+    }
     let image = held.bitmaps.image(this.0)?;
     let area = area(&mut held.guest, place, image.pixels())?;
     fill_rows(&mut held.guest, image, area, (from, pitch.0))?;

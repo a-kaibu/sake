@@ -1,58 +1,10 @@
 //! libSystem が出す名前の表: システムコールをそのまま呼ぶ関数と、ホストを呼ぶ関数。
 
-use crate::stdio::Function;
+use crate::stdio::{Function, Spawning, Unwind};
 
-/// システムコールをそのまま呼ぶ関数の、C から見た名前と番号。
-///
-/// (`_exit` は C の `exit`、`__exit` は C の `_exit`。C の `exit` は `atexit` の関数を後に足した順に呼び、stdio の溜めた分を
-/// 書いてから終わる)
-pub const WRAPPERS: [(&[u8], u16); 45] = [
-    (b"_exit", 1),
-    (b"__exit", 1),
-    (b"_read", 3),
-    (b"_write", 4),
-    (b"_open", 5),
-    (b"_close", 6),
-    (b"_unlink", 10),
-    (b"_getpid", 20),
-    (b"_getuid", 24),
-    (b"_sysctl", 202),
-    (b"_geteuid", 25),
-    (b"_getppid", 39),
-    (b"_dup", 41),
-    (b"_getegid", 43),
-    (b"_getgid", 47),
-    (b"_dup2", 90),
-    (b"_mkdir", 136),
-    (b"_rmdir", 137),
-    (b"_symlink", 57),
-    (b"_ioctl", 54),
-    (b"_setuid", 23),
-    (b"_setgid", 181),
-    (b"_setgroups", 80),
-    (b"_setpgid", 82),
-    (b"_lstat$INODE64", 340),
-    (b"_stat$INODE64", 338),
-    (b"_fstat$INODE64", 339),
-    (b"_munmap", 73),
-    (b"_mprotect", 74),
-    (b"_fcntl", 92),
-    (b"_chdir", 12),
-    (b"_chmod", 15),
-    (b"_link", 9),
-    (b"_rename", 128),
-    (b"_access", 33),
-    (b"_fsync", 95),
-    (b"_readlink", 58),
-    (b"_close$NOCANCEL", 399),
-    (b"_pread", 153),
-    (b"_pwrite", 154),
-    (b"_kill", 37),
-    (b"_sigaction", 46),
-    (b"_sigprocmask", 48),
-    (b"_sigpending", 52),
-    (b"_sigaltstack", 53),
-];
+mod wrappers;
+
+pub use wrappers::WRAPPERS;
 
 /// `lseek` は 64 ビットの位置を返す。
 pub(super) const LSEEK: (&[u8], u16) = (b"_lseek", 199);
@@ -86,14 +38,39 @@ pub(super) const ERROR: &[u8] = b"___error";
 /// 自分を SIGABRT で終わらせる二つの名前。`__stack_chk_fail` は、番人の値が変わっていた関数が呼ぶ。
 pub(super) const ABORTS: [&[u8]; 2] = [b"_abort", b"___stack_chk_fail"];
 
+/// 呼び出しの途中でゲストの関数を呼ぶ `_Unwind_*` の名前と、始めのホストの呼び出し。
+pub(super) const UNWINDING: [(&[u8], Function); 4] = [
+    (b"__Unwind_RaiseException", Function::Unwind(Unwind::Raise)),
+    (b"__Unwind_Resume", Function::Unwind(Unwind::Resume)),
+    (b"__Unwind_Backtrace", Function::Unwind(Unwind::Backtrace)),
+    (b"__Unwind_DeleteException", Function::Unwind(Unwind::Delete)),
+];
+
 /// `qsort` の名前。
 pub(super) const SORT: &[u8] = b"_qsort";
 
 /// 古い形の表の実行ファイルが取り込む、遅い束縛をする関数の名前。
 pub(super) const BINDER: &[u8] = b"dyld_stub_binder";
 
+/// プロセスを作るホストの関数。
+pub(super) const SPAWNING: [(&[u8], Function); 13] = [
+    (b"_posix_spawn_file_actions_init", Function::Spawning(Spawning::ActionsInit)),
+    (b"_posix_spawn_file_actions_destroy", Function::Spawning(Spawning::ActionsDestroy)),
+    (b"_posix_spawn_file_actions_adddup2", Function::Spawning(Spawning::ActionsDuplicate)),
+    (b"_posix_spawnattr_init", Function::Spawning(Spawning::AttributesInit)),
+    (b"_posix_spawnattr_destroy", Function::Spawning(Spawning::AttributesDestroy)),
+    (b"_posix_spawnattr_setflags", Function::Spawning(Spawning::SetFlags)),
+    (b"_posix_spawnattr_setpgroup", Function::Spawning(Spawning::SetGroup)),
+    (b"_posix_spawnattr_setsigdefault", Function::Spawning(Spawning::SetDefaults)),
+    (b"_posix_spawn", Function::Spawning(Spawning::Spawn)),
+    (b"_posix_spawnp", Function::Spawning(Spawning::SpawnPath)),
+    (b"_waitpid", Function::Spawning(Spawning::Wait)),
+    (b"_fork", Function::Spawning(Spawning::Fork)),
+    (b"_execvp", Function::Spawning(Spawning::Execute)),
+];
+
 /// ホストを呼ぶ関数の名前と、呼び出し。
-pub(super) const HOSTED: [(&[u8], Function); 125] = [
+pub(super) const HOSTED: [(&[u8], Function); 137] = [
     (b"_dispatch_semaphore_create", Function::SemaphoreCreate),
     (b"_dispatch_semaphore_signal", Function::SemaphoreSignal),
     (b"_dispatch_semaphore_wait", Function::SemaphoreWait),
@@ -127,7 +104,19 @@ pub(super) const HOSTED: [(&[u8], Function); 125] = [
     (b"__dyld_get_image_name", Function::ImageName),
     (b"__dyld_get_image_vmaddr_slide", Function::ImageSlide),
     (b"_dlsym", Function::Dlsym),
+    (b"__Unwind_GetGR", Function::Unwind(Unwind::GetGr)),
+    (b"__Unwind_SetGR", Function::Unwind(Unwind::SetGr)),
+    (b"__Unwind_GetIP", Function::Unwind(Unwind::GetIp)),
+    (b"__Unwind_GetIPInfo", Function::Unwind(Unwind::GetIpInfo)),
+    (b"__Unwind_SetIP", Function::Unwind(Unwind::SetIp)),
+    (b"__Unwind_GetCFA", Function::Unwind(Unwind::GetCfa)),
+    (b"__Unwind_GetRegionStart", Function::Unwind(Unwind::GetRegionStart)),
+    (b"__Unwind_GetLanguageSpecificData", Function::Unwind(Unwind::GetLsda)),
+    (b"__Unwind_GetTextRelBase", Function::Unwind(Unwind::RelativeBase)),
+    (b"__Unwind_GetDataRelBase", Function::Unwind(Unwind::RelativeBase)),
     (b"_getpwuid_r", Function::GetpwuidR),
+    (b"_getpwnam_r", Function::GetpwnamR),
+    (b"_getgrnam_r", Function::GetgrnamR),
     (b"_signal", Function::Signal),
     (b"_pthread_sigmask", Function::ThreadMask),
     (b"_printf", Function::Printf),

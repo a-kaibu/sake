@@ -99,12 +99,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
                 self.flags(update);
                 Ok(Done::NOTHING)
             }
-            Op::Popcnt { width, dst, src } => {
-                let value = self.read(width, src)?;
-                let (count, update) = alu::population(width, value);
-                self.flags(update);
-                self.put(width, Place::Reg(RegRef::Low(dst)), count)
-            }
+            Op::Bits(op, width, dst, src) => self.bits(op, width, dst, src),
             Op::Bswap { width, reg } => {
                 let value = self.old.reg(reg).swap_bytes();
                 // 32 ビットの形では、逆にした下の 4 バイトが上に来る。
@@ -252,13 +247,14 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             Op::Stack(stack @ (Stack::Enter { .. } | Stack::PushSelector { .. } | Stack::PopSelector { .. })) => self.frame_stack(stack),
             Op::Selector(op) => self.selector(op),
             Op::System(op) => self.system(op),
+            Op::Far(op) => self.far(op),
             Op::Str { op, width, rep, seg, addr } => self.string(op, width, rep, seg, addr),
             Op::Nop => Ok(Done::NOTHING),
             Op::Sse(op) => self.sse(op),
             Op::X87 { op, mem } => self.x87(op, mem),
             Op::Mmx { op, mem, other } => self.mmx(op, mem, other),
             Op::Cpuid => {
-                let table = super::cpuid::leaf(low32(self.old.reg(Reg::Rax)));
+                let table = super::cpuid::leaf(low32(self.old.reg(Reg::Rax)), super::cpuid::Subleaf(low32(self.old.reg(Reg::Rcx))));
                 for (reg, value) in [Reg::Rax, Reg::Rbx, Reg::Rcx, Reg::Rdx].into_iter().zip(table) {
                     self.next.set_reg(reg, u64::from(value));
                 }

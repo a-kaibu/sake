@@ -6,6 +6,9 @@
 use super::api::owners;
 use sake_dwrite_core::unknown::{AddRef, QueryInterface, Release};
 use super::collection::system;
+use sake_dwrite_core::giving::Give;
+use sake_dwrite_core::giving::factory::FaceOfFiles;
+use super::family::givers;
 use sake_dwrite_core::factory::system::{CreateTextFormat, GetSystemFontCollection, GetSystemFontCollection3, GetSystemFontCollectionByModel};
 use super::face::colors;
 use sake_dwrite_core::color::{translate_color_glyph_run, translate_color_glyph_run_4};
@@ -40,7 +43,7 @@ pub static IDWRITEFACTORY7: Interface = Interface {
         Slot::Missing("IDWriteFactory::UnregisterFontCollectionLoader"),
         Slot::Missing("IDWriteFactory::CreateFontFileReference"),
         Slot::Missing("IDWriteFactory::CreateCustomFontFileReference"),
-        Slot::Missing("IDWriteFactory::CreateFontFace"),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateFontFace", step(givers) Give<FaceOfFiles>)),
         Slot::Api(api!(Dwrite, "IDWriteFactory::CreateRenderingParams", step(makers) CreateRenderingParams)),
         Slot::Api(api!(Dwrite, "IDWriteFactory::CreateMonitorRenderingParams", step(makers) CreateMonitorRenderingParams)),
         Slot::Api(api!(Dwrite, "IDWriteFactory::CreateCustomRenderingParams", step(makers) CreateCustom<First>)),

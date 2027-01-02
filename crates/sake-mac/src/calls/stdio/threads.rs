@@ -22,7 +22,7 @@ const READ_WRITE: u32 = 3;
 const PRIVATE_ANONYMOUS: u32 = 0x1002;
 
 /// 一つのスレッドだけの libSystem の状態。
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Local {
     /// そのスレッドの `pthread_t`。
     pub(super) id: Id,
@@ -32,6 +32,8 @@ pub struct Local {
     pub(super) variables: Variables,
     /// 途中の `qsort`。比較関数の中の `qsort` は後ろに積む。
     pub(super) sorts: Vec<sorting::Sorting>,
+    /// 途中の `_Unwind_*`。後始末の中の呼び出しは後ろに積む。
+    pub(super) unwinds: Vec<super::unwinding::Unwinding>,
     /// 途中の `nanosleep` が起きる時刻。
     pub(super) sleeping: Option<u64>,
 }

@@ -36,6 +36,14 @@ impl Painting for D2d1 {
         }
     }
 
+    fn surfaced(&mut self, this: u32, bitmap: u32) -> Result<bool, D2d1Case> {
+        super::surface::readable(self, this, bitmap)
+    }
+
+    fn forget(&mut self) {
+        self.snapshot.clear();
+    }
+
     fn brush_fault(&self, brush: u32) -> Result<Option<u32>, D2d1Case> {
         super::brush::bitmap::fault(self, brush)
     }
@@ -86,6 +94,10 @@ impl Painting for D2d1 {
             Some(Object::Owned(_, Thing::Effect(effect))) => Some(*effect),
             _ => None,
         }
+    }
+
+    fn undrawable(&self, bitmap: u32) -> bool {
+        matches!(self.objects.kind_ref(bitmap), Some(Object::Owned(_, Thing::Bitmap(held))) if held.options == Some(sake_d2d1_core::surface::READBACK))
     }
 
     fn pictured(&self, bitmap: u32) -> Result<(&Image, [Real; 2]), D2d1Case> {

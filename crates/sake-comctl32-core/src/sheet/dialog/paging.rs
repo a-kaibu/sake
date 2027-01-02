@@ -3,8 +3,9 @@
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
-use super::messages::{PSP_USETITLE, TCIF_TEXT, TCM_INSERTITEMA, TCM_INSERTITEMW};
-use super::{Export, Next, Procedure, Returns, Sheet, Sheets, Slot, allocate, call, copy_of, handles, opening, page_fields, refused, words};
+use super::messages::{PSP_USETITLE, TCIF_IMAGE, TCIF_TEXT, TCM_INSERTITEMA, TCM_INSERTITEMW};
+use super::tabicon;
+use super::{Export, Next, Procedure, Returns, Sheet, Sheets, Slot, call, copy_of, handles, opening, page_fields, refused, words};
 use crate::cases::Comctl32Case;
 use crate::sheet::template;
 
@@ -18,7 +19,7 @@ pub(super) fn found(state: &mut Sheets<'_>, block: u32, index: u32) -> Result<[u
 /// # 契約
 /// - 拒む: 読めないひな形
 /// - 後: 様式と大きさの位置 @test(sake::guests sheetres::the_default_host_matches_windows)
-fn head(state: &mut Sheets<'_>, address: u32) -> Result<template::Head, Halt> {
+pub(super) fn head(state: &mut Sheets<'_>, address: u32) -> Result<template::Head, Halt> {
     let unreadable = || refused(Comctl32Case::SheetPageShape);
     let start = state.guest.read_vec(Va::new(address), template::HEAD_PREFIX).map_err(|_| unreadable())?;
     template::head(&start).ok_or_else(unreadable)
@@ -88,12 +89,17 @@ pub(super) fn insert_tab(state: &mut Sheets<'_>, free: Returns, sheet: Sheet, hw
     let (copy, _) = page_at(state, &all, index)?;
     let [address, _] = found(state, sheet.templates, index)?;
     let (title, wide) = title_of(state, sheet.wide, copy, address)?;
-    allocate(free, item(title), opening::Stage::Itemized { sheet, hwnd, index, wide })
+    let [_, flags, _, _, icon, ..] = page_fields(&mut state.guest, copy)?;
+    let pending = tabicon::Pending { sheet, hwnd, index, wide, title };
+    tabicon::begin(free, pending, flags, icon)
 }
 
-/// 見出しが `title` の TCITEM のバイト。
-pub(super) fn item(title: u32) -> Vec<u8> {
-    super::bytes_of(&[TCIF_TEXT, 0, 0, title, 0, 0, 0])
+/// 見出しが `title` で像が `image` の TCITEM のバイト。
+pub(super) fn item(title: u32, image: Option<u32>) -> Vec<u8> {
+    match image {
+        Some(image) => super::bytes_of(&[TCIF_TEXT | TCIF_IMAGE, 0, 0, title, 0, image, 0]),
+        None => super::bytes_of(&[TCIF_TEXT, 0, 0, title, 0, 0, 0]),
+    }
 }
 
 /// TCITEM `item` をタブに足す。

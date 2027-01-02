@@ -73,8 +73,8 @@ fn selected(gdi: &Gdi, dc: Hdc) -> Selected<'_> {
         return Selected::NoDc;
     }
     match fonted::selected(gdi, dc.0).map(|font| (font, font.bound)) {
-        Some((font, Bound::System(face))) => match gdi.files().get(face.file).and_then(|file| file.machine.as_deref()) {
-            Some(file) => Selected::Face { file, face: face.face, bold: system::bold(font.weight()), italic: font.is_italic() },
+        Some((font, Bound::System(face))) => match gdi.files().get(face.file).and_then(|file| file.machine.as_deref().zip(file.faces.get(face.face))) {
+            Some((file, found)) => Selected::Face { file, face: face.face, bold: system::styles::emboldens(found.weight, font.weight()), italic: font.is_italic() },
             None => Selected::Registered,
         },
         Some((_, Bound::Memory(_))) => Selected::Registered,

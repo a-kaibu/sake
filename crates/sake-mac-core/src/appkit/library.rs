@@ -28,9 +28,11 @@ mod methods;
 mod notifications;
 mod page;
 mod ranges;
+mod screen;
 mod sending;
 mod styles;
 mod tabs;
+mod text;
 mod timers;
 
 pub use class::Class;
@@ -38,6 +40,7 @@ pub use combo::ComboMethod;
 pub use decor::{DecorMethod, Named};
 pub use events::{DateMethod, EventMethod};
 pub use panels::PanelMethod;
+pub use screen::{COREGRAPHICS, ScreenMethod};
 pub use files::FileMethod;
 pub use imports::{Bundle, Constant, Exit, Imports, Send};
 pub use nib::NibMethod;
@@ -47,8 +50,9 @@ pub use notifications::{CenterMethod, NoteMethod};
 use assembly::{Assembly, Main};
 pub use method::Method;
 pub use tabs::TabMethod;
+pub use text::TextMethod;
 pub use sending::Sending;
-pub use methods::{AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Setting, TimerMethod, View, Window};
+pub use methods::{AlertMethod, Application, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Setting, TimerMethod, View, Window};
 
 use crate::appkit::Notice;
 use crate::libsystem::PAGE;
@@ -152,13 +156,15 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"subviews", assembly.ask(Method::View(View::Subviews))),
         (b"isFlipped", assembly.ask(Method::View(View::Is(Flag::Flipped)))),
         (b"setAutoresizingMask:", assembly.ask(Method::View(View::Set(Setting::Resizing)))),
+        (b"setBounds:", assembly.ask(Method::View(View::SetBounds))),
     ]);
     let alert = alert::table(&mut assembly);
     let filing = files::tables(&mut assembly);
     let [titled, scroll] = containers::tables(&mut assembly);
     let [mut tabbed, heading] = tabs::tables(&mut assembly);
-    let mut array = methods([(b"count", assembly.ask(Method::Array(Array::Count))), (b"objectAtIndex:", assembly.ask(Method::Array(Array::ObjectAt))), (b"objectAtIndexedSubscript:", assembly.ask(Method::Array(Array::ObjectAt)))]);
+    let [display, display_class] = screen::tables(&mut assembly);
     let [control, field] = fields::tables(&mut assembly);
+    let [text, text_view] = text::tables(&mut assembly);
     let combo = combo::table(&mut assembly);
     let [button, switch, label, pushed] = buttons::tables(&mut assembly);
 
@@ -172,7 +178,6 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let menus = menus::tables(&mut assembly);
     let application: Methods = application.into_iter().chain(stopping).chain(menus.application.iter().cloned()).chain(events.application.iter().cloned()).collect();
     view.extend(looks.view.iter().cloned());
-    array.extend(filing.array.iter().cloned());
     tabbed.extend(looks.tabbed.iter().cloned());
     color.extend(looks.color.iter().cloned());
     color_class.extend(looks.color_class.iter().cloned());
@@ -203,7 +208,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             Class::Application => (&application, &[]),
             Class::Window => (&window, &[]),
             Class::View => (&view, &[]),
-            Class::Array => (&array, &[&filing.array_class]),
+            Class::Screen => (&display, &[&display_class]),
             Class::SavePanel => (&filing.save, &[&filing.save_class]),
             Class::OpenPanel => (&filing.open, &[&filing.open_class]),
             Class::Url => (&filing.url, &[&filing.url_class]),
@@ -214,6 +219,8 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             Class::TabViewItem => (&heading, &[]),
             Class::Control => (&control, &[]),
             Class::TextField => (&field, &[&label]),
+            Class::Text => (&text, &[]),
+            Class::TextView => (&text_view, &[]),
             Class::ComboBox => (&combo, &[]),
             Class::Button => (&button, &[&pushed]),
             Class::Font => (&font, &[&font_class]),
@@ -252,6 +259,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let filled = page::fill(&mut data, Placed { base: place(0), strings: imports.constant.0 }, |class| at(class)[0]);
     symbols.extend(filled.symbols);
     symbols.push((b"_NSRectFill", assembly.drawing()));
+    symbols.extend(screen::functions(&mut assembly));
     symbols.push((b"_NSApplicationMain", assembly.main(Main { application: at(Class::Application)[0], shared, first: Method::Nib(NibMethod::Main), then: Sending::Nib, run, exit: imports.exit.0 })));
     symbols.push((b"_NSSearchPathForDirectoriesInDomains", filing.search));
     let extensions = vec![nib::extension(&mut assembly, imports.bundle)];

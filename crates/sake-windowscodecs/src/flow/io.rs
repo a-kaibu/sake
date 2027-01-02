@@ -1,5 +1,6 @@
 //! 流れの移動と読み書き。
 
+use crate::disk::Put;
 use super::*;
 
 /// 決まっている位置。
@@ -54,16 +55,27 @@ pub(crate) fn go(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: T
             (Flow::Region { under, start, size, at: Spot::At(at) }, at)
         }
         Flow::File(at) => {
-            let size = extent(ctx, api, tap)?.0;
-            let Some(at) = (Part { at: here(at, origin, api)?, size, present: size }).reached(origin, by) else {
-                ctx.set_last_error(WinError::code::<131>())?;
-                return Err(Refusal::NegativeSeek.into());
-            };
+            let from = here(at, origin, api)?;
+            let at = in_file(ctx, api, tap, from, (origin, by))?;
             (Flow::File(Spot::At(at)), at)
+        }
+        Flow::Out(at) => {
+            let at = in_file(ctx, api, tap, at, (origin, by))?;
+            (Flow::Out(at), at)
         }
     };
     set_flow(ctx.dll_mut(), number, flow)?;
     Ok(to)
+}
+
+/// ファイルの流れの位置 `at` から動いた先。負になれば、最後のエラーを ERROR_NEGATIVE_SEEK にして断る。
+fn in_file(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap, at: u64, (origin, by): (Origin, i64)) -> Result<u64, Halt> {
+    let size = extent(ctx, api, tap)?.0;
+    let Some(at) = (Part { at, size, present: size }).reached(origin, by) else {
+        ctx.set_last_error(WinError::code::<131>())?;
+        return Err(Refusal::NegativeSeek.into());
+    };
+    Ok(at)
 }
 
 /// 流れの一部を読み書きする間だけ、元の流れの位置を `to` へ動かす。
@@ -138,23 +150,89 @@ pub(crate) fn pull(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap:
             ctx.set_last_error(WinError::SUCCESS)?;
             Ok(read)
         }
+        Flow::Out(_) => {
+            ctx.set_last_error(WinError::ACCESS_DENIED)?;
+            Err(Refusal::AccessDenied.into())
+        }
+    }
+}
+
+/// 書く中身の在りか。
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Source<'a> {
+    /// ゲストのメモリの番地からの `count` バイト。
+    Guest {
+        /// 番地。
+        from: Va,
+        /// バイト数。
+        count: u32,
+    },
+    /// DLL の作ったバイト。
+    Made(&'a [u8]),
+}
+
+impl Source<'_> {
+    /// バイト数。
+    fn len(self) -> Result<u32, Halt> {
+        match self {
+            Source::Guest { count, .. } => Ok(count),
+            Source::Made(bytes) => Ok(len32(bytes.len()).ok_or(Refusal::ValueOverflow)?),
+        }
+    }
+
+    /// 先頭から `count` バイト。
+    fn first(self, ctx: &mut Ctx<'_, '_, Windowscodecs>, count: u32) -> Result<Vec<u8>, Halt> {
+        match self {
+            Source::Guest { from, .. } => read_many(ctx, from, host_len(count)),
+            Source::Made(bytes) => Ok(bytes.get(..host_len(count)).ok_or(state("流れへ書く長さ"))?.to_vec()),
+        }
+    }
+
+    /// 先頭から `count` バイトだけの在りか。
+    fn cut(self, count: u32) -> Result<Self, Halt> {
+        Ok(match self {
+            Source::Guest { from, .. } => Source::Guest { from, count },
+            Source::Made(bytes) => Source::Made(bytes.get(..host_len(count)).ok_or(state("流れへ書く長さ"))?),
+        })
     }
 }
 
 /// 流れ `tap` の位置へ、番地 `from` の `count` バイトを書き、位置を進める (ISequentialStream::Write)。
 ///
 /// # 契約
+/// - 拒む: [`put_from`] の拒むもの
+/// - 後: 書いた数と、ファイルへ書くならその中身 @test(sake::guests wicstream::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 元の流れの位置を動かした後で止まる
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, Tap, Va, u32) -> Result<(u32, Option<Put>), Halt>)]
+pub(crate) fn push(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap, from: Va, count: u32) -> Result<(u32, Option<Put>), Halt> {
+    put_from(ctx, api, tap, Source::Guest { from, count })
+}
+
+/// 流れ `tap` の位置へ `bytes` の全てを書く。
+///
+/// # 契約
+/// - 拒む: [`put_from`] の拒むもの。一部の流れに全ては入らなければ `ForeignStream` で止まる (Windows の答えを測っていない)
+/// - 後: 位置は書いた分だけ進む。ファイルへ書くならその中身を返す @test(sake::guests wicencbmp::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 元の流れの位置を動かした後で止まる
+pub(crate) fn write_all(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap, bytes: &[u8]) -> Result<Option<Put>, Halt> {
+    let (done, put) = put_from(ctx, api, tap, Source::Made(bytes))?;
+    if len32(bytes.len()) == Some(done) { Ok(put) } else { Err(unsupported(api, WindowscodecsCase::CutStream).into()) }
+}
+
+/// 流れ `tap` の位置へ `source` を書き、位置を進める。
+///
+/// # 契約
 /// - 拒む: 初期化の前は `NotInitialized`、メモリの終わりを越えれば何も書かずに `MediumFull`、読むために開いたファイルは最後のエラーを 5 にして `AccessDenied`。番地を読めなければ access violation の答え
 /// - 後: 書いた数。一部の流れは頼まれた大きさまでで、元の流れが足りなければ伸ばす @test(sake::guests wicstream::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 元の流れの位置を動かした後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, Tap, Va, u32) -> Result<u32, Halt>)]
-pub(crate) fn push(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap, from: Va, count: u32) -> Result<u32, Halt> {
+fn put_from(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap, source: Source<'_>) -> Result<(u32, Option<Put>), Halt> {
+    let count = source.len()?;
     let number = match tap {
         Tap::Inner(number) => number,
         Tap::Outer(addr) => {
-            let bytes = read_many(ctx, from, host_len(count))?;
+            let bytes = source.first(ctx, count)?;
             needs::write_outer(ctx, api, addr, &bytes)?;
-            return Ok(count);
+            return Ok((count, None));
         }
         Tap::Guest(_) => return Err(unsupported(api, WindowscodecsCase::ForeignStream).into()),
     };
@@ -162,34 +240,40 @@ pub(crate) fn push(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap:
         Flow::New => Err(Refusal::NotInitialized.into()),
         Flow::Over(under) => {
             let under = self::tap(ctx, api, under)?;
-            push(ctx, api, under, from, count)
+            put_from(ctx, api, under, source)
         }
         Flow::Memory { start, size, at } => {
             let cursor = Cursor { at: placed(at, api)?, size };
             if count > cursor.left() {
                 return Err(Refusal::MediumFull.into());
             }
-            let bytes = read_many(ctx, from, host_len(count))?;
+            let bytes = source.first(ctx, count)?;
             write(ctx, Va::new(cursor.address(start)), &bytes)?;
             set_flow(ctx.dll_mut(), number, Flow::Memory { start, size, at: Spot::At(cursor.advanced(count)) })?;
-            Ok(count)
+            Ok((count, None))
         }
         Flow::Region { under, start, size, at } => {
             let at = placed(at, api)?;
             let len = within(count, Part { at, size, present: size }.left());
             if len == 0 {
-                return Ok(0);
+                return Ok((0, None));
             }
-            let source = self::tap(ctx, api, under)?;
-            let before = borrowed(ctx, api, source, Stretch { start, size }.position(at))?;
-            let done = push(ctx, api, source, from, len)?;
-            placed_at(ctx, api, source, before)?;
+            let outer = self::tap(ctx, api, under)?;
+            let before = borrowed(ctx, api, outer, Stretch { start, size }.position(at))?;
+            let (done, put) = put_from(ctx, api, outer, source.cut(len)?)?;
+            placed_at(ctx, api, outer, before)?;
             set_flow(ctx.dll_mut(), number, Flow::Region { under, start, size, at: Spot::At(advanced(at, done)) })?;
-            Ok(done)
+            Ok((done, put))
         }
         Flow::File(_) => {
             ctx.set_last_error(WinError::ACCESS_DENIED)?;
             Err(Refusal::AccessDenied.into())
+        }
+        Flow::Out(at) => {
+            let file = output(ctx.dll(), number)?;
+            let bytes = source.first(ctx, count)?;
+            set_flow(ctx.dll_mut(), number, Flow::Out(advanced(at, count)))?;
+            Ok((count, (count != 0).then_some(Put { file, at, bytes })))
         }
     }
 }

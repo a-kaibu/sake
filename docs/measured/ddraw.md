@@ -568,3 +568,29 @@
 - 源の段が行き先より少ないか、上の面の大きさが違えば DDERR_INVALIDPARAMS。源の段が多ければ、段の数の差だけ源の上の段を飛ばし、残りの段をそれぞれ行き先の段の左上へ写す (源の段が行き先の段より小さくても写す)。
 - 下の段の矩形が面に収まらない指定では、Windows は行き先の面を Lock できなくする (sake は扱わない使い方で止める)。
 - DXT1 から DXT3 への Load は DD_OK で圧縮し直される (sake は扱わない使い方で止める)。
+
+## Direct3D 7 — HAL の明るさとアルファだけのテクスチャ (guest/d3d7halfmt.golden、CI の Windows Server 2025)
+
+- L8 と A8L8 は色が三つとも明るさ。A8 は色が 0 (黒)。点と線形の補間、頂点を掛ける混ぜ、アルファで混ぜた画素を測った。
+- ビデオメモリの X4R4G4B4・8 ビットの色表・A8P8 のテクスチャは CI の Windows Server 2025 では作れるが、guest/ddformat.golden の実機は E_NOTIMPL。sake は ddformat の記録に従うので、この三つは描かない。
+- IDirect3DDevice (5・6) でのこれらの形式は測っていないので止める。
+
+## Direct3D 7 — HAL のカラーキー (guest/d3d7halkey.golden、CI の Windows Server 2025)
+
+- `D3DRENDERSTATE_COLORKEYENABLE` (41) が真で、テクスチャにソースのキーがあれば、キーの画素は描かれず、深度も書かない。テクスチャにキーがあっても状態が偽なら全て描く。アルファの検査はキーに影響されない。
+- 比べるのは形式の色のビットとアルファのビット。X の桁は比べない。A1R5G5B5 は、最上位の桁が 0 のキーならアルファが 0 の画素だけがキーになる。
+- 線形の補間は、重みのあるテクセルが全てキーのときだけ描かない。他はキーの色も混ぜる。
+- 32 ビットの形式のキーを使う線形の補間は、重みの和を最も近い 8 ビットの値へ丸める (中ほどは偶数)。キーを使わない混ぜは切り捨てる。
+- 測った形式は R5G6B5・X1R5G5B5・A1R5G5B5・X8R8G8B8・A8R8G8B8。他の形式、キーのアルファの桁が 0 でない指定、Direct3D 5・6 の装置、ミップマップのテクスチャは止める。
+
+### CI の Windows と実機 (Windows 11、NVIDIA) の違い
+
+- CI の Windows は、テクスチャの無い描画を一度すると、その装置ではキーが効かなくなる。実機は効き続ける。sake は実機に合わせて効き続ける。
+- 実機の線形の補間は、重みのあるテクセルがどれか一つでもキーなら描かない。sake は CI の Windows に合わせる。
+- 実機は A8R8G8B8 でキー c0ff00ff を、アルファも含めて一致する画素で透けさせる。CI の Windows は透けさせない。sake は止める。
+- 実機の R5G6B5 から 8 ビットへの広げ方は、CI の Windows と 1 違う値がある。sake は CI の Windows に合わせる。
+
+## IDirectDrawSurface::Flip の旗と目標 (guest/ddflip.golden、CI の Windows Server 2025)
+
+- 受け付ける旗は WAIT・NOVSYNC・DONOTWAIT と、間隔の欄 (0x07000000)。ほかの桁は DDERR_INVALIDPARAMS で、面が Flip できるかを見る前に断る。DDFLIP_EVEN・ODD もオーバレイでない面では DDERR_INVALIDPARAMS (オーバレイの面は測っていないので止める)。
+- 目標の面を指定した Flip は、先頭と目標の画素だけを入れ換え、ほかの裏の面は変えない。目標が無ければ連鎖を一つ回す。

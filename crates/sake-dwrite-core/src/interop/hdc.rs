@@ -32,8 +32,8 @@ pub enum Selected<'a> {
         file: &'a str,
         /// ファイルの中の面の番号。
         face: usize,
-        /// GDI が太字を合成するか。測っていない太さなら `None`。
-        bold: Option<bool>,
+        /// GDI が太字を合成するか。
+        bold: bool,
         /// 斜体を頼んだか。
         italic: bool,
     },
@@ -54,7 +54,7 @@ fn listed(machine: &'static Collections, file: &str, face: usize) -> Option<(&'s
 /// DC の書体 `selected` の実体の書体。実体が無ければ Windows の返す HRESULT。
 ///
 /// # Errors
-/// 登録した書体、測っていない太さ、機械に無い太字か斜体のファイルを Windows が選ぶ頼み、集まりに無い面。
+/// 登録した書体、Windows の GDI が本物の太字か斜体の面を選ぶ頼み、集まりに無い面。
 ///
 /// # 契約
 /// - 後: 太字と斜体は、家族にその書体が無いときに模倣を足す @test(tests::a_simulation_is_added_only_without_a_real_face) @test(sake::guests dwhdc::the_default_host_matches_windows)
@@ -63,14 +63,14 @@ pub fn realized(machine: &'static Collections, selected: Selected<'_>) -> Result
         Selected::NoDc => return Ok(Err(E_FAIL)),
         Selected::Raster => return Ok(Err(DWRITE_E_FILEFORMAT)),
         Selected::Registered => return Err(DwriteCase::RegisteredFont),
-        Selected::Face { file, face, bold, italic } => (file, face, bold.ok_or(DwriteCase::GdiWeight)?, italic),
+        Selected::Face { file, face, bold, italic } => (file, face, bold, italic),
     };
     let (row, family) = listed(machine, file, face).ok_or(DwriteCase::StrangeFace)?;
     let real = |wanted: fn(&FontRow) -> bool| family.iter().any(|other| other.simulations == 0 && wanted(other));
     let bold = bold && row.shape.weight <= BOLDER;
     let italic = italic && row.shape.style == 0;
     if (bold && real(|other| other.shape.weight > BOLDER)) || (italic && real(|other| other.shape.style != 0)) {
-        return Err(DwriteCase::AbsentFontFile);
+        return Err(DwriteCase::RealFace);
     }
     let added = if bold { BOLD } else { 0 } | if italic { OBLIQUE } else { 0 };
     Ok(Ok(Look { row, added }))

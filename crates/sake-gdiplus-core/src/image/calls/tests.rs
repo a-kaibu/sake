@@ -1,7 +1,7 @@
 //! 絵を尋ねる関数の性質。画素の表の値がそのまま出力先に書かれ、写しは画素を分け合う。
 
 use proptest::prelude::*;
-use sake_gdiplus_rules::loaded::Resolution;
+use sake_gdiplus_rules::loaded::{RawFormat, Resolution};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdiplus_rules::pixel::palette::Palette;
 use sake_gdiplus_rules::graphics::{Graphics, Target};
@@ -16,6 +16,7 @@ use super::*;
 use crate::cases::GdiplusCase;
 use crate::image::create::{Create, CreateFromGraphics, Dispose, Discarded};
 use crate::image::leave::{Discard, leave, share};
+use crate::image::raw::{get_image_bounds, get_raw_format};
 use crate::image::sheets::Source;
 use crate::image::sheets::Loan;
 use crate::testing::{BASE, Mapped, PLACES};
@@ -59,12 +60,14 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     #[test]
-    fn an_image_tells_its_plane_and_palette(which in 0_usize..2, width in 1_u32..100, height in 1_u32..100, flags: u32, colors in prop::collection::vec(any::<u32>(), 0..5)) {
+    fn an_image_tells_its_plane_and_palette(which in 0_usize..2, width in 1_u32..100, height in 1_u32..100, flags: u32, colors in prop::collection::vec(any::<u32>(), 0..5), which_raw in 0_usize..5) {
         let code = CODES.get(which).copied().unwrap_or(0);
         let Some(format) = PixelFormat::of(code) else { return Err(TestCaseError::fail("並びが無い")) };
         let plane = Plane { format, width, height, stride: 400, scan0: 0x4000 };
         let palette = Palette { flags, colors: colors.clone() };
-        let held = Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, block: Some(0), flags: format.image_flags(), source: None, resolution: Resolution::SCREEN };
+        let all = [RawFormat::Memory, RawFormat::Bmp, RawFormat::Jpeg, RawFormat::Png, RawFormat::Gif];
+        let raw = all.get(which_raw).copied().unwrap_or_default();
+        let held = Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, block: Some(0), flags: format.image_flags(), source: None, raw, written: false, resolution: Resolution::SCREEN };
         let mut sheets = Sheets::default();
         sheets.held.insert(3, held);
         let mut world = World { graphics: BTreeMap::new(), running: true, pixels: BTreeSet::new(), made: 0, images: BTreeMap::from([(9, Image::of(3))]), sheets, memory: Mapped::new(&[7; PLACES]) };
@@ -78,6 +81,17 @@ proptest! {
             prop_assert_eq!(ask(world.state(), (image, Va::new(0))), Ok(status(Status::InvalidParameter)));
             prop_assert_eq!(ask(world.state(), (GpImage(8), out)), Err(Halt::Refused(GdiplusCase::UnknownObject.into())));
         }
+        let unit = Va::new(BASE.wrapping_add(16));
+        prop_assert_eq!(get_image_bounds(world.state(), (image, out, unit)), Ok(status(Status::Ok)));
+        let told = [0, 4, 8, 12, 16].map(|at| world.told(at));
+        prop_assert_eq!(told, [Some(0), Some(0), Some(whole(width).bits()), Some(whole(height).bits()), Some(2)]);
+        prop_assert_eq!(get_image_bounds(world.state(), (image, out, Va::new(0))), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(get_raw_format(world.state(), (image, out)), Ok(status(Status::Ok)));
+        let guid = [0, 4, 8, 12].map(|at| world.told(at).map_or([0; 4], u32::to_le_bytes));
+        let expected = raw.guid();
+        prop_assert_eq!(guid.as_flattened(), expected.as_slice());
+        prop_assert_eq!(get_raw_format(world.state(), (GpImage(0), out)), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(get_raw_format(world.state(), (image, Va::new(0))), Ok(status(Status::InvalidParameter)));
         let second = Va::new(BASE.wrapping_add(4));
         prop_assert_eq!(get_image_dimension(world.state(), (image, out, second)), Ok(status(Status::Ok)));
         prop_assert_eq!((world.told(0), world.told(4)), (Some(whole(width).bits()), Some(whole(height).bits())));

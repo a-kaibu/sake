@@ -53,7 +53,7 @@ proptest! {
     #[test]
     fn a_japanese_face_codes_ascii_as_itself(byte in b'!'..=b'~') {
         let files = msgothic();
-        let face = find(&files, b"MS Gothic", Asked { charset: 0, pitch_and_family: 0 }, CodePage::Japanese).unwrap();
+        let face = find(&files, b"MS Gothic", Asked { charset: 0, pitch_and_family: 0, weight: 0, italic: false }, CodePage::Japanese).unwrap();
         let font: Font = logical(-16);
         prop_assert_eq!(code_of(&files, face, &font, byte).ok(), Some(u32::from(byte)));
         prop_assert_eq!(system_advance(&files, face, &font, u32::from(byte)).ok(), Some(8));

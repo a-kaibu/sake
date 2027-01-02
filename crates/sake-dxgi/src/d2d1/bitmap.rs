@@ -26,12 +26,14 @@ pub(super) struct Bitmap {
     pub(super) dots: [Real; 2],
     /// 装置の文脈で作ったビットマップの D2D1_BITMAP_OPTIONS。他の作り方は測っていないので `None`。
     pub(super) options: Option<u32>,
+    /// Map 中の画素を写した、呼んだプログラムのメモリの区画。
+    pub(super) mapped: Option<u32>,
 }
 
 impl Bitmap {
     /// 画素 `image` を持ち、一インチの点の数が `dots` のビットマップ。
     pub(super) fn plain(image: Image, dots: [Real; 2]) -> Bitmap {
-        Bitmap { image, scale: per_dip(dots), dots, options: None }
+        Bitmap { image, scale: per_dip(dots), dots, options: None, mapped: None }
     }
 }
 
@@ -59,6 +61,9 @@ fn held_bitmap(dll: &D2d1, this: u32) -> Result<&Bitmap, D2d1Case> {
 /// - 拒む: [`held_bitmap`] の断る物と、CANNOT_DRAW のビットマップ (`UnmeasuredOptions`)
 /// - 後: その番地の物 @test(sake::guests d2dbitmap::the_default_host_matches_windows)
 pub(super) fn drawn_from(dll: &D2d1, this: u32) -> Result<&Bitmap, D2d1Case> {
+    if let Some((_, held)) = dll.snapshot.iter().find(|(at, _)| *at == this) {
+        return Ok(held);
+    }
     let held = held_bitmap(dll, this)?;
     if held.options.is_some_and(|options| options & CANNOT_DRAW != 0) {
         return Err(D2d1Case::UnmeasuredOptions);

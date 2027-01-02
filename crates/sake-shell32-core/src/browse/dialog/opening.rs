@@ -3,7 +3,7 @@
 use sake_save::Save;
 use sake_winapi::step::Step;
 
-use super::{Boxes, Export, Next, Node, Open, Request, Target, Told, Turn, allocate, call, call_after, choosing, filling, info_at, open_at, open_mut, path, value, words};
+use super::{Boxes, Export, Next, Node, Open, Request, Told, Turn, allocate, call, call_after, choosing, filling, info_at, open_at, open_mut, path, value, words};
 use crate::browse::controls;
 use crate::browse::template::{STATUS_ID, TREE_ID};
 
@@ -68,7 +68,7 @@ pub enum Stage {
 /// 箱 `hwnd` の WM_INITDIALOG。`cookie` は呼び出しの欄のブロック。
 pub(super) fn start(state: &mut Boxes<'_>, hwnd: u32, cookie: u32) -> Turn {
     let [address, wide] = words::<2>(&mut state.guest, cookie)?;
-    let (info, _) = info_at(&mut state.guest, address)?;
+    let (info, _) = info_at(&mut state.guest, address, state.word)?;
     let parts = path::parts_in(&mut state.guest, info.root)?;
     let root = Node { parts, handle: 0, filled: false };
     let open = Open { info: address, wide: wide != 0, tree: 0, nodes: vec![root], selected: 0, quiet: true, changed: false };
@@ -130,12 +130,12 @@ pub(super) fn resumed(state: &mut Boxes<'_>, stage: Stage, reply: Told) -> Turn 
             let open = open_mut(state.open, hwnd)?;
             open.quiet = false;
             open.changed = false;
-            let (info, _) = info_at(&mut state.guest, open.info)?;
+            let (info, _) = info_at(&mut state.guest, open.info, state.word)?;
             if info.callback == 0 {
                 return focus(state, hwnd);
             }
-            let args = vec![hwnd, INITIALIZED, 0, info.param];
-            Ok(Step::Ask(Request::Call { free: Vec::new(), target: Target::Guest(info.callback), args }, Next::from(Stage::Initialized { hwnd })))
+            let args = [u64::from(hwnd), u64::from(INITIALIZED), 0, info.param];
+            Ok(Step::Ask(Request::Callback { target: info.callback, args }, Next::from(Stage::Initialized { hwnd })))
         }
         Stage::Initialized { hwnd } => {
             if open_at(state.open, hwnd)?.changed {
@@ -148,7 +148,7 @@ pub(super) fn resumed(state: &mut Boxes<'_>, stage: Stage, reply: Told) -> Turn 
 }
 
 fn created(state: &mut Boxes<'_>, hwnd: u32, class: u32) -> Turn {
-    let (_, box_) = info_at(&mut state.guest, open_at(state.open, hwnd)?.info)?;
+    let (_, box_) = info_at(&mut state.guest, open_at(state.open, hwnd)?.info, state.word)?;
     let area = controls(box_).tree;
     let args = vec![
         TREE_EX_STYLE, class, 0, TREE_STYLE, area.x.cast_unsigned(), area.y.cast_unsigned(),

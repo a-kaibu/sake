@@ -1,6 +1,8 @@
 // [`X64_SOURCES`] の続き: 音・COM の値・DirectX・画像の DLL のゲスト。
 const X64_MEDIA_SOURCES: &[&str] = &[
     include_str!("../../../../../guest/dsoundwidth.c"),
+    include_str!("../../../../../guest/x64gdipmat.c"),
+    include_str!("../../../../../guest/gdiplus.h"),
     include_str!("../../../../../guest/errinfo.c"),
     include_str!("../../../../../guest/errgive.c"),
     include_str!("../../../../../guest/errtouch.c"),
@@ -13,6 +15,10 @@ const X64_MEDIA_SOURCES: &[&str] = &[
     include_str!("../../../../../guest/x64d3dcomp.c"),
     include_str!("../../../../../guest/x64d3dfiles.c"),
     include_str!("../../../../../guest/x64olepic.c"),
+    include_str!("../../../../../guest/x64shellitem.c"),
+    include_str!("../../../../../guest/x64winprops.c"),
+    include_str!("../../../../../guest/dinput7.c"),
+    include_str!("../../../../../guest/dinputmethods.c"),
     include_str!("../../../../../guest/x64d3dreflect.c"),
     include_str!("../../../../../guest/dinput8.c"),
     include_str!("../../../../../guest/x64d3dblob.c"),

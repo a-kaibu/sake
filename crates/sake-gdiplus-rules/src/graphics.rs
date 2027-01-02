@@ -1,9 +1,11 @@
 //! 描く先 (GpGraphics) の状態と、設定の替え方、保存と入れ物 (guest/gdipgfx.golden、guest/gdipstate.golden)。
 
 mod place;
+pub use place::Space;
 #[cfg(test)]
 mod tests;
 
+use crate::loaded::Resolution;
 use sake_save::Save;
 use sake_vector::real::Real;
 
@@ -59,8 +61,8 @@ pub struct Graphics {
     pub mode: u32,
     /// 作ったときの DC の切り抜き。後で DC に選ぶ切り抜きは、描くのにも見える範囲にも効かない。
     pub device: Area,
-    /// 作ったときの絵の解像度が画面と違うか (guest/gdipres.golden: 描く先の dpi は作ったときの絵の解像度)。
-    pub skewed: bool,
+    /// 描く先の dpi。作ったときの絵の解像度で、画面の DC と窓は 96 (guest/gdipraw.golden)。
+    pub dpi: Resolution,
 }
 
 /// 保存と入れ物が覚えて戻す設定。描く関数もこれを読む。
@@ -109,7 +111,7 @@ impl Graphics {
     /// - 後: 単位は Display、倍率は 1、補間は Bilinear、縁は滑らかにせず、コントラストは 4、他は 0 @test(sake::guests gdipgfx::the_default_host_matches_windows)
     #[must_use]
     pub fn on(target: Target) -> Graphics {
-        Graphics { target, page: Page::FIRST, quality: 0, interpolation: 3, smoothing: 3, hint: 0, contrast: 4, offset: 0, origin: [0, 0], states: Stack::new(), world: Matrix::IDENTITY, clip: Area::everything(), outer: Area::everything(), base: Matrix::IDENTITY, mode: 0, device: Area::everything(), skewed: false }
+        Graphics { target, page: Page::FIRST, quality: 0, interpolation: 3, smoothing: 3, hint: 0, contrast: 4, offset: 0, origin: [0, 0], states: Stack::new(), world: Matrix::IDENTITY, clip: Area::everything(), outer: Area::everything(), base: Matrix::IDENTITY, mode: 0, device: Area::everything(), dpi: Resolution::SCREEN }
     }
 
     /// 単位の番号 `unit` の長さの画素の数が分かるか。解像度が画面と違う絵の描く先では、一インチの数を持つ単位は扱わない。
@@ -118,7 +120,7 @@ impl Graphics {
     /// - 後: 画面と同じ解像度か、一インチの数を持たない単位なら真 @proptest(sake_gdiplus_rules::graphics::tests::only_a_physical_unit_needs_the_screen)
     #[must_use]
     pub fn converts(&self, unit: u32) -> bool {
-        !self.skewed || Unit::of(unit).and_then(Unit::per_inch).is_none()
+        self.dpi.is_screen() || Unit::of(unit).and_then(Unit::per_inch).is_none()
     }
 
     /// 今の設定。

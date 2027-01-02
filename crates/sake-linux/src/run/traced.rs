@@ -10,19 +10,16 @@ use crate::input::Input;
 use crate::machine::{Debuggee, Interrupted, Machine};
 use crate::signals::{Cause, Due, Fate, Queue, Signals};
 use sake_linux_core::userns::Ids;
-use crate::errno::Errno;
 use crate::thread::Thread;
 use super::options::{Options, Memories, Step};
 use super::table::Task;
-use super::{Processes, failure};
+use super::Processes;
 
 mod follow;
 mod parting;
 mod requests;
 mod tracing;
 
-/// `si_code`: 一命令ごとの停止が、システムコールの後 (TRAP_BRKPT)。
-const AFTER_CALL: u32 = 1;
 /// `si_code`: 一命令ごとの停止が、ゲストの関数へ入った後 (SIGTRAP)。
 const AFTER_DELIVERY: u32 = 5;
 
@@ -34,7 +31,6 @@ impl<M: Machine> Processes<M> {
 
     /// `task` を `stop` で止める。
     pub(super) fn trace_stop(task: &mut Task<M::Cpu>, stop: Stop) -> Result<Step, End> {
-        Self::debuggee(&mut task.placed.cpu)?.step(None);
         let Some(tracee) = &mut task.own.trace else { return Err(state("追われていないスレッドが追う側を待つ")) };
         // (PTRACE_SEIZE で追う相手のグループの停止は、PTRACE_EVENT_STOP になる)
         let stop = match stop {
@@ -42,6 +38,7 @@ impl<M: Machine> Processes<M> {
             Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) | Stop::Happened(..) => stop,
         };
         tracee.halt(stop);
+        Self::debuggee(&mut task.placed.cpu)?.halting(stop);
         Ok(Step::Traced(stop))
     }
 
@@ -101,9 +98,10 @@ impl<M: Machine> Processes<M> {
         };
         let mode = tracee.mode();
         match tracee.phase() {
-            Phase::Entered => {
+            held @ (Phase::Entered | Phase::Filtered) => {
                 tracee.advance(if mode == Mode::Calls { Phase::Running } else { Phase::Outside });
                 task.own.stepped = mode == Mode::Step;
+                task.own.rechecking = held == Phase::Filtered;
                 return self.entered(memories, task, host, input, disk, options).map(Some);
             }
             Phase::Running => {
@@ -115,7 +113,8 @@ impl<M: Machine> Processes<M> {
             Phase::Outside => {}
         }
         if std::mem::take(&mut task.own.stepped) {
-            let cause = Cause::Trapped { code: AFTER_CALL, process: task.thread, user: task.own.user() };
+            let user = task.own.user();
+            let cause = Self::debuggee(&mut task.placed.cpu)?.stepped_call(task.thread, user);
             return Self::trace_stop(task, Stop::Signal(Signal::TRAP, Origin::Queued(cause))).map(Some);
         }
         Ok(None)
@@ -123,11 +122,12 @@ impl<M: Machine> Processes<M> {
 
     /// 入りで止まっていた呼び出しを行う。
     fn entered<H: Clock + Console + Control, I: Input, S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options) -> Result<Step, End> {
-        match Self::debuggee(&mut task.placed.cpu)?.call() {
-            Some(request) => self.call(memories, task, host, input, disk, (options, request, None)),
-            // (追う側が呼び出しを飛ばした。答えは追う側の置いたまま)
-            None => Self::resume(memories, task),
+        if let Some(request) = Self::debuggee(&mut task.placed.cpu)?.call() {
+            return self.call(memories, task, host, input, disk, (options, request, None));
         }
+        // (追う側が呼び出しを飛ばした。答えは追う側の置いたまま)
+        task.own.rechecking = false;
+        Self::resume(memories, task)
     }
 
     /// 追う側の再開が注ぎ込んだシグナルを扱う。
@@ -217,7 +217,7 @@ impl<M: Machine> Processes<M> {
                 debuggee.call_rest();
                 return;
             }
-            (Interrupted::Restart | Interrupted::Unhandled | Interrupted::Block, Some(_)) => M::answer(&mut task.placed.cpu, failure(Errno::Interrupted)),
+            (Interrupted::Restart | Interrupted::Unhandled | Interrupted::Block, Some(_)) => debuggee.call_failed(),
         }
         task.own.resumable = None;
     }
@@ -235,7 +235,8 @@ pub(super) fn release(own: &mut Thread, signals: &mut Signals, stop: Option<Stop
         own.onward = Some(Onward::Deliver(signal, Origin::Queued(Cause::Kernel)));
     }
     if let Some(tracee) = own.trace.take() {
-        own.entered = tracee.phase() == Phase::Entered;
+        own.entered = matches!(tracee.phase(), Phase::Entered | Phase::Filtered);
+        own.rechecking = tracee.phase() == Phase::Filtered;
     }
     signals.trace(false);
 }

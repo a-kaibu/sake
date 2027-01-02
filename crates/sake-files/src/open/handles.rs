@@ -35,9 +35,10 @@ impl<S: Store> Files<S> {
             Target::Socket(id) if self.table.mail().holds(id) => Ok(self.table.mail().ready(id)?),
             Target::Socket(id) if self.table.pairs().holds(id) => Ok(self.table.pairs().ready(id)?),
             Target::Route(id) => Ok(Ready { read: self.table.datagrams().front(id).is_some(), write: true, ended: false, unread: false, banded: true, shut: false, urgent: false }),
-            Target::Counter(id) => Ok(self.table.counter_state(id)?.ready()),
+            Target::Counter(id) => Ok(self.table.counter_state(id)?.ready(self.table.pending_signals)),
             Target::Notifier(id) => self.table.notifier_ready(id),
             Target::Process(id) => self.table.watched_ready(id),
+            Target::Listener(id) => self.table.listening_ready(id),
             Target::Inet(id) if self.table.internet_kind(id)? == SocketKind::Datagram => {
                 let (datagrams, shut) = (self.table.datagrams(), self.table.datagrams().shut(id));
                 Ok(Ready { read: datagrams.front(id).is_some() || shut.read, write: true, ended: shut.read && shut.write, unread: datagrams.failed(id), banded: true, shut: shut.read, urgent: false })
@@ -69,7 +70,7 @@ impl<S: Store> Files<S> {
             Target::PipeRead(id) | Target::PipeWrite(id) => self.table.pipe_state(id),
             Target::Outside(outside) => Ok(Shown::Outside(outside)),
             Target::Socket(id) | Target::Inet(id) | Target::Route(id) => self.table.socket_shown(id),
-            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Process(_) => Ok(Shown::Anonymous),
+            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Process(_) | Target::Listener(_) => Ok(Shown::Anonymous),
             Target::Ring(id) => self.table.ring_shown(id),
         }
     }
@@ -110,6 +111,20 @@ impl<S: Store> Files<S> {
             self.close(to)?;
         }
         self.table.share(fd, to, false)
+    }
+
+    /// `keep` の番号の他の、開いている記述子を全て閉じる。
+    ///
+    /// # 契約
+    /// - 後: 残るのは `keep` の番号だけ @test(keeping_only_closes_the_rest)
+    /// - 失敗: 変えうる self.store, self.table, self.tree — 置き場所の失敗か、内部の食い違いのときだけ
+    pub fn keep_only(&mut self, keep: impl Fn(i32) -> bool) -> Answer<()> {
+        for fd in self.table.numbers() {
+            if !keep(fd) {
+                self.close(fd)?;
+            }
+        }
+        Ok(())
     }
 
     /// `exec` で閉じるか。
@@ -250,7 +265,7 @@ impl<S: Store> Files<S> {
             Target::Socket(id) => Ok(self.table.socket_state(id)?.kind),
             Target::Inet(id) => self.table.internet_kind(id),
             Target::Route(_) => Ok(SocketKind::Datagram),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Terminal { .. } => Err(Refusal::NotSocket.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Listener(_) | Target::Terminal { .. } => Err(Refusal::NotSocket.into()),
         }
     }
 
@@ -265,3 +280,6 @@ impl<S: Store> Files<S> {
         self.table.pipe(self.tree.now())
     }
 }
+
+#[cfg(test)]
+mod tests;

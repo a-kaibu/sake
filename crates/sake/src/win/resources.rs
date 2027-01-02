@@ -15,6 +15,18 @@ impl ModuleResources {
     }
 }
 
+/// データとして読み込んだ (LOAD_LIBRARY_AS_DATAFILE) 一つのモジュールの資源 (在りかはファイルの中の位置)。
+#[derive(Debug, Save)]
+pub struct Datafile(ModuleResources);
+
+impl Datafile {
+    /// 資源が `resources` のデータファイル。
+    #[must_use]
+    pub const fn hold(resources: Option<crate::pe::Resources>) -> Self {
+        Self(ModuleResources(resources))
+    }
+}
+
 /// そのハンドルは実行ファイルとゲストの DLL のどちらの基底でもない (資源を問う操作が拒んだ)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NotModule;
@@ -30,15 +42,18 @@ impl crate::win::Core {
         self.image_resources.0.as_ref()
     }
 
-    /// モジュールのハンドル `hinst` (実行ファイルかゲストの DLL の基底) の資源のディレクトリ。
+    /// モジュールのハンドル `hinst` (実行ファイルかゲストの DLL の基底、データファイルのハンドル) の資源のディレクトリ。
     ///
     /// # 契約
-    /// - 拒む: 実行ファイルとゲストの DLL のどちらの基底でもなければ `NotModule`
+    /// - 拒む: 実行ファイルとゲストの DLL の基底でもデータファイルのハンドルでもなければ `NotModule`
     /// - 後: そのモジュールの資源のディレクトリ (無ければ `None`) @test(sake::guests image::the_default_host_matches_windows)
     pub fn resources_of(&self, hinst: u32) -> Result<Option<&crate::pe::Resources>, NotModule> {
         if hinst == self.image_base {
             return Ok(self.image_resources.0.as_ref());
         }
-        self.modules.iter().find(|loaded| loaded.base == hinst).map(|loaded| loaded.resources.0.as_ref()).ok_or(NotModule)
+        if let Some(base) = sake_kernel32_core::datafile::base(hinst) {
+            return self.datafiles.get(&base).map(|datafile| datafile.0.0.as_ref()).ok_or(NotModule);
+        }
+        self.modules.iter().find(|loaded| loaded.base == hinst).map(|loaded| loaded.image.resources.0.as_ref()).ok_or(NotModule)
     }
 }

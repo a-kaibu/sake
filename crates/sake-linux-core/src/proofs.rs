@@ -3,7 +3,7 @@
 mod signals;
 use crate::errno::Errno;
 use crate::ioctl::for_a_device;
-use crate::privileged::{Unshared, swap_flags, unmount_follows, unshared};
+use crate::privileged::{drops_undo, Unshared, swap_flags, unmount_follows, unshared};
 use crate::signal::Signal;
 use crate::signals::{Action, AltStack, Cause, Change, Fate, ProcessSignals, Queue, Signals, Standing};
 use crate::socket::{Asked, Kind, Name, Peer, accepting, binding, known_flags, made, message, peer};
@@ -68,15 +68,16 @@ fn accept_flags() {
     }
 }
 
-/// `send`・`recv` はどの旗の値でも、知っている 5 つの他があれば断り、無ければ旗のとおりに読むこと。
+/// `send`・`recv` はどの旗の値でも、知っている 6 つの他があれば断り、無ければ旗のとおりに読むこと。
 #[kani::proof]
 fn message_flags() {
     let flags: u32 = kani::any();
     match message(flags) {
-        None => assert!(flags & !0xC062 != 0),
+        None => assert!(flags & !0xC162 != 0),
         Some(read) => {
-            assert_eq!(flags & !0xC062, 0);
+            assert_eq!(flags & !0xC162, 0);
             assert_eq!([read.peek, read.whole, read.nonblocking, read.quiet], [flags & 2 != 0, flags & 0x20 != 0, flags & 0x40 != 0, flags & 0x4000 != 0]);
+            assert_eq!(read.wait_all, flags & 0x100 != 0);
         }
     }
 }
@@ -145,12 +146,19 @@ fn unsharing() {
     match unshared(flags) {
         Unshared::Done => assert_eq!(flags & !(0xF00 | 0x5_0000), 0),
         Unshared::New(new) => {
-            assert!(flags & !known == 0 && flags & 0x1C00_0000 != 0);
-            assert!(new.user == (flags & 0x1000_0000 != 0) && new.uts == (flags & 0x0400_0000 != 0) && new.ipc == (flags & 0x0800_0000 != 0) && new.alone == (flags & 0x6202_0080 == 0));
+            assert!(flags & !known == 0 && flags & 0x1C00_0080 != 0);
+            assert!(new.user == (flags & 0x1000_0000 != 0) && new.uts == (flags & 0x0400_0000 != 0) && new.ipc == (flags & 0x0800_0000 != 0) && new.time == (flags & 0x80 != 0) && new.alone == (flags & 0x6202_0000 == 0));
         }
-        Unshared::Refused(Errno::NotPermitted) => assert!(flags & !known == 0 && flags & 0x1C00_0000 == 0 && flags & 0x6E02_0080 != 0),
+        Unshared::Refused(Errno::NotPermitted) => assert!(flags & !known == 0 && flags & 0x1C00_0080 == 0 && flags & 0x6E02_0000 != 0),
         Unshared::Refused(error) => assert!(error == Errno::Invalid && flags & !known != 0),
     }
+}
+
+/// どの旗でも、取り消しの並びを手放すのは CLONE_SYSVSEM か CLONE_NEWIPC があるときだけであること。
+#[kani::proof]
+fn undo_dropping() {
+    let flags: u32 = kani::any();
+    assert_eq!(drops_undo(flags), flags & 0x0804_0000 != 0);
 }
 
 /// どの命令の番号でも、装置の命令かは 2 バイト目の組だけで決まり、端末の命令 (0x54) とソケットの命令 (0x89) は含まないこと。

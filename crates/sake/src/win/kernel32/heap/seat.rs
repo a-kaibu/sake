@@ -3,8 +3,10 @@
 use sake_kernel32_core::cases::Kernel32Case;
 use sake_kernel32_core::memory::heaps::Target;
 use sake_kernel32_core::memory::heaps::entry::{ArenaOp, HeapSeat};
+use sake_kernel32_core::memory::heaps::information::Informing;
 use sake_kernel32_core::memory::heaps::global::entry::{BlockOp, BlockSeat};
 use sake_kernel32_core::memory::moveable::Family;
+use sake_winapi::guest::Guest;
 use sake_winapi::step::{Answer, Halt};
 
 use crate::win::ctx::Ctx;
@@ -48,6 +50,18 @@ impl HeapSeat for Ctx<'_, '_, Kernel32> {
         }
         self.dll_mut().heap_locks.remove(&heap);
         Ok(())
+    }
+}
+
+/// 呼び出しの文脈を、ヒープの情報の関数の触る所にする。
+pub fn informing<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Informing {
+    ctx
+}
+
+impl Informing for Ctx<'_, '_, Kernel32> {
+    fn guest(&mut self) -> Guest<'_> {
+        let process = self.process();
+        Guest::new(self.env(), process)
     }
 }
 

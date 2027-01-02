@@ -24,4 +24,5 @@ pub mod table;
 pub(in crate::win) use self::table::{Mappings, release};
 
 pub mod backed;
+mod image;
 pub(in crate::win) use self::backed::{SectionReads, written};

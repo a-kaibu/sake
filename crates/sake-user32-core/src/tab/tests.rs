@@ -2,7 +2,7 @@ use proptest::prelude::*;
 
 use sake_raster::geom::Size;
 
-use super::{Draw, TabStyles, body, items, owner, paint};
+use super::{Draw, TabStyles, body, items, owner, paint, row_font};
 
 /// 平均の幅 6 の書体の寸法 (下限 48) の見出し。`height` は tmHeight。
 fn items_default(widths: &[i32], height: i32) -> Option<Vec<[i32; 4]>> {
@@ -33,7 +33,7 @@ proptest! {
         let bottom = found[0][3];
         let (width, tall) = (found.last().unwrap()[2].saturating_add(4), bottom.saturating_add(6));
         let at = |x: i32, y: i32| usize::try_from(y.saturating_mul(width).saturating_add(x)).unwrap();
-        let draws = paint(Size { width, height: tall }, &found, selected, focused).unwrap();
+        let draws = paint(Size { width, height: tall }, &found, None, selected, focused).unwrap();
         let mut painted = vec![false; at(0, tall)];
         for draw in &draws {
             if let Draw::Fill([l, t, r, b], _) = *draw {
@@ -60,11 +60,11 @@ proptest! {
                 }
             }
         }
-        let labels: Vec<usize> = draws.iter().filter_map(|draw| match draw { Draw::Label { index, .. } => Some(*index), Draw::Fill(..) | Draw::Dots(..) | Draw::Within(..) => None }).collect();
+        let labels: Vec<usize> = draws.iter().filter_map(|draw| match draw { Draw::Label { index, .. } => Some(*index), Draw::Fill(..) | Draw::Dots(..) | Draw::Within(..) | Draw::Image { .. } => None }).collect();
         prop_assert_eq!(labels.len(), found.len());
         prop_assert_eq!(labels.last(), Some(&selected));
         // 点線はフォーカスがあるときに一つだけ、選んだ見出しの内側。
-        let dotted: Vec<[i32; 4]> = draws.iter().filter_map(|draw| match draw { Draw::Dots(rect, _) => Some(*rect), Draw::Fill(..) | Draw::Label { .. } | Draw::Within(..) => None }).collect();
+        let dotted: Vec<[i32; 4]> = draws.iter().filter_map(|draw| match draw { Draw::Dots(rect, _) => Some(*rect), Draw::Fill(..) | Draw::Label { .. } | Draw::Within(..) | Draw::Image { .. } => None }).collect();
         let [left, top, right, bottom] = found[selected];
         let inside = [left.saturating_add(1), top.saturating_add(1), right.saturating_sub(1), bottom.saturating_sub(1)];
         prop_assert_eq!(dotted, if focused { vec![inside] } else { Vec::new() });
@@ -75,8 +75,8 @@ proptest! {
 fn a_tab_wider_than_the_control_is_refused() {
     let found = items_default(&[44, 14, 57], 13).unwrap();
     assert_eq!(found, [[2, 2, 58, 20], [58, 2, 106, 20], [106, 2, 175, 20]]);
-    assert!(paint(Size { width: 128, height: 40 }, &found, 0, false).is_none());
-    assert!(paint(Size { width: 192, height: 40 }, &found, 3, true).is_none());
+    assert!(paint(Size { width: 128, height: 40 }, &found, None, 0, false).is_none());
+    assert!(paint(Size { width: 192, height: 40 }, &found, None, 3, true).is_none());
 }
 
 proptest! {
@@ -180,5 +180,15 @@ proptest! {
         let after = super::selection_after_delete(super::Choice { count, selected }, index);
         let found = headings.get(sake_num::host_len(after)).copied();
         prop_assert_eq!(found, if selected == index { None } else { chosen });
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_row_is_as_tall_as_the_text_or_the_picture(tall in 1i32..100, icon in proptest::option::of(1i32..100)) {
+        let row = row_font(tall, icon).unwrap();
+        prop_assert!(row >= tall);
+        prop_assert!(icon.is_none_or(|height| row.checked_add(2).is_some_and(|sum| sum >= height)));
+        prop_assert!(row == tall || Some(row) == icon.and_then(|height| height.checked_sub(2)));
     }
 }

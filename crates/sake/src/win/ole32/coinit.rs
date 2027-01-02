@@ -2,24 +2,10 @@
 
 use kome::ThreadId;
 pub use sake_ole32_core::coinit::{Apartment, Com, Entered};
-use sake_ole32_core::coinit::calls::{Companions, Entering};
+use sake_ole32_core::coinit::calls::Entering;
 
 use crate::win::Windows;
-use crate::win::companions::{Deed, Deeds};
 use crate::win::ctx::{Ctx, DllState};
-
-impl Companions for Deeds {
-    fn entered(&mut self, apartment: Apartment) {
-        self.mark(match apartment {
-            Apartment::Single => Deed::SingleApartment,
-            Apartment::Multi => Deed::MultiApartment,
-        });
-    }
-
-    fn unmeasured(&mut self) {
-        self.mark(Deed::Unmeasured);
-    }
-}
 
 /// 呼んだスレッドの初期化の状態。ole32 と combase の表の行が同じ回数を見る。
 pub fn entering<'a, D: DllState>(ctx: &'a mut Ctx<'_, '_, D>) -> Entering<'a> {

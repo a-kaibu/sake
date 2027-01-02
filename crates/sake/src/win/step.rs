@@ -20,6 +20,7 @@ mod keep;
 mod memory;
 mod ported;
 pub(in crate::win) mod rework;
+pub mod truncating;
 mod stacked;
 mod wait;
 pub(in crate::win) mod whole;
@@ -76,6 +77,16 @@ pub enum Carried<R, N> {
     Now(R, Keep<N>),
     /// スレッドは呼んだ関数へ戻らずに、答えの通りに進む。続きは積んだ。
     Later(Reply),
+}
+
+impl<R, N> Carried<R, N> {
+    /// その場で済んだ結果を `wrap` で包む。
+    pub fn map<T>(self, wrap: impl FnOnce(R) -> T) -> Carried<T, N> {
+        match self {
+            Self::Now(reply, keep) => Carried::Now(wrap(reply), keep),
+            Self::Later(reply) => Carried::Later(reply),
+        }
+    }
 }
 
 /// まだ積んでいない、関数 `api` の続き。積むか、[`Carried::Now`] で返す。

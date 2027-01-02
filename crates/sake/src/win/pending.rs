@@ -42,8 +42,6 @@ pub enum LoaderResume {
 pub enum Pending {
     /// 純粋な crate に書いた関数の待ち。続きはスレッドの状態が持つ ([`super::step`])。
     Step,
-    /// 名前のパイプの空きを待つスレッド ([`kernel32::pipe::waits`])。
-    PipeName,
     /// パイプの相手の端を待つスレッド ([`kernel32::pipe`])。
     Pipe {
         /// 答えを書く所。
@@ -110,7 +108,6 @@ impl Pending {
         match self {
             Pending::Pipe { notice, .. } => notice?.event,
             Pending::Step
-            | Pending::PipeName
             | Pending::Overlapped { .. }
             | Pending::Loader { .. }
             | Pending::Heap { .. }
@@ -143,12 +140,8 @@ pub enum Whole {
     Stored,
     /// 純粋な形の関数が、ゲストの開いたファイルに頼んだこと ([`sake_winfiles::rework::Rework`])。ファイルはゲストのもの。
     Opened(Doing),
-    /// 実行中に読み込むゲストの DLL (LoadLibraryA など、kernel32 の loader)。待ちが解けた後で続きを決める。
-    Library,
     /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。
     Image,
-    /// 資源を書き換えるファイル (BeginUpdateResourceA・EndUpdateResourceA、kernel32 の resupdate)。
-    Update,
 }
 
 /// 決まった答え: 戻り値と最後のエラー。

@@ -1,7 +1,7 @@
 //! 使えるのを待つ要求 (`IORING_OP_POLL_ADD`)、その取り消しと付け直し、取り消し (`IORING_OP_ASYNC_CANCEL`)。
 
 use super::completion::Completion;
-use super::entry::Entry;
+use super::entry::{Entry, SKIP};
 use super::operation::{Operation, Unprepared};
 use crate::errno::Errno;
 
@@ -59,11 +59,12 @@ pub(super) const fn add(entry: &Entry) -> Result<Operation, Unprepared> {
     if entry.buffer_index != 0 || entry.file_index != 0 || entry.offset != 0 || entry.address != 0 || entry.length & !MULTI != 0 {
         return Err(Unprepared::Invalid);
     }
-    if entry.length & MULTI != 0 {
-        return Err(Unprepared::Unheld);
+    let repeating = entry.length & MULTI != 0;
+    if repeating && entry.flags & SKIP != 0 {
+        return Err(Unprepared::Invalid);
     }
     let [a, b, ..] = entry.operation_flags.to_le_bytes();
-    Ok(Operation::Poll { descriptor: entry.descriptor, events: u16::from_le_bytes([a, b]) })
+    Ok(Operation::Poll { descriptor: entry.descriptor, events: u16::from_le_bytes([a, b]), repeating })
 }
 
 /// 待つのを取り消すか付け直す欄を確かめる。
@@ -78,9 +79,7 @@ pub(super) const fn remove(entry: &Entry) -> Result<Operation, Unprepared> {
     if flags & UPDATE_EVENTS == 0 && entry.operation_flags != 0 {
         return Err(Unprepared::Invalid);
     }
-    if flags & MULTI != 0 {
-        return Err(Unprepared::Unheld);
-    }
+    // (付け直しは、一度だけ答えるか何度も答えるかを変えないので、`MULTI` は読むだけ)
     let [a, b, ..] = entry.operation_flags.to_le_bytes();
     let events = if flags & UPDATE_EVENTS != 0 { Some(u16::from_le_bytes([a, b])) } else { None };
     let user_data = if flags & UPDATE_USER_DATA != 0 { Some(entry.offset) } else { None };
@@ -131,10 +130,34 @@ pub struct Poll {
     pub held: bool,
     /// 成功の答えを置かない。
     pub quiet: bool,
-    /// 出したスレッド。終われば要求は取り消される。
+    /// 終われば先へ進む鎖の番号。
+    pub chain: Option<u64>,
+    /// 出したスレッド。
     pub thread: u32,
+    /// 出したスレッドは終わった。起こされると取り消される。
+    pub orphaned: bool,
     /// 使えるようになったら行う操作。
     pub then: Option<Then>,
+    /// 起こされるたびに答える要求の、起こされ方。
+    pub repeating: Option<Repeating>,
+}
+
+/// 何度も答える待ちの、起こされ方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Repeating {
+    /// 起こされたことを知るための番号。
+    pub serial: i32,
+    /// 待つのは輪。Linux は、答えを置いたことで輪に起こされた要求を、その一度の答えで終える (`EPOLL_URING_WAKE`)。
+    pub of_ring: bool,
+}
+
+/// 待つ開いたものの、調べた様子。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Woke {
+    /// 待つことのうち、今起きていること。
+    pub events: u16,
+    /// 起こされて調べた (受け付けたときに調べたのではない)。
+    pub stirred: bool,
 }
 
 impl Poll {
@@ -147,6 +170,14 @@ impl Poll {
         }
     }
 
+    /// 起きて答えた後も待ち続けるか。`room` は取っておかずに置ける答えの数で、`stirred` は起こされて調べたこと。
+    pub(super) const fn repeats(&self, room: u32, stirred: bool) -> bool {
+        match self.repeating {
+            Some(repeating) => room > 0 && !(repeating.of_ring && stirred),
+            None => false,
+        }
+    }
+
     /// 取り消した答え。移し終えた分があれば、その長さ。
     #[must_use]
     pub const fn canceled(self) -> Completion {
@@ -154,82 +185,6 @@ impl Poll {
             Some(Then { done: done @ 1.., .. }) => done.cast_signed(),
             Some(_) | None => Errno::Canceled.number().cast_signed().wrapping_neg(),
         };
-        Completion { user_data: self.user_data, result, flags: 0 }
-    }
-}
-
-/// 一つの輪の、使えるのを待っている要求。出した順に持つ。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Polls(Vec<Poll>);
-
-impl Polls {
-    /// 要求を足す。
-    pub fn arm(&mut self, poll: Poll) {
-        self.0.push(poll);
-    }
-
-    /// 待っているものが無いか。
-    #[must_use]
-    pub const fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-
-    /// 待っているもの。新しい順 (起こされる順)。
-    pub fn newest_first(&self) -> impl Iterator<Item = &Poll> {
-        self.0.iter().rev()
-    }
-
-    /// `wanted` に当てはまる最も新しいものを取り出す。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ `None`
-    /// - 後: 取り出したものは待たない @test(sake-linux-core uring::tests::polling::polls_are_taken_newest_first)
-    pub fn take(&mut self, wanted: impl Fn(&Poll) -> bool) -> Option<Poll> {
-        let at = self.0.iter().rposition(wanted)?;
-        Some(self.0.remove(at))
-    }
-
-    /// 出したスレッドが `alive` でない要求を取り出す。
-    ///
-    /// # 契約
-    /// - 後: 残る要求のスレッドは全て `alive`。取り出したものは新しい順 @test(sake-linux-core uring::tests::polling::polls_are_taken_newest_first)
-    pub fn orphaned(&mut self, alive: impl Fn(u32) -> bool) -> Vec<Poll> {
-        let mut gone = Vec::new();
-        while let Some(poll) = self.take(|poll| !alive(poll.thread)) {
-            gone.push(poll);
-        }
-        gone
-    }
-
-    /// 要求を入れ替える (移し終えた長さを覚える)。並びは変えない。
-    pub fn advance(&mut self, at: &Poll, done: u32) {
-        if let Some(poll) = self.0.iter_mut().find(|poll| *poll == at)
-            && let Some(then) = &mut poll.then
-        {
-            then.done = done;
-        }
-    }
-
-    /// 新しい順に `ready` に尋ね、起きたことのある要求を取り出して、置く答えにする。
-    ///
-    /// # 契約
-    /// - 拒む: `ready` の失敗
-    /// - 後: 起きたことが 0 でないものは待たず、答えはその旗。`quiet` のものは置かない。取り出したものの全て
-    ///   @test(sake-linux-core uring::tests::polling::polls_are_taken_newest_first)
-    pub fn fire<E>(&mut self, mut ready: impl FnMut(&Poll) -> Result<u16, E>) -> Result<Vec<(Poll, Option<Completion>)>, E> {
-        let mut fired = Vec::new();
-        let mut at = self.0.len();
-        while let Some(before) = at.checked_sub(1) {
-            at = before;
-            // (後で操作を行う要求は、行う側が取り出す)
-            let Some(poll) = self.0.get(at).filter(|poll| poll.then.is_none()) else { continue };
-            let happened = ready(poll)?;
-            if happened != 0 {
-                let poll = self.0.remove(at);
-                let answer = Completion { user_data: poll.user_data, result: happened.into(), flags: 0 };
-                fired.push((poll, (!poll.quiet).then_some(answer)));
-            }
-        }
-        Ok(fired)
+        Completion { user_data: self.user_data, result, flags: match self.then { Some(then) => then.operation.held_flags(), None => 0 }, chain: self.chain, hidden: false }
     }
 }

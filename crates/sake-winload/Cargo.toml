@@ -1,0 +1,32 @@
+[package]
+name = "sake-winload"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "Windows の、実行中のゲストの DLL の読み込みと解放の決まり"
+
+# 依存は architecture.toml の表だけ。
+[dependencies]
+flux-rs.workspace = true
+sake-core.workspace = true
+sake-host.workspace = true
+sake-kernel32-core.workspace = true
+sake-num.workspace = true
+sake-ordered.workspace = true
+sake-pe.workspace = true
+sake-save.workspace = true
+sake-text.workspace = true
+sake-winapi.workspace = true
+sake-winfiles.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.flux]
+enabled = true
+check-overflow = "strict"

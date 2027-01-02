@@ -30,10 +30,12 @@ mod dispatch;
 mod events;
 mod files;
 mod forget;
+mod text;
 mod modal;
 mod nib;
 mod range;
 mod run_loop;
+mod screen;
 mod text_style;
 mod timer;
 mod view;
@@ -80,15 +82,13 @@ const fn look(kind: u64) -> Option<Look> {
 }
 
 /// アプリの状態。
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(super) struct App {
     page: AppKit,
     /// デリゲート (無ければ 0)。
     delegate: u64,
     lifecycle: Lifecycle,
     screen: Screen,
-    /// `NSArray` の番地から、中のオブジェクト。
-    arrays: BTreeMap<u64, Vec<u64>>,
     /// 作ったフォントのオブジェクト。同じフォントは同じオブジェクトで、手放さない。
     fonts: BTreeMap<Font, u64>,
     /// `NSColor` の番地から色。`None` は欄の初めの文字の色で、成分は測っていない。
@@ -97,6 +97,8 @@ pub(super) struct App {
     named_colors: BTreeMap<Named, u64>,
     /// 欄の初めの文字の色のオブジェクト。
     text_color: Option<u64>,
+    /// 一つだけの画面のオブジェクト。手放さない。
+    main_screen: Option<u64>,
     /// 画面を操作する呼ぶ側がいる。起動の後の `run` は、操作を待つ。
     interactive: bool,
     /// 操作で送ることになった、まだ送っていないメッセージ。
@@ -150,7 +152,7 @@ const fn argument() -> Stop {
 
 impl App {
     pub(super) fn new(page: &AppKit) -> Self {
-        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), fonts: BTreeMap::new(), colors: BTreeMap::new(), named_colors: BTreeMap::new(), text_color: None, interactive: false, pressed: VecDeque::new(), timers: Timers::default(), firing: None, alerts: BTreeMap::new(), answering: None, dropping: None, notifying: Notifying::default(), pumping: Pumping::default(), painting: Painting::default(), filings: Filings::default(), loading: Vec::new() }
+        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), fonts: BTreeMap::new(), colors: BTreeMap::new(), named_colors: BTreeMap::new(), text_color: None, main_screen: None, interactive: false, pressed: VecDeque::new(), timers: Timers::default(), firing: None, alerts: BTreeMap::new(), answering: None, dropping: None, notifying: Notifying::default(), pumping: Pumping::default(), painting: Painting::default(), filings: Filings::default(), loading: Vec::new() }
     }
 
     /// 画面を操作する呼ぶ側がいることにする。

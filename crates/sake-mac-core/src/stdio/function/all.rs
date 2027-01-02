@@ -1,10 +1,10 @@
 //! 全ての呼び出しの表。
 
-use super::Function;
+use super::{Function, Spawning, Unwind};
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 131] = [
+    pub const ALL: [Function; 160] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -82,7 +82,23 @@ impl Function {
         Function::ImageName,
         Function::ImageSlide,
         Function::Dlsym,
+        Function::Unwind(Unwind::Raise),
+        Function::Unwind(Unwind::Resume),
+        Function::Unwind(Unwind::Backtrace),
+        Function::Unwind(Unwind::Delete),
+        Function::Unwind(Unwind::Answered),
+        Function::Unwind(Unwind::GetGr),
+        Function::Unwind(Unwind::SetGr),
+        Function::Unwind(Unwind::GetIp),
+        Function::Unwind(Unwind::GetIpInfo),
+        Function::Unwind(Unwind::SetIp),
+        Function::Unwind(Unwind::GetCfa),
+        Function::Unwind(Unwind::GetRegionStart),
+        Function::Unwind(Unwind::GetLsda),
+        Function::Unwind(Unwind::RelativeBase),
         Function::GetpwuidR,
+        Function::GetpwnamR,
+        Function::GetgrnamR,
         Function::Signal,
         Function::ThreadMask,
         Function::Sysconf,
@@ -136,5 +152,18 @@ impl Function {
         Function::Syslog,
         Function::MachAbsoluteTime,
         Function::MachTimebase,
+        Function::Spawning(Spawning::ActionsInit),
+        Function::Spawning(Spawning::ActionsDestroy),
+        Function::Spawning(Spawning::ActionsDuplicate),
+        Function::Spawning(Spawning::AttributesInit),
+        Function::Spawning(Spawning::AttributesDestroy),
+        Function::Spawning(Spawning::SetFlags),
+        Function::Spawning(Spawning::SetGroup),
+        Function::Spawning(Spawning::SetDefaults),
+        Function::Spawning(Spawning::Spawn),
+        Function::Spawning(Spawning::SpawnPath),
+        Function::Spawning(Spawning::Wait),
+        Function::Spawning(Spawning::Fork),
+        Function::Spawning(Spawning::Execute),
     ];
 }

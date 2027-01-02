@@ -24,6 +24,7 @@ sake-ordered.workspace = true
 sake-pe.workspace = true
 sake-save.workspace = true
 sake-win64.workspace = true
+sake-winapi.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]

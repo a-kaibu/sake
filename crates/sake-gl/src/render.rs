@@ -14,6 +14,7 @@ use crate::driver::surfacing::{Surfaced, Surfacing};
 use crate::error::GlError;
 use crate::memory::Places;
 use crate::order::Order;
+use crate::shared::Shared;
 use crate::texture::Target;
 
 pub mod calls;
@@ -167,6 +168,15 @@ const fn image_api(order: &Order) -> &'static str {
     }
 }
 
+/// 形を描くとき、型の違う標本の変数が別の単位を指すか。指していなければ GL_INVALID_OPERATION を残して偽。
+fn sampled_apart(context: &mut Context, shared: &Shared) -> bool {
+    let clash = context.samplers_clash(shared);
+    if clash {
+        context.record(GlError::InvalidOperation);
+    }
+    !clash
+}
+
 /// 呼び出し `order` を行う。面を使うものは仕事にして返す。
 fn perform(state: &mut Wgl<'_>, stack: &mut Vec<Level>, order: Order) -> Result<Option<Job>, Refusal> {
     let Some((context, shared)) = state.driver.current_state(state.thread) else { return Ok(None) };
@@ -187,10 +197,14 @@ fn perform(state: &mut Wgl<'_>, stack: &mut Vec<Level>, order: Order) -> Result<
                 for command in &commands {
                     context.run(shared, command);
                 }
-                return Ok(Job::shape(context));
+                context.matrices.modelview.analyse();
+                return Ok(Job::shape(context).filter(|_| sampled_apart(context, shared)));
             }
         }
-        Order::End => return Ok(Job::shape(context)),
+        Order::End => {
+            context.matrices.modelview.analyse();
+            return Ok(Job::shape(context).filter(|_| sampled_apart(context, shared)));
+        }
         Order::Call(name) => {
             // 一番外の呼び出しが始まったときの基を覚える。
             context.calling_base();
@@ -204,6 +218,11 @@ fn perform(state: &mut Wgl<'_>, stack: &mut Vec<Level>, order: Order) -> Result<
             stack.push(Level { orders: calls.into(), at: 0, list: false });
         }
         drawn @ (Order::RasterAt(_) | Order::Rectangle(_) | Order::Clear(_) | Order::Accum(..) | Order::CopyPixels(..) | Order::Blit(_) | Order::DrawPixels(..) | Order::DrawBits(..) | Order::CopyTexture(..) | Order::CopyTexturePart(..)) => {
+            if matches!(drawn, Order::Rectangle(_)) && !sampled_apart(context, shared) {
+                return Ok(None);
+            }
+            // 互換パックは描く呼び出しのたびに行列の形を数える。
+            context.matrices.modelview.analyse();
             return match Job::new(drawn) {
                 Some(job) => job.check(context, shared),
                 None => Ok(None),

@@ -13,7 +13,7 @@ use crate::d3d8::cases::D3d8Case;
 use crate::d3d8::device::{Behavior, behavior};
 use crate::d3d8::equipment::{Framed, equipment, furnish};
 use crate::d3d8::release::Full;
-use crate::d3d8::settle::{Frame, Purpose, Verdict, settle};
+use crate::d3d8::settle::{Frame, Purpose, Verdict, settle, mode_refresh};
 use crate::d3d8::state::Values;
 use crate::d3d8::switch::Switch;
 use crate::d3d8::words::write_words;
@@ -83,7 +83,7 @@ impl<K: Framed + 'static> Operation for CreateDevice<K> {
         let job = Job::Create { factory: this.0, creation: [adapter.0, kind.0, focus.0, flags.0], frame, present, out };
         let switch = if frame.full {
             let window = if frame.window == 0 { focus.0 } else { frame.window };
-            let cover = covering(state.windows, state.screen, window, None)?;
+            let cover = Full { refresh: mode_refresh(asked), ..covering(state.windows, state.screen, window, None)? };
             Switch::new(None, Some([frame.width, frame.height]), Some(cover))
         } else {
             Switch::default()
@@ -131,7 +131,8 @@ pub(super) fn furnished<K: Framed>(state: Framing<'_, K>, built: Built, kept: Va
 pub(super) fn finished<K: Framed>(mut state: Framing<'_, K>, Built { device, frame, present, out, covered }: Built) -> Stepped {
     put_count(&mut state.guest, present, frame.count)?;
     let Some(out) = out else {
-        return Ok(Step::Done(Answer::new(D3D_OK)));
+        // 全画面の Reset は、画面を替えなくても最後のエラーを 0 にする。
+        return Ok(Step::Done(if covered { Answer::fail(WinError::SUCCESS, D3D_OK) } else { Answer::new(D3D_OK) }));
     };
     write_words(&mut state.guest, out, &[device])?;
     Ok(Step::Done(Answer::fail(if covered { WinError::SUCCESS } else { WinError::ACCESS_DENIED }, D3D_OK)))

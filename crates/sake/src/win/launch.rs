@@ -5,6 +5,7 @@ mod child;
 
 use sake_kernel32_core::memory::regions::At;
 use sake_kernel32_core::memory::regions::Wide;
+use sake_kernel32_core::thread::stack::{Asked, reservation};
 use kome::ProcessId;
 use sake_ordered::{BTreeMap, BTreeSet};
 
@@ -64,6 +65,7 @@ impl Core {
             subsystem_version: crate::pe::SubsystemVersion { major: 0, minor: 0 },
             image_exports: crate::pe::Exports::default(),
             image_resources: crate::win::resources::ModuleResources::hold_resources(None),
+            datafiles: BTreeMap::default(),
             image_handlers: crate::pe::Handlers::Any,
             code_page,
             speakers,
@@ -71,7 +73,7 @@ impl Core {
             tls: None,
             libraries,
             leaves,
-            modules: Vec::new(),
+            modules: sake_winload::modules::Modules::default(),
             periods: ticks::Periods::default(),
             clock_shown: None,
             start,
@@ -193,12 +195,11 @@ impl Windows {
         self.own.kernel32.console.begin(image.subsystem, &mut self.own.kernel32.consoles, self.core.code_page.oem());
         self.core.image_exports = core::mem::take(&mut image.exports);
         // ユーザーモードだけで済む kernel32 の関数を持つ DLL は、どの import を結ぶより先に読む。
-        self.core.modules.reserve_exact(needed.len().saturating_add(1));
         self.load_library(env, userland::USERLAND, &mut Vec::new())?;
         for module in needed {
             self.load_library(env, module, &mut Vec::new())?;
         }
-        self.number_placed(std::iter::once(userland::USERLAND).chain(needed.iter().map(String::as_str)))?;
+        self.core.modules.number_from(core::iter::once(userland::USERLAND.to_owned()).chain(needed.iter().cloned()).collect()).map_err(|halt| crate::win::step::ended("LoadLibraryA", halt))?;
         let base = self.place_image(env, image, bind)?.base;
         self.core.image_base = base.get();
         let Some(tls) = tls else { return Ok((base, None)) };
@@ -246,7 +247,7 @@ impl Windows {
     /// - 失敗: 変えうる env, self — スタックを取った後で止まる (後片付けは実行統括がプロセスごと行う)
     #[flux_rs::spec(fn(&mut Self, &mut Env, Va, Va) -> Result<(u32, PageLen), End>)]
     pub(super) fn first_thread(&mut self, env: &mut Env<'_>, start: Va, environment: Va) -> Result<(u32, PageLen), End> {
-        let stack = super::stack::reservation(self.core.stack, super::stack::Asked::Commit(0)).map_err(|_| End::Limit(kome::Resource::BackingBytes))?;
+        let stack = reservation(self.core.stack, Asked::Commit(0)).map_err(|_| End::Limit(kome::Resource::BackingBytes))?;
         let id = self.spawn(env, start, environment.get(), stack, TlsReason::ProcessAttach, Start::Ready)?.map_err(End::Limit)?;
         Ok((id, stack))
     }

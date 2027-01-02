@@ -1,5 +1,8 @@
 //! 答え (`struct io_uring_cqe`)。
 
+/// `IORING_CQE_F_MORE`: 同じ要求の答えが続く。
+pub const MORE: u32 = 1 << 1;
+
 /// 答え一つ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Completion {
@@ -9,6 +12,10 @@ pub struct Completion {
     pub result: i32,
     /// `IORING_CQE_F_*`。
     pub flags: u32,
+    /// この答えで先へ進む鎖の番号。
+    pub chain: Option<u64>,
+    /// 完了の輪に置かない (`IOSQE_CQE_SKIP_SUCCESS`)。鎖を進めるのには使う。
+    pub hidden: bool,
 }
 
 impl Completion {

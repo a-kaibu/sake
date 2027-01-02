@@ -12,8 +12,7 @@ use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use crate::cases::DwriteCase;
-use crate::coverage::measured;
-use crate::faces::calls::{Glyphs, broken, file_of, machine_face};
+use crate::faces::calls::{Glyphs, broken, file_of};
 use crate::fonts::{Look, Texts};
 use crate::giving::Wanted;
 
@@ -92,17 +91,15 @@ fn font(glyphs: &Glyphs<'_>, this: ComObject) -> Result<Look, Halt> {
 /// IDWriteFont::HasCharacter。
 ///
 /// # Errors
-/// 書体でないポインタ。機械に無くて持つ文字を測ってもいないか、読めない書体のファイル。書けない出力先。
+/// 書体でないポインタ。機械に無いか読めない書体のファイル。書けない出力先。
 ///
 /// # 契約
-/// - 後: 文字のグリフが 0 でなければ (機械に無いファイルは測った表に文字があれば) 1、他は 0 を書いて S_OK。最後のエラーは変えない @test(tests::a_missing_file_answers_only_what_was_measured) @test(sake::guests dwfont::the_default_host_matches_windows)
+/// - 後: 文字のグリフが 0 でなければ 1、他は 0 を書いて S_OK。最後のエラーは変えない @test(tests::a_missing_file_is_refused) @test(sake::guests dwfont::the_default_host_matches_windows)
 pub fn has_character(mut glyphs: Glyphs<'_>, (this, point, exists): (ComObject, Number, Va)) -> Result<Answer, Halt> {
     let look = font(&glyphs, this)?;
     glyphs.guest.write(exists, &[0; 4])?;
-    let has = match machine_face(glyphs.files, look) {
-        Some((file, face)) => present(file.glyph(face, point.0).ok_or_else(broken)?),
-        None => u32::from(measured(look, point.0).ok_or_else(|| Halt::Refused(DwriteCase::AbsentFontFile.into()))?),
-    };
+    let (file, face) = file_of(glyphs.files, look)?;
+    let has = present(file.glyph(face, point.0).ok_or_else(broken)?);
     glyphs.guest.write(exists, &has.to_le_bytes())?;
     Ok(Answer::new(S_OK))
 }
@@ -122,7 +119,7 @@ fn informed(files: &[FontFile], look: Look, information: Information) -> Result<
     })
 }
 
-/// IDWriteFont::GetInformationalStrings。
+/// IDWriteFont::GetInformationalStrings と IDWriteFontFace3::GetInformationalStrings。
 ///
 /// 後: まず文字列を NULL、在るかを 0 にする。書体のファイルに在れば新しい文字列と 1 を書く。答えは常に S_OK で、最後のエラーは変えない。
 pub struct GetInformationalStrings;
@@ -136,7 +133,10 @@ impl Operation for GetInformationalStrings {
     /// # 契約
     /// - 後: 文字列が在れば、新しい文字列のオブジェクトを頼む @test(tests::an_unknown_id_gives_no_strings) @test(sake::guests dwfont::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows)
     fn start(mut glyphs: Glyphs<'_>, (this, id, out, exists): Self::Args) -> Result<Step<Wanted, WordOut>, Halt> {
-        let look = font(&glyphs, this)?;
+        let look = match glyphs.table.face(this) {
+            Some(look) => look,
+            None => font(&glyphs, this)?,
+        };
         glyphs.guest.write(out.at(), &out.encoded(0))?;
         glyphs.guest.write(exists, &[0; 4])?;
         let Some(information) = information(id.0) else { return Ok(Step::Done(Answer::new(S_OK))) };

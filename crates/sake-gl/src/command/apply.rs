@@ -49,16 +49,45 @@ impl Context {
             Command::Hint(target, mode) => self.set_hint(target, mode)?,
             Command::MatrixMode(mode) => groups.matrix = known(MatrixMode::new(mode))?,
             Command::LoadIdentity => self.reset_matrix(),
-            Command::LoadMatrix(matrix) => self.step(|_| matrix),
-            Command::MultMatrix(matrix) => self.step(|top| top.times(&matrix)),
-            Command::Scale([x, y, z]) => self.step(|top| top.scaled(x, y, z)),
-            Command::Ortho(planes) => {
-                let matrix = Matrix::ortho(&planes)?;
+            // 互換パックは今と同じ行列の読み込みを捨てる。
+            Command::LoadMatrix(matrix) => {
+                // 配列の比較は memcmp になって Kani の繰り返しの上限を超えるので、要素ごとに比べる。
+                if !self.stack_top().0.as_flattened().iter().zip(matrix.0.as_flattened()).all(|(a, b)| a.to_bits() == b.to_bits()) {
+                    self.step(|_| matrix);
+                    self.forget_kinds();
+                }
+            }
+            Command::MultMatrix(matrix) => {
                 self.step(|top| top.times(&matrix));
+                self.forget_kinds();
+            }
+            Command::Translate([x, y, z]) => {
+                let exact = groups.exact;
+                self.step(|top| if exact { top.translated_by_pack([x, y, z]) } else { top.times(&Matrix::translation(x, y, z)) });
+                self.note_kinds(Made::TRANSLATION);
+            }
+            Command::Rotate(turn) => {
+                let [degrees, x, y, z] = turn;
+                let matrix = if groups.exact { Matrix::turned_by_pack(turn) } else { Some(Matrix::rotation(degrees, x, y, z)) };
+                if let Some(matrix) = matrix {
+                    self.step(|top| top.times(&matrix));
+                    self.note_kinds(Made::ROTATION);
+                }
+            }
+            Command::Scale([x, y, z]) => {
+                self.step(|top| top.scaled(x, y, z));
+                let even = (x - y).abs() < 1.0e-8 && (x - z).abs() < 1.0e-8;
+                self.note_kinds(if even { Made::UNIFORM_SCALE } else { Made::GENERAL_SCALE });
+            }
+            Command::Ortho(planes) => {
+                let matrix = if groups.exact { Matrix::ortho_of_pack(&planes)? } else { Matrix::ortho(&planes)? };
+                self.step(|top| top.times(&matrix));
+                self.note_kinds(Made::GENERAL_SCALE.with(Made::TRANSLATION));
             }
             Command::Frustum(planes) => {
-                let matrix = Matrix::frustum(&planes)?;
+                let matrix = if groups.exact { Matrix::frustum_of_pack(&planes)? } else { Matrix::frustum(&planes)? };
                 self.step(|top| top.times(&matrix));
+                self.note_kinds(Made::PERSPECTIVE);
             }
             Command::PushMatrix => self.push_matrix()?,
             Command::PopMatrix => self.pop_matrix()?,
@@ -147,7 +176,11 @@ impl Context {
             Command::PushAttrib(mask) => self.push_attributes(Mask(mask))?,
             Command::PopAttrib => self.pop_attributes(shared)?,
             Command::BindTexture(target, name) => self.textures.bind(shared, known(Target::new(target))?, name)?,
-            Command::TexParameter(target, name, value) => self.textures.held.get_mut(known(Target::new(target))?).params.set(name, value)?,
+            Command::TexParameter(target, name, value) => {
+                let target = known(Target::new(target))?;
+                self.textures.held.get_mut(target).params.set(name, value)?;
+                self.textures.shared_values(target);
+            }
             Command::TexEnv(target, name, value) => self.set_env(Ask { of: target, name }, value)?,
             Command::TexGen(axis, name, value) => {
                 let change = GenChange::new(Ask { of: axis, name }, value)?;

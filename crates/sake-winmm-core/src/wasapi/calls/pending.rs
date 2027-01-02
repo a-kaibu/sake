@@ -5,9 +5,10 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Step};
 
-use super::control::served;
+use super::services::{self, served};
 use super::enumeration::{device, hand_out};
 use super::formats::{S_FALSE, mixed};
+use super::shared::current;
 use super::prepare::{Plan, opened, paged};
 use super::streaming::{Then, after};
 use super::{Endpoints, S_OK, Wanting, put};
@@ -68,8 +69,12 @@ pub enum Pending {
     },
     /// 知らせのスレッドを起こした後。
     Woken,
-    /// 作った出力の面をクライアントに持たせる。
+    /// 作ったサービスをクライアントに持たせる。
     Service {
+        /// サービス。
+        thing: Thing,
+        /// 最後のエラーを 0 にするか。
+        clears: bool,
         /// クライアント。
         client: u32,
         /// 出力先。
@@ -84,6 +89,13 @@ pub enum Pending {
     Mix {
         /// 出力先。
         out: u32,
+    },
+    /// 作った今の形式の番地を出力先に書き、周期のフレームの数を書く。
+    Current {
+        /// 形式の出力先。
+        format: u32,
+        /// フレームの数の出力先。
+        frames: u32,
     },
     /// 作った近い形式の番地を出力先に書く。
     Closest {
@@ -130,8 +142,9 @@ pub fn resumed(mut state: Endpoints<'_>, next: Pending, address: u32) -> Result<
         Pending::Paged { client, plan } => Ok(paged(state, client, plan, address)),
         Pending::Opened { first } => Ok(opened(first)),
         Pending::Woken => Ok(Step::Done(Answer::new(S_OK))),
-        Pending::Service { client, out } => served(state, client, address, Va::new(out)),
+        Pending::Service { thing, clears, client, out } => served(state, services::Made { thing, client, address, clears }, Va::new(out)),
         Pending::Mix { out } => mixed(state, Va::new(out), address),
+        Pending::Current { format, frames } => current(state, [format, frames], address),
         Pending::Closest { out } => {
             put(&mut state.guest, Va::new(out), &address.to_le_bytes())?;
             Ok(Step::Done(Answer::new(S_FALSE)))

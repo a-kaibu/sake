@@ -19,7 +19,7 @@ use sake::win::Reply;
 use sake::win::api::{TRUE, unsupported};
 use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
 use sake::win::ctx::Ctx;
-use sake_user32_core::listview::{self as model, face::keeps_picture, query, scroll::RowHeight};
+use sake_user32_core::listview::{self as model, face::keeps_picture, query, repaint, scroll::RowHeight};
 use sake_gdi32::Hgdi;
 use sake_user32_core::listview::ex::ExChange;
 use sake_user32_core::listview::images::Images;
@@ -33,7 +33,7 @@ use super::super::input::{WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM
 use super::super::input::api::WM_CHAR;
 use super::super::derived::WM_QUERYUISTATE;
 use super::super::defproc::{NF_QUERY, NFR_ANSI, WM_NOTIFY, WM_NOTIFYFORMAT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, def_window_proc_w, WM_SHOWWINDOW};
-use super::super::seq::{self, Check, Param, Send, Step};
+use super::super::seq::{self, Check, Effect, Param, Send, Step};
 use super::{Inherited, Holder, application, holder};
 
 mod header;
@@ -51,6 +51,7 @@ mod text;
 mod state;
 mod view;
 mod press;
+mod redraw;
 mod tracking;
 mod typing;
 mod paint;
@@ -149,7 +150,7 @@ const fn then(list: Hwnd, act: Act) -> Step {
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     let holder = holder(ctx.dll(), API, hwnd.0)?;
-    if holder.visible && !keeps_picture(message.0) {
+    if holder.visible && !keeps_picture(message.0) && !repaint::repaints(message.0) && !redraw::defers(ctx, hwnd, message.0)? {
         return Err(unsupported(API, User32Case::VisibleControlRepaint));
     }
     match message.0 {
@@ -181,6 +182,7 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
         }
         // 隠れた一覧の打った字の問い (LVM_GETISEARCHSTRINGA) は、打った直後でも 0 (Windows 実機 guest/listtype.golden)。
         // 隠れた一覧の WM_SETREDRAW は様式を変えず 0 (guest/listview.golden の redraw)。
+        WM_SETREDRAW if holder.visible => redraw::set(ctx, hwnd, wparam.0 != 0),
         WM_SETREDRAW | WM_KEYUP | WM_MOUSEMOVE | WM_LBUTTONUP | WM_RBUTTONUP | WM_CAPTURECHANGED | LVM_GETISEARCHSTRINGA => Ok(Reply::Return(0)),
         WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONDBLCLK => button_down(ctx, hwnd, message.0, (wparam.0, lparam.0)),
         WM_SETFOCUS | WM_KILLFOCUS => {
@@ -189,7 +191,15 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
             if message.0 == WM_KILLFOCUS {
                 list.search.reset();
             }
-            let steps = vec![notify(list, hwnd, Note::Plain(code), Check::Nothing)];
+            let mut steps = Vec::new();
+            // 画面に出した一覧の選びはフォーカスで描き方が変わる。フォーカスを得た一覧は、知らせの前に描く (guest/listshow.golden の focused)。
+            if holder.visible && list.rows.iter().any(|row| row.state != 0) {
+                steps.push(Step::Effect(Effect::Invalidate(hwnd)));
+            }
+            if holder.visible && message.0 == WM_SETFOCUS {
+                steps.push(Step::Paint(hwnd));
+            }
+            steps.push(notify(list, hwnd, Note::Plain(code), Check::Nothing));
             seq::answering(ctx, steps, 0)
         }
         WM_CONTEXTMENU | WM_IME_SETCONTEXT | WM_IME_NOTIFY | WM_NCPAINT | WM_NCHITTEST | WM_SETCURSOR => fallback(ctx, (hwnd, message, wparam, lparam)),
@@ -218,6 +228,9 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
         WM_CHAR => typed(ctx, hwnd, wparam.0),
         LVM_INSERTCOLUMNA => insert_column(ctx, hwnd, wparam.0, (lparam.0, Encoding::Ansi)),
         LVM_INSERTCOLUMNW => insert_column(ctx, hwnd, wparam.0, (lparam.0, Encoding::Wide)),
+        LVM_GETCOLUMNA => columns::get(ctx, hwnd, wparam.0, (lparam.0, Encoding::Ansi)),
+        LVM_GETCOLUMNW => columns::get(ctx, hwnd, wparam.0, (lparam.0, Encoding::Wide)),
+        LVM_DELETECOLUMN => columns::delete(ctx, hwnd, wparam.0),
         LVM_INSERTITEMA => insert(ctx, hwnd, (lparam.0, Encoding::Ansi)),
         LVM_INSERTITEMW => insert(ctx, hwnd, (lparam.0, Encoding::Wide)),
         LVM_SETITEMA => set_item(ctx, hwnd, (lparam.0, Encoding::Ansi)),

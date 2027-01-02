@@ -9,6 +9,8 @@ use sake_mac_core::socket::{self, Asked, Peer, Setting};
 use sake_net_core::inet::Endpoint;
 use sake_net_core::local::Shut;
 use sake_guestmem::region::Region;
+use sake_geom::Span;
+use sake_mac_core::vectors::Buffers;
 use sake_process::input::Input;
 
 use super::{Answer, DONE, Service, Stop, int, length, signed};
@@ -63,7 +65,7 @@ const fn flags_known(flags: u64) -> Result<(), Stop> {
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
     pub(super) fn socket_call(&mut self, number: u32, [a, b, c, d, e, f]: [u64; 6]) -> Answer {
         match number {
-            29 => self.receive(int(a), (b, c), d, (e, f)),
+            29 => self.receive(int(a), &Buffers::one(Span { start: b, len: c }), d, (e, f)),
             30 => self.accept(int(a), b, c),
             31 => self.peer_name(int(a), b, c),
             32 => self.own_name(int(a), b, c),
@@ -82,7 +84,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 Ok(DONE)
             }
             118 => self.get_option(int(a), (b, c), d, e),
-            133 => self.send(int(a), (b, c), d, (e, f)),
+            133 => self.send(int(a), &Buffers::one(Span { start: b, len: c }), d, (e, f)),
             134 => self.shut(int(a), int(b)),
             _ => Err(UNKNOWN),
         }
@@ -182,11 +184,17 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// send(2)・sendto(2)。
-    pub(super) fn send(&mut self, fd: i32, (at, count): (u64, u64), flags: u64, (to, to_size): (u64, u64)) -> Answer {
+    pub(super) fn send(&mut self, fd: i32, buffers: &Buffers, flags: u64, (to, to_size): (u64, u64)) -> Answer {
+        let count = buffers.total();
         flags_known(flags)?;
         let datagram = self.datagram(fd)?;
         let dontwait = self.dontwait(fd, flags)?;
-        let data = self.take(at, length(count)?)?;
+        length(count)?;
+        let data = self.gather(buffers)?;
+        // (一部に触れられない番地からの送りは、確かめていない)
+        if sake_mem::guest::len64(data.len()) < count {
+            return Err(Stop::Unmeasured(Case::Address));
+        }
         if datagram {
             let to = if to == 0 { None } else { Some(self.address(to, to_size)?) };
             self.files.datagram_send(fd, to, &data).map_err(|failure| waiting(failure, dontwait, Waker::Nobody))?;
@@ -219,7 +227,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// recv(2)・recvfrom(2)。
-    pub(super) fn receive(&mut self, fd: i32, (at, count): (u64, u64), flags: u64, (from, from_size): (u64, u64)) -> Answer {
+    pub(super) fn receive(&mut self, fd: i32, buffers: &Buffers, flags: u64, (from, from_size): (u64, u64)) -> Answer {
+        let count = buffers.total();
         flags_known(flags)?;
         let datagram = self.datagram(fd)?;
         let dontwait = self.dontwait(fd, flags)?;
@@ -241,7 +250,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             self.files.internet_receive(fd, &mut data, false).map_err(|failure| waiting(failure, dontwait, waker))?
         };
         let data = data.get(..got).ok_or(UNKNOWN)?;
-        self.give(at, data)
+        self.give_all(buffers, data)
     }
 
     fn set_option(&mut self, fd: i32, (level, name): (u64, u64), at: u64, size: u64) -> Answer {
@@ -265,7 +274,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Some(Setting::Error) => match self.files.socket_fault(fd).map_err(refused)? {
                 Some(refusal) => match Stop::from(refusal) {
                     Stop::Errno(error) => error.into(),
-                    Stop::Wait | Stop::Unmeasured(_) | Stop::End(_) => return Err(UNKNOWN),
+                    Stop::Wait | Stop::Blocked | Stop::Sleeping(_) | Stop::Unmeasured(_) | Stop::End(_) => return Err(UNKNOWN),
                 },
                 None => 0,
             },

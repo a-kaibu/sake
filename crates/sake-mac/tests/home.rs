@@ -1,6 +1,6 @@
 //! 始めのファイルの層。
 
-use sake_files::{Hosted, Path};
+use sake_files::{Hosted, Path, Stamp};
 use sake_mac::home::{files, put};
 
 #[test]
@@ -15,11 +15,11 @@ fn the_working_directory_is_empty_and_devices_exist() {
 #[test]
 fn the_host_puts_files_the_user_owns() {
     let mut files = files().unwrap();
-    put(&mut files, b"/Users/sake/data", Hosted::Folder).unwrap();
-    put(&mut files, b"/Users/sake/data/a", Hosted::Program(b"abc")).unwrap();
+    put(&mut files, b"/Users/sake/data", Hosted::Folder(Stamp::Now)).unwrap();
+    put(&mut files, b"/Users/sake/data/a", Hosted::Program(b"abc", Stamp::Now)).unwrap();
     // (在るディレクトリはそのまま使い、在るファイルは置き直さない)
-    put(&mut files, b"/Users/sake/data", Hosted::Folder).unwrap();
-    assert!(put(&mut files, b"/Users/sake/data/a", Hosted::Program(b"x")).is_err());
+    put(&mut files, b"/Users/sake/data", Hosted::Folder(Stamp::Now)).unwrap();
+    assert!(put(&mut files, b"/Users/sake/data/a", Hosted::Program(b"x", Stamp::Now)).is_err());
     // 相対の道で見える、利用者 (501) のもの
     let shown = files.stat(Path::here(b"data/a"), true).unwrap();
     assert_eq!((shown.owner.user, shown.size), (501, 3));

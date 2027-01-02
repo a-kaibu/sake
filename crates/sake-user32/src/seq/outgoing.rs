@@ -3,7 +3,8 @@
 use crate::api::procedure_args;
 use kome::ThreadId;
 
-use super::{API, Check, Fixed, Lent, Param, Send, Sent, WindowPos};
+use super::{API, Check, Fixed, Lent, Param, Picture, Send, Sent, WindowPos};
+use sake::win::api::Dll;
 use sake::end::End;
 use crate::then::UserThen;
 use sake::win::callback::{Arg, Callback};
@@ -12,7 +13,8 @@ use sake_winapi::word::Word;
 use sake_gdi32::Hgdi;
 use sake_gdi32::surface::Region;
 use crate::grow::Repaint;
-use crate::{Hwnd, Rect, User, moving};
+use sake_user32_core::windowpos::{CALC_POS, CalcSize, inactive_wparam, position};
+use crate::{Hwnd, User, moving};
 use sake::win::{Reply, state};
 
 /// 値の引数で送るメッセージの語。
@@ -75,8 +77,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 }
             }
             Param::Inactive(hwnd) => {
-                let minimized = if ctx.dll().iconics.minimized(hwnd) { ACTIVATE_MINIMIZED } else { 0 };
-                Arg::Value(crate::input::WA_INACTIVE | minimized)
+                Arg::Value(inactive_wparam(ctx.dll().iconics.minimized(hwnd)))
             }
             Param::MinMax(hwnd) => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
@@ -88,9 +89,8 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
                 let told = |rect| moving::told(ctx.dll(), window.family, rect);
                 let rect = told(ctx.dll().placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?)?;
-                let mut bytes: Vec<u8> = [rect, told(window.window)?, told(window.client())?].iter().flat_map(|rect| rect.bytes()).collect();
-                bytes.extend_from_slice(&0u32.to_le_bytes());
-                bytes.extend_from_slice(&WindowPos { hwnd, after, rect: position(rect), flags }.bytes());
+                let calc = CalcSize { proposed: rect, window: told(window.window)?, client: told(window.client())? };
+                let bytes = calc.bytes(WindowPos { hwnd, after, rect: position(rect), flags });
                 Arg::Linked { bytes, pointer: CALC_POS, target: CALC_POS.saturating_add(4) }
             }
             Param::MenuInit(hwnd) => {
@@ -183,16 +183,45 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
     Ok(Some(Reply::Call(Callback { target, args, then: UserThen::Sequence.then() })))
 }
 
-/// WM_ACTIVATE の wParam の、最小化したウィンドウの印 (Windows 実機 guest/minimize.golden)。
-const ACTIVATE_MINIMIZED: u32 = 0x0020_0000;
-/// NCCALCSIZE_PARAMS の lppos の位置 (三つの RECT の後)。
-const CALC_POS: usize = 48;
-
-/// 長方形の WINDOWPOS の位置と大きさ (x、y、cx、cy)。
+/// 像を comctl32 に描かせる。DC は戻ったら返す。
 ///
 /// # 契約
-/// - 後: 左上と幅と高さ (飽和する) @test(sake::translated guest::sdlwindow::the_translated_run_matches_windows)
-#[must_use]
-pub const fn position(rect: Rect) -> [i32; 4] {
-    [rect.left, rect.top, sake_user32_core::masks::Less { from: rect.right, by: rect.left }.value(), sake_user32_core::masks::Less { from: rect.bottom, by: rect.top }.value()]
+/// - 拒む: DC を作れないか、comctl32 に入口が無いか、送っている列が無ければ `End`
+/// - 後: ImageList_Draw を ILD_TRANSPARENT (選んだ項目は ILD_SELECTED も) で呼ぶ @test(sake::guests listshow::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — DC を作った後で止まる
+pub(super) fn picture(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, picture: Picture) -> Result<Reply, End> {
+    let Picture { window, images, index, x, y, selected } = picture;
+    let clip = update_or_whole(ctx, window)?;
+    let handle = crate::needs::window_dc(ctx, window, Some(clip))?;
+    let target = crate::needs::api_gate(ctx, Dll::Comctl32, "ImageList_Draw")?;
+    let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
+    sequence.sent = Some(Sent { check: Check::Nothing, fixed: None, lent: Some(Lent::Dc(handle)) });
+    let style = if selected { TRANSPARENT | SELECTED } else { TRANSPARENT };
+    let words = [images, index, handle.0, x.cast_unsigned(), y.cast_unsigned(), style];
+    let args = words.into_iter().map(Arg::Value).collect();
+    Ok(Reply::Call(Callback { target, args, then: UserThen::Sequence.then() }))
 }
+
+/// `window` の描ける所を切り抜く領域: 更新の領域があればそれ、無ければウィンドウの全体。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ `End`
+/// - 後: 上の通り @test(sake::guests listshow::the_default_host_matches_windows)
+pub(crate) fn update_or_whole(ctx: &Ctx<'_, '_, User>, window: Hwnd) -> Result<Region, End> {
+    let update = ctx.dll().paints.get(window).map_or_default(|paint| Region::clone(&paint.update));
+    Ok(if update.is_empty() { Region::rect(super::window_bounds(ctx, window)?) } else { update })
+}
+
+/// 消去を求められていれば (`erase`)、`hwnd` へ WM_ERASEBKGND を送る段。
+///
+/// # 契約
+/// - 後: 上の通り @test(sake::guests listrepaint::the_default_host_matches_windows)
+pub(crate) fn erasing(hwnd: Hwnd, erase: bool) -> Vec<super::Step> {
+    let send = Send { hwnd, message: crate::defproc::WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) };
+    if erase { vec![super::Step::Send(send)] } else { Vec::new() }
+}
+
+/// ILD_TRANSPARENT。
+const TRANSPARENT: u32 = 1;
+/// ILD_SELECTED。
+const SELECTED: u32 = 4;

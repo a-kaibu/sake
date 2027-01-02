@@ -3,16 +3,17 @@ use proptest::prelude::*;
 use super::{Given, Icon, Images, Set, Styled, destroyed, list_of, restyled, set_list, sized};
 use crate::cases::User32Case;
 use crate::listview::ex::{ExChange, Extended, row_for_icon};
+use crate::listview::scroll::RowHeight;
 
 proptest! {
     #[test]
-    fn a_list_is_kept_and_the_old_answered(kind in 0u32..3, handle: u32, old: u32, own_font: bool) {
+    fn a_list_is_kept_and_the_old_answered(kind in 0u32..3, handle: u32, old: u32) {
         let mut images = Images { small: old, large: old, ..Images::default() };
-        let got = set_list(&mut images, Given { kind, handle, own_font });
-        match (kind, handle == 0, own_font) {
-            (0, ..) => prop_assert_eq!((got, list_of(images, 0)), (Ok(Set::Answer(old)), Ok(handle))),
-            (1, true, _) => prop_assert_eq!((got, list_of(images, 1)), (Ok(Set::Answer(old)), Ok(0))),
-            (1, false, false) => prop_assert_eq!((got, list_of(images, 1)), (Ok(Set::Measure { old }), Ok(old))),
+        let got = set_list(&mut images, Given { kind, handle });
+        match (kind, handle == 0) {
+            (0, _) => prop_assert_eq!((got, list_of(images, 0)), (Ok(Set::Answer(old)), Ok(handle))),
+            (1, true) => prop_assert_eq!((got, list_of(images, 1)), (Ok(Set::Answer(old)), Ok(0))),
+            (1, false) => prop_assert_eq!((got, list_of(images, 1)), (Ok(Set::Measure { old }), Ok(old))),
             _ => prop_assert_eq!(got, Err(User32Case::ListItemForm)),
         }
         prop_assert_eq!(list_of(images, 2), Err(User32Case::ListItemForm));
@@ -32,8 +33,8 @@ proptest! {
     #[test]
     fn a_sized_icon_sets_the_row(handle: u32, width in 0u32..100, height in 0u32..100) {
         let mut images = Images::default();
-        let line = sized(&mut images, handle, Icon { width, height });
-        prop_assert_eq!(line, row_for_icon(height));
+        let line = sized(&mut images, handle, Icon { width, height }, RowHeight::DEFAULT);
+        prop_assert_eq!(line, row_for_icon(height, RowHeight::DEFAULT));
         prop_assert_eq!((images.small, super::width(images)), (handle, width));
     }
 

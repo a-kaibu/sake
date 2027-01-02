@@ -183,3 +183,31 @@
 - イベントの知らせ方は、知らせる時にイベントのハンドルなら立てる。NULL・でたらめな値・ミューテックス・閉じたハンドルでも開ける。
 - 指定の 0x200〜0x4000 のビットは MMSYSERR_INVALFLAG (窓の確かめの次、出力先の NULL より前)。WAVE_MAPPED (0x4) は
   WAVE_MAPPER に付けたときだけ MMSYSERR_INVALFLAG。ほかのビットは受ける。
+
+## IAudioClient2 と IAudioClient3 (guest/wasapiclient3.golden、CI の Windows Server 2025)
+
+- QueryInterface は IAudioClient と同じポインタで、参照の数も同じ。IMMDevice::Activate の IID でも作れて、最後のエラーは IAudioClient と同じ。
+- IsOffloadCapable は種類 0 から 14 で FALSE。他の種類と NULL の出力先は E_INVALIDARG で値に触れない。GetBufferSizeLimits はいつも 0x88890024 で出力に触れない。
+- GetSharedModeEnginePeriod は、混ぜる形式として受ける形式で 4 つとも 480。違う形式は 0x88890008 で 0 を書く。NULL は E_INVALIDARG。
+- GetCurrentSharedModeEnginePeriod は用意の前後とも混ぜる形式の写しと 480 を返す。NULL は E_POINTER。
+- SetClientProperties は NULL が E_POINTER、用意した後は 0x88890002。次に、大きさ 12 と 16 の他・14 を超える種類・0xF の外の旗は E_INVALIDARG、
+  RAW は 0x88890027、オフロードは 0x88890022。12 バイトの形は Options を読まない。
+- 性質を据えた後の用意 (Initialize と InitializeSharedAudioStream) は、POST_VOLUME_LOOPBACK が 0x88890021、次に種類 12 から 14 が E_INVALIDARG。
+  断ったクライアントは性質を据え直して用意できる。
+- InitializeSharedAudioStream は順に、NULL の形式が E_INVALIDARG、EVENTCALLBACK とセッションの旗の他が 0x88890021、用意した後が 0x88890002。
+  周期は 0 か 480 で、他は 0x88890020。違う形式は周期 0 なら 0x88890008。区画は 1056 フレーム。
+- 用意した後の二度目の用意 (0x88890002) の後は、SetEventHandle が 0x80070002、Start は 0x88890014。
+
+## 音の時計と音量のサービス (guest/wasapiservice.golden、CI の Windows Server 2025)
+
+- GetService の IAudioClock・ISimpleAudioVolume・IAudioStreamVolume は、クライアントごとに生きている間は同じ物で、クライアントの参照を一つ持つ。
+  IUnknown は別のポインタ、IAudioClock2 は時計の三つ目のポインタ。プロセスで初めに IAudioClock を尋ねた GetService と、初めに作った
+  ISimpleAudioVolume は最後のエラーを 0 にする。
+- GetFrequency は流れの形式の一秒のバイト数で、位置はそのバイト数の単位。GetCharacteristics は 1。時刻は QueryPerformanceCounter と同じ 100 ナノ秒。
+- 再生の位置は、鳴らし始めてからの時間で周期の間も途切れずに進み (溜まりの減り方とは一致しない)、返したフレームの数で止まる。Stop の後は装置が
+  取った所まで進んで止まり、Reset で 0。
+- GetDevicePosition は鳴っている間に過ぎた周期の分 (480 の倍数) で、空になっても進み、Stop で止まり、Reset で戻らない。
+- ISimpleAudioVolume の音量は 0 から 1 (-0.0 は受ける。NaN と範囲の外は E_INVALIDARG)、SetMute の値はそのまま返る。NULL の出力先は 0x800706f4。
+  同じセッションの GUID のクライアントは値を分け合い、クライアントを全て手放しても残る。
+- IAudioStreamVolume はチャンネルごと。番号の外と、数の違う SetAllVolumes・GetAllVolumes は E_INVALIDARG、NULL は E_POINTER。SetAllVolumes は
+  一つでも範囲の外があれば何も変えない。

@@ -3,6 +3,7 @@
 use sake_save::Save;
 
 use super::messages::{PSN_APPLIED, PSN_HELP, PSN_APPLY, PSN_KILLACTIVE, PSN_QUERYCANCEL, PSN_RESET, PSN_WIZBACK, PSN_WIZFINISH, PSN_WIZNEXT, PSH_WIZARD};
+use super::modeless::Held;
 use crate::sheet::layout;
 
 /// PROPSHEETHEADERA の、後で使う欄。
@@ -42,6 +43,8 @@ pub struct Sheet {
     pub resources: bool,
     /// ヘッダーのアイコン (PSH_USEHICON のハンドルか PSH_USEICONID の番号や名前)。指定が無ければ 0。
     pub icon: u32,
+    /// ページのアイコンを並べた画像の並び。無ければ 0。
+    pub images: u32,
 }
 
 impl Sheet {
@@ -172,6 +175,10 @@ pub struct Open {
     pub restart: u32,
     /// 今の適用は PSM_APPLY が頼んだものか。適用のボタンと違い、適用の後の知らせを送らず TRUE を答える。
     pub asked: bool,
+    /// ページのアイコンを並べた画像の並び。シートの WM_DESTROY で壊す。無ければ 0。
+    pub images: u32,
+    /// モードレスのシートなら、WM_NCDESTROY で返すブロック。
+    pub modeless: Option<Held>,
 }
 
 impl Open {

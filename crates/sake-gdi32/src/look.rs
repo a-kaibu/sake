@@ -10,7 +10,8 @@ use sake_geom::Point;
 
 use super::draw::{PATCOPY, Target, copy_bitmap, dc_ref_of, draw_target, fill, paint};
 use super::surface::{Area, Region, Rgb, from_raw, to_raw};
-pub use super::text::draw::Smoothing;
+pub use super::text::draw::{Smoothing, segment_out};
+pub use sake_gdi32_core::textdraw::Segment;
 use super::text::draw::{label, label_size};
 use super::colorref::ColorRef;
 pub use super::sprite::{Picture, Sliced};

@@ -120,7 +120,14 @@ impl Flow<'_> {
                 Self::all(state, array)?;
                 Self::read(state, index)
             }
-            Node::Sample(_, one) | Node::Negate(one) | Node::Not(one) => Self::read(state, one),
+            Node::Negate(one) | Node::Not(one) => Self::read(state, one),
+            Node::Sample(_, one, level) => {
+                Self::read(state, one)?;
+                if let Some(level) = level {
+                    Self::read(state, level)?;
+                }
+                Ok(())
+            }
             Node::Binary(_, left, right) => {
                 Self::read(state, left)?;
                 Self::read(state, right)

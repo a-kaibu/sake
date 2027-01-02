@@ -10,6 +10,7 @@ use sake_linux_core::epoll::{self, Change, Event, Standing};
 
 use super::poll::{Wait, happened, milliseconds};
 use super::{Failure, Service};
+use crate::disk::Disk;
 use crate::calls::files::failure;
 use crate::disk::{INPUT, Port};
 use crate::end::{Case, End};
@@ -109,7 +110,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// `watch` の見張りを足すか替える。
     fn register(&mut self, watch: Watch, interest: Interest) -> Result<(), Failure> {
         if self.disk.port(watch.fd.cast_unsigned()).map_err(failure)? == Some(Port::Input) {
-            self.hear()?;
+            hear(self.disk, self.input)?;
         }
         let input = self.disk.fed.bits();
         self.disk.files.epoll_set(watch, interest, |happening| bits(happening, input)).map_err(failure)
@@ -132,25 +133,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         self.under_mask(mask, |service| service.collect(epoll, at, most, wait))
     }
 
-    /// 標準入力の今の様子を聞いて、新しく起きていれば、見張る epoll を起こす。
-    fn hear(&mut self) -> Result<(), Failure> {
-        let standing = match self.input.wait(Some(NOW)).map_err(|error| Failure::End(End::Host(error)))? {
-            Arrival::Nothing => Standing::Nothing,
-            Arrival::Ended => Standing::Ended,
-            Arrival::Bytes => Standing::Waiting(self.input.arrived().map_err(|error| Failure::End(End::Host(error)))?.len()),
-        };
-        let news = self.disk.fed.hear(standing);
-        if news != 0 {
-            self.disk.files.epoll_arrived(Stirred { outside: INPUT, bits: news });
-        }
-        Ok(())
-    }
-
     /// epoll `epoll` が標準入力を見張るなら、その様子を聞く。見張っているかを返す。
     pub(super) fn hear_for(&mut self, epoll: i32) -> Result<bool, Failure> {
         let watches = self.disk.files.epoll_asks(epoll, INPUT).map_err(failure)?.is_some();
         if watches {
-            self.hear()?;
+            hear(self.disk, self.input)?;
         }
         Ok(watches)
     }
@@ -177,7 +164,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if listens && !self.others {
             let limit = until.map(|until| Span::from_nanos(until.nanos().saturating_sub(self.host.now().nanos())));
             self.input.wait(limit).map_err(|error| Failure::End(End::Host(error)))?;
-            self.hear()?;
+            hear(self.disk, self.input)?;
             if self.epoll_readable(epoll)? {
                 return self.deliver(epoll, at, most);
             }
@@ -221,4 +208,18 @@ const fn bits(happening: Happening, input: u32) -> u32 {
         Happening::Outside(INPUT) => input,
         Happening::Outside(_) => WRITABLE,
     }
+}
+
+/// 標準入力の今の様子を聞いて、新しく起きていれば、見張る epoll と輪を起こす。
+pub(crate) fn hear<I: Input, S: Store>(disk: &mut Disk<S>, input: &mut I) -> Result<(), End> {
+    let standing = match input.wait(Some(NOW)).map_err(End::Host)? {
+        Arrival::Nothing => Standing::Nothing,
+        Arrival::Ended => Standing::Ended,
+        Arrival::Bytes => Standing::Waiting(input.arrived().map_err(End::Host)?.len()),
+    };
+    let news = disk.fed.hear(standing);
+    if news != 0 {
+        disk.files.epoll_arrived(Stirred { outside: INPUT, bits: news });
+    }
+    Ok(())
 }

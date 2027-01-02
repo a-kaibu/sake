@@ -1,6 +1,7 @@
 //! RECT の関数の性質。小さな矩形は含む画素を一つずつ数えて比べ、任意の矩形は proptest で確かめる。
 
-use proptest::prelude::{ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, proptest};
+use crate::testing::any_rect as rect;
+use proptest::prelude::{ProptestConfig, any, prop_assert, prop_assert_eq, proptest};
 use sake_geom::{Point, Rect};
 
 use crate::corners::{points, rectangles, shifted};
@@ -72,10 +73,6 @@ fn the_rect_sets_are_exact() {
             assert_eq!(difference(a, b), expected, "difference {a:?} {b:?}");
         }
     }
-}
-
-fn rect() -> impl Strategy<Value = Rect<i32>> {
-    (any::<i32>(), any::<i32>(), any::<i32>(), any::<i32>()).prop_map(|(left, top, right, bottom)| Rect { left, top, right, bottom })
 }
 
 /// `outer` が `inner` の全ての点を持つ (空の矩形は点が無い)。

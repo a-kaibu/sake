@@ -80,7 +80,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
     match stage {
         Stage::Uncalled { sheet, hwnd } => return Ok(cleared(sheet, hwnd)),
         // 持ち主のあるシートは、始めのページを作る前に活性になる (guest/sheetowned.golden の owner 0x00000006 0)。
-        Stage::Cleared { sheet, hwnd } if sheet.parent != 0 => return call(Export::SheetDialog, vec![hwnd], Stage::Adopted { sheet, hwnd }),
+        Stage::Cleared { sheet, hwnd } if sheet.parent != 0 && super::modeless::Held::of(&sheet).is_none() => return call(Export::SheetDialog, vec![hwnd], Stage::Adopted { sheet, hwnd }),
         Stage::Cleared { sheet, hwnd } => return initialized(state, sheet, hwnd),
         Stage::Unnoted { sheet, hwnd } => return Ok(sake_winapi::step::Step::Ask(super::Request::SetError(RESOURCE_ERROR), Stage::Noted { sheet, hwnd }.into())),
         Stage::Noted { sheet, hwnd } => return announce(Vec::new(), sheet, hwnd),
@@ -97,8 +97,13 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         Stage::Precreated { sheet, block } => precreated(state, sheet, block),
         Stage::Cookie { sheet, block } => Ok(sake_winapi::step::Step::Ask(super::Request::Procedure, Stage::Procedured { sheet, block, cookie: result }.into())),
         Stage::Procedured { sheet, block, cookie } => {
+            let args = vec![sheet.instance, block, sheet.parent, result, cookie];
+            if super::modeless::Held::of(&sheet).is_some() {
+                super::modeless::hide(state, block)?;
+                return call(Export::CreateDialog { wide: sheet.wide }, args, super::modeless::Stage::Created { block, cookie });
+            }
             let open = Export::DialogBox { wide: sheet.wide };
-            call(open, vec![sheet.instance, block, sheet.parent, result, cookie], closing::Stage::Closed { block, cookie, owned: sheet.owned, templates: sheet.templates })
+            call(open, args, closing::Stage::Closed { block, cookie, owned: sheet.owned, templates: sheet.templates })
         }
         Stage::Composed { sheet, hwnd } => call(Export::SetWindowText { wide: sheet.wide }, vec![hwnd, result], Stage::Retitled { sheet, hwnd, block: result }),
         Stage::Retitled { sheet, hwnd, block } => allocate(vec![(block, "シートの題名の文字列")], super::bytes_of(&template::TAB_UNITS), Stage::Sized { sheet, hwnd }),
@@ -160,7 +165,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
                 shown.window = result;
                 shown.placed = true;
             }
-            state.sheets.insert(hwnd, Open { page: result, shown: None, applied: false, pages, active: sheet.start, switching: false, hidden: 0, restart: 0, asked: false });
+            state.sheets.insert(hwnd, Open { page: result, shown: None, applied: false, pages, active: sheet.start, switching: false, hidden: 0, restart: 0, asked: false, images: sheet.images, modeless: super::modeless::Held::of(&sheet) });
             allocate(Vec::new(), vec![0; 32], Stage::Scratched { sheet, hwnd, page: result })
         }
         Stage::Scratched { sheet, hwnd, page } => {
