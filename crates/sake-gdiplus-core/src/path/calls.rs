@@ -7,10 +7,11 @@ use sake_ordered::BTreeMap;
 use sake_vector::real::Real;
 use sake_winapi::args::{DataLength, EnumNumber, GpPath};
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::GdiplusCase;
-use crate::objects::{Shelf, answer, give, give_nothing, held, held_mut, refused, rows, whole};
+use crate::objects::{Shelf, answer, give_to, give_nothing_to, held, held_mut, refused, rows, whole};
 
 mod arcs;
 mod building;
@@ -38,8 +39,8 @@ pub struct State<'a> {
 
 impl State<'_> {
     /// 道を渡す。
-    fn give(&mut self, path: Path, out: Va) -> Result<Answer, Halt> {
-        give(Shelf { made: &mut *self.made, table: &mut *self.paths }, &mut self.guest, path, out)
+    fn give(&mut self, path: Path, out: HandleOut) -> Result<Answer, Halt> {
+        give_to(Shelf { made: &mut *self.made, table: &mut *self.paths }, &mut self.guest, path, out)
     }
 
     /// 点を読む。数は `real` で REAL に直す。
@@ -61,9 +62,9 @@ impl State<'_> {
     }
 
     /// `count` 個の点 `points` と種類 `types` の道を作り、ポインタを `out` へ書く。
-    fn give_listed(&mut self, (points, types, count): (Va, Va, usize), fill: u32, out: Va, real: fn(u32) -> Real) -> Result<Answer, Halt> {
+    fn give_listed(&mut self, (points, types, count): (Va, Va, usize), fill: u32, out: HandleOut, real: fn(u32) -> Real) -> Result<Answer, Halt> {
         if count == 0 || fill > 1 {
-            return give_nothing(&mut self.guest, Status::OutOfMemory, out);
+            return give_nothing_to(&mut self.guest, Status::OutOfMemory, out);
         }
         let points = self.points((points, count), real)?;
         let types = self.guest.read_vec(types, count)?;
@@ -96,8 +97,8 @@ impl State<'_> {
 ///
 /// # 契約
 /// - 後: 起きていなければ GdiplusNotInitialized、どれかが NULL なら InvalidParameter、他は `None` @test(sake_gdiplus_core::path::calls::tests::a_listed_path_is_refused_in_order)
-fn refused_lists(running: bool, (points, types): (Va, Va), out: Va) -> Option<Status> {
-    refused(running, &[out, points, types])
+fn refused_lists(running: bool, (points, types): (Va, Va), out: HandleOut) -> Option<Status> {
+    refused(running, &[out.at(), points, types])
 }
 
 /// `GdipCreatePath(塗りの決まり, 出力先)`。
@@ -105,8 +106,8 @@ fn refused_lists(running: bool, (points, types): (Va, Va), out: Va) -> Option<St
 /// # 契約
 /// - 拒む: 番号が尽きれば `ObjectsRunOut`
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter、他は点の無い道のポインタを書いて Ok。塗りの決まりは番号のまま持つ @test(sake_gdiplus_core::path::calls::tests::a_new_path_is_empty_and_keeps_the_fill_number)
-pub fn create_path(mut state: State<'_>, (fill, out): (EnumNumber, Va)) -> Result<Answer, Halt> {
-    match refused(state.running, &[out]) {
+pub fn create_path(mut state: State<'_>, (fill, out): (EnumNumber, HandleOut)) -> Result<Answer, Halt> {
+    match refused(state.running, &[out.at()]) {
         Some(status) => Ok(answer(status)),
         None => state.give(Path::new(fill.0), out),
     }
@@ -117,13 +118,13 @@ pub fn create_path(mut state: State<'_>, (fill, out): (EnumNumber, Va)) -> Resul
 /// # 契約
 /// - 拒む: 点が多過ぎれば `ManyPoints`、触れられなければ access violation
 /// - 後: 起きていなければ GdiplusNotInitialized、どれかが NULL なら InvalidParameter、数が 0 か負か塗りの決まりが 0 でも 1 でもなければ NULL を書いて OutOfMemory、他は [`Path::of`] の道のポインタを書いて Ok (種類の並びが正しくなければ点の無い道) @test(sake_gdiplus_core::path::calls::tests::a_listed_path_holds_what_the_rules_make)
-pub fn create_path2(mut state: State<'_>, (points, types, count, fill, out): (Va, Va, DataLength, EnumNumber, Va)) -> Result<Answer, Halt> {
+pub fn create_path2(mut state: State<'_>, (points, types, count, fill, out): (Va, Va, DataLength, EnumNumber, HandleOut)) -> Result<Answer, Halt> {
     if let Some(status) = refused_lists(state.running, (points, types), out) {
         return Ok(answer(status));
     }
     match usize::try_from(count.0.cast_signed()) {
         Ok(count) => state.give_listed((points, types, count), fill.0, out, Real::from_bits),
-        Err(_) => give_nothing(&mut state.guest, Status::OutOfMemory, out),
+        Err(_) => give_nothing_to(&mut state.guest, Status::OutOfMemory, out),
     }
 }
 
@@ -132,7 +133,7 @@ pub fn create_path2(mut state: State<'_>, (points, types, count, fill, out): (Va
 /// # 契約
 /// - 拒む: [`create_path2`] の拒むもの
 /// - 後: [`create_path2`] と同じで、整数は最も近い REAL に直す。数が負のときは出力先に触れずに OutOfMemory @test(sake_gdiplus_core::path::calls::tests::a_listed_path_holds_what_the_rules_make)
-pub fn create_path2i(mut state: State<'_>, (points, types, count, fill, out): (Va, Va, DataLength, EnumNumber, Va)) -> Result<Answer, Halt> {
+pub fn create_path2i(mut state: State<'_>, (points, types, count, fill, out): (Va, Va, DataLength, EnumNumber, HandleOut)) -> Result<Answer, Halt> {
     if let Some(status) = refused_lists(state.running, (points, types), out) {
         return Ok(answer(status));
     }
@@ -147,8 +148,8 @@ pub fn create_path2i(mut state: State<'_>, (points, types, count, fill, out): (V
 /// # 契約
 /// - 拒む: 知らないポインタは `UnknownObject`、番号が尽きれば `ObjectsRunOut`
 /// - 後: 道か出力先が NULL なら InvalidParameter で出力先に触れない。他は同じ塗りの決まりと点の新しい道のポインタを書いて Ok @test(sake_gdiplus_core::path::calls::tests::a_clone_is_a_new_equal_path)
-pub fn clone_path(mut state: State<'_>, (path, out): (GpPath, Va)) -> Result<Answer, Halt> {
-    if out.get() == 0 {
+pub fn clone_path(mut state: State<'_>, (path, out): (GpPath, HandleOut)) -> Result<Answer, Halt> {
+    if out.at().get() == 0 {
         return Ok(answer(Status::InvalidParameter));
     }
     match held(state.paths, path.0)? {

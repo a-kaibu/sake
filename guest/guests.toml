@@ -7805,6 +7805,28 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64gdipcap"
+about = "gdipcap.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "gdippathrg"
+about = "GDI+ の道を作る・写す・読む関数と領域を作る関数を測るゲスト (`guest/gdippathrg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64gdippathrg"
+about = "gdippathrg.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdipdeep"
 about = "GDI+ の絵の色の並びの変換を、色と不透明度の全ての組と、16 ビットの色の全ての値で測るゲスト (`guest/gdipdeep.c`)。"
 golden = true

@@ -8,10 +8,11 @@ use sake_ordered::BTreeMap;
 use sake_vector::real::Real;
 use sake_winapi::args::{GpGraphics, GpRegion};
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::GdiplusCase;
-use crate::objects::{Shelf, answer, give, held, held_mut, refused, whole, words};
+use crate::objects::{Shelf, answer, give_to, held, held_mut, refused, whole, words};
 
 #[cfg(test)]
 mod tests;
@@ -32,13 +33,13 @@ pub struct State<'a> {
 
 impl State<'_> {
     /// 領域を渡す。
-    fn give(&mut self, region: Region, out: Va) -> Result<Answer, Halt> {
-        give(Shelf { made: &mut *self.made, table: &mut *self.regions }, &mut self.guest, region, out)
+    fn give(&mut self, region: Region, out: HandleOut) -> Result<Answer, Halt> {
+        give_to(Shelf { made: &mut *self.made, table: &mut *self.regions }, &mut self.guest, region, out)
     }
 
     /// ポインタ `rect` の長方形の領域を作り、ポインタを `out` へ書く。数は `real` で読む。
-    fn give_rect(&mut self, (rect, out): (Va, Va), real: fn(u32) -> Real) -> Result<Answer, Halt> {
-        if let Some(status) = refused(self.running, &[out, rect]) {
+    fn give_rect(&mut self, (rect, out): (Va, HandleOut), real: fn(u32) -> Real) -> Result<Answer, Halt> {
+        if let Some(status) = refused(self.running, &[out.at(), rect]) {
             return Ok(answer(status));
         }
         let region = Region::Rect(words::<4>(&mut self.guest, rect)?.map(real));
@@ -80,8 +81,8 @@ impl State<'_> {
 /// # 契約
 /// - 拒む: 番号が尽きれば `ObjectsRunOut`、書けなければ access violation
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter、他は限りの無い領域のポインタを書いて Ok @test(sake_gdiplus_core::region::calls::tests::a_region_is_made_and_deleted)
-pub fn create_region(mut state: State<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
-    match refused(state.running, &[out]) {
+pub fn create_region(mut state: State<'_>, (out,): (HandleOut,)) -> Result<Answer, Halt> {
+    match refused(state.running, &[out.at()]) {
         Some(status) => Ok(answer(status)),
         None => state.give(Region::Everything, out),
     }
@@ -92,7 +93,7 @@ pub fn create_region(mut state: State<'_>, (out,): (Va,)) -> Result<Answer, Halt
 /// # 契約
 /// - 拒む: 番号が尽きれば `ObjectsRunOut`、読み書きできなければ access violation
 /// - 後: 起きていなければ GdiplusNotInitialized、長方形か出力先が NULL なら InvalidParameter、他は値を確かめずに持つ領域のポインタを書いて Ok @test(sake_gdiplus_core::region::calls::tests::a_region_is_made_and_deleted)
-pub fn create_region_rect(mut state: State<'_>, (rect, out): (Va, Va)) -> Result<Answer, Halt> {
+pub fn create_region_rect(mut state: State<'_>, (rect, out): (Va, HandleOut)) -> Result<Answer, Halt> {
     state.give_rect((rect, out), Real::from_bits)
 }
 
@@ -101,7 +102,7 @@ pub fn create_region_rect(mut state: State<'_>, (rect, out): (Va, Va)) -> Result
 /// # 契約
 /// - 拒む: [`create_region_rect`] の拒むもの
 /// - 後: [`create_region_rect`] と同じで、整数は最も近い REAL に直す @test(sake_gdiplus_core::region::calls::tests::a_region_is_made_and_deleted)
-pub fn create_region_rect_i(mut state: State<'_>, (rect, out): (Va, Va)) -> Result<Answer, Halt> {
+pub fn create_region_rect_i(mut state: State<'_>, (rect, out): (Va, HandleOut)) -> Result<Answer, Halt> {
     state.give_rect((rect, out), whole)
 }
 

@@ -1,5 +1,6 @@
 //! 線の端の関数の性質: 替えた値が読み返せること、拒んだ呼び出しが何も変えないこと、引数の確かめの順。形の規則は `sake-gdiplus-rules` が確かめる。
 
+use sake_winapi::portable::HandleOut;
 use proptest::prelude::*;
 
 use super::*;
@@ -31,7 +32,7 @@ impl World {
 
     fn arrow(&mut self, height: f32, width: f32, filled: u32) -> GpCap {
         let real = |value: f32| Real::from_bits(value.to_bits());
-        let made = create_adjustable_arrow_cap(self.state(true), (real(height), real(width), Bool32(filled), Va::new(BASE)));
+        let made = create_adjustable_arrow_cap(self.state(true), (real(height), real(width), Bool32(filled), HandleOut::narrow(Va::new(BASE))));
         assert_eq!(made, Ok(status(Status::Ok)));
         GpCap(self.word(BASE))
     }
@@ -133,7 +134,7 @@ proptest! {
     fn a_cap_from_paths_is_not_an_arrow(running: bool, base: u32, inset in bits(), known: bool) {
         let mut world = World::new();
         let path = GpPath(if known { 8001 } else { 8008 });
-        let args = (path, GpPath(0), EnumNumber(base), Real::from_bits(inset), Va::new(OUT));
+        let args = (path, GpPath(0), EnumNumber(base), Real::from_bits(inset), HandleOut::narrow(Va::new(OUT)));
         let made = create_custom_line_cap(world.state(running), args);
         if !running {
             prop_assert_eq!(made, Ok(status(Status::NotInitialized)));
@@ -151,14 +152,14 @@ proptest! {
         } else {
             prop_assert!(world.caps.is_empty());
         }
-        let both_null = (GpPath(0), GpPath(0), EnumNumber(base), Real::from_bits(inset), Va::new(OUT));
+        let both_null = (GpPath(0), GpPath(0), EnumNumber(base), Real::from_bits(inset), HandleOut::narrow(Va::new(OUT)));
         if running {
             prop_assert_eq!(create_custom_line_cap(world.state(true), both_null), Ok(status(Status::InvalidParameter)));
         }
-        let no_out = (path, GpPath(0), EnumNumber(base), Real::from_bits(inset), Va::new(0));
+        let no_out = (path, GpPath(0), EnumNumber(base), Real::from_bits(inset), HandleOut::narrow(Va::new(0)));
         let expected = if running { Status::InvalidParameter } else { Status::NotInitialized };
         prop_assert_eq!(create_custom_line_cap(world.state(running), no_out), Ok(status(expected)));
-        let arrow = create_adjustable_arrow_cap(world.state(running), (Real::ZERO, Real::ZERO, Bool32(base), Va::new(0)));
+        let arrow = create_adjustable_arrow_cap(world.state(running), (Real::ZERO, Real::ZERO, Bool32(base), HandleOut::narrow(Va::new(0))));
         prop_assert_eq!(arrow, Ok(status(expected)));
     }
 
@@ -171,7 +172,7 @@ proptest! {
         let mut world = World::new();
         let cap = world.arrow(height, width, filled);
         world.memory.put(OUT, &[7; 4]).unwrap_or_default();
-        let copied = clone_custom_line_cap(world.state(true), (cap, Va::new(OUT)));
+        let copied = clone_custom_line_cap(world.state(true), (cap, HandleOut::narrow(Va::new(OUT))));
         let original = world.caps.get(&cap.0).copied();
         let expected = original.and_then(Cap::copied);
         if let Some(expected) = expected {
@@ -187,7 +188,7 @@ proptest! {
         }
         prop_assert!(world.caps.contains_key(&cap.0));
         prop_assert_eq!(delete_custom_line_cap(world.state(true), (GpCap(0),)), Ok(status(Status::InvalidParameter)));
-        prop_assert_eq!(clone_custom_line_cap(world.state(true), (GpCap(0), Va::new(OUT))), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(clone_custom_line_cap(world.state(true), (GpCap(0), HandleOut::narrow(Va::new(OUT)))), Ok(status(Status::InvalidParameter)));
     }
 
     #[test]

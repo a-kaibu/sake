@@ -20,13 +20,13 @@ fn regions<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
 
 /// 領域の関数。
 pub static APIS: [Api; 9] = [
-    api!(Gdiplus, "GdipCreateRegion", narrow pure(regions) calls::create_region),
-    api!(Gdiplus, "GdipCreateRegionRect", narrow pure(regions) calls::create_region_rect),
-    api!(Gdiplus, "GdipCreateRegionRectI", narrow pure(regions) calls::create_region_rect_i),
-    api!(Gdiplus, "GdipDeleteRegion", narrow pure(regions) calls::delete_region),
+    api!(Gdiplus, "GdipCreateRegion", pure(regions) calls::create_region),
+    api!(Gdiplus, "GdipCreateRegionRect", pure(regions) calls::create_region_rect),
+    api!(Gdiplus, "GdipCreateRegionRectI", pure(regions) calls::create_region_rect_i),
+    api!(Gdiplus, "GdipDeleteRegion", pure(regions) calls::delete_region),
     api!(Gdiplus, "GdipGetRegionBounds", narrow pure(regions) calls::get_region_bounds),
     api!(Gdiplus, "GdipGetRegionBoundsI", narrow pure(regions) calls::get_region_bounds_i),
     api!(Gdiplus, "GdipIsEmptyRegion", narrow pure(regions) calls::is_empty_region),
-    api!(Gdiplus, "GdipSetEmpty", narrow pure(regions) calls::set_empty),
-    api!(Gdiplus, "GdipSetInfinite", narrow pure(regions) calls::set_infinite),
+    api!(Gdiplus, "GdipSetEmpty", pure(regions) calls::set_empty),
+    api!(Gdiplus, "GdipSetInfinite", pure(regions) calls::set_infinite),
 ];

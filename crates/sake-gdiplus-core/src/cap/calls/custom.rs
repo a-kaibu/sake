@@ -7,8 +7,8 @@ use super::*;
 /// # 契約
 /// - 拒む: 表に無いポインタなら `UnknownObject`、番号が尽きれば `ObjectsRunOut`
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先か両方の道が NULL なら InvalidParameter で出力先に触れない。他は [`fits`] が拒めば NULL を書いてその状態、拒まなければ新しい線の端のポインタを書いて Ok @test(sake::guests gdipcap::the_default_host_matches_windows)
-pub fn create_custom_line_cap(mut state: State<'_>, (fill, stroke, base, inset, out): (GpPath, GpPath, EnumNumber, Real, Va)) -> Result<Answer, Halt> {
-    if let Some(status) = refused(state.running, &[out]) {
+pub fn create_custom_line_cap(mut state: State<'_>, (fill, stroke, base, inset, out): (GpPath, GpPath, EnumNumber, Real, HandleOut)) -> Result<Answer, Halt> {
+    if let Some(status) = refused(state.running, &[out.at()]) {
         return Ok(answer(status));
     }
     if fill.0 == 0 && stroke.0 == 0 {
@@ -17,7 +17,7 @@ pub fn create_custom_line_cap(mut state: State<'_>, (fill, stroke, base, inset, 
     let (fill, stroke) = (state.path_or_none(fill)?, state.path_or_none(stroke)?);
     match fits(&fill, &stroke) {
         Ok(()) => state.give(Cap::plain(base.0, inset), out),
-        Err(status) => give_nothing(&mut state.guest, status, out),
+        Err(status) => give_nothing_to(&mut state.guest, status, out),
     }
 }
 
@@ -26,8 +26,8 @@ pub fn create_custom_line_cap(mut state: State<'_>, (fill, stroke, base, inset, 
 /// # 契約
 /// - 拒む: 番号が尽きれば `ObjectsRunOut`
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter、他は中の切れ込みが 0 の矢じり ([`Cap::arrow`]) のポインタを書いて Ok。塗りの長さは確かめない @test(sake::guests gdipcap::the_default_host_matches_windows)
-pub fn create_adjustable_arrow_cap(mut state: State<'_>, (height, width, filled, out): (Real, Real, Bool32, Va)) -> Result<Answer, Halt> {
-    match refused(state.running, &[out]) {
+pub fn create_adjustable_arrow_cap(mut state: State<'_>, (height, width, filled, out): (Real, Real, Bool32, HandleOut)) -> Result<Answer, Halt> {
+    match refused(state.running, &[out.at()]) {
         Some(status) => Ok(answer(status)),
         None => state.give(Cap::arrow(Arrow { height, width, middle: Real::ZERO, filled: filled.0 }), out),
     }
@@ -38,14 +38,14 @@ pub fn create_adjustable_arrow_cap(mut state: State<'_>, (height, width, filled,
 /// # 契約
 /// - 拒む: 表に無いポインタなら `UnknownObject`、番号が尽きれば `ObjectsRunOut`
 /// - 後: 端が NULL なら InvalidParameter。塗る矢じりの塗りの長さが 2^-23 より小さければ NULL を書いて NotImplemented、他は同じ新しい端 ([`Cap::copied`]) のポインタを書いて Ok。出力先は NULL でも確かめずに書く (access violation) @test(sake::guests gdipcap::the_default_host_matches_windows)
-pub fn clone_custom_line_cap(mut state: State<'_>, (cap, out): (GpCap, Va)) -> Result<Answer, Halt> {
+pub fn clone_custom_line_cap(mut state: State<'_>, (cap, out): (GpCap, HandleOut)) -> Result<Answer, Halt> {
     let cap = match held(state.caps, cap.0)? {
         Ok(cap) => *cap,
         Err(status) => return Ok(answer(status)),
     };
     match cap.copied() {
         Some(copy) => state.give(copy, out),
-        None => give_nothing(&mut state.guest, Status::NotImplemented, out),
+        None => give_nothing_to(&mut state.guest, Status::NotImplemented, out),
     }
 }
 
