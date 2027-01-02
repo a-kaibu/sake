@@ -67,7 +67,7 @@ static void made(const char *name, DWORD st, const GPOBJ *got) {
     end_line();
 }
 
-/* 絵の値と画素。 */
+/* 絵の値と、中の画素と外の一つ。 */
 static void show(const char *name, GPOBJ image) {
     REAL rect[4] = {UNSET, UNSET, UNSET, UNSET}, w = UNSET, h = UNSET, dpi[2] = {UNSET, UNSET};
     int unit = 0x55, size = 0x55;
@@ -114,11 +114,32 @@ static void show(const char *name, GPOBJ image) {
         say(" row");
         for (x = 0; x < 3; x++) {
             DWORD color = UNSET;
-            say_status(GdipBitmapGetPixel(image, (int)x, (int)y, &color));
-            word(color);
+            DWORD st = GdipBitmapGetPixel(image, (int)x, (int)y, &color);
+            say_status(st);
+            /* 外の画素を読むと、本物が色に書く値は呼ぶたびに決まらない。 */
+            if (!st) word(color);
         }
         end_line();
     }
+    gp_flush();
+}
+
+static void resolution_of(GPOBJ image) {
+    REAL dpi[2] = {UNSET, UNSET};
+    GdipGetImageHorizontalResolution(image, &dpi[0]);
+    GdipGetImageVerticalResolution(image, &dpi[1]);
+    say_words(dpi, 2);
+}
+
+/* 90 度回す前と後の解像度。 */
+static void turned(const char *name, GPOBJ image) {
+    say(name);
+    resolution_of(image);
+    say(" ");
+    say_status(GdipImageRotateFlip(image, 1));
+    resolution_of(image);
+    end_line();
+    GdipDisposeImage(image);
     gp_flush();
 }
 
@@ -146,6 +167,49 @@ static void frames(GPOBJ image) {
     end_line();
     status("select-null", GdipImageSelectActiveFrame(NULL, FRAME_PAGE, 0));
     status("ids", GdipGetPropertyIdList(image, 0, ids));
+}
+
+/* 回したときの解像度を、作り方ごとに。 */
+static void rotations(void) {
+    static const struct {
+        const char *name;
+        DWORD from;
+        int area;
+        DWORD to;
+    } CASES[] = {
+        {"turn-scan0", 0x26200a, 0, 0},         {"turn-clone", 0x26200a, 1, 0},
+        {"turn-area-same", 0x26200a, 2, 0x26200a}, {"turn-area-rgb", 0x26200a, 2, 0x22009},
+        {"turn-whole-rgb", 0x26200a, 3, 0x22009},  {"turn-whole-same", 0x26200a, 3, 0x26200a},
+    };
+    unsigned i;
+    for (i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
+        GPOBJ image = 0, got = 0;
+        GdipCreateBitmapFromScan0(3, 3, 16, CASES[i].from, pixels, &image);
+        GdipBitmapSetResolution(image, 100.0f, 150.0f);
+        if (CASES[i].area == 0) {
+            turned(CASES[i].name, image);
+            continue;
+        }
+        if (CASES[i].area == 1) GdipCloneImage(image, &got);
+        if (CASES[i].area == 2) GdipCloneBitmapAreaI(1, 0, 2, 3, CASES[i].to, image, &got);
+        if (CASES[i].area == 3) GdipCloneBitmapAreaI(0, 0, 3, 3, CASES[i].to, image, &got);
+        turned(CASES[i].name, got);
+        GdipDisposeImage(image);
+    }
+    {
+        GPOBJ image = 0, got = 0;
+        DWORD color;
+        GdipCreateBitmapFromScan0(3, 3, 16, 0x26200a, pixels, &image);
+        GdipBitmapSetResolution(image, 100.0f, 150.0f);
+        GdipCloneBitmapAreaI(1, 0, 2, 3, 0x22009, image, &got);
+        GdipBitmapGetPixel(got, 0, 0, &color);
+        turned("turn-area-read", got);
+        got = 0;
+        GdipCloneBitmapAreaI(1, 0, 2, 3, 0x22009, image, &got);
+        GdipBitmapSetResolution(got, 120.0f, 180.0f);
+        turned("turn-area-set", got);
+        GdipDisposeImage(image);
+    }
 }
 
 static void palettes(void) {
@@ -225,6 +289,24 @@ void entry(void) {
     made("bad-format", GdipCreateBitmapFromScan0(3, 3, 0, 7, NULL, &other), &other);
     status("scan0-null-out", GdipCreateBitmapFromScan0(3, 3, 0, 0x26200a, NULL, NULL));
     palettes();
+    rotations();
+    {
+        static const int PELS[][2] = {{0, 0}, {3780, 0}, {0, 3780}, {2000, 5000}, {1, 1}, {-1, -1}};
+        unsigned i;
+        for (i = 0; i < sizeof PELS / sizeof PELS[0]; i++) {
+            DWORD flags = 0x55;
+            info.across = PELS[i][0];
+            info.down = PELS[i][1];
+            image = 0;
+            GdipCreateBitmapFromGdiDib(&info, pixels, &image);
+            say("dib-pels");
+            say_status(GdipGetImageFlags(image, &flags));
+            word(flags);
+            resolution_of(image);
+            end_line();
+            GdipDisposeImage(image);
+        }
+    }
     status("dispose-null", GdipDisposeImage(NULL));
     GdiplusShutdown(token);
     gp_flush();
