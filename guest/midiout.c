@@ -228,6 +228,60 @@ static void volumes(HMIDIOUT handle) {
     line("message.unknown", midiOutMessage(handle, 0x7000, 0, 0));
 }
 
+/* 列に入った winmm のメッセージを書く。 */
+static void posted(const char *label) {
+    MSG msg;
+    DWORD found = 0;
+    while (PeekMessageA(&msg, NULL, 0x3C0, 0x3CF, 1)) {
+        line(label, msg.message);
+        line("  handle", msg.wParam != 0);
+        line("  header", msg.lParam == (LPARAM)&header);
+        found++;
+    }
+    line("  posted", found);
+}
+
+static void queued(DWORD_PTR target, DWORD flags) {
+    HMIDIOUT handle = NULL;
+    line("open.queued", midiOutOpen(&handle, 0, target, 7, flags));
+    posted("  open.message");
+    clear();
+    midiOutPrepareHeader(handle, &header, sizeof header);
+    line("  long", midiOutLongMsg(handle, &header, sizeof header));
+    posted("  long.message");
+    midiOutUnprepareHeader(handle, &header, sizeof header);
+    line("  close", midiOutClose(handle));
+    posted("  close.message");
+}
+
+static void targets(void) {
+    HMIDIOUT handle = NULL;
+    HMIDIOUT other = NULL;
+    HWND window = CreateWindowExA(0, "STATIC", "midiout", 0, 0, 0, 10, 10, NULL, NULL, NULL, NULL);
+    line("open.bad-window", midiOutOpen(&handle, 0, 0x7777, 0, CALLBACK_WINDOW));
+    queued((DWORD_PTR)window, CALLBACK_WINDOW);
+    queued(GetCurrentThreadId(), 0x00020000u);
+    line("open.device", midiOutOpen(&handle, 0, 0, 0, 0));
+    line("open.mapper-too", midiOutOpen(&other, 0xFFFFFFFFu, 0, 0, 0));
+    if (other != NULL) {
+        midiOutClose(other);
+    }
+    midiOutClose(handle);
+    handle = NULL;
+    other = NULL;
+    line("open.mapper", midiOutOpen(&handle, 0xFFFFFFFFu, 0, 0, 0));
+    line("open.mapper-again", midiOutOpen(&other, 0xFFFFFFFFu, 0, 0, 0));
+    if (other != NULL) {
+        midiOutClose(other);
+    }
+    other = NULL;
+    line("open.device-too", midiOutOpen(&other, 0, 0, 0, 0));
+    if (other != NULL) {
+        midiOutClose(other);
+    }
+    midiOutClose(handle);
+}
+
 static void opening(void) {
     HMIDIOUT handle = NULL;
     HMIDIOUT second = NULL;
@@ -289,6 +343,7 @@ void entry(void) {
     main_thread = GetCurrentThreadId();
     devices();
     opening();
+    targets();
     line("other-thread", other_thread != 0);
     ExitProcess(42);
 }
