@@ -17,6 +17,13 @@ static void *share(const char *name, void *target, const DWORD *iid, void *data,
     return hr == 0 ? made : NULL;
 }
 
+/* 作れたビットマップだけを放して、参照の数を書く。 */
+static void dropped(const char *name, void *made) {
+    if (made) {
+        release_line(name, made);
+    }
+}
+
 /* 面を塗り直してから `bitmap` を左上に描いて、面の画素を書く。 */
 static void drawn(const char *name, void *bitmap) {
     static const DWORD back[4] = {ZERO, ZERO, ZERO, ONE};
@@ -56,10 +63,10 @@ static void bitmaps(void *device) {
     values("dense", dpi);
     zero = share("nothing", context, iid_bitmap, source, nothing);
     values("nothing", zero);
-    release_line("other.release", share("other", context, iid_bitmap, source, other));
-    release_line("opaque.release", share("opaque", context, iid_bitmap, source, opaque));
-    release_line("straight.release", share("straight", context, iid_bitmap, source, straight));
-    release_line("dots.release", share("dots", context, iid_bitmap, source, dots));
+    dropped("other.release", share("other", context, iid_bitmap, source, other));
+    dropped("opaque.release", share("opaque", context, iid_bitmap, source, opaque));
+    dropped("straight.release", share("straight", context, iid_bitmap, source, straight));
+    dropped("dots.release", share("dots", context, iid_bitmap, source, dots));
     again = same ? share("again", context, iid_bitmap, same, NULL) : NULL;
     values("again", again);
     if (same) {
@@ -78,21 +85,21 @@ static void bitmaps(void *device) {
     share("far", far, iid_bitmap, source, NULL);
     line("compatible", SLOT(CALL5, context, TARGET_CREATE_COMPATIBLE_RENDER_TARGET)(context, 0, 0, 0, 0, (DWORD)&compatible));
     if (compatible) {
-        release_line("compatible.shared", share("compatible", compatible, iid_bitmap, source, NULL));
-        release_line("compatible.release", compatible);
+        dropped("compatible.shared", share("compatible", compatible, iid_bitmap, source, NULL));
+        dropped("compatible.release", compatible);
     }
-    release_line("source.release", source);
+    dropped("source.release", source);
     if (same) {
         drawn("orphan", same);
     }
-    release_line("sibling.shared", stranger);
-    release_line("sibling.release", sibling);
-    release_line("far.release", far);
-    release_line("brush.release", brush);
-    release_line("again.release", again);
-    release_line("nothing.release", zero);
-    release_line("dense.release", dpi);
-    release_line("same.release", same);
+    dropped("sibling.shared", stranger);
+    dropped("sibling.release", sibling);
+    dropped("far.release", far);
+    dropped("brush.release", brush);
+    dropped("again.release", again);
+    dropped("nothing.release", zero);
+    dropped("dense.release", dpi);
+    dropped("same.release", same);
 }
 
 static void surfaces(void) {
@@ -106,7 +113,7 @@ static void surfaces(void) {
     if (made) {
         bitmap_state("surface", made);
         line("  surface refs", references(surface));
-        release_line("surface.release", made);
+        dropped("surface.release", made);
     }
     release_line("surface.plain", share("surface.plain", context, iid_dxgi_surface, surface, plain));
     release_line("surface.nothing", share("surface.nothing", context, iid_dxgi_surface, surface, nothing));
@@ -131,9 +138,9 @@ void entry(void) {
     bitmaps(device);
     surfaces();
     SLOT(CALL1, context, CONTEXT_SET_TARGET)(context, 0);
-    release_line("screen.release", screen);
-    release_line("context.release", context);
-    release_line("device.release", device);
+    dropped("screen.release", screen);
+    dropped("context.release", context);
+    dropped("device.release", device);
     SLOT(CALL0, surface, D3D9_RELEASE)(surface);
     SLOT(CALL0, texture, D3D9_RELEASE)(texture);
     measure_end("d2dshare");
