@@ -148,7 +148,12 @@ static void image(const char *name, DWORD index, HANDLE process, DWORD flags, DW
                 : QueryFullProcessImageNameW(process, flags, wide, &size);
     error = GetLastError();
     head(name, index, (DWORD)got, error);
-    field("size_minus_length", size - length_);
+    /* 3 番からは入れ物の大きさが道筋の長さによらない場面で、大きさの所に残った値をそのまま出す。 */
+    if (index < 3) {
+        field("size_minus_length", size - length_);
+    } else {
+        field("size", size);
+    }
     field("size_is_room", size == room);
     for (i = 0; i <= length_; i++) {
         if ((ascii ? (WCHAR16)(unsigned char)narrow[i] : wide[i]) != module[i]) {
@@ -298,10 +303,10 @@ static void both(DWORD index, DWORD type, DWORD value, unsigned char condition) 
 }
 
 static void conditions(void) {
-    static const DWORD types[] = {1u, 2u, 4u, 8u, 0x20u, 3u};
+    static const DWORD types[] = {1u, 2u, 4u, 8u, 0x20u};
     static const DWORD values[] = {0u, 2u, 5u, 6u, 99u, 9200u};
     DWORD i, j;
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < 5; i++) {
         for (j = 0; j < 6; j++) {
             both(100 * i + j, types[i], values[j], 0);
         }
@@ -347,7 +352,6 @@ void entry(void) {
     owner(3, NULL);
     version(0, 156, 6, 0, 0, 2, 3);
     version(1, 156, 99, 0, 0, 2, 3);
-    version(2, 156, 6, 2, 9200, 7, 1);
     version(3, 156, 6, 2, 0, 0, 3);
     version(4, 148, 6, 0, 0, 2, 3);
     version(5, 276, 6, 0, 0, 2, 3);

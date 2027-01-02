@@ -8,7 +8,7 @@ use sake_winapi::args::{Flags, Number};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Answer;
 
-use super::{Language, Preferred, Speaking, found, get_system_preferred, get_thread_preferred, merged, set_thread_preferred};
+use super::{Language, Preferred, Speaking, found, get_system_preferred, get_thread_preferred, get_thread_ui_language, merged, set_thread_preferred};
 use crate::codepage::CodePage;
 
 fn thread() -> ThreadId {
@@ -111,4 +111,14 @@ proptest! {
         prop_assert_eq!(answer, Ok(Answer::new(1)));
         prop_assert_eq!(read(&memory, COUNT, 4), 1_u32.to_le_bytes());
     }
+}
+
+#[test]
+fn the_ui_language_follows_the_thread_list() {
+    let mut memory = filled();
+    let mut preferred = Preferred::default();
+    let asked = |preferred: &mut Preferred, memory: &mut sake_ordered::BTreeMap<u32, u8>| get_thread_ui_language(Speaking { code_page: CodePage::Western, thread: thread(), preferred, guest: Guest::sole(memory) }, ()).unwrap().value;
+    assert_eq!(asked(&mut preferred, &mut memory), 0x409);
+    preferred.0.insert(thread(), vec![language("fr-FR")]);
+    assert_eq!(asked(&mut preferred, &mut memory), 0x40c);
 }
