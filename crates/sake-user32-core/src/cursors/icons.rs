@@ -2,6 +2,7 @@
 //!
 //! Windows 実機 (guest/iconown.golden・copyrest.golden・iconclass.golden・drawicon.golden) で測った規則。
 
+use sake_geom::Size;
 use sake_core::end::{Broken, Case};
 use sake_winapi::args::{Extent, Hicon, Hinstance, Number};
 use sake_winapi::error::WinError;
@@ -117,15 +118,6 @@ pub const fn copied(standing: Standing, picture: Option<&Picture>) -> Result<Cop
     })
 }
 
-/// CreateIcon の引数の幅と高さ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Extents {
-    /// 幅。
-    pub width: i32,
-    /// 高さ。
-    pub height: i32,
-}
-
 /// CreateIcon の大きさの答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sized {
@@ -140,9 +132,9 @@ pub enum Sized {
 /// # 契約
 /// - 拒む: 負の高さ (Windows で測っていない) なら `None`
 /// - 後: 0 の幅か高さは ERROR_INVALID_PARAMETER の NULL、負の幅は最後のエラーを変えずに NULL、他はその大きさ @kani(user_icon_sized)
-#[flux_rs::spec(fn(Extents) -> Option<Sized>)]
+#[flux_rs::spec(fn(Size<i32>) -> Option<Sized>)]
 #[must_use]
-pub const fn sized(Extents { width, height }: Extents) -> Option<Sized> {
+pub const fn sized(Size { width, height }: Size<i32>) -> Option<Sized> {
     if height < 0 {
         return None;
     }
@@ -205,7 +197,7 @@ fn refused(case: User32Case) -> Halt {
 /// # 契約
 /// - 後: AND と XOR の面を読んでアイコンを作り、ハンドルを返す (最後のエラーは変えない)。大きさが悪ければ [`sized`] の NULL @test(a_created_icon_keeps_its_planes_until_destroyed) @test(sake::guests iconown::the_default_host_matches_windows)
 pub fn create_icon(mut view: Creating<'_>, (_instance, width, height, color_planes, bits, and, xor): (Hinstance, Extent, Extent, Number, Number, Va, Va)) -> Result<Answer, Halt> {
-    let (width, height) = match sized(Extents { width: width.0, height: height.0 }).ok_or(refused(User32Case::NegativeIconHeight))? {
+    let (width, height) = match sized(Size { width: width.0, height: height.0 }).ok_or(refused(User32Case::NegativeIconHeight))? {
         Sized::Make(width, height) => (width, height),
         Sized::Fail(Some(error)) => return Ok(Answer::fail(error, 0)),
         Sized::Fail(None) => return Ok(Answer::new(0)),

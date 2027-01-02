@@ -1,5 +1,6 @@
 //! アイコンのハンドルの種類と CreateIcon・DestroyIcon・CopyIcon の性質。
 
+use sake_geom::Size;
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{Extent, Hicon, Hinstance, Number};
@@ -7,7 +8,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
-use super::{Copied, Extents, Iconing, SharedHandles, Sized, Standing, copied, copy_icon, create_icon, destroy_icon, sized, standing};
+use super::{Copied, Iconing, SharedHandles, Sized, Standing, copied, copy_icon, create_icon, destroy_icon, sized, standing};
 use crate::captionicons::CaptionIcons;
 use crate::classes::Class;
 use crate::cursors::calls::{Creating, SharedCursors};
@@ -89,7 +90,7 @@ proptest! {
     /// CreateIcon の大きさ: 負の高さは拒み、正の大きさはそのまま作る。
     #[test]
     fn a_size_is_made_only_when_both_sides_are_positive(width in -4_i32..4, height in -4_i32..4) {
-        let got = sized(Extents { width, height });
+        let got = sized(Size { width, height });
         prop_assert_eq!(got.is_none(), height < 0);
         if width > 0 && height > 0 {
             prop_assert_eq!(got, Some(Sized::Make(width.cast_unsigned(), height.cast_unsigned())));

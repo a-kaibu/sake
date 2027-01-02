@@ -21,7 +21,7 @@ pub fn inside(words: Words, size: Size) -> Result<Rect, Refusal> {
         return Err(Refusal::ValueOverflow);
     };
     let rect = Rect { x, y, size: Size { width, height } };
-    if width == 0 || height == 0 || !size.holds(rect) { Err(Refusal::InvalidArgument) } else { Ok(rect) }
+    if width == 0 || height == 0 || !rect.fits(size) { Err(Refusal::InvalidArgument) } else { Ok(rect) }
 }
 
 /// 絵の中の矩形。負の値も E_INVALIDARG で断る (切り抜き)。

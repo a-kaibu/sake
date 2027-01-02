@@ -3,7 +3,7 @@
 //! 全て Windows 実機 (guest/wicpalette.golden) で測った。失敗した初期化は前の中身を残し、最後のエラーはどの方法も変えない。
 
 use sake_windowscodecs_core::object::releasing;
-use sake_image::Palette;
+use sake_image::{Palette, Rect};
 use sake_windowscodecs_core::palette as calls;
 use sake_windowscodecs_core::palette::picked;
 
@@ -67,7 +67,7 @@ impl calls::Palettes for Windowscodecs {
 pub(super) fn sampled(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, bitmap: u32, count: usize, transparent: bool) -> Result<Palette, Halt> {
     let facts = source::facts(ctx, api, bitmap)?;
     let colors = source_palette(ctx, api, bitmap, facts.format)?;
-    let rows = source::rows(ctx, api, bitmap, facts.size.full())?;
+    let rows = source::rows(ctx, api, bitmap, Rect::whole(facts.size))?;
     Ok(picked(facts.format, colors.as_ref(), facts.size.width, &rows.bytes, count, transparent)?)
 }
 

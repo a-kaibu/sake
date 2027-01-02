@@ -1,3 +1,4 @@
+use sake_raster::geom::Size;
 use proptest::prelude::*;
 use sake_winapi::args::{ComObject, Flags, Hwnd, Number};
 use sake_winapi::step::{Operation as _, Step};
@@ -5,12 +6,11 @@ use sake_winapi::step::{Operation as _, Step};
 use super::handlers::{RestoreDisplayMode, SetCooperativeLevel, SetDisplayMode, SetDisplayModeFirst};
 use super::{Covering, Initial, Looked, Screenwise, Told};
 use crate::borrow::bench::{THIS, memory, run, table};
-use crate::cover::Extent;
 use crate::faces::{DrawVersion, Maker};
 use crate::held::Device;
 use crate::objects::Kind;
 
-const SCREEN: Extent = Extent { width: 1024, height: 768 };
+const SCREEN: Size<u32> = Size { width: 1024, height: 768 };
 
 proptest! {
     #[test]

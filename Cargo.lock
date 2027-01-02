@@ -2485,6 +2485,7 @@ dependencies = [
  "libm",
  "proptest",
  "roxmltree",
+ "sake-geom",
  "sake-num",
  "sake-ordered",
  "sake-save",

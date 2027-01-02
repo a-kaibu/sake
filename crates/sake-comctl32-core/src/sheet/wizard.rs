@@ -3,7 +3,8 @@
 //! Windows 実機 (guest/sheetwizard.golden、en-US、"MS Shell Dlg" 8) で測った決まり: 枠のひな形は 290x46 (ダイアログの単位) で、
 //! クライアントはページより横に 21、縦に 70 大きい。ボタンはひな形の場所から増えた分だけ動き、ヘルプを出さなければさらに右へ寄る。
 
-use super::layout::{Act, Area, BUTTON, Extent, Move, Target};
+use sake_geom::Size;
+use super::layout::{Act, Area, BUTTON, Move, Target};
 
 /// 戻るのボタンの番号。
 pub const BACK_ID: u32 = 12323;
@@ -16,10 +17,10 @@ const LINE_ID: u32 = 12326;
 /// 見出しの下の線の番号 (出さない)。
 const HEADER_LINE_ID: u32 = 12327;
 /// ページの大きさの下限 (276 x 120 ダイアログの単位)。
-pub const SMALLEST_PAGE: Extent = Extent { width: 414, height: 195 };
+pub const SMALLEST_PAGE: Size<i32> = Size { width: 414, height: 195 };
 
 /// ひな形の始めのクライアントがページより大きい分。
-const MARGIN: Extent = Extent { width: 21, height: 70 };
+const MARGIN: Size<i32> = Size { width: 21, height: 70 };
 /// ひな形の Cancel とヘルプのボタンの左端。
 const CANCEL_X: i32 = 264;
 const HELP_X: i32 = 350;
@@ -30,7 +31,7 @@ const TO_CANCEL: i32 = 85;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Wizard {
     /// クライアントの大きさ。
-    pub client: Extent,
+    pub client: Size<i32>,
     /// ページ。
     pub page: Area,
     /// 見えないタブのコントロール。大きいページでも広げない。
@@ -49,17 +50,17 @@ pub struct Wizard {
 /// - 後: ページは下限まで広げた大きさ、クライアントはそれより (21, 70) 大きく、ボタンは左から戻る・次へ・Cancel・ヘルプ
 ///   (@test(sake_comctl32_core::sheet::wizard::tests::the_buttons_keep_their_order) @test(sake::guests sheetwizard::the_default_host_matches_windows))
 #[must_use]
-pub fn layout(template: Extent, help: bool) -> Wizard {
-    let size = Extent { width: template.width.max(SMALLEST_PAGE.width), height: template.height.max(SMALLEST_PAGE.height) };
+pub fn layout(template: Size<i32>, help: bool) -> Wizard {
+    let size = Size { width: template.width.max(SMALLEST_PAGE.width), height: template.height.max(SMALLEST_PAGE.height) };
     let hidden = if help { 0 } else { HELP_X.saturating_sub(CANCEL_X) };
     let shift = size.width.saturating_sub(SMALLEST_PAGE.width).saturating_add(hidden);
     let cancel = CANCEL_X.saturating_add(shift);
     let next = cancel.saturating_sub(TO_CANCEL);
     Wizard {
-        client: Extent { width: size.width.saturating_add(MARGIN.width), height: size.height.saturating_add(MARGIN.height) },
+        client: Size { width: size.width.saturating_add(MARGIN.width), height: size.height.saturating_add(MARGIN.height) },
         page: Area { x: 11, y: 11, size },
-        tab: Area { x: 11, y: 11, size: Extent { width: SMALLEST_PAGE.width, height: 5 } },
-        line: Area { x: 11, y: size.height.saturating_add(23), size: Extent { width: size.width, height: 2 } },
+        tab: Area { x: 11, y: 11, size: Size { width: SMALLEST_PAGE.width, height: 5 } },
+        line: Area { x: 11, y: size.height.saturating_add(23), size: Size { width: size.width, height: 2 } },
         buttons_y: size.height.saturating_add(37),
         buttons_x: [next.saturating_sub(BUTTON.width), next, cancel, HELP_X.saturating_add(shift)],
     }
@@ -71,7 +72,7 @@ pub fn layout(template: Extent, help: bool) -> Wizard {
 /// - 後: シート、タブ、線、ボタン、ページの順。完了と出さないヘルプと見出しの下の線は隠す
 ///   (@test(sake_comctl32_core::sheet::wizard::tests::the_page_is_placed_last) @test(sake::guests sheetwizard::the_default_host_matches_windows))
 #[must_use]
-pub fn moves(wizard: &Wizard, window: Extent, help: bool) -> Vec<Move> {
+pub fn moves(wizard: &Wizard, window: Size<i32>, help: bool) -> Vec<Move> {
     let put = |target, area| Move { target, act: Act::Put(area) };
     let button = |x| Area { x, y: wizard.buttons_y, size: BUTTON };
     let [back, next, cancel, help_at] = wizard.buttons_x;

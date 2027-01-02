@@ -1,5 +1,6 @@
 //! 画面とウィンドウを切り替える関数と Release の頼み [`Screenwise`] の運び方。
 
+use sake_raster::geom::Size;
 use core::fmt::Debug;
 
 use sake::end::End;
@@ -11,7 +12,7 @@ use sake::win::ctx::Ctx;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake::win::Reply;
 use sake_ddraw_core::cover::calls::{Looked, Screenwise, Shift, Told};
-use sake_ddraw_core::cover::{Extent, Move};
+use sake_ddraw_core::cover::Move;
 use sake_save::Save;
 
 use super::Ddraw;
@@ -38,10 +39,10 @@ fn entry(ctx: &Ctx<'_, '_, Ddraw>, Shift { window, step, before: _ }: Shift) -> 
 }
 
 /// 画面とウィンドウの様子。
-fn looked(ctx: &Ctx<'_, '_, Ddraw>, window: Option<u32>, size: Option<Extent>) -> Looked {
+fn looked(ctx: &Ctx<'_, '_, Ddraw>, window: Option<u32>, size: Option<Size<u32>>) -> Looked {
     let (width, height) = super::needs::screen_size(ctx);
     let fits = size.is_none_or(|size| Screen::sized(sake_raster::geom::Size { width: size.width, height: size.height }).is_some());
-    Looked { screen: Extent { width: width.cast_unsigned(), height: height.cast_unsigned() }, window: window.is_some_and(|window| window_of(ctx, Hwnd(window)).is_some()), fits }
+    Looked { screen: Size { width: width.cast_unsigned(), height: height.cast_unsigned() }, window: window.is_some_and(|window| window_of(ctx, Hwnd(window)).is_some()), fits }
 }
 
 impl Carry<Ddraw> for Screenwise {

@@ -1,7 +1,7 @@
 //! Lock の方法を、面とテクスチャと段を持つ小さな表で動かす。
 
 use proptest::prelude::*;
-use sake_raster::geom::Rect;
+use sake_raster::geom::{Rect, Size};
 use sake_winapi::args::{ComObject, Flags, Index, ValueType};
 use sake_winapi::guest::Va;
 
@@ -20,7 +20,6 @@ use crate::d3d8::resource::tests::{AT, World};
 use crate::d3d8::resource::{Container, Described, Resource};
 
 use crate::d3d8::words::read_words;
-use crate::d3d8::device::Extent;
 use crate::d3d8::fixed::tests::Thing;
 use crate::d3d8::fixed::{Deviced, Parts};
 
@@ -89,7 +88,7 @@ impl Deviced for Face {
         }
     }
 
-    fn extent(_: &Table<Self>, _: u32) -> Option<Extent> {
+    fn extent(_: &Table<Self>, _: u32) -> Option<Size<u32>> {
         None
     }
 }

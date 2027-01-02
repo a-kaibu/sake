@@ -15,7 +15,7 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{Api, At, unsupported};
 use crate::desktop;
-use sake_user32_core::cascade::{Area, Asked, Cascade, Corner, Extent};
+use sake_user32_core::cascade::{Area, Asked, Cascade, Corner};
 use sake_user32_core::template::{self, Styles};
 use sake::win::{Reply, access_violation};
 
@@ -221,7 +221,7 @@ pub fn placement(api: &'static str, styles: Styles, Given { x, y, cx, cy }: Give
     }
     let (style, ex_style, (left, top), (cx, cy), cascade) = if overlapped {
         let style = overlapped_style(style).ok_or(unsupported(api, User32Case::OtherOverlappedStyle))?;
-        let asked = Asked { corner: Corner { left: x.cast_signed(), top: y.cast_signed() }, size: Extent { width: cx.cast_signed(), height: cy.cast_signed() } };
+        let asked = Asked { corner: Corner { left: x.cast_signed(), top: y.cast_signed() }, size: Size { width: cx.cast_signed(), height: cy.cast_signed() } };
         let (asked, cascade) = if [x, y, cx].contains(&CW_USEDEFAULT) || cy == CW_USEDEFAULT {
             let area = desk.area.ok_or(unsupported(api, User32Case::UnmeasuredWorkArea))?;
             desk.cascade.place(area, asked)

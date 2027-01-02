@@ -34,7 +34,7 @@ fn turns_match_the_measured_pictures() {
     }
     // 画素の大きさと、行の端数。5x2 の絵の画素ごとの元は矩形の計算と同じ。
     let size = Size { width: 5, height: 2 };
-    assert_eq!(size.full(), Rect { x: 0, y: 0, size });
+    assert_eq!(Rect::whole(size), Rect { x: 0, y: 0, size });
     for options in 0..32 {
         let turn = Turn::of_options(options);
         let shown = turn.size(size);

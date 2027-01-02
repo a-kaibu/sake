@@ -123,8 +123,8 @@ fn jpegs_shrink_by_halves() {
     assert!(ALL[at].unit() == 1 << at);
     let chosen = Shrink::closest(whole, wanted);
     // 選んだ割合は足りる。足りる割合が無ければ元の大きさ。
-    assert!(chosen == Shrink::Whole || chosen.size(whole).covers(wanted));
-    if small.covers(wanted) {
+    assert!(chosen == Shrink::Whole || chosen.covers(whole, wanted));
+    if ALL[at].covers(whole, wanted) {
         assert!(chosen.unit() <= ALL[at].unit());
     }
 }

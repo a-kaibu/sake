@@ -30,7 +30,7 @@ fn part(scaler: &Scaler, format: Format, from: Size, source: &[u8], shown: Rect)
     let bytes = |width| usize::try_from(format.row_bytes(width)).unwrap();
     let mut rows = Vec::new();
     for read in part.reads() {
-        assert!(from.holds(read) && read.size.width > 0 && read.size.height == 1);
+        assert!(read.fits(from) && read.size.width > 0 && read.size.height == 1);
         let row = source.chunks(bytes(from.width)).nth(usize::try_from(read.y).unwrap()).unwrap();
         let mut line = vec![0; bytes(read.size.width)];
         copy_row(format, row, Columns { x: read.x, width: read.size.width }, &mut line).unwrap();
@@ -44,7 +44,7 @@ fn hashed(hash: u64, mode: Interpolation, format: Format, seed: u32, from: Size,
     let source = noise(seed, bytes(format, from));
     let scaler = Scaler::new(mode, format, Some(&palette()), from, to).unwrap();
     assert_eq!(scaler.size(), to);
-    part(&scaler, format, from, &source, to.full()).iter().fold(hash, |hash, &byte| (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3))
+    part(&scaler, format, from, &source, Rect::whole(to)).iter().fold(hash, |hash, &byte| (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3))
 }
 
 /// 記録の rgrid ケース (九つの形式の六つの大きさ) と fmt ケース (十五の形式) の、補間ごとに全ての画素をつないだ FNV-1a。
@@ -119,7 +119,7 @@ fn parts_are_parts_of_the_whole() {
             for format in [Format::Bgr24, Format::Rgba32, Format::Index(Depth::Four), Format::BlackWhite] {
                 let source = noise(from.width, bytes(format, from));
                 let scaler = Scaler::new(mode, format, Some(&palette()), from, to).unwrap();
-                let whole = part(&scaler, format, from, &source, to.full());
+                let whole = part(&scaler, format, from, &source, Rect::whole(to));
                 let stride = usize::try_from(scaler.format().row_bytes(to.width)).unwrap();
                 for shown in [
                     Rect { x: to.width - 1, y: 0, size: size(1, to.height) },
@@ -210,7 +210,7 @@ fn rows_of_the_same_size_only_change_their_format() {
         for format in [Format::Gray8, Format::Bgr24] {
             let source = noise(5, bytes(format, from));
             let scaler = Scaler::new(mode, format, None, from, from).unwrap();
-            assert_eq!(scaler.converted(7, &source), part(&scaler, format, from, &source, from.full()), "{mode:?} {format:?}");
+            assert_eq!(scaler.converted(7, &source), part(&scaler, format, from, &source, Rect::whole(from)), "{mode:?} {format:?}");
         }
     }
 }
@@ -234,7 +234,7 @@ proptest::proptest! {
     fn rows_complete_as_reads_arrive(mode in 0..MODES.len(), from in (1_u32..20, 1_u32..20), to in (1_u32..20, 1_u32..20), read in 0_usize..64) {
         let (from, to) = (size(from.0, from.1), size(to.0, to.1));
         let scaler = Scaler::new(MODES[mode], Format::Gray8, None, from, to).unwrap();
-        let part = scaler.part(to.full(), &Held::default()).unwrap();
+        let part = scaler.part(Rect::whole(to), &Held::default()).unwrap();
         proptest::prop_assert!(part.completed(read) <= part.completed(read.saturating_add(1)));
         proptest::prop_assert_eq!(part.completed(part.reads().len()), to.height);
     }

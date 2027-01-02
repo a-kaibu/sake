@@ -1,5 +1,7 @@
 //! シートを開く: 枠のひな形、題名、タブ、始めのページの生成。
 
+use sake_geom::Rect;
+use sake_geom::Size;
 use sake_winapi::encoding::Encoding;
 use sake_save::Save;
 use sake_winapi::error::WinError;
@@ -117,7 +119,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         Stage::Sized { sheet, hwnd } => call(Export::MapDialogRect, vec![hwnd, result], Stage::Mapped { sheet, hwnd, rect: result }),
         Stage::Mapped { sheet, hwnd, rect } => {
             let [left, top, right, bottom] = words::<4>(&mut state.guest, rect)?.map(u32::cast_signed);
-            let area = layout::area_of(layout::Edges { left, top, right, bottom });
+            let area = layout::area_of(Rect { left, top, right, bottom });
             allocate(vec![(rect, "タブの長方形")], TAB_CLASS.to_vec(), Stage::Classed { sheet, hwnd, area })
         }
         Stage::Classed { sheet, hwnd, area } => {
@@ -175,7 +177,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             allocate(Vec::new(), vec![0; 32], Stage::Scratched { sheet, hwnd, page: result })
         }
         Stage::Scratched { sheet, hwnd, page } => {
-            let nothing = layout::Extent { width: 0, height: 0 };
+            let nothing = Size { width: 0, height: 0 };
             let frame = Frame { sheet, hwnd, page, scratch: result, template: nothing, window: nothing, left: 0, top: 0, after: After::Opening };
             call(Export::WindowRect, vec![page, result], placing::Stage::PageMeasured { frame })
         }

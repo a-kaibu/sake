@@ -6,6 +6,7 @@ pub mod handlers;
 #[cfg(test)]
 mod tests;
 
+use sake_raster::geom::Size;
 use core::fmt::Debug;
 use core::marker::PhantomData;
 
@@ -15,7 +16,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::portable::PortableArgs;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
-use super::{Extent, Move};
+use super::Move;
 use crate::borrow::Surfaces;
 use crate::device7::broken;
 use crate::release::Free;
@@ -40,7 +41,7 @@ pub enum Screenwise {
         /// 問うウィンドウ。
         window: Option<u32>,
         /// 切り替える先の大きさ。
-        size: Option<Extent>,
+        size: Option<Size<u32>>,
     },
     /// 表から外したものを返す。
     Free(Cleanup),
@@ -63,7 +64,7 @@ pub enum Told {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Looked {
     /// 今の画面の大きさ。
-    pub screen: Extent,
+    pub screen: Size<u32>,
     /// 問うたウィンドウがあるか。
     pub window: bool,
     /// 切り替える先の大きさの画面がとれるか。
@@ -167,7 +168,7 @@ pub enum Check<K> {
         /// 問うウィンドウ。
         window: Option<u32>,
         /// 切り替える先の大きさ。
-        size: Option<Extent>,
+        size: Option<Size<u32>>,
         /// 持ち越すもの。
         kept: K,
     },

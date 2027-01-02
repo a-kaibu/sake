@@ -23,7 +23,7 @@ proptest! {
     fn turned_rows_are_read_at_once(options in 0_u32..32, width in 1_u32..50, height in 1_u32..50, left in 0_u32..60) {
         let turn = Some(Turn::of_options(options)).filter(|turn| !turn.keeps());
         let source = Size { width, height };
-        let part = Size { width: 1, height: 1 }.full();
+        let part = sake_image::Rect::whole(Size { width: 1, height: 1 });
         let (rows, lines) = counted(turn, part, left);
         prop_assert_eq!(rows, 1.min(left));
         prop_assert_eq!(lines, if turn.is_some() { rows } else { 1 });

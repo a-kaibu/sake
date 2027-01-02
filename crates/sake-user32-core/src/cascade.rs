@@ -10,6 +10,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_geom::Size;
 use sake_save::Save;
 
 /// CW_USEDEFAULT (引数を i32 と読んだもの)。
@@ -20,15 +21,6 @@ const STEP: i32 = 26;
 const ICON_ROW: i32 = 28;
 /// 画面の座標の下限。位置を渡して縦の位置だけを既定にすると、その値がこれに丸められる。
 const LOWEST: i32 = -32768;
-
-/// 幅と高さ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Extent {
-    /// 幅。
-    pub width: i32,
-    /// 高さ。
-    pub height: i32,
-}
 
 /// 画面の上の位置。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,16 +35,16 @@ pub struct Corner {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Area {
     /// 画面。
-    pub screen: Extent,
+    pub screen: Size<i32>,
     /// 作業の領域。
-    pub work: Extent,
+    pub work: Size<i32>,
 }
 
 impl Area {
     /// 既定の大きさ (幅と高さの 4 分の 3。半分は切り上げる)。
     #[must_use]
-    pub fn default_size(self) -> Extent {
-        Extent { width: three_quarters(self.work.width), height: three_quarters(self.work.height.saturating_sub(ICON_ROW)) }
+    pub fn default_size(self) -> Size<i32> {
+        Size { width: three_quarters(self.work.width), height: three_quarters(self.work.height.saturating_sub(ICON_ROW)) }
     }
 
     /// `step` 段目 (1 から) に既定の大きさのウィンドウが収まるか。
@@ -83,7 +75,7 @@ pub struct Asked {
     /// 位置。
     pub corner: Corner,
     /// 大きさ。
-    pub size: Extent,
+    pub size: Size<i32>,
 }
 
 impl Cascade {
@@ -112,7 +104,7 @@ impl Cascade {
         }
         let corner = Corner { left: corner.left, top: if corner.top == DEFAULT { LOWEST } else { corner.top } };
         let size = if size.width == DEFAULT {
-            Extent { width: next.saturating_add(defaulted.width).saturating_sub(corner.left), height: next.saturating_add(defaulted.height).saturating_sub(corner.top) }
+            Size { width: next.saturating_add(defaulted.width).saturating_sub(corner.left), height: next.saturating_add(defaulted.height).saturating_sub(corner.top) }
         } else {
             size
         };

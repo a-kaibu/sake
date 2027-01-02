@@ -1418,6 +1418,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "roxmltree",
+ "sake-geom",
  "sake-num",
  "sake-ordered",
  "sake-save",

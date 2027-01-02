@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_raster::geom::Size;
 use sake_num::host_len;
 
 /// D3DCREATE_PUREDEVICE。
@@ -40,22 +41,13 @@ pub const fn behavior(flags: u32) -> Behavior {
     }
 }
 
-/// 描く先の大きさ。
-#[derive(Clone, Copy, Debug)]
-pub struct Extent {
-    /// 幅。
-    pub width: u32,
-    /// 高さ。
-    pub height: u32,
-}
-
 /// 大きさ `size` の描く先に据えるビューポート。
 ///
 /// # 契約
 /// - 拒む: 描く先の外へ出る矩形なら `None`
 /// - 後: 遠い方の奥行が近い方以下なら、近い方に 0.001 を足した奥行にした語 @test(sake::guests d3d8state::the_default_host_matches_windows) @kani(d3d8_views) @test(sake_d3d9_core::d3d8::device::tests::an_accepted_viewport_stays_in_the_target)
 #[must_use]
-pub fn settled_view(words: [u32; 6], Extent { width: across, height: down }: Extent) -> Option<[u32; 6]> {
+pub fn settled_view(words: [u32; 6], Size { width: across, height: down }: Size<u32>) -> Option<[u32; 6]> {
     let [x, y, width, height, near, far] = words;
     let inside = x.checked_add(width)? <= across && y.checked_add(height)? <= down;
     let far = if f32::from_bits(near) >= f32::from_bits(far) { (f32::from_bits(near) + DEPTH_STEP).to_bits() } else { far };

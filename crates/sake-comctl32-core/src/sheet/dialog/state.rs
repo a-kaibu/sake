@@ -1,11 +1,11 @@
 //! 開いているシートの保存する状態と、ページへの知らせの種類。
 
+use sake_geom::Size;
 use sake_winapi::encoding::Encoding;
 use sake_save::Save;
 
 use super::messages::{PSN_APPLIED, PSN_HELP, PSN_APPLY, PSN_KILLACTIVE, PSN_QUERYCANCEL, PSN_RESET, PSN_WIZBACK, PSN_WIZFINISH, PSN_WIZNEXT, PSH_WIZARD};
 use super::modeless::Held;
-use crate::sheet::layout;
 
 /// PROPSHEETHEADERA の、後で使う欄。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -78,9 +78,9 @@ pub struct Frame {
     /// 長方形を受ける 32 バイトのブロック (二つ分)。
     pub scratch: u32,
     /// ページのウィンドウの大きさ。
-    pub template: layout::Extent,
+    pub template: Size<i32>,
     /// シートの新しいウィンドウの大きさ。
-    pub window: layout::Extent,
+    pub window: Size<i32>,
     /// シートの左上 (画面の座標)。
     pub left: i32,
     /// 同上。

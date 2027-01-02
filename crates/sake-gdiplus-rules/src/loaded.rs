@@ -69,7 +69,7 @@ pub struct Loaded {
     /// 画素の形式。
     pub shape: Shape,
     /// 幅と高さ。
-    pub size: sake_geom::Size<u32>,
+    pub size: Size,
     /// パレット。索引でない形式は持たない。
     pub palette: Palette,
     /// `GdipGetImageFlags` の答え。
@@ -190,7 +190,7 @@ pub fn load(data: &[u8]) -> Result<Loaded, Refusal> {
         return Err(Refusal::Invalid);
     }
     let mut animation = None;
-    let mut size = sake_geom::Size { width: picture.size.width, height: picture.size.height };
+    let mut size = picture.size;
     let Kept { shape, palette, rows } = match container {
         Container::Png => png(picture, data)?,
         Container::Bmp => bmp(picture)?,

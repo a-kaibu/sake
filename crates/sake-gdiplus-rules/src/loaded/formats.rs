@@ -257,26 +257,25 @@ pub(super) fn gif(file: &File, data: &[u8]) -> Result<(Kept, Animation, Size<u32
     if stage.shown.len() != file.pictures.len() {
         return Err(Refusal::Unmeasured);
     }
-    let screen = Size { width: stage.screen.0, height: stage.screen.1 };
     let global = stage.global.as_deref().map(|colors| (colors, stage.background));
     let items = frames::items(Header { shown: &stage.shown, loops: stage.loops, global });
     let count = u32::try_from(file.pictures.len()).map_err(|_| Refusal::Unmeasured)?;
     if file.pictures.len() > 1 {
         let mut frames = composed(file, &stage)?;
         let first = frames.first().ok_or(Refusal::Invalid)?;
-        let width = sake_num::host_len(stage.screen.0.checked_mul(4).ok_or(Refusal::Unmeasured)?);
+        let width = sake_num::host_len(stage.screen.width.checked_mul(4).ok_or(Refusal::Unmeasured)?);
         let rows = first.chunks(width.max(1)).map(<[u8]>::to_vec).collect();
         frames.shrink_to_fit();
-        return Ok((Kept::direct(Shape::Argb32, rows), Animation { count, frames, items }, screen));
+        return Ok((Kept::direct(Shape::Argb32, rows), Animation { count, frames, items }, stage.screen));
     }
-    if (picture.size.width, picture.size.height) != stage.screen {
+    if picture.size != stage.screen {
         return Err(Refusal::Unmeasured);
     }
     let colors = picture.palette.as_ref().ok_or(Refusal::Unmeasured)?.colors();
     let flags = if colors.iter().any(|color| color >> 24 != 0xff) { PALETTE_ALPHA } else { 0 };
     let width = picture.size.width;
     let rows = rows(picture, |row| indices(row, depth, width).collect())?;
-    Ok((Kept { shape: Shape::Index8, palette: Palette { flags, colors: colors.to_vec() }, rows }, Animation { count, frames: Vec::new(), items }, screen))
+    Ok((Kept { shape: Shape::Index8, palette: Palette { flags, colors: colors.to_vec() }, rows }, Animation { count, frames: Vec::new(), items }, stage.screen))
 }
 
 /// 絵を順に画面に重ねたコマ。下地は、初めの絵に透明な番目があればその色の透明、無ければ全体の表の背景の色。
@@ -296,5 +295,5 @@ fn composed(file: &File, stage: &Stage) -> Result<Vec<Vec<u8>>, Refusal> {
         let rows = rows(picture, |row| indices(row, depth, width).collect())?;
         layers.push(Layer { shown, width, rows, colors });
     }
-    frames::compose(Canvas { size: Size { width: stage.screen.0, height: stage.screen.1 }, ground, layers: &layers }).ok_or(Refusal::Unmeasured)
+    frames::compose(Canvas { size: stage.screen, ground, layers: &layers }).ok_or(Refusal::Unmeasured)
 }

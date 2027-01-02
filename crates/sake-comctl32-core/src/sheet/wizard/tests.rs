@@ -7,7 +7,7 @@ use super::*;
 proptest! {
     #[test]
     fn the_buttons_keep_their_order(width in 0..2000i32, height in 0..2000i32, help: bool) {
-        let found = layout(Extent { width, height }, help);
+        let found = layout(Size { width, height }, help);
         let [back, next, cancel, help_at] = found.buttons_x;
         prop_assert!(back < next && next < cancel && cancel < help_at);
         prop_assert!(found.page.size.width >= SMALLEST_PAGE.width && found.page.size.height >= SMALLEST_PAGE.height);
@@ -17,8 +17,8 @@ proptest! {
 
     #[test]
     fn the_page_is_placed_last(width in 0..2000i32, help: bool) {
-        let found = layout(Extent { width, height: 100 }, help);
-        let all = moves(&found, Extent { width: 500, height: 300 }, help);
+        let found = layout(Size { width, height: 100 }, help);
+        let all = moves(&found, Size { width: 500, height: 300 }, help);
         prop_assert_eq!(all.last().copied(), Some(Move { target: Target::Page, act: Act::Raise(found.page) }));
     }
 

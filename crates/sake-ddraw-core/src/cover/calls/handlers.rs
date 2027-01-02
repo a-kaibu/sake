@@ -1,5 +1,6 @@
 //! SetCooperativeLevel・SetDisplayMode・RestoreDisplayMode。
 
+use sake_raster::geom::Size;
 use core::marker::PhantomData;
 
 use sake_winapi::args::{ComObject, Flags, Hwnd, Number};
@@ -11,7 +12,7 @@ use crate::borrow::Surfaces;
 use crate::cases::DdrawCase;
 use crate::codes::{CO_E_NOTINITIALIZED, DD_OK, E_INVALIDARG, E_NOTIMPL};
 use crate::directdraw::mode::{Shown, chosen_rate};
-use crate::cover::{Change, Extent, HOME_BITS, moves};
+use crate::cover::{Change, HOME_BITS, moves};
 use crate::release::Free;
 
 /// 参照機の表示モードの表 (ddenum.golden) — 幅・高さ・深さ。全部 32 ビット。
@@ -112,7 +113,7 @@ fn check_mode(state: &Surfaces<'_>, this: ComObject, (width, height, bpp): (u32,
     let listed = MODES.contains(&(width, height, 32)) && matches!(bpp, 8 | 16 | 32);
     // 実機: 0 と 1 は既定の周波数、列挙しない周波数はモードと同じ E_NOTIMPL で、モードは変わらない (ddhertz.golden)。
     let Some(rate) = chosen_rate(refresh.0).filter(|_| listed) else { return Ok(Check::Done(E_NOTIMPL)) };
-    Ok(Check::Look { window: None, size: Some(Extent { width, height }), kept: (this.0, Shown { mode: (width, height, bpp), rate }) })
+    Ok(Check::Look { window: None, size: Some(Size { width, height }), kept: (this.0, Shown { mode: (width, height, bpp), rate }) })
 }
 
 /// 表示モードを決めて、画面を切り替える手。
@@ -125,7 +126,7 @@ fn switch_mode(mut state: Surfaces<'_>, (this, shown): (u32, Shown), looked: Loo
     let (window, exclusive) = (device.level.map(|hwnd| hwnd.0), device.exclusive);
     // 実機: 16 ビットの表示モードは、最後のエラーを ERROR_ACCESS_DENIED にしてから知らせる (guest/ddwindow.golden)。
     let initial = if bpp == 16 { Initial::Denied } else { Initial::Clear };
-    let change = Change::Mode { exclusive, screen: Extent { width, height }, bits: bpp };
+    let change = Change::Mode { exclusive, screen: Size { width, height }, bits: bpp };
     let rest = if looked.fits { moves(change) } else { Vec::new() };
     Ok(Covering::new(window.filter(|_| exclusive), rest, DD_OK, initial))
 }
