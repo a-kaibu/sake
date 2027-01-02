@@ -169,7 +169,7 @@ proptest! {
     /// 記述の判断を、欄ごとに並べた表と比べる。
     #[test]
     fn sharing_descriptions_are_judged(code in prop::sample::select(vec![0_u32, 87, 28]), alpha in 0..4_u32, across in prop::sample::select(vec![0.0_f32, 192.0]), down in prop::sample::select(vec![0.0_f32, 96.0])) {
-        let answer = super::wished(Format { code: 87, alpha: 1 }, [code, alpha, across.to_bits(), down.to_bits()]);
+        let answer = super::wished(Format { code: 87, alpha: 1 }, super::Described { format: sake_vector::form::Requested { code, alpha }, across: across.to_bits(), down: down.to_bits() });
         let expected = match (code, alpha, across > 0.0, down > 0.0) {
             (28, ..) => Some(super::Wish::Turned(Refused::Argument)),
             (_, 2, ..) => Some(super::Wish::Turned(Refused::PixelFormat)),

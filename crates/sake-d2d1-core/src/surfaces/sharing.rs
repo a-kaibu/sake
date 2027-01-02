@@ -2,7 +2,7 @@
 //!
 //! ID2D1Bitmap を分け合うと画素を共有する新しいビットマップになる。IDXGISurface を分け合うと面のビットマップになる。
 
-use sake_vector::form::{BGRA, DPI, Format, PREMULTIPLIED};
+use sake_vector::form::{BGRA, DPI, Format, PREMULTIPLIED, Requested};
 use sake_vector::real::Real;
 use sake_winapi::args::ComObject;
 use sake_winapi::step::Operation;
@@ -38,12 +38,23 @@ pub enum Wish {
     Turned(Refused),
 }
 
-/// 元の形式 `source` のビットマップを分け合う記述 [format, alpha, dpiX, dpiY] を読み解く。測っていなければ `None`。
+/// D2D1_BITMAP_PROPERTIES の欄。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Described {
+    /// 頼む形式と透けの扱い。
+    pub format: Requested,
+    /// 横の一インチの点の数のビット。
+    pub across: u32,
+    /// 縦の一インチの点の数のビット。
+    pub down: u32,
+}
+
+/// 元の形式 `source` のビットマップを分け合う記述を読み解く。測っていなければ `None`。
 ///
 /// # 契約
 /// - 後: 形式の違いと片方だけの点の数は E_INVALIDARG、透けの掛けていない指定は形式の誤り @test(sake_d2d1_core::surfaces::tests::sharing_descriptions_are_judged) @test(sake::guests d2dshare::the_default_host_matches_windows)
 #[must_use]
-pub fn wished(source: Format, [code, alpha, across, down]: [u32; 4]) -> Option<Wish> {
+pub fn wished(source: Format, Described { format: Requested { code, alpha }, across, down }: Described) -> Option<Wish> {
     if code != 0 && code != source.code {
         return Some(Wish::Turned(Refused::Argument));
     }
@@ -67,6 +78,12 @@ fn failed(surfacing: &mut Surfacing<'_>, out: Va, code: u32) -> Stepped {
     done(code)
 }
 
+/// 番地 `from` の記述。
+fn described(surfacing: &mut Surfacing<'_>, from: Va) -> Result<Described, Halt> {
+    let [code, alpha, across, down] = words::<4>(&mut surfacing.guest, from)?;
+    Ok(Described { format: Requested { code, alpha }, across, down })
+}
+
 /// ビットマップ `data` を分け合う頼み。
 fn bitmap(surfacing: &mut Surfacing<'_>, this: u32, (data, properties, out): (u32, Va, Va)) -> Stepped {
     let Some(maker) = surfacing.objects.maker(data) else { return failed(surfacing, out, WRONG_FACTORY) };
@@ -76,7 +93,7 @@ fn bitmap(surfacing: &mut Surfacing<'_>, this: u32, (data, properties, out): (u3
     if !beside || original.options.is_some_and(|options| options != 0) {
         return Err(refused(D2d1Case::UnmeasuredSharing));
     }
-    let wish = if properties.get() == 0 { Some(Wish::Dots(None)) } else { wished(original.format, words::<4>(&mut surfacing.guest, properties)?) };
+    let wish = if properties.get() == 0 { Some(Wish::Dots(None)) } else { wished(original.format, described(surfacing, properties)?) };
     let dots = match wish.ok_or_else(|| refused(D2d1Case::UnmeasuredSharing))? {
         Wish::Turned(why) => return failed(surfacing, out, hresult(why)?),
         Wish::Dots(Some(dots)) => dots,

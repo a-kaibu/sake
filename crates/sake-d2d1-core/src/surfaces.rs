@@ -28,7 +28,7 @@ mod tests;
 
 pub use making::{CreateBitmapFromSurface, CreateOwnBitmap, GetSurface};
 pub use retargeting::SetTarget;
-pub use sharing::{CreateSharedBitmap, Original, Wish, wished};
+pub use sharing::{CreateSharedBitmap, Described, Original, Wish, wished};
 pub use straight::{CreateContextAlone, CreateSurfaceTarget};
 
 

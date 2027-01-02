@@ -1,5 +1,6 @@
 //! 分け合うビットマップの画素を置く棚。CreateSharedBitmap の元と作った物は同じ画素を指し、最後の一つが消えるまで残る。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_vector::image::Image;
 
@@ -80,7 +81,7 @@ impl Shelf {
                 Some(Stored::Shelved(*slot))
             }
             Stored::Own(image) => {
-                let free = self.slots.iter().position(Option::is_none).unwrap_or(self.slots.len());
+                let free = self.slots.iter().position(Option::is_none).absent(Absent::NotFound, self.slots.len());
                 let slot = u32::try_from(free).ok()?;
                 let kept = Some(Kept { users: 2, image: core::mem::replace(image, Image::empty()) });
                 match self.slots.get_mut(free) {
