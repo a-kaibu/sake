@@ -84,7 +84,9 @@ static SURFACE *made(DD *dd, DWORD flags, DWORD caps, DWORD caps2, DWORD extra, 
     d.flags = flags | 0x1007;
     d.width = side;
     d.height = side;
-    d.back_buffer_count = extra;
+    /* ミップマップの段の数は、更新の頻度の欄と同じ所 (dwMipMapCount)。 */
+    d.back_buffer_count = (flags & 0x20000) != 0 ? 0 : extra;
+    d.refresh_rate = (flags & 0x20000) != 0 ? extra : 0;
     d.caps.caps = caps;
     d.caps.caps2 = caps2;
     d.format.size = sizeof d.format;
