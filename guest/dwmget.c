@@ -99,6 +99,23 @@ static void defproc_at(HWND hwnd, UINT message, WPARAM wparam, int x, int y) {
     line(" lresult", (DWORD)result);
 }
 
+/* どのメッセージも、扱ったと答えるか、答えを書くか、最後のエラーを変えるかを数える。 */
+static void sweep(const char *name, HWND hwnd) {
+    DWORD message, handled = 0, written = 0, errors = 0;
+    for (message = 0; message < 0x400; message++) {
+        LRESULT result = 0x5A5A;
+        SetLastError(MARK);
+        handled += DwmDefWindowProc(hwnd, message, 0, 0x00780078, &result) != 0;
+        errors += GetLastError() != MARK;
+        written += result != 0x5A5A;
+    }
+    put(name);
+    put("\r\n");
+    line(" handled", handled);
+    line(" written", written);
+    line(" errors", errors);
+}
+
 static void defproc(HWND hwnd, UINT message) {
     defproc_at(hwnd, message, 0, 120, 120);
 }
@@ -142,10 +159,13 @@ void entry(void) {
     ASK("composition", DwmIsCompositionEnabled(&enabled));
     line(" enabled", (DWORD)enabled);
     ASK("composition.null", DwmIsCompositionEnabled(NULL));
+    ASK("composition.null.next", DwmIsCompositionEnabled(NULL));
 
     window = make(0, 0x10CF0000u, NULL);
     composed(window);
+    get("first", window, 1, 4);
     all("overlapped", window);
+    get("zero.again", window, 0, 4);
     for (i = 0; i < sizeof sized / sizeof sized[0]; i++) {
         for (j = 0; j < sizeof sizes / sizeof sizes[0]; j++) {
             get("sized", window, sized[i], sizes[j]);
@@ -199,9 +219,12 @@ void entry(void) {
     ASK("set.policy.back", DwmSetWindowAttribute(window, 2, &zero, 4));
     bounds("after.policy.back", window);
 
+    extend("extend.first", GetDesktopWindow(), some);
     extend("extend.none", window, none);
     extend("extend.some", window, some);
+    sweep("sweep", window);
     extend("extend.sheet", window, sheet);
+    sweep("sweep.sheet", window);
     buttons(window);
     extend("extend.none.again", window, none);
     buttons(window);
@@ -228,6 +251,12 @@ void entry(void) {
     ASK("blur.flags", DwmEnableBlurBehindWindow(window, &blur));
     blur.flags = 8;
     ASK("blur.flags.high", DwmEnableBlurBehindWindow(window, &blur));
+    blur.flags = 1;
+    for (i = 0; i < 20; i++) {
+        blur.flags = i;
+        line("blur.each", i);
+        ASK(" result", DwmEnableBlurBehindWindow(window, &blur));
+    }
     blur.flags = 1;
     ASK("blur.null", DwmEnableBlurBehindWindow(window, NULL));
     ASK("blur.child", DwmEnableBlurBehindWindow(child, &blur));
