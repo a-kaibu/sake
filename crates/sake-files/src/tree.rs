@@ -96,6 +96,8 @@ pub(crate) struct Tree {
     aliases: BTreeMap<NodeId, NodeId>,
     /// 今のスレッドの番号。`/proc/thread-self` が指す。
     thread: u32,
+    /// 権限の列によらず、他の利用者が開けないもの。
+    guarded: Vec<NodeId>,
     /// 開いたものを引いた名前。名前の付け外しを追う。
     openings: BTreeMap<u64, Program>,
     /// `fd` のディレクトリを作ったときの、記述子の表の変更の数。
@@ -116,7 +118,7 @@ impl Tree {
     pub(crate) fn new(owner: Identity, mode: u16, now: Time, process: Process) -> Tree {
         let body = Body::Directory(Box::new(Directory::new(Tree::ROOT)));
         let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, adoptable: false, origin: Origin::User, unnoted: false, attributes: BTreeMap::new() };
-        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), threads: BTreeMap::new(), aliases: BTreeMap::new(), thread: process.0, openings: BTreeMap::new(), settled: None, notices: None, cookie: 0, namespaces: BTreeMap::new() }
+        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), threads: BTreeMap::new(), aliases: BTreeMap::new(), thread: process.0, guarded: Vec::new(), openings: BTreeMap::new(), settled: None, notices: None, cookie: 0, namespaces: BTreeMap::new() }
     }
 
     /// 番号のもの。
@@ -190,6 +192,9 @@ impl Tree {
         let who = caller.identity;
         if who.user == 0 {
             return Err(Failure::Unmeasured(Case::Superuser));
+        }
+        if self.guarded.contains(&id) {
+            return Err(Refusal::Denied.into());
         }
         let node = self.node(id)?;
         // (名前空間は書き換えられない印を持ち、権限より先に断る)

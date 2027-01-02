@@ -81,6 +81,7 @@ impl Tree {
                         let node = self.namespace_node(*namespace)?;
                         return if is_last && !slash { Ok(Found { parent: Tree::ROOT, node: Some(node), last: Last::Here, slash }) } else { Err(Refusal::NotDirectory.into()) };
                     }
+                    Body::Magic(Magic::Guarded) => return Err(Refusal::Denied.into()),
                     Body::Magic(Magic::Root) => Some(Cow::Borrowed(b"/".as_slice())),
                     Body::Magic(Magic::Descriptor(Held::Unnamed(what))) => {
                         return if is_last && !slash { Err(Failure::Unnamed(*what)) } else { Err(Refusal::NotDirectory.into()) };

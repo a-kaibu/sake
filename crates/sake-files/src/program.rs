@@ -209,8 +209,7 @@ impl<S: Store> Files<S> {
     }
 
     /// `/proc` の下に、プロセス `process` の `fd` のディレクトリを置く。
-    pub(super) fn expose_descriptors(&mut self, path: &[u8], process: Process, system: Identity) -> Answer<()> {
-        let owner = self.own.identity;
+    pub(super) fn expose_descriptors(&mut self, path: &[u8], process: Process, (system, owner): (Identity, Identity)) -> Answer<()> {
         self.tree.plant_descriptors(&self.rules, path, process, system, owner)
     }
 

@@ -66,6 +66,7 @@ mod crowd;
 mod dying;
 mod options;
 mod report;
+mod init;
 pub use self::options::{Options, Progress, Outcome};
 pub(crate) use self::options::Memories;
 use crate::run::table::{Lease, Pending, Placed, Strand, Table};
