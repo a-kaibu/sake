@@ -20,8 +20,8 @@ const FIRST_HANDLE: u32 = 0xF000_0000;
 /// 作ったブロック。
 #[derive(Clone, Debug, Save)]
 pub struct Block {
-    handle: u32,
-    records: Vec<Record>,
+    pub(super) handle: u32,
+    pub(super) records: Vec<Record>,
 }
 
 /// テクスチャを置くのに呼ぶもの (呼ぶ順)。
@@ -138,7 +138,8 @@ impl Function for DeleteParameterBlock {
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle)): Self::Args) -> Result<Begun, Halt> {
         let effect = screen.effect(this)?;
         let Some(at) = effect.parameter_blocks.iter().position(|block| block.handle == handle) else { return Ok(invalid()) };
-        let block = effect.parameter_blocks.remove(at);
+        // 実機は消した場所に末尾のブロックを移す (guest/d3dxfxlost.golden)。
+        let block = effect.parameter_blocks.swap_remove(at);
         call(screen, this, dropped(&block.records).collect())
     }
 }

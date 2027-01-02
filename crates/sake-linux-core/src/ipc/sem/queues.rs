@@ -52,7 +52,7 @@ pub(super) struct Waiting {
 /// 全ての組。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Queues {
-    pub(super) table: Table<Set>,
+    pub(in crate::ipc) table: Table<Set>,
     /// 待っている操作 (待ち始めた順)。
     pub(super) waiting: Vec<Waiting>,
     /// 待っていた呼び出しへの答え。
