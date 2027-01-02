@@ -24,13 +24,15 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{Repo, Report};
 
+mod key;
 mod units;
 
 #[cfg(test)]
 mod tests;
 
 pub(crate) use units::{Unit, units};
-use units::{Key, Kind};
+use key::Key;
+use units::Kind;
 
 /// 意図した写しの表。
 pub(crate) const KNOWN: &str = "docs/dup-known.tsv";
