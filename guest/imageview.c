@@ -267,9 +267,16 @@ static void look(const unsigned char *view, DWORD file_size) {
     value("file_size", file_size);
     header = ImageNtHeader((void *)view);
     value("nt_header", (DWORD)(header - view));
-    for (i = 0; i < headers && view[i] == file_bytes[i]; i++) {
+    /* ImageBase の欄は見え方の番地なので (image_base_is_view で確かめる)、そこは数えない。 */
+    {
+        DWORD base_at = (DWORD)(optional - view) + (word(optional) == 0x20B ? 24u : 28u);
+        DWORD base_end = (DWORD)(optional - view) + 32u;
+        DWORD differ = 0;
+        for (i = 0; i < headers; i++) {
+            differ += (i < base_at || i >= base_end) && view[i] != file_bytes[i];
+        }
+        value("headers_differ", differ);
     }
-    value("headers_same_until", i);
     /* 再配置の場所の値は見え方の番地で変わるので、そこは数えない (moved で確かめる)。 */
     for (j = 0; j < file_size && j < sizeof expected; j++) {
         expected[j] = file_bytes[j];

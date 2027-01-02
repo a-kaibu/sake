@@ -10,7 +10,7 @@ image:
   image_base_is_view=0x00000001 error=0x000004d2
   file_size=0x00000c00 error=0x000004d2
   nt_header=0x00000078 error=0x000004d2
-  headers_same_until=0x000000aa error=0x000004d2
+  headers_differ=0x00000000 error=0x000004d2
 section .text:
   rva=0x00001000 error=0x000004d2
   different=0x00000000 error=0x000004d2
