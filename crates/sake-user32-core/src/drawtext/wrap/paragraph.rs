@@ -74,7 +74,7 @@ pub fn paragraph(items: &[Item], width: i32, step: TabStep) -> Result<Vec<Line>,
     rows_within(&glyphs, width, step, |head, count, _| {
         // 並びの終わりと改行で終わる行は、終わりの空白とタブも寄せる幅に数える (guest/wrapalign.golden)。
         let end = head.saturating_add(count);
-        let folded = end < glyphs.len() && !matches!(glyphs.get(end.saturating_sub(1)), Some(Glyph::Break));
+        let folded = glyphs.get(end).is_some_and(|glyph| !matches!(glyph, Glyph::Break));
         let mut lines = Lines::new(step);
         for &(begin, end) in starts.iter().skip(head).take(count) {
             for &next in laid.get(begin..end).into_iter().flatten() {
