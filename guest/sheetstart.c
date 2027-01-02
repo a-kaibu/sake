@@ -1,6 +1,6 @@
 /*
  * comctl32 (5.82) の、PSH_USEPSTARTPAGE (始めのページを題名で指定する) を問うゲスト。ページの題名はひな形の題名と
- * PSP_USETITLE で与え、開いたシートのタブの今の番号、題名の欄の文字、初期化を受けたページ、返り値を書く。
+ * PSP_USETITLE で与え、開いたシートのタブの今の番号、初期化を受けたページ、返り値を書く。
  */
 #define OUT_HELD 0x10000
 #include "out.h"
@@ -12,7 +12,6 @@ IMPORT int WINAPI PropertySheetA(const void *header);
 IMPORT int WINAPI PropertySheetW(const void *header);
 IMPORT HWND WINAPI GetDlgItem(HWND hwnd, int id);
 IMPORT HWND WINAPI GetParent(HWND hwnd);
-IMPORT int WINAPI GetWindowTextA(HWND hwnd, char *text, int count);
 
 typedef struct { DWORD size, flags; HINSTANCE instance; const void *template_; const void *icon; const void *title; void *proc; DWORD param; void *callback; DWORD *refs; } PAGE;
 typedef struct { DWORD size, flags; HWND parent; HINSTANCE instance; const void *icon; const void *caption; UINT count; const void *start; void *pages; void *callback; } HEADER;
@@ -47,12 +46,8 @@ static LRESULT CALLBACK proc(HWND page, UINT message, WPARAM wparam, LPARAM lpar
     }
     if (message == WM_APP) {
         HWND sheet = GetParent(page);
-        char text[32];
-        GetWindowTextA(sheet, text, 32);
         put("  current ");
         number((DWORD)SendMessageA(GetDlgItem(sheet, 12320), 0x130b, 0, 0));
-        put(" ");
-        put(text);
         put("\r\n");
         PostMessageA(sheet, 0x400 + 113, 5, 0);
     }

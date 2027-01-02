@@ -203,6 +203,7 @@ fn record(state: &mut Sheets<'_>, block: u32, index: u32, address: u32, copied: 
 fn sized(state: &mut Sheets<'_>, Place { given, owned, block, resources, helped }: Place) -> Procedure {
     let Given { instance, caption, callback, list, pages, start, apply, wide, parent, options, icon } = given;
     let help = helped || options & PSH_HASHELP != 0;
+    let start = super::starting::index(state, given, block)?;
     // シートの大きさは全てのページの大きい方の幅と高さで決まる (guest/sheetpages.golden の wider second)。
     let size = paging::extent(state, block, start)?;
     let mut largest = size;
