@@ -5,7 +5,6 @@ use sake_save::Save;
 
 use super::entropy::{Entropy, Tables};
 use super::plane::{At, components};
-use super::tables::Quantizer;
 use super::{Header, Pixels, prelude};
 
 /// ファイルを渡す区切り。
@@ -53,9 +52,8 @@ impl Writer {
         }
         self.left = self.left.checked_sub(u32::clamped(rows.len().checked_div(row)?))?;
         self.pending.extend_from_slice(rows);
-        // 色の MCU は 16 行、灰色は 8 行。
-        let side: usize = if self.header.pixels == Pixels::Bgr { 16 } else { 8 };
-        let band = row.checked_mul(side)?;
+        let [_, down] = self.header.mcu();
+        let band = row.checked_mul(host_len(down.checked_mul(8)?))?;
         let mut taken = std::mem::take(&mut self.pending);
         let whole = taken.len().checked_div(band)?.checked_mul(band)?;
         let ready = if self.left == 0 { taken.len() } else { whole };
@@ -87,14 +85,13 @@ impl Writer {
     fn band(&mut self, tables: &Tables, lines: &[u8], row: usize) -> Option<()> {
         let height = u32::clamped(lines.len().checked_div(row)?);
         let parts = components(&Header { height, ..self.header }, lines);
-        let color = parts.len() > 1;
-        let side = if color { 16 } else { 8 };
-        for x in 0..self.header.width.div_ceil(side) {
+        let [across, _] = self.header.mcu();
+        for x in 0..self.header.width.div_ceil(across.checked_mul(8)?) {
             for (index, part) in parts.iter().enumerate() {
-                let across = if color && part.quantizer == Quantizer::Luma { 2_u32 } else { 1 };
-                for down in 0..across {
-                    for right in 0..across {
-                        let block = At { x: x.saturating_mul(across).saturating_add(right), y: down };
+                let [wide, high] = part.factors;
+                for down in 0..high {
+                    for right in 0..wide {
+                        let block = At { x: x.saturating_mul(wide).saturating_add(right), y: down };
                         self.entropy.block(&mut self.unsent, tables, (index, part.quantizer), part.coefficients(block));
                     }
                 }

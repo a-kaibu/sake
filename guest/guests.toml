@@ -20394,3 +20394,10 @@ about = "IWICBitmapEncoder の JPEG の大きい絵のゲスト (`guest/wicencjp
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "wicencbag"
+about = "エンコーダーの絵の設定の IPropertyBag2 のゲスト (`guest/wicencbag.c`)。"
+golden = true
+exit = 42
+codepage = 1252
