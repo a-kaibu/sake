@@ -29,6 +29,10 @@ impl collections::Table for Held {
     fn face(&self, ComObject(this): ComObject) -> Option<Look> {
         (this == 3).then_some(self.0)
     }
+
+    fn face_type(&self, this: ComObject) -> Option<u32> {
+        self.face(this).map(|look| look.row.kind)
+    }
 }
 
 impl rendering::Table for Held {

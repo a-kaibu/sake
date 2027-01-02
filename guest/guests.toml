@@ -19465,3 +19465,10 @@ about = "IWICBitmapFrameEncode::WriteSource のゲスト (`guest/wicencsrc.c`)�
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "dwfiles"
+about = "DirectWrite: 書体のファイルから作る実体と、書体から引く実体との同じさ (`guest/dwfiles.c`)。"
+golden = true
+exit = 42
+codepage = 1252

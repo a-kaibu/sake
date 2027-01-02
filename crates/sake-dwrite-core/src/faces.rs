@@ -3,7 +3,7 @@
 use sake_winapi::args::{ComObject, Param};
 use sake_winapi::step::{Answer, Halt};
 
-use crate::collections::{Fonts, number};
+use crate::collections::{Fonts, not_object, number};
 use crate::fonts::Word;
 
 pub mod calls;
@@ -18,7 +18,7 @@ mod tests;
 /// # 契約
 /// - 後: 書体の形式 @test(tests::a_face_answers_its_numbers) @test(sake::guests dwface::the_default_host_matches_windows)
 pub fn get_type(fonts: Fonts<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> {
-    number(&fonts, this, Word::Kind)
+    fonts.table.face_type(this).map(Answer::new).ok_or_else(not_object)
 }
 
 /// IDWriteFontFace::GetIndex。
