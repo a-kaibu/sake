@@ -22,7 +22,7 @@ pub static APIS: [Api; 9] = [
 ];
 
 /// 合図する関数の借りる状態。
-pub(crate) fn signaling<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> Signaling<'a> {
+pub fn signaling<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> Signaling<'a> {
     let process = ctx.process();
     let (_, core, env) = ctx.parts();
     Signaling { handles: &core.handles, world: env, process }
