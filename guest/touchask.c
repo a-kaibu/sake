@@ -18,6 +18,8 @@ IMPORT BOOL WINAPI GetDisplayAutoRotationPreferences(DWORD *orientation);
 IMPORT BOOL WINAPI SetDisplayAutoRotationPreferences(DWORD orientation);
 IMPORT BOOL WINAPI GetAutoRotationState(DWORD *state);
 
+IMPORT HWND WINAPI GetDesktopWindow(void);
+
 #define MARK 1234
 
 static unsigned char buffer[1024];
@@ -95,6 +97,50 @@ void entry(void) {
         ASK(" rects", GetPointerDeviceRects(HANDLES[i], &one, &two));
         line(" left", (DWORD)one.left);
         ASK(" rects.null", GetPointerDeviceRects(HANDLES[i], NULL, NULL));
+    }
+    {
+        static const HANDLE MORE[4] = {(HANDLE)-1, (HANDLE)-2, (HANDLE)1, (HANDLE)0x10001};
+        for (i = 0; i < 4; i++) {
+            RECT a = {9, 9, 9, 9}, b = {9, 9, 9, 9};
+            line("device.more", (DWORD)MORE[i]);
+            ASK(" rects", GetPointerDeviceRects(MORE[i], &a, &b));
+            line(" a", (DWORD)a.left);
+            line(" a.top", (DWORD)a.top);
+            line(" a.right", (DWORD)a.right);
+            line(" a.bottom", (DWORD)a.bottom);
+            line(" b", (DWORD)b.left);
+            line(" b.top", (DWORD)b.top);
+            line(" b.right", (DWORD)b.right);
+            line(" b.bottom", (DWORD)b.bottom);
+        }
+        ASK("rects.first.null", GetPointerDeviceRects((HANDLE)-1, NULL, &two));
+        ASK("rects.second.null", GetPointerDeviceRects((HANDLE)-1, &one, NULL));
+    }
+    {
+        DWORD config[6] = {0, 0, 0, 0, 0, 0};
+        DWORD id;
+        for (id = 0; id < 10; id++) {
+            config[0] = id;
+            config[1] = 0;
+            config[2] = 0;
+            line("config.each", id);
+            ASK(" none", SetGestureConfig(hwnd, 0, 1, config, 12));
+            config[1] = 0xFFFFFFFFu;
+            ASK(" want", SetGestureConfig(hwnd, 0, 1, config, 12));
+            config[1] = 0;
+            config[2] = 0xFFFFFFFFu;
+            ASK(" block", SetGestureConfig(hwnd, 0, 1, config, 12));
+        }
+        config[0] = 0;
+        config[2] = 0;
+        config[3] = 99;
+        ASK("config.two.bad", SetGestureConfig(hwnd, 0, 2, config, 12));
+        ASK("config.stray.size", SetGestureConfig((HWND)0x1234, 0, 1, config, 8));
+        ASK("config.stray.null", SetGestureConfig((HWND)0x1234, 0, 1, NULL, 12));
+        ASK("config.stray.count", SetGestureConfig((HWND)0x1234, 0, 0, config, 12));
+        config[0] = 99;
+        ASK("config.stray.id", SetGestureConfig((HWND)0x1234, 0, 1, config, 12));
+        ASK("config.desktop", SetGestureConfig(GetDesktopWindow(), 0, 1, config + 1, 12));
     }
     value = 0xCCCCCCCCu;
     ASK("rotation.get", GetDisplayAutoRotationPreferences(&value));
