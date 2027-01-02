@@ -1,6 +1,5 @@
 //! 優先度、使用量、ジョブ、シグナルを送る呼び出し。
 
-use sake_linux_core::pidns::View;
 use super::table;
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
@@ -150,7 +149,7 @@ impl<M: Machine> Processes<M> {
             Ok(members.iter().find(|member| member.process == process))
         };
         let absent = failure(Errno::NoProcess);
-        let seen = |global: u32| u64::from(disk.pids.view(task.thread).shown(global).number());
+        let seen = |global: u32| u64::from(self.pids.view(task.thread).shown(global).number());
         Ok(match wanted {
             JobCall::Group(process) => found(process)?.map(|member| seen(member.group)).absent(Absent::NotFound, absent),
             JobCall::Session(process) => found(process)?.map(|member| seen(member.session)).absent(Absent::NotFound, absent),
@@ -197,7 +196,7 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 拒む: 実行の外のプロセス (番号 1 と始めの親) を指すもの、止める既定の動作、子を待って止まっている親を終わらせるシグナルは扱わない使い方
     /// - 後: 相手が居なければ ESRCH、次に知らないシグナルは EINVAL。終わって受け取られていないプロセスへは何もせずに 0。スレッドを指す実時間シグナルが一杯なら EAGAIN。他は相手に残して 0。グループへは中の全員へ (実行の外のプロセスには届かない) @test(signals::signals_are_sent_like_linux) @test(groups_behave_like_linux)
-    pub(super) fn send(&mut self, task: &mut Task<M::Cpu>, view: View<'_>, sending: Sending) -> Result<u64, Case> {
+    pub(super) fn send(&mut self, task: &mut Task<M::Cpu>, sending: Sending) -> Result<u64, Case> {
         let sender = task.process.identity(&task.own);
         let Sending { to, group, signal, directed } = sending;
         let recipients = match to {
@@ -224,6 +223,7 @@ impl<M: Machine> Processes<M> {
             // (名前空間の中の -1 は、見えるもののうち、そこの番号 1 を除く)
             Recipient::Everyone => {
                 let mut all = groups::recipients(&self.members(task), sender.process, to);
+                let view = self.pids.view(task.thread);
                 all.retain(|&process| view.sees(process) && view.shown(process).number() != 1);
                 all
             }
@@ -235,7 +235,6 @@ impl<M: Machine> Processes<M> {
             return Ok(0);
         }
         let Some(signal) = Signal::numbered(signal) else { return Ok(failure(Errno::Invalid)) };
-        let cause = if directed { Cause::Directed { process: sender.process, user: sender.user } } else { Cause::Sent { process: sender.process, user: sender.user } };
         let queue = if directed { Queue::Thread } else { Queue::Process };
         let mut answer = 0;
         let mut continued = Vec::new();
@@ -251,6 +250,9 @@ impl<M: Machine> Processes<M> {
                 let Some(leader) = self.tasks.leader(recipient) else { continue };
                 leader
             };
+            // (送り手の番号は、受ける側の名前空間のもの)
+            let from = self.pids.view(thread).shown(sender.process);
+            let cause = if directed { Cause::Directed { process: from, user: sender.user } } else { Cause::Sent { process: from, user: sender.user } };
             if thread == task.thread {
                 answer = schedule::post(&mut task.process.handlers, &mut task.signals, false, signal, cause, queue).map_err(unsendable)?;
                 if signal == Signal::CONTINUE {

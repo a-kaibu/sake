@@ -73,7 +73,7 @@ mod dosname;
 mod dostime;
 mod duplicate;
 mod enumres;
-mod event;
+pub mod event;
 mod finalpath;
 pub mod findres;
 pub mod global;

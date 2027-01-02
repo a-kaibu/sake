@@ -7,7 +7,7 @@ use std::collections::VecDeque;
 use sake_num::Clamped as _;
 use sake_save::Save;
 
-use super::Buffer;
+use super::{Buffer, Headers, Played};
 
 /// バッファの繰り返しの指定。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
@@ -149,8 +149,8 @@ impl Schedule {
     }
 
     /// 位置 `from` から `to` までに鳴らした区間: (サンプルのアドレス、長さ)。鳴らし終えた区間は忘れる。
-    pub(super) fn played(&mut self, from: u64, to: u64) -> Vec<(u32, u32)> {
-        let mut played = Vec::new();
+    pub(super) fn played(&mut self, from: u64, to: u64) -> Played {
+        let mut played = Played::new();
         for segment in &self.segments {
             let begin = segment.start.max(from);
             let end = segment.end.min(to);
@@ -175,8 +175,8 @@ impl Schedule {
     }
 
     /// 位置 `position` までに返るバッファを列から外す。
-    pub(super) fn returned(&mut self, position: u64) -> Vec<u32> {
-        let mut done = Vec::new();
+    pub(super) fn returned(&mut self, position: u64) -> Headers {
+        let mut done = Headers::new();
         while self.next_return().is_some_and(|at| at <= position) {
             let Some(entry) = self.queue.pop_front() else { break };
             done.push(entry.header);
@@ -193,9 +193,14 @@ impl Schedule {
     }
 
     /// 全てのバッファを返して、始めに戻す。
-    pub(super) fn clear(&mut self) -> Vec<u32> {
-        let done = self.queue.iter().map(|entry| entry.header).collect();
-        *self = Self::new();
+    pub(super) fn clear(&mut self) -> Headers {
+        let done = self.queue.drain(..).map(|entry| entry.header).collect();
+        // 区間と列の置き場は、次の送信に残す。
+        self.segments.clear();
+        self.cursor = 0;
+        self.repeat = None;
+        self.closing = false;
+        self.end = 0;
         done
     }
 }

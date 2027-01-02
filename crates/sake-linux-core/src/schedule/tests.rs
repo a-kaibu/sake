@@ -1,4 +1,5 @@
 use crate::userns::Global;
+use crate::pidns::Shown;
 use proptest::prelude::*;
 
 use super::*;
@@ -52,7 +53,7 @@ proptest! {
         }
         let before = (handlers.clone(), signals.clone());
         let queue = if directed { Queue::Thread } else { Queue::Process };
-        let answer = post(&mut handlers, &mut signals, suspended, signal, Cause::Sent { process: 2, user: Global::new(3) }, queue);
+        let answer = post(&mut handlers, &mut signals, suspended, signal, Cause::Sent { process: Shown::initial(2), user: Global::new(3) }, queue);
         let action = signal.default_action();
         let by_default = handlers.defaults(signal);
         if by_default && suspended && action == DefaultAction::Ends {
@@ -84,7 +85,7 @@ fn a_full_thread_queue_is_told() {
     signals.block(crate::signals::Change::Block, u64::MAX);
     let mut answers = Vec::new();
     for _ in 0..=crate::signals::PENDING_LIMIT {
-        answers.push(post(&mut handlers, &mut signals, false, signal, Cause::Sent { process: 2, user: Global::new(3) }, Queue::Thread));
+        answers.push(post(&mut handlers, &mut signals, false, signal, Cause::Sent { process: Shown::initial(2), user: Global::new(3) }, Queue::Thread));
     }
     assert_eq!(answers.first(), Some(&Ok(0)));
     assert_eq!(answers.last(), Some(&Ok(u64::from(Errno::Again.number()).wrapping_neg())));

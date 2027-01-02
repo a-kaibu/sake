@@ -1,18 +1,19 @@
-//! 初期化ファイル (.ini) の関数: GetPrivateProfileStringA・GetPrivateProfileIntA・WritePrivateProfileStringA。
+//! 初期化ファイル (.ini) の関数: GetPrivateProfileString・GetPrivateProfileInt・WritePrivateProfileString の A 版と W 版。
 //!
 //! 中身の読み方と書き方は [`sake_kernel32_core::files::inifile`]。ファイルの名前に区切り (`\`・`/`) もドライブも無ければ
 //! Windows のディレクトリから探す。`.\名前` や完全な名前は CreateFileA と同じく読む (Windows 実機 guest/profile.golden)。
 //! 書く関数の答えは 1 で、最後のエラーは変えない。ファイルが無ければ作る (消すだけでも空のファイルができる)。名前と値が
 //! 三つとも NULL (書き出しの求め) はファイルに触れず、0 と ERROR_FILE_NOT_FOUND を返す (Windows 実機 guest/profwrite.golden)。
+//! W 版の引数は UTF-16 のまま運び、ファイルの文字の形に合わせるのは中身を読んだ後 (Windows 実機 guest/profilew.golden)。
 
+mod arguments;
 #[cfg(test)]
 mod tests;
 
 use sake_host::{Create, HostPath, OpenHow};
 use sake_kernel32_core::cases::Kernel32Case;
-use sake_kernel32_core::codepage::wide;
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::files::inifile::answer::{Ask, Edit, answer, edited};
-use sake_kernel32_core::files::inifile::trim;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_winapi::args::{Capacity, Number};
@@ -20,20 +21,14 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::{OrFault, Va};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
+use self::arguments::{file_path, read_label, read_section, read_text};
 use crate::files::{Access, Opening, Share};
 use crate::opening::Creating;
-use crate::path::{MAX_PATH_CHARS, PathError, decode, resolve};
 use crate::relocating::length_before;
 use crate::stamps::{Entry, Pinned};
 use crate::volume::Kind;
 use crate::watches::emptied;
 use crate::whole::{Transfer, Unread, reading, storing};
-
-/// 引数の名前と既定の値の長さの上限 (これより長い文字列は測っていない)。
-const NAME_MOST: usize = 32_767;
-
-/// 区切りの無いファイルの名前を探す Windows のディレクトリ (GetWindowsDirectoryA と同じ記憶域の道筋)。
-const WINDOWS_DIR: &str = "Windows";
 
 /// 頼みが済んだ後の続き。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -60,51 +55,6 @@ type Moved = Result<Step<Transfer, Next>, Halt>;
 
 fn refused(case: Kernel32Case) -> Halt {
     Halt::Refused(case.into())
-}
-
-/// 引数の文字列 (NULL は `None`) を読み、UTF-16 にする。
-fn read_text(state: &mut dyn Creating, at: Va) -> Result<Option<Vec<u16>>, Halt> {
-    if at.get() == 0 {
-        return Ok(None);
-    }
-    let unreadable = || refused(Kernel32Case::ProfileArgumentUnreadable);
-    let bytes = state.guest().c_string(at, NAME_MOST.saturating_add(1)).or_fault()?.map_err(|_| unreadable())?;
-    let bytes = bytes.ok_or_else(|| refused(Kernel32Case::ProfileArgumentTooLong))?;
-    wide(&bytes, state.code_page()).map(Some).ok_or_else(unreadable)
-}
-
-/// 節や鍵の名前の引数を読み、前後の空白とタブを除く。
-fn read_label(state: &mut dyn Creating, at: Va) -> Result<Option<Vec<u16>>, Halt> {
-    let Some(text) = read_text(state, at)? else { return Ok(None) };
-    let label = trim(&text);
-    if label.is_empty() {
-        return Err(refused(Kernel32Case::ProfileEmptyName));
-    }
-    Ok(Some(label.to_vec()))
-}
-
-/// 初期化ファイルの名前を記憶域の道筋にする。区切りもドライブも無い名前は Windows のディレクトリの中、他は現在の
-/// ディレクトリから解釈する。
-fn file_path(state: &mut dyn Creating, name: Va) -> Result<HostPath, Halt> {
-    if name.get() == 0 {
-        return Err(refused(Kernel32Case::NullName));
-    }
-    let bytes = state.ansi_path_name(name, MAX_PATH_CHARS.saturating_add(1)).or_fault()?.map_err(|_| refused(Kernel32Case::ProfileArgumentUnreadable))?;
-    let bytes = bytes.ok_or_else(|| refused(Kernel32Case::NameOverMaxPath))?;
-    let page = state.name_page();
-    let bad = |error: PathError| match error {
-        PathError::Guest(_) => refused(Kernel32Case::ProfileInvalidFileName),
-        PathError::Unsupported(case) => refused(case),
-    };
-    let units = decode(&bytes, page).map_err(bad)?;
-    let separated = units.iter().any(|unit| matches!(*unit, 0x5C | 0x2F));
-    let drive = units.contains(&0x3A);
-    let current = match (separated, drive) {
-        (false, false) => HostPath::new(vec![sake_text::Wtf8::from(WINDOWS_DIR)]),
-        (true, _) => state.current_dir().clone(),
-        (false, true) => return Err(refused(Kernel32Case::ProfileDriveRelativeName)),
-    };
-    resolve(&bytes, page, &current).map_err(bad)
 }
 
 /// 読めない訳の、扱わない場合。無いファイルと空のファイルは呼ぶ側が先に分ける。
@@ -173,22 +123,30 @@ fn resumed(state: &mut dyn Creating, next: Next, read: Result<Vec<u8>, Unread>) 
     }
 }
 
-/// `GetPrivateProfileStringA`: 節 `section` の鍵 `key` の値を入れ物 `out` (大きさ `size`) へ書く。
-///
-/// # Errors
-/// NULL か書けない入れ物と大きさ 0、読めないか長すぎる引数、空の名前、前後の空白が測られていない既定の値、扱わない
-/// 名前とファイル。
-pub fn get_string(state: &mut dyn Creating, (section, key, default, out, size, file): (Va, Va, Va, Va, Capacity, Va)) -> Moved {
+/// GetPrivateProfileString の引数: 節、鍵、既定の値、入れ物、入れ物の大きさ、ファイル。
+type StringArgs = (Va, Va, Va, Va, Capacity, Va);
+/// GetPrivateProfileInt の引数: 節、鍵、既定の値、ファイル。
+type IntArgs = (Va, Va, Number, Va);
+/// WritePrivateProfileString の引数: 節、鍵、値、ファイル。
+type WriteArgs = (Va, Va, Va, Va);
+
+/// 節 `section` の鍵 `key` の値を入れ物 `out` (大きさ `size` 文字) へ書く。
+fn get_string(state: &mut dyn Creating, chars: Encoding, (section, key, default, out, size, file): StringArgs) -> Moved {
     if out.get() == 0 {
         return Err(refused(Kernel32Case::ProfileNullBuffer));
     }
     if size.0 == 0 {
         return Err(refused(Kernel32Case::ProfileZeroSize));
     }
-    state.guest().writable(out, sake_num::host_len(size.0)).or_fault()?.map_err(|_| refused(Kernel32Case::ProfileBufferUnwritable))?;
-    let section = read_label(state, section)?;
-    let key = read_label(state, key)?;
-    let mut default = read_text(state, default)?.absent_default(Absent::Omitted);
+    let width = match chars {
+        Encoding::Ansi => 1,
+        Encoding::Wide => 2,
+    };
+    let room = sake_num::host_len(size.0).saturating_mul(width);
+    state.guest().writable(out, room).or_fault()?.map_err(|_| refused(Kernel32Case::ProfileBufferUnwritable))?;
+    let section = read_section(state, section, chars)?;
+    let key = read_label(state, key, chars)?;
+    let mut default = read_text(state, default, chars)?.absent_default(Absent::Omitted);
     // 既定の値は後ろの空白だけを除く (guest/profile.golden の missing_trail)。前の空白と後ろのタブは測っていない。
     while default.last() == Some(&0x20) {
         default.pop();
@@ -196,56 +154,36 @@ pub fn get_string(state: &mut dyn Creating, (section, key, default, out, size, f
     if matches!(default.first(), Some(0x20 | 0x09)) || matches!(default.last(), Some(0x09)) {
         return Err(refused(Kernel32Case::ProfileDefaultBlankUnmeasured));
     }
-    let path = file_path(state, file)?;
-    Ok(reading(path, Next::Answering { ask: Ask::Text { section, key, default, size: size.0 }, out }))
+    let path = file_path(state, file, chars)?;
+    Ok(reading(path, Next::Answering { ask: Ask::Text { section, key, default, size: size.0, chars }, out }))
 }
 
-/// `GetPrivateProfileIntA`: 節 `section` の鍵 `key` の数を返す。
-///
-/// # Errors
-/// NULL の節か鍵 (測っていない)、読めないか長すぎる引数、空の名前、扱わない名前とファイル。
-pub fn get_int(state: &mut dyn Creating, (section, key, default, file): (Va, Va, Number, Va)) -> Moved {
-    let section = read_label(state, section)?.ok_or_else(|| refused(Kernel32Case::ProfileNullName))?;
-    let key = read_label(state, key)?.ok_or_else(|| refused(Kernel32Case::ProfileNullName))?;
-    let path = file_path(state, file)?;
+/// 節 `section` の鍵 `key` の数を返す。
+fn get_int(state: &mut dyn Creating, chars: Encoding, (section, key, default, file): IntArgs) -> Moved {
+    let section = read_section(state, section, chars)?.ok_or_else(|| refused(Kernel32Case::ProfileNullName))?;
+    let key = read_label(state, key, chars)?.ok_or_else(|| refused(Kernel32Case::ProfileNullName))?;
+    let path = file_path(state, file, chars)?;
     Ok(reading(path, Next::Answering { ask: Ask::Number { section, key, default: default.0 }, out: Va::new(0) }))
 }
 
-/// `WritePrivateProfileStringA`: 節 `section` の鍵 `key` を値 `value` にする。
-///
-/// # Errors
-/// 節が NULL で鍵か値がある呼び出し、書けば読み直せなくなる名前や値、扱わない名前とファイル。
-pub fn write_string(state: &mut dyn Creating, (section, key, value, file): (Va, Va, Va, Va)) -> Moved {
+/// 節 `section` の鍵 `key` を値 `value` にする。
+fn write_string(state: &mut dyn Creating, chars: Encoding, (section, key, value, file): WriteArgs) -> Moved {
     if section.get() == 0 && key.get() == 0 && value.get() == 0 {
         return Ok(Step::Done(Answer::fail(WinError::FILE_NOT_FOUND, 0)));
     }
-    let section = read_label(state, section)?.ok_or_else(|| refused(Kernel32Case::ProfileNullSection))?;
-    let key = read_label(state, key)?;
-    let value = read_text(state, value)?;
-    let unreadable_back = section.contains(&0x5D)
-        || key.as_ref().is_some_and(|key| key.contains(&0x3D) || matches!(key.first(), Some(0x3B | 0x5B)))
-        || [Some(&section), key.as_ref(), value.as_ref()].into_iter().flatten().any(|text| text.iter().any(|unit| matches!(*unit, 0x0A | 0x0D)));
-    if unreadable_back {
-        return Err(refused(Kernel32Case::ProfileUnwritableText));
-    }
-    let path = file_path(state, file)?;
+    let section = read_label(state, section, chars)?.ok_or_else(|| refused(Kernel32Case::ProfileNullSection))?;
+    let key = read_label(state, key, chars)?;
+    let value = read_text(state, value, chars)?;
+    let path = file_path(state, file, chars)?;
     Ok(reading(path.clone(), Next::Editing { edit: Edit { section, key, value }, path }))
 }
 
-/// `GetPrivateProfileStringA` の処理。
-#[derive(Clone, Copy, Debug)]
-pub struct GetString;
-
-/// `GetPrivateProfileIntA` の処理。
-#[derive(Clone, Copy, Debug)]
-pub struct GetInt;
-
-/// `WritePrivateProfileStringA` の処理。
-#[derive(Clone, Copy, Debug)]
-pub struct WriteString;
-
 macro_rules! operation {
-    ($name:ident, $start:path, $args:ty) => {
+    ($(#[$doc:meta])* $name:ident, $start:ident, $chars:ident, $args:ty) => {
+        $(#[$doc])*
+        #[derive(Clone, Copy, Debug)]
+        pub struct $name;
+
         impl Operation for $name {
             type State<'a> = &'a mut dyn Creating;
             type Args = $args;
@@ -253,7 +191,7 @@ macro_rules! operation {
             type Next = Next;
 
             fn start(state: &mut dyn Creating, args: $args) -> Moved {
-                $start(state, args)
+                $start(state, Encoding::$chars, args)
             }
 
             fn resume(state: &mut dyn Creating, next: Next, read: Result<Vec<u8>, Unread>) -> Moved {
@@ -263,6 +201,27 @@ macro_rules! operation {
     };
 }
 
-operation!(GetString, get_string, (Va, Va, Va, Va, Capacity, Va));
-operation!(GetInt, get_int, (Va, Va, Number, Va));
-operation!(WriteString, write_string, (Va, Va, Va, Va));
+operation!(
+    /// `GetPrivateProfileStringA` の処理。
+    GetStringA, get_string, Ansi, StringArgs
+);
+operation!(
+    /// `GetPrivateProfileStringW` の処理。
+    GetStringW, get_string, Wide, StringArgs
+);
+operation!(
+    /// `GetPrivateProfileIntA` の処理。
+    GetIntA, get_int, Ansi, IntArgs
+);
+operation!(
+    /// `GetPrivateProfileIntW` の処理。
+    GetIntW, get_int, Wide, IntArgs
+);
+operation!(
+    /// `WritePrivateProfileStringA` の処理。
+    WriteStringA, write_string, Ansi, WriteArgs
+);
+operation!(
+    /// `WritePrivateProfileStringW` の処理。
+    WriteStringW, write_string, Wide, WriteArgs
+);

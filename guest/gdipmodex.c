@@ -40,8 +40,7 @@ IMPORT DWORD WINAPI GdipSetClipRectI(GPOBJ g, int x, int y, int w, int h, int co
 static void draw(const U16 *face, int size, int style, int hint, const U16 *word, REAL left, REAL top, int clip) {
     GPOBJ family = 0, font = 0, format = 0, image = new_bitmap(64, 48, ARGB), g = 0, brush = 0;
     REAL rect[4] = {0, 0, 0, 0};
-    DWORD status, color = 0, hash = 2166136261u, count = 0;
-    int x;
+    DWORD status, hash, count;
     rect[0] = left; rect[1] = top;
     GdipCreateFontFamilyFromName(face, 0, &family);
     GdipCreateFont(family, size == 12 ? 0x41400000 : size == 20 ? 0x41a00000 : 0x42100000, style, 2, &font);
@@ -53,7 +52,7 @@ static void draw(const U16 *face, int size, int style, int hint, const U16 *word
     GdipSetCompositingMode(g, 1);
     if (clip) GdipSetClipRectI(g, 3, 5, 20, 14, 0);
     status = GdipDrawString(g, word, -1, font, rect, format, brush);
-    for (x = 0; x < 64 * 48; x++) { GdipBitmapGetPixel(image, x % 64, x / 64, &color); hash = (hash ^ color) * 16777619u; if (color != 0xc00000ff) count++; }
+    hash = hash_pixels(image, 64, 48, 0xc00000ff, &count);
     number(" ", status); number(" ", count); number(" ", hash); end_line();
     GdipDeleteGraphics(g);
 }

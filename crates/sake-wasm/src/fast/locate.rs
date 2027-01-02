@@ -3,7 +3,7 @@
 use wasm_encoder::Instruction;
 use crate::abi;
 use crate::body::Body;
-use super::{Bases, IN_PAGE, SLOT_MASK, base, guest};
+use super::{Bases, IN_PAGE, SLOT_DOWN, SLOT_MASK, SLOT_UP, base, guest};
 
 /// 項目の中の、位置の差の語の位置。
 pub(super) const ADDEND: u32 = 8;
@@ -13,10 +13,11 @@ pub(super) const ADDEND: u32 = 8;
 fn entry_on_stack(code: &mut Body, addr: u32, bases: Bases) {
     base(code, bases, abi::TLB_BASE);
     code.push(Instruction::LocalGet(addr));
-    code.push(Instruction::I32Const(sake_guestmem::PAGE_BITS.cast_signed()));
+    // `(addr >> 12) & SLOT_MASK` と同じ値。即値がどちらも 1 バイトで、マスクを積むより短い。
+    code.push(Instruction::I32Const(SLOT_UP.cast_signed()));
+    code.push(Instruction::I32Shl);
+    code.push(Instruction::I32Const(SLOT_DOWN.cast_signed()));
     code.push(Instruction::I32ShrU);
-    code.push(Instruction::I32Const(SLOT_MASK.cast_signed()));
-    code.push(Instruction::I32And);
     code.push(Instruction::I32Const(sake_guestmem::tlb::TLB_ENTRY_BYTES.cast_signed()));
     code.push(Instruction::I32Mul);
     code.push(Instruction::I32Add);

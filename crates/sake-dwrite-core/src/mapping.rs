@@ -147,13 +147,19 @@ fn advance(mapper: &mut Mapper<'_>, mapping: Mapping) -> Result<Step<Seek, Then>
     Ok(Step::Ask(Seek::Font { factory: mapping.factory, collection, row, look }, Then::Written(mapping.font)))
 }
 
+/// 渡し手の方法の、番地と長さの二つの答え。
+pub(crate) fn given(contents: &[Vec<u8>]) -> Result<(u32, u32), Halt> {
+    let mut words = contents.iter().filter_map(|bytes| bytes.first_chunk()).map(|word| u32::from_le_bytes(*word));
+    let (Some(first), Some(second)) = (words.next(), words.next()) else { return Err(refused(DwriteCase::StrangeSource)) };
+    Ok((first, second))
+}
+
 /// 渡し手の方法が `result` を返して `contents` に答えた後の続き。
 ///
 /// # 契約
 /// - 後: 失敗の HRESULT か、形の違う地域の名前 (E_INVALIDARG) はそのまま答える (照会の失敗は除く)。他は答えを覚えて進む。長さ 0 の読める文字列か地域と、照会に応じる渡し手は扱わない @test(tests::a_source_that_answers_the_query_is_refused) @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwfallrun::the_default_host_matches_windows)
 fn answered(mut mapper: Mapper<'_>, mut mapping: Mapping, result: u32, contents: &[Vec<u8>]) -> Result<Step<Seek, Then>, Halt> {
-    let mut words = contents.iter().filter_map(|bytes| bytes.first_chunk()).map(|word| u32::from_le_bytes(*word));
-    let (Some(first), Some(second)) = (words.next(), words.next()) else { return Err(refused(DwriteCase::StrangeSource)) };
+    let (first, second) = given(contents)?;
     let failed = result.cast_signed() < 0;
     if mapping.asking == Asking::Query {
         if !failed {

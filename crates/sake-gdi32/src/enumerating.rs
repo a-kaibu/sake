@@ -57,7 +57,7 @@ impl Listing for Gdi {
 impl Carry<Gdi> for Visit {
     fn carry<N: Save + Clone + Debug + 'static>(self, _: &mut Ctx<'_, '_, Gdi>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
         let args = vec![Arg::Record(self.font), Arg::Record(self.metrics), Arg::Value(self.kind), Arg::Pointer(self.data)];
-        Ok(Carried::Later(Reply::Call(Callback { target: self.target, args, then: keep.then() })))
+        Ok(Carried::Later(Reply::Call(Callback { target: self.target, args: args.into(), then: keep.then() })))
     }
 
     fn received(arrived: Arrived<'_>) -> Result<u32, End> {

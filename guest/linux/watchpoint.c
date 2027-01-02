@@ -241,8 +241,9 @@ static void inheriting(void) {
     }
     int status = -1;
     call4(CALL_WAIT4, (word)grandchild, (word)&status, 0, 0);
-    number("grandchild", status);
+    // 出力は追う側と順が決まらないので、終了コードで知らせる。
     space[0] = 2;
+    leave(status != 0);
 }
 
 static void inherited(void) {

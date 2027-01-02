@@ -237,7 +237,7 @@ mod tests {
     /// vmtx の無い Segoe UI の縦の寸法は、OS/2 の活字の上端と下端から (guest/dwadvance の .notdef と空の字)。
     #[test]
     fn a_font_without_vertical_metrics_uses_the_typographic_ones() {
-        let file = FontFile::parse(&sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
+        let file = FontFile::parse(sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
         let notdef = file.extent(0, 0).unwrap();
         assert_eq!((notdef.height, notdef.top), (1922, 93));
         let empty = file.extent(0, 1).unwrap();
@@ -246,7 +246,7 @@ mod tests {
 
     /// msgothic.ttc のバイト列。
     fn gothic() -> Vec<u8> {
-        sake_testkit::machine_font("msgothic.ttc").unwrap().clone()
+        sake_testkit::machine_font("msgothic.ttc").unwrap().to_vec()
     }
 
     proptest! {

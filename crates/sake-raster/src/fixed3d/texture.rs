@@ -13,6 +13,7 @@ mod address;
 mod key;
 mod filter;
 mod solid;
+mod quad;
 mod single;
 pub(super) use self::single::Single;
 
@@ -156,14 +157,19 @@ impl Texture<'_> {
             (right, bottom, far.saturating_mul(below)),
         ];
         if self.format.sums_whole() && !self.address.contains(&Address::Border) {
-            let mut sums = [0u32; 4];
-            for (column, row, weight) in parts {
-                if weight != 0 {
-                    for (sum, value) in sums.iter_mut().zip(self.whole(level, column, row)) {
-                        *sum = sum.saturating_add(weight.saturating_mul(u32::from(value)));
+            let sums = if let Some(texels) = self.quad(level, [[left, right], [top, bottom]]) {
+                summed(texels, parts.map(|(_, _, weight)| weight))
+            } else {
+                let mut sums = [0u32; 4];
+                for (column, row, weight) in parts {
+                    if weight != 0 {
+                        for (sum, value) in sums.iter_mut().zip(self.whole(level, column, row)) {
+                            *sum = sum.saturating_add(weight.saturating_mul(u32::from(value)));
+                        }
                     }
                 }
-            }
+                sums
+            };
             let total = near.saturating_add(far).saturating_mul(above.saturating_add(below));
             let [red, green, blue, alpha] = sums;
             return Weighted::Whole(if self.key.is_some() { [evened(red, total), evened(green, total), evened(blue, total), evened(alpha, total)] } else { sums });
@@ -248,6 +254,17 @@ impl Texture<'_> {
         let filter = self.mips.filter(|_| shrunk).map(|mips| mips.filter).absent(Absent::Omitted, self.filter);
         read(filter, level).mixed((part != 0).then(|| read(filter, level.saturating_add(1))), part, sums)
     }
+}
+
+/// 四つのテクセル `texels` の、重み `weights` を掛けた和。
+///
+/// # 契約
+/// - 後: 段ごとの重みの和。重みの全ては 1024 を超えないので桁はあふれない @test(sake::guests d3d8scene::the_default_host_matches_windows)
+fn summed(texels: [Rgba<u8>; 4], weights: [u32; 4]) -> [u32; 4] {
+    let [[ar, ag, ab, aa], [br, bg, bb, ba], [cr, cg, cb, ca], [dr, dg, db, da]] = texels.map(|texel| texel.map(u32::from));
+    let [a, b, c, d] = weights;
+    let sum = |one: u32, two: u32, three: u32, four: u32| one.wrapping_mul(a).wrapping_add(two.wrapping_mul(b)).wrapping_add(three.wrapping_mul(c)).wrapping_add(four.wrapping_mul(d));
+    [sum(ar, br, cr, dr), sum(ag, bg, cg, dg), sum(ab, bb, cb, db), sum(aa, ba, ca, da)]
 }
 
 /// 重みの和 `sum` を、値の刻みの最も近い所へ寄せる。ちょうど中ほどは偶数の側。`total` は全ての重み。

@@ -1,5 +1,6 @@
 //! 装置を今まで進めて、ホストとカーネルへ知らせることを並べる。
 
+use smallvec::SmallVec;
 use kome::{Instant, ObjectId};
 use sake_num::host_len;
 use sake_winapi::args::{Handle, Hwnd};
@@ -28,6 +29,9 @@ pub struct Notice {
     /// param1 (返った WAVEHDR か 0)。
     pub param: u32,
 }
+
+/// [`Effect`] の並び。一つの関数が起こすのはほとんどが二つまで。
+pub type Effects = SmallVec<[Effect; 2]>;
 
 /// 関数の外で起こすこと。並びの順に起こす。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -60,7 +64,7 @@ pub enum Effect {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Asked {
     /// 並びの順に起こす。
-    Effects(Vec<Effect>),
+    Effects(Effects),
     /// ゲストの通知の手続きを呼ぶ。
     Call(Invoke),
 }
@@ -106,7 +110,7 @@ pub fn arguments(notice: Notice, instance: u64) -> Vec<Argument> {
 }
 
 /// 返ったバッファ `header` の通知: 手続きの通知は通知のスレッドの列へ積んで起こし、他は届けることを並べる。
-pub(super) fn notify_done(wave: &mut Wave, handle: Handle, header: u32, effects: &mut Vec<Effect>) {
+pub(super) fn notify_done(wave: &mut Wave, handle: Handle, header: u32, effects: &mut Effects) {
     if let Notify::Function { .. } = wave.notify {
         wave.calls.push_back((WOM_DONE, header));
         effects.push(Effect::Wake(wave.wake));
@@ -124,9 +128,9 @@ pub(super) fn notify_done(wave: &mut Wave, handle: Handle, header: u32, effects:
 /// # Errors
 ///
 /// 読めないバッファや WAVEHDR。
-pub fn advance(wave: &mut Wave, guest: &mut Guest<'_>, handle: Handle, now: Instant) -> Result<(Settled, Vec<Effect>), Halt> {
+pub fn advance(wave: &mut Wave, guest: &mut Guest<'_>, handle: Handle, now: Instant) -> Result<(Settled, Effects), Halt> {
     let (progress, settled) = wave.device.advance(now);
-    let mut effects = Vec::new();
+    let mut effects = Effects::new();
     for (data, len) in progress.played {
         // ゲストがバッファを外していれば、鳴らす音は無音とみなさずに実行を止める。
         let bytes = refuse_fault(guest.read_vec(Va::new(data), host_len(len)), WaveCase::BufferUnreadableBeforePlay)?;

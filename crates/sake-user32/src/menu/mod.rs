@@ -45,13 +45,13 @@ use sake_gdi32::Hgdi;
 /// メニューの行を並べる処理の名前 (WM_NCCALCSIZE と WM_UAHMEASUREMENUITEM の既定の処理)。
 pub(super) const LAYOUT: &str = "DefWindowProcA";
 /// WM_UAHINITMENU (メニューの行を計り始める)。
-pub const WM_UAHINITMENU: u32 = 0x0093;
+pub use sake_user32_core::wm::WM_UAHINITMENU;
 /// WM_UAHMEASUREMENUITEM (メニューの行の項目を一つ計る)。
-pub const WM_UAHMEASUREMENUITEM: u32 = 0x0094;
+pub use sake_user32_core::wm::WM_UAHMEASUREMENUITEM;
 /// WM_UAHDRAWMENU (メニューの行を描き始める)。
-pub const WM_UAHDRAWMENU: u32 = 0x0091;
+pub use sake_user32_core::wm::WM_UAHDRAWMENU;
 /// WM_UAHDRAWMENUITEM (メニューの行の項目を一つ描く)。
-pub const WM_UAHDRAWMENUITEM: u32 = 0x0092;
+pub use sake_user32_core::wm::WM_UAHDRAWMENUITEM;
 /// UAHDRAWMENUITEM の語の数 (DRAWITEMSTRUCT の 12・UAHMENU の 3・UAHMENUITEM の 14)。
 const DRAW_ITEM_WORDS: usize = 29;
 /// DRAWITEMSTRUCT の itemAction (ODA_DRAWENTIRE)。

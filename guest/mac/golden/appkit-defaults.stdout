@@ -1,0 +1,70 @@
+same 1
+sakeText object 0 string [(nil)] bool 0 integer 0 float 0 double 0 array 0 dictionary 0
+sakeText object 1 string [hello] bool 0 integer 0 float 0 double 0 array 0 dictionary 0
+sakeYes object 1 string [YES] bool 1 integer 0 float 0 double 0 array 0 dictionary 0
+sakeNo object 1 string [no] bool 0 integer 0 float 0 double 0 array 0 dictionary 0
+sakeTrue object 1 string [true] bool 1 integer 0 float 0 double 0 array 0 dictionary 0
+sakeNumber object 1 string [42.9] bool 0 integer 0 float 42.9000015 double 42.899999999999999 array 0 dictionary 0
+sakeReal object 1 string [ -7abc] bool 0 integer 0 float -7 double -7 array 0 dictionary 0
+sakeJunk object 1 string [junk] bool 0 integer 0 float 0 double 0 array 0 dictionary 0
+sakeList object 1 string [(nil)] bool 0 integer 0 float 0 double 0 array 1 dictionary 0
+sakeMap object 1 string [(nil)] bool 0 integer 0 float 0 double 0 array 0 dictionary 1
+sakeText object 1 string [set] bool 0 integer 0 float 0 double 0 array 0 dictionary 0
+sakeFlag object 1 string [1] bool 1 integer 1 float 1 double 1 array 0 dictionary 0
+sakeInteger object 1 string [-12] bool 1 integer -12 float -12 double -12 array 0 dictionary 0
+sakeFloat object 1 string [0.1] bool 1 integer 0 float 0.100000001 double 0.10000000149011612 array 0 dictionary 0
+sakeDouble object 1 string [1e+21] bool 1 integer -9223372036854775808 float 1.00000002e+21 double 1e+21 array 0 dictionary 0
+sakeSet object 1 string [2.5] bool 1 integer 2 float 2.5 double 2.5 array 0 dictionary 0
+sakeText object 1 string [again] bool 0 integer 0 float 0 double 0 array 0 dictionary 0
+sakeNo object 1 string [later] bool 0 integer 0 float 0 double 0 array 0 dictionary 0
+sakeYes object 1 string [YES] bool 1 integer 0 float 0 double 0 array 0 dictionary 0
+sakeFlag object 0 string [(nil)] bool 0 integer 0 float 0 double 0 array 0 dictionary 0
+text 0 [1] bool 1 integer 1 float 1 double 1
+text 1 [0] bool 0 integer 0 float 0 double 0
+text 2 [2] bool 0 integer 2 float 2 double 2
+text 3 [-1] bool 0 integer -1 float -1 double -1
+text 4 [01] bool 0 integer 1 float 1 double 1
+text 5 [ 1] bool 0 integer 1 float 1 double 1
+text 6 [1 ] bool 0 integer 0 float 1 double 1
+text 7 [yes] bool 1 integer 0 float 0 double 0
+text 8 [Yes] bool 1 integer 0 float 0 double 0
+text 9 [TRUE] bool 1 integer 0 float 0 double 0
+text 10 [True] bool 1 integer 0 float 0 double 0
+text 11 [y] bool 0 integer 0 float 0 double 0
+text 12 [Y] bool 0 integer 0 float 0 double 0
+text 13 [t] bool 0 integer 0 float 0 double 0
+text 14 [T] bool 0 integer 0 float 0 double 0
+text 15 [n] bool 0 integer 0 float 0 double 0
+text 16 [NO] bool 0 integer 0 float 0 double 0
+text 17 [false] bool 0 integer 0 float 0 double 0
+text 18 [YES ] bool 0 integer 0 float 0 double 0
+text 19 [ YES] bool 0 integer 0 float 0 double 0
+text 20 [yesterday] bool 0 integer 0 float 0 double 0
+text 21 [on] bool 0 integer 0 float 0 double 0
+text 22 [42] bool 0 integer 42 float 42 double 42
+text 23 [+5] bool 0 integer 5 float 5 double 5
+text 24 [ 42] bool 0 integer 42 float 42 double 42
+text 25 [42 ] bool 0 integer 0 float 42 double 42
+text 26 [42abc] bool 0 integer 0 float 42 double 42
+text 27 [0x10] bool 0 integer 0 float 0 double 0
+text 28 [1e3] bool 0 integer 0 float 1000 double 1000
+text 29 [-0] bool 0 integer 0 float -0 double -0
+text 30 [.5] bool 0 integer 0 float 0.5 double 0.5
+text 31 [+.5] bool 0 integer 0 float 0.5 double 0.5
+text 32 [1.] bool 0 integer 0 float 1 double 1
+text 33 [nan] bool 0 integer 0 float 0 double 0
+text 34 [inf] bool 0 integer 0 float 0 double 0
+text 35 [Infinity] bool 0 integer 0 float 0 double 0
+text 36 [0x1p3] bool 0 integer 0 float 0 double 0
+text 37 [9223372036854775807] bool 0 integer 2147483647 float 9.22337204e+18 double 9.2233720368547758e+18
+text 38 [9223372036854775808] bool 0 integer 2147483647 float 9.22337204e+18 double 9.2233720368547758e+18
+text 39 [-9223372036854775809] bool 0 integer -2147483648 float -9.22337204e+18 double -9.2233720368547758e+18
+text 40 [] bool 0 integer 0 float 0 double 0
+text 41 [	8] bool 0 integer 8 float 8 double 8
+text 42 [
+8] bool 0 integer 8 float 0 double 0
+text 43 [1,5] bool 0 integer 0 float 1 double 1
+text 44 [1.0] bool 0 integer 0 float 1 double 1
+text 45 [- 1] bool 0 integer -1 float 0 double 0
+text 46 [--1] bool 0 integer 0 float 0 double 0
+synchronize 1

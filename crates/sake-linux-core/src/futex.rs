@@ -107,7 +107,7 @@ pub enum Scope<S> {
         /// 輪の番号。
         number: u64,
         /// 輪の中の部分。
-        part: u8,
+        part: u32,
     },
 }
 

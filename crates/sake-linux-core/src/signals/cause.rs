@@ -1,5 +1,6 @@
 //! シグナルの原因。
 
+use crate::pidns::Shown;
 use crate::posix_timer::Stamp;
 use crate::ptrace::Rewritten;
 use crate::userns::Global;
@@ -9,15 +10,15 @@ use crate::userns::Global;
 pub enum Cause {
     /// プロセスが送った (SI_USER)。
     Sent {
-        /// 送ったプロセス。
-        process: u32,
+        /// 送ったプロセス。受ける側の名前空間の番号。
+        process: Shown,
         /// 送った利用者。
         user: Global,
     },
     /// プロセスがスレッドを指して送った (SI_TKILL)。
     Directed {
-        /// 送ったプロセス。
-        process: u32,
+        /// 送ったプロセス。受ける側の名前空間の番号。
+        process: Shown,
         /// 送った利用者。
         user: Global,
     },
@@ -27,8 +28,8 @@ pub enum Cause {
     Trapped {
         /// si_code。
         code: u32,
-        /// 止まったプロセス。
-        process: u32,
+        /// 止まったプロセス。受ける側の名前空間の番号。
+        process: Shown,
         /// 止まったプロセスの利用者。
         user: Global,
     },
@@ -36,8 +37,8 @@ pub enum Cause {
     Child {
         /// si_code (CLD_EXITED か CLD_KILLED)。
         code: u32,
-        /// 子のプロセス。
-        process: u32,
+        /// 子のプロセス。受ける側の名前空間の番号。
+        process: Shown,
         /// 子の利用者。
         user: Global,
         /// 終了コードか、終わらせたシグナルの番号。

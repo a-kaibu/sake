@@ -106,6 +106,14 @@ impl Format {
         if matches!(self.shape, Shape::Block(_)) { (at >> 2, at & 3) } else { (at, 0) }
     }
 
+    /// 画素が 4 バイトで、青・緑・赤の順の 8 ビットの形式か (A8R8G8B8 と X8R8G8B8)。
+    ///
+    /// # 契約
+    /// - 後: その二つなら真 @test(the_four_texels_read_together_are_the_ones_read_alone)
+    pub(super) const fn is_color_word(self) -> bool {
+        matches!(self.shape, Shape::Colors(_)) && self.bytes == 4
+    }
+
     /// パレットの番号の形式か。
     ///
     /// # 契約

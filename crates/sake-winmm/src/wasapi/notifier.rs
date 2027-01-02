@@ -41,7 +41,7 @@ pub(crate) fn serve(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
                 Argument::Block(bytes) => Ok(Arg::Record(bytes)),
                 Argument::LongPtr(_) | Argument::Double(_) => Err(state("通知の引数は語と中身だけ")),
             }).collect::<Result<Vec<_>, _>>()?;
-            return Ok(Reply::Call(Callback { target: invoke.target, args, then: Then::Service }));
+            return Ok(Reply::Call(Callback { target: invoke.target, args: args.into(), then: Then::Service }));
         }
         let (_, _, env) = ctx.parts();
         let deadline = match due {

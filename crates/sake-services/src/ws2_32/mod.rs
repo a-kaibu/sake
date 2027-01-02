@@ -2,6 +2,7 @@
 
 pub mod address;
 mod blocking;
+mod events;
 mod waits;
 pub mod cases;
 pub mod resolve;
@@ -41,6 +42,7 @@ sake::win::leaf::leaf!(Ws2_32, Ws2_32, beside Sakenet, hooks sake::win::leaf::Ho
 static TABLES: &[&[sake::win::api::Api]] = &[
     &resolve::APIS,
     &blocking::APIS,
+    &events::APIS,
     &sockets::APIS,
     &address::APIS,
     &startup::APIS,

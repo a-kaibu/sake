@@ -1,7 +1,9 @@
 //! ウィンドウの性質 (property)。
 
 use crate::atom::Atom;
-use crate::wire::Order;
+use sake_num::Endian;
+
+
 
 /// ウィンドウの性質の表。作った順の逆 (新しいものが先) に並ぶ (`ListProperties` が返す順)。値の置き換えでは順は変わらない。
 #[derive(Clone, Debug, Default)]
@@ -75,12 +77,10 @@ impl Format {
     }
 
     /// `order` の順の値の並びを、下位が先の並びにする。同じ操作で元に戻る。
-    pub(super) fn reorder(self, order: Order, bytes: &[u8]) -> Vec<u8> {
+    pub(super) fn reorder(self, order: Endian, bytes: &[u8]) -> Vec<u8> {
         let mut bytes = bytes.to_vec();
-        if order == Order::Big {
-            for unit in bytes.chunks_mut(self.size()) {
-                unit.reverse();
-            }
+        for unit in bytes.chunks_mut(self.size()) {
+            order.turn(unit);
         }
         bytes
     }

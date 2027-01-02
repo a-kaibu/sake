@@ -4,7 +4,7 @@ use super::{Colors, merged};
 use crate::sysface::FontFile;
 
 fn font(name: &str) -> FontFile {
-    FontFile::parse(&sake_testkit::machine_font(name).unwrap()).unwrap()
+    FontFile::parse(sake_testkit::machine_font(name).unwrap()).unwrap()
 }
 
 /// GSUB の縦書きの特徴を持つ MS Gothic だけが真。
@@ -17,7 +17,7 @@ fn vertical_variants_need_a_vertical_feature() {
 
 /// Verdana の目録の、`name` の表の札を `tag` に書き換えた書体。
 fn renamed(renames: &[([u8; 4], [u8; 4])]) -> FontFile {
-    let mut bytes = sake_testkit::machine_font("verdana.ttf").unwrap().clone();
+    let mut bytes = sake_testkit::machine_font("verdana.ttf").unwrap().to_vec();
     let count = usize::from(u16::from_be_bytes([bytes[4], bytes[5]]));
     for record in bytes[12..].as_chunks_mut::<16>().0.iter_mut().take(count) {
         if let Some((_, tag)) = renames.iter().find(|(from, _)| record.starts_with(from)) {

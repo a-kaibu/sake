@@ -332,6 +332,12 @@ codegen-units = 1
 [profile.release.package.wasmi_ir]
 codegen-units = 1
 
+# CI の Windows の記録との照合 (`sake-ci kikizake`) の sake_node.wasm。照合は毎回ワークスペースの crate を作り直すので、
+# 最適化を下げて作る時間を縮める (手元 4 コアで一から 4 分 25 秒が 2 分 50 秒、照合の実行は 53 秒が 60 秒)。出力は release と同じ。
+[profile.collate]
+inherits = "release"
+opt-level = 1
+
 # 配る sake_node.wasm の作り方 (`sake-ci ship`)。全ての crate を一つに最適化し、関数の名前と標準ライブラリのデバッグ情報を
 # 外す。release は名前を残す (node/prof.mjs と --cpu-prof が関数の名前を引く)。速さは同じ (docs/measurements.md「配る wasm の大きさ」)。
 [profile.ship]
@@ -416,6 +422,9 @@ opt-level = 2
 [profile.test.package.sake-raster]
 opt-level = 2
 [profile.test.package.sake-font]
+opt-level = 2
+# OpenGL の面を画素ごとに塗る計算 (最適化しないと gl2slant が CI で 90 秒を超えた)。
+[profile.test.package.sake-gl]
 opt-level = 2
 # 字形の輪郭を画素にする計算 (最適化しないと glyphdense などの字形の試験が 2 倍かかる)。
 [profile.test.package.sake-gdi32-core]

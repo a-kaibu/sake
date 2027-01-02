@@ -28,7 +28,7 @@ impl Carry<Gdi> for Callout {
             Passed::Object(record) => vec![Arg::Record(record)],
         };
         args.push(Arg::Pointer(self.data));
-        Ok(Carried::Later(Reply::Call(Callback { target: self.target, args, then: keep.then() })))
+        Ok(Carried::Later(Reply::Call(Callback { target: self.target, args: args.into(), then: keep.then() })))
     }
 
     fn received(arrived: Arrived<'_>) -> Result<u32, End> {

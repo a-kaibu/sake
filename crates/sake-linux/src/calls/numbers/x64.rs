@@ -1,6 +1,6 @@
 //! x86-64 の番号の表。
 
-use crate::calls::{Call, MessageCall, NotifyCall, SegmentCall, SemaphoreCall};
+use crate::calls::{Call, MessageCall, NotifyCall, RingCall, SegmentCall, SemaphoreCall};
 use crate::calls::time::Shape;
 use crate::calls::timer::TimerCall;
 use sake_linux_core::adjtime::Layout;
@@ -133,6 +133,9 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         237..=239 | 444..=446 => Call::Unbuilt,
         247 => Call::WaitId,
         424 => Call::SignalDescriptor,
+        425 => Call::Ring(RingCall::Setup),
+        426 => Call::Ring(RingCall::Enter),
+        427 => Call::Ring(RingCall::Register),
         434 => Call::ProcessDescriptor,
         309 => Call::CurrentProcessor,
         310 => Call::PeerRead,

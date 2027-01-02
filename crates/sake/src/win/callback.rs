@@ -10,7 +10,7 @@
 mod arg;
 mod steps;
 
-pub use arg::Arg;
+pub use arg::{Arg, Args};
 
 use sake_kernel32_core::exception::trap;
 use sake_kernel32_core::exception::guard::guard_at;
@@ -18,6 +18,7 @@ use sake_kernel32_core::counts::Since;
 use sake_kernel32_core::memory::regions::At as Displaced;
 use sake_kernel32_core::boundary::{Below, Entry, below, entry_below, fixed_gate, padded};
 use sake_save::Save;
+use smallvec::SmallVec;
 use sake_win64::types::Kind;
 use sake_num::{Absent, Clamped, OrAbsent as _};
 use crate::win::leaf::Loans;
@@ -45,7 +46,7 @@ pub struct Callback {
     /// 呼ぶ関数 (stdcall)。
     pub target: u32,
     /// 引数 (左から)。
-    pub args: Vec<Arg>,
+    pub args: Args,
     /// 戻った後の続き。
     pub then: Then,
 }
@@ -107,8 +108,10 @@ impl Windows {
     fn call_guest(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, callback: Callback) -> Result<(), End> {
         let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         let esp = cpu.reg(Reg::Esp);
+        let mut room = [const { Arg::Value(0) }; 4];
+        let args = callback.args.listed(&mut room);
         if self.wide_code(callback.target) {
-            let crate::win::win64::Placed { blocks, shapes } = match self.enter_wide(env, thread, callback.target, &callback.args)? {
+            let crate::win::win64::Placed { blocks, shapes } = match self.enter_wide(env, thread, callback.target, args)? {
                 Ok(placed) => placed,
                 Err(fault) => return self.raise(env, thread, access_violation(cpu.eip, fault)),
             };
@@ -120,8 +123,8 @@ impl Windows {
         let guard = callback.then.guards().then(|| guard_at(esp));
         let mut top = Va::new(guard.absent(Absent::Omitted, esp));
         let mut blocks = Vec::new();
-        let mut values = Vec::new();
-        for arg in &callback.args {
+        let mut values = SmallVec::<[u32; 8]>::new();
+        for arg in args {
             match arg {
                 Arg::Value(value) | Arg::Signed(value) => values.push(*value),
                 Arg::Pointer(value) => values.push(crate::win::ticks::return_words_64(*value).0),
@@ -142,7 +145,7 @@ impl Windows {
         }
         let mut placed = Vec::new();
         let mut block_at = blocks.iter();
-        for arg in &callback.args {
+        for arg in args {
             let (bytes, link) = match arg {
                 Arg::Value(_) | Arg::Signed(_) | Arg::Pointer(_) | Arg::Double(_) | Arg::Exact(_) | Arg::Shaped { narrow: None, .. } | Arg::Frame(_) | Arg::Cleared { .. } => continue,
                 Arg::Block(bytes) | Arg::Record(bytes) | Arg::Shaped { narrow: Some(bytes), .. } => (bytes.clone(), None),
@@ -159,7 +162,7 @@ impl Windows {
         let return_gate = fixed_gate(u32::clamped(CALLBACK_RETURN));
         let count = u32::try_from(values.len()).map_err(|_| state("引数の数"))?;
         let entry = Va::new(entry_below(Entry { top: top.get(), words: count }));
-        for arg in &callback.args {
+        for arg in args {
             if let Arg::Cleared { far, near } = arg {
                 let len = usize::try_from(Since { from: u64::from(*near), to: u64::from(*far) }.passed()).map_err(|_| state("消す所の長さ"))?;
                 placed.push((Va::new(below(Below { top: entry.get(), bytes: *far })), vec![0; len]));

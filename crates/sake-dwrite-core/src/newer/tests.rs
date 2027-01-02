@@ -14,7 +14,7 @@ use crate::faces::calls::tests::{Held, OUT, glyphs, memory, read};
 /// 機械のフォント `name` のファイル。
 pub(crate) fn file(name: &str) -> FontFile {
     let bytes = sake_testkit::machine_font(name).unwrap();
-    FontFile { machine: Some(name.to_owned()), ..FontFile::parse(&bytes).unwrap() }
+    FontFile { machine: Some(name.to_owned()), ..FontFile::parse(bytes).unwrap() }
 }
 
 /// ファイル `name` の書体に、模倣 `added` を足して持つ表。
@@ -125,7 +125,7 @@ fn the_fixed_pitch_and_the_panose_agree() {
         if std::path::Path::new(name).extension().is_some_and(|kind| kind.eq_ignore_ascii_case("fon")) {
             continue;
         }
-        let file = FontFile::parse(&bytes).unwrap();
+        let file = FontFile::parse(bytes).unwrap();
         for face in 0..file.faces.len() {
             let post = file.table(face, *b"post").unwrap();
             let os2 = file.table(face, *b"OS/2").unwrap();
