@@ -23,6 +23,7 @@ mod app;
 mod collections;
 mod info;
 mod numbers;
+mod sets;
 mod selectors;
 use selectors::Place;
 mod sends;
@@ -272,6 +273,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Call::Value(method) => self.value_call(messaging, cpu, method)?,
             Call::Collection(method) => self.collection_call(messaging, cpu, method)?,
             Call::Number(method) => self.number_call(messaging, cpu, method)?,
+            Call::Set(method) => self.set_call(messaging, cpu, method)?,
             Call::App(method) => self.app_call(messaging, cpu, method)?,
             Call::Free => {
                 messaging.strings.remove(&first);

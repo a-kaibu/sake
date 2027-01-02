@@ -50,7 +50,7 @@ impl Spawn {
     /// `fork` と `vfork` の頼み。
     pub(super) const fn forking(sharing: Sharing) -> Spawn {
         let kind = Kind::Process { sharing, resets_handlers: false };
-        Spawn { kind, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None, thread_local: None, entering: Entering { user: false, uts: false, ipc: false, time: false }, asks_trace: false, untraced: false }
+        Spawn { kind, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None, thread_local: None, entering: Entering { user: false, uts: false, ipc: false, time: false, cgroup: false }, asks_trace: false, untraced: false }
     }
 }
 

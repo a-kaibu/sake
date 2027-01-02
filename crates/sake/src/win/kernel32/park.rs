@@ -58,7 +58,7 @@ impl Benches for Ctx<'_, '_, Kernel32> {
         Guest::new(self.env(), process)
     }
 
-    fn clock(&self) -> Clock<'_> {
-        Clock { periods: &self.core().periods, now: self.now() }
+    fn clock(&mut self) -> Clock<'_> {
+        self.wait_clock()
     }
 }

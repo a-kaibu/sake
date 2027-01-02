@@ -1,5 +1,7 @@
 // [`X64_SOURCES`] の続き: 音・COM の値・DirectX・画像の DLL のゲスト。
 const X64_MEDIA_SOURCES: &[&str] = &[
+    include_str!("../../../../../guest/dbgsym.c"),
+    include_str!("../../../../../guest/x64dbgsym.c"),
     include_str!("../../../../../guest/dsoundwidth.c"),
     include_str!("../../../../../guest/x64gdipmat.c"),
     include_str!("../../../../../guest/gdiplus.h"),
@@ -43,4 +45,5 @@ const X64_MEDIA_SOURCES: &[&str] = &[
     include_str!("../../../../../guest/x64wasapiwidth.c"),
     include_str!("../../../../../guest/wasapivolume.c"),
     include_str!("../../../../../guest/wasapinotify.c"),
+    include_str!("../../../../../guest/locex.c"),
 ];

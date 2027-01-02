@@ -22,6 +22,7 @@ pub(super) enum Code {
     IdChoice,
     Name,
     Length,
+    Device,
 }
 
 impl Code {
@@ -43,6 +44,8 @@ impl Code {
             Code::IdChoice => 14,
             Code::Name => 15,
             Code::Length => 16,
+            // 拡張の誤りは、QueryExtension の答える始めの番号から。XInput の `BadDevice`。
+            Code::Device => 129,
         }
     }
 }

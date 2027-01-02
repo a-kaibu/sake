@@ -69,6 +69,9 @@ pub(super) const SPAWNING: [(&[u8], Function); 13] = [
     (b"_execvp", Function::Spawning(Spawning::Execute)),
 ];
 
+/// Security の暗号の乱数のホストの関数。
+pub(super) const RANDOM: [(&[u8], Function); 1] = [(b"_SecRandomCopyBytes", Function::SecRandomCopyBytes)];
+
 /// CoreFoundation の時間帯の名前を引くホストの関数。
 pub(super) const TIME_ZONE: [(&[u8], Function); 6] = [
     (b"_CFTimeZoneCopySystem", Function::Zone(Zone::CopySystem)),

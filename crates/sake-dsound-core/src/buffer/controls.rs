@@ -1,5 +1,6 @@
 //! 音量・左右・周波数を尋ね、音量と左右を変える方法。
 
+use smallvec::smallvec;
 use sake_save::Save;
 use sake_winapi::args::{ComObject, Number};
 use sake_winapi::guest::Va;
@@ -107,7 +108,7 @@ fn request(view: &Buffers<'_>, this: ComObject, level: Level, value: Number) -> 
         return Ok(Step::Done(Answer::new(DSERR_CONTROLUNAVAIL)));
     }
     let target = resolve(view.objects, this.0)?;
-    Ok(Step::Ask(Playback::Advance(vec![target]), Change { target, level, value }))
+    Ok(Step::Ask(Playback::Advance(smallvec![target]), Change { target, level, value }))
 }
 
 /// 水準を覚える。一次バッファの音量は [`gain::primary_volume`] の段へ丸める (dsoundrandom.golden)。

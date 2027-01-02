@@ -392,7 +392,7 @@ process_globals = []
 
 [component.sake-dsound-core]
 about = "DirectSound の、位置・通知の距離・錠の範囲・音量の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "kome", "libm", "sake-core", "sake-num", "sake-ordered", "sake-save", "sake-winapi"]
+dependencies = ["smallvec", "flux-rs", "kome", "libm", "sake-core", "sake-num", "sake-ordered", "sake-save", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -662,8 +662,8 @@ process_globals = []
 
 [component.sake-imagehlp-core]
 about = "imagehlp の計算と処理の関数。実行の文脈は知らない"
-dependencies = ["flux-rs", "sake-core", "sake-host", "sake-kernel32-core", "sake-num", "sake-pe", "sake-save", "sake-text", "sake-winapi", "sake-winfiles"]
-optional = ["proptest", "sake-ordered"]
+dependencies = ["flux-rs", "sake-core", "sake-host", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-pe", "sake-save", "sake-text", "sake-winapi", "sake-winfiles"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
