@@ -6,10 +6,11 @@ use sake_num::host_len;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{DataLength, Flags, GpFormat, LocaleNumber};
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::GdiplusCase;
-use crate::objects::{Shelf, answer, give, held, held_mut, refused, rows, upcoming};
+use crate::objects::{Shelf, answer, give_to, held, held_mut, refused, rows, upcoming};
 
 mod get;
 mod set;
@@ -58,8 +59,8 @@ impl State<'_> {
     }
 
     /// 並べ方を渡す。
-    fn give(&mut self, format: Format, out: Va) -> Result<Answer, Halt> {
-        give(Shelf { made: &mut *self.made, table: &mut *self.formats }, &mut self.guest, format, out)
+    fn give(&mut self, format: Format, out: HandleOut) -> Result<Answer, Halt> {
+        give_to(Shelf { made: &mut *self.made, table: &mut *self.formats }, &mut self.guest, format, out)
     }
 
     /// ポインタ `handle` の並べ方を `change` で変える。
@@ -90,8 +91,8 @@ impl State<'_> {
     }
 
     /// 共有の並べ方のポインタを `out` へ書く。
-    fn give_generic(&mut self, which: Generic, out: Va) -> Result<Answer, Halt> {
-        if out.get() == 0 {
+    fn give_generic(&mut self, which: Generic, out: HandleOut) -> Result<Answer, Halt> {
+        if out.at().get() == 0 {
             return Ok(answer(Status::InvalidParameter));
         }
         if !self.running {
@@ -106,7 +107,7 @@ impl State<'_> {
             self.generics.insert(which, handle);
             handle
         };
-        self.guest.write(out, &handle.to_le_bytes())?;
+        self.guest.write(out.at(), &out.encoded(handle))?;
         Ok(answer(Status::Ok))
     }
 }
@@ -116,8 +117,8 @@ impl State<'_> {
 /// # 契約
 /// - 拒む: NULL の並べ方なら `NullFormat`、表に無いポインタなら `UnknownObject`、番号が尽きれば `ObjectsRunOut`
 /// - 後: 出力先が NULL なら InvalidParameter、他は同じ値の新しい並べ方のポインタを書いて Ok。共有の並べ方の写しは共有でない @test(sake::guests gdipfmt::the_default_host_matches_windows)
-pub fn clone_string_format(mut state: State<'_>, (format, out): (GpFormat, Va)) -> Result<Answer, Halt> {
-    if out.get() == 0 {
+pub fn clone_string_format(mut state: State<'_>, (format, out): (GpFormat, HandleOut)) -> Result<Answer, Halt> {
+    if out.at().get() == 0 {
         return Ok(answer(Status::InvalidParameter));
     }
     let copy = state.format(format)?.clone();
@@ -129,8 +130,8 @@ pub fn clone_string_format(mut state: State<'_>, (format, out): (GpFormat, Va)) 
 /// # 契約
 /// - 拒む: 番号が尽きれば `ObjectsRunOut`
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter、他は旗をそのまま持つ [`Format::new`] のポインタを書いて Ok。言語はどの値も読み返せない @test(sake::guests gdipfmt::the_default_host_matches_windows)
-pub fn create_string_format(mut state: State<'_>, (flags, _, out): (Flags, LocaleNumber, Va)) -> Result<Answer, Halt> {
-    match refused(state.running, &[out]) {
+pub fn create_string_format(mut state: State<'_>, (flags, _, out): (Flags, LocaleNumber, HandleOut)) -> Result<Answer, Halt> {
+    match refused(state.running, &[out.at()]) {
         Some(status) => Ok(answer(status)),
         None => state.give(Format::new(flags.0), out),
     }
@@ -157,7 +158,7 @@ pub fn delete_string_format(state: State<'_>, (format,): (GpFormat,)) -> Result<
 /// # 契約
 /// - 拒む: 起きていなければ `StoppedGeneric`、番号が尽きれば `ObjectsRunOut`
 /// - 後: 起きていなくても出力先が NULL なら InvalidParameter、他はいつも同じポインタを書いて Ok。変えた値は GDI+ が終わるまで残る @test(sake::guests gdipfmt::the_default_host_matches_windows)
-pub fn string_format_get_generic_default(mut state: State<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
+pub fn string_format_get_generic_default(mut state: State<'_>, (out,): (HandleOut,)) -> Result<Answer, Halt> {
     state.give_generic(Generic::Default, out)
 }
 
@@ -166,6 +167,6 @@ pub fn string_format_get_generic_default(mut state: State<'_>, (out,): (Va,)) ->
 /// # 契約
 /// - 拒む: [`string_format_get_generic_default`] と同じ
 /// - 後: [`string_format_get_generic_default`] と同じで、活字の共有の並べ方 @test(sake::guests gdipfmt::the_default_host_matches_windows)
-pub fn string_format_get_generic_typographic(mut state: State<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
+pub fn string_format_get_generic_typographic(mut state: State<'_>, (out,): (HandleOut,)) -> Result<Answer, Halt> {
     state.give_generic(Generic::Typographic, out)
 }

@@ -9,7 +9,7 @@ frame_gap.p95	0
 frames	3
 growth.backings	16
 growth.compiled	599954605
-growth.guest_bytes	54493184
+growth.guest_bytes	54562816
 growth.handles	1
 growth.interpreted	45395
 growth.invalidated	0

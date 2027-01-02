@@ -6,7 +6,8 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_linux_core::uring::Direction;
 
-use crate::calls::{Call, FileCall, Piece, RemoteAccess, Service};
+use crate::calls::{Call, FileCall, Piece, RemoteAccess, Service, ToldRead};
+use crate::calls::files::failure;
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::Failure;
@@ -47,5 +48,26 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             vec![(second, third)]
         };
         Ok(Some(RemoteAccess { fd, pieces, at, direction }))
+    }
+
+    /// `call` が、内容を OS の層が作るファイルの記述子の `pread` なら、その読み込み。
+    ///
+    /// # 契約
+    /// - 拒む: 読めない向きなら EBADF、負の位置は EINVAL
+    /// - 後: 今の位置は変わらない読み込み。他の呼び出しと記述子は `None` @test(proc_memory_behaves_like_linux)
+    pub(in crate::calls) fn positioned_told(&self, call: Call, arguments: [u64; 6]) -> Result<Option<ToldRead>, Failure> {
+        let [first, second, third, fourth, fifth, _] = arguments;
+        if !matches!(call, Call::File(FileCall::ReadAt)) {
+            return Ok(None);
+        }
+        let fd = low32(first).cast_signed();
+        let Some(told) = self.disk.files.told(fd) else { return Ok(None) };
+        let from = self.abi.position([fourth, fifth]);
+        let from = u64::try_from(from).map_err(|_| Errno::Invalid)?;
+        if !self.disk.files.opened(fd).map_err(failure)?.access.reads() {
+            return Err(Errno::BadDescriptor.into());
+        }
+        self.reach(&[(second, third)])?;
+        Ok(Some(ToldRead { fd, told, from, at: second, count: third, advances: false }))
     }
 }

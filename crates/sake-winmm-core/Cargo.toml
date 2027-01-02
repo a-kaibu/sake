@@ -8,6 +8,7 @@ repository.workspace = true
 description = "winmm の MCI の計算と時計の処理。ホストも持たない"
 
 [dependencies]
+smallvec.workspace = true
 flux-rs.workspace = true
 kome.workspace = true
 sake-mpeg1.workspace = true

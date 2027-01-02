@@ -12,6 +12,7 @@ use sake_win16::api::{self, Listed};
 use sake_win16::far::{self, FarPointer, Linear, LowWord, low_word, with_low_word};
 use sake_win16::layout::Process;
 use sake_win16::longs::{entry_index, entry_offset};
+use sake_win16::message::{Popups, Submenu};
 use sake_win16::module::Module;
 use sake_win16::names::{Handles, Names};
 use sake_win16::selector::{Selector, Selectors};
@@ -218,6 +219,16 @@ impl Names for Seen<'_> {
 
     fn wide(&self, value: u16) -> u32 {
         self.system.handles.wide(value)
+    }
+}
+
+impl Popups for Seen<'_> {
+    fn popup(&self, at: Submenu) -> Option<u32> {
+        self.system.handles.popup(at)
+    }
+
+    fn position(&self, popup: u32) -> Option<u16> {
+        self.system.handles.position(popup)
     }
 }
 

@@ -808,9 +808,11 @@ static void child_handler(int signal, struct information *told, void *context) {
     child_status = told->fields[2];
 }
 
-// 追う側の受け取った SIGCHLD を書く。
-static void announced(void) {
-    // (本物では、停止が wait4 に見えてから知らせが届くことがある)
+// 追う側の受け取った SIGCHLD を書く。`pid` の停止はまだ受け取らずにおく。
+static void announced(sword pid) {
+    // (本物では、停止が見えてから知らせが届くことがある。wait4 が停止を受け取ると停止の番号が消え、後の知らせの si_status が 0 になるので、受け取る前に待つ)
+    int told[32] = { 0 };
+    call5(CALL_WAITID, P_PID, (word)pid, (word)told, WUNTRACED | WNOWAIT, 0);
     nap();
     number("child code", child_code);
     number("child status", child_status);
@@ -848,8 +850,8 @@ static void seizing(void) {
     waited_now(pid);
     number("cont running", ptrace(CONT, pid, 0, 0));
     number("interrupt", ptrace(INTERRUPT, pid, 0, 0));
+    announced(pid);
     waited(pid);
-    announced();
     event(pid);
     // 止まっている間の割り込みは、再開した後にもう一度止める。
     number("interrupt stopped", ptrace(INTERRUPT, pid, 0, 0));
@@ -857,13 +859,13 @@ static void seizing(void) {
     waited(pid);
     number("cont", ptrace(CONT, pid, 0, 0));
     call3(CALL_KILL, (word)pid, SIGSTOP, 0);
+    announced(pid);
     waited(pid);
-    announced();
     event(pid);
     number("listen at signal", ptrace(LISTEN, pid, 0, 0));
     number("cont stop", ptrace(CONT, pid, 0, SIGSTOP));
+    announced(pid);
     waited(pid);
-    announced();
     event(pid);
     int told[32] = { 0 };
     number("listen", ptrace(LISTEN, pid, 0, 0));

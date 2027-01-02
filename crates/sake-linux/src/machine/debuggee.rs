@@ -10,6 +10,9 @@ use crate::errno::Errno;
 use crate::calls::Request;
 use crate::signals::Cause;
 
+/// システムコールの後の一命令ごとの停止の si_code。
+const AFTER_CALL: u32 = 1;
+
 /// 中断した呼び出しの、カーネルの中だけの答え。利用者の命令には戻らず、追う側だけが見る。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Interrupted {
@@ -137,7 +140,9 @@ pub trait Debuggee {
     fn signalling(&mut self);
 
     /// システムコールの後の一命令ごとの停止に入る。その原因を返す。`thread` は止まるスレッド、`user` はその利用者。
-    fn stepped_call(&mut self, thread: u32, user: Global) -> Cause;
+    fn stepped_call(&mut self, thread: sake_linux_core::pidns::Shown, user: Global) -> Cause {
+        Cause::Trapped { code: AFTER_CALL, process: thread, user }
+    }
 
     /// 中断した呼び出しの答えがレジスタにあれば、その種類。
     fn interrupted(&self) -> Option<Interrupted>;

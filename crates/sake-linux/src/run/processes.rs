@@ -69,10 +69,10 @@ impl<M: Machine> Processes<M> {
         // (番号は、書き込むメモリを写す前に振る)
         let born = Fork { parent: parent.thread, child: pid };
         match spawn.kind {
-            Kind::Thread => disk.pids.spawn_thread(born),
-            Kind::Process { .. } => disk.pids.fork(born),
+            Kind::Thread => self.pids.spawn_thread(born),
+            Kind::Process { .. } => self.pids.fork(born),
         }
-        let number = disk.pids.view(parent.thread).shown(pid).number().to_le_bytes();
+        let number = self.pids.view(parent.thread).shown(pid).number().to_le_bytes();
         let waiter = parent.thread;
         let mut memory = memories.of(parent.placed.process)?;
         // (番号を書けない番地でも、Linux は子を作る)
@@ -98,7 +98,7 @@ impl<M: Machine> Processes<M> {
         let placed = Placed { cpu, process, thread };
         let mut own = parent.own.forked(spawn.cleared_at);
         if let Some(at) = spawn.child_id_at {
-            memories.of(process)?.copy_out(at, &disk.pids.view(pid).shown(pid).number().to_le_bytes())?;
+            memories.of(process)?.copy_out(at, &self.pids.view(pid).shown(pid).number().to_le_bytes())?;
         }
         match spawn.kind {
             Kind::Thread => {
@@ -253,7 +253,7 @@ impl<M: Machine> Processes<M> {
         if task.thread != pid {
             disk.times.forget(task.thread);
             disk.cgroups.forget(task.thread);
-            disk.pids.forget(task.thread);
+            self.pids.forget(task.thread);
         }
         self.release(memories, task.leaving())?;
         self.tasks.rejoin(task.process);

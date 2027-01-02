@@ -9,6 +9,7 @@ use super::fonts::{FaceKey, FamilyRow, FontRow, Look, Texts};
 use super::format::Format;
 use super::layout::state::Layout;
 use super::params::Params;
+use super::analyzer;
 use super::{fontvtables, interop, layoutvtables, vtables};
 use sake::win::ole32::com::Interface;
 
@@ -62,6 +63,8 @@ pub(super) enum Kind {
     Params(Params),
     /// IDWriteNumberSubstitution。
     Substitution,
+    /// IDWriteTextAnalyzer から IDWriteTextAnalyzer2。
+    Analyzer,
     /// IDWriteGdiInterop と IDWriteGdiInterop1。
     Interop {
         /// 作った工場。
@@ -144,6 +147,7 @@ pub(super) const fn interface(kind: &Kind, face: Face) -> &'static Interface {
         Kind::Font { .. } => (&fontvtables::IDWRITEFONT3, &fontvtables::IDWRITEFONT3),
         Kind::FontFace { .. } => (&fontvtables::IDWRITEFONTFACE7, &fontvtables::IDWRITEFONTFACE7),
         Kind::File { .. } => (&fontvtables::IDWRITEFONTFILE, &fontvtables::IDWRITEFONTFILE),
+        Kind::Analyzer => (&analyzer::IDWRITETEXTANALYZER2, &analyzer::IDWRITETEXTANALYZER_UNKNOWN),
         Kind::Loader => (&fontvtables::IDWRITELOCALFONTFILELOADER, &fontvtables::IDWRITELOCALFONTFILELOADER_UNKNOWN),
         Kind::Strings(_) => (&fontvtables::IDWRITELOCALIZEDSTRINGS, &fontvtables::IDWRITELOCALIZEDSTRINGS_UNKNOWN),
     };

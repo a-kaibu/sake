@@ -102,7 +102,7 @@ pub(in crate::win) struct Picked {
 impl Picked {
     /// 呼んで、戻ったら `then` へ続く答え。
     pub(in crate::win) fn call(self, then: Then) -> Reply {
-        Reply::Call(Callback { target: self.routine.get(), args: self.args, then })
+        Reply::Call(Callback { target: self.routine.get(), args: self.args.into(), then })
     }
 }
 
