@@ -445,3 +445,9 @@ GdipGetPathWorldBounds@16
 GdipGetImageBounds@12
 GdipTransformPoints@20
 GdipTransformPointsI@20
+GdipIsVisiblePoint@16
+GdipIsVisiblePointI@16
+GdipIsVisibleRect@24
+GdipIsVisibleRectI@24
+GdipGetNearestColor@8
+GdipResetPageTransform@4

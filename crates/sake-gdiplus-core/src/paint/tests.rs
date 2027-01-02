@@ -19,7 +19,8 @@ use sake_winapi::step::{Answer, Operation, Step};
 use super::*;
 use crate::objects::answer;
 use crate::paint::calls::{FillRectangle, FillRectangleI, GraphicsClear};
-use crate::paint::visible::{get_visible_clip_bounds, is_visible_clip_empty};
+use crate::paint::nearest::get_nearest_color;
+use crate::paint::visible::{get_visible_clip_bounds, is_visible_clip_empty, is_visible_point, is_visible_point_i, is_visible_rect, is_visible_rect_i};
 use crate::paint::outlines::DrawLineI;
 use crate::paint::print::{Figure, Print, Rule, print};
 use crate::paint::picture::calls::{DrawImage, DrawImageI, DrawImagePoints, DrawImagePointsI, DrawImagePointsRect, DrawImagePointsRectI, DrawImageRect, DrawImageRectI, DrawImageRectRect, DrawImageRectRectI};
@@ -230,6 +231,37 @@ proptest! {
         prop_assert_eq!(world.memory.read(at.get()), Some(0));
         prop_assert_eq!(get_visible_clip_bounds(world.state(), (GpGraphics(1), Va::new(0))), Ok(answer(Status::InvalidParameter)));
         prop_assert_eq!(is_visible_clip_empty(world.state(), (GpGraphics(1), Va::new(0))), Ok(answer(Status::InvalidParameter)));
+    }
+
+    #[test]
+    fn the_pixels_of_an_image_are_visible(x in -6_i32..10, y in -6_i32..10, width in 0_i32..6, height in 0_i32..6) {
+        let mut world = World::new(0);
+        let out = Va::new(BASE.wrapping_add(128));
+        let graphics = GpGraphics(1);
+        let (x_real, y_real) = (Real::from_int(x), Real::from_int(y));
+        let inside = |at: i32| (0..4).contains(&at);
+        let point = inside(x) && inside(y);
+        prop_assert_eq!(is_visible_point_i(world.state(), (graphics, Coord(x), Coord(y), out)), Ok(answer(Status::Ok)));
+        prop_assert_eq!(world.memory.read(out.get()), Some(u32::from(point)));
+        prop_assert_eq!(is_visible_point(world.state(), (graphics, x_real, y_real, out)), Ok(answer(Status::Ok)));
+        prop_assert_eq!(world.memory.read(out.get()), Some(u32::from(point)));
+        let spans = |at: i32, size: i32| size > 0 && at < 4 && at.saturating_add(size) > 0;
+        let rect = spans(x, width) && spans(y, height);
+        prop_assert_eq!(is_visible_rect_i(world.state(), (graphics, Coord(x), Coord(y), Extent(width), Extent(height), out)), Ok(answer(Status::Ok)));
+        prop_assert_eq!(world.memory.read(out.get()), Some(u32::from(rect)));
+        prop_assert_eq!(is_visible_rect(world.state(), (graphics, x_real, y_real, Real::from_int(width), Real::from_int(height), out)), Ok(answer(Status::Ok)));
+        prop_assert_eq!(world.memory.read(out.get()), Some(u32::from(rect)));
+        prop_assert_eq!(is_visible_point(world.state(), (graphics, x_real, y_real, Va::new(0))), Ok(answer(Status::InvalidParameter)));
+    }
+
+    #[test]
+    fn a_colour_of_a_deep_image_is_its_own(argb: u32) {
+        let mut world = World::new(0);
+        let at = Va::new(BASE.wrapping_add(128));
+        world.memory.put_words(at.get(), &[argb]).expect("領域の中");
+        prop_assert_eq!(get_nearest_color(world.state(), (GpGraphics(1), at)), Ok(answer(Status::Ok)));
+        prop_assert_eq!(world.memory.read(at.get()), Some(argb));
+        prop_assert_eq!(get_nearest_color(world.state(), (GpGraphics(1), Va::new(0))), Ok(answer(Status::InvalidParameter)));
     }
 }
 
