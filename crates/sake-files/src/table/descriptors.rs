@@ -220,18 +220,7 @@ impl Table {
                         let local = self.internet_local(id);
                         self.ports.linger(id, local, remote, finished);
                     }
-                    match arrived {
-                        Arrived::End => {
-                            self.finish_arrived(peer);
-                            if !finished_before {
-                                self.alert_finished(peer);
-                            }
-                        }
-                        Arrived::Reset => {
-                            self.ports.forget_remnant(peer);
-                            self.alert_socket(peer, Waking::Error);
-                        }
-                    }
+                    self.far_parted(peer, arrived, finished_before);
                 }
                 self.forget(id);
                 // (受け付けを待つ接続は切れる)

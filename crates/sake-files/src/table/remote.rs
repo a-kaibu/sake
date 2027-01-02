@@ -150,18 +150,7 @@ impl Table {
             if !finished_before || matches!(arrived, Arrived::Reset) {
                 self.stir(peer, u32::MAX);
             }
-            match arrived {
-                Arrived::End => {
-                    self.finish_arrived(peer);
-                    if !finished_before {
-                        self.alert_finished(peer);
-                    }
-                }
-                Arrived::Reset => {
-                    self.ports.forget_remnant(peer);
-                    self.alert_socket(peer, Waking::Error);
-                }
-            }
+            self.far_parted(peer, arrived, finished_before);
         }
         self.touch();
     }

@@ -6,6 +6,8 @@ use crate::table::{Status, Table, Target};
 use crate::shown::SocketKind;
 use crate::terminal::{Aim, Raise, Raised, Waking};
 use crate::{Answer, Files};
+use sake_net_core::inet::streams::Arrived;
+use sake_net_core::local::Shut;
 use sake_num::{Absent, OrAbsent as _};
 use crate::store::Store;
 
@@ -119,6 +121,29 @@ impl Table {
         let closed = self.streams.halves(id).write;
         self.alert_socket(id, if closed { Waking::Hangup } else { Waking::Input });
         self.alert_socket(id, Waking::Input);
+    }
+
+    /// 閉じた相手の `arrived` (終わりか切断) を、流れのソケット `peer` に届ける。`finished_before` は、相手が送る向きを
+    /// 先に閉じていたか (閉じていれば、終わりは知らせてある)。
+    pub(crate) fn far_parted(&mut self, peer: u64, arrived: Arrived, finished_before: bool) {
+        match arrived {
+            Arrived::End => {
+                self.finish_arrived(peer);
+                if !finished_before {
+                    self.alert_finished(peer);
+                }
+            }
+            Arrived::Reset => {
+                self.ports.forget_remnant(peer);
+                self.alert_socket(peer, Waking::Error);
+            }
+        }
+    }
+
+    /// `AF_UNIX` の流れのソケット `id` が `shut` の向きを閉じたことを、相手に知らせる。相手の両向きが閉じれば切断、
+    /// 片向きなら読める知らせ。
+    pub(crate) fn alert_shutdown(&mut self, id: u64, shut: Shut) {
+        self.alert_peer(id, if shut.read && shut.write { Waking::Hangup } else { Waking::Input });
     }
 
     /// `AF_INET` の接続が断られたことを `id` に知らせる (誤りと状態の替わりの二つ)。
