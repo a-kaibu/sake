@@ -28,7 +28,7 @@ use self::operation::{Operation, Share, Part, Gain};
 
 mod live;
 mod modulate;
-use self::modulate::Modulate;
+use self::modulate::{Modulate, Unsampled};
 mod plain;
 pub(super) use self::plain::{Plain, Modulated};
 
