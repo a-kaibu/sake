@@ -3,10 +3,17 @@
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
-    use sake_win64::call::{Arity, Entry, Form, REGISTERS, Returned, answer, entry_frame, integer_values, joined, Observing, observed, slot_words, stacked};
+    use sake_win64::call::{Arity, Entry, Form, REGISTERS, Returned, answer, entry_frame, integer_values, joined, Observing, copy_below, observed, slot_words, stacked};
     use sake_win64::types::{Count, Direction, Kind, Pointed, Value};
 
     proptest! {
+        #[test]
+        fn a_copy_fits_below_the_top(top in 0x1_0000_u64..0x7FFF_0000, length in 0_usize..512) {
+            let at = copy_below(top, length).unwrap();
+            prop_assert_eq!(at % 16, 0);
+            prop_assert!(at.checked_add(u64::try_from(length).unwrap()).is_some_and(|end| end <= top));
+        }
+
         #[test]
         fn an_observed_block_reverses_the_arguments_below_the_top(top in 0x1_0000_u64..0x7FFF_0000, args: [u64; 4]) {
             let (at, words) = observed(Observing { top, arguments: args }).unwrap();

@@ -6,7 +6,7 @@ use sake_kernel32_core::memory::regions::Region;
 use kome::ThreadId;
 use sake_cpu::exec::MemFault;
 use sake_save::Save;
-use sake_win64::call::{Entry, Observing, entry_frame, observed};
+use sake_win64::call::{Entry, Observing, copy_below, entry_frame, observed};
 use sake_win64::message;
 use sake_win64::types::Kind;
 use sake_x64::{Cpu, Reg, XmmReg};
@@ -142,11 +142,25 @@ impl Windows {
     /// # 契約
     /// - 後: 構造体は `frame` の中身の下で、値は `(0, 0, 番地)` @test(sake::guests x64callsend::the_default_host_matches_windows)
     /// - 失敗: 変えうる env — スタックへ書いた後で止まる
-    pub(in crate::win) fn lay_observed(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: &WideFrame) -> Result<Result<WideFrame, MemFault>, End> {
+    pub(in crate::win) fn lay_observed(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: &WideFrame, blocks: &[(Va, usize)]) -> Result<Result<WideFrame, MemFault>, End> {
         let process = self.core.process;
         let rip = self.task_wide(thread)?.cpu.rip;
-        let [hwnd, message, wparam, lparam] = frame.values[..] else { return Err(state("見張りは引数が四つの手続きに掛ける")) };
-        let (top, words) = observed(Observing { top: frame.top, arguments: [hwnd, message, wparam, lparam] }).ok_or(state("見張りの構造体を置くスタック"))?;
+        let [hwnd, message, wparam, mut lparam] = frame.values[..] else { return Err(state("見張りは引数が四つの手続きに掛ける")) };
+        let mut top = frame.top;
+        // 引数の中身を指す LPARAM には、見張り用の写しを渡す ([`Windows::call_guest`] の 32 ビットと同じ)。
+        let pointed = Va::new(near(rip, lparam)?);
+        if let Some((_, length)) = blocks.iter().find(|(at, _)| *at == pointed) {
+            let mut bytes = vec![0; *length];
+            if let Err(fault) = abi::read_into(process, env, pointed, &mut bytes).or_fault()? {
+                return Ok(Err(fault));
+            }
+            top = copy_below(top, bytes.len()).ok_or(state("引数の中身の写しを置くスタック"))?;
+            if let Err(fault) = abi::write_bytes(process, env, Va::new(near(rip, top)?), &bytes).or_fault()? {
+                return Ok(Err(fault));
+            }
+            lparam = top;
+        }
+        let (top, words) = observed(Observing { top, arguments: [hwnd, message, wparam, lparam] }).ok_or(state("見張りの構造体を置くスタック"))?;
         let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
         if let Err(fault) = abi::write_bytes(process, env, Va::new(near(rip, top)?), &bytes).or_fault()? {
             return Ok(Err(fault));

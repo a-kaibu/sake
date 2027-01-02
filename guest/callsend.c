@@ -2,7 +2,8 @@
  * WH_CALLWNDPROC のフックを掛け、自分のウィンドウへ送るメッセージでフックと手続きの受けるものを書くゲスト (user32。32 ビットと x64)。
  *
  * IME などのウィンドウ宛てと、送り方に依らないメッセージは書かない。フックが受ける引数と CWPSTRUCT、フックと手続きに渡る番地、
- * フックの書き換え、二つのフックの順、送らない呼び方 (投函と CallWindowProc) を書く。
+ * フックの書き換え、二つのフックの順、送らない呼び方 (投函と CallWindowProc) を書く。WM_CREATE は実機が sake に無いウィンドウにも
+ * 送るので、フックでは書かず、自分の手続きが受けたときに直前のフックが見たものと比べる。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -24,6 +25,7 @@ IMPORT BOOL WINAPI UnhookWindowsHookEx(HHOOK hook);
 IMPORT LRESULT WINAPI CallNextHookEx(HHOOK hook, int code, WPARAM wparam, LPARAM lparam);
 IMPORT DWORD WINAPI GetCurrentThreadId(void);
 IMPORT BOOL WINAPI PostMessageA(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
+IMPORT int WINAPI GetClassNameA(HWND hwnd, char *name, int length);
 IMPORT BOOL WINAPI SetWindowTextA(HWND hwnd, const char *text);
 IMPORT LRESULT WINAPI CallWindowProcA(WNDPROC proc, HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 
@@ -36,12 +38,20 @@ IMPORT LRESULT WINAPI CallWindowProcA(WNDPROC proc, HWND hwnd, UINT msg, WPARAM 
 static HWND main_window, button;
 /* フックが WM_CREATE と WM_SETTEXT で受けた lParam。 */
 static LPARAM created, texted;
+/* フックが WM_CREATE で最後に受けた hwnd。 */
+static HWND creating;
 /* second が CallNextHookEx を呼ぶか。 */
 static int passes = 1;
 
+/* 自分のクラスのウィンドウか。 */
+static int ours(HWND hwnd) {
+    char name[32];
+    return GetClassNameA(hwnd, name, sizeof name) > 0 && name[0] == 'S' && name[1] == 'a';
+}
+
 static int watched(HWND hwnd, UINT message) {
     (void)hwnd;
-    return message == 0x0001 || message == WM_SETTEXT_ || message == BM_GETCHECK_ || message >= WM_APP;
+    return message == WM_SETTEXT_ || message == BM_GETCHECK_ || message >= WM_APP;
 }
 
 static void value(const char *name, DWORD number) {
@@ -52,6 +62,12 @@ static void value(const char *name, DWORD number) {
 
 static void seen(const char *who, int code, WPARAM wparam, LPARAM lparam) {
     const CWPSTRUCT_ *sent = (const CWPSTRUCT_ *)lparam;
+    if (sent->message == 0x0001 && ours(sent->hwnd)) {
+        created = sent->lparam;
+        creating = sent->hwnd;
+        /* 先頭の欄 (lpCreateParams) を書き換える。 */
+        *(UINT_PTR *)sent->lparam = 0x77;
+    }
     if (!watched(sent->hwnd, sent->message))
         return;
     put(who);
@@ -61,8 +77,6 @@ static void seen(const char *who, int code, WPARAM wparam, LPARAM lparam) {
     value(" message", sent->message);
     value(" wparam", (DWORD)sent->wparam);
     put("\r\n");
-    if (sent->message == 0x0001)
-        created = sent->lparam;
     if (sent->message == WM_SETTEXT_)
         texted = sent->lparam;
 }
@@ -86,12 +100,16 @@ static LRESULT CALLBACK second(int code, WPARAM wparam, LPARAM lparam) {
 }
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (msg == 0x0001) {
+        value("  create hooked", (DWORD)(hwnd == creating));
+        value(" same", (DWORD)(lparam == created));
+        value(" params", (DWORD)*(const UINT_PTR *)lparam);
+        put("\r\n");
+    }
     if (watched(hwnd, msg)) {
         put("  proc");
         value(" message", msg);
         value(" wparam", (DWORD)wparam);
-        if (msg == 0x0001)
-            value(" same", (DWORD)(lparam == created));
         if (msg == WM_SETTEXT_)
             value(" same", (DWORD)(lparam == texted));
         put("\r\n");
@@ -140,8 +158,11 @@ void entry(void) {
     while (PeekMessageA(&msg, NULL, WM_APP, WM_APP + 100, 1)) {
         DispatchMessageA(&msg);
     }
+#ifndef _WIN64
+    /* CallWindowProcA は 32 ビットの関数表にだけある。 */
     put("[call window proc]\r\n");
     CallWindowProcA(proc, main_window, WM_APP + 5, 0, 0);
+#endif
     value("removed", (DWORD)UnhookWindowsHookEx(two));
     put("\r\n");
     send("one left", main_window, WM_APP + 6, 0, 0);

@@ -115,6 +115,15 @@ pub fn entry_frame(entry: Entry, args: &[u64]) -> (u64, Vec<u64>) {
     ((rsp.wrapping_sub(bytes) & !15).wrapping_sub(8), words)
 }
 
+/// 長さ `length` の写しを `top` の下の 16 の倍数の番地に置くときの番地。置けなければ `None`。
+///
+/// # 契約
+/// - 後: 番地は 16 の倍数で、写しの終わりは `top` 以下 @test(sake-win64::call tests::a_copy_fits_below_the_top)
+#[must_use]
+pub fn copy_below(top: u64, length: usize) -> Option<u64> {
+    Some(top.checked_sub(u64::try_from(length).ok()?)? & !15)
+}
+
 /// 見張りの構造体を置く場所と中身の元。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Observing {
