@@ -1,0 +1,49 @@
+name: probe-4ujnqr
+on:
+  push:
+    branches: [claude/project-thread-4ujnqr]
+    paths: ['.github/workflows/probe-4ujnqr.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: guests
+        shell: bash
+        run: |
+          set +e
+          base64 -d <<'B64' | gunzip > listellipsis.exe
+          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
+          FOXmHZSbO5H9ArLPxn7dhpVaMTMTM+sx04CZbZhZh5kTmHkVxyJi5hBmJmLmc8zMwfFbMBPDTDFmNmCmEft2G8rNxyg3M/H8mXhEA2ZkzKzDTB1mXsXMCswcwsyLmPkcM3twNBbMnMFMMY4zGzONmLFjphMzD2APMlFu3kO5kZE9gex12C8rVlqBmfsw8yJmwpjZg5ln
+          MHMGM904lmzMfIAZO45SwMwDmLkLM6swU4kYkkAZOIAyYEX2T5MD4LuihL19ikOhzyj+PsquBZIFd8lrE5lEJqSuRXQ9GK5qiIf4SDPRSBkJwbuoRNwkSiLwbaUBp4GlDew+sP31ftJX9hzoN+VL/YS/8S20BCIWqImKdBAdTIfQDDqUDqPDaSYdQbPg7dhMc+gtdCTN
+          pXn0Vvotmk9vo6PoaHhrHkPH0nFUouPp7fQfqJXeQe+kd9EJ8DY9iU6md9MptIB+m9qoTOHnjNqpCm/ZTlpEp9Jp9B46nc6gM+k/UhctpiXw9l1Gy2kFvZfOovfR++lsWkmr6Bx4J3fTalpDPXQeraV11Evn0wfoAnhTX0QX0wdpPV0yqM1mK7TxVuZtIW8V3tp5q/LW
+          wVsnb4t4O5W3xbwt4W0pb8t4W87bCtYqXF/h+grXV7i+wvUVrq9wfYXrK1xf4foK11e4vsL1Fa6vcH2F69u5vp3r27m+nevbub6d69u5vp3r27m+nevbub6d69u5vp3r27m+neurXF/l+irXV7m+yvVVrq9yfZXrq1xf5foq11e5vsr1Va6vcn2V6zu4voPrO7i+g+s7
+          uL6D6zu4voPrO7i+g+s7uL6D6zu4voPrO7i+g+s7ub6T6zu5vpPrO7m+k+s7ub6T6zu5vpPrO7m+k+s7ub6T6zvLj8kucg1QUegiOYAsQDvA42vWKgOxuEePLCOzNJ8/EG6SIo1SXNekxkA0FietvqgWjg9wYc5FA016nIR90WhkmdTQFo+RZQG/lryKhQLf0aIx4pyy
+          INAqzYv6wrGQLx6IhGOE8dJSLcb6BhqYxbe0wa81NumBYHOoJRxpJd4A8UlLJalB8kvgg9Qk6f2TB5KTtwT8/pDGfS8LNUnuaGSpRrxwEOgR06LxGaQh5IvFZhCpIRJqawnPII2RcLzA5/dr/hlkGvE8FGNB1wW0ZUohKSAzZkgkBAYtFAq0xgKxaVIs7ovGRwz7klUL
+          +8EmtQaWa6HYtBHDkttK+v8PmL+03UxXBq7fU5P/Lu9Gto/B9iu4X4lsn4LtAtxvRrarYLPY//KWdjfYpwHmAB5M9QnCeSXgCcALgB8Dfg7YDTgIOAk4n+p7Hc63gr4EcADuB8wHhAArAevUZL8NcH4NsFP9/52XkPLlgTiseIMWi8HdvVq8KuJvC2mzfGGoiWKStHni
+          /qSB3XujgbhWEeA3pVHNF9e8gbA/sqx8OetepjUmb5koH1+mxeLRyENJK9zD0FCN1hBPaZeVwrlGa2KVES1ldcZH1WghzRfTOOuBQqkCB31NSY/Y09UvR2pb/f0+sPtiv78CyrNKa6nRYpG2aINWzv/7RkkgXhLisya9Lo20tMJztDSUnCRlLbuvxAPOweM1YGNyxf13
+          nkgo4C+JtsX0ZHQhLa7NXRpMR+QPVIRSnAe4hvgAd18LRMCelHrwscoXa9b8N1iT+rxnOBAH/1oi4VKYOxoJxVgMzVo0rIWUwgJ/KETa4MlMXTb5A6mrhkhLQzzd45vj7/OAjXM3+0tO21Bblm2MbZKt0lZjW2V71PaU7Qe2Tbattn22P9hO267YBsm3yNPkErlKni+3
+          yz+QX5A3y6/IvbKp8LuFTxe+Wrin8P3CLCVXGaUoSrFSo8xXfMoKpV35vvK08pyyU/lIuapMsE+3B+2r7M/aD9uP2UW1VF2kNqhh9Vn1efUldYu6V92vHlHfUxPqIMctjnzHNMcWx2uOrQ6Lc7JTdm5wbnfudH7kzCsaXbSsaHXRk0XrizYXgfM29pe1hPhlXQ7JrXJc
+          Xi5/s7Bf7/gfgWPZrAAoAAA=
+          B64
+          timeout 60 ./listellipsis.exe > listellipsis.txt; echo exit=$?
+          echo BEGIN-listellipsis; gzip -9nc listellipsis.txt | base64 -w 4000; echo END-listellipsis
