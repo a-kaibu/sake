@@ -163,6 +163,7 @@ impl Traced {
     /// # Panics
     ///
     /// 子が思わぬ信号で止まるか、終われば。
+    #[expect(clippy::needless_pass_by_ref_mut, reason = "子が動く間は、共有の頁の借用 (`page`) が無いことを型で約束する")]
     pub fn step(&mut self, state: &mut State) -> Stop {
         // SAFETY: 整数だけの構造体で、全て 0 は正しい値。
         let mut regs: libc::user_regs_struct = unsafe { std::mem::zeroed() };
