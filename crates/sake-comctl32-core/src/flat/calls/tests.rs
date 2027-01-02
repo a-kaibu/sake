@@ -1,5 +1,6 @@
 //! 平らなスクロールバーの関数を、手続きを持つウィンドウの模型に当てる。
 
+use crate::flat::Props;
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{Bool32, FromArg as _, Hwnd, Index, MessageNumber, ScrollBar};
@@ -47,7 +48,7 @@ impl World {
                 self.calls.push(invoke.args.len());
                 Told::Returned(Returned { value: 7, blocks: vec![vec![1; 16]] })
             }
-            Request::SetScrollInfo(_) | Request::ScrollPos(_) => return None,
+            Request::SetScrollInfo(_) | Request::ScrollPos(_) | Request::Scroll(_) => return None,
         })
     }
 
@@ -137,7 +138,7 @@ proptest! {
     #[test]
     fn the_procedure_passes_messages_on(message in prop_oneof![Just(WM_NCCALCSIZE), Just(WM_NCDESTROY), Just(0x0f_u32)], adjusted in any::<bool>()) {
         let mut world = World { procedure: OURS, ..World::default() };
-        world.flats.insert(HWND, Flat { old: OLD, adjusted, active: true });
+        world.flats.insert(HWND, Flat { old: OLD, adjusted, active: true, props: Props::INITIAL });
         for at in 0..16_u32 {
             world.memory.insert(PARAMS.saturating_add(at), 0);
         }

@@ -85,6 +85,7 @@ impl World {
                 Told::Handle(HANDLE)
             }
             Request::Icon { .. } => Told::Icon(self.glyph.take()),
+            Request::Pixels { area, .. } => Told::Pixels(vec![Some(0); usize::try_from(area[2].saturating_mul(area[3])).unwrap_or(0)]),
         }
     }
 
@@ -118,5 +119,5 @@ impl World {
 
 /// 画像 `count` 枚の、16 の大きさで背景の色の無い、帯を持つ並び。
 pub fn listed(count: u32, grain: Grain, mask: bool) -> List {
-    List { size: [16, 16], count, capacity: count.saturating_add(2), grow: 3, grain, background: CLR_NONE, image: Hgdi(1), mask: mask.then_some(Hgdi(2)), untouched: false, blend: None }
+    List { size: [16, 16], count, capacity: count.saturating_add(2), grow: 3, grain, background: CLR_NONE, image: Hgdi(1), mask: mask.then_some(Hgdi(2)), untouched: false, overlays: BTreeMap::new(), blend: None }
 }

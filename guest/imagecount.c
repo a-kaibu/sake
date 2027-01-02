@@ -50,6 +50,32 @@ static void again(const char *name, UINT first, UINT second) {
     ImageList_Destroy(list);
 }
 
+/* 数を増やしていったときの帯の高さ。 */
+static void capacity(void) {
+    static const UINT counts[10] = {5, 6, 7, 8, 9, 10, 12, 13, 2, 17};
+    HANDLE list = made(0x20, CX, 0);
+    IMAGEINFO info;
+    int i;
+    put("capacity");
+    newline();
+    for (i = 0; i < 10; i++) {
+        value("count", counts[i]);
+        answer(" set", (DWORD)ImageList_SetImageCount(list, counts[i]));
+        if (ImageList_GetImageInfo(list, 0, &info)) {
+            show_strip("  image", info.image, FALSE);
+        }
+    }
+    for (i = 0; i < 5; i++) {
+        HBITMAP image = colors(CX, CY, 1, 0);
+        answer(" add", (DWORD)ImageList_Add(list, image, NULL));
+        if (ImageList_GetImageInfo(list, 0, &info)) {
+            show_strip("  image", info.image, FALSE);
+        }
+        DeleteObject(image);
+    }
+    ImageList_Destroy(list);
+}
+
 static void overlay(const char *name, HANDLE list, int image, int number) {
     put(name);
     value("image", (DWORD)image);
@@ -127,6 +153,7 @@ void entry(void) {
     counted("one", 0x20, 1);
     again("shrink.grow", 2, 3);
     again("shrink.more", 1, 5);
+    capacity();
     overlays(0x20);
     overlays(0x21);
     shaped();
