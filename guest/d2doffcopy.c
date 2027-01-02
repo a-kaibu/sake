@@ -94,6 +94,23 @@ void entry(void) {
     aimed(screen);
     shown("after while target", first);
 
+    aimed(first);
+    begin(context);
+    SLOT(CALL1, context, TARGET_CLEAR)(context, (DWORD)red);
+    memory("memory after clear", first, top_row, pixels, 16);
+    line("cleared then written", end(context));
+    aimed(screen);
+    shown("after memory after clear", first);
+
+    aimed(first);
+    begin(context);
+    SLOT(CALL1, context, TARGET_CLEAR)(context, (DWORD)green);
+    copied("copy after clear", plain, 0, first, 0);
+    SLOT(CALL1, context, TARGET_CLEAR)(context, (DWORD)red);
+    line("cleared then read", end(context));
+    aimed(screen);
+    shown("plain after copy after clear", plain);
+
     aimed(NULL);
     release_line("plain.release", plain);
     release_line("first.release", first);
