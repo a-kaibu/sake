@@ -135,8 +135,6 @@ pub struct Message {
     pub wparam: u32,
     /// lParam。
     pub lparam: u32,
-    /// 呼んだプログラムが 64 ビットか。
-    pub wide: bool,
 }
 
 /// 手順を進めた後の答え方。

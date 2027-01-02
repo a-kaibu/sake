@@ -10,6 +10,7 @@ use sake_winapi::args::{ComObject, Flags, Number};
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
+use super::manager::Opening;
 use super::saving::{self, Coverage, Saving};
 use super::script::Item;
 use super::values::{done, invalid};
@@ -27,14 +28,25 @@ pub struct Run {
     begun: bool,
     /// Begin のフラグ。
     flags: u32,
-    pass: Option<u32>,
+    pub(super) pass: Option<u32>,
     pub(super) lighting: Lighting,
+    pub(super) opening: Opening,
+    /// 記録の中でブロックを広げられた時に覚える、テクニックと範囲。
+    pub(super) growing: Option<(u32, Coverage)>,
 }
 
 impl Run {
     /// テクニックを確かめる時の、状態を保存する Begin の後。
     pub(super) fn validating() -> Self {
         Self { begun: true, ..Self::default() }
+    }
+
+    /// BeginPass の成り行きを置く。
+    ///
+    /// @test(effect::tests::a_pass_answers_the_first_failure)
+    #[cfg(test)]
+    pub(crate) const fn open(&mut self, opening: Opening) {
+        self.opening = opening;
     }
 
     /// Begin と End の間か。
@@ -67,21 +79,23 @@ fn script(effect: &mut Effect, items: Vec<Item>) {
 }
 
 /// 今のテクニックの、パスの状態の書く所と、残りの組の中身。
-fn covered(effect: &Effect) -> Result<(Coverage, Vec<Call>), Halt> {
+fn covered(effect: &Effect) -> Result<(Coverage, Vec<Call>, Vec<Call>), Halt> {
     let planner = Planner { table: &effect.table, values: &effect.values, created: &effect.created, grouping: Grouping::Passing };
     let technique = effect.table.techniques.get(sake_num::host_len(effect.technique)).ok_or(refused(EffectCase::BrokenEffect))?;
     let mut coverage = Coverage::default();
     let mut rest = Vec::new();
+    let mut every = Vec::new();
     for pass in &technique.passes {
         coverage.state(&planner.stated(pass).map_err(broken)?);
         let calls = planner.pass(pass, &mut Lighting::default()).map_err(broken)?;
+        every.extend(calls.iter().cloned());
         for call in calls {
             if !matches!(call, Call::Sampler(..) | Call::VertexShader(_) | Call::PixelShader(_) | Call::Constant { .. }) {
                 rest.push(call);
             }
         }
     }
-    Ok((coverage, rest))
+    Ok((coverage, rest, every))
 }
 
 /// ブロックを扱う時。
@@ -93,12 +107,19 @@ pub(super) enum Moment {
 
 /// 今の Begin のフラグで、ブロックを扱う呼び出し (呼ぶ順)。
 pub(super) fn saving(effect: &mut Effect, moment: Moment) -> Result<Vec<Item>, Halt> {
-    let (initial, rest) = covered(effect)?;
+    let (initial, rest, every) = covered(effect)?;
     let technique = effect.technique;
     let coverage = effect.coverage.get(&technique).copied().absent(Absent::Unset, initial);
     let saving = Saving { technique, flags: effect.run.flags, coverage: &coverage, rest: &rest };
     let items = match moment {
-        Moment::Begin => saving.begin(&effect.blocks),
+        Moment::Begin => {
+            // 残りの組を記録する Begin は、全てのパスの書く所まで、記録の中で他の組を広げる。
+            let mut wider = coverage;
+            let grown = wider.grow(&every);
+            let (items, nested) = saving.begin(&effect.blocks, (&wider, &grown));
+            effect.run.growing = nested.then_some((technique, wider));
+            items
+        }
         Moment::End => saving.end(),
     };
     effect.coverage.insert(technique, coverage);
@@ -119,7 +140,7 @@ fn apply(screen: &mut Screen<'_>, this: ComObject, number: u32, commit: bool) ->
     let calls = calls.map_err(broken)?;
     effect.values.settle();
     let mut items = if commit { Vec::new() } else { grown(effect, &calls)? };
-    items.extend(calls.into_iter().map(Item::Apply));
+    items.extend(calls.into_iter().map(Item::Pass));
     script(effect, items);
     Ok(Begun::Run { effect: this.0, answer: 0 })
 }
@@ -133,7 +154,7 @@ pub(super) fn grown(effect: &mut Effect, calls: &[Call]) -> Result<Vec<Item>, Ha
         return Ok(Vec::new());
     }
     let rest = covered(effect)?.1;
-    let items = Saving { technique, flags: effect.run.flags, coverage: &coverage, rest: &rest }.grow(&mut effect.blocks, &groups);
+    let items = Saving { technique, flags: effect.run.flags, coverage: &coverage, rest: &rest }.grow(&groups);
     effect.coverage.insert(technique, coverage);
     Ok(items)
 }
@@ -175,6 +196,7 @@ impl Function for BeginPass {
             return Ok(invalid());
         }
         effect.run.pass = Some(number);
+        effect.run.opening = Opening::Accepted;
         apply(screen, this, number, false)
     }
 }
@@ -235,7 +257,8 @@ impl Function for OnLostDevice {
     fn begin(screen: &mut Screen<'_>, (this,): Self::Args) -> Result<Begun, Halt> {
         let effect = screen.effect(this)?;
         effect.coverage = BTreeMap::new();
-        let items = saving::dropped(&effect.blocks);
+        let saving::Dropped { state, probe } = saving::dropped(&effect.blocks);
+        let items = probe.into_iter().chain(state).collect();
         script(effect, items);
         Ok(Begun::Run { effect: this.0, answer: 0 })
     }

@@ -24,6 +24,7 @@ use sake::guest::Va;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::{Kernel32, needs};
 use crate::dynamic::counts::count_found;
+use sake_winload::modules::Counting;
 
 /// モジュールのハンドルの関数。
 pub static APIS: [Api; 3] = [
@@ -107,17 +108,6 @@ const FROM_ADDRESS: u32 = 4;
 
 /// 測った最大の旗。
 const LAST_MEASURED_FLAGS: u32 = 8;
-
-/// 見つけたモジュールの読み込んだ数の扱い。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Counting {
-    /// 一つ増やす (旗 0)。
-    Added,
-    /// プロセスの終わりまで放さない (GET_MODULE_HANDLE_EX_FLAG_PIN)。
-    Pinned,
-    /// 変えない (GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT)。
-    Unchanged,
-}
 
 /// GetModuleHandleExW が引く物。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

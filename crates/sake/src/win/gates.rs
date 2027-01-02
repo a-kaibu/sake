@@ -3,7 +3,7 @@
 use sake_kernel32_core::exception::thread::Gates;
 use sake_save::Save;
 use sake_kernel32_core::boundary::{fixed_gate, gate_at, gate_index};
-use super::{Windows, api, kernel32, state, userland, win64};
+use super::{Windows, api, state, userland, win64};
 use super::api::{Api, Dll};
 use crate::end::{End, Unsupported};
 use crate::pe::{Import, Symbol};
@@ -80,7 +80,7 @@ impl Windows {
     /// import を、読み込んだ DLL の export か境界の入口へ結びつけ、そのアドレスを返す。
     #[flux_rs::spec(fn(&mut Self, &Import) -> Result<u32, End>)]
     pub(super) fn bind(&mut self, import: &Import) -> Result<u32, End> {
-        if let Some(host) = kernel32::dynamic::apiset_host(&import.module) {
+        if let Some(host) = sake_kernel32_core::ledger::routes::apiset_host(&import.module) {
             return self.bind_apiset(host, import);
         }
         if let Some(addr) = self.guest_entry(&import.module, &import.symbol)? {

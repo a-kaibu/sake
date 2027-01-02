@@ -9,7 +9,7 @@ use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_save::Save;
 use sake_windowscodecs_core::encoder::calls::{self, Notice, State, Supplied, Wanted};
-use sake_windowscodecs_core::encoder::{frame, writing};
+use sake_windowscodecs_core::encoder::{frame, sourcing, writing};
 use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::object::releasing;
 
@@ -57,7 +57,7 @@ pub static IWICBITMAPFRAMEENCODE: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapFrameEncode::SetPalette", pure(encoding) frame::set_palette)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapFrameEncode::SetThumbnail", pure(encoding) frame::set_thumbnail)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapFrameEncode::WritePixels", step(encoding) writing::WritePixels)),
-        Slot::Missing("IWICBitmapFrameEncode::WriteSource"),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameEncode::WriteSource", step(encoding) sourcing::WriteSource)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapFrameEncode::Commit", pure(encoding) frame::commit)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapFrameEncode::GetMetadataQueryWriter", pure(encoding) frame::get_metadata_query_writer)),
     ],
@@ -136,6 +136,7 @@ fn supplied(ctx: &mut Ctx<'_, '_, Windowscodecs>, wanted: Wanted) -> Result<Supp
             let bag = if bag { made(ctx, Object::Options)? } else { 0 };
             Supplied::Framed { frame, bag }
         }
+        Wanted::Row { source, rect } => Supplied::Row(crate::source::rows(ctx, "IWICBitmapFrameEncode::WriteSource", source, rect)?.bytes),
         Wanted::Attach { stream } => Supplied::Attached(attached(ctx, stream)?),
         Wanted::Emit { tap, header, at, bytes } => {
             emit(ctx, tap, &header, at, &bytes)?;

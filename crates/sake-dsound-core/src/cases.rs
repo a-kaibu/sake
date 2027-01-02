@@ -21,7 +21,6 @@ sake_core::cases! {
         PrimaryOutlivesDevice = "手放した装置の一次バッファの SetFormat と Lock",
         SoundBufferTooLarge = "大きすぎる音のバッファ",
         TooManyNotifications = "大きすぎる通知の列",
-        UnmeasuredAlgorithm = "Windows で測っていない 3D の算法の GUID",
         UnmeasuredFacadeQuery = "IUnknown の facade への IDirectSound8・IDirectSoundBuffer8 の照会",
         UnmeasuredFormat = "Windows で測っていない組の音の形式",
         UnmeasuredUnlock = "Unlock の一つめが NULL か錠の先頭でなく、二つめがある組",

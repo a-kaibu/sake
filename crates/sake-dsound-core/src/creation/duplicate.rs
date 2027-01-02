@@ -39,7 +39,7 @@ pub struct Copying {
 /// - 後: PCM を共有し、通知先・再生位置・出力は持たない @test(prop_a_copy_shares_the_sound) @test(sake::guests dsdup8::the_default_host_matches_windows)
 pub fn copy_of(view: &Devices<'_>, source: u32) -> Result<Buffer, Halt> {
     let Kind::Buffer(buffer) = kind_of(view.objects, source)? else { return Err(refused(DsoundCase::DuplicateNonBuffer)) };
-    let shape = Shape { version: buffer.version, flags: buffer.flags, bytes: buffer.bytes, wave: buffer.wave.clone(), primary: buffer.primary, memory: buffer.memory };
+    let shape = Shape { version: buffer.version, flags: buffer.flags, bytes: buffer.bytes, wave: buffer.wave.clone(), primary: buffer.primary, memory: buffer.memory, fallback: buffer.fallback };
     Ok(Buffer { volume: buffer.volume, pan: buffer.pan, freq: buffer.freq, ..new_buffer(shape) })
 }
 

@@ -53,6 +53,8 @@ pub struct Control {
     pub hold: Option<Hold>,
     /// ComboBoxEx32 の中のコンボボックスと Edit か (UTF-16 で、Edit の変化を親へ CBN_EDITCHANGE で知らせる)。
     pub extended: bool,
+    /// Edit の EM_SETMARGINS で置いた余白 (下位の語が左、上位の語が右)。置いていなければ (WM_SETFONT の後も) `None`。
+    pub margins: Option<u32>,
 }
 
 impl Control {
@@ -62,7 +64,7 @@ impl Control {
     /// - 後: 種類 `kind`・フォント `font` の、押していないコントロール @test(sake::guests dialog::the_default_host_matches_windows)
     #[must_use]
     pub const fn new(kind: Kind, font: u32) -> Self {
-        Control { kind, font, pressed: false, hold: None, extended: false }
+        Control { kind, font, pressed: false, hold: None, extended: false, margins: None }
     }
 }
 
