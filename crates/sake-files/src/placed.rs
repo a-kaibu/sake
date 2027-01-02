@@ -1,5 +1,6 @@
 //! ホストが渡すもの (動的リンカと共有ライブラリ、ゲストに読ませるファイル) を、木に置く。どの OS の層にも依らない。
 
+use crate::Links;
 use crate::open::stored;
 use crate::store::{Borrowed, Origin, Outside, Store};
 use crate::{Answer, Files, Identity, Kind, Path, Stamp, Touch};
@@ -31,7 +32,7 @@ impl<S: Store> Files<S> {
             Hosted::Folder(stamp) => {
                 let made = self.furnish(path, owner, PLACED_MODE);
                 // (在るディレクトリは、そのまま使う)
-                let there = self.stat(Path::here(path), false).is_ok_and(|shown| shown.kind == Kind::Directory);
+                let there = self.stat(Path::here(path), Links::Keep).is_ok_and(|shown| shown.kind == Kind::Directory);
                 if !there {
                     made?;
                 }
@@ -46,7 +47,7 @@ impl<S: Store> Files<S> {
                 stamp
             }
         };
-        let reached = self.reach(Path::here(path), false)?;
+        let reached = self.reach(Path::here(path), Links::Keep)?;
         self.tree.set_times(reached.node, Touch { accessed: stamp, modified: stamp })
     }
 }
@@ -62,7 +63,7 @@ impl<O: Origin> Files<Outside<O>> {
     pub fn host_lend(&mut self, path: &[u8], owner: Identity, far: Borrowed, stamp: Stamp) -> Answer<()> {
         let content = self.supply_empty(path, owner, PLACED_MODE)?;
         self.store.lend(content, far).map_err(stored)?;
-        let reached = self.reach(Path::here(path), false)?;
+        let reached = self.reach(Path::here(path), Links::Keep)?;
         self.tree.set_times(reached.node, Touch { accessed: stamp, modified: stamp })
     }
 }
@@ -89,7 +90,7 @@ pub(crate) mod tests {
         let stamp = Stamp::At(Time { seconds: 5, nanos: 6 });
         files.host_lend(b"/d/f", OWNER, Borrowed { key: Key(0), size: 8 }, stamp).unwrap();
         assert!(files.host_lend(b"/d/f", OWNER, Borrowed { key: Key(0), size: 8 }, stamp).is_err());
-        let shown = files.stat(Path::here(b"/d/f"), false).unwrap();
+        let shown = files.stat(Path::here(b"/d/f"), Links::Keep).unwrap();
         assert_eq!((shown.owner, shown.size, shown.times.modified), (OWNER, 8, Time { seconds: 5, nanos: 6 }));
     }
 
@@ -106,7 +107,7 @@ pub(crate) mod tests {
             prop_assert!(files.host_put(file.as_bytes(), OWNER, Hosted::Program(&contents, Stamp::Now)).is_ok());
             prop_assert!(files.host_put(file.as_bytes(), OWNER, Hosted::Program(b"again", Stamp::Now)).is_err());
             prop_assert!(files.host_put(file.as_bytes(), OWNER, Hosted::Folder(Stamp::Now)).is_err());
-            let shown = files.stat(Path::here(file.as_bytes()), false).map_err(|failure| TestCaseError::fail(format!("{failure:?}")))?;
+            let shown = files.stat(Path::here(file.as_bytes()), Links::Keep).map_err(|failure| TestCaseError::fail(format!("{failure:?}")))?;
             prop_assert_eq!((shown.owner, usize::try_from(shown.size).ok()), (OWNER, Some(contents.len())));
         }
     }
@@ -122,7 +123,7 @@ pub(crate) mod tests {
             prop_assert!(files.host_put(b"/d/l", OWNER, Hosted::Link(b"f", stamp)).is_ok());
             prop_assert!(files.host_put(b"/d", OWNER, Hosted::Folder(stamp)).is_ok());
             for path in [&b"/d"[..], b"/d/f", b"/d/l"] {
-                let times = files.stat(Path::here(path), false).unwrap().times;
+                let times = files.stat(Path::here(path), Links::Keep).unwrap().times;
                 prop_assert_eq!((times.accessed, times.modified), (Time { seconds, nanos }, Time { seconds, nanos }));
             }
         }

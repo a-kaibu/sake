@@ -1,5 +1,6 @@
 //! ファイルの状態: stat64・stat・statx の欄の並び。
 
+use sake_files::Links;
 use sake_linux_core::userns::{Global, View};
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
@@ -221,7 +222,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if name.is_empty() && flags & AT_EMPTY_PATH != 0 {
             return if from == AT_CURRENT { self.disk.files.stat_current().map_err(failure).and_then(Shape::of) } else { self.shape_open(from.cast_signed()) };
         }
-        let shown = self.disk.files.shown(Path { from: start(from), name }, flags & NO_FOLLOW == 0).map_err(failure)?;
+        let shown = self.disk.files.shown(Path { from: start(from), name }, if flags & NO_FOLLOW == 0 { Links::Follow } else { Links::Keep }).map_err(failure)?;
         self.shape_of(shown)
     }
 

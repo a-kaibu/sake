@@ -2,6 +2,7 @@
 
 mod ask;
 
+use crate::Links;
 use sake_net_core::local::{Peering, Route, Shut, Taking};
 use sake_num::{Absent, OrAbsent as _};
 
@@ -99,7 +100,7 @@ impl<S: crate::store::Store> Files<S> {
                     self.unlink(path)?;
                     return Err(Refusal::Invalid.into());
                 }
-                let node = self.existing(path, false)?;
+                let node = self.existing(path, Links::Keep)?;
                 self.tree.hold(node);
                 let mut shown = name.to_vec();
                 shown.push(0);
@@ -133,7 +134,7 @@ impl<S: crate::store::Store> Files<S> {
         }
         let found = match name {
             SocketName::File(name) => {
-                let node = self.existing(Path::here(name), true)?;
+                let node = self.existing(Path::here(name), Links::Follow)?;
                 self.tree.permit(node, self.own, crate::tree::WRITE)?;
                 self.table.at(node)
             }

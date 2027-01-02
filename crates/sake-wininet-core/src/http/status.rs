@@ -3,6 +3,7 @@
 //! 全て Windows 実機で測った (docs/measured/wininet.md の「状態の知らせ」)。子のハンドルは作ったときの親の手続きを写し、後で親に置いても
 //! 子は変わらない。呼び出し側の値が 0 のハンドルは知らせを受けない (作った知らせは親の値を使う)。
 
+use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_winapi::error::WinError;
@@ -22,8 +23,8 @@ const INVALID_CALLBACK: u32 = u32::MAX;
 pub struct Status {
     /// 手続きの番地。
     pub target: u32,
-    /// InternetSetStatusCallbackW で置いた (文字を UTF-16 で渡す)。
-    pub wide: bool,
+    /// 置いた関数の文字種。知らせの文字もこの形で渡す。
+    pub text: Encoding,
 }
 
 /// 知らせ。
@@ -178,7 +179,7 @@ impl Notice {
                 let length = counted(bytes.len());
                 (Some(bytes), length)
             }
-            Info::Name(text) if self.callback.wide => {
+            Info::Name(text) if self.callback.text == Encoding::Wide => {
                 let mut units: Vec<u16> = String::from_utf8_lossy(&text).encode_utf16().collect();
                 // 長さは終わりの 0 を数えない
                 let length = counted(units.len());
@@ -276,10 +277,10 @@ impl Handles {
 }
 
 /// `InternetSetStatusCallback(ハンドル, 手続き)`。
-fn set(state: Wire<'_>, handle: Hinternet, callback: Ptr, wide: bool) -> Result<Answer, Halt> {
+fn set(state: Wire<'_>, handle: Hinternet, callback: Ptr, text: Encoding) -> Result<Answer, Halt> {
     // 4 GiB より上の手続きを持つプログラムは無い
     let Some(target) = callback.near() else { return Err(case(WininetCase::HighCallback)) };
-    Ok(match state.handles.set_callback(handle.0, Status { target: target.get(), wide }) {
+    Ok(match state.handles.set_callback(handle.0, Status { target: target.get(), text }) {
         Some(before) => Answer::fail(WinError::SUCCESS, before),
         None => Answer::fail(WinError::INVALID_HANDLE, INVALID_CALLBACK),
     })
@@ -287,10 +288,10 @@ fn set(state: Wire<'_>, handle: Hinternet, callback: Ptr, wide: bool) -> Result<
 
 /// `InternetSetStatusCallbackA`。
 pub fn set_a(state: Wire<'_>, (handle, callback): (Hinternet, Ptr)) -> Result<Answer, Halt> {
-    set(state, handle, callback, false)
+    set(state, handle, callback, Encoding::Ansi)
 }
 
 /// `InternetSetStatusCallbackW`。
 pub fn set_w(state: Wire<'_>, (handle, callback): (Hinternet, Ptr)) -> Result<Answer, Halt> {
-    set(state, handle, callback, true)
+    set(state, handle, callback, Encoding::Wide)
 }

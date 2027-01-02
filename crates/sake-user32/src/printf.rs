@@ -20,7 +20,6 @@ use sake::win::Reply;
 use sake::win::api::Api;
 use sake::win::ctx::Ctx;
 use sake::win::step::{Guest, concluded};
-use sake::win::word::Word;
 use sake_user32_core::printf::calls::{self, View, wvsprintf_a};
 
 use crate::{Encoding, User};
@@ -37,7 +36,7 @@ pub static APIS: [Api; 3] = [
 /// 書き出しの借りる状態。
 fn printing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
     let process = ctx.process();
-    let width = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    let width = ctx.view().word();
     let (_, _, core, env) = ctx.layers();
     View { code_page: core.code_page, width, guest: Guest::new(env, process) }
 }

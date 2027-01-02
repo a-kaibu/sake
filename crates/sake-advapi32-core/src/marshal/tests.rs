@@ -1,5 +1,6 @@
 use proptest::prelude::*;
 
+use sake_winapi::word::Word;
 use super::{Array, CERT_SIZE, Credential, Kind, session_types, unmarshal};
 
 fn wide(text: &[u8]) -> Vec<u16> {
@@ -68,14 +69,14 @@ proptest! {
 
     /// 構造体は [`Credential::stored_length`] の長さで、番地の欄は欄の直後を指し、そこに中身がある。
     #[test]
-    fn a_stored_credential_points_at_its_own_bytes(credential in any_credential(), at: u32, wide: bool) {
-        let stored = credential.stored(at, wide);
-        prop_assert_eq!(stored.as_ref().map(Vec::len), Some(credential.stored_length(wide)));
+    fn a_stored_credential_points_at_its_own_bytes(credential in any_credential(), at: u32, width in prop::sample::select(&Word::EACH)) {
+        let stored = credential.stored(at, width);
+        prop_assert_eq!(stored.as_ref().map(Vec::len), Some(credential.stored_length(width)));
         let stored = stored.unwrap_or_default();
         let (words, _) = stored.as_chunks::<4>();
         let word = |index: usize| words.get(index).copied().map(u32::from_le_bytes);
-        let pointer = |value: u32| if wide { u64::from(value).to_le_bytes().to_vec() } else { value.to_le_bytes().to_vec() };
-        let head: usize = if wide { 8 } else { 4 };
+        let pointer = |value: u32| width.address(value);
+        let head: usize = if width.is_wide() { 8 } else { 4 };
         match &credential {
             Credential::Cert(hash) => {
                 prop_assert_eq!(word(0), Some(CERT_SIZE));

@@ -1,5 +1,6 @@
 //! 名前を作り、消し、替えるシステムコール。
 
+use sake_files::Links;
 use sake_mem::guest::host_len;
 use sake_num::{Absent, OrAbsent as _};
 use sake_mem::guest::{len64, low_half};
@@ -34,13 +35,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             let new = self.name_at(new)?;
             return done(self.disk.files.link_open(from.cast_signed(), Path { from: start(to), name: &new }));
         }
+        let links = if flags & AT_FOLLOW == 0 { Links::Keep } else { Links::Follow };
         let source = Path { from: start(from), name: if held { b"." } else { &old } };
         let new = match self.name_at(new) {
             Ok(new) => new,
             // (Linux は、元の名前をたどった後で、読めない名前を断る)
-            Err(refused) => return self.disk.files.stat(source, flags & AT_FOLLOW != 0).map_err(failure).and(Err(refused)),
+            Err(refused) => return self.disk.files.stat(source, links).map_err(failure).and(Err(refused)),
         };
-        done(self.disk.files.link(source, flags & AT_FOLLOW != 0, Path { from: start(to), name: &new }))
+        done(self.disk.files.link(source, links, Path { from: start(to), name: &new }))
     }
 
     /// unlinkat(2)。
@@ -85,12 +87,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let name = self.name_or_empty(name, flags)?;
         if name.is_empty() && flags & AT_EMPTY_PATH != 0 {
             return if from == AT_CURRENT {
-                done(self.disk.files.set_owner(Path::here(b"."), true, wanted))
+                done(self.disk.files.set_owner(Path::here(b"."), Links::Follow, wanted))
             } else {
                 done(self.disk.files.set_owner_named(from.cast_signed(), wanted))
             };
         }
-        done(self.disk.files.set_owner(Path { from: start(from), name: &name }, flags & NO_FOLLOW == 0, wanted))
+        done(self.disk.files.set_owner(Path { from: start(from), name: &name }, if flags & NO_FOLLOW == 0 { Links::Follow } else { Links::Keep }, wanted))
     }
 
     /// faccessat2(2)。
@@ -111,7 +113,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let path = Path { from: start(from), name: &name };
         // (リンクそのものは、誰でも全てできる)
-        if flags & NO_FOLLOW != 0 && self.disk.files.stat(path, false).map_err(failure)?.kind == Kind::Link {
+        if flags & NO_FOLLOW != 0 && self.disk.files.stat(path, Links::Keep).map_err(failure)?.kind == Kind::Link {
             return Ok(0);
         }
         done(self.disk.files.may(path, low_half(want)))

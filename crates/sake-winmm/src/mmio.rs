@@ -14,7 +14,6 @@ use sake::win::geom::Span;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake::win::state;
 use sake_winapi::invoke::{Invoke, Returned};
-use sake_winapi::word::Word;
 use sake_winmm_core::mmio::calls::{BuiltIn, InstallProcedure, get_info, set_info};
 use sake_winmm_core::mmio::entry::{Open, StringToFourcc};
 use sake_winmm_core::mmio::procs::{DISK, MEMORY};
@@ -51,7 +50,7 @@ pub static APIS: [Api; 19] = [
 /// mmio の関数の借りる状態。
 fn handling<'a>(ctx: &'a mut Ctx<'_, '_, Winmm>) -> Handling<'a> {
     let process = ctx.process();
-    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    let word = ctx.view().word();
     let (winmm, core, env) = ctx.parts();
     Handling { guest: sake::win::step::Guest::new(env, process), mmio: &mut winmm.mmio, code_page: core.code_page, word }
 }

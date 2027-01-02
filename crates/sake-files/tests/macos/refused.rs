@@ -1,5 +1,6 @@
 //! 拒まれた呼び出しは何も変えず、開いたものはプロセスで分け合う。
 
+use sake_files::Links;
 use core::ops::Range;
 use super::*;
 
@@ -108,7 +109,7 @@ proptest! {
             prop_assert!(!matches!(answer, Err(Failure::Broken(_))), "{:?}: {:?}", words, answer);
             prop_assert_eq!(files.audit(), Ok(()), "{:?}", words);
             for path in ["a", "b", "a/b", "b/a"] {
-                prop_assert_ne!(files.stat(here(path), true), Err(Refusal::Io.into()), "{:?} の後の {}: 内容が無い", words, path);
+                prop_assert_ne!(files.stat(here(path), Links::Follow), Err(Refusal::Io.into()), "{:?} の後の {}: 内容が無い", words, path);
             }
         }
     }
@@ -204,7 +205,7 @@ pub(super) fn processes_share_what_was_open() {
     files.switch(parent).unwrap();
     assert_eq!(link(&mut files, "/proc/self"), Ok(b"2".to_vec()));
     assert_eq!((files.read(fd, &mut four), four), (Ok(4), *b"4567"));
-    assert_eq!((files.umask(0o022), files.stat(here("f"), true).map(|stat| stat.size)), (0o022, Ok(10)));
+    assert_eq!((files.umask(0o022), files.stat(here("f"), Links::Follow).map(|stat| stat.size)), (0o022, Ok(10)));
 
     // 書く側は、子が終わるまで開いている。
     files.close(write).unwrap();

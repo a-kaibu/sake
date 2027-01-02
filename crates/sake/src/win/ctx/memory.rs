@@ -10,7 +10,7 @@ impl<'e, D: DllState> Ctx<'_, 'e, D> {
     /// - 拒む: 読めなければ access violation の答え、4 GB 以上の番地と kome の失敗なら `End`
     /// - 後: 表の語 @test(sake::guests errinfo::the_default_host_matches_windows) @test(sake::guests x64dragdrop::the_default_host_matches_windows)
     pub fn method_at(&mut self, ComObject(object): ComObject, slot: u32) -> Result<Result<u32, Reply>, End> {
-        let word = if self.view().is_wide() { Word::Wide } else { Word::Narrow };
+        let word = self.view().word();
         let table = match self.pointer_at(Va::new(object), word)? {
             Ok(table) => table,
             Err(reply) => return Ok(Err(reply)),

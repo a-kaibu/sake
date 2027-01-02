@@ -935,7 +935,7 @@ process_globals = []
 
 [component.sake-node]
 about = "Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器"
-dependencies = ["sake-drive", "flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-input-core", "sake-isa", "sake-jit", "sake-linux", "sake-mac", "sake-meter", "sake-node-core", "sake-num", "sake-ssa", "sake-wasm", "sake-windows", "sake-ordered", "sake-files"]
+dependencies = ["sake-drive", "flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-input-core", "sake-isa", "sake-jit", "sake-linux", "sake-mac", "sake-meter", "sake-node-core", "sake-num", "sake-ssa", "sake-wasm", "sake-windows", "sake-ordered", "sake-trace", "sake-files"]
 unsafe = true
 host_io = ["src/engine.rs", "src/host.rs", "src/imports.rs", "tests/command/mod.rs", "tests/common/mod.rs", "tests/linux.rs", "tests/mac.rs"]
 io_paths = ["crate::imports"]
@@ -1427,7 +1427,7 @@ process_globals = []
 
 [component.sake-vector]
 about = "Direct2D の図形の計算と実数の演算。状態も OS も知らない"
-dependencies = ["sake-num", "flux-rs", "libm", "sake-cpu", "sake-geom", "sake-mem", "sake-raster", "sake-save"]
+dependencies = ["sake-num", "flux-rs", "libm", "sake-cpu", "sake-geom", "sake-mem", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -1449,7 +1449,7 @@ process_globals = []
 
 [component.sake-wasm]
 about = "コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段。最適化の段は分岐でつながるブロックを一つの関数にまとめる)。Wasm を動かすのはホスト"
-dependencies = ["smallvec", "flux-rs", "sake-arm64", "sake-cpu", "sake-guestmem", "sake-input-core", "sake-isa", "sake-meter", "sake-num", "sake-ssa", "sake-x64", "wasm-encoder", "sake-ordered"]
+dependencies = ["smallvec", "flux-rs", "sake-arm64", "sake-cpu", "sake-guestmem", "sake-input-core", "sake-isa", "sake-meter", "sake-num", "sake-save", "sake-ssa", "sake-x64", "wasm-encoder", "sake-ordered"]
 unsafe = false
 host_io = ["build.rs"]
 io_paths = []

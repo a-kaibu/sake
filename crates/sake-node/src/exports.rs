@@ -44,8 +44,10 @@ mod blocks;
 mod measured;
 mod saving;
 use saving::Beside;
+mod tracing;
 mod unix;
 mod mounting;
+mod translations;
 use unix::{fresh, taken, wide_translator, wide_counts, settled};
 
 /// 数 `calls` を一つ増やす。
@@ -65,6 +67,10 @@ thread_local! {
     static STANDARD_INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     /// 次の sake_run_linux の環境変数 (0 で区切る。sake_environment が置く)。
     static ENVIRONMENT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// ホストが置いた、翻訳器の印と前の実行の保存 (sake_translations が置く)。
+    static GIVEN: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// 直前の実行の後の翻訳の保存 (頼まれていないか、64 ビットの翻訳でなければ空)。
+    static KEPT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     /// 次の sake_mount の名前 (sake_mount_name が置く)。
     static MOUNT_NAME: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     /// 次の sake_run_linux の木に置く物 (sake_mount が足す)。
@@ -75,6 +81,8 @@ thread_local! {
     static PROFILE: RefCell<String> = const { RefCell::new(String::new()) };
     /// 次の sake_run_scenes の実行ファイルに添えるファイル (sake_beside が置く)。
     static BESIDE: RefCell<Vec<Beside>> = const { RefCell::new(Vec::new()) };
+    /// 次の sake_replay と sake_minimize が読む記録 (sake_recorded が置く) と、sake_record と sake_minimize の書いた記録 (sake_trace が移す)。
+    static TRACE: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     /// 次の sake_run_profiled で引数を記録する API の型と、一つの API ごとの回数 (sake_capture が置く)。
     static CAPTURE: RefCell<(Vec<u8>, u32)> = const { RefCell::new((Vec::new(), 0)) };
 }

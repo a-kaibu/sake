@@ -1,5 +1,6 @@
 //! `GdipFillPath` と、道を作って塗る呼び出し。
 
+use sake_geom::FillRule;
 use sake_gdiplus_rules::Point;
 use sake_gdiplus_rules::path::{Node, Path};
 use sake_gdiplus_rules::status::Status;
@@ -53,12 +54,10 @@ pub(super) fn run(state: &mut State<'_>, ids: (u32, u32), source: &Source) -> Re
             made
         }
     };
-    if held_path.fill > 1 {
-        return Err(Halt::Refused(GdiplusCase::UnmeasuredFillMode.into()));
-    }
+    let rule = FillRule::numbered(held_path.fill).ok_or_else(|| Halt::Refused(GdiplusCase::UnmeasuredFillMode.into()))?;
     shaped(state, ids, |world, dots, smoothing| {
         let nodes: Vec<_> = held_path.nodes.iter().map(|node| (device(world, dots, node.at), node.kind)).collect();
-        figures(&nodes, held_path.fill == 0, smoothing)
+        figures(&nodes, rule, smoothing)
     })
 }
 

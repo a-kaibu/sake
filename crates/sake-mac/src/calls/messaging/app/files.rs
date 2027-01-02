@@ -1,6 +1,7 @@
 //! 開くパネルと保存のパネル、`NSURL`、道を返す関数と配列の呼び出し。パネルの状態と選び方は sake-mac-core の
 //! `appkit::views` が持つ。
 
+use sake_files::Links;
 use sake_core::host::{Clock, Console};
 use sake_files::Path;
 use sake_files::store::Store;
@@ -183,7 +184,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     pub(super) fn user_directory(&mut self, name: &str) -> Result<Vec<u8>, Stop> {
         let path = format!("{HOME}/{name}").into_bytes();
         for at in ["/Users", HOME].map(str::as_bytes).into_iter().chain([path.as_slice()]) {
-            if self.files.stat(Path::here(at), true).is_err() {
+            if self.files.stat(Path::here(at), Links::Follow).is_err() {
                 self.files.make_directory(Path::here(at), 0o700)?;
             }
         }

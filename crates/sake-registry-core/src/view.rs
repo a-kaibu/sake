@@ -42,7 +42,7 @@ impl Keys<'_> {
             (None, Some(_)) => View::Own,
             (None, None) => return Err(refused(RegistryCase::Wow64KeyView)),
         };
-        let other_width = if self.wide { narrow } else { wide };
+        let other_width = if self.word.is_wide() { narrow } else { wide };
         if view != View::Both
             && other_width
             && let Some(mut path) = below_user

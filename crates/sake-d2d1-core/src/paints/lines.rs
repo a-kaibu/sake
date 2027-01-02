@@ -1,5 +1,6 @@
 //! 線と図形の縁を描く方法 (DrawLine、DrawRectangle、DrawRoundedRectangle、DrawEllipse、DrawGeometry) と、線の縁の作り方の選び方。
 
+use sake_geom::FillRule;
 use sake_vector::Refusal;
 use sake_vector::figure::{Figure, Outline};
 use sake_vector::paint::{Canvas, Placed};
@@ -50,7 +51,7 @@ pub fn draw_rectangle(mut painter: Painter<'_>, (this, rect, brush, width, style
     let Some(rect) = drawn::<4>(&mut painter, this.0, rect, brush.0)? else { return DONE };
     lined(painter.painting, this.0, (brush.0, style.0), |canvas, style| match style {
         Some(_) => canvas.lined(&Figure::of(Outline::rectangle(rect)), width, style),
-        None if rect.iter().chain(&canvas.matrix).chain(&[width]).all(|value| value.is_finite()) => canvas.framed(rect, width, true),
+        None if rect.iter().chain(&canvas.matrix).chain(&[width]).all(|value| value.is_finite()) => canvas.framed(rect, width, FillRule::Winding),
         None => Ok(Vec::new()),
     })
 }

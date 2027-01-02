@@ -36,7 +36,7 @@ fn used(lent: &mut Drawing<'_>, dc: Hdc, draw: impl FnOnce(&mut Board<'_, '_>, &
 
 /// 塗る図形の中の、DC の塗り方の行ごとの区間。
 fn loop_rows(target: &Target, loops: &Loops) -> Rows {
-    loops.rows(target.dc.attributes.polyfill() == 2, 0..i64::from(target.pixels.layout().height()))
+    loops.rows(target.dc.attributes.fill_rule(), 0..i64::from(target.pixels.layout().height()))
 }
 
 /// 塗る図形の中を選んだブラシで塗る。中空のブラシなら塗らない。

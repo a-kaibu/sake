@@ -1,5 +1,6 @@
 //! 名前の付け外し (リンク・削除・改名) と、今の場所。
 
+use crate::Links;
 use crate::notice::{Change, Entry};
 use std::borrow::Cow;
 
@@ -45,7 +46,7 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
     #[flux_rs::spec(fn(&mut Self, Path) -> Result<Cow<[u8]>, Failure>)]
     pub fn link_target(&mut self, path: Path<'_>) -> Answer<Cow<'_, [u8]>> {
-        let id = self.existing(path, false)?;
+        let id = self.existing(path, Links::Keep)?;
         if self.rules.manner == Manner::Linux && matches!(self.tree.node(id)?.body, Body::Link(_)) {
             self.tree.accessed(id, self.rules.reading)?;
         }
@@ -56,13 +57,13 @@ impl<S: Store> Files<S> {
         }
     }
 
-    /// 在るものに、もう一つの名前を付ける。`follow` なら、元の名前の最後のシンボリックリンクをたどる。
+    /// 在るものに、もう一つの名前を付ける。`follow` は、元の名前の最後のシンボリックリンクの扱い。
     ///
     /// # 契約
     /// - 拒む: 元が無いか、ディレクトリか、新しい名前が在るか、置けなければ `Refusal`
     /// - 後: 二つの名前が同じものを指す @test(every_case_answers_as_macos_did)
     /// - 失敗: 変えうる self.tree — 内部の食い違いのときだけ @test(a_refused_call_changes_nothing)
-    pub fn link(&mut self, from: Path<'_>, follow: bool, to: Path<'_>) -> Answer<()> {
+    pub fn link(&mut self, from: Path<'_>, follow: Links, to: Path<'_>) -> Answer<()> {
         let id = self.existing(from, follow)?;
         self.link_node(id, to)
     }
@@ -131,7 +132,7 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, Path, i64) -> Result<(), Failure>)]
     pub fn resize(&mut self, path: Path<'_>, size: i64) -> Answer<()> {
         let size = place(size)?;
-        let reached = self.reach(path, true)?;
+        let reached = self.reach(path, Links::Follow)?;
         let id = reached.node;
         if self.tree.is_directory(id)? {
             return Err(Refusal::IsDirectory.into());
