@@ -10342,6 +10342,13 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "cryptleak"
+about = "ハッシュや鍵を閉じないままの CryptReleaseContext (`guest/cryptleak.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "cryptrsa"
 about = "暗号のサービスの RSA の公開鍵 (CryptImportKey・CryptVerifySignatureA など) を確かめるゲスト (`guest/cryptrsa.c`)。"
 golden = true
