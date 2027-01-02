@@ -4,9 +4,9 @@ use sake_num::{Absent, OrAbsent as _};
 
 use crate::namespace::Space;
 use crate::store::Store;
-use crate::tree::mounts::Locking;
+use crate::tree::mounts::{Locking, Spot};
 use crate::processes::Process;
-use crate::{Answer, Files, Identity, Links, MountFlags, Mounted, Path, Temporary};
+use crate::{Answer, Failure, Files, Identity, Links, MountFlags, Mounted, Path, Recursion, Temporary};
 
 /// 使う者の居る所を外すか (`MNT_DETACH`)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -17,32 +17,75 @@ pub enum Detaching {
     Lazy,
 }
 
-/// `mountinfo` の一行になる、繋いだ tmpfs。
+/// `mountinfo` の一行になる、後から繋いだ所。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Attachment {
+    /// 繋ぎの番号。
+    pub id: u32,
     /// 繋いだ先のある所。
     pub under: MountedUnder,
     /// 繋いだ先の、プロセスの根からの名前。
     pub point: Vec<u8>,
-    /// tmpfs の番号 ([`Mounted::Temporary`])。
-    pub instance: u32,
-    /// `mount` の呼び出しが渡した、繋いだものの名前。
-    pub source: Vec<u8>,
+    /// 繋いだもの。
+    pub volume: AttachedVolume,
+    /// 繋いだ所の根の、置き場所の中の名前。
+    pub root: Vec<u8>,
     /// 繋ぎの設定。
     pub flags: MountFlags,
-    /// 根の権限。
-    pub mode: u16,
-    /// 根の持ち主。
-    pub owner: Identity,
+}
+
+/// 繋いだもの。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AttachedVolume {
+    /// `mount` で作った tmpfs。
+    Temporary {
+        /// tmpfs の番号 ([`Mounted::Temporary`])。
+        instance: u32,
+        /// `mount` の呼び出しが渡した、繋いだものの名前。
+        source: Vec<u8>,
+        /// 根の権限。
+        mode: u16,
+        /// 根の持ち主。
+        owner: Identity,
+    },
+    /// 起動のときからある所の一部。
+    Built(BuiltPart),
+}
+
+/// 起動のときからある所のうち、別の所に繋げるもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BuiltPart {
+    /// 根の木。
+    Root,
+    /// `/sys`。
+    System,
+    /// `/proc`。
+    Processes,
+    /// `/dev`。
+    Devices,
+    /// `/dev/shm`。
+    Shared,
 }
 
 /// 繋いだ先のある所。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MountedUnder {
-    /// 後から繋いだ所と、その tmpfs の番号。
+    /// 後から繋いだ所と、その繋ぎの番号。
     Attached(u32),
     /// 起動のときからある所。
     Built(Mounted),
+}
+
+/// 繋いだ所の根が、起動のときからある所のどれにあるか。名前の無いものの所は、繋げない。
+const fn built_part(mounted: Mounted) -> Answer<BuiltPart> {
+    match mounted {
+        Mounted::Root => Ok(BuiltPart::Root),
+        Mounted::System => Ok(BuiltPart::System),
+        Mounted::Processes => Ok(BuiltPart::Processes),
+        Mounted::Devices => Ok(BuiltPart::Devices),
+        Mounted::Shared => Ok(BuiltPart::Shared),
+        Mounted::Pipes | Mounted::Sockets | Mounted::Anonymous | Mounted::Namespaces | Mounted::Temporary(_) => Err(Failure::Broken("繋げない所を繋いでいる")),
+    }
 }
 
 impl<S: Store> Files<S> {
@@ -54,6 +97,17 @@ impl<S: Store> Files<S> {
     pub fn mount_temporary(&mut self, path: Path<'_>, source: &[u8], temporary: Temporary) -> Answer<()> {
         let point = self.existing(path, Links::Follow)?;
         self.tree.mount_temporary(point, source, temporary)
+    }
+
+    /// `source` の指すものを、`target` にも繋ぐ (`MS_BIND`)。呼ぶ側が権限を確かめる。
+    ///
+    /// # 契約
+    /// - 拒む: どちらかが無ければ `Refusal::NoEntry`、片方だけがディレクトリなら `Refusal::NotDirectory`、他の名前空間のものか、外せない繋ぎを外した形になれば `Refusal::Invalid`
+    /// - 後: `target` は `source` と同じものを指し、その中の変更はどちらからも見える @test(namespaces_look_like_linux) @test(sake-files::mounting a_bound_directory_shows_the_same_files)
+    pub fn bind_mount(&mut self, source: Path<'_>, target: Path<'_>, recursion: Recursion) -> Answer<()> {
+        let point = self.existing(target, Links::Follow)?;
+        let from = self.existing(source, Links::Follow)?;
+        self.tree.bind(from, point, recursion)
     }
 
     /// 名前の指すものが、今のプロセスから見て繋いだ所の根か。
@@ -75,7 +129,7 @@ impl<S: Store> Files<S> {
         let root = self.existing(path, links)?;
         self.tree.detachable(root, detaching == Detaching::Lazy)?;
         let space = self.tree.mounts.space_of(self.tree.process());
-        self.tree.unmount(space, root)?;
+        self.tree.unmount(space, root.mount)?;
         self.sweep()
     }
 
@@ -85,10 +139,11 @@ impl<S: Store> Files<S> {
     /// - 後: この後の繋ぎと外しは、写した方だけを変える @test(namespaces_look_like_linux) @test(sake-files::mounting a_copied_space_changes_alone)
     pub fn unshare_mounts(&mut self, process: Process, to: u32, locking: Locking) -> Answer<()> {
         let from = self.tree.mounts.space_of(process);
-        self.tree.mounts.copy((from, to), locking);
-        let points: Vec<_> = self.tree.mounts.table(to).iter().map(|attached| attached.point).collect();
-        for point in points {
-            self.tree.hold(point);
+        let renamed = self.tree.mounts.copy((from, to), locking);
+        self.tree.follow_copy(process, &renamed);
+        let used: Vec<_> = self.tree.mounts.table(to).iter().flat_map(|attached| [attached.point.node, attached.root]).collect();
+        for node in used {
+            self.tree.hold(node);
         }
         self.tree.mounts.enter(process, to);
         self.settle_mounts()
@@ -103,7 +158,7 @@ impl<S: Store> Files<S> {
         self.tree.mounts.enter(process, space);
         let freed = self.tree.root_at(process, None)?;
         self.discard(freed)?;
-        let freed = self.tree.stand(process, Some(crate::tree::Tree::ROOT))?;
+        let freed = self.tree.stand(process, Some(Spot::ROOT))?;
         self.discard(freed)?;
         self.settle_mounts()
     }
@@ -129,24 +184,23 @@ impl<S: Store> Files<S> {
         let table = self.tree.mounts.table(space);
         let mut listed = Vec::new();
         for attached in table {
-            let way = self.tree.way_in((space, root), attached.point, false)?;
-            let Some(instance) = self.tree.instance(attached.root)? else { continue };
+            let way = self.tree.way_in(root, attached.point, false)?;
             if !way.inside {
                 continue;
             }
-            let point = self.tree.instance(attached.point)?;
-            let mut outer = None;
-            for other in table {
-                if point.is_some() && self.tree.instance(other.root)? == point {
-                    outer = point.map(MountedUnder::Attached);
-                }
-            }
-            let under = match outer {
-                Some(under) => under,
-                None => MountedUnder::Built(Mounted::holding(self.tree.node(attached.point)?)),
+            let under = if table.iter().any(|other| other.id == attached.point.mount) {
+                MountedUnder::Attached(attached.point.mount.number())
+            } else {
+                MountedUnder::Built(Mounted::holding(self.tree.node(attached.point.node)?))
             };
-            let node = self.tree.node(attached.root)?;
-            listed.push(Attachment { under, point: way.path, instance, source: attached.source.to_vec(), flags: attached.flags, mode: node.mode, owner: node.owner });
+            let volume = match self.tree.instance(attached.root)? {
+                Some(instance) => {
+                    let node = self.tree.temporary_root(instance)?;
+                    AttachedVolume::Temporary { instance, source: attached.source.to_vec(), mode: node.mode, owner: node.owner }
+                }
+                None => AttachedVolume::Built(built_part(Mounted::holding(self.tree.node(attached.root)?))?),
+            };
+            listed.push(Attachment { id: attached.id.number(), under, point: way.path, volume, root: self.tree.path_in_volume(attached.root)?, flags: attached.flags });
         }
         Ok(listed)
     }
@@ -157,10 +211,8 @@ impl<S: Store> Files<S> {
             return Ok(());
         }
         let users = self.users()?;
-        for root in self.tree.abandoned(&users)? {
-            for freed in self.tree.raze(root)? {
-                self.discard(Some(freed))?;
-            }
+        for freed in self.tree.clear_detached(&users)? {
+            self.discard(Some(freed))?;
         }
         Ok(())
     }

@@ -50,6 +50,8 @@ pub struct Known {
     pub stores: Stores,
     /// 通知領域に登録したアイコン。
     pub icons: Icons,
+    /// プロセスが自分で決めた AppUserModelID。
+    pub app_id: Option<Vec<u16>>,
 }
 
 /// ウィンドウのハンドルの指すもの。

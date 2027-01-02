@@ -1,5 +1,7 @@
 //! 呼び出しの引数から、何を読むかを決める。
 
+use std::marker::PhantomData;
+use sake_winapi::encoding::Letters;
 use sake_geom::Size;
 use sake_save::Save;
 use sake_winapi::args::{Extent, Flags, Hinstance, ValueType};
@@ -61,8 +63,8 @@ pub enum Begin {
 pub trait Request {
     /// 引数。
     type Args: PortableArgs;
-    /// 名前が UTF-16 か。
-    const WIDE: bool;
+    /// 名前の文字種の版。
+    type Letters: Letters;
 
     /// 引数から読むもの。
     ///
@@ -72,31 +74,31 @@ pub trait Request {
 }
 
 /// LoadIconA・LoadIconW。
-pub struct Icons<const WIDE: bool>;
+pub struct Icons<L>(PhantomData<L>);
 
 /// LoadCursorA・LoadCursorW。
-pub struct Pointers<const WIDE: bool>;
+pub struct Pointers<L>(PhantomData<L>);
 
 /// LoadImageA・LoadImageW。
-pub struct Images<const WIDE: bool>;
+pub struct Images<L>(PhantomData<L>);
 
 /// モジュール `module` が NULL なら番号 `name` のシステムの絵、他はモジュールの資源。
 const fn of_module(kind: Kind, wanted: Wanted, module: Hinstance, name: Va) -> Begin {
     if module.0 == 0 { Begin::System { kind, id: name.get() } } else { Begin::Module { module: module.0, name, wanted } }
 }
 
-impl<const WIDE: bool> Request for Icons<WIDE> {
+impl<L: Letters> Request for Icons<L> {
     type Args = (Hinstance, Va);
-    const WIDE: bool = WIDE;
+    type Letters = L;
 
     fn begin((module, name): Self::Args) -> Result<Begin, Halt> {
         Ok(of_module(Kind::Icon, Wanted::Icon { size: IconSize::Default }, module, name))
     }
 }
 
-impl<const WIDE: bool> Request for Pointers<WIDE> {
+impl<L: Letters> Request for Pointers<L> {
     type Args = (Hinstance, Va);
-    const WIDE: bool = WIDE;
+    type Letters = L;
 
     fn begin((module, name): Self::Args) -> Result<Begin, Halt> {
         Ok(of_module(Kind::Cursor, Wanted::Cursor, module, name))
@@ -123,9 +125,9 @@ pub const fn is_shared_small_icon(asked: ImageAsked) -> bool {
     asked.kind == IMAGE_ICON && asked.size.width == SMALL_ICON && asked.size.height == SMALL_ICON && asked.flags == LR_SHARED
 }
 
-impl<const WIDE: bool> Request for Images<WIDE> {
+impl<L: Letters> Request for Images<L> {
     type Args = (Hinstance, Va, ValueType, Extent, Extent, Flags);
-    const WIDE: bool = WIDE;
+    type Letters = L;
 
     fn begin((module, name, kind, cx, cy, flags): Self::Args) -> Result<Begin, Halt> {
         if module.0 == 0 {

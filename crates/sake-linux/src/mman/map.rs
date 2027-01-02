@@ -6,10 +6,11 @@ use kome::Access;
 use sake_mem::guest::len64;
 use sake_guestmem::region::Region;
 use sake_process::abort::Abort;
-use sake_process::areas::{Wanted, Area, Kind, SharedObject, highest_gap, lowest_gap};
+use sake_process::areas::{Wanted, Area, Kind, SharedObject, highest_gap, lowest_gap, Marks};
 use sake_process::space::{PAGE_BYTES, page_down, page_up};
 use crate::end::{Case, End, state};
 use crate::errno::Errno;
+use super::smaps::asked_marks;
 use super::{SEARCH_LOWEST, GUARD_GAP, MACHINE_MEMORY, ERRORS, PROT_READ, PROT_WRITE, PROT_EXEC, MAP_TYPE, MAP_SHARED, MAP_PRIVATE, MAP_FIXED, MAP_ANONYMOUS, MAP_GROWSDOWN, MAP_LOCKED, MAP_NORESERVE, MAP_HUGETLB, MAP_FIXED_NOREPLACE, ProcessMemory, highest_aligned, refused_pipe};
 
 impl<R: Region> ProcessMemory<'_, R> {
@@ -92,7 +93,7 @@ impl<R: Region> ProcessMemory<'_, R> {
             _ if reserves => Kind::Private,
             _ => Kind::Unreserved,
         };
-        self.layout.areas.insert(Area { start, end, prot, kind, locked: false });
+        self.layout.areas.insert(Area { start, end, prot, kind, locked: false, marks: asked_marks(flags) });
         Ok(start)
     }
 
@@ -126,10 +127,10 @@ impl<R: Region> ProcessMemory<'_, R> {
             let mut contents: Vec<u8> = part.iter().copied().take(length).collect();
             contents.resize(length, 0);
             self.space.place(&(start..middle), prot, &contents)?.map_err(Abort::Limit)?;
-            self.layout.areas.insert(Area { start, end: middle, prot, kind: Kind::Object(number), locked: false });
+            self.layout.areas.insert(Area { start, end: middle, prot, kind: Kind::Object(number), locked: false, marks: asked_marks(flags) });
         }
         if middle < end {
-            self.layout.areas.insert(Area { start: middle, end, prot, kind: Kind::Absent(number), locked: false });
+            self.layout.areas.insert(Area { start: middle, end, prot, kind: Kind::Absent(number), locked: false, marks: asked_marks(flags) });
         }
         // (ファイルの終わりより後のページも、対応の並びではそのファイルの所)
         if let Some(Source { file }) = mapped {
@@ -232,7 +233,7 @@ impl<R: Region> ProcessMemory<'_, R> {
             if blocked || limited || new.saturating_sub(old) > MACHINE_MEMORY || self.layout.areas.count() > self.layout.area_limit {
                 return Ok(now);
             }
-            self.layout.areas.insert(Area { start: old, end: new, prot: self.asked(PROT_READ | PROT_WRITE), kind: Kind::Private, locked: false });
+            self.layout.areas.insert(Area { start: old, end: new, prot: self.asked(PROT_READ | PROT_WRITE), kind: Kind::Private, locked: false, marks: Marks::default() });
         }
         self.layout.break_now = to;
         Ok(to)

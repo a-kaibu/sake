@@ -3,7 +3,7 @@
 //! XMM レジスタは 128 ビットで、下位から 32 ビット (単精度・整数) か 64 ビット (倍精度・整数) の欄に分ける。
 //! スカラーの演算は最下位の欄だけを計算し、他の欄は一つ目のオペランドのまま残す。
 
-use sake_isa::{Alignment, Fraction};
+use sake_isa::{Alignment, Fraction, QuietNan};
 use crate::ieee::Size;
 use crate::inst::MemRef;
 use crate::state::{RegBits, RegRef};
@@ -93,12 +93,12 @@ pub enum Sse {
         /// 二つ目のオペランド。
         src: Xmm,
     },
-    /// COMISS・COMISD (`signaling`)・UCOMISS・UCOMISD: 最下位の欄を比べて ZF・PF・CF を書く (OF・SF・AF は 0)。
+    /// COMISS・COMISD・UCOMISS・UCOMISD: 最下位の欄を比べて ZF・PF・CF を書く (OF・SF・AF は 0)。
     CompareFlags {
         /// 大きさ。
         size: Size,
         /// 静かな NaN でも無効な演算 (COMIS)。
-        signaling: bool,
+        quiet: QuietNan,
         /// 一つ目。
         a: RegBits,
         /// 二つ目。
@@ -263,4 +263,4 @@ pub use self::int::{Bits, Convert, Lane, Int, Mix, Shift, Binary, Count, Shuffle
 mod sse3;
 pub use self::sse3::Sse3;
 mod extended;
-pub use self::extended::{Blend, Choice, Combine, Element, Extended, Pair, Widening};
+pub use self::extended::{AesRound, Blend, Choice, Combine, Element, Extended, Pair, Widening};

@@ -137,6 +137,7 @@ pub(super) fn perform(ctx: &mut Ctx<'_, '_, Comctl32>, request: Request) -> Resu
             Told::Surveyed(Survey { image: size, mask: masked, holds: needs::holds_color(ctx, api, image, color)?, highlight: needs::system_color(HIGHLIGHT) })
         }
         Request::Insert(list) => Told::Handle(ctx.dll_mut().insert_list(list).ok_or(End::Limit(kome::Resource::Objects))?),
+        Request::Pixels { api, bitmap, area } => Told::Pixels(needs::strip_pixels(ctx, api, bitmap, area)?),
         Request::Icon { api, icon } => Told::Icon(needs::icon_planes(ctx, api, Hcursor(icon))?.map(glyph)),
     })
 }

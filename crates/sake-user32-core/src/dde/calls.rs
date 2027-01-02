@@ -5,6 +5,7 @@
 
 mod strings;
 
+use sake_winapi::encoding::Encoding;
 use kome::ThreadId;
 use sake_core::end::Case;
 use sake_kernel32_core::codepage::CodePage;
@@ -128,7 +129,7 @@ pub fn initialize(view: View<'_>, (at, callback, _filter, reserved): (Va, Ptr, F
 ///
 /// [`create`] と同じ。
 pub fn create_a(view: View<'_>, args: (Number, Va, Flags)) -> Result<Answer, Halt> {
-    let strings = Strings { wide: false, page: view.page };
+    let strings = Strings { encoding: Encoding::Ansi, page: view.page };
     create(view, strings, args)
 }
 
@@ -138,7 +139,7 @@ pub fn create_a(view: View<'_>, args: (Number, Va, Flags)) -> Result<Answer, Hal
 ///
 /// [`create`] と同じ。
 pub fn create_w(view: View<'_>, args: (Number, Va, Flags)) -> Result<Answer, Halt> {
-    let strings = Strings { wide: true, page: view.page };
+    let strings = Strings { encoding: Encoding::Wide, page: view.page };
     create(view, strings, args)
 }
 
@@ -148,7 +149,7 @@ pub fn create_w(view: View<'_>, args: (Number, Va, Flags)) -> Result<Answer, Hal
 ///
 /// [`query`] と同じ。
 pub fn query_a(view: View<'_>, args: (Number, Handle, Va, Number, Flags)) -> Result<Answer, Halt> {
-    let strings = Strings { wide: false, page: view.page };
+    let strings = Strings { encoding: Encoding::Ansi, page: view.page };
     query(view, strings, args)
 }
 
@@ -158,7 +159,7 @@ pub fn query_a(view: View<'_>, args: (Number, Handle, Va, Number, Flags)) -> Res
 ///
 /// [`query`] と同じ。
 pub fn query_w(view: View<'_>, args: (Number, Handle, Va, Number, Flags)) -> Result<Answer, Halt> {
-    let strings = Strings { wide: true, page: view.page };
+    let strings = Strings { encoding: Encoding::Wide, page: view.page };
     query(view, strings, args)
 }
 

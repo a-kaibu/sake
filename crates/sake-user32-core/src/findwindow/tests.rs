@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
-use sake_winapi::args::Hwnd;
+use sake_winapi::args::{Hwnd, Ansi};
 use sake_winapi::guest::Va;
 use sake_winapi::step::Answer;
 
@@ -52,9 +52,9 @@ proptest! {
         let windows = world([1, 1]);
         let mut memory = memory_at(NAME, &[]);
         let view = View { windows: &windows, facts: &One, code_page: CodePage::Western, guest: guest_of(&mut memory) };
-        prop_assert!(find_window::<false>(view, (Va::new(0), Va::new(0))) == Ok(Answer::new(TOP.0)));
+        prop_assert!(find_window::<Ansi>(view, (Va::new(0), Va::new(0))) == Ok(Answer::new(TOP.0)));
         let view = View { windows: &windows, facts: &One, code_page: CodePage::Western, guest: guest_of(&mut memory) };
-        prop_assert!(find_window::<false>(view, (Va::new(atom), Va::new(0))) == Ok(Answer::new(0)));
+        prop_assert!(find_window::<Ansi>(view, (Va::new(atom), Va::new(0))) == Ok(Answer::new(0)));
     }
 
     /// 子は `after` の次から、名前の大文字と小文字を区別せずに探す。
@@ -66,6 +66,6 @@ proptest! {
         let view = View { windows: &windows, facts: &One, code_page: CodePage::Western, guest: guest_of(&mut memory) };
         let after = if from_first { FIRST } else { Hwnd(0) };
         let found = if from_first { SECOND } else { FIRST };
-        prop_assert!(find_window_ex::<false>(view, (TOP, after, Va::new(NAME), Va::new(0))) == Ok(Answer::new(found.0)));
+        prop_assert!(find_window_ex::<Ansi>(view, (TOP, after, Va::new(NAME), Va::new(0))) == Ok(Answer::new(found.0)));
     }
 }

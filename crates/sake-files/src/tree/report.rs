@@ -67,7 +67,10 @@ impl Tree {
             count(&mut holds, *id);
         }
         for attached in self.mounts.all() {
-            count(&mut holds, attached.point);
+            count(&mut holds, attached.point.node);
+        }
+        for root in self.mounts.roots() {
+            count(&mut holds, root);
         }
         for (at, node) in &self.nodes {
             let Body::Directory(directory) = &node.body else { continue };
@@ -82,7 +85,7 @@ impl Tree {
             if inner != directory.directories {
                 return Err(Failure::Broken("中のディレクトリの数"));
             }
-            if *at != Tree::ROOT && !self.mounts.is_root(*at) {
+            if *at != Tree::ROOT && !self.is_new_root(*at) {
                 count(&mut holds, directory.parent);
             }
             if node.names == 0 && !directory.is_empty() {

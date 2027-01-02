@@ -5,6 +5,8 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
+use crate::inst::sse::AesRound;
+
 /// GF(2^8) の 2 倍 (法は x^8+x^4+x^3+x+1)。
 const fn double(value: u8) -> u8 {
     (value << 1) ^ if value & 0x80 == 0 { 0 } else { 0x1B }
@@ -69,13 +71,13 @@ fn lookup(table: &[u8; 256], value: u8) -> u8 {
     table.get(usize::from(value)).copied().absent(Absent::PastEnd, 0)
 }
 
-/// 行 `r` を、暗号化なら左へ、復号なら右へ `r` 列回し、各バイトを `table` で置き換える。
-fn shifted_and_substituted(state: u128, table: &[u8; 256], decrypting: bool) -> u128 {
+/// 行 `r` を左へ `turn * r` 列回し (暗号化は 1、逆の復号は 3)、各バイトを `table` で置き換える。
+fn shifted_and_substituted(state: u128, table: &[u8; 256], turn: usize) -> u128 {
     let bytes = state.to_le_bytes();
     let mut out = [0; 16];
     for (at, slot) in (0usize..).zip(&mut out) {
         let (row, column) = (at % 4, at / 4);
-        let from = if decrypting { column.wrapping_add(4 - row) % 4 } else { column.wrapping_add(row) % 4 };
+        let from = column.wrapping_add(turn.wrapping_mul(row)) % 4;
         *slot = lookup(table, bytes.get(row.wrapping_add(from.wrapping_mul(4))).copied().absent(Absent::PastEnd, 0));
     }
     u128::from_le_bytes(out)
@@ -97,20 +99,20 @@ const MIX: [u8; 4] = [2, 3, 1, 1];
 /// InvMixColumns の行列の一行目。
 const UNMIX: [u8; 4] = [14, 11, 13, 9];
 
-/// AES の一段。`decrypting` は逆の段、`last` は列を混ぜない最後の段。最後に鍵を足す。
+/// AES の一段。最後に鍵を足す。
 ///
 /// # 契約
 /// - 後: AESENC・AESENCLAST・AESDEC・AESDECLAST の結果 @test(random_instructions_match_the_cpu) @test(the_last_rounds_undo_each_other)
 #[must_use]
-pub(super) fn round(state: u128, key: u128, decrypting: bool, last: bool) -> u128 {
-    let table = if decrypting { &INVERSE_SUBSTITUTION } else { &SUBSTITUTION };
-    let shifted = shifted_and_substituted(state, table, decrypting);
-    let mixed = match (last, decrypting) {
-        (true, _) => shifted,
-        (false, false) => mixed(shifted, MIX),
-        (false, true) => mixed(shifted, UNMIX),
-    };
-    mixed ^ key
+pub(super) fn round(state: u128, key: u128, kind: AesRound) -> u128 {
+    let encrypted = || shifted_and_substituted(state, &SUBSTITUTION, 1);
+    let decrypted = || shifted_and_substituted(state, &INVERSE_SUBSTITUTION, 3);
+    key ^ match kind {
+        AesRound::Encrypt => mixed(encrypted(), MIX),
+        AesRound::EncryptLast => encrypted(),
+        AesRound::Decrypt => mixed(decrypted(), UNMIX),
+        AesRound::DecryptLast => decrypted(),
+    }
 }
 
 /// AESIMC: InvMixColumns。
@@ -163,7 +165,7 @@ pub(super) fn carryless_product(first: u128, second: u128, select: u8) -> u128 {
 mod tests {
     use proptest::prelude::*;
 
-    use super::{INVERSE_SUBSTITUTION, MIX, SUBSTITUTION, carryless_product, inverse_mix, key_assist, lookup, mixed, product, round};
+    use super::{AesRound, INVERSE_SUBSTITUTION, MIX, SUBSTITUTION, carryless_product, inverse_mix, key_assist, lookup, mixed, product, round};
 
     /// 表の全ての値は定義 (逆元のアフィン変換) の通りで、逆の表は表を戻す。
     #[test]
@@ -187,7 +189,7 @@ mod tests {
         let bytes = |hex: u128| u128::from_le_bytes(hex.to_be_bytes());
         let state = bytes(0x193D_E3BE_A0F4_E22B_9AC6_8D2A_E9F8_4808);
         let key = bytes(0xA0FA_FE17_8854_2CB1_23A3_3939_2A6C_7605);
-        assert_eq!(round(state, key, false, false), bytes(0xA49C_7FF2_689F_352B_6B5B_EA43_026A_5049));
+        assert_eq!(round(state, key, AesRound::Encrypt), bytes(0xA49C_7FF2_689F_352B_6B5B_EA43_026A_5049));
     }
 
     proptest! {
@@ -198,7 +200,7 @@ mod tests {
 
         #[test]
         fn the_last_rounds_undo_each_other(state in any::<u128>()) {
-            prop_assert_eq!(round(round(state, 0, false, true), 0, true, true), state);
+            prop_assert_eq!(round(round(state, 0, AesRound::EncryptLast), 0, AesRound::DecryptLast), state);
         }
 
         #[test]

@@ -7,6 +7,7 @@
 //! - 呼び返しは `PSPCB_ADDREF` と `PSPCB_RELEASE` で、写しを渡す。ADDREF は dwSize が 40 より大きいときだけ。答えは使わない。
 //! - W の写しの旗は下の 14 ビットだけになり、壊すときは写しの欄に従う。A の写しは渡したままの旗を見せ、壊すときは作ったときの欄に従う。
 
+use sake_winapi::encoding::Encoding;
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 use sake_winapi::alloc::{Allocate, Release};
@@ -39,6 +40,20 @@ pub struct SheetPage {
     pub texts: Vec<u32>,
     /// A で作ったページの、作ったときの欄 (W は壊すときに写しから読む)。
     pub kept: Option<Duties>,
+}
+
+impl SheetPage {
+    /// 作った関数の文字種。
+    ///
+    /// # 契約
+    /// - 後: 作ったときの欄を取ってあれば A 版、他は W 版 @test(sake::guests sheetres::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn encoding(&self) -> Encoding {
+        match self.kept {
+            Some(_) => Encoding::Ansi,
+            None => Encoding::Wide,
+        }
+    }
 }
 
 /// ページの関数の借りるもの。

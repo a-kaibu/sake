@@ -11,7 +11,7 @@ use sake::win::ctx::Ctx;
 use sake_gdi32::Hgdi;
 use crate::User;
 use sake_user32_core::caret::{Own, destroy_caret, set_caret_pos};
-use sake_user32_core::caret::calls::{self, BitmapSize, Blinking, ControlPosition, CreateCaret, GetCaretPos, SetCaretShown};
+use sake_user32_core::caret::calls::{self, BitmapSize, Blinking, ControlPosition, CreateCaret, GetCaretPos, HideCaret, ShowCaret};
 use sake_user32_core::stray::Strays;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest as Caller, Keep};
@@ -24,8 +24,8 @@ pub static APIS: [Api; 6] = [
     row!(User32, "CreateCaret", step(calling) CreateCaret),
     row!(User32, "SetCaretPos", pure(guest_caret) set_caret_pos),
     row!(User32, "GetCaretPos", narrow step(calling) GetCaretPos, crate::frame::FirstUse::UNMEASURED),
-    row!(User32, "HideCaret", step(calling) SetCaretShown<false>),
-    row!(User32, "ShowCaret", step(calling) SetCaretShown<true>),
+    row!(User32, "HideCaret", step(calling) HideCaret),
+    row!(User32, "ShowCaret", step(calling) ShowCaret),
     row!(User32, "DestroyCaret", pure(guest_caret) destroy_caret),
 ];
 

@@ -101,7 +101,7 @@ impl<W: World> Run<'_, W> {
                 self.each(repeated, addr, |run, si_di| {
                     let di = run.old.cpu.part(addr.reg(Reg::Edi));
                     // 口は読むだけで状態が変わるので、書けることを先に確かめる。
-                    run.linear(SegReg::Es, di, width.bytes(), Touch::Write)?;
+                    run.linear(SegReg::Es, di, width.bytes(), Access::Write)?;
                     let value = run.input(Port::Dx, width);
                     run.store(SegReg::Es, di, width, value)?;
                     si_di.advance(run, Reg::Edi, width);

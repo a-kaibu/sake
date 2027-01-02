@@ -72,6 +72,19 @@ pub enum Choice {
     Doubles,
 }
 
+/// AES の一段の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AesRound {
+    /// AESENC: 暗号化の段。
+    Encrypt,
+    /// AESENCLAST: 列を混ぜない、暗号化の最後の段。
+    EncryptLast,
+    /// AESDEC: 復号の段。
+    Decrypt,
+    /// AESDECLAST: 列を混ぜない、復号の最後の段。
+    DecryptLast,
+}
+
 /// SSSE3 と SSE4.1 の整数の演算。一つ目のオペランドのレジスタへ結果を書く。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Extended {
@@ -109,12 +122,7 @@ pub enum Extended {
     /// 下の 4 ビットが立つ欄を 0 にする。
     InsertSingle(u8),
     /// AESENC・AESENCLAST・AESDEC・AESDECLAST: 一つ目を状態、二つ目を段の鍵とする AES の一段。
-    AesRound {
-        /// 復号の段。
-        decrypting: bool,
-        /// 列を混ぜない最後の段。
-        last: bool,
-    },
+    AesRound(AesRound),
     /// AESIMC: 二つ目に InvMixColumns を掛ける。
     AesInverseMix,
     /// AESKEYGENASSIST: 二つ目と即値の段の定数から、鍵の拡張の語を作る。
@@ -151,7 +159,7 @@ impl Extended {
             | Extended::MinPosition
             | Extended::Blend(..)
             | Extended::SumsOfDifferences(_)
-            | Extended::AesRound { .. }
+            | Extended::AesRound(_)
             | Extended::AesInverseMix
             | Extended::AesKeyAssist(_)
             | Extended::CarrylessMultiply(_) => 16,

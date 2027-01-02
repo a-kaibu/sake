@@ -2,7 +2,7 @@
 
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
-use sake_files::{Attachment, Counts, MountList, MountedUnder, Mounted, Path};
+use sake_files::{AttachedVolume, Attachment, BuiltPart, Counts, MountList, MountedUnder, Mounted, Path};
 use sake_guestmem::region::Region;
 use sake_linux_core::volume::{self, Mount, Record, Volume};
 
@@ -47,12 +47,27 @@ pub(crate) fn listed(list: MountList, root: Counts, attached: &[Attachment]) -> 
 
 /// ファイルの層の繋ぎを、並びの一行にする。
 fn added(attachment: &Attachment) -> volume::Added<'_> {
-    let Attachment { under, point, instance, source, flags, mode, owner } = attachment;
+    let Attachment { id, under, point, volume: attached, root, flags } = attachment;
     let parent = match *under {
-        MountedUnder::Attached(number) => volume::Parent::Added(number),
+        MountedUnder::Attached(id) => volume::Parent::Added(id),
         MountedUnder::Built(mounted) => volume::Parent::Built(mount(mounted)),
     };
-    volume::Added { parent, mount: Mount::Temporary(*instance), point, source, nosuid: flags.nosuid, nodev: flags.nodev, mode: *mode, user: owner.user, group: owner.group }
+    let contents = match attached {
+        AttachedVolume::Temporary { instance, source, mode, owner } => volume::Contents::Temporary { instance: *instance, source, mode: *mode, user: owner.user, group: owner.group },
+        AttachedVolume::Built(part) => volume::Contents::Built(builtin(*part)),
+    };
+    volume::Added { id: *id, parent, contents, root, point, nosuid: flags.nosuid, nodev: flags.nodev }
+}
+
+/// 起動のときからある所を繋いだものの行。
+const fn builtin(part: BuiltPart) -> volume::Builtin {
+    match part {
+        BuiltPart::Root => volume::Builtin::Root,
+        BuiltPart::System => volume::Builtin::System,
+        BuiltPart::Processes => volume::Builtin::Processes,
+        BuiltPart::Devices => volume::Builtin::Devices,
+        BuiltPart::Shared => volume::Builtin::Shared,
+    }
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {

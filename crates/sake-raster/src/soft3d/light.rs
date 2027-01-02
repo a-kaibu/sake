@@ -14,6 +14,7 @@ use self::vector::{dot, plus, minus, times, length, turned, through, divided, un
 use sake_num::{Absent, Clamped, OrAbsent as _};
 
 use super::float::truncate;
+use crate::fixed3d::Source;
 
 /// 三次元のベクトル。
 type Vector = [f32; 3];
@@ -109,17 +110,6 @@ impl Material {
         let [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, power] = words.map(f32::from_bits);
         Self { diffuse: [a, b, c, d], ambient: [e, f, g, h], specular: [i, j, k, l], emissive: [m, n, o, p], power }
     }
-}
-
-/// 材料の色の源。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Source {
-    /// 材料の色。
-    Material,
-    /// 頂点の拡散の色。
-    Diffuse,
-    /// 頂点の鏡面の色。
-    Specular,
 }
 
 /// 拡散・環境・鏡面・放つ色の源。

@@ -85,7 +85,7 @@ proptest! {
         held.close(id, Kind::Saved);
         prop_assert_eq!(held.settings(), before.clone());
 
-        held.open(id);
+        held.open(id, Arithmetic::Nearest);
         let fresh = Graphics::on(target);
         prop_assert_eq!((held.mode, held.quality, held.interpolation, held.origin), (fresh.mode, fresh.quality, fresh.interpolation, origin));
         prop_assert_eq!(held.world, Matrix::IDENTITY);
@@ -120,7 +120,7 @@ proptest! {
         let mut graphics = Graphics::on(Target::Image(1));
         graphics.world = Matrix::of([1, 0, 0, 1, x, y].map(Real::from_int));
         let at = Point { x: Real::from_int(y), y: Real::from_int(x) };
-        let moved = |from, to| graphics.space_transform(from, to).map(|matrix| matrix.point(at));
+        let moved = |from, to| graphics.space_transform(from, to, Arithmetic::Nearest).map(|matrix| matrix.point(at));
         let shifted = Point { x: at.x + Real::from_int(x), y: at.y + Real::from_int(y) };
         prop_assert_eq!(moved(Space::World, Space::Device).map(|point| (point.x.bits(), point.y.bits())), Some((shifted.x.bits(), shifted.y.bits())));
         prop_assert_eq!(moved(Space::Page, Space::Device).map(|point| (point.x.bits(), point.y.bits())), Some((at.x.bits(), at.y.bits())));

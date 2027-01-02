@@ -26,6 +26,7 @@ pub mod send;
 pub mod table;
 pub mod mmio;
 pub mod movie;
+pub mod record;
 pub mod riff;
 pub mod timecaps;
 pub mod timer;

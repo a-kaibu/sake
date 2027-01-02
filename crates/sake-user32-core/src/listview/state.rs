@@ -1,5 +1,6 @@
 //! 一覧の状態。
 
+use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
@@ -62,12 +63,12 @@ pub struct ListView {
     pub line: u32,
     /// ボタンが離れるのを待っている押し方。
     pub pressing: Option<Pressing>,
-    /// 親に W の知らせを送るか (WM_NOTIFYFORMAT の答えが NFR_UNICODE)。
-    pub unicode: bool,
+    /// 親に送る知らせの文字種 (W は WM_NOTIFYFORMAT の答えが NFR_UNICODE)。
+    pub encoding: Encoding,
     /// ラベルを編集できるか (LVS_EDITLABELS)。
     pub edit_labels: bool,
-    /// CreateWindowExW で作ったか。
-    pub wide_window: bool,
+    /// 作った関数 (CreateWindowEx) の文字種。
+    pub made: Encoding,
     /// 打った字で項目を探す入力。
     pub search: Search,
     /// 像のリスト。

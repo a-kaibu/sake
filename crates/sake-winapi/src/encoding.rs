@@ -2,14 +2,31 @@
 
 use sake_save::Save;
 
+use crate::args::{Ansi, Wide};
+
 /// ウィンドウの手続きと関数の文字種 (A 版か W 版か)。クラスの文字種は登録した関数の文字種で、呼び出す側の関数の文字種とは
 /// 限らない。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub enum Encoding {
-    /// 既定の ANSI コードページのバイト (A 版)。
+    /// 既定の ANSI コードページのバイト (A 版)。ウィンドウも知らせも、W と言われるまではこれ。
+    #[default]
     Ansi,
     /// UTF-16 の単位 (W 版)。
     Wide,
+}
+
+/// A 版と W 版で文字種だけが違う処理の、版の印。型引数にして、呼ぶ側に [`Ansi`] か [`Wide`] と書かせる。
+pub trait Letters: 'static {
+    /// この版の文字種。
+    const ENCODING: Encoding;
+}
+
+impl Letters for Ansi {
+    const ENCODING: Encoding = Encoding::Ansi;
+}
+
+impl Letters for Wide {
+    const ENCODING: Encoding = Encoding::Wide;
 }
 
 impl Encoding {

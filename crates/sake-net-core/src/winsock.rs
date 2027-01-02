@@ -14,7 +14,7 @@ use sake_ordered::{BTreeMap, BTreeSet};
 use sake_save::Save;
 
 use crate::inet::streams::Streams;
-use crate::inet::{Claim, Endpoint, Ports, Right, Stack, Taken, Transport};
+use crate::inet::{Claim, Group, Endpoint, Ports, Right, Stack, Taken, Transport};
 
 pub mod datagram;
 pub mod network;
@@ -166,7 +166,7 @@ impl<O: Copy + Ord> Machine<O> {
             Some(&number) => number,
             None => self.fresh(),
         };
-        let claim = Claim { transport, wanted, reuse: false };
+        let claim = Claim { transport, wanted, reuse: false, group: Group::Alone };
         self.ports.bind(number, claim, Right::Privileged).map_err(refused)?;
         self.numbers.insert(owner, number);
         Ok(())

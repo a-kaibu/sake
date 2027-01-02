@@ -1,7 +1,7 @@
 //! IEEE の単精度・倍精度の算術 (`sake_cpu::ieee`)。全ての丸め方と例外のフラグは checks/x86-oracle が実 CPU と
 //! 比べる。ここは最も近い値への丸めの値をホストの浮動小数点と、例外のフラグを手で確かめた値と比べる。
 
-use sake_isa::{Operands, Fraction};
+use sake_isa::{Fraction, Operands, QuietNan};
 use proptest::prelude::*;
 use sake_cpu::f80::{Exceptions, Rounding};
 use sake_cpu::ieee::{self, IntWidth, Mode, Size};
@@ -67,7 +67,7 @@ proptest! {
         }
         let made = ieee::convert(Size::Single, Size::Double, c, N).bits;
         prop_assert!(same64(made, f64::from(z)));
-        prop_assert_eq!(ieee::compare(Size::Double, Operands { a, b }, false, N).0, x.partial_cmp(&y));
+        prop_assert_eq!(ieee::compare(Size::Double, Operands { a, b }, QuietNan::Passes, N).0, x.partial_cmp(&y));
     }
 }
 

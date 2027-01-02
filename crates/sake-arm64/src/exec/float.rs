@@ -1,6 +1,6 @@
 //! 浮動小数点の命令の実行。失敗しない (起きた例外は FPSR に積もるだけである)。
 
-use sake_isa::Operands;
+use sake_isa::{Operands, QuietNan};
 use core::cmp::Ordering;
 
 use sake_num::{Absent, OrAbsent as _};
@@ -61,14 +61,14 @@ pub(super) fn execute(cpu: &mut Cpu, inst: Float) {
             let value = build(shape, |index| fp::convert(from, to, get(n, Lane::of(from), index), rounding, &mut env));
             set_narrow(cpu, rd, high && !widens, value);
         }
-        Float::Compare { precision, signal, rn, rm } => {
+        Float::Compare { precision, quiet, rn, rm } => {
             let of = |reg| get(cpu.vector(reg), Lane::of(precision), 0);
-            let order = fp::compare(precision, Operands { a: of(rn), b: rm.map(of).absent(Absent::Omitted, 0) }, signal, &mut env);
+            let order = fp::compare(precision, Operands { a: of(rn), b: rm.map(of).absent(Absent::Omitted, 0) }, quiet, &mut env);
             cpu.nzcv = flags(order);
         }
-        Float::ConditionalCompare { precision, signal, cond, rn, rm, otherwise } => {
+        Float::ConditionalCompare { precision, quiet, cond, rn, rm, otherwise } => {
             let of = |reg| get(cpu.vector(reg), Lane::of(precision), 0);
-            cpu.nzcv = if holds(cond, cpu.nzcv) { flags(fp::compare(precision, Operands { a: of(rn), b: of(rm) }, signal, &mut env)) } else { otherwise };
+            cpu.nzcv = if holds(cond, cpu.nzcv) { flags(fp::compare(precision, Operands { a: of(rn), b: of(rm) }, quiet, &mut env)) } else { otherwise };
         }
         Float::Select { precision, cond, rd, rn, rm } => {
             let chosen = if holds(cond, cpu.nzcv) { rn } else { rm };
@@ -114,11 +114,11 @@ fn binary(op: FloatOp, precision: Precision, Sources { old: d, n, m }: Sources, 
         FloatOp::MulSub => fp::multiply_add(precision, d, Operands { a: n ^ sign, b: m }, env),
         FloatOp::ReciprocalStep => fp::step_reciprocal(precision, Operands { a: n, b: m }, env),
         FloatOp::RootStep => fp::step_root(precision, Operands { a: n, b: m }, env),
-        FloatOp::Equal => mask(fp::compare(precision, Operands { a: n, b: m }, false, env).is_some_and(Ordering::is_eq)),
-        FloatOp::Greater => mask(fp::compare(precision, Operands { a: n, b: m }, true, env).is_some_and(Ordering::is_gt)),
-        FloatOp::GreaterEqual => mask(fp::compare(precision, Operands { a: n, b: m }, true, env).is_some_and(Ordering::is_ge)),
-        FloatOp::AbsGreater => mask(fp::compare(precision, Operands { a: positive_n, b: positive_m }, true, env).is_some_and(Ordering::is_gt)),
-        FloatOp::AbsGreaterEqual => mask(fp::compare(precision, Operands { a: positive_n, b: positive_m }, true, env).is_some_and(Ordering::is_ge)),
+        FloatOp::Equal => mask(fp::compare(precision, Operands { a: n, b: m }, QuietNan::Passes, env).is_some_and(Ordering::is_eq)),
+        FloatOp::Greater => mask(fp::compare(precision, Operands { a: n, b: m }, QuietNan::Raises, env).is_some_and(Ordering::is_gt)),
+        FloatOp::GreaterEqual => mask(fp::compare(precision, Operands { a: n, b: m }, QuietNan::Raises, env).is_some_and(Ordering::is_ge)),
+        FloatOp::AbsGreater => mask(fp::compare(precision, Operands { a: positive_n, b: positive_m }, QuietNan::Raises, env).is_some_and(Ordering::is_gt)),
+        FloatOp::AbsGreaterEqual => mask(fp::compare(precision, Operands { a: positive_n, b: positive_m }, QuietNan::Raises, env).is_some_and(Ordering::is_ge)),
     }
 }
 
@@ -138,7 +138,7 @@ fn unary(op: FloatUnary, precision: Precision, n: u64, env: &mut Env) -> u64 {
         FloatUnary::ReciprocalRoot => fp::estimate_root(precision, n, env),
         FloatUnary::ReciprocalExponent => fp::exponent_reciprocal(precision, n, env),
         FloatUnary::Compare(test) => {
-            let order = fp::compare(precision, Operands { a: n, b: 0 }, test != ZeroTest::Equal, env);
+            let order = fp::compare(precision, Operands { a: n, b: 0 }, QuietNan::raises_if(test != ZeroTest::Equal), env);
             mask(order.is_some_and(|order| match test {
                 ZeroTest::Greater => order.is_gt(),
                 ZeroTest::GreaterEqual => order.is_ge(),

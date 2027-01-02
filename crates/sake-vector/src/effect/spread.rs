@@ -1,5 +1,6 @@
 //! 入力を限りなく広げるエフェクト (Tile、Border) の画素。式は Windows 実機の画素 (guest/d2dtile.golden) の全てに合う。
 
+use crate::picture::Extend;
 use sake_geom::Point;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
@@ -9,24 +10,13 @@ use crate::image::{Area, Image};
 #[cfg(test)]
 mod tests;
 
-/// 画の外の引き方 (D2D1_BORDER_EDGE_MODE)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Edge {
-    /// 端の画素。
-    Clamp,
-    /// 繰り返す。
-    Wrap,
-    /// 折り返して繰り返す。
-    Mirror,
-}
-
 /// 入力の広げ方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Spread {
     /// 入力の座標の左、上、右、下の長方形を繰り返し並べる。入力の外は透けた黒。
     Tile([i32; 4]),
     /// 横と縦の引き方で、入力の外を埋める。
-    Border([Edge; 2]),
+    Border([Extend; 2]),
 }
 
 /// 広げた画を描く所。
@@ -39,11 +29,11 @@ pub struct Window {
 }
 
 /// 長さ `len` の列の、`at` 番 (列の外も) が引く番号。
-fn edged(edge: Edge, at: i32, len: i32) -> Option<i32> {
+fn edged(edge: Extend, at: i32, len: i32) -> Option<i32> {
     match edge {
-        Edge::Clamp => Some(at.clamp(0, len.checked_sub(1)?.max(0))),
-        Edge::Wrap => at.checked_rem_euclid(len),
-        Edge::Mirror => {
+        Extend::Clamp => Some(at.clamp(0, len.checked_sub(1)?.max(0))),
+        Extend::Wrap => at.checked_rem_euclid(len),
+        Extend::Mirror => {
             let round = len.checked_mul(2)?;
             let held = at.checked_rem_euclid(round)?;
             if held < len { Some(held) } else { round.checked_sub(held)?.checked_sub(1) }

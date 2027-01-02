@@ -1,5 +1,6 @@
 //! 資源 (user32 の `LoadImageA`・`LoadStringA/W`)。LoadImage の処理は [`sake_user32_core::imageload`]。
 
+use sake_winapi::args::{Ansi, Wide};
 use sake_user32_core::bits::string_block;
 use sake_user32_core::loadstring::{self, LoadString, Text};
 use sake_save::Save;
@@ -21,10 +22,10 @@ use sake::pe::Key;
 
 /// 資源の関数。
 pub static APIS: [Api; 4] = [
-    row!(User32, "LoadImageA", step(imaging) LoadImage<false>, crate::frame::FirstUse::UNMEASURED, loads Unmeasured),
-    row!(User32, "LoadImageW", step(imaging) LoadImage<true>, crate::frame::FirstUse::UNMEASURED, loads Unmeasured),
-    row!(User32, "LoadStringA", step(strings) LoadString<false>, crate::frame::FirstUse::BOTH),
-    row!(User32, "LoadStringW", step(strings) LoadString<true>, crate::frame::FirstUse::WideString),
+    row!(User32, "LoadImageA", step(imaging) LoadImage<Ansi>, crate::frame::FirstUse::UNMEASURED, loads Unmeasured),
+    row!(User32, "LoadImageW", step(imaging) LoadImage<Wide>, crate::frame::FirstUse::UNMEASURED, loads Unmeasured),
+    row!(User32, "LoadStringA", step(strings) LoadString<Ansi>, crate::frame::FirstUse::BOTH),
+    row!(User32, "LoadStringW", step(strings) LoadString<Wide>, crate::frame::FirstUse::WideString),
 ];
 
 /// 文字列の表の資源の種類 (RT_STRING)。
@@ -50,7 +51,7 @@ fn strings<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> loadstring::View<'a> {
 
 impl Carry<User> for Text {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Option<Vec<u16>>, N>, End> {
-        let api = if self.wide { Encoding::Wide } else { Encoding::Ansi };
+        let api = self.encoding;
         let text = string_resource(api, ctx, self.instance, self.id)?;
         Ok(Carried::Now(text, keep))
     }

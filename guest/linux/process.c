@@ -1694,6 +1694,7 @@ static sword polled(sword fd) {
 #include "uring_names.h"
 #include "uring_ready.h"
 #include "uring_provided.h"
+#include "uring_quiet.h"
 #include "tmpfile.h"
 #include "sharedfile.h"
 
@@ -5557,6 +5558,7 @@ static void path_opens(void) {
 #include "timens.h"
 #include "cgroupns.h"
 #include "pidns.h"
+#include "reuseport.h"
 #include "mounts.h"
 
 int start(word *stack) {
@@ -5674,6 +5676,7 @@ int start(word *stack) {
     else if (same(scene, "internet_talk")) internet_talk();
     else if (same(scene, "internet_waiting")) internet_waiting();
     else if (same(scene, "internet_reuse")) internet_reuse();
+    else if (same(scene, "internet_balance")) internet_balance();
     else if (same(scene, "internet_udp")) internet_udp();
     else if (same(scene, "internet_table")) internet_table();
     else if (same(scene, "internet_names")) internet_names();
@@ -5703,6 +5706,7 @@ int start(word *stack) {
     else if (same(scene, "ring_epoll_control")) ring_epoll_control();
     else if (same(scene, "ring_name_changes")) ring_name_changes();
     else if (same(scene, "ring_descriptor_waits")) ring_descriptor_waits();
+    else if (same(scene, "ring_quiet_repeats")) ring_quiet_repeats();
     else if (same(scene, "ring_multi")) ring_multishots();
     else if (same(scene, "ring_watch")) ring_watches();
     else if (same(scene, "ring_provided")) ring_provided();
