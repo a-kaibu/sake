@@ -201,7 +201,7 @@ fn record(state: &mut Sheets<'_>, block: u32, index: u32, address: u32, copied: 
 /// - 拒む: 読めないひな形
 /// - 後: 枠のひな形のブロックを取る @test(sake::guests sheetpages::the_default_host_matches_windows)
 fn sized(state: &mut Sheets<'_>, Place { given, owned, block, resources, helped }: Place) -> Procedure {
-    let Given { instance, caption, callback, list, pages, start, apply, wide, parent, options, icon } = given;
+    let Given { instance, caption, callback, list, pages, start: _, apply, wide, parent, options, icon } = given;
     let help = helped || options & PSH_HASHELP != 0;
     let start = super::starting::index(state, given, block)?;
     // シートの大きさは全てのページの大きい方の幅と高さで決まる (guest/sheetpages.golden の wider second)。

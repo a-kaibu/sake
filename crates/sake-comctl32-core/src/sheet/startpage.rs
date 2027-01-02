@@ -29,7 +29,10 @@ pub enum Match {
 #[must_use]
 pub fn compare(name: &Text, title: &Text) -> Match {
     let ascii = |text: &Text| text.units.iter().all(|&unit| unit < 0x80);
-    let folded = |unit: u16| u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_lowercase()));
+    let folded = |unit: u16| match u8::try_from(unit) {
+        Ok(byte) => u16::from(byte.to_ascii_lowercase()),
+        Err(core::num::TryFromIntError { .. }) => unit,
+    };
     if ascii(name) && ascii(title) {
         return if name.units.iter().map(|&unit| folded(unit)).eq(title.units.iter().map(|&unit| folded(unit))) { Match::Same } else { Match::Different };
     }
