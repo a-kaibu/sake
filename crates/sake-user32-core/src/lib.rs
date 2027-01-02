@@ -119,6 +119,7 @@ pub mod inputask;
 pub mod scrollread;
 pub mod inputcase;
 pub mod invalidate;
+pub mod gesture;
 pub mod touch;
 pub mod progress;
 pub mod queue;

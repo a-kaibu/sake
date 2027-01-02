@@ -1,5 +1,6 @@
 //! ウィンドウの木と、見えている所。
 
+use crate::server::xinput::Selections;
 use super::screen::Background;
 use sake_num::{Absent, OrAbsent as _};
 use sake_geom::{Point, Rect, Size};
@@ -55,6 +56,8 @@ pub(super) struct Window {
     pub(super) colormap: u32,
     /// 接続ごとの、選んだ出来事。
     pub(super) selected: Map<Client, EventMask>,
+    /// XInput2 の選び。
+    pub(super) xinput: Selections,
     pub(super) do_not_propagate: EventMask,
     pub(super) properties: Properties,
     /// 描いて残っている文字。
@@ -122,6 +125,7 @@ impl Windows {
                 kept: Kept::default(),
                 colormap: super::COLORMAP,
                 selected: Map::new(),
+                xinput: Selections::default(),
                 do_not_propagate: EventMask::default(),
                 properties: Properties::default(),
                 written: Vec::new(),
@@ -183,6 +187,7 @@ impl Windows {
     pub(super) fn forget(&mut self, client: Client) {
         for window in self.0.values_mut() {
             window.selected.remove(&client);
+            window.xinput.forget(client);
         }
     }
 

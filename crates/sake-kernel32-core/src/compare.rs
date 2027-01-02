@@ -17,6 +17,7 @@ use crate::thread::frames::Clear;
 
 mod locale;
 pub mod mapping;
+pub mod named;
 mod order;
 pub mod ordinal;
 #[cfg(test)]
@@ -148,6 +149,11 @@ pub fn compare_string_a(state: &mut dyn Collation, (locale, flags, first, first_
 /// - 後: [`linguistic_order`] の順の `CSTR_*`。NULL の列は 0 と `ERROR_INVALID_PARAMETER`、受け取らない旗は 0 と `ERROR_INVALID_FLAGS` @test(sake::guests x64text::the_default_host_matches_windows) @test(compare_string_w_follows_the_order)
 pub fn compare_string_w(state: &mut dyn Collation, (locale, flags, first, first_len, second, second_len): Compared) -> Result<Answer, Halt> {
     let collator = collator(locale)?;
+    compare_wide(state, collator, (flags, first, first_len, second, second_len))
+}
+
+/// 地域の並べ方 `collator` で二つの UTF-16 の列を比べる。
+fn compare_wide(state: &mut dyn Collation, collator: Collator, (flags, first, first_len, second, second_len): (Flags, Va, DataLength, Va, DataLength)) -> Result<Answer, Halt> {
     let system = state.code_page();
     let missing = first.get() == 0 || second.get() == 0;
     if Rules::linguistic(flags.0, page(system)).is_none() {

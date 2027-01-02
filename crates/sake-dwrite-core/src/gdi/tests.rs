@@ -1,4 +1,4 @@
-use super::{BrokenTable, Cell, Design, Grid, Hinting, Letter, Natural, advance, line, listed_line};
+use super::{BrokenTable, Cell, Design, Faced, Grid, Hinting, Letter, Natural, Sent, advance, letter_pixels, line, listed_line};
 use proptest::prelude::*;
 use sake_font::sysface::FontFile;
 
@@ -168,4 +168,20 @@ fn verdana_takes_the_widths_of_its_instructions() {
     assert_eq!([width(43, 13, false), width(76, 20, false)], [Some(9), Some(6)]);
     // 「H」13 ppem、「i」20 ppem、「c」16 ppem の自然な測り方。
     assert_eq!([width(43, 13, true), width(76, 20, true), width(70, 16, true)], [Some(9), Some(5), Some(9)]);
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(64))]
+
+    /// 命令を持つ面の字は、命令か自然な測り方の決める 1 つの画素の数。比例の書体は em の大きさ以下。
+    #[test]
+    fn a_letter_takes_the_advance_of_its_face(glyph in 3_u16..300, ppem in 9_u16..32, natural: bool) {
+        let file = sake_font::sysface::FontFile::parse(&sake_testkit::machine_font("verdana.ttf").unwrap()).unwrap();
+        let on = Faced { file: &file, face: &file.faces[0], index: 0 };
+        let units = file.extent(0, glyph).unwrap().width;
+        let grid = Grid::new(f32::from(ppem), 1.0, 1.0).unwrap();
+        let pixels = letter_pixels(on, grid, natural, Sent { glyph, units }).unwrap();
+        let exact = f64::from(units) * f64::from(ppem) / 2048.0;
+        prop_assert!((f64::from(pixels) - exact).abs() <= 2.0, "{pixels} {exact}");
+    }
 }

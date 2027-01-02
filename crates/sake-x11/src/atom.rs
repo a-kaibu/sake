@@ -28,7 +28,8 @@ pub(crate) struct Atoms(Vec<Vec<u8>>);
 
 impl Atoms {
     pub(crate) fn new() -> Atoms {
-        Atoms(PREDEFINED.iter().map(|name| name.as_bytes().to_vec()).collect())
+        // 次の番号は、Xvfb が始める時に作る名前 (入力の装置の軸とボタンの名前など) を、同じ順で続ける。
+        Atoms(PREDEFINED.iter().copied().chain(include_str!("atom/startup.txt").lines()).map(|name| name.as_bytes().to_vec()).collect())
     }
 
     /// `name` の番号。無ければ `None`。

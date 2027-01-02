@@ -215,6 +215,28 @@ static void bare(DWORD version) {
     close_version();
 }
 
+/* 描画の旗 (D3DDP_*) を一つずつ渡した答えと画素。知らない旗の組も含める。 */
+static void draw_flags(DWORD version) {
+    static const DWORD FLAGS[] = {0x01, 0x02, 0x03, 0x10, 0x11, 0x1d, 0x20, 0x100, 0x80000000u};
+    DWORD i;
+    open_version(version, SIDE);
+    put("draw flags ");
+    put(at->name);
+    put("\r\n");
+    DEVICE(set_render_state)(device, 22, 1);
+    ROOT(create_viewport)(root3d, &view, NULL);
+    DEVICE(add_viewport)(device, view);
+    box(1, 0, 0, SIDE, SIDE, -1.0f, 1.0f, 2.0f, 2.0f, 0.0f, 1.0f);
+    DEVICE(set_current_viewport)(device, view);
+    for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
+        word("flags", FLAGS[i]);
+        put("\r\n");
+        drawn("flagged", version, 4, 0, LIT, 3, FLAGS[i]);
+    }
+    release(view);
+    close_version();
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d6draw: start\r\n");
@@ -223,6 +245,8 @@ void entry(void) {
     version_of(1);
     bare(1);
     bare(0);
+    draw_flags(1);
+    draw_flags(0);
     end_all();
     put("d3d6draw: exit\r\n");
     ExitProcess(42);

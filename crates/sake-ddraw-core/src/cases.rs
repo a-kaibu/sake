@@ -24,7 +24,6 @@ sake_core::cases! {
         FanOfOneVertex = "頂点が一つの扇",
         LeftoverVertex = "渡した数より多い頂点を使う、変換つきの三角形の並び",
         LoadMixedTextureFormats = "形式の違うテクスチャの間の Load",
-        NonzeroFlag = "0 でないフラグ",
         NotDirect3d7 = "IDirect3D7 のオブジェクトでないポインタ",
         FlipChainWithMipmaps = "ミップマップの付いた Flip の連鎖 (Windows では作った面の Release が落ちる)",
         HardwareDevice = "HAL・T&L HAL の装置で Windows の答えを測っていない操作",

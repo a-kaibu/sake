@@ -150,6 +150,6 @@ impl Server {
         {
             *field = theirs.u16_bytes(connection.sequence);
         }
-        connection.outgoing.extend(event);
+        connection.core_message(event);
     }
 }

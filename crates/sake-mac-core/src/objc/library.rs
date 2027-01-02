@@ -129,6 +129,9 @@ pub fn library(base: u64) -> Library {
     code.host(Call::Release);
     // jmp r11
     code.put(&[0x41, 0xFF, 0xE3]);
+    // `-isEqual:` は同じ物か: xor eax, eax ; cmp rdi, rdx ; sete al ; ret
+    let method_same = code.begin();
+    code.put(&[0x31, 0xC0, 0x48, 0x39, 0xD7, 0x0F, 0x94, 0xC0, 0xC3]);
     // 片付け (call rax) をくり返し、mov rdi, rbx して返す
     let method_dealloc = code.each(Call::NextDestructor, |code| code.put(&[0xFF, 0xD0]), |code| {
         code.put(&[0x48, 0x89, 0xDF]);
@@ -167,6 +170,8 @@ pub fn library(base: u64) -> Library {
         (Named::Release.name(), method_release),
         (Named::Autorelease.name(), method_autorelease),
         (b"retainCount".as_slice(), method_count),
+        (Named::IsEqual.name(), method_same),
+        (Named::Hash.name(), method_init),
         (Named::Dealloc.name(), method_dealloc),
     ];
     let class_methods = vec![(Named::Alloc.name(), method_alloc), (Named::New.name(), method_new), (b"class".as_slice(), method_class)];

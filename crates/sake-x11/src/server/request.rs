@@ -169,6 +169,8 @@ impl Server {
             96 => self.recolor_cursor(fields),
             97 => self.query_best_size(client, head.data, fields),
             98 => self.query_extension(client, fields),
+            crate::server::extension::GENERIC_EVENT => self.generic_event(client, head.data, fields),
+            crate::server::xinput::XINPUT => self.xinput(client, head.data, fields),
             crate::server::extension::BIG_REQUESTS => self.big_requests(client, head.data, fields),
             99 => self.list_extensions(client, fields),
             116 => self.set_pointer_mapping(client, head.data, fields),

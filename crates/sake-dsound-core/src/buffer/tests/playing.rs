@@ -148,7 +148,7 @@ proptest! {
         let args = (ComObject(BUFFER), Offset(offset), DataLength(length), first, outs[1], second, outs[3], Flags(0));
         let (asked, answer) = run::<Lock>(&mut all, &mut guest, 0, args);
         prop_assert_eq!(answer.value, DS_OK);
-        prop_assert_eq!(asked, vec![Playback::Advance(vec![BUFFER])]);
+        prop_assert_eq!(asked, vec![Playback::Advance(smallvec::smallvec![BUFFER])]);
         let first = length.min(64_u32.saturating_sub(offset));
         prop_assert_eq!([word(&mut guest, OUT), word(&mut guest, OUT + 4)], [DATA.saturating_add(offset), first]);
         let second = length.saturating_sub(first);

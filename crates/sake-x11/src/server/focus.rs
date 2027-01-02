@@ -106,6 +106,11 @@ impl Turn {
 impl Server {
     /// 焦点が `from` から `to` へ移ったことを知らせる。
     pub(super) fn focus_change(&mut self, from: Focus, to: Focus, mode: Mode) {
+        self.core_focus_change(from, to, mode);
+        self.xi_focus_change(from, to, mode);
+    }
+
+    fn core_focus_change(&mut self, from: Focus, to: Focus, mode: Mode) {
         if from == to {
             // 掴みの始めと終わりは、焦点と掴むウィンドウが同じでも、出て入ったように知らせる。
             if let Focus::Window(window) = from
