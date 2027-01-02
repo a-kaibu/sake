@@ -1,5 +1,5 @@
 /*
- * ws2_32 の gethostname・GetHostNameW。名前は機械ごとに違うので、名前そのものは書かず、GetComputerName との
+ * ws2_32 の gethostname・GetHostNameW。名前は機械ごとに違うので、名前そのものは書かず、GetComputerNameExW (NetBIOS の名前) との
  * 大文字と小文字を区別しない一致と、入れ物の大きさの境の答えを書く。
  */
 #include "out.h"
@@ -16,7 +16,7 @@ IMPORT void WINAPI WSASetLastError(int error);
 IMPORT int WINAPI WSAGetLastError(void);
 IMPORT int WINAPI gethostname(char *name, int length);
 IMPORT int WINAPI GetHostNameW(W *name, int length);
-IMPORT int WINAPI GetComputerNameA(char *name, DWORD *size);
+IMPORT int WINAPI GetComputerNameExW(int format, W *name, DWORD *size);
 
 #define MARK 1234
 
@@ -34,8 +34,8 @@ void entry(void) {
     static WSADATA data;
     static char name[300];
     static W wide[300];
-    static char computer[300];
-    DWORD size = sizeof computer;
+    static W computer[300];
+    DWORD size = 300;
     int length = 0;
     int same = 1;
     int i;
@@ -50,7 +50,7 @@ void entry(void) {
     while (name[length] != 0) {
         length++;
     }
-    GetComputerNameA(computer, &size);
+    GetComputerNameExW(0, computer, &size);
     for (i = 0; i <= length; i++) {
         same &= wide[i] == (unsigned char)name[i];
     }
