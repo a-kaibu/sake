@@ -15,7 +15,6 @@ IMPORT BOOL WINAPI DeregisterEventSource(HANDLE log);
 
 #define MARK 1234u
 
-__declspec(dllimport) int __stdcall GetComputerNameA(char *name, DWORD *size);
 static char longer[70000];
 static const char *one[2];
 static const WCHAR *wide_one[2];
@@ -113,16 +112,10 @@ static void lengths(HANDLE log) {
     static const DWORD tried[] = {32766, 32767, 32768};
     DWORD i;
     DWORD j;
-    char computer[64];
-    DWORD computer_length = sizeof(computer);
     for (i = 0; i < 69999; i++) {
         longer[i] = 'x';
         wider[i] = 'x';
     }
-    GetComputerNameA(computer, &computer_length);
-    put("computer_length=");
-    put_hex(computer_length);
-    put("\r\n");
     for (i = 0; i < sizeof(named) / sizeof(named[0]); i++) {
         HANDLE other;
         for (j = 0; j < named[i]; j++) {

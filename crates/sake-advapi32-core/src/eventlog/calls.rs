@@ -8,11 +8,11 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::PointersIn;
 use sake_winapi::step::{Answer, Halt, refuse_fault};
 
-use super::{Report, Sources};
+use super::{Report, Sources, Texts};
 use crate::cases::EventLogCase;
 
-/// 読む文字列の上限 (終わりの 0 を含む文字数)。
-const TEXT_LIMIT: usize = 32767;
+/// 読む文字列の上限 (終わりの 0 を含む文字数)。この字数より長い文字列は大きさの合計の上限を超える。
+const TEXT_LIMIT: usize = 32769;
 
 /// 関数の借りる状態。
 pub struct Logging<'a> {
@@ -26,11 +26,11 @@ fn case(case: EventLogCase) -> Halt {
     Halt::Refused(case.into())
 }
 
-/// `at` の文字列の、終わりの 0 の前の長さ。[`TEXT_LIMIT`] の中に終わりが無ければ `None`。
-fn length(guest: &mut Guest<'_>, at: Va, encoding: Encoding) -> Result<Option<usize>, Halt> {
+/// `at` の文字列の、終わりの 0 の前の長さと、全て ASCII か。[`TEXT_LIMIT`] の中に終わりが無ければ長さは [`TEXT_LIMIT`]。
+fn length(guest: &mut Guest<'_>, at: Va, encoding: Encoding) -> Result<(usize, bool), Halt> {
     Ok(match encoding {
-        Encoding::Ansi => guest.c_string(at, TEXT_LIMIT)?.map(|bytes| bytes.len()),
-        Encoding::Wide => guest.wide_string(at, TEXT_LIMIT)?.map(|units| units.len()),
+        Encoding::Ansi => guest.c_string(at, TEXT_LIMIT)?.map_or((TEXT_LIMIT, true), |bytes| (bytes.len(), bytes.is_ascii())),
+        Encoding::Wide => (guest.wide_string(at, TEXT_LIMIT)?.map_or(TEXT_LIMIT, |units| units.len()), true),
     })
 }
 
@@ -41,10 +41,10 @@ fn length(guest: &mut Guest<'_>, at: Va, encoding: Encoding) -> Result<Option<us
 /// - 後: 名前が NULL か空なら 0 と ERROR_INVALID_PARAMETER。他は新しいハンドルで、最初の登録だけ最後のエラーを 0 にする @test(sake::guests eventsrc::the_default_host_matches_windows)
 fn register(state: Logging<'_>, (server, source): (Va, Va), encoding: Encoding) -> Result<Answer, Halt> {
     let mut guest = state.guest;
-    if server.get() != 0 && refuse_fault(length(&mut guest, server, encoding), EventLogCase::UnreadableText)? != Some(0) {
+    if server.get() != 0 && refuse_fault(length(&mut guest, server, encoding), EventLogCase::UnreadableText)?.0 != 0 {
         return Err(case(EventLogCase::RemoteServer));
     }
-    let named = source.get() != 0 && refuse_fault(length(&mut guest, source, encoding), EventLogCase::UnreadableText)? != Some(0);
+    let named = source.get() != 0 && refuse_fault(length(&mut guest, source, encoding), EventLogCase::UnreadableText)?.0 != 0;
     if !named {
         return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0));
     }
@@ -63,36 +63,42 @@ pub fn register_event_source<F: Form>(state: Logging<'_>, args: (Va, Va)) -> Res
 /// `ReportEvent` の引数: ハンドル、種類、分類、番号、SID、文字列の数、データの大きさ、文字列、データ。
 pub type Reported = (Handle, Number, Number, Number, Va, Number, Number, PointersIn, Va);
 
-/// 文字列の配列 `strings` の `count` 個が全て読める長さの文字列か。
-fn strings_fit(guest: &mut Guest<'_>, strings: PointersIn, count: u32, encoding: Encoding) -> Result<bool, Halt> {
+/// 文字列の配列 `strings` の `count` 個の大きさ。配列か要素が NULL なら `None`。
+fn measure(guest: &mut Guest<'_>, strings: PointersIn, count: u32, encoding: Encoding) -> Result<Option<Texts>, Halt> {
+    let mut texts = Texts::default();
     if count == 0 {
-        return Ok(true);
+        return Ok(Some(texts));
     }
     if strings.is_null() {
-        return Ok(false);
+        return Ok(None);
     }
     for index in 0..count {
         let at = strings.element(guest, index)?;
-        if at.get() == 0 || length(guest, at, encoding)?.is_none() {
-            return Ok(false);
+        if at.get() == 0 {
+            return Ok(None);
         }
+        let (length, ascii) = length(guest, at, encoding)?;
+        texts = texts.with(length, encoding, ascii);
     }
-    Ok(true)
+    Ok(Some(texts))
 }
 
 /// `ReportEvent`。
 ///
 /// # 契約
-/// - 拒む: 読めない文字列の配列と文字列
-/// - 後: 文字列の誤りは ERROR_INVALID_PARAMETER、他は [`Report::refusal`] で FALSE。成ると TRUE と ERROR_ENVVAR_NOT_FOUND
+/// - 拒む: 読めない文字列の配列と文字列、NULL でない SID、上限の近くの ASCII の外の A の文字列
+/// - 後: NULL の文字列は ERROR_INVALID_PARAMETER、他は [`Report::refusal`] で FALSE。成ると TRUE と ERROR_ENVVAR_NOT_FOUND
 ///   @test(sake::guests eventsrc::the_default_host_matches_windows)
 fn report(state: Logging<'_>, args: Reported, encoding: Encoding) -> Result<Answer, Halt> {
-    let (log, kind, _category, _id, _sid, count, size, strings, data) = args;
+    let (log, kind, _category, _id, sid, count, size, strings, data) = args;
+    if sid.get() != 0 {
+        return Err(case(EventLogCase::UserSid));
+    }
     let mut guest = state.guest;
     let count = count.0 & 0xFFFF;
-    if !refuse_fault(strings_fit(&mut guest, strings, count, encoding), EventLogCase::UnreadableText)? {
+    let Some(texts) = refuse_fault(measure(&mut guest, strings, count, encoding), EventLogCase::UnreadableText)? else {
         return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0));
-    }
+    };
     let [low, high, ..] = kind.0.to_le_bytes();
     let report = Report {
         open: state.sources.is_open(log.0),
@@ -100,6 +106,8 @@ fn report(state: Logging<'_>, args: Reported, encoding: Encoding) -> Result<Answ
         strings: count,
         size: size.0,
         kind: u16::from_le_bytes([low, high]),
+        overflowing: texts.overflowing(),
+        too_large: texts.too_large(size.0).ok_or(case(EventLogCase::LongBeyondAscii))?,
     };
     Ok(match report.refusal() {
         Some(error) => Answer::fail(error, 0),

@@ -4,9 +4,10 @@
 //! Windows 実機 (guest/eventsrc.golden・x64eventsrc.golden) で測った規則:
 //! - 登録は NULL か空のサーバーと空でない名前を受ける。名前が NULL か空なら NULL と ERROR_INVALID_PARAMETER。プロセスで最初に成った
 //!   登録は最後のエラーを 0 にし、他は変えない。
-//! - 報告の確かめの順は、文字列 (NULL の配列か要素、32766 字を超える要素は ERROR_INVALID_PARAMETER)、ハンドル (ERROR_INVALID_HANDLE)、
-//!   大きさのある NULL のデータ (受け渡せないデータの 1783)、256 を超える数か 61440 を超える大きさ (RPC_S_INVALID_BOUND)、種類 (ERROR_CRC)。
-//!   成ると最後のエラーは ERROR_ENVVAR_NOT_FOUND。
+//! - 報告の確かめの順は、NULL の文字列の配列と要素 (ERROR_INVALID_PARAMETER)、ハンドル (ERROR_INVALID_HANDLE)、大きさのある NULL の
+//!   データ (受け渡せないデータの 1783)、256 を超える数・61440 を超えるデータ・ちょうど 32767 字の W の文字列 (RPC_S_INVALID_BOUND)、
+//!   大きさの合計 (ERROR_INVALID_PARAMETER)、種類 (ERROR_CRC)。成ると最後のエラーは ERROR_ENVVAR_NOT_FOUND。
+//! - 大きさの合計は、文字列ごとの終わりを足した UTF-16 のバイトとデータのバイトの和で、65464 まで。名前の長さには依らない。
 //! - 登録を解くと最後のエラーは変えない。開いていないハンドルは ERROR_INVALID_HANDLE。
 
 pub mod calls;
@@ -15,6 +16,7 @@ mod tests;
 
 use sake_ordered::BTreeSet;
 use sake_save::Save;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
 use sake_winapi::step::Answer;
 
@@ -26,6 +28,10 @@ const STEP: u32 = 8;
 const MOST_STRINGS: u32 = 256;
 /// 一つの報告のデータのバイト数の上限。
 const MOST_DATA: u32 = 61440;
+/// 一つの報告の、文字列 (終わりを含む UTF-16) とデータのバイトの合計の上限。
+const MOST_RECORD: u64 = 65464;
+/// RPC の大きさの欄があふれる W の文字列の字数。
+const OVERFLOWING: usize = 32767;
 
 /// 開いた登録。
 #[derive(Debug, Default, Save)]
@@ -63,6 +69,50 @@ impl Sources {
     }
 }
 
+/// 報告の文字列の大きさ。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Texts {
+    /// 終わりの 0 を含む字数の合計 (A 版はバイト)。
+    units: u64,
+    /// ちょうど [`OVERFLOWING`] 字の W の文字列があるか。
+    overflowing: bool,
+    /// ASCII の外のバイトのある A の文字列があるか。
+    beyond_ascii: bool,
+}
+
+impl Texts {
+    /// 終わりの前が `length` 字の文字列を足した大きさ。
+    ///
+    /// # 契約
+    /// - 後: 字数の合計は `length + 1` 増える @test(the_recorded_longest_strings_fit)
+    #[must_use]
+    pub fn with(self, length: usize, encoding: Encoding, ascii: bool) -> Texts {
+        let units = u64::try_from(length).unwrap_or(u64::MAX).saturating_add(1);
+        Texts {
+            units: self.units.saturating_add(units),
+            overflowing: self.overflowing || (encoding == Encoding::Wide && length == OVERFLOWING),
+            beyond_ascii: self.beyond_ascii || (encoding == Encoding::Ansi && !ascii),
+        }
+    }
+
+    /// RPC の大きさの欄があふれる文字列があるか。
+    #[must_use]
+    pub const fn overflowing(self) -> bool {
+        self.overflowing
+    }
+
+    /// `size` バイトのデータと合わせた大きさが上限を超えるか。A の ASCII の外の字は UTF-16 にした字数を測っていないので、
+    /// バイトの数では超える大きさは `None`。
+    ///
+    /// # 契約
+    /// - 後: 字数の 2 倍とデータの和が [`MOST_RECORD`] を超えれば真 @test(the_recorded_longest_strings_fit)
+    #[must_use]
+    pub fn too_large(self, size: u32) -> Option<bool> {
+        let large = self.units.saturating_mul(2).saturating_add(u64::from(size)) > MOST_RECORD;
+        (!large || !self.beyond_ascii).then_some(large)
+    }
+}
+
 /// 文字列の後に確かめる報告の中身。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Report {
@@ -76,21 +126,27 @@ pub struct Report {
     pub size: u32,
     /// 種類。
     pub kind: u16,
+    /// RPC の大きさの欄があふれる文字列があるか。
+    pub overflowing: bool,
+    /// 大きさの合計が上限を超えるか。
+    pub too_large: bool,
 }
 
 impl Report {
     /// この報告を断る最後のエラー。成る報告は `None`。
     ///
     /// # 契約
-    /// - 後: 開いていなければ ERROR_INVALID_HANDLE、次に NULL のデータ、上限、種類の順 @kani(report_checks_in_order)
+    /// - 後: 開いていなければ ERROR_INVALID_HANDLE、次に NULL のデータ、上限、大きさの合計、種類の順 @kani(report_checks_in_order)
     #[must_use]
     pub const fn refusal(self) -> Option<WinError> {
         if !self.open {
             Some(WinError::INVALID_HANDLE)
         } else if self.missing_data {
             Some(WinError::BAD_STUB_DATA)
-        } else if self.strings > MOST_STRINGS || self.size > MOST_DATA {
+        } else if self.strings > MOST_STRINGS || self.size > MOST_DATA || self.overflowing {
             Some(WinError::INVALID_BOUND)
+        } else if self.too_large {
+            Some(WinError::INVALID_PARAMETER)
         } else if !matches!(self.kind, 0 | 1 | 2 | 4 | 8 | 16) {
             Some(WinError::CRC)
         } else {
