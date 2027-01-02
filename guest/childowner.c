@@ -1,0 +1,156 @@
+/*
+ * 子のウィンドウを持ち主にして作るウィンドウを問う縦断シナリオ。Win16 の Castle of the Winds は、町の話の窓を、地図の欄 (子) を持ち主に
+ * した WS_POPUP で作る。
+ *
+ * 見える持ち主のウィンドウと、その子と孫を作り、子か孫を持ち主にしてウィンドウを作る。作る間に届くメッセージ (guest/winlog.h) と、できた
+ * ウィンドウの持ち主・親・活性・フォーカス・持ち主の順、持ち主の子を壊した後と持ち主の本体を隠した後を書く。
+ */
+#include "winlog.h"
+
+IMPORT HWND WINAPI GetFocus(void);
+IMPORT HWND WINAPI GetActiveWindow(void);
+IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
+IMPORT BOOL WINAPI SetForegroundWindow(HWND hwnd);
+IMPORT BOOL WINAPI IsWindow(HWND hwnd);
+IMPORT BOOL WINAPI IsWindowEnabled(HWND hwnd);
+IMPORT BOOL WINAPI EnableWindow(HWND hwnd, BOOL enable);
+IMPORT HWND WINAPI GetLastActivePopup(HWND hwnd);
+IMPORT HWND WINAPI SetFocus(HWND hwnd);
+IMPORT HCURSOR WINAPI LoadCursorA(HINSTANCE instance, LPCSTR name);
+
+typedef struct {
+    DWORD type;
+    unsigned short vk;
+    unsigned short scan;
+    DWORD flags;
+    DWORD time;
+    DWORD extra;
+    DWORD union_rest[2];
+} KEY_INPUT;
+
+IMPORT UINT WINAPI SendInput(UINT count, const void *inputs, int size);
+
+/* このプロセスが最後の入力を受けたことにする (Shift の押しと離し)。 */
+static void take_last_input(void) {
+    static KEY_INPUT inputs[2];
+    inputs[0].type = 1;
+    inputs[0].vk = 0x10;
+    inputs[1].type = 1;
+    inputs[1].vk = 0x10;
+    inputs[1].flags = 2;
+    SendInput(2, inputs, sizeof(KEY_INPUT));
+}
+
+static HWND top;
+static HWND child;
+static HWND grand;
+static HWND popup;
+
+static void state(const char *label) {
+    put(label);
+    put_window(" focus", GetFocus());
+    put_window(" active", GetActiveWindow());
+    put_window(" last_popup", GetLastActivePopup(top));
+    put_value(" popup", (DWORD)IsWindow(popup));
+    if (IsWindow(popup)) {
+        put_window(" owner", GetWindow(popup, GW_OWNER));
+        put_window(" parent", GetParent(popup));
+        put_window(" hwnd_parent", (HWND)(__SIZE_TYPE__)GetWindowLongA(popup, GWL_HWNDPARENT));
+        put_value(" visible", (DWORD)IsWindowVisible(popup));
+    }
+    put_value(" top_enabled", (DWORD)IsWindowEnabled(top));
+    put("\r\n");
+}
+
+static void make(const char *label, DWORD style, HWND owner) {
+    DWORD error;
+    call_begin(label);
+    popup = CreateWindowExA(0, "SakeChildOwner", "popup", style, 60, 60, 200, 120, owner, NULL, GetModuleHandleA(NULL), NULL);
+    error = GetLastError();
+    call_end(label, popup != NULL);
+    put_value("error", error);
+    put("\r\n");
+    watch(3, popup, "popup");
+    drain();
+}
+
+static void drop(const char *label, HWND hwnd) {
+    call_begin(label);
+    call_end(label, DestroyWindow(hwnd));
+    drain();
+}
+
+static void family(HINSTANCE module) {
+    child = CreateWindowExA(0, "SakeChildOwner", "child", 0x56B00000u, 10, 10, 200, 150, top, (HMENU)1, module, NULL);
+    watch(1, child, "child");
+    grand = CreateWindowExA(0, "SakeChildOwner", "grand", 0x50000000u, 5, 5, 60, 40, child, (HMENU)2, module, NULL);
+    watch(2, grand, "grand");
+    SetFocus(child);
+    drain();
+}
+
+static void scene(const char *name, DWORD style, HWND *owner) {
+    put(name);
+    put("\r\n");
+    logging = 1;
+    make("create", style, *owner);
+    state("after");
+    drop("destroy", popup);
+    logging = 0;
+    state("gone");
+}
+
+void entry(void) {
+    static WNDCLASSA wc;
+    HINSTANCE module = GetModuleHandleA(NULL);
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    on_screen = 1;
+    put("childowner: start\r\n");
+    wc.proc = naming_proc;
+    wc.instance = module;
+    wc.cursor = LoadCursorA(NULL, (LPCSTR)32512);
+    wc.background = (HBRUSH)6;
+    wc.class_name = "SakeChildOwner";
+    RegisterClassA(&wc);
+    take_last_input();
+    top = CreateWindowExA(0, "SakeChildOwner", "top", 0x00CF0000u, 40, 40, 320, 240, NULL, NULL, module, NULL);
+    watch(0, top, "top");
+    ShowWindow(top, 5);
+    SetForegroundWindow(top);
+    family(module);
+    scene("popup.child", 0x92400000u, &child);
+    SetFocus(child);
+    drain();
+    scene("popup.grand", 0x92400000u, &grand);
+    SetFocus(child);
+    drain();
+    scene("overlapped.child", 0x10CF0000u, &child);
+    SetFocus(child);
+    drain();
+    scene("hidden_popup.child", 0x82400000u, &child);
+    ShowWindow(child, 0);
+    drain();
+    scene("popup.hidden_child", 0x92400000u, &child);
+    ShowWindow(child, 5);
+    SetFocus(child);
+    drain();
+    EnableWindow(child, FALSE);
+    drain();
+    scene("popup.disabled_child", 0x92400000u, &child);
+    EnableWindow(child, TRUE);
+    SetFocus(child);
+    drain();
+    put("destroy_child\r\n");
+    logging = 1;
+    make("create", 0x92400000u, grand);
+    drop("destroy.child", child);
+    state("orphan");
+    drop("destroy.popup", popup);
+    family(module);
+    make("create", 0x92400000u, grand);
+    drop("destroy.top", top);
+    state("closed");
+    logging = 0;
+    put("childowner: end\r\n");
+    ExitProcess(42);
+}
