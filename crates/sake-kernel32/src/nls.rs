@@ -12,7 +12,7 @@ use sake_kernel32_core::locale::enumerate::{EnumSystemLocalesA, EnumSystemLocale
 pub static APIS: [Api; 20] = [
     api!(Kernel32, "EnumSystemLocalesA", narrow step(nothing) Lists<EnumSystemLocalesA>),
     api!(Kernel32, "EnumSystemLocalesEx", narrow step(nothing) Lists<EnumSystemLocalesEx>),
-    api!(Kernel32, "EnumSystemLocalesW", step(nothing) Lists<EnumSystemLocalesW>),
+    api!(Kernel32, "EnumSystemLocalesW", narrow step(nothing) Lists<EnumSystemLocalesW>),
     api!(Kernel32, "IsValidLocaleName", pure(localed) named::is_valid_locale_name),
     api!(Kernel32, "GetLocaleInfoA", pure(localed) info::get_locale_info_a),
     Api { widths: Widths::Narrow, ..api!(Kernel32, "GetThreadLocale", pure(localed) threads::get_thread_locale) },

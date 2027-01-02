@@ -1,8 +1,9 @@
 //! `CompareStringEx`: 地域を名前で渡す `CompareStringW` (guest/locex.golden)。
 
-use sake_winapi::args::{DataLength, Flags, Param};
+use sake_winapi::args::{DataLength, Flags};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::LongPtr;
 use sake_winapi::step::{Answer, Halt};
 
 use super::locale::Collator;
@@ -14,7 +15,7 @@ use crate::locale::by_name::{ByName, by_name};
 const MAX_NAME: usize = 260;
 
 /// `CompareStringEx` の引数: 名前・旗・二つの列と長さ・版・予約・並べ方のハンドル。
-type Args = (Va, Flags, Va, DataLength, Va, DataLength, Va, Va, Param);
+type Args = (Va, Flags, Va, DataLength, Va, DataLength, Va, Va, LongPtr);
 
 /// 名前の指す地域の並べ方。NULL は既定の地域。
 fn named(state: &mut dyn Collation, name: Va) -> Result<Collator, Halt> {
