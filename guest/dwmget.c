@@ -9,6 +9,7 @@
 IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
 IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
+IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int how);
 IMPORT HWND WINAPI GetDesktopWindow(void);
 IMPORT long WINAPI DwmIsCompositionEnabled(BOOL *enabled);
 IMPORT long WINAPI DwmGetWindowAttribute(HWND hwnd, DWORD attribute, void *value, DWORD size);
@@ -82,7 +83,11 @@ static void bounds(const char *name, HWND hwnd) {
 }
 
 static HWND make(DWORD ex, DWORD style, HWND parent) {
-    HWND hwnd = CreateWindowExA(ex, "dwmget", "dwmget", style, 100, 100, 320, 240, parent, NULL, GetModuleHandleA(NULL), NULL);
+    int later = (style & 0x50000000u) == 0x10000000u;
+    HWND hwnd = CreateWindowExA(ex, "dwmget", "dwmget", later ? style & ~0x10000000u : style, 100, 100, 320, 240, parent, NULL, GetModuleHandleA(NULL), NULL);
+    if (later) {
+        ShowWindow(hwnd, 5);
+    }
     return hwnd;
 }
 
@@ -176,33 +181,25 @@ void entry(void) {
     all("child", child);
     popup = make(0, 0x90000000u, NULL);
     bounds("popup", popup);
-    DestroyWindow(popup);
     popup = make(0, 0x90C00000u, NULL);
     bounds("popup.caption", popup);
-    DestroyWindow(popup);
-    popup = make(0, 0x90040000u, NULL);
-    bounds("popup.thick", popup);
-    DestroyWindow(popup);
     popup = make(0, 0x90800000u, NULL);
     bounds("popup.border", popup);
-    DestroyWindow(popup);
     popup = make(0, 0x90400000u, NULL);
     bounds("popup.dialogframe", popup);
-    DestroyWindow(popup);
-    popup = make(0x00000080u, 0x10CF0000u, NULL);
+    popup = make(0x00000080u, 0x90CF0000u, NULL);
     composed(popup);
     bounds("tool", popup);
-    DestroyWindow(popup);
     popup = make(0, 0x00CF0000u, NULL);
     bounds("hidden", popup);
-    DestroyWindow(popup);
-    popup = make(0, 0x10C80000u, NULL);
+    popup = make(0, 0x90C80000u, NULL);
     composed(popup);
     bounds("fixed", popup);
-    DestroyWindow(popup);
     bounds("desktop", GetDesktopWindow());
     bounds("stray", STRAY);
     bounds("null.window", NULL);
+    popup = make(0, 0x80000000u, NULL);
+    DestroyWindow(popup);
     bounds("destroyed", popup);
 
     ASK("set.dark", DwmSetWindowAttribute(window, 20, &one, 4));

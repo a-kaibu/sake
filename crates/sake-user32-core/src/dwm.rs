@@ -1,12 +1,17 @@
 //! 窓の枠の描き方 (dwmapi の `DwmSetWindowAttribute`・`DwmGetColorizationColor`)。
 //!
-//! 属性はデスクトップの合成が枠を描くときだけに使い、ゲストの描く面には現れないので、ゲストから見えるのは結果だけ。
+//! 置いた値は覚えて、`DwmGetWindowAttribute` が読み返す。ゲストの描く面の画素は変わらない。
 //! 番号・大きさ・ウィンドウごとの結果は CI の Windows で測った値 (guest/dwmattr.golden)。色と不透明かどうかも、CI の Windows の既定の設定で
 //! 測った値 (guest/dwmcolor.golden)。成功は最後のエラーを変えない。
 
+mod get;
 #[cfg(test)]
 mod tests;
 
+pub use get::{def_window_proc, enable_blur, enable_composition, extend_frame, flush, get_window_attribute, invalidate_iconic, is_composition_enabled};
+
+use sake_ordered::BTreeMap;
+use sake_save::Save;
 use sake_winapi::args::{DataLength, EnumNumber, Hwnd};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
@@ -22,11 +27,40 @@ sake_core::cases! {
         UnwritableReceiver = "書けない受け取り先",
         UnreadableValue = "読めない属性の値",
         UnmeasuredAttribute = "実機で測っていない番号の属性",
+        UnmeasuredPolicy = "実機で測っていない枠の描き方の指定",
+        UnmeasuredFrame = "実機で測っていない形の窓の枠",
+        UnmeasuredMessage = "実機で測っていないメッセージの DwmDefWindowProc",
     }
 }
 
+/// プロセスの合成の指定と、最初の一回だけ最後のエラーを 0 にする関数を呼んだか。
+#[derive(Debug, Default, Save)]
+pub struct Composition {
+    /// ウィンドウと番号ごとに置けた値。
+    attributes: BTreeMap<(Hwnd, u32), u32>,
+    /// NULL の `DwmIsCompositionEnabled` を呼んだ。
+    refused_null: bool,
+    /// 番号 0 の `DwmGetWindowAttribute` を呼んだ。
+    refused_zero: bool,
+    /// `DwmExtendFrameIntoClientArea` が成功した。
+    extended: bool,
+}
+
+impl Composition {
+    /// ウィンドウ `hwnd` の番号 `attribute` に置いた値。
+    fn attribute(&self, hwnd: Hwnd, attribute: u32) -> Option<u32> {
+        self.attributes.get(&(hwnd, attribute)).copied()
+    }
+}
+
+/// DWMWA_NCRENDERING_POLICY と DWMWA_CLOAK。
+const NC_POLICY: u32 = 2;
+const CLOAK: u32 = 13;
+
 /// 窓の枠の関数の触る所。
 pub struct Framed<'a> {
+    /// 合成の指定。
+    pub composition: &'a mut Composition,
     /// ウィンドウの表。
     pub windows: &'a Windows,
     /// 呼んだプログラムのメモリ。
@@ -139,12 +173,19 @@ pub fn set_window_attribute(mut view: Framed<'_>, (hwnd, attribute, value, size)
         return Err(refused(DwmapiCase::UnmeasuredAttribute));
     }
     let target = target(view.windows, hwnd);
+    let given = match target {
+        Target::TopLevel => u32::from_le_bytes(refuse_fault(view.guest.read(value), DwmapiCase::UnreadableValue)?),
+        Target::Child | Target::Desktop | Target::Missing => 0,
+    };
     let answer = match target {
-        Target::TopLevel => refusal(attribute.0, u32::from_le_bytes(refuse_fault(view.guest.read(value), DwmapiCase::UnreadableValue)?)),
+        Target::TopLevel => refusal(attribute.0, given),
         // デスクトップで測ったのはダークモードの枠 (20) だけ。
         Target::Desktop if attribute.0 != DARK_MODE => return Err(refused(DwmapiCase::UnmeasuredAttribute)),
         Target::Desktop | Target::Child | Target::Missing => Some(refusal_without_window(attribute.0, target)),
     };
+    if answer.is_none() && target == Target::TopLevel {
+        view.composition.attributes.insert((hwnd, attribute.0), given);
+    }
     Ok(match answer {
         None => Answer::new(S_OK),
         Some(Refusal { result, error: None }) => Answer::new(result),
