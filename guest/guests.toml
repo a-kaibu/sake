@@ -20603,3 +20603,8 @@ about = "DirectWrite の文字の分析の、行の折り返し位置 (IDWriteTe
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "d3d7halxf"
+about = "Direct3D 7 の HAL の装置の、変換する頂点の描画のゲスト (`guest/d3d7halxf.c`)。"
+golden = true
