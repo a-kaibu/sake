@@ -184,7 +184,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
 
 /// 作れなかった始めのページを除いた後は、残りの先頭のタブを選び直す (guest/sheetrefused.golden の selected 0)。
 fn retried(sheet: Sheet, hwnd: u32) -> Procedure {
-    call(Export::SendItem { wide: sheet.wide }, vec![hwnd, template::TAB_ID, TCM_SETCURSEL, 0, 0], Stage::Picked { sheet, hwnd })
+    call(Export::SendItem { encoding: sheet.encoding }, vec![hwnd, template::TAB_ID, TCM_SETCURSEL, 0, 0], Stage::Picked { sheet, hwnd })
 }
 
 /// シート `hwnd` に題名を付ける。PSH_PROPTITLE の題名は pszCaption の後に ` Properties` を付けたもの (guest/sheethelp.golden)。
