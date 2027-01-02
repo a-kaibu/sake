@@ -6,11 +6,12 @@
 //! 目録の読み方は値を一つずつ読む小さな JSON の読み手で、`manufacturers`・`products`・`files` の
 //! 配列の要素だけを一つずつ組み立てて捨てるので、目録の全体を手元に持たない。
 //!
-//! ダウンロードと展開は I/O なので sake-prof のコマンドの側 (src/fetch.rs) にある。ここは読み書きの
+//! ダウンロードと展開は I/O なので [`fetch`] にある。ここの他の部分は読み書きの
 //! 規則だけで、試験は小さな目録で行う。
 
 use std::collections::BTreeMap;
 use std::io::BufRead;
+pub mod fetch;
 mod json;
 use json::{Value, Reader};
 
@@ -212,3 +213,6 @@ pub fn line(entry: &Entry) -> String {
     let tenths = entry.size.saturating_mul(10) / 1_048_576;
     format!("{head} {:>5}.{} MiB {:<6} {} / {} ({})", tenths / 10, tenths % 10, cell(&entry.kind), cell(&entry.maker), cell(&entry.title), cell(&entry.filename))
 }
+
+#[cfg(test)]
+mod tests;

@@ -31,7 +31,7 @@ const BY_PATH: [(&str, &[&str]); 7] = [
     ("shipped", &[".cargo/config.toml", "rust-toolchain.toml"]),
 ];
 /// Chrome で動かす製品 (sake-node の wasm32) に入らない crate。新しい crate は、確かめる側に入る。
-const NOT_SHIPPED: [&str; 14] = ["bench", "census", "ci", "cli", "harness", "host-fake", "host-native", "lint", "prof", "runner", "testkit", "trials", "wasmi", "win16"];
+const NOT_SHIPPED: [&str; 16] = ["bench", "census", "ci", "cli", "harness", "host-fake", "host-native", "lint", "mirror", "prof", "report", "runner", "testkit", "trials", "wasmi", "win16"];
 
 /// 体験版の一覧。行の頭が sha。
 const TRIALS: [&str; 2] = ["docs/trials.tsv", "docs/trial-installs.tsv"];
@@ -106,7 +106,7 @@ fn trials(change: &Change, folders: &[&str], tables: &[&str], rebuilt: bool) -> 
         let rows: Vec<String> = file.added().filter(|row| !row.is_empty() && !row.starts_with('#')).filter_map(|row| row.split('\t').next()).map(str::to_owned).collect();
         found.extend(if rows.is_empty() { vec![SAMPLE.to_owned()] } else { rows });
     }
-    if rebuilt || change.touches(&["crates/sake-trials/"]) {
+    if rebuilt || change.touches(&["crates/sake-trials/", "crates/sake-mirror/", "crates/sake-report/"]) {
         found.insert(SAMPLE.to_owned());
     }
     found

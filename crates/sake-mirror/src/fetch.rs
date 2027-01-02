@@ -5,7 +5,7 @@
 //!
 //! | 所 | 中身 |
 //! | --- | --- |
-//! | `index.tsv` | 目録の索引 ([`crate::mirror::write_index`])。`--refresh` で目録を取り直す |
+//! | `index.tsv` | 目録の索引 ([`crate::write_index`])。`--refresh` で目録を取り直す |
 //! | `files/<sha256>.<拡張子>` | 確かめたファイル (途中は `.part`、続きから取る) |
 //! | `games/<sha256>/` | 展開した中身 (終えたら `.sake-done` を置く) |
 //!
@@ -19,13 +19,14 @@ use std::io::{BufReader, Read as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use crate::mirror::{Archive, Entry, MANIFEST_URL, index, read_index, write_index};
+use crate::{Archive, Entry, MANIFEST_URL, index, read_index, write_index};
 use sha2::{Digest, Sha256};
 
 /// 展開を終えた印のファイル。
 const DONE: &str = ".sake-done";
 
 /// 置き場の場所。
+#[must_use]
 pub fn cache_dir(chosen: Option<PathBuf>) -> PathBuf {
     let env = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty()).map(PathBuf::from);
     chosen
@@ -143,9 +144,9 @@ pub fn utf8_name(bytes: &[u8]) -> Option<String> {
     if let Ok(text) = std::str::from_utf8(bytes) {
         return Some(text.to_owned());
     }
-    let units = sake::win::kernel32::codepage::cp932::decode(bytes, sake::win::kernel32::codepage::cp932::Invalid::Fail).ok()?;
+    let units = sake_kernel32_core::codepage::cp932::decode(bytes, sake_kernel32_core::codepage::cp932::Invalid::Fail).ok()?;
     // CP932 の表の文字は基本多言語面のサロゲートでない文字なので、名前はいつも文字列になる。
-    sake::text::Wtf8::from_units(&units).as_str().map(str::to_owned)
+    sake_text::Wtf8::from_units(&units).as_str().map(str::to_owned)
 }
 
 /// unzip が地域の設定で表せない文字を崩した `#U` と 16 進 4 桁の並びを含む。
@@ -188,6 +189,7 @@ pub fn utf8_names(dir: &Path) -> Result<(), String> {
 }
 
 /// ディレクトリの下の実行ファイル (拡張子 exe) を大きい順に。
+#[must_use]
 pub fn executables(dir: &Path) -> Vec<(PathBuf, u64)> {
     let mut found = Vec::new();
     let mut pending = vec![dir.to_path_buf()];

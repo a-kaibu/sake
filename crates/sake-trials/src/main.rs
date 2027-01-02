@@ -23,7 +23,7 @@ const SCENES: &str = "docs/trial-scenes";
 const USAGE: &str = "使い方: sake-trials <命令> [<体験版>...]
 体験版は docs/trials.tsv の sha か、ALL (全て) か、SAMPLE (一番軽い二つ)。
 
-  bench [--update] <体験版>...   仮想の時計で動かした数を docs/trial-bench と照らす (--update なら書き直す)。target/wasm32-unknown-unknown/release/sake_node.wasm を Node で動かし、target/release/sake で記録を読む
+  bench [--update] <体験版>...   仮想の時計で動かした数を docs/trial-bench と照らす (--update なら書き直す)。target/wasm32-unknown-unknown/release/sake_node.wasm を Node で動かす
   cross [--head N] <体験版>...   参照実行器で頭の cross 欄 (--head があればその N 分の 1) の命令までを記録し、baseline と最適化の段で
                                  再生して、ホストとのやり取り・画面と音・終わり方が全て同じことを確かめる
   stages [--update] <体験版>...  題名の画面に着くかを docs/trial-stages.tsv と照らす。target/wasm32-unknown-unknown/release/sake_node.wasm を使う

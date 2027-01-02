@@ -97,6 +97,7 @@ sake-media = { path = "crates/sake-media" }
 sake-media-core = { path = "crates/sake-media-core" }
 sake-mem = { path = "crates/sake-mem" }
 sake-meter = { path = "crates/sake-meter" }
+sake-mirror = { path = "crates/sake-mirror" }
 sake-mpeg1 = { path = "crates/sake-mpeg1" }
 sake-mpr-core = { path = "crates/sake-mpr-core" }
 sake-msacm32 = { path = "crates/sake-msacm32" }
@@ -119,6 +120,7 @@ sake-quartz = { path = "crates/sake-quartz" }
 sake-quartz-core = { path = "crates/sake-quartz-core" }
 sake-raster = { path = "crates/sake-raster" }
 sake-registry-core = { path = "crates/sake-registry-core" }
+sake-report = { path = "crates/sake-report" }
 sake-rpcrt4-core = { path = "crates/sake-rpcrt4-core" }
 sake-run = { path = "crates/sake-run" }
 sake-runner = { path = "crates/sake-runner" }

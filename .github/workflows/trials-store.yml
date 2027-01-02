@@ -44,4 +44,4 @@ jobs:
       - name: store
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: cargo build --release --locked -p sake-cli -p sake-trials && target/release/sake-trials store
+        run: cargo build --release --locked -p sake-trials && target/release/sake-trials store

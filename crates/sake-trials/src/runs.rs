@@ -17,6 +17,8 @@ use sake_trials::table::{self, Trial};
 
 use sake_guestbuild::fonts::{FOLDER, MACHINE_FONTS};
 use sake_guestbuild::tool::{at, fresh, output, read, remove, tell, walk, write};
+use sake_meter::profile::Profile;
+use sake_report::{summary, triage};
 use sha2::{Digest as _, Sha256};
 use crate::store::Store;
 use crate::{BENCH, SCENES, TRIALS, baseline};
@@ -34,7 +36,6 @@ const GAMES: &str = "target/trials";
 const COPIES: &str = "target/trials-run";
 /// 記録と報告。
 const OUTPUTS: &str = "target/trials-out";
-const SAKE: &str = "target/release/sake";
 const WASM: &str = "target/wasm32-unknown-unknown/release/sake_node.wasm";
 const PROF: &str = "node/prof.mjs";
 /// 題名の画面に着くまでの実時間の上限 (秒)。題名の画面までは数十億命令ある。
@@ -82,12 +83,14 @@ fn logged(command: &mut Command, log: &Path) -> Result<std::process::ExitStatus,
     command.stdin(Stdio::null()).stdout(file).stderr(other).status().map_err(|error| format!("{} を起こせない: {error}", command.get_program().display()))
 }
 
-/// `sake prof <command> <record>` の出力を `out` に置き、返す。
-fn told(command: &str, record: &Path, out: &Path) -> Result<String, String> {
-    let bytes = output(Command::new(SAKE).args(["prof", command]).arg(record))?;
-    let text = String::from_utf8(bytes).map_err(|_| format!("sake prof {command} の出力が UTF-8 でない"))?;
-    write(out, &text)?;
-    Ok(text)
+/// 計測の記録 `record` を読み、AI 向けの要約を `triage` に、機械で読む要約を `summary` に置いて、後者を返す。
+fn summarize(record: &Path, triage_out: &Path, summary_out: &Path) -> Result<String, String> {
+    let text = fs::read_to_string(record).map_err(at(record))?;
+    let profile = Profile::read(&text).map_err(|error| format!("{}: {error}", record.display()))?;
+    write(triage_out, &triage::triage(&profile, triage::DEFAULT_ROWS))?;
+    let told = summary::summary(&profile);
+    write(summary_out, &told)?;
+    Ok(told)
 }
 
 /// 出力の置き場を用意する。
@@ -108,8 +111,7 @@ pub fn bench(trials: &[&Trial], update: bool) -> Result<bool, String> {
         remove_file(&record)?;
         logged(&mut played(trial, Run::Measured, &exe, &fonts, &record)?, &file("log"))?;
         let seconds = started.elapsed().as_secs();
-        told("triage", &record, &file("triage.json"))?;
-        Ok((Numbers::of_summary(&told("summary", &record, &file("summary"))?), seconds))
+        Ok((Numbers::of_summary(&summarize(&record, &file("triage.json"), &file("summary"))?), seconds))
     })?;
     let (mut fine, mut rows) = (true, String::new());
     for (trial, (numbers, seconds)) in trials.iter().zip(measured) {
