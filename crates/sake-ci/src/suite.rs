@@ -19,6 +19,7 @@ use crate::guests;
 use crate::map::{Map, Test};
 use crate::tables::tables;
 use crate::pick::{Choice, sample};
+use crate::reach::Reach;
 use crate::repo::{PENDING, Repo, Targets, ends, resolved};
 
 mod fixtures;
@@ -68,10 +69,6 @@ const GUESTS: &str = "sake::guests";
 const SUPPORT: [&str; 7] = ["sake-dst", "sake-dst-unix", "sake-dst-windows", "sake-harness", "sake-host-fake", "sake-runner", "sake-testkit"];
 /// ゲストを試験の既定のホストで動かす試験の名前の終わり。
 const DEFAULT_HOST: &str = "::the_default_host_matches_windows";
-/// 変えた関数を通るゲストを、標本にせず全て走らせる数の上限。ゲストは作り終えた実行ファイルで動き、361 本で 1 分 (4 コア)。窓の作成のように
-/// 多くのゲストが通る関数は、壊れ方がゲストごとに違い、標本では落とす (PR 1667 は rich20 と ctltwo を壊したまま緑で、8 本の標本はどちらも
-/// 含まなかった)。
-const SWEPT: usize = 500;
 /// 全ての試験の作り方と走らせ方。
 const SETTINGS: [&str; 4] = ["Cargo.toml", "Cargo.lock", ".config/nextest.toml", "crates/sake-ci/src/run.rs"];
 
@@ -276,13 +273,13 @@ fn supported(map: &Map, file: &File, package: &str) -> BTreeSet<Test> {
     if file.path.starts_with(&bin) { map.through_folder(&bin) } else { map.through_folder(&format!("crates/{package}/")) }
 }
 
-/// `groups` の組を小さい順に見て、合わせて [`SWEPT`] 本に収まる組の、既定のホストのゲストの全て。
-fn swept(groups: &[BTreeSet<Test>]) -> BTreeSet<Test> {
+/// `groups` の組を小さい順に見て、合わせて `limit` 本 ([`Reach::swept`]) に収まる組の、既定のホストのゲストの全て。
+fn swept(groups: &[BTreeSet<Test>], limit: usize) -> BTreeSet<Test> {
     let mut hosted: Vec<BTreeSet<&Test>> = groups.iter().map(|group| group.iter().filter(|test| test.binary == GUESTS && test.name.ends_with(DEFAULT_HOST)).collect()).collect();
     hosted.sort_by_key(BTreeSet::len);
     let mut found: BTreeSet<&Test> = BTreeSet::new();
     for group in hosted {
-        if found.union(&group).count() <= SWEPT {
+        if found.union(&group).count() <= limit {
             found.extend(group);
         }
     }
@@ -294,7 +291,7 @@ fn swept(groups: &[BTreeSet<Test>]) -> BTreeSet<Test> {
 /// # Errors
 ///
 /// ゲストの一覧か Cargo.toml を読めない。
-pub fn select(change: &Change, map: Option<&Map>, repo: &Repo) -> Result<Choice<Picked>, String> {
+pub fn select(change: &Change, map: Option<&Map>, repo: &Repo, reach: Reach) -> Result<Choice<Picked>, String> {
     let Some(map) = map.filter(|_| change.file("rust-toolchain.toml").is_none()) else { return Ok(Choice::All) };
     let mut selection = Selection { map, repo, chosen: Picked::default(), groups: Vec::new() };
     for file in &change.files {
@@ -343,7 +340,7 @@ pub fn select(change: &Change, map: Option<&Map>, repo: &Repo) -> Result<Choice<
     }
     let Selection { mut chosen, groups, .. } = selection;
     let weights = map.weights();
-    let swept = swept(&groups);
+    let swept = swept(&groups, reach.swept());
     chosen.known.extend(swept);
     sample(groups, &mut chosen.known, |test| &test.binary, |test| weights.get(test).copied().unwrap_or(0));
     // 消した実行ファイルは走らせられない。
@@ -358,7 +355,7 @@ pub fn select(change: &Change, map: Option<&Map>, repo: &Repo) -> Result<Choice<
         };
         targets.insert(binary, there);
     }
-    let there = |binary: &String| targets.get(binary) == Some(&true);
+    let there = |binary: &String| reach.runs(binary) && targets.get(binary) == Some(&true);
     chosen.known.retain(|test| there(&test.binary));
     chosen.fresh.retain(|(binary, _)| there(binary));
     Ok(Choice::Some(chosen))
@@ -484,7 +481,7 @@ mod tests {
                 sources.files.remove(&file.path);
             }
         }
-        match select(&Change { files }, Some(table), &sources)? {
+        match select(&Change { files }, Some(table), &sources, Reach::Main)? {
             Choice::All => Ok(vec!["ALL".to_owned()]),
             Choice::Some(picked) => Ok(picked.known.iter().map(|test| format!("{} {}", test.binary, test.name)).chain(picked.fresh.iter().map(|(binary, part)| format!("{binary} {part:?}"))).collect()),
         }
@@ -559,9 +556,10 @@ mod tests {
             picked(vec![menu("    x\n", "    x + 1\n")], &map(&rows)).map(|picked| picked.len())
         };
         // (MENU の表に無い試験 `draws` が 1 本加わる。)
-        assert_eq!(through(SWEPT), Ok(SWEPT + 1));
+        let most = Reach::Main.swept();
+        assert_eq!(through(most), Ok(most + 1));
         // 収まらない組は標本。
-        assert_eq!(through(SWEPT + 1), Ok(SAMPLE + 1));
+        assert_eq!(through(most + 1), Ok(SAMPLE + 1));
     }
 
     #[test]
@@ -621,7 +619,7 @@ mod tests {
     fn the_node_host_the_documents_and_the_toolchain_select_their_users() {
         check(edit("node/run.mjs", Some("a"), Some("b")), &["sake-node::node Whole"]);
         check(edit("rust-toolchain.toml", Some("a"), Some("b")), &["ALL"]);
-        assert_eq!(select(&Change::default(), None, &repo(&FILES)), Ok(Choice::All));
+        assert_eq!(select(&Change::default(), None, &repo(&FILES), Reach::Main), Ok(Choice::All));
         let text = PICKS.replace("go()", "include_str!(\"../../../docs/table.tsv\")");
         let files = vec![edit("crates/sake/tests/menu.rs", Some(&text), Some(&text)), edit("docs/table.tsv", Some("a"), Some("b"))];
         assert_eq!(picked(files, &table()), Ok(vec![PICK.to_owned()]));

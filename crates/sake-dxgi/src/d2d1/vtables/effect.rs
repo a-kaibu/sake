@@ -35,9 +35,9 @@ pub static ID2D1EFFECT: Interface = Interface {
         Slot::Missing("ID2D1Effect::GetValueSize"),
         Slot::Missing("ID2D1Effect::GetSubProperties"),
         Slot::Api(api!(D2d1, "ID2D1Effect::SetInput", narrow step(swapping) SetInput)),
-        Slot::Missing("ID2D1Effect::SetInputCount"),
-        Slot::Missing("ID2D1Effect::GetInput"),
-        Slot::Missing("ID2D1Effect::GetInputCount"),
+        Slot::Api(api!(D2d1, "ID2D1Effect::SetInputCount", narrow pure(swapping) calls::set_input_count)),
+        Slot::Api(api!(D2d1, "ID2D1Effect::GetInput", narrow pure(swapping) calls::get_input)),
+        Slot::Api(api!(D2d1, "ID2D1Effect::GetInputCount", narrow pure(swapping) calls::get_input_count)),
         Slot::Api(api!(D2d1, "ID2D1Effect::GetOutput", narrow step(outputs) GetOutput)),
     ],
 };

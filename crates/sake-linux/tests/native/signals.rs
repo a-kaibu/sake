@@ -96,3 +96,8 @@ fn random_settings_match_linux() {
     };
     place(linux::PROCESS).unwrap().compare_shaped(&["random_settings"], &[], without_freshness).unwrap();
 }
+
+#[test]
+fn process_values_match_linux() {
+    place(linux::PROCESS).unwrap().compare(&["process_values"], &[]).unwrap();
+}

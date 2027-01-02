@@ -34,7 +34,7 @@ impl Tree {
         self.nodes.insert(root, node);
         let space = self.mounts.space_of(self.process);
         let id = self.mounts.mount_id();
-        self.attach(space, Attached { id, point: Point::On(point), root, source: source.into(), flags: temporary.flags, locked: false });
+        self.attach(space, Attached { id, point: Point::On(point), root, source: source.into(), flags: temporary.flags, locked: false, pinned: MountFlags::default() });
         Ok(())
     }
 
@@ -59,6 +59,14 @@ impl Tree {
     /// `at` が、繋いだ所の根か。
     pub(crate) fn is_mount_root(&self, at: Spot) -> bool {
         self.mounts.is_root(at)
+    }
+
+    /// 繋ぎ `mount` を通して書き換えてよいか。
+    ///
+    /// # 契約
+    /// - 拒む: 読み取り専用なら `Refusal::ReadOnly`
+    pub(crate) fn writable(&self, mount: MountId) -> Answer<()> {
+        if self.mounts.flags(mount).read_only { Err(Refusal::ReadOnly.into()) } else { Ok(()) }
     }
 
     /// 今の名前空間で `at` を根とする繋ぎを外せるか。`lazy` でなければ、使う者が居れば外せない。
@@ -86,7 +94,7 @@ impl Tree {
             if let Some(point) = attached.point.on() {
                 self.release(point.node)?;
             }
-            self.mounts.doom(attached.id, attached.root);
+            self.mounts.doom(attached.id, attached.root, attached.flags);
         }
         Ok(())
     }
@@ -134,7 +142,7 @@ impl Tree {
             attached.extend(self.instance(one.root)?);
         }
         let mut freed = Vec::new();
-        for (id, root) in self.mounts.doomed().to_vec() {
+        for (id, root, _) in self.mounts.doomed().to_vec() {
             // (同じ根の外した繋ぎを、前の回で片付けた)
             if !self.has(root) {
                 continue;

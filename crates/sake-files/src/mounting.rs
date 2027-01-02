@@ -4,7 +4,8 @@ use sake_num::{Absent, OrAbsent as _};
 
 use crate::namespace::Space;
 use crate::store::Store;
-use crate::tree::mounts::{Locking, Spot};
+use crate::tree::mounts::{Locking, MountId, Spot};
+use crate::Kind;
 use crate::processes::Process;
 use crate::{Refusal, Answer, Failure, Files, Identity, Links, MountFlags, Mounted, Path, Recursion, Temporary};
 
@@ -124,6 +125,38 @@ impl<S: Store> Files<S> {
         self.tree.detachable(root, detaching == Detaching::Lazy)?;
         self.tree.unmount(space, root.mount)?;
         self.sweep()
+    }
+
+    /// 名前の指す繋ぎの旗を `flags` にする (`MS_REMOUNT|MS_BIND`)。
+    ///
+    /// # 契約
+    /// - 拒む: 今の名前空間の繋ぎの根でなければ EINVAL、写したときに付いていた旗を外すなら EPERM、
+    ///   書く向きに開いた者が居るのに読み取り専用にするなら EBUSY
+    /// - 後: その繋ぎを通る操作は `flags` に従う @test(namespaces_look_like_linux) @test(sake-files::mounting a_read_only_mount_refuses_changes)
+    pub fn remount(&mut self, path: Path<'_>, flags: MountFlags) -> Answer<()> {
+        let found = self.existing(path, Links::Follow)?;
+        let space = self.tree.mounts.space_of(self.tree.process());
+        let spot = self.tree.mounts.cross(space, found);
+        let attached = self.tree.mounts.table(space).iter().find(|attached| attached.id == spot.mount && attached.root == spot.node);
+        let (before, pinned) = attached.map(|attached| (attached.flags, attached.pinned)).ok_or(Failure::Refused(Refusal::Invalid))?;
+        if !flags.keeps(pinned) {
+            return Err(Refusal::NotPermitted.into());
+        }
+        if flags.read_only && !before.read_only && self.open_for_writing(spot.mount)? {
+            return Err(Refusal::Busy.into());
+        }
+        self.tree.mounts.reflag(space, spot.mount, flags);
+        Ok(())
+    }
+
+    /// 繋ぎ `mount` を通って、書く向きに開いたファイルがあるか。
+    fn open_for_writing(&self, mount: MountId) -> Answer<bool> {
+        for (description, node) in self.table.written() {
+            if self.tree.mounts.opened_at(description, node).mount == mount && self.tree.kind(node)? == Kind::File {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// `new` を名前空間の根にして、今までの根を `old` に移す (`pivot_root`)。

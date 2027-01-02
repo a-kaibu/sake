@@ -1,0 +1,67 @@
+create 0 size 97 empty 97 room 16 784
+create 1 size 1 empty 1 room 16 16
+create 2 size 2 empty 2 room 16 16
+create 7 size 7 empty 7 room 16 64
+create 97 size 97 empty 97 room 16 784
+create 1000 size 1000 empty 1000 room 16 8192
+create -1 null
+create -100 null
+== size 97
+key 0 before 0 place 0 own 1 same 1 data 1 room 32 16 found 0
+key 1 before 0 place 0 own 1 same 1 data 1 room 32 16 found 0
+key 2 before 0 place 1 own 1 same 1 data 1 room 32 16 found 0
+key 3 before 0 place 96 own 1 same 1 data 1 room 32 16 found 0
+key 4 before 0 place 5 own 1 same 1 data 1 room 32 16 found 0
+key 5 before 0 place 94 own 1 same 1 data 1 room 32 16 found 0
+key 6 before 0 place 77 own 1 same 1 data 1 room 32 16 found 0
+key 7 before 0 place 72 own 1 same 1 data 1 room 32 16 found 0
+key 8 before 0 place 70 own 1 same 1 data 1 room 32 64 found 0
+key 9 before 0 place 96 own 1 same 1 data 1 room 32 48 found 0
+key 10 before 0 place 40 own 1 same 1 data 1 room 32 16 found 0
+key 11 before 0 place 31 own 1 same 1 data 1 room 32 16 found 0
+key 12 before 0 place 86 own 1 same 1 data 1 room 32 16 found 0
+key 13 before 0 place 39 own 1 same 1 data 1 room 32 32 found 0
+called 14
+== size 7
+key 0 before 0 place 0 own 1 same 1 data 1 room 32 16 found 0
+key 1 before 0 place 6 own 1 same 1 data 1 room 32 16 found 0
+key 2 before 0 place 0 own 1 same 1 data 1 room 32 16 found 0
+key 3 before 0 place 4 own 1 same 1 data 1 room 32 16 found 0
+key 4 before 0 place 3 own 1 same 1 data 1 room 32 16 found 0
+key 5 before 0 place 1 own 1 same 1 data 1 room 32 16 found 0
+key 6 before 0 place 6 own 1 same 1 data 1 room 32 16 found 0
+key 7 before 0 place 3 own 1 same 1 data 1 room 32 16 found 0
+key 8 before 0 place 6 own 1 same 1 data 1 room 32 64 found 0
+key 9 before 0 place 6 own 1 same 1 data 1 room 32 48 found 0
+key 10 before 0 place 6 own 1 same 1 data 1 room 32 16 found 0
+key 11 before 0 place 2 own 1 same 1 data 1 room 32 16 found 0
+key 12 before 0 place 2 own 1 same 1 data 1 room 32 16 found 0
+key 13 before 0 place 6 own 1 same 1 data 1 room 32 32 found 0
+called 28
+== size 1
+key 0 before 0 place 0 own 1 same 1 data 1 room 32 16 found 0
+key 1 before 0 place 0 own 1 same 1 data 1 room 32 16 found 0
+key 2 before 0 place 0 own 1 same 1 data 1 room 32 16 found 0
+key 3 before 0 place 0 own 1 same 1 data 1 room 32 16 found 0
+key 4 before 0 place 0 own 1 same 1 data 1 room 32 16 found 0
+key 5 before 0 place 0 own 1 same 1 data 1 room 32 16 found 0
+key 6 before 0 place 0 own 1 same 1 data 1 room 32 16 found 0
+key 7 before 0 place 0 own 1 same 1 data 1 room 32 16 found 0
+key 8 before 0 place 0 own 1 same 1 data 1 room 32 64 found 0
+key 9 before 0 place 0 own 1 same 1 data 1 room 32 48 found 0
+key 10 before 0 place 0 own 1 same 1 data 1 room 32 16 found 0
+key 11 before 0 place 0 own 1 same 1 data 1 room 32 16 found 0
+key 12 before 0 place 0 own 1 same 1 data 1 room 32 16 found 0
+key 13 before 0 place 0 own 1 same 1 data 1 room 32 32 found 0
+called 42
+replace 0 old 1 new 1 times 43
+no function 0 new 0
+missing 1
+missing twice 1
+asprintf 0 [] room 128
+asprintf 1 [x] room 128
+asprintf 6 [abc--5] room 128
+asprintf 101 [                                                                                                   7|] room 128
+asprintf 5007 5007 room 5120
+uniform 0 0
+below 31 0 1

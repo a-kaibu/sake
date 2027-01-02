@@ -25,6 +25,7 @@ fn origin(sheet: &Sheet) -> Result<Origin, Halt> {
     match sheet.raw {
         RawFormat::Memory => Ok(Origin::Memory),
         RawFormat::Bmp | RawFormat::Jpeg | RawFormat::Png => Ok(Origin::Still),
+        RawFormat::Icon => Err(unmeasured_frame()),
         RawFormat::Gif => sheet.animation.as_ref().map(|animation| Origin::Gif(animation.count)).ok_or_else(unmeasured_frame),
     }
 }
@@ -191,7 +192,7 @@ fn properties(state: &mut State<'_>, image: u32) -> Result<Result<Properties, St
         (RawFormat::Memory | RawFormat::Bmp, None) => (Vec::new(), false),
         (RawFormat::Memory | RawFormat::Bmp, Some(animation)) => (animation.items.clone(), false),
         (RawFormat::Gif, Some(animation)) => (animation.items.clone(), !sheet.cached),
-        (RawFormat::Gif, None) | (RawFormat::Jpeg | RawFormat::Png, _) => return Err(Halt::Refused(GdiplusCase::UnmeasuredProperty.into())),
+        (RawFormat::Gif, None) | (RawFormat::Jpeg | RawFormat::Png | RawFormat::Icon, _) => return Err(Halt::Refused(GdiplusCase::UnmeasuredProperty.into())),
     };
     if first && let Some(sheet) = state.sheets.held.get_mut(&key) {
         sheet.cached = true;
