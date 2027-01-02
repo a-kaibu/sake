@@ -19,11 +19,7 @@ static struct ring_request ring_epoll_of(sword epoll, u32 operation, sword fd, c
 
 static void ring_harvest(const char *name, sword epoll) {
     static struct ring_event records[4];
-#ifdef __aarch64__
-    sword count = call6(CALL_EPOLL_PWAIT, (word)epoll, (word)records, 4, 0, 0, 8);
-#else
-    sword count = call4(CALL_EPOLL_WAIT, (word)epoll, (word)records, 4, 0);
-#endif
+    sword count = six(CALL_EPOLL_PWAIT, (word)epoll, (word)records, 4, 0, 0, 8);
     number(name, count);
     for (sword at = 0; at < count; at++) {
         number(" data", (sword)records[at].data);
