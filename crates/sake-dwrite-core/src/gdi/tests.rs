@@ -57,7 +57,7 @@ fn instructed_letters_take_the_width_of_their_instructions() {
 /// 値は Windows 実機 (CI の GetGdiCompatibleGlyphMetrics) の MS PGothic の「ぐ」(18146 番目はグリフ 18146) と半角の 'O'。
 #[test]
 fn the_kana_of_pgothic_take_the_widths_of_windows() {
-    let file = FontFile::parse(&sake_testkit::machine_font("msgothic.ttc").unwrap()).unwrap();
+    let file = FontFile::parse(sake_testkit::machine_font("msgothic.ttc").unwrap()).unwrap();
     let face = &file.faces[2];
     let width = |glyph, ppem| {
         let hinting = Hinting::of(&file, face, 2, Cell { glyph, ppem }, false);
@@ -131,7 +131,7 @@ proptest! {
 /// 値は Windows 実機 (CI の GetGdiCompatibleGlyphMetrics、useGdiNatural) の幅。
 #[test]
 fn the_natural_widths_of_the_machine_fonts_are_those_of_windows() {
-    let load = |name| FontFile::parse(&sake_testkit::machine_font(name).unwrap()).unwrap();
+    let load = |name| FontFile::parse(sake_testkit::machine_font(name).unwrap()).unwrap();
     let width = |file: &FontFile, glyph: u16, ppem: u16| {
         let face = &file.faces[0];
         let hinting = Hinting::of(file, face, 0, Cell { glyph, ppem }, true);
@@ -148,7 +148,7 @@ fn the_natural_widths_of_the_machine_fonts_are_those_of_windows() {
 /// classic の幅だけを問う字は、自然な測り方の命令を実行しない。
 #[test]
 fn a_classic_question_has_no_natural_width() {
-    let file = FontFile::parse(&sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
+    let file = FontFile::parse(sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
     let hinting = Hinting::of(&file, &file.faces[0], 0, Cell { glyph: 82, ppem: 11 }, false);
     assert!(matches!(hinting, Hinting::Instructed { natural: None, .. }));
     let letter = Letter { units: 100, upm: 256, fixed_average: None, hinting: Hinting::Instructed { classic: None, natural: Some(Natural::Instructed(9)) }, strike: false };
@@ -158,7 +158,7 @@ fn a_classic_question_has_no_natural_width() {
 /// Verdana は hdmx の表が無くても、字の幅が命令の幅になる。値は Windows 実機 (CI の GetGdiCompatibleGlyphMetrics) の幅で、比例の幅と違う。
 #[test]
 fn verdana_takes_the_widths_of_its_instructions() {
-    let file = FontFile::parse(&sake_testkit::machine_font("verdana.ttf").unwrap()).unwrap();
+    let file = FontFile::parse(sake_testkit::machine_font("verdana.ttf").unwrap()).unwrap();
     let face = &file.faces[0];
     let width = |glyph: u16, ppem: u16, natural| {
         let hinting = Hinting::of(&file, face, 0, Cell { glyph, ppem }, natural);

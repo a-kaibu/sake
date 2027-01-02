@@ -20,7 +20,7 @@ fn the_coordinates_round_halves_up() {
 
 /// MS Gothic のファイルと、字 `code` のグリフの番号。
 fn gothic(code: char) -> (FontFile, u16) {
-    let file = FontFile::parse(&sake_testkit::machine_font("msgothic.ttc").unwrap()).unwrap();
+    let file = FontFile::parse(sake_testkit::machine_font("msgothic.ttc").unwrap()).unwrap();
     let (_, glyph) = *file.faces[0].cmap.iter().find(|(known, _)| *known == u32::from(code)).unwrap();
     (file, glyph)
 }

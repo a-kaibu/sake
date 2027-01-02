@@ -8,7 +8,7 @@ use crate::typeface::system::tests::msgothic;
 
 /// `code_page` の標準のフォント `stock` を、試験の機械のフォントから読む。
 fn read(code_page: CodePage, stock: StockRaster) -> Raster {
-    Raster::parse(&sake_testkit::machine_font(stock.file(code_page)).unwrap()).unwrap()
+    Raster::parse(sake_testkit::machine_font(stock.file(code_page)).unwrap()).unwrap()
 }
 
 #[test]
@@ -41,7 +41,7 @@ fn the_fonts_of_the_code_page_are_loaded() {
     let fonts: [(&str, &[u8]); 2] = [("VGAOEM.FON", &western), ("vga932.fon", &japanese)];
     for (code_page, stock) in [(CodePage::Western, "vgaoem.fon"), (CodePage::Japanese, "vga932.fon")] {
         let Rasters([oem, system, fixed]) = Rasters::load(fonts.into_iter(), code_page).unwrap();
-        assert_eq!(oem, Raster::parse(&sake_testkit::machine_font(stock).unwrap()));
+        assert_eq!(oem, Raster::parse(sake_testkit::machine_font(stock).unwrap()));
         assert_eq!((system, fixed), (None, None));
     }
     let broken: [(&str, &[u8]); 1] = [("broken.fon", b"MZ")];

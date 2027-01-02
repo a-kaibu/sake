@@ -13,7 +13,7 @@ mod steps;
 
 /// msgothic.ttc。
 fn gothic() -> FontFile {
-    FontFile::parse(&machine_font("msgothic.ttc").unwrap()).unwrap()
+    FontFile::parse(machine_font("msgothic.ttc").unwrap()).unwrap()
 }
 
 /// 命令の無いフォントの、em が 64 単位で横 32・縦 64 画素の機械。CVT は 10 と -3。
