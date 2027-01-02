@@ -32,10 +32,10 @@ struct Parts {
 fn parts(value: f64) -> Option<Parts> {
     let bits = value.to_bits();
     let exponent = u32::try_from((bits >> 52) & 0x7FF).ok()?;
-    if exponent >= 1023 + 127 {
+    if exponent >= 1150 {
         return None;
     }
-    let mantissa = u128::from(bits & ((1 << 52) - 1)) | if exponent == 0 { 0 } else { 1 << 52 };
+    let mantissa = u128::from(bits & 0x000F_FFFF_FFFF_FFFF) | if exponent == 0 { 0 } else { 0x0010_0000_0000_0000 };
     // 値は mantissa * 2^(exponent - 1075)
     let (magnitude, fraction) = if let Some(up) = exponent.checked_sub(1075) {
         (mantissa.checked_shl(up)?, false)
