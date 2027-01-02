@@ -468,6 +468,34 @@ static void more(void) {
     glDisable(0xC11u);
 }
 
+static DWORD corner(void) {
+    DWORD pixel = 0;
+    glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &pixel);
+    return pixel;
+}
+
+/* 選択の間の画素の呼び出しが、面とラスタの位置を変えるか。 */
+static void pixels(void) {
+    static const BYTE white[4] = {0xFF, 0xFF, 0xFF, 0xFF};
+    float at[4];
+    glClearColor(0, 0, 1, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glClearColor(1, 0, 0, 1);
+    start(WORDS, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    finish("pixels.clear.selected");
+    single("pixels.clear", corner());
+    glRasterPos2f(-1.0f, -1.0f);
+    start(WORDS, 1);
+    glDrawPixels(1, 1, GL_RGBA, GL_UNSIGNED_BYTE, white);
+    glBitmap(8, 1, 0, 0, 2.0f, 0, white);
+    glCopyPixels(4, 4, 1, 1, 0x1800u);
+    finish("pixels.draw.selected");
+    single("pixels.draw", corner());
+    glGetFloatv(0xB07u, at);
+    single("pixels.raster", *(volatile DWORD *)&at[0]);
+}
+
 static void scenes(void) {
     states();
     hits();
@@ -476,6 +504,7 @@ static void scenes(void) {
     full();
     lists();
     more();
+    pixels();
 }
 
 #endif
