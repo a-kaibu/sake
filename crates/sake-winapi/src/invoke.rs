@@ -1,6 +1,7 @@
 //! ゲストの関数を呼ぶ頼み。関数の番地を受け取る API (cabinet の pfnalloc・pfnread など) が、呼んで戻りを受け取る。
 
 use sake_core::end::Broken;
+use sake_save::Save;
 
 use crate::args::ComObject;
 use crate::guest::{Guest, Va};
@@ -11,7 +12,7 @@ use crate::word::Word;
 mod tests;
 
 /// ゲストの関数の引数。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Argument {
     /// 値。
     Value(u32),
@@ -24,7 +25,7 @@ pub enum Argument {
 }
 
 /// ゲストの関数 `target` を `args` で呼ぶ。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Invoke {
     /// 呼ぶ関数の番地。
     pub target: u32,
@@ -103,4 +104,18 @@ pub struct Floating(pub Invoke);
 
 impl Ask for Floating {
     type Reply = Returned;
+}
+
+/// [`Invoke`] と同じだが、呼ばれた関数の中で起きた例外を、呼んだ API が受け止める頼み (資源の列挙の呼び返しなど)。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Guarded(pub Invoke);
+
+impl Ask for Guarded {
+    type Reply = Returned;
+}
+
+impl From<Invoke> for Guarded {
+    fn from(invoke: Invoke) -> Self {
+        Self(invoke)
+    }
 }

@@ -5,77 +5,15 @@
 //!   ERROR_ACCESS_DENIED、NULL とスレッドでないハンドルは ERROR_INVALID_HANDLE。成功は最後のエラーを変えない。
 //! - 待っているスレッドを止めると、待ちが解けても再開するまで進まない。
 //! - 自分を止めたスレッドは、再開されてから 0 で返る。
-//! - GetThreadContext は旗の部分だけを書き、旗に CONTEXT_i386 (0x10000) を足す (足りない旗でも読める)。まだ動いていないスレッドは、
-//!   EIP がシステムの中、EAX が開始関数、EBX が引数、他の汎用レジスタが 0。API の中のスレッドは EIP がシステムの中で、ESP が
-//!   呼んだ所のすぐ下。拡張の部分は XMM7 までを書く。CONTEXT_XSTATE は ERROR_INVALID_PARAMETER。終わったスレッドは ERROR_GEN_FAILURE、NULL とスレッドでないハンドルは ERROR_INVALID_HANDLE。
 
-use sake_kernel32_core::counts::BitAt;
-use sake_kernel32_core::memory::regions::At as Offset;
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::kernel32::needs;
-use sake::win::api::{Api, CURRENT_THREAD, FALSE, TRUE, api, unsupported};
-use sake::win::abi::{self, Guest};
-use sake::win::cases::Kernel32Case;
-use sake::win::ctx::Ctx;
+use sake::win::api::{Api, api};
+use sake::win::kernel32::creating::registers;
 use sake::win::kernel32::roster::running;
+use sake_kernel32_core::thread::calls::registers::get_thread_context;
 use sake_kernel32_core::thread::calls::running::suspend_thread;
-use sake::win::error::WinError;
-use sake::win::handles::Handle;
-use sake::win::kernel32::Kernel32;
-use crate::priority::{Aimed, aimed};
-use crate::seh::context::{CONTEXT_I386, part};
-use sake_kernel32_core::exception::context::encode;
-use sake::win::{Reply, state};
 
 /// 他のスレッドを止める関数の表。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetThreadContext", get_thread_context),
+    api!(Kernel32, "GetThreadContext", narrow pure(registers) get_thread_context),
     api!(Kernel32, "SuspendThread", pure(running) suspend_thread),
 ];
-
-/// ContextFlags の CONTEXT_XSTATE の部分 (この大きさの CONTEXT には欄が無い)。
-const XSTATE: u32 = 0x40;
-/// CONTEXT を読む権利 (THREAD_GET_CONTEXT)。
-const GET_CONTEXT: u32 = 0x8;
-/// `GetThreadContext(スレッド, CONTEXT)`。
-///
-/// # 契約
-/// - 拒む: 旗を読めないか書けない CONTEXT、[`part`] の測っていない旗、止まっていない他のスレッド (測っていない)、現在のプロセスの疑似ハンドルとレジストリのキーなどのハンドルは `Unsupported`
-/// - 後: 旗の部分の欄と、CONTEXT_i386 を足した旗を書いて TRUE で、最後のエラーを変えない。CONTEXT_XSTATE の旗は ERROR_INVALID_PARAMETER、終わったスレッドは ERROR_GEN_FAILURE、THREAD_GET_CONTEXT の無いハンドルは ERROR_ACCESS_DENIED、スレッドでないハンドルは ERROR_INVALID_HANDLE で FALSE (何も書かない) @test(sake::guests suspend::the_default_host_matches_windows) @test(sake::guests procthr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
-fn get_thread_context(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, context): (Handle, Va)) -> Result<Reply, End> {
-    const API: &str = "GetThreadContext";
-    let thread = match aimed(ctx, API, handle, GET_CONTEXT)? {
-        Aimed::Live(thread) => thread,
-        Aimed::Exited => return ctx.fail(WinError::GEN_FAILURE, FALSE),
-        Aimed::Forbidden => return ctx.fail(WinError::ACCESS_DENIED, FALSE),
-        Aimed::NotThread => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
-    };
-    if handle.0 != CURRENT_THREAD && thread != ctx.thread() && ctx.env().kernel.suspend_count(thread)? == 0 {
-        return Err(unsupported(API, Kernel32Case::ContextOfRunningThread));
-    }
-    let flags = abi::read_value::<u32>(ctx.process(), ctx.env(), context).or_unsupported(API, Kernel32Case::UnreadablePlace)?;
-    if flags & XSTATE != 0 {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-    }
-    let seen = needs::seen_registers(ctx, thread)?;
-    let whole = encode(&seen, seen.eip);
-    let mut pieces = vec![(0, (flags | CONTEXT_I386).to_le_bytes().to_vec())];
-    for bit in 0..32u32 {
-        let asked = BitAt(bit).mask();
-        if flags & asked == 0 || asked == CONTEXT_I386 {
-            continue;
-        }
-        let (from, to) = part(asked).ok_or(unsupported(API, Kernel32Case::ContextPartUnmeasured))?;
-        let fields = whole.get(from..to).ok_or(state("CONTEXT の部分の範囲"))?;
-        pieces.push((u32::try_from(from).map_err(|_| state("CONTEXT の部分の位置"))?, fields.to_vec()));
-    }
-    for (at, bytes) in pieces {
-        abi::write_bytes(ctx.process(), ctx.env(), Va::new(Offset { base: context.get(), offset: at }.address()), &bytes).or_unsupported(API, Kernel32Case::UnwritablePlace)?;
-    }
-    Ok(Reply::Return(TRUE))
-}
-
-#[cfg(kani)]
-mod proofs;

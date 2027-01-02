@@ -1,6 +1,6 @@
 //! 暦の情報の列挙 (kernel32 の `EnumCalendarInfoA`)。
 //!
-//! 文字列は Windows 実機で測った表 ([`table::TEXTS`]、英語版 Windows の guest/calinfo.golden)。扱う地域は英語 (米国、
+//! 文字列は Windows 実機で測った表 ([`TEXTS`]、英語版 Windows の guest/calinfo.golden)。扱う地域は英語 (米国、
 //! 0x0409) と日本語 (日本、0x0411) で、LOCALE_USER_DEFAULT・LOCALE_SYSTEM_DEFAULT・0 は実行の設定の既定の ANSI
 //! コードページの地域 (932 なら日本語、1252 なら英語)。
 //!
@@ -18,27 +18,24 @@
 
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
 
-use sake_kernel32_core::thread::frames::Clear;
-use sake_kernel32_core::dates::calendar::{self as table, KINDS, Region};
+use sake_core::end::Broken;
+use sake_winapi::args::{LocaleNumber, Number};
+use sake_winapi::error::WinError;
+use sake_winapi::guest::Va;
+use sake_winapi::invoke::{Argument, Invoke, Reporting, Returned};
+use sake_winapi::step::{Answer, Halt, Operation, Step};
+use sake_winapi::word::TRUE;
 
-use sake::guest::Va;
-use sake::win::args::{LocaleNumber, Number};
-use sake::win::series::{self, OnZero};
-use sake::win::cases::Kernel32Case;
-use sake::win::api::{Api, TRUE, api, unsupported};
-use sake::win::error::WinError;
-use sake::win::kernel32::codepage::cp932::{self, Encoded};
-use sake::win::Reply;
-use sake::end::End;
-use sake::run::CodePage;
-use sake::win::ctx::Ctx;
-use sake::win::kernel32::Kernel32;
-
-/// 暦の情報の関数。
-pub static APIS: [Api; 1] = [
-    api!(Kernel32, "EnumCalendarInfoA", enum_calendar_info_a),
-];
+use super::calendar::{KINDS, Region, TEXTS};
+use super::calls::DateTexts;
+use crate::callbacks::{Callbacks, Endings};
+use crate::cases::Kernel32Case;
+use crate::codepage::CodePage;
+use crate::codepage::cp932::{self, Encoded};
+use crate::thread::frames::Clear;
 
 /// 全ての暦 (ENUM_ALL_CALENDARS)。
 const ALL_CALENDARS: u32 = 0xFFFF_FFFF;
@@ -228,34 +225,56 @@ fn western_byte(c: char) -> Option<u8> {
 /// # 契約
 /// - 拒む: 表に無い暦や変えられない文字は `End`
 /// - 後: 暦ごとの表の文字列を `encoded` にして続けた列 @test(sake::guests calinfo::the_default_host_matches_windows)
-fn texts_of(query: &Query) -> Result<Vec<Vec<u8>>, End> {
+fn texts_of(query: &Query) -> Result<Vec<Vec<Argument>>, Halt> {
     let mut out = Vec::new();
     for calendar in query.calendars {
-        let row = table::TEXTS.iter().find(|row| row.region == query.region && row.calendar == *calendar).ok_or(sake::win::state("暦の情報の表の暦"))?;
-        let texts = row.texts.get(query.kind.wrapping_sub(1)).ok_or(sake::win::state("暦の情報の表の種類"))?;
+        let row = TEXTS.iter().find(|row| row.region == query.region && row.calendar == *calendar).ok_or(Halt::Broken(Broken::State("暦の情報の表の暦")))?;
+        let texts = row.texts.get(query.kind.wrapping_sub(1)).ok_or(Halt::Broken(Broken::State("暦の情報の表の種類")))?;
         for text in *texts {
-            out.push(encoded(text, query.code_page).ok_or(sake::win::state("暦の情報の表の文字"))?);
+            out.push(vec![Argument::Block(encoded(text, query.code_page).ok_or(Halt::Broken(Broken::State("暦の情報の表の文字")))?)]);
         }
     }
     Ok(out)
 }
 
+/// 呼び返しの答えに関わらず TRUE。
+const ENDINGS: Endings = Endings { stopped: Answer::new(TRUE), listed: Answer::new(TRUE) };
+
+/// 最後のエラーを変えない呼び返し。
+const fn quiet(invoke: Invoke) -> Reporting {
+    Reporting { error: None, invoke }
+}
+
+/// 最後のエラーを 0 にしてからの呼び返し。
+const fn cleared(invoke: Invoke) -> Reporting {
+    Reporting { error: Some(WinError::SUCCESS.number()), invoke }
+}
+
 /// `EnumCalendarInfoA`。
 ///
 /// # 契約
-/// - 拒む: 測っていない旗・地域・誤りの組み合わせは `Unsupported`
-/// - 後: `request_of` が断れば 0 とそのエラー。さもなければ (和暦の元号を初めて読むなら最後のエラーを 0 にして) 文字列を一つずつ呼び戻しへ渡し、0 が返るか尽きれば TRUE @test(sake::guests calinfo::the_default_host_matches_windows) @test(sake::guests calera::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, LocaleNumber, Number, Number)) -> Result<Reply, End>)]
-fn enum_calendar_info_a(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, locale, calendar, kind): (Va, LocaleNumber, Number, Number)) -> Result<Reply, End> {
-    let query = match request_of(proc.get(), locale.0, calendar.0, kind.0, ctx.core().code_page) {
-        Request::Refused(error) => return ctx.fail(error, 0),
-        Request::Unmeasured(case) => return Err(unsupported("EnumCalendarInfoA", case)),
-        Request::Enumerate(query) => query,
-    };
-    let texts = texts_of(&query)?;
-    if reads_eras(&query) && !ctx.dll().eras_read {
-        ctx.dll_mut().eras_read = true;
-        ctx.set_last_error(WinError::SUCCESS)?;
+/// - 拒む: 測っていない旗・地域・誤りの組み合わせは `Refused`
+/// - 後: [`request_of`] が断れば 0 とそのエラー。さもなければ (和暦の元号を初めて読むなら最後のエラーを 0 にして) 文字列を一つずつ呼び戻しへ渡し、0 が返るか尽きれば TRUE @test(sake::guests calinfo::the_default_host_matches_windows) @test(sake::guests calera::the_default_host_matches_windows) @test(the_first_eras_clear_the_error_once)
+pub struct EnumCalendarInfoA;
+
+impl Operation for EnumCalendarInfoA {
+    type Args = (Va, LocaleNumber, Number, Number);
+    type State<'a> = &'a mut dyn DateTexts;
+    type Ask = Reporting;
+    type Next = Callbacks;
+
+    fn start(state: &mut dyn DateTexts, (proc, locale, calendar, kind): Self::Args) -> Result<Step<Reporting, Callbacks>, Halt> {
+        let query = match request_of(proc.get(), locale.0, calendar.0, kind.0, state.code_page()) {
+            Request::Refused(error) => return Ok(Step::Done(Answer::fail(error, 0))),
+            Request::Unmeasured(case) => return Err(Halt::Refused(case.into())),
+            Request::Enumerate(query) => query,
+        };
+        let callbacks = Callbacks::new(proc, texts_of(&query)?);
+        let first = reads_eras(&query) && !core::mem::replace(state.eras_read(), true);
+        Ok(callbacks.next(if first { cleared } else { quiet }, ENDINGS.listed))
     }
-    Ok(series::each(proc, series::texts_only(texts), OnZero::Stop, TRUE))
+
+    fn resume(_: &mut dyn DateTexts, next: Callbacks, reply: Returned) -> Result<Step<Reporting, Callbacks>, Halt> {
+        Ok(next.returned(&reply, quiet, ENDINGS))
+    }
 }
