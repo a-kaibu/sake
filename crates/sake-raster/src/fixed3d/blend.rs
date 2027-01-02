@@ -6,6 +6,9 @@
 
 use super::color::{Rgba, each_byte, share};
 
+#[cfg(test)]
+mod tests;
+
 /// 割合の元。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Term {
@@ -108,51 +111,42 @@ impl Mix {
     }
 }
 
-/// 一つの段の、割合の元になる値。
+/// 一つの画素の、赤・緑・青・アルファの順の元と先の値。
 #[derive(Clone, Copy, Debug)]
-struct Lane<T> {
+struct Pair<T> {
     /// 元の値。
-    source: T,
+    source: [T; 4],
     /// 先の値。
-    target: T,
-    /// 元のアルファ。
-    source_alpha: T,
-    /// 1 から先のアルファを引いた値。
-    clear: T,
-    /// 先のアルファ。
-    target_alpha: T,
-    /// アルファの段か。
-    is_alpha: bool,
+    target: [T; 4],
 }
 
-impl Term {
-    /// 段 `lane` の値。
+impl Factor {
+    /// 四つの段の割合。`zero` と `full` は 0 と全てを表す値、`invert` は 1 から引く。
     ///
     /// # 契約
-    /// - 後: 元の値。`zero` と `full` は 0 と全てを表す値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    fn value<T: Copy + PartialOrd>(self, lane: &Lane<T>, zero: T, full: T) -> T {
-        match self {
-            Term::Zero => zero,
-            Term::White => full,
-            Term::Source => lane.source,
-            Term::SourceAlpha => lane.source_alpha,
-            Term::TargetAlpha => lane.target_alpha,
-            Term::Target => lane.target,
-            Term::Saturated if lane.is_alpha => full,
-            Term::Saturated if lane.source_alpha < lane.clear => lane.source_alpha,
-            Term::Saturated => lane.clear,
+    /// - 後: 段ごとの割合。SRCALPHASAT のアルファの段は全て @test(the_factors_and_the_mix_of_four_lanes_are_those_of_each_lane_alone)
+    fn shares<T: Copy + PartialOrd>(self, Pair { source, target }: &Pair<T>, [zero, full]: [T; 2], invert: fn(T) -> T) -> [T; 4] {
+        // 元の割合は画素に一度だけ見る。段ごとに見ると、段の数だけ分岐する。
+        let ([.., source_alpha], [.., target_alpha]) = (*source, *target);
+        let made = match self.term {
+            Term::Zero => [zero; 4],
+            Term::White => [full; 4],
+            Term::Source => *source,
+            Term::SourceAlpha => [source_alpha; 4],
+            Term::TargetAlpha => [target_alpha; 4],
+            Term::Target => *target,
+            Term::Saturated => {
+                let clear = invert(target_alpha);
+                let least = if source_alpha < clear { source_alpha } else { clear };
+                [least, least, least, full]
+            }
+        };
+        if !self.inverted {
+            return made;
         }
+        let [red, green, blue, alpha] = made;
+        [invert(red), invert(green), invert(blue), invert(alpha)]
     }
-}
-
-/// 元 `source` と先 `target` の段ごとの値。`invert` は 1 から引く。
-///
-/// # 契約
-/// - 後: 赤・緑・青・アルファの順の段 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-fn lanes<T: Copy>(source: Rgba<T>, target: Rgba<T>, invert: fn(T) -> T) -> [Lane<T>; 4] {
-    let ([sr, sg, sb, source_alpha], [tr, tg, tb, target_alpha]) = (source, target);
-    let lane = |source, target, is_alpha| Lane { source, target, source_alpha, clear: invert(target_alpha), target_alpha, is_alpha };
-    [lane(sr, tr, false), lane(sg, tg, false), lane(sb, tb, false), lane(source_alpha, target_alpha, true)]
 }
 
 /// 値 `value` と割合 `share` の積の、256 分の一の値。`exact` なら割合は ONE。
@@ -194,54 +188,49 @@ impl Blend {
     /// 8 ビットの描く先の、元 `source` と先 `target` を混ぜた色。
     ///
     /// # 契約
-    /// - 後: 段ごとの、8 ビットへ丸めた値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 後: 段ごとの、8 ビットへ丸めた値 @test(the_factors_and_the_mix_of_four_lanes_are_those_of_each_lane_alone)
     pub(super) fn whole(self, source: Rgba<u8>, target: Rgba<u8>) -> Rgba<u8> {
-        // 配列の `map` は wasm で呼び出しが残るので、四つの段を一つずつ混ぜる。
-        let mix = |lane: Lane<u8>| {
-            let of = |factor: Factor| {
-                let value = factor.term.value(&lane, 0, u8::MAX);
-                if factor.inverted { !value } else { value }
-            };
-            let (from, to) = (of(self.source), of(self.target));
-            let (one, two) = (product(lane.source, from, self.source == ONE), product(lane.target, to, self.target == ONE));
-            let sum = match self.mix {
-                Mix::Add => one.wrapping_add(two),
-                Mix::Subtract => one.wrapping_sub(two),
-                Mix::Reverse => two.wrapping_sub(one),
-                Mix::Least => return lane.source.min(lane.target),
-                Mix::Most => return lane.source.max(lane.target),
-            }
-            .max(0);
-            let [made, ..] = (sum.wrapping_add(128) >> 8).min(255).to_le_bytes();
+        let pair = Pair { source, target };
+        let ends = [0, u8::MAX];
+        let (from, to) = (self.source.shares(&pair, ends, |value| !value), self.target.shares(&pair, ends, |value| !value));
+        let (first, second) = (self.source == ONE, self.target == ONE);
+        let made = |sum: i32| {
+            let [made, ..] = (sum.max(0).wrapping_add(128) >> 8).min(255).to_le_bytes();
             made
         };
-        let [red, green, blue, alpha] = lanes(source, target, |value| !value);
-        [mix(red), mix(green), mix(blue), mix(alpha)]
+        let ([sr, sg, sb, sa], [tr, tg, tb, ta]) = (source, target);
+        let ([fr, fg, fb, fa], [gr, gg, gb, ga]) = (from, to);
+        let products = |source, share, target, other| (product(source, share, first), product(target, other, second));
+        let [red, green, blue, alpha] = [products(sr, fr, tr, gr), products(sg, fg, tg, gg), products(sb, fb, tb, gb), products(sa, fa, ta, ga)];
+        // 配列の `map` は wasm で呼び出しが残るので、四つの段を一つずつ混ぜる。
+        let summed = |join: fn((i32, i32)) -> i32| [made(join(red)), made(join(green)), made(join(blue)), made(join(alpha))];
+        match self.mix {
+            Mix::Add => summed(|(one, two)| one.wrapping_add(two)),
+            Mix::Subtract => summed(|(one, two)| one.wrapping_sub(two)),
+            Mix::Reverse => summed(|(one, two)| two.wrapping_sub(one)),
+            Mix::Least => [sr.min(tr), sg.min(tg), sb.min(tb), sa.min(ta)],
+            Mix::Most => [sr.max(tr), sg.max(tg), sb.max(tb), sa.max(ta)],
+        }
     }
 
     /// 他の形式の描く先の、元 `source` と先 `target` を混ぜた色。
     ///
     /// # 契約
-    /// - 後: 元を 0 から 1 で止めて単精度で混ぜた値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 後: 元を 0 から 1 で止めて単精度で混ぜた値 @test(the_factors_and_the_mix_of_four_lanes_are_those_of_each_lane_alone)
     pub(super) fn real(self, source: Rgba, target: Rgba) -> Rgba {
-        let mix = |lane: Lane<f32>| {
-            let of = |factor: Factor| {
-                let value = factor.term.value(&lane, 0.0, 1.0);
-                if factor.inverted { 1.0 - value } else { value }
-            };
-            let (one, two) = (lane.source * of(self.source), lane.target * of(self.target));
-            match self.mix {
-                Mix::Add => one + two,
-                Mix::Subtract => one - two,
-                Mix::Reverse => two - one,
-                Mix::Least => lane.source.min(lane.target),
-                Mix::Most => lane.source.max(lane.target),
-            }
-        };
         let [red, green, blue, alpha] = source;
         let held = [red.clamp(0.0, 1.0), green.clamp(0.0, 1.0), blue.clamp(0.0, 1.0), alpha.clamp(0.0, 1.0)];
-        let [red, green, blue, alpha] = lanes(held, target, |value| 1.0 - value);
-        [mix(red), mix(green), mix(blue), mix(alpha)]
+        let pair = Pair { source: held, target };
+        let ([sr, sg, sb, sa], [tr, tg, tb, ta]) = (held, target);
+        let ends = [0.0, 1.0];
+        let ([fr, fg, fb, fa], [gr, gg, gb, ga]) = (self.source.shares(&pair, ends, |value| 1.0 - value), self.target.shares(&pair, ends, |value| 1.0 - value));
+        match self.mix {
+            Mix::Add => [sr * fr + tr * gr, sg * fg + tg * gg, sb * fb + tb * gb, sa * fa + ta * ga],
+            Mix::Subtract => [sr * fr - tr * gr, sg * fg - tg * gg, sb * fb - tb * gb, sa * fa - ta * ga],
+            Mix::Reverse => [tr * gr - sr * fr, tg * gg - sg * fg, tb * gb - sb * fb, ta * ga - sa * fa],
+            Mix::Least => [sr.min(tr), sg.min(tg), sb.min(tb), sa.min(ta)],
+            Mix::Most => [sr.max(tr), sg.max(tg), sb.max(tb), sa.max(ta)],
+        }
     }
 
     /// 色 `source` を、先の画素の色 `target` に混ぜた色。`whole` は描く先の段がどれも 8 ビットか、`padded` は X の桁があるか。

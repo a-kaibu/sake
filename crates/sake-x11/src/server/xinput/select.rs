@@ -14,7 +14,7 @@ pub(super) const ALL_MASTERS: u16 = 1;
 
 /// 選んだ出来事の旗。番号 `n` の出来事はビット `n`。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct Mask(u64);
+pub(in crate::server) struct Mask(u64);
 
 impl Mask {
     /// `events` の番号の出来事。
@@ -26,6 +26,11 @@ impl Mask {
             rest = after;
         }
         Mask(bits)
+    }
+
+    /// 番号 `kind` の出来事を選んでいるか。
+    pub(in crate::server) fn has(self, kind: u16) -> bool {
+        self.any_of(Mask(1_u64.wrapping_shl(u32::from(kind))))
     }
 
     const fn any_of(self, other: Mask) -> bool {
@@ -122,23 +127,8 @@ impl Server {
         if device > ALL_MASTERS && !super::devices::exists(device) {
             return Err(Fail::Error(Code::Device, u32::from(device)));
         }
-        let mut mask = 0_u64;
-        let mut unknown = None;
-        for (at, &byte) in bytes.iter().enumerate() {
-            for bit in 0..8_u32 {
-                if byte & 1_u8.wrapping_shl(bit) == 0 {
-                    continue;
-                }
-                let event = sake_num::len32(at).absent(Absent::PastEnd, u32::MAX).saturating_mul(8).saturating_add(bit);
-                if event > LAST {
-                    // 知らない旗は、他の誤りより後に調べる。誤りの値は一番小さい番号。
-                    unknown = unknown.or(Some(event));
-                } else {
-                    mask |= 1_u64.wrapping_shl(event);
-                }
-            }
-        }
-        let mask = Mask(mask);
+        let (mask, unknown) = read_mask(&bytes);
+        // 知らない旗は、他の誤りより後に調べる。
         checked(device, root, length, mask)?;
         let Some(found) = self.windows.get(window) else { return Err(Fail::Error(Code::Window, window.0)) };
         if found.xinput.conflicts(client, device, mask) {
@@ -149,6 +139,26 @@ impl Server {
         }
         Ok(Chosen { device, mask })
     }
+}
+
+/// 旗の欄を読む。知らない旗があれば、その一番小さい番号も返す。
+pub(super) fn read_mask(bytes: &[u8]) -> (Mask, Option<u32>) {
+    let mut mask = 0_u64;
+    let mut unknown = None;
+    for (at, &byte) in bytes.iter().enumerate() {
+        for bit in 0..8_u32 {
+            if byte & 1_u8.wrapping_shl(bit) == 0 {
+                continue;
+            }
+            let event = sake_num::len32(at).absent(Absent::PastEnd, u32::MAX).saturating_mul(8).saturating_add(bit);
+            if event > LAST {
+                unknown = unknown.or(Some(event));
+            } else {
+                mask |= 1_u64.wrapping_shl(event);
+            }
+        }
+    }
+    (Mask(mask), unknown)
 }
 
 /// 旗の組み合わせの決まり。誤りの値は、問題の出来事の番号。

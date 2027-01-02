@@ -16,9 +16,9 @@ mod symbols;
 mod threads;
 
 use code::{fork, CHKSTK, abort, address, begin, checked, exit, host, isatty, jump, map, maskrune, pipe, raise, sort, trampoline, to_errno, unwinding, wrapper};
-use crate::bind::SECURITY;
+use crate::bind::{LIBICONV, LIBZ, SECURITY};
 use crate::foundation::library::COREFOUNDATION;
-use symbols::{ABORTS, BINDER, ERROR, HOSTED, LSEEK, SOCKETS, SORT, SPAWNING, TIME_ZONE, RANDOM, UNADDRESSED, UNIDENTIFIED, UNWINDING};
+use symbols::{ABORTS, BINDER, ERROR, HOSTED, LSEEK, SOCKETS, SORT, SPAWNING, TIME_ZONE, RANDOM, ZLIB, ICONV, UNADDRESSED, UNIDENTIFIED, UNWINDING};
 pub use symbols::WRAPPERS;
 
 /// コードを置く場所の大きさ。データの頁は、コードの始まりからこれだけ後ろ。
@@ -78,10 +78,10 @@ impl Library {
         self.symbols.iter().find(|(known, _)| *known == name).map(|(_, at)| *at)
     }
 
-    /// 自前のフレームワークに無い名前のうち、フレームワーク `from` のもので、ここに置いた関数の位置。
+    /// 自前のフレームワークに無い名前のうち、ライブラリ `from` のもので、ここに置いた関数の位置。
     ///
     /// # 契約
-    /// - 後: CoreFoundation は時間帯の名前を引く関数、Security は暗号の乱数だけを引ける
+    /// - 後: CoreFoundation は時間帯の名前を引く関数、Security は暗号の乱数、libz と libiconv はそれぞれの関数だけを引ける
     ///   @test(frameworks_give_only_their_own_functions)
     #[must_use]
     pub fn framework(&self, from: &[u8], name: &[u8]) -> Option<usize> {
@@ -89,6 +89,10 @@ impl Library {
             &TIME_ZONE
         } else if from == SECURITY {
             &RANDOM
+        } else if from == LIBZ {
+            &ZLIB
+        } else if from == LIBICONV {
+            &ICONV
         } else {
             &[]
         };
@@ -160,7 +164,7 @@ pub fn library(base: u64) -> Library {
     fork(&mut code);
     symbols.push((b"___maskrune", begin(&mut code)));
     maskrune(&mut code);
-    for (name, function) in HOSTED.into_iter().chain(SPAWNING).chain(TIME_ZONE).chain(RANDOM) {
+    for (name, function) in HOSTED.into_iter().chain(SPAWNING).chain(TIME_ZONE).chain(RANDOM).chain(ZLIB).chain(ICONV) {
         symbols.push((name, begin(&mut code)));
         // mov r10, rcx (四つめの引数。syscall は RCX を壊す) ; 呼び出し ; ret
         code.extend_from_slice(&[0x49, 0x89, 0xCA]);

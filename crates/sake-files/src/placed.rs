@@ -1,6 +1,7 @@
 //! ホストが渡すもの (動的リンカと共有ライブラリ、ゲストに読ませるファイル) を、木に置く。どの OS の層にも依らない。
 
-use crate::store::Store;
+use crate::open::stored;
+use crate::store::{Borrowed, Origin, Outside, Store};
 use crate::{Answer, Files, Identity, Kind, Path, Stamp, Touch};
 
 /// 置いたファイルとディレクトリの権限: 持ち主だけが書けて、誰でも読めて実行できる。
@@ -50,12 +51,28 @@ impl<S: Store> Files<S> {
     }
 }
 
+impl<O: Origin> Files<Outside<O>> {
+    /// ホストの中身 `far` を中身に持つファイルを、根からの名前 `path` に [`Files::host_put`] の
+    /// ファイルと同じく置く。中身は読むときに取りに行く。
+    ///
+    /// # 契約
+    /// - 拒む: もう在ればその理由
+    /// - 後: `path` はホストの中身のファイルで、時刻は `stamp` @test(a_lent_file_reads_like_a_put_one)
+    /// - 失敗: 変えうる self — 名前を作った後で断る
+    pub fn host_lend(&mut self, path: &[u8], owner: Identity, far: Borrowed, stamp: Stamp) -> Answer<()> {
+        let content = self.supply_empty(path, owner, PLACED_MODE)?;
+        self.store.lend(content, far).map_err(stored)?;
+        let reached = self.reach(Path::here(path), false)?;
+        self.tree.set_times(reached.node, Touch { accessed: stamp, modified: stamp })
+    }
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use proptest::prelude::*;
 
     use super::*;
-    use crate::store::InMemory;
+    use crate::store::{InMemory, Key};
     use crate::{Process, Rules, Start, Time};
 
     pub(crate) const OWNER: Identity = Identity { user: 7, group: 8 };
@@ -63,6 +80,17 @@ pub(crate) mod tests {
     pub(crate) fn files() -> Files<InMemory> {
         let start = Start { process: Process(2), identity: OWNER, root: OWNER, mode: 0o755, mask: 0o022, descriptors: 8, now: Time { seconds: 0, nanos: 0 } };
         Files::new(Rules::LINUX, start, InMemory::new(1 << 20))
+    }
+
+    #[test]
+    fn a_lent_file_reads_like_a_put_one() {
+        let start = Start { process: Process(2), identity: OWNER, root: OWNER, mode: 0o755, mask: 0o022, descriptors: 8, now: Time { seconds: 0, nanos: 0 } };
+        let mut files = Files::new(Rules::LINUX, start, Outside::new(1 << 20, vec![b"contents".to_vec()]));
+        let stamp = Stamp::At(Time { seconds: 5, nanos: 6 });
+        files.host_lend(b"/d/f", OWNER, Borrowed { key: Key(0), size: 8 }, stamp).unwrap();
+        assert!(files.host_lend(b"/d/f", OWNER, Borrowed { key: Key(0), size: 8 }, stamp).is_err());
+        let shown = files.stat(Path::here(b"/d/f"), false).unwrap();
+        assert_eq!((shown.owner, shown.size, shown.times.modified), (OWNER, 8, Time { seconds: 5, nanos: 6 }));
     }
 
     proptest! {

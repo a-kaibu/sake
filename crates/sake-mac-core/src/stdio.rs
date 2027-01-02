@@ -7,7 +7,7 @@ use core::num::NonZeroUsize;
 
 mod function;
 
-pub use function::{Function, Locking, Spawning, Zone, Unwind};
+pub use function::{Function, Codec, Locking, Spawning, Zone, Unwind};
 
 /// ホストの呼び出しの種類の印 (RAX の上の 8 ビット)。XNU のどの種類でもない。libSystem の頁の外の `syscall` では意味を持たない。
 pub const CLASS: u32 = 0x7F00_0000;
