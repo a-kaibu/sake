@@ -12,6 +12,7 @@ use sake_winfiles::path::decode;
 use sake_winfiles::path::encode_units;
 
 use crate::cases::ImagehlpCase;
+use sake_ordered::BTreeMap;
 use crate::symbols::{Debugging, Invaded, Session, guest, own};
 
 /// 探す道の長さの上限 (単位)。
@@ -70,7 +71,7 @@ fn initialize<D: Debugging>(mut state: D, (process, path, invade): (Handle, Va, 
     let (search, error) = chosen(&mut state, path, chars)?;
     // 取り込むと、モジュールを読んだ後の最後のエラーは 0。
     let error = if invaded == Invaded::Loaded { WinError::SUCCESS } else { error };
-    state.sessions().opened.insert(process, Session { invaded, chars, references: 1, search });
+    state.sessions().opened.insert(process, Session { invaded, chars, references: 1, search, added: BTreeMap::new() });
     Ok(Answer::fail(error, 1))
 }
 

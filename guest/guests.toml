@@ -14870,6 +14870,23 @@ exports = ["/export:marker_one", "/export:marker_two", "/export:zz_first", "/exp
 machine = "x64"
 
 [[guest]]
+name = "dbgmodinfo"
+about = "dbghelp の SymLoadModule64 と SymGetModuleInfo64 のゲスト (`guest/dbgmodinfo.c`、Firefox・Node.js)。"
+golden = true
+exit = 42
+codepage = 1252
+exports = ["/export:marker_one"]
+
+[[guest]]
+name = "x64dbgmodinfo"
+about = "dbgmodinfo の x64 版 (`guest/x64dbgmodinfo.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+exports = ["/export:marker_one"]
+machine = "x64"
+
+[[guest]]
 name = "stackframe"
 about = "StackWalk64 の作ったフレームの鎖のゲスト (`guest/stackframe.c`)。"
 golden = true
@@ -21587,6 +21604,13 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "mixerw"
+about = "ミキサーの W 版と mixerGetID を測るゲスト (`guest/mixerw.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "wicencgifc"
 about = "WIC の GIF のエンコーダーの呼び出しの順と色の表"
 golden = true
@@ -21619,4 +21643,12 @@ name = "gmtie"
 about = "端点が画素の間に来る GM_ADVANCED の化粧線のゲスト (`guest/gmtie.c`)。"
 golden = true
 exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64mixerw"
+about = "x64 の mixerw (`guest/x64mixerw.c`)。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252

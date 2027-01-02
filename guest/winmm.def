@@ -13,9 +13,13 @@ mciSendStringA@16
 mciSendStringW@16
 mixerClose@4
 mixerGetControlDetailsA@12
+mixerGetControlDetailsW@12
+mixerGetID@12
 mixerGetDevCapsA@12
 mixerGetLineControlsA@12
+mixerGetLineControlsW@12
 mixerGetLineInfoA@12
+mixerGetLineInfoW@12
 mixerGetNumDevs@0
 mixerOpen@20
 mixerSetControlDetails@12

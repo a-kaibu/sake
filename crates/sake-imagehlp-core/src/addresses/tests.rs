@@ -9,18 +9,18 @@ use crate::search::sym_initialize;
 use crate::symbols::Sessions;
 
 /// 像の大きさ。
-const SIZE: u32 = 0x1000;
+pub(crate) const SIZE: u32 = 0x1000;
 
 /// export と `.pdata` を持つ x64 の像を一つ置いたプロセス。
-struct Fake {
+pub(crate) struct Fake {
     sessions: Sessions,
-    heap: SoleHeap,
-    base: u32,
+    pub(crate) heap: SoleHeap,
+    pub(crate) base: u32,
 }
 
 impl Fake {
     /// `exports` は名前の表の順の位置、`functions` は重ならない関数の始まりと長さ。
-    fn new(exports: &[u32], functions: &[(u32, u32)], coff: u32) -> Self {
+    pub(crate) fn new(exports: &[u32], functions: &[(u32, u32)], coff: u32) -> Self {
         let mut heap = SoleHeap::new();
         let base = heap.take(SIZE, true).unwrap().unwrap();
         let count = u32::try_from(exports.len()).unwrap();
@@ -77,9 +77,16 @@ impl Debugging for &mut Fake {
         Ok(None)
     }
 
+    fn module_path(&mut self, base: u32) -> Option<Vec<u8>> {
+        (base == self.base).then(|| b"C:\\game\\game.exe".to_vec())
+    }
+
+    fn file_exists(&mut self, _path: &[u8]) -> Result<bool, Halt> {
+        Ok(false)
+    }
 }
 
-const ME: Handle = Handle(0xFFFF_FFFF);
+pub(crate) const ME: Handle = Handle(0xFFFF_FFFF);
 
 proptest! {
     /// 番地のシンボルは、位置ごとに名前の順で先の一つを残した一覧を後ろから探すのと同じ。
