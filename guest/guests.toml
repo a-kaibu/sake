@@ -1262,6 +1262,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipapa"
+about = "GDI+ の GdipAddPathString の揃え"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -3708,6 +3714,10 @@ about = "読み出しを待つスレッドを残してプロセスが終了す�
 [[guest]]
 name = "benchclick"
 about = "ベンチの台本の駆動のゲスト (`guest/benchclick.c`): `BENCH-WAIT 1 click` と書いてクリックを待つ。 Windows 実機ではクリックする者がいないので golden を持たない。"
+
+[[guest]]
+name = "glloop"
+about = "性能の契約の OpenGL のゲスト (`guest/glloop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
 
 [[guest]]
 name = "d3d9loop"
@@ -7550,7 +7560,7 @@ golden = true
 
 [[guest]]
 name = "d3d9flip"
-about = "裏の面が二つと三つの装置の Present のゲスト (`guest/d3d9flip.c`)。"
+about = "DISCARD と FLIP の、裏の面が一つから三つの装置の Present のゲスト (`guest/d3d9flip.c`)。"
 golden = true
 
 [[guest]]
@@ -16750,6 +16760,21 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "power"
+about = "電源の設定の知らせを読むゲスト (`guest/power.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64power"
+about = "power を x64 で動かすゲスト (`guest/x64power.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "appask"
 about = "実際のアプリが使う user32 の小さな関数の答えを読むゲスト (`guest/appask.c`)。"
 golden = true
@@ -20329,6 +20354,21 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "services"
+about = "advapi32 のサービス制御の関数のゲスト (`guest/services.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64services"
+about = "guest/services.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true
@@ -20941,6 +20981,13 @@ golden = true
 [[guest]]
 name = "icmprof"
 about = "GetICMProfileA・W のゲスト (`guest/icmprof.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencidx"
+about = "WriteSource のパレットの形式の源"
 golden = true
 exit = 42
 codepage = 1252

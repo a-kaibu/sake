@@ -73,4 +73,5 @@ const X64_MEDIA_SOURCES: &[&str] = &[
     include_str!("../../../../../guest/etwprov.c"),
     include_str!("../../../../../guest/sddlconv.c"),
     include_str!("../../../../../guest/profnames.c"), include_str!("../../../../../guest/x64profnames.c"), include_str!("../../../../../guest/profile.c"), include_str!("../../../../../guest/x64profile.c"), include_str!("../../../../../guest/profilew.c"), include_str!("../../../../../guest/x64profilew.c"), include_str!("../../../../../guest/profwrite.c"), include_str!("../../../../../guest/x64profwrite.c"),
+    include_str!("../../../../../guest/services.c"),
 ];
