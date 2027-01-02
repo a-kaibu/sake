@@ -1,7 +1,8 @@
 //! JPEG の符号化器の引数と中身 (guest/gdipjpg.golden)。
 
 use sake_gdiplus_rules::loaded::RawFormat;
-use sake_gdiplus_rules::pixel::jpeg::{self, Entry, Quality};
+use sake_gdiplus_rules::pixel::jpeg::{self, Entry, Parameter, Quality};
+use sake_geom::Size;
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
@@ -38,7 +39,7 @@ pub(super) fn asked(state: &mut State<'_>, image: u32, params: Va) -> Result<Opt
     for (at, word) in id.as_chunks_mut::<4>().0.iter_mut().zip([first, second, third, fourth]) {
         *at = word.to_le_bytes();
     }
-    match jpeg::entry(id, number, kind) {
+    match jpeg::entry(Parameter { id, number, kind }) {
         Entry::Default => Ok(Some(Quality::default())),
         Entry::Invalid => Ok(None),
         Entry::Unmeasured => Err(unmeasured()),
@@ -57,5 +58,5 @@ pub(super) fn file_of(state: &mut State<'_>, image: u32, quality: Quality) -> Re
         let source = state.guest.read_vec(place(&plane, 0, y), plane.span(plane.width))?;
         rows.extend(jpeg::row(plane.format, &source, plane.width).ok_or_else(unmeasured)?);
     }
-    jpeg::file((plane.width, plane.height), dpi, quality, &rows).ok_or_else(unmeasured)
+    jpeg::file(Size { width: plane.width, height: plane.height }, dpi, quality, &rows).ok_or_else(unmeasured)
 }

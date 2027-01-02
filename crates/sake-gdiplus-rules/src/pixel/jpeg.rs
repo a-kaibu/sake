@@ -1,5 +1,6 @@
 //! GDI+ の JPEG の符号化器 (guest/gdipjpg.golden)。ファイルは [`sake_image::jpeg_write`] の書くもの (WIC のエンコーダーと同じ) と同じ。
 
+use sake_geom::Size;
 use sake_image::jpeg_write::{self, Custom, Header, Pixels, Sampling, density};
 use sake_vector::real::Real;
 
@@ -39,14 +40,14 @@ pub fn row(format: PixelFormat, source: &[u8], width: u32) -> Option<Vec<u8>> {
     }
 }
 
-/// 幅と高さが `size` で横と縦の dpi が `dpi` の、行 `rows` (上から詰めた青・緑・赤) のファイル。書けなければ `None`。
+/// 大きさが `size` で横と縦の dpi が `dpi` の、行 `rows` (上から詰めた青・緑・赤) のファイル。書けなければ `None`。
 ///
 /// # 契約
 /// - 後: 幅と高さが `size` の JPEG @proptest(sake_gdiplus_rules::pixel::jpeg::tests::a_file_starts_and_ends_as_a_jpeg)
 #[must_use]
-pub fn file(size: (u32, u32), dpi: [Real; 2], quality: Quality, rows: &[u8]) -> Option<Vec<u8>> {
+pub fn file(size: Size<u32>, dpi: [Real; 2], quality: Quality, rows: &[u8]) -> Option<Vec<u8>> {
     let [across, down] = dpi.map(|dpi| density(f64::from(f32::from_bits(dpi.bits()))));
-    let header = Header { width: size.0, height: size.1, pixels: Pixels::Bgr, jfif: Some([across?, down?]), quality, sampling: Sampling::Quarter };
+    let header = Header { width: size.width, height: size.height, pixels: Pixels::Bgr, jfif: Some([across?, down?]), quality, sampling: Sampling::Quarter };
     jpeg_write::file(&header, &Custom::default(), rows).ok()
 }
 
@@ -61,6 +62,17 @@ pub enum Entry {
     Invalid,
     /// 測っていない引数。
     Unmeasured,
+}
+
+/// 引数の見出し。
+#[derive(Clone, Copy, Debug)]
+pub struct Parameter {
+    /// 引数の GUID。
+    pub id: [u8; 16],
+    /// 値の数。
+    pub number: u32,
+    /// 値の型。
+    pub kind: u32,
 }
 
 /// GUID の欄を並べた 16 バイト。
@@ -87,12 +99,12 @@ const OTHERS: [[u8; 16]; 10] = [
     guid(0xa219_bbc9, 0x0a9d, 0x4005, [0xa3, 0xee, 0x3a, 0x42, 0x1b, 0x8b, 0xb0, 0x6c]),
 ];
 
-/// GUID が `id`、値の数が `number`、型が `kind` の引数の意味 (guest/gdipjpg.golden: 画質は Long の値一つだけ)。
+/// 引数の見出し `heading` の意味 (guest/gdipjpg.golden: 画質は Long の値一つだけ)。
 ///
 /// # 契約
 /// - 後: 画質は、値が一つの Long のときだけ [`Entry::Quality`] @proptest(sake_gdiplus_rules::pixel::jpeg::tests::only_one_long_is_a_quality)
 #[must_use]
-pub fn entry(id: [u8; 16], number: u32, kind: u32) -> Entry {
+pub fn entry(Parameter { id, number, kind }: Parameter) -> Entry {
     let long = number == 1 && kind == 4;
     match (id == QUALITY, long) {
         (true, true) => Entry::Quality,
