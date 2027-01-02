@@ -21,13 +21,20 @@ use crate::cases::Kernel32Case;
 use crate::sync::{MutexKey, Mutexes};
 use crate::ticks::Periods;
 
+/// 時間を区切る待ちを数え始める時刻 = 呼んだ今。
+///
+/// kome の時刻はホストから読んだ所までしか進んでいない (命令を決まった数だけ実行するごとと、眠る前に読む) ので、
+/// 期限の元にはできない。互換層は `Env::started` でホストの今を読んで作る。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Started(pub Instant);
+
 /// 今から `millis` ミリ秒の待ちの期限 (INFINITE なら無し)。0 は今 (待たずに確かめるだけ)、他は時計の割り込みで
 /// 解ける ([`Periods::wake_after`]、Windows 実機: guest/sleepgrid.golden)。
 ///
 /// # 契約
 /// - 後: INFINITE なら `Deadline::Never`、0 なら今、他は今から `millis` ミリ秒の後の最初の時計の割り込み @test(sake::guests sleepgrid::the_default_host_matches_windows)
 #[must_use]
-pub fn deadline_after(periods: &Periods, now: Instant, millis: u32) -> Deadline {
+pub fn deadline_after(periods: &Periods, Started(now): Started, millis: u32) -> Deadline {
     match millis {
         INFINITE => Deadline::Never,
         0 => Deadline::At(now),
@@ -41,7 +48,7 @@ pub struct Clock<'a> {
     /// 時計の割り込みの間隔。
     pub periods: &'a Periods,
     /// 今の時刻。
-    pub now: Instant,
+    pub now: Started,
 }
 
 impl Clock<'_> {

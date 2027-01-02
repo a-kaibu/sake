@@ -132,7 +132,8 @@ fn msg_wait_for_multiple_objects(ctx: &mut Ctx<'_, '_, User>, (count, handles, a
         Ok(objects) => objects,
         Err(reply) => return Ok(reply),
     };
-    let deadline = deadline_after(&ctx.core().periods, ctx.now(), millis.0);
+    let from = ctx.env().started();
+    let deadline = deadline_after(&ctx.core().periods, from, millis.0);
     let thread = ctx.thread();
     evaluate(ctx, thread, MsgWait { objects, all: all.0 != 0, deadline, mask: mask.0, caller: Caller::MsgWait, available: false, alertable: false })
 }
@@ -151,7 +152,8 @@ fn msg_wait_for_multiple_objects_ex(ctx: &mut Ctx<'_, '_, User>, (count, handles
         Ok(objects) => objects,
         Err(reply) => return Ok(reply),
     };
-    let deadline = deadline_after(&ctx.core().periods, ctx.now(), millis.0);
+    let from = ctx.env().started();
+    let deadline = deadline_after(&ctx.core().periods, from, millis.0);
     let thread = ctx.thread();
     let wait = MsgWait {
         objects,

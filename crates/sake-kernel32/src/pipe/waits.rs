@@ -73,7 +73,8 @@ fn wait_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Ch
     }
     let millis = if millis.0 == 0 { ctx.dll().pipes.patience(&name).ok_or(state("待つ名前のパイプが無い"))? } else { millis.0 };
     let (thread, process) = (ctx.thread(), ctx.process());
-    let deadline = deadline_after(&ctx.core().periods, ctx.now(), millis);
+    let from = ctx.env().started();
+    let deadline = deadline_after(&ctx.core().periods, from, millis);
     let signal = signal_of(ctx, thread)?;
     ctx.dll_mut().pipes.waiters.asleep.insert(thread, Waiter { process, signal, name });
     match or_limit(ctx.env().kernel.wait(thread, &[signal], WaitMode::Any, deadline, Interruptible::No))? {

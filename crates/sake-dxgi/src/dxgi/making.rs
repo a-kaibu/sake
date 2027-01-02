@@ -144,7 +144,8 @@ impl Carry<Dxgi> for Hold {
                 Held::Made(ctx.env().kernel.create_object(process, SignalSpec::new(SignalMode::Consume, 1))?)
             }
             Hold::Park { signal, millis } => {
-                let deadline = deadline_after(&ctx.core().periods, ctx.now(), millis);
+                let from = ctx.env().started();
+                let deadline = deadline_after(&ctx.core().periods, from, millis);
                 let wait = Wait { signals: Signals::One(signal), mode: WaitMode::Any, deadline, alertable: false };
                 return Ok(match Carry::<Dxgi>::carry(wait, ctx, keep)? {
                     Carried::Now(woken, keep) => Carried::Now(Held::Woken(woken), keep),

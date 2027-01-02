@@ -57,8 +57,9 @@ pub(super) fn read_song(ctx: &mut Ctx<'_, '_, Quartz>, path: &HostPath) -> Resul
 ///
 /// # 契約
 /// - 後: kernel32 の `deadline_after` の答え @test(sake::guests graphmidi::the_default_host_matches_windows)
-pub(super) fn deadline(ctx: &Ctx<'_, '_, Quartz>, millis: u32) -> Deadline {
-    ctx.core().deadline(ctx.now(), millis)
+pub(super) fn deadline(ctx: &mut Ctx<'_, '_, Quartz>, millis: u32) -> Deadline {
+    let from = ctx.env().started();
+    ctx.core().deadline(from, millis)
 }
 
 /// 列を覗いた待ちの後始末 (user32 の [`waited::peeked`])。

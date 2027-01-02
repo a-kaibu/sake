@@ -1,8 +1,8 @@
 //! 待つハンドルの中身 (kernel32 の待つ関数は [`sake_kernel32_core::wait::calls`])。
 
 
-use kome::{Deadline, Instant, Kernel, ObjectId, ThreadId};
-pub use sake_kernel32_core::wait::calls::deadline_after;
+use kome::{Deadline, Kernel, ObjectId, ThreadId};
+pub use sake_kernel32_core::wait::calls::{Started, deadline_after};
 use sake_kernel32_core::handles::FileKey;
 use sake_kernel32_core::wait::handles::{Outside};
 use sake_kernel32_core::wait::signals::Signals;
@@ -12,7 +12,7 @@ use crate::win::{Core, Env};
 impl Core {
     /// 時刻 `now` から `millis` ミリ秒の待ちの期限 ([`deadline_after`])。
     #[must_use]
-    pub fn deadline(&self, now: Instant, millis: u32) -> Deadline {
+    pub fn deadline(&self, now: Started, millis: u32) -> Deadline {
         deadline_after(&self.periods, now, millis)
     }
 }
