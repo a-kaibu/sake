@@ -17266,6 +17266,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "imagereplace"
+about = "ImageList_Replace と ImageList_GetIcon を確かめるゲスト (`guest/imagereplace.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listresicon"
 about = "comctl32 の、資源のアイコンを画像の並びへ足すのを問うゲスト (`guest/listresicon.c`)。"
 golden = true

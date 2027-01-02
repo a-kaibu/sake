@@ -13,7 +13,8 @@ use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_gdi32::Hgdi;
 use sake_gdi32::draw::Grain;
 use sake_save::Save;
-use sake_user32_core::iconmake::{self, CopyBitmap, CreateIconIndirect, Plane};
+use sake_user32_core::iconmake::{self, CopyBitmap, CreateIconIndirect};
+pub use sake_user32_core::iconmake::{Faces, Plane};
 use sake_user32_core::iconres::{View, create_icon_from_resource, create_icon_from_resource_ex};
 
 use crate::User;
@@ -24,6 +25,15 @@ pub static APIS: [Api; 3] = [
     row!(User32, "CreateIconFromResource", pure(makers) create_icon_from_resource),
     row!(User32, "CreateIconFromResourceEx", pure(makers) create_icon_from_resource_ex),
 ];
+
+/// 面 `faces` のアイコンを作って `user` に覚える (comctl32 の ImageList_GetIcon)。
+///
+/// # 契約
+/// - 拒む: ハンドルが尽きれば `None`
+/// - 後: [`iconmake::listed_icon`] @test(sake::guests imagereplace::the_default_host_matches_windows)
+pub fn icon_of_faces(user: &mut User, faces: Faces) -> Option<u32> {
+    iconmake::listed_icon(&mut user.cursors, faces)
+}
 
 /// 資源の像から作る関数の借りる状態。
 fn makers<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
