@@ -99,7 +99,7 @@ fn export(mut crypto: Crypto<'_>, (key, wrap, kind, flags, data, size): (Hcrypt,
             public: true,
         },
         AnyKey::Private(key) => Exported { blob: key.export(request), left: key.left_behind(request), public: false },
-        AnyKey::Rc4(_) => return Err(other()),
+        AnyKey::Symmetric(_) => return Err(other()),
     };
     if size.get() == 0 {
         return Err(Stop::Told(WinError::INVALID_PARAMETER));
@@ -152,7 +152,7 @@ fn verify(mut crypto: Crypto<'_>, (hash, signature, size, key, description, flag
     let public = match crypto.state.key(key)? {
         AnyKey::Public(public) => public.clone(),
         AnyKey::Private(private) => private.public().ok_or_else(other)?,
-        AnyKey::Rc4(_) => return Err(other()),
+        AnyKey::Symmetric(_) => return Err(other()),
     };
     if signature.get() == 0 {
         return Err(Stop::Told(WinError::INVALID_PARAMETER));
