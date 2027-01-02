@@ -17,18 +17,15 @@ static const char SOURCE[] =
     "int at(IN i) { return int(i.p.x) + int(i.p.y) * 8 - 3; }\n"
     "float4 typed_(IN i) : SV_Target { return t.Load(at(i)); }\n"
     "float4 swizzled_(IN i) : SV_Target { return t[at(i)].wzyx; }\n"
-    "uint4 whole_(IN i) : SV_Target { return u.Load(at(i)); }\n"
-    "int4 signed_(IN i) : SV_Target { return s.Load(at(i)); }\n"
-    "uint4 pair_(IN i) : SV_Target { PAIR p = r[at(i)]; return uint4(asuint(p.first), p.second, asuint(p.first.y)); }\n"
-    "uint4 raw_(IN i) : SV_Target { return b.Load4(at(i) * 4); }\n"
-    "uint4 byte_(IN i) : SV_Target { return uint4(b.Load(at(i) * 4 + 4), b.Load2(at(i) * 8), 7); }\n"
-    "uint4 count_(IN i) : SV_Target { uint a, c, d, e, f; t.GetDimensions(a); u.GetDimensions(c); r.GetDimensions(d, e); b.GetDimensions(f); return uint4(a + c * 256, d, e, f); }\n"
-    "uint4 signedcount_(IN i) : SV_Target { uint a; s.GetDimensions(a); return uint4(a, a * 2, 0, 1); }\n";
+    "float4 whole_(IN i) : SV_Target { return asfloat(u.Load(at(i))); }\n"
+    "float4 signed_(IN i) : SV_Target { return asfloat(s.Load(at(i))); }\n"
+    "float4 pair_(IN i) : SV_Target { PAIR p = r[at(i)]; return asfloat(uint4(asuint(p.first), p.second, asuint(p.first.y))); }\n"
+    "float4 raw_(IN i) : SV_Target { return asfloat(b.Load4(at(i) * 4)); }\n"
+    "float4 byte_(IN i) : SV_Target { return asfloat(uint4(b.Load(at(i) * 4 + 4), b.Load2(at(i) * 8), 7)); }\n"
+    "float4 count_(IN i) : SV_Target { uint a, c, d, e, f; t.GetDimensions(a); u.GetDimensions(c); r.GetDimensions(d, e); b.GetDimensions(f); return asfloat(uint4(a + c * 256, d, e, f)); }\n"
+    "float4 signedcount_(IN i) : SV_Target { uint a; s.GetDimensions(a); return asfloat(uint4(a, a * 2, 0, 1)); }\n";
 
 static const char *const PIXELS[] = {"typed_", "swizzled_", "whole_", "signed_", "pair_", "raw_", "byte_", "count_", "signedcount_"};
-/* 描く先の形: 小数 (2)、符号の無い整数 (3)、符号のある整数 (4)。 */
-static const DWORD INTO[] = {0, 0, 1, 2, 1, 1, 1, 1, 1};
-
 static COMPILE compile;
 
 static const void *build(const char *entry, DWORD *size) {
@@ -59,7 +56,7 @@ void entry(void) {
     static const DWORD FORMATS[][3] = {{2, 3, 4}, {28, 42, 59}, {10, 30, 14}, {41, 62, 43}, {24, 57, 38}, {26, 7, 64}, {87, 36, 32}, {34, 12, 18}, {61, 25, 52}, {6, 17, 8}, {11, 50, 43}, {13, 42, 43}, {16, 42, 43}, {31, 42, 43}, {35, 42, 43}, {37, 42, 43}, {49, 42, 43}, {51, 42, 43}, {54, 42, 43}, {56, 42, 43}, {58, 42, 43}, {63, 42, 43}};
     static const DWORD SHOWN[][2] = {{0, 64}, {5, 20}};
     static DWORD words[1024];
-    TARGET into[3];
+    TARGET into;
     void *data, *pairs, *bytes, *views[5], *none[5] = {NULL, NULL, NULL, NULL, NULL};
     DWORD at, format, shown, size;
     HANDLE library;
@@ -73,9 +70,7 @@ void entry(void) {
     data = filled(sizeof words, 0, 0, words);
     pairs = filled(40 * 12, 0x40, 12, words);
     bytes = filled(256, 0x20, 0, words);
-    into[0] = target(8, 8, FLOATS);
-    into[1] = target(8, 8, 3);
-    into[2] = target(8, 8, 4);
+    into = target(8, 8, FLOATS);
     for (shown = 0; shown < 3; shown++) {
         put_value("shown", shown);
         done();
@@ -95,12 +90,10 @@ void entry(void) {
             done();
             for (at = 0; at < MANY(PIXELS); at++) {
                 const void *code = build(PIXELS[at], &size);
-                TARGET *to = &into[INTO[at]];
                 use(shader(code, size));
-                CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 1, &to->view, to->deep_view);
-                clear(to, 9, 9, 9, 9);
+                clear(&into, 9, 9, 9, 9);
                 whole(0.5f, -0.31f, -0.17f, 1.29f, 1.43f, 0, 0);
-                show(PIXELS[at], to, 1);
+                show(PIXELS[at], &into, 1);
             }
         }
     }
