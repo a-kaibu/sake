@@ -38,7 +38,9 @@ impl Function for GetParameterDesc {
     type Args = (ComObject, Handle, Va);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), out): Self::Args) -> Result<Begun, Halt> {
-        let index = match parameter(screen, this, handle)? {
+        let at = screen.addressed(this, handle)?;
+        let this = at.on();
+        let index = match parameter(screen, at)? {
             Parent::Found(index) => index,
             Parent::Unknown => return Ok(Begun::Answer(INVALIDCALL)),
             Parent::Top => return Err(refused(EffectCase::UnmeasuredHandle)),
@@ -55,7 +57,9 @@ impl Function for GetTechniqueDesc {
     type Args = (ComObject, Handle, Va);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), out): Self::Args) -> Result<Begun, Halt> {
-        let Some(index) = technique(screen, this, handle)? else { return Ok(Begun::Answer(INVALIDCALL)) };
+        let at = screen.addressed(this, handle)?;
+        let this = at.on();
+        let Some(index) = technique(screen, at)? else { return Ok(Begun::Answer(INVALIDCALL)) };
         let words = screen.effect(this)?.technique_desc(index).ok_or(refused(EffectCase::BrokenEffect))?;
         put(screen, out, &words)
     }
@@ -68,7 +72,9 @@ impl Function for GetPassDesc {
     type Args = (ComObject, Handle, Va);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), out): Self::Args) -> Result<Begun, Halt> {
-        let Given::Item(Item::Pass(pass)) = given(screen, this, handle)? else { return Err(refused(EffectCase::UnmeasuredHandle)) };
+        let at = screen.addressed(this, handle)?;
+        let this = at.on();
+        let Given::Item(Item::Pass(pass)) = given(screen, at)? else { return Err(refused(EffectCase::UnmeasuredHandle)) };
         let words = screen.effect(this)?.pass_desc(pass).ok_or(refused(EffectCase::ComputedShader))?;
         put(screen, out, &words)
     }

@@ -1,5 +1,6 @@
 //! `ptrace` が読み書きする、一つのスレッドの CPU。
 
+use sake_linux_core::ptrace::hardware::Hardware;
 use sake_linux_core::userns::{Global, Ids};
 use sake_linux_core::ptrace::{Layout, Regset, Stop};
 use sake_linux_core::signals::siginfo;
@@ -81,6 +82,12 @@ pub trait Debuggee {
 
     /// 呼び出しの入りで止まるときの状態 (答えのレジスタは -ENOSYS) にする。
     fn enter_call(&mut self);
+
+    /// x86 のデバッグレジスタ。持たない CPU は `None`。
+    fn hardware(&mut self) -> Option<&mut Hardware>;
+
+    /// ハードウェアのブレークポイントと監視点を捨てる (作った子は持たない)。
+    fn forget_hardware(&mut self);
 
     /// 行わない呼び出しのレジスタを、呼ぶ前の値に戻す (Linux の `syscall_rollback`)。
     fn rollback(&mut self);

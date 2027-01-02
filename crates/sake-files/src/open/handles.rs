@@ -38,6 +38,7 @@ impl<S: Store> Files<S> {
             Target::Counter(id) => Ok(self.table.counter_state(id)?.ready(self.table.pending_signals)),
             Target::Notifier(id) => self.table.notifier_ready(id),
             Target::Process(id) => self.table.watched_ready(id),
+            Target::Listener(id) => self.table.listening_ready(id),
             Target::Inet(id) if self.table.internet_kind(id)? == SocketKind::Datagram => {
                 let (datagrams, shut) = (self.table.datagrams(), self.table.datagrams().shut(id));
                 Ok(Ready { read: datagrams.front(id).is_some() || shut.read, write: true, ended: shut.read && shut.write, unread: datagrams.failed(id), banded: true, shut: shut.read, urgent: false })
@@ -64,12 +65,17 @@ impl<S: Store> Files<S> {
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
     /// - 後: 木の中のものならその `stat`、パイプなら入っている量、外の口ならその番号 @test(every_case_answers_as_macos_did)
     pub fn stat_open(&self, fd: i32) -> Answer<Shown> {
-        match self.table.located(fd)?.target {
+        self.shown_target(self.table.located(fd)?.target)
+    }
+
+    /// 開いたものの指す先 `target` の `fstat`。
+    pub(crate) fn shown_target(&self, target: Target) -> Answer<Shown> {
+        match target {
             Target::Node(id) | Target::Fifo { node: id, .. } | Target::Terminal { node: id, .. } => Ok(Shown::Node(self.show(id)?)),
             Target::PipeRead(id) | Target::PipeWrite(id) => self.table.pipe_state(id),
             Target::Outside(outside) => Ok(Shown::Outside(outside)),
             Target::Socket(id) | Target::Inet(id) | Target::Route(id) => self.table.socket_shown(id),
-            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Process(_) => Ok(Shown::Anonymous),
+            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Process(_) | Target::Listener(_) => Ok(Shown::Anonymous),
             Target::Ring(id) => self.table.ring_shown(id),
         }
     }
@@ -264,7 +270,7 @@ impl<S: Store> Files<S> {
             Target::Socket(id) => Ok(self.table.socket_state(id)?.kind),
             Target::Inet(id) => self.table.internet_kind(id),
             Target::Route(_) => Ok(SocketKind::Datagram),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Terminal { .. } => Err(Refusal::NotSocket.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Listener(_) | Target::Terminal { .. } => Err(Refusal::NotSocket.into()),
         }
     }
 

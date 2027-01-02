@@ -1,19 +1,23 @@
 //! 初めの形: 予め決まったキーと、その下の Windows の持つキー (lib.rs の先頭の説明)。
 
+mod defaults;
+pub(crate) mod listed;
 mod windows;
 #[cfg(test)]
 mod tests;
 
 use sake_kernel32_core::handles::key::KeyId;
 
+use defaults::Width;
+
 pub(crate) use windows::SESSION_MANAGER;
 
-use crate::tree::{Data, Known, REG_DWORD, Registry, Root, TextKind, units};
+use crate::tree::{Data, Known, Listed, REG_DWORD, Registry, Root, TextKind, units};
 
 /// CI の Windows 実機の HKEY_CURRENT_USER\Software の下のキー (動かすたびに見えたものの和)。Microsoft は別に足す。
-const USER_VENDORS: [&str; 8] = ["appdatalow", "ChangeTracker", "Classes", "Google", "Mozilla", "Policies", "RegisteredApplications", "Wow6432Node"];
+const USER_VENDORS: [&str; 7] = ["appdatalow", "ChangeTracker", "Google", "Mozilla", "Policies", "RegisteredApplications", "Wow6432Node"];
 /// CI の Windows 実機の HKEY_LOCAL_MACHINE\Software (32 ビットのプロセスから見たもの) の下のキー。Microsoft は別に足す。
-const MACHINE_VENDORS: [&str; 13] = ["Classes", "Clients", "dotnet", "Google", "Intel", "LLVM", "NuGet", "ODBC", "Policies", "Python", "RegisteredApplications", "SNIA", "Xamarin"];
+const MACHINE_VENDORS: [&str; 12] = ["Clients", "dotnet", "Google", "Intel", "LLVM", "NuGet", "ODBC", "Policies", "Python", "RegisteredApplications", "SNIA", "Xamarin"];
 /// CI の Windows 実機の HKEY_LOCAL_MACHINE\Software\Microsoft\Direct3D (32 ビットのプロセスから見たもの) の子のキー。
 const DIRECT3D_KEYS: [&str; 3] = ["Drivers", "DX6TextureEnumInclusionList", "MostRecentApplication"];
 
@@ -80,7 +84,9 @@ fn plant(registry: &mut Registry, processor: Processor) {
     windows::add_cryptography(registry, microsoft);
     registry.share(MACHINE_ROOT, MACHINE_ROOT_64, &units("SYSTEM"));
 
-    for machine in [MACHINE_ROOT, MACHINE_ROOT_64] {
+    for (machine, width) in [(MACHINE_ROOT, Width::Narrow), (MACHINE_ROOT_64, Width::Wide)] {
+        let classes = registry.path(machine, &["Software", "Classes"]);
+        defaults::add(registry, classes, width);
         describe(registry, machine, processor);
     }
 }
@@ -91,6 +97,8 @@ fn software(registry: &mut Registry, root: KeyId, known: Known, vendors: &[&str]
     for vendor in vendors {
         registry.add(software, &units(vendor), Known::Partial);
     }
+    let list = if root == USER_ROOT { Listed::UserClasses } else { Listed::MachineClasses };
+    registry.list(software, &units("Classes"), list);
     registry.add(software, &units("Microsoft"), Known::Partial)
 }
 

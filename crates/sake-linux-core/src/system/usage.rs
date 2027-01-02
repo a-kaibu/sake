@@ -66,4 +66,34 @@ impl Usage {
         }
         text.into_bytes()
     }
+
+    /// `/proc/vmstat`。量はページの数。ページを追い出さず、ページの取り込みの失敗も起こさないので、行き来の数は 0。
+    ///
+    /// # 契約
+    /// - 後: 一行は名前と数 @test(sake-linux-core system::tests::the_texts_can_be_read_back)
+    #[must_use]
+    pub fn vmstat(&self) -> Vec<u8> {
+        let pages = |bytes: u64| bytes / 4096;
+        let lines = [
+            ("nr_free_pages", pages(self.free)),
+            ("nr_mlock", pages(self.locked)),
+            ("nr_anon_pages", pages(self.private)),
+            ("nr_mapped", pages(self.mapped)),
+            ("nr_file_pages", pages(self.shared)),
+            ("nr_shmem", pages(self.shared)),
+            ("nr_dirty", 0),
+            ("nr_writeback", 0),
+            ("pgpgin", 0),
+            ("pgpgout", 0),
+            ("pswpin", 0),
+            ("pswpout", 0),
+            ("pgfault", 0),
+            ("pgmajfault", 0),
+        ];
+        let mut text = String::new();
+        for (name, count) in lines {
+            text.push_str(&format!("{name} {count}\n"));
+        }
+        text.into_bytes()
+    }
 }

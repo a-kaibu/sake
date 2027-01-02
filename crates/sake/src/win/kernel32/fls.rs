@@ -13,55 +13,40 @@
 //!
 //! 値は番地の幅で持つ: x64 の C の実行時は、作りかけの印に幅いっぱいの -1 を置く (guest/x64fls.golden)。
 
+use kome::ThreadId;
+use sake_kernel32_core::thread::fls::freeing::{Clean, Pending};
 
 use crate::end::End;
+use crate::win::callback::{Arg, Callback, Ending, Then};
 use crate::win::leaf::Loans;
-use crate::win::callback::{Arg, Callback, Ending, FlsCleanup, FlsDone, Then};
-use crate::win::ctx::Ctx;
-use crate::win::step::concluded;
 use crate::win::{Env, Reply, Windows};
-use kome::ThreadId;
-use sake_kernel32_core::thread::fiber::calls::discard;
-use sake_kernel32_core::thread::fls::Cleanup;
-
 
 /// 番号と、スレッドごとの値。
 pub(in crate::win) type Fls = sake_kernel32_core::thread::fls::Fls<ThreadId>;
 
-/// 呼ぶ後始末の並び。
+/// 後始末の関数を呼ぶ答え。戻ったら `then` へ進む。
 #[must_use]
-pub fn listed(cleanups: Vec<Cleanup>) -> Vec<FlsCleanup> {
-    cleanups.into_iter().map(|(function, value)| FlsCleanup { function, value }).collect()
+pub fn called(Clean((target, value)): Clean, then: Then) -> Reply {
+    Reply::Call(Callback { target, args: vec![Arg::Pointer(value)], then })
 }
 
-/// 後始末の関数を順に呼ぶ答え。全て呼んだら `done` へ進む。
+/// 終わる前の後始末の関数を順に呼ぶ答え。全て呼んだら `ending` へ進む。
 #[must_use]
-pub fn cleanups(mut pending: Vec<FlsCleanup>, done: FlsDone) -> Option<Reply> {
-    if pending.is_empty() {
-        return None;
-    }
-    let FlsCleanup { function, value } = pending.remove(0);
-    Some(Reply::Call(Callback { target: function, args: vec![Arg::Pointer(value)], then: Then::Fls { pending, done } }))
+pub(in crate::win) fn cleanups(pending: Pending, ending: Ending) -> Option<Reply> {
+    pending.next().map(|(clean, pending)| called(clean, Then::Fls { pending, ending }))
 }
 
-/// 後始末の関数が戻った。残りを呼び、呼び終えたら `done` へ進む。
+/// 終わる前の後始末の関数が戻った。残りを呼び、呼び終えたら `ending` へ進む。
 ///
 /// # 契約
 /// - 拒む: スレッドかプロセスの終わりの続きの拒むもの
-/// - 後: 残りがあれば次を呼ぶ答え。無ければ `done` の答え (値を返す・スレッドの知らせと終わり・プロセスの知らせと終わり) @test(sake::guests fls::the_default_host_matches_windows) @test(sake::guests flsexit::the_default_host_matches_windows)
-pub(in crate::win) fn returned(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), thread: ThreadId, pending: Vec<FlsCleanup>, done: FlsDone) -> Result<Reply, End> {
-    if let Some(reply) = cleanups(pending, done) {
+/// - 後: 残りがあれば次を呼ぶ答え。無ければスレッドかプロセスの知らせと終わり @test(sake::guests flsexit::the_default_host_matches_windows)
+pub(in crate::win) fn returned(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), thread: ThreadId, pending: Pending, ending: Ending) -> Result<Reply, End> {
+    if let Some(reply) = cleanups(pending, ending) {
         return Ok(reply);
     }
-    match done {
-        FlsDone::Return(value) => Ok(Reply::Return(value)),
-        FlsDone::Fiber(record) => {
-            let at = crate::win::api::At { thread, eip: 0 };
-            let mut ctx = Ctx::new(win, env, at);
-            let outcome = discard(super::fiber::fibered(&mut ctx), record);
-            concluded(&mut ctx, "DeleteFiber", outcome)
-        }
-        FlsDone::End(Ending::Thread(code)) => win.end_cleaned(loans, env, thread, code),
-        FlsDone::End(ending @ Ending::Process(_)) => win.detach(loans, env, thread, ending),
+    match ending {
+        Ending::Thread(code) => win.end_cleaned(loans, env, thread, code),
+        Ending::Process(_) => win.detach(loans, env, thread, ending),
     }
 }

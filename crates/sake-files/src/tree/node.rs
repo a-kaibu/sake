@@ -40,6 +40,8 @@ pub(crate) enum Body {
 /// 動いているプロセスで指す先の決まるリンク。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Magic {
+    /// 呼んだ利用者がたどれも読めもしない、他の利用者のプロセスのリンク。
+    Guarded,
     /// 今のプロセスの番号 (`/proc/self`)。
     Current,
     /// 今のスレッドのディレクトリ (`/proc/thread-self`)。
@@ -49,7 +51,7 @@ pub(crate) enum Magic {
     /// プロセスの今のディレクトリ (`/proc/<番号>/cwd`)。名前を通らずに、ディレクトリそのものを指す。
     Place(Process),
     /// プロセスの根のディレクトリ (`/proc/<番号>/root`)。どのプロセスも木の根。
-    Root,
+    Root(Process),
     /// 記述子の開いた先 (`/proc/<番号>/fd/<記述子>`)。名前を通らずに、開いた先そのものを指す。
     Descriptor(Held),
     /// プロセスの属する名前空間 (`/proc/<番号>/ns/<種類>`)。
@@ -85,6 +87,8 @@ pub(crate) enum Origin {
     Shared,
     /// プロセスの記述子のディレクトリ (`/proc/<番号>/fd`)。在る記述子の番号だけがある。
     Descriptors(Process),
+    /// `/proc/<番号>/fdinfo`。
+    Details(Process),
     /// プロセスのスレッドのディレクトリ (`/proc/<番号>/task`)。在るスレッドの番号だけがある。
     Threads,
     /// 一つのスレッドのディレクトリ (`/proc/<番号>/task/<番号>`)。

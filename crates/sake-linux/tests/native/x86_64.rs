@@ -34,9 +34,15 @@ impl Placed {
 
     /// 三つの結果が同じことを確かめ、その結果を返す。
     fn compare64(&self, arguments: &[&str], input: &[u8]) -> Tried<Seen> {
+        self.compare64_shaped(arguments, input, |seen| seen)
+    }
+
+    /// [`Self::compare64`] と同じだが、比べる前に三つの結果を `shape` で整える。
+    fn compare64_shaped(&self, arguments: &[&str], input: &[u8], shape: impl Fn(Seen) -> Seen) -> Tried<Seen> {
         let (wanted, identity) = self.native_as(CPU, arguments, input)?;
-        assert_eq!(self.sake64(Reference, identity, arguments, input)?, wanted, "参照実行器 {arguments:?}");
-        assert_eq!(self.sake64(jit()?, identity, arguments, input)?, wanted, "翻訳した実行器 {arguments:?}");
+        let wanted = shape(wanted);
+        assert_eq!(shape(self.sake64(Reference, identity, arguments, input)?), wanted, "参照実行器 {arguments:?}");
+        assert_eq!(shape(self.sake64(jit()?, identity, arguments, input)?), wanted, "翻訳した実行器 {arguments:?}");
         Ok(wanted)
     }
 }
@@ -242,5 +248,14 @@ fn x86_64_ptrace_behaves_like_linux() {
         assert!(seen.out.contains("fs edge -5\n") && seen.out.contains("gs edge -5\n"), "{}", seen.out);
     } else {
         guest.compare64(&["edge"], &[]).unwrap();
+    }
+}
+
+/// ハードウェアのブレークポイントと監視点の場面を、64 ビットのプロセスと x86-64 の機械で比べる。
+#[test]
+fn x86_64_watchpoints_behave_like_linux() {
+    let guest = place(guests::WATCHPOINT).unwrap();
+    for scene in super::watchpoint::SCENES {
+        guest.compare64_shaped(&[scene], &[], |seen| super::watchpoint::on_this_cpu(scene, seen)).unwrap();
     }
 }

@@ -20,8 +20,8 @@ const FIRST_HANDLE: u32 = 0xF000_0000;
 /// 作ったブロック。
 #[derive(Clone, Debug, Save)]
 pub struct Block {
-    handle: u32,
-    records: Vec<Record>,
+    pub(super) handle: u32,
+    pub(super) records: Vec<Record>,
 }
 
 /// テクスチャを置くのに呼ぶもの (呼ぶ順)。
@@ -87,20 +87,26 @@ impl Function for EndParameterBlock {
     }
 }
 
-/// `records` の呼び出しを行い、装置とテクスチャに呼ぶものを返す (呼ぶ順)。
-fn replay(effect: &mut Effect, records: Vec<Record>) -> Result<Vec<Item>, Halt> {
+/// 効果 `this` に `records` の呼び出しを行い、装置とテクスチャに呼ぶものを返す (呼ぶ順)。
+fn replay(screen: &mut Screen<'_>, this: ComObject, records: Vec<Record>) -> Result<Vec<Item>, Halt> {
     let mut items = Vec::new();
     for record in records {
         match record {
+            Record::Foreign { on, record } => {
+                let on = ComObject(on);
+                screen.borrow(this, on)?;
+                items.extend(replay(screen, on, vec![*record])?);
+                screen.repay()?;
+            }
             Record::Words { start, end, patches } => {
                 let range = sake_num::host_len(start)..sake_num::host_len(end);
-                effect.values.store(range, patches).ok_or(refused(EffectCase::BrokenEffect))?;
+                screen.effect(this)?.values.store(range, patches).ok_or(refused(EffectCase::BrokenEffect))?;
             }
-            Record::Texture(texture) => items.extend(place(effect, texture)?),
-            Record::Text { at, text } => items.extend(effect.values.text(at, text).map(|text| Item::Keep { at, text })),
+            Record::Texture(texture) => items.extend(place(screen.effect(this)?, texture)?),
+            Record::Text { at, text } => items.extend(screen.effect(this)?.values.text(at, text).map(|text| Item::Keep { on: Some(this.0), at, text })),
             // 記録した SetRawValue は、位置と長さを入れ替えて呼び直される。記録の中で呼び直すと、また入れ替わって覚える。
-            Record::Raw { index, offset, bytes, data } => raw(effect, index, Span { offset: bytes, bytes: offset }, data)?,
-            Record::Overwritten(owner) => overwrite(effect, owner),
+            Record::Raw { index, offset, bytes, data } => raw(screen.effect(this)?, index, Span { offset: bytes, bytes: offset }, data)?,
+            Record::Overwritten(owner) => overwrite(screen.effect(this)?, owner),
         }
     }
     Ok(items)
@@ -117,7 +123,7 @@ impl Function for ApplyParameterBlock {
         let effect = screen.effect(this)?;
         let found = effect.parameter_blocks.iter().find(|block| block.handle == handle);
         let Some(records) = found.map(|block| block.records.clone()).filter(|records| !records.is_empty()) else { return Ok(invalid()) };
-        let items = replay(effect, records)?;
+        let items = replay(screen, this, records)?;
         call(screen, this, items)
     }
 }
@@ -132,7 +138,8 @@ impl Function for DeleteParameterBlock {
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle)): Self::Args) -> Result<Begun, Halt> {
         let effect = screen.effect(this)?;
         let Some(at) = effect.parameter_blocks.iter().position(|block| block.handle == handle) else { return Ok(invalid()) };
-        let block = effect.parameter_blocks.remove(at);
+        // 実機は消した場所に末尾のブロックを移す (guest/d3dxfxlost.golden)。
+        let block = effect.parameter_blocks.swap_remove(at);
         call(screen, this, dropped(&block.records).collect())
     }
 }

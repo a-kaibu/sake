@@ -1880,6 +1880,7 @@ dependencies = [
  "sake-text",
  "sake-user32-core",
  "sake-winapi",
+ "smallvec",
 ]
 
 [[package]]
@@ -1954,6 +1955,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-winapi",
+ "smallvec",
  "zerocopy",
 ]
 
@@ -2284,6 +2286,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-pe",
+ "sake-raster",
  "sake-save",
  "sake-tablegen",
  "sake-testkit",
@@ -3086,6 +3089,7 @@ dependencies = [
  "sake-guestbuild",
  "sake-linux",
  "sake-mac-core",
+ "sake-pe",
  "sake-progress-core",
  "sake-windows",
  "serde_json",
@@ -3151,6 +3155,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "smallvec",
 ]
 
 [[package]]
@@ -3318,6 +3323,7 @@ dependencies = [
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
+ "sake-pe",
  "sake-save",
  "sake-text",
  "sake-winapi",
@@ -3863,6 +3869,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
+ "libm",
  "proptest",
  "sake-core",
  "sake-host",

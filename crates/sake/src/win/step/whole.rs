@@ -102,7 +102,7 @@ pub(in crate::win) fn settled(win: &mut Windows, env: &mut Env<'_>, thread: Thre
 }
 
 /// 呼んだスレッドの続き `resume` を、ファイルを待つ間覚える。
-pub(super) fn parked<D: DllState>(ctx: &mut Ctx<'_, '_, D>, resume: Resume) -> Result<(), End> {
+pub(in crate::win) fn parked<D: DllState>(ctx: &mut Ctx<'_, '_, D>, resume: Resume) -> Result<(), End> {
     let thread = ctx.thread();
     let entry = ctx.parts().1.threads.get_mut(&thread).ok_or(state("ファイルを待つスレッドの状態が無い"))?;
     entry.reading = Some(Reading { resume, read: None });
@@ -110,7 +110,7 @@ pub(super) fn parked<D: DllState>(ctx: &mut Ctx<'_, '_, D>, resume: Resume) -> R
 }
 
 /// スレッド `thread` の待つ中身か、読めない訳 `read` を覚える。関数の答えは、待ちが解けてから続きが決める。
-pub(super) fn arrived(win: &mut Windows, thread: ThreadId, read: Result<Vec<u8>, Unread>) -> Result<Answered, End> {
+pub(in crate::win) fn arrived(win: &mut Windows, thread: ThreadId, read: Result<Vec<u8>, Unread>) -> Result<Answered, End> {
     let reading = win.core.threads.get_mut(&thread).and_then(|entry| entry.reading.as_mut()).ok_or(state("読み込みの続きを持たないスレッド"))?;
     reading.read = Some(read);
     Ok(Answered { value: 0, error: WinError::SUCCESS })

@@ -7,8 +7,10 @@ use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_linux_core::time::{Moment, TICK, moment};
+use sake_linux_core::timens;
 
 mod adjust;
+mod namespace;
 
 use crate::abi::Abi;
 use crate::calls::Service;
@@ -80,7 +82,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// clock_gettime(2)。
     ///
     /// # 契約
-    /// - 拒む: 無い時計なら EINVAL、書けない番地なら EFAULT。使った CPU の時間と、記述子の指す時計は扱わない使い方
+    /// - 拒む: 無い時計なら EINVAL、書けない番地なら EFAULT。他のプロセスや記述子の指す時計は扱わない使い方
     /// - 後: `at` に、時計 `clock` の今の時刻 @test(runtime_calls_match_linux)
     /// - 失敗: 変えうる self.host, self.memory — 時刻を読んだ後で断る
     #[flux_rs::spec(fn(&mut Self, u32, u64, Shape) -> Result<u64, Failure>)]
@@ -91,11 +93,15 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             // CLOCK_REALTIME_COARSE。
             5 => since_1970(self.host.wall()).coarse(),
             // CLOCK_MONOTONIC と、その調整の無いもの、止まっている間も進むもの。
-            1 | 4 | 7 => moment(self.host.now().nanos()),
+            1 | 4 => moment(self.shifted_now(timens::Clock::Monotonic)),
+            7 => moment(self.shifted_now(timens::Clock::Boottime)),
             // CLOCK_MONOTONIC_COARSE。
-            6 => moment(self.host.now().nanos()).coarse(),
-            // 使った CPU の時間と、最上位のビットの立つ、他のプロセスか記述子の時計。
-            2 | 3 | 0x8000_0000.. => return Err(Failure::Unsupported(Case::OtherClock)),
+            6 => moment(self.shifted_now(timens::Clock::Monotonic)).coarse(),
+            // CLOCK_PROCESS_CPUTIME_ID と CLOCK_THREAD_CPUTIME_ID は、getrusage と同じ帳簿の時間。
+            2 => moment(self.process.account.own.time),
+            3 => moment(self.thread.used.time),
+            // 最上位のビットの立つ、他のプロセスか記述子の時計。
+            0x8000_0000.. => return Err(Failure::Unsupported(Case::OtherClock)),
             // 目覚ましの付く時計 (8・9) は、電池で動く時計のある機械だけにある。
             _ => return Err(Errno::Invalid.into()),
         };

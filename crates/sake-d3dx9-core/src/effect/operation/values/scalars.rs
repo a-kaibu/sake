@@ -51,7 +51,7 @@ fn set_single(screen: &mut Screen<'_>, this: ComObject, handle: u32, word: u32, 
     if !found.shape.single() {
         return Ok(invalid());
     }
-    storing(screen.effect(this)?, &found, [(0, convert(word, from, to))])?;
+    storing(screen, &found, [(0, convert(word, from, to))])?;
     Ok(done())
 }
 
@@ -89,7 +89,7 @@ impl Function for SetInt {
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), Number(value)): Self::Args) -> Result<Begun, Halt> {
         let found = target(screen, this, handle)?;
         let Some(color) = found.filter(|found| found.shape.color()) else { return set_single(screen, this, handle, value, Kind::Int) };
-        storing(screen.effect(this)?, &color, (0..).zip(unpacked(value)))?;
+        storing(screen, &color, (0..).zip(unpacked(value)))?;
         Ok(done())
     }
 }
@@ -108,7 +108,7 @@ impl<T: Typed> Function for GetScalar<T> {
             return Ok(invalid());
         }
         let out = pointed(out)?;
-        let values = stored(screen.effect(this)?, &found)?;
+        let values = stored(screen, &found)?;
         let word = if color {
             let mut parts = [0; 4];
             for (part, value) in parts.iter_mut().zip(values.iter()) {
@@ -147,7 +147,7 @@ impl Function for SetVector {
             *part = read(screen, data, index)?;
         }
         let words = if color { vec![packed(given)] } else { given.iter().map(|part| convert(*part, Kind::Float, to)).collect() };
-        storing(screen.effect(this)?, &found, (0..).zip(words))?;
+        storing(screen, &found, (0..).zip(words))?;
         Ok(done())
     }
 }
@@ -162,7 +162,7 @@ impl Function for GetVector {
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), out): Self::Args) -> Result<Begun, Halt> {
         let Some((found, from)) = vector(target(screen, this, handle)?) else { return Ok(invalid()) };
         let out = pointed(out)?;
-        let values = stored(screen.effect(this)?, &found)?;
+        let values = stored(screen, &found)?;
         let mut parts = [0; 4];
         if found.shape.packed_color() {
             parts = unpacked(values.first().copied().ok_or(refused(EffectCase::BrokenEffect))?);

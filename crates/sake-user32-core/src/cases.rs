@@ -30,7 +30,6 @@ sake_core::cases! {
         ChildInShownParent = "見える子の並べ替えと、それ自身も子の見える WS_CLIPCHILDREN の親の中で、子を子孫ごとか切り抜きの様式の揃わない子を見せる・フォーカスのある見える子を隠す",
         ChildOfChild = "子のウィンドウの子に映す動画",
         ChildOfVisibleWindow = "見えるウィンドウの子の作成",
-        ChildOwner = "子のウィンドウを持ち主にする",
         ChildPlacement = "負か CW_USEDEFAULT の大きさか、CW_USEDEFAULT の位置の子のウィンドウ",
         ChildStyle = "WS_VISIBLE・WS_DISABLED・WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_TABSTOP・クラスの様式の他の様式の子のウィンドウ",
         ChildWindowPos = "ゲストのクラスの子を並びの端へ動かすか隠れたまま動かす他の SetWindowPos",

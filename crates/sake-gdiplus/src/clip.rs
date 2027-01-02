@@ -6,7 +6,7 @@
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
-use sake_gdiplus_core::clip::calls;
+use sake_gdiplus_core::clip::{calls, copy};
 
 use crate::Gdiplus;
 use crate::paint::painting;
@@ -20,12 +20,27 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
     calls::State { graphics, paths, regions, guest: Guest::new(env, process) }
 }
 
+/// 切り抜きを写す関数が借りる状態。
+fn copying<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> copy::State<'a> {
+    let (gdiplus, under, _, _) = ctx.layers();
+    let (graphics, regions) = gdiplus.objects.copy_shelf();
+    copy::State { graphics, regions, gdi: &under.gdi }
+}
+
 /// 切り抜きの関数。
-pub static APIS: [Api; 10] = [
+pub static APIS: [Api; 18] = [
     api!(Gdiplus, "GdipGetClipBounds", narrow pure(view) calls::get_clip_bounds),
     api!(Gdiplus, "GdipGetVisibleClipBounds", narrow pure(painting) paint::visible::get_visible_clip_bounds),
     api!(Gdiplus, "GdipIsClipEmpty", narrow pure(view) calls::is_clip_empty),
     api!(Gdiplus, "GdipIsVisibleClipEmpty", narrow pure(painting) paint::visible::is_visible_clip_empty),
+    api!(Gdiplus, "GdipGetNearestColor", narrow pure(painting) paint::nearest::get_nearest_color),
+    api!(Gdiplus, "GdipIsVisiblePoint", narrow pure(painting) paint::visible::is_visible_point),
+    api!(Gdiplus, "GdipIsVisiblePointI", narrow pure(painting) paint::visible::is_visible_point_i),
+    api!(Gdiplus, "GdipIsVisibleRect", narrow pure(painting) paint::visible::is_visible_rect),
+    api!(Gdiplus, "GdipIsVisibleRectI", narrow pure(painting) paint::visible::is_visible_rect_i),
+    api!(Gdiplus, "GdipGetClip", narrow pure(copying) copy::get_clip),
+    api!(Gdiplus, "GdipSetClipGraphics", narrow pure(copying) copy::set_clip_graphics),
+    api!(Gdiplus, "GdipSetClipHrgn", narrow pure(copying) copy::set_clip_hrgn),
     api!(Gdiplus, "GdipResetClip", narrow pure(view) calls::reset_clip),
     api!(Gdiplus, "GdipSetClipPath", narrow pure(view) calls::set_clip_path),
     api!(Gdiplus, "GdipSetClipRect", narrow pure(view) calls::set_clip_rect),

@@ -77,3 +77,19 @@ pub(super) fn finite(value: f64, kind: u8, precision: usize, alternate: bool, up
     };
     Some(text.into_bytes())
 }
+
+/// `%.{precision}g` で書いた `value`。
+///
+/// # 契約
+/// - 後: [`super::format`] の `%g` と同じ文字 @test(general_is_percent_g)
+pub(crate) fn general(value: f64, precision: usize) -> Option<String> {
+    let sign = if value.is_sign_negative() && !value.is_nan() { "-" } else { "" };
+    let body = if value.is_finite() {
+        String::from_utf8(finite(value.abs(), b'g', precision, false, false)?).ok()?
+    } else if value.is_nan() {
+        "nan".to_owned()
+    } else {
+        "inf".to_owned()
+    };
+    Some(format!("{sign}{body}"))
+}

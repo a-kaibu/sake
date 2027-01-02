@@ -1,6 +1,7 @@
 //! IWICBitmapEncoder・IWICBitmapFrameEncode・絵の設定の IPropertyBag2 の表と、頼みの運び方。順番と計算は
 //! [`sake_windowscodecs_core::encoder`]。
 
+use crate::disk::{self, Put};
 use sake::end::End;
 use sake::win::api::{Dll, api, unsupported};
 use sake::win::ctx::Ctx;
@@ -9,7 +10,7 @@ use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_save::Save;
 use sake_windowscodecs_core::encoder::calls::{self, Notice, State, Supplied, Wanted};
-use sake_windowscodecs_core::encoder::{frame, sourcing, writing};
+use sake_windowscodecs_core::encoder::{Encoding, Stage, frame, sourcing, writing};
 use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::object::releasing;
 
@@ -36,7 +37,7 @@ pub static IWICBITMAPENCODER: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapEncoder::SetThumbnail", pure(encoding) calls::set_picture)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapEncoder::SetPreview", pure(encoding) calls::set_picture)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapEncoder::CreateNewFrame", step(encoding) calls::CreateNewFrame)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapEncoder::Commit", pure(encoding) calls::commit)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapEncoder::Commit", step(encoding) calls::Commit)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapEncoder::GetMetadataQueryWriter", pure(encoding) calls::get_metadata_query_writer)),
     ],
 };
@@ -94,7 +95,7 @@ fn attached(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32) -> Result<Tap, Ha
         match flow::flow(ctx.dll(), number)? {
             Flow::New => return Err(Refusal::NotInitialized.into()),
             Flow::File(_) => return Err(unsupported(API, WindowscodecsCase::FileAccess).into()),
-            Flow::Memory { .. } | Flow::Over(_) | Flow::Region { .. } => {}
+            Flow::Memory { .. } | Flow::Over(_) | Flow::Region { .. } | Flow::Out(_) => {}
         }
     }
     flow::keep(ctx, API, tap)?;
@@ -102,13 +103,24 @@ fn attached(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32) -> Result<Tap, Ha
 }
 
 /// `header` が空でなければ今の位置へ書き、位置を `at` にして `bytes` を書く。
-fn emit(ctx: &mut Ctx<'_, '_, Windowscodecs>, tap: Tap, header: &[u8], at: u64, bytes: &[u8]) -> Result<(), Halt> {
+fn emit(ctx: &mut Ctx<'_, '_, Windowscodecs>, tap: Tap, header: &[u8], at: u64, bytes: &[u8]) -> Result<Vec<Put>, Halt> {
     const API: &str = "IWICBitmapFrameEncode::WritePixels";
+    let mut puts = Vec::new();
     if !header.is_empty() {
-        flow::write_all(ctx, API, tap, header)?;
+        puts.extend(flow::write_all(ctx, API, tap, header)?);
     }
     flow::placed_at(ctx, API, tap, at)?;
-    flow::write_all(ctx, API, tap, bytes)
+    puts.extend(flow::write_all(ctx, API, tap, bytes)?);
+    Ok(puts)
+}
+
+/// PNG の書き手の書き出し。流れの失敗は、どれも STREAMWRITE になる。
+fn appended(ctx: &mut Ctx<'_, '_, Windowscodecs>, tap: Tap, bytes: &[u8]) -> Result<Vec<Put>, Halt> {
+    match flow::write_all(ctx, "IWICBitmapFrameEncode::WritePixels", tap, bytes) {
+        Ok(put) => Ok(put.into_iter().collect()),
+        Err(Halt::Answer(_)) => Err(Refusal::StreamWrite.into()),
+        Err(Halt::End(end)) => Err(Halt::End(end)),
+    }
 }
 
 /// 初めての `notice` なら最後のエラーを変える。
@@ -126,31 +138,50 @@ fn supplied(ctx: &mut Ctx<'_, '_, Windowscodecs>, wanted: Wanted) -> Result<Supp
             noticed(ctx, notice)?;
             Supplied::Done
         }
-        Wanted::Encoder => Supplied::Made(made(ctx, Object::Encoder(Box::default()))?),
+        Wanted::Encoder(container) => Supplied::Made(made(ctx, Object::Encoder(Box::new(Encoding { container, ..Encoding::default() })))?),
         Wanted::Frame { encoder, bag } => {
             super::objects::retain(ctx, "IWICBitmapEncoder::CreateNewFrame", encoder)?;
             let frame = made(ctx, Object::EncodeFrame(encoder))?;
             if let Some(Object::Encoder(held)) = ctx.dll_mut().objects.kind_mut(encoder) {
-                held.frame = Some(sake_windowscodecs_core::encoder::Stage::Blank);
+                held.frame = Some(Stage::Blank);
             }
             let bag = if bag { made(ctx, Object::Options)? } else { 0 };
             Supplied::Framed { frame, bag }
         }
         Wanted::Row { source, rect } => Supplied::Row(crate::source::rows(ctx, "IWICBitmapFrameEncode::WriteSource", source, rect)?.bytes),
         Wanted::Attach { stream } => Supplied::Attached(attached(ctx, stream)?),
-        Wanted::Emit { tap, header, at, bytes } => {
-            emit(ctx, tap, &header, at, &bytes)?;
-            Supplied::Done
-        }
+        // 書き出す中身は [`emitted`] が運ぶ。
+        Wanted::Emit { .. } | Wanted::Append { .. } => return Err(state("書き出しは別に運ぶ").into()),
     })
+}
+
+/// 書き出した結果を答えにする。書くだけのファイルの流れは、ホストへ書き終えるまで呼び出しを止める。
+fn emitted<N: Save + Clone + core::fmt::Debug + 'static>(ctx: &mut Ctx<'_, '_, Windowscodecs>, written: Result<Vec<Put>, Halt>, keep: Keep<N>) -> Result<Carried<Supplied, N>, End> {
+    match written {
+        Ok(puts) if puts.is_empty() => Ok(Carried::Now(Supplied::Done, keep)),
+        Ok(puts) => Ok(Carried::Later(disk::blocked(ctx, puts, keep.resume(), Vec::new())?)),
+        Err(halt) => carried(Err(halt), keep),
+    }
 }
 
 impl Carry<Windowscodecs> for Wanted {
     fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Windowscodecs>, keep: Keep<N>) -> Result<Carried<Supplied, N>, End> {
+        match self {
+            Wanted::Emit { tap, header, at, bytes } => {
+                let written = emit(ctx, tap, &header, at, &bytes);
+                return emitted(ctx, written, keep);
+            }
+            Wanted::Append { tap, bytes } => {
+                let written = appended(ctx, tap, &bytes);
+                return emitted(ctx, written, keep);
+            }
+            Wanted::Notice(_) | Wanted::Encoder(_) | Wanted::Frame { .. } | Wanted::Row { .. } | Wanted::Attach { .. } => {}
+        }
         carried(supplied(ctx, self), keep)
     }
 
-    fn received(_: Arrived<'_>) -> Result<Supplied, End> {
-        Err(state("エンコーダーの頼みは後から届かない"))
+    fn received(arrived: Arrived<'_>) -> Result<Supplied, End> {
+        let Arrived::Returned(..) = arrived else { return Err(state("書き出しを待つ続きに、違う知らせが届いた")) };
+        Ok(Supplied::Done)
     }
 }

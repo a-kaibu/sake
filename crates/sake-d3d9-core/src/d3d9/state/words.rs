@@ -67,12 +67,14 @@ pub const Z_ENABLE: Key = Key::Render(7);
 /// 深度の面を持つ装置の D3DRS_ZENABLE の最初の値 (D3DZB_TRUE)。
 pub(super) const Z_ON: [u32; 1] = [1];
 
-/// 一つの状態の値の語。一語の値は領域を取らない。
+/// 一つの状態の値の語。一語と三語 (頂点の流れと並び) の値は領域を取らない。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Words {
     /// 一語。
     One(u32),
-    /// 語の並び。
+    /// 三語。
+    Three([u32; 3]),
+    /// 一語でも三語でもない語の並び。
     Many(Box<[u32]>),
 }
 
@@ -85,6 +87,7 @@ impl Words {
     pub fn all(&self) -> &[u32] {
         match self {
             Words::One(word) => std::slice::from_ref(word),
+            Words::Three(words) => words,
             Words::Many(words) => words,
         }
     }
@@ -104,6 +107,7 @@ impl From<&[u32]> for Words {
     fn from(words: &[u32]) -> Self {
         match words {
             [word] => Words::One(*word),
+            &[first, second, third] => Words::Three([first, second, third]),
             _ => Words::Many(words.into()),
         }
     }

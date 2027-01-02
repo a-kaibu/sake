@@ -86,3 +86,8 @@ fn rings_answer_repeatedly_like_linux() {
 fn rings_watch_repeatedly_like_linux() {
     place(linux::PROCESS).unwrap().compare(&["ring_watch"], &[]).unwrap();
 }
+
+#[test]
+fn rings_choose_provided_buffers_like_linux() {
+    place(linux::PROCESS).unwrap().compare(&["ring_provided"], &[]).unwrap();
+}

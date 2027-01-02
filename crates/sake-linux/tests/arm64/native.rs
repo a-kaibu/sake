@@ -35,7 +35,7 @@ fn arm64_dynamic_programs_start_like_linux() {
         let program = files.iter().find(|(at, _)| *at == path).unwrap();
         let mut disk = home(identity, host.wall(), Executable { name: words[0], contents: &program.1 }).unwrap();
         for (at, contents) in files.iter().filter(|(at, _)| *at != path) {
-            disk.host_put(at.as_bytes(), sake_linux::disk::Hosted::Program(contents)).unwrap();
+            disk.host_put(at.as_bytes(), sake_linux::disk::Hosted::Program(contents, sake_linux::disk::Stamp::Now)).unwrap();
         }
         let contents = Contents { path: words[0], arguments: &words, environment: &environment, identity };
         let outcome = run(&mut host, &mut Whole(&[]), &mut disk, Arm64::new(&mut Reference), contents, Options { step_limit: STEPS, ..Options::default() });

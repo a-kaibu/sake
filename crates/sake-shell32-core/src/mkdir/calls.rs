@@ -10,7 +10,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::portable::SecurityIn;
 use sake_winapi::step::{Answer, Halt};
-use sake_winfiles::changing::rules::plain_security;
+use sake_winapi::security::plain;
 use sake_winfiles::searching::Searching;
 use sake_winfiles::spelled;
 use sake_winfiles::volume::read_text;
@@ -61,7 +61,7 @@ fn create(state: &mut dyn Shell, chars: Chars, (owner, path, security): (Hwnd, V
     let error = if relative(&name) {
         WinError::BAD_PATHNAME
     } else {
-        plain_security(files.guest(), security)?;
+        plain(files.guest(), security)?;
         make_all(files, &name)?
     };
     if owner.0 != 0 && error != WinError::SUCCESS {

@@ -27,6 +27,9 @@ const MODULES_PLACE: i64 = 10;
 const VERSION_PLACE: i64 = 11;
 const PARTITIONS_PLACE: i64 = 12;
 const FILESYSTEMS_PLACE: i64 = 13;
+/// `vmstat` と `sysvipc` の位置。
+const PAGING_PLACE: i64 = 14;
+const LISTINGS_PLACE: i64 = 15;
 /// `/proc` の列挙の中の、`self` の位置 (Linux の FIRST_PROCESS_ENTRY)。
 const SELF_PLACE: i64 = 256;
 /// `thread-self` の位置。
@@ -63,6 +66,8 @@ fn place_in_processes(text: &[u8]) -> Answer<i64> {
         b"version" => return Ok(VERSION_PLACE),
         b"partitions" => return Ok(PARTITIONS_PLACE),
         b"filesystems" => return Ok(FILESYSTEMS_PLACE),
+        b"vmstat" => return Ok(PAGING_PLACE),
+        b"sysvipc" => return Ok(LISTINGS_PLACE),
         _ => {}
     }
     let unknown = Failure::Broken("/proc の知らない名前");
@@ -126,12 +131,12 @@ impl Tree {
     /// `id` の中の名前 `text` が、この機械に無いと分かっている名前か: どのプロセスのものでもない番号と、動いていない syslog の
     /// 口 `/dev/log` と、FIPS を持たないカーネルに無い `/proc/sys/crypto` と、無い IPv6 の表 (`/proc/<番号>/net` の `tcp6`・`udp6`・`raw6`・`if_inet6`)。`id` が `/proc` の下か `/dev` でなければ偽。名前が `id` に無いときに呼ぶ。
     pub(crate) fn names_nobody(&self, id: NodeId, text: &[u8]) -> Answer<bool> {
-        if matches!(self.node(id)?.origin, Origin::Descriptors(_) | Origin::NamespaceLinks | Origin::Threads) {
+        if matches!(self.node(id)?.origin, Origin::Descriptors(_) | Origin::Details(_) | Origin::NamespaceLinks | Origin::Threads) {
             return Ok(true);
         }
         // (`task/<番号>` の中に `task` は無い)
         if self.node(id)?.origin == Origin::Thread {
-            return Ok(text == b"task");
+            return Ok(matches!(text, b"task" | b"ctty"));
         }
         if self.node(id)?.origin == Origin::Devices {
             return Ok(text == b"log");
@@ -140,7 +145,7 @@ impl Tree {
         if self.node(id)?.origin == Origin::Settings {
             return Ok(text == b"crypto");
         }
-        if self.node(id)?.origin == Origin::Processes && matches!(text, b"tcp6" | b"udp6" | b"raw6" | b"if_inet6") {
+        if self.node(id)?.origin == Origin::Processes && matches!(text, b"tcp6" | b"udp6" | b"raw6" | b"if_inet6" | b"ctty") {
             return Ok(true);
         }
         let numbered = !text.is_empty() && text.iter().all(u8::is_ascii_digit);
@@ -149,12 +154,12 @@ impl Tree {
 
     /// 名前が番号の順に並ぶディレクトリ (`/proc` と `fd`) か。
     pub(crate) fn numbered(&self, id: NodeId) -> Answer<bool> {
-        Ok(matches!(self.node(id)?.origin, Origin::Descriptors(_) | Origin::Threads) || self.lists_processes(id)?)
+        Ok(matches!(self.node(id)?.origin, Origin::Descriptors(_) | Origin::Details(_) | Origin::Threads) || self.lists_processes(id)?)
     }
 
     /// 列挙するディレクトリ `id` の中の名前 `text` の位置。並ばない名前 (`/proc` の長でないスレッド) なら `None`。
     fn place_listed(&self, id: NodeId, text: &[u8]) -> Answer<Option<i64>> {
-        if matches!(self.node(id)?.origin, Origin::Descriptors(_) | Origin::Threads) {
+        if matches!(self.node(id)?.origin, Origin::Descriptors(_) | Origin::Details(_) | Origin::Threads) {
             return place_of_descriptor(text).map(Some);
         }
         if self.lists_processes(id)? && self.is_thread_name(text) {
@@ -192,7 +197,7 @@ impl Tree {
     pub(crate) fn listable(&self, id: NodeId) -> Answer<()> {
         match self.node(id)?.origin {
             Origin::User | Origin::Shared | Origin::Devices | Origin::Processes | Origin::Settings | Origin::NamespaceLinks | Origin::Namespaces | Origin::Threads | Origin::Thread => Ok(()),
-            Origin::Descriptors(_) => Err(Failure::Unmeasured(Case::Processes)),
+            Origin::Descriptors(_) | Origin::Details(_) => Err(Failure::Unmeasured(Case::Processes)),
         }
     }
 
@@ -245,7 +250,7 @@ impl Tree {
 
     /// プロセスの居る所。
     pub(crate) fn places(&self) -> Vec<NodeId> {
-        let mut places = Vec::new();
+        let mut places: Vec<NodeId> = self.roots().collect();
         for place in self.places.values() {
             places.push(*place);
         }

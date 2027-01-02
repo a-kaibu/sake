@@ -1,5 +1,6 @@
 //! IDXGIFactory::CreateSwapChain と IDXGIFactory2::CreateSwapChainForHwnd。
 
+use crate::object::chain::pacing::Queue;
 use sake_raster::shading::contents::Contents;
 use sake_save::Save;
 use sake_winapi::args::{ComObject, Hwnd};
@@ -146,7 +147,7 @@ fn founded(state: Watching<'_>, asked: Founding, client: [u32; 2]) -> Made {
         Err(code) => return refused(state, out, Answer::new(code)),
     };
     let (device, _) = found(state.objects, ComObject(device))?;
-    let chain = Box::new(Chain { window: hwnd, desc, full, presents: 0 });
+    let chain = Box::new(Chain { window: hwnd, desc, full, presents: 0, queued: Queue::default() });
     Ok(Step::Ask(Screen::Found { device, chain, buffer }, Making::Founded(out)))
 }
 

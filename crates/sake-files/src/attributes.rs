@@ -82,7 +82,7 @@ impl<S: Store> Files<S> {
     pub fn carrier_open(&self, fd: i32) -> Answer<Carrier> {
         match self.table.description(fd)?.target {
             Target::Node(id) | Target::Fifo { node: id, .. } | Target::Terminal { node: id, .. } => self.reach_open(fd, id).map(Carrier),
-            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => Err(Failure::Unmeasured(Case::Outside)),
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Listener(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => Err(Failure::Unmeasured(Case::Outside)),
         }
     }
 
@@ -90,7 +90,7 @@ impl<S: Store> Files<S> {
     fn keeps_attributes(&self, id: NodeId) -> Answer<bool> {
         Ok(match self.tree.node(id)?.origin {
             Origin::User | Origin::Shared | Origin::Devices => true,
-            Origin::Processes | Origin::Settings | Origin::Descriptors(_) | Origin::NamespaceLinks | Origin::Namespaces | Origin::Threads | Origin::Thread => false,
+            Origin::Processes | Origin::Settings | Origin::Descriptors(_) | Origin::Details(_) | Origin::NamespaceLinks | Origin::Namespaces | Origin::Threads | Origin::Thread => false,
         })
     }
 

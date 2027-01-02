@@ -15,7 +15,7 @@ use sake_winapi::step::{Answer, Halt};
 use crate::borrow::Surfaces;
 use crate::codes::{DD_OK, DDERR_INVALIDPARAMS, DDERR_INVALIDRECT, DDERR_NOTLOCKED, DDERR_SURFACEBUSY};
 use crate::device7::broken;
-use crate::effects::{Effect, Effecting};
+use crate::effects::{Effect, Effecting, Effects};
 use crate::faces::form_of;
 use crate::planes::Held;
 use crate::surface::describe;
@@ -115,8 +115,8 @@ pub fn lock(mut state: Surfaces<'_>, (this, rect, desc, flags, _event): (ComObje
         Ok(pointer) => pointer,
         Err(error) => return Ok(Answer::new(error)),
     };
-    let bytes = describe(state.table.surface(this.0)?, pointer, form).bytes_of(form);
-    state.put(desc, &bytes)?;
+    let described = describe(state.table.surface(this.0)?, pointer, form);
+    state.put(desc, described.bytes_of(form))?;
     Ok(Answer::new(DD_OK))
 }
 
@@ -129,7 +129,7 @@ pub struct Unlock;
 impl Effecting for Unlock {
     type Args = (ComObject, Va);
 
-    fn run(mut state: Surfaces<'_>, (this, rect): Self::Args, effects: &mut Vec<Effect>) -> Result<u32, Halt> {
+    fn run(mut state: Surfaces<'_>, (this, rect): Self::Args, effects: &mut Effects) -> Result<u32, Halt> {
         let current = state.table.surface(this.0)?;
         if current.locks.is_empty() {
             return Ok(DDERR_NOTLOCKED);

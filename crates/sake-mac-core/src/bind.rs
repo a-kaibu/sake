@@ -14,8 +14,11 @@ pub const LIBSYSTEM: &[u8] = b"/usr/lib/libSystem.B.dylib";
 /// Objective-C のランタイム。
 pub const LIBOBJC: &[u8] = b"/usr/lib/libobjc.A.dylib";
 
+/// Security フレームワーク (名前は libSystem の頁にある)。
+pub const SECURITY: &[u8] = b"/System/Library/Frameworks/Security.framework/Versions/A/Security";
+
 /// macOS にあって、名前をまだ一つも持たないライブラリ。
-pub const NAMELESS: [&[u8]; 4] = [b"/usr/lib/libiconv.2.dylib", b"/usr/lib/libz.1.dylib", b"/System/Library/Frameworks/Security.framework/Versions/A/Security", b"/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa"];
+pub const NAMELESS: [&[u8]; 3] = [b"/usr/lib/libiconv.2.dylib", b"/usr/lib/libz.1.dylib", b"/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa"];
 
 /// 書けない理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,7 +49,7 @@ pub struct Write {
 /// # Errors
 /// 上の拒む条件なら [`Unbound`]。
 pub fn writes<'a>(linking: &Linking<'a>, slide: u64, symbol: impl Fn(&[u8], &[u8]) -> Option<u64>) -> Result<Vec<Write>, Unbound<'a>> {
-    if let Some(other) = linking.libraries.iter().find(|library| ![LIBSYSTEM, LIBOBJC, FOUNDATION, COREFOUNDATION, APPKIT, COREGRAPHICS].contains(&library.name) && !NAMELESS.contains(&library.name)) {
+    if let Some(other) = linking.libraries.iter().find(|library| ![LIBSYSTEM, LIBOBJC, FOUNDATION, COREFOUNDATION, APPKIT, COREGRAPHICS, SECURITY].contains(&library.name) && !NAMELESS.contains(&library.name)) {
         return Err(Unbound::Library(other.name));
     }
     let mut targets = Vec::new();

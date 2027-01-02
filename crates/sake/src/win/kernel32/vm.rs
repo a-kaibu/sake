@@ -268,7 +268,7 @@ impl Windows {
         match self.with_views(env, "UnmapViewOfFile", |views| views.unmap(addr))? {
             Ok(unused) => {
                 if let Some(unused) = unused {
-                    mapping::release(env, unused)?;
+                    mapping::release(env, &mut self.core.files, unused)?;
                 }
                 Ok(Ok(()))
             }

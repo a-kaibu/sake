@@ -33,6 +33,8 @@ pub struct Going {
     pub outside: Option<(Id, u32)>,
     /// Release を呼ぶ、呼んだプログラムの物。
     pub returns: Vec<u32>,
+    /// 返す画素の区画。
+    pub block: Option<u32>,
 }
 
 /// 参照を一つ減らした後。
@@ -69,6 +71,8 @@ pub enum Effect {
     Free(u32),
     /// dxgi の物の参照を一つ返す。
     Return(Id),
+    /// 呼んだプログラムのメモリの区画を返す。
+    Vacate(u32),
 }
 
 /// 一回の Release の結果。
@@ -97,6 +101,7 @@ fn lowered(objects: &mut dyn Releasing, this: u32, cascade: &mut Cascade) -> Res
         held.extend([device; SHARED_DEVICE_REFS]);
     }
     cascade.calls.extend(going.returns);
+    cascade.effects.extend(going.block.map(Effect::Vacate));
     cascade.effects.extend(faces.into_iter().map(Effect::Free));
     if let Some((source, refs)) = going.outside {
         cascade.effects.extend((0..refs).map(|_| Effect::Return(source)));

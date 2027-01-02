@@ -31,6 +31,8 @@ mod exports;
 mod resources;
 mod datafile;
 pub use datafile::datafile_resources;
+mod mapped;
+pub use mapped::{PageRights, Slot, add_at, has_shared_section, parse_mapped, rebased};
 mod seh;
 mod unwind;
 pub mod update;
@@ -151,14 +153,20 @@ fn parse_image<A: Width>(file: &[u8], dll: bool) -> Result<Image<A>, PeError> {
         }
         floor = align_up(end, sake_mem::guest::To(opt.section_align)).ok_or(layout)?;
         mark(&mut pages, rva, span, prot).ok_or(layout)?;
-        let copied = host_len(raw_size.min(span));
-        if copied != 0 {
+        let needed = host_len(raw_size.min(span));
+        if needed != 0 {
             let short = PeError::Truncated(Part::SectionData);
             let start = host_len(raw_at);
-            let source = file.get(start..start.checked_add(copied).ok_or(short)?).ok_or(short)?;
-            let start = host_len(rva);
-            let target = contents.get_mut(start..start.checked_add(copied).ok_or(layout)?).ok_or(layout)?;
-            target.copy_from_slice(source);
+            if start.checked_add(needed).is_none_or(|end| end > file.len()) {
+                return Err(short);
+            }
+            // Windows は節の揃えまでの生の中身も見せる (guest/imageview.golden の tail_nonzero)。
+            let shown = align_up(span, sake_mem::guest::To(opt.section_align)).ok_or(layout)?.min(size.saturating_sub(rva));
+            let source = file.get(start..).ok_or(short)?;
+            let target = contents.get_mut(host_len(rva)..).ok_or(layout)?;
+            for (to, from) in target.iter_mut().zip(source).take(host_len(raw_size.min(shown))) {
+                *to = *from;
+            }
         }
     }
 

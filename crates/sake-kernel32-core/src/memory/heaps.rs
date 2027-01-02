@@ -29,6 +29,7 @@ pub mod arena;
 pub mod calls;
 pub mod entry;
 pub mod global;
+pub mod information;
 pub mod walk;
 
 #[cfg(test)]

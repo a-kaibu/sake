@@ -4,6 +4,7 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_linux_core::time::span;
+use sake_linux_core::timens;
 
 use crate::calls::time::{Shape, since_1970};
 use crate::calls::{Address, Service};
@@ -41,7 +42,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let length = if flags & UNTIL == 0 {
             asked
         } else {
-            self.ahead(asked, clock == 0 || clock == 11)
+            self.ahead(asked, match clock {
+                0 | 11 => None,
+                7 => Some(timens::Clock::Boottime),
+                _ => Some(timens::Clock::Monotonic),
+            })
         };
         let now = self.host.now().nanos();
         let until = self.deadline(Some(length.min(u64::MAX.saturating_sub(now)))).ok_or(state("待ち終える時刻"))?;
@@ -53,13 +58,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         Ok(0)
     }
 
-    /// 時計が `asked` ナノ秒になるまでの長さ (過ぎていれば 0)。`realtime` なら実時間の時計、偽なら起動からの時計。
-    pub(super) fn ahead(&mut self, asked: u64, realtime: bool) -> u64 {
-        let now = if realtime {
-            since_1970(self.host.wall()).total_nanos()
-        } else {
-            self.host.now().nanos()
+    /// 呼んだスレッドの見る時計 `clock` (`None` は実時間の時計) が `asked` ナノ秒になるまでの長さ (過ぎていれば 0)。
+    pub(super) fn ahead(&mut self, asked: u64, clock: Option<timens::Clock>) -> u64 {
+        let now = match clock {
+            None => since_1970(self.host.wall()).total_nanos(),
+            Some(_) => self.host.now().nanos(),
         };
-        asked.saturating_sub(now)
+        self.host_time(clock, asked).saturating_sub(now)
     }
 }

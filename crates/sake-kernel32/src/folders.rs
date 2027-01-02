@@ -10,7 +10,6 @@ pub use sake_kernel32_core::files::chars::Chars;
 use sake::end::End;
 use sake::host::{FoldedPath, Change, HostPath};
 use sake::win::ctx::Ctx;
-use sake::win::portable::SecurityIn;
 use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::changing::changing as changing_view;
 use sake::win::step;
@@ -59,14 +58,6 @@ pub enum Named {
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Named, End>)]
 pub fn read_path_in(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Named, End> {
     Ok(read_path_ending(ctx, api, name, chars)?.0)
-}
-
-/// 扱わない名前の形の `End`。
-pub(crate) fn refused(api: &'static str, error: PathError) -> End {
-    match error {
-        PathError::Unsupported(case) => unsupported(api, case),
-        PathError::Guest(_) => unsupported(api, Kernel32Case::PathWithoutName),
-    }
 }
 
 /// 読んで解釈した名前。
@@ -188,28 +179,10 @@ pub fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, cha
     step::concluded(ctx, api, outcome)
 }
 
-/// 道筋 `path` を `change` で変える ([`changing::change_path`])。
-///
-/// # Errors
-/// [`changing::change_path`] の拒むもの。
-pub fn change_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: HostPath, change: Change) -> Result<Reply, End> {
-    let outcome = changing::change_path(changing_view(ctx), &path, change);
-    step::concluded(ctx, api, outcome)
-}
-
 /// 道筋 `path` のファイルが記憶域から消えたことを伝える ([`changing::file_removed`])。
 ///
 /// # Errors
 /// 合図を送れない。
 pub fn file_removed(ctx: &mut Ctx<'_, '_, Kernel32>, path: &FoldedPath, now: u64) -> Result<(), End> {
     changing::file_removed(changing_view(ctx), path, now).map_err(|halt| step::ended("DeleteFile", halt))
-}
-
-/// ディレクトリかスレッドを作る関数のセキュリティ属性を確かめる ([`sake_winfiles::changing::rules::plain_security`])。
-///
-/// # Errors
-/// 記述子のある属性と、読めない属性。
-pub(crate) fn plain_security(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: SecurityIn) -> Result<(), End> {
-    let process = ctx.process();
-    sake_winfiles::changing::rules::plain_security(sake::win::step::Guest::new(ctx.env(), process), security).map_err(|halt| step::ended(api, halt))
 }

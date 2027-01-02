@@ -21,10 +21,10 @@ use sake_kernel32_core::process::info::TablePath;
 mod pages;
 pub use pages::{allocate, system_block, Reserving, reserve_committing, release, virtual_free, virtual_query, virtual_alloc, virtual_protect, look, readable, hold_pages, allocated_bytes, stack_span};
 mod modules;
-pub use modules::{exe_file_name, loader_enter, module_path, module_bases, module_entry, table_path};
+pub use modules::{exe_file_name, loader_enter, module_path, table_path};
 pub use modules::{place_plugs, remove_plug};
 mod threads;
-pub use threads::{release_exit, foreign_thread, busy_nanos, running_processes, exit_process, expand_slots, clear_slot, spawn, end_thread, current_thread_id, thread_count, seen_registers, process_life, thread_life, thread_description, describe_thread, count_thread_handle, id_of, own_thread, threads, teb, begin_at_gate, records, records_mut};
+pub use threads::{release_exit, foreign_thread, busy_nanos, running_processes, exit_process, expand_slots, clear_slot, spawn, end_thread, current_thread_id, thread_count, seen_registers, process_life, thread_life, count_thread_handle, id_of, own_thread, threads, teb, begin_at_gate, records, records_mut};
 
 /// 動いているプログラムの番地の幅。
 ///

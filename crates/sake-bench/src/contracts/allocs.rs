@@ -8,7 +8,7 @@ use super::{Check, Contract, Expect, Verdict, nudge, value};
 use crate::synth::CALLS;
 
 /// 繰り返しの組 (一回と二回)。
-pub(super) const LOOPS: [(&str, &str); 14] = [
+pub(super) const LOOPS: [(&str, &str); 16] = [
     ("apiloop.1x.optimizing", "apiloop.2x.optimizing"),
     ("peekloop.1x.optimizing", "peekloop.2x.optimizing"),
     ("gateloop.1x.optimizing", "gateloop.2x.optimizing"),
@@ -23,10 +23,12 @@ pub(super) const LOOPS: [(&str, &str); 14] = [
     ("openloop.1x.optimizing", "openloop.2x.optimizing"),
     ("moduleloop.1x.optimizing", "moduleloop.2x.optimizing"),
     ("findloop.1x.optimizing", "findloop.2x.optimizing"),
+    ("d3d9loop.1x.optimizing", "d3d9loop.2x.optimizing"),
+    ("ddrawloop.1x.optimizing", "ddrawloop.2x.optimizing"),
 ];
 
 /// [`LOOPS`] の同じ順の、繰り返し一回ごとの確保の回数。
-pub const PER_ITERATION: [u16; 14] = [
+pub const PER_ITERATION: [u16; 16] = [
     0,  // 状態を読むだけの API 二つ
     0,  // 空の列を覗く PeekMessageA 二つ
     0,  // 互換層を通る API
@@ -41,6 +43,8 @@ pub const PER_ITERATION: [u16; 14] = [
     0,  // GetFileAttributesA と CreateFileA と CloseHandle
     2,  // GetModuleHandleA と GetProcAddress (GetProcAddress が読む名前と DLL の名前)
     17, // FindFirstFileA と FindNextFileA と FindClose (見つけた一覧と名前)
+    0,  // Direct3D 9 の一画面 (消す・描く・見せる)
+    0,  // DirectDraw の一画面 (塗る・Lock・転送)
 ];
 
 /// 回数とともに増える確保のうち、回数によらないと見なす数 (表や列が伸びるときの取り直し)。一回ごとに一つ
@@ -52,7 +56,7 @@ pub(super) const PER_ITERATION_ALLOCS: Contract = Contract {
     rule: "allocs-per-iteration",
     case: "loops",
     about: "繰り返し一回ごとの確保の回数は、書いた数 (contracts/allocs.rs の PER_ITERATION) と同じ。増えたら確保をなくし、減ったら数を下げる",
-    scenarios: &["apiloop.1x.optimizing", "apiloop.2x.optimizing", "peekloop.1x.optimizing", "peekloop.2x.optimizing", "gateloop.1x.optimizing", "gateloop.2x.optimizing", "sectionloop.1x.optimizing", "sectionloop.2x.optimizing", "allocloop.1x.optimizing", "allocloop.2x.optimizing", "writeloop.1x.optimizing", "writeloop.2x.optimizing", "rewriteloop.1x.optimizing", "rewriteloop.2x.optimizing", "convertloop.1x.optimizing", "convertloop.2x.optimizing", "messageloop.1x.optimizing", "messageloop.2x.optimizing", "readloop.1x.optimizing", "readloop.2x.optimizing", "blitloop.1x.optimizing", "blitloop.2x.optimizing", "openloop.1x.optimizing", "openloop.2x.optimizing", "moduleloop.1x.optimizing", "moduleloop.2x.optimizing"],
+    scenarios: &["apiloop.1x.optimizing", "apiloop.2x.optimizing", "peekloop.1x.optimizing", "peekloop.2x.optimizing", "gateloop.1x.optimizing", "gateloop.2x.optimizing", "sectionloop.1x.optimizing", "sectionloop.2x.optimizing", "allocloop.1x.optimizing", "allocloop.2x.optimizing", "writeloop.1x.optimizing", "writeloop.2x.optimizing", "rewriteloop.1x.optimizing", "rewriteloop.2x.optimizing", "convertloop.1x.optimizing", "convertloop.2x.optimizing", "messageloop.1x.optimizing", "messageloop.2x.optimizing", "readloop.1x.optimizing", "readloop.2x.optimizing", "blitloop.1x.optimizing", "blitloop.2x.optimizing", "openloop.1x.optimizing", "openloop.2x.optimizing", "moduleloop.1x.optimizing", "moduleloop.2x.optimizing", "findloop.1x.optimizing", "findloop.2x.optimizing", "d3d9loop.1x.optimizing", "d3d9loop.2x.optimizing", "ddrawloop.1x.optimizing", "ddrawloop.2x.optimizing"],
     check: |table| {
         LOOPS
             .iter()

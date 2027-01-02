@@ -1,6 +1,7 @@
 //! ペンの色と線の種類と、画素の線 (ROP2 と破線)。
 
 use sake_num::Clamped as _;
+use sake_raster::gdi::wide::Diameter;
 use sake_raster::gdi::map::{Mapping, Tip};
 use sake_raster::gdi::styled::UserRuns;
 use sake_winapi::step::Halt;
@@ -34,6 +35,8 @@ pub struct PenDraw {
     pub magnified: bool,
     /// 伸縮する写像で形の決まったペンの先。`width` は丸い先なら装置の太さ、楕円の先なら論理の太さ。
     pub tip: Option<Tip>,
+    /// 装置の上の直径 (1/16 画素)。先を画素に丸める前の大きさ。丸める向きの分からない直径と、ペンの無い DC は `None`。
+    pub spread: Option<Diameter>,
 }
 
 impl PenDraw {
@@ -64,20 +67,29 @@ impl PenDraw {
 pub fn pen_draw(canvas: &mut dyn Canvas, dc: Hgdi, target: &Target) -> Result<PenDraw, Halt> {
     canvas.state_mut(dc).ok_or(broken("DC が無い"))?.pen.apply();
     let Some(pen) = canvas.pen_on(&target.dc) else {
-        return Ok(PenDraw { color: 0, style: 0, width: 0, ext: false, user: UserRuns::NONE, magnified: false, tip: None });
+        return Ok(PenDraw { color: 0, style: 0, width: 0, ext: false, user: UserRuns::NONE, magnified: false, tip: None, spread: None });
     };
     let color = raw(canvas, target, pen.color)?;
     let map = target.dc.place().map();
     let tip = line_tip(map, Pen { style: pen.style, width: pen.width, ext: pen.ext });
     // 装置の太さが 1 画素になる CreatePen の実線のペンは、太らせた形でなく画素の線を引く (guest/scaledraw.golden)。
     if !pen.ext && tip == Some(Tip::Width(1)) && matches!(style_kind(pen.style), 0 | 6) {
-        return Ok(PenDraw { color, style: pen.style, width: 1, ext: false, user: pen.user, magnified: false, tip: None });
+        return Ok(PenDraw { color, style: pen.style, width: 1, ext: false, user: pen.user, magnified: false, tip: None, spread: Some(round(1)) });
     }
     let width = match tip {
         Some(Tip::Width(pixels)) => pixels,
         Some(Tip::Oval(_)) | None => pen.width,
     };
-    Ok(PenDraw { color, style: pen.style, width, ext: pen.ext, user: pen.user, magnified: tip.is_some() && map.magnification().is_some(), tip })
+    let spread = match tip {
+        Some(_) => map.pen_diameter(pen.width),
+        None => Some(round(pen.width)),
+    };
+    Ok(PenDraw { color, style: pen.style, width, ext: pen.ext, user: pen.user, magnified: tip.is_some() && map.magnification().is_some(), tip, spread })
+}
+
+/// 太さ `pixels` の丸いペンの直径 (1/16 画素)。
+const fn round(pixels: u32) -> Diameter {
+    Diameter { across: pixels.saturating_mul(16), down: pixels.saturating_mul(16) }
 }
 
 /// ペンの線の種類、論理の太さ、ExtCreatePen で作ったかどうか。

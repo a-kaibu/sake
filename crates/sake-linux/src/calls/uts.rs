@@ -5,7 +5,6 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_linux_core::clone::Entering;
 use sake_linux_core::privileged::Unsharing;
-use sake_process::space::Object;
 use sake_linux_core::userns::places::Asker;
 use sake_linux_core::uts::{self, Field};
 
@@ -25,7 +24,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     /// 呼んだプロセスが、今の利用者の名前空間の権限を持つか。
-    fn owns_current(&self) -> bool {
+    pub(super) fn owns_current(&self) -> bool {
         let process = self.process.number();
         let asker = Asker { process, user: self.effective().user };
         self.disk.users.capable_in(asker, self.disk.users.place(process))
@@ -37,6 +36,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 利用者の名前空間は対応の無い利用者なら EPERM、他の名前空間だけなら権限が無ければ EPERM
     /// - 後: 変えない @test(namespaces_look_like_linux)
     pub(super) fn may_enter(&self, entering: Entering) -> Result<(), Failure> {
+        // (根を替えたプロセスは、利用者の名前空間を作れない)
+        if entering.user && self.disk.files.rooted() {
+            return Err(Errno::NotPermitted.into());
+        }
         if entering.user {
             self.disk.users.may_create(self.process.number(), self.effective())?;
         } else if (entering.uts || entering.ipc) && !self.owns_current() {
@@ -58,18 +61,16 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if !self.sole && wanted.user {
             return Err(Errno::Invalid.into());
         }
+        if wanted.user && self.disk.files.rooted() {
+            return Err(Errno::NotPermitted.into());
+        }
         if !wanted.user && !self.owns_current() {
             return Err(Errno::NotPermitted.into());
         }
         let (process, own) = (self.process.number(), self.effective());
         let who = Who { process, thread: self.number };
-        match self.disk.enter(who, own, Entering { user: wanted.user, uts: wanted.uts, ipc: wanted.ipc }, self.ipc) {
-            Ok(gone) => {
-                for backing in gone {
-                    self.memory.space.close_sparse(Object::Segment(backing.0))?;
-                }
-                Ok(0)
-            }
+        match self.disk.enter(who, own, Entering { user: wanted.user, uts: wanted.uts, ipc: wanted.ipc, time: wanted.time, cgroup: wanted.cgroup }, self.ipc) {
+            Ok(()) => Ok(0),
             Err(Entry::Refused(errno)) => Err(errno.into()),
             Err(Entry::Files(broken)) => Err(failure(broken)),
         }

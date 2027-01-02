@@ -7,7 +7,7 @@ sake_core::cases! {
         BlockType = "実機が拒む 4 より大きい種類の状態のブロック",
         BufferUsage = "測っていない使い道か置き場所の頂点バッファかインデックスのバッファ",
         ChainContainer = "自動の深度の面か、消えたスワップチェーンの裏の面の GetContainer",
-        CopyHeld = "Lock か GetDC をしている面の UpdateSurface・UpdateTexture・ColorFill・StretchRect",
+        HeldTexels = "Lock か GetDC をしているか、DEFAULT でも MANAGED でもない面の画素の読み取り",
         CopyShape = "形・形式・置き場所の測っていない組の GetRenderTargetData",
         DcOutlivesSurface = "GetDC の DC を返さずに消す面",
         DeclarationElement = "測っていない頂点の宣言の要素",

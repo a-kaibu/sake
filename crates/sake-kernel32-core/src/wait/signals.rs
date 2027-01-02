@@ -65,7 +65,7 @@ impl Mark {
 }
 
 /// 疑似ハンドルは扱わない。
-fn real(handle: Handle) -> Result<(), Halt> {
+pub(super) fn real(handle: Handle) -> Result<(), Halt> {
     if handle == CURRENT_PROCESS || handle == CURRENT_THREAD { Err(Halt::Refused(Kernel32Case::PseudoHandle.into())) } else { Ok(()) }
 }
 

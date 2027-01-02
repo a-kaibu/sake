@@ -1,5 +1,6 @@
 //! `InternetCanonicalizeUrlA`・`InternetCanonicalizeUrlW` の処理。
 
+use sake_winapi::args::Flags;
 use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
@@ -11,17 +12,17 @@ use crate::http::strings::{put, read, word};
 
 /// 呼び出しの引数。
 #[derive(Debug, Clone, Copy)]
-pub struct Call {
+struct Call {
     /// URL。
-    pub url: Va,
+    url: Va,
     /// 書き換えた URL の入れ物。
-    pub buffer: Va,
+    buffer: Va,
     /// 入れ物の文字の数の置き場。
-    pub length: Va,
+    length: Va,
     /// `dwFlags`。
-    pub flags: u32,
+    flags: u32,
     /// 文字列の形。
-    pub kind: Encoding,
+    kind: Encoding,
 }
 
 /// `InternetCanonicalizeUrl`。
@@ -32,7 +33,7 @@ pub struct Call {
 ///
 /// # 契約
 /// - 後: guest/canonurl.golden の通り @test(sake::guests canonurl::the_default_host_matches_windows)
-pub fn canonicalize_url(mut guest: Guest<'_>, call: Call) -> Result<Answer, Halt> {
+fn canonicalize_url(mut guest: Guest<'_>, call: Call) -> Result<Answer, Halt> {
     let invalid = Ok(Answer::fail(WinError::INVALID_PARAMETER, 0));
     if call.url.get() == 0 || call.buffer.get() == 0 || call.length.get() == 0 {
         return invalid;
@@ -63,4 +64,22 @@ pub fn canonicalize_url(mut guest: Guest<'_>, call: Call) -> Result<Answer, Halt
     put(&mut guest, call.buffer, &bytes)?;
     put(&mut guest, call.length, &length.to_le_bytes())?;
     Ok(Answer::fail(WinError::SUCCESS, 1))
+}
+
+/// `InternetCanonicalizeUrlA(URL, 入れ物, 文字の数, フラグ)`。
+///
+/// # Errors
+///
+/// 知らない旗と、読み書きできない番地。
+pub fn internet_canonicalize_url_a(guest: Guest<'_>, (url, buffer, length, flags): (Va, Va, Va, Flags)) -> Result<Answer, Halt> {
+    canonicalize_url(guest, Call { url, buffer, length, flags: flags.0, kind: Encoding::Ansi })
+}
+
+/// `InternetCanonicalizeUrlW`。
+///
+/// # Errors
+///
+/// 知らない旗、ASCII でない URL、読み書きできない番地。
+pub fn internet_canonicalize_url_w(guest: Guest<'_>, (url, buffer, length, flags): (Va, Va, Va, Flags)) -> Result<Answer, Halt> {
+    canonicalize_url(guest, Call { url, buffer, length, flags: flags.0, kind: Encoding::Wide })
 }

@@ -26,6 +26,8 @@ use sake_user32_core::listview::layout;
 use crate::User;
 use crate::cases::User32Case;
 use crate::control::SystemClass;
+use sake_gdi32::surface::Area;
+use sake_user32_core::invalidate::Change;
 use crate::dialog::{Shape, insert};
 use crate::seq;
 use crate::{Family, Role};
@@ -59,21 +61,32 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, list: Hwnd) -> Result<(), End>
     Ok(())
 }
 
+/// HDM_GETITEMCOUNT。
+const HDM_GETITEMCOUNT: u32 = 0x1200;
+
 /// SysHeader32 の手続き (sakeuser32.dll の HeaderProc)。
 ///
 /// # 契約
-/// - 拒む: 描画と壊すときとマウスの位置の問いのほかのメッセージは `UnmeasuredControlMessage`
+/// - 拒む: 描画と壊すときと項目の数とマウスの位置の問いのほかのメッセージは `UnmeasuredControlMessage`
 /// - 後: WM_PAINT は [`paint`]、他は DefWindowProcA と同じ @test(sake::guests dlglist::the_default_host_matches_windows)
 pub(crate) fn header_proc(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     match args.1.0 {
         crate::retrieve::WM_PAINT if args.2.0 == 0 => paint(ctx, args.0),
         crate::input::WM_MOUSEMOVE => Ok(Reply::Return(0)),
         layout::HDM_LAYOUT => placing::laid(ctx, args.0, args.3.0),
+        HDM_GETITEMCOUNT => counted(ctx, args.0),
         // 見出しは消去を自分の描画で済ませて TRUE (guest/listgrow.golden)。
         crate::defproc::WM_ERASEBKGND => Ok(Reply::Return(TRUE)),
         crate::api::WM_NCCALCSIZE | crate::api::WM_MOVE | crate::api::WM_SIZE | crate::defproc::WM_NCPAINT | crate::retrieve::WM_NCHITTEST | crate::retrieve::WM_SETCURSOR | crate::api::WM_DESTROY | crate::api::WM_NCDESTROY | crate::input::WM_WINDOWPOSCHANGING | crate::input::WM_WINDOWPOSCHANGED => super::fallback(ctx, args),
         _ => Err(unsupported("HeaderProc", User32Case::UnmeasuredControlMessage)),
     }
+}
+
+/// 見出しの HDM_GETITEMCOUNT: 一覧の列の数。
+fn counted(ctx: &mut Ctx<'_, '_, User>, header: Hwnd) -> Result<Reply, End> {
+    let list = ctx.dll().parent_of(header).ok_or(sake::win::state("見出しの一覧が無い"))?;
+    let count = state_of(ctx.dll_mut(), list)?.columns.len();
+    u32::try_from(count).map(Reply::Return).map_err(|_| sake::win::state("列の数が 32 ビットを超えた"))
 }
 
 /// 見出しを一覧のクライアントの上の端に、一覧のフォントの高さで置いて見せる形にする。見出しを置かない一覧は何もしない。
@@ -98,6 +111,23 @@ pub(super) fn lay_out(ctx: &mut Ctx<'_, '_, User>, list: Hwnd) -> Result<(), End
     window.style = face::laid_style(window.style);
     state_of(ctx.dll_mut(), list)?.header = height;
     Ok(())
+}
+
+/// 列を足すか消した後: 見出しを置き直し、置いた見出しの全体を描き直させる。
+///
+/// # 契約
+/// - 拒む: [`lay_out`] の拒むもの
+/// - 後: [`relaid`] して見出しのクライアントを更新の領域にする @test(sake::guests listcolumns::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 置き直した後で止まる
+pub(super) fn recolumned(ctx: &mut Ctx<'_, '_, User>, list: Hwnd) -> Result<(), End> {
+    relaid(ctx, list)?;
+    let head = Hwnd(state_of(ctx.dll_mut(), list)?.head);
+    if head.0 == 0 {
+        return Ok(());
+    }
+    let (width, height) = ctx.dll().window(head.0).ok_or(sake::win::state("見出しのウィンドウが無い"))?.client().size();
+    let whole = Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) };
+    crate::validate::change(ctx, head, &[whole], Change::Add { erase: true })
 }
 
 /// 列か項目を足すかフォントを替えた後: WS_VISIBLE の一覧は見出しを置き直す (他の一覧は見せるときに置く)。

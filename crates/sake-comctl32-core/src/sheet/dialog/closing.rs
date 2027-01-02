@@ -4,7 +4,9 @@ use sake_save::Save;
 use sake_winapi::guest::Va;
 use sake_winapi::invoke::Argument;
 
+use super::discard::{self, Resume};
 use super::messages::WM_NOTIFY;
+use super::modeless::Held;
 use super::{
     Closing, Export, Next, Notice, Procedure, Returns, Sheets, Target, Told, allocate, bytes_of, call_after, created_before, created_from, done, give_back, mismatched, notifying, open_of, refused, value, words,
 };
@@ -55,6 +57,8 @@ pub enum Stage {
     Releasing { page: u32, result: u32, hwnd: u32, left: u32, owned: u32 },
     /// 消したページの PSPCB_RELEASE が戻った。
     Dropped { page: u32 },
+    /// 作れなかったページの PSPCB_RELEASE が戻った。
+    Discarded { page: u32, resume: Resume },
     /// 全てのページを解いた。
     Released { result: u32 },
     /// PSN_QUERYCANCEL が戻った。
@@ -78,7 +82,7 @@ pub(super) fn accepted(result: u32) -> Result<(), sake_winapi::step::Halt> {
 /// - 拒む: 開いていないシート
 /// - 後: ブロックを取る @test(sake::guests sheetone::the_default_host_matches_windows)
 pub(super) fn begin(state: &Sheets<'_>, hwnd: u32, intent: Intent) -> Procedure {
-    let page = open_of(state.sheets, hwnd)?.page;
+    let page = super::modeless::current_page(state, hwnd)?;
     allocate(Vec::new(), vec![0; 16], Stage::Headed { hwnd, page, intent })
 }
 
@@ -115,21 +119,17 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         let free = released(state, page)?;
         return give_back(free, Stage::Ended);
     }
+    if let (Stage::Discarded { page, resume }, _) = (stage, &reply) {
+        let free = released(state, page)?;
+        return discard::resume(free, resume);
+    }
     let result = value(reply)?;
     match stage {
         Stage::Headed { hwnd, page, intent } => notifying::headed(state, Closing { hwnd, page, header: result }, intent),
         Stage::Closed { block, cookie, owned, templates } => {
             let [hwnd] = words::<1>(&mut state.guest, cookie)?;
-            let pages = &open_of(state.sheets, hwnd)?.pages;
-            let mut free = Returns::new();
-            for page in pages {
-                if page.copied {
-                    free.push((page.template, "プロパティシートのひな形の写しのブロック"));
-                }
-            }
-            free.extend([(block, "プロパティシートの枠のブロック"), (cookie, "プロパティシートの枠のブロック"), (templates, "プロパティシートのひな形の並びのブロック")]);
-            let left = u32::try_from(pages.len()).map_err(|_| refused(Comctl32Case::SheetPages))?;
-            release(state, free, Listing { hwnd, left, owned }, result)
+            let frame = vec![(block, "プロパティシートの枠のブロック"), (cookie, "プロパティシートの枠のブロック")];
+            unwound(state, hwnd, frame, Held { templates, owned }, result)
         }
         Stage::Releasing { page, result, hwnd, left, owned } => {
             let free = released(state, page)?;
@@ -151,8 +151,27 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         Stage::Reset { closing, index } => reset_from(state, closing, index.saturating_add(1)),
         // PSN_HELP の答えは見ず、WM_COMMAND の答えは 0 (guest/sheethelp.golden の answered)。
         Stage::Helped { header } => give_back(vec![(header, "PSN_HELP の PSHNOTIFY")], Stage::Ended),
-        Stage::Released { .. } | Stage::Dropped { .. } | Stage::Ended => Err(mismatched()),
+        Stage::Released { .. } | Stage::Dropped { .. } | Stage::Discarded { .. } | Stage::Ended => Err(mismatched()),
     }
+}
+
+/// 終わったシート `hwnd` のひな形の写しと `frame` のブロックを返し、ページを後ろから解いて `result` を答える。
+///
+/// # 契約
+/// - 拒む: 開いていないシート
+/// - 後: PSPCB_RELEASE の呼び返しか、戻り値 @test(sake::guests sheettabs::the_default_host_matches_windows) @test(sake::guests sheetmodeless::the_default_host_matches_windows)
+pub(super) fn unwound(state: &mut Sheets<'_>, hwnd: u32, frame: Returns, Held { templates, owned }: Held, result: u32) -> Procedure {
+    let pages = &open_of(state.sheets, hwnd)?.pages;
+    let mut free = Returns::new();
+    for page in pages {
+        if page.copied {
+            free.push((page.template, "プロパティシートのひな形の写しのブロック"));
+        }
+    }
+    free.extend(frame);
+    free.push((templates, "プロパティシートのひな形の並びのブロック"));
+    let left = u32::try_from(pages.len()).map_err(|_| refused(Comctl32Case::SheetPages))?;
+    release(state, free, Listing { hwnd, left, owned }, result)
 }
 
 /// 写しが `copy` のページの `PSPCB_RELEASE` を呼ぶ。呼び返しの無いページは呼ばずに `next` へ進む。
@@ -260,10 +279,14 @@ pub(super) fn reset_from(state: &mut Sheets<'_>, closing: Closing, from: u32) ->
 ///
 /// # 契約
 /// - 後: sakeuser32 の FinishDialog @test(sake::guests sheetcancel::the_default_host_matches_windows)
-pub(super) fn finish(state: &Sheets<'_>, closing: Closing, result: u32) -> Procedure {
+pub(super) fn finish(state: &mut Sheets<'_>, closing: Closing, result: u32) -> Procedure {
     // 再起動が求められたシートは、変えた (0 でない) 答えの代わりにその番号を答える (guest/sheetmsg.golden の restart)。
     let restart = open_of(state.sheets, closing.hwnd)?.restart;
     let result = if result != 0 && restart != 0 { restart } else { result };
+    // モードレスのシートはウィンドウを残す。
+    if open_of(state.sheets, closing.hwnd)?.modeless.is_some() {
+        return super::modeless::closed(state, closing.hwnd, closing.header);
+    }
     // 開いたシートの覚えは WM_DESTROY で捨てる (閉じる間の非活性の知らせは今のページへ送る)。
     let free = vec![(closing.header, "閉じるシートの PSHNOTIFY")];
     call_after(free, Target::Export(Export::FinishDialog), vec![closing.hwnd, result], Stage::Ended.into())

@@ -154,6 +154,25 @@ WM_PAINT の wParam にメモリの DC を渡して描いた画素。16x16 の�
 - LVM_SETCOLUMNORDERARRAY も数が列の数と同じときだけ TRUE で並びを置き換え、違う数は FALSE で変えない。
 - 項目を親に問わない一覧の LVM_SETITEMCOUNT は TRUE で、項目の数は替わらない (少ない数でも 0 でも)。
 
+## 画面に出した SysListView32 の描き直し (guest/listrepaint.golden、CI の windows-2025、2027-01-02)
+
+- 項目の状態が変わると、その行をクライアントの幅の全体で消去して描き直す。文字を替えた枡は、その枡の長方形だけ。
+- 足した項目は、その行から下の全体。全ての項目を消すと、クライアントの全体。
+- 描くときは、更新の領域に掛かる行の全ての枡を描く (持たない文字は枡ごとに LVN_GETDISPINFO で問う)。NM_CUSTOMDRAW の長方形は、
+  更新の領域を囲む長方形の見出しより下の所。
+
+## SysListView32 の列を問うのと消すの (guest/listcolumns.golden、CI の windows-2025、2027-01-02)
+
+- LVM_GETCOLUMN は mask の欄だけを書く。無い列は何も書かず FALSE。fmt には HDF_STRING (0x4000) が付き、iImage は 0、iSubItem は足したときの値 (LVCF_SUBITEM が無ければ 0) のまま。入り切らない文字は NUL を含めて入る分だけ書く。
+- LVM_DELETECOLUMN は後の列と表示の順を詰める。番号 0 でない列なら、項目のその番号の副項目の文字も詰まる。番号 0 の列を消しても項目の文字は変わらない。列の iSubItem は変わらない。
+- 列を全て消した一覧の LVM_GETCOLUMNORDERARRAY は、数 0 の問いに TRUE。
+- 番号が項目の数以上の LVM_GETITEMRECT は何も書かず FALSE。
+- 画面に出した一覧の列を足すか消すと、見出しは全体を描き直す。
+
+## 画面に出した SysListView32 の LVM_ENSUREVISIBLE (guest/listensure.golden、CI の windows-2025、2027-01-02)
+
+- 全体が見えている項目は TRUE、無い項目 (-1 を含む) は FALSE。どちらも何も描き直さず、待っている更新の領域はそのまま。
+
 ## SysListView32 の項目の像の番号 (guest/listicon.golden)
 
 - 像の番号を持たずに足した項目は 0。I_IMAGECALLBACK の項目は、LVM_GETITEM のたびに LVN_GETDISPINFO (LVIF_IMAGE) で親に問い、答えは覚えない。文字も親に問う項目は一度の知らせ (mask 3) で両方を問う。

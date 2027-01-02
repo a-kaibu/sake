@@ -36,14 +36,14 @@ pub const fn busy_nanos(ctx: &Ctx<'_, '_, Kernel32>) -> u64 {
 /// # 契約
 /// - 後: 終わっていないプロセスを一つずつ、プロセス ID の順に @test(sake::guests childsnap::the_default_host_matches_windows)
 #[must_use]
-pub fn running_processes<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> Vec<super::super::process::Member<'a>> {
+pub fn running_processes<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> Vec<sake_kernel32_core::process::toolhelp::taking::Member<'a>> {
     ctx.view().running_processes()
 }
 
 /// ExitProcess: Windows と同じく、他のスレッドを終わらせてから、DLL の初期化の関数と TLS の関数を
 /// DLL_PROCESS_DETACH で呼び、`code` で終わる。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, u32) -> Result<Reply, End>)]
-pub fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, code: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &mut Requests, u32) -> Result<Reply, End>)]
+pub fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, requests: &mut Requests<'_, '_>, code: u32) -> Result<Reply, End> {
     let thread = ctx.thread();
     requests.exit_process(ctx.whole(), thread, code)
 }
@@ -125,24 +125,6 @@ pub const fn process_life(ctx: &Ctx<'_, '_, Kernel32>) -> Lifespan {
 #[must_use]
 pub fn thread_life(ctx: &Ctx<'_, '_, Kernel32>, id: u32) -> Option<Lifespan> {
     ctx.core().records.life(id)
-}
-
-/// 番号 `id` のスレッドの説明。
-///
-/// # 契約
-/// - 後: 最後に [`describe_thread`] で置いた説明。記録が無ければ `None` @test(sake::guests threadname::the_default_host_matches_windows)
-#[must_use]
-pub fn thread_description<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, id: u32) -> Option<&'a [u16]> {
-    ctx.core().records.description(id)
-}
-
-/// 番号 `id` のスレッドの説明を `units` にする。
-///
-/// # 契約
-/// - 拒む: 記録が無ければ `None`
-/// - 後: 説明は `units` @test(sake::guests threadname::the_default_host_matches_windows)
-pub fn describe_thread(ctx: &mut Ctx<'_, '_, Kernel32>, id: u32, units: Vec<u16>) -> Option<()> {
-    ctx.parts().1.records.describe(id, units)
 }
 
 /// 番号 `id` のスレッドを指すハンドルを一つ数える。

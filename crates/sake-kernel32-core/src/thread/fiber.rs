@@ -17,6 +17,7 @@ use sake_winapi::step::Halt;
 use super::fls::{Fls, Turn};
 
 pub mod calls;
+pub mod deleting;
 #[cfg(kani)]
 mod proofs;
 pub mod switch;

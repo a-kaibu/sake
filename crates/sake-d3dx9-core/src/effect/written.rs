@@ -5,6 +5,9 @@ use core::ops::Range;
 
 use sake_save::Save;
 
+mod loan;
+pub use loan::Loan;
+
 /// 値の語の一つの書き換え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Patch {
@@ -71,6 +74,13 @@ pub enum Record {
     },
     /// オブジェクトの引数への SetRawValue。
     Overwritten(u32),
+    /// 別の効果の引数への呼び出し。記録は呼んだ効果が持ち、適用は持ち主を書く。
+    Foreign {
+        /// 持ち主の効果。
+        on: u32,
+        /// 持ち主への呼び出し。
+        record: Box<Record>,
+    },
 }
 
 impl Record {
@@ -78,8 +88,9 @@ impl Record {
     ///
     /// @test(effect::written::tests::nothing_changes_while_recording)
     #[must_use]
-    pub const fn held(&self) -> Option<u32> {
+    pub fn held(&self) -> Option<u32> {
         match *self {
+            Self::Foreign { ref record, .. } => record.held(),
             Self::Texture(Texture { object, .. }) if object != 0 => Some(object),
             Self::Texture(_) | Self::Words { .. } | Self::Text { .. } | Self::Raw { .. } | Self::Overwritten(_) => None,
         }
@@ -239,6 +250,17 @@ impl Values {
     #[must_use]
     pub fn records(&self) -> &[Record] {
         &self.records
+    }
+
+    /// [`Self::records`] の中身を書き換える。
+    pub(crate) fn records_mut(&mut self) -> &mut [Record] {
+        &mut self.records
+    }
+
+    /// テクスチャの値の語 `at` を NULL にする。書いた語にしない (OnLostDevice の後の CommitChanges は送り直さない)。
+    pub(crate) fn forget(&mut self, at: u32) -> Option<()> {
+        *self.words.get_mut(sake_num::host_len(at))? = 0;
+        Some(())
     }
 
     /// 書いた語の場所 (最初に書いた順)。

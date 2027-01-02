@@ -1,0 +1,17 @@
+options.start answer=0x00000002 error=0x00000000
+options.set answer=0x00000212 error=0x00000000
+options.got answer=0x00000212 error=0x00000000
+options.zero answer=0x00000000 error=0x00000000
+before.init matches=0x00000000 zero=0x00000001 error=0x00000006
+init answer=0x00000001 error=0x00000000
+init.twice answer=0x00000000 error=0x00000057
+base.exe matches=0x00000001 zero=0x00000000 error=0x00000000
+base.exe.header matches=0x00000001 zero=0x00000000 error=0x00000000
+base.low matches=0x00000000 zero=0x00000001 error=0x00000000
+base.stack matches=0x00000000 zero=0x00000001 error=0x00000000
+cleanup answer=0x00000001 error=0x00000000
+cleanup.twice answer=0x00000000 error=0x00000006
+after.cleanup matches=0x00000000 zero=0x00000001 error=0x00000006
+init.nomodules answer=0x00000001 error=0x00000000
+nomodules matches=0x00000000 zero=0x00000001 error=0x00000000
+dbgsym: end

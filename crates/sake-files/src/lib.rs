@@ -34,6 +34,8 @@ mod directory;
 mod epoll;
 mod held;
 mod interest;
+mod listener;
+mod lent;
 mod linux;
 mod lock;
 mod listing;
@@ -62,6 +64,7 @@ mod placed;
 mod processes;
 mod program;
 mod descriptors;
+mod details;
 mod shown;
 mod spelled;
 pub mod store;
@@ -74,6 +77,8 @@ mod tree;
 mod volume;
 mod watched;
 
+pub use self::lent::Lent;
+pub use self::listener::Listening;
 pub use held::Holding;
 pub use terminal::{Aim, Claim, Claimant, Ending, Handover, Raise, Raised};
 pub use crate::epoll::{Happening, Stirred, Watch, Watchable};
@@ -114,7 +119,8 @@ pub use crate::shown::{Device, Kind, Shown, SocketKind, SocketRow, Stat, outside
 pub use crate::descriptors::Unnamed;
 pub use crate::mapped::Mapped;
 pub use crate::owner::{Ownership, owned};
-pub use crate::tree::{Fixed, IdFile, MountList, Told};
+pub use crate::details::{Detail, Details};
+pub use crate::tree::{Fixed, IdFile, Ipc, MountList, Told};
 pub use crate::watched::Watched;
 pub use crate::volume::{Counts, Mounted};
 

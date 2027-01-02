@@ -140,6 +140,7 @@ leaves! {
         D3dcompiler = d3dcompiler: sake_d3d12::d3dcompiler;
         D3dx9 = d3dx9: sake_d3d12::d3dx9;
         Ddraw = ddraw: sake_ddraw::ddraw;
+        Dbghelp = dbghelp: sake_services::dbghelp;
         Dinput8 = dinput8: sake_input::dinput8;
         Dnsapi = dnsapi: sake_services::dnsapi;
         Dsound = dsound: sake_dsound;

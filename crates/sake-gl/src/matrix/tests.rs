@@ -124,3 +124,36 @@ proptest::proptest! {
         }
     }
 }
+
+#[test]
+fn pack_steps_match_the_measured_bits() {
+    // guest/gl2matrices.golden の quarter=10。単精度のラジアンの余弦は 0 でない。
+    let Matrix([_, [_, c, s, _], _, _]) = Matrix::turned_by_pack([90.0, 1.0, 0.0, 0.0]).unwrap();
+    assert_eq!((c.to_bits(), s.to_bits()), (0xb33b_bd2e, 1.0f32.to_bits()));
+}
+
+#[test]
+fn short_axes_turn_nothing() {
+    assert_eq!(Matrix::turned_by_pack([30.0, 0.0, 0.0, 0.0]), None);
+    assert_eq!(Matrix::turned_by_pack([30.0, 1.0e-5, 1.0e-5, 0.0]), None);
+    assert!(Matrix::turned_by_pack([30.0, 0.0, 0.0, 1.0e-6]).is_some());
+}
+
+#[test]
+fn pack_projections_match_the_measured_bits() {
+    let cube = Planes { left: -1.0, right: 1.0, bottom: -1.0, top: 1.0, near: -1.0, far: 1.0 };
+    assert_eq!(Matrix::ortho_of_pack(&cube), Ok(Matrix([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, -1.0, 0.0], [-0.0, -0.0, -0.0, 1.0]])));
+    let flat = Planes { right: -1.0, ..cube };
+    assert_eq!(Matrix::ortho_of_pack(&flat), Err(GlError::InvalidValue));
+    assert_eq!(Matrix::frustum_of_pack(&cube), Err(GlError::InvalidValue));
+    let view = Planes { near: 1.0, far: 3.0, ..cube };
+    assert_eq!(Matrix::frustum_of_pack(&view), Ok(Matrix([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, -2.0, -1.0], [0.0, 0.0, -3.0, 0.0]])));
+}
+
+#[test]
+fn pack_translations_keep_the_other_columns() {
+    let flipped = Matrix::IDENTITY.scaled(-1.0, -1.0, -1.0);
+    let moved = flipped.translated_by_pack([2.0, 3.0, 4.0]);
+    let Matrix([a, _, _, d]) = moved;
+    assert_eq!((a.map(f32::to_bits), d), (flipped.0[0].map(f32::to_bits), [-2.0, -3.0, -4.0, 1.0]));
+}

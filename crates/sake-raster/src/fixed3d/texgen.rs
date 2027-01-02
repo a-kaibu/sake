@@ -202,10 +202,13 @@ impl Coordinates {
     /// 変換した頂点の座標 (横、縦、割る値、三つ目)。`sets` は頂点の組。
     ///
     /// # 契約
-    /// - 後: 組の初めの二つ。行列は通さない @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 後: 組の初めの二つ。行列は通さない。投影の旗があれば、数の指定によらず三つ以上の値を持つ組の最後の値で割り、二つ以下の組は割らない (D3D8.TEX.PROJECTED) @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8solidproj::the_default_host_matches_windows)
     fn passed(&self, sets: &[&[u32]]) -> Read {
         let [u, v, _, fourth] = row(sets, self.set);
-        [u, v, 1.0, third(sets, self.set), fourth]
+        let words = sets.get(sake_mem::guest::host_len(self.set)).copied().absent_default(Absent::PastEnd);
+        let last = words.get(2..).and_then(<[u32]>::last).filter(|_| self.is_projected());
+        let divisor = last.map(|word| f32::from_bits(*word)).absent(Absent::Omitted, 1.0);
+        [u, v, divisor, third(sets, self.set), fourth]
     }
 
     /// 変換した頂点の、段の座標 (横、縦、割る値、三つ目)。`sets` は頂点の組、`is_own` は段と同じ番号の組が頂点にあるか。

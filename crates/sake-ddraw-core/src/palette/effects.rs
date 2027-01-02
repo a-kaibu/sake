@@ -14,7 +14,7 @@ use crate::borrow::Surfaces;
 use crate::codes::{DD_OK, DDERR_INVALIDPARAMS, DDERR_INVALIDPIXELFORMAT, DDERR_NOPALETTEATTACHED, DDERR_NOTONMIPMAPSUBLEVEL};
 use crate::creation::{DDSCAPS_PRIMARYSURFACE, DDSCAPS2_MIPMAPSUBLEVEL};
 use crate::device7::broken;
-use crate::effects::{Effect, Effected, Effecting, freeing};
+use crate::effects::{Effect, Effected, Effecting, freeing, Effects};
 use crate::faces::SurfaceVersion;
 use crate::objects::Kind;
 use crate::planes::{Entries, Palette};
@@ -30,7 +30,7 @@ pub struct SetPalette;
 impl Effecting for SetPalette {
     type Args = (ComObject, ComObject);
 
-    fn run(state: Surfaces<'_>, (this, palette): Self::Args, effects: &mut Vec<Effect>) -> Result<u32, Halt> {
+    fn run(state: Surfaces<'_>, (this, palette): Self::Args, effects: &mut Effects) -> Result<u32, Halt> {
         let current = state.table.surface(this.0)?;
         // 実機: IDirectDrawSurface7 だけが、ミップマップの下の段の色表を断る (ddmips.golden)。
         if current.caps.caps2 & DDSCAPS2_MIPMAPSUBLEVEL != 0 && state.table.surface_version(this.0)? == SurfaceVersion::Seventh {
@@ -68,7 +68,7 @@ pub struct SetEntries;
 impl Effecting for SetEntries {
     type Args = (ComObject, Flags, Index, DataLength, Va);
 
-    fn run(mut state: Surfaces<'_>, (this, flags, start, count, entries): Self::Args, effects: &mut Vec<Effect>) -> Result<u32, Halt> {
+    fn run(mut state: Surfaces<'_>, (this, flags, start, count, entries): Self::Args, effects: &mut Effects) -> Result<u32, Halt> {
         let Some(range) = entry_range(state.table, (this, flags, start, count))? else { return Ok(DDERR_INVALIDPARAMS) };
         let held = state.table.palette_mut(this.0)?;
         let made = Made { caps: held.caps, colors: colors(held.caps), indexed: matches!(held.entries, Entries::Indices(_)) };

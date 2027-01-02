@@ -37,6 +37,13 @@ pub enum Outcome {
     Await(Await),
     /// プロセスへシグナルを送る。
     Send(Sending),
+    /// `setns`: 記述子 `fd` の名前空間か、pidfd の指すプロセスの `flags` の名前空間に入る。
+    Join {
+        /// 名前空間の記述子か pidfd。
+        fd: i32,
+        /// 種類の旗。
+        flags: u32,
+    },
     /// 番号 `process` のプロセスを指す記述子を開く。
     OpenProcess {
         /// プロセスの番号 (正)。
@@ -46,6 +53,8 @@ pub enum Outcome {
     },
     /// 濾過を重ねる。同じプロセスの他のスレッドをそろえることがあるので、全てのプロセスを持つ側が行う。
     Confine(Confining),
+    /// 通知の記述子を持つ側が、呼んだ側のプロセスの記述子を置く。
+    Inject(Injecting),
     /// 他のスレッドを追う呼び出し (ptrace)。
     Trace(Tracing),
     /// 他のプロセスのメモリとの間で写す (process_vm_readv・process_vm_writev)。

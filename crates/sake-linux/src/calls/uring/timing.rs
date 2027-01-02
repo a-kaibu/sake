@@ -3,7 +3,8 @@
 use sake_core::host::{Clock, Console, Control, WallClock};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::uring::{Repeat, Completion, Instants, Operation, Schedule, TimeoutRequest, Timer, Timespec, Verdict, nanoseconds};
+use sake_linux_core::uring::{Repeat, Completion, Instants, Operation, Schedule, TimeoutRequest, Timebase, Timer, Timespec, Verdict, nanoseconds};
+use sake_linux_core::timens;
 use sake_process::abort::Abort;
 
 use super::chain::Tag;
@@ -95,6 +96,17 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         Ok(Timespec { seconds: part(0)?, nanos })
     }
 
+    /// 呼んだスレッドの見る時計 `clock` の時刻で頼まれた時刻を、ホストの読みにする。長さはそのまま。
+    fn ring_host(&self, schedule: Schedule, clock: Timebase) -> Schedule {
+        let Schedule::At(at) = schedule else { return schedule };
+        let shifted = match clock {
+            Timebase::Monotonic => Some(timens::Clock::Monotonic),
+            Timebase::Boot => Some(timens::Clock::Boottime),
+            Timebase::Real => None,
+        };
+        Schedule::At(self.host_time(shifted, at))
+    }
+
     /// 時間切れの要求の時刻。
     fn ring_schedule(&mut self, address: u64, absolute: bool) -> Result<Schedule, Failure> {
         let time = nanoseconds(self.ring_time(address)?).ok_or(Errno::Invalid)?;
@@ -107,7 +119,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let asked = match operation {
             Operation::Timeout(request) => (request.address, request.absolute),
             Operation::TimeoutRemove { update: Some(update), .. } => (update.address, update.absolute),
-            Operation::Transfer { .. } | Operation::TimeoutRemove { update: None, .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) => return Ok((verdict, None)),
+            Operation::Transfer { .. } | Operation::TimeoutRemove { update: None, .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => return Ok((verdict, None)),
         };
         match self.ring_schedule(asked.0, asked.1) {
             Ok(schedule) => Ok((verdict, Some(schedule))),
@@ -123,7 +135,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 時刻か数で終わるまで待つ @test(uring::rings_time_out_like_linux)
     pub(super) fn ring_timeout(&mut self, number: u64, request: TimeoutRequest, (tag, schedule): (Tag, Option<Schedule>)) -> Result<(), Failure> {
         let schedule = schedule.ok_or(crate::end::state("時間切れの時刻が無い"))?;
-        let (absolute, deadline) = schedule.deadline(self.instants());
+        let (absolute, deadline) = self.ring_host(schedule, request.clock).deadline(self.instants());
         let instance = self.rings.get_mut(number).ok_or(crate::end::state("輪が無い"))?;
         instance.timers.arm(Timer { user_data: tag.user_data, clock: request.clock, absolute, deadline, remaining: (request.count > 0 && !request.repeating).then_some(request.count), repeat: request.repeating.then_some(Repeat { schedule, left: (request.count > 0).then_some(request.count) }), expiry_succeeds: request.expiry_succeeds, quiet: tag.quiet, chain: tag.chain });
         Ok(())
@@ -141,6 +153,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             None => Ok(instance.timers.cancel(Some(target)).map(Some).ok_or(Errno::NoEntry)),
             // (連ねた時間切れは無いので、見つからない)
             Some((schedule, linked)) => {
+                // (新しい時刻は、付け直される時間切れの時計のもの)
+                let schedule = match instance.timers.clock(target) {
+                    Some(clock) => self.ring_host(schedule, clock),
+                    None => schedule,
+                };
+                let instance = self.rings.get_mut(number).ok_or(crate::end::state("輪が無い"))?;
                 let moved = !linked && instance.timers.rearm(target, schedule, now);
                 Ok(if moved { Ok(None) } else { Err(Errno::NoEntry) })
             }

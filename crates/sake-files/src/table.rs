@@ -13,6 +13,7 @@ mod internet;
 mod remote;
 mod local;
 mod descriptors;
+mod entry;
 mod held;
 mod mapped;
 mod pipes;
@@ -78,6 +79,8 @@ pub(crate) enum Target {
     Ring(u64),
     /// プロセスを指す記述子 (pidfd)。
     Process(u64),
+    /// seccomp の通知の記述子。知らせの列は OS の層が持つ。
+    Listener(u64),
     /// 疑似端末の片側。
     Terminal {
         /// 開いた名前の指すもの。
@@ -190,6 +193,8 @@ pub(crate) struct Table {
     rings: BTreeMap<u64, Identity>,
     /// プロセスを指す記述子の相手。
     pub(crate) watched_processes: BTreeMap<u64, crate::pidfd::Watched>,
+    /// seccomp の通知の記述子の、番号ごとの待たずにできること。
+    pub(crate) listening: BTreeMap<u64, sake_net_core::local::Ready>,
     /// 疑似端末。
     pub(crate) terminals: BTreeMap<u32, Terminal>,
     /// 元側が閉じて、外す従属側の名前。

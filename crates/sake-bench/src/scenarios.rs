@@ -80,6 +80,11 @@ impl Exe {
 /// 縦断シナリオのゲストが読むファイル。
 const HEADLESS_FILES: &[(&str, &[u8])] = &[("data.txt", sake_testkit::HEADLESS_DATA)];
 
+/// 一回の性能の契約の Direct3D 9 のゲストが読む画面の数 ([`synth::CALLS`] と、その二倍)。
+const FRAMES_ONCE: &[(&str, &[u8])] = &[("frames.txt", b"64")];
+/// [`FRAMES_ONCE`] の二倍の画面の数。
+const FRAMES_TWICE: &[(&str, &[u8])] = &[("frames.txt", b"128")];
+
 /// シナリオ `name` の、ファイルを置かず全てを一度に運ぶ形。
 ///
 /// # 契約
@@ -97,7 +102,7 @@ const fn made(name: &'static str, exe: fn() -> Vec<u8>, engine: Engine, chunk: O
 }
 
 /// 全てのシナリオ。名前は重ならない。
-pub const SCENARIOS: [Scenario; 60] = [
+pub const SCENARIOS: [Scenario; 64] = [
     Scenario { name: "headless.reference", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Reference, chunk: None },
     Scenario { name: "headless.baseline", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Baseline, chunk: None },
     Scenario { name: "headless.optimizing", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Optimizing, chunk: None },
@@ -157,6 +162,10 @@ pub const SCENARIOS: [Scenario; 60] = [
     made("moduleloop.2x.optimizing", synth::module_loop::<{ synth::CALLS * 2 }>, Engine::Optimizing, None),
     Scenario { name: "findloop.1x.optimizing", exe: Exe::Made(synth::find_loop::<{ synth::CALLS }>), files: HEADLESS_FILES, engine: Engine::Optimizing, chunk: None },
     Scenario { name: "findloop.2x.optimizing", exe: Exe::Made(synth::find_loop::<{ synth::CALLS * 2 }>), files: HEADLESS_FILES, engine: Engine::Optimizing, chunk: None },
+    Scenario { name: "d3d9loop.1x.optimizing", exe: Exe::Built(sake_testkit::D3D9LOOP), files: FRAMES_ONCE, engine: Engine::Optimizing, chunk: None },
+    Scenario { name: "d3d9loop.2x.optimizing", exe: Exe::Built(sake_testkit::D3D9LOOP), files: FRAMES_TWICE, engine: Engine::Optimizing, chunk: None },
+    Scenario { name: "ddrawloop.1x.optimizing", exe: Exe::Built(sake_testkit::DDRAWLOOP), files: FRAMES_ONCE, engine: Engine::Optimizing, chunk: None },
+    Scenario { name: "ddrawloop.2x.optimizing", exe: Exe::Built(sake_testkit::DDRAWLOOP), files: FRAMES_TWICE, engine: Engine::Optimizing, chunk: None },
     made("write.quarter.whole", synth::writer::<{ synth::WRITE / 4 }>, Engine::Optimizing, None),
     made("write.quarter.chunk4k", synth::writer::<{ synth::WRITE / 4 }>, Engine::Optimizing, Some(4096)),
     made("write.full.whole", synth::writer::<{ synth::WRITE }>, Engine::Optimizing, None),

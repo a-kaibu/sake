@@ -52,7 +52,7 @@ fn the_last_release_cleans_and_calls() {
     let source = source();
     let mut table = Table(BTreeMap::new());
     table.0.insert(1, (3, holding(&[])));
-    table.0.insert(2, (1, Going { holds: vec![1], shares: Some(1), outside: Some((source, 2)), returns: vec![0x1000] }));
+    table.0.insert(2, (1, Going { holds: vec![1], shares: Some(1), outside: Some((source, 2)), returns: vec![0x1000], block: None }));
     let mut memory: BTreeMap<u32, u8> = (0x1000..0x1020).map(|at| (at, 0)).collect();
     put(&mut memory, 0x1000, &[0x1010]);
     put(&mut memory, 0x1018, &[0x2002]);

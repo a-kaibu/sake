@@ -1666,6 +1666,7 @@ static sword polled(sword fd) {
 #include "uring_waitall.h"
 #include "uring_multi.h"
 #include "uring_watch.h"
+#include "uring_provided.h"
 #include "tmpfile.h"
 #include "sharedfile.h"
 
@@ -5486,12 +5487,16 @@ static void path_opens(void) {
 #include "userns.h"
 #include "uts.h"
 #include "ipcns.h"
+#include "chroot.h"
 
 #include "pidfd.h"
+#include "setns.h"
 #include "cpulimit.h"
 #include "processcount.h"
 #include "timerfd.h"
 #include "signalfd.h"
+#include "timens.h"
+#include "cgroupns.h"
 
 int start(word *stack) {
     word count = stack[0];
@@ -5534,6 +5539,12 @@ int start(word *stack) {
     else if (same(scene, "peer_credentials")) peer_credentials();
     else if (same(scene, "uts")) uts();
     else if (same(scene, "ipcns")) ipcns();
+    else if (same(scene, "chroot")) chroot_scene();
+    else if (same(scene, "setns")) setns_scene();
+    else if (same(scene, "timens")) timens_scene(words);
+    else if (same(scene, "timens_executed")) timens_executed();
+    else if (same(scene, "timens_ring")) timens_ring_scene();
+    else if (same(scene, "cgroupns")) cgroupns_scene();
     else if (same(scene, "shared_volume")) shared_volume();
     else if (same(scene, "file_locks")) file_locks();
     else if (same(scene, "record_locks")) record_locks();
@@ -5624,6 +5635,7 @@ int start(word *stack) {
     else if (same(scene, "ring_waitall")) ring_wait_all();
     else if (same(scene, "ring_multi")) ring_multishots();
     else if (same(scene, "ring_watch")) ring_watches();
+    else if (same(scene, "ring_provided")) ring_provided();
     else if (same(scene, "ring_orphans")) ring_orphans();
     else if (same(scene, "ring_chain_orphans")) ring_chain_orphans();
 #ifndef __aarch64__

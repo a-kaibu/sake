@@ -3,7 +3,10 @@ use sake_ordered::BTreeMap;
 use sake_vector::form::{DPI, Format, PREMULTIPLIED};
 use sake_vector::image::Image;
 
+use sake_vector::real::Real;
+
 use super::*;
+use crate::bitmaps::mapping::Mapping;
 use crate::bitmaps::Shape;
 use crate::canvases::{Place, Target};
 use crate::cases::D2d1Case;
@@ -22,8 +25,25 @@ impl Targets for World {
 }
 
 impl Bitmaps for World {
-    fn shape(&self, _at: u32) -> Result<Shape, Halt> {
-        Err(refused(D2d1Case::NotObject))
+    fn surfaced(&self, _: u32) -> Result<bool, Halt> {
+        Ok(false)
+    }
+
+    fn forget(&mut self) {}
+
+    fn mapping(&self, _: u32) -> Result<Mapping, Halt> {
+        Ok(Mapping::Unmappable)
+    }
+
+    fn set_mapped(&mut self, _: u32, _: Option<u32>) {}
+
+    fn shape(&self, at: u32) -> Result<Shape, Halt> {
+        let image = match at {
+            2 => &self.drawn,
+            3 => &self.copy,
+            _ => return Err(refused(D2d1Case::NotObject)),
+        };
+        Ok(Shape { pixels: image.pixels(), format: image.format(), scale: [Real::ONE; 2], dots: [DPI; 2] })
     }
 
     fn image(&mut self, at: u32) -> Result<&mut Image, Halt> {
@@ -47,8 +67,8 @@ fn state<'a>(world: &'a mut World, memory: &'a mut BTreeMap<u32, u8>) -> Snapsho
     Snapshot { objects: world, guest: Guest::sole(memory) }
 }
 
-fn nothing() -> Returned {
-    Returned { value: 0, blocks: Vec::new() }
+fn nothing() -> Replied {
+    Replied::Word(0)
 }
 
 const ARGS: (ComObject, Va, ComObject, Va) = (ComObject(3), Va::new(0), ComObject(1), Va::new(0));
@@ -58,7 +78,7 @@ fn the_target_is_settled_then_copied() {
     let mut memory = BTreeMap::new();
     let mut world = world(Place::Bitmap(2));
     let asked = CopyFromRenderTarget::start(state(&mut world, &mut memory), ARGS).unwrap();
-    let Step::Ask(Drawn::Settle(1), taking) = asked else { panic!("{asked:?}") };
+    let Step::Ask(Wanting::Settle(1), taking) = asked else { panic!("{asked:?}") };
     let done = CopyFromRenderTarget::resume(state(&mut world, &mut memory), taking, nothing());
     assert_eq!(done, Ok(Step::Done(Answer::new(0))));
     assert_eq!(world.copy, world.drawn);

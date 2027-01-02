@@ -33,6 +33,8 @@ pub(super) struct Channel {
 /// 画素の並べ方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Shape {
+    /// 下のバイトから青・緑・赤の順の 8 ビット。真なら四つ目のバイトがアルファ。画素ごとに段の表を辿らないために分ける。
+    Colors(bool),
     /// 段がどれも符号の無い 8 ビット。
     Bytes(&'static [Channel]),
     /// 他の、段を語に詰めた形式。
@@ -58,12 +60,6 @@ pub(super) const fn lane(lane: Lane, shift: u32, bits: u32) -> Channel {
 pub(super) const fn signed(lane: Lane, shift: u32, bits: u32) -> Channel {
     Channel { lane, shift, bits, signed: true }
 }
-
-/// 青・緑・赤のバイトの並び。
-pub(super) const BGR: &[Channel] = &[lane(Blue, 0, 8), lane(Green, 8, 8), lane(Red, 16, 8)];
-
-/// 青・緑・赤・アルファのバイトの並び。
-pub(super) const BGRA: &[Channel] = &[lane(Blue, 0, 8), lane(Green, 8, 8), lane(Red, 16, 8), lane(Alpha, 24, 8)];
 
 /// 5・5・5 ビットの青・緑・赤。
 pub(super) const FIVES: &[Channel] = &[lane(Blue, 0, 5), lane(Green, 5, 5), lane(Red, 10, 5)];

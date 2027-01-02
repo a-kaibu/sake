@@ -102,7 +102,7 @@ proptest! {
     #[test]
     fn only_a_string_copy_is_taken_from_the_script(text in proptest::collection::vec(1_u8..=255, 0..8), at in 0_u32..16) {
         let mut effects = Effects::default();
-        let effect = Effect { script: vec![Called::Keep { at, text: text.clone() }, Called::AddRef], ..Effect::default() };
+        let effect = Effect { script: vec![Called::Keep { on: None, at, text: text.clone() }, Called::AddRef], ..Effect::default() };
         effects.each.insert(1, effect);
         prop_assert!(script::copy(&mut effects, 1).is_none());
         prop_assert!(effects.each.get_mut(&1).and_then(|effect| effect.script.pop()) == Some(Called::AddRef));

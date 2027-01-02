@@ -2,7 +2,13 @@
 
 mod held;
 pub use held::Kept;
+mod addressed;
+pub use addressed::Borrowed;
+mod create;
+pub use create::Create;
 pub mod block;
+pub mod lost;
+pub mod clone;
 pub mod manager;
 pub mod objects;
 pub mod parameters;
@@ -16,19 +22,16 @@ pub mod values;
 use core::marker::PhantomData;
 
 use sake_num::{Absent, OrAbsent as _};
-use sake_ordered::BTreeMap;
 use sake_save::Save;
-use sake_winapi::args::{ComObject, DataLength, Flags};
+use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::PortableArgs;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::image;
-use super::parse::{self, Refusal};
 use super::values::Sort;
-use super::written;
 use super::{Effect, Effects};
-use crate::sprite::operation::{Answered, INVALIDCALL, Method};
+use crate::sprite::operation::{Answered, Method};
 use script::Popped;
 
 /// ハンドルの代わりに渡す名前の長さの上限。
@@ -80,6 +83,8 @@ pub struct Created {
     pub block: Vec<u8>,
     /// ハンドルの番地の数。
     pub handles: u32,
+    /// 複製の元から引き継ぐ値の語。
+    pub inherited: Vec<image::Inherited>,
 }
 
 /// 忘れた効果の持っていたもの。
@@ -203,7 +208,9 @@ impl<F: Function> Operation for Scripted<F> {
     type Next = Next;
 
     fn start(mut screen: Screen<'_>, args: F::Args) -> Stepped {
-        match F::begin(&mut screen, args)? {
+        let begun = F::begin(&mut screen, args)?;
+        screen.repay()?;
+        match begun {
             Begun::Answer(value) => Ok(Step::Done(Answer::new(value))),
             Begun::Run { effect, answer } => advance(&mut screen, Next { effect, publish: 0, answer, made: None }),
             Begun::Keep(copied) => {
@@ -211,48 +218,6 @@ impl<F: Function> Operation for Scripted<F> {
                 Ok(Step::Ask(Request::Keep(copied), next))
             }
         }
-    }
-
-    fn resume(screen: Screen<'_>, next: Next, reply: Answered) -> Stepped {
-        resumed(screen, next, &reply)
-    }
-}
-
-/// D3DXCreateEffect。
-pub struct Create;
-
-impl Operation for Create {
-    type Args = (ComObject, Va, DataLength, Va, Va, Flags, Va, Va, Va);
-    type State<'a> = Screen<'a>;
-    type Ask = Request;
-    type Next = Next;
-
-    fn start(mut screen: Screen<'_>, (device, data, DataLength(length), defines, include, Flags(flags), pool, out, errors): Self::Args) -> Stepped {
-        if device.0 == 0 || data.get() == 0 || length == 0 {
-            return Ok(Step::Done(Answer::new(INVALIDCALL)));
-        }
-        if defines.get() != 0 || include.get() != 0 || flags != 0 || pool.get() != 0 || out.get() == 0 {
-            return Err(refused(EffectCase::CreateArguments));
-        }
-        screen.guest.write(out, &[0; 4])?;
-        if errors.get() != 0 {
-            screen.guest.write(errors, &[0; 4])?;
-        }
-        let mut bytes = vec![0; sake_num::host_len(length)];
-        screen.guest.read_into(data, &mut bytes)?;
-        let table = parse::parse(&bytes).map_err(|refusal| {
-            refused(match refusal {
-                Refusal::Source => EffectCase::SourceText,
-                Refusal::Broken => EffectCase::BrokenEffect,
-            })
-        })?;
-        let (block, offsets) = image::build(&table).ok_or(refused(EffectCase::BrokenEffect))?;
-        let handles = table.items().ok_or(refused(EffectCase::BrokenEffect))?;
-        let script = script::created(&table.creation).ok_or(refused(EffectCase::BrokenEffect))?;
-        let created = vec![0; table.shaders.len()];
-        let effect = Effect { overwritten: sake_ordered::BTreeSet::new(), table, block: 0, image: offsets, handles: 0, device: device.0, references: 1, validation: None, probe: None, declared: None, coverage: BTreeMap::new(), blocks: BTreeMap::new(), created, script, values: written::Values::default(), technique: 0, copies: BTreeMap::new(), run: run::Run::default(), parameter_blocks: Vec::new(), manager: 0 };
-        let created = Created { effect, block, handles };
-        Ok(Step::Ask(Request::Create(Box::new(created)), Next { effect: 0, publish: out.get(), answer: 0, made: None }))
     }
 
     fn resume(screen: Screen<'_>, next: Next, reply: Answered) -> Stepped {

@@ -165,8 +165,11 @@ mod arm64 {
         for scene in ["calls", "rewritten", "requests", "writes", "stepped", "interrupted", "events"] {
             cases.push(case("ptracearm", guests::PTRACE, &[scene], b""));
         }
-        for scene in ["queries", "errors", "data", "traps", "pointer", "killing", "strict", "threads", "unprivileged", "executing", "traced", "suspended"] {
+        for scene in ["queries", "errors", "data", "traps", "pointer", "killing", "strict", "threads", "unprivileged", "executing", "traced", "suspended", "notified", "orphaned"] {
             cases.push(case("seccomp", guests::SECCOMP, &[scene], b""));
+        }
+        for scene in ["registers", "watches", "breaks", "watching", "stepping", "breaking", "leaving"] {
+            cases.push(case("watchpoint", guests::WATCHPOINT, &[scene], b""));
         }
         let mut runner = TestRunner::deterministic();
         for at in 0..60 {

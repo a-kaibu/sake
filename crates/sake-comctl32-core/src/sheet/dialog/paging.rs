@@ -19,7 +19,7 @@ pub(super) fn found(state: &mut Sheets<'_>, block: u32, index: u32) -> Result<[u
 /// # 契約
 /// - 拒む: 読めないひな形
 /// - 後: 様式と大きさの位置 @test(sake::guests sheetres::the_default_host_matches_windows)
-fn head(state: &mut Sheets<'_>, address: u32) -> Result<template::Head, Halt> {
+pub(super) fn head(state: &mut Sheets<'_>, address: u32) -> Result<template::Head, Halt> {
     let unreadable = || refused(Comctl32Case::SheetPageShape);
     let start = state.guest.read_vec(Va::new(address), template::HEAD_PREFIX).map_err(|_| unreadable())?;
     template::head(&start).ok_or_else(unreadable)
@@ -125,7 +125,7 @@ pub(super) fn create_page(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32, addre
     call(Export::CreateDialog { wide: sheet.wide }, vec![instance, address, hwnd, proc, sheet.page], next)
 }
 
-/// シート `sheet` の全てのページ (まだウィンドウは無い)。
+/// シート `sheet` の全てのページ (まだウィンドウは無い)。作れず除いた始めのページは含まず、そのハンドルは解いてあるので引かない。
 ///
 /// # 契約
 /// - 拒む: 読めない配列と、知らないページのハンドル
@@ -133,13 +133,19 @@ pub(super) fn create_page(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32, addre
 pub(super) fn slots(state: &mut Sheets<'_>, sheet: Sheet) -> Result<Vec<Slot>, sake_winapi::step::Halt> {
     // ページが一つのシートは始めのページの写しだけを持てばよい。
     let copies = if sheet.pages == 1 {
-        vec![sheet.page]
+        vec![(0, sheet.page)]
     } else {
-        let found = handles(&mut state.guest, sheet.list, sheet.pages)?;
-        found.into_iter().map(|handle| copy_of(state.pages, handle)).collect::<Result<_, _>>()?
+        let listed = handles(&mut state.guest, sheet.list, sheet.pages)?;
+        let mut copies = Vec::new();
+        for (index, handle) in (0_u32..).zip(listed) {
+            if sheet.dropped != Some(index) {
+                copies.push((index, copy_of(state.pages, handle)?));
+            }
+        }
+        copies
     };
     let mut pages = Vec::new();
-    for (index, copy) in (0_u32..).zip(copies) {
+    for (index, copy) in copies {
         let [template, copied] = found(state, sheet.templates, index)?;
         pages.push(Slot { copy, window: 0, template, copied: copied != 0, changed: false, placed: false });
     }

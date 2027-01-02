@@ -103,3 +103,27 @@ proptest! {
         prop_assert_eq!(sizes.stack, areas.iter().filter(|area| area.stack).map(|area| area.length).sum::<u64>());
     }
 }
+
+proptest! {
+    /// `statm` の欄は、`status` の作るのと同じ量をページで数える。
+    #[test]
+    fn the_pages_are_counted(size in 0_u64..0x1_0000, own in 0_u64..0x1_0000, shared in 0_u64..0x1_0000, data in 0_u64..0x1_0000, stack in 0_u64..0x1_0000) {
+        let page = |pages: u64| pages.saturating_mul(4096);
+        let sizes = Sizes { size: page(size), own: page(own), shared: page(shared), data: page(data), stack: page(stack), ..Sizes::default() };
+        let words: Vec<u64> = String::from_utf8(statm(&sizes)).unwrap().split_whitespace().map(|word| word.parse().unwrap()).collect();
+        prop_assert_eq!(words, vec![size, own.saturating_add(shared), shared, 0, 0, data.saturating_add(stack), 0]);
+    }
+}
+
+proptest! {
+    /// `fdinfo` の四行から、位置と旗と番号が読み戻せる。
+    #[test]
+    fn the_descriptor_fields_read_back(position in 0_i64..i64::MAX, flags: u32, mount in 0_usize..64, inode: u64) {
+        let text = String::from_utf8(fdinfo(Opening { position, flags, mount, inode })).unwrap();
+        let field = |name: &str| text.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix(":\t")).unwrap();
+        prop_assert_eq!(field("pos").parse::<i64>().unwrap(), position);
+        prop_assert_eq!(u32::from_str_radix(field("flags"), 8).unwrap(), flags);
+        prop_assert_eq!(field("mnt_id").parse::<usize>().unwrap(), mount);
+        prop_assert_eq!(field("ino").parse::<u64>().unwrap(), inode);
+    }
+}
