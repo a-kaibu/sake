@@ -16911,6 +16911,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetstart"
+about = "comctl32 の PSH_USEPSTARTPAGE を問うゲスト (`guest/sheetstart.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listresicon"
 about = "comctl32 の、資源のアイコンを画像の並びへ足すのを問うゲスト (`guest/listresicon.c`)。"
 golden = true
