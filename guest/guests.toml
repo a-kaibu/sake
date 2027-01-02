@@ -1323,6 +1323,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipicon"
+about = "GDI+ で読み込んだ ICO の選ぶ絵と形式と画素を測るゲスト (`guest/gdipicon.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -21590,6 +21596,20 @@ codepage = 1252
 [[guest]]
 name = "wicencgift"
 about = "WIC の GIF のエンコーダーの色の表と透過色と上限"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "gmworld"
+about = "伸縮のある世界の変換の下の GM_ADVANCED の線と図形のゲスト (`guest/gmworld.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "gmtie"
+about = "端点が画素の間に来る GM_ADVANCED の化粧線のゲスト (`guest/gmtie.c`)。"
 golden = true
 exit = 42
 codepage = 1252
