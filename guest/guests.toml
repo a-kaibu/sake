@@ -6463,6 +6463,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "playsound"
+about = "winmm の PlaySound と sndPlaySound のゲスト (`guest/playsound.c`、資源は `guest/playsound.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wasapivolume"
 about = "IAudioEndpointVolume のゲスト (`guest/wasapivolume.c`)。"
 golden = true
