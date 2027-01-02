@@ -2285,6 +2285,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-pe",
+ "sake-raster",
  "sake-save",
  "sake-tablegen",
  "sake-testkit",
