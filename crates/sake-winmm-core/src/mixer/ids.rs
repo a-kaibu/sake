@@ -8,7 +8,6 @@ use sake_winapi::step::{Answer, Halt, refuse_fault};
 
 use super::{MMSYSERR_BADDEVICEID, MMSYSERR_INVALHANDLE, MMSYSERR_NOERROR, MixerCase, Mixers, refused};
 use crate::midi;
-use crate::wave::open::Route;
 use crate::waveinfo::Opening;
 
 /// MMSYSERR_NODRIVER・INVALFLAG・INVALPARAM。
