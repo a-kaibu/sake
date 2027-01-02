@@ -243,7 +243,7 @@ static void more_languages(void) {
     lists("pair", 8u, U("fr-FR\0fr-CA\0"));
     lists("id_short", 4u, U("411\0"));
     lists("id_unknown", 4u, U("ffff\0"));
-    lists("id_twice", 4u, U("0411\00411\0040c\0"));
+    lists("id_twice", 4u, U("0411\0" "0411\0" "040c\0"));
     lists("two", 8u, U("ja-JP\0fr-FR\0"));
     shown("only_system", 0x10u);
     shown("only_user", 0x20u);

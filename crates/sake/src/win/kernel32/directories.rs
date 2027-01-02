@@ -3,7 +3,7 @@
 use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::environ::Environment;
 pub use sake_winfiles::directories::{
-    Directories, Out, full_name, full_units, get_current_directory_a, get_current_directory_w, get_full_path_name_a, get_full_path_name_w, get_system_directory_a, get_system_directory_w, get_system_wow64_directory_a, get_system_wow64_directory_w, get_temp_path_a, get_temp_path_w, get_windows_directory_a, get_windows_directory_w, write_name,
+    Directories, Out, full_name, full_units, get_current_directory_a, get_current_directory_w, get_full_path_name_a, get_full_path_name_w, get_system_directory_a, get_system_directory_w, get_system_wow64_directory_a, get_system_wow64_directory_w, get_temp_path_a, get_temp_path_w, get_temp_path2_a, get_temp_path2_w, get_windows_directory_a, get_windows_directory_w, write_name,
 };
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Halt;
