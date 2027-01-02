@@ -6,18 +6,23 @@
 
 /* 窓の大きさ、表示の大きさ、窓の原点、表示の原点。 */
 static const int maps[][8] = {{1132, 1767, 240, 448, -8, -8, 80, 112}, {1, 1, 1, 1, 0, 0, 0, 0}, {7, 7, 5, 5, 0, 0, 0, 0},
-    {416, 336, 200, 160, 0, 0, 0, 0}, {1, 1, 2, 3, 0, 0, 0, 0}, {2, 2, 2, 3, 0, 0, 0, 0}, {16, 16, 1, 1, 0, 0, 0, 0}};
+    {416, 336, 200, 160, 0, 0, 0, 0}, {1, 1, 2, 3, 0, 0, 0, 0}, {2, 2, 2, 3, 0, 0, 0, 0}, {16, 16, 1, 1, 0, 0, 0, 0},
+    /* 軸を裏返す写像。 */
+    {1132, 1767, -240, 448, -8, -8, 180, 112}, {1132, 1767, 240, -448, -8, -8, 80, 312}, {1132, 1767, -240, -448, -8, -8, 180, 312}};
 static const int widths[] = {2, 3, 4, 5, 8, 9};
 /* 写像の先の画素の箱。 */
 static const int boxes[][4] = {{4, 4, 40, 34}, {5, 7, 30, 41}};
+
+IMPORT int WINAPI GetArcDirection(HDC dc);
 
 static void path(HDC dc, int shape, int m, int w, int b, int style) {
     HGDIOBJ pen = CreatePen(style, widths[w], 0);
     HGDIOBJ old = SelectObject(dc, pen);
     const int *map = maps[m];
-    int l = boxes[b][0] * map[0] / map[2], t = boxes[b][1] * map[1] / map[3];
-    int r = boxes[b][2] * map[0] / map[2], d = boxes[b][3] * map[1] / map[3];
-    if (m == 0 && b == 0) {
+    int vx = map[2] < 0 ? -map[2] : map[2], vy = map[3] < 0 ? -map[3] : map[3];
+    int l = boxes[b][0] * map[0] / vx, t = boxes[b][1] * map[1] / vy;
+    int r = boxes[b][2] * map[0] / vx, d = boxes[b][3] * map[1] / vy;
+    if (map[0] == 1132 && b == 0) {
         l = 469, t = 769, r = 537, d = 821;
     }
     SetMapMode(dc, 8);
@@ -41,6 +46,8 @@ static void path(HDC dc, int shape, int m, int w, int b, int style) {
     num(b);
     ch('.');
     num(style);
+    ch('.');
+    num(GetArcDirection(dc));
     ch('=');
     list(sixteenths(dc));
     AbortPath(dc);
@@ -60,6 +67,20 @@ void entry(void) {
                     for (style = 0; style <= 6; style += 6) {
                         path(dc, shape, m, w, b, style);
                     }
+                }
+            }
+        }
+    }
+    /* 時計回りの図形と、軸を裏返す写像は、奇数の直径になる太さ 9 と、横だけ奇数の太さ 8 で測る。 */
+    for (shape = 0; shape < 3; shape++) {
+        for (m = 0; m < 10; m++) {
+            if (m != 0 && m < 7) {
+                continue;
+            }
+            for (w = 4; w < 6; w++) {
+                for (style = 1; style <= 2; style++) {
+                    SetArcDirection(dc, style);
+                    path(dc, shape, m, w, style - 1, 6);
                 }
             }
         }
