@@ -20,6 +20,7 @@ pub use scalars::{Boolean, GetScalar, GetVector, Integer, Real, SetBool, SetFloa
 pub use whole::{GetValue, SetValue};
 pub(super) use whole::texture;
 
+use super::addressed::Addressed;
 use super::queries::{Given, given};
 use super::{Begun, EffectCase, Screen, refused};
 use crate::effect::Effect;
@@ -39,12 +40,12 @@ pub(super) const fn done() -> Begun {
 }
 
 /// `handle` の引数の番号。NULL とどの名前でもない文字列は `None`。
-pub(super) fn named(screen: &mut Screen<'_>, this: ComObject, handle: u32) -> Result<Option<u32>, Halt> {
-    Ok(match given(screen, this, handle)? {
+pub(super) fn named(screen: &mut Screen<'_>, at: Addressed) -> Result<Option<u32>, Halt> {
+    Ok(match given(screen, at)? {
         Given::Null => None,
         Given::Item(Item::Parameter(index)) => Some(index),
         Given::Item(Item::Technique(_) | Item::Pass(_)) => return Err(refused(EffectCase::UnmeasuredHandle)),
-        Given::Text(text) => screen.effect(this)?.table.by_name(None, &text),
+        Given::Text(text) => screen.effect(at.on())?.table.by_name(None, &text),
     })
 }
 
@@ -66,8 +67,9 @@ impl Target {
 }
 
 /// `handle` の数の引数の形と値の場所。
-pub(super) fn target(screen: &mut Screen<'_>, this: ComObject, handle: u32) -> Result<Option<Target>, Halt> {
-    let Some(index) = named(screen, this, handle)? else { return Ok(None) };
+pub(super) fn target(screen: &mut Screen<'_>, at: Addressed) -> Result<Option<Target>, Halt> {
+    let this = at.on();
+    let Some(index) = named(screen, at)? else { return Ok(None) };
     let table = &screen.effect(this)?.table;
     Ok(table.parameters.get(sake_num::host_len(index)).map(|found| Target { shape: Shape::of(found), at: found.at }))
 }

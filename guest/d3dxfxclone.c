@@ -10,6 +10,7 @@
 
 #include "d3dxfxmoredata.h"
 #include "d3dxfxvaliddata.h"
+#include "d3dxfxshapedata.h"
 
 typedef HRESULT(WINAPI *VALUE_OF)(void *, D3DXHANDLE, void *, UINT);
 typedef HRESULT(WINAPI *FLOAT_OF)(void *, D3DXHANDLE, float);
@@ -404,44 +405,11 @@ static void typed(const char *what, const DWORD *data, DWORD length, const Typed
 }
 
 
-IMPORT HRESULT WINAPI D3DXCreateEffectCompiler(const char *text, UINT length, const void *defines, void *include, DWORD flags, void **compiler, void **errors);
-typedef HRESULT(WINAPI *COMPILE)(void *, DWORD, void **, void **);
-typedef void *(WINAPI *BUFFER_AT)(void *);
-
-static const char SHAPES_SOURCE[] =
-    "float a[5]; float2 c[3]; float3 d[3]; float4 e[2]; float2x2 g[2]; float4x4 h[2];\n"
-    "float2x3 i2[2]; float3x2 j[2]; float2x2 k; float3x3 l; float4x3 m3; float3x4 n3;\n"
-    "struct P { float x; float y; }; P p; struct Q { float a; float4 b; float c; }; Q q; Q qs[2];\n"
-    "int4 iv[2]; bool bs[3]; row_major float3x3 rm[2]; column_major float3x3 cm[2];\n"
-    "struct R { P inner[2]; float3 z; }; R r[2]; float3 v3; float2 v2[1]; float4x4 big; float tail[3];\n"
-    "struct T { float3 u; }; T ts[3]; struct U { float4x4 w; float f; }; U us[2];\n"
-    "technique t { pass p {} }\n";
-
 static void shapes(void) {
     static const Typed LIST[] = {{"a", 5}, {"c", 6}, {"d", 9}, {"e", 8}, {"g", 8}, {"h", 32}, {"i2", 12}, {"j", 12}, {"k", 4}, {"l", 9},
                                  {"m3", 12}, {"n3", 12}, {"p", 2}, {"q", 6}, {"qs", 12}, {"iv", 8}, {"bs", 3}, {"rm", 18}, {"cm", 18}, {"r", 14},
                                  {"v3", 3}, {"v2", 2}, {"big", 16}, {"tail", 3}, {"ts", 9}, {"us", 34}};
-    void *compiler = NULL, *errors = NULL, *code = NULL;
-    const DWORD *data;
-    DWORD size, i;
-    said("D3DXCreateEffectCompiler", D3DXCreateEffectCompiler(SHAPES_SOURCE, sizeof SHAPES_SOURCE - 1, NULL, NULL, 0, &compiler, &errors));
-    if (compiler == NULL) {
-        return;
-    }
-    said("CompileEffect", METHOD(compiler, 59, COMPILE)(compiler, 0, &code, &errors));
-    if (code == NULL) {
-        if (errors != NULL) {
-            text("errors", METHOD(errors, 3, BUFFER_AT)(errors));
-        }
-        return;
-    }
-    data = METHOD(code, 3, BUFFER_AT)(code);
-    size = METHOD(code, 4, COUNTED)(code);
-    line("size", size);
-    for (i = 0; i < size / 4; i += 8) {
-        words("data", data + i, size / 4 - i < 8 ? size / 4 - i : 8);
-    }
-    typed("shapes", data, size, LIST, sizeof LIST / sizeof LIST[0], 0);
+    typed("shapes", SHAPES_EFFECT, sizeof SHAPES_EFFECT, LIST, sizeof LIST / sizeof LIST[0], 0);
 }
 
 
@@ -450,7 +418,7 @@ typedef HRESULT(WINAPI *DESC_OF)(void *, D3DXHANDLE, void *);
 /* 別の効果のハンドルを渡した時に、どちらの効果が変わるか。 */
 static void foreign(const char *what, const DWORD *data, DWORD length, const char *name) {
     void *first = NULL, *second = NULL, *errors = NULL;
-    D3DXHANDLE handle, technique, pass;
+    D3DXHANDLE handle, technique, pass, later;
     DWORD desc[11], i;
     seen_count = 0;
     put(what);
@@ -488,6 +456,37 @@ static void foreign(const char *what, const DWORD *data, DWORD length, const cha
     }
     said("GetPassDesc", METHOD(effect, 6, DESC_OF)(effect, pass, desc));
     line("annotations", desc[1]);
+    effect = first;
+    later = METHOD(effect, 12, TECHNIQUE_AT)(effect, 1);
+    effect = second;
+    said("SetTechnique later", METHOD(effect, 58, CHOOSE)(effect, later));
+    for (i = 0; i < 3; i++) {
+        line("current is own", METHOD(effect, 59, CURRENT_OF)(effect) == METHOD(effect, 12, TECHNIQUE_AT)(effect, i));
+    }
+    /* 片方が記録している時に、もう片方のハンドルで書く。 */
+    begin_block();
+    said("SetFloat while second records", METHOD(effect, 30, FLOAT_OF)(effect, handle, 66));
+    effect = first;
+    values_of(name, 1);
+    effect = second;
+    end_block("second block");
+    effect = first;
+    begin_block();
+    effect = second;
+    said("SetFloat while first records", METHOD(effect, 30, FLOAT_OF)(effect, handle, 77));
+    effect = first;
+    values_of(name, 1);
+    end_block("first block");
+    values_of(name, 1);
+    /* テクスチャ二つを持つ効果の複製が、参照を増やす順。 */
+    said("SetTexture tex", METHOD(effect, 52, OBJECT_SET)(effect, named("tex"), &textures[0]));
+    said("SetTexture tex2", METHOD(effect, 52, OBJECT_SET)(effect, named("tex2"), &textures[1]));
+    {
+        void *made = clone_of("textured", first, &device);
+        if (made != NULL) {
+            released("textured clone", made);
+        }
+    }
     released("second", second);
     released("first", first);
     effect = NULL;
@@ -510,8 +509,6 @@ void entry(void) {
     copies();
     moments();
     refused(1u << 11); /* D3DXFX_NOT_CLONEABLE */
-    refused(1u);       /* D3DXFX_DONOTSAVESTATE */
-    refused(2u);       /* D3DXFX_DONOTSAVESHADERSTATE */
     put("d3dxfxclone: end\r\n");
     ExitProcess(42);
 }

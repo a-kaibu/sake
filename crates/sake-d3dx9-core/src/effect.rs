@@ -5,6 +5,7 @@
 pub mod apply;
 pub mod expression;
 pub mod image;
+pub mod inherit;
 pub mod lookup;
 pub mod operation;
 pub mod parse;
@@ -193,6 +194,8 @@ pub struct Effect {
     pub declared: Option<u32>,
     /// パラメーターブロック (作った順)。
     pub parameter_blocks: Vec<operation::block::Block>,
+    /// 複製を作れるか。
+    pub cloning: operation::clone::Cloning,
     /// 状態マネージャー (0 は無い)。
     pub manager: u32,
     /// 呼ぶもの (次に呼ぶ順の逆)。

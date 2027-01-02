@@ -92,7 +92,9 @@ no_function!(GetFunctionByName, Va, "ID3DXEffect::GetFunctionByName。");
 
 /// `kind` のシェーダー一つの引数が指すシェーダーを、AddRef して返す。
 fn shader(screen: &mut Screen<'_>, this: ComObject, handle: u32, out: Va, kind: u32) -> Result<Begun, Halt> {
-    let index = match given(screen, this, handle)? {
+    let at = screen.addressed(this, handle)?;
+    let this = at.on();
+    let index = match given(screen, at)? {
         Given::Item(lookup::Item::Parameter(index)) => Some(index),
         Given::Null | Given::Item(lookup::Item::Technique(_) | lookup::Item::Pass(_)) => None,
         Given::Text(text) => screen.effect(this)?.table.by_name(None, &text),
@@ -146,7 +148,9 @@ impl Function for SetArrayRange {
     type Args = (ComObject, Handle, Index, Index);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), Index(start), Index(end)): Self::Args) -> Result<Begun, Halt> {
-        let Some(index) = named(screen, this, handle)? else { return Ok(invalid()) };
+        let at = screen.addressed(this, handle)?;
+        let this = at.on();
+        let Some(index) = named(screen, at)? else { return Ok(invalid()) };
         let found = screen.effect(this)?.table.parameters.get(sake_num::host_len(index)).ok_or(refused(EffectCase::BrokenEffect))?;
         if start > found.elements || end > found.elements {
             return Ok(invalid());
@@ -213,7 +217,9 @@ impl Function for SetRawValue {
     type Args = (ComObject, Handle, Va, Index, Index);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), data, Index(offset), Index(bytes)): Self::Args) -> Result<Begun, Halt> {
-        let Some(index) = named(screen, this, handle)? else { return Ok(invalid()) };
+        let at = screen.addressed(this, handle)?;
+        let this = at.on();
+        let Some(index) = named(screen, at)? else { return Ok(invalid()) };
         let effect = screen.effect(this)?;
         let Some(size) = size(effect, index) else {
             let owner = crate::effect::usage::owner(&effect.table, index).ok_or(refused(EffectCase::BrokenEffect))?;

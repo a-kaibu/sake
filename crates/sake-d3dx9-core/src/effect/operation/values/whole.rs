@@ -6,6 +6,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
 use super::{done, invalid, named, pointed, read, write};
+use crate::effect::operation::addressed::Addressed;
 use crate::effect::operation::script::Item;
 use crate::effect::operation::{Begun, EffectCase, Function, Screen, block, refused};
 use crate::effect::written::{Patch, Texture};
@@ -19,8 +20,9 @@ struct Value {
     bytes: u32,
 }
 
-fn value(screen: &mut Screen<'_>, this: ComObject, handle: u32) -> Result<Option<Value>, Halt> {
-    let Some(index) = named(screen, this, handle)? else { return Ok(None) };
+fn value(screen: &mut Screen<'_>, at: Addressed) -> Result<Option<Value>, Halt> {
+    let this = at.on();
+    let Some(index) = named(screen, at)? else { return Ok(None) };
     let table = &screen.effect(this)?.table;
     let Some(parameter) = table.parameters.get(sake_num::host_len(index)) else { return Ok(None) };
     let sort = table.sort(index);
@@ -40,7 +42,9 @@ impl Function for SetValue {
     type Args = (ComObject, Handle, Va, DataLength);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), data, DataLength(bytes)): Self::Args) -> Result<Begun, Halt> {
-        let Some(found) = value(screen, this, handle)? else { return Ok(invalid()) };
+        let at = screen.addressed(this, handle)?;
+        let this = at.on();
+        let Some(found) = value(screen, at)? else { return Ok(invalid()) };
         if bytes < found.bytes {
             return Ok(invalid());
         }
@@ -82,7 +86,9 @@ impl Function for GetValue {
     type Args = (ComObject, Handle, Va, DataLength);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), out, DataLength(bytes)): Self::Args) -> Result<Begun, Halt> {
-        let Some(found) = value(screen, this, handle)? else { return Ok(invalid()) };
+        let at = screen.addressed(this, handle)?;
+        let this = at.on();
+        let Some(found) = value(screen, at)? else { return Ok(invalid()) };
         if bytes < found.bytes {
             return Ok(invalid());
         }

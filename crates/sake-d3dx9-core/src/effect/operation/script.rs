@@ -31,6 +31,20 @@ const CAPTURE: u32 = 4;
 /// IDirect3DStateBlock9 の Apply の欄。
 const APPLY: u32 = 5;
 
+/// 読み戻すシェーダー。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Read {
+    /// この効果が作ったもの。
+    Own(u32),
+    /// 複製の元の効果のもの。
+    Lent {
+        /// [`crate::effect::Table::shaders`] の中の番号。
+        index: u32,
+        /// シェーダー。
+        object: u32,
+    },
+}
+
 /// 呼ぶもの一つ。番号は [`crate::effect::Table::shaders`] の中の場所。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Item {
@@ -41,11 +55,11 @@ pub enum Item {
     /// シェーダーを作る。
     Create(u32),
     /// GetFunction で大きさを聞く。
-    FunctionSize(u32),
+    FunctionSize(Read),
     /// GetDevice。
-    Device(u32),
+    Device(Read),
     /// GetFunction で中身を読む。
-    Function(u32),
+    Function(Read),
     /// シェーダーの Release。
     Drop(u32),
     /// 番地のオブジェクトの AddRef。
@@ -104,7 +118,8 @@ pub fn created(creation: &[u32]) -> Option<Vec<Item>> {
     let mut items = vec![Item::AddRef];
     items.extend(creation.iter().copied().map(Item::Create));
     for index in 0..count {
-        items.extend([Item::FunctionSize(index), Item::Device(index), Item::Function(index), Item::Release]);
+        let read = Read::Own(index);
+        items.extend([Item::FunctionSize(read), Item::Device(read), Item::Function(read), Item::Release]);
     }
     items.reverse();
     Some(items)
@@ -146,6 +161,10 @@ pub struct Popped {
 fn method(effect: &Effect, item: &Item) -> Option<Method> {
     let shader = |index: u32| effect.table.shaders.get(sake_num::host_len(index));
     let made = |index: u32| effect.created.get(sake_num::host_len(index)).copied();
+    let object = |read| match read {
+        Read::Own(index) => made(index),
+        Read::Lent { object, .. } => Some(object),
+    };
     let call = |object, slot, args| Method { object, slot, args, frees: None };
     Some(match *item {
         Item::AddRef => call(effect.device, ADD_REF, Vec::new()),
@@ -155,12 +174,13 @@ fn method(effect: &Effect, item: &Item) -> Option<Method> {
             let slot = if found.vertex { CREATE_VERTEX_SHADER } else { CREATE_PIXEL_SHADER };
             call(effect.device, slot, vec![Given::Block(found.code.clone()), Given::Block(vec![0; 4])])
         }
-        Item::FunctionSize(index) => call(made(index)?, GET_FUNCTION, vec![Given::Value(0), Given::Block(vec![0; 4])]),
-        Item::Device(index) => call(made(index)?, GET_DEVICE, vec![Given::Block(vec![0; 4])]),
-        Item::Function(index) => {
+        Item::FunctionSize(read) => call(object(read)?, GET_FUNCTION, vec![Given::Value(0), Given::Block(vec![0; 4])]),
+        Item::Device(read) => call(object(read)?, GET_DEVICE, vec![Given::Block(vec![0; 4])]),
+        Item::Function(read) => {
+            let (Read::Own(index) | Read::Lent { index, .. }) = read;
             let code = &shader(index)?.code;
             let length = sake_num::len32(code.len())?;
-            call(made(index)?, GET_FUNCTION, vec![Given::Block(vec![0; code.len()]), Given::Block(length.to_le_bytes().to_vec())])
+            call(object(read)?, GET_FUNCTION, vec![Given::Block(vec![0; code.len()]), Given::Block(length.to_le_bytes().to_vec())])
         }
         Item::Drop(index) => call(made(index)?, RELEASE, Vec::new()),
         Item::Hold(object) => call(object, ADD_REF, Vec::new()),

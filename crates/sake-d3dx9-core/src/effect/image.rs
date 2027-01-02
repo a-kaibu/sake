@@ -118,11 +118,20 @@ fn count(length: usize) -> u32 {
     sake_num::len32(length).absent(Absent::PastEnd, 0)
 }
 
+/// 複製が元の効果から引き継ぐ値の語。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Inherited {
+    /// 値の語の場所。
+    pub word: u32,
+    /// 値。
+    pub value: u32,
+}
+
 impl Effect {
     /// ブロックとハンドルの番地を決めて、引数の値を初めの値にする。文字列はブロックの中身の番地、テクスチャは NULL。
     ///
     /// @test(sake::guests d3dxfxset::the_default_host_matches_windows)
-    pub fn place(&mut self, Blocks { block, handles }: Blocks) {
+    pub fn place(&mut self, Blocks { block, handles }: Blocks, inherited: &[Inherited]) {
         (self.block, self.handles) = (block, handles);
         let mut values = self.table.values.clone();
         for parameter in &self.table.parameters {
@@ -136,6 +145,11 @@ impl Effect {
             let at = self.table.parameters.get(sake_num::host_len(*index)).map(|found| sake_num::host_len(found.at));
             if let Some(value) = at.and_then(|at| values.get_mut(at)) {
                 *value = block.wrapping_add(*offset);
+            }
+        }
+        for &Inherited { word, value } in inherited {
+            if let Some(held) = values.get_mut(sake_num::host_len(word)) {
+                *held = value;
             }
         }
         self.values = Values::new(values);

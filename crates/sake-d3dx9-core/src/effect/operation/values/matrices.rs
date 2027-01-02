@@ -75,7 +75,9 @@ fn matrices(found: Option<Target>, count: Option<u32>) -> Option<(Target, Kind)>
 
 /// 行列の書き込み。`count` が `None` なら配列でない行列。
 fn set(screen: &mut Screen<'_>, this: ComObject, handle: u32, source: &Source, count: Option<u32>, transposed: bool) -> Result<Begun, Halt> {
-    let Some((found, to)) = matrices(target(screen, this, handle)?, count) else { return Ok(invalid()) };
+    let at = screen.addressed(this, handle)?;
+    let this = at.on();
+    let Some((found, to)) = matrices(target(screen, at)?, count) else { return Ok(invalid()) };
     let size = found.shape.rows.saturating_mul(found.shape.columns);
     let elements = count.absent(Absent::Omitted, 1);
     let mut given = Vec::new();
@@ -152,7 +154,9 @@ impl<W: Way> Function for GetMatrix<W> {
     type Args = (ComObject, Handle, Va);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), out): Self::Args) -> Result<Begun, Halt> {
-        let found = target(screen, this, handle)?;
+        let at = screen.addressed(this, handle)?;
+        let this = at.on();
+        let found = target(screen, at)?;
         if let Some(found) = matrices(found, None) {
             return get(screen, this, found, &Source::Array(out), 1, W::TRANSPOSED);
         }
@@ -170,7 +174,9 @@ pub struct GetMatrixArray<W>(PhantomData<W>);
 
 impl<W: Way> Elements for GetMatrixArray<W> {
     fn read(screen: &mut Screen<'_>, (this, Handle(handle), out, Number(count)): Reading) -> Result<Begun, Halt> {
-        match matrices(target(screen, this, handle)?, Some(count)) {
+        let at = screen.addressed(this, handle)?;
+        let this = at.on();
+        match matrices(target(screen, at)?, Some(count)) {
             Some(found) => get(screen, this, found, &Source::Array(out), count, W::TRANSPOSED),
             None => Ok(invalid()),
         }
@@ -183,7 +189,9 @@ pub struct GetMatrixPointerArray<W>(PhantomData<W>);
 
 impl<W: Way> Elements for GetMatrixPointerArray<W> {
     fn read(screen: &mut Screen<'_>, (this, Handle(handle), out, Number(count)): Reading) -> Result<Begun, Halt> {
-        match matrices(target(screen, this, handle)?, Some(count)) {
+        let at = screen.addressed(this, handle)?;
+        let this = at.on();
+        match matrices(target(screen, at)?, Some(count)) {
             Some(found) => get(screen, this, found, &Source::Pointers(out), count, W::TRANSPOSED),
             None => Ok(invalid()),
         }

@@ -2,7 +2,9 @@
 
 mod held;
 pub use held::Kept;
+mod addressed;
 pub mod block;
+pub mod clone;
 pub mod manager;
 pub mod objects;
 pub mod parameters;
@@ -30,6 +32,9 @@ use super::written;
 use super::{Effect, Effects};
 use crate::sprite::operation::{Answered, INVALIDCALL, Method};
 use script::Popped;
+
+/// D3DXFX_NOT_CLONEABLE。
+const NOT_CLONEABLE: u32 = 1 << 11;
 
 /// ハンドルの代わりに渡す名前の長さの上限。
 pub(crate) const LONGEST: usize = 1 << 16;
@@ -80,6 +85,8 @@ pub struct Created {
     pub block: Vec<u8>,
     /// ハンドルの番地の数。
     pub handles: u32,
+    /// 複製の元から引き継ぐ値の語。
+    pub inherited: Vec<image::Inherited>,
 }
 
 /// 忘れた効果の持っていたもの。
@@ -231,7 +238,13 @@ impl Operation for Create {
         if device.0 == 0 || data.get() == 0 || length == 0 {
             return Ok(Step::Done(Answer::new(INVALIDCALL)));
         }
-        if defines.get() != 0 || include.get() != 0 || flags != 0 || pool.get() != 0 || out.get() == 0 {
+        let cloning = match flags {
+            0 => Some(clone::Cloning::Allowed),
+            NOT_CLONEABLE => Some(clone::Cloning::Forbidden),
+            _ => None,
+        };
+        let Some(cloning) = cloning else { return Err(refused(EffectCase::CreateArguments)) };
+        if defines.get() != 0 || include.get() != 0 || pool.get() != 0 || out.get() == 0 {
             return Err(refused(EffectCase::CreateArguments));
         }
         screen.guest.write(out, &[0; 4])?;
@@ -250,8 +263,8 @@ impl Operation for Create {
         let handles = table.items().ok_or(refused(EffectCase::BrokenEffect))?;
         let script = script::created(&table.creation).ok_or(refused(EffectCase::BrokenEffect))?;
         let created = vec![0; table.shaders.len()];
-        let effect = Effect { overwritten: sake_ordered::BTreeSet::new(), table, block: 0, image: offsets, handles: 0, device: device.0, references: 1, validation: None, probe: None, declared: None, coverage: BTreeMap::new(), blocks: BTreeMap::new(), created, script, values: written::Values::default(), technique: 0, copies: BTreeMap::new(), run: run::Run::default(), parameter_blocks: Vec::new(), manager: 0 };
-        let created = Created { effect, block, handles };
+        let effect = Effect { overwritten: sake_ordered::BTreeSet::new(), table, block: 0, image: offsets, handles: 0, device: device.0, references: 1, validation: None, probe: None, declared: None, coverage: BTreeMap::new(), cloning, blocks: BTreeMap::new(), created, script, values: written::Values::default(), technique: 0, copies: BTreeMap::new(), run: run::Run::default(), parameter_blocks: Vec::new(), manager: 0 };
+        let created = Created { effect, block, handles, inherited: Vec::new() };
         Ok(Step::Ask(Request::Create(Box::new(created)), Next { effect: 0, publish: out.get(), answer: 0, made: None }))
     }
 
