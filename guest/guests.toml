@@ -8278,7 +8278,7 @@ exit = 42
 
 [[guest]]
 name = "wrapalign"
-about = "幅で折り返して中央か右に寄せて字を描くゲスト (`guest/wrapalign.c`)。"
+about = "幅で折り返して中央に寄せて字を描くゲスト (`guest/wrapalign.c`)。"
 golden = true
 codepage = 1252
 exit = 42

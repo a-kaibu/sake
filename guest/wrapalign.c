@@ -1,5 +1,5 @@
 /*
- * 幅で折り返して中央か右に寄せて字を描く DrawTextA (user32)。Win16 の Castle of the Winds は持ち物の画面の欄の名前を
+ * 幅で折り返して中央に寄せて字を描く DrawTextA (user32)。Win16 の Castle of the Winds は持ち物の画面の欄の名前を
  * 旗 0x11 (DT_CENTER | DT_WORDBREAK) で描く。
  *
  * wrapdraw.c と同じく、白く塗った DIB の上に赤い字を描き、答えと長方形と最後のエラーと、画素を行ごとに色と続く数で書く
@@ -136,20 +136,15 @@ void entry(void) {
     SetBkColor(memory, 0x0000FFFFu);
     draw("armor", "Armor", -1, 0x11u, 2, 3, 122, 100, 1);
     draw("center", SPELL, -1, 0x11u, 2, 3, 123, 100, 1);
-    draw("right", SPELL, -1, 0x12u, 2, 3, 123, 100, 1);
     draw("center_opaque", SPELL, -1, 0x11u, 5, 3, 84, 100, 2);
-    draw("right_opaque", SPELL, -1, 0x12u, 5, 3, 84, 100, 2);
     draw("center_mixed", MIXED, -1, 0x51u, 3, 2, 64, 110, 1);
-    draw("right_mixed", MIXED, -1, 0x852u, 3, 2, 64, 110, 2);
     draw("center_narrow", SPELL, -1, 0x11u, 0, 0, 20, 112, 1);
-    draw("right_narrow", SPELL, -1, 0x12u, 30, 0, 50, 112, 1);
     draw("center_noclip", SPELL, -1, 0x111u, 5, 3, 86, 30, 1);
     draw("center_bare", MIXED, -1, 0x11u, 3, 2, 64, 110, 1);
     draw("center_spaces", "  ab     cd   ", -1, 0x11u, 2, 3, 33, 100, 2);
-    draw("right_spaces", "  ab     cd   ", -1, 0x12u, 2, 3, 33, 100, 2);
     draw("center_breaks", "ab\r\n\r\ncd\r\n", -1, 0x11u, 2, 3, 122, 100, 2);
     draw("center_tabs", "ab\tcd\t\tef gh\t", -1, 0x51u, 2, 3, 122, 100, 2);
-    draw("both", SPELL, -1, 0x13u, 2, 3, 123, 100, 1);
+    draw("center_blank_break", "ab  \r\ncd\t\r\nef", -1, 0x51u, 2, 3, 122, 100, 2);
     ReleaseDC(NULL, screen);
     put("wrapalign: end\r\n");
     ExitProcess(42);

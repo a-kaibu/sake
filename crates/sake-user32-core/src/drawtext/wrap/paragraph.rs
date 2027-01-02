@@ -7,7 +7,7 @@
 use sake_raster::gdi::region::Area;
 
 use super::{Class, Glyph, rows_within};
-use crate::drawtext::{Laid, Line, Lines, Refusal, TabStep};
+use crate::drawtext::{Align, Laid, Line, Lines, Refusal, TabStep};
 
 /// 幅と種類の決まった一つ分。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,13 +72,16 @@ pub fn paragraph(items: &[Item], width: i32, step: TabStep) -> Result<Vec<Line>,
     }
     let mut found = Vec::new();
     rows_within(&glyphs, width, step, |head, count, _| {
+        // 並びの終わりと改行で終わる行は、終わりの空白とタブも寄せる幅に数える (guest/wrapalign.golden)。
+        let end = head.saturating_add(count);
+        let folded = end < glyphs.len() && !matches!(glyphs.get(end.saturating_sub(1)), Some(Glyph::Break));
         let mut lines = Lines::new(step);
         for &(begin, end) in starts.iter().skip(head).take(count) {
             for &next in laid.get(begin..end).into_iter().flatten() {
                 lines.put(next)?;
             }
         }
-        found.extend(lines.finish()?.into_iter().take(1));
+        found.extend(lines.finish()?.into_iter().take(1).map(|line| if folded { line } else { Line { ink: line.width, ..line } }));
         Ok(())
     })?;
     Ok(found)
@@ -99,18 +102,19 @@ pub const fn kept(count: usize, room: Area, Height { height, clipped }: Height) 
     taken
 }
 
-/// `room` の左上から高さ `height` ずつ並べる行の、背景の長方形。空の行は無い。
+/// `room` の上から高さ `height` ずつ並べる行の、揃え方の位置から行の幅の背景の長方形。空の行は無い。
 ///
 /// # 契約
-/// - 後: 行ごとに、行の幅と高さ @test(the_backgrounds_follow_the_lines)
+/// - 後: 行ごとに、揃え方の位置から行の幅と高さ @test(the_backgrounds_follow_the_lines) @test(sake::guests wrapalign::the_default_host_matches_windows)
 #[must_use]
-#[flux_rs::spec(fn(&[Line], Area, i64) -> Vec<Area>)]
-pub fn backgrounds(lines: &[Line], room: Area, height: i64) -> Vec<Area> {
+#[flux_rs::spec(fn(&[Line], Area, Align, i64) -> Vec<Area>)]
+pub fn backgrounds(lines: &[Line], room: Area, align: Align, height: i64) -> Vec<Area> {
     let (mut found, mut top) = (Vec::new(), room.top);
     for line in lines {
         let bottom = top.saturating_add(height);
         if line.width > 0 {
-            found.push(Area { left: room.left, top, right: room.left.saturating_add(i64::from(line.width)), bottom });
+            let left = align.start(room, i64::from(line.width));
+            found.push(Area { left, top, right: left.saturating_add(i64::from(line.width)), bottom });
         }
         top = bottom;
     }
