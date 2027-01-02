@@ -257,12 +257,14 @@ pub struct ProcessSignals {
     actions: [Action; COUNT],
     /// プロセスへ送られて (kill と SIGCHLD)、まだ配っていないシグナル (送った順)。実時間でないシグナルは一つずつ。
     pending: Vec<Waiting>,
+    /// PID の名前空間の番号 1 で、既定の動作のシグナルを受けない (SIGNAL_UNKILLABLE)。
+    unkillable: bool,
 }
 
 impl Default for ProcessSignals {
     /// 全て既定の動作で、残っているシグナルは無い。
     fn default() -> ProcessSignals {
-        ProcessSignals { actions: [Action::default(); COUNT], pending: Vec::new() }
+        ProcessSignals { actions: [Action::default(); COUNT], pending: Vec::new(), unkillable: false }
     }
 }
 
