@@ -8,6 +8,7 @@ extern crate flux_core;
 
 pub mod accounts;
 pub mod advice;
+pub mod vectors;
 pub mod appkit;
 pub mod attributes;
 pub mod bind;
