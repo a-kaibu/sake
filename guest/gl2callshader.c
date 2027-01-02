@@ -153,13 +153,34 @@ static void arrays(void) {
     shown("depth");
 }
 
+/* 画素の段だけのプログラムの、一様変数。 */
+static void alone(void) {
+    const char *source = "#version 110\nuniform vec4 tint;\nvoid main() { gl_FragColor = tint; }";
+    DWORD shader = ((Make)wglGetProcAddress("glCreateShader"))(0x8B30);
+    DWORD program = ((New)wglGetProcAddress("glCreateProgram"))();
+    ((Source)wglGetProcAddress("glShaderSource"))(shader, 1, &source, NULL);
+    ((One)wglGetProcAddress("glCompileShader"))(shader);
+    ((Two)wglGetProcAddress("glAttachShader"))(program, shader);
+    ((One)wglGetProcAddress("glLinkProgram"))(program);
+    WITH(Held, glGetProgramiv) glGetProgramiv(program, 0x8B82, written);
+    WITH(Held, glGetProgramiv) glGetProgramiv(program, 0x8B86, written);
+    WITH(Active, glGetActiveUniform) glGetActiveUniform(program, 0, sizeof text, written, written + 1, (DWORD *)written + 2, text);
+    WITH(Locate, glGetUniformLocation) written[0] = glGetUniformLocation(program, "tint");
+    ((One)wglGetProcAddress("glDeleteShader"))(shader);
+    ((One)wglGetProcAddress("glDeleteProgram"))(program);
+}
+
 void entry(void) {
     open_gl("gl2callshader");
     line("default", wglGetDefaultProcAddress("glCreateShader") != NULL);
     line("proc", wglGetProcAddress("glCreateShader") != NULL);
+    line("default table", wglGetDefaultProcAddress("glColorTableEXT") != NULL);
+    line("default range", wglGetDefaultProcAddress("glDrawRangeElementsWIN") != NULL);
+    line("default hint", wglGetDefaultProcAddress("glAddSwapHintRectWIN") != NULL);
     plain();
     arb();
     arrays();
+    alone();
     put("gl2callshader: exit\r\n");
     ExitProcess(42);
 }

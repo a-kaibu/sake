@@ -178,6 +178,15 @@ Windows の glu32 が opengl32 に出す呼び出しを引数のビットまで�
   一つも無ければ全面を写す。知らせは窓ごとで、入れ替えで消え、今の文脈を替えても残る。誤りは glBegin と glEnd の間の GL_INVALID_OPERATION だけ。
 - 知らせは表示リストに入らない。GL_COMPILE で作っている間は行いもせず、GL_COMPILE_AND_EXECUTE では行う。
 
+## ドライバーのある機械の拡張の関数 (guest/gl2callbuffer.golden・guest/gl2callshader.golden・guest/gl2callattrib.golden)
+
+- wglGetProcAddress が返す 1.1 の拡張の関数は glColorSubTableEXT だけ。色の表を持たないので、呼ぶと GL_INVALID_OPERATION。
+- wglGetDefaultProcAddress は 2.x の関数を返さない。
+- glIsProgramARB と glGetProgramivARB は ARB の組み立て言語のプログラムのもので、GLSL のプログラムには 0 を答え、誤りにしない。
+- GL_DEPTH_STENCIL_ATTACHMENT に色のレンダーバッファーを付けると GL_INVALID_OPERATION。
+- 片方の段だけのプログラムもリンクでき、一様変数の場所を答える。
+- glVertexAttrib4N*v の倍率は色と違う。8 ビットの符号付きは (2c+1) に単精度の 1/255、32 ビットの符号付きは (2c+1) に、符号の無いものは c に 2^-32 を掛ける。
+
 ## 色の表と番号のテクスチャ (guest/glcoltab.golden・guest/glpalidx.golden)
 
 - 色の表の内部形式は RGB か RGBA (3、4、大きさ付きを含む) だけで、他は GL_INVALID_ENUM。幅は 2 の冪で、ちがえば GL_INVALID_VALUE

@@ -8,6 +8,7 @@ proptest! {
         let extension = Extension::ALL.get(pick).copied().unwrap();
         let name = extension.name().as_bytes();
         prop_assert_eq!(Extension::named(name), Some(extension));
+        prop_assert_eq!(extension.in_driver(), name == b"glColorSubTableEXT");
         let mut changed = name.to_vec();
         let place = at.index(changed.len());
         let slot = changed.get_mut(place).unwrap();

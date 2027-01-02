@@ -127,6 +127,14 @@ static void calls1(void) {
     WITH(A4Nub, glVertexAttrib4NubARB) glVertexAttrib4NubARB(INDEX, 10, 60, 130, 250);
 }
 
+/* 大きな値で、倍率を掛ける前と後のどこで丸めるかを確かめる。 */
+static void edges(void) {
+    { static const signed char v[] = {127, -128, 1, -1}; WITH(A4Nbv, glVertexAttrib4Nbv) glVertexAttrib4Nbv(INDEX, v); }
+    { static const int v[] = {2147483647, 123456789, -2000000001, -2147483647 - 1}; WITH(A4Niv, glVertexAttrib4Niv) glVertexAttrib4Niv(INDEX, v); }
+    { static const int v[] = {16777217, 33554433, -16777219, 8388609}; WITH(A4Niv, glVertexAttrib4Niv) glVertexAttrib4Niv(INDEX, v); }
+    { static const unsigned int v[] = {4294967295u, 3000000001u, 2147483777u, 16777217u}; WITH(A4Nuiv, glVertexAttrib4Nuiv) glVertexAttrib4Nuiv(INDEX, v); }
+}
+
 void entry(void) {
     open_gl("gl2callattrib");
     held_of = (Held)load("glGetVertexAttribfv");
@@ -135,6 +143,7 @@ void entry(void) {
     }
     calls0();
     calls1();
+    edges();
     put("gl2callattrib: exit\r\n");
     ExitProcess(42);
 }

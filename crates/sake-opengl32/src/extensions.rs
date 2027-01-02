@@ -9,7 +9,7 @@ use sake::win::api::{Api, Dll, api};
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
-use sake_gl::driver::address::{ExtensionAddress, GetProcAddress, ProcAddress, TextAddress};
+use sake_gl::driver::address::{ExtensionAddress, GetProcAddress, ProcAddress, Table, TextAddress};
 use sake_gl::extension::Extension;
 use sake_save::Save;
 
@@ -31,8 +31,9 @@ fn modern(name: &[u8]) -> Option<&'static str> {
 
 impl Carry<Opengl32> for ProcAddress {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Opengl32>, keep: Keep<N>) -> Result<Carried<Self::Reply, N>, End> {
-        let driver = ctx.core().opengl == OpenGl::Driver;
-        let address = match Extension::named(&self.0).map(Extension::name).or_else(|| modern(&self.0).filter(|_| driver)) {
+        let driver = self.table == Table::Current && ctx.core().opengl == OpenGl::Driver;
+        let extension = Extension::named(&self.name).filter(|extension| !driver || extension.in_driver()).map(Extension::name);
+        let address = match extension.or_else(|| modern(&self.name).filter(|_| driver)) {
             Some(name) => Some(ctx.entry_address(Dll::Opengl32, name)?),
             None => None,
         };
