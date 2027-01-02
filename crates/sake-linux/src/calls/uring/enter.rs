@@ -8,6 +8,7 @@ use sake_guestmem::region::Region;
 use sake_linux_core::uring::{Entry, Guarding, Instants, LINK_TIMEOUT, Linkage, Taken, Timespec, Verdict, flags, judge};
 
 use super::chain::{Issued, Link, Step, broken_chain};
+use super::naming::Fetched;
 use super::guarding::join;
 use super::state::{Waiter, Window};
 use crate::calls::{Failure, Service};
@@ -147,11 +148,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     fn ring_prepare(&mut self, number: u64, entry: &Entry, linkage: Linkage) -> Result<Link, Failure> {
         let verdict = self.ring_resolve(number, judge(entry))?;
         let (verdict, schedule) = self.ring_scheduled(verdict)?;
+        let (verdict, name) = self.ring_named(verdict)?;
         if let Verdict::Unheld(opcode) = verdict {
             return Err(Failure::Unsupported(Case::RingOperation(opcode)));
         }
         let guard = if entry.opcode == LINK_TIMEOUT { Guarding::Stray } else { Guarding::Bare };
-        Ok(Link { verdict, schedule, hard: linkage == Linkage::Hard, guard })
+        Ok(Link { verdict, fetched: Fetched { schedule, name }, hard: linkage == Linkage::Hard, guard })
     }
 
     /// 受け付けた鎖を始める。受け付けに失敗した要求があれば、鎖の全てを行わない。

@@ -1,5 +1,6 @@
 //! 名前と記述子への操作。意味は [`sake_files`] が持ち、ここは番号・引数の並び・旗のビットを読む。
 
+use crate::calls::Name;
 use sake_mem::guest::{len64, low_half};
 use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
@@ -90,9 +91,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let view = self.view();
         match call {
-            FileCall::Open => self.open(AT_CURRENT, first, second32, third32),
-            FileCall::OpenAt => self.open(first32, second, third32, fourth32),
-            FileCall::Create => self.open(AT_CURRENT, first, CREATE | TRUNCATE | LARGE | 1, second32),
+            FileCall::Open => self.open(AT_CURRENT, Name::Guest(first), second32, third32),
+            FileCall::OpenAt => self.open(first32, Name::Guest(second), third32, fourth32),
+            FileCall::Create => self.open(AT_CURRENT, Name::Guest(first), CREATE | TRUNCATE | LARGE | 1, second32),
             FileCall::Close => done(self.disk.files.close(fd)),
             FileCall::CloseRange => self.close_range(first32, second32, third32),
             FileCall::Link => self.link(AT_CURRENT, first, AT_CURRENT, second, 0),
@@ -201,7 +202,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FileCall::VolumeOpen => self.volume_open(fd, second),
             FileCall::VolumeOpenSized => self.volume_open_sized(fd, second, third),
             FileCall::StatAt => self.stat(first32, second, third, fourth32, stat::whole(self.abi)),
-            FileCall::StatExtended => self.stat_extended(first32, second, third32, fourth32, fifth),
+            FileCall::StatExtended => {
+                // (欄と旗の誤りは、名前を読むより先)
+                super::stat::admit_statx(third32, fourth32)?;
+                let name = self.name_or_empty(second, third32)?;
+                self.stat_extended(first32, Name::Copied(name), third32, fourth32, fifth)
+            }
             FileCall::ReadAt => self.read_at(fd, (second, third), self.abi.position([fourth, fifth])),
             FileCall::WriteAt => self.write_at(fd, (second, third), self.abi.position([fourth, fifth])),
             FileCall::Touch => self.touch(AT_CURRENT, first, second, 0, touch::Layout::Seconds),
