@@ -1,17 +1,11 @@
 //! `/proc` に見せるスレッドのディレクトリ。
 
+mod common;
+
+use common::SYSTEM;
 use proptest::prelude::*;
 use sake_files::store::InMemory;
-use sake_files::{Files, Identity, Path, Process, Rules, Start, Time};
-
-const SYSTEM: Identity = Identity { user: 0, group: 0 };
-const USER: Identity = Identity { user: 1000, group: 1000 };
-
-fn files() -> Files<InMemory> {
-    let mut files = Files::new(Rules::LINUX, Start { process: Process(2), identity: USER, root: USER, mode: 0o700, mask: 0, descriptors: 8, now: Time::default() }, InMemory::new(1 << 20));
-    files.show_processes(SYSTEM).unwrap();
-    files
-}
+use sake_files::{Files, Path, Process};
 
 fn stands(files: &mut Files<InMemory>, path: &str) -> bool {
     files.stat(Path::here(path.as_bytes()), false).is_ok()
@@ -21,7 +15,7 @@ proptest! {
     /// スレッドを作って終える順がどうでも、`/proc` にあるのは生きているスレッドだけ。
     #[test]
     fn only_living_threads_are_shown(steps in proptest::collection::vec((3_u32..9, any::<bool>()), 0..40), chosen in 3_u32..9) {
-        let mut files = files();
+        let mut files = common::files().unwrap();
         let mut living = std::collections::BTreeSet::new();
         for (thread, ends) in steps {
             if ends {

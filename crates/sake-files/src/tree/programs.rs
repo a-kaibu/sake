@@ -152,20 +152,28 @@ impl Tree {
         Ok(matches!(self.node(id)?.origin, Origin::Descriptors(_) | Origin::Threads) || self.lists_processes(id)?)
     }
 
+    /// 列挙するディレクトリ `id` の中の名前 `text` の位置。並ばない名前 (`/proc` の長でないスレッド) なら `None`。
+    fn place_listed(&self, id: NodeId, text: &[u8]) -> Answer<Option<i64>> {
+        if matches!(self.node(id)?.origin, Origin::Descriptors(_) | Origin::Threads) {
+            return place_of_descriptor(text).map(Some);
+        }
+        if self.lists_processes(id)? && self.is_thread_name(text) {
+            return Ok(None);
+        }
+        place_in_processes(text).map(Some)
+    }
+
     /// `/proc` か `fd` を列挙するときの、位置が `at` 以上の初めの名前。位置は Linux の通りで、`/proc` は `self` の後にプロセスが番号の小さい順に並び、`fd` は記述子の番号の順。
     pub(crate) fn process_from(&self, id: NodeId, at: i64) -> Answer<Option<ProcessName>> {
         let entries = self.directory(id)?.hashed();
         let mut first = None;
         let mut before = i64::MAX;
         let mut index = 0;
-        let processes = self.lists_processes(id)?;
         while let Some(((_, name), _)) = entries.get(index) {
-            if processes && self.is_thread_name(name.bytes()) {
-                index = index.saturating_add(1);
-                continue;
-            }
-            let place = if matches!(self.node(id)?.origin, Origin::Descriptors(_) | Origin::Threads) { place_of_descriptor(name.bytes())? } else { place_in_processes(name.bytes())? };
-            if place >= at && place < before {
+            if let Some(place) = self.place_listed(id, name.bytes())?
+                && place >= at
+                && place < before
+            {
                 before = place;
                 first = Some(index);
             }

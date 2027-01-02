@@ -15,7 +15,6 @@ use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_process::space::page_down;
-
 use sake_files::Watch;
 use sake_linux_core::remap::{Asked, Stretch};
 use sake_linux_core::robust;
@@ -36,6 +35,7 @@ use crate::thread::{ProcessState, Thread};
 
 mod call;
 mod userns;
+mod thread_names;
 mod sandbox;
 pub use self::sandbox::{Confining, Unsynchronized};
 mod uts;

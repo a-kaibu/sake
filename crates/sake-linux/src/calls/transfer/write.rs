@@ -8,7 +8,7 @@ use sake_core::host::{Clock, Console, Control, Written};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use crate::calls::files::failure;
-use crate::calls::{Address, Piece, Renaming, Service, transfer};
+use crate::calls::{Address, Piece, Service, transfer};
 use crate::disk::Port;
 use crate::end::{Case, End, state};
 use crate::errno::Errno;
@@ -106,11 +106,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.thread, self.memory, self.disk — 読めない塊の手前まで書いて止まる
     #[flux_rs::spec(fn(&mut Self, Process, &[Piece]) -> Result<u64, Failure>)]
     pub(super) fn write_name(&mut self, process: Process, pieces: &[Piece]) -> Result<u64, Failure> {
-        let own = process.0 == self.number;
-        if !own && !self.stands(&format!("/proc/self/task/{}/comm", process.0)) {
-            let gone = !self.stands(&format!("/proc/{}/comm", process.0));
-            return Err(if gone { Errno::NoProcess } else { Errno::Invalid }.into());
-        }
+        self.may_rename(process.0)?;
         let mut total = 0_u64;
         for &(at, len) in pieces {
             let mut text = [0_u8; 15];
@@ -122,12 +118,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 }
                 return Err(Errno::BadAddress.into());
             }
-            let text = text.get(..wanted).ok_or_else(|| state("名前の長さ"))?;
-            if own {
-                self.thread.rename(text);
-            } else {
-                *self.renamed = Some(Renaming { thread: process.0, name: text.to_vec() });
-            }
+            self.rename_thread(process.0, text.get(..wanted).ok_or_else(|| state("名前の長さ"))?);
             total = total.saturating_add(len64(transfer(len)));
         }
         // (Linux の `comm` への書き込みは、位置を進めない)

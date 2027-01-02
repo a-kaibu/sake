@@ -16,11 +16,6 @@ use crate::errno::Errno;
 use crate::input::Input;
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
-    /// 名前 `path` があるか。
-    pub(super) fn stands(&mut self, path: &str) -> bool {
-        self.disk.files.stat(sake_files::Path::here(path.as_bytes()), false).is_ok()
-    }
-
     /// 呼んだプロセスの実効の利用者とグループ。
     pub(super) const fn effective(&self) -> Credentials {
         let identity = self.identity();

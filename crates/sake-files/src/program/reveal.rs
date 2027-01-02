@@ -66,9 +66,8 @@ impl<S: Store> Files<S> {
     /// `/proc/<プロセス>/task/<スレッド>` を置く。
     fn reveal_task(&mut self, process: Process, thread: u32, system: Identity) -> Answer<()> {
         let path = task_path(process, thread);
-        self.expose(&path, NewBody::Directory, (self.own.identity, PROCESS_DIRECTORY), system)?;
-        let node = self.tree.planted(&self.rules, &path)?.ok_or(Failure::Broken("置いたスレッドのディレクトリが無い"))?;
-        self.tree.belong_to_system(node, Origin::Thread)?;
+        let directory = self.tree.plant(&self.rules, &path, NewBody::Directory, system, self.own.identity, PROCESS_DIRECTORY)?;
+        self.tree.belong_to_system(directory.node, Origin::Thread)?;
         self.populate(&path, process, thread, system)
     }
 
@@ -93,7 +92,7 @@ impl<S: Store> Files<S> {
     }
 
     /// この後の `/proc/thread-self` を、スレッド `thread` のものにする。
-    pub fn enter_thread(&mut self, thread: u32) {
+    pub const fn enter_thread(&mut self, thread: u32) {
         self.tree.enter_thread(thread);
     }
 
