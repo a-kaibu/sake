@@ -444,6 +444,55 @@ static void shapes(void) {
     typed("shapes", data, size, LIST, sizeof LIST / sizeof LIST[0], 0);
 }
 
+
+typedef HRESULT(WINAPI *DESC_OF)(void *, D3DXHANDLE, void *);
+
+/* 別の効果のハンドルを渡した時に、どちらの効果が変わるか。 */
+static void foreign(const char *what, const DWORD *data, DWORD length, const char *name) {
+    void *first = NULL, *second = NULL, *errors = NULL;
+    D3DXHANDLE handle, technique, pass;
+    DWORD desc[11], i;
+    seen_count = 0;
+    put(what);
+    put(":\r\n");
+    said("D3DXCreateEffect", D3DXCreateEffect(&device, data, length, NULL, NULL, 0, NULL, &first, &errors));
+    said("D3DXCreateEffect", D3DXCreateEffect(&device, data, length, NULL, NULL, 0, NULL, &second, &errors));
+    if (first == NULL || second == NULL) {
+        return;
+    }
+    effect = first;
+    handle = named(name);
+    technique = METHOD(effect, 12, TECHNIQUE_AT)(effect, 0);
+    pass = METHOD(effect, 14, CHILD_OF)(effect, technique, 0);
+    effect = second;
+    for (i = 0; i < 11; i++) {
+        desc[i] = 0x22222222;
+    }
+    said("GetParameterDesc", METHOD(effect, 4, DESC_OF)(effect, handle, desc));
+    words("class type rows columns elements", desc + 2, 5);
+    said("SetFloat", METHOD(effect, 30, FLOAT_OF)(effect, handle, 55));
+    {
+        float got = 0;
+        said("GetFloat", METHOD(effect, 31, VALUE_GET)(effect, handle, &got));
+        line("got", *(DWORD *)&got);
+    }
+    values_of(name, 1);
+    effect = first;
+    values_of(name, 1);
+    effect = second;
+    said("SetTechnique", METHOD(effect, 58, CHOOSE)(effect, technique));
+    line("current is own 0", METHOD(effect, 59, CURRENT_OF)(effect) == METHOD(effect, 12, TECHNIQUE_AT)(effect, 0));
+    line("current is other", METHOD(effect, 59, CURRENT_OF)(effect) == technique);
+    for (i = 0; i < 11; i++) {
+        desc[i] = 0x22222222;
+    }
+    said("GetPassDesc", METHOD(effect, 6, DESC_OF)(effect, pass, desc));
+    line("annotations", desc[1]);
+    released("second", second);
+    released("first", first);
+    effect = NULL;
+}
+
 void entry(void) {
     (void)plain_font;
     (void)queried;
@@ -453,6 +502,7 @@ void entry(void) {
     {
         static const Typed MORE[] = {{"one", 1}, {"v", 16}, {"f", 3}, {"n", 2}, {"b", 1}, {"m", 18}, {"s", 12}};
         static const Typed USAGE[] = {{"world", 16}, {"color", 4}, {"unused", 4}, {"mode", 1}, {"arr", 16}, {"st", 8}, {"flag", 1}, {"power", 1}};
+        foreign("foreign", USAGE_EFFECT, sizeof USAGE_EFFECT, "power");
         shapes();
         typed("more", MORE_EFFECT, sizeof MORE_EFFECT, MORE, 7, 0);
         typed("usage", USAGE_EFFECT, sizeof USAGE_EFFECT, USAGE, 8, 1);
