@@ -58,14 +58,12 @@ struct Fed<'a> {
 }
 
 impl Fed<'_> {
-    /// 色に掛けて切り取りの前に混ぜる倍率。光の色は、もう倍率で割った値なので掛け直さない。
-    const fn palette(&self) -> [f32; 4] {
-        if self.groups.enables.has(Cap::Lighting) { [1.0; 4] } else { self.scales }
-    }
-
-    /// 0 から 1 に止めて成分の倍率を掛けた色の角。切り取りは、この色で混ぜる。
+    /// 成分の倍率を掛けた色の角。切り取りは、この色で混ぜる。光の色は、もう倍率を掛けて止めてある。
     fn scaled(&self, corner: &Corner) -> Corner {
-        Corner { color: zip(corner.color, self.palette(), |color, scale| color.clamp(0.0, 1.0) * scale), ..*corner }
+        if self.groups.enables.has(Cap::Lighting) {
+            return *corner;
+        }
+        Corner { color: zip(corner.color, self.scales, |color, scale| color.clamp(0.0, 1.0) * scale), ..*corner }
     }
 
     /// 倍率を掛けた色の角 `corner` の頂点を書く。
@@ -75,7 +73,7 @@ impl Fed<'_> {
         let at = self.window.biased(corner.clip);
         let height = crate::shape::smooth::single(i64::from(self.height));
         let place = [at.x - BIAS, height - (at.y - BIAS), self.window.depth(z), w];
-        let color = zip(corner.color, self.palette(), |color, scale| color * scale.recip());
+        let color = zip(corner.color, self.scales, |color, scale| color * scale.recip());
         self.feeding.vertex(&Record { place, color, coords: unit_coords(&corner.coords, 0) });
     }
 

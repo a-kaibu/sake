@@ -4,7 +4,7 @@ use sake_save::Save;
 use crate::context::Context;
 use crate::enable::Cap;
 use crate::frame::indexed;
-use crate::light::Scales;
+use crate::light::{Lighting, Scales};
 use crate::matrix::Matrix;
 use crate::names::Primitive;
 use crate::shape::corner::{Corner, inner};
@@ -130,7 +130,13 @@ impl Context {
         let spot = Spot { eye, normal: if back { normal.map(|part| -part) } else { normal } };
         let [front, rear] = &groups.lighting.materials;
         let material = if back { rear } else { front };
-        if indexed(self.format) { [self.format.wrapped_index(groups.lighting.shade_index(groups.enables, material, &spot)), 0.0, 0.0, 0.0] } else { groups.lighting.shade(groups.enables, material, &spot, Scales::new(self.format)) }
+        if indexed(self.format) {
+            return [self.format.wrapped_index(groups.lighting.shade_index(groups.enables, material, &spot)), 0.0, 0.0, 0.0];
+        }
+        // フィードバックの間の光の色は、成分の倍率を掛けたまま頂点に持つ。
+        let feeding = self.selection.is_diverting() && !self.selection.is_selecting();
+        let shade = if feeding { Lighting::shade_scaled } else { Lighting::shade };
+        shade(&groups.lighting, groups.enables, material, &spot, Scales::new(self.format))
     }
 
     /// 物の座標 `place` の頂点。`drawing` はつなぎ方。
