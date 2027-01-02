@@ -51,6 +51,8 @@ pub enum Unsupported {
     },
     /// 扱わない形の実行ファイル。
     Image(elf::Feature),
+    /// 中身の行も持つ記述子 (数を数える口、epoll、inotify、pidfd、io_uring、seccomp の通知) の `fdinfo` を読む。
+    DescriptorDetails,
 }
 
 /// 実装しているシステムコールの、扱わない使い方。

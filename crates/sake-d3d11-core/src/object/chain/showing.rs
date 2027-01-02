@@ -3,7 +3,8 @@
 use core::num::NonZeroU64;
 
 use kome::{Deadline, Instant, WaitMode};
-use sake_raster::shown::Shaded;
+use sake_raster::geom::Size;
+use sake_raster::shown::{Filter, Shaded, Stretch};
 use sake_save::Save;
 use sake_winapi::args::{ComObject, Flags, Number};
 use sake_winapi::error::WinError;
@@ -102,8 +103,8 @@ const fn done() -> Step<Screen, Presenting> {
 /// IDXGISwapChain::Present。
 ///
 /// # 契約
-/// - 拒む: 鎖でない、測っていない旗、MaximumFrameLatency が 0 の装置の順に入れ替える鎖で帰線を待つ、見えるウィンドウの中の寸法が裏の面と違う、ウィンドウが無い
-/// - 後: 待つ数が 4 より大きければ DXGI_ERROR_INVALID_CALL、DXGI_PRESENT_TEST は何もせず S_OK (どちらも最後のエラーを変えない)。他は見えるウィンドウなら裏の面の画素を見せ、出した数を一つ増やし、[`super::pacing`] の時刻まで待って S_OK、最後のエラーは 0。裏の面の中身と結び付けは残る @test(sake_d3d11_core::object::chain::tests::only_a_fitting_window_is_shown) @test(sake_d3d11_core::object::chain::tests::a_present_waits_for_the_retrace) @test(sake::guests d3d11swap::the_default_host_matches_windows) @test(sake::guests d3d11vsync::the_default_host_matches_windows)
+/// - 拒む: 鎖でない、測っていない旗、MaximumFrameLatency が 0 の装置の順に入れ替える鎖で帰線を待つ、ウィンドウが無い
+/// - 後: 待つ数が 4 より大きければ DXGI_ERROR_INVALID_CALL、DXGI_PRESENT_TEST は何もせず S_OK (どちらも最後のエラーを変えない)。他は見えるウィンドウなら裏の面の画素を見せ (中の寸法が違えば [`Stretch`] で伸ばす)、出した数を一つ増やし、[`super::pacing`] の時刻まで待って S_OK、最後のエラーは 0。裏の面の中身と結び付けは残る @test(sake_d3d11_core::object::chain::tests::only_a_fitting_window_is_shown) @test(sake_d3d11_core::object::chain::tests::a_present_waits_for_the_retrace) @test(sake::guests d3d11swap::the_default_host_matches_windows) @test(sake::guests d3d11vsync::the_default_host_matches_windows) @test(sake::guests d3d11stretch::the_default_host_matches_windows)
 pub struct Present;
 
 impl Operation for Present {
@@ -140,13 +141,22 @@ impl Operation for Present {
                 let objects = &*state.watching.objects;
                 let Kind::SwapChain(chain) = &object_of(objects, id)?.kind else { return Err(missing("鎖でないオブジェクト")) };
                 let (hwnd, [width, height, format, ..]) = (chain.window, chain.desc);
-                if size != [width, height] {
-                    return Err(Halt::Refused(D3d11CoreCase::ChainStretch.into()));
+                // 中の無い窓には何も見えない。
+                if size.contains(&0) {
+                    return presented(state, id, (interval, true));
                 }
+                let effect = chain.desc[9];
                 let order = order(format).map_err(|_| missing("鎖の裏の面の形"))?;
                 let buffer = buffer_of(objects, id)?;
-                let face = Box::new(Shaded::new(whole(objects, &mut state.watching.guest, buffer)?, order));
-                Ok(Step::Ask(Screen::Show { window: hwnd, face }, Presenting::Showing { chain: id, interval }))
+                let contents = whole(objects, &mut state.watching.guest, buffer)?;
+                let face = if size == [width, height] {
+                    Shaded::new(contents, order)
+                } else {
+                    let filter = if flips(effect) { Filter::Linear } else { Filter::Nearest };
+                    let [from, to] = [[width, height], size].map(|[width, height]| Size { width, height });
+                    Shaded::stretched(contents, order, Stretch { from, to, filter })
+                };
+                Ok(Step::Ask(Screen::Show { window: hwnd, face: Box::new(face) }, Presenting::Showing { chain: id, interval }))
             }
             Presenting::Showing { chain, interval } => presented(state, chain, (interval, true)),
             Presenting::Waiting => Ok(done()),

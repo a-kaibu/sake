@@ -74,6 +74,6 @@ pub(super) fn read_fx(state: &mut Surfaces<'_>, flags: u32, fx: Va) -> Result<Re
     if state.word(fx)? != FX_LEN {
         return Ok(Err(DDERR_INVALIDPARAMS));
     }
-    let length = usize::try_from(FX_LEN).map_err(|_| broken("構造体の長さ"))?;
-    Ok(Ok(BltFx::read(&state.read(fx, length)?).ok_or(broken("構造体の長さ"))?))
+    let bytes: [u8; 100] = state.array(fx)?;
+    Ok(Ok(BltFx::read(&bytes).ok_or(broken("構造体の長さ"))?))
 }

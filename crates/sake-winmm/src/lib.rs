@@ -89,6 +89,8 @@ impl Winmm {
             Some(Service::Timer)
         } else if self.audio.paces(thread) {
             Some(Service::Stream)
+        } else if self.audio.notifies(thread) {
+            Some(Service::Volume)
         } else if self.movies.serves(thread) {
             Some(Service::Movie)
         } else {
@@ -153,6 +155,7 @@ fn serve(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), thread
         Service::Timer => timer::serve(ctx),
         Service::Stream => wasapi::pacer::serve(ctx),
         Service::Movie => mcimovie::serve(ctx),
+        Service::Volume => wasapi::notifier::serve(ctx),
         Service::Wave => api::serve(ctx),
     }
     .map(Some)

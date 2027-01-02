@@ -329,7 +329,7 @@ process_globals = []
 
 [component.sake-ddraw-core]
 about = "DirectDraw と Direct3D 1〜7 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "kome", "sake-core", "libm", "sake-kernel32-core", "sake-gdi32-core", "sake-num", "sake-ordered", "sake-raster", "sake-save", "sake-winapi", "zerocopy"]
+dependencies = ["smallvec", "flux-rs", "kome", "sake-core", "libm", "sake-kernel32-core", "sake-gdi32-core", "sake-num", "sake-ordered", "sake-raster", "sake-save", "sake-winapi", "zerocopy"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -527,7 +527,7 @@ process_globals = []
 
 [component.sake-gdiplus-core]
 about = "gdiplus (GDI+) の処理。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "kome", "libm", "sake-core", "sake-font", "sake-gdi32-core", "sake-gdiplus-rules", "sake-geom", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-pe", "sake-save", "sake-tablegen", "sake-user32-core", "sake-vector", "sake-winapi", "sake-winfiles"]
+dependencies = ["flux-rs", "kome", "libm", "sake-core", "sake-font", "sake-gdi32-core", "sake-gdiplus-rules", "sake-geom", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-pe", "sake-raster", "sake-save", "sake-tablegen", "sake-user32-core", "sake-vector", "sake-winapi", "sake-winfiles"]
 optional = ["sake-host", "proptest", "sake-testkit"]
 unsafe = false
 host_io = []
@@ -662,8 +662,8 @@ process_globals = []
 
 [component.sake-imagehlp-core]
 about = "imagehlp の計算と処理の関数。実行の文脈は知らない"
-dependencies = ["flux-rs", "sake-core", "sake-host", "sake-kernel32-core", "sake-num", "sake-pe", "sake-save", "sake-text", "sake-winapi", "sake-winfiles"]
-optional = ["proptest", "sake-ordered"]
+dependencies = ["flux-rs", "sake-core", "sake-host", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-pe", "sake-save", "sake-text", "sake-winapi", "sake-winfiles"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1584,7 +1584,7 @@ process_globals = []
 
 [component.sake-winmm-core]
 about = "winmm の MCI の計算と時計の処理。ホストも持たない"
-dependencies = ["flux-rs", "kome", "sake-core", "sake-kernel32-core", "sake-mpeg1", "sake-num", "sake-ordered", "sake-save", "sake-tablegen", "sake-winapi", "sake-text", "sake-host", "sake-winfiles"]
+dependencies = ["flux-rs", "kome", "libm", "sake-core", "sake-kernel32-core", "sake-mpeg1", "sake-num", "sake-ordered", "sake-save", "sake-tablegen", "sake-winapi", "sake-text", "sake-host", "sake-winfiles"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

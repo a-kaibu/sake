@@ -131,6 +131,11 @@ impl Objects {
     }
 
     /// 切り抜きの関数が使う表: 描く先の表、道の表、領域の表。
+    /// 切り抜きを写す関数が使う表: 描く先と領域の表。
+    pub(super) const fn copy_shelf(&mut self) -> (&mut BTreeMap<u32, Graphics>, &mut BTreeMap<u32, Region>) {
+        (&mut self.graphics, &mut self.regions)
+    }
+
     pub(super) const fn clip_shelf(&mut self) -> (&mut BTreeMap<u32, Graphics>, &BTreeMap<u32, Path>, &BTreeMap<u32, Region>) {
         (&mut self.graphics, &self.paths, &self.regions)
     }

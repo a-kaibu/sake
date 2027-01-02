@@ -1,0 +1,105 @@
+//! 作っている途中の絵と、その段階。
+
+use sake_image::Size;
+use sake_image::png_write::Writer;
+use sake_save::Save;
+
+use crate::refusal::Refusal;
+
+use super::Chosen;
+
+/// 作っている途中の絵。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+pub struct Draft {
+    /// SetSize の大きさ。
+    pub size: Option<Size>,
+    /// SetPixelFormat で決まった画素の形式。
+    pub pixel: Option<Chosen>,
+    /// 1 メートルの画素数 (横と縦)。決めていなければ `None`。
+    pub density: Option<[u32; 2]>,
+    /// SetPalette の色。
+    pub colors: Vec<u32>,
+    /// 書いた行の数。
+    pub written: u32,
+    /// 書き始めた PNG。
+    pub writer: Option<Box<Writer>>,
+    /// 行の書き出しに失敗したか。
+    pub failed: bool,
+}
+
+/// 絵の段階。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+pub enum Stage {
+    /// Initialize の前。
+    #[default]
+    Blank,
+    /// 大きさや画素を受け取る。
+    Open(Draft),
+    /// Commit の後。PNG は、エンコーダーの Commit で終える書きかけを持つ。
+    Done(Option<Box<Writer>>),
+}
+
+impl Stage {
+    /// Initialize。
+    ///
+    /// # Errors
+    ///
+    /// 二度目は WRONGSTATE。
+    ///
+    /// # 契約
+    /// - 後: 空の絵を受け取り始める @test(calls_are_refused_out_of_order)
+    pub fn open(&mut self) -> Result<(), Refusal> {
+        if !matches!(self, Stage::Blank) {
+            return Err(Refusal::WrongState);
+        }
+        *self = Stage::Open(Draft::default());
+        Ok(())
+    }
+
+    /// 作りかけの絵。
+    ///
+    /// # Errors
+    ///
+    /// Initialize の前は NOTINITIALIZED、Commit の後は WRONGSTATE。
+    ///
+    /// # 契約
+    /// - 後: 作りかけの絵を貸す @test(calls_are_refused_out_of_order)
+    pub const fn draft(&mut self) -> Result<&mut Draft, Refusal> {
+        match self {
+            Stage::Blank => Err(Refusal::NotInitialized),
+            Stage::Open(draft) => Ok(draft),
+            Stage::Done(_) => Err(Refusal::WrongState),
+        }
+    }
+
+    /// 絵の Commit。大きさを決めていない絵は、行が無くてもよい。
+    ///
+    /// # Errors
+    ///
+    /// Initialize の前と二度目は WRONGSTATE、行が足りなければ UNEXPECTEDSIZE。
+    ///
+    /// # 契約
+    /// - 後: 絵は Commit 済みになる @test(a_frame_commits_once_its_lines_are_written)
+    pub fn commit(&mut self) -> Result<(), Refusal> {
+        let Stage::Open(draft) = self else { return Err(Refusal::WrongState) };
+        if draft.size.is_some_and(|size| draft.written < size.height) {
+            return Err(Refusal::UnexpectedSize);
+        }
+        *self = Stage::Done(draft.writer.take());
+        Ok(())
+    }
+}
+
+impl Draft {
+    /// 一行も書いていない絵。
+    ///
+    /// # Errors
+    ///
+    /// 書いた後は WRONGSTATE。
+    ///
+    /// # 契約
+    /// - 後: 書く前なら自分 @test(written_lines_freeze_the_picture)
+    pub const fn unwritten(&mut self) -> Result<&mut Draft, Refusal> {
+        if self.written != 0 { Err(Refusal::WrongState) } else { Ok(self) }
+    }
+}

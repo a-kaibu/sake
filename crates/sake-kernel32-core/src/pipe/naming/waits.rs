@@ -31,7 +31,7 @@ const SEM_TIMEOUT: WinError = WinError::code::<121>();
 /// 名前の空きを待つ関数の触る所。
 pub trait Awaiting<N: PartialEq + Clone>: Naming<N> {
     /// 今から `millis` の待ちの期限。
-    fn until(&self, millis: Millis) -> Deadline;
+    fn until(&mut self, millis: Millis) -> Deadline;
 }
 
 /// 待ちの解けた後の続き。答えは [`super::super::table::Waiters::told`] にある。
