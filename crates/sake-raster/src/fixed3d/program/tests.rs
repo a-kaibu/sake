@@ -28,7 +28,7 @@ impl Inputs for Flat {
 /// `operation` の答えを r0 の `mask` の成分に書く一つの命令のプログラムの画素の色。
 fn run(operation: Operation, mask: u8, constants: &[[f32; 4]; CONSTANTS]) -> [f32; 4] {
     let program = PixelProgram { steps: vec![Issue { first: Step { operation, to: Register::Temp(0), mask, saturate: false, scale: Scale::One }, second: None }], ..PixelProgram::default() };
-    program.run([[0.0; 4]; 2], constants, &Flat([0.0; 3])).map_or([f32::NAN; 4], |shade| shade.color)
+    program.run([[0.0; 4]; 2], &program.held(constants), &Flat([0.0; 3])).map_or([f32::NAN; 4], |shade| shade.color)
 }
 
 const fn constant(index: usize) -> Operand {
@@ -49,7 +49,7 @@ fn constants_are_read_from_minus_one_to_one() {
 #[test]
 fn a_negative_coordinate_kills_the_pixel() {
     let program = PixelProgram { fetches: vec![Fetch::Kill { stage: 0 }], ..PixelProgram::default() };
-    let at = |u: f32| program.run([[0.0; 4]; 2], &[[0.0; 4]; CONSTANTS], &Flat([u, 0.0, 0.0])).map(|shade| shade.color);
+    let at = |u: f32| program.run([[0.0; 4]; 2], &program.held(&[[0.0; 4]; CONSTANTS]), &Flat([u, 0.0, 0.0])).map(|shade| shade.color);
     assert_eq!(at(-0.5), None);
     assert_eq!(at(0.0), Some([0.0; 4]));
 }
@@ -138,7 +138,7 @@ proptest! {
         let later = Phase { fetches: vec![Fetch::DepthRatio(5)], steps: vec![opaque] };
         let program = PixelProgram { steps: vec![held(0), held(1)], later, ..PixelProgram::default() };
         prop_assert!(program.deepens());
-        let depth = program.run([[0.0; 4]; 2], &constants, &Flat([0.0; 3])).and_then(|shade| shade.depth);
+        let depth = program.run([[0.0; 4]; 2], &program.held(&constants), &Flat([0.0; 3])).and_then(|shade| shade.depth);
         let expected = if under == 0.0 { 1.0 } else { over / under };
         prop_assert!(depth.is_some_and(|depth| depth.total_cmp(&expected).is_eq()));
     }
@@ -162,5 +162,20 @@ proptest::proptest! {
         let fetch = Fetch::Dependent { to: Register::Texture(other), stage: other, source: super::Operand { register: Register::Texture(0), replicate: None, modifier: super::Modifier::Plain }, lookup: Lookup::Rows3 };
         let program = PixelProgram { fetches: vec![fetch], ..PixelProgram::default() };
         proptest::prop_assert_eq!(program.samples_its_own(stage), stage != other);
+    }
+}
+
+proptest! {
+    #[test]
+    fn the_held_constants_are_the_defined_ones_over_the_given_ones_bounded(
+        given in prop::array::uniform8(prop::array::uniform4(-3.0f32..3.0)),
+        defined in prop::collection::vec((0usize..CONSTANTS + 2, prop::array::uniform4(-3.0f32..3.0)), 0..6),
+    ) {
+        let program = PixelProgram { defined: defined.clone(), ..PixelProgram::default() };
+        let held = program.held(&given);
+        for (index, value) in held.0.iter().enumerate() {
+            let source = defined.iter().rev().find(|(at, _)| *at == index).map_or(given[index], |(_, value)| *value);
+            prop_assert_eq!(value.map(f32::to_bits), source.map(|part| if part < -1.0 { -1.0 } else if part > 1.0 { 1.0 } else { part }).map(f32::to_bits));
+        }
     }
 }
