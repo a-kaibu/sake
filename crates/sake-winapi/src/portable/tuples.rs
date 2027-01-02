@@ -51,12 +51,10 @@ impl PortableArgs for () {
     const CLASSES: &'static [Class] = &[];
 }
 
-/// `rest` の先頭から、引数 `P` 一つの語を取る。
-fn take<'a, P: Portable>(rest: &mut &'a [u64], width: Word) -> Option<&'a [u64]> {
+/// `rest` を、先頭の引数 `P` 一つの語と残りに分ける。
+fn take<P: Portable>(rest: &[u64], width: Word) -> Option<(&[u64], &[u64])> {
     let count = if width == Word::Narrow { P::WORDS } else { 1 };
-    let (head, tail) = rest.split_at_checked(count)?;
-    *rest = tail;
-    Some(head)
+    rest.split_at_checked(count)
 }
 
 /// 長さ `$count` の組の [`PortableArgs`]。
@@ -68,8 +66,8 @@ macro_rules! tuples {
             const WIDE_ARGS: u8 = arg_byte($count);
 
             fn from_slots(slots: &[u64], width: Word) -> Option<Result<Self, Lost>> {
-                let mut rest = slots;
-                $(let $slot = take::<$name>(&mut rest, width)?;)+
+                let rest = slots;
+                $(let ($slot, rest) = take::<$name>(rest, width)?;)+
                 if !rest.is_empty() {
                     return None;
                 }
