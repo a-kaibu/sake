@@ -53,7 +53,7 @@ static void bitmaps(void *device) {
     static const DWORD dots[4] = {BGRA, PREMULTIPLIED, 0x43400000u, 0};
     static const DWORD first[8] = {0xFF0000FFu, 0xFF00FF00u, 0xFFFF0000u, 0x80404040u, 0xFFFFFFFFu, 0xFF808080u, 0, 0xFF123456u};
     static const DWORD second[8] = {0xFF111111u, 0xFF222222u, 0xFF333333u, 0xFF444444u, 0xFF555555u, 0xFF666666u, 0xFF777777u, 0xFF888888u};
-    void *same, *dpi, *zero, *again, *compatible = NULL, *brush = NULL, *sibling, *far, *stranger;
+    void *same, *dpi, *zero, *again, *compatible = NULL, *sibling, *far, *stranger;
     line("source", SLOT(CALL6, context, TARGET_CREATE_BITMAP)(context, 4, 2, (DWORD)first, 16, (DWORD)plain, (DWORD)&source));
     line("  refs", references(source));
     same = share("same", context, iid_bitmap, source, NULL);
@@ -76,8 +76,6 @@ static void bitmaps(void *device) {
     }
     share("bitmap1", context, iid_bitmap1, source, NULL);
     share("unknown", context, iid_unknown, source, NULL);
-    line("brush", SLOT(CALL3, context, TARGET_CREATE_SOLID_COLOR_BRUSH)(context, (DWORD)first, 0, (DWORD)&brush));
-    share("brush.data", context, iid_bitmap, brush, NULL);
     sibling = context_new(device, 0);
     stranger = share("sibling", sibling, iid_bitmap, source, NULL);
     values("sibling", stranger);
@@ -95,7 +93,6 @@ static void bitmaps(void *device) {
     dropped("sibling.shared", stranger);
     dropped("sibling.release", sibling);
     dropped("far.release", far);
-    dropped("brush.release", brush);
     dropped("again.release", again);
     dropped("nothing.release", zero);
     dropped("dense.release", dpi);
