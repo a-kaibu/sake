@@ -2,6 +2,8 @@
 const X64_MEDIA_SOURCES: &[&str] = &[
     include_str!("../../../../../guest/dbgsym.c"),
     include_str!("../../../../../guest/x64dbgsym.c"),
+    include_str!("../../../../../guest/dbgaddr.c"),
+    include_str!("../../../../../guest/x64dbgaddr.c"),
     include_str!("../../../../../guest/dsoundwidth.c"),
     include_str!("../../../../../guest/x64gdipmat.c"),
     include_str!("../../../../../guest/gdiplus.h"),

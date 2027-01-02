@@ -2,6 +2,8 @@
 
 #ifdef __aarch64__
 enum { OPEN_TEMPORARY = 020000000 | 040000 };
+#elif defined(__x86_64__)
+enum { OPEN_TEMPORARY = 020000000 | 0200000 };
 #else
 enum { OPEN_TEMPORARY = 020000000 | 0200000 };
 #endif

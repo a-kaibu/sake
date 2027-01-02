@@ -18,13 +18,13 @@ use super::{Opengl32, needs};
 
 /// 文脈の関数。
 pub static APIS: [Api; 7] = [
-    api!(Opengl32, "wglCopyContext", narrow pure(wgl) calls::copy_context),
-    api!(Opengl32, "wglCreateContext", narrow step(wgl) Aimed<CreateContext>),
-    api!(Opengl32, "wglDeleteContext", narrow pure(wgl) calls::delete_context),
-    api!(Opengl32, "wglGetCurrentContext", narrow pure(wgl) calls::get_current_context),
-    api!(Opengl32, "wglGetCurrentDC", narrow pure(wgl) calls::get_current_dc),
-    api!(Opengl32, "wglMakeCurrent", narrow step(wgl) Aimed<MakeCurrent>),
-    api!(Opengl32, "wglShareLists", narrow pure(wgl) calls::share_lists),
+    api!(Opengl32, "wglCopyContext", pure(wgl) calls::copy_context),
+    api!(Opengl32, "wglCreateContext", step(wgl) Aimed<CreateContext>),
+    api!(Opengl32, "wglDeleteContext", pure(wgl) calls::delete_context),
+    api!(Opengl32, "wglGetCurrentContext", pure(wgl) calls::get_current_context),
+    api!(Opengl32, "wglGetCurrentDC", pure(wgl) calls::get_current_dc),
+    api!(Opengl32, "wglMakeCurrent", step(wgl) Aimed<MakeCurrent>),
+    api!(Opengl32, "wglShareLists", pure(wgl) calls::share_lists),
 ];
 
 /// opengl32 の状態と、呼んだスレッド。

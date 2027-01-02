@@ -2,6 +2,8 @@
 
 #ifdef __aarch64__
 enum { CALL_NOTIFY_INIT1 = 26, CALL_NOTIFY_ADD = 27, CALL_NOTIFY_REMOVE = 28, CALL_RENAMEAT2 = 276, CALL_UTIMENSAT = 88 };
+#elif defined(__x86_64__)
+enum { CALL_NOTIFY_INIT1 = 294, CALL_NOTIFY_ADD = 254, CALL_NOTIFY_REMOVE = 255, CALL_RENAMEAT2 = 316, CALL_UTIMENSAT = 280, CALL_NOTIFY_INIT = 253 };
 #else
 enum { CALL_NOTIFY_INIT = 291, CALL_NOTIFY_ADD = 292, CALL_NOTIFY_REMOVE = 293, CALL_NOTIFY_INIT1 = 332, CALL_RENAMEAT2 = 353, CALL_UTIMENSAT = 412 };
 #endif
@@ -208,7 +210,7 @@ static void notify_options(int queue) {
 
 static void inotify(void) {
     static word volume[32];
-#ifdef __aarch64__
+#ifndef __i386__
     call3(CALL_STATFS, (word) ".", (word)volume, 0);
 #else
     call3(CALL_STATFS, (word) ".", 84, (word)volume);

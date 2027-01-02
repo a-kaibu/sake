@@ -4,6 +4,8 @@ use proptest::prelude::*;
 use sake_winapi::alloc::{Allocate, Release};
 use sake_winapi::step::{Operation, Step};
 
+use sake_winapi::portable::PtrDiff;
+
 use super::*;
 use crate::view::testing::Host;
 
@@ -23,7 +25,7 @@ fn filled(host: &mut Host, data: &[u8]) -> u32 {
     let name = host.word(AT);
     bind_buffer(host.view(), (ARRAY, GlEnum(name))).unwrap();
     host.place(FROM, data);
-    let size = GlInt(i32::try_from(data.len()).unwrap());
+    let size = PtrDiff(i64::try_from(data.len()).unwrap());
     assert!(matches!(BufferData::start(host.view(), (ARRAY, size, FROM, STATIC)), Ok(Step::Done(_))));
     name
 }
@@ -39,8 +41,8 @@ proptest! {
         get_buffer_parameter(host.view(), (ARRAY, GlEnum(0x8764), AT)).unwrap();
         prop_assert_eq!(host.word(AT), size.cast_unsigned());
         host.place(FROM, &[byte]);
-        buffer_sub_data(host.view(), (ARRAY, GlInt(1), GlInt(1), FROM)).unwrap();
-        get_buffer_sub_data(host.view(), (ARRAY, GlInt(0), GlInt(size), BACK)).unwrap();
+        buffer_sub_data(host.view(), (ARRAY, PtrDiff(1), PtrDiff(1), FROM)).unwrap();
+        get_buffer_sub_data(host.view(), (ARRAY, PtrDiff(0), PtrDiff(i64::from(size)), BACK)).unwrap();
         let mut want = data.clone();
         want[1] = byte;
         prop_assert_eq!(host.bytes(BACK, data.len()), want);
@@ -57,14 +59,14 @@ proptest! {
         prop_assert_eq!(sizes, vec![u32::try_from(data.len()).unwrap()]);
         MapBuffer::resume(host.view(), next, Some(vec![BLOCK])).unwrap();
         prop_assert_eq!(host.bytes(Va::new(BLOCK), data.len()), data.clone());
-        get_buffer_pointer(host.view(), (ARRAY, GlEnum(0x88bd), AT)).unwrap();
+        get_buffer_pointer(host.view(), (ARRAY, GlEnum(0x88bd), WordOut::narrow(AT))).unwrap();
         prop_assert_eq!(host.word(AT), BLOCK);
         host.place(Va::new(BLOCK), &[byte]);
         let asked = UnmapBuffer::start(host.view(), (ARRAY,)).unwrap();
         let Step::Ask(Release { block }, next) = asked else { panic!("写しを返さない") };
         prop_assert_eq!(block, BLOCK);
         prop_assert_eq!(UnmapBuffer::resume(host.view(), next, true).unwrap(), Step::Done(Answer::new(1)));
-        get_buffer_sub_data(host.view(), (ARRAY, GlInt(0), GlInt(1), BACK)).unwrap();
+        get_buffer_sub_data(host.view(), (ARRAY, PtrDiff(0), PtrDiff(1), BACK)).unwrap();
         prop_assert_eq!(host.bytes(BACK, 1), vec![byte]);
         let Step::Ask(_, next) = MapBuffer::start(host.view(), (ARRAY, GlEnum(0x88ba))).unwrap() else { panic!("写しを頼まない") };
         MapBuffer::resume(host.view(), next, Some(vec![BLOCK])).unwrap();

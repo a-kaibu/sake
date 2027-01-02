@@ -3,6 +3,7 @@
 use super::{Class, Lost, Portable};
 use crate::args::{FromArg, Hcrypt};
 use crate::word::Word;
+use sake_save::Save;
 use sake_win64::types::{Kind, narrow_word};
 
 /// SIZE_T。ポインタの幅の大きさ。
@@ -14,6 +15,36 @@ impl Portable for SizeT {
 
     fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
         Ok(SizeT(slot))
+    }
+}
+
+/// ptrdiff_t (GLintptr・GLsizeiptr)。ポインタの幅の、符号のある数。32 ビットの呼び出しの一語は符号を広げて読む。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PtrDiff(pub i64);
+
+impl Portable for PtrDiff {
+    const CLASS: Class = Class::Full;
+
+    fn from_slot(slot: u64, width: Word) -> Result<Self, Lost> {
+        Ok(match width {
+            Word::Narrow => Self(i64::from(Class::Address.word(slot)?.cast_signed())),
+            Word::Wide => Self(slot.cast_signed()),
+        })
+    }
+}
+
+impl PtrDiff {
+    /// 32 ビットの数。収まらない値は、同じ符号の端の値 (どの中身の大きさも超えるので、確かめの答えは同じ)。
+    ///
+    /// # 契約
+    /// - 後: 収まる値はそのまま @test(a_difference_keeps_its_sign)
+    #[must_use]
+    pub fn clamped(self) -> i32 {
+        match i32::try_from(self.0) {
+            Ok(value) => value,
+            Err(core::num::TryFromIntError { .. }) if self.0 < 0 => i32::MIN,
+            Err(core::num::TryFromIntError { .. }) => i32::MAX,
+        }
     }
 }
 
@@ -98,5 +129,42 @@ impl Portable for LongPtr {
 
     fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
         Ok(LongPtr(slot))
+    }
+}
+
+/// 配列の要素の番号 (GLint)。負の番号の意味は呼び出した側の幅で変わる。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct ArrayIndex {
+    /// 番号。
+    pub value: i32,
+    /// 呼び出した側のポインタの幅。
+    pub width: Word,
+}
+
+impl ArrayIndex {
+    /// 番地の計算に使う 32 ビットの値。x64 の呼び出しの負の番号は、手前を指さないので `None`。
+    ///
+    /// # 契約
+    /// - 後: x64 の負の番号だけが `None`。他は番号の 2 の補数の値 @test(only_a_wide_negative_index_has_no_offset)
+    #[must_use]
+    pub const fn offset(self) -> Option<u32> {
+        match self.width {
+            Word::Wide if self.value < 0 => None,
+            Word::Wide | Word::Narrow => Some(self.value.cast_unsigned()),
+        }
+    }
+}
+
+impl FromArg for ArrayIndex {
+    fn from_arg(word: u32) -> Self {
+        Self { value: word.cast_signed(), width: Word::Narrow }
+    }
+}
+
+impl Portable for ArrayIndex {
+    const CLASS: Class = Class::Low;
+
+    fn from_slot(slot: u64, width: Word) -> Result<Self, Lost> {
+        Class::Low.word(slot).map(|word| Self { value: word.cast_signed(), width })
     }
 }
