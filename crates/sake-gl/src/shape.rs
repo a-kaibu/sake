@@ -69,7 +69,7 @@ impl Context {
     /// 形 `primitive` を、頂点 `vertices` で面 `frame` に描く。
     ///
     /// # 契約
-    /// - 後: 仕様の並びでつないだ点・線・多角形が描かれ、今の色は [`Context::settle_color`] の値になる @test(shapes_join_their_vertices)
+    /// - 後: 仕様の並びでつないだ点・線・多角形が描かれ、今の色は [`Context::restore_color`] を待つ @test(shapes_join_their_vertices)
     #[flux_rs::spec(fn(&mut Self, &Shared, &mut Frame, Primitive, &[Vertex]))]
     pub fn draw(&mut self, shared: &Shared, frame: &mut Frame, primitive: Primitive, vertices: &[Vertex]) {
         let groups = self.groups;
@@ -86,7 +86,7 @@ impl Context {
             self.run_program((built, values), shared, frame, groups, primitive, vertices);
         }
         self.latch.drawn(Setting::of(groups));
-        self.settle_color();
+        self.mark_drawn();
     }
 
     /// 向かい合う角が `from` と `to` の矩形を面 `frame` に描く (glRect)。
@@ -112,7 +112,7 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 今の状態で動かした四つの角 @test(sake-gl shape::tests::rectangles_cover_their_area)
-    fn rectangle_corners(&mut self, shared: &mut Shared, [left, bottom]: [f32; 2], [right, top]: [f32; 2]) -> [Vertex; 4] {
+    pub(crate) fn rectangle_corners(&mut self, shared: &mut Shared, [left, bottom]: [f32; 2], [right, top]: [f32; 2]) -> [Vertex; 4] {
         self.settle(shared);
         let camera = self.camera();
         self.batch.generics = vec![self.held()];
@@ -137,7 +137,7 @@ impl Context {
             crate::select::shapes::hits(&self.groups, primitive, vertices, |depth| picking.touch(depth));
         }
         self.latch.drawn(Setting::of(&self.groups));
-        self.settle_color();
+        self.mark_drawn();
     }
 
     /// 選択の間の glRasterPos。
@@ -157,12 +157,14 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 見える範囲と切り取る面の内側なら、窓の座標と、0 から 1 に止めた頂点の色 (光の無い色は成分の倍率を往復したもの、番号は面の番号のビットにしたもの) と、テクスチャの行列を掛けた座標と、目の座標の奥行きが変わる。外なら使えない位置に
-    ///   なるだけで、他は変わらない。今の色はどちらでも [`Context::settle_color`] の値になる @test(raster_positions_go_through_the_matrices) @test(sake::guests gldraw::the_default_host_matches_windows)
+    ///   なるだけで、他は変わらない。今の色はどちらでも [`Context::restore_color`] を待つ @test(raster_positions_go_through_the_matrices) @test(sake::guests gldraw::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, [f32; 4], u32))]
     pub fn move_raster(&mut self, place: [f32; 4], height: u32) {
         let camera = self.raster_camera();
         let corner = self.vertex(&camera, place, Primitive::Points).corner;
-        self.settle_color();
+        // ラスタの位置の呼び出しは、描いてすぐに色を往復させる。
+        self.mark_drawn();
+        self.restore_color();
         let mut raster = self.groups.current.raster;
         if corner.seen() {
             raster = raster.moved(corner.clip, &self.groups.viewport, height);

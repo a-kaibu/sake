@@ -70,6 +70,9 @@ impl Context {
         Some(vec![match name {
             // GL_RENDER_MODE
             0xc40 => word(self.selection.mode()),
+            // GL_FEEDBACK_BUFFER_SIZE・GL_FEEDBACK_BUFFER_TYPE。渡していなければ 0。
+            0xdf1 => count(self.selection.returned().map(|returned| returned.buffer.size).absent(Absent::Unset, 0)),
+            0xdf2 => word(self.selection.returned().map(|returned| returned.layout.word()).absent(Absent::Unset, 0)),
             // GL_NAME_STACK_DEPTH
             0xd70 => count(self.selection.depth()?),
             // GL_SELECTION_BUFFER_SIZE

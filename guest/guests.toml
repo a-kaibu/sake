@@ -19274,6 +19274,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "x64glfeedback"
+about = "x64 の guest/glfeedback.c (`guest/x64glfeedback.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64glselect"
 about = "x64 の guest/glselect.c (`guest/x64glselect.c`)。"
 golden = true

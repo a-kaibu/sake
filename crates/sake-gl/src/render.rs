@@ -17,6 +17,7 @@ use crate::shared::Shared;
 use crate::texture::Target;
 
 pub mod calls;
+mod fed;
 mod job;
 mod level;
 mod picked;
@@ -172,6 +173,9 @@ fn perform(state: &mut Wgl<'_>, stack: &mut Stack, order: Order) -> Result<Optio
     let primitive = if let Order::Batch(primitive, _) = &order { Primitive::new(*primitive) } else { context.drawing };
     if context.program != 0 && unrun(&order, context.draws_shapes(shared, primitive)) {
         return Err(refusal("glEnd", Halt::Refused(GlCase::ProgramDraw.into())));
+    }
+    if !order.gives_vertices() {
+        context.restore_color();
     }
     match order {
         Order::Set(_) | Order::Stipple(_) | Order::PixelMap(..) | Order::Prioritize(..) | Order::UseProgram(_) | Order::Uniform(_) | Order::ListBase(_) | Order::Calls(Err(_)) | Order::Raise(_) | Order::Refuse(_) => {

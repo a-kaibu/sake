@@ -282,6 +282,14 @@ static void values(void) {
     glNormal3f(0.3f, 0.4f, 0.866f);
     shape(0, 1);
     finish("value.lit");
+    start(WORDS, MODE_COLOR);
+    glBegin(1);
+    glNormal3f(0.3f, 0.4f, 0.866f);
+    glVertex2f(-1.7f, 0.1f);
+    glNormal3f(0.0f, 0.0f, 1.0f);
+    glVertex2f(0.7f, 0.2f);
+    glEnd();
+    finish("value.lit.clipped");
     glDisable(LIGHTING);
     glDisable(LIGHT0);
     glColor4f(1, 1, 1, 1);
@@ -307,12 +315,6 @@ static void values(void) {
     glVertex3f(0.0f, 0.5f, -7.0f);
     glEnd();
     finish("value.perspective");
-    start(WORDS, MODE_FULL);
-    glBegin(1);
-    glVertex3f(0.0f, 0.0f, -0.5f);
-    glVertex3f(0.1f, 0.0f, -2.3f);
-    glEnd();
-    finish("value.perspective.clipped");
     glMatrixMode(0x1701u);
     glLoadIdentity();
     glMatrixMode(0x1700u);

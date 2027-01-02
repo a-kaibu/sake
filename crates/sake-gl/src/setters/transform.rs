@@ -98,6 +98,15 @@ pub fn pop_name(state: View<'_>, (): ()) -> Result<Answer, Halt> {
     set(state, Command::Name(NameOp::Pop))
 }
 
+/// `glPassThrough(token)`。
+///
+/// # Errors
+///
+/// 無い。
+pub fn pass_through(state: View<'_>, (value,): (SingleBits,)) -> Result<Answer, Halt> {
+    set(state, Command::PassThrough(single(value)))
+}
+
 /// `glFlush()` と `glFinish()`。
 ///
 /// # Errors

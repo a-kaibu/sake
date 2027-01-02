@@ -88,7 +88,10 @@ impl View<'_> {
 /// - 後: 最初の誤りの語で、誤りは消える。文脈が無いか glBegin と glEnd の間は GL_INVALID_OPERATION @test(sake-gl query::calls::tests::errors_and_capabilities)
 pub fn get_error(state: View<'_>, (): ()) -> Result<Answer, Halt> {
     let error = match state.current {
-        Some((context, _)) => context.ask_error(),
+        Some((context, _)) => {
+            context.restore_color();
+            context.ask_error()
+        }
         None => Some(GlError::InvalidOperation),
     };
     Ok(Answer::new(error.map(GlError::code).absent(Absent::Unset, 0)))

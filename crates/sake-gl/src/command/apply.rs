@@ -20,6 +20,9 @@ impl Context {
     /// - 後: 呼び出しの変える状態だけが変わる @test(values_are_held_to_their_ranges) @test(vector_names_need_a_vector)
     /// - 失敗: 変えうる self, shared — [`Context::pop_attributes`] だけが変え、他の呼び出しは何も変えない @test(unknown_words_change_nothing) @test(sake-gl texture::tests::popped_attributes_bind_again)
     pub fn apply(&mut self, shared: &mut Shared, command: &Command) -> Result<(), GlError> {
+        if !command.gives_vertices() {
+            self.restore_color();
+        }
         if self.drawing.is_some() && !command.inside() {
             return Err(GlError::InvalidOperation);
         }
@@ -35,6 +38,12 @@ impl Context {
             Command::VertexAttrib(index, value) => self.set_attribute(index, value)?,
             Command::Flush => {}
             Command::Name(op) => self.selection.name(op)?,
+            Command::PassThrough(value) => {
+                if let Some(feeding) = self.selection.feeding() {
+                    feeding.token(crate::feedback::Token::Pass);
+                    feeding.value(value);
+                }
+            }
             Command::Enable(cap, on) => {
                 let cap = known(Cap::offered(cap, groups.exact))?;
                 if !fixed && Enables::is_generator(cap) {

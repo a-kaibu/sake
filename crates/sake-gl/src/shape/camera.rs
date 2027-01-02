@@ -25,6 +25,15 @@ pub struct Vertex {
     pub generic: u32,
 }
 
+#[cfg(test)]
+impl Vertex {
+    /// 試験の、画面に平らに置いた灰色の頂点。
+    pub(crate) fn flat([x, y]: [f32; 2]) -> Self {
+        let corner = Corner { clip: [x, y, 0.0, 1.0], color: [0.5; 4], eye: 0.0, fog: 1.0, coords: [[0.0; 4]; crate::state::UNITS], inner: [0.0; crate::shape::corner::PLANES], edge: true };
+        Self { corner, back: None, generic: 0 }
+    }
+}
+
 /// 頂点を動かす行列。glBegin と glEnd の間は変わらない。
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Camera {
@@ -151,12 +160,20 @@ impl Context {
         Vertex { corner, back: both.then(|| self.lit(camera, eye, true)), generic: 0 }
     }
 
-    /// 描いた後の今の色にする。
+    /// 今の色で描いた。色を往復させるのは、頂点を渡す呼び出しの他の呼び出しが来てから (guest/glfeedback.golden の twice.*、Windows 実機)。
     ///
     /// # 契約
-    /// - 後: 色の形式では、成分の倍率を往復させた色。番号の形式では変わらない @test(drawing_rounds_the_current_color)
-    pub(crate) fn settle_color(&mut self) {
-        if !indexed(self.format) {
+    /// - 後: 色の形式では [`Context::restore_color`] が色を往復させる。番号の形式では変わらない @test(drawing_rounds_the_current_color_once)
+    pub(crate) const fn mark_drawn(&mut self) {
+        self.groups.current.drawn = !indexed(self.format);
+    }
+
+    /// 描いた後の今の色を、成分の倍率を往復させた色にする。
+    ///
+    /// # 契約
+    /// - 後: 描いた後の初めの一回だけ色が変わる @test(drawing_rounds_the_current_color_once)
+    pub(crate) fn restore_color(&mut self) {
+        if core::mem::take(&mut self.groups.current.drawn) {
             self.groups.current.color = Scales::drawn(self.format).round_trip(self.groups.current.color);
         }
     }
@@ -203,15 +220,20 @@ mod tests {
     }
 
     #[test]
-    fn drawing_rounds_the_current_color() {
+    fn drawing_rounds_the_current_color_once() {
         let mut context = context(1);
-        context.groups.current.color = [200.0 / 255.0; 4];
-        context.settle_color();
-        let red = 200.0f32 / 255.0;
+        let red = 0.2f32;
+        context.groups.current.color = [red; 4];
+        context.mark_drawn();
+        context.mark_drawn();
+        assert_eq!(context.groups.current.color, [red; 4]);
+        context.restore_color();
+        context.restore_color();
         assert_eq!(context.groups.current.color, [(red * 255.0) * (1.0 / 255.0); 4]);
         let mut indexes = self::context(29);
         indexes.groups.current.index = 3.0;
-        indexes.settle_color();
+        indexes.mark_drawn();
+        indexes.restore_color();
         assert_eq!((indexes.color(), indexes.groups.current.color), ([3.0, 0.0, 0.0, 0.0], [1.0; 4]));
     }
 

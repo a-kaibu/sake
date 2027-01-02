@@ -218,6 +218,19 @@ impl From<Command> for Order {
 }
 
 impl Order {
+    /// 頂点とその値を渡す呼び出しか。他の呼び出しは、描いた後の今の色を往復させる。
+    ///
+    /// # 契約
+    /// - 後: 形を描く呼び出しと [`Command::gives_vertices`] の呼び出しが真 @test(sake::guests glfeedback::the_default_host_matches_windows)
+    pub(crate) const fn gives_vertices(&self) -> bool {
+        match self {
+            Order::Set(command) => command.gives_vertices(),
+            Order::Rectangle(_) | Order::End | Order::Batch(..) => true,
+            Order::RasterAt(_) | Order::Clear(_) | Order::Accum(..) | Order::CopyPixels(..) | Order::Blit(_) | Order::DrawPixels(..) | Order::DrawBits(..) | Order::Stipple(_) | Order::PixelMap(..) | Order::LoadTexture(..) | Order::PutTexture(..)
+            | Order::ColorTable(..) | Order::ColorSubTable(..) | Order::Mipmap(_) | Order::CopyTexture(..) | Order::CopyTexturePart(..) | Order::Prioritize(..) | Order::ListBase(_) | Order::UseProgram(_) | Order::Uniform(_) | Order::Call(_) | Order::Calls(_) | Order::Refuse(_) | Order::Raise(_) => false,
+        }
+    }
+
     /// リストを作っている間も、取っておかずにすぐ行うか。
     ///
     /// # 契約
