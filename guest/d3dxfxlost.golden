@@ -1,0 +1,1231 @@
+d3dxfxlost: start
+kind=0x00000000
+  AddRef
+  CreatePixelShader p p
+made shader=0x00000001
+code bytes=0x0000002c
+  CreateVertexShader p p
+made shader=0x00000002
+code bytes=0x00000014
+  CreateVertexShader p p
+made shader=0x00000003
+code bytes=0x00000420
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+D3DXCreateEffect = 0x00000000
+set t 0x00000010
+  pooled 0x00000010 AddRef
+SetTexture = 0x00000000
+lost
+  pooled 0x00000010 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000010 Release
+OnLostDevice = 0x00000000
+get t
+GetTexture = 0x00000000
+got=0x00000000
+lost again
+OnLostDevice = 0x00000000
+OnResetDevice = 0x00000000
+get t
+GetTexture = 0x00000000
+got=0x00000000
+  vertex Release
+  pixel Release
+  vertex Release
+  Release
+Release=0x00000000
+count=0x00000001
+kind=0x00000001
+  AddRef
+  CreatePixelShader p p
+made shader=0x00000004
+code bytes=0x0000002c
+  CreateVertexShader p p
+made shader=0x00000005
+code bytes=0x00000014
+  CreateVertexShader p p
+made shader=0x00000006
+code bytes=0x00000420
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+D3DXCreateEffect = 0x00000000
+set t 0x00000011
+  pooled 0x00000011 AddRef
+SetTexture = 0x00000000
+lost
+  pooled 0x00000011 GetLevelDesc
+  level=0x00000000
+OnLostDevice = 0x00000000
+get t
+  pooled 0x00000011 AddRef
+GetTexture = 0x00000000
+got=0x00000011
+  pooled 0x00000011 Release
+lost again
+  pooled 0x00000011 GetLevelDesc
+  level=0x00000000
+OnLostDevice = 0x00000000
+OnResetDevice = 0x00000000
+get t
+  pooled 0x00000011 AddRef
+GetTexture = 0x00000000
+got=0x00000011
+  pooled 0x00000011 Release
+  vertex Release
+  pixel Release
+  vertex Release
+  pooled 0x00000011 Release
+  Release
+Release=0x00000000
+count=0x00000001
+kind=0x00000002
+  AddRef
+  CreatePixelShader p p
+made shader=0x00000007
+code bytes=0x0000002c
+  CreateVertexShader p p
+made shader=0x00000008
+code bytes=0x00000014
+  CreateVertexShader p p
+made shader=0x00000009
+code bytes=0x00000420
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+D3DXCreateEffect = 0x00000000
+set t 0x00000012
+  pooled 0x00000012 AddRef
+SetTexture = 0x00000000
+lost
+  pooled 0x00000012 GetLevelDesc
+  level=0x00000000
+OnLostDevice = 0x00000000
+get t
+  pooled 0x00000012 AddRef
+GetTexture = 0x00000000
+got=0x00000012
+  pooled 0x00000012 Release
+lost again
+  pooled 0x00000012 GetLevelDesc
+  level=0x00000000
+OnLostDevice = 0x00000000
+OnResetDevice = 0x00000000
+get t
+  pooled 0x00000012 AddRef
+GetTexture = 0x00000000
+got=0x00000012
+  pooled 0x00000012 Release
+  vertex Release
+  pixel Release
+  vertex Release
+  pooled 0x00000012 Release
+  Release
+Release=0x00000000
+count=0x00000001
+kind=0x00000003
+  AddRef
+  CreatePixelShader p p
+made shader=0x0000000a
+code bytes=0x0000002c
+  CreateVertexShader p p
+made shader=0x0000000b
+code bytes=0x00000014
+  CreateVertexShader p p
+made shader=0x0000000c
+code bytes=0x00000420
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+D3DXCreateEffect = 0x00000000
+set t 0x00000013
+  pooled 0x00000013 AddRef
+SetTexture = 0x00000000
+lost
+  pooled 0x00000013 GetLevelDesc
+  level=0x00000000
+OnLostDevice = 0x00000000
+get t
+  pooled 0x00000013 AddRef
+GetTexture = 0x00000000
+got=0x00000013
+  pooled 0x00000013 Release
+lost again
+  pooled 0x00000013 GetLevelDesc
+  level=0x00000000
+OnLostDevice = 0x00000000
+OnResetDevice = 0x00000000
+get t
+  pooled 0x00000013 AddRef
+GetTexture = 0x00000000
+got=0x00000013
+  pooled 0x00000013 Release
+  vertex Release
+  pixel Release
+  vertex Release
+  pooled 0x00000013 Release
+  Release
+Release=0x00000000
+count=0x00000001
+kind=0x00000004
+  AddRef
+  CreatePixelShader p p
+made shader=0x0000000d
+code bytes=0x0000002c
+  CreateVertexShader p p
+made shader=0x0000000e
+code bytes=0x00000014
+  CreateVertexShader p p
+made shader=0x0000000f
+code bytes=0x00000420
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+D3DXCreateEffect = 0x00000000
+set t 0x00000014
+  pooled 0x00000014 AddRef
+SetTexture = 0x00000000
+lost
+  pooled 0x00000014 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000014 Release
+OnLostDevice = 0x00000000
+get t
+GetTexture = 0x00000000
+got=0x00000000
+lost again
+OnLostDevice = 0x00000000
+OnResetDevice = 0x00000000
+get t
+GetTexture = 0x00000000
+got=0x00000000
+  vertex Release
+  pixel Release
+  vertex Release
+  Release
+Release=0x00000000
+count=0x00000001
+kind=0x00000005
+  AddRef
+  CreatePixelShader p p
+made shader=0x00000010
+code bytes=0x0000002c
+  CreateVertexShader p p
+made shader=0x00000011
+code bytes=0x00000014
+  CreateVertexShader p p
+made shader=0x00000012
+code bytes=0x00000420
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+D3DXCreateEffect = 0x00000000
+set t 0x00000015
+  pooled 0x00000015 AddRef
+SetTexture = 0x00000000
+lost
+  pooled 0x00000015 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000015 Release
+OnLostDevice = 0x00000000
+get t
+GetTexture = 0x00000000
+got=0x00000000
+lost again
+OnLostDevice = 0x00000000
+OnResetDevice = 0x00000000
+get t
+GetTexture = 0x00000000
+got=0x00000000
+  vertex Release
+  pixel Release
+  vertex Release
+  Release
+Release=0x00000000
+count=0x00000001
+kind=0x00000006
+  AddRef
+  CreatePixelShader p p
+made shader=0x00000013
+code bytes=0x0000002c
+  CreateVertexShader p p
+made shader=0x00000014
+code bytes=0x00000014
+  CreateVertexShader p p
+made shader=0x00000015
+code bytes=0x00000420
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+D3DXCreateEffect = 0x00000000
+set t 0x00000016
+  pooled 0x00000016 AddRef
+SetTexture = 0x00000000
+lost
+  pooled 0x00000016 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000016 Release
+OnLostDevice = 0x00000000
+get t
+GetTexture = 0x00000000
+got=0x00000000
+lost again
+OnLostDevice = 0x00000000
+OnResetDevice = 0x00000000
+get t
+GetTexture = 0x00000000
+got=0x00000000
+  vertex Release
+  pixel Release
+  vertex Release
+  Release
+Release=0x00000000
+count=0x00000001
+kind=0x00000007
+  AddRef
+  CreatePixelShader p p
+made shader=0x00000016
+code bytes=0x0000002c
+  CreateVertexShader p p
+made shader=0x00000017
+code bytes=0x00000014
+  CreateVertexShader p p
+made shader=0x00000018
+code bytes=0x00000420
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+D3DXCreateEffect = 0x00000000
+set t 0x00000017
+  pooled 0x00000017 AddRef
+SetTexture = 0x00000000
+lost
+  pooled 0x00000017 GetLevelDesc
+  level=0x00000000
+OnLostDevice = 0x00000000
+get t
+  pooled 0x00000017 AddRef
+GetTexture = 0x00000000
+got=0x00000017
+  pooled 0x00000017 Release
+lost again
+  pooled 0x00000017 GetLevelDesc
+  level=0x00000000
+OnLostDevice = 0x00000000
+OnResetDevice = 0x00000000
+get t
+  pooled 0x00000017 AddRef
+GetTexture = 0x00000000
+got=0x00000017
+  pooled 0x00000017 Release
+  vertex Release
+  pixel Release
+  vertex Release
+  pooled 0x00000017 Release
+  Release
+Release=0x00000000
+count=0x00000001
+pair=0x00000000
+  AddRef
+D3DXCreateEffect = 0x00000000
+set tex 0x00000010
+  pooled 0x00000010 AddRef
+SetTexture = 0x00000000
+set tex2 0x00000010
+  pooled 0x00000010 AddRef
+SetTexture = 0x00000000
+lost
+  pooled 0x00000010 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000010 Release
+  pooled 0x00000010 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000010 Release
+OnLostDevice = 0x00000000
+get tex
+GetTexture = 0x00000000
+got=0x00000000
+get tex2
+GetTexture = 0x00000000
+got=0x00000000
+  Release
+Release=0x00000000
+count 0=0x00000001
+count 1=0x00000001
+pair=0x00000001
+  AddRef
+D3DXCreateEffect = 0x00000000
+set tex 0x00000010
+  pooled 0x00000010 AddRef
+SetTexture = 0x00000000
+set tex2 0x00000011
+  pooled 0x00000011 AddRef
+SetTexture = 0x00000000
+lost
+  pooled 0x00000010 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000010 Release
+  pooled 0x00000011 GetLevelDesc
+  level=0x00000000
+OnLostDevice = 0x00000000
+get tex
+GetTexture = 0x00000000
+got=0x00000000
+get tex2
+  pooled 0x00000011 AddRef
+GetTexture = 0x00000000
+got=0x00000011
+  pooled 0x00000011 Release
+  pooled 0x00000011 Release
+  Release
+Release=0x00000000
+count 0=0x00000001
+count 1=0x00000001
+pair=0x00000002
+  AddRef
+D3DXCreateEffect = 0x00000000
+set tex 0x00000011
+  pooled 0x00000011 AddRef
+SetTexture = 0x00000000
+set tex2 0x00000014
+  pooled 0x00000014 AddRef
+SetTexture = 0x00000000
+lost
+  pooled 0x00000011 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000014 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000014 Release
+OnLostDevice = 0x00000000
+get tex
+  pooled 0x00000011 AddRef
+GetTexture = 0x00000000
+got=0x00000011
+  pooled 0x00000011 Release
+get tex2
+GetTexture = 0x00000000
+got=0x00000000
+  pooled 0x00000011 Release
+  Release
+Release=0x00000000
+count 0=0x00000001
+count 1=0x00000001
+  AddRef
+D3DXCreateEffect = 0x00000000
+set tex 0x00000010
+  pooled 0x00000010 AddRef
+SetTexture = 0x00000000
+set tex2 0x00000011
+  pooled 0x00000011 AddRef
+SetTexture = 0x00000000
+  BeginStateBlock
+  SetVertexShader 0
+  EndStateBlock p
+    made block 0x00000001
+  BeginStateBlock
+  SetVertexShader 0
+  EndStateBlock p
+    made block 0x00000002
+  block 0x00000001 Capture
+  block 0x00000002 Capture
+  block 0x00000001 Apply
+  block 0x00000001 Release
+  BeginStateBlock
+  EndStateBlock p
+    made block 0x00000003
+  BeginStateBlock
+  EndStateBlock p
+    made block 0x00000004
+  block 0x00000003 Capture
+  block 0x00000004 Capture
+  block 0x00000003 Apply
+  block 0x00000003 Release
+  BeginStateBlock
+  SetPixelShader 0
+  EndStateBlock p
+    made block 0x00000005
+  BeginStateBlock
+  SetPixelShader 0
+  EndStateBlock p
+    made block 0x00000006
+  block 0x00000005 Capture
+  block 0x00000006 Capture
+  block 0x00000005 Apply
+  block 0x00000005 Release
+  BeginStateBlock
+  SetTexture 0x00000000 0
+  SetSamplerState 0x00000000 0x00000001 0x00000003
+  SetSamplerState 0x00000000 0x00000002 0x00000003
+  SetSamplerState 0x00000000 0x00000003 0x00000003
+  SetSamplerState 0x00000000 0x00000004 0x00000000
+  SetSamplerState 0x00000000 0x00000005 0x00000001
+  SetSamplerState 0x00000000 0x00000006 0x00000001
+  SetSamplerState 0x00000000 0x00000007 0x00000001
+  SetSamplerState 0x00000000 0x00000008 0x00000000
+  SetSamplerState 0x00000000 0x00000009 0x00000000
+  SetSamplerState 0x00000000 0x0000000a 0x00000001
+  SetSamplerState 0x00000000 0x0000000b 0x00000000
+  SetSamplerState 0x00000000 0x0000000c 0x00000000
+  SetTexture 0x00000001 0
+  SetSamplerState 0x00000001 0x00000001 0x00000003
+  SetSamplerState 0x00000001 0x00000002 0x00000003
+  SetSamplerState 0x00000001 0x00000003 0x00000003
+  SetSamplerState 0x00000001 0x00000004 0x00000000
+  SetSamplerState 0x00000001 0x00000005 0x00000001
+  SetSamplerState 0x00000001 0x00000006 0x00000001
+  SetSamplerState 0x00000001 0x00000007 0x00000001
+  SetSamplerState 0x00000001 0x00000008 0x00000000
+  SetSamplerState 0x00000001 0x00000009 0x00000000
+  SetSamplerState 0x00000001 0x0000000a 0x00000001
+  SetSamplerState 0x00000001 0x0000000b 0x00000000
+  SetSamplerState 0x00000001 0x0000000c 0x00000000
+  SetTexture 0x00000002 0
+  SetSamplerState 0x00000002 0x00000001 0x00000003
+  SetSamplerState 0x00000002 0x00000002 0x00000003
+  SetSamplerState 0x00000002 0x00000003 0x00000003
+  SetSamplerState 0x00000002 0x00000004 0x00000000
+  SetSamplerState 0x00000002 0x00000005 0x00000001
+  SetSamplerState 0x00000002 0x00000006 0x00000001
+  SetSamplerState 0x00000002 0x00000007 0x00000001
+  SetSamplerState 0x00000002 0x00000008 0x00000000
+  SetSamplerState 0x00000002 0x00000009 0x00000000
+  SetSamplerState 0x00000002 0x0000000a 0x00000001
+  SetSamplerState 0x00000002 0x0000000b 0x00000000
+  SetSamplerState 0x00000002 0x0000000c 0x00000000
+  EndStateBlock p
+    made block 0x00000007
+  BeginStateBlock
+  SetTexture 0x00000000 0
+  SetSamplerState 0x00000000 0x00000001 0x00000003
+  SetSamplerState 0x00000000 0x00000002 0x00000003
+  SetSamplerState 0x00000000 0x00000003 0x00000003
+  SetSamplerState 0x00000000 0x00000004 0x00000000
+  SetSamplerState 0x00000000 0x00000005 0x00000001
+  SetSamplerState 0x00000000 0x00000006 0x00000001
+  SetSamplerState 0x00000000 0x00000007 0x00000001
+  SetSamplerState 0x00000000 0x00000008 0x00000000
+  SetSamplerState 0x00000000 0x00000009 0x00000000
+  SetSamplerState 0x00000000 0x0000000a 0x00000001
+  SetSamplerState 0x00000000 0x0000000b 0x00000000
+  SetSamplerState 0x00000000 0x0000000c 0x00000000
+  SetTexture 0x00000001 0
+  SetSamplerState 0x00000001 0x00000001 0x00000003
+  SetSamplerState 0x00000001 0x00000002 0x00000003
+  SetSamplerState 0x00000001 0x00000003 0x00000003
+  SetSamplerState 0x00000001 0x00000004 0x00000000
+  SetSamplerState 0x00000001 0x00000005 0x00000001
+  SetSamplerState 0x00000001 0x00000006 0x00000001
+  SetSamplerState 0x00000001 0x00000007 0x00000001
+  SetSamplerState 0x00000001 0x00000008 0x00000000
+  SetSamplerState 0x00000001 0x00000009 0x00000000
+  SetSamplerState 0x00000001 0x0000000a 0x00000001
+  SetSamplerState 0x00000001 0x0000000b 0x00000000
+  SetSamplerState 0x00000001 0x0000000c 0x00000000
+  SetTexture 0x00000002 0
+  SetSamplerState 0x00000002 0x00000001 0x00000003
+  SetSamplerState 0x00000002 0x00000002 0x00000003
+  SetSamplerState 0x00000002 0x00000003 0x00000003
+  SetSamplerState 0x00000002 0x00000004 0x00000000
+  SetSamplerState 0x00000002 0x00000005 0x00000001
+  SetSamplerState 0x00000002 0x00000006 0x00000001
+  SetSamplerState 0x00000002 0x00000007 0x00000001
+  SetSamplerState 0x00000002 0x00000008 0x00000000
+  SetSamplerState 0x00000002 0x00000009 0x00000000
+  SetSamplerState 0x00000002 0x0000000a 0x00000001
+  SetSamplerState 0x00000002 0x0000000b 0x00000000
+  SetSamplerState 0x00000002 0x0000000c 0x00000000
+  EndStateBlock p
+    made block 0x00000008
+  block 0x00000007 Capture
+  block 0x00000008 Capture
+  block 0x00000007 Apply
+  block 0x00000007 Release
+  block 0x00000002 Capture
+  block 0x00000006 Capture
+  block 0x00000004 Capture
+  block 0x00000008 Capture
+  BeginStateBlock
+  SetRenderState 0x00000007 0x00000000
+  SetRenderState 0x00000008 0x00000002
+  SetRenderState 0x0000001b 0x00000001
+  SetRenderState 0x00000013 0x00000002
+  SetRenderState 0x00000014 0x00000001
+  SetRenderState 0x00000024 0x3f000000
+  SetRenderState 0x00000022 0xff102030
+  SetRenderState 0x00000017 0x00000004
+  SetRenderState 0x00000039 0x00000007
+  SetRenderState 0x000000a8 0x00000005
+  SetTexture 0x00000000 p
+  SetTexture 0x00000001 p
+  SetTextureStageState 0x00000000 0x00000001 0x00000004
+  SetTextureStageState 0x00000000 0x00000002 0x00000002
+  SetTextureStageState 0x00000001 0x0000000b 0x00000001
+  SetTextureStageState 0x00000000 0x00000007 0x3fc00000
+  SetRenderState 0x00000007 0x00000000
+  SetTexture 0x00000001 p
+  SetMaterial p
+  LightEnable 0x00000001 0x00000000
+  EndStateBlock p
+    made block 0x00000009
+  block 0x00000009 Capture
+Begin = 0x00000000
+  SetRenderState 0x00000007 0x00000001
+  SetRenderState 0x00000008 0x00000002
+  SetRenderState 0x0000001b 0x00000001
+  SetRenderState 0x00000013 0x00000005
+  SetRenderState 0x00000014 0x00000006
+  SetRenderState 0x00000024 0x3f000000
+  SetRenderState 0x00000022 0xff102030
+  SetRenderState 0x00000017 0x00000003
+  SetRenderState 0x00000039 0x00000007
+  SetRenderState 0x000000a8 0x00000005
+  SetTexture 0x00000000 p
+  SetSamplerState 0x00000000 0x00000006 0x00000002
+  SetSamplerState 0x00000000 0x00000005 0x00000001
+  SetSamplerState 0x00000000 0x00000001 0x00000003
+  SetSamplerState 0x00000000 0x0000000a 0x00000004
+  SetSamplerState 0x00000000 0x00000004 0x80402010
+  SetSamplerState 0x00000000 0x00000008 0x3e800000
+  SetTexture 0x00000001 p
+  SetTextureStageState 0x00000000 0x00000001 0x00000004
+  SetTextureStageState 0x00000000 0x00000002 0x00000002
+  SetTextureStageState 0x00000001 0x0000000b 0x00000001
+  SetSamplerState 0x00000002 0x00000002 0x00000002
+  SetTextureStageState 0x00000000 0x00000007 0x3fc00000
+BeginPass = 0x00000000
+lost in pass
+  block 0x00000009 Release
+  block 0x00000002 Release
+  block 0x00000004 Release
+  block 0x00000006 Release
+  block 0x00000008 Release
+  pooled 0x00000010 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000010 Release
+  pooled 0x00000011 GetLevelDesc
+  level=0x00000000
+OnLostDevice = 0x00000000
+CommitChanges = 0x00000000
+EndPass = 0x00000000
+End = 0x00000000
+get tex
+GetTexture = 0x00000000
+got=0x00000000
+get tex2
+  pooled 0x00000011 AddRef
+GetTexture = 0x00000000
+got=0x00000011
+  pooled 0x00000011 Release
+  BeginStateBlock
+  SetVertexShader 0
+  EndStateBlock p
+    made block 0x0000000a
+  BeginStateBlock
+  SetVertexShader 0
+  EndStateBlock p
+    made block 0x0000000b
+  block 0x0000000a Capture
+  block 0x0000000b Capture
+  block 0x0000000a Apply
+  block 0x0000000a Release
+  BeginStateBlock
+  EndStateBlock p
+    made block 0x0000000c
+  BeginStateBlock
+  EndStateBlock p
+    made block 0x0000000d
+  block 0x0000000c Capture
+  block 0x0000000d Capture
+  block 0x0000000c Apply
+  block 0x0000000c Release
+  BeginStateBlock
+  SetPixelShader 0
+  EndStateBlock p
+    made block 0x0000000e
+  BeginStateBlock
+  SetPixelShader 0
+  EndStateBlock p
+    made block 0x0000000f
+  block 0x0000000e Capture
+  block 0x0000000f Capture
+  block 0x0000000e Apply
+  block 0x0000000e Release
+  BeginStateBlock
+  SetTexture 0x00000000 0
+  SetSamplerState 0x00000000 0x00000001 0x00000003
+  SetSamplerState 0x00000000 0x00000002 0x00000003
+  SetSamplerState 0x00000000 0x00000003 0x00000003
+  SetSamplerState 0x00000000 0x00000004 0x00000000
+  SetSamplerState 0x00000000 0x00000005 0x00000001
+  SetSamplerState 0x00000000 0x00000006 0x00000001
+  SetSamplerState 0x00000000 0x00000007 0x00000001
+  SetSamplerState 0x00000000 0x00000008 0x00000000
+  SetSamplerState 0x00000000 0x00000009 0x00000000
+  SetSamplerState 0x00000000 0x0000000a 0x00000001
+  SetSamplerState 0x00000000 0x0000000b 0x00000000
+  SetSamplerState 0x00000000 0x0000000c 0x00000000
+  SetTexture 0x00000001 0
+  SetSamplerState 0x00000001 0x00000001 0x00000003
+  SetSamplerState 0x00000001 0x00000002 0x00000003
+  SetSamplerState 0x00000001 0x00000003 0x00000003
+  SetSamplerState 0x00000001 0x00000004 0x00000000
+  SetSamplerState 0x00000001 0x00000005 0x00000001
+  SetSamplerState 0x00000001 0x00000006 0x00000001
+  SetSamplerState 0x00000001 0x00000007 0x00000001
+  SetSamplerState 0x00000001 0x00000008 0x00000000
+  SetSamplerState 0x00000001 0x00000009 0x00000000
+  SetSamplerState 0x00000001 0x0000000a 0x00000001
+  SetSamplerState 0x00000001 0x0000000b 0x00000000
+  SetSamplerState 0x00000001 0x0000000c 0x00000000
+  SetTexture 0x00000002 0
+  SetSamplerState 0x00000002 0x00000001 0x00000003
+  SetSamplerState 0x00000002 0x00000002 0x00000003
+  SetSamplerState 0x00000002 0x00000003 0x00000003
+  SetSamplerState 0x00000002 0x00000004 0x00000000
+  SetSamplerState 0x00000002 0x00000005 0x00000001
+  SetSamplerState 0x00000002 0x00000006 0x00000001
+  SetSamplerState 0x00000002 0x00000007 0x00000001
+  SetSamplerState 0x00000002 0x00000008 0x00000000
+  SetSamplerState 0x00000002 0x00000009 0x00000000
+  SetSamplerState 0x00000002 0x0000000a 0x00000001
+  SetSamplerState 0x00000002 0x0000000b 0x00000000
+  SetSamplerState 0x00000002 0x0000000c 0x00000000
+  EndStateBlock p
+    made block 0x00000010
+  BeginStateBlock
+  SetTexture 0x00000000 0
+  SetSamplerState 0x00000000 0x00000001 0x00000003
+  SetSamplerState 0x00000000 0x00000002 0x00000003
+  SetSamplerState 0x00000000 0x00000003 0x00000003
+  SetSamplerState 0x00000000 0x00000004 0x00000000
+  SetSamplerState 0x00000000 0x00000005 0x00000001
+  SetSamplerState 0x00000000 0x00000006 0x00000001
+  SetSamplerState 0x00000000 0x00000007 0x00000001
+  SetSamplerState 0x00000000 0x00000008 0x00000000
+  SetSamplerState 0x00000000 0x00000009 0x00000000
+  SetSamplerState 0x00000000 0x0000000a 0x00000001
+  SetSamplerState 0x00000000 0x0000000b 0x00000000
+  SetSamplerState 0x00000000 0x0000000c 0x00000000
+  SetTexture 0x00000001 0
+  SetSamplerState 0x00000001 0x00000001 0x00000003
+  SetSamplerState 0x00000001 0x00000002 0x00000003
+  SetSamplerState 0x00000001 0x00000003 0x00000003
+  SetSamplerState 0x00000001 0x00000004 0x00000000
+  SetSamplerState 0x00000001 0x00000005 0x00000001
+  SetSamplerState 0x00000001 0x00000006 0x00000001
+  SetSamplerState 0x00000001 0x00000007 0x00000001
+  SetSamplerState 0x00000001 0x00000008 0x00000000
+  SetSamplerState 0x00000001 0x00000009 0x00000000
+  SetSamplerState 0x00000001 0x0000000a 0x00000001
+  SetSamplerState 0x00000001 0x0000000b 0x00000000
+  SetSamplerState 0x00000001 0x0000000c 0x00000000
+  SetTexture 0x00000002 0
+  SetSamplerState 0x00000002 0x00000001 0x00000003
+  SetSamplerState 0x00000002 0x00000002 0x00000003
+  SetSamplerState 0x00000002 0x00000003 0x00000003
+  SetSamplerState 0x00000002 0x00000004 0x00000000
+  SetSamplerState 0x00000002 0x00000005 0x00000001
+  SetSamplerState 0x00000002 0x00000006 0x00000001
+  SetSamplerState 0x00000002 0x00000007 0x00000001
+  SetSamplerState 0x00000002 0x00000008 0x00000000
+  SetSamplerState 0x00000002 0x00000009 0x00000000
+  SetSamplerState 0x00000002 0x0000000a 0x00000001
+  SetSamplerState 0x00000002 0x0000000b 0x00000000
+  SetSamplerState 0x00000002 0x0000000c 0x00000000
+  EndStateBlock p
+    made block 0x00000011
+  block 0x00000010 Capture
+  block 0x00000011 Capture
+  block 0x00000010 Apply
+  block 0x00000010 Release
+  block 0x0000000b Capture
+  block 0x0000000f Capture
+  block 0x0000000d Capture
+  block 0x00000011 Capture
+  BeginStateBlock
+  SetRenderState 0x00000007 0x00000000
+  SetRenderState 0x00000008 0x00000002
+  SetRenderState 0x0000001b 0x00000001
+  SetRenderState 0x00000013 0x00000002
+  SetRenderState 0x00000014 0x00000001
+  SetRenderState 0x00000024 0x3f000000
+  SetRenderState 0x00000022 0xff102030
+  SetRenderState 0x00000017 0x00000004
+  SetRenderState 0x00000039 0x00000007
+  SetRenderState 0x000000a8 0x00000005
+  SetTexture 0x00000000 0
+  SetTexture 0x00000001 p
+  SetTextureStageState 0x00000000 0x00000001 0x00000004
+  SetTextureStageState 0x00000000 0x00000002 0x00000002
+  SetTextureStageState 0x00000001 0x0000000b 0x00000001
+  SetTextureStageState 0x00000000 0x00000007 0x3fc00000
+  SetRenderState 0x00000007 0x00000000
+  SetTexture 0x00000001 0
+  SetMaterial p
+  LightEnable 0x00000001 0x00000000
+  EndStateBlock p
+    made block 0x00000012
+  block 0x00000012 Capture
+Begin = 0x00000000
+  SetRenderState 0x00000007 0x00000001
+  SetRenderState 0x00000008 0x00000002
+  SetRenderState 0x0000001b 0x00000001
+  SetRenderState 0x00000013 0x00000005
+  SetRenderState 0x00000014 0x00000006
+  SetRenderState 0x00000024 0x3f000000
+  SetRenderState 0x00000022 0xff102030
+  SetRenderState 0x00000017 0x00000003
+  SetRenderState 0x00000039 0x00000007
+  SetRenderState 0x000000a8 0x00000005
+  SetTexture 0x00000000 0
+  SetSamplerState 0x00000000 0x00000006 0x00000002
+  SetSamplerState 0x00000000 0x00000005 0x00000001
+  SetSamplerState 0x00000000 0x00000001 0x00000003
+  SetSamplerState 0x00000000 0x0000000a 0x00000004
+  SetSamplerState 0x00000000 0x00000004 0x80402010
+  SetSamplerState 0x00000000 0x00000008 0x3e800000
+  SetTexture 0x00000001 p
+  SetTextureStageState 0x00000000 0x00000001 0x00000004
+  SetTextureStageState 0x00000000 0x00000002 0x00000002
+  SetTextureStageState 0x00000001 0x0000000b 0x00000001
+  SetSamplerState 0x00000002 0x00000002 0x00000002
+  SetTextureStageState 0x00000000 0x00000007 0x3fc00000
+BeginPass = 0x00000000
+EndPass = 0x00000000
+  block 0x00000012 Apply
+  block 0x00000011 Apply
+  block 0x0000000d Apply
+  block 0x0000000f Apply
+  block 0x0000000b Apply
+End = 0x00000000
+  block 0x00000012 Release
+  block 0x0000000b Release
+  block 0x0000000d Release
+  block 0x0000000f Release
+  block 0x00000011 Release
+  pooled 0x00000011 Release
+  Release
+Release=0x00000000
+count 0=0x00000001
+count 1=0x00000001
+  AddRef
+  CreatePixelShader p p
+made shader=0x00000019
+code bytes=0x0000002c
+  CreateVertexShader p p
+made shader=0x0000001a
+code bytes=0x00000014
+  CreateVertexShader p p
+made shader=0x0000001b
+code bytes=0x00000420
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+D3DXCreateEffect = 0x00000000
+BeginParameterBlock = 0x00000000
+set t 0x00000010
+  pooled 0x00000010 AddRef
+SetTexture = 0x00000000
+set t 0x00000010
+  pooled 0x00000010 AddRef
+SetTexture = 0x00000000
+lost with block
+  pooled 0x00000010 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000010 Release
+  pooled 0x00000010 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000010 Release
+OnLostDevice = 0x00000000
+get t
+GetTexture = 0x00000000
+got=0x00000000
+ApplyParameterBlock = 0x00000000
+get t
+GetTexture = 0x00000000
+got=0x00000000
+lost after apply
+OnLostDevice = 0x00000000
+BeginParameterBlock = 0x00000000
+set t 0x00000014
+  pooled 0x00000014 AddRef
+SetTexture = 0x00000000
+lost while recording
+  pooled 0x00000014 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000014 Release
+OnLostDevice = 0x00000000
+ApplyParameterBlock = 0x00000000
+get t
+GetTexture = 0x00000000
+got=0x00000000
+  vertex Release
+  pixel Release
+  vertex Release
+  Release
+Release=0x00000000
+count 0=0x00000001
+count 4=0x00000001
+  AddRef
+  CreatePixelShader p p
+made shader=0x0000001c
+code bytes=0x0000002c
+  CreateVertexShader p p
+made shader=0x0000001d
+code bytes=0x00000014
+  CreateVertexShader p p
+made shader=0x0000001e
+code bytes=0x00000420
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+D3DXCreateEffect = 0x00000000
+BeginParameterBlock = 0x00000000
+set t 0x00000014
+  pooled 0x00000014 AddRef
+SetTexture = 0x00000000
+BeginParameterBlock = 0x00000000
+set t 0x00000015
+  pooled 0x00000015 AddRef
+SetTexture = 0x00000000
+set t 0x00000011
+  pooled 0x00000011 AddRef
+SetTexture = 0x00000000
+set t 0x00000016
+  pooled 0x00000016 AddRef
+SetTexture = 0x00000000
+set t 0x00000010
+  pooled 0x00000010 AddRef
+SetTexture = 0x00000000
+lost with two blocks
+  pooled 0x00000010 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000010 Release
+  pooled 0x00000014 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000014 Release
+  pooled 0x00000015 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000015 Release
+  pooled 0x00000011 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000016 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000016 Release
+OnLostDevice = 0x00000000
+get t
+GetTexture = 0x00000000
+got=0x00000000
+set t 0x00000011
+  pooled 0x00000011 AddRef
+SetTexture = 0x00000000
+  pooled 0x00000011 Release
+ApplyParameterBlock first = 0x00000000
+get t
+GetTexture = 0x00000000
+got=0x00000000
+set t 0x00000012
+  pooled 0x00000012 AddRef
+SetTexture = 0x00000000
+  pooled 0x00000012 Release
+  pooled 0x00000011 AddRef
+  pooled 0x00000011 Release
+ApplyParameterBlock second = 0x00000000
+get t
+GetTexture = 0x00000000
+got=0x00000000
+BeginParameterBlock = 0x00000000
+set t 0x00000014
+  pooled 0x00000014 AddRef
+SetTexture = 0x00000000
+DeleteParameterBlock first = 0x00000000
+lost after delete
+  pooled 0x00000014 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000014 Release
+  pooled 0x00000011 GetLevelDesc
+  level=0x00000000
+OnLostDevice = 0x00000000
+DeleteParameterBlock mixed = 0x00000000
+  pooled 0x00000011 Release
+  vertex Release
+  pixel Release
+  vertex Release
+  Release
+Release=0x00000000
+count 1=0x00000001
+count 4=0x00000001
+  AddRef
+  CreatePixelShader p p
+made shader=0x0000001f
+code bytes=0x0000002c
+  CreateVertexShader p p
+made shader=0x00000020
+code bytes=0x00000014
+  CreateVertexShader p p
+made shader=0x00000021
+code bytes=0x00000420
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+D3DXCreateEffect = 0x00000000
+record=0x00000000
+BeginParameterBlock = 0x00000000
+set t 0x00000011
+  pooled 0x00000011 AddRef
+SetTexture = 0x00000000
+record=0x00000001
+BeginParameterBlock = 0x00000000
+set t 0x00000012
+  pooled 0x00000012 AddRef
+SetTexture = 0x00000000
+record=0x00000002
+BeginParameterBlock = 0x00000000
+set t 0x00000013
+  pooled 0x00000013 AddRef
+SetTexture = 0x00000000
+record=0x00000003
+BeginParameterBlock = 0x00000000
+set t 0x00000017
+  pooled 0x00000017 AddRef
+SetTexture = 0x00000000
+lost with four
+  pooled 0x00000011 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000012 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000013 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000017 GetLevelDesc
+  level=0x00000000
+OnLostDevice = 0x00000000
+  pooled 0x00000012 Release
+DeleteParameterBlock 1 = 0x00000000
+lost after delete 1
+  pooled 0x00000011 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000017 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000013 GetLevelDesc
+  level=0x00000000
+OnLostDevice = 0x00000000
+BeginParameterBlock = 0x00000000
+set t 0x00000011
+  pooled 0x00000011 AddRef
+SetTexture = 0x00000000
+set t 0x00000012
+  pooled 0x00000012 AddRef
+SetTexture = 0x00000000
+lost after another
+  pooled 0x00000011 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000017 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000013 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000011 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000012 GetLevelDesc
+  level=0x00000000
+OnLostDevice = 0x00000000
+  pooled 0x00000011 Release
+DeleteParameterBlock 0 = 0x00000000
+lost after delete 0
+  pooled 0x00000011 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000012 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000017 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000013 GetLevelDesc
+  level=0x00000000
+OnLostDevice = 0x00000000
+BeginParameterBlock = 0x00000000
+set t 0x00000013
+  pooled 0x00000013 AddRef
+SetTexture = 0x00000000
+lost while recording with blocks
+  pooled 0x00000011 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000012 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000017 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000013 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000013 GetLevelDesc
+  level=0x00000000
+OnLostDevice = 0x00000000
+  pooled 0x00000013 Release
+DeleteParameterBlock 2 = 0x00000000
+lost after delete while recording
+  pooled 0x00000011 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000012 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000017 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000013 GetLevelDesc
+  level=0x00000000
+OnLostDevice = 0x00000000
+lost after end
+  pooled 0x00000011 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000012 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000017 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000013 GetLevelDesc
+  level=0x00000000
+OnLostDevice = 0x00000000
+  pooled 0x00000011 Release
+  pooled 0x00000012 Release
+  pooled 0x00000017 Release
+  pooled 0x00000013 Release
+  vertex Release
+  pixel Release
+  vertex Release
+  Release
+Release=0x00000000
+  AddRef
+  CreatePixelShader p p
+made shader=0x00000022
+code bytes=0x0000002c
+  CreateVertexShader p p
+made shader=0x00000023
+code bytes=0x00000014
+  CreateVertexShader p p
+made shader=0x00000024
+code bytes=0x00000420
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+  pixel GetFunction size
+  pixel GetDevice
+  pixel GetFunction
+  Release
+  vertex GetFunction size
+  vertex GetDevice
+  vertex GetFunction
+  Release
+D3DXCreateEffect = 0x00000000
+BeginParameterBlock = 0x00000000
+set t 0x00000014
+  pooled 0x00000014 AddRef
+SetTexture = 0x00000000
+Begin = 0x00000000
+End = 0x00000000
+lost after stopped recording
+  pooled 0x00000014 GetLevelDesc
+  level=0x00000000
+  pooled 0x00000014 Release
+OnLostDevice = 0x00000000
+  vertex Release
+  pixel Release
+  vertex Release
+  Release
+Release=0x00000000
+count 4=0x00000001
+d3dxfxlost: end
