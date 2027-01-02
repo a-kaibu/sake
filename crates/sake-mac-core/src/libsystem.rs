@@ -15,10 +15,10 @@ mod code;
 mod symbols;
 mod threads;
 
-use code::{fork, CHKSTK, abort, address, begin, checked, exit, host, isatty, jump, map, maskrune, pipe, raise, sort, trampoline, to_errno, unwinding, wrapper};
+use code::{fork, CHKSTK, abort, address, begin, checked, exit, host, isatty, jump, map, maskrune, pipe, raise, sort, hash_search, trampoline, to_errno, unwinding, wrapper};
 use crate::bind::{LIBICONV, LIBZ, SECURITY};
 use crate::foundation::library::COREFOUNDATION;
-use symbols::{ABORTS, BINDER, ERROR, HOSTED, LSEEK, SOCKETS, SORT, SPAWNING, TIME_ZONE, RANDOM, ZLIB, ICONV, UNADDRESSED, UNIDENTIFIED, UNWINDING};
+use symbols::{ABORTS, BINDER, ERROR, HOSTED, LSEEK, SOCKETS, SORT, HASH_SEARCH, SPAWNING, TIME_ZONE, RANDOM, ZLIB, ICONV, UNADDRESSED, UNIDENTIFIED, UNWINDING};
 pub use symbols::WRAPPERS;
 
 /// コードを置く場所の大きさ。データの頁は、コードの始まりからこれだけ後ろ。
@@ -199,6 +199,8 @@ pub fn library(base: u64) -> Library {
     }
     symbols.push((SORT, begin(&mut code)));
     sort(&mut code);
+    symbols.push((HASH_SEARCH, begin(&mut code)));
+    hash_search(&mut code);
     // 遅い束縛の番地は始める前に全て書くので、束ねる役の関数は呼ばれない
     symbols.push((BINDER, begin(&mut code)));
     code.extend_from_slice(&[0x0F, 0x0B]);
