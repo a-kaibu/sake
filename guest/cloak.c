@@ -39,7 +39,7 @@ static void cloak(DWORD value) {
 }
 
 static HWND make(const char *title) {
-    HWND hwnd = CreateWindowExA(0, "cloak", title, 0x00CF0000u, 400, 100, 200, 150, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    HWND hwnd = CreateWindowExA(0x00000008u, "cloak", title, 0x80000000u, 400, 100, 200, 150, NULL, NULL, GetModuleHandleA(NULL), NULL);
     ShowWindow(hwnd, 5);
     pump();
     return hwnd;
