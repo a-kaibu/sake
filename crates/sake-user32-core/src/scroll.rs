@@ -8,6 +8,7 @@ pub use arrows::Arrows;
 pub use child::merged;
 pub use store::{Scroll, Scrolls};
 
+mod appear;
 mod arrows;
 mod child;
 #[cfg(kani)]
@@ -328,17 +329,6 @@ pub struct Settled {
     pub error: Option<LastError>,
     /// 枠を変えた後に題名の欄を描き直す数 (描き直すたびにアイコンを尋ねるウィンドウ [`super::frame::modal_window`] が見せる)。
     pub draws: usize,
-}
-
-impl Settled {
-    /// 様式 `before` に無かったスクロールバーが現れたか。
-    ///
-    /// # 契約
-    /// - 後: 後の様式の WS_HSCROLL か WS_VSCROLL のうち `before` に無いものがある @test(the_bar_appears_only_when_its_style_is_new)
-    #[must_use]
-    pub const fn shows_new_bar(&self, before: u32) -> bool {
-        self.style & !before & (Side::Horizontal.style() | Side::Vertical.style()) != 0
-    }
 }
 
 impl Scroll {
