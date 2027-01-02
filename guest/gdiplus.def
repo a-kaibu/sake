@@ -441,3 +441,5 @@ GdipGetDpiY@8
 GdipCloneBitmapAreaI@28
 GdipCloneBitmapArea@28
 GdipSaveImageToStream@16
+GdipGetPathWorldBounds@16
+GdipGetImageBounds@12
