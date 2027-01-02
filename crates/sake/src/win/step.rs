@@ -79,6 +79,16 @@ pub enum Carried<R, N> {
     Later(Reply),
 }
 
+impl<R, N> Carried<R, N> {
+    /// その場で済んだ結果を `wrap` で包む。
+    pub fn map<T>(self, wrap: impl FnOnce(R) -> T) -> Carried<T, N> {
+        match self {
+            Self::Now(reply, keep) => Carried::Now(wrap(reply), keep),
+            Self::Later(reply) => Carried::Later(reply),
+        }
+    }
+}
+
 /// まだ積んでいない、関数 `api` の続き。積むか、[`Carried::Now`] で返す。
 #[must_use]
 pub struct Keep<N> {

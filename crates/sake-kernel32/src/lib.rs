@@ -82,6 +82,7 @@ pub mod global;
 mod hfile;
 mod interlocked;
 pub mod language;
+mod leaving;
 mod longname;
 mod lookup;
 mod machine;
@@ -200,6 +201,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &relocate::ex::APIS,
     &resupdate::APIS,
     &seek::APIS,
+    &seh::APIS,
     &semaphore::APIS,
     &settings::APIS,
     &slots::APIS,
