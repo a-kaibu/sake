@@ -10,13 +10,15 @@ use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
 
 use super::{
-    E_NOINTERFACE, Face, IID_IDIRECTSOUND, IID_IDIRECTSOUND8, IID_IDIRECTSOUNDBUFFER, IID_IDIRECTSOUNDBUFFER8, IID_IDIRECTSOUNDNOTIFY, IID_IUNKNOWN, Lifecycle,
+    E_NOINTERFACE, Face, IID_IDIRECTSOUNDBUFFER, IID_IDIRECTSOUNDBUFFER8, IID_IDIRECTSOUNDNOTIFY, IID_IUNKNOWN, Lifecycle,
     device_answers, kind_of, refused, retain,
 };
 use crate::buffer::Buffers;
 use crate::cases::DsoundCase;
-use crate::object::{Kind, Object, Version};
+use crate::creation::desc::buffer8;
+use crate::object::{Kind, Object};
 use crate::result::DS_OK;
+use crate::state::Buffer;
 
 /// DSBCAPS_CTRLPOSITIONNOTIFY。
 const POSITION_NOTIFY: u32 = 0x100;
@@ -67,6 +69,11 @@ impl Made {
     }
 }
 
+/// バッファ `buffer` 自身が `wanted` に答えるか。IDirectSoundBuffer8 は 8 の装置の二次バッファだけ。
+fn buffer_answers(buffer: &Buffer, wanted: [u8; 16]) -> bool {
+    wanted == IID_IDIRECTSOUNDBUFFER || (wanted == IID_IDIRECTSOUNDBUFFER8 && buffer8(buffer.version, buffer.primary.is_some()))
+}
+
 /// オブジェクト `this` への `wanted` の照会の答え。
 ///
 /// # Errors
@@ -88,23 +95,16 @@ pub fn answer(objects: &BTreeMap<u32, Object>, this: u32, wanted: [u8; 16]) -> R
             }
         }
         Kind::DeviceUnknown { device, .. } => {
-            if wanted == IID_IDIRECTSOUND8 {
-                return Err(refused(DsoundCase::UnmeasuredFacadeQuery));
-            }
             if unknown {
                 Reply::Existing(this)
-            } else if wanted == IID_IDIRECTSOUND {
+            } else if matches!(kind_of(objects, *device)?, Kind::Device(owner) if device_answers(owner.version, wanted)) {
                 Reply::Existing(*device)
             } else {
                 Reply::None
             }
         }
         Kind::Buffer(buffer) => {
-            let eight = buffer.version == Version::Eight;
-            if wanted == IID_IDIRECTSOUNDBUFFER8 && eight && buffer.primary.is_some() {
-                return Err(refused(DsoundCase::PrimaryBuffer8Query));
-            }
-            if wanted == IID_IDIRECTSOUNDBUFFER || (wanted == IID_IDIRECTSOUNDBUFFER8 && eight) {
+            if buffer_answers(buffer, wanted) {
                 Reply::Existing(this)
             } else if unknown {
                 Reply::Made(Made::Buffer(this))
@@ -118,12 +118,9 @@ pub fn answer(objects: &BTreeMap<u32, Object>, this: u32, wanted: [u8; 16]) -> R
             }
         }
         Kind::BufferUnknown { buffer } => {
-            if wanted == IID_IDIRECTSOUNDBUFFER8 {
-                return Err(refused(DsoundCase::UnmeasuredFacadeQuery));
-            }
             if unknown {
                 Reply::Existing(this)
-            } else if wanted == IID_IDIRECTSOUNDBUFFER {
+            } else if matches!(kind_of(objects, *buffer)?, Kind::Buffer(owner) if buffer_answers(owner, wanted)) {
                 Reply::Existing(*buffer)
             } else {
                 Reply::None
