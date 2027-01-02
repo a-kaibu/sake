@@ -1,6 +1,6 @@
 # 本物と比べた速さ
 
-同じ実行ファイルを本物の OS と sake で走らせ、1 回の時間の比を見る。CI では走らせない (時間は機械で変わる)。
+測った値は docs/measurements.md「本物と比べた速さ」。同じ実行ファイルを本物の OS と sake で走らせ、1 回の時間の比を見る。CI では走らせない (時間は機械で変わる)。
 どちらも自分で時間を測り、0.5 秒以上になる回数を探してから 5 回測って「名前 中央値 最小 最大 (ナノ秒)」を書く。
 
 ## Linux (kernels.c)
@@ -17,3 +17,5 @@ node node/run.mjs <sake_node.wasm> ./kernels32 . --steps 1000000000000 --linux  
 CRT もヘッダーも使わない。Windows では x86 の `cl /O2 /GS- winapi.c /link /nodefaultlib /entry:entry /subsystem:console /safeseh:no kernel32.lib user32.lib gdi32.lib`。
 できた exe を Windows でそのまま走らせた値と、`sake run` と node/run.mjs で走らせた値を比べる。
 TextOut はメモリの DC の初めのフォントで描くので、sake には機械のフォントを渡す (`--fonts`)。
+
+今の sake では、GDI の描画を続けて呼ぶ間 QueryPerformanceCounter が進まないことがあるので、BitBlt などの値は実行全体の時間を外から測る。
