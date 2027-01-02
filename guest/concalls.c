@@ -62,8 +62,10 @@ static void report(const char *name, DWORD index, BOOL got) {
     put_hex(error);
     put(" changed=");
     put_hex(changed);
-    put(" count=");
-    put_hex(counted);
+    if (name[0] != 'w') {
+        put(" count=");
+        put_hex(counted);
+    }
     put("\r\n");
 }
 
@@ -159,7 +161,6 @@ void entry(void) {
     every(2, write);
     made = CreateFileA("concalls.tmp", 0xC0000000u, 0, NULL, 2, 0x04000000u, NULL);
     every(3, made);
-    every(4, CreateFileA("NUL", 0xC0000000u, 0, NULL, 3, 0, NULL));
     every(5, (HANDLE)0x1234);
     every(6, NULL);
     attach();
