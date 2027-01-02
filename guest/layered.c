@@ -8,6 +8,8 @@ typedef unsigned char BYTE;
 
 IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT BOOL WINAPI TranslateMessage(const MSG *msg);
+IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int how);
+IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
 IMPORT void *WINAPI CreateSolidBrush(DWORD color);
 IMPORT BOOL WINAPI SetLayeredWindowAttributes(HWND hwnd, DWORD key, BYTE alpha, DWORD flags);
 IMPORT BOOL WINAPI GetLayeredWindowAttributes(HWND hwnd, DWORD *key, BYTE *alpha, DWORD *flags);
@@ -98,8 +100,12 @@ void entry(void) {
     put("layered: again\r\n");
     attributes(layer);
 
-    under = CreateWindowExA(0x00000008u, "layered", "u", 0x90000000u, 100, 100, 100, 100, NULL, NULL, wc.instance, NULL);
-    over = CreateWindowExA(0x00080008u, "layeredred", "o", 0x90000000u, 100, 100, 100, 100, NULL, NULL, wc.instance, NULL);
+    under = CreateWindowExA(0x00000008u, "layered", "u", 0x80000000u, 100, 100, 100, 100, NULL, NULL, wc.instance, NULL);
+    over = CreateWindowExA(0x00080008u, "layeredred", "o", 0x80000000u, 100, 100, 100, 100, NULL, NULL, wc.instance, NULL);
+    ShowWindow(under, 5);
+    UpdateWindow(under);
+    ShowWindow(over, 5);
+    UpdateWindow(over);
     hit("hit.unset");
     SetLayeredWindowAttributes(over, 0, 255, 2);
     hit("hit.opaque");
@@ -113,6 +119,8 @@ void entry(void) {
     hit("hit.keyed");
     SetLayeredWindowAttributes(over, 0x0000FF00u, 255, 1);
     hit("hit.other.key");
+    SetLayeredWindowAttributes(over, 0xFF0000FFu, 255, 1);
+    hit("hit.high.key");
     put("layered: end\r\n");
     ExitProcess(42);
 }
