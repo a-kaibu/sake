@@ -220,6 +220,41 @@ static void languages(void) {
     set("reset", 0u, NULL);
 }
 
+static void shown(const char *name, DWORD flags) {
+    preferred(name, GetThreadPreferredUILanguages, flags, 64);
+}
+
+static void lists(const char *name, DWORD flags, const WCHAR16 *list) {
+    set(name, flags, list);
+    shown("all", 0x38u);
+    shown("own", 0x48u);
+}
+
+static void more_languages(void) {
+    put("more\r\n");
+    lists("en_us", 8u, U("en-US\0"));
+    lists("en_first", 8u, U("en-US\0ja-JP\0"));
+    lists("en_last", 8u, U("de-DE\0en-US\0"));
+    lists("en", 8u, U("en\0"));
+    lists("en_gb", 8u, U("en-GB\0"));
+    lists("neutral", 8u, U("ja\0"));
+    lists("script", 8u, U("zh-Hans\0"));
+    lists("lower", 8u, U("pt-br\0"));
+    lists("pair", 8u, U("fr-FR\0fr-CA\0"));
+    lists("id_short", 4u, U("411\0"));
+    lists("id_unknown", 4u, U("ffff\0"));
+    lists("id_twice", 4u, U("0411\00411\0040c\0"));
+    lists("two", 8u, U("ja-JP\0fr-FR\0"));
+    shown("only_system", 0x10u);
+    shown("only_user", 0x20u);
+    shown("only_thread", 0x40u);
+    shown("system_user", 0x30u);
+    shown("ids_only", 0x44u);
+    set("reset", 0u, NULL);
+    shown("only_user", 0x20u);
+    shown("only_thread", 0x40u);
+}
+
 static void others(void) {
     DWORD size, length_, flags;
     BOOL permanent, got;
@@ -297,6 +332,7 @@ void entry(void) {
     geos();
     languages();
     others();
+    more_languages();
     put("region: done\r\n");
     ExitProcess(42);
 }
