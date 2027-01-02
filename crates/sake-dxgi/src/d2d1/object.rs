@@ -6,6 +6,8 @@
 use sake_d2d1_core::effects::Effect;
 use sake_d2d1_core::lists::List;
 use sake_save::Save;
+use sake_d2d1_core::state::Block;
+
 use super::layout;
 use super::bitmap::Bitmap;
 use super::brush::{Linear, Solid, Stops};
@@ -53,7 +55,7 @@ pub(super) enum Body {
     /// 線の書式。
     Stroke(Stroke),
     /// 描画の状態 (D2D1_DRAWING_STATE_DESCRIPTION の 12 語) と、持つ描画の設定 (無ければ 0)。設定の参照を一つ持つ。
-    Block([u32; 12], u32),
+    Block(Block, u32),
 }
 
 /// オブジェクト。

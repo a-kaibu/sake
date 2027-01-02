@@ -8270,6 +8270,13 @@ codepage = 1252
 undrawn_menus = true
 
 [[guest]]
+name = "clipsib"
+about = "重なる子のウィンドウの WS_CLIPSIBLINGS を画素で比べるゲスト (`guest/clipsib.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
 name = "showkids"
 about = "見える子のあるポップアップを ShowWindow で見せる (`guest/showkids.c`、Castle of the Winds)。"
 exit = 42
@@ -11565,6 +11572,12 @@ exit = 42
 [[guest]]
 name = "d2dopacity"
 about = "Direct2D の FillOpacityMask のゲスト (`guest/d2dopacity.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dbounds"
+about = "Direct2D の画像の範囲と描画状態 1 のゲスト (`guest/d2dbounds.c`)。"
 golden = true
 exit = 42
 

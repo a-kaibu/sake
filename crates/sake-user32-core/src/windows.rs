@@ -7,6 +7,7 @@ mod owned;
 #[cfg(kani)]
 mod proofs;
 mod area;
+mod covered;
 mod shape;
 #[cfg(test)]
 mod tests;

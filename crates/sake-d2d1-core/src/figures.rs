@@ -9,6 +9,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use crate::References;
+use crate::state::Block;
 use crate::cases::D2d1Case;
 use crate::drawing::{given, put, refused, words};
 use crate::places::Table;
@@ -41,7 +42,7 @@ pub trait Objects: References {
     /// 番地 `at` の図形か線の書式。
     fn figure(&self, at: u32) -> Option<Figure<'_>>;
     /// 番地 `at` の描画の状態の 12 語。
-    fn block(&mut self, at: u32) -> Option<&mut [u32; 12]>;
+    fn block(&mut self, at: u32) -> Option<&mut Block>;
 }
 
 /// 図形の方法の借りる状態。
@@ -177,7 +178,7 @@ pub fn get_source_geometries(mut figures: Figures<'_>, (this, out, count): (ComO
 /// - 後: 12 語の記述を書いて 0 @test(sake_d2d1_core::figures::tests::descriptions_round_trip) @test(sake::guests d2dfact::the_default_host_matches_windows)
 pub fn get_description(figures: Figures<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
     let Some(state) = figures.objects.block(this.0) else { return Err(refused(D2d1Case::NotObject)) };
-    let state = *state;
+    let state = state.words;
     answered(figures, out, &state)
 }
 
@@ -189,6 +190,29 @@ pub fn get_description(figures: Figures<'_>, (this, out): (ComObject, Va)) -> Re
 pub fn set_description(mut figures: Figures<'_>, (this, from): (ComObject, Va)) -> Result<Answer, Halt> {
     given(&[from])?;
     let state = words::<12>(&mut figures.guest, from)?;
+    figures.objects.block(this.0).ok_or_else(|| refused(D2d1Case::NotObject))?.words = state;
+    Ok(Answer::new(0))
+}
+
+/// ID2D1DrawingStateBlock1::GetDescription1。
+///
+/// # 契約
+/// - 拒む: [`get_description`] と同じ
+/// - 後: 14 語の記述を書いて 0 @test(sake_d2d1_core::figures::tests::descriptions_round_trip) @test(sake::guests d2dbounds::the_default_host_matches_windows)
+pub fn get_description1(figures: Figures<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
+    let Some(state) = figures.objects.block(this.0) else { return Err(refused(D2d1Case::NotObject)) };
+    let state = state.described();
+    answered(figures, out, &state)
+}
+
+/// ID2D1DrawingStateBlock1::SetDescription1。
+///
+/// # 契約
+/// - 拒む: [`set_description`] と同じ
+/// - 後: 14 語の記述を持つ @test(sake_d2d1_core::figures::tests::descriptions_round_trip) @test(sake::guests d2dbounds::the_default_host_matches_windows)
+pub fn set_description1(mut figures: Figures<'_>, (this, from): (ComObject, Va)) -> Result<Answer, Halt> {
+    given(&[from])?;
+    let state = Block::read(words::<14>(&mut figures.guest, from)?);
     *figures.objects.block(this.0).ok_or_else(|| refused(D2d1Case::NotObject))? = state;
     Ok(Answer::new(0))
 }
