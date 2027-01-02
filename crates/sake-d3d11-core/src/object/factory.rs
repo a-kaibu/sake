@@ -48,6 +48,11 @@ pub fn is_current(view: Described<'_>, (this,): (ComObject,)) -> Result<Answer, 
 /// # Errors
 /// 上の拒む場合。
 pub fn is_windowed_stereo_enabled(view: Described<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> {
+    none(&view, this)
+}
+
+/// 工場に、持っていないもの (立体表示・作る時の旗) を 0 と答える。
+fn none(view: &Described<'_>, this: ComObject) -> Result<Answer, Halt> {
     factory(view.objects, this.0)?;
     Ok(Answer::new(0))
 }
@@ -113,8 +118,7 @@ sake_winapi::portable_low!(Feature);
 /// # Errors
 /// 上の拒む場合。
 pub fn creation_flags(view: Described<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> {
-    factory(view.objects, this.0)?;
-    Ok(Answer::new(0))
+    none(&view, this)
 }
 
 /// DXGI_FEATURE_PRESENT_ALLOW_TEARING。

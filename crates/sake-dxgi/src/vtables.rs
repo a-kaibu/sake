@@ -68,7 +68,10 @@ fn com_vtables() {
     .map(Interface::methods);
     // 版 2 の表は版 1 の表の後ろに足したものなので、ヘッダの版 1 の並びも版 2 の表と比べる。
     let (_, newest) = crate::d3d11::vtables::ID3D11RASTERIZERSTATE2.methods();
-    let tables: Vec<_> = tables.into_iter().chain([("ID3D11RasterizerState1", newest)]).collect();
+    let (_, factory) = crate::dxgi::vtables::IDXGIFACTORY6.methods();
+    let (_, adapter) = crate::dxgi::vtables::IDXGIADAPTER4.methods();
+    let older = [("ID3D11RasterizerState1", newest), ("IDXGIFactory2", factory), ("IDXGIAdapter2", adapter)];
+    let tables: Vec<_> = tables.into_iter().chain(older).collect();
     for header in [include_str!("../../../guest/dxgi.h"), include_str!("../../../guest/d3d11.h"), include_str!("../../../guest/d2d.h")] {
         sake_testkit::vtable::same_order(header, &tables);
     }

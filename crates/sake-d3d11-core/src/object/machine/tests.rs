@@ -11,7 +11,7 @@ use crate::faces::Face;
 use crate::watches::Watches;
 use crate::object::making::{Making, Which};
 use super::handing::{LuidHigh, LuidLow};
-use super::memory::{Node, Segment};
+use super::memory::{Node, Segment, get_desc3};
 
 /// 画面の大きさ。
 const SIZES: [(u32, u32); 2] = [(640, 480), (800, 600)];
@@ -35,7 +35,7 @@ proptest! {
     #[test]
     fn descriptions_grow_by_the_version(index in 0usize..2) {
         let objects = an_adapter(index);
-        let methods: [fn(Machine<'_>, (ComObject, Va)) -> Result<Answer, Halt>; 3] = [get_desc, get_desc1, get_desc2];
+        let methods: [fn(Machine<'_>, (ComObject, Va)) -> Result<Answer, Halt>; 4] = [get_desc, get_desc1, get_desc2, get_desc3];
         let lengths: Vec<usize> = methods
             .into_iter()
             .map(|method| {
@@ -44,7 +44,7 @@ proptest! {
                 Ok(bytes.values().rev().skip_while(|byte| **byte == 0xAA).count())
             })
             .collect::<Result<_, TestCaseError>>()?;
-        prop_assert_eq!(lengths, vec![0x124, 0x128, 0x130]);
+        prop_assert_eq!(lengths, vec![0x124, 0x128, 0x130, 0x130]);
     }
 
     #[test]

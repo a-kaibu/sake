@@ -55,7 +55,7 @@ fn born(ctx: &mut Ctx<'_, '_, Dxgi>, adapter: Option<Id>, device: Device) -> Res
     let owner = match adapter {
         None => {
             let factory = place(ctx.dll_mut(), Kind::Factory { first: true, watches: Watches::default() }, Vec::new(), Vec::new())?;
-            place(ctx.dll_mut(), Kind::Adapter { index: SOFTWARE_ADAPTER, watches: Default::default() }, vec![factory], Vec::new())?
+            place(ctx.dll_mut(), Kind::Adapter { index: SOFTWARE_ADAPTER, watches: sake_d3d11_core::watches::Watches::default() }, vec![factory], Vec::new())?
         }
         Some(adapter) => adapter,
     };

@@ -6,7 +6,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
-use super::{EVENT, INVALID_CALL, NOTHING, Notice, Watching, factory, holder, watches};
+use super::{EVENT, INVALID_CALL, NOTHING, Notice, Watching, holder, watches};
 use crate::cases::D3d11CoreCase;
 use crate::watches::{Target, Watch};
 
@@ -94,8 +94,8 @@ fn resumed(state: Watching<'_>, watch: Watch, next: Registering, found: u32) -> 
 }
 
 /// 窓への登録を始める。
-fn window_start(state: &Watching<'_>, (this, window, message, out): (ComObject, Hwnd, Param, Va)) -> Registered {
-    factory(state.objects, this)?;
+fn window_start(state: &Watching<'_>, watch: Watch, (this, window, message, out): (ComObject, Hwnd, Param, Va)) -> Registered {
+    holder(state.objects, watch, this)?;
     if window.0 == 0 || out.get() == 0 {
         return done(INVALID_CALL);
     }
@@ -103,31 +103,12 @@ fn window_start(state: &Watching<'_>, (this, window, message, out): (ComObject, 
 }
 
 /// イベントへの登録を始める。
-fn event_start(state: &Watching<'_>, (this, event, out): (ComObject, Handle, Va)) -> Registered {
-    factory(state.objects, this)?;
-    if event.0 == 0 || out.get() == 0 {
-        return done(INVALID_CALL);
-    }
-    Ok(Step::Ask(Notice::Named(event.0), Registering::Event { this: this.0, event: event.0, out: out.get() }))
-}
-
-/// アダプタのイベントへの登録を始める。
-fn adapter_start(state: &Watching<'_>, watch: Watch, (this, event, out): (ComObject, Handle, Va)) -> Registered {
+fn event_start(state: &Watching<'_>, watch: Watch, (this, event, out): (ComObject, Handle, Va)) -> Registered {
     holder(state.objects, watch, this)?;
     if event.0 == 0 || out.get() == 0 {
         return done(INVALID_CALL);
     }
     Ok(Step::Ask(Notice::Named(event.0), Registering::Event { this: this.0, event: event.0, out: out.get() }))
-}
-
-/// 保護の知らせを始める。
-fn protection_start(state: &Watching<'_>, args: (ComObject, Handle, Va)) -> Registered {
-    adapter_start(state, Watch::Protection, args)
-}
-
-/// メモリの量の知らせを始める。
-fn budget_start(state: &Watching<'_>, args: (ComObject, Handle, Va)) -> Registered {
-    adapter_start(state, Watch::Budget, args)
 }
 
 /// 登録の方法の操作。
@@ -143,7 +124,7 @@ macro_rules! registering {
             type Next = Registering;
 
             fn start(state: Watching<'_>, args: Self::Args) -> Registered {
-                $start(&state, args)
+                $start(&state, Watch::$watch, args)
             }
 
             fn resume(state: Watching<'_>, next: Registering, found: u32) -> Registered {
@@ -183,11 +164,11 @@ registering! {
     /// # 契約
     /// - 拒む: アダプタでない、イベントでない物のハンドル、書けない出力先
     /// - 後: 出力先かハンドルが NULL か登録済みのイベントなら DXGI_ERROR_INVALID_CALL。開いていないハンドルは最後のエラーを ERROR_INVALID_HANDLE にして E_OUTOFMEMORY。他は番号を書いて S_OK、イベントは立てない @test(sake_d3d11_core::object::watching::tests::an_adapter_keeps_its_own_events) @test(sake::guests dxgilater::the_default_host_matches_windows)
-    RegisterProtectionEvent((ComObject, Handle, Va)) = protection_start, Protection;
+    RegisterProtectionEvent((ComObject, Handle, Va)) = event_start, Protection;
     /// IDXGIAdapter3::RegisterVideoMemoryBudgetChangeNotificationEvent。
     ///
     /// # 契約
     /// - 拒む: アダプタでない、イベントでない物のハンドル、書けない出力先
     /// - 後: 出力先かハンドルが NULL か登録済みのイベントなら DXGI_ERROR_INVALID_CALL。開いていないハンドルは最後のエラーを ERROR_INVALID_HANDLE にして同じ答え。他は番号を書き、イベントを立てて S_OK @test(sake_d3d11_core::object::watching::tests::an_adapter_keeps_its_own_events) @test(sake::guests dxgilater::the_default_host_matches_windows)
-    RegisterBudgetEvent((ComObject, Handle, Va)) = budget_start, Budget;
+    RegisterBudgetEvent((ComObject, Handle, Va)) = event_start, Budget;
 }

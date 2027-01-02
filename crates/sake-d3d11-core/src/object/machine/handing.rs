@@ -46,6 +46,11 @@ fn adapters(machine: Machine<'_>, (this, index, out): (ComObject, Index, Va)) ->
         return Ok(Step::Done(Answer::new(INVALID_CALL)));
     }
     let Some(index) = usize::try_from(index.0).ok().filter(|index| *index < ADAPTERS.len()) else { return none(machine, out) };
+    new_adapter(factory, index, out)
+}
+
+/// 工場 `factory` の、列挙の番号 `index` の新しいアダプタを渡す。
+fn new_adapter(factory: Id, index: usize, out: Va) -> Handed {
     hand(Which::New { kind: Box::new(Kind::Adapter { index, watches: Watches::default() }), parents: vec![factory], held: Vec::new() }, out)
 }
 
@@ -71,7 +76,7 @@ fn chosen(mut machine: Machine<'_>, (factory, found): (Id, Option<usize>), wante
     if name.and_then(|name| Shape::Adapter.answer(name)).is_none() {
         return refused(machine, out, E_NOINTERFACE);
     }
-    hand(Which::New { kind: Box::new(Kind::Adapter { index, watches: Watches::default() }), parents: vec![factory], held: Vec::new() }, out)
+    new_adapter(factory, index, out)
 }
 
 /// LUID のアダプタを尋ねる。

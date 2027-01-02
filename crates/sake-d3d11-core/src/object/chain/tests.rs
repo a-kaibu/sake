@@ -24,7 +24,7 @@ const DESC: u32 = 0x3100;
 /// 工場を面 [`THIS`]、装置を面 [`DEVICE`] に持つ表。
 fn parents() -> Objects<Kind> {
     let mut objects = table(Kind::Factory { first: true, watches: Watches::default() });
-    let adapter = objects.place(Kind::Adapter { index: 0, watches: Default::default() }, Vec::new(), Vec::new()).expect("アダプタ");
+    let adapter = objects.place(Kind::Adapter { index: 0, watches: Watches::default() }, Vec::new(), Vec::new()).expect("アダプタ");
     let device = objects.place(a_device(), vec![adapter], Vec::new()).expect("装置");
     objects.show(device, crate::faces::Face::Main, DEVICE).expect("面");
     objects
