@@ -5,6 +5,7 @@ use sake::end::End;
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake_d2d1_core::layer as calls;
+use sake_d2d1_core::lists::{Lists as _, State, recording, settled};
 use sake_vector::image::Image;
 use sake_vector::queue::Queue;
 use super::object::{Object, Thing, release, stranger, thing};
@@ -30,11 +31,11 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -
     Ok(())
 }
 
-/// 描画先 `this` の使ったレイヤーの大きさを直し、`kept` でなければ持つ参照を返す。
+/// 描画先 `this` の使ったレイヤーの大きさを直し、`kept` でなければ持つ参照を返す。今の描く先の開いた記録の参照は持ち続ける。
 ///
 /// # 契約
 /// - 拒む: 描画先かレイヤーのポインタでなければ `End`
-/// - 後: レイヤーの大きさは [`calls::grown`]。`kept` でなければ、参照は積むたびに足した二つを返し、描画先は何も持たない @test(sake::guests d2dlayer::the_default_host_matches_windows)
+/// - 後: レイヤーの大きさは [`calls::grown`]。`kept` でなければ、参照は積むたびに足した二つと記録の参照を返し、描画先は描いている開いた記録の他は何も持たない @test(sake::guests d2dlayer::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, bool) -> Result<(), End>)]
 pub(super) fn give_back(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, kept: bool) -> Result<(), End> {
     let used = core::mem::take(&mut change(ctx, api, this)?.layers);
@@ -48,8 +49,12 @@ pub(super) fn give_back(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u3
         change(ctx, api, this)?.layers = used;
         return Ok(());
     }
-    for layer in core::mem::take(&mut change(ctx, api, this)?.held) {
-        release(ctx, (ComObject(layer),))?;
+    let named = recording(target(ctx.dll(), api, this)?);
+    let open = named.filter(|list| ctx.dll_mut().list(*list).is_some_and(|list| list.state == State::Open));
+    let (held, released) = settled(core::mem::take(&mut change(ctx, api, this)?.held), open);
+    change(ctx, api, this)?.held = held;
+    for at in released {
+        release(ctx, (ComObject(at),))?;
     }
     Ok(())
 }

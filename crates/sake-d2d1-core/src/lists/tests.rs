@@ -129,3 +129,16 @@ proptest! {
         prop_assert!(washed.is_some());
     }
 }
+
+proptest! {
+    /// 残るのは描く先の開いた記録の参照だけで、他は順のまま放す。
+    #[test]
+    fn only_the_recording_list_stays_held(held in prop::collection::vec(0..4_u32, 0..8), recording in prop::option::of(0..4_u32)) {
+        let mut kept = Vec::new();
+        let mut released = Vec::new();
+        for at in &held {
+            if Some(*at) == recording { kept.push(*at) } else { released.push(*at) }
+        }
+        prop_assert_eq!(settled(held, recording), (kept, released));
+    }
+}

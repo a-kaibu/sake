@@ -10,6 +10,7 @@ mod answers;
 pub mod arguments;
 pub mod bbrush;
 pub mod bitmaps;
+pub mod bounds;
 pub mod cases;
 pub mod cleartype;
 pub mod dc;
