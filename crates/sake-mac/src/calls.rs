@@ -66,6 +66,7 @@ mod stdio;
 pub(crate) use stdio::{Launch, images::Loaded};
 mod stop;
 mod xmm;
+mod vectors;
 pub use stdio::{Libc, Local, Spawned};
 pub use outcome::Outcome;
 pub(crate) use stdio::BOOTED;
@@ -198,8 +199,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     #[flux_rs::spec(fn(&mut Self, u32, [u64; 6]) -> Result<(u64, u64), Stop>)]
     fn answer(&mut self, number: u32, [a, b, c, d, e, f]: [u64; 6]) -> Answer {
         match number {
-            3 => self.read(int(a), b, c, None),
-            4 => self.write(int(a), b, c, None),
+            3 | 4 | 120 | 121 | 153 | 154 => self.transferred(number, [a, b, c, d]),
             29..=32 | 97 | 98 | 104..=106 | 118 | 133 | 134 => self.socket_call(number, [a, b, c, d, e, f]),
             93 => self.select(int(a), (b, c, d), e),
             230 => self.poll(a, b, int(c)),
@@ -261,9 +261,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             128 => self.pair(a, b, |files, from, to| files.rename(Path::here(from), Path::here(to), Replace::Over)),
             136 => self.named(a, |files, path| files.make_directory(path, mode(b))),
             137 => self.named(a, Files::remove_directory),
-            153 if self.outside(int(a))? == Some(INPUT) => Err(Refusal::NotSeekable.into()),
-            153 => self.read(int(a), b, c, Some(d.cast_signed())),
-            154 => self.write(int(a), b, c, Some(d.cast_signed())),
             MAP => Ok((self.memory.map(self.files, Request { at: a, size: b, protection: low32(c), flags: low32(d), fd: int(e), offset: f })?, 0)),
             199 if self.outside(int(a))?.is_some() => Err(Refusal::NotSeekable.into()),
             199 => self.seek(int(a), b.cast_signed(), int(c)),

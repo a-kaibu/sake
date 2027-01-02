@@ -19598,6 +19598,21 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "regclasses"
+about = "HKEY_CLASSES_ROOT の読み書き・列挙・削除 (`guest/regclasses.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64regclasses"
+about = "regclasses を x64 で (`guest/x64regclasses.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "scalepen"
 about = "伸縮する写像の下の太いペンの形を書くゲスト (`guest/scalepen.c`)。"
 golden = true
@@ -19725,6 +19740,13 @@ codepage = 1252
 [[guest]]
 name = "wicfilew"
 about = "書くだけに開いた WIC のファイルの流れと、そこへの BMP の書き出し"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwmore"
+about = "DirectWrite: 書体と実体の、符号位置の範囲・キャレット・縦の字形・色・PANOSE・手元にあるかの呼び出し (`guest/dwmore.c`)。"
 golden = true
 exit = 42
 codepage = 1252

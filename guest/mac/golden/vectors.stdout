@@ -1,0 +1,17 @@
+writev 8
+readv 8 ab cdefgh
+writev0 -1 22
+writevmany -1 22
+writevbad -1 9
+readv0 -1 22
+writevorder -1 22
+writevreadend -1 9
+readvwriteend -1 9
+writevvector -1 14
+writevbase -1 14
+writevhuge -1 22
+drained 0
+readvend 0
+badboth -1 14
+filewritev -1 14
+filesize 3 3
