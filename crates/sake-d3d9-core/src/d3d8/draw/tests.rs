@@ -234,7 +234,7 @@ proptest! {
 fn an_indexed_texture_needs_its_palette() {
     let mut state = state();
     change(&mut state, &[(Key::Texture(0), vec![0x1234]), (Key::Stage(0, 1), vec![2])]);
-    assert_eq!(bound(&state), [0x1234]);
+    assert_eq!(bound(&state).as_slice(), [0x1234]);
     let texels = [7; 4];
     let held = [Some(Held { layout: Kind::Flat, format: P8, lod: 0, levels: vec![Some(vec![Level { width: 1, height: 1, pitch: 4, texels: &texels }])] })];
     let mut colors = [[0; 4]; 256];

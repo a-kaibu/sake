@@ -2,6 +2,9 @@
 //!
 //! 節: D3D9.DRAW.ASSEMBLY (帯の奇数番目は後ろの二つを入れ替え、扇は一つ目の頂点を最後に置く)。
 
+/// 一回の描画の三角形。少ないうちはヒープに置かない。
+pub(super) type Faces = smallvec::SmallVec<[[usize; 3]; 8]>;
+
 /// 描く形 (D3DPRIMITIVETYPE)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shape {
@@ -80,9 +83,9 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 帯は一つおきに後の二つを入れ替え、扇は初めの頂点を最後に置く。三角形の形でなければ空 @kani(fixed3d_pieces)
-    pub(super) fn faces(self, order: &[usize]) -> Vec<[usize; 3]> {
+    pub(super) fn faces(self, order: &[usize]) -> Faces {
         match self {
-            Shape::Triangles => order.as_chunks::<3>().0.to_vec(),
+            Shape::Triangles => Faces::from_slice(order.as_chunks::<3>().0),
             Shape::Strip => {
                 let turns = [false, true].into_iter().cycle();
                 order.array_windows::<3>().zip(turns).map(|([a, b, c], odd)| if odd { [*a, *c, *b] } else { [*a, *b, *c] }).collect()
@@ -91,7 +94,7 @@ impl Shape {
                 let (hub, rim) = order.split_at(order.len().min(1));
                 hub.iter().flat_map(|hub| rim.array_windows::<2>().map(|[a, b]| [*a, *b, *hub])).collect()
             }
-            Shape::Points | Shape::Lines | Shape::LineStrip => Vec::new(),
+            Shape::Points | Shape::Lines | Shape::LineStrip => Faces::new(),
         }
     }
 }

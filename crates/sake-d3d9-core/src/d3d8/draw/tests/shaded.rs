@@ -16,7 +16,8 @@ proptest! {
         prop_assert_eq!(stages_on(&state), off.min(8));
         let used = if shader == 0 { off.min(8) } else { 8 };
         let expected: Vec<u32> = (0..used).map(|stage| state.word(Key::Texture(stage), 0)).collect();
-        prop_assert_eq!(bound(&state), expected);
+        let found = bound(&state);
+        prop_assert_eq!(found.as_slice(), expected.as_slice());
     }
 
     /// 描かずに済ませるのは、頂点をソフトウェアで処理する装置の、数が 0 の描画だけ。
