@@ -38,13 +38,14 @@ static void put_menu(const char *name, HMENU menu) {
     put(menu == NULL ? "=0" : menu == bar_handle ? "=bar" : menu == system_menu_handle ? "=system" : "=other");
 }
 
-/* ハンドルを引数に持つメッセージは名前で書き、他は番号と引数を書く。文書に無いもの (0x90 番台) は引数を書かない。 */
+/* ハンドルを引数に持つメッセージは名前で書き、他は番号と引数を書く。書くメッセージは下の手続き (naming_proc) を通さず既定の処理へ渡す。 */
 static LRESULT CALLBACK menu_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (!logging) {
         return CallWindowProcA(named_proc, hwnd, msg, wparam, lparam);
     }
-    if (msg == 0x0020u || msg == 0x0084u || msg == 0x00a0u || msg == 0x0200u || msg == 0x000du || msg == 0x000eu) {
-        return CallWindowProcA(named_proc, hwnd, msg, wparam, lparam);
+    /* マウスの位置と外からの問い合わせで来るかどうかが変わるものと、回ごとに数の変わる文書に無い 0x92 は書かない。 */
+    if (msg == 0x0020u || msg == 0x0084u || msg == 0x0092u || msg == 0x00a0u || msg == 0x0200u || msg == 0x02a2u || msg == 0x000du || msg == 0x000eu) {
+        return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
     indent();
     put_value("msg", msg);
@@ -63,7 +64,7 @@ static LRESULT CALLBACK menu_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpa
     put("\r\n");
     depth++;
     {
-        LRESULT result = CallWindowProcA(named_proc, hwnd, msg, wparam, lparam);
+        LRESULT result = DefWindowProcA(hwnd, msg, wparam, lparam);
         depth--;
         return result;
     }
