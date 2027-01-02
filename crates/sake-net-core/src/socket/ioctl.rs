@@ -135,11 +135,10 @@ pub const fn decide(code: u32, role: Role, buffers: Buffers) -> Option<Result<Ac
         UDP_CONNRESET => Ok(Action::ConnectionReset),
         UDP_NETRESET => Ok(Action::Keep),
         0x4800_0022 | 0x4800_001B | 0x4800_001C | 0x4800_001D => with_output(buffers, buffers.pointer, Action::Handle),
-        SEND_BACKLOG if buffers.input > 0 => refuse(Fault::Invalid, Some(0)),
+        SEND_BACKLOG if buffers.input > 0 || buffers.output < 4 => refuse(Fault::Invalid, Some(0)),
         SEND_BACKLOG => match role {
             Role::Unconnected => refuse(Fault::NotConnected, Some(0)),
             Role::Datagram => refuse(Fault::NotSupported, Some(0)),
-            Role::Connected if buffers.output < 4 => refuse(Fault::Buffer, Some(0)),
             Role::Connected => Ok(Action::Backlog),
         },
         FAST_PATH if !matches!(role, Role::Unconnected) => refuse(Fault::NotSupported, Some(0)),
