@@ -12,7 +12,6 @@ use sake_user32::iconinfo::Planes;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::args::{Bool32, ScrollBar};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_gdi32::Hgdi;
@@ -58,26 +57,6 @@ pub(super) const fn procedure_called(ctx: &mut Ctx<'_, '_, Comctl32>) {
 /// - 後: 最初の GetSystemMetrics の準備は分からなくなる ([`FirstUse::SIZED`]) @test(sake::guests oncesized::the_default_host_matches_windows)
 pub(super) const fn subclass_called(ctx: &mut Ctx<'_, '_, Comctl32>) {
     ctx.under_mut().user.local.metrics.saw(FirstUse::SIZED);
-}
-
-/// user32 にウィンドウの標準のスクロールバーの範囲を置かせる (SetScrollInfo の処理。`api` は呼ばれた関数の名前)。
-///
-/// # 契約
-/// - 拒む: [`sake_user32::scroll::place_range`] の拒むもの
-/// - 後: 範囲を置いて最後のエラーを決める列を始める答え @test(sake::guests flatsb::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End>)]
-pub(super) fn set_scroll_info(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (hwnd, bar, info, redraw): (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End> {
-    sake_user32::scroll::place_range(&mut ctx.on::<User>(), api, (hwnd, bar, info, redraw))
-}
-
-/// user32 にウィンドウの標準のスクロールバーの位置を尋ねる (GetScrollPos の処理。`api` は呼ばれた関数の名前)。
-///
-/// # 契約
-/// - 拒む: [`sake_user32::scroll::position`] の拒むもの
-/// - 後: 位置と最後のエラーを決めた答え @test(sake::guests qlieform::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, (Hwnd, ScrollBar)) -> Result<Reply, End>)]
-pub(super) fn scroll_pos(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, args: (Hwnd, ScrollBar)) -> Result<Reply, End> {
-    sake_user32::scroll::position(&mut ctx.on::<User>(), api, args)
 }
 
 /// 詰めた DIB から読んだ画素 `pixels` の 32 ビットの装置のビットマップを gdi32 に作る。

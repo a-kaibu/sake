@@ -63,8 +63,8 @@ impl Carry<Comctl32> for Request {
             }
             Request::Replace(hwnd) => Carried::Now(Told::Old(super::needs::replace_proc(ctx, hwnd, ENTRY.name)?), keep),
             Request::Restore { hwnd, old } => Carried::Now(Told::Restored(super::needs::restore(ctx, hwnd, ENTRY.name, old)?), keep),
-            Request::SetScrollInfo(args) => Carried::Later(super::needs::set_scroll_info(ctx, "FlatSB_SetScrollInfo", args)?),
-            Request::ScrollPos(args) => Carried::Later(super::needs::scroll_pos(ctx, "FlatSB_GetScrollPos", args)?),
+            Request::SetScrollInfo(args) => Carried::Later(super::needs::flat::set_scroll_info(ctx, "FlatSB_SetScrollInfo", args)?),
+            Request::ScrollPos(args) => Carried::Later(super::needs::flat::scroll_pos(ctx, "FlatSB_GetScrollPos", args)?),
             Request::Scroll(call) => Carried::Later(super::needs::flat::scroll_call(ctx, call)?),
             Request::Call(invoke) => match invoke.carry(ctx, keep)? {
                 Carried::Later(reply) => Carried::Later(reply),
