@@ -3,7 +3,7 @@
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::uring::{BufferLength, Change, Fate, Operation, Selecting, Use, fate};
+use sake_linux_core::uring::{BufferLength, Change, Choice, Fate, Operation, Selecting, Sending, Use, Word, fate, listed_length};
 
 use super::perform::{Performed, negative};
 use super::running::{Attempt, finished};
@@ -82,6 +82,25 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Fate::Kept => chosen,
         };
         Ok((attempt, next))
+    }
+
+    /// 組から選ぶ recvmsg は、受け付けで `msghdr` の並び (一つまで) の長さを読んで、要求の長さにする。他の要求は変わらない。
+    pub(super) fn ring_listed(&mut self, operation: Operation, fd: i32) -> Result<Result<Operation, Errno>, Failure> {
+        let Operation::Message { sending: Sending::ReceiveMessage, choice: Choice::Group(_), address, .. } = operation else { return Ok(Ok(operation)) };
+        // (開いていないものとソケットでないものは、行うときに断る)
+        if self.disk.files.socket_kind(fd).is_err() {
+            return Ok(Ok(operation));
+        }
+        match self.message_listed(address) {
+            Ok(listed) => Ok(listed_length(listed, self.ring_word()).map(|length| operation.narrowed(BufferLength(length)))),
+            Err(Failure::Errno(refused)) => Ok(Err(refused)),
+            Err(other) => Err(other),
+        }
+    }
+
+    /// ゲストの欄の幅。
+    pub(super) const fn ring_word(&self) -> Word {
+        if self.abi.word() == 4 { Word::Narrow } else { Word::Wide }
     }
 
     /// バッファを選ぶ前に断る誤り。開いていない記述子と、ソケットでないものの recv。

@@ -3,7 +3,7 @@ use std::collections::VecDeque;
 use proptest::prelude::*;
 
 use crate::errno::Errno;
-use crate::uring::{Buffer, BufferLength, Change, Choice, Completion, ELEMENT_BYTES, Entry, Fate, Groups, Mapping, Offered, Operation, Provision, Rejection, RingAsking, Use, Verdict, admits_ring, asked_group, asked_status, buffer_flags, fate, judge};
+use crate::uring::{Buffer, BufferLength, Change, Choice, Completion, ELEMENT_BYTES, Entry, Fate, Groups, Mapping, Offered, Operation, Provision, Rejection, RingAsking, Use, Verdict, admits_ring, asked_group, asked_status, buffer_flags, fate, judge, Word, listed_length};
 
 /// 組の手本。
 type Model = sake_ordered::BTreeMap<u16, VecDeque<Offered>>;
@@ -181,7 +181,7 @@ proptest! {
         prop_assert_eq!(concrete.with_buffer(buffer), concrete);
         let held = match concrete {
             Operation::Message { address, length: taken, choice, .. } => {
-                prop_assert_eq!((address, taken, choice), (0x2000, buffer.fitted(length), Choice::Held { group, id }));
+                prop_assert_eq!((address, taken, choice), (0x2000, buffer.fitted(length), Choice::Held { group, id, buffer: 0x2000 }));
                 buffer_flags(id)
             }
             Operation::Transfer { buffer: taken, .. } => {
@@ -209,6 +209,33 @@ proptest! {
                 let refused = Verdict::Refused(Completion { user_data: 1, result: -22, flags: 0, chain: None, hidden: false });
                 prop_assert_eq!((valid, verdict), (false, refused));
             }
+        }
+    }
+
+    #[test]
+    fn listed_lengths_are_read_as_linux_does(listed in prop_oneof![any::<u64>(), 0_u64..8, Just(0xFFFF_FFFF)], count in 0_u32..3, group in any::<u16>(), dont_wait in any::<bool>()) {
+        let low = u32::try_from(listed & 0xFFFF_FFFF).unwrap();
+        prop_assert_eq!(listed_length(listed, Word::Wide), Ok(low));
+        prop_assert_eq!(listed_length(listed, Word::Narrow), if low >= 0x8000_0000 { Err(Errno::Invalid) } else { Ok(low) });
+        let entry = Entry { opcode: 1, flags: 0x20, priority: 0, descriptor: 4, offset: 0, address: 0x3000, length: count, operation_flags: 0, user_data: 1, buffer_index: group, personality: 0, file_index: 0 };
+        let listing = match judge(&entry) {
+            Verdict::Perform { operation, .. } => {
+                prop_assert_eq!(operation.selecting(), None);
+                Some(operation)
+            }
+            verdict @ (Verdict::Done { .. } | Verdict::Refused(_) | Verdict::Unheld(_)) => {
+                prop_assert_eq!(verdict, Verdict::Refused(Completion { user_data: 1, result: -22, flags: 0, chain: None, hidden: false }));
+                None
+            }
+        };
+        prop_assert_eq!(listing.is_some(), count == 1);
+        // (recvmsg は msghdr の番地を保ち、選んだバッファは別に持つ)
+        let message = selecting(10, if dont_wait { 0x40 } else { 0 }, 0, group).unwrap().narrowed(BufferLength(low));
+        prop_assert_eq!(message.selecting().map(|chosen| (chosen.wanted, chosen.used)), Some((low, Use::Receive { dont_wait })));
+        let buffer = Offered { address: 0x5000, length: 16, id: 9 };
+        match message.with_buffer(buffer) {
+            Operation::Message { address, choice, .. } => prop_assert_eq!((address, choice), (0, Choice::Held { group, id: 9, buffer: 0x5000 })),
+            other @ (Operation::Transfer { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. }) => return Err(TestCaseError::fail(format!("recvmsg の形: {other:?}"))),
         }
     }
 

@@ -1,6 +1,6 @@
 // 受け取り用のバッファの組 (PROVIDE_BUFFERS) から選ぶ読み書きの場面。process.c が uring_watch.h の後に取り込む。
 
-enum { OP_PROVIDE = 31, OP_UNPROVIDE = 32, SELECT_BUFFER = 32 };
+enum { OP_READV = 1, OP_PROVIDE = 31, OP_UNPROVIDE = 32, SELECT_BUFFER = 32 };
 
 static char ring_pool[8][16];
 
@@ -244,6 +244,51 @@ static void ring_from_a_ring(struct ring_view *ring) {
     ring_registering(ring, "register for the end", 22, 8, 4, 0);
 }
 
+// 組から選ぶ readv と recvmsg。`struct iovec` は長さだけを使う。
+static void ring_listing(struct ring_view *ring) {
+    static struct { word base, length; } pieces[2];
+    static struct { word name, name_length, pieces, count, control, control_length, flags; } header;
+    int ends[2];
+    call4(CALL_SOCKETPAIR, 1, 1, 0, (word)ends);
+    ring_pool_clear();
+    ring_now("for lists", ring, ring_provide_of(ring_pool[0], 8, 8, 0, 11), 801);
+    struct ring_request listed = ring_selecting(REQUEST(OP_READV, .fd = ends[0], .address = (word)pieces, .length = 2, .offset = -1, .offset_high = -1), 11);
+    ring_now("two vectors", ring, listed, 802);
+    listed.length = 1;
+    pieces[0].length = 3;
+    call3(CALL_WRITE, (word)ends[1], (word) "abcde", 5);
+    ring_now("readv", ring, listed, 804);
+    ring_pool_shown(0);
+    pieces[0].length = 0;
+    call3(CALL_WRITE, (word)ends[1], (word) "xy", 2);
+    ring_now("readv any length", ring, listed, 805);
+    ring_pool_shown(0);
+    header.pieces = (word)pieces, header.count = 2, header.flags = 123;
+    struct ring_request message = ring_selecting(REQUEST(OP_RECVMSG, .fd = ends[0], .address = (word)&header), 11);
+    ring_now("two entries", ring, message, 806);
+    header.count = 1, pieces[0].length = 2;
+    call3(CALL_WRITE, (word)ends[1], (word) "fg", 2);
+    ring_now("recvmsg", ring, message, 807);
+    number("message flags", header.flags);
+    ring_pool_shown(1);
+    header.count = 0;
+    ring_now("recvmsg no entries waits", ring, message, 809);
+    call3(CALL_WRITE, (word)ends[1], (word) "ij", 2);
+    number("arrived", ring_enter(ring->fd, 0, 1, RING_GETEVENTS));
+    ring_drain(ring);
+    ring_pool_shown(2);
+    header.count = 1, pieces[0].length = 4;
+    message.operation_flags = 0x100;
+    call3(CALL_WRITE, (word)ends[1], (word) "kl", 2);
+    ring_now("recvmsg wait all", ring, message, 810);
+    call3(CALL_WRITE, (word)ends[1], (word) "mn", 2);
+    number("arrived", ring_enter(ring->fd, 0, 1, RING_GETEVENTS));
+    ring_drain(ring);
+    ring_now("lists left", ring, ring_unprovide_of(100, 11), 812);
+    call3(CALL_CLOSE, (word)ends[0], 0, 0);
+    call3(CALL_CLOSE, (word)ends[1], 0, 0);
+}
+
 static void ring_provided(void) {
     struct ring_view ring;
     ring_open_view(&ring, 8, 0);
@@ -253,5 +298,6 @@ static void ring_provided(void) {
     ring_linked_chosen(&ring);
     ring_receiving_repeatedly(&ring);
     ring_from_a_ring(&ring);
+    ring_listing(&ring);
     call3(CALL_CLOSE, (word)ring.fd, 0, 0);
 }

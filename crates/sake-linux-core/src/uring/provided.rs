@@ -76,8 +76,8 @@ impl Operation {
     #[must_use]
     pub const fn selecting(&self) -> Option<Selecting> {
         match *self {
-            Operation::Transfer { direction: Direction::Read, buffer: Buffer::Selected { group, length }, .. } => Some(Selecting { group, wanted: length, used: Use::Read }),
-            Operation::Message { sending: Sending::Receive, choice: Choice::Group(group), length, manner, .. } => Some(Selecting { group, wanted: length, used: Use::Receive { dont_wait: manner.dont_wait } }),
+            Operation::Transfer { direction: Direction::Read, buffer: Buffer::Selected { group, length, vector: _ }, .. } => Some(Selecting { group, wanted: length, used: Use::Read }),
+            Operation::Message { sending: Sending::Receive | Sending::ReceiveMessage, choice: Choice::Group(group), length, manner, .. } => Some(Selecting { group, wanted: length, used: Use::Receive { dont_wait: manner.dont_wait } }),
             Operation::Transfer { .. } | Operation::Message { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => None,
         }
     }
@@ -89,13 +89,15 @@ impl Operation {
     #[must_use]
     pub const fn with_buffer(self, buffer: Offered) -> Operation {
         match self {
-            Operation::Transfer { direction, descriptor, offset, buffer: Buffer::Selected { group: _, length }, flags } => {
+            Operation::Transfer { direction, descriptor, offset, buffer: Buffer::Selected { group: _, length, vector: _ }, flags } => {
                 let chosen = Buffer::One { address: buffer.address, length: buffer.fitted(length) };
                 Operation::Transfer { direction, descriptor, offset, buffer: chosen, flags }
             }
-            Operation::Message { sending, descriptor, address: _, length, flags, manner, choice: Choice::Group(group) } => {
-                let held = Choice::Held { group, id: buffer.id };
-                Operation::Message { sending, descriptor, address: buffer.address, length: buffer.fitted(length), flags, manner, choice: held }
+            Operation::Message { sending, descriptor, address, length, flags, manner, choice: Choice::Group(group) } => {
+                let held = Choice::Held { group, id: buffer.id, buffer: buffer.address };
+                // (recvmsg の番地は msghdr のまま)
+                let address = if matches!(sending, Sending::Receive) { buffer.address } else { address };
+                Operation::Message { sending, descriptor, address, length: buffer.fitted(length), flags, manner, choice: held }
             }
             Operation::Transfer { .. } | Operation::Message { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => self,
         }
@@ -108,7 +110,7 @@ impl Operation {
     #[must_use]
     pub const fn narrowed(self, length: BufferLength) -> Operation {
         match self {
-            Operation::Transfer { direction, descriptor, offset, buffer: Buffer::Selected { group, length: _ }, flags } => Operation::Transfer { direction, descriptor, offset, buffer: Buffer::Selected { group, length: length.0 }, flags },
+            Operation::Transfer { direction, descriptor, offset, buffer: Buffer::Selected { group, length: _, vector }, flags } => Operation::Transfer { direction, descriptor, offset, buffer: Buffer::Selected { group, length: length.0, vector }, flags },
             Operation::Message { sending, descriptor, address, length: _, flags, manner, choice } => Operation::Message { sending, descriptor, address, length: length.0, flags, manner, choice },
             Operation::Transfer { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => self,
         }
@@ -125,6 +127,30 @@ impl Operation {
             Operation::Transfer { .. } | Operation::Message { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => 0,
         }
     }
+}
+
+/// 組から選ぶ `readv`・`recvmsg` の、`struct iovec` の長さの欄 `listed` を、要求の長さにする。`word` はゲストの欄のバイト数。
+///
+/// # 契約
+/// - 拒む: 32 ビットのゲストの負の長さは EINVAL
+/// - 後: 下の 32 ビット @test(sake-linux-core uring::tests::providing::listed_lengths_are_read_as_linux_does)
+///
+/// # Errors
+///
+/// 上の条件。
+pub fn listed_length(listed: u64, word: Word) -> Result<u32, Errno> {
+    let [a, b, c, d, ..] = listed.to_le_bytes();
+    let length = u32::from_le_bytes([a, b, c, d]);
+    if word == Word::Narrow && length.cast_signed() < 0 { Err(Errno::Invalid) } else { Ok(length) }
+}
+
+/// ゲストの欄の幅。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Word {
+    /// 32 ビット。
+    Narrow,
+    /// 64 ビット。
+    Wide,
 }
 
 /// 選び直すときの長さ。

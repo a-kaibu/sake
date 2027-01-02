@@ -127,7 +127,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             // (範囲がバッファに収まらない)
             Buffer::Fixed { .. } | Buffer::Pinned { .. } => return Err(Errno::BadAddress.into()),
             // (選んだバッファは一つの範囲にして渡される)
-            Buffer::Selected { .. } => return Err(state("選んでいないバッファ").into()),
+            Buffer::Selected { .. } | Buffer::Listed { .. } => return Err(state("選んでいないバッファ").into()),
         };
         let wanted: u64 = pieces.iter().fold(0, |sum, (_, length)| sum.saturating_add(*length));
         let vector = matches!(buffer, Buffer::Vector { .. });
