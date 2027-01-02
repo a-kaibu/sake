@@ -49,10 +49,10 @@ proptest! {
 
 #[test]
 fn the_mounts_are_listed() {
-    assert_eq!(mounts(Room { blocks: 2, files: 3 }), b"tmpfs / tmpfs rw,relatime,size=8k,nr_inodes=3 0 0\nsysfs /sys sysfs rw,relatime 0 0\nproc /proc proc rw,relatime 0 0\ndevtmpfs /dev devtmpfs rw,relatime,size=8k,nr_inodes=3 0 0\ntmpfs /dev/shm tmpfs rw,relatime,size=8k,nr_inodes=3 0 0\n");
+    assert_eq!(mounts(Room { blocks: 2, files: 3 }, &[]), b"tmpfs / tmpfs rw,relatime,size=8k,nr_inodes=3 0 0\nsysfs /sys sysfs rw,relatime 0 0\nproc /proc proc rw,relatime 0 0\ndevtmpfs /dev devtmpfs rw,relatime,size=8k,nr_inodes=3 0 0\ntmpfs /dev/shm tmpfs rw,relatime,size=8k,nr_inodes=3 0 0\n");
     let listed = b"nodev\tsysfs\nnodev\ttmpfs\nnodev\tproc\nnodev\tdevtmpfs\n";
     assert_eq!(filesystems(), listed);
-    let text = mounts(Room { blocks: 2, files: 3 });
+    let text = mounts(Room { blocks: 2, files: 3 }, &[]);
     for line in text.split(|byte| *byte == b'\n').filter(|line| !line.is_empty()) {
         let kind = line.split(|byte| *byte == b' ').nth(2).unwrap();
         assert!(listed.split(|byte| *byte == b'\n').any(|known| known.ends_with(kind)));
@@ -62,7 +62,7 @@ fn the_mounts_are_listed() {
 proptest! {
     #[test]
     fn a_mounted_size_reads_back(blocks in 0_u64..1 << 40, files: u64) {
-        let text = String::from_utf8(mounts(Room { blocks, files })).unwrap();
+        let text = String::from_utf8(mounts(Room { blocks, files }, &[])).unwrap();
         let read = |name: &str| -> Vec<u64> { text.split([',', ' ']).filter_map(|word| word.strip_prefix(name)?.trim_end_matches('k').parse().ok()).collect() };
         prop_assert_eq!(read("size="), vec![blocks.saturating_mul(4); 3]);
         prop_assert_eq!(read("nr_inodes="), vec![files; 3]);
@@ -73,14 +73,14 @@ proptest! {
     #[test]
     fn the_mount_information_names_the_devices(blocks in 0_u64..1 << 40, files: u64) {
         let room = Room { blocks, files };
-        let text = String::from_utf8(mount_info(room)).unwrap();
+        let text = String::from_utf8(mount_info(room, &[])).unwrap();
         let fields: Vec<Vec<&str>> = text.lines().map(|line| line.split(' ').collect()).collect();
         let devices = [Mount::Root, Mount::System, Mount::Processes, Mount::Devices, Mount::Shared].map(|mount| format!("0:{}", mount.device()));
         prop_assert_eq!(fields.iter().map(|line| line[2]).collect::<Vec<_>>(), devices.iter().map(String::as_str).collect::<Vec<_>>());
         // (`/proc` と `/dev` は根の下、`/dev/shm` は `/dev` の下)
         prop_assert_eq!(fields.iter().skip(1).map(|line| line[1]).collect::<Vec<_>>(), vec![fields[0][0], fields[0][0], fields[0][0], fields[3][0]]);
         // (同じ所と種類が `mounts` にも並ぶ)
-        let short = String::from_utf8(mounts(room)).unwrap();
+        let short = String::from_utf8(mounts(room, &[])).unwrap();
         for (line, listed) in fields.iter().zip(short.lines()) {
             let listed: Vec<&str> = listed.split(' ').collect();
             prop_assert_eq!([line[4], line[7], line[8]], [listed[1], listed[2], listed[0]]);
@@ -92,9 +92,25 @@ proptest! {
     /// `mountinfo` に出る所の番号は、その行の初めの欄。出ない所の番号は、どれとも違う。
     #[test]
     fn mount_numbers_match_the_listing(mount in mount(), other in mount()) {
-        let text = String::from_utf8(mount_info(Room { blocks: 1, files: 1 })).unwrap();
+        let text = String::from_utf8(mount_info(Room { blocks: 1, files: 1 }, &[])).unwrap();
         let listed = text.lines().any(|line| line.split(' ').next() == Some(mount_number(mount).to_string().as_str()));
         prop_assert_eq!(listed, matches!(mount, Mount::Root | Mount::Processes | Mount::Devices | Mount::Shared));
         prop_assert_eq!(mount_number(mount) == mount_number(other), mount == other);
+    }
+}
+
+proptest! {
+    /// 後から繋いだ所の行は、名前の空白を 8 進にし、始めからある所の番号を親に持つ。
+    #[test]
+    fn an_added_mount_is_listed(number in 1_u32..1000, user in 0_u32..3, nosuid: bool) {
+        let added = Added { parent: Parent::Built(Mount::Root), mount: Mount::Temporary(number), point: b"/tmp/a b", source: b"demo", nosuid, nodev: false, mode: 0o700, user, group: 0 };
+        let options = if nosuid { "rw,nosuid,relatime" } else { "rw,relatime" };
+        let owner = if user == 0 { String::new() } else { format!(",uid={user}") };
+        let info = String::from_utf8(mount_info(Room { blocks: 1, files: 1 }, &[added])).unwrap();
+        let expected = format!("{} {} 0:{} / /tmp/a\\040b {options} - tmpfs demo rw,mode=700{owner},inode64", mount_number(Mount::Temporary(number)), mount_number(Mount::Root), Mount::Temporary(number).device());
+        prop_assert_eq!(info.lines().last(), Some(expected.as_str()));
+        let table = String::from_utf8(mounts(Room { blocks: 1, files: 1 }, &[added])).unwrap();
+        let line = format!("demo /tmp/a\\040b tmpfs {options},mode=700{owner},inode64 0 0");
+        prop_assert_eq!(table.lines().last(), Some(line.as_str()));
     }
 }
