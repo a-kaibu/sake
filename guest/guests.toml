@@ -1164,6 +1164,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipbnd"
+about = "GDI+ の道と絵の範囲"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiptp"
+about = "GdipTransformPoints(I) between coordinate spaces"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
