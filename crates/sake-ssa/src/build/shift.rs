@@ -33,6 +33,35 @@ impl<M: Isa> Builder<M> {
         (found, zero, flags)
     }
 
+    /// `alu::double_shift` の SHLD・SHRD (幅は一語かその半分の 32・64 ビット): 結果と STATUS のフラグの値。回数 `count` は
+    /// 幅未満で、0 なら結果は `a` (フラグは呼び出し側が回数を見て選ぶ)。
+    ///
+    /// # 契約
+    /// - 前: `width` は 32 か 64 ビット、`a` と `b` はその幅の中、`count` は幅未満 @caller
+    /// - 後: sake-cpu の alu::double_shift と同じ (結果, STATUS のフラグの値) @test(lifted_double_shifts_match_the_reference_for_every_count) @test(x64_runs_match_the_reference_at_every_budget)
+    pub(crate) fn double_shift(&mut self, left: bool, width: impl Breadth, a: Value, b: Value, count: Value) -> (Value, Value) {
+        let inside = M::Word::from(width.bits().wrapping_sub(1));
+        // 空いた所へ入る値は、反対向きに「幅 - 回数」だけ動かした b。1 と「幅 - 1 - 回数」に分けると、回数が 0 のとき 0 になる。
+        let rest = self.bin_c(Bin::Xor, count, inside);
+        let (kept, filled, out) = if left {
+            let half = self.bin_n(Bin::Shr, b, 1);
+            let over = self.bin_n(Bin::Shr, a, 1);
+            (self.bin(Bin::Shl, a, count), self.bin(Bin::Shr, half, rest), self.bin(Bin::Shr, over, rest))
+        } else {
+            let last = self.bin_n(Bin::Sub, count, 1);
+            let twice = self.bin_n(Bin::Shl, b, 1);
+            (self.bin(Bin::Shr, a, count), self.bin(Bin::Shl, twice, rest), self.bin(Bin::Shr, a, last))
+        };
+        let joined = self.bin(Bin::Or, kept, filled);
+        let result = self.bin_c(Bin::And, joined, width.cover());
+        let carry = self.bit(out, 0);
+        let changed = self.bin(Bin::Xor, a, result);
+        let overflow = self.msb(width, changed);
+        let [sf, zf, pf] = self.szp(width, result);
+        let flags = self.compose(&[(carry, Flags::CF), pf, zf, sf, (overflow, Flags::OF)]);
+        (result, flags)
+    }
+
     /// `alu::shift` の SHL・SHR・SAR (回数 `count` は 1 から 31。0 の場合は呼び出し側が選ぶ)。
     /// 結果と STATUS のフラグの値。
     ///

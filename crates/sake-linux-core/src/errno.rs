@@ -29,6 +29,8 @@ pub enum Errno {
     BadAddress,
     /// EBUSY: 既に届けてある。
     Busy,
+    /// 読み取り専用 (`EROFS`)。
+    ReadOnly,
     /// EEXIST: 既にある。
     Exists,
     /// EXDEV: 別の置き場所にまたがる。
@@ -53,6 +55,8 @@ pub enum Errno {
     NotDirectory,
     /// EISDIR: ディレクトリである。
     IsDirectory,
+    /// ENFILE: 開いたものを置く所が足りない。
+    TooManyInSystem,
     /// EMFILE: 記述子が足りない。
     TooManyOpen,
     /// EFBIG: 大きすぎるファイル。
@@ -156,6 +160,7 @@ impl Errno {
             Errno::Access => 13,
             Errno::BadAddress => 14,
             Errno::Busy => 16,
+            Errno::ReadOnly => 30,
             Errno::Exists => 17,
             Errno::CrossDevice => 18,
             Errno::NoDevice => 19,
@@ -192,6 +197,7 @@ impl Errno {
             Errno::Again => 11,
             Errno::NotDirectory => 20,
             Errno::IsDirectory => 21,
+            Errno::TooManyInSystem => 23,
             Errno::TooManyOpen => 24,
             Errno::TooLarge => 27,
             Errno::NoSpace => 28,

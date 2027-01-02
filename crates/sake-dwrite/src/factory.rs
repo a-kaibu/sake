@@ -52,7 +52,7 @@ impl Carry<Dwrite> for Wanted {
                 works(ctx, work)?;
                 created(ctx, Face::Main, Kind::Params(params))?
             }
-            Self::Substitution => created(ctx, Face::Main, Kind::Substitution)?,
+            Self::Substitution(digits) => created(ctx, Face::Main, Kind::Substitution(digits))?,
             Self::Analyzer => created(ctx, Face::Main, Kind::Analyzer)?,
             Self::Fallback(ComObject(factory)) => {
                 works(ctx, Work::Fallback)?;

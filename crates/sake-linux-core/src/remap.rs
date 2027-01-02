@@ -40,6 +40,14 @@ pub enum Hinted {
     Undumped,
     /// `MADV_DODUMP`。
     Dumped,
+    /// `MADV_DONTFORK`。
+    DontFork,
+    /// `MADV_DOFORK`。
+    DoFork,
+    /// `MADV_WIPEONFORK`。
+    WipeOnFork,
+    /// `MADV_KEEPONFORK`。
+    KeepOnFork,
 }
 
 /// madvise の番号がメモリにすること。
@@ -55,7 +63,7 @@ pub enum Advice {
     Lazy,
     /// root だけができる (`MADV_HWPOISON`・`MADV_SOFT_OFFLINE`)。
     Privileged,
-    /// sake が持たない働き (写しに渡さない指定、ファイルに穴を空ける指定、先にページを置く指定)。
+    /// sake が持たない働き (ファイルに穴を空ける指定、先にページを置く指定)。
     Unheld,
 }
 
@@ -66,7 +74,6 @@ pub enum Advice {
 /// - 後: その番号の働き @test(sake-linux-core remap::tests::advices_are_those_of_linux)
 pub const fn advice(number: u32) -> Result<Advice, Errno> {
     match number {
-        // (DOFORK と KEEPONFORK は、sake が指定を受けないので、いつも効いている)
         0 => Ok(Advice::Mark(Hinted::Normal)),
         1 => Ok(Advice::Mark(Hinted::Random)),
         2 => Ok(Advice::Mark(Hinted::Sequential)),
@@ -76,11 +83,15 @@ pub const fn advice(number: u32) -> Result<Advice, Errno> {
         15 => Ok(Advice::Mark(Hinted::HugeUnwanted)),
         16 => Ok(Advice::Mark(Hinted::Undumped)),
         17 => Ok(Advice::Mark(Hinted::Dumped)),
-        3 | 11 | 19..=21 => Ok(Advice::Hint),
+        10 => Ok(Advice::Mark(Hinted::DontFork)),
+        11 => Ok(Advice::Mark(Hinted::DoFork)),
+        18 => Ok(Advice::Mark(Hinted::WipeOnFork)),
+        19 => Ok(Advice::Mark(Hinted::KeepOnFork)),
+        3 | 20..=21 => Ok(Advice::Hint),
         4 | 24 => Ok(Advice::Discard),
         8 => Ok(Advice::Lazy),
         100 | 101 => Ok(Advice::Privileged),
-        9 | 10 | 18 | 22 | 23 | 25 => Ok(Advice::Unheld),
+        9 | 22 | 23 | 25 => Ok(Advice::Unheld),
         _ => Err(Errno::Invalid),
     }
 }
@@ -214,6 +225,54 @@ pub const fn remapped(Asked { old, length, flags, to }: Asked, Bounds { word, en
         (false, false, false) => Place::Here,
     };
     Ok(Remap { old, length, place })
+}
+
+/// `PROT_READ`・`PROT_WRITE`・`PROT_EXEC`・`PROT_SEM`。
+const RIGHTS: u32 = 0b1111;
+/// `PROT_GROWSDOWN` と `PROT_GROWSUP`。
+const GROWSDOWN: u32 = 0x0100_0000;
+const GROWSUP: u32 = 0x0200_0000;
+
+/// mprotect の範囲を伸びる端まで広げるか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Growth {
+    /// 頼んだ範囲だけ。
+    Stays,
+    /// `PROT_GROWSDOWN` か `PROT_GROWSUP`。
+    Grows,
+}
+
+/// 権限を替える範囲。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Protecting {
+    /// ページへ切り上げた範囲。
+    pub range: Range<u64>,
+    /// 端の旗を除いた権限の旗。
+    pub rights: u32,
+    /// 端の旗。
+    pub growth: Growth,
+}
+
+/// mprotect(2) の引数 (`at` は札を外した番地)。長さ 0 は何もしないので `None`。
+///
+/// # 契約
+/// - 拒む: 両方の端の旗、境でない番地、知らない権限は EINVAL、切り上げた終わりが表せなければ ENOMEM
+/// - 後: 切り上げた範囲と権限 @test(sake-linux-core remap::tests::protections_are_checked_in_order)
+pub fn protecting(Stretch { at, length }: Stretch, rights: u64) -> Result<Option<Protecting>, Errno> {
+    let low = u32::from_le_bytes(*rights.to_le_bytes().first_chunk().ok_or(Errno::Invalid)?);
+    let growing = low & (GROWSDOWN | GROWSUP);
+    if growing == GROWSDOWN | GROWSUP || !at.is_multiple_of(PAGE) {
+        return Err(Errno::Invalid);
+    }
+    if length == 0 {
+        return Ok(None);
+    }
+    let end = length.checked_next_multiple_of(PAGE).and_then(|rounded| at.checked_add(rounded)).ok_or(Errno::NoMemory)?;
+    if u64::from(low) != rights || low & !growing & !RIGHTS != 0 {
+        return Err(Errno::Invalid);
+    }
+    let growth = if growing == 0 { Growth::Stays } else { Growth::Grows };
+    Ok(Some(Protecting { range: at..end, rights: low & !growing, growth }))
 }
 
 #[cfg(test)]

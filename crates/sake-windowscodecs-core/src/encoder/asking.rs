@@ -20,49 +20,7 @@ use crate::source::Objects;
 
 use super::{Container, Encoding, bag};
 use super::sourcing::Job;
-
-/// 初めて使うときにだけ最後のエラーを変えるもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Notice {
-    /// エンコーダーを作った。
-    Encoder,
-    /// 絵を作った。
-    Frame,
-    /// 画素の形式を決めた。
-    Format,
-    /// PNG の行を書き始めた。
-    Rows,
-    /// 絵の設定を読み書きした。
-    Option,
-}
-
-/// これまでに一度は使ったもの。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub struct Noticed {
-    encoder: bool,
-    frame: bool,
-    format: bool,
-    rows: bool,
-    option: bool,
-}
-
-impl Noticed {
-    /// `notice` を初めて使うときに最後のエラーにする値。`listed` は部品の表を全て読んだか。
-    ///
-    /// # 契約
-    /// - 後: 二度目からは `None`。エンコーダーと形式は、全てを読んだ後なら初めてでも `None`。絵は 0xCB。PNG の行と絵の設定の読み書きは、全てを読んだ後でも初めてなら 0
-    ///   @test(sake::guests wicencpng::the_default_host_matches_windows) @test(sake::guests wicencbag::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::only_the_first_use_changes_the_error)
-    pub fn first(&mut self, notice: Notice, listed: bool) -> Option<WinError> {
-        let (seen, value) = match notice {
-            Notice::Encoder => (&mut self.encoder, (!listed).then_some(WinError::code::<0>())),
-            Notice::Frame => (&mut self.frame, Some(WinError::code::<0xCB>())),
-            Notice::Format => (&mut self.format, (!listed).then_some(WinError::code::<0>())),
-            Notice::Rows => (&mut self.rows, Some(WinError::code::<0>())),
-            Notice::Option => (&mut self.option, Some(WinError::code::<0>())),
-        };
-        if core::mem::replace(seen, true) { None } else { value }
-    }
-}
+pub use super::notice::{Notice, Noticed};
 
 /// 殻への頼み。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -112,6 +70,15 @@ pub enum Wanted {
     Offer {
         /// 書き先。
         tap: Tap,
+        /// 書くバイト。
+        bytes: Vec<u8>,
+    },
+    /// 流れの先頭から `at` バイト目へ `bytes` を書き、位置を戻す。
+    Patch {
+        /// 書き先。
+        tap: Tap,
+        /// 書く位置。
+        at: u64,
         /// 書くバイト。
         bytes: Vec<u8>,
     },
@@ -221,6 +188,10 @@ pub enum Next {
     Sourced(Job),
     /// エンコーダーの Commit の残りを書いた。
     Closed(u32),
+    /// GIF の絵の Commit で画素を書いた。
+    FrameClosed(u32),
+    /// GIF の画面の大きさを書き直した。
+    Patched(u32),
     /// 行を書いた。
     Wrote {
         /// エンコーダー。

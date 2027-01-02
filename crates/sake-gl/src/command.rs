@@ -5,6 +5,7 @@
 use sake_geom::Size;
 use sake_geom::Point;
 use crate::query::Ask;
+use crate::select::NameOp;
 use sake_save::Save;
 use crate::context::Context;
 use crate::enable::{Cap, Mask};
@@ -64,6 +65,8 @@ pub enum Command {
     Vertex([f32; 4]),
     /// glFlush・glFinish。
     Flush,
+    /// glInitNames・glLoadName・glPushName・glPopName。
+    Name(NameOp),
     /// glEnable・glDisable。
     Enable(u32, bool),
     /// glHint。

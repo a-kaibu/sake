@@ -5,7 +5,7 @@ use sake_files::Watch;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_linux_core::epoll::Event;
-use sake_linux_core::uring::{Completion, NameChange, Operation, Schedule, Verdict};
+use sake_linux_core::uring::{admits_destination, Completion, NameChange, Operation, Schedule, Verdict};
 
 use super::perform::{Performed, negative};
 use crate::calls::{Failure, Name, Service};
@@ -87,7 +87,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let mut fetched = Fetched::default();
         let Verdict::Perform { operation, user_data, .. } = verdict else { return Ok((verdict, fetched)) };
         let read = match operation {
-            Operation::Open { address, .. } => self.ring_name(address, Empty::Refused).map(|name| fetched.name = Some(name)),
+            Operation::Open { address, into, flags, .. } => self.ring_name(address, Empty::Refused).and_then(|name| {
+                fetched.name = Some(name);
+                Ok(admits_destination(into, flags)?)
+            }),
             Operation::Stat { address, flags, .. } => self.ring_name(address, Empty::of(flags)).map(|name| fetched.name = Some(name)),
             Operation::Names(change) => self.ring_both(change).map(|(first, second)| (fetched.name, fetched.second) = (Some(first), second)),
             Operation::EpollControl { operation, address, .. } => self.epoll_asked(operation, address).map(|event| fetched.event = event),
@@ -105,12 +108,15 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 名前つきパイプの相手を待つ開き方は扱わない使い方
     /// - 後: 同じシステムコールの答え @test(uring::rings_open_and_stat_files_like_linux)
-    pub(super) fn ring_with_fetched(&mut self, operation: Operation, fetched: &Fetched) -> Result<Performed, Failure> {
+    pub(super) fn ring_with_fetched(&mut self, number: u64, operation: Operation, fetched: &Fetched) -> Result<Performed, Failure> {
         let name = || fetched.name.clone().map(Name::Copied).ok_or(state("名前が無い"));
         let done = match operation {
             Operation::Names(change) => self.ring_change(change, fetched),
             Operation::EpollControl { epoll, operation, descriptor, .. } => self.epoll_apply(Watch { epoll, fd: descriptor }, operation, fetched.event),
-            Operation::Open { directory, flags, mode, .. } => self.open(directory.cast_unsigned(), name()?, flags, mode),
+            Operation::Open { directory, flags, mode, into, .. } => {
+                let name = name()?;
+                self.ring_into(number, into, |service| service.open(directory.cast_unsigned(), name, flags, mode))
+            }
             Operation::Stat { directory, flags, mask, answer, .. } => self.stat_extended(directory.cast_unsigned(), name()?, flags, mask, answer),
             Operation::Transfer { .. } | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => return Err(state("受け付けで読むものの無い操作").into()),
         };

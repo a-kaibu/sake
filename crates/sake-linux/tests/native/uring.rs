@@ -126,6 +126,12 @@ fn rings_drain_like_linux() {
     both("ring_drains").unwrap();
 }
 
+/// 登録した表の枠に開く要求と、枠を閉じる要求。
+#[test]
+fn rings_open_into_slots_like_linux() {
+    both("ring_direct").unwrap();
+}
+
 /// 何度も答える要求 (時間切れと受け付け)。
 #[test]
 fn rings_answer_repeatedly_like_linux() {

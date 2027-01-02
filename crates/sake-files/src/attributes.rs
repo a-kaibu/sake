@@ -189,6 +189,15 @@ impl<S: Store> Files<S> {
         self.tree.permit(id, self.own, WRITE)
     }
 
+    /// 属性を書き換えられるもの。読み取り専用の繋ぎと、変えられない節は断る。
+    fn changeable<'a>(&self, Carrier(reached): &'a Carrier) -> Answer<&'a Reached> {
+        self.tree.writable(reached.mount)?;
+        if self.immutable(reached.node)? {
+            return Err(Refusal::NotPermitted.into());
+        }
+        Ok(reached)
+    }
+
     /// 属性 `name` に `value` を置く。
     ///
     /// # 契約
@@ -196,11 +205,8 @@ impl<S: Store> Files<S> {
     /// - 後: [`Files::attribute`] が `value` を返し、状態を変えた時刻が残る @test(user_attributes_come_back)
     /// - 失敗: 何も変えない @test(a_refused_change_keeps_the_value)
     pub fn set_attribute(&mut self, of: &Carrier, name: &[u8], value: &[u8], placing: Placing) -> Answer<()> {
-        let Carrier(reached) = of;
+        let reached = self.changeable(of)?;
         let id = reached.node;
-        if self.immutable(id)? {
-            return Err(Refusal::NotPermitted.into());
-        }
         let named = match Space::of(name) {
             Space::User { named } => {
                 self.may_change_user_attribute(id)?;
@@ -259,11 +265,8 @@ impl<S: Store> Files<S> {
     /// - 後: 名前は並びに無く、状態を変えた時刻が残る @test(user_attributes_come_back)
     /// - 失敗: 何も変えない @test(a_refused_change_keeps_the_value)
     pub fn remove_attribute(&mut self, of: &Carrier, name: &[u8]) -> Answer<()> {
-        let Carrier(reached) = of;
+        let reached = self.changeable(of)?;
         let id = reached.node;
-        if self.immutable(id)? {
-            return Err(Refusal::NotPermitted.into());
-        }
         let named = match Space::of(name) {
             Space::User { named } => {
                 self.may_change_user_attribute(id)?;
