@@ -460,3 +460,6 @@ GdipAddPathLine@20
 GdipAddPathBezier@36
 GdipStartPathFigure@4
 GdipClosePathFigure@4
+GdipIsVisiblePathPoint@20
+GdipIsVisiblePathPointI@20
+GdipSetPixelOffsetMode@8

@@ -5,7 +5,10 @@
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
+use sake_gdiplus_core::paint;
 use sake_gdiplus_core::path::{bounds, calls, edit};
+
+use crate::paint::painting;
 
 use crate::Gdiplus;
 
@@ -29,7 +32,7 @@ fn bounded<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> bounds::State<'a> {
 }
 
 /// 道の関数。
-pub static APIS: [Api; 46] = [
+pub static APIS: [Api; 48] = [
     api!(Gdiplus, "GdipGetPathWorldBounds", narrow pure(bounded) bounds::get_path_world_bounds),
     api!(Gdiplus, "GdipAddPathEllipse", narrow pure(paths) calls::add_path_ellipse),
     api!(Gdiplus, "GdipAddPathEllipseI", narrow pure(paths) calls::add_path_ellipse_i),
@@ -71,6 +74,8 @@ pub static APIS: [Api; 46] = [
     api!(Gdiplus, "GdipAddPathPath", narrow pure(paths) edit::add_path_path),
     api!(Gdiplus, "GdipGetPathLastPoint", narrow pure(paths) edit::get_path_last_point),
     api!(Gdiplus, "GdipReversePath", narrow pure(paths) edit::reverse_path),
+    api!(Gdiplus, "GdipIsVisiblePathPoint", narrow pure(painting) paint::visible::is_visible_path_point),
+    api!(Gdiplus, "GdipIsVisiblePathPointI", narrow pure(painting) paint::visible::is_visible_path_point_i),
     api!(Gdiplus, "GdipGetPathPoints", narrow pure(paths) calls::get_path_points),
     api!(Gdiplus, "GdipGetPathTypes", narrow pure(paths) calls::get_path_types),
     api!(Gdiplus, "GdipGetPointCount", narrow pure(paths) calls::get_point_count),

@@ -7,20 +7,22 @@ use sake_gdi32_core::state::{Bitmap, DcState, Device};
 use sake_gdi32_core::windowed::WindowSurfaces;
 use sake_gdiplus_rules::brush::Image;
 use sake_gdiplus_rules::graphics::{Graphics, Target};
+use sake_gdiplus_rules::Point;
+use sake_gdiplus_rules::path::{Node, Path};
 use sake_gdiplus_rules::pen::{PIXEL, Spec};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdiplus_rules::pixel::palette::Palette;
 use sake_host::screen::Screen;
 use sake_ordered::{BTreeMap, BTreeSet};
 use sake_vector::real::Real;
-use sake_winapi::args::{Coord, DataLength, EnumNumber, Extent, GpAttributes, GpBrush, GpGraphics, GpImage, GpPen, Number};
+use sake_winapi::args::{Coord, DataLength, EnumNumber, Extent, GpAttributes, GpBrush, GpGraphics, GpImage, GpPath, GpPen, Number};
 use sake_winapi::step::{Answer, Operation, Step};
 
 use super::*;
 use crate::objects::answer;
 use crate::paint::calls::{FillRectangle, FillRectangleI, GraphicsClear};
 use crate::paint::nearest::get_nearest_color;
-use crate::paint::visible::{get_visible_clip_bounds, is_visible_clip_empty, is_visible_point, is_visible_point_i, is_visible_rect, is_visible_rect_i};
+use crate::paint::visible::{get_visible_clip_bounds, is_visible_clip_empty, is_visible_path_point, is_visible_path_point_i, is_visible_point, is_visible_point_i, is_visible_rect, is_visible_rect_i};
 use crate::paint::outlines::DrawLineI;
 use crate::paint::print::{Figure, Print, Rule, print};
 use crate::paint::picture::calls::{DrawImage, DrawImageI, DrawImagePoints, DrawImagePointsI, DrawImagePointsRect, DrawImagePointsRectI, DrawImageRect, DrawImageRectI, DrawImageRectRect, DrawImageRectRectI};
@@ -172,6 +174,10 @@ impl World {
     }
 }
 
+fn whole_signed(value: i32) -> Real {
+    Real::from_int(value)
+}
+
 fn whole(value: u32) -> Real {
     Real::from_int(value.cast_signed())
 }
@@ -255,6 +261,22 @@ proptest! {
     }
 
     #[test]
+    fn the_pixels_of_a_path_are_visible(x in -3_i32..12, y in -3_i32..12) {
+        let mut world = World::new(0);
+        let mut path = Path::new(0);
+        path.nodes = [(0, 0, 0), (8, 0, 1), (8, 8, 1), (0, 8, 0x81)].map(|(x, y, kind)| Node { at: Point { x: whole_signed(x), y: whole_signed(y) }, kind }).to_vec();
+        world.paths.insert(3, path);
+        let out = Va::new(BASE.wrapping_add(128));
+        let inside = (0..8).contains(&x) && (0..8).contains(&y);
+        let (path, none) = (GpPath(3), GpGraphics(0));
+        prop_assert_eq!(is_visible_path_point_i(world.state(), (path, Coord(x), Coord(y), none, out)), Ok(answer(Status::Ok)));
+        prop_assert_eq!(world.memory.read(out.get()), Some(u32::from(inside)));
+        prop_assert_eq!(is_visible_path_point(world.state(), (path, whole_signed(x), whole_signed(y), none, out)), Ok(answer(Status::Ok)));
+        prop_assert_eq!(world.memory.read(out.get()), Some(u32::from(inside)));
+        prop_assert_eq!(is_visible_path_point(world.state(), (path, whole_signed(x), whole_signed(y), none, Va::new(0))), Ok(answer(Status::InvalidParameter)));
+    }
+
+    #[test]
     fn a_colour_of_a_deep_image_is_its_own(argb: u32) {
         let mut world = World::new(0);
         let at = Va::new(BASE.wrapping_add(128));
@@ -271,7 +293,7 @@ proptest! {
         let color = 0xff00_0000 | rgb;
         let mut world = World::new(color);
         let held = Graphics::on(Target::Image(2));
-        let ends = [0, 3].map(|x| sake_gdiplus_rules::Point { x: whole(x), y: whole(3) });
+        let ends = [0, 3].map(|x| Point { x: whole(x), y: whole(3) });
         let figure = Figure { rows: vec![sake_gdi32_core::letters::Row::dot(sake_geom::Point { x: column, y: 1 })], rules: vec![Rule { ends, width: Real::ONE }], smooth: false, cells: vec![None] };
         let letters = Print { figure, brush: Brush::Solid { color }, clip: [None; 2] };
         prop_assert_eq!(print(&mut world.state(), &held, &letters), Ok(Drawn::Done(Status::Ok)));

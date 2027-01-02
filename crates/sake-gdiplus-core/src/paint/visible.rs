@@ -7,7 +7,7 @@ use sake_gdiplus_rules::matrix::Matrix;
 use sake_gdiplus_rules::graphics::{Graphics, Settings};
 use sake_gdiplus_rules::status::Status;
 use sake_vector::real::Real;
-use sake_winapi::args::{Coord, Extent, GpGraphics};
+use sake_winapi::args::{Coord, Extent, GpGraphics, GpPath};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
@@ -136,6 +136,53 @@ fn turned(area: &Area, [x, y, width, height]: [Real; 4], drawing: Matrix, dots: 
     });
     let painted = covered(&nodes, true).ok_or_else(|| Halt::Refused(GdiplusCase::UnmeasuredClip.into()))?;
     Ok(!painted.met(area).is_empty())
+}
+
+/// 道 `path` を塗る画素に点 `at` が乗るかを `out` に書く。`graphics` があれば、その変換で道と点を移す。
+fn on_path(mut state: State<'_>, (path, graphics, out): (GpPath, GpGraphics, Va), at: Point) -> Result<Answer, Halt> {
+    if out.get() == 0 {
+        return Ok(answer(Status::InvalidParameter));
+    }
+    let (drawing, dots) = if graphics.0 == 0 {
+        (Matrix::IDENTITY, Real::ONE)
+    } else {
+        match held(state.image.graphics, graphics.0)? {
+            Ok(held_graphics) => (held_graphics.drawing(), held_graphics.settings().page.dots()),
+            Err(status) => return Ok(answer(status)),
+        }
+    };
+    let found = match held(state.paths, path.0)? {
+        Ok(found) => found,
+        Err(status) => return Ok(answer(status)),
+    };
+    let device = |at: Point| {
+        let moved = drawing.point(at);
+        Point { x: moved.x * dots, y: moved.y * dots }
+    };
+    let nodes: Vec<(Point, u8)> = found.nodes.iter().map(|node| (device(node.at), node.kind)).collect();
+    let painted = if found.fill <= 1 { covered(&nodes, found.fill == 0) } else { None };
+    let painted = painted.ok_or_else(|| Halt::Refused(GdiplusCase::UnmeasuredClip.into()))?;
+    let visible = u32::from(painted.reaches(Block::under(device(at))));
+    state.image.guest.write(out, &visible.to_le_bytes())?;
+    Ok(answer(Status::Ok))
+}
+
+/// `GdipIsVisiblePathPoint(道, x, y, 描く先, 出力先)`。
+///
+/// # 契約
+/// - 拒む: 知らないポインタは `UnknownObject`、塗れない道は `UnmeasuredClip`
+/// - 後: 道か出力先が NULL なら InvalidParameter、他は道を塗る画素に点が乗れば 1、他は 0 を書いて Ok @test(sake::guests gdippvis::the_default_host_matches_windows)
+pub fn is_visible_path_point(state: State<'_>, (path, x, y, graphics, out): (GpPath, Real, Real, GpGraphics, Va)) -> Result<Answer, Halt> {
+    on_path(state, (path, graphics, out), Point { x, y })
+}
+
+/// `GdipIsVisiblePathPointI(道, x, y, 描く先, 出力先)`。
+///
+/// # 契約
+/// - 拒む: [`is_visible_path_point`] の拒むもの
+/// - 後: 整数を REAL に直した [`is_visible_path_point`] の答え @test(sake::guests gdippvis::the_default_host_matches_windows)
+pub fn is_visible_path_point_i(state: State<'_>, (path, x, y, graphics, out): (GpPath, Coord, Coord, GpGraphics, Va)) -> Result<Answer, Halt> {
+    on_path(state, (path, graphics, out), Point { x: Real::from_int(x.0), y: Real::from_int(y.0) })
 }
 
 /// `GdipIsVisiblePoint(描く先, x, y, 出力先)`。
