@@ -28,8 +28,8 @@ impl Tree {
             return Err(Refusal::Invalid.into());
         }
         // (元の繋ぎを外した後の写しは断るので、`source` の繋ぎは表にある。外せない印は写しに付かない)
-        let (origin, flags) = match table.iter().find(|attached| attached.id == source.mount) {
-            Some(attached) => (attached.source.clone(), attached.flags),
+        let (origin, flags, pinned) = match table.iter().find(|attached| attached.id == source.mount) {
+            Some(attached) => (attached.source.clone(), attached.flags, attached.pinned),
             None => return Err(Refusal::Invalid.into()),
         };
         let inside = self.beneath(space, source)?;
@@ -45,7 +45,7 @@ impl Tree {
             return Err(Refusal::NotDirectory.into());
         }
         let id = self.mounts.mount_id();
-        self.attach(space, Attached { id, point: Point::On(point), root: source.node, source: origin, flags, locked: false });
+        self.attach(space, Attached { id, point: Point::On(point), root: source.node, source: origin, flags, locked: false, pinned });
         if recursion == Recursion::Single {
             return Ok(());
         }

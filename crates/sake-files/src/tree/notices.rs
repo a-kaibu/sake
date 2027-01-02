@@ -1,5 +1,6 @@
 //! ものを引いた所と、知らせの記録。内容や様子を変える木の操作は、引いた所を受け取る。
 
+use super::mounts::MountId;
 use super::{NodeId, Tree};
 use super::mounts::Spot;
 use crate::name::Name;
@@ -12,13 +13,15 @@ use crate::{Answer, Failure, FileId};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Reached {
     pub(crate) node: NodeId,
+    /// 着くのに通った繋ぎ (知らせだけに使うものは、始めの繋ぎ)。
+    pub(crate) mount: MountId,
     under: Option<Program>,
 }
 
 impl Reached {
     /// 引いた名前の分かるもの。
     pub(crate) fn by(program: &Program) -> Reached {
-        Reached { node: program.node.node, under: Some(program.clone()) }
+        Reached { node: program.node.node, mount: program.node.mount, under: Some(program.clone()) }
     }
 }
 
@@ -28,7 +31,7 @@ impl Tree {
         let spot = found.node.ok_or(Failure::Refused(crate::Refusal::NoEntry))?;
         let node = spot.node;
         match &found.last {
-            Last::Named(name) if !self.is_directory(node)? => Ok(Reached { node, under: Some(Program { node: spot, parent: found.parent, name: name.clone(), gone: false }) }),
+            Last::Named(name) if !self.is_directory(node)? => Ok(Reached { node, mount: spot.mount, under: Some(Program { node: spot, parent: found.parent, name: name.clone(), gone: false }) }),
             Last::Program(program) | Last::Opened(program) => Ok(Reached::by(program)),
             Last::Named(_) | Last::Here | Last::Up | Last::Root | Last::Long(_) | Last::Unusable => self.about(spot),
         }
@@ -38,7 +41,7 @@ impl Tree {
     pub(crate) fn about(&self, spot: Spot) -> Answer<Reached> {
         let node = spot.node;
         if node == Tree::ROOT || !self.is_directory(node)? {
-            return Ok(Reached { node, under: None });
+            return Ok(Reached { node, mount: spot.mount, under: None });
         }
         let directory = self.directory(node)?;
         let parent = directory.parent;
@@ -46,7 +49,7 @@ impl Tree {
             Some(name) => Some(Program { node: spot, parent: spot.at(parent), name: name.clone(), gone: false }),
             None => directory.lost.as_ref().map(|name| Program { node: spot, parent: spot.at(parent), name: name.clone(), gone: true }),
         };
-        Ok(Reached { node, under })
+        Ok(Reached { node, mount: spot.mount, under })
     }
 
     /// 開いたもの `description` の指す `node`。
@@ -86,7 +89,7 @@ impl Tree {
 
     /// ものそのものだけに `change` が起きた (ディレクトリの中の出来事にはしない)。
     pub(crate) fn tell_alone(&mut self, node: NodeId, change: Change) -> Answer<()> {
-        self.tell(&Reached { node, under: None }, change)
+        self.tell(&Reached { node, mount: MountId::BUILT, under: None }, change)
     }
 
     /// ディレクトリ `parent` の中の名前 `name` (指すのは `of_directory`) に `entry` が起きた。
