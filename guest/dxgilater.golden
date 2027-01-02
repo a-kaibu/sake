@@ -107,3 +107,21 @@ old.luid.null=0x887a0001
 old.preference.null=0x887a0001
 old.warp.iid=0x80004002
    null=0x00000001
+node1.memory=0x80070057
+again kind=0x00000000 hr=0x00000000 cookie=0x00000001 signaled=0x00000000
+again kind=0x00000000 hr=0x887a0001 cookie=0x00000077 signaled=0x00000000
+again kind=0x00000000 hr=0x8007000e cookie=0x00000077 signaled=0x00000000
+again kind=0x00000001 hr=0x00000000 cookie=0x00000001 signaled=0x00000001
+again kind=0x00000001 hr=0x887a0001 cookie=0x00000077 signaled=0x00000000
+again kind=0x00000001 hr=0x887a0001 cookie=0x00000077 signaled=0x00000000
+no.cookie=0x887a0001
+no.cookie=0x887a0001
+node1.memory=0x80070057
+again kind=0x00000000 hr=0x00000000 cookie=0x00000001 signaled=0x00000000
+again kind=0x00000000 hr=0x887a0001 cookie=0x00000077 signaled=0x00000000
+again kind=0x00000000 hr=0x8007000e cookie=0x00000077 signaled=0x00000000
+again kind=0x00000001 hr=0x00000000 cookie=0x00000001 signaled=0x00000001
+again kind=0x00000001 hr=0x887a0001 cookie=0x00000077 signaled=0x00000000
+again kind=0x00000001 hr=0x887a0001 cookie=0x00000077 signaled=0x00000000
+no.cookie=0x887a0001
+no.cookie=0x887a0001

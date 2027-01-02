@@ -15,6 +15,8 @@ typedef DWORD(WINAPI *VIDEO_MEMORY)(void *adapter, DWORD node, DWORD segment, vo
 typedef DWORD(WINAPI *RESERVE)(void *adapter, DWORD node, DWORD segment, unsigned __int64 reservation);
 
 enum { FACTORY3_CREATION_FLAGS = 25, FACTORY4_BY_LUID, FACTORY4_WARP, FACTORY5_FEATURE, FACTORY6_BY_PREFERENCE };
+IMPORT void WINAPI SetLastError(DWORD code);
+IMPORT DWORD WINAPI GetLastError(void);
 IMPORT BOOL WINAPI ResetEvent(HANDLE event);
 IMPORT DWORD WINAPI CreateDXGIFactory(const IID *iid, void **out);
 
@@ -318,6 +320,15 @@ void entry(void) {
         for (kind = 0; kind < 2; kind++) {
             static const DWORD slots[2] = {ADAPTER3_PROTECT_EVENT, ADAPTER3_BUDGET_EVENT};
             line("no.cookie", SLOT(REGISTER, adapter, slots[kind])(adapter, event, NULL));
+        }
+        for (kind = 0; kind < 2; kind++) {
+            static const DWORD slots[2] = {ADAPTER3_PROTECT_EVENT, ADAPTER3_BUDGET_EVENT};
+            SetLastError(0x55);
+            value = SLOT(REGISTER, adapter, slots[kind])(adapter, (HANDLE)0x1234, &cookie);
+            put("closed");
+            put_value("hr", value);
+            put_value("error", GetLastError());
+            done();
         }
         CloseHandle(event);
         release(adapter);
