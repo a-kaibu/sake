@@ -54,6 +54,16 @@ static LRESULT CALLBACK push_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpa
     if (msg == 0x0135u) {
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
+    if (msg == 0x0210u && logging) {
+        /* マウスの WM_PARENTNOTIFY の lParam は点 (知らせを受ける窓のクライアントの座標) なので値を書く。 */
+        indent();
+        put_window("proc", hwnd);
+        put_value(" msg", msg);
+        put_value(" wparam", wparam);
+        put_value(" lparam", (DWORD)lparam);
+        put("\r\n");
+        return DefWindowProcA(hwnd, msg, wparam, lparam);
+    }
     if (msg != 0x0021u || !logging) {
         return log_proc(hwnd, msg, wparam, lparam);
     }
@@ -126,6 +136,24 @@ void entry(void) {
     put("up\r\n");
     button(4);
     state("released", push);
+    logging = 0;
+    /* 間の窓が WS_EX_NOPARENTNOTIFY のとき。 */
+    name_next(3, "quiet");
+    panel = CreateWindowExA(4, "SakeNestPush", "quiet", 0x46000000u, 10, 120, 250, 80, top, (HMENU)5, module, NULL);
+    push = CreateWindowExA(0, "BUTTON", "Rest", 0x50000000u, 20, 20, 80, 30, panel, (HMENU)6, module, NULL);
+    watch(4, push, "rest");
+    ShowWindow(panel, 5);
+    drain();
+    GetWindowRect(push, &rect);
+    SetCursorPos(rect.left + 20, rect.top + 10);
+    Sleep(200);
+    drain();
+    logging = 1;
+    put("quiet.down\r\n");
+    button(2);
+    put("quiet.up\r\n");
+    button(4);
+    state("quiet", push);
     logging = 0;
     put("nestpush: end\r\n");
     ExitProcess(42);
