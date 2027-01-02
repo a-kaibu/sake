@@ -114,6 +114,7 @@ mod tests {
     use proptest::prelude::*;
 
     use super::*;
+    use crate::pidns::Shown;
     use crate::userns::Global;
 
     proptest! {
@@ -136,11 +137,11 @@ mod tests {
 
         #[test]
         fn the_record_keeps_the_fields_of_the_cause(process: u32, user: u32, status: u32, ticks: u32, address: u64) {
-            let sent = record(10, Cause::Sent { process, user: Global::new(user) }, Ids::Initial);
+            let sent = record(10, Cause::Sent { process: Shown::initial(process), user: Global::new(user) }, Ids::Initial);
             prop_assert_eq!(&sent[0..4], &10_u32.to_le_bytes());
             prop_assert_eq!(&sent[12..16], &process.to_le_bytes());
             prop_assert_eq!(&sent[16..20], &user.to_le_bytes());
-            let child = record(17, Cause::Child { code: 1, process, user: Global::new(user), status, ticks }, Ids::Initial);
+            let child = record(17, Cause::Child { code: 1, process: Shown::initial(process), user: Global::new(user), status, ticks }, Ids::Initial);
             prop_assert_eq!(&child[40..44], &status.to_le_bytes());
             prop_assert_eq!(&child[56..60], &ticks.to_le_bytes());
             let fault = record(11, Cause::Fault { code: 1, address }, Ids::Initial);
