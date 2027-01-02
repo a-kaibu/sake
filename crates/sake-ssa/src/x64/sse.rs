@@ -188,7 +188,7 @@ impl Exec<'_> {
             Sse::Fence => {}
             Sse::Extended { op: Extended::ShuffleBytes, dst, src } => self.shuffle_bytes(dst, src),
             Sse::Extended { op: Extended::AlignRight(count), dst, src } => self.align_right(count, dst, src),
-            Sse::Extended { op: Extended::AesRound { decrypting, last }, dst, src } => self.aes_round(decrypting, last, dst, src),
+            Sse::Extended { op: Extended::AesRound(kind), dst, src } => self.aes_round(kind, dst, src),
             Sse::Extended { op: Extended::AesInverseMix, dst, src } => self.aes_inverse_mix(dst, src),
             Sse::Extended { op: Extended::AesKeyAssist(constant), dst, src } => self.aes_key_assist(constant, dst, src),
             Sse::Extended { op: Extended::CarrylessMultiply(select), dst, src } => self.carryless_multiply(select, dst, src),

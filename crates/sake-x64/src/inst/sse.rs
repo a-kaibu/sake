@@ -7,7 +7,7 @@ pub use strings::{Lengths, StringCompare, StringOutput};
 
 use sake_cpu::ieee::Size;
 use sake_isa::{Alignment, Fraction, QuietNan};
-pub use sake_cpu::inst::sse::{Binary, Blend, Choice, Combine, Element, Extended, Half, Lane, Lanes, Pair, Shift, Way, Widening};
+pub use sake_cpu::inst::sse::{AesRound, Binary, Blend, Choice, Combine, Element, Extended, Half, Lane, Lanes, Pair, Shift, Way, Widening};
 
 use crate::inst::{MemRef, Place};
 use crate::state::{Reg, Width, XmmReg};
