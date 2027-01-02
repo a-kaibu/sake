@@ -211,6 +211,28 @@ static void effect_rows(void *ds) {
     }
 }
 
+/* CTRLFX の最小の大きさを、形式を替えて端の前後で見る。 */
+static void fx_sizes(void *ds) {
+    static const DWORD FORMATS[][3] = {{22050, 1, 16}, {44100, 2, 16}, {8000, 1, 8}, {11025, 1, 8}, {96000, 2, 16}};
+    static const DWORD CENTRE[] = {6614, 26460, 1200, 1654, 57600};
+    BYTE wfx[18];
+    DWORD i, k;
+    for (i = 0; i < 5; i++) {
+        DWORD align = FORMATS[i][1] * FORMATS[i][2] / 8;
+        waveformat(wfx, FORMATS[i][0], FORMATS[i][1], FORMATS[i][2]);
+        for (k = 0; k < 5; k++) {
+            void *buffer;
+            DWORD bytes = CENTRE[i] - 2 * align + k * align;
+            line("fx-format", i);
+            line("  bytes", bytes);
+            buffer = make(ds, "  create", 0x24, 0x200, bytes, wfx, NULL);
+            if (buffer != NULL) {
+                release(buffer);
+            }
+        }
+    }
+}
+
 static void size_rows(void *ds) {
     static const DWORD SIZES[] = {0, 4, 0x10, 0x13, 0x15, 0x18, 0x1c, 0x20, 0x23, 0x25, 0x28, 0x100};
     BYTE wfx[18];
@@ -323,6 +345,7 @@ void entry(void) {
         bit_rows(ds);
         size_rows(ds);
         effect_rows(ds);
+        fx_sizes(ds);
         waveformat(wfx, 22050, 1, 16);
         primary = make(ds, "primary", 0x24, 1, 0, NULL, NULL);
         second = make(ds, "second", 0x24, 0, 8192, wfx, NULL);
