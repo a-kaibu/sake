@@ -64,7 +64,7 @@ struct Entry {
 }
 
 /// 最初のスレッドの後に作ったスレッド。
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Threads {
     entries: Vec<Entry>,
     /// 最初のスレッドを切り離した。

@@ -59,6 +59,9 @@ fn held_bitmap(dll: &D2d1, this: u32) -> Result<&Bitmap, D2d1Case> {
 /// - 拒む: [`held_bitmap`] の断る物と、CANNOT_DRAW のビットマップ (`UnmeasuredOptions`)
 /// - 後: その番地の物 @test(sake::guests d2dbitmap::the_default_host_matches_windows)
 pub(super) fn drawn_from(dll: &D2d1, this: u32) -> Result<&Bitmap, D2d1Case> {
+    if let Some((_, held)) = dll.snapshot.iter().find(|(at, _)| *at == this) {
+        return Ok(held);
+    }
     let held = held_bitmap(dll, this)?;
     if held.options.is_some_and(|options| options & CANNOT_DRAW != 0) {
         return Err(D2d1Case::UnmeasuredOptions);

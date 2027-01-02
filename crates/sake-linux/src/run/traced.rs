@@ -98,9 +98,10 @@ impl<M: Machine> Processes<M> {
         };
         let mode = tracee.mode();
         match tracee.phase() {
-            Phase::Entered => {
+            held @ (Phase::Entered | Phase::Filtered) => {
                 tracee.advance(if mode == Mode::Calls { Phase::Running } else { Phase::Outside });
                 task.own.stepped = mode == Mode::Step;
+                task.own.rechecking = held == Phase::Filtered;
                 return self.entered(memories, task, host, input, disk, options).map(Some);
             }
             Phase::Running => {
@@ -121,11 +122,12 @@ impl<M: Machine> Processes<M> {
 
     /// 入りで止まっていた呼び出しを行う。
     fn entered<H: Clock + Console + Control, I: Input, S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options) -> Result<Step, End> {
-        match Self::debuggee(&mut task.placed.cpu)?.call() {
-            Some(request) => self.call(memories, task, host, input, disk, (options, request, None)),
-            // (追う側が呼び出しを飛ばした。答えは追う側の置いたまま)
-            None => Self::resume(memories, task),
+        if let Some(request) = Self::debuggee(&mut task.placed.cpu)?.call() {
+            return self.call(memories, task, host, input, disk, (options, request, None));
         }
+        // (追う側が呼び出しを飛ばした。答えは追う側の置いたまま)
+        task.own.rechecking = false;
+        Self::resume(memories, task)
     }
 
     /// 追う側の再開が注ぎ込んだシグナルを扱う。
@@ -233,7 +235,8 @@ pub(super) fn release(own: &mut Thread, signals: &mut Signals, stop: Option<Stop
         own.onward = Some(Onward::Deliver(signal, Origin::Queued(Cause::Kernel)));
     }
     if let Some(tracee) = own.trace.take() {
-        own.entered = tracee.phase() == Phase::Entered;
+        own.entered = matches!(tracee.phase(), Phase::Entered | Phase::Filtered);
+        own.rechecking = tracee.phase() == Phase::Filtered;
     }
     signals.trace(false);
 }

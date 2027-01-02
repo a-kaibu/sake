@@ -182,6 +182,8 @@ pub(crate) struct Table {
     /// 問い合わせのソケット。
     routes: BTreeMap<u64, Route>,
     pub(crate) counters: BTreeMap<u64, Counter>,
+    /// 呼んでいるスレッドに残っているシグナル。シグナルを読む口が読めるかを決める。
+    pub(crate) pending_signals: u64,
     /// ファイルの見張りと、読める知らせがあるか。
     notifiers: BTreeMap<u64, bool>,
     /// 輪の番号と、作った利用者。
@@ -229,4 +231,27 @@ pub(crate) const WRITTEN_OUT: u32 = 0x104;
 const BAD: Failure = Failure::Refused(Refusal::BadDescriptor);
 
 impl Table {
+}
+
+impl Table {
+    /// 開いている記述子の番号。
+    pub(crate) fn numbers(&self) -> Vec<i32> {
+        self.matching(false)
+    }
+
+    /// 実行するファイルを替えるときに閉じる記述子。
+    pub(crate) fn closing(&self) -> Vec<i32> {
+        self.matching(true)
+    }
+
+    /// 開いている記述子の番号。`closing` なら、閉じる印のあるものだけ。
+    fn matching(&self, closing: bool) -> Vec<i32> {
+        let mut found = Vec::new();
+        for (fd, descriptor) in &self.descriptors.0 {
+            if descriptor.close_on_exec || !closing {
+                found.push(*fd);
+            }
+        }
+        found
+    }
 }

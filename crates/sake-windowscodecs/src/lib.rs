@@ -12,6 +12,7 @@ pub mod cases;
 pub mod color;
 pub mod converter;
 pub mod decoder;
+pub mod encoder;
 pub mod factory;
 mod file;
 pub mod flat;
@@ -85,6 +86,8 @@ pub struct Windowscodecs {
     greeted: bool,
     /// ゲームの流れの名乗りを読む大きさを決める、これまで。
     sniffing: Sniffing,
+    /// エンコーダーで初めて使うときに最後のエラーを変えるものを、もう使ったか。
+    noticed: sake_windowscodecs_core::encoder::calls::Noticed,
 }
 
 sake::win::leaf::leaf!(Windowscodecs, Windowscodecs, continues Next, reads READS, interfaces &objects::INTERFACES, classes &CLASSES, hooks Hooks { apartments_ended: Some(loads::apartments_ended), ..Hooks::NONE });

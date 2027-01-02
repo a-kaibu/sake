@@ -1,0 +1,185 @@
+//! IWICBitmapFrameEncode の方法。画素はゲストのメモリから読み、流れへ書くのは殻に頼む。
+//!
+//! 全て Windows 実機 (guest/wicencbmp.golden) で測った。
+//! - 行は一度に何行でも、何度に分けても書ける。見出しは最初に書ける呼び出しが流れの今の位置へ書き、行は流れの先頭から数えた
+//!   下の行の位置へ書く。
+//! - 書くのに失敗した呼び出しは、何も書かなかったことになる。
+
+use sake_image::Size;
+use sake_winapi::args::{ComObject, DataLength};
+use sake_winapi::guest::Va;
+use sake_winapi::portable::DoubleBits;
+use sake_winapi::step::{Answer, Halt, Operation, Step};
+
+use crate::answering::{Stop, foreign, given, settled, stepped};
+use crate::object::Object;
+use crate::refusal::Refusal;
+
+use super::bmp::per_metre;
+use super::asking::{Next, Notice, State, Stepped, Supplied, Wanted, finished, mismatched, only_null, unmeasured};
+use super::pixel::negotiated;
+use super::{Draft, Encoding, Stage};
+
+#[cfg(test)]
+mod tests;
+
+impl State<'_> {
+    /// `this` の絵のエンコーダーの番地と状態。
+    pub(super) fn owner(&mut self, this: u32) -> Result<(u32, &mut Encoding), Halt> {
+        let Some(&Object::EncodeFrame(encoder)) = self.objects.kind_ref(this) else { return Err(foreign()) };
+        Ok((encoder, self.encoding(encoder)?))
+    }
+
+    /// 作りかけの絵 `this` に、NULL しか測っていない引数 `given` を渡した答え。
+    fn absent_source(&mut self, this: ComObject, given: u32) -> Result<Answer, Halt> {
+        let (_, encoding) = self.owner(this.0)?;
+        if let Err(refusal) = encoding.stage().and_then(|stage| stage.draft().map(|_| ())) {
+            return settled(Err(Stop::Refused(refusal)));
+        }
+        only_null(given)
+    }
+
+    /// `this` の絵の段階に `change` をする。
+    fn staged(&mut self, this: u32, change: impl FnOnce(&mut Stage) -> Result<(), Stop>) -> Result<Answer, Halt> {
+        let (_, encoding) = self.owner(this)?;
+        settled(encoding.stage().map_err(Stop::Refused).and_then(change))
+    }
+}
+
+/// IWICBitmapFrameEncode::Initialize。設定の入れ物は、受け取るだけで読まない。
+///
+/// # 契約
+/// - 拒む: 絵でない物は `NotWicObject` で止まる
+/// - 後: [`Stage::open`] の答え @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::a_frame_takes_its_size_and_palette)
+pub fn initialize(mut state: State<'_>, (this, _options): (ComObject, ComObject)) -> Result<Answer, Halt> {
+    state.staged(this.0, |stage| Ok(stage.open()?))
+}
+
+/// IWICBitmapFrameEncode::SetSize。
+///
+/// # 契約
+/// - 拒む: 絵でない物は `NotWicObject` で止まる
+/// - 後: 書いた後は WRONGSTATE、0 の辺は E_INVALIDARG。ほかは大きさを覚える @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::a_frame_takes_its_size_and_palette)
+pub fn set_size(mut state: State<'_>, (this, width, height): (ComObject, DataLength, DataLength)) -> Result<Answer, Halt> {
+    state.staged(this.0, |stage| {
+        let draft = stage.draft()?.unwritten()?;
+        given(width.0.min(height.0))?;
+        draft.size = Some(Size { width: width.0, height: height.0 });
+        Ok(())
+    })
+}
+
+/// IWICBitmapFrameEncode::SetResolution。
+///
+/// # 契約
+/// - 拒む: 絵でない物は `NotWicObject` で止まる
+/// - 後: 書いた後は WRONGSTATE、[`per_metre`] にできない値があれば E_INVALIDARG。ほかは 1 メートルの画素数を覚える @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::a_frame_takes_its_size_and_palette)
+pub fn set_resolution(mut state: State<'_>, (this, x, y): (ComObject, DoubleBits, DoubleBits)) -> Result<Answer, Halt> {
+    let [x, y] = [x, y].map(|bits| per_metre(f64::from_bits(bits.0)));
+    state.staged(this.0, |stage| {
+        let draft = stage.draft()?.unwritten()?;
+        let (Some(x), Some(y)) = (x, y) else { return Err(Refusal::InvalidArgument.into()) };
+        draft.density = [x, y];
+        Ok(())
+    })
+}
+
+/// IWICBitmapFrameEncode::SetPalette。色は呼んだときに写す。
+///
+/// # 契約
+/// - 拒む: 絵でない物とパレットでないポインタは `NotWicObject` で止まる
+/// - 後: 書いた後は WRONGSTATE、NULL は E_INVALIDARG、色の無いパレットは NOTINITIALIZED @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::a_frame_takes_its_size_and_palette)
+pub fn set_palette(mut state: State<'_>, (this, palette): (ComObject, ComObject)) -> Result<Answer, Halt> {
+    let colors = if palette.0 == 0 {
+        None
+    } else {
+        let Some(Object::Palette(held)) = state.objects.kind_ref(palette.0) else { return Err(foreign()) };
+        Some(held.colors().to_vec())
+    };
+    state.staged(this.0, |stage| {
+        let draft = stage.draft()?.unwritten()?;
+        let colors = colors.ok_or(Refusal::InvalidArgument)?;
+        if colors.is_empty() {
+            return Err(Refusal::NotInitialized.into());
+        }
+        draft.colors = colors;
+        Ok(())
+    })
+}
+
+/// IWICBitmapFrameEncode::SetColorContexts。
+///
+/// # 契約
+/// - 拒む: 絵でない物は `NotWicObject`、0 個と NULL のほかは `EncoderArgument` で止まる
+/// - 後: Initialize の前は NOTINITIALIZED、後は E_INVALIDARG @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::a_frame_takes_its_size_and_palette)
+pub fn set_color_contexts(mut state: State<'_>, (this, count, contexts): (ComObject, DataLength, Va)) -> Result<Answer, Halt> {
+    if count.0 != 0 {
+        return Err(unmeasured());
+    }
+    state.absent_source(this, contexts.get())
+}
+
+/// IWICBitmapFrameEncode::SetThumbnail。
+///
+/// # 契約
+/// - 拒む: 絵でない物は `NotWicObject`、NULL でない源は `EncoderArgument` で止まる
+/// - 後: Initialize の前は NOTINITIALIZED、後は E_INVALIDARG @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::a_frame_takes_its_size_and_palette)
+pub fn set_thumbnail(mut state: State<'_>, (this, source): (ComObject, ComObject)) -> Result<Answer, Halt> {
+    state.absent_source(this, source.0)
+}
+
+/// IWICBitmapFrameEncode::GetMetadataQueryWriter。
+///
+/// # 契約
+/// - 拒む: 絵でない物は `NotWicObject` で止まる
+/// - 後: Initialize の前は NOTINITIALIZED、後は UNSUPPORTEDOPERATION。出力先は変えない @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::a_frame_takes_its_size_and_palette)
+pub fn get_metadata_query_writer(mut state: State<'_>, (this, _out): (ComObject, Va)) -> Result<Answer, Halt> {
+    state.staged(this.0, |stage| {
+        stage.draft()?;
+        Err(Refusal::UnsupportedOperation.into())
+    })
+}
+
+/// IWICBitmapFrameEncode::Commit。
+///
+/// # 契約
+/// - 拒む: 絵でない物は `NotWicObject` で止まる
+/// - 後: エンコーダーを Commit した後は WRONGSTATE、ほかは [`Stage::commit`] の答え。何も書かない @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::a_frame_takes_its_size_and_palette)
+pub fn commit(mut state: State<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> {
+    state.staged(this.0, |stage| Ok(stage.commit()?))
+}
+
+/// IWICBitmapFrameEncode::SetPixelFormat。
+pub struct SetPixelFormat;
+
+impl Operation for SetPixelFormat {
+    type Args = (ComObject, Va);
+    type State<'a> = State<'a>;
+    type Ask = Wanted;
+    type Next = Next;
+
+    /// # 契約
+    /// - 拒む: 絵でない物は `NotWicObject` で止まる。読み書きできなければ access violation
+    /// - 後: 書いた後は WRONGSTATE、NULL は E_INVALIDARG。ほかは [`negotiated`] の形式を覚えて、その GUID を書き戻す @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::the_chosen_format_is_written_back)
+    fn start(mut state: State<'_>, (this, format): Self::Args) -> Stepped {
+        let (_, encoding) = state.owner(this.0)?;
+        let open = encoding.stage().and_then(|stage| stage.draft().and_then(Draft::unwritten).map(|_| ()));
+        if let Err(refusal) = open.and_then(|()| given(format.get())) {
+            return settled(Err(Stop::Refused(refusal))).map(Step::Done);
+        }
+        let pixel = negotiated(state.guest.read::<16>(format)?);
+        state.guest.write(format, &pixel.guid())?;
+        let (_, encoding) = state.owner(this.0)?;
+        stepped((|| {
+            encoding.stage()?.draft()?.pixel = Some(pixel);
+            Ok(Step::Ask(Wanted::Notice(Notice::Format), Next::Noticed))
+        })())
+    }
+
+    /// # 契約
+    /// - 後: S_OK @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::the_chosen_format_is_written_back)
+    fn resume(_: State<'_>, next: Next, supplied: Supplied) -> Stepped {
+        let (Next::Noticed, Supplied::Done) = (next, supplied) else { return Err(mismatched()) };
+        Ok(finished())
+    }
+}

@@ -51,14 +51,14 @@ pub struct Packing {
 ///
 /// # 契約
 /// - 拒む: Lock できる並びの無い形式 (深度) と無い形式なら `None`
-/// - 後: 実機の行の幅から決まる塊の大きさ @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_packings)
+/// - 後: 実機の行の幅から決まる塊の大きさ @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake::guests d3d8formless::the_default_host_matches_windows) @kani(d3d8_packings)
 #[must_use]
 pub const fn packing(format: u32) -> Option<Packing> {
     let (side, bytes) = match format {
-        27 | 28 | 41 | 50 | 52 => (1, 1),
-        23..=26 | 29 | 30 | 40 | 51 | 60 | 61 | 70 | 81 | 111 | 0x3259_5559 | 0x5956_5955 => (1, 2),
+        27 | 28 | 41 | 50 | 52 | 92 => (1, 1),
+        23..=26 | 29 | 30 | 40 | 51 | 60 | 61 | 70 | 81 | 91 | 111 | 0x3259_5559 | 0x5956_5955 => (1, 2),
         20 => (1, 3),
-        21 | 22 | 31..=35 | 62..=65 | 67 | 112 | 114 => (1, 4),
+        21 | 22 | 31..=35 | 62..=65 | 67 | 112 | 114 | 0x5655_5941 => (1, 4),
         36 | 110 | 113 | 115 => (1, 8),
         116 => (1, 16),
         0x3154_5844 => (4, 8),

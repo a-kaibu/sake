@@ -124,7 +124,12 @@ impl Debuggee for State {
             number: self.original,
             arguments: self.arguments(),
             pointer: self.cpu.reg(Reg::Esp).into(),
+            counter: self.cpu.eip.into(),
         })
+    }
+
+    fn rollback(&mut self) {
+        self.cpu.set_reg(Reg::Eax, self.original);
     }
 
     fn enter_call(&mut self) {

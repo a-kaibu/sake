@@ -4,6 +4,7 @@
 use sake_save::Save;
 use sake_winapi::args::Hwnd;
 use sake_winapi::step::Step;
+use sake_winapi::word::Word;
 
 use super::super::metrics::Client;
 use super::super::paint::{Draw, Look};
@@ -37,6 +38,8 @@ pub struct Painting {
     began: Option<Vec<u8>>,
     /// 子の番号。
     id: u32,
+    /// プログラムの番地の幅。
+    word: Word,
     /// クライアントの幅と高さ。
     width: i32,
     height: i32,
@@ -92,6 +95,7 @@ pub(super) fn start(state: View<'_>, message: Message, facts: Facts) -> Stepped 
         dc: message.wparam,
         began: None,
         id: facts.id,
+        word: facts.word,
         width: facts.client.0,
         height: facts.client.1,
         style: facts.style,
@@ -145,7 +149,7 @@ pub(super) fn coloured(state: View<'_>, painting: Painting, brush: u32) -> Stepp
         let canvas = Canvas { client: Client { width: WHOLE, height: WHOLE }, ..canvas(control, &painting, brush, Vec::new())? };
         return Ok(Step::Ask(Call::Draw(Box::new(canvas)), Next::Answer(painting.hwnd, 1)));
     }
-    let header = Header { from: painting.hwnd.0, id: painting.id, code: CUSTOM_DRAW };
+    let header = Header { from: painting.hwnd.0, id: painting.id, code: CUSTOM_DRAW, word: painting.word };
     let block = wire::custom_draw(header, Prepaint { dc: painting.dc, width: painting.width, height: painting.height });
     Ok(Step::Ask(Call::Tell { parent: control.parent, id: painting.id, block }, Next::Customised(Box::new(painting), brush)))
 }

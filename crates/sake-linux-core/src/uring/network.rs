@@ -123,8 +123,10 @@ pub(super) const fn accept(entry: &Entry) -> Result<Operation, Unprepared> {
         return Err(Unprepared::Invalid);
     }
     let flags = entry.operation_flags;
-    if entry.priority != 0 {
-        return Err(Unprepared::Unheld);
+    let repeating = entry.priority & ACCEPT_MULTISHOT != 0;
+    // (繰り返し受け付けて登録した枠に開くのは、空きを選ぶ指定だけ)
+    if repeating && entry.file_index != 0 && entry.file_index != u32::MAX {
+        return Err(Unprepared::Invalid);
     }
     // (登録した枠に開く指定は、CLOEXEC と一緒には使えない)
     if entry.file_index != 0 {
@@ -133,7 +135,7 @@ pub(super) const fn accept(entry: &Entry) -> Result<Operation, Unprepared> {
     if flags & !(CLOSE_ON_EXEC | NONBLOCK) != 0 {
         return Err(Unprepared::Invalid);
     }
-    Ok(Operation::Accept { descriptor: entry.descriptor, at: entry.address, size: entry.offset, flags })
+    Ok(Operation::Accept { descriptor: entry.descriptor, at: entry.address, size: entry.offset, flags, repeating })
 }
 
 /// connect の欄を確かめる。番地の長さは `addr2` の下の 32 ビット。

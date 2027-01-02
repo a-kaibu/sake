@@ -1,6 +1,5 @@
 //! sfc (システムのファイルの保護) の関数の表。処理は [`sake_winfiles::protection`]。
 
-use sake::win::Windows;
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake_save::Save;
@@ -25,7 +24,7 @@ struct Listed;
 
 impl SystemFiles for Listed {
     fn absent(&self, name: &str) -> bool {
-        Windows::absent_dll(name).is_some()
+        sake::win::modules::absent(name).is_some()
     }
 }
 

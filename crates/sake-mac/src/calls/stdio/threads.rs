@@ -22,7 +22,7 @@ const READ_WRITE: u32 = 3;
 const PRIVATE_ANONYMOUS: u32 = 0x1002;
 
 /// 一つのスレッドだけの libSystem の状態。
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Local {
     /// そのスレッドの `pthread_t`。
     pub(super) id: Id,

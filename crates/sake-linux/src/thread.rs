@@ -5,6 +5,7 @@ use sake_num::{Absent, OrAbsent as _};
 use std::ffi::CStr;
 
 use sake_linux_core::persona::Persona;
+use sake_linux_core::seccomp::Confinement;
 use sake_linux_core::priority::Niceness;
 use sake_linux_core::ioprio::IoPriority;
 use sake_linux_core::ptrace::{Credentials, Onward, Tracee};
@@ -40,7 +41,7 @@ struct Restartable {
 }
 
 /// スレッドが自分について持つもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Thread {
     /// ユーザー (実と実効は同じ)。始めの名前空間の番号。
     user: Global,
@@ -74,12 +75,18 @@ pub(crate) struct Thread {
     pub(crate) stepped: bool,
     /// 入りで止まっている間に追うのをやめられ、これから行うシステムコールがあるか。
     pub(crate) entered: bool,
+    /// seccomp の知らせの後の呼び出し。濾過がもう一度 TRACE を返しても知らせずに行う。
+    pub(crate) rechecking: bool,
     /// 中断した時間の待ちを `restart_syscall` で続けるときの、元の呼び出し。
     pub(crate) resumable: Option<(Request, Waits)>,
     /// 追う側への知らせで止まる呼び出しの、戻す前の答え。
     pub(crate) answering: Option<Answering>,
     /// 終わりを知らせている。
     pub(crate) parting: Option<Parting>,
+    /// set-user-ID などで権限を増やさない (PR_SET_NO_NEW_PRIVS)。一度立てたら下ろせず、子と execve に引き継ぐ。
+    pub(crate) no_new_privileges: bool,
+    /// seccomp の縛り。子と execve に引き継ぐ。
+    pub(crate) confinement: Confinement,
 }
 
 /// `text` を名前の欄に収める。
@@ -101,7 +108,7 @@ impl Thread {
     /// - 後: 名前は `path` の最後の `/` の後ろ @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
     pub(crate) fn new(path: &CStr, identity: Identity) -> Thread {
         let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, &[]);
-        Thread { user: Global::new(identity.user), group: Global::new(identity.group), dumpable: true, name: field(last), restartable: None, cleared_at: 0, robust: 0, crowding: Crowding::default(), niceness: Niceness::default(), io: IoPriority::default(), persona: Persona::default(), used: Usage::default(), trace: None, onward: None, interrupted: false, stepped: false, entered: false, resumable: None, answering: None, parting: None }
+        Thread { user: Global::new(identity.user), group: Global::new(identity.group), dumpable: true, name: field(last), restartable: None, cleared_at: 0, robust: 0, crowding: Crowding::default(), niceness: Niceness::default(), io: IoPriority::default(), persona: Persona::default(), used: Usage::default(), trace: None, onward: None, interrupted: false, stepped: false, entered: false, rechecking: false, resumable: None, answering: None, parting: None, no_new_privileges: false, confinement: Confinement::Open }
     }
 
     /// 実行ファイル `path` に入れ替わる。
@@ -135,12 +142,13 @@ impl Thread {
     /// # 契約
     /// - 後: 0 を書く番地が `cleared_at` で、指定なしの I/O の優先度は引き継がず、他は同じスレッド @test(processes_behave_like_linux)
     pub(crate) fn forked(&self, cleared_at: u64) -> Thread {
-        let mut thread = *self;
+        let mut thread = self.clone();
         thread.io = self.io.inherited();
         thread.cleared_at = cleared_at;
         thread.robust = 0;
         thread.used = Usage::default();
         // (子は追われない)
+        thread.rechecking = false;
         (thread.trace, thread.onward, thread.interrupted, thread.stepped, thread.entered, thread.resumable, thread.answering, thread.parting) = (None, None, false, false, false, None, None, None);
         thread
     }

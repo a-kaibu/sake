@@ -1,6 +1,6 @@
 //! `ptrace` の追い始め (PTRACE_ATTACH と PTRACE_SEIZE)。
 
-use sake_linux_core::ptrace::{Asked, Options, Tracee};
+use sake_linux_core::ptrace::{Options, Tracee};
 use sake_linux_core::userns::places::Asker;
 use sake_linux_core::userns::table::Users;
 
@@ -31,11 +31,11 @@ impl<M: Machine> Processes<M> {
                 if address != 0 {
                     return refused(Errno::Io);
                 }
-                match Options::parsed(data) {
-                    Ok(Asked::Options(options)) => Some(options),
-                    Ok(Asked::Unmeasured) => return Ok(Err(Case::Trace)),
-                    Err(_) => return refused(Errno::Io),
+                let Ok(options) = Options::parsed(data) else { return refused(Errno::Io) };
+                if options.suspends_seccomp && !Self::may_suspend(task, users) {
+                    return refused(Errno::NotPermitted);
                 }
+                Some(options)
             }
         };
         let mine = task.own.credentials();

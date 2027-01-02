@@ -45,6 +45,15 @@ proptest! {
     }
 
     #[test]
+    fn a_key_names_only_measured_pixels(low: u32, flags in prop::sample::select(vec![0x40u32, 0x41, 0x4, 0x20000]), bits in prop::sample::select(vec![8u32, 16, 32])) {
+        let masks = if bits == 16 { [0xf800, 0x7e0, 0x1f, 0] } else { [0x00ff_0000, 0xff00, 0xff, 0xff00_0000] };
+        let found = color_key(PixelMasks { flags, four_cc: 0, bits, masks }, low);
+        let colored = flags & !1 == 0x40 && bits != 8;
+        prop_assert_eq!(found.is_some(), colored && (flags != 0x41 || bits != 32 || low & 0xff00_0000 == 0) && (flags != 0x41 || bits != 16));
+        prop_assert!(found.is_none_or(|key| key.value & !key.mask == 0));
+    }
+
+    #[test]
     fn only_the_measured_vertex_formats(fvf: u32) {
         let measured = is_measured_format(fvf);
         prop_assert!(!measured || fvf & 0x0e == 4 || fvf & 0x0e == 2);

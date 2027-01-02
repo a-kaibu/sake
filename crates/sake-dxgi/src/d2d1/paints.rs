@@ -36,6 +36,14 @@ impl Painting for D2d1 {
         }
     }
 
+    fn surfaced(&mut self, this: u32, bitmap: u32) -> Result<bool, D2d1Case> {
+        super::surface::readable(self, this, bitmap)
+    }
+
+    fn forget(&mut self) {
+        self.snapshot.clear();
+    }
+
     fn brush_fault(&self, brush: u32) -> Result<Option<u32>, D2d1Case> {
         super::brush::bitmap::fault(self, brush)
     }

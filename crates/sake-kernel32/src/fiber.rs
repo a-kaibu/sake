@@ -30,10 +30,10 @@ pub static APIS: [Api; 8] = [
 /// - 拒む: 知らない番地と、他のスレッドの上で動いているファイバーは `End`
 /// - 後: 今のファイバーならスレッドを終了コード 1 で終える。他は FLS の後始末を呼んでから、スタックと記録を放す @test(sake::guests fiber::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, (Va,)) -> Result<Reply, End>)]
-fn delete_fiber(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, (record,): (Va,)) -> Result<Reply, End> {
+fn delete_fiber(ctx: &mut Ctx<'_, '_, Kernel32>, mut requests: Requests<'_, '_>, (record,): (Va,)) -> Result<Reply, End> {
     const API: &str = "DeleteFiber";
     let pending = match sake_kernel32_core::thread::fiber::calls::delete_fiber(fibered(ctx), record).map_err(|halt| ended(API, halt))? {
-        Deleting::EndsThread => return needs::end_thread(ctx, requests, 1),
+        Deleting::EndsThread => return needs::end_thread(ctx, &mut requests, 1),
         Deleting::Cleans(pending) => pending,
     };
     if let Some(reply) = fls::cleanups(fls::listed(pending), FlsDone::Fiber(record)) {

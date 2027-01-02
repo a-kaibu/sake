@@ -20,6 +20,7 @@ use super::{Outcome, Service, Stop, stamp};
 
 mod agent;
 mod app;
+mod collections;
 mod info;
 mod selectors;
 use selectors::Place;
@@ -32,6 +33,7 @@ use crate::end::{self, Case, End, Name, Signal, Unsupported};
 const LONGEST: usize = 1024;
 
 /// 一つのプロセスの Objective-C のランタイムの状態。
+#[derive(Clone)]
 pub struct Messaging {
     runtime: Runtime,
     objects: Objects,
@@ -113,6 +115,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Err(Stop::Errno(_)) => Err(End::Unsupported(Unsupported::Use(number, Case::Heap))),
             // (`run` が操作を待つ。何も変えていないので、操作の後に同じ呼び出しを行う)
             Err(Stop::Wait) => Ok(Outcome::Wait),
+            Err(Stop::Blocked) => Ok(Outcome::Blocked),
+            Err(Stop::Sleeping(until)) => Ok(Outcome::Sleeping(until)),
         }
     }
 
@@ -265,12 +269,13 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Call::Text(method) => self.text_call(messaging, cpu, method)?,
             Call::Info(method) => self.info_call(messaging, cpu, method)?,
             Call::Value(method) => self.value_call(messaging, cpu, method)?,
+            Call::Collection(method) => self.collection_call(messaging, cpu, method)?,
             Call::App(method) => self.app_call(messaging, cpu, method)?,
             Call::Free => {
                 messaging.strings.remove(&first);
                 messaging.values.forget(first, &mut messaging.objects);
                 if let Some(app) = &mut messaging.app {
-                    app.forget(first, &mut messaging.objects)?;
+                    app.forget(first)?;
                 }
                 if messaging.objects.free(first) && !self.libc.heap.release(first) {
                     return Err(Stop::End(crate::end::state("オブジェクトのメモリが確保の帳簿に無い")));

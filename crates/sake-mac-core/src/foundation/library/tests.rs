@@ -2,14 +2,16 @@
 
 use proptest::prelude::*;
 
-use super::{Pools, Root, framework};
+use super::{Functions, Pools, Root, framework};
 use crate::libsystem::PAGE;
 use crate::objc::Runtime;
+
+const FUNCTIONS: Functions = Functions { pools: Pools { push: 0x60, pop: 0x70 }, releasing: super::Releasing { release: 0x80, dealloc: 0x90 } };
 
 #[test]
 fn every_name_has_its_place() {
     let (base, object) = (0x10_0000, 0x50);
-    let framework = framework(base, Root(object), Pools { push: 0x60, pop: 0x70 });
+    let framework = framework(base, Root(object), FUNCTIONS);
     let page = u64::try_from(PAGE).unwrap();
     assert!(framework.code.len() <= PAGE && framework.data.len() <= PAGE);
     for (name, at) in &framework.symbols {
@@ -18,7 +20,7 @@ fn every_name_has_its_place() {
         let start = if *name == b"_NSLog" { base } else { base + page };
         assert!((start..start + page).contains(at));
     }
-    assert_eq!(framework.find(b"_NSArray"), None);
+    assert_eq!(framework.find(b"_NSArrayNone"), None);
     let [string, constant, ..] = &framework.classes;
     for (_, imp) in string.methods.iter().chain(&string.class_methods) {
         assert!((base..base + page).contains(imp) && imp % 16 == 0);
@@ -36,8 +38,8 @@ proptest! {
     /// どこに置いても、名前と機械語は同じ枚数の頁の同じ場所にあり、クラスの最初の語はメタクラスを指す。
     #[test]
     fn a_framework_moves_with_its_base(page in 0_u64..1 << 34, object: u64) {
-        let (home, base) = (framework(0, Root(object), Pools { push: 0x60, pop: 0x70 }), page << 12);
-        let moved = framework(base, Root(object), Pools { push: 0x60, pop: 0x70 });
+        let (home, base) = (framework(0, Root(object), FUNCTIONS), page << 12);
+        let moved = framework(base, Root(object), FUNCTIONS);
         let shifted = |at: u64| at.checked_add(base);
         prop_assert_eq!(moved.code.len(), home.code.len());
         for ((name, at), (same, from)) in moved.symbols.iter().zip(&home.symbols) {
@@ -51,6 +53,6 @@ proptest! {
                 prop_assert_eq!((name, Some(*imp)), (same, shifted(*from)));
             }
         }
-        prop_assert_eq!(moved.classes.each_ref().map(|class| class.superclass), [Some(object), Some(moved.classes[0].at), Some(object), Some(object), Some(object), Some(object), Some(object)]);
+        prop_assert_eq!(moved.classes.each_ref().map(|class| class.superclass), [Some(object), Some(moved.classes[0].at), Some(object), Some(object), Some(object), Some(object), Some(object), Some(object), Some(moved.classes[7].at), Some(moved.classes[5].at)]);
     }
 }

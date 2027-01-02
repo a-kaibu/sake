@@ -1,10 +1,10 @@
-//! GDI+ の線を引くペン (GpPen) の 22 個の関数の表。処理は [`sake_gdiplus_core::pen::calls`] にある。
+//! GDI+ の線を引くペン (GpPen) の 29 個の関数の表。処理は [`sake_gdiplus_core::pen::calls`] にある。
 
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
 use sake_gdiplus_core::pen::calls;
-use sake_gdiplus_core::pen::calls::ends;
+use sake_gdiplus_core::pen::calls::{dash, ends};
 
 use crate::Gdiplus;
 
@@ -20,7 +20,7 @@ fn pens<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
 }
 
 /// ペンの関数。
-pub static APIS: [Api; 22] = [
+pub static APIS: [Api; 29] = [
     api!(Gdiplus, "GdipCreatePen1", narrow pure(pens) calls::create_pen),
     api!(Gdiplus, "GdipCreatePen2", narrow pure(pens) calls::create_pen_from_brush),
     api!(Gdiplus, "GdipDeletePen", narrow pure(pens) calls::delete_pen),
@@ -43,4 +43,11 @@ pub static APIS: [Api; 22] = [
     api!(Gdiplus, "GdipGetPenDashCap197819", narrow pure(pens) ends::get_pen_dash_cap),
     api!(Gdiplus, "GdipGetPenLineJoin", narrow pure(pens) ends::get_pen_line_join),
     api!(Gdiplus, "GdipGetPenMiterLimit", narrow pure(pens) ends::get_pen_miter_limit),
+    api!(Gdiplus, "GdipSetPenDashStyle", narrow pure(pens) dash::set_dash_style),
+    api!(Gdiplus, "GdipGetPenDashStyle", narrow pure(pens) dash::get_dash_style),
+    api!(Gdiplus, "GdipSetPenDashArray", narrow pure(pens) dash::set_dash_array),
+    api!(Gdiplus, "GdipGetPenDashArray", narrow pure(pens) dash::get_dash_array),
+    api!(Gdiplus, "GdipGetPenDashCount", narrow pure(pens) dash::get_dash_count),
+    api!(Gdiplus, "GdipSetPenDashOffset", narrow pure(pens) dash::set_dash_offset),
+    api!(Gdiplus, "GdipGetPenDashOffset", narrow pure(pens) dash::get_dash_offset),
 ];

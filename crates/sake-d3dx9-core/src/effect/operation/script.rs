@@ -2,7 +2,7 @@
 
 use sake_save::Save;
 
-use super::saving::{Action, Slot};
+use super::saving::{Action, Role, Slot};
 use super::validate::{Check, Declared};
 use super::{Answered, Copied, EffectCase, Gone, Next, refused};
 use crate::effect::apply::calls::Call;
@@ -52,10 +52,18 @@ pub enum Item {
     Hold(u32),
     /// 番地のオブジェクトの Release。
     Unhold(u32),
-    /// 状態を装置に渡す。
+    /// 状態を装置に渡す (状態のブロックを作る時など)。
     Apply(Call),
+    /// パスの状態を、状態マネージャーがあればそれに、無ければ装置に渡す。
+    Pass(Call),
     /// BeginStateBlock。
     BeginRecord,
+    /// 残りの組を記録している中の BeginStateBlock。失敗する装置では [`Item::Nested`] までを捨てる。
+    Nest,
+    /// [`Item::Nest`] の始めた呼び出しの終わり。
+    Nested,
+    /// 場所の覚えているブロックを、作り直す前の古いブロックにする。
+    Retire(Slot),
     /// EndStateBlock。作ったブロックを場所に置く。
     EndRecord(Slot),
     /// 場所のブロックの方法。
@@ -82,6 +90,10 @@ pub enum Made {
     Declaration(Declared),
     /// 失敗を見る呼び出し。
     Checked,
+    /// 状態マネージャーの呼び出し。
+    Managed,
+    /// 記録の中の BeginStateBlock。
+    Nest,
 }
 
 /// 作るときに呼ぶもの (次に呼ぶ順の逆)。装置の AddRef、シェーダーを `creation` の順に作り、番号の順に読み戻して、そのたびに装置を一つ Release する。
@@ -98,16 +110,26 @@ pub fn created(creation: &[u32]) -> Option<Vec<Item>> {
     Some(items)
 }
 
+/// 忘れる時に、シェーダーとテクスチャの前と後に呼ぶもの。
+#[derive(Debug, Default)]
+pub struct Around {
+    /// 前に呼ぶもの。
+    pub before: Vec<Item>,
+    /// 後に呼ぶもの。
+    pub after: Vec<Item>,
+}
+
 /// 忘れるときに呼ぶもの (次に呼ぶ順の逆)。
 ///
 /// @test(effect::tests::the_script_makes_and_drops_each_shader_once)
-pub fn released(shaders: usize, textures: &[u32], mut items: Vec<Item>) -> Option<Vec<Item>> {
+pub fn released(shaders: usize, textures: &[u32], Around { mut before, after }: Around) -> Option<Vec<Item>> {
     let count = sake_num::len32(shaders)?;
-    items.extend((0..count).map(Item::Drop));
-    items.extend(textures.iter().copied().map(Item::Unhold));
-    items.push(Item::Release);
-    items.reverse();
-    Some(items)
+    before.extend((0..count).map(Item::Drop));
+    before.extend(textures.iter().copied().map(Item::Unhold));
+    before.extend(after);
+    before.push(Item::Release);
+    before.reverse();
+    Some(before)
 }
 
 /// 次の呼び出し。
@@ -143,8 +165,9 @@ fn method(effect: &Effect, item: &Item) -> Option<Method> {
         Item::Drop(index) => call(made(index)?, RELEASE, Vec::new()),
         Item::Hold(object) => call(object, ADD_REF, Vec::new()),
         Item::Unhold(object) => call(object, RELEASE, Vec::new()),
-        Item::Apply(ref apply) => apply.method(effect.device),
-        Item::BeginRecord => call(effect.device, BEGIN_STATE_BLOCK, Vec::new()),
+        Item::Pass(ref apply) if effect.manager != 0 => apply.managed(effect.manager),
+        Item::Apply(ref apply) | Item::Pass(ref apply) => apply.method(effect.device),
+        Item::BeginRecord | Item::Nest => call(effect.device, BEGIN_STATE_BLOCK, Vec::new()),
         Item::EndRecord(_) => call(effect.device, END_STATE_BLOCK, vec![Given::Block(vec![0; 4])]),
         Item::Block(slot, action) => {
             let slot_of = match action {
@@ -155,8 +178,8 @@ fn method(effect: &Effect, item: &Item) -> Option<Method> {
             call(effect.blocks.get(&slot).copied()?, slot_of, Vec::new())
         }
         Item::Check(ref check) => check.method(effect)?,
-        // 装置の呼び出しでないので [`copy`] が先に取り出す。
-        Item::Keep { .. } => return None,
+        // 装置の呼び出しでないので [`copy`] と [`pop`] が先に取り出す。
+        Item::Keep { .. } | Item::Nested | Item::Retire(_) => return None,
     })
 }
 
@@ -172,17 +195,37 @@ pub fn copy(effects: &mut Effects, address: u32) -> Option<Copied> {
     Some(Copied { effect: address, at, text })
 }
 
+/// 次が装置の呼び出しでない組の付け替えと区切りなら、済ませて取り除く。
+fn retire(effect: &mut Effect) {
+    loop {
+        let slot = match effect.script.last() {
+            Some(&Item::Retire(slot)) => Some(slot),
+            Some(Item::Nested) => None,
+            _ => return,
+        };
+        effect.script.truncate(effect.script.len().saturating_sub(1));
+        if let Some(slot) = slot
+            && let Some(old) = effect.blocks.remove(&slot)
+        {
+            effect.blocks.insert(Slot { role: Role::Old, ..slot }, old);
+        }
+    }
+}
+
 /// `address` の効果の次の呼び出し。最後の呼び出しの後の効果は忘れる。
 ///
 /// @test(sake::guests d3dxfx::the_default_host_matches_windows)
 pub fn pop(effects: &mut Effects, address: u32) -> Option<Popped> {
     let effect = effects.each.get_mut(&address)?;
+    retire(effect);
     let item = effect.script.pop()?;
     let mut method = method(effect, &item)?;
     let over = effect.references == 0 && effect.script.is_empty();
     method.frees = over.then_some(address);
     let made = match item {
+        Item::Pass(_) => (effect.manager != 0).then_some(Made::Managed),
         Item::Create(index) => Some(Made::Shader(index)),
+        Item::Nest => Some(Made::Nest),
         Item::EndRecord(slot) => Some(Made::Block(slot)),
         Item::Check(Check::Create(which, _)) => Some(Made::Declaration(which)),
         Item::Check(Check::Checked(_) | Check::ValidateDevice) => Some(Made::Checked),
@@ -200,6 +243,8 @@ pub fn pop(effects: &mut Effects, address: u32) -> Option<Popped> {
         | Item::Unhold(_)
         | Item::Apply(_)
         | Item::BeginRecord
+        | Item::Nested
+        | Item::Retire(_)
         | Item::Block(..)
         | Item::Check(_)
         | Item::Keep { .. } => None,
@@ -222,6 +267,21 @@ pub(crate) fn returned(effects: &mut Effects, next: &Next, reply: &Answered) -> 
         }
         return Ok(());
     }
+    if made == Made::Managed {
+        let effect = effects.each.get_mut(&next.effect).ok_or(refused(EffectCase::DeviceFailed))?;
+        effect.run.opening = effect.run.opening.answered(reply.result);
+        return Ok(());
+    }
+    if made == Made::Nest {
+        let effect = effects.each.get_mut(&next.effect).ok_or(refused(EffectCase::DeviceFailed))?;
+        match effect.run.growing.take() {
+            Some((technique, wider)) if reply.result.cast_signed() >= 0 => {
+                effect.coverage.insert(technique, wider);
+            }
+            _ => while effect.script.pop().is_some_and(|item| item != Item::Nested) {},
+        }
+        return Ok(());
+    }
     if reply.result.cast_signed() < 0 {
         return Err(refused(EffectCase::DeviceFailed));
     }
@@ -234,7 +294,7 @@ pub(crate) fn returned(effects: &mut Effects, next: &Next, reply: &Answered) -> 
         }
         Made::Declaration(Declared::Probe) => effect.probe = Some(object),
         Made::Declaration(Declared::Pass) => effect.declared = Some(object),
-        Made::Checked => {}
+        Made::Checked | Made::Managed | Made::Nest => {}
     }
     Ok(())
 }

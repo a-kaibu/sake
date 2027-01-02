@@ -7,7 +7,7 @@ use sake_cpu::decode::sse::Mandatory;
 
 use sake_cpu::segmented::SegReg;
 use crate::inst::Stack;
-use crate::inst::{BitIndex, BitOp, Branch, Count, Op, Place, Rep, SelectorMove, Trap, Value};
+use crate::inst::{BitIndex, BitOp, Bmi, Branch, Count, Op, Place, Rep, SelectorMove, Trap, Value};
 use crate::state::{Reg, Width};
 
 use super::mmx::{mmx, ssse3};
@@ -108,9 +108,13 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, rip: u64) -> R
         }
         0xB8 if prefixes.rep == Rep::Rep => {
             let modrm = modrm(cur, prefixes)?;
-            Op::Popcnt { width: wide, dst: modrm.full(), src: modrm.place(prefixes, wide) }
+            Op::Bits(Bmi::Popcnt, wide, modrm.full(), modrm.place(prefixes, wide))
         }
-        // F3 つきは、CPUID で BMI1・LZCNT を名乗る CPU では TZCNT・LZCNT になる。sake は名乗らないので、F3 は働かない。
+        0xBC | 0xBD if prefixes.rep == Rep::Rep => {
+            let modrm = modrm(cur, prefixes)?;
+            let op = if opcode == 0xBC { Bmi::Tzcnt } else { Bmi::Lzcnt };
+            Op::Bits(op, wide, modrm.full(), modrm.place(prefixes, wide))
+        }
         0xBC | 0xBD => {
             let modrm = modrm(cur, prefixes)?;
             Op::BitScan { reverse: opcode == 0xBD, width: wide, dst: modrm.full(), src: modrm.place(prefixes, wide) }

@@ -1,5 +1,6 @@
 //! 開始・停止と出力の面を模型の上で呼ぶ。
 
+use crate::wasapi::objects::Thing;
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::ComObject;

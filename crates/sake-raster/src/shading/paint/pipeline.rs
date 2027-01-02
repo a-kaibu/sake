@@ -1,6 +1,8 @@
 //! 一つの描画を、頂点から画素まで動かす。
 
 use crate::shading::bias::Bias;
+use crate::shading::mesh::{Facing, Shape};
+use crate::shading::wire;
 use super::*;
 
 /// 三角形を描く命令。
@@ -30,6 +32,8 @@ pub struct Draw {
     pub bounds: [Range<u16>; 2],
     /// 塗らない向き。
     pub cull: Cull,
+    /// 三角形の塗り方。
+    pub shape: Shape,
     /// 反時計回りが表か。
     pub counter: bool,
     /// 手前と奥でも切るか。
@@ -124,14 +128,34 @@ impl Draw {
     /// 塗る三角形を順に渡す。
     ///
     /// # 契約
-    /// - 後: 番号の三つずつを切り分けた三角形を、元の順に `act` へ渡す @test(a_drawn_square_samples_an_unpainted_target)
+    /// - 後: 番号の並びの図形を切り分けたものを、元の順に `act` へ渡す @test(a_drawn_square_samples_an_unpainted_target)
     pub(in crate::shading) fn each<F: FnMut(&Face, &[u32])>(&self, mut act: F) {
         let vertices = self.vertices();
-        for [a, b, c] in self.indices.as_chunks::<3>().0 {
-            // 補間しない語は、切る前の三角形の初めの頂点のもの。
-            let held = vertices.held(*a);
-            for face in faces(&[vertices.corner(*a), vertices.corner(*b), vertices.corner(*c)], &self.view, (self.cull, self.clips, &self.bias)) {
-                act(&face, held);
+        // 補間しない語は、切る前の図形の初めの頂点のもの。線と点はいつも表。
+        let clockwise = !self.counter;
+        let mut emit = |face: Option<Face>, first: u32| {
+            if let Some(face) = face {
+                act(&face, vertices.held(first));
+            }
+        };
+        match self.shape {
+            Shape::Triangles(fill) => {
+                for [a, b, c] in self.indices.as_chunks::<3>().0 {
+                    let facing = Facing { cull: self.cull, clips: self.clips, bias: &self.bias, fill };
+                    for face in faces(&[vertices.corner(*a), vertices.corner(*b), vertices.corner(*c)], &self.view, facing) {
+                        emit(Some(face), *a);
+                    }
+                }
+            }
+            Shape::Lines => {
+                for [a, b] in self.indices.as_chunks::<2>().0 {
+                    emit(wire::segment([&vertices.corner(*a), &vertices.corner(*b)], &self.view, self.clips, clockwise), *a);
+                }
+            }
+            Shape::Points => {
+                for a in &self.indices {
+                    emit(wire::dot(&vertices.corner(*a), &self.view, self.clips, clockwise), *a);
+                }
             }
         }
     }

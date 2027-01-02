@@ -98,7 +98,12 @@ impl Shader3 {
         }
         for (at, source) in found.iter().enumerate() {
             let sampled = opcode == TEXLDL && at == 1;
-            let places = if shape.reading == Reading::Same { target.mask } else { 15 };
+            let places = match (shape.reading, found.get(1)) {
+                (Reading::Same, _) => target.mask,
+                // texldl の座標は、標本の種類の成分と w を読む。
+                (_, Some(sampler)) if opcode == TEXLDL && at == 0 => self.samplers.coordinate(sampler.register.index, true).absent(Absent::Unset, 15),
+                _ => 15,
+            };
             rules.push(if sampled { self.sampled(source)? } else { self.reads(opcode, source, places)? });
         }
         rules.push(scalars(self.stage, opcode, shape.reading, &found)?);

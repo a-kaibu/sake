@@ -16,7 +16,7 @@ pub(crate) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Ca
     const API: &str = "IWICBitmapSource";
     match object(ctx, API, this)? {
         Object::GuestBitmap(_) => lazy::answered(ctx, this, call).map(Some),
-        Object::GuestDirect(_) | Object::GuestDirectScaler(_) | Object::GuestScaler(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::Converter(_) | Object::Bitmap(_) | Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) => Ok(None),
+        Object::GuestDirect(_) | Object::GuestDirectScaler(_) | Object::GuestScaler(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::Converter(_) | Object::Bitmap(_) | Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) | Object::Encoder(_) | Object::EncodeFrame(_) | Object::Options => Ok(None),
     }
 }
 
@@ -33,7 +33,7 @@ pub(crate) fn held(object: &Object) -> Vec<u32> {
         Object::Bitmap(bitmap) => bitmap.guest().map(|source| (source, 1)),
         Object::GuestBitmap(lazy) => Some((lazy.source, 1)),
         Object::Converter(converter) => converter.outside(),
-        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) => None,
+        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) | Object::Encoder(_) | Object::EncodeFrame(_) | Object::Options => None,
     };
     one.into_iter().flat_map(|(source, count)| vec![source; count]).collect()
 }

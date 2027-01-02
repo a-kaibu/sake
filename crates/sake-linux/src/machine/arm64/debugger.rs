@@ -101,7 +101,12 @@ impl Debuggee for State {
             number: self.trace.number,
             arguments: [0, 1, 2, 3, 4, 5].map(|number| self.read(number)),
             pointer: self.cpu.sp,
+            counter: self.cpu.pc,
         })
+    }
+
+    fn rollback(&mut self) {
+        self.write(0, self.trace.original);
     }
 
     fn enter_call(&mut self) {

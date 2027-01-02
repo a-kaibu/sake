@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use crate::uring::{Completion, Entry, Manner, Operation, Poll, Polls, Sending, Then, Verdict, judge};
+use crate::uring::{Completion, Entry, Manner, Operation, Poll, Polls, Sending, Then, Verdict, Woke, judge};
 
 fn entry(opcode: u8, priority: u16, [offset, file_index]: [u32; 2], operation_flags: u32) -> Entry {
     Entry { opcode, flags: 0, priority, descriptor: 5, offset: offset.into(), address: 0x1000, length: 0, operation_flags, user_data: 9, buffer_index: 0, personality: 0, file_index }
@@ -35,14 +35,10 @@ proptest! {
 
     #[test]
     fn accepts_connects_and_shutdowns_read_their_fields(priority in 0_u16..3, offset in 0_u32..40, flags in prop_oneof![Just(0_u32), Just(1), Just(0o4000), Just(0o2_000_000)]) {
-        let accepted = if priority > 1 {
-            refused()
-        } else if priority == 1 {
-            Verdict::Unheld(13)
-        } else if flags == 1 {
+        let accepted = if priority > 1 || flags == 1 {
             refused()
         } else {
-            perform(Operation::Accept { descriptor: 5, at: 0x1000, size: offset.into(), flags })
+            perform(Operation::Accept { descriptor: 5, at: 0x1000, size: offset.into(), flags, repeating: priority == 1 })
         };
         prop_assert_eq!(judge(&entry(13, priority, [offset, 0], flags)), accepted);
         let connected = if priority != 0 || flags != 0 { refused() } else { perform(Operation::Connect { descriptor: 5, at: 0x1000, length: offset }) };
@@ -58,7 +54,7 @@ proptest! {
         let operation = Operation::Shutdown { descriptor: 5, how: 0 };
         let mut polls = Polls::default();
         for (at, &thread) in threads.iter().enumerate() {
-            polls.arm(Poll { user_data: u64::try_from(at).unwrap(), events: 1, description: 1, held: true, quiet: false, chain: None, thread, orphaned: false, then: Some(Then { operation, done: 0 }) });
+            polls.arm(Poll { user_data: u64::try_from(at).unwrap(), events: 1, description: 1, held: true, quiet: false, chain: None, thread, orphaned: false, then: Some(Then { operation, done: 0 }), repeating: None });
         }
         let first = polls.newest_first().next().copied();
         if let Some(first) = first {
@@ -70,12 +66,13 @@ proptest! {
         }
         polls.orphan(|thread| thread != gone);
         prop_assert!(polls.newest_first().all(|poll| poll.orphaned == (poll.thread == gone)));
-        prop_assert!(polls.fire(|_| Ok::<u16, std::convert::Infallible>(0)).unwrap().is_empty());
-        let fired = polls.fire(|_| Ok::<u16, std::convert::Infallible>(1)).unwrap();
+        let quiet = polls.fire(u32::MAX, |_| Ok::<Option<Woke>, std::convert::Infallible>(Some(Woke { events: 0, stirred: true }))).unwrap();
+        prop_assert!(quiet.is_empty());
+        let fired = polls.fire(u32::MAX, |_| Ok::<Option<Woke>, std::convert::Infallible>(Some(Woke { events: 1, stirred: true }))).unwrap();
         // (起こされた順は古い順。操作を残した要求も取り消す)
-        prop_assert!(fired.windows(2).all(|pair| pair[0].0.user_data < pair[1].0.user_data));
+        prop_assert!(fired.windows(2).all(|pair| pair[0].poll.user_data < pair[1].poll.user_data));
         prop_assert_eq!(fired.len(), threads.iter().filter(|&&thread| thread == gone).count());
-        prop_assert!(fired.iter().all(|(poll, answer)| poll.thread == gone && *answer == Some(poll.canceled())));
+        prop_assert!(fired.iter().all(|fired| fired.poll.thread == gone && fired.answer == Some(fired.poll.canceled())));
         prop_assert!(polls.newest_first().all(|poll| poll.thread != gone));
     }
 }
