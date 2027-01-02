@@ -55,7 +55,7 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self.store — 読む途中で失敗する @test(a_failed_program_leaves_the_tables_whole)
     #[flux_rs::spec(fn(&mut Self, &Program) -> Result<Vec<u8>, Failure>)]
     pub fn code(&mut self, program: &Program) -> Answer<Vec<u8>> {
-        let content = program.node.get();
+        let content = program.node.content();
         let size = self.store.size(content).map_err(stored)?;
         let mut code = vec![0; usize::try_from(size).map_err(|_| Refusal::Overflow)?];
         let read = self.store.read(content, 0, &mut code).map_err(stored)?;

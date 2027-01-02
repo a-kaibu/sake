@@ -19,6 +19,8 @@ mod tests;
 
 /// LVCFMT_RIGHT。
 const LVCFMT_RIGHT: u32 = 1;
+/// LVCFMT_CENTER。
+const LVCFMT_CENTER: u32 = 2;
 /// 見出しの文字の左右の余白。
 const MARGIN: i64 = 6;
 /// HDS_HIDDEN。
@@ -107,12 +109,24 @@ pub struct Heading<'a> {
     pub text: &'a [u8],
     /// 文字の幅。
     pub extent: u32,
+    /// `text` が列に入らずに省いたものか。
+    pub cut: bool,
+}
+
+/// 幅 `width` の見出しの列の、文字に使える幅。
+///
+/// # 契約
+/// - 後: 列の幅から左右の 6 画素ずつを引いた幅 @test(a_cut_heading_is_clipped_to_its_face)
+#[must_use]
+pub fn heading_room(width: u32) -> i64 {
+    i64::from(width).saturating_sub(MARGIN.saturating_mul(2))
 }
 
 /// 大きさ `size` の見出しに、列 `headings` を文字の高さ `text_height` で描くもの。
 ///
 /// # 契約
-/// - 拒む: 左寄せと右寄せの他の書式、列に入らない文字は `None` @test(a_heading_that_does_not_fit_is_refused)
+/// - 拒む: 左寄せ・右寄せ・中央の他の書式は `None` @test(a_cut_heading_is_clipped_to_its_face)
+/// - 後: 省いた文字は左端から、列の面の内側だけに描く (guest/listellipsis.golden) @test(a_cut_heading_is_clipped_to_its_face)
 /// - 後: 列ごとの面と文字、後ろの残りの面 @test(the_faces_cover_the_header) @test(sake::guests listshow::the_default_host_matches_windows)
 #[must_use]
 pub fn heading_ops<B>(size: Size<u32>, headings: &[Heading<'_>], text_height: u32) -> Option<Vec<Draw<B>>> {
@@ -124,13 +138,24 @@ pub fn heading_ops<B>(size: Size<u32>, headings: &[Heading<'_>], text_height: u3
         let right = left.saturating_add(i64::from(heading.width));
         face(&mut ops, Area { left, top: 0, right, bottom: height });
         if !heading.text.is_empty() {
-            let room = right.saturating_sub(left).saturating_sub(MARGIN.saturating_mul(2));
-            let extent = i64::from(heading.extent);
-            if extent > room || heading.format > LVCFMT_RIGHT {
+            if heading.format > LVCFMT_CENTER {
                 return None;
             }
-            let at = if heading.format == LVCFMT_RIGHT { right.saturating_sub(MARGIN).saturating_sub(extent) } else { left.saturating_add(MARGIN) };
+            let extent = i64::from(heading.extent);
+            let start = left.saturating_add(MARGIN);
+            let at = match heading.format {
+                _ if heading.cut => start,
+                LVCFMT_RIGHT => right.saturating_sub(MARGIN).saturating_sub(extent),
+                LVCFMT_CENTER => start.saturating_add(heading_room(heading.width).saturating_sub(extent) / 2),
+                _ => start,
+            };
+            if heading.cut {
+                ops.push(Draw::Within(crate::look::nested(Area { left, top: 0, right, bottom: height }, 2)));
+            }
             ops.push(Draw::Text(Point { x: at, y: down }, heading.text.to_vec(), Ink::System(Color::ButtonText), Smoothing::Font));
+            if heading.cut {
+                ops.push(Draw::Within(Area { left: 0, top: 0, right: width, bottom: height }));
+            }
         }
         left = right;
     }

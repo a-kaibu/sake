@@ -80,6 +80,19 @@ pub enum Request {
         /// 色の帯にそのまま入るかを尋ねる色。
         color: Rgb,
     },
+    /// 手順を行ってから、二つのビットマップの面でアイコンを作り、手順で作ったビットマップを消す。
+    Faces {
+        /// 関数の名前。
+        api: &'static str,
+        /// 手順。
+        commands: Vec<Cmd>,
+        /// 面の幅と高さ。
+        size: (u32, u32),
+        /// 色の面のビットマップ。
+        color: super::Bitmap,
+        /// マスクの面のビットマップ。
+        mask: super::Bitmap,
+    },
     /// 並びを覚える。
     Insert(List),
     /// アイコンの面を写し取る。
@@ -98,6 +111,8 @@ pub enum Told {
     Ran(Vec<Hgdi>),
     /// [`Request::Probe`]。
     Shape(Shape),
+    /// [`Request::Faces`]。作ったアイコンのハンドル。
+    Made(u32),
     /// [`Request::Insert`]。ハンドル。
     Handle(u32),
     /// [`Request::Survey`]。

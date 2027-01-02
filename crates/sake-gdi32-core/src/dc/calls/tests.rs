@@ -68,7 +68,7 @@ proptest! {
             let (set, get, _) = PAIRS[which];
             if puts {
                 let kept = which != 11 || value == 1 || value == 2;
-                let answer = set(&mut table, Hdc(1), value).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+                let answer = set(&mut table, Hdc(1), value)?;
                 prop_assert_eq!(answer, Answer::new(if kept { model[which] } else { 0 }));
                 if kept {
                     model[which] = value;

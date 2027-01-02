@@ -1,0 +1,327 @@
+wasapiservice: start
+early.clock=0x88890001 error=0x00000000
+  made=null
+early.simple=0x88890001 error=0x000004d2
+  made=null
+early.streamvolume=0x88890001 error=0x000004d2
+  made=null
+initialize=0x00000000
+clock=0x00000000 error=0x000004d2
+  made=set
+clock.faces
+  add=0x00000002
+  release=0x00000001
+  client.add=0x00000003
+  client.release=0x00000002
+  unknown=0x00000000 error=0x000004d2
+  other=set
+  add=0x00000003
+  clock=0x00000000 error=0x000004d2
+  itself=set
+  add=0x00000003
+  clock2=0x00000000 error=0x000004d2
+  other=set
+  add=0x00000003
+  simple=0x80004002 error=0x000004d2
+  other=null
+  streamvolume=0x80004002 error=0x000004d2
+  other=null
+  client=0x80004002 error=0x000004d2
+  other=null
+  render=0x80004002 error=0x000004d2
+  other=null
+  same=0x00000001
+  counted=0x00000001
+frequency=0x00000000
+  low=0x0005dc00
+  high=0x00000000
+characteristics=0x00000000
+  value=0x00000001
+null.frequency=0x80004003
+null.position=0x80004003
+null.characteristics=0x80004003
+untimed=0x00000000
+  zero=0x00000001
+before
+  position=0x00000000
+  zero=0x00000001
+  advanced=0x00000000
+  back=0x00000000
+  timed=0x00000001
+device.before=0x00000000
+  zero=0x00000001
+  timed=0x00000001
+null.device=0x80004003
+null.device.time=0x00000000
+buffer=0x00000000
+filled
+  position=0x00000000
+  zero=0x00000001
+  advanced=0x00000000
+  back=0x00000000
+  timed=0x00000001
+start=0x00000000
+running
+  position=0x00000000
+  zero=0x00000000
+  advanced=0x00000001
+  back=0x00000000
+  timed=0x00000001
+drained
+  position=0x00000000
+  zero=0x00000000
+  advanced=0x00000001
+  back=0x00000000
+  timed=0x00000001
+  whole=0x00000001
+idle
+  position=0x00000000
+  zero=0x00000000
+  advanced=0x00000000
+  back=0x00000000
+  timed=0x00000001
+stop=0x00000000
+stopped
+  position=0x00000000
+  zero=0x00000000
+  advanced=0x00000000
+  back=0x00000000
+  timed=0x00000001
+stopped.later
+  position=0x00000000
+  zero=0x00000000
+  advanced=0x00000000
+  back=0x00000000
+  timed=0x00000001
+reset=0x00000000
+after.reset
+  position=0x00000000
+  zero=0x00000001
+  advanced=0x00000000
+  back=0x00000001
+  timed=0x00000001
+release.client=0x00000001
+orphan.frequency=0x00000000
+orphan
+  position=0x00000000
+  zero=0x00000001
+  advanced=0x00000000
+  back=0x00000000
+  timed=0x00000001
+release.object=0x00000000
+initialize=0x00000000
+simple=0x00000000 error=0x00000000
+  made=set
+simple.faces
+  add=0x00000002
+  release=0x00000001
+  client.add=0x00000003
+  client.release=0x00000002
+  unknown=0x00000000 error=0x000004d2
+  other=set
+  add=0x00000003
+  clock=0x80004002 error=0x000004d2
+  other=null
+  clock2=0x80004002 error=0x000004d2
+  other=null
+  simple=0x00000000 error=0x000004d2
+  itself=set
+  add=0x00000003
+  streamvolume=0x80004002 error=0x000004d2
+  other=null
+  client=0x80004002 error=0x000004d2
+  other=null
+  render=0x80004002 error=0x000004d2
+  other=null
+  same=0x00000001
+  counted=0x00000001
+initial.one
+  given=0x3f800000
+  set=0x00000000
+  get=0x00000000
+  now=0x3f800000
+half
+  given=0x3f000000
+  set=0x00000000
+  get=0x00000000
+  now=0x3f000000
+zero
+  given=0x00000000
+  set=0x00000000
+  get=0x00000000
+  now=0x00000000
+third
+  given=0x3eaaaaab
+  set=0x00000000
+  get=0x00000000
+  now=0x3eaaaaab
+negative
+  given=0xbf000000
+  set=0x80070057
+  get=0x00000000
+  now=0x3eaaaaab
+above
+  given=0x3fc00000
+  set=0x80070057
+  get=0x00000000
+  now=0x3eaaaaab
+nan
+  given=0x7fc00000
+  set=0x80070057
+  get=0x00000000
+  now=0x3eaaaaab
+minus.zero
+  given=0x80000000
+  set=0x00000000
+  get=0x00000000
+  now=0x80000000
+mute.get=0x00000000
+  value=0x00000000
+mute.set=0x00000000
+mute.again=0x00000000
+  value=0x00000001
+mute.two=0x00000000
+  value=0x00000002
+mute.off=0x00000000
+null.level=0x800706f4
+null.mute=0x800706f4
+restored
+  given=0x3f800000
+  set=0x00000000
+  get=0x00000000
+  now=0x3f800000
+release.client=0x00000001
+orphan.get=0x00000000
+release.object=0x00000000
+initialize=0x00000000
+streamvolume=0x00000000 error=0x000004d2
+  made=set
+streamvolume.faces
+  add=0x00000002
+  release=0x00000001
+  client.add=0x00000003
+  client.release=0x00000002
+  unknown=0x00000000 error=0x000004d2
+  other=set
+  add=0x00000003
+  clock=0x80004002 error=0x000004d2
+  other=null
+  clock2=0x80004002 error=0x000004d2
+  other=null
+  simple=0x80004002 error=0x000004d2
+  other=null
+  streamvolume=0x00000000 error=0x000004d2
+  itself=set
+  add=0x00000003
+  client=0x80004002 error=0x000004d2
+  other=null
+  render=0x80004002 error=0x000004d2
+  other=null
+  same=0x00000001
+  counted=0x00000001
+count=0x00000000
+  value=0x00000002
+initial
+  all=0x00000000
+  left=0x3f800000
+  right=0x3f800000
+set=0x00000000
+  result=0x00000000
+  after
+  all=0x00000000
+  left=0x3f800000
+  right=0x00000000
+set=0x3f000000
+  result=0x00000000
+  after
+  all=0x00000000
+  left=0x3f800000
+  right=0x3f000000
+set=0xbf000000
+  result=0x80070057
+  after
+  all=0x00000000
+  left=0x3f800000
+  right=0x3f000000
+set=0x3fc00000
+  result=0x80070057
+  after
+  all=0x00000000
+  left=0x3f800000
+  right=0x3f000000
+set=0x7fc00000
+  result=0x80070057
+  after
+  all=0x00000000
+  left=0x3f800000
+  right=0x3f000000
+set.index=0x80070057
+get.index=0x80070057
+  value=0x00000000
+get.right=0x00000000
+  value=0x3f000000
+all.set=0x00000000
+  after
+  all=0x00000000
+  left=0x3e800000
+  right=0x3f400000
+all.short=0x80070057
+all.long=0x80070057
+all.bad=0x80070057
+  after
+  all=0x00000000
+  left=0x3e800000
+  right=0x3f400000
+get.short=0x80070057
+get.long=0x80070057
+null.count=0x80004003
+null.get=0x80004003
+null.set.all=0x80004003
+null.get.all=0x80004003
+release.client=0x00000001
+orphan.count=0x00000000
+release.object=0x00000000
+format.int16
+  initialize=0x00000000
+  clock=0x00000000 error=0x000004d2
+  made=set
+  frequency=0x00000000
+  value=0x0002ee00
+  buffer=0x00000000
+  drained=0x00000fa0
+format.cd
+  initialize=0x00000000
+  clock=0x00000000 error=0x000004d2
+  made=set
+  frequency=0x00000000
+  value=0x0002b110
+  buffer=0x00000000
+  drained=0x00000fa0
+initialize=0x00000000
+clock2.unknown=0x00000000 error=0x000004d2
+  other=set
+clock2.clock=0x00000000 error=0x000004d2
+  other=set
+clock2.clock2=0x00000000 error=0x000004d2
+  itself=set
+agreed=0x00000000
+whole.periods=0x00000000
+ordered=0x00000001
+drained.position=0x00009600
+device.ahead=0x00000001
+device.advances=0x00000001
+device.stopped=0x00000001
+device.kept=0x00000001
+device.reset=0x00000000
+initialize=0x00000000
+initialize=0x00000000
+shared.same=0x00000000
+shared.get=0x00000000
+  now=0x3e800000
+  muted=0x00000001
+other.initialize=0x00000000
+other.now=0x3f800000
+initialize=0x00000000
+again.now=0x3e800000
+again.muted=0x00000001
+wasapiservice: end

@@ -9,7 +9,7 @@ use proptest::prelude::*;
 use sake_input_core::dinput::custom::{self, Custom};
 use sake_input_core::dinput::layout::Layout;
 use kome::{InstanceId, ObjectId};
-use sake_input_core::dinput::queue::{Buffer, Item, Read, Stamp};
+use sake_input_core::dinput::queue::{Buffer, Item, Read, Stamp, Taking};
 use sake_user32_core::pointer::Travel;
 use sake_winapi::args::{ComObject, DataLength, Flags, Handle, Hwnd};
 use sake_winapi::guest::{Guest, Va};
@@ -90,7 +90,7 @@ impl Desk for &mut FakeDesk {
         self.opened
     }
 
-    fn read(&mut self, _: u32, want: u32, _: bool) -> Option<Read> {
+    fn read(&mut self, _: u32, Taking { want, .. }: Taking) -> Option<Read> {
         let items = (0..self.queued.min(want)).map(|at| Item { offset: at, data: 0x80, stamp: Stamp { time: 5, sequence: at } }).collect();
         Some(Read { overflowed: self.queued > want, items })
     }

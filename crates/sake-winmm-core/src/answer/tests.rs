@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::guest::{Guest, Va};
 
 use super::*;
@@ -11,7 +11,7 @@ use crate::testing::Window;
 /// 大きさ `size` の入れ物へ `said` を書いた結果と、書かれた文字の単位。
 fn written(wide: bool, size: u32, said: &Said) -> (Result<(), Code>, Vec<u16>) {
     let mut memory = Window::default();
-    let buffer = Buffer { chars: if wide { Chars::Wide } else { Chars::Ansi }, at: Va::new(Window::BASE), size };
+    let buffer = Buffer { chars: if wide { Encoding::Wide } else { Encoding::Ansi }, at: Va::new(Window::BASE), size };
     let result = buffer.answer(&mut Guest::sole(&mut memory), CodePage::Western, said).expect("書ける");
     let bytes = memory.written();
     let units = if wide {
@@ -54,7 +54,7 @@ proptest! {
     #[test]
     fn prop_a_cleared_buffer_is_empty(size in 0u32..40, wide: bool) {
         let mut memory = Window::default();
-        let buffer = Buffer { chars: if wide { Chars::Wide } else { Chars::Ansi }, at: Va::new(Window::BASE), size };
+        let buffer = Buffer { chars: if wide { Encoding::Wide } else { Encoding::Ansi }, at: Va::new(Window::BASE), size };
         buffer.clear(&mut Guest::sole(&mut memory), CodePage::Western).expect("書ける");
         let expected: &[u8] = if wide { &[0, 0] } else if size == 0 { &[] } else { &[0] };
         prop_assert_eq!(memory.written(), expected);

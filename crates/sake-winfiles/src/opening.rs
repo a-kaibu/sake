@@ -7,7 +7,7 @@ pub mod rules;
 mod tests;
 
 use sake_host::{FoldedPath, HostPath, OpenHow, Opened, StorageError};
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::pipe::naming::open::PipeOpen;
 use sake_winapi::args::Handle;
 use sake_winapi::step::{Answer, Halt};
@@ -30,7 +30,7 @@ pub trait Creating: Relocating {
     ///
     /// # Errors
     /// パイプを開くときに拒むもの。
-    fn open_pipe(&mut self, chars: Chars, asked: PipeOpen) -> Result<Option<Answer>, Halt>;
+    fn open_pipe(&mut self, chars: Encoding, asked: PipeOpen) -> Result<Option<Answer>, Halt>;
 
     /// 記憶域で開く。
     ///

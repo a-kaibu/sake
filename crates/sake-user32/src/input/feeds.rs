@@ -226,7 +226,7 @@ mod tests {
     use super::{Feeds, Listener, Report, Watch};
     use crate::input::Hwnd;
     use sake_input_core::dinput::layout::Layout;
-    use sake_input_core::dinput::queue::{Buffer, Feed, Shape};
+    use sake_input_core::dinput::queue::{Buffer, Feed, Shape, Taking};
 
     fn watch(listener: Listener, window: Option<(Hwnd, u32)>) -> Watch {
         let layout = if listener == Listener::Keyboard { Layout::Keyboard } else { Layout::Mouse };
@@ -234,7 +234,7 @@ mod tests {
     }
 
     fn read(feeds: &mut Feeds, number: u32) -> Vec<(u32, u32)> {
-        feeds.get_mut(number).unwrap().feed.buffer_mut().read(16, false).items.iter().map(|item| (item.offset, item.data)).collect()
+        feeds.get_mut(number).unwrap().feed.buffer_mut().read(Taking { want: 16, peek: false }).items.iter().map(|item| (item.offset, item.data)).collect()
     }
 
     #[test]

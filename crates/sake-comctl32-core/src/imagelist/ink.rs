@@ -233,6 +233,12 @@ impl Script {
         self.made
     }
 
+    /// 手順の後で、大きさ `size` の色の面 `color` とマスク `mask` からアイコンを作る頼みにする。
+    #[must_use]
+    pub fn faces(self, api: &'static str, size: Size<u32>, color: Bitmap, mask: Bitmap) -> Request {
+        Request::Faces { api, commands: self.commands, size: (size.width, size.height), color, mask }
+    }
+
     /// 頼みにする。
     #[must_use]
     pub fn run(self, api: &'static str) -> Request {

@@ -56,12 +56,12 @@ proptest! {
     fn a_copy_takes_the_texts_along(left in 0..4_i64, top in 0..4_i64) {
         let mut table = canvas();
         let mut memory = Counted::new(BTreeMap::new());
-        let target = draw_target(&table, Hdc(DC)).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+        let target = draw_target(&table, Hdc(DC))?;
         let area = Area { left, top, right: left.saturating_add(2), bottom: top.saturating_add(2) };
         let mut guest = Guest::sole(&mut memory);
         prop_assert!(remember(&mut table, &mut guest, (target.dc.surface(), &target.pixels), area, Some(vec![65])).is_ok());
         prop_assert_eq!(table.memory_texts(Hgdi(7)).len(), 1);
-        let taken = carried(&mut table, &mut guest, &target, (&target, area), Point { x: 0, y: 0 }).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+        let taken = carried(&mut table, &mut guest, &target, (&target, area), Point { x: 0, y: 0 })?;
         prop_assert!(carry(&mut table, &mut guest, &target, taken).is_ok());
         prop_assert_eq!(around(&[area]), Some(area));
     }

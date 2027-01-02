@@ -1,7 +1,7 @@
 //! セッションの音量 (ISimpleAudioVolume) と流れの音量 (IAudioStreamVolume) の方法 (Windows 実機 guest/wasapiservice.golden)。
 
 use sake_num::{Absent, OrAbsent as _};
-use sake_winapi::args::{ComObject, ValueType};
+use sake_winapi::args::{ComObject, SingleBits, ValueType};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Halt, Operation, Step, refuse_fault};
 
@@ -16,7 +16,7 @@ const NULL_REFERENCE: u32 = 0x8007_06f4;
 
 operation!(
     /// ISimpleAudioVolume::SetMasterVolume。
-    SetMasterVolume, (ComObject, ValueType, Va), set_master_volume
+    SetMasterVolume, (ComObject, SingleBits, Va), set_master_volume
 );
 operation!(
     /// ISimpleAudioVolume::GetMasterVolume。
@@ -36,7 +36,7 @@ operation!(
 );
 operation!(
     /// IAudioStreamVolume::SetChannelVolume。
-    SetChannelVolume, (ComObject, ValueType, ValueType), set_channel_volume
+    SetChannelVolume, (ComObject, ValueType, SingleBits), set_channel_volume
 );
 operation!(
     /// IAudioStreamVolume::GetChannelVolume。
@@ -65,7 +65,7 @@ fn retune(state: &mut Endpoints<'_>, session: [u8; 16], master: Master) {
     }
 }
 
-fn set_master_volume(mut state: Endpoints<'_>, (this, level, _): (ComObject, ValueType, Va)) -> Result<Step<Wanting, Pending>, Halt> {
+fn set_master_volume(mut state: Endpoints<'_>, (this, level, _): (ComObject, SingleBits, Va)) -> Result<Step<Wanting, Pending>, Halt> {
     let (guid, mut master) = session(&mut state, this.0)?;
     if !accepted(level.0) {
         return Ok(done(E_INVALIDARG));
@@ -106,7 +106,7 @@ fn get_channel_count(mut state: Endpoints<'_>, (this, out): (ComObject, Va)) -> 
     tell(state, out, count, E_POINTER)
 }
 
-fn set_channel_volume(mut state: Endpoints<'_>, (this, index, level): (ComObject, ValueType, ValueType)) -> Result<Step<Wanting, Pending>, Halt> {
+fn set_channel_volume(mut state: Endpoints<'_>, (this, index, level): (ComObject, ValueType, SingleBits)) -> Result<Step<Wanting, Pending>, Halt> {
     let stream = stream(&mut state, this.0)?;
     let channel = usize::try_from(index.0).ok().and_then(|index| stream.channels.get_mut(index));
     let Some(channel) = channel.filter(|_| accepted(level.0)) else { return Ok(done(E_INVALIDARG)) };

@@ -1,5 +1,6 @@
 //! `DisplayConfigGetDeviceInfo`。
 
+use sake_geom::Size;
 use sake_core::end::Case;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
@@ -138,7 +139,7 @@ pub fn display_config_get_device_info(mut view: View<'_>, (packet,): (Va,)) -> R
             out
         }
         Info::PreferredMode => {
-            let (width, height) = view.home;
+            let Size { width, height } = view.home;
             let mut words = vec![width, height, 0];
             words.extend(signal(view.home));
             bytes(&words)

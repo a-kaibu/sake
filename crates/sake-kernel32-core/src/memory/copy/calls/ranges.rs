@@ -1,5 +1,6 @@
 //! 範囲を渡す関数: VirtualAllocEx などの他のプロセス版と、ページを留める VirtualLock・VirtualUnlock。
 
+use sake_geom::Span;
 use sake_winapi::args::{DataLength, Handle, Number, Protection};
 use sake_winapi::error::{Side, WinError};
 use sake_winapi::guest::{OrFault, Va};
@@ -87,7 +88,7 @@ pub fn virtual_lock(state: &mut dyn OtherMemory, (addr, size): (Va, DataLength))
     if let Err(fault) = state.probe(addr, size.0).or_fault()? {
         return Ok(Answer::fail(WinError::of_buffer(fault, Side::Out), FALSE));
     }
-    Ok(if state.hold_pages(addr.get(), size.0, true) { Answer::new(TRUE) } else { Answer::fail(WinError::WORKING_SET_QUOTA, FALSE) })
+    Ok(if state.hold_pages(Span { start: addr.get(), len: size.0 }, true) { Answer::new(TRUE) } else { Answer::fail(WinError::WORKING_SET_QUOTA, FALSE) })
 }
 
 /// `VirtualUnlock(番地, 大きさ)`。
@@ -101,5 +102,5 @@ pub fn virtual_unlock(state: &mut dyn OtherMemory, (addr, size): (Va, DataLength
     if size.0 == 0 {
         return Ok(Answer::fail(WinError::INVALID_PARAMETER, FALSE));
     }
-    Ok(if state.hold_pages(addr.get(), size.0, false) { Answer::new(TRUE) } else { Answer::fail(WinError::NOT_LOCKED, FALSE) })
+    Ok(if state.hold_pages(Span { start: addr.get(), len: size.0 }, false) { Answer::new(TRUE) } else { Answer::fail(WinError::NOT_LOCKED, FALSE) })
 }

@@ -2,6 +2,8 @@
 
 #ifdef __aarch64__
 enum { CALL_SIGNALFD4 = 74, CALL_OWN_TKILL = 130 };
+#elif defined(__x86_64__)
+enum { CALL_SIGNALFD4 = 289, CALL_OWN_TKILL = 200, CALL_SIGNALFD = 282 };
 #else
 enum { CALL_SIGNALFD4 = 327, CALL_SIGNALFD = 321, CALL_OWN_TKILL = 238 };
 #endif

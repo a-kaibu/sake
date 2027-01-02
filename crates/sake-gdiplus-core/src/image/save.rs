@@ -10,7 +10,12 @@
 pub mod stream;
 
 use sake_core::end::Broken;
+use sake_gdiplus_rules::loaded::RawFormat;
 use sake_gdiplus_rules::pixel::bmp::{self, Heading, Row, Rows, Saving};
+use sake_gdiplus_rules::pixel::palette::Palette;
+use sake_gdiplus_rules::pixel::plane::Plane;
+use sake_gdiplus_rules::pixel::png;
+use sake_vector::real::Real;
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdiplus_rules::status::Status;
 use sake_kernel32_core::handles::FileKey;
@@ -23,14 +28,15 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 use crate::cases::GdiplusCase;
 use crate::image::calls::{State, keyed, resolution_of};
 use crate::image::leave::lost;
-use crate::image::sheets::Sheet;
 use crate::image::sole::place;
 use crate::objects::{answer, refused};
 
 /// BMP の符号化器の CLSID。
 pub(super) const BMP: [u8; 16] = encoder(0);
-/// BMP の他の、GDI+ が持つ符号化器 (JPEG・GIF・TIFF・PNG) の CLSID。
-const OTHERS: [[u8; 16]; 4] = [encoder(1), encoder(2), encoder(5), encoder(6)];
+/// PNG の符号化器の CLSID。
+pub(super) const PNG: [u8; 16] = encoder(6);
+/// BMP と PNG の他の、GDI+ が持つ符号化器 (JPEG・GIF・TIFF) の CLSID。
+const OTHERS: [[u8; 16]; 3] = [encoder(1), encoder(2), encoder(5)];
 
 /// 番号 `number` の符号化器の CLSID {557cf40x-1a04-11d3-9a73-0000f81ef32e}。
 const fn encoder(number: u8) -> [u8; 16] {
@@ -84,8 +90,10 @@ impl sake_winapi::step::Ask for SaveAsk {
 /// 作った後ですること。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Then {
-    /// 絵を書く。
+    /// 絵を BMP で書く。
     Write(u32),
+    /// 絵を PNG で書く。
+    WritePng(u32),
     /// 何も書かずに状態 `0` を返す。
     Give(Status),
 }
@@ -95,8 +103,8 @@ pub enum Then {
 pub enum Pending {
     /// ファイルを作るのを待つ。
     Creating(Then),
-    /// 書くのを待つ。
-    Writing,
+    /// 書くのを待つ。値は PNG を書くか。
+    Writing(bool),
     /// 閉じるのを待つ。
     Discarding(Status),
 }
@@ -113,14 +121,19 @@ const fn given(status: Status, first: bool) -> Answer {
     if matches!(status, Status::FileNotFound) { answer(status) } else { encoded(status, first) }
 }
 
-/// 絵 `image` の画素を `plane` の行の順に下から並べたファイルの中身。
-pub(super) fn file_of(state: &mut State<'_>, image: u32) -> Result<Vec<u8>, Halt> {
+/// 保存する絵 `image` の dpi と画素の並びとパレット。
+fn contents(state: &State<'_>, image: u32) -> Result<([Real; 2], Plane, Palette), Halt> {
     let dpi = match resolution_of(state.images, state.sheets, image)? {
         Ok(resolution) => resolution.dots(),
         Err(_) => return Err(Halt::Broken(lost())),
     };
     let Ok((_, sheet)) = keyed(state.images, state.sheets, image)? else { return Err(Halt::Broken(lost())) };
-    let Sheet { plane, palette, .. } = sheet;
+    Ok((dpi, sheet.plane, sheet.palette.clone()))
+}
+
+/// 絵 `image` の画素を `plane` の行の順に下から並べたファイルの中身。
+pub(super) fn file_of(state: &mut State<'_>, image: u32) -> Result<Vec<u8>, Halt> {
+    let (dpi, plane, palette) = contents(state, image)?;
     let Saving::Written { bits, rows } = bmp::saving(plane.format, plane.width) else { return Err(Halt::Broken(lost())) };
     let unmeasured = || Halt::Refused(GdiplusCase::UnmeasuredSave.into());
     let stride = bmp::row_bytes(Row { width: plane.width, bits }).ok_or_else(unmeasured)?;
@@ -129,7 +142,7 @@ pub(super) fn file_of(state: &mut State<'_>, image: u32) -> Result<Vec<u8>, Halt
     let heading = Heading { size: (plane.width, plane.height), bits, format: plane.format, colors: &colors, dpi, pixels };
     let mut file = bmp::header(&heading).ok_or_else(unmeasured)?;
     for y in (0..plane.height).rev() {
-        let at = place(plane, 0, y);
+        let at = place(&plane, 0, y);
         match rows {
             Rows::Kept => file.extend(state.guest.read_vec(at, usize::try_from(stride).map_err(|_| unmeasured())?)?),
             Rows::Dropped => {
@@ -146,6 +159,26 @@ pub(super) struct Source {
     pub(super) format: PixelFormat,
     pub(super) width: u32,
     pub(super) encoder: Vec<u8>,
+}
+
+/// 絵 `image` を PNG で書けるか。画素から作った絵と、BMP から読んだ絵で、色の並びが測ったものだけ。
+fn png_writes(state: &State<'_>, image: u32, params: Va) -> Result<bool, Halt> {
+    let Ok((_, sheet)) = keyed(state.images, state.sheets, image)? else { return Err(Halt::Broken(lost())) };
+    Ok(params.get() == 0 && sheet.loan.is_none() && matches!(sheet.raw, RawFormat::Memory | RawFormat::Bmp) && png::sample(sheet.plane.format).is_some())
+}
+
+/// 絵 `image` を PNG のファイルにした中身。
+pub(super) fn png_of(state: &mut State<'_>, image: u32) -> Result<Vec<u8>, Halt> {
+    let unmeasured = || Halt::Refused(GdiplusCase::UnmeasuredSave.into());
+    let (dpi, plane, palette) = contents(state, image)?;
+    let sample = png::sample(plane.format).ok_or_else(unmeasured)?;
+    let mut rows = Vec::new();
+    for y in 0..plane.height {
+        let source = state.guest.read_vec(place(&plane, 0, y), plane.span(plane.width))?;
+        rows.extend(png::row(plane.format, &source, plane.width).ok_or_else(unmeasured)?);
+    }
+    let colors = if plane.format.indexed() { palette.colors.as_slice() } else { &[] };
+    png::file(&png::Heading { size: (plane.width, plane.height), sample, dpi, colors }, &rows).ok_or_else(unmeasured)
 }
 
 /// ファイルと流れへの保存に共通の確かめ。起きていなければ GdiplusNotInitialized、NULL があれば InvalidParameter。BMP の他の GDI+ の
@@ -172,7 +205,12 @@ fn start(state: &mut State<'_>, (image, name, id, params): (GpImage, Va, Va, Va)
         Err(told) => return Ok(Step::Done(told)),
     };
     let count = if params.get() == 0 { None } else { Some(state.guest.words::<1>(params)?) };
-    let then = if chosen != BMP {
+    let then = if chosen == PNG {
+        if !png_writes(state, image.0, params)? {
+            return Err(Halt::Refused(GdiplusCase::UnmeasuredSave.into()));
+        }
+        Then::WritePng(image.0)
+    } else if chosen != BMP {
         Then::Give(Status::FileNotFound)
     } else if count == Some([0]) {
         Then::Give(Status::InvalidParameter)
@@ -193,10 +231,11 @@ fn resume(mut state: State<'_>, next: Pending, reply: Saved) -> Result<Step<Save
     Ok(match (next, reply) {
         (Pending::Creating(_), Saved::Failed) => Step::Done(answer(Status::Win32Error)),
         (Pending::Creating(Then::Give(status)), Saved::Opened(file)) => Step::Ask(SaveAsk::Discard { file, encoder: status != Status::FileNotFound }, Pending::Discarding(status)),
-        (Pending::Creating(Then::Write(image)), Saved::Opened(file)) => Step::Ask(SaveAsk::Write { file, bytes: file_of(&mut state, image)? }, Pending::Writing),
-        (Pending::Writing, Saved::Written { first }) => Step::Done(encoded(Status::Ok, first)),
+        (Pending::Creating(Then::Write(image)), Saved::Opened(file)) => Step::Ask(SaveAsk::Write { file, bytes: file_of(&mut state, image)? }, Pending::Writing(false)),
+        (Pending::Creating(Then::WritePng(image)), Saved::Opened(file)) => Step::Ask(SaveAsk::Write { file, bytes: png_of(&mut state, image)? }, Pending::Writing(true)),
+        (Pending::Writing(png), Saved::Written { first }) => Step::Done(encoded(Status::Ok, first && !png)),
         (Pending::Discarding(status), Saved::Discarded { first }) => Step::Done(given(status, first)),
-        (Pending::Creating(_) | Pending::Writing | Pending::Discarding(_), Saved::Opened(_) | Saved::Failed | Saved::Written { .. } | Saved::Discarded { .. }) => {
+        (Pending::Creating(_) | Pending::Writing(_) | Pending::Discarding(_), Saved::Opened(_) | Saved::Failed | Saved::Written { .. } | Saved::Discarded { .. }) => {
             return Err(Halt::Broken(Broken::State("ファイルの保存の頼みと違う答え")));
         }
     })

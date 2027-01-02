@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 use sake_kernel32_core::sessions::{Clock, Server};
 use sake_ordered::BTreeMap;
-use sake_winapi::args::{Handle, Number};
+use sake_winapi::args::{Ansi, Handle, Number, Wide};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::WordOut;
@@ -34,8 +34,8 @@ fn done<A, N>(step: Result<Step<A, N>, Halt>) -> Option<Answer> {
 }
 
 fn open(memory: &mut BTreeMap<u32, u8>, servers: &mut Servers, name: u32, handle: u32) -> Option<Answer> {
-    let Ok(Step::Ask(Block { size: 4 }, next)) = Open::<false>::start(Serving { guest: Guest::sole(memory), servers }, (Va::new(name),)) else { return None };
-    done(Open::<false>::resume(Serving { guest: Guest::sole(memory), servers }, next, Some(handle)))
+    let Ok(Step::Ask(Block { size: 4 }, next)) = Open::<Ansi>::start(Serving { guest: Guest::sole(memory), servers }, (Va::new(name),)) else { return None };
+    done(Open::<Ansi>::resume(Serving { guest: Guest::sole(memory), servers }, next, Some(handle)))
 }
 
 proptest! {
@@ -79,14 +79,14 @@ proptest! {
         let (mut memory, servers) = (memory(), Servers::default());
         let out = if null { Va::new(0) } else { Va::new(4096) };
         let args = (Handle(0), Number(reserved), Number(version), WordOut::narrow(out), Va::new(4100));
-        let first = Enumerate::<true>::start(querying(&mut memory, &servers), args);
+        let first = Enumerate::<Wide>::start(querying(&mut memory, &servers), args);
         if null {
             prop_assert_eq!(done(first), Some(Answer::fail(WinError::WTS_NULL_OUT, 0)));
         } else if reserved != 0 || version != 1 {
             prop_assert_eq!(done(first), Some(Answer::fail(WinError::INVALID_PARAMETER, 0)));
         } else {
             let Ok(Step::Ask(Block { size }, next)) = first else { return Err(TestCaseError::fail("一覧を作らない")) };
-            let second = Enumerate::<true>::resume(querying(&mut memory, &servers), next, heap.then_some(BLOCK));
+            let second = Enumerate::<Wide>::resume(querying(&mut memory, &servers), next, heap.then_some(BLOCK));
             prop_assert_eq!(second.is_ok(), heap);
             if heap {
                 prop_assert_eq!(done(second), Some(Answer::fail(WinError::SUCCESS, 1)));
@@ -101,10 +101,10 @@ proptest! {
     fn asking_about_a_session(session in 0u32..4, kind in 0u32..34) {
         let (mut memory, servers) = (memory(), Servers::default());
         let args = (Handle(0), Number(session), Number(kind), WordOut::narrow(Va::new(4096)), Va::new(4100));
-        let first = Query::<false>::start(querying(&mut memory, &servers), args);
+        let first = Query::<Ansi>::start(querying(&mut memory, &servers), args);
         match first {
             Ok(Step::Ask(Block { size }, next)) => {
-                let answer = done(Query::<false>::resume(querying(&mut memory, &servers), next, Some(BLOCK)));
+                let answer = done(Query::<Ansi>::resume(querying(&mut memory, &servers), next, Some(BLOCK)));
                 prop_assert!(answer.is_some_and(|answer| answer.value == 1));
                 prop_assert_eq!((word(&memory, 4096), word(&memory, 4100)), (BLOCK, size));
             }

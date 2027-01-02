@@ -27,16 +27,11 @@ const RECORD: u32 = ESP + 0x40;
 const FRAME: u32 = ESP + 0xA0;
 const DISPATCHER: u32 = ESP + 0xC0;
 
-/// 模型の失敗を試験の失敗にする。
-pub(super) fn halted(halt: Halt) -> TestCaseError {
-    TestCaseError::fail(format!("{halt:?}"))
-}
-
 /// 戻り先 `ret` で、フラグ `flags` の記録を渡してハンドラを直接呼んだところ。
 fn asked(ret: u32, flags: u32) -> Result<Program, TestCaseError> {
-    let mut program = Program::new(&[], &[]).map_err(halted)?;
-    program.write(ESP, &[ret, RECORD, FRAME, 0, DISPATCHER]).map_err(halted)?;
-    program.write(RECORD, &[STATUS_INTEGER_DIVIDE_BY_ZERO, flags]).map_err(halted)?;
+    let mut program = Program::new(&[], &[])?;
+    program.write(ESP, &[ret, RECORD, FRAME, 0, DISPATCHER])?;
+    program.write(RECORD, &[STATUS_INTEGER_DIVIDE_BY_ZERO, flags])?;
     Ok(program)
 }
 
@@ -58,13 +53,13 @@ proptest! {
             (Nested::Unwind, noise | EXCEPTION_UNWINDING, 3, establisher),
         ] {
             let mut program = asked(ret, flags)?;
-            program.write(FRAME, &[0, 0, establisher]).map_err(halted)?;
+            program.write(FRAME, &[0, 0, establisher])?;
             prop_assert_eq!(nested_called(&mut program, GATES.exception, nested), Ok(Outcome::Run));
             prop_assert_eq!((program.cpu.eip, program.cpu.reg(Reg::Esp), program.cpu.reg(Reg::Eax)), (ret, ESP + 4, answer));
             prop_assert_eq!(program.words(DISPATCHER), Ok([written]));
 
             program.cpu.set_reg(Reg::Esp, ESP);
-            program.write(ESP, &[ret, missing]).map_err(halted)?;
+            program.write(ESP, &[ret, missing])?;
             prop_assert_eq!(nested_called(&mut program, GATES.exception, nested), Ok(unreadable(missing)));
             program.cpu.set_reg(Reg::Esp, missing);
             prop_assert_eq!(nested_called(&mut program, GATES.exception, nested), Ok(unreadable(missing)));
@@ -86,11 +81,11 @@ proptest! {
     #[test]
     fn a_called_bottom_asks_the_filter(ret in 1u32..0x1_0000, answer in prop::option::of(any::<u32>()), unwinding: bool, missing in 1u32..0x1_0000) {
         let mut program = asked(ret, if unwinding { EXCEPTION_UNWINDING } else { 0 })?;
-        let bottom = program.chain().map_err(halted)?.last().copied().unwrap_or_default();
-        program.write(ESP + 8, &[bottom]).map_err(halted)?;
+        let bottom = program.chain()?.last().copied().unwrap_or_default();
+        program.write(ESP + 8, &[bottom])?;
         program.filter = answer.map(|_| FILTER);
         program.answers.insert(FILTER, answer.unwrap_or_default());
-        let outcome = bottom_called(&mut program, GATES.exception).and_then(|outcome| program.run(outcome)).map_err(halted)?;
+        let outcome = bottom_called(&mut program, GATES.exception).and_then(|outcome| program.run(outcome))?;
         let continues = answer.is_some_and(|answer| answer > i32::MAX.unsigned_abs());
         if unwinding || continues {
             prop_assert_eq!(outcome, Outcome::Run);
@@ -137,7 +132,7 @@ proptest! {
             let left = program.chain()?;
             Ok::<_, Halt>((program, outcome, left == chain.get(place.saturating_add(1)..).unwrap_or_default()))
         };
-        let (program, outcome, unlinked) = caught().map_err(halted)?;
+        let (program, outcome, unlinked) = caught()?;
         prop_assert_eq!(outcome, Outcome::Fail { back: BACK, error: WinError::INTEGER_DIVIDE });
         prop_assert!(unlinked);
         prop_assert_eq!(program.guarded.len(), 1);

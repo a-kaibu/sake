@@ -6,12 +6,6 @@ use sake_winload::modules::Placed;
 use super::*;
 
 impl Windows {
-    /// 名前 `name` (小文字、拡張子つき) が、互換層の関数の表で作る KnownDLLs の DLL か。
-    #[must_use]
-    pub fn known_dll(name: &str) -> bool {
-        known_name(name) && runtime(name).is_none()
-    }
-
     /// ゲストの DLL (C のランタイムか、KnownDLLs でない名前) で、中身があるか既に読み込んだか。
     pub(in crate::win) fn beside_exe(&self, module: &str) -> bool {
         let name = file_name(module);

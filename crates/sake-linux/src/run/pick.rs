@@ -197,6 +197,7 @@ impl<M: Machine> Processes<M> {
         self.dismiss(memories, task)?;
         let number = task.process.number();
         disk.files.end_threads(sake_files::Process(number)).map_err(broken)?;
+        disk.renew_address_space(number).map_err(broken)?;
         if self.running == task.thread {
             self.running = number;
         }

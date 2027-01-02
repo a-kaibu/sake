@@ -11,6 +11,8 @@ use sake_core::end::Broken;
 use sake_geom::Size;
 use sake_mem::guest::Va;
 use sake_save::Save;
+use sake_winapi::portable::PointerList;
+use sake_winapi::word::Word;
 use sake_winapi::args::{DataLength, GlBits};
 use sake_winapi::error::WinError;
 use sake_winapi::portable::PortableArgs;
@@ -32,7 +34,7 @@ const MOST_SWAPS: u32 = 16;
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Turn {
     /// 並びの番地 (一つだけの関数は読まない)。
-    swaps: Va,
+    swaps: PointerList,
     /// 並びの数。
     count: u32,
     /// 今の番目。
@@ -94,7 +96,7 @@ pub trait Swapper: Debug + 'static {
 }
 
 const fn one(dc: Hgdi, planes: u32) -> Turn {
-    Turn { swaps: Va::new(0), count: 1, index: 0, done: 0, dc: dc.0, planes, value: 0, error: None, wait: Wait::Aim }
+    Turn { swaps: PointerList { at: Va::new(0), width: Word::Narrow }, count: 1, index: 0, done: 0, dc: dc.0, planes, value: 0, error: None, wait: Wait::Aim }
 }
 
 /// gdi32 の SwapBuffers。
@@ -156,9 +158,9 @@ pub struct Multiple;
 impl Swapper for Multiple {
     const API: &'static str = "wglSwapMultipleBuffers";
     const LISTED: bool = true;
-    type Args = (DataLength, Va);
+    type Args = (DataLength, PointerList);
 
-    fn begin((count, swaps): (DataLength, Va)) -> Result<Turn, Answer> {
+    fn begin((count, swaps): (DataLength, PointerList)) -> Result<Turn, Answer> {
         if count.0 > MOST_SWAPS {
             return Err(Answer::fail(WinError::INVALID_FUNCTION, 0));
         }
@@ -195,9 +197,11 @@ fn next<T: Swapper>(state: &mut Wgl<'_>, turn: Turn) -> Stepped {
     if !T::LISTED {
         return Ok(ask(Surfacing::Aim(Hgdi(turn.dc)), turn, Wait::Aim));
     }
-    let from = Va::new(turn.swaps.get().wrapping_add(turn.index.wrapping_mul(8)));
-    let [a, b, c, d, e, f, g, h] = state.guest.read::<8>(from)?;
-    let turn = Turn { dc: u32::from_le_bytes([a, b, c, d]), planes: u32::from_le_bytes([e, f, g, h]), ..turn };
+    // WGLSWAP は番地の幅の欄二つ分 (DC と旗)。
+    let field = turn.index.wrapping_mul(2);
+    let dc = u32::from_le_bytes(state.guest.read::<4>(turn.swaps.slot(field))?);
+    let planes = u32::from_le_bytes(state.guest.read::<4>(turn.swaps.slot(field.wrapping_add(1)))?);
+    let turn = Turn { dc, planes, ..turn };
     Ok(ask(Surfacing::Aim(Hgdi(turn.dc)), turn, Wait::Aim))
 }
 
