@@ -8,6 +8,8 @@
 
 typedef unsigned short WCHAR16;
 
+IMPORT BOOL WINAPI SetConsoleCP(DWORD page);
+IMPORT BOOL WINAPI SetConsoleOutputCP(DWORD page);
 IMPORT BOOL WINAPI SetConsoleTitleW(const WCHAR16 *title);
 IMPORT BOOL WINAPI SetConsoleTitleA(const char *title);
 IMPORT DWORD WINAPI GetConsoleTitleW(WCHAR16 *title, DWORD size);
@@ -221,9 +223,43 @@ static void adjustment(void) {
     got = GetSystemTimeAdjustment(&adjustment_, &increment, &disabled);
     error = GetLastError();
     head("adjustment", 0, (DWORD)got, error);
-    field("value", adjustment_);
+    field("near", adjustment_ + 1000u > increment && adjustment_ < increment + 1000u);
     field("increment", increment);
     field("disabled", (DWORD)disabled);
+    put("\r\n");
+}
+
+/* A の関数が使うコードページ。入力と出力を違う番号にして、どちらで変換するかを見る。 */
+static void pages(void) {
+    static const DWORD pairs[][2] = {{437u, 1252u}, {1252u, 437u}, {932u, 65001u}, {65001u, 932u}};
+    DWORD i;
+    for (i = 0; i < 4; i++) {
+        SetConsoleCP(pairs[i][0]);
+        SetConsoleOutputCP(pairs[i][1]);
+        set_a(30 + i, "p\x80\xe9\x82\xa0z");
+        title_w(30 + i, 64, 0);
+        title_a(30 + i, 64, 0);
+        set_w(40 + i, (const WCHAR16 *)u"\u00e9\u20ac\u3042\u2592z");
+        title_a(40 + i, 64, 0);
+        title_a(50 + i, 4, 0);
+        title_a(60 + i, 1, 0);
+    }
+    SetConsoleCP(437);
+    SetConsoleOutputCP(437);
+}
+
+static void missing_outputs(void) {
+    BOOL got;
+    DWORD error;
+    SetLastError(MARK);
+    got = QueryThreadCycleTime(GetCurrentThread(), NULL);
+    error = GetLastError();
+    head("null", 0, (DWORD)got, error);
+    put("\r\n");
+    SetLastError(MARK);
+    got = QueryProcessCycleTime(GetCurrentProcess(), NULL);
+    error = GetLastError();
+    head("null", 1, (DWORD)got, error);
     put("\r\n");
 }
 
@@ -259,6 +295,8 @@ void entry(void) {
     titles();
     cycles();
     adjustment();
+    pages();
+    missing_outputs();
     detached();
     ExitProcess(42);
 }
