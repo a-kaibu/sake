@@ -14,6 +14,7 @@ use super::states::State;
 use sake_d3d11_core::states::Class;
 use super::store::{self, Memory};
 use super::view::View;
+use super::compute::read_buffers;
 use sake_d3d11_core::view::Dimension;
 use super::Kind as Child;
 use sake::end::End;
@@ -218,9 +219,11 @@ fn render_instance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, 
     for (_, texture) in &mut textures {
         texture.truncates = truncates;
     }
+    let vertex_buffers = read_buffers(ctx, api, context, (Stage::Vertex, &vertex))?;
+    let pixel_buffers = read_buffers(ctx, api, context, (Stage::Pixel, &pixel))?;
     let action = paint::Draw {
-        vertex: program(ctx, context, Stage::Vertex, vertex)?,
-        pixel: program(ctx, context, Stage::Pixel, pixel)?,
+        vertex: program(ctx, context, Stage::Vertex, vertex)?.reading(vertex_buffers),
+        pixel: program(ctx, context, Stage::Pixel, pixel)?.reading(pixel_buffers),
         textures, samplers, vertex_textures, vertex_samplers, elements, streams, indices, view, bounds, numbering,
         cull: faces.cull, counter: faces.counter, clips: faces.clips, bias: faces.bias, shape,
         colors: colored.colors,

@@ -1,7 +1,7 @@
 //! テクスチャを読む命令を読む。
 
 use super::*;
-use super::super::{Answer, Form, Gather, Sample, Shift, SizeAsk, TexelLoad};
+use super::super::{Answer, Form, Layout, Gather, Sample, Shift, SizeAsk, TexelLoad};
 
 impl Reader {
     /// 色を読む命令 (ld と標本と比べる標本) の指す資源の口と次元。
@@ -35,6 +35,10 @@ impl Reader {
             45 => {
                 let at = integer(words)?;
                 let resource = Operand::read(words)?;
+                // 型のあるバッファは面を持たず、番号の要素を読む。
+                if let Some(source) = self.declared(&resource, |layout| matches!(layout, Layout::Typed(_))) {
+                    return Some(Step::Fetch(to, source, at, resource.parts()?));
+                }
                 let (view, form) = self.pictured(&resource)?;
                 if form == Form::Cube {
                     return None;
