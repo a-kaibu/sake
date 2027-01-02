@@ -8,7 +8,7 @@
 //! - 面は DrawEdge の EDGE_RAISED で、押し (DFCS_PUSHED・押しボタンの DFCS_CHECKED) は EDGE_SUNKEN。押しボタンは BF_SOFT も立てる。
 //!   DFCS_FLAT は BF_FLAT、DFCS_MONO は BF_MONO の縁。中はどの塗り方でも COLOR_3DFACE で塗る。
 //! - DFCS_CHECKED の押しボタンの中は、DC の座標の x + y が奇数の画素が COLOR_3DHILIGHT の市松になる。
-//! - 矢印の三角はスクロールバーと同じ形 ([`glyph::runs`])。押すと右下へ 1 画素ずれる。DFCS_INACTIVE は押していてもずれず、
+//! - 矢印の三角はスクロールバーと同じ形 ([`crate::scrollctl::glyph::runs`])。押すと右下へ 1 画素ずれる。DFCS_INACTIVE は押していてもずれず、
 //!   COLOR_3DHILIGHT を 1 画素右下に、COLOR_3DSHADOW を元の位置に塗る。DFCS_HOT の矢印は COLOR_HOTLIGHT。押しボタンは
 //!   DFCS_INACTIVE と DFCS_HOT で変わらない。
 //! - 縁の内側が空なら、塗ったうえで FALSE を返す。DFCS_ADJUSTRECT は内側の矩形を返す。
@@ -35,7 +35,6 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
-use sake_geom::Rect;
 
 use self::arrow::{arrow, inked};
 use self::square::{Square, square};
