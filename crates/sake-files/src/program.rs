@@ -12,6 +12,7 @@ use crate::open::stored;
 use crate::processes::Process;
 use crate::shown::{Device, Kind, Shown};
 use crate::store::Store;
+use crate::tree::Listing;
 use crate::tree::{Fixed, Ipc, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, RIGHTS, Told};
 
 /// `/proc/<番号>` の `cmdline` と `stat` の権限 (誰でも読める)。
@@ -213,9 +214,10 @@ impl<S: Store> Files<S> {
         }
     }
 
-    /// `/proc` の下に、プロセス `process` の `fd` のディレクトリを置く。
-    pub(super) fn expose_descriptors(&mut self, path: &[u8], process: Process, (system, owner): (Identity, Identity)) -> Answer<()> {
-        self.tree.plant_descriptors(&self.rules, path, process, system, owner)
+    /// `/proc` の下の `inner` に、プロセス `process` の `fd` と `fdinfo` のディレクトリを置く。`fdinfo` の節を返す。
+    pub(super) fn expose_descriptors(&mut self, inner: &[u8], process: Process, (system, owner): (Identity, Identity)) -> Answer<NodeId> {
+        self.tree.plant_descriptors(&self.rules, &[inner, b"/fd".as_slice()].concat(), (process, Listing::Links), system, owner)?;
+        self.tree.plant_descriptors(&self.rules, &[inner, b"/fdinfo".as_slice()].concat(), (process, Listing::Details), system, owner)
     }
 
     /// `/proc` の下に一つ置く。

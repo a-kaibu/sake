@@ -6463,6 +6463,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wasapivolume"
+about = "IAudioEndpointVolume のゲスト (`guest/wasapivolume.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wasapinotify"
+about = "IAudioEndpointVolume の変化の通知のゲスト (`guest/wasapinotify.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wasapiclient3"
 about = "IAudioClient2 と IAudioClient3 の照会・性質・共有の周期のゲスト (`guest/wasapiclient3.c`)。"
 golden = true
@@ -7996,6 +8008,12 @@ codepage = 1252
 [[guest]]
 name = "childowner"
 about = "子のウィンドウを持ち主にして作るウィンドウ (`guest/childowner.c`、Castle of the Winds)。"
+exit = 42
+golden = true
+
+[[guest]]
+name = "maxowner"
+about = "最大化した本体の子を持ち主にした窓を壊す (`guest/maxowner.c`、Castle of the Winds)。"
 exit = 42
 golden = true
 
@@ -14032,6 +14050,21 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dbgsym"
+about = "dbghelp の始めと終わり・番地のモジュール (`guest/dbgsym.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dbgsym"
+about = "dbgsym を x64 で (`guest/x64dbgsym.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "dbgstra"
 about = "デバッガの付いていないプロセスの OutputDebugStringAを確かめるゲスト (`guest/dbgstra.c`)。"
 golden = true
@@ -17318,6 +17351,17 @@ golden = true
 [[guest]]
 name = "x64crtcvt"
 about = "x64 の msvcrt の _ecvt・_fcvt・_gcvt のゲスト (`guest/x64crtcvt.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "crtrecase"
+about = "msvcrt の文字列の書き換え (_wcsrev・_strlwr_s など)、照合、字の判定、_wtof・_lfind_s のゲスト (`guest/crtrecase.c`)。"
+golden = true
+
+[[guest]]
+name = "x64crtrecase"
+about = "x64 の msvcrt の文字列の書き換えと照合のゲスト (`guest/x64crtrecase.c`)。"
 golden = true
 machine = "x64"
 

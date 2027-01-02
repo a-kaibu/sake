@@ -2,6 +2,9 @@
 //!
 //! 機械の様子の欄は、CPU が一つで、節が一つで、大きいページを使わず、命令の投機の弱さを持たない機械のもの。
 
+mod descriptor;
+pub use self::descriptor::{Opening, fdinfo};
+
 use std::ops::Range;
 use sake_num::{Absent, OrAbsent};
 
