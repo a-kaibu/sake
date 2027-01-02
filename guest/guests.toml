@@ -7629,6 +7629,11 @@ about = "選んだソース 825 個を翻訳する d3dcompiler_47.dll の D3DCom
 golden = true
 
 [[guest]]
+name = "d3dcasfloat"
+about = "asfloat の定数の D3DCompile の答えのゲスト (`guest/d3dcasfloat.c`)。"
+golden = true
+
+[[guest]]
 name = "d3dcfold"
 about = "定数をまとめる式の D3DCompile の答えのゲスト (`guest/d3dcfold.c`)。"
 golden = true
