@@ -25,11 +25,9 @@ impl Windows {
     fn covering(&self, hwnd: Hwnd) -> impl Iterator<Item = (Hwnd, &Window)> {
         core::iter::successors(Some(hwnd), |&at| self.parent_of(at)).flat_map(move |at| {
             let clipping = self.0.get(&at).filter(|window| window.style & WS_CLIPSIBLINGS != 0);
-            let above = clipping.and_then(|_| self.parent_of(at)).and_then(|parent| self.0.get(&parent)).map_or(&[][..], |parent| {
-                let end = parent.children.iter().position(|&child| child == at);
-                end.and_then(|end| parent.children.get(..end)).unwrap_or_default()
-            });
-            above.iter().filter_map(|&child| self.0.get(&child).filter(|window| window.visible()).map(|window| (child, window)))
+            let parent = clipping.and_then(|_| self.parent_of(at)).and_then(|parent| self.0.get(&parent));
+            let above = parent.into_iter().flat_map(move |parent| parent.children.iter().take_while(move |&&child| child != at));
+            above.filter_map(|&child| self.0.get(&child).filter(|window| window.visible()).map(|window| (child, window)))
         })
     }
 

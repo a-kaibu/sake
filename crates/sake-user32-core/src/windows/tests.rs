@@ -254,8 +254,7 @@ proptest! {
             windows.get_mut(parent).expect("親").children.push(named(index));
         }
         let point = Point { x, y };
-        for (index, (_, _, clips)) in (1..).zip(&children) {
-            let above = children.iter().take((index - 1) as usize);
+        for (above, (index, (_, _, clips))) in (1..).zip(&children).enumerate().map(|(count, child)| (children.iter().take(count), child)) {
             let hidden = *clips && above.into_iter().any(|((left, top, width, height), visible, _)| *visible && holds(rect(*left, *top, *width, *height), point));
             let whole = part(0, 0, 10, 10);
             let left = windows.exposed(named(index), whole, Point { x: 0, y: 0 });
