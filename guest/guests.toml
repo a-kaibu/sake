@@ -6752,6 +6752,16 @@ about = "一部だけ書いた色を読まない頂点シェーダーの描画�
 golden = true
 
 [[guest]]
+name = "d3d8solidproj"
+about = "立方体と体積のテクスチャの座標を割る旗を測る Direct3D 8 のゲスト (`guest/d3d8solidproj.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8shortproj"
+about = "成分の足りない座標の組を割る旗を測る Direct3D 8 のゲスト (`guest/d3d8shortproj.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
