@@ -131,8 +131,16 @@ pub(crate) fn begin(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Region, Vec<
     if !paint.update.areas().iter().fold(whole.clone(), |left, part| left.without(*part)).is_empty() {
         return Err(unsupported(API, User32Case::UnmeasuredControlFace));
     }
-    let erase = Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) });
-    Ok((whole, if paint.erase { vec![erase] } else { Vec::new() }))
+    Ok((whole, erasing(hwnd, paint.erase)))
+}
+
+/// 消去を求められていれば (`erase`)、`hwnd` へ WM_ERASEBKGND を送る段。
+///
+/// # 契約
+/// - 後: 上の通り @test(sake::guests listshow::the_default_host_matches_windows)
+pub(crate) fn erasing(hwnd: Hwnd, erase: bool) -> Vec<Step> {
+    let send = Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) };
+    if erase { vec![Step::Send(send)] } else { Vec::new() }
 }
 
 /// ボタン `hwnd` の WM_PAINT。

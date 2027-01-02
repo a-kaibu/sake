@@ -1,0 +1,100 @@
+//! 画面に出した一覧の描き直しを求める所 (Windows 実機 guest/listshow.golden の keys・edits・refill)。
+//!
+//! - 状態の変わった項目は、その行のクライアントの幅の全体。
+//! - 文字か像の変わった枡は、その枡だけ。
+//! - 足した項目は、その行から下の全体。
+//! - 全ての項目を消すと、クライアントの全体。
+//! - 描くときは、更新の領域に掛かる行の全ての列を、更新の領域で切り抜いて描く。
+
+use sake_geom::Size;
+use sake_raster::gdi::region::Area;
+
+use super::items_face::{Cell, Painting};
+use super::state::ListView;
+
+#[cfg(test)]
+mod tests;
+
+/// 画面の絵が古くなった所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stale {
+    /// 一つの枡。
+    Cell(Cell),
+    /// 項目の行。
+    Row(u32),
+    /// 項目の行と、その下の全体。
+    From(u32),
+    /// クライアントの全体。
+    All,
+}
+
+/// 見える一覧が、絵の変わるメッセージのうち描き直せるもの: WM_KEYDOWN、WM_KEYUP、WM_CHAR、LVM_SETITEMA、LVM_INSERTITEMA、
+/// LVM_DELETEALLITEMS、LVM_SETITEMSTATE、LVM_SETITEMTEXTA、LVM_SETITEMW、LVM_INSERTITEMW、LVM_SETITEMTEXTW。
+///
+/// # 契約
+/// - 後: 上のメッセージは真 @test(a_repainted_message_is_not_one_that_keeps_the_picture)
+#[must_use]
+pub const fn repaints(message: u32) -> bool {
+    matches!(message, 0x0100..=0x0102 | 0x1006 | 0x1007 | 0x1009 | 0x102B | 0x102E | 0x104C | 0x104D | 0x1074)
+}
+
+/// 項目の状態が `before` から `after` に変わって古くなる所。
+///
+/// # 契約
+/// - 後: 全ての項目が無くなれば全体、減れば残りの次の行から下、他は状態の違う行 @test(only_the_changed_rows_are_stale)
+#[must_use]
+pub fn changed(before: &[u32], after: &[u32]) -> Vec<Stale> {
+    if after.len() < before.len() {
+        return vec![match u32::try_from(after.len()) {
+            Ok(0) | Err(_) => Stale::All,
+            Ok(first) => Stale::From(first),
+        }];
+    }
+    (0u32..).zip(before.iter().zip(after)).filter(|(_, (was, is))| was != is).map(|(item, _)| Stale::Row(item)).collect()
+}
+
+impl ListView {
+    /// 大きさ `client` のクライアントの中の、古くなった所 `stale` の長方形。クライアントに見えない所は `None`。
+    ///
+    /// # 契約
+    /// - 後: 空でなく、クライアントの中の長方形 @test(a_stale_area_stays_inside_the_client)
+    #[must_use]
+    pub fn stale_area(&self, client: Size<u32>, stale: Stale) -> Option<Area> {
+        let (width, height) = (i64::from(client.width), i64::from(client.height));
+        let view = self.view(client.height);
+        let top = |item: u32| (item >= view.top).then(|| i64::from(view.row_top(item)));
+        let line = i64::from(self.line);
+        let area = match stale {
+            Stale::All => Area { left: 0, top: 0, right: width, bottom: height },
+            Stale::Row(item) => {
+                let top = top(item)?;
+                Area { left: 0, top, right: width, bottom: top.saturating_add(line) }
+            }
+            Stale::From(item) => Area { left: 0, top: top(item.max(view.top))?, right: width, bottom: height },
+            Stale::Cell(Cell { item, column }) => {
+                let at = usize::try_from(column).ok()?;
+                let left = self.columns.iter().take(at).fold(0_i64, |sum, column| sum.saturating_add(i64::from(column.width)));
+                let right = left.saturating_add(i64::from(self.columns.get(at)?.width));
+                let top = top(item)?;
+                Area { left, top, right, bottom: top.saturating_add(line) }
+            }
+        };
+        let inside = Area { left: area.left, top: area.top, right: area.right.min(width), bottom: area.bottom.min(height) };
+        (inside.left < inside.right && inside.top < inside.bottom).then_some(inside)
+    }
+
+    /// 枡 `cells` のうち、行が更新の領域 `update` に掛かるもの。
+    ///
+    /// # 契約
+    /// - 後: 行の上下の範囲がどれかの長方形と重なる枡を、元の順に @test(only_the_rows_in_the_update_are_repainted)
+    #[must_use]
+    pub fn repainted(&self, mut cells: Vec<Cell>, painting: Painting, update: &[Area]) -> Vec<Cell> {
+        let view = self.view(painting.height);
+        let line = i64::from(self.line);
+        cells.retain(|cell| {
+            let top = i64::from(view.row_top(cell.item));
+            update.iter().any(|area| area.top < top.saturating_add(line) && area.bottom > top)
+        });
+        cells
+    }
+}

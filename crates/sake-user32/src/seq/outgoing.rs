@@ -191,7 +191,8 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(super) fn picture(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, picture: Picture) -> Result<Reply, End> {
     let Picture { window, images, index, x, y, selected } = picture;
-    let handle = crate::needs::window_dc(ctx, window, None)?;
+    let clip = update_or_whole(ctx, window)?;
+    let handle = crate::needs::window_dc(ctx, window, Some(clip))?;
     let target = crate::needs::api_gate(ctx, Dll::Comctl32, "ImageList_Draw")?;
     let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
     sequence.sent = Some(Sent { check: Check::Nothing, fixed: None, lent: Some(Lent::Dc(handle)) });
@@ -199,6 +200,16 @@ pub(super) fn picture(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, picture: Pi
     let words = [images, index, handle.0, x.cast_unsigned(), y.cast_unsigned(), style];
     let args = words.into_iter().map(Arg::Value).collect();
     Ok(Reply::Call(Callback { target, args, then: UserThen::Sequence.then() }))
+}
+
+/// `window` の描ける所を切り抜く領域: 更新の領域があればそれ、無ければウィンドウの全体。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ `End`
+/// - 後: 上の通り @test(sake::guests listshow::the_default_host_matches_windows)
+pub(crate) fn update_or_whole(ctx: &Ctx<'_, '_, User>, window: Hwnd) -> Result<Region, End> {
+    let update = ctx.dll().paints.get(window).map_or_default(|paint| Region::clone(&paint.update));
+    Ok(if update.is_empty() { Region::rect(super::window_bounds(ctx, window)?) } else { update })
 }
 
 /// ILD_TRANSPARENT。
