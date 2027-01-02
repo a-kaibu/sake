@@ -1,6 +1,7 @@
 //! ペンの線と、走査した区間の塗りの画素。
 
 use proptest::prelude::*;
+use crate::line::Drawn;
 use sake_num::Clamped as _;
 use sake_ordered::BTreeMap;
 use sake_raster::gdi::figure::{Figure, Spot};
@@ -70,7 +71,7 @@ proptest! {
 
     #[test]
     fn a_solid_pen_lights_every_spot_and_a_null_pen_none(row in 0i64..8, width in 0u32..8, null in any::<bool>()) {
-        let spots: Vec<(i64, i64)> = (0..i64::from(width)).map(|x| (x, row)).collect();
+        let spots = Drawn { count: u64::from(width), seen: (0..width).map(|x| (u64::from(x), (i64::from(x), row))).collect() };
         let (answer, found) = drawn(pen(if null { 5 } else { 0 }, 1), |board| {
             let drawing = pen_draw(board.canvas, board.dc, board.target)?;
             board.stroke(&drawing, Phase::Onward, &spots)?;
