@@ -418,7 +418,7 @@ typedef HRESULT(WINAPI *DESC_OF)(void *, D3DXHANDLE, void *);
 /* 別の効果のハンドルを渡した時に、どちらの効果が変わるか。 */
 static void foreign(const char *what, const DWORD *data, DWORD length, const char *name) {
     void *first = NULL, *second = NULL, *errors = NULL;
-    D3DXHANDLE handle, technique, pass, later;
+    D3DXHANDLE handle, technique, pass, later, recorded;
     DWORD desc[11], i;
     seen_count = 0;
     put(what);
@@ -469,8 +469,34 @@ static void foreign(const char *what, const DWORD *data, DWORD length, const cha
     effect = first;
     values_of(name, 1);
     effect = second;
-    end_block("second block");
+    recorded = end_block("second block");
+    /* 記録した呼び出しは、どちらの効果に当てるとどちらを変えるか。 */
     effect = first;
+    set_float(name, 11);
+    apply("second block on first", recorded);
+    values_of(name, 1);
+    effect = second;
+    apply("second block on second", recorded);
+    values_of(name, 1);
+    effect = first;
+    values_of(name, 1);
+    /* 中身の違う効果のテクニックのハンドルは、何を選ぶか。 */
+    {
+        void *third = NULL;
+        D3DXHANDLE good;
+        said("D3DXCreateEffect", D3DXCreateEffect(&device, VALID_EFFECT, sizeof VALID_EFFECT, NULL, NULL, 0, NULL, &third, &errors));
+        effect = third;
+        good = METHOD(effect, 12, TECHNIQUE_AT)(effect, 1);
+        effect = second;
+        said("SetTechnique 0", METHOD(effect, 58, CHOOSE)(effect, METHOD(effect, 12, TECHNIQUE_AT)(effect, 0)));
+        said("SetTechnique other", METHOD(effect, 58, CHOOSE)(effect, good));
+        for (i = 0; i < 3; i++) {
+            line("current is own", METHOD(effect, 59, CURRENT_OF)(effect) == METHOD(effect, 12, TECHNIQUE_AT)(effect, i));
+        }
+        line("current is third", METHOD(effect, 59, CURRENT_OF)(effect) == good);
+        released("third", third);
+        effect = first;
+    }
     begin_block();
     effect = second;
     said("SetFloat while first records", METHOD(effect, 30, FLOAT_OF)(effect, handle, 77));
