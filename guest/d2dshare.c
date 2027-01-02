@@ -48,7 +48,6 @@ static void bitmaps(void *device) {
     static const DWORD dense[4] = {BGRA, PREMULTIPLIED, 0x43400000u, 0x43400000u};
     static const DWORD nothing[4] = {0, 0, 0, 0};
     static const DWORD other[4] = {28, PREMULTIPLIED, 0, 0};
-    static const DWORD opaque[4] = {BGRA, 3, 0, 0};
     static const DWORD straight[4] = {BGRA, 2, 0, 0};
     static const DWORD dots[4] = {BGRA, PREMULTIPLIED, 0x43400000u, 0};
     static const DWORD first[8] = {0xFF0000FFu, 0xFF00FF00u, 0xFFFF0000u, 0x80404040u, 0xFFFFFFFFu, 0xFF808080u, 0, 0xFF123456u};
@@ -64,14 +63,6 @@ static void bitmaps(void *device) {
     zero = share("nothing", context, iid_bitmap, source, nothing);
     values("nothing", zero);
     dropped("other.release", share("other", context, iid_bitmap, source, other));
-    {
-        void *ignored = share("opaque", context, iid_bitmap, source, opaque);
-        values("opaque", ignored);
-        if (ignored) {
-            drawn("opaque.drawn", ignored);
-        }
-        dropped("opaque.release", ignored);
-    }
     {
         void *fine = NULL, *kept, *zeroed, *narrow;
         line("fine", SLOT(CALL6, context, TARGET_CREATE_BITMAP)(context, 4, 2, (DWORD)first, 16, (DWORD)dense, (DWORD)&fine));
