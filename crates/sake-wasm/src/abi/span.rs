@@ -5,6 +5,7 @@ use sake_guestmem::backing::{Generation, MapId};
 use sake_guestmem::Page;
 use sake_isa::Address;
 use std::rc::Rc;
+use sake_num::{Absent, OrAbsent};
 
 /// 実行中のブロックの命令が占めるバイト (`start` から `bytes` バイト。番地の型 `A` の端で回る)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,10 +66,7 @@ impl<A: Copy> Spans<A> {
     }
 
     fn callees(&self) -> &[Span<A>] {
-        match &self.callees {
-            Some(callees) => callees,
-            None => &[],
-        }
+        self.callees.as_deref().absent(Absent::Empty, &[])
     }
 
     /// 全ての範囲 (先頭が最初)。
@@ -136,10 +134,7 @@ impl<P: Copy> Watch<P> {
     }
 
     fn held(&self) -> impl Iterator<Item = Held<P>> {
-        let rest: &[Held<P>] = match &self.rest {
-            Some(rest) => rest,
-            None => &[],
-        };
+        let rest: &[Held<P>] = self.rest.as_deref().absent(Absent::Empty, &[]);
         core::iter::once(self.first).chain(self.second).chain(rest.iter().copied())
     }
 
