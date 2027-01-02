@@ -18,6 +18,8 @@ pub enum Ipc {
 pub enum Told {
     /// プロセスのメモリの対応の並び (`/proc/<番号>/maps`)。
     Maps(Process),
+    /// `/proc/locks`。
+    Locks,
     /// `/proc/<番号>/fdinfo/<記述子>`。
     Descriptor(Process, i32),
     /// プロセスのアドレス空間 (`/proc/<番号>/mem`)。読み書きの位置は番地で、内容は持たず、OS の層が空間を読み書きする。

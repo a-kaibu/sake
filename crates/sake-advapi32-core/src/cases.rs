@@ -87,3 +87,14 @@ sake_core::cases! {
         UnwritableReceiver = "書けない受け取り先",
     }
 }
+
+sake_core::cases! {
+    /// イベントログの、扱わない使い方。
+    EventLogCase {
+        RemoteServer = "他の機械への RegisterEventSource (サーバーの名前が空でない)",
+        HandlesExhausted = "渡すハンドルが尽きた",
+        UnreadableText = "読めない文字列か文字列の配列",
+        UserSid = "利用者の SID を付けた ReportEvent",
+        LongBeyondAscii = "大きさの上限の近くの、ASCII の外の字のある A の文字列の ReportEvent",
+    }
+}

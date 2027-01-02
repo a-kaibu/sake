@@ -146,6 +146,19 @@ impl Records {
         }
     }
 
+    /// 持たれている範囲の鍵の、付く先と持ち主と範囲と種類の並び。
+    pub(crate) fn held(&self) -> Vec<(Locked, Owner, Extent, Lock)> {
+        let mut held = Vec::new();
+        for (&file, holdings) in &self.files {
+            for holding in holdings {
+                for &(extent, lock) in &holding.ranges {
+                    held.push((file, holding.owner, extent, lock));
+                }
+            }
+        }
+        held
+    }
+
     /// `owner` の `file` の鍵を全て外す。
     pub(crate) fn forget(&mut self, file: Locked, owner: Owner) {
         self.set(file, (owner, None), (Extent { first: 0, last: u64::MAX }, None));

@@ -1,5 +1,7 @@
 //! `/proc` の内容を作る。
 
+mod locklist;
+
 use sake_linux_core::inotify;
 use sake_mem::guest::len64;
 use sake_files::{SocketLink, Fixed, IdFile, Ipc, Told, Transport};
@@ -19,8 +21,8 @@ use sake_linux_core::status::self;
 use sake_linux_core::schedule::Exit;
 use crate::end::{End, Unsupported, state};
 use sake_files::Detail;
-use sake_files::{Shown, outside_number, pipe_number};
 use crate::calls::files::CLOSE_ON_EXEC;
+use crate::calls::stat::shown_inode;
 use crate::machine::Machine;
 use crate::errno::Errno;
 use crate::signals::Signals;
@@ -64,7 +66,7 @@ impl<M: Machine> Processes<M> {
                 let Some((area, arguments)) = self.arguments(memories, task, self.process_behind(task, process.0))? else { return Ok(failure(Errno::NoProcess)) };
                 cmdline::environment(&area, arguments, asked).to_vec()
             }
-            Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(..) | Told::Maps(_) | Told::Descriptor(..) | Told::Sizes(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Listed(_) | Told::Paging | Told::LocalSockets | Told::IdMap(..) | Told::TimeOffsets(_) | Told::Fixed(_) => {
+            Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(..) | Told::Maps(_) | Told::Descriptor(..) | Told::Sizes(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Listed(_) | Told::Paging | Told::Locks | Told::LocalSockets | Told::IdMap(..) | Told::TimeOffsets(_) | Told::Fixed(_) => {
                 if from == 0 || disk.files.kept(fd).is_none() {
                     let Some(line) = self.text(memories, task, disk, told, clocks)? else { return Ok(failure(Errno::NoProcess)) };
                     disk.files.keep(fd, line).map_err(broken)?;
@@ -100,6 +102,7 @@ impl<M: Machine> Processes<M> {
             Told::TimeOffsets(process) => Some(disk.times.offsets_for_children(self.process_behind(task, process.0)).listed()),
             Told::Processors => Some(cpuinfo::cpuinfo(&self.machine.processor())),
             Told::Memory => Some(self.usage(memories, task, disk)?.meminfo()),
+            Told::Locks => Some(locklist::proc_locks(disk)?),
             Told::Paging => Some(self.usage(memories, task, disk)?.vmstat()),
             Told::Listed(list) => Some(self.listed(memories, task, disk, list)?),
             Told::Uptime => Some(system::uptime(system::Ran { uptime: clocks.uptime, busy: self.busy, shift: boot_shift(disk, task.thread) })),
@@ -258,12 +261,7 @@ impl<M: Machine> Processes<M> {
             Detail::Untold => return Err(End::Unsupported(Unsupported::DescriptorDetails)),
             Detail::Plain(details) => details,
         };
-        let inode = match details.shown {
-            Shown::Node(stat) => stat.number,
-            Shown::Pipe { number, .. } | Shown::Socket { number, .. } => pipe_number(number),
-            Shown::Outside(outside) => outside_number(outside),
-            Shown::Anonymous | Shown::Ring { .. } => return Err(state("中身の行を持つもの")),
-        };
+        let inode = shown_inode(&details.shown);
         let close = if details.close_on_exec { CLOSE_ON_EXEC } else { 0 };
         let flags = calls::status_word(M::ABI, details.opened) | close;
         let mount = volume::mount_number(calls::volume::mount(details.mounted));

@@ -3,6 +3,7 @@
 pub mod area;
 pub mod calls;
 pub mod create;
+pub mod frames;
 pub mod dib;
 pub mod file;
 pub mod from_gdi;

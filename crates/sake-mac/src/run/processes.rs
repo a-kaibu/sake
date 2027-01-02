@@ -84,6 +84,11 @@ impl Process {
         earliest
     }
 
+    /// 他のプロセスの属する所を、今のプロセスに置く。
+    pub(super) fn enroll(&mut self) {
+        self.libc.kin.members = self.family.others.iter().map(|process| process.libc.kin.member(process.pid)).collect();
+    }
+
     /// 次に作るプロセスの番号。
     fn number(&mut self) -> u32 {
         let number = self.family.last.max(self.pid).saturating_add(1);
@@ -103,12 +108,16 @@ impl Process {
         files.fork(child)?;
         files.switch(child)?;
         let pid_at = launch.pid_at;
+        let own_group = launch.attributes.flags & flag::SETPGROUP != 0;
         let defaults = if launch.attributes.flags & flag::SETSIGDEF == 0 { 0 } else { launch.attributes.defaults };
         let made = Process::started(spaces, files, launch, options);
         files.switch(sake_files::Process(self.pid))?;
         let mut made = made?;
         made.pid = number;
         made.libc.kin.parent = Some(self.pid);
+        let parent = self.libc.kin.member(self.pid);
+        made.libc.kin.group = if own_group { number } else { parent.group };
+        made.libc.kin.session = parent.session;
         made.signals.actions = self.signals.actions.executed(defaults);
         made.signals.thread.mask = self.signals.thread.mask;
         self.libc.kin.children.add(number);
@@ -135,6 +144,8 @@ impl Process {
         made.libc.kin.parent = self.libc.kin.parent;
         made.libc.kin.children = std::mem::take(&mut self.libc.kin.children);
         made.libc.kin.account = self.libc.kin.account;
+        made.libc.kin.group = self.libc.kin.group;
+        made.libc.kin.session = self.libc.kin.session;
         made.pid = self.pid;
         made.steps = self.steps;
         made.pipe = self.pipe;
@@ -156,6 +167,8 @@ impl Process {
         cpu.set_reg(Reg::Rax, 0);
         let mut made = Process { process, layout, thread, cpu, steps: 0, pipe: self.pipe, libc, pending: Pending::default(), signals: self.signals.forked(), turns: Turns::default(), pid: number, family: Family::default() };
         made.libc.kin.parent = Some(self.pid);
+        let parent = self.libc.kin.member(self.pid);
+        (made.libc.kin.group, made.libc.kin.session) = (parent.group, parent.session);
         self.libc.kin.children.add(number);
         self.cpu.set_reg(Reg::Rax, number.into());
         self.family.others.push_back(made);
