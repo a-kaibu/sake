@@ -3,7 +3,7 @@ use std::collections::VecDeque;
 use proptest::prelude::*;
 
 use crate::errno::Errno;
-use crate::uring::{BufferLength, Buffer, Change, Choice, Completion, Entry, Fate, Groups, Offered, Operation, Provision, Use, Verdict, buffer_flags, fate, judge};
+use crate::uring::{Buffer, BufferLength, Change, Choice, Completion, ELEMENT_BYTES, Entry, Fate, Groups, Mapping, Offered, Operation, Provision, Rejection, RingAsking, Use, Verdict, admits_ring, asked_group, asked_status, buffer_flags, fate, judge};
 
 /// 組の手本。
 type Model = sake_ordered::BTreeMap<u16, VecDeque<Offered>>;
@@ -20,13 +20,14 @@ fn selecting(opcode: u8, operation_flags: u32, length: u32, group: u16) -> Optio
 proptest! {
     #[test]
     fn groups_are_used_in_the_order_given(
-        steps in proptest::collection::vec((0_u8..4, 0_u16..3, 0_u32..5, 0_u32..40, any::<u16>()), 0..24),
+        steps in proptest::collection::vec((0_u8..4, prop_oneof![0_u16..3, Just(900_u16)], 0_u32..5, 0_u32..40, any::<u16>()), 0..24),
     ) {
-        let (mut groups, mut model) = (Groups::default(), Model::new());
+        let (mut groups, mut model, mut array) = (Groups::default(), Model::new(), false);
         for (step, group, count, length, first) in steps {
             match step {
                 0 => {
-                    groups.provide(Provision { group, address: 0x1000, length, count, first });
+                    prop_assert_eq!(groups.provide(Provision { group, address: 0x1000, length, count, first }), Ok(()));
+                    array |= group < 64;
                     let buffers = model.entry(group).or_default();
                     for at in 0..count {
                         let address = 0x1000_u64.wrapping_add(u64::from(at.wrapping_mul(length)));
@@ -41,6 +42,7 @@ proptest! {
                             buffers.drain(..removed);
                             Ok(removed)
                         }
+                        None if array && group < 64 => Ok(0),
                         None => Err(Errno::NoEntry),
                     };
                     prop_assert_eq!(groups.remove(group, wanted), expected);
@@ -48,18 +50,103 @@ proptest! {
                 _ => {
                     let taken = groups.take(group);
                     prop_assert_eq!(taken, model.get_mut(&group).and_then(VecDeque::pop_front));
+                    prop_assert_eq!(groups.mapping(group), None);
                     let Some(buffer) = taken else { continue };
                     let fitted = buffer.fitted(count);
                     prop_assert!(fitted <= buffer.length && (count == 0 || fitted <= count));
                     prop_assert_eq!(buffer.flags(), buffer_flags(buffer.id));
                     prop_assert_eq!((buffer.flags() & 0xFFFF, buffer.flags() >> 16), (1, u32::from(buffer.id)));
+                    let fate = if step == 3 { Fate::Returned } else { Fate::Used };
+                    groups.settle(group, buffer, fate);
                     if step == 3 {
-                        groups.put_back(group, buffer);
                         model.entry(group).or_default().push_front(buffer);
                     }
                 }
             }
         }
+    }
+
+    #[test]
+    fn ring_groups_follow_the_head(
+        group in prop_oneof![0_u16..3, Just(900_u16)],
+        order in 0_u32..4,
+        used in 0_u16..12,
+        tail in any::<u16>(),
+        element in any::<[u8; 16]>(),
+        listed in 0_u32..2,
+    ) {
+        let entries = 1_u16 << order;
+        let mut groups = Groups::default();
+        prop_assert_eq!(groups.head(group), Err(Errno::NoEntry));
+        prop_assert_eq!(groups.unmap(group), Err(Errno::NoEntry));
+        prop_assert_eq!(groups.provide(Provision { group, address: 0x1000, length: 8, count: listed, first: 0 }), Ok(()));
+        if listed > 0 {
+            prop_assert_eq!(groups.registrable(group), Err(Errno::Exists));
+            prop_assert_eq!((groups.head(group), groups.unmap(group)), (Err(Errno::Invalid), Err(Errno::Invalid)));
+            return Ok(());
+        }
+        prop_assert_eq!(groups.registrable(group), Ok(()));
+        groups.map(RingAsking { address: 0x2000, entries, group });
+        prop_assert_eq!(groups.registrable(group), Err(Errno::Exists));
+        prop_assert_eq!(groups.provide(Provision { group, address: 0x1000, length: 8, count: 1, first: 0 }), Err(Errno::Invalid));
+        prop_assert_eq!(groups.remove(group, 1), Err(Errno::Invalid));
+        prop_assert_eq!(groups.take(group), None);
+        let buffer = Offered::read(&element);
+        prop_assert_eq!(&buffer.address.to_le_bytes(), &element[..8]);
+        prop_assert_eq!(&buffer.length.to_le_bytes(), &element[8..12]);
+        prop_assert_eq!(&buffer.id.to_le_bytes(), &element[12..14]);
+        for _ in 0..used {
+            groups.settle(group, buffer, Fate::Returned);
+            groups.settle(group, buffer, Fate::Used);
+        }
+        prop_assert_eq!(groups.head(group), Ok(used));
+        let mapping = groups.mapping(group).unwrap();
+        prop_assert_eq!(mapping, Mapping { head: used, mask: entries.wrapping_sub(1) });
+        let place = u32::from(used.checked_rem(entries).unwrap()).wrapping_mul(ELEMENT_BYTES);
+        prop_assert_eq!(mapping.next(tail), (tail != used).then_some(place));
+        prop_assert_eq!(groups.unmap(group), Ok(()));
+        prop_assert_eq!(groups.mapping(group), None);
+        prop_assert_eq!(groups.head(group), Err(if group < 64 { Errno::Invalid } else { Errno::NoEntry }));
+    }
+
+    #[test]
+    fn ring_registrations_are_checked_as_linux_does(
+        address in prop_oneof![Just(0_u64), Just(0x2000), Just(0x2001)],
+        entries in prop_oneof![0_u32..10, Just(32768), Just(65536), any::<u32>()],
+        group in prop_oneof![any::<u16>()],
+        flags in 0_u16..4,
+        reserved in 0_u8..2,
+    ) {
+        let mut bytes = [0; 40];
+        bytes[..8].copy_from_slice(&address.to_le_bytes());
+        bytes[8..12].copy_from_slice(&entries.to_le_bytes());
+        bytes[12..14].copy_from_slice(&group.to_le_bytes());
+        bytes[14..16].copy_from_slice(&flags.to_le_bytes());
+        bytes[39] = reserved;
+        let invalid = Err(Rejection::Errno(Errno::Invalid));
+        let mapped = flags == 1;
+        let expected = if reserved != 0 || flags > 1 || (!mapped && address == 0x2001) || (mapped && address != 0) {
+            invalid
+        } else if !mapped && address == 0 {
+            Err(Rejection::Errno(Errno::BadAddress))
+        } else if !entries.is_power_of_two() || entries >= 65536 {
+            invalid
+        } else if mapped {
+            Err(Rejection::Unheld)
+        } else {
+            Ok(RingAsking { address, entries: u16::try_from(entries).unwrap(), group })
+        };
+        prop_assert_eq!(admits_ring(&bytes), expected);
+        prop_assert_eq!(asked_group(&bytes), if reserved != 0 || flags != 0 { Err(Errno::Invalid) } else { Ok(group) });
+        let mut status = [0; 40];
+        status[..4].copy_from_slice(&entries.to_le_bytes());
+        status[39] = reserved;
+        let asked = match u16::try_from(entries) {
+            _ if reserved != 0 => Err(Errno::Invalid),
+            Ok(group) => Ok(group),
+            Err(_) => Err(Errno::NoEntry),
+        };
+        prop_assert_eq!(asked_status(&status), asked);
     }
 
     #[test]

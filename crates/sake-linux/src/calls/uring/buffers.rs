@@ -107,7 +107,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     /// `pages` の全てのページに内容を置き、書けることを確かめる (`FOLL_WRITE`)。
-    fn writable(&mut self, pages: &std::ops::Range<u64>) -> Result<(), Failure> {
+    pub(super) fn writable(&mut self, pages: &std::ops::Range<u64>) -> Result<(), Failure> {
         let mut page = pages.start;
         while page < pages.end {
             let mut byte = [0];

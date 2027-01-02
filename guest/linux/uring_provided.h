@@ -52,7 +52,8 @@ static void ring_providing(struct ring_view *ring) {
     ring_now("two", ring, ring_provide_of(ring_pool[0], 16, 2, 10, 1), 606);
     ring_now("two more", ring, ring_provide_of(ring_pool[2], 16, 2, 20, 1), 607);
     ring_now("remove none", ring, ring_unprovide_of(0, 1), 608);
-    ring_now("remove of no group", ring, ring_unprovide_of(1, 9), 609);
+    // (番号の小さい組は、版によって渡す前から在る)
+    ring_now("remove of no group", ring, ring_unprovide_of(1, 900), 609);
     ring_now("remove one", ring, ring_unprovide_of(1, 1), 610);
     ring_now("remove too many", ring, ring_unprovide_of(100, 1), 611);
     ring_now("remove from empty", ring, ring_unprovide_of(1, 1), 612);
@@ -179,6 +180,70 @@ static void ring_receiving_repeatedly(struct ring_view *ring) {
     call3(CALL_CLOSE, (word)ends[0], 0, 0);
 }
 
+// ゲストのメモリの輪から選ぶ組。
+static struct ring_element { u32 address, high, length; unsigned short id, tail; } ring_chosen[4] __attribute__((aligned(4096)));
+
+static void ring_offer(u32 slot, const char *at, u32 length, u32 id) {
+    volatile struct ring_element *element = &ring_chosen[slot & 3];
+    element->address = (word)at;
+    element->high = 0;
+    element->length = length;
+    element->id = (unsigned short)id;
+}
+
+static void ring_registering(struct ring_view *ring, const char *name, u32 operation, u32 group, u32 entries, u32 flags) {
+    struct { u32 address, high, entries; unsigned short group, flags; u32 reserved[6]; } asked = {(word)ring_chosen, 0, entries, (unsigned short)group, (unsigned short)flags, {0}};
+    if (operation != 22) { asked.address = 0; asked.entries = 0; }
+    number(name, call4(CALL_RING_REGISTER, (word)ring->fd, operation, (word)&asked, 1));
+}
+
+static void ring_status(struct ring_view *ring, const char *name, u32 group) {
+    u32 asked[10] = {group};
+    number(name, call4(CALL_RING_REGISTER, (word)ring->fd, 26, (word)asked, 1));
+    number("head", asked[1]);
+}
+
+static void ring_from_a_ring(struct ring_view *ring) {
+    int ends[2];
+    ring_pipe(ends);
+    ring_pool_clear();
+    ring_registering(ring, "not a power of two", 22, 7, 3, 0);
+    ring_registering(ring, "no entries", 22, 7, 0, 0);
+    ring_registering(ring, "unknown flags", 22, 7, 4, 8);
+    ring_registering(ring, "unregister nothing", 23, 7000, 0, 0);
+    ring_status(ring, "status of nothing", 7000);
+    ring_registering(ring, "register", 22, 7, 4, 0);
+    ring_registering(ring, "register again", 22, 7, 4, 0);
+    ring_status(ring, "status", 7);
+    ring_now("provide to a ring", ring, ring_provide_of(ring_pool[0], 16, 1, 0, 7), 701);
+    ring_now("remove from a ring", ring, ring_unprovide_of(1, 7), 702);
+    call3(CALL_WRITE, (word)ends[1], (word) "abcdefghij", 10);
+    struct ring_request asked = ring_selecting(REQUEST(OP_READ, .fd = ends[0], .length = 4, .offset = -1), 7);
+    ring_now("empty ring", ring, asked, 703);
+    ring_offer(0, ring_pool[0], 16, 3);
+    ring_offer(1, ring_pool[1], 16, 5);
+    __atomic_store_n(&ring_chosen[0].tail, 2, __ATOMIC_RELEASE);
+    ring_now("first", ring, asked, 704);
+    ring_pool_shown(0);
+    ring_now("second", ring, asked, 705);
+    ring_pool_shown(1);
+    ring_now("used up", ring, asked, 706);
+    ring_status(ring, "status after", 7);
+    // 待ってから読めれば、その時に足したものを選ぶ。
+    ring_now("drain", ring, REQUEST(OP_READ, .fd = ends[0], .address = (word)ring_pool[7], .length = 2, .offset = -1), 707);
+    ring_offer(2, ring_pool[2], 16, 9);
+    __atomic_store_n(&ring_chosen[0].tail, 3, __ATOMIC_RELEASE);
+    ring_now("waits", ring, asked, 708);
+    call3(CALL_WRITE, (word)ends[1], (word) "kl", 2);
+    number("arrived", ring_enter(ring->fd, 0, 1, RING_GETEVENTS));
+    ring_drain(ring);
+    ring_pool_shown(2);
+    ring_registering(ring, "unregister", 23, 7, 0, 0);
+    call3(CALL_CLOSE, (word)ends[0], 0, 0);
+    call3(CALL_CLOSE, (word)ends[1], 0, 0);
+    ring_registering(ring, "register for the end", 22, 8, 4, 0);
+}
+
 static void ring_provided(void) {
     struct ring_view ring;
     ring_open_view(&ring, 8, 0);
@@ -187,5 +252,6 @@ static void ring_provided(void) {
     ring_receiving_chosen(&ring);
     ring_linked_chosen(&ring);
     ring_receiving_repeatedly(&ring);
+    ring_from_a_ring(&ring);
     call3(CALL_CLOSE, (word)ring.fd, 0, 0);
 }

@@ -1,11 +1,7 @@
-//! 受け取り用のバッファの組 (`IORING_OP_PROVIDE_BUFFERS`)。組ごとに、渡された順に並べ、先頭から選ぶ。欄と扱いは
-//! Linux 6.8 の `io_uring/kbuf.c` による。
-
-use std::collections::VecDeque;
-
-use sake_ordered::BTreeMap;
+//! バッファの組 (`IORING_OP_PROVIDE_BUFFERS`) の要求の欄と、組から選ぶ要求の扱い。Linux 6.8 の `io_uring/kbuf.c` と `net.c` による。
 
 use super::entry::Entry;
+use super::groups::{Offered, buffer_flags};
 use super::network::{Choice, Sending};
 use super::operation::{Operation, Unprepared};
 use super::transfer::{Buffer, Direction};
@@ -16,13 +12,9 @@ pub(super) const PROVIDE: u8 = 31;
 /// `IORING_OP_REMOVE_BUFFERS`。
 pub(super) const REMOVE: u8 = 32;
 /// 一つの組の番号の数 (`MAX_BIDS_PER_BGID`)。
-const MOST: u32 = 1 << 16;
-/// 一つのバッファの最も長い長さ (`MAX_RW_COUNT`)。
-const LONGEST: u32 = 0x7FFF_F000;
+pub(super) const MOST: u32 = 1 << 16;
 /// 利用者の番地の終わり。
 const ADDRESSES: u64 = 1 << 63;
-/// `IORING_CQE_F_BUFFER`。
-const HAS_BUFFER: u8 = 1;
 
 /// 組へ渡すバッファの並び。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,91 +43,6 @@ pub enum Change {
         /// 数。
         count: u32,
     },
-}
-
-/// 組の中の一つのバッファ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Offered {
-    /// 番地。
-    pub address: u64,
-    /// 長さ。
-    pub length: u32,
-    /// 番号。
-    pub id: u16,
-}
-
-impl Offered {
-    /// このバッファを使った答えの旗。
-    #[must_use]
-    pub const fn flags(self) -> u32 {
-        buffer_flags(self.id)
-    }
-
-    /// `wanted` バイトを頼む要求が使う長さ。0 はバッファの長さ。
-    ///
-    /// # 契約
-    /// - 後: バッファの長さを超えない @test(sake-linux-core uring::tests::providing::groups_are_used_in_the_order_given)
-    #[must_use]
-    pub const fn fitted(self, wanted: u32) -> u32 {
-        if wanted == 0 || wanted > self.length { self.length } else { wanted }
-    }
-}
-
-/// 番号 `id` のバッファを使った答えの旗。
-#[must_use]
-pub const fn buffer_flags(id: u16) -> u32 {
-    // (番号は旗の上の 16 ビット)
-    let [low, high] = id.to_le_bytes();
-    u32::from_le_bytes([HAS_BUFFER, 0, low, high])
-}
-
-/// 一つの輪の、バッファの組の全て。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Groups(BTreeMap<u16, VecDeque<Offered>>);
-
-impl Groups {
-    /// 並びを組の末尾に足す。
-    ///
-    /// # 契約
-    /// - 後: 番号と番地は順に並ぶ @test(sake-linux-core uring::tests::providing::groups_are_used_in_the_order_given)
-    pub fn provide(&mut self, asked: Provision) {
-        let buffers = self.0.entry(asked.group).or_default();
-        let (mut address, mut id) = (asked.address, asked.first);
-        for _ in 0..asked.count {
-            buffers.push_back(Offered { address, length: asked.length.min(LONGEST), id });
-            address = address.wrapping_add(asked.length.into());
-            id = id.wrapping_add(1);
-        }
-    }
-
-    /// 組の先頭から `count` 個まで取り除いて、その数を返す。
-    ///
-    /// # 契約
-    /// - 拒む: 渡されたことの無い組は ENOENT
-    /// - 後: 取り除いた数 @test(sake-linux-core uring::tests::providing::groups_are_used_in_the_order_given)
-    ///
-    /// # Errors
-    ///
-    /// 上の条件。
-    pub fn remove(&mut self, group: u16, count: usize) -> Result<usize, Errno> {
-        let buffers = self.0.get_mut(&group).ok_or(Errno::NoEntry)?;
-        let removed = count.min(buffers.len());
-        buffers.drain(..removed);
-        Ok(removed)
-    }
-
-    /// 組の先頭のバッファを取り出す。組が無いか空なら `None`。
-    pub fn take(&mut self, group: u16) -> Option<Offered> {
-        self.0.get_mut(&group)?.pop_front()
-    }
-
-    /// 使わなかったバッファを、組の先頭に戻す。
-    ///
-    /// # 契約
-    /// - 後: 次に取り出すのは戻したもの @test(sake-linux-core uring::tests::providing::groups_are_used_in_the_order_given)
-    pub fn put_back(&mut self, group: u16, buffer: Offered) {
-        self.0.entry(group).or_default().push_front(buffer);
-    }
 }
 
 /// 選んだバッファで行う要求の向き。

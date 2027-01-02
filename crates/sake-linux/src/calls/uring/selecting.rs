@@ -30,12 +30,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let groups = &mut self.rings.get_mut(number).ok_or(state("輪が無い"))?.groups;
         let result = match change {
             Change::Provide(provision) => {
-                groups.provide(provision);
-                0
+                match groups.provide(provision) {
+                    Ok(()) => 0,
+                    Err(refused) => negative(refused),
+                }
             }
             Change::Remove { group, count } => match groups.remove(group, usize::try_from(count).map_err(|_| state("取り除く数"))?) {
                 Ok(removed) => i32::try_from(removed).map_err(|_| state("取り除いた数"))?,
-                Err(_) => negative(Errno::NoEntry),
+                Err(refused) => negative(refused),
             },
         };
         Ok(Performed::answered(result))
@@ -57,9 +59,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if let Some(refused) = self.ring_unselectable(selecting, trying.fd)? {
             return Ok((finished(negative(refused)), operation));
         }
-        let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
-        let Some(buffer) = instance.groups.take(selecting.group) else { return Ok((finished(negative(Errno::NoBuffers)), operation)) };
+        let Some(buffer) = self.ring_offered(number, selecting.group)? else { return Ok((finished(negative(Errno::NoBuffers)), operation)) };
         let length = buffer.fitted(selecting.wanted);
+        let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
         instance.resize(trying.chain, length);
         let chosen = operation.with_buffer(buffer);
         let mut attempt = self.ring_tried(chosen, trying.fd, trying.resumed)?;
@@ -67,17 +69,16 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Attempt::Done { result, .. } => Ok(result),
             Attempt::Blocked(done) => Err(done),
         };
-        let next = match fate(selecting.used, outcome) {
+        let fate = fate(selecting.used, outcome);
+        self.rings.get_mut(number).ok_or(state("輪が無い"))?.groups.settle(selecting.group, buffer, fate);
+        let next = match fate {
             Fate::Used => {
                 if let Attempt::Done { flags, .. } = &mut attempt {
                     *flags |= buffer.flags();
                 }
                 chosen
             }
-            Fate::Returned => {
-                self.rings.get_mut(number).ok_or(state("輪が無い"))?.groups.put_back(selecting.group, buffer);
-                operation.narrowed(BufferLength(length))
-            }
+            Fate::Returned => operation.narrowed(BufferLength(length)),
             Fate::Kept => chosen,
         };
         Ok((attempt, next))
