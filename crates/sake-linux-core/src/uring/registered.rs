@@ -129,9 +129,9 @@ impl Operation {
         match self {
             Operation::Transfer { direction, descriptor: _, offset, buffer, flags } => Operation::Transfer { direction, descriptor: fd, offset, buffer, flags },
             Operation::Sync { descriptor: _, ranged } => Operation::Sync { descriptor: fd, ranged },
-            Operation::Poll { descriptor: _, events } => Operation::Poll { descriptor: fd, events },
+            Operation::Poll { descriptor: _, events, repeating } => Operation::Poll { descriptor: fd, events, repeating },
             Operation::Message { sending, descriptor: _, address, length, flags, manner } => Operation::Message { sending, descriptor: fd, address, length, flags, manner },
-            Operation::Accept { descriptor: _, at, size, flags } => Operation::Accept { descriptor: fd, at, size, flags },
+            Operation::Accept { descriptor: _, at, size, flags, repeating } => Operation::Accept { descriptor: fd, at, size, flags, repeating },
             Operation::Connect { descriptor: _, at, length } => Operation::Connect { descriptor: fd, at, length },
             Operation::Shutdown { descriptor: _, how } => Operation::Shutdown { descriptor: fd, how },
             Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) => self,

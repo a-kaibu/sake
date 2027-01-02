@@ -31,7 +31,7 @@ impl Op {
             | Op::MulDiv { .. }
             | Op::Imul { .. }
             | Op::BitScan { .. }
-            | Op::Popcnt { .. }
+            | Op::Bits(..)
             | Op::Bswap { .. }
             | Op::Setcc { .. }
             | Op::Cmov { .. }

@@ -21,7 +21,8 @@ use sake::win::api::{TRUE, unsupported};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use crate::User;
+use crate::{User, needs};
+use sake_gdi32::Hgdi;
 use crate::seq::{self, Done, Effect, Step};
 use crate::{Hwnd, Role};
 use sake::win::{Reply, state};
@@ -33,6 +34,8 @@ use super::{Control, Kind};
 
 /// EM_GETSEL。
 pub(crate) const EM_GETSEL: u32 = 0x00B0;
+/// EM_SETMARGINS。
+pub(crate) const EM_SETMARGINS: u32 = 0x00D3;
 /// EM_GETMARGINS。
 pub(crate) const EM_GETMARGINS: u32 = 0x00D4;
 /// EM_POSFROMCHAR。
@@ -152,4 +155,25 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32, wpa
 pub(crate) fn own_edit(user: &User, hwnd: Hwnd) -> bool {
     let edit = matches!(user.roles.of(hwnd), Role::Control(Control { kind: Kind::Edit { multiline: false, in_combo: false, .. }, .. }));
     edit && super::own_control(user, hwnd).is_some()
+}
+
+/// Edit `hwnd` の文字の左と右の余白 (画素)。コンボボックスの中は左の余白だけを測った。
+///
+/// # 契約
+/// - 拒む: Edit でないか、余白を測っていないフォントなら `End`
+/// - 後: 外の Edit は、WM_SETFONT の無ければ (0, 0)、他は [`needs::borderless_edit_margins`]。中の Edit は [`needs::edit_margin`] と 0 @test(sake::guests editline::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows)
+pub(super) fn margins(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(i32, i32), End> {
+    let (_, state) = super::paint::control(ctx.dll(), hwnd)?;
+    if let (Kind::Edit { .. }, Some(word)) = (&state.kind, state.margins) {
+        let [a, b, c, d] = word.to_le_bytes();
+        return Ok((i32::from(u16::from_le_bytes([a, b])), i32::from(u16::from_le_bytes([c, d]))));
+    }
+    let font = Hgdi(state.font);
+    let refuse = |error| unsupported(super::paint::API, crate::dialog::font_case(error));
+    match state.kind {
+        Kind::Edit { in_combo: false, .. } if state.font == 0 => Ok((0, 0)),
+        Kind::Edit { in_combo: false, .. } => needs::borderless_edit_margins(ctx, font).map_err(refuse),
+        Kind::Edit { in_combo: true, .. } => needs::edit_margin(ctx, font).map(|left| (left, 0)).map_err(refuse),
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } | Kind::ListBox { .. } => Err(sake::win::state("余白を問うコントロールが Edit でない")),
+    }
 }

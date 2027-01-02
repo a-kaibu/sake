@@ -13,10 +13,12 @@ mod sse;
 mod system;
 mod three_byte;
 mod two_byte;
+mod vex;
 
 use self::one_byte::one_byte;
 use self::system::emulated;
 use self::two_byte::two_byte;
+use self::vex::vex;
 
 /// 64 ビットの即値を読む。
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at]) -> Result<u64, DecodeError> ensures cur: Cursor[len, #out], at <= out)]
@@ -193,7 +195,11 @@ pub fn decode(bytes: &[u8], rip: u64) -> Result<Inst, DecodeError> {
     let mut cur = Cursor::new(bytes);
     let (prefixes, opcode) = read_prefixes(&mut cur)?;
     let before = bytes.get(..usize::from(cur.at()).wrapping_sub(1)).absent(Absent::PastEnd, bytes);
-    let op = if opcode == 0x0F { emulated(before, two_byte(&mut cur, &prefixes, rip)?) } else { one_byte(&mut cur, &prefixes, opcode, rip)? };
+    let op = match opcode {
+        0x0F => emulated(before, two_byte(&mut cur, &prefixes, rip)?),
+        0xC4 | 0xC5 => vex(&mut cur, &prefixes, opcode)?,
+        _ => one_byte(&mut cur, &prefixes, opcode, rip)?,
+    };
     if prefixes.lock && !op.lockable() {
         return Err(DecodeError::Invalid);
     }

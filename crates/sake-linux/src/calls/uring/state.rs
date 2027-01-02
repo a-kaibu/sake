@@ -27,6 +27,12 @@ pub(super) struct Instance {
     pub(super) timers: Timers,
     /// 使えるのを待っている要求。
     pub(super) polls: Polls,
+    /// 何度も答える待ちの、直前に使った番号。
+    pub(super) watch_number: i32,
+    /// 受け付けたときの様子をまだ調べていない待ちの番号。
+    pub(super) unchecked: BTreeSet<i32>,
+    /// この輪を待つものに知らせ終えた答えの数。
+    pub(super) stirred: u32,
     /// 答えを待っている `enter`。鍵はスレッドの番号。
     pub(super) waiters: BTreeMap<u32, Waiter>,
     /// 答えを置くたびに知らせる eventfd の開いたもの。

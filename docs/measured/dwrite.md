@@ -271,3 +271,9 @@ guest/dwgdilay.golden で測った。MS ゴシックと MS P ゴシック。
 - 斜体の模倣を縦に寝かせて組むと (isSideways)、箱の横はそのままで、上端は左端の位置の 87/256、下端は右端の位置の 87/256 (どちらも切り捨て) だけ下がり、原点は送りの 87/512 下がる。
 - vmtx の無い書体 (Segoe UI・Verdana) の縦の送りは OS/2 の sTypoAscender − sTypoDescender、原点は sTypoAscender。
 - 送りと寸法の呼び出しの最後のエラーは Windows の書体の読み込みの順で変わるので、ゲストは比べない。
+
+## IDWriteFactory::CreateFontFace (guest/dwfiles)
+
+- 模倣が 3 より大きい、ファイルの数が 1 でない、種類が BITMAP か 8 以上、番号がファイルに無いと E_INVALIDARG。集まりでないファイルに COLLECTION、集まりに CFF か TRUETYPE を頼むと DWRITE_E_FILEFORMAT。実体の種類は頼んだもの (UNKNOWN はファイルのもの)。
+- 工場が作る実体は、書体から引く実体とは別に分け合う。同じ引数なら生きている間は同じポインタ。実体は渡されたファイルのオブジェクトと工場の参照を一つずつ持ち、GetFiles はそのファイルを返す。
+- 太字の模倣は太さ 700、斜体の模倣は傾き OBLIQUE (1) を答える。太い書体に太字の模倣を頼んでも模倣は 1 のまま。

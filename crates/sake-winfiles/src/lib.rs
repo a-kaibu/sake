@@ -28,6 +28,7 @@ pub mod seek;
 pub mod spelled;
 pub mod stamps;
 pub mod tempnaming;
+pub mod transferring;
 pub mod truncating;
 #[cfg(test)]
 mod testing;

@@ -24,6 +24,7 @@ sake_core::cases! {
         NegativeCount = "負の数の点線の長さの読み出し (Windows は落ちる)",
         SaveDevice = "ディスクのファイルでない名前への GdipSaveImageToFile",
         UnmeasuredImage = "読み方を測っていない作りの絵のファイル",
+        UnmeasuredAreaClone = "形式の組や元の絵の状態を測っていない GdipCloneBitmapArea",
         StoppedCodecs = "起きていないときの、画像の形式の一覧の要求 (Windows は落ちる)",
         StoppedGeneric = "起きていないときの、共有の文字の並べ方の要求 (Windows は落ちる)",
         NegativeStops = "負の数のタブの位置の読み出し (Windows は出力先の外まで書く)",

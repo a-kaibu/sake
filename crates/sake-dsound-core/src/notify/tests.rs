@@ -34,6 +34,7 @@ fn objects() -> BTreeMap<u32, Object> {
         flags: 0,
         bytes: FrameLen::covering(SIZE, 1).unwrap(),
         wave: Wave::pcm(Pcm { rate: 8000, channels: 1, bits: 8 }),
+        fallback: crate::creation::desc::Fallback::Silent,
         memory: None,
         volume: 0,
         pan: 0,

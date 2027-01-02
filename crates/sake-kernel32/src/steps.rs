@@ -22,6 +22,6 @@ pub(crate) const HOOKS: Hooks = Hooks {
 fn read(ctx: &mut Ctx<'_, '_, Kernel32>, reader: Whole, finished: Finished<'_>) -> Result<Answered, End> {
     match reader {
         Whole::Section => crate::mapping::backed::settled(ctx, finished),
-        Whole::Library | Whole::Image | Whole::Step | Whole::Stored | Whole::Opened(_) | Whole::Leaf(_) => Err(state("kernel32 の関数の読み込みでない")),
+        Whole::Image | Whole::Step | Whole::Stored | Whole::Opened(_) | Whole::Leaf(_) => Err(state("kernel32 の関数の読み込みでない")),
     }
 }

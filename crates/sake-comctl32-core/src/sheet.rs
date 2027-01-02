@@ -2,6 +2,7 @@
 
 pub mod calls;
 pub mod redirect;
+pub mod startpage;
 
 use sake_save::Save;
 

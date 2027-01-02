@@ -29,7 +29,7 @@ const BIG_INPUT_BLOCK: usize = 65536;
 const PERMISSIONS: u16 = 0o666;
 
 /// 開いたストリーム。
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(super) struct Stream {
     /// `FILE` の番地。
     at: u64,

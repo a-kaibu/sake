@@ -9,7 +9,7 @@ use sake_macho::{Refusal, Registers};
 use sake_num::{Absent, OrAbsent as _};
 use sake_x64::{Cpu, Reg, canonical};
 
-use super::{Options, Process, Spaces, threads};
+use super::{Family, Options, Process, Spaces, threads};
 use crate::calls::Loaded;
 use crate::calls::{Pending, StandardPipe, Libc, Signals};
 use crate::dynamic;
@@ -79,6 +79,6 @@ impl Process {
         None => (image.registers, stack.pointer),
     };
     let thread = memory.space.thread()?;
-    Ok(Process { process, layout, thread, cpu: start(registers, image.entry, pointer), steps: 0, pipe: StandardPipe::default(), libc, pending: Pending::default(), signals, turns: threads::Turns::default() })
+    Ok(Process { process, layout, thread, cpu: start(registers, image.entry, pointer), steps: 0, pipe: StandardPipe::default(), libc, pending: Pending::default(), signals, turns: threads::Turns::default(), pid: files.current_process().0, family: Family::default() })
     }
 }
