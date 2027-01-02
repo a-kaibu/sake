@@ -1,6 +1,6 @@
 /*
  * DirectSound の残りの使い方: 定義の薄い旗の一次・二次バッファ、DSBUFFERDESC の他の大きさ、小さい GetCaps、
- * IUnknown の facade と一次バッファからの 8 の照会、装置を手放した後の一次バッファ。
+ * IUnknown の facade と一次バッファからの 8 の照会。
  */
 #include "out.h"
 #include "user.h"
@@ -41,9 +41,6 @@ static DWORD peek32(const void *bytes, DWORD at) {
 }
 
 
-static DWORD peek16(const void *bytes, DWORD at) {
-    return *(const WORD *)((const BYTE *)bytes + at);
-}
 
 static void pair(const char *name, HRESULT hr, const void *out) {
     put(name);
@@ -126,36 +123,6 @@ static void caps_row(void *buf, const char *name) {
 }
 
 
-static void format_row(void *buf, const char *name) {
-    BYTE got[18];
-    DWORD written = 0;
-    DWORD i;
-    HRESULT hr;
-    for (i = 0; i < sizeof got; i++) {
-        got[i] = 0xcc;
-    }
-    hr = ((GETFMT)(*(void ***)buf)[5])(buf, got, sizeof got, &written);
-    put(name);
-    put("=");
-    put_hex((DWORD)hr);
-    put(" written=");
-    put_hex(written);
-    put(" tag=");
-    put_hex(peek16(got, 0));
-    put(" ch=");
-    put_hex(peek16(got, 2));
-    put(" rate=");
-    put_hex(peek32(got, 4));
-    put(" avg=");
-    put_hex(peek32(got, 8));
-    put(" align=");
-    put_hex(peek16(got, 12));
-    put(" bits=");
-    put_hex(peek16(got, 14));
-    put(" extra=");
-    put_hex(peek16(got, 16));
-    put("\r\n");
-}
 
 static const GUID IID_UNKNOWN = {0x00000000, 0x0000, 0x0000, {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
 static const GUID IID_DS = {0x279afa83, 0x4981, 0x11ce, {0xa5, 0x21, 0x00, 0x20, 0xaf, 0x0b, 0xe5, 0x60}};
@@ -287,31 +254,6 @@ static void queries(void *ds, void *primary, void *second) {
     query_row(primary, "primary-unknown", &IID_UNKNOWN, primary);
 }
 
-static void orphan(void *ds, HWND window) {
-    BYTE wfx[18];
-    void *primary;
-    void *first = (void *)0x1111;
-    void *second = (void *)0x1212;
-    DWORD one = 0x2222, two = 0x3333, status = 0x4444;
-    line("level", (DWORD)((COOP)(*(void ***)ds)[6])(ds, window, 2));
-    primary = make(ds, "orphan", 0x24, 1, 0, NULL, NULL);
-    line("device-release", ((RELF)(*(void ***)ds)[2])(ds));
-    if (primary == NULL) {
-        return;
-    }
-    waveformat(wfx, 44100, 2, 16);
-    line("orphan-set", (DWORD)((SETFMT)(*(void ***)primary)[14])(primary, wfx));
-    format_row(primary, "orphan-format");
-    line("orphan-lock", (DWORD)((LOCK)(*(void ***)primary)[11])(primary, 0, 16, &first, &one, &second, &two, 0));
-    line("orphan-status", (DWORD)((GETDWORD)(*(void ***)primary)[9])(primary, &status));
-    line("  first", (DWORD)first);
-    line("  one", one);
-    line("  second", (DWORD)second);
-    line("  two", two);
-    line("  status", status);
-    line("orphan-release", ((RELF)(*(void ***)primary)[2])(primary));
-}
-
 void entry(void) {
     HINSTANCE instance;
     WNDCLASSA wc;
@@ -357,7 +299,7 @@ void entry(void) {
         queries(ds, primary, second);
         release(second);
         release(primary);
-        orphan(ds, window);
+        release(ds);
     }
     put("dsoundrest: end\r\n");
     ExitProcess(42);

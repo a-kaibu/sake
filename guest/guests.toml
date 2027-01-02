@@ -4725,7 +4725,7 @@ codepage = 1252
 
 [[guest]]
 name = "dsoundrest"
-about = "DirectSound の旗・記述の大きさ・GetCaps の大きさ・facade の照会・手放した装置の一次バッファのゲスト (`guest/dsoundrest.c`)。"
+about = "DirectSound の旗・記述の大きさ・GetCaps の大きさ・facade の照会のゲスト (`guest/dsoundrest.c`)。"
 golden = true
 codepage = 1252
 
