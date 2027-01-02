@@ -1,6 +1,7 @@
 //! 最上位のウィンドウを ShowWindow の SW_HIDE・SW_SHOWNOACTIVATE・SW_SHOW・SW_SHOWNA で見せるか隠す列。決まりは
 //! [`sake_user32_core::showing`] (Windows 実機 guest/showhide.golden・showactive.golden)。
 
+use sake_user32_core::showwindow::{SW_HIDE, SW_SHOWNOACTIVATE, SW_SHOW, SW_SHOWNA, WAS_VISIBLE};
 use crate::seq::Words;
 use sake::end::End;
 use sake::win::Reply;
@@ -18,18 +19,8 @@ use crate::group::yield_steps;
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step};
 use crate::{Hwnd, User};
 
-/// SW_HIDE。
-const SW_HIDE: u32 = 0;
-/// SW_SHOWNOACTIVATE。
-const SW_SHOWNOACTIVATE: u32 = 4;
-/// SW_SHOW。
-const SW_SHOW: u32 = 5;
-/// SW_SHOWNA。
-const SW_SHOWNA: u32 = 8;
 /// WS_MINIMIZE と WS_MAXIMIZE。
 const WS_PLACED: u32 = 0x2100_0000;
-/// ShowWindow が前から見えていたウィンドウに返す値。
-const WAS_VISIBLE: u32 = 0x18;
 
 /// この形で扱える呼び出しなら、指定。
 ///
