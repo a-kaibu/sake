@@ -22,7 +22,11 @@ pub fn link_alone(shader: &Shader) -> Result<Linked, Refused> {
         Stage::Fragment => {
             let mut vertex = read(Stage::Vertex, VERTEX)?;
             // 画素の段の読む `varying` は、相手が宣言していないと組にできない。
-            vertex.globals = shader.globals.iter().filter(|global| global.storage == Storage::Varying).cloned().collect();
+            for global in &shader.globals {
+                if global.storage == Storage::Varying {
+                    vertex.globals.push(global.clone());
+                }
+            }
             link(&vertex, shader)
         }
     }
