@@ -118,4 +118,16 @@ proptest! {
             prop_assert_eq!(query(world.state(true), (held, GRAPHICS, Va::new(COPY))), Err(Halt::Refused(GdiplusCase::TransformedDrawing.into())));
         }
     }
+
+    #[test]
+    fn a_region_is_emptied_and_made_infinite(rect in words4()) {
+        let mut world = World::new();
+        world.regions.insert(5, Region::Rect(rect.map(Real::from_int)));
+        prop_assert_eq!(set_empty(world.state(true), (GpRegion(5),)), Ok(status(Status::Ok)));
+        prop_assert_eq!(world.regions.get(&5), Some(&Region::Rects(Vec::new())));
+        prop_assert_eq!(set_infinite(world.state(true), (GpRegion(5),)), Ok(status(Status::Ok)));
+        prop_assert_eq!(world.regions.get(&5), Some(&Region::Everything));
+        prop_assert_eq!(set_empty(world.state(true), (GpRegion(0),)), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(set_infinite(world.state(true), (GpRegion(6),)), Err(unknown()));
+    }
 }

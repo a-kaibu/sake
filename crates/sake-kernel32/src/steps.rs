@@ -8,7 +8,6 @@ pub(crate) const HOOKS: Hooks = Hooks {
         waited: crate::wait::resumed,
         overlapped: sake::win::kernel32::overlapped::settled,
         delivered: crate::apc::returned,
-        copied: crate::copyex::returned,
     }),
     ..Hooks::NONE
 };

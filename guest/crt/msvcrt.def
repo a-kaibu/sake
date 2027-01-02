@@ -267,6 +267,12 @@ _strcmpi
 _strlwr
 _strupr
 _strrev
+_ecvt
+_fcvt
+_gcvt
+_ecvt_s
+_fcvt_s
+_gcvt_s
 strnlen
 __strncnt
 _memicmp

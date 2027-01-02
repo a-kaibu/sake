@@ -14,8 +14,6 @@ use sake::win::kernel32::mapping::sections;
 use sake::win::step::ended;
 use sake_kernel32_core::mapping::calls::{self, flush_view_of_file, map_view_of_file, map_view_of_file_ex, open_file_mapping_a, open_file_mapping_w, unmap_view_of_file};
 use sake_kernel32_core::mapping::create::CreateFileMapping;
-pub use sake::win::kernel32::mapping::shell::{held, held_below};
-pub use sake_winfiles::relocating::rules::USER_MAPPED_FILE;
 
 /// 関数の表。
 pub static APIS: [Api; 8] = [
