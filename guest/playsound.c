@@ -35,7 +35,6 @@ IMPORT BOOL WINAPI DeleteFileA(const char *name);
 IMPORT HANDLE WINAPI GetModuleHandleA(const char *name);
 IMPORT DWORD WINAPI GetTickCount(void);
 IMPORT void WINAPI Sleep(DWORD ms);
-IMPORT HANDLE WINAPI CreateThread(void *security, DWORD stack, DWORD(WINAPI *start)(void *), void *param, DWORD flags, DWORD *id);
 IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD ms);
 
 #define MARK 1234u
