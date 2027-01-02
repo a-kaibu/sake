@@ -235,6 +235,10 @@ impl<'a> Talk<'a> {
                 if packet[0] == 0 && [1, 8, 10, 15, 16].contains(&packet[1]) {
                     packet[4..8].fill(0);
                 }
+                // `XISelectEvents` と `XIGetProperty` の `BadDevice` は、Xorg が値の欄を書かない。
+                if packet[0] == 0 && packet[1] == 129 && packet[10] == 131 && [46, 59].contains(&self.order.u16(&packet[8..10])) {
+                    packet[4..8].fill(0);
+                }
                 // 出来事の 2 バイト目を使わないもの。
                 if [12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 24, 26, 28, 29, 30, 31, 32].contains(&packet[0]) {
                     packet[1] = 0;

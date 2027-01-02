@@ -66,6 +66,11 @@ const DEVICES: [Device; 6] = [
     Device { id: 7, role: Use::SlaveKeyboard, attached: 3, name: "Xvfb keyboard", has: Has::Keys },
 ];
 
+/// 装置の番号があるか。
+pub(super) fn exists(id: u16) -> bool {
+    DEVICES.iter().any(|device| device.id == id)
+}
+
 /// ボタンの名前 (番号の順。名前の無いボタンは 0)。
 const BUTTONS: [&str; 7] = ["Button Left", "Button Middle", "Button Right", "Button Wheel Up", "Button Wheel Down", "Button Horiz Wheel Left", "Button Horiz Wheel Right"];
 /// 一番小さいキーと、キーの数。

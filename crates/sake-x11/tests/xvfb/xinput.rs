@@ -76,3 +76,90 @@ fn xinput_queries_match_xvfb() {
         compare(order, pointers);
     }
 }
+
+/// `XISelectEvents`。組は装置と、旗の 4 バイトの列。
+fn select(talk: &mut Talk<'_>, window: u32, masks: &[(u16, &[u8])]) {
+    let count = u16::try_from(masks.len()).expect("選びの数");
+    let mut request = talk.request(XINPUT, 46).u32(window).u16(count).u16(0);
+    for (device, mask) in masks {
+        let words = u16::try_from(mask.len() / 4).expect("旗の長さ");
+        request = request.u16(*device).u16(words).padded(mask);
+    }
+    talk.send(request);
+}
+
+fn selecting(talk: &mut Talk<'_>) {
+    version(talk, 2, 4);
+    let own = talk.id(1);
+    opened(talk, &[(1, 0, 0, 0, 20, 20, 0, 0)], &[]);
+    let motion: &[u8] = &[0x40, 0, 0, 0];
+    for window in [talk.root, own, 5] {
+        select(talk, window, &[(1, motion)]);
+    }
+    for device in [0, 1, 2, 7, 8] {
+        select(talk, own, &[(device, motion)]);
+        select(talk, own, &[(device, &[])]);
+    }
+    // 階層の知らせは全ての装置だけ、生の入力は根だけ。
+    for window in [talk.root, own] {
+        for (device, mask) in MASKS {
+            select(talk, window, &[(*device, *mask)]);
+        }
+    }
+}
+
+/// (装置, 旗): 組み合わせの決まりに当たるものと、知らない旗。
+const MASKS: &[(u16, &[u8])] = &[
+    (0, &[0, 0x08, 0, 0]),
+    (2, &[0, 0x08, 0, 0]),
+    (0, &[0, 0x20, 0, 0]),
+    (0, &[0, 0, 0x04, 0]),
+    (0, &[0, 0, 0x1C, 0]),
+    (0, &[0, 0, 0, 0x08]),
+    (0, &[0, 0, 0, 0x38]),
+    (0, &[0, 0, 0, 0xC0]),
+    (0, &[0, 0, 0, 0xC0, 1, 0, 0, 0]),
+    (0, &[0, 0, 0, 0x40, 0, 0, 0, 0]),
+    (0, &[0, 0, 0, 0, 2, 0, 0, 0]),
+    (0, &[0, 0, 0, 0, 0, 0x80, 0, 0]),
+];
+
+fn located(talk: &mut Talk<'_>) {
+    version(talk, 2, 4);
+    let own = talk.id(1);
+    opened(talk, &[(1, 0, 10, 20, 40, 40, 2, 0), (2, 1, 5, 5, 10, 10, 0, 0)], &[1, 2]);
+    let request = talk.request(41, 0).u32(0).u32(talk.root).i16(0).i16(0).u16(0).u16(0).i16(19).i16(30);
+    talk.send(request);
+    for (window, device) in [(talk.root, 2), (own, 2), (talk.id(2), 2), (own, 3), (own, 4), (own, 6), (own, 9), (5, 2)] {
+        let request = talk.request(XINPUT, 40).u32(window).u16(device).u16(0);
+        talk.send(request);
+    }
+}
+
+fn property(talk: &mut Talk<'_>, device: u16, property: u32, kind: u32, offset: u32, length: u32) {
+    let request = talk.request(XINPUT, 59).u16(device).u16(0).u32(property).u32(kind).u32(offset).u32(length);
+    talk.send(request);
+}
+
+fn properties(talk: &mut Talk<'_>) {
+    version(talk, 2, 4);
+    for device in 2..=7 {
+        for atom in [112, 114, 223, 224, 225, 226, 227, 1] {
+            property(talk, device, atom, 0, 0, 100);
+        }
+    }
+    for (kind, offset, length) in [(19, 0, 100), (113, 0, 100), (113, 3, 2), (113, 9, 2), (113, 10, 2), (0, 0, 0), (999, 0, 1)] {
+        property(talk, 2, 114, kind, offset, length);
+    }
+    property(talk, 2, 9999, 0, 0, 1);
+    property(talk, 9, 112, 0, 0, 1);
+}
+
+#[test]
+fn xinput_selections_and_properties_match_xvfb() {
+    for order in [Order::Little, Order::Big] {
+        compare(order, selecting);
+        compare(order, located);
+        compare(order, properties);
+    }
+}

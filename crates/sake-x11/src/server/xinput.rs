@@ -4,6 +4,11 @@ use super::{Client, Code, Connection, Fail, Server, Unsupported, WindowId, owner
 use crate::wire::Fields;
 
 mod devices;
+mod properties;
+mod query;
+mod select;
+
+pub(super) use select::Selections;
 
 /// XInput の要求の番号 (Xvfb と同じ)。
 pub(super) const XINPUT: u8 = 131;
@@ -66,9 +71,12 @@ impl Server {
     pub(super) fn xinput(&mut self, client: Client, minor: u8, fields: &mut Fields<'_>) -> Result<(), Fail> {
         match minor {
             1 => self.extension_version(client, fields),
+            40 => self.xi_query_pointer(client, fields),
             45 => self.client_pointer(client, fields),
+            46 => self.xi_select_events(client, fields),
             47 => self.xi_query_version(client, fields),
             48 => self.xi_query_device(client, fields),
+            59 => self.xi_get_property(client, fields),
             _ => Err(Fail::Unsupported(Unsupported::Request(XINPUT))),
         }
     }
