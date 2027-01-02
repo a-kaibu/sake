@@ -12,13 +12,13 @@ use crate::collections::tests::every_font;
 use crate::faces::calls::tests::{Held, OUT, glyphs, memory, read};
 
 /// 機械のフォント `name` のファイル。
-fn file(name: &str) -> FontFile {
+pub(crate) fn file(name: &str) -> FontFile {
     let bytes = sake_testkit::machine_font(name).unwrap();
     FontFile { machine: Some(name.to_owned()), ..FontFile::parse(&bytes).unwrap() }
 }
 
 /// ファイル `name` の書体に、模倣 `added` を足して持つ表。
-fn showing(name: &str, added: u32) -> Held {
+pub(crate) fn showing(name: &str, added: u32) -> Held {
     let row = every_font().into_iter().find(|row| row.simulations == 0 && row.path.to_ascii_lowercase().ends_with(name)).unwrap();
     Held(Look { row, added })
 }

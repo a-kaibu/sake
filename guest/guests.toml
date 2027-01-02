@@ -20015,3 +20015,10 @@ about = "IWICBitmapEncoder の PNG の大きい絵のゲスト (`guest/wicencpng
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "dwgca"
+about = "DirectWrite: IDWriteFontFace1 の GDI に合わせた送り幅と書体の寸法 (`guest/dwgca.c`)。"
+golden = true
+exit = 42
+codepage = 1252
