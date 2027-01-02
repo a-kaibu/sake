@@ -188,6 +188,10 @@ static void propagation(void) {
     SetLastError(MARK);
     result("set.sacl", SetFileSecurityA(D "\\f", SACL, sd_storage));
     empty();
+    allow(0, 0x001F01FFu, EVERYONE);
+    allow(INHERITED, 0x00000001u, STRANGER);
+    place("set.child.plain.again", D "\\f", DACL, list, 0);
+    empty();
     allow(OI | CI, 0x00000002u, STRANGER);
     allow(OI | CI, 0x001F01FFu, EVERYONE);
     SetLastError(MARK);
@@ -196,6 +200,8 @@ static void propagation(void) {
         line("named.parent", code);
     }
     tree("named after");
+    show("new", D "\\new");
+    show("newdir", D "\\newdir");
 }
 
 static void generic(void) {
