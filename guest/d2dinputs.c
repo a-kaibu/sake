@@ -61,7 +61,8 @@ static void counted(const char *name, void *effect) {
     line(name, SLOT(CALL0, effect, EFFECT_GET_INPUT_COUNT)(effect));
 }
 
-static void inputs(const char *name, const DWORD *id) {
+/* `many` が偽なら、数は今の数か 0 だけを渡す (Composite の他の数は測った値を docs に置く)。 */
+static void inputs(const char *name, const DWORD *id, DWORD many) {
     void *effect = made_effect(id);
     DWORD i;
     put(name);
@@ -71,6 +72,9 @@ static void inputs(const char *name, const DWORD *id) {
     input("  new.1", effect, 1);
     input("  new.far", effect, 9);
     for (i = 0; i < sizeof wanted / sizeof wanted[0]; i++) {
+        if (!many && wanted[i] != 2 && wanted[i] != 0) {
+            continue;
+        }
         put("  set ");
         put_hex(wanted[i]);
         line("", SLOT(CALL1, effect, EFFECT_SET_INPUT_COUNT)(effect, wanted[i]));
@@ -110,7 +114,7 @@ void entry(void) {
     SLOT(CALL6, context, TARGET_CREATE_BITMAP)(context, 2, 2, (DWORD)pixels, 8, (DWORD)properties, (DWORD)&first);
     SLOT(CALL6, context, TARGET_CREATE_BITMAP)(context, 2, 2, (DWORD)pixels, 8, (DWORD)properties, (DWORD)&second);
     for (i = 0; i < sizeof kinds / sizeof kinds[0]; i++) {
-        inputs(kinds[i].name, kinds[i].id);
+        inputs(kinds[i].name, kinds[i].id, i != 2);
     }
     held("held.composite", kinds[2].id);
     held("held.crop", kinds[3].id);
