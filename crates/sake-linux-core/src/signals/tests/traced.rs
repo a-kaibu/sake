@@ -1,6 +1,7 @@
 //! 追われているスレッドのシグナルの性質。
 
 
+use crate::pidns::Shown;
 use crate::userns::Global;
 use super::*;
 
@@ -80,7 +81,7 @@ proptest! {
         let mut expected = [Vec::new(), Vec::new()];
         for (sender, (number, shared)) in (0_u32..).zip(numbers) {
             let Some(signal) = Signal::numbered(number) else { return Ok(()) };
-            let cause = Cause::Sent { process: sender, user: Global::new(0) };
+            let cause = Cause::Sent { process: Shown::initial(sender), user: Global::new(0) };
             let queue = if shared { Queue::Process } else { Queue::Thread };
             let _sent = signals.post(&mut process, signal, cause, queue);
             if let Some(list) = expected.get_mut(usize::from(shared)) {

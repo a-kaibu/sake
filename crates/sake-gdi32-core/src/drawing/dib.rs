@@ -48,9 +48,9 @@ fn read(guest: &mut Guest<'_>, at: u32, len: usize) -> Result<Vec<u8>, Halt> {
 
 /// 転送元の見出し (形は [`dib_form`]) と色表を読む。画素の番地は `bits`。
 fn read_source(guest: &mut Guest<'_>, (info, usage): (u32, u32), bits: u32) -> Result<MemoryDib, Halt> {
-    let header = read(guest, info, INFO_HEADER)?;
-    let header: &[u8; INFO_HEADER] = header.first_chunk().ok_or(Halt::Broken(Broken::State("DIB の見出しの長さ")))?;
-    let DibForm { layout, colors } = dib_form(header, usage).map_err(refused)?;
+    let mut header = [0; INFO_HEADER];
+    guest.read_into(Va::new(info), &mut header).map_err(|_fault| refused(Gdi32Case::UnreadableBitmapInfo))?;
+    let DibForm { layout, colors } = dib_form(&header, usage).map_err(refused)?;
     let palette: Vec<Quad> = if colors == 0 {
         Vec::new()
     } else {
@@ -112,7 +112,9 @@ pub fn stretch_di_bits(
     }
     let placing = Placing::of_scaled((width.0, height.0) != (swidth.0, sheight.0));
     let (from_x, from_y) = (Cut { from: xs.0.cast_unsigned(), len: swidth.0.cast_unsigned() }, Cut { from: ys.0.cast_unsigned(), len: sheight.0.cast_unsigned() });
-    let pixels = source.picture(&mut guest, from_x, from_y, &target.pixels, placing).map_err(drawn)?;
+    // 置き場は表から借り出し、描き終えたら戻す (止まった実行は置き場を残さなくてよい)。
+    let mut scanned = std::mem::take(lent.table.scanned());
+    source.picture(&mut guest, from_x, from_y, (&target.pixels, placing), &mut scanned).map_err(drawn)?;
     let code = rop_code(rop.0);
     let at = device_point(&target, x.0, y.0)?;
     let (dw, dh) = (i64::from(width.0), i64::from(height.0));
@@ -121,12 +123,14 @@ pub fn stretch_di_bits(
     let pattern = brushing::pattern(lent.table, brush, &target)?.ok_or_else(|| refused(Gdi32Case::RopWithHollowBrush))?;
     if !uses_source(code) {
         brushing::fill(lent.table, &mut guest, &target, &target.clip.intersect(area), brush, code).map_err(drawn)?;
+        *lent.table.scanned() = scanned;
         return Ok(success);
     }
     let stretch = Stretch { source: Size { width: sw, height: sh }, target: Size { width: dw, height: dh }, origin: at, mode };
-    let job = Scaled { pixels: &pixels, stretch, source: source.layout.depth(), code };
+    let job = Scaled { pixels: &scanned.pixels, stretch, source: source.layout.depth(), code };
     let copied = job.draw(lent.table, &mut guest, &target, area, &pattern).map_err(drawn)?;
     lent.memory.drew(copied);
+    *lent.table.scanned() = scanned;
     Ok(success)
 }
 

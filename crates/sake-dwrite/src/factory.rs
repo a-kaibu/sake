@@ -53,6 +53,7 @@ impl Carry<Dwrite> for Wanted {
                 created(ctx, Face::Main, Kind::Params(params))?
             }
             Self::Substitution => created(ctx, Face::Main, Kind::Substitution)?,
+            Self::Analyzer => created(ctx, Face::Main, Kind::Analyzer)?,
             Self::Fallback(ComObject(factory)) => {
                 works(ctx, Work::Fallback)?;
                 referenced(ctx, "IDWriteFactory::GetSystemFontFallback", factory)?;

@@ -1,6 +1,6 @@
 //! x86-64 のスレッドの、`ptrace` から見た状態 (arch/x86/kernel/ptrace.c の 64 ビットの並び)。
 
-use sake_linux_core::userns::{Global, Ids};
+use sake_linux_core::userns::Ids;
 use sake_cpu::{Flags, Masked};
 use sake_cpu::alu::low32;
 use sake_cpu::segmented::SegReg;
@@ -21,8 +21,6 @@ use super::exception::Exception;
 use crate::end::Signal;
 use crate::machine::Stop as Halted;
 
-/// `si_code`: 一命令ごとの停止が、システムコールの後 (TRAP_BRKPT)。
-const AFTER_CALL: u32 = 1;
 /// 呼び出しの中に居ないことを示す `orig_rax` (-1)。
 pub(super) const NO_CALL: u64 = u64::MAX;
 /// restart_syscall の番号。
@@ -273,10 +271,6 @@ impl Debuggee for State {
 
     fn forget_hardware(&mut self) {
         self.hardware = Hardware::default();
-    }
-
-    fn stepped_call(&mut self, thread: u32, user: Global) -> Cause {
-        Cause::Trapped { code: AFTER_CALL, process: thread, user }
     }
 
     fn executed(&mut self) {

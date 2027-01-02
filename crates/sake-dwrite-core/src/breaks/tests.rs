@@ -4,7 +4,7 @@ use proptest::prelude::*;
 
 use super::{After, Class, breaks, class_of, mandatory};
 
-/// dwlines の words・marks・kinsoku の並びの一部の折り返しは、測ったまとまりの印と同じ。
+/// dwlines の words・marks・kinsoku の並びの一部の折り返しは、測ったまとまりの印と同じ。地域の印の並びは guest/dwlbr.golden の flags。
 #[test]
 fn breaks_follow_the_measured_lines() {
     let wraps = |classes: &[Class]| breaks(classes).iter().map(|after| u8::from(*after != After::May)).collect::<Vec<_>>();
@@ -12,7 +12,7 @@ fn breaks_follow_the_measured_lines() {
     assert_eq!(wraps(&[Class::Op, Class::Al, Class::Cp, Class::Hy, Class::Al, Class::Sy, Class::Al, Class::Is, Class::Sp]), [0, 0, 0, 1, 0, 1, 0, 0, 1]);
     assert_eq!(wraps(&[Class::Op, Class::Id, Class::Id, Class::Cl, Class::Cl, Class::Ns, Class::Ns]), [0, 1, 0, 0, 0, 0, 1]);
     assert_eq!(breaks(&[Class::Al, Class::Cr, Class::Lf, Class::Al, Class::Bk]), [After::May, After::May, After::Must, After::May, After::Must]);
-    assert_eq!(wraps(&[Class::Ri, Class::Ri, Class::Ri, Class::Ri, Class::Cm]), [0, 1, 0, 0, 1]);
+    assert_eq!(wraps(&[Class::Ri, Class::Ri, Class::Ri, Class::Ri, Class::Cm]), [0, 0, 0, 0, 1]);
     assert_eq!(breaks(&[]), []);
 }
 

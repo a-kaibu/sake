@@ -186,7 +186,7 @@ pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, posted: Message, caller: Dis
             let now = TickCount::at(ctx.now()).get();
             let args = vec![Arg::Value(hwnd), Arg::Value(WM_TIMER), carried, Arg::Value(now)];
             // 手続きの EAX をそのまま返す (TIMERPROC は値を返さない型だが、Windows 実機はそうする)。
-            return Ok(Reply::Call(Callback { target: proc_addr, args, then: caller.then() }));
+            return Ok(Reply::Call(Callback { target: proc_addr, args: args.into(), then: caller.then() }));
         }
         Route::Blink => {
             super::control::caret::blink(ctx, Hwnd(hwnd))?;

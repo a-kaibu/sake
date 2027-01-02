@@ -150,15 +150,17 @@ impl<M: Machine> Processes<M> {
     pub(super) fn information_of(&mut self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, asking: Asking, users: Ids) -> Answer {
         let Some((held, entry)) = self.tasks.thread(asking.thread) else { return Err(state("追われているスレッドが無い")) };
         let user = held.identity(&entry.strand.own).user;
+        // (止まったスレッドの番号は、そのスレッドの名前空間のもの)
+        let own = self.pids.view(asking.thread).shown(asking.thread);
         // (書き換えた siginfo は、番号もその中にある)
         let (number, cause) = match (asking.tracee.written(), asking.stop) {
             (Some(info), _) => (info.signo(), Cause::Rewritten { info, instruction: false }),
-            (None, Stop::Entry | Stop::Exit) => (u32::from(Signal::TRAP.number()), Cause::Trapped { code: asking.stop.number(asking.tracee.options().marks_calls), process: asking.thread, user }),
+            (None, Stop::Entry | Stop::Exit) => (u32::from(Signal::TRAP.number()), Cause::Trapped { code: asking.stop.number(asking.tracee.options().marks_calls), process: own, user }),
             (None, Stop::Signal(signal, origin)) => (u32::from(signal.number()), Origin::cause(origin)),
             // (出来事の番号は、番号の上の 8 ビットに置く)
             (None, Stop::Group(_)) => return Ok(Err(Errno::Invalid.into())),
-            (None, Stop::Event(signal)) => (u32::from(signal.number()), Cause::Trapped { code: u32::from(signal.number()) | EVENT_STOP, process: asking.thread, user }),
-            (None, Stop::Happened(event, _)) => (u32::from(Signal::TRAP.number()), Cause::Trapped { code: u32::from(Signal::TRAP.number()) | event.number() << 8, process: asking.thread, user }),
+            (None, Stop::Event(signal)) => (u32::from(signal.number()), Cause::Trapped { code: u32::from(signal.number()) | EVENT_STOP, process: own, user }),
+            (None, Stop::Happened(event, _)) => (u32::from(Signal::TRAP.number()), Cause::Trapped { code: u32::from(Signal::TRAP.number()) | event.number() << 8, process: own, user }),
         };
         let mut bytes = self.cpu_of(asking.thread)?.information(number, cause, users);
         bytes.resize(INFORMATION, 0);

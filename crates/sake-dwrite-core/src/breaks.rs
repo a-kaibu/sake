@@ -150,6 +150,7 @@ pub const fn joined(a: Class, b: Class, base: Option<Class>) -> bool {
             | (Bb, _)
             | (Al | Id | In | Nu, In)
             | (Al | Po, Nu | Al | Op)
+            | (Ri, Ri)
             | (Nu, Al | Po | Pr | Nu | Op)
             | (Pr, Id | Al | Op | Nu)
             | (Id, Po)
@@ -162,7 +163,7 @@ pub const fn joined(a: Class, b: Class, base: Option<Class>) -> bool {
 /// 前の並び `before` (空でない) の後ろの、`next` との間の折り返し。
 ///
 /// # 契約
-/// - 後: 改行の後は必ず (CR と LF の間は折り返さない)。結合した文字・改行・空白・ZW の前は折り返さない。ZW と空白の後は折り返せる。他は [`joined`] か、ハングルの字母の並びか、組にならない地域の印の後なら折り返さない @test(breaks_follow_the_measured_lines) @test(sake::guests dwlines::the_default_host_matches_windows)
+/// - 後: 改行の後は必ず (CR と LF の間は折り返さない)。結合した文字・改行・空白・ZW の前は折り返さない。ZW と空白の後は折り返せる。他は [`joined`] かハングルの字母の並びなら折り返さない (地域の印は幾つ並んでも折り返さない。guest/dwlbr.golden の flags) @test(breaks_follow_the_measured_lines) @test(sake::guests dwlines::the_default_host_matches_windows)
 fn between(before: &[Unit], next: Unit) -> After {
     let Some(last) = before.last().copied() else { return After::May };
     if mandatory(last.class) {
@@ -176,8 +177,7 @@ fn between(before: &[Unit], next: Unit) -> After {
         return After::Can;
     }
     let jamo = matches!((last.own, next.own), (Jl, Jv) | (Jv, Jt));
-    let flags = before.iter().rev().take_while(|unit| unit.class == Ri).count();
-    if joined(last.class, next.class, base) || jamo || (next.class == Ri && flags % 2 == 1) { After::May } else { After::Can }
+    if joined(last.class, next.class, base) || jamo { After::May } else { After::Can }
 }
 
 /// 分類の並び `classes` の、文字ごとの後ろの折り返し。

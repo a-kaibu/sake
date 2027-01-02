@@ -30,7 +30,7 @@ use sake_user32_core::wm::WM_HSCROLL;
 /// WM_VSCROLL。
 use sake_user32_core::wm::WM_VSCROLL;
 /// WM_MOUSEMOVE。
-const WM_MOUSEMOVE: u32 = 0x0200;
+use sake_user32_core::wm::WM_MOUSEMOVE;
 /// WM_LBUTTONUP。
 use sake_user32_core::wm::WM_LBUTTONUP;
 /// WS_TABSTOP。

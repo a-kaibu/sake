@@ -5,7 +5,7 @@ use sake_testkit::linux;
 use super::{agrees_across_turns, place};
 
 /// 場面の名前。
-pub(super) const SCENES: [&str; 3] = ["own", "child", "replaced"];
+pub(super) const SCENES: [&str; 4] = ["own", "child", "replaced", "vector"];
 
 #[test]
 fn proc_memory_behaves_like_linux() {

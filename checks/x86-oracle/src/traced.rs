@@ -8,6 +8,7 @@ use std::ptr::NonNull;
 
 use crate::PAGE;
 mod maps;
+mod xstate;
 pub use maps::{Map, CODE, DATA, FROZEN, MAPS};
 use maps::{own_ranges, shared};
 
@@ -26,6 +27,8 @@ pub struct State {
     /// DS・ES・FS・GS のセレクタ。
     pub selectors: [u16; 4],
     pub xmm: [u128; 16],
+    /// YMM レジスタの上の 128 ビット。
+    pub ymm_high: [u128; 16],
     pub mxcsr: u32,
     pub x87: X87State,
 }
@@ -187,6 +190,7 @@ impl Traced {
             }
         }
         self.request(libc::PTRACE_SETFPREGS, (&raw mut float).cast());
+        self.set_ymm_high(&state.ymm_high);
         // システムコールの途中ではない (やり直しをさせない)。
         regs.orig_rax = u64::MAX;
         self.request(libc::PTRACE_SETREGS, (&raw mut regs).cast());
@@ -201,6 +205,7 @@ impl Traced {
         for (words, value) in float.xmm_space.as_chunks::<4>().0.iter().zip(&mut state.xmm) {
             *value = words.iter().rev().fold(0, |value, word| value << 32 | u128::from(*word));
         }
+        state.ymm_high = self.ymm_high();
         state.mxcsr = float.mxcsr;
         state.x87 = X87State { control: float.cwd, status: float.swd, tags: float.ftw as u8, opcode: float.fop, ip: float.rip, data: float.rdp, stack: [[0; 10]; 8] };
         for (words, value) in float.st_space.as_chunks::<4>().0.iter().zip(&mut state.x87.stack) {

@@ -30,12 +30,12 @@ const WM_ENABLE: u32 = crate::family::WM_ENABLE;
 use sake_user32_core::wm::WM_SETCURSOR;
 use sake_user32_core::wm::WM_MOUSEACTIVATE;
 use sake_user32_core::wm::WM_NCHITTEST;
-const WM_KEYUP: u32 = 0x0101;
-const WM_CHAR: u32 = 0x0102;
+use sake_user32_core::wm::WM_KEYUP;
+use sake_user32_core::wm::WM_CHAR;
 use sake_user32_core::wm::WM_SYSKEYDOWN;
-const WM_MOUSEMOVE: u32 = 0x0200;
+use sake_user32_core::wm::WM_MOUSEMOVE;
 const WM_RBUTTONDBLCLK: u32 = 0x0206;
-const WM_MBUTTONDBLCLK: u32 = 0x0209;
+use sake_user32_core::wm::WM_MBUTTONDBLCLK;
 use sake_user32_core::wm::WM_CAPTURECHANGED;
 use sake_user32_core::wm::WM_MOUSELEAVE;
 /// HTCLIENT と HTTRANSPARENT。

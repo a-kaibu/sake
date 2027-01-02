@@ -40,7 +40,7 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
 impl Carry<User> for Visit {
     fn carry<N: Save + Clone + Debug + 'static>(self, _: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
         let args = vec![Arg::Value(PRIMARY), Arg::Value(0), Arg::Block(self.rect.bytes().to_vec()), Arg::Value(self.data)];
-        Ok(Carried::Later(Reply::Call(Callback { target: self.target.get(), args, then: keep.then() })))
+        Ok(Carried::Later(Reply::Call(Callback { target: self.target.get(), args: args.into(), then: keep.then() })))
     }
 
     fn received(arrived: Arrived<'_>) -> Result<u32, End> {
