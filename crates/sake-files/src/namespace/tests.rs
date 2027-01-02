@@ -62,4 +62,20 @@ proptest! {
         let gone = files.join_user_namespace(Process(9), 1, held, SYSTEM);
         prop_assert!(matches!(gone, Err(Failure::Broken(_))));
     }
+
+    /// 時刻の名前空間の二つのリンクは、別々に移る。
+    #[test]
+    fn the_two_time_links_move_apart(now in 1_u32..1000, later in 1000_u32..2000) {
+        let mut files = files();
+        files.show_processes(SYSTEM).unwrap();
+        let shown = |files: &mut crate::Files<crate::store::InMemory>, name: &[u8]| files.link_target(Path::here(&[b"/proc/self/ns/".as_slice(), name].concat())).unwrap().into_owned();
+        files.join_namespace(Process(2), Namespace { space: Space::Time, number: now }, SYSTEM).unwrap();
+        files.join_time_for_children(Process(2), Some(later), SYSTEM).unwrap();
+        prop_assert_eq!(shown(&mut files, b"time"), format!("time:[{now}]").into_bytes());
+        prop_assert_eq!(shown(&mut files, b"time_for_children"), format!("time:[{later}]").into_bytes());
+        files.join_time_for_children(Process(2), None, SYSTEM).unwrap();
+        prop_assert_eq!(shown(&mut files, b"time_for_children"), format!("time:[{}]", Namespace::initial(Space::Time).number).into_bytes());
+        prop_assert_eq!(shown(&mut files, b"time"), format!("time:[{now}]").into_bytes());
+        files.audit().unwrap();
+    }
 }

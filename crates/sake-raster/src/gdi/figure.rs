@@ -6,7 +6,7 @@ use sake_save::Save;
 use sake_num::{Absent, Clamped, OrAbsent as _};
 
 use super::arc::{self, Reach, Turn};
-use super::plane::{Frame, Plane};
+use super::plane::{Boxing, Frame, Plane};
 use super::bezier;
 use crate::geom::{Point, Size};
 
@@ -135,9 +135,10 @@ impl Figure {
         if frame.inverted() {
             return None;
         }
-        let points = match frame.pixels {
-            Some((area, Reach::Framed, turn)) => Vec::from(arc::ellipse_frame(area, turn)?),
-            Some((_, Reach::Filled, _)) | None => arc::whole_ellipse(&frame.oval),
+        let points = match frame.boxing {
+            Boxing::Pixels(area, Reach::Framed, turn) => Vec::from(arc::ellipse_frame(area, turn)?),
+            Boxing::Inside(ends, turn) => Vec::from(arc::ellipse_ends(ends, turn)),
+            Boxing::Pixels(_, Reach::Filled, _) | Boxing::Mapped => arc::whole_ellipse(&frame.oval),
         };
         Figure::bezier(&points).map(|figure| Figure { closed: true, ..figure })
     }

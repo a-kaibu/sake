@@ -1,0 +1,298 @@
+R|.txt|0x00000000
+V|.txt|PerceivedType|0x00000001|text
+V|.txt||0x00000001|txtfile
+V|.txt|Content Type|0x00000001|text/plain
+K|.txt\PersistentHandler
+V|.txt\PersistentHandler||0x00000001|{5e941d80-bf96-11cd-b579-08002b30bfeb}
+K|.txt\ShellNew
+V|.txt\ShellNew|ItemName|0x00000002|@%SystemRoot%\system32\notepad.exe,-470
+V|.txt\ShellNew|NullFile|0x00000001|
+R|.exe|0x00000000
+V|.exe||0x00000001|exefile
+V|.exe|Content Type|0x00000001|application/x-msdownload
+K|.exe\PersistentHandler
+V|.exe\PersistentHandler||0x00000001|{098f2470-bae0-11cd-b579-08002b30bfeb}
+R|.lnk|0x00000000
+V|.lnk||0x00000001|lnkfile
+K|.lnk\ShellEx
+K|.lnk\ShellEx\{000214EE-0000-0000-C000-000000000046}
+V|.lnk\ShellEx\{000214EE-0000-0000-C000-000000000046}||0x00000001|{00021401-0000-0000-C000-000000000046}
+K|.lnk\ShellEx\{000214F9-0000-0000-C000-000000000046}
+V|.lnk\ShellEx\{000214F9-0000-0000-C000-000000000046}||0x00000001|{00021401-0000-0000-C000-000000000046}
+K|.lnk\ShellEx\{00021500-0000-0000-C000-000000000046}
+V|.lnk\ShellEx\{00021500-0000-0000-C000-000000000046}||0x00000001|{00021401-0000-0000-C000-000000000046}
+K|.lnk\ShellEx\{BB2E617C-0920-11d1-9A0B-00C04FC2D6C1}
+V|.lnk\ShellEx\{BB2E617C-0920-11d1-9A0B-00C04FC2D6C1}||0x00000001|{00021401-0000-0000-C000-000000000046}
+K|.lnk\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}
+V|.lnk\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}||0x00000001|{00021401-0000-0000-C000-000000000046}
+K|.lnk\ShellNew
+V|.lnk\ShellNew|IconPath|0x00000002|%SystemRoot%\system32\shell32.dll,-16769
+V|.lnk\ShellNew|ItemName|0x00000001|@shell32.dll,-30397
+V|.lnk\ShellNew|MenuText|0x00000001|@shell32.dll,-30318
+V|.lnk\ShellNew|NullFile|0x00000001|
+V|.lnk\ShellNew|Handler|0x00000001|{ceefea1b-3e29-4ef1-b34c-fec79c4f70af}
+K|.lnk\ShellNew\Config
+V|.lnk\ShellNew\Config|DontRename|0x00000001|
+R|.bat|0x00000000
+V|.bat||0x00000001|batfile
+K|.bat\PersistentHandler
+V|.bat\PersistentHandler||0x00000001|{5e941d80-bf96-11cd-b579-08002b30bfeb}
+R|.cmd|0x00000000
+V|.cmd||0x00000001|cmdfile
+K|.cmd\PersistentHandler
+V|.cmd\PersistentHandler||0x00000001|{5e941d80-bf96-11cd-b579-08002b30bfeb}
+R|.com|0x00000000
+V|.com||0x00000001|comfile
+K|.com\PersistentHandler
+V|.com\PersistentHandler||0x00000001|{098f2470-bae0-11cd-b579-08002b30bfeb}
+R|.url|0x00000000
+V|.url||0x00000001|InternetShortcut
+K|.url\OpenWithProgIds
+V|.url\OpenWithProgIds|InternetShortcut|0x00000001|
+K|.url\PersistentHandler
+V|.url\PersistentHandler||0x00000001|{8CD34779-9F10-4f9b-ADFB-B3FAEABDAB5A}
+K|.url\ShellEx
+K|.url\ShellEx\{000214EE-0000-0000-C000-000000000046}
+V|.url\ShellEx\{000214EE-0000-0000-C000-000000000046}||0x00000001|{FBF23B40-E3F0-101B-8488-00AA003E56F8}
+K|.url\ShellEx\{000214F9-0000-0000-C000-000000000046}
+V|.url\ShellEx\{000214F9-0000-0000-C000-000000000046}||0x00000001|{FBF23B40-E3F0-101B-8488-00AA003E56F8}
+K|.url\ShellEx\{00021500-0000-0000-C000-000000000046}
+V|.url\ShellEx\{00021500-0000-0000-C000-000000000046}||0x00000001|{FBF23B40-E3F0-101B-8488-00AA003E56F8}
+K|.url\ShellEx\{CABB0DA0-DA57-11CF-9974-0020AFD79762}
+V|.url\ShellEx\{CABB0DA0-DA57-11CF-9974-0020AFD79762}||0x00000001|{FBF23B40-E3F0-101B-8488-00AA003E56F8}
+K|.url\ShellEx\{FBF23B80-E3F0-101B-8488-00AA003E56F8}
+V|.url\ShellEx\{FBF23B80-E3F0-101B-8488-00AA003E56F8}||0x00000001|{FBF23B40-E3F0-101B-8488-00AA003E56F8}
+R|.reg|0x00000000
+V|.reg||0x00000001|regfile
+K|.reg\PersistentHandler
+V|.reg\PersistentHandler||0x00000001|{5e941d80-bf96-11cd-b579-08002b30bfeb}
+R|txtfile|0x00000000
+V|txtfile||0x00000001|Text Document
+V|txtfile|EditFlags|0x00000004|00002100
+V|txtfile|FriendlyTypeName|0x00000002|@%SystemRoot%\system32\notepad.exe,-469
+K|txtfile\DefaultIcon
+V|txtfile\DefaultIcon||0x00000002|%SystemRoot%\system32\imageres.dll,-102
+K|txtfile\shell
+K|txtfile\shell\open
+K|txtfile\shell\open\command
+V|txtfile\shell\open\command||0x00000002|%SystemRoot%\system32\NOTEPAD.EXE %1
+K|txtfile\shell\print
+K|txtfile\shell\print\command
+V|txtfile\shell\print\command||0x00000002|%SystemRoot%\system32\NOTEPAD.EXE /p %1
+K|txtfile\shell\printto
+K|txtfile\shell\printto\command
+V|txtfile\shell\printto\command||0x00000002|%SystemRoot%\system32\notepad.exe /pt "%1" "%2" "%3" "%4"
+R|exefile|0x00000000
+V|exefile||0x00000001|Application
+V|exefile|EditFlags|0x00000003|38070000
+V|exefile|FriendlyTypeName|0x00000002|@%SystemRoot%\System32\shell32.dll,-10156
+K|exefile\DefaultIcon
+V|exefile\DefaultIcon||0x00000001|%1
+K|exefile\shell
+K|exefile\shell\open
+V|exefile\shell\open|EditFlags|0x00000003|00000000
+K|exefile\shell\open\command
+V|exefile\shell\open\command||0x00000001|"%1" %*
+V|exefile\shell\open\command|IsolatedCommand|0x00000001|"%1" %*
+K|exefile\shell\runas
+V|exefile\shell\runas|HasLUAShield|0x00000001|
+K|exefile\shell\runas\command
+V|exefile\shell\runas\command||0x00000001|"%1" %*
+V|exefile\shell\runas\command|IsolatedCommand|0x00000001|"%1" %*
+K|exefile\shell\runasuser
+V|exefile\shell\runasuser||0x00000001|@shell32.dll,-50944
+V|exefile\shell\runasuser|Extended|0x00000001|
+V|exefile\shell\runasuser|SuppressionPolicyEx|0x00000001|{F211AA05-D4DF-4370-A2A0-9F19C09756A7}
+K|exefile\shell\runasuser\command
+V|exefile\shell\runasuser\command|DelegateExecute|0x00000001|{ea72d00e-4960-42fa-ba92-7792a7944c1d}
+K|exefile\ShellEx
+K|exefile\ShellEx\ContextMenuHandlers
+V|exefile\ShellEx\ContextMenuHandlers||0x00000001|Compatibility
+K|exefile\ShellEx\ContextMenuHandlers\Compatibility
+V|exefile\ShellEx\ContextMenuHandlers\Compatibility||0x00000001|{1d27f844-3a1f-4410-85ac-14651078412d}
+K|exefile\ShellEx\ContextMenuHandlers\PintoStartScreen
+V|exefile\ShellEx\ContextMenuHandlers\PintoStartScreen||0x00000001|{470C0EBD-5D73-4d58-9CED-E91E22E23282}
+K|exefile\ShellEx\DropHandler
+V|exefile\ShellEx\DropHandler||0x00000001|{86C86720-42A0-1069-A2E8-08002B30309D}
+K|exefile\ShellEx\PropertySheetHandlers
+K|exefile\ShellEx\PropertySheetHandlers\ShimLayer Property Page
+V|exefile\ShellEx\PropertySheetHandlers\ShimLayer Property Page||0x00000001|{513D916F-2A8E-4F51-AEAB-0CBC76FB1AF8}
+R|lnkfile|0x00000000
+V|lnkfile||0x00000001|Shortcut
+V|lnkfile|EditFlags|0x00000004|01000000
+V|lnkfile|FriendlyTypeName|0x00000001|@shell32.dll,-4153
+V|lnkfile|IsShortcut|0x00000001|
+V|lnkfile|NeverShowExt|0x00000001|
+K|lnkfile\CLSID
+V|lnkfile\CLSID||0x00000001|{00021401-0000-0000-C000-000000000046}
+K|lnkfile\shellex
+K|lnkfile\shellex\ContextMenuHandlers
+K|lnkfile\shellex\ContextMenuHandlers\OpenContainingFolderMenu
+V|lnkfile\shellex\ContextMenuHandlers\OpenContainingFolderMenu||0x00000001|{37ea3a21-7493-4208-a011-7f9ea79ce9f5}
+K|lnkfile\shellex\ContextMenuHandlers\{00021401-0000-0000-C000-000000000046}
+V|lnkfile\shellex\ContextMenuHandlers\{00021401-0000-0000-C000-000000000046}||0x00000001|
+K|lnkfile\shellex\DropHandler
+V|lnkfile\shellex\DropHandler||0x00000001|{00021401-0000-0000-C000-000000000046}
+K|lnkfile\shellex\IconHandler
+V|lnkfile\shellex\IconHandler||0x00000001|{00021401-0000-0000-C000-000000000046}
+K|lnkfile\shellex\PropertySheetHandlers
+K|lnkfile\shellex\PropertySheetHandlers\Console
+V|lnkfile\shellex\PropertySheetHandlers\Console||0x00000001|{D2942F8E-478E-41D3-870A-35A16238F4EE}
+K|lnkfile\shellex\PropertySheetHandlers\ShimLayer Property Page
+V|lnkfile\shellex\PropertySheetHandlers\ShimLayer Property Page||0x00000001|{513D916F-2A8E-4F51-AEAB-0CBC76FB1AF8}
+K|lnkfile\tabsets
+V|lnkfile\tabsets|selection|0x00000004|05070000
+R|batfile|0x00000000
+V|batfile||0x00000001|Windows Batch File
+V|batfile|EditFlags|0x00000003|30040000
+V|batfile|FriendlyTypeName|0x00000002|@%SystemRoot%\System32\acppage.dll,-6002
+K|batfile\DefaultIcon
+V|batfile\DefaultIcon||0x00000002|%SystemRoot%\System32\imageres.dll,-68
+K|batfile\shell
+K|batfile\shell\edit
+K|batfile\shell\edit\command
+V|batfile\shell\edit\command||0x00000002|%SystemRoot%\System32\NOTEPAD.EXE %1
+K|batfile\shell\open
+K|batfile\shell\open\command
+V|batfile\shell\open\command||0x00000001|"%1" %*
+K|batfile\shell\print
+K|batfile\shell\print\command
+V|batfile\shell\print\command||0x00000002|%SystemRoot%\System32\NOTEPAD.EXE /p %1
+K|batfile\shell\runas
+V|batfile\shell\runas|HasLUAShield|0x00000001|
+K|batfile\shell\runas\command
+V|batfile\shell\runas\command||0x00000002|%SystemRoot%\System32\cmd.exe /C "%1" %*
+K|batfile\shell\runasuser
+V|batfile\shell\runasuser||0x00000001|@shell32.dll,-50944
+V|batfile\shell\runasuser|Extended|0x00000001|
+V|batfile\shell\runasuser|SuppressionPolicyEx|0x00000001|{F211AA05-D4DF-4370-A2A0-9F19C09756A7}
+K|batfile\shell\runasuser\command
+V|batfile\shell\runasuser\command|DelegateExecute|0x00000001|{ea72d00e-4960-42fa-ba92-7792a7944c1d}
+K|batfile\ShellEx
+K|batfile\ShellEx\ContextMenuHandlers
+V|batfile\ShellEx\ContextMenuHandlers||0x00000001|Compatibility
+K|batfile\ShellEx\ContextMenuHandlers\Compatibility
+V|batfile\ShellEx\ContextMenuHandlers\Compatibility||0x00000001|{1d27f844-3a1f-4410-85ac-14651078412d}
+K|batfile\ShellEx\DropHandler
+V|batfile\ShellEx\DropHandler||0x00000001|{86C86720-42A0-1069-A2E8-08002B30309D}
+K|batfile\ShellEx\PropertySheetHandlers
+K|batfile\ShellEx\PropertySheetHandlers\ShimLayer Property Page
+V|batfile\ShellEx\PropertySheetHandlers\ShimLayer Property Page||0x00000001|{513D916F-2A8E-4F51-AEAB-0CBC76FB1AF8}
+K|batfile\ShellEx\{8895b1c6-b41f-4c1c-a562-0d564250836f}
+V|batfile\ShellEx\{8895b1c6-b41f-4c1c-a562-0d564250836f}||0x00000001|{1531d583-8375-4d3f-b5fb-d23bbd169f22}
+R|InternetShortcut|0x00000000
+V|InternetShortcut|EditFlags|0x00000004|02000000
+V|InternetShortcut|FriendlyTypeName|0x00000001|@C:\Windows\System32\ieframe.dll,-10046
+V|InternetShortcut|FullDetails|0x00000001|prop:System.Link.TargetUrl;System.Rating;System.Link.Description;System.Link.Comment
+V|InternetShortcut|InfoTip|0x00000001|prop:System.Link.TargetUrl;System.Rating;System.Link.Description;System.Link.Comment
+V|InternetShortcut|IsShortcut|0x00000001|
+V|InternetShortcut|NeverShowExt|0x00000001|
+V|InternetShortcut|PreviewDetails|0x00000001|prop:System.Link.TargetUrl;System.Rating;System.History.VisitCount;System.History.DateChanged;System.Link.DateVisited;System.Link.Description;System.Link.Comment
+K|InternetShortcut\CLSID
+V|InternetShortcut\CLSID||0x00000001|{FBF23B40-E3F0-101B-8488-00AA003E56F8}
+K|InternetShortcut\DefaultIcon
+V|InternetShortcut\DefaultIcon||0x00000001|C:\Windows\System32\url.dll,5
+K|InternetShortcut\shell
+V|InternetShortcut\shell|CLSID|0x00000001|{FBF23B40-E3F0-101B-8488-00AA003E56F8}
+K|InternetShortcut\shell\Open
+V|InternetShortcut\shell\Open|CLSID|0x00000001|{FBF23B40-E3F0-101B-8488-00AA003E56F8}
+V|InternetShortcut\shell\Open|LegacyDisable|0x00000001|
+K|InternetShortcut\shell\Open\Command
+V|InternetShortcut\shell\Open\Command||0x00000001|"C:\Windows\System32\rundll32.exe" "C:\Windows\System32\ieframe.dll",OpenURL %l
+K|InternetShortcut\shell\print
+K|InternetShortcut\shell\print\command
+V|InternetShortcut\shell\print\command||0x00000001|"C:\Windows\System32\rundll32.exe" "C:\Windows\System32\mshtml.dll",PrintHTML "%1"
+K|InternetShortcut\shell\printto
+K|InternetShortcut\shell\printto\command
+V|InternetShortcut\shell\printto\command||0x00000001|"C:\Windows\System32\rundll32.exe" "C:\Windows\System32\mshtml.dll",PrintHTML "%1" "%2" "%3" "%4"
+K|InternetShortcut\ShellEx
+K|InternetShortcut\ShellEx\ContextMenuHandlers
+K|InternetShortcut\ShellEx\ContextMenuHandlers\{FBF23B40-E3F0-101B-8488-00AA003E56F8}
+K|InternetShortcut\ShellEx\IconHandler
+V|InternetShortcut\ShellEx\IconHandler||0x00000001|{FBF23B40-E3F0-101B-8488-00AA003E56F8}
+K|InternetShortcut\ShellEx\PropertySheetHandlers
+K|InternetShortcut\ShellEx\PropertySheetHandlers\{FBF23B40-E3F0-101B-8488-00AA003E56F8}
+K|InternetShortcut\tabsets
+V|InternetShortcut\tabsets|selection|0x00000004|05070000
+R|MIME\Database\Content Type\text/plain|0x00000000
+V|MIME\Database\Content Type\text/plain|CLSID|0x00000001|{25336920-03F9-11cf-8FD0-00AA00686F13}
+V|MIME\Database\Content Type\text/plain|Encoding|0x00000003|07000000
+V|MIME\Database\Content Type\text/plain|Extension|0x00000001|.txt
+R|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}|0x00000000
+V|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}||0x00000001|This PC
+V|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}|InfoTip|0x00000002|@%SystemRoot%\system32\shell32.dll,-22913
+V|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}|LocalizedString|0x00000002|@%SystemRoot%\system32\windows.storage.dll,-9216
+V|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}|System.Keywords|0x00000001|@%windir%\system32\windows.storage.dll,-9012
+V|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}|System.PropList.DetailsPaneNullSelect|0x00000001|prop:*System.Computer.DomainName;*System.Computer.Workgroup;*System.Computer.Processor;System.Computer.Memory
+V|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}|System.PropList.DetailsPaneNullSelectTitle|0x00000001|prop:System.Computer.SimpleName;*System.Computer.Description
+K|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\DefaultIcon
+V|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\DefaultIcon||0x00000002|%SystemRoot%\System32\imageres.dll,-109
+K|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\InProcServer32
+V|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\InProcServer32||0x00000002|%SystemRoot%\system32\windows.storage.dll
+V|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\InProcServer32|ThreadingModel|0x00000001|Apartment
+K|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\shell
+V|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\shell||0x00000001|none
+K|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\shell\find
+V|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\shell\find||0x00000002|@%SystemRoot%\system32\windows.storage.dll,-8503
+V|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\shell\find|LegacyDisable|0x00000001|
+V|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\shell\find|SuppressionPolicy|0x00000004|80000000
+K|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\shell\find\command
+V|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\shell\find\command||0x00000002|%SystemRoot%\Explorer.exe
+V|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\shell\find\command|DelegateExecute|0x00000001|{a015411a-f97d-4ef3-8425-8a38d022aebc}
+K|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\shell\Manage
+V|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\shell\Manage||0x00000002|@%systemroot%\system32\mycomput.dll,-400
+V|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\shell\Manage|MUIVerb|0x00000002|@%systemroot%\system32\mycomput.dll,-400
+V|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\shell\Manage|SuppressionPolicy|0x00000004|3c000040
+K|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\shell\Manage\command
+V|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\shell\Manage\command||0x00000002|%SystemRoot%\system32\CompMgmtLauncher.exe
+K|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\ShellFolder
+V|CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\ShellFolder|FolderValueFlags|0x00000004|00221800
+R|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}|0x00000000
+V|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}||0x00000001|Recycle Bin
+V|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}|AppID|0x00000001|{E10F6C3A-F1AE-4ADC-AA9D-2FE65525666E}
+V|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}|InfoTip|0x00000002|@%SystemRoot%\system32\shell32.dll,-22915
+V|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}|LocalizedString|0x00000002|@%SystemRoot%\system32\shell32.dll,-8964
+V|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}|SortOrderIndex|0x00000004|78000000
+K|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\DefaultIcon
+V|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\DefaultIcon||0x00000002|%SystemRoot%\System32\imageres.dll,-55
+V|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\DefaultIcon|Empty|0x00000002|%SystemRoot%\System32\imageres.dll,-55
+V|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\DefaultIcon|Full|0x00000002|%SystemRoot%\System32\imageres.dll,-54
+K|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\InProcServer32
+V|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\InProcServer32||0x00000002|%SystemRoot%\system32\shell32.dll
+V|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\InProcServer32|ThreadingModel|0x00000001|Apartment
+K|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\shell
+K|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\shell\empty
+V|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\shell\empty|CommandStateHandler|0x00000001|{c9298eef-69dd-4cdd-b153-bdbc38486781}
+V|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\shell\empty|Description|0x00000001|@shell32.dll,-31332
+V|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\shell\empty|Icon|0x00000001|shell32.dll,-254
+V|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\shell\empty|MUIVerb|0x00000001|@shell32.dll,-10564
+K|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\shell\empty\command
+V|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\shell\empty\command|DelegateExecute|0x00000001|{48527bb3-e8de-450b-8910-8c4099cb8624}
+K|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\shellex
+K|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\shellex\PropertySheetHandlers
+K|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\shellex\PropertySheetHandlers\{645FF040-5081-101B-9F08-00AA002F954E}
+K|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\ShellFolder
+V|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\ShellFolder|Attributes|0x00000003|40010020
+V|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\ShellFolder|FolderValueFlags|0x00000004|00020000
+K|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\tabsets
+V|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\tabsets|location|0x00000004|00010000
+V|CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\tabsets|selection|0x00000004|00010000
+R|CLSID\{00021401-0000-0000-C000-000000000046}|0x00000000
+V|CLSID\{00021401-0000-0000-C000-000000000046}||0x00000001|Shortcut
+V|CLSID\{00021401-0000-0000-C000-000000000046}|AppID|0x00000001|{00021401-0000-0000-C000-000000000046}
+V|CLSID\{00021401-0000-0000-C000-000000000046}|DisableProcessIsolation|0x00000004|01000000
+V|CLSID\{00021401-0000-0000-C000-000000000046}|NoOplock|0x00000004|01000000
+V|CLSID\{00021401-0000-0000-C000-000000000046}|ImplementsVerbs_57785863|0x00000001|runas
+K|CLSID\{00021401-0000-0000-C000-000000000046}\Implemented Categories
+K|CLSID\{00021401-0000-0000-C000-000000000046}\Implemented Categories\{00000003-0000-0000-C000-000000000046}
+K|CLSID\{00021401-0000-0000-C000-000000000046}\InProcServer32
+V|CLSID\{00021401-0000-0000-C000-000000000046}\InProcServer32||0x00000001|C:\Windows\SysWOW64\windows.storage.dll
+V|CLSID\{00021401-0000-0000-C000-000000000046}\InProcServer32|ThreadingModel|0x00000001|Both
+K|CLSID\{00021401-0000-0000-C000-000000000046}\OverrideFileSystemProperties
+V|CLSID\{00021401-0000-0000-C000-000000000046}\OverrideFileSystemProperties|System.Kind|0x00000004|01000000
+K|CLSID\{00021401-0000-0000-C000-000000000046}\ProgID
+V|CLSID\{00021401-0000-0000-C000-000000000046}\ProgID||0x00000001|lnkfile
+K|CLSID\{00021401-0000-0000-C000-000000000046}\shellex
+K|CLSID\{00021401-0000-0000-C000-000000000046}\shellex\MayChangeDefaultMenu
+R|.sakeprobe_none|0x00000002
+classdefaults: end

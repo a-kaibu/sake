@@ -147,8 +147,8 @@ fn relink(file: &mut Option<FoldedPath>, from: &FoldedPath, to: Option<&FoldedPa
 /// # 契約
 /// - 後: 裏のファイルの道筋が `path` の下 (`path` そのものは除く) の写像があれば真 @test(sake::guests filemapro::the_default_host_matches_windows)
 #[must_use]
-pub fn held_below(ctx: &Ctx<'_, '_, Kernel32>, path: &FoldedPath) -> bool {
-    let dll = ctx.dll();
+pub fn held_below<D: DllState>(ctx: &Ctx<'_, '_, D>, path: &FoldedPath) -> bool {
+    let dll = &ctx.view().own.kernel32;
     let backed = dll.mappings.sections.values().filter_map(|section| section.file.as_ref());
     backed.chain(dll.section_reads.values().filter_map(|read| read.path.as_ref())).any(|file| {
         file.parts().len() > path.parts().len() && file.parts().starts_with(path.parts())

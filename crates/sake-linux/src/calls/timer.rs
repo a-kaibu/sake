@@ -10,6 +10,7 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_linux_core::posix_timer::{Measured, Notify};
+use sake_linux_core::timens;
 use sake_linux_core::signal::Signal;
 use sake_linux_core::time::{SECOND, span};
 use sake_linux_core::timer::Setting;
@@ -44,6 +45,15 @@ const ABSOLUTE: u32 = 1;
 /// ナノ秒を、秒と中のマイクロ秒にする。
 const fn pair(nanos: u64) -> [u64; 2] {
     [nanos / SECOND, nanos % SECOND / MICRO]
+}
+
+/// タイマーの時計が時刻の名前空間のずれを持つなら、その時計。
+const fn shifted(measured: Measured) -> Option<timens::Clock> {
+    match measured {
+        Measured::Steady => Some(timens::Clock::Monotonic),
+        Measured::Boot => Some(timens::Clock::Boottime),
+        Measured::Wall => None,
+    }
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
@@ -93,7 +103,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let event = self.given(event, EVENT)?;
         let measured = match clock {
             0 | 11 => Measured::Wall,
-            1 | 7 => Measured::Steady,
+            1 => Measured::Steady,
+            7 => Measured::Boot,
             // (調整の無い時計と粗い時計には、タイマーが無い)
             4..=6 => return Err(Errno::NotSupported.into()),
             2 | 3 | 0x8000_0000.. => return Err(Failure::Unsupported(Case::OtherClock)),
@@ -144,9 +155,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let measured = self.process.timer.posix.measured(id).ok_or(Errno::Invalid)?;
         let now = self.host.now().nanos();
         // (時刻で頼まれた鳴る時は、今からの長さにする。過ぎていれば、呼び出しから戻る前に鳴る)
+        let absolute = flags & ABSOLUTE != 0 && value != 0;
+        let value = if absolute { self.host_time(shifted(measured), value) } else { value };
         let (value, late) = match self.reading(measured, now).checked_sub(value) {
-            Some(late) if flags & ABSOLUTE != 0 && value != 0 => (1, Some(late.saturating_add(1))),
-            Some(_) | None if flags & ABSOLUTE != 0 && value != 0 => (value.saturating_sub(self.reading(measured, now)), None),
+            Some(late) if absolute => (1, Some(late.saturating_add(1))),
+            None if absolute => (value.saturating_sub(self.reading(measured, now)), None),
             Some(_) | None => (value, None),
         };
         let before = self.process.timer.posix.set(id, now, Setting { value, every }).ok_or(Errno::Invalid)?;
@@ -161,7 +174,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 時計 `measured` の今の読みのナノ秒。`now` は単調な時計の読み。
     fn reading(&mut self, measured: Measured, now: u64) -> u64 {
         match measured {
-            Measured::Steady => now,
+            Measured::Steady | Measured::Boot => now,
             Measured::Wall => since_1970(self.host.wall()).total_nanos(),
         }
     }

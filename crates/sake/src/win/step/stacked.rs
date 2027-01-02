@@ -9,7 +9,8 @@ use sake_winapi::portable::stacked_bytes;
 use sake_winapi::step::Operation;
 
 use super::super::portable::{PortableArgs, read};
-use super::{Carry, driven};
+use super::Carry;
+use super::driving::driven;
 use crate::end::{End, Unsupported};
 use crate::win::api::Call;
 use crate::win::ctx::{Ctx, DllState, SetsLastError, alone};
@@ -35,7 +36,7 @@ pub fn begin_stacked<D: SetsLastError + DllState, O: Operation<Ask: Carry<D>, Ne
                 Err(raised) => return Ok(raised),
             };
             let step = O::start(view(ctx), args);
-            driven::<D, O>(ctx, &view, Carry::carry, call.api, step)
+            driven::<D, O>(ctx, |ctx, next, reply| O::resume(view(ctx), next, reply), Carry::carry, call.api, step)
         },
         (loans, process),
         call,

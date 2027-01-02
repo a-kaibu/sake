@@ -16,6 +16,15 @@ impl<S: Store> Files<S> {
         self.table.counter(Counter::Alarm(Alarm::new(clock)), status, close_on_exec)
     }
 
+    /// 時刻の口 `fd` を作ったときの時計。
+    ///
+    /// # 契約
+    /// - 拒む: [`Files::arm`] と同じ
+    /// - 後: 作ったときに渡した時計 @test(namespaces_look_like_linux)
+    pub fn alarm_timeline(&mut self, fd: i32) -> Answer<Timeline> {
+        Ok(self.alarm_mut(fd)?.clock())
+    }
+
     /// 時刻の口を掛け直して、前の残りを返す。
     ///
     /// # 契約

@@ -4,7 +4,7 @@
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::outside::{endpoints, listening};
-use sake_winmm_core::wasapi::calls::{enumeration, properties, unknown, formats, streaming, render, control, prepare, events, shared, services, volumes};
+use sake_winmm_core::wasapi::calls::{enumeration, properties, unknown, formats, streaming, render, control, prepare, events, shared, services, volumes, endpoint, listeners};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -191,7 +191,7 @@ pub static IUNKNOWN: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 12] = [
+pub static INTERFACES: [&Interface; 13] = [
     &IMMDEVICEENUMERATOR,
     &IMMDEVICECOLLECTION,
     &IMMDEVICE,
@@ -203,8 +203,39 @@ pub static INTERFACES: [&Interface; 12] = [
     &IAUDIOCLOCK2,
     &ISIMPLEAUDIOVOLUME,
     &IAUDIOSTREAMVOLUME,
+    &IAUDIOENDPOINTVOLUME,
     &IUNKNOWN,
 ];
+
+/// IAudioEndpointVolume と IAudioEndpointVolumeEx (同じポインタ)。
+pub static IAUDIOENDPOINTVOLUME: Interface = Interface {
+    module: sake::win::api::Dll::Winmm,
+    name: "IAudioEndpointVolume",
+    slots: &[
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::QueryInterface", narrow step(endpoints) unknown::QueryInterface)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::AddRef", narrow step(endpoints) unknown::AddRef)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::Release", narrow step(endpoints) unknown::Release)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::RegisterControlChangeNotify", narrow step(endpoints) listeners::RegisterControlChangeNotify)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::UnregisterControlChangeNotify", narrow step(endpoints) listeners::UnregisterControlChangeNotify)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::GetChannelCount", narrow step(endpoints) endpoint::GetChannelCount)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::SetMasterVolumeLevel", narrow step(endpoints) endpoint::SetMasterVolumeLevel)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::SetMasterVolumeLevelScalar", narrow step(endpoints) endpoint::SetMasterVolumeLevelScalar)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::GetMasterVolumeLevel", narrow step(endpoints) endpoint::GetMasterVolumeLevel)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::GetMasterVolumeLevelScalar", narrow step(endpoints) endpoint::GetMasterVolumeLevelScalar)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::SetChannelVolumeLevel", narrow step(endpoints) endpoint::SetChannelVolumeLevel)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::SetChannelVolumeLevelScalar", narrow step(endpoints) endpoint::SetChannelVolumeLevelScalar)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::GetChannelVolumeLevel", narrow step(endpoints) endpoint::GetChannelVolumeLevel)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::GetChannelVolumeLevelScalar", narrow step(endpoints) endpoint::GetChannelVolumeLevelScalar)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::SetMute", narrow step(endpoints) endpoint::SetMute)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::GetMute", narrow step(endpoints) endpoint::GetMute)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::GetVolumeStepInfo", narrow step(endpoints) endpoint::GetVolumeStepInfo)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::VolumeStepUp", narrow step(endpoints) endpoint::VolumeStepUp)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::VolumeStepDown", narrow step(endpoints) endpoint::VolumeStepDown)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::QueryHardwareSupport", narrow step(endpoints) endpoint::QueryHardwareSupport)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::GetVolumeRange", narrow step(endpoints) endpoint::GetVolumeRange)),
+        Slot::Api(api!(Winmm, "IAudioEndpointVolume::GetVolumeRangeChannel", narrow step(endpoints) endpoint::GetVolumeRangeChannel)),
+    ],
+};
 
 #[cfg(test)]
 mod tests {

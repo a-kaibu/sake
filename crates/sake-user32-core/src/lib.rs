@@ -44,8 +44,10 @@ pub mod color;
 #[cfg(test)]
 mod corners;
 pub mod desktop_window;
+pub mod beginpaint;
 pub mod dcex;
 pub mod gesture;
+pub mod setforeground;
 pub mod getdcex;
 pub mod dialog;
 pub mod dde;

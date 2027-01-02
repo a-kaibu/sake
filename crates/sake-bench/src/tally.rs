@@ -151,7 +151,7 @@ impl<H: Speaker> Speaker for Tally<H> {
         match &sound {
             Sound::Play { bytes, .. } => add(&mut self.crossings.sound_bytes, bytes.len()),
             Sound::Music { file, .. } => add(&mut self.crossings.sound_bytes, file.len()),
-            Sound::Open { .. } | Sound::Speed { .. } | Sound::Close { .. } | Sound::Volume { .. } => {}
+            Sound::Open { .. } | Sound::Speed { .. } | Sound::Close { .. } | Sound::Volume { .. } | Sound::Loudness { .. } => {}
         }
         self.inner.sound(sound);
     }
