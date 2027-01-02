@@ -8,6 +8,8 @@ use sake_linux_core::select::Timeout;
 mod schedule;
 pub use self::schedule::SchedulerCall;
 mod request;
+mod signal;
+pub use self::signal::SignalCall;
 pub use self::request::Request;
 
 /// 実装しているシステムコール。
@@ -101,20 +103,8 @@ pub enum Call {
     PollFor(Shape),
     /// `_newselect` と `pselect6`。値は待つ時間の形。
     Select(Timeout),
-    /// rt_sigaction。
-    SignalAction,
-    /// rt_sigprocmask。
-    SignalMask,
-    /// sigaltstack。
-    SignalStack,
-    /// rt_sigsuspend。
-    SignalSuspend,
-    /// sigsuspend (i386)。
-    OldSignalSuspend,
-    /// pause (i386)。
-    Pause,
-    /// rt_sigpending。
-    SignalPending,
+    /// シグナルの呼び出し。
+    Signal(SignalCall),
     /// getrusage。
     Usage,
     /// times。

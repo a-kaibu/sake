@@ -1,5 +1,6 @@
 //! シグナルの設定: シグナルごとの動作 (rt_sigaction)、止めているシグナル (rt_sigprocmask)、別のスタック (sigaltstack)。
 
+mod awaiting;
 mod thread;
 mod delivery;
 mod process;
@@ -12,6 +13,7 @@ pub mod frame_a64;
 pub mod siginfo;
 
 pub use self::cause::Cause;
+pub use self::thread::Change;
 
 use sake_num::{Absent, OrAbsent as _};
 
@@ -148,33 +150,6 @@ fn words(words: &[u64]) -> impl Iterator<Item = u8> {
     words.iter().flat_map(|word| word.to_le_bytes())
 }
 
-/// 止めているシグナルの替え方 (rt_sigprocmask の how)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Change {
-    /// 足す。
-    Block,
-    /// 外す。
-    Unblock,
-    /// 置き換える。
-    Replace,
-}
-
-impl Change {
-    /// 番号 `how` の替え方。
-    ///
-    /// # 契約
-    /// - 拒む: 0 から 2 の他なら EINVAL
-    /// - 後: 0 は足す、1 は外す、2 は置き換える @test(signal_calls_match_linux)
-    pub const fn numbered(how: u32) -> Result<Change, Errno> {
-        match how {
-            0 => Ok(Change::Block),
-            1 => Ok(Change::Unblock),
-            2 => Ok(Change::Replace),
-            _ => Err(Errno::Invalid),
-        }
-    }
-}
-
 /// 命令の失敗のシグナルが、プロセスに何をするか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fate {
@@ -285,12 +260,14 @@ pub struct Signals {
     traced: bool,
     /// 追われている間に始まったグループの停止の、まだ加わっていないもの。配るシグナルより先に止まる。
     trap: Option<Signal>,
+    /// rt_sigtimedwait が待っている間の、その呼び出しが取り出すシグナル。配る側は取らない。
+    awaited: u64,
 }
 
 impl Default for Signals {
     /// 何も止めず、別のスタックは無い。
     fn default() -> Signals {
-        Signals { blocked: 0, stack: AltStack::default(), pending: Vec::new(), saved: None, deferred: 0, traced: false, trap: None }
+        Signals { blocked: 0, stack: AltStack::default(), pending: Vec::new(), saved: None, deferred: 0, traced: false, trap: None, awaited: 0 }
     }
 }
 

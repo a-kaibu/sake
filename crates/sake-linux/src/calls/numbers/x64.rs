@@ -1,5 +1,6 @@
 //! x86-64 の番号の表。
 
+use crate::calls::SignalCall;
 use crate::calls::{Call, MessageCall, NotifyCall, RingCall, SegmentCall, SemaphoreCall};
 use crate::calls::time::Shape;
 use crate::calls::timer::TimerCall;
@@ -23,8 +24,8 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         10 => Call::Protect,
         11 => Call::Unmap,
         12 => Call::Break,
-        13 => Call::SignalAction,
-        14 => Call::SignalMask,
+        13 => Call::Signal(SignalCall::Action),
+        14 => Call::Signal(SignalCall::Mask),
         16 => Call::Control,
         19 => Call::ReadVector,
         20 => Call::WriteVector,
@@ -40,7 +41,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         29 => Call::Segment(SegmentCall::Get),
         30 => Call::Segment(SegmentCall::Attach),
         31 => Call::Segment(SegmentCall::Control),
-        34 => Call::Pause,
+        34 => Call::Signal(SignalCall::Pause),
         35 => Call::Sleep,
         39 => Call::Process,
         40 => Call::SendFile64,
@@ -83,9 +84,10 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         122 => Call::FileOwner(Side::User),
         123 => Call::FileOwner(Side::Group),
         124 => Call::SessionOf,
-        127 => Call::SignalPending,
-        130 => Call::SignalSuspend,
-        131 => Call::SignalStack,
+        127 => Call::Signal(SignalCall::Pending),
+        128 => Call::Signal(SignalCall::Wait(Shape::Long)),
+        130 => Call::Signal(SignalCall::Suspend),
+        131 => Call::Signal(SignalCall::Stack),
         135 => Call::Personality,
         140 => Call::Priority,
         141 => Call::SetPriority,
