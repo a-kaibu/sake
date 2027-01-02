@@ -19,7 +19,7 @@ use sake::win::Reply;
 use sake::win::api::{TRUE, unsupported};
 use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
 use sake::win::ctx::Ctx;
-use sake_user32_core::listview::{self as model, face::keeps_picture, query, scroll::RowHeight};
+use sake_user32_core::listview::{self as model, face::keeps_picture, query, repaint, scroll::RowHeight};
 use sake_gdi32::Hgdi;
 use sake_user32_core::listview::ex::ExChange;
 use sake_user32_core::listview::images::Images;
@@ -149,7 +149,7 @@ const fn then(list: Hwnd, act: Act) -> Step {
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     let holder = holder(ctx.dll(), API, hwnd.0)?;
-    if holder.visible && !keeps_picture(message.0) {
+    if holder.visible && !keeps_picture(message.0) && !repaint::repaints(message.0) {
         return Err(unsupported(API, User32Case::VisibleControlRepaint));
     }
     match message.0 {
