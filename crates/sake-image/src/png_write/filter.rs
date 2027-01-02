@@ -73,8 +73,8 @@ fn penalty(filter: Filter, row: usize) -> u64 {
 }
 
 /// `row` バイトずつの行 `rows` の前にフィルターの番号を付け、掛けた値にする。`above` は直前の行 (最初は 0) で、最後の行に替わる。
-pub(super) fn rows(rows: &[u8], above: &mut Vec<u8>, sample: Sample) -> Vec<u8> {
-    let adaptive = matches!(sample.effort(), Effort::Filtered);
+pub(super) fn rows(rows: &[u8], above: &mut Vec<u8>, (sample, effort): (Sample, Effort)) -> Vec<u8> {
+    let adaptive = matches!(effort, Effort::Filtered);
     let step = if sample.bits() <= 8 { 1 } else { sake_num::host_len(sample.bits().div_ceil(8)) };
     let row = above.len().max(1);
     let mut out = Vec::with_capacity(rows.len().saturating_add(rows.len().div_ceil(row)));
