@@ -1784,6 +1784,7 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "smallvec",
 ]
 
 [[package]]

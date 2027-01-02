@@ -6,6 +6,7 @@
 //!   上を正とする座標に替わる。帯と扇の続く三角形は、その頂点を分け持つので、替わった位置と画素の位置を比べる。
 //! - 三頂点とも同じ端を越える三角形は何も描かず、位置も替えない。
 
+use smallvec::SmallVec;
 use std::num::NonZeroU16;
 
 use super::pieces::{Axis, Side};
@@ -65,7 +66,7 @@ fn least([a, b, c]: [[f32; 2]; 3]) -> usize {
 #[derive(Clone, Debug)]
 pub struct Mesh {
     /// 頂点。
-    kept: Vec<Kept>,
+    kept: SmallVec<[Kept; 6]>,
     /// 描く先の横と縦の範囲。
     axes: [Axis; 2],
 }
