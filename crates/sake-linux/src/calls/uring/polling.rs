@@ -1,6 +1,7 @@
 //! 使えるのを待つ要求と、取り消し。待っているものは、開いたものの様子が変わりうる所 (システムコールの後、時間の後) で
 //! [`super::sensing`] が調べる。
 
+use kome::Instant;
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_files::{Holding, RingWatched};
@@ -70,6 +71,14 @@ impl Rings {
     /// 待っている時間切れか要求があるか。
     pub(crate) fn waiting(&self) -> bool {
         self.instances().any(|(_, instance)| !instance.timers.is_empty() || !instance.polls.is_empty() || !instance.ready.is_empty())
+    }
+
+    /// 輪の時間切れが次に答えを置く時刻。輪の記述子を `poll` や epoll で待つ者は、この時刻に起こされうる。
+    ///
+    /// # 契約
+    /// - 後: 待っている時間切れが無ければ `None` @test(uring::rings_are_waited_on_like_linux)
+    pub(crate) fn alarm(&self, now: Instants) -> Option<Instant> {
+        self.instances().filter_map(|(_, instance)| instance.soonest(now)).min().map(|left| Instant::from_nanos(now.monotonic.saturating_add(left)))
     }
 }
 

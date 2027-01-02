@@ -46,7 +46,7 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
     #[flux_rs::spec(fn(&mut Self, Path) -> Result<Cow<[u8]>, Failure>)]
     pub fn link_target(&mut self, path: Path<'_>) -> Answer<Cow<'_, [u8]>> {
-        let id = self.existing(path, Links::Keep)?;
+        let id = self.existing(path, Links::Keep)?.node;
         if self.rules.manner == Manner::Linux && matches!(self.tree.node(id)?.body, Body::Link(_)) {
             self.tree.accessed(id, self.rules.reading)?;
         }
@@ -64,8 +64,8 @@ impl<S: Store> Files<S> {
     /// - 後: 二つの名前が同じものを指す @test(every_case_answers_as_macos_did)
     /// - 失敗: 変えうる self.tree — 内部の食い違いのときだけ @test(a_refused_call_changes_nothing)
     pub fn link(&mut self, from: Path<'_>, follow: Links, to: Path<'_>) -> Answer<()> {
-        let id = self.existing(from, follow)?;
-        self.link_node(id, to)
+        let spot = self.existing(from, follow)?;
+        self.link_node(spot, to)
     }
 
     /// 名前を消す。
@@ -78,13 +78,13 @@ impl<S: Store> Files<S> {
         let (parent, name) = match self.rules.manner {
             Manner::Xnu => {
                 let found = self.find(path, End::Keep)?;
-                let id = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
+                let id = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?.node;
                 let name = named(found.last, Refusal::NotPermitted)?;
                 if self.tree.is_directory(id)? {
                     return Err(Refusal::NotPermitted.into());
                 }
-                self.tree.permit(found.parent, self.own, WRITE)?;
-                (found.parent, name)
+                self.tree.permit(found.parent.node, self.own, WRITE)?;
+                (found.parent.node, name)
             }
             Manner::Linux => self.unlinked_by_linux(path)?,
         };
@@ -101,15 +101,15 @@ impl<S: Store> Files<S> {
         let (parent, name) = match self.rules.manner {
             Manner::Xnu => {
                 let found = self.find(path, End::Keep)?;
-                let id = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
+                let id = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?.node;
                 let empty = self.tree.directory(id)?.is_empty();
                 if found.last == Last::Here {
                     return Err(Refusal::Invalid.into());
                 }
-                self.tree.permit(found.parent, self.own, WRITE)?;
+                self.tree.permit(found.parent.node, self.own, WRITE)?;
                 // (`..` の指すディレクトリには、たどってきたディレクトリが入っている)
                 match named(found.last, Refusal::NotEmpty) {
-                    Ok(name) if empty => (found.parent, name),
+                    Ok(name) if empty => (found.parent.node, name),
                     Ok(_) | Err(_) => {
                         // (空かを調べるのに読んでいる)
                         self.tree.accessed(id, self.rules.reading)?;
@@ -203,44 +203,46 @@ impl<S: Store> Files<S> {
     /// macOS の確かめ方での、名前の付け替え。
     pub(super) fn moved_by_xnu(&mut self, from: Path<'_>, to: Path<'_>) -> Answer<Option<Move>> {
         let source = self.find(from, End::Keep)?;
-        let id = source.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
+        let from_spot = source.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
+        let id = from_spot.node;
         let target = self.find(to, End::Keep)?;
+        let over_node = target.node.map(|over| over.node);
         let directory = self.tree.is_directory(id)?;
         let old = named(source.last, Refusal::Invalid)?;
         let new = named(target.last, Refusal::Invalid)?;
-        if target.node.is_none() && (target.slash && !directory || self.tree.is_nameless(target.parent)?) {
+        if target.node.is_none() && (target.slash && !directory || self.tree.is_nameless(target.parent.node)?) {
             return Err(Refusal::NoEntry.into());
         }
         // 置き換えるディレクトリは、入れるディレクトリの代わりに、それ自身の権限を問われる。
-        let into = match target.node {
+        let into = match over_node {
             Some(over) => match (directory, self.tree.is_directory(over)?) {
                 (true, false) => return Err(Refusal::NotDirectory.into()),
                 (false, true) => return Err(Refusal::IsDirectory.into()),
                 (true, true) => over,
-                (false, false) => target.parent,
+                (false, false) => target.parent.node,
             },
-            None => target.parent,
+            None => target.parent.node,
         };
-        if directory && (target.parent == id || self.tree.parent(target.parent)? == id) {
+        if directory && (target.parent.node == id || self.tree.parent(target.parent)?.node == id) {
             return Err(Refusal::Invalid.into());
         }
-        self.tree.permit(source.parent, self.own, WRITE)?;
-        if into != source.parent {
+        self.tree.permit(source.parent.node, self.own, WRITE)?;
+        if into != source.parent.node {
             if directory {
                 // (`..` が変わる)
                 self.tree.permit(id, self.own, WRITE)?;
             }
             self.tree.permit(into, self.own, WRITE)?;
         }
-        if directory && self.tree.within(target.parent, id)? {
+        if directory && self.tree.descends(target.parent.node, id)? {
             return Err(Refusal::Invalid.into());
         }
         // 同じものの名前どうしなら何もしない。ただし、大文字と小文字だけが違う綴りに変えるなら、綴りを変える。
         let respelled = source.parent == target.parent && old == new && old.spelled() != new.spelled();
-        if target.node == Some(id) && !respelled {
+        if over_node == Some(id) && !respelled {
             return Ok(None);
         }
-        Ok(Some(Move { directory, from: (source.parent, old), to: (target.parent, new), over: target.node.filter(|_| !respelled) }))
+        Ok(Some(Move { directory, from: (source.parent.node, old), to: (target.parent.node, new), over: over_node.filter(|_| !respelled) }))
     }
 
     /// 根から今のディレクトリまでの名前。`/` で始まる。`chroot` した根の外に居れば、`(unreachable)` の後に本当の根からの名前。

@@ -14,7 +14,7 @@
 
 
 
-use crate::inet::{ANY, Claim, Endpoint, Right, Transport};
+use crate::inet::{ANY, Claim, Endpoint, Group, Right, Transport};
 use crate::local::Shut;
 
 use super::stream::How;
@@ -77,7 +77,7 @@ impl<O: Copy + Ord> Machine<O> {
         if self.ports.endpoint(number).port != 0 {
             return Ok(());
         }
-        let claim = Claim { transport: Transport::Datagram, wanted: Endpoint { address: ANY, port: 0 }, reuse: false };
+        let claim = Claim { transport: Transport::Datagram, wanted: Endpoint { address: ANY, port: 0 }, reuse: false, group: Group::Alone };
         self.ports.bind(number, claim, Right::Privileged).map_err(refused)
     }
 

@@ -81,3 +81,8 @@ fn signal_descriptors_match_linux() {
 fn signal_waits_match_linux() {
     place(linux::PROCESS).unwrap().compare(&["signal_waits"], &[]).unwrap();
 }
+
+#[test]
+fn process_limits_match_linux() {
+    place(linux::PROCESS).unwrap().compare(&["process_limits"], &[]).unwrap();
+}

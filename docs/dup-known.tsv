@@ -53,3 +53,5 @@ exact	crates/sake-winfiles/src/relocating/tests.rs#World::told_move crates/sake-
 table	crates/sake-image/src/jpeg_write/tables.rs#ZIGZAG crates/sake-mpeg1/src/block/matrices.rs#ZIGZAG	JPEG と MPEG-1 の規格が同じ順を決めている。絵を書き出す crate と動画を解読する crate は互いに依存しない (architecture.toml)。意図した写し
 exact	crates/sake-windowscodecs/src/encoder.rs#encoding crates/sake-windowscodecs/src/objects/unknown.rs#counting	表の行が借りる状態を組むだけの二行で、返す State の型が方法の組ごとに別。意図した写し
 shaped	crates/sake/src/win/win64/reenter.rs#Windows::lay_observed crates/sake/src/win/win64/reenter.rs#Windows::jump_wide	どちらも x64 のスタックへ書いて書けなければ返す段で、書く物 (見張りの構造体と呼び出しの枠) と後でレジスタを動かすかが違う。意図した写し
+exact	crates/sake-comctl32-core/src/flat/calls/delegate.rs#Delegated<C>::resume crates/sake-comctl32-core/src/flat/calls/scroll.rs#SetScrollInfo::resume	user32 に任せて終わる関数の続きは、どれも呼ばれない (呼ばれれば頼みと違う答えの誤り)。意図した写し
+fragment	crates/sake-user32/src/scroll/child.rs#shown_child_range crates/sake-user32/src/scroll/shared.rs#set_pos	子のウィンドウへ置く前にウィンドウを調べて範囲を収め、settle_child に渡すまでの並び。収める値と拒む理由は関数ごとに違う。意図した写し

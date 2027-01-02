@@ -14,6 +14,7 @@ use sake_shell32_core::extract::calls::{ExtractIconA, Extracted};
 use sake_shell32_core::fileinfo::calls::ShGetFileInfoA;
 use sake_shell32_core::shell::{Known, Shell, Window};
 use sake_shell32_core::notify::calls::{shell_notify_icon, shell_notify_icon_get_rect};
+use sake_shell32_core::appid::{get_app_user_model_id, set_app_user_model_id};
 use sake_shell32_core::{argv, dropfiles, fileop, folders, item, itemlist, mkdir, prepare, store};
 use sake_user32::picture::{Picture, extracted, mono32};
 use sake_winapi::alloc::Blocks;
@@ -24,13 +25,14 @@ use sake_winfiles::arranging::Arranging;
 use super::{Shell32, needs};
 
 /// この表の関数。
-pub(super) static APIS: [Api; 36] = [
+pub(super) static APIS: [Api; 38] = [
     api!(Shell32, "CommandLineToArgvW", address_answer pure(mut lent) argv::calls::command_line_to_argv_w, loads CommandLine),
     api!(Shell32, "DragFinish", pure(mut lent) dropfiles::calls::drag_finish, loads ShellMalloc),
     api!(Shell32, "DragQueryFileA", pure(mut lent) dropfiles::calls::drag_query_file_a, loads ShellMalloc),
     api!(Shell32, "DragQueryFileW", pure(mut lent) dropfiles::calls::drag_query_file_w, loads ShellMalloc),
     api!(Shell32, "DragQueryPoint", pure(mut lent) dropfiles::calls::drag_query_point, loads ShellMalloc),
     api!(Shell32, "ExtractIconA", step(mut lent) ExtractIconA),
+    api!(Shell32, "GetCurrentProcessExplicitAppUserModelID", pure(mut lent) get_app_user_model_id),
     api!(Shell32, "ILCreateFromPathW", address_answer pure(mut lent) item::parsing::il_create_from_path_w, loads Unmeasured),
     api!(Shell32, "ILFree", pure(mut lent) itemlist::calls::il_free),
     api!(Shell32, "IsUserAnAdmin", pure(mut lent) folders::calls::is_user_an_admin),
@@ -57,6 +59,7 @@ pub(super) static APIS: [Api; 36] = [
     api!(Shell32, "Shell_NotifyIconA", pure(mut lent) shell_notify_icon::<Ansi>, loads Unmeasured),
     api!(Shell32, "Shell_NotifyIconGetRect", pure(mut lent) shell_notify_icon_get_rect, loads Unmeasured),
     api!(Shell32, "Shell_NotifyIconW", pure(mut lent) shell_notify_icon::<Wide>, loads Unmeasured),
+    api!(Shell32, "SetCurrentProcessExplicitAppUserModelID", pure(mut lent) set_app_user_model_id),
     api!(Shell32, "ShellExecuteA", step(mut lent) ShellExecute<Ansi>, loads Unmeasured),
     api!(Shell32, "ShellExecuteExA", step(mut lent) ShellExecuteEx<Ansi>, loads Unmeasured),
     api!(Shell32, "ShellExecuteExW", step(mut lent) ShellExecuteEx<Wide>, loads Unmeasured),

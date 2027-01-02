@@ -4,7 +4,7 @@ use sake_winapi::args::{DataLength, EnumNumber, Hwnd};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use super::{COLOR, DwmapiCase, E_HANDLE, E_INVALIDARG, Framed, WS_CHILD, get_colorization_color, set_window_attribute};
+use super::{COLOR, Composition, DwmapiCase, E_HANDLE, E_INVALIDARG, Framed, WS_CHILD, get_colorization_color, set_window_attribute};
 use crate::testing::{guest_of, memory_at, windows_of};
 use crate::window::DESKTOP;
 
@@ -18,7 +18,7 @@ fn ask(hwnd: u32, attribute: u32, value: u32, at: u32, size: u32) -> Result<Answ
     let mut windows = windows_of(&[(Hwnd(TOP), 1), (Hwnd(CHILD), 1)]);
     windows.get_mut(Hwnd(CHILD)).unwrap().style = WS_CHILD;
     let mut memory = memory_at(VALUE, &[value]);
-    set_window_attribute(Framed { windows: &windows, guest: guest_of(&mut memory) }, (Hwnd(hwnd), EnumNumber(attribute), Va::new(at), DataLength(size)))
+    set_window_attribute(Framed { composition: &mut Composition::default(), windows: &windows, guest: guest_of(&mut memory) }, (Hwnd(hwnd), EnumNumber(attribute), Va::new(at), DataLength(size)))
 }
 
 fn hwnds() -> impl Strategy<Value = u32> {

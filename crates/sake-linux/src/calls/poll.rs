@@ -1,5 +1,6 @@
 //! poll(2) と ppoll(2)。記述子のどれかが使えるまで待つ。
 
+use crate::calls::uring::ring_readiness;
 use kome::Instant;
 use sake_num::{Absent, OrAbsent as _};
 use sake_mem::guest::host_len;
@@ -193,10 +194,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     /// 開いたものを指す記述子の、今の様子。
-    fn seen_file(&self, fd: i32) -> Result<Seen, Failure> {
+    fn seen_file(&mut self, fd: i32) -> Result<Seen, Failure> {
         if self.disk.files.is_epoll(fd).map_err(failure)? {
             let read = self.epoll_readable(fd)?;
             return Ok(Seen::File(Ready { read, write: false, ended: false, unread: false, banded: false, shut: false, urgent: false }));
+        }
+        if let Ok(number) = self.disk.files.ring_of(fd) {
+            return Ok(Seen::File(ring_readiness(self.rings, &mut self.memory.space, number).map_err(Failure::End)?));
         }
         let ready = self.disk.files.ready(fd).map_err(failure)?;
         Ok(if self.disk.files.counts(fd) { Seen::Counter(ready) } else { Seen::File(ready) })
@@ -207,7 +211,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 空きの分からないパイプなら扱わない使い方
     /// - 後: 負なら見ず、開いていなければ `Closed` @test(files_match_linux)
-    fn seen(&self, fd: i32) -> Result<Seen, Failure> {
+    fn seen(&mut self, fd: i32) -> Result<Seen, Failure> {
         if fd < 0 {
             return Ok(Seen::Skipped);
         }

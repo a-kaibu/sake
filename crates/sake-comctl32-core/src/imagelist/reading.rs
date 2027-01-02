@@ -3,6 +3,7 @@
 //! 読む順と大きさは [`crate::stream`] の決まり (guest/imagelist.golden)。IStream の Read はゲストの呼び返しで、帯のビットマップと
 //! 並びのハンドルは外への頼みで作る。
 
+use sake_ordered::BTreeMap;
 use sake_gdi32_core::dc::Hgdi;
 use sake_gdi32_core::packed::{self, Coding, Header};
 use sake_gdi32_core::strip::Grain;
@@ -288,6 +289,6 @@ fn advance(state: &mut Reader<'_>, mut reading: Box<Reading>, indexed: bool) -> 
         Kind::SectionMasked | Kind::Section => Grain::Section(Depth::Rgb32),
     };
     let Capacity { initial: capacity, grow } = read_capacities(Capacity { initial: head.capacity, grow: head.grow });
-    let list = List { size: head.size, count: head.count, capacity, grow, grain, background: head.background, image, mask: reading.mask, untouched: false, blend: None };
+    let list = List { size: head.size, count: head.count, capacity, grow, grain, background: head.background, image, mask: reading.mask, untouched: false, overlays: BTreeMap::new(), blend: None };
     Ok(Step::Ask(Request::Insert(list), Next::Inserted))
 }
