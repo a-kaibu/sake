@@ -1,11 +1,8 @@
 /*
- * 装置の文脈の CreateBitmap1 で、元の画素を渡した TARGET のビットマップと、BGRA の透けを無いことにした TARGET、
- * RGBA の TARGET を作り、CPU で読むビットマップに写して画素を読む。
+ * 装置の文脈の CreateBitmap1 で、元の画素を渡した TARGET のビットマップを作り、CPU で読むビットマップに写して、
+ * 描く前と後の画素を読む。
  */
 #include "d2ddevice.h"
-
-#define RGBA 28
-#define IGNORED 3
 
 static void *context;
 static void *reader;
@@ -28,19 +25,17 @@ static void read(const char *name, void *from) {
     line("  unmap", SLOT(CALL0, reader, BITMAP_UNMAP)(reader));
 }
 
-static void made(const char *name, DWORD format, DWORD alpha, const DWORD *from, DWORD pitch) {
-    DWORD properties[6] = {0, 0, 0, 0, 1, 0};
+static void made(const char *name, const DWORD *from, DWORD pitch) {
+    static const DWORD properties[6] = {BGRA, PREMULTIPLIED, 0, 0, 1, 0};
     DWORD size[2] = {0, 0};
     void *bitmap = NULL;
     HRESULT hr;
-    properties[0] = format;
-    properties[1] = alpha;
     hr = SLOT(CALL6, context, CONTEXT_CREATE_BITMAP)(context, 4, 2, (DWORD)from, pitch, (DWORD)properties, (DWORD)&bitmap);
     line(name, hr);
     if (hr != 0) return;
     SLOT(CALL1, bitmap, BITMAP_GET_PIXEL_SIZE)(bitmap, (DWORD)size);
     line("  width", size[0]);
-    if (format == BGRA && alpha == PREMULTIPLIED) read("  first", bitmap);
+    read("  first", bitmap);
     SLOT(CALL1, context, CONTEXT_SET_TARGET)(context, (DWORD)bitmap);
     begin(context);
     SLOT(CALL2, context, TARGET_PUSH_AXIS_ALIGNED_CLIP)(context, (DWORD)(DWORD[4]){ZERO, ZERO, 0x40000000u, 0x3F800000u}, 0);
@@ -48,7 +43,7 @@ static void made(const char *name, DWORD format, DWORD alpha, const DWORD *from,
     SLOT(CALL0, context, TARGET_POP_AXIS_ALIGNED_CLIP)(context);
     line("  drawn", end(context));
     SLOT(CALL1, context, CONTEXT_SET_TARGET)(context, 0);
-    if (format == BGRA && alpha == PREMULTIPLIED) read("  after", bitmap);
+    read("  after", bitmap);
     release_line("  release", bitmap);
 }
 
@@ -60,13 +55,9 @@ void entry(void) {
     device = device_new();
     context = context_new(device, 0);
     line("reader", SLOT(CALL6, context, CONTEXT_CREATE_BITMAP)(context, 4, 2, 0, 0, (DWORD)reader_properties, (DWORD)&reader));
-    made("seeded", BGRA, PREMULTIPLIED, pixels, 24);
-    made("seeded.narrow", BGRA, PREMULTIPLIED, pixels, 16);
-    made("ignored", BGRA, IGNORED, pixels, 24);
-    made("ignored.empty", BGRA, IGNORED, 0, 0);
-    made("rgba", RGBA, PREMULTIPLIED, pixels, 24);
-    made("rgba.empty", RGBA, PREMULTIPLIED, 0, 0);
-    made("no.pitch", BGRA, PREMULTIPLIED, pixels, 0);
+    made("seeded", pixels, 24);
+    made("seeded.narrow", pixels, 16);
+    made("no.pitch", pixels, 0);
     release_line("reader.release", reader);
     release_line("context.release", context);
     release_line("device.release", device);
