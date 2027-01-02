@@ -84,6 +84,8 @@ thread_local! {
     static BESIDE: RefCell<Vec<Beside>> = const { RefCell::new(Vec::new()) };
     /// 次の sake_replay と sake_minimize が読む記録 (sake_recorded が置く) と、sake_record と sake_minimize の書いた記録 (sake_trace が移す)。
     static TRACE: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// 次の sake_record か sake_replay を計測するか (sake_metered が置く)。
+    static METER: Cell<tracing::Metering> = const { Cell::new(tracing::Metering::Off) };
     /// 次の sake_run_profiled で引数を記録する API の型と、一つの API ごとの回数 (sake_capture が置く)。
     static CAPTURE: RefCell<(Vec<u8>, u32)> = const { RefCell::new((Vec::new(), 0)) };
 }
