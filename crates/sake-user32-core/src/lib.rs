@@ -146,6 +146,7 @@ pub mod dcwindow;
 pub mod windowpos;
 pub mod windowdc;
 pub mod endpaint;
+pub mod releasedc;
 pub mod showasync;
 pub mod updatewindow;
 pub mod imedesk;
