@@ -88,6 +88,7 @@ impl<M: Machine> Processes<M> {
                 let process = memories.spaces.fork(parent.placed.process, M::ABI.width(), |at| layout.is_shared(at))?;
                 memories.layouts.insert(process, layout.copied(self.serial()?));
                 self.attach_copied(&layout, parent.process.number())?;
+                memories.of(process)?.inherit()?;
                 let lease = if sharing == Sharing::Copy { Lease::Own } else { Lease::Waited { parent: waiter } };
                 (process, lease)
             }

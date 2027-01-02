@@ -8,7 +8,7 @@ use sake_guestmem::region::Region;
 use sake_linux_core::remap::Hinted;
 use sake_linux_core::smaps::{Block, Flag, Share, shared_among};
 use sake_ordered::BTreeMap;
-use sake_process::areas::{Area, Content, Dumping, HugePages, Kind, KernelPage, Marking, Marks, Merging, Reading, Reservation};
+use sake_process::areas::{Area, Content, Dumping, HugePages, Kind, KernelPage, Copying, Marking, Marks, Merging, Wiping, Reading, Reservation};
 
 use super::listed::{Entry, vsyscall_line};
 use super::{MAP_NORESERVE, MAP_STACK, ProcessMemory};
@@ -24,7 +24,7 @@ pub(crate) struct Mappers(BTreeMap<Content, Vec<Range<u64>>>);
 pub(super) const fn asked_marks(flags: u32) -> Marks {
     let reservation = if flags & MAP_NORESERVE == 0 { Reservation::Counted } else { Reservation::Uncounted };
     let huge = if flags & MAP_STACK == 0 { HugePages::Plain } else { HugePages::Unwanted };
-    Marks { accounted: false, reservation, reading: Reading::Plain, huge, dumping: Dumping::Kept, merging: Merging::Never }
+    Marks { accounted: false, reservation, reading: Reading::Plain, huge, dumping: Dumping::Kept, merging: Merging::Never, copying: Copying::Copied, wiping: Wiping::Kept }
 }
 
 /// `madvise` の指定の付ける記録。
@@ -38,6 +38,10 @@ pub(super) const fn marking(hinted: Hinted) -> Marking {
         Hinted::HugeWanted => Marking::HugePages(HugePages::Wanted),
         Hinted::HugeUnwanted => Marking::HugePages(HugePages::Unwanted),
         Hinted::Undumped => Marking::Dumping(Dumping::Left),
+        Hinted::DontFork => Marking::Copying(Copying::Skipped),
+        Hinted::DoFork => Marking::Copying(Copying::Copied),
+        Hinted::WipeOnFork => Marking::Wiping(Wiping::Wiped),
+        Hinted::KeepOnFork => Marking::Wiping(Wiping::Kept),
         Hinted::Dumped => Marking::Dumping(Dumping::Kept),
     }
 }
@@ -128,9 +132,11 @@ fn flags(entry: &Entry) -> Vec<Flag> {
         (kernel_data, Flag::Device),
         (marks.reading == Reading::Sequential, Flag::Sequential),
         (marks.reading == Reading::Random, Flag::Random),
+        (marks.copying == Copying::Skipped, Flag::DontCopy),
         (fixed, Flag::Fixed),
         (marks.accounted, Flag::Accounted),
         (marks.reservation == Reservation::Uncounted, Flag::Unreserved),
+        (marks.wiping == Wiping::Wiped, Flag::WipeOnFork),
         (marks.dumping == Dumping::Left || kernel_data, Flag::Undumped),
         (marks.huge == HugePages::Wanted, Flag::HugeWanted),
         (marks.huge == HugePages::Unwanted, Flag::HugeUnwanted),

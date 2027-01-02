@@ -32,6 +32,10 @@ impl<T: Written + Debug + 'static> OnSurface for GetState<T> {
 
     fn run(state: &mut Wgl<'_>, (name, at): (u32, Va)) -> Result<Answer, Halt> {
         let Some(Stage { context, shared, frame }) = state.driver.stage(state.thread) else { return Ok(Answer::new(0)) };
+        // GL_NAME_STACK_DEPTH
+        if name == 0xd70 && context.selection.depth().is_none() {
+            return Err(Halt::Refused(crate::cases::GlCase::LostNameDepth.into()));
+        }
         let look = match framebuffer::blank(context, shared) {
             Some(offscreen) => offscreen.look(),
             None => frame.look(),

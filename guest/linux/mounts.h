@@ -257,6 +257,56 @@ static void mounts_pivoted(void) {
     mounts_there("former root gone", "/inside");
 }
 
+/* 読み取り専用と nosuid・nodev・noexec に付け直す。*/
+enum { REMOUNT_BIND = 32 | 4096, ONLY_READ = 1, NO_SUID = 2, NO_DEVICE = 4, NO_EXEC = 8 };
+
+static sword mounts_remount(const char *point, word flags) { return call5(CALL_MOUNT, 0, (word)point, 0, REMOUNT_BIND | flags, 0); }
+
+static void mounts_opened(const char *title, const char *path, word flags) {
+    sword fd = userns_open(path, flags);
+    number(title, fd < 0 ? fd : 0);
+    if (fd >= 0) call3(CALL_CLOSE, (word)fd, 0, 0);
+}
+
+static void mounts_sealed(void) {
+    static const char at[] = MOUNTS_DIRECTORY;
+    number("sealed base", mounts_tmpfs("sealed", at, 0, 0));
+    mounts_directory(MOUNTS_DIRECTORY "/directory");
+    mounts_make(MOUNTS_DIRECTORY "/file");
+    mounts_directory(MOUNTS_DIRECTORY "/devices");
+    mounts_make(MOUNTS_DIRECTORY "/devices/null");
+    number("bind device", mounts_bind("/dev/null", MOUNTS_DIRECTORY "/devices/null", 0));
+    number("not a mount", mounts_remount(MOUNTS_DIRECTORY "/directory", ONLY_READ));
+    sword writing = userns_open(MOUNTS_DIRECTORY "/file", 1);
+    number("busy with a writer", mounts_remount(at, ONLY_READ));
+    call3(CALL_CLOSE, (word)writing, 0, 0);
+    number("read only", mounts_remount(at, ONLY_READ | NO_SUID | NO_DEVICE | NO_EXEC));
+    mounts_listed(MOUNTS_DIRECTORY);
+    number("make directory", call3(CALL_MKDIRAT, (word)-100, (word)(MOUNTS_DIRECTORY "/made"), 0755));
+    number("make existing", call3(CALL_MKDIRAT, (word)-100, (word)(MOUNTS_DIRECTORY "/directory"), 0755));
+    number("remove directory", call3(CALL_UNLINKAT, (word)-100, (word)(MOUNTS_DIRECTORY "/directory"), 0x200));
+    number("remove missing", call3(CALL_UNLINKAT, (word)-100, (word)(MOUNTS_DIRECTORY "/none"), 0));
+    number("remove", call3(CALL_UNLINKAT, (word)-100, (word)(MOUNTS_DIRECTORY "/file"), 0));
+    number("rename", call5(CALL_RENAMEAT2, (word)-100, (word)(MOUNTS_DIRECTORY "/file"), (word)-100, (word)(MOUNTS_DIRECTORY "/moved"), 0));
+    number("change mode", call3(CALL_FCHMODAT, (word)-100, (word)(MOUNTS_DIRECTORY "/file"), 0600));
+    number("truncate", call3(CALL_TRUNCATE, (word)(MOUNTS_DIRECTORY "/file"), 0, 0));
+    mounts_opened("open to read", MOUNTS_DIRECTORY "/file", 0);
+    mounts_opened("open to write", MOUNTS_DIRECTORY "/file", 1);
+    mounts_opened("open to empty", MOUNTS_DIRECTORY "/file", 01000);
+    mounts_opened("create", MOUNTS_DIRECTORY "/new", 0101);
+    mounts_opened("create existing", MOUNTS_DIRECTORY "/file", 0100);
+    number("may write", call3(CALL_FACCESSAT, (word)-100, (word)(MOUNTS_DIRECTORY "/file"), 2));
+    number("may read", call3(CALL_FACCESSAT, (word)-100, (word)(MOUNTS_DIRECTORY "/file"), 4));
+    mounts_opened("device through bind", MOUNTS_DIRECTORY "/devices/null", 1);
+    /* 元の /dev に付いている旗は機械で違い、外せないので、全て付ける。*/
+    number("no device remount", mounts_remount(MOUNTS_DIRECTORY "/devices/null", NO_SUID | NO_DEVICE | NO_EXEC));
+    mounts_opened("device without", MOUNTS_DIRECTORY "/devices/null", 1);
+    number("writable again", mounts_remount(at, 0));
+    mounts_listed(MOUNTS_DIRECTORY);
+    number("make after", call3(CALL_MKDIRAT, (word)-100, (word)(MOUNTS_DIRECTORY "/made"), 0755));
+    number("unmount sealed", mounts_unmount(at, LAZY));
+}
+
 static void mounts_inside(void) {
     sword uid = call3(CALL_GETUID, 0, 0, 0);
     sword gid = call3(CALL_GETEGID, 0, 0, 0);
@@ -278,6 +328,7 @@ static void mounts_inside(void) {
     mounts_apart();
     mounts_bound();
     mounts_volumes();
+    mounts_sealed();
     mounts_pivoted();
 }
 

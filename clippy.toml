@@ -39,6 +39,7 @@ arithmetic-side-effects-allowed = [
     # 四つ組の SIMD の値。小数の四則はあふれて止まらず、整数の四則は折り返して止まらない。
     "wide::f32x4",
     "wide::f64x4",
+    "wide::i32x4",
     "wide::u32x4",
 ]
 # 型・API の禁止は clippy で書く (lint の文字列の検査ではなく、名前の解決で当てる)。

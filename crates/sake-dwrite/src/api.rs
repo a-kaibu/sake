@@ -3,6 +3,7 @@
 //! どの作る方法も、出力先へまず NULL を書いてから引数を確かめる (Windows 実機 guest/dwfactory.golden・dwparams.golden の null out は、
 //! 引数が誤っていても access violation)。
 
+use sake_dwrite_core::analysis::numbers::rules::Digits;
 use sake::win::Reply;
 use sake::win::callback::Arg;
 use super::first::Work;
@@ -146,7 +147,7 @@ impl Table for Dwrite {
             Kind::Layout(_) => Class::Layout,
             Kind::Sign(_) => Class::Sign,
             Kind::Params(_) => Class::Params,
-            Kind::Substitution => Class::Substitution,
+            Kind::Substitution(_) => Class::Substitution,
             Kind::Interop { .. } => Class::Interop,
             Kind::Fallback { .. } => Class::Fallback,
             Kind::Collection { .. } => Class::Collection,
@@ -161,11 +162,18 @@ impl Table for Dwrite {
         })
     }
 
+    fn digits(&self, this: ComObject) -> Option<Digits> {
+        match self.objects.kind_ref(this.0) {
+            Some(Kind::Substitution(digits)) => Some(*digits),
+            Some(Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Interop { .. } | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Analyzer | Kind::Strings(_)) | None => None,
+        }
+    }
+
     fn grips(&self, this: ComObject) -> Vec<Grip> {
         match self.objects.kind_ref(this.0) {
             Some(Kind::Layout(layout) | Kind::Sign(layout)) => released_grips(layout),
             Some(Kind::Format(format)) => (format.sign != 0).then_some(Grip::Guest(format.sign)).into_iter().collect(),
-            Some(Kind::Factory(_) | Kind::Params(_) | Kind::Substitution | Kind::Interop { .. } | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Analyzer | Kind::Strings(_)) | None => Vec::new(),
+            Some(Kind::Factory(_) | Kind::Params(_) | Kind::Substitution(_) | Kind::Interop { .. } | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Analyzer | Kind::Strings(_)) | None => Vec::new(),
         }
     }
 }

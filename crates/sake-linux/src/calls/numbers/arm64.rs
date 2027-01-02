@@ -3,7 +3,7 @@
 use crate::calls::SignalCall;
 use sake_linux_core::adjtime::Layout;
 use sake_linux_core::{sched_policy::Query, select::Timeout};
-use crate::calls::{Call, IdentityCall, MessageCall, NotifyCall, RingCall, SegmentCall, SemaphoreCall};
+use crate::calls::{Call, IdentityCall, KeyCall, MessageCall, NotifyCall, RingCall, SegmentCall, SemaphoreCall};
 use crate::calls::time::Shape;
 use crate::calls::timer::TimerCall;
 use sake_linux_core::privileged::Privileged;
@@ -223,6 +223,9 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         221 => Call::Execute,
         222 => Call::MapBytes,
         226 => Call::Protect,
+        288 => Call::ProtectionKey(KeyCall::Protect),
+        289 => Call::ProtectionKey(KeyCall::Allocate),
+        290 => Call::ProtectionKey(KeyCall::Free),
         228 => Call::LockMemory,
         229 => Call::UnlockMemory,
         231 => Call::UnlockAllMemory,

@@ -80,10 +80,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if count == 0 {
             return Err(Errno::Invalid.into());
         }
-        let bytes = self.read_all(argument, 16)?;
-        let [offset, reserved] = [0, 4].map(|at| bytes.get(at..).and_then(<[u8]>::first_chunk::<4>).map(|word| u32::from_le_bytes(*word)));
-        let data = bytes.get(8..).and_then(<[u8]>::first_chunk::<8>).map(|word| u64::from_le_bytes(*word));
-        let (Some(offset), Some(reserved), Some(data)) = (offset, reserved, data) else { return Err(state("読んだ長さが違う").into()) };
+        let (offset, reserved, data) = self.ring_words(argument)?;
         if reserved != 0 {
             return Err(Errno::Invalid.into());
         }
@@ -100,6 +97,40 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             done = done.saturating_add(1);
         }
         Ok(done.into())
+    }
+
+    /// `IORING_REGISTER_FILE_ALLOC_RANGE`。
+    ///
+    /// # 契約
+    /// - 拒む: Linux の順に、EINVAL・EFAULT・EOVERFLOW・EINVAL
+    /// - 後: 空きを選ぶ要求は範囲の中から選ぶ @test(uring::rings_open_into_slots_like_linux)
+    pub(super) fn restrict_allocation(&mut self, number: u64, argument: u64, count: u32) -> Result<u64, Failure> {
+        if argument == 0 || count != 0 {
+            return Err(Errno::Invalid.into());
+        }
+        let (offset, length, reserved) = self.ring_words(argument)?;
+        if offset.checked_add(length).is_none() {
+            return Err(Errno::Overflow.into());
+        }
+        if reserved != 0 {
+            return Err(Errno::Invalid.into());
+        }
+        let span = Span { offset, count: length };
+        // (表の無い輪は、枠が 0 個の表と同じに確かめる)
+        match self.rings.get_mut(number).ok_or(state("輪が無い"))?.files.as_mut() {
+            Some(table) => table.restrict(span)?,
+            None => Registered::new(Vec::new()).check(span)?,
+        }
+        Ok(0)
+    }
+
+    /// 番地 `at` の、32 ビットの語 2 つと 64 ビットの語 1 つ。
+    fn ring_words(&mut self, at: u64) -> Result<(u32, u32, u64), Failure> {
+        let bytes = self.read_all(at, 16)?;
+        let [first, second] = [0, 4].map(|from| bytes.get(from..).and_then(<[u8]>::first_chunk::<4>).map(|word| u32::from_le_bytes(*word)));
+        let wide = bytes.get(8..).and_then(<[u8]>::first_chunk::<8>).map(|word| u64::from_le_bytes(*word));
+        let (Some(first), Some(second), Some(wide)) = (first, second, wide) else { return Err(state("読んだ長さが違う").into()) };
+        Ok((first, second, wide))
     }
 
     /// 枠 `slot` を、`data` の並びの `index` 番目の値に置き換える。新しい記述子が使えなければ、枠は空になる。

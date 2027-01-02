@@ -1,5 +1,6 @@
 //! 描画の文脈: 状態と、行列の積み場と、状態の積み場と、最初の誤り。
 
+use crate::select::Selection;
 use crate::shape::two_side::Latch;
 use sake_geom::Size;
 use crate::framebuffer::Framebuffers;
@@ -106,6 +107,8 @@ pub struct Context {
     pub framebuffers: Framebuffers,
     /// 積んだ状態 (glPushAttrib)。
     saved: Vec<Pushed>,
+    /// 選択の描き方 (glSelectBuffer・glRenderMode) と名前の積み場。
+    pub selection: Selection,
     /// 前の glGetError から後の最初の誤り。
     error: Option<GlError>,
     /// 法線の行列を一度でも作ったか。作るまでの間、glRasterPos の球の写像は法線を回さない。
@@ -119,7 +122,7 @@ impl Context {
     /// - 後: 初めの状態、単位行列、空の積み場、誤り無し @test(only_the_first_error_is_kept)
     #[must_use]
     pub fn new(format: Format, Size { width, height }: Size<u32>) -> Context {
-        Context { format, groups: Groups::new(format, Size { width, height }), matrices: Matrices::default(), unpack: Store::START, maps: Maps::default(), pack: Store::START, drawing: None, batch: Batch::START, primed: false, woken: false, textures: Textures::START, absent: None, draft: None, depth: 0, list_mode: 0, overflowed: false, slopes: Slopes { across: [0.0; 3], up: [0.0; 3] }, call_base: 0, arrays: Arrays::START, client: Vec::new(), program: 0, latch: Latch::default(), framebuffers: Framebuffers::default(), saved: Vec::new(), error: None }
+        Context { format, groups: Groups::new(format, Size { width, height }), matrices: Matrices::default(), unpack: Store::START, maps: Maps::default(), pack: Store::START, drawing: None, batch: Batch::START, primed: false, woken: false, textures: Textures::START, absent: None, draft: None, depth: 0, list_mode: 0, overflowed: false, slopes: Slopes { across: [0.0; 3], up: [0.0; 3] }, call_base: 0, arrays: Arrays::START, client: Vec::new(), program: 0, latch: Latch::default(), framebuffers: Framebuffers::default(), saved: Vec::new(), selection: Selection::START, error: None }
     }
 
     /// glBegin と glEnd の外か。
