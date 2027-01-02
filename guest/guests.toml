@@ -8270,6 +8270,13 @@ codepage = 1252
 undrawn_menus = true
 
 [[guest]]
+name = "clipsib"
+about = "重なる子のウィンドウの WS_CLIPSIBLINGS を画素で比べるゲスト (`guest/clipsib.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
 name = "showkids"
 about = "見える子のあるポップアップを ShowWindow で見せる (`guest/showkids.c`、Castle of the Winds)。"
 exit = 42
