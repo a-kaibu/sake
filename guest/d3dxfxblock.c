@@ -265,6 +265,8 @@ static void edges(void) {
     end_effect();
     a = end_block("around begin");
     values_of("one", 1);
+    values_of("v", 16);
+    values_of("f", 3);
     begin_effect(1);
     said("BeginPass", METHOD(effect, 64, PASS)(effect, 0));
     apply("in pass", a);

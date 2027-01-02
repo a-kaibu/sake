@@ -266,6 +266,8 @@ static void copies(void) {
         values_of("one", 1);
         effect = held;
     }
+    /* 手で作ったマネージャーは状態の方法を持たないので外す。 */
+    said("SetStateManager null", METHOD(effect, 71, MANAGER_SET)(effect, NULL));
     passes_of("source passes", effect);
     passes_of("clone passes", first);
     passes_of("clone passes again", first);
