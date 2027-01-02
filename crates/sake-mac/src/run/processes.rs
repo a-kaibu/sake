@@ -28,7 +28,7 @@ const ADOPTER: u32 = 1;
 #[derive(Default)]
 pub(super) struct Family {
     /// 次に回る順の、他のプロセス。
-    pub(super) others: VecDeque<Box<Process>>,
+    pub(super) others: VecDeque<Process>,
     /// 使った一番大きいプロセスの番号。
     last: u32,
     /// 進めないプロセスが続いた数。
@@ -115,7 +115,7 @@ impl Process {
             return Err(unmeasured());
         }
         self.cpu.set_reg(Reg::Rax, 0);
-        self.family.others.push_back(Box::new(made));
+        self.family.others.push_back(made);
         Ok(false)
     }
 
@@ -155,7 +155,7 @@ impl Process {
         made.libc.kin.parent = Some(self.pid);
         self.libc.kin.children.add(number);
         self.cpu.set_reg(Reg::Rax, number.into());
-        self.family.others.push_back(Box::new(made));
+        self.family.others.push_back(made);
         Ok(())
     }
 
@@ -198,9 +198,13 @@ impl Process {
             }
         }
         let Some(parent) = parent else { return Ok(Progress::Ran) };
-        let told = if self.pid == parent { Some(self) } else { self.family.others.iter_mut().find(|process| process.pid == parent).map(|process| &mut **process) };
-        if let Some(told) = told {
-            told.child_ended(ended, status)?;
+        if self.pid == parent {
+            self.child_ended(ended, status)?;
+        }
+        for process in &mut self.family.others {
+            if process.pid == parent {
+                process.child_ended(ended, status)?;
+            }
         }
         Ok(Progress::Ran)
     }

@@ -103,13 +103,21 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
     }
 
+    /// 持ち越した期限。まだ無ければ `now` から `limit` の後 (限りが無ければ無い)。
+    fn deadline(&self, now: u64, limit: Option<u64>) -> Option<u64> {
+        if let Some(at) = self.pending.until {
+            return Some(at.nanos());
+        }
+        if let Some(limit) = limit {
+            return Some(now.saturating_add(limit));
+        }
+        None
+    }
+
     /// 他のプロセスが居るときの待ち: 記述子の様子は他のプロセスが変えうるので、順番を譲ってから調べ直す。
     fn shared(&mut self, limit: Option<u64>, watch: Watch) -> Result<u64, Stop> {
         let now = self.host.now().nanos();
-        let until = match self.pending.until {
-            Some(at) => Some(at.nanos()),
-            None => limit.map(|limit| now.saturating_add(limit)),
-        };
+        let until = self.deadline(now, limit);
         if until.is_some_and(|until| now >= until) {
             return self.over(0);
         }

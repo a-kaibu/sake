@@ -41,16 +41,25 @@ impl Standard {
 }
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
+    /// 標準出力が `pipe` の作ったパイプか。始めの標準出力と同じ大きさのページで溜める。
+    fn piped_output(&self) -> bool {
+        match self.files.stat_open(1) {
+            Ok(Shown::Pipe { .. }) => true,
+            Ok(Shown::Node(_) | Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. }) | Err(_) => false,
+        }
+    }
+
     /// 最初に標準出力へ書くとき、macOS は記述子の `fstat` で入れ物を決める。閉じていれば errno に EBADF が残る。
     pub(super) fn prepare(&mut self) -> Result<(), Stop> {
         if self.libc.made {
             return Ok(());
         }
         self.libc.made = true;
+        if self.piped_output() {
+            return Ok(());
+        }
         match self.outside(1) {
             Ok(Some(OUTPUT)) => Ok(()),
-            // (`pipe` の作ったパイプは、始めの標準出力と同じ大きさのページで溜める)
-            Ok(None) if matches!(self.files.stat_open(1), Ok(Shown::Pipe { .. })) => Ok(()),
             Ok(_) => Err(Stop::Unmeasured(Case::Buffering)),
             Err(Stop::Errno(error)) if error == errno(Refusal::BadDescriptor) => self.set_errno(error),
             Err(other) => Err(other),
