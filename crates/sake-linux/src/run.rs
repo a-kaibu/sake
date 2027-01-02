@@ -66,6 +66,7 @@ mod table;
 mod uring;
 mod crowd;
 mod dying;
+mod namespaces;
 mod options;
 mod report;
 mod init;

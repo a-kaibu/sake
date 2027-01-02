@@ -44,7 +44,7 @@ sake_core::cases! {
         PlaneIndex = "Direct3D 9 に無い番号の切り取りの面",
         PlainSurface = "SYSTEMMEM か DEFAULT の X8R8G8B8 か A8R8G8B8 でない CreateOffscreenPlainSurface",
         PresentParameters = "測っていない D3DPRESENT_PARAMETERS",
-        PresentPart = "FLIP か裏の面が二つ以上の Present と、待たない旗の他の旗",
+        PresentPart = "待たない旗の他の旗の Present",
         PresentRegion = "矩形の並び (RDH_RECTANGLES) でない領域の Present",
         PrivateData = "測っていない旗か、大きすぎる私有のデータ",
         QueryAlphaTest = "アルファの試験をする描画の、隠れた面を数える開いたクエリ",

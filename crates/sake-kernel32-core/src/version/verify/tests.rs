@@ -6,7 +6,7 @@ use sake_winapi::args::{Flags, Number};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use super::{ver_set_condition_mask, verify_version_info_w};
+use super::{ver_set_condition_mask, verify_version_info_a, verify_version_info_w};
 use crate::cases::Kernel32Case;
 
 const AT: u32 = 0x1000;
@@ -41,5 +41,12 @@ proptest! {
         let answer = verify_version_info_w(Guest::sole(&mut memory), (Va::new(AT), Flags(0), Number(low), Number(high)));
         let bad = sake_winapi::error::WinError::BAD_ARGUMENTS;
         prop_assert_eq!(answer, Ok(Answer::fail(bad, 0)));
+    }
+
+    #[test]
+    fn the_narrow_form_ignores_the_size(size: u32) {
+        let mut memory = info(size);
+        let answer = verify_version_info_a(Guest::sole(&mut memory), (Va::new(AT), Flags(0), Number(0), Number(0)));
+        prop_assert_eq!(answer, Ok(Answer::fail(sake_winapi::error::WinError::BAD_ARGUMENTS, 0)));
     }
 }

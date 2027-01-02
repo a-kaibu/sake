@@ -34,7 +34,7 @@ use sake_user32_core::dialog::modal::WM_ENTERIDLE;
 use crate::dialog::{Shape, insert};
 use crate::msg::Dispatcher;
 use crate::retrieve::{How, Out, Retrieve, retrieve_with};
-use crate::seq::{self, Done, Send, Step};
+use crate::seq::{self, Done, Send, Step, Expect};
 use crate::{Family, Filter, Hwnd, Message, Role, Target, TickCount, User, WM_QUIT};
 
 /// メニューの行の追跡を始める呼び出し。
@@ -317,7 +317,7 @@ pub(crate) fn advance(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<R
                 let mut send = Send::values(owner, Words { message: told.message, wparam: told.wparam, lparam: told.lparam });
                 if matches!(effect, Effect::MenuChar { .. }) {
                     // WM_MENUCHAR の 0 (MNC_IGNORE) でない答えは測っていない。
-                    send.check = seq::Check::Equals(0);
+                    send.check = seq::Check::Expect(Expect::Equals(0));
                 }
                 return seq::run(ctx, thread, vec![Step::Send(send)], Done::Menu);
             }

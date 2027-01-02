@@ -205,3 +205,19 @@ pub fn set_thread_preferred(mut state: Speaking<'_>, (flags, list, count): (Numb
     state.preferred.0.insert(state.thread, own);
     Ok(Answer::new(1))
 }
+
+/// `GetThreadUILanguage`。呼んだスレッドに置いた一覧の最初の言語、無ければ UI の言語。
+///
+/// # 契約
+/// - 拒む: 番号の無いコードページの UI の言語は扱わない使い方
+/// - 後: 上の通りで、最後のエラーは変えない @test(the_ui_language_follows_the_thread_list) @test(sake::guests procinfo::the_default_host_matches_windows)
+///
+/// # Errors
+/// 上の拒むもの。
+pub fn get_thread_ui_language(state: Speaking<'_>, (): ()) -> Result<Answer, Halt> {
+    let first = state.preferred.0.get(&state.thread).and_then(|list| list.first()).map(|language| language.id);
+    Ok(Answer::new(match first {
+        Some(id) => id,
+        None => system_language(state.code_page)?.id,
+    }))
+}

@@ -1,8 +1,7 @@
 //! 附属書 K の量子化の表とハフマン表。量子化の表は IJG の画質で縮める。
 
-use sake_num::{Absent, Clamped as _, OrAbsent as _};
-
 use super::Quality;
+use super::custom::Quant;
 
 /// 附属書 K の表 K.1 (行の順)。
 const LUMA: [u8; 64] = [
@@ -44,6 +43,16 @@ pub(super) enum Quantizer {
 }
 
 impl Quantizer {
+    /// 附属書 K のハフマン表。
+    pub const fn annex(self, class: Class) -> Huffman<'static> {
+        match (class, self) {
+            (Class::Dc, Quantizer::Luma) => LUMA_DC,
+            (Class::Dc, Quantizer::Chroma) => CHROMA_DC,
+            (Class::Ac, Quantizer::Luma) => LUMA_AC,
+            (Class::Ac, Quantizer::Chroma) => CHROMA_AC,
+        }
+    }
+
     /// DQT の番号。
     pub const fn id(self) -> u8 {
         match self {
@@ -52,35 +61,42 @@ impl Quantizer {
         }
     }
 
-    /// 画質 `quality` の行の順の値。表の値に、画質 50 より下は 5000/画質、上は 200-2*画質 の百分率を掛けて四捨五入し、1 から 255 にする。
+    /// 画質 `quality` の行の順の値。附属書 K の値に画質の百分率を掛けて四捨五入し、1 から 255 にする。
     pub fn steps(self, quality: Quality) -> [u8; 64] {
-        let quality = u32::from(quality.get());
-        let scale = if quality < 50 { 5000_u32.checked_div(quality).absent(Absent::Unset, 5000) } else { 200_u32.saturating_sub(quality.saturating_mul(2)) };
         let base = match self {
             Quantizer::Luma => LUMA,
             Quantizer::Chroma => CHROMA,
         };
-        base.map(|value| u8::clamped((u32::from(value).saturating_mul(scale).saturating_add(50) / 100).max(1)))
+        Quant::new(&base.map(i32::from), Some(quality)).steps()
     }
+}
 
-    /// 画質 `quality` のジグザグの順の値。
-    pub fn zigzag(self, quality: Quality) -> impl Iterator<Item = u8> {
-        let steps = self.steps(quality);
-        ZIGZAG.into_iter().filter_map(move |at| steps.get(usize::from(at)).copied())
-    }
+/// 行の順の値 `steps` をジグザグの順にする。
+pub(super) fn zigzag(steps: [u8; 64]) -> impl Iterator<Item = u8> {
+    ZIGZAG.into_iter().filter_map(move |at| steps.get(usize::from(at)).copied())
 }
 
 /// ハフマン表: 長さ 1 から 16 の符号の数と、符号の短い順の値。
-pub(super) struct Huffman {
+#[derive(Clone, Copy)]
+pub(super) struct Huffman<'a> {
     pub counts: [u8; 16],
-    pub values: &'static [u8],
+    pub values: &'a [u8],
 }
 
-pub(super) const LUMA_DC: Huffman = Huffman { counts: [0, 1, 5, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0], values: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] };
+/// ハフマン表が直流のものか交流のものか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Class {
+    /// 直流。
+    Dc,
+    /// 交流。
+    Ac,
+}
 
-pub(super) const CHROMA_DC: Huffman = Huffman { counts: [0, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0], values: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] };
+const LUMA_DC: Huffman<'static> = Huffman { counts: [0, 1, 5, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0], values: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] };
 
-pub(super) const LUMA_AC: Huffman = Huffman {
+const CHROMA_DC: Huffman<'static> = Huffman { counts: [0, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0], values: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] };
+
+const LUMA_AC: Huffman<'static> = Huffman {
     counts: [0, 2, 1, 3, 3, 2, 4, 3, 5, 5, 4, 4, 0, 0, 1, 0x7d],
     values: &[
         0x01, 0x02, 0x03, 0x00, 0x04, 0x11, 0x05, 0x12, 0x21, 0x31, 0x41, 0x06, 0x13, 0x51, 0x61, 0x07, 0x22, 0x71,
@@ -95,7 +111,7 @@ pub(super) const LUMA_AC: Huffman = Huffman {
     ],
 };
 
-pub(super) const CHROMA_AC: Huffman = Huffman {
+const CHROMA_AC: Huffman<'static> = Huffman {
     counts: [0, 2, 1, 2, 4, 4, 3, 4, 7, 5, 4, 4, 0, 1, 2, 0x77],
     values: &[
         0x00, 0x01, 0x02, 0x03, 0x11, 0x04, 0x05, 0x21, 0x31, 0x06, 0x12, 0x41, 0x51, 0x07, 0x61, 0x71, 0x13, 0x22,

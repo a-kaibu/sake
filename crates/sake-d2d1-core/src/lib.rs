@@ -35,6 +35,7 @@ pub mod places;
 pub mod query;
 pub mod release;
 pub mod settings;
+pub mod shelf;
 pub mod sink;
 pub mod state;
 pub mod stops;

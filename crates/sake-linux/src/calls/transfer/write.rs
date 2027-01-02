@@ -37,7 +37,18 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 待たない印があれば EAGAIN、無ければ他のプロセスが進むのを待つ @test(pipes_match_linux) @test(processes_behave_like_linux)
     pub(in crate::calls) fn blocked(&self, fd: i32, done: u64) -> Result<Failure, Failure> {
         let status = self.disk.files.opened(fd).map_err(failure)?.status;
-        Ok(if status.has(Status::NONBLOCK) { Errno::Again.into() } else { Failure::Waits(Waits { case: Case::EndlessPipe, done, until: None, input: false, opened: None, queued: 0 }) })
+        Ok(if status.has(Status::NONBLOCK) { Errno::Again.into() } else { Failure::Waits(Waits { case: Case::EndlessPipe, done, until: None, input: false, opened: None, queued: 0, reading: None }) })
+    }
+
+    /// `fd` を読むのを待つ。[`Service::blocked`] と同じで、つながった流れのソケットなら、待つ間の読める知らせを止める。
+    ///
+    /// # 契約
+    /// - 後: 待たない印があれば EAGAIN @test(asynchronous_signals_match_linux)
+    pub(in crate::calls) fn blocked_receiving(&self, fd: i32, done: u64) -> Result<Failure, Failure> {
+        Ok(match self.blocked(fd, done)? {
+            Failure::Waits(waits) => Failure::Waits(Waits { reading: self.disk.files.hushing_reader(fd), ..waits }),
+            other @ (Failure::Errno(_) | Failure::Unsupported(_) | Failure::End(_) | Failure::Killed(_)) => other,
+        })
     }
 
     /// `pieces` の内容を、`limit` バイトまで順に集める。

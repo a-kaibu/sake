@@ -1,5 +1,6 @@
 //! `AF_INET` の伝文のソケット (UDP) の操作。受け口の規則は `sake_net_core::inet::datagrams` が持つ。
 
+use crate::terminal::Waking;
 use sake_net_core::inet::datagrams::{Datagram, LARGEST, Outgoing};
 use sake_net_core::inet::{ANY, Endpoint};
 use sake_net_core::local::Shut;
@@ -112,10 +113,12 @@ impl<S: Store> Files<S> {
             Some(receiver) => {
                 self.table.datagrams_mut().deliver(receiver, Datagram { from, data: data.to_vec() });
                 self.table.stir(receiver, READABLE_NOW);
+                self.table.alert_socket(receiver, Waking::Input);
             }
             None if peer == Some(to) || self.table.reports(id) => {
                 self.table.datagrams_mut().refuse(id);
                 self.table.stir(id, u32::MAX);
+                self.table.alert_socket(id, Waking::Error);
             }
             None => {}
         }

@@ -3782,6 +3782,7 @@ dependencies = [
  "sake-kernel32",
  "sake-num",
  "sake-ole32",
+ "sake-oleaut32-core",
  "sake-ordered",
  "sake-save",
  "sake-tablegen",

@@ -140,7 +140,16 @@ pub fn give_to<T>(shelf: Shelf<'_, T>, guest: &mut Guest<'_>, object: T, out: Ha
 /// # 契約
 /// - 後: NULL を書いて `status`。書けなければ access violation @test(sake_gdiplus_core::path::calls::tests::a_listed_path_is_refused_in_order)
 pub fn give_nothing(guest: &mut Guest<'_>, status: Status, out: Va) -> Result<Answer, Halt> {
-    guest.write(out, &[0; 4])?;
+    give_nothing_to(guest, status, HandleOut::narrow(out))
+}
+
+/// [`give_nothing`] と同じで、`out` の幅の NULL を書く。
+///
+/// # 契約
+/// - 拒む: 書けなければ access violation
+/// - 後: NULL を書いて `status` @test(sake::guests gdipcap::the_default_host_matches_windows)
+pub fn give_nothing_to(guest: &mut Guest<'_>, status: Status, out: HandleOut) -> Result<Answer, Halt> {
+    guest.write(out.at(), &out.encoded(0))?;
     Ok(answer(status))
 }
 

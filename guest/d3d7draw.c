@@ -203,6 +203,17 @@ void entry(void) {
                 line("beginscene-twice", (DWORD)hr);
                 hr = dev->vtbl->end_scene(dev);
                 line("endscene", (DWORD)hr);
+                /* 知らない桁を含む旗 */
+                {
+                    static const DWORD FLAGS[] = {4, 5, 6, 8, 9, 10, 0x10, 0x11, 0x101, 0x80000000u, 0x80000001u, 0x80000002u};
+                    DWORD i;
+                    for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
+                        line("clear-before", (DWORD)dev->vtbl->clear(dev, 1, &all, D3DCLEAR_TARGET, 0x00102030, 0, 0));
+                        line("flags", FLAGS[i]);
+                        line("clear-odd", (DWORD)dev->vtbl->clear(dev, 1, &all, FLAGS[i], 0x00c08040, 0, 0));
+                        dump(rt, "odd");
+                    }
+                }
                 line("dev-release", dev->vtbl->release(dev));
             }
             rt->vtbl->release(rt);

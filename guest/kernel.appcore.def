@@ -1,5 +1,6 @@
 LIBRARY kernel.appcore.dll
 EXPORTS
+AppPolicyGetProcessTerminationMethod@8
 AppPolicyGetShowDeveloperDiagnostic@8
 AppPolicyGetThreadInitializationType@8
 AppPolicyGetWindowingModel@8
