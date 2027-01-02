@@ -6,17 +6,21 @@
 #include "liststream.h"
 
 IMPORT BOOL WINAPI ImageList_Write(HANDLE list, Stream *stream);
+IMPORT HANDLE WINAPI ImageList_Read(Stream *stream);
+IMPORT HANDLE WINAPI ImageList_LoadImageA(HINSTANCE instance, LPCSTR name, int cx, int grow, COLORREF mask, UINT type, UINT flags);
 IMPORT BOOL WINAPI ImageList_SetOverlayImage(HANDLE list, int image, int number);
 
 /* 何番目の Write から `answers` を返すか。 */
 static DWORD from_call;
+/* `from_call` の呼び出しだけが `answers` を返す。 */
+static BOOL single;
 static DWORD calls;
 static LONG answers;
 static DWORD short_by;
 
 static LONG WINAPI w_write(Stream *self, const void *from, DWORD bytes, DWORD *done) {
     const BYTE *read = (const BYTE *)from;
-    BOOL hit = calls >= from_call;
+    BOOL hit = single ? calls == from_call : calls >= from_call;
     DWORD i;
     (void)self;
     put("  write");
@@ -123,6 +127,42 @@ void entry(void) {
     written("short.later", list);
     from_call = 0xFFFFFFFFu;
     written("no.list", NULL);
+    single = TRUE;
+    from_call = 0;
+    answers = (LONG)E_FAIL_;
+    written("fail.head.only", list);
+    from_call = 3;
+    written("fail.bits.only", list);
+    single = FALSE;
+    from_call = 0xFFFFFFFFu;
+    for (i = 0; i < 3; i++) {
+        static const DWORD kinds[3] = {0x10FFu, 0x0021u, 0x0020u};
+        Head head = SMALL;
+        head.flags = kinds[i];
+        head.count = 2;
+        head.max = 5;
+        head.grow = 4;
+        head.cx = 4;
+        head.cy = 3;
+        whole(&head, 32);
+        at = 0;
+        loud = FALSE;
+        value("read.flags", kinds[i]);
+        list = ImageList_Read(&stream);
+        value("list", list != NULL);
+        newline();
+        loud = TRUE;
+        written("read", list);
+    }
+    for (i = 0; i < 4; i++) {
+        static const UINT ids[2] = {2, 7};
+        HINSTANCE self = GetModuleHandleA(NULL);
+        value("loaded", i);
+        list = ImageList_LoadImageA(self, (LPCSTR)(DWORD)ids[i % 2], 4, 2, i < 2 ? CLR_DEFAULT : CLR_NONE, 0, i % 2 == 0 ? 0 : 0x2000u);
+        value("list", list != NULL);
+        newline();
+        written("loaded", list);
+    }
     put("imagewrite: end\r\n");
     ExitProcess(42);
 }
