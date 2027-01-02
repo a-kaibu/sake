@@ -1,0 +1,146 @@
+/*
+ * comctl32 の ImageList_DrawIndirect を問うゲスト。構造体の大きさ、画像の中の左上 (xBitmap・yBitmap)、描く大きさ、
+ * ILD_ROP の転送の方法ごとに、描いた画面の画素を書く。
+ */
+#include "imagelist.h"
+
+typedef struct {
+    DWORD size;
+    HANDLE list;
+    int index;
+    HDC dc;
+    int x;
+    int y;
+    int cx;
+    int cy;
+    int from_x;
+    int from_y;
+    COLORREF back;
+    COLORREF fore;
+    UINT style;
+    DWORD rop;
+    DWORD state;
+    DWORD frame;
+    COLORREF effect;
+} PARAMS;
+
+IMPORT BOOL WINAPI ImageList_DrawIndirect(PARAMS *params);
+
+static HANDLE plain;
+static HANDLE masked;
+
+static PARAMS base(HANDLE list, DWORD size) {
+    PARAMS params = {0};
+    params.size = size;
+    params.list = list;
+    params.dc = screen;
+    params.x = 1;
+    params.y = 1;
+    params.back = CLR_NONE;
+    params.fore = CLR_DEFAULT;
+    return params;
+}
+
+static void shot(const char *name, PARAMS params) {
+    int i;
+    GdiFlush();
+    for (i = 0; i < SCREEN_W * SCREEN_H; i++) {
+        shown[i] = 0x00808080u;
+    }
+    put(name);
+    value("size", params.size);
+    value("index", (DWORD)params.index);
+    value("cx", (DWORD)params.cx);
+    value("cy", (DWORD)params.cy);
+    value("from_x", (DWORD)params.from_x);
+    value("from_y", (DWORD)params.from_y);
+    value("style", params.style);
+    value("rop", params.rop);
+    value("state", params.state);
+    newline();
+    SetLastError(MARK);
+    answer(" draw", (DWORD)ImageList_DrawIndirect(&params));
+    GdiFlush();
+    rows(" ", shown, SCREEN_W, SCREEN_W, SCREEN_H);
+}
+
+static void sizes(HANDLE list) {
+    static const DWORD values[6] = {0, 52, 56, 60, 68, 72};
+    int i;
+    for (i = 0; i < 6; i++) {
+        shot("size", base(list, values[i]));
+    }
+}
+
+static void cut(HANDLE list, UINT style) {
+    static const int cuts[6][4] = {{0, 0, 2, 2}, {1, 1, 2, 2}, {2, 0, 0, 0}, {0, 2, 0, 0}, {1, 0, 4, 3}, {-1, -1, 4, 3}};
+    int i;
+    for (i = 0; i < 6; i++) {
+        PARAMS params = base(list, 56);
+        params.index = 1;
+        params.from_x = cuts[i][0];
+        params.from_y = cuts[i][1];
+        params.cx = cuts[i][2];
+        params.cy = cuts[i][3];
+        params.style = style;
+        shot("cut", params);
+    }
+}
+
+static void ropped(HANDLE list, UINT style) {
+    static const DWORD rops[4] = {0x00CC0020u, 0x008800C6u, 0x00EE0086u, 0x00660046u};
+    int i;
+    for (i = 0; i < 4; i++) {
+        PARAMS params = base(list, 56);
+        params.index = 1;
+        params.style = style | 0x40u;
+        params.rop = rops[i];
+        shot("rop", params);
+        params.back = CLR_BACK;
+        shot("rop.back", params);
+    }
+}
+
+static void states(HANDLE list) {
+    static const DWORD values[3] = {0, 0x8u, 0x10u};
+    int i;
+    for (i = 0; i < 3; i++) {
+        PARAMS params = base(list, 68);
+        params.index = 1;
+        params.state = values[i];
+        params.frame = 128;
+        params.effect = 0x00FF0000u;
+        shot("state", params);
+    }
+}
+
+void entry(void) {
+    PARAMS params;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("drawindirect: start\r\n");
+    open_screen();
+    plain = made(0x20, CX, 0);
+    masked = made(0x21, CX, 0);
+    sizes(masked);
+    cut(plain, 0);
+    cut(masked, 0);
+    cut(masked, 1);
+    ropped(plain, 0);
+    ropped(masked, 0);
+    ropped(masked, 1);
+    states(masked);
+    params = base(masked, 56);
+    params.index = 3;
+    shot("past", params);
+    params = base(NULL, 56);
+    shot("no.list", params);
+    params = base(masked, 56);
+    params.dc = NULL;
+    shot("no.dc", params);
+    params = base(masked, 56);
+    params.style = 0x100u;
+    params.index = 1;
+    shot("overlay.unset", params);
+    put("drawindirect: end\r\n");
+    ExitProcess(42);
+}
