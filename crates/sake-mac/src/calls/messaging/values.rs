@@ -12,6 +12,7 @@ use sake_process::input::Input;
 use std::collections::VecDeque;
 use sake_x64::{Cpu, Reg};
 
+use super::sets::Member;
 use super::{Messaging, unhandled};
 use crate::calls::{Service, Stop};
 use crate::end;
@@ -35,6 +36,8 @@ pub(super) enum Held {
     Attributed { units: Vec<u16>, attributes: u64 },
     /// `NSNumber` の値。
     Number(Numeral),
+    /// 集合の物。
+    Set(Vec<Member>),
 }
 
 /// 作った値。番地はオブジェクトの番地。
@@ -43,6 +46,8 @@ pub(super) struct Values {
     pub(super) held: BTreeMap<u64, Held>,
     /// 中身から外して、まだ手放していないオブジェクト。外した順。
     pub(super) dropped: VecDeque<u64>,
+    /// 作った集合に、まだ入れていない物。
+    pub(super) pending: BTreeMap<u64, VecDeque<u64>>,
 }
 
 impl Values {
@@ -50,12 +55,13 @@ impl Values {
     pub(super) fn array(&self, at: u64) -> Option<&[u64]> {
         match self.held.get(&at) {
             Some(Held::Array(objects)) => Some(objects),
-            Some(Held::Dictionary(_) | Held::Attributed { .. } | Held::Number(_)) | None => None,
+            Some(Held::Dictionary(_) | Held::Attributed { .. } | Held::Number(_) | Held::Set(_)) | None => None,
         }
     }
 
     /// 手放すオブジェクト `at` の中身を捨て、持っていたオブジェクトを手放す。
     pub(super) fn forget(&mut self, at: u64, objects: &mut Objects) {
+        self.pending.remove(&at);
         match self.held.remove(&at) {
             Some(Held::Array(held)) => {
                 for object in held {
@@ -69,6 +75,11 @@ impl Values {
                 }
             }
             Some(Held::Attributed { attributes, .. }) if attributes != 0 => objects.autorelease(attributes),
+            Some(Held::Set(members)) => {
+                for member in members {
+                    objects.autorelease(member.object);
+                }
+            }
             Some(Held::Attributed { .. } | Held::Number(_)) | None => {}
         }
     }
@@ -112,7 +123,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     pub(super) fn attributed(messaging: &Messaging, at: u64) -> Result<&[u16], Stop> {
         match messaging.values.held.get(&at) {
             Some(Held::Attributed { units, .. }) => Ok(units),
-            Some(Held::Dictionary(_) | Held::Array(_) | Held::Number(_)) | None => Err(receiver()),
+            Some(Held::Dictionary(_) | Held::Array(_) | Held::Number(_) | Held::Set(_)) | None => Err(receiver()),
         }
     }
 }

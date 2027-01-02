@@ -1,3 +1,4 @@
+use sake_winapi::guest::Va;
 use sake_ordered::BTreeMap;
 
 use proptest::prelude::*;
@@ -31,19 +32,19 @@ impl Words {
 impl Memory for Words {
     type Fault = ();
 
-    fn read<const N: usize>(&mut self, at: u32) -> Result<[u32; N], ()> {
+    fn read<const N: usize>(&mut self, at: Va) -> Result<[u32; N], ()> {
         self.spend()?;
         let mut words = [0; N];
-        for (word, at) in words.iter_mut().zip((at..).step_by(4)) {
+        for (word, at) in words.iter_mut().zip((at.get()..).step_by(4)) {
             *word = self.words.get(&at).copied().ok_or(())?;
         }
         Ok(words)
     }
 
-    fn write(&mut self, at: u32, word: u32) -> Result<(), ()> {
+    fn write(&mut self, at: Va, word: u32) -> Result<(), ()> {
         self.spend()?;
-        self.words.insert(at, word);
-        self.written.push(at);
+        self.words.insert(at.get(), word);
+        self.written.push(at.get());
         Ok(())
     }
 }

@@ -2,6 +2,8 @@
 
 mod run;
 mod namespaces;
+mod memory;
+pub use self::memory::AddressSpace;
 mod reveal;
 
 #[cfg(flux)]
@@ -12,6 +14,7 @@ use crate::open::stored;
 use crate::processes::Process;
 use crate::shown::{Device, Kind, Shown};
 use crate::store::Store;
+use crate::tree::Listing;
 use crate::tree::{Fixed, Ipc, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, RIGHTS, Told};
 
 /// `/proc/<番号>` の `cmdline` と `stat` の権限 (誰でも読める)。
@@ -20,6 +23,8 @@ const TOLD_RIGHTS: u16 = 0o444;
 const SETTING_RIGHTS: u16 = 0o644;
 /// 持ち主だけが読むファイルの権限。
 const SECRET_RIGHTS: u16 = 0o400;
+/// `mem` の権限。
+const MEMORY_RIGHTS: u16 = 0o600;
 /// `/proc` のディレクトリの権限。
 const PROCESS_DIRECTORY: u16 = 0o555;
 /// `/dev` に置く、記述子を指すリンクと、その指す先。
@@ -89,7 +94,7 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, &[u8], Identity, &[u8]) -> Result<(), Failure>)]
     pub fn install(&mut self, path: &[u8], owner: Identity, contents: &[u8]) -> Answer<()> {
         let program = self.tree.plant(&self.rules, path, NewBody::File, owner, owner, OPEN_DIRECTORY)?;
-        let content = program.node.get();
+        let content = program.node.content();
         self.store.create(content).map_err(stored)?;
         self.store.write(content, 0, contents).map_err(stored)?;
         self.run(program)
@@ -103,7 +108,7 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self — 名前を作った後で断る
     pub fn supply(&mut self, path: &[u8], owner: Identity, mode: u16, contents: &[u8]) -> Answer<()> {
         let planted = self.tree.plant(&self.rules, path, NewBody::File, owner, owner, mode)?;
-        let content = planted.node.get();
+        let content = planted.node.content();
         self.store.create(content).map_err(stored)?;
         self.store.write(content, 0, contents).map_err(stored)
     }
@@ -213,9 +218,10 @@ impl<S: Store> Files<S> {
         }
     }
 
-    /// `/proc` の下に、プロセス `process` の `fd` のディレクトリを置く。
-    pub(super) fn expose_descriptors(&mut self, path: &[u8], process: Process, (system, owner): (Identity, Identity)) -> Answer<()> {
-        self.tree.plant_descriptors(&self.rules, path, process, system, owner)
+    /// `/proc` の下の `inner` に、プロセス `process` の `fd` と `fdinfo` のディレクトリを置く。`fdinfo` の節を返す。
+    pub(super) fn expose_descriptors(&mut self, inner: &[u8], process: Process, (system, owner): (Identity, Identity)) -> Answer<NodeId> {
+        self.tree.plant_descriptors(&self.rules, &[inner, b"/fd".as_slice()].concat(), (process, Listing::Links), system, owner)?;
+        self.tree.plant_descriptors(&self.rules, &[inner, b"/fdinfo".as_slice()].concat(), (process, Listing::Details), system, owner)
     }
 
     /// `/proc` の下に一つ置く。

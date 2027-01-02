@@ -29,7 +29,7 @@ proptest! {
         let mut fake = Fake::new(1);
         fake.windows.get_mut(child(0)).ok_or_else(|| TestCaseError::fail("子が無い"))?.style |= 0x0001_0000;
         let page = if japanese { CodePage::Japanese } else { CodePage::Western };
-        let acts = focused(&fake, DIALOG, false, Woken::FromOtherApp, page).map_err(|case| TestCaseError::fail(format!("{case:?}")))?;
+        let acts = focused(&fake, DIALOG, false, Woken::FromOtherApp, page)?;
         let error = if japanese { WinError::FILE_NOT_FOUND } else { WinError::INVALID_HANDLE };
         prop_assert_eq!(acts.first(), Some(&Act::Focus(child(0))));
         prop_assert_eq!(acts.last(), Some(&Act::Error(error)));

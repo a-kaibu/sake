@@ -11,6 +11,8 @@ use sake_user32_core::stray::Strays;
 use sake_user32_core::touch::{self, View};
 use crate::User;
 
+pub mod gesture;
+
 /// 関数の表。
 pub static APIS: [Api; 3] = [
     row!(User32, "RegisterTouchWindow", narrow pure(view) touch::register_touch_window, crate::frame::FirstUse::UNMEASURED, loads Unmeasured),
@@ -22,5 +24,5 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
     let process = ctx.process();
     let (user, _, _, env) = ctx.layers();
     let strays = Strays { combo: &user.inherited, ime: &user.ime_windows };
-    View { windows: &user.windows, strays, touches: &mut user.touches, guest: Caller::new(env, process) }
+    View { windows: &user.windows, strays, touches: &mut user.digitizer.touches, guest: Caller::new(env, process) }
 }

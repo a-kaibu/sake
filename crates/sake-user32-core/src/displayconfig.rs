@@ -11,6 +11,7 @@ mod proofs;
 mod tests;
 mod device;
 
+use sake_geom::Size;
 pub use device::display_config_get_device_info;
 
 use sake_core::end::Case;
@@ -25,9 +26,9 @@ use crate::cases::User32Case;
 /// 処理の関数に貸す状態。
 pub struct View<'a> {
     /// 今の画面の幅と高さ。
-    pub now: (u32, u32),
+    pub now: Size<u32>,
     /// 始めの画面の幅と高さ (モニターの勧める大きさ)。
-    pub home: (u32, u32),
+    pub home: Size<u32>,
     /// 呼んだプログラムのメモリ。
     pub guest: Guest<'a>,
 }
@@ -127,7 +128,7 @@ pub fn get_display_config_buffer_sizes(mut view: View<'_>, (flags, paths, modes)
 ///
 /// # 契約
 /// - 後: 速さと周波数は決まらない数で、有効と全体の大きさは `size` @test(sake::guests dispcfg::the_default_host_matches_windows)
-const fn signal((width, height): (u32, u32)) -> [u32; 12] {
+const fn signal(Size { width, height }: Size<u32>) -> [u32; 12] {
     [UNKNOWN_RATE, 0, UNKNOWN_RATE, UNKNOWN_RATE, UNKNOWN_RATE, UNKNOWN_RATE, width, height, width, height, 255, 1]
 }
 
@@ -178,11 +179,11 @@ const fn luid_words() -> [u32; 2] {
 ///
 /// # 契約
 /// - 後: 出力の形は 16 語、元の形は 9 語 @test(sake::guests dispcfg::the_default_host_matches_windows)
-fn modes(now: (u32, u32)) -> [Vec<u32>; 2] {
+fn modes(now: Size<u32>) -> [Vec<u32>; 2] {
     let [low, high] = luid_words();
     let mut target = vec![2, TARGET, low, high];
     target.extend(signal(now));
-    let (width, height) = now;
+    let Size { width, height } = now;
     let source = vec![1, SOURCE, low, high, width, height, 4, 0, 0];
     [target, source]
 }

@@ -12,20 +12,11 @@ use std::num::NonZeroUsize;
 
 use kome::{Budget, Effect, Instant, InstanceId, Kernel, RunPermit, SignalOp, Stop, ThreadFate, Timekeeper, WorkerId};
 use sake_cpu::exec::{Exit, Gate};
-use sake_cpu::f80::Exceptions;
-use sake_cpu::fpu::FloatPending;
-use sake_cpu::inst::Trap;
 
-use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation};
+use crate::end::{Broken, End, Unsupported};
 use crate::host::{Host, InputEvent, Output, Ready, Written};
 use crate::mem::Backings;
 use crate::pe;
-use crate::win::error::{
-    STATUS_ACCESS_VIOLATION, STATUS_BREAKPOINT, STATUS_FLOAT_DIVIDE_BY_ZERO,
-    STATUS_FLOAT_INEXACT_RESULT, STATUS_FLOAT_INVALID_OPERATION, STATUS_FLOAT_MULTIPLE_FAULTS, STATUS_FLOAT_MULTIPLE_TRAPS,
-    STATUS_FLOAT_OVERFLOW, STATUS_FLOAT_STACK_CHECK, STATUS_FLOAT_UNDERFLOW, STATUS_ILLEGAL_INSTRUCTION, STATUS_INTEGER_DIVIDE_BY_ZERO, STATUS_INTEGER_OVERFLOW,
-    STATUS_PRIVILEGED_INSTRUCTION, STATUS_SINGLE_STEP,
-};
 use crate::win::gui;
 use crate::win::leaf::{Bell, Leaves, Loans};
 use crate::win::{Env, GATE_FIRST, GATE_LAST, Executable, Windows};

@@ -102,13 +102,13 @@ macro_rules! shown_methods {
                 /// - 拒む: 描く方法の拒むものと、描けると測っていない面のビットマップ
                 /// - 後: 面のビットマップは画素を読ませてから、他はすぐに描く @test(sake::guests d2doff::the_default_host_matches_windows) @test(sake::guests d2doffimage::the_default_host_matches_windows) @test(sake::guests d2doffbrush::the_default_host_matches_windows)
                 fn start(painter: Painter<'_>, ($this, $($arg),+): Self::Args) -> Result<Step<Wanting, Showing>, Halt> {
-                    let (drawn, used) = ($this.word(), $source.word());
+                    let used = $source.word();
                     let mut words = [0; WORDS];
                     for (slot, word) in words.iter_mut().zip([$this.word(), $($arg.word()),+]) {
                         *slot = word;
                     }
                     let showing = Showing { method: Method::$kind, words };
-                    if painter.painting.surfaced(drawn, used).map_err(refused)? {
+                    if painter.painting.surfaced($this, used).map_err(refused)? {
                         Ok(Step::Ask(Wanting::Snapshot(used), showing))
                     } else {
                         shown(painter, showing)

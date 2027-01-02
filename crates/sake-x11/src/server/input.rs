@@ -4,12 +4,15 @@ use sake_geom::Point;
 use sake_geom::Size;
 
 use super::focus::Focus;
-use super::crossing::{Crossing, Mode};
-use super::grab::{Held, Source};
+use super::crossing::Mode;
+use super::grab::Source;
 use super::id::WindowId;
 use super::window::{EventMask, mask};
 use crate::keyboard::{Motion, Press, Stroke};
+use super::xinput::events::{self, MOTION, Record};
 use super::{Client, ROOT, Server, Unsupported};
+
+mod button;
 
 /// ボタン `button` を押している間の状態の旗。旗があるのは 1 から 5 まで。
 const fn held(button: u8) -> u16 {
@@ -28,12 +31,17 @@ pub(super) struct Pointer {
     pub(super) at: Point<i32>,
     /// 画面に送った最後の時刻からの、接続の中の位置。
     pub(super) within: WindowId,
+    /// 入力の装置が最後に指した位置。`WarpPointer` では動かない (XInput の XTEST の装置の軸の値)。
+    pub(super) touched: Point<i32>,
+    /// 押しているボタン。
+    pub(super) down: Option<u8>,
 }
 
 impl Pointer {
     /// Xorg は画面の中央から始める。
     pub(super) fn centre(screen: Size<u16>) -> Pointer {
-        Pointer { at: Point { x: i32::from(screen.width / 2), y: i32::from(screen.height / 2) }, within: ROOT }
+        let centre = Point { x: i32::from(screen.width / 2), y: i32::from(screen.height / 2) };
+        Pointer { at: centre, within: ROOT, touched: centre, down: None }
     }
 }
 
@@ -45,8 +53,6 @@ enum Device {
 }
 
 impl Server {
-    /// ポインタを `at` に動かして、左のボタンを押して離す。`time` は出来事の時刻 (ミリ秒)。
-    ///
     /// 根から `target` までの並び。
     fn path(&self, target: WindowId) -> Vec<WindowId> {
         let mut path = self.windows.lineage(target);
@@ -54,54 +60,9 @@ impl Server {
         path
     }
 
-    /// 受け身の掴みを働かせて押し、離して放す。押したことは掴んだウィンドウに届く。
-    fn click_passively(&mut self, grab: Held, target: WindowId, button: u8) {
-        self.cross(target, grab.window, Crossing { mode: Mode::Grab, state: held(button) });
-        self.grabs.pointer = Some(grab);
-        let child = self.child_towards(grab.window, target);
-        self.pointer_event(grab.client, (4, button), Delivery { event: grab.window, child, state: 0 });
-        self.grabbable(Device::Pointer, target, mask::BUTTON_RELEASE, (5, button), held(button));
-        self.release_pointer();
-    }
-
-    /// 動きの知らせを間引くと選んだウィンドウ (PointerMotionHint) があれば、出来事を起こせないので [`Unsupported`] で止め、
-    /// 何も送らない。
-    pub fn click(&mut self, at: Point<i32>, time: u32) -> Result<(), Unsupported> {
-        let target = self.windows.at(at);
-        self.hinted(target)?;
-        self.time = time;
-        if at != self.pointer.at {
-            self.move_pointer(at)?;
-        }
-        // 左のボタンを割り当てから外していれば、押しても何も起きない。
-        let button = self.controls.buttons.first();
-        if button == 0 {
-            return Ok(());
-        }
-        // 掴んでいる間は、押しても新しく掴まない。
-        if self.grabs.pointer.is_none()
-            && let Some(grab) = self.passive(Source::Button, &self.path(target), (button, 0))
-        {
-            self.click_passively(grab, target, button);
-            return Ok(());
-        }
-        if self.grabs.pointer.is_some() {
-            self.grabbable(Device::Pointer, target, mask::BUTTON_PRESS, (4, button), 0);
-            self.grabbable(Device::Pointer, target, mask::BUTTON_RELEASE, (5, button), held(button));
-            return Ok(());
-        }
-        let Some((event, child)) = self.receiver(target, mask::BUTTON_PRESS, None) else { return Ok(()) };
-        // 押している間は、押した接続が押したウィンドウを掴む。離したことは、その接続が選んでいれば送る。
-        for client in self.listeners(event, mask::BUTTON_PRESS) {
-            self.pointer_event(client, (4, button), Delivery { event, child, state: 0 });
-            // 掴みの始めと終わりには、ポインタが掴んだウィンドウへ移って戻ったのと同じ出入りを知らせる。
-            self.cross(target, event, Crossing { mode: Mode::Grab, state: held(button) });
-            if self.listeners(event, mask::BUTTON_RELEASE).contains(&client) {
-                self.pointer_event(client, (5, button), Delivery { event, child, state: held(button) });
-            }
-            self.cross(event, target, Crossing { mode: Mode::Ungrab, state: 0 });
-        }
-        Ok(())
+    /// 装置 `sides` (受ける装置, 出した装置) の、今の位置の出来事の欄。窓と子は届ける時に入れる。
+    const fn record(&self, kind: u16, (device, source): (u16, u16), detail: u8, state: u16) -> Record {
+        Record { kind, device, source, detail, event: ROOT, child: None, state, at: self.pointer.at, valuators: None }
     }
 
     /// 動きの知らせを間引くと選んだウィンドウでは、出来事を起こせない。
@@ -115,19 +76,36 @@ impl Server {
     }
 
     /// ポインタを `at` に置いて、出入りと動きを知らせる。`WarpPointer` は同じ所へ置いても動きを知らせる。
-    pub(super) fn move_pointer(&mut self, at: Point<i32>) -> Result<(), Unsupported> {
+    pub(super) fn move_pointer(&mut self, at: Point<i32>, origin: Origin) -> Result<(), Unsupported> {
         let target = self.windows.at(at);
         self.hinted(target)?;
+        let source = match origin {
+            Origin::Device => events::XTEST_POINTER,
+            Origin::Warp => events::POINTER,
+        };
+        if origin == Origin::Device {
+            self.slave_motion(at);
+        }
         self.pointer.at = at;
-        self.retarget(Mode::Normal);
+        self.retarget(Mode::Normal, source);
         self.grabbable(Device::Pointer, target, mask::MOTION, (6, 0), 0);
         Ok(())
+    }
+
+    /// 装置の動きは、画面のポインタが動く前の位置で届く。軸の値は行き先。
+    fn slave_motion(&mut self, to: Point<i32>) {
+        let from = self.windows.at(self.pointer.at);
+        let Some((event, child)) = self.receiver(from, EventMask::default(), Some((events::XTEST_POINTER, MOTION)), None) else { return };
+        let reached = Reached { event, child, clients: self.xi_listeners(event, events::XTEST_POINTER, MOTION) };
+        let record = self.record(MOTION, (events::XTEST_POINTER, events::XTEST_POINTER), 0, 0);
+        self.xi_deliver(&reached, Record { valuators: Some(to), ..record });
     }
 
     /// `stroke` のキーを打つ。入力の焦点は PointerRoot なので、ポインタのある所のウィンドウが受ける (キーボードを掴んでいれば
     /// 掴みの決まりで受ける)。`time` は出来事の時刻 (ミリ秒)。
     pub fn type_stroke(&mut self, stroke: Stroke, time: u32) {
         self.time = time;
+        self.xi_switch(events::KEYBOARD);
         for Press { motion, code, state } in stroke.presses() {
             self.key(motion, code, state);
         }
@@ -139,6 +117,12 @@ impl Server {
             Motion::Up => (3, mask::KEY_RELEASE),
         };
         let source = self.windows.at(self.pointer.at);
+        // 装置の鍵盤の出来事は先に届く。装置の焦点は `SetInputFocus` では動かず PointerRoot のまま。
+        let slave = (events::XTEST_KEYBOARD, u16::from(number));
+        if let Some((event, child)) = self.receiver(source, EventMask::default(), Some(slave), None) {
+            let reached = Reached { event, child, clients: self.xi_listeners(event, slave.0, slave.1) };
+            self.xi_deliver(&reached, self.record(slave.1, (slave.0, slave.0), code, state));
+        }
         if motion == Motion::Down
             && self.grabs.keyboard.is_none()
             && let Some(grab) = self.passive(Source::Key, &self.key_path(source), (code, state))
@@ -158,25 +142,35 @@ impl Server {
     }
 
     /// `source` のあるところで起きた入力の出来事 `code` を届ける。`device` が掴まれていれば、掴みの決まりで掴んだ接続にだけ届ける
-    /// (Xorg の `DeliverGrabbedEvent`)。
+    /// (Xorg の `DeliverGrabbedEvent`)。中核の掴みの間は XInput2 の選びに届けない。
     fn grabbable(&mut self, device: Device, source: WindowId, events: EventMask, code: (u8, u8), state: u16) {
-        let held = match device {
-            Device::Pointer => self.grabs.pointer,
-            Device::Keyboard => self.grabs.keyboard,
+        let (held, master, slave) = match device {
+            Device::Pointer => (self.grabs.pointer, events::POINTER, events::XTEST_POINTER),
+            Device::Keyboard => (self.grabs.keyboard, events::KEYBOARD, events::XTEST_KEYBOARD),
         };
-        let receiver = |server: &Server| match device {
-            Device::Pointer => server.receiver(source, events, None),
-            Device::Keyboard => server.key_receiver(source, events),
+        let receiver = |server: &Server, xi: Option<(u16, u16)>| match device {
+            Device::Pointer => server.receiver(source, events, xi, None),
+            Device::Keyboard => server.key_receiver(source, events, xi),
         };
         let Some(grab) = held else {
-            if let Some((event, child)) = receiver(self) {
-                for client in self.listeners(event, events) {
-                    self.pointer_event(client, code, Delivery { event, child, state });
+            let kind = u16::from(code.0);
+            if let Some((event, child)) = receiver(self, Some((master, kind))) {
+                let chosen = self.xi_listeners(event, master, kind);
+                if chosen.is_empty() {
+                    for client in self.listeners(event, events) {
+                        self.pointer_event(client, code, Delivery { event, child, state });
+                    }
+                } else {
+                    // 装置の動きでない動き (`WarpPointer`) の出どころは、中核の装置自身。
+                    let from = if kind == MOTION && self.pointer.touched != self.pointer.at { master } else { slave };
+                    let record = self.record(kind, (master, from), code.1, state);
+                    let valuators = (kind == MOTION).then_some(self.pointer.at);
+                    self.xi_deliver(&Reached { event, child, clients: chosen }, Record { valuators, ..record });
                 }
             }
             return;
         };
-        let own = receiver(self).filter(|&(event, _)| grab.owner_events && self.listeners(event, events).contains(&grab.client));
+        let own = receiver(self, None).filter(|&(event, _)| grab.owner_events && self.listeners(event, events).contains(&grab.client));
         let chosen = grab.events.intersects(events).then(|| (grab.window, self.child_towards(grab.window, source)));
         if let Some((event, child)) = own.or(chosen) {
             self.pointer_event(grab.client, code, Delivery { event, child, state });
@@ -194,22 +188,28 @@ impl Server {
 
     /// キーの出来事の届け先。焦点の中で起きれば焦点まで上へ伝わり、外で起きれば焦点のウィンドウに届く (Xorg の
     /// `DeliverFocusedEvent`)。
-    fn key_receiver(&self, source: WindowId, events: EventMask) -> Option<(WindowId, Option<WindowId>)> {
+    fn key_receiver(&self, source: WindowId, events: EventMask, xi: Option<(u16, u16)>) -> Option<(WindowId, Option<WindowId>)> {
         let focus = match self.focus.at {
             Focus::Nothing => return None,
-            Focus::PointerRoot => return self.receiver(source, events, None),
+            Focus::PointerRoot => return self.receiver(source, events, xi, None),
             Focus::Window(focus) => focus,
         };
-        let inside = self.focused(source).then(|| self.receiver(source, events, Some(focus))).flatten();
-        inside.or_else(|| self.windows.get(focus).is_some_and(|window| window.selects(events)).then(|| (focus, self.child_towards(focus, source))))
+        let inside = self.focused(source).then(|| self.receiver(source, events, xi, Some(focus))).flatten();
+        inside.or_else(|| self.selected(focus, events, xi).then(|| (focus, self.child_towards(focus, source))))
     }
 
-    /// `source` から上へ (`last` まで)、`events` を選んだ最初のウィンドウと、そこから `source` への道の子。
-    fn receiver(&self, source: WindowId, events: EventMask, last: Option<WindowId>) -> Option<(WindowId, Option<WindowId>)> {
+    /// `window` が中核の `events` か XInput2 の `xi` (装置, 種類) を選ばれているか。
+    fn selected(&self, window: WindowId, events: EventMask, xi: Option<(u16, u16)>) -> bool {
+        let core = self.windows.get(window).is_some_and(|found| found.selects(events));
+        core || xi.is_some_and(|(device, kind)| !self.xi_listeners(window, device, kind).is_empty())
+    }
+
+    /// `source` から上へ (`last` まで)、[`Server::selected`] の最初のウィンドウと、そこから `source` への道の子。
+    fn receiver(&self, source: WindowId, events: EventMask, xi: Option<(u16, u16)>, last: Option<WindowId>) -> Option<(WindowId, Option<WindowId>)> {
         let mut child = None;
         for id in self.windows.lineage(source) {
             let window = self.windows.get(id)?;
-            if window.selects(events) {
+            if self.selected(id, events, xi) {
                 return Some((id, child));
             }
             if window.do_not_propagate.intersects(events) || last == Some(id) {
@@ -238,6 +238,22 @@ impl Server {
                 .u8(1)
         });
     }
+}
+
+/// ポインタを動かしたもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Origin {
+    /// 入力の装置。
+    Device,
+    /// `WarpPointer`。
+    Warp,
+}
+
+/// 出来事の届く先。
+pub(super) struct Reached {
+    pub(super) event: WindowId,
+    pub(super) child: Option<WindowId>,
+    pub(super) clients: Vec<Client>,
 }
 
 /// ボタンとキーの出来事の届け先。

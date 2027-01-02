@@ -1,5 +1,7 @@
 // [`X64_SOURCES`] の続き: 音・COM の値・DirectX・画像の DLL のゲスト。
 const X64_MEDIA_SOURCES: &[&str] = &[
+    include_str!("../../../../../guest/dbgsym.c"),
+    include_str!("../../../../../guest/x64dbgsym.c"),
     include_str!("../../../../../guest/dsoundwidth.c"),
     include_str!("../../../../../guest/x64gdipmat.c"),
     include_str!("../../../../../guest/gdiplus.h"),
@@ -30,4 +32,18 @@ const X64_MEDIA_SOURCES: &[&str] = &[
     include_str!("../../../../../guest/x64wicproxy.c"),
     include_str!("../../../../../guest/x64safearray.c"),
     include_str!("../../../../../guest/vardivzero.c"),
+    include_str!("../../../../../guest/wasapi.h"),
+    include_str!("../../../../../guest/wasapidev.c"),
+    include_str!("../../../../../guest/wasapiclient.c"),
+    include_str!("../../../../../guest/wasapinone.c"),
+    include_str!("../../../../../guest/wasapirender.c"),
+    include_str!("../../../../../guest/wasapiface.c"),
+    include_str!("../../../../../guest/wasapiflags.c"),
+    include_str!("../../../../../guest/wasapiservice.c"),
+    include_str!("../../../../../guest/wasapiclient3.c"),
+    include_str!("../../../../../guest/wasapiconvert.c"),
+    include_str!("../../../../../guest/x64wasapiwidth.c"),
+    include_str!("../../../../../guest/wasapivolume.c"),
+    include_str!("../../../../../guest/wasapinotify.c"),
+    include_str!("../../../../../guest/locex.c"),
 ];

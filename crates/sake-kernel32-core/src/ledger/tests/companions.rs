@@ -68,7 +68,7 @@ proptest! {
     /// 一緒に読み込まれる DLL を測っていない DLL の後だけ。
     #[test]
     fn companions_are_the_whole_set(loads in loads(), deeds in deeds(), asked in proptest::sample::select(CLOSURES), odd in any::<bool>()) {
-        let mut ledger = ledger_of(&loads).map_err(|case| TestCaseError::fail(format!("{case:?}")))?;
+        let mut ledger = ledger_of(&loads)?;
         if odd {
             ledger.import("no_such_dll");
         }
@@ -89,7 +89,7 @@ proptest! {
     /// もう読み込まれている DLL を読み込んでも最後のエラーは変わらない。測っていない決まり方は、読み込まれていないときだけ断る。
     #[test]
     fn a_present_dll_keeps_the_last_error(loads in loads(), deeds in deeds(), (stem, _) in proptest::sample::select(CLOSURES)) {
-        let ledger = ledger_of(&loads).map_err(|case| TestCaseError::fail(format!("{case:?}")))?;
+        let ledger = ledger_of(&loads)?;
         let present = ledger.after(deeds);
         let there = present.companion(stem);
         for (rule, fresh) in [
@@ -105,7 +105,7 @@ proptest! {
     /// 回送の DLL の名前を引き当てると、最初の一度だけ、回送先が無かったときの最後のエラーが書かれ、回送先が読み込まれる。
     #[test]
     fn a_forwarding_brings_its_target_once(known in proptest::sample::select(&forwarding::FORWARDING[..]), loads in loads()) {
-        let mut ledger = ledger_of(&loads).map_err(|case| TestCaseError::fail(format!("{case:?}")))?;
+        let mut ledger = ledger_of(&loads)?;
         prop_assert_eq!(ledger.count(known.name, Some(String::from("path"))), Ok(()));
         let there = ledger.after(Deeds::NONE).has(known.brings);
         prop_assert_eq!(ledger.resolve(known.name, Deeds::NONE), (!there).then_some(known.left));

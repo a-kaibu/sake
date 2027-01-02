@@ -43,15 +43,23 @@ proptest! {
     }
 
     #[test]
-    fn a_heading_that_does_not_fit_is_refused(column in 12u32..100, extent in 0u32..120, format in 0u32..3) {
-        let headings = [Heading { width: column, format, text: b"x", extent }];
+    fn a_cut_heading_is_clipped_to_its_face(column in 12u32..100, extent in 0u32..120, format in 0u32..4, cut: bool) {
+        prop_assert_eq!(heading_room(column), i64::from(column).saturating_sub(12));
+        let headings = [Heading { width: column, format, text: b"x", extent, cut }];
         let ops = heading_ops::<u32>(Size { width: 200, height: 17 }, &headings, 13);
-        prop_assert_eq!(ops.is_some(), extent.saturating_add(12) <= column && format <= 1);
+        prop_assert_eq!(ops.is_some(), format <= 2);
+        let Some(ops) = ops else { return Ok(()) };
+        let clips: Vec<&Draw<u32>> = ops.iter().filter(|op| matches!(op, Draw::Within(_))).collect();
+        prop_assert_eq!(clips.len(), if cut { 2 } else { 0 });
+        let at = ops.iter().find_map(|op| if let Draw::Text(at, ..) = op { Some(at.x) } else { None });
+        if cut || format == 0 {
+            prop_assert_eq!(at, Some(6));
+        }
     }
 
     #[test]
     fn the_faces_cover_the_header(widths in proptest::collection::vec(1u32..90, 0..4), width in 1u32..300) {
-        let headings: Vec<Heading<'_>> = widths.iter().map(|&width| Heading { width, format: 0, text: b"", extent: 0 }).collect();
+        let headings: Vec<Heading<'_>> = widths.iter().map(|&width| Heading { width, format: 0, text: b"", extent: 0, cut: false }).collect();
         let ops = heading_ops::<u32>(Size { width, height: 17 }, &headings, 13);
         let total: u32 = widths.iter().sum();
         let faces = widths.len().saturating_add(usize::from(total < width));

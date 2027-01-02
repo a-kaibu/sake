@@ -1,12 +1,13 @@
 //! 作った並びを変える: 画像を外す、背景の色と画像の大きさを置く。
 
 use sake_gdi32_core::strip::{Grain, Place, Stamp};
-use sake_winapi::args::{Color, Extent, ImageList, Index};
+use sake_winapi::args::{Color, Extent, Hbitmap, ImageList, Index};
 use sake_winapi::step::{Answer, Halt, Step};
 
 use super::next::{Next, Noted, Stored};
 use super::{Begin, SPARE, solid_width, stamp, strips, tint};
-use crate::imagelist::ink::{Cmd, Edit, Request, Script, Strips};
+use crate::imagelist::ink::{Bitmap, Cmd, Edit, Request, Script, Strips};
+use sake_gdi32_core::dc::Hgdi;
 use crate::imagelist::{List, Lists};
 use crate::layout::frame;
 use crate::pixels::{CLR_NONE, under};
@@ -54,6 +55,42 @@ impl Begin for Remove {
             return Ok(Step::Done(Answer::new(FALSE)));
         }
         Ok(keep(script, "ImageList_Remove", handle, Stored { list: Box::new(list), slot: None, value: TRUE, noted: None }))
+    }
+}
+
+/// `ImageList_Replace(並び, 番号, 色, マスク)`: 画像を一枚、ビットマップの左上で置き換える。
+///
+/// 日本語版の Windows 実機 (guest/imagereplace.golden) で測った決まり: 番号が数の外 (-1 を含む) なら FALSE。色のビットマップが画像より
+/// 狭ければ、はみ出す列は前の画素のまま。色が NULL なら色の帯は前のまま、マスクが NULL ならマスクの帯は前のままで、どちらでも色の帯の
+/// 透ける画素は 0 (背景の色があればその色) にして TRUE。マスクの無い並びはマスクの引数を使わない。最後のエラーは変えない。
+pub struct Replace;
+
+impl Begin for Replace {
+    type Args = (ImageList, Index, Hbitmap, Hbitmap);
+
+    fn begin(state: Lists<'_>, (handle, index, image, mask): Self::Args) -> Result<Step<Request, Next>, Halt> {
+        let Some(list) = state.list(handle)?.cloned() else { return Ok(Step::Done(Answer::new(FALSE))) };
+        if index.0 >= list.count {
+            return Ok(Step::Done(Answer::new(FALSE)));
+        }
+        let mut script = Script::default();
+        let held = Strips::of(&list);
+        let (to, size) = frame(index.0, list.size);
+        let (from, _) = frame(0, list.size);
+        let cell = Place { to, size, from };
+        if image.0 != 0 {
+            stamp(&mut script, held.image, Bitmap::Held(Hgdi(image.0)), cell, Stamp::Copy);
+        }
+        if let Some(strip) = held.mask {
+            if mask.0 != 0 {
+                stamp(&mut script, strip, Bitmap::Held(Hgdi(mask.0)), cell, Stamp::Copy);
+            }
+            stamp(&mut script, held.image, strip, Place { to, size, from: to }, Stamp::Without);
+            if list.background != CLR_NONE {
+                tint(&mut script, &list, held, index.0, under(list.background));
+            }
+        }
+        Ok(keep(script, "ImageList_Replace", handle, Stored { list: Box::new(list), slot: None, value: TRUE, noted: None }))
     }
 }
 

@@ -28,6 +28,8 @@ pub enum Thing {
     Simple(u32),
     /// クライアント `0` の流れの音量。
     Levels(u32),
+    /// 出力の終端の音量。
+    Volume,
 }
 
 /// 測ったインターフェイス。
@@ -64,6 +66,10 @@ pub enum Wanted {
     Simple,
     /// IAudioStreamVolume。
     Levels,
+    /// IAudioEndpointVolume。
+    Volume,
+    /// IAudioEndpointVolumeEx。
+    VolumeEx,
 }
 
 /// IID_IMMDeviceEnumerator。
@@ -95,6 +101,10 @@ const IID_CLOCK2: [u8; 16] = guid(0x6F49FF73_6727_49AC_A008_D98CF5E70048);
 const IID_SIMPLE: [u8; 16] = guid(0x87CE5498_68D6_44E5_9215_6DA47EF883D8);
 /// IID_IAudioStreamVolume。
 const IID_LEVELS: [u8; 16] = guid(0x93014887_242D_4068_8A15_CF5E93B90FE3);
+/// IID_IAudioEndpointVolume。
+const IID_VOLUME: [u8; 16] = guid(0x5CDF2C82_841E_4546_9722_0CF74078229A);
+/// IID_IAudioEndpointVolumeEx。
+const IID_VOLUME_EX: [u8; 16] = guid(0x66E11784_F695_4F28_A505_A7080081A78F);
 
 impl Wanted {
     /// IID `iid` のインターフェイス。
@@ -120,6 +130,8 @@ impl Wanted {
             IID_CLOCK2 => Some(Wanted::Clock2),
             IID_SIMPLE => Some(Wanted::Simple),
             IID_LEVELS => Some(Wanted::Levels),
+            IID_VOLUME => Some(Wanted::Volume),
+            IID_VOLUME_EX => Some(Wanted::VolumeEx),
             _ => None,
         }
     }
@@ -155,7 +167,8 @@ impl Thing {
             | (Thing::Render(_), Wanted::Render)
             | (Thing::Clock(_), Wanted::Clock)
             | (Thing::Simple(_), Wanted::Simple)
-            | (Thing::Levels(_), Wanted::Levels) => Face::Main,
+            | (Thing::Levels(_), Wanted::Levels)
+            | (Thing::Volume, Wanted::Unknown | Wanted::Volume | Wanted::VolumeEx) => Face::Main,
             (Thing::Clock(_), Wanted::Clock2) => Face::Third,
             _ => Face::Refused,
         }
@@ -171,7 +184,7 @@ impl Thing {
             Thing::Collection(held) => [held, None, None],
             Thing::Device(held) => held,
             Thing::Render(client) | Thing::Clock(client) | Thing::Simple(client) | Thing::Levels(client) => [Some(client), None, None],
-            Thing::Enumerator | Thing::Store | Thing::Client => [None; 3],
+            Thing::Enumerator | Thing::Store | Thing::Client | Thing::Volume => [None; 3],
         }
     }
 }

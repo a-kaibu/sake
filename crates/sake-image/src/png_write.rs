@@ -1,6 +1,6 @@
 //! PNG のファイルを書く計算。Windows の WIC の符号化器と同じバイトを出す (docs/measured/windowscodecs.md 「PNG の書き出し」)。
 //!
-//! チャンクは IHDR、sRGB、gAMA、あれば pHYs・PLTE・tRNS、IDAT、IEND。行は [`filter`] が選び、[`deflate`] が圧縮する。
+//! チャンクは IHDR、sRGB、gAMA、あれば PLTE・tRNS・pHYs、IDAT、IEND。行は [`filter`] が選び、[`deflate`] が圧縮する。
 //! Windows は行を受け取りながら、ファイルを 64KiB ずつ書き出す。各 IDAT は 64KiB の区切りで中身が終わる長さになる
 //! ([`Writer`])。
 
@@ -16,6 +16,8 @@ pub use writer::Writer;
 mod tests;
 
 use sake_save::Save;
+
+use crate::linear::{narrow, whole};
 
 /// 1 画素の色の持ち方と、値一つのビット数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -84,12 +86,15 @@ impl Sample {
         }
     }
 
-    /// 行の選び方と圧縮の仕方。
-    const fn effort(self) -> deflate::Effort {
+    /// 行の選び方と圧縮の仕方。フィルターを掛けなければ、色の行も絵具の行と同じ仕方で圧縮する。
+    const fn effort(self, filtering: Filtering) -> deflate::Effort {
         match self {
             Sample::Gray1 | Sample::Gray2 | Sample::Gray4 | Sample::Indexed1 | Sample::Indexed2 | Sample::Indexed4 => deflate::Effort::Packed,
             Sample::Indexed8 => deflate::Effort::Palette,
-            Sample::Gray8 | Sample::Gray16 | Sample::Rgb8 | Sample::Rgb16 | Sample::Rgba8 | Sample::Rgba16 => deflate::Effort::Filtered,
+            Sample::Gray8 | Sample::Gray16 | Sample::Rgb8 | Sample::Rgb16 | Sample::Rgba8 | Sample::Rgba16 => match filtering {
+                Filtering::Adaptive => deflate::Effort::Filtered,
+                Filtering::Off => deflate::Effort::Palette,
+            },
         }
     }
 }
@@ -107,6 +112,41 @@ pub struct Header<'a> {
     pub per_metre: Option<[u32; 2]>,
     /// PLTE の色 (赤・緑・青・不透明度)。番号の形式の他は空。
     pub colors: &'a [[u8; 4]],
+    /// 行のフィルター。
+    pub filtering: Filtering,
+}
+
+/// 行に掛けるフィルター。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Filtering {
+    /// 8 ビット以上の灰色と色の行ごとに選ぶ (WIC)。
+    Adaptive,
+    /// どの行も掛けない (GDI+)。
+    Off,
+}
+
+/// 行を一つも持たない絵のファイル (IEND だけ)。WIC が大きさを決めずに終えた絵に書く。
+pub const END_ONLY: [u8; 12] = [0, 0, 0, 0, b'I', b'E', b'N', b'D', 0xae, 0x42, 0x60, 0x82];
+
+/// 1 インチの画素数 `per_inch` を、pHYs の 1 メートルの画素数にする。Windows は単精度にしてから割って切り捨てる。
+/// 単精度で最小の刻み (2 の -23 乗) に満たない値と負の数と非数は `None`。
+///
+/// # 契約
+/// - 後: 32 ビットを超える値は `u32::MAX` @test(sake_image::png_write::tests::densities_are_cut_in_single_precision)
+#[must_use]
+pub fn per_metre(per_inch: f64) -> Option<u32> {
+    if per_inch.is_nan() || per_inch < f64::from(f32::EPSILON) / 2.0 {
+        return None;
+    }
+    if per_inch >= 1e38 {
+        return Some(u32::MAX);
+    }
+    let single = narrow(per_inch);
+    if single < f32::EPSILON {
+        return None;
+    }
+    let cut = f64::from(single / 0.0254_f32);
+    Some(if cut >= 4_294_967_296.0 { u32::MAX } else { whole(cut) })
 }
 
 /// 行のバイト数。幅が 0 か 32 ビットに収まらなければ `None`。

@@ -5,6 +5,7 @@ use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Operation, Step};
 
 use super::super::tests::view;
@@ -50,7 +51,7 @@ proptest! {
     fn prop_the_render_service_is_one_object(render in 1u32..1000) {
         let (mut audio, mut memory) = ready();
         Guest::sole(&mut memory).write(Va::new(IID), &IID_RENDER).expect("mapped");
-        let arguments = (ComObject(CLIENT), Va::new(IID), Va::new(OUT));
+        let arguments = (ComObject(CLIENT), Va::new(IID), WordOut::narrow(Va::new(OUT)));
         let step = GetService::start(view(&mut memory, &mut audio), arguments).expect("client");
         let Step::Ask(Wanting::Make(Thing::Render(CLIENT)), next) = step else { return Err(TestCaseError::fail("not made")) };
         let at = render.saturating_add(100);

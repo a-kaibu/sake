@@ -1,0 +1,34 @@
+empty 0 any 1 contains 0
+same text count 1 first kept 1 contains 1
+words 5 [ apple banana cherry date elderberry ] all 5 enumerated 5
+stopped after 2 any 1
+removed 4 [ apple cherry date elderberry ] all 4 enumerated 4
+added again 5 [ apple banana cherry date elderberry ] all 5 enumerated 5
+equal 1 0
+cleared 0 [ ] all 0 enumerated 0
+numbers 3 contains 1 0
+array 2 [ x y ] all 2 enumerated 2
+add a
+  hash a
+add b
+  hash b
+  isEqual a b
+add c
+  hash c
+count 2
+  hash b
+  isEqual a b
+member is a 1
+release
+  dealloc b
+remove
+  hash d
+  isEqual a d
+  dealloc a
+removed
+  dealloc d
+count 1
+plain 3 1 1
+release set
+gone 3
+done

@@ -6,6 +6,16 @@ use crate::{Answer, Failure, Reading, Refusal};
 
 impl Tree {
     /// `parent` の中の名前を外し、使われなくなれば放す。
+    /// ディレクトリ `parent` の名前 `name` の指す節。
+    pub(crate) fn entry_of(&self, parent: NodeId, name: &Name) -> Answer<Option<NodeId>> {
+        Ok(self.directory(parent)?.entry(name))
+    }
+
+    /// 節 `id` に、まだ名前があるか。
+    pub(crate) fn is_named(&self, id: NodeId) -> bool {
+        self.node(id).is_ok_and(|node| node.names > 0)
+    }
+
     pub(crate) fn unname(&mut self, parent: NodeId, name: &Name, reading: Reading) -> Answer<Option<NodeId>> {
         let id = self.directory_mut(parent)?.remove(name).ok_or(Failure::Broken("外す名前が無い"))?;
         let node = self.node_mut(id)?;

@@ -32,12 +32,14 @@ fn bounded<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> bounds::State<'a> {
 }
 
 /// 道の関数。
-pub static APIS: [Api; 48] = [
+pub static APIS: [Api; 50] = [
     api!(Gdiplus, "GdipGetPathWorldBounds", narrow pure(bounded) bounds::get_path_world_bounds),
     api!(Gdiplus, "GdipAddPathEllipse", narrow pure(paths) calls::add_path_ellipse),
     api!(Gdiplus, "GdipAddPathEllipseI", narrow pure(paths) calls::add_path_ellipse_i),
     api!(Gdiplus, "GdipAddPathPolygon", narrow pure(paths) calls::add_path_polygon),
     api!(Gdiplus, "GdipAddPathPolygonI", narrow pure(paths) calls::add_path_polygon_i),
+    api!(Gdiplus, "GdipAddPathRectangles", narrow pure(paths) calls::add_path_rectangles),
+    api!(Gdiplus, "GdipAddPathRectanglesI", narrow pure(paths) calls::add_path_rectangles_i),
     api!(Gdiplus, "GdipAddPathRectangle", narrow pure(paths) calls::add_path_rectangle),
     api!(Gdiplus, "GdipAddPathRectangleI", narrow pure(paths) calls::add_path_rectangle_i),
     api!(Gdiplus, "GdipStartPathFigure", narrow pure(paths) calls::start_path_figure),

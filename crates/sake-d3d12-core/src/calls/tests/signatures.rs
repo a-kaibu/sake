@@ -38,7 +38,7 @@ proptest! {
             prop_assert!(matches!(answer, Err(Halt::Refused(_))));
             return Ok(());
         }
-        let (answer, blobs) = answer.map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+        let (answer, blobs) = answer?;
         prop_assert_eq!(answer.value == S_OK, shell.word(OUT) != 0 && shell.word(OUT) != 0xCCCC_CCCC);
         if answer.value == S_OK {
             prop_assert_eq!(blobs.first(), Some(&blob(&root, if versioned { version } else { Version::V10 })));

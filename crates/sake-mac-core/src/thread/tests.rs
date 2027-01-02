@@ -46,3 +46,32 @@ fn only_so_many_keys_are_made() {
     let mut keys = Keys::default();
     assert_eq!(std::iter::from_fn(|| keys.create(0)).count(), KEYS);
 }
+
+proptest! {
+    /// 番号ごとに今の値だけを持つ表と比べる。
+    #[test]
+    fn a_deleted_key_forgets_its_values(steps in prop::collection::vec((0_u8..3, 1_u64..6, 1_u64..100), 0..60)) {
+        let mut keys = Keys::default();
+        let mut specific = Specific::default();
+        let mut live: sake_ordered::BTreeMap<u64, u64> = sake_ordered::BTreeMap::new();
+        for (step, number, value) in steps {
+            match step {
+                0 => {
+                    let free = (1_u64..100).find(|each| !live.contains_key(each)).unwrap();
+                    prop_assert_eq!(keys.create(0), Some(Key(free)));
+                    live.insert(free, 0);
+                }
+                1 => prop_assert_eq!(keys.delete(Key(number)), live.remove(&number).is_some()),
+                _ => {
+                    prop_assert_eq!(specific.set(&keys, Key(number), value), live.contains_key(&number));
+                    if let Some(held) = live.get_mut(&number) {
+                        *held = value;
+                    }
+                }
+            }
+            for number in 0_u64..8 {
+                prop_assert_eq!(specific.get(&keys, Key(number)), live.get(&number).copied());
+            }
+        }
+    }
+}

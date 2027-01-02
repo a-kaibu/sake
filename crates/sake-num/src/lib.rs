@@ -13,6 +13,7 @@
 #![no_std]
 
 mod absent;
+mod float;
 mod halves;
 mod ratio;
 mod table;
@@ -20,6 +21,7 @@ mod table;
 use core::num::NonZero;
 
 pub use absent::{Absent, OrAbsent};
+pub use float::narrow;
 pub use halves::Halves;
 pub use ratio::{Ratio, mul_div};
 pub use table::Table;

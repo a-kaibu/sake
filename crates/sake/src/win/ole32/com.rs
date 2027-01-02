@@ -7,15 +7,13 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
-use crate::win::cases::Ole32Case;
-use crate::win::abi::{self, Guest};
 use sake_ordered::BTreeMap;
 
 use kome::Resource;
 
 use crate::win::ctx::{Ctx, DllState};
 use crate::win::api::Api;
-use crate::win::{Env, Reply, state};
+use crate::win::{Reply, state};
 use crate::guest::Va;
 use crate::end::End;
 pub use sake_ole32_core::refs::{Released, added, released};
@@ -177,11 +175,3 @@ impl<T: Copy> Counted<T> {
     }
 }
 
-/// ゲストへ書く。書けなければ扱わない使い方。
-#[flux_rs::spec(fn(kome::ProcessId, &mut Env, &str, u32, &[u8]) -> Result<(), End>)]
-pub fn com_out(process: kome::ProcessId, env: &mut Env<'_>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
-    if addr == 0 || abi::write_bytes(process, env, Va::new(addr), bytes).or_fault()?.is_err() {
-        return Err(crate::win::api::unsupported(api, Ole32Case::NullOrUnwritableOut));
-    }
-    Ok(())
-}

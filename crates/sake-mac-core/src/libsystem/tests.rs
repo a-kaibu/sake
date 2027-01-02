@@ -1,4 +1,6 @@
+use crate::foundation::library::COREFOUNDATION;
 use super::{PAGE, STREAMS, WRAPPERS, library};
+use crate::bind::SECURITY;
 use crate::stdio::Function;
 
 const BASE: u64 = 0x7000_0000;
@@ -12,7 +14,7 @@ fn word(code: &[u8], at: usize) -> u32 {
 fn every_function_makes_its_call() {
     let library = library(BASE);
     assert!(library.code.len() <= PAGE);
-    assert_eq!(library.symbols.len(), WRAPPERS.len().saturating_add(7).saturating_add(36).saturating_add(23).saturating_add(23).saturating_add(20).saturating_add(21).saturating_add(39).saturating_add(20).saturating_add(4).saturating_add(5).saturating_add(1).saturating_add(15).saturating_add(6).saturating_add(7).saturating_add(1).saturating_add(10).saturating_add(4).saturating_add(13).saturating_add(2).saturating_add(6));
+    assert_eq!(library.symbols.len(), WRAPPERS.len().saturating_add(7).saturating_add(36).saturating_add(23).saturating_add(23).saturating_add(20).saturating_add(21).saturating_add(39).saturating_add(20).saturating_add(4).saturating_add(5).saturating_add(1).saturating_add(15).saturating_add(6).saturating_add(7).saturating_add(1).saturating_add(10).saturating_add(4).saturating_add(13).saturating_add(2).saturating_add(6).saturating_add(1).saturating_add(6).saturating_add(5).saturating_add(6).saturating_add(1));
     let data_names: [&[u8]; 6] = [b"__NSConcreteGlobalBlock", b"__NSConcreteStackBlock", b"_abort", b"___stack_chk_fail", b"___stack_chk_guard", b"dyld_stub_binder"];
     // (システムコールを呼ぶ関数は、文字列の関数より前にある)
     let wrappers = library.symbols.iter().position(|(name, _)| *name == b"_abort").unwrap();
@@ -167,11 +169,14 @@ fn unidentified_math_stops() {
 }
 
 proptest::proptest! {
-    /// CoreFoundation の名前で引けるのは、時間帯の関数 (`_CF` で始まる名前) だけ。
+    /// フレームワークの名前で引けるのは、そのフレームワークの関数だけ。
     #[test]
-    fn only_the_time_zone_is_core_foundation(name in proptest::prop_oneof!["_CF[A-Za-z]{0,30}", "_[A-Za-z_]{0,20}", proptest::strategy::Just("_CFRelease".to_owned()), proptest::strategy::Just("_printf".to_owned())]) {
+    fn frameworks_give_only_their_own_functions(name in proptest::prop_oneof!["_(CF|SecRandom)[A-Za-z]{0,30}", "_[A-Za-z_]{0,20}", proptest::strategy::Just("_CFRelease".to_owned()), proptest::strategy::Just("_SecRandomCopyBytes".to_owned()), proptest::strategy::Just("_printf".to_owned())]) {
         let library = library(0);
         let name = name.as_bytes();
-        proptest::prop_assert_eq!(library.core_foundation(name).is_some(), name.starts_with(b"_CF") && library.find(name).is_some());
+        let found = library.find(name).is_some();
+        proptest::prop_assert_eq!(library.framework(COREFOUNDATION, name).is_some(), found && name.starts_with(b"_CF"));
+        proptest::prop_assert_eq!(library.framework(SECURITY, name).is_some(), name == b"_SecRandomCopyBytes");
+        proptest::prop_assert_eq!(library.framework(b"/usr/lib/libz.1.dylib", name), None);
     }
 }

@@ -15,7 +15,7 @@ use sake_num::len64;
 
 use crate::contents::FileId;
 use crate::open::stored;
-use crate::store::{Space, Side, Store, StoreError};
+use crate::store::{ContentId, Space, Side, Store, StoreError};
 use crate::tree::NodeId;
 use crate::{Answer, Failure, Files};
 
@@ -40,9 +40,9 @@ impl Watched {
 pub(crate) struct Kept<S> {
     store: S,
     /// 見張っているファイルと、まだ知らせていない変わった所を全て含む範囲。
-    changes: BTreeMap<u64, (NodeId, Option<Range<u64>>)>,
+    changes: BTreeMap<ContentId, (NodeId, Option<Range<u64>>)>,
     /// 尾のあるファイルの、終わりより先に書いたもの。
-    tails: BTreeMap<u64, Vec<u8>>,
+    tails: BTreeMap<ContentId, Vec<u8>>,
 }
 
 /// 二つの範囲を含む、最も狭い範囲。
@@ -68,8 +68,8 @@ impl<S: Store> Kept<S> {
     ///
     /// # 契約
     /// - 後: 読んだ長さ。`out` の先頭が内容で、終わりより先は尾 @test(what_is_past_the_end_stays_in_the_page)
-    #[flux_rs::spec(fn(&mut Self, u64, u64, &mut [u8]) -> Result<usize, StoreError>)]
-    pub(crate) fn shown(&mut self, file: u64, at: u64, out: &mut [u8]) -> Result<usize, StoreError> {
+    #[flux_rs::spec(fn(&mut Self, ContentId, u64, &mut [u8]) -> Result<usize, StoreError>)]
+    pub(crate) fn shown(&mut self, file: ContentId, at: u64, out: &mut [u8]) -> Result<usize, StoreError> {
         let read = self.store.read(file, at, out)?;
         let Some(tail) = self.tails.get(&file) else { return Ok(read) };
         let past = at.saturating_add(len64(read)).checked_sub(self.store.size(file)?);
@@ -84,8 +84,8 @@ impl<S: Store> Kept<S> {
     ///
     /// # 契約
     /// - 後: 見張っていれば、`fresh` が変わった所に入る。空の範囲は何も変えない @test(changes_reach_the_watcher)
-    #[flux_rs::spec(fn(&mut Self, u64, Range<u64>))]
-    fn note(&mut self, file: u64, fresh: Range<u64>) {
+    #[flux_rs::spec(fn(&mut Self, ContentId, Range<u64>))]
+    fn note(&mut self, file: ContentId, fresh: Range<u64>) {
         if fresh.is_empty() {
             return;
         }
@@ -99,17 +99,17 @@ impl<S: Store> Kept<S> {
 }
 
 impl<S: Store> Store for Kept<S> {
-    #[flux_rs::spec(fn(&mut Self, u64) -> Result<(), StoreError>)]
-    fn create(&mut self, file: u64) -> Result<(), StoreError> {
+    #[flux_rs::spec(fn(&mut Self, ContentId) -> Result<(), StoreError>)]
+    fn create(&mut self, file: ContentId) -> Result<(), StoreError> {
         self.store.create(file)
     }
 
-    fn size(&self, file: u64) -> Result<u64, StoreError> {
+    fn size(&self, file: ContentId) -> Result<u64, StoreError> {
         self.store.size(file)
     }
 
-    #[flux_rs::spec(fn(&mut Self, u64, u64, &mut [u8]) -> Result<usize, StoreError>)]
-    fn read(&mut self, file: u64, at: u64, out: &mut [u8]) -> Result<usize, StoreError> {
+    #[flux_rs::spec(fn(&mut Self, ContentId, u64, &mut [u8]) -> Result<usize, StoreError>)]
+    fn read(&mut self, file: ContentId, at: u64, out: &mut [u8]) -> Result<usize, StoreError> {
         self.store.read(file, at, out)
     }
 
@@ -117,8 +117,8 @@ impl<S: Store> Store for Kept<S> {
     ///
     /// # 契約
     /// - 後: `at` からの内容が `data`。ファイルが伸びれば、`at` までの尾は内容になり、新しい終わりより先の尾は残る。見張っていれば、伸びた所と書いた所が変わった所に入る @test(what_is_past_the_end_stays_in_the_page) @test(changes_reach_the_watcher)
-    #[flux_rs::spec(fn(&mut Self, u64, u64, &[u8]) -> Result<(), StoreError>)]
-    fn write(&mut self, file: u64, at: u64, data: &[u8]) -> Result<(), StoreError> {
+    #[flux_rs::spec(fn(&mut Self, ContentId, u64, &[u8]) -> Result<(), StoreError>)]
+    fn write(&mut self, file: ContentId, at: u64, data: &[u8]) -> Result<(), StoreError> {
         if data.is_empty() {
             return self.store.write(file, at, data);
         }
@@ -142,8 +142,8 @@ impl<S: Store> Store for Kept<S> {
     ///
     /// # 契約
     /// - 後: 長さは `size` で、変われば尾は消える。見張っていれば、伸びた所か、無くなった所と、消えた尾が変わった所に入る @test(what_is_past_the_end_stays_in_the_page) @test(changes_reach_the_watcher)
-    #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<(), StoreError>)]
-    fn resize(&mut self, file: u64, size: u64) -> Result<(), StoreError> {
+    #[flux_rs::spec(fn(&mut Self, ContentId, u64) -> Result<(), StoreError>)]
+    fn resize(&mut self, file: ContentId, size: u64) -> Result<(), StoreError> {
         let before = self.store.size(file)?;
         if before != size {
             let tail = self.tails.remove(&file).map(|tail| len64(tail.len())).absent(Absent::NotFound, 0);
@@ -156,10 +156,10 @@ impl<S: Store> Store for Kept<S> {
     ///
     /// # 契約
     /// - 後: 伸びれば、前の終わりより先の尾は内容になる。見張っていれば、伸びた所が変わった所に入る @test(what_is_past_the_end_stays_in_the_page) @test(changes_reach_the_watcher)
-    #[flux_rs::spec(fn(&mut Self, u64, u64, u64, bool) -> Result<(), StoreError>)]
-    fn reserve(&mut self, file: u64, at: u64, end: u64, grow: bool) -> Result<(), StoreError> {
+    #[flux_rs::spec(fn(&mut Self, ContentId, Range<u64>, bool) -> Result<(), StoreError>)]
+    fn reserve(&mut self, file: ContentId, span: Range<u64>, grow: bool) -> Result<(), StoreError> {
         let size = self.store.size(file)?;
-        self.store.reserve(file, at, end, grow)?;
+        self.store.reserve(file, span, grow)?;
         let grown = self.store.size(file)?;
         if grown <= size {
             return Ok(());
@@ -177,9 +177,10 @@ impl<S: Store> Store for Kept<S> {
     ///
     /// # 契約
     /// - 後: 終わりより先の尾も、範囲の中は 0。見張っていれば、範囲が変わった所に入る @test(what_is_past_the_end_stays_in_the_page) @test(changes_reach_the_watcher)
-    #[flux_rs::spec(fn(&mut Self, u64, u64, u64) -> Result<(), StoreError>)]
-    fn punch(&mut self, file: u64, at: u64, end: u64) -> Result<(), StoreError> {
+    #[flux_rs::spec(fn(&mut Self, ContentId, Range<u64>) -> Result<(), StoreError>)]
+    fn punch(&mut self, file: ContentId, span: Range<u64>) -> Result<(), StoreError> {
         let size = self.store.size(file)?;
+        let Range { start: at, end } = span;
         if at < end.min(size) {
             self.note(file, at..end.min(size));
         }
@@ -188,14 +189,14 @@ impl<S: Store> Store for Kept<S> {
             let (from, to) = (within(at), within(end));
             tail.get_mut(from..to).absent_default(Absent::PastEnd).fill(0);
         }
-        self.store.punch(file, at, end)
+        self.store.punch(file, at..end)
     }
 
-    fn held(&self, file: u64) -> Result<u64, StoreError> {
+    fn held(&self, file: ContentId) -> Result<u64, StoreError> {
         self.store.held(file)
     }
 
-    fn next(&self, file: u64, at: u64, side: Side) -> Result<Option<u64>, StoreError> {
+    fn next(&self, file: ContentId, at: u64, side: Side) -> Result<Option<u64>, StoreError> {
         self.store.next(file, at, side)
     }
 
@@ -207,8 +208,8 @@ impl<S: Store> Store for Kept<S> {
     ///
     /// # 契約
     /// - 後: `file` の内容は無い @test(contents_are_kept_as_written)
-    #[flux_rs::spec(fn(&mut Self, u64) -> Result<(), StoreError>)]
-    fn remove(&mut self, file: u64) -> Result<(), StoreError> {
+    #[flux_rs::spec(fn(&mut Self, ContentId) -> Result<(), StoreError>)]
+    fn remove(&mut self, file: ContentId) -> Result<(), StoreError> {
         self.tails.remove(&file);
         self.store.remove(file)
     }
@@ -220,11 +221,11 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 後: 名前と記述子が無くなっても内容は残り、この後に変わった所を [`Files::changes`] が知らせる @test(changes_reach_the_watcher)
     pub fn watch(&mut self, FileId(id): FileId) -> Answer<Watched> {
-        if !self.tree.has(id) || self.store.changes.contains_key(&id.get()) {
+        if !self.tree.has(id) || self.store.changes.contains_key(&id.content()) {
             return Err(Failure::Broken("見張れないファイル"));
         }
         self.tree.hold(id);
-        self.store.changes.insert(id.get(), (id, None));
+        self.store.changes.insert(id.content(), (id, None));
         Ok(Watched(id))
     }
 
@@ -234,7 +235,7 @@ impl<S: Store> Files<S> {
     /// - 後: 変わった所を全て含む。終わりは、縮む前か変わった後の長さのうち長い方まで @test(changes_reach_the_watcher)
     #[flux_rs::spec(fn(&mut Self, &Watched) -> Option<Range<u64>>)]
     pub fn changes(&mut self, watched: &Watched) -> Option<Range<u64>> {
-        let file = watched.0.get();
+        let file = watched.0.content();
         let changed = self.store.changes.get(&file)?.1.clone()?;
         self.store.changes.insert(file, (watched.0, None));
         Some(changed)
@@ -246,7 +247,7 @@ impl<S: Store> Files<S> {
     /// - 後: `at` から、`data` のうちファイルに収まる所までの内容が `data`。長さは変わらず、変わった所にも入らない。終わりより先は、ファイルの尾になる @test(changes_reach_the_watcher) @test(what_is_past_the_end_stays_in_the_page)
     #[flux_rs::spec(fn(&mut Self, &Watched, u64, &[u8]) -> Result<(), Failure>)]
     pub fn put_back(&mut self, watched: &Watched, at: u64, data: &[u8]) -> Answer<()> {
-        let file = watched.0.get();
+        let file = watched.0.content();
         let left = self.store.size(file).map_err(stored)?.checked_sub(at).ok_or(Failure::Broken("ファイルの終わりより先の頁を戻す"))?;
         let (inside, past) = data.split_at(at_most(left, data.len()));
         if !inside.is_empty() {
@@ -265,7 +266,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 後: 名前も使うものも無ければ、ファイルは消える @test(changes_reach_the_watcher)
     pub fn unwatch(&mut self, Watched(id): Watched) -> Answer<()> {
-        self.store.changes.remove(&id.get());
+        self.store.changes.remove(&id.content());
         let freed = self.tree.release(id)?;
         self.discard(freed)
     }

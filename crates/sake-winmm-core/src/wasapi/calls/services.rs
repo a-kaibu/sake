@@ -5,12 +5,13 @@ use sake_kernel32_core::ticks::performance_count;
 use sake_winapi::args::ComObject;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
 
 use super::enumeration::done;
 use super::pending::{Pending, operation, resumed};
 use super::streaming::NOT_INITIALIZED;
-use super::{AudioCase, E_NOINTERFACE, E_POINTER, Endpoints, S_OK, Wanting, put, refused, thing};
+use super::{AudioCase, E_NOINTERFACE, E_POINTER, Endpoints, S_OK, Wanting, give, put, refused, thing};
 use crate::wasapi::format::RATE;
 use crate::wasapi::objects::{Thing, Wanted};
 use crate::wasapi::stream::Stream;
@@ -21,7 +22,7 @@ const WRONG_ENDPOINT_TYPE: u32 = 0x8889_0003;
 const FIXED_FREQUENCY: u32 = 1;
 
 /// 最後のエラーを 0 にするか (`clears`) を付けた答え。
-const fn answered(code: u32, clears: bool) -> Step<Wanting, Pending> {
+pub(super) const fn answered(code: u32, clears: bool) -> Step<Wanting, Pending> {
     Step::Done(if clears { Answer::fail(WinError::SUCCESS, code) } else { Answer::new(code) })
 }
 
@@ -32,12 +33,12 @@ const fn slot(stream: &mut Stream, thing: Thing) -> Option<&mut Option<u32>> {
         Thing::Clock(_) => Some(&mut stream.clock),
         Thing::Simple(_) => Some(&mut stream.simple),
         Thing::Levels(_) => Some(&mut stream.levels),
-        Thing::Enumerator | Thing::Collection(_) | Thing::Device(_) | Thing::Store | Thing::Client => None,
+        Thing::Enumerator | Thing::Collection(_) | Thing::Device(_) | Thing::Store | Thing::Client | Thing::Volume => None,
     }
 }
 
 /// `iid` のサービスを `out` へ渡す。サービスは生きている間は同じ物で、参照を増やす。
-pub(super) fn serve(mut state: Endpoints<'_>, client: u32, iid: Va, out: Va) -> Result<Step<Wanting, Pending>, Halt> {
+pub(super) fn serve(mut state: Endpoints<'_>, client: u32, iid: Va, out: WordOut) -> Result<Step<Wanting, Pending>, Halt> {
     let bytes = refuse_fault(state.guest.read::<16>(iid), AudioCase::UnreadableArgument)?;
     // プロセスで初めに IAudioClock を尋ねる GetService は、最後のエラーを 0 にする。
     let first = Wanted::of(&bytes) == Some(Wanted::Clock) && !core::mem::replace(&mut state.audio.clocked, true);
@@ -49,16 +50,16 @@ pub(super) fn serve(mut state: Endpoints<'_>, client: u32, iid: Va, out: Va) -> 
         Wanted::Levels => Thing::Levels(client),
         Wanted::Capture => return Ok(answered(refused(&mut state.guest, out, WRONG_ENDPOINT_TYPE)?, first)),
         Wanted::Unknown | Wanted::Client => return Ok(answered(refused(&mut state.guest, out, E_NOINTERFACE)?, first)),
-        Wanted::Client2 | Wanted::Client3 | Wanted::Clock2 | Wanted::Enumerator | Wanted::Collection | Wanted::Device | Wanted::Endpoint | Wanted::Store => return Err(Halt::Refused(AudioCase::Interface.into())),
+        Wanted::Client2 | Wanted::Client3 | Wanted::Clock2 | Wanted::Enumerator | Wanted::Collection | Wanted::Device | Wanted::Endpoint | Wanted::Store | Wanted::Volume | Wanted::VolumeEx => return Err(Halt::Refused(AudioCase::Interface.into())),
     };
     let held = slot(stream, thing).and_then(|slot| *slot);
     let Some(kept) = held else {
         // プロセスで初めのセッションの音量も、最後のエラーを 0 にする。
         let leveled = matches!(thing, Thing::Simple(_)) && !core::mem::replace(&mut state.audio.leveled, true);
-        return Ok(Step::Ask(Wanting::Make(thing), Pending::Service { thing, clears: first || leveled, client, out: out.get() }));
+        return Ok(Step::Ask(Wanting::Make(thing), Pending::Service { thing, clears: first || leveled, client, out }));
     };
     state.audio.things.add(kept)?;
-    put(&mut state.guest, out, &kept.to_le_bytes())?;
+    give(&mut state.guest, out, kept)?;
     Ok(answered(S_OK, first))
 }
 
@@ -75,12 +76,12 @@ pub(super) struct Made {
 }
 
 /// 作ったサービスをクライアントに持たせて `out` へ書く。
-pub(super) fn served(mut state: Endpoints<'_>, Made { thing, client, address, clears }: Made, out: Va) -> Result<Step<Wanting, Pending>, Halt> {
+pub(super) fn served(mut state: Endpoints<'_>, Made { thing, client, address, clears }: Made, out: WordOut) -> Result<Step<Wanting, Pending>, Halt> {
     state.audio.things.insert(address, thing);
     state.audio.things.add(client)?;
     let stream = state.audio.streams.get_mut(&client).ok_or(Halt::Broken(Broken::State("用意した流れが無い")))?;
     *slot(stream, thing).ok_or(Halt::Broken(Broken::State("サービスでないオブジェクト")))? = Some(address);
-    put(&mut state.guest, out, &address.to_le_bytes())?;
+    give(&mut state.guest, out, address)?;
     Ok(answered(S_OK, clears))
 }
 
@@ -89,7 +90,7 @@ pub(super) fn service(state: &Endpoints<'_>, this: u32) -> Result<(u32, Thing), 
     let (_, thing) = thing(state.audio, this)?;
     match thing {
         Thing::Clock(client) | Thing::Simple(client) | Thing::Levels(client) => Ok((client, thing)),
-        Thing::Render(_) | Thing::Enumerator | Thing::Collection(_) | Thing::Device(_) | Thing::Store | Thing::Client => Err(Halt::Refused(AudioCase::NotObject.into())),
+        Thing::Render(_) | Thing::Enumerator | Thing::Collection(_) | Thing::Device(_) | Thing::Store | Thing::Client | Thing::Volume => Err(Halt::Refused(AudioCase::NotObject.into())),
     }
 }
 

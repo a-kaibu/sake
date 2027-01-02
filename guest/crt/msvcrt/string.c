@@ -102,10 +102,12 @@ void *memchr(const void *p, int value, size_t n) {
 
 #include "bytes.h"
 #include "text.h"
+#include "edit.h"
 #include "unnamed.h"
 
 #include "units.h"
 #include "text.h"
+#include "edit.h"
 #include "unnamed.h"
 
 int _strcmpi(const char *a, const char *b) {
@@ -161,17 +163,6 @@ void c_locale_only(const char *function, const void *locale) {
 int _memicmp_l(const void *a, const void *b, size_t n, const void *locale) {
     c_locale_only("_memicmp_l", locale);
     return _memicmp(a, b, n);
-}
-
-char *_strrev(char *text) {
-    char *left = text;
-    char *right = text + strlen(text);
-    while (left < right) {
-        char last = *--right;
-        *right = *left;
-        *left++ = last;
-    }
-    return text;
 }
 
 size_t __strncnt(const char *text, size_t most) {

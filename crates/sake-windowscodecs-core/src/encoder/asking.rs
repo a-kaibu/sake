@@ -12,14 +12,16 @@ use crate::answering::{Stop, foreign, settled};
 use crate::cases::WindowscodecsCase;
 use crate::decoder::state::Tap;
 use crate::object::Object;
+use sake_winapi::guest::Va;
+
 use crate::refusal::Refusal;
 use crate::source::Objects;
 
-use super::Encoding;
+use super::{Container, Encoding};
 use super::sourcing::Job;
 
 /// 初めて使うときにだけ最後のエラーを変えるもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Notice {
     /// エンコーダーを作った。
     Encoder,
@@ -27,6 +29,8 @@ pub enum Notice {
     Frame,
     /// 画素の形式を決めた。
     Format,
+    /// PNG の行を書き始めた。
+    Rows,
 }
 
 /// これまでに一度は使ったもの。
@@ -35,18 +39,21 @@ pub struct Noticed {
     encoder: bool,
     frame: bool,
     format: bool,
+    rows: bool,
 }
 
 impl Noticed {
     /// `notice` を初めて使うときに最後のエラーにする値。`listed` は部品の表を全て読んだか。
     ///
     /// # 契約
-    /// - 後: 二度目からは `None`。エンコーダーと形式は、全てを読んだ後なら初めてでも `None`。絵は 0xCB @test(sake_windowscodecs_core::encoder::calls::tests::only_the_first_use_changes_the_error)
+    /// - 後: 二度目からは `None`。エンコーダーと形式は、全てを読んだ後なら初めてでも `None`。絵は 0xCB。PNG の行は、全てを読んだ後でも初めてなら 0
+    ///   @test(sake::guests wicencpng::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::only_the_first_use_changes_the_error)
     pub fn first(&mut self, notice: Notice, listed: bool) -> Option<WinError> {
         let (seen, value) = match notice {
             Notice::Encoder => (&mut self.encoder, (!listed).then_some(WinError::code::<0>())),
             Notice::Frame => (&mut self.frame, Some(WinError::code::<0xCB>())),
             Notice::Format => (&mut self.format, (!listed).then_some(WinError::code::<0>())),
+            Notice::Rows => (&mut self.rows, Some(WinError::code::<0>())),
         };
         if core::mem::replace(seen, true) { None } else { value }
     }
@@ -57,8 +64,8 @@ impl Noticed {
 pub enum Wanted {
     /// 初めてなら最後のエラーを変える。
     Notice(Notice),
-    /// 参照 1 のエンコーダーを作る。
-    Encoder,
+    /// `Container` の参照 1 のエンコーダーを作る。
+    Encoder(Container),
     /// `encoder` の絵と、`bag` なら絵の設定の入れ物を作る。絵はエンコーダーの参照を一つ持つ。
     Frame {
         /// エンコーダー。
@@ -77,6 +84,13 @@ pub enum Wanted {
     Attach {
         /// 流れ。
         stream: u32,
+    },
+    /// PNG の書き手が、今の位置へ `bytes` の全てを書く。失敗は STREAMWRITE。
+    Append {
+        /// 書き先。
+        tap: Tap,
+        /// 書くバイト。
+        bytes: Vec<u8>,
     },
     /// `header` が空でなければ今の位置へ書き、位置を `at` にして `bytes` を書く。
     Emit {
@@ -119,7 +133,7 @@ impl Ask for Wanted {
 #[derive(Clone, Copy, Debug, Save)]
 pub enum Next {
     /// エンコーダーを作る。
-    Making(WordOut),
+    Making(Container, WordOut),
     /// 作ったエンコーダーを書く。
     Made(WordOut),
     /// 持った流れをエンコーダーの書き先にする。
@@ -140,14 +154,29 @@ pub enum Next {
         /// 入れ物の出力先。
         bag: WordOut,
     },
-    /// 最後のエラーを変えた。
-    Noticed,
+    /// 最後のエラーを変えた。続けて知らせるものがあれば、それを知らせる。
+    Noticed(Option<Notice>),
+    /// PNG の行を書き始めることを知らせた。
+    Starting {
+        /// エンコーダー。
+        encoder: u32,
+        /// 行の数。
+        count: u32,
+        /// 一行の間隔。
+        stride: u32,
+        /// 置き場の大きさ。
+        size: u32,
+        /// 置き場。
+        pixels: Va,
+    },
     /// WriteSource の見出しを書いた。
     Headed(Job),
     /// WriteSource の行を読んだ。
     Read(Job),
     /// WriteSource の行を書いた。
     Sourced(Job),
+    /// エンコーダーの Commit の残りを書いた。
+    Closed(u32),
     /// 行を書いた。
     Wrote {
         /// エンコーダー。

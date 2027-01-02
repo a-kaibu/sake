@@ -12,7 +12,8 @@ use sake::end::End;
 use sake::host::HostPath;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
-use sake_kernel32::folders::{Chars, Named, read_path_in};
+use sake_winapi::encoding::Encoding;
+use sake_kernel32::folders::{Named, read_path_in};
 use sake_user32::waited;
 use sake::win::Reply;
 
@@ -27,7 +28,7 @@ use sake::win::error::WinError;
 /// - 失敗: 変えうる ctx — 名前を読む途中の kome の失敗
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, &str, u32) -> Result<Result<HostPath, Unpathed>, End>)]
 pub(super) fn song_path(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, name: u32) -> Result<Result<HostPath, Unpathed>, End> {
-    Ok(match read_path_in(&mut ctx.base(), api, name, Chars::Wide)? {
+    Ok(match read_path_in(&mut ctx.base(), api, name, Encoding::Wide)? {
         Named::Path(path) => Ok(path),
         Named::Raise(reply) => Err(Unpathed::Raise(reply)),
         Named::Fail(error) => Err(Unpathed::Fail(error)),
@@ -57,8 +58,8 @@ pub(super) fn read_song(ctx: &mut Ctx<'_, '_, Quartz>, path: &HostPath) -> Resul
 ///
 /// # 契約
 /// - 後: kernel32 の `deadline_after` の答え @test(sake::guests graphmidi::the_default_host_matches_windows)
-pub(super) fn deadline(ctx: &Ctx<'_, '_, Quartz>, millis: u32) -> Deadline {
-    ctx.core().deadline(ctx.now(), millis)
+pub(super) fn deadline(ctx: &mut Ctx<'_, '_, Quartz>, millis: u32) -> Deadline {
+    ctx.wait_deadline(millis)
 }
 
 /// 列を覗いた待ちの後始末 (user32 の [`waited::peeked`])。

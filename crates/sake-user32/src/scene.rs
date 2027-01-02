@@ -4,6 +4,7 @@
 //! 押す点は長方形の中央。その点の下で受けるウィンドウ ([`User::window_at`]) が子孫なら自分は押せず、それ以外の他の
 //! ウィンドウなら隠れている。
 
+use sake_user32_core::ancestry::{Lineage, descends};
 use sake_user32_core::shapes::placed_in;
 use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
@@ -253,24 +254,12 @@ fn reach(user: &User, hwnd: Hwnd, rect: crate::Rect, takes: bool, stopped: bool)
     let Some(hit) = user.window_at(point) else { return Reach::Covered };
     if hit == hwnd {
         Reach::At(At { x: point.x, y: point.y })
-    } else if descends(user, hit, hwnd) {
+    } else if descends(&user.windows, Lineage { child: hit, ancestor: hwnd }) {
         // 中央を押すと子が受けるので、このウィンドウそのものは押せない (子を操作する)。
         Reach::Inert
     } else {
         Reach::Covered
     }
-}
-
-/// `hwnd` が `above` の子孫か。
-fn descends(user: &User, hwnd: Hwnd, above: Hwnd) -> bool {
-    let mut current = hwnd;
-    while let Some(parent) = user.parent_of(current) {
-        if parent == above {
-            return true;
-        }
-        current = parent;
-    }
-    false
 }
 
 /// メニュー `handle` の項目。
