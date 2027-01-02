@@ -1,5 +1,6 @@
 //! 眺めるためのページ (一つの HTML。スクリプトも外の読み込みも無い)。
 
+use crate::apps_page;
 use crate::history::Sample;
 use crate::page::{Count, Report, pure_share, share, slots, totals};
 use crate::percent;
@@ -140,8 +141,11 @@ pub fn html(report: &Report, plan: &[String]) -> String {
     let mut out = format!(
         "<!DOCTYPE html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>sake の進み具合</title><style>{STYLE}</style></head><body><main><h1>sake の進み具合</h1><p>版: {version}。ソースから数えた。</p><div class=\"tiles\">"
     );
-    out.push_str(&tile("COM の方法", &share(methods_have, methods_of), &format!("{methods_have} / {methods_of}")));
-    out.push_str(&tile("Windows の関数", &share(have, of), &format!("{have} / {of} (公開する名前の全て)")));
+    let used = &report.used;
+    out.push_str(&tile("実際のアプリが使う関数", &share(used.weighted_have, used.weighted_of), &format!("使うアプリの数で重み付け。種類では {} / {}", used.have, used.of)));
+    out.push_str(&tile("公開の説明がある関数", &share(used.documented_have, used.documented_of), &format!("{} / {}", used.documented_have, used.documented_of)));
+    out.push_str(&tile("COM の方法", &share(methods_have, methods_of), &format!("{methods_have} / {methods_of} (表にあるインターフェイス)")));
+    out.push_str(&tile("参考: DLL の公開名の全て", &share(have, of), &format!("{have} / {of} (内部用も含む)")));
     out.push_str(&tile("x64 から呼べる関数", &wide.to_string(), &format!("32 ビットで {have}")));
     if let Some(now) = report.history.last() {
         let pure = pure_share(now).map_or_else(|| "-".to_owned(), |percent| format!("{percent}%"));
@@ -150,6 +154,7 @@ pub fn html(report: &Report, plan: &[String]) -> String {
     out.push_str("</div><h2>これからの順番</h2><div class=\"card\"><ol>");
     out.extend(plan.iter().map(|step| format!("<li>{}</li>", escape(step))));
     out.push_str("</ol></div>");
+    out.push_str(&apps_page::html(used, escape));
     com(&mut out, report);
     windows(&mut out, report);
     counts(&mut out, "Linux", &report.linux);

@@ -14,8 +14,9 @@ use sake_winapi::step::{Answer, Halt};
 use crate::answers::{View, empty_name_handle};
 use crate::cases::RegistryCase;
 use crate::keys::{Need, Form, Keys, Opened, Stop, finish, refused};
-use crate::names::{BACKSLASH, Spelling, walk};
-use crate::tree::{Node, Root};
+use crate::classes::Target;
+use crate::names::{BACKSLASH, Spelling};
+use crate::tree::Root;
 
 impl Keys<'_> {
     /// 見え方 `view` で、開いたキー `from` の代わりに名前をたどり始めるキー。両方の見え方は ERROR_INVALID_PARAMETER。
@@ -34,15 +35,14 @@ impl Keys<'_> {
     }
 
     /// 値を読む、開いたキーの下の副キー `name`。無ければ ERROR_FILE_NOT_FOUND。
-    pub(crate) fn below(&self, Opened { id, .. }: Opened, name: &[u16]) -> Result<&Node, Stop> {
-        let id = walk(self.registry, id, name, Spelling::Open)?.ok_or(Stop::Told(WinError::FILE_NOT_FOUND))?;
-        Ok(self.node(id)?)
+    pub(crate) fn below(&mut self, Opened { at, .. }: Opened, name: &[u16]) -> Result<Target, Stop> {
+        self.walk(at, name, Spelling::Open)?.ok_or(Stop::Told(WinError::FILE_NOT_FOUND))
     }
 
     /// 名前の先のキーを権利 `access` で開いて `result` に書く。無ければ `result` を NULL にして ERROR_FILE_NOT_FOUND。
-    fn open_named(&mut self, from: KeyId, name: &[u16], (access, result): (AccessMask, HandleOut)) -> Result<(), Stop> {
-        let Some(id) = walk(self.registry, from, name, Spelling::Open)? else { return Err(self.cleared(result, WinError::FILE_NOT_FOUND)) };
-        self.hand_out(id, access, result)?;
+    fn open_named(&mut self, from: Target, name: &[u16], (access, result): (AccessMask, HandleOut)) -> Result<(), Stop> {
+        let Some(at) = self.walk(from, name, Spelling::Open)? else { return Err(self.cleared(result, WinError::FILE_NOT_FOUND)) };
+        self.hand_out(at.id(), access, result)?;
         Ok(())
     }
 }
@@ -72,7 +72,7 @@ fn open_ex(keys: &mut Keys<'_>, chars: Encoding, (key, name, options, access, re
         return Err(refused(RegistryCase::UnmeasuredOpenOptions).into());
     }
     let name = keys.name(chars, name)?;
-    let from = keys.opened_into(key, result)?.id;
+    let from = keys.opened_into(key, result)?.at;
     if name.is_empty()
         && let Some(same) = empty_name_handle(key.0)
     {
@@ -106,6 +106,6 @@ fn open(keys: &mut Keys<'_>, chars: Encoding, (key, name, result): (Hkey, Va, Ha
     if name.is_empty() && keys.is_key(key)? {
         return Ok(keys.put_handle(result, key.0)?);
     }
-    let from = keys.opened_into(key, result)?.id;
+    let from = keys.opened_into(key, result)?.at;
     keys.open_named(from, &name, (AccessMask(MAXIMUM_ALLOWED), result))
 }

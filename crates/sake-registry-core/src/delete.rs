@@ -9,7 +9,9 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
-use crate::keys::{Form, Keys, Need, Opened, Stop, finish, lost};
+use crate::cases::RegistryCase;
+use crate::classes::Target;
+use crate::keys::{Form, Keys, Need, Opened, Stop, finish, lost, refused};
 use crate::names::{Spelling, walk};
 
 /// `RegDeleteKeyEx(キー, 名前, access, reserved)`: `access` の WOW64 の印でキーの見え方を選ぶ。
@@ -45,10 +47,12 @@ fn delete(keys: &mut Keys<'_>, chars: Encoding, (key, name, access, reserved): (
         return Err(Stop::Told(WinError::INVALID_PARAMETER));
     }
     let name = keys.name(chars, name)?;
-    let from = keys.opened(key, Need::Nothing)?.id;
+    let from = keys.opened(key, Need::Nothing)?.at;
     let from = keys.view_start(key, from, (&name, access))?.map_err(Stop::Told)?;
-    let id = walk(keys.registry, from, &name, Spelling::Strict)?.ok_or(Stop::Told(WinError::FILE_NOT_FOUND))?;
-    if !keys.whole(id)?.children.is_empty() {
+    let at = keys.walk(from, &name, Spelling::Strict)?.ok_or(Stop::Told(WinError::FILE_NOT_FOUND))?;
+    // 重ねたキーは利用者の側、無ければマシンの側のキーを消す (guest/regclasses.golden の delete.*)。
+    let id = Keys::written_key(at)?;
+    if !keys.whole(Target::Key(id))?.children.is_empty() {
         return Err(Stop::Told(WinError::ACCESS_DENIED));
     }
     keys.registry.remove(id, keys.now);
@@ -72,12 +76,13 @@ pub fn reg_delete_tree<F: Form>(mut keys: Keys<'_>, args: (Hkey, Va)) -> Result<
 /// [`reg_delete_tree`] の中身。
 fn delete_tree(keys: &mut Keys<'_>, chars: Encoding, (key, name): (Hkey, Va)) -> Result<(), Stop> {
     let name = keys.name(chars, name)?;
-    let Opened { id: from, rights } = keys.opened(key, Need::Nothing)?;
+    let Opened { at, rights } = keys.opened(key, Need::Nothing)?;
+    let Target::Key(from) = at else { return Err(refused(RegistryCase::ClassesTree).into()) };
     let top = walk(keys.registry, from, &name, Spelling::Strict)?.ok_or(Stop::Told(WinError::FILE_NOT_FOUND))?;
     let mut below = Vec::new();
     let mut pending = vec![top];
     while let Some(id) = pending.pop() {
-        pending.extend(keys.whole(id)?.children.ids());
+        pending.extend(keys.whole(Target::Key(id))?.children.ids());
         below.push(id);
     }
     // 親を子より先に積んだので、後ろから消すと子のないキーになっている。`top` は `below` の先頭。
