@@ -1,6 +1,7 @@
 //! ファイルを映す `MAP_SHARED` の所。内容は全てのプロセスで一つで、触れた所に置く。書ける所は初め書けないように置き、
 //! 書いたページを覚えて、[`crate::pagecache::PageCache`] がファイルへ戻す。
 
+use super::smaps::asked_marks;
 use std::ops::Range;
 
 use kome::{Access, Prot};
@@ -114,7 +115,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         let prot = self.asked(bits);
         self.remove(start, end)?;
         let kind = Kind::Shared(SharedObject::File(View { object, base: start.wrapping_sub(offset), writable }));
-        self.layout.areas.insert(Area { start, end, prot, kind, locked: false });
+        self.layout.areas.insert(Area { start, end, prot, kind, locked: false, marks: asked_marks(flags) });
         self.layout.views.lengths.insert(object, length);
         if let Some(file) = file {
             self.layout.backings.set(&(start..end), Backing { file, offset });
