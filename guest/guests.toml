@@ -19376,6 +19376,14 @@ safeseh = false
 codepage = 1252
 
 [[guest]]
+name = "d3dxfxlost"
+about = "ID3DXEffect の OnLostDevice のテクスチャのゲスト (`guest/d3dxfxlost.c`)。"
+golden = true
+behaviors = "none"
+safeseh = false
+codepage = 1252
+
+[[guest]]
 name = "gdiprf"
 about = "GDI+ の絵の回転と反転"
 golden = true
