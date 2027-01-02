@@ -12,6 +12,7 @@
 #define DONOTWAIT 0x4000u
 
 static void *copy;
+static void *copies[2];
 
 static void *made(DWORD w, DWORD h, DWORD format, DWORD samples) {
     void *surface = NULL;
@@ -58,6 +59,17 @@ static void set_target(void *surface) {
     line("set.target", SLOT(CALL2, dev, DEVICE9_SET_RENDER_TARGET)(dev, 0, (DWORD)surface));
 }
 
+/* 場面の中で描いて、描く呼び出しの答えを返す。 */
+static DWORD scene(DWORD color) {
+    static const float place[4] = {4.0f, 4.0f, 20.0f, 20.0f};
+    static const float tex[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+    DWORD hr;
+    SLOT(CALL0, dev, DEVICE9_BEGIN_SCENE)(dev);
+    hr = draw_quad(place, tex, color);
+    SLOT(CALL0, dev, DEVICE9_END_SCENE)(dev);
+    return hr;
+}
+
 static void put_words(DWORD *locked, DWORD left, DWORD top, DWORD w, DWORD h, DWORD color) {
     DWORD x, y;
     for (y = top; y < top + h; y++) {
@@ -68,8 +80,6 @@ static void put_words(DWORD *locked, DWORD left, DWORD top, DWORD w, DWORD h, DW
 }
 
 static void locks(DWORD format) {
-    static const float place[4] = {4.0f, 4.0f, 20.0f, 20.0f};
-    static const float tex[4] = {0.0f, 0.0f, 1.0f, 1.0f};
     static const RECT part = {8, 12, 24, 20};
     static const RECT outside = {60, 40, 70, 50};
     static const DWORD flags[] = {0, READONLY, NOSYSLOCK, DISCARD, NOOVERWRITE, DONOTWAIT, 0x8000u};
@@ -77,13 +87,14 @@ static void locks(DWORD format) {
     DWORD locked[2] = {0, 0};
     DWORD i;
     line("format", format);
+    copy = copies[format == D3DFMT_A8R8G8B8];
     surface = made(64, 48, format, 0);
     if (surface == NULL) {
         return;
     }
     set_target(surface);
     clear_target(0xFF102030u);
-    line("draw", draw_quad(place, tex, 0xFF405060u));
+    line("draw", scene(0xFF405060u));
     look("drawn", surface);
     line("lock", lock(surface, locked, 0, READONLY));
     line("pitch", locked[0]);
@@ -97,7 +108,7 @@ static void locks(DWORD format) {
     put_words(locked, 0, 0, 8, 8, 0x00200000u);
     unlock(surface);
     look("written", surface);
-    line("draw", draw_quad(place, tex, 0xFF708090u));
+    line("draw", scene(0xFF708090u));
     look("drawn over", surface);
     locked[0] = 0;
     locked[1] = 0;
@@ -124,7 +135,7 @@ static void locks(DWORD format) {
     line("lock", lock(surface, locked, 0, 0));
     line("clear while locked", SLOT(CALL6, dev, DEVICE9_CLEAR)(dev, 0, 0, 1, 0xFF112233u, 0x3F800000u, 0));
     line("word 0", *(DWORD *)locked[1] & 0xFFFFFFu);
-    line("draw while locked", draw_quad(place, tex, 0xFF0000FFu));
+    line("draw while locked", scene(0xFF0000FFu));
     line("word 10,10", *(DWORD *)(locked[1] + 10 * locked[0] + 40) & 0xFFFFFFu);
     line("unlock", unlock(surface));
     look("after locked", surface);
@@ -133,8 +144,6 @@ static void locks(DWORD format) {
 }
 
 static void contexts(void) {
-    static const float place[4] = {4.0f, 4.0f, 20.0f, 20.0f};
-    static const float tex[4] = {0.0f, 0.0f, 1.0f, 1.0f};
     static const RECT box = {2, 2, 10, 6};
     void *surface = made(64, 48, D3DFMT_X8R8G8B8, 0);
     DWORD dc = 0, other = 0;
@@ -155,12 +164,38 @@ static void contexts(void) {
     line("release dc", SLOT(CALL1, surface, SURFACE9_RELEASE_DC)(surface, dc));
     line("release dc again", SLOT(CALL1, surface, SURFACE9_RELEASE_DC)(surface, dc));
     look("dc written", surface);
-    line("draw", draw_quad(place, tex, 0xFF708090u));
+    line("draw", scene(0xFF708090u));
     line("get dc", SLOT(CALL1, surface, SURFACE9_GET_DC)(surface, (DWORD)&dc));
     line("pixel", GetPixel((HDC)dc, 10, 10));
     line("release dc", SLOT(CALL1, surface, SURFACE9_RELEASE_DC)(surface, dc));
+    line("get dc", SLOT(CALL1, surface, SURFACE9_GET_DC)(surface, (DWORD)&dc));
+    line("draw with dc", scene(0xFF0000FFu));
+    line("clear with dc", SLOT(CALL6, dev, DEVICE9_CLEAR)(dev, 0, 0, 1, 0xFF445566u, 0x3F800000u, 0));
+    line("pixel", GetPixel((HDC)dc, 10, 10));
+    line("pixel 40", GetPixel((HDC)dc, 40, 40));
+    line("release dc", SLOT(CALL1, surface, SURFACE9_RELEASE_DC)(surface, dc));
+    look("after dc", surface);
     SLOT(CALL2, dev, DEVICE9_SET_RENDER_TARGET)(dev, 0, (DWORD)target);
     d3d_release("surface.release", surface);
+}
+
+static void pitches(void) {
+    static const DWORD widths[] = {1, 2, 3, 5, 6, 9, 17, 33};
+    static const DWORD formats[] = {D3DFMT_X8R8G8B8, 23u /* R5G6B5 */};
+    DWORD i, k;
+    for (k = 0; k < 2; k++) {
+        for (i = 0; i < sizeof widths / sizeof widths[0]; i++) {
+            DWORD locked[2] = {0, 0};
+            void *surface = made(widths[i], 3, formats[k], 0);
+            if (surface != NULL) {
+                line("width", widths[i]);
+                lock(surface, locked, 0, 0);
+                line("pitch", locked[0]);
+                unlock(surface);
+                d3d_release("surface.release", surface);
+            }
+        }
+    }
 }
 
 static void shapes(void) {
@@ -192,13 +227,17 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d9rtlock: start\r\n");
     open_device(64, 48);
-    copy = NULL;
-    line("copy", SLOT(CALL6, dev, DEVICE9_CREATE_OFFSCREEN_PLAIN_SURFACE)(dev, 64, 48, D3DFMT_X8R8G8B8, SYSTEMMEM, (DWORD)&copy, 0));
+    line("copy", SLOT(CALL6, dev, DEVICE9_CREATE_OFFSCREEN_PLAIN_SURFACE)(dev, 64, 48, D3DFMT_X8R8G8B8, SYSTEMMEM, (DWORD)&copies[0], 0));
+    line("copy", SLOT(CALL6, dev, DEVICE9_CREATE_OFFSCREEN_PLAIN_SURFACE)(dev, 64, 48, D3DFMT_A8R8G8B8, SYSTEMMEM, (DWORD)&copies[1], 0));
+    copy = copies[0];
     locks(D3DFMT_X8R8G8B8);
     locks(D3DFMT_A8R8G8B8);
+    copy = copies[0];
     contexts();
     shapes();
-    d3d_release("copy.release", copy);
+    pitches();
+    d3d_release("copy.release", copies[0]);
+    d3d_release("copy.release", copies[1]);
     close_device();
     put("d3d9rtlock: end\r\n");
     ExitProcess(42);
