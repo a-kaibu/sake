@@ -66,7 +66,8 @@ pub(super) fn frame(flags: u32, rect: [i32; 4]) -> Option<Frame> {
     }
     let at = usize::try_from(side.saturating_sub(1)).ok()?;
     let (picture, dots) = (RADIOS.get(at)?, DOTS.get(at)?);
-    let origin = [left.saturating_add(width.saturating_sub(side) / 2), top.saturating_add(height.saturating_sub(side) / 2)];
+    // 絵と印は正方形の左上の一画素左上から (小さい一辺では正方形の外にも塗る)。
+    let origin = [left.saturating_add(width.saturating_sub(side) / 2).saturating_sub(1), top.saturating_add(height.saturating_sub(side) / 2).saturating_sub(1)];
     let inactive = flags & INACTIVE != 0;
     let flat = flags & (FLAT_STATE | MONO_STATE) != 0;
     let face = if flags & (PUSHED | INACTIVE) != 0 { FACE } else { WINDOW };

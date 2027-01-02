@@ -68,7 +68,7 @@ proptest! {
             None => prop_assert!(side > 19),
             Some(drawn) => {
                 prop_assert_eq!(drawn.done, side > 0);
-                // 小さいラジオボタンは一辺より 2 画素まで外へ出る。
+                // 小さいラジオボタンは正方形の外へも塗る。
                 let reach = side.saturating_add(2);
                 for (fill, _) in &drawn.fills {
                     prop_assert!(fill[2].saturating_sub(fill[0]) <= reach && fill[3].saturating_sub(fill[1]) <= reach);
