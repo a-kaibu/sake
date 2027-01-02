@@ -11823,6 +11823,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dcontains"
+about = "ID2D1Geometry::FillContainsPoint の答えのゲスト。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dmake1"
 about = "Direct2D の CreateBitmap1 のゲスト (`guest/d2dmake1.c`)。"
 golden = true
