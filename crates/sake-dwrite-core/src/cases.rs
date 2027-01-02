@@ -7,6 +7,7 @@ sake_core::cases! {
         AbsentFontFile = "機械に無い書体のファイルの中身 (文字の対応・表・輪郭・情報の文字列)",
         BackwardText = "右から書く文字か向きの印のあるレイアウトの寸法と、右から読むレイアウトの、字の並びの中の記号と字より前の数字",
         BrokenFontFile = "読めないか、読み方を測っていない書体のファイル",
+        ChunkedScript = "AnalyzeScript の、範囲の文章を分けて答える渡し手",
         ColorFont = "色の表を持つ書体の字の並びを色の層に分ける TranslateColorGlyphRun",
         EmptyFamily = "書体の無い家族",
         GdiMetrics = "GDI に合わせたレイアウトの、書体の命令を実行しないと決まらない字と、測っていない変換・模倣・行の間",

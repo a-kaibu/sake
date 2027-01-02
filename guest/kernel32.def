@@ -164,6 +164,9 @@ GetConsoleCP@0
 GetConsoleMode@8
 GetConsoleOutputCP@0
 GetConsoleScreenBufferInfo@8
+GetCurrencyFormatA@24
+GetCurrencyFormatEx@24
+GetCurrencyFormatW@24
 GetCurrentDirectoryA@8
 GetCurrentDirectoryW@8
 GetCurrentPackageFullName@8
@@ -236,6 +239,9 @@ GetNativeSystemInfo@4
 GetNumaHighestNodeNumber@4
 GetNumaNodeProcessorMask@8
 GetNumaNodeProcessorMaskEx@8
+GetNumberFormatA@24
+GetNumberFormatEx@24
+GetNumberFormatW@24
 GetNumberOfConsoleInputEvents@8
 GetOEMCP@0
 GetOverlappedResult@16

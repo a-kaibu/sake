@@ -8,6 +8,7 @@ use sake_ordered::BTreeMap;
 
 use super::Placed;
 use crate::abi::Spans;
+use crate::batch::Batch;
 use super::parked::{Image, Kept};
 
 /// 一度にまとめて読み込むブロックの数。保存した順 (番地の順) に組にするので、同じ組は近い番地のコード。
@@ -38,8 +39,19 @@ impl<A: Address, T: Placed<A>> Stored<A, T> {
     }
 
     /// # 契約
-    /// - 後: `records` を順に組に分けて足す @test(saved_blocks_are_not_translated_again)
+    /// - 後: `records` を、一つの module にまとめられる頭ごとに順に組に分けて足す。ブロックの module の形でないものは足さない @test(saved_blocks_are_not_translated_again) @test(saved_narrow_blocks_keep_their_vector_and_float_state)
     pub(crate) fn add(&mut self, records: Vec<Record<A, T>>) {
+        let mut heads: BTreeMap<Vec<u8>, Vec<Record<A, T>>> = BTreeMap::new();
+        for record in records {
+            let Some(head) = Batch::head(record.content.wasm()) else { continue };
+            heads.entry(head).or_default().push(record);
+        }
+        for (_, alike) in heads {
+            self.chunked(alike);
+        }
+    }
+
+    fn chunked(&mut self, records: Vec<Record<A, T>>) {
         let mut records = records.into_iter().peekable();
         while records.peek().is_some() {
             let chunk: Vec<Record<A, T>> = records.by_ref().take(CHUNK).collect();
