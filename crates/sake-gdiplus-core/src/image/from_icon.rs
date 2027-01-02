@@ -15,6 +15,7 @@ use sake_winapi::alloc::Allocate;
 use sake_winapi::args::Hicon;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use crate::cases::GdiplusCase;
@@ -86,7 +87,7 @@ impl Operation for CreateFromIcon {
     fn resume(state: FromIcon<'_>, next: Copying, reply: Option<Vec<u32>>) -> Result<Step<Allocate, Copying>, Halt> {
         let FromIcon { image, icons } = state;
         let out = Va::new(next.out);
-        with_block(image, (reply, out), |mut state, block| {
+        with_block(image, (reply, HandleOut::narrow(out)), |mut state, block| {
             let Shown::Colored { argb, .. } = look(&icons, next.icon)? else { return Err(Halt::Broken(lost())) };
             let bytes: Vec<u8> = argb.iter().flat_map(|color| color.to_le_bytes()).collect();
             state.guest.write(Va::new(block), &bytes)?;

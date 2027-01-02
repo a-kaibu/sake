@@ -11,13 +11,14 @@ use sake_winapi::alloc::Allocate;
 use sake_winapi::args::{DataLength, Extent, GpGraphics, GpImage, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use crate::cases::GdiplusCase;
 use crate::image::calls::State;
 use crate::image::dib::{Dib, dib_plane};
 use crate::image::leave::{Discard, leave};
-use crate::objects::{Shelf, answer, give, give_nothing, held, refused, words};
+use crate::objects::{Shelf, answer, give_nothing_to, give_to, held, refused, words};
 
 /// `BI_BITFIELDS`。
 const BITFIELDS: u32 = 3;
@@ -34,8 +35,8 @@ pub const MOST_SIDE: u32 = 0x01ff_ffff;
 pub struct Making {
     /// 確保できたら `scan0` を入れる画素の並び。
     plane: Plane,
-    /// 出力先の番地。
-    out: u32,
+    /// 出力先。
+    out: HandleOut,
 }
 
 /// 画素を持つ並び `format`、幅と高さ `size` の画素の、行の幅と全体のバイト数。並びに画素の大きさが無いか、幅か高さが 0 か
@@ -49,10 +50,10 @@ pub(crate) fn owned_size(format: PixelFormat, size: Size<u32>) -> Option<(u32, u
 }
 
 /// 画素 `plane` を使う絵を作って、ポインタを `out` へ書く。
-fn add_image(state: State<'_>, plane: Plane, owned: bool, out: Va) -> Result<Answer, Halt> {
+fn add_image(state: State<'_>, plane: Plane, owned: bool, out: HandleOut) -> Result<Answer, Halt> {
     let State { made, images, sheets, mut guest, .. } = state;
     let Some(sheet) = sheets.add(plane, Palette::of(plane.format), owned) else { return Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())) };
-    give(Shelf { made, table: images }, &mut guest, Image::of(sheet), out)
+    give_to(Shelf { made, table: images }, &mut guest, Image::of(sheet), out)
 }
 
 /// `GdipCreateBitmapFromGdiDib(BITMAPINFO, 画素, 出力先)`。画素は呼び元のものを使う (guest/gdiprd.golden)。
@@ -60,11 +61,11 @@ fn add_image(state: State<'_>, plane: Plane, owned: bool, out: Va) -> Result<Ans
 /// # 契約
 /// - 拒む: 40 バイトの見出しでないか、負の幅か、圧縮した画素 (BITFIELDS を除く) か、パレットの数が多すぎれば `UnmeasuredDib`、番号が尽きれば `ObjectsRunOut`、読めないか書けなければ access violation
 /// - 後: 起きていなければ GdiplusNotInitialized。どれかが NULL か、幅か高さが 0 か、1 画素のビット数が 1、4、8、16、24、32 でないか、BITFIELDS なら InvalidParameter で出力先に触れない。他は画素を指す絵を渡して Ok @test(sake::guests gdiprd::the_default_host_matches_windows)
-pub fn create_from_gdi_dib(mut state: State<'_>, (info, bits, out): (Va, Va, Va)) -> Result<Answer, Halt> {
+pub fn create_from_gdi_dib(mut state: State<'_>, (info, bits, out): (Va, Va, HandleOut)) -> Result<Answer, Halt> {
     if !state.running {
         return Ok(answer(Status::NotInitialized));
     }
-    if info.get() == 0 || bits.get() == 0 || out.get() == 0 {
+    if info.get() == 0 || bits.get() == 0 || out.at().get() == 0 {
         return Ok(answer(Status::InvalidParameter));
     }
     let refused = || Halt::Refused(GdiplusCase::UnmeasuredDib.into());
@@ -97,7 +98,7 @@ pub fn create_from_gdi_dib(mut state: State<'_>, (info, bits, out): (Va, Va, Va)
     if let Some(sheet) = sheets.held.get_mut(&sheet) {
         sheet.flags = if colors > 0 { INDEXED_DIB_FLAGS } else { DIB_FLAGS };
     }
-    give(Shelf { made, table: images }, &mut guest, Image::of(sheet), out)
+    give_to(Shelf { made, table: images }, &mut guest, Image::of(sheet), out)
 }
 
 /// `GdipCreateBitmapFromScan0(幅, 高さ, 行の幅, 色の並び, 画素, 出力先)`。
@@ -108,26 +109,26 @@ pub fn create_from_gdi_dib(mut state: State<'_>, (info, bits, out): (Va, Va, Va)
 pub struct Create;
 
 impl Operation for Create {
-    type Args = (Extent, Extent, DataLength, Number, Va, Va);
+    type Args = (Extent, Extent, DataLength, Number, Va, HandleOut);
     type State<'a> = State<'a>;
     type Ask = Allocate;
     type Next = Making;
 
     fn start(mut state: State<'_>, (width, height, stride, code, scan0, out): Self::Args) -> Result<Step<Allocate, Making>, Halt> {
-        if let Some(status) = refused(state.running, &[out]) {
+        if let Some(status) = refused(state.running, &[out.at()]) {
             return Ok(Step::Done(answer(status)));
         }
         let owned = scan0.get() == 0;
         if !owned && stride.0 == 0 {
             return Ok(Step::Done(answer(Status::InvalidParameter)));
         }
-        let Some(format) = PixelFormat::of(code.0) else { return Ok(Step::Done(give_nothing(&mut state.guest, Status::InvalidParameter, out)?)) };
+        let Some(format) = PixelFormat::of(code.0) else { return Ok(Step::Done(give_nothing_to(&mut state.guest, Status::InvalidParameter, out)?)) };
         let size = Size { width: width.0.cast_unsigned(), height: height.0.cast_unsigned() };
         if owned {
             return owned_image(state, format, size, out);
         }
         match given(Size { width: width.0, height: height.0 }, stride.0) {
-            Given::Invalid => Ok(Step::Done(give_nothing(&mut state.guest, Status::InvalidParameter, out)?)),
+            Given::Invalid => Ok(Step::Done(give_nothing_to(&mut state.guest, Status::InvalidParameter, out)?)),
             Given::Negative => Err(Halt::Refused(GdiplusCase::NegativeSize.into())),
             Given::Fine => {
                 let plane = Plane { format, width: size.width, height: size.height, stride: stride.0, scan0: scan0.get() };
@@ -143,15 +144,15 @@ impl Operation for Create {
 
 /// 確保した画素を使う絵を作る。
 fn made(state: State<'_>, next: Making, reply: Option<Vec<u32>>) -> Result<Step<Allocate, Making>, Halt> {
-    let out = Va::new(next.out);
+    let out = next.out;
     with_block(state, (reply, out), |state, block| Ok(Step::Done(add_image(state, Plane { scan0: block, ..next.plane }, true, out)?)))
 }
 
 /// 確保の答えの画素のブロックを覚えて `then` を続ける。確保できなければ NULL を `out` へ書いて、最後のエラーは
 /// ERROR_NOT_ENOUGH_MEMORY の InvalidParameter。
-pub(crate) fn with_block<'a, T>(mut state: State<'a>, (reply, out): (Option<Vec<u32>>, Va), then: impl FnOnce(State<'a>, u32) -> Result<Step<Allocate, T>, Halt>) -> Result<Step<Allocate, T>, Halt> {
+pub(crate) fn with_block<'a, T>(mut state: State<'a>, (reply, out): (Option<Vec<u32>>, HandleOut), then: impl FnOnce(State<'a>, u32) -> Result<Step<Allocate, T>, Halt>) -> Result<Step<Allocate, T>, Halt> {
     let Some(block) = reply.and_then(|blocks| blocks.first().copied()) else {
-        give_nothing(&mut state.guest, Status::InvalidParameter, out)?;
+        give_nothing_to(&mut state.guest, Status::InvalidParameter, out)?;
         return Ok(Step::Done(Answer::fail(WinError::NOT_ENOUGH_MEMORY, Status::InvalidParameter.code())));
     };
     state.pixels.insert(block);
@@ -159,12 +160,12 @@ pub(crate) fn with_block<'a, T>(mut state: State<'a>, (reply, out): (Option<Vec<
 }
 
 /// 全て 0 の、GDI+ が画素を持つ絵を作るために、画素の確保を頼む。画素の大きさが決まらなければ NULL を `out` へ書く。
-fn owned_image(mut state: State<'_>, format: PixelFormat, size: Size<u32>, out: Va) -> Result<Step<Allocate, Making>, Halt> {
+fn owned_image(mut state: State<'_>, format: PixelFormat, size: Size<u32>, out: HandleOut) -> Result<Step<Allocate, Making>, Halt> {
     let Some((stride, bytes)) = owned_size(format, size) else {
-        return Ok(Step::Done(give_nothing(&mut state.guest, Status::InvalidParameter, out)?));
+        return Ok(Step::Done(give_nothing_to(&mut state.guest, Status::InvalidParameter, out)?));
     };
     let plane = Plane { format, width: size.width, height: size.height, stride, scan0: 0 };
-    Ok(Step::Ask(Allocate(vec![bytes]), Making { plane, out: out.get() }))
+    Ok(Step::Ask(Allocate(vec![bytes]), Making { plane, out }))
 }
 
 /// `GdipCreateBitmapFromGraphics(幅, 高さ, 描く先, 出力先)`。
@@ -175,13 +176,13 @@ fn owned_image(mut state: State<'_>, format: PixelFormat, size: Size<u32>, out: 
 pub struct CreateFromGraphics;
 
 impl Operation for CreateFromGraphics {
-    type Args = (Extent, Extent, GpGraphics, Va);
+    type Args = (Extent, Extent, GpGraphics, HandleOut);
     type State<'a> = State<'a>;
     type Ask = Allocate;
     type Next = Making;
 
     fn start(state: State<'_>, (width, height, graphics, out): Self::Args) -> Result<Step<Allocate, Making>, Halt> {
-        if out.get() == 0 {
+        if out.at().get() == 0 {
             return Ok(Step::Done(answer(Status::InvalidParameter)));
         }
         if let Err(status) = held(state.graphics, graphics.0)? {

@@ -12,6 +12,7 @@ use sake_winapi::alloc::Allocate;
 use sake_winapi::args::Hinstance;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use crate::cases::GdiplusCase;
@@ -153,7 +154,7 @@ fn read(mut state: State<'_>, start: u32, out: Va) -> Result<Step<ResourceAsk, N
 /// 資源の画素を確保したブロックに写して、絵を作る。
 fn copy(state: State<'_>, next: Copying, reply: Option<Vec<u32>>) -> Result<Step<ResourceAsk, Next>, Halt> {
     let out = Va::new(next.out);
-    let step: Step<Allocate, ()> = with_block(state, (reply, out), |mut state, block| {
+    let step: Step<Allocate, ()> = with_block(state, (reply, HandleOut::narrow(out)), |mut state, block| {
         let len = sake_num::host_len(next.plane.stride.wrapping_mul(next.plane.height));
         let bits = state.guest.read_vec(Va::new(next.bits), len)?;
         state.guest.write(Va::new(block), &bits)?;

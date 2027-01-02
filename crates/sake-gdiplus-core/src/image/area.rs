@@ -14,7 +14,7 @@ use sake_vector::real::Real;
 use sake_winapi::alloc::Allocate;
 use sake_winapi::args::{Coord, Extent, GpImage, Number};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::Va;
+use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Halt, Operation, Step};
 
 use crate::cases::GdiplusCase;
@@ -22,7 +22,7 @@ use crate::image::calls::{State, keyed};
 use crate::image::create::{owned_size, with_block};
 use crate::image::leave::{lost, share};
 use crate::image::turn::{Side, turn_area};
-use crate::objects::{Shelf, answer, give, give_nothing};
+use crate::objects::{Shelf, answer, give_nothing_to, give_to};
 
 /// 確保を待つ写し。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -40,7 +40,7 @@ pub struct Cloning {
     /// 最後のエラーを 0 にするか。読んだ絵の全体か、番号の色の読んだ絵を直すとき (guest/gdipcba.golden)。
     cleared: bool,
     /// 出力先の番地。
-    out: u32,
+    out: HandleOut,
 }
 
 type Taken = Result<Step<Allocate, Cloning>, Halt>;
@@ -53,7 +53,7 @@ type Taken = Result<Step<Allocate, Cloning>, Halt>;
 pub struct CloneArea;
 
 impl Operation for CloneArea {
-    type Args = (Real, Real, Real, Real, Number, GpImage, Va);
+    type Args = (Real, Real, Real, Real, Number, GpImage, HandleOut);
     type State<'a> = State<'a>;
     type Ask = Allocate;
     type Next = Cloning;
@@ -75,7 +75,7 @@ impl Operation for CloneArea {
 pub struct CloneAreaI;
 
 impl Operation for CloneAreaI {
-    type Args = (Coord, Coord, Extent, Extent, Number, GpImage, Va);
+    type Args = (Coord, Coord, Extent, Extent, Number, GpImage, HandleOut);
     type State<'a> = State<'a>;
     type Ask = Allocate;
     type Next = Cloning;
@@ -94,8 +94,8 @@ fn unmeasured() -> Halt {
 }
 
 /// 長方形 `area` を確かめ、画素を分け合うか、新しい画素の確保を頼む。
-fn start(mut state: State<'_>, area: Option<Wanted>, (code, image, out): (Number, GpImage, Va)) -> Taken {
-    if out.get() == 0 {
+fn start(mut state: State<'_>, area: Option<Wanted>, (code, image, out): (Number, GpImage, HandleOut)) -> Taken {
+    if out.at().get() == 0 {
         return Ok(Step::Done(answer(Status::InvalidParameter)));
     }
     let (key, sheet) = match keyed(state.images, state.sheets, image.0)? {
@@ -110,28 +110,28 @@ fn start(mut state: State<'_>, area: Option<Wanted>, (code, image, out): (Number
     let format = if code.0 == 0 { Some(from.format) } else { PixelFormat::of(code.0) };
     let inside = area.and_then(|area| within(size, area));
     let (Some(to), Some([x, y, width, height])) = (format.filter(|to| from.format.converts_to(*to)), inside) else {
-        return Ok(Step::Done(give_nothing(&mut state.guest, Status::OutOfMemory, out)?));
+        return Ok(Step::Done(give_nothing_to(&mut state.guest, Status::OutOfMemory, out)?));
     };
     let source = Copied { from: from.format, to, flags: sheet.flags, raw: sheet.raw, loaded: sheet.source.is_some(), written: sheet.written, whole: [x, y, width, height] == [0, 0, from.width, from.height] };
     match duplicate(source).ok_or_else(unmeasured)? {
         Duplicate::Shared => {
             share(state.sheets, key).map_err(Halt::Broken)?;
             let Some(held) = state.images.get(&image.0).copied() else { return Err(Halt::Broken(lost())) };
-            Ok(Step::Done(give(Shelf { made: state.made, table: state.images }, &mut state.guest, held, out)?))
+            Ok(Step::Done(give_to(Shelf { made: state.made, table: state.images }, &mut state.guest, held, out)?))
         }
         Duplicate::Turned { flags, raw } => {
             let Some((stride, bytes)) = owned_size(to, Size { width, height }) else {
-                return Ok(Step::Done(give_nothing(&mut state.guest, Status::OutOfMemory, out)?));
+                return Ok(Step::Done(give_nothing_to(&mut state.guest, Status::OutOfMemory, out)?));
             };
             let plane = Plane { format: to, width, height, stride, scan0: 0 };
-            Ok(Step::Ask(Allocate(vec![bytes]), Cloning { image: image.0, corner: (x, y), plane, flags, raw, cleared: source.loaded && (source.whole || source.from.indexed()), out: out.get() }))
+            Ok(Step::Ask(Allocate(vec![bytes]), Cloning { image: image.0, corner: (x, y), plane, flags, raw, cleared: source.loaded && (source.whole || source.from.indexed()), out }))
         }
     }
 }
 
 /// 確保した画素へ直して写し、絵を渡す。
 fn resume(state: State<'_>, next: Cloning, reply: Option<Vec<u32>>) -> Taken {
-    let out = Va::new(next.out);
+    let out = next.out;
     with_block(state, (reply, out), |mut state, block| {
         let (_, sheet) = match keyed(state.images, state.sheets, next.image)? {
             Ok(found) => found,
@@ -149,7 +149,7 @@ fn resume(state: State<'_>, next: Cloning, reply: Option<Vec<u32>>) -> Taken {
             (sheet.resolution, sheet.flags, sheet.raw) = (resolution, next.flags, next.raw);
         }
         let Some(held) = state.images.get(&next.image).copied() else { return Err(Halt::Broken(lost())) };
-        let mut answered = give(Shelf { made: state.made, table: state.images }, &mut state.guest, Image { sheet: made, ..held }, out)?;
+        let mut answered = give_to(Shelf { made: state.made, table: state.images }, &mut state.guest, Image { sheet: made, ..held }, out)?;
         if next.cleared {
             answered.error = Some(WinError::SUCCESS);
         }

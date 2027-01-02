@@ -7,6 +7,6 @@ use crate::image::view;
 
 /// 画素の関数。
 pub static APIS: [Api; 2] = [
-    api!(Gdiplus, "GdipBitmapGetPixel", narrow pure(view) image_pixel::get_pixel),
-    api!(Gdiplus, "GdipBitmapSetPixel", narrow step(view) image_pixel::PutPixel),
+    api!(Gdiplus, "GdipBitmapGetPixel", pure(view) image_pixel::get_pixel),
+    api!(Gdiplus, "GdipBitmapSetPixel", step(view) image_pixel::PutPixel),
 ];
