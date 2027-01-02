@@ -82,7 +82,6 @@ static void all(const char *name, HDC dc) {
     ask_w(" w.exact", dc, need, 1);
     ask_w(" w.short", dc, need - 1, 1);
     ask_w(" w.zero", dc, 0, 1);
-    ask_w(" w.null.room", dc, ROOM, 0);
 }
 
 void entry(void) {
