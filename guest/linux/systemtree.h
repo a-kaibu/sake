@@ -14,7 +14,7 @@ static void system_value(const char *path) {
 static void system_tree(void) {
     system_value("/sys/devices/system/cpu/cpu0/topology/core_id");
     system_value("/sys/devices/system/cpu/cpu0/topology/physical_package_id");
-    system_value("/sys/devices/system/cpu/cpu0/topology/thread_siblings_list");
+    system_value("/sys/devices/system/cpu/cpu0/topology/die_id");
     system_value("/sys/devices/system/cpu/offline");
     system_value("/sys/kernel/cpu_byteorder");
     static word status[64];
