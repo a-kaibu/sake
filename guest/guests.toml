@@ -8473,6 +8473,13 @@ codepage = 1252
 exit = 42
 
 [[guest]]
+name = "insidepath"
+about = "伸縮する写像の下の太い PS_INSIDEFRAME の図形の形のゲスト (`guest/insidepath.c`)。"
+exit = 42
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "showkids"
 about = "見える子のあるポップアップを ShowWindow で見せる (`guest/showkids.c`、Castle of the Winds)。"
 exit = 42
