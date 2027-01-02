@@ -1,0 +1,168 @@
+/*
+ * 録音の装置 (waveIn・midiIn) の無い機械の答えを測るゲスト。
+ */
+#include "winmm.h"
+#include "out.h"
+
+typedef void *HIN;
+typedef struct {
+    char *data;
+    DWORD buffer_length;
+    DWORD bytes_recorded;
+    DWORD_PTR user;
+    DWORD flags;
+    DWORD loops;
+    void *next;
+    DWORD_PTR reserved;
+    DWORD offset;
+    DWORD_PTR more[8];
+} HEADER;
+
+IMPORT UINT WINAPI waveInGetNumDevs(void);
+IMPORT MMRESULT WINAPI waveInGetDevCapsA(DWORD_PTR device, void *caps, UINT size);
+IMPORT MMRESULT WINAPI waveInGetDevCapsW(DWORD_PTR device, void *caps, UINT size);
+IMPORT MMRESULT WINAPI waveInOpen(HIN *handle, UINT device, const WAVEFORMATEX *format, DWORD_PTR callback, DWORD_PTR instance, DWORD flags);
+IMPORT MMRESULT WINAPI waveInClose(HIN handle);
+IMPORT MMRESULT WINAPI waveInPrepareHeader(HIN handle, HEADER *header, UINT size);
+IMPORT MMRESULT WINAPI waveInUnprepareHeader(HIN handle, HEADER *header, UINT size);
+IMPORT MMRESULT WINAPI waveInAddBuffer(HIN handle, HEADER *header, UINT size);
+IMPORT MMRESULT WINAPI waveInStart(HIN handle);
+IMPORT MMRESULT WINAPI waveInStop(HIN handle);
+IMPORT MMRESULT WINAPI waveInReset(HIN handle);
+IMPORT DWORD WINAPI waveInMessage(HIN handle, UINT message, DWORD_PTR first, DWORD_PTR second);
+IMPORT MMRESULT WINAPI waveInGetPosition(HIN handle, void *time, UINT size);
+IMPORT MMRESULT WINAPI waveInGetID(HIN handle, UINT *device);
+IMPORT UINT WINAPI midiInGetNumDevs(void);
+IMPORT MMRESULT WINAPI midiInGetDevCapsA(DWORD_PTR device, void *caps, UINT size);
+IMPORT MMRESULT WINAPI midiInGetDevCapsW(DWORD_PTR device, void *caps, UINT size);
+IMPORT MMRESULT WINAPI midiInOpen(HIN *handle, UINT device, DWORD_PTR callback, DWORD_PTR instance, DWORD flags);
+IMPORT MMRESULT WINAPI midiInClose(HIN handle);
+IMPORT MMRESULT WINAPI midiInPrepareHeader(HIN handle, HEADER *header, UINT size);
+IMPORT MMRESULT WINAPI midiInUnprepareHeader(HIN handle, HEADER *header, UINT size);
+IMPORT MMRESULT WINAPI midiInAddBuffer(HIN handle, HEADER *header, UINT size);
+IMPORT MMRESULT WINAPI midiInStart(HIN handle);
+IMPORT MMRESULT WINAPI midiInStop(HIN handle);
+IMPORT MMRESULT WINAPI midiInReset(HIN handle);
+IMPORT DWORD WINAPI midiInMessage(HIN handle, UINT message, DWORD_PTR first, DWORD_PTR second);
+IMPORT DWORD WINAPI GetLastError(void);
+IMPORT void WINAPI SetLastError(DWORD error);
+
+static unsigned char caps[128];
+static char buffer[64];
+static HEADER header;
+static WAVEFORMATEX format = {1, 1, 8000, 8000, 1, 8, 0};
+static WAVEFORMATEX broken = {1, 0, 0, 0, 0, 0, 0};
+
+#define CALL(label, call)                                                                                                \
+    do {                                                                                                                 \
+        DWORD result;                                                                                                    \
+        SetLastError(1234);                                                                                              \
+        result = (DWORD)(call);                                                                                          \
+        put(label);                                                                                                      \
+        put(" result=");                                                                                                 \
+        put_hex(result);                                                                                                 \
+        put(" error=");                                                                                                  \
+        put_hex(GetLastError());                                                                                         \
+        put("\r\n");                                                                                                     \
+    } while (0)
+
+static DWORD first_word(void) {
+    return (DWORD)caps[0] | ((DWORD)caps[1] << 8) | ((DWORD)caps[2] << 16) | ((DWORD)caps[3] << 24);
+}
+
+static void fill(void) {
+    DWORD i;
+    for (i = 0; i < sizeof caps; i++) {
+        caps[i] = 0xCC;
+    }
+    for (i = 0; i < sizeof header; i++) {
+        ((unsigned char *)&header)[i] = 0;
+    }
+    header.data = buffer;
+    header.buffer_length = sizeof buffer;
+}
+
+static void devcaps(void) {
+    static const DWORD ids[] = {0, 0xFFFFFFFFu, 1};
+    DWORD i;
+    for (i = 0; i < 3; i++) {
+        fill();
+        line("id", ids[i]);
+        CALL("  wave.a", waveInGetDevCapsA(ids[i], caps, 48));
+        CALL("  wave.w", waveInGetDevCapsW(ids[i], caps, 80));
+        CALL("  midi.a", midiInGetDevCapsA(ids[i], caps, 44));
+        CALL("  midi.w", midiInGetDevCapsW(ids[i], caps, 76));
+        line("  caps", first_word());
+    }
+    CALL("wave.null", waveInGetDevCapsA(0, NULL, 48));
+    CALL("wave.size0", waveInGetDevCapsA(0, caps, 0));
+    CALL("midi.null", midiInGetDevCapsA(0, NULL, 44));
+    CALL("midi.size0", midiInGetDevCapsA(0, caps, 0));
+}
+
+static void opening(void) {
+    static const DWORD ids[] = {0, 0xFFFFFFFFu, 1};
+    HIN handle;
+    DWORD i;
+    for (i = 0; i < 3; i++) {
+        handle = (HIN)(DWORD_PTR)0x55;
+        line("open.id", ids[i]);
+        CALL("  wave", waveInOpen(&handle, ids[i], &format, 0, 0, 0));
+        line("  handle", (DWORD)(DWORD_PTR)handle);
+        CALL("  wave.query", waveInOpen(&handle, ids[i], &format, 0, 0, 1));
+        CALL("  wave.broken", waveInOpen(&handle, ids[i], &broken, 0, 0, 0));
+        CALL("  wave.null-format", waveInOpen(&handle, ids[i], NULL, 0, 0, 0));
+        CALL("  wave.null-out", waveInOpen(NULL, ids[i], &format, 0, 0, 0));
+        CALL("  wave.bad-flags", waveInOpen(&handle, ids[i], &format, 0, 0, 0x40000000u));
+        CALL("  wave.bad-window", waveInOpen(&handle, ids[i], &format, 0x7777, 0, CALLBACK_WINDOW));
+        handle = (HIN)(DWORD_PTR)0x55;
+        CALL("  midi", midiInOpen(&handle, ids[i], 0, 0, 0));
+        line("  handle", (DWORD)(DWORD_PTR)handle);
+        CALL("  midi.null-out", midiInOpen(NULL, ids[i], 0, 0, 0));
+        CALL("  midi.bad-flags", midiInOpen(&handle, ids[i], 0, 0, 0x40000000u));
+        CALL("  midi.bad-window", midiInOpen(&handle, ids[i], 0x7777, 0, CALLBACK_WINDOW));
+    }
+}
+
+static void handles(void) {
+    static const DWORD values[] = {0, 0x1234};
+    DWORD i;
+    for (i = 0; i < 2; i++) {
+        HIN handle = (HIN)(DWORD_PTR)values[i];
+        UINT id = 9;
+        fill();
+        line("handle", values[i]);
+        CALL("  wave.close", waveInClose(handle));
+        CALL("  wave.prepare", waveInPrepareHeader(handle, &header, 32));
+        CALL("  wave.prepare.null", waveInPrepareHeader(handle, NULL, 32));
+        CALL("  wave.prepare.small", waveInPrepareHeader(handle, &header, 4));
+        CALL("  wave.unprepare", waveInUnprepareHeader(handle, &header, 32));
+        CALL("  wave.add", waveInAddBuffer(handle, &header, 32));
+        CALL("  wave.start", waveInStart(handle));
+        CALL("  wave.stop", waveInStop(handle));
+        CALL("  wave.reset", waveInReset(handle));
+        CALL("  wave.message", waveInMessage(handle, 0x7000, 0, 0));
+        CALL("  wave.position", waveInGetPosition(handle, caps, 12));
+        CALL("  wave.id", waveInGetID(handle, &id));
+        line("  id", id);
+        CALL("  midi.close", midiInClose(handle));
+        CALL("  midi.prepare", midiInPrepareHeader(handle, &header, 64));
+        CALL("  midi.unprepare", midiInUnprepareHeader(handle, &header, 64));
+        CALL("  midi.add", midiInAddBuffer(handle, &header, 64));
+        CALL("  midi.start", midiInStart(handle));
+        CALL("  midi.stop", midiInStop(handle));
+        CALL("  midi.reset", midiInReset(handle));
+        CALL("  midi.message", midiInMessage(handle, 0x7000, 0, 0));
+        line("  flags", header.flags);
+    }
+}
+
+void entry(void) {
+    out = GetStdHandle((DWORD)-11);
+    CALL("wave.count", waveInGetNumDevs());
+    CALL("midi.count", midiInGetNumDevs());
+    devcaps();
+    opening();
+    handles();
+    ExitProcess(42);
+}
