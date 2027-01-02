@@ -53,6 +53,16 @@ proptest! {
     }
 
     #[test]
+    fn prop_no_handler_is_registered(dispatched in any::<bool>()) {
+        let mut services = Services::default();
+        if dispatched {
+            services.dispatch();
+        }
+        let want = if dispatched { Answer::new(0) } else { Answer::fail(WinError::HANDLER_OUTSIDE_SERVICE, 0) };
+        prop_assert_eq!(services.refuse_handler(), want);
+    }
+
+    #[test]
     fn prop_only_the_first_dispatcher_tries_to_connect(again in 1_usize..5) {
         let mut services = Services::default();
         prop_assert_eq!(services.dispatch(), Answer::fail(WinError::FAILED_SERVICE_CONTROLLER_CONNECT, 0));

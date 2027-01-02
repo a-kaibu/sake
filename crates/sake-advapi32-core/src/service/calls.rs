@@ -240,15 +240,15 @@ pub fn start_service_ctrl_dispatcher(state: Controlling<'_>, (table,): (Ptr,)) -
 ///
 /// # 契約
 /// - 拒む: NULL の名前か関数
-/// - 後: 0 と、Windows がサービスでないプロセスに残す 0xC0000005 @test(prop_no_handler_is_registered)
+/// - 後: 0。起動の受け付けを呼ぶ前は最後のエラーが 0xC0000005 で、後は変えない @test(prop_no_handler_is_registered)
 ///
 /// # Errors
 /// NULL の引数。
-pub fn register_service_ctrl_handler(_: Controlling<'_>, (service, handler): (Va, Ptr)) -> Result<Answer, Halt> {
+pub fn register_service_ctrl_handler(state: Controlling<'_>, (service, handler): (Va, Ptr)) -> Result<Answer, Halt> {
     if service.get() == 0 || handler == Ptr::new(0) {
         Err(case(ServiceCase::UnmeasuredHandler))
     } else {
-        Ok(Answer::fail(WinError::HANDLER_OUTSIDE_SERVICE, 0))
+        Ok(state.services.refuse_handler())
     }
 }
 

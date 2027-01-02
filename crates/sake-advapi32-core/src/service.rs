@@ -8,6 +8,7 @@
 //!   の順に確かめる。
 //! - 開けるサービスが無いので、サービスのハンドルを受ける関数はどのハンドルでも `ERROR_INVALID_HANDLE`。
 //! - サービスでないプロセスの `StartServiceCtrlDispatcher` は初め 1063、後は 1056。
+//! - サービスでないプロセスの `RegisterServiceCtrlHandler` は 0。最後のエラーは、起動の受け付けを呼ぶ前は 0xC0000005 で、後は変えない。
 
 mod builtin;
 pub mod calls;
@@ -112,5 +113,14 @@ impl Services {
         let error = if self.dispatched { WinError::SERVICE_ALREADY_RUNNING } else { WinError::FAILED_SERVICE_CONTROLLER_CONNECT };
         self.dispatched = true;
         Answer::fail(error, 0)
+    }
+
+    /// サービスでないプロセスの `RegisterServiceCtrlHandler` の答え。
+    ///
+    /// # 契約
+    /// - 後: 0。起動の受け付けの前だけ最後のエラーを 0xC0000005 にする @test(prop_no_handler_is_registered)
+    #[must_use]
+    pub const fn refuse_handler(&self) -> Answer {
+        if self.dispatched { Answer::new(0) } else { Answer::fail(WinError::HANDLER_OUTSIDE_SERVICE, 0) }
     }
 }

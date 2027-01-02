@@ -289,5 +289,5 @@ guest/services・x64services (32bit と x64 で同じ)。昇格していない�
 - `OpenService`: 開いていないハンドルは 6、NULL の名前は 487、空か `/`・`\` は 123、256 字を超えると 1783、無いサービスは 1060。
 - `CreateService`: 6、NULL の名前の 487、作るアクセスが無い 5 の順。
 - サービスのハンドルを受ける関数にマネージャーや違うハンドルを渡すと 6。`CloseHandle` はマネージャーを閉じない (6)。
-- サービスでないプロセスでは、`RegisterServiceCtrlHandler` は 0 で最後のエラーが 0xC0000005、`StartServiceCtrlDispatcher` は初め 1063、後は 1056。
+- サービスでないプロセスでは、`StartServiceCtrlDispatcher` は初め 1063、後は 1056。`RegisterServiceCtrlHandler` は 0 で、最後のエラーは起動の受け付けを呼ぶ前は 0xC0000005、後は変えない。
 - 0 でないハンドルの `SetServiceStatus` と、NULL の引数の `RegisterServiceCtrlHandler` はプロセスが落ちる。

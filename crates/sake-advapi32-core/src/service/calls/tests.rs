@@ -89,9 +89,17 @@ proptest! {
     }
 
     #[test]
-    fn prop_no_handler_is_registered(service in any::<u32>(), handler in any::<u32>()) {
+    fn prop_no_handler_is_registered(service in any::<u32>(), handler in any::<u32>(), dispatched in any::<bool>()) {
         let mut world = World::<Services>::new();
+        if dispatched {
+            world.state.dispatch();
+        }
         let done = call(&mut world, |state| register_service_ctrl_handler(state, (Va::new(service), Ptr::new(handler.into()))));
-        prop_assert_eq!(refused(&done), service == 0 || handler == 0);
+        if service == 0 || handler == 0 {
+            prop_assert!(refused(&done));
+        } else {
+            let want = if dispatched { Answer::new(0) } else { Answer::fail(WinError::HANDLER_OUTSIDE_SERVICE, 0) };
+            prop_assert_eq!(done.expect("止まらない"), want);
+        }
     }
 }
