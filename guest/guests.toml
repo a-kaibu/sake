@@ -17058,6 +17058,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "imagemaskdepth"
+about = "ImageList_AddMasked へ 24 と 32 ビットの他のビットマップを渡すときの透かし方を確かめるゲスト (`guest/imagemaskdepth.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listresicon"
 about = "comctl32 の、資源のアイコンを画像の並びへ足すのを問うゲスト (`guest/listresicon.c`)。"
 golden = true
