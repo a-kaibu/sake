@@ -175,3 +175,8 @@ PerfOpenQueryHandle@8
 PerfCloseQueryHandle@4
 PerfAddCounters@12
 PerfQueryCounterData@16
+DeregisterEventSource@4
+RegisterEventSourceA@8
+RegisterEventSourceW@8
+ReportEventA@36
+ReportEventW@36
