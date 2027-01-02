@@ -89,14 +89,14 @@ impl<H: Host> Operation for StackWalk64<H> {
         begin(state, Form::Walk64, args)
     }
 
-    fn resume(mut state: Self::State<'_>, mut next: Pending, reply: Returned) -> Result<Step<Invoke, Pending>, Halt> {
-        next.callbacks.answered(&mut state.guest, next.asked, &reply)?;
-        resumed(state, next)
+    fn resume(state: Self::State<'_>, next: Pending, reply: Returned) -> Result<Step<Invoke, Pending>, Halt> {
+        resumed(state, next, &reply)
     }
 }
 
 /// 呼んだ関数の答えを覚えてから辿り直す。
-fn resumed<I: Images>(state: Walking<'_, I>, next: Pending) -> Result<Step<Invoke, Pending>, Halt> {
+fn resumed<I: Images>(mut state: Walking<'_, I>, mut next: Pending, reply: &Returned) -> Result<Step<Invoke, Pending>, Halt> {
+    next.callbacks.answered(&mut state.guest, next.asked, reply)?;
     walk(state, next.form, next.frame, next.context, next.callbacks)
 }
 

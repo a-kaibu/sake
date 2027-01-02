@@ -10,7 +10,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::{Invoke, Returned};
 use sake_winapi::step::{Halt, Operation, Step};
 
-use super::{Args, Form, Host, Pending, Walking, begin, resumed};
+use super::{Args, Form, Host, Pending, StackWalk64, Walking, begin};
 
 /// InlineFrameContext の欄の位置。
 const INLINE: u32 = 268;
@@ -64,9 +64,8 @@ impl<H: Host> Operation for StackWalkEx<H> {
         begin(state, Form::Extended, args)
     }
 
-    fn resume(mut state: Self::State<'_>, mut next: Pending, reply: Returned) -> Result<Step<Invoke, Pending>, Halt> {
-        next.callbacks.answered(&mut state.guest, next.asked, &reply)?;
-        resumed(state, next)
+    fn resume(state: Self::State<'_>, next: Pending, reply: Returned) -> Result<Step<Invoke, Pending>, Halt> {
+        StackWalk64::<H>::resume(state, next, reply)
     }
 }
 
