@@ -2,6 +2,9 @@
 //!
 //! 規則は Windows 実機の格子 (guest/gdipmat.c: 選んだ行列と疑似乱数の行列を全ての関数に通した出力、guest/gdipmat.golden) から決めた。
 //! 式の順序と括弧は、丸めた後のビットが全ての行で Windows と同じになる形で、入れ替えると下の桁が変わる。
+//!
+//! 式は x86 と x64 で同じで、丸めの向きだけが違う (guest/x64gdipmath.golden)。向きは数の型 [`Single`] で選ぶ。
+//! 回転は CRT の三角関数を使う x64 の値を再現していないので、x86 の向きの行列にだけある。
 
 #[cfg(kani)]
 mod proofs;
@@ -9,26 +12,30 @@ mod proofs;
 mod tests;
 
 use sake_save::Save;
-use sake_vector::real::Real;
+use sake_vector::real::{Real, Single};
 use crate::Point;
 
+mod arithmetic;
 mod transform;
 
+pub use arithmetic::{Arithmetic, Carried, Change, Mover};
+
 /// 平面のアフィン変換。点 (x, y) を (x m11 + y m21 + dx, x m12 + y m22 + dy) へ移す。`==` はビットの一致。
+/// `SingleNumber` は式を計算する数で、持つのは x86 の向きの数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Matrix {
+pub struct Matrix<SingleNumber = Real> {
     /// x の、x への係数。
-    pub m11: Real,
+    pub m11: SingleNumber,
     /// x の、y への係数。
-    pub m12: Real,
+    pub m12: SingleNumber,
     /// y の、x への係数。
-    pub m21: Real,
+    pub m21: SingleNumber,
     /// y の、y への係数。
-    pub m22: Real,
+    pub m22: SingleNumber,
     /// x の移動。
-    pub dx: Real,
+    pub dx: SingleNumber,
     /// y の移動。
-    pub dy: Real,
+    pub dy: SingleNumber,
 }
 
 /// 変えるものの順 (`GpMatrixOrder`)。
@@ -78,7 +85,7 @@ const FLAT: Real = Real::from_bits(0x3400_0000);
 ///
 /// # 契約
 /// - 後: 積と和をそれぞれ単精度に丸めた数 @test(the_rules_match_the_windows_grid)
-fn dot(a: Real, b: Real, c: Real, d: Real) -> Real {
+fn dot<SingleNumber: Single>(a: SingleNumber, b: SingleNumber, c: SingleNumber, d: SingleNumber) -> SingleNumber {
     a * b + c * d
 }
 
@@ -86,7 +93,7 @@ fn dot(a: Real, b: Real, c: Real, d: Real) -> Real {
 ///
 /// # 契約
 /// - 後: 積と差をそれぞれ単精度に丸めた数 @test(the_rules_match_the_windows_grid)
-fn cross(a: Real, b: Real, c: Real, d: Real) -> Real {
+fn cross<SingleNumber: Single>(a: SingleNumber, b: SingleNumber, c: SingleNumber, d: SingleNumber) -> SingleNumber {
     a * b - c * d
 }
 
@@ -109,26 +116,45 @@ impl Matrix {
         [self.m11, self.m12, self.m21, self.m22, self.dx, self.dy]
     }
 
+    /// 数が等しいか (GdipIsMatrixEqual)。
+    ///
+    /// # 契約
+    /// - 後: 許容の幅は無く、0 と -0 は等しく、NaN のある行列は何とも等しくない @test(the_rules_match_the_windows_grid)
+    #[must_use]
+    pub fn equals(&self, other: &Matrix) -> bool {
+        self.elements().iter().zip(&other.elements()).all(|(a, b)| a.equals(*b))
+    }
+}
+
+impl<SingleNumber: Single> Matrix<SingleNumber> {
+    /// 同じ要素を、数 `M` で計算する行列。
+    #[must_use]
+    pub fn computed_in<M: Single>(&self) -> Matrix<M> {
+        let [m11, m12, m21, m22, dx, dy] = [self.m11, self.m12, self.m21, self.m22, self.dx, self.dy].map(|element| M::of(element.real()));
+        Matrix { m11, m12, m21, m22, dx, dy }
+    }
+
     /// 点を変換する式の種類。
     ///
     /// # 契約
     /// - 後: m12 と m21 が、係数の大きさの最大の [`TOLERANCE`] 倍より小さければ軸に沿い、その上で m11 と m22 の 1 との差が [`TOLERANCE`] より小さければ移動、さらに移動が 0 なら恒等 @test(the_rules_match_the_windows_grid)
     fn kind(&self) -> Kind {
-        let mut largest = self.m11.abs();
-        for size in [self.m12.abs(), self.m21.abs(), self.m22.abs()] {
+        let [m11, m12, m21, m22, dx, dy] = self.computed_in::<Real>().elements();
+        let mut largest = m11.abs();
+        for size in [m12.abs(), m21.abs(), m22.abs()] {
             if largest.below(size) {
                 largest = size;
             }
         }
-        let slack = TOLERANCE * largest;
-        if !(self.m12.abs().below(slack) && self.m21.abs().below(slack)) {
+        let slack = (SingleNumber::of(TOLERANCE) * SingleNumber::of(largest)).real();
+        if !(m12.abs().below(slack) && m21.abs().below(slack)) {
             return Kind::Any;
         }
-        let near_one = |scale: Real| (scale - Real::ONE).abs().below(TOLERANCE);
+        let near_one = |scale: SingleNumber| (scale - SingleNumber::of(Real::ONE)).real().abs().below(TOLERANCE);
         if !(near_one(self.m11) && near_one(self.m22)) {
             return Kind::Scale;
         }
-        if self.dx.equals(Real::ZERO) && self.dy.equals(Real::ZERO) { Kind::Same } else { Kind::Move }
+        if dx.equals(Real::ZERO) && dy.equals(Real::ZERO) { Kind::Same } else { Kind::Move }
     }
 
     /// 恒等とされるか (GdipIsMatrixIdentity)。点とベクトルを変えない。
@@ -140,27 +166,19 @@ impl Matrix {
         self.kind() == Kind::Same
     }
 
-    /// 要素が全て数として等しいか (GdipIsMatrixEqual)。
-    ///
-    /// # 契約
-    /// - 後: 許容の幅は無く、0 と -0 は等しく、NaN のある行列は何とも等しくない @test(the_rules_match_the_windows_grid)
-    #[must_use]
-    pub fn equals(&self, other: &Matrix) -> bool {
-        self.elements().iter().zip(&other.elements()).all(|(a, b)| a.equals(*b))
-    }
-
     /// 点を変換する。
     ///
     /// # 契約
     /// - 後: 種類ごとの式の点。恒等なら `point` のまま @test(the_rules_match_the_windows_grid)
     #[must_use]
     pub fn point(&self, point: Point) -> Point {
-        let Point { x, y } = point;
+        let (x, y) = (SingleNumber::of(point.x), SingleNumber::of(point.y));
+        let moved = |x: SingleNumber, y: SingleNumber| Point { x: x.real(), y: y.real() };
         match self.kind() {
             Kind::Same => point,
-            Kind::Move => Point { x: self.dx + x, y: self.dy + y },
-            Kind::Scale => Point { x: self.m11 * x + self.dx, y: self.m22 * y + self.dy },
-            Kind::Any => Point { x: dot(x, self.m11, y, self.m21) + self.dx, y: dot(x, self.m12, y, self.m22) + self.dy },
+            Kind::Move => moved(self.dx + x, self.dy + y),
+            Kind::Scale => moved(self.m11 * x + self.dx, self.m22 * y + self.dy),
+            Kind::Any => moved(dot(x, self.m11, y, self.m21) + self.dx, dot(x, self.m12, y, self.m22) + self.dy),
         }
     }
 
@@ -170,18 +188,18 @@ impl Matrix {
     /// - 後: 恒等なら `vector` のまま、他は四つの係数の式 @test(the_rules_match_the_windows_grid)
     #[must_use]
     pub fn vector(&self, vector: Point) -> Point {
-        let Point { x, y } = vector;
         if self.is_identity() {
             return vector;
         }
-        Point { x: dot(x, self.m11, y, self.m21), y: dot(x, self.m12, y, self.m22) }
+        let (x, y) = (SingleNumber::of(vector.x), SingleNumber::of(vector.y));
+        Point { x: dot(x, self.m11, y, self.m21).real(), y: dot(x, self.m12, y, self.m22).real() }
     }
 
     /// `self` の後に `next` が効く積。
     ///
     /// # 契約
     /// - 後: 点を `self`、`next` の順に変換する行列 @test(the_rules_match_the_windows_grid)
-    fn then(&self, next: &Matrix) -> Matrix {
+    fn then(&self, next: &Matrix<SingleNumber>) -> Matrix<SingleNumber> {
         Matrix {
             m11: dot(self.m11, next.m11, self.m12, next.m21),
             m12: dot(self.m11, next.m12, self.m12, next.m22),
@@ -191,7 +209,9 @@ impl Matrix {
             dy: dot(self.dx, next.m12, self.dy, next.m22) + next.dy,
         }
     }
+}
 
+impl Matrix {
     /// 両方向に同じ正の倍率の拡大と移動だけの変換の、倍率と移動。
     ///
     /// # 契約
@@ -229,30 +249,5 @@ impl Matrix {
         let (left, across) = side(x, width, by.m11, by.dx);
         let (top, down) = side(y, height, by.m22, by.dy);
         straight.then_some([left, top, across, down])
-    }
-
-    /// 長方形 (x, y, 幅, 高さ) の左上・右上・左下を `places` の三点へ移す行列 (GdipCreateMatrix3)。
-    ///
-    /// # 契約
-    /// - 拒む: 行列式の大きさが [`FLAT`] より小さければ (潰れた長方形) `None`
-    /// - 後: 三点を通る変換。位置が大きさよりずっと大きい長方形では、行列式の丸めの誤差がそのまま残る。掛ける順は NaN の内容を決める @test(the_rules_match_the_windows_grid) @test(the_line_shapes_match_the_windows_grid)
-    #[must_use]
-    pub fn onto([x, y, width, height]: [Real; 4], [origin, right, below]: [Point; 3]) -> Option<Matrix> {
-        let corner = cross(x + width, y + height, x, y);
-        let determinant = corner + cross(-height, x, y, width);
-        if determinant.abs().below(FLAT) {
-            return None;
-        }
-        let ratio = Real::ONE / determinant;
-        let along = |size: Real, to: Real, from: Real| dot(size, to, -size, from) * ratio;
-        let shift = |from: Real, at_right: Real, at_below: Real| (dot(-x * height, at_right, corner, from) + -y * width * at_below) * ratio;
-        Some(Matrix {
-            m11: along(height, right.x, origin.x),
-            m12: along(height, right.y, origin.y),
-            m21: along(width, below.x, origin.x),
-            m22: along(width, below.y, origin.y),
-            dx: shift(origin.x, right.x, below.x),
-            dy: shift(origin.y, right.y, below.y),
-        })
     }
 }

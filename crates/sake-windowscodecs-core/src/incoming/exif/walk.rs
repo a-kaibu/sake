@@ -20,7 +20,7 @@ impl Walk<'_> {
     /// - 後: バイトの順に従った値 @test(sake_windowscodecs_core::incoming::exif::tests::ifds_are_read_in_the_order_of_windows)
     pub(super) fn short(&self, at: u64) -> Result<u16, Stop> {
         let bytes = self.bytes::<2>(at).ok_or(Stop::Unmeasured)?;
-        Ok(if self.little { u16::from_le_bytes(bytes) } else { u16::from_be_bytes(bytes) })
+        Ok(self.order.u16(bytes))
     }
 
     /// `at` の 4 バイトの数。
@@ -30,7 +30,7 @@ impl Walk<'_> {
     /// - 後: バイトの順に従った値 @test(sake_windowscodecs_core::incoming::exif::tests::ifds_are_read_in_the_order_of_windows)
     pub(super) fn long(&self, at: u64) -> Result<u32, Stop> {
         let bytes = self.bytes::<4>(at).ok_or(Stop::Unmeasured)?;
-        Ok(if self.little { u32::from_le_bytes(bytes) } else { u32::from_be_bytes(bytes) })
+        Ok(self.order.u32(bytes))
     }
 
     /// 中身の全体を読む順。
@@ -45,9 +45,9 @@ impl Walk<'_> {
         }
         self.read(0, len.min(8))?;
         let header = self.bytes::<8>(0).ok_or(Stop::Failed(SHORT))?;
-        self.little = match header.first_chunk::<4>() {
-            Some(&[b'I', b'I', 42, 0]) => true,
-            Some(&[b'M', b'M', 0, 42]) => false,
+        self.order = match header.first_chunk::<4>() {
+            Some(&[b'I', b'I', 42, 0]) => Endian::Little,
+            Some(&[b'M', b'M', 0, 42]) => Endian::Big,
             Some(_) | None => return Err(Stop::Failed(BAD_HEADER)),
         };
         let first = self.long(4)?;

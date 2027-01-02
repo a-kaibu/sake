@@ -56,7 +56,7 @@ impl Version {
 
 impl Connection {
     /// 開いた接続のバイトの順。
-    pub(super) const fn order(&self) -> Option<crate::wire::Order> {
+    pub(super) const fn order(&self) -> Option<sake_num::Endian> {
         match self.phase {
             Phase::Open(order) => Some(order),
             Phase::Greeting => None,

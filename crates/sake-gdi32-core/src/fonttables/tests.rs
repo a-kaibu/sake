@@ -30,8 +30,8 @@ proptest! {
 fn the_gothic_faces_reshape_three_scripts() {
     let tags = |name: &str, end: usize| {
         let bytes = sake_testkit::machine_font(name).unwrap();
-        let file = FontFile::parse(&bytes).unwrap();
-        let table = tables_at(&bytes, file.faces[0].directory).unwrap().get(*b"GSUB").unwrap().bytes;
+        let file = FontFile::parse(bytes).unwrap();
+        let table = tables_at(bytes, file.faces[0].directory).unwrap().get(*b"GSUB").unwrap().bytes;
         script_tags(&Reader { bytes: table.get(..end).unwrap_or(table) }).into_iter().map(u32::to_be_bytes).collect::<Vec<_>>()
     };
     assert_eq!(tags("msgothic.ttc", usize::MAX), [*b"hani", *b"kana", *b"latn"]);

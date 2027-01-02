@@ -4,6 +4,7 @@
 //! から、初めの IFD を読む。IFD は項目の数、項目を順に、次の IFD の位置、4 バイトを超える値を項目の順に読む。GPS の IFD は指す項目の
 //! 直後に、Exif の IFD は初めの IFD の値の後に、次の IFD はその後に読む。
 
+use sake_num::Endian;
 use sake_save::Save;
 
 #[cfg(test)]
@@ -79,8 +80,8 @@ enum Stop {
 struct Walk<'a> {
     /// TIFF の中身。
     tiff: &'a [u8],
-    /// バイトの順が小さい方からか。
-    little: bool,
+    /// 数のバイトの順。
+    order: Endian,
     /// 読みの順。
     reads: Vec<Read>,
 }
@@ -105,7 +106,7 @@ pub(super) fn push(reads: &mut Vec<Read>, at: u64, len: u64) -> bool {
 /// - 後: どの読みも中身に収まる @test(sake_windowscodecs_core::incoming::exif::tests::reads_stay_inside_the_data)
 #[must_use]
 pub fn plan(tiff: &[u8]) -> Option<Plan> {
-    let mut walk = Walk { tiff, little: true, reads: Vec::new() };
+    let mut walk = Walk { tiff, order: Endian::Little, reads: Vec::new() };
     match walk.file() {
         Ok(()) => Some(Plan { reads: walk.reads, failure: None }),
         Err(Stop::Failed(result)) => Some(Plan { reads: walk.reads, failure: Some(result) }),
