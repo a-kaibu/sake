@@ -63,6 +63,7 @@ impl Draw {
         let count = self.indices.iter().max().map(|most| host_len(*most).saturating_add(1)).absent(Absent::Empty, 0);
         let mut made = Vertices { places: Vec::with_capacity(count), values: Vec::with_capacity(count.saturating_mul(reads.len())), width: reads.len(), held: Vec::with_capacity(count.saturating_mul(holds.len())), held_width: holds.len() };
         let mut machine = Machine::new(&self.vertex.code, &self.vertex.constants);
+        machine.bank.read.clone_from(&self.vertex.buffers);
         let sheets = Sheets {
             textures: placed(self.vertex_textures.iter().map(|(slot, texture)| (*slot, Some((texture, texture.memory.bytes())))).collect()),
             samplers: placed(self.vertex_samplers.iter().map(|(slot, sampler)| (*slot, Some(sampler))).collect()),
@@ -170,6 +171,7 @@ impl Draw {
             samplers: placed(self.samplers.iter().map(|(slot, sampler)| (*slot, Some(sampler))).collect()),
         };
         let mut machine = Machine::new(&self.pixel.code, &self.pixel.constants);
+        machine.bank.read.clone_from(&self.pixel.buffers);
         let [across, down] = &self.bounds;
         self.each(|face, firsts| {
             let rows = face.outline.rows(i64::from(down.end));

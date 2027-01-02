@@ -1,5 +1,6 @@
 //! COM の面と、物の種類。
 
+use crate::encoder::options::Bag;
 use crate::color::ColorContext;
 use sake_image::{Container, Palette};
 use sake_save::Save;
@@ -111,7 +112,7 @@ pub enum Object {
     /// エンコーダー (番地) の作る絵。
     EncodeFrame(u32),
     /// 絵の設定の入れ物。
-    Options,
+    Options(Bag),
 }
 
 impl Object {
@@ -138,7 +139,7 @@ impl Object {
             Object::Info(_) => Face::Info,
             Object::Encoder(_) => Face::Encoder,
             Object::EncodeFrame(_) => Face::EncodeFrame,
-            Object::Options => Face::Options,
+            Object::Options(_) => Face::Options,
         }
     }
 
@@ -158,7 +159,7 @@ impl Object {
                     Kind::Clipper
                 }
             }
-            Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::Encoder(_) | Object::EncodeFrame(_) | Object::Options => Kind::Filter,
+            Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::Encoder(_) | Object::EncodeFrame(_) | Object::Options(_) => Kind::Filter,
         }
     }
 
@@ -170,7 +171,7 @@ impl Object {
     pub fn holds(&self) -> Vec<u32> {
         match self {
             // ゲストの作った源への参照は、Release がゲストを呼んで返す (DLL の Release)。
-            Object::Factory | Object::Palette(_) | Object::Stream(_) | Object::Decoder(_) | Object::Info(_) | Object::ColorContext(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) | Object::Encoder(_) | Object::Options => Vec::new(),
+            Object::Factory | Object::Palette(_) | Object::Stream(_) | Object::Decoder(_) | Object::Info(_) | Object::ColorContext(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) | Object::Encoder(_) | Object::Options(_) => Vec::new(),
             Object::EncodeFrame(encoder) => vec![*encoder],
             Object::Bitmap(bitmap) => bitmap.holds(),
             Object::Lock(lock) => vec![lock.bitmap()],

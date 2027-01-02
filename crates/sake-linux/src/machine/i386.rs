@@ -22,7 +22,7 @@ use crate::errno::Errno;
 use crate::machine::{Beginning, page_error, Debuggee, Delivered, Machine, Resumed, Return, Stop};
 use crate::mman::{Failure, ProcessMemory};
 use crate::signals::{Caught, Cause};
-use crate::machine::watching;
+use crate::machine::{arch_common, watching};
 use sake_linux_core::ptrace::hardware::{Hardware, Hits};
 use crate::segments::{RECORD, Refused, Reloaded, Segments, UserDesc};
 
@@ -30,6 +30,8 @@ use crate::segments::{RECORD, Refused, Reloaded, Segments, UserDesc};
 const VECTOR: u8 = 0x80;
 /// set_thread_area の番号。
 const SET_THREAD_AREA: u32 = 243;
+/// arch_prctl の番号。
+const ARCH_PRCTL: u32 = 384;
 /// get_thread_area の番号。
 const GET_THREAD_AREA: u32 = 244;
 /// CPUID の番号 1 (機能の語は EDX)。
@@ -227,6 +229,7 @@ impl<X: Executor> Machine for I386<'_, X> {
         match request.number {
             SET_THREAD_AREA => set_thread_area(&mut registers.cpu, &mut registers.segments, memory, at).map(Some),
             GET_THREAD_AREA => get_thread_area(&registers.segments, memory, at).map(Some),
+            ARCH_PRCTL => arch_common::prctl(low32(at)).map(Some),
             _ => Ok(None),
         }
     }

@@ -12,7 +12,7 @@ fn verdana() -> Vec<FontFile> {
     let fonts = sake_testkit::machine_fonts().unwrap();
     ["verdana.ttf", "verdanab.ttf", "verdanai.ttf", "verdanaz.ttf"]
         .iter()
-        .map(|want| FontFile::parse(&fonts.iter().find(|font| font.0 == *want).unwrap().1).unwrap())
+        .map(|want| FontFile::parse(fonts.iter().find(|font| font.0 == *want).unwrap().1).unwrap())
         .collect()
 }
 

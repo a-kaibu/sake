@@ -46,7 +46,7 @@ fn leave(user: &mut User, env: &mut Env<'_>) -> Result<(), End> {
 }
 
 /// WM_MOUSELEAVE。
-const WM_MOUSELEAVE: u32 = 0x02A3;
+use sake_user32_core::wm::WM_MOUSELEAVE;
 
 /// ポインタが動いた後の離れ: 追跡しているウィンドウから、このアプリの別のウィンドウの上へ出たなら追跡を終えて
 /// WM_MOUSELEAVE を積む。どのウィンドウの上でもない所へ出たなら、追跡を終えて離れを届けずに覚える ([`super::Desktop::leaving`])。

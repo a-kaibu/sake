@@ -22,7 +22,7 @@ jobs:
   warm:
     name: warm
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
       actions: read
@@ -67,13 +67,25 @@ jobs:
         with:
           name: flux
           base: ${{ github.event.before }}
+      # 全ての crate を調べる (戻した途中結果から変わった所だけになる)。直前の合流の変更だけを選ぶと、置き換えられた run の分が残らない。
       - name: flux
         continue-on-error: true
         env:
           FLUXFLAGS: -Fcatch-bugs=yes -Ftimings=yes
-          BASE: ${{ github.event.before }}
-        run: sake-ci flux "$BASE"
+        run: sake-ci flux ""
       - uses: ./.github/actions/keep
         continue-on-error: true
         with:
           name: flux
+
+  # Windows の照合の道具も、main で残す。毎時の main の run は 2 時間半に一度なので、道具の源の変わる合流の後は、PR の run が毎回作っていた (11 本の
+  # うち 10 本、62〜107 秒。2027-01-02)。鍵が同じなら戻すだけで終わる。
+  windows-tools:
+    name: windows tools
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/tools

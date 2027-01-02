@@ -417,6 +417,9 @@ opt-level = 2
 opt-level = 2
 [profile.test.package.sake-font]
 opt-level = 2
+# OpenGL の面を画素ごとに塗る計算 (最適化しないと gl2slant が CI で 90 秒を超えた)。
+[profile.test.package.sake-gl]
+opt-level = 2
 # 字形の輪郭を画素にする計算 (最適化しないと glyphdense などの字形の試験が 2 倍かかる)。
 [profile.test.package.sake-gdi32-core]
 opt-level = 2

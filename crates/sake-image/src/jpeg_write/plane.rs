@@ -1,6 +1,6 @@
 //! 画素から、ブロックに分ける成分の面を作る: 色の変換、端の複写、色差の間引き。
 
-use sake_num::{Clamped, host_len};
+use sake_num::{Absent, Clamped, OrAbsent as _, host_len};
 
 use super::dct::{Block, forward};
 use super::tables::Quantizer;
@@ -25,22 +25,29 @@ pub(super) struct Component {
     samples: Vec<u8>,
     /// 使う量子化の表。
     pub quantizer: Quantizer,
+    /// MCU の中のブロックの数 (横と縦)。
+    pub factors: [u32; 2],
+    /// 量子化の表の値 (行の順)。
+    steps: [u8; 64],
 }
 
 impl Component {
     /// SOF0 の標本化の比。
-    pub fn sampling(&self, color: bool) -> u8 {
-        if color && self.quantizer == Quantizer::Luma { 0x22 } else { 0x11 }
+    pub fn sampling(&self) -> u8 {
+        let [across, down] = self.factors;
+        u8::clamped(across.saturating_mul(16).saturating_add(down))
     }
 
     /// 横 `x`・縦 `y` 番目のブロックの量子化した係数。絵の掛からないブロックは、MCU の中で直前に書いたブロックの直流だけを持つ:
     /// 右にはみ出せば左のブロック、下にはみ出せば上の段の右端のブロック。
     pub fn coefficients(&self, At { x, y }: At) -> Block {
         let [across, down] = self.blocks;
-        // はみ出すのは、MCU が横 2 ブロックの明るさだけ。
-        let from = if y < down { x } else { x | 1 };
+        let [wide, _] = self.factors;
+        // 下にはみ出した段は、上の段の MCU の右端を写す。
+        let end = x.checked_rem(wide).absent(Absent::Unset, 0);
+        let from = if y < down { x } else { x.saturating_sub(end).saturating_add(wide.saturating_sub(1)) };
         let last = [from.min(across.saturating_sub(1)), y.min(down.saturating_sub(1))];
-        let mut block = forward(&self.block(last), self.quantizer);
+        let mut block = forward(&self.block(last), &self.steps);
         if last != [x, y] {
             let [dc, ..] = block;
             block = [0; 64];
@@ -104,17 +111,25 @@ fn deepened(mut plane: Vec<u8>, stride: usize, lines: usize) -> Vec<u8> {
     plane
 }
 
-/// 2x2 を一つにする。丸めに足す値は左から 1・2 を繰り返す。
-fn halved(full: &[u8], stride: usize) -> Vec<u8> {
-    let mut out = Vec::with_capacity(full.len() / 4);
-    for pair in full.chunks_exact(stride.saturating_mul(2)) {
-        let (above, below) = pair.split_at(stride.min(pair.len()));
-        let (above, _) = above.as_chunks::<2>();
-        let (below, _) = below.as_chunks::<2>();
-        for ((&[a, b], &[c, d]), bias) in above.iter().zip(below).zip([1_u16, 2].into_iter().cycle()) {
-            let sum = [a, b, c, d].into_iter().fold(bias, |sum, value| sum.saturating_add(u16::from(value)));
-            out.push(u8::clamped(sum >> 2));
+/// `across` × `down` の画素を一つにする (横も縦も 1 か 2)。丸めに足す値は IJG と同じ: 縦横半分は左から 1・2、横半分は 0・1、縦半分は 1。
+fn reduced(full: &[u8], stride: usize, [across, down]: [u32; 2]) -> Vec<u8> {
+    let biases: [u16; 2] = match (across, down) {
+        (2, 2) => [1, 2],
+        (2, 1) => [0, 1],
+        (1, 2) => [1, 1],
+        _ => return full.to_vec(),
+    };
+    let (across, down) = (host_len(across), host_len(down));
+    let shift = across.saturating_mul(down).trailing_zeros();
+    let mut out = Vec::with_capacity(full.len() >> shift);
+    for band in full.chunks_exact(stride.saturating_mul(down)) {
+        let mut sums: Vec<u16> = biases.into_iter().cycle().take(stride >> across.trailing_zeros()).collect();
+        for row in band.chunks_exact(stride) {
+            for (sum, group) in sums.iter_mut().zip(row.chunks_exact(across)) {
+                *sum = group.iter().fold(*sum, |sum, &value| sum.saturating_add(u16::from(value)));
+            }
         }
+        out.extend(sums.into_iter().map(|sum| u8::clamped(sum >> shift)));
     }
     out
 }
@@ -124,19 +139,22 @@ pub(super) fn components(header: &Header, rows: &[u8]) -> Vec<Component> {
     let (width, height) = (host_len(header.width), host_len(header.height));
     let blocks = [header.width.div_ceil(8), header.height.div_ceil(8)];
     let padded = |side: u32, to: u32| host_len(side.div_ceil(to).saturating_mul(to));
-    let plane = |samples, stride, blocks, quantizer| Component { stride, blocks, samples, quantizer };
+    let quality = header.quality;
+    let plane = move |samples, stride, blocks, (quantizer, factors): (Quantizer, [u32; 2])| Component { stride, blocks, samples, quantizer, factors, steps: quantizer.steps(quality) };
     match header.pixels {
         Pixels::Gray => {
             let stride = padded(header.width, 8);
             let samples = widened(rows.iter().copied(), width, stride, padded(header.height, 8));
-            vec![plane(samples, stride, blocks, Quantizer::Luma)]
+            vec![plane(samples, stride, blocks, (Quantizer::Luma, [1, 1]))]
         }
         Pixels::Bgr => {
             let (pixels, _) = rows.as_chunks::<3>();
-            let (stride, lines) = (padded(header.width, 16), padded(header.height, 16));
+            let factors @ [across, down] = header.sampling.factors();
+            let stride = padded(header.width, across.saturating_mul(8));
+            let lines = padded(header.height, down.saturating_mul(8));
             // 色差の下の端は、間引いた後の行を複写する。
-            let even = padded(header.height, 2);
-            let half = [header.width.div_ceil(2).div_ceil(8), header.height.div_ceil(2).div_ceil(8)];
+            let filled = padded(header.height, down);
+            let half = [header.width.div_ceil(across).div_ceil(8), header.height.div_ceil(down).div_ceil(8)];
             let channel = |index: usize| {
                 let values = pixels.iter().take(width.saturating_mul(height)).map(move |&pixel| {
                     let [y, cb, cr] = converted(pixel);
@@ -146,13 +164,14 @@ pub(super) fn components(header: &Header, rows: &[u8]) -> Vec<Component> {
                         _ => cr,
                     }
                 });
-                widened(values, width, stride, if index == 0 { lines } else { even })
+                widened(values, width, stride, if index == 0 { lines } else { filled })
             };
-            let chroma = |index| deepened(halved(&channel(index), stride), stride / 2, lines / 2);
+            let narrow = stride >> across.trailing_zeros();
+            let chroma = |index| deepened(reduced(&channel(index), stride, factors), narrow, lines >> down.trailing_zeros());
             vec![
-                plane(channel(0), stride, blocks, Quantizer::Luma),
-                plane(chroma(1), stride / 2, half, Quantizer::Chroma),
-                plane(chroma(2), stride / 2, half, Quantizer::Chroma),
+                plane(channel(0), stride, blocks, (Quantizer::Luma, factors)),
+                plane(chroma(1), narrow, half, (Quantizer::Chroma, [1, 1])),
+                plane(chroma(2), narrow, half, (Quantizer::Chroma, [1, 1])),
             ]
         }
     }

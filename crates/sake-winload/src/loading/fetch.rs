@@ -33,13 +33,38 @@ pub struct Plug {
 /// 読んだ DLL (名前から)。
 pub type Found = BTreeMap<String, Plug>;
 
+/// 依存の DLL を探す所。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub(super) enum Search {
+    /// 実行ファイルのディレクトリから (旗 0)。
+    Standard,
+    /// 実行ファイルのディレクトリの代わりに、読み込む DLL のディレクトリから (LOAD_WITH_ALTERED_SEARCH_PATH と完全な名前)。
+    Altered(HostPath),
+    /// LOAD_LIBRARY_SEARCH_* の旗の指す所だけから。現在のディレクトリと `PATH` は探さない。
+    Flagged {
+        /// 読み込む DLL のディレクトリ (LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR)。
+        dll_dir: Option<HostPath>,
+        /// 実行ファイルのディレクトリ (LOAD_LIBRARY_SEARCH_APPLICATION_DIR・LOAD_LIBRARY_SEARCH_DEFAULT_DIRS)。
+        exe_dir: bool,
+    },
+    /// ALTERED と LOAD_LIBRARY_SEARCH_* の組み合わせ。依存を探すことになれば失敗する。
+    Conflicting,
+}
+
+impl Search {
+    /// 実行ファイルと同じ所の DLL を使わないか。
+    const fn hides_exe_dir(&self) -> bool {
+        matches!(self, Search::Altered(_) | Search::Flagged { exe_dir: false, .. } | Search::Conflicting)
+    }
+}
+
 /// ファイルを読む段の状態。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Fetch {
     /// 読み込む DLL の名前 (小文字、拡張子つき)。
     root: String,
-    /// 依存を、実行ファイルのディレクトリの代わりに、このディレクトリから探す (LOAD_WITH_ALTERED_SEARCH_PATH と完全な名前)。
-    altered: Option<HostPath>,
+    /// 依存を探す所。
+    search: Search,
     /// 読んだ DLL。
     found: Found,
     /// まだ探していない依存の名前。
@@ -63,12 +88,12 @@ pub struct Reading {
 
 /// 名前だけの `root` (小文字、拡張子つき) を探し始める。読み込み終えたときの最後のエラーは `left`。
 pub(super) fn named(root: String, left: Option<WinError>) -> Fetch {
-    Fetch { needs: vec![root.clone()], root, altered: None, found: Found::new(), left }
+    Fetch { needs: vec![root.clone()], root, search: Search::Standard, found: Found::new(), left }
 }
 
-/// 決まった道筋 `path` の `root` を読み始める。依存は `altered` のディレクトリから (無ければ実行ファイルのディレクトリから) 探す。
-pub(super) fn at_path(root: String, path: HostPath, altered: Option<HostPath>) -> Reading {
-    Reading { name: root.clone(), fetch: Fetch { root, altered, found: Found::new(), needs: Vec::new(), left: None }, path, later: Vec::new() }
+/// 決まった道筋 `path` の `root` を読み始める。依存は `search` の所から探す。
+pub(super) fn at_path(root: String, path: HostPath, search: Search) -> Reading {
+    Reading { name: root.clone(), fetch: Fetch { root, search, found: Found::new(), needs: Vec::new(), left: None }, path, later: Vec::new() }
 }
 
 /// ファイルを読む頼み。
@@ -84,7 +109,11 @@ fn given_up(loads: &mut dyn Loading, error: WinError) -> Turn {
 /// まだ探していない依存を一つずつ探す。全て揃えば置く。
 pub(super) fn advance(loads: &mut dyn Loading, mut fetch: Fetch) -> Turn {
     while let Some(name) = fetch.needs.pop() {
-        if let Some(tries) = tries(loads, &name, fetch.altered.as_ref())? {
+        if let Some(tries) = tries(loads, &name, &fetch.search)? {
+            // 重ねた旗は、OS にない依存を探す段で断る (Windows 実機 guest/loadsearch.golden の combined flags)。
+            if fetch.search == Search::Conflicting && !in_system(loads, &name) {
+                return given_up(loads, WinError::INVALID_PARAMETER);
+            }
             return look(loads, (fetch, name), tries);
         }
     }
@@ -95,8 +124,8 @@ pub(super) fn advance(loads: &mut dyn Loading, mut fetch: Fetch) -> Turn {
 }
 
 /// 読んだ DLL を置く頼み。
-fn placing(Fetch { root, altered, found, left, .. }: Fetch) -> Step<Errand, Next> {
-    Step::Ask(Errand::Place(Placing { root: root.clone(), found, altered: altered.is_some() }), Next::Placed(root, left))
+fn placing(Fetch { root, search, found, left, .. }: Fetch) -> Step<Errand, Next> {
+    Step::Ask(Errand::Place(Placing { root: root.clone(), found, altered: search.hides_exe_dir() }), Next::Placed(root, left))
 }
 
 /// 依存 `name` を道筋 `later` の後ろから順に読む。どこにも無ければ、OS の DLL は読まずに済み、他は ERROR_MOD_NOT_FOUND で断る。
@@ -117,19 +146,30 @@ fn in_system(loads: &dyn Loading, name: &str) -> bool {
 }
 
 /// 依存 `name` を探す道筋 (後ろから順に試す)。読み込んだ DLL・KnownDLLs・C のランタイム・実行ファイルと同じ所の DLL は探さない (`None`)。
-/// 他は、`altered` か実行ファイルのディレクトリ、OS のディレクトリ、現在のディレクトリ、`PATH` の順。OS にある DLL は OS のディレクトリの番で
-/// それになる。
-fn tries(loads: &dyn Loading, name: &str, altered: Option<&HostPath>) -> Result<Option<Vec<HostPath>>, Halt> {
-    if loads.placed(name).is_some() || known(name) || loads.runtime(name) || (altered.is_none() && loads.beside_exe(name)) {
+/// 他は、`search` のディレクトリ、OS のディレクトリ、現在のディレクトリ、`PATH` の順。OS にある DLL は OS のディレクトリの番で
+/// それになる。[`Search::Flagged`] は、指す所の後は OS のディレクトリだけ。
+fn tries(loads: &dyn Loading, name: &str, search: &Search) -> Result<Option<Vec<HostPath>>, Halt> {
+    if loads.placed(name).is_some() || known(name) || loads.runtime(name) || (*search == Search::Standard && loads.beside_exe(name)) {
         return Ok(None);
     }
     let root = HostPath::new(Vec::new());
-    let mut tries = vec![inside(altered.absent(Absent::Omitted, &root), name)];
+    let firsts = match search {
+        Search::Standard => [Some(&root), None],
+        Search::Altered(dir) => [Some(dir), None],
+        Search::Flagged { dll_dir, exe_dir } => [dll_dir.as_ref(), exe_dir.then_some(&root)],
+        Search::Conflicting => [None, None],
+    };
+    let mut tries: Vec<HostPath> = firsts.into_iter().flatten().map(|dir| inside(dir, name)).collect();
     if in_system(loads, name) {
+        tries.reverse();
         return Ok(Some(tries));
     }
     for dir in [&["Windows", "system32"][..], &["Windows", "System"], &["Windows"]] {
         tries.push(inside(&HostPath::new(dir.iter().map(|part| Wtf8::from(*part)).collect()), name));
+    }
+    if matches!(search, Search::Flagged { .. }) {
+        tries.reverse();
+        return Ok(Some(tries));
     }
     tries.push(inside(loads.current_dir(), name));
     let page = NamePage::ansi(loads.code_page());

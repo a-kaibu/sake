@@ -195,6 +195,9 @@ impl Process {
             }
             Exit::Syscall => {
                 self.libc.kin.company = company;
+                if sake_mac_core::membership::asks(self.cpu.reg(Reg::Rax)) {
+                    self.enroll();
+                }
                 let asked = host.now().nanos();
                 let mut service = Service { memory: ProcessMemory { space: spaces.of(self.process), layout: &mut self.layout }, files: &mut *files, host, input, pipe: &mut self.pipe, libc: &mut self.libc, pending: &mut self.pending, signals: &mut self.signals };
                 let called = service.call(&mut self.cpu)?;

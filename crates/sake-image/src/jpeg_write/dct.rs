@@ -2,7 +2,6 @@
 
 use sake_num::{Absent, Clamped, OrAbsent as _};
 
-use super::tables::Quantizer;
 
 /// 量子化した係数 (行の順)。
 pub(super) type Block = [i16; 64];
@@ -67,9 +66,9 @@ pub(super) fn transform(samples: &[u8; 64]) -> [i32; 64] {
 }
 
 /// DCT して、表の値の 8 倍で割る (半分は 0 から遠い方へ丸める)。
-pub(super) fn forward(samples: &[u8; 64], quantizer: Quantizer) -> Block {
+pub(super) fn forward(samples: &[u8; 64], steps: &[u8; 64]) -> Block {
     let mut block = [0; 64];
-    for ((out, value), step) in block.iter_mut().zip(transform(samples)).zip(quantizer.steps()) {
+    for ((out, value), step) in block.iter_mut().zip(transform(samples)).zip(*steps) {
         let divisor = u32::from(step) << 3;
         // 表の値は 1 以上なので、割る数は 0 にならない。
         let magnitude = i16::clamped(value.unsigned_abs().saturating_add(divisor >> 1).checked_div(divisor).absent(Absent::Unset, 0));

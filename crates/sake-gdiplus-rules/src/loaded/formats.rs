@@ -4,6 +4,8 @@ use sake_geom::Size;
 use sake_vector::real::Real;
 use super::*;
 use super::exif;
+use crate::frames::{self, Animation, Canvas, Header, Layer};
+use sake_image::{Stage, gif_stage};
 
 /// PNG の塊 `name` の中身 (画素の塊より前だけを探す)。
 pub(super) fn chunk(data: &[u8], name: [u8; 4]) -> Option<&[u8]> {
@@ -247,21 +249,51 @@ pub(super) fn jpeg(picture: &Picture) -> Result<Kept, Refusal> {
     }
 }
 
-/// GIF の絵を持ち直す。絵が一つなら 8 ビットの索引で、複数なら最初の絵を画面に重ねた 32 ビット。
-pub(super) fn gif(file: &File, data: &[u8]) -> Result<Kept, Refusal> {
+/// GIF の絵を持ち直す。絵が一つなら 8 ビットの索引で、複数なら画面に順に重ねた 32 ビット。コマとプロパティも作る。
+pub(super) fn gif(file: &File, data: &[u8]) -> Result<(Kept, Animation, (u32, u32)), Refusal> {
     let picture = file.pictures.first().ok_or(Refusal::Invalid)?;
-    let screen = *data.get(6..).and_then(|rest| rest.first_chunk::<4>()).ok_or(Refusal::Invalid)?;
-    let screen = (u32::from(u16::from_le_bytes([screen[0], screen[1]])), u32::from(u16::from_le_bytes([screen[2], screen[3]])));
+    let stage = gif_stage(data).ok_or(Refusal::Unmeasured)?;
     let Format::Index(depth) = picture.format else { return Err(Refusal::Unmeasured) };
-    if (picture.size.width, picture.size.height) != screen {
+    if stage.shown.len() != file.pictures.len() {
         return Err(Refusal::Unmeasured);
     }
+    let global = stage.global.as_deref().map(|colors| (colors, stage.background));
+    let items = frames::items(Header { shown: &stage.shown, loops: stage.loops, global });
+    let count = u32::try_from(file.pictures.len()).map_err(|_| Refusal::Unmeasured)?;
     if file.pictures.len() > 1 {
-        return indexed(picture, depth, true);
+        let mut frames = composed(file, &stage)?;
+        let first = frames.first().ok_or(Refusal::Invalid)?;
+        let width = sake_num::host_len(stage.screen.0.checked_mul(4).ok_or(Refusal::Unmeasured)?);
+        let rows = first.chunks(width.max(1)).map(<[u8]>::to_vec).collect();
+        frames.shrink_to_fit();
+        return Ok((Kept::direct(Shape::Argb32, rows), Animation { count, frames, items }, stage.screen));
+    }
+    if (picture.size.width, picture.size.height) != stage.screen {
+        return Err(Refusal::Unmeasured);
     }
     let colors = picture.palette.as_ref().ok_or(Refusal::Unmeasured)?.colors();
     let flags = if colors.iter().any(|color| color >> 24 != 0xff) { PALETTE_ALPHA } else { 0 };
     let width = picture.size.width;
     let rows = rows(picture, |row| indices(row, depth, width).collect())?;
-    Ok(Kept { shape: Shape::Index8, palette: (flags, colors.to_vec()), rows })
+    Ok((Kept { shape: Shape::Index8, palette: (flags, colors.to_vec()), rows }, Animation { count, frames: Vec::new(), items }, stage.screen))
+}
+
+/// 絵を順に画面に重ねたコマ。下地は、初めの絵に透明な番目があればその色の透明、無ければ全体の表の背景の色。
+fn composed(file: &File, stage: &Stage) -> Result<Vec<Vec<u8>>, Refusal> {
+    let first = file.pictures.first().ok_or(Refusal::Invalid)?;
+    let transparent = stage.shown.first().and_then(|shown| shown.clear);
+    let ground = match transparent {
+        Some(index) => first.palette.as_ref().and_then(|palette| palette.colors().get(usize::from(index)).copied()),
+        None => stage.global.as_ref().and_then(|colors| colors.get(usize::from(stage.background)).copied()),
+    }
+    .ok_or(Refusal::Unmeasured)?;
+    let mut layers = Vec::with_capacity(file.pictures.len());
+    for (picture, &shown) in file.pictures.iter().zip(&stage.shown) {
+        let Format::Index(depth) = picture.format else { return Err(Refusal::Unmeasured) };
+        let colors = picture.palette.as_ref().ok_or(Refusal::Unmeasured)?.colors().to_vec();
+        let width = picture.size.width;
+        let rows = rows(picture, |row| indices(row, depth, width).collect())?;
+        layers.push(Layer { shown, width, rows, colors });
+    }
+    frames::compose(Canvas { size: stage.screen, ground, layers: &layers }).ok_or(Refusal::Unmeasured)
 }

@@ -54,12 +54,14 @@ proptest! {
         prop_assert_eq!(set_pen_dash_cap(world.state(true), (pen, EnumNumber(dash))), ok());
         prop_assert_eq!(set_pen_line_join(world.state(true), (pen, EnumNumber(join))), ok());
         prop_assert_eq!(set_pen_miter_limit(world.state(true), (pen, limit)), ok());
+        prop_assert_eq!(set_pen_mode(world.state(true), (pen, EnumNumber(join))), ok());
         let mut ends = sake_gdiplus_rules::pen::ends::Ends::default();
         (ends.start, ends.finish, ends.join) = (start, finish, join);
         ends.set_dash(dash);
         ends.set_miter(limit);
+        ends.mode = join;
         prop_assert_eq!(world.pens.get(&1).map(|found| found.ends), Some(ends));
-        for get in [get_pen_start_cap, get_pen_end_cap, get_pen_dash_cap, get_pen_line_join, get_pen_miter_limit] {
+        for get in [get_pen_start_cap, get_pen_end_cap, get_pen_dash_cap, get_pen_line_join, get_pen_miter_limit, get_pen_mode] {
             prop_assert_eq!(get(world.state(true), (pen, Va::new(BASE))), ok());
             prop_assert_eq!(get(world.state(true), (pen, Va::new(0))), Ok(status(Status::InvalidParameter)));
             prop_assert_eq!(get(world.state(true), (GpPen(0), Va::new(BASE))), Ok(status(Status::InvalidParameter)));

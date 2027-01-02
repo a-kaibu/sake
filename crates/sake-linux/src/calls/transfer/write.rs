@@ -269,6 +269,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Sink::Name(_) | Sink::IdMap(..) | Sink::TimeOffsets(_) => return Err(Errno::Invalid.into()),
             Sink::Device(Device::Null | Device::Zero | Device::Random | Device::Urandom) => data.len(),
             Sink::Device(Device::Full) => return Err(Errno::NoSpace.into()),
+            Sink::Device(Device::KernelLog) => return Err(state("書くために開けない装置へ書いた").into()),
             Sink::Device(Device::Ptmx | Device::Tty | Device::Terminal(_)) => self.terminal_send(fd, data)?,
             Sink::Host(_) if data.is_empty() => 0,
             Sink::Host(stream) => {

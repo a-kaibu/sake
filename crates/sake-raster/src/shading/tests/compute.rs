@@ -1,5 +1,7 @@
 //! コンピュートシェーダーの語を読む試験。
 use super::*;
+use crate::shading::program::Layout;
+use crate::shading::element::{Class, Element as Viewed};
 
 /// d3dcompiler_47 が `[numthreads(4,1,1)] o[id.x] = id.x * 3 + 1` を cs_5_0 でコンパイルした命令の語 (guest/d3d11compute.c の TRIPLE)。
 const TRIPLE: [u32; 30] = [
@@ -10,7 +12,7 @@ const TRIPLE: [u32; 30] = [
 /// 口 0 の `bytes` に向けて `code` の組 `at` を進めた、口の語の並びと残った分け持つ記憶。
 fn dispatched(code: Recipe, bytes: Vec<u8>, at: [u32; 3]) -> (Vec<u32>, Vec<Window>) {
     let program = Program::new(Rc::new(code), Vec::new());
-    let mut bank = Bank { read: Vec::new(), written: vec![Window { slot: 0, bytes, count: 0 }], shared: Vec::new() };
+    let mut bank = Bank { read: Vec::new(), written: vec![Window { slot: 0, bytes, count: 0, element: Viewed::WORD, layout: Layout::Typed(Class::Uint) }], shared: Vec::new() };
     group(&program, at, &mut bank);
     (bank.written[0].bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect(), bank.shared)
 }

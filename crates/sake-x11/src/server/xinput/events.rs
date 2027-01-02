@@ -1,10 +1,10 @@
 //! XInput2 の出来事 (GenericEvent) の組み立てと届け先。順と欄は Xorg の `eventconvert.c`・`enterleave.c` に合わせる。
 
 use sake_geom::Point;
-use sake_num::{Absent, OrAbsent as _};
+use sake_num::{Absent, Endian, OrAbsent as _};
 
 use crate::server::{Client, Connection, ROOT, Server, WindowId};
-use crate::wire::{Order, Writer};
+use crate::wire::Writer;
 
 /// `GenericEvent` の番号。
 const GENERIC: u8 = 35;
@@ -120,7 +120,7 @@ impl Server {
         let at = self.pointer.at;
         let focused = self.focused(notice.window);
         // Xorg の出入り・焦点の出来事の順直し (`SXIEnterEvent`) は、後ろに続くボタンの旗を写さないので、順の違う相手には 0。
-        let swapped = self.clients.get(&client).and_then(Connection::order) == Some(Order::Big);
+        let swapped = self.clients.get(&client).and_then(Connection::order) == Some(Endian::Big);
         let buttons = self.pointer.down.filter(|_| !swapped);
         self.generic(client, (notice.kind, notice.device), |out| {
             let out = out

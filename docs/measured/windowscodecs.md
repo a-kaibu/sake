@@ -810,3 +810,18 @@ XMP を持つアプリの拡張 (名前が `XMP DataXMP`、ゲスト wicstreamgi
 - 流れが書き込みを受け取らなくても WritePixels は S_OK で、行は書いた数に入る。64KiB の区切りを失った後のエンコーダーの Commit は
   何度でも INTERNALERROR。Commit で書く残りを失っても S_OK。
 - WriteSource は、白黒と灰色の源を 8bppGray へ、色の源を 24bppBGR へ、形式の変換器と同じ画素で読み替える。
+
+## 絵の設定の IPropertyBag2 (guest/wicencbag)
+
+- 性質は順に、JPEG が Luminance・Chrominance・ImageQuality・BitmapTransform・SuppressApp0・JpegYCrCbSubsampling・ハフマン表の 4 つ、
+  PNG が InterlaceOption・FilterOption、BMP が EnableV5Header32bppBGRA。dwType は 1、cfType と clsid は 0。
+- CountProperties(NULL) は E_INVALIDARG。GetPropertyInfo は出力先の NULL が E_INVALIDARG、数を超える範囲が VALUEOUTOFRANGE (数は書かない)、
+  0 個は S_OK。名前は CoTaskMemFree で返すブロック。
+- Read と Write の名前は大文字と小文字を区別し、知らない名前は E_FAIL。書いていない性質の VARIANT は、画質と表が VT_EMPTY、他は型を持つ 0。
+  プロセスで最初の Read は最後のエラーを 0 にする。
+- Write は種類の違う VARIANT を PROPERTYUNEXPECTEDTYPE にし、値を変えない。並んだ性質は順に書き、失敗で終わる。範囲は調べない。
+- 絵の Initialize で調べる。画質は単精度で 100 倍して切り捨て (1 より小さければ 1、NaN と -0 も 1)、0 から 1 の外は VALUEOUTOFRANGE。
+  間引きは 0・1 が 4:2:0、2 が 4:2:2、3 が 4:4:4、4 が 4:4:0、5 以上は E_INVALIDARG。SuppressApp0 は 0 と 0xFFFF だけで、真なら JFIF を
+  書かない。FilterOption は 7 以上が VALUEOUTOFRANGE。失敗した絵は Initialize の前のままで、やり直せる。
+- 違う形式のエンコーダーの入れ物を渡した Initialize は E_INVALIDARG。NULL は既定の設定。
+- BitmapTransform は WritePixels の画素を変えない (WriteSource では回して裏返す)。
