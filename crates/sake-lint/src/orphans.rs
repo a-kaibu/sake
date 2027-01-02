@@ -56,14 +56,14 @@ pub(crate) enum Declared {
 
 /// `items` の中の宣言。
 pub(crate) fn declared(items: &[Item]) -> Vec<Declared> {
-    let of = |item: &Item| match item {
-        Item::Mod(module) => Some(Declared::Module {
-            name: module.ident.unraw().to_string(),
-            written: path_attribute(&module.attrs),
-            inner: module.content.as_ref().map(|(_, items)| declared(items)),
-        }),
-        Item::Macro(call) if call.mac.path.is_ident("include") => call.mac.parse_body::<LitStr>().ok().map(|text| Declared::Include(text.value())),
-        _ => None,
+    let of = |item: &Item| {
+        if let Item::Mod(module) = item {
+            let inner = module.content.as_ref().map(|(_, items)| declared(items));
+            return Some(Declared::Module { name: module.ident.unraw().to_string(), written: path_attribute(&module.attrs), inner });
+        }
+        let Item::Macro(call) = item else { return None };
+        let text = call.mac.path.is_ident("include").then(|| call.mac.parse_body::<LitStr>().ok())??;
+        Some(Declared::Include(text.value()))
     };
     items.iter().filter_map(of).collect()
 }

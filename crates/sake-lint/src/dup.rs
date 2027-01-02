@@ -20,7 +20,7 @@
 //! 意図した写し (独立に書いた参照実装など) は docs/dup-known.tsv に、種類・場所・理由を書く。
 //! 表に無い重複も、もう重複していない表の行も違反にする。
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{Repo, Report};
 
@@ -55,7 +55,7 @@ type Group = (Kind, Sites);
 
 /// リポジトリの重複の組。
 fn groups(repo: &Repo, report: &mut Report) -> Vec<Group> {
-    let mut same: HashMap<(Kind, Key), Sites> = HashMap::new();
+    let mut same: BTreeMap<(Kind, Key), Sites> = BTreeMap::new();
     for (path, _) in repo.rust().filter(|(path, _)| *path != GENERATED) {
         let Some(facts) = repo.facts(path, report) else { continue };
         for unit in &facts.copies {

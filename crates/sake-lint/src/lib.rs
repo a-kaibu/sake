@@ -176,7 +176,7 @@ impl Repo {
 
     /// 全ての Rust のファイルの事実を、並べて集める。規則は同じ順にファイルを見るので、先に集めないと互いを待つ。
     fn read_all(&self) {
-        let files: Vec<&File> = self.files.iter().filter(|(path, _)| path.ends_with(".rs")).map(|(_, file)| file).collect();
+        let files: Vec<&File> = self.files.iter().filter(|(path, _)| Path::new(path).extension().is_some_and(|extension| extension == "rs")).map(|(_, file)| file).collect();
         let next = AtomicUsize::new(0);
         std::thread::scope(|scope| {
             for _ in 0..std::thread::available_parallelism().map_or(1, usize::from) {
