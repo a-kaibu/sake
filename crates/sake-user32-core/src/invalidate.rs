@@ -153,7 +153,7 @@ pub fn update_sides(bounds: Option<Area>) -> Option<[i32; 4]> {
 }
 
 /// ウィンドウの表の外の状態。
-pub trait Screens {
+pub trait Screens: crate::updatewindow::GuestClasses {
     /// `hwnd` が動画を映すウィンドウか。
     fn is_screen(&self, hwnd: Hwnd) -> bool;
 }

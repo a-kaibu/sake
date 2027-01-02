@@ -6,7 +6,7 @@ use sake_winapi::args::{Flags, Hrgn, Hwnd};
 use sake_winapi::step::{Operation, Step};
 use sake_winapi::word::TRUE;
 
-use super::{Reach, Redraw, RedrawWindow, Redrawing, read};
+use super::{Reach, Redraw, RedrawWindow, read};
 use crate::invalidate::{Screens, View};
 use crate::paints::Paints;
 use crate::testing::{Styled, guest_of, no_strays, thread_of, windows_styled};
@@ -55,7 +55,7 @@ proptest! {
         let (mut paints, mut memory) = (Paints::default(), sake_ordered::BTreeMap::new());
         paints.open(WINDOW);
         let view = View { windows: &windows, paints: &mut paints, strays: no_strays(), screens: &Nothing, thread: thread_of(1), guest: guest_of(&mut memory) };
-        let answered = RedrawWindow::start(Redrawing { view, classes: &Nothing }, (WINDOW, Va::new(0), Hrgn(0), Flags(flags)));
+        let answered = RedrawWindow::start(view, (WINDOW, Va::new(0), Hrgn(0), Flags(flags)));
         prop_assert!(matches!(answered, Ok(Step::Done(answer)) if answer.value == TRUE));
         prop_assert!(paints.get(WINDOW).is_some_and(|paint| paint.update.bounds().is_none()));
     }

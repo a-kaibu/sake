@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_geom::Point;
 use sake_raster::gdi::region::Area;
-use sake_winapi::args::{Bool32, Flags, Hwnd};
+use sake_winapi::args::{Bool32, Hwnd};
 use sake_winapi::guest::Va;
 use sake_winapi::step::Answer;
 use sake_winapi::word::{FALSE, TRUE};
@@ -21,6 +21,12 @@ const RECT: u32 = 0x0001_0000;
 const WINDOW: Hwnd = Hwnd(2);
 
 struct NoScreen;
+
+impl crate::updatewindow::GuestClasses for NoScreen {
+    fn guest_class(&self, _: Hwnd) -> bool {
+        false
+    }
+}
 
 impl Screens for NoScreen {
     fn is_screen(&self, _: Hwnd) -> bool {
@@ -101,7 +107,8 @@ proptest! {
         paints.open(child);
         let chosen: &[Hwnd] = if reached { &[child] } else { &[] };
         let area = Area { left: 0, top: 0, right: 4, bottom: 4 };
-        prop_assert!(change_reaching(&windows, &mut paints, WINDOW, &[area], Change::Add { erase }, chosen).is_ok());
+        let changed = change_reaching(&windows, &mut paints, WINDOW, &[area], Change::Add { erase }, chosen);
+        prop_assert!(changed.is_ok());
         prop_assert_eq!(paints.get(child).is_some_and(|paint| paint.erase), reached && paints.get(child).is_some_and(|paint| paint.update.pending()));
     }
 }

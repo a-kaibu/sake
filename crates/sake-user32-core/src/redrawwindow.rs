@@ -13,7 +13,7 @@ use sake_winapi::word::TRUE;
 use crate::border::Border;
 use crate::cases::User32Case;
 use crate::invalidate::{self, Change};
-use crate::updatewindow::{Flush, GuestClasses, UpdateWindow, Updating};
+use crate::updatewindow::{Flush, UpdateWindow, Updating};
 
 /// RDW_INVALIDATE。
 const INVALIDATE: u32 = 0x0001;
@@ -80,23 +80,13 @@ pub const fn read(flags: u32) -> Option<Redraw> {
     Some(Redraw::Invalidate { reach, erase: flags & ERASE != 0, frame: flags & FRAME != 0, now: flags & UPDATENOW != 0 })
 }
 
-/// RedrawWindow の借りる状態。
-pub struct Redrawing<'a> {
-    /// 描き直しの状態と呼んだプログラムのメモリ。
-    pub view: invalidate::View<'a>,
-    /// クラスの区別。
-    pub classes: &'a dyn GuestClasses,
+/// `hwnd` の子孫に描き直しの残るものがあるか。
+fn pending_below(view: &invalidate::View<'_>, hwnd: Hwnd) -> bool {
+    view.windows.descendants(hwnd).iter().any(|child| view.paints.get(*child).is_some_and(|paint| paint.update.pending()))
 }
 
-impl Redrawing<'_> {
-    const fn updating(&mut self) -> Updating<'_> {
-        Updating { windows: self.view.windows, paints: self.view.paints, classes: self.classes, thread: self.view.thread }
-    }
-
-    /// `hwnd` の子孫に描き直しの残るものがあるか。
-    fn pending_below(&self, hwnd: Hwnd) -> bool {
-        self.view.windows.descendants(hwnd).iter().any(|child| self.view.paints.get(*child).is_some_and(|paint| paint.update.pending()))
-    }
+const fn updating<'a>(view: &'a mut invalidate::View<'_>) -> Updating<'a> {
+    Updating { windows: view.windows, paints: view.paints, classes: view.screens, thread: view.thread }
 }
 
 fn refused() -> Halt {
@@ -114,25 +104,25 @@ pub struct RedrawWindow;
 
 impl Operation for RedrawWindow {
     type Args = (Hwnd, Va, Hrgn, Flags);
-    type State<'a> = Redrawing<'a>;
+    type State<'a> = invalidate::View<'a>;
     type Ask = Flush;
     type Next = ();
 
-    fn start(mut state: Redrawing<'_>, (hwnd, rect, region, flags): Self::Args) -> Result<Step<Flush, ()>, Halt> {
-        state.view.own(hwnd)?;
+    fn start(mut state: invalidate::View<'_>, (hwnd, rect, region, flags): Self::Args) -> Result<Step<Flush, ()>, Halt> {
+        state.own(hwnd)?;
         if region.0 != 0 {
             return Err(refused());
         }
-        let given = state.view.rectangle(rect)?;
+        let given = state.rectangle(rect)?;
         match read(flags.0).ok_or_else(refused)? {
             Redraw::Now => {
-                if state.view.paints.get(hwnd).is_some_and(|paint| paint.update.pending()) || state.pending_below(hwnd) {
+                if state.paints.get(hwnd).is_some_and(|paint| paint.update.pending()) || pending_below(&state, hwnd) {
                     return Err(refused());
                 }
                 Ok(Step::Done(Answer::new(TRUE)))
             }
             Redraw::Invalidate { reach, erase, frame, now } => {
-                let windows = state.view.windows;
+                let windows = state.windows;
                 let area = match given {
                     Some(area) => area,
                     None => invalidate::client_area(windows, hwnd).map_err(Halt::Broken)?,
@@ -142,22 +132,22 @@ impl Operation for RedrawWindow {
                     Reach::All => windows.visible_descendants(hwnd),
                     Reach::Alone => Vec::new(),
                 };
-                invalidate::change_reaching(windows, state.view.paints, hwnd, &[area], Change::Add { erase }, &reached).map_err(Halt::Broken)?;
-                if frame && windows.shown(hwnd) && let Some(paint) = state.view.paints.get_mut(hwnd) {
+                invalidate::change_reaching(windows, state.paints, hwnd, &[area], Change::Add { erase }, &reached).map_err(Halt::Broken)?;
+                if frame && windows.shown(hwnd) && let Some(paint) = state.paints.get_mut(hwnd) {
                     paint.border = Border::Unpainted;
                 }
                 if !now {
                     return Ok(Step::Done(Answer::new(TRUE)));
                 }
-                if reach == Reach::Alone && state.pending_below(hwnd) {
+                if reach == Reach::Alone && pending_below(&state, hwnd) {
                     return Err(refused());
                 }
-                UpdateWindow::start(state.updating(), (hwnd,))
+                UpdateWindow::start(updating(&mut state), (hwnd,))
             }
         }
     }
 
-    fn resume(mut state: Redrawing<'_>, (): (), (): ()) -> Result<Step<Flush, ()>, Halt> {
-        UpdateWindow::resume(state.updating(), (), ())
+    fn resume(mut state: invalidate::View<'_>, (): (), (): ()) -> Result<Step<Flush, ()>, Halt> {
+        UpdateWindow::resume(updating(&mut state), (), ())
     }
 }
