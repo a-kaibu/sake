@@ -3694,6 +3694,18 @@ name = "dsoundloop"
 about = "性能の契約の DirectSound のゲスト (`guest/dsoundloop.c`): frames.txt の数だけ Lock と Unlock をする。性能のゲートだけが使う。"
 
 [[guest]]
+name = "wndprocloop"
+about = "性能の契約のウィンドウ手続きのゲスト (`guest/wndprocloop.c`): frames.txt の数だけメッセージを送って配る。性能のゲートだけが使う。"
+
+[[guest]]
+name = "dibloop"
+about = "性能の契約の画像転送のゲスト (`guest/dibloop.c`): frames.txt の数だけStretchDIBits をする。性能のゲートだけが使う。"
+
+[[guest]]
+name = "waveoutloop"
+about = "性能の契約のwaveOut のゲスト (`guest/waveoutloop.c`): frames.txt の数だけバッファを送る。性能のゲートだけが使う。"
+
+[[guest]]
 name = "deadlines"
 about = "期限の処理の順序のゲスト (`guest/deadlines.c`。Windows 実機の golden は持たない)。"
 
@@ -8192,6 +8204,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "childinfo"
+about = "見える、枠線だけの子への SetScrollInfo と SetScrollPos のゲスト (`guest/childinfo.c`)。"
+exit = 42
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "childframe"
 about = "縁と縦横のスクロールバーのある子のウィンドウを描くゲスト (`guest/childframe.c`)。"
 golden = true
@@ -10674,6 +10693,17 @@ golden = true
 [[guest]]
 name = "x64hostname"
 about = "x64 の ws2_32 の gethostname のゲスト (`guest/x64hostname.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "wsaevent"
+about = "ws2_32 のイベントの作成・合図・待ちのゲスト (`guest/wsaevent.c`)。"
+golden = true
+
+[[guest]]
+name = "x64wsaevent"
+about = "x64 の ws2_32 のイベントの関数のゲスト (`guest/x64wsaevent.c`)。"
 golden = true
 machine = "x64"
 
@@ -19638,6 +19668,11 @@ about = "描く段のシェーダーが読むバッファ (型のある・構造
 golden = true
 
 [[guest]]
+name = "d3d11inttarget"
+about = "整数の形の描く先への描画 (符号の有無、形より広い値、混ぜ方と書く覆いの指定)"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -20424,6 +20459,20 @@ codepage = 1252
 [[guest]]
 name = "wicencbag"
 about = "エンコーダーの絵の設定の IPropertyBag2 のゲスト (`guest/wicencbag.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencturn"
+about = "BitmapTransform を書いた JPEG の絵への WriteSource のゲスト (`guest/wicencturn.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwlbr"
+about = "DirectWrite の文字の分析の、行の折り返し位置 (IDWriteTextAnalyzer::AnalyzeLineBreakpoints)"
 golden = true
 exit = 42
 codepage = 1252

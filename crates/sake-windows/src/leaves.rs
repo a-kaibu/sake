@@ -89,6 +89,14 @@ macro_rules! leaves {
                 }
             }
 
+            fn lend_kept(&mut self, process: ProcessId, dll: Dll) -> Option<&mut dyn Any> {
+                match dll {
+                    $(Dll::$own => self.own.get_mut(&process).map(|own| &mut own.$own_at as &mut dyn Any),)*
+                    $(Dll::$shared => Some(&mut self.shared.$shared_at),)*
+                    _ => None,
+                }
+            }
+
             #[flux_rs::trusted(reason = "Flux が Box の値を持つ対応表の entry で落ちる")]
             fn lend_two(&mut self, process: ProcessId, (first, second): (Dll, Dll)) -> Option<(&mut dyn Any, &mut dyn Any)> {
                 let own = self.own.entry(process).or_default();
@@ -207,15 +215,4 @@ leaves! {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{All, Own, SHELF};
-    use sake_save::{read_with, write};
-
-    #[test]
-    fn every_dll_comes_back() {
-        let saved = write(&Own::default());
-        assert_eq!(read_with::<Own>(&saved, &[&SHELF]).map(|back| write(&back)), Ok(saved));
-        let saved = write(&All::default());
-        assert_eq!(read_with::<All>(&saved, &[&SHELF]).map(|back| write(&back)), Ok(saved));
-    }
-}
+mod tests;

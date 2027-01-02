@@ -67,6 +67,7 @@ pub const fn reach(op: Op) -> Reach {
         | Op::Str { .. }
         | Op::X87 { .. }
         | Op::Mmx { .. }
+        | Op::Avx(_)
         | Op::Trap(_)
         | Op::Syscall
         | Op::Cpuid

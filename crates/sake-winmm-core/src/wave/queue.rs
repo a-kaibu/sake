@@ -9,6 +9,7 @@ pub mod schedule;
 
 use kome::Instant;
 use sake_save::Save;
+use smallvec::SmallVec;
 
 use self::schedule::Schedule;
 pub use self::schedule::Looping;
@@ -53,13 +54,18 @@ pub enum Clock {
     },
 }
 
+/// 鳴らした区間の並び (一度の前進で鳴らすのはほとんどが二つまで)。
+pub type Played = SmallVec<[(u32, u32); 2]>;
+/// 返るバッファの並び (WAVEHDR のアドレス)。
+pub type Headers = SmallVec<[u32; 4]>;
+
 /// 進めた結果。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Progress {
     /// 鳴らした区間: (サンプルのアドレス、長さ)。鳴らした順。
-    pub played: Vec<(u32, u32)>,
+    pub played: Played,
     /// 返るバッファ (WAVEHDR のアドレス)。送った順。
-    pub done: Vec<u32>,
+    pub done: Headers,
 }
 
 /// [`Device::advance`] で進めた時刻。[`Device::write`]・[`Device::pause`] はこれを受け取るので、
@@ -249,8 +255,7 @@ impl Device {
     ///
     /// # 契約
     /// - 後: 列の全てのバッファを列の順に返し、位置と書いた量を 0 にする。一時停止は保ち、他は止まる @test(the_device_follows_the_clock)
-    #[flux_rs::spec(fn(&mut Self) -> Vec<u32>)]
-    pub fn reset(&mut self) -> Vec<u32> {
+    pub fn reset(&mut self) -> Headers {
         let done = self.schedule.clear();
         self.clock = match self.clock {
             Clock::Paused { .. } => Clock::Paused { at: 0 },

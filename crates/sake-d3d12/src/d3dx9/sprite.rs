@@ -72,7 +72,7 @@ pub(super) fn invoke(ctx: &mut Ctx<'_, '_, D3dx9>, method: Method, then: Then) -
         Given::Value(value) => Arg::Value(value),
         Given::Block(bytes) => Arg::Block(bytes),
     }));
-    Ok(Reply::Call(Callback { target, args, then }))
+    Ok(Reply::Call(Callback { target, args: args.into(), then }))
 }
 
 impl Carry<D3dx9> for Request {

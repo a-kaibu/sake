@@ -9,7 +9,8 @@ mod tests;
 
 use sake_winapi::args::{AccessMask, Ansi, Bool32, Flags, Number, TextIn, Wide};
 use sake_winapi::error::WinError;
-use sake_winapi::portable::SecurityIn;
+use sake_winapi::guest::Va;
+use sake_winapi::portable::{SecurityIn};
 use sake_winapi::security::inherits;
 use sake_winapi::step::{Answer, Halt};
 
@@ -118,6 +119,14 @@ pub fn open_mutex_a(space: &mut dyn Namespace, (access, inherit, name): (AccessM
 /// 読めない名前とセキュリティ属性。
 pub fn create_event_w(space: &mut dyn Namespace, (security, manual, initial, name): (SecurityIn, Bool32, Bool32, TextIn<Wide>)) -> Result<Answer, Halt> {
     create_whole(space, security, NameAt::Wide(name.va()), Recipe::Event { mode: mode(manual.0 != 0), set: initial.0 != 0 })
+}
+
+/// `WSACreateEvent`: 名前の無い、手で下ろすまで立ったままの、下りたイベント。
+///
+/// # Errors
+/// [`named::create`] の失敗。
+pub fn create_network_event(space: &mut dyn Namespace, (): ()) -> Result<Answer, Halt> {
+    create_whole(space, SecurityIn::narrow(Va::new(0)), NameAt::Wide(Va::new(0)), Recipe::Event { mode: mode(true), set: false })
 }
 
 /// `CreateEventExW`。

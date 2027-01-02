@@ -62,7 +62,7 @@ pub fn then<D: Continues>(next: &D::Next) -> Then {
 
 /// 手続き `target` を引数 `args` で呼び、戻ったら `next` を続ける ([`Continues::returned`])。
 pub fn call<D: Continues>(_: &mut Ctx<'_, '_, D>, target: u32, args: Vec<Arg>, next: &D::Next) -> Reply {
-    Reply::Call(Callback { target, args, then: then::<D>(next) })
+    Reply::Call(Callback { target, args: args.into(), then: then::<D>(next) })
 }
 
 /// ゲストのオブジェクト `object` の `slot` 番目の、float を返す方法を `object` だけを引数にして呼び、戻ったら返した単精度のビットを結果にして `next` を続ける。
@@ -76,7 +76,7 @@ pub fn call_single<D: Continues>(ctx: &mut Ctx<'_, '_, D>, object: ComObject, sl
         Ok(target) => target,
         Err(reply) => return Ok(reply),
     };
-    Ok(Reply::Call(Callback { target, args: vec![Arg::Value(object.0)], then: Then::LeafSingle(Resume { dll: D::DLL, next: sake_save::write(next) }) }))
+    Ok(Reply::Call(Callback { target, args: vec![Arg::Value(object.0)].into(), then: Then::LeafSingle(Resume { dll: D::DLL, next: sake_save::write(next) }) }))
 }
 
 /// ゲストのオブジェクト `object` の、仮想関数の表の `slot` 番目の方法を `object` と `rest` を引数にして呼び、戻ったら `next` を続ける。

@@ -9,6 +9,10 @@
 use crate::layout::{self, Field, halves};
 use crate::names::Names;
 
+mod selected;
+
+pub use selected::{Popups, Submenu, submenu_of};
+
 /// 32 ビットの形の引数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Wide {
@@ -58,6 +62,8 @@ pub enum Refused {
     Unlisted,
     /// 16 ビットの番号が尽きた。
     Numbers,
+    /// サブメニューの項目の位置とハンドルの対応が分からない。
+    Submenu,
 }
 
 /// 引数の種類。
@@ -75,6 +81,8 @@ pub enum Shape {
     HandleLow,
     /// 32 ビットは wParam の上位に語、lParam にハンドル。16 ビットは lParam の下位に語、上位にハンドル。
     HandleHigh,
+    /// `WM_MENUSELECT`。[`Shape::HandleHigh`] と同じ詰め方で、サブメニューを選んだときの wParam は 32 ビットでは位置、16 ビットではハンドル。
+    MenuSelect,
     /// `WM_CTLCOLOR` の種類。32 ビットは種類ごとに番号が分かれ、wParam が DC、lParam がウィンドウ。
     Color(u16),
     /// lParam の先が構造体。
@@ -119,6 +127,8 @@ pub const fn shape(Head { message, word }: Head) -> Option<Shape> {
         0x0210 if matches!(halves(word).0, 1 | 2) => Shape::HandleLow,
         // WM_HSCROLL、WM_VSCROLL、WM_MENUCHAR
         0x0114 | 0x0115 | 0x0120 => Shape::HandleHigh,
+        // WM_MENUSELECT
+        0x011F => Shape::MenuSelect,
         // WM_SETFOCUS、WM_KILLFOCUS、WM_ERASEBKGND、WM_SETCURSOR、WM_MOUSEACTIVATE、WM_ICONERASEBKGND、WM_SETFONT、WM_NCPAINT、
         // WM_INITDIALOG、WM_INITMENU、WM_INITMENUPOPUP、WM_DROPFILES、WM_PALETTEISCHANGING、WM_PALETTECHANGED
         0x0007 | 0x0008 | 0x0014 | 0x0020 | 0x0021 | 0x0027 | 0x0030 | 0x0085 | 0x0110 | 0x0116 | 0x0117
@@ -198,12 +208,13 @@ const fn pack(lower: u16, upper: u16) -> u32 {
 /// 32 ビットの形の引数を 16 ビットの形にする。lParam が番地なら、番地は変えずに返す (写しを置いた側が入れ替える)。
 ///
 /// # 契約
-/// - 拒む: 表に無ければ [`Refused::Unlisted`]、ハンドルの番号が尽きれば [`Refused::Numbers`]
+/// - 拒む: 表に無ければ [`Refused::Unlisted`]、ハンドルの番号が尽きれば [`Refused::Numbers`]、サブメニューが分からなければ [`Refused::Submenu`]
 /// - 後: 同じ意味の 16 ビットの引数 @kani(narrow_arguments_survive_both_ways) @test(arguments_move_as_the_headers_say)
 /// - 失敗: 変えうる names — 前の引数のハンドルに付けた番号は残る @test(unlisted_messages_are_refused)
 #[flux_rs::spec(fn(&mut N, Wide) -> Result<Thin, Refused>)]
-pub fn narrow<N: Names>(names: &mut N, from: Wide) -> Result<Thin, Refused> {
+pub fn narrow<N: Names + Popups>(names: &mut N, from: Wide) -> Result<Thin, Refused> {
     let kind = shape(from.head()).ok_or(Refused::Unlisted)?;
+    let popup = submenu_of(from).map(|at| names.popup(at).ok_or(Refused::Submenu)).transpose()?;
     let mut handle = |value| names.narrow(value).ok_or(Refused::Numbers);
     let (message, (plain, extra)) = (halves(from.message).0, halves(from.word));
     Ok(match kind {
@@ -212,6 +223,13 @@ pub fn narrow<N: Names>(names: &mut N, from: Wide) -> Result<Thin, Refused> {
         Shape::LongHandle => Thin { message, word: plain, long: pack(handle(from.long)?, 0) },
         Shape::HandleLow => Thin { message, word: plain, long: pack(handle(from.long)?, extra) },
         Shape::HandleHigh => Thin { message, word: plain, long: pack(extra, handle(from.long)?) },
+        Shape::MenuSelect => {
+            let word = match popup {
+                Some(popup) => handle(popup)?,
+                None => plain,
+            };
+            Thin { message, word, long: pack(extra, handle(from.long)?) }
+        }
         Shape::Color(kind) => Thin { message: COLOR, word: handle(from.word)?, long: pack(handle(from.long)?, kind) },
         Shape::Button => Thin { message: BUTTON_FIRST_NARROW.saturating_add(halves(from.message.saturating_sub(BUTTON_FIRST)).0), word: plain, long: from.long },
     })
@@ -220,9 +238,9 @@ pub fn narrow<N: Names>(names: &mut N, from: Wide) -> Result<Thin, Refused> {
 /// 16 ビットの形の引数を 32 ビットの形にする。lParam が番地なら、far ポインターのまま返す。
 ///
 /// # 契約
-/// - 拒む: 表に無ければ [`Refused::Unlisted`]
+/// - 拒む: 表に無ければ [`Refused::Unlisted`]、サブメニューの位置が分からなければ [`Refused::Submenu`]
 /// - 後: 同じ意味の 32 ビットの引数 @kani(narrow_arguments_survive_both_ways) @test(arguments_move_as_the_headers_say)
-pub fn widen<N: Names>(names: &N, from: Thin) -> Result<Wide, Refused> {
+pub fn widen<N: Names + Popups>(names: &N, from: Thin) -> Result<Wide, Refused> {
     let (lower, upper) = halves(from.long);
     if from.message == COLOR {
         let kind = u32::from(upper);
@@ -237,6 +255,10 @@ pub fn widen<N: Names>(names: &N, from: Thin) -> Result<Wide, Refused> {
         Shape::LongHandle => Wide { message, word: plain, long: names.wide(lower) },
         Shape::HandleLow => Wide { message, word: pack(from.word, upper), long: names.wide(lower) },
         Shape::HandleHigh => Wide { message, word: pack(from.word, lower), long: names.wide(upper) },
+        Shape::MenuSelect => {
+            let item = if selected::opens_popup(lower) { names.position(names.wide(from.word)).ok_or(Refused::Submenu)? } else { from.word };
+            Wide { message, word: pack(item, lower), long: names.wide(upper) }
+        }
         // 種類ごとの番号は 32 ビットにだけある。
         Shape::Color(_) | Shape::Button => return Err(Refused::Unlisted),
     })

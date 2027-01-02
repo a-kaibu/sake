@@ -10,7 +10,7 @@ use crate::tree::{Fixed, IdFile, Magic, MountList, NewBody, NodeId, Origin, RIGH
 use super::{MEMORY_RIGHTS, PROCESS_DIRECTORY, SECRET_RIGHTS, SETTING_RIGHTS, TOLD_RIGHTS};
 
 /// `/proc/<番号>` の中の、ディレクトリでない名前。
-const FILES: [&[u8]; 16] = [b"cgroup", b"statm", b"exe", b"cwd", b"root", b"cmdline", b"stat", b"mounts", b"mountinfo", b"comm", b"environ", b"status", b"mem", b"maps", b"uid_map", b"gid_map"];
+const FILES: [&[u8]; 17] = [b"auxv", b"cgroup", b"statm", b"exe", b"cwd", b"root", b"cmdline", b"stat", b"mounts", b"mountinfo", b"comm", b"environ", b"status", b"mem", b"maps", b"uid_map", b"gid_map"];
 /// `net` の中の名前。
 const NETWORK_FILES: [&[u8]; 6] = [b"tcp", b"udp", b"raw", b"unix", b"route", b"dev"];
 
@@ -156,6 +156,7 @@ impl<S: Store> Files<S> {
             (b"/timens_offsets", Told::TimeOffsets(told_of), SETTING_RIGHTS),
             (b"/status", Told::Report(told_of), TOLD_RIGHTS),
             (b"/environ", Told::Environment(told_of), SECRET_RIGHTS),
+            (b"/auxv", Told::AuxiliaryVector(told_of), SECRET_RIGHTS),
         ] {
             self.expose(&[inner, name].concat(), NewBody::Told(told), (own, rights), system)?;
         }

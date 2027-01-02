@@ -102,7 +102,7 @@ const fn made(name: &'static str, exe: fn() -> Vec<u8>, engine: Engine, chunk: O
 }
 
 /// 全てのシナリオ。名前は重ならない。
-pub const SCENARIOS: [Scenario; 66] = [
+pub const SCENARIOS: [Scenario; 72] = [
     Scenario { name: "headless.reference", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Reference, chunk: None },
     Scenario { name: "headless.baseline", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Baseline, chunk: None },
     Scenario { name: "headless.optimizing", exe: Exe::Built(sake_testkit::HEADLESS), files: HEADLESS_FILES, engine: Engine::Optimizing, chunk: None },
@@ -168,6 +168,12 @@ pub const SCENARIOS: [Scenario; 66] = [
     Scenario { name: "ddrawloop.2x.optimizing", exe: Exe::Built(sake_testkit::DDRAWLOOP), files: FRAMES_TWICE, engine: Engine::Optimizing, chunk: None },
     Scenario { name: "dsoundloop.1x.optimizing", exe: Exe::Built(sake_testkit::DSOUNDLOOP), files: FRAMES_ONCE, engine: Engine::Optimizing, chunk: None },
     Scenario { name: "dsoundloop.2x.optimizing", exe: Exe::Built(sake_testkit::DSOUNDLOOP), files: FRAMES_TWICE, engine: Engine::Optimizing, chunk: None },
+    Scenario { name: "wndprocloop.1x.optimizing", exe: Exe::Built(sake_testkit::WNDPROCLOOP), files: FRAMES_ONCE, engine: Engine::Optimizing, chunk: None },
+    Scenario { name: "wndprocloop.2x.optimizing", exe: Exe::Built(sake_testkit::WNDPROCLOOP), files: FRAMES_TWICE, engine: Engine::Optimizing, chunk: None },
+    Scenario { name: "dibloop.1x.optimizing", exe: Exe::Built(sake_testkit::DIBLOOP), files: FRAMES_ONCE, engine: Engine::Optimizing, chunk: None },
+    Scenario { name: "dibloop.2x.optimizing", exe: Exe::Built(sake_testkit::DIBLOOP), files: FRAMES_TWICE, engine: Engine::Optimizing, chunk: None },
+    Scenario { name: "waveoutloop.1x.optimizing", exe: Exe::Built(sake_testkit::WAVEOUTLOOP), files: FRAMES_ONCE, engine: Engine::Optimizing, chunk: None },
+    Scenario { name: "waveoutloop.2x.optimizing", exe: Exe::Built(sake_testkit::WAVEOUTLOOP), files: FRAMES_TWICE, engine: Engine::Optimizing, chunk: None },
     made("write.quarter.whole", synth::writer::<{ synth::WRITE / 4 }>, Engine::Optimizing, None),
     made("write.quarter.chunk4k", synth::writer::<{ synth::WRITE / 4 }>, Engine::Optimizing, Some(4096)),
     made("write.full.whole", synth::writer::<{ synth::WRITE }>, Engine::Optimizing, None),

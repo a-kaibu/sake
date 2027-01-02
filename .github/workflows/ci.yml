@@ -476,7 +476,11 @@ jobs:
         with:
           has: /usr/i686-w64-mingw32/include/windows.h
           packages: mingw-w64-i686-dev
-      - run: RUSTC_WRAPPER=sake-ci cargo build --release --locked -p sake-cli -p sake-trials
+      # 照合は sake_node.wasm を Node で動かすので、この機械の sake は体験版を動かす run だけが作る。
+      - if: needs.scope.outputs.ready == 'true' && (needs.scope.outputs.trials == 'true' || needs.scope.outputs.stages == 'true')
+        run: RUSTC_WRAPPER=sake-ci cargo build --release --locked -p sake-cli -p sake-trials
+      - if: needs.scope.outputs.kikizake == 'true'
+        run: rustup target add wasm32-unknown-unknown
       - name: 機械のフォント
         run: sake-ci fonts
       - name: Windows の記録と sake の照合

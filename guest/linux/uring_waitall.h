@@ -106,7 +106,8 @@ static void ring_chain_left(struct ring_view *ring) {
     ring_pause(20);
     ring_drain(ring);
     number("write", call3(CALL_WRITE, (word)ends[1], (word) "k", 1));
-    ring_pause(20);
+    // (終わったスレッドの鎖の取り消しは後から順に置かれるので、時間でなく数で待つ)
+    number("canceled", ring_enter(ring->fd, 0, 3, RING_GETEVENTS));
     ring_drain(ring);
     ring_shut(ends);
 }
@@ -125,7 +126,7 @@ static void ring_receive_left(struct ring_view *ring) {
     ring_pause(20);
     ring_drain(ring);
     number("write", call3(CALL_WRITE, (word)ends[0], (word) "k", 1));
-    ring_pause(20);
+    number("canceled", ring_enter(ring->fd, 0, 1, RING_GETEVENTS));
     ring_drain(ring);
     number("left for the next", call5(CALL_RECVFROM, (word)ends[1], (word)ring_buffer, 4, DONT_WAIT_NOW, 0));
     ring_shut(ends);

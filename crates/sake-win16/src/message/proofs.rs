@@ -1,6 +1,6 @@
 //! メッセージの引数の Kani の証明。
 
-use super::{Refused, Shape, Thin, narrow, pack, shape, widen};
+use super::{Popups, Refused, Shape, Submenu, Thin, narrow, pack, shape, widen};
 use crate::layout::halves;
 use crate::names::Names;
 
@@ -14,6 +14,16 @@ impl Names for Same {
 
     fn wide(&self, value: u16) -> u32 {
         u32::from(value)
+    }
+}
+
+impl Popups for Same {
+    fn popup(&self, at: Submenu) -> Option<u32> {
+        Some(u32::from(at.position))
+    }
+
+    fn position(&self, popup: u32) -> Option<u16> {
+        Some(halves(popup).0)
     }
 }
 

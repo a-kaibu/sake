@@ -9,7 +9,8 @@ use sake_dsound_core::frame::start;
 use sake::end::End;
 use kome::ProcessId;
 
-use sake::win::ctx::{Ctx, DllState as _};
+use sake::win::api::Dll;
+use sake::win::ctx::Ctx;
 use sake::win::leaf::Loans;
 use super::Dsound;
 use sake::host::{Output, Sound, SoundStream};
@@ -42,7 +43,7 @@ pub(super) fn close(buffer: &mut Buffer, env: &mut Env<'_>, target: u32) {
 
 /// 実行かプロセスが終わるので、開いた出力を全て閉じる。
 pub(super) fn release_host(loans: &mut Loans<'_>, process: ProcessId, env: &mut Env<'_>) {
-    let Some((dsound, _, _)) = Dsound::lend(loans, process) else { return };
+    let Some(dsound) = loans.kept::<Dsound>(process, Dll::Dsound) else { return };
     for (target, object) in &mut dsound.objects {
         if let Kind::Buffer(buffer) = &mut object.kind {
             close(buffer, env, *target);

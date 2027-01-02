@@ -27,7 +27,7 @@ pub(in crate::win) type Fls = sake_kernel32_core::thread::fls::Fls<ThreadId>;
 /// 後始末の関数を呼ぶ答え。戻ったら `then` へ進む。
 #[must_use]
 pub fn called(Clean((target, value)): Clean, then: Then) -> Reply {
-    Reply::Call(Callback { target, args: vec![Arg::Pointer(value)], then })
+    Reply::Call(Callback { target, args: vec![Arg::Pointer(value)].into(), then })
 }
 
 /// 終わる前の後始末の関数を順に呼ぶ答え。全て呼んだら `ending` へ進む。

@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Head, Refused, Shape, Thin, Wide, answers_handle, narrow, shape, widen};
+use super::{Head, Popups as _, Refused, Shape, Submenu, Thin, Wide, answers_handle, narrow, shape, submenu_of, widen};
 use crate::layout;
 use crate::names::{Handles, Names};
 
@@ -113,6 +113,30 @@ fn some_answers_are_handles() {
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
+    /// サブメニューを名指すのは、旗の 5 ビット目 (`MF_POPUP` = 0x10) が立ち、閉じた知らせでない `WM_MENUSELECT` だけ。
+    #[test]
+    fn a_submenu_is_read_from_the_flags(position: u16, flags: u16, menu: u32) {
+        let from = Wide { message: 0x011F, word: u32::from(flags) << 16 | u32::from(position), long: menu };
+        let chosen = (flags / 16) % 2 == 1 && flags != 0xFFFF && menu != 0;
+        prop_assert_eq!(submenu_of(from), chosen.then_some(Submenu { menu, position }));
+    }
+
+    /// 覚えた順に辿る小さな表と同じ答えになる。
+    #[test]
+    fn noted_popups_agree_with_a_list(notes in proptest::collection::vec((0..4_u32, 0..4_u16, 1..6_u32), 0..40)) {
+        let mut names = Handles::default();
+        let mut model: Vec<(Submenu, u32)> = Vec::new();
+        for (menu, position, popup) in notes {
+            let at = Submenu { menu, position };
+            names.note_popup(at, popup);
+            model.retain(|(place, known)| *place != at && *known != popup);
+            model.push((at, popup));
+        }
+        for (at, popup) in model {
+            prop_assert_eq!((names.popup(at), names.position(popup)), (Some(popup), Some(at.position)));
+        }
+    }
+
     /// 色を尋ねるメッセージ (16 ビットでは一つの番号) と、書体とアイコンを尋ねるメッセージだけが、ハンドルを答える。
     #[test]
     fn questions_for_handles_are_answered_with_handles(message in prop_oneof![0..0x240_u32, any::<u32>()], device in 1..0x1_0000_u32) {
@@ -133,4 +157,47 @@ fn button_messages_are_numbered_from_wm_user() {
         assert_eq!(sent, Ok(Thin { message: thin, word: 1, long: 0 }), "{wide:#x}");
         assert_eq!(widen(&names, Thin { message: thin, word: 1, long: 0 }), Ok(Wide { message: u32::from(thin), word: 1, long: 0 }), "{wide:#x}");
     }
+}
+
+const MENU: u32 = 0x2_0104;
+const POPUP: u32 = 0x3_0208;
+
+/// Windows 3.1 の SDK の `WM_MENUSELECT`: wParam は項目の番号 (サブメニューならそのハンドル)、lParam の下位が旗で上位がメニュー。
+/// Win32 の SDK: wParam の下位が番号 (サブメニューなら位置)、上位が旗、lParam がメニュー。閉じた知らせは旗が 0xFFFF でメニューが 0。
+#[test]
+fn a_menu_selection_moves_as_the_headers_say() {
+    let mut names = Handles::default();
+    assert_eq!((names.narrow(MENU), names.narrow(POPUP)), (Some(0x104), Some(0x208)));
+    names.note_popup(Submenu { menu: MENU, position: 2 }, POPUP);
+    let cases = [
+        ([0x8080_0068, MENU], (0x68, 0x0104_8080)),
+        ([0x8090_0002, MENU], (0x208, 0x0104_8090)),
+        ([0xFFFF_0000, 0], (0, 0x0000_FFFF)),
+    ];
+    for ([word, long], (thin_word, thin_long)) in cases {
+        let (wide, thin) = (Wide { message: 0x011F, word, long }, Thin { message: 0x011F, word: thin_word, long: thin_long });
+        assert_eq!((narrow(&mut names, wide), widen(&names, thin)), (Ok(thin), Ok(wide)), "{word:#x}");
+    }
+    // 位置の分からないサブメニューは名前を付けて断る。
+    assert_eq!(narrow(&mut names, Wide { message: 0x011F, word: 0x0010_0003, long: MENU }), Err(Refused::Submenu));
+    assert_eq!(widen(&names, Thin { message: 0x011F, word: 0x104, long: 0x0104_0010 }), Err(Refused::Submenu));
+}
+
+#[test]
+fn only_a_chosen_popup_names_a_submenu() {
+    let select = |word, long| submenu_of(Wide { message: 0x011F, word, long });
+    assert_eq!(select(0x0010_0002, MENU), Some(Submenu { menu: MENU, position: 2 }));
+    assert_eq!((select(0x0080_0002, MENU), select(0xFFFF_0000, 0), select(0x0010_0002, 0)), (None, None, None));
+    assert_eq!(submenu_of(Wide { message: 0x0111, word: 0x0010_0002, long: MENU }), None);
+}
+
+#[test]
+fn a_popup_keeps_its_latest_place() {
+    let mut names = Handles::default();
+    let (first, second) = (Submenu { menu: MENU, position: 0 }, Submenu { menu: MENU, position: 1 });
+    names.note_popup(first, POPUP);
+    names.note_popup(second, POPUP);
+    assert_eq!((names.popup(first), names.popup(second), names.position(POPUP)), (None, Some(POPUP), Some(1)));
+    names.note_popup(second, DEVICE);
+    assert_eq!((names.popup(second), names.position(POPUP)), (Some(DEVICE), None));
 }
