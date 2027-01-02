@@ -14,6 +14,7 @@ IMPORT BOOL WINAPI SetProcessShutdownParameters(DWORD level, DWORD flags);
 IMPORT BOOL WINAPI GetProcessShutdownParameters(DWORD *level, DWORD *flags);
 IMPORT BOOL WINAPI QueryUnbiasedInterruptTime(unsigned long long *time);
 IMPORT unsigned long long WINAPI GetEnabledXStateFeatures(void);
+IMPORT BOOL WINAPI EnumSystemLocalesEx(BOOL(WINAPI *each)(const WCHAR16 *, DWORD, long), DWORD flags, long parameter, void *reserved);
 
 #define MARK 1234u
 
@@ -40,15 +41,19 @@ static void end(void) {
     SetLastError(MARK);
 }
 
-static void text(const WCHAR16 *wide) {
+static void text_of(const WCHAR16 *wide) {
     char narrow[100];
     DWORD i;
     for (i = 0; i < 99 && wide[i] != 0 && wide[i] != 0x5555; i++) {
         narrow[i] = wide[i] < 128 ? (char)wide[i] : '?';
     }
     narrow[i] = 0;
-    put(" text=");
     put(narrow);
+}
+
+static void text(const WCHAR16 *wide) {
+    put(" text=");
+    text_of(wide);
 }
 
 static void resolve(DWORD index, const char *name, int length, int null_out) {
@@ -93,6 +98,77 @@ static void locales(void) {
     resolve(count + 7, "en-US", 6, 1);
     resolve(count + 8, "en-US", -1, 0);
     resolve(count + 9, "xx-XX", 0, 1);
+}
+
+/* 列挙される名前のうち二文字のもの (aa から zz の番号)。 */
+static unsigned char two_letter[26 * 26];
+
+static int resolved_as(const WCHAR16 *name, WCHAR16 *resolved) {
+    resolved[0] = 0;
+    return ResolveLocaleName(name, resolved, 85);
+}
+
+static int same_wide(const WCHAR16 *a, const WCHAR16 *b) {
+    DWORD i;
+    for (i = 0; a[i] != 0 && a[i] == b[i]; i++) {
+    }
+    return a[i] == b[i];
+}
+
+static void pair(const char *kind, const WCHAR16 *name, const WCHAR16 *resolved) {
+    put(kind);
+    put(".");
+    text_of(name);
+    put(">");
+    text_of(resolved);
+    put("\r\n");
+}
+
+static int small(WCHAR16 unit) {
+    return unit >= 'a' && unit <= 'z';
+}
+
+/* 列挙される地域ごとに、自分と違う地域に解決される名前と、知らない国を付けた名前が言語と違う解決になる名前を書く。 */
+static BOOL WINAPI each(const WCHAR16 *name, DWORD flags, long parameter) {
+    static WCHAR16 resolved[85], unknown[90], other[85];
+    DWORD n;
+    (void)parameter;
+    if (small(name[0]) && small(name[1]) && name[2] == 0) {
+        two_letter[(name[0] - 'a') * 26 + (name[1] - 'a')] = 1;
+    }
+    resolved_as(name, resolved);
+    if (!same_wide(name, resolved)) {
+        pair("own", name, resolved);
+    }
+    if (flags & 0x10u) {
+        for (n = 0; name[n] != 0; n++) {
+            unknown[n] = name[n];
+        }
+        unknown[n] = '-';
+        unknown[n + 1] = 'Z';
+        unknown[n + 2] = 'Z';
+        unknown[n + 3] = 0;
+        resolved_as(unknown, other);
+        if (!same_wide(other, resolved)) {
+            pair("zz", name, other);
+        }
+    }
+    return 1;
+}
+
+static void every_locale(void) {
+    static WCHAR16 name[3], resolved[85];
+    DWORD a, b;
+    EnumSystemLocalesEx(each, 0x3u, 0, NULL);
+    for (a = 0; a < 26; a++) {
+        for (b = 0; b < 26; b++) {
+            name[0] = (WCHAR16)('a' + a);
+            name[1] = (WCHAR16)('a' + b);
+            if (!two_letter[a * 26 + b] && resolved_as(name, resolved) > 1) {
+                pair("code", name, resolved);
+            }
+        }
+    }
 }
 
 static void shutdown_get(DWORD index) {
@@ -149,5 +225,6 @@ void entry(void) {
     SetLastError(MARK);
     locales();
     queries();
+    every_locale();
     ExitProcess(42);
 }
