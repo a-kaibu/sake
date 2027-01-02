@@ -30,11 +30,10 @@ impl Reply {
     /// - 拒む: 知らない旗か、CONTINUE と値を同時に持てば EINVAL
     /// - 後: `error` が 0 でなければその値、0 なら `val` @test(sake-linux-core seccomp::notify::tests::replies_are_parsed)
     pub fn parsed(bytes: [u8; REPLY_BYTES]) -> Result<(u64, Reply), Errno> {
-        let [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q, r, s, t, u, v, w, x] = bytes;
-        let id = u64::from_le_bytes([a, b, c, d, e, f, g, h]);
-        let value = u64::from_le_bytes([i, j, k, l, m, n, o, p]);
-        let error = i32::from_le_bytes([q, r, s, t]);
-        let flags = u32::from_le_bytes([u, v, w, x]);
+        let ([id, value, rest], []) = bytes.as_chunks::<8>() else { return Err(Errno::Invalid) };
+        let ([error, flags], []) = rest.as_chunks::<4>() else { return Err(Errno::Invalid) };
+        let (id, value) = (u64::from_le_bytes(*id), u64::from_le_bytes(*value));
+        let (error, flags) = (i32::from_le_bytes(*error), u32::from_le_bytes(*flags));
         if flags & !CONTINUE != 0 || (flags == CONTINUE && (error != 0 || value != 0)) {
             return Err(Errno::Invalid);
         }
