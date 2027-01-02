@@ -7,7 +7,7 @@ use super::load_methods;
 
 /// `number` 番のクラスの番地と、その `+load` の実装。
 fn at(number: usize) -> u64 {
-    0x100 + u64::try_from(number).unwrap() * 8
+    u64::try_from(number).unwrap().wrapping_mul(8).wrapping_add(0x100)
 }
 
 proptest! {
@@ -20,22 +20,27 @@ proptest! {
             let imp = [Method { name: b"load", imp: at(number).wrapping_add(1), types: b"" }];
             objc.classes.push(Class { at: at(number), superclass: above, class_methods: imp.to_vec(), ..Class::default() });
         }
-        for number in order.iter().filter(|number| **number < parents.len() && listed[**number]) {
+        for number in order.iter().filter(|number| **number < parents.len() && listed.get(**number) == Some(&true)) {
             objc.loads.push(Load::Class(at(*number)));
         }
         let calls = load_methods(&objc, slide, |_| None).unwrap();
         let called: Vec<u64> = calls.iter().map(|call| call.class.wrapping_sub(slide)).collect();
         // 後回しにしない一覧にあるクラスと、ちょうど一度ずつ
-        let mut wanted: Vec<u64> = objc.loads.iter().filter_map(|load| match load { Load::Class(class) => Some(*class), Load::Category(_) => None }).collect();
+        let mut wanted = Vec::new();
+        for load in &objc.loads {
+            if let Load::Class(class) = load {
+                wanted.push(*class);
+            }
+        }
         wanted.sort_unstable();
         wanted.dedup();
         let mut sorted = called.clone();
         sorted.sort_unstable();
         prop_assert_eq!(sorted, wanted);
         for (place, class) in called.iter().enumerate() {
-            let mut number = parents.iter().enumerate().find(|(number, _)| at(*number) == *class).unwrap().0;
-            while let Some(parent) = parents[number].filter(|parent| *parent < number) {
-                let earlier = called[..place].contains(&at(parent));
+            let mut number = (0..parents.len()).find(|number| at(*number) == *class).unwrap();
+            while let Some(parent) = parents.get(number).copied().flatten().filter(|parent| *parent < number) {
+                let earlier = called.get(..place).is_some_and(|before| before.contains(&at(parent)));
                 prop_assert!(earlier || !called.contains(&at(parent)));
                 number = parent;
             }

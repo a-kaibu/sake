@@ -10,17 +10,26 @@ const ROW: usize = 24;
 /// 呼び出しの後ろに置く、終わりの 0 と入口の番地の大きさ。
 const TAIL: usize = 16;
 
-/// `at` に置く表: 呼び出しごとのクラスとセレクタと実装、終わりの 0、入口、セレクタの名前。
+/// 表の番地と、呼んだ後に移る入口の番地。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Startup {
+    /// 表を置く番地。
+    pub table: u64,
+    /// 実行ファイルの入口。
+    pub entry: u64,
+}
+
+/// `at.table` に置く表: 呼び出しごとのクラスとセレクタと実装、終わりの 0、入口、セレクタの名前。
 #[must_use]
-pub fn startup_table(at: u64, calls: &[Loading], entry: u64) -> Vec<u8> {
-    let name = at.wrapping_add(sake_num::len64(calls.len().saturating_mul(ROW).saturating_add(TAIL)));
+pub fn startup_table(at: Startup, calls: &[Loading]) -> Vec<u8> {
+    let name = at.table.wrapping_add(sake_num::len64(calls.len().saturating_mul(ROW).saturating_add(TAIL)));
     let mut table = Vec::new();
     for call in calls {
         for word in [call.class, name, call.imp] {
             table.extend_from_slice(&word.to_le_bytes());
         }
     }
-    for word in [0, entry] {
+    for word in [0, at.entry] {
         table.extend_from_slice(&word.to_le_bytes());
     }
     table.extend_from_slice(SELECTOR);

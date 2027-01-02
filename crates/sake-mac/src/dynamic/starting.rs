@@ -6,7 +6,7 @@ use sake_guestmem::region::Region;
 use sake_mac_core::libsystem;
 use sake_mac_core::objc;
 use sake_mac_core::objc::image::Loading;
-use sake_mac_core::objc::library::startup_table;
+use sake_mac_core::objc::library::{Startup, startup_table};
 use sake_macho::Image;
 use sake_mem::guest::len64;
 
@@ -38,7 +38,7 @@ pub(super) fn startup(library: &mut objc::library::Library, calls: &[Loading], e
     }
     library.data.resize(library.data.len().next_multiple_of(8), 0);
     let at = OBJC.saturating_add(len64(libsystem::PAGE.saturating_add(library.data.len())));
-    library.data.extend_from_slice(&startup_table(at, calls, entry));
+    library.data.extend_from_slice(&startup_table(Startup { table: at, entry }, calls));
     // (表が一枚の頁に収まらない数の `+load` は扱わない)
     if library.data.len() > libsystem::PAGE {
         return Err(unhandled(end::Messaging::Load));

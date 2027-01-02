@@ -12,7 +12,7 @@ use crate::libsystem::PAGE;
 use data::data;
 
 pub use calls::{CLASS, Call, Named, Returns, Root};
-pub use loading::startup_table;
+pub use loading::{Startup, startup_table};
 pub use reflect::Reflect;
 pub(crate) use code::Code;
 
