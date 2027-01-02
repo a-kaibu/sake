@@ -52,23 +52,26 @@ static DWORD first(void *surface) {
     return word;
 }
 
-static DWORD taken_dc;
+/* 元と写す先の DC を別に持つ。 */
+enum { FROM, TO };
 
-static void take(void *surface, int how) {
+static DWORD taken_dc[2];
+
+static void take(void *surface, int how, int side) {
     DWORD locked[2] = {0, 0};
-    taken_dc = 0;
+    taken_dc[side] = 0;
     if (how == LOCKED || how == READ_LOCKED) {
         line("  take", SLOT(CALL3, surface, SURFACE9_LOCK_RECT)(surface, (DWORD)locked, 0, how == READ_LOCKED ? READONLY : 0));
     } else if (how == DC) {
-        line("  take", SLOT(CALL1, surface, SURFACE9_GET_DC)(surface, (DWORD)&taken_dc));
+        line("  take", SLOT(CALL1, surface, SURFACE9_GET_DC)(surface, (DWORD)&taken_dc[side]));
     }
 }
 
-static void give(void *surface, int how) {
+static void give(void *surface, int how, int side) {
     if (how == LOCKED || how == READ_LOCKED) {
         line("  give", SLOT(CALL0, surface, SURFACE9_UNLOCK_RECT)(surface));
     } else if (how == DC) {
-        line("  give", SLOT(CALL1, surface, SURFACE9_RELEASE_DC)(surface, taken_dc));
+        line("  give", SLOT(CALL1, surface, SURFACE9_RELEASE_DC)(surface, taken_dc[side]));
     }
 }
 
@@ -90,11 +93,11 @@ static void update_surface(void) {
             said_of("UpdateSurface", from_how, to_how);
             fill(from, 0x00223344u);
             fill(to, 0x00112233u);
-            take(from, from_how);
-            take(to, to_how);
+            take(from, from_how, FROM);
+            take(to, to_how, TO);
             line("  result", SLOT(CALL4, dev, DEVICE9_UPDATE_SURFACE)(dev, (DWORD)from, 0, (DWORD)to, 0));
-            give(from, from_how);
-            give(to, to_how);
+            give(from, from_how, FROM);
+            give(to, to_how, TO);
             line("  pixel", first(to));
             SLOT(CALL0, from, D3D9_RELEASE)(from);
             SLOT(CALL0, to, D3D9_RELEASE)(to);
@@ -111,11 +114,11 @@ static void stretch(int to_target) {
             said_of(to_target ? "StretchRect to target" : "StretchRect", from_how, to_how);
             fill(from, 0x00223344u);
             fill(to, 0x00112233u);
-            take(from, from_how);
-            take(to, to_how);
+            take(from, from_how, FROM);
+            take(to, to_how, TO);
             line("  result", SLOT(CALL5, dev, DEVICE9_STRETCH_RECT)(dev, (DWORD)from, 0, (DWORD)to, 0, 0));
-            give(from, from_how);
-            give(to, to_how);
+            give(from, from_how, FROM);
+            give(to, to_how, TO);
             line("  pixel", first(to));
             SLOT(CALL0, from, D3D9_RELEASE)(from);
             SLOT(CALL0, to, D3D9_RELEASE)(to);
@@ -129,9 +132,9 @@ static void color_fill(int to_target) {
         void *to = surface_of(DEFAULT, to_target);
         said_of(to_target ? "ColorFill target" : "ColorFill", NOTHING, how);
         fill(to, 0x00112233u);
-        take(to, how);
+        take(to, how, TO);
         line("  result", SLOT(CALL3, dev, DEVICE9_COLOR_FILL)(dev, (DWORD)to, 0, 0xFF445566u));
-        give(to, how);
+        give(to, how, TO);
         line("  pixel", first(to));
         SLOT(CALL0, to, D3D9_RELEASE)(to);
     }
@@ -149,11 +152,11 @@ static void update_texture(void) {
             said_of("UpdateTexture", from_how, to_how);
             fill(from_level, 0x00223344u);
             fill(to_level, 0x00112233u);
-            take(from_level, from_how);
-            take(to_level, to_how);
+            take(from_level, from_how, FROM);
+            take(to_level, to_how, TO);
             line("  result", SLOT(CALL2, dev, DEVICE9_UPDATE_TEXTURE)(dev, (DWORD)from, (DWORD)to));
-            give(from_level, from_how);
-            give(to_level, to_how);
+            give(from_level, from_how, FROM);
+            give(to_level, to_how, TO);
             line("  pixel", first(to_level));
             /* 汚れた所が残っていれば、次の UpdateTexture が写す。 */
             line("  again", SLOT(CALL2, dev, DEVICE9_UPDATE_TEXTURE)(dev, (DWORD)from, (DWORD)to));
