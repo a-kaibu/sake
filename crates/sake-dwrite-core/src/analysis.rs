@@ -16,6 +16,7 @@ use crate::unknown::Owners;
 use crate::unknown::ids::Class;
 
 pub mod bidi;
+pub mod numbers;
 pub mod points;
 pub mod script;
 #[cfg(test)]
@@ -76,6 +77,29 @@ pub enum Wanted {
         length: u32,
         /// 階層。
         levels: bidi::Levels,
+    },
+    /// 渡し手の GetNumberSubstitution。
+    Numbers {
+        /// 渡し手。
+        source: u32,
+        /// 尋ねる位置。
+        position: u32,
+    },
+    /// 受け手の SetNumberSubstitution。
+    Substituted {
+        /// 受け手。
+        sink: u32,
+        /// 範囲の初めの位置。
+        position: u32,
+        /// 範囲の長さ。
+        length: u32,
+        /// 置き換え。
+        substitution: u32,
+    },
+    /// 渡し手の答えた置き換えの Release。
+    Release {
+        /// 置き換え。
+        object: u32,
     },
     /// 受け手の SetLineBreakpoints。
     Set {
