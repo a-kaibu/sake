@@ -1,12 +1,12 @@
 //! 名前への操作。
 
+mod access;
 mod linked;
 mod chroot;
 mod follow;
 mod links;
 pub use follow::Links;
 
-use crate::Kind;
 use crate::tree::mounts::Spot;
 use crate::{Answer, Case, Failure, Files, Manner, Refusal};
 use crate::descriptors::Unnamed;
@@ -130,32 +130,6 @@ impl<S: Store> Files<S> {
     /// - 後: 種類・権限・リンク数・持ち主・大きさ @test(files_match_linux)
     pub fn stat_current(&self) -> Answer<Stat> {
         self.show(self.tree.current()?.node)
-    }
-
-    /// 名前のものに `want` の全てをしてよいか。ビットは 4 が読み、2 が書き、1 が実行。
-    ///
-    /// # 契約
-    /// - 拒む: 無いか、たどれないか、権限が無ければ `Refusal`
-    /// - 後: してよい @test(every_case_answers_as_macos_did)
-    /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
-    #[flux_rs::spec(fn(&mut Self, Path, u16) -> Result<(), Failure>)]
-    pub fn may(&mut self, path: Path<'_>, want: u16) -> Answer<()> {
-        match self.existing(path, Links::Follow) {
-            Ok(spot) => self.may_through(spot, want),
-            Err(Failure::Unnamed(what)) => self.permit_unnamed(what, want),
-            Err(other) => Err(other),
-        }
-    }
-
-    /// `spot` を通った繋ぎの旗も合わせて、`want` の全てをしてよいか。
-    fn may_through(&self, spot: Spot, want: u16) -> Answer<()> {
-        let flags = self.tree.mounts.flags(spot.mount);
-        let kind = self.tree.kind(spot.node)?;
-        if want & SEARCH != 0 && kind == Kind::File && flags.noexec {
-            return Err(Refusal::Denied.into());
-        }
-        self.tree.permit(spot.node, self.own, want)?;
-        if want & WRITE != 0 && matches!(kind, Kind::File | Kind::Directory | Kind::Link) { self.tree.writable(spot.mount) } else { Ok(()) }
     }
 
     /// 名前のものの示すもの。`stat` と違い、`/proc/<番号>/fd` のリンクの指すパイプや外の口も示す。
