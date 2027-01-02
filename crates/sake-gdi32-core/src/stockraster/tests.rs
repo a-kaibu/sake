@@ -38,7 +38,7 @@ fn the_stock_raster_files_are_read() {
 #[test]
 fn the_fonts_of_the_code_page_are_loaded() {
     let (western, japanese) = (sake_testkit::machine_font("vgaoem.fon").unwrap(), sake_testkit::machine_font("vga932.fon").unwrap());
-    let fonts: [(&str, &[u8]); 2] = [("VGAOEM.FON", &western), ("vga932.fon", &japanese)];
+    let fonts: [(&str, &[u8]); 2] = [("VGAOEM.FON", western), ("vga932.fon", japanese)];
     for (code_page, stock) in [(CodePage::Western, "vgaoem.fon"), (CodePage::Japanese, "vga932.fon")] {
         let Rasters([oem, system, fixed]) = Rasters::load(fonts.into_iter(), code_page).unwrap();
         assert_eq!(oem, Raster::parse(sake_testkit::machine_font(stock).unwrap()));
