@@ -22,6 +22,17 @@ IMPORT HWND WINAPI GetDesktopWindow(void);
 
 #define MARK 1234
 
+IMPORT BOOL WINAPI GetPointerFrameInfo(DWORD id, DWORD *count, void *info);
+IMPORT BOOL WINAPI GetPointerFrameInfoHistory(DWORD id, DWORD *entries, DWORD *count, void *info);
+IMPORT BOOL WINAPI GetPointerFramePenInfoHistory(DWORD id, DWORD *entries, DWORD *count, void *info);
+IMPORT BOOL WINAPI GetPointerPenInfoHistory(DWORD id, DWORD *entries, void *info);
+IMPORT BOOL WINAPI GetPointerTouchpadInfo(DWORD id, void *info);
+IMPORT BOOL WINAPI GetPointerTouchpadInfoHistory(DWORD id, DWORD *entries, void *info);
+IMPORT BOOL WINAPI GetPointerInputTransform(DWORD id, DWORD history, void *transform);
+IMPORT BOOL WINAPI SkipPointerFrameMessages(DWORD id);
+IMPORT BOOL WINAPI GetPointerDeviceProperties(HANDLE device, DWORD *count, void *properties);
+IMPORT BOOL WINAPI GetRawPointerDeviceData(DWORD id, DWORD history, DWORD properties, void *which, LONG *values);
+
 static unsigned char buffer[1024];
 
 static void answer(const char *name, BOOL result) {
@@ -91,6 +102,32 @@ void entry(void) {
         ASK(" history", GetPointerFrameTouchInfoHistory(IDS[i], &entries, &count, buffer));
         line(" entries", entries);
         line(" count", count);
+    }
+    for (i = 0; i < 3; i++) {
+        line("more.pointer", IDS[i]);
+        entries = 2;
+        count = 2;
+        ASK(" frame.info", GetPointerFrameInfo(IDS[i], &count, buffer));
+        ASK(" frame.info.history", GetPointerFrameInfoHistory(IDS[i], &entries, &count, buffer));
+        ASK(" frame.pen.history", GetPointerFramePenInfoHistory(IDS[i], &entries, &count, buffer));
+        ASK(" pen.history", GetPointerPenInfoHistory(IDS[i], &entries, buffer));
+        ASK(" touchpad", GetPointerTouchpadInfo(IDS[i], buffer));
+        ASK(" touchpad.history", GetPointerTouchpadInfoHistory(IDS[i], &entries, buffer));
+        ASK(" transform", GetPointerInputTransform(IDS[i], 1, buffer));
+        ASK(" skip", SkipPointerFrameMessages(IDS[i]));
+        ASK(" raw", GetRawPointerDeviceData(IDS[i], 1, 1, buffer, (LONG *)buffer));
+        line(" entries", entries);
+        line(" count", count);
+    }
+    {
+        static const HANDLE DEVICES[4] = {NULL, (HANDLE)0x1234, (HANDLE)-1, (HANDLE)1};
+        for (i = 0; i < 4; i++) {
+            line("properties", (DWORD)DEVICES[i]);
+            count = 0;
+            ASK(" ask", GetPointerDeviceProperties(DEVICES[i], &count, NULL));
+            line(" count", count);
+            ASK(" null", GetPointerDeviceProperties(DEVICES[i], NULL, NULL));
+        }
     }
     for (i = 0; i < 3; i++) {
         line("device", (DWORD)HANDLES[i]);

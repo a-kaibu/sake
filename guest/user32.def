@@ -508,3 +508,13 @@ GetPointerDeviceRects@12
 GetDisplayAutoRotationPreferences@4
 SetDisplayAutoRotationPreferences@4
 GetAutoRotationState@4
+GetPointerFrameInfo@12
+GetPointerFrameInfoHistory@16
+GetPointerFramePenInfoHistory@16
+GetPointerPenInfoHistory@12
+GetPointerTouchpadInfo@8
+GetPointerTouchpadInfoHistory@12
+GetPointerInputTransform@12
+SkipPointerFrameMessages@4
+GetPointerDeviceProperties@12
+GetRawPointerDeviceData@20
