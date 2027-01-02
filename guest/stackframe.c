@@ -33,6 +33,8 @@ IMPORT BOOL WINAPI StackWalkEx(DWORD machine, HANDLE process, HANDLE thread, voi
 #define FRAME_SIZE 264
 #define INLINE_CONTEXT 268
 static DWORD frame_size = 272, inline_context, walk_flags;
+IMPORT DWORD WINAPI GetCurrentThreadId(void);
+IMPORT DWORD WINAPI GetCurrentProcessId(void);
 #endif
 
 static __declspec(align(16)) unsigned char context[1232];
@@ -69,6 +71,18 @@ static void word(const char *name, U64 value) {
     }
 }
 
+#ifdef EX
+/* インラインの枠の値の上半分が何から来るかを、初めの値と比べて書く。 */
+static void signature(DWORD value) {
+    static DWORD first;
+    if (!first) first = value;
+    number("sig.same", value == first);
+    number("sig.thread", value == (GetCurrentThreadId() & 0xFFFF));
+    number("sig.process", value == (GetCurrentProcessId() & 0xFFFF));
+    number("sig.nonzero", value != 0);
+}
+#endif
+
 static void walked(const char *label, U64 pc, U64 fp, U64 sp) {
     unsigned i, step;
     for (i = 0; i < sizeof frame; i++) frame[i] = 0;
@@ -100,7 +114,12 @@ static void walked(const char *label, U64 pc, U64 fp, U64 sp) {
         r = StackWalk64(MACHINE, GetCurrentProcess(), GetCurrentThread(), frame, bare ? 0 : context, 0, 0, 0, 0);
 #endif
         number("answer", (DWORD)r);
+#ifdef EX
+        /* 成功した呼び出しに残る値は、シンボルを引いた内部の処理の名残。 */
+        if (!r) number("error", GetLastError());
+#else
         number("error", GetLastError());
+#endif
         word("pc", *(U64 *)(frame + 0));
         word("return", *(U64 *)(frame + 16));
         word("frame", *(U64 *)(frame + 32));
@@ -110,7 +129,8 @@ static void walked(const char *label, U64 pc, U64 fp, U64 sp) {
         number("virtual", *(DWORD *)(frame + 124));
 #ifdef EX
         number("size", *(DWORD *)(frame + FRAME_SIZE));
-        number("inline", *(DWORD *)(frame + INLINE_CONTEXT));
+        number("inline", *(DWORD *)(frame + INLINE_CONTEXT) & 0xFFFF);
+        signature(*(DWORD *)(frame + INLINE_CONTEXT) >> 16);
 #endif
         word("cpc", *(SIZE_T *)(context + PC));
         word("csp", *(SIZE_T *)(context + SP));
@@ -207,6 +227,13 @@ void entry(void) {
     frame_size = 300;
     walked("size.long", CODE(3), SLOT(16), SLOT(8));
     frame_size = 272;
+    inline_context = 0x100;
+    walked("inline.stack", CODE(3), SLOT(16), SLOT(8));
+    inline_context = 0x200;
+    walked("inline.inline", CODE(3), SLOT(16), SLOT(8));
+    inline_context = 0x10000;
+    walked("inline.signed", CODE(3), SLOT(16), SLOT(8));
+    inline_context = 0;
     walk_flags = 1;
     walked("flags.one", CODE(3), SLOT(16), SLOT(8));
 #endif
