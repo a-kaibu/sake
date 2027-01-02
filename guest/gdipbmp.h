@@ -39,6 +39,34 @@ static inline GPOBJ new_bitmap(int width, int height, DWORD format) {
     return made;
 }
 
+/* 大きさ `width` × `height` の絵の画素を左上から順に `to` へ写す。画素は一度に借りて読む
+   (一画素ずつ GdipBitmapGetPixel で読むと、8 通りのホストで解く試験が時間を超えた)。 */
+static inline void read_pixels(GPOBJ image, int width, int height, DWORD *to) {
+    BITMAPDATA data = {0};
+    int x, y;
+    GdipBitmapLockBits(image, 0, 1, ARGB, &data);
+    for (y = 0; y < height; y++)
+    for (x = 0; x < width; x++) to[y * width + x] = *(const DWORD *)(data.scan0 + y * data.stride + x * 4);
+    GdipBitmapUnlockBits(image, &data);
+}
+
+/* 大きさ `width` × `height` の絵の画素を左上から順に混ぜた数。`blank` と違う画素の数を `count` へ入れる。画素は read_pixels と同じく一度に借りる。 */
+static inline DWORD hash_pixels(GPOBJ image, int width, int height, DWORD blank, DWORD *count) {
+    BITMAPDATA data = {0};
+    DWORD hash = 2166136261u;
+    int x, y;
+    *count = 0;
+    GdipBitmapLockBits(image, 0, 1, ARGB, &data);
+    for (y = 0; y < height; y++)
+    for (x = 0; x < width; x++) {
+        DWORD color = *(const DWORD *)(data.scan0 + y * data.stride + x * 4);
+        hash = (hash ^ color) * 16777619u;
+        if (color != blank) (*count)++;
+    }
+    GdipBitmapUnlockBits(image, &data);
+    return hash;
+}
+
 static inline void say_bytes(const PIXEL_BYTE *bytes, DWORD count) {
     static const char DIGITS[] = "0123456789abcdef";
     DWORD i;

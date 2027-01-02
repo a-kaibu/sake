@@ -26,3 +26,15 @@ CI の実機では `runModal` がパネルのサービスの起動に失敗し�
 - `directoryURL` が無いか無い道なら `~/Documents`。`~/Desktop`・`~/Documents`・`~/Downloads` は聞かれたときに作る。
 
 止める (測っていない) 形: 許していない別の拡張子の付いた名前、`/` のある名前と点で始まる名前、ディレクトリと同じ名前、相対の道の `fileURLWithPath:`。
+
+## 標準の設定 (`NSUserDefaults`)
+
+実機の記録は `guest/mac/golden/appkit-defaults.stdout` (kikizake の `mac/objc/appkit-defaults.m`)。
+
+- `boolForKey:` が文字列を真にするのは、大文字と小文字を区別せず `yes`・`true`・`1` そのもののときだけ。数は 0 でなければ真。
+- `integerForKey:` が文字列を読むのは、空白と改行の後に符号・空白・数字だけが終わりまで続くときで、`int` の範囲に収める。そうでなければ 0。
+- `floatForKey:`・`doubleForKey:` は空白とタブの後の十進の数の先頭を読む。改行・16 進・`inf`・`nan` は読まない。
+
+始めの利用者のディレクトリは空なので、プロセスの初めに設定は無い。
+
+止める (測っていない) 形: ASCII でない文字や `\r` を含む文字列を数として読むこと、プロパティリストの物でない値、64 より深い入れ子。
