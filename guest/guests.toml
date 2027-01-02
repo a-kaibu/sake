@@ -19904,3 +19904,24 @@ about = "DirectWrite: 太さと斜体を変えて DC に選んだ書体の Creat
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "wicencpng"
+about = "IWICBitmapEncoder の PNG のゲスト (`guest/wicencpng.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencpngsrc"
+about = "IWICBitmapFrameEncode::WriteSource の PNG のゲスト (`guest/wicencpngsrc.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencpngbig"
+about = "IWICBitmapEncoder の PNG の大きい絵のゲスト (`guest/wicencpngbig.c`)。"
+golden = true
+exit = 42
+codepage = 1252
