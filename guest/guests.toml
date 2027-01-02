@@ -2969,6 +2969,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64procgroups"
+about = "CPU の組と組の CPU の数を尋ねる x64 のゲスト (`guest/x64procgroups.c`、7-Zip)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "largepage"
 about = "大きいページの最小の大きさ (GetLargePageMinimum) のゲスト (`guest/largepage.c`、7-Zip)。"
 golden = true
