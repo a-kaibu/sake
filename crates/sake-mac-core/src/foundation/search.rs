@@ -60,7 +60,7 @@ impl Options {
     /// - 後: 1・2・4・8 の組だけ @test(sake-mac-core foundation::search::tests::found_as_recorded)
     #[must_use]
     pub fn from_bits(bits: u64) -> Option<Options> {
-        (bits & !15 == 0).then(|| Options {
+        (bits & !15 == 0).then_some(Options {
             folding: if bits & 1 == 0 { Folding::Exact } else { Folding::Insensitive },
             comparing: if bits & 2 == 0 { Comparing::Canonical } else { Comparing::Literal },
             direction: if bits & 4 == 0 { Direction::Forwards } else { Direction::Backwards },

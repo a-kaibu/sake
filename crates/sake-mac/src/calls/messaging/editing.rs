@@ -45,7 +45,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             // (受け手はクラス)
             Editing::New => self.made_of(messaging, this, Vec::new())?,
             Editing::WithString => {
-                let units = self.given(messaging, first)?;
+                let units = self.given_units(messaging, first)?;
                 self.made_of(messaging, this, units)?
             }
             Editing::Init => {
@@ -53,7 +53,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 this
             }
             Editing::InitWithString => {
-                let units = self.given(messaging, first)?;
+                let units = self.given_units(messaging, first)?;
                 messaging.strings.insert(this, units);
                 this
             }
@@ -69,59 +69,64 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 messaging.objects.retain(copy);
                 copy
             }
-            Editing::Substring | Editing::From | Editing::To => {
+            Editing::Substring => {
                 let units = self.units(messaging, this)?;
-                let range = match method {
-                    Editing::From => index(first, units.len())?..units.len(),
-                    Editing::To => 0..index(first, units.len())?,
-                    _ => within([first, second], units.len())?,
-                };
-                let part = units.get(range).ok_or_else(argument)?.to_vec();
-                self.made(messaging, part)?
+                let range = within([first, second], units.len())?;
+                self.part(messaging, &units, range)?
+            }
+            Editing::From => {
+                let units = self.units(messaging, this)?;
+                let range = index(first, units.len())?..units.len();
+                self.part(messaging, &units, range)?
+            }
+            Editing::To => {
+                let units = self.units(messaging, this)?;
+                let range = 0..index(first, units.len())?;
+                self.part(messaging, &units, range)?
             }
             Editing::Find | Editing::FindWith => {
                 let bits = if method == Editing::Find { 0 } else { second };
                 let options = Options::from_bits(bits).ok_or_else(argument)?;
-                let (units, part) = (self.units(messaging, this)?, self.given(messaging, first)?);
+                let (units, part) = (self.units(messaging, this)?, self.given_units(messaging, first)?);
                 let found = search::matches(&units, &part, options).ok_or_else(argument)?;
                 let (location, length) = found.first().map(|&at| (len64(at), len64(part.len()))).absent(Absent::NotFound, (NOT_FOUND, 0));
                 cpu.set_reg(Reg::Rdx, length);
                 location
             }
             Editing::AppendPath => {
-                let joined = path::appending(&self.units(messaging, this)?, &self.given(messaging, first)?);
+                let joined = path::appending(&self.units(messaging, this)?, &self.given_units(messaging, first)?);
                 self.made(messaging, joined)?
             }
             Editing::Append => {
-                let part = self.given(messaging, first)?;
+                let part = self.given_units(messaging, first)?;
                 let end = self.units(messaging, this)?.len();
-                self.splice(messaging, this, end..end, part)?
+                Self::splice(messaging, this, end..end, part)?
             }
             Editing::AppendFormat => {
-                let format = string::utf8(&self.given(messaging, first)?).ok_or_else(argument)?;
+                let format = string::utf8(&self.given_units(messaging, first)?).ok_or_else(argument)?;
                 let bytes = self.format_string(cpu, &format, messaging)?;
                 let part = string::from_utf8(&bytes).ok_or_else(argument)?;
                 let end = self.units(messaging, this)?.len();
-                self.splice(messaging, this, end..end, part)?
+                Self::splice(messaging, this, end..end, part)?
             }
             Editing::Set => {
-                let part = self.given(messaging, first)?;
+                let part = self.given_units(messaging, first)?;
                 let end = self.units(messaging, this)?.len();
-                self.splice(messaging, this, 0..end, part)?
+                Self::splice(messaging, this, 0..end, part)?
             }
             Editing::Insert => {
-                let part = self.given(messaging, first)?;
+                let part = self.given_units(messaging, first)?;
                 let at = index(second, self.units(messaging, this)?.len())?;
-                self.splice(messaging, this, at..at, part)?
+                Self::splice(messaging, this, at..at, part)?
             }
             Editing::Delete => {
                 let range = within([first, second], self.units(messaging, this)?.len())?;
-                self.splice(messaging, this, range, Vec::new())?
+                Self::splice(messaging, this, range, Vec::new())?
             }
             Editing::Replace => {
-                let part = self.given(messaging, cpu.reg(Reg::R8))?;
+                let part = self.given_units(messaging, cpu.reg(Reg::R8))?;
                 let range = within([first, second], self.units(messaging, this)?.len())?;
-                self.splice(messaging, this, range, part)?
+                Self::splice(messaging, this, range, part)?
             }
             Editing::ReplaceAll => self.replace_all(messaging, cpu)?,
         };
@@ -129,16 +134,14 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         Ok(())
     }
 
-    /// 引数の文字列 `at` の文字。nil は例外になる。扱わない。
-    fn given(&mut self, messaging: &Messaging, at: u64) -> Result<Vec<u16>, Stop> {
-        if at == 0 {
-            return Err(argument());
-        }
-        self.units(messaging, at)
+    /// `units` の `range` の部分の、新しい文字列。
+    fn part(&mut self, messaging: &mut Messaging, units: &[u16], range: core::ops::Range<usize>) -> Result<u64, Stop> {
+        let part = units.get(range).ok_or_else(argument)?.to_vec();
+        self.made(messaging, part)
     }
 
     /// `NSMutableString` の `at` の `range` を `part` にする。答えは無い。
-    fn splice(&mut self, messaging: &mut Messaging, at: u64, range: core::ops::Range<usize>, part: Vec<u16>) -> Result<u64, Stop> {
+    fn splice(messaging: &mut Messaging, at: u64, range: core::ops::Range<usize>, part: Vec<u16>) -> Result<u64, Stop> {
         let units = messaging.strings.get_mut(&at).ok_or_else(|| unhandled(end::Messaging::Receiver))?;
         if units.len().saturating_add(part.len()) > LONGEST || units.get(range.clone()).is_none() {
             return Err(argument());
@@ -153,8 +156,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let (this, options) = (cpu.reg(Reg::Rdi), Options::from_bits(cpu.reg(Reg::R8)).ok_or_else(argument)?);
         let stack = cpu.reg(Reg::Rsp);
         let given = [self.pointer(stack.wrapping_add(8))?, self.pointer(stack.wrapping_add(16))?];
-        let part = self.given(messaging, cpu.reg(Reg::Rdx))?;
-        let other = self.given(messaging, cpu.reg(Reg::R10))?;
+        let part = self.given_units(messaging, cpu.reg(Reg::Rdx))?;
+        let other = self.given_units(messaging, cpu.reg(Reg::R10))?;
         let units = self.units(messaging, this)?;
         let range = within(given, units.len())?;
         let mut found = search::matches(units.get(range.clone()).ok_or_else(argument)?, &part, options).ok_or_else(argument)?;
@@ -162,7 +165,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         found.sort_unstable();
         for &at in found.iter().rev() {
             let start = range.start.saturating_add(at);
-            self.splice(messaging, this, start..start.saturating_add(part.len()), other.clone())?;
+            Self::splice(messaging, this, start..start.saturating_add(part.len()), other.clone())?;
         }
         Ok(len64(found.len()))
     }

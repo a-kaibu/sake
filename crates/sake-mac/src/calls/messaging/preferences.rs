@@ -153,7 +153,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     /// 鍵 `key` の値を `value` に設定する。
     fn prefer(&mut self, messaging: &mut Messaging, key: u64, value: u64) -> Result<(), Stop> {
-        let units = self.key(messaging, key)?;
+        let units = self.given_units(messaging, key)?;
         messaging.objects.retain(value);
         if let Some(old) = messaging.preferences.domains.set(units, value) {
             messaging.objects.autorelease(old);
@@ -163,7 +163,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     /// 鍵 `key` の設定した値を外す。
     fn unprefer(&mut self, messaging: &mut Messaging, key: u64) -> Result<(), Stop> {
-        let units = self.key(messaging, key)?;
+        let units = self.given_units(messaging, key)?;
         if let Some(old) = messaging.preferences.domains.remove(&units) {
             messaging.objects.autorelease(old);
         }
@@ -172,7 +172,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     /// 鍵 `key` の値のオブジェクト。無ければ 0。
     fn preferred(&mut self, messaging: &Messaging, key: u64) -> Result<u64, Stop> {
-        let units = self.key(messaging, key)?;
+        let units = self.given_units(messaging, key)?;
         Ok(messaging.preferences.domains.get(&units).absent(Absent::NotFound, 0))
     }
 

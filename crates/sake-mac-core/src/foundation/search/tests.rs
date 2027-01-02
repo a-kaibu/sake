@@ -2,6 +2,8 @@
 
 use proptest::prelude::*;
 
+use crate::foundation::string;
+
 use super::{Anchoring, Direction, Folding, Options, matches};
 
 fn units(text: &str) -> Vec<u16> {
@@ -28,10 +30,10 @@ fn found_as_recorded() {
             let mut places = found.clone();
             places.sort_unstable();
             for place in places.iter().rev() {
-                replaced.splice(*place..place + units(part).len(), units(other));
+                replaced.splice(*place..place.checked_add(units(part).len()).unwrap(), units(other));
             }
             let (location, length) = found.first().map_or((i64::MAX.cast_unsigned(), 0), |place| (u64::try_from(*place).unwrap(), units(part).len()));
-            let line = format!("find {at} {way}: {} [{}] at {location} {length}", found.len(), String::from_utf16(&replaced).unwrap());
+            let line = format!("find {at} {way}: {} [{}] at {location} {length}", found.len(), string::utf8(&replaced).and_then(|bytes| String::from_utf8(bytes).ok()).unwrap());
             assert_eq!(lines.next(), Some(line.as_str()));
         }
     }
@@ -55,7 +57,7 @@ proptest! {
                 (Direction::Forwards, Anchoring::Anchored) => {
                     let mut rest = subject.as_str();
                     std::iter::from_fn(|| {
-                        let at = subject.len() - rest.len();
+                        let at = subject.len().checked_sub(rest.len())?;
                         rest = rest.strip_prefix(&part)?;
                         Some(at)
                     }).collect()
