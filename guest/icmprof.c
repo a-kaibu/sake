@@ -19,6 +19,7 @@ IMPORT HANDLE WINAPI CreateColorSpaceA(const void *space);
 IMPORT HANDLE WINAPI SetColorSpace(HDC dc, HANDLE space);
 IMPORT BOOL WINAPI DeleteColorSpace(HANDLE space);
 IMPORT int WINAPI SetICMMode(HDC dc, int mode);
+IMPORT HDC WINAPI CreateEnhMetaFileA(HDC reference, const char *name, const RECT *frame, const char *text);
 
 static DWORD size;
 static char narrow[ROOM + 4];
@@ -94,6 +95,8 @@ void entry(void) {
     memory = CreateCompatibleDC(NULL);
     all("screen", screen);
     all("memory", memory);
+    all("window", GetDC(CreateWindowExA(0, "STATIC", "icm", WS_POPUP, 0, 0, 32, 32, NULL, NULL, NULL, NULL)));
+    all("metafile", CreateEnhMetaFileA(NULL, NULL, NULL, NULL));
     for (i = 0; i < HEAD + 66; i++) {
         space[i] = 0;
     }
@@ -108,6 +111,10 @@ void entry(void) {
     ANSWER("icm.on", SetICMMode(memory, 2));
     all("managed", memory);
     ANSWER("icm.off", SetICMMode(memory, 1));
+    space[3] = 0;
+    LOW_HANDLE(made, CreateColorSpaceA(space));
+    line("chosen.calibrated", SetColorSpace(memory, made) != NULL);
+    all("calibrated.selected", memory);
     DeleteDC(memory);
     all("deleted", memory);
     all("brush", (HDC)GetStockObject(0));
