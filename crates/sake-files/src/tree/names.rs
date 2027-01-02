@@ -130,13 +130,13 @@ impl Tree {
     pub(crate) fn way_in(&self, root: Spot, from: Spot, lost: bool) -> Answer<Way> {
         let (mut at, mut names) = (from, Vec::new());
         // (根の下なら根からの名前、外なら本当の根からの名前)
-        while at != root && at != Spot::ROOT {
+        while at != root {
             // (繋いだ所の根は、繋いだ先の名前で呼ぶ)
             if let Some(point) = self.mounts.covered(at) {
                 at = point;
                 continue;
             }
-            // (外した所の根より上の名前は無い)
+            // (名前空間の根と、外した所の根より上の名前は無い)
             if self.mounts.is_root(at) {
                 break;
             }

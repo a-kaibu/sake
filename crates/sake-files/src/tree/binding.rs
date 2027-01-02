@@ -3,7 +3,7 @@
 use crate::{Answer, Failure, Refusal};
 use crate::name::Name;
 
-use super::mounts::{Attached, MountId, Spot};
+use super::mounts::{Attached, MountId, Point, Spot};
 use super::names::joined;
 use super::node::Body;
 use super::{NodeId, Tree};
@@ -27,9 +27,10 @@ impl Tree {
         if !present(source.mount) || !present(point.mount) {
             return Err(Refusal::Invalid.into());
         }
-        let (origin, flags, locked) = match table.iter().find(|attached| attached.id == source.mount) {
-            Some(attached) => (attached.source.clone(), attached.flags, attached.locked),
-            None => (Box::default(), super::mounts::MountFlags::default(), false),
+        // (元の繋ぎを外した後の写しは断るので、`source` の繋ぎは表にある。外せない印は写しに付かない)
+        let (origin, flags) = match table.iter().find(|attached| attached.id == source.mount) {
+            Some(attached) => (attached.source.clone(), attached.flags),
+            None => return Err(Refusal::Invalid.into()),
         };
         let inside = self.beneath(space, source)?;
         // (外せない繋ぎを残して、下の見えるようになる写しは作れない)
@@ -44,18 +45,20 @@ impl Tree {
             return Err(Refusal::NotDirectory.into());
         }
         let id = self.mounts.mount_id();
-        self.attach(space, Attached { id, point, root: source.node, source: origin, flags, locked });
+        self.attach(space, Attached { id, point: Point::On(point), root: source.node, source: origin, flags, locked: false });
         if recursion == Recursion::Single {
             return Ok(());
         }
         let mut renamed = vec![(source.mount, id)];
         for mut attached in inside {
             // (写す元の直下は新しい繋ぎに、その中は写した繋ぎに繋ぐ)
-            let Some(&(_, outer)) = renamed.iter().rev().find(|(old, _)| *old == attached.point.mount) else { continue };
+            let Some(&(_, outer)) = renamed.iter().rev().find(|(old, _)| attached.point.on().is_some_and(|point| *old == point.mount)) else { continue };
             let copy = self.mounts.mount_id();
             renamed.push((attached.id, copy));
             attached.id = copy;
-            attached.point.mount = outer;
+            if let Point::On(spot) = &mut attached.point {
+                spot.mount = outer;
+            }
             self.attach(space, attached);
         }
         Ok(())
@@ -63,7 +66,9 @@ impl Tree {
 
     /// 繋ぎを表に足し、繋いだ先と根を使う。
     pub(super) fn attach(&mut self, space: u32, attached: Attached) {
-        self.hold(attached.point.node);
+        if let Some(point) = attached.point.on() {
+            self.hold(point.node);
+        }
         self.hold(attached.root);
         self.mounts.attach(space, attached);
     }
@@ -73,8 +78,9 @@ impl Tree {
         let mut mounts = vec![];
         let mut found = Vec::new();
         for attached in self.mounts.table(space) {
-            let direct = attached.point.mount == top.mount && self.lies_under(attached.point.node, top.node)?;
-            if direct || mounts.contains(&attached.point.mount) {
+            let Some(point) = attached.point.on() else { continue };
+            let direct = point.mount == top.mount && self.lies_under(point.node, top.node)?;
+            if direct || mounts.contains(&point.mount) {
                 mounts.push(attached.id);
                 found.push(attached.clone());
             }

@@ -48,9 +48,9 @@ proptest! {
 }
 
 /// 起動のときからある所を、ファイルの層が繋ぐ順に。番号と親は、繋ぎの番号。
-fn started() -> [Added<'static>; 4] {
+fn started() -> [Added<'static>; 5] {
     let one = |id, under, built, point| Added { id, under, contents: Contents::Built(built), root: b"/", point, nosuid: false, nodev: false };
-    [one(1, 0, Builtin::System, b"/sys"), one(2, 0, Builtin::Processes, b"/proc"), one(3, 0, Builtin::Devices, b"/dev"), one(4, 3, Builtin::Shared, b"/dev/shm")]
+    [one(0, None, Builtin::Root, b"/"), one(1, Some(0), Builtin::System, b"/sys"), one(2, Some(0), Builtin::Processes, b"/proc"), one(3, Some(0), Builtin::Devices, b"/dev"), one(4, Some(3), Builtin::Shared, b"/dev/shm")]
 }
 
 #[test]
@@ -83,7 +83,8 @@ proptest! {
         let fields: Vec<Vec<&str>> = text.lines().map(|line| line.split(' ').collect()).collect();
         let devices = [Mount::Root, Mount::System, Mount::Processes, Mount::Devices, Mount::Shared].map(|mount| format!("0:{}", mount.device()));
         prop_assert_eq!(fields.iter().map(|line| line[2]).collect::<Vec<_>>(), devices.iter().map(String::as_str).collect::<Vec<_>>());
-        // (`/proc` と `/dev` は根の下、`/dev/shm` は `/dev` の下)
+        // (根の親は番号 1、`/proc` と `/dev` は根の下、`/dev/shm` は `/dev` の下)
+        prop_assert_eq!(fields[0][1], "1");
         prop_assert_eq!(fields.iter().skip(1).map(|line| line[1]).collect::<Vec<_>>(), vec![fields[0][0], fields[0][0], fields[0][0], fields[3][0]]);
         // (同じ所と種類が `mounts` にも並ぶ)
         let short = String::from_utf8(mounts(room, &started())).unwrap();
@@ -111,7 +112,7 @@ proptest! {
     #[test]
     fn an_added_mount_is_listed(number in 1_u32..1000, id in 1_u32..1000, user in 0_u32..3, nosuid: bool) {
         let contents = Contents::Temporary { instance: number, source: b"demo", mode: 0o700, user, group: 0 };
-        let added = Added { id, under: 0, contents, root: b"/", point: b"/tmp/a b", nosuid, nodev: false };
+        let added = Added { id, under: Some(0), contents, root: b"/", point: b"/tmp/a b", nosuid, nodev: false };
         let options = if nosuid { "rw,nosuid,relatime" } else { "rw,relatime" };
         let owner = if user == 0 { String::new() } else { format!(",uid={user}") };
         let info = String::from_utf8(mount_info(Room { blocks: 1, files: 1 }, &[added])).unwrap();
@@ -133,7 +134,7 @@ proptest! {
         let room = Room { blocks: 8, files: 2 };
         let original = String::from_utf8(mount_info(room, &started())).unwrap();
         let original: Vec<&str> = original.lines().find(|line| line.split(' ').nth(2) == Some(format!("0:{}", mount.device()).as_str())).map(|line| line.split(' ').collect()).unwrap();
-        let added = Added { id, under, contents: Contents::Built(built), root: b"/sub", point: b"/to", nosuid: false, nodev: true };
+        let added = Added { id, under: Some(under), contents: Contents::Built(built), root: b"/sub", point: b"/to", nosuid: false, nodev: true };
         let text = String::from_utf8(mount_info(room, &[added])).unwrap();
         let line: Vec<&str> = text.lines().last().unwrap().split(' ').collect();
         let (number, parent) = (listed_number(id).to_string(), listed_number(under).to_string());
