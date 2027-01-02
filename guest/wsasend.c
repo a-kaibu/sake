@@ -326,6 +326,65 @@ static void datagrams(void) {
     unpair();
 }
 
+/* 届いたものがある TCP と UDP の、長さ 0 の入れ物と壊れた入れ物。後の受けで、残ったかを見る。 */
+static void pending(void) {
+    Buffer broken;
+    SOCKET s = socket(2, 2, 17);
+    SOCKET r = socket(2, 2, 17);
+    int length = 16;
+    DWORD on = 1;
+    unsigned i;
+    broken.len = 2;
+    broken.buf = 0;
+    put("pending\r\n");
+    pair();
+    arrive();
+    rooms(0, 0, 0, 0);
+    receive_with("stream zero room", server, buffers, 1, 1, 0);
+    receive_with("stream broken", server, &broken, 1, 1, 0);
+    rooms(16, 0, 0, 0);
+    receive_with("stream rest", server, buffers, 1, 1, 0);
+    unpair();
+    loopback(server_name, 0);
+    bind(r, server_name, 16);
+    getsockname(r, server_name, &length);
+    ioctlsocket(r, (long)0x8004667eu, &on);
+    send_to("to", s, server_name, 16, 0);
+    rooms(0, 0, 0, 0);
+    receive_with("datagram zero room", r, buffers, 1, 1, 0);
+    rooms(16, 0, 0, 0);
+    receive_with("datagram rest", r, buffers, 1, 1, 0);
+    send_to("to", s, server_name, 16, 0);
+    receive_with("datagram broken", r, &broken, 1, 1, 0);
+    rooms(16, 0, 0, 0);
+    receive_with("datagram rest", r, buffers, 1, 1, 0);
+    send_to("to", s, server_name, 16, 0);
+    rooms(16, 0, 0, 0);
+    receive_with("datagram uncounted", r, buffers, 1, 0, 0);
+    receive_with("datagram rest", r, buffers, 1, 1, 0);
+    connect(s, server_name, 16);
+    words();
+    send_with("datagram send uncounted", s, buffers, 3, 0, 0);
+    Sleep(50);
+    rooms(16, 0, 0, 0);
+    receive_with("datagram rest", r, buffers, 1, 1, 0);
+    for (i = 0; i < sizeof flag_values / sizeof flag_values[0]; i++) {
+        words();
+        put_hex(flag_values[i]);
+        send_with(" datagram send flagged", s, buffers, 3, 1, flag_values[i]);
+        send_to("to", s, server_name, 16, 0);
+        Sleep(50);
+        rooms(16, 0, 0, 0);
+        put_hex(flag_values[i]);
+        receive_with(" datagram recv flagged", r, buffers, 1, 1, flag_values[i]);
+        rooms(16, 0, 0, 0);
+        receive_with("drain", r, buffers, 1, 1, 0);
+        receive_with("drain", r, buffers, 1, 1, 0);
+    }
+    closesocket(s);
+    closesocket(r);
+}
+
 void entry(void) {
     static unsigned char data[408];
     DWORD count = UNTOUCHED;
@@ -346,5 +405,6 @@ void entry(void) {
     send_with("closed", s, buffers, 3, 1, 0);
     streams();
     datagrams();
+    pending();
     ExitProcess(42);
 }
