@@ -9,6 +9,7 @@ use sake_gdiplus_rules::pixel::plane::Plane;
 use sake_gdiplus_rules::loaded::RawFormat;
 use sake_gdiplus_rules::status::Status;
 use sake_geom::Size;
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_vector::real::Real;
 use sake_winapi::alloc::Allocate;
@@ -21,6 +22,7 @@ use crate::cases::GdiplusCase;
 use crate::image::calls::{State, keyed};
 use crate::image::create::{owned_size, with_block};
 use crate::image::leave::{lost, share};
+use crate::image::sheets::OnTurn;
 use crate::image::turn::{Side, turn_area};
 use crate::objects::{Shelf, answer, give_nothing_to, give_to};
 
@@ -138,7 +140,13 @@ fn resume(state: State<'_>, next: Cloning, reply: Option<Vec<u32>>) -> Taken {
             Err(status) => return Ok(Step::Done(answer(status))),
         };
         let from = Side { plane: sheet.plane, corner: next.corner, palette: sheet.palette.clone() };
-        let resolution = sheet.resolution;
+        let Some(mut held) = state.images.get(&next.image).copied() else { return Err(Halt::Broken(lost())) };
+        // 形式を直した写しは、呼び元の絵の解像度を画素の解像度として持ち、回すと失う。
+        let (resolution, on_turn) = if from.plane.format == next.plane.format {
+            (sheet.resolution, sheet.on_turn)
+        } else {
+            (held.set.take().absent(Absent::Unset, sheet.resolution), OnTurn::Forgets)
+        };
         let plane = Plane { scan0: block, ..next.plane };
         let to = Side { plane, corner: (0, 0), palette: Palette::of(plane.format) };
         if !turn_area(&mut state.guest, Way::Read, (&from, &to), Size { width: plane.width, height: plane.height })? {
@@ -146,9 +154,8 @@ fn resume(state: State<'_>, next: Cloning, reply: Option<Vec<u32>>) -> Taken {
         }
         let Some(made) = state.sheets.add(plane, to.palette, true) else { return Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())) };
         if let Some(sheet) = state.sheets.held.get_mut(&made) {
-            (sheet.resolution, sheet.flags, sheet.raw) = (resolution, next.flags, next.raw);
+            (sheet.resolution, sheet.on_turn, sheet.flags, sheet.raw) = (resolution, on_turn, next.flags, next.raw);
         }
-        let Some(held) = state.images.get(&next.image).copied() else { return Err(Halt::Broken(lost())) };
         let mut answered = give_to(Shelf { made: state.made, table: state.images }, &mut state.guest, Image { sheet: made, ..held }, out)?;
         if next.cleared {
             answered.error = Some(WinError::SUCCESS);

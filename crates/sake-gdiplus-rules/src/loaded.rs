@@ -11,7 +11,7 @@ use crate::pixel::palette::Palette;
 /// 画像の旗: 読むだけで、画素の大きさを持つ。
 const BASE: u32 = 0x0001_2000;
 /// 画像の旗: ファイルに解像度がある。
-const REAL_DPI: u32 = 0x1000;
+pub const REAL_DPI: u32 = 0x1000;
 /// 画像の旗: 色の空間が灰色。
 const GRAY_SPACE: u32 = 0x40;
 /// 画像の旗: 色の空間が RGB。

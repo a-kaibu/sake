@@ -31,6 +31,15 @@ pub struct Source {
     pub file: Option<FileKey>,
 }
 
+/// 絵を回したとき、画素の解像度がどうなるか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum OnTurn {
+    /// 持ち続ける。
+    Keeps,
+    /// 画面の解像度になる。形式を直して写した画素の解像度はこちら (guest/gdipimx.golden)。
+    Forgets,
+}
+
 /// 絵が分け合う画素とパレット。
 #[derive(Debug, Save)]
 pub struct Sheet {
@@ -52,6 +61,8 @@ pub struct Sheet {
     pub source: Option<Source>,
     /// 大きさを指定せずに描くと、画素の数と違う大きさになる解像度か。
     pub resolution: Resolution,
+    /// 回した後の [`Sheet::resolution`]。
+    pub on_turn: OnTurn,
     /// `GdipGetImageRawFormat` の答え。
     pub raw: RawFormat,
     /// 画素かパレットを書いたか。読んだ絵の写しの印が変わる。
@@ -82,7 +93,7 @@ impl Sheets {
     pub fn add(&mut self, plane: Plane, palette: Palette, owned: bool) -> Option<u32> {
         let key = self.made;
         self.made = key.checked_add(1)?;
-        self.held.insert(key, Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, block: owned.then_some(plane.scan0), flags: plane.format.image_flags(), source: None, resolution: Resolution::SCREEN, raw: RawFormat::Memory, written: false, animation: None, cached: false, selected: false });
+        self.held.insert(key, Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, block: owned.then_some(plane.scan0), flags: plane.format.image_flags(), source: None, resolution: Resolution::SCREEN, on_turn: OnTurn::Keeps, raw: RawFormat::Memory, written: false, animation: None, cached: false, selected: false });
         Some(key)
     }
 

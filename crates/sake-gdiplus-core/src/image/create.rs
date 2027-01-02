@@ -2,6 +2,7 @@
 
 use sake_geom::Size;
 use sake_gdiplus_rules::brush::Image;
+use sake_gdiplus_rules::loaded::REAL_DPI;
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdiplus_rules::pixel::palette::Palette;
 use sake_gdiplus_rules::pixel::plane::{Given, Plane, given, packed_size};
@@ -26,6 +27,7 @@ const BITFIELDS: u32 = 3;
 /// DIB を指す絵の `GdipGetImageFlags`。番号の色なら [`INDEXED_DIB_FLAGS`]。
 const DIB_FLAGS: u32 = 0x0005_2010;
 const INDEXED_DIB_FLAGS: u32 = 0x0005_2012;
+// 見出しの 1 メートルあたりの画素が縦横とも正の DIB には [`REAL_DPI`] も付き、解像度は画面のまま (guest/gdipimx.golden)。
 
 /// GDI+ が画素を持つ絵の、幅と高さの最大。
 pub const MOST_SIDE: u32 = 0x01ff_ffff;
@@ -71,6 +73,7 @@ pub fn create_from_gdi_dib(mut state: State<'_>, (info, bits, out): (Va, Va, Han
     let refused = || Halt::Refused(GdiplusCase::UnmeasuredDib.into());
     let [size, width, height, planes_bits, compression] = words::<5>(&mut state.guest, info)?;
     let [used] = words::<1>(&mut state.guest, info.wrapping_add(32))?;
+    let per_meter = words::<2>(&mut state.guest, info.wrapping_add(24))?;
     if size != 40 || width.cast_signed() < 0 {
         return Err(refused());
     }
@@ -96,7 +99,9 @@ pub fn create_from_gdi_dib(mut state: State<'_>, (info, bits, out): (Va, Va, Han
     let State { made, images, sheets, mut guest, .. } = state;
     let Some(sheet) = sheets.add(plane, palette, false) else { return Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())) };
     if let Some(sheet) = sheets.held.get_mut(&sheet) {
-        sheet.flags = if colors > 0 { INDEXED_DIB_FLAGS } else { DIB_FLAGS };
+        let flags = if colors > 0 { INDEXED_DIB_FLAGS } else { DIB_FLAGS };
+        let real = per_meter.into_iter().all(|pels| pels.cast_signed() > 0);
+        sheet.flags = if real { flags | REAL_DPI } else { flags };
     }
     give_to(Shelf { made, table: images }, &mut guest, Image::of(sheet), out)
 }

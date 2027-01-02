@@ -208,6 +208,30 @@ static void rotations(void) {
         GdipCloneBitmapAreaI(1, 0, 2, 3, 0x22009, image, &got);
         GdipBitmapSetResolution(got, 120.0f, 180.0f);
         turned("turn-area-set", got);
+        /* 形式を直した写しから作る絵と、回し方と、書いた後。 */
+        for (i = 0; i < 3; i++) {
+            static const char *const NAMES[3] = {"turn-rgb-clone", "turn-rgb-written", "turn-rgb-half"};
+            GPOBJ next = 0;
+            got = 0;
+            GdipCloneBitmapAreaI(0, 0, 3, 3, 0x22009, image, &got);
+            if (i == 0) GdipCloneImage(got, &next);
+            if (i == 1) GdipBitmapSetPixel(got, 0, 0, 0xff010203);
+            if (i == 2) {
+                say(NAMES[i]);
+                say(" ");
+                say_status(GdipImageRotateFlip(got, 2));
+                resolution_of(got);
+                end_line();
+            }
+            if (next) {
+                turned(NAMES[i], next);
+                GdipDisposeImage(got);
+            } else if (i == 1) {
+                turned(NAMES[i], got);
+            } else {
+                GdipDisposeImage(got);
+            }
+        }
         GdipDisposeImage(image);
     }
 }
