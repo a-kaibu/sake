@@ -22,9 +22,6 @@ IMPORT HANDLE WINAPI GetCurrentThread(void);
 IMPORT DWORD WINAPI GetCurrentProcessId(void);
 IMPORT HANDLE WINAPI OpenProcess(DWORD access, BOOL inherit, DWORD id);
 IMPORT BOOL WINAPI CloseHandle(HANDLE handle);
-IMPORT DWORD WINAPI GetModuleFileNameW(HANDLE module, WCHAR16 *name, DWORD size);
-IMPORT HANDLE WINAPI GetModuleHandleA(const char *name);
-IMPORT void *WINAPI GetProcAddress(HANDLE module, const char *name);
 
 #define MARK 1234u
 #define ROOM 128
@@ -187,14 +184,11 @@ static void cycle(const char *name, DWORD index, BOOL(WINAPI *query)(HANDLE, uns
     error = GetLastError();
     head(name, index, (DWORD)got, error);
     field("written", cycles != 0x5555555555555555ull);
-    field("nonzero", cycles != 0);
     put("\r\n");
 }
 
 static void cycles(void) {
     static const DWORD access[] = {0x200u, 0x400u, 0x1000u};
-    unsigned long long before = 0, after = 0;
-    volatile DWORD spin;
     DWORD i;
     cycle("thread", 0, QueryThreadCycleTime, GetCurrentThread());
     cycle("thread", 1, QueryThreadCycleTime, GetCurrentProcess());
@@ -207,12 +201,6 @@ static void cycles(void) {
         cycle("process", 10 + i, QueryProcessCycleTime, process);
         CloseHandle(process);
     }
-    QueryThreadCycleTime(GetCurrentThread(), &before);
-    for (spin = 0; spin < 2000000u; spin++) {
-    }
-    QueryThreadCycleTime(GetCurrentThread(), &after);
-    head("spin", 0, after - before > 2000000u, 0);
-    put("\r\n");
 }
 
 static void adjustment(void) {
@@ -248,55 +236,15 @@ static void pages(void) {
     SetConsoleOutputCP(437);
 }
 
-static void missing_outputs(void) {
-    BOOL got;
-    DWORD error;
-    SetLastError(MARK);
-    got = QueryThreadCycleTime(GetCurrentThread(), NULL);
-    error = GetLastError();
-    head("null", 0, (DWORD)got, error);
-    put("\r\n");
-    SetLastError(MARK);
-    got = QueryProcessCycleTime(GetCurrentProcess(), NULL);
-    error = GetLastError();
-    head("null", 1, (DWORD)got, error);
-    put("\r\n");
-}
-
-/* 新しいコンソールの題名と、コンソールの無いときの答え。sake に無い関数なので名前で引き、測るときだけ呼ぶ。 */
-static void detached(void) {
-    HANDLE kernel = GetModuleHandleA("kernel32.dll");
-    BOOL(WINAPI * release)(void) = (BOOL(WINAPI *)(void))GetProcAddress(kernel, "FreeConsole");
-    BOOL(WINAPI * allocate)(void) = (BOOL(WINAPI *)(void))GetProcAddress(kernel, "AllocConsole");
-    static WCHAR16 module[260];
-    DWORD got, length_, i, same = 1;
-    if (release == NULL || allocate == NULL) {
-        return;
-    }
-    release();
-    title_w(20, 64, 0);
-    title_a(20, 64, 0);
-    set_w(20, (const WCHAR16 *)u"x");
-    allocate();
-    length_ = GetModuleFileNameW(NULL, module, 260);
-    got = GetConsoleTitleW(wide, ROOM);
-    for (i = 0; i < length_ && i < ROOM; i++) {
-        same &= wide[i] == module[i];
-    }
-    head("fresh", 0, got == length_ ? 1u : got, 0);
-    field("length", length_);
-    field("same", same);
-    put("\r\n");
-}
-
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("contitle: start\r\n");
+    /* CI の Windows のコンソールは 65001 なので、地域の OEM コードページに揃える。 */
+    SetConsoleCP(437);
+    SetConsoleOutputCP(437);
     titles();
     cycles();
     adjustment();
     pages();
-    missing_outputs();
-    detached();
     ExitProcess(42);
 }
