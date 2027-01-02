@@ -1,4 +1,8 @@
-//! 実機の画素との差 1 を、決めた画素にだけ許す比べ方。試験の照合と `native-guest sake` が同じものを使う。
+//! 実機の画素との差を、決めた画素にだけ許す比べ方。試験の照合と `native-guest sake` が同じものを使う。
+//!
+//! 一覧の一行目の欄が 4 つなら、語ごとの一覧。行は「出力の行 語 実機の語 sake の語」(行は 1 から、語は 0 から。語は空白・コンマ・コロンで区切る)
+//! で、書いた語が書いた値に違う所だけを許し、値が変わる・増える・無くなるのは誤り。こたさんが Direct3D 7 の HAL の変換した三角形と線の
+//! 3 画素 (2027-01-02、guest/d3d7halxf.apart) に限って認めた。欄が 3 つなら、次の差 1 の一覧。
 //!
 //! こたさんが、グラデーションのブラシの字 (2026-12-26) と円形グラデーションの塗り (2026-12-27) に限って認めた。許すのは一覧 (guest/<名前>.apart) の画素の差 1 だけで、一覧に無い画素の差、
 //! 2 以上の差、差の無くなった画素 (一覧を直す) は誤り。一覧の行は「出力の行 画素 色の番号」(行は 1 から、他は 0 から)。
@@ -28,7 +32,58 @@ pub fn listed(guests: &Path, name: &str) -> Result<Option<String>, String> {
 /// `got` が、`apart` の画素の差 1 を除いて `want` と同じか。
 #[must_use]
 pub fn agrees(got: &str, want: &str, apart: &str) -> bool {
-    differences(got, want).is_some_and(|found| found == apart.lines().collect::<Vec<_>>())
+    let found = match Form::of(apart) {
+        Form::Words => worded(got, want),
+        Form::Channels => differences(got, want),
+    };
+    found.is_some_and(|found| found == apart.lines().collect::<Vec<_>>())
+}
+
+/// 一覧の書き方。
+enum Form {
+    /// 語ごとに、実機と sake の値を書く。
+    Words,
+    /// 画素の色の番号を書き、差 1 を許す。
+    Channels,
+}
+
+impl Form {
+    fn of(apart: &str) -> Self {
+        match apart.lines().next().map(|line| line.split(' ').count()) {
+            Some(4) => Self::Words,
+            _ => Self::Channels,
+        }
+    }
+}
+
+/// 違う語の一覧。行か語の数、区切りが違えば `None`。
+fn worded(got: &str, want: &str) -> Option<Vec<String>> {
+    const ENDS: [char; 3] = [' ', ',', ':'];
+    let (got, want): (Vec<&str>, Vec<&str>) = (got.split("\r\n").collect(), want.split("\r\n").collect());
+    if got.len() != want.len() {
+        return None;
+    }
+    let mut found = Vec::new();
+    for (number, (got, want)) in (1..).zip(got.into_iter().zip(want)) {
+        if got == want {
+            continue;
+        }
+        let (got, want): (Vec<&str>, Vec<&str>) = (got.split_inclusive(ENDS).collect(), want.split_inclusive(ENDS).collect());
+        if got.len() != want.len() {
+            return None;
+        }
+        for (column, (got, want)) in got.into_iter().zip(want).enumerate() {
+            if got == want {
+                continue;
+            }
+            let (word, expected) = (got.trim_end_matches(ENDS), want.trim_end_matches(ENDS));
+            if got.strip_prefix(word) != want.strip_prefix(expected) {
+                return None;
+            }
+            found.push(format!("{number} {column} {expected} {word}"));
+        }
+    }
+    Some(found)
 }
 
 /// 画素の行の色。画素の行でなければ `None`。
@@ -109,6 +164,17 @@ mod tests {
             "a\r\n 000000 818080\r\n",
         ] {
             assert!(!agrees(got, want, "2 1 0"), "{got:?}");
+        }
+    }
+
+    /// 語ごとの一覧は、書いた語の書いた値だけを許し、別の値、別の語の差、無くなった差、区切りの違いを拒む。
+    #[test]
+    fn only_the_listed_words_may_differ_as_written() {
+        let want = "a:00ff00,00807f00 b\r\n";
+        let list = "1 2 00807f00 007f7f00";
+        assert!(agrees("a:00ff00,007f7f00 b\r\n", want, list));
+        for got in ["a:00ff00,007e7f00 b\r\n", "a:01ff00,007f7f00 b\r\n", "a:00ff00,00807f00 b\r\n", "a:00ff00,007f7f00,b\r\n", "a:00ff00,007f7f00 b\r\nc\r\n"] {
+            assert!(!agrees(got, want, list), "{got:?}");
         }
     }
 
