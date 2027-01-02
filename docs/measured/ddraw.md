@@ -589,3 +589,9 @@
 - 実機の線形の補間は、重みのあるテクセルがどれか一つでもキーなら描かない。sake は CI の Windows に合わせる。
 - 実機は A8R8G8B8 でキー c0ff00ff を、アルファも含めて一致する画素で透けさせる。CI の Windows は透けさせない。sake は止める。
 - 実機の R5G6B5 から 8 ビットへの広げ方は、CI の Windows と 1 違う値がある。sake は CI の Windows に合わせる。
+
+## 描画の旗 D3DDP_* (guest/d3d7dpflags.golden・d3d6draw.golden、CI の Windows Server 2025)
+
+- Direct3D 7 の DrawPrimitive・索引・strided・頂点バッファの描画と、Direct3D 5・6 の DrawPrimitive は、旗のどの値 (知らない桁も) でも DD_OK で同じに描く。D3DDP_DONOTCLIP と DONOTUPDATEEXTENTS はクリップの状態と範囲の記録だけを変える。
+- HAL の装置は画面の座標の頂点バッファも DrawPrimitive と同じに描く。
+- CI の Windows は、視点の座標の索引の描画の後の、画面の座標の索引の描画で壊れた絵を描く。sake は正しく描くので、guest は画面の座標の描画を先に測る。

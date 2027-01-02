@@ -213,7 +213,8 @@ static void spaced(DWORD flags, void *buffer) {
     shown(" indexed", ((INDEXED)SLOT(device, 26))(device, 4, 0x42, (void *)SPACED, 3, INDICES, 3, flags));
 }
 
-static void on(const char *name, const GUID *guid, DWORD caps) {
+/* `moved` が 0 でなければ視点の座標の頂点も測る。HAL の装置の視点の座標の頂点は別のゲストで測る。 */
+static void on(const char *name, const GUID *guid, DWORD caps, DWORD moved) {
     static const DWORD FLAGS[] = {0, 0x01, 0x02, 0x03, 0x04, 0x08, 0x10, 0x11, 0x1f, 0x20, 0x100, 0x80000000u};
     DWORD i;
     put(name);
@@ -233,7 +234,7 @@ static void on(const char *name, const GUID *guid, DWORD caps) {
         for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
             placed(FLAGS[i], near_buffer);
         }
-        for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
+        for (i = 0; moved != 0 && i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
             spaced(FLAGS[i], far_buffer);
         }
         line("release near", (DWORD)((PLAIN)SLOT(near_buffer, 2))(near_buffer));
@@ -248,8 +249,8 @@ void entry(void) {
     line("create", (DWORD)DirectDrawCreateEx(NULL, (void **)&dd, &IID_DD7, NULL));
     line("level", (DWORD)dd->vtbl->set_cooperative_level(dd, NULL, 8));
     line("query", (DWORD)dd->vtbl->query_interface(dd, &IID_D3D7, &d3d));
-    on("rgb", &GUID_RGB, 0x2800);
-    on("hal", &GUID_HAL, 0x6000);
+    on("rgb", &GUID_RGB, 0x2800, 1);
+    on("hal", &GUID_HAL, 0x6000, 0);
     put("d3d7dpflags: exit\r\n");
     ExitProcess(42);
 }
