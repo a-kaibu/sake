@@ -35,7 +35,7 @@ impl Keyboard for User {
 
     fn blinks(&self, message: &Message) -> bool {
         let words = (sake_user32_core::message::narrow(message.wparam), sake_user32_core::message::narrow(message.lparam));
-        matches!(words, (Ok(wparam), Ok(lparam)) if crate::control::caret::blinks(message.message, wparam, lparam))
+        matches!(words, (Ok(wparam), Ok(lparam)) if sake_user32_core::dispatching::blinks(sake_user32_core::dispatching::Posted { hwnd: message.hwnd, message: message.message, wparam, lparam }))
     }
 }
 

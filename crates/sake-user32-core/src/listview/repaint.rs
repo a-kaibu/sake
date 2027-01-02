@@ -77,28 +77,6 @@ pub fn resumed(stale: Vec<Stale>, waiting: Waiting) -> Result<Resumed, User32Cas
     if rows { Ok(Resumed { stale, paint: true }) } else { Err(User32Case::VisibleControlRepaint) }
 }
 
-/// 描き直しを止めて全体の描き直しを待つ一覧なら、後でまとめて描くので受けるメッセージ: LVM_ENSUREVISIBLE、LVM_DELETECOLUMN、
-/// LVM_SETITEMCOUNT、LVM_SORTITEMS、LVM_SETCOLUMNORDERARRAY、LVM_INSERTCOLUMNA、LVM_INSERTCOLUMNW。
-///
-/// # 契約
-/// - 後: 上のメッセージは真 @test(a_deferred_message_is_not_taken_otherwise)
-#[must_use]
-pub const fn deferred(message: u32) -> bool {
-    matches!(message, 0x1013 | 0x101B | 0x101C | 0x102F | 0x1030 | 0x103A | 0x1061)
-}
-
-/// 見える一覧が、絵の変わるメッセージのうち描き直せるもの。
-///
-/// WM_SETREDRAW、WM_KEYDOWN、WM_KEYUP、WM_CHAR、LVM_SETITEMA、LVM_INSERTITEMA、
-/// LVM_DELETEALLITEMS、LVM_SETITEMSTATE、LVM_SETITEMTEXTA、LVM_SETITEMW、LVM_INSERTITEMW、LVM_SETITEMTEXTW、LVM_ENSUREVISIBLE ([`ListView::ensure`])。
-///
-/// # 契約
-/// - 後: 上のメッセージは真 @test(a_repainted_message_is_not_one_that_keeps_the_picture)
-#[must_use]
-pub const fn repaints(message: u32) -> bool {
-    matches!(message, 0x000B | 0x0100..=0x0102 | 0x1006 | 0x1007 | 0x1009 | 0x1013 | 0x102B | 0x102E | 0x104C | 0x104D | 0x1074)
-}
-
 /// LVM_ENSUREVISIBLE の問い。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Ensuring {
@@ -108,22 +86,24 @@ pub struct Ensuring {
     pub height: u32,
     /// 一覧が画面に出ているか。
     pub visible: bool,
+    /// 描き直しを止めて全体の描き直しを待っているか。
+    pub deferring: bool,
 }
 
 impl ListView {
-    /// 項目が見えるように先頭の行を置いて真。無い項目は何も変えず偽。画面に出して描き直している一覧は、動かさなくて済む項目なら
+    /// 項目が見えるように先頭の行を置いて真。無い項目は何も変えず偽。画面に出した一覧は、後でまとめて描くのを待つのでなければ、動かさなくて済む項目なら
     /// 何も描き直さない (guest/listensure.golden)。
     ///
     /// # 契約
-    /// - 拒む: 画面に出して描き直している一覧の先頭の行を動かすものは `VisibleControlRepaint`
+    /// - 拒む: 画面に出して後でまとめて描くのを待たない一覧の、先頭の行を動かすものは `VisibleControlRepaint`
     /// - 後: 項目が見える先頭の行 @test(a_shown_list_never_scrolls)
-    pub fn ensure(&mut self, Ensuring { item, height, visible }: Ensuring) -> Result<bool, User32Case> {
+    pub fn ensure(&mut self, Ensuring { item, height, visible, deferring }: Ensuring) -> Result<bool, User32Case> {
         if self.row(item).is_none() {
             return Ok(false);
         }
         let view = self.view(height);
         let top = view.shown(item);
-        if visible && self.redraw == Redraw::On && top != view.top {
+        if visible && !deferring && top != view.top {
             return Err(User32Case::VisibleControlRepaint);
         }
         self.top = Some(top);

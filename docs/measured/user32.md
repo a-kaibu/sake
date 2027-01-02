@@ -1824,3 +1824,9 @@ guest/windowrgn.c (x64 は guest/x64windowrgn.c) の記録。
 - 番号のポインターは一つも無く、ほとんどの GetPointer* は ERROR_INVALID_PARAMETER。GetPointerTouchpadInfo と History は ERROR_NOT_SUPPORTED、SkipPointerFrameMessages は番号 0 以外が ERROR_ACCESS_DENIED。GetPointerDeviceProperties は数の受け取り先と装置があれば ERROR_INVALID_HANDLE。
 - GetPointerDeviceRects は INVALID_HANDLE_VALUE と二つの入れ物だけ成功し、主な画面の HIMETRIC (96 DPI、切り捨て) と画素の長方形を書く。
 - 回転の好みは 0〜15 を覚えて読み返せる (初めは 0)。GetAutoRotationState は AR_NOSENSOR (0x10)。
+
+## 形式名と配列名の W 版、NotifyWinEvent (guest/appask.golden)
+
+- GetClipboardFormatNameW は大きさを字で数え、終端を含めて収まるだけ写して書いた字の数を返す。0 と 1 は ERROR_INSUFFICIENT_BUFFER、負は ERROR_NOACCESS。定義済みと 0xC000 未満の番号は ERROR_INVALID_PARAMETER、登録の無い番号は ERROR_INVALID_HANDLE。
+- GetKeyboardLayoutNameW は "00000409" を書く。
+- NotifyWinEvent はウィンドウが無くても最後のエラーを変えない。sake には SetWinEventHook が無いので、知らせを受ける相手はいない。SetWinEventHook を足すときは、ここで知らせを届ける。

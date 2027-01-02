@@ -143,7 +143,7 @@ impl<M: Machine> Processes<M> {
                 let value = self.open_process(task, disk, (process, nonblocking))?;
                 return Self::answer(memories, task, value);
             }
-            calls::Outcome::Send(sending) => match self.send(task, sending) {
+            calls::Outcome::Send(sending) => match self.send(task, disk.pids.view(task.thread), sending) {
                 Ok(value) => return Self::answer(memories, task, value),
                 Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
             },

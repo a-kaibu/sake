@@ -70,6 +70,11 @@ fn step() -> impl Strategy<Value = Step> {
     ]
 }
 
+/// 面の全ての画素を塗る手か、命令を溜める手。画素を直に書く手は、貸している間には無い。
+fn device_step() -> impl Strategy<Value = Step> {
+    step().prop_filter("画素を直に書く手", |step| !matches!(step, Step::Write(..)))
+}
+
 /// 一手を面 `drawing` に溜める。
 fn apply(drawing: &mut Drawing, step: &Step) {
     match step {
@@ -145,4 +150,29 @@ fn a_long_list_is_painted() {
     }
     assert_eq!((drawing.strokes.len(), drawing.held, Rc::strong_count(&texels)), (0, 0, 1));
     assert_eq!(drawing.into_pixels().first_chunk::<8>(), Some(&[7, 7, 7, 0, 0, 0, 0, 0]));
+}
+
+proptest! {
+    /// 貸している間の塗りと描画は、返した画素を面に直に書いてから行ったものと同じ画素になる。貸している間に保存しても同じ。
+    #[test]
+    fn strokes_made_on_a_loan_land_on_the_returned_pixels(before in prop::collection::vec(step(), 0..6), during in prop::collection::vec(device_step(), 0..6), returned in prop::collection::vec(any::<u8>(), 140), alpha: bool) {
+        let mut lent = Drawing::new(Size { width: SIZE.0, height: SIZE.1 }, alpha);
+        for step in &before {
+            apply(&mut lent, step);
+        }
+        let mut direct = lent.clone();
+        prop_assert_eq!(lent.lend(), direct.pixels());
+        direct.write(|pixels| pixels.copy_from_slice(&returned));
+        for step in &during {
+            apply(&mut lent, step);
+            apply(&mut direct, step);
+        }
+        let mut loaded = sake_save::read::<Drawing>(&sake_save::write(&lent)).unwrap();
+        prop_assert!(!lent.give_back(vec![0; 3]));
+        prop_assert!(lent.give_back(returned.clone()));
+        prop_assert!(loaded.give_back(returned));
+        let expected = direct.pixels();
+        prop_assert_eq!(lent.pixels(), expected.clone());
+        prop_assert_eq!(loaded.pixels(), expected);
+    }
 }

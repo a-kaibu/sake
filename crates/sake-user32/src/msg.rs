@@ -1,5 +1,6 @@
 //! メッセージとタイマの関数: 送る (手続きを直に呼ぶ)、投函する、取り出す (待つ)、配る、タイマ。
 
+use sake_user32_core::dispatching::{Delivery, Destination, Posted, Refusal, Registration, Route, route};
 use sake_user32_core::retrieving::{Failed, Looking, Lookup, Taken, Wait};
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_save::Save;
@@ -17,7 +18,7 @@ mod send;
 
 pub use dispatcher::Dispatcher;
 use super::paint::PaintSender;
-use super::api::{send, window_or_fail};
+use super::api::send;
 pub(crate) use send::{observed, timing};
 pub use send::{CopiedBack, Passing, procedure_words, write_back};
 pub(crate) use send::sending;
@@ -172,34 +173,42 @@ pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, posted: Message, caller: Dis
     let timer = posted.message == WM_TIMER;
     let (hwnd, Words { message, wparam, lparam }) = (posted.hwnd, words(api, Message { wparam: if timer { 0 } else { posted.wparam }, ..posted })?);
     let carried = if timer { Arg::Exact(posted.wparam) } else { Arg::Value(wparam) };
-    if message == WM_TIMER && lparam != 0 {
-        let registered = ctx.dll().timers.iter().any(|timer| timer.thread == at.thread && timer.hwnd == hwnd && timer.id == posted.wparam && timer.proc_addr == lparam);
-        if !registered {
-            return Err(unsupported(api, User32Case::TimerWithoutProc));
-        }
-        let now = TickCount::at(ctx.now()).get();
-        let args = vec![Arg::Value(hwnd), Arg::Value(WM_TIMER), carried, Arg::Value(now)];
-        // 手続きの EAX をそのまま返す (TIMERPROC は値を返さない型だが、Windows 実機はそうする)。
-        return Ok(Reply::Call(Callback { target: lparam, args, then: caller.then() }));
-    }
-    if super::control::caret::blinks(message, wparam, lparam) {
-        super::control::caret::blink(ctx, Hwnd(hwnd))?;
-        return Ok(Reply::Return(0));
-    }
-    if hwnd == 0 {
-        return Ok(Reply::Return(0));
-    }
-    let window = match window_or_fail(ctx, hwnd, 0)? {
-        Ok(window) => window,
-        Err(reply) => return Ok(reply),
+    let seen = Posted { hwnd, message, wparam, lparam };
+    let registered = ctx.dll().timers.iter().any(|timer| timer.thread == at.thread && timer.hwnd == hwnd && timer.id == posted.wparam && timer.proc_addr == lparam);
+    let registration = if registered { Registration::Registered } else { Registration::Unknown };
+    let destination = match ctx.dll().window(hwnd) {
+        None => Destination::Missing,
+        Some(window) if window.thread == at.thread => Destination::Own,
+        Some(_) => Destination::Foreign,
     };
-    if window.thread != at.thread {
-        return Err(unsupported(api, User32Case::MessageToOtherThreadWindow));
-    }
+    let delivery = match route(seen, registration, destination).map_err(|refusal| unsupported(api, refused(refusal)))? {
+        Route::Timer { proc_addr } => {
+            let now = TickCount::at(ctx.now()).get();
+            let args = vec![Arg::Value(hwnd), Arg::Value(WM_TIMER), carried, Arg::Value(now)];
+            // 手続きの EAX をそのまま返す (TIMERPROC は値を返さない型だが、Windows 実機はそうする)。
+            return Ok(Reply::Call(Callback { target: proc_addr, args, then: caller.then() }));
+        }
+        Route::Blink => {
+            super::control::caret::blink(ctx, Hwnd(hwnd))?;
+            return Ok(Reply::Return(0));
+        }
+        Route::Nothing => return Ok(Reply::Return(0)),
+        Route::Missing => return super::imewnd::missing(ctx, hwnd, crate::imewnd::Answer(0)),
+        Route::Deliver(delivery) => delivery,
+    };
     super::wintext::same_encoding(ctx, api, encoding, Hwnd(hwnd), (MessageNumber(message), sake::win::portable::MessageWparam(u64::from(wparam))))?;
-    if (message, wparam) == (super::defproc::WM_DWMNCRENDERINGCHANGED, 0) {
-        return super::menu::set::rendering_lost(ctx, api, Hwnd(hwnd), caller);
-    }
-    let then = if message == super::retrieve::WM_PAINT { UserThen::Painted { hwnd: Hwnd(hwnd), sender: PaintSender::Dispatch(caller) }.then() } else { caller.then() };
+    let then = match delivery {
+        Delivery::RenderingLost => return super::menu::set::rendering_lost(ctx, api, Hwnd(hwnd), caller),
+        Delivery::Paint => UserThen::Painted { hwnd: Hwnd(hwnd), sender: PaintSender::Dispatch(caller) }.then(),
+        Delivery::Plain => caller.then(),
+    };
     send(ctx, Hwnd(hwnd), message, carried, Arg::Value(lparam), then)
+}
+
+/// 配れない訳の、止める形。
+const fn refused(refusal: Refusal) -> User32Case {
+    match refusal {
+        Refusal::TimerWithoutProc => User32Case::TimerWithoutProc,
+        Refusal::OtherThreadWindow => User32Case::MessageToOtherThreadWindow,
+    }
 }

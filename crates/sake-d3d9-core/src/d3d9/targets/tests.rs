@@ -13,10 +13,11 @@ fn world(usage: u32) -> World {
 }
 
 fn made(outcome: Result<Outcome, Halt>) -> Option<(Shape, Va)> {
-    let Ok(Outcome::Make(NewChild { kind: Wanted::Ready(Kind::Surface(Surface::Own { image, .. })), .. }, out)) = outcome else {
-        return None;
-    };
-    Some((image.shape, out))
+    match outcome {
+        Ok(Outcome::Make(NewChild { kind: Wanted::Ready(Kind::Surface(Surface::Own { image, .. })), .. }, out)) => Some((image.shape, out)),
+        Ok(Outcome::Make(NewChild { kind: Wanted::Windowed(shape), .. }, out)) => Some((shape, out)),
+        _ => None,
+    }
 }
 
 fn create<M: Making<Args = (ComObject, Number, Number, D3dFormat, ValueType, Number, Bool32, Va, Va)>>(world: &mut World, width: u32, format: u32) -> Result<Outcome, Halt> {

@@ -11,6 +11,7 @@ use sake_mac_core::handling::{IGNORE, Number};
 use sake_mac_core::spawn::{Status, flag};
 use sake_num::{Absent, OrAbsent as _};
 use sake_mac_core::stdio::{Function, Spawning};
+use sake_mac_core::usage::Usage;
 use sake_x64::Reg;
 
 use super::threads::Turns;
@@ -124,6 +125,7 @@ impl Process {
         if !self.turns.alone() {
             return Err(unmeasured());
         }
+        self.observe(spaces)?;
         self.memory(spaces).leave(files)?;
         let mut made = Process::started(spaces, files, launch, options)?;
         spaces.of(self.process).finish()?;
@@ -132,6 +134,7 @@ impl Process {
         made.signals.thread.pending = self.signals.thread.pending;
         made.libc.kin.parent = self.libc.kin.parent;
         made.libc.kin.children = std::mem::take(&mut self.libc.kin.children);
+        made.libc.kin.account = self.libc.kin.account;
         made.pid = self.pid;
         made.steps = self.steps;
         made.pipe = self.pipe;
@@ -182,6 +185,7 @@ impl Process {
         let Some(status) = status(end) else { return Ok(Progress::Over(end)) };
         let Some(mut next) = self.family.others.pop_front() else { return Ok(Progress::Over(self.family.first.absent(Absent::Omitted, end))) };
         let (ended, parent) = (self.pid, self.libc.kin.parent);
+        let used = self.libc.kin.account.whole();
         if parent.is_none() {
             self.family.first = Some(end);
         }
@@ -199,19 +203,19 @@ impl Process {
         }
         let Some(parent) = parent else { return Ok(Progress::Ran) };
         if self.pid == parent {
-            self.child_ended(ended, status)?;
+            self.child_ended(ended, status, used)?;
         }
         for process in &mut self.family.others {
             if process.pid == parent {
-                process.child_ended(ended, status)?;
+                process.child_ended(ended, status, used)?;
             }
         }
         Ok(Progress::Ran)
     }
 
     /// 子 `child` が `status` で終わった。
-    fn child_ended(&mut self, child: u32, status: Status) -> Result<(), End> {
-        self.libc.kin.children.end(child, status);
+    fn child_ended(&mut self, child: u32, status: Status, used: Usage) -> Result<(), End> {
+        self.libc.kin.children.end(child, status, used);
         let number = Number::new(CHILD_ENDED).ok_or_else(|| state("SIGCHLD の番号"))?;
         // (ハンドラで受ける親が、待つ呼び出しの途中でどうなるかは確かめていない)
         if self.signals.actions.action(number).handler > IGNORE {

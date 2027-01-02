@@ -15,7 +15,7 @@ mod code;
 mod symbols;
 mod threads;
 
-use code::{CHKSTK, abort, address, begin, checked, exit, host, isatty, jump, map, maskrune, pipe, raise, sort, trampoline, to_errno, unwinding, wrapper};
+use code::{fork, CHKSTK, abort, address, begin, checked, exit, host, isatty, jump, map, maskrune, pipe, raise, sort, trampoline, to_errno, unwinding, wrapper};
 use crate::bind::SECURITY;
 use crate::foundation::library::COREFOUNDATION;
 use symbols::{ABORTS, BINDER, ERROR, HOSTED, LSEEK, SOCKETS, SORT, SPAWNING, TIME_ZONE, RANDOM, UNADDRESSED, UNIDENTIFIED, UNWINDING};
@@ -156,6 +156,8 @@ pub fn library(base: u64) -> Library {
         symbols.push((name, begin(&mut code)));
         checked(&mut code, target, aborting);
     }
+    symbols.push((b"_fork", begin(&mut code)));
+    fork(&mut code);
     symbols.push((b"___maskrune", begin(&mut code)));
     maskrune(&mut code);
     for (name, function) in HOSTED.into_iter().chain(SPAWNING).chain(TIME_ZONE).chain(RANDOM) {

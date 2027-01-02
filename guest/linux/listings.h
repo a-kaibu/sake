@@ -52,7 +52,7 @@ static void shared_volume(void) {
     number("owner", *(unsigned *)(shared + 20));
     number("apart", *(unsigned *)(shared + 140) != *(unsigned *)(devices + 140) || *(unsigned *)(shared + 136) != *(unsigned *)(devices + 136));
     static word volume[32];
-#ifdef __aarch64__
+#ifndef __i386__
     number("statfs", call3(CALL_STATFS, (word) "/dev/shm", (word)volume, 0));
 #else
     number("statfs", call3(CALL_STATFS, (word) "/dev/shm", 84, (word)volume));

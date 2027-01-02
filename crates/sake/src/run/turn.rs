@@ -18,6 +18,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// - 失敗: 変えうる self.state.clock_steps, self.executor, self.host, self.kernel — 時刻を読んだ後で進める途中で止まる (計測器は進めた枠を閉じる)
     pub(super) fn advance(&mut self) -> Result<(), End> {
         self.state.clock_steps = self.state.steps;
+        self.state.drawn.timed();
         let now = self.host.now();
         loop {
             let open = self.enter(Frame::Kome(KomeOp::Advance));
@@ -29,19 +30,19 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         }
     }
 
-    /// 実行権を返した後の時刻の進め: 前に時計を読んでから [`CLOCK_STEPS`] 命令以上実行していれば
+    /// 実行権を返した後の時刻の進め: 前に時計を読んでから一定の仕事をしていれば ([`sake_host::Uncounted::is_due`])
     /// [`Runtime::advance`] で時計を読んで進め、そうでなければ時刻をそのままにする。
     ///
     /// 時計を読むのはホストの呼び出し (V8 では JS と Wasm の行き来) で、API を一度呼ぶたびに読むと実ゲームの
     /// 実行の数 % を占めた (NScripter の体験版で 25 万回)。ゲストから見える時刻は、実行した命令の数で
-    /// [`CLOCK_STEPS`] ごとに進む刻みになる (Windows の GetTickCount の刻みと同じく、時刻は戻らず、止まり続けない)。
+    /// 65536 命令分の仕事ごとに進む刻みになる (Windows の GetTickCount の刻みと同じく、時刻は戻らず、止まり続けない)。
     /// 眠る・待つ前 ([`Runtime::idle`]) と、返した後に回し始めるときは、いつも時計を読む。
     ///
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
-    /// - 後: 前に時計を読んでから CLOCK_STEPS 命令以上実行していれば、kome の時刻をホストの時刻まで進めて期限を全て処理した。他は何も変えない @test(sake::deadlines deadlines::splitting_deadlines_changes_no_outcome) @test(sake-bench tests::a_clean_table_keeps_every_contract)
+    /// - 後: [`sake_host::Uncounted::is_due`] なら、kome の時刻をホストの時刻まで進めて期限を全て処理した。他は何も変えない @test(sake::deadlines deadlines::splitting_deadlines_changes_no_outcome) @test(sake-bench tests::a_clean_table_keeps_every_contract)
     pub(super) fn advance_when_due(&mut self) -> Result<(), End> {
-        if (Since { from: self.state.clock_steps, to: self.state.steps }).passed() < CLOCK_STEPS {
+        if !self.state.drawn.is_due((Since { from: self.state.clock_steps, to: self.state.steps }).passed()) {
             return Ok(());
         }
         self.advance()

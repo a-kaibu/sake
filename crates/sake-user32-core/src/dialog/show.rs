@@ -10,6 +10,8 @@
 #[cfg(test)]
 mod tests;
 
+use crate::dispatching::WM_DWMNCRENDERINGCHANGED;
+use crate::dispatching::WM_PAINT;
 use kome::ThreadId;
 use sake_save::Save;
 use sake_kernel32_core::codepage::CodePage;
@@ -30,8 +32,6 @@ use crate::windows::Windows;
 
 /// WM_ACTIVATE。
 const WM_ACTIVATE: u32 = 0x0006;
-/// WM_PAINT。
-const WM_PAINT: u32 = 0x000F;
 /// WM_SHOWWINDOW。
 const WM_SHOWWINDOW: u32 = 0x0018;
 /// WM_NCPAINT。
@@ -42,8 +42,6 @@ const WM_NCACTIVATE: u32 = 0x0086;
 const WM_CHANGEUISTATE: u32 = 0x0127;
 /// UIS_INITIALIZE。
 const UIS_INITIALIZE: u32 = 3;
-/// WM_DWMNCRENDERINGCHANGED。
-const WM_DWMNCRENDERINGCHANGED: u32 = 0x031F;
 /// WM_WINDOWPOSCHANGING の旗 (SWP_NOSIZE・SWP_NOMOVE・SWP_NOZORDER・SWP_NOACTIVATE・SWP_SHOWWINDOW)。
 const SWP_SHOWING: u32 = 0x0057;
 

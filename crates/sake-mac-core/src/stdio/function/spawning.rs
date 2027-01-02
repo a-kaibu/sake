@@ -29,4 +29,12 @@ pub enum Spawning {
     Fork,
     /// `execvp`
     Execute,
+    /// `pthread_atfork`
+    AtforkAdd,
+    /// `fork` の前に次に呼ぶ `pthread_atfork` の関数
+    BeforeFork,
+    /// `fork` の後の親で次に呼ぶ関数
+    AfterForkParent,
+    /// `fork` の後の子で次に呼ぶ関数
+    AfterForkChild,
 }

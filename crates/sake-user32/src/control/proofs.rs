@@ -10,14 +10,6 @@ fn user_caret_blinks_later() {
     assert_eq!(next, if now > u64::MAX - 530_000_000 { u64::MAX } else { now + 530_000_000 });
 }
 
-/// 配られたメッセージは、番号と wParam と lParam の全てが点滅のものだけが点滅。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_caret_blink_message() {
-    let [message, wparam, lparam]: [u32; 3] = kani::any();
-    assert_eq!(super::caret::blinks(message, wparam, lparam), (message, wparam, lparam) == (0x0118, 0xFFFF, 0x8000_0118));
-}
-
 /// user32 が描くのに使う色の番号は、GetSysColor の表の中にあり、[`rgb`](crate::syscolor::rgb) は表のその色。
 #[kani::proof]
 #[kani::unwind(1)]

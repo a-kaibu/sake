@@ -65,10 +65,6 @@ enum Idle {
 
 const WORKER: WorkerId = WorkerId::new(0);
 const GATE: Option<Gate> = Some(Gate { first: GATE_FIRST, last: GATE_LAST });
-/// 実行権を返すたびには時計を読まず、この数の命令を実行するごとに読む ([`Runtime::advance_when_due`])。
-/// 最適化の段の実行で 1 ミリ秒に満たない量 (遅い参照実行でも数ミリ秒で、Windows の GetTickCount の刻み
-/// 15.6 ミリ秒より細かい)。
-const CLOCK_STEPS: u64 = 1 << 16;
 
 /// 一つの実行。ホスト `H` と実行器 `X` を持つ ([`run_program`] は借りたものを、
 /// [`crate::session::Session`] は渡されたものを持つ)。

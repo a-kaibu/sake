@@ -1,5 +1,6 @@
 //! プロセスグループとセッションの判断。プロセスの表を読むだけで、何も変えない。
 
+use crate::pidns::{Named, View};
 use crate::errno::Errno;
 
 /// グループの判断に要る、一つのプロセス (終わって受け取られていないものも)。
@@ -19,44 +20,58 @@ pub struct Member {
 
 /// `kill` の番号が指す相手。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Recipient {
+pub enum Recipient<N = u32> {
     /// 一つのプロセス。
-    Process(u32),
+    Process(N),
     /// 呼んだプロセスのグループ。
     OwnGroup,
     /// プロセスグループ。
-    Group(u32),
+    Group(N),
     /// 呼んだプロセスと番号 1 の他の全て。
     Everyone,
 }
 
-impl Recipient {
+impl Recipient<Named> {
     /// `kill(2)` の番号 `number` が指す相手。
     ///
     /// # 契約
     /// - 後: 正はそのプロセス、0 は自分のグループ、-1 は全て、他の負は符号を反したグループ @test(sake-linux-core groups::tests::numbers_name_recipients)
     #[must_use]
-    pub const fn numbered(number: u32) -> Recipient {
+    pub const fn numbered(number: u32) -> Recipient<Named> {
         match number.cast_signed() {
             0 => Recipient::OwnGroup,
             -1 => Recipient::Everyone,
-            signed if signed > 0 => Recipient::Process(number),
-            signed => Recipient::Group(signed.unsigned_abs()),
+            signed if signed > 0 => Recipient::Process(Named::new(number)),
+            signed => Recipient::Group(Named::new(signed.unsigned_abs())),
+        }
+    }
+
+    /// `view` の名前空間の番号を訳した相手。指すものが無ければ `None`。
+    ///
+    /// # 契約
+    /// - 後: 番号の無い相手はそのまま @test(sake-linux-core groups::tests::numbers_name_recipients)
+    #[must_use]
+    pub fn seen(self, view: View<'_>) -> Option<Recipient> {
+        match self {
+            Recipient::Process(named) => view.global(named).map(Recipient::Process),
+            Recipient::Group(named) => view.global(named).map(Recipient::Group),
+            Recipient::OwnGroup => Some(Recipient::OwnGroup),
+            Recipient::Everyone => Some(Recipient::Everyone),
         }
     }
 }
 
 /// `wait4(2)` の待つ子。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Wanted {
+pub enum Wanted<N = u32> {
     /// どの子でも。
     Any,
     /// その番号の子。
-    Child(u32),
+    Child(N),
     /// 待つプロセスのグループの子。
     OwnGroup,
     /// そのグループの子。
-    Group(u32),
+    Group(N),
 }
 
 /// 子を待つプロセス。
@@ -68,21 +83,38 @@ pub struct Waiter {
     pub group: u32,
 }
 
-impl Wanted {
+impl Wanted<Named> {
     /// `wait4(2)` の番号 `number` が指す子。
     ///
     /// # 契約
     /// - 拒む: 符号を反せないグループの番号なら ESRCH
     /// - 後: 正はその子、0 は自分のグループ、-1 はどの子でも、他の負は符号を反したグループ @test(sake-linux-core groups::tests::numbers_name_children)
-    pub const fn numbered(number: u32) -> Result<Wanted, Errno> {
+    pub const fn numbered(number: u32) -> Result<Wanted<Named>, Errno> {
         match number.cast_signed() {
             -1 => Ok(Wanted::Any),
             0 => Ok(Wanted::OwnGroup),
             i32::MIN => Err(Errno::NoProcess),
-            signed if signed > 0 => Ok(Wanted::Child(number)),
-            signed => Ok(Wanted::Group(signed.unsigned_abs())),
+            signed if signed > 0 => Ok(Wanted::Child(Named::new(number))),
+            signed => Ok(Wanted::Group(Named::new(signed.unsigned_abs()))),
         }
     }
+
+    /// `view` の名前空間の番号を訳した子。指すものが無ければ `None`。
+    ///
+    /// # 契約
+    /// - 後: 番号の無い子はそのまま @test(sake-linux-core groups::tests::numbers_name_children)
+    #[must_use]
+    pub fn seen(self, view: View<'_>) -> Option<Wanted> {
+        match self {
+            Wanted::Child(named) => view.global(named).map(Wanted::Child),
+            Wanted::Group(named) => view.global(named).map(Wanted::Group),
+            Wanted::Any => Some(Wanted::Any),
+            Wanted::OwnGroup => Some(Wanted::OwnGroup),
+        }
+    }
+}
+
+impl Wanted {
 
     /// `waiter` の待つ子に、`member` が当たるか。
     ///
@@ -160,8 +192,8 @@ pub struct Joining {
     pub caller: u32,
     /// 入れるプロセス。0 は呼んだプロセス。
     pub process: u32,
-    /// 入る先のグループ。0 は入れるプロセスの番号。
-    pub group: u32,
+    /// 入る先のグループ。0 は入れるプロセスの番号。`None` は呼んだ側の名前空間に無い番号。
+    pub group: Option<u32>,
 }
 
 /// `setpgid(2)`: プロセスをグループに入れる。
@@ -171,8 +203,8 @@ pub struct Joining {
 /// - 後: 入れるプロセスと、そのグループ。0 は、プロセスなら自分、グループならそのプロセスの番号 @test(groups_behave_like_linux) @test(sake-linux-core groups::tests::what_holds_after_any_changes)
 pub fn join(members: &[Member], Joining { caller, process, group }: Joining) -> Result<(u32, u32), Errno> {
     let process = if process == 0 { caller } else { process };
-    let group = if group == 0 { process } else { group };
-    if group.cast_signed() < 0 {
+    let group = group.map(|group| if group == 0 { process } else { group });
+    if group.is_some_and(|group| group.cast_signed() < 0) {
         return Err(Errno::Invalid);
     }
     let me = find(members, caller).ok_or(Errno::NoProcess)?;
@@ -187,6 +219,7 @@ pub fn join(members: &[Member], Joining { caller, process, group }: Joining) -> 
     } else if process != caller {
         return Err(Errno::NoProcess);
     }
+    let Some(group) = group else { return Err(Errno::NotPermitted) };
     let there = |member: &Member| member.group == group && member.session == me.session;
     if moved.session == process || group != process && !members.iter().any(there) {
         return Err(Errno::NotPermitted);

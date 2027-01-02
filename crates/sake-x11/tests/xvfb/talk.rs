@@ -114,6 +114,8 @@ pub(super) struct Talk<'a> {
     pub(super) fonts: BTreeSet<u16>,
     /// `ListInstalledColormaps` の要求の番号。返事の使わない欄に Xorg は残りの値を送る。
     pub(super) installed: BTreeSet<u16>,
+    /// XKB の要求の番号。返事の欄にウィンドウの番号は無い。
+    pub(super) keymapped: BTreeSet<u16>,
 }
 
 impl<'a> Talk<'a> {
@@ -125,7 +127,7 @@ impl<'a> Talk<'a> {
         let screen = vendor.next_multiple_of(4).saturating_add(formats.saturating_mul(8)).saturating_add(40);
         let root = order.u32(&setup[screen..]);
         let colormap = order.u32(&setup[screen.saturating_add(4)..]);
-        Talk { target, order, base, mask, root, colormap, sent: 0, heard: Vec::new(), interned: BTreeSet::new(), fonts: BTreeSet::new(), installed: BTreeSet::new() }
+        Talk { target, order, base, mask, root, colormap, sent: 0, heard: Vec::new(), interned: BTreeSet::new(), fonts: BTreeSet::new(), installed: BTreeSet::new(), keymapped: BTreeSet::new() }
     }
 
     pub(super) fn id(&self, number: u32) -> u32 {
@@ -147,6 +149,9 @@ impl<'a> Talk<'a> {
             }
             Some(83) => {
                 self.installed.insert(self.sent);
+            }
+            Some(135) => {
+                self.keymapped.insert(self.sent);
             }
             _ => {}
         }

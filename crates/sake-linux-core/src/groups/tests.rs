@@ -5,6 +5,7 @@ use sake_ordered::BTreeMap;
 use proptest::prelude::*;
 
 use super::*;
+use crate::pidns::{Named, Spaces};
 
 #[test]
 fn orphaned_groups_have_no_outside_parent() {
@@ -19,11 +20,11 @@ fn orphaned_groups_have_no_outside_parent() {
 
 #[test]
 fn numbers_name_recipients() {
-    assert_eq!(Recipient::numbered(7), Recipient::Process(7));
-    assert_eq!(Recipient::numbered(0), Recipient::OwnGroup);
-    assert_eq!(Recipient::numbered(u32::MAX), Recipient::Everyone);
-    assert_eq!(Recipient::numbered(7_u32.wrapping_neg()), Recipient::Group(7));
-    assert_eq!(Recipient::numbered(1 << 31), Recipient::Group(1 << 31));
+    assert_eq!(Recipient::numbered(7), Recipient::Process(Named::new(7)));
+    assert_eq!(Recipient::numbered(0), Recipient::<Named>::OwnGroup);
+    assert_eq!(Recipient::numbered(u32::MAX), Recipient::<Named>::Everyone);
+    assert_eq!(Recipient::numbered(7_u32.wrapping_neg()), Recipient::Group(Named::new(7)));
+    assert_eq!(Recipient::numbered(1 << 31), Recipient::Group(Named::new(1 << 31)));
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -85,7 +86,7 @@ proptest! {
                     // (8 は、どのプロセスでもない番号と 0)
                     let process = if process == 8 { 0 } else { pick(&members, process) };
                     let group = if group == 8 { 0 } else { pick(&members, group) };
-                    if let Ok((moved, group)) = join(&members, Joining { caller, process, group }) {
+                    if let Ok((moved, group)) = join(&members, Joining { caller, process, group: Some(group) }) {
                         for member in members.iter_mut().filter(|member| member.process == moved) {
                             prop_assert!(member.process == caller || member.parent == caller && !member.executed);
                             member.group = group;
@@ -118,10 +119,10 @@ proptest! {
 
 #[test]
 fn numbers_name_children() {
-    assert_eq!(Wanted::numbered(7), Ok(Wanted::Child(7)));
-    assert_eq!(Wanted::numbered(0), Ok(Wanted::OwnGroup));
-    assert_eq!(Wanted::numbered(u32::MAX), Ok(Wanted::Any));
-    assert_eq!(Wanted::numbered(7_u32.wrapping_neg()), Ok(Wanted::Group(7)));
+    assert_eq!(Wanted::numbered(7), Ok(Wanted::Child(Named::new(7))));
+    assert_eq!(Wanted::numbered(0), Ok(Wanted::<Named>::OwnGroup));
+    assert_eq!(Wanted::numbered(u32::MAX), Ok(Wanted::<Named>::Any));
+    assert_eq!(Wanted::numbered(7_u32.wrapping_neg()), Ok(Wanted::Group(Named::new(7))));
     assert_eq!(Wanted::numbered(1 << 31), Err(Errno::NoProcess));
 }
 
@@ -131,7 +132,7 @@ proptest! {
     #[test]
     fn waited_children_are_children(process in 1..6_u32, parent in 1..6_u32, group in 1..6_u32, waiter in 1..6_u32, own in 1..6_u32, number in prop_oneof![-6..6_i32, any::<i32>()]) {
         let member = Member { process, parent, group, session: 1, executed: false };
-        if let Ok(wanted) = Wanted::numbered(number.cast_unsigned()) {
+        if let Ok(Some(wanted)) = Wanted::numbered(number.cast_unsigned()).map(|wanted| wanted.seen(Spaces::default().view(1))) {
             let expected = parent == waiter
                 && match number {
                     -1 => true,
@@ -149,8 +150,8 @@ proptest! {
 #[test]
 fn a_negative_group_is_invalid() {
     let members = [Member { process: 3, parent: 2, group: 2, session: 2, executed: true }];
-    assert_eq!(join(&members, Joining { caller: 3, process: 0, group: u32::MAX }), Err(Errno::Invalid));
-    assert_eq!(join(&members, Joining { caller: 3, process: 0, group: 1 << 31 }), Err(Errno::Invalid));
+    assert_eq!(join(&members, Joining { caller: 3, process: 0, group: Some(u32::MAX) }), Err(Errno::Invalid));
+    assert_eq!(join(&members, Joining { caller: 3, process: 0, group: Some(1 << 31) }), Err(Errno::Invalid));
 }
 
 #[test]

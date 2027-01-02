@@ -11,7 +11,10 @@ mod tables;
 mod tests;
 mod writer;
 
+use sake_num::Clamped as _;
 use sake_save::Save;
+
+use crate::linear::whole;
 
 pub use self::writer::Writer;
 
@@ -49,6 +52,19 @@ pub struct Header {
     pub pixels: Pixels,
     /// JFIF の 1 インチの画素数 (横と縦)。決めていなければ 0。
     pub density: [u16; 2],
+}
+
+/// 1 インチの画素数 `per_inch` を JFIF の解像度にする。四捨五入して 65535 までにする。単精度にして `f32::EPSILON` に足りない
+/// 値と非数は `None`。
+///
+/// # 契約
+/// - 後: `f32::EPSILON` 以上の値は、足して 0.5 の切り捨てと 65535 の小さいほう @test(sake_image::jpeg_write::tests::density_rounds_half_up)
+#[must_use]
+pub fn density(per_inch: f64) -> Option<u16> {
+    // PNG の書き手と同じ下限。
+    crate::png_write::per_metre(per_inch)?;
+    let rounded = (per_inch + 0.5).min(f64::from(u16::MAX));
+    Some(u16::clamped(whole(rounded)))
 }
 
 /// 区切り `marker` の後に長さと `data` を足す。長さが 16 ビットに収まらなければ `None`。

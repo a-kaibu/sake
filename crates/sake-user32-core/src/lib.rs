@@ -46,6 +46,7 @@ mod corners;
 pub mod desktop_window;
 pub mod beginpaint;
 pub mod dcex;
+pub mod dispatching;
 pub mod msgfilter;
 pub mod retrieving;
 pub mod setfocus;
