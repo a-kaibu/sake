@@ -1,6 +1,8 @@
 //! SSE・SSE2・SSSE3・SSE4.1 の命令の意味定義。演算の種類と計算は sake-cpu のものを使い、レジスタの数・番地・汎用レジスタの幅だけが違う。
 
+mod operand;
 mod strings;
+pub use operand::Xmm;
 pub use strings::{Lengths, StringCompare, StringOutput};
 
 use sake_cpu::ieee::Size;
@@ -9,15 +11,6 @@ pub use sake_cpu::inst::sse::{Binary, Blend, Choice, Combine, Element, Extended,
 
 use crate::inst::{MemRef, Place};
 use crate::state::{Reg, Width, XmmReg};
-
-/// XMM レジスタかメモリのオペランド (ModRM の r/m の側)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Xmm {
-    /// レジスタ。
-    Reg(XmmReg),
-    /// メモリ。
-    Mem(MemRef),
-}
 
 /// SSE・SSE2・SSSE3・SSE4.1 の命令 (MM レジスタに触れるものを除く)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
