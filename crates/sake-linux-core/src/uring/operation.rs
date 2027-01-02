@@ -153,7 +153,7 @@ impl Operation {
             Operation::Message { sending: Sending::Send { .. }, .. } => network::SEND,
             Operation::Message { sending: Sending::Receive, .. } => network::RECEIVE,
             Operation::Message { sending: Sending::SendMessage, .. } => network::SEND_MESSAGE,
-            Operation::Message { sending: Sending::ReceiveMessage, .. } => network::RECEIVE_MESSAGE,
+            Operation::Message { sending: Sending::ReceiveMessage | Sending::ReceiveFramed(_), .. } => network::RECEIVE_MESSAGE,
             Operation::Buffers(Change::Provide(_)) => provided::PROVIDE,
             Operation::Buffers(Change::Remove { .. }) => provided::REMOVE,
             Operation::Accept { .. } => network::ACCEPT,

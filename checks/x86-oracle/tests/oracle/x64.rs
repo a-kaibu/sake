@@ -2,7 +2,7 @@
 
 use x86_oracle::PAGE;
 use x86_oracle::traced::{CODE, State, Stop, Traced};
-use x86_oracle::x64::{Peer, agree, agree_bits, agree_far, agree_strings, beyond_48_bits, vendor};
+use x86_oracle::x64::{Peer, agree, agree_avx, agree_bits, agree_far, agree_strings, beyond_48_bits, vendor};
 
 /// 子は、親が低い番地に作った頁を引き継がない (引き継ぐと、無いはずの番地への読み書きが成功する)。
 #[test]
@@ -90,4 +90,11 @@ fn random_bit_instructions_match_the_cpu() {
 #[test]
 fn random_string_comparisons_match_the_cpu() {
     agree_strings(Traced::new, Peer::Cpu(vendor()));
+}
+
+/// VEX の SIMD の命令 (移動、整数の演算、VZEROUPPER・VZEROALL) を、実 CPU と比べる。
+#[test]
+fn random_avx_instructions_match_the_cpu() {
+    assert!(std::arch::is_x86_feature_detected!("avx2"), "AVX2 を持つ CPU で比べる");
+    agree_avx(Traced::new, Peer::Cpu(vendor()));
 }

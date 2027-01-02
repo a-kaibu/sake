@@ -1,6 +1,6 @@
 //! 初期化ファイル (.ini) の中身の読み方と書き方。
 //!
-//! Windows 実機 (808、guest/profile.golden) で測った規則:
+//! Windows 実機 (808、guest/profile.golden。W 版と Unicode の印は Windows の CI の guest/profilew.golden) で測った規則:
 //! - ファイルの名前に区切り (`\`・`/`) もドライブも無ければ Windows のディレクトリから探す (現在のディレクトリの
 //!   ファイルは見つからない)。`.\名前` や完全な名前は CreateFileA と同じく読む。
 //! - 行は CR LF で終わる (最後の行は終わりが無くてもよい)。`;` で始まる行は注釈、`=` の無い行は鍵でない。
@@ -8,17 +8,21 @@
 //!   で囲まれていれば外す (対にならない `"` は残す)。値は最初の `=` の後の全て。
 //! - 節と鍵の名前は ASCII の大文字と小文字を区別しない。同じ名前の節は最初の一つだけを読み、同じ鍵は最初が勝つ。
 //! - 答えた値は最後のエラーを 0 にする。既定の値を返すと (ファイルが在っても) ERROR_FILE_NOT_FOUND。既定の値は
-//!   後ろの空白を除き、NULL なら空。入れ物に入らなければ `大きさ - 1` 文字と 0 を書いて `大きさ - 1` を返し、
-//!   値なら ERROR_MORE_DATA、既定の値なら ERROR_FILE_NOT_FOUND。
+//!   後ろの空白を除き、NULL なら空。長さが `大きさ - 1` 以上なら `大きさ - 1` 文字と 0 を書いて `大きさ - 1` を返し、
+//!   値なら ERROR_MORE_DATA (ちょうど入る値も)、既定の値なら ERROR_FILE_NOT_FOUND。
 //! - 鍵が NULL なら節の鍵 (重なりも含み、`=` の無い行と注釈は除く)、節が NULL なら全ての節の名前 (重なりも含む)
-//!   を、それぞれ 0 で終えて並べ、最後にもう一つ 0 を置く。入れば最後の 0 を除いた長さで最後のエラーは 0、
-//!   入らなければ `大きさ - 2` バイトまで並べて (名前の途中でも) 0 を二つ置き、`大きさ - 2` を返して ERROR_MORE_DATA。
+//!   を、それぞれ 0 で終えて並べ、最後にもう一つ 0 を置く。並べた長さが `大きさ - 2` 以下なら最後の 0 を除いた長さで
+//!   最後のエラーは 0、超えれば `大きさ - 2` 文字まで並べて (名前の途中でも) 0 を二つ置き、`大きさ - 2` を返して ERROR_MORE_DATA。
 //! - GetPrivateProfileIntA は値の符号 (`+`・`-`)、`0x` の 16 進、10 進の数字を数字でない文字まで読む
 //!   (`42abc` は 42、数字の無い値は 0、4294967295 は 0xFFFFFFFF、負の数は 2 の補数)。空の値は既定の値で最後の
-//!   エラーは 0、無ければ既定の値で ERROR_FILE_NOT_FOUND、在れば 0。
+//!   エラーは 0、無ければ既定の値で ERROR_FILE_NOT_FOUND、在れば 0。引用符で囲んだ数は引用符を外して読む。
+//! - 最初の節の前の行は読まない (書き換えは残す)。節の無いファイルの節の一覧は長さ 0 で最後のエラー 0。
+//! - UTF-16LE の印 (FF FE) で始まるファイルは UTF-16 として読み書きする。印だけのファイルに書き足すと、印の後に
+//!   空の行を置く。UTF-8 の印はただのバイトで、その行は節にならない。
+//! - W 版の名前は、印の無いファイルではコードページの最も近い文字にしてから照合し、書く。
 //!
-//! 測っていない形 (Unicode のファイル、CR LF でない行の終わり、字下げした注釈や節、節の前の鍵、ASCII でない
-//! 文字の大文字と小文字の照合、ASCII でない値を切ること、32 ビットを超える数、`0X`・`0o`・`0b` など) は
+//! 測っていない形 (UTF-16BE のファイル、CR LF でない行の終わり、字下げした注釈や節、ASCII でない
+//! 文字の大文字と小文字の照合、932 で ASCII でない値を切ること、32 ビットを超える数、`0X`・`0o`・`0b` など) は
 //! `Unsupported` で止める。
 
 use sake_num::{Absent, OrAbsent as _, host_len};
@@ -49,15 +53,13 @@ pub enum Refusal {
     SectionNameUnmeasured,
     /// 字下げした節の行。
     IndentedSection,
-    /// 最初の節の前の行。
-    LineBeforeSection,
     /// 名前の無い鍵。
     EmptyKey,
     /// ASCII でない文字の大文字と小文字だけが違う名前。
     NonAsciiCase,
     /// 大きさ 0 の入れ物。
     ZeroSize,
-    /// ASCII でない文字を含む値を切ること。
+    /// 932 で ASCII でない文字を含む値を切ること。
     TruncatedNonAscii,
     /// 名前の無い一覧。
     EmptyList,
@@ -95,14 +97,14 @@ pub struct Pair {
     pub quoted: bool,
 }
 
-/// 入れ物へ書くバイトと、書いた長さ。
+/// 入れ物へ書く単位 (A 版はバイト、W 版は UTF-16) と、書いた長さ。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Fitted {
-    /// 入れ物の先頭から書くバイト (終わりの 0 を含む)。
-    pub bytes: Vec<u8>,
+pub struct Fitted<T> {
+    /// 入れ物の先頭から書く単位 (終わりの 0 を含む)。
+    pub units: Vec<T>,
     /// 関数の答える長さ。
     pub len: u32,
-    /// 切らずに入ったか。
+    /// 入れ物に余裕があったか (偽なら切ったとして答える)。
     pub whole: bool,
 }
 
@@ -174,7 +176,7 @@ pub fn parse(text: &[u16]) -> Result<Vec<Section>, Refusal> {
             }
             (_, Some(0x5B)) => return Err(Refusal::IndentedSection),
             (_, Some(_)) => {
-                let Some(section) = sections.last_mut() else { return Err(Refusal::LineBeforeSection) };
+                let Some(section) = sections.last_mut() else { continue };
                 let Some(equals) = line.iter().position(|unit| *unit == 0x3D) else { continue };
                 let (key, value) = (trim(line.get(..equals).absent_default(Absent::PastEnd)), trim(line.get(equals.saturating_add(1)..).absent_default(Absent::PastEnd)));
                 if key.is_empty() {
@@ -251,51 +253,40 @@ impl Section {
 /// 一つの文字列を大きさ `size` の入れ物に入れる。
 ///
 /// # 契約
-/// - 拒む: `size` が 0、または切るときにバイトに ASCII でない文字があれば (文字の途中を切る規則を測っていない) `Unsupported` の種類
-/// - 後: 入れば `text` と 0 で長さ、入らなければ `size - 1` バイトと 0 で `size - 1` @kani(profile_fit_rules)
-pub fn fit_text(text: &[u8], size: u32) -> Result<Fitted, Refusal> {
+/// - 拒む: `size` が 0 なら [`Refusal::ZeroSize`]
+/// - 後: 入る分の `text` と 0。長さが `size - 1` より短ければ余裕があり、それ以上なら (ちょうど入っても) 切ったとして答える @kani(profile_fit_rules)
+pub fn fit_text<T: Copy + Default>(text: &[T], size: u32) -> Result<Fitted<T>, Refusal> {
     let room = host_len(size).checked_sub(1).ok_or(Refusal::ZeroSize)?;
-    let (taken, whole) = if text.len() <= room {
-        (text, true)
-    } else if text.is_ascii() {
-        (text.get(..room).absent_default(Absent::PastEnd), false)
-    } else {
-        return Err(Refusal::TruncatedNonAscii);
-    };
-    let mut bytes = taken.to_vec();
-    bytes.push(0);
+    let taken = text.get(..room.min(text.len())).absent_default(Absent::PastEnd);
+    let mut units = taken.to_vec();
+    units.push(T::default());
     let len = u32::try_from(taken.len()).map_err(|_| Refusal::ZeroSize)?;
-    Ok(Fitted { bytes, len, whole })
+    Ok(Fitted { units, len, whole: text.len() < room })
 }
 
 /// 名前の一覧を大きさ `size` の入れ物に入れる。
 ///
 /// # 契約
-/// - 拒む: 空の一覧、`size` が 2 より小さい、または切るときにバイトに ASCII でない文字があれば `Unsupported` の種類
-/// - 後: 名前をそれぞれ 0 で終えて並べた列と最後の 0 が入ればそれを書いて列の長さ (名前を終える 0 を含み、最後の 0 を含めない) で最後のエラーは 0、入らなければ列の `size - 2` バイトと 0 を二つ書いて `size - 2` で ERROR_MORE_DATA @kani(profile_fit_rules) @test(sake::guests profile::the_default_host_matches_windows)
-pub fn fit_list(names: &[Vec<u8>], size: u32) -> Result<Fitted, Refusal> {
+/// - 拒む: 名前があって `size` が 2 より小さければ [`Refusal::ListBufferUnder2`]
+/// - 後: 名前をそれぞれ 0 で終えて並べた列が `size - 2` 以下ならそれと最後の 0 を書いて列の長さ (名前を終える 0 を含み、最後の 0 を含めない)、超えれば列の `size - 2` 単位と 0 を二つ書いて `size - 2`。名前が無ければ 0 を一つ書いて 0 @kani(profile_fit_rules) @test(sake::guests profilew::the_default_host_matches_windows)
+pub fn fit_list<T: Copy + Default>(names: &[Vec<T>], size: u32) -> Result<Fitted<T>, Refusal> {
     if names.is_empty() {
-        return Err(Refusal::EmptyList);
+        return Ok(Fitted { units: vec![T::default()], len: 0, whole: true });
     }
     let room = host_len(size).checked_sub(2).ok_or(Refusal::ListBufferUnder2)?;
     let mut joined = Vec::new();
     for name in names {
         joined.extend_from_slice(name);
-        joined.push(0);
+        joined.push(T::default());
     }
-    let (len, whole) = if joined.len() <= room.saturating_add(1) {
-        (joined.len(), true)
-    } else if joined.is_ascii() {
+    let whole = joined.len() <= room;
+    if !whole {
         joined.truncate(room);
-        joined.push(0);
-        (room, false)
-    } else {
-        return Err(Refusal::TruncatedNonAscii);
-    };
-    let len = u32::try_from(len).map_err(|_| Refusal::ZeroSize)?;
-    let mut bytes = joined;
-    bytes.push(0);
-    Ok(Fitted { bytes, len, whole })
+        joined.push(T::default());
+    }
+    let len = u32::try_from(if whole { joined.len() } else { room }).map_err(|_| Refusal::ZeroSize)?;
+    joined.push(T::default());
+    Ok(Fitted { units: joined, len, whole })
 }
 
 /// GetPrivateProfileIntA の値の文字列を数にする。

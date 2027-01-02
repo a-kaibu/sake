@@ -9,6 +9,7 @@ use crate::errno::Errno;
 /// 要求の判断と probe の性質。
 mod judging;
 mod providing;
+mod rings;
 mod networking;
 mod polling;
 mod registering;
@@ -152,9 +153,11 @@ proptest! {
     #[test]
     fn only_the_documented_offsets_map(offset in any::<u64>(), pick in 0_usize..3) {
         let known = [0, 0x800_0000, 0x1000_0000];
-        prop_assert_eq!(region(known[pick]).map(Region::part), Some([Part::Rings, Part::Rings, Part::Entries][pick]));
-        prop_assert_eq!(region(offset).is_some(), known.contains(&offset));
+        prop_assert_eq!(region(known[pick]), Some([Region::Rings, Region::Rings, Region::Entries][pick]));
+        prop_assert_eq!(region(offset).is_some(), known.contains(&offset) || (offset & 0xF800_0000 == 0x8000_0000 && offset >> 32 == 0));
         prop_assert!(Part::Rings.index() != Part::Entries.index());
+        let group = u16::try_from(offset & 0x7FF).unwrap();
+        prop_assert_eq!(region(0x8000_0000 | (u64::from(group) << 16) | (offset & 0xFFFF)), Some(Region::BufferRing(group)));
     }
 
     #[test]

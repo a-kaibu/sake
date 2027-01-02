@@ -26,7 +26,7 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, Shell32>) -> View<'a> {
 impl Carry<Shell32> for MakeList {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Shell32>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
         let target = ctx.entry_address(Dll::Comctl32, "SystemImageList")?;
-        Ok(Carried::Later(Reply::Call(Callback { target, args: vec![Arg::Value(self.side)], then: keep.then() })))
+        Ok(Carried::Later(Reply::Call(Callback { target, args: vec![Arg::Value(self.side)].into(), then: keep.then() })))
     }
 
     fn received(arrived: Arrived<'_>) -> Result<u32, End> {

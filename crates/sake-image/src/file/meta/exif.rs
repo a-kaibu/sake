@@ -4,6 +4,8 @@
 
 use std::rc::Rc;
 
+use crate::Tiff;
+
 use super::{Block, Entry, Item, Kind, Name, Scalar, Value};
 
 mod fields;
@@ -27,13 +29,6 @@ const JPEG: u64 = 6;
 /// 測っていない作り。
 struct Unknown;
 
-/// TIFF の中身と、数の並び。
-#[derive(Clone, Copy)]
-struct Tiff<'data> {
-    data: &'data [u8],
-    little: bool,
-}
-
 /// `Exif` と 0 の二つの後の TIFF の塊。
 ///
 /// # 契約
@@ -56,16 +51,11 @@ fn block_of(kind: Kind, items: Vec<Item>) -> Entry {
 
 /// 初めの IFD と、その次の IFD。
 fn opened(data: &[u8]) -> Result<(Rc<Block>, Option<Rc<Block>>), Unknown> {
-    let little = match data.first_chunk::<2>() {
-        Some(b"II") => true,
-        Some(b"MM") => false,
-        _ => return Err(Unknown),
-    };
-    let tiff = Tiff { data, little };
-    if tiff.short(2)? != 42 {
+    let tiff = Tiff::opened(data).ok_or(Unknown)?;
+    if tiff.short(2).ok_or(Unknown)? != 42 {
         return Err(Unknown);
     }
-    let (image, next) = directory(tiff, tiff.long(4)?, Kind::Ifd)?;
+    let (image, next) = directory(tiff, tiff.long(4).ok_or(Unknown)?, Kind::Ifd)?;
     if next == 0 {
         return Ok((image, None));
     }
@@ -77,11 +67,11 @@ fn opened(data: &[u8]) -> Result<(Rc<Block>, Option<Rc<Block>>), Unknown> {
 /// 位置 `at` の種類 `kind` の IFD と、次の IFD の位置。
 fn directory(tiff: Tiff<'_>, at: u32, kind: Kind) -> Result<(Rc<Block>, u32), Unknown> {
     let at = usize::try_from(at).map_err(|_| Unknown)?;
-    let count = usize::from(tiff.short(at)?);
+    let count = usize::from(tiff.short(at).ok_or(Unknown)?);
     let mut entries = Vec::new();
     for index in 0..count {
         let entry = at.saturating_add(2).saturating_add(index.saturating_mul(12));
-        let tag = tiff.short(entry)?;
+        let tag = tiff.short(entry).ok_or(Unknown)?;
         let value = match (kind, tag) {
             (Kind::Ifd, EXIF) => Value::Block(inner(tiff, entry, Kind::Exif)?),
             (Kind::Ifd, GPS) => Value::Block(inner(tiff, entry, Kind::Gps)?),
@@ -98,7 +88,7 @@ fn directory(tiff: Tiff<'_>, at: u32, kind: Kind) -> Result<(Rc<Block>, u32), Un
     if kind == Kind::Thumb {
         items.splice(0..0, pictured(tiff, &items)?);
     }
-    let next = tiff.long(at.saturating_add(2).saturating_add(count.saturating_mul(12)))?;
+    let next = tiff.long(at.saturating_add(2).saturating_add(count.saturating_mul(12))).ok_or(Unknown)?;
     // 初めの IFD のほかの次の IFD の読み方は測っていない。
     if next != 0 && !matches!(kind, Kind::Ifd | Kind::Thumb) {
         return Err(Unknown);
@@ -122,7 +112,7 @@ fn pictured(tiff: Tiff<'_>, items: &[Item]) -> Result<Option<Item>, Unknown> {
         (Some(at), Some(len)) if number(COMPRESSION) == Some(JPEG) => {
             let at = usize::try_from(at).map_err(|_| Unknown)?;
             let len = usize::try_from(len).map_err(|_| Unknown)?;
-            Ok(Some(Item { name: Name::Nothing, value: Value::Blob(tiff.bytes(at, len)?.to_vec()) }))
+            Ok(Some(Item { name: Name::Nothing, value: Value::Blob(tiff.bytes(at..at.saturating_add(len)).ok_or(Unknown)?.to_vec()) }))
         }
         _ => Err(Unknown),
     }
@@ -130,24 +120,8 @@ fn pictured(tiff: Tiff<'_>, items: &[Item]) -> Result<Option<Item>, Unknown> {
 
 /// IFD を指す項目の位置。LONG が一つのもの。
 fn pointed(tiff: Tiff<'_>, entry: usize) -> Result<u32, Unknown> {
-    if tiff.short(entry.saturating_add(2))? != 4 || tiff.long(entry.saturating_add(4))? != 1 {
+    if tiff.short(entry.saturating_add(2)).ok_or(Unknown)? != 4 || tiff.long(entry.saturating_add(4)).ok_or(Unknown)? != 1 {
         return Err(Unknown);
     }
-    tiff.long(entry.saturating_add(8))
-}
-
-impl<'data> Tiff<'data> {
-    fn bytes(self, at: usize, len: usize) -> Result<&'data [u8], Unknown> {
-        self.data.get(at..).and_then(|rest| rest.get(..len)).ok_or(Unknown)
-    }
-
-    fn short(self, at: usize) -> Result<u16, Unknown> {
-        let &[a, b] = self.bytes(at, 2)? else { return Err(Unknown) };
-        Ok(if self.little { u16::from_le_bytes([a, b]) } else { u16::from_be_bytes([a, b]) })
-    }
-
-    fn long(self, at: usize) -> Result<u32, Unknown> {
-        let &[a, b, c, d] = self.bytes(at, 4)? else { return Err(Unknown) };
-        Ok(if self.little { u32::from_le_bytes([a, b, c, d]) } else { u32::from_be_bytes([a, b, c, d]) })
-    }
+    tiff.long(entry.saturating_add(8)).ok_or(Unknown)
 }

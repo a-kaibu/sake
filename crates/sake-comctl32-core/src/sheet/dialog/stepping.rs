@@ -5,16 +5,8 @@ use sake_save::Save;
 use super::messages::{DM_SETDEFID, SW_SHOW, WM_ENABLE};
 use super::{Asked, Closing, Export, Notice, Procedure, Sheets, Switch, Told, call, closing, done, open_of, refused, switching, templates_of, value};
 use crate::cases::Comctl32Case;
+use crate::sheet::redirect::Way;
 use crate::sheet::wizard::{self, BACK_ID, FINISH_ID, NEXT_ID};
-
-/// 進む向き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Way {
-    /// 戻る。
-    Back,
-    /// 次へ。
-    Forward,
-}
 
 /// 呼んだ関数の戻りを待つ段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]

@@ -1,5 +1,7 @@
 //! 描画の入力の置き方と、シェーダーの組。
 
+use super::super::element::Element as Whole;
+use super::super::compute::Window;
 use super::*;
 
 /// 描く先の並びの中の、二次元の面。
@@ -76,6 +78,8 @@ pub enum Pixels {
     Halves,
     /// 赤・緑・青・アルファの 8 ビットの符号の無い整数。
     Uints,
+    /// 他の整数の形。混ぜず、形に入らない値は近い方の端にする。
+    Whole(Whole),
     /// 他の DXGI_FORMAT の形。欄の書き方は [`crate::texel::fields`]。
     Coded(u32),
 }
@@ -92,7 +96,7 @@ impl Pixels {
             Pixels::Halves => Some(0x0A),
             Pixels::Single => Some(0x29),
             Pixels::Coded(format @ (0x10 | 0x1A | 0x22 | 0x36)) => Some(format),
-            Pixels::Rgba | Pixels::Bgra | Pixels::Uints | Pixels::Coded(_) => None,
+            Pixels::Rgba | Pixels::Bgra | Pixels::Uints | Pixels::Whole(_) | Pixels::Coded(_) => None,
         }
     }
 
@@ -105,6 +109,7 @@ impl Pixels {
             Pixels::Coded(format) => crate::texel::fields(format).map(crate::texel::bytes).absent(Absent::NotFound, 0),
             Pixels::Rgba | Pixels::Bgra | Pixels::Single | Pixels::Uints => 4,
             Pixels::Halves => 8,
+            Pixels::Whole(element) => sake_num::host_len(element.size()),
             Pixels::Singles => 16,
         }
     }
@@ -148,6 +153,8 @@ pub struct Program {
     pub(super) code: Rc<Recipe>,
     /// 定数のバッファの口ごとの中身。
     pub(super) constants: Vec<Vec<[u32; PARTS]>>,
+    /// 描く段の読むバッファ。
+    pub(super) buffers: Vec<Window>,
 }
 
 impl Program {
@@ -157,7 +164,17 @@ impl Program {
     /// - 後: 組の無い口は 0 を読む @test(a_drawn_square_samples_an_unpainted_target)
     #[must_use]
     pub fn new(code: Rc<Recipe>, constants: Vec<(u32, Vec<[u32; PARTS]>)>) -> Self {
-        Program { code, constants: placed(constants) }
+        Program { code, constants: placed(constants), buffers: Vec::new() }
+    }
+
+    /// 描く段の読むバッファ `buffers` を持たせる。
+    ///
+    /// # 契約
+    /// - 後: 口ごとの中身を読む @test(sake::guests d3d11bufread::the_default_host_matches_windows)
+    #[must_use]
+    pub fn reading(mut self, buffers: Vec<Window>) -> Self {
+        self.buffers = buffers;
+        self
     }
 
     /// 命令と、口ごとの定数。

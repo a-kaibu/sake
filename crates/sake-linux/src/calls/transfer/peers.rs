@@ -36,6 +36,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if asked(&remote) == 0 {
             return Ok(Outcome::Answer(0));
         }
-        Ok(Outcome::Peer(PeerMemory { process: low32(process), local, remote, write }))
+        Ok(Outcome::Peer(PeerMemory { process: self.target(low32(process)), local, remote, write }))
     }
 }

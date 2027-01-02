@@ -14,7 +14,7 @@ use crate::{Message, TickCount, User};
 pub use sake_user32_core::hotkey::calls::Target;
 
 /// WM_HOTKEY。
-pub(crate) const WM_HOTKEY: u32 = 0x0312;
+pub(crate) use sake_user32_core::wm::WM_HOTKEY;
 
 /// ホットキーの関数。
 pub static APIS: [Api; 2] = [

@@ -2,18 +2,20 @@
 
 use sake::end::{End, Touch, Violation};
 use sake::guest::Va;
+use sake::win::api::Dll::User32;
 use sake::win::ctx::Ctx;
 use sake::win::win16::{Win16, needs};
 use sake::win::{state, violation};
 use sake_cpu::Reg;
 use sake_cpu::segmented::SegReg;
 use sake_win16::far::FarPointer;
+use sake_win16::message::{Wide, submenu_of};
 use sake_win16::registers::Answered;
 use sake_win16_core::segment::loaded;
-use sake_win16_core::stack::{Entered, Stack16};
+use sake_win16_core::stack::{Arg, Entered, Stack16};
 use sake_win16_core::system::{AfterFlat, Caller, Level, Procedure, ProcedureKind, Settle};
 
-use super::{PROCEDURE_RETURN, Returned, answered, call_flat, go_on, thunked};
+use super::{Flat, PROCEDURE_RETURN, Returned, answered, call_flat, go_on, thunked};
 use crate::message::{self, Narrow};
 use crate::{gdi, guest, thunk, user, window};
 
@@ -36,6 +38,7 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Win16>, value: u32) -> Result<(), En
         AfterFlat::Handle => u32::from(guest::narrow(ctx, returned.value)?),
         AfterFlat::Procedure => window::far_procedure(ctx, returned.value)?,
         AfterFlat::Instance => window::narrow_instance(ctx, returned.value)?,
+        AfterFlat::Submenu(target) => return procedure_with(ctx, target, Some(returned.value)),
         AfterFlat::Defaulted => user::defaulted_back(ctx, &returned)?,
         AfterFlat::Message => user::message_back(ctx, &returned)?,
         AfterFlat::Object => gdi::object_back(ctx, &returned)?,
@@ -52,10 +55,29 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Win16>, value: u32) -> Result<(), En
 /// - 拒む: 表に無い形のメッセージ、指す所を読めないか、スタックに置けなければ `End`
 /// - 後: 構造体と文字列は 16 ビットのスタックの写しになる。手続きの番地が使えなければ例外 @test(sake::win16gui a_window_procedure_sees_narrow_messages) @test(sake::win16gui a_dialog_box_runs_its_procedure)
 #[flux_rs::spec(fn(&mut Ctx<Win16>, Procedure) -> Result<(), End>)]
-pub(crate) fn procedure(ctx: &mut Ctx<'_, '_, Win16>, Procedure { kind, far }: Procedure) -> Result<(), End> {
+pub(crate) fn procedure(ctx: &mut Ctx<'_, '_, Win16>, target: Procedure) -> Result<(), End> {
+    procedure_with(ctx, target, None)
+}
+
+/// [`procedure`] の続き。`popup` は、サブメニューを選んだ知らせなら GetSubMenu の答え。無ければ、その知らせは先に GetSubMenu を呼ぶ。
+/// 呼んでいる間も、呼び戻しの引数は 32 ビットのスタックに残る。
+///
+/// # 契約
+/// - 拒む: [`procedure`] と同じ
+/// - 後: [`procedure`] と同じ @test(sake::win16gui a_window_procedure_sees_narrow_messages)
+#[flux_rs::spec(fn(&mut Ctx<Win16>, Procedure, Option<u32>) -> Result<(), End>)]
+fn procedure_with(ctx: &mut Ctx<'_, '_, Win16>, target: Procedure, popup: Option<u32>) -> Result<(), End> {
+    let Procedure { kind, far } = target;
     let esp = needs::flat_stack(ctx)?;
     let frame: [u8; 20] = guest::array(ctx, Va::new(esp))?;
     let [ret, hwnd, message, word, long] = sake_win16_core::records::words(&frame)[..] else { return Err(state("呼び戻しの引数")) };
+    if let Some(at) = submenu_of(Wide { message, word, long }) {
+        let Some(popup) = popup else {
+            let args = vec![Arg::Value(at.menu), Arg::Value(u32::from(at.position))];
+            return call_flat(ctx, Flat { dll: User32, name: "GetSubMenu", args, back: AfterFlat::Submenu(target), keep: Vec::new() });
+        };
+        ctx.dll_mut().running()?.handles.note_popup(at, popup);
+    }
     let caller = Caller { ret, esp: Va::new(esp).wrapping_add(20).get() };
     let Narrow { message, copies, answer, keep } = message::narrow_call(ctx, [hwnd, message, word, long])?;
     let system = ctx.dll_mut().running()?;

@@ -19,7 +19,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Operation::Message { length, manner, choice: Choice::Group(_) | Choice::Held { .. }, .. } if manner.wait_all => Expect::Length(length.into()),
             Operation::Message { sending, descriptor, address, length, manner, .. } if manner.wait_all => match sending {
                 Sending::Send { .. } | Sending::Receive => Expect::Length(length.into()),
-                Sending::SendMessage | Sending::ReceiveMessage => self.ring_message_total(descriptor, address)?,
+                Sending::SendMessage | Sending::ReceiveMessage | Sending::ReceiveFramed(_) => self.ring_message_total(descriptor, address)?,
             },
             Operation::Sync { .. } => Expect::Sync,
             Operation::Timeout(request) => Expect::Timeout { expiry_succeeds: request.expiry_succeeds },

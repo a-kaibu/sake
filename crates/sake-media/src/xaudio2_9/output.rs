@@ -6,7 +6,8 @@
 use kome::ProcessId;
 use sake::end::End;
 use sake::host::{Output, Sound, SoundFormat, SoundSample, SoundSpeed, SoundStream};
-use sake::win::ctx::{Ctx, DllState};
+use sake::win::api::Dll;
+use sake::win::ctx::Ctx;
 use sake::win::leaf::Loans;
 use sake::win::{Env, state};
 use sake_xaudio2_core::mix::Piece;
@@ -51,7 +52,7 @@ pub(super) fn close(heard: &mut Heard, env: &mut Env<'_>, stream: SoundStream) {
 
 /// 開いている全ての流れを閉じる (実行かプロセスの終わり)。
 pub(super) fn release_host(loans: &mut Loans<'_>, process: ProcessId, env: &mut Env<'_>) {
-    let Some((audio, _, _)) = Xaudio2::lend(loans, process) else { return };
+    let Some(audio) = loans.kept::<Xaudio2>(process, Dll::Xaudio2_9) else { return };
     for instance in audio.engines.values_mut() {
         for (voice, heard) in &mut instance.heard {
             close(heard, env, SoundStream(*voice));

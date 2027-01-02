@@ -1218,6 +1218,36 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipfrm"
+about = "GDI+ の動く GIF のコマとプロパティ"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipfrn"
+about = "GDI+ の GIF の重ね方"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipfro"
+about = "GDI+ の動かない絵のコマの次元"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipfrr"
+about = "GDI+ の動く GIF を回した後"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippmd"
+about = "GDI+ のペンの置き方"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -3658,6 +3688,18 @@ name = "dsoundloop"
 about = "性能の契約の DirectSound のゲスト (`guest/dsoundloop.c`): frames.txt の数だけ Lock と Unlock をする。性能のゲートだけが使う。"
 
 [[guest]]
+name = "wndprocloop"
+about = "性能の契約のウィンドウ手続きのゲスト (`guest/wndprocloop.c`): frames.txt の数だけメッセージを送って配る。性能のゲートだけが使う。"
+
+[[guest]]
+name = "dibloop"
+about = "性能の契約の画像転送のゲスト (`guest/dibloop.c`): frames.txt の数だけStretchDIBits をする。性能のゲートだけが使う。"
+
+[[guest]]
+name = "waveoutloop"
+about = "性能の契約のwaveOut のゲスト (`guest/waveoutloop.c`): frames.txt の数だけバッファを送る。性能のゲートだけが使う。"
+
+[[guest]]
 name = "deadlines"
 about = "期限の処理の順序のゲスト (`guest/deadlines.c`。Windows 実機の golden は持たない)。"
 
@@ -4102,6 +4144,12 @@ codepage = 1252
 [[guest]]
 name = "curdirw"
 about = "現在のディレクトリを W 版で移るゲスト (`guest/curdirw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "profilew"
+about = "初期化ファイルの Unicode の関数と Unicode の印を持つファイルのゲスト (`guest/profilew.c`)。"
 golden = true
 codepage = 1252
 
@@ -5939,6 +5987,21 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "loadsearch"
+about = "完全な名前の DLL を LOAD_LIBRARY_SEARCH_* の旗で読み込むときの成否と依存の DLL を探す所を確かめるゲスト (`guest/loadsearch.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64loadsearch"
+about = "完全な名前の DLL を LOAD_LIBRARY_SEARCH_* の旗で読み込むときの成否を確かめるゲスト (`guest/loadsearch.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "swpnoz"
 about = "隠れた枠つきのウィンドウの枠を変える SetWindowPos (SWP_NOZORDER つきの 0x37) を、四つの特別な後ろの窓で確かめるゲスト (`guest/swpnoz.c`、体験版 e155)。"
 golden = true
@@ -7715,7 +7778,15 @@ codepage = 1252
 
 [[guest]]
 name = "x64gdipmat"
-about = "gdipmat.c の x64 版。"
+about = "GDI+ の起動と行列の入れ物の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64gdipmath"
+about = "gdipmat.c の x64 版 (回転を除く)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -8127,6 +8198,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "childinfo"
+about = "見える、枠線だけの子への SetScrollInfo と SetScrollPos のゲスト (`guest/childinfo.c`)。"
+exit = 42
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "childframe"
 about = "縁と縦横のスクロールバーのある子のウィンドウを描くゲスト (`guest/childframe.c`)。"
 golden = true
@@ -8149,6 +8227,14 @@ name = "nestpush"
 about = "子の子の押しボタンをマウスで押す (`guest/nestpush.c`、Castle of the Winds)。"
 exit = 42
 golden = true
+
+[[guest]]
+name = "maxmenu"
+about = "最大化したウィンドウのメニューの行の項目を押す (`guest/maxmenu.c`、Castle of the Winds)。"
+exit = 42
+golden = true
+codepage = 1252
+undrawn_menus = true
 
 [[guest]]
 name = "showkids"
@@ -10594,6 +10680,28 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "hostname"
+about = "ws2_32 の gethostname・GetHostNameW のゲスト (`guest/hostname.c`)。"
+golden = true
+
+[[guest]]
+name = "x64hostname"
+about = "x64 の ws2_32 の gethostname のゲスト (`guest/x64hostname.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "wsaevent"
+about = "ws2_32 のイベントの作成・合図・待ちのゲスト (`guest/wsaevent.c`)。"
+golden = true
+
+[[guest]]
+name = "x64wsaevent"
+about = "x64 の ws2_32 のイベントの関数のゲスト (`guest/x64wsaevent.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "guidtext"
 about = "ole32 の GUID の文字列 (StringFromGUID2・StringFromCLSID・StringFromIID・IIDFromString)・IsEqualGUID・CoTaskMemRealloc を問うゲスト (`guest/guidtext.c`)。"
 golden = true
@@ -11410,6 +11518,12 @@ exit = 42
 [[guest]]
 name = "d2dcompatbrush"
 about = "Direct2D の画面外の描画先で作るビットマップのブラシのゲスト (`guest/d2dcompatbrush.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dopacity"
+about = "Direct2D の FillOpacityMask のゲスト (`guest/d2dopacity.c`)。"
 golden = true
 exit = 42
 
@@ -19558,6 +19672,16 @@ about = "1D のテクスチャと並びの比べる標本 (SampleCmp と SampleC
 golden = true
 
 [[guest]]
+name = "d3d11bufread"
+about = "描く段のシェーダーが読むバッファ (型のある・構造の・生の) と大きさの問い (bufinfo)"
+golden = true
+
+[[guest]]
+name = "d3d11inttarget"
+about = "整数の形の描く先への描画 (符号の有無、形より広い値、混ぜ方と書く覆いの指定)"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -20337,6 +20461,20 @@ codepage = 1252
 [[guest]]
 name = "wicencjpgbig"
 about = "IWICBitmapEncoder の JPEG の大きい絵のゲスト (`guest/wicencjpgbig.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencbag"
+about = "エンコーダーの絵の設定の IPropertyBag2 のゲスト (`guest/wicencbag.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencturn"
+about = "BitmapTransform を書いた JPEG の絵への WriteSource のゲスト (`guest/wicencturn.c`)。"
 golden = true
 exit = 42
 codepage = 1252

@@ -125,7 +125,14 @@ impl Store {
 
     /// `addr` へ `value` の下の `len` バイト (小さい順) を書く書き込み。
     pub(super) fn wide(addr: Addr64, value: u128, len: u8) -> Store {
-        Store { addr, bytes: value.to_le_bytes(), len: usize::from(len) }
+        let mut bytes = [0; 32];
+        bytes.iter_mut().zip(value.to_le_bytes()).for_each(|(to, from)| *to = from);
+        Store { addr, bytes, len: usize::from(len) }
+    }
+
+    /// `addr` へ `value` の先頭の `len` バイトを書く書き込み (VEX の移動)。
+    pub(super) fn vector(addr: Addr64, value: [u8; 32], len: u8) -> Store {
+        Store { addr, bytes: value, len: usize::from(len) }
     }
 
     /// `addr` から `bytes` の先頭の `len` バイトを書いた。

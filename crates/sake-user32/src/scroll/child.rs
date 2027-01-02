@@ -8,6 +8,7 @@ use sake::win::error::WinError;
 use sake_user32_core::scroll::{How, SIF_ALL, SIF_PAGE, SIF_POS, SIF_RANGE, merged};
 
 use super::memory::remember;
+use super::target::{Seen, placing, put_child};
 use super::{Range, Side, put, refused};
 use crate::cases::User32Case;
 use crate::seq::Done;
@@ -44,4 +45,20 @@ pub(super) fn hidden_child_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str,
     let range = merged(scroll.memory.ranges().get(side), mask, given).upright().fitted().ok_or(unsupported(api, User32Case::ScrollReversedRange))?;
     let settled = scroll.settle(How::Child, side, range, style).map_err(|case| unsupported(api, refused(case)))?;
     put(ctx, api, hwnd, &settled, false, Done::Value(range.pos.cast_unsigned()))
+}
+
+/// 見える親の中の、題名の欄の無い見える子 `hwnd` の範囲を置く (`redraw` は棒の描き直しを求めるか)。
+///
+/// # 契約
+/// - 拒む: SIF_ALL でない mask (Windows で測っていない)、[`placing`] と [`target::put_child`] の拒むもの、最大が最小より小さいか長さが 31 ビットに収まらない範囲なら `End`
+/// - 後: 範囲を覚え、様式が変われば枠を変える列を送り、収めた位置を返す。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE @test(sake::guests childinfo::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, Side, (u32, Range), bool) -> Result<Reply, End>)]
+pub(super) fn shown_child_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, side: Side, (mask, given): (u32, Range), redraw: bool) -> Result<Reply, End> {
+    if mask != SIF_ALL {
+        return Err(unsupported(api, User32Case::ScrollOtherCall));
+    }
+    let Some((scroll, style)) = placing(ctx, api, hwnd, Seen::Child)? else { return crate::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0)) };
+    let range = given.fitted().ok_or(unsupported(api, User32Case::ScrollReversedRange))?;
+    let settled = scroll.settle(How::Child, side, range, style).map_err(|case| unsupported(api, refused(case)))?;
+    put_child(ctx, api, hwnd, (settled, style, How::Child), redraw, Done::Value(range.pos.cast_unsigned()))
 }

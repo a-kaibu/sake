@@ -93,7 +93,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     // (`mem` への書き込みは先に頼みにするので、ここに来るのは `sendfile` の写す先だけ)
                     Some(Told::AddressSpace(_)) => Err(Errno::Invalid.into()),
                     // (他の OS の層が作るファイルは、特権の利用者だけが書ける向きで開ける。内容を書く使い方はまだ扱わない)
-                    Some(Told::Arguments(_) | Told::Environment(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(..) | Told::Maps(_) | Told::Locks | Told::Descriptor(..) | Told::Listed(_) | Told::Paging | Told::Sizes(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_)) | None => {
+                    Some(Told::Arguments(_) | Told::Environment(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(..) | Told::Maps(_) | Told::AuxiliaryVector(_) | Told::Locks | Told::Descriptor(..) | Told::Listed(_) | Told::Paging | Told::Sizes(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_)) | None => {
                         Ok(self.disk.files.device(fd).map_err(failure)?.map(Sink::Device).absent(Absent::NotFound, Sink::File))
                     }
                 }
@@ -269,6 +269,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Sink::Name(_) | Sink::IdMap(..) | Sink::TimeOffsets(_) => return Err(Errno::Invalid.into()),
             Sink::Device(Device::Null | Device::Zero | Device::Random | Device::Urandom) => data.len(),
             Sink::Device(Device::Full) => return Err(Errno::NoSpace.into()),
+            Sink::Device(Device::KernelLog) => return Err(state("書くために開けない装置へ書いた").into()),
             Sink::Device(Device::Ptmx | Device::Tty | Device::Terminal(_)) => self.terminal_send(fd, data)?,
             Sink::Host(_) if data.is_empty() => 0,
             Sink::Host(stream) => {

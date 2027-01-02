@@ -69,6 +69,8 @@ pub struct Stack {
     pub environment: u64,
     /// 内容。
     pub bytes: Vec<u8>,
+    /// 内容の中の auxv の並び (`/proc/<番号>/auxv`)。終わりの AT_NULL の組を含む。
+    pub auxiliary: Vec<u8>,
 }
 
 /// スタックの終わりに Linux が空けるバイト数 (64 ビットのカーネルのポインタ一つ)。
@@ -263,7 +265,8 @@ pub fn initial(abi: Abi, start: Start, contents: Contents<'_>, features: u64, ra
     words.push(0);
     words.extend(environment_at);
     words.push(0);
-    words.extend(arch.iter().chain(&common).flat_map(|(kind, value)| [u64::from(kind.number()), *value]));
+    let auxiliary: Vec<u64> = arch.iter().chain(&common).flat_map(|(kind, value)| [u64::from(kind.number()), *value]).collect();
+    words.extend(&auxiliary);
     let table = abi.encode(&words);
     let pointer = down.at()?.checked_sub(len64(table.len()))? & !15;
     down.fill_to(pointer.checked_add(len64(table.len()))?);
@@ -271,7 +274,20 @@ pub fn initial(abi: Abi, start: Start, contents: Contents<'_>, features: u64, ra
     let mut bytes = down.reversed;
     bytes.reverse();
     let length = |texts: &[&CStr]| texts.iter().fold(0_u64, |sum, text| sum.saturating_add(len64(text.to_bytes_with_nul().len())));
-    Some(Stack { pointer, strings, arguments: length(arguments), environment: length(environment), bytes })
+    Some(Stack { pointer, strings, arguments: length(arguments), environment: length(environment), bytes, auxiliary: saved(abi, &auxiliary) })
+}
+
+/// カーネルが `/proc/<番号>/auxv` に見せる auxv の並び。`auxiliary` は終わりの AT_NULL の組を含む。
+///
+/// 64 ビットのカーネルは、32 ビットのプロセスの並びも 64 ビットの語の組で終わりを探すので、16 バイトの境に揃えた組の後ろまで
+/// (0 のまま) を見せる。
+fn saved(abi: Abi, auxiliary: &[u64]) -> Vec<u8> {
+    let mut bytes = abi.encode(auxiliary);
+    if abi == Abi::I386 {
+        let pairs = (auxiliary.len() / 2).saturating_sub(1);
+        bytes.resize((pairs.saturating_add(pairs % 2).saturating_add(2)).saturating_mul(8), 0);
+    }
+    bytes
 }
 
 #[cfg(test)]

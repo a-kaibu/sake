@@ -11,6 +11,8 @@ use proc_macro2::TokenStream;
 use syn::visit::Visit;
 
 use crate::Unreadable;
+use crate::dup::{Unit, units};
+use crate::orphans::{Declared, declared};
 
 mod collect;
 mod names;
@@ -68,6 +70,10 @@ pub(crate) struct Facts {
     pub(crate) calculations: Vec<usize>,
     /// 分岐か計算をする `pub fn` の行と名前 (試験の mod の中は除く)。
     pub(crate) deciding: Vec<(usize, String)>,
+    /// 重複を比べる単位。
+    pub(crate) copies: Vec<Unit>,
+    /// 宣言した `mod` と、文字列の `include!`。
+    pub(crate) modules: Vec<Declared>,
 }
 
 impl Facts {
@@ -83,7 +89,7 @@ impl Facts {
         collect.facts.paths.extend(names.leaves.iter().map(|(line, path)| (*line, resolve(&aliases, path))));
         collect.visit_file(&file);
         fallbacks(stream, &mut collect.facts.fallbacks);
-        Ok(collect.facts)
+        Ok(Self { copies: units(&file), modules: declared(&file.items), ..collect.facts })
     }
 }
 

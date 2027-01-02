@@ -54,7 +54,7 @@ mod ended;
 mod outside;
 mod pidfd;
 use self::outside::{outer, outsiders};
-mod scheduling;
+pub(crate) mod scheduling;
 mod pick;
 mod described;
 mod raised;

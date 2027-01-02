@@ -3,7 +3,7 @@
 use super::*;
 
 /// REAL の点の並びの変換 `transform` を、`points` の `count` 個の点へその場で当てる。触れられない点で止まり、その前の点は変わっている。
-fn move_points(mut state: State<'_>, (handle, points, count): (GpMatrix, Va, DataLength), transform: fn(&Matrix, Point) -> Point) -> Result<Answer, Halt> {
+fn move_points(mut state: State<'_>, (handle, points, count): (GpMatrix, Va, DataLength), carried: Carried) -> Result<Answer, Halt> {
     let matrix = match held(state.matrices, handle.0)? {
         Ok(matrix) => *matrix,
         Err(status) => return Ok(answer(status)),
@@ -12,15 +12,17 @@ fn move_points(mut state: State<'_>, (handle, points, count): (GpMatrix, Va, Dat
     if points.get() == 0 || count <= 0 {
         return Ok(answer(Status::InvalidParameter));
     }
-    if !matrix.is_identity() {
+    let transform: Mover = state.arithmetic.mover(carried);
+    if !state.arithmetic.is_identity(&matrix) {
         crate::points::reals(&mut state.guest, points, count, |point| transform(&matrix, point))?;
     }
     Ok(answer(Status::Ok))
 }
 
 /// INT の点の並びの変換 `transform` を、`points` の `count` 個の点へ当てる。GDI+ は全ての点を REAL の写しに読んでから変換し、丸めて書き戻す。
-fn move_whole_points(mut state: State<'_>, (handle, points, count): (GpMatrix, Va, usize), transform: fn(&Matrix, Point) -> Point) -> Result<Answer, Halt> {
-    let copy = crate::points::read_wholes(&mut state.guest, points, count)?;
+fn move_whole_points(mut state: State<'_>, (handle, points, count): (GpMatrix, Va, usize), carried: Carried) -> Result<Answer, Halt> {
+    let arithmetic = state.arithmetic;
+    let copy = crate::points::read_wholes(&mut state.guest, points, count, |value| arithmetic.whole(value))?;
     let matrix = match held(state.matrices, handle.0)? {
         Ok(matrix) => *matrix,
         Err(status) => return Ok(answer(status)),
@@ -28,7 +30,8 @@ fn move_whole_points(mut state: State<'_>, (handle, points, count): (GpMatrix, V
     if count == 0 {
         return Ok(answer(Status::InvalidParameter));
     }
-    crate::points::write_wholes(&mut state.guest, points, &copy, |point| transform(&matrix, point))?;
+    let transform = arithmetic.mover(carried);
+    crate::points::write_wholes(&mut state.guest, points, &copy, |point| transform(&matrix, point), |value| arithmetic.to_int(value))?;
     Ok(answer(Status::Ok))
 }
 
@@ -38,7 +41,7 @@ fn move_whole_points(mut state: State<'_>, (handle, points, count): (GpMatrix, V
 /// - 拒む: 表に無いポインタなら `UnknownObject`
 /// - 後: 行列か並びが NULL か数が 0 以下なら InvalidParameter、恒等の行列なら点に触れずに Ok、他は点を初めから順に変えて Ok。触れられない点で access violation (その前の点は変わっている) @test(sake::guests gdipmat::the_default_host_matches_windows)
 pub fn transform_matrix_points(state: State<'_>, args: (GpMatrix, Va, DataLength)) -> Result<Answer, Halt> {
-    move_points(state, args, Matrix::point)
+    move_points(state, args, Carried::Points)
 }
 
 /// `GdipVectorTransformMatrixPoints(行列, REAL の点, 数)`。
@@ -47,7 +50,7 @@ pub fn transform_matrix_points(state: State<'_>, args: (GpMatrix, Va, DataLength
 /// - 拒む: 表に無いポインタなら `UnknownObject`
 /// - 後: [`transform_matrix_points`] と同じで、ベクトルを変換する @test(sake::guests gdipmat::the_default_host_matches_windows)
 pub fn vector_transform_matrix_points(state: State<'_>, args: (GpMatrix, Va, DataLength)) -> Result<Answer, Halt> {
-    move_points(state, args, Matrix::vector)
+    move_points(state, args, Carried::Vectors)
 }
 
 /// `GdipTransformMatrixPointsI(行列, INT の点, 数)`。
@@ -57,7 +60,7 @@ pub fn vector_transform_matrix_points(state: State<'_>, args: (GpMatrix, Va, Dat
 /// - 後: 数が負なら他の引数によらず OutOfMemory。点を全て読み、読めなければ access violation で何も書かない。行列が NULL か数が 0 なら InvalidParameter、他は変換した点を丸めて書いて Ok。点が NULL でも確かめずに読む @test(sake::guests gdipmat::the_default_host_matches_windows)
 pub fn transform_matrix_points_i(state: State<'_>, (matrix, points, count): (GpMatrix, Va, DataLength)) -> Result<Answer, Halt> {
     let Ok(count) = usize::try_from(count.0.cast_signed()) else { return Ok(answer(Status::OutOfMemory)) };
-    move_whole_points(state, (matrix, points, count), Matrix::point)
+    move_whole_points(state, (matrix, points, count), Carried::Points)
 }
 
 /// `GdipVectorTransformMatrixPointsI(行列, INT の点, 数)`。
@@ -70,5 +73,5 @@ pub fn vector_transform_matrix_points_i(state: State<'_>, (matrix, points, count
         Ok(count) if matrix.0 != 0 && points.get() != 0 => count,
         _ => return Ok(answer(Status::InvalidParameter)),
     };
-    move_whole_points(state, (matrix, points, count), Matrix::vector)
+    move_whole_points(state, (matrix, points, count), Carried::Vectors)
 }

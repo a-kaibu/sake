@@ -23,7 +23,7 @@ use super::note::{Note, items, step};
 use super::{change, unmeasured};
 
 /// WM_CTLCOLORLISTBOX。
-const WM_CTLCOLORLISTBOX: u32 = 0x0134;
+use sake_user32_core::wm::WM_CTLCOLORLISTBOX;
 /// ODA_DRAWENTIRE。
 const ENTIRE: u16 = 1;
 /// ODA_SELECT。

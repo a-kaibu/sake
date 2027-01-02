@@ -35,7 +35,9 @@ pub struct Queued {
     /// 輪の番号。
     pub number: u64,
     /// 輪の中の部分。
-    pub part: u8,
+    pub part: u32,
+    /// `mmap` で部分の先頭を指した位置。
+    pub offset: u64,
     /// 部分の先頭を置いた番地。
     pub base: u64,
 }

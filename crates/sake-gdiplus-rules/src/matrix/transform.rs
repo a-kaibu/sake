@@ -55,68 +55,6 @@ impl Matrix {
         Matrix { m11: placed.m11 * dots, m12: placed.m12 * dots, m21: placed.m21 * dots, m22: placed.m22 * dots, dx: placed.dx * dots, dy: placed.dy * dots }.then(base)
     }
 
-    /// `by` を掛けた行列 (GdipMultiplyMatrix)。
-    ///
-    /// # 契約
-    /// - 後: 前なら `by`、`self` の順、後なら `self`、`by` の順に効く行列 @test(the_rules_match_the_windows_grid)
-    #[must_use]
-    pub fn multiplied(&self, by: &Matrix, order: Order) -> Matrix {
-        match order {
-            Order::Prepend => by.then(self),
-            Order::Append => self.then(by),
-        }
-    }
-
-    /// (`x`, `y`) の移動を掛けた行列 (GdipTranslateMatrix)。
-    ///
-    /// # 契約
-    /// - 後: 移動だけが変わる @test(the_rules_match_the_windows_grid)
-    #[must_use]
-    pub fn translated(&self, x: Real, y: Real, order: Order) -> Matrix {
-        let (dx, dy) = match order {
-            Order::Prepend => (dot(x, self.m11, y, self.m21) + self.dx, dot(x, self.m12, y, self.m22) + self.dy),
-            Order::Append => (self.dx + x, self.dy + y),
-        };
-        Matrix { dx, dy, ..*self }
-    }
-
-    /// (`x`, `y`) 倍を掛けた行列 (GdipScaleMatrix)。
-    ///
-    /// # 契約
-    /// - 後: 前なら四つの係数、後なら全ての要素に倍率が掛かる @test(the_rules_match_the_windows_grid)
-    #[must_use]
-    pub fn scaled(&self, x: Real, y: Real, order: Order) -> Matrix {
-        match order {
-            Order::Prepend => Matrix { m11: self.m11 * x, m12: self.m12 * x, m21: self.m21 * y, m22: self.m22 * y, ..*self },
-            Order::Append => Matrix { m11: self.m11 * x, m12: self.m12 * y, m21: self.m21 * x, m22: self.m22 * y, dx: self.dx * x, dy: self.dy * y },
-        }
-    }
-
-    /// 横に `x`、縦に `y` のせん断を掛けた行列 (GdipShearMatrix)。
-    ///
-    /// # 契約
-    /// - 後: 前なら四つの係数、後なら全ての要素に効く @test(the_rules_match_the_windows_grid)
-    #[must_use]
-    pub fn sheared(&self, x: Real, y: Real, order: Order) -> Matrix {
-        match order {
-            Order::Prepend => Matrix {
-                m11: self.m11 + y * self.m21,
-                m12: self.m12 + y * self.m22,
-                m21: self.m21 + x * self.m11,
-                m22: self.m22 + x * self.m12,
-                ..*self
-            },
-            Order::Append => Matrix {
-                m11: self.m11 + x * self.m12,
-                m12: self.m12 + y * self.m11,
-                m21: self.m21 + x * self.m22,
-                m22: self.m22 + y * self.m21,
-                dx: self.dx + x * self.dy,
-                dy: self.dy + y * self.dx,
-            },
-        }
-    }
-
     /// `degrees` 度の回転を掛けた行列 (GdipRotateMatrix)。
     ///
     /// # 契約
@@ -142,6 +80,73 @@ impl Matrix {
             },
         }
     }
+}
+
+impl<SingleNumber: Single> Matrix<SingleNumber> {
+    /// `by` を掛けた行列 (GdipMultiplyMatrix)。
+    ///
+    /// # 契約
+    /// - 後: 前なら `by`、`self` の順、後なら `self`、`by` の順に効く行列 @test(the_rules_match_the_windows_grid)
+    #[must_use]
+    pub fn multiplied(&self, by: &Matrix<SingleNumber>, order: Order) -> Matrix<SingleNumber> {
+        match order {
+            Order::Prepend => by.then(self),
+            Order::Append => self.then(by),
+        }
+    }
+
+    /// (`x`, `y`) の移動を掛けた行列 (GdipTranslateMatrix)。
+    ///
+    /// # 契約
+    /// - 後: 移動だけが変わる @test(the_rules_match_the_windows_grid)
+    #[must_use]
+    pub fn translated(&self, x: Real, y: Real, order: Order) -> Matrix<SingleNumber> {
+        let (x, y) = (SingleNumber::of(x), SingleNumber::of(y));
+        let (dx, dy) = match order {
+            Order::Prepend => (dot(x, self.m11, y, self.m21) + self.dx, dot(x, self.m12, y, self.m22) + self.dy),
+            Order::Append => (self.dx + x, self.dy + y),
+        };
+        Matrix { dx, dy, ..*self }
+    }
+
+    /// (`x`, `y`) 倍を掛けた行列 (GdipScaleMatrix)。
+    ///
+    /// # 契約
+    /// - 後: 前なら四つの係数、後なら全ての要素に倍率が掛かる @test(the_rules_match_the_windows_grid)
+    #[must_use]
+    pub fn scaled(&self, x: Real, y: Real, order: Order) -> Matrix<SingleNumber> {
+        let (x, y) = (SingleNumber::of(x), SingleNumber::of(y));
+        match order {
+            Order::Prepend => Matrix { m11: self.m11 * x, m12: self.m12 * x, m21: self.m21 * y, m22: self.m22 * y, ..*self },
+            Order::Append => Matrix { m11: self.m11 * x, m12: self.m12 * y, m21: self.m21 * x, m22: self.m22 * y, dx: self.dx * x, dy: self.dy * y },
+        }
+    }
+
+    /// 横に `x`、縦に `y` のせん断を掛けた行列 (GdipShearMatrix)。
+    ///
+    /// # 契約
+    /// - 後: 前なら四つの係数、後なら全ての要素に効く @test(the_rules_match_the_windows_grid)
+    #[must_use]
+    pub fn sheared(&self, x: Real, y: Real, order: Order) -> Matrix<SingleNumber> {
+        let (x, y) = (SingleNumber::of(x), SingleNumber::of(y));
+        match order {
+            Order::Prepend => Matrix {
+                m11: self.m11 + y * self.m21,
+                m12: self.m12 + y * self.m22,
+                m21: self.m21 + x * self.m11,
+                m22: self.m22 + x * self.m12,
+                ..*self
+            },
+            Order::Append => Matrix {
+                m11: self.m11 + x * self.m12,
+                m12: self.m12 + y * self.m11,
+                m21: self.m21 + x * self.m22,
+                m22: self.m22 + y * self.m21,
+                dx: self.dx + x * self.dy,
+                dy: self.dy + y * self.dx,
+            },
+        }
+    }
 
     /// 逆の行列 (GdipInvertMatrix)。
     ///
@@ -149,15 +154,15 @@ impl Matrix {
     /// - 拒む: 行列式が 0 か、逆の要素に有限でないものがあれば `None`
     /// - 後: 恒等とされる行列はそのまま、他は余因子に行列式の逆数を掛けた行列 @test(the_rules_match_the_windows_grid)
     #[must_use]
-    pub fn inverted(&self) -> Option<Matrix> {
+    pub fn inverted(&self) -> Option<Matrix<SingleNumber>> {
         if self.is_identity() {
             return Some(*self);
         }
         let determinant = cross(self.m11, self.m22, self.m12, self.m21);
-        if determinant.equals(Real::ZERO) {
+        if determinant.real().equals(Real::ZERO) {
             return None;
         }
-        let ratio = Real::ONE / determinant;
+        let ratio = SingleNumber::of(Real::ONE) / determinant;
         let inverse = Matrix {
             m11: self.m22 * ratio,
             m12: -self.m12 * ratio,
@@ -166,6 +171,33 @@ impl Matrix {
             dx: cross(self.m21, self.dy, self.m22, self.dx) * ratio,
             dy: cross(self.m12, self.dx, self.m11, self.dy) * ratio,
         };
-        inverse.elements().iter().all(|element| element.is_finite()).then_some(inverse)
+        inverse.computed_in::<Real>().elements().iter().all(|element| element.is_finite()).then_some(inverse)
+    }
+
+    /// 長方形 (x, y, 幅, 高さ) の左上・右上・左下を `places` の三点へ移す行列 (GdipCreateMatrix3)。
+    ///
+    /// # 契約
+    /// - 拒む: 行列式の大きさが [`FLAT`] より小さければ (潰れた長方形) `None`
+    /// - 後: 三点を通る変換。位置が大きさよりずっと大きい長方形では、行列式の丸めの誤差がそのまま残る。掛ける順は NaN の内容を決める @test(the_rules_match_the_windows_grid) @test(the_line_shapes_match_the_windows_grid)
+    #[must_use]
+    pub fn onto(rect: [Real; 4], places: [Point; 3]) -> Option<Matrix<SingleNumber>> {
+        let [x, y, width, height] = rect.map(SingleNumber::of);
+        let [origin, right, below] = places.map(|place| (SingleNumber::of(place.x), SingleNumber::of(place.y)));
+        let corner = cross(x + width, y + height, x, y);
+        let determinant = corner + cross(-height, x, y, width);
+        if determinant.real().abs().below(FLAT) {
+            return None;
+        }
+        let ratio = SingleNumber::of(Real::ONE) / determinant;
+        let along = |size: SingleNumber, to: SingleNumber, from: SingleNumber| dot(size, to, -size, from) * ratio;
+        let shift = |from: SingleNumber, at_right: SingleNumber, at_below: SingleNumber| (dot(-x * height, at_right, corner, from) + -y * width * at_below) * ratio;
+        Some(Matrix {
+            m11: along(height, right.0, origin.0),
+            m12: along(height, right.1, origin.1),
+            m21: along(width, below.0, origin.0),
+            m22: along(width, below.1, origin.1),
+            dx: shift(origin.0, right.0, below.0),
+            dy: shift(origin.1, right.1, below.1),
+        })
     }
 }

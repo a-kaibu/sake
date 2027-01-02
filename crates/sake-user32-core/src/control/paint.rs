@@ -13,13 +13,13 @@ use crate::styles::WS_DISABLED;
 use crate::template::Styles;
 
 /// WM_CTLCOLORLISTBOX。
-pub const WM_CTLCOLORLISTBOX: u32 = 0x0134;
+pub use crate::wm::WM_CTLCOLORLISTBOX;
 /// WM_CTLCOLOREDIT。
-pub const WM_CTLCOLOREDIT: u32 = 0x0133;
+pub use crate::wm::WM_CTLCOLOREDIT;
 /// WM_CTLCOLORBTN。
-pub const WM_CTLCOLORBTN: u32 = 0x0135;
+pub use crate::wm::WM_CTLCOLORBTN;
 /// WM_CTLCOLORSTATIC。
-pub const WM_CTLCOLORSTATIC: u32 = 0x0138;
+pub use crate::wm::WM_CTLCOLORSTATIC;
 
 /// 一つの WM_CTLCOLOR* の答えで描く部分。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]

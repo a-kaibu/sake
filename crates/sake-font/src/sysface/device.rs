@@ -104,7 +104,7 @@ mod tests {
         /// Verdana の行の高さの指定は、その高さを超えず、記録の中で一番高い行の大きさを選ぶこと。
         #[test]
         fn the_cell_height_picks_the_nearest_line(height in 12i32..=120) {
-            let file = FontFile::parse(&sake_testkit::machine_font("verdana.ttf").unwrap()).unwrap();
+            let file = FontFile::parse(sake_testkit::machine_font("verdana.ttf").unwrap()).unwrap();
             let face = &file.faces[0];
             let line = |ppem: u32| file.device_rows(face, ppem).map(|(above, below)| u32::from(above).saturating_add(u32::from(below)));
             let limit = height.cast_unsigned();

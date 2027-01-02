@@ -65,7 +65,7 @@ impl Carry<Comctl32> for Request {
                     if let Some((id, data)) = link {
                         args.extend([Arg::Exact(id), Arg::Exact(data)]);
                     }
-                    Carried::Later(Reply::Call(Callback { target, args, then: keep.then() }))
+                    Carried::Later(Reply::Call(Callback { target, args: args.into(), then: keep.then() }))
                 }
                 Err(reply) => Carried::Later(reply),
             },

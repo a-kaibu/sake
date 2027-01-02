@@ -6,6 +6,7 @@ use proc_macro2::{Delimiter, TokenStream, TokenTree};
 use quote::ToTokens;
 use syn::visit::Visit;
 
+use super::key::Key;
 use super::{EXACT_TOKENS, FRAGMENT_TOKENS, RENAMED_TOKENS, SHAPED_TOKENS, TABLE_ELEMENTS};
 
 /// 重複の種類。
@@ -31,12 +32,13 @@ impl Kind {
 }
 
 /// 比べる単位一つ。
-pub(super) struct Unit {
+#[derive(Debug)]
+pub(crate) struct Unit {
     pub(super) kind: Kind,
-    /// `パス#名前`。
-    pub(super) site: String,
+    /// 関数か表の名前 (型の中なら `型::名前`)。
+    pub(super) name: String,
     pub(super) line: usize,
-    pub(super) key: Vec<String>,
+    pub(super) key: Key,
 }
 
 /// 字句の列 (括弧は開きと閉じの字句にする)。
@@ -99,7 +101,7 @@ impl<'ast> Visit<'ast> for Bound {
 }
 
 /// 関数の比べる形: 名前・属性・可視性を除いた署名と本体。
-fn function_units(site: String, line: usize, sig: &syn::Signature, block: &syn::Block, out: &mut Vec<Unit>) {
+fn function_units(name: String, line: usize, sig: &syn::Signature, block: &syn::Block, out: &mut Vec<Unit>) {
     let mut sig = sig.clone();
     sig.ident = syn::Ident::new("_", sig.ident.span());
     let mut tokens = sig.to_token_stream();
@@ -123,16 +125,16 @@ fn function_units(site: String, line: usize, sig: &syn::Signature, block: &syn::
         })
         .collect();
     if renamed.len() >= RENAMED_TOKENS && renamed != exact {
-        out.push(Unit { kind: Kind::Renamed, site: site.clone(), line, key: renamed });
+        out.push(Unit { kind: Kind::Renamed, name: name.clone(), line, key: Key::of(&renamed) });
     }
-    fragments(&site, block, &bound.names, out);
+    fragments(&name, block, &bound.names, out);
     if exact.len() >= EXACT_TOKENS {
-        out.push(Unit { kind: Kind::Exact, site, line, key: exact });
+        out.push(Unit { kind: Kind::Exact, name, line, key: Key::of(&exact) });
     }
 }
 
 /// 関数の中の全ての塊の、続いた文の並び (最短で [`FRAGMENT_TOKENS`] 個の字句に届くもの)。
-fn fragments(site: &str, block: &syn::Block, bound: &BTreeSet<String>, out: &mut Vec<Unit>) {
+fn fragments(name: &str, block: &syn::Block, bound: &BTreeSet<String>, out: &mut Vec<Unit>) {
     #[derive(Default)]
     struct Blocks<'ast> {
         found: Vec<&'ast syn::Block>,
@@ -166,7 +168,7 @@ fn fragments(site: &str, block: &syn::Block, bound: &BTreeSet<String>, out: &mut
             }
             // 塊の全体 (関数の本体そのもの) は関数として比べる。
             if key.len() >= FRAGMENT_TOKENS {
-                out.push(Unit { kind: Kind::Fragment, site: site.to_owned(), line: *line, key });
+                out.push(Unit { kind: Kind::Fragment, name: name.to_owned(), line: *line, key: Key::of(&key) });
             }
             let mut shaped = Vec::new();
             let mut numbers: BTreeMap<&str, usize> = BTreeMap::new();
@@ -185,7 +187,7 @@ fn fragments(site: &str, block: &syn::Block, bound: &BTreeSet<String>, out: &mut
                 }
             }
             if shaped.len() >= SHAPED_TOKENS {
-                out.push(Unit { kind: Kind::Shaped, site: site.to_owned(), line: *line, key: shaped });
+                out.push(Unit { kind: Kind::Shaped, name: name.to_owned(), line: *line, key: Key::of(&shaped) });
             }
         }
     }
@@ -208,25 +210,31 @@ fn stmt_line(stmt: &syn::Stmt) -> usize {
     stmt.to_token_stream().into_iter().next().map_or(0, |tree| tree.span().start().line)
 }
 
-/// 一つのファイルの単位を集める。
-pub(super) struct Collect<'p> {
-    pub(super) path: &'p str,
-    /// いまの impl・trait の型の名前。
-    pub(super) owner: Vec<String>,
-    pub(super) units: Vec<Unit>,
+/// 一つのファイルの単位。
+pub(crate) fn units(file: &syn::File) -> Vec<Unit> {
+    let mut collect = Collect::default();
+    collect.visit_file(file);
+    collect.units
 }
 
-impl Collect<'_> {
-    fn site(&self, name: &str) -> String {
+/// 一つのファイルの単位を集める途中。
+#[derive(Default)]
+struct Collect {
+    /// いまの impl・trait の型の名前。
+    owner: Vec<String>,
+    units: Vec<Unit>,
+}
+
+impl Collect {
+    fn named(&self, name: &syn::Ident) -> String {
         match self.owner.last() {
-            Some(owner) => format!("{}#{owner}::{name}", self.path),
-            None => format!("{}#{name}", self.path),
+            Some(owner) => format!("{owner}::{name}"),
+            None => name.to_string(),
         }
     }
 
     fn function(&mut self, sig: &syn::Signature, block: &syn::Block) {
-        let site = self.site(&sig.ident.to_string());
-        function_units(site, sig.ident.span().start().line, sig, block, &mut self.units);
+        function_units(self.named(&sig.ident), sig.ident.span().start().line, sig, block, &mut self.units);
     }
 
     fn table(&mut self, name: &syn::Ident, expr: &syn::Expr) {
@@ -236,12 +244,11 @@ impl Collect<'_> {
         }
         let mut key = Vec::new();
         flatten(array.to_token_stream(), &mut key);
-        let site = self.site(&name.to_string());
-        self.units.push(Unit { kind: Kind::Table, site, line: name.span().start().line, key });
+        self.units.push(Unit { kind: Kind::Table, name: self.named(name), line: name.span().start().line, key: Key::of(&key) });
     }
 }
 
-impl<'ast> Visit<'ast> for Collect<'_> {
+impl<'ast> Visit<'ast> for Collect {
     fn visit_item_fn(&mut self, item: &'ast syn::ItemFn) {
         self.function(&item.sig, &item.block);
         syn::visit::visit_item_fn(self, item);
