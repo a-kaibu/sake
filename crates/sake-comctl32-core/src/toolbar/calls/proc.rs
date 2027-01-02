@@ -9,7 +9,7 @@ use sake_winapi::step::Operation;
 use super::{Aim, Bar, Bars, Creation, Function, Next, Procedure, Request, Seen, Told, ask, buttons, done, held, lacking, message, painting, refused, settling};
 use super::super::{ENABLED, Enabling};
 use super::super::notify;
-use super::super::{BUTTON_BYTES, Counted, PADDING, Styles, Toolbar, divided, flat, packed, style, told};
+use super::super::{Counted, PADDING, Styles, Toolbar, divided, flat, packed, style, told, button_bytes};
 use crate::cases::Comctl32Case;
 
 /// WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_PAINT・WM_ERASEBKGND・WM_GETTEXT・WM_SHOWWINDOW。
@@ -69,10 +69,11 @@ impl Operation for ToolbarProc {
     type Next = Next;
 
     fn start(mut state: Bars<'_>, (hwnd, number, wparam, lparam): Self::Args) -> Procedure {
-        // 32 ビットの呼び出しの引数は下の語が値。
+        // メッセージの値と番地は下の語にある (64 ビットのプロセスでも番地は 32 ビットに収まる)。
         let (number, value, pointer) = (number.0, sake_num::low_word(wparam.0), sake_num::low_word(lparam.0));
         match number {
             WM_CREATE => {
+                // CREATESTRUCT は user32 が 32 ビットの形で作る (x64 のプロセスでも)。
                 let [_, _, _, _, _, _, _, _, created, _, _, _] = state.guest.words::<12>(Va::new(pointer))?;
                 ask(Request::Version6, Next::Versioned(hwnd, created))
             }
@@ -95,6 +96,8 @@ impl Operation for ToolbarProc {
                 held(state.bars, hwnd)?;
                 ask(Request::Seen(hwnd), Next::Dividing(hwnd))
             }
+            // x64 のプロセスの描画 (PAINTSTRUCT と NMTBCUSTOMDRAW の形が違う) は記録していない。
+            WM_PAINT if state.word.is_wide() => Err(refused(Comctl32Case::ToolbarDraw)),
             WM_PAINT if value == 0 => {
                 held(state.bars, hwnd)?;
                 ask(Request::Allocate(painting::PAINTSTRUCT), Next::ScreenAllocated(hwnd))
@@ -105,6 +108,7 @@ impl Operation for ToolbarProc {
             }
             // 版 6 の平らな帯は何も塗らず、平らでない帯はウィンドウの大きさを面の色で塗る (guest/toolbarshow6.golden)。
             WM_ERASEBKGND if value != 0 && held(state.bars, hwnd)?.state.version6 => ask(Request::Seen(hwnd), Next::Backing(value)),
+            WM_ERASEBKGND if value != 0 && state.word.is_wide() => Err(refused(Comctl32Case::ToolbarDraw)),
             WM_ERASEBKGND if value != 0 => painting::start(hwnd, value, Aim::Erase),
             // 文字の大きさはボタンを足すときの書体で測るので、ボタンのある帯の書体の差し替えは記録していない。
             WM_SETFONT if value != 0 && held(state.bars, hwnd)?.state.buttons.is_empty() => {
@@ -113,7 +117,7 @@ impl Operation for ToolbarProc {
                 if lent { done(0) } else { ask(Request::DeleteFont(old), Next::Answered(0)) }
             }
             WM_GETFONT => done(held(state.bars, hwnd)?.font),
-            TB_BUTTONSTRUCTSIZE if value == BUTTON_BYTES => {
+            TB_BUTTONSTRUCTSIZE if value == button_bytes(state.word) => {
                 held(state.bars, hwnd)?.state.sized = true;
                 done(0)
             }

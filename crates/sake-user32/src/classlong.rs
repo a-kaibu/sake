@@ -27,7 +27,7 @@ use core::fmt::Debug;
 
 /// 実装している関数。
 pub static APIS: [Api; 6] = [
-    row!(User32, "GetClassLongA", narrow pure(view) classlong::get_class_long_a, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "GetClassLongA", pure(view) classlong::get_class_long_a, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "GetClassLongW", narrow pure(view) classlong::get_class_long_w, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "SetClassLongA", narrow step(view) SetClassLong<Ansi>, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "SetClassLongW", narrow step(view) SetClassLong<Wide>, crate::frame::FirstUse::UNMEASURED),

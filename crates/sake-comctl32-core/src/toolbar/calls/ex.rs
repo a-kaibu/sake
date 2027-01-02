@@ -1,5 +1,6 @@
 //! `CreateToolbarEx`。CreateWindowExW で帯を作り、ボタンと Windows の画像の番号を置く。
 
+use sake_winapi::word::Word;
 use sake_winapi::args::{Flags, Hinstance, Hwnd, Number};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Halt, Operation};
@@ -69,7 +70,7 @@ fn created(state: &mut Bars<'_>, pending: Pending, hwnd: u32) -> Procedure {
     }
     let mut added = Vec::new();
     for index in 0..pending.count {
-        let words = state.guest.words::<5>(Va::new(button_at(Slot { list: pending.list, index })))?;
+        let words = state.guest.words::<5>(Va::new(button_at(Slot { list: pending.list, index }, Word::Narrow)))?;
         let Read { button, string } = read(&words);
         if string != 0 {
             return Err(creation());

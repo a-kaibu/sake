@@ -9,7 +9,8 @@
 IMPORT BOOL WINAPI InitCommonControlsEx(const void *controls);
 IMPORT void *WINAPI ImageList_Create(int cx, int cy, UINT flags, int initial, int grow);
 
-typedef int INT_PTR;
+typedef __INTPTR_TYPE__ INT_PTR;
+typedef __UINTPTR_TYPE__ UINT_PTR;
 typedef unsigned char BYTE;
 
 typedef struct {
@@ -58,8 +59,8 @@ typedef struct {
     int command;
     BYTE state;
     BYTE style;
-    BYTE reserved[2];
-    DWORD data;
+    BYTE reserved[sizeof(void *) == 8 ? 6 : 2];
+    UINT_PTR data;
     INT_PTR string;
 } TBBUTTON_;
 
@@ -81,7 +82,7 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         put("  parent");
         put_value(" msg", msg);
         if (msg == 0x4Eu) {
-            put_value(" code", ((const DWORD *)lparam)[2]);
+            put_value(" code", ((const DWORD *)lparam)[sizeof(void *) == 8 ? 4 : 2]);
         } else {
             put_value(" lparam", msg == 0x55u ? (DWORD)lparam : 0);
         }

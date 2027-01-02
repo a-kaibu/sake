@@ -123,6 +123,7 @@ fn receiver(user: &User, to: Option<Hwnd>) -> Receiver {
     match class {
         Some(class) if class.name == SystemClass::StatusBar.name() => Receiver::StatusBar,
         Some(class) if class.name == SystemClass::TreeView.name() => Receiver::TreeView,
+        Some(class) if class.name == SystemClass::Toolbar.name() => Receiver::Toolbar,
         Some(_) | None => Receiver::Other,
     }
 }

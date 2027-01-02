@@ -1,5 +1,6 @@
 //! ツールバーの手続きと `CreateToolbarEx` を、ウィンドウ一つと帯の親の模型に当てる。
 
+use sake_winapi::word::Word;
 use proptest::prelude::*;
 use sake_geom::{Rect, Size};
 use sake_ordered::BTreeMap;
@@ -89,13 +90,13 @@ impl World {
 
     fn send(&mut self, message: u32, wparam: u32, lparam: u32) -> Result<u32, Halt> {
         let args = (BAR, MessageNumber(message), MessageWparam(u64::from(wparam)), MessageLparam(u64::from(lparam)));
-        let mut step = ToolbarProc::start(Bars { guest: Guest::sole(&mut self.memory), bars: &mut self.bars }, args)?;
+        let mut step = ToolbarProc::start(Bars { guest: Guest::sole(&mut self.memory), bars: &mut self.bars, word: Word::Narrow }, args)?;
         loop {
             match step {
                 Step::Done(done) => return Ok([0, 1, 2, HEAP, u32::MAX].into_iter().chain(0..0x1_0000).find(|value| done == Answer::new(*value)).unwrap()),
                 Step::Ask(request, next) => {
                     let told = self.told(request);
-                    step = ToolbarProc::resume(Bars { guest: Guest::sole(&mut self.memory), bars: &mut self.bars }, next, told)?;
+                    step = ToolbarProc::resume(Bars { guest: Guest::sole(&mut self.memory), bars: &mut self.bars, word: Word::Narrow }, next, told)?;
                 }
             }
         }

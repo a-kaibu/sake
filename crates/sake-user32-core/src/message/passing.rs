@@ -27,6 +27,8 @@ pub enum Receiver {
     StatusBar,
     /// SysTreeView32。
     TreeView,
+    /// ToolbarWindow32。
+    Toolbar,
     /// 他のクラス。
     Other,
 }
@@ -37,6 +39,9 @@ const STATUS_SAME: [u32; 8] = [0x0404, 0x0406, 0x0407, 0x040A, 0x040B, 0x040C, 0
 
 /// SysTreeView32 の TVM_* の番号 (TV_FIRST から)。番地の指す構造体は、手続きが呼んだ幅で読み書きするので、そのまま渡せる。
 const TREE_MESSAGES: core::ops::RangeInclusive<u32> = 0x1100..=0x1140;
+
+/// ToolbarWindow32 の TB_* の番号 (WM_USER から)。番地の指す構造体は、手続きが呼んだ幅で読み書きするので、そのまま渡せる。
+const TOOLBAR_MESSAGES: core::ops::RangeInclusive<u32> = 0x0401..=0x0480;
 
 /// 幅で形の変わる構造体の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -126,7 +131,7 @@ fn known(raw: Raw) -> Option<Lparam> {
 ///   @test(status_bars_read_their_own_numbers) @test(tree_views_take_their_own_numbers) @test(sake::guests statuswide::the_default_host_matches_windows) @test(sake::guests x64treeview::the_default_host_matches_windows)
 #[must_use]
 pub fn pointee(to: Receiver, raw: Raw) -> Pointee {
-    if to == Receiver::TreeView && TREE_MESSAGES.contains(&raw.message) {
+    if (to == Receiver::TreeView && TREE_MESSAGES.contains(&raw.message)) || (to == Receiver::Toolbar && TOOLBAR_MESSAGES.contains(&raw.message)) {
         return Pointee::Same;
     }
     if to == Receiver::StatusBar && STATUS_SAME.contains(&raw.message) {

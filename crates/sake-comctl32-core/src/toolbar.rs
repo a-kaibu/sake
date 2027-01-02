@@ -71,8 +71,8 @@ pub struct Button {
     pub state: u8,
     /// fsStyle。
     pub style: u8,
-    /// dwData。
-    pub data: u32,
+    /// dwData (32 ビットのプログラムは下の 32 ビット)。
+    pub data: u64,
     /// iString の指す文字。
     pub label: Option<Label>,
 }
@@ -256,7 +256,7 @@ mod words;
 mod art;
 pub mod notify;
 pub mod paint;
-pub use words::{Read, Request, Slot, Styles, added, told, button_at, framed, read, system_images, words};
+pub use words::{Read, Request, Slot, Styles, added, told, button_at, button_bytes, framed, read, read_wide, system_images, words};
 
 #[cfg(test)]
 mod tests;

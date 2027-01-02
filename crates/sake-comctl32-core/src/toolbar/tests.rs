@@ -1,6 +1,7 @@
 //! 帯の並びと大きさの性質。
 
-use super::{ENABLED, Enabling, Rows, top, told, Button, Counted, Label, Toolbar, Request, Slot, Styles, added, button_at, divided, flat, framed, packed, read, style, system_images, words};
+use sake_winapi::word::Word;
+use super::{ENABLED, Enabling, Rows, top, told, Button, Counted, Label, Toolbar, Request, Slot, Styles, added, button_at, button_bytes, divided, flat, framed, packed, read, read_wide, style, system_images, words};
 use proptest::prelude::{ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, proptest};
 use super::notify::{Notice, custom_draw, divider, reversed, shift, slot};
 use sake_geom::{Rect, Size};
@@ -58,10 +59,11 @@ proptest! {
     #[test]
     fn a_button_is_read_from_its_words(words: [u32; 5], list: u32, top: u32, window: u32, own: u32, created: u32) {
         let found = read(&words);
-        prop_assert_eq!((found.button.command, found.button.data, found.string), (words[1], words[3], words[4]));
+        prop_assert_eq!((found.button.command, found.button.data, found.string), (words[1], u64::from(words[3]), u64::from(words[4])));
         prop_assert_eq!(u32::from(found.button.state), words[2] & 0xFF);
-        prop_assert_eq!(button_at(Slot { list, index: 0 }), list);
-        prop_assert_eq!(button_at(Slot { list, index: 1 }), list.wrapping_add(20));
+        prop_assert_eq!(button_at(Slot { list, index: 0 }, Word::Wide), list);
+        prop_assert_eq!(button_at(Slot { list, index: 1 }, Word::Narrow), list.wrapping_add(button_bytes(Word::Narrow)));
+        prop_assert_eq!((button_bytes(Word::Narrow), button_bytes(Word::Wide)), (20, 32));
         prop_assert_eq!(framed(Rect { left: 0, top, right: 1, bottom: 2 }).top, top.wrapping_add(2));
         prop_assert_eq!(added(Styles { window, own, created }), window | own & !(created | 0x1000_0000));
     }
@@ -70,7 +72,11 @@ proptest! {
     fn a_button_reads_back_as_written(raw: [u32; 5]) {
         let found = read(&raw);
         let [bitmap, command, flags, data, _] = raw;
-        prop_assert_eq!(words(&found.button), Some([bitmap, command, flags & 0xFFFF, data, 0]));
+        prop_assert_eq!(words(&found.button, Word::Narrow), Some(vec![bitmap, command, flags & 0xFFFF, data, 0]));
+        let wide = words(&found.button, Word::Wide).unwrap_or_default();
+        let mut again = [0; 8];
+        again.copy_from_slice(&wide);
+        prop_assert_eq!(read_wide(&again).button, found.button);
     }
 
     #[test]
