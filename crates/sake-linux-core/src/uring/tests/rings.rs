@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 
 use crate::errno::Errno;
-use crate::uring::{Backing, ELEMENT_BYTES, Fate, Groups, Mapped, Mapping, Offered, Place, Pool, Provision, RingAsking, Wish, admits_ring, asked_group, asked_status};
+use crate::uring::{Backing, ELEMENT_BYTES, Framing, Received, Rooms, Fate, Groups, Mapped, Mapping, Offered, Place, Pool, Provision, RingAsking, Wish, admits_ring, asked_group, asked_status};
 
 proptest! {
     #[test]
@@ -126,5 +126,32 @@ proptest! {
             Err(_) => Err(Errno::NoEntry),
         };
         prop_assert_eq!(asked_status(&status), asked);
+    }
+
+    #[test]
+    fn framed_messages_are_laid_out_as_linux_does(
+        name in prop_oneof![0_u32..300, Just(0x7FFF_FFF0), any::<u32>()],
+        control in prop_oneof![0_u64..100, Just(0x7FFF_FFF0), Just(0x1_0000_0008), any::<u64>()],
+        length in prop_oneof![0_u32..400, any::<u32>()],
+        fields in any::<[u32; 4]>(),
+    ) {
+        // (`int` の足し算を 64 ビットで数え直す)
+        let low = i64::from(u32::try_from(control & 0xFFFF_FFFF).unwrap().cast_signed());
+        let first = i64::from(name.cast_signed()).checked_add(16).unwrap();
+        let sum = first.checked_add(low).unwrap();
+        // (二回の足し算のそれぞれで桁あふれを見る)
+        let over = name.cast_signed() < 0 || first > i64::from(i32::MAX) || sum > i64::from(i32::MAX) || sum < i64::from(i32::MIN);
+        let framing = Framing::new(Rooms { name, control });
+        prop_assert_eq!(framing.map(|framing| (framing.name(), framing.control())), if over { Err(Errno::Overflow) } else { Ok((name, control)) });
+        if let Ok(framing) = framing {
+            let before = u128::from(control).checked_add(name.into()).unwrap().checked_add(16).unwrap();
+            prop_assert_eq!(u128::from(framing.before_payload()), before.min(u64::MAX.into()));
+            let room = u128::from(length).checked_sub(before).map(|room| u32::try_from(room).unwrap());
+            prop_assert_eq!(framing.payload(length), room.ok_or(Errno::BadAddress));
+        }
+        let [a, b, c, d] = fields;
+        let header = Received { name: a, control: b, payload: c, flags: d }.header();
+        let read: Vec<u32> = header.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
+        prop_assert_eq!(read, fields.to_vec());
     }
 }

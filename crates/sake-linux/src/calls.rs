@@ -90,6 +90,7 @@ mod sleep;
 pub(crate) mod timer;
 mod socket;
 pub(crate) use socket::socket_kind;
+use socket::{Framed, Listed, Shot};
 pub(crate) mod stat;
 pub(crate) mod volume;
 pub(crate) mod time;

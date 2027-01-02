@@ -20,6 +20,7 @@ mod provided;
 mod groups;
 mod pbuf;
 mod pool;
+mod framed;
 mod ring;
 mod setup;
 #[cfg(test)]
@@ -41,6 +42,7 @@ pub use self::buffers::{Registration, Vector, Wanted, admits_buffers};
 pub use self::provided::{BufferLength, Change, Fate, Provision, Selecting, Use, Word, fate, listed_length};
 pub use self::groups::{ELEMENT_BYTES, Groups, Mapping, Offered, buffer_flags};
 pub use self::pbuf::{Asking as RingAsking, Backing, admits_ring, asked_group, asked_status};
+pub use self::framed::{Framing, HEADER_BYTES, Received, Rooms};
 pub use self::pool::{Mapped, Place, Pool, Wish};
 pub use self::ring::{Ring, Shared, Taken};
 pub use self::setup::{Asked, FEATURES, PARAMETERS, Rejected, Setup, asked, negotiate};

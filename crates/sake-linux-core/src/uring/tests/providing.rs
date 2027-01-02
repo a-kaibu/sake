@@ -3,7 +3,7 @@ use std::collections::VecDeque;
 use proptest::prelude::*;
 
 use crate::errno::Errno;
-use crate::uring::{Buffer, BufferLength, Change, Choice, Completion, Entry, Fate, Groups, Offered, Operation, Provision, Use, Verdict, buffer_flags, fate, judge, Word, listed_length};
+use crate::uring::{Framing, Rooms, Sending, Buffer, BufferLength, Change, Choice, Completion, Entry, Fate, Groups, Offered, Operation, Provision, Use, Verdict, buffer_flags, fate, judge, Word, listed_length};
 
 /// 組の手本。
 type Model = sake_ordered::BTreeMap<u16, VecDeque<Offered>>;
@@ -146,6 +146,13 @@ proptest! {
             }
         };
         prop_assert_eq!(listing.is_some(), count == 1);
+        // (繰り返す recvmsg は場所の長さを持つ形になり、他の形は変わらない)
+        let framing = Framing::new(Rooms { name: 8, control: low.into() }).unwrap_or_else(|_| Framing::new(Rooms { name: 8, control: 0 }).unwrap());
+        let plain = selecting(10, 0, 0, group).unwrap();
+        let reads = selecting(22, 0, 0, group).unwrap();
+        prop_assert_eq!(reads.framed(framing), reads);
+        let changed = matches!(plain.framed(framing), Operation::Message { sending: Sending::ReceiveFramed(held), .. } if held == framing);
+        prop_assert!(changed);
         // (recvmsg は msghdr の番地を保ち、選んだバッファは別に持つ)
         let message = selecting(10, if dont_wait { 0x40 } else { 0 }, 0, group).unwrap().narrowed(BufferLength(low));
         prop_assert_eq!(message.selecting().map(|chosen| (chosen.wanted, chosen.used)), Some((low, Use::Receive { dont_wait })));
