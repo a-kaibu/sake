@@ -40,3 +40,5 @@ SHParseDisplayName@20
     SHBrowseForFolderA@4
     SHBrowseForFolderW@4
 Shell_NotifyIconA@8
+Shell_NotifyIconW@8
+Shell_NotifyIconGetRect@8

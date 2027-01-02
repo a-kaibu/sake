@@ -25,8 +25,18 @@ typedef struct {
     HANDLE balloon;
 } DATA;
 
+typedef struct {
+    DWORD size;
+    HWND window;
+    UINT id;
+    unsigned char guid[16];
+} IDENTIFIER;
+
 IMPORT BOOL WINAPI Shell_NotifyIconA(DWORD message, DATA *data);
-IMPORT HWND WINAPI FindWindowA(const char *name, const char *title);
+IMPORT BOOL WINAPI Shell_NotifyIconW(DWORD message, void *data);
+IMPORT long WINAPI Shell_NotifyIconGetRect(const IDENTIFIER *identifier, long *rect);
+IMPORT HWND WINAPI GetDesktopWindow(void);
+IMPORT BOOL WINAPI DestroyWindow(HWND window);
 IMPORT HWND WINAPI CreateWindowExA(DWORD ex, const char *name, const char *title, DWORD style, int x, int y, int width, int height, HWND parent, HANDLE menu, HANDLE instance, void *param);
 
 #define MARK 1234u
@@ -47,10 +57,41 @@ static void notify(const char *name, DWORD message, DATA *given) {
     put("\r\n");
 }
 
+static void wide(const char *name, DWORD message, void *given) {
+    BOOL made;
+    DWORD error;
+    SetLastError(MARK);
+    made = Shell_NotifyIconW(message, given);
+    error = GetLastError();
+    put(name);
+    put(" ");
+    put_hex((DWORD)made);
+    put(" error=");
+    put_hex(error);
+    put("\r\n");
+}
+
+static void rect(const char *name, const IDENTIFIER *identifier) {
+    long place[4];
+    long made;
+    DWORD error;
+    SetLastError(MARK);
+    made = Shell_NotifyIconGetRect(identifier, place);
+    error = GetLastError();
+    put(name);
+    put(" ");
+    put_hex((DWORD)made);
+    put(" error=");
+    put_hex(error);
+    put("\r\n");
+}
+
 void entry(void) {
+    static IDENTIFIER identifier;
     HWND window;
+    HWND other;
+    DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    line("tray", FindWindowA("Shell_TrayWnd", 0) != 0);
     window = CreateWindowExA(0, "STATIC", "tray", 0, 0, 0, 10, 10, 0, 0, 0, 0);
     line("window", window != 0);
     data.size = sizeof(DATA);
@@ -101,5 +142,64 @@ void entry(void) {
     notify("window.garbage", 0, &data);
     notify("window.garbage.delete", 2, &data);
     notify("data.null", 0, 0);
+    data.window = window;
+    data.id = 7;
+    data.flags = 0;
+    notify("bare.add", 0, &data);
+    notify("bare.delete", 2, &data);
+    other = CreateWindowExA(0, "STATIC", "other", 0, 0, 0, 10, 10, 0, 0, 0, 0);
+    data.flags = 1;
+    notify("pair.first", 0, &data);
+    data.window = other;
+    notify("pair.second_window", 0, &data);
+    notify("pair.delete_second", 2, &data);
+    data.window = window;
+    notify("pair.delete_first", 2, &data);
+    wide("wide.add", 0, &data);
+    notify("wide.then_ansi_modify", 1, &data);
+    wide("wide.delete", 2, &data);
+    wide("wide.delete_again", 2, &data);
+    wide("wide.null", 0, 0);
+    data.window = other;
+    notify("destroyed.add", 0, &data);
+    DestroyWindow(other);
+    SetLastError(MARK);
+    notify("destroyed.modify", 1, &data);
+    notify("destroyed.delete", 2, &data);
+    data.window = GetDesktopWindow();
+    notify("desktop.add", 0, &data);
+    notify("desktop.delete", 2, &data);
+
+    for (i = 0; i < 16; i++) {
+        data.guid[i] = (unsigned char)(0x40 + i);
+        identifier.guid[i] = data.guid[i];
+    }
+    data.window = window;
+    data.id = 8;
+    data.flags = 1 | 0x20;
+    notify("guid.add", 0, &data);
+    notify("guid.add_again", 0, &data);
+    data.id = 9;
+    notify("guid.modify_other_id", 1, &data);
+    data.flags = 1;
+    data.id = 8;
+    notify("guid.modify_by_id", 1, &data);
+    identifier.size = sizeof(IDENTIFIER);
+    data.flags = 0x20;
+    notify("guid.delete", 2, &data);
+    notify("guid.delete_again", 2, &data);
+
+    for (i = 0; i < 16; i++) {
+        identifier.guid[i] = 0;
+    }
+    identifier.window = window;
+    identifier.id = 1;
+    rect("rect.missing", &identifier);
+    identifier.size = 0;
+    rect("rect.size_zero", &identifier);
+    identifier.size = sizeof(IDENTIFIER);
+    identifier.window = 0;
+    rect("rect.window_null", &identifier);
+    rect("rect.null", 0);
     ExitProcess(42);
 }
