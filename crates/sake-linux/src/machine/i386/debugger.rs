@@ -6,6 +6,10 @@ use sake_cpu::context;
 use sake_cpu::segmented::SegReg;
 use sake_cpu::{Flags, Masked, Reg};
 use sake_linux_core::ptrace::{Layout, Regset, Stop};
+use sake_linux_core::ptrace::hardware::{Hardware, Hits, Stepped};
+use sake_cpu::exec::Exit;
+use sake_cpu::inst::Trap;
+use sake_cpu::Cpu;
 
 use crate::calls::Request;
 use crate::errno::Errno;
@@ -14,6 +18,9 @@ use crate::machine::{each_changed, placed, Debuggee, Interrupted, UserField};
 use crate::signals::Cause;
 
 use super::{State, frame};
+use super::exception::Exception;
+use crate::end::Signal;
+use crate::machine::{Stop as Halted, TRAPPED_HARDWARE, TRAPPED_STEP};
 
 /// `si_code`: 一命令ごとの停止が、システムコールの後 (TRAP_BRKPT)。
 const AFTER_CALL: u32 = 1;
@@ -24,7 +31,6 @@ pub(super) const RESTART_SYSCALL: u32 = 0;
 /// execve の番号。
 const EXECVE: u32 = 11;
 /// `struct user32` のレジスタの後ろの欄のうち、デバッグレジスタの位置。
-const DEBUG_REGISTERS: std::ops::Range<u64> = 252..284;
 /// `struct user32` の最後に触れられる位置 (Linux は大きさちょうどの位置も許す)。
 const USER_END: u64 = 284;
 /// `struct user_regs_struct` の語の数。
@@ -118,6 +124,23 @@ impl State {
     }
 }
 
+/// 進めた理由 `exit` と当たり `hits` の #DB の停止。当たりも一命令ごとの例外も無ければ `None`。
+pub(super) fn trapped(cpu: &Cpu, hardware: &mut Hardware, exception: &mut Exception, (exit, hits): (&Exit, Hits)) -> Option<Halted> {
+    let stepped = matches!(exit, Exit::Trap(Trap::SingleStep));
+    // (失敗した命令は終わっていないので、データの当たりは無い)
+    let hits = if stepped || matches!(exit, Exit::Budget) { hits } else { Hits::default() };
+    if hits.is_empty() {
+        if stepped {
+            hardware.trapped(hits, Stepped::Single);
+        }
+        return None;
+    }
+    hardware.trapped(hits, if stepped { Stepped::Single } else { Stepped::Not });
+    let code = if stepped { TRAPPED_STEP } else { TRAPPED_HARDWARE };
+    *exception = Exception { trap: 1, error: 0, code, at: cpu.eip, faulting: cpu.flags.any(Flags::RF), ..*exception };
+    Some(Halted::Failed(Signal::TRAP))
+}
+
 impl Debuggee for State {
     fn call(&self) -> Option<Request> {
         (self.original != NO_CALL).then(|| Request {
@@ -151,7 +174,7 @@ impl Debuggee for State {
     fn user_field(&self, offset: u64) -> UserField {
         if offset < REGISTER_BYTES {
             UserField::Register
-        } else if DEBUG_REGISTERS.contains(&offset) {
+        } else if Layout::I386.debug_register(offset).is_some() {
             UserField::Debug
         } else if offset <= USER_END {
             UserField::Unused
@@ -237,6 +260,10 @@ impl Debuggee for State {
     fn halting(&mut self, _: Stop) {
         // (止まっている間は、追う側の頼んだ TF を落とす)
         self.step(None);
+    }
+
+    fn hardware(&mut self) -> Option<&mut Hardware> {
+        Some(&mut self.hardware)
     }
 
     fn signalling(&mut self) {}

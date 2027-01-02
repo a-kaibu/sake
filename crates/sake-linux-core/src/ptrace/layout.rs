@@ -46,4 +46,45 @@ impl Layout {
         let opcode = code.iter().find(|byte| !prefix(**byte));
         matches!(opcode, Some(0x9D | 0xCF))
     }
+
+    /// `struct user` の位置 `offset` のデバッグレジスタの番号 (`u_debugreg` の 8 語)。その外か、x86 でなければ `None`。
+    ///
+    /// # 契約
+    /// - 後: i386 は 252 から 4 バイトごと、x86-64 は 848 から 8 バイトごと @test(sake-linux-core ptrace::tests::debug_registers_are_in_struct_user)
+    #[must_use]
+    pub const fn debug_register(self, offset: u64) -> Option<u64> {
+        let (first, word) = match self {
+            Layout::I386 => (252, 4),
+            Layout::X64 => (848, 8),
+            Layout::Arm64 => return None,
+        };
+        let Some(within) = offset.checked_sub(first) else { return None };
+        let Some(index) = within.checked_div(word) else { return None };
+        if index < 8 { Some(index) } else { None }
+    }
+
+    /// ブレークポイントと監視点の番地の上限。
+    ///
+    /// # 契約
+    /// - 後: x86-64 は利用者の番地の終わり、他は 64 ビットの数の終わり @test(sake-linux-core ptrace::tests::debug_registers_are_in_struct_user)
+    #[must_use]
+    pub const fn breakpoint_limit(self) -> u64 {
+        match self {
+            Layout::X64 => 0x7FFF_FFFF_F000,
+            Layout::I386 | Layout::Arm64 => u64::MAX,
+        }
+    }
+
+    /// 命令の並び `code` の始めの命令が、繰り返しの接頭辞のある文字列命令か。一回ごとに命令の先頭へ戻る。
+    ///
+    /// # 契約
+    /// - 後: 接頭辞に 0xF2 か 0xF3 があり、命令コードが ins・outs・movs・cmps・stos・lods・scas のときだけ真 @test(sake-linux-core ptrace::tests::only_repeated_string_instructions_repeat)
+    #[must_use]
+    pub fn repeats(self, code: &[u8]) -> bool {
+        let prefix = |byte: u8| matches!(byte, 0x26 | 0x2E | 0x36 | 0x3E | 0x64..=0x67 | 0xF0 | 0xF2 | 0xF3) || (self == Layout::X64 && matches!(byte, 0x40..=0x4F));
+        let mut rest = code.iter().skip_while(|byte| prefix(**byte));
+        let prefixes = code.len().saturating_sub(rest.clone().count());
+        self != Layout::Arm64 && code.iter().take(prefixes).any(|byte| matches!(byte, 0xF2 | 0xF3)) && matches!(rest.next(), Some(0x6C..=0x6F | 0xA4..=0xA7 | 0xAA..=0xAF))
+    }
+
 }

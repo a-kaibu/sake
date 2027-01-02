@@ -22,6 +22,8 @@ use crate::errno::Errno;
 use crate::machine::{page_error, Debuggee, Delivered, Machine, Resumed, Return, Stop};
 use crate::mman::{Failure, ProcessMemory};
 use crate::signals::{Caught, Cause};
+use crate::machine::watching;
+use sake_linux_core::ptrace::hardware::{Hardware, Hits};
 use crate::segments::{RECORD, Refused, Reloaded, Segments, UserDesc};
 
 /// システムコールの割り込みの番号 (`int 0x80`)。
@@ -75,6 +77,8 @@ pub struct State {
     original: u32,
     /// TF を追う側が立てた。
     stepping: bool,
+    /// 追う側の置いたハードウェアのブレークポイントと監視点。
+    hardware: Hardware,
 }
 
 impl<X: Executor> I386<'_, X> {
@@ -113,7 +117,7 @@ impl<X: Executor> Machine for I386<'_, X> {
         let mut cpu = Cpu::new(narrow(entry)?);
         cpu.set_reg(Reg::Esp, narrow(pointer)?);
         cpu.selectors = Selectors::LINUX;
-        Ok(State { cpu, segments: Segments::default(), exception: Exception::default(), original: debugger::NO_CALL, stepping: false })
+        Ok(State { cpu, segments: Segments::default(), exception: Exception::default(), original: debugger::NO_CALL, stepping: false, hardware: Hardware::default() })
     }
 
     #[flux_rs::spec(fn(&mut State, &mut ProcessMemory<X::Region>, u64) -> Result<(), Failure>)]
@@ -146,12 +150,21 @@ impl<X: Executor> Machine for I386<'_, X> {
 
     #[flux_rs::spec(fn<H>(&mut Self, &mut State, &mut ProcessMemory<X::Region>, ThreadId, &mut H, u64) -> Result<(Stop, u64), End>)]
     fn turn<H: Clock>(&mut self, registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, thread: ThreadId, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
-        let (executor, State { cpu, segments, exception, original, stepping }) = (&mut *self.executor, registers);
+        let (executor, State { cpu, segments, exception, original, stepping, hardware }) = (&mut *self.executor, registers);
         // (命令を実行した後は、呼び出しの外)
         *original = debugger::NO_CALL;
+        let mut hits = Hits::default();
         let ran = memory.space.turn(thread, left, X::blocks, |memory, budget| {
-            let ran = executor.run(cpu, memory, None, budget).map_err(Broken::Executor)?;
+            let ran = if hardware.armed() {
+                let watched = watching::run(cpu, memory, hardware, budget);
+                hits = watched.hits;
+                sake_cpu::exec::Ran { exit: watched.exit, steps: watched.steps }
+            } else {
+                executor.run(cpu, memory, None, budget).map_err(Broken::Executor)?
+            };
+            // (当たりの停止は、処理を待つ)
             let why = match ran.exit {
+                _ if !hits.is_empty() => Why::Trap,
                 Exit::Budget => Why::Budget,
                 Exit::Fault(_) => Why::Fault,
                 Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => Why::Trap,
@@ -159,6 +172,9 @@ impl<X: Executor> Machine for I386<'_, X> {
             Ok(Ran { exit: ran.exit, why, steps: ran.steps })
         })?;
         host.ran(Work::steps(ran.steps));
+        if let Some(stop) = debugger::trapped(cpu, hardware, exception, (&ran.exit, hits)) {
+            return Ok((stop, ran.steps));
+        }
         let stop = match ran.exit {
             Exit::Budget => Stop::Budget,
             Exit::Trap(Trap::Interrupt(VECTOR)) => Stop::Call(Request {

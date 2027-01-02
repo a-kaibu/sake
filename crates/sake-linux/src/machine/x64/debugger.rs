@@ -5,6 +5,10 @@ use sake_cpu::{Flags, Masked};
 use sake_cpu::alu::low32;
 use sake_cpu::segmented::SegReg;
 use sake_linux_core::ptrace::{Layout, Regset, Stop};
+use sake_linux_core::ptrace::hardware::{Hardware, Hits, Stepped};
+use sake_x64::exec::Exit;
+use sake_x64::inst::Trap;
+use sake_x64::Cpu;
 use sake_x64::context::{self, FX_BYTES};
 use sake_x64::Reg;
 
@@ -15,6 +19,9 @@ use crate::machine::{asm_generic_information, each_changed, placed, Debuggee, In
 use crate::signals::Cause;
 
 use super::{State, TASK_END};
+use super::exception::Exception;
+use crate::end::Signal;
+use crate::machine::{Stop as Halted, TRAPPED_HARDWARE, TRAPPED_STEP};
 
 /// `si_code`: 一命令ごとの停止が、システムコールの後 (TRAP_BRKPT)。
 const AFTER_CALL: u32 = 1;
@@ -28,8 +35,6 @@ const EXECVE: u64 = 59;
 const WORDS: usize = 27;
 /// `struct user_regs_struct` のバイト数。
 const REGISTER_BYTES: u64 = 216;
-/// `struct user` の中のデバッグレジスタの位置。
-const DEBUG_REGISTERS: std::ops::Range<u64> = 848..912;
 /// `struct user` のバイト数。
 const USER_BYTES: u64 = 928;
 /// 追う側が替えられるフラグ (CF・PF・AF・ZF・SF・TF・DF・OF・NT・RF・AC)。
@@ -137,6 +142,23 @@ impl State {
     }
 }
 
+/// 進めた理由 `exit` と当たり `hits` の #DB の停止。当たりも一命令ごとの例外も無ければ `None`。
+pub(super) fn trapped(cpu: &Cpu, hardware: &mut Hardware, exception: &mut Exception, (exit, hits): (&Exit, Hits)) -> Option<Halted> {
+    let stepped = matches!(exit, Exit::Trap(Trap::SingleStep));
+    // (失敗した命令は終わっていないので、データの当たりは無い)
+    let hits = if stepped || matches!(exit, Exit::Budget) { hits } else { Hits::default() };
+    if hits.is_empty() {
+        if stepped {
+            hardware.trapped(hits, Stepped::Single);
+        }
+        return None;
+    }
+    hardware.trapped(hits, if stepped { Stepped::Single } else { Stepped::Not });
+    let code = if stepped { TRAPPED_STEP } else { TRAPPED_HARDWARE };
+    *exception = Exception { trap: 1, error: 0, code, at: cpu.rip, faulting: cpu.flags.any(Flags::RF), ..*exception };
+    Some(Halted::Failed(Signal::TRAP))
+}
+
 impl Debuggee for State {
     fn call(&self) -> Option<Request> {
         (self.original != NO_CALL).then(|| Request {
@@ -171,7 +193,7 @@ impl Debuggee for State {
     fn user_field(&self, offset: u64) -> UserField {
         if offset < REGISTER_BYTES {
             UserField::Register
-        } else if DEBUG_REGISTERS.contains(&offset) {
+        } else if Layout::X64.debug_register(offset).is_some() {
             UserField::Debug
         } else if offset < USER_BYTES {
             UserField::ReadOnly
@@ -257,6 +279,10 @@ impl Debuggee for State {
     }
 
     fn signalling(&mut self) {}
+
+    fn hardware(&mut self) -> Option<&mut Hardware> {
+        Some(&mut self.hardware)
+    }
 
     fn stepped_call(&mut self, thread: u32, user: Global) -> Cause {
         Cause::Trapped { code: AFTER_CALL, process: thread, user }
