@@ -181,7 +181,6 @@ fn owner_of(user: &User, thread: ThreadId, parent: u32) -> Result<Hwnd, User32Ca
     if window.thread != thread {
         return Err(User32Case::OtherThreadOwner);
     }
-    // 子を持ち主にすると、持ち主はその一番上のウィンドウ (guest/childowner.golden)。
     let owner = ancestry::root(&user.windows, Hwnd(parent));
     let root = user.window(owner.0).ok_or(User32Case::MissingOwner)?;
     match (window.life, root.life) {
