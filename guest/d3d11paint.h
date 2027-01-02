@@ -125,16 +125,19 @@ static inline void drop(TARGET *gone) {
 }
 
 static DWORD pixel_size(DWORD format) {
-    if (format == FLOATS) {
+    if (format >= 1 && format <= 4) {
         return 16;
     }
-    if (format == DEEP || format == FOUR_HALVES || format == 11 || format == 16) {
+    if (format >= 5 && format <= 8) {
+        return 12;
+    }
+    if (format == DEEP || (format >= 9 && format <= 18) || format == DEEP_TEXTURE) {
         return 8;
     }
-    if (format == 61 || format == 65) {
+    if (format >= 60 && format <= 65) {
         return 1;
     }
-    return format == DEEP_SHORT || format == 49 || format == 54 || format == HALVES || format == 85 || format == 86 || format == 115 ? 2 : 4;
+    return (format >= 48 && format <= 59) || format == 85 || format == 86 || format == 115 ? 2 : 4;
 }
 
 /* 中身を読む。`raw` なら語を行ごとに、そうでなければ畳んだ値を書く。 */
