@@ -1,0 +1,530 @@
+=== style=0x80000000
+== P whole flags=0x00000005
+redraw=0x00000001 order=
+  P pending=0x00000001 left=0x00000000 top=0x00000000 right=0x00000078 bottom=0x00000064
+  C pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000003c bottom=0x00000028
+  G pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000001e bottom=0x00000014
+update=0x00000001 order=PP PE CP CN CE GP GN GE 
+== P rect flags=0x00000005
+redraw=0x00000001 order=
+  P pending=0x00000001 left=0x00000006 top=0x00000006 right=0x00000014 bottom=0x00000014
+  C pending=0x00000001 left=0x00000002 top=0x00000002 right=0x00000010 bottom=0x00000010
+  G pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000000e bottom=0x0000000e
+update=0x00000001 order=PP PE CP CN CE GP GN GE 
+== P whole flags=0x00000105
+redraw=0x00000001 order=PP PE CP CN CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P rect flags=0x00000105
+redraw=0x00000001 order=PP PE CP CN CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P whole flags=0x00000185
+redraw=0x00000001 order=PP PE CP CN CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P rect flags=0x00000185
+redraw=0x00000001 order=PP PE CP CN CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P whole flags=0x00000101
+redraw=0x00000001 order=PP CP CN CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P rect flags=0x00000101
+redraw=0x00000001 order=PP CP CN CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P whole flags=0x00000145
+redraw=0x00000001 order=PP PE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P rect flags=0x00000145
+redraw=0x00000001 order=PP PE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P whole flags=0x00000181
+redraw=0x00000001 order=PP CP CN CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P rect flags=0x00000181
+redraw=0x00000001 order=PP CP CN CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P whole flags=0x00000085
+redraw=0x00000001 order=
+  P pending=0x00000001 left=0x00000000 top=0x00000000 right=0x00000078 bottom=0x00000064
+  C pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000003c bottom=0x00000028
+  G pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000001e bottom=0x00000014
+update=0x00000001 order=PP PE CP CN CE GP GN GE 
+== P rect flags=0x00000085
+redraw=0x00000001 order=
+  P pending=0x00000001 left=0x00000006 top=0x00000006 right=0x00000014 bottom=0x00000014
+  C pending=0x00000001 left=0x00000002 top=0x00000002 right=0x00000010 bottom=0x00000010
+  G pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000000e bottom=0x0000000e
+update=0x00000001 order=PP PE CP CN CE GP GN GE 
+== P whole flags=0x00000485
+redraw=0x00000001 order=
+  P pending=0x00000001 left=0x00000000 top=0x00000000 right=0x00000078 bottom=0x00000064
+  C pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000003c bottom=0x00000028
+  G pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000001e bottom=0x00000014
+update=0x00000001 order=PP PN PE CP CN CE GP GN GE 
+== P rect flags=0x00000485
+redraw=0x00000001 order=
+  P pending=0x00000001 left=0x00000006 top=0x00000006 right=0x00000014 bottom=0x00000014
+  C pending=0x00000001 left=0x00000002 top=0x00000002 right=0x00000010 bottom=0x00000010
+  G pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000000e bottom=0x0000000e
+update=0x00000001 order=PP PN PE CP CN CE GP GN GE 
+== P whole flags=0x00000585
+redraw=0x00000001 order=PP PN PE CP CN CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P rect flags=0x00000585
+redraw=0x00000001 order=PP PN PE CP CN CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P whole flags=0x00000100
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P rect flags=0x00000100
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P whole flags=0x00000180
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P rect flags=0x00000180
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C whole flags=0x00000005
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000003c bottom=0x00000028
+  G pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000001e bottom=0x00000014
+update=0x00000001 order=CP CE GP GN GE 
+== C rect flags=0x00000005
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000001 left=0x00000006 top=0x00000006 right=0x00000014 bottom=0x00000014
+  G pending=0x00000001 left=0x00000004 top=0x00000004 right=0x00000012 bottom=0x00000012
+update=0x00000001 order=CP CE GP GN GE 
+== C whole flags=0x00000105
+redraw=0x00000001 order=CP CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C rect flags=0x00000105
+redraw=0x00000001 order=CP CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C whole flags=0x00000185
+redraw=0x00000001 order=CP CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C rect flags=0x00000185
+redraw=0x00000001 order=CP CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C whole flags=0x00000101
+redraw=0x00000001 order=CP GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C rect flags=0x00000101
+redraw=0x00000001 order=CP GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C whole flags=0x00000145
+redraw=0x00000001 order=CP CE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C rect flags=0x00000145
+redraw=0x00000001 order=CP CE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C whole flags=0x00000181
+redraw=0x00000001 order=CP GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C rect flags=0x00000181
+redraw=0x00000001 order=CP GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C whole flags=0x00000085
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000003c bottom=0x00000028
+  G pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000001e bottom=0x00000014
+update=0x00000001 order=CP CE GP GN GE 
+== C rect flags=0x00000085
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000001 left=0x00000006 top=0x00000006 right=0x00000014 bottom=0x00000014
+  G pending=0x00000001 left=0x00000004 top=0x00000004 right=0x00000012 bottom=0x00000012
+update=0x00000001 order=CP CE GP GN GE 
+== C whole flags=0x00000485
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000003c bottom=0x00000028
+  G pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000001e bottom=0x00000014
+update=0x00000001 order=CP CN CE GP GN GE 
+== C rect flags=0x00000485
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000001 left=0x00000006 top=0x00000006 right=0x00000014 bottom=0x00000014
+  G pending=0x00000001 left=0x00000004 top=0x00000004 right=0x00000012 bottom=0x00000012
+update=0x00000001 order=CP CN CE GP GN GE 
+== C whole flags=0x00000585
+redraw=0x00000001 order=CP CN CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C rect flags=0x00000585
+redraw=0x00000001 order=CP CN CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C whole flags=0x00000100
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C rect flags=0x00000100
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C whole flags=0x00000180
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C rect flags=0x00000180
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+=== style=0x82000000
+== P whole flags=0x00000005
+redraw=0x00000001 order=
+  P pending=0x00000001 left=0x00000000 top=0x00000000 right=0x00000078 bottom=0x00000064
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=PP PE 
+== P rect flags=0x00000005
+redraw=0x00000001 order=
+  P pending=0x00000001 left=0x00000006 top=0x00000006 right=0x00000014 bottom=0x00000014
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=PP 
+== P whole flags=0x00000105
+redraw=0x00000001 order=PP PE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P rect flags=0x00000105
+redraw=0x00000001 order=PP 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P whole flags=0x00000185
+redraw=0x00000001 order=PP PE CP CN CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P rect flags=0x00000185
+redraw=0x00000001 order=PP CP CN CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P whole flags=0x00000101
+redraw=0x00000001 order=PP 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P rect flags=0x00000101
+redraw=0x00000001 order=PP 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P whole flags=0x00000145
+redraw=0x00000001 order=PP PE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P rect flags=0x00000145
+redraw=0x00000001 order=PP 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P whole flags=0x00000181
+redraw=0x00000001 order=PP CP CN CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P rect flags=0x00000181
+redraw=0x00000001 order=PP CP CN CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P whole flags=0x00000085
+redraw=0x00000001 order=
+  P pending=0x00000001 left=0x00000000 top=0x00000000 right=0x00000078 bottom=0x00000064
+  C pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000003c bottom=0x00000028
+  G pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000001e bottom=0x00000014
+update=0x00000001 order=PP PE CP CN CE GP GN GE 
+== P rect flags=0x00000085
+redraw=0x00000001 order=
+  P pending=0x00000001 left=0x00000006 top=0x00000006 right=0x00000014 bottom=0x00000014
+  C pending=0x00000001 left=0x00000002 top=0x00000002 right=0x00000010 bottom=0x00000010
+  G pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000000e bottom=0x0000000e
+update=0x00000001 order=PP CP CN CE GP GN GE 
+== P whole flags=0x00000485
+redraw=0x00000001 order=
+  P pending=0x00000001 left=0x00000000 top=0x00000000 right=0x00000078 bottom=0x00000064
+  C pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000003c bottom=0x00000028
+  G pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000001e bottom=0x00000014
+update=0x00000001 order=PP PN PE CP CN CE GP GN GE 
+== P rect flags=0x00000485
+redraw=0x00000001 order=
+  P pending=0x00000001 left=0x00000006 top=0x00000006 right=0x00000014 bottom=0x00000014
+  C pending=0x00000001 left=0x00000002 top=0x00000002 right=0x00000010 bottom=0x00000010
+  G pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000000e bottom=0x0000000e
+update=0x00000001 order=PP PN CP CN CE GP GN GE 
+== P whole flags=0x00000585
+redraw=0x00000001 order=PP PN PE CP CN CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P rect flags=0x00000585
+redraw=0x00000001 order=PP PN CP CN CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P whole flags=0x00000100
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P rect flags=0x00000100
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P whole flags=0x00000180
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== P rect flags=0x00000180
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C whole flags=0x00000005
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000003c bottom=0x00000028
+  G pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000001e bottom=0x00000014
+update=0x00000001 order=CP CE GP GN GE 
+== C rect flags=0x00000005
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000001 left=0x00000006 top=0x00000006 right=0x00000014 bottom=0x00000014
+  G pending=0x00000001 left=0x00000004 top=0x00000004 right=0x00000012 bottom=0x00000012
+update=0x00000001 order=CP CE GP GN GE 
+== C whole flags=0x00000105
+redraw=0x00000001 order=CP CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C rect flags=0x00000105
+redraw=0x00000001 order=CP CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C whole flags=0x00000185
+redraw=0x00000001 order=CP CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C rect flags=0x00000185
+redraw=0x00000001 order=CP CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C whole flags=0x00000101
+redraw=0x00000001 order=CP GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C rect flags=0x00000101
+redraw=0x00000001 order=CP GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C whole flags=0x00000145
+redraw=0x00000001 order=CP CE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C rect flags=0x00000145
+redraw=0x00000001 order=CP CE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C whole flags=0x00000181
+redraw=0x00000001 order=CP GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C rect flags=0x00000181
+redraw=0x00000001 order=CP GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C whole flags=0x00000085
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000003c bottom=0x00000028
+  G pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000001e bottom=0x00000014
+update=0x00000001 order=CP CE GP GN GE 
+== C rect flags=0x00000085
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000001 left=0x00000006 top=0x00000006 right=0x00000014 bottom=0x00000014
+  G pending=0x00000001 left=0x00000004 top=0x00000004 right=0x00000012 bottom=0x00000012
+update=0x00000001 order=CP CE GP GN GE 
+== C whole flags=0x00000485
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000003c bottom=0x00000028
+  G pending=0x00000001 left=0x00000000 top=0x00000000 right=0x0000001e bottom=0x00000014
+update=0x00000001 order=CP CN CE GP GN GE 
+== C rect flags=0x00000485
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000001 left=0x00000006 top=0x00000006 right=0x00000014 bottom=0x00000014
+  G pending=0x00000001 left=0x00000004 top=0x00000004 right=0x00000012 bottom=0x00000012
+update=0x00000001 order=CP CN CE GP GN GE 
+== C whole flags=0x00000585
+redraw=0x00000001 order=CP CN CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C rect flags=0x00000585
+redraw=0x00000001 order=CP CN CE GP GN GE 
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C whole flags=0x00000100
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C rect flags=0x00000100
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C whole flags=0x00000180
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=
+== C rect flags=0x00000180
+redraw=0x00000001 order=
+  P pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  C pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+  G pending=0x00000000 left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x00000000
+update=0x00000001 order=

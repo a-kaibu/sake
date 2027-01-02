@@ -235,6 +235,16 @@ impl Carry<User> for Flush {
     }
 }
 
+/// RedrawWindow の借りる状態。
+pub(crate) fn redrawing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> sake_user32_core::redrawwindow::Redrawing<'a> {
+    let (process, thread) = (ctx.process(), ctx.thread());
+    let (user, _, _, env) = ctx.layers();
+    let User { windows, paints, roles, inherited, ime_windows, .. } = user;
+    let strays = Strays { combo: inherited, ime: ime_windows };
+    let view = invalidate::View { windows, paints, strays, screens: roles, thread, guest: sake::win::step::Guest::new(env, process) };
+    sake_user32_core::redrawwindow::Redrawing { view, classes: roles }
+}
+
 /// GetWindowDC の借りる状態。
 pub(crate) fn framing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Framing<'a> {
     let (thread, user) = (ctx.thread(), ctx.dll());

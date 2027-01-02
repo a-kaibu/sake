@@ -126,6 +126,7 @@ pub mod inputask;
 pub mod scrollread;
 pub mod inputcase;
 pub mod invalidate;
+pub mod redrawwindow;
 pub mod gesture;
 pub mod power;
 pub mod touch;

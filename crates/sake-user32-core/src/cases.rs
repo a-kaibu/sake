@@ -415,7 +415,7 @@ sake_core::cases! {
         QuietShowAmongVisible = "他に見えるウィンドウがあるときの、活性にせずに見せる SetWindowPos",
         QuietShowOtherStyle = "題名の欄のあるメニューの無いポップアップでないウィンドウを、活性にせずに見せる SetWindowPos",
         QuietShowWithArea = "大きさのあるウィンドウを、活性にせずに見せる SetWindowPos",
-        RedrawForm = "隠れたウィンドウの全体の、測った旗 (0x5・0x485・0x585) でない RedrawWindow",
+        RedrawForm = "測っていない旗か領域の RedrawWindow、更新の残るウィンドウへの RDW_INVALIDATE の無い RedrawWindow",
         RemovedWhileMeasuring = "計る途中で外したメニュー",
         RenderingLostOtherWindow = "メニューの行のあるかアイコンを尋ねる前のウィンドウへ取り出した WM_DWMNCRENDERINGCHANGED (0) を送る DispatchMessageA (枠の変わり方を測っていない)",
         ReshapeBeforeIcons = "題名の欄のアイコンをまだ尋ねていない見えるウィンドウを動かす",

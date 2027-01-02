@@ -9,7 +9,7 @@ use sake_winapi::step::Answer;
 use sake_winapi::word::{FALSE, TRUE};
 
 use super::regions::{GetUpdateRgn, InvalidateRgn, UpdateAsk, ValidateRgn};
-use super::{Screens, View, client_area, get_update_rect, invalidate_rect, redraw_window, update_sides, validate_rect};
+use super::{Change, Screens, View, change_reaching, client_area, get_update_rect, invalidate_rect, update_sides, validate_rect};
 use sake_winapi::args::Hrgn;
 use sake_winapi::step::{Operation, Step};
 use crate::paints::Paints;
@@ -89,16 +89,19 @@ proptest! {
             prop_assert!(done);
         }
     }
-}
 
-proptest! {
-    /// 通るのは、隠れたウィンドウの全体への三つの旗だけ。
     #[test]
-    fn only_a_hidden_whole_window_redraws_nothing(visible in any::<bool>(), rect in prop_oneof![Just(0u32), Just(RECT)], region in 0u32..2, flags in prop_oneof![Just(0x5u32), Just(0x485), Just(0x585), any::<u32>()]) {
-        let window = Styled { thread: 1, family: Family::Top, children: Vec::new(), style: 0, ex_style: 0, visible };
-        let windows = windows_styled([(WINDOW, window)]);
-        let (mut paints, mut memory) = (Paints::default(), sake_ordered::BTreeMap::new());
-        let answered = redraw_window(view(&windows, &mut paints, &mut memory), (WINDOW, Va::new(rect), Hrgn(region), Flags(flags)));
-        prop_assert_eq!(answered.is_ok(), !visible && rect == 0 && region == 0 && [0x5, 0x485, 0x585].contains(&flags));
+    fn only_the_reached_descendants_change(reached in any::<bool>(), erase in any::<bool>()) {
+        let child = Hwnd(3);
+        let parent = Styled { thread: 1, family: Family::Top, children: vec![child], style: 0, ex_style: 0, visible: true };
+        let inner = Styled { thread: 1, family: Family::Child { parent: WINDOW, id: 1 }, children: Vec::new(), style: 0, ex_style: 0, visible: true };
+        let windows = windows_styled([(WINDOW, parent), (child, inner)]);
+        let mut paints = Paints::default();
+        paints.open(WINDOW);
+        paints.open(child);
+        let chosen: &[Hwnd] = if reached { &[child] } else { &[] };
+        let area = Area { left: 0, top: 0, right: 4, bottom: 4 };
+        prop_assert!(change_reaching(&windows, &mut paints, WINDOW, &[area], Change::Add { erase }, chosen).is_ok());
+        prop_assert_eq!(paints.get(child).is_some_and(|paint| paint.erase), reached && paints.get(child).is_some_and(|paint| paint.update.pending()));
     }
 }
