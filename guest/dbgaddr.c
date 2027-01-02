@@ -82,7 +82,9 @@ static void named(const char *label, HANDLE process, unsigned long long address,
         number("found", at.symbol.address == address - displacement);
         number("size", at.symbol.size);
         number("type", at.symbol.type);
-        number("index", at.symbol.index != 0);
+        number("index", at.symbol.index);
+        number("reserved0", (DWORD)at.symbol.reserved[0]);
+        number("reserved1", (DWORD)at.symbol.reserved[1]);
         number("length", at.symbol.length);
         number("flags", at.symbol.flags);
         number("value", (DWORD)at.symbol.value);
@@ -99,11 +101,11 @@ static void named(const char *label, HANDLE process, unsigned long long address,
     put("\r\n");
 }
 
-static void lined(const char *label, HANDLE process, unsigned long long address) {
+static void lined(const char *label, HANDLE process, unsigned long long address, DWORD size) {
     static LINE line;
     DWORD displacement = 0x55;
     BOOL r;
-    line.size = sizeof line;
+    line.size = size;
     SetLastError(0xdeadbeef);
     r = SymGetLineFromAddr64(process, address, &displacement, &line);
     put(label);
@@ -140,10 +142,10 @@ static void asked(HANDLE self) {
     named("header", self, (SIZE_T)exe + 0x40, 88, 32);
     named("outside", self, 0x1000, 88, 32);
     named("short", self, one, 88, 4);
-    named("noroom", self, one, 88, 0);
     named("badsize", self, one, 40, 32);
-    lined("line", self, one);
-    lined("line.outside", self, 0x1000);
+    lined("line", self, one, sizeof(LINE));
+    lined("line.badsize", self, one, 8);
+    lined("line.outside", self, 0x1000, sizeof(LINE));
     table("table", self, one);
     table("table.inside", self, one + 3);
     table("table.header", self, (SIZE_T)exe + 0x40);
@@ -160,6 +162,12 @@ void entry(void) {
     SymInitialize(self, 0, TRUE);
     put("loaded\r\n");
     asked(self);
+    SymCleanup(self);
+    SymInitialize(self, 0, FALSE);
+    put("empty\r\n");
+    named("one", self, (SIZE_T)marker_one, 88, 32);
+    lined("line", self, (SIZE_T)marker_one, sizeof(LINE));
+    table("table", self, (SIZE_T)marker_one);
     SymCleanup(self);
     put("dbgaddr: end\r\n");
     ExitProcess(42);
