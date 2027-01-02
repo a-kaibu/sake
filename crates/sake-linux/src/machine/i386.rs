@@ -112,7 +112,7 @@ impl<X: Executor> Machine for I386<'_, X> {
         Processor::X86 { maker: cpuid::leaf(0), version: cpuid::leaf(FEATURE_LEAF), name: cpuid::NAME }
     }
 
-    #[flux_rs::spec(fn(u64, u64) -> Result<State, End>)]
+    #[flux_rs::spec(fn(Beginning) -> Result<State, End>)]
     fn start(Beginning { entry, pointer }: Beginning) -> Result<State, End> {
         let mut cpu = Cpu::new(narrow(entry)?);
         cpu.set_reg(Reg::Esp, narrow(pointer)?);

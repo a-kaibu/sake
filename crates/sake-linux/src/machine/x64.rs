@@ -115,7 +115,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
         Processor::X64 { maker: cpuid::leaf(0, Subleaf(0)), version: cpuid::leaf(FEATURE_LEAF, Subleaf(0)), extended: cpuid::leaf(EXTENDED_LEAF, Subleaf(0)), structured: cpuid::leaf(STRUCTURED_LEAF, Subleaf(0)), name: name() }
     }
 
-    #[flux_rs::spec(fn(u64, u64) -> Result<State, End>)]
+    #[flux_rs::spec(fn(Beginning) -> Result<State, End>)]
     fn start(Beginning { entry, pointer }: Beginning) -> Result<State, End> {
         let mut cpu = Cpu::new(entry);
         cpu.selectors = Selectors::LONG_LINUX;

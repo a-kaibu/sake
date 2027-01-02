@@ -127,7 +127,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
         Processor::Arm { features: FEATURES }
     }
 
-    #[flux_rs::spec(fn(u64, u64) -> Result<State, End>)]
+    #[flux_rs::spec(fn(Beginning) -> Result<State, End>)]
     fn start(Beginning { entry, pointer }: Beginning) -> Result<State, End> {
         let mut cpu = Cpu::new(entry);
         cpu.sp = pointer;
