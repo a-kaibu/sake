@@ -1194,6 +1194,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipgclp"
+about = "GdipGetClip, GdipSetClipGraphics, GdipSetClipHrgn"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -3624,6 +3630,10 @@ about = "ベンチの台本の駆動のゲスト (`guest/benchclick.c`): `BENCH-
 [[guest]]
 name = "d3d9loop"
 about = "性能の契約の Direct3D 9 のゲスト (`guest/d3d9loop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
+
+[[guest]]
+name = "ddrawloop"
+about = "性能の契約の DirectDraw のゲスト (`guest/ddrawloop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
 
 [[guest]]
 name = "deadlines"
@@ -17144,6 +17154,12 @@ codepage = 1252
 [[guest]]
 name = "imagegrow"
 about = "ImageList_Read で読んだ画像の並びへ足すときの帯の伸び方を確かめるゲスト (`guest/imagegrow.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sheetrefused"
+about = "PropertySheetA の、PSPCB_CREATE が 0 を返すページを確かめるゲスト (`guest/sheetrefused.c`)。"
 golden = true
 codepage = 1252
 
