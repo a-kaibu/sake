@@ -48,6 +48,7 @@ macro_rules! listed {
 
 pub mod arm64;
 mod build;
+mod ciphers;
 pub mod dedupe;
 pub mod demand;
 pub mod eval;

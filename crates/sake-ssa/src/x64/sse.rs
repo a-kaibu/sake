@@ -19,6 +19,7 @@ use super::Effect;
 use super::exec::Exec;
 
 mod bytes;
+mod ciphers;
 use self::bytes::{tiny, short, bytes, order, lanes, unpack, shuffle};
 mod moves;
 mod lanewise;
@@ -27,7 +28,7 @@ mod rearrange;
 /// 持ち上げる命令か ([`super::lift::reach`] と [`Exec::sse`] が同じ表を使う)。
 ///
 /// # 契約
-/// - 後: 移動・ビットの演算・整数と浮動小数点 (近似を除く) の欄の演算・比較・変換・並べ替え・シフト・覆い・語の出し入れと、MXCSR の書き出し・FENCE・CLFLUSH、PSHUFB・PALIGNR なら真 @test(x64_blocks_and_their_rewrites_match_the_reference)
+/// - 後: 移動・ビットの演算・整数と浮動小数点 (近似を除く) の欄の演算・比較・変換・並べ替え・シフト・覆い・語の出し入れと、MXCSR の書き出し・FENCE・CLFLUSH、PSHUFB・PALIGNR・AES-NI・PCLMULQDQ なら真 @test(x64_blocks_and_their_rewrites_match_the_reference)
 #[must_use]
 pub const fn lifted(op: Sse) -> bool {
     match op {
@@ -53,7 +54,7 @@ pub const fn lifted(op: Sse) -> bool {
         | Sse::ConvertToInt { .. }
         | Sse::Flush(_)
         | Sse::Fence => true,
-        Sse::Extended { op, .. } => matches!(op, Extended::ShuffleBytes | Extended::AlignRight(_)),
+        Sse::Extended { op, .. } => matches!(op, Extended::ShuffleBytes | Extended::AlignRight(_) | Extended::AesRound { .. } | Extended::AesInverseMix | Extended::AesKeyAssist(_) | Extended::CarrylessMultiply(_)),
         Sse::Extract { .. }
         | Sse::BlendBySign { .. }
         | Sse::Round { .. }
@@ -186,6 +187,10 @@ impl Exec<'_> {
             Sse::Fence => {}
             Sse::Extended { op: Extended::ShuffleBytes, dst, src } => self.shuffle_bytes(dst, src),
             Sse::Extended { op: Extended::AlignRight(count), dst, src } => self.align_right(count, dst, src),
+            Sse::Extended { op: Extended::AesRound { decrypting, last }, dst, src } => self.aes_round(decrypting, last, dst, src),
+            Sse::Extended { op: Extended::AesInverseMix, dst, src } => self.aes_inverse_mix(dst, src),
+            Sse::Extended { op: Extended::AesKeyAssist(constant), dst, src } => self.aes_key_assist(constant, dst, src),
+            Sse::Extended { op: Extended::CarrylessMultiply(select), dst, src } => self.carryless_multiply(select, dst, src),
             Sse::Extended { .. }
             | Sse::Extract { .. }
             | Sse::BlendBySign { .. }
