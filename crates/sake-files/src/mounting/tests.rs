@@ -187,9 +187,10 @@ proptest! {
         put(&mut files, format!("{point}/{fresh}").as_bytes())?;
         put(&mut files, format!("{point}/old-{inner}").as_bytes())?;
         succeeded(files.pivot_root(Path::here(point.as_bytes()), Path::here(format!("{point}/old-{inner}").as_bytes())))?;
-        prop_assert!(there(&mut files, format!("/{fresh}").as_bytes()));
-        prop_assert!(!there(&mut files, format!("/{kept}").as_bytes()));
-        prop_assert!(there(&mut files, format!("/old-{inner}/{kept}").as_bytes()));
+        let (moved, left, carried) = (format!("/{fresh}"), format!("/{kept}"), format!("/old-{inner}/{kept}"));
+        prop_assert!(there(&mut files, moved.as_bytes()));
+        prop_assert!(!there(&mut files, left.as_bytes()));
+        prop_assert!(there(&mut files, carried.as_bytes()));
         succeeded(files.audit())?;
     }
 }
