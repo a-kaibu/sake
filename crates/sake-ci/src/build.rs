@@ -82,6 +82,12 @@ pub fn fresh(shipped: bool, keeps: bool) -> Result<bool, String> {
     Ok(true)
 }
 
+/// 試験の組の out の中の、消してよいもの (リンクし直せば戻る実行ファイル)。`.rmeta` は clippy と cargo check が作るもので、消すと次の run が
+/// 試験の組を持つ全ての crate を調べ直す (153 のうち 151、2027-01-02)。
+fn linked(made: &Path) -> bool {
+    made.extension().is_none_or(|kind| kind != "d" && kind != "rmeta")
+}
+
 /// 途中結果を残す前に: 試験の実行ファイル (sake の試験の約 300 本で 4 GB) を消す。無い実行ファイルは cargo がリンクし直すだけで、一つ 1 秒もかからない。
 /// `host` なら、機械の外の目標 (wasm32) の途中結果も消す: Node の試験を選んだ run だけが使い、全ての PR が 740 MB を戻していた。
 pub fn trim(host: bool) -> Result<bool, String> {
@@ -107,7 +113,7 @@ pub fn trim(host: bool) -> Result<bool, String> {
             let (about, out) = (unit.join("fingerprint"), unit.join("out"));
             let test = about.is_dir() && walk(&about)?.iter().any(|path| name(path).starts_with("test-"));
             if test && out.is_dir() {
-                for made in walk(&out)?.iter().filter(|path| path.is_file() && path.extension().is_none_or(|kind| kind != "d")) {
+                for made in walk(&out)?.iter().filter(|path| path.is_file() && linked(path)) {
                     fs::remove_file(made).map_err(at(made))?;
                 }
             }
@@ -126,4 +132,17 @@ pub fn trim(host: bool) -> Result<bool, String> {
         write(Path::new(FIRST), &format!("{}\n", size(target)?))?;
     }
     Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trim_keeps_what_checking_made() {
+        assert!(linked(Path::new("out/sake_mem-0123")));
+        assert!(linked(Path::new("out/sake_mem-0123.exe")));
+        assert!(!linked(Path::new("out/libsake_mem-0123.rmeta")));
+        assert!(!linked(Path::new("out/sake_mem-0123.d")));
+    }
 }
