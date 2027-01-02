@@ -45,6 +45,7 @@ static HWND top;
 static HWND child;
 static HWND grand;
 static HWND popup;
+static HWND lone;
 
 static void state(const char *label) {
     put(label);
@@ -64,6 +65,8 @@ static void state(const char *label) {
 
 static void make(const char *label, DWORD style, HWND owner) {
     DWORD error;
+    watch(3, NULL, "popup");
+    name_next(3, "popup");
     call_begin(label);
     popup = CreateWindowExA(0, "SakeChildOwner", "popup", style, 60, 60, 200, 120, owner, NULL, GetModuleHandleA(NULL), NULL);
     error = GetLastError();
@@ -128,16 +131,14 @@ void entry(void) {
     SetFocus(child);
     drain();
     scene("hidden_popup.child", 0x82400000u, &child);
-    ShowWindow(child, 0);
+    lone = CreateWindowExA(0, "SakeChildOwner", "lone", 0x46000000u, 220, 10, 60, 60, top, (HMENU)3, module, NULL);
+    watch(4, lone, "lone");
+    scene("popup.hidden_child", 0x92400000u, &lone);
+    ShowWindow(lone, 5);
     drain();
-    scene("popup.hidden_child", 0x92400000u, &child);
-    ShowWindow(child, 5);
-    SetFocus(child);
+    EnableWindow(lone, FALSE);
     drain();
-    EnableWindow(child, FALSE);
-    drain();
-    scene("popup.disabled_child", 0x92400000u, &child);
-    EnableWindow(child, TRUE);
+    scene("popup.disabled_child", 0x92400000u, &lone);
     SetFocus(child);
     drain();
     put("destroy_child\r\n");
