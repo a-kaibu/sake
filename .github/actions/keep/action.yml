@@ -17,6 +17,10 @@ runs:
   steps:
     - shell: bash
       run: sake-ci trim ${{ inputs.host == 'true' && 'host' || '' }}
+    # 機械のフォントは Microsoft のファイルで、公開のリポジトリの cache は fork の PR からも読めるので、残さない (使う run が
+    # `sake-ci fonts` で配布元から取り直す)。
+    - shell: bash
+      run: rm -rf target/fonts
     - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: |
