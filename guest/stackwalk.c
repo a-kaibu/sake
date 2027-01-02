@@ -52,7 +52,7 @@ static SIZE_T frames[4];
 static __declspec(align(16)) unsigned char context[1232];
 static __declspec(align(16)) unsigned char frame[512];
 static DWORD reads, tables, bases;
-static U64 top;
+static SIZE_T top;
 
 static void number(const char *name, DWORD value) {
     put(" ");
@@ -175,11 +175,21 @@ static const char *framed(U64 value) {
     return "other";
 }
 
+/* 番地 at からの size バイトが、今より上のスタックか実行ファイルの像の中か。 */
+static int readable(SIZE_T at, SIZE_T size) {
+    char here;
+    SIZE_T exe = (SIZE_T)GetModuleHandleA(0);
+    /* PE ヘッダーの SizeOfImage。 */
+    SIZE_T image = *(const DWORD *)(exe + *(const DWORD *)(exe + 0x3C) + 0x50);
+    if (at >= (SIZE_T)&here && at < top && size <= top - at) return 1;
+    return at >= exe && at < exe + image && size <= exe + image - at;
+}
+
 static BOOL WINAPI reading(HANDLE process, U64 address, void *buffer, DWORD size, DWORD *read) {
     DWORD i;
     (void)process;
-    /* 辿りは entry のフレームの上 (スタックの端の先) も読む。そこは読めないと答える。 */
-    if (address + size > top) return FALSE;
+    /* 辿りは entry のフレームの上 (スタックの端の先) なども読む。読めない所は読めないと答える。 */
+    if (!readable((SIZE_T)address, size)) return FALSE;
     for (i = 0; i < size; i++) ((char *)buffer)[i] = ((const char *)(SIZE_T)address)[i];
     reads++;
     if (read) *read = size;
@@ -293,16 +303,12 @@ static __declspec(noinline) void outer(void) {
 void entry(void) {
     out = GetStdHandle((DWORD)-11);
     frames[3] = (SIZE_T)__builtin_frame_address(0);
-    {
-        /* TEB の StackBase。 */
-        SIZE_T stack_base;
+    /* TEB の StackBase。 */
 #ifdef _WIN64
-        __asm__ volatile("movq %%gs:8, %0" : "=r"(stack_base));
+    __asm__ volatile("movq %%gs:8, %0" : "=r"(top));
 #else
-        __asm__ volatile("movl %%fs:4, %0" : "=r"(stack_base));
+    __asm__ volatile("movl %%fs:4, %0" : "=r"(top));
 #endif
-        top = stack_base;
-    }
     SymInitialize(GetCurrentProcess(), 0, TRUE);
     outer();
     put("stackwalk: end\r\n");
