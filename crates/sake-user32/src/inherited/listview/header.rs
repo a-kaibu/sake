@@ -23,7 +23,7 @@ use sake_gdi32::Hgdi;
 use sake_user32_core::listview::cut;
 use sake_user32_core::listview::face;
 use sake_user32_core::listview::rows::Column;
-use crate::seq::{Effect, Param, Send, Step};
+use crate::seq::{Effect, Param, Send, Step, Expect};
 use sake_user32_core::listview::layout;
 use crate::User;
 use crate::cases::User32Case;
@@ -168,7 +168,7 @@ fn paint(ctx: &mut Ctx<'_, '_, User>, header: Hwnd) -> Result<Reply, End> {
     let (_, painted) = crate::derived::paint::begin(ctx, header)?;
     let mut steps = super::paint::framing(ctx, header)?;
     steps.extend(painted);
-    let ask = Send { hwnd: list, message: crate::defproc::WM_NOTIFY, wparam: Param::Value(0), lparam: Param::ListPrepaint(header), check: seq::Check::Equals(0) };
+    let ask = Send { hwnd: list, message: crate::defproc::WM_NOTIFY, wparam: Param::Value(0), lparam: Param::ListPrepaint(header), check: seq::Check::Expect(Expect::Equals(0)) };
     steps.extend([Step::Send(ask), then(list, Act::DrawHeader(header.0))]);
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, seq::Done::Value(0))
