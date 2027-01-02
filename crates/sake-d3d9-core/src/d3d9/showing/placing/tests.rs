@@ -18,6 +18,10 @@ fn clipped_rects_match_windows() {
     assert_eq!(placed_in(source, target, (32, 24)), Some([[1, 6, 12, 24], [10, 0, 64, 26]]));
     assert_eq!(placed_in(Some([8, 8, 8, 20]), None, (64, 48)), None);
     assert_eq!(placed_in(None, Some([70, 0, 90, 48]), (64, 48)), None);
+    // 戻した区間が裏の面を越えないように、終わりは裏の面の端を写した位置で止まる。
+    let (broad, patch) = (Some([0, 0, 90, 70]), Some([-5, -5, 13, 9]));
+    assert_eq!(placed_in(broad, patch, (64, 48)), Some([[25, 25, 60, 45], [0, 0, 7, 4]]));
+    assert_eq!(placed_in(Some([0, -10, 100, 90]), Some([-1, -1, 2, 2]), (64, 48)), None);
 }
 
 proptest! {
@@ -31,9 +35,10 @@ proptest! {
         if let Some([[left, top, right, bottom], [x, y, end, under]]) = got {
             prop_assert!(left < right && top < bottom);
             prop_assert!(0 <= x && x < end && end <= 64 && 0 <= y && y < under && under <= 48);
-            // 裏の面の区間は、面の近くに収まる (はみ出しは丸めの 1 だけ)。
+            // 裏の面の区間は面の中から始まり、終わりの越え方は切り上げの 1 だけ。
             let (wide, tall) = (i64::from(surface.0), i64::from(surface.1));
-            prop_assert!(left >= -1 && right <= wide.saturating_add(1) && top >= -1 && bottom <= tall.saturating_add(1));
+            prop_assert!(left >= 0 && left < wide && right <= wide.saturating_add(1));
+            prop_assert!(top >= 0 && top < tall && bottom <= tall.saturating_add(1));
         }
     }
 }
