@@ -39,6 +39,7 @@ pub mod search;
 pub mod sort;
 pub mod spot;
 pub mod state;
+pub mod taking;
 #[cfg(test)]
 mod tests;
 

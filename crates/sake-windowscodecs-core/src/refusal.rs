@@ -52,6 +52,8 @@ pub enum Refusal {
     BadImage,
     /// WINCODEC_ERR_STREAMWRITE。PNG の書き手が流れへ書けないときの答え。
     StreamWrite,
+    /// WINCODEC_ERR_INTERNALERROR。JPEG の区切りを失ったエンコーダーの Commit の答え。
+    Internal,
     /// WINCODEC_ERR_IMAGESIZEOUTOFRANGE。
     ImageSizeOutOfRange,
     /// WINCODEC_ERR_FRAMEMISSING。
@@ -134,6 +136,7 @@ pub const fn code(refusal: Refusal) -> u32 {
         Refusal::BadImage => 0x8898_2F60,
         Refusal::FrameMissing => 0x8898_2F62,
         Refusal::StreamWrite => 0x8898_2F71,
+        Refusal::Internal => 0x8898_2F48,
         Refusal::ImageSizeOutOfRange => 0x8898_2F51,
         Refusal::UnsupportedOperation => 0x8898_2F81,
         Refusal::NoThumbnail => 0x8898_2F44,

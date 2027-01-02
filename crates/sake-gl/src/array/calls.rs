@@ -2,6 +2,7 @@
 //! GL_INVALID_OPERATION で何も覚えない。今の文脈が無ければ何もしない。
 
 use sake_mem::guest::Va;
+use sake_winapi::portable::WordOut;
 use sake_winapi::args::{GlBits, GlEnum, GlInt};
 use sake_winapi::step::{Answer, Halt};
 
@@ -152,14 +153,14 @@ pub fn interleaved_arrays(mut state: View<'_>, (GlEnum(form), GlInt(stride), at)
 ///
 /// # 契約
 /// - 後: 配列の番地を書く。折り返しと選択の置き場は、渡していないので NULL。知らない名前は GL_INVALID_ENUM で何も書かない @test(sake-gl array::calls::tests::pointers_are_kept_and_answered)
-pub fn get_pointerv(mut state: View<'_>, (GlEnum(name), out): (GlEnum, Va)) -> Result<Answer, Halt> {
+pub fn get_pointerv(mut state: View<'_>, (GlEnum(name), out): (GlEnum, WordOut)) -> Result<Answer, Halt> {
     let place = state.act(|context, _| {
         if matches!(name, FEEDBACK_PLACE | SELECTION_PLACE) {
             return Ok(0);
         }
         PlaceName::new(name).map(|name| context.arrays.place(name)).ok_or(GlError::InvalidEnum)
     });
-    state.put(out, place.map(|place| place.to_le_bytes().to_vec()))
+    state.put(out.at(), place.map(|place| out.encoded(place).to_vec()))
 }
 
 /// `glVertexAttribPointer(index, size, type, normalized, stride, pointer)`。

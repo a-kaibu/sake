@@ -12,7 +12,7 @@ use sake_winapi::guest::{Guest, OrFault as _, Va};
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::TRUE;
 
-use super::{HKL_US, KLF_KNOWN, NAME_US, queueless, typed};
+use super::{HKL_US, KLF_KNOWN, NAME_US, NAME_US_WIDE, queueless, typed};
 use crate::cases::User32Case;
 use crate::keys::Keys;
 use crate::layout::{Mapping, map};
@@ -104,6 +104,16 @@ pub fn layout(state: Keyboard<'_>, (thread,): (ThreadNumber,)) -> Result<Answer,
 /// - 後: 米国の配列の名前 "00000409" を書いて TRUE @test(sake::guests keyboard::the_default_host_matches_windows) @test(the_layout_name_is_written)
 pub fn layout_name(mut state: Keyboard<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
     put(&mut state.guest, out, NAME_US)?;
+    Ok(Answer::new(TRUE))
+}
+
+/// GetKeyboardLayoutNameW。
+///
+/// # 契約
+/// - 拒む: 書けない場所は扱わない
+/// - 後: 米国の配列の名前を UTF-16 で書いて TRUE @test(sake::guests appask::the_default_host_matches_windows) @test(the_wide_layout_name_is_written)
+pub fn layout_name_w(mut state: Keyboard<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
+    put(&mut state.guest, out, NAME_US_WIDE)?;
     Ok(Answer::new(TRUE))
 }
 

@@ -49,6 +49,15 @@ pub enum Buffer {
         group: u16,
         /// 頼んだ長さ。0 は選んだバッファの長さ。
         length: u32,
+        /// `readv` の要求。
+        vector: bool,
+    },
+    /// 組から選ぶ `readv`。長さは、受け付けるときに `struct iovec` から読む。
+    Listed {
+        /// 組。
+        group: u16,
+        /// 一つの `struct iovec` の番地。
+        address: u64,
     },
     /// 登録したバッファの中の範囲 (`READ_FIXED`・`WRITE_FIXED`)。
     Fixed {

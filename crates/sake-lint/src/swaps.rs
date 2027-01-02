@@ -6,7 +6,7 @@
 use crate::arch::{self, Ceiling};
 use crate::{Repo, Report};
 
-/// 配る wasm に入る crate の `pub fn` は、同じ基本の型の引数を二つ以上取らない (他の言語が呼ぶ `extern "C"` は除く)。
+/// 配る wasm に入る crate の `pub fn` と `pub trait` の関数は、同じ基本の型の引数を二つ以上取らない (他の言語が呼ぶ `extern "C"` は除く)。
 ///
 /// まだ直していない crate は、表の `swappable` に今の数を上限として持ち、増やせない。
 pub(crate) fn swappable_arguments(repo: &Repo, report: &mut Report) {
@@ -38,6 +38,8 @@ mod tests {
             "impl A { pub const fn f(&self, a: bool, name: &str, b: bool) {} }",
             "pub fn f((first, count): (u32, u32)) {}",
             "pub fn f([width, height]: [i32; 2]) {}",
+            "pub trait A { fn f(&mut self, at: u32, len: u32) -> bool; }",
+            "pub trait A { fn f(at: u32, len: u32) -> u32 { at } }",
             "mod m { pub unsafe fn f(at: usize, (len, _): (usize, u8)) {} }",
         ];
         for text in bad {
@@ -47,6 +49,8 @@ mod tests {
             "pub fn f(at: u32, len: usize) {}",
             "fn f(a: u32, b: u32) {}",
             "pub(crate) fn f(a: u32, b: u32) {}",
+            "pub(crate) trait A { fn f(a: u32, b: u32); }",
+            "pub struct B; impl A for B { fn f(a: u32, b: u32) {} }",
             "#[unsafe(no_mangle)]\npub extern \"C\" fn f(a: u32, b: u32) {}",
             "pub fn f(size: Size<u32>, at: Point<u32>, bytes: &[u8], more: &[u8]) {}",
             "pub fn f(rows: [u32; 4], one: u32) {}",

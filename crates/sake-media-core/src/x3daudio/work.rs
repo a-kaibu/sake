@@ -1,5 +1,6 @@
 //! 一つの計算の間、ゲストのメモリの読み書きと、起きた旗を集める。
 
+use sake_winapi::guest::Va;
 use core::cmp::Ordering;
 
 use sake_float::x87::HugeAngle;
@@ -17,13 +18,13 @@ pub trait Memory {
     ///
     /// # Errors
     /// 読めない。
-    fn read<const N: usize>(&mut self, at: u32) -> Result<[u32; N], Self::Fault>;
+    fn read<const N: usize>(&mut self, at: Va) -> Result<[u32; N], Self::Fault>;
 
     /// 番地 `at` に語を書く。
     ///
     /// # Errors
     /// 書けない。
-    fn write(&mut self, at: u32, word: u32) -> Result<(), Self::Fault>;
+    fn write(&mut self, at: Va, word: u32) -> Result<(), Self::Fault>;
 }
 
 /// 計算の途中で止まる理由。
@@ -81,7 +82,7 @@ impl<M: Memory> Work<'_, M> {
     /// - 後: 番地に在る語 @test(sake::guests x3dplace::the_default_host_matches_windows)
     /// - 失敗: 変えうる self — 読むために借りる。ゲストの状態は変えない
     pub(super) fn read<const N: usize>(&mut self, at: u32) -> Step<M, [u32; N]> {
-        self.memory.read(at).map_err(Stop::Memory)
+        self.memory.read(Va::new(at)).map_err(Stop::Memory)
     }
 
     /// 番地 `at` の単精度の値。
@@ -105,7 +106,7 @@ impl<M: Memory> Work<'_, M> {
     #[flux_rs::spec(fn(&mut Self, u32, Single) -> Step<M, ()>)]
     pub(super) fn write(&mut self, at: u32, value: Single) -> Step<M, ()> {
         self.note(Raised::of(&[value]));
-        self.memory.write(at, value.bits()).map_err(Stop::Memory)
+        self.memory.write(Va::new(at), value.bits()).map_err(Stop::Memory)
     }
 
     /// 番地 `at` の値に `factor` を掛ける。

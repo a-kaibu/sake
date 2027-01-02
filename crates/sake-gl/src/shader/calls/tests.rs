@@ -6,6 +6,8 @@ use sake_ordered::BTreeMap;
 
 use super::*;
 use crate::format::Number;
+use sake_winapi::args::FromArg as _;
+use sake_winapi::portable::PointerList;
 
 const VERTEX: &[u8] = b"void main() { gl_Position = ftransform(); }\0";
 const FRAGMENT: &[u8] = b"void main() { gl_FragColor = vec4(1.0); }\0";
@@ -43,7 +45,7 @@ impl Host {
 
     fn shader(&mut self, word: u32, source: u32) -> u32 {
         let name = create_shader(self.glsl(), (GlEnum(word),)).unwrap().value;
-        shader_source(self.glsl(), (GlEnum(name), GlInt(1), Va::new(source), Va::new(0))).unwrap();
+        shader_source(self.glsl(), (GlEnum(name), GlInt(1), PointerList::from_arg(source), Va::new(0))).unwrap();
         assert_eq!(compile_shader(self.glsl(), (GlEnum(name),)).unwrap().value, 0);
         name
     }

@@ -518,3 +518,6 @@ GetPointerInputTransform@12
 SkipPointerFrameMessages@4
 GetPointerDeviceProperties@12
 GetRawPointerDeviceData@20
+GetClipboardFormatNameW@12
+GetKeyboardLayoutNameW@4
+NotifyWinEvent@16

@@ -1,5 +1,6 @@
 //! ゲートでの API の呼び出しと、kome からの出来事 (待機の完了、I/O、終了) の反映。
 
+use sake_kernel32_core::exception::trap;
 use sake_kernel32_core::exception::answers::Nested;
 use sake_kernel32_core::thread::frames::Popping;
 use sake_kernel32_core::thread::records::Finish;
@@ -175,7 +176,7 @@ impl Windows {
         let (eax, eip, mxcsr) = (cpu.reg(Reg::Eax), cpu.eip, cpu.sse.mxcsr());
         match loaded {
             Ok(()) => self.resume(env, thread, frame, eax),
-            Err(sake_cpu::exec::Exit::Trap(trap)) => self.raise(env, thread, crate::run::exception(eip, trap, mxcsr)?),
+            Err(sake_cpu::exec::Exit::Trap(trap)) => self.raise(env, thread, crate::run::exception(trap::Stopped { eip, trap, mxcsr })?),
             Err(sake_cpu::exec::Exit::Budget | sake_cpu::exec::Exit::Gate(_) | sake_cpu::exec::Exit::Fault(_) | sake_cpu::exec::Exit::Unsupported(_) | sake_cpu::exec::Exit::TimeStamp | sake_cpu::exec::Exit::LoadSegment(_)) => Err(state("戻り値を積めない")),
         }
     }

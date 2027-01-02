@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_host::{FoldedPath, HostPath};
 use sake_kernel32_core::files::attributes::{Marks, TEMPORARY};
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::Flags;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -36,7 +36,7 @@ proptest! {
     #[test]
     fn a_wide_name_reads_under_the_current_directory(name in "d[a-z]{0,11}") {
         let mut world = World::new(&name, Ok(Kind::File));
-        let (path, _) = read_path(&mut world, Va::new(NAME), Chars::Wide).unwrap().unwrap();
+        let (path, _) = read_path(&mut world, Va::new(NAME), Encoding::Wide).unwrap().unwrap();
         prop_assert_eq!(path.parts().len(), 2);
     }
 

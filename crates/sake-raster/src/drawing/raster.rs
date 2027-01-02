@@ -6,6 +6,7 @@
 //!   一度だけ 8 ビットへ、半分は偶数へ丸める。描いた画素の X のバイトは 0 になり、アルファのある面の混ぜは [`whole::layered`]
 //!   (guest/d3d9shade.golden)。
 
+use sake_save::Save;
 mod outline;
 
 pub(crate) use self::outline::{Outline};
@@ -44,7 +45,7 @@ const GRID: i64 = 256;
 pub type Channels<T> = [T; 4];
 
 /// 描く先に置いた頂点。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Corner {
     /// 横の位置 (1/[`GRID`] 画素)。
     pub x: i64,
@@ -61,7 +62,7 @@ pub struct Corner {
 }
 
 /// 画素の元の色。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub enum Shade {
     /// 頂点の色を三頂点の平面で補間したもの。
     Diffuse,
@@ -77,7 +78,7 @@ pub enum Shade {
 }
 
 /// テクスチャの標本に掛ける、どの頂点も同じ頂点の色。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Dye {
     /// 掛ける値 (掛けないなら 255、テクスチャの値を使わないなら 0)。
     pub tint: Channels<u8>,

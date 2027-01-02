@@ -5,7 +5,7 @@ use sake_ssa::ir::{Bin, Node, NodeOf, Un, Value, Wide};
 use sake_ssa::isa::Word;
 use wasm_encoder::Instruction;
 use crate::wide::{Far, Target};
-use super::{COMPUTE, Writer, bin};
+use super::{COMPUTE, Writer};
 
 impl<M: Target> Writer<'_, M> {
     /// 値 `value` (一語なら i64、128 ビットなら v128) をスタックに積む: 局所変数に置く値はその局所変数を読み、式のまま書く値はその式を書く。
@@ -36,7 +36,7 @@ impl<M: Target> Writer<'_, M> {
             if op == Bin::Xor && self.inverted_comparison(a, b) {
                 return;
             }
-            if matches!(op, Bin::Eq | Bin::Ult | Bin::Slt) && let Some(instruction) = bin(op) {
+            if matches!(op, Bin::Eq | Bin::Ult | Bin::Slt) && let Some(instruction) = crate::ops::wide_bin(op) {
                 self.binary(op, a, b, instruction);
                 return;
             }
@@ -58,7 +58,7 @@ impl<M: Target> Writer<'_, M> {
                 let local = self.local(value);
                 self.op(Instruction::LocalGet(local));
             }
-            Node::Bin(op, a, b) => match bin(op) {
+            Node::Bin(op, a, b) => match crate::ops::wide_bin(op) {
                 Some(instruction) => {
                     self.binary(op, a, b, instruction);
                     if matches!(op, Bin::Eq | Bin::Ult | Bin::Slt) {

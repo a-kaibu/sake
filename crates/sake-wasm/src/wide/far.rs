@@ -1,5 +1,6 @@
 //! Wasm の外で求める演算。
 
+use sake_isa::Operands;
 use sake_num::{Absent, OrAbsent as _};
 use sake_ssa::ir::{Bin, Wide};
 use sake_ssa::isa::LazyFlags;
@@ -70,7 +71,7 @@ pub fn answer<M: Target>(code: u32, values: [u64; 3]) -> Option<u64> {
         Far::Wide(op) => Some(op.apply(a, b, c)),
         Far::Flags(op) => {
             let prior = u32::try_from(c & u64::from(u32::MAX)).ok()?;
-            Some(u64::from(M::LazyOp::from_code(op)?.flags(a, b, prior)))
+            Some(u64::from(M::LazyOp::from_code(op)?.flags(Operands { a, b }, prior)))
         }
     }
 }

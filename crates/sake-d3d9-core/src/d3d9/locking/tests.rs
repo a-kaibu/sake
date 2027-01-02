@@ -1,9 +1,13 @@
 //! 面とテクスチャの段の Lock と、書き換えた所。
 
 use proptest::prelude::*;
+use sake_num::host_len;
 
 use super::*;
-use crate::d3d9::image::{POOL_DEFAULT, POOL_MANAGED, POOL_SYSTEMMEM};
+use crate::d3d9::image::window::Opening;
+use crate::d3d9::image::{Image, POOL_DEFAULT, POOL_MANAGED, POOL_SYSTEMMEM, USAGE_RENDERTARGET};
+use crate::d3d9::object::{Kind, Surface};
+use crate::d3d9::surface::Shape;
 use crate::d3d9::texture::Form;
 use crate::d3d9::world::{AT, DEVICE, MEMORY, NOWHERE, World, answer, locked_texture, plain};
 
@@ -100,5 +104,51 @@ proptest! {
         prop_assert_eq!(dirty(&mut world, SURFACE).len(), usize::from(left < 4));
         prop_assert_eq!(add_dirty_rect(world.lent(), (this, Va::new(0))), answer(D3D_OK));
         prop_assert_eq!(dirty(&mut world, SURFACE), vec![(0, Rect { left: 0, top: 0, right: 4, bottom: 4 })]);
+    }
+}
+
+/// 幅 `width`、高さ 4 の、窓を `MEMORY` に持つ描く先の面。
+fn windowed(width: u32) -> World {
+    let shape = Shape { format: 22, usage: USAGE_RENDERTARGET, pool: POOL_DEFAULT, width, height: 4, depth: 1 };
+    let mut image = Image::hosted(shape).expect("面");
+    image.opening = Opening::Window(Va::new(MEMORY));
+    World::with([(SURFACE, Kind::Surface(Surface::Own { device: DEVICE, image }))])
+}
+
+proptest! {
+    /// 窓に書いた画素は Unlock で面に移り、Lock の間の装置の塗りはその上に重なる。行は 8 の倍数のバイトごと。
+    #[test]
+    fn a_windowed_target_takes_writes_at_unlock(width in 1u32..6, writes in prop::collection::vec((0u32..5, 0u32..4, any::<u32>()), 0..8), left in 0u32..5, color in any::<u32>()) {
+        let mut world = windowed(width);
+        let this = ComObject(SURFACE);
+        let pitch = width.div_ceil(2).saturating_mul(8);
+        let lock = |world: &mut World, flags| lock_surface(world.lent(), (this, Va::new(OUT), Va::new(0), Flags(flags)));
+        prop_assert_eq!(unlock_surface(world.lent(), (this,)), answer(INVALIDCALL));
+        prop_assert_eq!(lock(&mut world, 0x1000), answer(INVALIDCALL));
+        pixel(&mut world, width, 0);
+        prop_assert_eq!(lock_surface(world.lent(), (this, Va::new(OUT), Va::new(RECT), Flags(0))), answer(INVALIDCALL));
+        prop_assert_eq!(lock(&mut world, 0), answer(D3D_OK));
+        prop_assert_eq!(world.words::<2>(OUT), [pitch, MEMORY]);
+        let mut model = vec![0u32; host_len(width.saturating_mul(4))];
+        for (x, y, value) in writes {
+            if x < width {
+                world.put(MEMORY.wrapping_add(y.wrapping_mul(pitch)).wrapping_add(x.wrapping_mul(4)), &[value]);
+                model[host_len(y.wrapping_mul(width).wrapping_add(x))] = value;
+            }
+        }
+        // 装置の塗りは、左端が `left` の列。
+        if left < width {
+            let part = Rect { left, top: 0, right: left.saturating_add(1), bottom: 4 };
+            let painted = Spot::Surface(SURFACE).image_mut(&mut world.objects).expect("面").pixels.host_mut().expect("ホスト");
+            painted.fill(part, color);
+            for row in 0u32..4 {
+                model[host_len(row.wrapping_mul(width).wrapping_add(left))] = color;
+            }
+        }
+        prop_assert_eq!(unlock_surface(world.lent(), (this,)), answer(D3D_OK));
+        let image = Spot::Surface(SURFACE).image_mut(&mut world.objects).expect("面");
+        let seen = image.pixels.host_mut().expect("ホスト").pixels();
+        let expected: Vec<u8> = model.iter().flat_map(|word| word.to_le_bytes()).collect();
+        prop_assert_eq!(seen.as_slice(), expected.as_slice());
     }
 }

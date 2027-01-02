@@ -1,6 +1,6 @@
 //! 音の形式の証明。Windows 実機との照合は guest/wasapiclient.c の縦断試験。
 
-use super::{CHANNELS, RATE, Sample, Shape, Verdict, narrowed};
+use super::{CHANNELS, RATE, Shape, Verdict, narrowed};
 
 /// 任意の欄の形式で: 受け入れるのは混ぜる形式と周波数・チャンネルの数が同じで、フレームの大きさが表し方と合うときだけ。
 #[kani::proof]

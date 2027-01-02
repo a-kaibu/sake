@@ -3,7 +3,7 @@
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::uring::{BufferLength, Change, Fate, Operation, Selecting, Use, fate};
+use sake_linux_core::uring::{BufferLength, Change, Choice, Fate, Operation, Selecting, Sending, Use, Word, fate, listed_length};
 
 use super::perform::{Performed, negative};
 use super::running::{Attempt, finished};
@@ -30,12 +30,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let groups = &mut self.rings.get_mut(number).ok_or(state("輪が無い"))?.groups;
         let result = match change {
             Change::Provide(provision) => {
-                groups.provide(provision);
-                0
+                match groups.provide(provision) {
+                    Ok(()) => 0,
+                    Err(refused) => negative(refused),
+                }
             }
             Change::Remove { group, count } => match groups.remove(group, usize::try_from(count).map_err(|_| state("取り除く数"))?) {
                 Ok(removed) => i32::try_from(removed).map_err(|_| state("取り除いた数"))?,
-                Err(_) => negative(Errno::NoEntry),
+                Err(refused) => negative(refused),
             },
         };
         Ok(Performed::answered(result))
@@ -57,9 +59,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if let Some(refused) = self.ring_unselectable(selecting, trying.fd)? {
             return Ok((finished(negative(refused)), operation));
         }
-        let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
-        let Some(buffer) = instance.groups.take(selecting.group) else { return Ok((finished(negative(Errno::NoBuffers)), operation)) };
+        let Some(buffer) = self.ring_offered(number, selecting.group)? else { return Ok((finished(negative(Errno::NoBuffers)), operation)) };
         let length = buffer.fitted(selecting.wanted);
+        let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
         instance.resize(trying.chain, length);
         let chosen = operation.with_buffer(buffer);
         let mut attempt = self.ring_tried(chosen, trying.fd, trying.resumed)?;
@@ -67,20 +69,38 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Attempt::Done { result, .. } => Ok(result),
             Attempt::Blocked(done) => Err(done),
         };
-        let next = match fate(selecting.used, outcome) {
+        let fate = fate(selecting.used, outcome);
+        self.rings.get_mut(number).ok_or(state("輪が無い"))?.groups.settle(selecting.group, buffer, fate);
+        let next = match fate {
             Fate::Used => {
                 if let Attempt::Done { flags, .. } = &mut attempt {
                     *flags |= buffer.flags();
                 }
                 chosen
             }
-            Fate::Returned => {
-                self.rings.get_mut(number).ok_or(state("輪が無い"))?.groups.put_back(selecting.group, buffer);
-                operation.narrowed(BufferLength(length))
-            }
+            Fate::Returned => operation.narrowed(BufferLength(length)),
             Fate::Kept => chosen,
         };
         Ok((attempt, next))
+    }
+
+    /// 組から選ぶ recvmsg は、受け付けで `msghdr` の並び (一つまで) の長さを読んで、要求の長さにする。他の要求は変わらない。
+    pub(super) fn ring_listed(&mut self, operation: Operation, fd: i32) -> Result<Result<Operation, Errno>, Failure> {
+        let Operation::Message { sending: Sending::ReceiveMessage, choice: Choice::Group(_), address, .. } = operation else { return Ok(Ok(operation)) };
+        // (開いていないものとソケットでないものは、行うときに断る)
+        if self.disk.files.socket_kind(fd).is_err() {
+            return Ok(Ok(operation));
+        }
+        match self.message_listed(address) {
+            Ok(listed) => Ok(listed_length(listed, self.ring_word()).map(|length| operation.narrowed(BufferLength(length)))),
+            Err(Failure::Errno(refused)) => Ok(Err(refused)),
+            Err(other) => Err(other),
+        }
+    }
+
+    /// ゲストの欄の幅。
+    pub(super) const fn ring_word(&self) -> Word {
+        if self.abi.word() == 4 { Word::Narrow } else { Word::Wide }
     }
 
     /// バッファを選ぶ前に断る誤り。開いていない記述子と、ソケットでないものの recv。

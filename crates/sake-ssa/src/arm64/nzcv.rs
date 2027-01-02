@@ -70,7 +70,7 @@ impl LazyFlags for LazyNzcv {
         NZCV
     }
 
-    fn flags(self, a: u64, b: u64, prior: u32) -> u32 {
+    fn flags(self, sake_isa::Operands { a, b }: sake_isa::Operands<u64>, prior: u32) -> u32 {
         let flags = match self.kind {
             LazyNzcvKind::Add => add_with_carry(self.size, sake_isa::Operands { a, b }, false).1,
             LazyNzcvKind::Sub => add_with_carry(self.size, sake_isa::Operands { a, b: !b }, true).1,

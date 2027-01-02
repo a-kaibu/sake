@@ -10,7 +10,7 @@ use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::relocating::relocating;
 use sake::win::step;
-use crate::folders::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_winfiles::relocating::{copy, moving};
 pub use sake_winfiles::relocating::Pair;
 pub use sake_winfiles::relocating::rules::{copied, copy_error, guarded, move_error};
@@ -31,7 +31,7 @@ pub static APIS: [Api; 6] = [
 ///
 /// # Errors
 /// [`moving::move_file_ex`] の拒むもの。
-pub(super) fn move_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, args: (Va, Va, Flags)) -> Result<Reply, End> {
+pub(super) fn move_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Encoding, args: (Va, Va, Flags)) -> Result<Reply, End> {
     let outcome = moving::move_file_ex(relocating(ctx), chars, args);
     step::concluded(ctx, api, outcome)
 }

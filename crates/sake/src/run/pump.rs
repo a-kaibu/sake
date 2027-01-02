@@ -149,6 +149,9 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     #[flux_rs::spec(fn(&mut Self, &mut Windows, RunPermit, Stop, u64) -> Result<ThreadFate, End>)]
     pub(super) fn hand_in(&mut self, win: &mut Windows, permit: RunPermit, stop: Stop, steps: u64) -> Result<ThreadFate, End> {
         let thread = permit.thread();
+        if matches!(stop, Stop::Trap) {
+            self.state.drawn.called();
+        }
         let open = self.enter(Frame::Kome(KomeOp::Relinquish));
         let fate = self.kernel.relinquish(permit, stop, Budget::new(steps));
         self.leave(open);

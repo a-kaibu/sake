@@ -143,6 +143,7 @@ pub use self::class::class_key;
 pub use self::message::{Filter, Message, Target, TickCount};
 pub use sake_user32_core::changes::MessageRange;
 pub use sake::win::encoding::Encoding;
+pub use sake_user32_core::dispatching::WM_TIMER;
 use sake_user32_core::{atoms::{Atoms, FIRST_ATOM}, switches::Switches};
 use sake_gdi32::windowed::WindowSurfaces;
 use sake_save::Save;
@@ -153,8 +154,6 @@ use self::desk::Desk;
 
 /// WM_QUIT。
 pub const WM_QUIT: u32 = 0x0012;
-/// WM_TIMER。
-pub const WM_TIMER: u32 = 0x0113;
 /// 画面の座標の点。
 pub type Point = sake::win::geom::Point<i32>;
 

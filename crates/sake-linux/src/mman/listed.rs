@@ -112,7 +112,7 @@ fn shared_line(shared: SharedObject, range: Range<u64>, rights: Rights) -> Vec<u
 fn queue_line(Queued { number, part, base }: Queued, range: Range<u64>, rights: Rights) -> Vec<u8> {
     let start = u64::from(part).saturating_mul(0x1000_0000);
     let offset = start.saturating_add(range.start.wrapping_sub(base));
-    Line { range, rights, offset, device: ANONYMOUS_DEVICE, inode: inode_of(sake_files::pipe_number(number)), name: b"anon_inode:[io_uring]" }.text()
+    Line { range, rights, offset, device: ANONYMOUS_DEVICE, inode: sake_files::pipe_number(number), name: b"anon_inode:[io_uring]" }.text()
 }
 
 /// System V の共有メモリを置いた範囲の一行。名前は組の鍵、inode は組の番号。

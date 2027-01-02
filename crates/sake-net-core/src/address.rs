@@ -10,6 +10,7 @@
 #[cfg(kani)]
 mod proofs;
 pub mod calls;
+pub mod presentation;
 #[cfg(test)]
 mod tests;
 

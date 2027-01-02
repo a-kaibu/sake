@@ -2,8 +2,7 @@ use proptest::prelude::*;
 use sake_geom::Size;
 use sake_raster::gdi::region::Area;
 
-use super::{Cell, Ensuring, Redraw, ListView, Painting, Resumed, Stale, Waiting, changed, deferred, repaints, resumed};
-use crate::listview::face::keeps_picture;
+use super::{Cell, Ensuring, Redraw, ListView, Painting, Resumed, Stale, Waiting, changed, resumed};
 use crate::listview::rows::{Column, Row};
 
 /// 高さ 17 の行の一覧。
@@ -14,18 +13,6 @@ fn list(items: u32) -> ListView {
 }
 
 proptest! {
-    #[test]
-    fn a_repainted_message_is_not_one_that_keeps_the_picture(message in 0_u32..0x2000) {
-        let both = repaints(message) && keeps_picture(message);
-        prop_assert!(!both);
-    }
-
-    #[test]
-    fn a_deferred_message_is_not_taken_otherwise(message in 0_u32..0x2000) {
-        let both = deferred(message) && (repaints(message) || keeps_picture(message));
-        prop_assert!(!both);
-    }
-
     #[test]
     fn resuming_paints_only_changed_rows(rows in prop::collection::vec(0_u32..5, 0..4), from in any::<bool>()) {
         let mut stale: Vec<Stale> = rows.iter().map(|&row| Stale::Row(row)).collect();
@@ -85,19 +72,20 @@ proptest! {
     }
 
     #[test]
-    fn a_shown_list_never_scrolls(top in 0_u32..8, item in 0_u32..12, height in 20_u32..200, visible: bool, drawing: bool) {
+    fn a_shown_list_never_scrolls(top in 0_u32..8, item in 0_u32..12, height in 20_u32..200, visible: bool, drawing: bool, whole: bool) {
         let mut list = list(10);
         list.top = Some(top);
         if !drawing {
             list.redraw = Redraw::Off(Vec::new());
         }
         let view = list.view(height);
-        let got = list.ensure(Ensuring { item, height, visible });
+        let deferring = !drawing && whole;
+        let got = list.ensure(Ensuring { item, height, visible, deferring });
         let moves = view.shown(item) != view.top;
         if item >= 10 {
             prop_assert_eq!(got, Ok(false));
             prop_assert_eq!(list.top, Some(top));
-        } else if visible && drawing && moves {
+        } else if visible && !deferring && moves {
             prop_assert!(got.is_err());
             prop_assert_eq!(list.top, Some(top));
         } else {

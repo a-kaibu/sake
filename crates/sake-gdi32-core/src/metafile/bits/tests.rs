@@ -12,7 +12,7 @@ use sake_kernel32_core::handles::FileKey;
 
 /// 足されたメタファイルを覚える表。
 #[derive(Default)]
-struct Added(Vec<Metafile>);
+pub(crate) struct Added(pub(crate) Vec<Metafile>);
 
 impl Files for Added {
     fn is_object(&self, _: Hgdi) -> bool {

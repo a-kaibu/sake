@@ -7289,6 +7289,11 @@ about = "Lock か GetDC をしている面の写しと塗りの Direct3D 9 の�
 golden = true
 
 [[guest]]
+name = "d3d9rtlock"
+about = "Lock できる描く先の面の Lock と GetDC の Direct3D 9 のゲスト (`guest/d3d9rtlock.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d9tex"
 about = "Direct3D 9 の面の DC (GetDC・ReleaseDC) とテクスチャの更新 (AddDirtyRect・UpdateTexture)のゲスト (`guest/d3d9tex.c`、体験版 47d8)。"
 golden = true
@@ -8668,6 +8673,12 @@ golden = true
 name = "oncemenutext"
 about = "メニューを作って変える関数がプロセスで最初の GetSystemMetrics の準備を済ませないことを確かめるゲスト (`guest/oncemenutext.c`、体験版 a3fd)。"
 golden = true
+
+[[guest]]
+name = "blitclock"
+about = "描画と小さな API の呼び出しを繰り返す間も QueryPerformanceCounter が進むことを問うゲスト (`guest/blitclock.c`、`crates/sake/tests/blitclock.rs`)。命令ごとに時刻の進むホストで動かす。"
+golden = true
+own = true
 
 [[guest]]
 name = "bltedge"
@@ -10568,6 +10579,19 @@ name = "netaddr"
 about = "ws2_32 のバイト順と IPv4 の住所の文字列 (htonl・htons・ntohl・ntohs・inet_addr・inet_ntoa) と WSASetLastError を格子で問うゲスト (`guest/netaddr.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "inetpton"
+about = "ws2_32 の住所の文字列 (inet_pton・InetPtonW・inet_ntop・InetNtopW) のゲスト (`guest/inetpton.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64inetpton"
+about = "x64 の ws2_32 の住所の文字列のゲスト (`guest/x64inetpton.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "guidtext"
@@ -14195,6 +14219,23 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dbgaddr"
+about = "dbghelp の番地からの問いのゲスト (`guest/dbgaddr.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+exports = ["/export:marker_one", "/export:marker_two", "/export:zz_first", "/export:data_word,DATA", "/export:alias_one=marker_one", "/export:forwarded=KERNEL32.GetLastError"]
+
+[[guest]]
+name = "x64dbgaddr"
+about = "dbgaddr の x64 版 (`guest/x64dbgaddr.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+exports = ["/export:marker_one", "/export:marker_two", "/export:zz_first", "/export:data_word,DATA", "/export:alias_one=marker_one", "/export:forwarded=KERNEL32.GetLastError"]
+
+[[guest]]
 name = "dbgsym"
 about = "dbghelp の始めと終わり・番地のモジュール (`guest/dbgsym.c`)。"
 golden = true
@@ -16303,6 +16344,19 @@ name = "wclass"
 about = "W の GetWindowTextLengthW と UnregisterClassW のゲスト (`guest/wclass.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "appask"
+about = "実際のアプリが使う user32 の小さな関数の答えを読むゲスト (`guest/appask.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64appask"
+about = "appask を x64 で動かすゲスト (`guest/x64appask.c`)。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "touchask"
@@ -18454,6 +18508,84 @@ golden = true
 compat = true
 
 [[guest]]
+name = "x64glset"
+about = "x64 の guest/glset.c (`guest/x64glset.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64gltexenv"
+about = "x64 の guest/gltexenv.c (`guest/x64gltexenv.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64gllist"
+about = "x64 の guest/gllist.c (`guest/x64gllist.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64glarray"
+about = "x64 の guest/glarray.c (`guest/x64glarray.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64wglctx"
+about = "x64 の guest/wglctx.c (`guest/x64wglctx.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64gldraw"
+about = "x64 の guest/gldraw.c (`guest/x64gldraw.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64gltexlev"
+about = "x64 の guest/gltexlev.c (`guest/x64gltexlev.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64glshare"
+about = "x64 の guest/glshare.c (`guest/x64glshare.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64gltexname"
+about = "x64 の guest/gltexname.c (`guest/x64gltexname.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64gltexdraw"
+about = "x64 の guest/gltexdraw.c (`guest/x64gltexdraw.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64glstate"
+about = "x64 の guest/glstate.c (`guest/x64glstate.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64pixopen"
+about = "x64 の guest/pixopen.c (`guest/x64pixopen.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64glverts"
+about = "glRasterPos と glVertex の型ごとの値の受け渡しを x64 で確かめるゲスト (`guest/x64glverts.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "gl2ends"
 about = "縦と横の線の端が画素の角や辺の上にあるときの画素を確かめるゲスト (`guest/gl2ends.c`)。"
 golden = true
@@ -19662,6 +19794,21 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "eventsrc"
+about = "イベントログへ書く側の advapi32 の関数のゲスト (`guest/eventsrc.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64eventsrc"
+about = "guest/eventsrc.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true
@@ -20145,8 +20292,36 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "emfbytes"
+about = "バイト列から作る拡張メタファイルと説明・パレット・写しのゲスト (`guest/emfbytes.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dwgca"
 about = "DirectWrite: IDWriteFontFace1 の GDI に合わせた送り幅と書体の寸法 (`guest/dwgca.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencjpg"
+about = "IWICBitmapEncoder の JPEG のゲスト (`guest/wicencjpg.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencjpgsrc"
+about = "IWICBitmapFrameEncode::WriteSource の JPEG のゲスト (`guest/wicencjpgsrc.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencjpgbig"
+about = "IWICBitmapEncoder の JPEG の大きい絵のゲスト (`guest/wicencjpgbig.c`)。"
 golden = true
 exit = 42
 codepage = 1252

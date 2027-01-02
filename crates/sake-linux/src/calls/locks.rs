@@ -41,7 +41,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             UNLOCK => None,
             _ => return Err(Errno::Invalid.into()),
         };
-        if self.disk.files.flock(fd, wanted).map_err(failure)? {
+        if self.disk.files.flock(fd, wanted, operation & AT_ONCE == 0).map_err(failure)? {
             Ok(0)
         } else if operation & AT_ONCE != 0 {
             Err(Errno::Again.into())

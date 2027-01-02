@@ -37,14 +37,17 @@ proptest! {
             Some(refused(22))
         } else if !held {
             Some(Verdict::Unheld(opcode))
-        } else if flags & 0x20 != 0 && opcode != 22 && opcode != 27 {
-            Some(if opcode == 1 || opcode == 10 { Verdict::Unheld(opcode) } else { refused(95) })
+        } else if flags & 0x20 != 0 && ![1, 10, 22, 27].contains(&opcode) {
+            Some(refused(95))
         } else if flags & 0x02 != 0 {
             Some(Verdict::Unheld(opcode))
         } else if (!moves && ![9, 10, 13, 26, 27].contains(&opcode) && priority != 0) || personality != 0 {
             Some(refused(22))
         } else if opcode == 0 {
             Some(Verdict::Done { completion: Completion { user_data, result: 0, flags: 0, chain: None, hidden: flags & 0x40 != 0 }, quiet: flags & 0x40 != 0 })
+        } else if opcode == 1 && flags & 0x20 != 0 {
+            // (組から選ぶ readv の並びは一つ)
+            Some(refused(22))
         } else if opcode == 31 {
             // (記述子の欄の数が -1)
             Some(refused(7))

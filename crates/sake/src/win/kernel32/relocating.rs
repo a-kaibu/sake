@@ -1,5 +1,6 @@
 //! 移す・写す処理 ([`sake_winfiles::relocating`]) の触る所を、実行の文脈で与える。
 
+use sake_winfiles::relocating::Move;
 use sake_winapi::step::Halt;
 use sake_winfiles::relocating::Relocating;
 
@@ -50,9 +51,9 @@ impl<D: DllState> Relocating for Ctx<'_, '_, D> {
         follow_move(&mut self.base(), from, Some(to));
     }
 
-    fn told_move(&mut self, names: (&FoldedPath, &FoldedPath), kind: Kind, replaced: bool, archived: bool) -> Result<(), Halt> {
+    fn told_move(&mut self, names: (&FoldedPath, &FoldedPath), kind: Kind, seen: Move) -> Result<(), Halt> {
         let (_, core, env) = self.parts();
-        notify::renamed(core, env, names, kind, notify::Move { replaced, archived }).map_err(stopped)
+        notify::renamed(core, env, names, kind, seen).map_err(stopped)
     }
 
     fn told_copy(&mut self, to: &FoldedPath, before: Option<u64>, len: u64) -> Result<(), Halt> {

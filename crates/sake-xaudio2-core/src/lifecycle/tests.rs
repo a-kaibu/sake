@@ -18,16 +18,11 @@ use crate::state::Generation;
 const ENGINE: u32 = 1;
 const OUT: u32 = 0x200;
 
-/// 止まった訳を、試験の失敗にする。
-fn failed(halt: Halt) -> TestCaseError {
-    TestCaseError::fail(format!("{halt:?}"))
-}
-
 /// 頼みに返事をしながら最後まで進め、返した語と、行った返事の無い頼みを返す。
 fn run<B: Begin>(audio: &mut Xaudio2, memory: &mut BTreeMap<u32, u8>, args: B::Args) -> Result<(u32, Vec<Deed>), TestCaseError> {
     let thread = ThreadId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
     let mut deeds = Vec::new();
-    let mut step = Life::<B>::start(Living { guest: Guest::sole(memory), audio, now: Time(0), thread }, args).map_err(failed)?;
+    let mut step = Life::<B>::start(Living { guest: Guest::sole(memory), audio, now: Time(0), thread }, args)?;
     loop {
         let (want, next) = match step {
             Step::Done(answer) => return Ok((answer.value, deeds)),
@@ -50,7 +45,7 @@ fn run<B: Begin>(audio: &mut Xaudio2, memory: &mut BTreeMap<u32, u8>, args: B::A
             }
             Want::Rest(_) | Want::Scratch(_) | Want::Invoke(_) => return Err(TestCaseError::fail("拍も効果も無いのに頼んだ")),
         };
-        step = Life::<B>::resume(Living { guest: Guest::sole(memory), audio, now: Time(0), thread }, next, got).map_err(failed)?;
+        step = Life::<B>::resume(Living { guest: Guest::sole(memory), audio, now: Time(0), thread }, next, got)?;
     }
 }
 

@@ -3,7 +3,7 @@
 use sake_host::{Change, Create, HostPath, OpenHow, StorageError};
 use sake_kernel32_core::cases::Kernel32Case;
 use sake_kernel32_core::files::attributes;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_pe::update;
 use sake_pe::update::Tree;
 use sake_save::Save;
@@ -85,13 +85,13 @@ fn refused(case: Kernel32Case) -> Halt {
 }
 
 /// 名前のファイルを開けるかを確かめ、中身を読む。
-fn begin(state: &mut dyn Rewriting, chars: Chars, (name, discard): (Va, Bool32)) -> Moved {
+fn begin(state: &mut dyn Rewriting, chars: Encoding, (name, discard): (Va, Bool32)) -> Moved {
     if name.get() == 0 {
         return Ok(failed(WinError::INVALID_PARAMETER));
     }
     let unit = match chars {
-        Chars::Ansi => 1,
-        Chars::Wide => 2,
+        Encoding::Ansi => 1,
+        Encoding::Wide => 2,
     };
     // 番地の失敗 (ガードのページを含む) は初めに触れた読みで例外にする。
     if state.guest().read_vec(name, unit)?.iter().all(|&byte| byte == 0) {
@@ -253,6 +253,6 @@ macro_rules! operation {
     };
 }
 
-operation!(BeginUpdateResourceA, (Va, Bool32), |state, args| begin(state, Chars::Ansi, args));
-operation!(BeginUpdateResourceW, (Va, Bool32), |state, args| begin(state, Chars::Wide, args));
+operation!(BeginUpdateResourceA, (Va, Bool32), |state, args| begin(state, Encoding::Ansi, args));
+operation!(BeginUpdateResourceW, (Va, Bool32), |state, args| begin(state, Encoding::Wide, args));
 operation!(EndUpdateResource, (Handle, Bool32), end);

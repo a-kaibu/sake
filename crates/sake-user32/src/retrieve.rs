@@ -7,6 +7,7 @@
 //! 以内、前の位置を中心とする 4×4 の中)。取り除いたキーとボタンのメッセージで同期のキーの状態を
 //! 変える (Windows 実機: guest/input.golden)。
 
+pub use sake_user32_core::dispatching::WM_PAINT;
 use crate::api::procedure_args;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
@@ -37,8 +38,6 @@ use sake::win::callback::{Arg, Callback};
 use sake::win::error::WinError;
 use sake::win::{Reply, access_violation, state};
 
-/// WM_PAINT。
-pub const WM_PAINT: u32 = 0x000F;
 /// WM_NCHITTEST。
 pub const WM_NCHITTEST: u32 = 0x0084;
 /// WM_MOUSEACTIVATE。

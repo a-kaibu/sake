@@ -21,6 +21,7 @@
 //! sake-wasm の `abi::REGION_BASE` から先頭の番地を読むので、呼び出しの間で動いても構わない。呼び出しの
 //! 間 (ブロックの実行中) には伸ばさない。
 
+use core::ops::Range;
 use sake_num::Clamped;
 
 /// 領域を伸ばせなかった (ホストのメモリが足りない、または上限を越える)。
@@ -60,12 +61,12 @@ pub trait Region {
     /// - 後: 領域の中なら `at` から `data` を書いて `true`。外へ出るなら何もせず `false` @test(baseline_blocks_with_the_fast_path_run_the_same)
     #[flux_rs::sig(fn(&mut Self, at: u64, data: &[u8]) -> bool)]
     fn write(&mut self, at: u64, data: &[u8]) -> bool;
-    /// `at` から `len` バイトを 0 にする。領域の外へ出るなら何もせず `false`。
+    /// `span` を 0 にする。領域の外へ出るなら何もせず `false`。
     ///
     /// # 契約
-    /// - 後: 領域の中なら `at` から `len` バイトを 0 にして `true`。外へ出るなら何もせず `false` @test(baseline_blocks_with_the_fast_path_run_the_same)
-    #[flux_rs::sig(fn(&mut Self, at: u64, len: u64) -> bool)]
-    fn zero(&mut self, at: u64, len: u64) -> bool;
+    /// - 後: 領域の中なら `span` を 0 にして `true`。外へ出るなら何もせず `false` @test(baseline_blocks_with_the_fast_path_run_the_same)
+    #[flux_rs::sig(fn(&mut Self, Range<u64>) -> bool)]
+    fn zero(&mut self, span: Range<u64>) -> bool;
 }
 
 /// 翻訳したブロックが直に読み書きできる記憶の中に置いた領域 (Wasm の実行器だけが作る)。
@@ -138,8 +139,9 @@ impl Region for VecRegion {
         })
     }
 
-    #[flux_rs::sig(fn(&mut Self, at: u64, len: u64) -> bool)]
-    fn zero(&mut self, at: u64, len: u64) -> bool {
+    #[flux_rs::sig(fn(&mut Self, Range<u64>) -> bool)]
+    fn zero(&mut self, Range { start: at, end }: Range<u64>) -> bool {
+        let len = end.saturating_sub(at);
         let limit = self.bytes.len();
         let Ok(len) = usize::try_from(len) else { return false };
         let Some(range) = span(at, len, limit) else { return false };
@@ -202,9 +204,9 @@ impl Region for LinearRegion {
         self.0.write(at, data)
     }
 
-    #[flux_rs::sig(fn(&mut Self, at: u64, len: u64) -> bool)]
-    fn zero(&mut self, at: u64, len: u64) -> bool {
-        self.0.zero(at, len)
+    #[flux_rs::sig(fn(&mut Self, Range<u64>) -> bool)]
+    fn zero(&mut self, span: Range<u64>) -> bool {
+        self.0.zero(span)
     }
 }
 

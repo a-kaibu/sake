@@ -63,7 +63,7 @@ proptest! {
     fn a_name_is_written_in_either_form(id: u16, size in 0_u32..80, japanese in any::<bool>(), form_is_wide in any::<bool>()) {
         let mut state = State { japanese, ..State::default() };
         let call = if form_is_wide { ver_language_name_w } else { ver_language_name_a };
-        let count = call(&mut state, (Number(u32::from(id)), Va::new(BASE), Number(size))).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?.value;
+        let count = call(&mut state, (Number(u32::from(id)), Va::new(BASE), Number(size)))?.value;
         prop_assert_eq!(state.loads, 1);
         let width = if form_is_wide { 2 } else { 1 };
         prop_assert!(count < size.max(1));

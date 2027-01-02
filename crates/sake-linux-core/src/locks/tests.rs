@@ -1,5 +1,6 @@
 use proptest::prelude::*;
 
+use super::listed::{Family, Inode, Line, Listing, listed};
 use super::{Bases, END, Flock, Layout, range};
 use crate::errno::Errno;
 
@@ -37,5 +38,27 @@ proptest! {
         if base.is_none() {
             prop_assert_eq!(found, Err(Errno::Invalid));
         }
+    }
+}
+
+proptest! {
+    // 待っている行は、待たせる鍵の行の後に同じ番号で `->` を付けて並び、行の数は鍵と待つものの数の和。
+    #[test]
+    fn waiters_follow_their_lock_with_its_number(counts in proptest::collection::vec(0_usize..3, 0..6), number: u64) {
+        let line = Line { family: Family::Posix, exclusive: true, pid: Some(1), first: 0, last: END };
+        let file = Inode { device: 32, number };
+        let listings: Vec<Listing> = counts.iter().map(|&waiting| Listing { line, file, waiters: vec![Line { pid: None, ..line }; waiting] }).collect();
+        let text = String::from_utf8(listed(&listings)).unwrap();
+        let mut lines = text.lines();
+        for (at, &waiting) in (1..).zip(&counts) {
+            let at: u64 = at;
+            let held = format!("{at}: POSIX  ADVISORY  WRITE 1 00:20:{number} 0 EOF");
+            prop_assert_eq!(lines.next(), Some(held.as_str()));
+            for _ in 0..waiting {
+                let waiter = format!("{at}: -> POSIX  ADVISORY  WRITE -1 00:20:{number} 0 EOF");
+                prop_assert_eq!(lines.next(), Some(waiter.as_str()));
+            }
+        }
+        prop_assert_eq!(lines.next(), None);
     }
 }

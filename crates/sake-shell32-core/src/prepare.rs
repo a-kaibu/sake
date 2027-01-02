@@ -13,7 +13,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::{Ansi, Flags, Hwnd, TextIn};
 use sake_winapi::error::WinError;
@@ -128,7 +128,7 @@ pub fn sh_path_prepare_for_write_a(state: &mut dyn Shell, (_owner, site, path, f
     if site.get() != 0 || flags.0 & !(DIR_CREATE | IGNORE_FILE_NAME | NO_WRITE_CHECK) != 0 {
         return Err(refused(case));
     }
-    let given = refuse_fault(read_text(state.files(), path.va(), Chars::Ansi), case)?;
+    let given = refuse_fault(read_text(state.files(), path.va(), Encoding::Ansi), case)?;
     let name = if flags.0 & IGNORE_FILE_NAME != 0 { without_file_name(&given) } else { &given[..] };
     let form = form(name).ok_or_else(|| refused(case))?;
     let found = match form {

@@ -47,7 +47,7 @@ proptest! {
     #[test]
     fn a_patch_stays_inside_the_clip(x in -4..12_i32, y in -4..12_i32, width in 0..12_i32, height in 0..12_i32) {
         let table = canvas();
-        let target = draw_target(&table, Hdc(DC)).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+        let target = draw_target(&table, Hdc(DC))?;
         prop_assert_eq!(table.dc(Hgdi(DC)).map(|held| target_on(&table, held).is_ok()), Some(true));
         let covered = patch(&target, Bits::Narrow, Point { x, y }, Size { width, height });
         prop_assert_eq!(covered.intersect_region(&target.clip), covered);
