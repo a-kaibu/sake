@@ -50,6 +50,37 @@ static void copied(const char *name, void *to, const DWORD *at, void *from, cons
     line(name, SLOT(CALL3, to, BITMAP_COPY_FROM_BITMAP)(to, (DWORD)at, (DWORD)from, (DWORD)source));
 }
 
+/* Map した画素が、その後の写しで変わるか。 */
+static void held(void) {
+    DWORD rect[2] = {0, 0};
+    const DWORD *bits;
+    DWORD x;
+    copied("held.filled", reader, 0, plain, 0);
+    line("held.map", SLOT(CALL2, reader, BITMAP_MAP)(reader, MAP_READ, (DWORD)rect));
+    copied("held.copy", reader, 0, first, 0);
+    bits = (const DWORD *)rect[1];
+    for (x = 0; x < 4; x++) line("  kept", bits[x]);
+    unmapped("held.unmap", reader);
+    mapped("held.remap", reader, MAP_READ);
+    unmapped("held.unmap.again", reader);
+}
+
+/* 幅の違うビットマップの一行のバイト数。 */
+static void widths(void) {
+    static const DWORD reader_properties[6] = {BGRA, PREMULTIPLIED, 0, 0, 6, 0};
+    static const DWORD sizes[] = {1, 3, 5, 16, 17, 100, 257};
+    DWORD i, rect[2];
+    for (i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
+        void *made = NULL;
+        line("width", sizes[i]);
+        line("  made", SLOT(CALL6, context, CONTEXT_CREATE_BITMAP)(context, sizes[i], 3, 0, 0, (DWORD)reader_properties, (DWORD)&made));
+        line("  map", SLOT(CALL2, made, BITMAP_MAP)(made, MAP_READ, (DWORD)rect));
+        line("  pitch", rect[0]);
+        unmapped("  unmap", made);
+        release_line("  release", made);
+    }
+}
+
 void entry(void) {
     static const DWORD target_properties[6] = {BGRA, PREMULTIPLIED, 0, 0, 1, 0};
     static const DWORD reader_properties[6] = {BGRA, PREMULTIPLIED, 0, 0, 6, 0};
@@ -111,6 +142,9 @@ void entry(void) {
     begin(context);
     SLOT(CALL5, context, TARGET_DRAW_BITMAP)(context, (DWORD)reader, 0, ONE, 0, 0);
     line("draw reader", end(context));
+
+    held();
+    widths();
 
     aimed(NULL);
     release_line("reader.release", reader);
