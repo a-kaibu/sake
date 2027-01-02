@@ -3,6 +3,7 @@
 //! マッピングそのものの記録は kome にあり、ここからは [`Mapper`] の口だけで触る。試験は偽の [`Mapper`] を使い、
 //! 資源が尽きる場面を差し込む。
 
+use core::ops::Range;
 use kome::{BackingId, ProcessId, Prot, Resource};
 use sake_ordered::BTreeMap;
 use sake_save::Save;
@@ -45,13 +46,24 @@ pub struct Mapped {
     pub backed: bool,
 }
 
+/// 探す空き。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Gap {
+    /// バイト数。
+    pub len: u32,
+    /// 始まりの境。
+    pub align: u32,
+    /// 探す所。
+    pub within: Region,
+}
+
 /// 一つのプロセスのマッピングを置く・外す・調べる口。
 pub trait Mapper {
-    /// `within` の中の、`align` の境の `len` バイトの空き。
+    /// `gap` に合う空き。
     ///
     /// # Errors
     /// kome の失敗。
-    fn find_free(&mut self, len: u32, align: u32, within: Region) -> Result<Option<u32>, Halt>;
+    fn find_free(&mut self, gap: Gap) -> Result<Option<u32>, Halt>;
 
     /// 番地 `at` を含むか、それより後の最初のマッピング。
     ///
@@ -107,8 +119,8 @@ pub trait Mapper {
     /// 何も置かれていないページ。
     fn shown(&mut self, page: u32) -> Result<Option<BackingId>, Halt>;
 
-    /// `at` から `end` の手前で、まだ書いていない写しのページかどうかと、その並びの終わり。
-    fn unwritten(&mut self, at: u32, end: u32) -> (bool, u32);
+    /// `pages` の始まりから終わりの手前で、まだ書いていない写しのページかどうかと、その並びの終わり。
+    fn unwritten(&mut self, pages: Range<u32>) -> (bool, u32);
 }
 
 /// 写像の見え方。

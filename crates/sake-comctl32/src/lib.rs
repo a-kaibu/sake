@@ -34,6 +34,8 @@ pub struct Comctl32 {
     destroyed: sake_ordered::BTreeSet<u32>,
     /// 画像の並びを流れから読んだことがあるか (初めて読んだときだけ最後のエラーが 0 になる)。
     listed: bool,
+    /// ImageList_GetIcon でアイコンを作ったことがあるか (初めて作るときだけ最後のエラーが 0 になる)。
+    extracted: bool,
     /// 作ったプロパティシートのページ (ハンドルごと)。
     pages: sake_ordered::BTreeMap<u32, sake_comctl32_core::sheet::calls::SheetPage>,
     /// 版 5.82 の InitializeFlatSB が手続きを差し替えたウィンドウと、元の手続き。

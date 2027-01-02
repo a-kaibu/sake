@@ -96,7 +96,7 @@ fn a_batch_runs_each_block_like_its_own_module() {
         let budget = u64::try_from(block.insts).unwrap();
         for base in [DATA, 0] {
             cpu.set_reg(Reg::Ebp, base);
-            called_like_the_reference(&mut engine, module, code, cpu, &ram, budget, &format!("{bytes:02x?}"));
+            called_like_the_reference(&mut engine, module, code.clone(), cpu, &ram, budget, &format!("{bytes:02x?}"));
         }
     }
     for module in modules {

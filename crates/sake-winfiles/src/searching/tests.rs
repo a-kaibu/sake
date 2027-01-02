@@ -60,7 +60,7 @@ proptest! {
             let row = if wide { find_first_file_w } else { find_first_file_a };
             row(&mut world, (name, data))
         };
-        let handle = first.map(|answer| answer.value).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+        let handle = first.map(|answer| answer.value)?;
         let next = if wide { find_next_file_w } else { find_next_file_a };
         // `.`・`..`・a・b の四つ。
         for _ in 0..3 {

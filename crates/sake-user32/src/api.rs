@@ -24,7 +24,7 @@ use super::imewnd::Known;
 use super::seq::Step;
 use sake_user32_core::timers::calls::{kill_timer, set_timer};
 use sake_user32_core::callproc::{CallWindowProcA, CallWindowProcW};
-use super::msg::{sending, dispatch_message_a, get_message_a};
+use super::msg::{sending, dispatch_message_a};
 use super::{Hwnd, Window};
 use sake::end::End;
 use sake::guest::Va;
@@ -58,7 +58,7 @@ pub static APIS: [Api; 61] = [
     row!(User32, "CallWindowProcA", narrow step(crate::longs::calling) CallWindowProcA, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "PostMessageA", step(crate::msg::queued::postal) sake_user32_core::posting::PostMessage<false, crate::seq::Step>),
     row!(User32, "PostThreadMessageA", narrow step(crate::msg::queued::postal) sake_user32_core::posting::PostThreadMessage<false, crate::seq::Step>, crate::frame::FirstUse::UNMEASURED),
-    row!(User32, "GetMessageA", portable get_message_a),
+    row!(User32, "GetMessageA", step(super::msg::looking) sake_user32_core::retrieving::GetMessage),
     row!(User32, "DispatchMessageA", portable dispatch_message_a),
     row!(User32, "PostQuitMessage", step(crate::msg::queued::queuing) sake_user32_core::queued::PostQuitMessage<crate::seq::Step>),
     row!(User32, "SetTimer", address_answer pure(timing) set_timer::<Step, Known<'_>>),

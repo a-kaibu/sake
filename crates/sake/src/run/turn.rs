@@ -111,7 +111,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             Exit::Fault(memory_fault) => win.raise_fault(&mut env, thread, cpu.eip, memory_fault, fault),
             Exit::TimeStamp => win.time_stamp(&mut env, thread),
             Exit::LoadSegment(load) => Err(End::Unsupported(Unsupported::Segment { eip: cpu.eip, selector: load.selector() })),
-            Exit::Trap(trap) => exception(cpu.eip, trap, cpu.sse.mxcsr()).and_then(|exception| win.raise(&mut env, thread, exception)),
+            Exit::Trap(trap) => exception(sake_kernel32_core::exception::trap::Stopped { eip: cpu.eip, trap, mxcsr: cpu.sse.mxcsr() }).and_then(|exception| win.raise(&mut env, thread, exception)),
             Exit::Unsupported(unsupported) => Err(End::Unsupported(Unsupported::instruction(unsupported.eip, &unsupported.bytes, unsupported.len))),
         });
         if let Some(captured) = captured {

@@ -1,0 +1,55 @@
+nestpush: start
+peeked_all=0x00000001
+peeked_all=0x00000001
+before focus=top active=top capture=0 pushed=0x00000000
+down
+proc=panel msg=0x00000210 wparam=0x00000201 lparam=0x001e0028
+proc=top msg=0x00000210 wparam=0x00000201 lparam=0x00280032
+proc=panel msg=0x00000021 window=top lparam=0x02010001
+  proc=top msg=0x00000021 window=top lparam=0x02010001
+  ret=top msg=0x00000021 result=0x00000001
+ret=panel msg=0x00000021 result=0x00000001
+proc=panel msg=0x00000020 window=push
+  proc=top msg=0x00000020 window=push
+  ret=top msg=0x00000020 result=0x00000000
+ret=panel msg=0x00000020 result=0x00000000
+peek=push msg=0x00000201 wparam=0x00000001 lparam=0x000a0014
+proc=top msg=0x00000008 window=push lparam=0x00000000
+ret=top msg=0x00000008 result=0x00000000
+proc=top msg=0x00000281 wparam=0x00000000 lparam=0xc000000f
+ret=top msg=0x00000281 result=0x00000000
+held focus=push active=top capture=push pushed=0x00000004
+up
+peek=push msg=0x00000202 wparam=0x00000000 lparam=0x000a0014
+proc=panel msg=0x00000111 wparam=0x00000002 window=push
+proc=panel msg=0x00000020 window=push
+  proc=top msg=0x00000020 window=push
+  ret=top msg=0x00000020 result=0x00000000
+ret=panel msg=0x00000020 result=0x00000000
+peek=push msg=0x00000200 wparam=0x00000000 lparam=0x000a0014
+released focus=push active=top capture=0 pushed=0x00000000
+peeked_all=0x00000001
+peeked_all=0x00000001
+quiet.down
+proc=quiet msg=0x00000210 wparam=0x00000201 lparam=0x001e0028
+proc=top msg=0x00000210 wparam=0x00000201 lparam=0x00960032
+proc=quiet msg=0x00000021 window=top lparam=0x02010001
+  proc=top msg=0x00000021 window=top lparam=0x02010001
+  ret=top msg=0x00000021 result=0x00000001
+ret=quiet msg=0x00000021 result=0x00000001
+proc=quiet msg=0x00000020 window=rest
+  proc=top msg=0x00000020 window=rest
+  ret=top msg=0x00000020 result=0x00000000
+ret=quiet msg=0x00000020 result=0x00000000
+peek=rest msg=0x00000201 wparam=0x00000001 lparam=0x000a0014
+peek=push msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+quiet.up
+peek=rest msg=0x00000202 wparam=0x00000000 lparam=0x000a0014
+proc=quiet msg=0x00000111 wparam=0x00000006 window=rest
+proc=quiet msg=0x00000020 window=rest
+  proc=top msg=0x00000020 window=rest
+  ret=top msg=0x00000020 result=0x00000000
+ret=quiet msg=0x00000020 result=0x00000000
+peek=rest msg=0x00000200 wparam=0x00000000 lparam=0x000a0014
+quiet focus=rest active=top capture=0 pushed=0x00000000
+nestpush: end

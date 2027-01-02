@@ -23,7 +23,7 @@ proptest! {
         prop_assume!(pressed < count && default < count);
         let mut fake = Fake::new(count);
         fake.buttons = (0..count).map(|at| (child(at), at == default)).collect();
-        let acts = press(&fake, DIALOG, child(pressed)).map_err(|case| TestCaseError::fail(format!("{case:?}")))?;
+        let acts = press(&fake, DIALOG, child(pressed))?;
         let became = Act::Default { hwnd: child(pressed), default: true };
         prop_assert!(acts.contains(&became));
         let asked = acts.contains(&send(DIALOG, DM_GETDEFID, 0, 0));
@@ -52,7 +52,7 @@ proptest! {
         let fake = Fake::new(3);
         let mut down = crate::dialog::fake::msg(child(at), 0x0100);
         down.wparam = vk;
-        let acts = keys(&fake, DIALOG, down).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+        let acts = keys(&fake, DIALOG, down)?;
         let asked = matches!(acts.as_deref(), Some([Act::AskKey { hwnd, key }, Act::Follow(_)]) if *hwnd == child(at) && key.message() == down);
         prop_assert!(asked);
         let released = crate::dialog::fake::msg(child(at), 0x0101);

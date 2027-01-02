@@ -10,11 +10,14 @@ mod tests;
 
 pub use query::{Enumerate, Listed, Queried, Query, Querying};
 
+use std::marker::PhantomData;
+
 use sake_advapi32_core::account::MACHINE_NAME;
 use sake_kernel32_core::sessions::Server;
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 use sake_winapi::args::Handle;
+use sake_winapi::encoding::{Encoding, Form};
 use sake_winapi::guest::{Guest, OrFault, Va};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
@@ -54,25 +57,24 @@ pub struct Serving<'a> {
 }
 
 /// 名前を読んで相手を決める。空の番地は空の名前。
-fn named<const WIDE: bool>(guest: &mut Guest<'_>, name: Va) -> Result<Server, Halt> {
+fn named(guest: &mut Guest<'_>, name: Va, encoding: Encoding) -> Result<Server, Halt> {
     let unreadable = || Halt::Refused(Wtsapi32Case::UnreadableServerName.into());
     if name.get() == 0 {
         return Ok(Server::named(&[], MACHINE_NAME));
     }
-    let units: Vec<u16> = if WIDE {
-        guest.wide_string(name, NAME_LIMIT).or_fault()?.ok().flatten().ok_or_else(unreadable)?
-    } else {
-        guest.c_string(name, NAME_LIMIT).or_fault()?.ok().flatten().ok_or_else(unreadable)?.into_iter().map(u16::from).collect()
+    let units: Vec<u16> = match encoding {
+        Encoding::Wide =>         guest.wide_string(name, NAME_LIMIT).or_fault()?.ok().flatten().ok_or_else(unreadable)?,
+        Encoding::Ansi =>         guest.c_string(name, NAME_LIMIT).or_fault()?.ok().flatten().ok_or_else(unreadable)?.into_iter().map(u16::from).collect(),
     };
     Ok(Server::named(&units, MACHINE_NAME))
 }
 
-/// `WTSOpenServerA` (`WIDE` は偽) と `WTSOpenServerW`。
+/// `WTSOpenServerA` と `WTSOpenServerW`。
 ///
 /// # 契約
 /// - 拒む: 読めない名前と取れないヒープは `Refused`
 /// - 後: ハンドルを返して最後のエラーを 0 にする @test(opening_and_closing_a_server) @test(sake::guests wtsquery::the_default_host_matches_windows)
-pub struct Open<const WIDE: bool>;
+pub struct Open<F>(PhantomData<F>);
 
 /// [`Open`] の続き。
 #[derive(Clone, Copy, Debug, Save)]
@@ -80,14 +82,14 @@ pub struct Opening {
     server: Server,
 }
 
-impl<const WIDE: bool> Operation for Open<WIDE> {
+impl<F: Form> Operation for Open<F> {
     type Args = (Va,);
     type State<'a> = Serving<'a>;
     type Ask = Block;
     type Next = Opening;
 
     fn start(mut state: Serving<'_>, (name,): (Va,)) -> Result<Step<Block, Opening>, Halt> {
-        let server = named::<WIDE>(&mut state.guest, name)?;
+        let server = named(&mut state.guest, name, F::ENCODING)?;
         Ok(Step::Ask(Block { size: HANDLE_SIZE }, Opening { server }))
     }
 

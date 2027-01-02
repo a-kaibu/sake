@@ -7,10 +7,10 @@ use crate::processes::Process;
 use crate::store::Store;
 use crate::tree::{Fixed, IdFile, Magic, MountList, NewBody, NodeId, Origin, RIGHTS, Told, Tree};
 
-use super::{PROCESS_DIRECTORY, SECRET_RIGHTS, SETTING_RIGHTS, TOLD_RIGHTS};
+use super::{MEMORY_RIGHTS, PROCESS_DIRECTORY, SECRET_RIGHTS, SETTING_RIGHTS, TOLD_RIGHTS};
 
 /// `/proc/<番号>` の中の、ディレクトリでない名前。
-const FILES: [&[u8]; 15] = [b"cgroup", b"statm", b"exe", b"cwd", b"root", b"cmdline", b"stat", b"mounts", b"mountinfo", b"comm", b"environ", b"status", b"maps", b"uid_map", b"gid_map"];
+const FILES: [&[u8]; 16] = [b"cgroup", b"statm", b"exe", b"cwd", b"root", b"cmdline", b"stat", b"mounts", b"mountinfo", b"comm", b"environ", b"status", b"mem", b"maps", b"uid_map", b"gid_map"];
 /// `net` の中の名前。
 const NETWORK_FILES: [&[u8]; 6] = [b"tcp", b"udp", b"raw", b"unix", b"route", b"dev"];
 
@@ -142,7 +142,8 @@ impl<S: Store> Files<S> {
             self.expose(&[inner, name].concat(), NewBody::Magic(magic), (own, RIGHTS), system)?;
         }
         for (name, told, rights) in [
-            (&b"/maps"[..], Told::Maps(told_of), TOLD_RIGHTS),
+            (&b"/mem"[..], Told::AddressSpace(told_of), MEMORY_RIGHTS),
+            (b"/maps", Told::Maps(told_of), TOLD_RIGHTS),
             (b"/statm", Told::Sizes(told_of), TOLD_RIGHTS),
             (b"/cgroup", Told::Fixed(Fixed::ControlGroups), TOLD_RIGHTS),
             (b"/stat", Told::Status(told_of), TOLD_RIGHTS),
@@ -248,7 +249,7 @@ impl Tree {
 }
 
 /// `text` の一つの名前。
-fn named(rules: &Rules, text: &[u8]) -> Answer<Name> {
+pub(super) fn named(rules: &Rules, text: &[u8]) -> Answer<Name> {
     match parts(rules, text)?.pop() {
         Some(Step { part: Part::Named(name), .. }) => Ok(name),
         Some(_) | None => Err(Refusal::Invalid.into()),

@@ -1,0 +1,16 @@
+wasapinone: start
+initialize=0x00000000
+create=0x00000000
+list=0x00000000 error=0x000004d2
+count=0x00000000 error=0x000004d2
+  count=0x00000000
+item=0x80070057 error=0x000004d2
+  made=null
+release=0x00000000
+console=0x80070490 error=0x000004d2
+  made=null
+multimedia=0x80070490 error=0x000004d2
+  made=null
+communications=0x80070490 error=0x000004d2
+  made=null
+wasapinone: end

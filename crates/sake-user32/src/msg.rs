@@ -1,11 +1,14 @@
 //! メッセージとタイマの関数: 送る (手続きを直に呼ぶ)、投函する、取り出す (待つ)、配る、タイマ。
 
-use sake::win::args::{Flags, MessageNumber};
+use sake_user32_core::retrieving::{Failed, Looking, Lookup, Taken, Wait};
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_save::Save;
+use core::fmt::Debug;
+use sake::win::args::MessageNumber;
 use crate::cases::User32Case;
 use sake::win::{ctx::Ctx, portable::MsgAt};
 use crate::User;
 use crate::seq::Words;
-use sake_user32_core::changes::MessageRange;
 use kome::{SignalMode, SignalOp, SignalSpec, ThreadId};
 
 pub(crate) mod queued;
@@ -21,7 +24,7 @@ pub(crate) use send::sending;
 use super::retrieve::{How, Out, Retrieve, retrieve_with};
 pub(crate) use super::message::read_msg;
 use super::message::words;
-use super::{Encoding, Filter, Hwnd, Message, Queue, Target, TickCount, WM_TIMER};
+use super::{Encoding, Filter, Hwnd, Message, Queue, TickCount, WM_TIMER};
 use sake::end::{End, or_limit};
 
 use sake::win::api::{FALSE, unsupported};
@@ -29,11 +32,7 @@ use crate::then::UserThen;
 use sake::win::callback::{Arg, Callback};
 use sake::win::{Env, Reply, state};
 
-/// GetMessageA・PeekMessageA の hwnd の -1 (スレッドへのメッセージだけ)。
-pub(super) const THREAD_ONLY: u32 = 0xFFFF_FFFF;
-/// PM_REMOVE・PM_NOYIELD。
-const PM_REMOVE: u32 = 0x0001;
-const PM_NOYIELD: u32 = 0x0002;
+pub(super) use sake_user32_core::retrieving::THREAD_ONLY;
 
 /// `thread` の列を、無ければ作る。
 ///
@@ -100,43 +99,39 @@ pub(crate) fn signal_from(env: &mut Env<'_>, thread: ThreadId, object: kome::Obj
     Ok(())
 }
 
-/// GetMessageA・PeekMessageA の hwnd を選び方にする。無効なウィンドウなら `None`。
-fn target(ctx: &Ctx<'_, '_, User>, hwnd: u32) -> Option<Target> {
-    match hwnd {
-        0 => Some(Target::Any),
-        THREAD_ONLY => Some(Target::Thread),
-        hwnd => ctx.dll().window(hwnd).map(|_| Target::Window(Hwnd(hwnd))),
+/// GetMessage と PeekMessage の借りる状態。
+pub(crate) fn looking<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Looking<'a> {
+    Looking { windows: &ctx.dll().windows }
+}
+
+impl Carry<User> for Lookup {
+    /// # 契約
+    /// - 拒む: 取り出せないか、[`super::imewnd::missing`] の拒むハンドルなら `End`
+    /// - 後: 無効なウィンドウの答えを返すか、取り出す (待つ) @test(sake::guests msgwide::the_default_host_matches_windows)
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, _: Keep<N>) -> Result<Carried<(), N>, End> {
+        let thread = ctx.at().thread;
+        let reply = match self {
+            Lookup::Missing { hwnd, answer } => {
+                let value = match answer {
+                    Failed::Error => u32::MAX,
+                    Failed::Nothing => FALSE,
+                };
+                super::imewnd::missing(ctx, hwnd, crate::imewnd::Answer(value))?
+            }
+            Lookup::Take { out, filter, wait } => {
+                let how = match wait {
+                    Wait::Block => How::Get,
+                    Wait::Poll(taken) => How::Peek { remove: taken == Taken::Removed },
+                };
+                retrieve_with(ctx, thread, Retrieve::new(Out::Guest(out), filter, how))?
+            }
+        };
+        Ok(Carried::Later(reply))
     }
-}
 
-/// 無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。そうでなければ (PM_REMOVE なら取り除いて) 取り出し、無ければ 0。
-#[flux_rs::spec(fn(&mut Ctx<User>, (MsgAt, Hwnd, MessageNumber, MessageNumber, Flags)) -> Result<Reply, End>)]
-pub(crate) fn peek_message(ctx: &mut Ctx<'_, '_, User>, args: (MsgAt, Hwnd, MessageNumber, MessageNumber, Flags)) -> Result<Reply, End> {
-    peek_message_of(ctx, "PeekMessageA", args)
-}
-
-/// PeekMessageA と PeekMessageW の共通 (`api` はどちらか)。列に入る WM_CHAR は ASCII だけなので、文字の値も同じ。
-///
-/// # 契約
-/// - 拒む: PM_QS_* の指定、または取り出せなければ `End`
-/// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。そうでなければ (PM_REMOVE なら取り除いて) 取り出し、無ければ 0 @test(sake::guests msgwide::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, (MsgAt, Hwnd, MessageNumber, MessageNumber, Flags)) -> Result<Reply, End>)]
-pub(super) fn peek_message_of(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (msg, hwnd, first, last, flags): (MsgAt, Hwnd, MessageNumber, MessageNumber, Flags)) -> Result<Reply, End> {
-    let at = ctx.at();
-    if flags.0 & !(PM_REMOVE | PM_NOYIELD) != 0 {
-        return Err(unsupported(api, User32Case::QueueStatusFilter));
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("メッセージの取り出しは頼みから戻らない"))
     }
-    let Some(target) = target(ctx, hwnd.0) else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(FALSE)) };
-    let how = How::Peek { remove: flags.0 & PM_REMOVE != 0 };
-    retrieve_with(ctx, at.thread, Retrieve::new(Out::Guest(msg), Filter::new(target, MessageRange { first: first.0, last: last.0 }), how))
-}
-
-/// 無効なウィンドウは INVALID_WINDOW_HANDLE で -1。そうでなければ取り出す (無ければ待つ)。
-#[flux_rs::spec(fn(&mut Ctx<User>, (MsgAt, Hwnd, MessageNumber, MessageNumber)) -> Result<Reply, End>)]
-pub(super) fn get_message_a(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, first, last): (MsgAt, Hwnd, MessageNumber, MessageNumber)) -> Result<Reply, End> {
-    let at = ctx.at();
-    let Some(target) = target(ctx, hwnd.0) else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(u32::MAX)) };
-    retrieve(ctx, at.thread, Out::Guest(msg), Filter::new(target, MessageRange { first: first.0, last: last.0 }))
 }
 
 /// GetMessageA の取り出し (待ちが解けた後も)。
