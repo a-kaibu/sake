@@ -1,5 +1,6 @@
 //! SetPixelFormat で決まった、書き出す画素の形式。入れ物ごとに選び方が違う。
 
+use crate::refusal::Refusal;
 use sake_save::Save;
 
 use sake_image::png_write::row_length;
@@ -93,10 +94,10 @@ impl Chosen {
     /// - 拒む: BMP は書き手を持たないので止まる。他は [`png::fed`] と [`jpeg::fed`] の拒むもの
     /// - 後: 書き手の答え @test(sake::guests wicencpng::the_default_host_matches_windows) @test(sake::guests wicencjpg::the_default_host_matches_windows)
     /// - 失敗: 何も変えないのは止まるときだけ
-    pub(super) fn fed(self, draft: &mut Draft, rows: Vec<u8>) -> Result<Vec<u8>, Halt> {
+    pub(super) fn fed(self, draft: &mut Draft, rows: Vec<u8>) -> Result<Result<Vec<u8>, Refusal>, Halt> {
         match self {
             Chosen::Bmp(_) => Err(mismatched()),
-            Chosen::Png(kind) => png::fed(draft, kind, rows),
+            Chosen::Png(kind) => png::fed(draft, kind, rows).map(Ok),
             Chosen::Jpeg(kind) => jpeg::fed(draft, kind, &rows),
         }
     }

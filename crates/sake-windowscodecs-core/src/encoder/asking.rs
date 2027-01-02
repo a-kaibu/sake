@@ -80,6 +80,15 @@ pub enum Wanted {
     },
     /// CoTaskMemAlloc の `0` バイトのブロック。
     Block(u32),
+    /// 下限 `lower` の SAFEARRAY を作り、`bytes` を写す。
+    Array {
+        /// 要素の大きさ。
+        element: u32,
+        /// 下限。
+        lower: i32,
+        /// 要素を並べたバイト。
+        bytes: Vec<u8>,
+    },
     /// WIC の源 `source` の矩形の画素を、詰めた行で読む。
     Row {
         /// 源。
@@ -141,6 +150,8 @@ pub enum Supplied {
     Row(Vec<u8>),
     /// 取ったブロック。
     Block(Option<u32>),
+    /// 作った SAFEARRAY。作れなければ `None`。
+    Array(Option<u32>),
 }
 
 impl Ask for Wanted {
@@ -254,4 +265,12 @@ pub(super) fn only_null(addr: u32) -> Result<Answer, Halt> {
         return Err(unmeasured());
     }
     settled(Err(Stop::Refused(Refusal::InvalidArgument)))
+}
+
+/// 配列を写した方法の答え。Windows の写し (SafeArrayCopy) は最後のエラーを 0 にする。
+///
+/// # 契約
+/// - 後: `arrays` なら答えが最後のエラーを 0 にする @test(sake::guests wicenctab::the_default_host_matches_windows) @test(a_copied_array_clears_the_last_error)
+pub(crate) fn copied(answer: Result<Answer, Halt>, arrays: bool) -> Result<Answer, Halt> {
+    answer.map(|answer| if arrays { Answer { error: Some(WinError::code::<0>()), ..answer } } else { answer })
 }

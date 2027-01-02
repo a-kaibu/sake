@@ -7,18 +7,21 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use crate::answering::{Stop, foreign, settled};
+use crate::cases::WindowscodecsCase;
 use crate::object::Object;
 use crate::refusal::Refusal;
 use crate::source::Objects;
 
-use super::asking::{Next, Notice, State, Stepped, Supplied, Wanted, finished, mismatched};
-use super::options::{Bag, Property};
+use super::asking::{copied, Next, Notice, State, Stepped, Supplied, Wanted, finished, mismatched};
+use super::options::{Array, Bag, Holds, Property, Written};
 
 mod layout;
+mod read;
 #[cfg(test)]
 mod tests;
 
-use layout::{Layout, variant};
+use layout::Layout;
+pub use read::{Read, Reading};
 
 /// 名前として読む文字の上限。性質の名前より長い名前は、どれにも当たらない。
 const NAME: usize = 64;
@@ -64,6 +67,9 @@ pub struct Writing {
     values: Va,
 }
 
+/// 読める配列のバイト数の上限。表の性質が受けるどの長さよりずっと大きい。
+const ARRAY: u32 = 0x1_0000;
+
 /// IPropertyBag2::Write。
 pub struct Write;
 
@@ -86,7 +92,7 @@ impl Operation for Write {
     }
 
     /// # 契約
-    /// - 拒む: 読めなければ access violation。配列の性質の値は止まる
+    /// - 拒む: 読めなければ access violation。一次元でない配列と、要素の大きさの違う配列は `UnmeasuredOption` で止まる
     /// - 後: 順に [`Bag::write`] し、断ったところで終える @test(sake::guests wicencpopt::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::bag::tests::written_values_are_read_back_from_memory)
     fn resume(state: State<'_>, next: Next, supplied: Supplied) -> Stepped {
         let (Next::Writing(writing), Supplied::Done) = (next, supplied) else { return Err(mismatched()) };
@@ -94,74 +100,44 @@ impl Operation for Write {
     }
 }
 
+/// `at` の番地の SAFEARRAY の写し。NULL は `None`。
+fn array(guest: &mut Guest<'_>, layout: Layout, at: u32, element: u32) -> Result<Option<Array>, Halt> {
+    if at == 0 {
+        return Ok(None);
+    }
+    let found = layout.description(guest, Va::new(at))?;
+    let size = found.count.checked_mul(element).filter(|&size| size <= ARRAY);
+    let (1, true, Some(size)) = (found.dims, found.element == element, size) else {
+        return Err(Halt::Refused(WindowscodecsCase::UnmeasuredOption.into()));
+    };
+    Ok(Some(Array { lower: found.lower, bytes: guest.read_vec(Va::new(found.data), sake_num::host_len(size))? }))
+}
+
 /// `writing` の値を順に書く。
 fn stored(mut state: State<'_>, writing: Writing) -> Result<Answer, Halt> {
     let layout = Layout::of(state.word);
+    let mut arrays = false;
     for number in 0..writing.count {
-        let Some(named) = name(&mut state.guest, writing.options, layout, number)? else { return refused(Refusal::Failed) };
+        let Some(named) = name(&mut state.guest, writing.options, layout, number)? else { return copied(refused(Refusal::Failed), arrays) };
         let at = writing.values.wrapping_add(layout.variant.wrapping_mul(number));
         let [head, _, value, _] = state.guest.words::<4>(at)?;
         let [low, high, ..] = head.to_le_bytes();
-        if let Err(refusal) = bag(state.objects, writing.this)?.write(&named, u16::from_le_bytes([low, high]), value)? {
-            return refused(refusal);
-        }
-    }
-    settled(Ok(()))
-}
-
-/// 読むことを知らせるのを待つ Read。
-#[derive(Clone, Copy, Debug, sake_save::Save)]
-pub struct Reading {
-    this: u32,
-    count: u32,
-    options: Va,
-    values: Va,
-    errors: Va,
-}
-
-/// IPropertyBag2::Read。
-pub struct Read;
-
-impl Operation for Read {
-    type Args = (ComObject, DataLength, Va, Va, Va, Va);
-    type State<'a> = State<'a>;
-    type Ask = Wanted;
-    type Next = Next;
-
-    /// # 契約
-    /// - 拒む: 設定の入れ物でない物は `NotWicObject` で止まる
-    /// - 後: 0 個と NULL (エラーの記録を除く) は E_INVALIDARG。ほかは読むことを知らせる @test(sake::guests wicencbag::the_default_host_matches_windows)
-    fn start(state: State<'_>, (this, count, options, _log, values, errors): Self::Args) -> Stepped {
-        bag(state.objects, this.0)?;
-        if count.0 == 0 || options.get() == 0 || values.get() == 0 || errors.get() == 0 {
-            return refused(Refusal::InvalidArgument).map(Step::Done);
-        }
-        let reading = Reading { this: this.0, count: count.0, options, values, errors };
-        Ok(Step::Ask(Wanted::Notice(Notice::Option), Next::Reading(reading)))
-    }
-
-    /// # 契約
-    /// - 拒む: 読み書きできなければ access violation
-    /// - 後: 知らない名前は E_FAIL で、その性質から後は何も書かない。ほかは VARIANT と HRESULT の 0 を書く @test(sake::guests wicencbag::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::bag::tests::written_values_are_read_back_from_memory)
-    fn resume(state: State<'_>, next: Next, supplied: Supplied) -> Stepped {
-        let (Next::Reading(reading), Supplied::Done) = (next, supplied) else { return Err(mismatched()) };
-        answered(state, reading).map(Step::Done)
-    }
-}
-
-/// `reading` の性質の値を順に書く。
-fn answered(mut state: State<'_>, reading: Reading) -> Result<Answer, Halt> {
-    let layout = Layout::of(state.word);
-    for number in 0..reading.count {
-        let Some(named) = name(&mut state.guest, reading.options, layout, number)? else { return refused(Refusal::Failed) };
-        let (kind, value) = match bag(state.objects, reading.this)?.read(&named) {
-            Ok(read) => read,
-            Err(refusal) => return refused(refusal),
+        let holds: Holds = match bag(state.objects, writing.this)?.expects(&named, u16::from_le_bytes([low, high])) {
+            Ok(holds) => holds,
+            Err(refusal) => return copied(refused(refusal), arrays),
         };
-        state.guest.write(reading.values.wrapping_add(layout.variant.wrapping_mul(number)), &variant(layout, kind, value))?;
-        state.guest.write_words(reading.errors.wrapping_add(number.wrapping_mul(4)), &[0])?;
+        let written = match holds.element() {
+            Some(element) => {
+                arrays = true;
+                Written::Array(array(&mut state.guest, layout, value, element)?)
+            }
+            None => Written::Value(value),
+        };
+        if let Err(refusal) = bag(state.objects, writing.this)?.write(&named, written) {
+            return copied(refused(refusal), arrays);
+        }
     }
-    settled(Ok(()))
+    copied(settled(Ok(())), arrays)
 }
 
 /// 名前のブロックを待つ GetPropertyInfo。

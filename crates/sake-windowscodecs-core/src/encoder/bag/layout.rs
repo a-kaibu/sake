@@ -1,5 +1,7 @@
 //! PROPBAG2 と VARIANT の、幅ごとの並び。
 
+use sake_winapi::guest::{Guest, Va};
+use sake_winapi::step::Halt;
 use sake_winapi::word::Word;
 
 use crate::encoder::options::Property;
@@ -13,13 +15,17 @@ pub(super) struct Layout {
     pub name: u32,
     /// VARIANT の大きさ。
     pub variant: u32,
+    /// SAFEARRAY のデータの欄の位置。
+    pub data: u32,
+    /// SAFEARRAY の範囲の位置。
+    pub bounds: u32,
 }
 
 impl Layout {
     pub(super) const fn of(word: Word) -> Self {
         match word {
-            Word::Narrow => Layout { propbag: 32, name: 12, variant: 16 },
-            Word::Wide => Layout { propbag: 40, name: 16, variant: 24 },
+            Word::Narrow => Layout { propbag: 32, name: 12, variant: 16, data: 12, bounds: 16 },
+            Word::Wide => Layout { propbag: 40, name: 16, variant: 24, data: 16, bounds: 24 },
         }
     }
 
@@ -36,6 +42,32 @@ impl Layout {
         put(8, &property.hint.to_le_bytes());
         put(self.name, &name.to_le_bytes());
         bytes
+    }
+}
+
+/// SAFEARRAY の記述の、この方法が読むところ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Description {
+    /// 次元の数。
+    pub dims: u16,
+    /// 要素の大きさ。
+    pub element: u32,
+    /// データの番地。
+    pub data: u32,
+    /// 一つ目の次元の要素の数。
+    pub count: u32,
+    /// 一つ目の次元の下限。
+    pub lower: i32,
+}
+
+impl Layout {
+    /// `at` の SAFEARRAY を読む。番地の幅でデータから後の位置が変わる。
+    pub(super) fn description(self, guest: &mut Guest<'_>, at: Va) -> Result<Description, Halt> {
+        let [shape, element] = guest.words::<2>(at)?;
+        let [data] = guest.words::<1>(at.wrapping_add(self.data))?;
+        let [count, lower] = guest.words::<2>(at.wrapping_add(self.bounds))?;
+        let [low, high, ..] = shape.to_le_bytes();
+        Ok(Description { dims: u16::from_le_bytes([low, high]), element, data, count, lower: lower.cast_signed() })
     }
 }
 

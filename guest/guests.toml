@@ -20812,6 +20812,20 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "wicenctab"
+about = "JPEG の量子化の表とハフマン表の指定のゲスト (`guest/wicenctab.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicenchuf"
+about = "libjpeg の受けないハフマン表の絵のゲスト (`guest/wicenchuf.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "wicenccmyk"
 about = "CMYK の JPEG の書き出しのゲスト (`guest/wicenccmyk.c`)。"
 golden = true
