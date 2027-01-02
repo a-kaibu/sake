@@ -248,8 +248,6 @@ pub struct User {
     /// SetWindowPos で移している途中のウィンドウの、移す先の長方形 (WM_GETMINMAXINFO で収め、
     /// WM_NCCALCSIZE の答えで移す)。
     pub placing: BTreeMap<Hwnd, Rect>,
-    /// コンボボックスの中の Edit の、背景を描いてから文字を描くまで持っておく DC ([`control::tinted`])。
-    pub lent_dcs: BTreeMap<Hwnd, sake_gdi32::Hgdi>,
     /// 渡したデスクトップとウィンドウステーションのハンドル。
     pub station: sake_user32_core::station::Handed,
     /// 見えるまま動かしている途中のウィンドウの、次の WM_NCPAINT に渡す枠の描き直しの領域 (画面の座標。[`reshape`])。

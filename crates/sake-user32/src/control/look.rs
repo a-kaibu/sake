@@ -125,6 +125,15 @@ pub fn progress_ops(size: Size<u32>, length: i64) -> Vec<Op> {
     all(drawing::progress_ops(size, length))
 }
 
+/// 中の Edit の文字の行を塗る並び。
+///
+/// # 契約
+/// - 後: [`sake_user32_core::control::combofit::band_ops`] の並び @test(sake::guests comboshow::the_default_host_matches_windows)
+#[must_use]
+pub fn band_ops(band: sake_user32_core::control::combofit::Band) -> Vec<Op> {
+    all(sake_user32_core::control::combofit::band_ops(band))
+}
+
 /// 大きさ `size` のコントロールの絵の並び。
 ///
 /// # 契約

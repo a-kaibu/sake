@@ -26,7 +26,7 @@ use crate::sent::Sender;
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
-    let sent = sequence.sent.take().ok_or(state("送ったメッセージの記録が無い"))?;
+    let mut sent = sequence.sent.take().ok_or(state("送ったメッセージの記録が無い"))?;
     let first = contents.first().map(Vec::as_slice);
     match sent.check {
         Check::Nothing => {}
@@ -127,14 +127,17 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
         Check::Control { control, part } => {
             let Some(Lent::Dc(dc)) = sent.lent else { return Err(state("コントロールの DC が無い")) };
             crate::control::paint::draw(ctx, control, part, dc, result)?;
+            // 中の Edit の背景を描いた DC は、文字の問いまで持っておく ([`crate::control::tinted`])。
+            if crate::control::tinted::holds(ctx.dll(), control, dc) {
+                sent.lent = None;
+            }
         }
     }
     // 描く確かめが使い終わってから消す。
     match sent.lent {
-        // 中の Edit の背景を描いた DC は、文字の問いまで持っておく ([`crate::control::tinted`])。
-        Some(Lent::Dc(dc)) if !crate::control::tinted::held(ctx.dll(), dc) => crate::needs::discard_dc(ctx, dc),
+        Some(Lent::Dc(dc)) => crate::needs::discard_dc(ctx, dc),
         Some(Lent::Region(region)) => crate::needs::discard_region(ctx, region),
-        Some(Lent::Dc(_)) | None => {}
+        None => {}
     }
     if let Some((bytes, fixed)) = sent.fixed {
         fixed.unchanged(Contents { sent: &bytes, got: first }).map_err(|case| unsupported(API, case))?;

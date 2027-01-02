@@ -5,6 +5,7 @@
 
 use sake_gdi32::Hgdi;
 use sake_geom::{Point, Size};
+use sake_user32_core::control::combofit::Band;
 use sake_user32_core::control::paint::Part;
 use sake_gdi32::colorref::ColorRef;
 use sake_gdi32::surface::Rgb;
@@ -17,11 +18,11 @@ use sake::win::state;
 use super::super::family;
 use super::super::needs;
 use super::super::syscolor::{Color, rgb};
-use super::look::{self, Look, Paints};
-use super::paint::{API, BLANK};
+use super::look;
+use super::paint::API;
 use super::Kind;
 use crate::cases::User32Case;
-use crate::{Hwnd, User};
+use crate::{Hwnd, Role, User};
 
 /// 親の返すブラシと色で描く種類か。
 ///
@@ -41,14 +42,14 @@ pub(super) const fn keeps(kind: &Kind, part: Part) -> bool {
 
 /// Edit `hwnd` の DC `dc` を文字の問いまで持つ。前のものは消す。
 pub(super) fn keep(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) {
-    if let Some(old) = ctx.dll_mut().lent_dcs.insert(hwnd, dc) {
-        needs::discard_dc(ctx, old);
+    if let Some(old) = ctx.dll_mut().control_mut(hwnd).and_then(|control| control.lent_dc.replace(dc.0)) {
+        needs::discard_dc(ctx, Hgdi(old));
     }
 }
 
-/// `dc` を持っているか。
-pub(crate) fn held(user: &User, dc: Hgdi) -> bool {
-    user.lent_dcs.values().any(|held| *held == dc)
+/// Edit `hwnd` が `dc` を持っているか。
+pub(crate) fn holds(user: &User, hwnd: Hwnd, dc: Hgdi) -> bool {
+    matches!(user.roles.of(hwnd), Role::Control(control) if control.lent_dc == Some(dc.0))
 }
 
 /// 文字の問いなら、背景を描いた DC を返す。使えない Edit は文字の色を灰色にする。
@@ -60,7 +61,7 @@ pub(super) fn retaken(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part) -> Re
     if part != Part::Text {
         return Ok(None);
     }
-    let Some(dc) = ctx.dll_mut().lent_dcs.remove(&hwnd) else {
+    let Some(dc) = ctx.dll_mut().control_mut(hwnd).and_then(|control| control.lent_dc.take()).map(Hgdi) else {
         return Ok(None);
     };
     if ctx.dll().window(hwnd.0).is_some_and(|window| window.style & family::WS_DISABLED != 0) {
@@ -99,6 +100,5 @@ pub(super) fn band(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, (size, origin): (Size<
         return Ok(());
     };
     let line = needs::text_size(ctx, dc, b"0")?;
-    let paints = Paints { brush: Hgdi(0), text: back };
-    needs::draw_look(ctx, dc, &look::ops(Look::EditBand { top: origin.y, height: line.height }, size, &BLANK, paints))
+    needs::draw_look(ctx, dc, &look::band_ops(Band { size, top: origin.y, height: line.height, color: back }))
 }

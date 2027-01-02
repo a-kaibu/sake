@@ -99,13 +99,6 @@ pub enum Look<B> {
     },
     /// Edit の背景。
     EditBack,
-    /// 親の DC の背景の色で塗る Edit の文字の行。
-    EditBand {
-        /// 行の上。
-        top: i64,
-        /// 行の高さ。
-        height: i64,
-    },
     /// Edit の文字。
     EditText {
         /// 使えるか。
@@ -511,7 +504,6 @@ pub fn ops<B: Copy>(look: Look<B>, Size { width, height }: Size<u32>, label: &La
         }
         Look::Combo { enabled, arrow } => combo_box(&mut ops, whole, paints.brush, enabled, arrow),
         Look::EditBack => ops.push(Draw::Brush(whole, paints.brush)),
-        Look::EditBand { top, height } => ops.push(Draw::Fill(Area { top, bottom: top.saturating_add(height), ..whole }, Ink::Given(paints.text))),
         Look::EditChosen { at } => {
             ops.push(Draw::Fill(chosen_area(label, at), Ink::System(Color::Highlight)));
             write(&mut ops, label, at, Ink::System(Color::HighlightText), Smoothing::Font);
