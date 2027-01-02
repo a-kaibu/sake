@@ -20421,3 +20421,10 @@ about = "エンコーダーの絵の設定の IPropertyBag2 のゲスト (`guest
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "wicencturn"
+about = "BitmapTransform を書いた JPEG の絵への WriteSource のゲスト (`guest/wicencturn.c`)。"
+golden = true
+exit = 42
+codepage = 1252
