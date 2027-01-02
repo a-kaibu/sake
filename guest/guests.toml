@@ -2451,6 +2451,11 @@ about = "表示リストの名前・作り方・呼び方と、呼び出しを�
 golden = true
 
 [[guest]]
+name = "glselect"
+about = "選択の描き方と名前の積み場と当たりの記録を確かめるゲスト (`guest/glselect.c`)。"
+golden = true
+
+[[guest]]
 name = "gltexel"
 about = "テクスチャの画像の形式・要素の型・画素の変え方の組を確かめるゲスト (`guest/gltexel.c`)。"
 golden = true
@@ -19262,6 +19267,12 @@ name = "gl2plane"
 about = "切り取る面を行列の作り方ごとに読むゲスト (`guest/gl2plane.c`)。"
 golden = true
 compat = true
+
+[[guest]]
+name = "x64glselect"
+about = "x64 の guest/glselect.c (`guest/x64glselect.c`)。"
+golden = true
+machine = "x64"
 
 [[guest]]
 name = "x64glset"

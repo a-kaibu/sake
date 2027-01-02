@@ -19,6 +19,7 @@ use crate::texture::Target;
 pub mod calls;
 mod job;
 mod level;
+mod picked;
 mod pixels;
 mod surface;
 #[cfg(test)]

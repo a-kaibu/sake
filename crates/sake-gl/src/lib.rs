@@ -36,6 +36,7 @@ pub mod pixel;
 pub mod query;
 pub mod range;
 pub mod render;
+pub mod select;
 pub mod raster;
 pub mod shader;
 pub mod setters;
