@@ -81,7 +81,7 @@ static void drop(const char *label, HWND hwnd) {
 }
 
 static void family(HINSTANCE module) {
-    child = CreateWindowExA(0, "SakeChildOwner", "child", 0x56B00000u, 10, 10, 200, 150, top, (HMENU)1, module, NULL);
+    child = CreateWindowExA(0, "SakeChildOwner", "child", 0x56000000u, 10, 10, 200, 150, top, (HMENU)1, module, NULL);
     watch(1, child, "child");
     grand = CreateWindowExA(0, "SakeChildOwner", "grand", 0x50000000u, 5, 5, 60, 40, child, (HMENU)2, module, NULL);
     watch(2, grand, "grand");

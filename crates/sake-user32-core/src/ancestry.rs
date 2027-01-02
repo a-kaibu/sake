@@ -136,6 +136,15 @@ const fn above(wanted: Ancestor, family: Family, style: u32) -> Option<Hwnd> {
     }
 }
 
+/// `hwnd` の親を辿った一番上の、子でないウィンドウ (GA_ROOT)。子を持ち主にして作るウィンドウは、これを持ち主にする (guest/childowner.golden)。
+///
+/// # 契約
+/// - 後: 子でないウィンドウと無いウィンドウは `hwnd` @test(ancestors_stop_where_the_chain_of_parents_ends)
+#[must_use]
+pub fn root(windows: &Windows, hwnd: Hwnd) -> Hwnd {
+    climbed(windows, hwnd, Ancestor::Root)
+}
+
 /// `hwnd` から [`above`] を辿った一番上 (GA_ROOT か GA_ROOTOWNER の答え)。
 fn climbed(windows: &Windows, hwnd: Hwnd, wanted: Ancestor) -> Hwnd {
     let mut at = hwnd;

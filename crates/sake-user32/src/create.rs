@@ -4,6 +4,7 @@
 mod system;
 
 use sake_user32_core::template::Styles;
+use sake_user32_core::ancestry;
 use sake::guest::Va;
 use sake::win::args::{Coord, Flags, Hinstance, Hmenu, Param};
 use super::api::{SIZE_RESTORED, SYSTEM_CLASSES, WM_CREATE, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_SIZE, send};
@@ -173,19 +174,19 @@ pub(super) fn enlist(user: &mut User, atom: u16) -> Result<(Hwnd, u32, u32), End
 /// CreateWindowExA に渡した持ち主 `parent` (0 でない) の、持ち主になるウィンドウ。
 ///
 /// # 契約
-/// - 拒む: 無いウィンドウ・デスクトップ・メッセージだけのウィンドウの親 (HWND_MESSAGE)・子のウィンドウ・別のスレッドのウィンドウ・WM_NCCREATE の前か破棄の途中のウィンドウ (Windows で測っていない) ならその場合
-/// - 後: 呼んだスレッドの生きた (WM_CREATE の中の作成の途中も。guest/themepop.golden) 親の無いウィンドウ @test(sake::guests ownedpop::the_default_host_matches_windows) @test(sake::guests themepop::the_default_host_matches_windows)
+/// - 拒む: 無いウィンドウ・デスクトップ・メッセージだけのウィンドウの親 (HWND_MESSAGE)・別のスレッドのウィンドウ・WM_NCCREATE の前か破棄の途中のウィンドウ (Windows で測っていない) ならその場合
+/// - 後: 呼んだスレッドの生きた (WM_CREATE の中の作成の途中も。guest/themepop.golden) 親の無いウィンドウ。子を渡されれば一番上のウィンドウ @test(sake::guests childowner::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @test(sake::guests themepop::the_default_host_matches_windows)
 fn owner_of(user: &User, thread: ThreadId, parent: u32) -> Result<Hwnd, User32Case> {
     let window = user.window(parent).ok_or(User32Case::MissingOwner)?;
     if window.thread != thread {
         return Err(User32Case::OtherThreadOwner);
     }
-    if !super::family::listed(window.family) {
-        return Err(User32Case::ChildOwner);
-    }
-    match window.life {
-        Life::Alive | Life::Creating => Ok(Hwnd(parent)),
-        Life::Unborn | Life::Destroying | Life::Freeing => Err(User32Case::OwnerNotAlive),
+    // 子を持ち主にすると、持ち主はその一番上のウィンドウ (guest/childowner.golden)。
+    let owner = ancestry::root(&user.windows, Hwnd(parent));
+    let root = user.window(owner.0).ok_or(User32Case::MissingOwner)?;
+    match (window.life, root.life) {
+        (Life::Alive | Life::Creating, Life::Alive | Life::Creating) => Ok(owner),
+        (Life::Unborn | Life::Destroying | Life::Freeing, _) | (_, Life::Unborn | Life::Destroying | Life::Freeing) => Err(User32Case::OwnerNotAlive),
     }
 }
 
