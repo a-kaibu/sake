@@ -36,6 +36,17 @@ impl Block {
     /// 限りの無い正方形。
     pub const EVERYTHING: Block = Block { left: -EDGE, top: -EDGE, right: EDGE, bottom: EDGE };
 
+    /// 装置の座標の点が乗る一画素。画素 k は k-0.5 から k+0.5 の手前まで (guest/gdiphit.golden)。
+    ///
+    /// # 契約
+    /// - 後: 列は `floor(x + 0.5)` の一つ (行も同じ) @proptest(sake_gdiplus_rules::clip::tests::an_area_is_reached_at_its_pixels)
+    #[must_use]
+    pub fn under(at: Point) -> Block {
+        let half = Real::from_bits(0x3f00_0000);
+        let (left, top) = (edge_of((at.x + half).floored()), edge_of((at.y + half).floored()));
+        Block { left, top, right: left.saturating_add(1), bottom: top.saturating_add(1) }
+    }
+
     /// 画素を一つも含まないか。
     #[must_use]
     pub const fn is_empty(self) -> bool {
@@ -123,6 +134,11 @@ fn edge(at: Real) -> i32 {
     let below = at.floored();
     let up = if Real::from_int(below).below(at) { below.saturating_add(1) } else { below };
     larger(-EDGE, smaller(EDGE, up))
+}
+
+/// 限りの無い正方形の中に切った番号。
+const fn edge_of(at: i32) -> i32 {
+    larger(-EDGE, smaller(EDGE, at))
 }
 
 /// 小さい方。

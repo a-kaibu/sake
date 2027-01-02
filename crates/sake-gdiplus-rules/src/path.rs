@@ -7,6 +7,7 @@
 mod proofs;
 #[cfg(test)]
 mod tests;
+mod edit;
 
 use crate::matrix::Matrix;
 use sake_num::{Absent, OrAbsent as _};
