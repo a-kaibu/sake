@@ -6,6 +6,8 @@
 //! - 縦と横を入れ替える向きは SetSize の大きさを見ず、絵は向きを変えた源の大きさになる。矩形を渡すと Windows が異常終了するので、
 //!   源の全体だけを書く。
 
+use std::borrow::Cow;
+
 use sake_image::Turn;
 use sake_image::{Format, Rect, Size};
 use sake_winapi::step::Halt;
@@ -61,10 +63,9 @@ pub(super) fn read(job: Job, source: Size, width: u32) -> Option<Rect> {
 /// 読んだ源の画素 `read` の向きを変え、幅 `width` で一行 `row` バイトの書き出す行にする。
 pub(super) fn rows(job: Job, from: Format, convert: Convert, (width, row): (u32, usize), read: &[u8]) -> Result<Vec<u8>, Halt> {
     let shown = Size { width, height: job.lines };
-    let turned = job.turn.map(|turn| turn.pixels(from, turn.size(shown), read));
-    let pixels = match &turned {
-        Some(turned) => turned,
-        None => read,
+    let pixels = match job.turn {
+        Some(turn) => Cow::Owned(turn.pixels(from, turn.size(shown), read)),
+        None => Cow::Borrowed(read),
     };
     let stride = pixels.len().checked_div(sake_num::host_len(job.lines)).ok_or_else(mismatched)?;
     let mut out = vec![0; row.saturating_mul(sake_num::host_len(job.lines))];
