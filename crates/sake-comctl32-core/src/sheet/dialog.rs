@@ -21,6 +21,7 @@ mod entry;
 mod gathering;
 mod icon;
 mod messages;
+mod modeless;
 mod notifying;
 mod next;
 mod opening;

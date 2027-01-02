@@ -1,0 +1,40 @@
+full
+ release answer=0x00000001 error=0x000004d2
+ release.again answer=0x00000000 error=0x00000057
+ hash.after answer=0x00000000 error=0x00000057
+ hash.add answer=0x00000000 error=0x00000057
+ hash.value answer=0x00000000 error=0x00000057
+ key.encrypt answer=0x00000000 error=0x00000057
+ key.param answer=0x00000000 error=0x00000057
+ hash.destroy answer=0x00000000 error=0x00000057
+ hash.destroy.again answer=0x00000000 error=0x00000057
+ key.destroy answer=0x00000000 error=0x00000057
+ key.destroy.again answer=0x00000000 error=0x00000057
+ spare.destroy answer=0x00000000 error=0x00000057
+aes
+ release answer=0x00000001 error=0x000004d2
+ release.again answer=0x00000000 error=0x00000057
+ hash.after answer=0x00000000 error=0x00000057
+ hash.add answer=0x00000000 error=0x00000057
+ hash.value answer=0x00000000 error=0x00000057
+ key.encrypt answer=0x00000000 error=0x00000057
+ key.param answer=0x00000000 error=0x00000057
+ hash.destroy answer=0x00000000 error=0x00000057
+ hash.destroy.again answer=0x00000000 error=0x00000057
+ key.destroy answer=0x00000000 error=0x00000057
+ key.destroy.again answer=0x00000000 error=0x00000057
+ spare.destroy answer=0x00000000 error=0x00000057
+flagged
+ release answer=0x00000000 error=0x80090009
+ release.again answer=0x00000000 error=0x00000057
+ hash.after answer=0x00000000 error=0x00000057
+ hash.add answer=0x00000000 error=0x00000057
+ hash.value answer=0x00000000 error=0x00000057
+ key.encrypt answer=0x00000000 error=0x00000057
+ key.param answer=0x00000000 error=0x00000057
+ hash.destroy answer=0x00000000 error=0x00000057
+ hash.destroy.again answer=0x00000000 error=0x00000057
+ key.destroy answer=0x00000000 error=0x00000057
+ key.destroy.again answer=0x00000000 error=0x00000057
+ spare.destroy answer=0x00000000 error=0x00000057
+cryptleak: end

@@ -242,13 +242,15 @@ impl<S: Store> Files<S> {
         Ok(Some(Move { directory, from: (source.parent, old), to: (target.parent, new), over: target.node.filter(|_| !respelled) }))
     }
 
-    /// 根から今のディレクトリまでの名前。`/` で始まる。
+    /// 根から今のディレクトリまでの名前。`/` で始まる。`chroot` した根の外に居れば、`(unreachable)` の後に本当の根からの名前。
     ///
     /// # 契約
     /// - 拒む: 消されたディレクトリなら `Refusal::NoEntry`
     /// - 後: 根からたどると今のディレクトリに着く、書かれた綴りの名前 @test(files_match_linux), @test(every_dynamic_file_ends_as_on_macos)
     pub fn current(&self) -> Answer<Vec<u8>> {
-        self.tree.path(self.tree.current()?)
+        let place = self.tree.current()?;
+        let path = self.tree.path(place)?;
+        Ok(if self.tree.reachable(place)? { path } else { [b"(unreachable)".as_slice(), &path].concat() })
     }
 
     /// 開いてあるディレクトリを、今のディレクトリにする。

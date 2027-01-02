@@ -125,3 +125,23 @@ proptest! {
         }
     }
 }
+
+proptest::proptest! {
+    #[test]
+    fn made_kinds_outlive_the_identity(power in 0i8..8) {
+        use crate::matrix::Made;
+        // 2 の冪なら、長さの二乗で割っても丸めが出ない。
+        let by = f32::from(1u16 << power);
+        let mut stack: Stack<2> = Stack::default();
+        stack.load(scale(2.0));
+        stack.forget();
+        stack.analyse();
+        proptest::prop_assert_eq!(stack.normal_matrix().map(|made| made.0[0][0]), Some(0.5));
+        // 単位行列にしても操作の種類は残る。
+        stack.reset();
+        stack.load(scale(by));
+        stack.note(Made::ROTATION);
+        stack.analyse();
+        proptest::prop_assert_eq!(stack.normal_matrix().map(|made| made.0[0][0]), Some(1.0 / by));
+    }
+}

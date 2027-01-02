@@ -8,6 +8,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use crate::matrix::Matrix;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::Point;
@@ -48,6 +49,14 @@ pub struct Path {
     pub nodes: Vec<Node>,
     /// 次に足す点が図形を始めるか (GdipStartPathFigure の後)。
     pub fresh: bool,
+}
+
+/// 点を囲む左上と右下。点が無ければ `None`。
+fn around(mut points: impl Iterator<Item = Point>) -> Option<(Point, Point)> {
+    let first = points.next()?;
+    Some(points.fold((first, first), |(low, high), at| {
+        (Point { x: low.x.smaller(at.x), y: low.y.smaller(at.y) }, Point { x: high.x.larger(at.x), y: high.y.larger(at.y) })
+    }))
 }
 
 /// 点の種類の並び `types` を道として受け取るか。
@@ -146,6 +155,19 @@ impl Path {
     #[must_use]
     pub fn points(&self) -> Vec<Point> {
         self.nodes.iter().map(|node| node.at).collect()
+    }
+
+    /// `GdipGetPathWorldBounds` の `[x, y, 幅, 高さ]`。
+    ///
+    /// # 契約
+    /// - 後: 点が無ければ全て 0。他は点 (ベジエの制御点を含む) を囲む長方形で、`matrix` があればその四隅を移してから囲む (guest/gdipbnd.golden) @proptest(sake_gdiplus_rules::path::tests::bounds_hold_every_point)
+    #[must_use]
+    pub fn bounds(&self, matrix: Option<&Matrix>) -> [Real; 4] {
+        let Some((low, high)) = around(self.nodes.iter().map(|node| node.at)) else { return [Real::ZERO; 4] };
+        let corners = [low, Point { x: high.x, y: low.y }, high, Point { x: low.x, y: high.y }];
+        let moved = matrix.map(|matrix| around(corners.into_iter().map(|corner| matrix.point(corner))));
+        let (low, high) = moved.flatten().absent(Absent::Omitted, (low, high));
+        [low.x, low.y, high.x - low.x, high.y - low.y]
     }
 
     /// 終わりの点が図形を閉じるか。

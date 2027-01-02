@@ -2,14 +2,13 @@
 
 use proptest::prelude::*;
 
-use super::numbers::CALLS;
 use super::numbers::every;
 use super::{CLASS, Call, Named, library};
 use crate::libsystem::PAGE;
 
 #[test]
 fn numbers_read_back() {
-    for call in CALLS {
+    for call in every() {
         assert_eq!(Call::from_number(call.number()), Some(call));
     }
     let past = u32::try_from(every().count()).unwrap();

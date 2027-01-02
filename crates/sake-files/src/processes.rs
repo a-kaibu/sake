@@ -47,6 +47,8 @@ impl<S: Store> Files<S> {
         let place = self.tree.current()?;
         let freed = self.tree.stand(child, Some(place))?;
         self.discard(freed)?;
+        let freed = self.tree.root_at(child, Some(self.tree.root()))?;
+        self.discard(freed)?;
         let descriptors = self.table.duplicate()?;
         self.others.insert(child, (self.own, descriptors));
         let program = self.program();
@@ -113,6 +115,8 @@ impl<S: Store> Files<S> {
         self.table.touch();
         self.switch(next)?;
         self.others.remove(&ended).ok_or(ABSENT)?;
+        let freed = self.tree.root_at(ended, None)?;
+        self.discard(freed)?;
         let freed = self.tree.stand(ended, None)?;
         self.discard(freed)?;
         let freed = self.tree.run(ended, None)?;

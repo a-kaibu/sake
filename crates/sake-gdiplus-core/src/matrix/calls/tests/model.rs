@@ -2,6 +2,8 @@
 
 use crate::testing::{BASE, Mapped, PLACES, fault};
 use super::*;
+use crate::cases::GdiplusCase;
+use crate::objects::MOST_POINTS;
 
 mod calls;
 
