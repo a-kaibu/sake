@@ -19,14 +19,14 @@ fn measured_sizes() {
         ((0x10_0000, 0x7fff_ffff), to(0x10_0000, 0x7fff_f000)),
     ];
     for ((least, most), expected) in cases {
-        assert_eq!(resized(least, most), expected, "{least:#x} {most:#x}");
+        assert_eq!(resized(Limits { least, most }), expected, "{least:#x} {most:#x}");
     }
 }
 
 proptest! {
     #[test]
     fn a_placed_size_is_ordered(least in any::<u32>(), most in any::<u32>()) {
-        if let Ok(Change::To(limits)) = resized(least, most) {
+        if let Ok(Change::To(limits)) = resized(Limits { least, most }) {
             prop_assert!(limits.least <= limits.most);
         }
     }

@@ -99,7 +99,7 @@ pub fn get_process_working_set_size(state: &mut dyn Inspected, (handle, least, m
 /// # Errors
 /// 上の拒むもの。
 pub fn set_process_working_set_size(state: &mut dyn Inspected, (handle, least, most): (Handle, Number, Number)) -> Result<Answer, Halt> {
-    let change = resized(least.0, most.0).map_err(refused)?;
+    let change = resized(Limits { least: least.0, most: most.0 }).map_err(refused)?;
     let process = match chosen(state, handle, Right::Quota)? {
         Ok(_) if change == Change::Invalid => return Ok(Answer::fail(WinError::INVALID_PARAMETER, FALSE)),
         Ok(process) => process,

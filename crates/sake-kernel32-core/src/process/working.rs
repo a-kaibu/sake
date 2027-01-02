@@ -50,7 +50,7 @@ sake_core::cases! {
     }
 }
 
-/// 大きさ `least`・`most` を置くと起こること。
+/// 大きさ `asked` を置くと起こること。
 ///
 /// 両方 -1 はそのまま。どちらかが 0 なら誤り。他はそれぞれをページに切り下げて 20 ページ以上にし (最大の -1 はそのまま)、
 /// 最小が最大を超えれば誤り。
@@ -61,7 +61,7 @@ sake_core::cases! {
 ///
 /// # Errors
 /// 上の拒むもの。
-pub const fn resized(least: u32, most: u32) -> Result<Change, WorkingCase> {
+pub const fn resized(Limits { least, most }: Limits) -> Result<Change, WorkingCase> {
     if least == u32::MAX && most == u32::MAX {
         return Ok(Change::Keep);
     }

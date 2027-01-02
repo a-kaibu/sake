@@ -11,7 +11,7 @@ use sake_winapi::step::Halt;
 
 use super::*;
 use crate::handles::{Object, ThreadRef};
-use crate::thread::access::CURRENT_PROCESS;
+use crate::thread::access::{CURRENT_PROCESS, QUERY_ANY};
 use crate::thread::affinity::Mask;
 
 const PATH: &str = r"C:\a.exe";
@@ -150,4 +150,39 @@ fn a_thread_names_its_process() {
     fake.objects.insert(0x40, Object::Thread(ThreadRef { id: 8, access: 0x40 }));
     assert_eq!(get_process_id_of_thread(&mut fake, (Handle(0x40),)).unwrap().value, 4);
     assert_eq!(get_process_id_of_thread(&mut fake, (Handle(0x44),)).unwrap().error, Some(WinError::INVALID_HANDLE));
+}
+
+proptest! {
+    /// 置けた大きさは、そのまま問い返せる。
+    #[test]
+    fn a_placed_size_is_asked_back(least in any::<u32>(), most in any::<u32>()) {
+        let mut fake = Fake::new();
+        let before = fake.limits;
+        if let Ok(set) = set_process_working_set_size(&mut fake, (CURRENT_PROCESS, Number(least), Number(most))) {
+            let got = get_process_working_set_size(&mut fake, (CURRENT_PROCESS, word(0x1000), word(0x1004))).unwrap();
+            prop_assert_eq!((got.value, fake.word(0x1000), fake.word(0x1004)), (1, fake.limits.least, fake.limits.most));
+            if set.value == 0 {
+                prop_assert_eq!(fake.limits, before);
+            }
+        }
+    }
+
+    /// デバッガは、ハンドルと権利が使えるプロセスのどれにも付いていない。
+    #[test]
+    fn no_process_has_a_debugger(access in any::<u32>()) {
+        let mut fake = Fake::new();
+        fake.objects.insert(0x40, Object::Process(access));
+        let answer = check_remote_debugger_present(&mut fake, (Handle(0x40), Va::new(0x1000))).unwrap();
+        prop_assert_eq!(answer.value == 1, access & 0x400 != 0);
+        prop_assert_eq!(fake.word(0x1000), if answer.value == 1 { 0 } else { 0xCCCC_CCCC });
+    }
+
+    /// 問う権利のあるスレッドのハンドルは、そのスレッドのプロセスの番号を答える。
+    #[test]
+    fn a_thread_handle_needs_a_query_right(access in any::<u32>()) {
+        let mut fake = Fake::new();
+        fake.objects.insert(0x40, Object::Thread(ThreadRef { id: 8, access }));
+        let answer = get_process_id_of_thread(&mut fake, (Handle(0x40),)).unwrap();
+        prop_assert_eq!(answer.value, if access & QUERY_ANY != 0 { 4 } else { 0 });
+    }
 }
