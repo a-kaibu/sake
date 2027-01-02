@@ -78,7 +78,8 @@ static void named(const char *label, HANDLE process, unsigned long long address,
     number("displacement", (DWORD)displacement);
     if (r) {
         number("base", at.symbol.base == (unsigned long long)(SIZE_T)exe);
-        number("rva", (DWORD)(at.symbol.address - at.symbol.base) - (DWORD)((SIZE_T)marker_one - (SIZE_T)exe));
+        number("nobase", at.symbol.base == 0);
+        number("found", at.symbol.address == address - displacement);
         number("size", at.symbol.size);
         number("type", at.symbol.type);
         number("index", at.symbol.index != 0);
@@ -90,11 +91,10 @@ static void named(const char *label, HANDLE process, unsigned long long address,
         number("tag", at.symbol.tag);
         number("namelen", at.symbol.name_len);
         put(" name=");
-        for (i = 0; i < 24 && at.symbol.name[i] && at.symbol.name[i] != 0x2a; i++) {
-            char c[2] = {at.symbol.name[i], 0};
-            put(c);
+        for (i = 0; i < 12; i++) {
+            put(" ");
+            put_hex((unsigned char)at.symbol.name[i]);
         }
-        number("after", (unsigned char)at.symbol.name[i]);
     }
     put("\r\n");
 }
@@ -135,6 +135,8 @@ static void asked(HANDLE self) {
     named("one", self, one, 88, 32);
     named("one.inside", self, one + 3, 88, 32);
     named("two", self, (SIZE_T)marker_two, 88, 32);
+    named("after.last", self, (SIZE_T)marker_two + 0x400, 88, 32);
+    named("exact", self, one, 88, 10);
     named("header", self, (SIZE_T)exe + 0x40, 88, 32);
     named("outside", self, 0x1000, 88, 32);
     named("short", self, one, 88, 4);
