@@ -16,8 +16,10 @@ pub mod listed;
 pub mod make;
 pub mod name;
 pub mod options;
+pub mod pieces;
 pub mod select;
 pub mod stream;
+pub mod vectored;
 pub mod waiting;
 #[cfg(test)]
 mod tests;

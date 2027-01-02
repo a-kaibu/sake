@@ -13,6 +13,7 @@ use sake_net_core::sockets::datagram::{RecvFrom, SendTo};
 use sake_net_core::sockets::events::{EnumNetworkEvents, EventSelect};
 use sake_net_core::sockets::select::Select;
 use sake_net_core::sockets::stream::{Recv, Send};
+use sake_net_core::sockets::vectored::{WsaRecv, WsaRecvFrom, WsaSend, WsaSendTo};
 use sake_save::Save;
 
 use crate::sakenet::{park, rung};
@@ -20,9 +21,13 @@ use crate::ws2_32::sockets::lent;
 use crate::ws2_32::{Ws2_32, waits};
 
 /// 待つ関数。
-pub static APIS: [Api; 9] = [
+pub static APIS: [Api; 13] = [
     api!(Ws2_32, "WSAEnumNetworkEvents", step(blocking) EnumNetworkEvents),
     api!(Ws2_32, "WSAEventSelect", step(blocking) EventSelect),
+    api!(Ws2_32, "WSARecv", step(blocking) WsaRecv),
+    api!(Ws2_32, "WSARecvFrom", step(blocking) WsaRecvFrom),
+    api!(Ws2_32, "WSASend", step(blocking) WsaSend),
+    api!(Ws2_32, "WSASendTo", step(blocking) WsaSendTo),
     api!(Ws2_32, "accept", step(blocking) Accept),
     api!(Ws2_32, "connect", step(blocking) Connect),
     api!(Ws2_32, "recv", step(blocking) Recv),
@@ -35,8 +40,9 @@ pub static APIS: [Api; 9] = [
 /// 待つ関数が借りる状態。
 fn blocking<'a>(ctx: &'a mut Ctx<'_, '_, Ws2_32>) -> Blocking<'a> {
     let now = ctx.env().started().0.nanos();
+    let word = ctx.view().word();
     let (winsock, _, guest) = lent(ctx);
-    Blocking { winsock, guest, now }
+    Blocking { winsock, guest, now, word }
 }
 
 impl Carry<Ws2_32> for SocketAsk {

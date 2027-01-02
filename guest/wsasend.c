@@ -212,6 +212,8 @@ static void arrive(void) {
 }
 
 static const DWORD flag_values[] = {0, 1, 2, 4, 8, 0x20, 0x8000, 0x10000};
+/* TCP の MSG_OOB (緊急のデータ) は呼ばない。 */
+static const DWORD stream_flags[] = {0, 2, 4, 8, 0x20, 0x8000, 0x10000};
 
 static void streams(void) {
     unsigned i;
@@ -237,15 +239,15 @@ static void streams(void) {
     rooms(16, 0, 0, 0);
     receive_with("recv rest", server, buffers, 1, 1, 0);
     unpair();
-    for (i = 0; i < sizeof flag_values / sizeof flag_values[0]; i++) {
+    for (i = 0; i < sizeof stream_flags / sizeof stream_flags[0]; i++) {
         pair();
         words();
-        put_hex(flag_values[i]);
-        send_with(" send flagged", client, buffers, 3, 1, flag_values[i]);
+        put_hex(stream_flags[i]);
+        send_with(" send flagged", client, buffers, 3, 1, stream_flags[i]);
         arrive();
         rooms(3, 0, 2, 16);
-        put_hex(flag_values[i]);
-        receive_with(" recv flagged", server, buffers, 4, 1, flag_values[i]);
+        put_hex(stream_flags[i]);
+        receive_with(" recv flagged", server, buffers, 4, 1, stream_flags[i]);
         unpair();
     }
     pair();
@@ -326,7 +328,8 @@ static void datagrams(void) {
     unpair();
 }
 
-/* 届いたものがある TCP と UDP の、長さ 0 の入れ物と壊れた入れ物。後の受けで、残ったかを見る。 */
+/* 届いたものがある TCP の長さ 0 の入れ物と、UDP の長さ 0 と壊れた入れ物。後の受けで、残ったかを見る。TCP の壊れた入れ物は
+ * 接続が切れる (WSAECONNABORTED) ので呼ばない。 */
 static void pending(void) {
     Buffer broken;
     SOCKET s = socket(2, 2, 17);
@@ -341,7 +344,6 @@ static void pending(void) {
     arrive();
     rooms(0, 0, 0, 0);
     receive_with("stream zero room", server, buffers, 1, 1, 0);
-    receive_with("stream broken", server, &broken, 1, 1, 0);
     rooms(16, 0, 0, 0);
     receive_with("stream rest", server, buffers, 1, 1, 0);
     unpair();

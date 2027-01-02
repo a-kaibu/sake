@@ -7,10 +7,11 @@ use sake_kernel32_core::handles::SocketKey;
 use sake_winapi::args::{DataLength, Flags, SocketHandle};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
-use sake_winapi::step::{Answer, Halt, Step, refuse_fault};
+use sake_winapi::step::{Halt, Step};
 
 use super::blocking::{Blocking, Flow, Outcome, Tried, bad_buffer, blocking};
 use super::waiting::{Call, Waiting};
+use super::pieces::{Pieces, Report};
 use super::datagram::{self, Receiving, Sending};
 use super::{Opened, error_of_denied, failed};
 use crate::cases::Ws2_32Case;
@@ -39,11 +40,6 @@ fn length(count: usize) -> Result<u32, Halt> {
     u32::try_from(count).map_err(|_| Halt::Broken(Broken::State("受けた長さ")))
 }
 
-/// 値 `value` を返して最後のエラーを 0 にする答え。
-const fn sent(value: u32) -> Answer {
-    Answer::fail(WinError::SUCCESS, value)
-}
-
 fn send(state: &mut Blocking<'_>, (socket, data, len, flags): (SocketHandle, Va, DataLength, Flags)) -> Result<Flow, Halt> {
     let sending = Sending { data, length: len, flags };
     state.with_opened(socket, |state, Opened { key, transport, .. }| match transport {
@@ -61,24 +57,28 @@ pub(super) fn send_stream(state: &mut Blocking<'_>, (socket, key): (SocketHandle
     if bad_buffer(data, length.0) {
         return Ok(Step::Done(failed(WinError::WSA_FAULT)));
     }
-    if length.0 > LARGEST {
+    send_pieces(state, (socket, key), (Pieces::one(data, length.0), Report::Returned))
+}
+
+/// TCP のソケットへ、確かめた入れ物の中身を送る。
+pub(super) fn send_pieces(state: &mut Blocking<'_>, (socket, key): (SocketHandle, SocketKey), (pieces, report): (Pieces, Report)) -> Result<Flow, Halt> {
+    if pieces.total() > LARGEST {
         return Err(Halt::Refused(Ws2_32Case::SendTooLarge.into()));
     }
-    state.run(Waiting { socket: socket.0, key, call: Call::Send { data, len: length.0 } })
+    state.run(Waiting { socket: socket.0, key, call: Call::Send { pieces, report } })
 }
 
 /// 送りを一度試す。
-pub(super) fn sending(state: &mut Blocking<'_>, key: SocketKey, (data, len): (Va, u32)) -> Result<Tried, Halt> {
-    let size = usize::try_from(len).map_err(|_| Halt::Broken(Broken::State("送る長さ")))?;
-    let bytes = refuse_fault(state.guest.read_vec(data, size), Ws2_32Case::SocketBadPointer)?;
+pub(super) fn sending(state: &mut Blocking<'_>, key: SocketKey, (pieces, report): (Pieces, Report)) -> Result<Tried, Halt> {
+    let bytes = pieces.gather(&mut state.guest)?;
     let owner = state.winsock.owner(key);
     match state.winsock.machine.send(owner, &bytes) {
-        Ok(_) => Ok(Tried::changing(sent(len))),
+        Ok(_) => Ok(Tried::changing(report.finish(&mut state.guest, pieces.total())?)),
         Err(denied) => {
             if denied == Denied::WouldBlock {
                 state.winsock.machine.event_blocked(owner);
                 if !state.nonblocking(key)? {
-                    return Ok(Tried::wait(Call::Send { data, len }));
+                    return Ok(Tried::wait(Call::Send { pieces, report }));
                 }
             }
             Ok(Tried::done(failed(error_of_denied(denied))))
@@ -107,11 +107,12 @@ pub(super) fn receive_stream(state: &mut Blocking<'_>, (socket, key): (SocketHan
     if bad_buffer(data, length.0) {
         return Err(Halt::Refused(Ws2_32Case::SocketBadPointer.into()));
     }
-    state.run(Waiting { socket: socket.0, key, call: Call::Receive { data, filling: Filling::new(length.0, all), keep } })
+    let filling = Filling::new(length.0, all);
+    state.run(Waiting { socket: socket.0, key, call: Call::Receive { pieces: Pieces::one(data, length.0), filling, keep, report: Report::Returned } })
 }
 
 /// 受けを一度試す。
-pub(super) fn receiving(state: &mut Blocking<'_>, key: SocketKey, data: Va, (filling, keep): (Filling, bool)) -> Result<Tried, Halt> {
+pub(super) fn receiving(state: &mut Blocking<'_>, key: SocketKey, pieces: Pieces, (filling, keep, report): (Filling, bool, Report)) -> Result<Tried, Halt> {
     let room = usize::try_from(filling.room()).map_err(|_| Halt::Broken(Broken::State("受ける長さ")))?;
     let mut bytes = vec![0; room];
     let owner = state.winsock.owner(key);
@@ -120,23 +121,21 @@ pub(super) fn receiving(state: &mut Blocking<'_>, key: SocketKey, data: Va, (fil
             let part = bytes.get(..count).ok_or(Halt::Broken(Broken::State("受けた長さ")))?;
             let changed = count != 0;
             state.winsock.machine.event_read(owner);
-            if count != 0 {
-                refuse_fault(state.guest.write(Va::new(filling.at(data.get())), part), Ws2_32Case::SocketBadPointer)?;
-            }
+            pieces.scatter(&mut state.guest, filling.got(), part)?;
             let count = length(count)?;
             let filled = filling.took(count);
             let outcome = if filled.wants_more(count) {
-                Outcome::Wait(Call::Receive { data, filling: filled, keep })
+                Outcome::Wait(Call::Receive { pieces, filling: filled, keep, report })
             } else {
-                Outcome::Done(sent(filled.got()))
+                Outcome::Done(report.finish(&mut state.guest, filled.got())?)
             };
             Ok(Tried { outcome, changed })
         }
         Err(denied) => {
             if denied == Denied::WouldBlock && !state.nonblocking(key)? {
-                Ok(Tried::wait(Call::Receive { data, filling, keep }))
+                Ok(Tried::wait(Call::Receive { pieces, filling, keep, report }))
             } else if filling.got() != 0 {
-                Ok(Tried::done(sent(filling.got())))
+                Ok(Tried::done(report.finish(&mut state.guest, filling.got())?))
             } else {
                 Ok(Tried::done(failed(error_of_denied(denied))))
             }

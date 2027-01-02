@@ -13,6 +13,7 @@ use sake_save::Save;
 
 mod choose;
 pub mod ioctl;
+pub mod transfer;
 pub use choose::{Refusal, Kind, Family, Choice, Asked, choose, Inheritance, flagged, OVERLAPPED, SocketOption, Named, option_of, Got, got};
 
 #[cfg(kani)]
