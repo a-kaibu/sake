@@ -1,4 +1,5 @@
-//! 初期化ファイル (.ini) の関数: GetPrivateProfileString・GetPrivateProfileInt・WritePrivateProfileString の A 版と W 版。
+//! 初期化ファイル (.ini) の関数: GetPrivateProfileString・GetPrivateProfileSectionNames・GetPrivateProfileInt・
+//! WritePrivateProfileString の A 版と W 版。
 //!
 //! 中身の読み方と書き方は [`sake_kernel32_core::files::inifile`]。ファイルの名前に区切り (`\`・`/`) もドライブも無ければ
 //! Windows のディレクトリから探す。`.\名前` や完全な名前は CreateFileA と同じく読む (Windows 実機 guest/profile.golden)。
@@ -158,6 +159,14 @@ fn get_string(state: &mut dyn Creating, chars: Encoding, (section, key, default,
     Ok(reading(path, Next::Answering { ask: Ask::Text { section, key, default, size: size.0, chars }, out }))
 }
 
+/// GetPrivateProfileSectionNames の引数: 入れ物、入れ物の大きさ、ファイル。
+type NamesArgs = (Va, Capacity, Va);
+
+/// 全ての節の名前の一覧を入れ物 `out` へ書く (節と鍵を NULL にした GetPrivateProfileString と同じ)。
+fn get_names(state: &mut dyn Creating, chars: Encoding, (out, size, file): NamesArgs) -> Moved {
+    get_string(state, chars, (Va::new(0), Va::new(0), Va::new(0), out, size, file))
+}
+
 /// 節 `section` の鍵 `key` の数を返す。
 fn get_int(state: &mut dyn Creating, chars: Encoding, (section, key, default, file): IntArgs) -> Moved {
     let section = read_section(state, section, chars)?.ok_or_else(|| refused(Kernel32Case::ProfileNullName))?;
@@ -208,6 +217,14 @@ operation!(
 operation!(
     /// `GetPrivateProfileStringW` の処理。
     GetStringW, get_string, Wide, StringArgs
+);
+operation!(
+    /// `GetPrivateProfileSectionNamesA` の処理。
+    GetSectionNamesA, get_names, Ansi, NamesArgs
+);
+operation!(
+    /// `GetPrivateProfileSectionNamesW` の処理。
+    GetSectionNamesW, get_names, Wide, NamesArgs
 );
 operation!(
     /// `GetPrivateProfileIntA` の処理。
