@@ -42,7 +42,10 @@ impl Server {
                     at_most(value, 3)?;
                     context.line.cap = value;
                 }
-                7 => at_most(value, 2)?,
+                7 => {
+                    at_most(value, 2)?;
+                    context.line.join = value;
+                }
                 9 => {
                     at_most(value, 1)?;
                     context.winding = value == 1;

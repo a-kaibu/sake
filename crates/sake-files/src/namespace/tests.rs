@@ -29,12 +29,21 @@ proptest! {
             prop_assert_eq!(held, Some(Namespace::initial(space)));
             let again = files.open_namespace(Namespace::initial(space), true).unwrap();
             prop_assert_eq!(files.namespace_of(again).unwrap(), held);
+            prop_assert!(files.opened_namespaces(space).contains(&Namespace::initial(space).number));
             files.close(again).unwrap();
             if closes {
                 files.close(fd).unwrap();
                 prop_assert_eq!(files.namespace_of(fd), Err(Failure::Refused(Refusal::BadDescriptor)));
+
             }
             files.audit().unwrap();
+        }
+        let kept: Vec<i32> = (0..64).filter(|&fd| files.namespace_of(fd).is_ok_and(|held| held.is_some())).collect();
+        for fd in kept {
+            files.close(fd).unwrap();
+        }
+        for (_, space) in LINKS {
+            prop_assert!(files.opened_namespaces(space).is_empty());
         }
     }
 

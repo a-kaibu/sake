@@ -6,6 +6,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_core::end::Case;
 use sake_mem::guest::Va;
 use sake_winapi::args::ExitNumber;
 use sake_winapi::portable::PortableArgs;
@@ -20,10 +21,21 @@ pub enum Departure {
     Thread(u32),
     /// プロセスを、知らせてからこの終了コードで終える。
     Process(u32),
+    /// 呼んだスレッドを、何も知らせずにこの終了コードで終える。
+    KillThread(u32),
+    /// プロセスを、何も知らせずにこの終了コードで終える。
+    KillProcess(u32),
     /// 呼んだスレッドを、この記録のファイバーへ切り替える。
     Fiber(Va),
     /// 例外を配るか、巻き戻す。呼んだ所へは、配送が戻すことがある。
     Deliver(Request),
+    /// 関数 `api` の扱わない使い方 `case` として実行を終える (ゲストの中の関数が、表の行に代わって名乗る)。
+    Stop {
+        /// 止まる関数の名前。
+        api: &'static str,
+        /// 使い方。
+        case: Case,
+    },
 }
 
 impl Ask for Departure {

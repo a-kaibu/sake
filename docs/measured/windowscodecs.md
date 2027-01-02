@@ -757,3 +757,18 @@ XMP を持つアプリの拡張 (名前が `XMP DataXMP`、ゲスト wicstreamgi
 - 源の画素は一行ずつ読む。行の余りは 0。
 - パレットの要らない形式どうし (bgr555・bgr565・bgr24・rgb24・bgr32・bgra・pbgra の源) は読み替えて書く。索引の形式へは、
   Windows は使われた色でパレットを作る。
+
+## PNG の書き出し (sake_image::png_write の試験の記録)
+
+32 ビットのプロセスで、メモリの流れの PNG のエンコーダーに WritePixels で渡して書いたファイル。
+
+- チャンクは IHDR、sRGB (0)、gAMA (45455)、SetResolution していれば pHYs (dpi / 0.0254 の切り捨て)、パレットの形式なら PLTE と tRNS、IDAT、IEND。
+  ファイルは先頭から 64KiB の区切りごとに流れへ書く。小さい絵は IWICBitmapEncoder::Commit まで何も書かない。圧縮した中身は、
+  IDAT の中身が次の区切りでちょうど終わる長さだけ集まると一つの IDAT になる (前のチャンクが無ければ 65466、後の IDAT は
+  65524 バイト)。区切りに達した分は WritePixels の中で書き、zlib の流れを閉じて残りを書くのは Commit (フレームの Commit では
+  位置は動かない)。
+- フィルターは 8 ビット未満とパレットでは掛けない。他は None・Sub・Up・Average のうち、差を符号付きと見た絶対値の和が一番小さいもの
+  (同じなら番号の小さいもの)。Paeth は使わない。
+- 圧縮は zlib の trees.c と deflate_slow で、ハッシュが CRC32C。塊は 32767 記号ごと (memLevel 9)。
+  8 ビット以上は段 4 (4 バイトのハッシュ、パレットの他は Z_FILTERED)、8 ビット未満は段 7 (3 バイトのハッシュ)。
+- zlib の見出しの窓は、フィルター後の大きさが 16384 以下なら libpng と同じに縮める (下限 512)。

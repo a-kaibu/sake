@@ -5,6 +5,7 @@ const QUARTER: Matrix = Matrix([[0.0, 2.0, 0.0, 0.0], [-2.0, 0.0, 0.0, 0.0], [0.
 
 #[test]
 fn made_kinds_accumulate() {
+    assert_eq!(Made::ROTATION.with(Made::SINGULAR).without(Made::SINGULAR), Made::ROTATION);
     assert_eq!(Matrix::shaped(Made::NONE), Shape::Identity);
     assert_eq!(Matrix::shaped(Made::TRANSLATION.with(Made::UNIFORM_SCALE)), Shape::Unturned);
     assert_eq!(Matrix::shaped(Made::TRANSLATION.with(Made::ROTATION)), Shape::Affine);
@@ -22,11 +23,13 @@ fn analysis_reads_the_entries() {
 }
 
 #[test]
-fn normals_follow_the_shape() {
+fn inverses_follow_the_shape() {
     let diagonal = Matrix([[0.5, 0.0, 0.0, 0.0], [0.0, 0.25, 0.0, 0.0], [0.0, 0.0, 0.125, 0.0], [0.0, 0.0, 0.0, 1.0]]);
-    assert_eq!(STRETCHED.normal_of(Shape::Unturned, Made::GENERAL_SCALE), Some(diagonal));
+    assert_eq!(STRETCHED.inverse_by_pack(Shape::Unturned, Made::GENERAL_SCALE), Some(diagonal));
+    let shifted = Matrix([[0.5, 0.0, 0.0, -0.5], [0.0, 0.25, 0.0, -0.5], [0.0, 0.0, 0.125, -0.375], [0.0, 0.0, 0.0, 1.0]]);
+    assert_eq!(STRETCHED.inverse_by_pack(Shape::Unturned, Made::TRANSLATION.with(Made::GENERAL_SCALE)), Some(shifted));
     let turned = Matrix([[0.0, 0.5, 0.0, 0.0], [-0.5, 0.0, 0.0, 0.0], [0.0, 0.0, 0.5, 0.0], [0.0, 0.0, 0.0, 1.0]]);
-    assert_eq!(QUARTER.normal_of(Shape::Affine, Made::ROTATION.with(Made::UNIFORM_SCALE)), Some(turned));
-    assert_eq!(QUARTER.normal_of(Shape::Affine, Made::ROTATION.with(Made::GENERAL_SCALE)), Some(turned));
-    assert_eq!(Matrix([[0.0; 4]; 4]).normal_of(Shape::Unturned, Made::GENERAL_SCALE), None);
+    assert_eq!(QUARTER.inverse_by_pack(Shape::Affine, Made::ROTATION.with(Made::UNIFORM_SCALE)), Some(turned));
+    assert_eq!(QUARTER.inverse_by_pack(Shape::Affine, Made::ROTATION.with(Made::GENERAL_SCALE)), Some(turned));
+    assert_eq!(Matrix([[0.0; 4]; 4]).inverse_by_pack(Shape::Unturned, Made::GENERAL_SCALE), None);
 }

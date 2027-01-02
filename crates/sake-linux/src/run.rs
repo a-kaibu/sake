@@ -45,6 +45,7 @@ mod turns;
 mod synced;
 mod dispatch;
 mod confined;
+mod joining;
 mod control;
 mod told;
 mod processes;

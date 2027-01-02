@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 
-use super::inherits;
+use super::{inherits, plain};
 use crate::cases::CoreCase;
 use crate::guest::{Guest, Va};
 use crate::portable::{Portable as _, SecurityIn};
@@ -30,5 +30,16 @@ proptest! {
         };
         prop_assert_eq!(found, expected);
         prop_assert_eq!(inherits(Guest::sole(&mut memory), SecurityIn::narrow(Va::new(0))), Ok(false));
+    }
+
+    /// 記述子の欄のほかは読まない: 欄だけが読めて 0 なら通る。
+    #[test]
+    fn only_the_descriptor_matters(wide: bool, descriptor: u32) {
+        let (width, security) = if wide { (8_u32, SecurityIn::from_slot(u64::from(AT), Word::Wide).unwrap()) } else { (4, SecurityIn::narrow(Va::new(AT))) };
+        let field = u64::from(descriptor).to_le_bytes();
+        let mut memory: BTreeMap<u32, u8> = (AT.saturating_add(width)..AT.saturating_add(width).saturating_add(width)).zip(field).collect();
+        let expected = if descriptor == 0 { Ok(()) } else { Err(Halt::Refused(CoreCase::SecurityDescriptorGiven.into())) };
+        prop_assert_eq!(plain(Guest::sole(&mut memory), security), expected);
+        prop_assert!(matches!(plain(Guest::sole(&mut BTreeMap::new()), security), Err(Halt::Refused(_))));
     }
 }

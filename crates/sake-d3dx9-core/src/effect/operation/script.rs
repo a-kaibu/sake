@@ -29,6 +29,10 @@ const END_STATE_BLOCK: u32 = 61;
 const CAPTURE: u32 = 4;
 /// IDirect3DStateBlock9 の Apply の欄。
 const APPLY: u32 = 5;
+/// テクスチャの GetLevelDesc の欄。
+const GET_LEVEL_DESC: u32 = 17;
+/// GetLevelDesc の書く大きさ (D3DSURFACE_DESC)。
+const LEVEL_DESC: usize = 32;
 
 mod item;
 pub use item::{Item, Made, Read};
@@ -108,6 +112,7 @@ fn method(effect: &Effect, item: &Item) -> Option<Method> {
         Item::Drop(index) => call(made(index)?, RELEASE, Vec::new()),
         Item::Hold(object) => call(object, ADD_REF, Vec::new()),
         Item::Unhold(object) => call(object, RELEASE, Vec::new()),
+        Item::Inspect { object, .. } => call(object, GET_LEVEL_DESC, vec![Given::Value(0), Given::Block(vec![0; LEVEL_DESC])]),
         Item::Pass(ref apply) if effect.manager != 0 => apply.managed(effect.manager),
         Item::Apply(ref apply) | Item::Pass(ref apply) => apply.method(effect.device),
         Item::BeginRecord | Item::Nest => call(effect.device, BEGIN_STATE_BLOCK, Vec::new()),
@@ -171,6 +176,7 @@ pub fn pop(effects: &mut Effects, address: u32) -> Option<Popped> {
         Item::Pass(_) => (effect.manager != 0).then_some(Made::Managed),
         Item::Create(index) => Some(Made::Shader(index)),
         Item::Nest => Some(Made::Nest),
+        Item::Inspect { holder, object } => Some(Made::Inspected { holder, object }),
         Item::EndRecord(slot) => Some(Made::Block(slot)),
         Item::Check(Check::Create(which, _)) => Some(Made::Declaration(which)),
         Item::Check(Check::Checked(_) | Check::ValidateDevice) => Some(Made::Checked),
@@ -217,6 +223,11 @@ pub(crate) fn returned(effects: &mut Effects, next: &Next, reply: &Answered) -> 
         effect.run.opening = effect.run.opening.answered(reply.result);
         return Ok(());
     }
+    if let Made::Inspected { holder, object } = made {
+        let effect = effects.each.get_mut(&next.effect).ok_or(refused(EffectCase::DeviceFailed))?;
+        let desc = reply.contents.last().ok_or(refused(EffectCase::DeviceFailed))?;
+        return super::lost::inspected(effect, holder, object, reply.result, desc).ok_or(refused(EffectCase::BrokenEffect));
+    }
     if made == Made::Nest {
         let effect = effects.each.get_mut(&next.effect).ok_or(refused(EffectCase::DeviceFailed))?;
         match effect.run.growing.take() {
@@ -239,7 +250,7 @@ pub(crate) fn returned(effects: &mut Effects, next: &Next, reply: &Answered) -> 
         }
         Made::Declaration(Declared::Probe) => effect.probe = Some(object),
         Made::Declaration(Declared::Pass) => effect.declared = Some(object),
-        Made::Checked | Made::Managed | Made::Nest => {}
+        Made::Checked | Made::Managed | Made::Nest | Made::Inspected { .. } => {}
     }
     Ok(())
 }

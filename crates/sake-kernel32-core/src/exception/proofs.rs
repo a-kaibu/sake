@@ -1,6 +1,7 @@
-//! 配送の状態のバイトの並びの、任意の値についての性質。
+//! 配送の状態のバイトの並びと、CONTEXT の部分の範囲 (`part`) の、任意の値についての性質。
 
 use super::block::{BLOCK_CALL, BLOCK_DISPATCHER, BLOCK_POINTERS, Block, Kind, Stage};
+use super::context::part;
 
 /// 配送の状態は、置いた番地で読めば元に戻り、ハンドラの枠・配送の文脈・記録と CONTEXT の組は契約の位置にある。任意の状態と番地。
 #[kani::proof]
@@ -62,4 +63,24 @@ fn unhandled_filter_answer() {
     let value: i32 = kani::any();
     let answer = super::calls::unhandled(value.cast_unsigned()).cast_signed();
     assert_eq!(answer, if value == -1 { -1 } else { 1 });
+}
+
+/// 0x3F までの一つの旗だけが範囲を持ち、範囲は語の境で CONTEXT の中にあって、旗の欄と重ならず、互いに重ならない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn context_part_ranges() {
+    let flag: u32 = kani::any();
+    let other: u32 = kani::any();
+    match part(flag) {
+        Some((from, to)) => {
+            assert!(flag & 0x3F == flag && flag.count_ones() == 1);
+            assert!(from >= 4 && from < to && to <= 716 && from % 4 == 0 && to % 4 == 0);
+            if let Some((start, end)) = part(other)
+                && flag != other
+            {
+                assert!(to <= start || end <= from);
+            }
+        }
+        None => assert!(flag & 0x3F != flag || flag.count_ones() != 1),
+    }
 }

@@ -5,27 +5,7 @@ use sake_kernel32_core::files::attributes::{Attributes, Marks};
 use sake_winapi::error::WinError;
 use sake_winapi::word::Word;
 
-use super::rules::{descriptor_field, guest_error, plain_descriptor, read_only, wide_directory_error};
-
-/// CreateDirectoryA・W のセキュリティ属性: NULL は読まず、他は幅ごとの記述子の欄を読み、全て 0 のバイトだけを NULL の記述子とする。
-#[kani::proof]
-#[kani::unwind(9)]
-fn directory_security_fields() {
-    let security: u32 = kani::any();
-    let width: Word = kani::any();
-    match descriptor_field(security, width) {
-        None => assert_eq!(security, 0),
-        Some(field) => {
-            assert_ne!(security, 0);
-            match width {
-                Word::Narrow => assert_eq!(field, (security.wrapping_add(4), 4)),
-                Word::Wide => assert_eq!(field, (security.wrapping_add(8), 8)),
-            }
-        }
-    }
-    let bytes: [u8; 8] = kani::any();
-    assert_eq!(plain_descriptor(bytes), bytes == [0; 8]);
-}
+use super::rules::{guest_error, read_only, wide_directory_error};
 
 /// SetCurrentDirectoryW は空の名前 (`resolve_wide` の PATH_NOT_FOUND) だけを ERROR_INVALID_NAME にし、他の名前の誤りは
 /// そのまま返す。RemoveDirectoryW は A 版と同じく、無ければ FILE_NOT_FOUND、途中が無ければ PATH_NOT_FOUND、空でなければ

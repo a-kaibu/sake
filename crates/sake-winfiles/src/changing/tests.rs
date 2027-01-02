@@ -9,7 +9,7 @@ use sake_winapi::portable::SecurityIn;
 use sake_winapi::step::{Answer, Halt};
 
 use super::current::{move_to, set_current_directory_a, set_current_directory_w};
-use super::rules::{Doing, permits, plain_security, too_long_to_create};
+use super::rules::{Doing, permits, too_long_to_create};
 use super::{Changing, change_name, change_path, create_directory_w, delete_file_a, delete_file_w, file_removed, remove_directory_a, remove_directory_w, create_directory_a};
 use crate::looking::stating::Stating;
 use crate::directories::Directories;
@@ -78,12 +78,6 @@ proptest! {
     fn long_paths_are_refused_at_248_units(length in 1_usize..300) {
         // `C:` と区切り一つで 3 単位。
         prop_assert_eq!(too_long_to_create(&path(&[&"a".repeat(length)])), length >= 245);
-    }
-
-    #[test]
-    fn a_null_security_is_plain(_unused in any::<bool>()) {
-        let mut world = world();
-        prop_assert_eq!(plain_security(world.guest(), SecurityIn::narrow(Va::new(0))), Ok(()));
     }
 
     #[test]

@@ -81,7 +81,7 @@ fn positive(value: u64) -> u32 {
 fn state(layout: Layout, entry: &Entry<Segment>, reader: View) -> Vec<u8> {
     let Entry { permission, object: segment } = entry;
     let mut shown = *permission;
-    shown.mode |= segment.flags & 0o3000;
+    shown.mode |= segment.flags & super::MARKS;
     let mut record = vec![0; size(layout)];
     let to = record.as_mut_slice();
     layout.describe(to, &shown, reader);

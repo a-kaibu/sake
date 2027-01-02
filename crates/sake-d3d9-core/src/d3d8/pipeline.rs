@@ -175,10 +175,9 @@ pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Option<Layout>, colors: &'
     let used = if shader.is_some() { STAGE_COUNT } else { stages_on(state) };
     for (index, place) in (0..used).zip(&mut stages) {
         let texture = match scene.textures.get(host_len(index)) {
-            // 立方体と体積の標本で測っていないもの: 画素シェーダーの下の組の外の読み方、法線と位置から作る座標、凹凸の段の次、立方体の小さい段の線形の混ぜ、成分で割る座標。
+            // 立方体と体積の標本で測っていないもの: 画素シェーダーの下の組の外の読み方、法線と位置から作る座標、凹凸の段の次、立方体の小さい段の線形の混ぜ。
             Some(Some(held)) if held.layout != Kind::Flat && is_unmeasured_shape(state, index, held) => return Err(Refusal::Texture),
             Some(Some(held)) if held.layout != Kind::Flat && shader.as_ref().is_some_and(|(program, _)| !is_measured_in_shader(state, index, held, program)) => return Err(Refusal::Texture),
-            Some(Some(held)) if held.layout != Kind::Flat && coordinates(state, index).ok_or(Refusal::State)?.is_projected() => return Err(Refusal::State),
             Some(Some(held)) => Some(sampled(state, index, held, colors).ok_or(Refusal::Texture)?),
             Some(None) | None => None,
         };

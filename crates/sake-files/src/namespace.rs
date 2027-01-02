@@ -113,6 +113,15 @@ impl<S: Store> Files<S> {
         Ok(fd)
     }
 
+    /// 開いた記述子 (どのプロセスのものも、送っている途中のものも) の指す `space` の名前空間の番号。
+    ///
+    /// # 契約
+    /// - 後: 閉じれば並ばない @test(namespaces_look_like_linux)
+    #[must_use]
+    pub fn opened_namespaces(&self, space: Space) -> Vec<u32> {
+        self.tree.opened_namespaces(space)
+    }
+
     /// 記述子の指す名前空間。
     ///
     /// # 契約

@@ -1,0 +1,194 @@
+open.u open=0x00000000
+open.u answer=0x00000000 type=0x00000001 size=0x00000005 data=user
+open.m open=0x00000000
+open.m answer=0x00000000 type=0x00000001 size=0x00000008 data=machine
+open.b open=0x00000000
+open.b answer=0x00000000 type=0x00000001 size=0x00000005 data=user
+open.none open=0x00000002
+open.b.handle answer=0x00000000
+merged info=0x00000000 keys=0x00000003 longest=0x00000001 values=0x00000003 name=0x00000006 data=0x0000001a
+merged key=0x00000000 m
+merged key=0x00000000 s
+merged key=0x00000000 u
+merged key=0x00000103
+merged value=0x00000000 mine user-only
+merged value=0x00000000 theirs machine-only
+merged value=0x00000000 who user
+merged value=0x00000103
+merged.mine answer=0x00000000 type=0x00000001 size=0x0000000a data=user-only
+merged.theirs answer=0x00000000 type=0x00000001 size=0x0000000d data=machine-only
+create.new answer=0x00000000 disposition=0x00000001
+after.new
+ user open=0x00000002
+ machine open=0x00000000
+ machine answer=0x00000000 type=0x00000001 size=0x00000008 data=through
+ merged open=0x00000000
+ merged answer=0x00000000 type=0x00000001 size=0x00000008 data=through
+create.child answer=0x00000000 disposition=0x00000001
+after.child
+ user open=0x00000002
+ machine open=0x00000000
+ machine answer=0x00000000 type=0x00000001 size=0x00000008 data=through
+ merged open=0x00000000
+ merged answer=0x00000000 type=0x00000001 size=0x00000008 data=through
+create.again answer=0x00000000 disposition=0x00000002
+after.set
+ user open=0x00000000
+ user answer=0x00000000 type=0x00000001 size=0x0000000a data=rewritten
+ machine open=0x00000000
+ machine answer=0x00000000 type=0x00000001 size=0x00000008 data=machine
+ merged open=0x00000000
+ merged answer=0x00000000 type=0x00000001 size=0x0000000a data=rewritten
+user.fresh answer=0x00000000 type=0x00000001 size=0x0000000a data=new-value
+machine.fresh answer=0x00000002
+delete.value.theirs answer=0x00000000
+machine.theirs answer=0x00000002
+open.m.write answer=0x00000000
+after.set.m
+ user open=0x00000002
+ machine open=0x00000000
+ machine answer=0x00000000 type=0x00000001 size=0x00000008 data=changed
+ merged open=0x00000000
+ merged answer=0x00000000 type=0x00000001 size=0x00000008 data=changed
+held.m.before answer=0x00000000 type=0x00000001 size=0x00000008 data=changed
+after.shadow
+ user open=0x00000000
+ user answer=0x00000000 type=0x00000001 size=0x0000000e data=changed-again
+ machine open=0x00000000
+ machine answer=0x00000000 type=0x00000001 size=0x00000008 data=changed
+ merged open=0x00000000
+ merged answer=0x00000000 type=0x00000001 size=0x0000000e data=changed-again
+delete.b.busy answer=0x00000005
+delete.b.u answer=0x00000000
+delete.b.s answer=0x00000000
+after.delete.s
+ user open=0x00000002
+ machine open=0x00000000
+ machine answer=0x00000002
+ merged open=0x00000000
+ merged answer=0x00000002
+delete.b.m answer=0x00000000
+delete.b.s.again answer=0x00000000
+delete.b answer=0x00000000
+after.delete.b
+ user open=0x00000002
+ machine open=0x00000000
+ machine answer=0x00000000 type=0x00000001 size=0x00000008 data=machine
+ merged open=0x00000000
+ merged answer=0x00000000 type=0x00000001 size=0x00000008 data=machine
+merged.gone answer=0x000003fa
+merged.after info=0x000003fa keys=0x00000000 longest=0x00000000 values=0x00000000 name=0x00000000 data=0x00000000
+merged.after key=0x000003fa
+merged.after value=0x000003fa
+order.open answer=0x00000000
+order info=0x00000000 keys=0x00000004 longest=0x00000002 values=0x00000004 name=0x00000005 data=0x00000006
+order key=0x00000000 aa
+order key=0x00000000 Bb
+order key=0x00000000 cc
+order key=0x00000000 yy
+order key=0x00000103
+order value=0x00000000 Apple u2
+order value=0x00000000 beta m2
+order value=0x00000000 mango m1
+order value=0x00000000 zed u1
+order value=0x00000103
+order.apple answer=0x00000000 type=0x00000001 size=0x00000003 data=u2
+under.open answer=0x00000000
+under.set
+ user open=0x00000002
+ machine open=0x00000000
+ machine answer=0x00000000 type=0x00000001 size=0x00000006 data=under
+ merged open=0x00000000
+ merged answer=0x00000000 type=0x00000001 size=0x00000006 data=under
+under.made
+ user open=0x00000002
+ machine open=0x00000000
+ machine answer=0x00000002
+ merged open=0x00000000
+ merged answer=0x00000002
+under.deep
+ user open=0x00000002
+ machine open=0x00000000
+ machine answer=0x00000000 type=0x00000001 size=0x00000005 data=deep
+ merged open=0x00000000
+ merged answer=0x00000000 type=0x00000001 size=0x00000005 data=deep
+user.gone.merged answer=0x000003fa
+user.gone info=0x000003fa keys=0x00000000 longest=0x00000000 values=0x00000000 name=0x00000000 data=0x00000000
+user.gone key=0x000003fa
+user.gone value=0x000003fa
+later.open answer=0x00000000
+later.beta answer=0x00000000 type=0x00000001 size=0x00000003 data=u3
+later.user answer=0x00000000 type=0x00000001 size=0x00000006 data=where
+later.machine answer=0x00000002
+machine.gone answer=0x000003fa
+machine.gone.user answer=0x00000002
+all.gone answer=0x000003fa
+new.under.root answer=0x00000000
+root.empty answer=0x00000000
+uo.open answer=0x00000000
+uo info=0x00000000 keys=0x00000002 longest=0x00000002 values=0x00000004 name=0x00000005 data=0x00000004
+uo key=0x00000000 aa
+uo key=0x00000000 yy
+uo key=0x00000103
+uo value=0x00000000 zed 1
+uo value=0x00000000 Apple 2
+uo value=0x00000000  3
+uo value=0x00000000 mango 4
+uo value=0x00000103
+uo.made.deep
+ user open=0x00000002
+ machine open=0x00000000
+ machine answer=0x00000002
+ merged open=0x00000000
+ merged answer=0x00000002
+uo.made
+ user open=0x00000002
+ machine open=0x00000000
+ machine answer=0x00000002
+ merged open=0x00000000
+ merged answer=0x00000002
+uo.set.user answer=0x00000000 type=0x00000001 size=0x00000002 data=x
+mo.open answer=0x00000000
+mo info=0x00000000 keys=0x00000002 longest=0x00000002 values=0x00000004 name=0x00000005 data=0x00000004
+mo key=0x00000000 aa
+mo key=0x00000000 yy
+mo key=0x00000103
+mo value=0x00000000 zed 1
+mo value=0x00000000 Apple 2
+mo value=0x00000000  3
+mo value=0x00000000 mango 4
+mo value=0x00000103
+mo.both info=0x00000000 keys=0x00000002 longest=0x00000002 values=0x00000005 name=0x00000005 data=0x00000004
+mo.both key=0x00000000 aa
+mo.both key=0x00000000 yy
+mo.both key=0x00000103
+mo.both value=0x00000000  3
+mo.both value=0x00000000 Apple 2
+mo.both value=0x00000000 beta 5
+mo.both value=0x00000000 mango 4
+mo.both value=0x00000000 zed 6
+mo.both value=0x00000103
+mo.delete.zed answer=0x00000000
+mo.zed answer=0x00000000 type=0x00000001 size=0x00000002 data=1
+mo.zed.user answer=0x00000002
+mo.zed.machine answer=0x00000000 type=0x00000001 size=0x00000002 data=1
+mo.delete.missing answer=0x00000002
+mo.user.gone answer=0x00000000 type=0x00000001 size=0x00000002 data=2
+mo.user.gone info=0x00000000 keys=0x00000002 longest=0x00000002 values=0x00000004 name=0x00000005 data=0x00000004
+mo.user.gone key=0x00000000 aa
+mo.user.gone key=0x00000000 yy
+mo.user.gone key=0x00000103
+mo.user.gone value=0x00000000 zed 1
+mo.user.gone value=0x00000000 Apple 2
+mo.user.gone value=0x00000000  3
+mo.user.gone value=0x00000000 mango 4
+mo.user.gone value=0x00000103
+two.open answer=0x00000000
+two.machine.gone answer=0x00000000 type=0x00000001 size=0x00000002 data=7
+two.machine.value answer=0x00000002
+two.machine.gone info=0x00000000 keys=0x00000000 longest=0x00000000 values=0x00000001 name=0x00000004 data=0x00000004
+two.machine.gone key=0x00000103
+two.machine.gone value=0x00000000 beta 7
+two.machine.gone value=0x00000103
+two.after.user answer=0x00000000 type=0x00000001 size=0x00000002 data=y
+regclasses: end

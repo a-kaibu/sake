@@ -74,6 +74,7 @@ pub mod sched_policy;
 pub mod seccomp;
 pub mod schedule;
 pub mod select;
+pub mod setns;
 pub mod signal;
 pub mod signals;
 pub mod socket;

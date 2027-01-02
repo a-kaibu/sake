@@ -230,8 +230,8 @@ static void sub(HWND list, int item, const char *text) {
     SendMessageA(list, LVM_FIRST + 46u, (WPARAM)item, (LPARAM)&entry);
 }
 
-/* 項目を置いてから見せる一覧。`flags` で二つ目を選び、フォーカスを置き、長い文字にする。 */
-static void listed(const char *name, HWND parent, DWORD style, void *images, HGDIOBJ font, int flags) {
+/* 項目を置いて見せ、一度描いた一覧。`flags` で二つ目を選び、フォーカスを置き、長い文字にする。 */
+static HWND opened(const char *name, HWND parent, DWORD style, void *images, HGDIOBJ font, int flags) {
     HWND list;
     put("== ");
     put(name);
@@ -286,6 +286,23 @@ static void listed(const char *name, HWND parent, DWORD style, void *images, HGD
     if (flags & FOCUSED) SetFocus(list);
     header_at("shown", list);
     UpdateWindow(list);
+    return list;
+}
+
+/* 行の場所と絵を書いて、一覧を壊す。 */
+static void closed(const char *name, HWND parent, HWND list, int flags) {
+    watching = 0;
+    /* 名前を親が持つ項目の選びの範囲 (code 3) は問わない。 */
+    rects(list, (flags & CALLTEXT) != 0 ? 3 : 4);
+    dumped(name, list);
+    if (flags & FOCUSED) SetFocus(parent);
+    DestroyWindow(list);
+    answering = 0;
+}
+
+/* `flags` の操作をした一覧。 */
+__attribute__((unused)) static void listed(const char *name, HWND parent, DWORD style, void *images, HGDIOBJ font, int flags) {
+    HWND list = opened(name, parent, style, images, font, flags);
     if (flags & LIVE) {
         put("add\r\n");
         add(list, 3, "New", "7", 0);
@@ -331,13 +348,7 @@ static void listed(const char *name, HWND parent, DWORD style, void *images, HGD
         put("added\r\n");
         UpdateWindow(list);
     }
-    watching = 0;
-    /* 名前を親が持つ項目の選びの範囲 (code 3) は問わない。 */
-    rects(list, (flags & CALLTEXT) != 0 ? 3 : 4);
-    dumped(name, list);
-    if (flags & FOCUSED) SetFocus(parent);
-    DestroyWindow(list);
-    answering = 0;
+    closed(name, parent, list, flags);
 }
 
 /* コモンコントロール、フォント、親のウィンドウ、画素を読む面、像の並びを用意して、親を返す。 */

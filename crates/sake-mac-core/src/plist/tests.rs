@@ -68,6 +68,16 @@ fn a_list_that_does_not_end_is_refused() {
     assert_eq!(parse(&own), Err(Broken::Shape));
 }
 
+/// 番地の表が末尾の 32 バイトに続かないものは拒む (書いた物の途中で切れた残りが、偶然に末尾の形をしていても)。
+#[test]
+fn a_table_that_does_not_reach_the_end_is_refused() {
+    let whole = writing::binary(&Value::Bool(true));
+    assert_eq!(parse(&whole), Ok(Value::Bool(true)));
+    let mut gapped = whole.clone();
+    gapped.insert(whole.len() - 32, 0);
+    assert_eq!(parse(&gapped), Err(Broken::Shape));
+}
+
 /// 日時は 2001 年の始まりからの秒。
 #[test]
 fn a_date_counts_from_2001() {
