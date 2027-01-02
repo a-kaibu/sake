@@ -109,6 +109,37 @@ fn read(call: Call, search: Search, name: &str, read: Result<Vec<u8>, Unread>) -
     }
 }
 
+/// 別名の登録 `found` を引いた後。空の値は音なし。
+fn registered(call: Call, search: Search, alias: String, found: Option<String>) -> Step<Wanting, Waiting> {
+    let silent = found.is_some();
+    if let Some(path) = found.filter(|path| !path.is_empty()) {
+        return file(call, search, path);
+    }
+    match search {
+        Search::Default => missing(call.flags, WinError::FILE_NOT_FOUND),
+        Search::Named => {
+            if !silent {
+                file(call, Search::Named, alias)
+            } else if call.flags.no_default() {
+                Step::Done(Answer::fail(WinError::INVALID_PARAMETER, 0))
+            } else {
+                fallback(call, WinError::FILE_NOT_FOUND)
+            }
+        }
+    }
+}
+
+/// メモリか資源を読んだ後。
+fn held(call: Call, bytes: Result<Vec<u8>, Unread>) -> Step<Wanting, Waiting> {
+    let Ok(bytes) = bytes else {
+        return if call.flags.source() == Source::Resource { Step::Done(Answer::fail(WinError::RESOURCE_NAME_NOT_FOUND, 0)) } else { silently() };
+    };
+    match Clip::parse(&bytes) {
+        Some(clip) => played(call, clip),
+        None => silently(),
+    }
+}
+
 /// 始め。
 const fn begin(name: Va, module: u32, bits: u32) -> Step<Wanting, Waiting> {
     let Some(flags) = Flags::read(bits) else { return silently() };
@@ -137,22 +168,12 @@ fn proceed<const WIDE: bool>(next: Waiting, told: Told) -> Result<Step<Wanting, 
                 scheme(call, name)
             }
         }
-        (Waiting::Scheme(call, search, alias), Told::Scheme(found)) => match (search, found) {
-            (search, Some(path)) if !path.is_empty() => file(call, search, path),
-            (Search::Default, _) => missing(call.flags, WinError::FILE_NOT_FOUND),
-            (Search::Named, Some(_)) if call.flags.no_default() => Step::Done(Answer::fail(WinError::INVALID_PARAMETER, 0)),
-            (Search::Named, Some(_)) => fallback(call, WinError::FILE_NOT_FOUND),
-            (Search::Named, None) => file(call, Search::Named, alias),
-        },
+        (Waiting::Scheme(call, search, alias), Told::Scheme(found)) => registered(call, search, alias, found),
         (Waiting::Resolved(call, search, name), Told::Path(path)) => {
             Step::Ask(Wanting::Read(ReadWhole { path, writers: Writers::Allowed }), Waiting::Read(call, search, name))
         }
         (Waiting::Read(call, search, name), Told::Bytes(bytes)) => read(call, search, &name, bytes),
-        (Waiting::Held(call), Told::Bytes(bytes)) => match bytes.as_deref().ok().map(Clip::parse) {
-            Some(Some(clip)) => played(call, clip),
-            None if call.flags.source() == Source::Resource => Step::Done(Answer::fail(WinError::RESOURCE_NAME_NOT_FOUND, 0)),
-            None | Some(None) => silently(),
-        },
+        (Waiting::Held(call), Told::Bytes(bytes)) => held(call, bytes),
         (Waiting::Played(call), Told::Played(ended)) => match ended {
             Some(ended) => Step::Ask(Wanting::Wait(ended), Waiting::Finished),
             None => done(call.flags),
