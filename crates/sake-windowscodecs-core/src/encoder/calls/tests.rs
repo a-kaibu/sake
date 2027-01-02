@@ -35,7 +35,7 @@ proptest! {
 
     #[test]
     fn only_the_bitmap_container_gets_an_encoder(container in any::<[u8; 16]>(), made in 1_u32..) {
-        prop_assume!(container != BMP && !OTHER_CONTAINERS.contains(&container));
+        prop_assume!(container != BMP && container != PNG && !OTHER_CONTAINERS.contains(&container));
         let mut objects = table(Encoding::default());
         let mut memory = blank(OUT, 4);
         memory.extend((GUID.get()..).zip(container));
@@ -47,12 +47,18 @@ proptest! {
         let Ok(Step::Ask(Wanted::Notice(Notice::Encoder), next)) = CreateEncoder::start(lent(&mut objects, &mut memory), args) else {
             return Err(TestCaseError::fail("notice"));
         };
-        let Ok(Step::Ask(Wanted::Encoder, next)) = CreateEncoder::resume(lent(&mut objects, &mut memory), next, Supplied::Done) else {
+        let Ok(Step::Ask(Wanted::Encoder(Container::Bmp), next)) = CreateEncoder::resume(lent(&mut objects, &mut memory), next, Supplied::Done) else {
             return Err(TestCaseError::fail("encoder"));
         };
         let done = matches!(CreateEncoder::resume(lent(&mut objects, &mut memory), next, Supplied::Made(made)), Ok(Step::Done(_)));
         prop_assert!(done);
         prop_assert_eq!(word(&memory, OUT), made);
+        memory.extend((GUID.get()..).zip(PNG));
+        let Ok(Step::Ask(Wanted::Notice(Notice::Encoder), next)) = CreateEncoder::start(lent(&mut objects, &mut memory), args) else {
+            return Err(TestCaseError::fail("notice"));
+        };
+        let png = matches!(CreateEncoder::resume(lent(&mut objects, &mut memory), next, Supplied::Done), Ok(Step::Ask(Wanted::Encoder(Container::Png), _)));
+        prop_assert!(png);
     }
 
     #[test]
@@ -101,7 +107,8 @@ proptest! {
         let mut objects = table(writing(None));
         let mut memory = blank(OUT, 16);
         let this = ComObject(ENCODER);
-        prop_assert!(refuses(&commit(lent(&mut objects, &mut memory), (this,)), Refusal::FrameMissing));
+        let missing = matches!(Commit::start(lent(&mut objects, &mut memory), (this,)), Ok(Step::Done(answer)) if answer == Answer::new(crate::refusal::code(Refusal::FrameMissing)));
+        prop_assert!(missing);
         prop_assert!(answers(&get_container_format(lent(&mut objects, &mut memory), (this, Va::new(OUT))), 0));
         prop_assert_eq!(bytes(&memory, OUT, 16), BMP.to_vec());
         prop_assert!(refuses(&set_color_contexts(lent(&mut objects, &mut memory), (this, DataLength(0), Va::new(0))), Refusal::InvalidArgument));

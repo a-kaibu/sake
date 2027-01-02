@@ -112,9 +112,10 @@ impl<'a> Guest<'a> {
         let mut bytes = Vec::new();
         let mut next = at.get();
         while bytes.len() < len {
-            let mut chunk = vec![0; len.saturating_sub(bytes.len()).min(CHUNK)];
-            self.read_into(Va::new(next), &mut chunk)?;
-            bytes.extend(chunk);
+            let read = bytes.len();
+            bytes.resize(read.saturating_add(len.saturating_sub(read).min(CHUNK)), 0);
+            let Some(chunk) = bytes.get_mut(read..) else { break };
+            self.read_into(Va::new(next), chunk)?;
             next = next.wrapping_add(CHUNK_LEN);
         }
         Ok(bytes)

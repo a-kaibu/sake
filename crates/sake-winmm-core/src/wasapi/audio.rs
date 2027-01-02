@@ -4,9 +4,12 @@ use kome::{ObjectId, Resource, ThreadId};
 use sake_core::end::Broken;
 use sake_ordered::BTreeMap;
 use sake_save::Save;
+use std::collections::VecDeque;
 use sake_winapi::step::Halt;
 
 use super::beat::Beat;
+use super::calls::listeners::Notification;
+use super::endpoint::Volume;
 use super::objects::{Face, Thing};
 use super::stream::Stream;
 use super::stream::volume::Master;
@@ -121,6 +124,39 @@ impl Pacer {
     }
 }
 
+/// 出力の終端 (仮想の装置一つ) の音量と、その通知。
+#[derive(Debug, Default, Save)]
+pub struct Speaker {
+    /// 音量。
+    pub volume: Volume,
+    /// 通知の登録 (登録の順、同じ相手を何度でも)。
+    pub listeners: Vec<Listener>,
+    /// まだ届けていない知らせ。知らせるのは変えた時から [`DELIVERY`] の後。
+    pub pending: VecDeque<Notification>,
+    /// 知らせを届けるスレッド。
+    pub notifier: Option<Notifier>,
+    /// 一度だけ最後のエラーを 0 にする所のうち、通った所。
+    pub cleared: u8,
+}
+
+/// 通知の登録一つ: 登録した音量の物と、呼ぶ相手。物が消えると登録も消える。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Listener {
+    /// 登録した音量の物。
+    pub object: u32,
+    /// 呼ぶ相手。
+    pub listener: u32,
+}
+
+/// 知らせを届けるスレッドと、起こす印。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Notifier {
+    /// スレッド。
+    pub thread: ThreadId,
+    /// 起こす印。
+    pub wake: ObjectId,
+}
+
 /// 音の終端のオブジェクトの全て。
 #[derive(Debug, Default, Save)]
 pub struct Audio {
@@ -148,6 +184,8 @@ pub struct Audio {
     pub prepared: bool,
     /// 区画を貸したままの Reset を断ったことがあるか。
     pub pending: bool,
+    /// 出力の終端の音量。
+    pub speaker: Speaker,
 }
 
 impl Audio {
@@ -158,6 +196,15 @@ impl Audio {
     #[must_use]
     pub fn paces(&self, thread: ThreadId) -> bool {
         self.pacers.contains_key(&thread)
+    }
+
+    /// `thread` が音量の通知のスレッドか。
+    ///
+    /// # 契約
+    /// - 後: 通知のスレッドの番号と同じ @test(prop_a_pacer_serves_its_client)
+    #[must_use]
+    pub fn notifies(&self, thread: ThreadId) -> bool {
+        self.speaker.notifier.is_some_and(|notifier| notifier.thread == thread)
     }
 }
 

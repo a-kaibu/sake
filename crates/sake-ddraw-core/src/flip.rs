@@ -11,7 +11,7 @@ use crate::cases::DdrawCase;
 use crate::codes::{DD_OK, DDERR_INVALIDPARAMS, DDERR_NOEXCLUSIVEMODE, DDERR_NOTFLIPPABLE};
 use crate::creation::{DDSCAPS_OVERLAY, DDSCAPS_PRIMARYSURFACE};
 use crate::device7::broken;
-use crate::effects::{Effect, Effecting};
+use crate::effects::{Effect, Effecting, Effects};
 use crate::objects::Table;
 use crate::planes::Chain;
 use crate::sizes::turned;
@@ -67,7 +67,7 @@ pub struct Flip;
 impl Effecting for Flip {
     type Args = (ComObject, ComObject, Flags);
 
-    fn run(state: Surfaces<'_>, (this, target, flags): Self::Args, effects: &mut Vec<Effect>) -> Result<u32, Halt> {
+    fn run(state: Surfaces<'_>, (this, target, flags): Self::Args, effects: &mut Effects) -> Result<u32, Halt> {
         // 実機: 知らない旗は面を見る前に断る。待ちや同期の旗は、描画の意味を変えない。
         let fields = flags.0 & (DDFLIP_EVEN | DDFLIP_ODD);
         if flags.0 & !(DDFLIP_WAIT | DDFLIP_NOVSYNC | DDFLIP_DONOTWAIT | DDFLIP_INTERVALS | fields) != 0 {

@@ -7,7 +7,7 @@ const HEADER: usize = 6;
 /// 文字の値の節の wType。
 const TEXT: u16 = 1;
 
-/// 節の見出し・名前・値が、木か親の節の外にはみ出す木。
+/// 節の見出し・名前・値の長さが合わない木。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BrokenTree;
 
@@ -59,18 +59,32 @@ struct Node {
     end: usize,
 }
 
+/// 読めた節か、切れた節。
+enum Read {
+    /// 全てが範囲の中の節。
+    Whole(Node),
+    /// wLength が親の範囲を超える節 (小さい入れ物へ切り詰めた木にできる)。Windows は無いものとする。
+    Beyond,
+    /// 値が節の終わりを超える節。根では、切り詰めた木にできる。
+    Cut,
+}
+
 /// 位置 `at` の節を読む。
 ///
 /// # 契約
-/// - 拒む: 見出し・名前・値・節が `tree` の外か `limit` の外なら `None`
-/// - 後: 名前、値の位置と長さ、子の始まり (値の後を 4 の倍数へ) と節の終わり @test(the_measured_tree_answers_the_measured_queries)
-fn node(tree: &[u8], at: usize, limit: usize) -> Option<Node> {
+/// - 拒む: 見出し・名前が `tree` の外か、wLength が見出しより短ければ `None`
+/// - 後: 名前、値の位置と長さ、子の始まり (値の後を 4 の倍数へ) と節の終わり。wLength が `limit` を超えれば [`Read::Beyond`]、値が節を超えれば
+///   [`Read::Cut`] @test(the_measured_tree_answers_the_measured_queries) @test(a_cut_tree_has_no_cut_nodes)
+fn node(tree: &[u8], at: usize, limit: usize) -> Option<Read> {
     let len = usize::from(u16_at(tree, at)?);
     let value_len = u16_at(tree, at.checked_add(2)?)?;
     let text = u16_at(tree, at.checked_add(4)?)? == TEXT;
     let end = at.checked_add(len)?;
-    if len < HEADER || end > limit {
+    if len < HEADER {
         return None;
+    }
+    if end > limit {
+        return Some(Read::Beyond);
     }
     let mut cursor = at.checked_add(HEADER)?;
     let mut key = Vec::new();
@@ -86,27 +100,37 @@ fn node(tree: &[u8], at: usize, limit: usize) -> Option<Node> {
     let bytes = if text { usize::from(value_len).checked_mul(2)? } else { usize::from(value_len) };
     let value_end = value_at.checked_add(bytes)?;
     if value_end > end {
-        return None;
+        return Some(Read::Cut);
     }
     let children = align4(value_end)?.min(end);
-    Some(Node { key, value: Value { at: value_at, len: value_len, text }, children, end })
+    Some(Read::Whole(Node { key, value: Value { at: value_at, len: value_len, text }, children, end }))
 }
 
 /// 版の情報の木 `tree` の道筋 `path` (`\` で区切った ASCII の名前の列) の値。
 ///
 /// # 契約
 /// - 拒む: 名前の無い道筋、壊れた木は [`BrokenTree`]
-/// - 後: 根から、各々の名前と大文字と小文字を区別せずに等しい最初の子を辿った節の値。無ければ `Ok(None)` @test(the_measured_tree_answers_the_measured_queries)
+/// - 後: 根から、各々の名前と大文字と小文字を区別せずに等しい最初の子を辿った節の値。無ければ (切れた根や、親を超える子より後も)
+///   `Ok(None)` @test(the_measured_tree_answers_the_measured_queries) @test(a_cut_tree_has_no_cut_nodes)
 pub fn find(tree: &[u8], path: &[u8]) -> Result<Option<Value>, BrokenTree> {
-    let mut current = node(tree, 0, tree.len()).ok_or(BrokenTree)?;
+    let mut current = match node(tree, 0, tree.len()).ok_or(BrokenTree)? {
+        Read::Whole(root) => root,
+        Read::Cut => return Ok(None),
+        Read::Beyond => return Err(BrokenTree),
+    };
     for part in path.split(|byte| *byte == b'\\') {
         if part.is_empty() {
             continue;
         }
         let mut cursor = current.children;
         let mut next = None;
-        while cursor < current.end {
-            let child = node(tree, cursor, current.end).ok_or(BrokenTree)?;
+        // 見出しの入らない残りは、切れた子か親の詰め物。
+        while cursor.checked_add(HEADER).is_some_and(|end| end <= current.end) {
+            let child = match node(tree, cursor, current.end).ok_or(BrokenTree)? {
+                Read::Whole(child) => child,
+                Read::Beyond => break,
+                Read::Cut => return Err(BrokenTree),
+            };
             let same = child.key.len() == part.len()
                 && child.key.iter().zip(part).all(|(unit, byte)| u8::try_from(*unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(byte)));
             cursor = align4(child.end).ok_or(BrokenTree)?;
@@ -129,7 +153,7 @@ pub fn find(tree: &[u8], path: &[u8]) -> Result<Option<Value>, BrokenTree> {
 /// - 後: 根に子があり、道筋に空でない名前があれば真
 #[must_use]
 pub fn compares(tree: &[u8], path: &[u8]) -> bool {
-    node(tree, 0, tree.len()).is_some_and(|root| root.children < root.end) && path.iter().any(|byte| *byte != b'\\')
+    matches!(node(tree, 0, tree.len()), Some(Read::Whole(root)) if root.children < root.end) && path.iter().any(|byte| *byte != b'\\')
 }
 
 /// 文字の値 `found` の ANSI の写し (ASCII だけの値はどのコードページでも同じバイト)。
