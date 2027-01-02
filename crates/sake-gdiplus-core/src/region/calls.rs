@@ -7,12 +7,13 @@ use sake_gdiplus_rules::status::Status;
 use sake_ordered::BTreeMap;
 use sake_vector::real::Real;
 use sake_winapi::args::{GpGraphics, GpRegion};
+use sake_gdiplus_rules::arithmetic::Arithmetic;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::GdiplusCase;
-use crate::objects::{Shelf, answer, give_to, held, held_mut, refused, whole, words};
+use crate::objects::{Shelf, answer, give_to, held, held_mut, refused, words};
 
 #[cfg(test)]
 mod tests;
@@ -27,6 +28,8 @@ pub struct State<'a> {
     pub regions: &'a mut BTreeMap<u32, Region>,
     /// 描く先の表。
     pub graphics: &'a BTreeMap<u32, Graphics>,
+    /// 単精度の計算の丸めの向き。
+    pub arithmetic: Arithmetic,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
 }
@@ -38,7 +41,7 @@ impl State<'_> {
     }
 
     /// ポインタ `rect` の長方形の領域を作り、ポインタを `out` へ書く。数は `real` で読む。
-    fn give_rect(&mut self, (rect, out): (Va, HandleOut), real: fn(u32) -> Real) -> Result<Answer, Halt> {
+    fn give_rect(&mut self, (rect, out): (Va, HandleOut), real: impl Fn(u32) -> Real) -> Result<Answer, Halt> {
         if let Some(status) = refused(self.running, &[out.at(), rect]) {
             return Ok(answer(status));
         }
@@ -103,7 +106,8 @@ pub fn create_region_rect(mut state: State<'_>, (rect, out): (Va, HandleOut)) ->
 /// - 拒む: [`create_region_rect`] の拒むもの
 /// - 後: [`create_region_rect`] と同じで、整数は最も近い REAL に直す @test(sake_gdiplus_core::region::calls::tests::a_region_is_made_and_deleted)
 pub fn create_region_rect_i(mut state: State<'_>, (rect, out): (Va, HandleOut)) -> Result<Answer, Halt> {
-    state.give_rect((rect, out), whole)
+    let arithmetic = state.arithmetic;
+    state.give_rect((rect, out), |value| arithmetic.whole(value.cast_signed()))
 }
 
 /// `GdipDeleteRegion(領域)`。

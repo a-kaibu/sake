@@ -1,5 +1,6 @@
 //! 領域の関数の性質。境と空かどうかの規則は `sake-gdiplus-rules` が確かめる。
 
+use sake_gdiplus_rules::arithmetic::Arithmetic;
 use sake_winapi::portable::HandleOut;
 use proptest::prelude::*;
 
@@ -27,7 +28,7 @@ impl World {
     }
 
     fn state(&mut self, running: bool) -> State<'_> {
-        State { running, made: &mut self.made, regions: &mut self.regions, graphics: &self.graphics, guest: self.memory.guest() }
+        State { running, made: &mut self.made, regions: &mut self.regions, graphics: &self.graphics, guest: self.memory.guest(), arithmetic: Arithmetic::Nearest }
     }
 
     fn handle(&self) -> GpRegion {

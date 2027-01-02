@@ -4,6 +4,7 @@ use sake_gdiplus_rules::cap::{Arrow, Cap, LineCap, Part, fits};
 use sake_gdiplus_rules::path::Path;
 use sake_gdiplus_rules::status::Status;
 use sake_ordered::BTreeMap;
+use sake_gdiplus_rules::arithmetic::Arithmetic;
 use sake_vector::real::Real;
 use sake_winapi::args::{Bool32, EnumNumber, GpCap, GpPath};
 use sake_winapi::guest::{Guest, Va};
@@ -41,6 +42,8 @@ pub struct State<'a> {
     pub caps: &'a mut BTreeMap<u32, Cap>,
     /// 道の表。
     pub paths: &'a BTreeMap<u32, Path>,
+    /// 単精度の計算の丸めの向き。
+    pub arithmetic: Arithmetic,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
 }

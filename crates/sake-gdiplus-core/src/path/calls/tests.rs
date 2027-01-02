@@ -1,6 +1,8 @@
 //! 道の関数の性質: 作った道・足した図形が規則の答えと同じこと、引数の確かめの順、拒んだ呼び出しが何も変えないこと。形の規則は
 //! `sake-gdiplus-rules` が確かめる。
 
+use crate::objects::whole;
+use sake_gdiplus_rules::arithmetic::Arithmetic;
 use sake_winapi::portable::HandleOut;
 use proptest::prelude::*;
 
@@ -30,7 +32,7 @@ impl World {
     }
 
     fn state(&mut self, running: bool) -> State<'_> {
-        State { running, made: &mut self.made, paths: &mut self.paths, guest: self.memory.guest() }
+        State { running, made: &mut self.made, paths: &mut self.paths, guest: self.memory.guest(), arithmetic: Arithmetic::Nearest }
     }
 
     fn word(&self, at: u32) -> u32 {

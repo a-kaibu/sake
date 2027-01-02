@@ -6,12 +6,13 @@ use sake_gdiplus_rules::status::Status;
 use sake_ordered::BTreeMap;
 use sake_vector::real::Real;
 use sake_winapi::args::{DataLength, EnumNumber, GpPath};
+use sake_gdiplus_rules::arithmetic::Arithmetic;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::GdiplusCase;
-use crate::objects::{Shelf, answer, give_to, give_nothing_to, held, held_mut, refused, rows, whole};
+use crate::objects::{Shelf, answer, give_to, give_nothing_to, held, held_mut, refused, rows};
 
 mod arcs;
 mod building;
@@ -33,6 +34,8 @@ pub struct State<'a> {
     pub made: &'a mut u32,
     /// 道の表。
     pub paths: &'a mut BTreeMap<u32, Path>,
+    /// 単精度の計算の丸めの向き。
+    pub arithmetic: Arithmetic,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
 }
@@ -44,7 +47,7 @@ impl State<'_> {
     }
 
     /// 点を読む。数は `real` で REAL に直す。
-    fn points(&mut self, (at, count): (Va, usize), real: fn(u32) -> Real) -> Result<Vec<Point>, Halt> {
+    fn points(&mut self, (at, count): (Va, usize), real: impl Fn(u32) -> Real) -> Result<Vec<Point>, Halt> {
         Ok(rows(&mut self.guest, at, count)?.into_iter().map(|[x, y]| Point { x: real(x), y: real(y) }).collect())
     }
 
@@ -62,7 +65,7 @@ impl State<'_> {
     }
 
     /// `count` 個の点 `points` と種類 `types` の道を作り、ポインタを `out` へ書く。
-    fn give_listed(&mut self, (points, types, count): (Va, Va, usize), fill: u32, out: HandleOut, real: fn(u32) -> Real) -> Result<Answer, Halt> {
+    fn give_listed(&mut self, (points, types, count): (Va, Va, usize), fill: u32, out: HandleOut, real: impl Fn(u32) -> Real) -> Result<Answer, Halt> {
         if count == 0 || fill > 1 {
             return give_nothing_to(&mut self.guest, Status::OutOfMemory, out);
         }
@@ -138,7 +141,10 @@ pub fn create_path2i(mut state: State<'_>, (points, types, count, fill, out): (V
         return Ok(answer(status));
     }
     match usize::try_from(count.0.cast_signed()) {
-        Ok(count) => state.give_listed((points, types, count), fill.0, out, whole),
+        Ok(count) => {
+            let arithmetic = state.arithmetic;
+            state.give_listed((points, types, count), fill.0, out, |value| arithmetic.whole(value.cast_signed()))
+        }
         Err(_) => Ok(answer(Status::OutOfMemory)),
     }
 }

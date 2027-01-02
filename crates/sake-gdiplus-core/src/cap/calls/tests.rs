@@ -1,5 +1,6 @@
 //! 線の端の関数の性質: 替えた値が読み返せること、拒んだ呼び出しが何も変えないこと、引数の確かめの順。形の規則は `sake-gdiplus-rules` が確かめる。
 
+use sake_gdiplus_rules::arithmetic::Arithmetic;
 use sake_winapi::portable::HandleOut;
 use proptest::prelude::*;
 
@@ -23,7 +24,7 @@ impl World {
     }
 
     fn state(&mut self, running: bool) -> State<'_> {
-        State { running, made: &mut self.made, caps: &mut self.caps, paths: &self.paths, guest: self.memory.guest() }
+        State { running, made: &mut self.made, caps: &mut self.caps, paths: &self.paths, guest: self.memory.guest(), arithmetic: Arithmetic::Nearest }
     }
 
     fn word(&self, at: u32) -> u32 {
@@ -174,7 +175,7 @@ proptest! {
         world.memory.put(OUT, &[7; 4]).unwrap_or_default();
         let copied = clone_custom_line_cap(world.state(true), (cap, HandleOut::narrow(Va::new(OUT))));
         let original = world.caps.get(&cap.0).copied();
-        let expected = original.and_then(Cap::copied);
+        let expected = original.and_then(|cap| cap.copied(Arithmetic::Nearest));
         if let Some(expected) = expected {
             prop_assert_eq!(copied, Ok(status(Status::Ok)));
             let copy = GpCap(world.word(OUT));

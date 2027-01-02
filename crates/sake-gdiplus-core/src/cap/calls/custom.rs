@@ -15,7 +15,7 @@ pub fn create_custom_line_cap(mut state: State<'_>, (fill, stroke, base, inset, 
         return Ok(answer(Status::InvalidParameter));
     }
     let (fill, stroke) = (state.path_or_none(fill)?, state.path_or_none(stroke)?);
-    match fits(&fill, &stroke) {
+    match fits(&fill, &stroke, state.arithmetic) {
         Ok(()) => state.give(Cap::plain(base.0, inset), out),
         Err(status) => give_nothing_to(&mut state.guest, status, out),
     }
@@ -29,7 +29,7 @@ pub fn create_custom_line_cap(mut state: State<'_>, (fill, stroke, base, inset, 
 pub fn create_adjustable_arrow_cap(mut state: State<'_>, (height, width, filled, out): (Real, Real, Bool32, HandleOut)) -> Result<Answer, Halt> {
     match refused(state.running, &[out.at()]) {
         Some(status) => Ok(answer(status)),
-        None => state.give(Cap::arrow(Arrow { height, width, middle: Real::ZERO, filled: filled.0 }), out),
+        None => state.give(Cap::arrow(Arrow { height, width, middle: Real::ZERO, filled: filled.0 }, state.arithmetic), out),
     }
 }
 
@@ -43,7 +43,7 @@ pub fn clone_custom_line_cap(mut state: State<'_>, (cap, out): (GpCap, HandleOut
         Ok(cap) => *cap,
         Err(status) => return Ok(answer(status)),
     };
-    match cap.copied() {
+    match cap.copied(state.arithmetic) {
         Some(copy) => state.give(copy, out),
         None => give_nothing_to(&mut state.guest, Status::NotImplemented, out),
     }

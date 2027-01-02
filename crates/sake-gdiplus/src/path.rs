@@ -17,10 +17,11 @@ pub(crate) use sake_gdiplus_rules::path::Path;
 /// 道の関数が借りる状態。
 fn paths<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
     let process = ctx.process();
+    let arithmetic = crate::arithmetic(ctx);
     let (gdiplus, _, _, env) = ctx.layers();
     let running = gdiplus.running != 0;
     let (made, paths) = gdiplus.objects.path_shelf();
-    calls::State { running, made, paths, guest: Guest::new(env, process) }
+    calls::State { running, made, paths, arithmetic, guest: Guest::new(env, process) }
 }
 
 /// 道の範囲の関数が借りる状態。

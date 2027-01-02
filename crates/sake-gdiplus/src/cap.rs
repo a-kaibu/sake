@@ -14,10 +14,11 @@ pub(crate) use sake_gdiplus_rules::cap::Cap;
 /// 線の端の関数が借りる状態。
 fn caps<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
     let process = ctx.process();
+    let arithmetic = crate::arithmetic(ctx);
     let (gdiplus, _, _, env) = ctx.layers();
     let running = gdiplus.running != 0;
     let (made, caps, paths) = gdiplus.objects.cap_shelf();
-    calls::State { running, made, caps, paths, guest: Guest::new(env, process) }
+    calls::State { running, made, caps, paths, arithmetic, guest: Guest::new(env, process) }
 }
 
 /// 線の端の関数。

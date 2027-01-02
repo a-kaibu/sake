@@ -12,10 +12,11 @@ pub(crate) use sake_gdiplus_rules::region::Region;
 /// 領域の関数が借りる状態。
 fn regions<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
     let process = ctx.process();
+    let arithmetic = crate::arithmetic(ctx);
     let (gdiplus, _, _, env) = ctx.layers();
     let running = gdiplus.running != 0;
     let (made, regions, graphics) = gdiplus.objects.region_shelf();
-    calls::State { running, made, regions, graphics, guest: Guest::new(env, process) }
+    calls::State { running, made, regions, graphics, arithmetic, guest: Guest::new(env, process) }
 }
 
 /// 領域の関数。
