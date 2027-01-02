@@ -10,6 +10,8 @@ use super::*;
 use crate::faces::Face;
 use crate::watches::Watches;
 use crate::object::making::{Making, Which};
+use super::handing::{LuidHigh, LuidLow};
+use super::memory::{Node, Segment};
 
 /// 画面の大きさ。
 const SIZES: [(u32, u32); 2] = [(640, 480), (800, 600)];
@@ -19,7 +21,7 @@ fn machine<'a>(objects: &'a Objects<Kind>, memory: &'a mut BTreeMap<u32, u8>) ->
 }
 
 fn an_adapter(index: usize) -> Objects<Kind> {
-    table(Kind::Adapter { index })
+    table(Kind::Adapter { index, watches: Watches::default() })
 }
 
 proptest! {
@@ -91,5 +93,31 @@ proptest! {
         prop_assert!(refused.is_err());
         prop_assert!(objects.id(THIS).is_some_and(|id| lookup::object_of(&objects, id).is_ok()));
         prop_assert_ne!(Face::Main, Face::Device10);
+    }
+}
+
+proptest! {
+    #[test]
+    fn an_adapter_is_found_by_its_luid(low in prop_oneof![Just(0xA100u32), Just(0xA200u32), any::<u32>()], high in 0u32..2) {
+        let objects = table(Kind::Factory { first: true, watches: Watches::default() });
+        let mut bytes = memory(0);
+        bytes.extend((ROOM..).zip(sake_num::guid(0x29038F61_3839_4626_91FD_086879011A05)));
+        let args = (ComObject(THIS), LuidLow(low), LuidHigh(high), Va::new(ROOM), Va::new(OUT));
+        let step = EnumAdapterByLuid::start(machine(&objects, &mut bytes), args);
+        let known = high == 0 && (low == 0xA100 || low == 0xA200);
+        prop_assert_eq!(matches!(step, Ok(Step::Ask(Making { which: Which::New { .. }, .. }, _))), known);
+        prop_assert!(known || matches!(step, Ok(Step::Done(answer)) if answer == Answer::new(0x887A_0002)));
+    }
+
+    #[test]
+    fn only_the_local_memory_has_a_budget(node in 0u32..2, segment in 0u32..3) {
+        let objects = an_adapter(0);
+        let mut bytes = memory(0);
+        let args = (ComObject(THIS), Node(node), Segment(segment), Va::new(OUT));
+        let answer = query_video_memory(machine(&objects, &mut bytes), args);
+        let listed = node == 0 && segment < 2;
+        prop_assert_eq!(answer, Ok(Answer::new(if listed { 0 } else { 0x8007_0057 })));
+        let budget = if segment == 0 { 9 } else { 0 };
+        prop_assert_eq!(words(&bytes), if listed { vec![budget, 0, 0, 0, budget / 2, 0, 0, 0] } else { Vec::new() });
     }
 }

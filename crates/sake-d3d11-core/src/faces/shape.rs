@@ -88,9 +88,12 @@ impl Shape {
             return Some(Face::Unknown);
         }
         match (self, iid) {
-            (Shape::Factory | Shape::Factory1, Iid::Unknown | Iid::DxgiObject | Iid::DxgiFactory | Iid::DxgiFactory2)
+            (
+                Shape::Factory | Shape::Factory1,
+                Iid::Unknown | Iid::DxgiObject | Iid::DxgiFactory | Iid::DxgiFactory2 | Iid::DxgiFactory3 | Iid::DxgiFactory4 | Iid::DxgiFactory5 | Iid::DxgiFactory6,
+            )
             | (Shape::Factory1, Iid::DxgiFactory1)
-            | (Shape::Adapter, Iid::Unknown | Iid::DxgiObject | Iid::DxgiAdapter | Iid::DxgiAdapter1 | Iid::DxgiAdapter2)
+            | (Shape::Adapter, Iid::Unknown | Iid::DxgiObject | Iid::DxgiAdapter | Iid::DxgiAdapter1 | Iid::DxgiAdapter2 | Iid::DxgiAdapter3 | Iid::DxgiAdapter4)
             | (Shape::Output, Iid::Unknown | Iid::DxgiObject | Iid::DxgiOutput)
             | (
                 Shape::SwapChain,

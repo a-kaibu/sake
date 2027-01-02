@@ -75,19 +75,19 @@ const NAMES: [([u8; 16], Iid); 115] = [
     (guid(0xF582C508_0F36_490C_9977_31EECE268CFA), Iid::DomainShader),
     (guid(0x4F5B196E_C2BD_495E_BD01_1FDED38E4969), Iid::ComputeShader),
     // IDXGIFactory3
-    (guid(0x25483823_CD46_4C7D_86CA_47AA95B837BD), Iid::Later),
+    (guid(0x25483823_CD46_4C7D_86CA_47AA95B837BD), Iid::DxgiFactory3),
     // IDXGIFactory4
-    (guid(0x1BC6EA02_EF36_464F_BF0C_21CA39E5168A), Iid::Later),
+    (guid(0x1BC6EA02_EF36_464F_BF0C_21CA39E5168A), Iid::DxgiFactory4),
     // IDXGIFactory5
-    (guid(0x7632E1F5_EE65_4DCA_87FD_84CD75F8838D), Iid::Later),
+    (guid(0x7632E1F5_EE65_4DCA_87FD_84CD75F8838D), Iid::DxgiFactory5),
     // IDXGIFactory6
-    (guid(0xC1B6694F_FF09_44A9_B03C_77900A0A1D17), Iid::Later),
+    (guid(0xC1B6694F_FF09_44A9_B03C_77900A0A1D17), Iid::DxgiFactory6),
     // IDXGIFactory7
     (guid(0xA4966EED_76DB_44DA_84C1_EE9A7AFB20A8), Iid::Later),
     // IDXGIAdapter3
-    (guid(0x645967A4_1392_4310_A798_8053CE3E93FD), Iid::Later),
+    (guid(0x645967A4_1392_4310_A798_8053CE3E93FD), Iid::DxgiAdapter3),
     // IDXGIAdapter4
-    (guid(0x3C8D99D1_4FBF_4181_A82C_AF66BF7BD24E), Iid::Later),
+    (guid(0x3C8D99D1_4FBF_4181_A82C_AF66BF7BD24E), Iid::DxgiAdapter4),
     // IDXGIOutput1
     (guid(0x00CDDEA8_939B_4B83_A340_A685226666CC), Iid::Later),
     // IDXGIOutput2

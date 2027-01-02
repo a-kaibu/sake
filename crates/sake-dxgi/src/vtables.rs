@@ -5,8 +5,8 @@ use sake::win::ole32::com::Interface;
 #[test]
 fn com_vtables() {
     let tables = [
-        &crate::dxgi::vtables::IDXGIFACTORY2,
-        &crate::dxgi::vtables::IDXGIADAPTER2,
+        &crate::dxgi::vtables::IDXGIFACTORY6,
+        &crate::dxgi::vtables::IDXGIADAPTER4,
         &crate::dxgi::vtables::IDXGIOUTPUT,
         &crate::dxgi::vtables::IDXGISWAPCHAIN3,
         &crate::dxgi::vtables::IDXGIDEVICE3,

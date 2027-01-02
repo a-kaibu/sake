@@ -20,7 +20,13 @@ fn shapes() -> Vec<Shape> {
 }
 
 /// 派生のインターフェイスと、その元。
-const BASES: [(Iid, Iid); 49] = [
+const BASES: [(Iid, Iid); 55] = [
+    (Iid::DxgiFactory3, Iid::DxgiFactory2),
+    (Iid::DxgiFactory4, Iid::DxgiFactory3),
+    (Iid::DxgiFactory5, Iid::DxgiFactory4),
+    (Iid::DxgiFactory6, Iid::DxgiFactory5),
+    (Iid::DxgiAdapter3, Iid::DxgiAdapter2),
+    (Iid::DxgiAdapter4, Iid::DxgiAdapter3),
     (Iid::Device10_1, Iid::Device10),
     (Iid::DxgiDeviceSubObject, Iid::DxgiObject),
     (Iid::DxgiFactory, Iid::DxgiObject),

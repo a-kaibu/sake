@@ -12,6 +12,10 @@ pub enum Watch {
     Stereo,
     /// 画面が隠れた状態。
     Occlusion,
+    /// アダプタの内容の保護が壊れた時 (IDXGIAdapter3)。
+    Protection,
+    /// アダプタの使ってよいメモリの量が変わった時 (IDXGIAdapter3)。
+    Budget,
 }
 
 /// 知らせの届け先。
@@ -23,13 +27,17 @@ pub enum Target {
     Event(u32),
 }
 
-/// 一つの工場の、番号ごとの届け先。
+/// 一つの工場かアダプタの、番号ごとの届け先。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Watches {
     /// 立体表示の知らせ。
     stereo: BTreeMap<u32, Target>,
     /// 隠れの知らせ。
     occlusion: BTreeMap<u32, Target>,
+    /// 保護の知らせ。
+    protection: BTreeMap<u32, Target>,
+    /// メモリの量の知らせ。
+    budget: BTreeMap<u32, Target>,
 }
 
 impl Watches {
@@ -37,6 +45,8 @@ impl Watches {
         match watch {
             Watch::Stereo => &mut self.stereo,
             Watch::Occlusion => &mut self.occlusion,
+            Watch::Protection => &mut self.protection,
+            Watch::Budget => &mut self.budget,
         }
     }
 

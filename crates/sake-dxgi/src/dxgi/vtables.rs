@@ -9,15 +9,15 @@ use sake_d3d11_core::object::sharing::{get_shared_handle};
 use sake_d3d11_core::object::sharing::nt::CreateSharedHandle;
 use crate::dxgi::views::sharing;
 use sake_d3d11_core::object::presenting::{GetContainingOutput, chain_desc, chain_desc1, chain_full_desc, chain_window, get_frame_statistics, get_last_present_count};
-use sake_d3d11_core::object::watching::{MakeWindowAssociation, RegisterOcclusionEvent, RegisterOcclusionWindow, RegisterStereoEvent, RegisterStereoWindow, unregister_occlusion, unregister_stereo};
+use sake_d3d11_core::object::watching::{MakeWindowAssociation, RegisterOcclusionEvent, RegisterOcclusionWindow, RegisterStereoEvent, RegisterStereoWindow, unregister_occlusion, unregister_stereo, RegisterBudgetEvent, RegisterProtectionEvent, unregister_budget, unregister_protection};
 use crate::dxgi::views::{presenting, watching};
-use sake_d3d11_core::object::machine::{EnumAdapters, EnumOutputs, GetAdapter, check_interface_support, get_desc, get_desc1, get_desc2, get_display_mode_list, output_desc};
+use sake_d3d11_core::object::machine::{EnumAdapters, EnumOutputs, GetAdapter, check_interface_support, get_desc, get_desc1, get_desc2, get_display_mode_list, output_desc, EnumAdapterByGpuPreference, EnumAdapterByLuid, EnumWarpAdapter, get_desc3, query_video_memory, set_video_memory_reservation};
 use crate::dxgi::views::machine;
 use sake_d3d11_core::object::binding::{DescribeSurface, MapSurface, UnmapSurface};
 use crate::dxgi::views::binding;
 use sake_d3d11_core::object::creating::{CreateSurface};
 use crate::dxgi::views::creating;
-use sake_d3d11_core::object::factory::{create_software_adapter, get_window_association, is_current, is_windowed_stereo_enabled, shared_resource_adapter_luid};
+use sake_d3d11_core::object::factory::{create_software_adapter, get_window_association, is_current, is_windowed_stereo_enabled, shared_resource_adapter_luid, check_feature_support, creation_flags};
 use sake_d3d11_core::object::offering::{offer_resources, query_residency, reclaim_resources};
 use sake_d3d11_core::object::settings::{get_frame_latency, get_thread_priority, set_frame_latency, set_thread_priority, succeed_on_device};
 use sake_d3d11_core::object::unknown::{GetOwner, GetParent};
@@ -37,56 +37,68 @@ use sake_d3d11_core::object::unknown::GetSwapChainBuffer;
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
-/// IDXGIFactory2。
-pub static IDXGIFACTORY2: Interface = Interface {
+/// IDXGIFactory6。
+pub static IDXGIFACTORY6: Interface = Interface {
     module: sake::win::api::Dll::Dxgi,
-    name: "IDXGIFactory2",
+    name: "IDXGIFactory6",
     slots: &[
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::QueryInterface", narrow step(unknown) QueryInterface)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::AddRef", narrow step(unknown) AddRef)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::Release", narrow step(unknown) Release)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::SetPrivateData", narrow step(unknown) SetPrivateData)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::GetPrivateData", narrow step(unknown) GetPrivateData)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::GetParent", narrow step(unknown) GetParent)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::EnumAdapters", narrow step(machine) EnumAdapters)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::MakeWindowAssociation", narrow step(watching) MakeWindowAssociation)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::GetWindowAssociation", narrow pure(described) get_window_association)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::CreateSwapChain", narrow step(watching) CreateSwapChain)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::CreateSoftwareAdapter", narrow pure(described) create_software_adapter)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::EnumAdapters1", narrow step(machine) EnumAdapters)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::IsCurrent", narrow pure(described) is_current)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::IsWindowedStereoEnabled", narrow pure(described) is_windowed_stereo_enabled)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::CreateSwapChainForHwnd", narrow step(watching) CreateSwapChainForHwnd)),
-        Slot::Missing("IDXGIFactory2::CreateSwapChainForCoreWindow"),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::GetSharedResourceAdapterLuid", narrow pure(described) shared_resource_adapter_luid)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::RegisterStereoStatusWindow", narrow step(watching) RegisterStereoWindow)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::RegisterStereoStatusEvent", narrow step(watching) RegisterStereoEvent)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::UnregisterStereoStatus", narrow pure(watching) unregister_stereo)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::RegisterOcclusionStatusWindow", narrow step(watching) RegisterOcclusionWindow)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::RegisterOcclusionStatusEvent", narrow step(watching) RegisterOcclusionEvent)),
-        Slot::Api(api!(Dxgi, "IDXGIFactory2::UnregisterOcclusionStatus", narrow pure(watching) unregister_occlusion)),
-        Slot::Missing("IDXGIFactory2::CreateSwapChainForComposition"),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::QueryInterface", narrow step(unknown) QueryInterface)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::AddRef", narrow step(unknown) AddRef)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::Release", narrow step(unknown) Release)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::SetPrivateData", narrow step(unknown) SetPrivateData)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::GetPrivateData", narrow step(unknown) GetPrivateData)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::GetParent", narrow step(unknown) GetParent)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::EnumAdapters", narrow step(machine) EnumAdapters)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::MakeWindowAssociation", narrow step(watching) MakeWindowAssociation)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::GetWindowAssociation", narrow pure(described) get_window_association)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::CreateSwapChain", narrow step(watching) CreateSwapChain)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::CreateSoftwareAdapter", narrow pure(described) create_software_adapter)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::EnumAdapters1", narrow step(machine) EnumAdapters)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::IsCurrent", narrow pure(described) is_current)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::IsWindowedStereoEnabled", narrow pure(described) is_windowed_stereo_enabled)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::CreateSwapChainForHwnd", narrow step(watching) CreateSwapChainForHwnd)),
+        Slot::Missing("IDXGIFactory6::CreateSwapChainForCoreWindow"),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::GetSharedResourceAdapterLuid", narrow pure(described) shared_resource_adapter_luid)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::RegisterStereoStatusWindow", narrow step(watching) RegisterStereoWindow)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::RegisterStereoStatusEvent", narrow step(watching) RegisterStereoEvent)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::UnregisterStereoStatus", narrow pure(watching) unregister_stereo)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::RegisterOcclusionStatusWindow", narrow step(watching) RegisterOcclusionWindow)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::RegisterOcclusionStatusEvent", narrow step(watching) RegisterOcclusionEvent)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::UnregisterOcclusionStatus", narrow pure(watching) unregister_occlusion)),
+        Slot::Missing("IDXGIFactory6::CreateSwapChainForComposition"),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::GetCreationFlags", narrow pure(described) creation_flags)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::EnumAdapterByLuid", narrow step(machine) EnumAdapterByLuid)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::EnumWarpAdapter", narrow step(machine) EnumWarpAdapter)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::CheckFeatureSupport", narrow pure(described) check_feature_support)),
+        Slot::Api(api!(Dxgi, "IDXGIFactory6::EnumAdapterByGpuPreference", narrow step(machine) EnumAdapterByGpuPreference)),
     ],
 };
 
-/// IDXGIAdapter2。
-pub static IDXGIADAPTER2: Interface = Interface {
+/// IDXGIAdapter4。
+pub static IDXGIADAPTER4: Interface = Interface {
     module: sake::win::api::Dll::Dxgi,
-    name: "IDXGIAdapter2",
+    name: "IDXGIAdapter4",
     slots: &[
-        Slot::Api(api!(Dxgi, "IDXGIAdapter2::QueryInterface", narrow step(unknown) QueryInterface)),
-        Slot::Api(api!(Dxgi, "IDXGIAdapter2::AddRef", narrow step(unknown) AddRef)),
-        Slot::Api(api!(Dxgi, "IDXGIAdapter2::Release", narrow step(unknown) Release)),
-        Slot::Api(api!(Dxgi, "IDXGIAdapter2::SetPrivateData", narrow step(unknown) SetPrivateData)),
-        Slot::Api(api!(Dxgi, "IDXGIAdapter2::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
-        Slot::Api(api!(Dxgi, "IDXGIAdapter2::GetPrivateData", narrow step(unknown) GetPrivateData)),
-        Slot::Api(api!(Dxgi, "IDXGIAdapter2::GetParent", narrow step(unknown) GetParent)),
-        Slot::Api(api!(Dxgi, "IDXGIAdapter2::EnumOutputs", narrow step(machine) EnumOutputs)),
-        Slot::Api(api!(Dxgi, "IDXGIAdapter2::GetDesc", narrow pure(machine) get_desc)),
-        Slot::Api(api!(Dxgi, "IDXGIAdapter2::CheckInterfaceSupport", narrow pure(machine) check_interface_support)),
-        Slot::Api(api!(Dxgi, "IDXGIAdapter2::GetDesc1", narrow pure(machine) get_desc1)),
-        Slot::Api(api!(Dxgi, "IDXGIAdapter2::GetDesc2", narrow pure(machine) get_desc2)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter4::QueryInterface", narrow step(unknown) QueryInterface)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter4::AddRef", narrow step(unknown) AddRef)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter4::Release", narrow step(unknown) Release)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter4::SetPrivateData", narrow step(unknown) SetPrivateData)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter4::SetPrivateDataInterface", narrow step(unknown) SetPrivateDataInterface)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter4::GetPrivateData", narrow step(unknown) GetPrivateData)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter4::GetParent", narrow step(unknown) GetParent)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter4::EnumOutputs", narrow step(machine) EnumOutputs)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter4::GetDesc", narrow pure(machine) get_desc)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter4::CheckInterfaceSupport", narrow pure(machine) check_interface_support)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter4::GetDesc1", narrow pure(machine) get_desc1)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter4::GetDesc2", narrow pure(machine) get_desc2)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter4::RegisterHardwareContentProtectionTeardownStatusEvent", narrow step(watching) RegisterProtectionEvent)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter4::UnregisterHardwareContentProtectionTeardownStatus", narrow pure(watching) unregister_protection)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter4::QueryVideoMemoryInfo", narrow pure(machine) query_video_memory)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter4::SetVideoMemoryReservation", narrow pure(machine) set_video_memory_reservation)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter4::RegisterVideoMemoryBudgetChangeNotificationEvent", narrow step(watching) RegisterBudgetEvent)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter4::UnregisterVideoMemoryBudgetChangeNotification", narrow pure(watching) unregister_budget)),
+        Slot::Api(api!(Dxgi, "IDXGIAdapter4::GetDesc3", narrow pure(machine) get_desc3)),
     ],
 };
 
@@ -255,8 +267,8 @@ pub static IDXGISURFACE2: Interface = Interface {
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
 pub static INTERFACES: [&Interface; 8] = [
-    &IDXGIFACTORY2,
-    &IDXGIADAPTER2,
+    &IDXGIFACTORY6,
+    &IDXGIADAPTER4,
     &IDXGIOUTPUT,
     &IDXGISWAPCHAIN3,
     &IDXGIDEVICE3,
