@@ -33,7 +33,7 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
                 "err" => Err(words.error()?),
                 _ => return Err(words.bad("ok か err")),
             };
-            Event::Open { path, how, result }
+            Event::Open { path: Box::new(path), how, result }
         }
         "change" => {
             let path = words.path()?;
@@ -49,7 +49,7 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
                 "err" => Err(words.error()?),
                 _ => return Err(words.bad("ok か err")),
             };
-            Event::Change { path, change, result }
+            Event::Change { path: Box::new(path), change, result }
         }
         "relocate" => relocation::read(&mut words)?,
         "link" => {
@@ -60,7 +60,7 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
                 "err" => Err(words.error()?),
                 _ => return Err(words.bad("ok か err")),
             };
-            Event::Link { existing, name, result }
+            Event::Link { existing: Box::new(existing), name: Box::new(name), result }
         }
         "identify" => {
             let path = words.path()?;
@@ -75,7 +75,7 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
                 "err" => Err(words.error()?),
                 _ => return Err(words.bad("ok か err")),
             };
-            Event::Identify { path, result }
+            Event::Identify { path: Box::new(path), result }
         }
         "list" => listing::read(&mut words)?,
         "begin" => Event::Begin { instance: words.u64()? },
@@ -94,7 +94,7 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
                 "resize" => Transfer::Resize { file, len: offset },
                 _ => return Err(words.bad("read か write か resize")),
             };
-            Event::Submit { ticket, transfer, now }
+            Event::Submit { ticket, transfer: Box::new(transfer), now }
         }
         "cancel" => Event::Cancel { io: words.io()?, now: words.instant()? },
         "poll" => {
@@ -106,7 +106,7 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
             } else {
                 let ticket = words.ticket()?;
                 let outcome = words.outcome()?;
-                Event::Poll { now, finished: Some(Polled { ticket, outcome, data: words.hex()? }) }
+                Event::Poll { now, finished: Some(Box::new(Polled { ticket, outcome, data: words.hex()? })) }
             }
         }
         "next-ready" => Event::NextReady { ready: words.ready()? },
@@ -140,10 +140,10 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
             };
             Event::Write { stream, bytes, result }
         }
-        "frame" => Event::Frame(outputs::read_frame(&mut words)?),
-        "border" => Event::Border(outputs::read_frame(&mut words)?),
-        "sound" => Event::Sound(outputs::read_sound(&mut words)?),
-        "page" => Event::Page(outputs::read_page(&mut words)?),
+        "frame" => Event::Frame(Box::new(outputs::read_frame(&mut words)?)),
+        "border" => Event::Border(Box::new(outputs::read_frame(&mut words)?)),
+        "sound" => Event::Sound(Box::new(outputs::read_sound(&mut words)?)),
+        "page" => Event::Page(Box::new(outputs::read_page(&mut words)?)),
         _ => return Err(words.bad("知らないやり取り")),
     };
     words.end()?;
