@@ -2,6 +2,8 @@
 
 mod held;
 mod overlay;
+
+pub(crate) use crate::machine::listed::Listed;
 #[cfg(test)]
 mod tests;
 
@@ -38,15 +40,6 @@ pub(crate) enum Known {
     /// 入れたアプリの鍵の親 (Uninstall)。在るかも中身も入れたアプリで変わるので、このキー自身と他の子は知らない。Inno Setup の鍵
     /// (名前が `_is1` で終わる) は、ゲストが作った (並べた) 子の他は無い (guest/unins.golden)。
     Installed,
-}
-
-/// 子の名前の表を持つキー。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) enum Listed {
-    /// HKEY_CURRENT_USER\Software\Classes
-    UserClasses,
-    /// HKEY_LOCAL_MACHINE\Software\Classes
-    MachineClasses,
 }
 
 /// 文字列の値の種類。
@@ -216,20 +209,6 @@ impl Registry {
             && let Some(node) = self.nodes.get_mut(&to)
         {
             node.children.insert(name, id, &class);
-        }
-    }
-
-    /// `parent` の子 `name` を、子の名前の表 `list` を持つキーにする (無ければ足す)。
-    pub(crate) fn list(&mut self, parent: KeyId, name: &[u16], list: Listed) {
-        match self.child(parent, name) {
-            Some(id) => {
-                if let Some(node) = self.nodes.get_mut(&id) {
-                    node.known = Known::Listed(list);
-                }
-            }
-            None => {
-                self.add(parent, name, Known::Listed(list));
-            }
         }
     }
 

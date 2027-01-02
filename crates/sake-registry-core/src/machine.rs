@@ -1,6 +1,6 @@
 //! 初めの形: 予め決まったキーと、その下の Windows の持つキー (lib.rs の先頭の説明)。
 
-mod listed;
+pub(crate) mod listed;
 mod windows;
 #[cfg(test)]
 mod tests;

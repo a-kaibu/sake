@@ -1,7 +1,6 @@
-use std::collections::BTreeMap;
-
 use proptest::prelude::*;
 use sake_kernel32_core::handles::key::MAXIMUM_ALLOWED;
+use sake_ordered::BTreeMap;
 use sake_winapi::args::Hkey;
 use sake_winapi::encoding::Encoding;
 
