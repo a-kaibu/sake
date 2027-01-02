@@ -6,13 +6,13 @@
 
 use sake_geom::Rect;
 use sake_num::{Absent, OrAbsent};
-use sake_winapi::args::{DataLength, EnumNumber, Hwnd, Number};
+use sake_winapi::args::{DataLength, EnumNumber, Hwnd};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt, refuse_fault};
-use sake_winapi::word::{FALSE, TRUE};
+use sake_winapi::word::TRUE;
 
-use super::{CLOAK, Composition, DwmapiCase, E_HANDLE, E_INVALIDARG, Framed, NC_POLICY, S_OK, TOO_SMALL, Target, VALUE_SIZE, refused, target};
+use super::{CLOAK, Composition, DwmapiCase, E_HANDLE, E_INVALIDARG, Framed, NC_POLICY, S_OK, TOO_SMALL, Target, VALUE_SIZE, once, refused, target};
 use crate::styles::{WS_CAPTION, WS_MAXIMIZE, WS_MAXIMIZEBOX, WS_MINIMIZE, WS_MINIMIZEBOX, WS_SYSMENU, WS_THICKFRAME};
 use crate::window::{Family, Window};
 use crate::winframe::WS_EX_TOOLWINDOW;
@@ -47,15 +47,6 @@ const POLICY_STYLE: u32 = 0;
 
 /// ハンドルが最上位でも子でもないときの、読める番号の答え。
 const NO_WINDOW: Answer = Answer::fail(WinError::INVALID_HANDLE, E_HANDLE);
-
-const fn invalid_window() -> Answer {
-    Answer::fail(WinError::INVALID_WINDOW_HANDLE, E_INVALIDARG)
-}
-
-/// 最初の一回だけ最後のエラーを 0 にする答え。
-const fn once(seen: &mut bool, value: u32) -> Answer {
-    if core::mem::replace(seen, true) { Answer::new(value) } else { Answer::fail(WinError::SUCCESS, value) }
-}
 
 fn write(guest: &mut Guest<'_>, at: Va, words: &[u32]) -> Result<Answer, Halt> {
     refuse_fault(guest.write_words(at, words), DwmapiCase::UnwritableReceiver)?;
@@ -221,98 +212,6 @@ pub fn get_window_attribute(mut view: Framed<'_>, (hwnd, attribute, value, size)
         return write(&mut view.guest, value, &[0]);
     }
     Err(refused(DwmapiCase::UnmeasuredAttribute))
-}
-
-/// `DwmExtendFrameIntoClientArea(ウィンドウ, 余白)`。広げた枠は画面の合成だけに現れる。
-///
-/// # 契約
-/// - 拒む: 読めない余白 (Windows はアクセス違反)
-/// - 後: 子とデスクトップは E_INVALIDARG、無いハンドルは E_INVALIDARG と ERROR_INVALID_WINDOW_HANDLE、最上位は S_OK @test(only_top_windows_take_frame_settings)
-///
-/// # Errors
-/// 上の拒むもの。
-pub fn extend_frame(mut view: Framed<'_>, (hwnd, margins): (Hwnd, Va)) -> Result<Answer, Halt> {
-    let _: [u8; 16] = refuse_fault(view.guest.read(margins), DwmapiCase::UnreadableValue)?;
-    Ok(match target(view.windows, hwnd) {
-        Target::TopLevel => once(&mut view.composition.extended, S_OK),
-        Target::Child | Target::Desktop => Answer::new(E_INVALIDARG),
-        Target::Missing => invalid_window(),
-    })
-}
-
-/// `DwmEnableBlurBehindWindow(ウィンドウ, 指定)`。ぼかしは画面の合成だけに現れる。
-///
-/// # 契約
-/// - 拒む: 読めない指定、デスクトップ
-/// - 後: 無いハンドルは ERROR_INVALID_WINDOW_HANDLE、子と NULL の指定と、旗が 1 から 7 の外は E_INVALIDARG、他は S_OK @test(only_top_windows_take_frame_settings)
-///
-/// # Errors
-/// 上の拒むもの。
-pub fn enable_blur(mut view: Framed<'_>, (hwnd, blur): (Hwnd, Va)) -> Result<Answer, Halt> {
-    match target(view.windows, hwnd) {
-        Target::Missing => return Ok(invalid_window()),
-        Target::Child => return Ok(Answer::new(E_INVALIDARG)),
-        Target::Desktop => return Err(refused(DwmapiCase::UnmeasuredAttribute)),
-        Target::TopLevel => {}
-    }
-    if blur.get() == 0 {
-        return Ok(Answer::new(E_INVALIDARG));
-    }
-    let flags = u32::from_le_bytes(refuse_fault(view.guest.read(blur), DwmapiCase::UnreadableValue)?);
-    Ok(Answer::new(if (1..=7).contains(&flags) { S_OK } else { E_INVALIDARG }))
-}
-
-/// `DwmDefWindowProc(ウィンドウ, メッセージ, wParam, lParam, 結果)`。
-///
-/// # 契約
-/// - 拒む: 0x400 以上のメッセージ
-/// - 後: 扱わずに FALSE。結果の受け取り先には書かない @test(the_default_procedure_handles_nothing)
-///
-/// # Errors
-/// 上の拒むもの。
-pub fn def_window_proc(_view: Framed<'_>, (_, message, _, _, _): (Hwnd, EnumNumber, Number, Number, Va)) -> Result<Answer, Halt> {
-    if message.0 >= 0x400 {
-        return Err(refused(DwmapiCase::UnmeasuredMessage));
-    }
-    Ok(Answer::new(FALSE))
-}
-
-/// `DwmEnableComposition(する)`。合成は止められず、どの値も S_OK。
-///
-/// # 契約
-/// - 後: S_OK @test(composition_is_always_on)
-///
-/// # Errors
-/// 無い。
-pub const fn enable_composition(_view: Framed<'_>, (_,): (Number,)) -> Result<Answer, Halt> {
-    Ok(Answer::new(S_OK))
-}
-
-/// `DwmFlush()`。合成の待ちは無い。
-///
-/// # 契約
-/// - 後: S_OK @test(composition_is_always_on)
-///
-/// # Errors
-/// 無い。
-pub const fn flush(_view: Framed<'_>, (): ()) -> Result<Answer, Halt> {
-    Ok(Answer::new(S_OK))
-}
-
-/// `DwmInvalidateIconicBitmaps(ウィンドウ)`。タスクバーの絵は無い。
-///
-/// # 契約
-/// - 拒む: NULL とデスクトップ
-/// - 後: ゲストのウィンドウは S_OK、無いハンドルは E_INVALIDARG と ERROR_INVALID_WINDOW_HANDLE @test(only_top_windows_take_frame_settings)
-///
-/// # Errors
-/// 上の拒むもの。
-pub fn invalidate_iconic(view: Framed<'_>, (hwnd,): (Hwnd,)) -> Result<Answer, Halt> {
-    match target(view.windows, hwnd) {
-        Target::TopLevel | Target::Child => Ok(Answer::new(S_OK)),
-        Target::Missing if hwnd.0 != 0 => Ok(invalid_window()),
-        Target::Missing | Target::Desktop => Err(refused(DwmapiCase::UnmeasuredAttribute)),
-    }
 }
 
 #[cfg(test)]

@@ -4,12 +4,14 @@ use proptest::prelude::*;
 use sake_geom::Rect;
 use sake_winapi::args::{DataLength, EnumNumber, Hwnd, Number};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::Va;
+use sake_winapi::guest::{Ptr, Va};
+use sake_winapi::portable::{PtrDiff, SizeT};
 use sake_winapi::step::Answer;
 use sake_winapi::word::{FALSE, TRUE};
 
 use super::super::{CLOAK, Composition, E_INVALIDARG, Framed, NC_POLICY, S_OK, WS_CHILD};
-use super::{buttons, cloak, def_window_proc, enable_blur, enable_composition, extend_frame, flush, frame_bounds, get_window_attribute, invalidate_iconic, is_composition_enabled, rendered};
+use super::super::{def_window_proc, enable_blur, enable_composition, extend_frame, flush, invalidate_iconic};
+use super::{buttons, cloak, frame_bounds, get_window_attribute, is_composition_enabled, rendered};
 use crate::styles::{WS_CAPTION, WS_SYSMENU, WS_THICKFRAME};
 use crate::testing::{guest_of, memory_at, windows_of};
 use crate::window::{DESKTOP, Family};
@@ -116,7 +118,7 @@ proptest! {
         }
         let missing = Answer::fail(WinError::INVALID_WINDOW_HANDLE, E_INVALIDARG);
         let extended = extend_frame(view!(), (hwnd, Va::new(AT)));
-        let blurred = enable_blur(view!(), (hwnd, Va::new(AT)));
+        let blurred = enable_blur(view!(), (hwnd, Ptr::new(AT.into())));
         let invalidated = invalidate_iconic(view!(), (hwnd,));
         if hwnd == TOP {
             prop_assert_eq!(extended, Ok(Answer::fail(WinError::SUCCESS, S_OK)));
@@ -139,7 +141,7 @@ proptest! {
     fn the_default_procedure_handles_nothing(message in 0..0x800_u32) {
         let (windows, mut composition, mut memory) = (table(), Composition::default(), memory_at(AT, &[]));
         let view = Framed { composition: &mut composition, windows: &windows, guest: guest_of(&mut memory) };
-        let answer = def_window_proc(view, (TOP, EnumNumber(message), Number(0), Number(0), Va::new(AT)));
+        let answer = def_window_proc(view, (TOP, EnumNumber(message), SizeT(0), PtrDiff(0), Ptr::new(AT.into())));
         prop_assert_eq!(answer.ok(), (message < 0x400).then_some(Answer::new(FALSE)));
     }
 

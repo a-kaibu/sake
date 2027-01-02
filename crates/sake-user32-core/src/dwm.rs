@@ -5,10 +5,12 @@
 //! 測った値 (guest/dwmcolor.golden)。成功は最後のエラーを変えない。
 
 mod get;
+mod settings;
 #[cfg(test)]
 mod tests;
 
-pub use get::{def_window_proc, enable_blur, enable_composition, extend_frame, flush, get_window_attribute, invalidate_iconic, is_composition_enabled};
+pub use get::{get_window_attribute, is_composition_enabled};
+pub use settings::{def_window_proc, enable_blur, enable_composition, extend_frame, flush, invalidate_iconic};
 
 use sake_ordered::BTreeMap;
 use sake_save::Save;
@@ -65,6 +67,11 @@ pub struct Framed<'a> {
     pub windows: &'a Windows,
     /// 呼んだプログラムのメモリ。
     pub guest: Guest<'a>,
+}
+
+/// 最初の一回だけ最後のエラーを 0 にする答え。
+const fn once(seen: &mut bool, value: u32) -> Answer {
+    if core::mem::replace(seen, true) { Answer::new(value) } else { Answer::fail(WinError::SUCCESS, value) }
 }
 
 /// ウィンドウのハンドルが指すもの。
