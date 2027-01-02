@@ -19543,6 +19543,11 @@ about = "1D のテクスチャと並びの比べる標本 (SampleCmp と SampleC
 golden = true
 
 [[guest]]
+name = "d3d11bufread"
+about = "描く段のシェーダーが読むバッファ (型のある・構造の・生の) と大きさの問い (bufinfo)"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
