@@ -121,7 +121,7 @@ pub use crate::program::AddressSpace;
 pub use crate::mapped::Mapped;
 pub use crate::owner::{Ownership, owned};
 pub use crate::details::{Detail, Details};
-pub use crate::tree::{Fixed, IdFile, Ipc, MountList, Told};
+pub use crate::tree::{Fixed, IdFile, Ipc, IpcLimit, MountList, Told};
 pub use crate::watched::Watched;
 pub use crate::volume::{Counts, Mounted};
 

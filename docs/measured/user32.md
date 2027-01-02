@@ -1836,3 +1836,8 @@ guest/windowrgn.c (x64 は guest/x64windowrgn.c) の記録。
 - 子は並びの下に足され、先に作った子が上になる。
 - WS_CLIPSIBLINGS の子の DC は上の見える兄弟のウィンドウの長方形を除く。クライアントの全体を覆わない兄弟があると GetClipBox は COMPLEXREGION を返し、囲む長方形はクライアントのまま。塗っても描き直しても上の兄弟の画素は変わらない。
 - WS_CLIPSIBLINGS の無い子は上の兄弟の上にも描く。
+
+## 中央に寄せて折り返す DrawTextA (guest/wrapalign.golden、CI の Windows、2027-01-02)
+
+- 旗 0x11 の折り返した行は、終わりの空白とタブを除いた幅で中央に寄せ、背景もその幅に塗る。並びの終わりと改行の行は全体の幅。
+- DT_RIGHT と DT_WORDBREAK は、長方形より広い語の前に空の行が入ることがあり、規則が分かっていないので受け付けない。
