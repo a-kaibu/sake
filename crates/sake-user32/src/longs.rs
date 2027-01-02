@@ -1,6 +1,7 @@
 //! ウィンドウの値と追加のバイトを読み書きする関数: GetWindowLongA・GetWindowLongW・SetWindowLongA・SetWindowLongW と、x64 の DLL だけの
 //! GetWindowLongPtrA・GetWindowLongPtrW・SetWindowLongPtrA・SetWindowLongPtrW。
 
+use sake_winapi::args::{Ansi, Wide};
 use core::fmt::Debug;
 
 use sake_user32_core::callproc::{Call, CallView};
@@ -20,14 +21,14 @@ use super::{Encoding, Hwnd, User, desktop};
 
 /// 実装している関数。
 pub static APIS: [Api; 8] = [
-    row!(User32, "GetWindowLongA", step(reading) get::GetLong<false, false>),
-    row!(User32, "GetWindowLongW", step(reading) get::GetLong<true, false>, crate::frame::FirstUse::SIZED),
-    row!(User32, "SetWindowLongA", step(writing) set::SetLong<false>),
-    row!(User32, "SetWindowLongW", step(writing) set::SetLong<true>, crate::frame::FirstUse::SIZED),
-    row!(User32, "GetWindowLongPtrA", wide step(reading) get::GetLong<false, true>),
-    row!(User32, "GetWindowLongPtrW", wide step(reading) get::GetLong<true, true>, crate::frame::FirstUse::SIZED),
-    row!(User32, "SetWindowLongPtrA", wide step(writing) set::SetLongPtr<false>),
-    row!(User32, "SetWindowLongPtrW", wide step(writing) set::SetLongPtr<true>, crate::frame::FirstUse::SIZED),
+    row!(User32, "GetWindowLongA", step(reading) get::GetLong<Ansi, false>),
+    row!(User32, "GetWindowLongW", step(reading) get::GetLong<Wide, false>, crate::frame::FirstUse::SIZED),
+    row!(User32, "SetWindowLongA", step(writing) set::SetLong<Ansi>),
+    row!(User32, "SetWindowLongW", step(writing) set::SetLong<Wide>, crate::frame::FirstUse::SIZED),
+    row!(User32, "GetWindowLongPtrA", wide step(reading) get::GetLong<Ansi, true>),
+    row!(User32, "GetWindowLongPtrW", wide step(reading) get::GetLong<Wide, true>, crate::frame::FirstUse::SIZED),
+    row!(User32, "SetWindowLongPtrA", wide step(writing) set::SetLongPtr<Ansi>),
+    row!(User32, "SetWindowLongPtrW", wide step(writing) set::SetLongPtr<Wide>, crate::frame::FirstUse::SIZED),
 ];
 
 /// 読む関数の借りる状態。

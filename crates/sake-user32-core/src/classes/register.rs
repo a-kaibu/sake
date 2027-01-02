@@ -7,8 +7,9 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use std::marker::PhantomData;
 use sake_core::end::{Broken, Case};
-use sake_winapi::encoding::Encoding;
+use sake_winapi::encoding::{Encoding, Letters};
 use sake_kernel32_core::resources::names::{Hash, ascii_key, key_at};
 use sake_ordered::BTreeMap;
 use sake_pe::Key;
@@ -97,11 +98,11 @@ const fn class_ex_fields(encoding: Encoding, fields: [u32; 12]) -> Result<Option
 }
 
 /// クラスのメニューの名前を読む。HIWORD が 0 なら番号の鍵、ASCII の名前は大文字にした名前の鍵、他は名前のバイト。
-fn menu_name<const WIDE: bool>(guest: &mut Guest<'_>, at: u32) -> Result<Option<MenuName>, Halt> {
+fn menu_name<L: Letters>(guest: &mut Guest<'_>, at: u32) -> Result<Option<MenuName>, Halt> {
     if at == 0 {
         return Ok(None);
     }
-    if WIDE {
+    if L::ENCODING == Encoding::Wide {
         return key_at(guest.reborrow(), (Encoding::Wide, at), Hash::Refuse).map(|key| Some(MenuName::Key(key)));
     }
     Ok(Some(match name(guest, Va::new(at))? {
@@ -111,30 +112,30 @@ fn menu_name<const WIDE: bool>(guest: &mut Guest<'_>, at: u32) -> Result<Option<
     }))
 }
 
-/// `RegisterClassA` (`WIDE`・`EX` が偽)・`W`・`ExA`・`ExW`。
+/// `RegisterClassA` (`L`・`EX` が偽)・`W`・`ExA`・`ExW`。
 ///
 /// # 契約
 /// - 拒む: 知らない様式、`CS_OWNDC` と `CS_CLASSDC` の両方、65536 バイトを超えるクラスの追加のバイト、1024 バイトを超えるウィンドウの追加のバイト、扱わないメニューの名前とアイコン、アトムで指定した名前、W 版の空の名前とシステムのクラスの名前、登録したメッセージと同じ名前は止まる
 /// - 後: cbSize が合わない Ex と、負のクラスの追加のバイト数、アイコンでない `hIcon` は `ERROR_INVALID_PARAMETER` で 0、A 版の空の名前は `ERROR_INVALID_NAME` で 0、同じモジュールの同じ名前は `ERROR_CLASS_ALREADY_EXISTS` で 0。他は新しいアトムで登録して返す @test(wide_registration_keeps_one_owner_procedure_and_encoding) @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests classexa::the_default_host_matches_windows)
 /// - 順序: メニューの名前と名前を確かめ、アイコンを尋ねてからアトムを取り、クラスを登録する
-pub struct RegisterClass<const WIDE: bool, const EX: bool>;
+pub struct RegisterClass<L, const EX: bool>(PhantomData<L>);
 
-impl<const WIDE: bool, const EX: bool> Operation for RegisterClass<WIDE, EX> {
+impl<L: Letters, const EX: bool> Operation for RegisterClass<L, EX> {
     type Args = (WndClassIn,);
     type State<'a> = Registering<'a>;
     type Ask = Registrable;
     type Next = Pending;
 
     fn start(mut view: Registering<'_>, (wc,): (WndClassIn,)) -> Result<Step<Registrable, Pending>, Halt> {
-        let encoding = if WIDE { Encoding::Wide } else { Encoding::Ansi };
+        let encoding = L::ENCODING;
         let (fields, small) = if EX {
-            let fields = words(&mut view.guest, wc, if WIDE { "WNDCLASSEXW" } else { "WNDCLASSEXA" })?;
+            let fields = words(&mut view.guest, wc, L::ENCODING.pick("WNDCLASSEXA", "WNDCLASSEXW"))?;
             match class_ex_fields(encoding, fields).map_err(refused)? {
                 Some(split) => split,
                 None => return Ok(Step::Done(Answer::fail(WinError::INVALID_PARAMETER, 0))),
             }
         } else {
-            (words(&mut view.guest, wc, if WIDE { "WNDCLASSW" } else { "WNDCLASSA" })?, 0)
+            (words(&mut view.guest, wc, L::ENCODING.pick("WNDCLASSA", "WNDCLASSW"))?, 0)
         };
         let [style, proc_addr, class_extra, window_extra, instance, big, cursor, background, menu, class] = fields;
         if style & !KNOWN != 0 {
@@ -152,9 +153,9 @@ impl<const WIDE: bool, const EX: bool> Operation for RegisterClass<WIDE, EX> {
         if window_extra > EXTRA_LIMIT {
             return Err(refused(User32Case::WindowExtraOver1024));
         }
-        let menu_name = menu_name::<WIDE>(&mut view.guest, menu)?;
-        let text = class_name::<WIDE>(&mut view.guest, Va::new(class))?.map_err(|_| refused(User32Case::ClassNameByAtom))?;
-        if !WIDE && text.is_empty() {
+        let menu_name = menu_name::<L>(&mut view.guest, menu)?;
+        let text = class_name::<L>(&mut view.guest, Va::new(class))?.map_err(|_| refused(User32Case::ClassNameByAtom))?;
+        if L::ENCODING == Encoding::Ansi && text.is_empty() {
             return Ok(Step::Done(Answer::fail(WinError::INVALID_NAME, 0)));
         }
         let icons = Registration { big, small };
@@ -169,7 +170,7 @@ impl<const WIDE: bool, const EX: bool> Operation for RegisterClass<WIDE, EX> {
         if !registrable {
             return Ok(Step::Done(Answer::fail(WinError::INVALID_PARAMETER, 0)));
         }
-        if WIDE && (class.key.is_empty() || SYSTEM_CLASSES.contains(&&*class.key)) {
+        if L::ENCODING == Encoding::Wide && (class.key.is_empty() || SYSTEM_CLASSES.contains(&&*class.key)) {
             return Err(refused(User32Case::EmptyNameOrSystemClass));
         }
         if view.atoms.message(&class.key).is_some() {

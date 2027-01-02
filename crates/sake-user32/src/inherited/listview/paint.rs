@@ -93,7 +93,7 @@ pub(crate) fn prepaint_bytes(user: &User, hwnd: Hwnd, dc: Hgdi) -> Result<Vec<u8
         let at = face::HeaderCanvas { header: hwnd.0, dc: dc.0, client: sake_geom::Size { width, height } };
         return Ok(le_bytes(&face::header_prepaint(at)));
     };
-    let sender = Sender { hwnd: hwnd.0, id: list.id, unicode: list.unicode, rows: &list.rows };
+    let sender = Sender { hwnd: hwnd.0, id: list.id, encoding: list.encoding, rows: &list.rows };
     let update = user.paints.get(hwnd).and_then(|paint| paint.update.bounds()).ok_or(unsupported(API, User32Case::DerivedControlState))?;
     Ok(face::prepaint_bytes(&sender, Canvas { dc: dc.0, client: sake_geom::Size { width, height }, header: list.header, update }))
 }

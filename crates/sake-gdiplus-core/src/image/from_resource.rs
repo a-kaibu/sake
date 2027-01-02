@@ -9,7 +9,7 @@ use sake_pe::Key;
 use sake_save::Save;
 use sake_user32_core::tableask::name_at;
 use sake_winapi::alloc::Allocate;
-use sake_winapi::args::Hinstance;
+use sake_winapi::args::{Hinstance, Wide};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
@@ -106,7 +106,7 @@ impl Operation for CreateFromResource {
         if module.0 == 0 {
             return Ok(Step::Done(missing(&mut state.guest, out, NAME_NOT_FOUND)?));
         }
-        let key = name_at::<true>(state.guest.reborrow(), name)?;
+        let key = name_at::<Wide>(state.guest.reborrow(), name)?;
         Ok(Step::Ask(ResourceAsk::Find { module: module.0, key }, Next::Read(out.get())))
     }
 

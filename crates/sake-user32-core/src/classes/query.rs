@@ -15,7 +15,7 @@ use sake_core::end::Case;
 use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
-use sake_winapi::args::Hinstance;
+use sake_winapi::args::{Hinstance, Wide};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step, refuse_fault};
@@ -93,7 +93,7 @@ impl View<'_> {
         if instance.0 == 0 || instance.0 != self.image_base || name.get() >> 16 == 0 {
             return Err(refused(User32Case::OtherClassQuery));
         }
-        let Ok(mut key) = class_name::<true>(&mut self.guest, name)? else { return Err(refused(User32Case::OtherClassQuery)) };
+        let Ok(mut key) = class_name::<Wide>(&mut self.guest, name)? else { return Err(refused(User32Case::OtherClassQuery)) };
         key.make_ascii_uppercase();
         if key.is_empty() || SYSTEM_CLASSES.contains(&key.as_slice()) {
             return Err(refused(User32Case::EmptyNameOrSystemClass));

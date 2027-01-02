@@ -11,7 +11,7 @@ use core::marker::PhantomData;
 
 use kome::ThreadId;
 use sake_core::end::Case;
-use sake_winapi::encoding::Encoding;
+use sake_winapi::encoding::{Encoding, Letters};
 use sake_num::Halves;
 use sake_winapi::args::{Hwnd, Index};
 use sake_winapi::error::WinError;
@@ -167,19 +167,19 @@ pub(super) const fn answer(reach: Reach, value: u64) -> Answer {
     Answer { upper, ..Answer::new(halves.low) }
 }
 
-/// ウィンドウの値を読む関数。`WIDE` は W 版、`POINTER` は LONG_PTR の版。
+/// ウィンドウの値を読む関数。`L` は W 版、`POINTER` は LONG_PTR の版。
 ///
 /// # 契約
 /// - 拒む: ウィンドウと文字種の違う関数の GWL_WNDPROC (手続きの変換を測っていない)、コントロールの追加のバイト、デスクトップの GWL_STYLE・GWL_EXSTYLE の他の番号、呼んだスレッドのものでない IME のウィンドウと様式の他の番号は止まる
 /// - 後: 手続き・モジュール・様式・拡張の様式・利用者の値、子の親、子の番号か付けたメニュー (無ければ 0、guest/formmenu.golden)、0 以上の位置は追加のバイトの値 (LONG か LONG_PTR)。無いウィンドウか範囲の外なら最後のエラーを付けて 0 @test(a_long_reads_its_field) @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests desktopwin::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests x64longs::the_default_host_matches_windows)
-pub struct GetLong<const WIDE: bool, const POINTER: bool>(PhantomData<()>);
+pub struct GetLong<L, const POINTER: bool>(PhantomData<L>);
 
-impl<const WIDE: bool, const POINTER: bool> GetLong<WIDE, POINTER> {
+impl<L: Letters, const POINTER: bool> GetLong<L, POINTER> {
     /// 関数の文字種と幅。
-    const SHAPE: (Encoding, Reach) = (if WIDE { Encoding::Wide } else { Encoding::Ansi }, if POINTER { Reach::LongPtr } else { Reach::Long });
+    const SHAPE: (Encoding, Reach) = (L::ENCODING, if POINTER { Reach::LongPtr } else { Reach::Long });
 }
 
-impl<const WIDE: bool, const POINTER: bool> Operation for GetLong<WIDE, POINTER> {
+impl<L: Letters, const POINTER: bool> Operation for GetLong<L, POINTER> {
     type Args = (Hwnd, Index);
     type State<'a> = View<'a>;
     type Ask = EditProcedure;

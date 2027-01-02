@@ -271,10 +271,13 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     }
     let window = ctx.dll().window(hwnd.0).ok_or(sake::win::state("作るウィンドウが無い"))?;
     let id = super::super::family::menu_field(window.family, None);
-    let wide_window = ctx.dll().inherited.get(&hwnd).is_some_and(Inherited::made_wide);
+    let made = match ctx.dll().inherited.get(&hwnd) {
+        Some(control) => control.made(),
+        None => Encoding::Ansi,
+    };
     let images = Images { shared: split.rest & LVS_SHAREIMAGELISTS != 0, ..Images::default() };
     let headless = split.rest & LVS_NOCOLUMNHEADER != 0;
-    let list = ListView { headless, images, wide_window, single: split.single, id, parent: parent.0, edit_labels: split.rest & LVS_EDITLABELS != 0, top: Some(0), line: RowHeight::DEFAULT.0, ..ListView::default() };
+    let list = ListView { headless, images, made, single: split.single, id, parent: parent.0, edit_labels: split.rest & LVS_EDITLABELS != 0, top: Some(0), line: RowHeight::DEFAULT.0, ..ListView::default() };
     ctx.dll_mut().inherited.insert(hwnd, Inherited::List(Box::new(list)));
     header::create(ctx, hwnd)?;
     if style & WS_VISIBLE != 0 {
@@ -292,7 +295,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
 /// - 後: [`query::answer`] の答え @test(sake::guests listview::the_default_host_matches_windows)
 fn queried(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, asked: query::Query) -> Result<Reply, End> {
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    let table = query::Table { columns: &list.columns, rows: &list.rows, mark: &mut list.mark, unicode: &mut list.unicode };
+    let table = query::Table { columns: &list.columns, rows: &list.rows, mark: &mut list.mark, encoding: &mut list.encoding };
     match query::answer(table, asked) {
         Some(answer) => Ok(Reply::Return(answer.map_err(|case| unsupported(API, case))?)),
         None => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
