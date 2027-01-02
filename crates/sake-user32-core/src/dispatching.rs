@@ -12,7 +12,7 @@ pub use crate::wm::WM_PAINT;
 /// WM_SYSTIMER。
 pub const WM_SYSTIMER: u32 = 0x0118;
 /// WM_DWMNCRENDERINGCHANGED。
-pub const WM_DWMNCRENDERINGCHANGED: u32 = 0x031F;
+pub use crate::wm::WM_DWMNCRENDERINGCHANGED;
 /// 点滅の WM_SYSTIMER の wParam (タイマーの番号)。
 pub const BLINK_ID: u32 = 0xFFFF;
 /// 点滅の WM_SYSTIMER の lParam: 点滅を行う、ゲストから呼べないカーネルの手続きの番地 (実機でも起動ごとに変わる)。

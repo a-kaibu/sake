@@ -24,7 +24,7 @@ impl Table for Dwrite {
     fn layout(&self, this: ComObject) -> Option<&Layout> {
         match self.objects.kind_ref(this.0)? {
             Kind::Layout(layout) => Some(layout),
-            Kind::Factory(_) | Kind::Format(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Interop { .. } | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
+            Kind::Factory(_) | Kind::Format(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Interop { .. } | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Analyzer | Kind::Strings(_) => None,
         }
     }
 
@@ -43,7 +43,7 @@ impl Signs for Dwrite {
     fn sign(&self, this: ComObject) -> Option<&Layout> {
         match self.objects.kind_ref(this.0)? {
             Kind::Sign(layout) => Some(layout),
-            Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Params(_) | Kind::Substitution | Kind::Interop { .. } | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
+            Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Params(_) | Kind::Substitution | Kind::Interop { .. } | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Analyzer | Kind::Strings(_) => None,
         }
     }
 }
@@ -66,7 +66,7 @@ impl Formats for Dwrite {
     fn format(&self, this: ComObject) -> Option<&Format> {
         match self.objects.kind_ref(this.0)? {
             Kind::Format(format) => Some(format),
-            Kind::Factory(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Interop { .. } | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
+            Kind::Factory(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Interop { .. } | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Analyzer | Kind::Strings(_) => None,
         }
     }
 }

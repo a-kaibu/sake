@@ -5,7 +5,7 @@ use sake_num::{Absent, OrAbsent};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Halt;
 
-use super::{Conversion, Placing, broken, refused, replace};
+use super::{Conversion, Placing, Scanned, broken, refused, replace};
 use crate::canvas::{Canvas, Pixels, Target};
 use crate::cases::Gdi32Case;
 use crate::rows::Rows;
@@ -95,13 +95,13 @@ pub struct MemoryDib {
 
 impl MemoryDib {
     /// メモリの `row` 行目から `count` 行を一度に読む。
-    fn rows(&self, guest: &mut Guest<'_>, row: u32, count: u32) -> Result<Vec<u8>, Halt> {
+    fn rows(&self, guest: &mut Guest<'_>, row: u32, count: u32, bytes: &mut Vec<u8>) -> Result<(), Halt> {
         let unreadable = || refused(Gdi32Case::UnreadablePixels);
         let rows = DibRows { row, count, stride: self.layout.stride() };
         let at = rows.address(self.bits).ok_or_else(unreadable)?;
-        let mut bytes = vec![0; rows.bytes().ok_or_else(unreadable)?];
-        guest.read_into(Va::new(at), &mut bytes).map_err(|halt| if matches!(halt, Halt::Fault(_)) { unreadable() } else { halt })?;
-        Ok(bytes)
+        // 全体を読んで上書きするので、前の中身は消さない。
+        bytes.resize(rows.bytes().ok_or_else(unreadable)?, 0);
+        guest.read_into(Va::new(at), bytes).map_err(|halt| if matches!(halt, Halt::Fault(_)) { unreadable() } else { halt })
     }
 
     /// 転送元の一行の全体を読む帯と、転送先 `target` の値への変換。
@@ -111,20 +111,21 @@ impl MemoryDib {
     }
 
     /// 列 `columns` と行 `lines` の矩形の画素を、上の行から `dest` の形式の値にする。行はメモリの先頭の行から数える (下から並ぶ
-    /// DIB は画像の下、上から並ぶ DIB は画像の上。guest/ddbtops.golden の dibits)。
+    /// DIB は画像の下、上から並ぶ DIB は画像の上。guest/ddbtops.golden の dibits)。画素は `scanned.pixels` に置く。
     ///
     /// # Errors
     ///
     /// 画像の外の矩形、読めない画素、[`Conversion::row`] の誤り。
-    pub fn picture(&self, guest: &mut Guest<'_>, columns: Cut, lines: Cut, dest: &Pixels, placing: Placing) -> Result<Vec<u32>, Halt> {
+    pub fn picture(&self, guest: &mut Guest<'_>, columns: Cut, lines: Cut, (dest, placing): (&Pixels, Placing), scanned: &mut Scanned) -> Result<(), Halt> {
         let outside = || refused(Gdi32Case::BltOutsideSourceBitmap);
         let (span, mut conversion) = self.reader(dest, placing)?;
         let across = columns.range().ok_or_else(outside)?;
         if lines.range().is_none_or(|rows| rows.end > self.layout.height()) {
             return Err(outside());
         }
-        let bytes = self.rows(guest, lines.from, lines.len)?;
-        let (mut raws, mut pixels) = (Vec::new(), Vec::new());
+        let Scanned { bytes, raws, pixels } = scanned;
+        self.rows(guest, lines.from, lines.len, bytes)?;
+        pixels.clear();
         let same = conversion.keeps(super::Mix::Same);
         // 読めた画像の内側だけを予約する。上限は bytes の長さで、ゲストの指定した幅をそのまま使わない。
         if same && self.layout.depth() == Depth::Rgb32 && across.end <= self.layout.width()
@@ -135,15 +136,14 @@ impl MemoryDib {
         }
         let mut add = |line: &[u8]| -> Result<(), Halt> {
             if same {
-                return span.append_row(line, 0, across.clone(), &mut pixels).ok_or_else(outside);
+                return span.append_row(line, 0, across.clone(), pixels).ok_or_else(outside);
             }
-            span.read_row(line, 0, across.clone(), &mut raws).ok_or_else(outside)?;
-            conversion.row(&raws, &mut pixels)
+            span.read_row(line, 0, across.clone(), raws).ok_or_else(outside)?;
+            conversion.row(raws, pixels)
         };
         let stride = sake_num::host_len(self.layout.stride()).max(1);
         let memory = bytes.chunks_exact(stride);
-        if self.layout.top_down() { memory.into_iter().try_for_each(&mut add)? } else { memory.rev().try_for_each(&mut add)? }
-        Ok(pixels)
+        if self.layout.top_down() { memory.into_iter().try_for_each(&mut add) } else { memory.rev().try_for_each(&mut add) }
     }
 
     /// 走査線を一本ずつ読んで、転送先の clip の中へ伸縮せずに写し、写した画素の数を返す。走査線 s の行は転送先の上から
@@ -159,13 +159,13 @@ impl MemoryDib {
         if flipped && (buffer.from != 0 || buffer.len != self.layout.height()) {
             return Err(refused(Gdi32Case::TopDownScanLines));
         }
-        let (mut raws, mut values) = (Vec::new(), Vec::new());
+        let (mut bytes, mut raws, mut values) = (Vec::new(), Vec::new(), Vec::new());
         let mut copied = 0u64;
         for scanline in lines.first..lines.end {
             let from_top = asked.from_top(scanline).ok_or(broken("走査線"))?;
             let row_y = to.y.checked_add(i64::from(from_top)).ok_or(broken("行の位置"))?;
             let memory = buffer_row(scanline, buffer, flipped).ok_or(broken("走査線"))?;
-            let bytes = self.rows(guest, memory, 1)?;
+            self.rows(guest, memory, 1, &mut bytes)?;
             let area: Area = sized_area(sake_raster::geom::Point { x: to.x, y: row_y }, sake_raster::geom::Size { width: i64::from(width), height: 1 }).ok_or(broken("矩形"))?;
             for part in target.clip.intersect(area).areas() {
                 // 転送先の列 px の画素は、転送元の列 px - dx + xs。

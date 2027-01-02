@@ -98,3 +98,17 @@ sake_core::cases! {
         LongBeyondAscii = "大きさの上限の近くの、ASCII の外の字のある A の文字列の ReportEvent",
     }
 }
+
+sake_core::cases! {
+    /// ETW の提供者の、扱わない使い方。
+    EtwCase {
+        HandlesExhausted = "渡す登録のハンドルか活動の番号が尽きた",
+        UnwritableReceiver = "書けない登録のハンドルか活動の番号の受け取り先",
+        InformationClass = "中身を測っていない区分と情報の EventSetInformation",
+        Traits = "中身を測っていない提供者の特性 (名前の後の項目、登録の後の壊れた特性)",
+        UnreadableTraits = "読めない提供者の特性",
+        NullDescriptor = "記述子が NULL の EventWriteTransfer と EventWriteEx",
+        NullActivityCode = "知らない操作で番号が NULL の EventActivityIdControl",
+        UnreadableActivity = "読めない活動の番号",
+    }
+}

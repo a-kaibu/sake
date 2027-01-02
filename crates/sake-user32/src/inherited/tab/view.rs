@@ -224,7 +224,7 @@ pub(super) fn segment(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, from: u
                 // 幅の 0 は像の幅の全部。
                 let args = [images, image, dc.0, x, y, 0, height.cast_unsigned(), CLR_DEFAULT, CLR_DEFAULT, ILD_TRANSPARENT].map(Arg::Value).to_vec();
                 let target = needs::api_gate(ctx, Dll::Comctl32, "ImageList_DrawEx")?;
-                call = Some((Callback { target, args, then: UserThen::Resume.then() }, at.checked_add(1).ok_or_else(refuse)?));
+                call = Some((Callback { target, args: args.into(), then: UserThen::Resume.then() }, at.checked_add(1).ok_or_else(refuse)?));
                 break;
             }
         }

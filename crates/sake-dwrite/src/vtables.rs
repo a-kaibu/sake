@@ -15,7 +15,7 @@ use sake_dwrite_core::color::{translate_color_glyph_run, translate_color_glyph_r
 use super::factory::makers;
 use sake_dwrite_core::factory::makers::{CreateCustom, CreateMonitorRenderingParams, CreateRenderingParams, Downsampled, First, Gray, Grid};
 use sake_dwrite_core::factory::substitution::CreateNumberSubstitution;
-use sake_dwrite_core::factory::makers::{GetGdiInterop, GetSystemFontFallback};
+use sake_dwrite_core::factory::makers::{CreateTextAnalyzer, GetGdiInterop, GetSystemFontFallback};
 use super::params::rendering;
 use sake_dwrite_core::rendering::{get_clear_type_level, get_enhanced_contrast, get_gamma, get_grayscale_enhanced_contrast, get_grid_fit_mode, get_pixel_geometry, get_rendering_mode, get_rendering_mode_1};
 use sake_dwrite_core::touching::Touching;
@@ -55,7 +55,7 @@ pub static IDWRITEFACTORY7: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteFactory::CreateTextLayout", step(made_layouts) CreateTextLayout)),
         Slot::Api(api!(Dwrite, "IDWriteFactory::CreateGdiCompatibleTextLayout", step(made_layouts) CreateGdiCompatibleTextLayout)),
         Slot::Api(api!(Dwrite, "IDWriteFactory::CreateEllipsisTrimmingSign", step(made_layouts) CreateEllipsisTrimmingSign)),
-        Slot::Missing("IDWriteFactory::CreateTextAnalyzer"),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateTextAnalyzer", step(makers) CreateTextAnalyzer)),
         Slot::Api(api!(Dwrite, "IDWriteFactory::CreateNumberSubstitution", step(makers) CreateNumberSubstitution)),
         Slot::Missing("IDWriteFactory::CreateGlyphRunAnalysis"),
         Slot::Missing("IDWriteFactory::GetEudcFontCollection"),
@@ -213,7 +213,7 @@ pub static IDWRITETEXTFORMAT_UNKNOWN: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 24] = [
+pub static INTERFACES: [&Interface; 26] = [
     &IDWRITEFACTORY7,
     &IDWRITETEXTFORMAT3,
     &IDWRITERENDERINGPARAMS3,
@@ -238,4 +238,6 @@ pub static INTERFACES: [&Interface; 24] = [
     &super::fontvtables::IDWRITELOCALFONTFILELOADER_UNKNOWN,
     &super::fontvtables::IDWRITEFONTFALLBACK1,
     &super::fontvtables::IDWRITEFONTFALLBACK_UNKNOWN,
+    &super::analyzer::IDWRITETEXTANALYZER2,
+    &super::analyzer::IDWRITETEXTANALYZER_UNKNOWN,
 ];

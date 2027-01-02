@@ -38,6 +38,18 @@ fn read<T>(mut memory: BTreeMap<u32, u8>, call: impl FnOnce(&mut Guest<'_>) -> R
     call(&mut Guest::sole(&mut memory))
 }
 
+/// 空の置き場と、別の画像を読んだ後の置き場の両方で読んだ画素 (同じでなければ試験を止める)。
+fn pictured(source: &MemoryDib, guest: &mut Guest<'_>, columns: Cut, lines: Cut, dest: &Pixels) -> Result<Vec<u32>, Halt> {
+    let mut fresh = Scanned::default();
+    source.picture(guest, columns, lines, (dest, Placing::Copied), &mut fresh)?;
+    let mut used = Scanned::default();
+    let whole = Cut { from: 0, len: 6 };
+    source.picture(guest, whole, whole, (dest, Placing::Copied), &mut used)?;
+    source.picture(guest, columns, lines, (dest, Placing::Copied), &mut used)?;
+    assert_eq!(used.pixels, fresh.pixels);
+    Ok(fresh.pixels)
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(32))]
 
@@ -56,7 +68,7 @@ proptest! {
         let lines = Cut { from: u32::try_from(top).expect("行"), len: u32::try_from(bottom.saturating_sub(top)).expect("高さ") };
         let source = dib(top_down);
         let dest = screen();
-        let pixels = read(memory(seed, top_down), |guest| source.picture(guest, columns, lines, &dest, Placing::Copied));
+        let pixels = read(memory(seed, top_down), |guest| pictured(&source, guest, columns, lines, &dest));
         // 行はメモリの先頭から数えるので、下から並ぶ DIB の行 0 は画像の下。
         let first = if top_down { top } else { 6i64.saturating_sub(bottom) };
         let wanted: Vec<u32> = (first..first.saturating_add(bottom.saturating_sub(top))).flat_map(|y| (left..right).map(move |x| at(x, y, seed))).collect();
@@ -99,7 +111,7 @@ proptest! {
         let columns = Cut { from: u32::try_from(left).unwrap(), len: u32::try_from(right.saturating_sub(left)).unwrap() };
         let first = if top_down { top } else { 6i64.saturating_sub(bottom) };
         let lines = Cut { from: u32::try_from(first).unwrap(), len: u32::try_from(bottom.saturating_sub(top)).unwrap() };
-        let stretched = read(bytes, |guest| source.picture(guest, columns, lines, &dest, Placing::Copied));
+        let stretched = read(bytes, |guest| pictured(&source, guest, columns, lines, &dest));
         let mut expected = Vec::new();
         for y in top..bottom {
             let row = if top_down { y } else { 5i64.saturating_sub(y) };

@@ -52,12 +52,12 @@ const API: &str = "TrackPopupMenu";
 /// MSGF_MENU。
 const MSGF_MENU: u32 = 2;
 use sake_user32_core::wm::WM_KEYDOWN;
-const WM_KEYUP: u32 = 0x0101;
-const WM_CHAR: u32 = 0x0102;
+use sake_user32_core::wm::WM_KEYUP;
+use sake_user32_core::wm::WM_CHAR;
 use sake_user32_core::wm::WM_SYSKEYDOWN;
 use sake_user32_core::wm::WM_SYSKEYUP;
 const WM_SYSCHAR: u32 = 0x0106;
-const WM_MOUSEMOVE: u32 = 0x0200;
+use sake_user32_core::wm::WM_MOUSEMOVE;
 const WM_LBUTTONDOWN: u32 = 0x0201;
 use sake_user32_core::wm::WM_LBUTTONUP;
 /// 右と中のボタン、ホイールのメッセージ。
