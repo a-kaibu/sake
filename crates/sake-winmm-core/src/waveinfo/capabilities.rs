@@ -43,18 +43,27 @@ const fn caps_of(route: Route) -> Caps {
     }
 }
 
+/// 能力の構造体の初めの部分: wMid と wPid、vDriverVersion、後ろを 0 で埋めた 32 文字の szPname。
+///
+/// # 契約
+/// - 後: A 版は 40 バイト、W 版は 72 バイト @test(prop_caps_are_copied_to_the_asked_size) @test(sake::guests waveinfo::the_default_host_matches_windows)
+pub(crate) fn head(ids: u32, version: u32, pname: &str, chars: Encoding) -> Vec<u8> {
+    let mut out: Vec<u8> = [ids, version].iter().flat_map(|word| word.to_le_bytes()).collect();
+    let units = pname.encode_utf16().chain(std::iter::repeat(0)).take(PNAME_LEN);
+    out.extend(units.map(u16::to_le_bytes).flat_map(|[low, high]| match chars {
+        Encoding::Ansi => vec![low],
+        Encoding::Wide => vec![low, high],
+    }));
+    out
+}
+
 impl Caps {
     /// WAVEOUTCAPSA か WAVEOUTCAPSW のバイト。
     ///
     /// # 契約
     /// - 後: wMid・wPid・vDriverVersion、後ろを 0 で埋めた 32 文字の szPname、dwFormats・wChannels・wReserved1 (0)・dwSupport @test(prop_caps_are_copied_to_the_asked_size) @test(sake::guests waveinfo::the_default_host_matches_windows)
     fn bytes(&self, chars: Encoding) -> Vec<u8> {
-        let mut out: Vec<u8> = [self.ids, self.version].iter().flat_map(|word| word.to_le_bytes()).collect();
-        let units = self.pname.encode_utf16().chain(std::iter::repeat(0)).take(PNAME_LEN);
-        out.extend(units.map(u16::to_le_bytes).flat_map(|[low, high]| match chars {
-            Encoding::Ansi => vec![low],
-            Encoding::Wide => vec![low, high],
-        }));
+        let mut out = head(self.ids, self.version, self.pname, chars);
         out.extend([FORMATS, CHANNELS, SUPPORT].iter().flat_map(|word| word.to_le_bytes()));
         out
     }

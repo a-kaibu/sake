@@ -6718,6 +6718,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "recording"
+about = "録音の装置 (waveIn・midiIn) の無い機械のゲスト (`guest/recording.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "midiout"
 about = "winmm の midiOut のゲスト (`guest/midiout.c`)。"
 golden = true
