@@ -222,7 +222,7 @@ impl Tier<'_> {
     }
 
     /// `a` と `b` (`None` なら 0) を比べた状態語の条件の符号 (C3・C2・C0) を、答えの残りに置く。
-    #[flux_rs::spec(fn(&mut Self, u32, Option<u32>, bool, Option<Step>, u32) -> ())]
+    #[flux_rs::spec(fn(&mut Self, u32, Option<u32>, QuietNan, Option<Step>, u32) -> ())]
     pub(super) fn x87_extended_compare(&mut self, a: u32, b: Option<u32>, quiet: QuietNan, before: Option<Step>, step: u32) {
         let l = self.x87.locals;
         let op = match quiet {
