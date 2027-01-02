@@ -4,7 +4,7 @@
 use alloc::boxed::Box;
 use alloc::vec;
 
-use super::step::{decoded, fetch, run_decoding, Decoded};
+use super::step::{decoded, fetch, run_stepping, step_decoded, Decoded};
 use super::{Bus, Gate, Ran};
 use crate::inst::Inst;
 use crate::state::Cpu;
@@ -74,7 +74,10 @@ impl Remembered {
     /// # 契約
     /// - 後: [`super::run`] と同じ止まり方・命令の数・状態 @test(a_remembering_run_matches_the_plain_run)
     pub fn run<B: Bus>(&mut self, cpu: &mut Cpu, bus: &mut B, gate: Option<Gate>, budget: u64) -> Ran {
-        run_decoding(cpu, bus, (gate, budget), |bus, eip| self.decode_at(bus, eip))
+        run_stepping(cpu, bus, (gate, budget), |cpu, bus| {
+            let decoded = self.decode_at(bus, cpu.eip);
+            step_decoded(cpu, bus, decoded)
+        })
     }
 }
 

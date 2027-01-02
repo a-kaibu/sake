@@ -197,7 +197,7 @@ sake_core::cases! {
         OtherHeapOption = "HEAP_NO_SERIALIZE 以外の選択",
         ExeDirUnsearched = "SetDefaultDllDirectories で実行ファイルと同じ所を外した後の、その所の読み込んでいない DLL",
         OtherLoadFlags = "0・LOAD_LIBRARY_AS_DATAFILE・LOAD_WITH_ALTERED_SEARCH_PATH 以外の旗",
-        OtherLocale = "LOCALE_USER_DEFAULT の他の地域",
+        OtherLocale = "並べ方が不変の地域・日本語の地域と違う地域か、その地域での順を測っていない字",
         OtherMapFlags = "LCMAP_SORTKEY (と NORM_IGNORECASE・SORT_STRINGSORT) の他の LCMapStringA の旗",
         OtherReallocFlags = "動かせる・0 で埋める・変えるだけ・捨てられる・DDE の共有の印 以外の旗",
         OtherRegion = "英語 (米国)・日本語 (日本)・既定・LCID_INSTALLED の表のどれでもない地域",

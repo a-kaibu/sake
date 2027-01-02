@@ -4317,6 +4317,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "lcorder"
+about = "利用者の既定でない地域の CompareStringA・W と並べ方のキーのゲスト (`guest/lcorder.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sortkey"
 about = "並べ方の重み (LCMapStringA の LCMAP_SORTKEY) のゲスト (`guest/sortkey.c`)。"
 golden = true
@@ -5851,7 +5857,6 @@ name = "privilege"
 about = "特権の名前と調整のゲスト (`guest/privilege.c`、7-Zip)。"
 golden = true
 codepage = 1252
-
 
 [[guest]]
 name = "imageview"
@@ -19637,6 +19642,21 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "classdefaults"
+about = "Windows が元から持つ Classes のキーの値と子 (`guest/classdefaults.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64classdefaults"
+about = "classdefaults を x64 で (`guest/x64classdefaults.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "regclasses"
 about = "HKEY_CLASSES_ROOT の読み書き・列挙・削除 (`guest/regclasses.c`)。"
 golden = true
@@ -19779,6 +19799,41 @@ codepage = 1252
 [[guest]]
 name = "wicfilew"
 about = "書くだけに開いた WIC のファイルの流れと、そこへの BMP の書き出し"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "insideell"
+about = "太い PS_INSIDEFRAME の Ellipse のゲスト (`guest/insideell.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "insideround"
+about = "太い PS_INSIDEFRAME の RoundRect のゲスト (`guest/insideround.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "insidepie"
+about = "太い PS_INSIDEFRAME の Pie のゲスト (`guest/insidepie.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "insidechord"
+about = "太い PS_INSIDEFRAME の Chord のゲスト (`guest/insidechord.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "insidearc"
+about = "太い PS_INSIDEFRAME の Arc のゲスト (`guest/insidearc.c`)。"
 golden = true
 exit = 42
 codepage = 1252
