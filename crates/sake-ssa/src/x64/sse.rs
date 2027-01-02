@@ -5,6 +5,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_x64::inst::sse::{Binary, Sse, Way, Xmm};
+use sake_cpu::inst::sse::Extended;
 use sake_x64::inst::Place;
 use sake_x64::{RegRef, Width, XmmReg};
 
@@ -21,11 +22,12 @@ mod bytes;
 use self::bytes::{tiny, short, bytes, order, lanes, unpack, shuffle};
 mod moves;
 mod lanewise;
+mod rearrange;
 
 /// 持ち上げる命令か ([`super::lift::reach`] と [`Exec::sse`] が同じ表を使う)。
 ///
 /// # 契約
-/// - 後: 移動・ビットの演算・整数と浮動小数点 (近似を除く) の欄の演算・比較・変換・並べ替え・シフト・覆い・語の出し入れと、MXCSR の書き出し・FENCE・CLFLUSH なら真 @test(x64_blocks_and_their_rewrites_match_the_reference)
+/// - 後: 移動・ビットの演算・整数と浮動小数点 (近似を除く) の欄の演算・比較・変換・並べ替え・シフト・覆い・語の出し入れと、MXCSR の書き出し・FENCE・CLFLUSH、PSHUFB・PALIGNR なら真 @test(x64_blocks_and_their_rewrites_match_the_reference)
 #[must_use]
 pub const fn lifted(op: Sse) -> bool {
     match op {
@@ -51,8 +53,8 @@ pub const fn lifted(op: Sse) -> bool {
         | Sse::ConvertToInt { .. }
         | Sse::Flush(_)
         | Sse::Fence => true,
-        Sse::Extended { .. }
-        | Sse::Extract { .. }
+        Sse::Extended { op, .. } => matches!(op, Extended::ShuffleBytes | Extended::AlignRight(_)),
+        Sse::Extract { .. }
         | Sse::BlendBySign { .. }
         | Sse::Round { .. }
         | Sse::DotProduct { .. }
@@ -181,6 +183,8 @@ impl Exec<'_> {
                 self.read(Width::W8, Place::Mem(mem));
             }
             Sse::Fence => {}
+            Sse::Extended { op: Extended::ShuffleBytes, dst, src } => self.shuffle_bytes(dst, src),
+            Sse::Extended { op: Extended::AlignRight(count), dst, src } => self.align_right(count, dst, src),
             Sse::Extended { .. }
             | Sse::Extract { .. }
             | Sse::BlendBySign { .. }
