@@ -1,6 +1,7 @@
 //! 呼び出し一つの引数と、関数とモデルへの当て方。
 
 use super::*;
+use sake_winapi::portable::HandleOut;
 
 /// 呼び出し一つ。
 #[derive(Clone, Copy, Debug)]
@@ -86,14 +87,14 @@ impl Call {
         let handle = |which| model.handle(which);
         let number = |count: i32| DataLength(count.cast_unsigned());
         match *self {
-            Call::Create(out) => create_matrix(state, (out.va(),)),
+            Call::Create(out) => create_matrix(state, (HandleOut::narrow(out.va()),)),
             Call::Create2(m, out) => {
                 let [a, b, c, d, e, f] = reals(m);
-                create_matrix2(state, (a, b, c, d, e, f, out.va()))
+                create_matrix2(state, (a, b, c, d, e, f, HandleOut::narrow(out.va())))
             }
             Call::Create3(a, b, c) => create_matrix3(state, (a.va(), b.va(), c.va())),
             Call::Create3I(a, b, c) => create_matrix3i(state, (a.va(), b.va(), c.va())),
-            Call::Clone(m, out) => clone_matrix(state, (handle(m), out.va())),
+            Call::Clone(m, out) => clone_matrix(state, (handle(m), HandleOut::narrow(out.va()))),
             Call::Delete(m) => delete_matrix(state, (handle(m),)),
             Call::Set(m, v) => {
                 let [a, b, c, d, e, f] = reals(v);

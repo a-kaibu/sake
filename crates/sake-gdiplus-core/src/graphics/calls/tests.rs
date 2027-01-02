@@ -270,4 +270,14 @@ proptest! {
         let none = (GRAPHICS, EnumNumber(to), EnumNumber(from), Va::new(DST), DataLength(0));
         prop_assert_eq!(transform_points(world.state(), none), Ok(status(Status::InvalidParameter)));
     }
+
+    #[test]
+    fn a_reset_page_is_the_first(unit in 2_u32..7, scale in 1_i32..9) {
+        let mut world = World::new(0);
+        prop_assert_eq!(set_page_unit(world.state(), (GRAPHICS, EnumNumber(unit))), Ok(status(Status::Ok)));
+        prop_assert_eq!(set_page_scale(world.state(), (GRAPHICS, Real::from_int(scale))), Ok(status(Status::Ok)));
+        prop_assert_eq!(reset_page_transform(world.state(), (GRAPHICS,)), Ok(status(Status::Ok)));
+        prop_assert_eq!(world.held().page, Graphics::on(Target::Image(1)).page);
+        prop_assert_eq!(reset_page_transform(world.state(), (GpGraphics(0),)), Ok(status(Status::InvalidParameter)));
+    }
 }

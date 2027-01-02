@@ -3,7 +3,7 @@
 use crate::{Interpreter, LinuxCpu, StackMark};
 
 /// Linux のゲスト (guest/linux/<名前>.c) と、作る実行ファイルの名前と印。
-pub const GUESTS: [(LinuxCpu, &str, &str, StackMark); 52] = [
+pub const GUESTS: [(LinuxCpu, &str, &str, StackMark); 54] = [
     (LinuxCpu::I386, "mapped", "mapped", StackMark::Data),
     (LinuxCpu::I386, "xwindow", "xwindow", StackMark::Data),
     (LinuxCpu::I386, "atspi", "atspi", StackMark::Data),
@@ -24,6 +24,7 @@ pub const GUESTS: [(LinuxCpu, &str, &str, StackMark); 52] = [
     (LinuxCpu::I386, "process", "process", StackMark::Data),
     (LinuxCpu::I386, "ptrace", "ptrace", StackMark::Data),
     (LinuxCpu::I386, "seccomp", "seccomp", StackMark::Data),
+    (LinuxCpu::I386, "watchpoint", "watchpoint", StackMark::Data),
     (LinuxCpu::I386, "caught", "caught", StackMark::Data),
     (LinuxCpu::Arm64, "echo", "arm64-echo", StackMark::Data),
     (LinuxCpu::Arm64, "cat", "arm64-cat", StackMark::Data),
@@ -44,6 +45,7 @@ pub const GUESTS: [(LinuxCpu, &str, &str, StackMark); 52] = [
     (LinuxCpu::X64, "process", "x64-process", StackMark::Data),
     (LinuxCpu::X64, "ptrace", "x64-ptrace", StackMark::Data),
     (LinuxCpu::X64, "seccomp", "x64-seccomp", StackMark::Data),
+    (LinuxCpu::X64, "watchpoint", "x64-watchpoint", StackMark::Data),
     (LinuxCpu::X64, "echo", "x64-echo", StackMark::Data),
     (LinuxCpu::X64, "cat", "x64-cat", StackMark::Data),
     (LinuxCpu::X64, "sort", "x64-sort", StackMark::Data),

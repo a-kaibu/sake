@@ -33,7 +33,7 @@ impl Placed {
     }
 
     /// 三つの結果が同じことを確かめ、その結果を返す。
-    fn compare64(&self, arguments: &[&str], input: &[u8]) -> Tried<Seen> {
+    pub(super) fn compare64(&self, arguments: &[&str], input: &[u8]) -> Tried<Seen> {
         let (wanted, identity) = self.native_as(CPU, arguments, input)?;
         assert_eq!(self.sake64(Reference, identity, arguments, input)?, wanted, "参照実行器 {arguments:?}");
         assert_eq!(self.sake64(jit()?, identity, arguments, input)?, wanted, "翻訳した実行器 {arguments:?}");
@@ -245,31 +245,11 @@ fn x86_64_ptrace_behaves_like_linux() {
     }
 }
 
-/// process.c の場面を、64 ビットのプロセスと x86-64 の機械で比べる。
+/// ハードウェアのブレークポイントと監視点の場面を、64 ビットのプロセスと x86-64 の機械で比べる。
 #[test]
-fn x86_64_processes_behave_like_linux() {
-    let _alone = super::SCENES_ON_LINUX.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let process = place(guests::PROCESS).unwrap();
-    let superuser = std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").unwrap()) == 0;
-    let mut failed = Vec::new();
-    let mut scenes: Vec<&[&str]> = Vec::new();
-    for scene in &super::FIRST_SCENES {
-        scenes.push(std::slice::from_ref(scene));
+fn x86_64_watchpoints_behave_like_linux() {
+    let guest = place(guests::WATCHPOINT).unwrap();
+    for scene in super::watchpoint::SCENES {
+        guest.compare64(&[scene], &[]).unwrap();
     }
-    if !superuser {
-        for scene in ["exec", "borrowed"].iter().chain(&super::SCENES) {
-            scenes.push(std::slice::from_ref(scene));
-        }
-        scenes.push(&["arguments", "one", "two words", ""]);
-    }
-    scenes.push(&["fed"]);
-    for arguments in scenes {
-        let input: &[u8] = if arguments == ["fed"] { b"abcde" } else { b"" };
-        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| process.compare64(arguments, input).map(drop))) {
-            Ok(Ok(())) => {}
-            Ok(Err(error)) => failed.push(format!("{arguments:?}: {error}")),
-            Err(_) => failed.push(format!("{arguments:?}")),
-        }
-    }
-    assert!(failed.is_empty(), "{failed:#?}");
 }

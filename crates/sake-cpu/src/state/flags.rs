@@ -54,6 +54,8 @@ impl Flags {
     pub const IOPL: u32 = 3 << 12;
     /// 入れ子のタスク (NT)。
     pub const NT: u32 = 1 << 14;
+    /// 次の命令では、実行のブレークポイントを調べない (RF)。
+    pub const RF: u32 = 1 << 16;
     /// 演算の結果を表す 6 つのフラグ。
     pub const STATUS: u32 = Flags::CF | Flags::PF | Flags::AF | Flags::ZF | Flags::SF | Flags::OF;
     /// LAHF・SAHF が AH と移すフラグ。

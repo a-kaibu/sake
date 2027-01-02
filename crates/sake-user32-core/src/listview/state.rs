@@ -32,6 +32,8 @@ pub struct Pressing {
 /// 一覧の状態。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct ListView {
+    /// WM_SETREDRAW の状態。
+    pub redraw: super::repaint::Redraw,
     /// 列 (並びの順)。
     pub columns: Vec<Column>,
     /// 比べる関数を呼んでいる途中の LVM_SORTITEMS。

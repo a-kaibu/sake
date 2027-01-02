@@ -77,3 +77,35 @@ proptest! {
         }
     }
 }
+
+/// 扱うメニューの印。
+fn marks() -> impl Strategy<Value = Control> {
+    prop::sample::select(vec![0_u32, 1, 2, 4]).prop_map(|state| read(Asked { kind: DFC_MENU, state }).expect("測った印"))
+}
+
+proptest! {
+    #[test]
+    fn a_menu_mark_whitens_its_box_and_inks_near_it(control in marks(), left in -50_i32..50, top in -50_i32..50, width in 1_i32..=22, height in 1_i32..=22) {
+        let rect = [left, top, left.saturating_add(width), top.saturating_add(height)];
+        let drawn = frame(control, rect).expect("測った大きさは描く");
+        let stamp = drawn.stamp.expect("印がある");
+        prop_assert!(drawn.done && drawn.fills.is_empty() && drawn.rect == rect);
+        prop_assert_eq!(stamp.ground, rect);
+        prop_assert!(!stamp.ink.is_empty());
+        for &[l, t, r, b] in &stamp.ink {
+            prop_assert!(l >= left && t >= top && r <= rect[2].saturating_add(1) && b <= rect[3].saturating_add(1));
+            prop_assert_eq!(b, t.saturating_add(1));
+        }
+    }
+
+    #[test]
+    fn a_menu_mark_has_a_largest_box(control in marks(), width in 1_i32..40, height in 1_i32..40) {
+        let drawn = frame(control, [0, 0, width, height]);
+        prop_assert_eq!(drawn.is_some(), width.max(height) <= 22);
+    }
+
+    #[test]
+    fn an_empty_menu_box_is_refused(control in marks(), width in -4_i32..=0, height in -4_i32..8) {
+        prop_assert_eq!(frame(control, [1, 1, width.saturating_add(1), height.saturating_add(1)]), Some(Frame::nothing([1, 1, width.saturating_add(1), height.saturating_add(1)])));
+    }
+}

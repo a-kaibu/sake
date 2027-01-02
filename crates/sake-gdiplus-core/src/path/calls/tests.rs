@@ -6,6 +6,7 @@ use proptest::prelude::*;
 use sake_gdiplus_rules::path::arc::Arc;
 
 use super::*;
+use crate::path::edit::{add_path_path, get_path_last_point, reverse_path};
 use sake_winapi::args::{Coord, Extent};
 use crate::testing::{BASE, Mapped, PLACES, fault};
 
@@ -267,5 +268,23 @@ proptest! {
         prop_assert_eq!(add_path_arc_i(world.state(true), (path, Coord(x), Coord(y), Extent(width), Extent(height), from, turn)), Ok(status(expected.add_arc(&arc))));
         prop_assert_eq!(add_path_pie_i(world.state(true), (path, Coord(x), Coord(y), Extent(width), Extent(height), from, turn)), Ok(status(expected.add_pie(&arc))));
         prop_assert_eq!(bits(&world.path(path)), bits(&expected));
+    }
+
+    #[test]
+    fn a_path_is_reversed_added_and_asked(x in -20_i32..20, y in -20_i32..20) {
+        let mut world = World::new();
+        let (path, added) = (world.new_path(0), world.new_path(0));
+        let at = Va::new(OUT);
+        prop_assert_eq!(get_path_last_point(world.state(true), (path, at)), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(add_path_path(world.state(true), (path, added, EnumNumber(0))), Ok(status(Status::InvalidParameter)));
+        let line = (added, Coord(x), Coord(y), Coord(x.wrapping_add(1)), Coord(y));
+        prop_assert_eq!(add_path_line_i(world.state(true), line), Ok(status(Status::Ok)));
+        prop_assert_eq!(add_path_path(world.state(true), (path, added, EnumNumber(1))), Ok(status(Status::Ok)));
+        prop_assert_eq!(world.path(path).nodes, world.path(added).nodes);
+        prop_assert_eq!(reverse_path(world.state(true), (path,)), Ok(status(Status::Ok)));
+        prop_assert_eq!(get_path_last_point(world.state(true), (path, at)), Ok(status(Status::Ok)));
+        prop_assert_eq!(world.word(OUT), Real::from_int(x).bits());
+        prop_assert_eq!(get_path_last_point(world.state(true), (path, Va::new(0))), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(reverse_path(world.state(true), (GpPath(0),)), Ok(status(Status::InvalidParameter)));
     }
 }

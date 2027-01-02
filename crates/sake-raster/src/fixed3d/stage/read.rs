@@ -9,7 +9,7 @@ use crate::single::narrow;
 /// 段 `stage` の立方体の向き。
 pub(super) fn toward<V: Varied>(input: &V, stage: usize) -> [f32; 3] {
     let [u, v] = input.coordinates(stage).map(narrow);
-    [u, v, input.third(stage)]
+    [u, v, input.depthwise(stage)]
 }
 
 /// 段 `stage` のテクスチャ `texture` の、画素の座標の標本。
@@ -24,13 +24,13 @@ pub(super) fn read<V: Varied>(texture: &Texture<'_>, input: &V, stage: usize, su
 /// 段 `stage` の体積テクスチャ `texture` の、画素の座標の標本。
 fn read_solid<V: Varied>(texture: &Texture<'_>, solid: &Solid<'_>, input: &V, stage: usize, sums: Sums) -> Rgba {
     let [u, v] = input.coordinates(stage);
-    texture.sample_solid(solid, [u, v, f64::from(input.third(stage))], (|| input.footprint(stage), || input.around(stage)), sums)
+    texture.sample_solid(solid, [u, v, f64::from(input.depthwise(stage))], (|| input.footprint(stage), || input.around(stage)), sums)
 }
 
 /// 段 `stage` の座標の初めの二つを `by` だけ動かした向き。
 fn shifted<V: Varied>(input: &V, stage: usize, [du, dv]: [f64; 2]) -> [f32; 3] {
     let [u, v] = input.coordinates(stage);
-    [narrow(u + du), narrow(v + dv), input.third(stage)]
+    [narrow(u + du), narrow(v + dv), input.depthwise(stage)]
 }
 
 /// 画素シェーダーの読み方 `place` の、段 `stage` のテクスチャ `texture` の標本。
