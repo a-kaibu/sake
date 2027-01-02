@@ -20373,3 +20373,10 @@ about = "IWICBitmapEncoder の JPEG の大きい絵のゲスト (`guest/wicencjp
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "charplace"
+about = "GetCharacterPlacementW のゲスト (`guest/charplace.c`)。"
+golden = true
+exit = 42
+codepage = 1252
