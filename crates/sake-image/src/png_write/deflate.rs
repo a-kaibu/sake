@@ -3,7 +3,8 @@
 
 use sake_save::Save;
 
-use super::huffman::{self, Bits};
+use super::huffman;
+use crate::lsb::Bits;
 use super::matching::{self, Matcher, Token};
 
 /// 一つの塊に入れる記号の数 (memLevel 9)。
