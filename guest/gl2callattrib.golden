@@ -217,4 +217,16 @@ error=0x00000000
 glVertexAttrib4NubARB=0x00000001
 glVertexAttrib4NubARB 0x3d20a0a1 0x3e70f0f1 0x3f028283 0x3f7afafb
 error=0x00000000
+glVertexAttrib4Nbv=0x00000001
+glVertexAttrib4Nbv 0x3f800000 0xbf800000 0x3c40c0c2 0xbb808081
+error=0x00000000
+glVertexAttrib4Niv=0x00000001
+glVertexAttrib4Niv 0x3f800000 0x3d6b79a3 0xbf6e6b28 0xbf800000
+error=0x00000000
+glVertexAttrib4Niv=0x00000001
+glVertexAttrib4Niv 0x3c000000 0x3c800000 0xbc000002 0x3b800002
+error=0x00000000
+glVertexAttrib4Nuiv=0x00000001
+glVertexAttrib4Nuiv 0x3f800000 0x3f32d05e 0x3f000001 0x3b800001
+error=0x00000000
 gl2callattrib: exit

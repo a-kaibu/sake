@@ -8,7 +8,7 @@ const SHORT_SCALE: f32 = 1.0 / 65535.0;
 pub(crate) const INT_SCALE: f32 = f32::from_bits(0x2f80_0004);
 /// 8 ビットの汎用の属性の倍率 (単精度の 1/255)。
 const BYTE_SCALE: f32 = 1.0 / 255.0;
-/// 32 ビットの汎用の属性の倍率 (2^-32)。
+/// 32 ビットの符号付きの汎用の属性の倍率 (2^-32)。
 const TWO_TO_MINUS_32: f32 = f32::from_bits(0x2f80_0000);
 
 /// ゲストの渡す成分の型。
@@ -38,7 +38,7 @@ pub trait Component: Copy {
     /// `glVertexAttrib4N*v` の成分。
     ///
     /// # 契約
-    /// - 後: 8 ビットの符号付きは単精度の積、32 ビットの整数は 2^-32 を掛けた値、ほかは色と同じ @test(components_are_scaled_as_measured)
+    /// - 後: 8 ビットの符号付きは単精度の積、32 ビットの符号付きは単精度にした値の 2c+1 に 2^-32 を掛けた値、符号の無いものは 2^32-1 で割った値、ほかは色と同じ @test(components_are_scaled_as_measured)
     fn attribute(self) -> f32 {
         self.color()
     }
@@ -112,7 +112,7 @@ impl Component for i32 {
     }
 
     fn attribute(self) -> f32 {
-        narrow(2.0 * f64::from(self) + 1.0) * TWO_TO_MINUS_32
+        (2.0 * self.number() + 1.0) * TWO_TO_MINUS_32
     }
 
     fn unit(self) -> f32 {
@@ -130,7 +130,7 @@ impl Component for u32 {
     }
 
     fn attribute(self) -> f32 {
-        narrow(f64::from(self)) * TWO_TO_MINUS_32
+        narrow(f64::from(self) / f64::from(u32::MAX))
     }
 
     fn number(self) -> f32 {
@@ -251,5 +251,6 @@ mod tests {
         assert_eq!([i16::MIN.unit(), 163i16.unit(), i32::MIN.unit(), i32::MAX.unit()], [-1.0, (163.0f64 / 32767.0).number(), -1.0, 1.0]);
         assert_eq!([0.1f64.color(), 0.1f32.color(), 0.1f64.number(), 0.1f32.number(), 0.1f32.normal()], [0.1; 5]);
         assert_eq!([(-16i8).attribute().to_bits(), 15i32.attribute().to_bits(), (-22i32).attribute().to_bits(), 120u32.attribute().to_bits()], [0xbdf8_f8fa, 0x31f8_0000, 0xb22c_0000, 0x32f0_0000]);
+        assert_eq!([16_777_217i32.attribute().to_bits(), (-16_777_219i32).attribute().to_bits(), 16_777_217u32.attribute().to_bits(), u32::MAX.attribute().to_bits()], [0x3c00_0000, 0xbc00_0002, 0x3b80_0001, 0x3f80_0000]);
     }
 }

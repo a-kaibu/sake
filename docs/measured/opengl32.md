@@ -185,7 +185,7 @@ Windows の glu32 が opengl32 に出す呼び出しを引数のビットまで�
 - glIsProgramARB と glGetProgramivARB は ARB の組み立て言語のプログラムのもので、GLSL のプログラムには 0 を答え、誤りにしない。
 - GL_DEPTH_STENCIL_ATTACHMENT に色のレンダーバッファーを付けると GL_INVALID_OPERATION。
 - 片方の段だけのプログラムもリンクでき、一様変数の場所を答える。
-- glVertexAttrib4N*v の倍率は色と違う。8 ビットの符号付きは (2c+1) に単精度の 1/255、32 ビットの符号付きは (2c+1) に、符号の無いものは c に 2^-32 を掛ける。
+- glVertexAttrib4N*v の倍率は色と違う。8 ビットの符号付きは (2c+1) に単精度の 1/255、32 ビットの符号付きは単精度にした c の 2c+1 に 2^-32 を掛け、符号の無いものは c を 2^32-1 で割る。
 
 ## 色の表と番号のテクスチャ (guest/glcoltab.golden・guest/glpalidx.golden)
 
