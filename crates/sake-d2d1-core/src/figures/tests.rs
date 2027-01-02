@@ -127,3 +127,21 @@ proptest! {
         prop_assert!(set_description(world.figures(), (ComObject(7), Va::new(0))).is_err());
     }
 }
+
+proptest! {
+    /// 記述 1 の 14 語は全て残り、記述 0 の書き込みは混ぜ方と単位を変えない。
+    #[test]
+    fn descriptions1_round_trip(state in any::<[u32; 14]>(), older in any::<[u32; 12]>()) {
+        let mut world = world([0; 6], Vec::new());
+        put(&mut world.memory, 0x100, &state);
+        prop_assert_eq!(set_description1(world.figures(), (ComObject(7), Va::new(0x100))), Ok(Answer::new(0)));
+        prop_assert_eq!(get_description1(world.figures(), (ComObject(7), Va::new(0x140))), Ok(Answer::new(0)));
+        prop_assert_eq!(words(&mut world.memory, 0x140, 14), state.to_vec());
+        put(&mut world.memory, 0x100, &older);
+        prop_assert_eq!(set_description(world.figures(), (ComObject(7), Va::new(0x100))), Ok(Answer::new(0)));
+        prop_assert_eq!(get_description1(world.figures(), (ComObject(7), Va::new(0x140))), Ok(Answer::new(0)));
+        prop_assert_eq!(words(&mut world.memory, 0x140, 14), [&older[..], &state[12..]].concat());
+        prop_assert!(get_description1(world.figures(), (ComObject(1), Va::new(0x140))).is_err());
+        prop_assert!(set_description1(world.figures(), (ComObject(7), Va::new(0))).is_err());
+    }
+}
