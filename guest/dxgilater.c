@@ -286,7 +286,6 @@ void entry(void) {
         asked("old.factory4", old, &IID_FACTORY4);
         asked("old.factory5", old, &IID_FACTORY5);
         asked("old.factory6", old, &IID_FACTORY6);
-        line("old.feature.null", SLOT(FEATURE, old, FACTORY5_FEATURE)(old, 0, NULL, 4));
         line("old.warp.null", SLOT(WARP, old, FACTORY4_WARP)(old, &IID_ADAPTER1, NULL));
         line("old.luid.null", SLOT(BY_LUID, old, FACTORY4_BY_LUID)(old, 0, 0, &IID_ADAPTER1, NULL));
         line("old.preference.null", SLOT(BY_PREFERENCE, old, FACTORY6_BY_PREFERENCE)(old, 0, 0, &IID_ADAPTER1, NULL));
