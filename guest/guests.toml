@@ -11478,6 +11478,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dbounds"
+about = "Direct2D の画像の範囲、描画状態 1、装置の DXGI の装置のゲスト (`guest/d2dbounds.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dmake1"
 about = "Direct2D の CreateBitmap1 のゲスト (`guest/d2dmake1.c`)。"
 golden = true

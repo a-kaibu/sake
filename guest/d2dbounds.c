@@ -1,0 +1,179 @@
+/*
+ * 画像の範囲 (GetImageLocalBounds・GetImageWorldBounds)、ID2D1DrawingStateBlock1 と、装置の DXGI の装置。
+ */
+#include "d2ddevice.h"
+
+#define CONTEXT_DRAW_IMAGE 83
+#define FACTORY1_CREATE_DRAWING_STATE_BLOCK1 20
+#define BLOCK_GET_DESCRIPTION1 8
+#define BLOCK_SET_DESCRIPTION1 9
+#define DEVICE_GET_DXGI_DEVICE 14
+#define LIST_CLOSE 5
+
+static void *context;
+
+static void bounds(const char *name, void *image) {
+    DWORD got[4];
+    put(name);
+    put("\r\n");
+    fill(got, 4);
+    line("  local", SLOT(CALL2, context, CONTEXT_GET_IMAGE_LOCAL_BOUNDS)(context, (DWORD)image, (DWORD)got));
+    words("  ", got, 4);
+    fill(got, 4);
+    line("  world", SLOT(CALL2, context, CONTEXT_GET_IMAGE_WORLD_BOUNDS)(context, (DWORD)image, (DWORD)got));
+    words("  ", got, 4);
+}
+
+static void all(const char *name, void *bitmap, void *crop, void *flood, void *list) {
+    put(name);
+    put("\r\n");
+    bounds("bitmap", bitmap);
+    bounds("crop", crop);
+    bounds("flood", flood);
+    bounds("list", list);
+}
+
+static void *effect(const DWORD *clsid) {
+    void *made = NULL;
+    line("effect", SLOT(CALL2, context, CONTEXT_CREATE_EFFECT)(context, (DWORD)clsid, (DWORD)&made));
+    return made;
+}
+
+static void *output(void *from) {
+    void *image = NULL;
+    SLOT(CALL1, from, EFFECT_GET_OUTPUT)(from, (DWORD)&image);
+    return image;
+}
+
+static void images(void) {
+    static const DWORD properties[6] = {BGRA, PREMULTIPLIED, 0, 0, 1, 0};
+    static const DWORD dense[6] = {BGRA, PREMULTIPLIED, 0x43400000u, 0x43400000u, 1, 0};
+    static const DWORD crop_id[4] = {0xE23F7110u, 0x43240E9Au, 0x2C6A47AFu, 0x5BF3460Cu};
+    static const DWORD flood_id[4] = {0x61C23C20u, 0x4D8EAE69u, 0x0750CF94u, 0xF238F68Du};
+    static const DWORD matrix[6] = {0x40000000u, ZERO, ZERO, 0x40400000u, 0x41200000u, 0x41A00000u};
+    static const DWORD turned[6] = {ZERO, 0x3F800000u, 0xBF800000u, ZERO, ZERO, ZERO};
+    static const DWORD identity[6] = {ONE, ZERO, ZERO, ONE, ZERO, ZERO};
+    static const DWORD rect[4] = {0x3F800000u, ZERO, 0x40400000u, 0x40000000u};
+    static const DWORD red[4] = {0x3F800000u, ZERO, ZERO, 0x3F800000u};
+    static const DWORD fill_rect[4] = {0x3FC00000u, 0x40000000u, 0x40A00000u, 0x40C00000u};
+    void *bitmap = NULL, *fine = NULL, *crop, *flood, *list = NULL, *brush = NULL, *cropped, *flooded;
+    line("bitmap", SLOT(CALL6, context, CONTEXT_CREATE_BITMAP)(context, 4, 2, 0, 0, (DWORD)properties, (DWORD)&bitmap));
+    line("fine", SLOT(CALL6, context, CONTEXT_CREATE_BITMAP)(context, 4, 2, 0, 0, (DWORD)dense, (DWORD)&fine));
+    crop = effect(crop_id);
+    SLOT(CALL3, crop, EFFECT_SET_INPUT)(crop, 0, (DWORD)bitmap, 1);
+    line("crop.set", SLOT(CALL4, crop, EFFECT_SET_VALUE)(crop, 0, 0, (DWORD)rect, 16));
+    cropped = output(crop);
+    flood = effect(flood_id);
+    flooded = output(flood);
+    line("list", SLOT(CALL1, context, CONTEXT_CREATE_COMMAND_LIST)(context, (DWORD)&list));
+    line("brush", SLOT(CALL3, context, TARGET_CREATE_SOLID_COLOR_BRUSH)(context, (DWORD)red, 0, (DWORD)&brush));
+    SLOT(CALL1, context, CONTEXT_SET_TARGET)(context, (DWORD)list);
+    begin(context);
+    SLOT(CALL2, context, TARGET_FILL_RECTANGLE)(context, (DWORD)fill_rect, (DWORD)brush);
+    line("recorded", end(context));
+    SLOT(CALL1, context, CONTEXT_SET_TARGET)(context, 0);
+    line("close", SLOT(CALL0, list, LIST_CLOSE)(list));
+
+    all("plain", bitmap, cropped, flooded, list);
+    bounds("fine", fine);
+    SLOT(CALL1, context, TARGET_SET_TRANSFORM)(context, (DWORD)matrix);
+    all("moved", bitmap, cropped, flooded, list);
+    SLOT(CALL1, context, TARGET_SET_TRANSFORM)(context, (DWORD)turned);
+    all("turned", bitmap, cropped, flooded, list);
+    SLOT(CALL1, context, TARGET_SET_TRANSFORM)(context, (DWORD)identity);
+    SLOT(CALL2, context, TARGET_SET_DPI)(context, DOTS144, DOTS144);
+    all("dense.target", bitmap, cropped, flooded, list);
+    bounds("fine", fine);
+    SLOT(CALL1, context, CONTEXT_SET_UNIT_MODE)(context, 1);
+    all("pixels", bitmap, cropped, flooded, list);
+    bounds("fine", fine);
+    SLOT(CALL1, context, CONTEXT_SET_UNIT_MODE)(context, 0);
+    SLOT(CALL2, context, TARGET_SET_DPI)(context, 0x42C00000u, 0x42C00000u);
+
+    release_line("brush.release", brush);
+    release_line("list.release", list);
+    release_line("flooded.release", flooded);
+    release_line("flood.release", flood);
+    release_line("cropped.release", cropped);
+    release_line("crop.release", crop);
+    release_line("fine.release", fine);
+    release_line("bitmap.release", bitmap);
+}
+
+static void described(const char *name, void *block) {
+    DWORD got[16];
+    put(name);
+    put("\r\n");
+    fill(got, 16);
+    SLOT(CALL1, block, BLOCK_GET_DESCRIPTION)(block, (DWORD)got);
+    words("  desc", got, 13);
+    fill(got, 16);
+    SLOT(CALL1, block, BLOCK_GET_DESCRIPTION1)(block, (DWORD)got);
+    words("  desc1", got, 15);
+}
+
+static void modes(const char *name) {
+    put(name);
+    put("\r\n");
+    line("  blend", SLOT(CALL0, context, CONTEXT_GET_PRIMITIVE_BLEND)(context));
+    line("  unit", SLOT(CALL0, context, CONTEXT_GET_UNIT_MODE)(context));
+    line("  antialias", SLOT(CALL0, context, TARGET_GET_ANTIALIAS_MODE)(context));
+}
+
+static void blocks(void) {
+    static const DWORD first[14] = {1, 2, 3, 4, 5, 6, ONE, ZERO, ZERO, ONE, ONE, ONE, 1, 1};
+    static const DWORD odd[14] = {7, 8, 9, 10, 11, 12, ONE, ZERO, ZERO, ONE, ZERO, ZERO, 9, 5};
+    static const DWORD second[14] = {0, 1, 13, 14, 15, 16, ONE, ZERO, ZERO, ONE, ZERO, ZERO, 2, 0};
+    static const DWORD old[12] = {1, 0, 17, 18, 19, 20, ONE, ZERO, ZERO, ONE, ZERO, ZERO};
+    void *made = NULL, *plain = NULL, *earlier = NULL;
+    line("block1", SLOT(CALL3, factory, FACTORY1_CREATE_DRAWING_STATE_BLOCK1)(factory, (DWORD)first, 0, (DWORD)&made));
+    described("made", made);
+    line("set.old", SLOT(CALL1, made, BLOCK_SET_DESCRIPTION)(made, (DWORD)old));
+    described("after.old", made);
+    line("set.new", SLOT(CALL1, made, BLOCK_SET_DESCRIPTION1)(made, (DWORD)second));
+    described("after.new", made);
+    line("block.plain", SLOT(CALL3, factory, FACTORY1_CREATE_DRAWING_STATE_BLOCK1)(factory, 0, 0, (DWORD)&plain));
+    described("plain", plain);
+    line("block.odd", SLOT(CALL3, factory, FACTORY1_CREATE_DRAWING_STATE_BLOCK1)(factory, (DWORD)odd, 0, (DWORD)&plain));
+    described("odd", plain);
+    line("block.earlier", SLOT(CALL3, factory, FACTORY_CREATE_DRAWING_STATE_BLOCK)(factory, (DWORD)old, 0, (DWORD)&earlier));
+    described("earlier", earlier);
+
+    SLOT(CALL1, context, CONTEXT_SET_PRIMITIVE_BLEND)(context, 1);
+    SLOT(CALL1, context, CONTEXT_SET_UNIT_MODE)(context, 1);
+    SLOT(CALL1, context, TARGET_SET_ANTIALIAS_MODE)(context, 1);
+    SLOT(CALL1, context, TARGET_SAVE_DRAWING_STATE)(context, (DWORD)made);
+    described("saved", made);
+    SLOT(CALL1, context, TARGET_SAVE_DRAWING_STATE)(context, (DWORD)earlier);
+    described("saved.earlier", earlier);
+    SLOT(CALL1, context, CONTEXT_SET_PRIMITIVE_BLEND)(context, 0);
+    SLOT(CALL1, context, CONTEXT_SET_UNIT_MODE)(context, 0);
+    SLOT(CALL1, context, TARGET_SET_ANTIALIAS_MODE)(context, 0);
+    SLOT(CALL1, context, TARGET_RESTORE_DRAWING_STATE)(context, (DWORD)made);
+    modes("restored");
+    SLOT(CALL1, context, CONTEXT_SET_PRIMITIVE_BLEND)(context, 2);
+    SLOT(CALL1, context, CONTEXT_SET_UNIT_MODE)(context, 0);
+    SLOT(CALL1, context, TARGET_RESTORE_DRAWING_STATE)(context, (DWORD)plain);
+    modes("restored.odd");
+    release_line("earlier.release", earlier);
+    release_line("block.release", made);
+}
+
+void entry(void) {
+    void *device, *got = UNTOUCHED;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    measure_start("d2dbounds");
+    device = device_new();
+    context = context_new(device, 0);
+    images();
+    blocks();
+    SLOT(CALL1, device, DEVICE_GET_DXGI_DEVICE)(device, (DWORD)&got);
+    line("dxgi.same", got == dxgi);
+    if (kind_of(got) == 1) {
+        line("dxgi.refs", SLOT(CALL0, got, D3D9_RELEASE)(got));
+    }
+    release_line("context.release", context);
+    release_line("device.release", device);
+    measure_end("d2dbounds");
+    ExitProcess(42);
+}
