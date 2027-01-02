@@ -91,11 +91,17 @@ pub fn restyled(files: &[FontFile], found: SystemFace, style: Style) -> SystemFa
         return found;
     };
     let heavy = Family::of(name).cut(style) == Some(Cut::Bold);
-    let faces = files.iter().enumerate().flat_map(|(file, font)| font.faces.iter().enumerate().map(move |(face, candidate)| (file, face, candidate)));
-    let family = faces.filter(|(_, _, candidate)| candidate.english == *name);
-    let best = family.min_by_key(|(_, _, candidate)| (italic(candidate) != style.italic, italic(candidate), (candidate.weight >= HEAVY) != heavy));
+    let mut best: Option<((bool, bool, bool), SystemFace)> = None;
+    for (file, font) in files.iter().enumerate() {
+        for (face, candidate) in font.faces.iter().enumerate() {
+            let rank = (italic(candidate) != style.italic, italic(candidate), (candidate.weight >= HEAVY) != heavy);
+            if candidate.english == *name && best.is_none_or(|(held, _)| rank < held) {
+                best = Some((rank, SystemFace { file, face, ..found }));
+            }
+        }
+    }
     match best {
-        Some((file, face, _)) => SystemFace { file, face, ..found },
+        Some((_, at)) => at,
         None => found,
     }
 }
