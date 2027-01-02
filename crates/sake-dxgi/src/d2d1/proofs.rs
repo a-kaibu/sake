@@ -1,5 +1,6 @@
 //! Direct2D の行列・色の規則の証明。曲線と三角関数の値は範囲外 (guest/d2dmath.golden の全てのビットの照合)。
 
+use sake_d2d1_core::state::Block;
 use sake_d2d1_core::stops::Made;
 use sake_vector::color::Spaces;
 use super::brush::{Linear, Look, Stops};
@@ -185,7 +186,7 @@ fn d2d_factory_objects_hold_their_parts() {
     let [factory, path]: [u32; 2] = kani::any();
     assert!(held(Object::Factory).is_empty());
     assert!(held(Object::Sink(path)) == [path]);
-    assert!(held(Object::Made(factory, Body::Block(PLAIN_STATE, 0))) == [factory]);
+    assert!(held(Object::Made(factory, Body::Block(Block::of(PLAIN_STATE), 0))) == [factory]);
 }
 
 /// 全ての番地: 変換した図形と集まりは、工場に続けて元の図形を (同じ図形でも並びの数だけ) 持つ。
@@ -208,7 +209,7 @@ fn d2d_geometries_are_told_apart() {
     let group = core::mem::ManuallyDrop::new(Body::Group(Group { mode: 0, sources: Vec::new() }));
     assert!(group.is_geometry());
     assert!(core::mem::ManuallyDrop::new(Body::Transformed(source, matrix)).is_geometry());
-    assert!(!core::mem::ManuallyDrop::new(Body::Block(PLAIN_STATE, 0)).is_geometry());
+    assert!(!core::mem::ManuallyDrop::new(Body::Block(Block::of(PLAIN_STATE), 0)).is_geometry());
 }
 
 /// 全ての番地: 装置は工場を持ち、装置の物の色の並びは装置を持つ。
