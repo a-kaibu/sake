@@ -59,7 +59,12 @@ static void state(const char *label) {
 static const char *kid_class;
 
 static LRESULT CALLBACK popup_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    LRESULT result = naming_proc(hwnd, msg, wparam, lparam);
+    LRESULT result;
+    /* WM_CTLCOLORBTN の引数と答えは回ごとに変わるハンドルなので書かない。 */
+    if (msg == 0x0135u) {
+        return DefWindowProcA(hwnd, msg, wparam, lparam);
+    }
+    result = naming_proc(hwnd, msg, wparam, lparam);
     if (msg == WM_CREATE && GetWindow(hwnd, GW_OWNER) == top) {
         watch(2, NULL, "kid");
         name_next(2, "kid");
