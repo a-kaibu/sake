@@ -8,7 +8,8 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use quote::ToTokens as _;
-use syn::{Item, ItemMod, LitStr};
+use syn::ext::IdentExt as _;
+use syn::{Item, LitStr};
 
 use crate::{Repo, Report};
 
@@ -38,6 +39,35 @@ fn path_attribute(attributes: &[syn::Attribute]) -> Option<String> {
     })
 }
 
+/// 他のファイルを読む宣言。
+#[derive(Debug)]
+pub(crate) enum Declared {
+    /// `mod`。
+    Module {
+        name: String,
+        /// `#[path = "..."]`。
+        written: Option<String>,
+        /// `mod x { ... }` の中。
+        inner: Option<Vec<Declared>>,
+    },
+    /// 文字列の `include!`。
+    Include(String),
+}
+
+/// `items` の中の宣言。
+pub(crate) fn declared(items: &[Item]) -> Vec<Declared> {
+    let of = |item: &Item| match item {
+        Item::Mod(module) => Some(Declared::Module {
+            name: module.ident.unraw().to_string(),
+            written: path_attribute(&module.attrs),
+            inner: module.content.as_ref().map(|(_, items)| declared(items)),
+        }),
+        Item::Macro(call) if call.mac.path.is_ident("include") => call.mac.parse_body::<LitStr>().ok().map(|text| Declared::Include(text.value())),
+        _ => None,
+    };
+    items.iter().filter_map(of).collect()
+}
+
 /// 辿っている途中の状態。
 struct Walk<'a> {
     repo: &'a Repo,
@@ -51,40 +81,31 @@ impl Walk<'_> {
             return;
         }
         // 読めないファイルは、他の規則が指す。
-        if let Ok(tree) = syn::parse_file(self.repo.text(path)) {
-            self.items(&tree.items, (path, modules), false);
+        if let Some(facts) = self.repo.read(path) {
+            self.declared(&facts.modules, (path, modules), false);
         }
     }
 
-    /// `items` を辿る。`inline` は `mod x { ... }` の中か。
-    fn items(&mut self, items: &[Item], (path, modules): (&str, &str), inline: bool) {
-        for item in items {
-            if let Item::Mod(module) = item {
-                self.module(module, (path, modules), inline);
-            } else if let Item::Macro(call) = item
-                && call.mac.path.is_ident("include")
-                && let Ok(text) = call.mac.parse_body::<LitStr>()
-            {
-                self.file(&join(parent(path), &text.value()), modules);
-            }
-        }
-    }
-
-    /// `mod` の宣言を一つ辿る。
-    fn module(&mut self, module: &ItemMod, (path, modules): (&str, &str), inline: bool) {
-        let name = module.ident.to_string();
-        let name = name.strip_prefix("r#").unwrap_or(&name);
-        let written = path_attribute(&module.attrs).map(|written| join(if inline { modules } else { parent(path) }, &written));
-        match (&module.content, written) {
-            (Some((_, inner)), written) => {
-                let below = written.unwrap_or_else(|| join(modules, name));
-                self.items(inner, (path, &below), true);
-            }
-            (None, Some(file)) => self.file(&file, parent(&file)),
-            (None, None) => {
-                let below = join(modules, name);
-                self.file(&format!("{below}.rs"), &below);
-                self.file(&join(&below, "mod.rs"), &below);
+    /// `all` を辿る。`inline` は `mod x { ... }` の中か。
+    fn declared(&mut self, all: &[Declared], (path, modules): (&str, &str), inline: bool) {
+        for one in all {
+            match one {
+                Declared::Include(text) => self.file(&join(parent(path), text), modules),
+                Declared::Module { name, written, inner } => {
+                    let written = written.as_ref().map(|written| join(if inline { modules } else { parent(path) }, written));
+                    match (inner, written) {
+                        (Some(inner), written) => {
+                            let below = written.unwrap_or_else(|| join(modules, name));
+                            self.declared(inner, (path, &below), true);
+                        }
+                        (None, Some(file)) => self.file(&file, parent(&file)),
+                        (None, None) => {
+                            let below = join(modules, name);
+                            self.file(&format!("{below}.rs"), &below);
+                            self.file(&join(&below, "mod.rs"), &below);
+                        }
+                    }
+                }
             }
         }
     }
