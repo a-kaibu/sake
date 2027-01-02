@@ -14050,6 +14050,23 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dbgaddr"
+about = "dbghelp の番地からの問いのゲスト (`guest/dbgaddr.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+exports = ["/export:marker_one", "/export:marker_two"]
+
+[[guest]]
+name = "x64dbgaddr"
+about = "dbgaddr の x64 版 (`guest/x64dbgaddr.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+exports = ["/export:marker_one", "/export:marker_two"]
+
+[[guest]]
 name = "dbgsym"
 about = "dbghelp の始めと終わり・番地のモジュール (`guest/dbgsym.c`)。"
 golden = true
