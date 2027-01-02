@@ -153,7 +153,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 }
                 Arg::Block(bytes)
             }
-            Param::Chosen(combo) => Arg::Block(crate::control::combo::chosen_text(ctx.dll_mut(), combo)?),
+            Param::Chosen(combo) => Arg::Block(crate::control::combo::chosen_for(ctx, combo, send.hwnd)?),
             Param::Region(region) => {
                 lent = Some(Lent::Region(region));
                 Arg::Value(region.0)

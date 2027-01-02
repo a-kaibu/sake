@@ -131,9 +131,10 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
     }
     // 描く確かめが使い終わってから消す。
     match sent.lent {
-        Some(Lent::Dc(dc)) => crate::needs::discard_dc(ctx, dc),
+        // 中の Edit の背景を描いた DC は、文字の問いまで持っておく ([`crate::control::tinted`])。
+        Some(Lent::Dc(dc)) if !crate::control::tinted::held(ctx.dll(), dc) => crate::needs::discard_dc(ctx, dc),
         Some(Lent::Region(region)) => crate::needs::discard_region(ctx, region),
-        None => {}
+        Some(Lent::Dc(_)) | None => {}
     }
     if let Some((bytes, fixed)) = sent.fixed {
         fixed.unchanged(Contents { sent: &bytes, got: first }).map_err(|case| unsupported(API, case))?;

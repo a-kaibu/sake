@@ -96,6 +96,7 @@ impl User {
             sequences: BTreeMap::new(),
             dcs: super::paint::Dcs::default(),
             placing: BTreeMap::new(),
+            lent_dcs: BTreeMap::new(),
             batches: super::defer::Batches::default(),
             scroll_shown: false,
             iconics: super::iconic::Iconics::default(),

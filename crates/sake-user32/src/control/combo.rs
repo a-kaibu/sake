@@ -20,6 +20,7 @@ use crate::User;
 use sake::win::{Reply, state};
 
 use sake::text::Wide;
+use crate::Encoding;
 use sake_user32_core::dialog::layout::{self, ComboEdit};
 use sake_user32_core::template::Styles;
 
@@ -52,6 +53,24 @@ pub(super) fn edited(ctx: &mut Ctx<'_, '_, User>, combo: Hwnd, message: u32, wpa
             seq::run(ctx, thread, steps, Done::Value(0))
         }
         _ => Err(unsupported("ControlProc", User32Case::UnmeasuredControlMessage)),
+    }
+}
+
+/// CB_ADDSTRING の文字を、一覧の持つ ANSI コードページのバイトにする。
+///
+/// # 契約
+/// - 拒む: 長すぎる文字は `ControlTextTooLong`、W 版の文字がコードページにできなければ `TitleNotAnsi`
+/// - 後: バイトか、読めなければ access violation の答え @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests comboshow::the_default_host_matches_windows)
+fn added_text(ctx: &mut Ctx<'_, '_, User>, combo: Hwnd, addr: u32) -> Result<Result<Vec<u8>, Reply>, End> {
+    const API: &str = "ControlProc";
+    let at = ctx.at();
+    if ctx.dll().encoding(combo) != Some(Encoding::Wide) {
+        return abi::read_name(ctx.core().process, ctx.env(), Va::new(addr), TEXT_LIMIT, unsupported(API, User32Case::ControlTextTooLong)).or_raise(at);
+    }
+    match abi::read_wide(ctx.core().process, ctx.env(), Va::new(addr), TEXT_LIMIT).or_raise(at)? {
+        Ok(Some(text)) => crate::wintext::ansi(ctx, API, &text).map(Ok),
+        Ok(None) => Err(unsupported(API, User32Case::ControlTextTooLong)),
+        Err(reply) => Ok(Err(reply)),
     }
 }
 
@@ -102,6 +121,19 @@ pub(crate) fn chosen_text(user: &mut User, hwnd: Hwnd) -> Result<Vec<u8>, End> {
     Ok(list(user, hwnd)?.chosen_text())
 }
 
+/// コンボボックス `combo` の選んだ項目の文字を、受け手 `edit` の文字種で渡すバイト。
+///
+/// # 契約
+/// - 拒む: [`chosen_text`] の拒むもの
+/// - 後: [`chosen_text`] のバイト。W 版の受け手には UTF-16 @test(sake::guests dlgfocus::the_default_host_matches_windows) @test(sake::guests comboshow::the_default_host_matches_windows)
+pub(crate) fn chosen_for(ctx: &mut Ctx<'_, '_, User>, combo: Hwnd, edit: Hwnd) -> Result<Vec<u8>, End> {
+    let bytes = chosen_text(ctx.dll_mut(), combo)?;
+    if ctx.dll().encoding(edit) != Some(Encoding::Wide) {
+        return Ok(bytes);
+    }
+    Ok(crate::wintext::title(ctx, &bytes)?.into_units().into_iter().flat_map(u16::to_le_bytes).collect())
+}
+
 /// コンボボックス `hwnd` の一覧のメッセージ。
 ///
 /// # 契約
@@ -114,7 +146,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
     let too_many = || state("コンボボックスの項目の数が 32 ビットを超えた");
     match message {
         CB_ADDSTRING => {
-            let text = match abi::read_name(ctx.core().process, ctx.env(), Va::new(lparam), TEXT_LIMIT, unsupported(API, User32Case::ControlTextTooLong)).or_raise(at)? {
+            let text = match added_text(ctx, hwnd, lparam)? {
                 Ok(text) => text,
                 Err(reply) => return Ok(reply),
             };
@@ -133,8 +165,20 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
             let Some(mut bytes) = list(ctx.dll_mut(), hwnd)?.item(wparam).map(<[u8]>::to_vec) else {
                 return ctx.fail(WinError::INVALID_INDEX, CB_ERR);
             };
-            let len = u32::try_from(bytes.len()).map_err(|_| too_many())?;
+            let wide = ctx.dll().encoding(hwnd) == Some(Encoding::Wide);
+            let len = if wide {
+                let units = crate::wintext::title(ctx, &bytes)?.into_units();
+                let len = u32::try_from(units.len()).map_err(|_| too_many())?;
+                bytes = units.into_iter().flat_map(u16::to_le_bytes).collect();
+                len
+            } else {
+                u32::try_from(bytes.len()).map_err(|_| too_many())?
+            };
             if message == CB_GETLBTEXT {
+                // 終わりの 0 は文字種の一単位。
+                if wide {
+                    bytes.push(0);
+                }
                 bytes.push(0);
                 if let Err(reply) = abi::write_bytes(ctx.core().process, ctx.env(), Va::new(lparam), &bytes).or_raise(at)? {
                     return Ok(reply);
