@@ -15,6 +15,7 @@ use sake_num::{Absent, OrAbsent};
 use sake_user32_core::fronting::{self, Desk, Plan, To};
 use sake_user32_core::restack::Unmeasured;
 use sake_user32_core::showing::Told;
+use sake_user32_core::styles::WS_MAXIMIZE;
 
 use super::api::{WM_ERASEBKGND, WM_NCPAINT};
 use super::quiet::taken;
@@ -43,7 +44,7 @@ const fn restored(window: &crate::Window) -> bool {
 
 /// 最小化も最大化もしていない、見える最上位のウィンドウか。
 const fn shown_top(window: &crate::Window) -> bool {
-    restored(window) && window.style & 0x0100_0000 == 0
+    restored(window) && window.style & WS_MAXIMIZE == 0
 }
 
 /// メニューと子が無く、最小化も最大化もしていない、見える最上位のウィンドウか。
@@ -248,6 +249,10 @@ fn steps(user: &User, api: &'static str, hwnd: Hwnd, call: Call) -> Result<Vec<S
             steps.extend(arranged);
             steps.extend(drawn);
             steps.extend(changed);
+            // 最大化した、メニューの行のある持ち主へ戻すと、知らせの後にメニューの行を初期化し直す (guest/maxowner.golden)。
+            if call == Call::Return && user.bars.has(hwnd) && user.window(hwnd.0).is_some_and(|window| window.style & WS_MAXIMIZE != 0) {
+                steps.push(crate::menu::init::init_step(hwnd));
+            }
             steps.extend(taken(active, hwnd));
             if call == Call::Focus {
                 // 同じウィンドウの中の移し直しは、IME の状態の窓の開閉を知らせない。
