@@ -26,7 +26,7 @@ impl Inspected for Ctx<'_, '_, Kernel32> {
     }
 
     fn limits(&self, process: ProcessId) -> Option<Limits> {
-        self.view().kernel32_of(process).map(|state| state.working_set)
+        self.view().kernel32_of(process).map(|state| state.choices.working_set)
     }
 
     fn set_limits(&mut self, process: ProcessId, limits: Limits) -> bool {

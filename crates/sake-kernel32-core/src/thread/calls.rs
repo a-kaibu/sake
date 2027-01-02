@@ -15,6 +15,8 @@ pub(crate) mod tests;
 pub mod creating;
 pub mod describing;
 pub mod ending;
+pub mod failfast;
+pub mod grouped;
 pub mod placing;
 pub mod processes;
 pub mod queueing;
