@@ -6610,6 +6610,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "midiout"
+about = "winmm の midiOut のゲスト (`guest/midiout.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "playsound"
 about = "winmm の PlaySound と sndPlaySound のゲスト (`guest/playsound.c`、資源は `guest/playsound.rc`)。"
 golden = true
