@@ -7,36 +7,63 @@
 mod tests;
 
 use super::values::{CLASS_MATRICES, Sort};
-use super::{Effect, Shader, Table};
+use super::{Effect, Parameter, Shader, Table};
 use crate::effect::image::Inherited;
 
 /// ベクトル一つの語。
 const REGISTER: u32 = 4;
+/// 行列一つの語。
+const MATRIX: u32 = 16;
+
+/// 行の順に `columns` 列ある行列の `word` 番目の語の、列ごとにレジスターに置いた中の場所。
+fn transposed(word: u32, columns: u32) -> Option<u32> {
+    let (row, column) = (word.checked_div(columns)?, word.checked_rem(columns)?);
+    Some(column.saturating_mul(REGISTER).saturating_add(row))
+}
+
+/// `start` から `leaf` を置き、値の語ごとの場所を `found` に足して、次に置く場所を返す。
+fn place(leaf: &Parameter, start: u32, found: &mut Vec<u32>) -> Option<u32> {
+    let matrix = CLASS_MATRICES.contains(&leaf.class);
+    for word in 0..leaf.bytes / 4 {
+        let offset = if matrix { transposed(word, leaf.columns)? } else { word };
+        found.push(start.saturating_add(offset));
+    }
+    Some(start.saturating_add(if matrix { MATRIX } else { REGISTER }))
+}
 
 impl Table {
+    /// 引数 `index` の値の語を持つもの (値の語の順)。
+    fn leaves(&self, index: u32) -> Option<Vec<&Parameter>> {
+        let mut found = Vec::new();
+        let mut pending = vec![index];
+        while let Some(at) = pending.pop() {
+            let leaf = self.parameters.get(sake_num::host_len(at))?;
+            if leaf.children.is_empty() {
+                found.push(leaf);
+            } else {
+                pending.extend(leaf.children.iter().rev());
+            }
+        }
+        Some(found)
+    }
+
     /// 引数 `index` の値の語ごとの、レジスターに並べた形の中の場所 (値の語の順)。
     fn placed(&self, index: u32) -> Option<Vec<u32>> {
         let mut found = Vec::new();
         let mut next = 0_u32;
-        let mut pending = vec![index];
-        while let Some(at) = pending.pop() {
-            let leaf = self.parameters.get(sake_num::host_len(at))?;
-            if !leaf.children.is_empty() {
-                pending.extend(leaf.children.iter().rev());
-                continue;
+        for leaf in self.leaves(index)? {
+            next = place(leaf, next, &mut found)?;
+        }
+        Some(found)
+    }
+
+    /// 引数 `index` の値の語 (引数の中の番号) のうち、レジスターに並べた形の初めの `total` 語に入るもの。
+    fn carried(&self, index: u32, total: u32) -> Option<Vec<u32>> {
+        let mut found = Vec::new();
+        for (data, at) in (0_u32..).zip(self.placed(index)?) {
+            if at < total {
+                found.push(data);
             }
-            let words = leaf.bytes / 4;
-            let matrix = CLASS_MATRICES.contains(&leaf.class);
-            for word in 0..words {
-                let offset = if matrix {
-                    let (row, column) = (word.checked_div(leaf.columns)?, word.checked_rem(leaf.columns)?);
-                    column.saturating_mul(REGISTER).saturating_add(row)
-                } else {
-                    word
-                };
-                found.push(next.saturating_add(offset));
-            }
-            next = next.saturating_add(if matrix { REGISTER * REGISTER } else { REGISTER });
         }
         Some(found)
     }
@@ -65,10 +92,7 @@ impl Table {
         for &index in &self.top {
             let Some(parameter) = self.parameters.get(sake_num::host_len(index)) else { continue };
             let words = match self.sort(index) {
-                Sort::Numbers => self.placed(index).map(|placed| {
-                    let total = parameter.bytes / 4;
-                    (0..).zip(placed).filter(|&(_, place)| place < total).map(|(word, _)| word).collect::<Vec<u32>>()
-                }),
+                Sort::Numbers => self.carried(index, parameter.bytes / 4),
                 Sort::Texture => Some(vec![0]),
                 Sort::Text | Sort::Other => None,
             };

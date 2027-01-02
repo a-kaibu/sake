@@ -41,10 +41,7 @@ impl Screen<'_> {
     /// `this` に渡した `handle` の持ち主。どの効果のハンドルでもなければ `this`。
     pub(super) fn addressed(&mut self, this: ComObject, handle: u32) -> Result<Addressed, Halt> {
         self.effect(this)?;
-        let found = self.effects.each.iter().filter(|(_, effect)| effect.references != 0).find_map(|(&address, effect)| {
-            let item = effect.table.item(handle.checked_sub(effect.handles)?)?;
-            (handle != 0).then_some((ComObject(address), item))
-        });
+        let found = self.pointed_by(handle);
         let on = match found {
             Some((owner, Item::Parameter(_) | Item::Pass(_))) => owner,
             // 別の効果のテクニックのハンドルで何が選ばれるかは測っていない。
@@ -78,11 +75,25 @@ impl Screen<'_> {
         Ok(())
     }
 
+    /// `handle` を持つ効果と、その指すもの。
+    fn pointed_by(&self, handle: u32) -> Option<(ComObject, Item)> {
+        for (&address, effect) in &self.effects.each {
+            if effect.references == 0 || handle == 0 {
+                continue;
+            }
+            let Some(number) = handle.checked_sub(effect.handles) else { continue };
+            if let Some(item) = effect.table.item(number) {
+                return Some((ComObject(address), item));
+            }
+        }
+        None
+    }
+
     /// `handle` が `this` でない効果のテクニックなら、その番号。
     pub(super) fn technique_elsewhere(&self, this: ComObject, handle: u32) -> Option<u32> {
-        self.effects.each.iter().filter(|&(&address, effect)| address != this.0 && effect.references != 0 && handle != 0).find_map(|(_, effect)| match effect.table.item(handle.checked_sub(effect.handles)?)? {
-            Item::Technique(index) => Some(index),
-            Item::Parameter(_) | Item::Pass(_) => None,
-        })
+        match self.pointed_by(handle) {
+            Some((owner, Item::Technique(index))) if owner != this => Some(index),
+            Some(_) | None => None,
+        }
     }
 }
