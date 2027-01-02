@@ -20,7 +20,7 @@ const HTNOWHERE: u32 = 0;
 /// HTERROR (-2)。
 const HTERROR: u32 = 0xFFFF_FFFE;
 /// WM_MOUSEMOVE。
-const WM_MOUSEMOVE: u32 = 0x0200;
+use sake_user32_core::wm::WM_MOUSEMOVE;
 /// WM_MOUSEWHEEL。
 use sake_user32_core::wm::WM_MOUSEWHEEL;
 /// WM_XBUTTONDBLCLK (クライアントの外の番号を持つマウスのメッセージの最後)。
