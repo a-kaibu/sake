@@ -4,6 +4,7 @@ use sake_guestmem::backing::Backing;
 use sake_guestmem::backing::{Generation, MapId};
 use sake_guestmem::Page;
 use sake_isa::Address;
+use std::rc::Rc;
 
 /// 実行中のブロックの命令が占めるバイト (`start` から `bytes` バイト。番地の型 `A` の端で回る)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,11 +30,13 @@ impl<A: Address> Span<A> {
 pub const CALLEES_MOST: usize = 4;
 
 /// 一つの module の命令が占める範囲: 入口から続く範囲と、取り込んだ呼び出し先の範囲 (互いに離れていてよい)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+///
+/// 置き場はブロックごとにこれを持つので、呼び出し先の範囲は取り込んだブロックだけが別に確保する (写しは参照の数を増やすだけ)。
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Spans<A = u32> {
     /// 入口から続く範囲。
     pub first: Span<A>,
-    callees: [Option<Span<A>>; CALLEES_MOST],
+    callees: Option<Rc<[Span<A>]>>,
 }
 
 impl<A: Copy> Spans<A> {
@@ -43,7 +46,7 @@ impl<A: Copy> Spans<A> {
     /// - 後: `first` だけの範囲の列 @test(spans_overlap_exactly_where_any_of_them_does)
     #[must_use]
     pub const fn one(first: Span<A>) -> Self {
-        Spans { first, callees: [None; CALLEES_MOST] }
+        Spans { first, callees: None }
     }
 
     /// 呼び出し先の範囲 `callee` を足したもの。
@@ -53,8 +56,19 @@ impl<A: Copy> Spans<A> {
     /// - 後: 今の範囲と `callee` @test(spans_overlap_exactly_where_any_of_them_does)
     #[must_use]
     pub fn with(mut self, callee: Span<A>) -> Option<Self> {
-        *self.callees.iter_mut().find(|slot| slot.is_none())? = Some(callee);
+        let held = self.callees();
+        if held.len() >= CALLEES_MOST {
+            return None;
+        }
+        self.callees = Some(held.iter().copied().chain(core::iter::once(callee)).collect());
         Some(self)
+    }
+
+    fn callees(&self) -> &[Span<A>] {
+        match &self.callees {
+            Some(callees) => callees,
+            None => &[],
+        }
     }
 
     /// 全ての範囲 (先頭が最初)。
@@ -62,7 +76,7 @@ impl<A: Copy> Spans<A> {
     /// # 契約
     /// - 後: 入口からの範囲と、足した順の呼び出し先の範囲 @test(spans_overlap_exactly_where_any_of_them_does)
     pub fn iter(&self) -> impl Iterator<Item = Span<A>> {
-        core::iter::once(self.first).chain(self.callees.into_iter().flatten())
+        core::iter::once(self.first).chain(self.callees().iter().copied())
     }
 }
 
@@ -72,7 +86,7 @@ impl<A: Address> Spans<A> {
     /// # 契約
     /// - 後: どれかの範囲の [`Span::overlaps`] @test(spans_overlap_exactly_where_any_of_them_does)
     #[must_use]
-    pub fn overlaps(self, addr: A, len: u32) -> bool {
+    pub fn overlaps(&self, addr: A, len: u32) -> bool {
         self.iter().any(|span| span.overlaps(addr, len))
     }
 }
@@ -83,10 +97,14 @@ pub const PAGES_MOST: usize = 2 * (1 + CALLEES_MOST);
 /// 実行中のブロックが占める頁と、翻訳したときの世代 ([`PAGES_MOST`] 頁まで)。書き込みの後に世代が変わって
 /// いれば、どのアドレス (別名を含む) からの書き込みでも、ブロックの命令のバイトが変わったかも
 /// しれない。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+///
+/// 続いた一つの範囲のブロックは二頁までで、その二つは中に持つ。呼び出し先を取り込んだブロックの残りの頁だけを別に
+/// 確保する (写しは参照の数を増やすだけ)。
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Watch<P = Page> {
     pub(super) first: Held<P>,
-    pub(super) more: [Option<Held<P>>; PAGES_MOST - 1],
+    pub(super) second: Option<Held<P>>,
+    pub(super) rest: Option<Rc<[Held<P>]>>,
 }
 
 /// 頁と、翻訳したときのその頁の世代 (組にしないのは、総称の型の導いた `Clone` が組の欄で Flux を止めるため)。
@@ -105,18 +123,24 @@ impl<P: Copy> Watch<P> {
     #[must_use]
     pub fn new(pages: &[(P, Generation)]) -> Option<Self> {
         let (&(page, generation), rest) = pages.split_first()?;
-        let mut more = [None; PAGES_MOST - 1];
-        if rest.len() > more.len() {
+        if rest.len() >= PAGES_MOST {
             return None;
         }
-        for (slot, &(page, generation)) in more.iter_mut().zip(rest) {
-            *slot = Some(Held { page, generation });
-        }
-        Some(Watch { first: Held { page, generation }, more })
+        let held = |&(page, generation): &(P, Generation)| Held { page, generation };
+        let (second, rest) = match rest.split_first() {
+            Some((second, [])) => (Some(held(second)), None),
+            Some((second, rest)) => (Some(held(second)), Some(rest.iter().map(held).collect())),
+            None => (None, None),
+        };
+        Some(Watch { first: Held { page, generation }, second, rest })
     }
 
     fn held(&self) -> impl Iterator<Item = Held<P>> {
-        core::iter::once(self.first).chain(self.more.into_iter().flatten())
+        let rest: &[Held<P>] = match &self.rest {
+            Some(rest) => rest,
+            None => &[],
+        };
+        core::iter::once(self.first).chain(self.second).chain(rest.iter().copied())
     }
 
     /// 占める頁。
@@ -151,7 +175,7 @@ impl<P: Copy> Watch<P> {
 }
 
 /// 実行中のブロックの命令: 占めるバイトと、占める頁の世代。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Running<A = u32, P = Page> {
     /// 命令が占める範囲。
     pub span: Spans<A>,
