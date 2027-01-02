@@ -54,17 +54,49 @@ struct Device {
     role: Use,
     attached: u16,
     name: &'static str,
+    kind: Option<&'static str>,
     has: Has,
 }
 
 const DEVICES: [Device; 6] = [
-    Device { id: POINTER, role: Use::MasterPointer, attached: 3, name: "Virtual core pointer", has: Has::Buttons { count: 10, axes: Axes::Pointer } },
-    Device { id: 3, role: Use::MasterKeyboard, attached: POINTER, name: "Virtual core keyboard", has: Has::Keys },
-    Device { id: 4, role: Use::SlavePointer, attached: POINTER, name: "Virtual core XTEST pointer", has: Has::Buttons { count: 10, axes: Axes::Touched } },
-    Device { id: 5, role: Use::SlaveKeyboard, attached: 3, name: "Virtual core XTEST keyboard", has: Has::Keys },
-    Device { id: 6, role: Use::SlavePointer, attached: POINTER, name: "Xvfb mouse", has: Has::Buttons { count: 3, axes: Axes::Still } },
-    Device { id: 7, role: Use::SlaveKeyboard, attached: 3, name: "Xvfb keyboard", has: Has::Keys },
+    Device { id: POINTER, role: Use::MasterPointer, attached: 3, name: "Virtual core pointer", kind: None, has: Has::Buttons { count: 10, axes: Axes::Pointer } },
+    Device { id: 3, role: Use::MasterKeyboard, attached: POINTER, name: "Virtual core keyboard", kind: None, has: Has::Keys },
+    Device { id: 4, role: Use::SlavePointer, attached: POINTER, name: "Virtual core XTEST pointer", kind: None, has: Has::Buttons { count: 10, axes: Axes::Touched } },
+    Device { id: 5, role: Use::SlaveKeyboard, attached: 3, name: "Virtual core XTEST keyboard", kind: None, has: Has::Keys },
+    Device { id: 6, role: Use::SlavePointer, attached: POINTER, name: "Xvfb mouse", kind: Some("MOUSE"), has: Has::Buttons { count: 3, axes: Axes::Still } },
+    Device { id: 7, role: Use::SlaveKeyboard, attached: 3, name: "Xvfb keyboard", kind: Some("KEYBOARD"), has: Has::Keys },
 ];
+
+/// XInput 1 と XKB が装置について答えること。
+pub(in crate::server) struct Listed {
+    pub(in crate::server) id: u16,
+    pub(in crate::server) name: &'static str,
+    /// `XListInputDevices` の使い方の番号。中核のポインタ・キーボード、足したキーボード・ポインタの順に 0・1・3・4。
+    pub(in crate::server) usage: u8,
+    /// 装置の種類の名前の atom。中核と XTEST の装置には無い。
+    pub(in crate::server) kind: Option<&'static str>,
+    /// ボタンの数。キーボードには無い。
+    pub(in crate::server) buttons: Option<u16>,
+}
+
+/// 番号の順の装置。
+pub(in crate::server) fn listed() -> Vec<Listed> {
+    let mut found = Vec::new();
+    for device in &DEVICES {
+        let usage = match device.role {
+            Use::MasterPointer => 0,
+            Use::MasterKeyboard => 1,
+            Use::SlaveKeyboard => 3,
+            Use::SlavePointer => 4,
+        };
+        let buttons = match device.has {
+            Has::Buttons { count, .. } => Some(count),
+            Has::Keys => None,
+        };
+        found.push(Listed { id: device.id, name: device.name, usage, kind: device.kind, buttons });
+    }
+    found
+}
 
 /// 装置の番号があるか。
 pub(super) fn exists(id: u16) -> bool {

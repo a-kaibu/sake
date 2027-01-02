@@ -41,6 +41,15 @@ pub fn agree_strings<M: Machine>(machine: impl Fn() -> M + Clone + Send + 'stati
     agree_on(machine, peer, strings::bytes);
 }
 
+/// VEX の SIMD の命令だけを、[`agree`] と同じように比べる。
+///
+/// # Panics
+///
+/// 食い違いがあれば、種類ごとに一つずつ見せて。
+pub fn agree_avx<M: Machine>(machine: impl Fn() -> M + Clone + Send + 'static, peer: Peer) {
+    agree_on(machine, peer, avx::bytes);
+}
+
 fn agree_on<M: Machine>(machine: impl Fn() -> M + Clone + Send + 'static, peer: Peer, source: Source) {
     let workers: Vec<_> = (0..4)
         .map(|seed| {

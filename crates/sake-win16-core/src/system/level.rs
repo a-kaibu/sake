@@ -31,6 +31,8 @@ pub enum AfterFlat {
     Procedure,
     /// モジュールの実体を 16 ビットの実体にする (GetWindowWord)。
     Instance,
+    /// `WM_MENUSELECT` のサブメニューのハンドル (GetSubMenu)。覚えて、手続きの呼び出しを続ける。
+    Submenu(Procedure),
 }
 
 /// 16 ビットの手続きが戻った後の、32 ビットの呼び出し元への値の返し方 (DX:AX と 16 ビットのスタックの写しの番地)。

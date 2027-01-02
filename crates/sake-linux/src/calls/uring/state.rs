@@ -3,7 +3,7 @@
 use sake_guestmem::region::Region;
 use sake_files::Files;
 use sake_files::store::Store;
-use sake_linux_core::uring::{Buffer, Groups, Operation, Part, Polls, Registered, Ring, Shared, Timers};
+use sake_linux_core::uring::{Buffer, Groups, Pool, Operation, Part, Polls, Registered, Ring, Shared, Timers};
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::{BTreeMap, BTreeSet};
 use std::collections::VecDeque;
@@ -49,6 +49,8 @@ pub(super) struct Instance {
     pub(super) groups: Groups,
     /// 輪の組の固定したページ。鍵は組。
     pub(super) mapped: BTreeMap<u16, Pinned>,
+    /// `IOU_PBUF_RING_MMAP` の輪の置き場所。
+    pub(super) pool: Pool,
     /// 待っている要求の後ろに残る鎖。
     pub(super) chains: BTreeMap<u64, Chain>,
     /// 鎖の次にすること。古い順に行う。
@@ -221,8 +223,8 @@ impl Rings {
             for held in instance.eventfd.into_iter().chain(registered) {
                 files.unhold(held).map_err(crate::run::broken)?;
             }
-            for part in [Part::Rings, Part::Entries] {
-                spaces.discard_sparse(Object::Queue { number, part: part.index() })?;
+            for part in [Part::Rings.index(), Part::Entries.index()].into_iter().chain(instance.pool.parts()) {
+                spaces.discard_sparse(Object::Queue { number, part })?;
             }
         }
         Ok(())

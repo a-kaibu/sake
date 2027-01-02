@@ -49,5 +49,5 @@ fn advance(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, mut pending: Box<Pending>) -
     let args = [first, second, pending.value].map(Arg::Value).to_vec();
     let target = pending.compare;
     list.sorting = Some(pending);
-    Ok(Reply::Call(Callback { target, args, then: UserThen::ListSort(hwnd).then() }))
+    Ok(Reply::Call(Callback { target, args: args.into(), then: UserThen::ListSort(hwnd).then() }))
 }

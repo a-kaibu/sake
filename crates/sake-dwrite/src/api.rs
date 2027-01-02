@@ -155,6 +155,7 @@ impl Table for Dwrite {
             Kind::Font { .. } => Class::Font,
             Kind::FontFace { .. } => Class::FontFace,
             Kind::File { .. } => Class::File,
+            Kind::Analyzer => Class::Analyzer,
             Kind::Loader => Class::Loader,
             Kind::Strings(_) => Class::Strings,
         })
@@ -164,7 +165,7 @@ impl Table for Dwrite {
         match self.objects.kind_ref(this.0) {
             Some(Kind::Layout(layout) | Kind::Sign(layout)) => released_grips(layout),
             Some(Kind::Format(format)) => (format.sign != 0).then_some(Grip::Guest(format.sign)).into_iter().collect(),
-            Some(Kind::Factory(_) | Kind::Params(_) | Kind::Substitution | Kind::Interop { .. } | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_)) | None => Vec::new(),
+            Some(Kind::Factory(_) | Kind::Params(_) | Kind::Substitution | Kind::Interop { .. } | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Analyzer | Kind::Strings(_)) | None => Vec::new(),
         }
     }
 }

@@ -13,7 +13,7 @@ use sake_guestmem::region::Region;
 use sake_process::areas::{Area, Areas, Kind, SharedObject};
 use sake_linux_core::ipc::shm::{Backing, Change};
 mod attach;
-pub(crate) use attach::{Placement, Segment as SharedSegment};
+pub(crate) use attach::{Placement, QueueView, Segment as SharedSegment};
 use sake_process::space::{PAGE_BYTES, Space, Allowed, granting};
 
 use crate::abi::Abi;
@@ -129,6 +129,8 @@ pub struct Layout {
     views: Views,
     /// 引数と環境の文字列を置いた所。
     strings: Strings,
+    /// 始めのスタックに置いた auxv の並び。後でメモリを書き換えても変わらない。
+    auxiliary: Vec<u8>,
     /// 実行ファイルの命令とデータの所と、最初のスタックポインタ。
     code: Span,
     data: Span,
@@ -182,6 +184,11 @@ impl Layout {
         self.unmapped = true;
     }
 
+    /// 始めのスタックに置いた auxv の並び。
+    pub(crate) fn auxiliary(&self) -> &[u8] {
+        &self.auxiliary
+    }
+
     /// 外れたかもしれないという印を取る。
     pub(crate) const fn take_unmapped(&mut self) -> bool {
         std::mem::replace(&mut self.unmapped, false)
@@ -217,6 +224,7 @@ impl Layout {
             allowance: Allowance { limit: 0, privileged: false },
             views: Views::default(),
             strings: Strings::default(),
+            auxiliary: Vec::new(),
             code: Span::default(),
             data: Span::default(),
             stack: 0,

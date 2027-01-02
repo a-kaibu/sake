@@ -1,5 +1,6 @@
 //! 追われているスレッドの作る子と、新しいプログラムを、追う側に知らせる。
 
+use sake_linux_core::pidns::Shown;
 use sake_linux_core::userns::Global;
 use sake_linux_core::ptrace::{Birth, Event, Stop};
 
@@ -49,7 +50,7 @@ impl<M: Machine> Processes<M> {
         if tracee.seized() {
             child.signals.join_stop(Signal::TRAP);
         } else {
-            match child.signals.post(handlers, Signal::STOP, Cause::Sent { process: 0, user: Global::new(0) }, Queue::Thread) {
+            match child.signals.post(handlers, Signal::STOP, Cause::Sent { process: Shown::default(), user: Global::new(0) }, Queue::Thread) {
                 Sent::Ends | Sent::Passed | Sent::Full => {}
             }
         }
@@ -82,7 +83,7 @@ impl<M: Machine> Processes<M> {
     ///
     /// # 契約
     /// - 後: TRACEEXEC があれば出来事で止まり、無ければ PTRACE_SEIZE でない相手に SIGTRAP が残る @test(ptrace_behaves_like_linux)
-    pub(in crate::run) fn trace_executed(task: &mut Task<M::Cpu>, former: u32) -> Result<Option<Stop>, End> {
+    pub(in crate::run) fn trace_executed(task: &mut Task<M::Cpu>, (former, own): (u32, Shown)) -> Result<Option<Stop>, End> {
         let Some(tracee) = task.own.trace else { return Ok(None) };
         let debuggee = Self::debuggee(&mut task.placed.cpu)?;
         debuggee.executed();
@@ -93,7 +94,7 @@ impl<M: Machine> Processes<M> {
             return Ok(Some(Stop::Happened(Event::Exec, former)));
         }
         if !tracee.seized() {
-            let cause = Cause::Sent { process: task.thread, user: task.own.user() };
+            let cause = Cause::Sent { process: own, user: task.own.user() };
             let _sent = task.signals.post(&mut task.process.handlers, Signal::TRAP, cause, Queue::Thread);
         }
         Ok(None)

@@ -36,6 +36,8 @@ pub use self::draw::{ClassBrush, erase_background};
 mod making;
 pub mod metafile;
 pub mod object;
+mod contents;
+pub use contents::Object;
 pub use sake_gdi32_core::packed;
 pub mod palette;
 pub mod path;
@@ -107,31 +109,6 @@ const TRANSPARENT: u32 = 1;
 
 pub use sake_gdi32_core::palette::PaletteOrigin;
 
-/// GDI のオブジェクト。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub enum Object {
-    /// メモリ DC。
-    Dc(Box<Dc>),
-    /// ビットマップ。選ばれている DC があればその DC。
-    Bitmap(Bitmap, Option<Hgdi>),
-    /// ブラシ。
-    Brush(Brush),
-    /// 論理パレットの項目 (PALETTEENTRY の 4 バイトをそのまま。peFlags も変えない)。
-    Palette(Vec<u32>, PaletteOrigin),
-    /// ペン。
-    Pen(Pen),
-    /// 論理フォント。消したフォントも GetObjectType は OBJ_FONT のまま残る (guest/fontselect.golden)。
-    Font(Box<Font>, Life),
-    /// 論理的な色空間 (標準のオブジェクトの番号 20 と CreateColorSpaceA・CreateColorSpaceW)。
-    ColorSpace(colorspace::ColorSpace, Life),
-    /// 領域。常に正規の形 (走査線の分解) で持つ。
-    Region(Held),
-    /// 開いているメタファイルの DC。
-    MetaDc(Box<metafile::Recording>),
-    /// 閉じたメタファイル。
-    Metafile(metafile::Metafile),
-}
-
 /// GDI の全てのオブジェクト。
 #[derive(Debug, Save)]
 pub struct Gdi {
@@ -165,6 +142,8 @@ pub struct Gdi {
     managed: BTreeSet<Hgdi>,
     /// ビットマップの模様のブラシの模様 (ブラシのハンドルごと)。
     tiles: BTreeMap<Hgdi, sake_gdi32_core::brushing::Tile>,
+    /// `StretchDIBits` が画素を読む置き場。
+    pub(crate) scanned: sake_gdi32_core::blt::Scanned,
     /// 書体の列挙が一覧に出す書体。
     pub font_list: sake::run::FontList,
     /// ファイルへ書くメタファイルの DC とメタファイルが持つファイル。
@@ -243,7 +222,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, handles: Handles::FIRST, dead_dcs: BTreeSet::new(), doomed: BTreeSet::new(), memory_texts: BTreeMap::new(), displays: BTreeMap::new(), registry: sake_gdi32_core::memfonts::Registry::default(), font_reads: BTreeMap::new(), meta_files: BTreeMap::new(), meta_writes: BTreeMap::new(), abandoned_dcs: BTreeSet::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, public_font_added: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: sake::run::FontList::default(), windows: windowed::WindowSurfaces::new(sake::run::Screen::default()), local: Local::default() }
+        Gdi { objects, handles: Handles::FIRST, dead_dcs: BTreeSet::new(), doomed: BTreeSet::new(), memory_texts: BTreeMap::new(), displays: BTreeMap::new(), registry: sake_gdi32_core::memfonts::Registry::default(), font_reads: BTreeMap::new(), meta_files: BTreeMap::new(), meta_writes: BTreeMap::new(), abandoned_dcs: BTreeSet::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, public_font_added: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), scanned: sake_gdi32_core::blt::Scanned::default(), font_list: sake::run::FontList::default(), windows: windowed::WindowSurfaces::new(sake::run::Screen::default()), local: Local::default() }
     }
 }
 

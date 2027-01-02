@@ -34,6 +34,19 @@ proptest! {
     }
 
     #[test]
+    fn repeating_message_receives_need_a_group(select in any::<bool>(), flags in prop_oneof![Just(0_u32), Just(0x40), Just(0x100), Just(0x140)], length in 0_u32..3) {
+        let mut asked = entry(10, 2, [0, 0], flags);
+        (asked.flags, asked.length) = (if select { 0x20 } else { 0 }, length);
+        let expected = if !select || flags & 0x100 != 0 {
+            refused()
+        } else {
+            let manner = Manner { poll_first: false, dont_wait: flags & 0x40 != 0, wait_all: false, repeating: true };
+            perform(Operation::Message { sending: Sending::ReceiveMessage, descriptor: 5, address: 0x1000, length, flags, manner, choice: Choice::Group(0) })
+        };
+        prop_assert_eq!(judge(&asked), expected);
+    }
+
+    #[test]
     fn accepts_connects_and_shutdowns_read_their_fields(priority in 0_u16..3, offset in 0_u32..40, flags in prop_oneof![Just(0_u32), Just(1), Just(0o4000), Just(0o2_000_000)]) {
         let accepted = if priority > 1 || flags == 1 {
             refused()

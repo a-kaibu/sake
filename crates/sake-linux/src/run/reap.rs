@@ -1,5 +1,6 @@
 //! 子を待ち、終わりと停止を親へ知らせる。
 
+use sake_linux_core::pidns::Shown;
 use sake_linux_core::userns::Global;
 use super::table;
 use super::ringing;
@@ -56,7 +57,7 @@ impl<M: Machine> Processes<M> {
                 return Ok(Some(failure(Errno::BadAddress)));
             }
         }
-        let seen = disk.pids.view(task.thread).shown(child).number();
+        let seen = self.pids.view(task.thread).shown(child).number();
         let Some(information) = wanted.information else { return Ok(Some(seen.into())) };
         let found = Found { code, process: seen, user: disk.users.view(task.process.number()).users.seen(user), status };
         Ok(Some(if Self::informed(memories, task, information.at, Some(found))? { 0 } else { failure(Errno::BadAddress) }))
@@ -146,7 +147,7 @@ impl<M: Machine> Processes<M> {
     /// 番号と利用者が `child` の子の変化 `change` を、その親に知らせる。
     pub(super) fn notify(&mut self, caller: Option<&mut Task<M::Cpu>>, child: Living, ticks: u32, change: jobcontrol::Change) {
         let (code, status) = change.child();
-        let cause = Cause::Child { code, process: child.process, user: child.user, status, ticks };
+        let cause = Cause::Child { code, process: self.pids.view(child.parent).shown(child.process), user: child.user, status, ticks };
         if let Some(task) = caller
             && task.process.number() == child.parent
         {
@@ -249,7 +250,7 @@ impl<M: Machine> Processes<M> {
                 let Some(table::Held { state: held, entry: other }) = self.tasks.thread_mut(leader) else { continue };
                 // (カーネルが送るので、送ったプロセスは 0)
                 for signal in [Signal::HANG_UP, Signal::CONTINUE] {
-                    match other.strand.signals.post(&mut held.handlers, signal, Cause::Sent { process: 0, user: Global::new(0) }, Queue::Process) {
+                    match other.strand.signals.post(&mut held.handlers, signal, Cause::Sent { process: Shown::default(), user: Global::new(0) }, Queue::Process) {
                         Sent::Ends | Sent::Passed | Sent::Full => {}
                     }
                 }
@@ -282,6 +283,7 @@ impl<M: Machine> Processes<M> {
             };
             if ended == Some(pid) {
                 self.tasks.remove(child);
+                self.pids.forget(child);
                 disk.forget(child).map_err(broken)?;
             }
         }

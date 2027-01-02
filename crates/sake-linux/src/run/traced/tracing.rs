@@ -1,5 +1,6 @@
 //! 追う側と追われるスレッドの間の、止まる・放す・終わるの受け渡し。
 
+use sake_linux_core::pidns::Shown;
 use sake_linux_core::userns::Global;
 use sake_linux_core::ptrace::{Onward, Stop};
 
@@ -46,7 +47,8 @@ impl<M: Machine> Processes<M> {
             self.join_stop(pid, signal);
         }
         let (code, status) = stop.child(tracee.options().marks_calls);
-        self.tell_tracer(tracee.tracer(), Cause::Child { code, process: thread, user, status, ticks });
+        let process = self.pids.view(tracee.tracer()).shown(thread);
+        self.tell_tracer(tracee.tracer(), Cause::Child { code, process, user, status, ticks });
     }
 
     /// プロセス `pid` の追われているスレッドのうち、止まっていないものを `signal` のグループの停止に加わらせる。
@@ -114,7 +116,8 @@ impl<M: Machine> Processes<M> {
         self.mourned.push(Mourned { tracer: tracee.tracer(), thread, group, waited });
         let (code, value) = status.child();
         let ticks = sake_cpu::alu::low32(own.used.ticks());
-        self.tell_tracer(tracee.tracer(), Cause::Child { code, process: thread, user: own.user(), status: value, ticks });
+        let process = self.pids.view(tracee.tracer()).shown(thread);
+        self.tell_tracer(tracee.tracer(), Cause::Child { code, process, user: own.user(), status: value, ticks });
         Ok(())
     }
 
@@ -148,7 +151,7 @@ impl<M: Machine> Processes<M> {
         let Some(table::Held { state: held, entry }) = self.tasks.thread_mut(thread) else { return Ok(()) };
         let Some(tracee) = entry.strand.own.trace else { return Ok(()) };
         if tracee.options().kills_on_exit {
-            kill(&mut held.handlers, &mut entry.strand.signals, Cause::Sent { process: 0, user: Global::new(0) });
+            kill(&mut held.handlers, &mut entry.strand.signals, Cause::Sent { process: Shown::default(), user: Global::new(0) });
         }
         Self::debuggee(&mut entry.strand.placed.cpu)?.step(None);
         // (追う側が待って受け取った停止のシグナルは、もう残っていない)

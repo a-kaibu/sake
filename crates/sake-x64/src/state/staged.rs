@@ -41,6 +41,7 @@ impl Core {
 #[derive(Clone, Copy)]
 pub(crate) struct Vector {
     xmm: [u128; 16],
+    ymm_high: [u128; 16],
     pub(crate) mxcsr: Mxcsr,
     pub(crate) fpu: Fpu,
     pub(crate) fpu_high: High,
@@ -50,6 +51,19 @@ impl Vector {
     #[flux_rs::spec(fn(&mut Self, XmmReg, u128))]
     pub(crate) fn set_xmm(&mut self, reg: XmmReg, value: u128) {
         put_xmm(&mut self.xmm, reg, value);
+    }
+
+    #[flux_rs::spec(fn(&mut Self, XmmReg, u128))]
+    pub(crate) fn set_ymm_high(&mut self, reg: XmmReg, value: u128) {
+        put_xmm(&mut self.ymm_high, reg, value);
+    }
+
+    pub(crate) const fn zero_upper(&mut self) {
+        self.ymm_high = [0; 16];
+    }
+
+    pub(crate) const fn zero_registers(&mut self) {
+        (self.xmm, self.ymm_high) = ([0; 16], [0; 16]);
     }
 }
 
@@ -61,7 +75,7 @@ impl Cpu {
 
     /// ベクトルと x87 の状態の写し。
     pub(crate) const fn vector(&self) -> Vector {
-        Vector { xmm: self.xmm, mxcsr: self.mxcsr, fpu: self.fpu, fpu_high: self.fpu_high }
+        Vector { xmm: self.xmm, ymm_high: self.ymm_high, mxcsr: self.mxcsr, fpu: self.fpu, fpu_high: self.fpu_high }
     }
 
     /// 汎用レジスタ、RIP、フラグを `core` にする。
@@ -71,6 +85,6 @@ impl Cpu {
 
     /// ベクトルと x87 の状態を `vector` にする。
     pub(crate) const fn adopt_vector(&mut self, vector: &Vector) {
-        (self.xmm, self.mxcsr, self.fpu, self.fpu_high) = (vector.xmm, vector.mxcsr, vector.fpu, vector.fpu_high);
+        (self.xmm, self.ymm_high, self.mxcsr, self.fpu, self.fpu_high) = (vector.xmm, vector.ymm_high, vector.mxcsr, vector.fpu, vector.fpu_high);
     }
 }

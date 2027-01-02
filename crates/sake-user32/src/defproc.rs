@@ -8,7 +8,10 @@
 
 pub(super) use sake_user32_core::dispatching::WM_DWMNCRENDERINGCHANGED;
 use crate::seq::Words;
+use sake_user32_core::defwindow::{Act, Alt, Asked, Capture, Facts, Menus, NcFrame, Owner, act};
+pub(super) use sake_user32_core::defwindow::{HTMENU, NF_QUERY, PRF_CLIENT};
 use sake_user32_core::template::Styles;
+use sake_user32_core::wm::WM_SYSCOMMAND;
 use sake_num::{Absent, OrAbsent};
 use sake::win::args::{Lparam, MessageNumber, Wparam};
 use crate::cases::User32Case;
@@ -25,16 +28,11 @@ use wide::window_pos_flags;
 use position::window_pos_changed;
 pub(crate) use position::position_steps;
 
-use super::derived::{WM_CHANGEUISTATE, WM_QUERYUISTATE, WM_UPDATEUISTATE};
-use sake_user32_core::clipcalls::{WM_CHANGECBCHAIN, WM_CLIPBOARDUPDATE, WM_DESTROYCLIPBOARD, WM_DRAWCLIPBOARD, WM_RENDERALLFORMATS, WM_RENDERFORMAT};
-use super::api::{WM_CLOSE, WM_CREATE, WM_DESTROY, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_NULL, WM_SIZE, WM_UAHDESTROYWINDOW, WM_USER};
+use super::api::{WM_GETMINMAXINFO, WM_USER};
 use super::destroy::begin_destroy;
-use super::accel::{WM_COMMAND, WM_INITMENU, WM_INITMENUPOPUP, WM_UNINITMENUPOPUP};
-use super::control::WM_GETDLGCODE;
-use super::input::{WM_LBUTTONUP, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
-use super::retrieve::{HTCLIENT, MA_ACTIVATE, WM_MOUSEACTIVATE, WM_NCHITTEST, WM_PAINT, WM_SETCURSOR};
-use super::seq::{self, Check, Done, Effect, Param, Send, Step, WM_IME_NOTIFY, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
-use super::{Encoding, Hwnd, Point, Rect, WM_TIMER};
+use super::retrieve::{HTCLIENT, MA_ACTIVATE};
+use super::seq::{self, Check, Done, Effect, Param, Send, Step, WM_IME_NOTIFY};
+use super::{Encoding, Hwnd, Point, Rect};
 use sake::end::End;
 use sake::run::CodePage;
 use sake::win::api::{TRUE, unsupported};
@@ -44,47 +42,7 @@ use sake::win::{Reply, state};
 
 pub(super) use sake_user32_core::control::paint::{WM_CTLCOLORBTN, WM_CTLCOLOREDIT, WM_CTLCOLORSTATIC};
 
-/// 開いたメニューの追跡の知らせ。既定の処理は何もせず 0 (guest/menupopup.golden。WM_MENUCHAR の 0 は MNC_IGNORE)。
-use sake_user32_core::wm::WM_SYSKEYDOWN;
-use sake_user32_core::wm::WM_SYSKEYUP;
-const VK_MENU: u32 = 0x12;
-use sake_user32_core::wm::WM_MENUSELECT;
-/// WM_MENUSELECT と同じ。
-use sake_user32_core::wm::WM_MENUCHAR;
-/// WM_MENUSELECT と同じ。
-use sake_user32_core::wm::WM_ENTERMENULOOP;
-/// WM_MENUSELECT と同じ。
-use sake_user32_core::wm::WM_EXITMENULOOP;
-/// WM_CTLCOLORMSGBOX。
-use sake_user32_core::wm::WM_CTLCOLORMSGBOX;
-/// WM_CTLCOLORLISTBOX。
-use sake_user32_core::wm::WM_CTLCOLORLISTBOX;
-/// WM_ERASEBKGND。
-pub(super) use sake_user32_core::wm::WM_ERASEBKGND;
-/// WM_NOTIFY。
-pub(super) use sake_user32_core::wm::WM_NOTIFY;
-/// WM_PRINTCLIENT。
-pub(super) use sake_user32_core::wm::WM_PRINTCLIENT;
-/// PRF_CLIENT。
-pub(super) const PRF_CLIENT: u32 = 4;
-/// WM_GETICON・WM_SETICON。
-pub(super) use sake_user32_core::wm::WM_GETICON;
-use sake_user32_core::wm::WM_SETICON;
-/// WM_SETFONT・WM_GETFONT (既定の処理は字体を持たず、何もせず 0。Windows 実機 guest/flatsb.golden)。
-use sake_user32_core::wm::WM_SETFONT;
-use sake_user32_core::wm::WM_GETFONT;
-/// WM_SHOWWINDOW。
-pub(super) use sake_user32_core::wm::WM_SHOWWINDOW;
-/// WM_NCPAINT。
-pub(super) use sake_user32_core::wm::WM_NCPAINT;
-/// WM_SETTEXT。
-pub(super) use sake_user32_core::wm::WM_SETTEXT;
-/// WM_CAPTURECHANGED (マウスの捕まえを失ったウィンドウへ送る)。
-use sake_user32_core::wm::WM_CAPTURECHANGED;
-/// WM_MOUSELEAVE (TrackMouseEvent の追跡が積む)。
-use sake_user32_core::wm::WM_MOUSELEAVE;
-/// WM_NCUAHDRAWCAPTION (見えるウィンドウの題名を替えた DefWindowProcA が送る)。
-pub(super) use sake_user32_core::wm::WM_NCUAHDRAWCAPTION;
+pub(super) use sake_user32_core::wm::{WM_ERASEBKGND, WM_GETICON, WM_NCPAINT, WM_NCUAHDRAWCAPTION, WM_NOTIFY, WM_NOTIFYFORMAT, WM_PRINTCLIENT, WM_SETTEXT, WM_SHOWWINDOW, WM_STYLECHANGED, WM_STYLECHANGING};
 /// DrawCaption の旗 DC_ACTIVE。
 const DC_ACTIVE: u32 = 0x0001;
 /// DrawCaption の旗 DC_TEXT。
@@ -92,33 +50,12 @@ const DC_TEXT: u32 = 0x0008;
 /// 大きいアイコンを替えたときの WM_NCUAHDRAWCAPTION の wParam (DC_ICON | DC_TEXT と、名前の無い 0x2000。活性かによらない。
 /// Windows 実機 guest/iconvis.golden)。
 pub(super) const ICON_CAPTION: u32 = 0x200C;
-/// WM_CONTEXTMENU。
 use sake_user32_core::wm::WM_CONTEXTMENU;
 /// IMN_CLOSESTATUSWINDOW・IMN_OPENSTATUSWINDOW。
 const IMN_CLOSESTATUSWINDOW: u32 = 0x0001;
 const IMN_OPENSTATUSWINDOW: u32 = 0x0002;
-/// WM_KEYDOWN・WM_KEYUP・WM_CHAR。
-const KEYS: [u32; 3] = [0x0100, 0x0101, 0x0102];
-/// WM_MOUSEMOVE から WM_MBUTTONDBLCLK まで。
-const MOUSE: core::ops::RangeInclusive<u32> = 0x0200..=0x0209;
-/// WM_RBUTTONUP。
-use sake_user32_core::wm::WM_RBUTTONUP;
-/// WM_MOUSEWHEEL。
-use sake_user32_core::wm::WM_MOUSEWHEEL;
-/// 動画の再生の終わりか中断の知らせ (winmm の MCI_NOTIFY、guest/mcistop.golden)。
-const MM_MCINOTIFY: u32 = 0x03B9;
-/// MM_WOM_OPEN から MM_WOM_DONE (CALLBACK_WINDOW の音の通知。既定の処理は何もしない)。
-const MM_WOM: core::ops::RangeInclusive<u32> = 0x03BB..=0x03BD;
 /// HTNOWHERE。
 const HTNOWHERE: u32 = 0;
-/// HTMENU。
-const HTMENU: u32 = 5;
-/// WM_NCMOUSEMOVE。
-use sake_user32_core::wm::WM_NCMOUSEMOVE;
-/// WM_NCLBUTTONDOWN。
-use sake_user32_core::wm::WM_NCLBUTTONDOWN;
-/// WM_NCLBUTTONDBLCLK (二度押しの間の二度目の押し)。
-use sake_user32_core::wm::WM_NCLBUTTONDBLCLK;
 /// SIZE_RESTORED。
 pub(super) const SIZE_RESTORED: u32 = 0;
 /// SIZE_MAXIMIZED。
@@ -126,15 +63,10 @@ const SIZE_MAXIMIZED: u32 = 2;
 /// SIZE_MINIMIZED。
 const SIZE_MINIMIZED: u32 = 1;
 /// WM_STYLECHANGING・WM_STYLECHANGED。
-pub(super) use sake_user32_core::wm::WM_STYLECHANGING;
-/// WM_NOTIFYFORMAT と、問う lParam NF_QUERY、答え NFR_ANSI。
-pub(super) use sake_user32_core::wm::WM_NOTIFYFORMAT;
-pub(super) const NF_QUERY: u32 = 3;
+/// WM_NOTIFYFORMAT の答え NFR_ANSI と、番号。
 pub(super) const NFR_ANSI: u32 = 1;
-pub(super) use sake_user32_core::wm::WM_STYLECHANGED;
 /// WINDOWPOS の flags の位置 (7 番目の語)。
 const WINDOWPOS_WORDS: usize = 7;
-
 
 /// 題名を `title` の文字列にする (NULL なら空)。
 ///
@@ -261,121 +193,145 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         return Ok(Reply::Return(0));
     };
     let handle = hwnd;
-    match message.0 {
-        WM_NCCREATE => create_title(ctx, encoding, handle, lparam.0, copied),
-        WM_SETTEXT => set_text(ctx, encoding, handle, lparam.0),
-        WM_SHOWWINDOW if matches!(lparam.0, super::family::owned::SW_PARENTCLOSING | super::family::owned::SW_PARENTOPENING) => super::family::owned::parent_shown(ctx, Hwnd(hwnd.0), lparam.0 == super::family::owned::SW_PARENTOPENING),
-        WM_CLOSE => begin_destroy(ctx, hwnd.0, sake::win::step::MessageAnswer::short(0)),
-        super::syscommand::WM_SYSCOMMAND => super::syscommand::system_command(ctx, handle, wparam.0, lparam.0),
-        // Alt を押して離すと SC_KEYMENU を送る。押した方を DefWindowProc に渡さなければ送らない (guest/menubar.golden)。
-        WM_SYSKEYDOWN if wparam.0 == VK_MENU => {
+    let asked = Asked { message: message.0, wparam: wparam.0, lparam: lparam.0 };
+    let act = act(asked, &Seen { user: ctx.dll(), window: handle }).map_err(|case| unsupported(api, case))?;
+    match act {
+        Act::Nothing => Ok(Reply::Return(0)),
+        Act::Agree => Ok(Reply::Return(TRUE)),
+        Act::ActivateOnClick => Ok(Reply::Return(MA_ACTIVATE)),
+        Act::AskParent(parent) => super::api::send(ctx, parent, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0), Then::Result),
+        Act::CreateTitle => create_title(ctx, encoding, handle, lparam.0, copied),
+        Act::SetText => set_text(ctx, encoding, handle, lparam.0),
+        Act::OwnerShown(owner) => super::family::owned::parent_shown(ctx, handle, owner == Owner::Opening),
+        Act::Close => begin_destroy(ctx, hwnd.0, sake::win::step::MessageAnswer::short(0)),
+        Act::SystemCommand => super::syscommand::system_command(ctx, handle, wparam.0, lparam.0),
+        Act::AltKey(Alt::Pressed) => {
             ctx.dll_mut().desktop.alt_tap = Some(handle);
             Ok(Reply::Return(0))
         }
-        WM_SYSKEYUP if wparam.0 == VK_MENU => {
-            if ctx.dll_mut().desktop.alt_tap.take() != Some(handle) {
-                return Ok(Reply::Return(0));
-            }
-            let send = Send::values(handle, Words { message: super::syscommand::WM_SYSCOMMAND, wparam: super::syscommand::SC_KEYMENU, lparam: 0 });
+        Act::AltKey(Alt::Released) => alt_released(ctx, handle),
+        Act::MenuBarPressed => {
+            let send = Send::values(handle, Words { message: WM_SYSCOMMAND, wparam: super::syscommand::SC_MOUSEMENU_BAR, lparam: lparam.0 });
             seq::run(ctx, at.thread, vec![Step::Send(send)], Done::Value(0))
         }
-        // メニューの行を押すと、押した点を持つ SC_MOUSEMENU を送る (guest/menubar.golden)。
-        // メニューの行の上の動きは、指した項目を描き替えるだけでメッセージを出さない (guest/menubar.golden の bar.hover)。
-        WM_NCMOUSEMOVE if wparam.0 == HTMENU && ctx.dll().draws_no_menus() => Ok(Reply::Return(0)),
-        WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK if wparam.0 == HTMENU => {
-            let send = Send::values(handle, Words { message: super::syscommand::WM_SYSCOMMAND, wparam: super::syscommand::SC_MOUSEMENU_BAR, lparam: lparam.0 });
-            seq::run(ctx, at.thread, vec![Step::Send(send)], Done::Value(0))
-        }
-        WM_WINDOWPOSCHANGED => window_pos_changed(ctx, handle, lparam.0, copied, client_rect),
+        Act::PosChanged => window_pos_changed(ctx, handle, lparam.0, copied, client_rect),
         // 大きさの変わりうる (SWP_NOSIZE の無い) 重なるウィンドウには WM_GETMINMAXINFO を送り、答えの範囲に移す先の
         // 長方形を収める (Windows 実機 guest/movewin.golden: WM_WINDOWPOSCHANGING の中で送る)。
-        WM_WINDOWPOSCHANGING => window_pos_changing(ctx, handle, lparam.0, copied),
-        super::iconic::WM_QUERYOPEN => Ok(Reply::Return(TRUE)),
-        WM_NCACTIVATE => nc_activate(ctx, handle, wparam.0),
-        WM_NCPAINT if super::child::nonclient::paints(ctx.dll(), hwnd.0) => super::child::nonclient::paint(ctx, api, handle, wparam.0),
-        WM_ACTIVATE if wparam.0 & 0xFFFF != 0 => {
+        Act::PosChanging => window_pos_changing(ctx, handle, lparam.0, copied),
+        Act::NcActivate => nc_activate(ctx, handle, wparam.0),
+        Act::NcPaint => super::child::nonclient::paint(ctx, api, handle, wparam.0),
+        Act::Activated => {
             if ctx.dll().desktop.activation.active() != Some(handle) {
                 return Err(unsupported(api, User32Case::ActivateInactiveWindow));
             }
             seq::run(ctx, at.thread, vec![Step::FocusActivated(handle)], Done::Value(0))
         }
-        super::across::WM_SYNCPAINT => super::across::sync_paint(ctx, handle, wparam.0),
-        WM_IME_SETCONTEXT => ime_set_context(ctx, handle, wparam.0),
-        WM_CTLCOLORMSGBOX | WM_CTLCOLOREDIT | WM_CTLCOLORLISTBOX | WM_CTLCOLORBTN | super::dialog::own_class::WM_CTLCOLORDLG | WM_CTLCOLORSTATIC | 0x0137 => {
-            super::dialog::own_class::color_brush(ctx, message.0, wparam.0).map(Reply::Return).ok_or(unsupported(api, User32Case::OtherLowMessage))
-        }
-        WM_ERASEBKGND => erase_client(ctx, atom, wparam.0, client_rect.size()),
-        // BeginPaint と EndPaint と同じ: 枠を描いていない子なら WM_NCPAINT を、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にする。
-        WM_PAINT => {
-            let mut steps = Vec::new();
-            let paint = ctx.dll_mut().paints.get_mut(handle).ok_or(state("描くウィンドウが無い"))?;
-            let (erase, unframed) = (paint.erase, paint.border.painted().then(|| paint.update.clone()));
-            if let Some(update) = unframed {
-                let region = super::exposure::frame_region(ctx, handle, &update)?;
-                steps.push(super::child::frame_step(handle, region));
-            }
-            if erase {
-                steps.push(Step::Send(Send { hwnd: handle, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(handle) }));
-            }
-            steps.push(Step::Effect(Effect::Validate(handle)));
-            seq::run(ctx, at.thread, steps, Done::Value(0))
-        }
-        WM_NCHITTEST => {
-            let pt = Point::from_words(lparam.0);
-            if client_rect.contains(pt) {
-                return Ok(Reply::Return(HTCLIENT));
-            }
-            if frame.contains(pt) {
-                let era = super::frame::era(api, ctx.core())?;
-                // メニューの行は HTMENU (guest/menubar.golden)。指した項目の絵は描けないので、メニューを絵を描かずに開く実行だけ。
-                if ctx.dll().draws_no_menus()
-                    && let Some(window) = ctx.dll().window(hwnd.0).filter(|_| ctx.dll().bars.has(hwnd))
-                {
-                    let insets = super::frame::window_insets(api, era, window, ctx.dll().roles.of(hwnd))?;
-                    let row = sake_user32_core::popup::Framed { frame, client: client_rect, border: insets.border, top: insets.top }.menu_row();
-                    if row.contains(pt) {
-                        return Ok(Reply::Return(HTMENU));
-                    }
-                }
-                let hit = ctx.dll().window(hwnd.0).and_then(|window| super::frompoint::default_hit(window, ctx.dll().bars.has(hwnd), era, pt));
-                return hit.map(Reply::Return).ok_or(unsupported(api, User32Case::NcHitTestOnFrame));
-            }
-            Ok(Reply::Return(HTNOWHERE))
-        }
-        WM_NCCALCSIZE => nc_calc_size(ctx, api, handle, [wparam.0, lparam.0]),
-        WM_STYLECHANGED => super::caption::style_changed(ctx, api, handle, [wparam.0, lparam.0]),
-        // ウィンドウの文字種の知らせを受ける (NFR_ANSI か NFR_UNICODE)。コモンコントロールが作られるときに親へ問う (guest/qlieconf.golden)。
-        WM_NOTIFYFORMAT if lparam.0 == NF_QUERY => Ok(Reply::Return(crate::inherited::listview::notify_format(ctx.dll().encoding(handle)))),
-        WM_QUERYUISTATE => super::derived::query_ui_state(ctx.dll(), handle),
-        WM_CHANGEUISTATE => super::derived::change_ui_state(ctx, handle, [wparam.0, lparam.0]),
-        WM_UPDATEUISTATE => super::derived::update_ui_state(ctx, handle, [wparam.0, lparam.0]),
-        super::menu::WM_UAHINITMENU => super::menu::init::init_menu(ctx, handle, lparam.0),
-        super::menu::WM_UAHMEASUREMENUITEM => super::menu::measure_item(ctx, lparam.0, copied),
-        super::wintext::WM_GETTEXT => super::wintext::default_get_text(ctx, encoding, handle, wparam.0, lparam.0),
-        super::wintext::WM_GETTEXTLENGTH => super::wintext::default_text_length(ctx, encoding, handle).map(Reply::Return),
-        WM_GETICON => super::caption::get_icon(ctx, api, handle, wparam.0),
-        WM_SETICON => super::caption::set_icon(ctx, api, handle, [wparam.0, lparam.0]),
-        // 子はまず親に問う。親の答えが既定の処理の答え (Windows 実機 guest/dxclick.golden: ダイアログにボタンの WM_MOUSEACTIVATE が届く)。
-        WM_MOUSEACTIVATE if let Some(parent) = ctx.dll().parent_of(handle) => super::api::send(ctx, parent, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0), Then::Result),
-        WM_MOUSEACTIVATE if lparam.0 & 0xFFFF == HTCLIENT => Ok(Reply::Return(MA_ACTIVATE)),
-        WM_MOUSEACTIVATE => Err(unsupported(api, User32Case::MouseActivateOffClient)),
-        // 子は WM_CONTEXTMENU を親へそのまま渡す (Windows 実機 guest/listclick.golden の right)。
-        WM_CONTEXTMENU if let Some(parent) = ctx.dll().parent_of(handle) => super::api::send(ctx, parent, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0), Then::Result),
-        WM_SETCURSOR => super::setcursor::default_set_cursor(ctx, api, handle, wparam.0, lparam.0),
-        WM_RBUTTONUP => context::menu_after_right_button(ctx, at.thread, hwnd, lparam.0, client_rect),
-        super::family::WM_CANCELMODE if ctx.dll().desktop.capture.is_some() => Err(unsupported(api, User32Case::CancelModeWithCapture)),
-        // 枠の無いポップアップの WM_NCPAINT は描くものが無い。WM_GETMINMAXINFO は渡された値を変えない。メニューの知らせと WM_SETFONT は何もしない (guest/translateaccel.golden・wizform.golden)。
-        WM_NULL | WM_SETFONT | WM_GETFONT | WM_CREATE | WM_DESTROY | WM_MOVE | WM_SIZE | WM_NCDESTROY | WM_GETMINMAXINFO | WM_UAHDESTROYWINDOW | WM_TIMER | WM_SHOWWINDOW
-        | WM_ACTIVATEAPP | WM_ACTIVATE | WM_SETFOCUS | WM_KILLFOCUS | WM_IME_NOTIFY | WM_NCPAINT | WM_CONTEXTMENU
-        | super::child::WM_PARENTNOTIFY | WM_MOUSEWHEEL | WM_STYLECHANGING | super::display::switch::WM_DISPLAYCHANGE | WM_DWMNCRENDERINGCHANGED | WM_NCUAHDRAWCAPTION | WM_MOUSELEAVE | WM_CAPTURECHANGED | WM_COMMAND | WM_INITMENU | WM_INITMENUPOPUP | WM_UNINITMENUPOPUP | WM_MENUSELECT | WM_MENUCHAR | WM_ENTERMENULOOP | WM_EXITMENULOOP | mdi::WM_NEXTMENU
-        | WM_GETDLGCODE | WM_LBUTTONUP | super::child::shift::WM_CHILDACTIVATE | super::family::WM_CANCELMODE | super::hotkey::WM_HOTKEY | super::input::raw::WM_INPUT | super::family::WM_ENABLE | super::menu::WM_UAHDRAWMENU | WM_RENDERFORMAT | WM_RENDERALLFORMATS | WM_DESTROYCLIPBOARD | WM_DRAWCLIPBOARD | WM_CHANGECBCHAIN | WM_CLIPBOARDUPDATE | WM_NOTIFY | sake_user32_core::dialog::modal::WM_ENTERIDLE | sake_user32_core::theme::WM_THEMECHANGED | 0x0114 | 0x0115 => Ok(Reply::Return(0)),
-        // 頼まれた所を描くのは持ち主で、既定の処理は何もしない (日本語版 Windows 808 の guest/wizpaint.ja-golden: WM_PRINTCLIENT に PRF_CLIENT)。
-        WM_PRINTCLIENT if lparam.0 == PRF_CLIENT => Ok(Reply::Return(0)),
-        super::menu::WM_UAHDRAWMENUITEM => menu_item_drawn(ctx),
-        message if message == 0x002D || KEYS.contains(&message) || MOUSE.contains(&message) || MM_WOM.contains(&message) || message == MM_MCINOTIFY => Ok(Reply::Return(0)),
-        message if message >= WM_USER => Ok(Reply::Return(0)),
-        _ => Err(unsupported(api, User32Case::OtherLowMessage)),
+        Act::SyncPaint => super::across::sync_paint(ctx, handle, wparam.0),
+        Act::ImeSetContext => ime_set_context(ctx, handle, wparam.0),
+        Act::ColorBrush => super::dialog::own_class::color_brush(ctx, message.0, wparam.0).map(Reply::Return).ok_or(unsupported(api, User32Case::OtherLowMessage)),
+        Act::Erase => erase_client(ctx, atom, wparam.0, client_rect.size()),
+        Act::Paint => paint(ctx, handle),
+        Act::HitTest => hit_test(ctx, api, handle, Point::from_words(lparam.0), frame, client_rect),
+        Act::NcCalcSize => nc_calc_size(ctx, api, handle, [wparam.0, lparam.0]),
+        Act::StyleChanged => super::caption::style_changed(ctx, api, handle, [wparam.0, lparam.0]),
+        Act::NotifyFormat => Ok(Reply::Return(crate::inherited::listview::notify_format(ctx.dll().encoding(handle)))),
+        Act::QueryUiState => super::derived::query_ui_state(ctx.dll(), handle),
+        Act::ChangeUiState => super::derived::change_ui_state(ctx, handle, [wparam.0, lparam.0]),
+        Act::UpdateUiState => super::derived::update_ui_state(ctx, handle, [wparam.0, lparam.0]),
+        Act::InitMenu => super::menu::init::init_menu(ctx, handle, lparam.0),
+        Act::MeasureMenuItem => super::menu::measure_item(ctx, lparam.0, copied),
+        Act::MenuItemDrawn => menu_item_drawn(ctx),
+        Act::GetText => super::wintext::default_get_text(ctx, encoding, handle, wparam.0, lparam.0),
+        Act::TextLength => super::wintext::default_text_length(ctx, encoding, handle).map(Reply::Return),
+        Act::GetIcon => super::caption::get_icon(ctx, api, handle, wparam.0),
+        Act::SetIcon => super::caption::set_icon(ctx, api, handle, [wparam.0, lparam.0]),
+        Act::SetCursor => super::setcursor::default_set_cursor(ctx, api, handle, wparam.0, lparam.0),
+        Act::ContextMenu => context::menu_after_right_button(ctx, at.thread, hwnd, lparam.0, client_rect),
     }
+}
+
+/// 判断が問うものを user32 の状態から答える。
+struct Seen<'a> {
+    user: &'a User,
+    window: Hwnd,
+}
+
+impl Facts for Seen<'_> {
+    fn menus(&self) -> Menus {
+        if self.user.draws_no_menus() { Menus::Undrawn } else { Menus::Drawn }
+    }
+    fn nc_frame(&self) -> NcFrame {
+        if super::child::nonclient::paints(self.user, self.window.0) { NcFrame::Painted } else { NcFrame::Bare }
+    }
+    fn parent(&self) -> Option<Hwnd> {
+        self.user.parent_of(self.window)
+    }
+    fn capture(&self) -> Capture {
+        if self.user.desktop.capture.is_some() { Capture::Held } else { Capture::Free }
+    }
+}
+
+/// Alt を離した: 押したのもこのウィンドウの既定の処理に渡っていれば SC_KEYMENU を送る。
+///
+/// # 契約
+/// - 拒む: 列を始められなければ `End`
+/// - 後: 覚えた押しを忘れて、上のとおりなら送り、0 @test(sake::guests menubar::the_default_host_matches_windows)
+fn alt_released(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End> {
+    let thread = ctx.at().thread;
+    if ctx.dll_mut().desktop.alt_tap.take() != Some(handle) {
+        return Ok(Reply::Return(0));
+    }
+    let send = Send::values(handle, Words { message: WM_SYSCOMMAND, wparam: super::syscommand::SC_KEYMENU, lparam: 0 });
+    seq::run(ctx, thread, vec![Step::Send(send)], Done::Value(0))
+}
+
+/// WM_PAINT の既定の処理。BeginPaint と EndPaint と同じ: 枠を描いていない子なら WM_NCPAINT を、消去を求められていれば
+/// WM_ERASEBKGND を送り、更新の領域を空にする。
+///
+/// # 契約
+/// - 拒む: 描くウィンドウが無いか、枠の領域を作れないか、列を始められなければ `End`
+/// - 後: 上の列を始めて 0 @test(sake::guests gui::the_default_host_matches_windows)
+fn paint(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End> {
+    let thread = ctx.at().thread;
+    let mut steps = Vec::new();
+    let paint = ctx.dll_mut().paints.get_mut(handle).ok_or(state("描くウィンドウが無い"))?;
+    let (erase, unframed) = (paint.erase, paint.border.painted().then(|| paint.update.clone()));
+    if let Some(update) = unframed {
+        let region = super::exposure::frame_region(ctx, handle, &update)?;
+        steps.push(super::child::frame_step(handle, region));
+    }
+    if erase {
+        steps.push(Step::Send(Send { hwnd: handle, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(handle) }));
+    }
+    steps.push(Step::Effect(Effect::Validate(handle)));
+    seq::run(ctx, thread, steps, Done::Value(0))
+}
+
+/// WM_NCHITTEST の既定の処理: クライアントの中は HTCLIENT、枠の中はメニューの行か枠の当たり、外は HTNOWHERE。
+///
+/// # 契約
+/// - 拒む: 枠の当たりを測っていないウィンドウなら `End`
+/// - 後: 上の答え @test(sake::guests menubar::the_default_host_matches_windows)
+fn hit_test(ctx: &Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, pt: Point, frame: Rect, client_rect: Rect) -> Result<Reply, End> {
+    if client_rect.contains(pt) {
+        return Ok(Reply::Return(HTCLIENT));
+    }
+    if !frame.contains(pt) {
+        return Ok(Reply::Return(HTNOWHERE));
+    }
+    let era = super::frame::era(api, ctx.core())?;
+    // メニューの行は HTMENU (guest/menubar.golden)。指した項目の絵は描けないので、メニューを絵を描かずに開く実行だけ。
+    if ctx.dll().draws_no_menus()
+        && let Some(window) = ctx.dll().window(handle.0).filter(|_| ctx.dll().bars.has(handle))
+    {
+        let insets = super::frame::window_insets(api, era, window, ctx.dll().roles.of(handle))?;
+        let row = sake_user32_core::popup::Framed { frame, client: client_rect, border: insets.border, top: insets.top }.menu_row();
+        if row.contains(pt) {
+            return Ok(Reply::Return(HTMENU));
+        }
+    }
+    let hit = ctx.dll().window(handle.0).and_then(|window| super::frompoint::default_hit(window, ctx.dll().bars.has(handle), era, pt));
+    hit.map(Reply::Return).ok_or(unsupported(api, User32Case::NcHitTestOnFrame))
 }
 
 /// WM_ERASEBKGND の既定の処理: クラス `atom` のブラシがあれば DC `dc` でクライアントの全体 (幅と高さ) を塗って 1、無ければ何もせず 0

@@ -50,6 +50,8 @@ pub enum Wanted {
     Params(Work, Params),
     /// 新しい数字の置き換えを作る。
     Substitution,
+    /// 新しい文字の分析を作る。
+    Analyzer,
     /// 代わりの書体を渡す準備をして、工場の参照を一つ持つ新しい代わりの書体の決まりを作る。
     Fallback(ComObject),
     /// 工場の GDI との行き来。生きていれば参照を足し、無ければ工場の参照を一つ持つものを作る。
@@ -258,6 +260,20 @@ operation! {
 fn system_fallback(mut makers: Makers<'_>, (this, out): (ComObject, WordOut)) -> Result<Step<Wanted, Made>, Halt> {
     begun(&mut makers, this, out)?;
     Ok(Step::Ask(Wanted::Fallback(this), Made::Written(out, None)))
+}
+
+operation! {
+    /// IDWriteFactory::CreateTextAnalyzer。
+    ///
+    /// 後: 工場の参照を持たない、呼ぶたびに新しいオブジェクトを書いて S_OK。
+    CreateTextAnalyzer((ComObject, WordOut)) = text_analyzer
+}
+
+/// # 契約
+/// - 後: 文字の分析を頼む @test(tests::the_analyzer_is_wanted_of_a_factory) @test(sake::guests dwlbr::the_default_host_matches_windows)
+fn text_analyzer(mut makers: Makers<'_>, (this, out): (ComObject, WordOut)) -> Result<Step<Wanted, Made>, Halt> {
+    begun(&mut makers, this, out)?;
+    Ok(Step::Ask(Wanted::Analyzer, Made::Written(out, None)))
 }
 
 operation! {
