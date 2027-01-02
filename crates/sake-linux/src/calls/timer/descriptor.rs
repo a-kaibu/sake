@@ -29,7 +29,7 @@ pub(crate) fn moment<H: Clock + Console>(host: &mut H) -> Moment {
 
 /// 掛かっている記述子のタイマーの、一番早い時刻。
 pub(crate) fn ringing<H: Clock + Console, S: Store>(host: &mut H, files: &Files<S>) -> Option<Instant> {
-    files.next_alarm(moment(host)).map(Instant::from_nanos)
+    files.next_alarm(|| moment(host)).map(Instant::from_nanos)
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
@@ -84,7 +84,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let now = moment(self.host);
         let before = self.disk.files.arm(fd, now, Arming { due, every }).map_err(failure)?;
         // (過ぎた時刻で掛ければ、戻る前に読める)
-        self.disk.files.pass_alarms(now);
+        self.disk.files.pass_alarms(|| now);
         if old == 0 { Ok(0) } else { self.put_remaining(old, shape, before) }
     }
 
