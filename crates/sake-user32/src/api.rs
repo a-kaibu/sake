@@ -101,29 +101,29 @@ pub static APIS: [Api; 61] = [
 ];
 
 /// WM_NULL。
-pub const WM_NULL: u32 = 0x0000;
+pub use sake_user32_core::wm::WM_NULL;
 /// WM_CREATE。
-pub const WM_CREATE: u32 = 0x0001;
+pub use sake_user32_core::wm::WM_CREATE;
 /// WM_DESTROY。
-pub const WM_DESTROY: u32 = 0x0002;
+pub use sake_user32_core::wm::WM_DESTROY;
 /// WM_MOVE。
-pub const WM_MOVE: u32 = 0x0003;
+pub use sake_user32_core::wm::WM_MOVE;
 /// WM_SIZE。
-pub const WM_SIZE: u32 = 0x0005;
+pub use sake_user32_core::wm::WM_SIZE;
 /// WM_CLOSE。
-pub const WM_CLOSE: u32 = 0x0010;
+pub use sake_user32_core::wm::WM_CLOSE;
 /// WM_NCCREATE。
-pub const WM_NCCREATE: u32 = 0x0081;
+pub use sake_user32_core::wm::WM_NCCREATE;
 /// WM_NCDESTROY。
-pub const WM_NCDESTROY: u32 = 0x0082;
+pub use sake_user32_core::wm::WM_NCDESTROY;
 /// WM_NCCALCSIZE。
-pub const WM_NCCALCSIZE: u32 = 0x0083;
+pub use sake_user32_core::wm::WM_NCCALCSIZE;
 /// WM_GETMINMAXINFO。
-pub const WM_GETMINMAXINFO: u32 = 0x0024;
+pub use sake_user32_core::wm::WM_GETMINMAXINFO;
 /// WM_UAHDESTROYWINDOW (文書に無い番号。Windows 実機は DestroyWindow の最初に送る)。
-pub const WM_UAHDESTROYWINDOW: u32 = 0x0090;
+pub use sake_user32_core::wm::WM_UAHDESTROYWINDOW;
 /// WM_USER。
-pub const WM_USER: u32 = 0x0400;
+pub use sake_user32_core::wm::WM_USER;
 
 /// WS_VISIBLE。
 pub const WS_VISIBLE: u32 = 0x1000_0000;

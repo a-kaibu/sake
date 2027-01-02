@@ -30,7 +30,7 @@ pub static APIS: [Api; 3] = [
 ];
 
 /// WM_CAPTURECHANGED。
-const WM_CAPTURECHANGED: u32 = 0x0215;
+use sake_user32_core::wm::WM_CAPTURECHANGED;
 
 fn capturing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Capturing<'a> {
     let thread = ctx.thread();

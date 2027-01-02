@@ -19,7 +19,7 @@ use crate::{Hwnd, User};
 use sake::win::{Env, state};
 
 /// WM_INPUT。
-pub const WM_INPUT: u32 = 0x00FF;
+pub use sake_user32_core::wm::WM_INPUT;
 
 /// 入力の通し番号 `serial` の生の入力のハンドル (WM_INPUT の lParam)。
 ///

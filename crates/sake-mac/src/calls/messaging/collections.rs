@@ -165,7 +165,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// 中身が `held` の、クラス `isa` の自動解放するオブジェクト。
-    fn fresh(&mut self, messaging: &mut Messaging, isa: u64, held: Held) -> Result<u64, Stop> {
+    pub(super) fn fresh(&mut self, messaging: &mut Messaging, isa: u64, held: Held) -> Result<u64, Stop> {
         let at = self.autoreleased(messaging, isa, &[])?;
         messaging.values.held.insert(at, held);
         Ok(at)
@@ -181,7 +181,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// 鍵 `at` の文字。文字列でない鍵は扱わない。
-    fn key(&mut self, messaging: &Messaging, at: u64) -> Result<Vec<u16>, Stop> {
+    pub(super) fn key(&mut self, messaging: &Messaging, at: u64) -> Result<Vec<u16>, Stop> {
         if at == 0 {
             return Err(argument());
         }

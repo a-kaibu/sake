@@ -4,7 +4,8 @@ use super::{Client, Code, Connection, Fail, Phase, Server, Unsupported, WindowId
 use crate::wire::Fields;
 
 mod deliver;
-mod devices;
+pub(super) mod devices;
+mod listing;
 pub(super) mod events;
 mod focus;
 mod properties;
@@ -56,7 +57,7 @@ impl Version {
 
 impl Connection {
     /// 開いた接続のバイトの順。
-    pub(super) const fn order(&self) -> Option<crate::wire::Order> {
+    pub(super) const fn order(&self) -> Option<sake_num::Endian> {
         match self.phase {
             Phase::Open(order) => Some(order),
             Phase::Greeting => None,
@@ -83,6 +84,9 @@ impl Server {
     pub(super) fn xinput(&mut self, client: Client, minor: u8, fields: &mut Fields<'_>) -> Result<(), Fail> {
         match minor {
             1 => self.extension_version(client, fields),
+            2 => self.xi_list_input_devices(client, fields),
+            3 => self.xi_open_device(client, fields),
+            4 => listing::close_device(fields),
             40 => self.xi_query_pointer(client, fields),
             42 => self.xi_change_cursor(fields),
             45 => self.client_pointer(client, fields),

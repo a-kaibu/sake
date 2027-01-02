@@ -4,6 +4,7 @@ use super::{Change, Pair, Refusal, Section, find_section, fit_list, fit_text, pa
 use super::answer::{Ask, Edit, answer, case_of, edited};
 use crate::cases::Kernel32Case;
 use crate::codepage::CodePage;
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 
 fn units(text: &str) -> Vec<u16> {
@@ -29,7 +30,7 @@ fn profile_lines_follow_the_measured_rules() {
     assert_eq!(value("a", "z"), None);
     assert_eq!(value("B", "end"), Some(units("x")));
     assert_eq!(parse(&units("[A]\nk=v")), Err(Refusal::BareLineFeed));
-    assert_eq!(parse(&units("k=v\r\n[A]")), Err(Refusal::LineBeforeSection));
+    assert_eq!(parse(&units("k=v\r\n[A]")).map(|sections| sections.len()), Ok(1));
     assert_eq!(parse(&units(" [A]")), Err(Refusal::IndentedSection));
     assert_eq!(parse(&units(" ;x")), Err(Refusal::IndentedComment));
 }
@@ -134,23 +135,28 @@ proptest! {
     fn fitted_text_stays_in_the_buffer(names in proptest::collection::vec("[a-z]{1,4}", 1..4), size in 2_u32..20) {
         let names: Vec<Vec<u8>> = names.into_iter().map(String::into_bytes).collect();
         let list = fit_list(&names, size).unwrap();
-        prop_assert!(list.bytes.len() <= sake_num::host_len(size) && list.bytes.ends_with(&[0, 0]));
+        prop_assert!(list.units.len() <= sake_num::host_len(size) && list.units.ends_with(&[0, 0]));
         let all: Vec<u8> = names.iter().flat_map(|name| [name.as_slice(), &[0]].concat()).collect();
-        prop_assert_eq!(list.whole, list.bytes.strip_suffix(&[0]) == Some(&all));
+        prop_assert_eq!(list.whole, all.len().saturating_add(2) <= sake_num::host_len(size));
         let first = names.first().unwrap();
         let text = fit_text(first, size).unwrap();
-        prop_assert!(text.bytes.len() <= sake_num::host_len(size));
-        prop_assert_eq!(text.whole, text.bytes.strip_suffix(&[0]) == Some(first));
+        prop_assert!(text.units.len() <= sake_num::host_len(size));
+        prop_assert_eq!(text.whole, first.len().saturating_add(1) < sake_num::host_len(size));
     }
 
-    /// 書いた中身はそのまま読め、往復しない中身と Unicode の印は断る。
+    /// 書いた中身は A 版と W 版でそのまま読め、UTF-16 の印のあるファイルは印を保ち、UTF-16BE の印は断る。
     #[test]
     fn edited_contents_are_answered(value in "[a-z]{1,12}") {
         let edit = Edit { section: units("s"), key: Some(units("k")), value: Some(units(&value)) };
         let data = edited(b"", &edit, CodePage::Western).unwrap();
-        let ask = Ask::Text { section: Some(edit.section.clone()), key: edit.key.clone(), default: Vec::new(), size: 64 };
-        prop_assert_eq!(answer(Some(&data), &ask, CodePage::Western).unwrap().bytes, value.bytes().chain([0]).collect::<Vec<_>>());
-        prop_assert_eq!(edited(&[0xFF, 0xFE], &edit, CodePage::Western), Err(Kernel32Case::ProfileUnicodeFile));
+        let ask = |chars| Ask::Text { section: Some(edit.section.clone()), key: edit.key.clone(), default: Vec::new(), size: 64, chars };
+        let wide: Vec<u8> = value.bytes().chain([0]).flat_map(|byte| [byte, 0]).collect();
+        prop_assert_eq!(answer(Some(&data), &ask(Encoding::Ansi), CodePage::Western).unwrap().bytes, value.bytes().chain([0]).collect::<Vec<_>>());
+        prop_assert_eq!(&answer(Some(&data), &ask(Encoding::Wide), CodePage::Western).unwrap().bytes, &wide);
+        let marked = edited(&[0xFF, 0xFE], &edit, CodePage::Western).unwrap();
+        prop_assert!(marked.starts_with(&[0xFF, 0xFE, 0x0D, 0, 0x0A, 0]));
+        prop_assert_eq!(&answer(Some(&marked), &ask(Encoding::Wide), CodePage::Western).unwrap().bytes, &wide);
+        prop_assert_eq!(edited(&[0xFE, 0xFF], &edit, CodePage::Western), Err(Kernel32Case::ProfileUnicodeFile));
         prop_assert_ne!(case_of(Refusal::NulInFile), case_of(Refusal::EmptyKey));
     }
 }

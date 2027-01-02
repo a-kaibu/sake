@@ -26,7 +26,7 @@ use sake::win::ctx::Ctx;
 use sake::win::{Reply, state};
 
 /// WM_SYNCPAINT。
-pub(super) const WM_SYNCPAINT: u32 = 0x0088;
+pub(super) use sake_user32_core::wm::WM_SYNCPAINT;
 /// 見せたウィンドウの枠と背景の全体を描かせる WM_SYNCPAINT の wParam (Windows 実機)。
 const SYNC_WHOLE: u32 = 4;
 /// 測った SetWindowPos の旗 (SWP_SHOWWINDOW・SWP_NOSIZE・SWP_NOMOVE)。

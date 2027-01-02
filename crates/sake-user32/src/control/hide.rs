@@ -17,7 +17,7 @@ use super::{Control, Kind, OwnControl};
 /// WS_VISIBLE。
 const WS_VISIBLE: u32 = 0x1000_0000;
 /// WM_SHOWWINDOW。
-pub(super) const WM_SHOWWINDOW: u32 = 0x0018;
+pub(super) use sake_user32_core::wm::WM_SHOWWINDOW;
 
 /// 見えない親の子のコントロール `hwnd` のウィンドウと親と、フォーカスを持つか。
 ///

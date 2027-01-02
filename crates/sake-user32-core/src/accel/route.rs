@@ -18,15 +18,15 @@ use crate::menu::{CommandId, Menus, NotMenu};
 use crate::styles::{WS_DISABLED, WS_SYSMENU};
 
 /// WM_COMMAND。
-pub const WM_COMMAND: u32 = 0x0111;
+pub use crate::wm::WM_COMMAND;
 /// WM_SYSCOMMAND。
-const WM_SYSCOMMAND: u32 = 0x0112;
+use crate::wm::WM_SYSCOMMAND;
 /// WM_INITMENU。
-pub const WM_INITMENU: u32 = 0x0116;
+pub use crate::wm::WM_INITMENU;
 /// WM_INITMENUPOPUP。
-pub const WM_INITMENUPOPUP: u32 = 0x0117;
+pub use crate::wm::WM_INITMENUPOPUP;
 /// WM_UNINITMENUPOPUP。
-pub const WM_UNINITMENUPOPUP: u32 = 0x0125;
+pub use crate::wm::WM_UNINITMENUPOPUP;
 /// アクセラレータから来た WM_COMMAND の wParam と WM_SYSCOMMAND の lParam の上位の語。
 pub const FROM_ACCELERATOR: u32 = 1 << 16;
 

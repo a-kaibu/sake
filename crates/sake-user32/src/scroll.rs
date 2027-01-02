@@ -40,11 +40,10 @@ mod target;
 #[cfg(kani)]
 mod proofs;
 
-use child::{hidden_child_range, quiet_range};
+use child::{hidden_child_range, quiet_range, shown_child_range};
 use target::{Seen, placing};
 use memory::{remember, shown_unchanged};
 pub(super) use memory::hold;
-
 pub use sake_user32_core::scroll::Scroll;
 pub(super) use sake_user32_core::scroll::{Range, Ranges};
 use sake_user32_core::scroll::{How, LastError, Memory, Refusal, SIF_ALL, SIZE, Settled, Side};
@@ -106,6 +105,7 @@ pub fn place_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar, i
     if !super::frame::captioned(window.style) {
         return match window.family {
             super::Family::Child { parent, .. } if !ctx.dll().windows.shown(parent) => hidden_child_range(ctx, api, Hwnd(hwnd), side, (mask, given)),
+            super::Family::Child { .. } if window.visible() => shown_child_range(ctx, api, Hwnd(hwnd), side, (mask, given), redraw != 0),
             super::Family::Child { .. } | super::Family::Top | super::Family::Owned { .. } => Err(unsupported(api, User32Case::ScrollOtherWindow)),
         };
     }
@@ -272,7 +272,7 @@ fn set_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max, redraw): 
     let old = scroll.memory.shown().absent(Absent::Unset, Ranges::DEFAULT).get(side);
     let Some(range) = (Range { min, max, ..old }).fitted() else { return ctx.fail(WinError::INVALID_SCROLLBAR_RANGE, FALSE) };
     let settled = scroll.settle(How::Range, side, range, style).map_err(|case| unsupported(API, refused(case)))?;
-    target::put_child(ctx, API, hwnd, (settled, style), redraw.0 != 0, Done::Value(TRUE))
+    target::put_child(ctx, API, hwnd, (settled, style, How::Range), redraw.0 != 0, Done::Value(TRUE))
 }
 
 /// SetScrollPos。
@@ -291,7 +291,7 @@ fn set_scroll_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, pos, redraw): (Hwnd, 
     let old = scroll.memory.shown().absent(Absent::Unset, Ranges::DEFAULT).get(side);
     let range = (Range { pos: pos.0.cast_signed(), ..old }).fitted().ok_or(sake::win::state("覚えた範囲が収まらない"))?;
     let settled = scroll.settle(How::Position, side, range, style).map_err(|case| unsupported(API, refused(case)))?;
-    target::put_child(ctx, API, hwnd, (settled, style), redraw.0 != 0, Done::Value(old.pos.cast_unsigned()))
+    target::put_child(ctx, API, hwnd, (settled, style, How::Position), redraw.0 != 0, Done::Value(old.pos.cast_unsigned()))
 }
 
 fn read<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> scrollread::View<'a> {

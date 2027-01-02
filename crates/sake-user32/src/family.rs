@@ -134,9 +134,9 @@ pub static APIS: [Api; 11] = [
 /// WS_CHILD。
 pub(super) const WS_CHILD: u32 = 0x4000_0000;
 /// WM_ENABLE。
-pub(super) const WM_ENABLE: u32 = 0x000A;
+pub(super) use sake_user32_core::wm::WM_ENABLE;
 /// WM_CANCELMODE。
-pub(super) const WM_CANCELMODE: u32 = 0x001F;
+pub(super) use sake_user32_core::wm::WM_CANCELMODE;
 
 /// 家族の位置 `family` のウィンドウが、WM_MOVE や WINDOWPOS の座標の元にする点 (画面の座標)。
 ///

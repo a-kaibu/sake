@@ -34,7 +34,7 @@ fn found(messaging: &Messaging, at: u64) -> Option<Numeral> {
 }
 
 /// 引数のレジスタの値。
-fn made(cpu: &Cpu, kind: Kind) -> Result<Numeral, Stop> {
+pub(super) fn made(cpu: &Cpu, kind: Kind) -> Result<Numeral, Stop> {
     let register = cpu.reg(Reg::Rdx);
     let float = || xmm::double(cpu, 0).map(f64::to_bits).ok_or_else(argument);
     Ok(match kind {
@@ -53,7 +53,7 @@ fn made(cpu: &Cpu, kind: Kind) -> Result<Numeral, Stop> {
 }
 
 /// `number` を `kind` で読んで、戻り値のレジスタに置く。
-fn read(cpu: &mut Cpu, number: Numeral, kind: Kind) -> Result<(), Stop> {
+pub(super) fn read(cpu: &mut Cpu, number: Numeral, kind: Kind) -> Result<(), Stop> {
     let signed = number.signed().cast_unsigned();
     let integer = match kind {
         Kind::Bool => u64::from(number.truth()),

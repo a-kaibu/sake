@@ -22,7 +22,7 @@ use sake_user32_core::order::{self, Crossing, Reach};
 pub(crate) mod shown;
 
 /// WM_CHILDACTIVATE。
-pub(crate) const WM_CHILDACTIVATE: u32 = 0x0022;
+pub(crate) use sake_user32_core::wm::WM_CHILDACTIVATE;
 
 /// 見えない子 `hwnd` を、左上を変えずに高さ `height` にする段 (コンボボックスが自分の高さを決める)。
 ///
