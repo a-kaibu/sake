@@ -18931,6 +18931,11 @@ about = "Direct3D 11 の点と線の向きと塗り方の状態と画素の位�
 golden = true
 
 [[guest]]
+name = "d3d11restart"
+about = "Direct3D 11 の番号のバッファから描く帯と切れ目の番号"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
