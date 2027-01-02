@@ -40,7 +40,7 @@ mod target;
 #[cfg(kani)]
 mod proofs;
 
-use child::{hidden_child_range, quiet_range};
+use child::{hidden_child_range, quiet_range, shown_child_range};
 use target::{Seen, placing};
 use memory::{remember, shown_unchanged};
 pub(super) use memory::hold;
@@ -111,22 +111,6 @@ pub fn place_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar, i
         };
     }
     framed_range(ctx, api, Hwnd(hwnd), side, (mask, given), redraw != 0)
-}
-
-/// 見える親の中の、題名の欄の無い見える子 `hwnd` の範囲を置く (`redraw` は棒の描き直しを求めるか)。
-///
-/// # 契約
-/// - 拒む: SIF_ALL でない mask (Windows で測っていない)、[`placing`] と [`target::put_child`] の拒むもの、最大が最小より小さいか長さが 31 ビットに収まらない範囲なら `End`
-/// - 後: 範囲を覚え、様式が変われば枠を変える列を送り、収めた位置を返す。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE @test(sake::guests childinfo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, Side, (u32, Range), bool) -> Result<Reply, End>)]
-fn shown_child_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, side: Side, (mask, given): (u32, Range), redraw: bool) -> Result<Reply, End> {
-    if mask != SIF_ALL {
-        return Err(unsupported(api, User32Case::ScrollOtherCall));
-    }
-    let Some((scroll, style)) = placing(ctx, api, hwnd, Seen::Child)? else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0)) };
-    let range = given.fitted().ok_or(unsupported(api, User32Case::ScrollReversedRange))?;
-    let settled = scroll.settle(How::Child, side, range, style).map_err(|case| unsupported(api, refused(case)))?;
-    target::put_child(ctx, api, hwnd, (settled, style, How::Child), redraw, Done::Value(range.pos.cast_unsigned()))
 }
 
 /// 題名の欄のあるウィンドウ `hwnd` の範囲か位置を置く (`redraw` は描き直しを求めるか)。

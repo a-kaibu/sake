@@ -50,7 +50,7 @@ pub(super) fn for_child(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, (settled, how): (Se
 /// # 契約
 /// - 拒む: 見える棒のある子の様式を変えるものと、[`put`] と棒の描画の拒むものなら `End`
 /// - 後: 置いて `done` で終える @test(sake::guests paneshown::the_default_host_matches_windows) @test(sake::guests childscroll::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, (Settled, u32), bool, Done) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, (Settled, u32, How), bool, Done) -> Result<Reply, End>)]
 pub(super) fn put_child(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, (settled, style, how): (Settled, u32, How), redraw: bool, done: Done) -> Result<Reply, End> {
     let barred = crate::child::nonclient::barred(ctx.dll(), hwnd);
     let settled = for_child(ctx, hwnd, (settled, how));
