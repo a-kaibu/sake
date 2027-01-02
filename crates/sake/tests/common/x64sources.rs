@@ -288,7 +288,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/dwbasic.c"),
     include_str!("../../../../guest/loadsets.c"),
     include_str!("../../../../guest/x64mdiproc.c"),
-    include_str!("../../../../guest/userask.c"), include_str!("../../../../guest/appask.c"), include_str!("../../../../guest/touchask.c"),
+    include_str!("../../../../guest/userask.c"), include_str!("../../../../guest/appask.c"), include_str!("../../../../guest/x64copyimage.c"), include_str!("../../../../guest/touchask.c"),
     include_str!("../../../../guest/dispex.c"),
     include_str!("../../../../guest/chgex.c"),
     include_str!("../../../../guest/iconres.c"),

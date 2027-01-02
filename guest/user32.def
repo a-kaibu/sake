@@ -521,3 +521,4 @@ GetRawPointerDeviceData@20
 GetClipboardFormatNameW@12
 GetKeyboardLayoutNameW@4
 NotifyWinEvent@16
+CopyImage@20
