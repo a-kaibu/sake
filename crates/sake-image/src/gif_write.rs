@@ -138,14 +138,6 @@ impl<'a> Colors<'a> {
         }
     }
 
-    /// 番号の数。
-    const fn entries(self) -> usize {
-        match self.frame {
-            Some(table) => table.entries(),
-            None => 256,
-        }
-    }
-
     /// 透過色の番号。絵の表に無ければ全体の表のもの。
     fn transparent(self) -> Option<u8> {
         self.frame.and_then(Table::transparent).or_else(|| self.global.and_then(Table::transparent))
@@ -195,7 +187,8 @@ fn compressed(indices: &[u8], bits: u8) -> Vec<u8> {
     let mut known = BTreeMap::new();
     let mut next = first;
     let mut held: Option<u16> = None;
-    for &index in indices {
+    let [mask, _] = clear.saturating_sub(1).to_le_bytes();
+    for index in indices.iter().map(|&index| index & mask) {
         let Some(prefix) = held else {
             held = Some(u16::from(index));
             continue;
@@ -226,15 +219,12 @@ fn compressed(indices: &[u8], bits: u8) -> Vec<u8> {
     std::mem::take(codes.output())
 }
 
-/// 色の番号 `indices` (上の行から) の、圧縮して区切りにした画素。表に無い番号があれば `None`。
+/// 色の番号 `indices` (上の行から) の、圧縮して区切りにした画素。番号は下の表のビット数だけを使う。
 ///
 /// # 契約
 /// - 後: 長さを先に置いた 255 バイトまでの区切りと、終わりの 0 @test(windows_files_are_reproduced) @test(a_written_picture_is_read_back)
 #[must_use]
 pub fn data(indices: &[u8], colors: Colors<'_>) -> Option<Vec<u8>> {
-    if indices.iter().any(|&index| usize::from(index) >= colors.entries()) {
-        return None;
-    }
     let mut out = Vec::new();
     for block in compressed(indices, colors.bits()).chunks(BLOCK) {
         out.push(u8::try_from(block.len()).ok()?);

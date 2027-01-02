@@ -103,6 +103,17 @@ fn transparency_and_local_tables_match_windows() {
     }
 }
 
+/// 表より大きい番号は、下の表のビット数だけを使う。
+#[test]
+fn indices_past_the_table_are_cut_like_windows() {
+    let four = &NAMED[..4];
+    let measured = [(4, (42, 0x76aa_8933)), (9, (43, 0x25b2_beef)), (255, (43, 0x8fbb_7664))];
+    for (value, expected) in measured {
+        let file = written(Size { width: 3, height: 2 }, None, &[(Some(four), vec![0, 1, 2, 3, value, 1])]);
+        assert_eq!((file.len(), zlib_rs::crc32::crc32(0, &file)), expected, "value {value}");
+    }
+}
+
 proptest! {
     /// 書いた画素を別の展開器で戻すと元の番号になり、ファイルは GIF として読める。
     #[test]
