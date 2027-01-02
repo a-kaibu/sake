@@ -93,6 +93,30 @@ static void placed(int kind) {
     }
 }
 
+/* 光源の位置と向き、テクスチャの座標を作る目の面も、同じ行列で置いて読み返す。 */
+static void told(const double *plane) {
+    static float given[4], held[4];
+    int j;
+    for (j = 0; j < 4; j++) {
+        given[j] = (float)plane[j];
+    }
+    glLightfv(0x4000, 0x1203, given);
+    glGetLightfv(0x4000, 0x1203, held);
+    for (j = 0; j < 4; j++) {
+        value("at", ((DWORD *)held)[j]);
+    }
+    glLightfv(0x4000, 0x1204, given);
+    glGetLightfv(0x4000, 0x1204, held);
+    for (j = 0; j < 3; j++) {
+        value("aim", ((DWORD *)held)[j]);
+    }
+    glTexGenfv(0x2000, 0x2502, given);
+    glGetTexGenfv(0x2000, 0x2502, held);
+    for (j = 0; j < 4; j++) {
+        value("eye", ((DWORD *)held)[j]);
+    }
+}
+
 void entry(void) {
     static const int ORDER[] = {23, 24, 21, 8,  0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15, 16,
                     17, 18, 19, 20, 21, 22, 23, 24, 8,  7,  15, 8,  7,  19, 8,  7,  20, 8,  7};
@@ -131,6 +155,7 @@ void entry(void) {
             for (j = 0; j < 8; j++) {
                 value("p", read.words[j]);
             }
+            told(plane);
         }
     }
     line("error", glGetError());
