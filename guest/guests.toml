@@ -20519,3 +20519,10 @@ about = "DirectWrite の文字の分析の、行の折り返し位置 (IDWriteTe
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "icmprof"
+about = "GetICMProfileA・W のゲスト (`guest/icmprof.c`)。"
+golden = true
+exit = 42
+codepage = 1252
