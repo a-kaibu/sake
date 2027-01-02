@@ -78,10 +78,6 @@ impl Windows {
                 }
                 env.kernel.release_io(io)?;
                 self.core.transfers.remove(&io);
-                if reader == Whole::Library {
-                    let reply = super::super::kernel32::dynamic::resumed(&mut ctx::Ctx::new(self, env, at))?;
-                    return self.reply(env, thread, frame, reply);
-                }
                 if matches!(reader, Whole::Step | Whole::Stored | Whole::Opened(_)) {
                     let reply = step::whole::finished(loans, (&mut *self, &mut *env), entered)?;
                     return self.reply(env, thread, frame, reply);
@@ -117,7 +113,6 @@ impl Windows {
             let at = api::At { thread, eip };
             let answer = match reader {
                 Whole::Section => (self.kernel32_steps()?.read)(&mut ctx::Ctx::new(self, env, at), reader, Finished { io: waited, file, outcome, data })?,
-                Whole::Library => super::super::kernel32::dynamic::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Leaf(dll) => (self.leaf_reads(dll)?.settled)(loans, (&mut *self, &mut *env), at, Finished { io: waited, file, outcome, data })?,
                 Whole::Step => step::whole::settled(self, env, thread, Finished { io: waited, file, outcome, data })?,
                 Whole::Stored => step::whole::stored(self, env, thread, Finished { io: waited, file, outcome, data })?,
@@ -235,7 +230,6 @@ impl Windows {
         super::super::kernel32::mutex::thread_exited(&mut self.own.kernel32, self.core.process, env, entry.id, alive)?;
         self.own.kernel32.fls.forget(thread);
         self.own.kernel32.fibers.thread_exited(thread);
-        self.own.kernel32.loader.forget(thread);
         if matches!(entry.pending, Some((Pending::Loader { .. }, _))) {
             self.loader_waited()?;
         }
@@ -275,7 +269,7 @@ impl Windows {
                 self.own.kernel32.section_reads.remove(&io);
                 false
             }
-            Whole::Library | Whole::Step | Whole::Stored => true,
+            Whole::Step | Whole::Stored => true,
             Whole::Opened(_) => false,
             Whole::Image => {
                 self.own.kernel32.launches.remove(&io);

@@ -23,9 +23,10 @@ mod blend;
 
 pub use self::blend::{Blend};
 pub(super) use self::blend::{shares};
-use self::blend::{enough, passing, share, blended, blend_share, nearest_byte};
+pub(super) use self::blend::nearest_byte;
+use self::blend::{enough, passing, share, blended, blend_share};
 
-use sake_num::{Absent, OrAbsent as _};
+use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use self::columns::Columns;
 pub use self::mesh::{Mesh, Triangle};
 use self::pieces::{Piece, Spot};

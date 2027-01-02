@@ -63,7 +63,7 @@ pub(super) fn sampled<'a>(state: &State, stage: u32, held: &Held<'a>, colors: &'
         border: word(15),
         filter,
         mips: mips.map(|mips| if matches!(filter, Filter::Anisotropic(_)) { Mips { filter, ..mips } } else { mips }),
-        body, subtexel: Generation::Eight,
+        body, subtexel: Generation::Eight, key: None,
     })
 }
 

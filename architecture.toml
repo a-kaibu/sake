@@ -1563,7 +1563,7 @@ process_globals = []
 
 [component.sake-winload]
 about = "ゲストの DLL の読み込みと解放の決まり。像を置くのも初期化の関数を呼ぶのも sake"
-dependencies = ["flux-rs", "sake-core", "sake-kernel32-core", "sake-save", "sake-winapi"]
+dependencies = ["flux-rs", "sake-core", "sake-host", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-pe", "sake-save", "sake-text", "sake-winapi", "sake-winfiles"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

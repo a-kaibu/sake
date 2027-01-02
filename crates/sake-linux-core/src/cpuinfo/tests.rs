@@ -25,11 +25,12 @@ fn an_x86_64_table_is_decoded() {
         maker: [7, word(b"some"), word(b"ndor"), word(b" ve\0")],
         version: [0x0003_06A9, 8 << 8, 1, 1 | 1 << 26],
         extended: [0x8000_0008, 0, 1, 1 << 29 | 1],
+        structured: [0, 1 << 3 | 1 << 8, 0, 0],
         name: [0; 48],
     };
     let text = String::from_utf8(cpuinfo(&processor)).unwrap();
     assert!(text.contains("\nmodel name\t: unknown\n"));
-    assert!(text.contains("\nflags\t\t: fpu sse2 lm pni lahf_lm\n"));
+    assert!(text.contains("\nflags\t\t: fpu sse2 lm pni lahf_lm bmi1 bmi2\n"));
     assert!(text.contains("\naddress sizes\t: 48 bits physical, 48 bits virtual\n"));
     assert!(!text.contains("fdiv_bug"));
 }

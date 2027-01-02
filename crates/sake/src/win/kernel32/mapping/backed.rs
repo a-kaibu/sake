@@ -24,24 +24,9 @@ use sake_ordered::BTreeMap;
 /// 読み込みの途中の写像 (kome の要求から)。
 pub(in crate::win) type SectionReads = BTreeMap<IoId, SectionRead>;
 
-/// 読んだ中身の使い道。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Purpose {
-    /// 呼んだプログラムの写像 (CreateFileMapping)。
-    Mapping,
-    /// データとして読み込むモジュール (LOAD_LIBRARY_AS_DATAFILE)。`exclusive` は他の書き込みを断る
-    /// (LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE)。
-    Datafile {
-        /// 他の書き込みの開き方を断るか。
-        exclusive: bool,
-    },
-}
-
 /// 中身を読んでいる写像。
 #[derive(Debug, Save)]
 pub struct SectionRead {
-    /// 使い道。
-    pub purpose: Purpose,
     /// 呼ばれた関数。
     pub api: &'static Api,
     /// 裏のファイルの道筋 (読む間に消えるか置き換わったら None)。

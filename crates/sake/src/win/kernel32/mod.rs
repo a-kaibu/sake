@@ -150,7 +150,7 @@ pub struct Kernel32 {
     /// 互換層が関数の表で作る DLL の、読み込みの状態。
     pub ledger: sake_kernel32_core::ledger::Ledger,
     /// 途中の、実行中のゲストの DLL の読み込みと解放。
-    pub loader: dynamic::Loader,
+    pub loader: dynamic::lock::Lock,
     /// `TlsAlloc` の番号。
     pub slots: sake_kernel32_core::thread::tls::Slots,
     /// `FlsAlloc` の番号とスレッドごとの値。
@@ -235,7 +235,7 @@ impl Default for Kernel32 {
             mappings: mapping::Mappings::default(),
             snapshots: sake_kernel32_core::process::toolhelp::Snapshots::default(),
             ledger: sake_kernel32_core::ledger::Ledger::default(),
-            loader: dynamic::Loader::default(),
+            loader: dynamic::lock::Lock::default(),
             slots: sake_kernel32_core::thread::tls::Slots::default(),
             fls: fls::Fls::default(),
             fibers: fiber::Fibers::default(),

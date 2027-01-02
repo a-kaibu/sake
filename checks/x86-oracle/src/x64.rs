@@ -18,7 +18,7 @@ use sake_x64::exec::{Exit, step};
 use sake_x64::inst::sse::{Binary, Sse};
 use sake_cpu::segment::loads_in_long_mode;
 use sake_cpu::segmented::SegReg;
-use sake_x64::inst::{AddrSize, Base, Branch, Count, Inst, MemRef, Op, Place, Rep, Seg, SelectorMove, Stack, StrOp, Target, Trap, Value};
+use sake_x64::inst::{AddrSize, Base, Bmi, Branch, Count, Inst, MemRef, Op, Place, Rep, Seg, SelectorMove, Stack, StrOp, Target, Trap, Value};
 use sake_x64::{Cpu, High, Reg, Width, XmmReg, canonical};
 use crate::PAGE;
 use crate::sail::{Sail, Vendor};
@@ -31,10 +31,14 @@ use model::{Model, stop};
 mod cases;
 mod system;
 mod far;
+mod bits;
+mod agree;
+pub use agree::{agree, agree_bits, agree_far};
 use cases::{XMM, Rng, bytes, PATTERN, x87_state, state};
 mod peer;
 pub use peer::{vendor, Peer};
 use peer::{differs_by_cpu, known};
+use agree::Source;
 
 /// 一つの試験で比べる命令の数。
 const CASES: u64 = 400_000;
@@ -259,42 +263,3 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64, source: 
     }
     (compared, found)
 }
-
-/// 命令のバイト列を作る関数。
-type Source = fn(&mut Rng) -> [u8; 15];
-
-/// 種ごとに別のスレッドと別の相手で比べ、食い違いが無いことを確かめる。
-///
-/// # Panics
-///
-/// 食い違いがあれば、種類ごとに一つずつ見せて。
-pub fn agree<M: Machine>(machine: impl Fn() -> M + Clone + Send + 'static, peer: Peer) {
-    agree_on(machine, peer, bytes);
-}
-
-/// 遠い分岐、呼び出し、復帰、IRET だけを、[`agree`] と同じように比べる。
-///
-/// # Panics
-///
-/// 食い違いがあれば、種類ごとに一つずつ見せて。
-pub fn agree_far<M: Machine>(machine: impl Fn() -> M + Clone + Send + 'static, peer: Peer) {
-    agree_on(machine, peer, far::bytes);
-}
-
-fn agree_on<M: Machine>(machine: impl Fn() -> M + Clone + Send + 'static, peer: Peer, source: Source) {
-    let workers: Vec<_> = (0..4)
-        .map(|seed| {
-            let machine = machine.clone();
-            std::thread::spawn(move || compare(machine(), peer, 0x6436_0000 + seed, CASES, source))
-        })
-        .collect();
-    let mut found = BTreeMap::new();
-    for worker in workers {
-        let (compared, more) = worker.join().unwrap();
-        assert_eq!(compared, CASES);
-        found.extend(more);
-    }
-    let shown: Vec<String> = found.iter().map(|(kind, message)| format!("{kind}\n  {message}")).collect();
-    assert!(found.is_empty(), "{} 通りの食い違い ({peer:?}):\n{}", found.len(), shown.join("\n"));
-}
-

@@ -1,0 +1,186 @@
+//! 読み込む DLL と、それが import する読み込んでいない DLL のファイルを、探す所の順に読む。
+
+use std::rc::Rc;
+
+use sake_host::HostPath;
+use sake_kernel32_core::cases::Kernel32Case;
+use sake_kernel32_core::files::names::NamePage;
+use sake_kernel32_core::ledger::names::{file_name, module_stem};
+use sake_num::{Absent, OrAbsent as _};
+use sake_ordered::BTreeMap;
+use sake_pe::{PeError, parse_dll};
+use sake_save::Save;
+use sake_text::Wtf8;
+use sake_winapi::error::WinError;
+use sake_winapi::step::{Answer, Halt, Step};
+use sake_winapi::word::Word;
+use sake_winfiles::path::{PathError, resolve};
+use sake_winfiles::whole::{ReadWhole, Unread, Writers};
+
+use super::{Errand, Loading, Next, Placing, Turn, leave, refused, state};
+use crate::known::{absent, known};
+use crate::spelling::{inside, shown};
+
+/// 実行中に読んだゲストの DLL: ゲストから見えるパスと中身。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub struct Plug {
+    /// ゲストから見えるパス (大文字と小文字は元のまま)。
+    pub path: String,
+    /// ファイルの中身。
+    pub bytes: Rc<[u8]>,
+}
+
+/// 読んだ DLL (名前から)。
+pub type Found = BTreeMap<String, Plug>;
+
+/// ファイルを読む段の状態。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub struct Fetch {
+    /// 読み込む DLL の名前 (小文字、拡張子つき)。
+    root: String,
+    /// 依存を、実行ファイルのディレクトリの代わりに、このディレクトリから探す (LOAD_WITH_ALTERED_SEARCH_PATH と完全な名前)。
+    altered: Option<HostPath>,
+    /// 読んだ DLL。
+    found: Found,
+    /// まだ探していない依存の名前。
+    needs: Vec<String>,
+    /// 読み込み終えたときの最後のエラー (`None` なら変えない)。
+    left: Option<WinError>,
+}
+
+/// 読んでいるファイル。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub struct Reading {
+    /// 読む段の状態。
+    fetch: Fetch,
+    /// 読んでいる DLL の名前。
+    name: String,
+    /// 読んでいる道筋。
+    path: HostPath,
+    /// 無ければ次に試す道筋 (後ろから)。
+    later: Vec<HostPath>,
+}
+
+/// 名前だけの `root` (小文字、拡張子つき) を探し始める。読み込み終えたときの最後のエラーは `left`。
+pub(super) fn named(root: String, left: Option<WinError>) -> Fetch {
+    Fetch { needs: vec![root.clone()], root, altered: None, found: Found::new(), left }
+}
+
+/// 決まった道筋 `path` の `root` を読み始める。依存は `altered` のディレクトリから (無ければ実行ファイルのディレクトリから) 探す。
+pub(super) fn at_path(root: String, path: HostPath, altered: Option<HostPath>) -> Reading {
+    Reading { name: root.clone(), fetch: Fetch { root, altered, found: Found::new(), needs: Vec::new(), left: None }, path, later: Vec::new() }
+}
+
+/// ファイルを読む頼み。
+pub(super) fn open(reading: Reading) -> Step<Errand, Next> {
+    Step::Ask(Errand::Read(ReadWhole { path: reading.path.clone(), writers: Writers::Allowed }), Next::Reading(reading))
+}
+
+/// 何も置かずに、錠を出て断る。
+fn given_up(loads: &mut dyn Loading, error: WinError) -> Turn {
+    leave(loads, Answer::fail(error, 0))
+}
+
+/// まだ探していない依存を一つずつ探す。全て揃えば置く。
+pub(super) fn advance(loads: &mut dyn Loading, mut fetch: Fetch) -> Turn {
+    while let Some(name) = fetch.needs.pop() {
+        if let Some(tries) = tries(loads, &name, fetch.altered.as_ref())? {
+            return look(loads, (fetch, name), tries);
+        }
+    }
+    if !fetch.found.contains_key(&fetch.root) && !loads.beside_exe(&fetch.root) {
+        return given_up(loads, WinError::MOD_NOT_FOUND);
+    }
+    Ok(placing(fetch))
+}
+
+/// 読んだ DLL を置く頼み。
+fn placing(Fetch { root, altered, found, left, .. }: Fetch) -> Step<Errand, Next> {
+    Step::Ask(Errand::Place(Placing { root: root.clone(), found, altered: altered.is_some() }), Next::Placed(root, left))
+}
+
+/// 依存 `name` を道筋 `later` の後ろから順に読む。どこにも無ければ、OS の DLL は読まずに済み、他は ERROR_MOD_NOT_FOUND で断る。
+fn look(loads: &mut dyn Loading, (fetch, name): (Fetch, String), mut later: Vec<HostPath>) -> Turn {
+    if let Some(path) = later.pop() {
+        return Ok(open(Reading { fetch, name, path, later }));
+    }
+    // 読み込む DLL そのものが無いことは、全て探した後で決める。
+    if name == fetch.root || in_system(loads, &name) {
+        return advance(loads, fetch);
+    }
+    given_up(loads, WinError::MOD_NOT_FOUND)
+}
+
+/// OS のディレクトリにある DLL か。
+fn in_system(loads: &dyn Loading, name: &str) -> bool {
+    absent(name).is_none() || loads.served(module_stem(name))
+}
+
+/// 依存 `name` を探す道筋 (後ろから順に試す)。読み込んだ DLL・KnownDLLs・C のランタイム・実行ファイルと同じ所の DLL は探さない (`None`)。
+/// 他は、`altered` か実行ファイルのディレクトリ、OS のディレクトリ、現在のディレクトリ、`PATH` の順。OS にある DLL は OS のディレクトリの番で
+/// それになる。
+fn tries(loads: &dyn Loading, name: &str, altered: Option<&HostPath>) -> Result<Option<Vec<HostPath>>, Halt> {
+    if loads.placed(name).is_some() || known(name) || loads.runtime(name) || (altered.is_none() && loads.beside_exe(name)) {
+        return Ok(None);
+    }
+    let root = HostPath::new(Vec::new());
+    let mut tries = vec![inside(altered.absent(Absent::Omitted, &root), name)];
+    if in_system(loads, name) {
+        return Ok(Some(tries));
+    }
+    for dir in [&["Windows", "system32"][..], &["Windows", "System"], &["Windows"]] {
+        tries.push(inside(&HostPath::new(dir.iter().map(|part| Wtf8::from(*part)).collect()), name));
+    }
+    tries.push(inside(loads.current_dir(), name));
+    let page = NamePage::ansi(loads.code_page());
+    let listed = loads.environment().value(b"PATH", loads.code_page()).map_err(state)?.absent_default(Absent::Unset);
+    for dir in listed.split(|byte| *byte == b';') {
+        if dir.is_empty() {
+            continue;
+        }
+        match resolve(dir, page, &root) {
+            Ok(dir) => tries.push(inside(&dir, name)),
+            Err(PathError::Guest(_)) => {}
+            Err(PathError::Unsupported(case)) => return Err(refused(case)),
+        }
+    }
+    tries.reverse();
+    Ok(Some(tries))
+}
+
+/// ファイルを読み終えた。無ければ次の道筋、イメージでなければ ERROR_BAD_EXE_FORMAT で断る。
+pub(super) fn arrived(loads: &mut dyn Loading, reading: Reading, read: Result<Vec<u8>, Unread>) -> Turn {
+    match read {
+        Ok(bytes) => image(loads, reading, bytes.into()),
+        Err(Unread::Missing | Unread::NoDirectory) => look(loads, (reading.fetch, reading.name), reading.later),
+        Err(Unread::Empty) => given_up(loads, WinError::BAD_EXE_FORMAT),
+        Err(Unread::Unopenable | Unread::Shared | Unread::TooLarge | Unread::NoResources | Unread::Changed) => Err(refused(Kernel32Case::UnopenableLibrary)),
+    }
+}
+
+/// 読んだ中身 `bytes` を覚え、import する DLL をまだ探していないものに足す。
+fn image(loads: &mut dyn Loading, Reading { mut fetch, name, path, .. }: Reading, bytes: Rc<[u8]>) -> Turn {
+    let imports = match loads.word() {
+        Word::Narrow => parse_dll::<u32>(&bytes).map(|image| image.imports),
+        Word::Wide => parse_dll::<u64>(&bytes).map(|image| image.imports),
+    };
+    let path = || shown(&path).ok_or(refused(Kernel32Case::NonAsciiName));
+    match imports {
+        Ok(imports) => {
+            for import in &imports {
+                let needed = file_name(&import.module).into_owned();
+                if needed != name && !fetch.needs.contains(&needed) && !fetch.found.contains_key(&needed) {
+                    fetch.needs.push(needed);
+                }
+            }
+            fetch.found.insert(name, Plug { path: path()?, bytes });
+            advance(loads, fetch)
+        }
+        // 扱わない形の像は、置く側がその訳で止まる。
+        Err(PeError::Unsupported(_)) => {
+            fetch.found.insert(name.clone(), Plug { path: path()?, bytes });
+            Ok(placing(Fetch { root: name, ..fetch }))
+        }
+        Err(PeError::Truncated(_) | PeError::Malformed(_)) => given_up(loads, WinError::BAD_EXE_FORMAT),
+    }
+}

@@ -8,7 +8,6 @@ use sake_guestmem::region::Region;
 use sake_mac_core::appkit::library::{Class, FileMethod};
 use sake_mac_core::appkit::views::{Filing, Purpose};
 use sake_mac_core::foundation::string;
-use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use sake_process::input::Input;
 use sake_x64::{Cpu, Reg};
@@ -19,8 +18,6 @@ use crate::calls::{Messaging, Service, Stop};
 /// 利用者のディレクトリ。
 const HOME: &str = "/Users/sake";
 
-/// `arrayWithObjects:` の引数の数の上限。
-const ARGUMENTS_MOST: u64 = 1024;
 
 /// パネルと道の、オブジェクトの状態。
 #[derive(Clone, Debug, Default)]
@@ -29,18 +26,13 @@ pub(super) struct Filings {
     pub(super) panels: BTreeMap<u64, Filing>,
     /// `NSURL` のオブジェクトから、道。
     urls: BTreeMap<u64, Vec<u8>>,
-    /// 中のオブジェクトを持ち続ける配列。
-    holding: Vec<u64>,
 }
 
 impl Filings {
-    /// 解放するオブジェクト `at` の状態を捨てる。中のオブジェクトを持っていた配列なら `true`。
-    pub(super) fn forget(&mut self, at: u64) -> bool {
+    /// 解放するオブジェクト `at` の状態を捨てる。
+    pub(super) fn forget(&mut self, at: u64) {
         self.panels.remove(&at);
         self.urls.remove(&at);
-        let held = self.holding.len();
-        self.holding.retain(|&array| array != at);
-        self.holding.len() < held
     }
 }
 
@@ -83,7 +75,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             FileMethod::Multiple => u64::from(self.filing(messaging, this)?.choosing.multiple),
             FileMethod::SetTypes => {
                 // (nil は、何でも選べる)
-                let listed = if value == 0 { Vec::new() } else { app(messaging)?.arrays.get(&value).cloned().ok_or_else(argument)? };
+                let listed = if value == 0 { Vec::new() } else { messaging.values.array(value).map(<[u64]>::to_vec).ok_or_else(argument)? };
                 let mut types = Vec::new();
                 for text in listed {
                     types.push(string::utf8(&self.units(messaging, text)?).ok_or_else(argument)?);
@@ -139,14 +131,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 }
                 self.url(messaging, path)?
             }
-            FileMethod::FirstObject => {
-                let array = app(messaging)?.arrays.get(&this).ok_or_else(receiver)?;
-                array.first().copied().absent(Absent::Empty, 0)
-            }
-            FileMethod::ArrayWithObjects => {
-                let objects = self.listed_objects(cpu)?;
-                self.array(messaging, objects)?
-            }
             FileMethod::SearchPaths => self.search_paths(messaging, cpu)?,
             FileMethod::RunModal => return self.begin_modal(messaging, this),
         };
@@ -181,38 +165,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let at = self.instance(messaging, Class::Url)?;
         app(messaging)?.filings.urls.insert(at, path);
         Ok(at)
-    }
-
-    /// 中身が `objects` の自動解放する配列。配列は中のオブジェクトを持つ。
-    pub(super) fn array(&mut self, messaging: &mut Messaging, objects: Vec<u64>) -> Result<u64, Stop> {
-        let at = self.instance(messaging, Class::Array)?;
-        for &object in &objects {
-            messaging.objects.retain(object);
-        }
-        let state = app(messaging)?;
-        state.arrays.insert(at, objects);
-        state.filings.holding.push(at);
-        Ok(at)
-    }
-
-    /// nil で終わる可変長の引数: RDX、R10 (呼び口で RCX から移した)、R8、R9、続きはスタック。
-    fn listed_objects(&mut self, cpu: &Cpu) -> Result<Vec<u64>, Stop> {
-        let mut objects = Vec::new();
-        for index in 0..ARGUMENTS_MOST {
-            let object = match index {
-                0 => cpu.reg(Reg::Rdx),
-                1 => cpu.reg(Reg::R10),
-                2 => cpu.reg(Reg::R8),
-                3 => cpu.reg(Reg::R9),
-                // (スタックの先頭は戻り先)
-                _ => self.pointer(cpu.reg(Reg::Rsp).wrapping_add(index.wrapping_sub(3).wrapping_mul(8)))?,
-            };
-            if object == 0 {
-                return Ok(objects);
-            }
-            objects.push(object);
-        }
-        Err(argument())
     }
 
     /// `NSSearchPathForDirectoriesInDomains(directory, mask, expandTilde)`。利用者のドメインの Desktop・Documents・

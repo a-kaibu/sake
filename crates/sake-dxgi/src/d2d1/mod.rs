@@ -62,7 +62,7 @@ pub struct D2d1 {
     /// 生きているオブジェクト。
     objects: SharedObjects<Face, Object>,
     /// 描く間だけ持つ、面のビットマップの番地とその画素。
-    snapshot: Option<(u32, bitmap::Bitmap)>,
+    snapshot: Vec<(u32, bitmap::Bitmap)>,
     /// D2D1CreateFactory が一度でも失敗したか (最初の失敗の後だけ最後のエラーが違う)。
     refused: bool,
 }
