@@ -4,6 +4,8 @@ mod lookup;
 
 pub(crate) use lookup::{Need, Unusable};
 
+use std::borrow::Cow;
+
 use sake_kernel32_core::codepage::{self, CodePage};
 use sake_core::end::Broken;
 use sake_winapi::encoding::Encoding;
@@ -19,6 +21,7 @@ use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Answer, Halt, refuse_fault};
 
 use crate::cases::RegistryCase;
+use crate::classes::Target;
 use crate::machine::Processor;
 use crate::tree::{Known, Node, Registry, Root};
 
@@ -79,9 +82,9 @@ pub(crate) fn len32(len: usize) -> Result<u32, Halt> {
 
 /// ハンドルの指すキーと、ハンドルを開いたときの権利。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Opened {
+pub(crate) struct Opened {
     /// キー。
-    pub id: KeyId,
+    pub(crate) at: Target,
     /// 権利。
     pub rights: KeyRights,
 }
@@ -120,11 +123,11 @@ impl Keys<'_> {
     /// # Errors
     ///
     /// Windows の持つキー。
-    pub(crate) fn whole(&self, id: KeyId) -> Result<&Node, Halt> {
-        let node = self.node(id)?;
+    pub(crate) fn whole(&self, at: Target) -> Result<Cow<'_, Node>, Halt> {
+        let node = self.view(at)?;
         match node.known {
             Known::All => Ok(node),
-            Known::Values | Known::Names | Known::Partial | Known::Installed => Err(refused(RegistryCase::WindowsKeyValuesAndOrder)),
+            Known::Values | Known::Names | Known::Partial | Known::Listed(_) | Known::Installed => Err(refused(RegistryCase::WindowsKeyValuesAndOrder)),
         }
     }
 
@@ -133,11 +136,11 @@ impl Keys<'_> {
     /// # Errors
     ///
     /// 値を測っていない Windows の持つキー。
-    pub(crate) fn valued(&self, id: KeyId) -> Result<&Node, Halt> {
-        let node = self.node(id)?;
+    pub(crate) fn valued(&self, at: Target) -> Result<Cow<'_, Node>, Halt> {
+        let node = self.view(at)?;
         match node.known {
             Known::All | Known::Values => Ok(node),
-            Known::Names | Known::Partial | Known::Installed => Err(refused(RegistryCase::WindowsKeyValuesAndOrder)),
+            Known::Names | Known::Partial | Known::Listed(_) | Known::Installed => Err(refused(RegistryCase::WindowsKeyValuesAndOrder)),
         }
     }
 
@@ -206,7 +209,7 @@ impl Keys<'_> {
 /// `RegCloseKey(キー)`。
 ///
 /// # 契約
-/// - 拒む: HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー
+/// - 拒む: HKEY_CLASSES_ROOT・HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー
 /// - 後: 予め決まったキーは何もせず 0。開いたキーのハンドルは閉じて 0。他は ERROR_INVALID_HANDLE @test(a_key_handle_closes_once) @test(sake::guests registry::the_default_host_matches_windows)
 ///
 /// # Errors
@@ -214,7 +217,7 @@ impl Keys<'_> {
 /// 上の拒むもの。
 pub fn reg_close_key(keys: Keys<'_>, (Hkey(key),): (Hkey,)) -> Result<Answer, Halt> {
     finish(match key {
-        HKEY_CURRENT_USER | HKEY_LOCAL_MACHINE => Ok(()),
+        PREDEFINED_FIRST | HKEY_CURRENT_USER | HKEY_LOCAL_MACHINE => Ok(()),
         PREDEFINED_FIRST.. => Err(refused(RegistryCase::OtherPredefinedKey).into()),
         _ if matches!(keys.handles.get(Handle(key)), Some(Object::Key(..))) => {
             keys.handles.remove(Handle(key));
@@ -227,7 +230,7 @@ pub fn reg_close_key(keys: Keys<'_>, (Hkey(key),): (Hkey,)) -> Result<Answer, Ha
 /// `RegFlushKey(キー)`。sake のレジストリはプロセスの中だけにあるので、書き出すものは無い。
 ///
 /// # 契約
-/// - 拒む: HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー
+/// - 拒む: HKEY_CLASSES_ROOT・HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー
 /// - 後: キーなら 0、消したキーは ERROR_KEY_DELETED、キーでないハンドルは ERROR_INVALID_HANDLE @test(a_key_handle_closes_once) @test(sake::guests regdead::the_default_host_matches_windows) @test(sake::guests registry::the_default_host_matches_windows)
 ///
 /// # Errors
