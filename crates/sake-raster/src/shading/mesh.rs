@@ -12,6 +12,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
+use smallvec::SmallVec;
 use crate::drawing::{Outline, Plane};
 use crate::geom::edge;
 use super::bias::Bias;
@@ -19,6 +20,21 @@ use super::math;
 use super::wire::{self, Cover};
 pub use super::wire::{FillMode, Shape};
 use crate::single::{narrow, nearest_f32, trunc_i32};
+
+/// 置き場を確保せずに持つ、頂点の値の数。
+const VALUES: usize = 16;
+
+/// 三角形を 6 つの端で切った多角形の頂点の数の上限。
+const CORNERS: usize = 9;
+
+/// 頂点の値。
+pub(super) type Values = SmallVec<[f32; VALUES]>;
+
+/// 一つの三角形から作る、塗る三角形の列。
+pub(super) type Faces = SmallVec<[Face; 2]>;
+
+/// 切る多角形。
+type Polygon = SmallVec<[Point; CORNERS]>;
 
 /// 1 画素の分け方。
 const GRID: i64 = 256;
@@ -62,7 +78,7 @@ pub(super) struct Point {
     /// 端までの、内を正とする隔たり。
     pub(super) depths: [f32; 6],
     /// 値。
-    pub(super) values: Vec<f32>,
+    pub(super) values: Values,
 }
 
 impl Point {
@@ -72,7 +88,7 @@ impl Point {
     /// - 後: 手前・奥・左・右・上・下の順の隔たりを持つ @test(cut_faces_cover_the_same_pixels)
     pub(super) fn of(corner: &Corner<'_>) -> Self {
         let position @ [x, y, z, w] = corner.position;
-        Point { position, depths: [z, w - z, w + x, w - x, w - y, w + y], values: corner.values.to_vec() }
+        Point { position, depths: [z, w - z, w + x, w - x, w - y, w + y], values: Values::from_slice(corner.values) }
     }
 
     /// 自らと、`side` 番の端の外の `outer` を結ぶ辺の、端の上の点。
@@ -103,9 +119,9 @@ impl Point {
 ///
 /// # 契約
 /// - 後: 内の頂点と、端を横切る辺の端の上の点を、元の順に並べた多角形 @test(cut_faces_cover_the_same_pixels)
-fn within(points: &[Point], side: usize) -> Vec<Point> {
+fn within(points: &[Point], side: usize) -> Polygon {
     let inside = |point: &Point| point.depths.get(side).is_none_or(|depth| *depth >= 0.0);
-    let mut kept = Vec::new();
+    let mut kept = Polygon::new();
     for (here, next) in points.iter().zip(points.iter().cycle().skip(1)) {
         match (inside(here), inside(next)) {
             (true, true) => kept.push(here.clone()),
@@ -127,7 +143,7 @@ pub(super) struct Spot {
     /// 深さ。
     pub(super) depth: f32,
     /// w の逆数を掛けた値。
-    pub(super) values: Vec<f32>,
+    pub(super) values: Values,
 }
 
 impl Spot {
@@ -168,7 +184,7 @@ pub(super) struct Face {
     /// 深さの平面。
     pub(super) depth: Plane,
     /// 値の平面。
-    pub(super) values: Vec<Plane>,
+    pub(super) values: SmallVec<[Plane; VALUES / 2]>,
     /// 面の上で時計回りの三角形か。
     pub(super) clockwise: bool,
 }
@@ -230,15 +246,15 @@ pub(super) struct Facing<'a> {
 ///
 /// # 契約
 /// - 後: 冒頭の規則の三角形。全ての頂点が同じ端の外か、位置が数でなければ無い @test(cut_faces_cover_the_same_pixels) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-pub(super) fn faces(corners: &[Corner<'_>; 3], view: &Viewport, facing: Facing<'_>) -> Vec<Face> {
+pub(super) fn faces(corners: &[Corner<'_>; 3], view: &Viewport, facing: Facing<'_>) -> Faces {
     let Facing { cull, clips, bias, fill } = facing;
     if fill == FillMode::Edges {
         return wire::edges(corners, view, cull, clips);
     }
     let first = if clips { 0 } else { 2 };
-    let mut points: Vec<Point> = corners.iter().map(Point::of).collect();
+    let mut points: Polygon = corners.iter().map(Point::of).collect();
     if points.iter().flat_map(|point| point.depths).any(f32::is_nan) {
-        return Vec::new();
+        return Faces::new();
     }
     let leftmost = points.iter().enumerate().reduce(|best, next| if leads(next.1.position, best.1.position) { next } else { best }).map(|(at, _)| at);
     points.rotate_left(leftmost.absent(Absent::Omitted, 0));
@@ -246,17 +262,17 @@ pub(super) fn faces(corners: &[Corner<'_>; 3], view: &Viewport, facing: Facing<'
         let outside = |point: &&Point| point.depths.get(side).is_some_and(|depth| *depth < 0.0);
         match points.iter().filter(outside).count() {
             0 => {}
-            count if count == points.len() => return Vec::new(),
+            count if count == points.len() => return Faces::new(),
             _ => points = within(&points, side),
         }
     }
-    let mut spots = Vec::new();
+    let mut spots: SmallVec<[Spot; CORNERS]> = SmallVec::new();
     for point in &points {
         if point.position.last().is_some_and(|w| *w > 0.0) {
             spots.push(Spot::of(point, view));
         }
     }
-    let Some((base, rest)) = spots.split_first() else { return Vec::new() };
+    let Some((base, rest)) = spots.split_first() else { return Faces::new() };
     rest.windows(2).filter_map(|pair| if let [here, next] = pair { Face::new([base, here, next], cull, bias) } else { None }).collect()
 }
 
