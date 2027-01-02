@@ -126,14 +126,14 @@ proptest::proptest! {
     fn the_largest_side_is_taken_by_the_writer(short in 1_u32..4) {
         let png = png_write::Header { width: Container::Png.largest_side(), height: short, sample: png_write::Sample::Gray8, per_metre: None, colors: &[], filtering: png_write::Filtering::Adaptive };
         proptest::prop_assert!(png_write::Writer::new(&png).is_some());
-        let jpeg = jpeg_write::Header { width: Container::Jpeg.largest_side(), height: short, pixels: jpeg_write::Pixels::Gray, density: [0, 0] };
+        let jpeg = jpeg_write::Header { width: Container::Jpeg.largest_side(), height: short, pixels: jpeg_write::Pixels::Gray, jfif: None, quality: jpeg_write::Quality::default(), sampling: jpeg_write::Sampling::default() };
         proptest::prop_assert!(jpeg_write::Writer::new(&jpeg).is_some());
     }
 
     /// 行を渡し終えた書き手を閉じると、一度に作るファイルと同じになる。
     #[test]
     fn a_finished_coder_completes_the_file(width in 1_u32..20, height in 1_u32..20, level: u8) {
-        let header = jpeg_write::Header { width, height, pixels: jpeg_write::Pixels::Gray, density: [1, 2] };
+        let header = jpeg_write::Header { width, height, pixels: jpeg_write::Pixels::Gray, jfif: Some([1, 2]), quality: jpeg_write::Quality::default(), sampling: jpeg_write::Sampling::default() };
         let rows = vec![level; sake_num::host_len(width.saturating_mul(height))];
         let mut writer = jpeg_write::Writer::new(&header).ok_or_else(|| proptest::test_runner::TestCaseError::fail("header"))?;
         let mut file = writer.rows(&rows).ok_or_else(|| proptest::test_runner::TestCaseError::fail("rows"))?;
