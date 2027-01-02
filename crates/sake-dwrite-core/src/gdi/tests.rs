@@ -176,7 +176,7 @@ proptest! {
     /// 命令を持つ面の字は、命令か自然な測り方の決める 1 つの画素の数。比例の書体は em の大きさ以下。
     #[test]
     fn a_letter_takes_the_advance_of_its_face(glyph in 3_u16..300, ppem in 9_u16..32, natural: bool) {
-        let file = sake_font::sysface::FontFile::parse(&sake_testkit::machine_font("verdana.ttf").unwrap()).unwrap();
+        let file = sake_font::sysface::FontFile::parse(sake_testkit::machine_font("verdana.ttf").unwrap()).unwrap();
         let on = Faced { file: &file, face: &file.faces[0], index: 0 };
         let units = file.extent(0, glyph).unwrap().width;
         let grid = Grid::new(f32::from(ppem), 1.0, 1.0).unwrap();
