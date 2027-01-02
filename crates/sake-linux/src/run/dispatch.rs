@@ -162,6 +162,10 @@ impl<M: Machine> Processes<M> {
                 Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
             },
             calls::Outcome::Renamed { renaming, value } => return self.renamed(memories, task, (&renaming, value)),
+            calls::Outcome::Remote(access) => {
+                let value = self.access_memory(memories, task, disk, &access)?;
+                return Self::answer(memories, task, value);
+            }
             calls::Outcome::Told(read) => {
                 let clocks = clocks(host);
                 let value = self.tell(memories, task, disk, read, clocks)?;

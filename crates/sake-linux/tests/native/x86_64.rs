@@ -259,3 +259,12 @@ fn x86_64_watchpoints_behave_like_linux() {
         guest.compare64_shaped(&[scene], &[], |seen| super::watchpoint::on_this_cpu(scene, seen)).unwrap();
     }
 }
+
+/// `/proc/<番号>/mem` の場面を、64 ビットのプロセスと x86-64 の機械で比べる。
+#[test]
+fn x86_64_proc_memory_behaves_like_linux() {
+    let guest = place(guests::PROC_MEMORY).unwrap();
+    for scene in super::procmem::SCENES {
+        guest.compare64(&[scene], &[]).unwrap();
+    }
+}

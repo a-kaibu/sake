@@ -18,6 +18,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if matches!(call, Call::Break | Call::Map | Call::MapBytes | Call::Unmap | Call::Execute | Call::ExecuteAt) {
             self.observe()?;
         }
+        if let Some(access) = self.remote_access(call, request.arguments)? {
+            return Ok(Outcome::Remote(access));
+        }
         match call {
             Call::Exit => {
                 let [code, ..] = first32.to_le_bytes();
