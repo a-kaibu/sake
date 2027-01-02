@@ -102,7 +102,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// stat64(2) と lstat64(2): `name` の指すものを `at` へ書く。
-    #[flux_rs::spec(fn(&mut Self, u64, u64, bool) -> Result<(u64, u64), Stop>)]
+    #[flux_rs::spec(fn(&mut Self, u64, u64, Links) -> Result<(u64, u64), Stop>)]
     pub(super) fn stat(&mut self, name: u64, at: u64, follow: Links) -> Answer {
         let path = self.text(name)?;
         let stat = self.files.stat(Path::here(&path), follow)?;
