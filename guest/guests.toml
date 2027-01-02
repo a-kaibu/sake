@@ -6554,6 +6554,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "comboshow"
+about = "画面に出した ComboBox の色の知らせと画素 (`guest/comboshow.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "combomake"
 about = "ダイアログの外で作る ComboBox を問うゲスト (`guest/combomake.c`)。"
 golden = true
@@ -11068,6 +11074,17 @@ golden = true
 [[guest]]
 name = "x64wsasocket"
 about = "x64 の ws2_32 の WSASocketA・WSASocketW のゲスト (`guest/x64wsasocket.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "wsaioctl"
+about = "ws2_32 の WSAIoctl のゲスト (`guest/wsaioctl.c`)。"
+golden = true
+
+[[guest]]
+name = "x64wsaioctl"
+about = "x64 の ws2_32 の WSAIoctl のゲスト (`guest/x64wsaioctl.c`)。"
 golden = true
 machine = "x64"
 
