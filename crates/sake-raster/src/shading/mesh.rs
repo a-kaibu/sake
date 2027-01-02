@@ -1,7 +1,8 @@
 //! 頂点シェーダーの答えから、塗る三角形 ([`Face`]) を作る。
 //!
 //! CI の Windows の描画装置 (Microsoft Basic Render Driver) の規則 (guest/d3d11draw.golden):
-//! - 三角形の頂点は、面の上で一番左 (同じなら一番下) のものから数える。平面の元と、切った多角形を分ける扇の要は、この順の初めの頂点。
+//! - 三角形の頂点は、w で割る前の x が一番小さい (同じなら y が一番小さい) ものから数える。平面の元と、切った多角形を分ける扇の要は、この順の
+//!   初めの頂点 (guest/d3d11depthbits.golden)。
 //! - 三角形は、同次の座標で範囲の端 (手前・奥・左・右・上・下) を越える頂点があるときだけ、越えた端で順に切る。切った点の値は、内の頂点から
 //!   外の頂点へ向けて補間する。
 //! - 頂点の位置は w で割って描く範囲へ写し、1/256 画素へ、半分は偶数へ丸める。画素の値の平面は丸めた位置から求める。
@@ -204,12 +205,12 @@ impl Face {
     }
 }
 
-/// 面の上の `next` が `best` より先の頂点か。
+/// w で割る前の位置 `next` の頂点が `best` より先の頂点か。
 ///
 /// # 契約
-/// - 後: 左か、同じ左で下なら `true` @test(cut_faces_cover_the_same_pixels) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-fn leads([x, y]: [f32; 2], [left, bottom]: [f32; 2]) -> bool {
-    x < left || (x == left && y > bottom)
+/// - 後: x が小さいか、同じ x で y が小さければ `true` @test(cut_faces_cover_the_same_pixels) @test(sake::guests d3d11depthbits::the_default_host_matches_windows)
+fn leads([x, y, ..]: [f32; 4], [left, bottom, ..]: [f32; 4]) -> bool {
+    x < left || (x == left && y < bottom)
 }
 
 /// 三角形の面の扱い。
@@ -239,8 +240,7 @@ pub(super) fn faces(corners: &[Corner<'_>; 3], view: &Viewport, facing: Facing<'
     if points.iter().flat_map(|point| point.depths).any(f32::is_nan) {
         return Vec::new();
     }
-    let places: Vec<[f32; 2]> = points.iter().map(|point| Spot::of(point, view).grid).collect();
-    let leftmost = places.iter().enumerate().reduce(|best, next| if leads(*next.1, *best.1) { next } else { best });
+    let leftmost = points.iter().enumerate().reduce(|best, next| if leads(next.1.position, best.1.position) { next } else { best });
     points.rotate_left(leftmost.map(|(at, _)| at).absent(Absent::Omitted, 0));
     for side in first..6 {
         let outside = |point: &&Point| point.depths.get(side).is_some_and(|depth| *depth < 0.0);
