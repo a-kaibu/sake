@@ -4,6 +4,7 @@ use sake::win::ctx::Ctx;
 use sake_d2d1_core::unknown::Counting;
 use sake::win::step::{Guest, Halt};
 use sake_d2d1_core::References;
+use sake_d2d1_core::paints::Painting;
 use sake_d2d1_core::figures::{Figure, Figures, Objects};
 
 use sake_d2d1_core::state::Block;
@@ -35,6 +36,10 @@ impl Objects for D2d1 {
             Body::Stroke(stroke) => Some(Figure::Stroke(stroke)),
             Body::Path(..) | Body::Block(..) => None,
         }
+    }
+
+    fn shape(&self, at: u32) -> Result<Option<sake_vector::figure::Figure>, D2d1Case> {
+        Painting::figure(self, at).map(|(_, figure)| figure)
     }
 
     fn block(&mut self, at: u32) -> Option<&mut Block> {

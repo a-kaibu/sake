@@ -10,7 +10,7 @@ impl<E: Loader<A, Module = M>, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E
     /// 見張りを残す (API の呼び出しや実行量の区切りで戻るたびにつなぎ直さない)。
     ///
     /// # 契約
-    /// - 後: 別のメモリなら置き場を空にしてコードの頁を外す。前の実行の終わりに封じた印が保たれていればつなぎを残し、そうでなければ外して見張りも外す @test(links_survive_between_runs_until_what_they_rely_on_changes) @test(another_memory_with_the_same_generations_is_translated_again)。別のメモリなら真 (番地で覚えたことは、もう当てはまらない)
+    /// - 後: 別のメモリなら置き場を空にしてコードの頁を外す。前の実行の終わりに封じた印が保たれていればつなぎを残し、そうでなければ外して、つないで見張った頁があれば見張りも外す @test(links_survive_between_runs_until_what_they_rely_on_changes) @test(another_memory_with_the_same_generations_is_translated_again)。別のメモリなら真 (番地で覚えたことは、もう当てはまらない)
     pub(crate) fn resume<B: Backing<A, P>>(&mut self, bus: &mut B, gate: Option<Gate<A>>) -> bool {
         let other = self.space != Some(bus.space());
         if other {
@@ -20,7 +20,9 @@ impl<E: Loader<A, Module = M>, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E
         }
         if !self.chain.resume(bus, gate) {
             self.unlink();
-            bus.unwatch();
+            if self.chain.take_watching() {
+                bus.unwatch();
+            }
         }
         other
     }

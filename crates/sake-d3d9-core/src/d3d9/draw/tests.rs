@@ -4,7 +4,7 @@ use sake_raster::geom::Size;
 use proptest::collection::vec;
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 use crate::d3d9::bits::{A8R8G8B8, X8R8G8B8};
-use super::{Covering, Drawn, Plan, Primitive, Refusal, Scene};
+use super::{Covering, Drawn, Figure, Lines, Plan, Primitive, Refusal, Scene};
 use crate::d3d9::state::{Key, Layout, State};
 use crate::d3d9::surface::{Shape, Viewport};
 use sake_raster::drawing::Drawing;
@@ -56,7 +56,7 @@ fn bytes(points: &[(i16, i16)]) -> Vec<u8> {
 
 /// `state` の装置で `points` の `kind` を描く命令。
 fn drawn(state: &State, kind: Primitive, points: &[(i16, i16)]) -> Drawn {
-    Plan::new(scene(state), kind, &bytes(points), STRIDE).and_then(|plan| plan.strokes(None)).expect("測った組")
+    Plan::new(scene(state), Figure::Triangles(kind), &bytes(points), STRIDE).and_then(|plan| plan.strokes(None)).expect("測った組")
 }
 
 /// 命令を塗った面の、画素ごとに塗ったか。
@@ -157,7 +157,7 @@ proptest! {
     fn any_bytes_get_an_answer(vertices in vec(any::<u8>(), 0..200), stride in 0usize..64, kind in kinds(), form in prop_oneof![Just(0x144u32), Just(0x1C4), any::<u32>()]) {
         let mut state = state(CULL_NONE);
         prop_assert_eq!(state.put(Key::Layout, Layout::Form(form).words().as_slice().into()), None);
-        match Plan::new(scene(&state), kind, &vertices, stride).and_then(|plan| plan.strokes(None)) {
+        match Plan::new(scene(&state), Figure::Triangles(kind), &vertices, stride).and_then(|plan| plan.strokes(None)) {
             Ok(_) => prop_assert!(matches!(form, 0x144 | 0x1C4) && stride >= STRIDE),
             Err(refusal) => prop_assert_eq!(refusal, Refusal::Vertex),
         }
@@ -167,7 +167,7 @@ proptest! {
 /// 測っていない組は、その理由で拒む。
 #[test]
 fn unmeasured_scenes_are_refused() {
-    let plan = |scene: Scene<'_>| Plan::new(scene, Primitive::List, &bytes(&[(0, 0), (160, 0), (0, 160)]), STRIDE).map(|_| ());
+    let plan = |scene: Scene<'_>| Plan::new(scene, Figure::Triangles(Primitive::List), &bytes(&[(0, 0), (160, 0), (0, 160)]), STRIDE).map(|_| ());
     let plain = state(CULL_NONE);
     assert_eq!(plan(scene(&plain)), Ok(()));
     assert_eq!(plan(Scene { depth: Covering::Short, state: &with(&plain, 7, 0), ..scene(&plain) }), Err(Refusal::Depth));
@@ -179,8 +179,21 @@ fn unmeasured_scenes_are_refused() {
     assert_eq!(on(X8R8G8B8, false), Err(Refusal::State));
     assert_eq!(on(A8R8G8B8, false), Ok(()));
     assert_eq!(on(A8R8G8B8, true), Err(Refusal::CountedAlphaTest));
-    assert_eq!([0, 7].map(Primitive::from_word), [Ok(None); 2]);
-    assert_eq!([1, 2, 3, 8].map(Primitive::from_word), [Err(Refusal::Primitive); 4]);
+    assert_eq!([0, 7].map(Figure::from_word), [Ok(None); 2]);
+    assert_eq!([1, 8].map(Figure::from_word), [Err(Refusal::Primitive); 2]);
+    assert_eq!([2, 3].map(Figure::from_word), [Lines::List, Lines::Strip].map(|lines| Ok(Some(Figure::Lines(lines)))));
+}
+
+/// 線は、測った組だけを描き、他はその理由で拒む。
+#[test]
+fn unmeasured_line_scenes_are_refused() {
+    let plan = |scene: Scene<'_>| Plan::new(scene, Figure::Lines(Lines::Strip), &bytes(&[(0, 0), (160, 0), (0, 160)]), STRIDE).and_then(|plan| plan.strokes(None)).map(|drawn| drawn.strokes.len());
+    let plain = state(CULL_NONE);
+    assert_eq!(plan(scene(&plain)), Ok(2));
+    assert_eq!(plan(Scene { counted: true, ..scene(&plain) }), Err(Refusal::State), "覆う画素を数えている");
+    assert_eq!(plan(Scene { target: target(A8R8G8B8), ..scene(&plain) }), Err(Refusal::State), "アルファのある描く先");
+    assert_eq!(plan(scene(&with(&plain, 176, 1))), Err(Refusal::State), "アンチエイリアスの線");
+    assert_eq!(plan(scene(&with(&with(&with(&plain, 27, 1), 19, 5), 20, 6))), Err(Refusal::State), "混ぜる");
 }
 
 /// `base` の描画の状態の番号 `number` を `value` にした状態。

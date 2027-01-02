@@ -57,6 +57,8 @@ pub(super) struct Instance {
     pub(super) ready: VecDeque<Step>,
     /// 直前に使った鎖の番号。
     pub(super) chain_number: u64,
+    /// 時間切れ以外で、要求を終えるために task_work を持たせるスレッド。
+    pub(super) woken: Vec<u32>,
 }
 
 /// 答えを待っている `enter`。
@@ -70,13 +72,26 @@ pub(super) struct Waiter {
 
 /// 開いている輪の全て。全てのプロセスで分け合う。
 #[derive(Debug, Default)]
-pub(crate) struct Rings(BTreeMap<u64, Instance>, u64);
+pub(crate) struct Rings(BTreeMap<u64, Instance>, u64, BTreeSet<u32>);
 
 impl Rings {
     /// 新しい固定の番号。
     pub(super) const fn number_pin(&mut self) -> u64 {
         self.1 = self.1.saturating_add(1);
         self.1
+    }
+
+    /// スレッド `threads` の要求の答えを置いた (Linux ではそのスレッドの task_work)。待っているそのスレッドは起こされる。
+    pub(crate) fn note(&mut self, threads: Vec<u32>) {
+        self.2.extend(threads);
+    }
+
+    /// `thread` が前に尋ねた後で起こされたか。
+    ///
+    /// # 契約
+    /// - 後: 次に起こされるまで偽 @test(uring::rings_are_waited_on_like_linux)
+    pub(crate) fn take_notified(&mut self, thread: u32) -> bool {
+        self.2.remove(&thread)
     }
 
     /// 番号 `id` の固定したページ。

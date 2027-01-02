@@ -132,6 +132,21 @@ fn links_survive_between_runs_until_what_they_rely_on_changes() {
     assert!(pair.links.0 <= pair.blocks(), "つないだ回数 {} が置いたブロック {} より多い (API から戻るたびにつなぎ直している)", pair.links.0, pair.blocks());
 }
 
+/// 同じメモリで、何もつないでいない別の統括が合間に実行しても (64 ビットのプログラムの実行では 32 ビットの統括が
+/// 交互に走る)、見張りを外さないので、つないだブロックはそのまま残る。
+#[test]
+fn another_translator_between_runs_keeps_the_links() {
+    let (ram, cpu) = api_loop();
+    let mut pair = Pair::new(ram, cpu);
+    let mut other = jit(Limits::DEFAULT);
+    let rounds = pair.api_rounds(Some(GATE), |pair, _| {
+        let mut cpu = pair.got.0;
+        assert_eq!(other.run(&mut cpu, &mut pair.got.1, None, 0).unwrap().exit, Exit::Budget);
+    });
+    assert_eq!(rounds, ROUNDS);
+    assert!(pair.links.0 <= pair.blocks(), "つないだ回数 {} が置いたブロック {} より多い (別の統括が見張りを外している)", pair.links.0, pair.blocks());
+}
+
 /// 印を持たないメモリでは封じず、実行のたびにつなぎ直す (対応が変わったかを知る手立てが無い)。
 #[test]
 fn a_memory_without_a_stamp_relinks_every_run() {

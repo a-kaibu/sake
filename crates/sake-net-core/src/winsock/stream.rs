@@ -15,7 +15,7 @@ use std::collections::VecDeque;
 
 use super::{Denied, Machine};
 use crate::inet::outbound::Secure;
-use crate::inet::{ANY, Claim, Endpoint, Transport};
+use crate::inet::{ANY, Claim, Endpoint, Group, Transport};
 use crate::local::{Ends, Trouble};
 
 mod io;
@@ -171,7 +171,7 @@ impl<O: Copy + Ord> Machine<O> {
         self.records.entry(number).or_default().dial();
         let mut local = self.ports.endpoint(number);
         if local.port == 0 {
-            let claim = Claim { transport: Transport::Stream, wanted: Endpoint { address: ANY, port: 0 }, reuse: false };
+            let claim = Claim { transport: Transport::Stream, wanted: Endpoint { address: ANY, port: 0 }, reuse: false, group: Group::Alone };
             self.ports.bind(number, claim, crate::inet::Right::Privileged).map_err(super::refused)?;
             local = self.ports.endpoint(number);
         }
@@ -193,7 +193,7 @@ impl<O: Copy + Ord> Machine<O> {
         self.streams.join(Ends { first: number, second: end });
         self.sides.insert(number, Side::joined(local, to));
         self.sides.insert(end, Side::joined(to, local));
-        self.ports.adopt(end, Claim { transport: Transport::Stream, wanted: to, reuse: false });
+        self.ports.adopt(end, Claim { transport: Transport::Stream, wanted: to, reuse: false, group: Group::Alone });
         if let Some(queue) = self.queues.get_mut(&listener) {
             queue.waiting.push_back(end);
         }

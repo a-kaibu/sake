@@ -64,6 +64,33 @@ pub enum Right {
     Ordinary,
 }
 
+/// port を分け合う組の頼み (`SO_REUSEPORT`)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub enum Group {
+    /// 組に入らない。
+    #[default]
+    Alone,
+    /// 同じ利用者の組に入る。
+    Joined {
+        /// ソケットを作った利用者。
+        owner: u32,
+    },
+}
+
+impl Group {
+    /// 二つの頼みが同じ組か。
+    ///
+    /// # 契約
+    /// - 後: 双方が同じ利用者の組に入る時だけ `true` @test(sake-net-core inet::group::tests::only_one_owner_shares)
+    #[must_use]
+    pub const fn shares(self, other: Group) -> bool {
+        match (self, other) {
+            (Group::Joined { owner: mine }, Group::Joined { owner: theirs }) => mine == theirs,
+            (Group::Alone, _) | (_, Group::Alone) => false,
+        }
+    }
+}
+
 /// port を頼む中身。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Claim {
@@ -73,6 +100,8 @@ pub struct Claim {
     pub wanted: Endpoint,
     /// 使い回しを頼んだ。
     pub reuse: bool,
+    /// port を分け合う組。
+    pub group: Group,
 }
 
 /// port を持てない理由。

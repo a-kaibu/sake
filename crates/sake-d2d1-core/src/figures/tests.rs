@@ -1,3 +1,4 @@
+use sake_vector::figure::{Figure as Shape, Outline};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_vector::stroke::Transformed;
@@ -33,6 +34,14 @@ impl Objects for Held {
             5 => Some(Figure::Transformed(1, &self.matrix)),
             6 => Some(Figure::Stroke(&self.stroke)),
             _ => None,
+        }
+    }
+
+    fn shape(&self, at: u32) -> Result<Option<Shape>, D2d1Case> {
+        match at {
+            1 => Ok(Some(Shape::of(Outline::rectangle([self.rectangle[0], self.rectangle[1], self.rectangle[2], self.rectangle[3]])))),
+            2 => Ok(None),
+            _ => Err(D2d1Case::NotObject),
         }
     }
 
@@ -143,5 +152,20 @@ proptest! {
         prop_assert_eq!(words(&mut world.memory, 0x140, 14), [&older[..], &state[12..]].concat());
         prop_assert!(get_description1(world.figures(), (ComObject(1), Va::new(0x140))).is_err());
         prop_assert!(set_description1(world.figures(), (ComObject(7), Va::new(0))).is_err());
+    }
+}
+
+proptest! {
+    #[test]
+    fn bounds_are_written(edges in prop::collection::vec(-100i16..100, 4)) {
+        let bits = [0, 1, 2, 3].map(|at| f32::from(edges[at]).to_bits());
+        let mut world = world([bits[0], bits[1], bits[2], bits[3], 0, 0], Vec::new());
+        let out = Va::new(0x100);
+        let ordered = [edges[0].min(edges[2]), edges[1].min(edges[3]), edges[0].max(edges[2]), edges[1].max(edges[3])];
+        prop_assert_eq!(get_bounds(world.figures(), (ComObject(1), Va::new(0), out)), Ok(Answer::new(0)));
+        prop_assert_eq!(words(&mut world.memory, 0x100, 4), ordered.map(|edge| f32::from(edge).to_bits()).to_vec());
+        prop_assert_eq!(get_bounds(world.figures(), (ComObject(2), Va::new(0), out)), Ok(Answer::new(0x8899_0001)));
+        prop_assert!(get_bounds(world.figures(), (ComObject(3), Va::new(0), out)).is_err());
+        prop_assert!(get_bounds(world.figures(), (ComObject(1), Va::new(0), Va::new(0))).is_err());
     }
 }

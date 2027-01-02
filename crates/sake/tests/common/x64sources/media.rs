@@ -28,6 +28,7 @@ const X64_MEDIA_SOURCES: &[&str] = &[
     include_str!("../../../../../guest/gdippn2.c"),
     include_str!("../../../../../guest/gdippmd.c"),
     include_str!("../../../../../guest/gdippca.c"),
+    include_str!("../../../../../guest/gdipcua.c"),
     include_str!("../../../../../guest/gdippen-imports.h"),
     include_str!("../../../../../guest/gdipcap.c"),
     include_str!("../../../../../guest/gdipcap-imports.h"),
@@ -82,4 +83,5 @@ const X64_MEDIA_SOURCES: &[&str] = &[
     include_str!("../../../../../guest/profnames.c"), include_str!("../../../../../guest/x64profnames.c"), include_str!("../../../../../guest/profile.c"), include_str!("../../../../../guest/x64profile.c"), include_str!("../../../../../guest/profilew.c"), include_str!("../../../../../guest/x64profilew.c"), include_str!("../../../../../guest/profwrite.c"), include_str!("../../../../../guest/x64profwrite.c"),
     include_str!("../../../../../guest/services.c"),
     include_str!("../../../../../guest/trayicon.c"),
+    include_str!("../../../../../guest/appmodel.c"),
 ];

@@ -166,9 +166,23 @@ impl Pipeline {
             (None | Some(_), _) => None,
         }
     }
+
+    /// 頂点 `ends` を結ぶ線の画素を測った組か。
+    ///
+    /// # 契約
+    /// - 後: テクスチャ無しで、混ぜもアルファの試験も二つ目の色も無く、色が同じか位置が 1/256 画素の格子の上なら真 @test(sake::guests d3d9line::the_default_host_matches_windows)
+    #[must_use]
+    pub fn traces(self, ends: &[Corner; 2]) -> bool {
+        let [from, to] = ends;
+        self.blend == Blend::Replace
+            && self.floor.is_none()
+            && !self.specular
+            && !matches!(self.opacity, Opacity::Product | Opacity::Sum)
+            && (from.color == to.color || exact(ends))
+    }
 }
 
 /// 位置がどれも 1/256 画素の格子の上に在るか。
-fn exact(corners: &[Corner; 3]) -> bool {
+fn exact(corners: &[Corner]) -> bool {
     corners.iter().flat_map(|corner| corner.place).all(|at| (at * 256.0).fract() == 0.0)
 }

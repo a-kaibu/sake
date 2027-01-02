@@ -20,7 +20,7 @@ impl<S: Store> Files<S> {
     /// プロセスと開いたものの使っている節の全て。
     pub(crate) fn users(&self) -> Answer<Vec<NodeId>> {
         let mut descriptors = Vec::new();
-        let mut holds = self.tree.places();
+        let mut holds: Vec<NodeId> = self.tree.places().iter().map(|spot| spot.node).collect();
         for (_, parked) in self.others.values() {
             descriptors.push(parked);
         }

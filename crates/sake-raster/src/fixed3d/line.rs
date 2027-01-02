@@ -5,13 +5,62 @@
 
 use std::ops::Range;
 
-use super::cover::places;
+use super::clip::along;
+use super::cover::{places, snap};
 use crate::geom::Point;
 
 /// 列を横切る所の上の端 (半画素の次の単精度の数)。
 const OVER: f32 = 0.500_000_06;
 /// 端を動かす量。
 const NUDGE: f32 = 1.0 / 256.0;
+
+/// 線 `a` から `b` の、大きさ `size` の描く先の中の部分の、両端の割合。
+///
+/// # 契約
+/// - 拒む: 両端が同じ辺の外にあるか、描く先に掛からなければ `None`
+/// - 後: 外に端のある辺だけを、画素の端で切った割合 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+fn inside([ax, ay]: [f32; 2], [bx, by]: [f32; 2], [width, height]: [f32; 2]) -> Option<[f32; 2]> {
+    let (mut start, mut end) = (0.0f32, 1.0f32);
+    for (one, two, size) in [(ax, bx, width), (ay, by, height)] {
+        let at = |edge: f32| (edge - one) / (two - one);
+        match (one < 0.0, two < 0.0) {
+            (true, true) => return None,
+            (true, false) => start = start.max(at(-0.5)),
+            (false, true) => end = end.min(at(-0.5)),
+            (false, false) => {}
+        }
+        match (one > size, two > size) {
+            (true, true) => return None,
+            (true, false) => start = start.max(at(size - 0.5)),
+            (false, true) => end = end.min(at(size - 0.5)),
+            (false, false) => {}
+        }
+    }
+    (start <= end).then_some([start, end])
+}
+
+/// 画素の単位の両端 `ends` の線の、大きさ `size` の面の中の部分の、両端の 1/256 画素の位置と元の線の上の割合。`own` の立つ端は右と下の画素の端で止める。
+///
+/// # 契約
+/// - 拒む: 両端が同じ辺の外にあるか、面に掛からなければ `None`
+/// - 後: 切った割合の位置を 1/256 画素へ丸めた両端 @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d9line::the_default_host_matches_windows)
+pub(crate) fn clipped([start, end]: [[f32; 2]; 2], size @ [width, height]: [f32; 2], own: [bool; 2]) -> Option<[(Point<i32>, f32); 2]> {
+    let [first, last] = inside(start, end, size)?;
+    let ([ax, ay], [bx, by]) = (start, end);
+    let at = |t: f32, own: bool| {
+        let place = if t == 0.0 {
+            start
+        } else if t == 1.0 {
+            end
+        } else {
+            [along(ax, bx, t), along(ay, by, t)]
+        };
+        let [x, y] = place;
+        (snap(if own { [x.min(width - 0.5), y.min(height - 0.5)] } else { place }), t)
+    };
+    let [one, two] = own;
+    Some([at(first, one), at(last, two)])
+}
 
 /// 光らせる画素を決める線。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -62,7 +111,7 @@ impl Line {
     /// # 契約
     /// - 拒む: 両端が一つの画素の菱形の中で、何も光らせなければ `None`
     /// - 後: 端を動かした線 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    pub(super) fn new(from: Point<i32>, to: Point<i32>) -> Option<Self> {
+    pub(crate) fn new(from: Point<i32>, to: Point<i32>) -> Option<Self> {
         let [from, to] = [from, to].map(|end| places(end).map(|at| at + 0.5));
         Self::between(from, to)
     }

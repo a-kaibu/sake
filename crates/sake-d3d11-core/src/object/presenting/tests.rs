@@ -61,4 +61,23 @@ proptest! {
         let statistics = get_frame_statistics(machine(&objects, &mut bytes), args);
         prop_assert_eq!(statistics.is_err(), index == 0);
     }
+
+    #[test]
+    fn only_a_chain_without_an_output_falls_back(numerator in any::<u32>(), windowed in 0u32..3, output in any::<bool>()) {
+        let full = [numerator, 1, 0, 0, windowed];
+        let made = windowing(full, output);
+        prop_assert_eq!(made.is_err(), windowed == 0 && output);
+        if let Ok((kept, status)) = made {
+            prop_assert_eq!(kept, [numerator, 1, 0, 0, 1]);
+            prop_assert_eq!(status, if windowed == 0 { OCCLUDED } else { 0 });
+        }
+    }
+
+    #[test]
+    fn a_chain_without_an_output_cannot_fill_a_screen(full in 1u32..3) {
+        let objects = a_chain(1, 0);
+        let mut bytes = memory(0);
+        let answer = set_fullscreen_state(machine(&objects, &mut bytes), (ComObject(THIS), Bool32(full), ComObject(0)));
+        prop_assert_eq!(answer, Ok(Answer::new(0x887A_0004)));
+    }
 }

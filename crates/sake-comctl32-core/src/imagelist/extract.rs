@@ -67,7 +67,7 @@ impl Operation for GetIcon {
                 let first = !std::mem::replace(state.extracted, true);
                 Ok(Step::Done(if first { Answer::fail(WinError::code::<0>(), icon) } else { Answer::new(icon) }))
             }
-            Told::Ran(_) | Told::Shape(_) | Told::Handle(_) | Told::Surveyed(_) | Told::Icon(_) => Err(Halt::Broken(Broken::State("アイコンの答え"))),
+            Told::Ran(_) | Told::Shape(_) | Told::Handle(_) | Told::Surveyed(_) | Told::Pixels(_) | Told::Icon(_) => Err(Halt::Broken(Broken::State("アイコンの答え"))),
         }
     }
 }
