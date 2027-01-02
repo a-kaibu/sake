@@ -20875,3 +20875,10 @@ codepage = 1252
 name = "d3d7halxf"
 about = "Direct3D 7 の HAL の装置の、変換する頂点の描画のゲスト (`guest/d3d7halxf.c`)。"
 golden = true
+
+[[guest]]
+name = "playemf"
+about = "PlayEnhMetaFile のゲスト (`guest/playemf.c`)。"
+golden = true
+exit = 42
+codepage = 1252
