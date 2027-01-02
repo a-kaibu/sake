@@ -95,7 +95,7 @@ pub struct Shape {
     /// DDSCAPS_ZBUFFER の面か。
     pub depth: bool,
     /// 幅と高さ。
-    pub size: (u32, u32),
+    pub size: sake_raster::geom::Size<u32>,
 }
 
 impl Shape {
@@ -118,7 +118,7 @@ impl Shape {
     /// - 後: 大きさが同じか、片方だけがテクスチャ。IDirectDrawSurface7 はさらに、片方だけが深度の面 @kani(ddraw_attached_kinds) @test(shapes_decide_the_link) @test(sake::guests ddattach::the_default_host_matches_windows)
     #[must_use]
     pub const fn takes(self, held: Self, version: SurfaceVersion) -> bool {
-        let fits = self.texture != held.texture || (self.size.0 == held.size.0 && self.size.1 == held.size.1);
+        let fits = self.texture != held.texture || (self.size.width == held.size.width && self.size.height == held.size.height);
         match version {
             SurfaceVersion::First | SurfaceVersion::Second | SurfaceVersion::Third | SurfaceVersion::Fourth => fits,
             SurfaceVersion::Seventh => fits && self.depth != held.depth,

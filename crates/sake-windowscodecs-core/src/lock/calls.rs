@@ -15,7 +15,7 @@ mod tests;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Held {
     /// 矩形の幅と高さ。
-    pub size: (u32, u32),
+    pub size: sake_geom::Size<u32>,
     /// 行の幅。
     pub stride: u32,
     /// 置き場のバイト数。
@@ -62,7 +62,7 @@ impl State<'_> {
 /// - 後: NULL は E_INVALIDARG。他は矩形の幅と高さを書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake_windowscodecs_core::lock::calls::tests::the_lock_is_told)
 pub fn get_size(mut state: State<'_>, (this, width, height): (ComObject, Va, Va)) -> Result<Answer, Halt> {
     let held = state.at(this)?;
-    settled(state.pair((width, height), held.size))
+    settled(state.pair((width, height), (held.size.width, held.size.height)))
 }
 
 /// IWICBitmapLock::GetStride。

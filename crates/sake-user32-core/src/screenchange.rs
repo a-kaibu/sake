@@ -148,7 +148,7 @@ fn test(mut view: View<'_>, call: Call) -> Changed {
     // dmSize の語の上の半分は dmDriverExtra で、答えを変えない。
     let [sizes, fields] = view.guest.words::<2>(call.devmode.wrapping_add(size_at))?;
     let [bits, width, height, display, frequency] = view.guest.words::<5>(call.devmode.wrapping_add(bits_at))?;
-    let asked = Asked { size: sizes & 0xFFFF, fields, bits, place: (width, height), flags: display, frequency };
+    let asked = Asked { size: sizes & 0xFFFF, fields, bits, place: sake_geom::Point { x: width, y: height }, flags: display, frequency };
     if !call.old && asked.size != whole(call.text) {
         return Err(refused(User32Case::OtherDisplayMode));
     }

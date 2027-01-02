@@ -49,7 +49,7 @@ proptest! {
         }
         paint.renew(client);
         prop_assert!(paint.erase);
-        let (width, height) = client.size();
+        let sake_geom::Size { width, height } = client.size();
         prop_assert_eq!(paint.update.is_empty(), width == 0 || height == 0);
     }
 }

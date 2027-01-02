@@ -17,7 +17,7 @@ use crate::surface::{Target, WindowHandle};
 fn call<T: OnAim>(driver: &mut Driver, memory: &mut BTreeMap<u32, u8>, loaded: bool, args: T::Args) -> u32 {
     let (_, kept) = T::split(args);
     let mut state = Wgl { driver, thread: thread(1), exact: false, loaded, guest: Guest::sole(memory) };
-    T::answer(&mut state, window((4, 4)), kept).unwrap().value
+    T::answer(&mut state, window(sake_geom::Size { width: 4, height: 4 }), kept).unwrap().value
 }
 
 proptest! {

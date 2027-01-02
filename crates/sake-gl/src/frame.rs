@@ -104,14 +104,14 @@ impl Frame {
     /// - 後: 左上の揃う所の値は残り、増えた所は 0 @test(resizing_keeps_the_top_left)
     #[flux_rs::spec(fn(&mut Self, Size<u32>))]
     pub fn resize(&mut self, Size { width, height }: Size<u32>) {
-        let (from, to) = (self.size(), (width, height));
+        let (from, to) = (self.size(), Size { width, height });
         moved(&mut self.front, from, to);
         moved(&mut self.back, from, to);
         moved(&mut self.alpha, from, to);
         moved(&mut self.depth, from, to);
         moved(&mut self.stencil, from, to);
         moved(&mut self.accum, from, to);
-        (self.width, self.height) = to;
+        Size { width: self.width, height: self.height } = to;
     }
 
     /// 色の成分の置き方。
@@ -137,8 +137,8 @@ impl Frame {
     /// # 契約
     /// - 後: 作ったときの幅と高さ @test(rows_go_in_and_out)
     #[must_use]
-    pub const fn size(&self) -> (u32, u32) {
-        (self.width, self.height)
+    pub const fn size(&self) -> Size<u32> {
+        Size { width: self.width, height: self.height }
     }
 
     /// 複数の標本の面の一枚なら、その標本の位置。
@@ -249,8 +249,8 @@ impl Frame {
 ///
 /// # 契約
 /// - 後: 左上の揃う所の値は残り、増えた所は初めの値 @test(resizing_keeps_the_top_left)
-#[flux_rs::spec(fn<T>(&mut Vec<T>, (u32, u32), (u32, u32)))]
-fn moved<T: Copy + Default>(values: &mut Vec<T>, (width, height): (u32, u32), (wide, high): (u32, u32)) {
+#[flux_rs::spec(fn<T>(&mut Vec<T>, Size<u32>, Size<u32>))]
+fn moved<T: Copy + Default>(values: &mut Vec<T>, Size { width, height }: Size<u32>, Size { width: wide, height: high }: Size<u32>) {
     if values.is_empty() {
         return;
     }

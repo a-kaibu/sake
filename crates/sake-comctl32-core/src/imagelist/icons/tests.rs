@@ -17,7 +17,7 @@ use crate::pixels::CLR_NONE;
 fn glyph(side: u32, top: u8) -> Glyph {
     let pixels = usize::try_from(side.saturating_mul(side)).unwrap_or(0);
     let color = Rgb { red: 1, green: 2, blue: 3 };
-    Glyph { size: (side, side), mask: vec![Rgb { red: 0, green: 0, blue: 0 }; pixels], colors: Colors::Drawn(Pixels { colors: vec![color; pixels], spare: Some(vec![top; pixels]) }) }
+    Glyph { size: sake_geom::Size { width: side, height: side }, mask: vec![Rgb { red: 0, green: 0, blue: 0 }; pixels], colors: Colors::Drawn(Pixels { colors: vec![color; pixels], spare: Some(vec![top; pixels]) }) }
 }
 
 proptest! {

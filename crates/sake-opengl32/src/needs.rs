@@ -51,7 +51,7 @@ pub(super) fn target(ctx: &Ctx<'_, '_, Opengl32>, dc: Hgdi) -> Result<Aim, Whole
         Surface::Screen => Aim::Live { target: Target::Screen, depth: 32, size: screen_size(desk) },
         Surface::Bitmap(bitmap) => {
             let depth = desk.gdi.dib_of(held).map(|dib| u32::from(dib.layout.depth().bits())).absent(Absent::NotFound, 1);
-            Aim::Live { target: Target::Memory(DcHandle(dc.0)), depth, size: desk.gdi.bitmap(bitmap).map(sake_gdi32::Bitmap::size).absent(Absent::NotFound, (1, 1)) }
+            Aim::Live { target: Target::Memory(DcHandle(dc.0)), depth, size: desk.gdi.bitmap(bitmap).map(sake_gdi32::Bitmap::size).absent(Absent::NotFound, sake_geom::Size { width: 1, height: 1 }) }
         }
     })
 }
@@ -97,9 +97,9 @@ pub(super) fn put_target_rows(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str
 ///
 /// # 契約
 /// - 後: ゲストから見える画面の大きさ @test(sake::guests pixopen::the_default_host_matches_windows)
-const fn screen_size(desk: &Desk) -> (u32, u32) {
-    let (width, height) = desk.gdi.windows.screen().size();
-    (width.unsigned_abs(), height.unsigned_abs())
+const fn screen_size(desk: &Desk) -> sake_geom::Size<u32> {
+    let sake_geom::Size { width, height } = desk.gdi.windows.screen().size();
+    sake_geom::Size { width: width.unsigned_abs(), height: height.unsigned_abs() }
 }
 
 /// 文字列 `strings` を、順に一つの新しい領域 (kernel32 の仮想メモリ) に置いて、番地を返す。

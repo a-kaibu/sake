@@ -20,7 +20,7 @@ proptest! {
         let row = row_bytes(Row { width, bits }).ok_or_else(|| TestCaseError::fail("行の幅"))?;
         let pixels = row.saturating_mul(height);
         let colors = [[0, 0, 0, 255]; 256];
-        let bytes = header(&Heading { size: (width, height), bits, format, colors: &colors, dpi: [Real::of(96.0); 2], pixels }).ok_or_else(|| TestCaseError::fail("頭"))?;
+        let bytes = header(&Heading { size: sake_geom::Size { width, height }, bits, format, colors: &colors, dpi: [Real::of(96.0); 2], pixels }).ok_or_else(|| TestCaseError::fail("頭"))?;
         let total = bytes.get(2..6).and_then(|bytes| bytes.try_into().ok()).map(u32::from_le_bytes);
         let offset = bytes.get(10..14).and_then(|bytes| bytes.try_into().ok()).map(u32::from_le_bytes);
         prop_assert_eq!(total, u32::try_from(bytes.len()).ok().and_then(|head| head.checked_add(pixels)));

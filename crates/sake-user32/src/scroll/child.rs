@@ -130,7 +130,7 @@ pub(crate) fn list_ranges(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, ranges: Bars,
     }
     // バーが消えるとクライアントが広がり、全体を描き直す。待っている更新の領域は、枠を変える前に引いておく。
     if vanished != 0 {
-        let (width, height) = ctx.dll().window(hwnd.0).ok_or(sake::win::state("範囲を置くウィンドウが無い"))?.client().size();
+        let sake_geom::Size { width, height } = ctx.dll().window(hwnd.0).ok_or(sake::win::state("範囲を置くウィンドウが無い"))?.client().size();
         crate::validate::change(ctx, hwnd, &[Area { left: 0, top: 0, right: width.into(), bottom: height.into() }], Change::Cut)?;
     }
     let mut steps = crate::menu::set::kept_steps(ctx, hwnd)?;

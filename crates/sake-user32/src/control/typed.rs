@@ -67,7 +67,7 @@ fn ends(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, units: &[u16]) -> Result<Vec<i6
 fn fits(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, units: &[u16]) -> Result<(), End> {
     let (left, right) = super::edit::margins(ctx, edit)?;
     let window = super::paint::control(ctx.dll(), edit)?.0;
-    let room = super::kind::frame(window.ex_style).room(window.client().size().0, sake_user32_core::edit_frame::Margins { left, right });
+    let room = super::kind::frame(window.ex_style).room(window.client().size().width, sake_user32_core::edit_frame::Margins { left, right });
     if ends(ctx, edit, units)?.iter().any(|end| *end > room) {
         return Err(unsupported(API, User32Case::ControlTextLargerThanControl));
     }

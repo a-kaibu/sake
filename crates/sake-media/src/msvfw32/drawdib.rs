@@ -39,7 +39,7 @@ impl Carry<Msvfw32> for Paint {
             super::needs::set_stretch_mode(ctx, dc, Number(COLORONCOLOR))?;
         }
         let Some(blit) = self.copy else { return Ok(Carried::Now((), keep)) };
-        let args = (dc, Coord(blit.to.0), Coord(blit.to.1), Extent(blit.size.0), Extent(blit.size.1), Coord(blit.from.0), Coord(blit.from.1), Extent(blit.source.0), Extent(blit.source.1), Va::new(blit.bits), Va::new(blit.header), Number(DIB_RGB_COLORS), RasterOp(SRCCOPY));
+        let args = (dc, Coord(blit.to.x), Coord(blit.to.y), Extent(blit.size.width), Extent(blit.size.height), Coord(blit.from.x), Coord(blit.from.y), Extent(blit.source.width), Extent(blit.source.height), Va::new(blit.bits), Va::new(blit.header), Number(DIB_RGB_COLORS), RasterOp(SRCCOPY));
         let reply = super::needs::stretch(ctx, args)?;
         Ok(if matches!(reply, Reply::Return(_)) { Carried::Now((), keep) } else { Carried::Later(reply) })
     }

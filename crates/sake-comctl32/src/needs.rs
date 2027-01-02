@@ -167,9 +167,9 @@ pub(super) fn style(ctx: &Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<Result<u3
 /// # 契約
 /// - 拒む: ビットマップを作れなければ `End`
 /// - 後: 画素が全て 0 の帯のビットマップ @test(sake::guests imageops::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Grain, (u32, u32)) -> Result<Hgdi, End>)]
-pub(super) fn make_strip(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, grain: Grain, size: (u32, u32)) -> Result<Hgdi, End> {
-    draw::make_strip(&mut ctx.on::<Gdi>(), api, grain, sake_geom::Size { width: size.0, height: size.1 })
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Grain, sake_geom::Size<u32>) -> Result<Hgdi, End>)]
+pub(super) fn make_strip(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, grain: Grain, size: sake_geom::Size<u32>) -> Result<Hgdi, End> {
+    draw::make_strip(&mut ctx.on::<Gdi>(), api, grain, size)
 }
 
 /// [`draw::stamp_strip`] を頼む。
@@ -227,8 +227,8 @@ pub(super) fn edit_strip<F: FnMut(u32, u32, u32) -> u32>(ctx: &mut Ctx<'_, '_, C
 /// # 契約
 /// - 拒む: ビットマップでないハンドルは `End`
 /// - 後: 幅と高さ @test(sake::guests imageops::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Hgdi) -> Result<(u32, u32), End>)]
-pub(super) fn strip_size(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bitmap: Hgdi) -> Result<(u32, u32), End> {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Hgdi) -> Result<sake_geom::Size<u32>, End>)]
+pub(super) fn strip_size(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, bitmap: Hgdi) -> Result<sake_geom::Size<u32>, End> {
     draw::strip_size(&ctx.on::<Gdi>(), api, bitmap)
 }
 

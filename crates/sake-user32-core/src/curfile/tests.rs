@@ -57,9 +57,9 @@ fn mask_row(y: u32) -> [u8; 4] {
 /// 16 色の像は、上の行から色表の色と AND の面になる。熱点はカーソルなら項目の欄、アイコンなら中央。
 #[test]
 fn sixteen_color_cursor_files_keep_their_pixels() {
-    for (kind, hot) in [(2, (3, 5)), (1, (16, 16))] {
+    for (kind, x, y) in [(2, 3, 5), (1, 16, 16)] {
         let cursor = parse(&sixteen_colors(kind)).unwrap().unwrap();
-        assert_eq!((cursor.hot, cursor.size), (hot, (32, 32)));
+        assert_eq!((cursor.hot, cursor.size), (sake_geom::Point { x, y }, sake_geom::Size { width: 32, height: 32 }));
         let expected: Vec<u32> = (0..32u32)
             .flat_map(|y| (0..32u32).map(move |x| pixel(x, y)))
             .map(|index| {

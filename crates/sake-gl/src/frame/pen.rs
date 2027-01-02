@@ -242,7 +242,7 @@ impl<'a> Pen<'a> {
             return;
         };
         let color = if fragment.rounding == Rounding::Scaled { fragment.color } else { zip(fragment.color, self.scales, |part, scale| part.clamp(0.0, 1.0) * scale) };
-        let spot = Spot { x: fragment.x, y: fragment.y, height: self.frame.size().1 };
+        let spot = Spot { x: fragment.x, y: fragment.y, height: self.frame.size().height };
         let color = if self.over.is_empty() {
             cloth.dressed(color, worn, fragment.figure, spot)
         } else {

@@ -13,7 +13,7 @@ use sake_user32_core::insets::placed;
 use std::collections::VecDeque;
 
 use kome::ThreadId;
-use sake_geom::{Point, Size, Rect};
+use sake_geom::{Point, Rect};
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake_user32_core::popup::{self, Across, Anchor, Down, Gutter, Layout, Row, mnemonic};
@@ -232,7 +232,7 @@ fn origin(user: &User, hwnd: Hwnd) -> Result<Point<i32>, End> {
 fn bar_items(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<(Slot, crate::Rect)>, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("メニューの行のウィンドウが無い"))?.window;
     let at = Point { x: window.left, y: window.top };
-    let width = sake_num::Clamped::clamped(window.size().0);
+    let width = sake_num::Clamped::clamped(window.size().width);
     let (_, rows, _) = super::rect::bar_layout(ctx, hwnd, width)?;
     let mut items = Vec::with_capacity(rows.len());
     for (position, row) in (0u32..).zip(rows) {
@@ -374,8 +374,7 @@ fn feed(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, event: Event) -> Result<(
 fn show(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, menu: MenuId) -> Result<(), End> {
     let pages = ctx.core().code_page;
     let screen = {
-        let (width, height) = ctx.dll().desktop.screen().size();
-        Size { width, height }
+        ctx.dll().desktop.screen().size()
     };
     let layout = popup_layout(ctx.dll(), pages, menu)?;
     let entry = tracking(ctx.dll(), thread)?;
@@ -505,5 +504,5 @@ fn pointed(ctx: &Ctx<'_, '_, User>, thread: ThreadId, message: Message) -> Resul
         placed.push((Point { x: window.left, y: window.top }, Layout::of(window, rows)));
     }
     let opened: Vec<_> = placed.iter().map(|(origin, layout)| Opened { origin: *origin, layout }).collect();
-    Ok(track::spot(Point { x: message.pt.x, y: message.pt.y }, &opened, &bar))
+    Ok(track::spot(message.pt, &opened, &bar))
 }

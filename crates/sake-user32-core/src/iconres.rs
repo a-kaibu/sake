@@ -43,9 +43,9 @@ fn refused(case: User32Case) -> Halt {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Made {
     /// ホットスポット。
-    pub hot: (i32, i32),
+    pub hot: sake_geom::Point<i32>,
     /// 幅と高さ。
-    pub size: (u32, u32),
+    pub size: Size<u32>,
     /// AND の面 (上の行から、2 バイトの境)。
     pub and: Vec<u8>,
     /// XOR の面。
@@ -115,9 +115,9 @@ fn create(mut view: View<'_>, call: Call) -> Result<Answer, Halt> {
     view.guest.read_into(at, &mut dib)?;
     let monochrome = call.flags & MONOCHROME != 0;
     let made = made(&dib, header, call.desired, monochrome).map_err(refused)?;
-    let hot = if call.icon { (made.size.0 / 2, made.size.1 / 2) } else { scale::moved(hot, header.side, made.size) };
-    let stretched = !matches!(made.xor, Plane::Mono(_)) && made.size != (header.side, header.side);
-    let hot = (hot.0.cast_signed(), hot.1.cast_signed());
+    let hot = if call.icon { (made.size.width / 2, made.size.height / 2) } else { scale::moved(hot, header.side, made.size) };
+    let stretched = !matches!(made.xor, Plane::Mono(_)) && made.size != Size { width: header.side, height: header.side };
+    let hot = sake_geom::Point { x: hot.0.cast_signed(), y: hot.1.cast_signed() };
     let handle = view.icons.keep(call.icon, Made { hot, ..made }).ok_or(refused(User32Case::CursorHandlesExhausted))?;
     // 色の面を伸縮すると、最後のエラーが ERROR_INVALID_HANDLE になる。
     Ok(if stretched { Answer::fail(WinError::INVALID_HANDLE, handle) } else { Answer::new(handle) })

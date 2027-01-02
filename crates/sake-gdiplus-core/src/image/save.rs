@@ -139,7 +139,7 @@ pub(super) fn file_of(state: &mut State<'_>, image: u32) -> Result<Vec<u8>, Halt
     let stride = bmp::row_bytes(Row { width: plane.width, bits }).ok_or_else(unmeasured)?;
     let pixels = stride.checked_mul(plane.height).ok_or_else(unmeasured)?;
     let colors: Vec<_> = palette.colors.iter().map(|color| color.to_le_bytes()).collect();
-    let heading = Heading { size: (plane.width, plane.height), bits, format: plane.format, colors: &colors, dpi, pixels };
+    let heading = Heading { size: sake_geom::Size { width: plane.width, height: plane.height }, bits, format: plane.format, colors: &colors, dpi, pixels };
     let mut file = bmp::header(&heading).ok_or_else(unmeasured)?;
     for y in (0..plane.height).rev() {
         let at = place(&plane, 0, y);
@@ -178,7 +178,7 @@ pub(super) fn png_of(state: &mut State<'_>, image: u32) -> Result<Vec<u8>, Halt>
         rows.extend(png::row(plane.format, &source, plane.width).ok_or_else(unmeasured)?);
     }
     let colors = if plane.format.indexed() { palette.colors.as_slice() } else { &[] };
-    png::file(&png::Heading { size: (plane.width, plane.height), sample, dpi, colors }, &rows).ok_or_else(unmeasured)
+    png::file(&png::Heading { size: sake_geom::Size { width: plane.width, height: plane.height }, sample, dpi, colors }, &rows).ok_or_else(unmeasured)
 }
 
 /// ファイルと流れへの保存に共通の確かめ。起きていなければ GdiplusNotInitialized、NULL があれば InvalidParameter。BMP の他の GDI+ の

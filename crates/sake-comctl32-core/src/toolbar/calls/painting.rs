@@ -37,8 +37,8 @@ fn write(guest: &mut Guest<'_>, at: u32, bytes: &[u8]) -> Result<(), Halt> {
 }
 
 /// クライアントの大きさ。
-fn size(client: Option<(u32, u32)>) -> Result<Size<i32>, Halt> {
-    let (width, height) = client.ok_or_else(message)?;
+fn size(client: Option<Size<u32>>) -> Result<Size<i32>, Halt> {
+    let Size { width, height } = client.ok_or_else(message)?;
     Ok(Size { width: i32::try_from(width).map_err(|_| message())?, height: i32::try_from(height).map_err(|_| message())? })
 }
 

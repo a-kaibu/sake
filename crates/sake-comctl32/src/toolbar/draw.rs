@@ -123,7 +123,7 @@ pub(super) fn painted(ctx: &mut Ctx<'_, '_, Comctl32>, (dc, font, images): (u32,
                 let fill = Op::Fill(area(ctx, dc, [rect.left, rect.top, rect.right, rect.bottom])?, Rgb { red, green, blue });
                 put(ctx, dc, &[fill])?;
             }
-            Draw::Image { index, at } => shaping::draw_clear(ctx, API, (images, index), (dc, (at.x, at.y)))?,
+            Draw::Image { index, at } => shaping::draw_clear(ctx, API, (images, index), (dc, at))?,
             Draw::Shape { index, at, shade } => shape(ctx, dc, (images, index), (at, shade))?,
             Draw::Label { button, at, shade } => {
                 let start = area(ctx, dc, [at.x, at.y, at.x, at.y])?;

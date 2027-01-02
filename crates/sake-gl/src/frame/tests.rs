@@ -41,7 +41,7 @@ fn rows_go_in_and_out() {
     frame.line_mut(Plane::Back, 1).copy_from_slice(&[1, 2, 3]);
     assert_eq!((frame.pixels(Plane::Back), frame.line(Plane::Back, 1), frame.line(Plane::Back, 2)), (&[0, 0, 0, 1, 2, 3][..], &[1, 2, 3][..], &[][..]));
     assert_eq!((frame.spot(2, 1), frame.spot(3, 0), frame.row(1, 1, 3), frame.row(1, 1, 4)), (Some(5), None, 4..6, 0..0));
-    assert_eq!((frame.format(), frame.size(), frame.alpha_at(0)), (format(7), (3, 2), Some(0)));
+    assert_eq!((frame.format(), frame.size(), frame.alpha_at(0)), (format(7), Size { width: 3, height: 2 }, Some(0)));
     assert_eq!((frame.look(), [0, 1, 2].map(|y| frame.down(y))), (Look { height: 2, bits: [8; 3] }, [1, 0, 0]));
     let single = Frame::new(format(1), Size { width: 3, height: 2 });
     assert_eq!((single.pixels(Plane::Back).len(), single.alpha_at(0)), (0, None));
@@ -59,7 +59,7 @@ fn resizing_keeps_the_top_left() {
         frame.write_stencil(at, value, 0xff);
     }
     frame.resize(Size { width: 3, height: 3 });
-    assert_eq!((frame.size(), frame.stencil.clone()), ((3, 3), vec![0, 0, 0, 1, 2, 0, 3, 4, 0]));
+    assert_eq!((frame.size(), frame.stencil.clone()), (Size { width: 3, height: 3 }, vec![0, 0, 0, 1, 2, 0, 3, 4, 0]));
     frame.resize(Size { width: 1, height: 1 });
     assert_eq!((frame.stencil, frame.depth.len(), frame.back.len()), (vec![3], 1, 0));
 }

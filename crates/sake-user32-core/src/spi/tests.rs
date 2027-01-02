@@ -133,7 +133,7 @@ proptest! {
     /// 作業の領域は画面の内側にあり、area は同じ大きさを返す。
     #[test]
     fn the_work_area_lies_inside_the_screen(screen in prop_oneof![Just(Screen::Vga), Just(Screen::Svga), Just(Screen::Xga), Just(Screen::Hd)]) {
-        let (width, height) = screen.size();
+        let sake_geom::Size { width, height } = screen.size();
         match work_area(screen) {
             None => prop_assert!(area(screen).is_none()),
             Some(work) => {

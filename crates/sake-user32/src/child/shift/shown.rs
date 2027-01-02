@@ -44,8 +44,8 @@ pub(crate) fn deferred(user: &User, hwnd: Hwnd) -> bool {
 
 /// 子のクライアントの今の大きさ。
 fn client_size(user: &User, hwnd: Hwnd) -> Result<sake_geom::Size<u32>, End> {
-    let (width, height) = user.window(hwnd.0).ok_or(state("大きさを替える子が無い"))?.client().size();
-    Ok(sake_geom::Size { width, height })
+    let size = user.window(hwnd.0).ok_or(state("大きさを替える子が無い"))?.client().size();
+    Ok(size)
 }
 
 /// 大きさを変えずに `old` から動かす子の段。`changed` は WM_WINDOWPOSCHANGED の段。
@@ -116,8 +116,7 @@ pub(crate) fn repaints_child(user: &User, hwnd: Hwnd, parent: Hwnd, (old, new): 
     let framed = window.window != window.client();
     let class = user.local.classes.get(&window.atom).ok_or(state("子のクラスが無い"))?.style;
     let [before, after] = [old, new].map(|rect| {
-        let (width, height) = rect.size();
-        sake_geom::Size { width, height }
+        rect.size()
     });
     Ok(super::super::clips_children(user, parent) && (!grown.is_empty() || framed || redraws_whole(Resize { class, before, after })))
 }

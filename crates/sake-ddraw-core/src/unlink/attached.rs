@@ -26,7 +26,7 @@ const DDERR_SURFACENOTATTACHED: u32 = 0x8876_01CC;
 
 /// 面の種類と大きさ。
 const fn shape_of(surface: &Surface) -> Shape {
-    Shape { texture: surface.is(DDSCAPS_TEXTURE), depth: surface.is(DDSCAPS_ZBUFFER), size: (surface.plane.width(), surface.plane.height()) }
+    Shape { texture: surface.is(DDSCAPS_TEXTURE), depth: surface.is(DDSCAPS_ZBUFFER), size: sake_raster::geom::Size { width: surface.plane.width(), height: surface.plane.height() } }
 }
 
 /// 面 `held` を面 `this` に付けるときの間柄か、付けられないときのエラー。

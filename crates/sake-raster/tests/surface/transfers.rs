@@ -61,7 +61,7 @@ proptest! {
         lead: [u8; 3],
         seed: u64,
     ) {
-        let (width, height) = from.size();
+        let sake_geom::Size { width, height } = from.size();
         let same = same || extra > 0 && src_plane.format() == Format::Indexed8;
         let to = if same { Rect { left, top, right: left.wrapping_add_unsigned(width), bottom: top.wrapping_add_unsigned(height) } } else { Rect { left, top, right: left.wrapping_add(tw), bottom: top.wrapping_add(th) } };
         // 左の余分な画素は、8 ビットの等倍の、キーも鏡映も無い転送にだけある。
@@ -94,7 +94,7 @@ proptest! {
         let to = Rect { right: moved.right.wrapping_add(gw), bottom: moved.bottom.wrapping_add(gh), ..moved };
         let overlapping = (0..24).any(|x| (0..12).any(|y| from.contains(Point { x, y }) && to.contains(Point { x, y })));
         let stretched = gw > 0 || gh > 0;
-        let trailing = format == Format::Indexed8 && plain && overlapping && !stretched && from.right.rem_euclid(4) == 0 && from.size().0 >= 4 && dx > 0 && dy <= 0;
+        let trailing = format == Format::Indexed8 && plain && overlapping && !stretched && from.right.rem_euclid(4) == 0 && from.size().width >= 4 && dx > 0 && dy <= 0;
         let extra = if trailing { u8::try_from(dx.rem_euclid(4)).unwrap() } else { 0 };
         prop_assert_eq!(within(format, from, to, plain), Within { extra, floor: overlapping && stretched });
     }

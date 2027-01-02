@@ -81,7 +81,7 @@ pub fn dropped_row(row: &[u8], width: u32) -> Option<Vec<u8>> {
 #[derive(Clone, Copy, Debug)]
 pub struct Heading<'a> {
     /// 幅と高さ。
-    pub size: (u32, u32),
+    pub size: sake_geom::Size<u32>,
     /// 1 画素のビット数。
     pub bits: u32,
     /// 元の絵の色の並び。
@@ -105,8 +105,8 @@ pub fn header(heading: &Heading<'_>) -> Option<Vec<u8>> {
     let used = u32::try_from(colors.len()).ok()?;
     let [across, down] = heading.dpi;
     let info = Info {
-        width: heading.size.0,
-        height: heading.size.1,
+        width: heading.size.width,
+        height: heading.size.height,
         bits: u16::try_from(heading.bits).ok()?,
         compression,
         image_size: 0,

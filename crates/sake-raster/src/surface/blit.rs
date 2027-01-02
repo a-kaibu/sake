@@ -113,7 +113,7 @@ pub fn copy_units(dst: &mut [u8], plane: Plane, to: Rect, src: &[u8], source: Pl
     if from.size() != to.size() || plane.format() != source.format() || !plane.contains(to) || !source.contains(from) {
         return None;
     }
-    let (width, height) = from.size();
+    let sake_geom::Size { width, height } = from.size();
     let length = usize::try_from(plane.format().row(width)?).ok()?;
     let [left, top, into, down] = [from.left, from.top, to.left, to.top].map(u32::try_from);
     let (left, top, into, down) = (left.ok()?, top.ok()?, into.ok()?, down.ok()?);

@@ -25,17 +25,17 @@ proptest! {
         let (mut driver, mut memory) = (Driver::default(), (0x100..0x110).map(|at| (at, 0xff_u8)).collect::<BTreeMap<u32, u8>>());
         let arguments = (GlEnum(VIEWPORT), Va::new(0x100));
         prop_assert!(matches!(Get::start(wgl(&mut driver, &mut memory), arguments), Ok(Step::Done(_))));
-        let aim = window((width, height));
+        let aim = window(sake_geom::Size { width, height });
         driver.set(aim, 1).unwrap();
         let context = ContextHandle(driver.create(aim).unwrap().value);
         driver.make_current(thread(1), Hgdi(5), aim, context).unwrap();
         let Ok(Step::Ask(Surfacing::Aim(dc), fitting)) = Get::start(wgl(&mut driver, &mut memory), arguments) else { panic!("DC を尋ねる") };
         prop_assert_eq!(dc, Hgdi(5));
-        let replied = Surfaced::Aim(Some(window((resized, height))));
+        let replied = Surfaced::Aim(Some(window(sake_geom::Size { width: resized, height })));
         let Ok(Step::Ask(Surfacing::Cells { format, .. }, fitting)) = Get::resume(wgl(&mut driver, &mut memory), fitting, replied) else { panic!("画素を尋ねる") };
         let Ok(Step::Done(_)) = Get::resume(wgl(&mut driver, &mut memory), fitting, Surfaced::Cells(Cells::new(format, false, &[]))) else { panic!("答える") };
         let (_, target, _) = driver.aimed(thread(1)).unwrap();
-        prop_assert_eq!(driver.surface(target).unwrap().size(), (resized, height));
+        prop_assert_eq!(driver.surface(target).unwrap().size(), sake_geom::Size { width: resized, height });
         let words: Vec<u32> = (0..4_u32).map(|at| u32::from_le_bytes([0, 1, 2, 3].map(|step| memory.get(&(0x100_u32.saturating_add(at.saturating_mul(4)).saturating_add(step))).copied().unwrap()))).collect();
         prop_assert_eq!(words, vec![0, 0, width, height]);
     }

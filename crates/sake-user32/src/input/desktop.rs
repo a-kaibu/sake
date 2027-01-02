@@ -82,8 +82,7 @@ pub struct Desktop {
 /// # 契約
 /// - 後: 幅と高さの半分 @test(sake::guests screenhd::the_default_host_matches_windows)
 const fn centre(screen: Screen) -> Point {
-    let (width, height) = screen.size();
-    centred(sake_geom::Size { width, height })
+    centred(screen.size())
 }
 
 impl Desktop {
@@ -241,6 +240,5 @@ impl crate::User {
 /// # 契約
 /// - 後: 画面 `screen` の内の、最も近い点 @test(the_input_scenario_matches_windows) @kani(user_cursor_on_screen)
 pub(super) fn on_screen(screen: Screen, x: i32, y: i32) -> Point {
-    let (width, height) = screen.size();
-    cursor_within(sake_geom::Size { width, height }, Point { x, y })
+    cursor_within(screen.size(), Point { x, y })
 }

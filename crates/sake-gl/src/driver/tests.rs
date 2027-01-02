@@ -19,12 +19,12 @@ pub(crate) fn thread(number: u32) -> ThreadId {
 }
 
 /// 幅 `width`、高さ `height` のウィンドウの DC。
-pub(crate) const fn window((width, height): (u32, u32)) -> Aim {
-    Aim::Live { target: Target::Window(WindowHandle(1)), depth: 32, size: (width, height) }
+pub(crate) const fn window(size: Size<u32>) -> Aim {
+    Aim::Live { target: Target::Window(WindowHandle(1)), depth: 32, size }
 }
 
 /// 単面の形式で、1 番のスレッドの今の文脈を持つウィンドウ。
-pub(crate) fn single(size: (u32, u32)) -> (Driver, Aim) {
+pub(crate) fn single(size: Size<u32>) -> (Driver, Aim) {
     let (mut driver, aim) = (Driver::default(), window(size));
     driver.set(aim, 1).unwrap();
     let context = ContextHandle(driver.create(aim).unwrap().value);
@@ -42,7 +42,7 @@ proptest! {
     /// 形式を選んで文脈を作り、今のものにしたスレッドだけがそれを使う。面は描く先の大きさになり、消せば外れる。
     #[test]
     fn a_context_is_used_by_one_thread(width in 1_u32..32, height in 1_u32..32) {
-        let (mut driver, aim) = (Driver::default(), window((width, height)));
+        let (mut driver, aim) = (Driver::default(), window(Size { width, height }));
         prop_assert_eq!(driver.create(aim).unwrap().error, Some(Refused::InvalidPixelFormat));
         prop_assert_eq!(driver.set(aim, 1).unwrap().value, 1);
         let context = ContextHandle(driver.create(aim).unwrap().value);
@@ -52,7 +52,7 @@ proptest! {
         prop_assert!(driver.is_current(thread(1)) && !driver.is_current(thread(2)));
         prop_assert_eq!(driver.user_of(context), Some(thread(1)));
         prop_assert_eq!(driver.known_usage(thread(2), context), Some(Usage::Elsewhere));
-        prop_assert_eq!(driver.surface(target).map(crate::frame::Frame::size), Some((width, height)));
+        prop_assert_eq!(driver.surface(target).map(crate::frame::Frame::size), Some(Size { width, height }));
         let (dc, aimed, number) = driver.aimed(thread(1)).unwrap();
         prop_assert_eq!((dc, aimed), (Hgdi(5), target));
         prop_assert_eq!(driver.chosen(target), Some(number));
@@ -70,12 +70,12 @@ proptest! {
     /// 面の大きさは合わせるたびに変わり、知らせた四角は裏の面のある描く先だけが一度返す。
     #[test]
     fn surfaces_fit_and_keep_hints(width in 1_u32..16, height in 1_u32..16, x in any::<i32>()) {
-        let (mut driver, aim) = (Driver::default(), window((4, 4)));
+        let (mut driver, aim) = (Driver::default(), window(Size { width: 4, height: 4 }));
         let target = Target::Window(WindowHandle(1));
         driver.set(aim, 1).unwrap();
         let number = driver.chosen(target).unwrap();
         driver.fit(target, number, Size { width, height });
-        prop_assert_eq!(driver.surface_mut(target).map(|frame| frame.size()), Some((width, height)));
+        prop_assert_eq!(driver.surface_mut(target).map(|frame| frame.size()), Some(Size { width, height }));
         let context = ContextHandle(driver.create(aim).unwrap().value);
         driver.make_current(thread(1), Hgdi(5), aim, context).unwrap();
         let rect = HintRect { x, y: 0, width: 1, height: 1 };
@@ -88,7 +88,7 @@ proptest! {
     /// 放すと文脈も形式も無くなる。
     #[test]
     fn unloading_forgets(asked in any::<bool>()) {
-        let (mut driver, aim) = (Driver { asked, ..Driver::default() }, window((4, 4)));
+        let (mut driver, aim) = (Driver { asked, ..Driver::default() }, window(Size { width: 4, height: 4 }));
         driver.set(aim, 1).unwrap();
         driver.unload();
         prop_assert!(driver.chosen(Target::Window(WindowHandle(1))).is_none());
@@ -98,7 +98,7 @@ proptest! {
     /// 一度も今のものにしていない文脈は写せず、今のものにした文脈は写せる。組にできるのは他の文脈だけ。
     #[test]
     fn contexts_are_copied_and_shared(mask in any::<u32>()) {
-        let (mut driver, aim) = (Driver::default(), window((4, 4)));
+        let (mut driver, aim) = (Driver::default(), window(Size { width: 4, height: 4 }));
         driver.set(aim, 1).unwrap();
         let first = ContextHandle(driver.create(aim).unwrap().value);
         let second = ContextHandle(driver.create(aim).unwrap().value);

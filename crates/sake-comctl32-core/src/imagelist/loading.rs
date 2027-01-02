@@ -171,7 +171,7 @@ fn drop_bitmap(bitmap: u32, answered: Answered) -> Step<Loader, Stage> {
 
 /// LoadImage の後の帯を作る手順。
 fn striped(wanted: Wanted, bitmap: u32, shape: Shape) -> Result<Step<Loader, Stage>, Halt> {
-    let (width, height) = shape.size;
+    let sake_geom::Size { width, height } = shape.size;
     let each = if wanted.width == 0 { height } else { wanted.width };
     if each == 0 || each > width {
         return Ok(drop_bitmap(bitmap, Answered { value: 0, noted: false }));

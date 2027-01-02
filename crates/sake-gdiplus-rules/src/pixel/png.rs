@@ -53,7 +53,7 @@ pub fn row(format: PixelFormat, source: &[u8], width: u32) -> Option<Vec<u8>> {
 #[derive(Clone, Copy, Debug)]
 pub struct Heading<'a> {
     /// 幅と高さ。
-    pub size: (u32, u32),
+    pub size: sake_geom::Size<u32>,
     /// 色の持ち方。
     pub sample: Sample,
     /// 横と縦の dpi。
@@ -73,7 +73,7 @@ pub fn file(heading: &Heading<'_>, rows: &[u8]) -> Option<Vec<u8>> {
         let [blue, green, red, alpha] = color.to_le_bytes();
         [red, green, blue, alpha]
     }).collect();
-    let header = Header { width: heading.size.0, height: heading.size.1, sample: heading.sample, per_metre: Some([across?, down?]), colors: &colors, filtering: Filtering::Off, scan: Scan::Progressive };
+    let header = Header { width: heading.size.width, height: heading.size.height, sample: heading.sample, per_metre: Some([across?, down?]), colors: &colors, filtering: Filtering::Off, scan: Scan::Progressive };
     png_write::file(&header, rows)
 }
 
@@ -98,7 +98,7 @@ mod tests {
         #[test]
         fn a_file_has_the_size(width in 1_u32..20, height in 1_u32..20) {
             let rows = vec![0; sake_num::host_len(width.saturating_mul(height).saturating_mul(4))];
-            let heading = Heading { size: (width, height), sample: Sample::Rgba8, dpi: [Real::of(96.0); 2], colors: &[] };
+            let heading = Heading { size: sake_geom::Size { width, height }, sample: Sample::Rgba8, dpi: [Real::of(96.0); 2], colors: &[] };
             let file = file(&heading, &rows).ok_or_else(|| TestCaseError::fail("書けない"))?;
             let (wide, tall) = (width.to_be_bytes(), height.to_be_bytes());
             prop_assert_eq!(file.get(16..20), Some(wide.as_slice()));

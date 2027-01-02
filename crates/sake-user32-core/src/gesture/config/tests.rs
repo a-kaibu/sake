@@ -41,7 +41,7 @@ proptest! {
         let windows = windows_of(&[(hwnd, 1)]);
         let mut memory = memory_at(0x100, &[id, 0, 0]);
         let mut rotation = Rotation::default();
-        let view = View { windows: &windows, strays: no_strays(), screen: (1024, 768), rotation: &mut rotation, guest: guest_of(&mut memory) };
+        let view = View { windows: &windows, strays: no_strays(), screen: sake_geom::Size { width: 1024, height: 768 }, rotation: &mut rotation, guest: guest_of(&mut memory) };
         let asked = if known { hwnd } else { Hwnd(2) };
         let answer = set_gesture_config(view, (asked, Number(0), Number(1), Ptr::new(0x100), Number(12)));
         let taken = known && (1..8).contains(&id);

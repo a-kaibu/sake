@@ -114,7 +114,7 @@ fn guarded(tips: [Tip; 2], view: Rect<i32>, cut: Cut) -> Result<Option<[Grid; 2]
     if !first.values.beyond_color(&second.values) {
         return Err(Beyond);
     }
-    let (width, height) = view.size();
+    let sake_geom::Size { width, height } = view.size();
     let length = |value: u32| single(i64::from(value)).filter(|length| *length > 0.0).ok_or(Beyond);
     let place = |value: i32| single(i64::from(value)).ok_or(Beyond);
     let axes = [Axis { origin: place(view.left)?, extent: length(width)? }, Axis { origin: place(view.bottom)?, extent: length(height)? }];

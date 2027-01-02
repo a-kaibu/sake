@@ -1,7 +1,7 @@
 //! 面の間の写しと塗り。
 
 use sake_num::{Absent, OrAbsent as _};
-use sake_raster::geom::Point;
+use sake_raster::geom::{Point, Size};
 use sake_raster::surface::blit::{self, Means, Mirror, Transfer, Within};
 use sake_raster::surface::plane::Rect;
 use sake_raster::surface::tint::Key;
@@ -182,7 +182,7 @@ pub(super) fn hand_over(state: &mut Surfaces<'_>, (this, source): (u32, u32), se
     let Sent { from, to, mirror, key } = sent;
     let (target, origin) = (state.table.surface(this)?, state.table.surface(source)?);
     let (onto, side) = (Side::of(target), Side::of(origin));
-    let ((width, height), (wide, high)) = (from.size(), to.size());
+    let (Size { width, height }, Size { width: wide, height: high }) = (from.size(), to.size());
     let fold = if this != source || from.overlap(to).is_none() || high <= height {
         Fold::Apart
     } else if height > 1 && (wide == width || (wide > width && width > 1)) {

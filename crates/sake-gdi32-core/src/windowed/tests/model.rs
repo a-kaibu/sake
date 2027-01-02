@@ -187,7 +187,7 @@ impl Model {
         let hwnd = pane.window();
         let visible = self.line(hwnd).is_some_and(|line| line.iter().all(|at| self.windows.get(at).is_some_and(|window| window.reach == Reach::Shown)));
         let size = self.rect(pane).filter(|rect| !empty(*rect) && (visible || self.keeps_dc(hwnd))).map(Rect::size);
-        size.map_or(Size { width: 0, height: 0 }, |(width, height)| Size { width, height })
+        size.unwrap_or(Size { width: 0, height: 0 })
     }
 
     pub fn redraw_same(&mut self, hwnd: Hwnd) {

@@ -27,7 +27,7 @@ impl Carry<D3d8> for Reclothe {
         const API: &str = "IDirect3DDevice8::SetCursorProperties";
         let Reclothe { picture, before } = self;
         let before = before.map(|cursor| Hcursor(cursor.0));
-        let made = picture.map(|made| Cursor { hot: (made.hot.x, made.hot.y), size: (SIDE, SIDE), and: made.and, xor: Xor::Solid(made.colors), odd: false });
+        let made = picture.map(|made| Cursor { hot: made.hot, size: sake_raster::geom::Size { width: SIDE, height: SIDE }, and: made.and, xor: Xor::Solid(made.colors), odd: false });
         let after = made.map(|cursor| insert_cursor(ctx, API, cursor)).transpose()?;
         if after.is_some() && before.is_some() && current_cursor(ctx) == before {
             select_cursor(ctx, after);

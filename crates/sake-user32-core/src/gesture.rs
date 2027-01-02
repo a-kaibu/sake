@@ -79,7 +79,7 @@ pub struct View<'a> {
     /// 表に無いハンドル。
     pub strays: Strays<'a>,
     /// 主な画面の幅と高さ (画素)。
-    pub screen: (i32, i32),
+    pub screen: sake_geom::Size<i32>,
     /// 回転の好み。
     pub rotation: &'a mut Rotation,
     /// 呼んだプログラムのメモリ。
@@ -140,7 +140,7 @@ pub fn get_pointer_device_rects(mut view: View<'_>, (device, himetric, pixels): 
     if device.0 != PRIMARY_DEVICE || himetric == Ptr::new(0) || pixels == Ptr::new(0) {
         return Ok(invalid());
     }
-    let (width, height) = view.screen;
+    let sake_geom::Size { width, height } = view.screen;
     view.guest.write(near(himetric)?, &rect_bytes(himetric_of(width), himetric_of(height)))?;
     view.guest.write(near(pixels)?, &rect_bytes(width, height))?;
     Ok(Answer::new(TRUE))

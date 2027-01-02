@@ -11,7 +11,7 @@ fn a_child_row_maps_pixel_by_pixel() {
         for size in [(1i64, 1i64), (3, 2), (7, 6)] {
             for across in -8..8i64 {
                 for down in -7..7i64 {
-                    let narrow = |(width, height): (i64, i64)| (u32::try_from(width).unwrap(), u32::try_from(height).unwrap());
+                    let narrow = |(width, height): (i64, i64)| Size { width: u32::try_from(width).unwrap(), height: u32::try_from(height).unwrap() };
                     let shared = Shared { offset: (across, down), size: narrow(size), root_size: narrow(root_size) };
                     let pixel = |value: i64| u32::try_from(value).unwrap().to_le_bytes();
                     let inside = |x: i64, y: i64, (width, height): (i64, i64)| x >= 0 && y >= 0 && x < width && y < height;
@@ -66,7 +66,7 @@ proptest! {
         let rect = |(left, top, width, height): (i32, i32, i32, i32)| Rect { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
         let (outer, inner) = (rect(parent), rect(child));
         let shared = Shared::within(Nested { parent: outer, child: inner });
-        let (width, height) = outer.size();
+        let Size { width, height } = outer.size();
         let bytes = Shared::len(Size { width, height });
         let mut surface: Vec<u8> = (0..bytes).map(|at| u8::try_from(at.rem_euclid(251)).unwrap()).collect();
         let lifted = shared.lift(&surface, 0..Shared::len(shared.size()));
@@ -74,7 +74,7 @@ proptest! {
         for (column, (x, y)) in screen.enumerate() {
             let inside = x >= outer.left && x < outer.right && y >= outer.top && y < outer.bottom;
             let expected = inside.then(|| {
-                let at = usize::try_from(y.saturating_sub(outer.top)).unwrap().saturating_mul(usize::try_from(outer.size().0).unwrap()).saturating_add(usize::try_from(x.saturating_sub(outer.left)).unwrap());
+                let at = usize::try_from(y.saturating_sub(outer.top)).unwrap().saturating_mul(usize::try_from(outer.size().width).unwrap()).saturating_add(usize::try_from(x.saturating_sub(outer.left)).unwrap());
                 surface[at.saturating_mul(PIXEL)]
             });
             prop_assert_eq!(lifted[column.saturating_mul(PIXEL)], expected.unwrap_or(0));

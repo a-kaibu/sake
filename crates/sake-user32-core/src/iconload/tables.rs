@@ -110,7 +110,7 @@ pub fn dib_shape(hot: Point<u16>, dib: &[u8], colored: Depth) -> Result<Cursor, 
         Face::Mono(plane) => Xor::Mono(plane),
         Face::Color(colors) => Xor::Color(colors),
     };
-    Ok(Cursor { hot: (i32::from(hot.x), i32::from(hot.y)), size: (MEASURED_SIDE, MEASURED_SIDE), and: faces.and, xor, odd: false })
+    Ok(Cursor { hot: Point { x: i32::from(hot.x), y: i32::from(hot.y) }, size: sake_geom::Size { width: MEASURED_SIDE, height: MEASURED_SIDE }, and: faces.and, xor, odd: false })
 }
 
 /// RT_CURSOR の内容 (熱点と DIB) からカーソルの形を作る。

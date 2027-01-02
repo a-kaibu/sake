@@ -62,7 +62,7 @@ pub(crate) fn resolve(ctx: &mut Ctx<'_, '_, User>, module: u32, resource: Option
 /// - 後: 透明でない画素はアイコンの色、他はブラシの色 @test(sake::guests staticicon::the_default_host_matches_windows)
 pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, brush: Hgdi, icon: u32) -> Result<(), End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("アイコンの Static が無い"))?;
-    let (width, height) = window.client().size();
+    let Size { width, height } = window.client().size();
     let centered = window.style & SS_CENTERIMAGE != 0;
     needs::draw_look(ctx, dc, &look::ops(Look::EditBack, Size { width, height }, &BLANK, Paints { brush, text: rgb(Color::WindowText) }))?;
     if icon != 0 {
@@ -97,7 +97,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
     }
     let size = static_extent(0);
     let shown = ctx.dll().windows.shown(hwnd);
-    let (width, height) = window.window.size();
+    let Size { width, height } = window.window.size();
     // 見えるまま縮むと、親の上に前の絵が残る。
     if shown && (i64::from(width) > i64::from(size.width) || i64::from(height) > i64::from(size.height)) {
         return Err(unsupported(API, User32Case::VisibleControlRepaint));

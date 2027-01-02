@@ -115,7 +115,7 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, form: Hwnd, owner: Hwnd) -> Resu
     let (style, client) = (window.style, window.client());
     owned_case(style, ctx.dll().marks.size_pending(form), others).map_err(|case| unsupported(API, case))?;
     ctx.dll_mut().marks.set_size_pending(form, false);
-    let (width, height) = client.size();
+    let sake_geom::Size { width, height } = client.size();
     let values = |hwnd, message, wparam, lparam| Step::Send(Send::values(hwnd, Words { message, wparam, lparam }));
     let mut steps = vec![values(form, WM_SHOWWINDOW, 1, 0)];
     let after = if let Some(active) = active {

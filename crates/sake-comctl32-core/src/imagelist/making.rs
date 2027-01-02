@@ -148,7 +148,7 @@ fn append(script: &mut Script, mut list: List, source: Source) -> Result<Option<
     for step in 0..more {
         let (to, size) = frame(Images(first).after(step), list.size);
         let (from, _) = frame(0, list.size);
-        let place = Place { to, size, from: (cut.left(step), from.1) };
+        let place = Place { to, size, from: sake_geom::Point { x: cut.left(step), y: from.y } };
         stamp(script, held.image, source.image, place, Stamp::Copy);
         if let (Some(strip), Some(mask)) = (held.mask, source.mask) {
             stamp(script, strip, mask, place, Stamp::Copy);
@@ -271,7 +271,7 @@ impl Begin for AddMasked {
 pub(crate) fn add(state: &Lists<'_>, handle: ImageList, image: Hgdi, mask: u32, shape: Shape) -> Result<Step<Request, Next>, Halt> {
     let list = state.list(handle)?.ok_or(broken("足す並び"))?.clone();
     let mut script = Script::default();
-    let source = Source { image: Bitmap::Held(image), width: shape.size.0, mask: (mask != 0).then_some(Bitmap::Held(Hgdi(mask))) };
+    let source = Source { image: Bitmap::Held(image), width: shape.size.width, mask: (mask != 0).then_some(Bitmap::Held(Hgdi(mask))) };
     let appended = append(&mut script, list, source)?;
     Ok(stored(script, "ImageList_Add", handle, appended))
 }
@@ -284,9 +284,9 @@ pub(crate) fn add_masked(state: &Lists<'_>, handle: ImageList, image: Hgdi, colo
     let key = Key::of(color).ok_or(broken("透かす色"))?;
     let list = state.list(handle)?.ok_or(broken("足す並び"))?.clone();
     let mut script = Script::default();
-    let mask = script.make(Grain::Mono, Size { width: shape.size.0, height: shape.size.1 });
+    let mask = script.make(Grain::Mono, shape.size);
     script.push(Cmd::Key { image: Bitmap::Held(image), mask, key, size: shape.size });
-    let source = Source { image: Bitmap::Held(image), width: shape.size.0, mask: Some(mask) };
+    let source = Source { image: Bitmap::Held(image), width: shape.size.width, mask: Some(mask) };
     let appended = append(&mut script, list, source)?;
     script.push(Cmd::Delete(mask));
     Ok(match appended {

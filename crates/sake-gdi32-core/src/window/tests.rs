@@ -28,7 +28,7 @@ proptest! {
     #[test]
     fn overlaying_copies_the_part_on_the_screen(width in 0u32..8, height in 0u32..8, client in rect()) {
         let size = Size { width, height };
-        let canvas: Vec<u8> = (0..pixels(Size { width: client.size().0, height: client.size().1 }).saturating_mul(4)).map(|at| at.to_le_bytes()[0] | 1).collect();
+        let canvas: Vec<u8> = (0..pixels(Size { width: client.size().width, height: client.size().height }).saturating_mul(4)).map(|at| at.to_le_bytes()[0] | 1).collect();
         let mut screen = vec![0; pixels(size).saturating_mul(4)];
         overlay_client(&mut screen, size, client, &canvas);
         let inner = cells(client);

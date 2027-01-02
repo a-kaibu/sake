@@ -178,7 +178,7 @@ pub(super) fn wave_file(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, name: &str)
 /// # 契約
 /// - 拒む: ウィンドウが無ければ `None`
 /// - 後: クライアントの幅と高さ @test(sake::guests mcivideo::the_default_host_matches_windows)
-pub(super) fn client_size(ctx: &Ctx<'_, '_, Winmm>, target: Hwnd) -> Option<(u32, u32)> {
+pub(super) fn client_size(ctx: &Ctx<'_, '_, Winmm>, target: Hwnd) -> Option<sake_geom::Size<u32>> {
     screen::client_size(&ctx.under().user, target)
 }
 

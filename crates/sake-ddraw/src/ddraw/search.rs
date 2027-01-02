@@ -7,7 +7,6 @@ use sake::win::Reply;
 use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
-use sake_raster::geom::Size;
 use sake_save::Save;
 use sake_winapi::invoke::Invoke;
 use sake_ddraw_core::search::{ModeCall, Told, WalkAsk};
@@ -19,8 +18,8 @@ impl Carry<Ddraw> for WalkAsk {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Ddraw>, keep: Keep<N>) -> Result<Carried<Told, N>, End> {
         Ok(match self {
             Self::Screen => {
-                let (width, height) = super::needs::screen_size(ctx);
-                Carried::Now(Told::Screen(Size { width, height }), keep)
+                let size = super::needs::screen_size(ctx);
+                Carried::Now(Told::Screen(size), keep)
             }
             Self::Face(face) => Carried::Now(Told::Face(ctx.com_object(interface(face))?), keep),
             Self::Call(invoke) => match Carry::<Ddraw>::carry(invoke, ctx, keep)? {

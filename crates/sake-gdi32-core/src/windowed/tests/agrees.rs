@@ -157,7 +157,7 @@ impl Pair {
             }
             prop_assert_eq!(self.real.seen(hwnd), seen.as_ref());
             prop_assert_eq!((self.real.keeps_dc(hwnd), self.real.style_hidden(hwnd)), (self.model.keeps_dc(hwnd), self.model.style_hidden(hwnd)));
-            let extent = self.model.rect(Pane::Client(hwnd)).map(Rect::size).filter(|(width, height)| *width > 0 && *height > 0).map(|(width, height)| Size { width, height });
+            let extent = self.model.rect(Pane::Client(hwnd)).map(Rect::size).filter(|Size { width, height }| *width > 0 && *height > 0);
             prop_assert_eq!(self.real.client_extent(hwnd), extent);
             let read: Vec<_> = self.real.legible_of(hwnd).into_iter().map(|text| (text.area(), text.units.unwrap()[0])).collect();
             prop_assert_eq!(read, self.model.texts(hwnd));

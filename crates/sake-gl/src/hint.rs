@@ -40,7 +40,7 @@ impl HintRect {
     /// # 契約
     /// - 後: 窓に掛かる部分。大きさが 0 以下か、窓の外だけなら `None` @test(a_hint_covers_its_part_of_the_window)
     #[must_use]
-    pub(crate) fn covered(self, (width, height): (u32, u32)) -> Option<Covered> {
+    pub(crate) fn covered(self, sake_geom::Size { width, height }: sake_geom::Size<u32>) -> Option<Covered> {
         Some(Covered { columns: clipped(self.x, self.width, width)?, rows: clipped(self.y, self.height, height)? })
     }
 }

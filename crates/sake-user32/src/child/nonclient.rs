@@ -22,7 +22,7 @@ pub(super) fn first_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwn
     if captioned_child(Styles { style, ex_style }) {
         let area = ctx.dll().window(parent.0).ok_or(state("子の親が無い"))?.client().size();
         let insets = insets(Styles { style, ex_style }).map_err(|case| unsupported("CreateWindowExA", case))?;
-        let info = crate::frame::min_max_within(ctx.dll().desktop.screen(), Size { width: area.0.cast_signed(), height: area.1.cast_signed() }, insets);
+        let info = crate::frame::min_max_within(ctx.dll().desktop.screen(), Size { width: area.width.cast_signed(), height: area.height.cast_signed() }, insets);
         return send(ctx, hwnd, WM_GETMINMAXINFO, Arg::Value(0), Arg::Block(info), then(CreateStep::MinMax));
     }
     send(ctx, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(args)), then(CreateStep::NcCreate))
@@ -121,7 +121,7 @@ pub(crate) const fn edged_field(window: &Window, role: &Role) -> bool {
 /// - 後: ウィンドウの長方形のうちクライアントの外を描き、0 @test(sake::guests childframe::the_default_host_matches_windows)
 fn paint_frame(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("枠を描く子が無い"))?;
-    let (width, height) = window.window.size();
+    let sake_geom::Size { width, height } = window.window.size();
     let at = crate::family::relative(ctx.dll(), window.family, window.window).ok_or(state("枠を描く子の親が無い"))?;
     let whole = Area::at(Point { x: i64::from(at.x), y: i64::from(at.y) }, Size { width: i64::from(width), height: i64::from(height) });
     let ops: Vec<Op> = if edged_field(window, ctx.dll().roles.of(hwnd)) {

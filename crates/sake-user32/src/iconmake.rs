@@ -53,7 +53,7 @@ impl Carry<User> for CopyBitmap {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Option<Plane>, N>, End> {
         let grain = if self.mono { Grain::Mono } else { Grain::Screen };
         let copied = super::needs::copied_bitmap(ctx, keep.api(), Hgdi(self.handle), grain)?;
-        let plane = copied.map(|copied| Plane { width: copied.size.0, height: copied.size.1, pixels: copied.pixels });
+        let plane = copied.map(|copied| Plane { width: copied.size.width, height: copied.size.height, pixels: copied.pixels });
         Ok(Carried::Now(plane, keep))
     }
 

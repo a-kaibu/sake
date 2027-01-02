@@ -40,8 +40,8 @@ fn entry(ctx: &Ctx<'_, '_, Ddraw>, Shift { window, step, before: _ }: Shift) -> 
 
 /// 画面とウィンドウの様子。
 fn looked(ctx: &Ctx<'_, '_, Ddraw>, window: Option<u32>, size: Option<Size<u32>>) -> Looked {
-    let (width, height) = super::needs::screen_size(ctx);
-    let fits = size.is_none_or(|size| Screen::sized(sake_raster::geom::Size { width: size.width, height: size.height }).is_some());
+    let Size { width, height } = super::needs::screen_size(ctx);
+    let fits = size.is_none_or(|size| Screen::sized(size).is_some());
     Looked { screen: Size { width: width.cast_unsigned(), height: height.cast_unsigned() }, window: window.is_some_and(|window| window_of(ctx, Hwnd(window)).is_some()), fits }
 }
 

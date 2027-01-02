@@ -43,7 +43,7 @@ proptest! {
         let (mut cursors, classes, made) = (Cursors::default(), BTreeMap::default(), CaptionIcons::default());
         let Some(icon) = make(&mut cursors, and) else { return Err(TestCaseError::fail("作らない")) };
         let drawn = cursors.picture(Hcursor(icon)).cloned();
-        let kept = matches!(&drawn, Some(Picture::Mono(mono)) if mono.size == (8, 1) && mono.planes[0].first() == Some(&and));
+        let kept = matches!(&drawn, Some(Picture::Mono(mono)) if mono.size == Size { width: 8, height: 1 } && mono.planes[0].first() == Some(&and));
         prop_assert!(kept);
         prop_assert_eq!(answered(destroy_icon(iconing(&mut cursors, &classes, &made), (Hicon(icon),))), Some((1, None)));
         prop_assert_eq!(answered(destroy_icon(iconing(&mut cursors, &classes, &made), (Hicon(icon),))), Some((0, Some(WinError::INVALID_CURSOR_HANDLE))));

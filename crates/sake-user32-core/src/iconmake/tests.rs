@@ -62,7 +62,7 @@ proptest! {
         let handle = listed_icon(&mut cursors, Faces { mask: plane(0), color: plane(7) }).ok_or_else(|| TestCaseError::fail("作れない"))?;
         let picture = cursors.picture(Hcursor(handle)).ok_or_else(|| TestCaseError::fail("無い"))?;
         let Picture::Indirect(made) = picture else { return Err(TestCaseError::fail("形")) };
-        prop_assert_eq!(made.size, (width, height));
-        prop_assert_eq!(made.hot, ((width / 2).cast_signed(), (height / 2).cast_signed()));
+        prop_assert_eq!(made.size, Size { width, height });
+        prop_assert_eq!(made.hot, Point { x: (width / 2).cast_signed(), y: (height / 2).cast_signed() });
     }
 }

@@ -72,9 +72,9 @@ pub(crate) fn recording_format(gdi: &Gdi, dc: u32) -> Option<Format> {
 /// メタファイルを作る関数の借りる状態。
 fn making<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Making<'a> {
     let (process, code_page) = (ctx.core().process, ctx.core().code_page);
-    let (width, height) = ctx.dll().windows.screen().size();
+    let size = ctx.dll().windows.screen().size();
     let (gdi, _, core, env) = ctx.layers();
-    Making { files: gdi, recording: &mut core.recording_dcs, screen: Size { width, height }, code_page, guest: sake::win::step::Guest::new(env, process) }
+    Making { files: gdi, recording: &mut core.recording_dcs, screen: size, code_page, guest: sake::win::step::Guest::new(env, process) }
 }
 
 impl Files for Gdi {
@@ -243,7 +243,7 @@ fn holding<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> bits::Holding<'a> {
 fn replaying<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> onto::Onto<'a> {
     let pixels = crate::mapping::bits(ctx);
     let word = ctx.view().word();
-    let (width, height) = ctx.dll().windows.screen().size();
+    let Size { width, height } = ctx.dll().windows.screen().size();
     let process = ctx.core().process;
     let (gdi, _, _, env) = ctx.layers();
     onto::Onto { desk: gdi, dc: Hdc(0), bits: pixels, width: word, screen: Size { width, height }, guest: sake::win::step::Guest::new(env, process) }

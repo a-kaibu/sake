@@ -518,7 +518,7 @@ fn show_quiet(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, given: [i32; 4]) -> Res
     const API: &str = "SetWindowPos";
     let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
     let alone = ctx.dll().windows.keys().all(|other| *other == handle || !ctx.dll().windows.shown(*other));
-    quiet_show_case(Quiet { style: window.style, menu: ctx.dll().bars.has(handle), empty: window.window.size() == (0, 0), alone }).map_err(|case| unsupported(API, case))?;
+    quiet_show_case(Quiet { style: window.style, menu: ctx.dll().bars.has(handle), empty: window.window.size() == sake_geom::Size { width: 0, height: 0 }, alone }).map_err(|case| unsupported(API, case))?;
     let visible = window.visible();
     let mut steps = vec![positioning(handle, HWND_TOP, given, SHOW_QUIET)];
     if !visible {

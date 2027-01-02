@@ -64,7 +64,7 @@ fn brushed(state: &mut Wgl<'_>) -> Option<Spotted> {
     let offscreen = framebuffer::blank(context, shared);
     let frame = offscreen.as_ref().absent(Absent::Unset, frame);
     let raster = context.groups.current.raster;
-    let (_, height) = frame.size();
+    let Size { width: _, height } = frame.size();
     raster.valid.then(|| Spotted { window: raster.window(height), shown: raster.shown(height), zoom: context.groups.transfer.zoom, bounds: writable(frame, &context.groups) })
 }
 
@@ -112,7 +112,7 @@ pub(super) fn prepare(state: &mut Wgl<'_>, job: &Job) -> Result<Prepared, Refusa
     Ok(match job {
         Job::Raster(place) => {
             if let Some(Stage { context, shared, frame }) = state.driver.stage(state.thread) {
-                let (_, height) = match framebuffer::blank(context, shared) {
+                let Size { width: _, height } = match framebuffer::blank(context, shared) {
                     Some(offscreen) => offscreen.size(),
                     None => frame.size(),
                 };
@@ -193,7 +193,7 @@ pub(super) fn draw(active: &Active, Stage { context, shared, frame }: Stage<'_>)
                 let store = from.store();
                 context.settle(shared);
                 let raster = context.groups.current.raster;
-                let [x, y, ..] = raster.shown(frame.size().1);
+                let [x, y, ..] = raster.shown(frame.size().height);
                 let stamp = bitmap.stamp([x, y], writable(frame, &context.groups));
                 let mut brush = Brush::new(frame, &context.groups, context.cloths(shared));
                 for (row, bytes, bit) in &rows.list {
@@ -227,7 +227,7 @@ pub(super) fn draw(active: &Active, Stage { context, shared, frame }: Stage<'_>)
 fn brush_pixels(Stage { context, shared, frame }: Stage<'_>, image: &Image, store: Store, rows: &Rows) {
     context.settle(shared);
     let raster = context.groups.current.raster;
-    let (_, height) = frame.size();
+    let Size { width: _, height } = frame.size();
     let ([_, y, _], [x, ..]) = (raster.window(height), raster.shown(height));
     let spot = Spotted { window: [0.0, y, 0.0], shown: [x, 0.0, 0.0, 0.0], zoom: context.groups.transfer.zoom, bounds: writable(frame, &context.groups) };
     let stamp = placed(image, &spot);

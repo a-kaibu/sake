@@ -29,7 +29,7 @@ pub struct Axis {
     /// 窓の画素の中心が端にちょうど乗るとき、大きい方の端に入れるか。
     upper: bool,
     /// 書いてよい窓の範囲。
-    limits: (u32, u32),
+    limits: sake_geom::Size<u32>,
 }
 
 impl Axis {
@@ -39,7 +39,7 @@ impl Axis {
     /// - 後: 中心が画素の二つの端の間にある、書いてよい範囲の中の続き @test(zoomed_pixels_cover_the_centers)
     #[must_use]
     pub fn cells(&self, at: u32) -> Range<u32> {
-        let (low, high) = self.limits;
+        let sake_geom::Size { width: low, height: high } = self.limits;
         let place = |at: f64| self.origin + self.zoom * at;
         let (from, to) = (place(f64::from(at)), place(f64::from(at) + 1.0));
         let first = |edge: f64| {
@@ -56,7 +56,7 @@ impl Axis {
     /// - 後: 続きの外の画素の [`Axis::cells`] は空 @test(only_the_pixels_near_the_limits_are_read)
     #[must_use]
     pub fn reach(&self, size: u32) -> Range<u32> {
-        let (low, high) = self.limits;
+        let sake_geom::Size { width: low, height: high } = self.limits;
         if low >= high || self.zoom == 0.0 {
             return 0..0;
         }
@@ -88,8 +88,8 @@ impl Stamp {
         let origin = |at: f64| if plain { (at + 0.5).floor() } else { at };
         let [zoom_x, zoom_y] = zoom.map(f64::from);
         Stamp {
-            across: Axis { origin: origin(x), zoom: zoom_x, upper: depth, limits: (bounds.left, bounds.right) },
-            up: Axis { origin: origin(y), zoom: zoom_y, upper: true, limits: (bounds.bottom, bounds.top) },
+            across: Axis { origin: origin(x), zoom: zoom_x, upper: depth, limits: sake_geom::Size { width: bounds.left, height: bounds.right } },
+            up: Axis { origin: origin(y), zoom: zoom_y, upper: true, limits: sake_geom::Size { width: bounds.bottom, height: bounds.top } },
         }
     }
 

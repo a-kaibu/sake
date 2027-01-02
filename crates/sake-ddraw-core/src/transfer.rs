@@ -11,7 +11,7 @@ mod tests;
 use sake_num::{Absent, OrAbsent as _};
 use sake_raster::surface::blit::Mirror;
 use sake_raster::surface::plane::Rect;
-use sake_raster::geom::{Point, Size};
+use sake_raster::geom::Point;
 use sake_save::Save;
 use sake_winapi::args::{ComObject, Flags, Pixel};
 use sake_winapi::guest::Va;
@@ -252,8 +252,7 @@ fn blit_fast(state: &mut Surfaces<'_>, (this, source): (u32, u32), at: Point<u32
     if !origin.plane.contains(from) {
         return Ok(Outcome::of(DDERR_INVALIDRECT));
     }
-    let (width, height) = from.size();
-    let Some(to) = Rect::at(at, Size { width, height }).filter(|to| target.plane.contains(*to)) else { return Ok(Outcome::of(DDERR_INVALIDRECT)) };
+    let Some(to) = Rect::at(at, from.size()).filter(|to| target.plane.contains(*to)) else { return Ok(Outcome::of(DDERR_INVALIDRECT)) };
     let Ok(key) = fast_key(flags, origin.key) else { return Ok(Outcome::of(DDERR_INVALIDPARAMS)) };
     if target.clipper.is_some() {
         return Ok(Outcome::of(DDERR_BLTFASTCANTCLIP));

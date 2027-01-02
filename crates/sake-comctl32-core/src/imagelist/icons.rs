@@ -98,7 +98,7 @@ fn colors_of(icon: &Glyph) -> Result<Option<Vec<[u8; 4]>>, Halt> {
     Ok(match &icon.colors {
         Colors::Artwork => None,
         Colors::None => {
-            let area = length(area(Size::from([icon.size.0, icon.size.1])))?;
+            let area = length(area(Size::from([icon.size.width, icon.size.height])))?;
             Some(icon.mask.iter().skip(area).take(area).map(|color| bytes(color, 0)).collect())
         }
         Colors::Drawn(Pixels { colors, spare }) => {
@@ -120,9 +120,9 @@ fn fit(icon: &Glyph, size: [u32; 2]) -> Result<Fitted, Halt> {
     let [width, height] = size;
     let mut colors = colors_of(icon)?.ok_or(Halt::Refused(Comctl32Case::IconArtwork.into()))?;
     let mut mask: Vec<Rgb> = icon.mask.iter().take(colors.len()).copied().collect();
-    let resized = icon.size != (width, height);
+    let resized = icon.size != Size { width, height };
     if resized {
-        let from = Size { width: length(icon.size.0)?, height: length(icon.size.1)? };
+        let from = Size { width: length(icon.size.width)?, height: length(icon.size.height)? };
         let to = Size { width: length(width)?, height: length(height)? };
         let scale = |plane: &[Rgb]| {
             let clear: Vec<bool> = plane.iter().map(|color| color.red != 0).collect();
@@ -171,7 +171,7 @@ fn settled(mut fitted: Fitted, list: &List) -> Result<Fitted, Halt> {
 /// ビットマップ `picture` を帯の画像 `index` の枠へ写し、`picture` を消す手順。
 fn lay(script: &mut Script, strip: Bitmap, picture: Bitmap, index: u32, size: [u32; 2]) {
     let (to, size) = frame(index, size);
-    stamp(script, strip, picture, Place { to, size, from: (0, 0) }, Stamp::Copy);
+    stamp(script, strip, picture, Place { to, size, from: sake_geom::Point { x: 0, y: 0 } }, Stamp::Copy);
     script.push(Cmd::Delete(picture));
 }
 
@@ -195,10 +195,10 @@ fn replace(state: &Lists<'_>, handle: ImageList, index: u32, icon: &Glyph) -> Re
     }
     list.untouched = false;
     let pixels = Pixels { colors: colors.iter().map(|&[blue, green, red, _]| Rgb { red, green, blue }).collect(), spare: Some(colors.iter().map(|&[_, _, _, top]| top).collect()) };
-    let picture = script.made_by(Cmd::Color { size: (width, height), pixels });
+    let picture = script.made_by(Cmd::Color { size: Size { width, height }, pixels });
     lay(&mut script, held.image, picture, at, list.size);
     if let Some(strip) = held.mask {
-        let cover = script.made_by(Cmd::Monochrome { size: (width, height), colors: mask });
+        let cover = script.made_by(Cmd::Monochrome { size: Size { width, height }, colors: mask });
         lay(&mut script, strip, cover, at, list.size);
     }
     let stored = Stored { list: Box::new(list), slot, value: at, noted: resized.then_some(Noted::Handle) };

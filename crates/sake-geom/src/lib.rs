@@ -155,9 +155,9 @@ impl Rect<i32> {
     /// # 契約
     /// - 後: 幅と高さ (負なら 0、u32 に収まらなければ 0) @test(rectangles_round_trip_and_never_have_a_negative_size)
     #[must_use]
-    pub fn size(self) -> (u32, u32) {
+    pub fn size(self) -> Size<u32> {
         let span = |from: i32, to: i32| u32::clamped(i64::from(to).saturating_sub(i64::from(from)));
-        (span(self.left, self.right), span(self.top, self.bottom))
+        Size { width: span(self.left, self.right), height: span(self.top, self.bottom) }
     }
 
     /// 幅。空か裏返しなら `None`。
@@ -201,7 +201,7 @@ impl Rect<i32> {
     pub fn relative_to(self, origin: Point<i32>) -> Option<Rect<u32>> {
         let left = u32::try_from(self.left.checked_sub(origin.x)?).ok()?;
         let top = u32::try_from(self.top.checked_sub(origin.y)?).ok()?;
-        let (width, height) = self.size();
+        let Size { width, height } = self.size();
         Some(Rect { left, top, right: left.checked_add(width)?, bottom: top.checked_add(height)? })
     }
 

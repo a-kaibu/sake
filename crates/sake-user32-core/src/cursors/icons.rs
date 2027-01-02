@@ -205,8 +205,8 @@ pub fn create_icon(mut view: Creating<'_>, (_instance, width, height, color_plan
     if (low_byte(color_planes.0), low_byte(bits.0)) != (1, 1) {
         return Err(refused(User32Case::ColorIcon));
     }
-    let planes = planes(&mut view.guest, sake_geom::Size { width, height }, [and, xor])?;
-    let handle = view.cursors.create_icon(Picture::Mono(Mono { size: (width, height), planes })).ok_or(refused(User32Case::CursorHandlesExhausted))?;
+    let planes = planes(&mut view.guest, Size { width, height }, [and, xor])?;
+    let handle = view.cursors.create_icon(Picture::Mono(Mono { size: Size { width, height }, planes })).ok_or(refused(User32Case::CursorHandlesExhausted))?;
     Ok(Answer::new(handle.0))
 }
 

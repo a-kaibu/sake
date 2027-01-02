@@ -46,8 +46,8 @@ impl Default for World {
             extracted: false,
             system: BTreeMap::default(),
             ran: Vec::new(),
-            shape: Shape { size: (0, 0), depth: Depth::Rgb32 },
-            survey: Survey { image: (0, 0), mask: (0, 0), holds: false, highlight: 0 },
+            shape: Shape { size: sake_geom::Size { width: 0, height: 0 }, depth: Depth::Rgb32 },
+            survey: Survey { image: sake_geom::Size { width: 0, height: 0 }, mask: sake_geom::Size { width: 0, height: 0 }, holds: false, highlight: 0 },
             glyph: None,
             made: FIRST_MADE,
         }

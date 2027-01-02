@@ -65,7 +65,7 @@ pub fn work_area(screen: Screen) -> Option<Rect<i32>> {
 #[must_use]
 pub fn area(screen: Screen) -> Option<Area> {
     let work = work_area(screen)?;
-    let (width, height) = screen.size();
+    let Size { width, height } = screen.size();
     Some(Area { screen: Size { width, height }, work: Size { width: extent(work).width, height: extent(work).height } })
 }
 

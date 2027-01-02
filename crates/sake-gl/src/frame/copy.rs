@@ -138,7 +138,7 @@ impl Copy {
         if !raster.valid {
             return;
         }
-        let (width, height) = match from {
+        let Size { width, height } = match from {
             Some(read) => read.frame.size(),
             None => frame.size(),
         };

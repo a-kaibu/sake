@@ -18,7 +18,7 @@ use sake_winapi::step::Step;
 /// - 拒む: ImageList_Draw の拒むもの
 /// - 後: ILD_TRANSPARENT の ImageList_Draw と同じ @test(sake::guests toolbarpaint::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 描く途中の失敗
-pub(crate) fn draw_clear(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (handle, index): (u32, u32), (dc, at): (u32, (i32, i32))) -> Result<(), End> {
+pub(crate) fn draw_clear(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (handle, index): (u32, u32), (dc, at): (u32, sake_geom::Point<i32>)) -> Result<(), End> {
     let mut step = drawing::begin(&lists(ctx), api, ImageList(handle), Job::clear(index, Spot { dc, at })).map_err(|halt| ended(api, halt))?;
     loop {
         match step {
@@ -50,7 +50,7 @@ pub(crate) fn size(ctx: &Ctx<'_, '_, Comctl32>, api: &'static str, handle: u32) 
 /// - 拒む: [`draw_clear`] の拒むもの
 /// - 後: 範囲の外の番号は何も描かない @test(sake::guests treeimage::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 描く途中の失敗
-pub(crate) fn draw_present(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (handle, index): (u32, u32), (dc, at): (u32, (i32, i32))) -> Result<(), End> {
+pub(crate) fn draw_present(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (handle, index): (u32, u32), (dc, at): (u32, sake_geom::Point<i32>)) -> Result<(), End> {
     if list_of(ctx, api, handle)?.is_some_and(|list| index < list.count) {
         draw_clear(ctx, api, (handle, index), (dc, at))?;
     }
@@ -70,11 +70,11 @@ pub(crate) fn silhouette(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (ha
         return Err(refuse());
     }
     let (cell, size) = frame(index, list.size);
-    let area = [cell.0, cell.1, size.0, size.1];
+    let area = [cell.x, cell.y, size.width, size.height];
     let colors = needs::strip_pixels(ctx, api, list.image, area)?;
     let masks = match list.mask {
         Some(mask) => Some(needs::strip_pixels(ctx, api, mask, area)?),
         None => None,
     };
-    Ok((size.0, drawing::silhouette(&colors, masks.as_deref())))
+    Ok((size.width, drawing::silhouette(&colors, masks.as_deref())))
 }

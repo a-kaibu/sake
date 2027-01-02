@@ -172,8 +172,8 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
     let placement = super::frame::placement(api, Styles { style, ex_style }, super::frame::Given { x, y, cx, cy }, desk)?;
     // WS_VISIBLE で作るポップアップは、形ごとに持ち主の有無が決まる (guest/createvis.golden・showpopup.golden)。
     if placement.visible {
-        let (width, height) = placement.rect.size();
-        let shape = super::frame::visible_popup(placement.style, sake_geom::Size { width, height });
+        let size = placement.rect.size();
+        let shape = super::frame::visible_popup(placement.style, size);
         let owned = super::family::owner(family).is_some();
         if shape != Some(if owned { super::frame::VisiblePopup::Owned } else { super::frame::VisiblePopup::Unowned }) {
             return Err(unsupported(api, User32Case::UnmeasuredVisiblePopup));
@@ -310,8 +310,7 @@ pub(super) fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: H
             send(ctx, hwnd, WM_CREATE, Arg::Value(0), Arg::Block(create_struct(&args)), next)
         }
         CreateStep::Size => {
-            let (width, height) = window.client().size();
-            let size = sake_user32_core::control::calc::size_word(sake_geom::Size { width, height });
+            let size = sake_user32_core::control::calc::size_word(window.client().size());
             send(ctx, hwnd, WM_SIZE, Arg::Value(SIZE_RESTORED), Arg::Value(size), next)
         }
         CreateStep::Move => {

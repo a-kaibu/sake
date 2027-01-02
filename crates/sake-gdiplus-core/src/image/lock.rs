@@ -76,7 +76,7 @@ impl Lent {
     /// 記述の画素を、並び `format` とみなした片側。番号の色は並びの初めのパレットで決まる。
     fn side(self, format: PixelFormat) -> Side {
         let plane = Plane { format, width: self.width, height: self.height, stride: self.stride, scan0: self.scan0 };
-        Side { plane, corner: (0, 0), palette: Palette::of(format) }
+        Side { plane, corner: sake_geom::Point { x: 0, y: 0 }, palette: Palette::of(format) }
     }
 }
 
@@ -159,7 +159,7 @@ fn fill(mut state: State<'_>, key: u32, (loan, lent, format, out): (Loan, Lent, 
     let Some(sheet) = state.sheets.held.get(&key) else { return Err(Halt::Broken(lost())) };
     let plane = sheet.plane;
     if lent.kept & READ != 0 {
-        let from = Side { plane, corner: (loan.x, loan.y), palette };
+        let from = Side { plane, corner: sake_geom::Point { x: loan.x, y: loan.y }, palette };
         if !turn_area(&mut state.guest, Way::Read, (&from, &lent.side(format)), Size { width: lent.width, height: loan.height })? {
             return Ok(Step::Done(give_lent(&mut state, Status::InvalidParameter, (lent, out))?));
         }
@@ -215,7 +215,7 @@ impl Operation for LockBits {
 fn write_back(state: &mut State<'_>, key: u32, (loan, lent): (Loan, Lent)) -> Result<Status, Halt> {
     let Some(format) = PixelFormat::of(lent.format) else { return Err(Halt::Refused(GdiplusCase::UnknownReturn.into())) };
     let Some(sheet) = state.sheets.held.get(&key) else { return Err(Halt::Broken(lost())) };
-    let to = Side { plane: sheet.plane, corner: (loan.x, loan.y), palette: sheet.palette.clone() };
+    let to = Side { plane: sheet.plane, corner: sake_geom::Point { x: loan.x, y: loan.y }, palette: sheet.palette.clone() };
     if !lock::ends_inside([loan.x, loan.y, lent.width, loan.height], Size { width: to.plane.width, height: to.plane.height }) {
         return Err(Halt::Refused(GdiplusCase::ReturnOutside.into()));
     }

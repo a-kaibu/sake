@@ -45,24 +45,24 @@ pub enum Stamp {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Place {
     /// 写す先の左上。
-    pub to: (i32, i32),
+    pub to: Point<i32>,
     /// 大きさ。
-    pub size: (i32, i32),
+    pub size: Size<i32>,
     /// 転送元の左上。
-    pub from: (i32, i32),
+    pub from: Point<i32>,
 }
 
 impl Place {
     /// 写す先の矩形 (幅と高さが負なら 0)。
     #[must_use]
     pub fn onto(self) -> Area {
-        asked(Point { x: self.to.0, y: self.to.1 }, Size { width: self.size.0, height: self.size.1 })
+        asked(self.to, self.size)
     }
 
     /// 写す先の点から、対応する転送元の点へのずれ。
     #[must_use]
     pub fn shift(self) -> Point<i64> {
-        Point { x: i64::from(self.from.0).saturating_sub(i64::from(self.to.0)), y: i64::from(self.from.1).saturating_sub(i64::from(self.to.1)) }
+        Point { x: i64::from(self.from.x).saturating_sub(i64::from(self.to.x)), y: i64::from(self.from.y).saturating_sub(i64::from(self.to.y)) }
     }
 }
 
@@ -181,7 +181,7 @@ impl Veil {
     /// 帯の画素 `pixels` (上の行から、`None` は無い画素) の上で、上の行から順に、左の画素から順に、写す先の画素を写す元の画素と
     /// 相手の色の [`mixed`] にする (写す先と元が重なれば、書いた後の画素を読む)。写す先か写す元が帯の外の画素は変えない。
     pub fn apply(&self, pixels: &mut [Option<u32>]) {
-        let Place { to: (x, y), size: (width, height), from: (sx, sy) } = self.place;
+        let Place { to: Point { x, y }, size: Size { width, height }, from: Point { x: sx, y: sy } } = self.place;
         // 帯の外の行と列は何も変えないので、走査は帯の大きさまでで足りる。
         let span = |start: i32, from: i32, length: i32, limit: i32| {
             let first = 0.max(start.saturating_neg()).max(from.saturating_neg());

@@ -81,7 +81,7 @@ pub struct Facts {
     /// ウィンドウの様式。
     pub style: u32,
     /// クライアントの大きさ (縦のスクロールバーを除く)。
-    pub client: (i32, i32),
+    pub client: sake_geom::Size<i32>,
     /// 鍵盤の焦点を持つか。
     pub focused: bool,
     /// Ctrl を押しているか。
@@ -130,7 +130,7 @@ pub(super) fn held(trees: &mut Trees, hwnd: Hwnd) -> Result<&mut Control, Halt> 
 
 /// クライアントの大きさ。
 pub(super) const fn client(facts: Facts) -> Client {
-    Client { width: facts.client.0, height: facts.client.1 }
+    Client { width: facts.client.width, height: facts.client.height }
 }
 
 /// `SysTreeView32` の手続き。

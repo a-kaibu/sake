@@ -94,9 +94,9 @@ fn packed(bits: &[bool], size: Size<u32>) -> Vec<u8> {
 }
 
 /// `from` の大きさの像の熱点 `hot` の、大きさ `to` での位置 (四捨五入)。
-pub(super) fn moved(hot: (u16, u16), from: u32, to: (u32, u32)) -> (u32, u32) {
+pub(super) fn moved(hot: (u16, u16), from: u32, to: Size<u32>) -> (u32, u32) {
     let along = |at: u16, to: u32| u32::from(at).saturating_mul(to).saturating_add(from / 2).checked_div(from).absent_default(Absent::DividedByZero);
-    (along(hot.0, to.0), along(hot.1, to.1))
+    (along(hot.0, to.width), along(hot.1, to.height))
 }
 
 /// 見出し `header` の DIB `dib` から、大きさ `desired` の像を作る。熱点は (0, 0)。
@@ -132,5 +132,5 @@ pub fn made(dib: &[u8], header: Header, Desired(desired): Desired, monochrome: b
             Plane::Color(words(scaled))
         }
     };
-    Ok(Made { hot: (0, 0), size: (size.width, size.height), and, xor })
+    Ok(Made { hot: sake_geom::Point { x: 0, y: 0 }, size, and, xor })
 }

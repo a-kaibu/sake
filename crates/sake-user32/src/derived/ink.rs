@@ -158,12 +158,12 @@ const fn question(field: Field) -> u32 {
 /// # 契約
 /// - 拒む: 親の左か上へはみ出すか、全てはみ出す欄 (Windows で測っていない) なら `End`
 /// - 後: 右と下を親のクライアントまでに切った幅と高さ @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
-#[flux_rs::spec(fn(&User, Hwnd) -> Result<(u32, u32), End>)]
-fn shown_size(user: &User, hwnd: Hwnd) -> Result<(u32, u32), End> {
+#[flux_rs::spec(fn(&User, Hwnd) -> Result<sake_geom::Size<u32>, End>)]
+fn shown_size(user: &User, hwnd: Hwnd) -> Result<sake_geom::Size<u32>, End> {
     let whole = super::outline(user, hwnd)?;
     let Some(Family::Child { parent, .. }) = user.window(hwnd.0).map(|window| window.family) else { return Err(state("子でない入力欄")) };
-    let (width, height) = user.window(parent.0).ok_or(state("入力欄の親が無い"))?.client().size();
-    visible_side(sake_geom::Point { x: whole.left, y: whole.right }, width).zip(visible_side(sake_geom::Point { x: whole.top, y: whole.bottom }, height)).ok_or_else(unmeasured)
+    let sake_geom::Size { width, height } = user.window(parent.0).ok_or(state("入力欄の親が無い"))?.client().size();
+    visible_side(sake_geom::Point { x: whole.left, y: whole.right }, width).zip(visible_side(sake_geom::Point { x: whole.top, y: whole.bottom }, height)).map(|(width, height)| sake_geom::Size { width, height }).ok_or_else(unmeasured)
 }
 
 /// 欄 `hwnd` の WM_NCPAINT。

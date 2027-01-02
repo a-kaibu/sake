@@ -118,7 +118,7 @@ impl Screen {
     /// - 後: [`Screen::size`] がその幅と高さになる大きさ、無ければ `None` @test(sake::guests d3d8full::the_default_host_matches_windows)
     #[must_use]
     pub fn sized(Size { width, height }: Size<u32>) -> Option<Screen> {
-        Screen::ALL.into_iter().find(|screen| screen.size() == (width.cast_signed(), height.cast_signed()))
+        Screen::ALL.into_iter().find(|screen| screen.size() == Size { width: width.cast_signed(), height: height.cast_signed() })
     }
 
     /// 幅と高さ (画素)。
@@ -126,12 +126,12 @@ impl Screen {
     /// # 契約
     /// - 後: どちらも 640・480 以上の、記録の形の名前と同じ大きさ @test(sake::guests screenhd::the_default_host_matches_windows) @kani(user_screen_metrics_follow_the_screen)
     #[must_use]
-    pub const fn size(self) -> (i32, i32) {
+    pub const fn size(self) -> Size<i32> {
         match self {
-            Screen::Xga => (1024, 768),
-            Screen::Svga => (800, 600),
-            Screen::Hd => (1280, 720),
-            Screen::Vga => (640, 480),
+            Screen::Xga => Size { width: 1024, height: 768 },
+            Screen::Svga => Size { width: 800, height: 600 },
+            Screen::Hd => Size { width: 1280, height: 720 },
+            Screen::Vga => Size { width: 640, height: 480 },
         }
     }
 
@@ -188,11 +188,11 @@ mod tests {
         /// 大きさと名前からは、その大きさと名前を持つ画面だけが戻る。
         #[test]
         fn a_screen_comes_back_from_its_size_and_name(screen in prop::sample::select(Screen::ALL.to_vec()), width in 0u32..2000, height in 0u32..1000) {
-            let (across, down) = screen.size();
+            let Size { width: across, height: down } = screen.size();
             prop_assert_eq!(Screen::sized(Size { width: across.unsigned_abs(), height: down.unsigned_abs() }), Some(screen));
             prop_assert_eq!(Screen::from_name(screen.name()), Some(screen));
             let name = format!("{width}x{height}");
-            let known = Screen::ALL.into_iter().find(|known| (i64::from(known.size().0), i64::from(known.size().1)) == (i64::from(width), i64::from(height)));
+            let known = Screen::ALL.into_iter().find(|known| (i64::from(known.size().width), i64::from(known.size().height)) == (i64::from(width), i64::from(height)));
             prop_assert_eq!((Screen::sized(Size { width, height }), Screen::from_name(&name)), (known, known));
         }
     }

@@ -52,7 +52,7 @@ pub(crate) fn track_brush(ctx: &mut Ctx<'_, '_, User>) -> u32 {
 fn bar(user: &User, hwnd: Hwnd) -> Option<(Shape, Held)> {
     let Role::Control(control) = user.roles.of(hwnd) else { return None };
     let Kind::ScrollBar { vertical, ref held } = control.kind else { return None };
-    let (width, height) = user.window(hwnd.0)?.client().size();
+    let Size { width, height } = user.window(hwnd.0)?.client().size();
     let size = Size { width: i32::try_from(width).ok()?, height: i32::try_from(height).ok()? };
     Some((Shape { size, vertical }, **held))
 }

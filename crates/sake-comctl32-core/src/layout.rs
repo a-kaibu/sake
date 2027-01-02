@@ -39,10 +39,10 @@ pub fn next_list(last: Option<u32>) -> Option<u32> {
 /// # 契約
 /// - 後: 枠の左上と幅と高さ (符号のある範囲で切る) @kani(imagelist_places) @test(sake::guests imageops::the_default_host_matches_windows)
 #[must_use]
-pub fn frame(index: u32, size: [u32; 2]) -> ((i32, i32), (i32, i32)) {
+pub fn frame(index: u32, size: [u32; 2]) -> (Point<i32>, Size<i32>) {
     let near = |value: u32| value.min(i32::MAX.cast_unsigned()).cast_signed();
     let [left, top, _, _] = cell(index, size.into());
-    ((near(left), near(top)), (near(size[0]), near(size[1])))
+    (Point { x: near(left), y: near(top) }, Size { width: near(size[0]), height: near(size[1]) })
 }
 
 /// 大きさ `size` の画像 `cells` 枚の枠を、横に 4 枚ずつ並べる帯の幅と高さ。

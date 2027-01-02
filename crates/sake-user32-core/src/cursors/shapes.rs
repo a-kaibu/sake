@@ -8,9 +8,9 @@ use super::{FOLDER_SIDE, Hcursor};
 #[derive(Debug, PartialEq, Eq, Save)]
 pub struct Cursor {
     /// ホットスポット。
-    pub hot: (i32, i32),
+    pub hot: sake_geom::Point<i32>,
     /// 幅と高さ。
-    pub size: (u32, u32),
+    pub size: sake_geom::Size<u32>,
     /// AND の面 (行は 2 バイトの境へ揃える)。
     pub and: Vec<u8>,
     /// XOR の面。
@@ -41,7 +41,7 @@ impl Clone for Cursor {
 #[derive(Debug, PartialEq, Eq, Save)]
 pub struct Mono {
     /// 幅と高さ。
-    pub size: (u32, u32),
+    pub size: sake_geom::Size<u32>,
     /// AND の面と XOR の面 (行は 2 バイトの境へ揃える)。
     pub planes: [Vec<u8>; 2],
 }
@@ -86,11 +86,11 @@ impl Picture {
     /// - 拒む: 面を読んでいない資源やファイルのアイコンと CreateIconIndirect のアイコン (絵を描くのを Windows で測っていない) は `None`
     /// - 後: 白黒の面はその大きさ、フォルダーは 32 と 32 @test(sake::guests seldir::the_default_host_matches_windows)
     #[must_use]
-    #[flux_rs::spec(fn(&Self) -> Option<(u32, u32)>)]
-    pub const fn size(&self) -> Option<(u32, u32)> {
+    #[flux_rs::spec(fn(&Self) -> Option<sake_geom::Size<u32>>)]
+    pub const fn size(&self) -> Option<sake_geom::Size<u32>> {
         match self {
             Picture::Mono(mono) | Picture::Resource(_, _, Some(mono)) | Picture::Extracted(Some(mono)) => Some(mono.size),
-            Picture::Folder => Some((FOLDER_SIDE, FOLDER_SIDE)),
+            Picture::Folder => Some(sake_geom::Size { width: FOLDER_SIDE, height: FOLDER_SIDE }),
             Picture::Resource(_, _, None) | Picture::Extracted(None) | Picture::Indirect(_) | Picture::Stock(_) => None,
         }
     }

@@ -21,13 +21,13 @@ const W: Rgb = Rgb { red: 0xFF, green: 0xFF, blue: 0xFF };
 const B: Rgb = Rgb { red: 0, green: 0, blue: 0 };
 
 fn cursor(and: Vec<u8>, xor: Xor) -> Cursor {
-    Cursor { hot: (1, 2), size: (3, 1), and, xor, odd: false }
+    Cursor { hot: sake_geom::Point { x: 1, y: 2 }, size: sake_geom::Size { width: 3, height: 1 }, and, xor, odd: false }
 }
 
 #[test]
 fn a_mono_cursor_stacks_its_planes() {
     let mono = planes_of(&cursor(vec![0b1100_0000, 0], Xor::Mono(vec![0b0110_0000, 0])));
-    assert_eq!(mono, Planes { icon: false, hot: (1, 2), size: (3, 1), tall: 2, mask: vec![W, W, B, B, W, W], colors: Colors::None });
+    assert_eq!(mono, Planes { icon: false, hot: sake_geom::Point { x: 1, y: 2 }, size: sake_geom::Size { width: 3, height: 1 }, tall: 2, mask: vec![W, W, B, B, W, W], colors: Colors::None });
     let colored = planes_of(&cursor(vec![0b1100_0000, 0], Xor::Color(vec![0x0001_0203, 0x00FF_FFFF, 0])));
     assert_eq!(colored.mask, [W, W, B]);
     assert_eq!(colored.colors, Colors::Drawn(Pixels { colors: vec![Rgb { red: 1, green: 2, blue: 3 }, W, B], spare: None }));
@@ -38,7 +38,7 @@ fn a_mono_cursor_stacks_its_planes() {
 #[test]
 fn an_odd_mask_keeps_its_last_row() {
     let odd = planes_of(&Cursor { odd: true, ..cursor(vec![0b1100_0000, 0], Xor::Mono(vec![0b0110_0000, 0, 0b0010_0000, 0])) });
-    assert_eq!((odd.size, odd.tall, odd.mask), ((3, 1), 3, vec![W, W, B, B, W, W, B, B, W]));
+    assert_eq!((odd.size, odd.tall, odd.mask), (sake_geom::Size { width: 3, height: 1 }, 3, vec![W, W, B, B, W, W, B, B, W]));
 }
 
 const SHARED: SharedHandles = SharedHandles { icons: SharedCursors { first: 0x0001_0005, count: 2 }, cursors: SharedCursors { first: 0x0001_0009, count: 2 } };
@@ -55,9 +55,9 @@ fn reading<'a>(cursors: &'a Cursors, made: &'a CaptionIcons) -> Reading<'a> {
 fn a_created_icon_is_listed_but_not_shown_by_get_icon_info() {
     let mut cursors = Cursors::default();
     let made = CaptionIcons::default();
-    let icon = cursors.create_icon(Picture::Mono(Mono { size: (8, 1), planes: [vec![0x0F, 0], vec![0xF0, 0]] })).unwrap();
+    let icon = cursors.create_icon(Picture::Mono(Mono { size: sake_geom::Size { width: 8, height: 1 }, planes: [vec![0x0F, 0], vec![0xF0, 0]] })).unwrap();
     assert_eq!(copied(&reading(&cursors, &made), icon), Err(User32Case::SystemCursorPlanes));
-    assert_eq!(listed(&reading(&cursors, &made), icon).unwrap().map(|planes| (planes.size, planes.tall, planes.colors)), Some(((8, 1), 2, Colors::None)));
+    assert_eq!(listed(&reading(&cursors, &made), icon).unwrap().map(|planes| (planes.size, planes.tall, planes.colors)), Some((sake_geom::Size { width: 8, height: 1 }, 2, Colors::None)));
 }
 
 #[test]
@@ -82,7 +82,7 @@ proptest! {
     fn a_listed_created_icon_stacks_both_planes(and: [u8; 2], xor: [u8; 2]) {
         let mut cursors = Cursors::default();
         let made = CaptionIcons::default();
-        let icon = cursors.create_icon(Picture::Mono(Mono { size: (16, 1), planes: [and.to_vec(), xor.to_vec()] })).unwrap();
+        let icon = cursors.create_icon(Picture::Mono(Mono { size: sake_geom::Size { width: 16, height: 1 }, planes: [and.to_vec(), xor.to_vec()] })).unwrap();
         let planes = listed(&reading(&cursors, &made), icon).unwrap().unwrap();
         let bit = |bytes: [u8; 2]| (0u32..16).map(|at| if u16::from_be_bytes(bytes).wrapping_shl(at) & 0x8000 == 0 { B } else { W }).collect::<Vec<_>>();
         prop_assert_eq!(planes.mask, [bit(and), bit(xor)].concat());
@@ -93,7 +93,7 @@ proptest! {
     fn the_info_names_the_made_bitmaps(mask in any::<u32>(), color in any::<u32>(), x in 0_i32..64, y in 0_i32..64) {
         let mut cursors = Cursors::default();
         let made = CaptionIcons::default();
-        let drawn = cursors.insert(Cursor { hot: (x, y), ..cursor(vec![0, 0], Xor::Mono(vec![0, 0])) }).ok_or_else(|| TestCaseError::fail("作れない"))?;
+        let drawn = cursors.insert(Cursor { hot: sake_geom::Point { x, y }, ..cursor(vec![0, 0], Xor::Mono(vec![0, 0])) }).ok_or_else(|| TestCaseError::fail("作れない"))?;
         let info = IconInfoOut::from_slot(u64::from(INFO), Word::Narrow).map_err(|_| TestCaseError::fail("番地"))?;
         let mut memory: BTreeMap<u32, u8> = (INFO..INFO + 20).map(|at| (at, 0xAA)).collect();
         let missing = GetIconInfo::start(View { reading: reading(&cursors, &made), guest: guest_of(&mut memory) }, (Hicon(0), info));
@@ -133,7 +133,7 @@ proptest! {
     #[test]
     fn a_resource_icon_is_listed_at_the_asked_side(plane in any::<u8>(), side in prop_oneof![Just(16_u32), Just(32)]) {
         let planes = resource(&icon_image(plane), side).map_err(|case| TestCaseError::fail(format!("{case:?}")))?;
-        prop_assert_eq!(planes.size, (side, side));
+        prop_assert_eq!(planes.size, sake_geom::Size { width: side, height: side });
         prop_assert!(planes.icon);
     }
 }

@@ -30,7 +30,7 @@ const SHOWS_SELECTION: u32 = 0x0008;
 fn painting(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Painting, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(sake::win::state("一覧のウィンドウが無い"))?;
     let keeps_selection = window.style & SHOWS_SELECTION != 0;
-    Ok(Painting { height: window.client().size().1, focused: crate::family::holds_focus(ctx.dll(), hwnd), keeps_selection })
+    Ok(Painting { height: window.client().size().height, focused: crate::family::holds_focus(ctx.dll(), hwnd), keeps_selection })
 }
 
 /// 画面に入る枡のうち更新の領域に掛かる行を順に描く段。持たない文字の枡は、先に親に問う。

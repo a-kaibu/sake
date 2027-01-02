@@ -142,7 +142,7 @@ fn user_ex_style_rewrite() {
 #[kani::unwind(1)]
 fn user_fit_size() {
     use super::fit::{Fit, fit};
-    let (class, old, new): (u32, (u32, u32), (u32, u32)) = kani::any();
+    let (class, old, new): (u32, sake_geom::Size<u32>, sake_geom::Size<u32>) = kani::any();
     let grown = new.0 > old.0 || new.1 > old.1;
     match fit(class, old, new) {
         Ok(Fit::Same) => assert_eq!(old, new),

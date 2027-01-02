@@ -54,7 +54,7 @@ impl World {
     fn told(&mut self, request: Request) -> Told {
         match request {
             Request::Seen(_) => Told::Seen(Some(Seen { style: self.style, window: Rect { left: 0, top: 0, right: 100, bottom: 30 }, parent: Some(PARENT) })),
-            Request::Client(_) => Told::Client(Some((200, 100))),
+            Request::Client(_) => Told::Client(Some(Size { width: 200, height: 100 })),
             Request::Version6 => Told::Version6(self.version6),
             Request::Restyle { .. } => Told::Restyled(Some((PARENT, self.style))),
             Request::CreateFont | Request::Atom => Told::Value(5),

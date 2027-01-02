@@ -80,7 +80,7 @@ pub(super) fn measure_wide(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, units: &[u16
 /// 一覧のクライアントの高さ。
 pub(super) fn height_of(user: &User, hwnd: Hwnd) -> Result<u32, End> {
     let window = user.window(hwnd.0).ok_or(sake::win::state("一覧のウィンドウが無い"))?;
-    Ok(window.client().size().1)
+    Ok(window.client().size().height)
 }
 
 /// LVM_ENSUREVISIBLE。無い項目は FALSE。一部だけ見える行を許す指定は、レポート表示では効かない。

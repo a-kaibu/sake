@@ -36,8 +36,8 @@ pub(super) fn tall(bars: &mut BTreeMap<u32, Bar>, hwnd: Hwnd, (counted, answer):
 /// # 契約
 /// - 拒む: 無い親、大きすぎる値
 /// - 後: 親の幅と `height` の大きさに置く SetWindowPos @test(sake::guests toolbar::the_default_host_matches_windows)
-pub(super) fn placed(hwnd: Hwnd, (answer, style, height): (u32, u32, i32), client: Option<(u32, u32)>) -> Procedure {
-    let (width, rows) = client.ok_or_else(lacking)?;
+pub(super) fn placed(hwnd: Hwnd, (answer, style, height): (u32, u32, i32), client: Option<sake_geom::Size<u32>>) -> Procedure {
+    let sake_geom::Size { width, height: rows } = client.ok_or_else(lacking)?;
     let room = Rows { parent: i32::try_from(rows).map_err(|_| lacking())?, tall: height };
     let y = top(style, room).cast_unsigned();
     let height = u32::try_from(height).map_err(|_| lacking())?;

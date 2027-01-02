@@ -10,7 +10,6 @@ use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_ddraw_core::making::{Build, Built};
 use sake_ddraw_core::planes::Backing;
-use sake_raster::geom::Size;
 use sake_save::Save;
 
 use super::create_face::interface;
@@ -23,8 +22,8 @@ impl Carry<Ddraw> for Build {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Ddraw>, keep: Keep<N>) -> Result<Carried<Built, N>, End> {
         let built = match self {
             Self::Screen => {
-                let (width, height) = super::needs::screen_size(ctx);
-                Built::Screen(Size { width, height })
+                let size = super::needs::screen_size(ctx);
+                Built::Screen(size)
             }
             Self::Free(freed) => {
                 super::refs::free(ctx, freed)?;

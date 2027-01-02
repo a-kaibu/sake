@@ -3,7 +3,6 @@
 use sake::end::End;
 use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
-use sake_geom::Size;
 use sake_user32_core::listview::act::Act;
 use sake_user32_core::listview::bars::{self, Occasion};
 
@@ -24,7 +23,7 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, list: Hwnd, occasion: Occasion)
         return Ok(Vec::new());
     }
     let (client, style) = (window.client().size(), window.style);
-    let full = sake_user32_core::child::unbarred(Size { width: client.0, height: client.1 }, style);
+    let full = sake_user32_core::child::unbarred(client, style);
     let state = state_of(ctx.dll_mut(), list)?;
     let ranges = bars::list_ranges(state, full).ok_or(sake::win::state("項目の数が 32 ビットを超えた"))?;
     let head = Hwnd(state.head);

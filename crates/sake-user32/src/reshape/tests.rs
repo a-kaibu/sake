@@ -29,7 +29,7 @@ fn client(window: Rect) -> Rect {
 /// クライアントに切り詰めた、描き直しを待つ領域。
 fn pending(window: Rect) -> impl Strategy<Value = Region> {
     (0..20i64, 0..20i64, 0..20i64, 0..20i64).prop_map(move |(left, top, right, bottom)| {
-        let (width, height) = client(window).size();
+        let Size { width, height } = client(window).size();
         Region::rect(Area { left, top, right, bottom }.intersect(Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) })))
     })
 }

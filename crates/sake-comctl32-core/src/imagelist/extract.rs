@@ -46,7 +46,7 @@ impl Operation for GetIcon {
         let [width, height] = list.size;
         let size = Size { width, height };
         let (from, extent) = frame(index.0, list.size);
-        let place = Place { to: (0, 0), size: extent, from };
+        let place = Place { to: sake_geom::Point { x: 0, y: 0 }, size: extent, from };
         let strips = Strips::of(list);
         let mut script = Script::default();
         let color = script.make(Grain::Screen, size);
@@ -55,7 +55,7 @@ impl Operation for GetIcon {
         if let Some(strip) = strips.mask {
             stamp(&mut script, mask, strip, place, Stamp::Copy);
             // 背景の色のある並びの透ける画素は帯に色があるので、アイコンの色の面では 0 にする。
-            stamp(&mut script, color, mask, Place { to: (0, 0), size: extent, from: (0, 0) }, Stamp::Without);
+            stamp(&mut script, color, mask, Place { to: sake_geom::Point { x: 0, y: 0 }, size: extent, from: sake_geom::Point { x: 0, y: 0 } }, Stamp::Without);
         }
         let ask = script.faces("ImageList_GetIcon", size, color, mask);
         Ok(Step::Ask(ask, Faced))

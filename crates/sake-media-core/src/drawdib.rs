@@ -14,13 +14,13 @@ use sake_geom::Size;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Place {
     /// 写し先の左上。
-    pub to: (i32, i32),
+    pub to: sake_geom::Point<i32>,
     /// 写し先の大きさ。
-    pub size: (i32, i32),
+    pub size: Size<i32>,
     /// 元の左上。
-    pub from: (i32, i32),
+    pub from: sake_geom::Point<i32>,
     /// 元の大きさ。
-    pub source: (i32, i32),
+    pub source: Size<i32>,
 }
 
 /// -1 の大きさ `asked` の代わりの `own`。
@@ -52,16 +52,16 @@ const fn clipped(from: i32, len: i32, whole: i32) -> Option<i32> {
 /// - 後: -1 の写し先は元と同じ大きさ、-1 の元は画像の大きさ。画像の外に出る等倍は画像の中の部分 @test(sake::guests drawdib::the_default_host_matches_windows) @test(the_source_is_clipped_to_the_image)
 #[must_use]
 pub fn placed(asked: Place, image: Size<i32>) -> Option<Place> {
-    let image = (image.width, image.height.saturating_abs());
-    if (asked.source.0 == -1 && asked.from.0 != 0) || (asked.source.1 == -1 && asked.from.1 != 0) {
+    let image = Size { width: image.width, height: image.height.saturating_abs() };
+    if (asked.source.width == -1 && asked.from.x != 0) || (asked.source.height == -1 && asked.from.y != 0) {
         return None;
     }
-    let source = (or_own(asked.source.0, image.0), or_own(asked.source.1, image.1));
-    let size = (or_own(asked.size.0, source.0), or_own(asked.size.1, source.1));
-    if source.0 < 0 || source.1 < 0 || size.0 < 0 || size.1 < 0 {
+    let source = Size { width: or_own(asked.source.width, image.width), height: or_own(asked.source.height, image.height) };
+    let size = Size { width: or_own(asked.size.width, source.width), height: or_own(asked.size.height, source.height) };
+    if [source.width, source.height, size.width, size.height].into_iter().any(i32::is_negative) {
         return None;
     }
-    let inside = (clipped(asked.from.0, source.0, image.0)?, clipped(asked.from.1, source.1, image.1)?);
+    let inside = Size { width: clipped(asked.from.x, source.width, image.width)?, height: clipped(asked.from.y, source.height, image.height)? };
     if inside == source {
         return Some(Place { size, source, ..asked });
     }
@@ -75,6 +75,6 @@ impl Place {
     /// - 後: 上から数えた左上と高さを、画像の高さから引いた値 @test(rows_count_from_the_bottom)
     #[must_use]
     pub const fn below(self, image: Size<i32>) -> i32 {
-        image.height.saturating_sub(self.from.1).saturating_sub(self.source.1)
+        image.height.saturating_sub(self.from.y).saturating_sub(self.source.height)
     }
 }

@@ -50,7 +50,7 @@ pub(super) fn deactivate(user: &mut User, api: &'static str, hwnd: Hwnd, ours: i
     let mut visible_tops = Vec::new();
     for (other, entry) in &user.windows {
         // 大きさ 0 の持ち主だけが見えて残るとき (Delphi の TApplication。guest/qlieform.golden)、活性は持ち主へ移らない。
-        let empty_owner = Some(*other) == owner && entry.window.size() == (0, 0);
+        let empty_owner = Some(*other) == owner && entry.window.size() == sake_geom::Size { width: 0, height: 0 };
         if *other != hwnd && !empty_owner && family::listed(entry.family) && entry.visible() {
             visible_tops.push((*other, entry.thread));
         }

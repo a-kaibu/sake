@@ -30,7 +30,7 @@ pub struct Cloning {
     /// 写す元の絵。
     image: u32,
     /// 元の左上。
-    corner: (u32, u32),
+    corner: sake_geom::Point<u32>,
     /// 確保できたら `scan0` を入れる画素の並び。
     plane: Plane,
     /// 写しの `GdipGetImageFlags`。
@@ -106,9 +106,9 @@ fn start(mut state: State<'_>, area: Option<Wanted>, (code, image, out): (Number
         return Err(unmeasured());
     }
     let from = sheet.plane;
-    let size = Size { width: from.width, height: from.height };
+    let size = from;
     let format = if code.0 == 0 { Some(from.format) } else { PixelFormat::of(code.0) };
-    let inside = area.and_then(|area| within(size, area));
+    let inside = area.and_then(|area| within(Size { width: size.width, height: size.height }, area));
     let (Some(to), Some([x, y, width, height])) = (format.filter(|to| from.format.converts_to(*to)), inside) else {
         return Ok(Step::Done(give_nothing(&mut state.guest, Status::OutOfMemory, out)?));
     };
@@ -124,7 +124,7 @@ fn start(mut state: State<'_>, area: Option<Wanted>, (code, image, out): (Number
                 return Ok(Step::Done(give_nothing(&mut state.guest, Status::OutOfMemory, out)?));
             };
             let plane = Plane { format: to, width, height, stride, scan0: 0 };
-            Ok(Step::Ask(Allocate(vec![bytes]), Cloning { image: image.0, corner: (x, y), plane, flags, raw, cleared: source.loaded && (source.whole || source.from.indexed()), out: out.get() }))
+            Ok(Step::Ask(Allocate(vec![bytes]), Cloning { image: image.0, corner: sake_geom::Point { x, y }, plane, flags, raw, cleared: source.loaded && (source.whole || source.from.indexed()), out: out.get() }))
         }
     }
 }
@@ -140,7 +140,7 @@ fn resume(state: State<'_>, next: Cloning, reply: Option<Vec<u32>>) -> Taken {
         let from = Side { plane: sheet.plane, corner: next.corner, palette: sheet.palette.clone() };
         let resolution = sheet.resolution;
         let plane = Plane { scan0: block, ..next.plane };
-        let to = Side { plane, corner: (0, 0), palette: Palette::of(plane.format) };
+        let to = Side { plane, corner: sake_geom::Point { x: 0, y: 0 }, palette: Palette::of(plane.format) };
         if !turn_area(&mut state.guest, Way::Read, (&from, &to), Size { width: plane.width, height: plane.height })? {
             return Err(Halt::Broken(lost()));
         }

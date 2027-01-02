@@ -96,7 +96,7 @@ fn current(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Result<Shee
 /// - 後: 1 ずつ内側の長方形 @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&User, Hwnd) -> Result<Area, End>)]
 pub(in crate::derived) fn inside(user: &User, hwnd: Hwnd) -> Result<Area, End> {
-    let (width, height) = user.window(hwnd.0).ok_or(state("描く入力欄が無い"))?.client().size();
+    let Size { width, height } = user.window(hwnd.0).ok_or(state("描く入力欄が無い"))?.client().size();
     Ok(memo::inside(Size { width: i64::from(width), height: i64::from(height) }))
 }
 
@@ -107,7 +107,7 @@ pub(in crate::derived) fn inside(user: &User, hwnd: Hwnd) -> Result<Area, End> {
 /// - 後: [`memo::format`] の答え @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&User, Hwnd, Field) -> Result<[i32; 4], End>)]
 fn room(user: &User, hwnd: Hwnd, field: Field) -> Result<[i32; 4], End> {
-    let (width, height) = user.window(hwnd.0).ok_or(state("並べる入力欄が無い"))?.client().size();
+    let Size { width, height } = user.window(hwnd.0).ok_or(state("並べる入力欄が無い"))?.client().size();
     let (width, height) = i32::try_from(width).ok().zip(i32::try_from(height).ok()).ok_or_else(unmeasured)?;
     memo::format(Size { width, height }, field.margins).ok_or_else(unmeasured)
 }
@@ -353,7 +353,7 @@ pub(in crate::derived) fn caret(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: 
 /// - 拒む: 無いウィンドウは内部の不変条件の違反
 /// - 後: [`bar::faded`] の並び @test(sake::guests japan::wizmemo::the_japanese_host_matches_windows)
 pub(in crate::derived) fn bars(user: &User, hwnd: Hwnd, whole: Area) -> Result<Vec<Op>, End> {
-    let (width, height) = user.window(hwnd.0).ok_or(state("棒を描く入力欄が無い"))?.client().size();
+    let Size { width, height } = user.window(hwnd.0).ok_or(state("棒を描く入力欄が無い"))?.client().size();
     Ok(bar::faded(Area::at(sake_geom::Point { x: whole.left.saturating_add(EDGE), y: whole.top.saturating_add(EDGE) }, Size { width: i64::from(width), height: i64::from(height) })))
 }
 

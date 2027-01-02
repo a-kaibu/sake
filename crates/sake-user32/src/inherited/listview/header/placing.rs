@@ -78,9 +78,9 @@ pub(in crate::inherited::listview) fn placed(ctx: &mut Ctx<'_, '_, User>, args: 
 /// - 後: 入れ物を取り、問いと [`moved`] の段 @test(sake::guests listgrow::the_default_host_matches_windows) @test(sake::guests listscroll::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 入れ物を取った後で止まる
 pub(in crate::inherited::listview) fn relaying(ctx: &mut Ctx<'_, '_, User>, list: Hwnd, head: Hwnd) -> Result<Vec<Step>, End> {
-    let (width, height) = ctx.dll().window(list.0).ok_or(sake::win::state("一覧のウィンドウが無い"))?.client().size();
+    let size = ctx.dll().window(list.0).ok_or(sake::win::state("一覧のウィンドウが無い"))?.client().size();
     let buffer = ctx.heap_alloc_zeroed(layout::BYTES)?.ok_or(unsupported(API, User32Case::ListItemForm))?;
-    let words = layout::asked(buffer, sake_geom::Size { width, height });
+    let words = layout::asked(buffer, size);
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(buffer), &le_bytes(&words)).or_unsupported(API, User32Case::UnreadableWritableMemory)?;
     let ask = Step::Send(Send { hwnd: head, message: layout::HDM_LAYOUT, wparam: Param::Value(0), lparam: Param::Value(buffer), check: seq::Check::Nothing });
     Ok(vec![ask, then(list, Act::Lay(buffer))])

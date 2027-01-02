@@ -54,7 +54,7 @@ proptest! {
         let windows = windows_of(&[]);
         let mut rotation = Rotation::default();
         let mut memory = memory_at(0x100, &[0; 8]);
-        let view = View { windows: &windows, strays: no_strays(), screen: (width, 768), rotation: &mut rotation, guest: guest_of(&mut memory) };
+        let view = View { windows: &windows, strays: no_strays(), screen: sake_geom::Size { width, height: 768 }, rotation: &mut rotation, guest: guest_of(&mut memory) };
         let answer = get_pointer_device_rects(view, (Handle(device), Ptr::new(0x100), Ptr::new(0x110)));
         let primary = device == u32::MAX;
         prop_assert!(matches!(answer, Ok(answer) if answer.value == u32::from(primary)));
@@ -69,10 +69,10 @@ proptest! {
         let mut rotation = Rotation::default();
         let mut memory = memory_at(0x100, &[0; 2]);
         for value in [first, second] {
-            let view = View { windows: &windows, strays: no_strays(), screen: (1, 1), rotation: &mut rotation, guest: guest_of(&mut memory) };
+            let view = View { windows: &windows, strays: no_strays(), screen: sake_geom::Size { width: 1, height: 1 }, rotation: &mut rotation, guest: guest_of(&mut memory) };
             prop_assert!(set_rotation_preferences(view, (Number(value),)).is_ok());
         }
-        let view = View { windows: &windows, strays: no_strays(), screen: (1, 1), rotation: &mut rotation, guest: guest_of(&mut memory) };
+        let view = View { windows: &windows, strays: no_strays(), screen: sake_geom::Size { width: 1, height: 1 }, rotation: &mut rotation, guest: guest_of(&mut memory) };
         prop_assert!(get_rotation_preferences(view, (Ptr::new(0x100),)) == Ok(Answer::new(TRUE)));
         let kept = if second < 16 { second } else { first };
         prop_assert_eq!(memory.get(&0x100).copied(), Some(kept.to_le_bytes()[0]));

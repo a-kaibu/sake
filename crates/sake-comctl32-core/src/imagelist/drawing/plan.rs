@@ -21,7 +21,7 @@ pub(super) struct Plan<'a> {
     pub list: &'a List,
     pub job: &'a Job,
     /// 描く大きさ。
-    pub size: (i32, i32),
+    pub size: sake_geom::Size<i32>,
     pub survey: Survey,
     /// 作業用のビットマップを作り直したか。
     pub fresh: bool,
@@ -38,36 +38,36 @@ pub(super) struct Drawn {
 
 /// 写しの左上からを、`drawn` の描く先と大きさで `onto` に描き、写しを消す手順。
 fn show(script: &mut Script, onto: u32, canvas: Bitmap, drawn: Place, stamp: Stamp) {
-    script.push(Cmd::Stamp { onto: Target::Dc(onto), source: Target::Bitmap(canvas), place: Place { from: (0, 0), ..drawn }, stamp });
+    script.push(Cmd::Stamp { onto: Target::Dc(onto), source: Target::Bitmap(canvas), place: Place { from: sake_geom::Point { x: 0, y: 0 }, ..drawn }, stamp });
     script.push(Cmd::Delete(canvas));
 }
 
 /// 画像の、大きさ `size` の画面と同じ形の写しを作る手順。画像のビットマップの外は、`ground` があればその描く先の画素、無ければ黒。
-fn canvas_of(script: &mut Script, picture: Picture, ground: Option<&Job>, size: (i32, i32)) -> Bitmap {
+fn canvas_of(script: &mut Script, picture: Picture, ground: Option<&Job>, size: sake_geom::Size<i32>) -> Bitmap {
     let canvas = script.make(Grain::Screen, positive(size));
     if let Some(job) = ground {
-        script.push(Cmd::Stamp { onto: Target::Bitmap(canvas), source: Target::Dc(job.dc), place: Place { to: (0, 0), size, from: job.at }, stamp: Stamp::Copy });
+        script.push(Cmd::Stamp { onto: Target::Bitmap(canvas), source: Target::Dc(job.dc), place: Place { to: sake_geom::Point { x: 0, y: 0 }, size, from: job.at }, stamp: Stamp::Copy });
     }
-    script.push(Cmd::Stamp { onto: Target::Bitmap(canvas), source: Target::Bitmap(picture.bitmap), place: Place { to: (0, 0), size, from: picture.at }, stamp: Stamp::Copy });
+    script.push(Cmd::Stamp { onto: Target::Bitmap(canvas), source: Target::Bitmap(picture.bitmap), place: Place { to: sake_geom::Point { x: 0, y: 0 }, size, from: picture.at }, stamp: Stamp::Copy });
     canvas
 }
 
 /// 画像の写しで、マスクの白い画素を `color` にしたものを作る手順。
 fn veiled(script: &mut Script, picture: Picture, (mask, ground): (Hgdi, Option<&Job>), veil: Place, color: Rgb) -> Bitmap {
     let canvas = canvas_of(script, picture, ground, veil.size);
-    script.push(Cmd::Tint { bitmap: canvas, mask: Bitmap::Held(mask), place: Place { to: (0, 0), ..veil }, color });
+    script.push(Cmd::Tint { bitmap: canvas, mask: Bitmap::Held(mask), place: Place { to: sake_geom::Point { x: 0, y: 0 }, ..veil }, color });
     canvas
 }
 
 impl Plan<'_> {
     /// 画像のマスクの写しを、帯の中の横と縦の和が奇数の画素を白くして、終わりの画像の次の枠に作る手順。答えはその枠の左上。
-    fn screened(&self, script: &mut Script, mask: Hgdi) -> (i32, i32) {
+    fn screened(&self, script: &mut Script, mask: Hgdi) -> sake_geom::Point<i32> {
         let (from, _) = frame(self.job.index, self.list.size);
         let (to, _) = frame(self.list.count, self.list.size);
         let size = kept(self.survey.mask, from, self.size);
         let mask = Bitmap::Held(mask);
         script.push(Cmd::Stamp { onto: Target::Bitmap(mask), source: Target::Bitmap(mask), place: Place { to, size, from }, stamp: Stamp::Copy });
-        script.push(Cmd::Edit { bitmap: mask, area: [to.0, to.1, size.0, size.1], edit: Edit::Screen });
+        script.push(Cmd::Edit { bitmap: mask, area: [to.x, to.y, size.width, size.height], edit: Edit::Screen });
         to
     }
 
@@ -171,7 +171,7 @@ impl Plan<'_> {
                     stamped(script, Target::Bitmap(Bitmap::Held(mask)), veil, Stamp::And);
                     if sieved {
                         let canvas = canvas_of(script, picture, None, size);
-                        script.push(Cmd::Stamp { onto: Target::Bitmap(canvas), source: Target::Bitmap(Bitmap::Held(mask)), place: Place { to: (0, 0), ..veil }, stamp: Stamp::Without });
+                        script.push(Cmd::Stamp { onto: Target::Bitmap(canvas), source: Target::Bitmap(Bitmap::Held(mask)), place: Place { to: sake_geom::Point { x: 0, y: 0 }, ..veil }, stamp: Stamp::Without });
                         show(script, job.dc, canvas, drawn, Stamp::Or);
                     } else {
                         stamped(script, source, drawn, Stamp::Or);

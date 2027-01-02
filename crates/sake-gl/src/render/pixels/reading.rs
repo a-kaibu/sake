@@ -23,7 +23,7 @@ pub type Written = Vec<(Piece, Vec<u8>, Vec<u8>)>;
 pub fn taken(context: &Context, frame: &Frame, reading: Reading) -> Written {
     let Ok(image) = read_image(context, reading) else { return Vec::new() };
     let store = context.pack;
-    let ([x, y], (wide, high)) = (reading.corner, frame.size());
+    let ([x, y], sake_geom::Size { width: wide, height: high }) = (reading.corner, frame.size());
     let (columns, rows) = (Overlap::new(Stretch { origin: x, size: image.width }, wide), Overlap::new(Stretch { origin: y, size: image.height }, high));
     let reader = Reader { frame, side: context.groups.read, change: Change { transfer: &context.groups.transfer, maps: &context.maps } };
     let window = columns.windows();

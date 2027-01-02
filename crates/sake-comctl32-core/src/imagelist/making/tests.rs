@@ -43,7 +43,7 @@ proptest! {
         let mut world = World::default();
         let list = List { size, ..listed(count, grain, mask) };
         world.lists.insert(HANDLE, list.clone());
-        world.shape = Shape { size: (size[0].saturating_mul(pictures), size[1]), depth: Depth::Rgb32 };
+        world.shape = Shape { size: sake_geom::Size { width: size[0].saturating_mul(pictures), height: size[1] }, depth: Depth::Rgb32 };
         let other = Hbitmap(if masked { 9 } else { 0 });
         let answer = world.drive::<Making<Add>>((ImageList(HANDLE), Hbitmap(8), other)).map(|answer| answer.value);
         let after = world.lists.get(&HANDLE).map(|list| (list.count, list.image));
@@ -65,7 +65,7 @@ proptest! {
     fn adding_with_a_key_drops_its_mask(size in size(), pictures in 0..5_u32, deep: bool) {
         let mut world = World::default();
         world.lists.insert(HANDLE, List { size, ..listed(0, Grain::Screen, true) });
-        world.shape = Shape { size: (size[0].saturating_mul(pictures), size[1]), depth: if deep { Depth::Rgb24 } else { Depth::Indexed8 } };
+        world.shape = Shape { size: sake_geom::Size { width: size[0].saturating_mul(pictures), height: size[1] }, depth: if deep { Depth::Rgb24 } else { Depth::Indexed8 } };
         let answer = world.drive::<Making<AddMasked>>((ImageList(HANDLE), Hbitmap(8), Color(0x00FF_00FF)));
         if deep {
             prop_assert!(answer.is_ok());
@@ -123,9 +123,9 @@ proptest! {
         tint(&mut script, &list, Strips::of(&list), 0, crate::pixels::under(0));
         prop_assert_eq!(script.made(), 0);
         let made = strips(&mut script, Grain::Mono, true, list.size, SPARE);
-        script.made_by(Cmd::Color { size: (1, 1), pixels: sake_gdi32_core::packed::Pixels { colors: Vec::new(), spare: None } });
+        script.made_by(Cmd::Color { size: sake_geom::Size { width: 1, height: 1 }, pixels: sake_gdi32_core::packed::Pixels { colors: Vec::new(), spare: None } });
         prop_assert_eq!(script.made(), 3);
-        stamp(&mut script, made.image, made.image, sake_gdi32_core::strip::Place { to: (0, 0), size: (1, 1), from: (0, 0) }, Stamp::Copy);
+        stamp(&mut script, made.image, made.image, sake_gdi32_core::strip::Place { to: sake_geom::Point { x: 0, y: 0 }, size: sake_geom::Size { width: 1, height: 1 }, from: sake_geom::Point { x: 0, y: 0 } }, Stamp::Copy);
         prop_assert_eq!(made.mask, Some(Bitmap::Made(1)));
         let fits = list.count.saturating_add(more) <= list.capacity;
         prop_assert_eq!(make_room(&mut script, &mut list, more).is_none(), fits);

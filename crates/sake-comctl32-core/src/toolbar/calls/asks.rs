@@ -88,7 +88,7 @@ pub enum Told {
     /// [`Request::Seen`]。無いウィンドウは `None`。
     Seen(Option<Seen>),
     /// [`Request::Client`]。無いウィンドウは `None`。
-    Client(Option<(u32, u32)>),
+    Client(Option<Size<u32>>),
     /// [`Request::Version6`]。
     Version6(bool),
     /// [`Request::Restyle`]。子の親と、足す前の様式。無いウィンドウと子でないウィンドウは `None`。

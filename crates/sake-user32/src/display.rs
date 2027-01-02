@@ -41,7 +41,7 @@ pub use sake_user32_core::screenmode::{DEPTHS, SIZES};
 /// # 契約
 /// - 後: [`Screen::size`] の二つの語 @test(sake::guests screendev::the_default_host_matches_windows)
 pub(crate) const fn pixels(screen: Screen) -> Size<u32> {
-    let (width, height) = screen.size();
+    let Size { width, height } = screen.size();
     Size { width: width.cast_unsigned(), height: height.cast_unsigned() }
 }
 

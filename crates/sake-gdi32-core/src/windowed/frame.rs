@@ -7,7 +7,6 @@ use sake_geom::Rect;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
-use super::pixels::sized;
 use crate::shared::PIXEL;
 use crate::window::{Inset, pixels};
 
@@ -28,7 +27,7 @@ pub(super) struct FrameLayer {
 impl FrameLayer {
     /// ウィンドウの長方形 `rect` の、何も描いていない層。
     pub(super) fn new(rect: Rect<i32>) -> FrameLayer {
-        FrameLayer { rect, pixels: BLANK.repeat(pixels(sized(rect.size()))), unshown: false }
+        FrameLayer { rect, pixels: BLANK.repeat(pixels(rect.size())), unshown: false }
     }
 
     /// ウィンドウの長方形を `rect` にする。大きさが変われば枠は描き直されるので、描いた画素を捨てる。描いた画素があれば、

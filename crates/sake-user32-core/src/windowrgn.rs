@@ -153,7 +153,7 @@ fn check(view: &View<'_>, hwnd: Hwnd, window: &Window, redraw: bool) -> Result<(
 fn apply(view: View<'_>, hwnd: Hwnd, taken: u32, redraw: bool, new: Option<Region>) -> Next {
     let window = view.windows.get(&hwnd).ok_or(Halt::Broken(Broken::State("ウィンドウが無い")))?;
     check(&view, hwnd, window, redraw).map_err(refused)?;
-    let (width, height) = window.window.size();
+    let Size { width, height } = window.window.size();
     let at = window.window;
     let parent = match window.family {
         Family::Child { parent, .. } => Some(parent),

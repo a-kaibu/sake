@@ -130,9 +130,9 @@ pub fn deactivation_steps(hwnd: Hwnd, next_thread: u32) -> Vec<Step> {
 /// # 契約
 /// - 後: WM_SIZE (SIZE_RESTORED、幅と高さ)・WM_MOVE (左上) の順 @test(sake::guests showhide::the_default_host_matches_windows) @test(sake::guests showmoved::the_default_host_matches_windows)
 pub(crate) fn size_and_move(hwnd: Hwnd, client: Rect) -> [Step; 2] {
-    let (width, height) = client.size();
+    let size = client.size();
     [
-        Step::Send(Send::values(hwnd, Words { message: WM_SIZE, wparam: SIZE_RESTORED, lparam: size_word(sake_geom::Size { width, height }) })),
+        Step::Send(Send::values(hwnd, Words { message: WM_SIZE, wparam: SIZE_RESTORED, lparam: size_word(size) })),
         Step::Send(Send::values(hwnd, Words { message: WM_MOVE, wparam: 0, lparam: point_lparam(Point { x: client.left, y: client.top }) })),
     ]
 }

@@ -73,10 +73,11 @@ proptest! {
         let screen = Screen::ALL[at];
         prop_assert_eq!(Screen::from_name(screen.name()), Some(screen));
         prop_assert_eq!(Screen::from_name(&text).map(Screen::name), Screen::ALL.iter().map(|screen| screen.name()).find(|name| *name == text));
-        let (x, y) = screen.size();
+        let Size { width: x, height: y } = screen.size();
         prop_assert_eq!(Screen::sized(Size { width: x.cast_unsigned(), height: y.cast_unsigned() }), Some(screen));
         let odd = Size { width, height };
-        prop_assert!(Screen::sized(odd).is_none_or(|screen| screen.size() == (width.cast_signed(), height.cast_signed())));
+        let signed = Size { width: width.cast_signed(), height: height.cast_signed() };
+        prop_assert!(Screen::sized(odd).is_none_or(|screen| screen.size() == signed));
         for speakers in [Speakers::Virtual, Speakers::None] {
             prop_assert_eq!(Speakers::from_name(speakers.name()), Some(speakers));
         }

@@ -264,7 +264,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, [message, wparam,
         }
         LB_GETITEMRECT => {
             let (top, bottom) = list.span(wparam).ok_or_else(unmeasured)?;
-            let right = ctx.dll().window(hwnd.0).ok_or(state("一覧のウィンドウが無い"))?.client().size().0.cast_signed();
+            let right = ctx.dll().window(hwnd.0).ok_or(state("一覧のウィンドウが無い"))?.client().size().width.cast_signed();
             write(ctx, lparam, &super::super::Rect { left: 0, top, right, bottom }.bytes(), 1)
         }
         LB_SETCURSEL if lparam == 0 => draw::select(ctx, hwnd, wparam),
@@ -301,7 +301,7 @@ pub(crate) fn write(ctx: &mut Ctx<'_, '_, User>, to: u32, bytes: &[u8], value: u
 /// - 拒む: 一覧でないウィンドウは内部の不変条件の違反、31 ビットに収まらない高さは `End`
 /// - 後: 高さの和がクライアントの高さ以下なら真 @test(sake::guests japan::wizlist::the_japanese_host_matches_windows)
 fn fits(user: &User, hwnd: Hwnd) -> Result<bool, End> {
-    let room = user.window(hwnd.0).ok_or(state("一覧のウィンドウが無い"))?.client().size().1;
+    let room = user.window(hwnd.0).ok_or(state("一覧のウィンドウが無い"))?.client().size().height;
     Ok(tall(&items(user, hwnd)?.entries).ok_or_else(unmeasured)?.cast_unsigned() <= room)
 }
 

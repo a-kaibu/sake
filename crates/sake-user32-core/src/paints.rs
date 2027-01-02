@@ -36,7 +36,7 @@ impl Paint {
     /// # 契約
     /// - 後: 更新の領域はクライアントの全体、消去を求める @test(uncovering_and_releasing_follow_the_client)
     pub fn renew(&mut self, client: Rect<i32>) {
-        let (width, height) = client.size();
+        let Size { width, height } = client.size();
         self.update.replace(Region::rect(Area::at(Point { x: 0, y: 0 }, Size { width: i64::from(width), height: i64::from(height) })));
         self.erase = true;
     }

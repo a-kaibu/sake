@@ -38,7 +38,7 @@ pub struct Asked {
     /// dmBitsPerPel。
     pub bits: u32,
     /// dmPelsWidth と dmPelsHeight。
-    pub place: (u32, u32),
+    pub place: sake_geom::Point<u32>,
     /// dmDisplayFlags。
     pub flags: u32,
     /// dmDisplayFrequency。
@@ -68,8 +68,8 @@ pub fn available(asked: Asked, now: Now) -> Result<bool, User32Case> {
     if asked.fields & !FIELDS_KNOWN != 0 || (has(FIELD_FLAGS) && asked.flags != 0) {
         return Err(User32Case::OtherDevModeFields);
     }
-    let width = if has(FIELD_WIDTH) { asked.place.0 } else { now.0.0 };
-    let height = if has(FIELD_HEIGHT) { asked.place.1 } else { now.0.1 };
+    let width = if has(FIELD_WIDTH) { asked.place.x } else { now.0.0 };
+    let height = if has(FIELD_HEIGHT) { asked.place.y } else { now.0.1 };
     let depth = if asked.bits == 24 { 32 } else { asked.bits };
     let deep = !has(FIELD_BITS) || DEPTHS.contains(&depth);
     let refreshed = !has(FIELD_FREQUENCY) || matches!(asked.frequency, DEFAULT_FREQUENCY | FREQUENCY);

@@ -125,7 +125,7 @@ pub fn create_cursor(mut view: Creating<'_>, (_instance, x, y, width, height, an
     }
     let size = Size { width: width.0.cast_unsigned(), height: height.0.cast_unsigned() };
     let [and, xor] = planes(&mut view.guest, size, [and, xor])?;
-    let cursor = Cursor { hot: (x.0, y.0), size: (size.width, size.height), and, xor: Xor::Mono(xor), odd: false };
+    let cursor = Cursor { hot: sake_geom::Point { x: x.0, y: y.0 }, size, and, xor: Xor::Mono(xor), odd: false };
     let handle = view.cursors.insert(cursor).ok_or(refused(User32Case::CursorHandlesExhausted))?;
     Ok(Answer::new(handle.0))
 }

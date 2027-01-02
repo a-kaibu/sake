@@ -27,7 +27,7 @@ pub(super) fn allocate_pixels(ctx: &mut Ctx<'_, '_, Ddraw>, reserved: PageLen) -
 ///
 /// # 契約
 /// - 後: 実行の設定の画面の幅と高さ @test(sake::guests screenhd::the_default_host_matches_windows)
-pub(super) const fn screen_size(ctx: &Ctx<'_, '_, Ddraw>) -> (i32, i32) {
+pub(super) const fn screen_size(ctx: &Ctx<'_, '_, Ddraw>) -> sake_raster::geom::Size<i32> {
     ctx.under().gdi.windows.screen().size()
 }
 

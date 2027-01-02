@@ -34,7 +34,7 @@ pub(super) use dc::{dc_clip, dc_shift, dc_size, is_dc, read_dc, write_dc};
 /// - 拒む: ウィンドウが無ければ `None`
 /// - 後: 今あるウィンドウのクライアント領域の幅と高さ @test(sake::guests d2dtarget::the_default_host_matches_windows)
 pub(super) fn client_size(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> Option<[u32; 2]> {
-    let (width, height) = ctx.under().user.window(hwnd)?.client().size();
+    let sake_geom::Size { width, height } = ctx.under().user.window(hwnd)?.client().size();
     Some([width, height])
 }
 

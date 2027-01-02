@@ -41,7 +41,7 @@ proptest! {
         let handles: Vec<Option<Hcursor>> = made.iter().map(|&(and, xor)| make(&mut cursors, and, xor)).collect();
         for (at, (handle, (and, _))) in handles.iter().zip(&made).enumerate() {
             let drawn = handle.and_then(|handle| cursors.drawn(handle));
-            prop_assert_eq!(drawn.map(|cursor| (cursor.hot, cursor.and.first().copied())), Some(((1, 0), Some(*and))));
+            prop_assert_eq!(drawn.map(|cursor| (cursor.hot, cursor.and.first().copied())), Some((sake_geom::Point { x: 1, y: 0 }, Some(*and))));
             prop_assert!(handle.is_some_and(|handle| handle.0 % 2 == 1 && cursors.is_created_cursor(handle) && !handles.iter().take(at).any(|before| *before == Some(handle))));
         }
     }
@@ -93,7 +93,7 @@ proptest! {
         prop_assert_eq!(shared.and_then(|icon| cursors.icon_group(icon)), Some((module, name, IconSize::Default)));
         prop_assert!(shared.is_some_and(|icon| cursors.is_shared_icon(icon) && cursors.undrawn(icon) && !cursors.is_loaded(icon)));
         let Some(created) = cursors.create_icon(Picture::Folder) else { return Err(TestCaseError::fail("作らない")) };
-        prop_assert_eq!(cursors.picture(created).and_then(Picture::size), Some((32, 32)));
+        prop_assert_eq!(cursors.picture(created).and_then(Picture::size), Some(sake_geom::Size { width: 32, height: 32 }));
         prop_assert_eq!(icon_usage(&BTreeMap::default(), created).ok(), Some(Usage::Free));
         prop_assert_eq!(cursors.held(created), None);
         cursors.hold(created);

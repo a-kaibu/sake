@@ -34,7 +34,7 @@ proptest! {
     #[test]
     fn a_known_string_is_asked(name in prop_oneof![0x1f00_u32..0x1f04, any::<u32>()], at in any::<u32>()) {
         let (mut driver, mut memory) = (Driver::default(), BTreeMap::new());
-        let aim = window((4, 4));
+        let aim = window(sake_geom::Size { width: 4, height: 4 });
         driver.set(aim, 1).unwrap();
         let context = ContextHandle(driver.create(aim).unwrap().value);
         driver.make_current(thread(1), Hgdi(5), aim, context).unwrap();

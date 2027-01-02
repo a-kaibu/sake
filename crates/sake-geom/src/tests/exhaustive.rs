@@ -40,7 +40,7 @@ fn exhaustive_rect_geometry() {
         let Rect { left, top, right, bottom } = rect;
         let width = left.abs_diff(left.max(right));
         let height = top.abs_diff(top.max(bottom));
-        assert_eq!(rect.size(), (width, height));
+        assert_eq!(rect.size(), Size { width, height });
         for pt in points() {
             let x = i64::from(pt.x).saturating_sub(i64::from(left));
             let y = i64::from(pt.y).saturating_sub(i64::from(top));
