@@ -1,8 +1,8 @@
 //! seccomp の通知: 呼んだスレッドを答えが来るまで待たせ、記述子を置き、列を後始末する。
 
 use sake_files::store::Store;
-use sake_files::{Failure, Refusal};
-use sake_linux_core::seccomp::{Data, Reply};
+use sake_files::{Failure, Listening, Refusal};
+use sake_linux_core::seccomp::{Data, Queue, Reply};
 
 use super::options::{Memories, Step};
 use super::{Processes, failure};
@@ -23,6 +23,12 @@ pub(crate) struct Awaiting {
     id: u64,
 }
 
+/// 列の様子をファイルの層の形にする。
+pub(crate) fn listening(queue: &Queue) -> Listening {
+    let (read, write) = queue.ready();
+    Listening { read, write, hung: queue.hung() }
+}
+
 /// 答えを待つ呼び出しの待ち。
 const WAITING: Waits = Waits { case: Case::EndlessNotification, done: 0, until: None, input: false, opened: None, queued: 0 };
 
@@ -32,7 +38,7 @@ impl<M: Machine> Processes<M> {
         let queue = self.listeners.get_mut(listener).ok_or_else(|| state("通知の列が無い"))?;
         let id = queue.post(task.thread, data);
         task.own.awaiting = Some(Awaiting { listener, id });
-        disk.files.listener_ready(listener, queue.ready(), queue.hung());
+        disk.files.listener_ready(listener, listening(queue));
         Ok(Step::Block(Pending { request, waits: WAITING }))
     }
 
@@ -52,7 +58,7 @@ impl<M: Machine> Processes<M> {
         if let Some(reply) = queue.answered(id) {
             queue.withdraw(id);
             task.own.awaiting = None;
-            disk.files.listener_ready(listener, queue.ready(), queue.hung());
+            disk.files.listener_ready(listener, listening(queue));
             return match reply {
                 Reply::Returns(value) => Self::answer(memories, task, value).map(Some),
                 Reply::Continues => Ok(None),
@@ -64,7 +70,7 @@ impl<M: Machine> Processes<M> {
         {
             queue.withdraw(id);
             task.own.awaiting = None;
-            disk.files.listener_ready(listener, queue.ready(), queue.hung());
+            disk.files.listener_ready(listener, listening(queue));
             return Self::interrupted(memories, task, restarts, Interruption::Restartable).map(Some);
         }
         Ok(Some(Step::Block(Pending { request, waits: WAITING })))
@@ -78,7 +84,7 @@ impl<M: Machine> Processes<M> {
     pub(super) fn inject<S: Store>(&mut self, disk: &mut Disk<S>, Injecting { listener, adding }: Injecting) -> Result<u64, End> {
         let thread = self.listeners.get_mut(listener).ok_or_else(|| state("通知の列が無い"))?.sent(adding.id).map_err(|_| state("受け取った知らせが無い"))?;
         let target = self.tasks.thread(thread).ok_or_else(|| state("知らせを出したスレッドが無い"))?.0.number();
-        let at = adding.at.map(|number| number.cast_signed());
+        let at = adding.at.map(u32::cast_signed);
         let lent = disk.files.borrow_out(adding.source.cast_signed()).map_err(|_| state("渡す記述子が無い"))?;
         let own = disk.files.current_process();
         disk.files.switch(sake_files::Process(target)).map_err(|_| state("記述子の表が無い"))?;
@@ -93,7 +99,7 @@ impl<M: Machine> Processes<M> {
         if adding.replies {
             let queue = self.listeners.get_mut(listener).ok_or_else(|| state("通知の列が無い"))?;
             queue.answer(adding.id, Reply::Returns(fd)).map_err(|_| state("答えられない知らせ"))?;
-            disk.files.listener_ready(listener, queue.ready(), queue.hung());
+            disk.files.listener_ready(listener, listening(queue));
         }
         Ok(fd)
     }
@@ -111,7 +117,7 @@ impl<M: Machine> Processes<M> {
             if !held {
                 queue.orphan();
             }
-            disk.files.listener_ready(listener, queue.ready(), queue.hung());
+            disk.files.listener_ready(listener, listening(queue));
         }
     }
 }

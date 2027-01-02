@@ -35,7 +35,7 @@ impl<S: Store> Files<S> {
             Ok(fd) => fd,
             Err(refused) => {
                 self.give_back(lent)?;
-                return Err(refused.into());
+                return Err(refused);
             }
         };
         if self.table.is_open(fd) {

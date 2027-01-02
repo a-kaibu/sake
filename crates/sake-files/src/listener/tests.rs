@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 
 use crate::tests::files;
-use crate::Refusal;
+use crate::{Listening, Refusal};
 
 proptest! {
     #[test]
@@ -12,13 +12,13 @@ proptest! {
         prop_assert!(files.listener_alive(id));
         let idle = files.ready(fd).unwrap();
         prop_assert!(!idle.read && !idle.write && !idle.ended);
-        files.listener_ready(id, (read, write), hung);
+        files.listener_ready(id, Listening { read, write, hung });
         let ready = files.ready(fd).unwrap();
         prop_assert_eq!((ready.read, ready.write, ready.ended), (read, write, hung));
         files.close(fd).unwrap();
         prop_assert!(!files.listener_alive(id));
         prop_assert_eq!(files.listener_of(fd), Err(Refusal::BadDescriptor.into()));
-        files.listener_ready(id, (read, write), hung);
+        files.listener_ready(id, Listening { read, write, hung });
         prop_assert!(!files.listener_alive(id));
     }
 }

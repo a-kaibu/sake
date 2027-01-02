@@ -54,7 +54,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 通知の記述子の読める・書けるをファイルの層に伝える。
     fn show(&mut self, listener: u64) {
         if let Some(queue) = self.listeners.get_mut(listener) {
-            self.disk.files.listener_ready(listener, queue.ready(), queue.hung());
+            self.disk.files.listener_ready(listener, crate::run::listening(queue));
         }
     }
 

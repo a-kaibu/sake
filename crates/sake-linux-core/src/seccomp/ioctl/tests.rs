@@ -19,7 +19,7 @@ proptest! {
         prop_assert_eq!(Command::classified(0x4008_2102), Some(Command::Valid));
         prop_assert_eq!(Command::classified(0x8008_2102), Some(Command::Valid));
         prop_assert_eq!(Command::classified(0x4008_2104), Some(Command::SetFlags));
-        prop_assert_eq!(Command::classified(0x4000_2103 | size << 16), Some(Command::Add { size: size as usize }));
+        prop_assert_eq!(Command::classified(0x4000_2103 | size << 16), usize::try_from(size).ok().map(|size| Command::Add { size }));
         if !matches!(other, 0xc050_2100 | 0xc018_2101 | 0x4008_2102 | 0x8008_2102 | 0x4008_2104) && other & 0xffff != 0x2103 {
             prop_assert_eq!(Command::classified(other), None);
         }

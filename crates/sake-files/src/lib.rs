@@ -77,6 +77,7 @@ mod volume;
 mod watched;
 
 pub use self::lent::Lent;
+pub use self::listener::Listening;
 pub use held::Holding;
 pub use terminal::{Aim, Claim, Claimant, Ending, Handover, Raise, Raised};
 pub use crate::epoll::{Happening, Stirred, Watch, Watchable};

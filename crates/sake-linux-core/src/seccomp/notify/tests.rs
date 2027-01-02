@@ -85,6 +85,6 @@ proptest! {
             listeners.close(*id);
             prop_assert!(listeners.get_mut(*id).is_none());
         }
-        prop_assert_eq!(listeners.numbers().count(), count - usize::from(closed < count));
+        prop_assert_eq!(listeners.numbers().count(), ids.iter().filter(|id| ids.get(closed) != Some(*id)).count());
     }
 }

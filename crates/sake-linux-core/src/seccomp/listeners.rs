@@ -1,6 +1,6 @@
 //! 開いている通知の記述子の、知らせの列の全て。
 
-use std::collections::BTreeMap;
+use sake_ordered::BTreeMap;
 
 use super::notify::Queue;
 

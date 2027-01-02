@@ -7,6 +7,17 @@ use crate::store::Store;
 use crate::table::{Status, Table, Target};
 use crate::{Answer, Failure, Files, Refusal};
 
+/// 通知の記述子の、待たずにできること。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Listening {
+    /// 受け取られていない知らせがある。
+    pub read: bool,
+    /// 答えを待つ知らせがある。
+    pub write: bool,
+    /// 濾過を持つスレッドが居ない (`EPOLLHUP`)。
+    pub hung: bool,
+}
+
 /// 何もできない。
 const IDLE: Ready = Ready { read: false, write: false, ended: false, unread: false, banded: false, shut: false, urgent: false };
 
@@ -46,7 +57,7 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 後: 閉じていれば何もしない @test(a_listener_shows_what_it_was_told)
-    pub fn listener_ready(&mut self, id: u64, (read, write): (bool, bool), hung: bool) {
+    pub fn listener_ready(&mut self, id: u64, Listening { read, write, hung }: Listening) {
         let ready = Ready { read, write, ended: hung, ..IDLE };
         let changed = match self.table.listening.get_mut(&id) {
             Some(held) if *held != ready => {
@@ -70,7 +81,7 @@ impl Table {
 
     /// 通知の記述子 `id` の、待たずにできること。
     pub(crate) fn listening_ready(&self, id: u64) -> Answer<Ready> {
-        self.listening.get(&id).copied().ok_or_else(|| Failure::Broken("通知の記述子が無い").into())
+        self.listening.get(&id).copied().ok_or(Failure::Broken("通知の記述子が無い"))
     }
 }
 
