@@ -15,6 +15,11 @@ use crate::errno::Errno;
 use crate::input::Input;
 use crate::thread::NAME;
 
+mod naming;
+
+/// prctl の PR_SET_VMA の番号。
+const SET_VMA: u32 = 0x5356_4d41;
+
 /// prctl の PR_SET_PTRACER の番号。
 const PTRACER: u32 = 0x5961_6d61;
 
@@ -174,6 +179,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 }
                 u64::from(self.process.huge_pages == HugePages::Disabled)
             }
+            // PR_SET_VMA。名前を付ける命令 (0) だけがある。
+            SET_VMA => return self.name_anonymous(at, third, fourth, fifth),
             _ => return Err(Failure::Unsupported(Case::ProcessControl)),
         };
         Ok(Outcome::Answer(answer))

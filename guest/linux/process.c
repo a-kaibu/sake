@@ -5558,6 +5558,7 @@ static void path_opens(void) {
 #include "cgroupns.h"
 #include "pidns.h"
 #include "reuseport.h"
+#include "vmaname.h"
 #include "mounts.h"
 
 int start(word *stack) {
@@ -5676,6 +5677,7 @@ int start(word *stack) {
     else if (same(scene, "internet_waiting")) internet_waiting();
     else if (same(scene, "internet_reuse")) internet_reuse();
     else if (same(scene, "internet_balance")) internet_balance();
+    else if (same(scene, "memory_names")) memory_names();
     else if (same(scene, "internet_udp")) internet_udp();
     else if (same(scene, "internet_table")) internet_table();
     else if (same(scene, "internet_names")) internet_names();

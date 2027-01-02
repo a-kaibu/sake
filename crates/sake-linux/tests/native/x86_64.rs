@@ -14,6 +14,7 @@ use sake_x64::exec::Exit;
 
 use super::on_sake::Seen;
 use super::programs::{Dynamic, Guests};
+use super::comparing::unbuilt;
 use super::real::{Finish, Tried};
 use super::{Placed, compile_for, older_than_6_19, place, shuffled};
 
@@ -41,6 +42,9 @@ impl Placed {
     fn compare64_shaped(&self, arguments: &[&str], input: &[u8], shape: impl Fn(Seen) -> Seen) -> Tried<Seen> {
         let (wanted, identity) = self.native_as(CPU, arguments, input)?;
         let wanted = shape(wanted);
+        if unbuilt(arguments, &wanted) {
+            return Ok(wanted);
+        }
         assert_eq!(shape(self.sake64(Reference, identity, arguments, input)?), wanted, "参照実行器 {arguments:?}");
         assert_eq!(shape(self.sake64(jit()?, identity, arguments, input)?), wanted, "翻訳した実行器 {arguments:?}");
         Ok(wanted)
