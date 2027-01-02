@@ -47,6 +47,8 @@ pub enum Class {
     Interop,
     /// 代わりの書体の決まり。
     Fallback,
+    /// 文字の分析。
+    Analyzer,
     /// 書体の集まり。
     Collection,
     /// 書体の家族。
@@ -107,6 +109,9 @@ pub const RENDERING_PARAMS: [[u8; 16]; 4] = [
     guid(0xF9D711C3_9777_40AE_87E8_3E5AF9BF0948),
     guid(0xB7924BAA_391B_412A_8C5C_E44CC2D867DC),
 ];
+
+/// IDWriteTextAnalyzer から IDWriteTextAnalyzer2。
+pub const TEXT_ANALYZER: [[u8; 16]; 3] = [guid(0xB7E6163E_7F46_43B4_84B3_E4E6249C365D), guid(0x80DAD800_E21F_4E83_96CE_BFCCE500DB7C), guid(0x553A9FF3_5693_4DF7_B52B_74806F7F2EB9)];
 
 /// IDWriteNumberSubstitution。
 pub const NUMBER_SUBSTITUTION: [[u8; 16]; 1] = [
@@ -279,6 +284,7 @@ pub fn face_of(class: Class, wanted: [u8; 16]) -> Result<Face, u32> {
         Class::Substitution => (&NUMBER_SUBSTITUTION, Face::Main),
         Class::Interop => (&GDI_INTEROP, Face::Main),
         Class::Fallback => (&FONT_FALLBACK, Face::Unknown),
+        Class::Analyzer => (&TEXT_ANALYZER, Face::Unknown),
         Class::Collection => (&FONT_COLLECTION, Face::Main),
         Class::List => (&FONT_LIST, Face::Main),
         Class::Font => (&FONT, Face::Main),

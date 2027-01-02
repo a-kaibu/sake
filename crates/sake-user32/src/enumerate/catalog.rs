@@ -58,7 +58,7 @@ impl Carry<User> for EnumAsk {
             }
             Self::Call { target, hwnd, data } => {
                 let args = vec![Arg::Value(hwnd.0), Arg::Value(data)];
-                Ok(Carried::Later(Reply::Call(Callback { target: target.get(), args, then: keep.then() })))
+                Ok(Carried::Later(Reply::Call(Callback { target: target.get(), args: args.into(), then: keep.then() })))
             }
         }
     }

@@ -1,6 +1,7 @@
 //! Arm64 のスレッドの、`ptrace` から見た状態 (arch/arm64/kernel/ptrace.c の `struct user_pt_regs` と、
 //! arch/arm64/kernel/signal.c の呼び出しのやり直し)。
 
+use sake_linux_core::pidns::Shown;
 use sake_linux_core::ptrace::hardware::Hardware;
 use sake_linux_core::ptrace::arm_hardware::{ArmHardware, Bank};
 use sake_arm64::{Nzcv, Size};
@@ -249,11 +250,11 @@ impl Debuggee for State {
         self.trace.number = NO_CALL;
     }
 
-    fn stepped_call(&mut self, _: u32, _: Global) -> Cause {
+    fn stepped_call(&mut self, _: sake_linux_core::pidns::Shown, _: Global) -> Cause {
         // (一般の `user_single_step_report` は、SI_USER で送り主 0 の SIGTRAP を送る。シグナルとして配るので、停止は
         // `do_signal` の中になる)
         self.signalling();
-        Cause::Sent { process: 0, user: Global::new(0) }
+        Cause::Sent { process: Shown::default(), user: Global::new(0) }
     }
 
     fn interrupted(&self) -> Option<Interrupted> {

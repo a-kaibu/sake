@@ -42,7 +42,7 @@ pub enum ImageThen {
 /// comctl32 の `name` を `args` で呼び、`then` に続ける。
 fn call(ctx: &mut Ctx<'_, '_, User>, name: &str, args: Vec<Arg>, then: ImageThen) -> Result<Reply, End> {
     let target = crate::needs::api_gate(ctx, Dll::Comctl32, name)?;
-    Ok(Reply::Call(Callback { target, args, then: UserThen::ListImages(then).then() }))
+    Ok(Reply::Call(Callback { target, args: args.into(), then: UserThen::ListImages(then).then() }))
 }
 
 /// LVM_SETIMAGELIST。

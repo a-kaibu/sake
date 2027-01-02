@@ -13,28 +13,7 @@ typedef struct {
     int length;
 } RANGE;
 
-IMPORT DWORD WINAPI GdipCreateStringFormat(int flags, WORD language, GPOBJ *made);
-IMPORT DWORD WINAPI GdipStringFormatGetGenericDefault(GPOBJ *made);
-IMPORT DWORD WINAPI GdipStringFormatGetGenericTypographic(GPOBJ *made);
-IMPORT DWORD WINAPI GdipCloneStringFormat(GPOBJ format, GPOBJ *made);
-IMPORT DWORD WINAPI GdipDeleteStringFormat(GPOBJ format);
-IMPORT DWORD WINAPI GdipSetStringFormatFlags(GPOBJ format, DWORD value);
-IMPORT DWORD WINAPI GdipGetStringFormatFlags(GPOBJ format, DWORD *value);
-IMPORT DWORD WINAPI GdipSetStringFormatAlign(GPOBJ format, DWORD value);
-IMPORT DWORD WINAPI GdipGetStringFormatAlign(GPOBJ format, DWORD *value);
-IMPORT DWORD WINAPI GdipSetStringFormatLineAlign(GPOBJ format, DWORD value);
-IMPORT DWORD WINAPI GdipGetStringFormatLineAlign(GPOBJ format, DWORD *value);
-IMPORT DWORD WINAPI GdipSetStringFormatHotkeyPrefix(GPOBJ format, DWORD value);
-IMPORT DWORD WINAPI GdipGetStringFormatHotkeyPrefix(GPOBJ format, DWORD *value);
-IMPORT DWORD WINAPI GdipSetStringFormatTrimming(GPOBJ format, DWORD value);
-IMPORT DWORD WINAPI GdipGetStringFormatTrimming(GPOBJ format, DWORD *value);
-IMPORT DWORD WINAPI GdipSetStringFormatTabStops(GPOBJ format, REAL first, int count, const REAL *stops);
-IMPORT DWORD WINAPI GdipGetStringFormatTabStops(GPOBJ format, int count, REAL *first, REAL *stops);
-IMPORT DWORD WINAPI GdipGetStringFormatTabStopCount(GPOBJ format, DWORD *count);
-IMPORT DWORD WINAPI GdipSetStringFormatDigitSubstitution(GPOBJ format, WORD language, DWORD substitute);
-IMPORT DWORD WINAPI GdipGetStringFormatDigitSubstitution(GPOBJ format, WORD *language, DWORD *substitute);
-IMPORT DWORD WINAPI GdipSetStringFormatMeasurableCharacterRanges(GPOBJ format, int count, const RANGE *ranges);
-IMPORT DWORD WINAPI GdipGetStringFormatMeasurableCharacterRangeCount(GPOBJ format, DWORD *count);
+#include "gdipfmt-imports.h"
 
 typedef DWORD(WINAPI *GET)(GPOBJ format, DWORD *value);
 typedef DWORD(WINAPI *SET)(GPOBJ format, DWORD value);
@@ -48,13 +27,13 @@ typedef struct {
 #define FIELDS 5
 #define COUNTS 2
 static const FIELD FIELD_LIST[FIELDS + COUNTS] = {
-    {"flags", GdipSetStringFormatFlags, GdipGetStringFormatFlags},
-    {"align", GdipSetStringFormatAlign, GdipGetStringFormatAlign},
-    {"line", GdipSetStringFormatLineAlign, GdipGetStringFormatLineAlign},
-    {"hotkey", GdipSetStringFormatHotkeyPrefix, GdipGetStringFormatHotkeyPrefix},
-    {"trim", GdipSetStringFormatTrimming, GdipGetStringFormatTrimming},
-    {"tabs", NULL, GdipGetStringFormatTabStopCount},
-    {"ranges", NULL, GdipGetStringFormatMeasurableCharacterRangeCount},
+    {"flags", set_Flags, get_Flags},
+    {"align", set_Align, get_Align},
+    {"line", set_LineAlign, get_LineAlign},
+    {"hotkey", set_HotkeyPrefix, get_HotkeyPrefix},
+    {"trim", set_Trimming, get_Trimming},
+    {"tabs", NULL, get_Tabs},
+    {"ranges", NULL, get_Ranges},
 };
 
 static const REAL STOPS[6] = {0x41200000, 0x40a00000, 0x7fc00001, 0x00000001, 0x7f800000, 0x42c80000};
@@ -360,7 +339,7 @@ static void stopped(const char *when) {
 }
 
 void entry(void) {
-    DWORD token;
+    __UINTPTR_TYPE__ token;
     GPOBJ format = NULL;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     say("gdipfmt: start\r\n");

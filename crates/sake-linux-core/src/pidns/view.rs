@@ -19,6 +19,12 @@ impl Named {
 pub struct Shown(u32);
 
 impl Shown {
+    /// 始めの名前空間の読み手の見る番号 (試験の原因を作る)。
+    #[cfg(test)]
+    pub(crate) const fn initial(global: u32) -> Shown {
+        Shown(global)
+    }
+
     /// ゲストのメモリと戻り値に書く値。
     #[must_use]
     pub const fn number(self) -> u32 {

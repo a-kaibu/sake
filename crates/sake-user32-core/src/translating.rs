@@ -146,9 +146,11 @@ impl<S: 'static> Operation for TranslateMessage<S> {
     type Next = Typed;
 
     fn start(mut state: Translating<'_, S>, (msg,): Self::Args) -> Turn {
-        let read = state.guest.read_vec(msg.at(), Msg::len(msg.width()));
-        let bytes = sake_winapi::step::refuse_fault(read, TranslateCase::UnreadableMsg)?;
-        let typed = Msg::from_bytes(msg.width(), &bytes).ok_or(Halt::Broken(Broken::State("MSG の長さが違う")))?;
+        let short = || Halt::Broken(Broken::State("MSG の長さが違う"));
+        let mut room = [0; Msg::LONGEST];
+        let bytes = room.get_mut(..Msg::len(msg.width())).ok_or_else(short)?;
+        sake_winapi::step::refuse_fault(state.guest.read_into(msg.at(), bytes), TranslateCase::UnreadableMsg)?;
+        let typed = Msg::from_bytes(msg.width(), bytes).ok_or_else(short)?;
         match classify(&typed)? {
             Kind::Done(value) => Ok(Step::Done(Answer::new(value))),
             Kind::Key(vk) => Ok(Step::Ask(QueueAsk::Open(state.thread), Typed::Opened { typed, vk })),

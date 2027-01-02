@@ -6,6 +6,7 @@ use sake_vector::real::Real;
 use sake_winapi::args::EnumNumber;
 
 use super::*;
+use sake_winapi::portable::HandleOut;
 use crate::testing::{BASE, Mapped, PLACES};
 
 /// 一つの並べ方を持つ状態を作り、試験の間じゅう持つ。
@@ -30,7 +31,7 @@ impl World {
     }
 
     fn created(&mut self, flags: u32) -> GpFormat {
-        let answer = create_string_format(self.state(true), (Flags(flags), LocaleNumber(0), Va::new(BASE)));
+        let answer = create_string_format(self.state(true), (Flags(flags), LocaleNumber(0), HandleOut::narrow(Va::new(BASE))));
         assert_eq!(answer, Ok(status(Status::Ok)));
         GpFormat(self.word(BASE))
     }
@@ -174,19 +175,19 @@ proptest! {
     fn shared_formats_keep_one_pointer(running: bool, typographic: bool, flags: u32) {
         let mut world = World::new();
         let generic = if typographic { string_format_get_generic_typographic } else { string_format_get_generic_default };
-        prop_assert_eq!(generic(world.state(running), (Va::new(0),)), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(generic(world.state(running), (HandleOut::narrow(Va::new(0)),)), Ok(status(Status::InvalidParameter)));
         if !running {
-            prop_assert_eq!(generic(world.state(false), (Va::new(OUT),)), Err(refusal(GdiplusCase::StoppedGeneric)));
+            prop_assert_eq!(generic(world.state(false), (HandleOut::narrow(Va::new(OUT)),)), Err(refusal(GdiplusCase::StoppedGeneric)));
             return Ok(());
         }
-        prop_assert_eq!(generic(world.state(true), (Va::new(OUT),)), Ok(status(Status::Ok)));
+        prop_assert_eq!(generic(world.state(true), (HandleOut::narrow(Va::new(OUT)),)), Ok(status(Status::Ok)));
         let shared = GpFormat(world.word(OUT));
         prop_assert_eq!(set_string_format_flags(world.state(true), (shared, Flags(flags))), Ok(status(Status::Ok)));
         prop_assert_eq!(delete_string_format(world.state(true), (shared,)), Ok(status(Status::Ok)));
-        prop_assert_eq!(generic(world.state(true), (Va::new(OUT),)), Ok(status(Status::Ok)));
+        prop_assert_eq!(generic(world.state(true), (HandleOut::narrow(Va::new(OUT)),)), Ok(status(Status::Ok)));
         prop_assert_eq!(world.word(OUT), shared.0);
         prop_assert_eq!(world.formats.get(&shared.0).map(|format| format.flags), Some(flags));
-        prop_assert_eq!(clone_string_format(world.state(true), (shared, Va::new(OUT))), Ok(status(Status::Ok)));
+        prop_assert_eq!(clone_string_format(world.state(true), (shared, HandleOut::narrow(Va::new(OUT)))), Ok(status(Status::Ok)));
         let copy = GpFormat(world.word(OUT));
         prop_assert!(copy != shared);
         prop_assert_eq!(world.formats.get(&copy.0), world.formats.get(&shared.0));
@@ -197,11 +198,11 @@ proptest! {
     #[test]
     fn creating_and_copying_check_their_arguments(running: bool, flags: u32) {
         let mut world = World::new();
-        let made = create_string_format(world.state(running), (Flags(flags), LocaleNumber(1), Va::new(0)));
+        let made = create_string_format(world.state(running), (Flags(flags), LocaleNumber(1), HandleOut::narrow(Va::new(0))));
         prop_assert_eq!(made, Ok(status(if running { Status::InvalidParameter } else { Status::NotInitialized })));
         prop_assert!(world.formats.is_empty());
-        prop_assert_eq!(clone_string_format(world.state(running), (GpFormat(0), Va::new(0))), Ok(status(Status::InvalidParameter)));
-        prop_assert_eq!(clone_string_format(world.state(running), (GpFormat(0), Va::new(OUT))), Err(refusal(GdiplusCase::NullFormat)));
+        prop_assert_eq!(clone_string_format(world.state(running), (GpFormat(0), HandleOut::narrow(Va::new(0)))), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(clone_string_format(world.state(running), (GpFormat(0), HandleOut::narrow(Va::new(OUT)))), Err(refusal(GdiplusCase::NullFormat)));
         prop_assert_eq!(delete_string_format(world.state(running), (GpFormat(0),)), Ok(status(Status::InvalidParameter)));
         let format = world.created(flags);
         prop_assert_eq!(world.formats.get(&format.0), Some(&Format::new(flags)));

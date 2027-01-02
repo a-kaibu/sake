@@ -50,3 +50,43 @@ pub enum Arg {
         narrow: Option<Vec<u8>>,
     },
 }
+
+/// 手続きに渡す引数の並び。ウィンドウの手続きの四つの語は置き場を確保せずに持つ。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Args {
+    /// ウィンドウの手続きの hwnd・message・wParam ([`Arg::Value`]) と lParam ([`Arg::Signed`])。
+    Window([u32; 4]),
+    /// その他の引数 (左から)。
+    Listed(Vec<Arg>),
+}
+
+impl Args {
+    /// 引数を左からの並びにする。四つの語は `room` に書いて返す。
+    ///
+    /// # 契約
+    /// - 後: [`Args::Window`] は三つの [`Arg::Value`] と一つの [`Arg::Signed`]、[`Args::Listed`] は持っている並び @test(a_window_call_lists_three_values_and_a_signed_word)
+    pub fn listed<'a>(&'a self, room: &'a mut [Arg; 4]) -> &'a [Arg] {
+        match self {
+            Args::Window([hwnd, message, wparam, lparam]) => {
+                *room = [Arg::Value(*hwnd), Arg::Value(*message), Arg::Value(*wparam), Arg::Signed(*lparam)];
+                room
+            }
+            Args::Listed(args) => args,
+        }
+    }
+}
+
+impl From<Vec<Arg>> for Args {
+    fn from(args: Vec<Arg>) -> Args {
+        Args::Listed(args)
+    }
+}
+
+impl FromIterator<Arg> for Args {
+    fn from_iter<I: IntoIterator<Item = Arg>>(args: I) -> Args {
+        Args::Listed(args.into_iter().collect())
+    }
+}
+
+#[cfg(test)]
+mod tests;

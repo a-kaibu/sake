@@ -47,7 +47,7 @@ enum Owned {
 /// - 後: 種類ごとの持ち物 (放す順の逆) @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwhold::the_default_host_matches_windows)
 fn owned(this: u32, kind: &Kind) -> Vec<Owned> {
     match kind {
-        Kind::Factory(_) | Kind::Params(_) | Kind::Substitution | Kind::Loader | Kind::Strings(_) => Vec::new(),
+        Kind::Factory(_) | Kind::Params(_) | Kind::Substitution | Kind::Loader | Kind::Analyzer | Kind::Strings(_) => Vec::new(),
         Kind::Format(format) => vec![Owned::Object(format.collection)],
         Kind::Layout(layout) | Kind::Sign(layout) => {
             let mut holds = vec![Owned::Object(layout.factory), Owned::Object(layout.format.collection)];

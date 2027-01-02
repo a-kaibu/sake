@@ -86,7 +86,7 @@ impl Windows {
         let notices = self.notices(env, reason)?;
         if let Some(&(target, base, reserved)) = usize::try_from(next).ok().and_then(|at| notices.get(at)) {
             let args = vec![Arg::Value(base), Arg::Value(reason.value()), Arg::Value(reserved)];
-            return Ok(Reply::Call(Callback { target, args, then: Then::Notify { reason, next: next.wrapping_add(1), after } }));
+            return Ok(Reply::Call(Callback { target, args: args.into(), then: Then::Notify { reason, next: next.wrapping_add(1), after } }));
         }
         match (after, reason) {
             (After::Start, TlsReason::ProcessAttach | TlsReason::ThreadAttach) => {

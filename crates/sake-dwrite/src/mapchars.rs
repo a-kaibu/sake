@@ -53,14 +53,14 @@ impl Table for Dwrite {
     fn fallback_factory(&self, this: ComObject) -> Option<u32> {
         match self.objects.kind_ref(this.0)? {
             Kind::Fallback { factory } => Some(*factory),
-            Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Interop { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
+            Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Interop { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Analyzer | Kind::Strings(_) => None,
         }
     }
 
     fn renewed(&self, factory: u32) -> Option<bool> {
         match self.objects.kind_ref(factory)? {
             Kind::Factory(body) => Some(body.system.renewed()),
-            Kind::Format(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Interop { .. } | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
+            Kind::Format(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Interop { .. } | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Analyzer | Kind::Strings(_) => None,
         }
     }
 }
@@ -84,7 +84,7 @@ fn called<N: Save + Clone + Debug + 'static>(ctx: &mut Ctx<'_, '_, Dwrite>, keep
         Ok(aimed) => aimed,
         Err(reply) => return Ok(reply),
     };
-    Ok(Reply::Call(Callback { target, args, then: keep.then() }))
+    Ok(Reply::Call(Callback { target, args: args.into(), then: keep.then() }))
 }
 
 impl Carry<Dwrite> for Seek {

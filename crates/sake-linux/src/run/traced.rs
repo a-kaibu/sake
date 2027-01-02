@@ -114,7 +114,7 @@ impl<M: Machine> Processes<M> {
         }
         if std::mem::take(&mut task.own.stepped) {
             let user = task.own.user();
-            let cause = Self::debuggee(&mut task.placed.cpu)?.stepped_call(task.thread, user);
+            let cause = Self::debuggee(&mut task.placed.cpu)?.stepped_call(self.pids.view(task.thread).shown(task.thread), user);
             return Self::trace_stop(task, Stop::Signal(Signal::TRAP, Origin::Queued(cause))).map(Some);
         }
         Ok(None)
@@ -168,7 +168,7 @@ impl<M: Machine> Processes<M> {
                 }
                 // (一命令ごとの実行は、関数の最初の命令の前でも止まる)
                 if task.own.trace.is_some_and(|tracee| tracee.mode() == Mode::Step) {
-                    let cause = Cause::Trapped { code: AFTER_DELIVERY, process: task.thread, user: task.own.user() };
+                    let cause = Cause::Trapped { code: AFTER_DELIVERY, process: self.pids.view(task.thread).shown(task.thread), user: task.own.user() };
                     Some(Self::trace_stop(task, Stop::Signal(Signal::TRAP, Origin::Queued(cause)))?)
                 } else {
                     None

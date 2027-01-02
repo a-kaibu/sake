@@ -43,7 +43,7 @@ impl<M: Machine> Processes<M> {
             let memory = memories.of(task.placed.process)?;
             let sole = self.tasks.population(task.process.number()) == 0;
             let mut renamed = None;
-            let mut service = Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed: None, space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, pages: &mut self.pages, notify: &mut self.notify, rings: &mut self.rings, listeners: &mut self.listeners, others: true, sole, renamed: &mut renamed };
+            let mut service = Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed: None, space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, pids: &mut self.pids, pages: &mut self.pages, notify: &mut self.notify, rings: &mut self.rings, listeners: &mut self.listeners, others: true, sole, renamed: &mut renamed };
             let (ran, killed) = match service.ring_run() {
                 Ok(ran) => ran,
                 Err(Failure::End(end)) => return Err(end),
