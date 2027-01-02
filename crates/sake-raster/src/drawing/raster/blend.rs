@@ -69,7 +69,7 @@ pub(super) fn blend_share(blend: Blend, value: f32, alpha: f32, below: f32) -> f
 ///
 /// # 契約
 /// - 後: 255 を掛けて 0 から 255 で止め、最も近い整数 (二つあれば偶数) へ丸めた値 @test(sake::guests d3d9shade::the_default_host_matches_windows)
-pub(super) fn nearest_byte(share: f32) -> u8 {
+pub(in crate::drawing) fn nearest_byte(share: f32) -> u8 {
     // 2^23 を足すと小数部が最も近い整数 (半分は偶数) へ丸まり、仮数の下の 8 ビットが答えになる。
     ((share * 255.0).clamp(0.0, 255.0) + 8_388_608.0).to_bits().to_le_bytes()[0]
 }

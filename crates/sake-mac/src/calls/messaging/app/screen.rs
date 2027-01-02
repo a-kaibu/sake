@@ -18,9 +18,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let answer = match method {
             ScreenMethod::Screens => {
                 let screen = self.main_screen(messaging)?;
-                let array = self.instance(messaging, Class::Array)?;
-                app(messaging)?.arrays.insert(array, vec![screen]);
-                array
+                self.array(messaging, vec![screen])?
             }
             ScreenMethod::Main => self.main_screen(messaging)?,
             ScreenMethod::Frame | ScreenMethod::Visible => {

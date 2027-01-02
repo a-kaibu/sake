@@ -3,7 +3,7 @@
 use sake_ordered::BTreeMap;
 
 /// 一つのプロセスのオブジェクトの状態。
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Objects {
     /// 生きているオブジェクトの参照の数。
     counts: BTreeMap<u64, u64>,

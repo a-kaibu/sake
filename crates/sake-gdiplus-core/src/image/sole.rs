@@ -15,7 +15,7 @@ use crate::cases::GdiplusCase;
 use crate::image::calls::{State, keyed};
 use crate::image::create::{MOST_SIDE, owned_size};
 use crate::image::leave::{Discard, leave, lost};
-use crate::image::lock::{Blocking, blocked, lend};
+use crate::image::lock::{Blocking, blocked, lend, writing};
 use crate::objects::{answer, held};
 
 /// 画素を分けた後で書くもの。
@@ -50,6 +50,16 @@ pub enum Job {
         /// 記述の番地。
         out: u32,
     },
+}
+
+impl Job {
+    /// 画素かパレットを書くか。読むだけの貸し出しは書かない (guest/gdipcba.golden)。
+    const fn writes(&self) -> bool {
+        match self {
+            Job::Split | Job::Pixel { .. } | Job::Palette { .. } => true,
+            Job::Lock { flags, .. } => writing(*flags),
+        }
+    }
 }
 
 /// 確保を待つ画素と、その後で書くもの。
@@ -180,6 +190,7 @@ pub(crate) fn place(plane: &Plane, x: u32, y: u32) -> Va {
 /// 画素の番号 `key` に `job` を書く。
 fn write(mut state: State<'_>, key: u32, job: Job) -> Result<Step<Allocate, Waiting>, Halt> {
     let Some(sheet) = state.sheets.held.get_mut(&key) else { return Err(Halt::Broken(lost())) };
+    sheet.written |= job.writes();
     match job {
         Job::Split => Ok(Step::Done(answer(Status::Ok))),
         Job::Palette { flags, colors } => {

@@ -8,7 +8,6 @@
 use super::Dwrite;
 use super::cases::DwriteCase;
 use sake_dwrite_core::layout::grips::{Grip, gripped};
-use super::fonts::FaceKey;
 use super::object::{Factory, Kind};
 use sake::end::End;
 use sake::guest::Va;
@@ -32,7 +31,12 @@ enum Owned {
     /// 工場の GDI との行き来と、その参照。
     Interop(u32),
     /// 工場の書体の実体の一つと、その参照。
-    Face(u32, FaceKey),
+    Face {
+        /// 工場。
+        factory: u32,
+        /// 実体。
+        face: u32,
+    },
     /// ゲストのメモリの区画。
     Block(u32),
 }
@@ -59,7 +63,7 @@ fn owned(this: u32, kind: &Kind) -> Vec<Owned> {
         Kind::Family { collection, .. } => vec![Owned::Object(*collection)],
         Kind::List { home, .. } | Kind::Font { home, .. } => vec![Owned::Object(home.collection), Owned::Object(home.family)],
         Kind::FontFace { face, tables } => {
-            let mut holds = vec![Owned::Object(face.file), Owned::Face(face.factory, face.look.key())];
+            let mut holds = vec![Owned::Object(face.file), Owned::Face { factory: face.factory, face: this }];
             holds.extend(tables.iter().map(|table| Owned::Block(table.base)));
             holds
         }
@@ -127,8 +131,10 @@ pub(super) fn dropped(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u3
                 factory_mut(ctx, api, factory)?.interop = None;
                 factory
             }
-            Owned::Face(factory, key) => {
-                factory_mut(ctx, api, factory)?.faces.retain(|(known, _)| *known != key);
+            Owned::Face { factory, face } => {
+                let kept = factory_mut(ctx, api, factory)?;
+                kept.faces.retain(|(_, known)| *known != face);
+                kept.made.retain(|(_, known)| *known != face);
                 factory
             }
             Owned::Block(base) => {

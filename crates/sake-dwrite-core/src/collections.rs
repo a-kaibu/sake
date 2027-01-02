@@ -58,6 +58,8 @@ pub trait Table {
     fn font(&self, this: ComObject) -> Option<Look>;
     /// ポインタ `this` の書体の実体の書体。実体のポインタでなければ `None`。
     fn face(&self, this: ComObject) -> Option<Look>;
+    /// ポインタ `this` の書体の実体の種類 (DWRITE_FONT_FACE_TYPE)。実体のポインタでなければ `None`。
+    fn face_type(&self, this: ComObject) -> Option<u32>;
 }
 
 /// 書体の値を答える方法が、ポインタを何として引くか。
@@ -81,7 +83,7 @@ pub struct Fonts<'a> {
     pub machine: &'static Collections,
 }
 
-fn not_object() -> Halt {
+pub(crate) fn not_object() -> Halt {
     Halt::Refused(DwriteCase::NotObject.into())
 }
 

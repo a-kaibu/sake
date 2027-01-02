@@ -57,7 +57,7 @@ process_globals = []
 
 [component.sake-advapi32-core]
 about = "advapi32 の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "kome", "md-5", "sake-cng-core", "sake-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-winapi", "sha1"]
+dependencies = ["aes", "flux-rs", "kome", "md-5", "sake-cng-core", "sake-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-winapi", "sha1"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -1563,7 +1563,7 @@ process_globals = []
 
 [component.sake-winload]
 about = "ゲストの DLL の読み込みと解放の決まり。像を置くのも初期化の関数を呼ぶのも sake"
-dependencies = ["flux-rs", "sake-core", "sake-kernel32-core", "sake-save", "sake-winapi"]
+dependencies = ["flux-rs", "sake-core", "sake-host", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-pe", "sake-save", "sake-text", "sake-winapi", "sake-winfiles"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

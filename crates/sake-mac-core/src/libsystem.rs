@@ -16,7 +16,7 @@ mod symbols;
 mod threads;
 
 use code::{CHKSTK, abort, address, begin, checked, exit, host, isatty, jump, map, maskrune, pipe, raise, sort, trampoline, to_errno, unwinding, wrapper};
-use symbols::{ABORTS, BINDER, ERROR, HOSTED, LSEEK, SOCKETS, SORT, UNADDRESSED, UNIDENTIFIED, UNWINDING};
+use symbols::{ABORTS, BINDER, ERROR, HOSTED, LSEEK, SOCKETS, SORT, SPAWNING, UNADDRESSED, UNIDENTIFIED, UNWINDING};
 pub use symbols::WRAPPERS;
 
 /// コードを置く場所の大きさ。データの頁は、コードの始まりからこれだけ後ろ。
@@ -139,7 +139,7 @@ pub fn library(base: u64) -> Library {
     }
     symbols.push((b"___maskrune", begin(&mut code)));
     maskrune(&mut code);
-    for (name, function) in HOSTED {
+    for (name, function) in HOSTED.into_iter().chain(SPAWNING) {
         symbols.push((name, begin(&mut code)));
         // mov r10, rcx (四つめの引数。syscall は RCX を壊す) ; 呼び出し ; ret
         code.extend_from_slice(&[0x49, 0x89, 0xCA]);

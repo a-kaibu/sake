@@ -68,7 +68,7 @@ IMPORT void *WINAPI GetModuleHandleW(const WCHAR *name);
 IMPORT BOOL WINAPI DestroyWindow(HWND window);
 IMPORT void *WINAPI ImmGetContext(HWND window);
 IMPORT BOOL WINAPI ImmReleaseContext(HWND window, void *context);
-IMPORT void *WINAPI LoadLibraryA(const char *name);
+IMPORT void *WINAPI LoadLibraryExA(const char *name, void *file, DWORD flags);
 IMPORT __declspec(noreturn) void WINAPI FreeLibraryAndExitThread(void *module, DWORD code);
 IMPORT HANDLE WINAPI CreateThread(void *security, QWORD stack, DWORD (WINAPI *start)(void *), void *argument, DWORD flags, DWORD *id);
 IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD milliseconds);
@@ -199,7 +199,7 @@ static DWORD WINAPI waiting(void *argument) {
 
 static void threads(void) {
     HANDLE never = CreateEventW(NULL, 1, 0, NULL);
-    HANDLE thread = CreateThread(NULL, 0, leaving, LoadLibraryA("version.dll"), 0, NULL);
+    HANDLE thread = CreateThread(NULL, 0, leaving, LoadLibraryExA("version.dll", NULL, 0), 0, NULL);
     DWORD code = 0;
     WaitForSingleObject(thread, 0xffffffffu);
     GetExitCodeThread(thread, &code);

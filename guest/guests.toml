@@ -1152,6 +1152,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipcba"
+about = "GdipCloneBitmapArea の長方形と形式と旗"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipsts"
+about = "GdipSaveImageToStream の BMP"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -10287,6 +10299,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "cryptaes"
+about = "暗号のサービスの AES の鍵 (`guest/cryptaes.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "cryptrsa"
 about = "暗号のサービスの RSA の公開鍵 (CryptImportKey・CryptVerifySignatureA など) を確かめるゲスト (`guest/cryptrsa.c`)。"
 golden = true
@@ -12946,6 +12965,14 @@ codepage = 1252
 [[guest]]
 name = "x64cryptrc4"
 about = "guest/cryptrc4.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64cryptaes"
+about = "guest/cryptaes.c の x64 版。"
 golden = true
 exit = 42
 machine = "x64"
@@ -15923,6 +15950,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "drawradio"
+about = "DrawFrameControl のラジオボタンを描くゲスト (`guest/drawradio.c`)。"
+golden = true
+exit = 42
+behaviors = "none"
+codepage = 1252
+
+[[guest]]
 name = "drawcheck"
 about = "DrawFrameControl のチェックボックスを描くゲスト (`guest/drawcheck.c`)。"
 golden = true
@@ -17038,6 +17073,18 @@ golden = true
 [[guest]]
 name = "x64crtbegin"
 about = "x64 の msvcrt の _beginthread と _endthread のゲスト (`guest/x64crtbegin.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "crtmbstr"
+about = "msvcrt の多バイトの文字列 (_mbs*) のゲスト (`guest/crtmbstr.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "x64crtmbstr"
+about = "x64 の msvcrt の多バイトの文字列のゲスト (`guest/x64crtmbstr.c`)。"
 golden = true
 machine = "x64"
 
@@ -19448,6 +19495,13 @@ codepage = 1252
 [[guest]]
 name = "wicencsrc"
 about = "IWICBitmapFrameEncode::WriteSource のゲスト (`guest/wicencsrc.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwfiles"
+about = "DirectWrite: 書体のファイルから作る実体と、書体から引く実体との同じさ (`guest/dwfiles.c`)。"
 golden = true
 exit = 42
 codepage = 1252

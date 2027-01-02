@@ -10,6 +10,7 @@
 //! - 線形の標本の混ぜは元の形式で違う ([`Mixing`]、guest/d3d9format.golden の全ての画素と一致): DXT は重みを掛けた和の 8 ビットより小さい
 //!   端数を捨て、16 ビットの色は段を一番大きい値で割った単精度を、縦の二組を混ぜてから横に混ぜる。
 
+mod row;
 mod state;
 
 pub use self::state::{Address, Filter, Mixing, Sheet};

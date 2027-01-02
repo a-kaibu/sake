@@ -87,27 +87,6 @@ pub(crate) fn take_activation(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hw
     Ok(previous)
 }
 
-/// `ShowWindowAsync(hwnd, command)`。
-///
-/// # 契約
-/// - 後: 無いウィンドウなら ERROR_INVALID_WINDOW_HANDLE で FALSE。あれば持ち主のスレッドの列に積んで TRUE (最後のエラーは
-///   変えない)。見せる・隠すは、持ち主のスレッドが投函の尽きた取り出しで行う @test(sake::guests showasync::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, ShowCommand)) -> Result<Reply, End>)]
-pub(crate) fn show_window_async(ctx: &mut Ctx<'_, '_, User>, (hwnd, command): (Hwnd, ShowCommand)) -> Result<Reply, End> {
-    let thread = match crate::api::window_or_fail(ctx, hwnd.0, 0)? {
-        Ok(window) => window.thread,
-        Err(reply) => return Ok(reply),
-    };
-    let (user, _, env) = ctx.parts();
-    crate::msg::ensure_queue(user, env, thread)?;
-    let queue = crate::msg::queue(user, thread)?;
-    queue.show_asked();
-    let wake = queue.wake;
-    user.shows.entry(thread).or_default().push(Step::ShowAsync { hwnd, command: command.0 });
-    crate::msg::signal_from(env, thread, wake)?;
-    Ok(Reply::Return(TRUE))
-}
-
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウ、[`show_framed`] の拒む枠つきのウィンドウ、見えるウィンドウへの SW_SHOWNORMAL、SW_SHOW・SW_SHOWNORMAL 以外、他のアプリが前面のときなら `End`
 /// - 後: 無いウィンドウなら ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests showmissing::the_default_host_matches_windows)。隠れたウィンドウへの SW_HIDE は何も送らず FALSE。隠れた活性のウィンドウへの SW_SHOW と、枠つきでメニューの行が無ければ SW_SHOWDEFAULT と、メニューの行があれば SW_SHOWNORMAL は [`show_active`]。他の隠れた枠つきのウィンドウは [`show_framed`]。見えるウィンドウへの SW_SHOW なら前から見えていたと返す。隠れていれば前の活性を外し、WM_SHOWWINDOW から WM_WINDOWPOSCHANGED までの Windows と同じ順の列を始める
