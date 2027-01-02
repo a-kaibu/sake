@@ -139,6 +139,9 @@ static void arguments(void) {
     result("set.no.dacl", SetFileSecurityA(D, DACL, sd_storage));
     show("d", D);
     result("set.no.owner", SetFileSecurityA(D, OWNER, sd_storage));
+    result("set.no.group", SetFileSecurityA(D, GROUP, sd_storage));
+    result("set.missing.info.none", SetFileSecurityA("gsec.none", 0, sd_storage));
+    result("set.missing.sacl", SetFileSecurityA("gsec.none", SACL, sd_storage));
     *(unsigned char *)sd_storage = 9;
     result("set.revision", SetFileSecurityA(D, DACL, sd_storage));
     result("set.wide", (InitializeSecurityDescriptor(sd_storage, 1), SetLastError(MARK), SetFileSecurityW(WIDE, 0, sd_storage)));
