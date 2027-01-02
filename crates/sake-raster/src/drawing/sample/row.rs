@@ -3,6 +3,30 @@
 use super::*;
 use super::super::raster::nearest_byte;
 
+/// 色の一つの成分を置く、64 ビットの中の一区画の幅。重みの和 1024 倍の成分 (261,120 以下) が収まる。
+const LANE: u32 = 21;
+
+/// 青・緑・赤の区画のそれぞれの最下位のビット。
+const ONES: u64 = 1 | 1 << LANE | 1 << (2 * LANE);
+
+/// 青・緑・赤を区画に分けた 64 ビット。
+fn lanes([blue, green, red, _]: Channels<u8>) -> u64 {
+    u64::from(blue) | u64::from(green) << LANE | u64::from(red) << (2 * LANE)
+}
+
+/// 重み ([`STEPS`] の二乗が全て) を掛けて足した区画を、[`mixed_share`] を最も近いバイトにした値の画素にする。
+///
+/// # 契約
+/// - 後: 区画ごとに、8 で割った値の 128 分の 1 を最も近い整数 (半分は偶数) にしたもの @test(the_lanes_round_like_the_shares)
+const fn bytes(sum: u64) -> Channels<u8> {
+    let eighths = (sum >> 3) & (ONES * 0x7FFF);
+    let rounded = eighths.wrapping_add(ONES * 63).wrapping_add((eighths >> 7) & ONES) >> 7;
+    let [blue, ..] = rounded.to_le_bytes();
+    let [green, ..] = (rounded >> LANE).to_le_bytes();
+    let [red, ..] = (rounded >> (2 * LANE)).to_le_bytes();
+    [blue, green, red, 0]
+}
+
 /// 縦の座標 `v` の行の、線形の標本を読む二行。
 #[derive(Clone, Copy, Debug)]
 pub(in crate::drawing) struct Row<'a> {
@@ -61,18 +85,11 @@ impl Row<'_> {
         let near = STEPS.unsigned_abs().saturating_sub(far);
         let [above, below] = self.weights;
         let weights = [near.saturating_mul(above), far.saturating_mul(above), near.saturating_mul(below), far.saturating_mul(below)];
-        let mut parts = [0u32; 3];
+        let mut sum = 0u64;
         for (texel, weight) in texels.into_iter().zip(weights) {
-            let [blue, green, red, _] = texel;
-            for (part, value) in parts.iter_mut().zip([blue, green, red]) {
-                *part = part.saturating_add(weight.saturating_mul(u32::from(value)));
-            }
+            sum = sum.wrapping_add(lanes(texel).wrapping_mul(u64::from(weight)));
         }
-        let [blue, green, red] = parts.map(|part| {
-            let [low, high, ..] = (part / 8).to_le_bytes();
-            nearest_byte(mixed_share(u16::from_le_bytes([low, high])))
-        });
-        [blue, green, red, 0]
+        bytes(sum)
     }
 }
 
