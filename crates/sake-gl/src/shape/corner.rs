@@ -1,5 +1,6 @@
 //! 頂点と、切り取り (glClipPlane と見える範囲の六つの面。kikizake の opengl の clip-*・clip-nc-*・persp-*、Windows 実機)。
 
+use smallvec::SmallVec;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::enable::{Cap, Enables};
@@ -157,11 +158,14 @@ impl Wall {
     }
 }
 
+/// 多角形の角。四角形までは置き場を確保しない。
+pub type Corners = SmallVec<[Corner; 4]>;
+
 /// 切った多角形。
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cut {
     /// 残った頂点。
-    pub corners: Vec<Corner>,
+    pub corners: Corners,
     /// 縁が、見える範囲の一つの面を横切った数の、最も大きいもの (凹んだ多角形だけが 2 を超える)。
     pub crossings: usize,
     /// 頂点が変わったか。
@@ -174,7 +178,7 @@ pub struct Cut {
 /// - 後: 面ごとに、前の頂点からの辺が横切る点と、内側の頂点を順に並べたもの。切った辺の縁の印は、出る所では真、入る所では元の辺のもの @test(polygons_are_cut_by_the_view) @test(planes_cut_polygons_and_lines)
 #[must_use]
 pub(crate) fn cut(corners: &[Corner]) -> Cut {
-    let mut all = Cut { corners: corners.to_vec(), crossings: 0, changed: false };
+    let mut all = Cut { corners: Corners::from_slice(corners), crossings: 0, changed: false };
     for wall in VIEW {
         let crossed = all.by(wall);
         all.crossings = all.crossings.max(crossed);
