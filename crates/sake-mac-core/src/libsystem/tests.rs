@@ -93,6 +93,8 @@ fn every_function_makes_its_call() {
             b"_sigaltstack" => 53,
             b"_recvfrom" | b"_recv" => 29,
             b"_getrusage" => 117,
+            b"_getpgid" => 151,
+            b"_getsid" => 310,
             b"_accept" => 30,
             b"_getpeername" => 31,
             b"_getsockname" => 32,
