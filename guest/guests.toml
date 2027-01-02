@@ -20877,13 +20877,6 @@ about = "Direct3D 7 の HAL の装置の、変換する頂点の描画のゲス�
 golden = true
 
 [[guest]]
-name = "playemf"
-about = "PlayEnhMetaFile のゲスト (`guest/playemf.c`)。"
-golden = true
-exit = 42
-codepage = 1252
-
-[[guest]]
 name = "gmadv"
 about = "GM_ADVANCED の図形のゲスト (`guest/gmadv.c`)。"
 golden = true

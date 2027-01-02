@@ -862,3 +862,14 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - GCP_REORDER・GCP_USEKERNING・GCP_GLYPHSHAPE は、左から右の ASCII の結果を変えない。lpClass は 1、lpOrder は順のまま、lpCaretPos は字の始まり。
 - GCP_MAXEXTENT は幅に収まる字だけを書き、nMaxFit にその数を入れる (nGlyphs は字の数のまま)。収まる分は詰め直す。収まらない字の lpCaretPos は 0 にし、ほかの欄は変えない。
 - 字の数が 0 なら ERROR_INVALID_PARAMETER で 0 を返し、何も書かない。
+
+## GM_ADVANCED の図形 (`guest/gmadv.c`)
+
+平行移動だけの写像の GM_ADVANCED の DC では、次のようになる。
+
+- Rectangle・RoundRect・Ellipse・Pie・Chord・Arc は右と下の縁まで描く (GM_COMPATIBLE で右と下を 1 広げた箱と同じ画素。弧の形はパスで描いたものと同じ)。
+- ペンが NULL の丸い図形は、同じ図形のパスの FillPath と同じ画素。
+- 太い PS_INSIDEFRAME の図形は GM_COMPATIBLE と同じ箱。FillRect・FrameRect・InvertRect・PaintRgn・DrawFocusRect・PatBlt・Polygon・線も変わらない。
+- 幅か高さが 0 の箱は 1 画素の幅で線になる。
+- PaintRgn と FillRgn は、中空のブラシなら空でない領域に何も塗らず FALSE (GM_COMPATIBLE も同じ)。
+- FrameRect は高さが 2 に満たないと左右の辺を上の一つ下と下の一つ上の間に塗る (高さ 0 なら 2 行)。

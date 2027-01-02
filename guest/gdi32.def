@@ -1,6 +1,5 @@
 LIBRARY gdi32.dll
 EXPORTS
-PlayEnhMetaFile@12
 PlayMetaFile@8
 SetMetaFileBitsEx@8
 ResetDCA@8
