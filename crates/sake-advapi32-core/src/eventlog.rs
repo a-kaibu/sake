@@ -15,6 +15,7 @@ pub mod calls;
 mod tests;
 
 use sake_ordered::BTreeSet;
+use sake_num::len64;
 use sake_save::Save;
 use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
@@ -81,16 +82,19 @@ pub struct Texts {
 }
 
 impl Texts {
-    /// 終わりの前が `length` 字の文字列を足した大きさ。
+    /// 終わりの前が `length` 字の文字列を足した大きさ。`None` は読む長さを超える文字列で、合計は上限を超える。
     ///
     /// # 契約
-    /// - 後: 字数の合計は `length + 1` 増える @test(the_recorded_longest_strings_fit)
+    /// - 後: 字数の合計は `length + 1` (`None` は [`MOST_RECORD`]) 増える @test(the_recorded_longest_strings_fit)
     #[must_use]
-    pub fn with(self, length: usize, encoding: Encoding, ascii: bool) -> Texts {
-        let units = u64::try_from(length).unwrap_or(u64::MAX).saturating_add(1);
+    pub fn with(self, length: Option<usize>, encoding: Encoding, ascii: bool) -> Texts {
+        let units = match length {
+            Some(length) => len64(length).saturating_add(1),
+            None => MOST_RECORD,
+        };
         Texts {
             units: self.units.saturating_add(units),
-            overflowing: self.overflowing || (encoding == Encoding::Wide && length == OVERFLOWING),
+            overflowing: self.overflowing || (encoding == Encoding::Wide && length == Some(OVERFLOWING)),
             beyond_ascii: self.beyond_ascii || (encoding == Encoding::Ansi && !ascii),
         }
     }

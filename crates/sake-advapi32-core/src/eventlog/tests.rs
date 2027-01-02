@@ -50,9 +50,9 @@ fn the_recorded_longest_strings_fit() {
     for (others, data, longest) in recorded {
         for (length, large) in [(longest, false), (longest.saturating_add(1), true)] {
             for encoding in [Encoding::Ansi, Encoding::Wide] {
-                let mut texts = Texts::default().with(length, encoding, true);
+                let mut texts = Texts::default().with(Some(length), encoding, true);
                 for other in others {
-                    texts = texts.with(*other, encoding, true);
+                    texts = texts.with(Some(*other), encoding, true);
                 }
                 assert_eq!(texts.too_large(data), Some(large), "{others:?} {data} {length}");
             }

@@ -26,11 +26,23 @@ fn case(case: EventLogCase) -> Halt {
     Halt::Refused(case.into())
 }
 
-/// `at` の文字列の、終わりの 0 の前の長さと、全て ASCII か。[`TEXT_LIMIT`] の中に終わりが無ければ長さは [`TEXT_LIMIT`]。
-fn length(guest: &mut Guest<'_>, at: Va, encoding: Encoding) -> Result<(usize, bool), Halt> {
+/// 読んだ文字列。
+#[derive(Clone, Copy)]
+struct Read {
+    /// 終わりの 0 の前の長さ。[`TEXT_LIMIT`] の中に終わりが無ければ `None`。
+    length: Option<usize>,
+    /// 全て ASCII か (W 版は常に真)。
+    ascii: bool,
+}
+
+/// `at` の文字列を読む。
+fn read(guest: &mut Guest<'_>, at: Va, encoding: Encoding) -> Result<Read, Halt> {
     Ok(match encoding {
-        Encoding::Ansi => guest.c_string(at, TEXT_LIMIT)?.map_or((TEXT_LIMIT, true), |bytes| (bytes.len(), bytes.is_ascii())),
-        Encoding::Wide => (guest.wide_string(at, TEXT_LIMIT)?.map_or(TEXT_LIMIT, |units| units.len()), true),
+        Encoding::Ansi => match guest.c_string(at, TEXT_LIMIT)? {
+            Some(bytes) => Read { length: Some(bytes.len()), ascii: bytes.is_ascii() },
+            None => Read { length: None, ascii: true },
+        },
+        Encoding::Wide => Read { length: guest.wide_string(at, TEXT_LIMIT)?.map(|units| units.len()), ascii: true },
     })
 }
 
@@ -41,10 +53,10 @@ fn length(guest: &mut Guest<'_>, at: Va, encoding: Encoding) -> Result<(usize, b
 /// - 後: 名前が NULL か空なら 0 と ERROR_INVALID_PARAMETER。他は新しいハンドルで、最初の登録だけ最後のエラーを 0 にする @test(sake::guests eventsrc::the_default_host_matches_windows)
 fn register(state: Logging<'_>, (server, source): (Va, Va), encoding: Encoding) -> Result<Answer, Halt> {
     let mut guest = state.guest;
-    if server.get() != 0 && refuse_fault(length(&mut guest, server, encoding), EventLogCase::UnreadableText)?.0 != 0 {
+    if server.get() != 0 && refuse_fault(read(&mut guest, server, encoding), EventLogCase::UnreadableText)?.length != Some(0) {
         return Err(case(EventLogCase::RemoteServer));
     }
-    let named = source.get() != 0 && refuse_fault(length(&mut guest, source, encoding), EventLogCase::UnreadableText)?.0 != 0;
+    let named = source.get() != 0 && refuse_fault(read(&mut guest, source, encoding), EventLogCase::UnreadableText)?.length != Some(0);
     if !named {
         return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0));
     }
@@ -77,8 +89,8 @@ fn measure(guest: &mut Guest<'_>, strings: PointersIn, count: u32, encoding: Enc
         if at.get() == 0 {
             return Ok(None);
         }
-        let (length, ascii) = length(guest, at, encoding)?;
-        texts = texts.with(length, encoding, ascii);
+        let text = read(guest, at, encoding)?;
+        texts = texts.with(text.length, encoding, text.ascii);
     }
     Ok(Some(texts))
 }
