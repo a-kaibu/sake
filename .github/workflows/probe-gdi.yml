@@ -1,0 +1,36 @@
+name: probe-gdi
+on:
+  push:
+    branches: [claude/project-thread-jobzfw]
+    paths: ['.github/workflows/probe-gdi.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      SAKE_LLVM_BIN: C:\Program Files\LLVM\bin
+      GUESTS: playemf
+      TIMES: 5
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/tools
+      - uses: ./.github/actions/windows-machine
+      - run: |
+          set +e
+          mkdir -p out
+          native-guest windows windows-2025 $GUESTS > log.txt 2>&1
+          tail -c 1500 log.txt
+          cd target/guest
+          for i in $(seq 1 $TIMES); do for v in $GUESTS; do timeout 60 ./$v.exe > ../../out/$v.$i.txt; echo "exit $v $?"; done; done
+          cd ../../out
+          for v in $GUESTS; do echo "== $v"; md5sum $v.*.txt | cut -c1-32 | sort | uniq -c; done
+          echo BEGIN-ALL; tar cz . | base64 -w 4000; echo END-ALL
+# run 39
