@@ -1,7 +1,7 @@
 //! つながった流れのソケットの組 (Linux の AF_UNIX) の中身。
 //!
 //! Linux は書いた内容を塊 (skb) に分けて相手の列に入れ、読めない番地に当たると、その塊は読まなかったことになる。送り側が
-//! 待ち始める量は塊の実の大きさの合計で決まるので、実の大きさより必ず大きい量を数え、それが上限に届く使い方は止める。
+//! 待ち始める量は、塊の実の大きさ ([`truesize`]) の合計が送り側の上限に届くかで決まる。
 
 use sake_ordered::BTreeMap;
 use std::collections::VecDeque;
@@ -10,14 +10,16 @@ use super::{Answer, Shut, Trouble};
 
 mod ask;
 mod flow;
+mod truesize;
 
-pub use self::flow::Taken;
+pub use self::flow::{Sent, Taken};
+pub use self::truesize::truesize;
 
 /// 送り側の持てる量の上限 (`sk_sndbuf` の既定)。
 pub(super) const BUDGET: usize = 212_992;
 /// 塊一つの内容の上限 (`SKB_MAX_HEAD(0) + UNIX_SKB_FRAGS_SZ`)。
 pub const CHUNK: usize = 36_544;
-/// 塊一つの、内容の他にかかる量より大きい値。
+/// 伝文一つに数える、内容の他にかかる量より大きい値。
 const OVERHEAD: usize = 1024;
 
 /// 塊。
@@ -30,7 +32,7 @@ struct Chunk {
     carried: Vec<u64>,
 }
 
-/// `len` バイトの塊に数える量 (実の大きさより大きい)。
+/// `len` バイトの伝文に数える量 (実の大きさより大きい)。
 pub(super) const fn charge(len: usize) -> usize {
     len.saturating_mul(2).saturating_add(OVERHEAD)
 }
@@ -68,7 +70,7 @@ impl End {
     }
 
     fn charged(&self) -> usize {
-        self.inbox.iter().fold(0, |sum, chunk| sum.saturating_add(charge(chunk.data.len())))
+        self.inbox.iter().fold(0, |sum, chunk| sum.saturating_add(truesize(chunk.data.len())))
     }
 }
 

@@ -3,7 +3,7 @@
 use sake_num::{Absent, OrAbsent as _};
 
 use super::{BUDGET, End, Pairs};
-use crate::local::{Answer, Ready, Shut, SocketLink, Trouble};
+use crate::local::{Answer, Ready, Shut, SocketLink};
 
 impl Pairs {
     /// `id` の相手の端の番号。
@@ -31,24 +31,25 @@ impl Pairs {
         self.0.get(&id).map(End::waiting)
     }
 
-    /// 送って相手がまだ読んでいない量の答え (`TIOCOUTQ`)。
+    /// 送って相手がまだ読んでいない量の答え (`TIOCOUTQ`)。読み終えていない塊の実の大きさの合計。
+    ///
+    /// # 契約
+    /// - 後: 相手が閉じれば 0 @test(sake-net-core local::pair::tests::a_parted_end_tells_its_peer)
     pub fn unsent(&self, id: u64) -> Answer<usize> {
         let end = self.end(id)?;
-        if end.hung || self.end(end.peer)?.inbox.is_empty() { Ok(0) } else { Err(Trouble::Unmeasured) }
+        if end.hung { Ok(0) } else { Ok(self.end(end.peer)?.charged()) }
     }
 
     /// 待たずにできること。
     ///
     /// # 契約
-    /// - 拒む: 書けるかが塊の実の大きさで決まる量なら `Trouble::Unmeasured`
     /// - 後: 相手が閉じれば、読めて書けて切れている @test(sake-net-core local::pair::tests::a_closed_peer_is_reported_once)
+    ///   書けるのは、読み終えていない塊の実の大きさの 4 倍が上限以下の間 @test(sake-net-core local::pair::tests::writes_stop_where_linux_stops)
     pub fn ready(&self, id: u64) -> Answer<Ready> {
         let end = self.end(id)?;
-        if !end.hung && self.end(end.peer)?.charged().saturating_mul(4) > BUDGET {
-            return Err(Trouble::Unmeasured);
-        }
+        let write = end.hung || self.end(end.peer)?.charged().saturating_mul(4) <= BUDGET;
         let shut = if end.hung { Shut { read: true, write: true } } else { end.shut };
-        Ok(Ready { read: !end.inbox.is_empty() || shut.read, write: true, ended: shut.read && shut.write, unread: end.reset, banded: true, shut: shut.read, urgent: false })
+        Ok(Ready { read: !end.inbox.is_empty() || shut.read, write, ended: shut.read && shut.write, unread: end.reset, banded: true, shut: shut.read, urgent: false })
     }
 
     /// `id` の相手の名前。組でなければ `None`。`live` は開いている相手の名前。
