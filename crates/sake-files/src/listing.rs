@@ -1,5 +1,6 @@
 //! 開いたディレクトリの列挙。
 
+use crate::tree::mounts::Spot;
 use sake_num::{Absent, OrAbsent as _};
 use crate::directory::{END, FIRST, hash};
 use crate::shown::Kind;
@@ -87,7 +88,7 @@ impl<S: Store> Files<S> {
         let mut entries = Vec::new();
         if position == 0 && !self.tree.is_nameless(id)? {
             entries.push(Dirent::new(b".", id.get(), Kind::Directory));
-            entries.push(Dirent::new(b"..", self.tree.parent(id)?.get(), Kind::Directory));
+            entries.push(Dirent::new(b"..", self.tree.parent(self.tree.mounts.opened_at(self.table.description_id(fd)?, id))?.node.get(), Kind::Directory));
             left = left.checked_sub(entries.iter().map(|entry| entry.length).sum()).ok_or(Refusal::Invalid)?;
         }
         let mut count = (position & i64::from(u32::MAX)).max(DOTS);
@@ -125,7 +126,7 @@ impl<S: Store> Files<S> {
     }
 
     /// 列挙する、開いたディレクトリ。
-    fn listing(&self, fd: i32) -> Answer<(NodeId, i64)> {
+    fn listing(&self, fd: i32) -> Answer<(Spot, i64)> {
         match self.rules.manner {
             Manner::Xnu => return Err(Failure::Unmeasured(Case::Listing)),
             Manner::Linux => {}
@@ -139,7 +140,7 @@ impl<S: Store> Files<S> {
         if !self.tree.numbered(id)? {
             self.tree.listable(id)?;
         }
-        if self.tree.is_nameless(id)? { Err(Refusal::NoEntry.into()) } else { Ok((id, description.offset)) }
+        if self.tree.is_nameless(id)? { Err(Refusal::NoEntry.into()) } else { Ok((self.tree.mounts.opened_at(self.table.description_id(fd)?, id), description.offset)) }
     }
 
     /// 開いたディレクトリの、今の位置の名前。位置をその名前に合わせるが、次へは進めない ([`Files::pass`])。
@@ -151,10 +152,11 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<Option<Listed>, Failure>)]
     pub fn listed(&mut self, fd: i32) -> Answer<Option<Listed>> {
         self.settle_descriptors()?;
-        let (id, at) = self.listing(fd)?;
+        let (spot, at) = self.listing(fd)?;
+        let id = spot.node;
         let (place, name, node) = match at {
             0 => (0, &b"."[..], id),
-            1 => (1, &b".."[..], self.tree.parent(id)?),
+            1 => (1, &b".."[..], self.tree.parent(spot)?.node),
             END => return Ok(None),
             _ => {
                 if self.tree.numbered(id)? {
@@ -189,7 +191,8 @@ impl<S: Store> Files<S> {
     /// - 拒む: [`Files::listed`] と同じ
     /// - 後: 次の名前の位置。残りが無ければ終わりの位置 @test(listing_matches_linux)
     pub fn after(&self, fd: i32) -> Answer<i64> {
-        let (id, at) = self.listing(fd)?;
+        let (spot, at) = self.listing(fd)?;
+        let id = spot.node;
         if self.tree.numbered(id)? && at != 0 {
             let next = if at == 1 { FIRST } else { at.saturating_add(1) };
             return Ok(match self.tree.process_from(id, next)? {

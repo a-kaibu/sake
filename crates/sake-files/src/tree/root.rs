@@ -4,36 +4,37 @@ use crate::{Answer, Failure};
 use crate::processes::Process;
 
 use super::{NodeId, Tree};
+use super::mounts::Spot;
 
 impl Tree {
     /// プロセス `process` の根。
-    pub(crate) fn root_of(&self, process: Process) -> NodeId {
+    pub(crate) fn root_of(&self, process: Process) -> Spot {
         match self.roots.get(&process) {
             Some(&root) => root,
-            None => Tree::ROOT,
+            None => Spot::ROOT,
         }
     }
 
     /// 今のプロセスの根。
-    pub(crate) fn root(&self) -> NodeId {
+    pub(crate) fn root(&self) -> Spot {
         self.root_of(self.process)
     }
 
     /// `process` の根を `root` にする。`None` は始めの根 (プロセスが終わった時も)。前の根を使い終える。
-    pub(crate) fn root_at(&mut self, process: Process, root: Option<NodeId>) -> Answer<Option<NodeId>> {
+    pub(crate) fn root_at(&mut self, process: Process, root: Option<Spot>) -> Answer<Option<NodeId>> {
         let before = match root {
-            Some(root) if root != Tree::ROOT => {
-                self.hold(root);
+            Some(root) if root != Spot::ROOT => {
+                self.hold(root.node);
                 self.roots.insert(process, root)
             }
             Some(_) | None => self.roots.remove(&process),
         };
         let Some(before) = before else { return Ok(None) };
-        self.release(before)
+        self.release(before.node)
     }
 
     /// 根に使われているディレクトリ。
-    pub(crate) fn roots(&self) -> impl Iterator<Item = NodeId> {
+    pub(crate) fn roots(&self) -> impl Iterator<Item = Spot> {
         self.roots.values().copied()
     }
 
@@ -41,7 +42,7 @@ impl Tree {
     ///
     /// # 契約
     /// - 拒む: 親をたどれなければ [`Failure`]
-    pub(crate) fn reachable(&self, id: NodeId) -> Result<bool, Failure> {
+    pub(crate) fn reachable(&self, id: Spot) -> Result<bool, Failure> {
         self.within(id, self.root())
     }
 }

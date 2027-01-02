@@ -62,7 +62,7 @@ impl<S: Store> Files<S> {
         self.populate(&inner, process, process.0, holder)?;
         let tasks = [&inner, b"/task".as_slice()].concat();
         let directory = self.tree.plant(&self.rules, &tasks, NewBody::Directory, holder.system, holder.owner, PROCESS_DIRECTORY)?;
-        self.tree.belong_to_system(directory.node, Origin::Threads)?;
+        self.tree.belong_to_system(directory.node.node, Origin::Threads)?;
         self.reveal_task(process, process.0, holder)
     }
 
@@ -80,10 +80,10 @@ impl<S: Store> Files<S> {
         self.populate(&outer, process, thread, holder)?;
         let borrowed = [outer.as_slice(), b"/task"].concat();
         let alias = self.tree.plant(&self.rules, &borrowed, NewBody::Directory, system, self.own.identity, PROCESS_DIRECTORY)?;
-        self.tree.belong_to_system(alias.node, Origin::Threads)?;
+        self.tree.belong_to_system(alias.node.node, Origin::Threads)?;
         let tasks = [b"/proc/", process.name().as_slice(), b"/task"].concat();
         let real = self.tree.planted(&self.rules, &tasks)?.ok_or(Failure::Broken("task のディレクトリが無い"))?;
-        self.tree.borrow_entries(alias.node, real);
+        self.tree.borrow_entries(alias.node.node, real);
         // (名前空間のリンクは、プロセスの今の指す先にする)
         for (link, _) in LINKS {
             let from = [b"/proc/", process.name().as_slice(), b"/ns/", link].concat();
@@ -99,7 +99,7 @@ impl<S: Store> Files<S> {
     fn reveal_task(&mut self, process: Process, thread: u32, holder: Holder) -> Answer<()> {
         let path = task_path(process, thread);
         let directory = self.tree.plant(&self.rules, &path, NewBody::Directory, holder.system, holder.owner, PROCESS_DIRECTORY)?;
-        self.tree.belong_to_system(directory.node, Origin::Thread)?;
+        self.tree.belong_to_system(directory.node.node, Origin::Thread)?;
         self.populate(&path, process, thread, holder)
     }
 

@@ -100,7 +100,7 @@ impl<S: crate::store::Store> Files<S> {
                     self.unlink(path)?;
                     return Err(Refusal::Invalid.into());
                 }
-                let node = self.existing(path, Links::Keep)?;
+                let node = self.existing(path, Links::Keep)?.node;
                 self.tree.hold(node);
                 let mut shown = name.to_vec();
                 shown.push(0);
@@ -134,7 +134,7 @@ impl<S: crate::store::Store> Files<S> {
         }
         let found = match name {
             SocketName::File(name) => {
-                let node = self.existing(Path::here(name), Links::Follow)?;
+                let node = self.existing(Path::here(name), Links::Follow)?.node;
                 self.tree.permit(node, self.own, crate::tree::WRITE)?;
                 self.table.at(node)
             }

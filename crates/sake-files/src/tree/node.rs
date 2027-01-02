@@ -13,6 +13,7 @@ use crate::shown::Device;
 use crate::times::Times;
 
 use super::{NodeId, Told};
+use super::mounts::Spot;
 
 /// ものの中身。ファイルの内容は置き場所が持つ。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -164,11 +165,11 @@ pub(crate) enum End {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Found {
     /// 最後の区切りを探したディレクトリ。
-    pub(crate) parent: NodeId,
+    pub(crate) parent: Spot,
     /// 最後の区切り。
     pub(crate) last: Last,
     /// その指すもの。
-    pub(crate) node: Option<NodeId>,
+    pub(crate) node: Option<Spot>,
     /// 名前が `/` で終わったか。
     pub(crate) slash: bool,
 }
