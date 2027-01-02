@@ -7,6 +7,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Halt, Operation, Step};
 
 use crate::answering::{Stop, given, settled};
+use crate::cases::WindowscodecsCase;
 use crate::refusal::Refusal;
 
 use super::{Chosen, Container, Draft, Pixel, Tap};
@@ -110,6 +111,9 @@ fn bitmap(state: &mut State<'_>, encoder: u32, lines: Lines, pixels: Va) -> Step
         let head = if draft.written == 0 { placing.head.clone() } else { Vec::new() };
         Ok((tap, placing, head))
     });
+    if planned.is_ok() && encoding.stage().is_ok_and(|stage| stage.draft().is_ok_and(|draft| draft.widened())) {
+        return Err(Halt::Refused(WindowscodecsCase::UnmeasuredOption.into()));
+    }
     let (tap, placing, head) = match planned {
         Ok(planned) => planned,
         Err(refusal) => return settled(Err(Stop::Refused(refusal))).map(Step::Done),

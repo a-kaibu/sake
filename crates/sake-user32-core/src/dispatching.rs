@@ -6,9 +6,9 @@ mod proofs;
 mod tests;
 
 /// WM_TIMER。
-pub const WM_TIMER: u32 = 0x0113;
+pub use crate::wm::WM_TIMER;
 /// WM_PAINT。
-pub const WM_PAINT: u32 = 0x000F;
+pub use crate::wm::WM_PAINT;
 /// WM_SYSTIMER。
 pub const WM_SYSTIMER: u32 = 0x0118;
 /// WM_DWMNCRENDERINGCHANGED。

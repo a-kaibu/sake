@@ -7,7 +7,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
 use super::arrays::read_run;
-use super::early::{FLAGS, counted, fvf_of, ready};
+use super::early::{counted, fvf_of, ready};
 use super::meshed::{Flat, gathered_bytes};
 use super::{Painting, Shown};
 use crate::borrow::Surfaces;
@@ -25,11 +25,11 @@ fn refused(case: DdrawCase) -> Halt {
 }
 
 /// 組を始める。End の前の二度目は、頂点を足した後でも DD_OK で始め直す (guest/d3d6pair.golden の scene、guest/d3d6guard.golden の again)。
-/// 索引を足した後の二度目は測っていない。
+/// 索引を足した後の二度目は測っていない。旗はどれでも受け付ける (guest/d3d6draw.golden の begin flags)。
 fn start(table: &mut Table, core: u32, batch: Batch) -> Result<Answer, Halt> {
     let early = table.early_mut(core)?;
     let filled = early.batch.as_ref().and_then(|open| open.picks.as_ref()).is_some_and(|picks| !picks.is_empty());
-    if batch.flags & !FLAGS != 0 || filled {
+    if filled {
         return Err(refused(DdrawCase::OtherEarlyState));
     }
     early.batch = Some(batch);
@@ -48,7 +48,7 @@ fn gather(early: &mut Early, bytes: &[u8]) {
 ///
 /// # Errors
 ///
-/// Direct3D 6 までの装置でないか、知らない頂点の形か、測っていない旗や二度目の組なら扱わない使い方。
+/// Direct3D 6 までの装置でないか、知らない頂点の形か、測っていない二度目の組なら扱わない使い方。
 pub fn begin(state: Surfaces<'_>, (this, kind, form, flags): (ComObject, ValueType, Flags, Flags)) -> Result<Answer, Halt> {
     let core = state.table.core_of(this.0);
     let fvf = fvf_of(state.table, core, form.0)?;

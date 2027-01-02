@@ -18,11 +18,11 @@ mod proofs;
 mod tests;
 
 /// WM_SETTEXT。
-pub const WM_SETTEXT: u32 = 0x000C;
+pub use crate::wm::WM_SETTEXT;
 /// WM_GETTEXT。
-pub const WM_GETTEXT: u32 = 0x000D;
+pub use crate::wm::WM_GETTEXT;
 /// WM_GETTEXTLENGTH。
-pub const WM_GETTEXTLENGTH: u32 = 0x000E;
+pub use crate::wm::WM_GETTEXTLENGTH;
 
 /// 関数の見る、ウィンドウの文字種とタブ。
 pub trait Roles {

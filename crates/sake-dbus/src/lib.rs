@@ -18,4 +18,5 @@ pub mod signature;
 pub mod value;
 mod wire;
 
-pub use self::wire::{Endian, Invalid};
+pub use self::wire::Invalid;
+pub use sake_num::Endian;

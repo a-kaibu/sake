@@ -32,11 +32,11 @@ use crate::windowmenu::WindowMenus;
 use crate::windows::Windows;
 
 /// WM_KEYDOWN。
-const WM_KEYDOWN: u32 = 0x0100;
+use crate::wm::WM_KEYDOWN;
 /// WM_CHAR。
 const WM_CHAR: u32 = 0x0102;
 /// WM_SYSKEYDOWN。
-const WM_SYSKEYDOWN: u32 = 0x0104;
+use crate::wm::WM_SYSKEYDOWN;
 /// WM_SYSCHAR。
 const WM_SYSCHAR: u32 = 0x0106;
 

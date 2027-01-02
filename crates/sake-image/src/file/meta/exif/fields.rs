@@ -16,8 +16,8 @@ pub(super) fn value(tiff: Tiff<'_>, entry: usize, tag: u16) -> Result<Value, Unk
     if NESTED.contains(&tag) {
         return Err(Unknown);
     }
-    let kind = tiff.short(entry.saturating_add(2))?;
-    let count = usize::try_from(tiff.long(entry.saturating_add(4))?).map_err(|_| Unknown)?;
+    let kind = tiff.short(entry.saturating_add(2)).ok_or(Unknown)?;
+    let count = tiff.size(entry.saturating_add(4)).ok_or(Unknown)?;
     let width: usize = match kind {
         1 | 2 | 6 | 7 => 1,
         3 | 8 => 2,
@@ -27,8 +27,8 @@ pub(super) fn value(tiff: Tiff<'_>, entry: usize, tag: u16) -> Result<Value, Unk
     };
     let len = count.checked_mul(width).filter(|_| count != 0).ok_or(Unknown)?;
     let field = entry.saturating_add(8);
-    let at = if len <= 4 { field } else { usize::try_from(tiff.long(field)?).map_err(|_| Unknown)? };
-    let raw = tiff.bytes(at, len)?;
+    let at = if len <= 4 { field } else { tiff.size(field).ok_or(Unknown)? };
+    let raw = tiff.bytes(at..at.saturating_add(len)).ok_or(Unknown)?;
     if tag == COMMENT {
         return comment(raw);
     }
@@ -77,9 +77,7 @@ fn numbers(tiff: Tiff<'_>, kind: u16, raw: &[u8], count: usize) -> Result<Value,
     let mut bytes = Vec::with_capacity(raw.len());
     for part in raw.chunks(unit) {
         let mut part = part.to_vec();
-        if !tiff.little {
-            part.reverse();
-        }
+        tiff.order.turn(&mut part);
         bytes.append(&mut part);
     }
     if count > 1 {

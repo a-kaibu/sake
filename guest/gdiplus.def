@@ -470,3 +470,14 @@ GdipGetImageThumbnail@24
 GdipAddPathRectangles@12
 GdipAddPathRectanglesI@12
 GdipCreateBitmapFromGdiDib@12
+GdipImageGetFrameDimensionsCount@8
+GdipImageGetFrameDimensionsList@12
+GdipImageGetFrameCount@12
+GdipImageSelectActiveFrame@12
+GdipGetPropertyCount@8
+GdipGetPropertyIdList@12
+GdipGetPropertyItemSize@12
+GdipGetPropertyItem@16
+GdipSetPenMode@8
+GdipGetPenMode@8
+GdipDrawEllipseI@24

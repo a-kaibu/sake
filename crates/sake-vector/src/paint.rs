@@ -1,5 +1,6 @@
 //! 画素を塗る順と、切り抜きの積み方。色の出し方は [`Source`] が持つ。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_geom::Point;
 use sake_raster::geom::Size;
 use sake_save::Save;
@@ -42,6 +43,9 @@ pub struct Canvas {
     pub smooth: bool,
 }
 
+mod tint;
+pub use tint::Tint;
+
 /// 塗る色。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Source {
@@ -51,6 +55,8 @@ pub enum Source {
     Ramp(Ramp),
     /// ビットマップ。
     Picture(Picture),
+    /// ビットマップの透けを濃さに掛けた色。
+    Masked(Tint, Picture),
 }
 
 impl Source {
@@ -63,6 +69,9 @@ impl Source {
             Source::Solid(color) => *color,
             Source::Ramp(ramp) => ramp.at(Point { x, y }),
             Source::Picture(picture) => picture.at(Point { x, y }),
+            Source::Masked(color, mask) => {
+                color.masked(mask.coverage(Point { x, y }).absent(Absent::NotFound, Real::ZERO))
+            }
         }
     }
 
@@ -73,7 +82,7 @@ impl Source {
     const fn circular(&self) -> bool {
         match self {
             Source::Ramp(ramp) => ramp.circular(),
-            Source::Solid(_) | Source::Picture(_) => false,
+            Source::Solid(_) | Source::Picture(_) | Source::Masked(..) => false,
         }
     }
 }

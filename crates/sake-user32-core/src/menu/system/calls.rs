@@ -16,7 +16,7 @@ use crate::cases::User32Case;
 use crate::menu::{At, HIGH_FLAGS, MF_BYPOSITION, Menus};
 use crate::stray::{Strays, missing};
 use crate::styles::{
-    WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME, WS_VISIBLE, WS_VSCROLL,
+    WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_MAXIMIZE, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME, WS_VISIBLE, WS_VSCROLL,
     is_captioned_popup,
 };
 use crate::windowmenu::WindowMenus;
@@ -62,7 +62,8 @@ const SHOWN_FORM: u32 = WS_CAPTION | WS_SYSMENU | WS_CLIPSIBLINGS | WS_MINIMIZEB
 pub const fn system_menu(style: u32) -> Option<SystemMenu> {
     const BOXES: u32 = WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
     let hidden = style & WS_CAPTION == WS_CAPTION && style & !(WS_CAPTION | BOXES | WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS) == 0;
-    let shown_overlapped = style & !(WS_CLIPCHILDREN | WS_CLIPSIBLINGS) == WS_VISIBLE | WS_CAPTION | BOXES;
+    // 最大化していても同じ棒を使う (guest/maxmenu.golden)。
+    let shown_overlapped = style & !(WS_CLIPCHILDREN | WS_CLIPSIBLINGS | WS_MAXIMIZE) == WS_VISIBLE | WS_CAPTION | BOXES;
     // 題名の欄と大きさの枠のある子 (guest/childcaption.golden)。棒は項目を変えない。
     let child = style & !(WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | WS_VSCROLL) == WS_CHILD | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME;
     if !hidden && !shown_overlapped && !child && style & !WS_CLIPCHILDREN != SHOWN_FORM && !is_captioned_popup(style & !WS_VISIBLE) {

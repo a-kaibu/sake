@@ -53,6 +53,9 @@ proptest! {
         let matching: Vec<u32> = (1..=made).filter(|child| asked.is_none_or(|asked| asked == *child)).collect();
         let first = matching.iter().copied().find_map(|child| over(child).map(|(status, usage)| Waited::Reaped { child, status, usage }));
         let expected = first.unwrap_or(if matching.is_empty() { Waited::NoChild } else { Waited::Running });
+        for child in 0..8 {
+            prop_assert_eq!(children.holds(child), (1..=made).contains(&child));
+        }
         let got = children.reap(asked);
         prop_assert_eq!(got, expected);
         if let Waited::Reaped { child, .. } = got {

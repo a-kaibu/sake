@@ -62,6 +62,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if process > PROCESS_LIMIT {
             return Err(Errno::NoProcess.into());
         }
+        let process = self.named(process)?;
         if process != 0 && process != self.identity().process && process != self.number {
             return Err(Failure::Unsupported(Case::OtherProcess));
         }

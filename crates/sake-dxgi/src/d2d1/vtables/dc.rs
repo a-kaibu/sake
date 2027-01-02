@@ -58,7 +58,7 @@ pub static ID2D1DCRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawGeometry", narrow pure(painter) paint_calls::draw_geometry)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::FillGeometry", narrow pure(painter) paint_calls::fill_geometry)),
         Slot::Missing("ID2D1DCRenderTarget::FillMesh"),
-        Slot::Missing("ID2D1DCRenderTarget::FillOpacityMask"),
+        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::FillOpacityMask", narrow pure(painter) paint_calls::fill_opacity_mask)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawBitmap", narrow pure(painter) paint_calls::draw_bitmap)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawText", narrow step(painter) DrawText)),
         Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawTextLayout", narrow step(painter) DrawTextLayout)),

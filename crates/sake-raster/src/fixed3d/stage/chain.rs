@@ -20,7 +20,7 @@ pub(in crate::fixed3d) struct Chain<'a> {
     /// 画素シェーダーの、phase と段ごとの刻みで持つ成分。
     pub(super) kept: [[u8; SAMPLERS]; 2],
     /// 段の並びが [`Modulate`] の形なら、その段。
-    direct: Option<Modulate<'a>>,
+    pub(super) direct: Option<Modulate<'a>>,
 }
 
 /// 一つの画素の、演算の読む色。

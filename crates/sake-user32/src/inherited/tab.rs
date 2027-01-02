@@ -38,7 +38,7 @@ use super::{Inherited, Holder, application, holder};
 
 const API: &str = "TabProc";
 /// WM_GETTEXT (guest/sheetinit.golden がシートのタブに問う)。
-const WM_GETTEXT: u32 = 0x000D;
+use sake_user32_core::wm::WM_GETTEXT;
 /// COLOR_BTNTEXT。
 const BUTTON_TEXT: u8 = 18;
 /// TCM_GETITEMCOUNT・TCM_GETITEMA・TCM_SETITEMA・TCM_INSERTITEMA・TCM_INSERTITEMW・TCM_DELETEITEM・TCM_GETCURSEL・TCM_SETCURSEL・TCM_ADJUSTRECT・TCM_HIGHLIGHTITEM。

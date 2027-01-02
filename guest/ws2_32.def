@@ -9,6 +9,8 @@ getaddrinfo@16
 getpeername@12
 getsockname@12
 getsockopt@20
+GetHostNameW@8
+gethostname@8
 htonl@4
 htons@4
 InetNtopW@16

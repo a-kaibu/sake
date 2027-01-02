@@ -4,30 +4,11 @@
  * 選んだ行列と疑似乱数の行列 (MATRICES 個) の全てについて、読み出し・可逆か・逆・恒等か・点とベクトルの変換 (REAL と INT) を、
  * 選んだ相手との積 (前と後ろ) と全ての組の等しいかを、行列ごとに移動・拡大・せん断・回転を書く。続けて、恒等の判定の許容の幅、INT への
  * 丸め、長方形と平行四辺形からの行列、NULL と正しくない引数を書く。値は全て REAL のビット列。
+ *
+ * x64 (x64gdipmath.c) は回転を呼ばない: GdipRotateMatrix は x86 だけにある。
  */
 #include "gdiplus.h"
-
-IMPORT DWORD WINAPI GdipCreateMatrix(GPOBJ *made);
-IMPORT DWORD WINAPI GdipCreateMatrix2(REAL m11, REAL m12, REAL m21, REAL m22, REAL dx, REAL dy, GPOBJ *made);
-IMPORT DWORD WINAPI GdipCreateMatrix3(const REAL *rect, const REAL *points, GPOBJ *made);
-IMPORT DWORD WINAPI GdipCreateMatrix3I(const int *rect, const int *points, GPOBJ *made);
-IMPORT DWORD WINAPI GdipCloneMatrix(GPOBJ matrix, GPOBJ *made);
-IMPORT DWORD WINAPI GdipDeleteMatrix(GPOBJ matrix);
-IMPORT DWORD WINAPI GdipSetMatrixElements(GPOBJ matrix, REAL m11, REAL m12, REAL m21, REAL m22, REAL dx, REAL dy);
-IMPORT DWORD WINAPI GdipMultiplyMatrix(GPOBJ matrix, GPOBJ by, int order);
-IMPORT DWORD WINAPI GdipTranslateMatrix(GPOBJ matrix, REAL x, REAL y, int order);
-IMPORT DWORD WINAPI GdipScaleMatrix(GPOBJ matrix, REAL x, REAL y, int order);
-IMPORT DWORD WINAPI GdipRotateMatrix(GPOBJ matrix, REAL angle, int order);
-IMPORT DWORD WINAPI GdipShearMatrix(GPOBJ matrix, REAL x, REAL y, int order);
-IMPORT DWORD WINAPI GdipInvertMatrix(GPOBJ matrix);
-IMPORT DWORD WINAPI GdipTransformMatrixPoints(GPOBJ matrix, REAL *points, int count);
-IMPORT DWORD WINAPI GdipTransformMatrixPointsI(GPOBJ matrix, int *points, int count);
-IMPORT DWORD WINAPI GdipVectorTransformMatrixPoints(GPOBJ matrix, REAL *points, int count);
-IMPORT DWORD WINAPI GdipVectorTransformMatrixPointsI(GPOBJ matrix, int *points, int count);
-IMPORT DWORD WINAPI GdipGetMatrixElements(GPOBJ matrix, REAL *elements);
-IMPORT DWORD WINAPI GdipIsMatrixInvertible(GPOBJ matrix, BOOL *answer);
-IMPORT DWORD WINAPI GdipIsMatrixIdentity(GPOBJ matrix, BOOL *answer);
-IMPORT DWORD WINAPI GdipIsMatrixEqual(GPOBJ matrix, GPOBJ other, BOOL *answer);
+#include "gdipmat-imports.h"
 
 #define CHOSEN 26u
 #define MATRICES 36u
@@ -200,6 +181,7 @@ static void two(const char *name, TWO call, DWORD index) {
     }
 }
 
+#ifdef TURNS
 static void turned(DWORD index) {
     static const REAL ANGLES[5] = {0x41f00000, 0x42b40000, 0xc2340000, 0, 0x42f6e979};
     DWORD at;
@@ -219,9 +201,13 @@ static void turned(DWORD index) {
         }
     }
 }
+#endif
 
-/* 恒等の行列を一つの角度だけ回す。 */
+/* 恒等の行列を一つの角度だけ回す。回さない x64 でも、後の乱数が同じになるように呼ぶ。 */
 static void angle(REAL degrees) {
+#ifndef TURNS
+    (void)degrees;
+#else
     GPOBJ matrix = NULL;
     GdipCreateMatrix(&matrix);
     say("angle ");
@@ -231,6 +217,7 @@ static void angle(REAL degrees) {
     say_elements(matrix);
     end_line();
     GdipDeleteMatrix(matrix);
+#endif
 }
 
 /* n / 8 の REAL (|n| < 2^24)。 */
@@ -464,7 +451,9 @@ static void refusals(void) {
     refused("multiply.null_by", GdipMultiplyMatrix(made[0], NULL, 0));
     refused("translate.null", GdipTranslateMatrix(NULL, ONE, ONE, 0));
     refused("scale.null", GdipScaleMatrix(NULL, ONE, ONE, 0));
+#ifdef TURNS
     refused("rotate.null", GdipRotateMatrix(NULL, ONE, 0));
+#endif
     refused("shear.null", GdipShearMatrix(NULL, ONE, ONE, 0));
     refused("invert.null", GdipInvertMatrix(NULL));
     refused("points.null", GdipTransformMatrixPoints(NULL, real, 1));
@@ -519,7 +508,9 @@ static void refusals(void) {
     refused("translate.order2", GdipTranslateMatrix(matrix, ONE, ONE, 2));
     refused("translate.order_negative", GdipTranslateMatrix(matrix, ONE, ONE, -1));
     refused("scale.order2", GdipScaleMatrix(matrix, 0x40000000, 0x40000000, 2));
+#ifdef TURNS
     refused("rotate.order2", GdipRotateMatrix(matrix, 0x41f00000, 2));
+#endif
     refused("shear.order2", GdipShearMatrix(matrix, ONE, 0, 2));
     say("after_orders=");
     say_elements(matrix);
@@ -567,7 +558,9 @@ static void stopped_without_matrix(void) {
     refused("multiply", GdipMultiplyMatrix(NULL, NULL, 0));
     refused("translate", GdipTranslateMatrix(NULL, ONE, ONE, 0));
     refused("scale", GdipScaleMatrix(NULL, ONE, ONE, 0));
+#ifdef TURNS
     refused("rotate", GdipRotateMatrix(NULL, ONE, 0));
+#endif
     refused("shear", GdipShearMatrix(NULL, ONE, ONE, 0));
     refused("invert", GdipInvertMatrix(NULL));
     refused("points", GdipTransformMatrixPoints(NULL, real, 1));
@@ -613,7 +606,9 @@ void entry(void) {
         two("translate", GdipTranslateMatrix, i);
         two("scale", GdipScaleMatrix, i);
         two("shear", GdipShearMatrix, i);
+#ifdef TURNS
         turned(i);
+#endif
     }
     angles();
     near_identity();

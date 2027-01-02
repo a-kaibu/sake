@@ -1,7 +1,7 @@
 //! 行列の 21 個の関数。
 
 use sake_gdiplus_rules::Point;
-use sake_gdiplus_rules::matrix::{Matrix, Order};
+use sake_gdiplus_rules::matrix::{Arithmetic, Carried, Change, Matrix, Mover, Order};
 use sake_gdiplus_rules::status::Status;
 use sake_ordered::BTreeMap;
 use sake_vector::real::Real;
@@ -10,7 +10,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Answer, Halt};
 
-use crate::objects::{Shelf, answer, give_to, held, held_mut, refused, whole, words};
+use crate::objects::{Shelf, answer, give_to, held, held_mut, refused, words};
 
 mod change;
 mod create;
@@ -34,6 +34,8 @@ pub struct State<'a> {
     pub matrices: &'a mut BTreeMap<u32, Matrix>,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
+    /// プロセスのビット幅の丸めの向き。
+    pub arithmetic: Arithmetic,
 }
 
 impl State<'_> {
@@ -79,7 +81,8 @@ pub fn get_matrix_elements(mut state: State<'_>, (matrix, out): (GpMatrix, Va)) 
 /// - 拒む: 表に無いポインタなら `UnknownObject`
 /// - 後: 行列か出力先が NULL なら InvalidParameter、他は逆があるか ([`Matrix::inverted`]) を書いて Ok @test(sake::guests gdipmat::the_default_host_matches_windows)
 pub fn is_matrix_invertible(mut state: State<'_>, (matrix, out): (GpMatrix, Va)) -> Result<Answer, Halt> {
-    state.tell(matrix.0, out, |matrix| u32::from(matrix.inverted().is_some()))
+    let arithmetic = state.arithmetic;
+    state.tell(matrix.0, out, |matrix| u32::from(arithmetic.changed(matrix, Change::Invert).is_some()))
 }
 
 /// `GdipIsMatrixIdentity(行列, BOOL の出力先)`。
@@ -88,7 +91,8 @@ pub fn is_matrix_invertible(mut state: State<'_>, (matrix, out): (GpMatrix, Va))
 /// - 拒む: 表に無いポインタなら `UnknownObject`
 /// - 後: 行列か出力先が NULL なら InvalidParameter、他は恒等とされるか ([`Matrix::is_identity`]) を書いて Ok @test(sake::guests gdipmat::the_default_host_matches_windows)
 pub fn is_matrix_identity(mut state: State<'_>, (matrix, out): (GpMatrix, Va)) -> Result<Answer, Halt> {
-    state.tell(matrix.0, out, |matrix| u32::from(matrix.is_identity()))
+    let arithmetic = state.arithmetic;
+    state.tell(matrix.0, out, |matrix| u32::from(arithmetic.is_identity(matrix)))
 }
 
 /// `GdipIsMatrixEqual(行列, 比べる行列, BOOL の出力先)`。

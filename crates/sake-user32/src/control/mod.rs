@@ -44,25 +44,25 @@ pub(super) use sake_user32_core::control::style::{
 };
 
 /// WM_DESTROY。
-const WM_DESTROY: u32 = 0x0002;
+use sake_user32_core::wm::WM_DESTROY;
 /// WM_ENABLE。
 const WM_ENABLE: u32 = super::family::WM_ENABLE;
 /// WM_SETTEXT。
-const WM_SETTEXT: u32 = 0x000C;
+use sake_user32_core::wm::WM_SETTEXT;
 /// WM_GETTEXT。
-const WM_GETTEXT: u32 = 0x000D;
+use sake_user32_core::wm::WM_GETTEXT;
 /// WM_GETTEXTLENGTH。
-const WM_GETTEXTLENGTH: u32 = 0x000E;
+use sake_user32_core::wm::WM_GETTEXTLENGTH;
 /// WM_CANCELMODE。
 const WM_CANCELMODE: u32 = super::family::WM_CANCELMODE;
 /// WM_SETFONT。
-pub(super) const WM_SETFONT: u32 = 0x0030;
+pub(super) use sake_user32_core::wm::WM_SETFONT;
 /// WM_GETFONT。
-pub(super) const WM_GETFONT: u32 = 0x0031;
+pub(super) use sake_user32_core::wm::WM_GETFONT;
 /// WM_NCDESTROY。
-const WM_NCDESTROY: u32 = 0x0082;
+use sake_user32_core::wm::WM_NCDESTROY;
 /// WM_GETDLGCODE。
-pub(super) const WM_GETDLGCODE: u32 = 0x0087;
+pub(super) use sake_user32_core::wm::WM_GETDLGCODE;
 /// STM_SETICON。
 const STM_SETICON: u32 = 0x0170;
 /// STM_GETICON。

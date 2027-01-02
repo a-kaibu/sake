@@ -22,6 +22,7 @@ mod operand_kinds;
 
 pub(super) use self::operand_kinds::{Place, Moved, Value, Read, Write};
 
+use super::element::Class;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::BTreeSet;
@@ -192,7 +193,7 @@ impl Recipe {
                 Step::One(Unary::Move, to, read) if matches!(to.place, Some(Place::Output(_))) => (to, Self::copied(*to, read, &fresh)),
                 Step::One(_, to, _) | Step::Two(_, to, ..) | Step::Mad(to, ..) | Step::Choose(to, ..) | Step::Dot(_, to, ..) => (to, None),
                 Step::Return => continue,
-                Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Loop | Step::Leave(..) | Step::EndLoop(_) | Step::SinCos(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Texel(_) | Step::Size(_) | Step::Gather(_) | Step::Count(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..) | Step::Extract(..) => return false,
+                Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Loop | Step::Leave(..) | Step::EndLoop(_) | Step::SinCos(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Texel(_) | Step::Size(_) | Step::Gather(_) | Step::Count(..) | Step::Length(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..) | Step::Extract(..) => return false,
             };
             match to.place {
                 Some(Place::Output(_)) => match holds {
@@ -282,7 +283,7 @@ impl Recipe {
         let mut all = self.bindings.clone();
         for &slot in &self.stores {
             if !all.iter().any(|binding| binding.written && binding.slot == slot) {
-                all.push(Binding { written: true, slot, layout: Layout::Typed });
+                all.push(Binding { written: true, slot, layout: Layout::Typed(Class::Uint) });
             }
         }
         all

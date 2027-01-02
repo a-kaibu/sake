@@ -1,0 +1,223 @@
+beside:
+  0 null error=0x0000007e
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  8 loaded error=0x00006262
+    sub\plugtop.dll
+    sub\plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  100 loaded error=0x00006262
+    sub\plugtop.dll
+    sub\plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+  200 null error=0x0000007e
+  400 null error=0x0000007e
+  800 null error=0x0000007e
+  1000 null error=0x0000007e
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  1100 loaded error=0x00006262
+    sub\plugtop.dll
+    sub\plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  300 loaded error=0x00006262
+    sub\plugtop.dll
+    sub\plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  900 loaded error=0x00006262
+    sub\plugtop.dll
+    sub\plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+missing dependency:
+  0 null error=0x0000007e
+  8 null error=0x0000007e
+  100 null error=0x0000007e
+  200 null error=0x0000007e
+  400 null error=0x0000007e
+  800 null error=0x0000007e
+  1000 null error=0x0000007e
+  1100 null error=0x0000007e
+  300 null error=0x0000007e
+  900 null error=0x0000007e
+current directory:
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  0 loaded error=0x00006262
+    lone\plugtop.dll
+    cwd\plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  8 loaded error=0x00006262
+    lone\plugtop.dll
+    cwd\plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+  1100 null error=0x0000007e
+application directory:
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  0 loaded error=0x00006262
+    sub\plugtop.dll
+    plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  8 loaded error=0x00006262
+    sub\plugtop.dll
+    sub\plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  100 loaded error=0x00006262
+    sub\plugtop.dll
+    sub\plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  200 loaded error=0x00006262
+    sub\plugtop.dll
+    plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+  400 null error=0x0000007e
+  800 null error=0x0000007e
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  1000 loaded error=0x00006262
+    sub\plugtop.dll
+    plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  1100 loaded error=0x00006262
+    sub\plugtop.dll
+    sub\plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  300 loaded error=0x00006262
+    sub\plugtop.dll
+    sub\plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  900 loaded error=0x00006262
+    sub\plugtop.dll
+    sub\plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  0 loaded error=0x00006262
+    lone\plugtop.dll
+    plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  8 loaded error=0x00006262
+    lone\plugtop.dll
+    plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+  100 null error=0x0000007e
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  200 loaded error=0x00006262
+    lone\plugtop.dll
+    plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+  400 null error=0x0000007e
+  800 null error=0x0000007e
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  1000 loaded error=0x00006262
+    lone\plugtop.dll
+    plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  1100 loaded error=0x00006262
+    lone\plugtop.dll
+    plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  300 loaded error=0x00006262
+    lone\plugtop.dll
+    plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+  900 null error=0x0000007e
+refused:
+  108 null error=0x00000057
+  1008 null error=0x00000057
+  missing 1100 null error=0x0000007e
+  no directory 1100 null error=0x0000007e
+  relative 100 null error=0x00000057
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  relative 1000 loaded error=0x00006262
+    sub\plugtop.dll
+    plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+  relative 1100 null error=0x00000057
+  name 100 null error=0x00000057
+combined flags:
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  108 no imports loaded error=0x00005151
+    sub\plugbase.dll
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  1008 no imports loaded error=0x00005151
+    sub\plugbase.dll
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00000000
+  108 missing null error=0x0000007e
+  relative 108 null error=0x00000057
+  relative 1008 null error=0x00000057
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x0000007e
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  108 dependency loaded loaded error=0x00006262
+    sub\plugtop.dll
+    sub\plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x0000007e
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x00005151
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  108 already loaded loaded error=0x000004d2
+    sub\plugtop.dll
+    plugbase.dll
+    still loaded
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
+ansi:
+  plugbase reason=0x00000001 reserved=0x00000000 error=0x000004d2
+  plugtop reason=0x00000001 reserved=0x00000000 error=0x00005151
+  1100 loaded error=0x00006262
+    sub\plugtop.dll
+    sub\plugbase.dll
+  plugtop reason=0x00000000 reserved=0x00000000 error=0x00000000
+  plugbase reason=0x00000000 reserved=0x00000000 error=0x00006262
