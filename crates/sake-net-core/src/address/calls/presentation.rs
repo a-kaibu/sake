@@ -38,9 +38,14 @@ fn pton(mut guest: Guest<'_>, chars: Chars, (family, text, out): (Number, Va, Va
     };
     // 上限を超える長さの文字列は、住所ではない。
     let Some(units) = units else { return Ok(Answer::new(0)) };
-    let bytes = if family.0 == AF_INET { four(&units).map(|bytes| bytes.to_vec()) } else { six(&units).map(|bytes| bytes.to_vec()) };
-    let Some(bytes) = bytes else { return Ok(Answer::new(0)) };
-    refuse_fault(guest.write(out, &bytes), Ws2_32Case::TextBufferFreed)?;
+    let read = if family.0 == AF_INET { four(&units) } else { six(&units) };
+    // 読めない文字列でも、読めた所までは書く。
+    if !read.written.is_empty() {
+        refuse_fault(guest.write(out, &read.written), Ws2_32Case::TextBufferFreed)?;
+    }
+    if !read.whole {
+        return Ok(Answer::new(0));
+    }
     Ok(Answer::new(1))
 }
 
@@ -59,12 +64,12 @@ fn ntop(mut guest: Guest<'_>, chars: Chars, (family, address, out, size): (Numbe
         return Ok(Answer::fail(WinError::WSA_FAMILY_NOT_SUPPORTED, 0));
     }
     if address.get() == 0 || out.get() == 0 {
-        return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0));
+        return Ok(Answer::fail(WinError::WSA_INVALID, 0));
     }
     let text = written(binary(&mut guest, family.0, address)?);
     let units = text.len().saturating_add(1);
     if size.0 < u64::try_from(units).map_err(|_| Halt::Refused(Ws2_32Case::LongAddressText.into()))? {
-        return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0));
+        return Ok(Answer::fail(WinError::WSA_INVALID, 0));
     }
     let mut bytes = Vec::with_capacity(units.saturating_mul(2));
     for unit in text.bytes().chain([0]) {

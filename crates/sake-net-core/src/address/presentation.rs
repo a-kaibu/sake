@@ -14,96 +14,167 @@ pub enum Binary {
     Six([u8; 16]),
 }
 
-/// 単位 `unit` の、基数 `base` の数字の値。
-fn digit(unit: u16, base: u32) -> Option<u32> {
-    char::from_u32(u32::from(unit))?.to_digit(base)
+/// 読んだ結果。実機は読めない文字列でも、読めた所まで出力へ書く。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Parsed {
+    /// 出力の先頭から書くバイト。
+    pub written: Vec<u8>,
+    /// 文字列の全体が住所か (`inet_pton` が 1 を答える)。
+    pub whole: bool,
 }
 
-/// 単位 `c` と同じ単位か。
-fn is(unit: u16, c: u8) -> bool {
-    unit == u16::from(c)
+impl Parsed {
+    /// 何も書かない失敗。
+    const fn refused(written: Vec<u8>) -> Parsed {
+        Parsed { written, whole: false }
+    }
 }
 
-/// 十進の 1 から 3 桁の 255 以下の数。
-fn octet(part: &[u16]) -> Option<u8> {
-    if part.is_empty() || part.len() > 3 {
+/// `at` の単位が字 `c` か。
+fn is(text: &[u16], at: usize, c: u8) -> bool {
+    text.get(at) == Some(&u16::from(c))
+}
+
+/// `at` の単位の、基数 `base` の数字の値。
+fn digit(text: &[u16], at: usize, base: u32) -> Option<u32> {
+    char::from_u32(u32::from(*text.get(at)?))?.to_digit(base)
+}
+
+/// `at` から続く基数 `base` の数字の、数と値 (値は 32 ビットで止める)。
+fn number(text: &[u16], at: usize, base: u32) -> (usize, u32) {
+    let mut count = 0usize;
+    let mut value = 0u32;
+    while let Some(next) = digit(text, at.saturating_add(count), base) {
+        value = value.saturating_mul(base).saturating_add(next);
+        count = count.saturating_add(1);
+    }
+    (count, value)
+}
+
+/// `at` の十進の 1 から 3 桁の 255 以下の数と、その後ろの位置。`leading` でなければ、`0` の後に数字を続けない。
+fn octet(text: &[u16], at: usize, leading: bool) -> Option<(u8, usize)> {
+    let (count, value) = number(text, at, 10);
+    if count == 0 || count > 3 || (!leading && count > 1 && is(text, at, b'0')) {
         return None;
     }
-    let mut value = 0u32;
-    for &unit in part {
-        value = value.checked_mul(10)?.checked_add(digit(unit, 10)?)?;
-    }
-    u8::try_from(value).ok()
+    Some((u8::try_from(value).ok()?, at.saturating_add(count)))
 }
 
-/// `.` で区切った 4 つの十進の数。
+/// IPv4 の住所の文字列 (`a.b.c.d`)。4 つ目の数まで読めれば 4 バイトを書き、後に字が続けば全体は住所でない。
 ///
 /// # 契約
-/// - 後: 部品が 4 つで、どれも [`octet`] として読めるときだけ `Some` @test(every_address_reads_back)
+/// - 後: 全体が住所なのは、`0` で始まらない 4 つの十進の数を `.` で区切った文字列だけ @test(every_address_reads_back) @test(it_reads_the_four_the_standard_library_reads)
 #[must_use]
-pub fn four(text: &[u16]) -> Option<[u8; 4]> {
-    let mut parts = text.split(|&unit| is(unit, b'.'));
-    let bytes = [octet(parts.next()?)?, octet(parts.next()?)?, octet(parts.next()?)?, octet(parts.next()?)?];
-    parts.next().is_none().then_some(bytes)
+pub fn four(text: &[u16]) -> Parsed {
+    let mut bytes = Vec::with_capacity(4);
+    let mut at = 0usize;
+    loop {
+        let Some((value, end)) = octet(text, at, false) else { return Parsed::refused(Vec::new()) };
+        bytes.push(value);
+        if bytes.len() == 4 {
+            if is(text, end, b'.') {
+                return Parsed::refused(Vec::new());
+            }
+            return Parsed { written: bytes, whole: end == text.len() };
+        }
+        if !is(text, end, b'.') {
+            return Parsed::refused(Vec::new());
+        }
+        at = end.saturating_add(1);
+    }
 }
 
-/// 1 から 4 桁の十六進の数。
-fn group(part: &[u16]) -> Option<u16> {
-    if part.is_empty() || part.len() > 4 {
-        return None;
-    }
-    let mut value = 0u32;
-    for &unit in part {
-        value = value << 4 | digit(unit, 16)?;
-    }
-    u16::try_from(value).ok()
+/// IPv6 の住所を読んでいる途中。
+struct Reading<'a> {
+    text: &'a [u16],
+    /// 書いたバイト。`::` は 0 の組を一つ書いておき、終わりに広げる。
+    written: Vec<u8>,
+    /// `::` の 0 の組の位置。
+    gap: Option<usize>,
 }
 
-/// `:` で区切った 16 ビットの組の並び (空なら組は無い)。`tail` なら最後の部品は IPv4 でもよい。
-fn groups(text: &[u16], tail: bool) -> Option<Vec<u16>> {
-    let mut read = Vec::new();
-    if text.is_empty() {
-        return Some(read);
+impl Reading<'_> {
+    /// `::` より後の組を末尾へ寄せて、住所を終える。`end` は読み終えた位置。
+    fn closed(mut self, end: usize) -> Parsed {
+        if let Some(gap) = self.gap {
+            let zeros = 16usize.saturating_sub(self.written.len());
+            self.written.splice(gap..gap, core::iter::repeat_n(0, zeros));
+        }
+        Parsed { written: self.written, whole: end == self.text.len() }
     }
-    let mut parts = text.split(|&unit| is(unit, b':')).peekable();
-    while let Some(part) = parts.next() {
-        if tail && parts.peek().is_none() && part.iter().any(|&unit| is(unit, b'.')) {
-            let [a, b, c, d] = four(part)?;
-            read.push(u16::from_be_bytes([a, b]));
-            read.push(u16::from_be_bytes([c, d]));
-        } else {
-            read.push(group(part)?);
+
+    /// 末尾の IPv4 (`at` から)。4 つ目の数は、住所の長さが合うときだけ書く。中の数は `0` で始まってもよい。
+    fn tail(mut self, mut at: usize) -> Parsed {
+        for _ in 0..3 {
+            let Some((value, end)) = octet(self.text, at, true).filter(|&(_, end)| is(self.text, end, b'.')) else {
+                return Parsed::refused(self.written);
+            };
+            self.written.push(value);
+            at = end.saturating_add(1);
+        }
+        let Some((value, end)) = octet(self.text, at, true) else { return Parsed::refused(self.written) };
+        if self.gap.is_none() && self.written.len() != 15 {
+            return Parsed::refused(self.written);
+        }
+        self.written.push(value);
+        self.closed(end)
+    }
+
+    /// `at` から組を読み進める。
+    fn groups(mut self, mut at: usize, mut after_gap: bool) -> Parsed {
+        loop {
+            let (count, value) = number(self.text, at, 16);
+            if count == 0 && after_gap {
+                return self.closed(at);
+            }
+            let Some(value) = u16::try_from(value).ok().filter(|_| (1..=4).contains(&count)) else {
+                return Parsed::refused(self.written);
+            };
+            let end = at.saturating_add(count);
+            if is(self.text, end, b'.') && self.written.len() <= 12 {
+                return self.tail(at);
+            }
+            let more = is(self.text, end, b':');
+            if !more && self.gap.is_none() && self.written.len() != 14 {
+                return Parsed::refused(self.written);
+            }
+            self.written.extend(value.to_be_bytes());
+            let second = more && is(self.text, end.saturating_add(1), b':');
+            if self.written.len() >= 16 || !more || (second && self.gap.is_some()) {
+                return self.closed(end);
+            }
+            at = end.saturating_add(1);
+            after_gap = second;
+            if second {
+                self.gap = Some(self.written.len());
+                self.written.extend([0, 0]);
+                at = at.saturating_add(1);
+                if self.written.len() >= 16 {
+                    return self.closed(at);
+                }
+            }
         }
     }
-    Some(read)
 }
 
-/// IPv6 の住所の文字列。`::` は一つまでで、一つ以上の 0 の組を表す。
+/// IPv6 の住所の文字列。`::` は一つで、一つ以上の 0 の組を表す。住所を読み終えた後に字が続けば、住所は書くが全体は
+/// 住所でない。
 ///
 /// # 契約
-/// - 後: 組がちょうど 8 つになるときだけ `Some` @test(every_address_reads_back)
+/// - 後: 標準ライブラリの読む文字列は、全体が住所で同じ 16 バイト @test(every_address_reads_back) @test(it_reads_what_the_standard_library_reads)
+/// - 後: 書くのは 16 バイト以下で、全体が住所なら 16 バイト @test(it_writes_at_most_an_address)
 #[must_use]
-pub fn six(text: &[u16]) -> Option<[u8; 16]> {
-    let gap = text.windows(2).position(|pair| pair.iter().all(|&unit| is(unit, b':')));
-    let whole = match gap {
-        None => groups(text, true)?,
-        Some(at) => {
-            let mut head = groups(text.get(..at)?, false)?;
-            let rest = groups(text.get(at.saturating_add(2)..)?, true)?;
-            let zeros = 8usize.checked_sub(head.len().saturating_add(rest.len())).filter(|&zeros| zeros > 0)?;
-            head.resize(head.len().saturating_add(zeros), 0);
-            head.extend(rest);
-            head
-        }
-    };
-    if whole.len() != 8 {
-        return None;
+pub fn six(text: &[u16]) -> Parsed {
+    let mut reading = Reading { text, written: Vec::with_capacity(16), gap: None };
+    if !is(text, 0, b':') {
+        return reading.groups(0, false);
     }
-    let mut bytes = [0u8; 16];
-    for (pair, value) in bytes.chunks_mut(2).zip(whole) {
-        pair.copy_from_slice(&value.to_be_bytes());
+    if !is(text, 1, b':') {
+        return Parsed::refused(Vec::new());
     }
-    Some(bytes)
+    reading.gap = Some(0);
+    reading.written.extend([0, 0]);
+    reading.groups(2, true)
 }
 
 /// IPv4 の住所の `a.b.c.d`。
@@ -121,11 +192,7 @@ fn dotted_tail(parts: [u16; 8]) -> bool {
     if [a, b, c, d] != [0; 4] {
         return false;
     }
-    match (e, f) {
-        (0, 0) => g != 0,
-        (0, 0xffff) | (0xffff, 0) => true,
-        _ => false,
-    }
+    g != 0 && matches!((e, f), (0, 0 | 0xffff) | (0xffff, 0))
 }
 
 /// 組の並びを `:` でつなぐ。二つ以上続く 0 の組の、一番長い (同じなら左の) 並びは `::` にする。

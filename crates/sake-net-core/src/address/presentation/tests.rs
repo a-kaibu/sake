@@ -26,10 +26,10 @@ proptest! {
     #[test]
     fn every_address_reads_back(short in any::<[u8; 4]>(), long in sixes()) {
         let text = written(Binary::Four(short));
-        prop_assert_eq!(four(&units(&text)), Some(short));
+        prop_assert_eq!(four(&units(&text)), Parsed { written: short.to_vec(), whole: true });
         prop_assert_eq!(text.parse::<Ipv4Addr>().ok().map(|address| address.octets()), Some(short));
         let text = written(Binary::Six(long));
-        prop_assert_eq!(six(&units(&text)), Some(long));
+        prop_assert_eq!(six(&units(&text)), Parsed { written: long.to_vec(), whole: true });
         prop_assert_eq!(text.parse::<Ipv6Addr>().ok().map(|address| address.octets()), Some(long));
     }
 
@@ -37,7 +37,22 @@ proptest! {
     #[test]
     fn it_reads_what_the_standard_library_reads(text in "[0-9a-f:.]{0,20}") {
         if let Ok(address) = text.parse::<Ipv6Addr>() {
-            prop_assert_eq!(six(&units(&text)), Some(address.octets()));
+            prop_assert_eq!(six(&units(&text)), Parsed { written: address.octets().to_vec(), whole: true });
         }
+    }
+
+    /// IPv4 の全体が住所かは、標準ライブラリと同じ。
+    #[test]
+    fn it_reads_the_four_the_standard_library_reads(text in "[0-9.x ]{0,16}") {
+        let read = four(&units(&text));
+        prop_assert_eq!(read.whole.then_some(read.written), text.parse::<Ipv4Addr>().ok().map(|address| address.octets().to_vec()));
+    }
+
+    /// どの文字列でも、書くのは住所の長さまで。
+    #[test]
+    fn it_writes_at_most_an_address(text in "[0-9a-f:.%]{0,48}") {
+        let read = six(&units(&text));
+        prop_assert!(read.written.len() <= 16);
+        prop_assert!(!read.whole || read.written.len() == 16);
     }
 }
